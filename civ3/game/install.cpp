@@ -13,6 +13,25 @@
 // leave errno as the originals' do. jgl.dll makes the font file again from
 // LSANS.TTF when the font table is made.
 
+#include "civ3/image_strings.h"
+#include "civ3/engine/native/drawing_helpers.h"
+#include "civ3/engine/native/engine_statics.h"
+#include "civ3/engine/native/window_skin.h"
+#include "civ3/engine/window_state.h"
+#include "civ3/ui/context_menu.h"
+#include "civ3/ui/native/button_input.h"
+#include "civ3/ui/native/popup_defaults.h"
+#include "civ3/engine/files.h"
+#include "civ3/engine/native/files.h"
+#include "civ3/engine/native/snippets.h"
+#include "civ3/engine/native/fonts.h"
+#include "civ3/engine/native/text_fields.h"
+#include "civ3/ui/list_box.h"
+#include "civ3/ui/native/error_message.h"
+#include "civ3/ui/native/popup_setters.h"
+#include "civ3/ui/native/ui_styles.h"
+#include "civ3/source_literals.h"
+#include "civ3/guest/override.h"
 #include "platform/cp1252.h"
 #include "civ3/game/install.h"
 
@@ -21,50 +40,65 @@
 #include "civ3/game/paths.h"
 #include "civ3/game/prefs.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/override.h"
 #include "civ3/ui/interface_art.h"
 
-#include <cstring>
-#include <string>
-#include <string_view>
+namespace {
+namespace source_literals {
 
-CIV3_HAND_WRITTEN(text_open);
-CIV3_HAND_WRITTEN(text_read_line);
-CIV3_HAND_WRITTEN(text_read_number);
-CIV3_HAND_WRITTEN(text_close);
-CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_HAND_WRITTEN(text_param_int);
-CIV3_HAND_WRITTEN(error_message);
-CIV3_HAND_WRITTEN(language_set);
-CIV3_HAND_WRITTEN(labels_load);
-CIV3_HAND_WRITTEN(popup_set_cancel_text);
-CIV3_HAND_WRITTEN(popup_set_ok_text);
-CIV3_HAND_WRITTEN(script_set_path);
-CIV3_HAND_WRITTEN(control_set_default_fonts);
-CIV3_HAND_WRITTEN(popup_set_heading_fonts);
-CIV3_HAND_WRITTEN(popup_set_default_fonts);
-CIV3_HAND_WRITTEN(button_set_default_fonts);
-CIV3_HAND_WRITTEN(font_table_create);
-CIV3_HAND_WRITTEN(font_table_get);
-CIV3_HAND_WRITTEN(font_set_default);
-CIV3_HAND_WRITTEN(window_frame_set_defaults);
-CIV3_HAND_WRITTEN(ui_styles_init);
+CIV3_STRING(str_font_error, "FONT_ERROR");
+CIV3_STRING(str_language, "Language");
+CIV3_STRING(str_language_key, "LANGUAGE");
+CIV3_STRING(str_lsans_fot, "LSANS.fot");
+CIV3_STRING(str_lsans_ttf, "LSANS.TTF");
+CIV3_STRING(str_lucida_sans, "Lucida Sans");
+CIV3_STRING(str_saves, "Saves");
+CIV3_STRING(str_saves_auto, "Saves\\Auto");
+CIV3_STRING(str_scenarios_folder, "Scenarios");
+
+} // namespace source_literals
+} // namespace
 
 namespace {
 
 namespace crt = civ3::crt;
-namespace globals = civ3::globals;
-using civ3::gaddr;
+using namespace civ3;
 
-uint32_t rd32(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
-void wr32(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
+struct PopupStyleLayout {
+	uint8_t preceding_state[0xa0];
+	gaddr<DrawingFont> font;
+};
+static_assert(offsetof(PopupStyleLayout, font) == 0xa0);
+struct PopupStyle : View<PopupStyle, PopupStyleLayout> {
+	using View::View;
+	CIV3_FIELDS(font)
+};
 
-// strcpy's: the bytes and the NUL.
-void put(rc::Cpu& c, uint32_t to, std::string_view s) {
-	civ3::guest_copy(c, to, s.data(), s.size());
-	rc::wr8(c.mem, to + static_cast<uint32_t>(s.size()), 0);
-	RC_AUDIT_WRITE(to, static_cast<uint32_t>(s.size() + 1));
-}
+struct EditFieldStyleLayout {
+	uint32_t background, frame_width, padding, text_shadow, shadow_x, shadow_y, selected_background, selected_text;
+};
+static_assert(offsetof(EditFieldStyleLayout, text_shadow) == 0xc);
+static_assert(offsetof(EditFieldStyleLayout, selected_text) == 0x1c);
+struct EditFieldStyle : View<EditFieldStyle, EditFieldStyleLayout> {
+	using View::View;
+	CIV3_FIELDS(background, frame_width, padding, text_shadow, shadow_x, shadow_y, selected_background, selected_text)
+};
+
+struct EditFieldFrameLayout {
+	uint32_t light, dark, text;
+};
+static_assert(offsetof(EditFieldFrameLayout, text) == 8);
+struct EditFieldFrame : View<EditFieldFrame, EditFieldFrameLayout> {
+	using View::View;
+	CIV3_FIELDS(light, dark, text)
+};
+
+CIV3_GLOBAL(install_popup_style, ui_defaults, PopupStyle);
+CIV3_GLOBAL(edit_field_style, ui_colors_a, EditFieldStyle);
+CIV3_GLOBAL(edit_field_frame, ui_colors_b, EditFieldFrame);
+CIV3_GLOBAL(install_fonts, fonts, gaddr<DrawingFont>[25]);
+CIV3_GLOBAL(install_font_table, font_table, DrawingFontTable);
+CIV3_GLOBAL(install_text_back_color, text_back_color, uint32_t);
+CIV3_GLOBAL(install_no_game_running, no_game_running, uint32_t);
 
 // The language (text\version.txt's, or the preferences') whose Cancel keeps
 // its case; OK is always in upper case.
@@ -73,25 +107,27 @@ constexpr uint32_t language_mixed_case = 2;
 // A label of the labels' table in the game's temporary string, in upper
 // case where `upper`.
 void label_to_temp(rc::Cpu& c, uint32_t at, bool upper) {
-	rc::wr8(c.mem, globals::temp_str, 0);
-	const uint32_t labels = rd32(c, globals::text_labels);
-	const uint32_t s = civ3::call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer, {rd32(c, labels + at)});
-	put(c, globals::temp_str, civ3::ptr(c, s));
-	if (upper) platform::cp1252::uppercase(c, globals::temp_str);
+	civ3::temp_str(c).bytes()[0] = 0;
+	const Ptr<Ptr<Field<const char>>> labels = civ3::text_labels(c);
+	const uint32_t s = civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
+		civ3::StringPool(c, civ3::the_text_buffer(c).addr), labels[at / sizeof(gaddr<const char>)].get()).addr;
+	Bytes(c, temp_str(c).addr).strcpy(Bytes(c, s));
+	if (upper) platform::cp1252::uppercase(c, civ3::temp_str(c).addr);
 }
 
 // A font of the font table, of a size and a style (bits: 1 bold, 2 italic,
 // 4 underlined).
 uint32_t font(rc::Cpu& c, uint32_t size, uint32_t style) {
-	return civ3::call_method(c, civ3_font_table_get, globals::font_table, {size, style});
+	return civ3::direct<civ3::engine::font_table_get>(c, install_font_table(c),
+		static_cast<int32_t>(size), static_cast<int32_t>(style));
 }
 
 // The fonts' slots (globals::fonts), by their index.
 void set_font(rc::Cpu& c, uint32_t slot, uint32_t size, uint32_t style) {
-	wr32(c, globals::fonts + 4 * slot, font(c, size, style));
+	install_fonts(c)[slot].set(font(c, size, style));
 }
 
-uint32_t slot_font(const rc::Cpu& c, uint32_t slot) { return rd32(c, globals::fonts + 4 * slot); }
+uint32_t slot_font(const rc::Cpu& c, uint32_t slot) { return install_fonts(c)[slot].get(); }
 
 // The fonts the start-up makes, in its order: the slots of four sizes, each
 // plain, italic, bold and underlined, and of the 12-pixel fonts.
@@ -104,90 +140,87 @@ constexpr Made sixteen[] = {
 };
 constexpr Made twelve[] = {{3, 12, 0}, {2, 12, 2}, {1, 12, 1}, {0, 12, 4}};
 
-// The text style fields that the start-up sets (globals::ui_defaults): the
-// default font, its colour and the popups' font.
-constexpr uint32_t ui_font = 0, ui_color = 0x10, ui_popup_font = 0xa0;
-
 } // namespace
 
 bool civ3::install::min_install(rc::Cpu&) { return false; }
 
 void civ3::install::fonts_init(rc::Cpu& c) {
-	rc::wr8(c.mem, globals::temp_str, 0);
-	put(c, globals::temp_str, civ3::ptr(c, rd32(c, globals::script_file)));
-	const gaddr<char> script = civ3::direct<paths::scenario_resolve>(c, the_scenario(c), globals::temp_str, true);
-	civ3::call(c, civ3_script_set_path, {script.addr});
-	wr32(c, globals::popup_text_flags, 0xb);
-	const uint32_t main = rd32(c, globals::default_font);
-	civ3::call(c, civ3_control_set_default_fonts, {main, 0, 0});
-	civ3::call(c, civ3_popup_set_heading_fonts, {main, 0, 0});
-	civ3::call(c, civ3_popup_set_default_fonts, {main, 0, 0, 0});
+	civ3::temp_str(c).bytes()[0] = 0;
+	Bytes(c, temp_str(c).addr).strcpy(Bytes(c, image_strings::script_file(c).get()));
+	const gaddr<char> script = civ3::direct<paths::scenario_resolve>(c, the_scenario(c), civ3::temp_str(c).addr, true);
+	civ3::direct<civ3::ui::script_set_path>(c, script.addr);
+	ui::popup_text_flags(c)[0] = 0xb;
+	const DrawingFont main = *default_font_ptr(c);
+	civ3::direct<civ3::ui::control_set_default_fonts>(c, main, 0, 0);
+	direct<ui::popup_set_heading_fonts>(c, main, 0, 0);
+	direct<ui::popup_set_default_fonts>(c, main, 0, 0, 0);
 	// Writable, which the platform needs not for the remove.
-	civ3::direct<crt::_chmod>(c, gaddr<const char>(globals::str_lsans_fot), 0x180);
-	civ3::direct<crt::remove>(c, gaddr<const char>(globals::str_lsans_fot));
+	civ3::direct<crt::_chmod>(c, gaddr<const char>(::source_literals::str_lsans_fot.ptr().addr), 0x180);
+	civ3::direct<crt::remove>(c, gaddr<const char>(::source_literals::str_lsans_fot.ptr().addr));
 	constexpr uint32_t smallest = 6, largest = 42, flags = 1;
-	const uint32_t error = civ3::call_method(c, civ3_font_table_create, globals::font_table,
-	                                         {globals::str_lsans_ttf, globals::str_lucida_sans, smallest, largest, flags});
+	const uint32_t error = direct<engine::font_table_create>(c, install_font_table(c),
+		::source_literals::str_lsans_ttf.ptr(), ::source_literals::str_lucida_sans.ptr(), smallest, largest, flags);
 	if (error) {
-		civ3::call(c, civ3_text_param_int, {0, error});
-		civ3::call(c, civ3_error_message, {globals::str_font_error, error});
+		civ3::direct<civ3::engine::text_param_int>(c, 0, static_cast<int32_t>(error));
+		civ3::direct<civ3::ui::error_message>(c, ::source_literals::str_font_error.ptr().addr,
+			static_cast<int32_t>(error));
 	}
-	wr32(c, globals::default_font, font(c, 16, 0));
+	default_font_ptr(c).set(font(c, 16, 0));
 	for (const Made& m : sixteen) set_font(c, m.slot, m.size, m.style);
 	// Three of them are smaller on an 800-pixel screen.
-	const uint32_t size = rd32(c, globals::screen_width) == 800 ? 12 : 16;
+	const uint32_t size = static_cast<uint32_t>(civ3::the_scenario(c).screen_width().get()) == 800 ? 12 : 16;
 	set_font(c, 8, size, 0);
 	set_font(c, 7, size, 2);
 	set_font(c, 6, size, 1);
 	for (const Made& m : twelve) set_font(c, m.slot, m.size, m.style);
 	const uint32_t first = font(c, 16, 0), second = font(c, 16, 0), third = font(c, 16, 0);
-	civ3::call(c, civ3_button_set_default_fonts, {second, first, third});
-	wr32(c, globals::ui_defaults + ui_font, slot_font(c, 3));
+	direct<ui::button_set_default_fonts>(c, DrawingFont(c, second), first, third);
+	engine::window_system(c).tooltip_font().set(slot_font(c, 3));
 	// White, with the colour key's flag. The colours are RGB555's: the
 	// original asks jgl's IsRGB565 (slot 0xb4) for each, which answers 0
 	// (jgl/include/jgl/surface.h, SurfaceFormat).
-	wr32(c, globals::ui_defaults + ui_color, 0x80007fff);
-	wr32(c, globals::text_back_color, 0x80000000);
+	engine::window_system(c).tooltip_background() = 0x80007fff;
+	install_text_back_color(c) = 0x80000000;
 	set_font(c, 5, 24, 0);
 	set_font(c, 4, 20, 1);
-	wr32(c, globals::popup_text_flags, 0xf);
-	civ3::call(c, civ3_font_set_default, {slot_font(c, 8)});
-	wr32(c, globals::font_14, font(c, 14, 0));
-	civ3::call(c, civ3_window_frame_set_defaults, {globals::window_frame_initial});
-	wr32(c, globals::ui_defaults + ui_popup_font, slot_font(c, 5));
-	const uint32_t s = globals::ui_colors_a, t = globals::ui_colors_b;
-	wr32(c, s, 0xff);
-	wr32(c, t, 0xff);
-	wr32(c, t + 4, 0xff);
-	wr32(c, s + 4, 0);
-	wr32(c, s + 8, 0);
-	wr32(c, t + 8, 0);
-	wr32(c, s + 0xc, 0xffffffff);
-	wr32(c, s + 0x10, 1);
-	wr32(c, s + 0x14, 1);
-	wr32(c, s + 0x1c, 0xff);
+	ui::popup_text_flags(c)[0] = 0xf;
+	direct<engine::font_set_default>(c, DrawingFont(c, slot_font(c, 8)));
+	context_menu_font(c).set(font(c, 14, 0));
+	direct<engine::window_frame_set_defaults>(c, engine::window_frame_initial(c).addr);
+	install_popup_style(c).font().set(slot_font(c, 5));
+	const EditFieldStyle style = edit_field_style(c);
+	const EditFieldFrame frame = edit_field_frame(c);
+	style.background() = 0xff;
+	frame.light() = 0xff;
+	frame.dark() = 0xff;
+	style.frame_width() = 0;
+	style.padding() = 0;
+	frame.text() = 0;
+	style.text_shadow() = 0xffffffff;
+	style.shadow_x() = 1;
+	style.shadow_y() = 1;
+	style.selected_text() = 0xff;
 	// Grey.
-	wr32(c, s + 0x18, 0x80004210);
-	civ3::call(c, civ3_ui_styles_init);
+	style.selected_background() = 0x80004210;
+	civ3::direct<civ3::ui::ui_styles_init>(c);
 }
 
 bool civ3::install::startup_init(rc::Cpu& c) {
-	for (const uint32_t folder : {globals::str_saves, globals::str_saves_auto, globals::str_scenarios_folder})
+	for (const uint32_t folder : {::source_literals::str_saves.ptr().addr, ::source_literals::str_saves_auto.ptr().addr, ::source_literals::str_scenarios_folder.ptr().addr})
 		civ3::direct<crt::_mkdir>(c, gaddr<const char>(folder));
-	wr32(c, globals::no_game_running, 1);
+	install_no_game_running(c) = 1;
 	const gaddr<char> version =
-		civ3::direct<paths::scenario_resolve>(c, the_scenario(c), globals::str_version_txt, true);
-	civ3::call(c, civ3_text_open, {version.addr, globals::str_language_key});
-	civ3::call(c, civ3_text_read_line);
-	const uint32_t language = civ3::call(c, civ3_text_read_number);
-	civ3::call(c, civ3_text_close);
-	civ3::call(c, civ3_language_set,
-	           {static_cast<uint32_t>(civ3::direct<prefs::read_int>(c, globals::str_language, language, 0))});
-	if (civ3::call(c, civ3_labels_load) & 0xff) return true;
-	label_to_temp(c, civ3::labels::cancel, rd32(c, globals::language) != language_mixed_case);
-	civ3::call(c, civ3_popup_set_cancel_text, {globals::temp_str});
+		civ3::direct<paths::scenario_resolve>(c, the_scenario(c), ::civ3::source_literals::str_version_txt.ptr().addr, true);
+	civ3::direct<civ3::engine::text_open>(c, version.addr, ::source_literals::str_language_key.ptr().addr);
+	civ3::direct<civ3::engine::text_read_line>(c);
+	const uint32_t language = civ3::direct<civ3::engine::text_read_number>(c);
+	civ3::direct<civ3::engine::text_close>(c);
+	direct<engine::language_set>(c, static_cast<uint32_t>(direct<prefs::read_int>(c, ::source_literals::str_language.ptr().addr, language, 0)));
+	if (static_cast<uint32_t>(civ3::direct<civ3::engine::labels_load>(c)) & 0xff) return true;
+	label_to_temp(c, civ3::labels::cancel, snippet_state::language(c).get() != language_mixed_case);
+	civ3::direct<civ3::ui::popup_set_cancel_text>(c, civ3::temp_str(c).addr);
 	label_to_temp(c, civ3::labels::ok, true);
-	civ3::call(c, civ3_popup_set_ok_text, {globals::temp_str});
+	civ3::direct<civ3::ui::popup_set_ok_text>(c, civ3::temp_str(c).addr);
 	civ3::direct<civ3::ui::startup_load_art>(c);
 	civ3::direct<fonts_init>(c);
 	return false;

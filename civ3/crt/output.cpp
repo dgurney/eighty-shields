@@ -31,6 +31,8 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
 #include "civ3/guest/override.h"
+#include "civ3/guest/stdio.h"
+#include "civ3/guest/format_arguments.h"
 
 #include <bit>
 #include <charconv>
@@ -40,21 +42,40 @@
 #include <cstring>
 #include <string>
 
-CIV3_HAND_WRITTEN(_output);
-CIV3_HAND_WRITTEN(_flsbuf);
+uint32_t runtime_output(rc::Cpu&, civ3::CrtFile, civ3::gaddr<const char>, civ3::gaddr<const void>);
+CIV3_NATIVE(cdecl, runtime_output, _output);
 
 namespace {
 
-uint32_t rd32(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
-void wr32(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
-uint8_t rd8(const rc::Cpu& c, uint32_t a) { return rc::rd8(c.mem, a); }
-void wr8(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr8(c.mem, a, static_cast<uint8_t>(v)); }
+using civ3::Bytes;
+using civ3::CrtFile;
+using civ3::Frame;
+using civ3::gaddr;
+using civ3::Local;
+
+CIV3_GLOBAL(format_dispatch_table, __lookuptable, uint8_t[0x59]);
+CIV3_GLOBAL(null_string, __nullstring, gaddr<const char>);
+CIV3_GLOBAL(null_wide_string, __wnullstring, gaddr<const uint16_t>);
+CIV3_GLOBAL(character_types, _pctype, gaddr<const uint16_t>);
+
+struct CountedStringLayout {
+	uint16_t length;
+	uint16_t capacity;
+	gaddr<const char> buffer;
+};
+static_assert(offsetof(CountedStringLayout, buffer) == 4);
+
+struct CountedString : civ3::View<CountedString, CountedStringLayout> {
+	using View::View;
+	CIV3_FIELDS(length, capacity, buffer)
+};
+
 int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 uint32_t sx8(uint32_t v) { return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(v))); }
 uint32_t sx16(uint32_t v) { return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(v))); }
 
-// FILE's fields, and the string functions' flags: _IOWRT | _IOSTRG.
-constexpr uint32_t f_ptr = 0, f_cnt = 4, f_base = 8, f_flag = 0xC, string_flags = 0x42;
+// The string functions use _IOWRT | _IOSTRG.
+constexpr uint32_t string_flags = 0x42;
 
 // The flags of a conversion.
 constexpr uint32_t fl_sign = 0x1, fl_signsp = 0x2, fl_left = 0x4, fl_leadzero = 0x8, fl_long = 0x10, fl_short = 0x20,
@@ -64,43 +85,40 @@ constexpr uint32_t fl_sign = 0x1, fl_signsp = 0x2, fl_left = 0x4, fl_leadzero = 
 // The parser's states.
 enum State : uint32_t { normal, percent, flag, width, dot, precis, size, type };
 
-// A stream reaches this engine through fprintf's work (civ3::crt::print_list,
+// A stream reaches this engine through fprintf's work (civ3::crt::print_line_format,
 // the Direct IP log's: civ3/net/connect.cpp). The platform owns its slow
 // path (_flsbuf); no CRT helper ABI
 // or its dead register results are needed within the native formatter.
-void write_character(rc::Cpu& c, uint32_t depth, uint32_t ch, uint32_t stream, uint32_t count) {
-	const uint32_t left = rd32(c, stream + f_cnt) - 1;
-	wr32(c, stream + f_cnt, left);
+void write_character(rc::Cpu& c, uint32_t depth, uint32_t ch, CrtFile stream, const Local<uint32_t>& count) {
+	stream.cnt() -= 1;
 	uint32_t result;
-	if (s32(left) >= 0) {
-		wr8(c, rd32(c, stream + f_ptr), ch);
-		wr32(c, stream + f_ptr, rd32(c, stream + f_ptr) + 1);
+	if (stream.cnt() >= 0) {
+		Bytes(c, stream.ptr().get()).at<uint8_t>(0) = static_cast<uint8_t>(ch);
+		stream.ptr() += 1;
 		result = ch & 0xff;
 	} else {
-		result = civ3::call_at(c, depth, civ3__flsbuf, {ch, stream});
+		result = civ3::direct_at<civ3::crt::_flsbuf>(c, depth, ch, stream);
 	}
-	wr32(c, count, result == 0xffffffffu ? 0xffffffffu : rd32(c, count) + 1);
+	count.set(result == 0xffffffffu ? 0xffffffffu : count.get() + 1);
 }
 
 // The string functions' work: _output through a FILE over the buffer,
 // where the original's ebp frame has it, then the terminator, or _flsbuf's
 // failure when the count ran out. Returns _output's count.
-uint32_t string_output(rc::Cpu& c, uint32_t buffer, uint32_t count, uint32_t format, uint32_t argptr) {
-	// The FILE, in the original's ebp frame.
-	constexpr uint32_t depth = 0x24;
-	const uint32_t file = c.esp - depth;
-	wr32(c, file + f_ptr, buffer);
-	wr32(c, file + f_base, buffer);
-	wr32(c, file + f_cnt, count);
-	wr32(c, file + f_flag, string_flags);
-	const uint32_t written = civ3::call_at(c, depth, civ3__output, {file, format, argptr});
-	const uint32_t left = rd32(c, file + f_cnt) - 1;
-	wr32(c, file + f_cnt, left);
-	if (s32(left) >= 0) {
-		wr8(c, rd32(c, file + f_ptr), 0);
-	} else {
-		civ3::call_at(c, depth, civ3__flsbuf, {0, file});
-	}
+uint32_t string_output(rc::Cpu& c, uint32_t caller_depth, gaddr<char> buffer, uint32_t count,
+                       gaddr<const char> format, gaddr<const void> args) {
+	const uint32_t depth = caller_depth + 0x24;
+	const CrtFile file = Frame(c).local<CrtFile>(depth);
+	file.ptr() = buffer.addr;
+	file.base() = buffer.addr;
+	file.cnt() = s32(count);
+	file.flag() = string_flags;
+	const uint32_t written = civ3::direct_at<runtime_output>(c, depth, file, format, args);
+	file.cnt() -= 1;
+	if (file.cnt() >= 0)
+		Bytes(c, file.ptr().get()).at<uint8_t>(0) = 0;
+	else
+		civ3::direct_at<civ3::crt::_flsbuf>(c, depth, 0u, file);
 	return written;
 }
 
@@ -278,21 +296,54 @@ void crop_zeros(std::string& s) {
 } // namespace
 
 // sprintf(buffer, format, ...): no limit (_cnt 0x7FFFFFFF).
-CIV3_CDECL(sprintf) { return string_output(c, A(0), 0x7FFFFFFF, A(1), c.esp + 0xC); }
+uint32_t runtime_sprintf(rc::Cpu& c, gaddr<char> buffer, gaddr<const char> format) {
+	return string_output(c, 0, buffer, 0x7FFFFFFF, format, Frame(c).arg<uint32_t>(2).ptr().as<const void>());
+}
+CIV3_NATIVE(cdecl, runtime_sprintf, sprintf);
+CIV3_ADAPTER(sprintf, runtime_sprintf);
+
+uint32_t civ3::crt::sprintf_msvc(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, gaddr<const char> format,
+                                   int32_t value) {
+	return direct_variadic_at<&runtime_sprintf>(c, depth, buffer, format, value);
+}
+
+uint32_t civ3::crt::sprintf_msvc(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, gaddr<const char> format,
+                                   double value) {
+	const uint64_t bits = std::bit_cast<uint64_t>(value);
+	return direct_variadic_at<&runtime_sprintf>(c, depth, buffer, format,
+	                                            static_cast<uint32_t>(bits), static_cast<uint32_t>(bits >> 32));
+}
+
+uint32_t civ3::crt::sprintf_msvc(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, gaddr<const char> format,
+                                   int32_t value, gaddr<const char> text) {
+	return direct_variadic_at<&runtime_sprintf>(c, depth, buffer, format, value, text);
+}
+
+uint32_t civ3::crt::sprintf_msvc(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, gaddr<const char> format,
+                            gaddr<const char> text) {
+	return direct_variadic_at<&runtime_sprintf>(c, depth, buffer, format, text);
+}
+
+uint32_t civ3::crt::sprintf_msvc(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, gaddr<const char> format,
+                            gaddr<const char> first, gaddr<const char> second) {
+	return direct_variadic_at<&runtime_sprintf>(c, depth, buffer, format, first, second);
+}
+
+uint32_t civ3::crt::sprintf_msvc(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, gaddr<const char> format,
+                            gaddr<const char> first, gaddr<const char> second, gaddr<const char> third) {
+	return direct_variadic_at<&runtime_sprintf>(c, depth, buffer, format, first, second, third);
+}
 
 // _vsnprintf's work (0x0064c042), sprintf's with a count, and fprintf's
 // (0x0064b0dc), _output's on the stream in its lock: the temporary buffer
 // that fprintf gives stdout and stderr (_stbuf) it gives no other stream.
-uint32_t civ3::crt::format_list(rc::Cpu& c, uint32_t depth, uint32_t buffer, uint32_t count, uint32_t format,
-                                uint32_t argptr) {
-	c.esp -= depth;
-	const uint32_t written = string_output(c, buffer, count, format, argptr);
-	c.esp += depth;
-	return written;
+uint32_t civ3::crt::format_list(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, uint32_t count,
+                                gaddr<const char> format, FormatArguments args) {
+	return string_output(c, depth, buffer, count, format, args.words());
 }
-uint32_t civ3::crt::print_list(rc::Cpu& c, uint32_t depth, uint32_t stream, uint32_t format, uint32_t argptr) {
+uint32_t civ3::crt::print_line_format(rc::Cpu& c, uint32_t depth, gaddr<CrtFile> stream, gaddr<const char> line) {
 	lock_stream(c, depth, stream);
-	const uint32_t written = civ3::call_at(c, depth, civ3__output, {stream, format, argptr});
+	const uint32_t written = direct_at<runtime_output>(c, depth, CrtFile(c, stream.addr), line, line.as<const void>());
 	unlock_stream(c, depth, stream);
 	return written;
 }
@@ -308,61 +359,66 @@ uint32_t civ3::crt::print_list(rc::Cpu& c, uint32_t depth, uint32_t stream, uint
 // longer than the buffer (a precision from a file's format) reaches them as
 // it reaches the original's, and the calls are below them; the rest are
 // locals here.
-CIV3_CDECL(_output) {
+uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void>) {
 	constexpr uint32_t depth = 4 + 0x248;
-	const uint32_t frame = c.esp - 4;
-	const uint32_t buffer = frame - 0x248, buffer_end = frame - 0x49, prefix = frame - 0x16, charsout = frame - 0x14;
-	// The original reads the stream, the format's place and the va_list's
-	// from their argument slots, which its callees' writes can reach.
-	const uint32_t stream_slot = c.esp + 4, format_slot = c.esp + 8, argptr = c.esp + 0xC;
-	const auto stream = [&] { return rd32(c, stream_slot); };
+	const Frame frame(c);
+	const Bytes conversion(c, frame.local<uint8_t>(depth).ptr());
+	const uint32_t buffer = conversion.ptr().addr;
+	const uint32_t buffer_end = frame.local<uint8_t>(4 + 0x49).addr;
+	const uint32_t prefix = frame.local<uint8_t>(4 + 0x16).addr;
+	const Local<uint32_t> charsout = frame.local<uint32_t>(4 + 0x14);
+	// The original reloads these argument slots, which the conversion's
+	// writes can reach.
+	const Local<uint32_t> stream_slot = frame.arg<uint32_t>(0);
+	const Local<uint32_t> format_slot = frame.arg<uint32_t>(1);
+	const Local<uint32_t> argptr = frame.arg<uint32_t>(2);
+	const auto stream = [&] { return CrtFile(c, stream_slot.get()); };
 
-	// The format's place.
 	uint32_t format = 0;
 	const auto int_arg = [&] {
-		wr32(c, argptr, rd32(c, argptr) + 4);
-		return rd32(c, rd32(c, argptr) - 4);
+		argptr.set(argptr.get() + 4);
+		return Bytes(c, argptr.get() - 4).at<uint32_t>(0).get();
 	};
 	const auto write_char = [&](uint8_t ch) { write_character(c, depth, sx8(ch), stream(), charsout); };
 	const auto pad = [&](uint8_t ch, uint32_t n) {
 		for (; s32(n) > 0; --n) {
 			write_character(c, depth, ch, stream(), charsout);
-			if (rd32(c, charsout) == 0xffffffffu) break;
+			if (charsout.get() == 0xffffffffu) break;
 		}
 	};
 	const auto write = [&](uint32_t s, uint32_t n) {
 		for (; s32(n) > 0; --n) {
-			write_char(rd8(c, s++));
-			if (rd32(c, charsout) == 0xffffffffu) break;
+			write_char(Bytes(c, s++).at<uint8_t>(0).get());
+			if (charsout.get() == 0xffffffffu) break;
 		}
 	};
-	const auto length = [&](uint32_t s) { return static_cast<uint32_t>(std::strlen(civ3::ptr(c, s))); };
+	const auto length = [&](uint32_t s) { return static_cast<uint32_t>(Bytes(c, s).str().size()); };
 
 	// The conversion's state. A conversion that has no text of its own
 	// writes the last one's again, which before the first is whatever the
 	// original's frame holds there.
 	State state = normal;
 	uint32_t flags = 0, fldwidth = 0, precision = 0, prefixlen = 0, hexadd = 0, textlen = 0;
-	uint32_t text = rd32(c, frame - 8);
+	uint32_t text = frame.local<uint32_t>(4 + 8).get();
 	bool capexp = false, no_output = false, bufferiswide = false;
 
 	// The next character of the format, from its slot.
 	const auto next_char = [&] {
-		format = rd32(c, format_slot);
-		const uint8_t ch = rd8(c, format++);
-		wr32(c, format_slot, format);
+		format = format_slot.get();
+		const uint8_t ch = Bytes(c, format++).at<uint8_t>(0).get();
+		format_slot.set(format);
 		return ch;
 	};
-	wr32(c, charsout, 0);
-	for (uint8_t ch; (ch = next_char()) && s32(rd32(c, charsout)) >= 0;) {
+	charsout.set(0);
+	for (uint8_t ch; (ch = next_char()) && s32(charsout.get()) >= 0;) {
 		// The character's class (by __lookuptable's low nibble, 0 outside
 		// ' ' to 'x'), then the next state (the high nibble of the entry for
 		// the class and the state).
 		const int8_t sch = static_cast<int8_t>(ch);
 		const uint32_t cls =
-			sch >= ' ' && sch <= 'x' ? rd8(c, civ3::globals::__lookuptable + static_cast<uint32_t>(sch - ' ')) & 0xF : 0;
+			sch >= ' ' && sch <= 'x' ? format_dispatch_table(c)[static_cast<uint32_t>(sch - ' ')].get() & 0xF : 0;
 		state = static_cast<State>(static_cast<uint32_t>(
-			static_cast<int32_t>(static_cast<int8_t>(rd8(c, civ3::globals::__lookuptable + state + cls * 8))) >> 4));
+			static_cast<int32_t>(static_cast<int8_t>(format_dispatch_table(c)[state + cls * 8].get())) >> 4));
 		switch (state) {
 		case normal:
 			goto normal_char;
@@ -407,9 +463,9 @@ CIV3_CDECL(_output) {
 		case size:
 			switch (ch) {
 			case 'I':
-				if (rd8(c, format) == '6' && rd8(c, format + 1) == '4') {
+				if (Bytes(c, format).at<uint8_t>(0).get() == '6' && Bytes(c, format).at<uint8_t>(1).get() == '4') {
 					format += 2;
-					wr32(c, format_slot, format);
+					format_slot.set(format);
 					flags |= fl_i64;
 					continue;
 				}
@@ -438,13 +494,13 @@ CIV3_CDECL(_output) {
 			text = int_arg();
 			uint32_t p;
 			if (flags & (fl_long | fl_widechar)) {
-				if (!text) text = rd32(c, civ3::globals::__wnullstring);
+				if (!text) text = null_wide_string(c).get();
 				bufferiswide = true;
-				for (p = text; max-- && rc::rd16(c.mem, p); p += 2) {}
+				for (p = text; max-- && Bytes(c, p).at<uint16_t>(0).get(); p += 2) {}
 				textlen = static_cast<uint32_t>(s32(p - text) >> 1);
 			} else {
-				if (!text) text = rd32(c, civ3::globals::__nullstring);
-				for (p = text; max-- && rd8(c, p); ++p) {}
+				if (!text) text = null_string(c).get();
+				for (p = text; max-- && Bytes(c, p).at<uint8_t>(0).get(); ++p) {}
 				textlen = p - text;
 			}
 			break;
@@ -459,14 +515,14 @@ CIV3_CDECL(_output) {
 				// which nothing reads: civ3/crt/fileops.cpp).
 				const uint32_t wc = int_arg() & 0xffff;
 				if (wc < 0x100) {
-					wr8(c, buffer, wc);
+					conversion.at<uint8_t>(0) = static_cast<uint8_t>(wc);
 					textlen = 1;
 				} else {
 					textlen = 0xFFFFFFFFu;
 					no_output = true;
 				}
 			} else {
-				wr8(c, buffer, int_arg());
+				conversion.at<uint8_t>(0) = static_cast<uint8_t>(int_arg());
 				textlen = 1;
 			}
 			text = buffer;
@@ -474,19 +530,19 @@ CIV3_CDECL(_output) {
 		case 'Z': {
 			// A counted string (ANSI_STRING or UNICODE_STRING: lengths, then
 			// the buffer).
-			const uint32_t counted = int_arg();
-			const uint32_t s = counted ? rd32(c, counted + 4) : 0;
+			const CountedString counted(c, int_arg());
+			const uint32_t s = counted ? counted.buffer().get() : 0;
 			if (!s) {
-				text = rd32(c, civ3::globals::__nullstring);
+				text = null_string(c).get();
 				textlen = length(text);
 			} else if (flags & fl_widechar) {
 				text = s;
-				textlen = sx16(rc::rd16(c.mem, counted)) >> 1;
+				textlen = sx16(counted.length().get()) >> 1;
 				bufferiswide = true;
 			} else {
 				bufferiswide = false;
 				text = s;
-				textlen = sx16(rc::rd16(c.mem, counted));
+				textlen = sx16(counted.length().get());
 			}
 			break;
 		}
@@ -505,16 +561,15 @@ CIV3_CDECL(_output) {
 			} else if (!precision && ch == 'g') {
 				precision = 1;
 			}
-			const uint32_t arg = rd32(c, argptr);
-			wr32(c, argptr, arg + 8);
-			const uint64_t bits = rd32(c, arg) | uint64_t{rd32(c, arg + 4)} << 32;
+			const Bytes arg(c, argptr.get());
+			argptr.set(argptr.get() + 8);
+			const uint64_t bits = arg.at<uint32_t>(0).get() | uint64_t{arg.at<uint32_t>(4).get()} << 32;
 			std::string t = float_text(bits, ch, s32(precision), capexp);
 			const bool alternate = flags & fl_alternate;
 			if (alternate && !precision) force_point(t);
 			if (ch == 'g' && !alternate) crop_zeros(t);
-			civ3::guest_copy(c, buffer, t.c_str(), t.size() + 1);
-			RC_AUDIT_WRITE(buffer, static_cast<uint32_t>(t.size() + 1));
-			if (rd8(c, buffer) == '-') {
+			conversion.copy(t.c_str(), t.size() + 1);
+			if (Bytes(c, buffer).at<uint8_t>(0).get() == '-') {
 				flags |= fl_negative;
 				text = buffer + 1;
 			}
@@ -526,9 +581,9 @@ CIV3_CDECL(_output) {
 			// the argument points to; nothing is written.
 			const uint32_t p = int_arg();
 			if (flags & fl_short) {
-				rc::wr16(c.mem, p, rc::rd16(c.mem, charsout));
+				Bytes(c, p).at<uint16_t>(0) = Bytes(c, charsout.ptr()).at<uint16_t>(0).get();
 			} else {
-				wr32(c, p, rd32(c, charsout));
+				Bytes(c, p).at<uint32_t>(0) = charsout.get();
 			}
 			no_output = true;
 			continue;
@@ -547,8 +602,8 @@ CIV3_CDECL(_output) {
 				radix = 16;
 				if (flags & fl_alternate) {
 					// 0x or 0X.
-					wr8(c, prefix, '0');
-					wr8(c, prefix + 1, hexadd + 0x51);
+					Bytes(c, prefix).at<uint8_t>(0) = static_cast<uint8_t>('0');
+					Bytes(c, prefix).at<uint8_t>(1) = static_cast<uint8_t>(hexadd + 0x51);
 					prefixlen = 2;
 				}
 			} else if (ch == 'o') {
@@ -591,12 +646,12 @@ CIV3_CDECL(_output) {
 				if (s32(digits_left) <= 0 && !left) break;
 				uint8_t digit = left ? static_cast<uint8_t>(digits[--left]) : '0';
 				if (radix == 16 && hexadd == 7 && digit >= 'a') digit -= 'a' - 'A';
-				wr8(c, text--, digit);
+				Bytes(c, text--).at<uint8_t>(0) = static_cast<uint8_t>(digit);
 			}
 			textlen = buffer_end - text++;
 			// # forces a leading 0 to octal.
-			if (flags & fl_forceoctal && (rd8(c, text) != '0' || !textlen)) {
-				wr8(c, --text, '0');
+			if (flags & fl_forceoctal && (Bytes(c, text).at<uint8_t>(0).get() != '0' || !textlen)) {
+				Bytes(c, --text).at<uint8_t>(0) = static_cast<uint8_t>('0');
 				++textlen;
 			}
 			break;
@@ -611,7 +666,7 @@ CIV3_CDECL(_output) {
 			if (flags & fl_signed) {
 				const uint8_t sign = flags & fl_negative ? '-' : flags & fl_sign ? '+' : flags & fl_signsp ? ' ' : 0;
 				if (sign) {
-					wr8(c, prefix, sign);
+					Bytes(c, prefix).at<uint8_t>(0) = static_cast<uint8_t>(sign);
 					prefixlen = 1;
 				}
 			}
@@ -626,7 +681,7 @@ CIV3_CDECL(_output) {
 				// bits).
 				uint32_t p = text;
 				for (uint32_t left = textlen; left; --left) {
-					const uint16_t wc = rc::rd16(c.mem, p);
+					const uint16_t wc = Bytes(c, p).at<uint16_t>(0).get();
 					p += 2;
 					if (wc >= 0x100) break;
 					write_char(static_cast<uint8_t>(wc));
@@ -640,14 +695,16 @@ CIV3_CDECL(_output) {
 
 	normal_char:
 		bufferiswide = false;
-		if (rd8(c, rd32(c, civ3::globals::_pctype) + 2 * uint32_t{ch} + 1) & 0x80) {
+		if (Bytes(character_types(c)).at<uint8_t>(2 * uint32_t{ch} + 1).get() & 0x80) {
 			// A lead byte: it and the next character are written as they are.
 			write_char(ch);
-			ch = rd8(c, format++);
-			wr32(c, format_slot, format);
+			ch = Bytes(c, format++).at<uint8_t>(0).get();
+			format_slot.set(format);
 		}
 		write_char(ch);
 	}
 
-	return rd32(c, charsout);
+	return charsout.get();
 }
+
+CIV3_ADAPTER(_output, runtime_output);

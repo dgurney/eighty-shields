@@ -13,6 +13,11 @@
 // the calls are below it. Its arithmetic wraps, and its divisions by the
 // rules' values trap on a zero divisor as `idiv` does.
 
+#include "civ3/guest/bytes.h"
+#include "civ3/game/map_yields.h"
+#include "civ3/guest/frame.h"
+#include "civ3/game/scenario.h"
+#include "civ3/source_literals.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/citizen.h"
@@ -29,18 +34,6 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(map_food_yield_at);
-CIV3_HAND_WRITTEN(map_shield_yield_at);
-CIV3_HAND_WRITTEN(map_commerce_yield_at);
-CIV3_HAND_WRITTEN(city_tourism);
-CIV3_HAND_WRITTEN(city_wealth_income);
-CIV3_HAND_WRITTEN(city_resisting_citizens);
-CIV3_HAND_WRITTEN(count_units_at);
-CIV3_HAND_WRITTEN(city_specialist_commerce);
-CIV3_HAND_WRITTEN(city_rate_commerce);
-CIV3_HAND_WRITTEN(resource_is_luxury);
-CIV3_HAND_WRITTEN(city_count_improvements_with_flag);
-
 namespace {
 
 using civ3::Citizen;
@@ -52,7 +45,6 @@ using civ3::Tile;
 using civ3::biq::Building;
 using rc::Cpu;
 
-constexpr uint32_t player_size = sizeof(Player::Layout);
 // The tiles a city works, neighbor_offset's first 21.
 constexpr int32_t city_tiles = 21;
 // A city's status (City::Status): in civil disorder its tiles' food is all it
@@ -94,36 +86,26 @@ int32_t quotient(Cpu& c, int32_t a, int32_t b, const char* fn) {
 	return a / b;
 }
 
-int32_t building_count(const Cpu& c) { return Field<int32_t>(c.mem, civ3::globals::scenario_building_count); }
+int32_t building_count(const Cpu& c) { return civ3::the_scenario(c).building_count(); }
 Building building(const Cpu& c, int32_t b) {
-	return civ3::Ptr<Building>(c.mem, civ3::globals::scenario_buildings)[u32(b)];
+	return civ3::the_scenario(c).buildings()[u32(b)];
 }
 civ3::biq::Citizen citizen_type(const Cpu& c, int32_t t) {
-	return civ3::Ptr<civ3::biq::Citizen>(c.mem, civ3::globals::scenario_citizens)[u32(t)];
+	return civ3::the_scenario(c).citizens()[u32(t)];
 }
 civ3::biq::Government government(const Cpu& c, int32_t g) {
-	return civ3::Ptr<civ3::biq::Government>(c.mem, civ3::globals::scenario_governments)[u32(g)];
+	return civ3::the_scenario(c).governments()[u32(g)];
 }
 civ3::biq::Difficulty difficulty(const Cpu& c, int32_t d) {
-	return civ3::Ptr<civ3::biq::Difficulty>(c.mem, civ3::globals::scenario_difficulties)[u32(d)];
+	return civ3::the_scenario(c).difficulties()[u32(d)];
 }
 // The world size's optimal number of cities.
 int32_t optimal_cities(const Cpu& c) {
 	const int32_t size = civ3::the_map(c).world().world_size();
-	return civ3::Ptr<civ3::biq::WorldSize>(c.mem, civ3::globals::scenario_world_sizes)[u32(size)].optimal_cities();
+	return civ3::the_scenario(c).world_sizes()[u32(size)].optimal_cities();
 }
-int32_t rule(const Cpu& c, uint32_t global) { return Field<int32_t>(c.mem, global); }
 
 Player owner(const Cpu& c, const City& city) { return civ3::player(c, city.owner()); }
-// The owner's field at its players_ global.
-template <class T> T owner_field(const Cpu& c, const City& city, uint32_t first) {
-	return Field<T>(c.mem, first + city.owner() * player_size);
-}
-
-// The array the owner's pointer at its players_ global points to.
-template <class T> civ3::Ptr<Field<T>> owner_array(const Cpu& c, const City& city, uint32_t first) {
-	return {c.mem, first + city.owner() * player_size};
-}
 
 // The tile's index as the original inlines tile_at's, unchecked, of 16-bit
 // coordinates.
@@ -151,7 +133,7 @@ City city_of(const Cpu& c, int32_t id) { return civ3::find_city(civ3::the_city_l
 
 // A citizen of the city's list by its slot, as the original inlines the
 // lookup: none without slots, outside them or in an empty one.
-Citizen citizen_at(const Cpu& c, const City& city, int32_t i) { return {c.mem, city.citizens().object(i)}; }
+Citizen citizen_at(const Cpu& c, const City& city, int32_t i) { return {c, city.citizens().object(i)}; }
 
 // The original's comparison of two cities' distances to the capital, inlined
 // in corrupted_yield's loop over the owner's cities: `other` is nearer by the
@@ -181,17 +163,16 @@ namespace civ3::cities {
 
 // The kind's slot holds the owner's byte meanwhile, which nothing reads.
 int32_t tile_yield_at(rc::Cpu& c, City city, int32_t kind, int32_t x, int32_t y) {
-	rc::HostFn fn;
+	if (kind < food || kind > commerce) return 0;
+	const Map map = the_map(c);
+	const int32_t player = city.owner();
+	const int32_t terrain = tile_there(c, 0, x, y).terrain_type(c);
 	switch (kind) {
-	case food: fn = civ3_map_food_yield_at; break;
-	case shields: fn = civ3_map_shield_yield_at; break;
-	case commerce: fn = civ3_map_commerce_yield_at; break;
+	case food: return direct<map::food_yield_at>(c, map, x, y, terrain, player, 0, city);
+	case shields: return direct<map::shield_yield_at>(c, map, x, y, terrain, player, 0, city);
+	case commerce: return direct<map::commerce_yield_at>(c, map, x, y, terrain, player, 0, city);
 	default: return 0;
 	}
-	const uint8_t player = city.owner();
-	const uint32_t terrain = tile_there(c, 0, x, y).call_virtual(c, Tile::terrain_type_slot);
-	return static_cast<int32_t>(
-		method_at(c, 0, fn, globals::map, {u32(x), u32(y), terrain, player, 0, city.addr}));
 }
 
 // neighbor_offset's offsets are locals: for the city's own tile 0x18 and 0x14
@@ -199,13 +180,13 @@ int32_t tile_yield_at(rc::Cpu& c, City city, int32_t kind, int32_t x, int32_t y)
 // and 8 for one in its area.
 void recompute_yields_and_happiness(rc::Cpu& c, City city) {
 	constexpr uint32_t depth = 0x18;
-	const uint32_t entry = c.esp;
+	const Frame frame(c);
 	for (uint32_t k = 0; k < 3; ++k) city.tile_yields()[k] = 0;
 	const auto place = [&](int32_t n, uint32_t dx, uint32_t dy, int32_t& x, int32_t& y) {
-		direct_at<map::neighbor_offset>(c, depth, n, gaddr<int32_t>(entry - dx), gaddr<int32_t>(entry - dy));
+		direct_at<map::neighbor_offset>(c, depth, n, frame.local<int32_t>(dx).ptr(), frame.local<int32_t>(dy).ptr());
 		const Map map = the_map(c);
-		x = direct_at<map::wrap_x>(c, depth, map, plus(city.x(), Field<int32_t>(c.mem, entry - dx)));
-		y = direct_at<map::wrap_y>(c, depth, map, plus(city.y(), Field<int32_t>(c.mem, entry - dy)));
+		x = direct_at<map::wrap_x>(c, depth, map, plus(city.x(), frame.local<int32_t>(dx)));
+		y = direct_at<map::wrap_y>(c, depth, map, plus(city.y(), frame.local<int32_t>(dy)));
 		return on_map(c, x, y);
 	};
 	const auto add_yields = [&](int32_t x, int32_t y) {
@@ -225,10 +206,10 @@ void recompute_yields_and_happiness(rc::Cpu& c, City city) {
 		const int32_t size = city.population().size();
 		int32_t resisting = 0;
 		for (int32_t i = 0; i <= city.citizens().last(); ++i) {
-			const Citizen z{c.mem, direct_at<id_list::object>(c, depth, city.citizens(), i)};
+			const Citizen z{c, direct_at<id_list::object>(c, depth, city.citizens(), i)};
 			if (z && z.status() != 0) ++resisting;
 		}
-		city.yields()[City::food_eaten] = times(minus(size, resisting), rule(c, globals::scenario_food_per_citizen));
+		city.yields()[City::food_eaten] = times(minus(size, resisting), civ3::the_scenario(c).rules().food_per_citizen());
 	}
 	city.yields()[City::food_surplus] = minus(city.tile_yields()[food], city.yields()[City::food_eaten]);
 	direct<recompute_production>(c, city);
@@ -268,15 +249,16 @@ void recompute_commerce(rc::Cpu& c, City city) {
 	const int32_t tiles = city.tile_yields()[commerce];
 	for (int32_t b = 0; b < building_count(c); ++b)
 		if (direct<has_improvement>(c, city, b, true))
-			tourism = plus(tourism, static_cast<int32_t>(method_at(c, 0, civ3_city_tourism, city.addr, {u32(b)})));
+			tourism = plus(tourism, civ3::direct_at<civ3::cities::tourism>(c, 0,
+				civ3::City(c, city.addr), b));
 	const int32_t total = plus(tourism, tiles);
 	const int32_t corruption = direct<corrupted_yield>(c, city, total, false);
 	city.yields()[City::corruption] = corruption;
 	const int32_t net = minus(total, corruption);
 	city.yields()[City::commerce_net] = net;
-	const int32_t luxury_rate = owner_field<int32_t>(c, city, globals::players_luxury_rate);
+	const int32_t luxury_rate = civ3::player(c, city.owner()).luxury_rate();
 	city.yields()[City::luxury] = plus(times(luxury_rate, net), 5) / rate_tenths;
-	const int32_t science_rate = owner_field<int32_t>(c, city, globals::players_science_rate);
+	const int32_t science_rate = civ3::player(c, city.owner()).science_rate();
 	const int32_t science = plus(times(science_rate, net), 5) / rate_tenths;
 	city.yields()[City::science] = science;
 	if (plus(science, city.yields()[City::luxury]) > net) city.yields()[City::luxury] = minus(net, science);
@@ -296,7 +278,8 @@ void recompute_commerce(rc::Cpu& c, City city) {
 	city.yields()[City::luxury] = times(luxury_factor, city.yields()[City::luxury]) / 2;
 	city.yields()[City::science] = times(science_factor, city.yields()[City::science]) / 2;
 	city.yields()[City::tax] = times(tax_factor, city.yields()[City::tax]) / 2;
-	city.yields()[City::tax] += static_cast<int32_t>(call_method(c, civ3_city_wealth_income, city.addr));
+	city.yields()[City::tax] += civ3::direct<civ3::cities::wealth_income>(c,
+		civ3::City(c, city.addr));
 	for (uint32_t k = City::luxury; k <= City::tax; ++k)
 		if (city.yields()[k] < 0) city.yields()[k] = 0;
 	city.yields()[City::commerce_net] =
@@ -320,8 +303,8 @@ void recompute_commerce(rc::Cpu& c, City city) {
 // 0, happy ones content.
 void recompute_happiness(rc::Cpu& c, City city) {
 	constexpr uint32_t depth = 8;
-	const gaddr<int32_t> happy_at(c.esp - 8), content_at(c.esp - 4);
-	Field<int32_t> happy(c.mem, happy_at.addr), content(c.mem, content_at.addr);
+	const gaddr<int32_t> happy_at = civ3::Frame(c).local<int32_t>(8).ptr(), content_at = civ3::Frame(c).local<int32_t>(4).ptr();
+	Local<int32_t> happy = deref(c, happy_at), content = deref(c, content_at);
 	using Mood = Citizen::Mood;
 	happy = 0;
 	content = 0;
@@ -329,40 +312,45 @@ void recompute_happiness(rc::Cpu& c, City city) {
 	direct_at<add_happiness_from_buildings>(c, depth, city, content_at, happy_at);
 	if (city.draft_unhappy_turns() > 0) {
 		const int32_t faces = plus(quotient(c, minus(city.draft_unhappy_turns(), 1),
-		                                    rule(c, globals::scenario_draft_turn_penalty), "city_recompute_happiness"),
+		                                    civ3::the_scenario(c).rules().draft_turn_penalty(), "city_recompute_happiness"),
 		                           1);
 		happy -= faces;
 		city.unhappiness()[City::unhappy_draft] += static_cast<uint8_t>(faces);
 	}
-	if (static_cast<int32_t>(method_at(c, depth, civ3_city_resisting_citizens, city.addr, {any})) <= 0) {
+	if (civ3::direct_at<civ3::cities::resisting_citizens>(c, depth, civ3::City(c, city.addr),
+		static_cast<int32_t>(any)) <= 0) {
 		const int32_t police = static_cast<int32_t>(
-			call_at(c, depth, civ3_count_units_at, {u32(city.x()), u32(city.y()), police_filter, any, 0, any}));
+			static_cast<uint32_t>(civ3::direct_at<civ3::map::count_units_at>(c, depth, city.x(), city.y(), police_filter,
+				static_cast<int32_t>(any), 0, static_cast<int32_t>(any))));
 		const int32_t limit =
-			government(c, owner_field<int32_t>(c, city, globals::players_government)).military_police_limit();
+			government(c, civ3::player(c, city.owner()).government()).military_police_limit();
 		content += limit < 0 || police < 0 ? 0 : police > limit ? limit : police;
 	}
 	const int32_t specialists =
-		static_cast<int32_t>(method_at(c, depth, civ3_city_specialist_commerce, city.addr, {0, 0}));
+		civ3::direct_at<civ3::cities::specialist_commerce>(c, depth, civ3::City(c, city.addr),
+			0, false);
 	const int32_t luxury =
-		plus(specialists, static_cast<int32_t>(method_at(c, depth, civ3_city_rate_commerce, city.addr, {0, 0})));
-	happy += quotient(c, luxury, rule(c, globals::scenario_citizens_per_happy_face), "city_recompute_happiness");
+		plus(specialists, civ3::direct_at<civ3::cities::rate_commerce>(c, depth,
+			civ3::City(c, city.addr), 0, false));
+	happy += quotient(c, luxury, civ3::the_scenario(c).rules().citizens_per_happy_face(), "city_recompute_happiness");
 	int32_t luxuries = 0;
-	for (int32_t g = 0; g < Field<int32_t>(c.mem, globals::scenario_good_count); ++g) {
+	for (int32_t g = 0; g < civ3::the_scenario(c).resource_count(); ++g) {
 		if (!direct_at<has_resource>(c, depth, city, g)) continue;
-		const uint32_t good = Field<uint32_t>(c.mem, globals::scenario_goods) + u32(g) * sizeof(biq::Resource::Layout);
-		if (static_cast<uint8_t>(method_at(c, depth, civ3_resource_is_luxury, good)) && luxuries < max_luxuries)
+		const biq::Resource good = civ3::the_scenario(c).resources()[u32(g)];
+		if (civ3::direct_at<civ3::biq::resource::is_luxury>(c, depth,
+			good) && luxuries < max_luxuries)
 			++luxuries;
 	}
 	int32_t faces = luxuries;
-	if (static_cast<int32_t>(method_at(c, depth, civ3_city_count_improvements_with_flag, city.addr,
-	                                   {Building::increases_luxury_trade})) > 0)
-		faces = Field<int32_t>(c.mem, globals::marketplace_luxury_faces + 4 * u32(luxuries));
+	if (civ3::direct_at<civ3::cities::count_improvements_with_flag>(c, depth,
+		civ3::City(c, city.addr), Building::increases_luxury_trade) > 0)
+		faces = ::civ3::source_literals::marketplace_luxury_faces.get()[u32(luxuries)];
 	const int32_t propaganda = city.propaganda_unhappy();
 	city.unhappiness()[City::unhappy_propaganda] += static_cast<uint8_t>(propaganda);
 	happy += minus(faces, propaganda);
 	if (city.rush_unhappy_turns() > 0) {
 		const int32_t rushed = plus(quotient(c, minus(city.rush_unhappy_turns(), 1),
-		                                     rule(c, globals::scenario_hurry_turn_penalty), "city_recompute_happiness"),
+		                                     civ3::the_scenario(c).rules().hurry_turn_penalty(), "city_recompute_happiness"),
 		                            1);
 		happy -= rushed;
 		city.unhappiness()[City::unhappy_oppression] += static_cast<uint8_t>(rushed);
@@ -428,7 +416,7 @@ void recompute_happiness(rc::Cpu& c, City city) {
 	for (uint32_t k = 0; k < City::unhappy_causes; ++k) sum = plus(sum, causes[k]);
 	if (sum == 0) return;
 	const double total = static_cast<double>(sum);
-	const double hundred = static_cast<double>(civ3::load<float>(c.mem, globals::float_100));
+	const double hundred = static_cast<double>(::civ3::source_literals::float_100.get());
 	for (uint32_t k = 0; k < City::unhappy_causes; ++k)
 		causes[k] = static_cast<uint8_t>(civ3::ftol(static_cast<double>(causes[k].get()) / total * hundred));
 }
@@ -446,9 +434,9 @@ int32_t corrupted_yield(rc::Cpu& c, City city, int32_t yield, bool reduced) {
 	const char* fn = "city_compute_corrupted_yield";
 	if (yield <= 0) return 0;
 	if (reduced && (city.status() & civil_disorder) == civil_disorder) return yield;
-	const City capital = city_of(c, owner_field<int32_t>(c, city, globals::players_capital));
+	const City capital = city_of(c, civ3::player(c, city.owner()).capital());
 	if (!capital) return 0;
-	const int32_t gov = owner_field<int32_t>(c, city, globals::players_government);
+	const int32_t gov = civ3::player(c, city.owner()).government();
 	const int32_t kind = government(c, gov).corruption();
 	if (kind == catastrophic) return yield;
 
@@ -457,7 +445,7 @@ int32_t corrupted_yield(rc::Cpu& c, City city, int32_t yield, bool reduced) {
 		if (!direct<has_improvement>(c, city, b, true) || direct<improvement_obsolete>(c, city, b)) continue;
 		if (building(c, b).flags() & Building::reduces_city_corruption) ++reducers;
 	}
-	if (city.id() == owner_field<int32_t>(c, city, globals::players_capital)) reducers = plus(reducers, capital_reducers);
+	if (city.id() == civ3::player(c, city.owner()).capital()) reducers = plus(reducers, capital_reducers);
 	const int32_t world = optimal_cities(c);
 	int32_t optimal = direct<players::optimal_city_count>(c, owner(c, city));
 	optimal = plus(optimal, times(world, reducers) / 4);
@@ -473,7 +461,7 @@ int32_t corrupted_yield(rc::Cpu& c, City city, int32_t yield, bool reduced) {
 		City wonder{c, 0};
 		const uint32_t kinds = bldg.characteristics();
 		if (kinds & Building::small_wonder) {
-			wonder = city_of(c, owner_array<int32_t>(c, city, globals::players_small_wonder_cities)[u32(b)]);
+			wonder = city_of(c, civ3::player(c, city.owner()).small_wonder_cities()[u32(b)]);
 		} else if (kinds & Building::wonder) {
 			wonder = city_of(c, direct<game::wonder_city>(c, the_game(c), b));
 			if (wonder && wonder.owner() != city.owner()) wonder = City{c, 0};
@@ -494,9 +482,9 @@ int32_t corrupted_yield(rc::Cpu& c, City city, int32_t yield, bool reduced) {
 	case communal: share = quarter / 4; break;
 	default: break;
 	}
-	const int32_t capital_id = owner_field<int32_t>(c, city, globals::players_capital);
+	const int32_t capital_id = civ3::player(c, city.owner()).capital();
 	if (capital_id == -1 ||
-	    !direct<trade_net::connected>(c, TradeNet(c, globals::trade_net), city,
+	    !direct<trade_net::connected>(c, civ3::the_trade_net(c), city,
 	                                  City{c, direct<id_list::object>(c, the_city_list(c), capital_id)},
 	                                  static_cast<int32_t>(city.owner())))
 		share = times(share, 5) / 4;
@@ -509,7 +497,7 @@ int32_t corrupted_yield(rc::Cpu& c, City city, int32_t yield, bool reduced) {
 
 	int32_t nearer = 0;
 	if (kind == communal) {
-		nearer = owner_field<int32_t>(c, city, globals::players_city_count) / 2;
+		nearer = civ3::player(c, city.owner()).city_count() / 2;
 	} else {
 		const IdList cities = the_city_list(c);
 		for (int32_t id = 0; id <= cities.last(); ++id) {
@@ -530,7 +518,7 @@ int32_t corrupted_yield(rc::Cpu& c, City city, int32_t yield, bool reduced) {
 		if (z && z.status() == 0) specialists = plus(specialists, citizen_type(c, z.worker_type()).corruption());
 	}
 	corruption = specialists < corruption ? minus(corruption, specialists) : 0;
-	const int32_t level = owner_field<int32_t>(c, city, globals::players_difficulty);
+	const int32_t level = civ3::player(c, city.owner()).difficulty();
 	corruption = times(difficulty(c, level).corruption_percent(), corruption) / 100;
 	const int32_t left = minus(cap_tenths, reducers);
 	const int32_t cap = times(left < 0 ? 0 : left, yield) / 10;
@@ -546,7 +534,7 @@ int32_t corrupted_yield(rc::Cpu& c, City city, int32_t yield, bool reduced) {
 // continental effects). A wonder that doubles a building's happiness
 // doubles each.
 void add_happiness_from_buildings(rc::Cpu& c, City city, gaddr<int32_t> content_at, gaddr<int32_t>) {
-	Field<int32_t> content(c.mem, content_at.addr);
+	Local<int32_t> content = deref(c, content_at);
 	for (int32_t b = 0; b < building_count(c); ++b) {
 		const Player p = owner(c, city);
 		const auto doubled = [&](int32_t v) {
@@ -558,7 +546,7 @@ void add_happiness_from_buildings(rc::Cpu& c, City city, gaddr<int32_t> content_
 			const int32_t tech = building(c, b).obsolete_by();
 			if (tech != -1 && direct<players::has_tech>(c, p, tech)) continue;
 		}
-		int32_t others = owner_array<int16_t>(c, city, globals::players_building_counts)[u32(b)];
+		int32_t others = civ3::player(c, city.owner()).building_counts()[u32(b)];
 		if (direct<has_improvement>(c, city, b, true) && !obsolete(c, 0, city, b)) {
 			--others;
 			if (const int32_t h = building(c, b).happy(); h > 0) content += doubled(h);
@@ -594,8 +582,8 @@ int32_t optimal_city_count(rc::Cpu& c, Player p) {
 	const int32_t kind = government(c, p.government()).corruption();
 	const int32_t wonders = direct<count_wonders_with_small_flag>(c, p, reduces_corruption, City{c, 0});
 	int32_t n = plus(world, times(times(wonders, world), 3) / (kind != communal ? 8 : 1));
-	const biq::Civilization civ = Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[u32(p.race())];
-	if (static_cast<uint8_t>(civ.call_virtual(c, biq::Civilization::has_trait_slot, {optimal_cities_trait})))
+	const biq::Civilization civ = civ3::the_scenario(c).civilizations()[u32(p.race())];
+	if (static_cast<uint8_t>(civ.has_trait(c, optimal_cities_trait)))
 		n = plus(n, world / 4);
 	switch (government(c, p.government()).corruption()) {
 	case minimal:

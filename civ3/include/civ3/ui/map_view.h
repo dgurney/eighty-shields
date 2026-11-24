@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "civ3/engine/pcx.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/ui/regions.h"
@@ -30,7 +31,8 @@ struct Point16 : View<Point16, Point16Layout> {
 struct MapViewTileLayout {
 	uint16_t x;                        // 0x00
 	uint16_t y;                        // 0x02
-	uint32_t allocator;                // 0x04, the vector's
+	uint8_t allocator;                 // 0x04, the vector's
+	uint8_t allocator_padding[3];
 	gaddr<uint32_t> first;             // 0x08
 	gaddr<uint32_t> last;              // 0x0c
 	gaddr<uint32_t> end;               // 0x10
@@ -59,13 +61,13 @@ struct MapViewLayout {
 	// or its top moved in by half the margin its map's shape leaves (its
 	// right and bottom the box's).
 	int32_t place[4];                  // 0x08, left, top, right, bottom
-	uint8_t terrain[0x2b8];            // 0x18, a Surface
-	uint8_t territory[0x2b8];          // 0x2d0, a Surface
-	uint8_t shaded[0x2b8];             // 0x588, a Surface
-	gaddr<uint32_t> points;            // 0x840, by pixel (row by row): its x and y words
+	embed<Surface> terrain;            // 0x18, a Surface
+	embed<Surface> territory;          // 0x2d0, a Surface
+	embed<Surface> shaded;             // 0x588, a Surface
+	gaddr<Point16> points;            // 0x840, by pixel (row by row): its x and y words
 	// By map tile (row by row, every place of the map's width), new[]'s
 	// with its count the dword before it.
-	gaddr<MapViewTileLayout> tiles;    // 0x844
+	gaddr<MapViewTile> tiles;    // 0x844
 	int32_t tile_pixels;               // 0x848, its width over the map's: the pixels across of a tile
 	// The map's width over its height, whole (map_view_lay_out's), and the
 	// size it was laid out at, of which its own (width, height) is the
@@ -73,7 +75,7 @@ struct MapViewLayout {
 	int32_t aspect;                    // 0x84c
 	int32_t box_width;                 // 0x850
 	int32_t box_height;                // 0x854
-	uint8_t drawn[0x2b8];              // 0x858, a Surface
+	embed<Surface> drawn;              // 0x858, a Surface
 	int32_t width;                     // 0xb10
 	int32_t height;                    // 0xb14
 	int32_t laid_out;                  // 0xb18, 1 once map_view_lay_out ran
@@ -96,6 +98,9 @@ struct MapView : View<MapView, MapViewLayout> {
 };
 
 namespace ui {
+
+uint32_t map_view_tint_land(rc::Cpu& c, MapView self, Surface target, MapViewTile tile, int32_t colour);
+uint32_t minimap_draw(rc::Cpu& c, Surface surface, int32_t width, int32_t height);
 
 // The view drawn anew: its terrain, shaded half toward grey, the territory
 // over it, its pixels listed by the tiles they show, and its tiles drawn.
@@ -170,3 +175,6 @@ CIV3_NATIVE(thiscall, civ3::ui::map_view_draw, map_view_draw);
 CIV3_NATIVE(thiscall, civ3::ui::map_view_draw_view_box, map_view_draw_view_box);
 CIV3_NATIVE(thiscall, civ3::ui::navigator_toggle, navigator_toggle);
 CIV3_NATIVE(cdecl, civ3::ui::rect_deflate, rect_deflate);
+
+CIV3_NATIVE(thiscall, civ3::ui::map_view_tint_land, map_view_tint_land);
+CIV3_NATIVE(cdecl, civ3::ui::minimap_draw, minimap_draw);

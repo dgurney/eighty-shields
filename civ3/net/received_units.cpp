@@ -1,6 +1,10 @@
 // The handlers of the network game's received messages of units
 // (civ3/include/civ3/net/received.h).
 
+#include "civ3/net/screen_views.h"
+#include "civ3/game/clamp.h"
+#include "civ3/net/mp_setup.h"
+#include "civ3/game/scenario.h"
 #include "civ3/net/received.h"
 
 #include "civ3/game/fighter.h"
@@ -15,14 +19,12 @@
 #include "civ3/net/senders.h"
 #include "civ3/ui/main_screen.h"
 
-CIV3_HAND_WRITTEN(unit_id_list_append);
-CIV3_HAND_WRITTEN(unit_opponent);
-CIV3_HAND_WRITTEN(window_shown);
-CIV3_HAND_WRITTEN(clamp_int);
 
 namespace civ3::net {
 
 namespace {
+
+CIV3_GLOBAL(pending_attacks, mp_attacks, UnitIdList);
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
@@ -37,7 +39,7 @@ void move_to(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 // In a network game of the game type whose machines send their units' states
 // (mp_game_type 2, as every sender of a unit tests it) [guess: what the type
 // is].
-bool sends_units(const rc::Cpu& c) { return Field<int32_t>(c.mem, globals::mp_game_type) == 2; }
+bool sends_units(const rc::Cpu& c) { return mp_setup::the_mp_setup(c).game_type() == 2; }
 
 // The unit's state sent to the other players (mp_send_unit).
 void send_unit(rc::Cpu& c, MpObject self, Unit u) { direct<net::send_unit>(c, self, u, 0); }
@@ -47,13 +49,15 @@ void send_moved(rc::Cpu& c, MpObject self, Unit u) { direct<net::send_unit_moved
 
 // Whether a battle of the network game holds the unit: its opponent one the
 // unit list holds (unit_opponent).
-bool in_battle(rc::Cpu& c, Unit u) { return call_method(c, civ3_unit_opponent, u.addr + offsetof(UnitLayout, unknown_22c)) != 0; }
+bool in_battle(rc::Cpu& c, Unit u) {
+	return civ3::direct<civ3::units::opponent>(c, u.battle()).addr != 0;
+}
 
 // The hit points the unit has left, its type's and experience's less its
 // damage, from none up to 9999 (clamp_int's).
 int32_t hit_points_left(rc::Cpu& c, Unit u) {
 	const int32_t left = direct<units::max_hit_points>(c, u) - u.damage();
-	return static_cast<int32_t>(call(c, civ3_clamp_int, {u32(left), 0, 9999}));
+	return civ3::direct<civ3::clamp_int>(c, left, 0, 9999);
 }
 
 // What the handlers of a unit's command do last: where the unit is the one
@@ -72,7 +76,7 @@ void receive_unit_set_state(rc::Cpu& c, MpObject self, UnitSetStateMessage messa
 	const Unit u = unit_of(c, message.unit());
 	if (u) {
 		direct<units::set_state>(c, u, message.state().get());
-		u.take_turn_now(c);
+		u.take_turn(c);
 		if (sends_units(c)) send_unit(c, self, u);
 	}
 	after_command(c, self, u);
@@ -85,7 +89,7 @@ void receive_go_to(rc::Cpu& c, MpObject self, GoToMessage message) {
 		direct<units::set_state>(c, u, int32_t{Unit::go_to});
 		u.goto_x() = message.goto_x().get();
 		u.goto_y() = message.goto_y().get();
-		u.take_turn_now(c);
+		u.take_turn(c);
 		if (sends_units(c)) send_unit(c, self, u);
 	}
 	after_command(c, self, u);
@@ -97,7 +101,7 @@ void receive_unit_target(rc::Cpu& c, MpObject self, UnitTargetMessage message) {
 		move_to(c, u, message.x(), message.y());
 		direct<ui::main_screen_unit_target>(c, the_main_screen(c), u, message.target_x().get(), message.target_y().get(),
 		                                    message.mode().get());
-		u.take_turn_now(c);
+		u.take_turn(c);
 		if (sends_units(c)) send_unit(c, self, u);
 	}
 	after_command(c, self, u);
@@ -139,7 +143,7 @@ void receive_air_bombard(rc::Cpu& c, MpObject, AirBombardMessage message) {
 	if (!u) return;
 	direct<fighter::bombard_tile>(c, the_fighter(c), u, message.direction().get(), message.x().get(), message.y().get());
 	u.status() |= 4u;
-	u.moves_used() += Field<int32_t>(c.mem, globals::scenario_road_movement_rate).get();
+	u.moves_used() += civ3::the_scenario(c).rules().road_movement_rate().get();
 	direct<units::set_network_ready>(c, u, true);
 }
 
@@ -148,7 +152,7 @@ void receive_unit(rc::Cpu& c, MpObject self, UnitMessage message) {
 	const Unit u = unit_of(c, message.unit());
 	if (u && !in_battle(c, u)) {
 		direct<units::start_turn>(c, u);
-		u.take_turn_now(c);
+		u.take_turn(c);
 		const bool person = (the_game(c).human_players() >> (u32(player(c, u32(u.owner())).id()) & 31) & 1) != 0;
 		if (u.state() == Unit::no_orders && person && !u.automated()) send_moved(c, self, u);
 		else if (!u.group_move()) send_unit(c, self, u);
@@ -170,14 +174,14 @@ void receive_unit_command(rc::Cpu& c, MpObject self, UnitCommandMessage message)
 	                   command != 0x10000080u && command != 0x10000100u;
 	const Map map = the_map(c);
 	if (stays && issued && u.x() >= 0 && u.x() < map.width() && u.y() >= 0 && u.y() < map.height()) {
-		u.take_turn_now(c);
+		u.take_turn(c);
 		if (sends_units(c)) {
 			if (message.command() == 0x10000100u) send_moved(c, self, u);
 			else send_unit(c, self, u);
 		}
 	}
-	const CityForm form(c, globals::city_form);
-	if (call_method(c, civ3_window_shown, form.addr)) direct<ui::city_form_units_scroll>(c, form, 0, 0);
+	const CityForm form = screens::city_form(c);
+	if (civ3::direct<civ3::engine::window_shown>(c, civ3::Window(c, form.addr))) direct<ui::city_form_units_scroll>(c, form, 0, 0);
 	after_command(c, self, u);
 }
 
@@ -192,7 +196,7 @@ void receive_unit_wake(rc::Cpu& c, MpObject, UnitWakeMessage message) {
 	}
 	move_to(c, u, message.x(), message.y());
 	direct<units::activate>(c, u);
-	if (Field<uint8_t>(c.mem, globals::main_gui_open)) direct<ui::window_refresh>(c, Form(c, globals::main_gui));
+	if (civ3::the_main_screen(c).main_gui_open()) direct<ui::window_refresh>(c, Form(c, civ3::the_main_gui(c).addr));
 }
 
 void receive_unit_order(rc::Cpu& c, MpObject self, BombardTileMessage message) {
@@ -221,7 +225,7 @@ void receive_rebase(rc::Cpu& c, MpObject self, RebaseMessage message) {
 	// original's 0x0047a6d1 does: at address 0x34 for none, where the
 	// original faults (a bug kept; a unit lost before the message's step
 	// would reach it).
-	if (u.owner() != Field<int32_t>(c.mem, globals::screen_player)) return;
+	if (u.owner() != civ3::the_main_screen(c).screen_player()) return;
 	after_command(c, self, u);
 }
 
@@ -231,7 +235,7 @@ void receive_attack(rc::Cpu& c, MpObject, AttackMessage message) {
 	move_to(c, u, message.x(), message.y());
 	u.unknown_230() = message.unknown_230().get();
 	direct<units::set_network_ready>(c, u, false);
-	call_method(c, civ3_unit_id_list_append, globals::mp_attacks, {u32(u.id())});
+	direct<ui::unit_id_list_append>(c, pending_attacks(c), u.id());
 }
 
 void receive_pillage(rc::Cpu& c, MpObject, PillageMessage message) {

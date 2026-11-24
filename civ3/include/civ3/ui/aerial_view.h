@@ -18,6 +18,7 @@
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/game/city.h"
+#include "civ3/game/scenario.h"
 #include "civ3/guest/native.h"
 #include "civ3/ui/controls.h"
 #include "civ3/guest/view.h"
@@ -207,6 +208,8 @@ struct AerialView : View<AerialView, AerialViewLayout> {
 	};
 };
 
+CIV3_GLOBAL(the_aerial_view, aerial_view, AerialView);
+
 namespace ui {
 
 // The view's life (civ3/ui/aerial_view.cpp): the global view's constructor,
@@ -300,9 +303,9 @@ void aerial_view_load_harbor_towers(rc::Cpu& c, AerialView self);
 void aerial_view_load_walls(rc::Cpu& c, AerialView self);
 void aerial_view_load_wonders(rc::Cpu& c, AerialView self);
 void aerial_view_load_cultures(rc::Cpu& c, AerialView self);
-int32_t aerial_view_pcx_read(rc::Cpu& c, uint32_t surface, gaddr<const char> path, int32_t mode, int32_t flags,
+int32_t aerial_view_pcx_read(rc::Cpu& c, Surface surface, gaddr<const char> path, int32_t mode, int32_t flags,
                              int32_t palette);
-gaddr<char> aerial_view_resolve(rc::Cpu& c, uint32_t scenario, gaddr<const char> name, uint32_t fatal);
+gaddr<char> aerial_view_resolve(rc::Cpu& c, Scenario scenario, gaddr<const char> name, uint32_t fatal);
 
 // The drawing (civ3/ui/aerial_view_draw.cpp): the terrain's pieces; the
 // water's lots; the city, lot by lot; the walls behind and in front; a

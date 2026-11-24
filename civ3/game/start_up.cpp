@@ -1,24 +1,32 @@
 // The scenario's start-up (civ3/include/civ3/game/start_up.h).
 
+#include "civ3/ui/main_screen.h"
+#include "civ3/source_literals.h"
+#include "civ3/game/biq/flavor.h"
 #include "platform/input.h"
 #include "civ3/game/start_up.h"
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/id_list.h"
+#include "civ3/game/tile.h"
 #include "civ3/game/install.h"
+#include "civ3/game/native/audio_policy.h"
 #include "civ3/game/player.h"
 #include "civ3/game/prefs.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/screens_start_up.h"
 
-CIV3_HAND_WRITTEN(id_list_clear);
-CIV3_HAND_WRITTEN(id_list_reset);
-CIV3_HAND_WRITTEN(flavors_reset);
-CIV3_HAND_WRITTEN(sound_set_up);
-
 namespace civ3::game {
 
 namespace {
+
+CIV3_GLOBAL(the_advisors, advisors, AdvisorsForm);
+CIV3_GLOBAL(the_palace_view, palace_view, PalaceView);
+CIV3_GLOBAL(the_demographics, demographics, Demographics);
+CIV3_GLOBAL(the_aerial_view, aerial_view, AerialView);
+CIV3_GLOBAL(the_city_form, city_form, CityForm);
+CIV3_GLOBAL(the_diplomacy_form, diplomacy_form, DiplomacyForm);
+CIV3_GLOBAL(the_advisor_words, advisor_words, AdvisorWords);
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
@@ -35,7 +43,7 @@ constexpr uint32_t vk_shift = 0x10, key_down = 0x8000;
 // the start-up, which runs once, so the old ones are never there.
 void make_anew(rc::Cpu& c, IdList list) {
 	if (list.slots().get()) {
-		call_method(c, civ3_id_list_clear, list.addr, {1});
+		direct<id_list::clear>(c, list, true);
 		direct<crt::operator_delete>(c, gaddr<void>(list.slots().get()));
 		list.slots().set(0);
 	}
@@ -55,19 +63,19 @@ void make_anew(rc::Cpu& c, IdList list) {
 bool scenario_start_up(rc::Cpu& c, Scenario self) {
 	if (direct<install::startup_init>(c)) return true;
 	direct<prefs::read_setup>(c, 0);
-	self.map_zoomed() = direct<prefs::read_int>(c, gaddr<const char>(globals::str_map_zoom), 0, 0) != 0;
+	self.map_zoomed() = direct<prefs::read_int>(c, gaddr<const char>(::civ3::source_literals::str_map_zoom.ptr().addr), 0, 0) != 0;
 	if (!(platform::input::asynchronous_key_state(c, vk_shift) & key_down) &&
-	    direct<prefs::read_int>(c, gaddr<const char>(globals::str_no_sound), 0, 0) == 0)
-		call_method(c, civ3_sound_set_up, globals::sound_system);
-	direct<ui::main_screen_init>(c, MainScreen(c, globals::main_screen));
-	direct<ui::map_renderer_init>(c, MapRenderer(c, self.map().addr + Map::renderer_at), 0, 0, self.screen_width().get(),
+	    direct<prefs::read_int>(c, gaddr<const char>(::civ3::source_literals::str_no_sound.ptr().addr), 0, 0) == 0)
+		direct<sound_set_up>(c, gaddr<uint16_t>(sound_system(c).addr));
+	direct<ui::main_screen_init>(c, civ3::the_main_screen(c));
+	direct<ui::map_renderer_init>(c, MapRenderer(c, self.map().renderer().addr), 0, 0, self.screen_width().get(),
 	                              self.screen_height().get(), self.map());
-	direct<ui::advisors_init>(c, AdvisorsForm(c, globals::advisors));
-	direct<ui::palace_view_init>(c, PalaceView(c, globals::palace_view));
-	direct<ui::demographics_init>(c, Demographics(c, globals::demographics));
-	direct<ui::aerial_view_init>(c, AerialView(c, globals::aerial_view));
-	direct<ui::city_form_init>(c, CityForm(c, globals::city_form));
-	direct<ui::diplomacy_form_init>(c, DiplomacyForm(c, globals::diplomacy_form));
+	direct<ui::advisors_init>(c, the_advisors(c));
+	direct<ui::palace_view_init>(c, the_palace_view(c));
+	direct<ui::demographics_init>(c, the_demographics(c));
+	direct<ui::aerial_view_init>(c, the_aerial_view(c));
+	direct<ui::city_form_init>(c, the_city_form(c));
+	direct<ui::diplomacy_form_init>(c, the_diplomacy_form(c));
 	make_anew(c, the_unit_list(c));
 	// The tiles' units, whose slots hold values rather than objects.
 	const TileUnits tile_units = the_tile_units(c);
@@ -76,13 +84,13 @@ bool scenario_start_up(rc::Cpu& c, Scenario self) {
 	tile_units.no_unit() = -1;
 	tile_units.slots().set(direct<crt::operator_new>(c, list_bytes).addr);
 	direct<tile_units_reset>(c, tile_units);
-	for (const uint32_t list : {globals::city_list, globals::colony_list, globals::airbase_list, globals::radar_tower_list})
-		make_anew(c, IdList(c, list));
-	call_method(c, civ3_id_list_reset, globals::outpost_list, {u32(list_capacity)});
-	call_method(c, civ3_id_list_reset, globals::victory_location_list, {u32(list_capacity)});
-	direct<ui::advisor_words_init>(c, AdvisorWords(c, globals::advisor_words));
+	for (const IdList& list : {the_city_list(c), colonies(c), airbases(c), radar_towers(c)})
+		make_anew(c, list);
+	civ3::direct<civ3::id_list::reset>(c, outposts(c), list_capacity);
+	civ3::direct<civ3::id_list::reset>(c, victory_locations(c), list_capacity);
+	direct<ui::advisor_words_init>(c, the_advisor_words(c));
 	for (uint32_t p = 0; p < Player::count; ++p) player(c, p).id() = static_cast<int32_t>(p);
-	call_method(c, civ3_flavors_reset, self.flavors().get());
+	direct<biq::flavors::reset>(c, *self.flavors());
 	return false;
 }
 

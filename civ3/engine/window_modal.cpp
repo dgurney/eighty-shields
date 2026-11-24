@@ -4,52 +4,46 @@
 // then, unless it only opens (flag 2), the frames pumped while it stays
 // the top and its slot 0x118 says it runs, until the poll callback, where
 // there is one, ends it (1).
-#include "civ3/ui/controls.h"
+#include "civ3/engine/native/window_modal.h"
+#include "civ3/engine/native/message_pump.h"
+#include "civ3/engine/window_state.h"
 #include "platform/input.h"
 
-CIV3_HAND_WRITTEN(game_prepare_screens);
-CIV3_HAND_WRITTEN(pump_frame);
+namespace civ3::engine {
 
-namespace {
-uint32_t state(rc::Cpu& c, uint32_t offset) {
-	return rc::rd32(c.mem, civ3::globals::ui_defaults + offset);
-}
-void set_state(rc::Cpu& c, uint32_t offset, uint32_t value) {
-	rc::wr32(c.mem, civ3::globals::ui_defaults + offset, value);
-}
-} // namespace
-
-CIV3_THISCALL(window_run_modal, 3) {
-	using namespace civ3::ui::window_state;
-	const uint32_t self = c.ecx, flags = A(0), poll = A(1), other = A(2);
-	const int32_t count = static_cast<int32_t>(state(c, modal_count));
+uint32_t window_run_modal(rc::Cpu& c, Window window, uint32_t flags, Code<uint32_t()> poll, Window other) {
+	const WindowSystemState state = window_system(c);
+	const int32_t count = state.modal_count();
 	if (count >= 4) return 0;
-	rc::wr32(c.mem, civ3::globals::modal_windows + uint32_t(count) * 4, self);
-	rc::wr32(c.mem, civ3::globals::modal_others + uint32_t(count) * 4, other);
-	set_state(c, modal_window, self);
-	set_state(c, modal_count, uint32_t(count) + 1);
-	set_state(c, hovered_window, 0);
-	set_state(c, hovered_window2, 0);
-	if (const uint32_t previous = state(c, input); previous && previous != self) {
-		civ3::call_virtual(c, previous, civ3::Window::released_slot);
-		set_state(c, input, 0);
+	modal_windows(c)[count] = window;
+	modal_companions(c)[count] = other;
+	state.modal_window() = window;
+	state.modal_count() = count + 1;
+	state.hovered_window() = nullptr;
+	state.secondary_hovered_window() = nullptr;
+	if (const Window previous = *state.input_holder(); previous && previous != window) {
+		previous.released(c);
+		state.input_holder() = nullptr;
 	}
-	set_state(c, 0x70, 0);
+	state.keyboard_focus() = nullptr;
 	if (other) {
-		set_state(c, modal_other, other);
-		civ3::call_virtual(c, other, civ3::Window::open_slot, {0});
+		state.modal_other() = other;
+		other.open(c, 0);
 	}
-	if (!(flags & 2)) civ3::call_virtual(c, self, civ3::Window::open_slot, {0});
-	civ3::call(c, civ3_game_prepare_screens);
+	if (!(flags & 2)) window.open(c, 0);
+	direct<game_prepare_screens>(c);
 	platform::input::set_cursor(c, platform::input::load_cursor(c, 0, 0x7f00));
 	if (flags & 2) return 0;
-	while (state(c, modal_window) == self && civ3::call_virtual(c, self, 0x118)) {
-		if (poll && !civ3::call_indirect(c, poll)) {
-			if (const uint32_t current = state(c, modal_window))
-				civ3::call_virtual(c, current, civ3::Window::end_modal_slot);
+	while (*state.modal_window() == window && window.is_running_modal(c)) {
+		if (poll && !poll(c)) {
+			if (const Window current = *state.modal_window()) current.end_modal(c);
 			return 1;
 		}
-		civ3::call(c, civ3_pump_frame);
+		direct<pump_frame>(c);
 	}
 	return 0;
 }
+
+} // namespace civ3::engine
+
+CIV3_ADAPTER(window_run_modal, civ3::engine::window_run_modal);

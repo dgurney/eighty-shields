@@ -8,6 +8,7 @@
 // crt).
 #pragma once
 
+#include "civ3/crt/host.h"
 #include "civ3/guest/code.h"
 #include "civ3/guest/view.h"
 
@@ -15,34 +16,8 @@
 
 namespace civ3 {
 
-// A stream, the C runtime's FILE, which the game holds as its handle on the
-// platform's stream (civ3/crt/streams.cpp): the game reads _flag's end of
-// the file and _file, and of the buffer's fields printf's and scanf's
-// formatting read _cnt and _ptr.
-struct CrtFileLayout {
-	uint32_t ptr;                      // 0x00, the buffer's next byte
-	int32_t cnt;                       // 0x04, and the bytes left from it
-	uint32_t base;                     // 0x08, the buffer
-	uint32_t flag;                     // 0x0c
-	uint32_t file;                     // 0x10, the stream's handle
-	uint32_t charbuf;                  // 0x14
-	uint32_t bufsiz;                   // 0x18
-	uint32_t tmpfname;                 // 0x1c
-};
-static_assert(offsetof(CrtFileLayout, flag) == 0x0c);
-static_assert(offsetof(CrtFileLayout, file) == 0x10);
-static_assert(offsetof(CrtFileLayout, tmpfname) == 0x1c);
-static_assert(sizeof(CrtFileLayout) == 0x20);
-
-struct CrtFile : View<CrtFile, CrtFileLayout> {
-	using View::View;
-	CIV3_FIELDS(ptr, cnt, base, flag, file, charbuf, bufsiz, tmpfname)
-
-	// _flag's bits: _IOREAD, _IOWRT and _IORW, how the stream is open;
-	// _IOEOF, a read has reached the end of the file; _IOERR, a read or a
-	// write failed.
-	static constexpr uint32_t read = 0x1, write = 0x2, eof = 0x10, error = 0x20, update = 0x80;
-};
+// A file opened through the runtime. The backing owns the stream handle.
+struct CrtFile;
 
 // What _findfirst and _findnext give of a file, `struct _finddata_t`: its
 // attributes (0 for FILE_ATTRIBUTE_NORMAL), times as time_t (-1 for none
@@ -68,15 +43,14 @@ struct FindData : View<FindData, FindDataLayout> {
 };
 
 namespace crt {
-gaddr<char> strncpy(rc::Cpu& c, gaddr<char> dst, gaddr<const char> src, uint32_t count); // raw: typed CRT entry
 
-// The heap (civ3/crt/heap.cpp). free and operator delete return nothing:
-// eax is what its path leaves there, which callers pass on.
+// The heap (civ3/crt/heap.cpp). Legacy callers pass on the value that
+// free and operator delete leave in the return register.
 gaddr<void> malloc(rc::Cpu& c, uint32_t size);
 gaddr<void> realloc(rc::Cpu& c, gaddr<void> block, uint32_t size);
-void free(rc::Cpu& c, gaddr<void> block);
+uint32_t free(rc::Cpu& c, gaddr<void> block);
 gaddr<void> operator_new(rc::Cpu& c, uint32_t size);
-void operator_delete(rc::Cpu& c, gaddr<void> block);
+uint32_t operator_delete(rc::Cpu& c, gaddr<void> block);
 
 // Streams (civ3/crt/streams.cpp), the platform's. fflush of a null stream
 // flushes every stream being written.
@@ -96,6 +70,11 @@ gaddr<char> fgets(rc::Cpu& c, gaddr<char> buffer, int32_t n, gaddr<CrtFile> stre
 void lock_stream(rc::Cpu& c, uint32_t depth, gaddr<CrtFile> stream);
 void unlock_stream(rc::Cpu& c, uint32_t depth, gaddr<CrtFile> stream);
 bool put_text(rc::Cpu& c, uint32_t depth, gaddr<CrtFile> stream, std::string_view text);
+
+// The game reads the original EOF bit and passes a stream's file number
+// to _filelength at its transfer sites. These keep those operations together.
+bool at_eof(const rc::Cpu& c, gaddr<CrtFile> stream);
+uint32_t file_length(rc::Cpu& c, uint32_t depth, gaddr<CrtFile> stream);
 
 // The file system (civ3/crt/fileops.cpp), on the platform's
 // (platform/file.h): 0, or -1, without the errno that nothing reads.
@@ -119,6 +98,7 @@ void srand(rc::Cpu& c, uint32_t seed);
 
 using SortCompare = Code<int32_t(gaddr<const void>, gaddr<const void>)>;
 void qsort(rc::Cpu& c, gaddr<void> array, uint32_t count, uint32_t width, SortCompare compare);
+gaddr<char> strncpy_msvc(rc::Cpu& c, gaddr<char> dst, gaddr<const char> src, uint32_t count);
 
 // The compiler's helpers (civ3/crt/helpers.cpp). The iterators
 // call the thiscall constructor or destructor at a guest address on each
@@ -165,5 +145,4 @@ CIV3_NATIVE(stdcall, civ3::crt::eh_vector_destructor_iterator, eh_vector_destruc
 CIV3_NATIVE(cdecl, civ3::crt::rand, rand);
 CIV3_NATIVE(cdecl, civ3::crt::srand, srand);
 CIV3_NATIVE(cdecl, civ3::crt::qsort, qsort);
-
-CIV3_NATIVE(cdecl, civ3::crt::strncpy, strncpy);
+CIV3_NATIVE(cdecl, civ3::crt::strncpy_msvc, strncpy);

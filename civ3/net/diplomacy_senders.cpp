@@ -1,6 +1,7 @@
 // The network game's messages of the diplomacy screen's clicks
 // (civ3/include/civ3/ui/diplomacy_click.h).
 
+#include "civ3/guest/frame.h"
 #include "civ3/ui/diplomacy_click.h"
 #include "civ3/net/layer.h"
 
@@ -22,7 +23,8 @@ template <size_t N>
 void make(rc::Cpu& c, uint32_t depth, uint32_t message, net::MessageKind kind, const std::array<int32_t, N>& fields) {
 	direct_at<net::message_make>(c, depth, net::MessageHead(c, message), kind, net::head_size + 4 * static_cast<uint32_t>(N),
 	                             0u, int32_t{net::to_all});
-	for (uint32_t k = 0; k < N; ++k) rc::wr32(c.mem, message + net::head_size + 4 * k, u32(fields[k]));
+	const Bytes payload(c, message + net::head_size);
+	for (uint32_t k = 0; k < N; ++k) payload.at<int32_t>(sizeof(int32_t) * k) = fields[k];
 }
 
 // The message made and sent to the machine of `other`, then made anew and
@@ -39,18 +41,18 @@ void send_both(rc::Cpu& c, uint32_t depth, uint32_t message, net::MessageKind ki
 } // namespace
 
 void mp_send_accept_deal(rc::Cpu& c, uint32_t, int32_t other) {
-	send_both(c, 0x38, c.esp - 0x34, net::MessageKind::accept_deal, std::array<int32_t, 1>{other}, other);
+	send_both(c, 0x38, Frame(c).local<uint8_t>(0x34).addr, net::MessageKind::accept_deal, std::array<int32_t, 1>{other}, other);
 }
 
 void mp_send_offer(rc::Cpu& c, uint32_t, int32_t other, int32_t kind, int32_t id, int32_t amount, int32_t change,
                    int32_t index) {
-	send_both(c, 0x58, c.esp - 0x48, net::MessageKind::offer, std::array<int32_t, 6>{other, index, kind, id, amount, change},
+	send_both(c, 0x58, Frame(c).local<uint8_t>(0x48).addr, net::MessageKind::offer, std::array<int32_t, 6>{other, index, kind, id, amount, change},
 	          other);
 }
 
 void mp_send_bounce_trespassers(rc::Cpu& c, uint32_t self, int32_t whose, int32_t from) {
 	constexpr uint32_t depth = 0x3c;
-	const uint32_t message = c.esp - 0x38;
+	const uint32_t message = Frame(c).local<uint8_t>(0x38).addr;
 	make(c, depth, message, net::MessageKind::bounce_trespassers, std::array<int32_t, 2>{whose, from});
 	net::send_to_all(c, depth, MpObject(c, self), net::MessageHead(c, message));
 }

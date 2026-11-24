@@ -2,117 +2,185 @@
 // surface, the screen's pixel format, the never-made DirectDraw objects'
 // release and the file window's title.
 
+#include "civ3/crt/host.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/engine/pcx.h"
-#include "civ3/guest/override.h"
+#include "civ3/engine/debug_trace.h"
+#include "civ3/engine/native/engine_statics.h"
+#include "civ3/engine/native/files.h"
+#include "civ3/engine/native/surface.h"
+#include "civ3/engine/snippets.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/code.h"
 
-#include <cstring>
+namespace {
+namespace source_literals {
 
-CIV3_HAND_WRITTEN(atexit);
-CIV3_HAND_WRITTEN(surface_construct);
-CIV3_HAND_WRITTEN(surface_destruct);
-CIV3_HAND_WRITTEN(sprite_temporary_construct);
-CIV3_HAND_WRITTEN(sprite_temporary_register);
-CIV3_HAND_WRITTEN(debug_trace);
-CIV3_HAND_WRITTEN(text_open);
-CIV3_HAND_WRITTEN(text_read_line);
-CIV3_HAND_WRITTEN(direct_draw_release_clipper);
-CIV3_HAND_WRITTEN(file_window_title_free);
+CIV3_STRING(str_filewin, "FILEWIN");
+CIV3_STRING(str_jackal, "jackal");
+
+} // namespace source_literals
+
+using civ3::Code;
+using civ3::Convention;
+using civ3::gaddr;
+
+struct DirectDraw;
+struct DirectDrawSurface;
+
+struct DirectDrawTableLayout {
+	uint32_t before_release[2];
+	Code<uint32_t(gaddr<DirectDraw>), Convention::stdcall> release;
+	uint32_t before_restore_display_mode[16];
+	Code<int32_t(gaddr<DirectDraw>), Convention::stdcall> restore_display_mode;
+};
+static_assert(offsetof(DirectDrawTableLayout, release) == 0x08);
+static_assert(offsetof(DirectDrawTableLayout, restore_display_mode) == 0x4c);
+
+struct DirectDrawTable : civ3::View<DirectDrawTable, DirectDrawTableLayout> {
+	using View::View;
+	CIV3_FIELDS(release, restore_display_mode)
+};
+
+struct DirectDrawSurfaceTableLayout {
+	uint32_t before_set_clipper[32];
+	Code<int32_t(gaddr<DirectDrawSurface>, gaddr<void>), Convention::stdcall> set_clipper;
+};
+static_assert(offsetof(DirectDrawSurfaceTableLayout, set_clipper) == 0x80);
+
+struct DirectDrawSurfaceTable : civ3::View<DirectDrawSurfaceTable, DirectDrawSurfaceTableLayout> {
+	using View::View;
+	CIV3_FIELDS(set_clipper)
+};
+
+struct DirectDrawLayout {
+	gaddr<DirectDrawTable> methods;
+};
+
+struct DirectDraw : civ3::View<DirectDraw, DirectDrawLayout> {
+	using View::View;
+	CIV3_FIELDS(methods)
+};
+
+struct DirectDrawSurfaceLayout {
+	gaddr<DirectDrawSurfaceTable> methods;
+};
+
+struct DirectDrawSurface : civ3::View<DirectDrawSurface, DirectDrawSurfaceLayout> {
+	using View::View;
+	CIV3_FIELDS(methods)
+};
+
+CIV3_GLOBAL(temporary_surface, sprite_temporary_surface, civ3::Surface);
+CIV3_GLOBAL(temporary_destructed, sprite_temporary_destructed, uint8_t);
+CIV3_GLOBAL(unread_dword, unread_dword, uint32_t);
+CIV3_GLOBAL(screen_bits, screen_bits, uint32_t);
+CIV3_GLOBAL(draw_device, direct_draw, gaddr<DirectDraw>);
+CIV3_GLOBAL(draw_surface, direct_draw_surface, gaddr<DirectDrawSurface>);
+CIV3_GLOBAL(draw_clipper, direct_draw_clipper, gaddr<void>);
+CIV3_GLOBAL(file_window_title, file_window_title, gaddr<char>);
+
+} // namespace
 
 // The scratch surface that the deferred sprites' drawing loads their PCX into
 // (0x00caa848): its static constructor, the exit callback it registers and
 // that callback, which destroys it once.
-CIV3_CDECL(sprite_temporary_initialize) {
-	civ3::call(c, civ3_sprite_temporary_construct);
-	return civ3::call(c, civ3_sprite_temporary_register);
+uint32_t civ3::engine::sprite_temporary_initialize(rc::Cpu& c) {
+	civ3::direct<civ3::engine::sprite_temporary_construct>(c);
+	return civ3::direct<civ3::engine::sprite_temporary_register>(c);
 }
-CIV3_CDECL(sprite_temporary_construct) {
-	return civ3::call_method(c, civ3_surface_construct, civ3::globals::sprite_temporary_surface);
+CIV3_ADAPTER(sprite_temporary_initialize, civ3::engine::sprite_temporary_initialize);
+civ3::Surface civ3::engine::sprite_temporary_construct(rc::Cpu& c) {
+	return direct<surface_construct>(c, temporary_surface(c));
 }
-CIV3_CDECL(sprite_temporary_register) {
-	return civ3::call(c, civ3_atexit, {civ3::entries::sprite_temporary_destroy});
+CIV3_ADAPTER(sprite_temporary_construct, civ3::engine::sprite_temporary_construct);
+uint32_t civ3::engine::sprite_temporary_register(rc::Cpu& c) {
+	return static_cast<uint32_t>(direct<crt::atexit>(c, code_of<&sprite_temporary_destroy>()));
 }
-CIV3_CDECL(sprite_temporary_destroy) {
-	const uint32_t guard = civ3::globals::sprite_temporary_destructed;
-	const uint8_t old = rc::rd8(c.mem, guard);
-	if (old & 1) return c.eax;
-	rc::wr8(c.mem, guard, old | 1);
-	return civ3::call_method(c, civ3_surface_destruct, civ3::globals::sprite_temporary_surface);
+CIV3_ADAPTER(sprite_temporary_register, civ3::engine::sprite_temporary_register);
+void civ3::engine::sprite_temporary_destroy(rc::Cpu& c) {
+	const Field<uint8_t> guard = temporary_destructed(c);
+	const uint8_t old = guard.get();
+	if (old & 1) return;
+	guard.set(old | 1);
+	direct<surface_destruct>(c, temporary_surface(c));
 }
+CIV3_ADAPTER(sprite_temporary_destroy, civ3::engine::sprite_temporary_destroy);
 
 // A static constructor's: a dword that nothing else writes or reads.
-CIV3_CDECL(unread_dword_initialize) {
-	rc::wr32(c.mem, civ3::globals::unread_dword, 0);
-	return c.eax;
+void civ3::engine::unread_dword_initialize(rc::Cpu& c) {
+	unread_dword(c) = 0;
 }
+CIV3_ADAPTER(unread_dword_initialize, civ3::engine::unread_dword_initialize);
 
 // The screen's pixel format, which sprite_create_screen passes to jgl, and
 // its bits per pixel, 8 where it has none. Nothing writes it, and
 // sprite_create_screen only reads through that pointer (0x005f8c1d), so it
 // keeps the loader's 0 and screen_depth answers 8 in every game.
-CIV3_CDECL(screen_pixel_format) {
-	static_cast<void>(c);
-	return civ3::globals::screen_bits;
+gaddr<const uint32_t> civ3::engine::screen_pixel_format(rc::Cpu& c) {
+	return screen_bits(c).addr;
 }
-CIV3_CDECL(screen_depth) {
-	const uint32_t bits = rc::rd32(c.mem, civ3::globals::screen_bits);
+CIV3_ADAPTER(screen_pixel_format, civ3::engine::screen_pixel_format);
+uint32_t civ3::engine::screen_depth(rc::Cpu& c) {
+	const uint32_t bits = screen_bits(c);
 	return bits ? bits : 8;
 }
+CIV3_ADAPTER(screen_depth, civ3::engine::screen_depth);
 
 // The engine's end (0x006204b0) releases DirectDraw objects that nothing
 // makes: no instruction writes their cells but these, which clear them. Each
 // is a COM interface, its methods stdcall with the interface first.
-CIV3_CDECL(direct_draw_shutdown) {
-	civ3::call(c, civ3_direct_draw_release_clipper);
-	if (const uint32_t draw = rc::rd32(c.mem, civ3::globals::direct_draw)) {
-		const uint32_t vtable = rc::rd32(c.mem, draw);
-		civ3::call_indirect(c, rc::rd32(c.mem, vtable + 0x4c), {draw});  // RestoreDisplayMode
-		const uint32_t again = rc::rd32(c.mem, civ3::globals::direct_draw);
-		civ3::call_indirect(c, rc::rd32(c.mem, rc::rd32(c.mem, again) + 0x08), {again});  // Release
-		rc::wr32(c.mem, civ3::globals::direct_draw, 0);
+void civ3::engine::direct_draw_shutdown(rc::Cpu& c) {
+	direct<direct_draw_release_clipper>(c);
+	if (const DirectDraw draw = *draw_device(c)) {
+		draw.methods()->restore_display_mode()(c, draw.addr);
+		const DirectDraw again = *draw_device(c);
+		again.methods()->release()(c, again.addr);
+		draw_device(c) = nullptr;
 	}
-	rc::wr32(c.mem, civ3::globals::direct_draw_surface, 0);
-	return civ3::call(c, civ3_debug_trace);
+	draw_surface(c) = nullptr;
+	direct<debug_trace>(c);
 }
-CIV3_CDECL(direct_draw_release_clipper) {
-	const uint32_t surface = rc::rd32(c.mem, civ3::globals::direct_draw_surface);
-	if (!surface) return surface;
-	const uint32_t clipper = rc::rd32(c.mem, civ3::globals::direct_draw_clipper);
-	if (!clipper) return clipper;
-	const uint32_t r = civ3::call_indirect(c, rc::rd32(c.mem, rc::rd32(c.mem, surface) + 0x80), {surface, clipper});
-	rc::wr32(c.mem, civ3::globals::direct_draw_clipper, 0);
-	return r;
+CIV3_ADAPTER(direct_draw_shutdown, civ3::engine::direct_draw_shutdown);
+void civ3::engine::direct_draw_release_clipper(rc::Cpu& c) {
+	const DirectDrawSurface surface = *draw_surface(c);
+	if (!surface) return;
+	const gaddr<void> clipper = draw_clipper(c).get();
+	if (!clipper.addr) return;
+	surface.methods()->set_clipper()(c, surface.addr, clipper);
+	draw_clipper(c) = nullptr;
 }
+CIV3_ADAPTER(direct_draw_release_clipper, civ3::engine::direct_draw_release_clipper);
 
 // The file window's title: the first line of jackal.txt's #FILEWIN, in a
 // block of its own. Nothing reads it. 0, or 6 where the section is not
 // there, 1 where it has no line and 4 where the block cannot be had.
-CIV3_CDECL(file_window_title_load) {
-	civ3::call(c, civ3_file_window_title_free);
-	if (civ3::call(c, civ3_text_open, {civ3::globals::str_jackal, civ3::globals::str_filewin})) return 6;
-	const uint32_t line = civ3::call(c, civ3_text_read_line);
+uint32_t civ3::engine::file_window_title_load(rc::Cpu& c) {
+	direct<file_window_title_free>(c);
+	if (direct<text_open>(c, ::source_literals::str_jackal.ptr(), ::source_literals::str_filewin.ptr())) return 6;
+	const Bytes line(c, direct<text_read_line>(c));
 	if (!line) return 1;
-	civ3::call(c, civ3_file_window_title_free);
-	const uint32_t size = static_cast<uint32_t>(std::strlen(civ3::ptr(c, line))) + 1;
-	const uint32_t block = civ3::direct<civ3::crt::malloc>(c, size).addr;
-	rc::wr32(c.mem, civ3::globals::file_window_title, block);
+	direct<file_window_title_free>(c);
+	const uint32_t size = static_cast<uint32_t>(line.str().size()) + 1;
+	const Bytes block(c, direct<crt::malloc>(c, size));
+	file_window_title(c).set(block.addr);
 	if (!block) return 4;
-	rc::wr8(c.mem, block, 0);
-	civ3::copy_forward(c, block, line, size);
+	block.at<uint8_t>(0) = 0;
+	block.copy_forward(c, line, size);
 	return 0;
 }
-CIV3_CDECL(file_window_title_free) {
-	const uint32_t title = rc::rd32(c.mem, civ3::globals::file_window_title);
-	if (!title) return title;
-	civ3::direct<civ3::crt::free>(c, civ3::gaddr<void>(title));
-	rc::wr32(c.mem, civ3::globals::file_window_title, 0);
-	return c.eax;
+CIV3_ADAPTER(file_window_title_load, civ3::engine::file_window_title_load);
+void civ3::engine::file_window_title_free(rc::Cpu& c) {
+	const gaddr<char> title = file_window_title(c).get();
+	if (!title.addr) return;
+	direct<crt::free>(c, title.as<void>());
+	file_window_title(c) = nullptr;
 }
+CIV3_ADAPTER(file_window_title_free, civ3::engine::file_window_title_free);
 
 // The game's language (0x00cc3e20), which version.txt and conquests.ini give
 // (install.cpp): the value set, and left in eax.
-CIV3_CDECL(language_set) {
-	const uint32_t language = A(0);
-	rc::wr32(c.mem, civ3::globals::language, language);
-	return language;
+uint32_t civ3::engine::language_set(rc::Cpu& c, uint32_t language_id) {
+	snippet_state::language(c) = language_id;
+	return language_id;
 }
+CIV3_ADAPTER(language_set, civ3::engine::language_set);

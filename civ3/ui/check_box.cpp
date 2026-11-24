@@ -1,17 +1,16 @@
 // The check box (civ3/include/civ3/ui/check_box.h): its constructor,
 // destructor and reset, its rows and their marks.
 
+#include "civ3/engine/native/form.h"
 #include "civ3/guest/override.h"
+#include "civ3/ui/list_part.h"
 #include "civ3/ui/check_box.h"
 
-CIV3_HAND_WRITTEN(form_construct);
-CIV3_HAND_WRITTEN(form_destruct);
-CIV3_HAND_WRITTEN(check_box_form_part_destruct);
-CIV3_HAND_WRITTEN(list_part_destruct);
-CIV3_HAND_WRITTEN(form_reset);
-CIV3_HAND_WRITTEN(list_part_construct);
-CIV3_HAND_WRITTEN(list_part_reset);
-CIV3_HAND_WRITTEN(name_list_add);
+#include "civ3/engine/native/form.h"
+
+namespace {
+CIV3_GLOBAL(check_box_images, check_box_images, uint32_t[3]);
+}
 
 namespace civ3::ui {
 
@@ -20,19 +19,20 @@ namespace {
 // The vtables of its three parts and the vtordisps before its two
 // virtual bases, as the constructor and the destructor leave them.
 void set_vtables(CheckBox self) {
-	const uint32_t form = self.window().addr, base = self.base().addr;
-	rc::wr32(self.mem, form, globals::check_box_vtable);
-	rc::wr32(self.mem, form + Form::surface_at, globals::check_box_surface_vtable);
-	rc::wr32(self.mem, base, globals::check_box_part_vtable);
-	rc::wr32(self.mem, form - 4, form - self.addr - CheckBox::form_at);
-	rc::wr32(self.mem, base - 4, base - self.addr - CheckBox::base_at);
+	const Form form = self.window();
+	const ListBoxBase base = self.base();
+	form.window().vfptr() = CIV3_VTABLE(check_box_vtable);
+	form.surface().vtable() = CIV3_VTABLE(check_box_surface_vtable).addr;
+	base.vtable() = CIV3_VTABLE(check_box_part_vtable).addr;
+	form.vtordisp() = static_cast<int32_t>(form.addr - self.fixed_form().addr);
+	base.vtordisp() = static_cast<int32_t>(base.addr - self.fixed_part().addr);
 }
 
 void reset_fields(rc::Cpu& c, CheckBox self) {
-	self.unknown_04() = 0;
-	self.unknown_08() = 0;
-	self.unknown_0c() = 0;
-	for (uint32_t k = 0; k < 3; ++k) self.images()[k] = rc::rd32(c.mem, globals::check_box_images + 4 * k);
+	self.cursor_row() = 0;
+	self.on_change() = nullptr;
+	self.on_choose() = nullptr;
+	for (uint32_t k = 0; k < 3; ++k) self.images()[k] = check_box_images(c)[k];
 }
 
 uint32_t bit(uint32_t row) { return 1u << (row & 31); }
@@ -57,26 +57,26 @@ uint32_t seek(CheckBox self, int32_t id) {
 
 CheckBox check_box_construct(rc::Cpu& c, CheckBox self, uint32_t most_derived) {
 	if (most_derived) {
-		self.vbtable() = globals::check_box_vbtable;
-		call_method(c, civ3_form_construct, self.addr + CheckBox::form_at);
-		call_method(c, civ3_list_part_construct, self.addr + CheckBox::base_at);
+		self.vbtable() = CIV3_VTABLE(check_box_vbtable);
+		direct<engine::form_construct>(c, self.fixed_form());
+		civ3::direct<civ3::ui::list_part_construct>(c, self.fixed_part());
 	}
 	set_vtables(self);
 	reset_fields(c, self);
-	rc::wr32(c.mem, self.base().addr + 0xf8, 0);
+	self.base().unknown_f8() = 0;
 	return self;
 }
 
 void check_box_destruct(rc::Cpu& c, Form form) {
-	const CheckBox self(c, form.addr - CheckBox::form_at);
+	const CheckBox self = CheckBox::from_form(form);
 	set_vtables(self);
 	direct<check_box_reset>(c, self);
 }
 
 void check_box_reset(rc::Cpu& c, CheckBox self) {
 	reset_fields(c, self);
-	call_method(c, civ3_list_part_reset, self.base().addr);
-	call_method(c, civ3_form_reset, self.window().addr);
+	civ3::direct<civ3::ui::list_part_reset>(c, civ3::ListBoxBase(c, self.base().addr));
+	direct<engine::form_reset>(c, self.window());
 }
 
 int32_t check_box_set_text(rc::Cpu& c, CheckBox self, gaddr<const char> text, int32_t id, uint32_t checked) {
@@ -87,7 +87,7 @@ int32_t check_box_set_text(rc::Cpu& c, CheckBox self, gaddr<const char> text, in
 	rows.name().set(text.addr);
 	rows.unknown_20() = 0;
 	rows.tag() = 0;
-	return call_method(c, civ3_name_list_add, rows.addr, {static_cast<uint32_t>(id)}) ? 4 : 0;
+	return direct<name_list_add>(c, rows, id) ? 4 : 0;
 }
 
 void check_box_toggle_id(rc::Cpu& c, CheckBox self, int32_t id) {
@@ -118,7 +118,7 @@ uint32_t check_box_marked(rc::Cpu&, CheckBox self, uint32_t row) {
 
 void check_box_set_checked(rc::Cpu& c, CheckBox self, uint32_t mask) {
 	self.base().selected() = static_cast<int32_t>(mask);
-	call_virtual(c, self.window().addr, Window::refresh_slot);
+	::civ3::Window(c, self.window().addr).refresh(c);
 }
 
 } // namespace civ3::ui
@@ -127,12 +127,12 @@ void check_box_set_checked(rc::Cpu& c, CheckBox self, uint32_t mask) {
 // boxes', whose array's iterator takes it: its form part's at 0x20 (the
 // check box's own destructor), its list part's at 0x598, then that form's
 // (a tail jump).
-CIV3_THISCALL(check_box_complete_destruct, 0) {
-	const uint32_t self = c.ecx, form = self + 0x20;
-	civ3::call_method(c, civ3_check_box_form_part_destruct, form);
-	civ3::call_method(c, civ3_list_part_destruct, self + 0x598);
-	return civ3::call_method(c, civ3_form_destruct, form);
+void civ3::ui::check_box_complete_destruct(rc::Cpu& c, CheckBox self) {
+	direct<check_box_destruct>(c, self.complete_form());
+	direct<list_part_destruct>(c, self.complete_list());
+	direct<engine::form_destruct>(c, self.complete_form());
 }
+CIV3_ADAPTER(check_box_complete_destruct, civ3::ui::check_box_complete_destruct);
 
 CIV3_ADAPTER(check_box_construct, civ3::ui::check_box_construct);
 CIV3_ADAPTER(check_box_form_part_destruct, civ3::ui::check_box_destruct);

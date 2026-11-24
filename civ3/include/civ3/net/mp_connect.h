@@ -7,6 +7,8 @@
 #include "civ3/guest/native.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
+#include "civ3/guest/virtual.h"
+#include "civ3/ui/controls.h"
 
 #include <cstdint>
 
@@ -33,6 +35,7 @@ static_assert(offsetof(MpConnectingLayout, cancelled) == 0xced);
 struct MpConnecting : View<MpConnecting, MpConnectingLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, connect_result, attempts, connected, cancelled)
+	CIV3_VIRTUAL(run_modal, Window::run_slot, uint32_t(uint32_t, uint32_t, uint32_t))
 };
 
 // (0x0047aea0, mp_connect_direct) The session at `address` joined as `name`

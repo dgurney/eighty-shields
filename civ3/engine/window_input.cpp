@@ -1,13 +1,20 @@
 // Input propagates to the selected control before the containing window.
+#include "civ3/engine/native/window_input.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/control_node.h"
+#include "civ3/engine/window_hooks.h"
+#include "civ3/engine/window_state.h"
+#include "civ3/guest/code.h"
+#include "civ3/guest/frame.h"
 #include "platform/input.h"
 
-CIV3_HAND_WRITTEN(window_raw_key_down);
 
-CIV3_HAND_WRITTEN(window_key_down);
-CIV3_HAND_WRITTEN(window_key_up);
 
+namespace civ3::engine {
 namespace {
+
+using PointerCallback = Code<uint32_t(uint32_t, uint32_t)>;
+CIV3_GLOBAL(left_down_callback, engine_left_down_callback, PointerCallback);
 
 bool disabled(civ3::Window window) {
 	return (window.flags() & 0x200000) || (window.style() & 8);
@@ -15,113 +22,161 @@ bool disabled(civ3::Window window) {
 
 uint32_t selected(rc::Cpu& c, civ3::Window window) {
 	const civ3::ControlList controls = window.controls();
-	return controls.first() ? rc::rd32(c.mem, controls.cursor() + civ3::ControlList::node_control) : 0;
+	return controls.first() ? ControlNode(c, controls.cursor()).control().get() : 0;
 }
 
 void notify(rc::Cpu& c, uint32_t hook) {
-	if (hook) civ3::call_virtual(c, hook, 0x1c);
+	if (hook) WindowEventHook(c, hook).notify(c);
 }
 
 } // namespace
 
-CIV3_THISCALL(window_key_down, 2) {
-	const civ3::Window window(c, c.ecx);
-	const uint32_t character = A(0), key = A(1);
+uint32_t window_key_down(rc::Cpu& c, Window window, uint32_t character, uint32_t key) {
 	if (disabled(window)) return 0;
-	if (key == 13 || key == 0x1000d) civ3::call_virtual(c, window.addr, 0xd4, {uint32_t(-1)});
-	else if (key == 27) civ3::call_virtual(c, window.addr, 0xd4, {uint32_t(-2)});
+	if (key == 13 || key == 0x1000d) window.invoke_button(c, -1);
+	else if (key == 27) window.invoke_button(c, -2);
 	if (window.controls().count()) {
-		const uint32_t control = selected(c, window);
-		if (key == 9) civ3::call_virtual(c, control, 0x12c);
-		else if (civ3::call_method(c, civ3_window_key_down, control, {character, key})) return 1;
+		const Window control(c, selected(c, window));
+		if (key == 9) control.advance_focus(c);
+		else if (direct<window_key_down>(c, control, character, key)) return 1;
 	}
-	rc::wr32(c.mem, civ3::globals::window_handling, window.addr);
-	const uint32_t callback = window.input_callbacks()[8];
-	const uint32_t handled = callback ? civ3::call_indirect(c, callback, {character, key}) : 0;
-	const uint32_t result = civ3::call_virtual(c, window.addr, 0x8c, {character, key});
+	window_system(c).handling() = window;
+	const Code<uint32_t(uint32_t, uint32_t)> callback(window.input_callbacks()[8].get());
+	const uint32_t handled = callback ? callback(c, character, key) : 0;
+	const uint32_t result = window.key_down(c, character, static_cast<int32_t>(key));
 	notify(c, window.event_hooks()[9]);
 	return handled + result;
 }
 
-CIV3_THISCALL(window_key_up, 1) {
-	const civ3::Window window(c, c.ecx);
-	const uint32_t character = A(0);
+uint32_t window_key_up(rc::Cpu& c, const civ3::Window window, const uint32_t character) {
 	if (disabled(window)) return 0;
-	if (window.controls().count() && civ3::call_method(c, civ3_window_key_up, selected(c, window), {character}))
+	if (window.controls().count() && civ3::direct<civ3::engine::window_key_up>(c,
+		civ3::Window(c, selected(c, window)), character))
 		return 1;
-	rc::wr32(c.mem, civ3::globals::window_handling, window.addr);
-	const uint32_t callback = window.input_callbacks()[10];
-	const uint32_t handled = callback ? civ3::call_indirect(c, callback, {character}) : 0;
-	const uint32_t result = civ3::call_virtual(c, window.addr, 0x94, {character});
+	window_system(c).handling() = window;
+	const Code<uint32_t(uint32_t)> callback(window.input_callbacks()[10].get());
+	const uint32_t handled = callback ? callback(c, character) : 0;
+	const uint32_t result = window.release_key(c, character);
 	notify(c, window.event_hooks()[11]);
 	return handled + result;
 }
 
 namespace {
 
-void pointer_event(rc::Cpu& c, civ3::Window window, uint32_t x, uint32_t y, uint32_t alternate,
-                   uint32_t event, uint32_t region_slot, uint32_t normal_slot, uint32_t alternate_slot,
-                   uint32_t normal_hook, uint32_t alternate_hook) {
+struct PointerWindow : Window {
+	using Window::Window;
+	CIV3_VIRTUAL(region_left_double_click, 0x34, uint32_t(uint32_t, uint32_t, UiRect))
+	CIV3_VIRTUAL(left_double_click, 0x98, void(uint32_t, uint32_t))
+	CIV3_VIRTUAL(alternate_left_double_click, 0xbc, void(uint32_t, uint32_t))
+	CIV3_VIRTUAL(region_right_double_click, 0x30, uint32_t(uint32_t, uint32_t, UiRect))
+	CIV3_VIRTUAL(right_double_click, 0x9c, void(uint32_t, uint32_t))
+	CIV3_VIRTUAL(alternate_right_double_click, 0xc0, void(uint32_t, uint32_t))
+	CIV3_VIRTUAL(region_left_up, 0x3c, uint32_t(uint32_t, uint32_t, UiRect))
+	CIV3_VIRTUAL(left_up, 0x74, void(uint32_t, uint32_t))
+	CIV3_VIRTUAL(alternate_left_up, 0xa4, void(uint32_t, uint32_t))
+	CIV3_VIRTUAL(region_left_down, 0x40, uint32_t(uint32_t, uint32_t, UiRect))
+	CIV3_VIRTUAL(left_down, 0x78, void(uint32_t, uint32_t))
+	CIV3_VIRTUAL(alternate_left_down, 0xa8, void(uint32_t, uint32_t))
+	CIV3_VIRTUAL(region_left_released, 0x48, uint32_t(uint32_t, uint32_t, UiRect))
+	CIV3_VIRTUAL(left_released, 0x7c, void(uint32_t, uint32_t))
+	CIV3_VIRTUAL(alternate_left_released, 0xac, void(uint32_t, uint32_t))
+	CIV3_VIRTUAL(region_right_up, 0x38, uint32_t(uint32_t, uint32_t, UiRect))
+	CIV3_VIRTUAL(right_up, 0x80, void(uint32_t, uint32_t))
+	CIV3_VIRTUAL(alternate_right_up, 0xb0, void(uint32_t, uint32_t))
+	CIV3_VIRTUAL(region_right_down, 0x44, uint32_t(uint32_t, uint32_t, UiRect))
+	CIV3_VIRTUAL(right_down, 0x84, void(uint32_t, uint32_t))
+	CIV3_VIRTUAL(alternate_right_down, 0xb4, void(uint32_t, uint32_t))
+	CIV3_VIRTUAL(region_right_released, 0x4c, uint32_t(uint32_t, uint32_t, UiRect))
+	CIV3_VIRTUAL(right_released, 0x88, void(uint32_t, uint32_t))
+	CIV3_VIRTUAL(alternate_right_released, 0xb8, void(uint32_t, uint32_t))
+};
+
+using RegionHandler = uint32_t (PointerWindow::*)(rc::Cpu&, uint32_t, uint32_t&&, uint32_t&&, const UiRect&) const;
+using PointHandler = void (PointerWindow::*)(rc::Cpu&, uint32_t, uint32_t&, uint32_t&) const;
+
+void pointer_event(rc::Cpu& c, PointerWindow window, uint32_t x, uint32_t y, uint32_t alternate,
+                   uint32_t event, uint32_t normal_hook, uint32_t alternate_hook,
+                   RegionHandler on_region, PointHandler on_window, PointHandler on_alternate) {
 	if (disabled(window)) return;
 	if (!alternate) {
-		rc::wr32(c.mem, civ3::globals::window_handling, window.addr);
-		const uint32_t callback = window.input_callbacks()[event];
-		if (callback) civ3::call_indirect(c, callback, {x, y});
+		window_system(c).handling() = window;
+		const PointerCallback callback(window.input_callbacks()[event].get());
+		if (callback) callback(c, x, y);
 	}
 	if (event == 3) {
-		const uint32_t callback = rc::rd32(c.mem, civ3::globals::engine_left_down_callback);
-		if (callback) civ3::call_indirect(c, callback, {x, y});
+		if (const PointerCallback callback = left_down_callback(c)) callback(c, x, y);
 	}
 	if (alternate) {
-		civ3::call_virtual(c, window.addr, alternate_slot, {x, y});
+		(window.*on_alternate)(c, 0, x, y);
 		notify(c, window.event_hooks()[alternate_hook]);
 		return;
 	}
-	// Only the rectangle's address escapes to virtual methods. Keep that
-	// guest local while region IDs and dispatch decisions are host values.
-	const uint32_t saved = c.esp, rect_address = saved - 16;
-	c.esp -= 24;
-	const int32_t hit = civ3::direct<civ3::ui::region_map_at_rect>(c, window.regions(), static_cast<int32_t>(x),
-	                                               static_cast<int32_t>(y), c.esp, c.esp + 4,
-	                                               civ3::UiRect(c, rect_address));
+	constexpr uint32_t depth = 24;
+	const Frame frame(c);
+	const UiRect rectangle = frame.local<UiRect>(16);
+	const Local<uint32_t> id = frame.local<uint32_t>(24), detail = frame.local<uint32_t>(20);
+	const int32_t hit = direct_at<civ3::ui::region_map_at_rect>(c, depth, window.regions(), static_cast<int32_t>(x),
+	                                                           static_cast<int32_t>(y), id.ptr(), detail.ptr(), rectangle);
 	bool handled = false;
 	if (hit >= 0)
-		handled = civ3::call_virtual(c, window.addr, region_slot,
-		                            {rc::rd32(c.mem, c.esp), rc::rd32(c.mem, c.esp + 4), rect_address}) != 0;
-	if (!handled) civ3::call_virtual(c, window.addr, normal_slot, {x, y});
-	c.esp = saved;
+		handled = (window.*on_region)(c, depth, id.get(), detail.get(), rectangle) != 0;
+	if (!handled) (window.*on_window)(c, depth, x, y);
 	notify(c, window.event_hooks()[normal_hook]);
 }
 
 } // namespace
 
-CIV3_THISCALL(window_left_double_click, 3) {
-	pointer_event(c, civ3::Window(c, c.ecx), A(0), A(1), A(2), 0, 0x34, 0x98, 0xbc, 12, 22); return 0;
+uint32_t window_left_double_click(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32_t alternate) {
+	pointer_event(c, PointerWindow(c, window.addr), x, y, alternate, 0, 12, 22,
+	              &PointerWindow::region_left_double_click_at<uint32_t, uint32_t, const UiRect&>,
+	              &PointerWindow::left_double_click_at<uint32_t&, uint32_t&>, &PointerWindow::alternate_left_double_click_at<uint32_t&, uint32_t&>);
+	return 0;
 }
-CIV3_THISCALL(window_right_double_click, 3) {
-	pointer_event(c, civ3::Window(c, c.ecx), A(0), A(1), A(2), 1, 0x30, 0x9c, 0xc0, 13, 23); return 0;
+uint32_t window_right_double_click(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32_t alternate) {
+	pointer_event(c, PointerWindow(c, window.addr), x, y, alternate, 1, 13, 23,
+	              &PointerWindow::region_right_double_click_at<uint32_t, uint32_t, const UiRect&>,
+	              &PointerWindow::right_double_click_at<uint32_t&, uint32_t&>, &PointerWindow::alternate_right_double_click_at<uint32_t&, uint32_t&>);
+	return 0;
 }
-CIV3_THISCALL(window_left_up, 3) {
-	pointer_event(c, civ3::Window(c, c.ecx), A(0), A(1), A(2), 2, 0x3c, 0x74, 0xa4, 3, 16); return 0;
+uint32_t window_left_up(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32_t alternate) {
+	pointer_event(c, PointerWindow(c, window.addr), x, y, alternate, 2, 3, 16,
+	              &PointerWindow::region_left_up_at<uint32_t, uint32_t, const UiRect&>,
+	              &PointerWindow::left_up_at<uint32_t&, uint32_t&>, &PointerWindow::alternate_left_up_at<uint32_t&, uint32_t&>);
+	return 0;
 }
-CIV3_THISCALL(window_left_down, 3) {
-	pointer_event(c, civ3::Window(c, c.ecx), A(0), A(1), A(2), 3, 0x40, 0x78, 0xa8, 4, 17); return 0;
+uint32_t window_left_down(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32_t alternate) {
+	pointer_event(c, PointerWindow(c, window.addr), x, y, alternate, 3, 4, 17,
+	              &PointerWindow::region_left_down_at<uint32_t, uint32_t, const UiRect&>,
+	              &PointerWindow::left_down_at<uint32_t&, uint32_t&>, &PointerWindow::alternate_left_down_at<uint32_t&, uint32_t&>);
+	return 0;
 }
 // A button's release that a shown window gets wherever it is let go, after
 // the window that held the pointer had its release inside it
 // (window_route_left_up and window_route_right_up): the left's (slot 0x7c)
 // and the right's (0x88). Nothing routes the middle button.
-CIV3_THISCALL(window_left_released, 3) {
-	pointer_event(c, civ3::Window(c, c.ecx), A(0), A(1), A(2), 4, 0x48, 0x7c, 0xac, 5, 18); return 0;
+uint32_t window_left_released(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32_t alternate) {
+	pointer_event(c, PointerWindow(c, window.addr), x, y, alternate, 4, 5, 18,
+	              &PointerWindow::region_left_released_at<uint32_t, uint32_t, const UiRect&>,
+	              &PointerWindow::left_released_at<uint32_t&, uint32_t&>, &PointerWindow::alternate_left_released_at<uint32_t&, uint32_t&>);
+	return 0;
 }
-CIV3_THISCALL(window_right_up, 3) {
-	pointer_event(c, civ3::Window(c, c.ecx), A(0), A(1), A(2), 5, 0x38, 0x80, 0xb0, 6, 19); return 0;
+uint32_t window_right_up(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32_t alternate) {
+	pointer_event(c, PointerWindow(c, window.addr), x, y, alternate, 5, 6, 19,
+	              &PointerWindow::region_right_up_at<uint32_t, uint32_t, const UiRect&>,
+	              &PointerWindow::right_up_at<uint32_t&, uint32_t&>, &PointerWindow::alternate_right_up_at<uint32_t&, uint32_t&>);
+	return 0;
 }
-CIV3_THISCALL(window_right_down, 3) {
-	pointer_event(c, civ3::Window(c, c.ecx), A(0), A(1), A(2), 6, 0x44, 0x84, 0xb4, 7, 20); return 0;
+uint32_t window_right_down(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32_t alternate) {
+	pointer_event(c, PointerWindow(c, window.addr), x, y, alternate, 6, 7, 20,
+	              &PointerWindow::region_right_down_at<uint32_t, uint32_t, const UiRect&>,
+	              &PointerWindow::right_down_at<uint32_t&, uint32_t&>, &PointerWindow::alternate_right_down_at<uint32_t&, uint32_t&>);
+	return 0;
 }
-CIV3_THISCALL(window_right_released, 3) {
-	pointer_event(c, civ3::Window(c, c.ecx), A(0), A(1), A(2), 7, 0x4c, 0x88, 0xb8, 8, 21); return 0;
+uint32_t window_right_released(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32_t alternate) {
+	pointer_event(c, PointerWindow(c, window.addr), x, y, alternate, 7, 8, 21,
+	              &PointerWindow::region_right_released_at<uint32_t, uint32_t, const UiRect&>,
+	              &PointerWindow::right_released_at<uint32_t&, uint32_t&>, &PointerWindow::alternate_right_released_at<uint32_t&, uint32_t&>);
+	return 0;
 }
 
 namespace {
@@ -133,17 +188,15 @@ bool non_character_key(rc::Cpu& c, uint32_t key) {
 
 bool scroll_key(rc::Cpu& c, civ3::Window window, uint32_t key, uint32_t bar, uint32_t& handled) {
 	if (!bar) return false;
-	if (civ3::call_virtual(c, bar, 0x8c, {0, key})) return true;
+	if (Window(c, bar).key_down(c, 0, static_cast<int32_t>(key))) return true;
 	if (!handled && non_character_key(c, key))
-		handled = civ3::call_method(c, civ3_window_key_down, window.addr, {0, key});
+		handled = direct<window_key_down>(c, window, 0, key);
 	return false;
 }
 
 } // namespace
 
-CIV3_THISCALL(window_raw_key_down, 1) {
-	const civ3::Window window(c, c.ecx);
-	const uint32_t key = A(0);
+uint32_t window_raw_key_down(rc::Cpu& c, const civ3::Window window, const uint32_t key) {
 	if (disabled(window)) return 0;
 	uint32_t handled = 0;
 	if (window.controls().count()) {
@@ -151,17 +204,31 @@ CIV3_THISCALL(window_raw_key_down, 1) {
 		if (scroll_key(c, control, key, control.scroll_v(), handled)) return 1;
 		if (scroll_key(c, control, key, control.scroll_h(), handled)) return 1;
 		if (!control.scroll_v() && !control.scroll_h() && !handled && non_character_key(c, key) &&
-		    civ3::call_method(c, civ3_window_key_down, control.addr, {0, key})) return 1;
-		if (civ3::call_method(c, civ3_window_raw_key_down, control.addr, {key})) return 1;
+		    direct<window_key_down>(c, control, 0, key)) return 1;
+		if (civ3::direct<civ3::engine::window_raw_key_down>(c, civ3::Window(c, control.addr), key)) return 1;
 	}
 	if (scroll_key(c, window, key, window.scroll_v(), handled)) return 1;
 	if (scroll_key(c, window, key, window.scroll_h(), handled)) return 1;
 	if (!window.scroll_v() && !window.scroll_h() && !handled && non_character_key(c, key) &&
-	    civ3::call_method(c, civ3_window_key_down, window.addr, {0, key})) return 1;
-	rc::wr32(c.mem, civ3::globals::window_handling, window.addr);
-	const uint32_t callback = window.input_callbacks()[9];
-	const uint32_t result = callback ? civ3::call_indirect(c, callback, {key}) : 0;
-	const uint32_t answer = civ3::call_virtual(c, window.addr, 0x90, {key});
+	    direct<window_key_down>(c, window, 0, key)) return 1;
+	window_system(c).handling() = window;
+	const Code<uint32_t(uint32_t)> callback(window.input_callbacks()[9].get());
+	const uint32_t result = callback ? callback(c, key) : 0;
+	const uint32_t answer = window.press_key(c, key);
 	notify(c, window.event_hooks()[10]);
 	return result + answer;
 }
+
+} // namespace civ3::engine
+
+CIV3_ADAPTER(window_key_down, civ3::engine::window_key_down);
+CIV3_ADAPTER(window_key_up, civ3::engine::window_key_up);
+CIV3_ADAPTER(window_raw_key_down, civ3::engine::window_raw_key_down);
+CIV3_ADAPTER(window_left_double_click, civ3::engine::window_left_double_click);
+CIV3_ADAPTER(window_right_double_click, civ3::engine::window_right_double_click);
+CIV3_ADAPTER(window_left_up, civ3::engine::window_left_up);
+CIV3_ADAPTER(window_left_down, civ3::engine::window_left_down);
+CIV3_ADAPTER(window_left_released, civ3::engine::window_left_released);
+CIV3_ADAPTER(window_right_up, civ3::engine::window_right_up);
+CIV3_ADAPTER(window_right_down, civ3::engine::window_right_down);
+CIV3_ADAPTER(window_right_released, civ3::engine::window_right_released);

@@ -1,6 +1,16 @@
 // The handlers of the network game's received messages of units' steps,
 // battles, air missions and promotions (civ3/include/civ3/net/received.h).
 
+#include "civ3/guest/bytes.h"
+#include "civ3/game/native/city_governor_settings.h"
+#include "civ3/engine/native/snippets.h"
+#include "civ3/game/native/dates.h"
+#include "civ3/net/layer_globals.h"
+#include "civ3/net/mp_setup.h"
+#include "civ3/engine/files.h"
+#include "civ3/guest/frame.h"
+#include "civ3/game/scenario.h"
+#include "civ3/source_literals.h"
 #include "civ3/net/received.h"
 
 #include "civ3/game/animation_queue.h"
@@ -21,12 +31,6 @@
 
 #include <cstring>
 
-CIV3_HAND_WRITTEN(unit_opponent);
-CIV3_HAND_WRITTEN(city_set_governor);
-CIV3_HAND_WRITTEN(city_set_build_never);
-CIV3_HAND_WRITTEN(city_set_build_often);
-CIV3_HAND_WRITTEN(date_append_text);
-CIV3_HAND_WRITTEN(text_param_string);
 
 namespace civ3::net {
 
@@ -48,7 +52,7 @@ void move_to(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 
 // Whether a battle of the network game holds the unit (unit_opponent).
 bool in_battle(rc::Cpu& c, uint32_t depth, Unit u) {
-	return method_at(c, depth, civ3_unit_opponent, u.addr + offsetof(UnitLayout, unknown_22c)) != 0;
+	return civ3::direct_at<civ3::units::opponent>(c, depth, u.battle()).addr != 0;
 }
 
 // Whether a battle is fought at (x, y) (mp_check_current_combat).
@@ -57,7 +61,7 @@ bool fighting(rc::Cpu& c, uint32_t depth, MpObject self, int32_t x, int32_t y) {
 }
 
 // The flag of mp_city_flags of the city of an id.
-Field<uint8_t> city_flag(const rc::Cpu& c, int32_t id) { return {c.mem, globals::mp_city_flags + u32(id)}; }
+Field<uint8_t> city_flag(const rc::Cpu& c, int32_t id) { return net_globals::city_flags(c)[u32(id)]; }
 
 // Whether the unit has no moves left: its most less those it used, none
 // or fewer (the original tests the difference's sign, then whether it is
@@ -92,7 +96,7 @@ void receive_battle(rc::Cpu& c, MpObject self, BattleMessage message) {
 	const Unit u = unit_of(c, message.unit());
 	if (!u) return;
 	const uint32_t d = holders_depth;
-	const TileHolders toward(c, c.esp - d);
+	const TileHolders toward = Frame(c).local<TileHolders>(d);
 	const int32_t direction = message.direction();
 	direct_at<units::holders_toward>(c, d, u, direction, gaddr<TileHolders>(toward.addr));
 	if (in_battle(c, d, u)) return;
@@ -106,7 +110,7 @@ void receive_battle(rc::Cpu& c, MpObject self, BattleMessage message) {
 	}
 	if (direct_at<units::can_move_to_adjacent_tile>(c, d, u, direction, false) != 0 && !war) return;
 	direct_at<units::step>(c, d, u, direction, false, 0u, false);
-	if (no_moves_left(c, d, u) && Field<int32_t>(c.mem, globals::mp_game_type) == 2)
+	if (no_moves_left(c, d, u) && mp_setup::the_mp_setup(c).game_type() == 2)
 		direct_at<send_unit_moved>(c, d, self, u, 0);
 	if (no_moves_left(c, d, u) && u.addr == the_main_screen(c).current_unit()) select_or_wait(c, d, self);
 }
@@ -115,7 +119,7 @@ void receive_capture(rc::Cpu& c, MpObject self, CaptureMessage message) {
 	const Unit u = unit_of(c, message.unit());
 	if (!u) return;
 	const uint32_t d = holders_depth;
-	const TileHolders toward(c, c.esp - d);
+	const TileHolders toward = Frame(c).local<TileHolders>(d);
 	const int32_t direction = message.direction();
 	direct_at<units::holders_toward>(c, d, u, direction, gaddr<TileHolders>(toward.addr));
 	if (in_battle(c, d, u)) return;
@@ -157,7 +161,7 @@ void receive_capture(rc::Cpu& c, MpObject self, CaptureMessage message) {
 			const int32_t l = left();
 			u.moves_used() = direct_at<units::max_move_points>(c, d, u) - l / 3 * 3;
 		}
-		if (no_moves_left(c, d, u) && Field<int32_t>(c.mem, globals::mp_game_type) == 2)
+		if (no_moves_left(c, d, u) && mp_setup::the_mp_setup(c).game_type() == 2)
 			direct_at<send_unit_moved>(c, d, self, u, 0);
 		if (!no_moves_left(c, d, u) || u.addr != the_main_screen(c).current_unit()) return;
 	}
@@ -182,14 +186,14 @@ void receive_found_city(rc::Cpu& c, MpObject self, FoundCityMessage message) {
 		u.status() &= ~founding_sent;
 		return;
 	}
-	call_method(c, civ3_city_set_governor, city.addr, {message.governor()});
-	call_method(c, civ3_city_set_build_never, city.addr, {message.build_never()});
-	call_method(c, civ3_city_set_build_often, city.addr, {message.build_often()});
-	city.call_virtual(c, City::ai_set_production_slot, {1});
-	direct<trade_net::road_changed>(c, TradeNet(c, globals::trade_net), int32_t{city.x()}, int32_t{city.y()});
-	if (city.owner() == Field<int32_t>(c.mem, globals::screen_player))
+	direct<game::city_set_governor>(c, city, message.governor());
+	direct<game::city_set_build_never>(c, city, message.build_never());
+	direct<game::city_set_build_often>(c, city, message.build_often());
+	city.ai_set_production(c, 1);
+	direct<trade_net::road_changed>(c, the_trade_net(c), int32_t{city.x()}, int32_t{city.y()});
+	if (city.owner() == civ3::the_main_screen(c).screen_player())
 		direct<ui::main_screen_city_founded>(c, the_main_screen(c), city, false);
-	if (Field<int32_t>(c.mem, globals::mp_game_type) == 2) direct<send_city>(c, self, city.id().get(), 0);
+	if (mp_setup::the_mp_setup(c).game_type() == 2) direct<send_city>(c, self, city.id().get(), 0);
 }
 
 namespace {
@@ -248,8 +252,10 @@ void receive_defensive_bombard(rc::Cpu& c, MpObject, DefensiveBombardMessage mes
 void receive_missile_tile(rc::Cpu& c, MpObject, MissileTileMessage message) {
 	const Unit u = unit_of(c, message.unit());
 	if (!u) return;
-	direct<units::attack_tile>(c, u, message.x().get(), message.y().get(), true);
-	direct<units::despawn>(c, u, 0, false, false, false, false, false, false);
+	// Both calls are below the saved unit register at 0x0047897f.
+	constexpr uint32_t depth = 4;
+	direct_at<units::attack_tile>(c, depth, u, message.x().get(), message.y().get(), true);
+	direct_at<units::despawn>(c, depth, u, 0, false, false, false, false, false, false);
 }
 
 void receive_interception(rc::Cpu& c, MpObject, InterceptionMessage message) {
@@ -272,24 +278,24 @@ void receive_unit_experience(rc::Cpu& c, MpObject, UnitExperienceMessage message
 	if (!u) return;
 	move_to(c, u, message.x(), message.y());
 	u.experience() = message.experience().get();
-	if (Field<int32_t>(c.mem, globals::screen_player) != u.owner()) return;
+	if (civ3::the_main_screen(c).screen_player() != u.owner()) return;
 	// The promotion's key in temp_str, emptied and the key appended: none
 	// for a level other than the three.
-	const uint32_t key = u.experience() == 1   ? globals::str_unit_promotion_regular
-	                     : u.experience() == 2 ? globals::str_unit_promotion_veteran
-	                     : u.experience() == 3 ? globals::str_unit_promotion_elite
+	const uint32_t key = u.experience() == 1   ? ::civ3::source_literals::str_unit_promotion_regular.ptr().addr
+	                     : u.experience() == 2 ? ::civ3::source_literals::str_unit_promotion_veteran.ptr().addr
+	                     : u.experience() == 3 ? ::civ3::source_literals::str_unit_promotion_elite.ptr().addr
 	                                           : 0;
-	rc::wr8(c.mem, globals::temp_str, 0);
+	civ3::temp_str(c).bytes()[0] = 0;
 	if (key) {
 		uint32_t k = 0;
-		for (uint8_t b; (b = rc::rd8(c.mem, key + k)) != 0; ++k) rc::wr8(c.mem, globals::temp_str + k, b);
-		rc::wr8(c.mem, globals::temp_str + k, 0);
+		for (uint8_t byte; (byte = Bytes(c, key).at<uint8_t>(k)) != 0; ++k) civ3::temp_str(c).bytes()[k] = byte;
+		civ3::temp_str(c).bytes()[k] = 0;
 	}
-	const biq::UnitType type = Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(u.type())];
+	const biq::UnitType type = civ3::the_scenario(c).unit_types()[u32(u.type())];
 	const uint32_t name = u.name().get().empty() ? type.name().addr : u.name().addr;
-	call(c, civ3_text_param_string, {0, name, ~0u, ~0u});
+	civ3::direct<civ3::engine::text_param_string>(c, 0, name, -1, -1);
 	direct<ui::main_screen_map_message>(c, the_main_screen(c), u.x().get(), u.y().get(),
-	                                    gaddr<const char>(globals::temp_str), 0);
+	                                    gaddr<const char>(civ3::temp_str(c).addr), 0);
 	if (!u.animation().holds_art()) return;
 	if (!(direct<game::preferences_for>(c, the_game(c), type.unit_class().get()) & 0x400u)) return;
 	if (type.unit_class() == biq::UnitType::air) return;
@@ -303,12 +309,12 @@ void receive_unit_experience(rc::Cpu& c, MpObject, UnitExperienceMessage message
 namespace civ3::ui {
 
 void main_screen_city_founded(rc::Cpu& c, MainScreen, City city, bool zoom) {
-	rc::wr8(c.mem, globals::temp_str, 0);
-	call(c, civ3_date_append_text);
-	call(c, civ3_text_param_string, {0, city.name().addr, ~0u, ~0u});
-	call(c, civ3_text_param_string, {1, globals::temp_str, ~0u, ~0u});
+	civ3::temp_str(c).bytes()[0] = 0;
+	civ3::direct<civ3::game::date_append_text>(c);
+	civ3::direct<civ3::engine::text_param_string>(c, 0, city.name().addr, -1, -1);
+	civ3::direct<civ3::engine::text_param_string>(c, 1, civ3::temp_str(c).addr, -1, -1);
 	direct<main_screen_map_message>(c, the_main_screen(c), int32_t{city.x()}, int32_t{city.y()},
-	                                gaddr<const char>(globals::str_settlement_founded), 1);
+	                                gaddr<const char>(::civ3::source_literals::str_settlement_founded.ptr().addr), 1);
 	if (zoom) direct<cities::zoom_to>(c, city, 0);
 }
 

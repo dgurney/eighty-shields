@@ -6,6 +6,8 @@
 #include "civ3/guest/native.h"
 #include "civ3/ui/controls.h"
 
+namespace civ3 { struct MpObject; }
+
 namespace civ3::ui {
 
 // Its opening (where the rules allow a space race): its art loaded and its
@@ -50,7 +52,7 @@ uint32_t spaceship_screen_delete(rc::Cpu& c, Form self, uint32_t flags);
 // The same through the vtable of the form's surface, at 0x274.
 uint32_t spaceship_screen_part_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
 // The network's message of a player's choice in that popup (0x65).
-void mp_send_spaceship_choice(rc::Cpu& c, uint32_t self, int32_t city, int32_t from, int32_t slot, int32_t building, int32_t choice);
+void mp_send_spaceship_choice(rc::Cpu& c, MpObject self, int32_t city, int32_t from, int32_t slot, int32_t building, int32_t choice);
 
 } // namespace civ3::ui
 

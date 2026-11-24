@@ -12,7 +12,7 @@
 namespace civ3 {
 
 struct LeaderArtLayout {
-	uint32_t vtable;                   // 0x000, slot 0 the deleting destructor
+	vptr vtable;                       // 0x000, slot 0 the deleting destructor
 	embed<Surface> surface;            // 0x004, which nothing draws to
 	embed<Flc> forward;                // 0x2bc, the animation towards its last frame
 	embed<FlcPlayer> forward_player;   // 0x340, which decodes its frames

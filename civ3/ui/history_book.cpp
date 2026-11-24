@@ -1,3 +1,13 @@
+#include "civ3/ui/front_end.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/engine/native/dataio.h"
+#include "civ3/engine/native/files.h"
+#include "civ3/engine/native/snippets.h"
+#include "civ3/engine/native/sprites.h"
+#include "civ3/engine/native/surface.h"
+#include "civ3/engine/native/text_fields.h"
+#include "civ3/game/native/count_bits.h"
+#include "civ3/game/native/object_lifetimes.h"
 // The Great History Book (civ3/include/civ3/ui/history_book.h): its texts'
 // and picture's load at each game's start, its start, its showing and its
 // five pages.
@@ -6,6 +16,25 @@
 // the start's date and each page's ranking are where the original's frames
 // have them: their addresses go to the callees (the ranking to qsort and
 // its comparison).
+
+#include "civ3/engine/files.h"
+#include "civ3/guest/frame.h"
+#include "civ3/source_literals.h"
+#include "civ3/guest/override.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_book_title, "BOOK_TITLE");
+CIV3_STRING(str_great_books_path, "Text\\Great Books.txt");
+CIV3_STRING(str_great_books_script, "text\\Great Books.txt");
+CIV3_STRING(str_great_history_book, "GREAT_HISTORY_BOOK");
+CIV3_STRING(str_historian, "HISTORIAN");
+CIV3_STRING(str_history_book_art, "art\\interface\\menuPedia.pcx");
+CIV3_STRING(str_history_rank, "HISTORY_RANK");
+
+} // namespace source_literals
+} // namespace
 
 #include "civ3/ui/history_book.h"
 
@@ -16,30 +45,10 @@
 #include "civ3/game/paths.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/override.h"
 #include "civ3/ui/name_list.h"
 
 #include <cstring>
 
-CIV3_HAND_WRITTEN(surface_construct);
-CIV3_HAND_WRITTEN(surface_destruct);
-CIV3_HAND_WRITTEN(surface_release);
-CIV3_HAND_WRITTEN(pcx_read);
-CIV3_HAND_WRITTEN(sprite_from_surface);
-CIV3_HAND_WRITTEN(text_reader_construct);
-CIV3_HAND_WRITTEN(text_reader_init);
-CIV3_HAND_WRITTEN(text_reader_open);
-CIV3_HAND_WRITTEN(text_reader_read_line);
-CIV3_HAND_WRITTEN(text_reader_close);
-CIV3_HAND_WRITTEN(text_reader_base_destruct);
-CIV3_HAND_WRITTEN(dataio_construct);
-CIV3_HAND_WRITTEN(dataio_destruct);
-CIV3_HAND_WRITTEN(date_construct);
-CIV3_HAND_WRITTEN(date_construct_turn);
-CIV3_HAND_WRITTEN(text_param_string);
-CIV3_HAND_WRITTEN(count_bits);
-CIV3_HAND_WRITTEN(rand);
-CIV3_HAND_WRITTEN(qsort);
 
 namespace civ3::ui {
 
@@ -55,36 +64,36 @@ constexpr uint32_t line_size = 0x104;
 constexpr uint32_t picture_x = 0x33, picture_y = 1, picture_width = 0x32, picture_height = 0x26;
 
 // The C runtime's inline strlen.
-uint32_t length(const rc::Cpu& c, uint32_t s) { return static_cast<uint32_t>(std::strlen(ptr(c, s))); }
+uint32_t length(const rc::Cpu& c, uint32_t s) { return static_cast<uint32_t>(Bytes(c, s).str().size()); }
 
-// A line's text copied into a new block (strlen + 1) at `at`, where the
+// A line's text copied into a new block (strlen + 1) in its pointer slot, where the
 // reader gave one; the old block freed first, its pointer cleared where
 // `clear_old` (HISTORY_RANK's loop does, the other two don't).
-void take_line(rc::Cpu& c, uint32_t depth, uint32_t reader, uint32_t at, bool clear_old) {
-	const uint32_t line = method_at(c, depth, civ3_text_reader_read_line, reader);
+void take_line(rc::Cpu& c, uint32_t depth, TextReader reader, Ptr<Field<char>> slot, bool clear_old) {
+	const uint32_t line = civ3::direct_at<civ3::engine::text_reader_read_line>(c, depth, reader);
 	if (!line) return;
-	if (const uint32_t old = rc::rd32(c.mem, at)) {
+	if (const uint32_t old = slot.get()) {
 		direct_at<crt::operator_delete>(c, depth, gaddr<void>(old));
-		if (clear_old) rc::wr32(c.mem, at, 0);
+		if (clear_old) slot.set(0);
 	}
 	const uint32_t block = direct_at<crt::operator_new>(c, depth, length(c, line) + 1).addr;
-	rc::wr32(c.mem, at, block);
-	copy_str(c, block, line);
+	slot.set(block);
+	Bytes(c, block).strcpy(Bytes(c, line));
 }
 
 // Each block of `n` texts `stride` bytes apart freed, its pointer cleared.
 void free_texts(rc::Cpu& c, uint32_t depth, uint32_t at, uint32_t n, uint32_t stride) {
 	for (uint32_t k = 0; k < n; ++k)
-		if (const uint32_t text = rc::rd32(c.mem, at + k * stride)) {
+		if (const uint32_t text = deref(c, gaddr<uint32_t>(at + k * stride)).get()) {
 			direct_at<crt::operator_delete>(c, depth, gaddr<void>(text));
-			rc::wr32(c.mem, at + k * stride, 0);
+			deref(c, gaddr<uint32_t>(at + k * stride)) = 0;
 		}
 }
 
 // An unused entry of `n` from a draw, the next ones round from it in turn,
 // marked used; where all are used, the draw's own, unmarked.
 int32_t draw_entry(rc::Cpu& c, uint32_t depth, HistoryBook self, bool titles, int32_t n) {
-	int32_t k = static_cast<int32_t>(static_cast<int32_t>(call_at(c, depth, civ3_rand)) % n & 0xffff);
+	int32_t k = static_cast<int32_t>(static_cast<int32_t>(civ3::direct_at<civ3::crt::rand>(c, depth)) % n & 0xffff);
 	const auto entry = [&](int32_t i) { return titles ? self.titles()[u32(i)] : self.historians()[u32(i)]; };
 	for (int32_t tries = 0; tries < n; ++tries) {
 		if (!entry(k).used()) {
@@ -100,7 +109,7 @@ int32_t draw_entry(rc::Cpu& c, uint32_t depth, HistoryBook self, bool titles, in
 // the lines the script's text has for them. count_bits is asked again where
 // the first answer is within eight, as the original's min does.
 int32_t ranked(rc::Cpu& c, uint32_t depth) {
-	const auto players = [&] { return static_cast<int32_t>(call_at(c, depth, civ3_count_bits, {the_game(c).player_bits()})); };
+	const auto players = [&] { return static_cast<int32_t>(civ3::direct_at<civ3::game::count_bits>(c, depth, the_game(c).player_bits())); };
 	if (players() - 1 > 8) return 8;
 	return players() - 1;
 }
@@ -117,13 +126,14 @@ void remove_line(rc::Cpu& c, uint32_t depth, NameList list) {
 	if (list.cursor().get() == list.first().get()) list.first() = node.next().get();
 	list.cursor() = node.next().get();
 	const uint32_t item = node.item().get();
-	virtual_at(c, depth, list.addr, 4, {item});
-	const auto delete_through_base = [&](uint32_t object) {
-		virtual_at(c, depth, object + u32(Vbtable(c, rc::rd32(c.mem, object)).base()), 0, {1});
+	list.free_item_at(c, depth, NameItem(c, item));
+	const auto delete_through_base = [&](const auto& object) {
+		const Vbtable table(c, object.vbtable());
+		ArenaVirtualBase(c, object.addr + u32(table.base())).destroy_at(c, depth, 1);
 	};
-	if (item) delete_through_base(item);
+	if (item) delete_through_base(NameItem(c, item));
 	node.item() = nullptr;
-	delete_through_base(node.addr);
+	delete_through_base(node);
 	list.count() -= 1;
 	if (list.count() == 0) list.first() = 0;
 	if (list.index() > list.count() - 1) list.index() = list.count() - 1;
@@ -137,7 +147,7 @@ void remove_line(rc::Cpu& c, uint32_t depth, NameList list) {
 // are read by nothing.
 template <class F> void rank_page(rc::Cpu& c, HistoryBook self, gaddr<uint32_t> lines, F value_of) {
 	constexpr uint32_t depth = 0x100;
-	const uint32_t ranking = c.esp - 0x100;
+	const uint32_t ranking = Frame(c).local<uint8_t>(0x100).addr;
 	int32_t n = 0;
 	for (uint32_t k = 1; k < Player::count; ++k) {
 		const Player p = player(c, k);
@@ -147,7 +157,7 @@ template <class F> void rank_page(rc::Cpu& c, HistoryBook self, gaddr<uint32_t> 
 		r.value() = value_of(p);
 		++n;
 	}
-	call_at(c, depth, civ3_qsort, {ranking, u32(n), sizeof(HistoryRankLayout), entries::history_book_compare_ranks});
+	direct_at<crt::qsort>(c, depth, ranking, u32(n), sizeof(HistoryRankLayout), crt::SortCompare(code_of<&history_book_compare_ranks>().addr));
 	for (int32_t i = 0; i < (n < 8 ? n : 8); ++i) {
 		const HistoryRank r(c, ranking + u32(i) * uint32_t{sizeof(HistoryRankLayout)});
 		if (r.player() <= 0) continue;
@@ -155,10 +165,10 @@ template <class F> void rank_page(rc::Cpu& c, HistoryBook self, gaddr<uint32_t> 
 		const uint32_t noun = direct_at<players::civ_noun>(c, depth, p).addr;
 		const uint32_t rank = self.ranks()[u32(i)].get();
 		const uint32_t text = direct_at<crt::operator_new>(c, depth, length(c, noun) + length(c, rank) + 2).addr;
-		rc::wr32(c.mem, lines.addr + 4 * u32(i), text);
-		copy_str(c, text, rank);
-		guest_strcat(c, text, globals::str_space);
-		guest_strcat(c, text, direct_at<players::civ_noun>(c, depth, p).addr);
+		Bytes(c, lines).at<uint32_t[HistoryBook::rank_count]>(0)[u32(i)] = text;
+		Bytes(c, text).strcpy(Bytes(c, rank));
+		Bytes(c, text).strcat(Bytes(c, ::civ3::source_literals::str_space.ptr().addr));
+		Bytes(c, text).strcat(Bytes(c, direct_at<players::civ_noun>(c, depth, p).addr));
 	}
 }
 
@@ -166,105 +176,106 @@ template <class F> void rank_page(rc::Cpu& c, HistoryBook self, gaddr<uint32_t> 
 
 int32_t history_book_load_art(rc::Cpu& c, HistoryBook self) {
 	constexpr uint32_t depth = 0x4e0;
-	const uint32_t surface = c.esp - 0x2c4, reader = c.esp - 0x4e0;
-	method_at(c, depth, civ3_surface_construct, surface);
-	method_at(c, depth, civ3_text_reader_construct, reader);
-	method_at(c, depth, civ3_text_reader_init, reader, {line_size});
-	const Scenario scenario(c, globals::scenario);
-	const uint32_t text = direct_at<paths::scenario_resolve>(c, depth, scenario, gaddr<const char>(globals::str_great_books_path), true).addr;
+	const Frame frame(c);
+	const Surface surface = frame.local<Surface>(0x2c4);
+	const TextReader reader = frame.local<TextReader>(0x4e0);
+	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
+	civ3::direct_at<civ3::engine::text_reader_construct>(c, depth, reader);
+	civ3::direct_at<civ3::engine::text_reader_init>(c, depth, reader, line_size);
+	const Scenario scenario = civ3::the_scenario(c);
+	const uint32_t text = direct_at<paths::scenario_resolve>(c, depth, scenario, gaddr<const char>(::source_literals::str_great_books_path.ptr().addr), true).addr;
 	const auto finish = [&](int32_t result) {
-		rc::wr32(c.mem, reader, globals::text_reader_vtable);
-		method_at(c, depth, civ3_text_reader_base_destruct, reader);
-		method_at(c, depth, civ3_surface_destruct, surface);
+		reader.vtable() = CIV3_VTABLE(text_reader_vtable);
+		civ3::direct_at<civ3::engine::text_reader_base_destruct>(c, depth, reader);
+		civ3::direct_at<civ3::engine::surface_destruct>(c, depth, surface);
 		return result;
 	};
 	if (!crt::same_ignoring_case(c, text, self.text_path().addr)) {
-		copy_str(c, self.text_path().addr, text);
-		const auto open = [&](uint32_t key) { return method_at(c, depth, civ3_text_reader_open, reader, {text, key}) == 0; };
+		Bytes(c, self.text_path().addr).strcpy(Bytes(c, text));
+		const auto open = [&](uint32_t key) { return civ3::direct_at<civ3::engine::text_reader_open>(c, depth, reader, text, key) == 0; };
 		const uint32_t historians = self.historians().addr, titles = self.titles().addr;
 		constexpr uint32_t stride = sizeof(HistoryBookEntryLayout);
-		if (!open(globals::str_historian)) return finish(3);
-		for (uint32_t k = 0; k < HistoryBook::historian_count; ++k) take_line(c, depth, reader, historians + k * stride, false);
-		if (!open(globals::str_book_title)) {
+		if (!open(::source_literals::str_historian.ptr().addr)) return finish(3);
+		for (uint32_t k = 0; k < HistoryBook::historian_count; ++k) ::civ3::ui::take_line(c, depth, reader, self.historians()[k].text(), false);
+		if (!open(::source_literals::str_book_title.ptr().addr)) {
 			free_texts(c, depth, historians, HistoryBook::historian_count, stride);
 			free_texts(c, depth, titles, HistoryBook::title_count, stride);
 			return finish(3);
 		}
-		for (uint32_t k = 0; k < HistoryBook::title_count; ++k) take_line(c, depth, reader, titles + k * stride, false);
-		if (!open(globals::str_history_rank)) {
+		for (uint32_t k = 0; k < HistoryBook::title_count; ++k) ::civ3::ui::take_line(c, depth, reader, self.titles()[k].text(), false);
+		if (!open(::source_literals::str_history_rank.ptr().addr)) {
 			free_texts(c, depth, historians, HistoryBook::historian_count, stride);
 			free_texts(c, depth, titles, HistoryBook::title_count, stride);
 			return finish(3);
 		}
-		for (uint32_t k = 0; k < HistoryBook::rank_count; ++k) take_line(c, depth, reader, self.ranks().addr + 4 * k, true);
-		method_at(c, depth, civ3_text_reader_close, reader);
+		for (uint32_t k = 0; k < HistoryBook::rank_count; ++k) ::civ3::ui::take_line(c, depth, reader, self.ranks()[k], true);
+		civ3::direct_at<civ3::engine::text_reader_close>(c, depth, reader);
 	}
-	const uint32_t art = direct_at<paths::scenario_resolve>(c, depth, scenario, gaddr<const char>(globals::str_history_book_art), true).addr;
+	const uint32_t art = direct_at<paths::scenario_resolve>(c, depth, scenario, gaddr<const char>(::source_literals::str_history_book_art.ptr().addr), true).addr;
 	if (!crt::same_ignoring_case(c, art, self.picture_path().addr)) {
-		copy_str(c, self.picture_path().addr, art);
-		method_at(c, depth, civ3_pcx_read, surface, {art, 0, 0, 0x100, 2});
-		method_at(c, depth, civ3_sprite_from_surface, self.picture().addr,
-		          {surface, picture_x, picture_y, picture_width, picture_height, 1, 1});
-		method_at(c, depth, civ3_surface_release, surface);
+		Bytes(c, self.picture_path().addr).strcpy(Bytes(c, art));
+		civ3::direct_at<civ3::engine::pcx_read>(c, depth, surface, art, 0, 0, 0x100, 2);
+		civ3::direct_at<civ3::engine::sprite_from_surface>(c, depth, civ3::Sprite(c, self.picture().addr), surface, picture_x, picture_y, picture_width, picture_height, 1, 1);
+		civ3::direct_at<civ3::engine::surface_release>(c, depth, surface);
 	}
 	return finish(0);
 }
 
 void history_book_start(rc::Cpu& c, HistoryBook self) {
 	constexpr uint32_t depth = 0x7c;
-	const Date date(c, c.esp - 0x7c);
+	const Date date = civ3::Frame(c).local<Date>(0x7c);
 	const int32_t turn = the_game(c).turn();
-	method_at(c, depth, civ3_dataio_construct, date.addr);
-	date.io().vtable() = globals::date_vtable;
-	method_at(c, depth, civ3_date_construct, date.addr);
+	civ3::direct_at<civ3::engine::dataio_construct>(c, depth, date.io());
+	date.io().vtable() = CIV3_VTABLE(date_vtable).addr;
+	civ3::direct_at<civ3::date::construct>(c, depth, civ3::Date(c, date.addr));
 	direct_at<date::set_turn>(c, depth, date, turn);
 	self.year() = date.year() ? int32_t{date.year()} : 1;
 	self.started() |= 1;
-	method_at(c, depth, civ3_dataio_destruct, date.addr);
+	civ3::direct_at<civ3::engine::dataio_destruct>(c, depth, date.io());
 }
 
 int32_t history_book_show(rc::Cpu& c, HistoryBook self) {
 	constexpr uint32_t depth = 0x90;
-	const uint32_t lines = c.esp - 0x90;
+	const auto lines = Frame(c).local<uint32_t[HistoryBook::rank_count]>(0x90);
 	if (!(self.started() & 1)) return 4;
-	guest_fill(c, lines, 0, 8 * 4);
+	Bytes(c, lines.addr).fill(0, sizeof(uint32_t[HistoryBook::rank_count]));
 	const int32_t historian = draw_entry(c, depth, self, false, HistoryBook::historian_count);
 	const int32_t title = draw_entry(c, depth, self, true, HistoryBook::title_count);
-	call_at(c, depth, civ3_text_param_string, {0, self.historians()[u32(historian)].text().get(), none, none});
-	call_at(c, depth, civ3_text_param_string, {1, self.titles()[u32(title)].text().get(), none, none});
+	civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, self.historians()[u32(historian)].text().get(), none, none);
+	civ3::direct_at<civ3::engine::text_param_string>(c, depth, 1, self.titles()[u32(title)].text().get(), none, none);
 	switch (title) {
-	case 0: direct_at<history_book_rank_wealth>(c, depth, self, gaddr<uint32_t>(lines)); break;
-	case 1: direct_at<history_book_rank_power>(c, depth, self, gaddr<uint32_t>(lines)); break;
-	case 2: direct_at<history_book_rank_techs>(c, depth, self, gaddr<uint32_t>(lines)); break;
-	case 3: direct_at<history_book_rank_happiness>(c, depth, self, gaddr<uint32_t>(lines)); break;
-	case 4: direct_at<history_book_rank_cities>(c, depth, self, gaddr<uint32_t>(lines)); break;
+	case 0: direct_at<history_book_rank_wealth>(c, depth, self, gaddr<uint32_t>(lines.addr)); break;
+	case 1: direct_at<history_book_rank_power>(c, depth, self, gaddr<uint32_t>(lines.addr)); break;
+	case 2: direct_at<history_book_rank_techs>(c, depth, self, gaddr<uint32_t>(lines.addr)); break;
+	case 3: direct_at<history_book_rank_happiness>(c, depth, self, gaddr<uint32_t>(lines.addr)); break;
+	case 4: direct_at<history_book_rank_cities>(c, depth, self, gaddr<uint32_t>(lines.addr)); break;
 	default: break;
 	}
 	int32_t shown = 0;
 	for (; shown < ranked(c, depth); ++shown)
-		if (const uint32_t text = rc::rd32(c.mem, lines + 4 * u32(shown)))
-			call_at(c, depth, civ3_text_param_string, {u32(shown + 2), text, none, none});
+		if (const uint32_t text = lines[u32(shown)].get())
+			civ3::direct_at<civ3::engine::text_param_string>(c, depth, u32(shown + 2), text, none, none);
 	const Popup popup = self.popup().popup();
 	const uint32_t script =
-	    direct_at<paths::scenario_resolve>(c, depth, Scenario(c, globals::scenario), gaddr<const char>(globals::str_great_books_script), true).addr;
-	direct_at<popup_form_set_text>(c, depth, popup, gaddr<const char>(script), gaddr<const char>(globals::str_great_history_book), -1, 0,
+	    direct_at<paths::scenario_resolve>(c, depth, civ3::the_scenario(c), gaddr<const char>(::source_literals::str_great_books_script.ptr().addr), true).addr;
+	direct_at<popup_form_set_text>(c, depth, popup, gaddr<const char>(script), gaddr<const char>(::source_literals::str_great_history_book.ptr().addr), -1, 0,
 	                               0u, 0);
 	// The script's lines of the ranks past those shown dropped: its text's
 	// ten lines after the title and the book's are the eight ranks', from
 	// the line of the first one not shown. Where the text has fewer lines,
 	// the cursor stays where it was.
-	const NameList texts(c, popup.addr + Popup::texts_at);
+	const NameList texts = popup.texts();
 	direct_at<name_list_seek>(c, depth, texts, shown + 2);
 	for (int32_t k = 8 - shown; k > 0; --k)
 		if (texts.first()) remove_line(c, depth, texts);
 	popup.picture() = self.picture().addr;
 	popup.form().window().title_indent() = self.picture().width().get();
 	direct_at<popup_show>(c, depth, popup, 0, 0);
-	direct_at<history_book_free_lines>(c, depth, self, gaddr<uint32_t>(lines));
-	const Date date(c, c.esp - 0x70);
-	method_at(c, depth, civ3_date_construct_turn, date.addr, {u32(the_game(c).turn())});
+	direct_at<history_book_free_lines>(c, depth, self, gaddr<uint32_t>(lines.addr));
+	const Date date = civ3::Frame(c).local<Date>(0x70);
+	civ3::direct_at<civ3::game::date_construct_turn>(c, depth, date, u32(the_game(c).turn()));
 	self.year() = date.year() ? int32_t{date.year()} : 1;
-	method_at(c, depth, civ3_dataio_destruct, date.addr);
+	civ3::direct_at<civ3::engine::dataio_destruct>(c, depth, date.io());
 	return 0;
 }
 

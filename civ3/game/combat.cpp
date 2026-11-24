@@ -4,6 +4,14 @@
 // drop (a unit's hit points, its army's fortification); those read and
 // write nothing, so they are asked once or not at all.
 
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/net/multiplayer.h"
+#include "civ3/game/scenario.h"
+#include "civ3/game/map_queries.h"
+#include "civ3/ui/animator.h"
+#include "civ3/ui/main_screen.h"
+#include "civ3/game/source_literals.h"
 #include "civ3/game/biq/difficulty.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
@@ -20,17 +28,6 @@
 #include <cstdint>
 #include <array>
 
-CIV3_HAND_WRITTEN(unit_carried_count);
-CIV3_HAND_WRITTEN(map_river_defence_bonus);
-CIV3_HAND_WRITTEN(unit_fortification_bonus);
-CIV3_HAND_WRITTEN(unit_moves_left);
-CIV3_HAND_WRITTEN(player_is_enemy_unit);
-CIV3_HAND_WRITTEN(game_preferences_for);
-CIV3_HAND_WRITTEN(unit_leave_group);
-CIV3_HAND_WRITTEN(animator_collect_units);
-CIV3_HAND_WRITTEN(animator_run);
-CIV3_HAND_WRITTEN(main_screen_show_tile);
-CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace {
 
@@ -55,7 +52,6 @@ constexpr uint32_t show_battles = 0x400, show_friendly_moves = 0x800000, show_en
 constexpr uint32_t network_cleared = 0x0c, reveal_all = 0x08;
 // The contact bit that shows a player's units to another [guess].
 constexpr uint32_t contact_sees_units = 6;
-constexpr uint32_t player_size = sizeof(civ3::PlayerLayout);
 // The special action of a stealth attack (UnitType::actions[1], C3X's
 // UCV_Stealth_Attack), which picks the weakest defender in a network game.
 constexpr uint32_t stealth_attack = 0x10010000;
@@ -64,7 +60,7 @@ constexpr int32_t weakest_start = 1000;
 constexpr int32_t most_hit_points = 9999;
 
 UnitType type_of(const Cpu& c, const Unit& u) {
-	return civ3::Ptr<UnitType>(c.mem, civ3::globals::scenario_unit_types)[static_cast<uint32_t>(u.type().get())];
+	return civ3::the_scenario(c).unit_types()[static_cast<uint32_t>(u.type().get())];
 }
 int32_t class_of(const Cpu& c, const Unit& u) { return type_of(c, u).unit_class(); }
 
@@ -86,15 +82,14 @@ Tile tile_there(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
 	return civ3::direct_at<civ3::map::tile>(c, depth, map, tile_index(map, x, y));
 }
 bool is_water(Cpu& c, uint32_t depth, const Tile& t) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::is_water_slot)) != 0;
+	return static_cast<uint8_t>(::civ3::Tile(c, t.addr).is_water_at(c, depth)) != 0;
 }
 
 // The bonus of a player's difficulty against barbarians, and the Great
 // Wall's.
 int32_t barbarian_bonus(Cpu& c, int32_t player) {
-	const int32_t level = civ3::Field<int32_t>(c.mem, civ3::globals::players_difficulty +
-	                                                      static_cast<uint32_t>(player) * player_size);
-	int32_t bonus = civ3::Ptr<civ3::biq::Difficulty>(c.mem, civ3::globals::scenario_difficulties)[static_cast<uint32_t>(level)]
+	const int32_t level = civ3::player(c, static_cast<uint32_t>(player)).difficulty();
+	int32_t bonus = civ3::the_scenario(c).difficulties()[static_cast<uint32_t>(level)]
 	                    .barbarian_attack_bonus();
 	const civ3::Player p = civ3::player(c, static_cast<uint32_t>(player));
 	if (civ3::direct<civ3::players::count_wonders_with_flag>(c, p, against_barbarians, civ3::City{c, 0}) > 0)
@@ -103,23 +98,23 @@ int32_t barbarian_bonus(Cpu& c, int32_t player) {
 }
 
 uint32_t contact(const Cpu& c, int32_t player, int32_t other) {
-	return civ3::Field<uint32_t>(c.mem, civ3::globals::players_contact + static_cast<uint32_t>(player) * player_size +
-	                                        4 * static_cast<uint32_t>(other));
+	return civ3::player(c, static_cast<uint32_t>(player)).contact()[static_cast<uint32_t>(other)];
 }
 uint32_t preferences_for(Cpu& c, int32_t unit_class) {
-	return civ3::call_method(c, civ3_game_preferences_for, civ3::globals::game, {static_cast<uint32_t>(unit_class)});
+	return civ3::direct<civ3::game::preferences_for>(c, civ3::the_game(c), unit_class);
 }
 // Whether the debug bits show everything, which a network game clears in
 // the game first, each time the original asks.
 bool reveals_all(Cpu& c) {
 	const civ3::Game game = civ3::the_game(c);
-	if (static_cast<uint8_t>(civ3::call(c, civ3_is_multiplayer))) game.debug_bits() = game.debug_bits() & ~network_cleared;
+	if (civ3::direct<civ3::net::is_multiplayer>(c)) game.debug_bits() = game.debug_bits() & ~network_cleared;
 	return (game.debug_bits() & reveal_all) != 0;
 }
 // Whether the screen player is shown the moves of a unit of the class.
 bool moves_shown(Cpu& c, int32_t screen, const Unit& u) {
 	const auto enemy = static_cast<uint8_t>(
-		civ3::call_method(c, civ3_player_is_enemy_unit, civ3::player(c, static_cast<uint32_t>(screen)).addr, {u.addr}));
+		static_cast<uint32_t>(civ3::direct<civ3::players::is_enemy_unit>(c,
+			civ3::Player(c, civ3::player(c, static_cast<uint32_t>(screen)).addr), u)));
 	return (preferences_for(c, class_of(c, u)) & (enemy ? show_enemy_moves : show_friendly_moves)) != 0;
 }
 bool in_contact(const Cpu& c, int32_t screen, const Unit& u) {
@@ -128,7 +123,7 @@ bool in_contact(const Cpu& c, int32_t screen, const Unit& u) {
 
 bool has(Cpu& c, Unit u, int32_t ability) { return civ3::direct<civ3::units::has_ability>(c, u, ability); }
 
-bool multiplayer(Cpu& c) { return static_cast<uint8_t>(civ3::call(c, civ3_is_multiplayer)) != 0; }
+bool multiplayer(Cpu& c) { return static_cast<uint8_t>(civ3::direct<civ3::net::is_multiplayer>(c)) != 0; }
 
 // The walk of a tile's units for its defender, as both choices make it: of
 // the units that can defend (x, y), each with a strength of its hit points
@@ -144,7 +139,7 @@ Unit walk_defenders(Cpu& c, civ3::Fighter f, int32_t x, int32_t y, int32_t start
 	const Map map = civ3::the_map(c);
 	Unit best{c, 0};
 	if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) return best;
-	const civ3::units::Stack s{c, c.esp - depth};
+	const civ3::units::Stack s{c, civ3::Frame(c).local<int32_t>(depth).ptr()};
 	int32_t slot = s.first(civ3::direct_at<civ3::map::tile>(c, depth, map, tile_index(map, x, y)), depth);
 	const civ3::IdList units = civ3::the_unit_list(c);
 	int32_t best_strength = start;
@@ -153,7 +148,8 @@ Unit walk_defenders(Cpu& c, civ3::Fighter f, int32_t x, int32_t y, int32_t start
 		if (!u ||!civ3::direct_at<civ3::fighter::can_defend>(c, depth, f, u, x, y)) continue;
 		const int32_t left = plus(civ3::direct_at<civ3::units::max_hit_points>(c, depth, u), -u.damage());
 		const int32_t hit_points = left < 0 ? 0 : left > most_hit_points ? most_hit_points : left;
-		const auto fortified = static_cast<int32_t>(civ3::method_at(c, depth, civ3_unit_fortification_bonus, u.addr));
+		const auto fortified = civ3::direct_at<civ3::units::fortification_bonus>(c, depth,
+			u);
 		const int32_t strength =
 			times(times(plus(fortified, 100), civ3::direct_at<civ3::units::defence_strength>(c, depth, u)), hit_points) /
 			100;
@@ -176,8 +172,8 @@ void set_up(Cpu& c, civ3::Fighter f, bool begin) {
 	const Unit a = *f.attacker(), d = *f.defender();
 	if (!d) return;
 	if (begin && multiplayer(c) && a.owner() == d.owner()) return;
-	if (begin && d.group_move()) civ3::call_method(c, civ3_unit_leave_group, d.addr);
-	const auto rate = [&] { return civ3::Field<int32_t>(c.mem, civ3::globals::scenario_road_movement_rate); };
+	if (begin && d.group_move()) civ3::direct<civ3::units::leave_group>(c, d);
+	const auto rate = [&] { return civ3::the_scenario(c).rules().road_movement_rate(); };
 	f.attacker_may_retreat() = civ3::direct<civ3::units::max_move_points>(c, a) > rate();
 	f.defender_may_retreat() = civ3::direct<civ3::units::max_move_points>(c, d) > rate();
 	if (f.attacker_may_retreat() && f.defender_may_retreat()) {
@@ -189,27 +185,28 @@ void set_up(Cpu& c, civ3::Fighter f, bool begin) {
 	const bool shows = civ3::direct<civ3::fighter::shows_battle>(c, f, a, d, false);
 	f.play_animations() = shows;
 	if (!shows) return;
-	civ3::Field<uint32_t>(c.mem, civ3::globals::battle_shown) = civ3::Field<uint32_t>(c.mem, civ3::globals::battle_shown) | 1;
+	civ3::the_animator(c).battle_shown() = civ3::the_animator(c).battle_shown() | 1;
 	a.unknown_1dc() = 1;
 	d.unknown_1dc() = 1;
-	civ3::call_method(c, civ3_animator_collect_units, civ3::globals::animator);
+	civ3::direct<civ3::ui::animator_collect_units>(c, civ3::the_animator(c));
 	if (begin && !multiplayer(c))
-		civ3::call_method(c, civ3_main_screen_show_tile, civ3::globals::main_screen,
-		                  {static_cast<uint32_t>(f.defender_x().get()), static_cast<uint32_t>(f.defender_y().get())});
-	civ3::call_method(c, civ3_animator_run, civ3::globals::animator);
+		civ3::direct<civ3::ui::main_screen_show_tile>(c, civ3::the_main_screen(c),
+			f.defender_x().get(), f.defender_y().get());
+	civ3::direct<civ3::ui::animator_run>(c, civ3::the_animator(c));
 }
 
 // The attacker, its place and the directions of a battle.
-void set_attacker(Cpu& c, civ3::Fighter f, const Unit& a, int32_t direction) {
+void set_attacker(civ3::Fighter f, const Unit& a, int32_t direction) {
 	f.attack_direction() = direction;
-	f.defence_direction() = civ3::Field<int32_t>(c.mem, civ3::globals::path_opposite + 4 * static_cast<uint32_t>(direction));
+	f.defence_direction() = ::civ3::source_literals::path_opposite.get()[static_cast<uint32_t>(direction)];
 	f.attacker_x() = a.x();
 	f.attacker_y() = a.y();
 }
 
 // An army carries nothing of its own here: its units are in it, not aboard.
 int32_t carried(Cpu& c, Unit u) {
-	return has(c, u, UnitType::army) ? 0 : static_cast<int32_t>(civ3::call_method(c, civ3_unit_carried_count, u.addr));
+	return has(c, u, UnitType::army) ? 0 : civ3::direct<civ3::units::carried_count>(c,
+		u);
 }
 
 int32_t bombard_strength(const Cpu& c, Unit u) { return type_of(c, u).bombard_strength(); }
@@ -278,17 +275,17 @@ int32_t odds(rc::Cpu& c, Fighter, Unit attacker, Unit defender, bool bombarding,
 	if (!ignore_bonuses) {
 		const int32_t owner = bombarding ? -1 : defender.owner().get();
 		const int32_t from_x = bombarding ? -1 : attacker.x().get(), from_y = bombarding ? -1 : attacker.y().get();
-		const auto river = static_cast<int32_t>(call(
-			c, civ3_map_river_defence_bonus,
-			{static_cast<uint32_t>(from_x), static_cast<uint32_t>(from_y), static_cast<uint32_t>(x), static_cast<uint32_t>(y)}));
+		const auto river = civ3::direct<civ3::map::river_defence_bonus>(c, from_x, from_y, x,
+			y);
 		defence_bonus = plus(river, direct<map::building_defence_bonus_at>(c, x, y, owner));
 		int32_t fortified = 0;
 		if (const Unit in = direct<units::containing_army>(c, defender)) {
-			fortified = static_cast<int32_t>(call_method(c, civ3_unit_fortification_bonus, in.addr));
+			fortified = civ3::direct<civ3::units::fortification_bonus>(c,
+				in);
 		} else if (class_of(c, defender) == biq::UnitType::land && !is_water(c, 0, direct<map::tile_at>(c, x, y)) &&
 		           defender.state() == Unit::fortified &&
-		           static_cast<int32_t>(call_method(c, civ3_unit_moves_left, defender.addr)) > 0) {
-			fortified = Field<int32_t>(c.mem, globals::scenario_fortification_defence_bonus);
+		           civ3::direct<civ3::units::moves_left>(c, defender) > 0) {
+			fortified = civ3::the_scenario(c).rules().fortification_defence_bonus();
 		}
 		defence_bonus = plus(defence_bonus, fortified);
 	}
@@ -325,7 +322,7 @@ bool can_defend(rc::Cpu& c, Fighter, Unit u, int32_t x, int32_t y) {
 	// original drops: the moves left of a fortified land unit, which ask the
 	// civilization's traits through its vtable.
 	if (unit_class == biq::UnitType::land && !is_water(c, 0, tile_there(c, 0, u.x(), u.y())) && u.state() == Unit::fortified)
-		call_method(c, civ3_unit_moves_left, u.addr);
+		civ3::direct<civ3::units::moves_left>(c, u);
 	if (direct<units::defence_strength>(c, u) != 0 && hit_points_left(c, u) <= 0) {
 		direct<net::despawn>(c, the_mp_object(c), u.id(), 0, 0, 0, 0, 0);
 		return false;
@@ -343,7 +340,7 @@ Unit defensive_bombarder(rc::Cpu& c, Fighter, Unit attacker, Unit defender) {
 	if ((unit_class == biq::UnitType::land || unit_class == biq::UnitType::sea) && hit_points_left(c, attacker) <= 1)
 		return none;
 	const int32_t x = defender.x(), y = defender.y();
-	const units::Stack s{c, c.esp - depth};
+	const units::Stack s{c, civ3::Frame(c).local<int32_t>(depth).ptr()};
 	int32_t slot = direct<map::in_bounds>(c, the_map(c), x, y) ? s.first(direct<map::tile_at>(c, x, y), depth) : -1;
 	const IdList units = the_unit_list(c);
 	Unit best = none;
@@ -364,7 +361,7 @@ Unit defensive_bombarder(rc::Cpu& c, Fighter, Unit attacker, Unit defender) {
 }
 
 bool shows_battle(rc::Cpu& c, Fighter, Unit attacker, Unit defender, bool always) {
-	const int32_t screen = Field<int32_t>(c.mem, globals::screen_player);
+	const int32_t screen = civ3::the_main_screen(c).screen_player();
 	const auto seen = [&]() {
 		if (attacker.owner() == screen || defender.owner() == screen || reveals_all(c)) return true;
 		if (moves_shown(c, screen, attacker)) {
@@ -377,7 +374,7 @@ bool shows_battle(rc::Cpu& c, Fighter, Unit attacker, Unit defender, bool always
 		if (reveals_all(c)) return true;
 		const Tile t = direct<map::tile_at>(c, defender.x(), defender.y());
 		const uint32_t sight = t.visible()[0] | t.visible()[1] | t.visible()[2] | t.visible_by_recon();
-		const uint32_t id = Field<uint8_t>(c.mem, globals::players_id + static_cast<uint32_t>(screen) * player_size);
+		const uint32_t id = civ3::player(c, static_cast<uint32_t>(screen)).id();
 		return (sight & 1u << (id & 31)) != 0 || in_contact(c, screen, defender);
 	};
 	if (!always && !seen()) return false;
@@ -409,7 +406,7 @@ Unit bombard_defender(rc::Cpu& c, Fighter f, Unit attacker, int32_t x, int32_t y
 		classes = {2, 1, 0};
 	else
 		return none;
-	const units::Stack stack{c, c.esp - depth};
+	const units::Stack stack{c, civ3::Frame(c).local<int32_t>(depth).ptr()};
 	for (const int32_t unit_class : classes) {
 		if (unit_class == -1) return none;
 		Unit best = none;
@@ -430,11 +427,13 @@ Unit bombard_defender(rc::Cpu& c, Fighter f, Unit attacker, int32_t x, int32_t y
 			    (kind == UnitType::air && !city)) continue;
 			int32_t fortified = 0;
 			if (const Unit army_unit = direct_at<units::containing_army>(c, depth, u)) {
-				fortified = static_cast<int32_t>(method_at(c, depth, civ3_unit_fortification_bonus, army_unit.addr));
+				fortified = civ3::direct_at<civ3::units::fortification_bonus>(c, depth,
+					army_unit);
 			} else if (kind == UnitType::land && !is_water(c, depth, tile_there(c, depth, u.x(), u.y())) &&
 			           u.state() == Unit::fortified &&
-			           static_cast<int32_t>(method_at(c, depth, civ3_unit_moves_left, u.addr)) > 0) {
-				fortified = Field<int32_t>(c.mem, globals::scenario_fortification_defence_bonus);
+			           civ3::direct_at<civ3::units::moves_left>(c, depth,
+						u) > 0) {
+				fortified = civ3::the_scenario(c).rules().fortification_defence_bonus();
 			}
 			const int32_t strength = times(times(direct_at<units::defence_strength>(c, depth, u), plus(fortified, 100)), hp) / 100;
 			if (direct_at<prefer_defender>(c, depth, f, u, strength, best, best_strength, true)) {
@@ -465,11 +464,11 @@ int32_t air_bombard_targets(rc::Cpu& c, Fighter, Unit attacker, int32_t x, int32
 		classes = {2, 1, 0};
 	else
 		return 0;
-	const units::Stack stack{c, c.esp + 4};
+	const units::Stack stack{c, civ3::Frame(c).arg<int32_t>(0).ptr()};
 	int32_t count = 0;
 	for (const int32_t unit_class : classes) {
 		if (unit_class == -1) break;
-		rc::wr32(c.mem, stack.next, 0);
+		deref(c, stack.next) = 0;
 		int32_t slot = direct_at<map::in_bounds>(c, depth, the_map(c), x, y)
 		                   ? stack.first(direct_at<map::tile_at>(c, depth, x, y), depth) : -1;
 		for (; slot != -1; slot = stack.after()) {
@@ -499,11 +498,11 @@ Unit choose_weakest_defender(rc::Cpu& c, Fighter f, int32_t x, int32_t y) {
 // The neighbour's offset goes to the slots of the attacker's (dy) and the
 // direction's (dx) arguments, where the original's frame has them.
 void begin(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candidate) {
-	set_attacker(c, f, attacker, direction);
-	const gaddr<int32_t> dx{c.esp + 8}, dy{c.esp + 4};
+	set_attacker(f, attacker, direction);
+	const gaddr<int32_t> dx = civ3::Frame(c).arg<int32_t>(1).ptr(), dy = civ3::Frame(c).arg<int32_t>(0).ptr();
 	direct<map::neighbor_offset>(c, direction, dx, dy);
-	f.defender_x() = direct<map::wrap_x>(c, the_map(c), plus(Field<int32_t>(c.mem, dx.addr), attacker.x()));
-	f.defender_y() = direct<map::wrap_y>(c, the_map(c), plus(attacker.y(), Field<int32_t>(c.mem, dy.addr)));
+	f.defender_x() = direct<map::wrap_x>(c, the_map(c), plus(civ3::deref(c, dx), attacker.x()));
+	f.defender_y() = direct<map::wrap_y>(c, the_map(c), plus(attacker.y(), civ3::deref(c, dy)));
 	f.attacker() = attacker;
 	const int32_t x = f.defender_x(), y = f.defender_y();
 	if (candidate && direct<can_defend>(c, f, candidate, x, y))
@@ -519,11 +518,11 @@ void begin(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 // direction's (dx) arguments, as in begin; the original inlines the map's
 // wrapping of the place.
 void begin_against(rc::Cpu& c, Fighter f, Unit attacker, Unit defender, int32_t direction) {
-	set_attacker(c, f, attacker, direction);
-	const gaddr<int32_t> dx{c.esp + 0xc}, dy{c.esp + 4};
+	set_attacker(f, attacker, direction);
+	const gaddr<int32_t> dx = civ3::Frame(c).arg<int32_t>(2).ptr(), dy = civ3::Frame(c).arg<int32_t>(0).ptr();
 	direct<map::neighbor_offset>(c, direction, dx, dy);
-	f.defender_x() = map::wrap_x(c, the_map(c), plus(Field<int32_t>(c.mem, dx.addr), attacker.x()));
-	f.defender_y() = map::wrap_y(c, the_map(c), plus(attacker.y(), Field<int32_t>(c.mem, dy.addr)));
+	f.defender_x() = map::wrap_x(c, the_map(c), plus(civ3::deref(c, dx), attacker.x()));
+	f.defender_y() = map::wrap_y(c, the_map(c), plus(attacker.y(), civ3::deref(c, dy)));
 	f.attacker() = attacker;
 	f.defender() = defender;
 	set_up(c, f, false);

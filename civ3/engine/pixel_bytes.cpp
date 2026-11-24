@@ -3,14 +3,21 @@
 // IsRGB565 (slot 0xb4) for the screen's format, which answers 0: RGB555
 // (jgl/include/jgl/surface.h, SurfaceFormat).
 
-#include "civ3/guest/override.h"
+#include "civ3/engine/native/drawing_helpers.h"
 
 // color_red_byte(pixel): its red.
-CIV3_CDECL(color_red_byte) {
-	return static_cast<uint32_t>(static_cast<int32_t>(A(0)) >> 7) & 0xf8;
+namespace civ3::engine {
+
+uint32_t color_red_byte(rc::Cpu&, int32_t pixel) {
+	return static_cast<uint32_t>(pixel >> 7) & 0xf8;
 }
 
 // color_green_byte(pixel): its green.
-CIV3_CDECL(color_green_byte) {
-	return static_cast<uint32_t>(static_cast<int32_t>(A(0)) >> 2) & 0xf8;
+uint32_t color_green_byte(rc::Cpu&, int32_t pixel) {
+	return static_cast<uint32_t>(pixel >> 2) & 0xf8;
 }
+
+} // namespace civ3::engine
+
+CIV3_ADAPTER(color_red_byte, civ3::engine::color_red_byte);
+CIV3_ADAPTER(color_green_byte, civ3::engine::color_green_byte);

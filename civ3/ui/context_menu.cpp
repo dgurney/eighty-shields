@@ -1,3 +1,4 @@
+#include "civ3/engine/window_state.h"
 // The context menu (civ3/include/civ3/ui/context_menu.h): its items, its
 // separators, and its opening, which lays it out, places it and runs it. The
 // original inlines the getters of the form's and the screen's sizes, the
@@ -5,52 +6,39 @@
 // item's id, and the engine's string copies and heap.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/engine/native/window_layout.h"
+#include "civ3/engine/native/window_manager.h"
+#include "civ3/ui/controls.h"
+#include "civ3/ui/native/menu_bar.h"
+#include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/context_menu.h"
 
-#include <cstring>
 
-CIV3_HAND_WRITTEN(context_menu_find);
-CIV3_HAND_WRITTEN(context_menu_measure);
-CIV3_HAND_WRITTEN(context_menu_check);
-CIV3_HAND_WRITTEN(context_menu_set_state);
-CIV3_HAND_WRITTEN(window_resize);
-CIV3_HAND_WRITTEN(window_move);
-CIV3_HAND_WRITTEN(window_close);
-CIV3_HAND_WRITTEN(menu_bar_choose);
-CIV3_HAND_WRITTEN(menu_bar_close);
 
 namespace civ3::ui {
 
 namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-uint32_t rd32(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
-void wr32(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
+CIV3_GLOBAL(menu_hover, menu_hover, uint32_t[2]);
+CIV3_GLOBAL(open_context_menu, menu_open, gaddr<ContextMenu>);
 
 // A copy of the guest string `s` in a new block of the heap, or 0 if the
 // heap has none.
-uint32_t copy_string(rc::Cpu& c, uint32_t s) {
-	const uint32_t block = direct<crt::malloc>(c, static_cast<uint32_t>(std::strlen(ptr(c, s))) + 1).addr;
-	if (block) copy_str(c, block, s);
+uint32_t copy_string(rc::Cpu& c, Bytes source) {
+	const uint32_t block = direct<crt::malloc>(c, static_cast<uint32_t>(source.str().size()) + 1).addr;
+	if (block) Bytes(c, block).strcpy(source);
 	return block;
 }
 
-// The guest's strchr: the first `ch` in the string at `s`, or 0.
-uint32_t find_char(const rc::Cpu& c, uint32_t s, char ch) {
-	const char* p = std::strchr(ptr(c, s), ch);
-	return p ? addr(c, p) : 0;
+Bytes find_char(Bytes text, char ch) {
+	const size_t offset = text.str().find(ch);
+	return offset == std::string_view::npos ? Bytes(text.mem, 0) : text + static_cast<uint32_t>(offset);
 }
 
-// The window that holds the input, and the one beside it [guess: the
-// mouse's], in the interface's defaults.
-const uint32_t input_capture = globals::ui_defaults + window_state::input;
-
-// The line height of a font: its ascent and descent
-// [guess], or its height where the first is negative.
-int32_t line_height(const rc::Cpu& c, uint32_t font) {
-	const auto at = [&](uint32_t o) { return static_cast<int32_t>(rd32(c, font + o)); };
-	return at(8) >= 0 ? at(0x10) + at(8) : at(0xc);
+int32_t line_height(DrawingFont font) {
+	return font.extra_height() >= 0 ? font.baseline_height() + font.extra_height() : font.line_height().get();
 }
 
 } // namespace
@@ -59,35 +47,37 @@ int32_t context_menu_add_item(rc::Cpu& c, ContextMenu self, int32_t id, gaddr<in
                               int32_t state) {
 	if (self.count() >= ContextMenu::capacity) return ContextMenu::full;
 	if (!text.addr || id == -1) return ContextMenu::bad_argument;
-	if (static_cast<int32_t>(call_method(c, civ3_context_menu_find, self.addr, {u32(id)})) != -1)
+	if (civ3::direct<civ3::ui::context_menu_find>(c, civ3::ContextMenu(c, self.addr), id) != -1)
 		return ContextMenu::full;
 	const MenuItem item = self.items()[u32(self.count())];
 	item.id() = id;
 	item.marked() = 0;
 	if (item.text()) return ContextMenu::slot_taken;
 	// The text up to the '|', which the caller's string is cut at meanwhile.
-	const uint32_t bar = find_char(c, text.addr, '|');
-	if (bar) rc::wr8(c.mem, bar, 0);
-	const uint32_t copy = direct<crt::malloc>(c, static_cast<uint32_t>(std::strlen(ptr(c, text.addr))) + 1).addr;
+	const Bytes source(c, text);
+	const Bytes bar = find_char(source, '|');
+	if (bar) bar.at<uint8_t>(0) = 0;
+	const uint32_t copy = direct<crt::malloc>(c, static_cast<uint32_t>(source.str().size()) + 1).addr;
 	item.text().set(copy);
 	if (!copy) {
 		item.id() = -1;
 		return ContextMenu::out_of_memory;
 	}
-	rc::wr8(c.mem, copy, 0);
+	const Bytes output(c, copy);
+	output.at<uint8_t>(0) = 0;
 	item.key() = nullptr;
 	// Without its '&', unless it is followed by a space; a second '&' stands
 	// for itself, and any other letter is the key.
-	const uint32_t amp = find_char(c, text.addr, '&');
-	if (!amp || rc::rd8(c.mem, amp + 1) == ' ') {
-		copy_str(c, copy, text.addr);
+	const Bytes amp = find_char(source, '&');
+	if (!amp || amp.at<uint8_t>(1) == ' ') {
+		output.strcpy(source);
 	} else {
-		rc::wr8(c.mem, amp, 0);
-		copy_str(c, copy, text.addr);
-		rc::wr8(c.mem, amp, '&');
-		if (rc::rd8(c.mem, amp + 1) != '&')
-			item.key().set(copy + static_cast<uint32_t>(std::strlen(ptr(c, copy))));
-		copy_str(c, copy + static_cast<uint32_t>(std::strlen(ptr(c, copy))), amp + 1);
+		amp.at<uint8_t>(0) = 0;
+		output.strcpy(source);
+		amp.at<uint8_t>(0) = '&';
+		if (amp.at<uint8_t>(1) != '&')
+			item.key().set(copy + static_cast<uint32_t>(output.str().size()));
+		(output + static_cast<uint32_t>(output.str().size())).strcpy(amp + 1);
 	}
 	if (bar) {
 		const uint32_t after = copy_string(c, bar + 1);
@@ -96,17 +86,19 @@ int32_t context_menu_add_item(rc::Cpu& c, ContextMenu self, int32_t id, gaddr<in
 			item.id() = -1;
 			return ContextMenu::out_of_memory;
 		}
-		rc::wr8(c.mem, bar, '|');
+		bar.at<uint8_t>(0) = '|';
 	}
 	item.flags() = MenuItem::used;
 	self.dirty() = 1;
-	call_method(c, civ3_context_menu_measure, self.addr, {text.addr});
+	civ3::direct<civ3::ui::context_menu_measure>(c, civ3::ContextMenu(c, self.addr), text.addr);
 	++self.rows();
 	++self.count();
 	int32_t result = ContextMenu::ok;
-	if (checked) result = static_cast<int32_t>(call_method(c, civ3_context_menu_check, self.addr, {u32(id)}));
+	if (checked) result = civ3::direct<civ3::ui::context_menu_check>(c,
+		civ3::ContextMenu(c, self.addr), id);
 	if (result == ContextMenu::ok && state)
-		result = static_cast<int32_t>(call_method(c, civ3_context_menu_set_state, self.addr, {u32(id), u32(state)}));
+		result = civ3::direct<civ3::ui::context_menu_set_state>(c,
+			civ3::ContextMenu(c, self.addr), id, u32(state));
 	return result;
 }
 
@@ -138,15 +130,15 @@ int32_t context_menu_open(rc::Cpu& c, ContextMenu self, int32_t x, int32_t y, in
 	const Form form = self.form();
 	self.run_flag() = flag;
 	if (self.dirty()) {
-		const int32_t margin = static_cast<int32_t>(rd32(c, globals::menu_margin));
-		const int32_t border = static_cast<int32_t>(rd32(c, globals::menu_border));
+		const int32_t margin = context_menu_margin(c).get();
+		const int32_t border = context_menu_border(c).get();
 		int32_t width = self.text_width() + 2 * margin + 2 * border;
-		const uint32_t font = rd32(c, globals::font_14);
-		const int32_t row = line_height(c, font) > self.row_height() ? line_height(c, font) : self.row_height();
+		const DrawingFont font = *context_menu_font(c);
+		const int32_t row = line_height(font) > self.row_height() ? line_height(font) : self.row_height();
 		const int32_t height = self.rows() * row + 2 * border;
 		if (width != form_width(c, form) || height != form_height(c, form)) {
 			if (width > 1 && (width & 1)) --width;
-			call_method(c, civ3_window_resize, self.addr, {u32(width), u32(height), 0, 0});
+			civ3::direct<civ3::engine::window_resize>(c, civ3::Form(c, self.addr), width, height, 0, 0);
 		}
 		self.dirty() = 0;
 	}
@@ -182,33 +174,34 @@ int32_t context_menu_open(rc::Cpu& c, ContextMenu self, int32_t x, int32_t y, in
 			y = screen - form_height(c, form);
 		}
 	}
-	wr32(c, globals::menu_hover, 0);
-	wr32(c, globals::menu_hover + 4, 0);
-	call_method(c, civ3_window_move, self.addr, {u32(x), u32(y)});
+	menu_hover(c)[0] = 0;
+	menu_hover(c)[1] = 0;
+	civ3::direct<civ3::engine::window_move>(c, civ3::Window(c, self.addr), u32(x), u32(y));
 	const bool own = !form.window().parent();
 	// A menu of its own takes the input while no other window has.
-	if (own && !rd32(c, input_capture)) {
-		wr32(c, input_capture, self.addr);
-		wr32(c, input_capture + 4, 0);
+	const engine::WindowSystemState input = engine::window_system(c);
+	if (own && !input.input_holder()) {
+		input.input_holder().set(self.addr);
+		input.secondary_input_holder() = nullptr;
 	}
-	wr32(c, globals::menu_open, self.addr);
-	call_virtual(c, self.addr, Window::run_slot, {1, u32(flag), 0});
-	wr32(c, globals::menu_open, 0);
+	open_context_menu(c).set(self.addr);
+	::civ3::Window(c, self.addr).run(c, 1, u32(flag), 0);
+	open_context_menu(c) = nullptr;
 	if (own) {
-		if (rd32(c, input_capture) == self.addr) {
-			wr32(c, input_capture, 0);
-			call_virtual(c, self.addr, Window::released_slot);
+		if (input.input_holder().get() == self.addr) {
+			input.input_holder() = nullptr;
+			::civ3::Window(c, self.addr).released(c);
 		}
-		if (rd32(c, input_capture + 4) == self.addr) wr32(c, input_capture + 4, 0);
+		if (input.secondary_input_holder().get() == self.addr) input.secondary_input_holder() = nullptr;
 	}
-	call_method(c, civ3_window_close, self.addr);
+	civ3::direct<civ3::ui::window_close>(c, civ3::Window(c, self.addr));
 	const int32_t chosen = self.chosen();
 	if (chosen != -1 && self.owner()) {
 		if (!(self.items()[u32(chosen)].flags() & MenuItem::submenu)) {
 			const int32_t id = chosen < ContextMenu::capacity && chosen >= 0 ? self.items()[u32(chosen)].id().get() : -1;
-			call_method(c, civ3_menu_bar_choose, self.owner().get(), {u32(id)});
+			direct<menu_bar_choose>(c, MenuBar(c, self.owner().get()), id);
 		} else {
-			call_method(c, civ3_menu_bar_close, self.owner().get());
+			direct<menu_bar_close>(c, MenuBar(c, self.owner().get()));
 		}
 	}
 	return self.chosen();

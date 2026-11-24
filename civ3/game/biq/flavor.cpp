@@ -25,7 +25,7 @@
 #include "civ3/guest/bytes.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
-#include "platform/process.h"
+#include "civ3/guest/diagnostics.h"
 
 #include <exception>
 #include <string>
@@ -88,9 +88,9 @@ void resize_relations(Cpu& c, uint32_t depth, const IntVector& v, uint32_t n, ui
 // platform's end of the process (the game catches none,
 // docs/ARCHITECTURE.md's "Exceptions"; platform::process::uncaught_throw),
 // where the original calls _CxxThrowException (`thrown`).
-[[noreturn]] void throw_int_at(Cpu& c, uint32_t depth, uint32_t thrown, uint32_t at, uint32_t value) {
+[[noreturn]] void throw_int_at(Cpu& c, uint32_t depth, civ3::DiagnosticSite thrown, uint32_t at, uint32_t value) {
 	Bytes(c, at).at<uint32_t>(0) = value;
-	civ3::platform_at<platform::process::uncaught_throw>(c, depth, thrown, at, int_throw_info(c).addr,
+	civ3::uncaught_throw_at(c, depth, thrown, at, int_throw_info(c).addr,
 		std::to_string(static_cast<int32_t>(value)));
 	std::terminate();
 }
@@ -241,7 +241,7 @@ void read(Cpu& c, Flavor f, gaddr<CrtFile> file) {
 	const auto get = [&](uint32_t at, uint32_t size) { direct_at<crt::fread>(c, depth, gaddr<void>(at), size, 1u, file); };
 	get(f.version().addr, 4);
 	// The original throws its argument's slot, which it has made the int.
-	if (f.version() != Flavors::current_version) throw_int_at(c, depth, 0x0052cd79, frame.arg<uint32_t>(0).addr, 1);
+	if (f.version() != Flavors::current_version) throw_int_at(c, depth, DiagnosticSite::flavor_version_throw, frame.arg<uint32_t>(0).addr, 1);
 	get(f.name().addr, name_size);
 	get(f.relation_count().addr, 4);
 	slot = 0;
@@ -336,7 +336,9 @@ void read(Cpu& c, Flavors f, gaddr<CrtFile> file) {
 	Local<uint32_t> zero = frame.local<uint32_t>(read_frame - read_zero);
 	const auto get = [&](uint32_t at) { direct_at<crt::fread>(c, read_frame, gaddr<void>(at), 4u, 1u, file); };
 	get(f.version().addr);
-	if (f.version() != Flavors::current_version) throw_int_at(c, read_frame, 0x0052d31d, frame.local<uint32_t>(read_frame - read_thrown).addr, 0);
+	if (f.version() != Flavors::current_version)
+		throw_int_at(c, read_frame, DiagnosticSite::flavors_version_throw,
+		             frame.local<uint32_t>(read_frame - read_thrown).addr, 0);
 	get(f.count().addr);
 	value.version() = Flavors::current_version;
 	value.name().set("");

@@ -14,8 +14,8 @@ uint32_t metric(rc::Cpu& c, uint32_t index) {
 uint32_t foreground_window(rc::Cpu& c) {
 	return civ3::platform_import(c, civ3::imports::GetForegroundWindow);
 }
-bool confine_cursor(rc::Cpu& c, uint32_t rectangle) {
-	return civ3::platform_import(c, civ3::imports::ClipCursor, {rectangle}) != 0;
+uint32_t confine_cursor(rc::Cpu& c, uint32_t rectangle) {
+	return civ3::platform_import(c, civ3::imports::ClipCursor, {rectangle});
 }
 int32_t show_cursor(rc::Cpu& c, bool visible) {
 	return static_cast<int32_t>(civ3::platform_import(c, civ3::imports::ShowCursor, {visible ? 1u : 0u}));

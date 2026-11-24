@@ -4,17 +4,20 @@
 #pragma once
 
 #include "civ3/guest/virtual.h"
+#include "civ3/engine/flc.h"
+#include "civ3/engine/pcx.h"
 #include "civ3/game/map.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 
 namespace civ3 {
+struct Surface;
 
 // The renderer, as far as its hand-written methods read it.
 struct MapRendererLayout {
 	static constexpr bool partial = true;
 
-	uint32_t vtable;                   // 0x000, MapRenderer::Slot
+	vptr vtable;                       // 0x000, MapRenderer::Slot
 	uint8_t pad0[0x2b8 - 0x4];
 	int32_t grid;                      // 0x2b8, the map's grid shown (C3X's MapGrid_Flag)
 	int32_t range_shown;               // 0x2bc, a mode's range around a tile shown (C3X's b_Action_Mode)
@@ -27,7 +30,10 @@ struct MapRendererLayout {
 	int32_t range_y;                   // 0x2d8
 	uint32_t flags;                    // 0x2dc
 	uint32_t map_at;                   // 0x2e0, the map it draws
-	uint8_t pad3[0x3e94 - 0x2e4];
+	uint8_t pad3[0x3ac - 0x2e4];
+	char cached_art_paths[47][0x104];
+	char cached_river_paths[2][0x104];
+	char cached_terrain_paths[9][0x104];
 	// The city of the open city screen (city_form_button sets the map's
 	// renderer's, 0x0041b7a4; city_form_close clears it, 0x00421bfd), or
 	// null: the fog leaves only the tiles it works lit.
@@ -43,8 +49,56 @@ struct MapRendererLayout {
 	// (Art\resources_shadows.pcx), cells of the heap's arrays of sprites
 	// (0x2c bytes each) by a GOOD record's icon, or null
 	// (map_renderer_load_images).
-	uint32_t resource_sprites;         // 0x3eac
-	uint32_t resource_shadow_sprites;  // 0x3eb0
+	gaddr<Sprite> resource_sprites;         // 0x3eac
+	gaddr<Sprite> resource_shadow_sprites;  // 0x3eb0
+	embed<Sprite> camp_sprite; // 0x3eb4
+	embed<Sprite> mine_sprite; // 0x3ee0
+	embed<Sprite> victory_sprite; // 0x3f0c
+	embed<Sprite> flood_plain_tiles[16]; // 0x3f38
+	embed<Sprite> fog_tiles[81]; // 0x41f8
+	embed<Sprite> polar_icecap_tiles[32]; // 0x4fe4
+	embed<Sprite> railroad_tiles[272]; // 0x5564
+	embed<Sprite> road_tiles[256]; // 0x8424
+	embed<Sprite> airfields[2]; // 0xb024
+	embed<Sprite> airfield_shadows[2]; // 0xb07c
+	embed<Sprite> colonies[4]; // 0xb0d4
+	embed<Sprite> fortresses[4]; // 0xb184
+	embed<Sprite> barricades[4]; // 0xb234
+	embed<Sprite> goody_huts[8]; // 0xb2e4
+	embed<Sprite> outpost_sprites[3]; // 0xb444
+	embed<Sprite> outpost_shadows[3]; // 0xb4c8
+	embed<Sprite> pollution_tiles[25]; // 0xb54c
+	embed<Sprite> crater_tiles[25]; // 0xb998
+	embed<Sprite> radar_sprites[1]; // 0xbde4
+	embed<Sprite> radar_shadows[1]; // 0xbe10
+	embed<Sprite> desert_yields[3]; // 0xbe3c
+	embed<Sprite> flood_plain_yields[3]; // 0xbec0
+	embed<Sprite> grassland_yields[3]; // 0xbf44
+	embed<Sprite> shield_grassland_yields[3]; // 0xbfc8
+	embed<Sprite> plains_yields[3]; // 0xc04c
+	embed<Sprite> tundra_yields[3]; // 0xc0d0
+	embed<Sprite> waterfall_tiles[4]; // 0xc154
+	embed<Sprite> landmark_markers[7]; // 0xc204
+	embed<Sprite> large_marsh[8]; // 0xc338
+	embed<Sprite> small_marsh[12]; // 0xc498
+	embed<Sprite> volcano_tiles[64]; // 0xc6a8
+	embed<Sprite> large_forests[24]; // 0xd1a8
+	embed<Sprite> small_forests[30]; // 0xd5c8
+	embed<Sprite> pine_forests[36]; // 0xdaf0
+	embed<Sprite> irrigation_tiles[64]; // 0xe120
+	embed<Sprite> large_jungles[8]; // 0xec20
+	embed<Sprite> small_jungles[12]; // 0xed80
+	embed<Sprite> mountain_tiles[64]; // 0xef90
+	embed<Sprite> hill_sprites[48]; // 0xfa90
+	embed<Sprite> terrain_sprites[729]; // 0x102d0
+	embed<Sprite> river_sprites[32]; // 0x1801c
+	embed<Sprite> border_sprites[8]; // 0x1859c
+	embed<Sprite> landmark_mountains[16]; // 0x186fc
+	embed<Sprite> landmark_large_forests[8]; // 0x189bc
+	embed<Sprite> landmark_small_forests[10]; // 0x18b1c
+	embed<Sprite> landmark_pines[12]; // 0x18cd4
+	embed<Sprite> landmark_hills[16]; // 0x18ee4
+	embed<Sprite> landmark_terrain_sprites[729]; // 0x191a4
 };
 static_assert(offsetof(MapRendererLayout, grid) == 0x2b8);
 static_assert(offsetof(MapRendererLayout, grid_color) == 0x2c0);
@@ -59,12 +113,76 @@ static_assert(offsetof(MapRendererLayout, area_left) == 0x3e9c);
 static_assert(offsetof(MapRendererLayout, area_bottom) == 0x3ea8);
 static_assert(offsetof(MapRendererLayout, resource_sprites) == 0x3eac);
 static_assert(offsetof(MapRendererLayout, resource_shadow_sprites) == 0x3eb0);
+static_assert(offsetof(MapRendererLayout, cached_art_paths) == 0x3ac);
+static_assert(offsetof(MapRendererLayout, cached_river_paths) == 0x3368);
+static_assert(offsetof(MapRendererLayout, cached_terrain_paths) == 0x3570);
+static_assert(offsetof(MapRendererLayout, camp_sprite) == 0x3eb4);
+static_assert(offsetof(MapRendererLayout, mine_sprite) == 0x3ee0);
+static_assert(offsetof(MapRendererLayout, victory_sprite) == 0x3f0c);
+static_assert(offsetof(MapRendererLayout, flood_plain_tiles) == 0x3f38);
+static_assert(offsetof(MapRendererLayout, fog_tiles) == 0x41f8);
+static_assert(offsetof(MapRendererLayout, polar_icecap_tiles) == 0x4fe4);
+static_assert(offsetof(MapRendererLayout, railroad_tiles) == 0x5564);
+static_assert(offsetof(MapRendererLayout, road_tiles) == 0x8424);
+static_assert(offsetof(MapRendererLayout, airfields) == 0xb024);
+static_assert(offsetof(MapRendererLayout, airfield_shadows) == 0xb07c);
+static_assert(offsetof(MapRendererLayout, colonies) == 0xb0d4);
+static_assert(offsetof(MapRendererLayout, fortresses) == 0xb184);
+static_assert(offsetof(MapRendererLayout, barricades) == 0xb234);
+static_assert(offsetof(MapRendererLayout, goody_huts) == 0xb2e4);
+static_assert(offsetof(MapRendererLayout, outpost_sprites) == 0xb444);
+static_assert(offsetof(MapRendererLayout, outpost_shadows) == 0xb4c8);
+static_assert(offsetof(MapRendererLayout, pollution_tiles) == 0xb54c);
+static_assert(offsetof(MapRendererLayout, crater_tiles) == 0xb998);
+static_assert(offsetof(MapRendererLayout, radar_sprites) == 0xbde4);
+static_assert(offsetof(MapRendererLayout, radar_shadows) == 0xbe10);
+static_assert(offsetof(MapRendererLayout, desert_yields) == 0xbe3c);
+static_assert(offsetof(MapRendererLayout, flood_plain_yields) == 0xbec0);
+static_assert(offsetof(MapRendererLayout, grassland_yields) == 0xbf44);
+static_assert(offsetof(MapRendererLayout, shield_grassland_yields) == 0xbfc8);
+static_assert(offsetof(MapRendererLayout, plains_yields) == 0xc04c);
+static_assert(offsetof(MapRendererLayout, tundra_yields) == 0xc0d0);
+static_assert(offsetof(MapRendererLayout, waterfall_tiles) == 0xc154);
+static_assert(offsetof(MapRendererLayout, landmark_markers) == 0xc204);
+static_assert(offsetof(MapRendererLayout, large_marsh) == 0xc338);
+static_assert(offsetof(MapRendererLayout, small_marsh) == 0xc498);
+static_assert(offsetof(MapRendererLayout, volcano_tiles) == 0xc6a8);
+static_assert(offsetof(MapRendererLayout, large_forests) == 0xd1a8);
+static_assert(offsetof(MapRendererLayout, small_forests) == 0xd5c8);
+static_assert(offsetof(MapRendererLayout, pine_forests) == 0xdaf0);
+static_assert(offsetof(MapRendererLayout, irrigation_tiles) == 0xe120);
+static_assert(offsetof(MapRendererLayout, large_jungles) == 0xec20);
+static_assert(offsetof(MapRendererLayout, small_jungles) == 0xed80);
+static_assert(offsetof(MapRendererLayout, mountain_tiles) == 0xef90);
+static_assert(offsetof(MapRendererLayout, hill_sprites) == 0xfa90);
+static_assert(offsetof(MapRendererLayout, terrain_sprites) == 0x102d0);
+static_assert(offsetof(MapRendererLayout, river_sprites) == 0x1801c);
+static_assert(offsetof(MapRendererLayout, border_sprites) == 0x1859c);
+static_assert(offsetof(MapRendererLayout, landmark_mountains) == 0x186fc);
+static_assert(offsetof(MapRendererLayout, landmark_large_forests) == 0x189bc);
+static_assert(offsetof(MapRendererLayout, landmark_small_forests) == 0x18b1c);
+static_assert(offsetof(MapRendererLayout, landmark_pines) == 0x18cd4);
+static_assert(offsetof(MapRendererLayout, landmark_hills) == 0x18ee4);
+static_assert(offsetof(MapRendererLayout, landmark_terrain_sprites) == 0x191a4);
 
 struct MapRenderer : View<MapRenderer, MapRendererLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, grid, range_shown, grid_color, unknown_2c4, range_color, unknown_2cc, range, range_x, range_y, flags, map_at,
-	            city, unknown_3e98, area_left, area_top, area_right, area_bottom, resource_sprites, resource_shadow_sprites)
+	            city, unknown_3e98, area_left, area_top, area_right, area_bottom, resource_sprites, resource_shadow_sprites,
+	            cached_art_paths, cached_river_paths, cached_terrain_paths, camp_sprite, mine_sprite,
+	            victory_sprite, flood_plain_tiles, fog_tiles, polar_icecap_tiles, railroad_tiles,
+	            road_tiles, airfields, airfield_shadows, colonies, fortresses,
+	            barricades, goody_huts, outpost_sprites, outpost_shadows, pollution_tiles,
+	            crater_tiles, radar_sprites, radar_shadows, desert_yields, flood_plain_yields,
+	            grassland_yields, shield_grassland_yields, plains_yields, tundra_yields, waterfall_tiles,
+	            landmark_markers, large_marsh, small_marsh, volcano_tiles, large_forests,
+	            small_forests, pine_forests, irrigation_tiles, large_jungles, small_jungles,
+	            mountain_tiles, hill_sprites, terrain_sprites, river_sprites, border_sprites,
+	            landmark_mountains, landmark_large_forests, landmark_small_forests, landmark_pines, landmark_hills,
+	            landmark_terrain_sprites)
 
+	Surface surface() const { return {mem, addr}; }
+	Clip area() const { return {mem, area_left().addr}; }
 	Map map() const { return {mem, map_at()}; }
 
 	// The vtable's slots (thiscall), by C3X's names where it has them. The
@@ -136,6 +254,8 @@ struct MapRenderer : View<MapRenderer, MapRendererLayout> {
 		yields_plains = 0x0fc,         // 63
 		yields_tundra = 0x100,         // 64 (picture, surface, px, py)
 		victory_point = 0x108,         // 66 (player, x, y, surface, px, py)
+		draw_info_tile_slot = 0x118,  // 70 (player, px, py, surface, x, y)
+		load_images_slot = 0x120,     // 72 (): map_renderer_load_images
 		draw_screen_slot = 0x11c,           // 71 (player, surface, 0): the tiles the screen shows (C3X's Draw_Tiles)
 	};
 	// Where the renderer's own surface (it derives from one) keeps its jgl
@@ -149,6 +269,8 @@ struct MapRenderer : View<MapRenderer, MapRendererLayout> {
 	CIV3_VIRTUAL(camp, camp_slot, void(int32_t, uint32_t, int32_t, int32_t))
 	CIV3_VIRTUAL(clean_map, clean_map_slot, uint8_t())
 	CIV3_VIRTUAL(draw_area, draw_area_slot, void(int32_t, int32_t, int32_t, uint32_t, int32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_info_tile, draw_info_tile_slot, void(int32_t, int32_t, int32_t, uint32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(load_images, load_images_slot, void())
 	CIV3_VIRTUAL(draw_screen, draw_screen_slot, void(int32_t, uint32_t, int32_t))
 	CIV3_VIRTUAL(flood_plains, flood_plains_slot, void(int32_t, uint32_t, int32_t, int32_t))
 	CIV3_VIRTUAL(mine, mine_slot, void(uint32_t, int32_t, int32_t))
@@ -158,7 +280,60 @@ struct MapRenderer : View<MapRenderer, MapRendererLayout> {
 	CIV3_VIRTUAL(tiles, tiles_slot, void(int32_t, int32_t, int32_t, uint32_t, gaddr<int32_t>, int32_t, int32_t, uint32_t))
 	CIV3_VIRTUAL(toggle_grid, toggle_grid_slot, void())
 	CIV3_VIRTUAL(volcano, volcano_slot, void(int32_t, int32_t, uint32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_city_and_victory, city_and_victory, void(int32_t, int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_resources, resources, void(int32_t, int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_irrigation, irrigation, void(int32_t, int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_buildings, buildings, void(int32_t, int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_pollution, pollution, void(int32_t, int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_railroads, railroads, void(int32_t, int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_roads, roads, void(int32_t, int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_airfield, airfield, void(int32_t, int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_city_image, city_image, void(int32_t, int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_colony, colony, void(int32_t, int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_fortress, fortress, void(int32_t, int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_barricade, barricade, void(int32_t, int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_outpost, outpost, void(int32_t, int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_radar, radar, void(int32_t, int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_victory_point, victory_point, void(int32_t, int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_layer_10000, layer_10000, void(int32_t, int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_forests, forests, void(int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_territory, territory, void(int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_yields, tnt, void(int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_grid_outline, grid_outline, void(gaddr<Surface>, int32_t, int32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_range_outline, range_outline, void(gaddr<Surface>, int32_t, int32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_mountains, mountains, void(int32_t, int32_t, gaddr<Surface>, int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(draw_rivers, rivers, void(int32_t, int32_t, gaddr<Surface>, int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(draw_terrain, terrain, void(int32_t, int32_t, gaddr<Surface>, int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(draw_units, units, void(int32_t, gaddr<Surface>, int32_t, int32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_fog, fog, void(int32_t, gaddr<Surface>, int32_t, int32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_tile, tile, void(int32_t, int32_t, int32_t, gaddr<Surface>, uint32_t, int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(draw_terrain_images, terrain_images, void(int32_t, int32_t, gaddr<Surface>, int32_t, int32_t, uint32_t, uint32_t))
+	CIV3_VIRTUAL(draw_forests_large, forests_large, void(int32_t, int32_t, gaddr<Surface>, int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(draw_forests_pines, forests_pines, void(int32_t, int32_t, gaddr<Surface>, int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(draw_forests_small, forests_small, void(int32_t, int32_t, gaddr<Surface>, int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(draw_hills, hills, void(int32_t, int32_t, gaddr<Surface>, int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(draw_mountains_picture, mountains_picture, void(int32_t, int32_t, gaddr<Surface>, int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(draw_jungles_small, jungles_small, void(int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_jungles_large, jungles_large, void(int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_marsh_small, marsh_small, void(int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_marsh_large, marsh_large, void(int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_irrigation_picture, irrigation_picture, void(int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_polar_icecaps, polar_icecaps, void(int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_goody_hut, goody_hut, void(int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_pollution_picture, pollution_picture, void(int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_craters, craters, void(int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_ruins, ruins, void(int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_landmark_terrain, landmark_terrain, void(int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_yields_flood_plain, yields_flood_plain, void(int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_yields_tundra, yields_tundra, void(int32_t, gaddr<Surface>, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_yields_desert, yields_desert, void(int32_t, gaddr<Surface>, int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(draw_yields_plains, yields_plains, void(int32_t, gaddr<Surface>, int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(draw_yields_grassland, yields_grassland, void(int32_t, gaddr<Surface>, int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(draw_yields_shield_grassland, yields_shield_grassland, void(int32_t, gaddr<Surface>, int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(draw_resource_icon, resource_icon, void(int32_t, int32_t, int32_t, int32_t, gaddr<Surface>, int32_t, int32_t))
 };
+
+CIV3_GLOBAL(the_map_renderer, map_renderer, MapRenderer);
 
 namespace ui {
 
@@ -462,6 +637,7 @@ void map_renderer_draw_info_tile(rc::Cpu& c, MapRenderer self, int32_t player, i
 // arrays deleted, its sprites destroyed in reverse, then its surface.
 MapRenderer map_renderer_construct(rc::Cpu& c, MapRenderer self);
 void map_renderer_destruct(rc::Cpu& c, MapRenderer self);
+void destroy_map_renderer_sprites(rc::Cpu& c, MapRenderer self, uint32_t depth);
 // Slot 3: the renderer destroyed (map_renderer_destruct), and deleted for
 // flag 1.
 MapRenderer map_renderer_delete(rc::Cpu& c, MapRenderer self, uint32_t flags);

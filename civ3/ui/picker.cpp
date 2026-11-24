@@ -2,408 +2,362 @@
 // its field's and button's show and hide, the id of its current choice, its
 // close, the default sprites of every picker's field and button, and its
 // field's constructor and destructors.
-#include "platform/guest_rect.h"
+#include "civ3/ui/native/picker.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
-#include "civ3/ui/name_list.h"
-#include "civ3/ui/picker.h"
+#include "civ3/engine/native/drawing.h"
+#include "civ3/engine/native/form.h"
+#include "civ3/engine/native/sprites.h"
+#include "civ3/engine/native/surface_tiles.h"
+#include "civ3/engine/native/text_alignment.h"
+#include "civ3/engine/native/text_flow.h"
+#include "civ3/engine/native/window_create.h"
+#include "civ3/engine/native/window_helpers.h"
+#include "civ3/engine/native/window_manager.h"
+#include "civ3/engine/native/window_redraw.h"
+#include "civ3/game/audio.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/ui/civilopedia.h"
 #include "civ3/ui/game_popup.h"
-#include "civ3/ui/list_box.h"
 #include "civ3/ui/list_part.h"
-#include "civ3/ui/popup.h"
-
-#include <cstring>
-
-CIV3_HAND_WRITTEN(form_reset);
-CIV3_HAND_WRITTEN(form_construct);
-CIV3_HAND_WRITTEN(form_destruct);
+#include "civ3/ui/native/popup_choices_life.h"
+#include "civ3/ui/native/popup_setters.h"
+#include "platform/guest_rect.h"
 
 namespace {
 
-using civ3::Picker;
-using civ3::PickerField;
-using civ3::Window;
+using namespace civ3;
 
-// A virtual base of the sub-object whose vbptr is at `vbptr`, by the
-// vbtable's entry at `entry` (4 the form, 8 the list's part).
-uint32_t vbase(rc::Cpu& c, uint32_t vbptr, uint32_t entry) {
-	return vbptr + rc::rd32(c.mem, rc::rd32(c.mem, vbptr) + entry);
+struct PickerModalDefaultsLayout {
+	[[maybe_unused]] static constexpr bool partial = true;
+	uint8_t before_other[ui::window_state::modal_other];
+	gaddr<Window> other;
+};
+struct PickerModalDefaults : View<PickerModalDefaults, PickerModalDefaultsLayout> {
+	using View::View;
+	CIV3_FIELDS(other)
+};
+CIV3_GLOBAL(picker_modal_defaults, ui_defaults, PickerModalDefaults);
+
+using SpritePointers = Array<Field<uint32_t>, 3>;
+CIV3_GLOBAL(picker_field_defaults, picker_field_defaults, uint32_t[3]);
+CIV3_GLOBAL(picker_button_defaults, picker_button_defaults, uint32_t[3]);
+CIV3_GLOBAL(popup_fonts, popup_fonts, uint32_t[4]);
+
+NameList rows(Picker p) {
+	return (p.flags() & Picker::with_popup ? p.popup().popup().choices_part() : p.drop().box().base()).rows();
 }
 
-// The rows of the list its choices are in: its popup's choices' where it
-// has a parent, else its drop list's.
-civ3::NameList rows(rc::Cpu& c, Picker p) {
-	const uint32_t vbptr = p.addr + ((p.flags() & Picker::with_popup) ? Picker::popup_choices_vbptr
-	                                                                   : Picker::drop_list_vbptr);
-	return civ3::NameList(c, vbase(c, vbptr, 8) + Picker::part_rows);
+void copy_sprites(SpritePointers to, SpritePointers from) {
+	for (uint32_t k = 0; k < SpritePointers::count; ++k) to[k] = from[k].get();
 }
 
-// The defaults of every picker's field and button sprites, three each.
-void set_defaults(rc::Cpu& c, uint32_t defaults, uint32_t from) {
-	for (uint32_t k = 0; k < 3; ++k) rc::wr32(c.mem, defaults + 4 * k, rc::rd32(c.mem, from + 4 * k));
-}
-void free_defaults(rc::Cpu& c, uint32_t defaults) {
-	for (uint32_t k = 0; k < 3; ++k) {
-		const uint32_t at = defaults + 4 * k;
-		if (const uint32_t sprite = rc::rd32(c.mem, at)) {
-			civ3::call_virtual(c, sprite, 0, {1});
-			rc::wr32(c.mem, at, 0);
+void free_defaults(rc::Cpu& c, SpritePointers defaults) {
+	for (uint32_t k = 0; k < SpritePointers::count; ++k)
+		if (const Sprite sprite(c, defaults[k]); sprite) {
+			sprite.delete_vector(c, 1);
+			defaults[k] = 0;
 		}
-	}
+}
+
+// These named layout fields are still exposed as dwords in other controls.
+void set_vtable(Window window, Vtable table) { VptrField(window.mem, window.vtable().addr) = table; }
+void set_vtable(Surface surface, Vtable table) { VptrField(surface.mem, surface.vtable().addr) = table; }
+void set_vtable(ListBox box, Vtable table) { VptrField(box.mem, box.vtable().addr) = table; }
+void set_vtable(ListBoxBase part, Vtable table) { VptrField(part.mem, part.vtable().addr) = table; }
+void set_vbtable(ListBox box, Vtable table) { VptrField(box.mem, box.vbtable().addr) = table; }
+
+void set_field_vtables(PickerField field) {
+	set_vtable(field.form().window(), CIV3_VTABLE(picker_field_vtable));
+	set_vtable(field.form().surface(), CIV3_VTABLE(picker_field_surface_vtable));
+}
+
+void clear_rect(UiRect rect) {
+	rect.left() = 0;
+	rect.top() = 0;
+	rect.right() = 0;
+	rect.bottom() = 0;
 }
 
 PickerField field_destruct(rc::Cpu& c, PickerField f) {
-	f.form().window().vtable() = civ3::globals::picker_field_vtable;
-	f.form().surface().vtable() = civ3::globals::picker_field_surface_vtable;
+	set_field_vtables(f);
 	f.picker() = 0;
-	civ3::call_method(c, civ3_form_destruct, f.addr);
+	civ3::direct<civ3::engine::form_destruct>(c, f.form());
 	return f;
 }
 
 } // namespace
 
 // Its popup's parent, which makes it show its choices in the popup.
-CIV3_THISCALL(picker_set_parent, 1) {
-	const Picker p(c, c.ecx);
-	p.flags() |= Picker::with_popup;
-	p.parent() = A(0);
-	return A(0);
+civ3::gaddr<civ3::Window> civ3::ui::picker_set_parent(rc::Cpu&, Picker picker, gaddr<Window> parent) {
+	picker.flags() |= Picker::with_popup;
+	picker.parent() = parent.addr;
+	return parent;
 }
+CIV3_ADAPTER(picker_set_parent, civ3::ui::picker_set_parent);
 
 // Its field closed (the field's slot 8); the close's result.
-CIV3_THISCALL(picker_field_close, 0) {
-	return civ3::call_virtual(c, Picker(c, c.ecx).field().addr, Window::close_slot);
+uint32_t civ3::ui::picker_field_close(rc::Cpu& c, Picker p) {
+	return p.field().form().window().close(c);
 }
+CIV3_ADAPTER(picker_field_close, civ3::ui::picker_field_close);
 
 // Its field's cursor refreshed; the refresh's result.
-CIV3_THISCALL(picker_field_refresh, 0) {
-	return civ3::call_method(c, civ3_form_reset, Picker(c, c.ecx).field().addr);
+uint32_t civ3::ui::picker_field_refresh(rc::Cpu& c, Picker p) {
+	return direct<engine::form_reset>(c, p.field().form());
 }
+CIV3_ADAPTER(picker_field_refresh, civ3::ui::picker_field_refresh);
 
 // Its field's width, its jgl surface's (slot 0xd8), or 0 without one.
-CIV3_THISCALL(picker_field_width, 0) {
-	const uint32_t surface = Picker(c, c.ecx).field().form().surface().jgl_surface();
-	return surface ? civ3::call_virtual(c, surface, 0xd8) : 0;
+uint32_t civ3::ui::picker_field_width(rc::Cpu& c, Picker picker) {
+	const JglSurface graphics = drawing_surface(c, picker.field().form().surface());
+	return graphics ? static_cast<uint32_t>(graphics.width(c)) : 0;
 }
+CIV3_ADAPTER(picker_field_width, civ3::ui::picker_field_width);
 
 // Its choices closed: its popup or its drop list's form.
-CIV3_THISCALL(picker_close, 0) {
-	const Picker p(c, c.ecx);
-	if (p.flags() & Picker::with_popup) civ3::call_virtual(c, p.addr + Picker::popup_at, Window::close_slot);
-	else civ3::call_virtual(c, vbase(c, p.addr + Picker::drop_list_vbptr, 4), Window::close_slot);
+uint32_t civ3::ui::picker_close(rc::Cpu& c, const civ3::Picker p) {
+	if (p.flags() & Picker::with_popup) p.popup().popup().form().window().close(c);
+	else ::civ3::Window(c, p.drop().box().window().addr).close(c);
 	const uint8_t flags = p.flags() & static_cast<uint8_t>(~Picker::open);
 	p.flags() = flags;
 	// The original leaves the new flags in al.
-	return (c.eax & ~0xffu) | flags;
+	return (previous_result(c) & ~0xffu) | flags;
 }
+CIV3_ADAPTER(picker_close, civ3::ui::picker_close);
 
 // The id of the row its list's cursor is on, or 0 for an empty list.
-CIV3_THISCALL(picker_chosen_id, 0) {
-	const civ3::NameList list = rows(c, Picker(c, c.ecx));
-	if (!list.first()) return 0;
-	return rc::rd32(c.mem, list.cursor() + 4);
+int32_t civ3::ui::picker_chosen_id(rc::Cpu&, Picker p) {
+	const NameList list = rows(p);
+	return list.first() ? list.at_cursor().id().get() : 0;
 }
+CIV3_ADAPTER(picker_chosen_id, civ3::ui::picker_chosen_id);
 
 // The name of the row its list's cursor is on. With its popup, the
 // cursor is first put back on the first row of its own id (the choices'
 // list may have moved it). An empty list reads address 4, as the
 // original's null item does; the game draws no picker without choices.
-CIV3_THISCALL(picker_selected_text, 0) {
-	const Picker p(c, c.ecx);
-	const civ3::NameList list = rows(c, p);
+uint32_t civ3::ui::picker_selected_text(rc::Cpu& c, const civ3::Picker p) {
+	const civ3::NameList list = rows(p);
 	if (p.flags() & Picker::with_popup) {
-		const uint32_t id = list.first() ? rc::rd32(c.mem, list.cursor() + 4) : 0;
+		const int32_t id = list.first() ? list.at_cursor().id().get() : 0;
 		if (list.first()) {
 			list.index() = 0;
 			list.cursor() = list.first().get();
-			for (int32_t k = 0; k < list.count() && rc::rd32(c.mem, list.cursor() + 4) != id; ++k) {
+			for (int32_t k = 0; k < list.count() && list.at_cursor().id().get() != id; ++k) {
 				list.index() += 1;
-				list.cursor() = rc::rd32(c.mem, list.cursor() + 0xc);
+				list.cursor() = list.at_cursor().next().get();
 			}
 		}
 	}
-	const uint32_t item = list.first() ? rc::rd32(c.mem, list.cursor() + 8) : 0;
-	return rc::rd32(c.mem, item + 4);
+	const NameItem item = list.first() ? list.current() : NameItem(c, 0);
+	return item.name().get();
 }
+CIV3_ADAPTER(picker_selected_text, civ3::ui::picker_selected_text);
 
 // The name of the row of `id` in its list (snippet_picker_text, the
 // text snippets' choice of a picker's), the list's cursor left on it; 0
 // where no row has it. The cursor is left on the first row then, or past
 // the last.
-CIV3_THISCALL(snippet_picker_text, 1) {
-	const civ3::NameList list = rows(c, Picker(c, c.ecx));
+civ3::gaddr<const char> civ3::ui::snippet_picker_text(rc::Cpu&, Picker picker, int32_t id) {
+	const NameList list = rows(picker);
 	if (!list.first()) return 0;
-	const int32_t id = static_cast<int32_t>(A(0));
 	list.index() = 0;
 	list.cursor() = list.first().get();
 	for (int32_t k = 0; k < list.count(); ++k) {
-		if (static_cast<int32_t>(rc::rd32(c.mem, list.cursor() + 4)) == id)
-			return rc::rd32(c.mem, rc::rd32(c.mem, list.cursor() + 8) + 4);
+		const NameNode node = list.at_cursor();
+		if (node.id() == id) return list.current().name().get();
 		list.index() += 1;
-		list.cursor() = rc::rd32(c.mem, list.cursor() + 0xc);
+		list.cursor() = node.next().get();
 	}
 	return 0;
 }
 
+CIV3_ADAPTER(snippet_picker_text, civ3::ui::snippet_picker_text);
+
 // Its button shown and enabled, or hidden (its style's bit 8), and the
 // picker's `enabled` set as `on`.
-CIV3_THISCALL(picker_enable, 1) {
-	const Picker p(c, c.ecx);
-	const uint8_t on = static_cast<uint8_t>(A(0));
+uint32_t civ3::ui::picker_enable(rc::Cpu& c, const civ3::Picker p, const uint8_t on) {
 	const Window button = p.button().control().form().window();
 	if (on) {
 		button.style() &= ~0x8u;
-		civ3::call_virtual(c, button.addr, Window::open_slot, {0});
+		::civ3::Window(c, button.addr).open(c, 0);
 	} else {
 		button.style() |= 0x8u;
-		civ3::call_virtual(c, button.addr, Window::close_slot);
+		::civ3::Window(c, button.addr).close(c);
 	}
 	p.enabled() = on;
-	return c.eax;
+	return previous_result(c);
 }
+CIV3_ADAPTER(picker_enable, civ3::ui::picker_enable);
 
-CIV3_CDECL(combo_set_topbar) {
-	set_defaults(c, civ3::globals::picker_field_defaults, A(0));
-	return civ3::globals::picker_field_defaults + 12;
+gaddr<uint32_t> civ3::ui::combo_set_topbar(rc::Cpu& c, gaddr<const uint32_t> sprites) {
+	const SpritePointers defaults = picker_field_defaults(c);
+	copy_sprites(defaults, SpritePointers(defaults.mem, sprites.addr));
+	// The original returns the position after the three copied sprite pointers.
+	return defaults[SpritePointers::count].addr;
 }
-CIV3_CDECL(combo_free_topbar) {
-	free_defaults(c, civ3::globals::picker_field_defaults);
-	return c.eax;
+CIV3_ADAPTER(combo_set_topbar, civ3::ui::combo_set_topbar);
+uint32_t civ3::ui::combo_free_topbar(rc::Cpu& c) {
+	free_defaults(c, picker_field_defaults(c));
+	return previous_result(c);
 }
-CIV3_CDECL(combo_set_buttons) {
-	set_defaults(c, civ3::globals::picker_button_defaults, A(0));
-	return civ3::globals::picker_button_defaults + 12;
+CIV3_ADAPTER(combo_free_topbar, civ3::ui::combo_free_topbar);
+gaddr<uint32_t> civ3::ui::combo_set_buttons(rc::Cpu& c, gaddr<const uint32_t> sprites) {
+	const SpritePointers defaults = picker_button_defaults(c);
+	copy_sprites(defaults, SpritePointers(defaults.mem, sprites.addr));
+	// The original returns the position after the three copied sprite pointers.
+	return defaults[SpritePointers::count].addr;
 }
-CIV3_CDECL(combo_free_buttons) {
-	free_defaults(c, civ3::globals::picker_button_defaults);
-	return c.eax;
+CIV3_ADAPTER(combo_set_buttons, civ3::ui::combo_set_buttons);
+uint32_t civ3::ui::combo_free_buttons(rc::Cpu& c) {
+	free_defaults(c, picker_button_defaults(c));
+	return previous_result(c);
 }
+CIV3_ADAPTER(combo_free_buttons, civ3::ui::combo_free_buttons);
 
 // The field's constructor: the form's, then its vtables and fields.
-CIV3_THISCALL(picker_field_construct, 0) {
-	const PickerField f(c, c.ecx);
-	civ3::call_method(c, civ3_form_construct, f.addr);
-	f.form().window().vtable() = civ3::globals::picker_field_vtable;
-	f.form().surface().vtable() = civ3::globals::picker_field_surface_vtable;
+civ3::PickerField civ3::ui::picker_field_construct(rc::Cpu& c, const civ3::PickerField f) {
+	civ3::direct<civ3::engine::form_construct>(c, f.form());
+	set_field_vtables(f);
 	f.picker() = 0;
-	for (uint32_t k = 0; k < 4; ++k) f.unknown_578()[k] = 0;
-	return f.addr;
+	clear_rect(f.text_area());
+	return f;
 }
+CIV3_ADAPTER(picker_field_construct, civ3::ui::picker_field_construct);
 
 // Its destructor: its vtables back, then the form's.
-CIV3_THISCALL(picker_field_destruct, 0) {
-	const PickerField f(c, c.ecx);
+uint32_t civ3::ui::picker_field_destruct(rc::Cpu& c, const civ3::PickerField f) {
 	field_destruct(c, f);
-	return c.eax;
+	return previous_result(c);
 }
+CIV3_ADAPTER(picker_field_destruct, civ3::ui::picker_field_destruct);
 
 // Its deleting destructor, through the form's vtable or (`this` its
 // surface's part) through the surface's.
-CIV3_THISCALL(picker_field_delete, 1) {
-	const PickerField f = field_destruct(c, PickerField(c, c.ecx));
-	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(f.addr));
-	return f.addr;
+PickerField civ3::ui::picker_field_delete(rc::Cpu& c, PickerField field, uint32_t flags) {
+	const PickerField f = field_destruct(c, field);
+	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(f.addr));
+	return f;
 }
-CIV3_THISCALL(picker_field_surface_delete, 1) {
-	const PickerField f = field_destruct(c, PickerField(c, c.ecx - civ3::Form::surface_at));
-	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(f.addr));
-	return f.addr;
+CIV3_ADAPTER(picker_field_delete, civ3::ui::picker_field_delete);
+PickerField civ3::ui::picker_field_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags) {
+	const PickerField f = field_destruct(c, PickerField(c, Form::from_surface(surface).addr));
+	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(f.addr));
+	return f;
 }
-
-// Its constructor.
-CIV3_HAND_WRITTEN(popup_construct);
-CIV3_HAND_WRITTEN(list_part_construct);
-CIV3_HAND_WRITTEN(list_box_construct);
-CIV3_HAND_WRITTEN(picker_field_construct);
+CIV3_ADAPTER(picker_field_surface_delete, civ3::ui::picker_field_surface_delete);
 
 namespace {
 
-// Its drop list's vtables and the vtordisps before its virtual bases, as
-// its constructor sets them.
-void drop_list_vtables(rc::Cpu& c, uint32_t drop) {
-	const uint32_t vbtable = rc::rd32(c.mem, drop + 4);
-	const uint32_t form = rc::rd32(c.mem, vbtable + 4), part = rc::rd32(c.mem, vbtable + 8);
-	rc::wr32(c.mem, drop, civ3::globals::drop_list_vtable);
-	rc::wr32(c.mem, drop + 4 + form, civ3::globals::drop_list_form_vtable);
-	rc::wr32(c.mem, drop + 4 + form + civ3::Form::surface_at, civ3::globals::drop_list_surface_vtable);
-	rc::wr32(c.mem, drop + 4 + part, civ3::globals::drop_list_part_vtable);
-	rc::wr32(c.mem, drop + form, form - 0x64);
-	rc::wr32(c.mem, drop + part, part - 0x5dc);
+// The two virtual bases are placed by the current vbtable.
+void drop_list_vtables(PickerDropList drop) {
+	const ListBox box = drop.box();
+	const Form form = box.window();
+	const ListBoxBase part = box.base();
+	set_vtable(box, CIV3_VTABLE(drop_list_vtable));
+	set_vtable(form.window(), CIV3_VTABLE(drop_list_form_vtable));
+	set_vtable(form.surface(), CIV3_VTABLE(drop_list_surface_vtable));
+	set_vtable(part, CIV3_VTABLE(drop_list_part_vtable));
+	form.vtordisp() = static_cast<int32_t>(form.addr - drop.fixed_form().addr);
+	part.vtordisp() = static_cast<int32_t>(part.addr - drop.fixed_part().addr);
 }
-
-// The drop list's own picker, below its form.
-constexpr uint32_t drop_list_picker = 0x60;
-// The popup's picker, its field's and the button's owner [guess].
-constexpr uint32_t popup_picker = Picker::popup_at + 0x2134;
 
 } // namespace
 
-CIV3_THISCALL(picker_construct, 0) {
-	const Picker p(c, c.ecx);
-	const uint32_t popup = p.addr + Picker::popup_at, drop = p.addr + Picker::drop_list_at;
-	civ3::call_method(c, civ3_popup_construct, popup);
-	rc::wr32(c.mem, popup, civ3::globals::picker_popup_vtable);
-	rc::wr32(c.mem, popup + civ3::Form::surface_at, civ3::globals::picker_popup_surface_vtable);
-	rc::wr32(c.mem, p.addr + popup_picker, 0);
-	civ3::call_method(c, civ3_picker_field_construct, p.field().addr);
+civ3::Picker civ3::ui::picker_construct(rc::Cpu& c, const civ3::Picker p) {
+	const PickerPopup popup = p.popup();
+	const PickerDropList drop = p.drop();
+	direct<popup_construct>(c, popup.popup());
+	set_vtable(popup.popup().form().window(), CIV3_VTABLE(picker_popup_vtable));
+	set_vtable(popup.popup().form().surface(), CIV3_VTABLE(picker_popup_surface_vtable));
+	popup.picker() = 0;
+	civ3::direct<civ3::ui::picker_field_construct>(c, civ3::PickerField(c, p.field().addr));
 	civ3::direct<civ3::ui::button_construct>(c, p.button());
-	rc::wr32(c.mem, drop + 4, civ3::globals::drop_list_vbtable);
-	civ3::call_method(c, civ3_form_construct, drop + 0x68);
-	civ3::call_method(c, civ3_list_part_construct, drop + 0x5e0);
-	civ3::call_method(c, civ3_list_box_construct, drop, {0});
-	drop_list_vtables(c, drop);
-	rc::wr32(c.mem, drop + drop_list_picker, 0);
-	p.vtable() = civ3::globals::engine_picker_vtable;
+	set_vbtable(drop.box(), CIV3_VTABLE(drop_list_vbtable));
+	direct<engine::form_construct>(c, drop.fixed_form());
+	direct<list_part_construct>(c, drop.fixed_part());
+	direct<list_box_construct>(c, drop.box(), 0);
+	drop_list_vtables(drop);
+	drop.picker() = 0;
+	p.vtable() = CIV3_VTABLE(engine_picker_vtable);
 	p.enabled() = 1;
 	p.flags() = 0;
 	for (uint32_t k = 0; k < 3; ++k) p.field_sprites()[k] = 0;
 	for (uint32_t k = 0; k < 3; ++k) p.button_sprites()[k] = 0;
 	p.field().picker() = p.addr;
-	rc::wr32(c.mem, drop + drop_list_picker, p.addr);
-	rc::wr32(c.mem, p.addr + popup_picker, p.addr);
+	drop.picker() = p.addr;
+	popup.picker() = p.addr;
 	p.unknown_20() = 0;
-	for (uint32_t k = 0; k < 3; ++k) p.unknown_08()[k] = 0;
-	p.unknown_18() = 0;
+	p.origin_x() = 0;
+	p.origin_y() = 0;
+	p.button_width() = 0;
+	p.drop_offset() = 0;
 	p.window() = 0;
 	p.chosen() = -1;
-	for (uint32_t k = 0; k < 2; ++k) p.unknown_34b4()[k] = 0;
-	return p.addr;
+	p.list_font() = nullptr;
+	p.unknown_34b8() = 0;
+	return p;
 }
-
-// The rest of its methods: its draw, its choices' place and open, its
-// sprites, its creation, its adds and choice, its field's input, its popup's
-// and drop list's slot 0x74, and its destructors.
-CIV3_HAND_WRITTEN(window_shown);
-CIV3_HAND_WRITTEN(window_blit);
-CIV3_HAND_WRITTEN(window_move);
-CIV3_HAND_WRITTEN(window_set_rect);
-CIV3_HAND_WRITTEN(window_set_border);
-CIV3_HAND_WRITTEN(window_set_font);
-CIV3_HAND_WRITTEN(window_set_cursor);
-CIV3_HAND_WRITTEN(window_to_screen);
-CIV3_HAND_WRITTEN(popup_set_position);
-CIV3_HAND_WRITTEN(surface_set_style0);
-CIV3_HAND_WRITTEN(surface_set_font);
-CIV3_HAND_WRITTEN(surface_draw_text);
-CIV3_HAND_WRITTEN(surface_draw_text_in);
-CIV3_HAND_WRITTEN(surface_tile_sprite);
-CIV3_HAND_WRITTEN(sprite_draw);
-CIV3_HAND_WRITTEN(list_box_destruct);
-CIV3_HAND_WRITTEN(picker_field_destruct);
-CIV3_HAND_WRITTEN(picker_close);
-CIV3_HAND_WRITTEN(picker_selected_text);
-CIV3_HAND_WRITTEN(picker_chosen_id);
-CIV3_HAND_WRITTEN(picker_field_width);
-CIV3_HAND_WRITTEN(picker_select);
-CIV3_HAND_WRITTEN(picker_open);
-CIV3_HAND_WRITTEN(play_sound_effect);
-CIV3_HAND_WRITTEN(picker_draw);
-CIV3_HAND_WRITTEN(picker_draw_field);
-CIV3_HAND_WRITTEN(picker_place);
-CIV3_HAND_WRITTEN(picker_set_field_sprites);
-CIV3_HAND_WRITTEN(picker_set_button_sprites);
-CIV3_HAND_WRITTEN(picker_popup_destruct);
-CIV3_HAND_WRITTEN(sprite_release);
-CIV3_HAND_WRITTEN(arena_destruct);
-CIV3_HAND_WRITTEN(table_destruct);
-CIV3_HAND_WRITTEN(popup_choices_destruct_members);
-CIV3_HAND_WRITTEN(list_part_destruct);
-CIV3_HAND_WRITTEN(arena_list_destruct);
-CIV3_HAND_WRITTEN(name_list_clear);
-CIV3_HAND_WRITTEN(name_list_base_destruct);
-CIV3_HAND_WRITTEN(button_destruct_members);
-CIV3_HAND_WRITTEN(button_base_destruct);
+CIV3_ADAPTER(picker_construct, civ3::ui::picker_construct);
 
 namespace {
 
-using civ3::Button;
-using civ3::Form;
-using civ3::NameList;
-
-// The field's surface and the width and height of its jgl surface (slots
-// 0xd8 and 0xdc), 0 without one.
-uint32_t field_surface(Picker p) { return p.field().addr + Form::surface_at; }
-uint32_t jgl_size(rc::Cpu& c, uint32_t surface, uint32_t slot) {
-	const uint32_t jgl = rc::rd32(c.mem, surface + 4);
-	return jgl ? civ3::call_virtual(c, jgl, slot) : 0;
+Surface field_surface(Picker p) { return p.field().form().surface(); }
+int32_t surface_width(rc::Cpu& c, Surface surface) {
+	const JglSurface jgl = drawing_surface(c, surface);
+	return jgl ? jgl.width(c) : 0;
 }
-constexpr uint32_t width_slot = 0xd8, height_slot = 0xdc;
-// A sprite's width and height.
-int32_t sprite_width(rc::Cpu& c, uint32_t sprite) { return static_cast<int32_t>(rc::rd32(c.mem, sprite + 0x18)); }
-int32_t sprite_height(rc::Cpu& c, uint32_t sprite) { return static_cast<int32_t>(rc::rd32(c.mem, sprite + 0x1c)); }
+int32_t surface_height(rc::Cpu& c, Surface surface) {
+	const JglSurface jgl = drawing_surface(c, surface);
+	return jgl ? jgl.height(c) : 0;
+}
 
-// The picker's colours are RGB555's: the originals ask jgl's IsRGB565 (slot
-// 0xb4) for each, even for one of both formats, which answers 0
-// (jgl/include/jgl/surface.h, SurfaceFormat).
-
-// The field's text style and font, where its flags have draws_background.
-// Its calls go `depth` below c.esp, under the caller's locals.
 void style_field(rc::Cpu& c, Picker p, uint32_t depth = 0) {
-	civ3::method_at(c, depth, civ3_surface_set_style0, field_surface(p), {0x8000001f, 0xffffffffu, 2, 2});
-	civ3::method_at(c, depth, civ3_surface_set_font, field_surface(p),
-	                {rc::rd32(c.mem, civ3::globals::popup_fonts + 0xc), 0, 0, 0});
+	direct_at<engine::surface_set_style0>(c, depth, field_surface(p), 0x8000001f, 0xffffffffu, 2, 2);
+	direct_at<engine::surface_set_font>(c, depth, field_surface(p),
+		DrawingFont(c, popup_fonts(c)[3]), DrawingFont(c, 0), DrawingFont(c, 0), DrawingFont(c, 0));
 }
 
-// The list of its choices' rows: its cursor put on the first row of `id`,
-// or past the last, as the list's inlined seek leaves it.
-void seek(rc::Cpu& c, NameList list, int32_t id) {
+// The cursor rests on the first row of the id, or past the last one.
+void seek(NameList list, int32_t id) {
 	if (!list.first()) return;
 	list.index() = 0;
 	list.cursor() = list.first().get();
 	for (int32_t k = 0; k < list.count(); ++k) {
-		if (static_cast<int32_t>(rc::rd32(c.mem, list.cursor() + 4)) == id) return;
+		const NameNode node = list.at_cursor();
+		if (node.id() == id) return;
 		list.index() += 1;
-		list.cursor() = rc::rd32(c.mem, list.cursor() + 0xc);
+		list.cursor() = node.next().get();
 	}
 }
 
-// A sprite array of three copied from `from`.
-void copy_sprites(rc::Cpu& c, uint32_t to, uint32_t from) {
-	for (uint32_t k = 0; k < 3; ++k) rc::wr32(c.mem, to + 4 * k, rc::rd32(c.mem, from + 4 * k));
-}
-
-// Where its sprites, its button's images and its field's own area are.
-constexpr uint32_t field_sprites_at = 0x3494, button_sprites_at = 0x34a0, button_images_at = 0x654, field_area_at = 0x578;
-static_assert(offsetof(civ3::PickerLayout, field_sprites) == field_sprites_at);
-static_assert(offsetof(civ3::PickerLayout, button_sprites) == button_sprites_at);
-static_assert(offsetof(civ3::ButtonLayout, images) == button_images_at);
-static_assert(offsetof(civ3::PickerFieldLayout, unknown_578) == field_area_at);
-
-// Its drop list's parts.
-uint32_t drop_form(rc::Cpu& c, Picker p) { return vbase(c, p.addr + Picker::drop_list_vbptr, 4); }
-uint32_t drop_part(rc::Cpu& c, Picker p) { return vbase(c, p.addr + Picker::drop_list_vbptr, 8); }
-
-// The popup's flags (Popup::flags, at 0x1f80 in it).
-constexpr uint32_t popup_flags = Picker::popup_at + 0x1f80;
-
-// Its popup's destructor (0x00622010), which the picker's inlines: the
-// popup base's vtables and destructor, its table, its choices' members, its
-// two name lists, its sprite at 0x13a8, its two buttons, its arena and its
-// form. The lists are destroyed by arena_list_destruct where `whole` is
-// false, as the picker's inlined copy does, else with it inlined.
 template <bool whole>
-uint32_t destruct_popup(rc::Cpu& c, uint32_t popup) {
-	namespace ui = civ3::ui;
-	rc::wr32(c.mem, popup + 0x2134, 0);
-	const Form form(c, popup);
-	form.window().vtable() = civ3::globals::popup_base_vtable;
-	form.surface().vtable() = civ3::globals::popup_part_base_vtable;
-	civ3::direct<ui::popup_reset>(c, civ3::Popup(c, popup));
-	civ3::call_method(c, civ3_table_destruct, popup + civ3::Popup::table_at);
-	const uint32_t choices = popup + civ3::Popup::choices_at;
-	civ3::call_method(c, civ3_popup_choices_destruct_members, choices + 0x20c);
-	civ3::call_method(c, civ3_list_part_destruct, choices + 0x784);
-	civ3::call_method(c, civ3_form_destruct, choices + 0x20c);
-	constexpr auto how = whole ? ui::Inline::whole : ui::Inline::once;
-	ui::destruct_popup_list<how>(c, 0, NameList(c, popup + civ3::Popup::texts_at));
-	ui::destruct_popup_list<how>(c, 0, NameList(c, popup + civ3::Popup::name_list_13e8_at));
-	rc::wr32(c.mem, popup + civ3::Popup::unknown_13a8_at, civ3::globals::sprite_vtable);
-	civ3::call_method(c, civ3_sprite_release, popup + civ3::Popup::unknown_13a8_at);
-	const civ3::Popup pp(c, popup);
-	ui::destruct_popup_button<ui::Inline::once>(c, 0, pp.cancel_button());
-	ui::destruct_popup_button<ui::Inline::once>(c, 0, pp.ok_button());
-	civ3::call_method(c, civ3_arena_destruct, popup + civ3::Popup::unknown_5a4_at);
-	return civ3::call_method(c, civ3_form_destruct, popup);
+uint32_t destruct_picker_popup(rc::Cpu& c, PickerPopup self) {
+	using namespace civ3::ui;
+	self.picker() = 0;
+	const Popup popup = self.popup();
+	const Form form = popup.form();
+	set_vtable(form.window(), CIV3_VTABLE(popup_base_vtable));
+	set_vtable(form.surface(), CIV3_VTABLE(popup_part_base_vtable));
+	direct<popup_reset>(c, popup);
+	direct<table_destruct>(c, popup.table());
+	// Destroy the concrete bases constructed with the embedded choices.
+	const PopupChoicesStorage choices = popup.choices_storage();
+	const Form choices_form = choices.form();
+	direct<popup_choices_destruct_members>(c, choices_form);
+	direct<list_part_destruct>(c, choices.part());
+	direct<engine::form_destruct>(c, choices_form);
+	constexpr auto how = whole ? Inline::whole : Inline::once;
+	destruct_popup_list<how>(c, 0, popup.texts());
+	destruct_popup_list<how>(c, 0, popup.name_list_13e8());
+	const Sprite sprite = popup.picture_sprite();
+	sprite.vtable() = CIV3_VTABLE(sprite_vtable);
+	direct<engine::sprite_release>(c, sprite);
+	destruct_popup_button<Inline::once>(c, 0, popup.cancel_button());
+	destruct_popup_button<Inline::once>(c, 0, popup.ok_button());
+	direct<engine::arena_destruct>(c, popup.choices_arena());
+	return direct<engine::form_destruct>(c, form);
 }
 
 } // namespace
@@ -412,214 +366,211 @@ uint32_t destruct_popup(rc::Cpu& c, uint32_t popup) {
 // sprites, then its current choice's name in the field (at (4, 4) where
 // centred, else in the field's area less the button's width), and the field
 // blitted.
-CIV3_THISCALL(picker_draw, 0) {
-	const Picker p(c, c.ecx);
-	const uint32_t text = civ3::call_method(c, civ3_picker_selected_text, p.addr);
-	p.chosen() = static_cast<int32_t>(civ3::call_method(c, civ3_picker_chosen_id, p.addr));
-	civ3::call_method(c, civ3_picker_draw_field, p.addr);
+uint32_t civ3::ui::picker_draw(rc::Cpu& c, const civ3::Picker p) {
+	const gaddr<const char> text = direct<picker_selected_text>(c, p);
+	p.chosen() = direct<picker_chosen_id>(c, p);
+	civ3::direct<civ3::ui::picker_draw_field>(c, civ3::Picker(c, p.addr));
 	if (p.flags() & Picker::draws_background) style_field(c, p);
 	const civ3::Window field = p.field().form().window();
 	const int32_t left = field.area_left(), top = field.area_top();
 	const int32_t right = field.area_right(), bottom = field.area_bottom();
 	// The button's jgl surface's rectangle (its slot 0xd4); without a
 	// surface the original reads address 0.
-	const uint32_t jgl = p.button().control().form().surface().jgl_surface();
-	const uint32_t rect = jgl ? civ3::call_virtual(c, jgl, 0xd4) : 0;
-	const int32_t end = right + static_cast<int32_t>(rc::rd32(c.mem, rect) - rc::rd32(c.mem, rect + 8));
-	if (text) {
-		const uint32_t length = static_cast<uint32_t>(std::strlen(civ3::ptr<const char>(c, text)));
+	const JglSurface jgl = drawing_surface(c, p.button().control().form().surface());
+	const Clip rect = jgl ? jgl.bounds(c) : Clip(c, 0);
+	const int32_t end = right + rect.left() - rect.right();
+	if (text.addr) {
+		const int32_t length = static_cast<int32_t>(Bytes(c, text).str().size());
 		if (p.flags() & Picker::centred)
-			civ3::call_method(c, civ3_surface_draw_text, field_surface(p), {text, 4, 4, length});
+			direct<engine::surface_draw_text>(c, field_surface(p), text, 4, 4, length);
 		else
-			civ3::call_method(c, civ3_surface_draw_text_in, field_surface(p),
-			                  {text, 0, 0, static_cast<uint32_t>(end - left), static_cast<uint32_t>(bottom - top), length});
+			direct<engine::surface_draw_text_in>(c, field_surface(p), text, 0, 0,
+			                                    static_cast<uint32_t>(end - left), static_cast<uint32_t>(bottom - top), length);
 	}
-	return civ3::call_method(c, civ3_window_blit, p.field().addr);
+	direct<engine::window_blit>(c, p.field().form());
+	return previous_result(c);
 }
+CIV3_ADAPTER(picker_draw, civ3::ui::picker_draw);
 
 // Its reset (0x00621010): drawn, its field opened, and its button where it
 // is enabled. No caller reads what it leaves in eax.
-CIV3_THISCALL(picker_reset, 0) {
-	const Picker p(c, c.ecx);
-	civ3::call_method(c, civ3_picker_draw, p.addr);
-	civ3::call_virtual(c, p.field().addr, Window::open_slot, {0});
-	if (p.enabled()) civ3::call_virtual(c, p.button().addr, Window::open_slot, {0});
-	return c.eax;
+void civ3::ui::picker_reset(rc::Cpu& c, const civ3::Picker p) {
+	civ3::direct<civ3::ui::picker_draw>(c, civ3::Picker(c, p.addr));
+	::civ3::Window(c, p.field().addr).open(c, 0);
+	if (p.enabled()) ::civ3::Window(c, p.button().addr).open(c, 0);
+	return;
 }
+CIV3_ADAPTER(picker_reset, civ3::ui::picker_reset);
 
 // Its field's sprites drawn (0x006217f0): the defaults where it has none,
 // the left end at 0, the middle tiled where the field is wider than the
 // two ends, and the right end at the field's right.
-CIV3_THISCALL(picker_draw_field, 0) {
-	const Picker p(c, c.ecx);
-	const uint32_t sprites = p.addr + field_sprites_at;
-	if (!p.field_sprites()[0]) copy_sprites(c, sprites, civ3::globals::picker_field_defaults);
-	const uint32_t surface = field_surface(p);
-	civ3::call_method(c, civ3_sprite_draw, p.field_sprites()[0], {surface, 0, 0, 0});
-	const int32_t ends = sprite_width(c, p.field_sprites()[2]) + sprite_width(c, p.field_sprites()[0]);
-	if (static_cast<int32_t>(jgl_size(c, surface, width_slot)) > ends) {
-		const uint32_t middle = p.field_sprites()[1];
-		const int32_t h = sprite_height(c, middle);
-		const uint32_t w = jgl_size(c, surface, width_slot);
-		civ3::call_method(c, civ3_surface_tile_sprite, surface, {middle, 0, 0, 2, 0, w - 4, static_cast<uint32_t>(h)});
+uint32_t civ3::ui::picker_draw_field(rc::Cpu& c, const civ3::Picker p) {
+	if (!p.field_sprites()[0]) copy_sprites(p.field_sprites(), picker_field_defaults(c));
+	const Surface surface = field_surface(p);
+	const Palette palette(c, 0);
+	direct<engine::sprite_draw>(c, Sprite(c, p.field_sprites()[0]), surface, 0, 0, palette);
+	const int32_t ends = Sprite(c, p.field_sprites()[2]).width() + Sprite(c, p.field_sprites()[0]).width();
+	if (surface_width(c, surface) > ends) {
+		const Sprite middle(c, p.field_sprites()[1]);
+		const int32_t height = middle.height();
+		const int32_t width = surface_width(c, surface);
+		direct<engine::surface_tile_sprite>(c, surface.addr, middle.addr, 0, 0, 2, 0,
+		                                    static_cast<uint32_t>(width - 4), static_cast<uint32_t>(height));
 	}
-	const uint32_t w = jgl_size(c, surface, width_slot);
-	const uint32_t right = p.field_sprites()[2];
-	return civ3::call_method(c, civ3_sprite_draw, right, {surface, w - sprite_width(c, right), 0, 0});
+	const int32_t width = surface_width(c, surface);
+	const Sprite right(c, p.field_sprites()[2]);
+	return direct<engine::sprite_draw>(c, right, surface, static_cast<uint32_t>(width - right.width()), 0, palette);
 }
+CIV3_ADAPTER(picker_draw_field, civ3::ui::picker_draw_field);
 
 // Its field's sprites set (0x00621790) from `sprites`: the field resized
 // (slot 0xc) to its width by the left end's height, then drawn.
-CIV3_THISCALL(picker_set_field_sprites, 1) {
-	const Picker p(c, c.ecx);
-	copy_sprites(c, p.addr + field_sprites_at, A(0));
-	const int32_t h = sprite_height(c, p.field_sprites()[0]);
-	const uint32_t w = jgl_size(c, field_surface(p), width_slot);
-	civ3::call_virtual(c, p.field().addr, 0xc, {w, static_cast<uint32_t>(h), 0, 0});
-	return civ3::call_method(c, civ3_picker_draw_field, p.addr);
+uint32_t civ3::ui::picker_set_field_sprites(rc::Cpu& c, Picker p, gaddr<const uint32_t> sprites) {
+	copy_sprites(p.field_sprites(), SpritePointers(p.mem, sprites.addr));
+	const int32_t height = Sprite(c, p.field_sprites()[0]).height();
+	const int32_t width = surface_width(c, field_surface(p));
+	p.field().form().window().resize(c, width, height, 0, 0);
+	return direct<picker_draw_field>(c, p);
 }
+CIV3_ADAPTER(picker_set_field_sprites, civ3::ui::picker_set_field_sprites);
 
 // Its button's sprites set (0x006218e0) from `sprites`: the button's
 // images, the button moved to the field's right end, centred on its
 // height, and drawn (slot 0x124) where the picker is enabled.
-CIV3_THISCALL(picker_set_button_sprites, 1) {
-	const Picker p(c, c.ecx);
-	copy_sprites(c, p.addr + button_sprites_at, A(0));
+uint32_t civ3::ui::picker_set_button_sprites(rc::Cpu& c, Picker p, gaddr<const uint32_t> sprites) {
+	copy_sprites(p.button_sprites(), SpritePointers(p.mem, sprites.addr));
 	const Button button = p.button();
-	for (uint32_t k = 0; k < 3; ++k) button.images()[k] = p.button_sprites()[k];
-	const int32_t h = static_cast<int32_t>(jgl_size(c, field_surface(p), height_slot));
-	const uint32_t first = p.button_sprites()[0];
-	const int32_t bh = sprite_height(c, first);
-	const int32_t w = static_cast<int32_t>(jgl_size(c, field_surface(p), width_slot));
-	const uint32_t result = civ3::call_method(c, civ3_window_move, button.addr,
-	                                          {static_cast<uint32_t>(w - sprite_width(c, first) - 4),
-	                                           static_cast<uint32_t>((h - bh) / 2)});
+	copy_sprites(button.images(), p.button_sprites());
+	const int32_t height = surface_height(c, field_surface(p));
+	const Sprite first(c, p.button_sprites()[0]);
+	const int32_t button_height = first.height();
+	const int32_t width = surface_width(c, field_surface(p));
+	const Window window = button.control().form().window();
+	const uint32_t result = direct<engine::window_move>(c, window, static_cast<uint32_t>(width - first.width() - 4),
+	                                                    static_cast<uint32_t>((height - button_height) / 2));
 	if (!p.enabled()) return result;
-	return civ3::call_virtual(c, button.addr, 0x124);
+	window.refresh(c);
+	return previous_result(c);
 }
+CIV3_ADAPTER(picker_set_button_sprites, civ3::ui::picker_set_button_sprites);
 
 // Its choices placed (0x00621170, `width` and `height` the button's and the
 // drop list's height its creation gave): its popup under the field, on the
 // screen, its right edge at the field's, or its drop list's form there, its
 // list part's size, colours, border and font, and the picker drawn. 0.
-CIV3_THISCALL(picker_place, 2) {
-	const Picker p(c, c.ecx);
-	const uint32_t width = A(0), height = A(1);
-	const civ3::Window field = p.field().form().window();
-	// The point the original passes on by address, its left at -4 and its
-	// bottom at -8: the field's, made the screen's for the popup.
-	const uint32_t at = c.esp - 8;
-	rc::wr32(c.mem, at + 4, static_cast<uint32_t>(field.area_left()));
-	rc::wr32(c.mem, at, static_cast<uint32_t>(field.area_bottom()));
+uint32_t civ3::ui::picker_place(rc::Cpu& c, Picker p, uint32_t width, uint32_t height) {
+	const Window field = p.field().form().window();
+	// The caller passes the point at -4 and -8 through window_to_screen.
+	const Frame frame(c);
+	const Local<int32_t> left = frame.local<int32_t>(4), bottom = frame.local<int32_t>(8);
+	left.set(field.area_left());
+	bottom.set(field.area_bottom());
 	if (p.flags() & Picker::with_popup) {
-		civ3::method_at(c, 8, civ3_window_to_screen, p.window(), {at + 4, at});
-		const uint32_t left = rc::rd32(c.mem, at + 4), bottom = rc::rd32(c.mem, at);
+		direct_at<engine::window_to_screen>(c, 8, Window(c, p.window()), left.ptr(), bottom.ptr());
+		const int32_t x = left.get(), y = bottom.get();
 		if (p.flags() & Picker::with_popup) {
-			const uint32_t right = left + jgl_size(c, field_surface(p), width_slot);
-			const uint32_t part = vbase(c, p.addr + Picker::popup_choices_vbptr, 8);
-			const uint32_t own = rc::rd32(c.mem, part + 0x60);
-			const uint32_t w = own ? own : rc::rd32(c.mem, part + 0x30);
-			civ3::call_method(c, civ3_popup_set_position, p.addr + Picker::popup_at, {right - w, bottom});
-			civ3::call_method(c, civ3_picker_draw, p.addr);
+			const int32_t right = x + surface_width(c, field_surface(p));
+			const Popup popup = p.popup().popup();
+			const ListBoxBase part = popup.choices_part();
+			const int32_t own = part.window_width();
+			const int32_t width = own ? own : part.width().get();
+			direct<popup_set_position>(c, popup, right - width, y);
+			direct<picker_draw>(c, p);
 			return 0;
 		}
 	}
-	const uint32_t left = rc::rd32(c.mem, at + 4), bottom = rc::rd32(c.mem, at);
-	const uint32_t form = drop_form(c, p);
-	const uint32_t below = static_cast<uint32_t>(p.unknown_18());
-	civ3::call_method(c, civ3_window_move, form, {left, bottom + below});
-	civ3::call_virtual(c, form, 0xc, {width, height - below, 0, 0});
-	const uint32_t part = drop_part(c, p);
-	rc::wr32(c.mem, part + 0x30, civ3::call_method(c, civ3_picker_field_width, p.addr));
-	const Form f(c, form);
-	rc::wr32(c.mem, part + 0x34, static_cast<uint32_t>(f.window().area_bottom() - f.window().area_top()));
-	rc::wr32(c.mem, part + 0x24, rc::rd32(c.mem, part + 0x24) | 3);
-	rc::wr32(c.mem, part + 0x48, 0);
-	const uint32_t drop = p.addr + Picker::drop_list_at;
-	rc::wr32(c.mem, drop + 0x40, 0);
-	rc::wr32(c.mem, drop + 0x3c, 0x80006e31);
-	rc::wr32(c.mem, drop + 0x38, 0x80006e31);
-	rc::wr32(c.mem, drop + 0x18, 0x8000011f);
-	civ3::call_method(c, civ3_window_set_border, form, {0});
-	rc::wr32(c.mem, form + 0x168, 0);
-	rc::wr32(c.mem, form + 0x16c, 0x80000200);
-	rc::wr32(c.mem, drop + 0x1c, 0x80007fd1);
-	rc::wr32(c.mem, form + 0x190, 0x80000200);
-	rc::wr32(c.mem, form + 0x18c, 0x80000200);
-	civ3::call_virtual(c, part, 4,
-	                 {p.window(), static_cast<uint32_t>(p.unknown_08()[0]),
-	                  static_cast<uint32_t>(field.area_bottom()), 0});
-	if (const uint32_t font = static_cast<uint32_t>(p.unknown_34b4()[0])) civ3::call_method(c, civ3_window_set_font, part, {font, 0, 0});
-	civ3::direct<civ3::ui::list_box_refresh>(c, civ3::ListBox(c, drop));
-	civ3::call_method(c, civ3_picker_draw, p.addr);
+	const ListBox drop = p.drop().box();
+	const Window window = drop.window().window();
+	const int32_t below = p.drop_offset();
+	direct<engine::window_move>(c, window, static_cast<uint32_t>(left.get()), static_cast<uint32_t>(bottom.get() + below));
+	window.resize(c, static_cast<int32_t>(width), static_cast<int32_t>(height - below), 0, 0);
+	const ListBoxBase part = drop.base();
+	part.width() = direct<picker_field_width>(c, p);
+	part.height() = window.area_bottom() - window.area_top();
+	part.flags() |= 3;
+	part.gap() = 0;
+	drop.unknown_40() = 0;
+	drop.unknown_3c() = static_cast<int32_t>(0x80006e31u);
+	drop.unknown_38() = static_cast<int32_t>(0x80006e31u);
+	drop.unknown_18() = static_cast<int32_t>(0x8000011fu);
+	direct<engine::window_set_border>(c, window, 0);
+	window.background_sprite() = 0;
+	window.background_color() = 0x80000200;
+	drop.row_color() = 0x80007fd1;
+	window.frame_dark() = 0x80000200;
+	window.frame_light() = 0x80000200;
+	part.attach_to_window(c, p.window(), p.origin_x(), field.area_bottom(), 0);
+	if (const DrawingFont font(c, p.list_font().get()); font)
+		direct<window_set_font>(c, part, font, 0, 0);
+	direct<list_box_refresh>(c, drop);
+	direct<picker_draw>(c, p);
 	return 0;
 }
+CIV3_ADAPTER(picker_place, civ3::ui::picker_place);
 
 // Its open (slot 0 of its vtable, 0x00621550): with its popup, its choice
 // selected, its choices placed and the popup shown with the button its
 // focus; else its drop list's form given its parent's focus (slot 0x130)
 // and opened. Its flags get `open`; the drop list's path leaves them in al.
-CIV3_THISCALL(picker_open, 0) {
-	const Picker p(c, c.ecx);
+uint32_t civ3::ui::picker_open(rc::Cpu& c, const civ3::Picker p) {
 	if (p.flags() & Picker::with_popup) {
-		civ3::call_method(c, civ3_picker_select, p.addr, {static_cast<uint32_t>(p.chosen())});
-		civ3::call_method(c, civ3_picker_place, p.addr,
-		                  {static_cast<uint32_t>(p.unknown_08()[2]), static_cast<uint32_t>(p.unknown_14())});
-		rc::wr32(c.mem, p.addr + popup_flags, rc::rd32(c.mem, p.addr + popup_flags) | 0x2210000);
-		rc::wr32(c.mem, civ3::globals::ui_defaults + civ3::ui::window_state::modal_other, p.button().addr);
+		direct<picker_select>(c, p, p.chosen());
+		direct<picker_place>(c, p, static_cast<uint32_t>(p.button_width()), static_cast<uint32_t>(p.list_height()));
+		const Popup popup = p.popup().popup();
+		popup.flags() |= 0x2210000;
+		picker_modal_defaults(c).other().set(p.button().addr);
 		p.flags() |= Picker::open;
-		return static_cast<uint32_t>(civ3::direct<civ3::ui::popup_show>(c, civ3::Popup(c, p.addr + Picker::popup_at), 0, 0));
+		return static_cast<uint32_t>(direct<popup_show>(c, popup, 0, 0));
 	}
-	const uint32_t form = drop_form(c, p);
-	civ3::call_virtual(c, rc::rd32(c.mem, form + 0x130), 0x130, {form});
-	const uint32_t result = civ3::call_virtual(c, form, Window::open_slot, {0});
+	const Window window = p.drop().box().window().window();
+	Window(c, window.parent()).focus(c, gaddr<Window>(window.addr));
+	const uint32_t result = window.open(c, 0);
 	const uint8_t flags = p.flags() | Picker::open;
 	p.flags() = flags;
 	return (result & ~0xffu) | flags;
 }
+CIV3_ADAPTER(picker_open, civ3::ui::picker_open);
 
 // The open of the pickers that put it first in their vtables (0x0047d760):
 // the replay screen's (replay_picker_vtable), picker_vtable's of the city's
 // production done and the research's choice, and that at 0x00666e50: the
 // click's sound, then the picker's own open.
-CIV3_THISCALL(picker_open_with_sound, 0) {
-	const uint32_t self = c.ecx;
-	civ3::call(c, civ3_play_sound_effect, {0x27});
-	return civ3::call_method(c, civ3_picker_open, self);
+uint32_t civ3::ui::picker_open_with_sound(rc::Cpu& c, const uint32_t self) {
+	direct<game::play_sound_effect>(c, 0x27);
+	return civ3::direct<civ3::ui::picker_open>(c, civ3::Picker(c, self));
 }
+CIV3_ADAPTER(picker_open_with_sound, civ3::ui::picker_open_with_sound);
 
 // The choice of `id` (0x00621610), -1 none: the cursor of its list put on
 // it where its field is shown, and the picker drawn.
-CIV3_THISCALL(picker_select, 1) {
-	const Picker p(c, c.ecx);
-	const int32_t id = static_cast<int32_t>(A(0));
-	if (id == -1) return c.eax;
+uint32_t civ3::ui::picker_select(rc::Cpu& c, const civ3::Picker p, const int32_t id) {
+	if (id == -1) return previous_result(c);
 	p.chosen() = id;
-	const uint32_t shown = civ3::call_method(c, civ3_window_shown, p.field().addr);
+	const uint32_t shown = direct<engine::window_shown>(c, p.field().form().window());
 	if (!shown) return shown;
-	seek(c, rows(c, p), id);
-	return civ3::call_method(c, civ3_picker_draw, p.addr);
+	seek(rows(p), id);
+	return civ3::direct<civ3::ui::picker_draw>(c, civ3::Picker(c, p.addr));
 }
+CIV3_ADAPTER(picker_select, civ3::ui::picker_select);
 
 // A choice added (0x00621c50): to its popup's choices, which are first
 // emptied where its popup has no choices yet (flag 2); or to its drop list,
 // emptied first and given no allocation where it has no rows.
-CIV3_THISCALL(picker_add, 2) {
-	const Picker p(c, c.ecx);
+int32_t civ3::ui::picker_add(rc::Cpu& c, Picker p, gaddr<const char> text, int32_t id) {
 	if (p.flags() & Picker::with_popup) {
-		if (!(rc::rd32(c.mem, p.addr + popup_flags) & 2))
-			civ3::direct<civ3::ui::popup_clear_choices>(c, civ3::Popup(c, p.addr + Picker::popup_at), 2, 0);
-		return static_cast<uint32_t>(civ3::direct<civ3::ui::popup_add_choice>(
-			c, civ3::gaddr<void>(p.addr + Picker::popup_at + civ3::Popup::choices_at), A(0),
-			static_cast<int32_t>(A(1))));
+		const Popup popup = p.popup().popup();
+		if (!(popup.flags() & 2)) direct<popup_clear_choices>(c, popup, 2, 0);
+		return direct<popup_add_choice>(c, popup.choices(), text, id);
 	}
-	const civ3::ListBox drop(c, p.addr + Picker::drop_list_at);
-	if (!rc::rd32(c.mem, drop_part(c, p) + 0xd0)) {
-		civ3::direct<civ3::ui::list_box_clear>(c, drop);
-		civ3::direct<civ3::ui::list_part_set_allocation>(c, civ3::ListBoxBase(c, drop_part(c, p)), 0);
+	const ListBox drop = p.drop().box();
+	if (!drop.base().rows().count()) {
+		direct<list_box_clear>(c, drop);
+		direct<list_part_set_allocation>(c, drop.base(), 0);
 	}
-	return static_cast<uint32_t>(civ3::direct<civ3::ui::list_box_add>(c, drop, A(0), static_cast<int32_t>(A(1)), 0));
+	return direct<list_box_add>(c, drop, text, id, 0);
 }
+CIV3_ADAPTER(picker_add, civ3::ui::picker_add);
 
 // Its creation (0x00620c80): at (x, y), `width` wide and as high as its
 // field's left sprite, in `parent`, with its flags (1 draws_background, 2
@@ -628,133 +579,126 @@ CIV3_THISCALL(picker_add, 2) {
 // button made at the field's right end and closed, its choices placed, and
 // its drop list's colours and border. 7 where it has no field sprite at
 // all, the field's window's error, or the place's result.
-CIV3_THISCALL(picker_create, 6) {
-	const Picker p(c, c.ecx);
-	const int32_t x = static_cast<int32_t>(A(0)), y = static_cast<int32_t>(A(1)), width = static_cast<int32_t>(A(2));
-	const uint32_t height = A(3), parent = A(4);
-	const uint8_t how = static_cast<uint8_t>(A(5));
+uint32_t civ3::ui::picker_create(rc::Cpu& c, Picker p, int32_t x, int32_t y, int32_t width,
+                                 uint32_t height, Window parent, uint32_t how) {
 	uint8_t flags = p.flags();
 	flags = (how & 1) ? flags | Picker::draws_background : flags & ~Picker::draws_background;
 	flags = (how & 2) ? flags | Picker::with_popup : flags & ~Picker::with_popup;
 	if (how & 4) flags |= Picker::centred;
 	p.flags() = flags;
-	const uint32_t defaults = rc::rd32(c.mem, civ3::globals::picker_field_defaults);
-	const uint32_t first = defaults ? defaults : p.field_sprites()[0];
+	const SpritePointers defaults = picker_field_defaults(c);
+	const uint32_t default_sprite = defaults[0];
+	const Sprite first(c, default_sprite ? default_sprite : p.field_sprites()[0].get());
 	if (!first) return 7;
-	// The field's rectangle, which the original passes on by address, 0x20
-	// below its entry esp.
-	const uint32_t rect = c.esp - 0x20;
-	const int32_t right = x + width, bottom = y + sprite_height(c, first);
-	rc::wr32(c.mem, rect, static_cast<uint32_t>(x));
-	rc::wr32(c.mem, rect + 4, static_cast<uint32_t>(y));
-	rc::wr32(c.mem, rect + 8, static_cast<uint32_t>(right));
-	rc::wr32(c.mem, rect + 12, static_cast<uint32_t>(bottom));
-	if (const uint32_t error = civ3::method_at(c, 0x20, civ3_window_set_rect, p.field().addr, {rect, 0, 0xa0, parent, 0, 0}))
+	// window_set_rect may update the rectangle before this code reads it again.
+	constexpr uint32_t depth = 0x20;
+	const UiRect rect = Frame(c).local<UiRect>(depth);
+	rect.left() = x;
+	rect.top() = y;
+	rect.right() = x + width;
+	rect.bottom() = y + first.height();
+	if (const uint32_t error = direct_at<engine::window_set_rect>(c, depth, p.field().form(), rect, gaddr<const char>(0),
+	                                                              0xa0, parent, Window(c, 0), engine::WindowFrameMetrics(c, 0)))
 		return error;
-	// The calls below keep the rectangle, which it reads again.
-	if (p.flags() & Picker::draws_background) style_field(c, p, 0x20);
-	if (rc::rd32(c.mem, civ3::globals::picker_field_defaults))
-		civ3::method_at(c, 0x20, civ3_picker_set_field_sprites, p.addr, {civ3::globals::picker_field_defaults});
+	if (p.flags() & Picker::draws_background) style_field(c, p, depth);
+	if (defaults[0]) direct_at<picker_set_field_sprites>(c, depth, p, gaddr<const uint32_t>(defaults.addr));
+
 	const Button button = p.button();
-	// The button's size: its first sprite's, the picker's own or the
-	// defaults'.
-	int32_t bw = 0x19, bh = 0x19;
-	uint32_t from = 0;
-	if (p.button_sprites()[0]) from = p.addr + button_sprites_at;
-	else if (rc::rd32(c.mem, civ3::globals::picker_button_defaults)) from = civ3::globals::picker_button_defaults;
-	if (from) {
-		const uint32_t sprite = rc::rd32(c.mem, from);
-		bh = sprite_height(c, sprite);
-		bw = static_cast<int32_t>(rc::rd32(c.mem, sprite + 0x10));
-		copy_sprites(c, button.addr + button_images_at, from);
+	const SpritePointers button_defaults = picker_button_defaults(c);
+	const SpritePointers from = p.button_sprites()[0] ? p.button_sprites() : button_defaults;
+	int32_t button_width = 25, button_height = 25;
+	if (const Sprite sprite(c, from[0]); sprite) {
+		button_height = sprite.height();
+		button_width = sprite.trimmed_width();
+		copy_sprites(button.images(), from);
 	}
 	if (p.flags() & Picker::draws_background) {
-		// The field's own area, from 0, less the button: the rectangle as
-		// the window's setter left it, moved to 0.
-		const auto at = [&](uint32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, rect + 4 * k)); };
-		const int32_t area[4] = {0, 0, at(2) - bw - at(0), at(3) - at(1)};
-		for (uint32_t k = 0; k < 4; ++k) {
-			rc::wr32(c.mem, rect + 4 * k, static_cast<uint32_t>(area[k]));
-			p.field().unknown_578()[k] = area[k];
-		}
+		const int32_t right = rect.right() - button_width - rect.left();
+		const int32_t bottom = rect.bottom() - rect.top();
+		const UiRect area = p.field().text_area();
+		rect.left() = 0;
+		area.left() = 0;
+		rect.top() = 0;
+		area.top() = 0;
+		rect.right() = right;
+		area.right() = right;
+		rect.bottom() = bottom;
+		area.bottom() = bottom;
 	}
-	const int32_t bx = static_cast<int32_t>(jgl_size(c, field_surface(p), width_slot)) - bw + 5;
-	const int32_t by = (static_cast<int32_t>(jgl_size(c, field_surface(p), height_slot)) - bh) / 2;
-	civ3::direct<civ3::ui::button_create>(c, button, civ3::gaddr<const char>(0), 1, bx, by, bw + 5, bh,
-	                                      civ3::gaddr<void>(p.field().addr), 0);
+	const int32_t bx = surface_width(c, field_surface(p)) - button_width + 5;
+	const int32_t by = (surface_height(c, field_surface(p)) - button_height) / 2;
+	direct<button_create>(c, button, gaddr<const char>(0), 1, bx, by, button_width + 5, button_height,
+	                      gaddr<void>(p.field().addr), 0);
 	if (p.button_sprites()[0]) {
-		civ3::call_method(c, civ3_picker_set_button_sprites, p.addr, {p.addr + button_sprites_at});
-	} else if (rc::rd32(c.mem, civ3::globals::picker_button_defaults)) {
-		copy_sprites(c, button.addr + button_images_at, civ3::globals::picker_button_defaults);
-		civ3::call_method(c, civ3_picker_set_button_sprites, p.addr, {civ3::globals::picker_button_defaults});
+		direct<picker_set_button_sprites>(c, p, gaddr<const uint32_t>(p.button_sprites().addr));
+	} else if (button_defaults[0]) {
+		copy_sprites(button.images(), button_defaults);
+		direct<picker_set_button_sprites>(c, p, gaddr<const uint32_t>(button_defaults.addr));
 	}
-	civ3::call_virtual(c, button.addr, Window::close_slot);
-	p.unknown_08()[0] = x;
-	p.unknown_08()[1] = y;
-	p.unknown_18() = bh;
-	p.unknown_08()[2] = bw;
-	p.unknown_14() = static_cast<int32_t>(height);
-	p.window() = parent;
-	const uint32_t result = civ3::call_method(c, civ3_picker_place, p.addr, {static_cast<uint32_t>(bw), height});
-	if (p.flags() & Picker::with_popup) {
-		const uint32_t at = p.addr + Picker::popup_at + civ3::Popup::choices_at + 8;
-		rc::wr8(c.mem, at, rc::rd8(c.mem, at) | 1);
-	}
-	const uint32_t drop = p.addr + Picker::drop_list_at;
-	rc::wr32(c.mem, drop + 0x40, 1);
-	rc::wr32(c.mem, drop + 0x3c, 0x800056b2);
-	rc::wr32(c.mem, drop + 0x38, 0x800056b2);
-	rc::wr32(c.mem, drop + 0x18, 0x800000c5);
-	const uint32_t form = drop_form(c, p);
-	civ3::call_method(c, civ3_window_set_border, form, {1});
-	rc::wr32(c.mem, form + 0x168, 0);
-	rc::wr32(c.mem, drop + 0x1c, 0x80007eed);
-	rc::wr8(c.mem, drop + 8, rc::rd8(c.mem, drop + 8) | 1);
+	button.control().form().window().close(c);
+	p.origin_x() = x;
+	p.origin_y() = y;
+	p.drop_offset() = button_height;
+	p.button_width() = button_width;
+	p.list_height() = static_cast<int32_t>(height);
+	p.window() = parent.addr;
+	const uint32_t result = direct<picker_place>(c, p, static_cast<uint32_t>(button_width), height);
+	if (p.flags() & Picker::with_popup) ListBox(c, p.popup().popup().choices().addr).look() |= 1;
+	const ListBox drop = p.drop().box();
+	drop.unknown_40() = 1;
+	drop.unknown_3c() = static_cast<int32_t>(0x800056b2u);
+	drop.unknown_38() = static_cast<int32_t>(0x800056b2u);
+	drop.unknown_18() = static_cast<int32_t>(0x800000c5u);
+	const Window window = drop.window().window();
+	direct<engine::window_set_border>(c, window, 1);
+	window.background_sprite() = 0;
+	drop.row_color() = 0x80007eed;
+	drop.look() |= 1;
 	return result;
 }
+CIV3_ADAPTER(picker_create, civ3::ui::picker_create);
 
 // Its field's slot 0xd4 (0x00621db0), its button's press: the button's
 // state at 0x614 cleared and drawn (slot 0x124), then its choices closed
 // where they are open, else opened (the picker's slot 0). 0 without a
 // picker.
-CIV3_THISCALL(picker_field_toggle, 1) {
-	const PickerField f(c, c.ecx);
+uint32_t civ3::ui::picker_field_toggle(rc::Cpu& c, const civ3::PickerField f, uint32_t) {
 	const uint32_t owner = f.picker();
 	if (!owner) return 0;
 	const Picker p(c, owner);
-	rc::wr32(c.mem, p.button().addr + 0x614, 0);
-	civ3::call_virtual(c, p.button().addr, 0x124);
-	if (p.flags() & Picker::open) return civ3::call_method(c, civ3_picker_close, p.addr);
-	return civ3::call_virtual(c, p.addr, 0);
+	p.button().control().pressed() = 0;
+	p.button().control().form().window().refresh(c);
+	if (p.flags() & Picker::open) return civ3::direct<civ3::ui::picker_close>(c, civ3::Picker(c, p.addr));
+	return p.open_choices(c);
 }
+CIV3_ADAPTER(picker_field_toggle, civ3::ui::picker_field_toggle);
 
 // Its field's press (slot 0x74, 0x00621e00) at (x, y): where the picker
 // draws its background, its slot 4 with its choice where the point is in
 // the field's own area (0 otherwise); else the field's slot 0xd4 with 1.
 // 0 without a picker.
-CIV3_THISCALL(picker_field_press, 2) {
-	const PickerField f(c, c.ecx);
-	const uint32_t owner = f.picker();
-	if (!owner) return 0;
-	const Picker p(c, owner);
-	if (!(p.flags() & Picker::draws_background)) return civ3::call_virtual(c, f.addr, 0xd4, {1});
-	const uint32_t area = f.addr + field_area_at;
-	if (!platform::rect::contains(c, area, A(0), A(1))) return 0;
-	return civ3::call_virtual(c, p.addr, 4, {static_cast<uint32_t>(p.chosen())});
+uint32_t civ3::ui::picker_field_press(rc::Cpu& c, PickerField f, int32_t x, int32_t y) {
+	const Picker p(c, f.picker());
+	if (!p) return 0;
+	if (!(p.flags() & Picker::draws_background)) return f.toggle(c, 1);
+	const UiRect area = f.text_area();
+	if (!platform_at<platform::rect::contains>(c, 0, area.addr, x, y)) return 0;
+	return p.show_choice_help(c, p.chosen());
 }
+CIV3_ADAPTER(picker_field_press, civ3::ui::picker_field_press);
 
 // Its field's pointer's move (slot 0x68, 0x00621e60): where the picker
 // draws its background, the arrow cursor (0x7f89) set unless it already
 // has it with nothing else held (+0x208, +0x214). The original leaves the
 // picker in eax where it does not, and 0 where the cursor is kept.
-CIV3_THISCALL(picker_field_mouse_move, 3) {
-	const PickerField f(c, c.ecx);
+uint32_t civ3::ui::picker_field_mouse_move(rc::Cpu& c, const civ3::PickerField f, uint32_t, uint32_t, uint32_t) {
 	const uint32_t owner = f.picker();
 	if (!(Picker(c, owner).flags() & Picker::draws_background)) return owner;
-	if (!rc::rd32(c.mem, f.addr + 0x214) && !rc::rd32(c.mem, f.addr + 0x208) && rc::rd32(c.mem, f.addr + 0x218) == 0x7f89)
-		return 0;
-	return civ3::call_method(c, civ3_window_set_cursor, f.addr, {0x7f89});
+	const Window window = f.form().window();
+	if (!window.cursor_214() && !window.cursor_image() && window.system_cursor() == 0x7f89) return 0;
+	return direct<engine::window_set_cursor>(c, window, 0x7f89);
 }
+CIV3_ADAPTER(picker_field_mouse_move, civ3::ui::picker_field_mouse_move);
 
 namespace {
 
@@ -763,10 +707,10 @@ namespace {
 // picker unchecked for the close).
 uint32_t chosen(rc::Cpu& c, uint32_t owner) {
 	if (owner) {
-		civ3::call_method(c, civ3_picker_draw, owner);
-		civ3::call_virtual(c, owner, 8);
+		civ3::direct<civ3::ui::picker_draw>(c, civ3::Picker(c, owner));
+		Picker(c, owner).choice_changed(c);
 	}
-	return civ3::call_method(c, civ3_picker_close, owner);
+	return civ3::direct<civ3::ui::picker_close>(c, civ3::Picker(c, owner));
 }
 
 } // namespace
@@ -774,56 +718,70 @@ uint32_t chosen(rc::Cpu& c, uint32_t owner) {
 // The popup's (0x00621f40, `this` the popup) and the drop list's form's
 // (0x00621f10, `this` the form, its picker 8 below; its vtable's thunk
 // 0x006222b0 takes the vtordisp before the form off first).
-CIV3_THISCALL(picker_popup_chosen, 2) { return chosen(c, rc::rd32(c.mem, c.ecx + 0x2134)); }
-CIV3_THISCALL(drop_list_form_chosen, 2) { return chosen(c, rc::rd32(c.mem, c.ecx - 8)); }
-CIV3_THISCALL(drop_list_slot_74, 2) {
-	return chosen(c, rc::rd32(c.mem, c.ecx - rc::rd32(c.mem, c.ecx - 4) - 8));
+uint32_t civ3::ui::picker_popup_chosen(rc::Cpu& c, Popup popup, int32_t, int32_t) {
+	return chosen(c, PickerPopup(c, popup.addr).picker().get());
 }
+CIV3_ADAPTER(picker_popup_chosen, civ3::ui::picker_popup_chosen);
+uint32_t civ3::ui::drop_list_form_chosen(rc::Cpu& c, Form form, int32_t, int32_t) {
+	return chosen(c, PickerDropList::from_form(form).picker().get());
+}
+CIV3_ADAPTER(drop_list_form_chosen, civ3::ui::drop_list_form_chosen);
+uint32_t civ3::ui::drop_list_slot_74(rc::Cpu& c, Form form, int32_t x, int32_t y) {
+	return drop_list_form_chosen(c, form.adjusted_this(), x, y);
+}
+CIV3_ADAPTER(drop_list_slot_74, civ3::ui::drop_list_slot_74);
 
 // Its popup's destructor (0x00622010), and its deleting destructors
 // through the form's vtable (0x006221d0) and the surface's (0x006221f0,
 // `this` the surface part).
-CIV3_THISCALL(picker_popup_destruct, 0) { return destruct_popup<true>(c, c.ecx); }
-CIV3_THISCALL(picker_popup_delete, 1) {
-	const uint32_t popup = c.ecx;
-	civ3::call_method(c, civ3_picker_popup_destruct, popup);
-	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(popup));
+uint32_t civ3::ui::picker_popup_destruct(rc::Cpu& c, Popup popup) {
+	return destruct_picker_popup<true>(c, PickerPopup(c, popup.addr));
+}
+CIV3_ADAPTER(picker_popup_destruct, civ3::ui::picker_popup_destruct);
+uint32_t civ3::ui::picker_popup_delete(rc::Cpu& c, Popup self, uint32_t flags) {
+	const uint32_t popup = self.addr;
+	direct<picker_popup_destruct>(c, self);
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(popup));
 	return popup;
 }
-CIV3_THISCALL(picker_popup_surface_delete, 1) {
-	const uint32_t popup = c.ecx - Form::surface_at;
-	civ3::call_method(c, civ3_picker_popup_destruct, popup);
-	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(popup));
+CIV3_ADAPTER(picker_popup_delete, civ3::ui::picker_popup_delete);
+uint32_t civ3::ui::picker_popup_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags) {
+	const uint32_t popup = Form::from_surface(surface).addr;
+	direct<picker_popup_destruct>(c, Popup(c, popup));
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(popup));
 	return popup;
 }
+CIV3_ADAPTER(picker_popup_surface_delete, civ3::ui::picker_popup_surface_delete);
 
 // Its destructor (0x00620a30): its field's cursor refreshed and its drop
 // list emptied, then its members' destructors in the reverse of their
 // construction, the drop list's, the button's and the popup's inlined.
-CIV3_THISCALL(picker_destruct, 0) {
-	const Picker p(c, c.ecx);
-	p.vtable() = civ3::globals::engine_picker_vtable;
-	civ3::call_method(c, civ3_form_reset, p.field().addr);
-	const uint32_t drop = p.addr + Picker::drop_list_at, form = drop + 0x68;
-	civ3::direct<civ3::ui::list_box_clear>(c, civ3::ListBox(c, drop));
-	drop_list_vtables(c, drop);
-	rc::wr32(c.mem, drop + drop_list_picker, 0);
-	civ3::call_method(c, civ3_list_box_destruct, form - 4);
-	civ3::call_method(c, civ3_list_part_destruct, drop + 0x5e0);
-	civ3::call_method(c, civ3_form_destruct, form);
-	civ3::ui::destruct_popup_button<civ3::ui::Inline::once>(c, 0, p.button());
-	civ3::call_method(c, civ3_picker_field_destruct, p.field().addr);
-	return destruct_popup<false>(c, p.addr + Picker::popup_at);
+uint32_t civ3::ui::picker_destruct(rc::Cpu& c, const civ3::Picker p) {
+	p.vtable() = CIV3_VTABLE(engine_picker_vtable);
+	direct<engine::form_reset>(c, p.field().form());
+	const PickerDropList drop = p.drop();
+	const Form form = drop.fixed_form();
+	direct<list_box_clear>(c, drop.box());
+	drop_list_vtables(drop);
+	drop.picker() = 0;
+	direct<list_box_destruct>(c, drop.box().standalone_form());
+	direct<list_part_destruct>(c, drop.fixed_part());
+	direct<engine::form_destruct>(c, form);
+	destruct_popup_button<Inline::once>(c, 0, p.button());
+	direct<picker_field_destruct>(c, p.field());
+	return destruct_picker_popup<false>(c, p.popup());
 }
+CIV3_ADAPTER(picker_destruct, civ3::ui::picker_destruct);
 
 // The picker base's default slots after its destructor: a choice opens its
 // entry's page of the Civilopedia, and a hover plays the click.
-CIV3_HAND_WRITTEN(civilopedia_show_entry);
-CIV3_HAND_WRITTEN(play_sound_effect);
-CIV3_THISCALL(picker_show_civilopedia, 1) {
-	return civ3::call_method(c, civ3_civilopedia_show_entry, civ3::globals::civilopedia, {A(0), 1});
+uint32_t civ3::ui::picker_show_civilopedia(rc::Cpu& c, Picker, int32_t id) {
+	return (civ3::direct<civ3::ui::civilopedia_show_entry>(c, civ3::the_civilopedia(c),
+		id, 1), civ3::previous_result(c));
 }
-CIV3_THISCALL(picker_click_sound, 0) {
-	civ3::call(c, civ3_play_sound_effect, {0xf});
-	return c.eax;
+CIV3_ADAPTER(picker_show_civilopedia, civ3::ui::picker_show_civilopedia);
+void civ3::ui::picker_click_sound(rc::Cpu& c, uint32_t) {
+	direct<game::play_sound_effect>(c, 0xf);
+	return;
 }
+CIV3_ADAPTER(picker_click_sound, civ3::ui::picker_click_sound);

@@ -4,11 +4,12 @@
 // their arithmetic wraps, as the original's does. They leave in ecx and edx
 // what their callers read of the original's (tools/tester/data/kept.toml).
 
+#include "civ3/guest/map_abi.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/game/map.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
-
-CIV3_HAND_WRITTEN(neighbor_index_of_offset);
 
 namespace {
 
@@ -64,7 +65,7 @@ Tile tile_unchecked(rc::Cpu&, Map map, int32_t index) { return *map.tiles()[stat
 Tile tile_xy(rc::Cpu& c, Map map, int32_t x, int32_t y) {
 	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
 	const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
-	return {c, map.call_virtual(c, Map::tile_unchecked_slot, {index})};
+	return {c, ::civ3::Map(c, map.addr).tile_unchecked(c, static_cast<int32_t>(index)).addr};
 }
 
 // Unchecked.
@@ -77,10 +78,7 @@ int32_t wrap_x(rc::Cpu&, Map map, int32_t x) { return wrap(map.wrap_flags() & Ma
 int32_t wrap_y(rc::Cpu& c, Map map, int32_t y) {
 	const bool wraps = map.wrap_flags() & Map::wraps_y;
 	const int32_t height = map.height();
-	if (wraps) {
-		c.edx = static_cast<uint32_t>(y);
-		if (y >= 0) c.ecx = static_cast<uint32_t>(height);
-	}
+	if (wraps) legacy::wrapped_y(c, y, height);
 	return wrap(wraps, height, y);
 }
 
@@ -97,8 +95,8 @@ bool in_bounds(rc::Cpu&, Map map, int32_t x, int32_t y) {
 // paths that write nothing, for a p past 8r, which no n reaches.
 void neighbor_offset(rc::Cpu& c, int32_t n, gaddr<int32_t> dx, gaddr<int32_t> dy) {
 	const auto set = [&](int32_t x, int32_t y) {
-		rc::wr32(c.mem, dx.addr, static_cast<uint32_t>(x));
-		rc::wr32(c.mem, dy.addr, static_cast<uint32_t>(y));
+		civ3::deref(c, dx) = x;
+		civ3::deref(c, dy) = y;
 	};
 	// The smallest r with (2r + 1)^2 above n, 0 for an n below 1. The
 	// square wraps, so that above 46339^2 - 1 the original never finds one.
@@ -172,8 +170,7 @@ int32_t neighbor_index(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t x2, in
 	};
 	const int32_t dx = around(sub(x2, x), map.width());
 	const int32_t dy = around(sub(y2, y), map.height());
-	return static_cast<int32_t>(
-		civ3::call(c, civ3_neighbor_index_of_offset, {static_cast<uint32_t>(dx), static_cast<uint32_t>(dy), static_cast<uint32_t>(limit)}));
+	return direct<neighbor_index_of_offset>(c, dx, dy, limit);
 }
 
 // (x, y), wrapped once, on a picture `width` by `height` of the game's map:
@@ -186,11 +183,11 @@ int32_t minimap_place(rc::Cpu& c, int32_t x, int32_t y, gaddr<int32_t> out_x, ga
 	x = wrap(wraps & Map::wraps_x, map.width(), x);
 	y = wrap(wraps & Map::wraps_y, map.height(), y);
 	if (!in_bounds(c, map, x, y)) return 1;
-	rc::wr32(c.mem, out_x.addr, static_cast<uint32_t>(mul(x, width) / map.width()));
+	civ3::deref(c, out_x) = mul(x, width) / map.width();
 	// A map of one row divides by zero, as the original's idiv does.
 	const int32_t rows = sub(map.height(), 1);
 	if (!rows) civ3::divide_error(c, "map_minimap_place");
-	rc::wr32(c.mem, out_y.addr, static_cast<uint32_t>(mul(y, height) / rows));
+	civ3::deref(c, out_y) = mul(y, height) / rows;
 	return 0;
 }
 
@@ -210,19 +207,18 @@ int32_t minimap_tile(rc::Cpu& c, int32_t px, int32_t py, gaddr<int32_t> out_x, g
 	const int32_t half = d / 2;
 	if (!d) civ3::divide_error(c, "map_minimap_tile");
 	const auto quotient = [&](int32_t v, gaddr<int32_t> rem) {
-		if (rem.addr) rc::wr32(c.mem, rem.addr, static_cast<uint32_t>(v % d));
+		if (rem.addr) civ3::deref(c, rem) = v % d;
 		if (v < 0) v = sub(v, d);
 		return v / d;
 	};
 	const int32_t a = quotient(add(sub(across, down), half), rem_x);
 	const int32_t b = quotient(add(add(down, across), half), rem_y);
-	rc::wr32(c.mem, out_x.addr, static_cast<uint32_t>(add(b, a)));
-	rc::wr32(c.mem, out_y.addr, static_cast<uint32_t>(sub(b, a)));
-	const auto rd = [&](uint32_t at) { return static_cast<int32_t>(rc::rd32(c.mem, at)); };
-	if (rd(out_x.addr) >= map.width()) rc::wr32(c.mem, out_x.addr, static_cast<uint32_t>(sub(rd(out_x.addr), map.width())));
-	if (rem_x.addr && rd(rem_x.addr) < 0) rc::wr32(c.mem, rem_x.addr, static_cast<uint32_t>(add(rd(rem_x.addr), d)));
-	if (rem_y.addr && rd(rem_y.addr) < 0) rc::wr32(c.mem, rem_y.addr, static_cast<uint32_t>(add(rd(rem_y.addr), d)));
-	const int32_t x = rd(out_x.addr), y = rd(out_y.addr);
+	civ3::deref(c, out_x) = add(b, a);
+	civ3::deref(c, out_y) = sub(b, a);
+	if (civ3::deref(c, out_x).get() >= map.width()) civ3::deref(c, out_x) = sub(civ3::deref(c, out_x).get(), map.width());
+	if (rem_x.addr && civ3::deref(c, rem_x).get() < 0) civ3::deref(c, rem_x) = add(civ3::deref(c, rem_x).get(), d);
+	if (rem_y.addr && civ3::deref(c, rem_y).get() < 0) civ3::deref(c, rem_y) = add(civ3::deref(c, rem_y).get(), d);
+	const int32_t x = civ3::deref(c, out_x).get(), y = civ3::deref(c, out_y).get();
 	return x >= 0 && x < map.width() && y >= 0 && y < map.height() ? 0 : 1;
 }
 
@@ -234,7 +230,7 @@ int32_t first_unit_at(rc::Cpu& c, int32_t x, int32_t y, gaddr<int32_t> next) {
 	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
 	const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
 	const Tile t = civ3::direct<tile>(c, map, static_cast<int32_t>(index));
-	const auto unit = static_cast<int32_t>(t.call_virtual(c, Tile::get_unit_slot));
+	const auto unit = static_cast<int32_t>(t.get_unit(c));
 	return civ3::direct<tile_units::get>(c, the_tile_units(c), unit, next);
 }
 
@@ -246,7 +242,7 @@ City city_at(rc::Cpu& c, int32_t x, int32_t y) {
 	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
 	const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
 	const Tile t = civ3::direct<tile>(c, map, static_cast<int32_t>(index));
-	const int16_t id = static_cast<int16_t>(t.call_virtual(c, Tile::get_city_slot));
+	const int16_t id = static_cast<int16_t>(t.get_city(c));
 	return find_city(the_city_list(c), id);
 }
 
@@ -274,16 +270,15 @@ CIV3_ADAPTER(tile_first_unit_at, civ3::map::first_unit_at);
 // neighbor_index_of_offset(dx, dy, count): the first n below count whose
 // neighbor_offset is (dx, dy), or -1. The offsets go into the arguments'
 // slots of count and dy, as the original's.
-CIV3_CDECL(neighbor_index_of_offset) {
+int32_t civ3::map::neighbor_index_of_offset(rc::Cpu& c, int32_t dx, int32_t dy, int32_t count) {
 	constexpr uint32_t depth = 0x10;
-	const int32_t dx = static_cast<int32_t>(A(0)), dy = static_cast<int32_t>(A(1)), count = static_cast<int32_t>(A(2));
-	const civ3::gaddr<int32_t> ox(c.esp + 0xc), oy(c.esp + 8);
+	const civ3::gaddr<int32_t> ox = civ3::Frame(c).arg<int32_t>(2).ptr(), oy = civ3::Frame(c).arg<int32_t>(1).ptr();
 	for (int32_t n = 0; n < count; ++n) {
 		civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, ox, oy);
-		if (dx == static_cast<int32_t>(rc::rd32(c.mem, ox.addr)) && dy == static_cast<int32_t>(rc::rd32(c.mem, oy.addr)))
-			return static_cast<uint32_t>(n);
+		if (dx == civ3::deref(c, ox).get() && dy == civ3::deref(c, oy).get())
+			return n;
 	}
-	return 0xffffffff;
+	return -1;
 }
 
 // direction_of_offset(dx, dy): the direction toward an offset, 1 to 8
@@ -292,8 +287,7 @@ CIV3_CDECL(neighbor_index_of_offset) {
 // where |dy| is more than 1.5 |dx|, else the diagonal of the signs (0 as
 // positive), as the machine's integers wrap. The original keeps the sign of
 // dx in its argument's slot, which no caller reads.
-CIV3_CDECL(direction_of_offset) {
-	const auto dx = static_cast<int32_t>(A(0)), dy = static_cast<int32_t>(A(1));
+int32_t civ3::map::direction_of_offset(rc::Cpu&, int32_t dx, int32_t dy) {
 	const auto magnitude = [](int32_t v) {
 		const uint32_t s = static_cast<uint32_t>(v >> 31);
 		return static_cast<int32_t>((static_cast<uint32_t>(v) ^ s) - s);
@@ -313,11 +307,14 @@ CIV3_CDECL(direction_of_offset) {
 // neighbor_direction(n): the direction of the n-th tile around one,
 // direction_of_offset's of its offset for the rings past the first, whose
 // n is its direction. The offset goes into a local and the argument's slot.
-CIV3_CDECL(neighbor_direction) {
+int32_t civ3::map::neighbor_direction(rc::Cpu& c, int32_t n) {
 	constexpr uint32_t depth = 4;
-	const auto n = static_cast<int32_t>(A(0));
-	if (n < 9) return static_cast<uint32_t>(n);
-	const civ3::gaddr<int32_t> dx(c.esp - 4), dy(c.esp + 4);
+	if (n < 9) return n;
+	const civ3::gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(4).ptr(), dy = civ3::Frame(c).arg<int32_t>(0).ptr();
 	civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, dx, dy);
-	return civ3::call_at(c, depth, civ3_direction_of_offset, {rc::rd32(c.mem, dx.addr), rc::rd32(c.mem, dy.addr)});
+	return direct_at<direction_of_offset>(c, depth, deref(c, dx), deref(c, dy));
 }
+
+CIV3_ADAPTER(neighbor_index_of_offset, civ3::map::neighbor_index_of_offset);
+CIV3_ADAPTER(direction_of_offset, civ3::map::direction_of_offset);
+CIV3_ADAPTER(neighbor_direction, civ3::map::neighbor_direction);

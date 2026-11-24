@@ -5,20 +5,16 @@
 // The record functions are the DataIO's methods, so they get the DataIO at
 // 0x3c in ecx.
 
+#include "civ3/engine/native/dataio.h"
+#include "civ3/game/native/tile.h"
+#include "civ3/ui/animator.h"
+#include "civ3/game/scenario.h"
+#include "civ3/game/source_literals.h"
 #include "civ3/guest/view.h"
 #include "civ3/game/map.h"
 #include "civ3/game/save.h"
 #include "civ3/game/tile.h"
 #include "civ3/guest/override.h"
-
-CIV3_HAND_WRITTEN(dataio_construct);
-CIV3_HAND_WRITTEN(dataio_destruct);
-CIV3_HAND_WRITTEN(dataio_write);
-CIV3_HAND_WRITTEN(dataio_read);
-CIV3_HAND_WRITTEN(dataio_record_size);
-CIV3_HAND_WRITTEN(tile_base_construct);
-CIV3_HAND_WRITTEN(animator_remove_animation);
-CIV3_HAND_WRITTEN(tile_base_destruct);
 
 namespace {
 
@@ -42,7 +38,9 @@ constexpr int32_t first_minor_without_gap = 8;
 constexpr uint32_t gap_before_view = 12;
 
 // The record functions' DataIO, and its tile.
-Tile tile_of(const Cpu& c) { return {c, c.ecx - static_cast<uint32_t>(offsetof(Tile::Layout, io))}; }
+Tile tile_of(const Cpu& c, civ3::DataIO io) {
+	return {c, io.addr - static_cast<uint32_t>(offsetof(Tile::Layout, io))};
+}
 
 // The blocks of the four records.
 constexpr civ3::SavedRange<Tile> blocks[4] = {
@@ -58,24 +56,24 @@ void set_block(Cpu& c, const Tile& t, int k) { t.io().set_block(c, t, blocks[k])
 
 // The constructor: the base's (with the ocean's terrain), the DataIO's, the
 // vtables, no effect, and the FOURCC "TILE".
-CIV3_THISCALL(tile_construct, 0) {
-	const Tile t(c, c.ecx);
-	civ3::call_method(c, civ3_tile_base_construct, t.addr);
-	civ3::call_method(c, civ3_dataio_construct, t.io().addr);
-	t.vtable() = civ3::globals::tile_vtable;
-	t.io().vtable() = civ3::globals::tile_dataio_vtable;
+civ3::Tile civ3::game::tile_construct(rc::Cpu& c, const civ3::Tile t) {
+	civ3::direct<civ3::game::tile_base_construct>(c, civ3::Tile(c, t.addr));
+	civ3::direct<civ3::engine::dataio_construct>(c, t.io());
+	t.vtable() = CIV3_VTABLE(tile_vtable);
+	t.io().vtable() = CIV3_VTABLE(tile_dataio_vtable).addr;
 	t.effect() = 0;
-	t.io().fourcc() = civ3::record_code(c.mem + civ3::globals::str_tile, true);
-	return t.addr;
+	t.io().fourcc() = civ3::record_code(reinterpret_cast<const uint8_t*>(::civ3::source_literals::str_tile.get()), true);
+	return t;
 }
+CIV3_ADAPTER(tile_construct, civ3::game::tile_construct);
 
 // The base's constructor: its vtable, and reset to ocean.
-CIV3_THISCALL(tile_base_construct, 0) {
-	const Tile t(c, c.ecx);
-	t.vtable() = civ3::globals::tile_base_vtable;
+civ3::Tile civ3::game::tile_base_construct(rc::Cpu& c, const civ3::Tile t) {
+	t.vtable() = CIV3_VTABLE(tile_base_vtable);
 	civ3::direct<civ3::tile::base::reset>(c, t, ocean);
-	return t.addr;
+	return t;
 }
+CIV3_ADAPTER(tile_base_construct, civ3::game::tile_base_construct);
 
 namespace civ3::tile {
 
@@ -84,11 +82,11 @@ namespace civ3::tile {
 // through the vtable as the original calls it.
 void base::reset(Cpu& c, Tile t, int32_t type) {
 	// 6, which set_stage stores as 0, as it does any value but 2 to 4.
-	civ3::call_virtual(c, t.addr, Tile::set_stage_slot, {6});
+	::civ3::Tile(c, t.addr).set_stage(c, 6);
 	t.rivers() = 0;
-	civ3::call_virtual(c, t.addr, Tile::clear_flags_slot, {Tile::features, river_features, nowhere, nowhere});
-	if (civ3::call_virtual(c, t.addr, Tile::terrain_type_slot) == Tile::flood_plain)
-		civ3::call_virtual(c, t.addr, Tile::set_terrain_slot, {Tile::desert});
+	::civ3::Tile(c, t.addr).clear_flags(c, static_cast<int32_t>(Tile::features), river_features, static_cast<int32_t>(nowhere), static_cast<int32_t>(nowhere));
+	if (static_cast<uint32_t>(::civ3::Tile(c, t.addr).terrain_type(c)) == Tile::flood_plain)
+		::civ3::Tile(c, t.addr).set_terrain(c, static_cast<int32_t>(Tile::desert));
 	t.territory() = 0;
 	t.resource() = -1;
 	t.unit() = -1;
@@ -103,7 +101,7 @@ void base::reset(Cpu& c, Tile t, int32_t type) {
 	t.unknown_24() = 0;
 	t.version() = Tile::current_version;
 	civ3::direct<base::set_terrain_at>(c, t, type, -1, -1);
-	civ3::call_virtual(c, t.addr, Tile::set_unknown_34_slot, {0});
+	::civ3::Tile(c, t.addr).set_unknown_34(c, 0);
 	t.shake() = 0;
 }
 
@@ -119,19 +117,19 @@ void reset(Cpu& c, Tile t, int32_t type) {
 	t.city_area() = -1;
 	for (uint32_t k = 0; k < 32; ++k) t.connected_city()[k] = -1;
 	if (const uint32_t effect = t.effect())
-		civ3::call_method(c, civ3_animator_remove_animation, civ3::globals::animator, {effect, 1});
+		civ3::direct<civ3::ui::animator_remove_animation>(c, civ3::the_animator(c), effect, 1);
 	t.effect() = 0;
 	civ3::direct<base::reset>(c, t, type);
 }
 
 void destruct(Cpu& c, Tile t) {
-	t.vtable() = civ3::globals::tile_vtable;
-	t.io().vtable() = civ3::globals::tile_dataio_vtable;
+	t.vtable() = CIV3_VTABLE(tile_vtable);
+	t.io().vtable() = CIV3_VTABLE(tile_dataio_vtable).addr;
 	if (const uint32_t effect = t.effect())
-		civ3::call_method(c, civ3_animator_remove_animation, civ3::globals::animator, {effect, 1});
+		civ3::direct<civ3::ui::animator_remove_animation>(c, civ3::the_animator(c), effect, 1);
 	t.effect() = 0;
-	civ3::call_method(c, civ3_dataio_destruct, t.io().addr);
-	civ3::call_method(c, civ3_tile_base_destruct, t.addr);
+	civ3::direct<civ3::engine::dataio_destruct>(c, t.io());
+	civ3::direct<civ3::tile::base::destruct>(c, civ3::Tile(c, t.addr));
 }
 
 } // namespace civ3::tile
@@ -141,30 +139,32 @@ CIV3_ADAPTER(tile_destruct, civ3::tile::destruct);
 CIV3_ADAPTER(tile_reset, civ3::tile::reset);
 
 // The records' size, each record's with its header.
-CIV3_THISCALL(tile_record_size, 0) {
-	const Tile t = tile_of(c);
+uint32_t civ3::game::tile_record_size(rc::Cpu& c, DataIO io) {
+	const Tile t = tile_of(c, io);
 	uint32_t total = 0;
 	for (int k = 0; k < 4; ++k) {
 		set_block(c, t, k);
-		total += civ3::call_method(c, civ3_dataio_record_size, t.io().addr);
+		total += civ3::direct<civ3::engine::dataio_record_size>(c, t.io());
 	}
 	return total;
 }
+CIV3_ADAPTER(tile_record_size, civ3::game::tile_record_size);
 
 // write(bytes): the four records, one after the other. Returns the bytes
 // written, as far as the first record that fails: 0 if the first does.
-CIV3_THISCALL(tile_write, 1) {
-	const Tile t = tile_of(c);
-	const uint32_t bytes = A(0);
+uint32_t civ3::game::tile_write(rc::Cpu& c, DataIO io, gaddr<void> bytes) {
+	const Tile t = tile_of(c, io);
 	uint32_t written = 0;
 	for (int k = 0; k < 4; ++k) {
 		set_block(c, t, k);
-		const uint32_t n = civ3::call_method(c, civ3_dataio_write, t.io().addr, {bytes + written});
+		const uint32_t n = civ3::direct<civ3::engine::dataio_write>(c, t.io(), bytes.addr + written);
 		if (!n) return written;
 		written += n;
 	}
 	return written;
 }
+
+CIV3_ADAPTER(tile_write, civ3::game::tile_write);
 
 // read(bytes): the four records, the second from version 3 on and the third
 // from 5 (a tile read before the save format 0x16 is version 0). The first
@@ -172,14 +172,13 @@ CIV3_THISCALL(tile_write, 1) {
 // as 0), tile_record_version, unless it is set. Then the effect released,
 // the upgrade from an older version, the fourth record, and no unit, which
 // the game puts back later. Returns the bytes read, or 0 if a record fails.
-CIV3_THISCALL(tile_read, 1) {
-	const Tile t = tile_of(c);
-	const uint32_t bytes = A(0);
+uint32_t civ3::game::tile_read(rc::Cpu& c, DataIO io, gaddr<void> bytes) {
+	const Tile t = tile_of(c, io);
 	set_block(c, t, 0);
-	const uint32_t n = civ3::call_method(c, civ3_dataio_read, t.io().addr, {bytes});
+	const uint32_t n = civ3::direct<civ3::engine::dataio_read>(c, t.io(), bytes.addr);
 	if (!n) return 0;
 	if (civ3::save_major(c) < first_major_with_version) t.version() = 0;
-	civ3::Field<int32_t> known(c.mem, civ3::globals::tile_record_version);
+	Field<int32_t> known = tile_record_version(c);
 	const int8_t version = t.version();
 	if (version == known) {
 		if (known == -1) known = 0;
@@ -191,26 +190,28 @@ CIV3_THISCALL(tile_read, 1) {
 	uint32_t offset = n;
 	if (t.version() >= 3) {
 		set_block(c, t, 1);
-		const uint32_t r = civ3::call_method(c, civ3_dataio_read, t.io().addr, {bytes + n});
+		const uint32_t r = civ3::direct<civ3::engine::dataio_read>(c, t.io(), bytes.addr + n);
 		if (!r) return 0;
 		offset += r;
 	}
 	if (t.version() >= 5) {
 		set_block(c, t, 2);
-		const uint32_t r = civ3::call_method(c, civ3_dataio_read, t.io().addr, {bytes + offset});
+		const uint32_t r = civ3::direct<civ3::engine::dataio_read>(c, t.io(), bytes.addr + offset);
 		if (!r) return 0;
 		offset += r;
 	}
 	if (const uint32_t effect = t.effect())
-		civ3::call_method(c, civ3_animator_remove_animation, civ3::globals::animator, {effect, 1});
+		civ3::direct<civ3::ui::animator_remove_animation>(c, civ3::the_animator(c), effect, 1);
 	t.effect() = 0;
 	if (t.version() >= Tile::current_version && civ3::save_minor(c) < first_minor_without_gap)
 		offset += gap_before_view;
 	// The scenario's old_format, by its own name, which the tester needs.
-	civ3::direct<civ3::tile::upgrade>(c, t, rc::rd8(c.mem, civ3::globals::scenario_old_format) != 0);
+	civ3::direct<civ3::tile::upgrade>(c, t, civ3::the_scenario(c).old_format().get() != 0);
 	set_block(c, t, 3);
-	const uint32_t r = civ3::call_method(c, civ3_dataio_read, t.io().addr, {bytes + offset});
+	const uint32_t r = civ3::direct<civ3::engine::dataio_read>(c, t.io(), bytes.addr + offset);
 	if (!r) return 0;
 	t.unit() = -1;
 	return r + offset;
 }
+
+CIV3_ADAPTER(tile_read, civ3::game::tile_read);

@@ -7,10 +7,23 @@
 
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
+#include "civ3/guest/virtual.h"
 
 #include <functional>
 
 namespace civ3 {
+
+// The common list-item base at IdList::item_base.
+struct IdItemLayout {
+	vptr vtable;
+};
+
+struct IdItem : View<IdItem, IdItemLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable)
+	enum Slot : uint32_t { deleting_destructor_slot = 0 };
+	CIV3_VIRTUAL(delete_with, deleting_destructor_slot, void(uint32_t))
+};
 
 // A slot: in use with next_free -1, else the next free slot or -1.
 struct IdSlotLayout {
@@ -23,6 +36,13 @@ static_assert(sizeof(IdSlotLayout) == 0x8);
 struct IdSlot : View<IdSlot, IdSlotLayout> {
 	using View::View;
 	CIV3_FIELDS(next_free, item)
+
+	// The common base's offset in every object an IdList holds.
+	static constexpr uint32_t item_base = 0x1c;
+	uint32_t object_address() const {
+		const uint32_t base = item();
+		return base ? base - item_base : 0;
+	}
 };
 
 // The list.
@@ -46,15 +66,14 @@ struct IdList : View<IdList, IdListLayout> {
 	CIV3_FIELDS(vtable, slots, free_head, free_count, last, capacity)
 
 	// Where the objects' list-item base is, whose address a slot holds.
-	static constexpr uint32_t item_base = 0x1c;
+	static constexpr uint32_t item_base = IdSlot::item_base;
 
 	// The object with the id, or 0, as the game's lookup does it (id_list::object,
 	// and inlined at hundreds of places): none without slots, below 0, above
 	// `last` or in an empty slot.
 	uint32_t object(int32_t id) const {
 		if (!slots().get() || id < 0 || id > last()) return 0;
-		const uint32_t item = slots()[static_cast<uint32_t>(id)].item();
-		return item ? item - item_base : 0;
+		return slots()[static_cast<uint32_t>(id)].object_address();
 	}
 };
 

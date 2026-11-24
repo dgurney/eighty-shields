@@ -3,19 +3,16 @@
 // fill and free of an item. The sort inlines strcmp and the swap of two
 // nodes.
 
+#include "civ3/engine/arena.h"
+#include "civ3/ui/native/name_list.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/list_template.h"
-#include "civ3/guest/override.h"
+#include "civ3/guest/bytes.h"
 #include "civ3/ui/name_list.h"
 
 #include <cstring>
 #include <strings.h>
-
-CIV3_HAND_WRITTEN(name_list_add);
-CIV3_HAND_WRITTEN(name_list_clear);
-CIV3_HAND_WRITTEN(arena_list_destruct);
-CIV3_HAND_WRITTEN(arena_alloc);
 
 namespace civ3::ui {
 
@@ -49,33 +46,33 @@ int32_t swap(rc::Cpu& c, NameList self, int32_t a, int32_t b) {
 
 // An object deleted through its virtual base's slot 0 (its scalar deleting
 // destructor, with 1).
-void delete_through_base(rc::Cpu& c, uint32_t object) {
-	call_virtual(c, object + rc::rd32(c.mem, rc::rd32(c.mem, object) + 4), 0, {1});
+template <class V> void delete_through_base(rc::Cpu& c, V object) {
+	const Vbtable table(c, object.vbtable());
+	ArenaVirtualBase(c, object.addr + static_cast<uint32_t>(table.base().get())).destroy(c, 1u);
 }
 
-// The scalar deleting destructor of an arena object (the virtual base of
-// the lists, their nodes and their items) at `base` in `object`: its
-// vtable, and its arena made the one being deleted (object_arena); then,
-// where `flags` asks, the block freed if malloc made it and object_arena
-// cleared. A null `object` frees nothing where `may_be_null`. `object`.
-uint32_t delete_arena_object(rc::Cpu& c, uint32_t object, uint32_t base, uint32_t flags, bool may_be_null) {
-	const uint32_t arena = rc::rd32(c.mem, base + 4);
-	rc::wr32(c.mem, base, globals::arena_object_vtable);
-	rc::wr32(c.mem, globals::object_arena, arena);
-	if ((flags & 1) && (object || !may_be_null)) {
-		if (!arena) direct<crt::free>(c, gaddr<void>(object));
-		rc::wr32(c.mem, globals::object_arena, 0);
+// The scalar deleting destructor of an arena object through its virtual
+// base. Only a heap allocation is freed, and only for flag 1.
+uint32_t delete_arena_object(rc::Cpu& c, gaddr<void> object, ArenaVirtualBase base, uint32_t flags, bool may_be_null) {
+	const uint32_t arena = base.arena();
+	base.vtable() = CIV3_VTABLE(arena_object_vtable);
+	object_arena(c).set(arena);
+	if ((flags & 1) && (object.addr || !may_be_null)) {
+		if (!arena) direct<crt::free>(c, object);
+		object_arena(c) = nullptr;
 	}
-	return object;
+	return object.addr;
 }
 
-// The base's vtables (its own and its virtual base's), as its constructor
-// and destructor set them: the name list's, or those of the template's other
-// instances, whose bases are laid out the same.
-void set_base_vtables(rc::Cpu& c, NameList self, uint32_t vtable = globals::name_list_base_vtable,
-                      uint32_t vbase_vtable = globals::name_list_base_vbase_vtable) {
-	self.vtable() = vtable;
-	rc::wr32(c.mem, self.addr + 4 + rc::rd32(c.mem, self.vbtable() + 4), vbase_vtable);
+ArenaVirtualBase virtual_base(rc::Cpu& c, NameList self) {
+	const Vbtable table(c, self.vbtable());
+	return ArenaVirtualBase(c, self.vbtable().addr + static_cast<uint32_t>(table.base().get()));
+}
+
+void set_base_vtables(rc::Cpu& c, NameList self, Vtable table = CIV3_VTABLE(name_list_base_vtable),
+                      Vtable base = CIV3_VTABLE(name_list_base_vbase_vtable)) {
+	self.vtable() = table.addr;
+	virtual_base(c, self).vtable() = base;
 }
 
 } // namespace
@@ -85,11 +82,11 @@ void name_list_clear(rc::Cpu& c, NameList self) {
 	for (int32_t i = 0; i < self.count(); ++i) {
 		const NameNode node(c, self.first().get());
 		self.cursor() = node.next().get();
-		const uint32_t item = node.item().get();
-		call_virtual(c, self.addr, 4, {item});
+		const NameItem item = *node.item();
+		self.free_item(c, item);
 		if (item) delete_through_base(c, item);
 		NameNode(c, self.first().get()).item() = nullptr;
-		if (self.first()) delete_through_base(c, self.first().get());
+		if (self.first()) delete_through_base(c, NameNode(c, self.first()));
 		self.first() = self.cursor().get();
 	}
 	self.first() = 0;
@@ -109,11 +106,11 @@ void name_list_remove_cursor(rc::Cpu& c, NameList self) {
 	const NameNode node = self.at_cursor();
 	if (node.addr == self.first()) self.first() = node.next().get();
 	self.cursor() = node.next().get();
-	const uint32_t item = node.item().get();
-	call_virtual(c, self.addr, 4, {item});
+	const NameItem item = *node.item();
+	self.free_item(c, item);
 	if (item) delete_through_base(c, item);
 	node.item() = nullptr;
-	delete_through_base(c, node.addr);
+	delete_through_base(c, node);
 	const int32_t count = self.count() - 1;
 	self.count() = count;
 	if (count == 0) self.first() = 0;
@@ -122,10 +119,11 @@ void name_list_remove_cursor(rc::Cpu& c, NameList self) {
 
 NameList name_list_base_construct(rc::Cpu& c, NameList self, int32_t complete) {
 	if (complete) {
-		self.vbtable() = globals::name_list_base_vbtable;
-		rc::wr32(c.mem, self.addr + NameList::base_size, globals::arena_object_vtable);
-		rc::wr32(c.mem, self.addr + NameList::base_size + 4, rc::rd32(c.mem, globals::object_arena));
-		rc::wr32(c.mem, globals::object_arena, 0);
+		self.vbtable() = CIV3_VTABLE(name_list_base_vbtable).addr;
+		const ArenaVirtualBase base(c, self.addr + NameList::base_size);
+		base.vtable() = CIV3_VTABLE(arena_object_vtable);
+		base.arena() = object_arena(c).get();
+		civ3::object_arena(c).set(0);
 	}
 	set_base_vtables(c, self);
 	self.first() = 0;
@@ -144,30 +142,29 @@ void name_list_base_destruct(rc::Cpu& c, NameList self) {
 
 NameList name_list_construct(rc::Cpu& c, NameList self, int32_t complete) {
 	if (complete) {
-		self.vbtable() = globals::name_list_vbtable;
-		self.base_vtable() = globals::arena_object_vtable;
-		self.base_arena() = rc::rd32(c.mem, globals::object_arena);
-		rc::wr32(c.mem, globals::object_arena, 0);
+		self.vbtable() = CIV3_VTABLE(name_list_vbtable).addr;
+		self.base_vtable() = CIV3_VTABLE(arena_object_vtable).addr;
+		self.base_arena() = civ3::object_arena(c).get();
+		civ3::object_arena(c).set(0);
 	}
 	// Its virtual base, by the vbtable's second entry.
-	const uint32_t base = self.addr + 4 + rc::rd32(c.mem, self.vbtable() + 4);
-	self.vtable() = globals::name_list_base_vtable;
-	rc::wr32(c.mem, base, globals::name_list_base_vbase_vtable);
+	const ArenaVirtualBase base = virtual_base(c, self);
+	self.vtable() = CIV3_VTABLE(name_list_base_vtable).addr;
+	base.vtable() = CIV3_VTABLE(name_list_base_vbase_vtable);
 	self.first() = 0;
 	self.cursor() = 0;
 	self.count() = 0;
 	self.index() = 0;
 	self.arena() = 0;
-	self.vtable() = globals::name_list_vtable;
-	rc::wr32(c.mem, base, globals::name_list_vbase_vtable);
+	self.vtable() = CIV3_VTABLE(name_list_vtable).addr;
+	base.vtable() = CIV3_VTABLE(name_list_vbase_vtable);
 	return self;
 }
 
 void name_list_destruct_base(rc::Cpu& c, NameList self) {
-	const uint32_t base = self.addr + offsetof(NameListLayout, base_vtable);
-	call_method(c, civ3_arena_list_destruct, base);
-	self.base_vtable() = globals::arena_object_vtable;
-	rc::wr32(c.mem, globals::object_arena, self.base_arena());
+	direct<arena_list_destruct>(c, self.base_vtable().addr);
+	self.base_vtable() = CIV3_VTABLE(arena_object_vtable).addr;
+	civ3::object_arena(c).set(self.base_arena());
 }
 
 int32_t name_list_count(rc::Cpu&, NameList self) { return self.count(); }
@@ -205,7 +202,7 @@ int32_t name_list_add_named(rc::Cpu& c, NameList self, gaddr<const char> name, i
 	self.name().set(name.addr);
 	self.unknown_20() = unknown_20;
 	self.tag() = tag;
-	return static_cast<int32_t>(method_at(c, depth, civ3_name_list_add, self.addr, {u32(id)}));
+	return static_cast<int32_t>(direct_at<name_list_add>(c, depth, self, id));
 }
 
 void name_list_sort(rc::Cpu& c, NameList self, int32_t mode) {
@@ -215,7 +212,9 @@ void name_list_sort(rc::Cpu& c, NameList self, int32_t mode) {
 		int32_t best_at = i;
 		for (int32_t j = i + 1; j < self.count(); ++j) {
 			const uint32_t name = direct<name_list_next>(c, self).addr ? self.current().name().get() : 0;
-			const int order = mode == 1 ? strcasecmp(ptr(c, name), ptr(c, best)) : std::strcmp(ptr(c, name), ptr(c, best));
+			const char* const left = reinterpret_cast<const char*>(Bytes(c, name).contiguous_data());
+			const char* const right = reinterpret_cast<const char*>(Bytes(c, best).contiguous_data());
+			const int order = mode == 1 ? strcasecmp(left, right) : std::strcmp(left, right);
 			if (order < 0) {
 				best = name_list_cursor_name(c, self).addr;
 				best_at = self.index();
@@ -227,12 +226,12 @@ void name_list_sort(rc::Cpu& c, NameList self, int32_t mode) {
 
 int32_t name_list_fill_item(rc::Cpu& c, NameList self, NameItem item) {
 	if (self.name()) {
-		const uint32_t size = static_cast<uint32_t>(std::strlen(ptr(c, self.name().get()))) + 1;
-		const uint32_t copy = self.arena() ? call_method(c, civ3_arena_alloc, self.arena(), {size})
+		const uint32_t size = static_cast<uint32_t>(Bytes(self.name()).str().size()) + 1;
+		const uint32_t copy = self.arena() ? direct<engine::arena_alloc>(c, Arena(c, self.arena()), static_cast<int32_t>(size)).addr
 		                                   : direct<crt::malloc>(c, size).addr;
 		item.name().set(copy);
 		if (!copy) return 4;
-		copy_str(c, copy, self.name().get());
+		Bytes(c, copy).strcpy(Bytes(self.name()));
 	}
 	item.unknown_8() = self.unknown_20();
 	item.tag() = self.tag();
@@ -250,63 +249,79 @@ void name_list_free_item(rc::Cpu& c, NameList self, NameItem item) {
 
 // The template's add for the name lists' items and the choice grid's
 // pictures' (civ3/include/civ3/engine/list_template.h).
-CIV3_THISCALL(name_list_add, 1) {
-	return civ3::list_template::add(c, c.ecx, A(0),
-	                                {sizeof(civ3::NameItemLayout), civ3::globals::name_item_vbtable, civ3::globals::name_item_vtable});
+uint32_t civ3::ui::name_list_add(rc::Cpu& c, NameList self, int32_t id) {
+	return list_template::add(c, list_template::Links(c, self.addr), static_cast<uint32_t>(id),
+	                          sizeof(NameItemLayout), CIV3_VTABLE(name_item_vbtable), CIV3_VTABLE(name_item_vtable));
 }
-CIV3_THISCALL(picture_list_add, 1) {
-	return civ3::list_template::add(c, c.ecx, A(0), {0x20, civ3::globals::picture_item_vbtable, civ3::globals::picture_item_vtable});
+CIV3_ADAPTER(name_list_add, civ3::ui::name_list_add);
+uint32_t civ3::ui::picture_list_add(rc::Cpu& c, NameList self, uint32_t id) {
+	return list_template::add(c, list_template::Links(c, self.addr), id, 0x20,
+	                          CIV3_VTABLE(picture_item_vbtable), CIV3_VTABLE(picture_item_vtable));
 }
+CIV3_ADAPTER(picture_list_add, civ3::ui::picture_list_add);
 
 // The base's destructor and its scalar deleting destructor, as its virtual
 // base's: `this` is the base's at its own virtual base (NameList::base_size
 // into it).
-CIV3_THISCALL(name_list_base_destruct, 0) {
-	civ3::ui::name_list_base_destruct(c, civ3::NameList(c, c.ecx - civ3::NameList::base_size));
-	return c.eax;
+void civ3::ui::name_list_virtual_base_destruct(rc::Cpu& c, gaddr<void> base) {
+	name_list_base_destruct(c, NameList(c, base.addr - NameList::base_size));
 }
+CIV3_ADAPTER(name_list_base_destruct, civ3::ui::name_list_virtual_base_destruct);
 // The deleting destructor calls the clear, which the destructor inlines.
 // The palette lists' base (palette_list_base_vtable) and the choice grid's
 // pictures' (name_list_base_vtable2) are the template's other instances,
 // whose deleting destructors are the same but for their vtables.
 namespace {
-uint32_t delete_list_base(rc::Cpu& c, uint32_t at_base, uint32_t flags, uint32_t vtable, uint32_t vbase_vtable) {
-	const civ3::NameList self(c, at_base - civ3::NameList::base_size);
+uint32_t delete_list_base(rc::Cpu& c, civ3::ArenaVirtualBase base, uint32_t flags, civ3::Vtable vtable, civ3::Vtable vbase_vtable) {
+	const civ3::NameList self(c, base.addr - civ3::NameList::base_size);
 	civ3::ui::set_base_vtables(c, self, vtable, vbase_vtable);
-	civ3::call_method(c, civ3_name_list_clear, self.addr);
+	civ3::direct<civ3::ui::name_list_clear>(c, self);
 	self.index() = 0;
-	return civ3::ui::delete_arena_object(c, self.addr, self.addr + civ3::NameList::base_size, flags, true);
+	return civ3::ui::delete_arena_object(c, self.addr, base, flags, true);
 }
 } // namespace
-CIV3_THISCALL(name_list_base_delete, 1) {
-	return delete_list_base(c, c.ecx, A(0), civ3::globals::name_list_base_vtable, civ3::globals::name_list_base_vbase_vtable);
+uint32_t civ3::ui::name_list_base_delete(rc::Cpu& c, ArenaVirtualBase base, uint32_t flags) {
+	return delete_list_base(c, base, flags, CIV3_VTABLE(name_list_base_vtable), CIV3_VTABLE(name_list_base_vbase_vtable));
 }
-CIV3_THISCALL(palette_list_base_delete, 1) {
-	return delete_list_base(c, c.ecx, A(0), civ3::globals::palette_list_base_vtable,
-	                        civ3::globals::palette_list_base_virtual_vtable);
+CIV3_ADAPTER(name_list_base_delete, civ3::ui::name_list_base_delete);
+uint32_t civ3::ui::palette_list_base_delete(rc::Cpu& c, ArenaVirtualBase base, uint32_t flags) {
+	return delete_list_base(c, base, flags, CIV3_VTABLE(palette_list_base_vtable),
+	                        CIV3_VTABLE(palette_list_base_virtual_vtable));
 }
-CIV3_THISCALL(name_list_base2_delete, 1) {
-	return delete_list_base(c, c.ecx, A(0), civ3::globals::name_list_base_vtable2,
-	                        civ3::globals::name_list_base_vbase_vtable2);
+CIV3_ADAPTER(palette_list_base_delete, civ3::ui::palette_list_base_delete);
+uint32_t civ3::ui::name_list_base2_delete(rc::Cpu& c, ArenaVirtualBase base, uint32_t flags) {
+	return delete_list_base(c, base, flags, CIV3_VTABLE(name_list_base_vtable2),
+	                        CIV3_VTABLE(name_list_base_vbase_vtable2));
 }
+CIV3_ADAPTER(name_list_base2_delete, civ3::ui::name_list_base2_delete);
 
 // The arena objects' scalar deleting destructors: of one made alone (slot
 // 0 of arena_object_vtable), and of the nodes' and the items' virtual bases
 // (their vtables' slot 0), `this` at the base.
-CIV3_THISCALL(arena_object_delete, 1) { return civ3::ui::delete_arena_object(c, c.ecx, c.ecx, A(0), false); }
-CIV3_THISCALL(name_node_delete, 1) {
-	return civ3::ui::delete_arena_object(c, c.ecx - offsetof(civ3::NameNodeLayout, base_vtable), c.ecx, A(0), true);
+uint32_t civ3::ui::arena_object_delete(rc::Cpu& c, ArenaVirtualBase base, uint32_t flags) {
+	return delete_arena_object(c, base.addr, base, flags, false);
 }
-CIV3_THISCALL(name_item_delete, 1) {
-	return civ3::ui::delete_arena_object(c, c.ecx - offsetof(civ3::NameItemLayout, base_vtable), c.ecx, A(0), true);
+CIV3_ADAPTER(arena_object_delete, civ3::ui::arena_object_delete);
+
+uint32_t civ3::ui::name_node_delete(rc::Cpu& c, ArenaVirtualBase base, uint32_t flags) {
+	return delete_arena_object(c, NameNode::from_arena_base(base).addr, base, flags, true);
 }
-// The palette lists' items' and the choice grid's pictures' virtual bases
-// (palette_item_virtual_vtable's and picture_item_vtable's slot 0), at 8 and
-// 0x18 into their items (PaletteListItemLayout; picture_list_add's items of 0x20).
-CIV3_THISCALL(palette_item_delete, 1) {
-	return civ3::ui::delete_arena_object(c, c.ecx - offsetof(civ3::PaletteListItemLayout, base), c.ecx, A(0), true);
+CIV3_ADAPTER(name_node_delete, civ3::ui::name_node_delete);
+
+uint32_t civ3::ui::name_item_delete(rc::Cpu& c, ArenaVirtualBase base, uint32_t flags) {
+	return delete_arena_object(c, NameItem::from_arena_base(base).addr, base, flags, true);
 }
-CIV3_THISCALL(picture_item_delete, 1) { return civ3::ui::delete_arena_object(c, c.ecx - 0x18, c.ecx, A(0), true); }
+CIV3_ADAPTER(name_item_delete, civ3::ui::name_item_delete);
+
+uint32_t civ3::ui::palette_item_delete(rc::Cpu& c, ArenaVirtualBase base, uint32_t flags) {
+	return delete_arena_object(c, PaletteListItem::from_arena_base(base).addr, base, flags, true);
+}
+CIV3_ADAPTER(palette_item_delete, civ3::ui::palette_item_delete);
+
+uint32_t civ3::ui::picture_item_delete(rc::Cpu& c, ArenaVirtualBase base, uint32_t flags) {
+	return delete_arena_object(c, base.addr - 0x18, base, flags, true);
+}
+CIV3_ADAPTER(picture_item_delete, civ3::ui::picture_item_delete);
 
 CIV3_ADAPTER(name_list_clear, civ3::ui::name_list_clear);
 CIV3_ADAPTER(name_list_remove_cursor, civ3::ui::name_list_remove_cursor);
@@ -315,25 +330,26 @@ CIV3_ADAPTER(name_list_base_construct, civ3::ui::name_list_base_construct);
 // The destructor of a list's arena part (its virtual base, `this`): the
 // list's own destructor and its base's, each its vtables, the clear and the
 // index 0, all inlined.
-CIV3_THISCALL(arena_list_destruct, 0) {
-	const civ3::NameList list(c, c.ecx - offsetof(civ3::NameListLayout, base_vtable));
-	list.vtable() = civ3::globals::name_list_vtable;
-	rc::wr32(c.mem, list.addr + 4 + rc::rd32(c.mem, list.vbtable() + 4), civ3::globals::name_list_vbase_vtable);
+void civ3::ui::arena_list_destruct(rc::Cpu& c, gaddr<void> arena_base) {
+	const NameList list = NameList::from_arena_base(ArenaVirtualBase(c, arena_base.addr));
+	list.vtable() = CIV3_VTABLE(name_list_vtable).addr;
+	virtual_base(c, list).vtable() = CIV3_VTABLE(name_list_vbase_vtable);
 	civ3::ui::name_list_clear(c, list);
 	list.index() = 0;
 	civ3::ui::set_base_vtables(c, list);
 	civ3::ui::name_list_clear(c, list);
 	list.index() = 0;
-	return c.eax;
 }
+CIV3_ADAPTER(arena_list_destruct, civ3::ui::arena_list_destruct);
 
 // The list's deleting destructor through its virtual base (that base's
 // slot 0): the arena part's destructor, then the arena object's.
-CIV3_THISCALL(name_list_vbase_delete, 1) {
-	const uint32_t base = c.ecx, list = base - offsetof(civ3::NameListLayout, base_vtable);
-	civ3::call_method(c, civ3_arena_list_destruct, base);
-	return civ3::ui::delete_arena_object(c, list, base, A(0), true);
+uint32_t civ3::ui::name_list_vbase_delete(rc::Cpu& c, ArenaVirtualBase base, uint32_t flags) {
+	const gaddr<void> list = NameList::from_arena_base(base).addr;
+	direct<arena_list_destruct>(c, base.addr);
+	return delete_arena_object(c, list, base, flags, true);
 }
+CIV3_ADAPTER(name_list_vbase_delete, civ3::ui::name_list_vbase_delete);
 CIV3_ADAPTER(name_list_construct, civ3::ui::name_list_construct);
 CIV3_ADAPTER(popup_list_destruct, civ3::ui::name_list_destruct_base);
 CIV3_ADAPTER(name_list_seek, civ3::ui::name_list_seek);

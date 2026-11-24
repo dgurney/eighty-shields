@@ -2,7 +2,30 @@
 // AI's answers to what the player asks and proposes, the deal made, and
 // the foreign advisor's word on a trade.
 
+#include "civ3/ui/native/ui_styles.h"
+#include "civ3/engine/native/drawing.h"
+#include "civ3/net/mp_object.h"
+#include "civ3/engine/files.h"
+#include "civ3/engine/native/snippets.h"
+#include "civ3/net/multiplayer.h"
+#include "civ3/ui/main_screen.h"
+#include "civ3/guest/frame.h"
+#include "civ3/guest/override.h"
+#include "civ3/ui/diplomacy_form.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_dipl_trade_land, "DIPLOADVICETRADE_LAND");
+CIV3_STRING(str_dipl_trade_our_embargo, "DIPLOADVICETRADE_OUREMBARGO");
+CIV3_STRING(str_dipl_trade_their_embargo, "DIPLOADVICETRADE_THEIREMBARGO");
+CIV3_STRING(str_dipl_trade_water, "DIPLOADVICETRADE_WATER");
+
+} // namespace source_literals
+} // namespace
+
 #include "civ3/net/senders.h"
+#include "civ3/net/received.h"
 #include "civ3/net/layer.h"
 #include "civ3/ui/diplomacy_deal.h"
 
@@ -13,11 +36,9 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/override.h"
 #include "civ3/ui/advisors.h"
 #include "civ3/ui/controls.h"
 
-CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(surface_set_font);
 CIV3_HAND_WRITTEN(surface_wrap_line);
 CIV3_HAND_WRITTEN(diplomacy_form_print_any_message);
@@ -51,8 +72,9 @@ constexpr int32_t propose_demand = 0, propose_trade = 1, propose_gift = 2;
 // A network game's deal: the items of a side at most, as triples.
 constexpr uint32_t mp_deal_items = 0x264;
 
-int32_t me(const rc::Cpu& c) { return Field<int32_t>(c.mem, globals::screen_player); }
-bool multiplayer(rc::Cpu& c, uint32_t depth) { return static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) != 0; }
+int32_t me(const rc::Cpu& c) { return civ3::the_main_screen(c).screen_player(); }
+bool multiplayer(rc::Cpu& c, uint32_t depth) { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c,
+	depth)) != 0; }
 TripleList ours(DiplomacyForm self) { return self.our_offers()[u32(self.other())]; }
 TripleList theirs(DiplomacyForm self) { return self.their_offers()[u32(self.other())]; }
 
@@ -67,12 +89,15 @@ void say(rc::Cpu& c, uint32_t depth, DiplomacyForm self, int32_t message, int32_
 // The same for the words that either party may say, each line wrapped by
 // itself.
 void say_any(rc::Cpu& c, uint32_t depth, DiplomacyForm self, int32_t message, int32_t arg) {
-	const uint32_t surface = self.addr + Form::surface_at;
-	method_at(c, depth, civ3_surface_set_font, surface, {call_at(c, depth, civ3_font_get, {0xe, 0, 0}), 0, 0, 0});
-	method_at(c, depth, civ3_diplomacy_form_print_any_message, self.addr, {u32(message), u32(arg)});
+	const uint32_t surface = self.form().surface().addr;
+	civ3::direct_at<civ3::engine::surface_set_font>(c, depth, civ3::Surface(c, surface),
+		civ3::ui::font_get_at(c, depth, 0xe, 0, 0), civ3::DrawingFont(c, 0),
+		civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0));
+	civ3::direct_at<civ3::ui::diplomacy_form_print_any_message>(c, depth, civ3::DiplomacyForm(c, self.addr),
+		message, arg);
 	int32_t lines = 0;
-	for (uint32_t text = globals::temp_str; text; ++lines)
-		text = method_at(c, depth, civ3_surface_wrap_line, surface, {text, u32(words_width)});
+	for (uint32_t text = civ3::temp_str(c).addr; text; ++lines)
+		text = civ3::direct_at<civ3::ui::surface_wrap_line>(c, depth, surface, text, words_width);
 	self.their_message() = message;
 	self.their_message_arg() = arg;
 	self.their_message_lines() = lines;
@@ -93,8 +118,8 @@ void set_relation(rc::Cpu& c, uint32_t depth, int32_t from, int32_t to, uint32_t
 // vtable, then the list's fields cleared.
 void clear(rc::Cpu& c, uint32_t depth, TripleList list) {
 	for (uint32_t item = list.head().get(); item;) {
-		const uint32_t next = TripleNode{c.mem, item}.next().get();
-		virtual_at(c, depth, item, 0, {1});
+		const uint32_t next = TripleNode{c, item}.next().get();
+		TripleNode(c, item).delete_with_at(c, depth, 1);
 		item = next;
 	}
 	list.head() = nullptr;
@@ -136,8 +161,11 @@ void diplomacy_form_ask_peace(rc::Cpu& c, DiplomacyForm self) {
 void diplomacy_form_accept_deal(rc::Cpu& c, DiplomacyForm self, bool counted) {
 	// A network game's copies of the two sides' offers, where the original's
 	// frame has them; the calls go below it.
-	constexpr uint32_t frame = 0x3960, depth = frame + 0x10;
-	const uint32_t ours_at = c.esp - frame, theirs_at = ours_at + mp_deal_items * 12;
+	constexpr uint32_t offers_depth = 0x3960, depth = offers_depth + 0x10;
+	using Offers = int32_t[mp_deal_items][3];
+	const Frame frame(c);
+	const Array<Array<Field<int32_t>, 3>, mp_deal_items> our_copy = frame.local<Offers>(offers_depth);
+	const Array<Array<Field<int32_t>, 3>, mp_deal_items> their_copy = frame.local<Offers>(offers_depth - sizeof(Offers));
 	const auto other = [&] { return self.other().get(); };
 	const TripleList ours = ui::ours(self), theirs = ui::theirs(self);
 	if (counted) {
@@ -148,27 +176,29 @@ void diplomacy_form_accept_deal(rc::Cpu& c, DiplomacyForm self, bool counted) {
 		set_relation(c, depth, other(), me(c), relation_trades, 1);
 	}
 	if (multiplayer(c, depth)) {
-		for (uint32_t k = 0; k < mp_deal_items * 3; ++k) {
-			rc::wr32(c.mem, ours_at + 4 * k, ~0u);
-			rc::wr32(c.mem, theirs_at + 4 * k, ~0u);
-		}
-		const auto copy = [&](TripleList list, uint32_t to) {
-			for (uint32_t item = list.head().get(); item; item = TripleNode{c.mem, item}.next().get(), to += 12)
-				for (uint32_t k = 0; k < 3; ++k) rc::wr32(c.mem, to + 4 * k, u32(TripleNode{c.mem, item}.item()[k]));
+		for (uint32_t item = 0; item < mp_deal_items; ++item)
+			for (uint32_t word = 0; word < 3; ++word) {
+				our_copy[item][word] = -1;
+				their_copy[item][word] = -1;
+			}
+		const auto copy = [&](TripleList list, const Array<Array<Field<int32_t>, 3>, mp_deal_items>& to) {
+			uint32_t index = 0;
+			for (TripleNode item = *list.head(); item; item = *item.next(), ++index)
+				for (uint32_t word = 0; word < 3; ++word) to[index][word] = item.item()[word];
 		};
-		copy(theirs, theirs_at);
-		copy(ours, ours_at);
-		direct_at<net::send_deal>(c, depth, the_mp_object(c), me(c), other(), theirs_at, ours_at);
+		copy(theirs, their_copy);
+		copy(ours, our_copy);
+		direct_at<net::send_deal>(c, depth, the_mp_object(c), me(c), other(), their_copy.addr, our_copy.addr);
 	} else {
 		direct_at<players::apply_trade>(c, depth, player(c, u32(me(c))), other(), theirs, ours);
 		direct_at<players::apply_trade>(c, depth, player(c, u32(other())), me(c), ours, theirs);
 	}
 	// With peace among what the other gives, peace between the alliances.
-	for (uint32_t item = theirs.head().get(); item; item = TripleNode{c.mem, item}.next().get()) {
-		const TripleNode node{c.mem, item};
+	for (uint32_t item = theirs.head().get(); item; item = TripleNode{c, item}.next().get()) {
+		const TripleNode node{c, item};
 		if (node.item()[0] != 0 || node.item()[1] != 0) continue;
 		if (multiplayer(c, depth))
-			direct_at<mp_send_alliance_peace>(c, depth, globals::mp_object, me(c), other());
+			direct_at<mp_send_alliance_peace>(c, depth, civ3::the_mp_object(c).addr, me(c), other());
 		else
 			direct_at<players::make_alliance_peace>(c, depth, player(c, u32(me(c))), other());
 		break;
@@ -194,14 +224,14 @@ void diplomacy_form_accept_deal(rc::Cpu& c, DiplomacyForm self, bool counted) {
 		direct_at<diplomacy_form_reset_our_message_choices>(c, depth, self);
 		direct_at<leader_art_mood_up>(c, depth, self.leader());
 	}
-	direct_at<window_refresh>(c, depth, Form(c, globals::main_gui));
+	direct_at<window_refresh>(c, depth, Form(c, civ3::the_main_gui(c).addr));
 }
 
 void diplomacy_form_propose_deal(rc::Cpu& c, DiplomacyForm self, int32_t how) {
 	// The deal's shortfall and the third player the AI's answer names, where
 	// the original's frame has them; the calls go below it.
 	constexpr uint32_t depth = 0x28;
-	Field<int32_t> shortfall{c.mem, c.esp - 0x18}, third{c.mem, c.esp - 0x14};
+	civ3::Local<int32_t> shortfall = civ3::Frame(c).local<int32_t>(0x18), third = civ3::Frame(c).local<int32_t>(0x14);
 	const auto other = [&] { return self.other().get(); };
 	const auto them = [&] { return player(c, u32(other())); };
 	const int32_t answer = direct_at<players::consider_trade>(
@@ -246,36 +276,40 @@ void diplomacy_form_advise_trade(rc::Cpu& c, DiplomacyForm self) {
 	// The script's parse position and its conditions' results, where the
 	// original's frame has them; the calls go below it.
 	constexpr uint32_t depth = 0x18;
-	const uint32_t line_at = c.esp - 0xc, value_at = c.esp - 8, other_at = c.esp - 4;
-	const AdvisorWords words(c, globals::advisor_words);
+	const Frame frame(c);
+	const Local<int32_t> line_at = frame.local<int32_t>(0xc), value_at = frame.local<int32_t>(8);
+	const Local<int32_t> other_at = frame.local<int32_t>(4);
+	const AdvisorWords words = the_advisor_words(c);
 	const auto mine = [&] { return player(c, u32(me(c))); };
 	const auto other = [&] { return self.other().get(); };
 	const auto begin = [&] {
 		words.trade_word().bytes()[0] = 0;
-		const uint32_t noun = method_at(c, depth, civ3_player_civ_noun, player(c, u32(other())).addr);
-		call_at(c, depth, civ3_text_param_string, {0, noun, ~0u, ~0u});
+		const uint32_t noun = civ3::direct_at<civ3::players::civ_noun>(c, depth,
+			civ3::Player(c, player(c, u32(other())).addr)).addr;
+		civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, noun, -1, -1);
 		return words.trade_word().addr;
 	};
 	if (mine().at_war()[u32(other())]) return;
 	if (mine().embargoes()[u32(other())]) {
 		const uint32_t into = begin();
-		advisor_say_skipping(c, depth, self.addr, globals::str_dipl_trade_our_embargo, into);
+		advisor_say_skipping(c, depth, self.addr, ::source_literals::str_dipl_trade_our_embargo.ptr().addr, into);
 		return;
 	}
-	uint32_t section = globals::str_dipl_trade_their_embargo;
+	uint32_t section = ::source_literals::str_dipl_trade_their_embargo.ptr().addr;
 	if (!player(c, u32(other())).embargoes()[u32(me(c))]) {
-		if (static_cast<uint8_t>(method_at(c, depth, civ3_player_trade_route_to, mine().addr, {u32(other()), 1}))) return;
-		section = direct_at<player_capitals_share_landmass>(c, depth, mine(), other()) ? globals::str_dipl_trade_land
-		                                                                               : globals::str_dipl_trade_water;
+		if (civ3::direct_at<civ3::players::trade_route_to>(c, depth,
+			civ3::Player(c, mine().addr), other(), true)) return;
+		section = direct_at<player_capitals_share_landmass>(c, depth, mine(), other()) ? ::source_literals::str_dipl_trade_land.ptr().addr
+		                                                                               : ::source_literals::str_dipl_trade_water.ptr().addr;
 	}
 	const uint32_t into = begin();
-	advisor_say_script(c, depth, section, into, line_at, other_at, value_at);
+	advisor_say_script(c, depth, section, into, line_at.addr, other_at.addr, value_at.addr);
 }
 
 bool player_capitals_share_landmass(rc::Cpu& c, Player p, int32_t q) {
 	const IdList cities = the_city_list(c);
-	const City mine{c.mem, cities.object(p.capital())};
-	const City theirs{c.mem, cities.object(player(c, u32(q)).capital())};
+	const City mine{c, cities.object(p.capital())};
+	const City theirs{c, cities.object(player(c, u32(q)).capital())};
 	if (!mine || !theirs) return false;
 	const Map map = the_map(c);
 	const auto tile = [&](City city) {
@@ -284,20 +318,20 @@ bool player_capitals_share_landmass(rc::Cpu& c, Player p, int32_t q) {
 	};
 	const Tile here = tile(mine);
 	const Tile there = tile(theirs);
-	const int16_t theirs_landmass = static_cast<int16_t>(call_virtual(c, there.addr, Tile::get_landmass_slot));
-	return static_cast<int16_t>(call_virtual(c, here.addr, Tile::get_landmass_slot)) == theirs_landmass;
+	const int16_t theirs_landmass = static_cast<int16_t>(there.get_landmass(c));
+	return static_cast<int16_t>(here.get_landmass(c)) == theirs_landmass;
 }
 
 void mp_send_alliance_peace(rc::Cpu& c, uint32_t self, int32_t from, int32_t to) {
 	// The message, in the original's frame: its head, made for its kind and
 	// size, and the two players. Its kind is none of the few that go out in
 	// any state of the connection.
-	constexpr uint32_t depth = 0x3c, size = 0x38;
-	const uint32_t message = c.esp - size;
-	direct_at<net::message_make>(c, depth, net::MessageHead(c, message), net::MessageKind::alliance_peace, size, 0u, int32_t{net::to_all});
-	rc::wr32(c.mem, message + 0x30, u32(from));
-	rc::wr32(c.mem, message + 0x34, u32(to));
-	if (static_cast<int32_t>(rc::rd32(c.mem, self + 0x2060)) > 2) direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(0), civ3::net::MessageHead(c, message), static_cast<uint32_t>(8));
+	constexpr uint32_t depth = 0x3c, size = sizeof(net::TwoPlayersMessageLayout);
+	const net::AlliancePeaceMessage message = Frame(c).local<net::AlliancePeaceMessage>(size);
+	direct_at<net::message_make>(c, depth, message.head(), net::AlliancePeaceMessage::kind, size, 0u, int32_t{net::to_all});
+	message.player() = from;
+	message.other() = to;
+	if (MpObject(c, self).steps_since_reset() > 2) direct_at<net::message_send>(c, depth, 0, message.head(), 8u);
 }
 
 } // namespace civ3::ui

@@ -31,6 +31,8 @@ struct FileWindow : View<FileWindow, FileWindowLayout> {
 	CIV3_FIELDS(form, title, browser, scroll_bar)
 };
 
+CIV3_GLOBAL(open_file_window, file_window_open, gaddr<FileWindow>);
+
 namespace ui {
 
 // The browser run to save (0x004a0650) or to load (0x004a0670) a file,
@@ -59,6 +61,12 @@ FileWindow file_window_delete(rc::Cpu& c, FileWindow self, uint32_t flags);
 void file_browser_destruct(rc::Cpu& c, FileBrowser self);
 FileBrowser file_browser_delete(rc::Cpu& c, FileBrowser self, uint32_t flags);
 
+void file_window_clicked(rc::Cpu& c, FileWindow self, int32_t id);
+void file_window_ok(rc::Cpu& c, FileWindow self, uint32_t flags);
+uint32_t file_window_list_slot_e4(rc::Cpu& c, FileWindow self, int32_t how, int32_t value);
+uint32_t file_window_list_slot_e8(rc::Cpu& c, FileWindow self, int32_t how, int32_t value);
+FileWindow file_window_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags);
+
 } // namespace ui
 
 } // namespace civ3
@@ -77,3 +85,9 @@ CIV3_NATIVE(thiscall, civ3::ui::file_window_destruct, file_window_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::file_window_delete, file_window_delete);
 CIV3_NATIVE(thiscall, civ3::ui::file_browser_destruct, file_browser_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::file_browser_delete, file_browser_delete);
+
+CIV3_NATIVE(thiscall, civ3::ui::file_window_clicked, file_window_clicked);
+CIV3_NATIVE(thiscall, civ3::ui::file_window_ok, file_window_ok);
+CIV3_NATIVE(thiscall, civ3::ui::file_window_list_slot_e4, file_window_list_slot_e4);
+CIV3_NATIVE(thiscall, civ3::ui::file_window_list_slot_e8, file_window_list_slot_e8);
+CIV3_NATIVE(thiscall, civ3::ui::file_window_surface_delete, file_window_surface_delete);

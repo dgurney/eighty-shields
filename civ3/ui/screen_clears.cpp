@@ -2,60 +2,67 @@
 
 #include "civ3/ui/screen_clears.h"
 
-#include "civ3/ui/advisor_domestic.h"
-
-#include "civ3/guest/override.h"
+#include "civ3/game/unit_state.h"
 
 namespace civ3::ui {
 
-namespace {
-
-void zero(rc::Cpu& c, uint32_t at) { rc::wr32(c.mem, at, 0); }
-
-// `count` dwords from `at` -1, as the originals' rep stos leaves them.
-void none(rc::Cpu& c, uint32_t at, uint32_t count) {
-	for (uint32_t k = 0; k < count; ++k) rc::wr32(c.mem, at + 4 * k, ~0u);
+void domestic_advisor_reset_for_game(rc::Cpu&, DomesticAdvisor self) {
+	self.first_city() = 0;
+	self.city_count() = 0;
+	for (uint32_t i = 0; i < decltype(self.city_ids())::count; ++i) self.city_ids()[i] = -1;
 }
 
-} // namespace
-
-void domestic_advisor_reset_for_game(rc::Cpu& c, uint32_t self) {
-	// Its first row shown and its rows' count, and the ids by row, two to a
-	// dword.
-	rc::wr16(c.mem, self + domestic::top_at, 0);
-	rc::wr16(c.mem, self + domestic::count_at, 0);
-	none(c, self + domestic::ids_at, 0x100);
+void trade_advisor_reset_for_game(rc::Cpu&, TradeAdvisor self) {
+	self.offset_unconnected() = 0;
+	self.offset_connected() = 0;
+	self.offset_civs() = 0;
+	self.unknown_22e0() = 0;
+	for (uint32_t i = 0; i < decltype(self.civ_ids())::count; ++i) self.civ_ids()[i] = -1;
 }
 
-void trade_advisor_reset_for_game(rc::Cpu& c, uint32_t self) {
-	for (const uint32_t at : {0x222cu, 0x2230u, 0x2234u, 0x22e0u}) zero(c, self + at);
-	none(c, self + 0x2238, 0x23);
+void military_advisor_reset_for_game(rc::Cpu&, MilitaryAdvisor self) {
+	self.hovered_unit() = 0;
+	self.sounded_unit() = 0;
+	self.hovered_city() = 0;
+	self.sounded_city() = 0;
+	self.shown_player() = -1;
+	for (uint32_t side = 0; side < 2; ++side) {
+		self.first_type_row()[side] = 0;
+		self.type_row_count()[side] = 0;
+		self.first_city_row()[side] = 0;
+		self.city_row_count()[side] = 0;
+		for (uint32_t column = 0; column < 6; ++column) {
+			self.row_columns()[side][column] = 0;
+			self.row_columns()[side + 2][column] = 0;
+			self.row_ranges()[side][column] = 0;
+		}
+		for (uint32_t list = 0; list < 2; ++list) {
+			self.panel_columns()[2 * side + list] = 0;
+			self.capture_ranges()[2 * side + list] = 0;
+		}
+	}
+	for (uint32_t i = 0; i < decltype(self.panel_row_limits())::count; ++i) self.panel_row_limits()[i] = 0;
 }
 
-void military_advisor_reset_for_game(rc::Cpu& c, uint32_t self) {
-	for (uint32_t at = 0x35b4; at <= 0x35e4; at += 4) zero(c, self + at);
-	// The civilization shown.
-	rc::wr32(c.mem, self + 0x35c4, ~0u);
-	// Its lists' four scrolls and two limits, six each.
-	for (uint32_t k = 0; k < 6; ++k)
-		for (const uint32_t at : {0x3cd8u, 0x3cf0u, 0x3d08u, 0x3d20u, 0x28cf4u, 0x28d0cu}) zero(c, self + at + 4 * k);
-	for (const uint32_t at : {0x3d38u, 0x3d3cu, 0x3d40u, 0x3d44u, 0x28ce4u, 0x28ce8u, 0x28cecu, 0x28cf0u, 0x28d24u, 0x28d28u,
-	                          0x28d2cu, 0x28d30u})
-		zero(c, self + at);
+void foreign_advisor_reset_for_game(rc::Cpu& c, ForeignAdvisor self) {
+	const ForeignRecord record = self.record();
+	record.mode() = 0;
+	for (uint32_t i = 0; i < decltype(self.best_unit())::count; ++i) self.best_unit()[i] = -1;
+	if (loading_game(c)) return;
+	for (uint32_t i = 0; i < decltype(record.mode_0_boxes())::count; ++i) record.mode_0_boxes()[i] = i < 2;
+	for (uint32_t i = 0; i < decltype(record.mode_1_boxes())::count; ++i) record.mode_1_boxes()[i] = i < 2;
 }
 
-void foreign_advisor_reset_for_game(rc::Cpu& c, uint32_t self) {
-	zero(c, self + 0x5d4);
-	none(c, self + 0x3758, 0x20);
-	if (rc::rd8(c.mem, globals::loading)) return;
-	for (uint32_t k = 0; k < 6; ++k) rc::wr8(c.mem, self + 0x600 + k, k < 2 ? 1 : 0);
-	for (uint32_t k = 0; k < 3; ++k) rc::wr8(c.mem, self + 0x606 + k, k < 2 ? 1 : 0);
-}
-
-void culture_advisor_reset_for_game(rc::Cpu& c, uint32_t self) {
-	for (const uint32_t at : {0x2948u, 0x294cu, 0x3150u, 0x3154u, 0x3158u, 0x3178u, 0x317cu}) zero(c, self + at);
-	none(c, self + 0x2950, 0x200);
-	none(c, self + 0x315c, 7);
+void culture_advisor_reset_for_game(rc::Cpu&, CultureAdvisor self) {
+	self.first_city() = 0;
+	self.city_count() = 0;
+	self.selected_row() = 0;
+	self.building_count() = 0;
+	self.first_building() = 0;
+	self.previous_first_city() = 0;
+	self.previous_first_building() = 0;
+	for (uint32_t i = 0; i < decltype(self.city_ids())::count; ++i) self.city_ids()[i] = -1;
+	for (uint32_t i = 0; i < decltype(self.shown_buildings())::count; ++i) self.shown_buildings()[i] = -1;
 }
 
 } // namespace civ3::ui

@@ -2,13 +2,17 @@
 // the lookup, the insert its makers inline, the reset, growth and clear,
 // and the deferred deletion's list.
 
+#include "civ3/game/native/id_list.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/id_list.h"
 #include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(id_list_reset);
-CIV3_HAND_WRITTEN(id_list_grow);
-CIV3_HAND_WRITTEN(deferred_delete);
+
+namespace {
+
+CIV3_GLOBAL(the_deferred_deletions, deferred_deletions, civ3::IdList);
+
+} // namespace
 
 namespace civ3::id_list {
 
@@ -80,7 +84,7 @@ void clear(rc::Cpu& c, IdList list, bool deferred) {
 		list.slots()[u32(i)].next_free() = -1;
 		if (const uint32_t item = list.slots()[u32(i)].item()) {
 			if (deferred) direct<deferred_delete>(c, item);
-			else call_virtual(c, item, 0, {1});
+			else IdItem(c, item).delete_with(c, 1u);
 		}
 		list.slots()[u32(i)].item() = 0;
 	}
@@ -88,7 +92,7 @@ void clear(rc::Cpu& c, IdList list, bool deferred) {
 
 void deferred_delete(rc::Cpu& c, uint32_t item) {
 	if (!item) return;
-	const IdList list(c, globals::deferred_deletions);
+	const IdList list = the_deferred_deletions(c);
 	if (!list.slots().get()) {
 		list.capacity() = start_capacity;
 		list.slots().set(direct<crt::operator_new>(c, start_capacity * sizeof(IdSlot::Layout)).addr);
@@ -113,12 +117,13 @@ void deferred_delete(rc::Cpu& c, uint32_t item) {
 
 uint32_t insert(rc::Cpu& c, uint32_t depth, IdList list, int32_t& id, const std::function<uint32_t()>& make) {
 	const auto reset = [&] {
-		if (!list.slots().get()) method_at(c, depth, civ3_id_list_reset, list.addr, {start_capacity});
+		if (!list.slots().get()) civ3::direct_at<civ3::id_list::reset>(c, depth, civ3::IdList(c, list.addr),
+			static_cast<int32_t>(start_capacity));
 	};
 	if (id < 0) {
 		reset();
 		if (list.last() == list.capacity() - 1 && list.free_count() == 0)
-			method_at(c, depth, civ3_id_list_grow, list.addr);
+			civ3::direct_at<civ3::id_list::grow>(c, depth, civ3::IdList(c, list.addr));
 		if (list.free_count() > 0) {
 			id = list.free_head();
 			list.free_head() = list.slots()[u32(id)].next_free();
@@ -140,14 +145,15 @@ uint32_t insert(rc::Cpu& c, uint32_t depth, IdList list, int32_t& id, const std:
 }
 
 void put(rc::Cpu& c, uint32_t depth, IdList list, int32_t id, uint32_t obj) {
-	if (!list.slots().get()) method_at(c, depth, civ3_id_list_reset, list.addr, {start_capacity});
+	if (!list.slots().get()) civ3::direct_at<civ3::id_list::reset>(c, depth, civ3::IdList(c, list.addr),
+		static_cast<int32_t>(start_capacity));
 	const uint32_t item = obj + IdList::item_base;
 	if (id <= list.last() && list.slots()[u32(id)].item()) {
-		method_at(c, depth, civ3_deferred_delete, list.slots()[u32(id)].item());
+		civ3::direct_at<civ3::id_list::deferred_delete>(c, depth, list.slots()[u32(id)].item());
 		list.slots()[u32(id)].item() = item;
 		return;
 	}
-	while (id > list.capacity() - 1) method_at(c, depth, civ3_id_list_grow, list.addr);
+	while (id > list.capacity() - 1) civ3::direct_at<civ3::id_list::grow>(c, depth, civ3::IdList(c, list.addr));
 	// The slots between the last and this one become free.
 	if (id > list.last()) {
 		for (int32_t free = list.last() + 1; free != id; ++free) {
@@ -189,8 +195,8 @@ CIV3_ADAPTER(id_list_clear, civ3::id_list::clear);
 // deferred_deletions_flush(): each object handed to the deferred deletion
 // deleted (its slot 0 with 1, from its list-item base), its slot freed
 // first, as the turns and the saves' loads do between their steps.
-CIV3_CDECL(deferred_deletions_flush) {
-	const civ3::IdList list(c, civ3::globals::deferred_deletions);
+void civ3::game::deferred_deletions_flush(rc::Cpu& c) {
+	const civ3::IdList list = the_deferred_deletions(c);
 	for (int32_t i = 0; i <= list.last(); ++i) {
 		if (!list.slots().get()) continue;
 		const civ3::IdSlot slot = list.slots()[static_cast<uint32_t>(i)];
@@ -200,9 +206,9 @@ CIV3_CDECL(deferred_deletions_flush) {
 		slot.next_free() = list.free_head().get();
 		list.free_head() = i;
 		list.free_count() = list.free_count() + 1;
-		civ3::virtual_at(c, 4, item, 0, {1});
+		civ3::IdItem(c, item).delete_with_at(c, 4, 1u);
 	}
-	return c.eax;
 }
+CIV3_ADAPTER(deferred_deletions_flush, civ3::game::deferred_deletions_flush);
 
 CIV3_ADAPTER(deferred_delete, civ3::id_list::deferred_delete);

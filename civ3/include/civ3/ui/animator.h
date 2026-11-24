@@ -71,9 +71,11 @@ struct Animator : View<Animator, AnimatorLayout> {
 	            scroll_x, scroll_y, last, now)
 };
 
-inline Animator the_animator(const rc::Cpu& c) { return {c, globals::animator}; }
+CIV3_GLOBAL(the_animator, animator, Animator);
 
 namespace ui {
+
+int32_t animator_add_moving(rc::Cpu& c, Animator self, Unit unit);
 
 // A frame of the animator (0x004eec40, C3X's Animator_update):
 // nothing while nothing runs; else the time since the last frame, the map
@@ -204,3 +206,5 @@ CIV3_NATIVE(thiscall, civ3::ui::animator_collect_units, animator_collect_units);
 CIV3_NATIVE(thiscall, civ3::ui::animator_queue_animations, animator_queue_animations);
 CIV3_NATIVE(thiscall, civ3::ui::animator_construct, animator_construct);
 CIV3_NATIVE(thiscall, civ3::ui::unit_seen_by, unit_seen_by);
+
+CIV3_NATIVE(thiscall, civ3::ui::animator_add_moving, animator_add_moving);

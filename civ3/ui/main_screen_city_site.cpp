@@ -1,6 +1,9 @@
 // The city site that a unit that can found a city shows on the main screen:
 // the border its new city's tiles would have.
 
+#include "civ3/guest/frame.h"
+#include "civ3/source_literals.h"
+#include "civ3/engine/native/lines.h"
 #include "civ3/game/map.h"
 #include "civ3/game/map_placement.h"
 #include "civ3/game/player.h"
@@ -13,28 +16,12 @@
 
 #include <cstring>
 
-CIV3_HAND_WRITTEN(main_screen_draw_city_site);
-CIV3_HAND_WRITTEN(unit_can_perform_command);
-CIV3_HAND_WRITTEN(map_tile);
-CIV3_HAND_WRITTEN(map_city_site_blocked);
-CIV3_HAND_WRITTEN(neighbor_offset);
-CIV3_HAND_WRITTEN(map_wrap_x);
-CIV3_HAND_WRITTEN(map_wrap_y);
-CIV3_HAND_WRITTEN(map_neighbor_index);
-CIV3_HAND_WRITTEN(territory_claimant_at);
-CIV3_HAND_WRITTEN(territory_hole_owner);
-CIV3_HAND_WRITTEN(main_screen_tile_to_point);
-CIV3_HAND_WRITTEN(player_civ_color);
-CIV3_HAND_WRITTEN(opengl_init);
-CIV3_HAND_WRITTEN(opengl_set_color);
-CIV3_HAND_WRITTEN(opengl_set_line_width);
-CIV3_HAND_WRITTEN(opengl_set_opacity);
-CIV3_HAND_WRITTEN(opengl_draw_line);
-CIV3_HAND_WRITTEN(neighbor_index_of_offset);
 
 namespace civ3::ui {
 
 namespace {
+
+CIV3_GLOBAL(site_line_renderer, opengl_renderer, LineRenderer);
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
@@ -75,8 +62,9 @@ void main_screen_draw_city_site(rc::Cpu& c, MainScreen self) {
 	// the original's frame has them, as their addresses are passed on; its
 	// calls below 0x44 bytes of frame, 0x48 from the sides on.
 	constexpr uint32_t depth = 0x44, sides_depth = 0x48;
-	const uint32_t dx_at = c.esp - 0x20, dy_at = c.esp - 0x1c, px_at = c.esp - 0x34, py_at = c.esp - 0x38;
-	const auto rd = [&](uint32_t at) { return static_cast<int32_t>(rc::rd32(c.mem, at)); };
+	const Frame frame(c);
+	const Local<int32_t> dx = frame.local<int32_t>(0x20), dy = frame.local<int32_t>(0x1c);
+	const Local<int32_t> point_x = frame.local<int32_t>(0x34), point_y = frame.local<int32_t>(0x38);
 	const Map map = the_map(c);
 	const auto unit = [&] { return Unit(c, self.current_unit()); };
 	int32_t x = -1, y = -1;
@@ -94,44 +82,48 @@ void main_screen_draw_city_site(rc::Cpu& c, MainScreen self) {
 			}
 		}
 	}
-	const uint32_t lines = globals::opengl_renderer;
-	method_at(c, depth, civ3_opengl_init, lines, {self.addr + Form::surface_at});
-	const uint32_t colour = method_at(c, depth, civ3_player_civ_color, civ3::player(c, u32(unit().owner())).addr);
-	method_at(c, depth, civ3_opengl_set_color, lines, {colour});
-	method_at(c, depth, civ3_opengl_set_line_width, lines, {2});
-	method_at(c, depth, civ3_opengl_set_opacity, lines, {0x80});
+	const LineRenderer lines = site_line_renderer(c);
+	civ3::direct_at<civ3::engine::opengl_init>(c, depth, lines,
+		self.surface());
+	const uint32_t colour = civ3::direct_at<civ3::players::civ_color>(c, depth,
+		civ3::Player(c, civ3::player(c, u32(unit().owner())).addr));
+	civ3::direct_at<civ3::engine::opengl_set_color>(c, depth, lines, colour);
+	civ3::direct_at<civ3::engine::opengl_set_line_width>(c, depth, lines, 2);
+	civ3::direct_at<civ3::engine::opengl_set_opacity>(c, depth, lines, 0x80);
 	if (x >= 0 && x < map.width() && y >= 0 && y < map.height()) {
 		if (self.site_unit() != unit().id() || self.site_x() != x || self.site_y() != y) {
 			self.site_unit() = unit().id();
 			self.site_x() = x;
 			self.site_y() = y;
-			civ3::guest_fill(c.mem, self.site_sides().addr, 0, sizeof(MainScreenLayout::site_sides));
+			for (int32_t row = 0; row < site_tiles; ++row)
+				for (int32_t side = 0; side < 4; ++side) self.site_sides()[row][side] = 0;
 			if (!direct_at<map::city_site_blocked>(c, sides_depth, map, x, y, self.screen_player(), true)) {
 				// Whether a tile the site reaches by neighbour index n, at the
-				// offsets dx_at and dy_at hold, would be its owner's.
+				// offsets dx and dy hold, would be its owner's.
 				const auto would_be = [&](int32_t n, int32_t tx, int32_t ty, int32_t claimant) {
 					if (n < near_tiles) return claimant == unit().owner() || claimant == 0;
 					if (n >= site_tiles) return false;
 					const Tile t = direct_at<map::tile>(c, sides_depth, map, static_cast<int32_t>(index_of(map, tx, ty)));
-					if ((virtual_at(c, sides_depth, t.addr, Tile::get_territory_slot) & 0xff) == u32(unit().owner())) return true;
+					if ((static_cast<uint32_t>(t.get_territory_at(c, sides_depth)) & 0xff) == u32(unit().owner())) return true;
 					const int32_t owner = unit().owner();
 					const auto hole = static_cast<int32_t>(
-					    call_at(c, sides_depth + 4, civ3_neighbor_index_of_offset, {u32(away(rd(dx_at))), u32(away(rd(dy_at))), 9}));
+					    static_cast<uint32_t>(civ3::direct_at<civ3::map::neighbor_index_of_offset>(c, sides_depth + 4, away(dx.get()),
+					     away(dy.get()), 9)));
 					return direct_at<territory::hole_owner>(c, sides_depth, map, tx, ty, hole, owner) == owner;
 				};
 				for (int32_t k = 0; k < site_tiles; ++k) {
-					direct_at<map::neighbor_offset>(c, sides_depth, k, gaddr<int32_t>(dx_at), gaddr<int32_t>(dy_at));
-					const int32_t nx = direct_at<map::wrap_x>(c, sides_depth, map, rd(dx_at) + x);
-					const int32_t ny = direct_at<map::wrap_y>(c, sides_depth, map, rd(dy_at) + y);
+					direct_at<map::neighbor_offset>(c, sides_depth, k, dx.ptr(), dy.ptr());
+					const int32_t nx = direct_at<map::wrap_x>(c, sides_depth, map, dx.get() + x);
+					const int32_t ny = direct_at<map::wrap_y>(c, sides_depth, map, dy.get() + y);
 					if (!on_map(map, nx, ny)) continue;
 					if (!would_be(k, nx, ny, direct_at<territory::claimant_at>(c, sides_depth, map, nx, ny))) continue;
 					for (int32_t j = 0; j < 4; ++j) {
-						const int32_t mx = direct_at<map::wrap_x>(c, sides_depth, map, rd(globals::diagonal_dx + 4 * u32(j)) + nx);
-						const int32_t my = direct_at<map::wrap_y>(c, sides_depth, map, rd(globals::diagonal_dy + 4 * u32(j)) + ny);
+						const int32_t mx = direct_at<map::wrap_x>(c, sides_depth, map, ::civ3::source_literals::diagonal_dx.get()[j] + nx);
+						const int32_t my = direct_at<map::wrap_y>(c, sides_depth, map, ::civ3::source_literals::diagonal_dy.get()[j] + ny);
 						if (!on_map(map, mx, my)) continue;
 						const int32_t claimant = direct_at<territory::claimant_at>(c, sides_depth, map, mx, my);
 						const int32_t n = direct_at<map::neighbor_index>(c, sides_depth, map, x, y, mx, my, 0x31);
-						direct_at<map::neighbor_offset>(c, sides_depth, n, gaddr<int32_t>(dx_at), gaddr<int32_t>(dy_at));
+						direct_at<map::neighbor_offset>(c, sides_depth, n, dx.ptr(), dy.ptr());
 						if (!would_be(n, mx, my, claimant)) self.site_sides()[k][j] = 1;
 					}
 				}
@@ -148,27 +140,28 @@ void main_screen_draw_city_site(rc::Cpu& c, MainScreen self) {
 			if (!(map.wrap_flags() & flag)) return v;
 			return v < 0 ? v + size : v >= size ? v - size : v;
 		};
-		const auto zoomed = [&] { return static_cast<uint8_t>(virtual_at(c, sides_depth, globals::map, Map::zoomed_slot)) != 0; };
+		const auto zoomed = [&] { return static_cast<uint8_t>(map.zoomed_at(c, sides_depth)) != 0; };
 		for (int32_t k = 0; k < site_tiles; ++k) {
-			direct_at<map::neighbor_offset>(c, sides_depth, k, gaddr<int32_t>(dx_at), gaddr<int32_t>(dy_at));
-			const int32_t sx = wrap(rd(dx_at) + x, map.width(), Map::wraps_x);
-			const int32_t sy = wrap(rd(dy_at) + y, map.height(), Map::wraps_y);
+			direct_at<map::neighbor_offset>(c, sides_depth, k, dx.ptr(), dy.ptr());
+			const int32_t sx = wrap(dx.get() + x, map.width(), Map::wraps_x);
+			const int32_t sy = wrap(dy.get() + y, map.height(), Map::wraps_y);
 			if (!on_map(map, sx, sy)) continue;
 			for (int32_t j = 0; j < 4; ++j) {
-				const int32_t ox = rd(globals::diagonal_dx + 4 * u32(j)), oy = rd(globals::diagonal_dy + 4 * u32(j));
+				const int32_t ox = ::civ3::source_literals::diagonal_dx.get()[j], oy = ::civ3::source_literals::diagonal_dy.get()[j];
 				if (!on_map(map, wrap(ox + sx, map.width(), Map::wraps_x), wrap(oy + sy, map.height(), Map::wraps_y))) continue;
 				if (!self.site_sides()[k][j]) continue;
-				direct_at<main_screen_tile_to_point>(c, sides_depth, the_main_screen(c), sx, sy, gaddr<int32_t>(px_at),
-				                                     gaddr<int32_t>(py_at));
+				direct_at<main_screen_tile_to_point>(c, sides_depth, the_main_screen(c), sx, sy, point_x.ptr(),
+				                                     point_y.ptr());
 				const bool zoom = zoomed();
 				const int32_t across = (zoom ? 0x40 : 0x80) >> 1, down = (zoom ? 0x20 : 0x40) >> 1;
-				const int32_t px = rd(px_at) + across, py = rd(py_at) + down;
-				method_at(c, sides_depth, civ3_opengl_draw_line, lines, {u32(ox * across + px), u32(py), u32(px), u32(down * oy + py)});
+				const int32_t px = point_x.get() + across, py = point_y.get() + down;
+				civ3::direct_at<civ3::engine::opengl_draw_line>(c, sides_depth, lines,
+					ox * across + px, py, px, down * oy + py);
 			}
 		}
 	}
 	self.city_site_drawn() = 1;
-	Animator(c, self.addr + MainScreen::animator_at).present_all() = 1;
+	Animator(c, self.animator().addr).present_all() = 1;
 }
 
 } // namespace civ3::ui

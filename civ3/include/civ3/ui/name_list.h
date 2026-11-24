@@ -5,9 +5,11 @@
 // functions.
 #pragma once
 
+#include "civ3/engine/flc.h"
 #include "civ3/guest/override.h"
-#include "civ3/guest/native.h"
+#include "civ3/guest/virtual.h"
 #include "civ3/guest/view.h"
+#include "civ3/guest/virtual.h"
 
 namespace civ3 {
 
@@ -45,6 +47,9 @@ static_assert(sizeof(NameItemLayout) == 0x18);
 
 struct NameItem : View<NameItem, NameItemLayout> {
 	using View::View;
+	static NameItem from_arena_base(ArenaVirtualBase base) {
+		return {base.mem, base.addr - static_cast<uint32_t>(offsetof(NameItemLayout, base_vtable))};
+	}
 	CIV3_FIELDS(vbtable, name, unknown_8, tag, base_vtable, base_arena)
 };
 
@@ -69,6 +74,9 @@ static_assert(sizeof(NameNodeLayout) == 0x1c);
 
 struct NameNode : View<NameNode, NameNodeLayout> {
 	using View::View;
+	static NameNode from_arena_base(ArenaVirtualBase base) {
+		return {base.mem, base.addr - static_cast<uint32_t>(offsetof(NameNodeLayout, base_vtable))};
+	}
 	CIV3_FIELDS(vbtable, id, item, next, prev, base_vtable, base_arena)
 };
 
@@ -104,16 +112,21 @@ static_assert(sizeof(NameListLayout) == 0x30);
 
 struct NameList : View<NameList, NameListLayout> {
 	using View::View;
+	static NameList from_arena_base(ArenaVirtualBase base) {
+		return {base.mem, base.addr - static_cast<uint32_t>(offsetof(NameListLayout, base_vtable))};
+	}
 	CIV3_FIELDS(vtable, vbtable, first, cursor, count, index, arena, name, unknown_20, tag, base_vtable, base_arena)
+	CIV3_VIRTUAL(free_item, 4, void(NameItem))
 
 	// The base class (name_list_base_construct) ends here: a complete one
 	// has its virtual base, an arena object, at this offset, where the list
 	// has its staged fields.
 	static constexpr uint32_t base_size = 0x1c;
+	gaddr<void> base_entry() const { return name().addr; }
 
-	NameNode at_cursor() const { return {mem, cursor()}; }
+	NameNode at_cursor() const { return at_address<NameNode>(cursor().get()); }
 	// The cursor's item (name_list_current), which a list with nodes has.
-	NameItem current() const { return {mem, at_cursor().item().get()}; }
+	NameItem current() const { return *at_cursor().item(); }
 	// The cursor at the first node, where the list has one.
 	void rewind() const {
 		if (count() - 1 >= 0) {
@@ -195,6 +208,10 @@ void name_list_sort(rc::Cpu& c, NameList self, int32_t mode);
 int32_t name_list_fill_item(rc::Cpu& c, NameList self, NameItem item);
 void name_list_free_item(rc::Cpu& c, NameList self, NameItem item);
 
+uint32_t name_list_add(rc::Cpu& c, NameList self, int32_t id);
+
+uint32_t name_list_add_first(rc::Cpu& c, NameList list, gaddr<const char> text, int32_t id, uint32_t metadata, uint32_t tag);
+
 } // namespace ui
 } // namespace civ3
 
@@ -208,3 +225,18 @@ CIV3_NATIVE(thiscall, civ3::ui::name_list_next, name_list_next);
 CIV3_NATIVE(thiscall, civ3::ui::name_list_sort, name_list_sort);
 CIV3_NATIVE(thiscall, civ3::ui::name_list_fill_item, name_list_fill_item);
 CIV3_NATIVE(thiscall, civ3::ui::name_list_free_item, name_list_free_item);
+
+CIV3_NATIVE(thiscall, civ3::ui::name_list_add, name_list_add);
+namespace civ3::ui {
+void arena_list_destruct(rc::Cpu& c, gaddr<void> arena_base);
+} // namespace civ3::ui
+
+CIV3_NATIVE(thiscall, civ3::ui::arena_list_destruct, arena_list_destruct);
+
+namespace civ3::ui {
+void name_list_virtual_base_destruct(rc::Cpu& c, gaddr<void> base);
+} // namespace civ3::ui
+
+CIV3_NATIVE(thiscall, civ3::ui::name_list_virtual_base_destruct, name_list_base_destruct);
+
+CIV3_NATIVE(thiscall, civ3::ui::name_list_add_first, name_list_add_first);

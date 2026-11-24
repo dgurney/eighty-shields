@@ -193,7 +193,7 @@ pub fn definitions_of(src: &str, module: &Module) -> Res<FxMap<String, String>> 
 /// headers, which is as far as a reason in words can be checked. Each named
 /// caller must be hand-written, its original must call the function or take its
 /// address (`refs`, the original's callers and address takers of an entry), and
-/// the file that defines it must name the function: `crt::<name>`,
+/// the file that defines it must name the function: `crt::<name>`, `crt::<name>_msvc`,
 /// `<prefix>_<name>`, `entries::<name>`, `<MACROS>_HAND_WRITTEN(<name>)` or
 /// the C++ function named in its native adapter. The
 /// callers that need the function needn't all be named. `defs` (definitions_of)
@@ -244,7 +244,7 @@ pub fn check_needed_by(
                 let native = adapter.captures_iter(&texts[rel.as_str()]).find(|m| &m[1] == n);
                 let native = native.map_or_else(String::new, |m| format!(r"|\b{}\b", regex::escape(&m[2])));
                 let named = Regex::new(&format!(
-                    r"\b(?:crt::|{prefix}_|entries::){name}\b|\b{macros}_HAND_WRITTEN\(\s*{name}\b{native}",
+                    r"\b(?:crt::{name}(?:_msvc)?|(?:{prefix}_|entries::){name})\b|\b{macros}_HAND_WRITTEN\(\s*{name}\b{native}",
                     prefix = module.prefix,
                     macros = module.macros,
                     name = regex::escape(n)

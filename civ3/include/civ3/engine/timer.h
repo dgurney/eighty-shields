@@ -1,17 +1,20 @@
 // The engine timer, shared by windows, buttons and hover regions.
 #pragma once
 
-#include "civ3/guest/view.h"
+#include "civ3/guest/code.h"
 
 namespace civ3 {
 
+using TimerCallback = Code<uint32_t(uint32_t)>;
+using TimerMethod = Code<uint32_t(uint32_t, uint32_t)>;
+
 struct EngineTimerLayout {
-	uint32_t vtable;
-	uint32_t direct_callback;
+	vptr vtable;
+	Code<uint32_t()> direct_callback;
 	uint32_t flags;
 	uint32_t id;
-	uint32_t callback;
-	uint32_t method;
+	TimerCallback callback;
+	TimerMethod method;
 	uint32_t receiver;
 	uint32_t user;
 	uint32_t interval;

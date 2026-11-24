@@ -11,11 +11,22 @@
 // last, as _input's INC and UN_INC do; `end` is never given back.
 #pragma once
 
+#include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
 
 namespace civ3::crt::scan {
 
 constexpr int32_t end = -1;
+
+// The stream as _input reads it: the buffer's next byte, then _filbuf
+// (0x00651083), and a byte but EOF given back with _ungetc_lk (0x0065109d).
+struct Stream {
+	rc::Cpu& c;
+	uint32_t depth;
+	gaddr<CrtFile> file;
+	int32_t get();
+	void unget(int32_t byte);
+};
 
 // A guest string, which ends at its terminator: sscanf's string FILE, whose
 // count is the string's length (0x0064addc), gives EOF there however often
@@ -24,7 +35,7 @@ struct Text {
 	const rc::Cpu& c;
 	uint32_t at;
 	int32_t get() {
-		const uint8_t b = rc::rd8(c.mem, at);
+		const uint8_t b = Bytes(c, at).at<uint8_t>(0);
 		if (!b) return end;
 		++at;
 		return b;

@@ -5,14 +5,17 @@
 // the transport's popup; and the int vector's constructor and destructor
 // that they and the advisors' rows of units use.
 
+#include "civ3/game/unit_state.h"
+#include "civ3/ui/game_popup.h"
+#include "civ3/game/int_vector.h"
+#include "civ3/guest/frame.h"
+#include "civ3/game/native/unit_statics.h"
+#include "civ3/game/native/int_vector.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(int_vector_insert);
-CIV3_HAND_WRITTEN(vector_out_of_range);
-CIV3_HAND_WRITTEN(game_popup_destruct);
 
 namespace {
 
@@ -68,11 +71,13 @@ IntVector flak_units_construct(rc::Cpu& c, IntVector v) {
 	v.first().set(0);
 	v.last().set(0);
 	v.end().set(0);
-	rc::wr32(c.mem, c.esp - depth, 0);
-	method_at(c, depth, civ3_int_vector_insert, v.allocator().addr, {0, flak_slots, c.esp - depth});
+	civ3::Local<int32_t> zero = civ3::Frame(c).local<int32_t>(depth);
+	zero = 0;
+	civ3::direct_at<civ3::int_vector::insert>(c, depth, civ3::biq::IntVector(c, v.allocator().addr), 0, flak_slots,
+		zero.addr);
 	for (uint32_t i = 0; i < flak_slots; ++i) {
-		if (size_of(v) <= i) method_at(c, depth, civ3_vector_out_of_range, v.allocator().addr);
-		rc::wr32(c.mem, v.first().get() + 4 * i, 0);
+		if (size_of(v) <= i) civ3::direct_at<civ3::game::vector_out_of_range>(c, depth, v.allocator().addr);
+		v.first()[i].set(static_cast<int32_t>(0));
 	}
 	return v;
 }
@@ -84,15 +89,24 @@ CIV3_ADAPTER(int_vector_destruct, civ3::units::int_vector_destruct);
 CIV3_ADAPTER(flak_units_construct, civ3::units::flak_units_construct);
 
 // The destructors that atexit is given.
-CIV3_CDECL(flak_units_destroy) {
-	return civ3::direct<civ3::units::int_vector_destruct>(c, IntVector(c, civ3::globals::flak_units));
+uint32_t civ3::game::flak_units_destroy(rc::Cpu& c) {
+	return civ3::direct<civ3::units::int_vector_destruct>(c, civ3::flak_candidates(c));
 }
-CIV3_CDECL(stealth_target_candidates_destroy) {
-	destroy(c, IntVector(c, civ3::globals::stealth_target_candidates));
+CIV3_ADAPTER(flak_units_destroy, civ3::game::flak_units_destroy);
+uint32_t civ3::game::stealth_target_candidates_destroy(rc::Cpu& c) {
+	destroy(c, civ3::stealth_target_candidates(c));
 	return 0;
 }
-CIV3_CDECL(stealth_target_popup_destroy) {
-	return civ3::call_method(c, civ3_game_popup_destruct, civ3::globals::stealth_target_popup);
+CIV3_ADAPTER(stealth_target_candidates_destroy, civ3::game::stealth_target_candidates_destroy);
+void civ3::game::stealth_target_popup_destroy(rc::Cpu& c) {
+	civ3::direct<civ3::ui::game_popup_destruct>(c, civ3::stealth_target_popup(c));
 }
-CIV3_CDECL(telepad_popup_destroy) { return civ3::call_method(c, civ3_game_popup_destruct, civ3::globals::telepad_popup); }
-CIV3_CDECL(popup_destroy) { return civ3::call_method(c, civ3_game_popup_destruct, civ3::globals::popup); }
+CIV3_ADAPTER(stealth_target_popup_destroy, civ3::game::stealth_target_popup_destroy);
+void civ3::game::telepad_popup_destroy(rc::Cpu& c) {
+	civ3::direct<civ3::ui::game_popup_destruct>(c, civ3::telepad_popup(c));
+}
+CIV3_ADAPTER(telepad_popup_destroy, civ3::game::telepad_popup_destroy);
+void civ3::game::popup_destroy(rc::Cpu& c) {
+	civ3::direct<civ3::ui::game_popup_destruct>(c, civ3::unit_selection_popup(c));
+}
+CIV3_ADAPTER(popup_destroy, civ3::game::popup_destroy);

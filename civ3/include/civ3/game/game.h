@@ -43,6 +43,7 @@ struct Date : View<Date, DateLayout> {
 	// record of the GAME's record version 1 (0x005df7a0), which copies the
 	// 0x50 bytes from 0x1c to 0x6b whatever the record's size.
 	static constexpr uint32_t read_version_1 = 0x14;
+	CIV3_VIRTUAL(read_old_record, read_version_1, uint32_t(gaddr<const void>))
 };
 
 // A date's record's block: all of its fields after the DataIO.
@@ -96,7 +97,7 @@ struct GameLayout {
 	uint32_t human_players;            // 0x064, a bit per player played by a person
 	uint32_t player_bits;              // 0x068, a bit per player in the game
 	uint32_t races;                    // 0x06c, a bit per RACE record of a player in the game
-	uint8_t unknown_070[0x0bc - 0x070]; // 0x070
+	uint8_t barbarian_tribes_in_use[0x0bc - 0x070]; // 0x070, each occupied camp's tribe is marked
 	int32_t players_by_rank[32];       // 0x0bc, by power rank, 31 the strongest (game_power_ranking)
 	uint8_t unknown_13c[0x140 - 0x13c]; // 0x13c
 	int32_t continent_count;           // 0x140, of the array at 0x4f0 (as many as the CONT records)
@@ -167,7 +168,7 @@ static_assert(offsetof(GameLayout, unknown_060) == 0x060);
 static_assert(offsetof(GameLayout, human_players) == 0x064);
 static_assert(offsetof(GameLayout, player_bits) == 0x068);
 static_assert(offsetof(GameLayout, races) == 0x06c);
-static_assert(offsetof(GameLayout, unknown_070) == 0x070);
+static_assert(offsetof(GameLayout, barbarian_tribes_in_use) == 0x070);
 static_assert(offsetof(GameLayout, players_by_rank) == 0x0bc);
 static_assert(offsetof(GameLayout, unknown_13c) == 0x13c);
 static_assert(offsetof(GameLayout, continent_count) == 0x140);
@@ -213,7 +214,7 @@ struct Game : View<Game, GameLayout> {
 	using View::View;
 	CIV3_FIELDS(io, save_nonce, preferences, flags, debug_bits, difficulty, unknown_030, unit_count, city_count,
 	            colony_count, nuclear_events, warming_level, end_kind, winner, un_countdown, turn, unknown_058, random, unknown_060,
-	            human_players, player_bits, races, unknown_070, players_by_rank, unknown_13c, continent_count, last_player,
+	            human_players, player_bits, races, barbarian_tribes_in_use, players_by_rank, unknown_13c, continent_count, last_player,
 	            airbase_count, victory_location_count,
 	            radar_tower_count, outpost_count, unknown_158, is_pbem, password, time_limit, victory_point_limit,
 	            turn_limit, play_time, un_owner, un_voted, un_votes, un_candidates, un_accepted,

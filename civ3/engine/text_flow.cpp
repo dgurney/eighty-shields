@@ -5,6 +5,24 @@
 // (where the originals have a local) or the first argument's slot (where they
 // reuse it), and the calls that follow go below it.
 
+#include "civ3/engine/native/text_flow.h"
+#include "civ3/engine/native/text_alignment.h"
+#include "civ3/engine/native/text_markup.h"
+#include "civ3/engine/native/text_run.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/code.h"
+#include "civ3/engine/source_literals.h"
+#include "civ3/source_literals.h"
+#include "civ3/guest/override.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_dropdown_limit, "Maximum drop down spots exceeded!");
+
+} // namespace source_literals
+} // namespace
+
 #include "platform/dialog.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/text_layout.h"
@@ -12,32 +30,20 @@
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/regions.h"
 
-#include <cstring>
-
-CIV3_HAND_WRITTEN(surface_wrap_text);
-CIV3_HAND_WRITTEN(surface_line_height);
-CIV3_HAND_WRITTEN(surface_text_width);
-CIV3_HAND_WRITTEN(surface_baseline_height);
-CIV3_HAND_WRITTEN(surface_draw_text);
-CIV3_HAND_WRITTEN(surface_draw_text_centered);
-CIV3_HAND_WRITTEN(surface_draw_text_right);
-CIV3_HAND_WRITTEN(surface_draw_text_in_rect);
-CIV3_HAND_WRITTEN(surface_append_text_measure);
-CIV3_HAND_WRITTEN(surface_append_text_flow);
-CIV3_HAND_WRITTEN(surface_draw_text_fit);
-CIV3_HAND_WRITTEN(surface_begin_text_flow);
-CIV3_HAND_WRITTEN(surface_end_text_flow);
-CIV3_HAND_WRITTEN(surface_render_text_run);
+#include <algorithm>
 
 namespace {
 
 using civ3::Clip;
 using civ3::Surface;
 using civ3::TextFlow;
-using civ3::method_at;
+using civ3::Bytes;
+using civ3::gaddr;
+using civ3::Local;
+namespace engine = civ3::engine;
 
 uint32_t length(const rc::Cpu& c, uint32_t text) {
-	return static_cast<uint32_t>(std::strlen(civ3::ptr(c, text)));
+	return static_cast<uint32_t>(Bytes(c, text).str().size());
 }
 
 // The styles and tag that the flows leave cleared as they end.
@@ -58,34 +64,32 @@ enum class Alignment { left, centred, right };
 // `available` is the guest dword for the width left, `depth` where the
 // calls go.
 uint32_t wrapped(rc::Cpu& c, Surface surface, uint32_t text, int32_t x, int32_t y, int32_t width,
-                 Alignment alignment, uint32_t available, uint32_t depth, uint32_t lines = 0, uint32_t count_out = 0) {
-	rc::wr32(c.mem, civ3::globals::text_flow_used, 0);
+                 Alignment alignment, Local<int32_t> available, uint32_t depth, uint32_t lines = 0, uint32_t count_out = 0) {
+	civ3::text_flow_used(c) = 0;
 	surface.lines() = 0;
 	if (alignment != Alignment::centred) surface.pending_indent() = surface.indent();
 	uint32_t written = 0;
 	for (;;) {
-		if (lines) rc::wr32(c.mem, lines + 4 * written++, text);
-		rc::wr32(c.mem, available, static_cast<uint32_t>(width));
-		rc::wr32(c.mem, civ3::globals::text_flow_used, 0);
+		if (lines) Bytes(c, lines).at<gaddr<const char>>(4 * written++).set(text);
+		available.set(width);
+		civ3::text_flow_used(c) = 0;
 		const uint32_t next =
-			method_at(c, depth, civ3_surface_wrap_text, surface.addr, {text, available, length(c, text)});
+			civ3::direct_at<engine::surface_wrap_text>(c, depth, surface, text, available.ptr(), length(c, text)).addr;
 		const uint32_t count = next ? next - text : length(c, text);
 		const auto ux = static_cast<uint32_t>(x), uy = static_cast<uint32_t>(y);
 		switch (alignment) {
 		case Alignment::left:
-			rc::wr32(c.mem, civ3::globals::last_text_x,
-			         method_at(c, depth, civ3_surface_draw_text, surface.addr, {text, ux, uy, count}));
+			civ3::last_text_x(c) = civ3::direct_at<engine::surface_draw_text>(c, depth, surface, text, ux, uy, count);
 			break;
 		case Alignment::centred:
-			method_at(c, depth, civ3_surface_draw_text_centered, surface.addr,
-			          {text, ux, uy, static_cast<uint32_t>(width), count});
+			civ3::direct_at<engine::surface_draw_text_centered>(c, depth, surface, text, ux, uy, width, count);
 			break;
 		case Alignment::right:
-			method_at(c, depth, civ3_surface_draw_text_right, surface.addr, {text, ux, uy, count});
+			civ3::direct_at<engine::surface_draw_text_right>(c, depth, surface, text, ux, uy, count);
 			break;
 		}
 		surface.lines() += 1;
-		y += static_cast<int32_t>(method_at(c, depth, civ3_surface_line_height, surface.addr));
+		y += static_cast<int32_t>(civ3::direct_at<engine::surface_line_height>(c, depth, surface));
 		if (alignment != Alignment::centred && surface.pending_indent()) {
 			const int32_t indent = surface.pending_indent();
 			width -= indent;
@@ -95,121 +99,121 @@ uint32_t wrapped(rc::Cpu& c, Surface surface, uint32_t text, int32_t x, int32_t 
 		if (!next) break;
 		text = next;
 	}
-	if (count_out) rc::wr32(c.mem, count_out, written);
+	if (count_out) civ3::deref(c, gaddr<uint32_t>(count_out)).set(written);
 	return static_cast<uint32_t>(y);
 }
 
 } // namespace
 
 // draw_text_in(text, x, y, width, height, count): in_rect's, of that area.
-CIV3_THISCALL(surface_draw_text_in, 6) {
-	const uint32_t text = A(0), x = A(1), y = A(2), width = A(3), height = A(4), count = A(5);
+uint32_t civ3::engine::surface_draw_text_in(rc::Cpu& c, Surface surface, gaddr<const char> input_text, uint32_t input_x, uint32_t input_y, uint32_t input_width, uint32_t input_height, int32_t input_length) {
+	const uint32_t text = input_text.addr, x = input_x, y = input_y, width = input_width, height = input_height, count = static_cast<uint32_t>(input_length);
 	// The rectangle, where the original's frame has it.
-	const Clip rect(c, c.esp - 0x10);
+	const Clip rect = civ3::Frame(c).local<Clip>(0x10);
 	rect.left() = static_cast<int32_t>(x);
 	rect.top() = static_cast<int32_t>(y);
 	rect.right() = static_cast<int32_t>(x + width);
 	rect.bottom() = static_cast<int32_t>(y + height);
-	return method_at(c, 0x14, civ3_surface_draw_text_in_rect, c.ecx, {text, rect.addr, count});
+	return civ3::direct_at<surface_draw_text_in_rect>(c, 0x14, surface, text, rect, count);
 }
+CIV3_ADAPTER(surface_draw_text_in, civ3::engine::surface_draw_text_in);
 
 // draw_text_in_rect(text, rect, count): the first `count` bytes centred in
 // the rectangle, centred by the whole text's width; 0, or 3 without a font.
-CIV3_THISCALL(surface_draw_text_in_rect, 3) {
-	const Surface surface(c, c.ecx);
-	const uint32_t text = A(0), at = A(1);
-	if (!text || !at) return 0;
+uint32_t civ3::engine::surface_draw_text_in_rect(rc::Cpu& c, Surface surface, gaddr<const char> text, Clip rect, int32_t requested) {
+	if (!text.addr || !rect) return 0;
 	const uint32_t font = surface.fonts()[0];
 	if (!font || !civ3::DrawingFont(c, font).jgl_font()) return 3;
-	const int32_t full = static_cast<int32_t>(length(c, text));
-	const int32_t count = full < static_cast<int32_t>(A(2)) ? full : static_cast<int32_t>(A(2));
+	const int32_t full = static_cast<int32_t>(length(c, text.addr));
+	const int32_t count = std::min(full, requested);
 	if (count <= 0) return 0;
-	const Clip rect(c, at);
 	const int32_t left = rect.left(), top = rect.top(), right = rect.right(), bottom = rect.bottom();
-	const int32_t width = static_cast<int32_t>(civ3::call_method(c, civ3_surface_text_width, surface.addr, {text}));
+	const int32_t width = static_cast<int32_t>(civ3::direct<surface_text_width>(c, surface, text));
 	const int32_t x = left + (right - left - width) / 2;
-	const int32_t height = static_cast<int32_t>(civ3::call_method(c, civ3_surface_baseline_height, surface.addr));
+	const int32_t height = static_cast<int32_t>(civ3::direct<surface_baseline_height>(c, surface));
 	const int32_t y = top + (bottom - top - height) / 2;
-	return civ3::call_method(c, civ3_surface_render_text_run, surface.addr,
-	                         {text, static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(count)});
+	return civ3::direct<surface_render_text_run>(c, surface, text, x, y, count);
 }
+CIV3_ADAPTER(surface_draw_text_in_rect, civ3::engine::surface_draw_text_in_rect);
 
 // draw_wrapped_text(text, rect, lines, count_out): left-aligned in the
 // rectangle's width from its corner; the y after it, or the top without text.
-CIV3_THISCALL(surface_draw_wrapped_text, 4) {
-	const Clip rect(c, A(1));
-	if (!A(0) || !rect.addr) return static_cast<uint32_t>(rect.top());
-	return wrapped(c, Surface(c, c.ecx), A(0), rect.left(), rect.top(), rect.right() - rect.left(), Alignment::left,
-	               c.esp - 4, 4, A(2), A(3));
+uint32_t civ3::engine::surface_draw_wrapped_text(rc::Cpu& c, Surface surface, gaddr<const char> input_text, Clip rect, gaddr<gaddr<const char>> input_lines, gaddr<uint32_t> input_count_out) {
+	if (!input_text.addr || !rect.addr) return static_cast<uint32_t>(rect.top());
+	return wrapped(c, surface, input_text.addr, rect.left(), rect.top(), rect.right() - rect.left(), Alignment::left,
+	               Frame(c).local<int32_t>(4), 4, input_lines.addr, input_count_out.addr);
 }
+CIV3_ADAPTER(surface_draw_wrapped_text, civ3::engine::surface_draw_wrapped_text);
 
 // draw_wrapped_at(text, x, y, width): left-aligned; y without text or width.
-CIV3_THISCALL(surface_draw_wrapped_at, 4) {
-	if (!A(0) || !A(3)) return A(2);
-	return wrapped(c, Surface(c, c.ecx), A(0), static_cast<int32_t>(A(1)), static_cast<int32_t>(A(2)),
-	               static_cast<int32_t>(A(3)), Alignment::left, c.esp + 4, 0);
+uint32_t civ3::engine::surface_draw_wrapped_at(rc::Cpu& c, Surface surface, gaddr<const char> input_text, int32_t input_x, int32_t input_y, int32_t input_width) {
+	if (!input_text.addr || !static_cast<uint32_t>(input_width)) return static_cast<uint32_t>(input_y);
+	return wrapped(c, surface, input_text.addr, input_x, input_y,
+	               input_width, Alignment::left, Frame(c).arg<int32_t>(0), 0);
 }
+CIV3_ADAPTER(surface_draw_wrapped_at, civ3::engine::surface_draw_wrapped_at);
 
 // draw_text_fit(text, x, y, width): each line centred in the width.
-CIV3_THISCALL(surface_draw_text_fit, 4) {
-	if (!A(0)) return A(2);
-	return wrapped(c, Surface(c, c.ecx), A(0), static_cast<int32_t>(A(1)), static_cast<int32_t>(A(2)),
-	               static_cast<int32_t>(A(3)), Alignment::centred, c.esp + 4, 0);
+uint32_t civ3::engine::surface_draw_text_fit(rc::Cpu& c, Surface surface, gaddr<const char> input_text, int32_t input_x, int32_t input_y, int32_t input_width) {
+	if (!input_text.addr) return static_cast<uint32_t>(input_y);
+	return wrapped(c, surface, input_text.addr, input_x, input_y,
+	               input_width, Alignment::centred, Frame(c).arg<int32_t>(0), 0);
 }
+CIV3_ADAPTER(surface_draw_text_fit, civ3::engine::surface_draw_text_fit);
 
 // draw_text_fit_in_rect(text, rect): centred in the rectangle's width.
-CIV3_THISCALL(surface_draw_text_fit_in_rect, 2) {
-	const Clip rect(c, A(1));
-	if (!A(0) || !rect.addr) return static_cast<uint32_t>(rect.top());
-	return wrapped(c, Surface(c, c.ecx), A(0), rect.left(), rect.top(), rect.right() - rect.left(),
-	               Alignment::centred, c.esp - 4, 4);
+uint32_t civ3::engine::surface_draw_text_fit_in_rect(rc::Cpu& c, Surface surface, gaddr<const char> input_text, Clip rect) {
+	if (!input_text.addr || !rect.addr) return static_cast<uint32_t>(rect.top());
+	return wrapped(c, surface, input_text.addr, rect.left(), rect.top(), rect.right() - rect.left(),
+	               Alignment::centred, Frame(c).local<int32_t>(4), 4);
 }
+CIV3_ADAPTER(surface_draw_text_fit_in_rect, civ3::engine::surface_draw_text_fit_in_rect);
 
 // draw_wrapped_right(text, x, y, width): each line right-aligned at x.
-CIV3_THISCALL(surface_draw_wrapped_right, 4) {
-	if (!A(0)) return A(2);
-	return wrapped(c, Surface(c, c.ecx), A(0), static_cast<int32_t>(A(1)), static_cast<int32_t>(A(2)),
-	               static_cast<int32_t>(A(3)), Alignment::right, c.esp + 4, 0);
+uint32_t civ3::engine::surface_draw_wrapped_right(rc::Cpu& c, Surface surface, gaddr<const char> input_text, int32_t input_x, int32_t input_y, int32_t input_width) {
+	if (!input_text.addr) return static_cast<uint32_t>(input_y);
+	return wrapped(c, surface, input_text.addr, input_x, input_y,
+	               input_width, Alignment::right, Frame(c).arg<int32_t>(0), 0);
 }
+CIV3_ADAPTER(surface_draw_wrapped_right, civ3::engine::surface_draw_wrapped_right);
 
 // The paragraph cursor (text_flow, 0x00cab2b4): a measure of how tall
 // paragraphs wrapped to a width are, or their drawing, appended a piece at a
 // time; its `used` is the wrap's cumulative width (text_flow_used).
 
 // begin_measure(text, width): the measure started, the text appended.
-CIV3_THISCALL(surface_begin_text_measure, 2) {
-	const Surface surface(c, c.ecx);
-	const TextFlow flow(c, civ3::globals::text_flow);
+uint32_t civ3::engine::surface_begin_text_measure(rc::Cpu& c, Surface surface, gaddr<const char> input_text, int32_t input_width) {
+	const TextFlow flow = text_flow_state(c);
 	surface.lines() = 0;
 	surface.pending_indent() = surface.indent();
 	surface.tag() = 0;
 	flow.y() = 0;
 	flow.used() = 0;
-	flow.width() = static_cast<int32_t>(A(1));
-	return civ3::call_method(c, civ3_surface_append_text_measure, surface.addr, {A(0)});
+	flow.width() = input_width;
+	return civ3::direct<surface_append_text_measure>(c, surface, input_text);
 }
+CIV3_ADAPTER(surface_begin_text_measure, civ3::engine::surface_begin_text_measure);
 
 // append_measure(text): the text measured on from where the last ended; the
 // height so far, or 0 without a measure. The first font is the default one
 // where it has none.
-CIV3_THISCALL(surface_append_text_measure, 1) {
-	const Surface surface(c, c.ecx);
-	const TextFlow flow(c, civ3::globals::text_flow);
-	uint32_t text = A(0);
+uint32_t civ3::engine::surface_append_text_measure(rc::Cpu& c, Surface surface, gaddr<const char> input_text) {
+	const TextFlow flow = text_flow_state(c);
+	uint32_t text = input_text.addr;
 	if (!flow.width()) return 0;
 	if (!text) return static_cast<uint32_t>(flow.y());
-	if (!surface.fonts()[0]) surface.fonts()[0] = rc::rd32(c.mem, civ3::globals::default_font);
-	const uint32_t available = c.esp + 4;
-	while (rc::rd8(c.mem, text)) {
-		rc::wr32(c.mem, available, static_cast<uint32_t>(flow.width() - flow.used()));
-		text = civ3::call_method(c, civ3_surface_wrap_text, surface.addr, {text, available, length(c, text)});
+	if (!surface.fonts()[0]) surface.fonts()[0] = default_font_ptr(c).get();
+	const Local<int32_t> available = Frame(c).arg<int32_t>(0);
+	while (Bytes(c, text).at<uint8_t>(0)) {
+		available.set(flow.width() - flow.used());
+		text = civ3::direct<surface_wrap_text>(c, surface, text, available.ptr(), length(c, text)).addr;
 		if (!text) {
 			flow.used() += static_cast<int32_t>(
-				civ3::call_method(c, civ3_surface_text_width, surface.addr, {civ3::globals::str_space}));
+				civ3::direct<surface_text_width>(c, surface, ::civ3::source_literals::str_space.ptr().addr));
 			break;
 		}
 		surface.lines() += 1;
-		const int32_t height = static_cast<int32_t>(civ3::call_method(c, civ3_surface_line_height, surface.addr));
+		const int32_t height = static_cast<int32_t>(civ3::direct<surface_line_height>(c, surface));
 		flow.used() = 0;
 		flow.y() += height;
 		if (surface.pending_indent()) {
@@ -219,71 +223,70 @@ CIV3_THISCALL(surface_append_text_measure, 1) {
 	}
 	return static_cast<uint32_t>(flow.y());
 }
+CIV3_ADAPTER(surface_append_text_measure, civ3::engine::surface_append_text_measure);
 
 // end_measure(): a line more for what was left on the last one; the height.
-CIV3_THISCALL(surface_end_text_measure, 0) {
-	const Surface surface(c, c.ecx);
-	const TextFlow flow(c, civ3::globals::text_flow);
+uint32_t civ3::engine::surface_end_text_measure(rc::Cpu& c, const civ3::Surface surface) {
+	const TextFlow flow = text_flow_state(c);
 	if (flow.used()) {
-		flow.y() += static_cast<int32_t>(civ3::call_method(c, civ3_surface_line_height, surface.addr));
+		flow.y() += static_cast<int32_t>(civ3::direct<surface_line_height>(c, surface));
 		surface.lines() += 1;
 	}
 	flow.width() = 0;
 	reset_styles(surface);
 	return static_cast<uint32_t>(flow.y());
 }
+CIV3_ADAPTER(surface_end_text_measure, civ3::engine::surface_end_text_measure);
 
 // begin_flow(text, x, y, width): the drawing started at (x, y), the text
 // appended.
-CIV3_THISCALL(surface_begin_text_flow, 4) {
-	const Surface surface(c, c.ecx);
-	const TextFlow flow(c, civ3::globals::text_flow);
+uint32_t civ3::engine::surface_begin_text_flow(rc::Cpu& c, Surface surface, gaddr<const char> input_text, int32_t input_x, int32_t input_y, int32_t input_width) {
+	const TextFlow flow = text_flow_state(c);
 	surface.pending_indent() = surface.indent();
 	surface.lines() = 0;
-	flow.x() = static_cast<int32_t>(A(1));
+	flow.x() = input_x;
 	flow.used() = 0;
-	flow.y() = static_cast<int32_t>(A(2));
-	flow.width() = static_cast<int32_t>(A(3));
+	flow.y() = input_y;
+	flow.width() = input_width;
 	surface.tag() = 0;
-	rc::wr8(c.mem, civ3::globals::text_flow_buffer, 0);
-	return civ3::call_method(c, civ3_surface_append_text_flow, surface.addr, {A(0)});
+	Bytes(c, text_flow_buffer(c).addr).at<uint8_t>(0) = 0;
+	return civ3::direct<surface_append_text_flow>(c, surface, input_text);
 }
+CIV3_ADAPTER(surface_begin_text_flow, civ3::engine::surface_begin_text_flow);
 
 // append_flow(text): the text added to the line being built (after a space
 // where it has some), each full line drawn as it fills; the y so far, or 0
 // without a flow.
-CIV3_THISCALL(surface_append_text_flow, 1) {
-	const Surface surface(c, c.ecx);
-	const TextFlow flow(c, civ3::globals::text_flow);
-	const uint32_t buffer = civ3::globals::text_flow_buffer;
-	uint32_t text = A(0);
+uint32_t civ3::engine::surface_append_text_flow(rc::Cpu& c, Surface surface, gaddr<const char> input_text) {
+	const TextFlow flow = text_flow_state(c);
+	const Bytes buffer(c, text_flow_buffer(c).addr);
+	uint32_t text = input_text.addr;
 	if (!flow.width()) return 0;
-	if (!text || !rc::rd8(c.mem, text)) return static_cast<uint32_t>(flow.y());
-	const uint32_t available = c.esp - 4;
+	if (!text || !Bytes(c, text).at<uint8_t>(0)) return static_cast<uint32_t>(flow.y());
+	const Local<int32_t> available = Frame(c).local<int32_t>(4);
 	for (;;) {
-		if (rc::rd8(c.mem, buffer)) {
-			civ3::copy_forward(c, buffer + length(c, buffer), civ3::globals::str_space, 2);
+		if (buffer.at<uint8_t>(0)) {
+			(buffer + length(c, buffer.addr)).copy_forward(c, Bytes(c, ::civ3::source_literals::str_space.ptr()), 2);
 			flow.used() += static_cast<int32_t>(
-				method_at(c, 4, civ3_surface_text_width, surface.addr, {civ3::globals::str_space}));
+				civ3::direct_at<surface_text_width>(c, 4, surface, ::civ3::source_literals::str_space.ptr().addr));
 		}
 		uint32_t next = text;
 		if (flow.used() < flow.width()) {
-			rc::wr32(c.mem, available, static_cast<uint32_t>(flow.width() - flow.used()));
-			next = method_at(c, 4, civ3_surface_wrap_text, surface.addr, {text, available, length(c, text)});
+			available.set(flow.width() - flow.used());
+			next = civ3::direct_at<surface_wrap_text>(c, 4, surface, text, available.ptr(), length(c, text)).addr;
 		}
 		if (!next) {
-			civ3::copy_forward(c, buffer + length(c, buffer), text, length(c, text) + 1);
+			(buffer + length(c, buffer.addr)).copy_forward(c, Bytes(c, text), length(c, text) + 1);
 			break;
 		}
-		const uint32_t end = buffer + length(c, buffer);
-		civ3::copy_forward(c, end, text, next - text);
-		rc::wr8(c.mem, end + (next - text), 0);
-		method_at(c, 4, civ3_surface_draw_text, surface.addr,
-		          {buffer, static_cast<uint32_t>(flow.x()), static_cast<uint32_t>(flow.y()), length(c, buffer)});
-		rc::wr8(c.mem, buffer, 0);
+		const Bytes end = buffer + length(c, buffer.addr);
+		end.copy_forward(c, Bytes(c, text), next - text);
+		end.at<uint8_t>(next - text) = 0;
+		civ3::direct_at<surface_draw_text>(c, 4, surface, buffer.ptr<const char>(), flow.x(), flow.y(), length(c, buffer.addr));
+		buffer.at<uint8_t>(0) = 0;
 		flow.used() = 0;
 		surface.lines() += 1;
-		flow.y() += static_cast<int32_t>(method_at(c, 4, civ3_surface_line_height, surface.addr));
+		flow.y() += static_cast<int32_t>(civ3::direct_at<surface_line_height>(c, 4, surface));
 		if (surface.pending_indent()) {
 			flow.width() -= surface.pending_indent();
 			flow.x() += surface.pending_indent();
@@ -293,23 +296,23 @@ CIV3_THISCALL(surface_append_text_flow, 1) {
 	}
 	return static_cast<uint32_t>(flow.y());
 }
+CIV3_ADAPTER(surface_append_text_flow, civ3::engine::surface_append_text_flow);
 
 // end_flow(): the last line drawn where it has text; the y after it.
-CIV3_THISCALL(surface_end_text_flow, 0) {
-	const Surface surface(c, c.ecx);
-	const TextFlow flow(c, civ3::globals::text_flow);
-	const uint32_t buffer = civ3::globals::text_flow_buffer;
-	if (rc::rd8(c.mem, buffer)) {
-		civ3::call_method(c, civ3_surface_draw_text, surface.addr,
-		                  {buffer, static_cast<uint32_t>(flow.x()), static_cast<uint32_t>(flow.y()), length(c, buffer)});
-		flow.y() += static_cast<int32_t>(civ3::call_method(c, civ3_surface_line_height, surface.addr));
+uint32_t civ3::engine::surface_end_text_flow(rc::Cpu& c, const civ3::Surface surface) {
+	const TextFlow flow = text_flow_state(c);
+	const Bytes buffer(c, text_flow_buffer(c).addr);
+	if (buffer.at<uint8_t>(0)) {
+		civ3::direct<surface_draw_text>(c, surface, buffer.ptr<const char>(), flow.x(), flow.y(), length(c, buffer.addr));
+		flow.y() += static_cast<int32_t>(civ3::direct<surface_line_height>(c, surface));
 		surface.lines() += 1;
 	}
-	rc::wr8(c.mem, buffer, 0);
+	buffer.at<uint8_t>(0) = 0;
 	flow.width() = 0;
 	reset_styles(surface);
 	return static_cast<uint32_t>(flow.y());
 }
+CIV3_ADAPTER(surface_end_text_flow, civ3::engine::surface_end_text_flow);
 
 // draw_paragraphs(list, x, y, width, flags): the paragraphs of a name list
 // (each item's name its text, its unknown_8 its kind), from its first or,
@@ -319,11 +322,9 @@ CIV3_THISCALL(surface_end_text_flow, 0) {
 // another: kind 3 a line lower, kind 2 after its own text centred, the
 // others with its own text. The surface's paragraph hook, where it has one,
 // is called with each node's id and kind first.
-CIV3_THISCALL(surface_draw_paragraphs, 5) {
-	const Surface surface(c, c.ecx);
-	const civ3::NameList list(c, A(0));
-	const uint32_t x = A(1), width = A(3), flags = A(4);
-	if (!list.addr || !list.count()) return A(2);
+uint32_t civ3::engine::surface_draw_paragraphs(rc::Cpu& c, Surface surface, NameList list, uint32_t input_x, int32_t input_y, uint32_t input_width, uint32_t input_flags) {
+	const uint32_t x = input_x, width = input_width, flags = input_flags;
+	if (!list.addr || !list.count()) return static_cast<uint32_t>(input_y);
 	if (!(flags & 2) && list.count() - 1 >= 0) {
 		list.index() = 0;
 		list.cursor() = list.first();
@@ -332,57 +333,59 @@ CIV3_THISCALL(surface_draw_paragraphs, 5) {
 	const auto kind_now = [&]() -> uint32_t { return list.first() ? node().item()->unknown_8() : 0; };
 	const auto text_now = [&]() -> uint32_t { return list.first() ? node().item()->name().get() : 0; };
 	const auto notify = [&](uint32_t kind) {
-		if (const uint32_t hook = surface.paragraph_hook())
-			civ3::call_indirect(c, hook, {list.first() ? static_cast<uint32_t>(node().id()) : 0, kind});
+		if (const Code<void(int32_t, uint32_t)> hook(surface.paragraph_hook()); hook)
+			hook(c, list.first() ? node().id().get() : 0, kind);
 	};
 	// A flow started for a paragraph of `kind`; y as it starts.
-	int32_t y = static_cast<int32_t>(A(2));
+	int32_t y = input_y;
 	const auto begin = [&](uint32_t kind) {
 		uint32_t text = 0;
 		if (kind == 3) {
-			y += static_cast<int32_t>(civ3::call_method(c, civ3_surface_line_height, surface.addr));
+			y += static_cast<int32_t>(civ3::direct<surface_line_height>(c, surface));
 		} else if (kind == 2) {
-			y = static_cast<int32_t>(civ3::call_method(c, civ3_surface_draw_text_fit, surface.addr,
-			                                           {text_now(), x, static_cast<uint32_t>(y), width}));
+			y = static_cast<int32_t>(civ3::direct<surface_draw_text_fit>(c, surface, text_now(), x, y, width));
 		} else {
 			text = text_now();
 		}
-		civ3::call_method(c, civ3_surface_begin_text_flow, surface.addr, {text, x, static_cast<uint32_t>(y), width});
+		civ3::direct<surface_begin_text_flow>(c, surface, text, x, y, width);
 	};
 	const uint32_t first_kind = kind_now();
 	notify(first_kind);
 	begin(first_kind);
 	while (list.index() < list.count() - 1) {
 		const uint32_t jgl = surface.jgl_surface();
-		const int32_t height = jgl ? static_cast<int32_t>(civ3::call_virtual(c, jgl, 0xdc)) : 0;
+		const int32_t height = jgl ? static_cast<int32_t>(::civ3::JglSurface(c, jgl).height(c)) : 0;
 		if (y > height) break;
 		civ3::direct<civ3::ui::name_list_next>(c, list);
 		const uint32_t kind = kind_now();
 		if (list.first() && kind) {
-			const int32_t ended = static_cast<int32_t>(civ3::call_method(c, civ3_surface_end_text_flow, surface.addr));
+			const int32_t ended = static_cast<int32_t>(civ3::direct<civ3::engine::surface_end_text_flow>(c,
+				civ3::Surface(c, surface.addr)));
 			notify(kind);
 			if (ended >= y) y = ended;
 			begin(kind);
 		} else {
 			notify(kind);
-			civ3::call_method(c, civ3_surface_append_text_flow, surface.addr, {text_now()});
+			civ3::direct<surface_append_text_flow>(c, surface, text_now());
 		}
 	}
-	const int32_t ended = static_cast<int32_t>(civ3::call_method(c, civ3_surface_end_text_flow, surface.addr));
+	const int32_t ended = static_cast<int32_t>(civ3::direct<civ3::engine::surface_end_text_flow>(c,
+		civ3::Surface(c, surface.addr)));
 	return static_cast<uint32_t>(ended >= y ? ended : y);
 }
+CIV3_ADAPTER(surface_draw_paragraphs, civ3::engine::surface_draw_paragraphs);
 
 // add_dropdown_spot(id, detail, x, y, width, height): a drop-down's area
 // added to the surface's hit regions, without a tooltip; past the 20th since
 // the surface's spots were reset, a warning box instead, its result returned.
 // The count goes up either way.
-CIV3_THISCALL(surface_add_dropdown_spot, 6) {
-	const Surface surface(c, c.ecx);
+uint32_t civ3::engine::surface_add_dropdown_spot(rc::Cpu& c, Surface surface, int32_t input_id, int32_t input_detail, int32_t input_x, int32_t input_y, int32_t input_width, int32_t input_height) {
 	surface.dropdown_count() += 1;
 	if (static_cast<int32_t>(surface.dropdown_count()) > 20)
-		return platform::dialog::message(c, 0, civ3::globals::str_dropdown_limit, civ3::globals::str_warning, 0);
+		return platform::dialog::message(c, 0, ::source_literals::str_dropdown_limit.ptr().addr, ::civ3::source_literals::str_warning.ptr().addr, 0);
 	return static_cast<uint32_t>(civ3::direct<civ3::ui::region_map_add>(
-		c, civ3::RegionMap(c, surface.addr + Surface::dropdown_spots_at), static_cast<int32_t>(A(0)),
-		static_cast<int32_t>(A(1)), static_cast<int32_t>(A(2)), static_cast<int32_t>(A(3)), static_cast<int32_t>(A(4)),
-		static_cast<int32_t>(A(5)), civ3::gaddr<const char>(0u)));
+		c, surface.dropdown_spots(), static_cast<int32_t>(static_cast<uint32_t>(input_id)),
+		static_cast<int32_t>(static_cast<uint32_t>(input_detail)), input_x, input_y, input_width,
+		static_cast<int32_t>(static_cast<uint32_t>(input_height)), civ3::gaddr<const char>(0u)));
 }
+CIV3_ADAPTER(surface_add_dropdown_spot, civ3::engine::surface_add_dropdown_spot);

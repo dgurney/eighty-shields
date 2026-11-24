@@ -1,9 +1,9 @@
 // The notification hooks inherited by engine windows.
 #pragma once
-#include "civ3/guest/view.h"
+#include "civ3/guest/virtual.h"
 namespace civ3 {
 struct WindowHooksLayout {
-	uint32_t vtable;
+	vptr vtable;
 	uint32_t hook4,hook8;
 	uint32_t opened_hook,closed_hook;
 	uint32_t event_hooks[34];
@@ -26,4 +26,23 @@ struct WindowHookDefaults : View<WindowHookDefaults,WindowHookDefaultsLayout> {
 	using View::View;
 	CIV3_FIELDS(hook4,opened_hook,closed_hook,hook8,event_hooks)
 };
+// The notification objects referenced by Window::event_hooks.
+struct WindowEventHookLayout {
+	static constexpr bool partial = true;
+	vptr vtable;
+};
+struct WindowEventHook : View<WindowEventHook, WindowEventHookLayout> {
+	using View::View;
+	CIV3_VIRTUAL(notify, 0x1c, void())
+};
 } // namespace civ3
+
+namespace civ3::engine {
+
+WindowHooks window_hooks_construct(rc::Cpu& c, WindowHooks hooks);
+void window_hooks_reset(rc::Cpu& c, WindowHooks hooks);
+
+} // namespace civ3::engine
+
+CIV3_NATIVE(thiscall, civ3::engine::window_hooks_construct, window_hooks_construct);
+CIV3_NATIVE(thiscall, civ3::engine::window_hooks_reset, window_hooks_reset);

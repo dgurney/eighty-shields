@@ -1,5 +1,7 @@
 // The network object's queries and changes (civ3/include/civ3/net/mp_queries.h).
 
+#include "civ3/ui/main_screen.h"
+#include "civ3/guest/bytes.h"
 #include "civ3/net/mp_queries.h"
 #include "civ3/net/layer.h"
 
@@ -19,7 +21,7 @@ namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-Unit current_unit(const rc::Cpu& c) { return {c, Field<uint32_t>(c.mem, globals::current_unit).get()}; }
+Unit current_unit(const rc::Cpu& c) { return {c, civ3::the_main_screen(c).current_unit().get()}; }
 
 
 } // namespace
@@ -61,8 +63,8 @@ int32_t unit_busy(rc::Cpu& c, MpObject, int32_t unit) {
 int32_t slot_of_player(rc::Cpu& c, MpObject, int32_t player) { return mp_player::machine_of(c, player); }
 
 void drop_player(rc::Cpu& c, MpObject, int32_t record) {
-	const uint32_t at = globals::mp_player_records + u32(record) * mp_player::size;
-	direct<slot_add>(c, gaddr<const char>(at), rc::rd32(c.mem, at - mp_player::id_before), 1u);
+	const mp_player::Record dropped = mp_player::record(c, u32(record));
+	direct<slot_add>(c, dropped.name().addr, dropped.id().get(), 1u);
 }
 
 void queue_remove(rc::Cpu& c, NetQueue q) {

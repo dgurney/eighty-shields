@@ -1,4 +1,63 @@
+#include "civ3/ui/front_end.h"
+#include "civ3/ui/image_strings.h"
+#include "civ3/ui/popup.h"
+#include "civ3/engine/native/drawing.h"
+#include "civ3/engine/native/sprites.h"
 // The Civilopedia (civ3/include/civ3/ui/civilopedia.h).
+
+#include "civ3/ui/native/ui_styles.h"
+#include "civ3/game/biq/worker_job.h"
+#include "civ3/engine/native/surface.h"
+#include "civ3/engine/native/window_create.h"
+#include "civ3/game/audio.h"
+#include "civ3/ui/native/scroll_bar_input.h"
+#include "civ3/game/biq/unit_type.h"
+#include "civ3/game/biq/tech.h"
+#include "civ3/game/biq/resource.h"
+#include "civ3/game/biq/government.h"
+#include "civ3/game/biq/civilization.h"
+#include "civ3/game/biq/building.h"
+#include "civ3/engine/window_graphics.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/engine/native/files.h"
+#include "civ3/engine/native/text_fields.h"
+#include "civ3/guest/code.h"
+#include "civ3/engine/files.h"
+#include "civ3/guest/frame.h"
+#include "civ3/source_literals.h"
+#include "civ3/game/biq/terrain.h"
+#include "civ3/guest/override.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_LITERAL(civilopedia_bars, char[17][64], {
+	"art\\Civilopedia\\bar-red.pcx",
+	"art\\Civilopedia\\bar-orange.pcx",
+	"art\\Civilopedia\\bar-orange.pcx",
+	"art\\Civilopedia\\bar-orange.pcx",
+	"art\\Civilopedia\\bar-purple.pcx",
+	"art\\Civilopedia\\bar-yello.pcx",
+	"art\\Civilopedia\\bar-grey.pcx",
+	"art\\Civilopedia\\bar-green.pcx",
+	"art\\Civilopedia\\bar-green.pcx",
+	"art\\Civilopedia\\bar-blue.pcx",
+	"art\\Civilopedia\\bar-yello.pcx",
+	"art\\Civilopedia\\bar-yello.pcx",
+	"art\\Civilopedia\\bar-red.pcx",
+	"art\\Civilopedia\\bar-red.pcx",
+	"art\\Civilopedia\\bar-orange.pcx",
+	"art\\Civilopedia\\bar-red.pcx",
+	"art\\Civilopedia\\bar-red.pcx"
+});
+CIV3_STRING(str_civilopedia_advances, "art\\civilopedia\\advances.pcx");
+CIV3_STRING(str_civilopedia_arrows, "art\\civilopedia\\civilo_Up_Next_Back_ARROWS.pcx");
+CIV3_STRING(str_civilopedia_fwdback_arrows, "art\\civilopedia\\fwdbackarrows.pcx");
+CIV3_STRING(str_game_concepts_keys, "GAME_CONCEPTS_KEYS");
+CIV3_STRING(str_the, "THE ");
+
+} // namespace source_literals
+} // namespace
 
 #include "civ3/ui/civilopedia.h"
 
@@ -13,44 +72,35 @@
 #include "civ3/game/labels.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/override.h"
 #include "civ3/ui/civilopedia_entry.h"
 #include "civ3/ui/civilopedia_section.h"
 #include "civ3/ui/civilopedia_records.h"
 #include "civ3/ui/controls.h"
 
-CIV3_HAND_WRITTEN(window_shown);
-CIV3_HAND_WRITTEN(play_sound_effect);
-CIV3_HAND_WRITTEN(civilopedia_show);
-CIV3_HAND_WRITTEN(font_get);
-CIV3_HAND_WRITTEN(surface_construct);
-CIV3_HAND_WRITTEN(surface_destruct);
-CIV3_HAND_WRITTEN(surface_release);
-CIV3_HAND_WRITTEN(pcx_read);
-CIV3_HAND_WRITTEN(sprite_copy_surface);
-CIV3_HAND_WRITTEN(surface_set_style1);
-CIV3_HAND_WRITTEN(window_create);
-CIV3_HAND_WRITTEN(window_open);
-CIV3_HAND_WRITTEN(scroll_bar_create);
-CIV3_HAND_WRITTEN(close_popups);
-CIV3_HAND_WRITTEN(text_reader_construct);
-CIV3_HAND_WRITTEN(text_reader_init);
-CIV3_HAND_WRITTEN(text_reader_open);
-CIV3_HAND_WRITTEN(text_reader_read_line);
-CIV3_HAND_WRITTEN(text_reader_close);
-CIV3_HAND_WRITTEN(text_reader_base_destruct);
-CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_HAND_WRITTEN(qsort);
-CIV3_HAND_WRITTEN(surface_init);
-CIV3_HAND_WRITTEN(surface_fill);
-CIV3_HAND_WRITTEN(terrain_name);
-CIV3_HAND_WRITTEN(civilopedia_clear);
-CIV3_HAND_WRITTEN(civilopedia_building_construct);
-CIV3_HAND_WRITTEN(civilopedia_good_construct);
 
 namespace civ3::ui {
 
 namespace {
+
+CIV3_GLOBAL(the_slider_track_sprite, slider_track_sprite, Sprite);
+CIV3_GLOBAL(civilopedia_covers, civilopedia_covers, embed<Sprite>[8]);
+
+// A key kept while civilopedia_read reads the concepts (0x004c9930).
+struct ConceptKeyLayout {
+	uint32_t unused_0;
+	gaddr<struct ConceptKey> next;
+	uint32_t unused_8;
+	gaddr<const char> key;
+};
+static_assert(offsetof(ConceptKeyLayout, next) == 4);
+static_assert(offsetof(ConceptKeyLayout, key) == 0xc);
+static_assert(sizeof(ConceptKeyLayout) == 0x10);
+
+struct ConceptKey : View<ConceptKey, ConceptKeyLayout> {
+	using View::View;
+	CIV3_FIELDS(next, key)
+};
+
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
@@ -61,7 +111,7 @@ namespace {
 // The bytes of two texts compared as strcmp does them, unsigned: -1, 0 or 1.
 int32_t compare_text(rc::Cpu& c, uint32_t a, uint32_t b) {
 	for (;; ++a, ++b) {
-		const uint8_t x = rc::rd8(c.mem, a), y = rc::rd8(c.mem, b);
+		const uint8_t x = Bytes(c, a).at<uint8_t>(0).get(), y = Bytes(c, b).at<uint8_t>(0).get();
 		if (x != y) return x < y ? -1 : 1;
 		if (!x) return 0;
 	}
@@ -71,23 +121,23 @@ int32_t compare_text(rc::Cpu& c, uint32_t a, uint32_t b) {
 // (ß, ä, ö, ü as ss, ae, oe, ue), raised, and without a leading "THE ".
 void sorting_name(rc::Cpu& c, uint32_t to, uint32_t from) {
 	uint32_t at = to;
-	for (uint8_t ch; (ch = rc::rd8(c.mem, from)) != 0; ++from) {
+	for (uint8_t ch; (ch = Bytes(c, from).at<uint8_t>(0).get()) != 0; ++from) {
 		const char* spelt = ch == 0xdf ? "ss" : ch == 0xe4 ? "ae" : ch == 0xf6 ? "oe" : ch == 0xfc ? "ue" : nullptr;
 		if (spelt) {
-			rc::wr8(c.mem, at++, static_cast<uint8_t>(spelt[0]));
-			rc::wr8(c.mem, at++, static_cast<uint8_t>(spelt[1]));
+			Bytes(c, at++).at<uint8_t>(0) = static_cast<uint8_t>(spelt[0]);
+			Bytes(c, at++).at<uint8_t>(0) = static_cast<uint8_t>(spelt[1]);
 		} else {
-			rc::wr8(c.mem, at++, ch);
+			Bytes(c, at++).at<uint8_t>(0) = ch;
 		}
 	}
-	rc::wr8(c.mem, at, 0);
+	Bytes(c, at).at<uint8_t>(0) = 0;
 }
 
 void drop_article(rc::Cpu& c, uint32_t name) {
 	crt::upper_case(c, name);
-	const uint32_t n = static_cast<uint32_t>(std::strlen(ptr(c, globals::str_the)));
-	if (std::strncmp(ptr(c, globals::str_the), ptr(c, name), n) == 0)
-		civ3::guest_copy(c, name, name + n, std::strlen(ptr(c, name + n)) + 1);
+	const uint32_t n = static_cast<uint32_t>(::civ3::Bytes(c, ::source_literals::str_the.ptr().addr).str().size());
+	if (std::strncmp(::source_literals::str_the.get(), reinterpret_cast<const char*>(Bytes(c, name).contiguous_data()), n) == 0)
+		Bytes(c, name).strcpy(Bytes(c, name + n));
 }
 
 } // namespace
@@ -98,16 +148,16 @@ void civilopedia_clear(rc::Cpu& c, Civilopedia self) {
 	if (self.entries()) {
 		for (int32_t k = 0; k < self.count(); ++k) {
 			if (k < 0x10 && self.links()[u32(k)]) {
-				direct<crt::operator_delete>(c, gaddr<void>(self.links()[u32(k)]));
-				self.links()[u32(k)] = 0;
+				direct<crt::operator_delete>(c, gaddr<void>(self.links()[u32(k)].get()));
+				self.links()[u32(k)] = nullptr;
 			}
-			if (const uint32_t entry = rc::rd32(c.mem, self.entries() + 4 * u32(k))) {
-				call_virtual(c, entry, 0, {1});
-				rc::wr32(c.mem, self.entries() + 4 * u32(k), 0);
+			if (const uint32_t entry = self.entries()[u32(k)].get()) {
+				CivilopediaEntry(c, entry).delete_entry(c, 1);
+				self.entries()[u32(k)] = nullptr;
 			}
 		}
-		direct<crt::operator_delete>(c, gaddr<void>(self.entries()));
-		self.entries() = 0;
+		direct<crt::operator_delete>(c, gaddr<void>(self.entries().get()));
+		self.entries() = nullptr;
 	}
 	self.count() = 0;
 }
@@ -115,16 +165,18 @@ void civilopedia_clear(rc::Cpu& c, Civilopedia self) {
 // The qsort order of the entries (civilopedia_read's): by their names as
 // sorting_name makes them, then by their keys raised. The two texts are
 // made where the original's frame has them, 0x48 bytes each.
-int32_t civilopedia_compare(rc::Cpu& c, gaddr<uint32_t> a, gaddr<uint32_t> b) {
-	const uint32_t first = c.esp - 0x48, second = c.esp - 0x90;
-	const uint32_t x = rc::rd32(c.mem, a.addr), y = rc::rd32(c.mem, b.addr);
-	sorting_name(c, first, x + offsetof(CivilopediaEntryLayout, name));
-	sorting_name(c, second, y + offsetof(CivilopediaEntryLayout, name));
+int32_t civilopedia_compare(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b) {
+	const Frame frame(c);
+	const uint32_t first = frame.local<char[0x48]>(0x48).addr, second = frame.local<char[0x48]>(0x90).addr;
+	const CivilopediaEntry x = *deref(c, a.as<gaddr<CivilopediaEntry>>());
+	const CivilopediaEntry y = *deref(c, b.as<gaddr<CivilopediaEntry>>());
+	sorting_name(c, first, x.name().addr);
+	sorting_name(c, second, y.name().addr);
 	drop_article(c, first);
 	drop_article(c, second);
 	if (const int32_t by_name = compare_text(c, first, second)) return by_name;
-	copy_str(c, first, x + offsetof(CivilopediaEntryLayout, key));
-	copy_str(c, second, y + offsetof(CivilopediaEntryLayout, key));
+	Bytes(c, first).strcpy(Bytes(c, x.key().addr));
+	Bytes(c, second).strcpy(Bytes(c, y.key().addr));
 	crt::upper_case(c, second);
 	crt::upper_case(c, first);
 	return compare_text(c, first, second);
@@ -133,12 +185,12 @@ int32_t civilopedia_compare(rc::Cpu& c, gaddr<uint32_t> a, gaddr<uint32_t> b) {
 // The index of the entry of `key`, or -1.
 int32_t civilopedia_find_key(rc::Cpu& c, Civilopedia self, uint32_t key) {
 	for (int32_t k = 0; k < self.count(); ++k)
-		if (compare_text(c, key, rc::rd32(c.mem, self.entries() + 4 * u32(k)) + offsetof(CivilopediaEntryLayout, key)) == 0) return k;
+		if (compare_text(c, key, self.entry(k).key().addr) == 0) return k;
 	return -1;
 }
 
-int32_t civilopedia_link(rc::Cpu& c, Civilopedia self, int32_t index, int32_t kind) {
-	return static_cast<int32_t>(rc::rd32(c.mem, self.links()[u32(kind)] + u32(index) * 4));
+int32_t civilopedia_link(rc::Cpu&, Civilopedia self, int32_t index, int32_t kind) {
+	return self.link(kind, index);
 }
 
 int32_t civilopedia_link_record(rc::Cpu&, Civilopedia self, int32_t link) {
@@ -154,7 +206,7 @@ int32_t civilopedia_link_kind(rc::Cpu&, Civilopedia self, int32_t link) {
 int32_t civilopedia_find(rc::Cpu& c, Civilopedia self, uint32_t name, int32_t kind) {
 	for (int32_t i = 0; i < self.count(); ++i) {
 		const CivilopediaEntry e = self.entry(i);
-		if (e.kind() == kind && !std::strcmp(ptr(c, name), ptr(c, e.name().addr))) return i;
+		if (e.kind() == kind && ::civ3::Bytes(c, name).str() == ::civ3::Bytes(c, e.name().addr).str()) return i;
 	}
 	return -1;
 }
@@ -163,7 +215,7 @@ void civilopedia_open(rc::Cpu& c, Civilopedia self, uint32_t key, uint8_t rememb
 	constexpr uint32_t depth = 0x18;
 	int32_t found = -1;
 	for (int32_t i = 0; i < self.count(); ++i)
-		if (!std::strcmp(ptr(c, key), ptr(c, self.entry(i).key().addr))) {
+		if (::civ3::Bytes(c, key).str() == ::civ3::Bytes(c, self.entry(i).key().addr).str()) {
 			found = i;
 			break;
 		}
@@ -172,8 +224,9 @@ void civilopedia_open(rc::Cpu& c, Civilopedia self, uint32_t key, uint8_t rememb
 
 void civilopedia_show_entry(rc::Cpu& c, Civilopedia self, int32_t index, uint8_t remember) {
 	constexpr uint32_t depth = 0x10;
-	const auto shown = [&] { return method_at(c, depth, civ3_window_shown, self.addr) != 0; };
-	if (shown() && self.current() != -1) virtual_at(c, depth, self.entry(self.current()).addr, CivilopediaEntry::leave_slot);
+	const auto shown = [&] { return civ3::direct_at<civ3::engine::window_shown>(c, depth,
+		civ3::Window(c, self.addr)) != 0; };
+	if (shown() && self.current() != -1) self.entry(self.current()).leave_page_at(c, depth);
 	bool paged = false;
 	int32_t page = 0;
 	if (index >= 0 && index <= self.count()) {
@@ -214,20 +267,19 @@ void civilopedia_show_entry(rc::Cpu& c, Civilopedia self, int32_t index, uint8_t
 		self.step()->page() = paged ? page : 0;
 	}
 	if (self.page_sound()) {
-		call_at(c, depth, civ3_play_sound_effect, {0x1a});
+		civ3::direct_at<civ3::game::play_sound_effect>(c, depth, 0x1a);
 	} else {
 		self.page_sound() = 1;
 	}
-	virtual_at(c, depth, self.addr, Civilopedia::refresh_slot);
+	self.refresh_page_at(c, depth);
 }
 
 void civilopedia_show(rc::Cpu& c, Civilopedia self) {
 	// The pictures' surface, where the original's frame has it; the calls
 	// go below it.
 	constexpr uint32_t depth = 0x2d4;
-	const uint32_t surface = c.esp - 0x2c4;
-	const uint32_t f = self.addr;
-	method_at(c, depth, civ3_surface_construct, surface);
+	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	self.hover_letter() = -1;
 	self.hover() = -1;
 	self.page_sound() = 1;
@@ -235,191 +287,192 @@ void civilopedia_show(rc::Cpu& c, Civilopedia self) {
 	// and 4.
 	constexpr uint32_t fonts[][2] = {{0x18, 0}, {0x12, 0}, {0xe, 0}, {0xc, 0}, {0xc, 1}, {0xc, 2}, {0xc, 4}};
 	for (uint32_t k = 0; k < std::size(fonts); ++k)
-		rc::wr32(c.mem, f + 0x2d2c + 4 * k, call_at(c, depth, civ3_font_get, {fonts[k][0], fonts[k][1], 0}));
+		self.fonts()[k] = civ3::ui::font_get_at(c, depth, fonts[k][0], fonts[k][1], 0).addr;
 	// Blue, the same in both of jgl's formats, which the original asks
 	// IsRGB565 (slot 0xb4) about first.
-	method_at(c, depth, civ3_surface_set_style1, f + 0x274, {0x8000001f, ~0u, 2, 2});
+	civ3::direct_at<civ3::engine::surface_set_style1>(c, depth, self.form().surface(), 0x8000001f, ~0u, 2, 2);
 	const auto read = [&](uint32_t name) {
 		const uint32_t path =
-		    direct_at<paths::scenario_resolve>(c, depth, Scenario(c, globals::scenario), gaddr<const char>(name), true).addr;
-		method_at(c, depth, civ3_pcx_read, surface, {path, 0, 0, 0x100, 1});
+		    direct_at<paths::scenario_resolve>(c, depth, civ3::the_scenario(c), gaddr<const char>(name), true).addr;
+		civ3::direct_at<civ3::engine::pcx_read>(c, depth, surface, path, 0, 0, 0x100, 1);
 	};
-	const auto cut = [&](uint32_t sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
-		method_at(c, depth, civ3_sprite_copy_surface, sprite, {surface, u32(x), u32(y), u32(w), u32(h), 1, 1});
+	const auto cut = [&](Sprite sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
+		civ3::direct_at<civ3::engine::sprite_copy_surface>(c, depth, sprite,
+			surface, x, y, w, h, 1, 1);
 	};
 	// The whole picture, its height asked first (none without its jgl
 	// surface).
-	const auto whole = [&](uint32_t sprite) {
-		const auto jgl = [&] { return Surface(c, surface).jgl_surface().get(); };
-		const int32_t h = jgl() ? static_cast<int32_t>(virtual_at(c, depth, jgl(), jgl_surface::height)) : 0;
-		const int32_t w = jgl() ? static_cast<int32_t>(virtual_at(c, depth, jgl(), jgl_surface::width)) : 0;
+	const auto whole = [&](Sprite sprite) {
+		const auto jgl = [&] { return surface.jgl_surface().get(); };
+		const int32_t h = jgl() ? static_cast<int32_t>(engine::WindowSurface(c, jgl()).height_at(c, depth)) : 0;
+		const int32_t w = jgl() ? static_cast<int32_t>(engine::WindowSurface(c, jgl()).width_at(c, depth)) : 0;
 		cut(sprite, 0, 0, w, h);
 	};
 	// The pages' cover-ups, the game's own, and the backgrounds of its
 	// eight looks [guess: A to G by the kind shown].
 	for (uint32_t k = 0; k < 8; ++k) {
-		read(rc::rd32(c.mem, globals::civilopedia_cover_pictures + 4 * k));
-		whole(globals::civilopedia_covers + Sprite::size * k);
+		read(image_strings::civilopedia_cover_pictures(c)[k].get());
+		whole(civilopedia_covers(c)[k]);
 	}
 	for (uint32_t k = 0; k < 8; ++k) {
-		read(rc::rd32(c.mem, globals::civilopedia_backgrounds + 4 * k));
-		cut(f + 0x2d48 + Sprite::size * k, 0xac, 0xb, 0x2a5, 0x2de);
+		read(image_strings::civilopedia_backgrounds(c)[k].get());
+		cut(self.backgrounds()[k], 0xac, 0xb, 0x2a5, 0x2de);
 	}
-	method_at(c, depth, civ3_window_create, f,
-	          {u32((Field<int32_t>(c.mem, globals::screen_width) - 0x400) / 2 + 0xac),
-	           u32((Field<int32_t>(c.mem, globals::screen_height) - 0x300) / 2 + 0xb), 0x2a5, 0x2de, 0, 0, 0, 0, 0});
+	civ3::direct_at<civ3::engine::window_create>(c, depth, self.form(),
+		(civ3::the_scenario(c).screen_width() - 0x400) / 2 + 0xac,
+		(civ3::the_scenario(c).screen_height() - 0x300) / 2 + 0xb, 0x2a5, 0x2de, 0, 0, civ3::Window(c, 0),
+		civ3::Window(c, 0), civ3::engine::WindowFrameMetrics(c, 0));
 	// The bars of the 17 sections, each its colour's picture.
 	for (uint32_t k = 0; k < 17; ++k) {
-		read(globals::civilopedia_bars + 0x40 * k);
-		whole(f + 0x3008 + Sprite::size * k);
+		read(elements(c, ::source_literals::civilopedia_bars.ptr())[k].addr);
+		whole(self.bars()[k]);
 	}
 	// The arrows forward and back, three each (normal, lit and pressed
 	// [guess]).
-	read(globals::str_civilopedia_fwdback_arrows);
+	read(::source_literals::str_civilopedia_fwdback_arrows.ptr().addr);
 	for (int32_t x = 0x35, k = 0; x < 0x95; x += 0x20, ++k) {
-		const uint32_t sprite = f + 0x32f4 + Sprite::size * u32(k);
-		cut(sprite + 0x84, x - 0x10, 1, 0x10, 0x18);
-		cut(sprite, x, 1, 0x10, 0x18);
+		cut(self.backward_arrows()[u32(k)], x - 0x10, 1, 0x10, 0x18);
+		cut(self.forward_arrows()[u32(k)], x, 1, 0x10, 0x18);
 	}
-	read(globals::str_civilopedia_description_box);
-	for (int32_t x = 1, k = 0; x < 0x136; x += 0x67, ++k) cut(f + 0x33fc + Sprite::size * u32(k), x, 1, 0x66, 0x11);
+	read(::civ3::source_literals::str_civilopedia_description_box.ptr().addr);
+	for (int32_t x = 1, k = 0; x < 0x136; x += 0x67, ++k) cut(self.more_pictures()[u32(k)], x, 1, 0x66, 0x11);
 	// The advances' eight boxes, two in a row.
-	read(globals::str_civilopedia_advances);
-	for (int32_t k = 0; k < 8; ++k) cut(f + 0x2ea8 + Sprite::size * u32(k), k & 1 ? 0x87 : 1, k / 2 * 0xcb + 1, 0x85, 0xca);
+	read(::source_literals::str_civilopedia_advances.ptr().addr);
+	for (int32_t k = 0; k < 8; ++k) cut(self.advance_boxes()[u32(k)], k & 1 ? 0x87 : 1, k / 2 * 0xcb + 1, 0x85, 0xca);
 	// The up, next and back arrows.
-	read(globals::str_civilopedia_arrows);
+	read(::source_literals::str_civilopedia_arrows.ptr().addr);
 	for (int32_t x = 0x11, up = 1, k = 0; x < 0x71; x += 0x20, up += 0x19, ++k) {
-		const uint32_t sprite = f + 0x3504 + Sprite::size * u32(k);
-		cut(sprite - 0x84, x - 0x10, 1, 0x10, 0x18);
-		cut(sprite, x, 1, 0x10, 0x18);
-		cut(sprite + 0x84, up, 0x1a, 0x18, 0x10);
+		cut(self.back_arrows()[u32(k)], x - 0x10, 1, 0x10, 0x18);
+		cut(self.next_arrows()[u32(k)], x, 1, 0x10, 0x18);
+		cut(self.up_arrows()[u32(k)], up, 0x1a, 0x18, 0x10);
 	}
-	method_at(c, depth, civ3_surface_release, surface);
+	civ3::direct_at<civ3::engine::surface_release>(c, depth, surface);
 	// Its buttons: the close button (0), the up (3), back (2) and next (1)
 	// arrows, each its pictures.
-	const auto button = [&](uint32_t at, int32_t id, int32_t x, int32_t y, Sprite pictures) {
-		direct_at<button_create>(c, depth, Button(c, f + at), gaddr<const char>(0), id, x, y, pictures.width(),
-		                         pictures.height(), gaddr<void>(f), 0u);
-		for (uint32_t k = 0; k < 3; ++k) Button(c, f + at).images()[k] = pictures.addr + Sprite::size * k;
+	const auto button = [&](Button control, int32_t id, int32_t x, int32_t y, const Array<Sprite, 3>& pictures) {
+		direct_at<button_create>(c, depth, control, gaddr<const char>(0), id, x, y, pictures[0].width(),
+		                         pictures[0].height(), gaddr<void>(self.addr), 0u);
+		for (uint32_t k = 0; k < 3; ++k) control.images()[k] = pictures[k].addr;
 	};
-	const Sprite close(c, globals::close_button_sprites), up(c, f + 0x3588), back(c, f + 0x3480), next(c, f + 0x3504);
-	button(0x365c, 0, 0x24c - close.width() / 2, 0x2b6, close);
-	button(0x3d30, 3, 0x24c - up.width() / 2, 0x14b, up);
-	button(0x4ad8, 2, 0x243 - back.width() / 2 - back.width(), 0x15b, back);
-	button(0x4404, 1, next.width() / 2 + 0xa + 0x24c, 0x15b, next);
+	const Sprite close = close_button_sprites(c)[0];
+	const Sprite up = self.up_arrows()[0], back = self.back_arrows()[0], next = self.next_arrows()[0];
+	button(self.close_button(), 0, 0x24c - close.width() / 2, 0x2b6, close_button_sprites(c));
+	button(self.up_button(), 3, 0x24c - up.width() / 2, 0x14b, self.up_arrows());
+	button(self.back_button(), 2, 0x243 - back.width() / 2 - back.width(), 0x15b, self.back_arrows());
+	button(self.next_button(), 1, next.width() / 2 + 0xa + 0x24c, 0x15b, self.next_arrows());
 	// The scroll bars of a tech's page: of the rows and of the columns of
 	// what it allows.
-	const uint32_t row_bar = globals::civilopedia_row_scroll, column_bar = globals::civilopedia_column_scroll;
-	method_at(c, depth, civ3_scroll_bar_create, row_bar, {0x1b, 0x228, 0x14, 0x96, f, 0, 0});
-	virtual_at(c, depth, row_bar, 8);
-	method_at(c, depth, civ3_scroll_bar_create, column_bar, {0x94, 0x208, 0x12c, 0x14, f, 1, 0});
-	rc::wr32(c.mem, column_bar + 0x5dc, globals::slider_track_sprite);
-	virtual_at(c, depth, column_bar, 8);
-	method_at(c, depth, civ3_window_open, f, {0});
-	call_at(c, depth, civ3_play_sound_effect, {0x15});
-	call_at(c, depth, civ3_close_popups, {0});
-	virtual_at(c, depth, f, 0x110, {0, 0, 0});
-	method_at(c, depth, civ3_surface_destruct, surface);
+	const ScrollBar row_bar = civilopedia_row_scroll(c), column_bar = civilopedia_column_scroll(c);
+	civ3::direct_at<civ3::ui::scroll_bar_create>(c, depth, row_bar, 0x1b, 0x228, 0x14, 0x96, self.addr,
+		0, 0);
+	Window(c, row_bar.addr).close_at(c, depth);
+	civ3::direct_at<civ3::ui::scroll_bar_create>(c, depth, column_bar, 0x94, 0x208, 0x12c, 0x14,
+		self.addr, 1, 0);
+	column_bar.colors()[1] = the_slider_track_sprite(c).addr;
+	Window(c, column_bar.addr).close_at(c, depth);
+	civ3::direct_at<civ3::ui::window_open>(c, depth, self.form().window(), 0);
+	civ3::direct_at<civ3::game::play_sound_effect>(c, depth, 0x15);
+	civ3::direct_at<civ3::ui::close_popups>(c, depth, false);
+	self.form().window().run_at(c, depth, 0, 0, 0);
+	civ3::direct_at<civ3::engine::surface_destruct>(c, depth, surface);
 }
 
 void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t icons, uint8_t keep) {
 	// The text reader and the two files' paths, where the original's frame
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x458;
-	const uint32_t reader = c.esp - 0x430, icons_path = c.esp - 0x214, texts_path = c.esp - 0x110;
-	const uint32_t f = self.addr;
-	const uint32_t texts_at = f + 0x9074, icons_at = f + 0x574;
-	const auto set = [&](uint32_t at, uint32_t v) { rc::wr32(c.mem, at, v); };
-	const auto count_of = [&](uint32_t global) { return static_cast<int32_t>(rc::rd32(c.mem, global)); };
+	const Frame frame(c);
+	const TextReader reader = frame.local<TextReader>(0x430);
+	const uint32_t icons_path = frame.local<char[260]>(0x214).addr, texts_path = frame.local<char[260]>(0x110).addr;
+	const uint32_t texts_at = self.texts().addr, icons_at = self.icons().addr;
 	const auto alloc = [&](uint32_t size) { return direct_at<crt::operator_new>(c, depth, size).addr; };
 	const auto label = [&](uint32_t offset) {
-		return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
-		                 {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + offset)});
+		return civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
+			civ3::StringPool(c, civ3::the_text_buffer(c).addr), civ3::text_labels(c)[(offset) / 4].get()).addr;
 	};
 	const auto open = [&](uint32_t path, uint32_t section) {
-		return method_at(c, depth, civ3_text_reader_open, reader, {path, section});
+		return static_cast<uint32_t>(civ3::direct_at<civ3::engine::text_reader_open>(c, depth, civ3::TextReader(c, reader.addr), path,
+			section));
 	};
-	const auto read_line = [&] { return method_at(c, depth, civ3_text_reader_read_line, reader); };
+	const auto read_line = [&] { return civ3::direct_at<civ3::engine::text_reader_read_line>(c, depth,
+		reader); };
 	const auto resolve = [&](uint32_t name) {
-		return direct_at<paths::scenario_resolve>(c, depth, Scenario(c, globals::scenario), gaddr<const char>(name), true)
+		return direct_at<paths::scenario_resolve>(c, depth, civ3::the_scenario(c), gaddr<const char>(name), true)
 		    .addr;
 	};
-	method_at(c, depth, civ3_text_reader_construct, reader);
+	civ3::direct_at<civ3::engine::text_reader_construct>(c, depth, reader);
 	self.current() = -1;
 	self.step().set(0);
-	copy_str(c, icons_path, resolve(icons));
-	copy_str(c, texts_path, resolve(texts));
+	::civ3::Bytes(c, icons_path).strcpy(::civ3::Bytes(c, resolve(icons)));
+	::civ3::Bytes(c, texts_path).strcpy(::civ3::Bytes(c, resolve(texts)));
 	// The same files read before are kept, where `keep`.
 	if (keep && crt::same_ignoring_case(c, texts_at, texts_path) && crt::same_ignoring_case(c, icons_at, icons_path)) {
-		Field<uint32_t>(c.mem, reader) = globals::text_reader_vtable;
-		method_at(c, depth, civ3_text_reader_base_destruct, reader);
+		reader.vtable() = CIV3_VTABLE(text_reader_vtable);
+		civ3::direct_at<civ3::engine::text_reader_base_destruct>(c, depth, reader);
 		return;
 	}
-	copy_str(c, texts_at, texts_path);
-	copy_str(c, icons_at, icons_path);
-	method_at(c, depth, civ3_civilopedia_clear, f);
-	method_at(c, depth, civ3_text_reader_init, reader, {0x400});
+	::civ3::Bytes(c, texts_at).strcpy(::civ3::Bytes(c, texts_path));
+	::civ3::Bytes(c, icons_at).strcpy(::civ3::Bytes(c, icons_path));
+	civ3::direct_at<civ3::ui::civilopedia_clear>(c, depth, self);
+	civ3::direct_at<civ3::engine::text_reader_init>(c, depth, civ3::TextReader(c, reader.addr), 0x400);
 	// The game concepts' keys (GAME_CONCEPTS_KEYS), up to an empty line or
 	// one of '#', a list of 0x10-byte nodes (the next at 4, the key's copy
 	// on the heap at 0xc).
 	uint32_t head = 0, last = 0;
 	int32_t keys = 0;
-	if (!open(texts_at, globals::str_game_concepts_keys)) {
+	if (!open(texts_at, ::source_literals::str_game_concepts_keys.ptr().addr)) {
 		for (;;) {
 			const uint32_t line = read_line();
-			if (!rc::rd8(c.mem, line) || rc::rd8(c.mem, line) == '#') break;
-			const uint32_t node = alloc(0x10);
-			if (!head) head = node;
-			else set(last + 4, node);
-			set(node + 4, 0);
-			last = node;
-			const uint32_t key = alloc(u32(static_cast<int32_t>(std::strlen(ptr(c, line)))) + 1);
-			set(node + 0xc, key);
-			copy_str(c, key, line);
+			const uint8_t first = Bytes(c, line).at<uint8_t>(0);
+			if (!first || first == '#') break;
+			const ConceptKey node(c, alloc(sizeof(ConceptKey::Layout)));
+			if (!head) head = node.addr;
+			else ConceptKey(c, last).next() = node;
+			node.next() = nullptr;
+			last = node.addr;
+			const uint32_t key = alloc(static_cast<uint32_t>(Bytes(c, line).str().size()) + 1);
+			node.key().set(key);
+			Bytes(c, key).strcpy(Bytes(c, line));
 			++keys;
 		}
 	}
-	// Each kind's table of its records' entries, -1 for none: the goods'
-	// three, the governments', the buildings' three, the techs', the worker
-	// jobs' (one more), the terrains' (three more), the unit types', the 17
-	// sections' and the civilizations'.
-	set(f + 0x3618, 0);
-	const auto table = [&](uint32_t at, int32_t n, bool always) {
-		if (n || always) set(f + at, alloc(u32(n) * 4));
-		for (int32_t k = 0; k < n; ++k) set(rc::rd32(c.mem, f + at) + 4 * u32(k), ~0u);
+	// Each kind's table of its records' entries, -1 for none.
+	self.links()[CivilopediaEntry::concept_kind] = nullptr;
+	const auto table = [&](int32_t kind, int32_t n, bool always) {
+		const Ptr<Field<int32_t>> places = self.links()[u32(kind)];
+		if (n || always) places.set(alloc(u32(n) * 4));
+		for (int32_t k = 0; k < n; ++k) places[u32(k)] = -1;
 	};
-	const int32_t goods = count_of(globals::scenario_good_count), governments = count_of(globals::scenario_government_count);
-	const int32_t buildings = count_of(globals::scenario_building_count), techs = count_of(globals::scenario_tech_count);
-	const int32_t jobs = count_of(globals::scenario_worker_job_count), terrains = count_of(globals::scenario_terrain_count);
-	const int32_t unit_types = count_of(globals::scenario_unit_type_count);
-	const int32_t civs = count_of(globals::scenario_civilization_count);
-	if (goods) {
-		for (const uint32_t at : {0x361cu, 0x3620u, 0x3624u}) set(f + at, alloc(u32(goods) * 4));
-	}
-	for (int32_t k = 0; k < goods; ++k)
-		for (const uint32_t at : {0x361cu, 0x3620u, 0x3624u}) set(rc::rd32(c.mem, f + at) + 4 * u32(k), ~0u);
-	table(0x3628, governments, false);
-	if (buildings) {
-		for (const uint32_t at : {0x362cu, 0x3640u, 0x3644u}) set(f + at, alloc(u32(buildings) * 4));
-	}
-	for (int32_t k = 0; k < buildings; ++k)
-		for (const uint32_t at : {0x362cu, 0x3640u, 0x3644u}) set(rc::rd32(c.mem, f + at) + 4 * u32(k), ~0u);
-	table(0x3630, techs, false);
-	table(0x3634, jobs + 1, true);
-	table(0x3638, terrains + 3, true);
-	table(0x363c, unit_types, false);
-	table(0x364c, 17, true);
-	table(0x3648, civs, false);
+	const Scenario scenario = civ3::the_scenario(c);
+	const int32_t goods = scenario.resource_count(), governments = scenario.government_count();
+	const int32_t buildings = scenario.building_count(), techs = scenario.tech_count();
+	const int32_t jobs = scenario.worker_job_count(), terrains = scenario.terrain_count();
+	const int32_t unit_types = scenario.unit_type_count(), civs = scenario.civilization_count();
+	const auto shared_tables = [&](int32_t n, std::initializer_list<int32_t> kinds) {
+		if (n)
+			for (const int32_t kind : kinds) self.links()[u32(kind)].set(alloc(u32(n) * 4));
+		for (int32_t k = 0; k < n; ++k)
+			for (const int32_t kind : kinds) self.links()[u32(kind)][u32(k)] = -1;
+	};
+	shared_tables(goods, {CivilopediaEntry::bonus_resource, CivilopediaEntry::luxury_resource, CivilopediaEntry::strategic_resource});
+	table(CivilopediaEntry::government, governments, false);
+	shared_tables(buildings, {CivilopediaEntry::improvement, CivilopediaEntry::great_wonder, CivilopediaEntry::small_wonder});
+	table(CivilopediaEntry::tech, techs, false);
+	table(CivilopediaEntry::worker_job, jobs + 1, true);
+	table(CivilopediaEntry::terrain, terrains + 3, true);
+	table(CivilopediaEntry::unit, unit_types, false);
+	table(CivilopediaEntry::section, 17, true);
+	table(CivilopediaEntry::civilization, civs, false);
 	// The entries: the sections, the concepts, and the records', but the
-	// unit types that are another's (0xa0, not -1) and the barbarians.
-	const uint32_t types = rc::rd32(c.mem, globals::scenario_unit_types);
+	// unit types that are another's and the barbarians.
+	const Ptr<biq::UnitType> types = scenario.unit_types();
 	int32_t duplicates = 0;
 	for (int32_t k = 0; k < unit_types; ++k)
-		if (static_cast<int32_t>(rc::rd32(c.mem, types + 0x138 * u32(k) + 0xa0)) != -1) ++duplicates;
+		if (types[u32(k)].base_type() != -1) ++duplicates;
 	self.count() = civs - duplicates + governments + terrains + jobs + unit_types + goods + buildings + techs + keys + 0x14;
-	self.entries() = alloc(u32(self.count()) * 4);
+	self.entries().set(alloc(u32(self.count()) * 4));
 	int32_t n = 0;
-	const auto add = [&](uint32_t e) { set(self.entries() + 4 * u32(n++), e); };
+	const auto add = [&](uint32_t e) { self.entries()[u32(n++)].set(e); };
 	// A section's head: its name's label, its number (Civilopedia::Section),
 	// the kinds of entries it lists and its own kind.
 	struct Section {
@@ -445,195 +498,211 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t ico
 		            .addr
 		      : 0);
 	}
-	// An entry's fields as the inlined constructors set them, its name and
-	// key copied whole, cut to 0x40 bytes each.
-	const auto fill = [&](uint32_t e, uint32_t vtable, int32_t kind, uint32_t name, uint32_t key) {
-		set(e, vtable);
-		for (const uint32_t at : {0x124u, 0x128u, 0x11cu, 0x114u}) set(e + at, 0);
-		set(e + 0x10c, u32(kind));
-		for (const uint32_t at : {0x118u, 0x120u}) set(e + at, ~0u);
-		copy_str(c, e + 4, name);
-		rc::wr8(c.mem, e + 0x43, 0);
-		copy_str(c, e + 0x44, key);
-		rc::wr8(c.mem, e + 0x83, 0);
+	// The fields set by the inlined constructors.
+	const auto initialize = [](CivilopediaEntry e, Vtable vtable, int32_t kind) {
+		e.vtable() = vtable;
+		e.allowed() = nullptr;
+		e.allowed_count() = 0;
+		e.lines() = 0;
+		e.more_lines() = 0;
+		e.kind() = kind;
+		e.more_count() = -1;
+		e.line_count() = -1;
 	};
-	// The entry of what has no text: "INVALID", under `key`.
-	const auto invalid = [&](uint32_t e, uint32_t key) {
-		set(e, globals::civilopedia_invalid_vtable);
-		for (const uint32_t at : {0x124u, 0x128u, 0x11cu, 0x114u}) set(e + at, 0);
-		set(e + 0x10c, 0x10);
-		for (const uint32_t at : {0x118u, 0x120u}) set(e + at, ~0u);
-		copy_str(c, e + 4, label(labels::invalid));
-		rc::wr8(c.mem, e + 0x43, 0);
-		copy_str(c, e + 0x44, key);
-		rc::wr8(c.mem, e + 0x83, 0);
+	const auto text = [&](Text<0x40> field, uint32_t value) {
+		Bytes(c, field.addr).strcpy(Bytes(c, value));
+		field.bytes()[0x3f] = 0;
+	};
+	const auto fill = [&](CivilopediaEntry e, Vtable vtable, int32_t kind, uint32_t name, uint32_t key) {
+		initialize(e, vtable, kind);
+		text(e.name(), name);
+		text(e.key(), key);
+	};
+	const auto invalid = [&](uint32_t addr, uint32_t key) {
+		const CivilopediaEntry e(c, addr);
+		initialize(e, CIV3_VTABLE(civilopedia_invalid_vtable), CivilopediaEntry::invalid);
+		text(e.name(), label(labels::invalid));
+		text(e.key(), key);
 	};
 	// The concepts, each its first line from Text\Civilopedia.txt where the
 	// scenario's file has not its section; the keys freed.
-	for (uint32_t node = head; node;) {
-		const uint32_t key = rc::rd32(c.mem, node + 0xc);
+	for (uint32_t addr = head; addr;) {
+		const ConceptKey node(c, addr);
+		const uint32_t key = node.key().get();
 		uint32_t failed = open(texts_at, key);
-		if (failed && !crt::same_ignoring_case(c, texts_at, globals::str_civilopedia_file))
-			failed = open(globals::str_civilopedia_file, key);
+		if (failed && !crt::same_ignoring_case(c, texts_at, ::civ3::source_literals::str_civilopedia_file.ptr().addr))
+			failed = open(::civ3::source_literals::str_civilopedia_file.ptr().addr, key);
 		uint32_t line = 0;
 		if (!failed) line = read_line();
-		if (!failed && rc::rd8(c.mem, line) != '#') {
-			const uint32_t e = alloc(0x12c);
+		const bool found = !failed && Bytes(c, line).at<uint8_t>(0) != '#';
+		const uint32_t e = alloc(sizeof(CivilopediaEntry::Layout));
+		if (found) {
 			if (e) {
-				fill(e, globals::civilopedia_concept_vtable, 0, line, key);
-				set(e + 0x110, ~0u);
+				const CivilopediaEntry entry(c, e);
+				fill(entry, CIV3_VTABLE(civilopedia_concept_vtable), CivilopediaEntry::concept_kind, line, key);
+				entry.record() = -1;
 			}
-			add(e);
-		} else {
-			const uint32_t e = alloc(0x12c);
-			if (e) invalid(e, key);
-			add(e);
+		} else if (e) {
+			invalid(e, key);
 		}
-		const uint32_t next = rc::rd32(c.mem, node + 4);
-		direct_at<crt::operator_delete>(c, depth, gaddr<void>(rc::rd32(c.mem, node + 0xc)));
-		direct_at<crt::operator_delete>(c, depth, gaddr<void>(node));
-		node = next;
+		add(e);
+		const uint32_t next = node.next().get();
+		direct_at<crt::operator_delete>(c, depth, gaddr<void>(node.key().get()));
+		direct_at<crt::operator_delete>(c, depth, gaddr<void>(addr));
+		addr = next;
 	}
-	// A record's entry, the invalid one where its key is empty (its name
-	// as the key).
-	const auto records = [&](int32_t count, uint32_t base, uint32_t size, uint32_t key_at, auto name, auto make) {
-		for (int32_t i = 0; i < count; ++i) {
-			const uint32_t rec = rc::rd32(c.mem, base) + size * u32(i);
-			if (!rc::rd8(c.mem, rec + key_at)) {
-				const uint32_t e = alloc(0x12c);
-				if (e) invalid(e, name(rec));
-				add(e);
-			} else {
-				add(make(i, rec));
-			}
-		}
-	};
-	const auto at = [](uint32_t offset) { return [offset](uint32_t rec) { return rec + offset; }; };
-	// The inlined constructors' entries of 0x130 bytes, the record at 0x12c.
-	const auto inline_entry = [&](uint32_t vtable, int32_t kind, uint32_t name_at, uint32_t key_at) {
-		return [&, vtable, kind, name_at, key_at](int32_t i, uint32_t rec) {
-			const uint32_t e = alloc(0x130);
-			if (!e) return 0u;
-			fill(e, vtable, kind, rec + name_at, rec + key_at);
-			set(e + 0x110, u32(i));
-			set(e + 0x12c, rec);
-			return e;
-		};
-	};
-	const auto constructed = [&](uint32_t size, auto construct) {
-		return [&, size, construct](int32_t i, uint32_t) {
-			const uint32_t e = alloc(size);
-			return e ? method_at(c, depth, construct, e, {u32(i)}) : 0u;
-		};
-	};
-	records(techs, globals::scenario_techs, 0x74, 0x24, at(4), inline_entry(globals::civilopedia_tech_vtable, 6, 4, 0x24));
-	records(buildings, globals::scenario_buildings, 0x110, 0x64, at(0x44),
-	        constructed(0x130, civ3_civilopedia_building_construct));
-	records(goods, globals::scenario_goods, 0x5c, 0x1c, at(4), constructed(0x130, civ3_civilopedia_good_construct));
-	for (int32_t i = 0; i < unit_types; ++i) {
-		const uint32_t rec = types + 0x138 * u32(i);
-		if (static_cast<int32_t>(rc::rd32(c.mem, rec + 0xa0)) != -1) continue;
-		if (!rc::rd8(c.mem, rec + 0x28)) {
-			const uint32_t e = alloc(0x12c);
-			if (e) invalid(e, rec + 8);
+	// A record's entry, the invalid one where its key is empty.
+	const auto record = [&](auto name, auto key, auto make) {
+		if (!key.bytes()[0].get()) {
+			const uint32_t e = alloc(sizeof(CivilopediaEntry::Layout));
+			if (e) invalid(e, name.addr);
 			add(e);
 		} else {
-			add(inline_entry(globals::civilopedia_unit_vtable, 9, 8, 0x28)(i, rec));
+			add(make());
 		}
+	};
+	const auto inline_entry = [&](Vtable vtable, int32_t kind, int32_t i, uint32_t rec, uint32_t name, uint32_t key) {
+		const uint32_t e = alloc(sizeof(CivilopediaRecordEntry::Layout));
+		if (!e) return 0u;
+		const CivilopediaRecordEntry entry(c, e);
+		fill(entry.entry(), vtable, kind, name, key);
+		entry.entry().record() = i;
+		entry.record_at() = rec;
+		return e;
+	};
+	for (int32_t i = 0; i < techs; ++i) {
+		const biq::Tech tech = scenario.techs()[u32(i)];
+		record(tech.name(), tech.civilopedia(), [&] {
+			return inline_entry(CIV3_VTABLE(civilopedia_tech_vtable), CivilopediaEntry::tech, i,
+			                    tech.addr, tech.name().addr, tech.civilopedia().addr);
+		});
+	}
+	for (int32_t i = 0; i < buildings; ++i) {
+		const biq::Building building = scenario.buildings()[u32(i)];
+		record(building.name(), building.civilopedia(), [&] {
+			const uint32_t e = alloc(sizeof(CivilopediaRecordEntry::Layout));
+			return e ? direct_at<civilopedia_building_construct>(c, depth, CivilopediaEntry(c, e), i).addr : 0;
+		});
+	}
+	for (int32_t i = 0; i < goods; ++i) {
+		const biq::Resource good = scenario.resources()[u32(i)];
+		record(good.name(), good.civilopedia_entry(), [&] {
+			const uint32_t e = alloc(sizeof(CivilopediaRecordEntry::Layout));
+			return e ? direct_at<civilopedia_good_construct>(c, depth, CivilopediaEntry(c, e), i).addr : 0;
+		});
+	}
+	for (int32_t i = 0; i < unit_types; ++i) {
+		const biq::UnitType type = types[u32(i)];
+		if (type.base_type() != -1) continue;
+		record(type.name(), type.civilopedia_entry(), [&] {
+			return inline_entry(CIV3_VTABLE(civilopedia_unit_vtable), CivilopediaEntry::unit, i,
+			                    type.addr, type.name().addr, type.civilopedia_entry().addr);
+		});
 	}
 	const auto job = [&](int32_t i, uint8_t made) {
-		const uint32_t e = alloc(0x134);
+		const uint32_t e = alloc(sizeof(CivilopediaMadeEntry::Layout));
 		return e ? direct_at<civilopedia_worker_job_construct>(c, depth, CivilopediaMadeEntry(c, e), i, made).addr : 0;
 	};
-	records(jobs, globals::scenario_worker_jobs, 0x74, 0x24, at(4), [&](int32_t i, uint32_t) { return job(i, 0); });
+	for (int32_t i = 0; i < jobs; ++i) {
+		const biq::WorkerJob worker = scenario.worker_jobs()[u32(i)];
+		record(worker.name(), worker.civilopedia_entry(), [&] { return job(i, 0); });
+	}
 	// And one more worker job's, the game's own: the colony's.
 	add(job(std::max(jobs, 0), 1));
 	// The terrains, their names asked of the records, and those up to 17
 	// that the scenario has not, the game's own.
 	const auto terrain = [&](int32_t i, uint8_t made) {
-		const uint32_t e = alloc(0x134);
+		const uint32_t e = alloc(sizeof(CivilopediaMadeEntry::Layout));
 		return e ? direct_at<civilopedia_terrain_construct>(c, depth, CivilopediaMadeEntry(c, e), i, made).addr : 0;
 	};
 	for (int32_t i = 0; i < terrains; ++i) {
-		const uint32_t rec = rc::rd32(c.mem, globals::scenario_terrains) + 0xf0 * u32(i);
-		if (!rc::rd8(c.mem, rec + 0x2c)) {
-			const uint32_t e = alloc(0x12c);
-			if (e) invalid(e, method_at(c, depth, civ3_terrain_name, rec));
+		const biq::Terrain ground = scenario.terrains()[u32(i)];
+		if (!ground.civilopedia_entry().bytes()[0].get()) {
+			const uint32_t e = alloc(sizeof(CivilopediaEntry::Layout));
+			if (e) invalid(e, direct_at<biq::terrain::name>(c, depth, ground).addr);
 			add(e);
 		} else {
 			add(terrain(i, 0));
 		}
 	}
 	for (int32_t i = std::max(terrains, 0); i < 0x11; ++i) add(terrain(i, 1));
-	records(governments, globals::scenario_governments, 0x1e8, 0x6c, at(0x2c),
-	        inline_entry(globals::civilopedia_government_vtable, 4, 0x2c, 0x6c));
+	for (int32_t i = 0; i < governments; ++i) {
+		const biq::Government government = scenario.governments()[u32(i)];
+		record(government.name(), government.civilopedia(), [&] {
+			return inline_entry(CIV3_VTABLE(civilopedia_government_vtable), CivilopediaEntry::government, i,
+			                    government.addr, government.name().addr, government.civilopedia().addr);
+		});
+	}
 	// The civilizations but the barbarians, their names asked of the
 	// records (Civilization::get_name_slot, slot 0xc) once each is made.
 	for (int32_t i = 1; i < civs; ++i) {
-		const uint32_t rec = rc::rd32(c.mem, globals::scenario_civilizations) + 0x974 * u32(i);
-		const bool missing = !rc::rd8(c.mem, rec + 0x54);
-		const uint32_t e = alloc(0x12c);
+		const biq::Civilization rec = civ3::the_scenario(c).civilizations()[u32(i)];
+		const bool missing = !rec.civilopedia().bytes()[0].get();
+		const uint32_t e = alloc(sizeof(CivilopediaEntry::Layout));
 		if (e) {
-			const uint32_t name = virtual_at(c, depth, rec, 0xc);
+			const uint32_t name = rec.get_name_at(c, depth).addr;
 			if (missing) {
 				invalid(e, name);
 			} else {
-				set(e + 0x110, u32(i));
-				fill(e, globals::civilopedia_concept_vtable, 0xc, name, rec + 0x54);
+				const CivilopediaEntry entry(c, e);
+				entry.record() = i;
+				fill(entry, CIV3_VTABLE(civilopedia_concept_vtable), CivilopediaEntry::civilization,
+				     name, rec.civilopedia().addr);
 			}
 		}
 		add(e);
 	}
 	// In order (civilopedia_compare), each its place, and the kinds' tables
 	// of them (all past 0xd in 0xd's, none of the concepts' or invalid's).
-	call_at(c, depth, civ3_qsort, {self.entries(), u32(self.count()), 4, entries::civilopedia_compare});
+	direct_at<crt::qsort>(c, depth, gaddr<void>(self.entries().get()), u32(self.count()), 4,
+	                     code_of<&civilopedia_compare>());
 	for (int32_t i = 0; i < self.count(); ++i) {
-		const uint32_t e = self.entry(i).addr;
-		set(e + 0x108, u32(i));
-		const int32_t kind = static_cast<int32_t>(rc::rd32(c.mem, e + 0x10c));
-		if (kind != 0 && kind != 0x10)
-			set(rc::rd32(c.mem, f + 0x3618 + 4 * u32(std::min(kind, 0xd))) + 4 * rc::rd32(c.mem, e + 0x110), u32(i));
+		const CivilopediaEntry e = self.entry(i);
+		e.place() = i;
+		const int32_t kind = e.kind();
+		if (kind != CivilopediaEntry::concept_kind && kind != CivilopediaEntry::invalid)
+			self.links()[u32(std::min(kind, int32_t{CivilopediaEntry::section}))][u32(e.record())] = i;
 		// Its icons' two lines (#ICON_<key> of the icons' file), none for
-		// the kinds 5, 0xa and 0xb or a line of '#'.
-		const auto icon = [&](uint32_t to, uint32_t from) {
-			if (from && rc::rd8(c.mem, from) != '#') copy_str(c, e + to, from);
-			else rc::wr8(c.mem, e + to, 0);
-			rc::wr8(c.mem, e + to + 0x3f, 0);
+		// buildings or for a line of '#'.
+		const auto icon = [&](Text<0x40> to, uint32_t from) {
+			if (from && Bytes(c, from).at<uint8_t>(0) != '#') Bytes(c, to.addr).strcpy(Bytes(c, from));
+			else to.bytes()[0] = 0;
+			to.bytes()[0x3f] = 0;
 		};
-		if (kind == 0xa || kind == 5 || kind == 0xb) {
-			icon(0xc4, 0);
-			icon(0x84, 0);
+		if (kind == CivilopediaEntry::great_wonder || kind == CivilopediaEntry::improvement || kind == CivilopediaEntry::small_wonder) {
+			icon(e.large_picture(), 0);
+			icon(e.small_picture(), 0);
 			continue;
 		}
-		rc::wr8(c.mem, globals::temp_str, 0);
-		civ3::guest_copy(c, globals::temp_str, "ICON_", 6);
-		copy_str(c, globals::temp_str + 5, e + 0x44);
-		if (open(icons_at, globals::temp_str)) {
-			icon(0xc4, 0);
-			icon(0x84, 0);
+		temp_str(c).bytes()[0] = 0;
+		Bytes(c, temp_str(c).addr).copy("ICON_", 6);
+		Bytes(c, temp_str(c).addr + 5).strcpy(Bytes(c, e.key().addr));
+		if (open(icons_at, temp_str(c).addr)) {
+			icon(e.large_picture(), 0);
+			icon(e.small_picture(), 0);
 		} else {
-			icon(0xc4, read_line());
-			icon(0x84, read_line());
+			icon(e.large_picture(), read_line());
+			icon(e.small_picture(), read_line());
 		}
 	}
 	// A unit type that is another's shares its entry.
-	const uint32_t unit_links = rc::rd32(c.mem, f + 0x363c);
+	const Ptr<Field<int32_t>> unit_links = self.links()[CivilopediaEntry::unit];
 	for (int32_t i = 0; i < unit_types; ++i) {
-		const auto other = static_cast<int32_t>(rc::rd32(c.mem, types + 0x138 * u32(i) + 0xa0));
-		if (other != -1) set(unit_links + 4 * u32(i), rc::rd32(c.mem, unit_links + 4 * u32(other)));
+		const int32_t other = types[u32(i)].base_type();
+		if (other != -1) unit_links[u32(i)] = unit_links[u32(other)];
 	}
-	for (int32_t i = 0; i < self.count(); ++i) virtual_at(c, depth, self.entry(i).addr, CivilopediaEntry::link_slot);
+	for (int32_t i = 0; i < self.count(); ++i) self.entry(i).link_entry_at(c, depth);
 	for (int32_t i = 0; i < self.count(); ++i) direct_at<civilopedia_entry_sort_allowed>(c, depth, self.entry(i));
-	method_at(c, depth, civ3_text_reader_close, reader);
-	const uint32_t surface = f + 0x662c;
-	const auto screen_w = Field<int32_t>(c.mem, globals::screen_width).get();
-	const auto screen_h = Field<int32_t>(c.mem, globals::screen_height).get();
-	method_at(c, depth, civ3_surface_init, surface, {u32(screen_w), u32(screen_h), 8, 1, 0, 0});
-	method_at(c, depth, civ3_surface_fill, surface,
-	          {0, 0, u32(Field<int32_t>(c.mem, globals::screen_width).get()),
-	           u32(Field<int32_t>(c.mem, globals::screen_height).get()), 0xff});
-	Field<uint32_t>(c.mem, reader) = globals::text_reader_vtable;
-	method_at(c, depth, civ3_text_reader_base_destruct, reader);
+	civ3::direct_at<civ3::engine::text_reader_close>(c, depth, reader);
+	const uint32_t surface = self.hit_surface().addr;
+	const auto screen_w = civ3::the_scenario(c).screen_width().get();
+	const auto screen_h = civ3::the_scenario(c).screen_height().get();
+	civ3::direct_at<civ3::engine::surface_init>(c, depth, civ3::Surface(c, surface), u32(screen_w), u32(screen_h),
+		8, 1, 0, 0);
+	civ3::direct_at<civ3::engine::surface_fill>(c, depth, civ3::Surface(c, surface), 0, 0,
+		u32(civ3::the_scenario(c).screen_width().get()), u32(civ3::the_scenario(c).screen_height().get()), 0xff);
+	reader.vtable() = CIV3_VTABLE(text_reader_vtable);
+	civ3::direct_at<civ3::engine::text_reader_base_destruct>(c, depth, reader);
 }
 
 } // namespace civ3::ui

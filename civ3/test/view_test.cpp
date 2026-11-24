@@ -411,7 +411,7 @@ void game_views() {
 	CHECK_EQ(p.hash().mask().addr, kPlayers + 0x20e0);
 	p.password() = "abc";
 	CHECK(p.password().get() == "abc");
-	CHECK_EQ(p.unknown_ad().bytes()[0x20].addr, kPlayers + 0xcd);
+	CHECK_EQ(p.tech_acquired_second_source().addr, kPlayers + 0xcd);
 	players[1].id() = 1;
 	CHECK_EQ(players[1].addr, kPlayers + 0x20e4);
 	CHECK_EQ(rc::rd32(m, kPlayers + 0x20e4 + 0x1c), 1u);

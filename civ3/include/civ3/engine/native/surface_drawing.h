@@ -13,18 +13,18 @@ uint32_t surface_copy_keyed(rc::Cpu& c, civ3::Surface source, civ3::Surface onto
 uint32_t surface_copy_blended(rc::Cpu& c, civ3::Surface source, civ3::Surface onto, uint32_t x, uint32_t y, uint32_t alpha);
 uint32_t surface_copy_filtered(rc::Cpu& c, civ3::Surface source, civ3::Surface onto, uint32_t x, uint32_t y, uint32_t filter);
 uint32_t surface_copy_shaded(rc::Cpu& c, civ3::Surface source, civ3::Surface onto, uint32_t x, uint32_t y, uint32_t shade);
-uint32_t surface_copy_area(rc::Cpu& c, uint32_t self, uint32_t onto, uint32_t x, uint32_t y, uint32_t to_x, uint32_t to_y, uint32_t w, uint32_t h);
+uint32_t surface_copy_area(rc::Cpu& c, Surface self, Surface onto, uint32_t x, uint32_t y, uint32_t to_x, uint32_t to_y, uint32_t w, uint32_t h);
 uint32_t surface_copy_same_area(rc::Cpu& c, civ3::Surface s, civ3::Surface onto, uint32_t x, uint32_t y, uint32_t width, uint32_t height);
 uint32_t surface_copy_same_rect(rc::Cpu& c, civ3::Surface s, civ3::Surface onto, civ3::Clip rectangle);
 uint32_t surface_copy_scaled(rc::Cpu& c, civ3::Surface s, civ3::Surface onto, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t to_x, uint32_t to_y, uint32_t to_width, uint32_t to_height);
 uint32_t surface_copy_rects(rc::Cpu& c, civ3::Surface s, civ3::Surface onto, civ3::Clip from, civ3::Clip to);
 uint32_t surface_outline(rc::Cpu& c, civ3::Surface s, uint32_t left, uint32_t top, uint32_t right, uint32_t bottom, uint32_t colour);
 uint32_t surface_replace_colour(rc::Cpu& c, civ3::Surface s, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t from, uint32_t to);
-uint32_t surface_draw_frame(rc::Cpu& c, uint32_t self, uint32_t x, uint32_t y, uint32_t right, uint32_t bottom, uint32_t light, uint32_t dark);
-uint32_t surface_draw_frame_rect(rc::Cpu& c, uint32_t self, civ3::Clip r, uint32_t light, uint32_t dark);
-uint32_t surface_draw_dotted_frame(rc::Cpu& c, uint32_t self, uint32_t x, uint32_t y, uint32_t right, uint32_t bottom, uint32_t color);
-uint32_t surface_draw_dotted_frame_rect(rc::Cpu& c, uint32_t self, civ3::Clip r, uint32_t colour);
-uint32_t surface_pixel_address(rc::Cpu& c, civ3::Surface s, uint32_t x, uint32_t y);
+void surface_draw_frame(rc::Cpu& c, Surface self, uint32_t x, uint32_t y, uint32_t right, uint32_t bottom, uint32_t light, uint32_t dark);
+uint32_t surface_draw_frame_rect(rc::Cpu& c, Surface self, civ3::Clip r, uint32_t light, uint32_t dark);
+void surface_draw_dotted_frame(rc::Cpu& c, Surface self, uint32_t x, uint32_t y, uint32_t right, uint32_t bottom, uint32_t color);
+uint32_t surface_draw_dotted_frame_rect(rc::Cpu& c, Surface self, civ3::Clip r, uint32_t colour);
+gaddr<uint8_t> surface_pixel_address(rc::Cpu& c, civ3::Surface s, uint32_t x, uint32_t y);
 uint32_t surface_get_pixel(rc::Cpu& c, civ3::Surface s, uint32_t x, uint32_t y);
 
 } // namespace civ3::engine

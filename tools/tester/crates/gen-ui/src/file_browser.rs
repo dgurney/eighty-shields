@@ -320,7 +320,7 @@ fn browser_in(cx: &mut Cx, edge: Option<usize>, opening: bool, host: Option<i64>
     }
     let rows: Vec<Row> = rows.into_iter().map(|(i, name)| (i, name, cx.rng.randrange(1, 3))).collect();
     // Its form's open, and the slots the file window's thunks pass on (0x004a0c00, 0x004a0c20).
-    let boxed = list_box_bytes(cx, edge, Some(rows), &[(0x4, "thiscall1"), (0x8C, "window_key_two"), (0x90, "window_key_one"), (0xD4, "window_key_one"), (0xE4, "thiscall0"), (0xE8, "thiscall0")])?;
+    let boxed = list_box_bytes(cx, edge, Some(rows), &[(0x4, "thiscall1"), (0x8C, "window_key_two"), (0x90, "window_key_one"), (0xD4, "window_key_one"), (0xE4, "thiscall2"), (0xE8, "thiscall2")])?;
     for (off, run) in boxed.runs() {
         b.put(LIST_BOX + off, run);
     }

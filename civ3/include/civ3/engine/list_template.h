@@ -1,94 +1,100 @@
-// The engine's list template, of which the game has an instance per item
-// type: the name lists (name_list.h), the palette lists (drawing.h) and the
-// pictures' lists of the popups. Each list is laid out alike: its vtable and
-// vbtable, its circle of nodes with a cursor, its count and the cursor's
-// index, the arena it makes its nodes and items in (or none), and a
-// virtual base whose arena takes the place of the list's where that has
-// none. Its nodes (0x1c bytes, name_list.h's NameNode) are the same in
-// every instance; the items differ in size and vtables, and each ends with
-// its arena's virtual base (a vtable and the arena it was made in).
+// The common links of the engine's name, palette and popup picture lists.
 #pragma once
 
 #include "civ3/engine/arena.h"
-#include "civ3/guest/override.h"
+#include "civ3/engine/flc.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/ui/name_list.h"
 
 namespace civ3 {
 
-// An instance's items: their size and their vbtable's and vbase's vtable.
 struct ListItemKind {
 	uint32_t size, vbtable, vtable;
 };
 
 namespace list_template {
 
-// The list's fields, by offset.
-constexpr uint32_t vbtable_at = 0x04, first_at = 0x08, cursor_at = 0x0c, count_at = 0x10, index_at = 0x14,
-                   arena_at = 0x18;
-// The node's.
-constexpr uint32_t node_size = 0x1c, node_id_at = 0x04, node_item_at = 0x08, node_next_at = 0x0c,
-                   node_prev_at = 0x10;
-// add's error where a block could not be had.
-constexpr uint32_t out_of_memory = 4;
+struct LinksLayout {
+	vptr vtable, vbtable;
+	gaddr<PaletteListNode> head, cursor;
+	int32_t count, index;
+	gaddr<Arena> arena;
+};
+static_assert(offsetof(LinksLayout, head) == offsetof(NameListLayout, first));
+static_assert(offsetof(LinksLayout, cursor) == offsetof(NameListLayout, cursor));
+static_assert(offsetof(LinksLayout, index) == offsetof(NameListLayout, index));
+static_assert(offsetof(LinksLayout, arena) == offsetof(NameListLayout, arena));
+static_assert(offsetof(LinksLayout, head) == offsetof(PaletteListLayout, head));
+static_assert(offsetof(LinksLayout, cursor) == offsetof(PaletteListLayout, current));
+static_assert(offsetof(LinksLayout, index) == offsetof(PaletteListLayout, last));
+static_assert(offsetof(LinksLayout, arena) == offsetof(PaletteListLayout, arena));
 
-// An object of `size` bytes with a virtual base made in `arena`
-// (new_in_arena), its constructor inlined: its vbtable, its arena base's
-// vtable and the arena it was made in, then its virtual base's vtable. 0
-// where malloc fails.
-inline uint32_t make(rc::Cpu& c, uint32_t size, uint32_t arena, uint32_t vbtable, uint32_t vtable) {
-	const uint32_t object = new_in_arena(c, size, arena);
-	if (!object) return 0;
-	rc::wr32(c.mem, object, vbtable);
-	rc::wr32(c.mem, object + size - 8, globals::arena_object_vtable);
-	rc::wr32(c.mem, object + size - 4, rc::rd32(c.mem, globals::object_arena));
-	rc::wr32(c.mem, globals::object_arena, 0);
-	rc::wr32(c.mem, object + rc::rd32(c.mem, vbtable + 4), vtable);
+struct Links : View<Links, LinksLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, vbtable, head, cursor, count, index, arena)
+	CIV3_VIRTUAL(fill_item, 0, void(gaddr<void>))
+};
+
+// The item and node constructors inlined by add (0x004017e0 and
+// 0x00401130). Each item's virtual base is the last field of its layout.
+inline gaddr<void> make(rc::Cpu& c, uint32_t size, Arena arena, Vtable vbtable, Vtable vtable) {
+	const gaddr<void> object(new_in_arena(c, size, arena.addr));
+	if (!object.addr) return object;
+	const Bytes bytes(c, object);
+	const VptrField table = bytes.at<vptr>(0);
+	table.set(vbtable);
+	const ArenaVirtualBase base = bytes.at<ArenaVirtualBase>(size - sizeof(ArenaVirtualBaseLayout));
+	base.vtable() = CIV3_VTABLE(arena_object_vtable);
+	base.arena() = flc_object_arena(c);
+	flc_object_arena(c) = 0;
+	table.virtual_base<ArenaVirtualBase>(1).vtable() = vtable;
 	return object;
 }
 
-// add(id): a node of `id` with a new item appended (the first node, in a
-// circle of its own, for an empty list, which becomes the cursor after the
-// item's fill; another before it), the item
-// filled from the list's staged fields (its vtable's slot 0, whose result
-// is not looked at), and the count grown. 0, or out_of_memory where the
-// node or the item could not be made, which leaves the list as far as it
-// got.
-inline uint32_t add(rc::Cpu& c, uint32_t self, uint32_t id, const ListItemKind& kind) {
-	const auto rd = [&](uint32_t at) { return rc::rd32(c.mem, at); };
-	const auto wr = [&](uint32_t at, uint32_t v) { rc::wr32(c.mem, at, v); };
-	// The arena of the list's virtual base, where the list has none.
+// If allocating a node or an item fails, add leaves the list as far as it
+// got. In particular, the old tail's next is written before the null check.
+inline uint32_t add(rc::Cpu& c, Links list, uint32_t id, uint32_t item_size, Vtable item_vbtable, Vtable item_vtable) {
+	constexpr uint32_t out_of_memory = 4;
 	const auto arena = [&] {
-		const uint32_t own = rd(self + arena_at);
-		return own ? own : rd(self + 8 + rd(rd(self + vbtable_at) + 4));
+		if (list.arena()) return *list.arena();
+		return Arena(c, list.vbtable().virtual_base<ArenaVirtualBase>(1).arena());
 	};
-	const auto new_node = [&] { return make(c, node_size, arena(), globals::name_node_vbtable, globals::name_node_vtable); };
-	uint32_t node;
-	const bool empty = !rd(self + count_at);
-	if (const uint32_t first = rd(self + first_at); empty) {
-		node = new_node();
-		wr(self + first_at, node);
+	const auto new_node = [&] {
+		return PaletteListNode(c, make(c, PaletteListNode::size, arena(),
+		                              CIV3_VTABLE(name_node_vbtable), CIV3_VTABLE(name_node_vtable)).addr);
+	};
+	const bool empty = !list.count();
+	const PaletteListNode first = *list.head();
+	const PaletteListNode node = new_node();
+	if (empty) {
+		list.head() = node;
 		if (!node) return out_of_memory;
-		wr(node + node_id_at, id);
-		wr(node + node_next_at, node);
-		wr(node + node_prev_at, node);
+		node.key() = id;
+		node.next() = node.addr;
+		node.prev() = node.addr;
 	} else {
-		node = new_node();
-		const uint32_t last = rd(first + node_prev_at);
-		wr(last + node_next_at, node);
+		const PaletteListNode last(c, first.prev());
+		last.next() = node.addr;
 		if (!node) return out_of_memory;
-		wr(node + node_prev_at, last);
-		wr(node + node_next_at, first);
-		wr(first + node_prev_at, node);
-		wr(self + cursor_at, node);
-		wr(node + node_id_at, id);
+		node.prev() = last.addr;
+		node.next() = first.addr;
+		first.prev() = node.addr;
+		list.cursor() = node;
+		node.key() = id;
 	}
-	const uint32_t item = make(c, kind.size, arena(), kind.vbtable, kind.vtable);
-	wr(node + node_item_at, item);
-	if (!item) return out_of_memory;
-	call_virtual(c, self, 0, {item});
-	if (empty) wr(self + cursor_at, node);
-	wr(self + index_at, rd(self + count_at));
-	wr(self + count_at, rd(self + count_at) + 1);
+	const gaddr<void> item = make(c, item_size, arena(), item_vbtable, item_vtable);
+	node.item() = item.addr;
+	if (!item.addr) return out_of_memory;
+	list.fill_item(c, item);
+	if (empty) list.cursor() = node;
+	list.index() = list.count();
+	list.count() += 1;
 	return 0;
+}
+
+// The name and picture list callers still expose their original signatures.
+inline uint32_t add(rc::Cpu& c, uint32_t self, uint32_t id, const ListItemKind& kind) {
+	return add(c, Links(c, self), id, kind.size, Vtable{kind.vbtable}, Vtable{kind.vtable});
 }
 
 } // namespace list_template

@@ -8,6 +8,7 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/guest/view.h"
+#include "civ3/guest/virtual.h"
 
 namespace civ3 {
 
@@ -29,7 +30,7 @@ struct CivilopediaAllowed : View<CivilopediaAllowed, CivilopediaAllowedLayout> {
 // An entry (C3X's Civilopedia_Article), the part every class of them has:
 // 0x12c bytes. A class's own fields follow it.
 struct CivilopediaEntryLayout {
-	uint32_t vtable;                   // 0x000, CivilopediaEntry's slots
+	vptr vtable;                       // 0x000, CivilopediaEntry's slots
 	char name[0x40];                   // 0x004
 	char key[0x40];                    // 0x044, e.g. "PRTO_Warrior"
 	// The paths of its pictures (#ICON_<key>'s two lines), each empty for
@@ -105,6 +106,13 @@ struct CivilopediaEntry : View<CivilopediaEntry, CivilopediaEntryLayout> {
 		icon_slot = 0x10,              // (x, y, form): its small picture drawn on a form, in a box of 0x24 a side
 		leave_slot = 0x14,             // (): its page left, before another opens
 	};
+
+	CIV3_VIRTUAL(delete_entry, delete_slot, CivilopediaEntry(uint32_t))
+	CIV3_VIRTUAL(draw_page, page_slot, void())
+	CIV3_VIRTUAL(link_entry, link_slot, void())
+	CIV3_VIRTUAL(draw_picture, picture_slot, void(int32_t, int32_t))
+	CIV3_VIRTUAL(draw_icon, icon_slot, void(int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(leave_page, leave_slot, void())
 
 	bool is_section() const { return kind() == section || kind() == resource_section || kind() == main_section; }
 };
@@ -183,7 +191,7 @@ struct CivilopediaLayout {
 	int32_t hover;                     // 0x3614, what the pointer was last on: a link's region or -1, or over the alphabet a pixel
 	// By kind (up to `section`, which has the sections' heads by number):
 	// a table of the kind's entries' places by record, -1 for none.
-	uint32_t links[0x11];              // 0x3618
+	gaddr<int32_t> links[0x11];              // 0x3618
 	// Its buttons: close (0), up (3), next (1) and back (2) among the
 	// kind's entries, forward (4) and backward (5) in the history, and the
 	// entry's second page (6).
@@ -207,7 +215,7 @@ struct CivilopediaLayout {
 	int32_t column;                    // 0x906c
 	int32_t count;                     // 0x9070, the entries'
 	char texts[0x104];                 // 0x9074, the path of the file read
-	uint32_t entries;                  // 0x9178, an array of pointers to them
+	gaddr<gaddr<CivilopediaEntry>> entries; // 0x9178, an array of pointers to them
 };
 static_assert(offsetof(CivilopediaLayout, icons) == 0x574);
 static_assert(offsetof(CivilopediaLayout, fonts) == 0x2d2c);
@@ -252,12 +260,11 @@ struct Civilopedia : View<Civilopedia, CivilopediaLayout> {
 	            page_scrolled, row_scroll, column_scroll, row, column, count, texts, entries)
 
 	CivilopediaEntry entry(int32_t i) const {
-		return {mem, rc::rd32(mem, entries().get() + static_cast<uint32_t>(i) * 4)};
+		return *entries()[static_cast<uint32_t>(i)];
 	}
 	// The place of a kind's entry of the record `index`, or -1.
 	int32_t link(int32_t kind, int32_t index) const {
-		return static_cast<int32_t>(
-		    rc::rd32(mem, links()[static_cast<uint32_t>(kind)] + static_cast<uint32_t>(index) * 4));
+		return links()[static_cast<uint32_t>(kind)][static_cast<uint32_t>(index)].get();
 	}
 	// The place of the head of section `number` (Section).
 	int32_t section(uint32_t number) const { return link(CivilopediaEntry::section, static_cast<int32_t>(number)); }
@@ -286,9 +293,17 @@ struct Civilopedia : View<Civilopedia, CivilopediaLayout> {
 
 	// Its vtable's slots that close its window and redraw it.
 	static constexpr uint32_t close_slot = 0x114, refresh_slot = 0x124;
+	// civilopedia_scrolled forwards eax from this slot.
+	CIV3_VIRTUAL(refresh_page, refresh_slot, uint32_t())
 	// Its buttons' ids.
 	enum ButtonId : int32_t { close_id, next_id, back_id, up_id, forward_id, backward_id, more_id };
 };
+
+CIV3_GLOBAL(the_civilopedia, civilopedia, Civilopedia);
+CIV3_GLOBAL(civilopedia_covers, civilopedia_covers, embed<Sprite>[8]);
+CIV3_GLOBAL(civilopedia_row_scroll, civilopedia_row_scroll, ScrollBar);
+CIV3_GLOBAL(civilopedia_column_scroll, civilopedia_column_scroll, ScrollBar);
+CIV3_GLOBAL(culture_icon, culture_icon, Sprite);
 
 namespace ui {
 
@@ -310,7 +325,7 @@ void civilopedia_clear(rc::Cpu& c, Civilopedia self);
 // The entries' order (qsort's comparison, of two places in the entries'
 // array): by their names, German letters spelt out, raised and without a
 // leading "THE ", then by their keys raised.
-int32_t civilopedia_compare(rc::Cpu& c, gaddr<uint32_t> a, gaddr<uint32_t> b);
+int32_t civilopedia_compare(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
 // The index of the entry of `key`, or -1.
 int32_t civilopedia_find_key(rc::Cpu& c, Civilopedia self, uint32_t key);
 

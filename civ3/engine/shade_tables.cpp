@@ -3,18 +3,14 @@
 // colours.
 
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
-
-CIV3_HAND_WRITTEN(palette_construct);
-CIV3_HAND_WRITTEN(palette_destruct);
-CIV3_HAND_WRITTEN(surface_construct);
-CIV3_HAND_WRITTEN(surface_destruct);
-CIV3_HAND_WRITTEN(pcx_read);
+#include "civ3/engine/native/drawing.h"
+#include "civ3/engine/native/shade_tables.h"
+#include "civ3/engine/native/surface.h"
+#include "civ3/guest/bytes.h"
 
 namespace {
 
-// A jgl palette's slot that copies its entries (buffer, first, count).
-constexpr uint32_t entries_slot = 0x10;
+using civ3::Bytes;
 
 // The palette's colours that the blends go toward: the first 16 that are
 // not the PCX's transparent blue (0, 0, 255).
@@ -38,14 +34,13 @@ struct Colour {
 // components `start` and `step` scaled by 256 (the shift's arithmetic as
 // the original's, of signed sums).
 template <typename Start>
-void fill(rc::Cpu& c, uint32_t out, uint32_t table, int32_t step, Start start) {
-	const uint32_t base = rc::rd32(c.mem, out);
+void fill(const Bytes& base, uint32_t table, int32_t step, Start start) {
 	for (int32_t r = 0, sr = start(0); r < 0x100; r += 8, sr += step) {
 		for (int32_t g = 0, sg = start(1); g < 0x100; g += 8, sg += step) {
 			for (int32_t b = 0, sb = start(2); b < 0x100; b += 8, sb += step) {
 				const uint16_t at = pack(static_cast<uint32_t>(r), static_cast<uint32_t>(g), static_cast<uint32_t>(b));
 				const uint16_t v = pack(static_cast<uint8_t>(sr >> 8), static_cast<uint8_t>(sg >> 8), static_cast<uint8_t>(sb >> 8));
-				rc::wr16(c.mem, base + 2 * (table + at), v);
+				base.at<uint16_t>(sizeof(uint16_t) * (table + at)) = v;
 			}
 		}
 	}
@@ -60,43 +55,47 @@ void fill(rc::Cpu& c, uint32_t out, uint32_t table, int32_t step, Start start) {
 // the palette's first 16 colours other than (0, 0, 255) the blend from that
 // colour weighted by its index toward every colour weighted by 256 less it.
 // 0x10000 bytes a table.
-CIV3_CDECL(shade_tables_make) {
-	const uint32_t out = A(0), path = A(1);
-	if (rc::rd32(c.mem, out)) return c.eax;
+void civ3::engine::shade_tables_make(rc::Cpu& c, gaddr<gaddr<uint8_t>> tables_out, gaddr<const char> path) {
+	const Ptr<Field<uint8_t>> out = deref(c, tables_out);
+	if (out) return;
 	// The palette, the surface it is read with and the palette's RGB
 	// entries, where the original's frame has them, as their addresses are
 	// passed on; the calls go below them.
 	constexpr uint32_t depth = 0x71c;
-	const uint32_t palette = c.esp - 0x71c, surface = c.esp - 0x5c4, rgb = c.esp - 0x308;
-	civ3::method_at(c, depth, civ3_palette_construct, palette);
-	civ3::method_at(c, depth, civ3_surface_construct, surface);
-	civ3::method_at(c, depth, civ3_pcx_read, surface, {path, palette, 0, 0x100, 0});
-	const uint32_t jgl_palette = rc::rd32(c.mem, palette + 4);
-	if (jgl_palette) civ3::virtual_at(c, depth, jgl_palette, entries_slot, {rgb, 0, 0x100});
+	const Frame frame(c);
+	const Palette palette = frame.local<Palette>(0x71c);
+	const Surface surface = frame.local<Surface>(0x5c4);
+	const Array<Field<uint8_t>, 3 * Palette::entries> rgb = frame.local<uint8_t[3 * Palette::entries]>(0x308);
+	direct_at<palette_construct>(c, depth, palette);
+	direct_at<surface_construct>(c, depth, surface);
+	direct_at<pcx_read>(c, depth, surface, path.addr, palette.addr, 0, Palette::entries, 0);
+	const JglPalette jgl_palette(c, palette.jgl_palette());
+	if (jgl_palette) jgl_palette.get_entries_at(c, depth, rgb.addr, 0, Palette::entries);
 	// Without a palette (the PCX not read: the install without the file)
 	// the original reads its buffer unset; it has no colours here
 	// (docs/re/departures.md, "The shade tables without a palette").
 	Colour colours[most_colours];
 	int32_t found = 0;
 	for (int32_t i = 0; jgl_palette && i < 0x100 && found < most_colours; ++i) {
-		const uint32_t at = rgb + 3 * static_cast<uint32_t>(i);
-		const int32_t r = rc::rd8(c.mem, at), g = rc::rd8(c.mem, at + 1), b = rc::rd8(c.mem, at + 2);
+		const uint32_t at = 3 * static_cast<uint32_t>(i);
+		const int32_t r = rgb[at], g = rgb[at + 1], b = rgb[at + 2];
 		if (r == 0 && g == 0 && b == 0xff) continue;
 		colours[found++] = {i, r, g, b};
 	}
 	const int32_t tables = found + shades;
-	rc::wr32(c.mem, out, civ3::direct_at<civ3::crt::operator_new>(c, depth, static_cast<uint32_t>(tables) << 16).addr);
+	out.set(direct_at<crt::operator_new>(c, depth, static_cast<uint32_t>(tables) << 16).addr);
+	const Bytes base(out);
 	for (int32_t k = 1; k <= shades; ++k) {
 		const int32_t step = 0x80 * k;
-		fill(c, out, static_cast<uint32_t>(k - 1) << 15, step, [](int) { return 0; });
+		fill(base, static_cast<uint32_t>(k - 1) << 15, step, [](int) { return 0; });
 	}
 	for (int32_t t = shades; t < tables; ++t) {
 		const Colour& colour = colours[t - shades];
 		const int32_t weight = colour.index;
 		const int32_t from[3] = {colour.r * weight, colour.g * weight, colour.b * weight};
-		fill(c, out, static_cast<uint32_t>(t) << 15, (0x100 - weight) * 8, [&](int i) { return from[i]; });
+		fill(base, static_cast<uint32_t>(t) << 15, (0x100 - weight) * 8, [&](int i) { return from[i]; });
 	}
-	civ3::method_at(c, depth, civ3_surface_destruct, surface);
-	civ3::method_at(c, depth, civ3_palette_destruct, palette);
-	return c.eax;
+	direct_at<surface_destruct>(c, depth, surface);
+	direct_at<palette_destruct>(c, depth, palette);
 }
+CIV3_ADAPTER(shade_tables_make, civ3::engine::shade_tables_make);

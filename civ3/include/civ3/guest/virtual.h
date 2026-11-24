@@ -34,6 +34,16 @@ template <uint32_t Slot, class R, class... P> struct Virtual<Slot, R(P...)> {
 	static_assert((dword_param<P> && ...), "a parameter is an integer, an enum, bool, a view or a guest word");
 	static_assert(std::is_void_v<R> || dword_param<R>, "a result is void or what a parameter may be");
 
+	// A virtual target the original loads before another method runs.
+	static auto capture(const rc::Cpu& c, uint32_t self) {
+		const uint32_t target = rc::rd32(c.mem, rc::rd32(c.mem, self) + Slot);
+		return [target](rc::Cpu& cpu, uint32_t depth, uint32_t receiver, P... args) -> R {
+			cpu.ecx = receiver;
+			[[maybe_unused]] const uint32_t result = call_indirect_at(cpu, depth, target, {to_guest(args)...});
+			if constexpr (!std::is_void_v<R>) return from_guest<R>(cpu, result);
+		};
+	}
+
 	static R call(rc::Cpu& c, uint32_t depth, uint32_t self, P... args) {
 		[[maybe_unused]] const uint32_t r = virtual_at(c, depth, self, Slot, {to_guest(args)...});
 		if constexpr (!std::is_void_v<R>) return from_guest<R>(c, r);
@@ -48,4 +58,13 @@ template <uint32_t Slot, class R, class... P> struct Virtual<Slot, R(P...)> {
 	}                                                                                                 \
 	template <class... A> decltype(auto) CIV3_CAT(name, _at)(::rc::Cpu & c, uint32_t depth, A && ... a) const { \
 		return ::civ3::detail::Virtual<(slot), __VA_ARGS__>::call(c, depth, this->addr, std::forward<A>(a)...); \
+	}
+
+// Select a named method now, then invoke it on the receiver read at the call.
+#define CIV3_CAPTURE_VIRTUAL(name, slot, ...)                                                    \
+	auto name(const ::rc::Cpu& c) const {                                                        \
+		const auto target = ::civ3::detail::Virtual<(slot), __VA_ARGS__>::capture(c, this->addr);  \
+		return [target](::rc::Cpu& cpu, uint32_t depth, const auto& receiver, auto... args) {     \
+			return target(cpu, depth, receiver.addr, args...);                                  \
+		};                                                                                      \
 	}

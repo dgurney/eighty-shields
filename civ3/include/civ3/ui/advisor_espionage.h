@@ -7,26 +7,87 @@
 #include "civ3/game/city.h"
 #include "civ3/game/player.h"
 #include "civ3/guest/native.h"
+#include "civ3/ui/controls.h"
+#include "civ3/ui/scroll_bar.h"
 
 namespace civ3::ui {
 
-// The screen, by its offsets.
+uint32_t espionage_screen_delete(rc::Cpu& c, uint32_t self, uint32_t flags);
+uint32_t espionage_screen_base_delete(rc::Cpu& c, Surface surface, uint32_t flags);
+uint32_t window_scroll_notice(rc::Cpu& c, Window self, uint32_t bar, uint32_t position);
+
+// Offsets also shared with the multiplayer receive path.
 struct EspionageScreen {
-	static constexpr uint32_t background = 0x574, ok_button = 0x5a0, close_button = 0xc74,
-	    // Sprites of 0x2c bytes: three of a civilization's row, four of a
-	    // city's row and four of a button (off, hover, on, plain); the
-	    // embassy's and the spy's icons.
-	    row_sprites = 0x1348, city_sprites = 0x13cc, button_sprites = 0x147c, plain_button = 0x1500,
-	    embassy_icon = 0x152c, spy_icon = 0x1558,
-	    first_row = 0x1584, first_city = 0x1588, rows_bar = 0x158c, cities_bar = 0x294c, civ_count = 0x3d0c, civs = 0x3d10,
-	    // The city each row of the list shows, and how many the selected
-	    // civilization has to show.
-	    row_cities = 0x3d90, city_count = 0x3dc4, hit_surface = 0x3dc8,
-	    // The control under the pointer: below 0x20 a civilization's row, 0x20
-	    // a mission's, 0x29 a city's, 0x36 the diplomat's and the spy's, 0x38 a
-	    // level's, then 0x3b and 0x3c for the two buttons.
-	    hover = 0x4080, selected = 0x4084, target = 0x4088, mission = 0x408c, level = 0x4090, agent = 0x4094,
-	    cursor_set = 0x4098, restart = 0x4099, chosen = 0x409c, open = 0x40a0;
+	static constexpr uint32_t selected = 0x4084, restart = 0x4099, open = 0x40a0;
+};
+
+// The screen's form, art, input and list state. The two scroll positions are also
+// addressed as a pair by the scroll notice.
+struct EspionageStateLayout {
+	static constexpr bool partial = true;
+	embed<Form> form;
+	embed<Sprite> background;
+	embed<Button> ok_button;
+	embed<Button> close_button;
+	embed<Sprite> row_sprites[3];
+	embed<Sprite> city_sprites[4];
+	// Off, hover, on, and plain, in that order.
+	embed<Sprite> button_sprites[4];
+	embed<Sprite> intelligence_icons[2];
+	int32_t first_shown[2];
+	embed<ScrollBar> bars[2];
+	int32_t civ_count;
+	int32_t civs[32];
+	int32_t row_cities[13];
+	int32_t city_count;
+	embed<Surface> hit_surface;
+	int32_t hover;
+	int32_t selected;
+	int32_t target;
+	int32_t mission;
+	int32_t level;
+	int32_t agent;
+	uint8_t cursor_set;
+	uint8_t restart;
+	uint8_t before_chosen[0x2];
+	int32_t chosen;
+	uint8_t open;
+};
+static_assert(offsetof(EspionageStateLayout, form) == 0x0);
+static_assert(offsetof(EspionageStateLayout, background) == 0x574);
+static_assert(offsetof(EspionageStateLayout, ok_button) == 0x5a0);
+static_assert(offsetof(EspionageStateLayout, close_button) == 0xc74);
+static_assert(offsetof(EspionageStateLayout, row_sprites) == 0x1348);
+static_assert(offsetof(EspionageStateLayout, city_sprites) == 0x13cc);
+static_assert(offsetof(EspionageStateLayout, button_sprites) == 0x147c);
+static_assert(offsetof(EspionageStateLayout, intelligence_icons) == 0x152c);
+static_assert(offsetof(EspionageStateLayout, first_shown) == 0x1584);
+static_assert(offsetof(EspionageStateLayout, bars) == 0x158c);
+static_assert(offsetof(EspionageStateLayout, civ_count) == 0x3d0c);
+static_assert(offsetof(EspionageStateLayout, civs) == 0x3d10);
+static_assert(offsetof(EspionageStateLayout, row_cities) == 0x3d90);
+static_assert(offsetof(EspionageStateLayout, city_count) == 0x3dc4);
+static_assert(offsetof(EspionageStateLayout, hit_surface) == 0x3dc8);
+static_assert(offsetof(EspionageStateLayout, hover) == 0x4080);
+static_assert(offsetof(EspionageStateLayout, selected) == EspionageScreen::selected);
+static_assert(offsetof(EspionageStateLayout, target) == 0x4088);
+static_assert(offsetof(EspionageStateLayout, mission) == 0x408c);
+static_assert(offsetof(EspionageStateLayout, level) == 0x4090);
+static_assert(offsetof(EspionageStateLayout, agent) == 0x4094);
+static_assert(offsetof(EspionageStateLayout, cursor_set) == 0x4098);
+static_assert(offsetof(EspionageStateLayout, restart) == EspionageScreen::restart);
+static_assert(offsetof(EspionageStateLayout, chosen) == 0x409c);
+static_assert(offsetof(EspionageStateLayout, open) == EspionageScreen::open);
+
+struct EspionageState : View<EspionageState, EspionageStateLayout> {
+	using View::View;
+	CIV3_FIELDS(form, background, ok_button, close_button, row_sprites, city_sprites, button_sprites,
+	            intelligence_icons, first_shown, bars, civ_count, civs, row_cities, city_count,
+	            hit_surface, hover, selected, target, mission, level, agent, cursor_set, restart, chosen, open)
+
+	Sprite plain_button() const { return button_sprites()[3]; }
+	Sprite embassy_icon() const { return intelligence_icons()[0]; }
+	Sprite spy_icon() const { return intelligence_icons()[1]; }
 };
 
 // Opens the screen on the civilization row `row` (-1: the first one), unless
@@ -77,3 +138,7 @@ CIV3_NATIVE(thiscall, civ3::ui::espionage_screen_on_move, espionage_screen_on_mo
 CIV3_NATIVE(thiscall, civ3::ui::espionage_screen_on_right, espionage_screen_on_right);
 CIV3_NATIVE(thiscall, civ3::ui::espionage_screen_on_left, espionage_screen_on_left);
 CIV3_NATIVE(thiscall, civ3::ui::player_knows_building_with_flags, player_knows_building_with_flags);
+
+CIV3_NATIVE(thiscall, civ3::ui::espionage_screen_delete, espionage_screen_delete);
+CIV3_NATIVE(thiscall, civ3::ui::espionage_screen_base_delete, espionage_screen_base_delete);
+CIV3_NATIVE(thiscall, civ3::ui::window_scroll_notice, window_scroll_notice);

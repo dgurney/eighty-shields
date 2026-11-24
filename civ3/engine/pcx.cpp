@@ -5,15 +5,15 @@
 //
 // They work on jgl's surfaces and palettes through their vtables, and call
 // small methods of the engine's. The compiler inlined
-// the small methods, strlen, memcpy and memset. The lines return nothing,
-// but each path returns what the original leaves in eax: its last call's
-// result or the value it compared last.
+// the small methods, strlen, memcpy and memset.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/native/drawing.h"
+#include "civ3/engine/native/drawing_helpers.h"
+#include "civ3/engine/native/engine_statics.h"
 #include "civ3/engine/native/pcx.h"
 #include "civ3/engine/native/surface.h"
 #include "civ3/engine/source_literals.h"
-#include "civ3/guest/engine_media.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 
@@ -70,9 +70,7 @@ void dotted(rc::Cpu& c, uint32_t p, uint32_t n, uint32_t step, uint32_t value, b
 	} while (--k);
 }
 
-using civ3::call_method;
 using civ3::Clip;
-using civ3::method_at;
 using civ3::PcxHeader;
 using civ3::Surface;
 
@@ -158,24 +156,8 @@ constexpr Axis vertical{left, right, top, bottom};
 
 } // namespace
 
-CIV3_HAND_WRITTEN(screen_depth);
-CIV3_HAND_WRITTEN(surface_create);
-CIV3_HAND_WRITTEN(palette_construct);
-CIV3_HAND_WRITTEN(palette_destruct);
-CIV3_HAND_WRITTEN(palette_assign);
-CIV3_HAND_WRITTEN(palette_set_quads);
-CIV3_HAND_WRITTEN(surface_set_palette);
-CIV3_HAND_WRITTEN(fill16);
-CIV3_HAND_WRITTEN(pcx_decode16);
-CIV3_HAND_WRITTEN(pcx_decode8);
-
 
 namespace {
-
-// A register with its second byte or its low word replaced, as `mov ah,
-// ...` or `mov ax, ...` leave it.
-uint32_t high8(uint32_t r, uint32_t v) { return (r & ~0xFF00u) | (v & 0xFF) << 8; }
-uint32_t low16(uint32_t r, uint32_t v) { return (r & ~0xFFFFu) | (v & 0xFFFF); }
 
 // The data past the prefix and its NUL if it starts with it, as strncmp of
 // the prefix's length finds.
@@ -197,9 +179,9 @@ PcxHeader copy_header(rc::Cpu& c, uint32_t to, uint32_t data) {
 // into the surface, which it makes of the image's size: into 16 bits when the
 // surface has a delegate and the screen is not 8 bits deep, else into 8 bits
 // (the decoders below). Returns 3 without data, 0x17 for a file not of 8 bits
-// a pixel, or the decoder's result. strlen and memcpy are inlined. It gives
-// its caller its ebx, ebp and esi back, but
-// passes on the edi a decoder returns with (decode8's below).
+// a pixel, or the decoder's result. At its only caller (0x005fca32),
+// 0x005fca37 uses the decoder result and 0x005fca8f restores EDI from
+// the caller's own frame.
 uint32_t civ3::engine::pcx_decode(rc::Cpu& c, uint32_t surface, uint32_t data, uint32_t size, uint32_t palette, uint32_t first, uint32_t count) {
 	if (!data) return 3;
 	const uint32_t past = past_prefix(c, ::civ3::source_literals::pcx_magic.get(), data);
@@ -207,13 +189,9 @@ uint32_t civ3::engine::pcx_decode(rc::Cpu& c, uint32_t surface, uint32_t data, u
 	data = past;
 	if (PcxHeader(c, data).bits_per_pixel() != 8) return 0x17;
 	const bool sixteen =
-		Surface(c, surface).delegated_surface(c) && civ3::call(c, civ3_screen_depth) != 8;
-	const civ3::media_abi::PcxCaller own(c);
-	const uint32_t r =
-	    sixteen ? civ3::direct<civ3::engine::pcx_decode16>(c, surface, data, size, palette, first, count)
-	            : civ3::direct<civ3::engine::pcx_decode8>(c, surface, data, size, palette, first, count);
-	own.restore(c);
-	return r;
+		Surface(c, surface).delegated_surface(c) && civ3::direct<civ3::engine::screen_depth>(c) != 8;
+	return sixteen ? civ3::direct<civ3::engine::pcx_decode16>(c, surface, data, size, palette, first, count)
+	               : civ3::direct<civ3::engine::pcx_decode8>(c, surface, data, size, palette, first, count);
 }
 CIV3_ADAPTER(pcx_decode, civ3::engine::pcx_decode);
 
@@ -233,7 +211,7 @@ uint32_t civ3::engine::pcx_decode16(rc::Cpu& c, uint32_t surface, uint32_t data,
 	const civ3::Frame frame(c);
 	const uint32_t palette = frame.local<Palette>(depth).addr;
 	const uint32_t header_at = frame.local<PcxHeader>(0x8c).addr;
-	method_at(c, depth, civ3_palette_construct, palette);
+	civ3::direct_at<civ3::engine::palette_construct>(c, depth, civ3::Palette(c, palette));
 	const uint32_t r = [&]() -> uint32_t {
 		if (!data) return 3;
 		// The original asks the surface's format (slot 0xe4) whether it is
@@ -258,17 +236,18 @@ uint32_t civ3::engine::pcx_decode16(rc::Cpu& c, uint32_t surface, uint32_t data,
 		decode_runs(
 		    c, data + PcxHeader::size, dst, line, line * height, first, 2,
 		    [&](uint32_t at, uint32_t b, uint32_t n) {
-			    civ3::call_at(c, depth, civ3_fill16, {at, civ3::Bytes(c, table + 2 * b).at<uint16_t>(0).get(), n});
+			    const uint16_t word = civ3::Bytes(c, table + 2 * b).at<uint16_t>(0);
+			    civ3::direct_at<civ3::engine::fill16>(c, depth, at, word, n);
 		    },
 		    [&] {
 			    const auto current = civ3::drawing_surface(c, Surface(c, surface));
 			    return current ? current.pitch_at(c, depth) : 0;
 		    });
 		if (const auto current = civ3::drawing_surface(c, Surface(c, surface))) current.unlock_at(c, depth, 1);
-		if (to) method_at(c, depth, civ3_palette_assign, to, {palette});
+		if (to) civ3::direct_at<civ3::engine::palette_assign>(c, depth, to, palette);
 		return 0;
 	}();
-	method_at(c, depth, civ3_palette_destruct, palette);
+	civ3::direct_at<civ3::engine::palette_destruct>(c, depth, civ3::Palette(c, palette));
 	return r;
 }
 CIV3_ADAPTER(pcx_decode16, civ3::engine::pcx_decode16);
@@ -280,50 +259,50 @@ CIV3_ADAPTER(pcx_decode16, civ3::engine::pcx_decode16);
 // after a BITMAPINFOHEADER, which with a palette are loaded into it, which
 // the surface then takes. The surface's methods and memset are inlined.
 uint32_t civ3::engine::pcx_decode8(rc::Cpu& c, uint32_t surface, uint32_t data, uint32_t size, uint32_t palette, uint32_t first, uint32_t count) {
-	// The original saves ebx, ebp, esi and edi where palette entries -49 to
-	// -52 write over them, and returns with what is there; entry -46 writes
-	// over its copy of `this`, which it reads back. The calls are below them.
+	// 0x0062fd1d writes negative indices into this frame. When it writes
+	// entry -46, 0x0062fd70 reads that value as the surface receiver.
+	// Entries -49 to -52 also overlap saved registers. The palette reader
+	// (0x005fc0b0) reads those entries after the decoder has written them.
+	// 0x00600326 restores ESI, EBP and EBX before returning to pcx_read,
+	// which restores its own EDI at 0x005fca8f.
 	constexpr uint32_t depth = 0x4d0;
 	const civ3::Frame frame(c);
-	const civ3::media_abi::PcxPaletteSpill saved(c);
 	const civ3::Local<uint32_t> receiver = frame.local<uint32_t>(0x4b8);
 	receiver.set(surface);
 	const uint32_t header_at = frame.local<PcxHeader>(0x4a8).addr;
 	const uint32_t info = frame.local<uint8_t[0x428]>(0x428).addr;
 	const uint32_t quads = frame.local<uint32_t[256]>(0x400).addr;
-	const uint32_t r = [&]() -> uint32_t {
-		if (!data) return 3;
-		const uint32_t past = past_prefix(c, ::source_literals::pcx_magic8.get(), data);
-		size -= past - data;
-		data = past;
-		const PcxHeader h = copy_header(c, header_at, data);
-		if (!readable(h, palette)) return 3;
-		const uint32_t height = height_of(h);
-		if (const uint32_t error = civ3::direct_at<civ3::engine::surface_create>(c, depth,
-			civ3::Surface(c, surface), width_of(h), height, 8))
-			return error;
-		if (!of_256_colours(h)) return 3;
-		const uint32_t line = line_of(h);
-		const auto graphics = civ3::drawing_surface(c, Surface(c, surface));
-		if (!graphics) return 7;
-		const uint32_t dst = graphics.bits8_at(c, depth);
-		if (!dst) return 7;
-		decode_runs(
-		    c, data + PcxHeader::size, dst, line, line * height, first, 1,
-		    [&](uint32_t at, uint32_t b, uint32_t n) { civ3::Bytes(c, at).fill(static_cast<int>(b), n); },
-		    [&] {
-			    const auto current = civ3::drawing_surface(c, Surface(c, surface));
-			    return current ? current.pitch_at(c, depth) : 0;
-		    });
-		if (const auto current = civ3::drawing_surface(c, Surface(c, surface))) current.unlock_at(c, depth, 1);
-		load_quads(c, quads, data + size - PcxHeader::palette_bytes, first, count);
-		if (!palette) return 0;
-		method_at(c, depth, civ3_palette_set_quads, palette, {info, first, count});
-		method_at(c, depth, civ3_surface_set_palette, receiver.get(), {palette});
-		return 0;
-	}();
-	saved.restore(c);
-	return r;
+	if (!data) return 3;
+	const uint32_t past = past_prefix(c, ::source_literals::pcx_magic8.get(), data);
+	size -= past - data;
+	data = past;
+	const PcxHeader h = copy_header(c, header_at, data);
+	if (!readable(h, palette)) return 3;
+	const uint32_t height = height_of(h);
+	if (const uint32_t error = civ3::direct_at<civ3::engine::surface_create>(c, depth,
+		civ3::Surface(c, surface), width_of(h), height, 8))
+		return error;
+	if (!of_256_colours(h)) return 3;
+	const uint32_t line = line_of(h);
+	const auto graphics = civ3::drawing_surface(c, Surface(c, surface));
+	if (!graphics) return 7;
+	const uint32_t dst = graphics.bits8_at(c, depth);
+	if (!dst) return 7;
+	decode_runs(
+	    c, data + PcxHeader::size, dst, line, line * height, first, 1,
+	    [&](uint32_t at, uint32_t b, uint32_t n) { civ3::Bytes(c, at).fill(static_cast<int>(b), n); },
+	    [&] {
+		    const auto current = civ3::drawing_surface(c, Surface(c, surface));
+		    return current ? current.pitch_at(c, depth) : 0;
+	    });
+	if (const auto current = civ3::drawing_surface(c, Surface(c, surface))) current.unlock_at(c, depth, 1);
+	load_quads(c, quads, data + size - PcxHeader::palette_bytes, first, count);
+	if (!palette) return 0;
+	civ3::direct_at<civ3::engine::palette_set_quads>(c, depth, civ3::Palette(c, palette), civ3::BitmapInfo(c, info),
+		first, count);
+	civ3::direct_at<civ3::engine::surface_set_palette>(c, depth, civ3::Surface(c, receiver.get()),
+		civ3::Palette(c, palette));
+	return 0;
 }
 CIV3_ADAPTER(pcx_decode8, civ3::engine::pcx_decode8);
 
@@ -336,21 +315,20 @@ namespace {
 // pixel with bit 31 set; an 8-bit line the palette
 // index in the colour's low byte. The surface's and the palette's methods
 // are inlined: they call jgl's surface, or have 0 without one.
-uint32_t dotted_line(rc::Cpu& c, Surface surface, uint32_t across, uint32_t a, uint32_t b, uint32_t colour, const Axis& axis,
+void dotted_line(rc::Cpu& c, Surface surface, uint32_t across, uint32_t a, uint32_t b, uint32_t colour, const Axis& axis,
                      bool words) {
 	const bool down = &axis == &vertical;
-	if (!surface.jgl_surface()) return civ3::media_abi::last_result(c);
+	if (!surface.jgl_surface()) return;
 	auto graphics = [&] { return civ3::drawing_surface(c, surface); };
 	auto clip = [&] {
 		const auto current = graphics();
 		return current ? current.clip(c) : Clip(c, 0);
 	};
 	Clip r = clip();
-	if (sgn(across) < axis.lo(r)) return r.addr;
+	if (sgn(across) < axis.lo(r)) return;
 	r = clip();
-	if (sgn(across) >= axis.hi(r)) return r.addr;
-	// The 8-bit lines compare the ends in other registers.
-	if (a == b) return words ? a : r.addr;
+	if (sgn(across) >= axis.hi(r)) return;
+	if (a == b) return;
 	if (words) {
 		if (sgn(colour) >= 0) {
 			if (const civ3::Palette palette = *civ3::default_palette_ptr(c)) {
@@ -367,50 +345,53 @@ uint32_t dotted_line(rc::Cpu& c, Surface surface, uint32_t across, uint32_t a, u
 	}
 	if (sgn(a) > sgn(b)) std::swap(a, b);
 	r = clip();
-	if (sgn(a) >= axis.to(r)) return r.addr;
+	if (sgn(a) >= axis.to(r)) return;
 	r = clip();
-	if (sgn(b) < axis.from(r)) return r.addr;
+	if (sgn(b) < axis.from(r)) return;
 	r = clip();
 	if (sgn(a) < axis.from(r)) a = static_cast<uint32_t>(axis.from(clip()));
-	// From here on, what the original leaves in eax.
 	r = clip();
-	uint32_t eax = r.addr;
-	if (sgn(b) >= axis.to(r)) eax = b = static_cast<uint32_t>(axis.to(clip())) - 1;
+	if (sgn(b) >= axis.to(r)) b = static_cast<uint32_t>(axis.to(clip())) - 1;
 	const auto j = graphics();
-	if (!j) return eax;
+	if (!j) return;
 	const uint32_t x = down ? across : a, y = down ? a : across;
-	eax = words ? j.pixel16(c, x, y) : j.pixel8(c, x, y);
-	const uint32_t p = eax;
-	if (!p) return 0;
+	const uint32_t p = words ? j.pixel16(c, x, y) : j.pixel8(c, x, y);
+	if (!p) return;
 	uint32_t step = words ? 4 : 2;
 	if (down) {
 		const auto current = graphics();
 		const uint32_t pitch = current ? current.pitch(c) : 0;
-		if (surface.jgl_surface()) eax = pitch;
 		step = pitch << (words ? 2 : 1);
 	}
 	dotted(c, p, b - a + 1, step, colour, words);
-	eax = words ? low16(eax, colour) : high8(eax, colour);
-	if (const auto current = graphics()) return current.unlock(c, 1);
-	return eax;
+	if (const auto current = graphics()) current.unlock(c, 1);
 }
 
 } // namespace
 
-// The dotted lines: every other pixel of the line between a and b (either
-// way round) from its lower end, half its pixels rounded down, drawn in the
-// colour and clipped to the jgl surface's clip RECT. A line whose clipped
+// The dispatchers at 0x00600160 and 0x006001c0 return from these calls
+// without testing EAX. The frame drawer at 0x00600aa0 uses the calls for
+// their pixels. The lines draw every other pixel from the lower end,
+// rounded down and clipped to the jgl surface's clip RECT. A line whose clipped
 // ends are the same pixel wraps its count around and writes on until it
 // faults, as the original does.
 //
 // hline16(x1, x2, y, colour), vline16(x, y1, y2, colour), hline8(x1, x2, y,
 // colour) and vline8(x, y1, y2, colour).
-uint32_t civ3::engine::dotted_hline16(rc::Cpu& c, civ3::Surface surface, uint32_t left, uint32_t right, uint32_t y, uint32_t colour) { return dotted_line(c, surface, y, left, right, colour, horizontal, true); }
+void civ3::engine::dotted_hline16(rc::Cpu& c, civ3::Surface surface, uint32_t left, uint32_t right, uint32_t y, uint32_t colour) {
+	dotted_line(c, surface, y, left, right, colour, horizontal, true);
+}
 CIV3_ADAPTER(dotted_hline16, civ3::engine::dotted_hline16);
-uint32_t civ3::engine::dotted_vline16(rc::Cpu& c, civ3::Surface surface, uint32_t x, uint32_t top, uint32_t bottom, uint32_t colour) { return dotted_line(c, surface, x, top, bottom, colour, vertical, true); }
+void civ3::engine::dotted_vline16(rc::Cpu& c, civ3::Surface surface, uint32_t x, uint32_t top, uint32_t bottom, uint32_t colour) {
+	dotted_line(c, surface, x, top, bottom, colour, vertical, true);
+}
 CIV3_ADAPTER(dotted_vline16, civ3::engine::dotted_vline16);
-uint32_t civ3::engine::dotted_hline8(rc::Cpu& c, civ3::Surface surface, uint32_t left, uint32_t right, uint32_t y, uint32_t colour) { return dotted_line(c, surface, y, left, right, colour, horizontal, false); }
+void civ3::engine::dotted_hline8(rc::Cpu& c, civ3::Surface surface, uint32_t left, uint32_t right, uint32_t y, uint32_t colour) {
+	dotted_line(c, surface, y, left, right, colour, horizontal, false);
+}
 CIV3_ADAPTER(dotted_hline8, civ3::engine::dotted_hline8);
-uint32_t civ3::engine::dotted_vline8(rc::Cpu& c, civ3::Surface surface, uint32_t x, uint32_t top, uint32_t bottom, uint32_t colour) { return dotted_line(c, surface, x, top, bottom, colour, vertical, false); }
+void civ3::engine::dotted_vline8(rc::Cpu& c, civ3::Surface surface, uint32_t x, uint32_t top, uint32_t bottom, uint32_t colour) {
+	dotted_line(c, surface, x, top, bottom, colour, vertical, false);
+}
 CIV3_ADAPTER(dotted_vline8, civ3::engine::dotted_vline8);
 

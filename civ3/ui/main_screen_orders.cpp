@@ -2,6 +2,14 @@
 // the modes of the commands that take a tile and their cursors, and what
 // main_screen_issue_command hands each of the other commands to.
 
+#include "civ3/guest/frame.h"
+#include "civ3/guest/native.h"
+#include "civ3/game/scenario.h"
+#include "civ3/engine/native/message_pump.h"
+#include "civ3/engine/native/sprites.h"
+#include "civ3/engine/native/window_helpers.h"
+#include "civ3/game/native/audio_policy.h"
+#include "civ3/net/multiplayer.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
@@ -14,34 +22,21 @@
 #include "civ3/ui/popup.h"
 #include "civ3/ui/controls.h"
 
-CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_HAND_WRITTEN(is_multiplayer_host);
-CIV3_HAND_WRITTEN(window_set_cursor);
-CIV3_HAND_WRITTEN(window_set_cursor_image);
-CIV3_HAND_WRITTEN(cursor_update);
-CIV3_HAND_WRITTEN(advisor_close);
-CIV3_HAND_WRITTEN(main_screen_tile_on_screen);
-CIV3_HAND_WRITTEN(main_screen_tile_from_point);
-CIV3_HAND_WRITTEN(main_screen_mode_target);
-CIV3_HAND_WRITTEN(main_screen_mode_path);
-CIV3_HAND_WRITTEN(main_screen_job_to_tile);
-CIV3_HAND_WRITTEN(main_screen_go_to_city_popup);
-CIV3_HAND_WRITTEN(main_screen_name_unit);
-CIV3_HAND_WRITTEN(unit_check_teleport_target);
-CIV3_HAND_WRITTEN(sprite_draw_scaled);
 
 namespace civ3::ui {
 
 namespace {
 
+CIV3_GLOBAL(worked_elsewhere_marker, worked_elsewhere_sprite, Sprite);
+
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 biq::UnitType type_of(rc::Cpu& c, Unit u) {
-	return Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(u.type())];
+	return civ3::the_scenario(c).unit_types()[u32(u.type())];
 }
 
-int32_t hot_x(const rc::Cpu& c, int32_t mode) { return Field<int32_t>(c.mem, globals::cursor_hot_x + 4 * u32(mode)); }
-int32_t hot_y(const rc::Cpu& c, int32_t mode) { return Field<int32_t>(c.mem, globals::cursor_hot_y + 4 * u32(mode)); }
+int32_t hot_x(const rc::Cpu& c, int32_t mode) { return cursor_hot_x(c)[u32(mode)].get(); }
+int32_t hot_y(const rc::Cpu& c, int32_t mode) { return cursor_hot_y(c)[u32(mode)].get(); }
 
 // The mode's target where the mouse is: the tile under it, which the callee
 // writes into the local below the return address and the slot of the first
@@ -50,12 +45,15 @@ int32_t hot_y(const rc::Cpu& c, int32_t mode) { return Field<int32_t>(c.mem, glo
 // originals go on only on 1.
 void target_under_mouse(rc::Cpu& c, MainScreen self) {
 	constexpr uint32_t depth = 4;
-	const uint32_t tile_x = c.esp - 4, tile_y = c.esp + 4;
-	if (!method_at(c, depth, civ3_main_screen_tile_from_point, self.addr,
-	               {u32(self.mouse_x()), u32(self.mouse_y()), tile_x, tile_y}))
+	const Frame frame(c);
+	const Local<int32_t> tile_x = frame.local<int32_t>(4), tile_y = frame.arg<int32_t>(0);
+	if (!static_cast<uint32_t>(civ3::direct_at<civ3::ui::main_screen_tile_from_point>(c, depth, civ3::MainScreen(c, self.addr),
+		self.mouse_x(), self.mouse_y(), tile_x.ptr(), tile_y.ptr())))
 		return;
-	method_at(c, depth, civ3_main_screen_mode_target, self.addr, {rc::rd32(c.mem, tile_x), rc::rd32(c.mem, tile_y)});
-	if (self.mode() && self.mode() != MainScreen::mode_7f00) method_at(c, depth, civ3_main_screen_mode_path, self.addr);
+	civ3::direct_at<civ3::ui::main_screen_mode_target>(c, depth, civ3::MainScreen(c, self.addr),
+		tile_x.get(), tile_y.get());
+	if (self.mode() && self.mode() != MainScreen::mode_7f00) civ3::direct_at<civ3::ui::main_screen_mode_path>(c,
+		depth, civ3::MainScreen(c, self.addr));
 }
 
 // The workers' jobs that these commands start where the unit's owner can do
@@ -75,7 +73,7 @@ uint32_t nearest_own_city(rc::Cpu& c, Unit u) {
 	direct<get_popup_form>(c);
 	if (!(type_of(c, u).ai_strategies() >> 12 & 1)) return 0;
 	const Tile tile = direct<map::tile_at>(c, u.x(), u.y());
-	const int32_t landmass = static_cast<int16_t>(call_virtual(c, tile.addr, Tile::get_landmass_slot));
+	const int32_t landmass = static_cast<int16_t>(::civ3::Tile(c, tile.addr).get_landmass(c));
 	return direct<map::nearest_city>(c, u.x(), u.y(), u.owner(), landmass, -1, -1, City(c, 0)).addr;
 }
 
@@ -90,18 +88,18 @@ void show_mode_cursor(rc::Cpu& c, MainScreen self, int32_t mode, int32_t x, int3
 		if (mode == self.mode()) return;
 		if (mode == 5) {
 			self.mode_5() = 1;
-			call_method(c, civ3_window_set_cursor_image, self.addr, {globals::cursor_sprites + 0x2c * u32(mode), u32(x), u32(y)});
-			call(c, civ3_cursor_update);
+			direct<engine::window_set_cursor_image>(c, Window(c, self.addr), screen_cursor_sprites(c)[u32(mode)].addr, x, y);
+			civ3::direct<civ3::engine::cursor_update>(c);
 			return;
 		}
 	}
 	self.mode() = mode;
 	self.mode_5() = 0;
 	if (mode)
-		call_method(c, civ3_window_set_cursor_image, self.addr, {globals::cursor_sprites + 0x2c * u32(mode), u32(x), u32(y)});
+		direct<engine::window_set_cursor_image>(c, Window(c, self.addr), screen_cursor_sprites(c)[u32(mode)].addr, x, y);
 	else
-		call_method(c, civ3_window_set_cursor, self.addr, {u32(MainScreen::mode_7f00)});
-	call(c, civ3_cursor_update);
+		civ3::direct<civ3::engine::window_set_cursor>(c, civ3::Window(c, self.addr), MainScreen::mode_7f00);
+	civ3::direct<civ3::engine::cursor_update>(c);
 }
 
 // A mode entered, with the target of the tile under the mouse where it is
@@ -122,11 +120,11 @@ void enter_mode(rc::Cpu& c, MainScreen self, int32_t mode, int32_t target, bool 
 
 void enter_mode_range(rc::Cpu& c, MainScreen self, int32_t mode, int32_t range, int32_t x, int32_t y) {
 	enter_mode(c, self, mode, range);
-	Field<int32_t>(c.mem, globals::map_range_shown) = 1;
-	Field<int32_t>(c.mem, globals::map_range) = range;
-	Field<int32_t>(c.mem, globals::map_range_x) = x;
-	Field<int32_t>(c.mem, globals::map_range_y) = y;
-	call_virtual(c, self.addr, Window::refresh_slot);
+	map_range_shown(c) = 1;
+	map_range(c) = range;
+	map_range_x(c) = x;
+	map_range_y(c) = y;
+	::civ3::Window(c, self.addr).refresh(c);
 }
 
 } // namespace
@@ -142,26 +140,29 @@ void main_screen_set_mode_range(rc::Cpu& c, MainScreen self, int32_t mode, int32
 }
 
 void main_screen_mode_reset(rc::Cpu& c, MainScreen self) {
-	const bool range_shown = Field<int32_t>(c.mem, globals::map_range_shown) != 0;
+	const bool range_shown = map_range_shown(c) != 0;
 	if (self.mode()) {
 		self.mode() = 0;
 		self.mode_5() = 0;
-		call_method(c, civ3_window_set_cursor, self.addr, {u32(MainScreen::mode_7f00)});
-		call(c, civ3_cursor_update);
+		civ3::direct<civ3::engine::window_set_cursor>(c, civ3::Window(c, self.addr), MainScreen::mode_7f00);
+		civ3::direct<civ3::engine::cursor_update>(c);
 	}
 	self.unknown_4ed4() = -1;
 	// The tile under the mouse, where the original has it: x 4 bytes and y 8
 	// bytes below the return address. The target is set only where it is off
 	// the map, where the callee answers 1 (0x004df578).
 	constexpr uint32_t depth = 0x10;
-	const uint32_t tile_x = c.esp - 4, tile_y = c.esp - 8;
-	if (method_at(c, depth, civ3_main_screen_tile_from_point, self.addr,
-	              {u32(self.mouse_x()), u32(self.mouse_y()), tile_x, tile_y})) {
-		method_at(c, depth, civ3_main_screen_mode_target, self.addr, {rc::rd32(c.mem, tile_x), rc::rd32(c.mem, tile_y)});
-		if (self.mode() && self.mode() != MainScreen::mode_7f00) method_at(c, depth, civ3_main_screen_mode_path, self.addr);
+	const Frame frame(c);
+	const Local<int32_t> tile_x = frame.local<int32_t>(4), tile_y = frame.local<int32_t>(8);
+	if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::main_screen_tile_from_point>(c, depth, civ3::MainScreen(c, self.addr),
+		self.mouse_x(), self.mouse_y(), tile_x.ptr(), tile_y.ptr()))) {
+		civ3::direct_at<civ3::ui::main_screen_mode_target>(c, depth, civ3::MainScreen(c, self.addr),
+			tile_x.get(), tile_y.get());
+		if (self.mode() && self.mode() != MainScreen::mode_7f00) civ3::direct_at<civ3::ui::main_screen_mode_path>(c,
+			depth, civ3::MainScreen(c, self.addr));
 	}
-	Field<int32_t>(c.mem, globals::map_range_shown) = 0;
-	if (range_shown) call_virtual(c, self.addr, Window::refresh_slot);
+	map_range_shown(c) = 0;
+	if (range_shown) ::civ3::Window(c, self.addr).refresh(c);
 }
 
 uint8_t main_screen_mode_target(rc::Cpu& c, MainScreen self, int32_t x, int32_t y) {
@@ -197,7 +198,8 @@ uint8_t main_screen_mode_target(rc::Cpu& c, MainScreen self, int32_t x, int32_t 
 	case 8: valid = direct<units::check_airlift_target>(c, u, x, y); break;
 	case 0xa: case 0x13: valid = direct<units::check_rebase_target>(c, u, x, y); break;
 	case 0xb: case 0x11: valid = direct<units::check_precision_strike_target>(c, u, x, y); break;
-	case 0x16: valid = static_cast<uint8_t>(call_method(c, civ3_unit_check_teleport_target, u.addr, {u32(x), u32(y)})); break;
+	case 0x16: valid = static_cast<uint8_t>(civ3::direct<civ3::units::check_teleport_target>(c,
+		civ3::Unit(c, u.addr), x, y)); break;
 	default: break;
 	}
 	self.goto_shown() = valid;
@@ -209,8 +211,8 @@ void main_screen_mode_path(rc::Cpu& c, MainScreen self) {
 	if (!self.goto_shown()) {
 		if (!self.mode_5() && self.mode() != 5) {
 			self.mode_5() = 1;
-			call_method(c, civ3_window_set_cursor_image, self.addr, {globals::cursor_sprites + 0x2c * 5, u32(hot_x(c, 5)), u32(hot_y(c, 5))});
-			call(c, civ3_cursor_update);
+			direct<engine::window_set_cursor_image>(c, Window(c, self.addr), screen_cursor_sprites(c)[5].addr, hot_x(c, 5), hot_y(c, 5));
+			civ3::direct<civ3::engine::cursor_update>(c);
 		}
 		return;
 	}
@@ -218,40 +220,42 @@ void main_screen_mode_path(rc::Cpu& c, MainScreen self) {
 	if (self.mode_5() && mode != 5) {
 		self.mode_5() = 0;
 		if (mode)
-			call_method(c, civ3_window_set_cursor_image, self.addr,
-			            {globals::cursor_sprites + 0x2c * u32(mode), u32(hot_x(c, mode)), u32(hot_y(c, mode))});
+			direct<engine::window_set_cursor_image>(c, Window(c, self.addr), screen_cursor_sprites(c)[u32(mode)].addr,
+			                                      hot_x(c, mode), hot_y(c, mode));
 		else
-			call_method(c, civ3_window_set_cursor, self.addr, {u32(MainScreen::mode_7f00)});
-		call(c, civ3_cursor_update);
+			civ3::direct<civ3::engine::window_set_cursor>(c, civ3::Window(c, self.addr), MainScreen::mode_7f00);
+		civ3::direct<civ3::engine::cursor_update>(c);
 	}
 	if (self.mode() == 1 || self.mode() == 0x12) return;
 	// The target's marker on the tile under the mouse, the tile and its place
 	// on the screen where the original has them (the callees write them).
 	constexpr uint32_t depth = 0x18;
-	const uint32_t tile_x = c.esp - 0xc, tile_y = c.esp - 0x10, sx = c.esp - 4, sy = c.esp - 8;
-	method_at(c, depth, civ3_main_screen_tile_from_point, self.addr, {u32(self.mouse_x()), u32(self.mouse_y()), tile_x, tile_y});
-	direct_at<main_screen_tile_to_point>(c, depth, self, Field<int32_t>(c.mem, tile_x).get(), Field<int32_t>(c.mem, tile_y).get(),
-	                                     gaddr<int32_t>(sx), gaddr<int32_t>(sy));
-	const uint32_t surface = self.turn_window().addr + Form::surface_at;
-	const uint32_t scale = Field<uint8_t>(c.mem, globals::map_zoomed) ? 2 : 1;
-	method_at(c, depth, civ3_sprite_draw_scaled, globals::worked_elsewhere_sprite,
-	          {surface, rc::rd32(c.mem, sx), rc::rd32(c.mem, sy), 1, 1, scale, 0});
+	const Frame frame(c);
+	const Local<int32_t> tile_x = frame.local<int32_t>(0xc), tile_y = frame.local<int32_t>(0x10);
+	const Local<int32_t> sx = frame.local<int32_t>(4), sy = frame.local<int32_t>(8);
+	civ3::direct_at<civ3::ui::main_screen_tile_from_point>(c, depth, civ3::MainScreen(c, self.addr), self.mouse_x(),
+		self.mouse_y(), tile_x.ptr(), tile_y.ptr());
+	direct_at<main_screen_tile_to_point>(c, depth, self, tile_x.get(), tile_y.get(), sx.ptr(), sy.ptr());
+	const Surface surface = self.turn_window().surface();
+	const uint32_t scale = civ3::the_scenario(c).map_zoomed() ? 2 : 1;
+	civ3::direct_at<civ3::engine::sprite_draw_scaled>(c, depth, worked_elsewhere_marker(c),
+		surface, u32(sx.get()), u32(sy.get()), 1, 1, scale, civ3::Palette(c, 0));
 }
 
 void main_screen_load(rc::Cpu& c, MainScreen, Unit u) {
 	if (!direct<units::can_perform_command>(c, u, 0x10000001)) return;
 	const Unit transport = direct<units::select_transport>(c, u, u.x(), u.y(), true);
 	if (!transport) return;
-	if (!static_cast<uint8_t>(call(c, civ3_is_multiplayer))) {
+	if (!civ3::direct<civ3::net::is_multiplayer>(c)) {
 		direct<units::load>(c, u, transport);
 		return;
 	}
 	// In a network game the host loads it: a person's unit asks for it, the
 	// host's own or the AI's on the host is sent.
-	if (u.owner() != Field<int32_t>(c.mem, globals::screen_player)) {
+	if (u.owner() != civ3::the_main_screen(c).screen_player()) {
 		const uint32_t race = u32(player(c, u32(u.owner())).id());
 		if (the_game(c).human_players() & 1u << (race & 31)) return;
-		if (!static_cast<uint8_t>(call_method(c, civ3_is_multiplayer_host, globals::mp_host))) return;
+		if (!direct<net::is_multiplayer_host>(c)) return;
 	}
 	direct<net::send_rebase>(c, the_mp_object(c), u.id(), transport.id());
 }
@@ -265,13 +269,14 @@ void main_screen_irrigate(rc::Cpu& c, MainScreen self, Unit u) {
 	if (!direct<units::can_perform_command>(c, u, 0x20000040) || !can_job(c, u, 1)) return;
 	// Where the screen shows the tile and the unit is animated, the
 	// irrigation's animation, facing as it did [guess: unknown_20].
-	if (static_cast<uint8_t>(call_method(c, civ3_main_screen_tile_on_screen, self.addr, {u32(u.x()), u32(u.y()), 0, 0})) &&
+	if (civ3::direct<civ3::ui::main_screen_tile_on_screen>(c, civ3::MainScreen(c, self.addr),
+		u.x(), u.y(), 0, 0) &&
 	    u.animation().holds_art()) {
 		u.animation().queued_kind() = 0xf;
 		u.animation().direction() = u.animation().unknown_20();
 	}
 	direct<units::set_state>(c, u, 3);
-	if (u.owner() == self.screen_player()) call(c, civ3_advisor_close);
+	if (u.owner() == self.screen_player()) civ3::direct<civ3::game::advisor_close>(c);
 }
 
 // Automated: by the status bit 0x10, kept clear here, its job its own.
@@ -337,12 +342,14 @@ void main_screen_auto_bombard(rc::Cpu& c, MainScreen self, Unit u) {
 // A road (mode 0x11) or railroad (0x12) to a tile.
 void main_screen_road_to_tile(rc::Cpu& c, MainScreen self, Unit u) {
 	if (direct<units::can_perform_command>(c, u, 0x40000008))
-		call_method(c, civ3_main_screen_job_to_tile, self.addr, {u.addr, 0x11});
+		civ3::direct<civ3::ui::main_screen_job_to_tile>(c, civ3::MainScreen(c, self.addr), civ3::Unit(c, u.addr),
+			0x11);
 }
 
 void main_screen_railroad_to_tile(rc::Cpu& c, MainScreen self, Unit u) {
 	if (direct<units::can_perform_command>(c, u, 0x40000010))
-		call_method(c, civ3_main_screen_job_to_tile, self.addr, {u.addr, 0x12});
+		civ3::direct<civ3::ui::main_screen_job_to_tile>(c, civ3::MainScreen(c, self.addr), civ3::Unit(c, u.addr),
+			0x12);
 }
 
 void main_screen_auto_trade_routes(rc::Cpu& c, MainScreen, Unit u) {
@@ -413,13 +420,14 @@ void main_screen_auto_precision_strike(rc::Cpu& c, MainScreen self, Unit u) {
 
 void main_screen_go_to_city(rc::Cpu& c, MainScreen self, Unit u) {
 	if (direct<units::can_perform_command>(c, u, 0x40008000))
-		call_method(c, civ3_main_screen_go_to_city_popup, self.addr, {u.addr});
+		civ3::direct<civ3::ui::main_screen_go_to_city_popup>(c, civ3::MainScreen(c, self.addr),
+			civ3::Unit(c, u.addr));
 }
 
 void main_screen_rename_unit(rc::Cpu& c, MainScreen self, Unit u) {
 	if (!direct<units::can_perform_command>(c, u, 0x40010000)) return;
-	call_method(c, civ3_main_screen_name_unit, self.addr, {u.addr, 0});
-	call_virtual(c, self.addr + MainScreen::main_gui_at, Window::refresh_slot);
+	civ3::direct<civ3::ui::main_screen_name_unit>(c, civ3::MainScreen(c, self.addr), civ3::Unit(c, u.addr), 0);
+	::civ3::Window(c, self.main_gui().addr).refresh(c);
 }
 
 } // namespace civ3::ui

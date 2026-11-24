@@ -1,6 +1,7 @@
 // The game object's queries (civ3/include/civ3/game/game.h).
 
 #include "civ3/game/biq/game_rules.h"
+#include "civ3/net/multiplayer.h"
 #include "civ3/game/biq/difficulty.h"
 #include "civ3/game/ai_diplomacy.h"
 #include "civ3/game/game.h"
@@ -11,8 +12,6 @@
 
 #include <climits>
 
-CIV3_HAND_WRITTEN(is_single_player);
-CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace civ3::game {
 
@@ -22,7 +21,7 @@ int32_t wonder_city(rc::Cpu&, Game g, int32_t building) {
 }
 
 int32_t year_to_turn(rc::Cpu& c, int32_t year) {
-	const biq::GameSetup setup(c, globals::game_setup);
+	const biq::GameSetup setup = civ3::the_scenario(c).game_setup();
 	if (setup.base_time_unit() != 0) return -1;
 	auto left = static_cast<int32_t>(static_cast<uint32_t>(year) - static_cast<uint32_t>(setup.start_year().get()));
 	if (left < 0) return -1;
@@ -64,7 +63,7 @@ bool has_setup_kind(rc::Cpu& c, Game, uint8_t kinds) {
 }
 
 bool has_debug_bit(rc::Cpu& c, Game self, uint32_t bits) {
-	if (static_cast<uint8_t>(call(c, civ3_is_multiplayer))) self.debug_bits() &= ~0xcu;
+	if (direct<net::is_multiplayer>(c)) self.debug_bits() &= ~0xcu;
 	return (self.debug_bits() & bits) == bits;
 }
 
@@ -72,7 +71,7 @@ bool has_debug_bit(rc::Cpu& c, Game self, uint32_t bits) {
 // out.
 uint32_t preferences_for(rc::Cpu& c, Game g, int32_t unit_class) {
 	uint32_t prefs = g.preferences();
-	if (!(call(c, civ3_is_single_player) & 0xff) && unit_class == 2) prefs &= 0xfe7ff80fu;
+	if (!direct<net::is_single_player>(c) && unit_class == 2) prefs &= 0xfe7ff80fu;
 	return prefs;
 }
 
@@ -100,7 +99,7 @@ void ai_diplomacy(rc::Cpu& c, Game) {
 
 // The original reads the record without checking the index.
 int32_t ai_trade_margin(rc::Cpu& c, Game g) {
-	return Ptr<biq::Difficulty>(c.mem, globals::scenario_difficulties)[static_cast<uint32_t>(g.difficulty().get())].ai_trade_rate();
+	return civ3::the_scenario(c).difficulties()[static_cast<uint32_t>(g.difficulty().get())].ai_trade_rate();
 }
 
 Order compare_founding(const Date& a, const Date& b) {

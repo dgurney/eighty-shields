@@ -103,8 +103,8 @@ struct DequeIterator : View<DequeIterator, DequeIteratorLayout> {
 	// The iterator at `next` of the block whose place in the map is `node`
 	// (0x0049ca10).
 	void set(uint32_t to, uint32_t at) const {
-		first() = rc::rd32(mem, at);
-		last() = rc::rd32(mem, at) + block_bytes;
+		first() = Field<uint32_t>(mem, at).get();
+		last() = Field<uint32_t>(mem, at).get() + block_bytes;
 		next() = to;
 		node() = at;
 	}
@@ -138,7 +138,7 @@ struct MessageDeque : View<MessageDeque, MessageDequeLayout> {
 	CIV3_FIELDS(allocator, begin, end, map, map_size, size)
 };
 
-inline MessageDeque the_received(const rc::Cpu& c) { return {c.mem, globals::mp_received}; }
+CIV3_GLOBAL(the_received, mp_received, MessageDeque);
 
 // ---------------------------------------------------------------- the hosts found
 
@@ -223,7 +223,7 @@ struct HostList : View<HostList, HostListLayout> {
 	CIV3_FIELDS(allocator, head, size)
 };
 
-inline HostList the_hosts(const rc::Cpu& c) { return {c.mem, globals::mp_hosts}; }
+CIV3_GLOBAL(the_hosts, mp_hosts, HostList);
 
 // A found host's entry is kept for three of DirectPlay's enumeration
 // intervals since its last answer (0x0049b4e0, 0x0049ae60).

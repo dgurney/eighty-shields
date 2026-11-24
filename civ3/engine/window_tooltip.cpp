@@ -2,53 +2,48 @@
 // drawn into the screen's surface over the windows, the software cursor
 // drawn over everything, then jgl's present. A tooltip's text breaks its
 // lines at '^', and "^^" is a '^' of the text.
+#include "civ3/guest/bytes.h"
+#include "civ3/engine/native/drawing.h"
+#include "civ3/engine/native/sprites.h"
+#include "civ3/engine/native/surface_drawing.h"
+#include "civ3/engine/native/text_flow.h"
+#include "civ3/engine/window_graphics.h"
+#include "civ3/engine/window_state.h"
+#include "civ3/engine/native/fonts.h"
+#include "civ3/engine/native/window_tooltip.h"
+#include "civ3/source_literals.h"
 #include "platform/guest_rect.h"
 #include <algorithm>
 #include <cstring>
 
 #include "civ3/engine/drawing.h"
+#include "civ3/engine/native/window_redraw.h"
 #include "civ3/ui/controls.h"
 
-CIV3_HAND_WRITTEN(surface_set_clip);
-CIV3_HAND_WRITTEN(surface_draw_frame_rect);
-CIV3_HAND_WRITTEN(surface_fill_rect);
-CIV3_HAND_WRITTEN(surface_set_font);
-CIV3_HAND_WRITTEN(surface_set_style0);
-CIV3_HAND_WRITTEN(surface_draw_text_centered);
-CIV3_HAND_WRITTEN(surface_copy_area);
-CIV3_HAND_WRITTEN(sprite_draw);
-CIV3_HAND_WRITTEN(font_text_width);
-CIV3_HAND_WRITTEN(windows_redraw);
-CIV3_HAND_WRITTEN(window_present_rectangle);
-CIV3_HAND_WRITTEN(tooltip_hide);
-CIV3_HAND_WRITTEN(surface_draw_text_in_rect);
-
+namespace civ3::engine {
 namespace {
 
 using civ3::DrawingFont;
 using civ3::UiRect;
 
-constexpr uint32_t screen = civ3::globals::window_screen_surface;
-constexpr uint32_t pending = civ3::globals::window_pending_rectangle;
+CIV3_GLOBAL(tooltip_owner, tooltip_owner, gaddr<Window>);
+CIV3_GLOBAL(tooltip_color, window_tooltip_color, uint32_t);
+CIV3_GLOBAL(text_background, text_back_color, uint32_t);
+CIV3_GLOBAL(before_present, window_present_hook, Code<void()>);
 
-uint32_t rd(rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
-int32_t rdi(rc::Cpu& c, uint32_t a) { return static_cast<int32_t>(rc::rd32(c.mem, a)); }
 uint32_t u(int32_t v) { return static_cast<uint32_t>(v); }
 
-// The tooltips' font (ui_defaults' first field), and the height of its line.
-uint32_t font(rc::Cpu& c) { return rd(c, civ3::globals::ui_defaults); }
-int32_t line_height(rc::Cpu& c) {
-	const DrawingFont f(c, font(c));
-	return f.extra_height() >= 0 ? f.baseline_height() + f.extra_height() : f.line_height();
+DrawingFont font(rc::Cpu& c) { return *window_system(c).tooltip_font(); }
+int32_t line_height(const DrawingFont& font) {
+	return font.extra_height() >= 0 ? font.baseline_height() + font.extra_height() : font.line_height();
 }
 
-// The end of the line that starts at `p`, whose '^' it cuts the text at
-// (nothing at the last line), past the "^^" that stand for a '^'.
-char* line_end(char* p) {
-	char* s = std::strchr(p, '^');
-	while (s && s[1] == '^') s = std::strchr(s + 2, '^');
-	if (s) *s = 0;
-	return s;
+// A doubled caret is drawn as text; a single caret ends this line.
+size_t line_end(std::string_view text) {
+	size_t end = text.find('^');
+	while (end != text.npos && end + 1 < text.size() && text[end + 1] == '^')
+		end = text.find('^', end + 2);
+	return end;
 }
 
 void grow(UiRect r, int32_t by) {
@@ -65,120 +60,122 @@ void grow(UiRect r, int32_t by) {
 // rectangle where one is shown (its frame, fill and text, each line
 // centred), the software cursor drawn, and jgl's present (slot 0xa4) of
 // the rectangle.
-CIV3_CDECL(window_present_rectangle) {
-	if (const uint32_t before = rd(c, civ3::globals::window_present_hook)) civ3::call_indirect(c, before);
-	const uint32_t rect = A(0);
-	if (const uint32_t text = rd(c, civ3::globals::window_tooltip_text)) {
-		if (rect) civ3::call_method(c, civ3_surface_set_clip, screen, {rect});
-		const uint32_t frame = rd(c, civ3::globals::text_back_color);
-		civ3::call_method(c, civ3_surface_draw_frame_rect, screen, {pending, frame, frame});
-		const UiRect box(c, pending);
+void window_present_rectangle(rc::Cpu& c, UiRect rect) {
+	if (const Code<void()> before = before_present(c)) before(c);
+	const Surface screen = screen_surface(c);
+	if (const Bytes text = Bytes(tooltip_text(c)); text) {
+		if (rect) direct<surface_set_clip>(c, screen, Clip(c, rect.addr));
+		const uint32_t frame = text_background(c);
+		const UiRect box = tooltip_box(c);
+		direct<surface_draw_frame_rect>(c, screen, Clip(c, box.addr), frame, frame);
 		grow(box, -1);
-		civ3::call_method(c, civ3_surface_fill_rect, screen, {pending, rd(c, civ3::globals::ui_defaults + 0x10)});
-		civ3::call_method(c, civ3_surface_set_font, screen, {font(c), 0, 0, 0});
-		civ3::call_method(c, civ3_surface_set_style0, screen, {rd(c, civ3::globals::window_tooltip_color), 0xffffffff, 2, 2});
-		char* p = civ3::ptr(c, text);
-		if (std::strchr(p, '^')) {
+		direct<surface_fill_rect>(c, screen, Clip(c, box.addr), window_system(c).tooltip_background());
+		const DrawingFont no_font(c, 0);
+		direct<surface_set_font>(c, screen, font(c), no_font, no_font, no_font);
+		direct<surface_set_style0>(c, screen, tooltip_color(c), 0xffffffff, 2, 2);
+		if (text.str().find('^') != std::string_view::npos) {
 			int32_t y = box.top() + 1;
-			char* s;
-			do {
-				s = line_end(p);
-				const uint32_t length = static_cast<uint32_t>(std::strlen(p));
-				civ3::call_method(c, civ3_surface_draw_text_centered, screen,
-				                  {civ3::addr(c, p), u(box.left()), u(y), u(box.right() - box.left()), length});
-				y += line_height(c);
-				if (s) *s = '^';
-				p = s + 1;
-			} while (s);
+			for (Bytes line = text; ; ) {
+				const size_t end = line_end(line.str());
+				if (end != std::string_view::npos) line.at<uint8_t>(end) = 0;
+				const uint32_t length = static_cast<uint32_t>(line.str().size());
+				direct<surface_draw_text_centered>(c, screen, line.ptr<const char>(), u(box.left()), u(y),
+				                                    u(box.right() - box.left()), length);
+				y += line_height(font(c));
+				if (end == std::string_view::npos) break;
+				line.at<uint8_t>(end) = '^';
+				line = line + static_cast<uint32_t>(end + 1);
+			}
 		} else {
-			civ3::call_method(c, civ3_surface_draw_text_in_rect, screen,
-			                  {text, pending, static_cast<uint32_t>(std::strlen(p))});
+			direct<surface_draw_text_in_rect>(c, screen, text.ptr<const char>(), Clip(c, box.addr),
+			                                  static_cast<int32_t>(text.str().size()));
 		}
 		grow(box, 1);
 		if (rect) {
-			if (const uint32_t s = civ3::Surface(c, screen).jgl_surface()) civ3::call_virtual(c, s, 0xc4);
+			if (const JglSurface surface = drawing_surface(c, screen)) surface.reset_clip(c);
 		}
 	}
-	if (const uint32_t cursor = rd(c, civ3::globals::window_cursor_sprite)) {
-		if (const uint32_t jgl = rd(c, civ3::globals::jgl)) civ3::call_virtual(c, jgl, 0x9c, {1, 1, 1});
-		civ3::call_method(c, civ3_sprite_draw, cursor,
-		                  {screen, rd(c, civ3::globals::window_cursor_x), rd(c, civ3::globals::window_cursor_y), 0});
+	if (const Sprite cursor = *cursor_sprite(c)) {
+		if (const Ptr<JglObject> graphics = jgl_object_ptr(c)) graphics->set_sprite_scale(c, 1, 1, 1);
+		direct<sprite_draw>(c, cursor, screen, u(cursor_x(c)), u(cursor_y(c)), Palette(c, 0));
 	}
-	if (const uint32_t jgl = rd(c, civ3::globals::jgl)) civ3::call_virtual(c, jgl, 0xa4, {rect});
-	return c.eax;
+	if (const Ptr<WindowGraphics> graphics = window_graphics(c)) graphics->present(c, rect);
 }
 
 // The software cursor's rectangle copied back from the screen into its
 // background and joined to the area to present; presented now (with no
 // cursor drawn) where `present` asks for it.
-CIV3_CDECL(window_cursor_erase) {
-	if (!rd(c, civ3::globals::window_cursor_sprite)) return c.eax;
-	const int32_t x = rdi(c, civ3::globals::window_cursor_x), y = rdi(c, civ3::globals::window_cursor_y);
-	const int32_t w = rdi(c, civ3::globals::window_cursor_width), h = rdi(c, civ3::globals::window_cursor_height);
-	civ3::call_method(c, civ3_surface_copy_area, civ3::globals::window_pending_surface,
-	                  {screen, 0, 0, u(x), u(y), u(w), u(h)});
-	const UiRect r(c, c.esp - 16);
-	r.left() = x;
-	r.top() = y;
-	r.right() = static_cast<int32_t>(u(x) + u(w));
-	r.bottom() = static_cast<int32_t>(u(y) + u(h));
-	const uint32_t dirty = civ3::globals::window_cursor_dirty;
-	civ3::platform_at<platform::rect::unite>(c, 16, dirty, dirty, r.addr);
-	if (!A(0)) return c.eax;
-	const uint32_t cursor = rd(c, civ3::globals::window_cursor_sprite);
-	rc::wr32(c.mem, civ3::globals::window_cursor_sprite, 0);
-	civ3::call_at(c, 16, civ3_window_present_rectangle, {dirty});
-	rc::wr32(c.mem, civ3::globals::window_cursor_sprite, cursor);
-	rc::wr32(c.mem, dirty, 0);
-	rc::wr32(c.mem, dirty + 8, 0);
-	return c.eax;
+void window_cursor_erase(rc::Cpu& c, uint32_t present) {
+	if (!cursor_sprite(c)) return;
+	const int32_t x = cursor_x(c), y = cursor_y(c);
+	const uint32_t w = cursor_width(c), h = cursor_height(c);
+	direct<surface_copy_area>(c, pending_surface(c), screen_surface(c), 0, 0, u(x), u(y), w, h);
+	const UiRect rect = Frame(c).local<UiRect>(16);
+	rect.left() = x;
+	rect.top() = y;
+	rect.right() = static_cast<int32_t>(u(x) + w);
+	rect.bottom() = static_cast<int32_t>(u(y) + h);
+	const UiRect dirty = cursor_dirty(c);
+	civ3::platform_at<platform::rect::unite>(c, 16, dirty.addr, dirty.addr, rect.addr);
+	if (!present) return;
+	const Sprite cursor = *cursor_sprite(c);
+	cursor_sprite(c) = nullptr;
+	direct_at<window_present_rectangle>(c, 16, dirty);
+	cursor_sprite(c) = cursor;
+	dirty.left() = 0;
+	dirty.right() = 0;
 }
 
 // The window's tooltip shown above `anchor` (below it where there is no
 // room above), centred on it and kept on the screen, as wide as its widest
 // line and a space at each side.
-CIV3_THISCALL(window_show_tip, 2) {
-	const uint32_t self = c.ecx, text = A(0), anchor = A(1);
-	if (!text || !anchor || !font(c)) return c.eax;
-	civ3::call(c, civ3_tooltip_hide);
-	rc::wr32(c.mem, civ3::globals::tooltip_owner, self);
+void window_show_tip(rc::Cpu& c, Window window, gaddr<char> text, UiRect at) {
+	if (!text.addr || !at || !font(c)) return;
+	direct<tooltip_hide>(c);
+	tooltip_owner(c) = window;
 	int32_t lines = 0, width = 0;
-	char* p = civ3::ptr(c, text);
-	char* s;
-	do {
-		s = line_end(p);
-		const int32_t space = static_cast<int32_t>(civ3::call_method(c, civ3_font_text_width, font(c), {civ3::globals::str_space}));
-		const int32_t w = static_cast<int32_t>(civ3::call_method(c, civ3_font_text_width, font(c), {civ3::addr(c, p)}));
+	for (Bytes line(c, text); ; ) {
+		const size_t end = line_end(line.str());
+		if (end != std::string_view::npos) line.at<uint8_t>(end) = 0;
+		const int32_t space = static_cast<int32_t>(direct<font_text_width>(c, font(c), source_literals::str_space.ptr().addr));
+		const int32_t w = static_cast<int32_t>(direct<font_text_width>(c, font(c), line.ptr<char>().addr));
 		width = std::max(width, static_cast<int32_t>(u(w) + 2 * u(space)));
-		if (s) *s = '^';
-		p = s + 1;
 		++lines;
-	} while (s);
-	const int32_t height = static_cast<int32_t>(u(line_height(c)) * u(lines));
-	const UiRect at(c, anchor);
+		if (end == std::string_view::npos) break;
+		line.at<uint8_t>(end) = '^';
+		line = line + static_cast<uint32_t>(end + 1);
+	}
+	const int32_t height = static_cast<int32_t>(u(line_height(font(c))) * u(lines));
 	int32_t top = static_cast<int32_t>(u(at.top()) - u(height));
 	if (top < 0) top = at.bottom();
 	int32_t left = static_cast<int32_t>(u(at.right()) - u(width) + u(at.left())) / 2;
 	if (left < 0) left = 0;
 	else if (const int32_t screen_width = civ3::ui::screen_width(c); static_cast<int32_t>(u(left) + u(width)) > screen_width)
 		left = static_cast<int32_t>(u(civ3::ui::screen_width(c)) - u(width));
-	const UiRect box(c, pending);
+	const UiRect box = tooltip_box(c);
 	box.left() = left;
 	box.top() = top;
 	box.right() = static_cast<int32_t>(u(left) + u(width));
 	box.bottom() = static_cast<int32_t>(u(top) + u(height));
-	rc::wr32(c.mem, civ3::globals::window_tooltip_text, text);
-	civ3::call(c, civ3_window_present_rectangle, {pending});
-	return c.eax;
+	tooltip_text(c).set(text.addr);
+	direct<window_present_rectangle>(c, box);
 }
 
 // The tooltip shown taken away: the windows under it drawn again and its
 // rectangle presented.
-CIV3_CDECL(tooltip_hide) {
-	if (!rd(c, civ3::globals::window_tooltip_text)) return 0;
-	rc::wr32(c.mem, civ3::globals::tooltip_owner, 0);
-	rc::wr32(c.mem, civ3::globals::window_tooltip_text, 0);
-	civ3::call(c, civ3_windows_redraw, {pending, 0});
-	civ3::call(c, civ3_window_present_rectangle, {pending});
-	return c.eax;
+uint32_t tooltip_hide(rc::Cpu& c) {
+	if (!tooltip_text(c)) return 0;
+	tooltip_owner(c) = nullptr;
+	tooltip_text(c).set(0);
+	const UiRect box = tooltip_box(c);
+	direct<windows_redraw>(c, box, Window(c, 0));
+	direct<window_present_rectangle>(c, box);
+	return previous_result(c);
 }
+
+} // namespace civ3::engine
+
+CIV3_ADAPTER(tooltip_hide, civ3::engine::tooltip_hide);
+CIV3_ADAPTER(window_present_rectangle, civ3::engine::window_present_rectangle);
+CIV3_ADAPTER(window_cursor_erase, civ3::engine::window_cursor_erase);
+CIV3_ADAPTER(window_show_tip, civ3::engine::window_show_tip);

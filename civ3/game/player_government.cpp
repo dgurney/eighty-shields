@@ -4,12 +4,20 @@
 // person's revolution on the main screen, war weariness, and the golden and
 // scientific ages with the cities' and units' upkeep of a turn.
 //
-// The original reads other players' fields at addresses of their own (the
-// players_ globals) where it indexes them by a player, and through the
-// player's address where it has one; the hand-written code does the same,
-// as the tester keeps the two apart. Its calls are at the depths of the
-// original's, below the locals whose addresses it passes.
+// Its calls keep the original depths below the locals whose addresses it passes.
 
+#include "civ3/guest/frame.h"
+#include "civ3/net/mp_object.h"
+#include "civ3/net/popup_text.h"
+#include "civ3/game/replay.h"
+#include "civ3/engine/native/snippets.h"
+#include "civ3/ui/main_screen.h"
+#include "civ3/game/source_literals.h"
+#include "civ3/net/multiplayer.h"
+#include "civ3/game/map_queries.h"
+#include "civ3/ui/popup.h"
+#include "civ3/source_literals.h"
+#include "civ3/guest/override.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/difficulty.h"
 #include "civ3/game/biq/game_rules.h"
@@ -25,23 +33,21 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
-#include "civ3/guest/override.h"
 #include "civ3/ui/game_popup.h"
 
-CIV3_HAND_WRITTEN(get_popup_form);
-CIV3_HAND_WRITTEN(text_param_string);
-CIV3_HAND_WRITTEN(popup_show);
-CIV3_HAND_WRITTEN(popup_add_choice);
-CIV3_HAND_WRITTEN(popup_form_set_text);
-CIV3_HAND_WRITTEN(player_civ_noun);
-CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
-CIV3_HAND_WRITTEN(main_gui_show_notice);
-CIV3_HAND_WRITTEN(replay_add);
-CIV3_HAND_WRITTEN(unit_has_military_ability);
-CIV3_HAND_WRITTEN(map_military_owner_at);
-CIV3_HAND_WRITTEN(city_do_upkeep);
-CIV3_HAND_WRITTEN(airbase_reset_airlift);
-CIV3_HAND_WRITTEN(is_multiplayer);
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_already_revolting, "ALREADYREVOLTING");
+CIV3_STRING(str_confirm_revolution, "CONFIRMREVOLUTION");
+CIV3_STRING(str_revolution, "REVOLUTION");
+CIV3_STRING(str_revolution_not_available, "REVOLUTIONNOTAVAILABLE");
+CIV3_STRING(str_summary_end_science_age, "SUMMARY_END_SCIENCE_AGE");
+CIV3_STRING(str_summary_science_age, "SUMMARY_SCIENCE_AGE");
+
+} // namespace source_literals
+} // namespace
+
 
 namespace {
 
@@ -54,7 +60,6 @@ using civ3::Tile;
 using civ3::Unit;
 using rc::Cpu;
 
-constexpr uint32_t player_size = sizeof(Player::Layout);
 constexpr uint32_t none = 0xFFFFFFFFu;
 // The civilizations' trait whose revolutions are of the least anarchy
 // [guess: religious], and its turns; the draws of the rest, and the most
@@ -68,10 +73,9 @@ constexpr int32_t resettle_large = 3, resettle_medium = 2, resettle_small = 1;
 constexpr uint32_t popup_flags_government = 0x40;
 // The network's pending message (the mp object's 0x2064 on), of a person's
 // choice of a government.
-constexpr uint32_t mp_pending = 0x2064, pending_choose_government = 2;
+constexpr uint32_t pending_choose_government = 2;
 // The player's vtable slot of the AI's best government, and the main
 // screen's player.
-constexpr uint32_t best_government_slot = 0x1c, main_screen_player = 0x4dbc;
 // A player's relation that adds to the war weariness [guess: the war's
 // losses of a turn], the weariness below which it does not fall in a war,
 // and a mobilized player's [guess: mobilization's value].
@@ -100,19 +104,18 @@ int32_t remainder(Cpu& c, int32_t a, int32_t b, const char* fn) {
 }
 uint32_t bit(int32_t id) { return 1u << (u32(id) & 31); }
 
-template <class T> Field<T> nth(const Cpu& c, uint32_t first, int32_t q) { return {c.mem, first + u32(q) * player_size}; }
-uint32_t player_at(int32_t q) { return civ3::globals::players + u32(q) * player_size; }
-int32_t screen_player(const Cpu& c) { return Field<int32_t>(c.mem, civ3::globals::screen_player); }
-bool in_game(const Cpu& c, int32_t id) { return (civ3::the_game(c).player_bits() & bit(id)) != 0; }
+int32_t screen_player(const Cpu& c) { return civ3::the_main_screen(c).screen_player(); }
+bool player_in_game(const Cpu& c, int32_t id) { return (civ3::the_game(c).player_bits() & bit(id)) != 0; }
 bool human(const Cpu& c, int32_t id) { return (civ3::the_game(c).human_players() & bit(id)) != 0; }
-bool multiplayer(Cpu& c, uint32_t depth) { return static_cast<uint8_t>(civ3::call_at(c, depth, civ3_is_multiplayer)) != 0; }
+bool multiplayer(Cpu& c, uint32_t depth) { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c,
+	depth)) != 0; }
 uint32_t popup_flag(Cpu& c, uint32_t depth) { return multiplayer(c, depth) ? civ3::Popup::not_now : 0u; }
 
 civ3::biq::Government government(const Cpu& c, int32_t g) {
-	return civ3::Ptr<civ3::biq::Government>(c.mem, civ3::globals::scenario_governments)[u32(g)];
+	return civ3::the_scenario(c).governments()[u32(g)];
 }
 civ3::biq::Civilization civ_of(const Cpu& c, int32_t race) {
-	return civ3::Ptr<civ3::biq::Civilization>(c.mem, civ3::globals::scenario_civilizations)[u32(race)];
+	return civ3::the_scenario(c).civilizations()[u32(race)];
 }
 City city_at(const Cpu& c, int32_t i) { return civ3::find_city(civ3::the_city_list(c), i); }
 bool owns(const Player& p, const City& city) { return city && int32_t{city.owner()} == p.id(); }
@@ -123,7 +126,8 @@ template <class F> void each_city(const Cpu& c, const Player& p, F f) {
 }
 
 void summary(Cpu& c, uint32_t depth, uint32_t key) {
-	civ3::method_at(c, depth, civ3_main_gui_show_notice, civ3::globals::main_gui, {key, 0});
+	civ3::direct_at<civ3::ui::main_gui_show_notice>(c, depth, civ3::MainGui(c, civ3::the_main_gui(c).addr), key,
+		nullptr);
 }
 // The tile at a place, as the original inlines tile_at's index, and its
 // territory.
@@ -133,13 +137,13 @@ Tile tile_at(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
 	return civ3::direct_at<civ3::map::tile>(c, depth, map, index);
 }
 int32_t territory(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
-	return static_cast<int32_t>(civ3::virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::get_territory_slot) & 0xFF);
+	return static_cast<int32_t>(static_cast<uint32_t>(::civ3::Tile(c, tile_at(c, depth, x, y).addr).get_territory_at(c, depth)) & 0xFF);
 }
 
 // The popup's destructor as the revolution's confirmation inlines it: its
 // members' destructors called.
-void destruct_popup(Cpu& c, uint32_t depth, uint32_t popup) {
-	civ3::ui::destruct_game_popup<civ3::ui::GamePopupInlines{}>(c, depth, civ3::GamePopup(c, popup));
+void destruct_popup(Cpu& c, uint32_t depth, civ3::GamePopup popup) {
+	civ3::ui::destruct_game_popup<civ3::ui::GamePopupInlines{}>(c, depth, popup);
 }
 
 // Whether a unit counts in a war's weariness: one with an attack, a
@@ -148,9 +152,9 @@ void destruct_popup(Cpu& c, uint32_t depth, uint32_t popup) {
 bool military(Cpu& c, uint32_t depth, const Unit& u) {
 	if (civ3::direct_at<civ3::units::attack_strength>(c, depth, u) > 0) return true;
 	if (civ3::direct_at<civ3::units::defence_strength>(c, depth, u) > 0) return true;
-	const auto type = civ3::Ptr<civ3::biq::UnitType>(c.mem, civ3::globals::scenario_unit_types)[u32(u.type())];
+	const auto type = civ3::the_scenario(c).unit_types()[u32(u.type())];
 	if (type.bombard_strength() > 0 && !civ3::direct_at<civ3::units::has_ability>(c, depth, u, civ3::biq::UnitType::cruise_missile)) return true;
-	return static_cast<uint8_t>(civ3::method_at(c, depth, civ3_unit_has_military_ability, u.addr)) != 0;
+	return static_cast<uint8_t>(civ3::direct_at<civ3::units::has_military_ability>(c, depth, civ3::Unit(c, u.addr))) != 0;
 }
 
 } // namespace
@@ -160,25 +164,24 @@ namespace civ3::players {
 // The original calls the optimal number twice where the quotient is at
 // most 3 and reads the city count again for the second.
 int32_t anarchy_length(rc::Cpu& c, int32_t id) {
-	if (static_cast<uint8_t>(virtual_at(c, 4, civ_of(c, nth<int32_t>(c, globals::players_race, id)).addr,
-	                                    biq::Civilization::has_trait_slot, {trait_short_anarchy})))
+	if (static_cast<uint8_t>(civ_of(c, player(c, u32(id)).race()).has_trait_at(c, 4, trait_short_anarchy)))
 		return least_anarchy;
 	constexpr uint32_t depth = 0x10;
 	const Game game = the_game(c);
 	int32_t turns = plus(direct_at<random::draw>(c, depth, game.random(), anarchy_draw) & 0xFFFF, least_anarchy);
 	turns = plus(turns, direct_at<random::draw>(c, depth, game.random(), anarchy_draw) & 0xFFFF);
-	const Player p{c.mem, player_at(id)};
+	const Player p = player(c, u32(id));
 	const auto for_cities = [&] {
-		const int32_t count = nth<int32_t>(c, globals::players_city_count, id);
+		const int32_t count = player(c, u32(id)).city_count();
 		return quotient(c, times(count, 3), direct_at<optimal_city_count>(c, depth, p), "player_anarchy_length");
 	};
 	int32_t extra = for_cities();
 	if (extra > most_for_cities) extra = most_for_cities;
 	else extra = for_cities();
 	turns = plus(turns, extra);
-	if (human(c, nth<int32_t>(c, globals::players_id, id))) return turns;
+	if (human(c, player(c, u32(id)).id())) return turns;
 	const int32_t most =
-		Ptr<biq::Difficulty>(c.mem, globals::scenario_difficulties)[u32(game.difficulty())].max_government_transition();
+		civ3::the_scenario(c).difficulties()[u32(game.difficulty())].max_government_transition();
 	return most != 0 && most < turns ? most : turns;
 }
 
@@ -190,7 +193,7 @@ void set_government(rc::Cpu& c, Player p, int32_t g) {
 	p.government() = g;
 	if (old != g && government(c, g).force_resettlement())
 		each_city(c, p, [&](const City& city) { direct_at<cities::force_resettlement>(c, depth, city); });
-	method_at(c, depth, civ3_player_recompute_auto_improvements, p.addr);
+	civ3::direct_at<civ3::players::recompute_auto_improvements>(c, depth, civ3::Player(c, p.addr));
 	direct_at<recompute_maintenance>(c, depth, p);
 	each_city(c, p, [&](const City& city) { direct_at<cities::recompute_yields_and_happiness>(c, depth, city); });
 }
@@ -201,35 +204,36 @@ void set_government(rc::Cpu& c, Player p, int32_t g) {
 // game the network asks instead.
 void choose_government(rc::Cpu& c, Player p) {
 	constexpr uint32_t depth = 0x1c;
-	const uint32_t popup = call_at(c, depth, civ3_get_popup_form);
+	const Popup popup{c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth).addr};
 	if (!human(c, p.id())) {
-		const int32_t g = static_cast<int32_t>(virtual_at(c, depth, p.addr, best_government_slot));
+		const int32_t g = p.best_government_at(c, depth);
 		if (g != -1) direct_at<set_government>(c, depth, p, g);
 		return;
 	}
 	if (p.id() != screen_player(c)) return;
 	if (multiplayer(c, depth)) {
-		const uint32_t pending = globals::mp_object + mp_pending;
-		rc::wr32(c.mem, pending, pending_choose_government);
-		for (uint32_t k = 1; k < 5; ++k) rc::wr32(c.mem, pending + 4 * k, none);
+		const civ3::MpObject deferred_owner = civ3::the_mp_object(c);
+		deferred_owner.deferred_popup() = pending_choose_government;
+		for (uint32_t k = 1; k < 5; ++k) deferred_owner.deferred_args()[k - 1] = static_cast<int32_t>(none);
 		return;
 	}
-	virtual_at(c, depth, popup, civ3::Popup::text_slot,
-	           {globals::script_path, globals::str_change_government, none, 0, popup_flags_government, 0});
+	popup.set_script_text_at(c, depth, civ3::script_path(c).addr, ::civ3::source_literals::str_change_government.ptr(), -1, 0, popup_flags_government, 0);
 	const Scenario scenario = the_scenario(c);
 	int32_t choices = 0;
 	for (int32_t g = 0; g < scenario.government_count(); ++g) {
 		if (g == scenario.transition_government()) continue;
 		const int32_t tech = government(c, g).required_tech();
 		if (tech != -1) {
-			if (tech == Field<int32_t>(c.mem, globals::scenario_tech_count)) continue;
+			if (tech == civ3::the_scenario(c).tech_count()) continue;
 			if (!(static_cast<uint32_t>(the_game(c).per_tech_1()[u32(tech)].get()) & bit(p.id()))) continue;
 		}
-		method_at(c, depth, civ3_popup_add_choice, civ3::Popup(c, popup).choices().addr, {government(c, g).name().addr, u32(g)});
+		civ3::direct_at<civ3::ui::popup_add_choice>(c, depth, popup.choices().addr,
+			government(c, g).name().addr, g);
 		++choices;
 	}
 	if (choices == 0) return;
-	const int32_t answer = static_cast<int32_t>(method_at(c, depth, civ3_popup_show, popup, {0, 0}));
+	const int32_t answer = civ3::direct_at<civ3::ui::popup_show>(c, depth,
+		popup, 0, 0);
 	if (answer >= 0) direct_at<set_government>(c, depth, p, answer);
 }
 
@@ -237,12 +241,11 @@ void choose_government(rc::Cpu& c, Player p) {
 // it is.
 void start_revolution(rc::Cpu& c, Player p) {
 	constexpr uint32_t depth = 0xc;
-	const uint32_t popup = call_at(c, depth, civ3_get_popup_form);
+	const Popup popup{c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth).addr};
 	const int32_t old = p.government();
 	const int32_t anarchy = the_scenario(c).transition_government();
 	if (anarchy == -1 || old == anarchy) return;
 	direct_at<set_government>(c, depth, p, anarchy);
-	c.ecx = globals::leader_titles;
 	const int32_t turns = direct_at<anarchy_length>(c, depth, p.id());
 	if (turns <= 1) {
 		direct<choose_government>(c, p);
@@ -250,10 +253,11 @@ void start_revolution(rc::Cpu& c, Player p) {
 	}
 	p.anarchy_turns() = turns;
 	if (p.id() != screen_player(c)) return;
-	call_at(c, depth, civ3_text_param_string, {0, government(c, old).name().addr, none, none});
+	civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, government(c, old).name().addr,
+		static_cast<int32_t>(none), static_cast<int32_t>(none));
 	const uint32_t flag = popup_flag(c, depth);
-	virtual_at(c, depth, popup, civ3::Popup::text_slot, {globals::script_path, globals::str_revolution, none, 0, flag, 0});
-	method_at(c, depth, civ3_popup_show, popup, {0, 0});
+	popup.set_script_text_at(c, depth, civ3::script_path(c).addr, ::source_literals::str_revolution.ptr(), -1, 0, flag, 0);
+	civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0);
 }
 
 // The weariness of its wars: the mean over the players in the game it has
@@ -262,7 +266,7 @@ void start_revolution(rc::Cpu& c, Player p) {
 int32_t war_weariness(rc::Cpu& c, Player p) {
 	int32_t sum = 0, count = 0;
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
-		if (!in_game(c, Player{c.mem, player_at(q)}.id()) || !(p.contact()[u32(q)] & 1)) continue;
+		if (!player_in_game(c, player(c, u32(q)).id()) || !(p.contact()[u32(q)] & 1)) continue;
 		++count;
 		if (p.at_war()[u32(q)]) sum = plus(sum, p.unknown_cb0()[u32(q)]);
 	}
@@ -279,7 +283,7 @@ int32_t war_weariness(rc::Cpu& c, Player p) {
 void update_war_weariness(rc::Cpu& c, Player p) {
 	constexpr uint32_t depth = 0x2c;
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
-		if (!in_game(c, nth<int32_t>(c, globals::players_id, q))) continue;
+		if (!player_in_game(c, player(c, u32(q)).id())) continue;
 		Field<int32_t> weariness = p.unknown_cb0()[u32(q)];
 		if (!p.at_war()[u32(q)]) {
 			if (p.mobilized() != mobilized && weariness > 0) weariness = times(weariness, 19) / 20;
@@ -287,12 +291,11 @@ void update_war_weariness(rc::Cpu& c, Player p) {
 		}
 		bool theirs_entered = false, ours_seen = false;
 		weariness = plus(weariness, p.relations()[u32(q)][relation_weariness]);
-		const int32_t other = Field<int32_t>(c.mem, player_at(q) + uint32_t{offsetof(Player::Layout, relations)} +
-		                                                (u32(p.id()) * 19 + relation_weariness) * 4);
+		const int32_t other = player(c, u32(q)).relations()[u32(p.id())][relation_weariness];
 		weariness = plus(weariness, other);
 		const IdList units = the_unit_list(c);
 		for (int32_t i = 0; i <= units.last(); ++i) {
-			const Unit u{c.mem, units.object(i)};
+			const Unit u = find_unit(units, i);
 			if (!u || !military(c, depth, u)) continue;
 			if (u.owner() == p.id() && territory(c, depth, u.x(), u.y()) == q) theirs_entered = true;
 			const int32_t id = p.id();
@@ -315,11 +318,12 @@ void update_war_weariness(rc::Cpu& c, Player p) {
 		const int32_t x = (y & 1) + remainder(c, t, half, "player_update_war_weariness") * 2;
 		if (territory(c, depth, x, y) != p.id()) continue;
 		const int32_t invader =
-			static_cast<int32_t>(call_at(c, depth, civ3_map_military_owner_at, {u32(x) & 0xFFFF, u32(y) & 0xFFFF, u32(p.id()), 1}));
+			civ3::direct_at<civ3::map::military_owner_at>(c, depth,
+				static_cast<int32_t>(u32(x) & 0xFFFF), static_cast<int32_t>(u32(y) & 0xFFFF), p.id(), true);
 		if (invader <= 0 || !p.at_war()[u32(invader)]) continue;
 		for (int32_t r = 1; r < int32_t{Player::count}; ++r) {
-			const Player ally{c.mem, player_at(r)};
-			if (r == p.id() || r == invader || !in_game(c, ally.id())) continue;
+			const Player ally = player(c, u32(r));
+			if (r == p.id() || r == invader || !player_in_game(c, ally.id())) continue;
 			const uint32_t treaty = p.treaties()[u32(r)];
 			if (!(treaty & treaty_4) && !(treaty & treaty_1)) continue;
 			if (ally.at_war()[u32(invader)]) continue;
@@ -335,11 +339,11 @@ void start_golden_age(rc::Cpu& c, Player p) {
 	if (turns == 0) return;
 	p.golden_age_end() = plus(turns, the_game(c).turn());
 	each_city(c, p, [&](const City& city) { direct_at<cities::recompute_yields_and_happiness>(c, 0x10, city); });
-	if (p.id() == screen_player(c)) summary(c, 8, globals::str_summary_golden_age);
+	if (p.id() == screen_player(c)) summary(c, 8, ::civ3::source_literals::str_summary_golden_age.ptr().addr);
 	const City capital = city_at(c, p.capital());
 	if (capital)
-		method_at(c, 8, civ3_replay_add, globals::replay,
-		          {replay_golden_age, u32(p.id()), u32(int32_t{capital.x()}), u32(int32_t{capital.y()}), 0, 0});
+		direct_at<replay::add>(c, 8, the_replay(c), replay_golden_age, static_cast<uint8_t>(p.id()),
+		                       capital.x(), capital.y(), gaddr<const char>(0), 0);
 }
 
 // A scientific age of 20 turns from this one, with the person's summary,
@@ -351,7 +355,7 @@ void set_science_age(rc::Cpu& c, Player p, bool start) {
 	}
 	p.age_flags() = p.age_flags() | 1;
 	p.science_age_end() = plus(the_game(c).turn(), science_age_turns);
-	if (p.id() == screen_player(c)) summary(c, 0, globals::str_summary_science_age);
+	if (p.id() == screen_player(c)) summary(c, 0, ::source_literals::str_summary_science_age.ptr().addr);
 }
 
 // Each of its cities' upkeep, a turn off the loss of its capital, the end
@@ -359,17 +363,19 @@ void set_science_age(rc::Cpu& c, Player p, bool start) {
 // set), and its airbases' airlifts of the turn cleared.
 void update_cities_and_units(rc::Cpu& c, Player p) {
 	constexpr uint32_t depth = 0x10;
-	each_city(c, p, [&](const City& city) { method_at(c, depth, civ3_city_do_upkeep, city.addr); });
+	each_city(c, p, [&](const City& city) { civ3::direct_at<civ3::cities::do_upkeep>(c, depth,
+		civ3::City(c, city.addr)); });
 	if (p.capital_loss_turns() > 0) p.capital_loss_turns() = p.capital_loss_turns() - 1;
 	const bool age = (p.age_flags() & 1) != 0;
 	if (!age || the_game(c).turn() > p.science_age_end()) {
-		if (age && p.id() == screen_player(c)) summary(c, depth, globals::str_summary_end_science_age);
+		if (age && p.id() == screen_player(c)) summary(c, depth, ::source_literals::str_summary_end_science_age.ptr().addr);
 		p.age_flags() = p.age_flags() & ~1u;
 	}
-	const IdList airbases{c, globals::airbase_list};
-	for (int32_t i = 0; i <= airbases.last(); ++i) {
-		const MapBuilding b{c.mem, airbases.object(i)};
-		if (b && int32_t{b.owner()} == p.id()) method_at(c, depth, civ3_airbase_reset_airlift, b.addr);
+	const IdList bases = airbases(c);
+	for (int32_t i = 0; i <= bases.last(); ++i) {
+		const MapBuilding b{c, bases.object(i)};
+		if (b && int32_t{b.owner()} == p.id()) civ3::direct_at<civ3::buildings::reset_airlift>(c, depth,
+			civ3::MapBuilding(c, b.addr));
 	}
 }
 
@@ -383,7 +389,7 @@ namespace civ3::cities {
 void force_resettlement(rc::Cpu& c, City city) {
 	const int32_t size = city.population().size();
 	const auto level_max = [&](uint32_t k) {
-		return int32_t{Field<int32_t>(c.mem, globals::scenario_city_level_max_size + 4 * k)};
+		return int32_t{the_scenario(c).rules().city_level_max_size()[k]};
 	};
 	const int32_t most = size > level_max(1) ? resettle_large : size > level_max(0) ? resettle_medium : resettle_small;
 	for (int32_t lose = most; lose >= resettle_small; --lose)
@@ -405,38 +411,37 @@ namespace civ3::main_screen {
 // its vtable's slot, read from the vtable the original stores.
 void confirm_revolution(rc::Cpu& c, gaddr<void> screen) {
 	constexpr uint32_t depth = 0x26d4;
-	const uint32_t popup_local = c.esp - 0x26c0;
-	const auto who = [&] { return int32_t{Field<int32_t>(c.mem, screen.addr + main_screen_player)}; };
-	const uint32_t popup = call_at(c, depth, civ3_get_popup_form);
+	const GamePopup popup_local = Frame(c).local<GamePopup>(0x26c0);
+	const auto who = [&] { return MainScreen(c, screen.addr).screen_player().get(); };
+	const Popup popup{c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth).addr};
 	const Scenario scenario = the_scenario(c);
-	if (scenario.transition_government() == nth<int32_t>(c, globals::players_government, who())) {
-		call_at(c, depth, civ3_text_param_string, {0, method_at(c, depth, civ3_player_civ_noun, player_at(who())), none, none});
+	if (scenario.transition_government() == player(c, u32(who())).government()) {
+		direct_at<engine::text_param_string>(c, depth, 0,
+			direct_at<players::civ_noun>(c, depth, player(c, u32(who()))).as<const char>(), -1, -1);
 		const uint32_t flag = popup_flag(c, depth);
-		method_at(c, depth, civ3_popup_form_set_text, popup, {globals::script_path, globals::str_already_revolting, none, 0, flag, 0});
-		method_at(c, depth, civ3_popup_show, popup, {0, 0});
+		civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, popup, civ3::script_path(c).addr,
+			::source_literals::str_already_revolting.ptr().addr, static_cast<int32_t>(none), 0, flag, 0);
+		civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0);
 		return;
 	}
 	int32_t open = 0;
 	for (int32_t g = 0; g < scenario.government_count(); ++g)
 		if (g != scenario.transition_government() &&
-		    direct_at<players::has_tech>(c, depth, Player{c.mem, player_at(who())}, government(c, g).required_tech()))
+		    direct_at<players::has_tech>(c, depth, player(c, u32(who())), government(c, g).required_tech()))
 			++open;
 	if (open <= 1) {
 		const uint32_t flag = popup_flag(c, depth);
-		virtual_at(c, depth, popup, civ3::Popup::text_slot,
-		           {globals::script_path, globals::str_revolution_not_available, none, 0, flag, 0});
-		method_at(c, depth, civ3_popup_show, popup, {0, 0});
+		popup.set_script_text_at(c, depth, civ3::script_path(c).addr, ::source_literals::str_revolution_not_available.ptr(), -1, 0, flag, 0);
+		civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0);
 		return;
 	}
-	civ3::ui::construct_game_popup(c, depth, civ3::GamePopup(c, popup_local));
-	c.ecx = popup_local;
-	call_indirect_at(c, depth, Field<uint32_t>(c.mem, globals::popup_vtable + civ3::Popup::text_slot),
-	                 {globals::script_path, globals::str_confirm_revolution, none, 0, 0, 0});
-	if (method_at(c, depth, civ3_popup_show, popup_local, {0, 0}) == 0) {
+	civ3::ui::construct_game_popup(c, depth, popup_local);
+	net::set_base_script_text(c, depth, popup_local.popup(), ::source_literals::str_confirm_revolution.ptr());
+	if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, depth, popup_local.popup(), 0, 0)) == 0) {
 		if (multiplayer(c, depth))
 			direct_at<net::start_revolution>(c, depth, the_mp_object(c), who());
 		else
-			direct_at<players::start_revolution>(c, depth, Player{c.mem, player_at(who())});
+			direct_at<players::start_revolution>(c, depth, player(c, u32(who())));
 	}
 	destruct_popup(c, depth, popup_local);
 }

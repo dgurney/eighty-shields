@@ -5,11 +5,13 @@
 #pragma once
 
 #include "civ3/engine/dataio.h"
+#include "civ3/ui/popup.h"
 #include "civ3/game/city.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
+#include "civ3/ui/popup.h"
 
 namespace civ3 {
 
@@ -23,22 +25,23 @@ struct TutorialLayout {
 	// The times each lesson was given, by its index in tutorial_keys
 	// (Tutorial::Lesson).
 	int32_t given[22];                 // 0x0020
-	uint8_t pad2[0xc4 - 0x78];
+	uint8_t lesson_state[0xc4 - 0x78];
 	// Set while the lesson of the production button, the shields or the
 	// citizens shows [guess: what the city screen highlights].
 	uint32_t showing[3];               // 0x00c4
-	uint8_t pad3[0x2784 - 0xd0];
+	embed<GamePopup> lesson_popup;    // 0x00d0, its lessons' popup (tutorial_construct, 0x005b05d0)
 	uint32_t texts[4];                 // 0x2784, operator new's blocks of the four texts, or null
 };
 static_assert(offsetof(TutorialLayout, on) == 0x1c);
 static_assert(offsetof(TutorialLayout, city_lessons_given) == 0x1d);
 static_assert(offsetof(TutorialLayout, given) == 0x20);
 static_assert(offsetof(TutorialLayout, showing) == 0xc4);
+static_assert(offsetof(TutorialLayout, lesson_popup) == 0xd0);
 static_assert(offsetof(TutorialLayout, texts) == 0x2784);
 
 struct Tutorial : View<Tutorial, TutorialLayout> {
 	using View::View;
-	CIV3_FIELDS(io, on, city_lessons_given, given, showing, texts)
+	CIV3_FIELDS(io, on, city_lessons_given, given, lesson_state, showing, lesson_popup, texts)
 
 	// The lessons, by their keys' order in tutorial_keys (text\tutorial.txt's
 	// TUT_ entries): the first message, the five of a good city site, the
@@ -52,7 +55,7 @@ struct Tutorial : View<Tutorial, TutorialLayout> {
 		production_button = 19, shields = 20, citizens = 21,
 	};
 	// Its popup (a Popup), which its lessons show.
-	static constexpr uint32_t popup_at = 0xd0;
+	static constexpr uint32_t popup_at = offsetof(TutorialLayout, lesson_popup);
 };
 
 CIV3_GLOBAL(the_tutorial, tutorial, Tutorial);

@@ -2,6 +2,39 @@
 // texts, buttons, histograph, progress and map view; its entries' rows and
 // their popup; the date of the turn shown.
 
+#include "civ3/ui/native/ui_styles.h"
+#include "civ3/engine/files.h"
+#include "civ3/engine/native/dataio.h"
+#include "civ3/engine/native/drawing.h"
+#include "civ3/engine/native/form_fill.h"
+#include "civ3/engine/native/lines.h"
+#include "civ3/engine/native/message_pump.h"
+#include "civ3/engine/native/snippets.h"
+#include "civ3/engine/native/sprites.h"
+#include "civ3/engine/native/text_alignment.h"
+#include "civ3/engine/native/text_fields.h"
+#include "civ3/engine/native/text_flow.h"
+#include "civ3/engine/native/text_helpers.h"
+#include "civ3/engine/native/window_scroll.h"
+#include "civ3/engine/native/window_tooltip.h"
+#include "civ3/game/native/dates.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/net/screen_views.h"
+#include "civ3/ui/native/popup_setters.h"
+#include "civ3/game/replay.h"
+#include "civ3/game/scenario.h"
+#include "civ3/source_literals.h"
+#include "civ3/guest/override.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_replay_win, "REPLAY_WIN");
+
+} // namespace source_literals
+} // namespace
+
 #include "platform/timer.h"
 #include "civ3/ui/replay_screen.h"
 
@@ -9,50 +42,11 @@
 #include "civ3/game/labels.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/override.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/victory_status.h"
 
-#include <cstring>
 
-CIV3_HAND_WRITTEN(tooltip_hide);
-CIV3_HAND_WRITTEN(sprite_draw);
-CIV3_HAND_WRITTEN(font_get);
-CIV3_HAND_WRITTEN(surface_set_font);
-CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_HAND_WRITTEN(text_spread);
-CIV3_HAND_WRITTEN(surface_draw_text);
-CIV3_HAND_WRITTEN(surface_draw_text_in_rect);
-CIV3_HAND_WRITTEN(form_fill_area);
-CIV3_HAND_WRITTEN(window_shown);
-CIV3_HAND_WRITTEN(window_scroll_v_to);
-CIV3_HAND_WRITTEN(name_list_clear);
-CIV3_HAND_WRITTEN(name_list_seek);
-CIV3_HAND_WRITTEN(name_list_remove_cursor);
-CIV3_HAND_WRITTEN(replay_first_turn_caught_up);
-CIV3_HAND_WRITTEN(replay_last_turn_number);
-CIV3_HAND_WRITTEN(replay_cursor_turn_number);
-CIV3_HAND_WRITTEN(replay_screen_add_date);
-CIV3_HAND_WRITTEN(replay_screen_list_entry);
-CIV3_HAND_WRITTEN(replay_screen_popup_tick);
-CIV3_HAND_WRITTEN(map_minimap_place);
-CIV3_HAND_WRITTEN(opengl_draw_line);
-CIV3_HAND_WRITTEN(popup_set_position);
-CIV3_HAND_WRITTEN(popup_show);
-CIV3_HAND_WRITTEN(pump_messages_idle);
-CIV3_HAND_WRITTEN(dataio_construct);
-CIV3_HAND_WRITTEN(dataio_destruct);
-CIV3_HAND_WRITTEN(date_construct);
-CIV3_HAND_WRITTEN(date_set_turn);
-CIV3_HAND_WRITTEN(date_format);
-CIV3_HAND_WRITTEN(text_param_string);
-CIV3_HAND_WRITTEN(process_text_snippet);
-CIV3_HAND_WRITTEN(player_civ_noun);
-CIV3_HAND_WRITTEN(player_civ_formal_name);
-CIV3_HAND_WRITTEN(list_box_add);
-CIV3_HAND_WRITTEN(list_box_refresh);
-CIV3_HAND_WRITTEN(list_box_select_row);
 
 namespace civ3::ui {
 
@@ -61,9 +55,9 @@ namespace {
 using B = ReplayScreen;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-uint32_t length(rc::Cpu& c, uint32_t text) { return u32(static_cast<int32_t>(std::strlen(ptr(c, text)))); }
+int32_t length(rc::Cpu& c, uint32_t text) { return static_cast<int32_t>(Bytes(c, text).str().size()); }
 
-Replay the_replay(rc::Cpu& c) { return Replay(c, globals::replay); }
+Replay the_replay(rc::Cpu& c) { return civ3::the_replay(c); }
 
 // The colours, RGB555's: the originals ask jgl's IsRGB565 (slot 0xb4)
 // before each, which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat):
@@ -83,58 +77,60 @@ constexpr uint32_t popup_flags = Popup::not_now | Popup::no_ok;
 constexpr uint32_t popup_ms = 1000;
 
 uint32_t label(rc::Cpu& c, uint32_t depth, uint32_t offset) {
-	return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
-	                 {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + offset)});
+	return direct_at<engine::text_buffer_check_ptr>(c, depth, the_text_buffer(c),
+		text_labels(c)[offset / sizeof(gaddr<const char>)].get()).addr;
 }
-void append(rc::Cpu& c, uint32_t to, uint32_t text) { copy_str(c, to + length(c, to), text); }
+void append(rc::Cpu& c, uint32_t to, uint32_t text) { Bytes(c, to).strcat(Bytes(c, text)); }
 void set_temp(rc::Cpu& c, uint32_t depth, uint32_t offset) {
-	rc::wr8(c.mem, globals::temp_str, 0);
-	append(c, globals::temp_str, label(c, depth, offset));
+	civ3::temp_str(c).bytes()[0] = 0;
+	append(c, civ3::temp_str(c).addr, label(c, depth, offset));
 }
 
-void set_font(rc::Cpu& c, uint32_t depth, uint32_t surface, uint32_t size) {
-	const uint32_t font = call_at(c, depth, civ3_font_get, {size, 0, 0});
-	method_at(c, depth, civ3_surface_set_font, surface, {font, 0, 0, 0});
+void set_font(rc::Cpu& c, uint32_t depth, Surface surface, uint32_t size) {
+	const DrawingFont font{c, ui::font_get_at(c, depth, static_cast<int32_t>(size), 0, 0).addr};
+	const DrawingFont none{c, 0};
+	direct_at<engine::surface_set_font>(c, depth, surface, font, none, none, none);
 }
 
 // The texts: the title in its box, spread out; the turn shown's date; the
 // histograph's and the check box's headings. `title` is the title's box, a
 // local of the original's whose address the drawing passes on.
 void draw_texts(rc::Cpu& c, uint32_t depth, B self, UiRect title) {
-	const uint32_t surface = self.form().surface().addr;
-	method_at(c, depth, civ3_sprite_draw, self.background().addr, {surface, 0, 0, 0});
+	const Surface surface = self.form().surface();
+	direct_at<engine::sprite_draw>(c, depth, self.background(), surface, 0, 0, Palette(c, 0));
 	set_font(c, depth, surface, 0x18);
 	title.left() = 0xf7;
 	title.top() = 0x15;
 	title.right() = 0x309;
 	title.bottom() = 0x2f;
 	set_temp(c, depth, labels::replay_title);
-	call_at(c, depth, civ3_text_spread, {globals::temp_str, 0x104, 0x20, 2});
-	method_at(c, depth, civ3_surface_draw_text_in_rect, surface, {globals::temp_str, title.addr, length(c, globals::temp_str)});
+	direct_at<engine::text_spread>(c, depth, temp_str(c).addr, 0x104, 0x20, 2);
+	direct_at<engine::surface_draw_text_in_rect>(c, depth, surface, temp_str(c).addr, Clip(c, title.addr),
+		length(c, temp_str(c).addr));
 	set_font(c, depth, surface, 0x12);
 	set_temp(c, depth, labels::replay_date);
-	append(c, globals::temp_str, globals::str_space);
+	append(c, civ3::temp_str(c).addr, ::civ3::source_literals::str_space.ptr().addr);
 	direct_at<replay_screen_add_date>(c, depth, self);
-	method_at(c, depth, civ3_surface_draw_text, surface, {globals::temp_str, 0x192, 0x70, length(c, globals::temp_str)});
+	direct_at<engine::surface_draw_text>(c, depth, surface, temp_str(c).addr, 0x192, 0x70, length(c, temp_str(c).addr));
 	set_font(c, depth, surface, 0xe);
 	set_temp(c, depth, labels::replay_histograph_by);
-	method_at(c, depth, civ3_surface_draw_text, surface, {globals::temp_str, 0xf1, 0x1ba, length(c, globals::temp_str)});
+	direct_at<engine::surface_draw_text>(c, depth, surface, temp_str(c).addr, 0xf1, 0x1ba, length(c, temp_str(c).addr));
 	set_temp(c, depth, labels::replay_show_location);
-	method_at(c, depth, civ3_surface_draw_text, surface, {globals::temp_str, 0x23e, 0x1ba, length(c, globals::temp_str)});
+	direct_at<engine::surface_draw_text>(c, depth, surface, temp_str(c).addr, 0x23e, 0x1ba, length(c, temp_str(c).addr));
 }
 
 // A button's picture `state` (0 plain, 1 under the mouse, 2 on) at its
 // rectangle's top left.
 void draw_button(rc::Cpu& c, uint32_t depth, B self, uint32_t pictures, uint32_t rect, uint32_t state) {
 	const UiRect r = self.rects()[rect];
-	method_at(c, depth, civ3_sprite_draw, self.buttons()[pictures + state].addr,
-	          {self.form().surface().addr, u32(r.left()), u32(r.top()), 0});
+	direct_at<engine::sprite_draw>(c, depth, self.buttons()[pictures + state], self.form().surface(),
+		u32(r.left()), u32(r.top()), Palette(c, 0));
 }
 
 // The map view's place cleared to black and the view drawn in it.
 void draw_map(rc::Cpu& c, uint32_t depth, B self) {
 	const UiRect rect = self.rects()[B::map_rect];
-	method_at(c, depth, civ3_form_fill_area, self.addr, {rect.addr, black});
+	direct_at<engine::form_fill_area>(c, depth, self.form(), rect, black);
 	direct_at<map_view_draw>(c, depth, self.view(), self.form().surface().addr, rect, map_view_flags);
 }
 
@@ -155,14 +151,14 @@ void find_turn(rc::Cpu& c, uint32_t depth, B self) {
 // over. `rest` is that part's rectangle, a local of the original's whose
 // address the drawing passes on.
 void draw_progress(rc::Cpu& c, uint32_t depth, B self, UiRect rest) {
-	const uint32_t surface = self.form().surface().addr;
+	const Surface surface = self.form().surface();
 	find_turn(c, depth, self);
-	const VictoryStatus status(c, globals::victory_status);
+	const VictoryStatus status = net::screens::victory_status(c);
 	if (self.the_picker().chosen() != -1) status.page() = self.the_picker().chosen().get();
 	const int32_t turn = ReplayTurn(c, self.turn().get()).turn();
-	direct_at<histograph_draw_graph>(c, depth, status, 0, turn > 0 ? turn : 0, gaddr<Surface>(surface), graph_x, graph_y,
+	direct_at<histograph_draw_graph>(c, depth, status, 0, turn > 0 ? turn : 0, gaddr<Surface>(surface.addr), graph_x, graph_y,
 	                                 graph_width, graph_height, true);
-	virtual_at(c, depth, self.events().window().addr, Window::refresh_slot);
+	::civ3::Window(c, self.events().window().addr).refresh_at(c, depth);
 	const Replay log = the_replay(c);
 	int32_t last = 1;
 	if (direct_at<replay::last_turn_number>(c, depth, log) >= 1) last = direct_at<replay::last_turn_number>(c, depth, log);
@@ -171,16 +167,15 @@ void draw_progress(rc::Cpu& c, uint32_t depth, B self, UiRect rest) {
 	rest.top() = progress_y;
 	rest.right() = progress_right;
 	rest.bottom() = progress_bottom;
-	method_at(c, depth, civ3_sprite_draw, self.progress().addr, {surface, u32(progress_x), u32(progress_y), 0});
-	method_at(c, depth, civ3_form_fill_area, self.addr, {rest.addr, progress_left});
+	direct_at<engine::sprite_draw>(c, depth, self.progress(), surface, progress_x, progress_y, Palette(c, 0));
+	direct_at<engine::form_fill_area>(c, depth, self.form(), rest, progress_left);
 }
 
 // A DATE local (game.h's Date) at `at` made and set to `turn`, and its
 // text added to the text buffer.
-Date make_date(rc::Cpu& c, uint32_t depth, uint32_t at) {
-	const Date date(c.mem, at);
-	method_at(c, depth, civ3_dataio_construct, date.addr);
-	date.io().vtable() = globals::date_vtable;
+Date make_date(rc::Cpu& c, uint32_t depth, Date date) {
+	direct_at<engine::dataio_construct>(c, depth, date.io());
+	date.io().vtable() = CIV3_VTABLE(date_vtable).addr;
 	direct_at<date::construct>(c, depth, date);
 	return date;
 }
@@ -191,8 +186,8 @@ void replay_screen_draw(rc::Cpu& c, B self) {
 	// The title's box and the progress bar's rest, locals at the
 	// original's places.
 	constexpr uint32_t depth = 0x30;
-	const UiRect title(c, c.esp - 0x20), rest(c, c.esp - 0x10);
-	call_at(c, depth, civ3_tooltip_hide);
+	const UiRect title = civ3::Frame(c).local<UiRect>(0x20), rest = civ3::Frame(c).local<UiRect>(0x10);
+	direct_at<engine::tooltip_hide>(c, depth);
 	draw_texts(c, depth, self, title);
 	draw_button(c, depth, self, B::back_pictures, B::back_rect, self.hovered() == B::back);
 	draw_button(c, depth, self, B::play_pictures, B::play_rect, self.hovered() == B::play);
@@ -206,11 +201,11 @@ void replay_screen_draw(rc::Cpu& c, B self) {
 
 void replay_screen_popup_tick(rc::Cpu& c, B self) {
 	constexpr uint32_t depth = 0x30;
-	const UiRect title(c, c.esp - 0x20), rest(c, c.esp - 0x10);
+	const UiRect title = civ3::Frame(c).local<UiRect>(0x20), rest = civ3::Frame(c).local<UiRect>(0x10);
 	if (!self.popup_open()) return;
 	if (platform_at<platform::timer::milliseconds>(c, depth) - self.popup_at() <= popup_ms) return;
-	call_at(c, depth, civ3_tooltip_hide);
-	virtual_at(c, depth, self.popup_form(), Window::close_slot);
+	direct_at<engine::tooltip_hide>(c, depth);
+	::civ3::Window(c, self.popup_form()).close_at(c, depth);
 	self.popup_open() = 0;
 	draw_texts(c, depth, self, title);
 	// The buttons plain, but play's on while it plays; the map before the
@@ -239,10 +234,10 @@ void replay_screen_add_date(rc::Cpu& c, B self) {
 		self.events().lines() = 0;
 	}
 	const int32_t turn = ReplayTurn(c, self.turn().get()).turn();
-	const Date date = make_date(c, depth, c.esp - 0x7c);
+	const Date date = make_date(c, depth, Frame(c).local<Date>(0x7c));
 	direct_at<date::set_turn>(c, depth, date, turn);
-	call_at(c, depth, civ3_date_format, {globals::temp_str, date.addr});
-	method_at(c, depth, civ3_dataio_destruct, date.addr);
+	direct_at<game::date_format>(c, depth, temp_str(c).addr, date);
+	direct_at<engine::dataio_destruct>(c, depth, date.io());
 }
 
 void replay_screen_show_entry(rc::Cpu& c, B self, ReplayEntry entry, int32_t turn, uint8_t remove) {
@@ -250,50 +245,51 @@ void replay_screen_show_entry(rc::Cpu& c, B self, ReplayEntry entry, int32_t tur
 	// places whose addresses go to map_minimap_place; the progress bar's
 	// rest after them.
 	constexpr uint32_t depth = 0x28;
-	const uint32_t px = c.esp - 0x18, py = c.esp - 0x14;
-	const UiRect rest(c, c.esp - 0x10);
-	int32_t left = (Field<int32_t>(c.mem, globals::screen_width) - 0x400) / 2;
-	const int32_t top = (Field<int32_t>(c.mem, globals::screen_height) - 0x300) / 2;
-	if (!method_at(c, depth, civ3_window_shown, self.addr)) return;
+	const Frame frame(c);
+	Local<int32_t> px = frame.local<int32_t>(0x18), py = frame.local<int32_t>(0x14);
+	const UiRect rest = civ3::Frame(c).local<UiRect>(0x10);
+	int32_t left = (civ3::the_scenario(c).screen_width() - 0x400) / 2;
+	const int32_t top = (civ3::the_scenario(c).screen_height() - 0x300) / 2;
+	if (!direct_at<engine::window_shown>(c, depth, self.form().window())) return;
 	const uint8_t kind = entry.kind();
 	if (kind == Replay::scenario_placed) {
-		virtual_at(c, depth, self.addr, Window::refresh_slot);
+		::civ3::Window(c, self.addr).refresh_at(c, depth);
 	} else if (kind != Replay::territory && kind != Replay::city_founded_0) {
 		direct_at<replay_screen_list_entry>(c, depth, self, entry, turn, remove);
 		if (self.locate().base().selected()) {
 			// The REPLAY_WIN popup over a side of the screen, a line from it to
 			// the entry's tile on the view, for a second.
 			const Popup popup(c, self.popup_form());
-			virtual_at(c, depth, popup.addr, Popup::text_slot, {globals::script_path, globals::str_replay_win, 0xffffffff, 0, 0, 0});
+			popup.set_script_text_at(c, depth, script_path(c).addr, ::source_literals::str_replay_win.ptr(), -1, 0, 0, 0);
 			popup.flags() |= popup_flags;
 			const MapView view = self.view();
 			direct_at<map::minimap_place>(c, depth, int32_t{uint16_t(entry.x())}, int32_t{uint16_t(entry.y())},
-			                              gaddr<int32_t>(px), gaddr<int32_t>(py), view.width().get(), view.height().get());
+			                              px.ptr(), py.ptr(), view.width().get(), view.height().get());
 			// The view's picture is centred in its box across or down, as the
 			// map's shape leaves it (map_view_lay_out's aspect).
 			int32_t dx = 0, dy = 0;
 			const int32_t aspect = view.aspect();
 			if (aspect > 1) dy = (view.box_height() - view.height()) / 2;
 			else if (aspect < 1) dx = (view.box_width() - view.width()) / 2;
-			const int32_t x = Field<int32_t>(c.mem, px) + dx;
-			const int32_t y = Field<int32_t>(c.mem, py) + dy;
-			Field<int32_t>(c.mem, px) = x;
-			Field<int32_t>(c.mem, py) = y;
-			const uint32_t end_x = u32(x + 0x127), end_y = u32(y + 0x8f);
+			const int32_t x = px + dx;
+			const int32_t y = py + dy;
+			px = x;
+			py = y;
+			const int32_t end_x = x + 0x127, end_y = y + 0x8f;
 			if (x > 0xaf) {
-				method_at(c, depth, civ3_opengl_draw_line, globals::opengl_renderer, {0x2df, 0x50, end_x, end_y});
+				direct_at<engine::opengl_draw_line>(c, depth, the_line_renderer(c), 0x2df, 0x50, end_x, end_y);
 				left += 0x299;
 			} else {
-				method_at(c, depth, civ3_opengl_draw_line, globals::opengl_renderer, {0x50, 0x50, end_x, end_y});
+				direct_at<engine::opengl_draw_line>(c, depth, the_line_renderer(c), 0x50, 0x50, end_x, end_y);
 				left += 10;
 			}
-			method_at(c, depth, civ3_popup_set_position, popup.addr, {u32(left), u32(top + 0x1e)});
+			direct_at<popup_set_position>(c, depth, popup, left, top + 0x1e);
 			direct_at<popup_show>(c, depth, popup, 0, 0);
 			self.popup_at() = platform_at<platform::timer::milliseconds>(c, depth);
 			self.popup_open() = 1;
-			virtual_at(c, depth, popup.addr, Window::open_slot, {0});
-			call_at(c, depth, civ3_tooltip_hide);
-			virtual_at(c, depth, self.addr, Window::present_slot);
+			::civ3::Window(c, popup.addr).open_at(c, depth, 0);
+			direct_at<engine::tooltip_hide>(c, depth);
+			::civ3::Window(c, self.addr).present_at(c, depth);
 		}
 		if (!self.popup_open()) {
 			draw_map(c, depth, self);
@@ -301,7 +297,7 @@ void replay_screen_show_entry(rc::Cpu& c, B self, ReplayEntry entry, int32_t tur
 		}
 	}
 	while (self.popup_open()) {
-		call_at(c, depth, civ3_pump_messages_idle);
+		direct_at<engine::pump_messages_idle>(c, depth);
 		direct_at<replay_screen_popup_tick>(c, depth, self);
 	}
 }
@@ -310,12 +306,12 @@ void replay_screen_list_entry(rc::Cpu& c, B self, ReplayEntry entry, int32_t tur
 	// The date, a local at the original's place below its exception
 	// registration, whose address goes to its methods.
 	constexpr uint32_t depth = 0x8c;
-	const Date date = make_date(c, depth, c.esp - 0x7c);
-	rc::wr8(c.mem, globals::temp_str, 0);
-	call_at(c, depth, civ3_tooltip_hide);
+	const Date date = make_date(c, depth, Frame(c).local<Date>(0x7c));
+	civ3::temp_str(c).bytes()[0] = 0;
+	direct_at<engine::tooltip_hide>(c, depth);
 	const ListBox events = self.events();
 	const auto param = [&](uint32_t slot, uint32_t text) {
-		call_at(c, depth, civ3_text_param_string, {slot, text, 0xffffffff, 0xffffffff});
+		direct_at<engine::text_param_string>(c, depth, slot, text, -1, -1);
 	};
 	const auto who = [&](bool formal) {
 		const Player p = player(c, entry.player());
@@ -323,11 +319,11 @@ void replay_screen_list_entry(rc::Cpu& c, B self, ReplayEntry entry, int32_t tur
 	};
 	// The text of `offset` with the parameters set, into the text buffer.
 	const auto text = [&](uint32_t offset) {
-		call_at(c, depth, civ3_process_text_snippet, {label(c, depth, offset), globals::temp_str});
+		direct_at<engine::process_text_snippet>(c, depth, label(c, depth, offset), temp_str(c).addr);
 	};
 	const auto dated = [&] {
 		direct_at<date::set_turn>(c, depth, date, turn);
-		call_at(c, depth, civ3_date_format, {globals::temp_str, date.addr});
+		direct_at<game::date_format>(c, depth, temp_str(c).addr, date);
 	};
 	bool listed = true;
 	switch (uint8_t{entry.kind()}) {
@@ -339,7 +335,7 @@ void replay_screen_list_entry(rc::Cpu& c, B self, ReplayEntry entry, int32_t tur
 		// A city's, or a wonder's: its name and the date.
 		dated();
 		param(0, entry.text());
-		param(1, globals::temp_str);
+		param(1, civ3::temp_str(c).addr);
 		const uint8_t kind = entry.kind();
 		text(kind == Replay::city_founded ? labels::replay_founded
 		     : kind == Replay::city_taken ? labels::replay_captured
@@ -352,7 +348,7 @@ void replay_screen_list_entry(rc::Cpu& c, B self, ReplayEntry entry, int32_t tur
 		dated();
 		param(0, entry.text());
 		param(1, who(false));
-		param(2, globals::temp_str);
+		param(2, civ3::temp_str(c).addr);
 		text(labels::replay_king_killed);
 		break;
 	case Replay::princess_captured:
@@ -360,7 +356,7 @@ void replay_screen_list_entry(rc::Cpu& c, B self, ReplayEntry entry, int32_t tur
 		// A princess captured, or picked up: the civilization's noun and the date.
 		dated();
 		param(0, who(false));
-		param(1, globals::temp_str);
+		param(1, civ3::temp_str(c).addr);
 		text(entry.kind() == Replay::princess_captured ? labels::replay_princess_captured : labels::replay_princess_picked_up);
 		break;
 	case Replay::princess_rescued:
@@ -371,7 +367,7 @@ void replay_screen_list_entry(rc::Cpu& c, B self, ReplayEntry entry, int32_t tur
 		// age: the civilization's formal name and the date.
 		dated();
 		param(0, who(true));
-		param(1, globals::temp_str);
+		param(1, civ3::temp_str(c).addr);
 		const uint8_t kind = entry.kind();
 		text(kind == Replay::princess_rescued ? labels::replay_princess_rescued
 		     : kind == Replay::location_taken ? labels::replay_location_secured
@@ -385,7 +381,7 @@ void replay_screen_list_entry(rc::Cpu& c, B self, ReplayEntry entry, int32_t tur
 		dated();
 		param(0, who(true));
 		param(1, entry.text());
-		param(2, globals::temp_str);
+		param(2, civ3::temp_str(c).addr);
 		text(labels::replay_great_leader);
 		break;
 	default:
@@ -398,7 +394,7 @@ void replay_screen_list_entry(rc::Cpu& c, B self, ReplayEntry entry, int32_t tur
 		if (!remove) {
 			const int32_t row = self.rows();
 			self.rows() = row + 1;
-			direct_at<list_box_add>(c, depth, events, gaddr<const char>(globals::temp_str), row, 0u);
+			direct_at<list_box_add>(c, depth, events, gaddr<const char>(civ3::temp_str(c).addr), row, 0u);
 		} else {
 			// The last row taken off: the rows' cursor put on it and its node
 			// taken out. The original inlines both, but calls the removal for
@@ -414,10 +410,10 @@ void replay_screen_list_entry(rc::Cpu& c, B self, ReplayEntry entry, int32_t tur
 		direct_at<list_box_refresh>(c, depth, events);
 	}
 	direct_at<list_box_select_row>(c, depth, events, self.rows() - 2, 1);
-	method_at(c, depth, civ3_window_scroll_v_to, events.window().addr, {u32(self.rows() - 2)});
-	virtual_at(c, depth, events.window().addr, Window::refresh_slot);
-	param(0, globals::temp_str);
-	method_at(c, depth, civ3_dataio_destruct, date.addr);
+	direct_at<engine::window_scroll_v_to>(c, depth, events.window().window(), self.rows() - 2);
+	::civ3::Window(c, events.window().addr).refresh_at(c, depth);
+	param(0, civ3::temp_str(c).addr);
+	direct_at<engine::dataio_destruct>(c, depth, date.io());
 }
 
 } // namespace civ3::ui

@@ -1,23 +1,30 @@
 // Owned windows keep their drawing order in an array grown ten at a time.
 #include "civ3/ui/controls.h"
+#include "civ3/guest/bytes.h"
 #include "civ3/crt/runtime.h"
 
-CIV3_HAND_WRITTEN(window_grow_children);
-CIV3_HAND_WRITTEN(window_shrink_children);
+namespace civ3::engine {
+void window_grow_children(rc::Cpu& c, Window window);
+void window_shrink_children(rc::Cpu& c, Window window);
+}
+CIV3_NATIVE(thiscall, civ3::engine::window_grow_children, window_grow_children);
+CIV3_NATIVE(thiscall, civ3::engine::window_shrink_children, window_shrink_children);
 
+namespace civ3::engine {
 namespace {
 
-void resize(rc::Cpu& c, civ3::Window window, int32_t capacity) {
+void resize(rc::Cpu& c, Window window, int32_t capacity) {
 	const uint32_t previous = window.descendants().get();
 	window.descendant_capacity() = capacity;
-	uint32_t replacement = 0;
+	gaddr<void> replacement(0);
 	if (capacity) {
-		replacement = civ3::direct<civ3::crt::malloc>(c, static_cast<uint32_t>(capacity) * 4).addr;
+		replacement = direct<crt::malloc>(c, static_cast<uint32_t>(capacity) * sizeof(uint32_t));
+		const Bytes children(c, replacement);
 		for (int32_t i = 0; i < window.descendant_count(); ++i)
-			rc::wr32(c.mem, replacement + static_cast<uint32_t>(i) * 4, window.descendants()[i]);
+			children.at<uint32_t>(static_cast<uint32_t>(i) * sizeof(uint32_t)) = window.descendants()[i].get();
 	}
 	if (previous) civ3::direct<civ3::crt::free>(c, previous);
-	window.descendants().set(replacement);
+	window.descendants().set(replacement.addr);
 }
 
 int32_t find(civ3::Window window, uint32_t address) {
@@ -28,53 +35,50 @@ int32_t find(civ3::Window window, uint32_t address) {
 
 } // namespace
 
-CIV3_THISCALL(window_grow_children, 0) {
-	const civ3::Window window(c, c.ecx);
+void window_grow_children(rc::Cpu& c, Window window) {
 	resize(c, window, window.descendant_capacity() + 10);
-	return 0;
 }
 
-CIV3_THISCALL(window_shrink_children, 0) {
-	const civ3::Window window(c, c.ecx);
+void window_shrink_children(rc::Cpu& c, Window window) {
 	const int32_t capacity = window.descendant_capacity();
 	if (capacity == 0 || capacity >= 10) resize(c, window, capacity - 10);
-	return 0;
 }
 
-CIV3_THISCALL(window_add_child, 1) {
-	const civ3::Window window(c, c.ecx);
-	const uint32_t child = A(0);
-	if (!child) return 0;
+void window_add_child(rc::Cpu& c, Window window, Window child) {
+	if (!child) return;
 	if (window.descendant_capacity() < window.descendant_count() + 1)
-		civ3::call_method(c, civ3_window_grow_children, window.addr);
+		direct<window_grow_children>(c, window);
 	int32_t index = window.descendant_count();
-	if (!(civ3::Window(c, child).flags() & 0x2000000)) {
+	if (!(child.flags() & 0x2000000)) {
 		while (index > 0) {
 			window.descendants()[index] = window.descendants()[index - 1];
 			--index;
 		}
 	}
-	window.descendants()[index] = child;
+	window.descendants()[index] = child.addr;
 	window.descendant_count() += 1;
-	return 0;
 }
 
-CIV3_THISCALL(window_remove_child, 1) {
-	const civ3::Window window(c, c.ecx);
-	const uint32_t child = A(0);
-	if (!child) return 0;
-	const int32_t index = find(window, child);
+void window_remove_child(rc::Cpu& c, Window window, Window child) {
+	if (!child) return;
+	const int32_t index = find(window, child.addr);
 	if (index < window.descendant_count()) {
 		window.descendant_count() -= 1;
-		civ3::call_virtual(c, child, civ3::Window::close_slot);
+		child.close(c);
 		for (int32_t i = index; i < window.descendant_count(); ++i)
 			window.descendants()[i] = window.descendants()[i + 1];
 		// The slot past the count keeps the last child, which may have been
 		// on the stack. Every reader of the array stops at the count, and an
 		// add writes the slot before the count reaches it.
-		civ3::frame_pointer_left(c, window.descendants().get() + 4 * static_cast<uint32_t>(window.descendant_count()));
+		civ3::frame_pointer_left(c, window.descendants()[window.descendant_count()].addr);
 	}
 	if (window.descendant_count() <= window.descendant_capacity() - 10)
-		civ3::call_method(c, civ3_window_shrink_children, window.addr);
-	return 0;
+		direct<window_shrink_children>(c, window);
 }
+
+} // namespace civ3::engine
+
+CIV3_ADAPTER(window_grow_children, civ3::engine::window_grow_children);
+CIV3_ADAPTER(window_shrink_children, civ3::engine::window_shrink_children);
+CIV3_ADAPTER(window_add_child, civ3::engine::window_add_child);
+CIV3_ADAPTER(window_remove_child, civ3::engine::window_remove_child);

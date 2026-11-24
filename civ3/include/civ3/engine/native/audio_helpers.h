@@ -11,8 +11,8 @@ uint32_t sound_input_device_shutdown(rc::Cpu& c, civ3::SoundDevice device);
 civ3::SoundPlaylistProxy sound_playlist_proxy_construct(rc::Cpu& c, civ3::SoundPlaylistProxy playlist);
 uint32_t sound_playlist_proxy_destroy(rc::Cpu& c, civ3::SoundPlaylistProxy playlist);
 
-uint32_t sound_fade_parameters(rc::Cpu& c, uint32_t self, uint32_t duration, uint32_t target, uint32_t flags);
-uint32_t sound_amb_open(rc::Cpu& c, civ3::SoundProxy sound, uint32_t filename, uint32_t arg_1);
+uint32_t sound_fade_parameters(rc::Cpu& c, uint32_t self, uint32_t target_volume, uint32_t start_volume, uint32_t duration);
+uint32_t sound_amb_open(rc::Cpu& c, civ3::SoundProxy sound, uint32_t filename, uint32_t flags);
 uint32_t sound_amb_release(rc::Cpu& c, uint32_t self);
 uint32_t sound_stream_set_external_position(rc::Cpu& c, uint32_t self, uint32_t position);
 

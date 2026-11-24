@@ -10,7 +10,7 @@
 namespace civ3 {
 
 struct FileDialogLayout {
-	uint32_t vtable;                   // 0x000
+	vptr vtable;                       // 0x000
 	char file[0x104];                  // 0x004, the file chosen, its whole path, or the one to start at
 	char title[0x104];                 // 0x108, the file's name and extension, or the one to start at
 	uint8_t unknown_20c[0x104];        // 0x20c, cleared by the constructor, read by nothing else

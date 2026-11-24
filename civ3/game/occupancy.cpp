@@ -5,8 +5,10 @@
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
+#include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 
 namespace {
@@ -25,7 +27,7 @@ constexpr int32_t none = -1, barbarians = 0;
 constexpr uint32_t carries_one_more = 4;
 
 UnitType type_of(const Cpu& c, int32_t type) {
-	return civ3::Ptr<UnitType>(c.mem, civ3::globals::scenario_unit_types)[static_cast<uint32_t>(type)];
+	return civ3::the_scenario(c).unit_types()[static_cast<uint32_t>(type)];
 }
 
 // The tile's index, as the original inlines tile_at's: unchecked.
@@ -138,12 +140,12 @@ namespace civ3::map {
 // Both tail-jump to the tile's method.
 int32_t city_owner_at(rc::Cpu& c, int32_t x, int32_t y) {
 	const Map map = the_map(c);
-	return static_cast<int32_t>(tile_there(c, map, x, y).call_virtual(c, Tile::city_owner_slot));
+	return tile_there(c, map, x, y).city_owner(c);
 }
 
 int32_t building_owner_at(rc::Cpu& c, int32_t x, int32_t y) {
 	const Map map = the_map(c);
-	return static_cast<int32_t>(tile_there(c, map, x, y).call_virtual(c, Tile::building_owner_slot));
+	return tile_there(c, map, x, y).building_owner(c);
 }
 
 // The walk's next slot is in x's argument slot.
@@ -151,7 +153,7 @@ int32_t combat_occupier_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, boo
 	int32_t found = none;
 	const Map map = the_map(c);
 	if (!on_map(map, x, y)) return found;
-	const Stack s{c, c.esp + 4};
+	const Stack s{c, Frame(c).arg<int32_t>(0).ptr()};
 	const IdList units = the_unit_list(c);
 	for (int32_t slot = s.first(tile_there(c, map, x, y), 0); slot != -1; slot = s.after()) {
 		const Unit u = find_unit(units, slot);
@@ -173,7 +175,7 @@ int32_t occupier_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_si
 	const IdList units = the_unit_list(c);
 	int32_t next;
 	const Tile t = tile_there(c, map, x, y);
-	for (int32_t slot = step(list, static_cast<int32_t>(t.call_virtual(c, Tile::get_unit_slot)), next); slot != -1;
+	for (int32_t slot = step(list, t.get_unit(c), next); slot != -1;
 	     slot = step(list, next, next)) {
 		const Unit u = find_unit(units, slot);
 		if (!u) continue;
@@ -199,15 +201,15 @@ int32_t holder_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_sigh
 	const auto walk = [&](const auto& visit) {
 		const Tile t = direct<tile_at>(c, x, y);
 		int32_t next;
-		for (int32_t slot = step(list, static_cast<int32_t>(t.call_virtual(c, Tile::get_unit_slot)), next); slot != -1;
+		for (int32_t slot = step(list, t.get_unit(c), next); slot != -1;
 		     slot = step(list, next, next))
 			if (!visit(slot)) return;
 	};
 	int32_t result;
 	if (direct<civ3::tile::has_city>(c, tile_there(c, map, x, y))) {
-		result = static_cast<int32_t>(tile_there(c, map, x, y).call_virtual(c, Tile::city_owner_slot));
-	} else if (static_cast<uint8_t>(tile_there(c, map, x, y).call_virtual(c, Tile::has_building_slot))) {
-		result = static_cast<int32_t>(tile_there(c, map, x, y).call_virtual(c, Tile::building_owner_slot));
+		result = tile_there(c, map, x, y).city_owner(c);
+	} else if (tile_there(c, map, x, y).has_building(c)) {
+		result = tile_there(c, map, x, y).building_owner(c);
 		int32_t found = none;
 		if (direct<in_bounds>(c, map, x, y)) walk([&](int32_t slot) {
 			const Unit u(c, direct<id_list::object>(c, units, slot));
@@ -224,7 +226,7 @@ int32_t holder_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_sigh
 	}
 	if (result == none) {
 		const Tile t = tile_there(c, map, x, y);
-		if (static_cast<uint8_t>(t.call_virtual(c, Tile::has_camp_slot, {player == -1 ? 0u : static_cast<uint32_t>(player)})))
+		if (t.has_camp(c, player == -1 ? 0u : static_cast<uint32_t>(player)))
 			return barbarians;
 	}
 	return result;
@@ -234,7 +236,7 @@ int32_t holder_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_sigh
 int32_t count_units_at(rc::Cpu& c, int32_t x, int32_t y, uint32_t filter, int32_t a, int32_t b, int32_t d) {
 	const Map map = the_map(c);
 	if (!direct<in_bounds>(c, map, x, y)) return 0;
-	const Stack s{c, c.esp + 8};
+	const Stack s{c, Frame(c).arg<int32_t>(1).ptr()};
 	int32_t slot = s.first(tile_there(c, map, x, y), 0);
 	if (slot == -1) return 0;
 	const IdList units = the_unit_list(c);

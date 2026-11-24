@@ -2,6 +2,24 @@
 // message handed to its kind's handler once its step has come, or handled
 // here where the original's switch does it inline.
 
+#include "civ3/net/screen_views.h"
+#include "civ3/engine/native/audio_helpers.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/net/layer_globals.h"
+#include "civ3/net/mp_object.h"
+#include "civ3/net/mp_setup.h"
+#include "civ3/guest/frame.h"
+#include "civ3/guest/override.h"
+#include "civ3/net/poll.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_saves_folder, "\\Saves\\");
+
+} // namespace source_literals
+} // namespace
+
 #include "civ3/net/received.h"
 
 #include "civ3/game/city.h"
@@ -22,12 +40,6 @@
 #include "platform/file.h"
 #include "platform/timer.h"
 
-CIV3_HAND_WRITTEN(mp_step_interval);
-CIV3_HAND_WRITTEN(player_set_relation);
-CIV3_HAND_WRITTEN(player_upgrade_all);
-CIV3_HAND_WRITTEN(unit_opponent);
-CIV3_HAND_WRITTEN(window_shown);
-CIV3_HAND_WRITTEN(engine_noop_argument);
 
 namespace civ3::net {
 
@@ -41,11 +53,12 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 Unit unit_of(rc::Cpu& c, int32_t id) { return find_unit(the_unit_list(c), id); }
 City city_of(rc::Cpu& c, int32_t id) { return find_city(the_city_list(c), id); }
 
-bool shown(rc::Cpu& c, uint32_t window) { return call_method(c, civ3_window_shown, window) != 0; }
+bool shown(rc::Cpu& c, uint32_t window) { return civ3::direct<civ3::engine::window_shown>(c,
+	civ3::Window(c, window)) != 0; }
 
 // The city screen redrawn where it is shown.
 void refresh_city_form(rc::Cpu& c) {
-	if (shown(c, globals::city_form)) direct<ui::window_refresh>(c, Form(c, globals::city_form));
+	if (shown(c, screens::city_form(c).addr)) direct<ui::window_refresh>(c, Form(c, screens::city_form(c).addr));
 }
 
 // The unit moved to (x, y), where it is elsewhere.
@@ -66,21 +79,21 @@ constexpr uint32_t path_at = 0x17c, general_at = 0x1b4, production_at = 0x78, fr
 // original's inlined strcat of the string at 0x00684c64 and its strcat of
 // the name give it.
 void save_path(rc::Cpu& c, uint32_t path, uint32_t name) {
-	rc::wr8(c.mem, path, 0);
+	Bytes(c, path).at<uint8_t>(0) = 0;
 	const std::string folder = platform::file::current_directory(c);
-	if (folder.size() < 0x104) guest_strcpy(c, path, folder.c_str());
-	guest_strcat(c, path, globals::str_saves_folder);
-	guest_strcat(c, path, name);
+	if (folder.size() < 0x104) Bytes(c, path).strcpy(folder.c_str());
+	Bytes(c, path).strcat(Bytes(c, ::source_literals::str_saves_folder.ptr().addr));
+	Bytes(c, path).strcat(Bytes(c, name));
 }
 
 // The end of a meeting (0x22, end_audience): the diplomacy screen left
 // where it is open, and the marks of a deal's acceptance set.
 void end_audience(rc::Cpu& c, MpObject self) {
-	if (Field<uint8_t>(c.mem, globals::diplomacy_form_is_open))
-		direct<ui::diplomacy_form_leave>(c, DiplomacyForm(c, globals::diplomacy_form), uint8_t{0});
+	if (net_globals::diplomacy_form_is_open(c))
+		direct<ui::diplomacy_form_leave>(c, screens::diplomacy_form(c), uint8_t{0});
 	self.in_audience() = 0;
-	Field<uint32_t>(c.mem, globals::mp_we_have_not_accepted) = 1;
-	Field<uint32_t>(c.mem, globals::mp_they_have_not_accepted) = 1;
+	the_mp_object(c).we_have_not_accepted() = 1;
+	the_mp_object(c).they_have_not_accepted() = 1;
 }
 
 } // namespace
@@ -93,10 +106,10 @@ void handle_message(rc::Cpu& c, MpObject self, MessageHead m) {
 	case MessageKind::battle: hand<receive_battle, BattleMessage>(c, self, m); return;
 	case MessageKind::unit_moved: {
 		const Unit u = unit_of(c, UnitMovedMessage(c, m.addr).unit());
-		if (!u || call_method(c, civ3_unit_opponent, u.addr + offsetof(UnitLayout, unknown_22c)) != 0) return;
+		if (!u || civ3::direct<civ3::units::opponent>(c, u.battle()).addr != 0) return;
 		direct<units::start_turn>(c, u);
-		u.take_turn_now(c);
-		if (u.damage() > 0 && Field<int32_t>(c.mem, globals::mp_game_type) == 2 && !u.group_move())
+		u.take_turn(c);
+		if (u.damage() > 0 && mp_setup::the_mp_setup(c).game_type() == 2 && !u.group_move())
 			direct<send_unit_moved>(c, self, u, 0);
 		return;
 	}
@@ -109,7 +122,7 @@ void handle_message(rc::Cpu& c, MpObject self, MessageHead m) {
 		const City city = city_of(c, w.city());
 		if (!city) return;
 		direct<ui::city_toggle_tile>(c, city, w.tile().get());
-		if (city.owner() != Field<int32_t>(c.mem, globals::screen_player)) return;
+		if (city.owner() != civ3::the_main_screen(c).screen_player()) return;
 		refresh_city_form(c);
 		return;
 	}
@@ -123,10 +136,10 @@ void handle_message(rc::Cpu& c, MpObject self, MessageHead m) {
 		if (!city) return;
 		// lstrcpynA's: at most 0x17 bytes, a byte at a time, and a NUL.
 		uint32_t i = 0;
-		for (; i + 1 < city_name_copied && rc::rd8(c.mem, n.name().addr + i); ++i)
-			rc::wr8(c.mem, city.name().addr + i, rc::rd8(c.mem, n.name().addr + i));
-		rc::wr8(c.mem, city.name().addr + i, 0);
-		direct<ui::window_refresh>(c, Form(c, globals::main_screen));
+		for (; i + 1 < city_name_copied && n.name().bytes()[i].get(); ++i)
+			city.name().bytes()[i] = n.name().bytes()[i].get();
+		city.name().bytes()[i] = 0;
+		direct<ui::window_refresh>(c, Form(c, civ3::the_main_screen(c).addr));
 		return;
 	}
 	case MessageKind::unit_set_state: hand<receive_unit_set_state, UnitSetStateMessage>(c, self, m); return;
@@ -148,7 +161,7 @@ void handle_message(rc::Cpu& c, MpObject self, MessageHead m) {
 	case MessageKind::unit_order: hand<receive_unit_order, BombardTileMessage>(c, self, m); return;
 	case MessageKind::save_game: {
 		const SaveGameMessage s(c, m.addr);
-		const uint32_t path = c.esp - path_at;
+		const uint32_t path = Frame(c).local<uint8_t>(path_at).addr;
 		save_path(c, path, s.name().addr);
 		direct_at<save::save_game>(c, d, gaddr<const char>(path), true, gaddr<const uint8_t>(s.guid().addr));
 		return;
@@ -169,13 +182,14 @@ void handle_message(rc::Cpu& c, MpObject self, MessageHead m) {
 		const City city = city_of(c, CityMessage(c, m.addr).city());
 		if (!city) return;
 		direct<cities::do_upkeep>(c, city);
-		direct<ui::window_refresh>(c, Form(c, globals::main_screen));
+		direct<ui::window_refresh>(c, Form(c, civ3::the_main_screen(c).addr));
 		direct<send_city>(c, self, city.id().get(), 0);
 		return;
 	}
 	case MessageKind::upgrade_all: {
 		const UpgradeAllMessage u(c, m.addr);
-		call_method(c, civ3_player_upgrade_all, player(c, u32(u.player())).addr, {u32(u.unit_type())});
+		civ3::direct<civ3::net::player_upgrade_all>(c, civ3::Player(c, player(c, u32(u.player())).addr),
+			u.unit_type());
 		return;
 	}
 	case MessageKind::mobilization: {
@@ -197,18 +211,19 @@ void handle_message(rc::Cpu& c, MpObject self, MessageHead m) {
 	case MessageKind::governor: {
 		const GovernorMessage g(c, m.addr);
 		// Its two arrays copied into the frame, as governor_apply takes them.
-		const uint32_t general = c.esp - general_at, production = c.esp - production_at;
-		for (uint32_t k = 0; k < 30; ++k) rc::wr32(c.mem, production + 4 * k, u32(g.production()[k].get()));
-		for (uint32_t k = 0; k < 14; ++k) rc::wr32(c.mem, general + 4 * k, u32(g.general()[k].get()));
-		direct_at<ui::governor_apply>(c, d, Governor(c, globals::governor), g.city().get(), g.player().get(),
-		                              gaddr<int32_t>(general), gaddr<int32_t>(production));
+		const Array<Field<int32_t>, 14> general = Frame(c).local<int32_t[14]>(general_at);
+		const Array<Field<int32_t>, 30> production = Frame(c).local<int32_t[30]>(production_at);
+		for (uint32_t k = 0; k < 30; ++k) production[k] = g.production()[k].get();
+		for (uint32_t k = 0; k < 14; ++k) general[k] = g.general()[k].get();
+		direct_at<ui::governor_apply>(c, d, screens::governor(c), g.city().get(), g.player().get(),
+		                              gaddr<int32_t>(general.addr), gaddr<int32_t>(production.addr));
 		return;
 	}
 	case MessageKind::air_action: hand<receive_air_action, AirActionMessage>(c, self, m); return;
 	case MessageKind::relation: {
 		const RelationMessage r(c, m.addr);
-		call_method(c, civ3_player_set_relation, player(c, u32(r.from())).addr,
-		            {u32(r.to()), u32(r.which()), u32(r.value())});
+		civ3::direct<civ3::players::set_relation>(c, civ3::Player(c, player(c, u32(r.from())).addr), u32(r.to()),
+			u32(r.which()), r.value());
 		return;
 	}
 	case MessageKind::end_deals: hand<receive_end_deals, EndDealsMessage>(c, self, m); return;
@@ -228,7 +243,7 @@ void handle_message(rc::Cpu& c, MpObject self, MessageHead m) {
 		const MainScreen screen = the_main_screen(c);
 		direct<ui::main_screen_set_debug_unit>(c, screen, u.player().get(), u.type().get(), u.experience().get());
 		direct<ui::main_screen_create_unit>(c, screen, u.x().get(), u.y().get());
-		Field<uint8_t>(c.mem, globals::keep_cursor) = 1;
+		net_globals::keep_cursor(c) = 1;
 		return;
 	}
 	case MessageKind::unit_action: {
@@ -241,16 +256,17 @@ void handle_message(rc::Cpu& c, MpObject self, MessageHead m) {
 		return;
 	}
 	case MessageKind::step_delay: {
-		const int32_t type = Field<int32_t>(c.mem, globals::mp_game_type);
+		const int32_t type = mp_setup::the_mp_setup(c).game_type();
 		const int32_t who = StepDelayMessage(c, m.addr).player();
 		if (type == 1) {
 			const int32_t step = self.step();
-			Field<int32_t>(c.mem, globals::mp_turn_player) = who;
+			the_mp_object(c).turn_player() = who;
 			self.progress_from() = step;
-			const int32_t interval = static_cast<int32_t>(call_method(c, civ3_mp_step_interval, self.addr, {0}));
+			const int32_t interval = civ3::direct<civ3::net::step_interval>(c,
+				civ3::MpObject(c, self.addr), 0);
 			self.progress_to() = static_cast<int32_t>(u32(step) + u32(interval) * 2);
 		} else if (type == 0) {
-			Field<uint8_t>(c.mem, globals::mp_turn_done + u32(who)) = 1;
+			the_mp_object(c).turn_done()[u32(who)] = 1;
 		}
 		return;
 	}
@@ -280,8 +296,8 @@ void handle_message(rc::Cpu& c, MpObject self, MessageHead m) {
 		const UnitNameMessage n(c, m.addr);
 		const Unit u = unit_of(c, n.unit());
 		if (!u) return;
-		guest_strcpy(c, u.name().addr, n.name().addr);
-		direct<ui::window_refresh>(c, Form(c, globals::main_screen));
+		Bytes(c, u.name().addr).strcpy(Bytes(c, n.name().addr));
+		direct<ui::window_refresh>(c, Form(c, civ3::the_main_screen(c).addr));
 		return;
 	}
 	case MessageKind::city_rally: {
@@ -337,7 +353,7 @@ void handle_message(rc::Cpu& c, MpObject self, MessageHead m) {
 	case MessageKind::request_end: direct<receive_request_end>(c, self, m); return;
 	case MessageKind::capture_city: hand<receive_capture_city, CaptureCityMessage>(c, self, m); return;
 	case MessageKind::contacts: hand<receive_contacts, ContactsMessage>(c, self, m); return;
-	case MessageKind::teleport: call(c, civ3_engine_noop_argument, {m.addr}); return;
+	case MessageKind::teleport: civ3::direct<civ3::engine::engine_noop_argument>(c, m.addr); return;
 	case MessageKind::landmass_rally: hand<receive_landmass_rally, LandmassRallyMessage>(c, self, m); return;
 	case MessageKind::alliance_peace: hand<receive_alliance_peace, AlliancePeaceMessage>(c, self, m); return;
 	case MessageKind::rebase: hand<receive_rebase, RebaseMessage>(c, self, m); return;

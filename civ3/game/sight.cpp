@@ -4,18 +4,19 @@
 // as tile_at's index without a check; the redraws are the main screen's
 // methods. A player's bit is its id modulo 32, as `shl` takes the count.
 
+#include "civ3/ui/animator.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/game/sight.h"
+#include "civ3/game/native/audio_policy.h"
+#include "civ3/ui/controls.h"
+#include "civ3/ui/main_screen.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(main_screen_redraw_tile);
-CIV3_HAND_WRITTEN(main_screen_extend_dirty);
-CIV3_HAND_WRITTEN(advisor_close);
-CIV3_HAND_WRITTEN(unit_update_sight);
-CIV3_HAND_WRITTEN(window_refresh);
 
 namespace {
 
@@ -38,7 +39,7 @@ int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)
 
 uint32_t bit(const Player& p) { return 1u << (u32(p.id()) & 31); }
 bool on_screen(const Cpu& c, const Player& p) {
-	return p.id() == Field<int32_t>(c.mem, civ3::globals::screen_player);
+	return p.id() == civ3::the_main_screen(c).screen_player();
 }
 
 Tile tile_there(Cpu& c, int32_t x, int32_t y) {
@@ -48,13 +49,13 @@ Tile tile_there(Cpu& c, int32_t x, int32_t y) {
 }
 
 void redraw(Cpu& c, int32_t x, int32_t y) {
-	civ3::call_method(c, civ3_main_screen_redraw_tile, civ3::globals::main_screen, {u32(x), u32(y)});
+	civ3::direct<civ3::ui::main_screen_redraw_tile>(c, civ3::the_main_screen(c), x, y);
 }
 
 // What the player was last shown of the tile's overlays: as they are now.
 void remember(Cpu& c, const Player& p, int32_t x, int32_t y) {
 	const Tile t = tile_there(c, x, y);
-	t.seen_overlays()[u32(p.id()) & 0xFF] = static_cast<uint8_t>(t.overlays_seen_by(c, 0));
+	t.seen_overlays()[u32(p.id()) & 0xFF] = static_cast<uint8_t>(t.get_overlays(c, 0));
 }
 
 // The setters set the player's bit of one word and reveal the tile, the
@@ -82,7 +83,7 @@ int32_t wrapped(int32_t v, bool wraps, int32_t size) {
 }
 
 bool owns_building(Cpu& c, const Player& p, const Tile& t) {
-	return static_cast<int32_t>(t.call_virtual(c, Tile::building_owner_slot)) == p.id();
+	return static_cast<int32_t>(t.building_owner(c)) == p.id();
 }
 
 } // namespace
@@ -95,21 +96,20 @@ void reveal_tile(Cpu& c, Player p, int32_t x, int32_t y) {
 	if (on_screen(c, p)) {
 		const auto marks = [&] {
 			if (direct<tile::has_city>(c, tile_there(c, x, y))) return true;
-			for (const Tile::Slot has : {Tile::has_goody_hut_slot, Tile::has_camp_slot, Tile::has_road_slot, Tile::has_railroad_slot})
-				if (tile_there(c, x, y).overlay(c, has, 0)) return true;
-			return false;
+			return tile_there(c, x, y).has_goody_hut(c, 0) || tile_there(c, x, y).has_camp(c, 0) ||
+			       tile_there(c, x, y).has_road(c, 0) || tile_there(c, x, y).has_railroad(c, 0);
 		};
-		if (marks()) Field<uint8_t>(c.mem, globals::map_redraw) = 1;
+		if (marks()) the_animator(c).map_redraw() = 1;
 		redraw(c, x, y);
-		call_method(c, civ3_main_screen_extend_dirty, globals::main_screen, {u32(x), u32(y)});
+		civ3::direct<civ3::ui::main_screen_extend_dirty>(c, civ3::the_main_screen(c), x, y);
 	}
 	if (!(tile_there(c, x, y).explored() & bit(p))) {
 		tile_there(c, x, y).explored() |= bit(p);
 		++p.tiles_discovered();
 		if (on_screen(c, p)) {
-			Field<uint32_t>(c.mem, globals::map_view_flags) |= 1;
+			the_main_screen(c).map_view_flags() |= 1;
 			for (const int32_t n : closing_counts)
-				if (p.tiles_discovered() == n) call(c, civ3_advisor_close);
+				if (p.tiles_discovered() == n) civ3::direct<civ3::game::advisor_close>(c);
 		}
 	}
 	remember(c, p, x, y);
@@ -131,25 +131,25 @@ void clear_radar_cover(Cpu& c, Player p, int32_t x, int32_t y) { tile_there(c, x
 // original asks the terrain again for an outpost off mountains.
 bool building_sees_tile(Cpu& c, Player p, int32_t x, int32_t y, bool radar_only) {
 	constexpr uint32_t depth = 8;
-	const gaddr<int32_t> dx(c.esp - 8), dy(c.esp - 4);
+	const gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(8).ptr(), dy = civ3::Frame(c).local<int32_t>(4).ptr();
 	for (int32_t n = 0; n < searched; ++n) {
 		direct_at<map::neighbor_offset>(c, depth, n, dx, dy);
 		const Map map = the_map(c);
 		const uint32_t wraps = map.wrap_flags();
-		const int32_t nx = wrapped(plus(Field<int32_t>(c.mem, dx.addr), x), wraps & Map::wraps_x, map.width());
-		const int32_t ny = wrapped(plus(Field<int32_t>(c.mem, dy.addr), y), wraps & Map::wraps_y, map.height());
+		const int32_t nx = wrapped(plus(civ3::deref(c, dx), x), wraps & Map::wraps_x, map.width());
+		const int32_t ny = wrapped(plus(civ3::deref(c, dy), y), wraps & Map::wraps_y, map.height());
 		if (nx < 0 || nx >= map.width() || ny < 0 || ny >= map.height()) continue;
 		const Tile t = tile_there(c, nx, ny);
-		if (n < within_2 && t.overlay(c, Tile::has_radar_slot, 0) && owns_building(c, p, t)) return true;
+		if (n < within_2 && t.has_radar(c, 0) && owns_building(c, p, t)) return true;
 		if (radar_only) continue;
-		if (n < within_1 && (direct<tile::has_colony>(c, t) || t.overlay(c, Tile::has_airfield_slot, 0)) &&
+		if (n < within_1 && (direct<tile::has_colony>(c, t) || t.has_airfield(c, 0)) &&
 		    owns_building(c, p, t))
 			return true;
-		if (t.overlay(c, Tile::has_outpost, 0) && owns_building(c, p, t)) {
-			if (t.terrain_of(c) == mountains) {
+		if (t.has_outpost(c, 0) && owns_building(c, p, t)) {
+			if (t.terrain_type(c) == mountains) {
 				if (n < within_3) return true;
 			} else {
-				t.terrain_of(c);
+				t.terrain_type(c);
 				if (n < within_2) return true;
 			}
 		}
@@ -158,20 +158,17 @@ bool building_sees_tile(Cpu& c, Player p, int32_t x, int32_t y, bool radar_only)
 }
 
 // The unit list's slots and last are read again after each unit's sight,
-// which can change them. Its callers read the upper half of edx: the
-// slots, then the player's bit for the main screen's player, or what the
-// redraw leaves.
+// which can change them.
 void refresh_unit_sight(Cpu& c, Player p) {
 	const IdList units = the_unit_list(c);
 	for (int32_t i = 0; i <= units.last(); ++i) {
-		c.edx = units.slots().get();
 		const Unit u = find_unit(units, i);
-		if (u && u.owner() == p.id()) call_method(c, civ3_unit_update_sight, u.addr, {0, 0, 0});
-		c.edx = units.slots().get();
+		if (u && u.owner() == p.id()) civ3::direct<civ3::units::update_sight>(c, civ3::Unit(c, u.addr), false,
+			false, false);
 	}
 	if (!on_screen(c, p)) return;
-	c.edx = bit(p);
-	if (the_game(c).player_bits() & bit(p)) call_method(c, civ3_window_refresh, globals::main_gui);
+	if (the_game(c).player_bits() & bit(p)) civ3::direct<civ3::ui::window_refresh>(c,
+		civ3::Form(c, civ3::the_main_gui(c).addr));
 }
 
 } // namespace civ3::players

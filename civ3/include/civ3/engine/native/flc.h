@@ -7,8 +7,8 @@ namespace civ3::engine {
 
 uint32_t flc_delta_fli(rc::Cpu& c, uint32_t unused_self, uint32_t unused_arg_0, uint32_t unused_arg_1, uint32_t unused_arg_2);
 civ3::Flc flc_construct(rc::Cpu& c, civ3::Flc flc);
-uint32_t flc_close(rc::Cpu& c, civ3::Flc flc);
-uint32_t flc_destruct(rc::Cpu& c, civ3::FlcPlayer player);
+void flc_close(rc::Cpu& c, civ3::Flc flc);
+void flc_destruct(rc::Cpu& c, civ3::FlcPlayer player);
 uint32_t flc_next_frame(rc::Cpu& c, civ3::Flc flc, civ3::FlcPlayer player, uint32_t target);
 uint32_t flc_black(rc::Cpu& c, uint32_t unused_self, uint32_t unused_arg_0, uint32_t unused_arg_1, uint32_t target);
 

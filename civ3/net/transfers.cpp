@@ -12,6 +12,25 @@
 // whose bytes the heap keeps after they are freed, hold the address of
 // their streams in their frames, as the originals' do (civ3/game/save.cpp).
 
+#include "civ3/guest/bytes.h"
+#include "civ3/engine/native/text_fields.h"
+#include "civ3/ui/native/picker.h"
+#include "civ3/net/multiplayer.h"
+#include "civ3/engine/files.h"
+#include "civ3/guest/frame.h"
+#include "civ3/game/scenario.h"
+#include "civ3/source_literals.h"
+#include "civ3/net/image_strings.h"
+#include "civ3/guest/override.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_mp_save_tmp, "MPSave.tmp");
+
+} // namespace source_literals
+} // namespace
+
 #include "civ3/crt/runtime.h"
 #include "civ3/net/layer.h"
 #include "civ3/game/game.h"
@@ -23,10 +42,6 @@
 
 #include <cstring>
 
-CIV3_HAND_WRITTEN(_filelength);
-CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_HAND_WRITTEN(is_multiplayer_host);
-CIV3_HAND_WRITTEN(picker_close);
 
 namespace civ3::net {
 
@@ -36,10 +51,15 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The temporary files' names: the pointers to them that the originals read
 // at each use, and the saved game's own.
-gaddr<const char> name_at(const rc::Cpu& c, uint32_t pointer) { return gaddr<const char>(rc::rd32(c.mem, pointer)); }
-gaddr<const char> save_temp(const rc::Cpu& c) { return name_at(c, globals::mp_save_temp_name); }
-gaddr<const char> rules_temp(const rc::Cpu& c) { return name_at(c, globals::mp_rules_temp_name); }
-gaddr<const char> scenario_temp(const rc::Cpu& c) { return name_at(c, globals::mp_scenario_temp_name); }
+CIV3_GLOBAL(save_temp_name, mp_save_temp_name, gaddr<const char>);
+CIV3_GLOBAL(rules_temp_name, mp_rules_temp_name, gaddr<const char>);
+CIV3_GLOBAL(scenario_temp_name, mp_scenario_temp_name, gaddr<const char>);
+CIV3_GLOBAL(biq_out_name, bic_out_tmp_name, gaddr<const char>);
+CIV3_GLOBAL(biq_in_name, bic_in_tmp_name, gaddr<const char>);
+
+gaddr<const char> save_temp(const rc::Cpu& c) { return save_temp_name(c).get(); }
+gaddr<const char> rules_temp(const rc::Cpu& c) { return rules_temp_name(c).get(); }
+gaddr<const char> scenario_temp(const rc::Cpu& c) { return scenario_temp_name(c).get(); }
 
 // The senders' temporary file of the compressor, where each original's frame
 // has it, and the depths each calls decompress and compress from.
@@ -53,24 +73,22 @@ gaddr<CrtFile> compress_to(rc::Cpu& c, TempFile temp, gaddr<const char> path, ga
 	direct_at<crt::remove>(c, temp_at, name);
 	const gaddr<const char> file = direct_at<save::decompress_file>(c, depth, temp, path, name);
 	direct_at<save::compress_file>(c, depth, temp, file, name);
-	return direct_at<crt::fopen>(c, depth, name, gaddr<const char>(globals::str_rb));
-}
-
-uint32_t file_length(rc::Cpu& c, uint32_t depth, gaddr<CrtFile> stream) {
-	return call_at(c, depth, civ3__filelength, {CrtFile(c, stream.addr).file()});
+	return direct_at<crt::fopen>(c, depth, name, gaddr<const char>(::civ3::source_literals::str_rb.ptr().addr));
 }
 
 // lstrcpynA's copy: at most n - 1 bytes of `from`, and a NUL after them.
 void copy_at_most(rc::Cpu& c, uint32_t to, uint32_t from, uint32_t n) {
-	const size_t len = strnlen(ptr(c, from), n - 1);
-	guest_copy(c, to, from, len);
-	rc::wr8(c.mem, to + static_cast<uint32_t>(len), 0);
+	const Bytes source(c, from), destination(c, to);
+	uint32_t length = 0;
+	while (length < n - 1 && source.at<uint8_t>(length)) ++length;
+	destination.copy(source, length);
+	destination.at<uint8_t>(length) = 0;
 }
 
 // `size` bytes of `data` written to the file `name`, which is opened anew;
 // the stream, or null where it cannot be.
 gaddr<CrtFile> write_file(rc::Cpu& c, uint32_t depth, gaddr<const char> name, gaddr<const uint8_t> data, uint32_t size) {
-	const gaddr<CrtFile> stream = direct_at<crt::fopen>(c, depth, name, gaddr<const char>(globals::str_wb));
+	const gaddr<CrtFile> stream = direct_at<crt::fopen>(c, depth, name, gaddr<const char>(::civ3::source_literals::str_wb.ptr().addr));
 	if (stream.addr) {
 		direct_at<crt::fwrite>(c, depth, gaddr<const void>(data.addr), 1u, size, stream);
 		direct_at<crt::fclose>(c, depth, stream);
@@ -80,15 +98,16 @@ gaddr<CrtFile> write_file(rc::Cpu& c, uint32_t depth, gaddr<const char> name, ga
 
 // A label's text, as text_buffer_check_ptr gives it.
 uint32_t label(rc::Cpu& c, uint32_t depth, uint32_t offset) {
-	const uint32_t line = rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + offset);
-	return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer, {line});
+	const uint32_t line = Bytes(civ3::text_labels(c)).at<gaddr<const char>>(offset).get();
+	return civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
+		civ3::StringPool(c, civ3::the_text_buffer(c).addr), line).addr;
 }
 
 // The log's line of a label in the session's black (the originals' ask of
 // jgl's IsRGB565 before it answers 0: every surface is RGB555).
 void log_label(rc::Cpu& c, uint32_t depth, MpSession self, uint32_t offset) {
-	rc::wr8(c.mem, self.text().addr, 0);
-	guest_strcat(c, self.text().addr, label(c, depth, offset));
+	self.text().bytes()[0] = 0;
+	Bytes(c, self.text().addr).strcat(Bytes(c, label(c, depth, offset)));
 	direct_at<session_add_line>(c, depth, self, gaddr<const char>(self.text().addr), MpSession::log_black);
 }
 
@@ -97,22 +116,23 @@ void log_label(rc::Cpu& c, uint32_t depth, MpSession self, uint32_t offset) {
 // caller's frame at `mask_at`.
 int32_t load_scenario(rc::Cpu& c, uint32_t mask_at, gaddr<const char> path, gaddr<const char> folder,
                       std::initializer_list<uint32_t> mask) {
-	const uint32_t at = c.esp - mask_at;
+	const Array<Field<uint32_t>, 5> words = Frame(c).local<uint32_t[5]>(mask_at);
 	uint32_t k = 0;
-	for (const uint32_t w : mask) rc::wr32(c.mem, at + 4 * k++, w);
-	return direct_at<scenario::load>(c, mask_at, the_scenario(c), path, folder, gaddr<const uint32_t>(at), 0u);
+	for (const uint32_t word : mask) words[k++] = word;
+	return direct_at<scenario::load>(c, mask_at, the_scenario(c), path, folder, gaddr<const uint32_t>(words.addr), 0u);
 }
 
-bool hosting(rc::Cpu& c, uint32_t depth) { return static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer_host)) != 0; }
+bool hosting(rc::Cpu& c, uint32_t depth) { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer_host>(c,
+	depth)) != 0; }
 
 } // namespace
 
 void send_save_file(rc::Cpu& c, MpSession self, int32_t to, gaddr<const char> path) {
-	const TempFile temp(c, c.esp - temp_at);
+	const TempFile temp = Frame(c).local<TempFile>(temp_at);
 	direct_at<save::temp_file_construct>(c, temp_at, temp);
 	const gaddr<CrtFile> stream = compress_to(c, temp, path, save_temp(c), save_compress_at);
 	if (stream.addr) {
-		const uint32_t size = file_length(c, temp_at, stream);
+		const uint32_t size = crt::file_length(c, temp_at, stream);
 		// The head made in a block of its own, which then grows to the
 		// message's size: a failed allocation of the head faults the original
 		// (0x004933c1), as no game's heap does.
@@ -131,15 +151,15 @@ void send_save_file(rc::Cpu& c, MpSession self, int32_t to, gaddr<const char> pa
 }
 
 void send_rules_file(rc::Cpu& c, int32_t to) {
-	const TempFile temp(c, c.esp - temp_at);
+	const TempFile temp = Frame(c).local<TempFile>(temp_at);
 	direct_at<save::temp_file_construct>(c, temp_at, temp);
 	// civ3F.bix for a scenario of the Fantasy rules, else conquests.biq.
-	const uint32_t rules = rc::rd8(c.mem, globals::scenario_rules_choice) == 2 ? globals::str_civ3f_bix
-	                                                                           : globals::str_conquests_biq;
+	const uint32_t rules = civ3::the_scenario(c).rules_kind().get() == 2 ? ::civ3::source_literals::str_civ3f_bix.ptr().addr
+	                                                                           : ::civ3::source_literals::str_conquests_biq.ptr().addr;
 	const gaddr<CrtFile> stream =
 		compress_to(c, temp, gaddr<const char>(rules), rules_temp(c), rules_compress_at);
 	if (stream.addr) {
-		const uint32_t size = file_length(c, temp_at, stream);
+		const uint32_t size = crt::file_length(c, temp_at, stream);
 		const RulesFileMessage message(c, direct_at<crt::operator_new>(c, temp_at, size + RulesFileMessage::extra).addr);
 		message.defaults() = direct_at<game::has_setup_kind>(c, temp_at, the_game(c), uint8_t{2}) ? 0 : 1;
 		message.head().size() = size + RulesFileMessage::extra;
@@ -154,16 +174,16 @@ void send_rules_file(rc::Cpu& c, int32_t to) {
 }
 
 void send_scenario_file(rc::Cpu& c, MpSession self, int32_t to) {
-	const TempFile temp(c, c.esp - temp_at);
+	const TempFile temp = Frame(c).local<TempFile>(temp_at);
 	direct_at<save::temp_file_construct>(c, temp_at, temp);
 	const gaddr<CrtFile> stream =
-		compress_to(c, temp, gaddr<const char>(globals::scenario_file), scenario_temp(c), scenario_compress_at);
+		compress_to(c, temp, gaddr<const char>(the_scenario(c).file().addr), scenario_temp(c), scenario_compress_at);
 	if (stream.addr) {
-		const uint32_t size = file_length(c, temp_at, stream);
+		const uint32_t size = crt::file_length(c, temp_at, stream);
 		const ScenarioFileMessage message(
 			c, direct_at<crt::operator_new>(c, temp_at, size + ScenarioFileMessage::extra).addr);
 		message.head().kind() = MessageKind::scenario_file;
-		copy_at_most(c, message.path().addr, globals::scenario_file, 0x104);
+		copy_at_most(c, message.path().addr, the_scenario(c).file().addr, 0x104);
 		message.size() = size;
 		message.head().size() = size + ScenarioFileMessage::extra;
 		direct_at<crt::fread>(c, temp_at, gaddr<void>(message.data().addr), 1u, size, stream);
@@ -204,14 +224,14 @@ void receive_scenario_file(rc::Cpu& c, MpSession self, gaddr<const uint8_t> data
 		if (const gaddr<const char> rules = rules_temp(c); rules.addr)
 			copy_at_most(c, s.rules_file().addr, rules.addr, 0x104);
 		else
-			rc::wr8(c.mem, s.rules_file().addr, 0);
+			s.rules_file().bytes()[0].set(0);
 	}
 	load_scenario(c, mask_at, scenario_temp(c), path, {~0u, ~0u, ~0u, ~0u, ~0u});
 	// "Scenario: <its file>".
-	const uint32_t line = c.esp - line_at;
-	copy_str(c, line, label(c, depth, labels::scenario));
-	guest_strcat(c, line, globals::str_colon_space);
-	guest_strcat(c, line, globals::scenario_file);
+	const uint32_t line = Frame(c).local<uint8_t>(line_at).addr;
+	Bytes(c, line).strcpy(Bytes(c, label(c, depth, labels::scenario)));
+	Bytes(c, line).strcat(Bytes(c, ::civ3::source_literals::str_colon_space.ptr().addr));
+	Bytes(c, line).strcat(Bytes(c, the_scenario(c).file().addr));
 	direct_at<session_add_line>(c, depth, self, gaddr<const char>(line), 0u);
 	self.sends_scenario() = 1;
 	self.from_save() = 0;
@@ -220,20 +240,14 @@ void receive_scenario_file(rc::Cpu& c, MpSession self, gaddr<const uint8_t> data
 void receive_save_file(rc::Cpu& c, MpSession self, gaddr<const uint8_t> data, uint32_t size) {
 	const bool had_no_setup = !direct<game::has_setup_kind>(c, the_game(c), uint8_t{2});
 	const uint32_t preferences = the_game(c).preferences();
-	const gaddr<const char> name(globals::str_mp_save_tmp);
+	const gaddr<const char> name(::source_literals::str_mp_save_tmp.ptr().addr);
 	direct<crt::remove>(c, name);
 	// The original writes through the stream unchecked (0x00493a79), which a
 	// file of the game's folder that cannot be made would fault.
-	const gaddr<CrtFile> stream = direct<crt::fopen>(c, name, gaddr<const char>(globals::str_wb));
+	const gaddr<CrtFile> stream = direct<crt::fopen>(c, name, gaddr<const char>(::civ3::source_literals::str_wb.ptr().addr));
 	direct<crt::fwrite>(c, gaddr<const void>(data.addr), 1u, size, stream);
 	direct<crt::fclose>(c, stream);
-	// The setup screen's pickers closed: eleven of the screen's own, and each
-	// slot's two.
-	for (uint32_t k = 0; k < 11; ++k) call_method(c, civ3_picker_close, self.addr + 0xcd0 + k * MpSession::civ_picker_size);
-	for (uint32_t k = 1; k <= mp_player::machines; ++k) {
-		call_method(c, civ3_picker_close, self.civ_picker(k).addr + mp_player::machines * MpSession::civ_picker_size);
-		call_method(c, civ3_picker_close, self.civ_picker(k).addr);
-	}
+	close_setup_pickers(c, self);
 	direct<save::load_game_dialog>(c, gaddr<char>(name.addr));
 	self.redraw() = 1;
 	const bool has_no_setup = !direct<game::has_setup_kind>(c, the_game(c), uint8_t{2});
@@ -251,7 +265,7 @@ bool scenario_file_is_tournament(rc::Cpu& c) {
 	uint32_t sum = 1;
 	const uint32_t buffer = direct<crt::operator_new>(c, chunk).addr;
 	if (const gaddr<CrtFile> stream =
-	        direct<crt::fopen>(c, gaddr<const char>(globals::str_mp_scenario_tmp), gaddr<const char>(globals::str_rb));
+	        direct<crt::fopen>(c, gaddr<const char>(::civ3::image_strings::str_mp_scenario_tmp.ptr().addr), gaddr<const char>(::civ3::source_literals::str_rb.ptr().addr));
 	    stream.addr) {
 		for (uint32_t n; (n = direct<crt::fread>(c, gaddr<void>(buffer), 1u, chunk, stream)) != 0;) {
 			// Without a buffer the original starts the sum anew at each
@@ -262,7 +276,7 @@ bool scenario_file_is_tournament(rc::Cpu& c) {
 			}
 			uint32_t a = sum & 0xffff, b = sum >> 16;
 			for (uint32_t k = 0; k < n; ++k) {
-				a = (rc::rd8(c.mem, buffer + k) + a) % 0xfff1;
+				a = (Bytes(c, buffer).at<uint8_t>(k).get() + a) % 0xfff1;
 				b = (b + a) % 0xfff1;
 			}
 			sum = b << 16 | a;
@@ -280,21 +294,21 @@ void scenario_write_temp(rc::Cpu& c, Scenario self, gaddr<const char> path) {
 	// left out (its first word clear) where the scenario loaded default rules
 	// of its own kind.
 	constexpr uint32_t mask_at = 0x14;
-	const uint32_t mask = c.esp - mask_at;
+	const Array<Field<uint32_t>, 5> mask = Frame(c).local<uint32_t[5]>(mask_at);
 	const bool own_rules = self.loaded() && self.rules_kind() && self.default_rules_kind() == self.rules_kind();
 	const uint32_t words[] = {own_rules ? 0u : ~0u, 0, ~0u, ~0u, ~0u};
-	for (uint32_t k = 0; k < 5; ++k) rc::wr32(c.mem, mask + 4 * k, words[k]);
-	const gaddr<const char> to = path.addr && rc::rd8(c.mem, path.addr) ? path : name_at(c, globals::bic_out_tmp_name);
-	direct_at<biq::write_file>(c, mask_at, self, to, gaddr<uint32_t>(mask));
+	for (uint32_t k = 0; k < 5; ++k) mask[k] = words[k];
+	const gaddr<const char> to = path.addr && Bytes(c, path).at<uint8_t>(0) ? path : gaddr<const char>(biq_out_name(c).get());
+	direct_at<biq::write_file>(c, mask_at, self, to, gaddr<uint32_t>(mask.addr));
 }
 
 void scenario_load_temp(rc::Cpu& c, Scenario self, gaddr<const char> path) {
 	constexpr uint32_t mask_at = 0x14;
-	const uint32_t mask = c.esp - mask_at;
+	const Array<Field<uint32_t>, 5> mask = Frame(c).local<uint32_t[5]>(mask_at);
 	const uint32_t words[] = {~0u, 0, ~0u, ~0u, ~0u};
-	for (uint32_t k = 0; k < 5; ++k) rc::wr32(c.mem, mask + 4 * k, words[k]);
-	const gaddr<const char> from = path.addr && rc::rd8(c.mem, path.addr) ? path : name_at(c, globals::bic_in_tmp_name);
-	direct_at<scenario::load>(c, mask_at, self, from, gaddr<const char>(0u), gaddr<const uint32_t>(mask), 0u);
+	for (uint32_t k = 0; k < 5; ++k) mask[k] = words[k];
+	const gaddr<const char> from = path.addr && Bytes(c, path).at<uint8_t>(0) ? path : gaddr<const char>(biq_in_name(c).get());
+	direct_at<scenario::load>(c, mask_at, self, from, gaddr<const char>(0u), gaddr<const uint32_t>(mask.addr), 0u);
 }
 
 } // namespace civ3::net

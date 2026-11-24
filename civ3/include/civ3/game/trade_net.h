@@ -15,6 +15,8 @@
 
 namespace civ3 {
 
+struct PathFinder;
+
 // A record of the path search's two arrays of 0x10 bytes: the steps, one per
 // tile by its index, and the frontier, a list of the tiles still to explore
 // by `estimate`, whose first record heads it and whose others are its items
@@ -49,7 +51,7 @@ struct PathStep : View<PathStep, PathStepLayout> {
 };
 
 struct TradeNetLayout {
-	uint32_t vtable;                   // 0x00
+	vptr vtable;                       // 0x00
 	int32_t map_width;                 // 0x04
 	int32_t key_x;                     // 0x08, the last search with flag 1's start, -1 from the set-up
 	int32_t key_y;                     // 0x0c
@@ -135,7 +137,7 @@ int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 // `flags` is set; and the path finder's (0x0066c8f8's slot 0).
 void free_arrays(rc::Cpu& c, TradeNet net);
 TradeNet scalar_deleting_destructor(rc::Cpu& c, TradeNet net, uint32_t flags);
-uint32_t path_finder_scalar_deleting_destructor(rc::Cpu& c, uint32_t finder, uint32_t flags);
+PathFinder path_finder_scalar_deleting_destructor(rc::Cpu& c, PathFinder finder, uint32_t flags);
 // The direction, 1 to 8, back from (x, y) toward its last search's start,
 // of the kept searches' steps or the others', or 0 where it did not reach
 // the tile (0x00581330).

@@ -211,6 +211,19 @@ std::optional<fs::path> to_host(std::string_view guest) {
 	return visible(resolve(*comps));
 }
 
+std::optional<fs::path> to_install(std::string_view guest) {
+	const auto comps = components(absolute(guest));
+	if (!comps) return std::nullopt;
+	std::lock_guard lk(g_lock);
+	fs::path path = g_install;
+	for (const auto& comp : *comps) {
+		const auto& names = listing(path);
+		const auto it = names.find(to_lower(comp));
+		path /= it == names.end() ? platform::cp1252::to_utf8(comp) : it->second;
+	}
+	return path;
+}
+
 std::optional<fs::path> to_host_write(std::string_view guest, bool preserve) {
 	const std::string a = absolute(guest);
 	const auto comps = components(a);

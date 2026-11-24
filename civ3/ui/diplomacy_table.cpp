@@ -1,5 +1,10 @@
 // The diplomacy screen's table (civ3/include/civ3/ui/diplomacy_draw.h).
 
+#include "civ3/net/mp_object.h"
+#include "civ3/engine/native/sprites.h"
+#include "civ3/engine/files.h"
+#include "civ3/source_literals.h"
+#include "civ3/game/player.h"
 #include "civ3/ui/diplomacy_draw.h"
 
 #include <algorithm>
@@ -30,8 +35,8 @@ void draw_centered_label(rc::Cpu& c, uint32_t surface, uint32_t offset, int32_t 
 template <class Who> void draw_head(rc::Cpu& c, uint32_t surface, bool ours, Who who, uint32_t verb) {
 	style_blue(c, surface);
 	set_text(c, who());
-	append(c, temp, globals::str_space);
-	append(c, temp, label(c, verb));
+	append(c, civ3::temp_str(c).addr, ::civ3::source_literals::str_space.ptr().addr);
+	append(c, civ3::temp_str(c).addr, label(c, verb));
 	if (ours)
 		draw_text_right(c, surface, 0x2ce, 0x1ba);
 	else
@@ -61,23 +66,23 @@ void draw_view_tabs(rc::Cpu& c, DiplomacyForm self, bool in_force) {
 void draw_acceptance(rc::Cpu& c, DiplomacyForm self) {
 	const uint32_t surface = surface_of(self);
 	const TripleList theirs = self.their_offers()[u32(self.other())], ours = self.our_offers()[u32(self.other())];
-	const auto not_accepted = [&](uint32_t flag, int32_t by, int32_t of) {
-		if (multiplayer(c) && rc::rd32(c.mem, flag) == 1) return true;
+	const auto not_accepted = [&](Field<int32_t> flag, int32_t by, int32_t of) {
+		if (multiplayer(c) && flag.get() == 1) return true;
 		return the_game(c).is_offline_mp() && !player(c, u32(by)).hotseat_accepted()[u32(of)];
 	};
 	style_black(c, surface);
-	const bool accept = not_accepted(globals::mp_we_have_not_accepted, me(c), self.other());
+	const bool accept = not_accepted(the_mp_object(c).we_have_not_accepted(), me(c), self.other());
 	draw_centered_label(c, surface, accept ? labels::accept : labels::do_not_accept, 0x220, 0x294, 0x55);
 	const bool send = the_game(c).is_offline_mp() && (theirs.count() != 0 || ours.count() != 0);
 	draw_centered_label(c, surface, send ? labels::send : labels::exit_talk, 0x27a, 0x294, 0x55);
-	if (not_accepted(globals::mp_we_have_not_accepted, me(c), self.other())) {
+	if (not_accepted(the_mp_object(c).we_have_not_accepted(), me(c), self.other())) {
 		style_red(c, surface);
 		draw_centered_label(c, surface, labels::we_not_accepted, 0x140, 0x26c, 0xc2);
 	} else {
 		style_blue(c, surface);
 		draw_centered_label(c, surface, labels::we_accepted, 0x140, 0x26c, 0xc2);
 	}
-	if (not_accepted(globals::mp_they_have_not_accepted, self.other(), me(c))) {
+	if (not_accepted(the_mp_object(c).they_have_not_accepted(), self.other(), me(c))) {
 		style_red(c, surface);
 		draw_centered_label(c, surface, labels::they_not_accepted, 0x140, 0x248, 0xc2);
 	} else {
@@ -113,8 +118,8 @@ bool draw_offers(rc::Cpu& c, DiplomacyForm self, bool ours) {
 					style_blue(c, surface);
 				else
 					style_black(c, surface);
-				rc::wr8(c.mem, temp, 0);
-				direct<deal_item_text>(c, self, gaddr<char>(temp), kind, id, amount);
+				civ3::temp_str(c).bytes()[0] = 0;
+				direct<deal_item_text>(c, self, gaddr<char>(civ3::temp_str(c).addr), kind, id, amount);
 				if (ours)
 					draw_text_right(c, surface, 0x2ce, static_cast<int32_t>(y));
 				else
@@ -126,9 +131,11 @@ bool draw_offers(rc::Cpu& c, DiplomacyForm self, bool ours) {
 		if (direct<civ3::diplomacy::item_lasts>(c, kind, id, amount)) lasts = true;
 	}
 	const uint32_t arrows_x = ours ? 0x2d6 : 0x119;
-	if (first() > 0) call_method(c, civ3_sprite_draw, self.up_arrow().addr, {surface, arrows_x, 0x1dc, 0});
+	if (first() > 0) civ3::direct<civ3::engine::sprite_draw>(c, civ3::Sprite(c, self.up_arrow().addr),
+		civ3::Surface(c, surface), arrows_x, 0x1dc, civ3::Palette(c, 0));
 	const int32_t below = static_cast<int32_t>(u32(list.count()) - u32(table_rows(c, surface)));
-	if (first() < below) call_method(c, civ3_sprite_draw, self.down_arrow().addr, {surface, arrows_x, 0x1f4, 0});
+	if (first() < below) civ3::direct<civ3::engine::sprite_draw>(c, civ3::Sprite(c, self.down_arrow().addr),
+		civ3::Surface(c, surface), arrows_x, 0x1f4, civ3::Palette(c, 0));
 	return lasts;
 }
 
@@ -155,10 +162,11 @@ void draw_offer_heads(rc::Cpu& c, DiplomacyForm self) {
 	};
 	const auto other = [&] { return player(c, u32(self.other())); };
 	const auto we = [&] { return label(c, labels::we); };
-	const auto leader = [&] { return call_method(c, civ3_player_leader_name, other().addr); };
+	const auto leader = [&] { return civ3::direct<civ3::players::leader_name>(c, civ3::Player(c, other().addr)).addr; };
 	if (self.outcome() == 3) {
 		const auto they = [&] {
-			return with_person(c, self) ? call_method(c, civ3_player_civ_formal_name, other().addr) : label(c, labels::they);
+			return with_person(c, self) ? civ3::direct<civ3::players::civ_formal_name>(c,
+				civ3::Player(c, other().addr)).addr : label(c, labels::they);
 		};
 		if (has(false)) draw_head(c, surface, false, they, labels::gave);
 		if (has(true)) draw_head(c, surface, true, we, labels::gave);
@@ -215,15 +223,15 @@ void draw_deals(rc::Cpu& c, DiplomacyForm self) {
 					else
 						style_black(c, surface);
 				}
-				rc::wr8(c.mem, temp, 0);
+				civ3::temp_str(c).bytes()[0] = 0;
 				const int32_t turn = the_game(c).turn();
 				if (end_turn > turn) {
-					append(c, temp, globals::str_open_paren);
-					append_number(c, temp, static_cast<int32_t>(u32(end_turn) - u32(turn)));
-					append(c, temp, globals::str_close_paren);
-					append(c, temp, globals::str_space);
+					append(c, civ3::temp_str(c).addr, ::civ3::source_literals::str_open_paren.ptr().addr);
+					append_number(c, civ3::temp_str(c).addr, static_cast<int32_t>(u32(end_turn) - u32(turn)));
+					append(c, civ3::temp_str(c).addr, ::civ3::source_literals::str_close_paren.ptr().addr);
+					append(c, civ3::temp_str(c).addr, ::civ3::source_literals::str_space.ptr().addr);
 				}
-				direct<deal_item_text>(c, self, gaddr<char>(temp), item.item()[0], item.item()[1], item.item()[2]);
+				direct<deal_item_text>(c, self, gaddr<char>(civ3::temp_str(c).addr), item.item()[0], item.item()[1], item.item()[2]);
 				if (our_side)
 					draw_text_right(c, surface, 0x2ce, static_cast<int32_t>(y));
 				else
@@ -236,9 +244,11 @@ void draw_deals(rc::Cpu& c, DiplomacyForm self) {
 		y_theirs = y_ours = static_cast<uint32_t>(std::max(static_cast<int32_t>(y_theirs), static_cast<int32_t>(y_ours)));
 		row = static_cast<int32_t>(u32(row) + u32(rows));
 	}
-	if (self.first_deal() > 0) call_method(c, civ3_sprite_draw, self.up_arrow().addr, {surface, 0x2d6, 0x1dc, 0});
+	if (self.first_deal() > 0) civ3::direct<civ3::engine::sprite_draw>(c, civ3::Sprite(c, self.up_arrow().addr),
+		civ3::Surface(c, surface), 0x2d6, 0x1dc, civ3::Palette(c, 0));
 	const int32_t below = static_cast<int32_t>(u32(row) - u32(table_rows(c, surface)));
-	if (self.first_deal() < below) call_method(c, civ3_sprite_draw, self.down_arrow().addr, {surface, 0x2d6, 0x1f4, 0});
+	if (self.first_deal() < below) civ3::direct<civ3::engine::sprite_draw>(c,
+		civ3::Sprite(c, self.down_arrow().addr), civ3::Surface(c, surface), 0x2d6, 0x1f4, civ3::Palette(c, 0));
 }
 
 } // namespace
@@ -263,7 +273,8 @@ void diplomacy_form_draw_table(rc::Cpu& c, DiplomacyForm self) {
 	} else if (self.trade_state() == 2) {
 		if (self.mode() == 2) draw_view_tabs(c, self, true);
 		draw_deals(c, self);
-		const auto leader = [&] { return call_method(c, civ3_player_leader_name, player(c, u32(self.other())).addr); };
+		const auto leader = [&] { return civ3::direct<civ3::players::leader_name>(c,
+			civ3::Player(c, player(c, u32(self.other())).addr)).addr; };
 		if (deals(c, self.other(), me(c))) draw_head(c, surface, false, leader, labels::gives);
 		if (deals(c, me(c), self.other())) draw_head(c, surface, true, [&] { return label(c, labels::we); }, labels::give);
 	}

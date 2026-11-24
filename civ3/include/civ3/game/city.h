@@ -9,11 +9,14 @@
 #include "civ3/engine/animation.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/game.h"
+#include "civ3/game/biq/unit_type.h"
 #include "civ3/game/id_list.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
 
 namespace civ3 {
+
+struct WonderSplash;
 
 struct Unit;
 
@@ -118,7 +121,7 @@ struct CityCtpg : View<CityCtpg, CityCtpgLayout> {
 // beyond what the CITY read's constructor sets.
 struct CitizenLayout {
 	embed<DataIO> io;                  // 0x000, "CTZN"
-	uint32_t item_vtable;              // 0x01c, the list-item base's
+	embed<IdItem> list_item;           // 0x01c, what its city's IdList points to
 	uint8_t status;                    // 0x020, not 0 for one that resists its city's owner, and neither works nor eats; 0 when made
 	// The tile of its city's area it works, by its index among the 21 (0
 	// for none, a specialist's), which the city screen's toggles and the
@@ -137,7 +140,7 @@ struct CitizenLayout {
 	int32_t owner_race;                // 0x144, the race of its city's owner where it is not its own, else -1; -1 when made
 	int32_t owner_turn;                // 0x148, the turn that owner took the city, else -1; -1 when made
 };
-static_assert(offsetof(CitizenLayout, item_vtable) == IdList::item_base);
+static_assert(offsetof(CitizenLayout, list_item) == IdList::item_base);
 static_assert(offsetof(CitizenLayout, status) == 0x020);
 static_assert(offsetof(CitizenLayout, tile) == 0x021);
 static_assert(offsetof(CitizenLayout, tip) == 0x022);
@@ -154,8 +157,11 @@ static_assert(sizeof(CitizenLayout) == 0x14c);
 
 struct Citizen : View<Citizen, CitizenLayout> {
 	using View::View;
-	CIV3_FIELDS(io, item_vtable, status, tile, tip, mood, unknown_12c, race_turn, city_id, index, worker_type,
+	CIV3_FIELDS(io, list_item, status, tile, tip, mood, unknown_12c, race_turn, city_id, index, worker_type,
 	            race, owner_race, owner_turn)
+	static Citizen from_list_item(IdItem item) {
+		return {item.mem, item.addr - static_cast<uint32_t>(offsetof(CitizenLayout, list_item))};
+	}
 
 	// Its moods, as the happiness changes them (city_change_moods), and as
 	// its resistance sets them: resisting, and once that ends content, or
@@ -242,11 +248,7 @@ struct CityLayout {
 	int32_t teleports;                 // 0x36c, its teleports this turn: city_can_teleport (0x004c0f00) wants none, 0x004c0ff0 adds one, the upkeep (0x004be999) clears it
 	int32_t record_version;            // 0x370, the CITY record's: City::current_record_version as written
 	int32_t timer_count;               // 0x374, the timers' when written
-	uint8_t timers_allocator;          // 0x378, the vector's (empty) allocator, which nothing reads: 0 (the original copies a byte of the constructor's frame)
-	uint8_t pad0[0x37c - 0x379];
-	gaddr<int32_t> timers;             // 0x37c, a std::vector<int32_t>, one per improvement: turns toward its unit
-	gaddr<int32_t> timers_last;        // 0x380, past the last
-	gaddr<int32_t> timers_end;         // 0x384, past the storage
+	embed<biq::IntVector> timer_vector; // 0x378, one timer per improvement
 	embed<CityCtpg> ctpg;              // 0x388
 	int32_t extra_shields;             // 0x3b8, added to `shields` toward an improvement [guess]
 	embed<Animation> animation;        // 0x3bc, its animation on the map, as a unit's
@@ -305,10 +307,7 @@ static_assert(offsetof(CityLayout, founded) == 0x2fc);
 static_assert(offsetof(CityLayout, teleports) == 0x36c);
 static_assert(offsetof(CityLayout, record_version) == 0x370);
 static_assert(offsetof(CityLayout, timer_count) == 0x374);
-static_assert(offsetof(CityLayout, timers_allocator) == 0x378);
-static_assert(offsetof(CityLayout, timers) == 0x37c);
-static_assert(offsetof(CityLayout, timers_last) == 0x380);
-static_assert(offsetof(CityLayout, timers_end) == 0x384);
+static_assert(offsetof(CityLayout, timer_vector) == 0x378);
 static_assert(offsetof(CityLayout, ctpg) == 0x388);
 static_assert(offsetof(CityLayout, extra_shields) == 0x3b8);
 static_assert(offsetof(CityLayout, animation) == 0x3bc);
@@ -322,7 +321,15 @@ struct City : View<City, CityLayout> {
 	            animation_id, buildings, unhappiness, unknown_d5, disease_kind, citizens, hud_icons, population, culture_income,
 	            culture, propaganda_unhappy, rush_unhappy_turns, tile_yields, queue_row, rally_x, rally_y, name,
 	            queue_count, queue, yields, improvements, improvements_too, founded, teleports, record_version,
-	            timer_count, timers_allocator, timers, timers_last, timers_end, ctpg, extra_shields, animation)
+	            timer_count, timer_vector, ctpg, extra_shields, animation)
+	static City from_list_item(IdItem item) {
+		return {item.mem, item.addr - static_cast<uint32_t>(offsetof(CityLayout, item_vtable))};
+	}
+
+	Field<uint8_t> timers_allocator() const { return timer_vector().allocator(); }
+	Ptr<Field<int32_t>> timers() const { return timer_vector().first(); }
+	Ptr<Field<int32_t>> timers_last() const { return timer_vector().last(); }
+	Ptr<Field<int32_t>> timers_end() const { return timer_vector().end(); }
 
 	// The CITY record's version the game writes. Reads skip the timers before
 	// version 2 (and give one per improvement, 0), set CTPG up before 3 and
@@ -396,9 +403,7 @@ struct City : View<City, CityLayout> {
 	};
 	static constexpr uint32_t unhappy_causes = 9;
 
-	int32_t supported_unit_count(rc::Cpu& c) const { return static_cast<int32_t>(call_virtual(c, supported_units_slot)); }
-	bool metropolis(rc::Cpu& c) const { return call_virtual(c, is_metropolis_slot) != 0; }
-	bool city_or_larger(rc::Cpu& c) const { return call_virtual(c, is_city_or_larger_slot) != 0; }
+	CIV3_VIRTUAL(keeps_defender, ai_keeps, uint8_t(int32_t))
 	CIV3_VIRTUAL(ai_manage, ai_manage_slot, void())
 	CIV3_VIRTUAL(ai_set_production, ai_set_production_slot, void(uint32_t))
 	CIV3_VIRTUAL(assign_citizens, assign_citizens_slot, void(uint32_t))
@@ -602,7 +607,7 @@ void add_population(rc::Cpu& c, City city, int32_t count, int32_t race);
 // an improvement; the shields toward it, at least 0; what it costs its owner
 // (nothing for none); the turns an order takes at its production; and the
 // city screen opened on it, `opener` passed on.
-void get_order(rc::Cpu& c, City city, gaddr<int32_t> type, gaddr<int32_t> id);
+gaddr<int32_t> get_order(rc::Cpu& c, City city, gaddr<int32_t> type, gaddr<int32_t> id);
 int32_t order_extra_shields(rc::Cpu& c, City city);
 int32_t shields_toward_order(rc::Cpu& c, City city);
 int32_t order_cost(rc::Cpu& c, City city);
@@ -735,14 +740,14 @@ bool ai_flags(rc::Cpu& c, City city, gaddr<int32_t> flags, gaddr<uint8_t> holds,
 bool confirm_production_switch(rc::Cpu& c, City city, int32_t type, int32_t id);
 // The splash of wonder `building` built in `city` (civ3/game/city_wonders.cpp),
 // on the splash's window `self`.
-void wonder_movie_play(rc::Cpu& c, uint32_t self, int32_t building, City city);
+void wonder_movie_play(rc::Cpu& c, WonderSplash self, int32_t building, City city);
 // The splash's key, button, idle, pointer's move and click (its vtable's
 // slots 0x8c, 0xd4, 0x118, 0x6c, 0x74 and 0x80).
-int32_t wonder_movie_key(rc::Cpu& c, uint32_t self, uint32_t modifiers, int32_t key);
-void wonder_movie_button(rc::Cpu& c, uint32_t self, int32_t id);
-int32_t wonder_movie_idle(rc::Cpu& c, uint32_t self);
-void wonder_movie_mouse_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y);
-void wonder_movie_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y);
+int32_t wonder_movie_key(rc::Cpu& c, WonderSplash self, uint32_t modifiers, int32_t key);
+void wonder_movie_button(rc::Cpu& c, WonderSplash self, int32_t id);
+int32_t wonder_movie_idle(rc::Cpu& c, WonderSplash self);
+void wonder_movie_mouse_move(rc::Cpu& c, WonderSplash self, int32_t x, int32_t y);
+void wonder_movie_click(rc::Cpu& c, WonderSplash self, int32_t x, int32_t y);
 // The popup of (type, id) done and the choice of what the city builds next
 // (0x004b8740, civ3/game/city_wonders.cpp).
 void show_production_done(rc::Cpu& c, City city, int32_t type, int32_t id);

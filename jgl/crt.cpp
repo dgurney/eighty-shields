@@ -16,6 +16,7 @@
 #include "platform/dialog.h"
 #include "platform/module.h"
 #include "civ3/guest/bytes.h"
+#include "civ3/guest/diagnostics.h"
 #include "jgl/crt.h"
 #include "platform/heap.h"
 
@@ -29,9 +30,6 @@ namespace {
 // with the header and guards, is past the most _heap_alloc_base takes is
 // reported; one whose sum wraps past 0 is taken.
 constexpr uint32_t overhead = 0x24, most = 0xffffffe0;
-// The int3 that the report's Retry runs (0x1004e2f5), and the fill of the
-// block that a wrapped sum gives (0x1004e4be), past the end of guest memory.
-constexpr uint32_t retry_break = 0x1004e2f5, wrapped_fill = 0x1004e4be;
 
 // MessageBoxA's answers, and the style of the runtime's report:
 // MB_ABORTRETRYIGNORE | MB_ICONHAND | MB_TASKMODAL | MB_SETFOREGROUND.
@@ -74,9 +72,9 @@ uint32_t invalid_size(rc::Cpu& c, uint32_t size) {
 	const uint32_t answer = civ3::platform_at<platform::dialog::message>(c, frame, 0, text.addr, caption.ptr().addr, report_style);
 	if (answer == id_abort) {
 		civ3::platform_at<platform::lifetime::terminate>(c, frame, 3);
-		civ3::trap_at_address(c, retry_break, "ExitProcess returned");
+		civ3::trap_at(c, civ3::DiagnosticSite::jgl_debug_heap_retry, "ExitProcess returned");
 	}
-	if (answer == id_retry) civ3::trap_at_address(c, retry_break, "int3 of jgl.dll's debug heap's report of an allocation's size");
+	if (answer == id_retry) civ3::trap_at(c, civ3::DiagnosticSite::jgl_debug_heap_retry, "int3 of jgl.dll's debug heap's report of an allocation's size");
 	return 0;
 }
 
@@ -86,7 +84,7 @@ uint32_t invalid_size(rc::Cpu& c, uint32_t size) {
 uint32_t allocate(rc::Cpu& c, uint32_t size) {
 	const uint32_t whole = size + overhead;
 	if (size > most || whole > most) return invalid_size(c, size);
-	if (whole < overhead) civ3::trap_at_address(c, wrapped_fill, "jgl.dll's debug heap fills a block past the end of guest memory");
+	if (whole < overhead) civ3::trap_at(c, civ3::DiagnosticSite::jgl_debug_heap_wrapped_fill, "jgl.dll's debug heap fills a block past the end of guest memory");
 	return platform::heap::allocate(c, heap(), size, true);
 }
 

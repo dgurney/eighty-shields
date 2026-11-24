@@ -3,88 +3,80 @@
 // object's lifetime: a form, a font and a timer, constructed at the
 // process's start and destroyed at its exit.
 
+#include "civ3/crt/host.h"
+#include "civ3/engine/native/debug_window.h"
+#include "civ3/engine/native/fonts.h"
+#include "civ3/engine/native/form.h"
+#include "civ3/engine/native/timer.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(atexit);
-CIV3_HAND_WRITTEN(form_construct);
-CIV3_HAND_WRITTEN(form_destruct);
-CIV3_HAND_WRITTEN(font_construct);
-CIV3_HAND_WRITTEN(font_release);
-CIV3_HAND_WRITTEN(timer_construct);
-CIV3_HAND_WRITTEN(timer_destruct);
-CIV3_HAND_WRITTEN(debug_window_construct);
-CIV3_HAND_WRITTEN(debug_window_destruct);
-CIV3_HAND_WRITTEN(debug_window_reset);
-CIV3_HAND_WRITTEN(debug_window_delete);
-CIV3_HAND_WRITTEN(debug_window_construct_static);
-CIV3_HAND_WRITTEN(debug_window_register);
-
+namespace civ3::engine {
 namespace {
 
-// Its parts: the form's window and, after it, the form's surface, whose
-// vtable is the window's second; its font, a dword the window's reset
-// clears, and its timer.
-constexpr uint32_t surface_at = 0x274, font_at = 0x574, pending_at = 0x594, timer_at = 0x598;
+CIV3_GLOBAL(debug_window, debug_window, DebugWindow);
 
-void set_vtables(rc::Cpu& c, uint32_t self) {
-	rc::wr32(c.mem, self, civ3::globals::debug_window_vtable);
-	rc::wr32(c.mem, self + surface_at, civ3::globals::debug_window_surface_vtable);
+void set_vtables(DebugWindow self) {
+	self.form().window().vtable() = CIV3_VTABLE(debug_window_vtable).addr;
+	self.form().surface().vtable() = CIV3_VTABLE(debug_window_surface_vtable).addr;
 }
 
 } // namespace
 
-CIV3_THISCALL(debug_window_construct, 0) {
-	const uint32_t self = c.ecx;
-	civ3::call_method(c, civ3_form_construct, self);
-	civ3::call_method(c, civ3_font_construct, self + font_at);
-	civ3::call_method(c, civ3_timer_construct, self + timer_at);
-	set_vtables(c, self);
-	rc::wr32(c.mem, self + pending_at, 0);
+DebugWindow debug_window_construct(rc::Cpu& c, DebugWindow self) {
+	direct<form_construct>(c, self.form());
+	direct<font_construct>(c, self.font());
+	direct<timer_construct>(c, self.timer());
+	set_vtables(self);
+	self.pending() = 0;
 	return self;
 }
 
-CIV3_THISCALL(debug_window_reset, 0) {
-	rc::wr32(c.mem, c.ecx + pending_at, 0);
-	return c.eax;
+void debug_window_reset(rc::Cpu&, DebugWindow self) { self.pending() = 0; }
+
+void debug_window_destruct(rc::Cpu& c, DebugWindow self) {
+	set_vtables(self);
+	direct<debug_window_reset>(c, self);
+	direct<timer_destruct>(c, self.timer());
+	self.font().vtable() = CIV3_VTABLE(font_vtable);
+	direct<font_release>(c, self.font());
+	direct<form_destruct>(c, self.form());
 }
 
-CIV3_THISCALL(debug_window_destruct, 0) {
-	const uint32_t self = c.ecx;
-	set_vtables(c, self);
-	civ3::call_method(c, civ3_debug_window_reset, self);
-	civ3::call_method(c, civ3_timer_destruct, self + timer_at);
-	rc::wr32(c.mem, self + font_at, civ3::globals::font_vtable);
-	civ3::call_method(c, civ3_font_release, self + font_at);
-	return civ3::call_method(c, civ3_form_destruct, self);
-}
-
-CIV3_THISCALL(debug_window_delete, 1) {
-	const uint32_t self = c.ecx, flags = A(0);
-	civ3::call_method(c, civ3_debug_window_destruct, self);
-	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(self));
+DebugWindow debug_window_delete(rc::Cpu& c, DebugWindow self, uint32_t flags) {
+	direct<debug_window_destruct>(c, self);
+	if (flags & 1) direct<crt::operator_delete>(c, self.addr);
 	return self;
 }
 
-// The surface's deleting destructor: the window's, from the surface's place
-// in it. A tail jump, so the flags are the same argument.
-CIV3_THISCALL(debug_window_surface_delete, 1) {
-	const uint32_t self = c.ecx - surface_at, flags = A(0);
-	civ3::call_method(c, civ3_debug_window_destruct, self);
-	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(self));
-	return self;
+// The surface's deleting destructor jumps to the window's with the same flag.
+DebugWindow debug_window_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags) {
+	return debug_window_delete(c, DebugWindow(c, Form::from_surface(surface).addr), flags);
 }
 
-// The static object's constructor, the exit callback it registers, and the
-// callback, which destroys it without a guard.
-CIV3_CDECL(debug_window_initialize) {
-	civ3::call(c, civ3_debug_window_construct_static);
-	return civ3::call(c, civ3_debug_window_register);
+uint32_t debug_window_initialize(rc::Cpu& c) {
+	direct<debug_window_construct_static>(c);
+	return direct<debug_window_register>(c);
 }
-CIV3_CDECL(debug_window_construct_static) {
-	return civ3::call_method(c, civ3_debug_window_construct, civ3::globals::debug_window);
+
+DebugWindow debug_window_construct_static(rc::Cpu& c) {
+	return direct<debug_window_construct>(c, debug_window(c));
 }
-CIV3_CDECL(debug_window_register) {
-	return civ3::call(c, civ3_atexit, {civ3::entries::debug_window_destroy});
+
+uint32_t debug_window_register(rc::Cpu& c) {
+	return direct<crt::atexit>(c, code_of<&debug_window_destroy>());
 }
-CIV3_CDECL(debug_window_destroy) { return civ3::call_method(c, civ3_debug_window_destruct, civ3::globals::debug_window); }
+
+void debug_window_destroy(rc::Cpu& c) { direct<debug_window_destruct>(c, debug_window(c)); }
+
+} // namespace civ3::engine
+
+CIV3_ADAPTER(debug_window_construct, civ3::engine::debug_window_construct);
+CIV3_ADAPTER(debug_window_reset, civ3::engine::debug_window_reset);
+CIV3_ADAPTER(debug_window_destruct, civ3::engine::debug_window_destruct);
+CIV3_ADAPTER(debug_window_delete, civ3::engine::debug_window_delete);
+CIV3_ADAPTER(debug_window_surface_delete, civ3::engine::debug_window_surface_delete);
+CIV3_ADAPTER(debug_window_initialize, civ3::engine::debug_window_initialize);
+CIV3_ADAPTER(debug_window_construct_static, civ3::engine::debug_window_construct_static);
+CIV3_ADAPTER(debug_window_register, civ3::engine::debug_window_register);
+CIV3_ADAPTER(debug_window_destroy, civ3::engine::debug_window_destroy);

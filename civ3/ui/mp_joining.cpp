@@ -1,6 +1,25 @@
 // The popup that a join shows while it connects
 // (civ3/include/civ3/ui/mp_joining.h).
 
+#include "civ3/ui/native/ui_styles.h"
+#include "civ3/engine/native/window_create.h"
+#include "civ3/engine/native/frame_draw.h"
+#include "civ3/ui/front_end.h"
+#include "civ3/engine/native/text_alignment.h"
+#include "civ3/engine/native/text_flow.h"
+#include "civ3/crt/host.h"
+#include "civ3/engine/native/text_fields.h"
+#include "civ3/engine/native/drawing.h"
+#include "civ3/engine/native/surface.h"
+#include "civ3/engine/native/sprites.h"
+#include "civ3/engine/window_graphics.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/engine/native/form.h"
+#include "civ3/guest/code.h"
+#include "civ3/engine/files.h"
+#include "civ3/ui/main_screen.h"
+#include "civ3/guest/frame.h"
+#include "civ3/source_literals.h"
 #include "platform/timer.h"
 #include "civ3/net/layer.h"
 #include "civ3/ui/mp_joining.h"
@@ -19,33 +38,18 @@
 #include "civ3/ui/game_popup.h"
 #include "civ3/net/setup_resets.h"
 
-CIV3_HAND_WRITTEN(surface_draw_sprite_frame);
-CIV3_HAND_WRITTEN(surface_draw_wrapped_at);
-CIV3_HAND_WRITTEN(surface_baseline_height);
-CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_HAND_WRITTEN(form_construct);
-CIV3_HAND_WRITTEN(window_set_rect);
-CIV3_HAND_WRITTEN(surface_construct);
-CIV3_HAND_WRITTEN(surface_destruct);
-CIV3_HAND_WRITTEN(surface_release);
-CIV3_HAND_WRITTEN(pcx_read);
-CIV3_HAND_WRITTEN(sprite_copy_surface);
-CIV3_HAND_WRITTEN(font_get);
-CIV3_HAND_WRITTEN(surface_set_font);
-CIV3_HAND_WRITTEN(atexit);
 
 namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 uint32_t label(rc::Cpu& c, uint32_t depth, uint32_t offset) {
-	return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
-	                 {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + offset)});
+	return civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
+		civ3::StringPool(c, civ3::the_text_buffer(c).addr), civ3::text_labels(c)[(offset) / 4].get()).addr;
 }
 
-void append(rc::Cpu& c, uint32_t to, uint32_t text) { copy_str(c, to + static_cast<uint32_t>(std::strlen(ptr(c, to))), text); }
+void append(rc::Cpu& c, uint32_t to, uint32_t text) { ::civ3::Bytes(c, to + static_cast<uint32_t>(::civ3::Bytes(c, to).str().size())).strcpy(::civ3::Bytes(c, text)); }
 
 // The seconds since it was set up, as timeGetTime counts them.
 int32_t seconds_since(rc::Cpu& c, MpJoining self) {
@@ -54,14 +58,14 @@ int32_t seconds_since(rc::Cpu& c, MpJoining self) {
 
 // The popup ended: closed, and its modal loop left.
 void end(rc::Cpu& c, MpJoining self) {
-	call_virtual(c, self.addr, Window::close_slot);
-	call_virtual(c, self.addr, Window::end_modal_slot);
+	::civ3::Window(c, self.addr).close(c);
+	::civ3::Window(c, self.addr).end_modal(c);
 }
 
 // The popup opened and run to its end. Whether it connected.
 void open_and_run(rc::Cpu& c, uint32_t depth, MpJoining self) {
 	direct_at<window_open>(c, depth, Window(c, self.addr), 0u);
-	virtual_at(c, depth, self.addr, Window::run_slot, {0, 0, 0});
+	::civ3::Window(c, self.addr).run_at(c, depth, 0, 0, 0);
 }
 
 // A join by address after its run: called off where the player cancelled
@@ -81,46 +85,49 @@ template <class Again> uint8_t settle(rc::Cpu& c, uint32_t depth, MpJoining self
 } // namespace
 
 MpJoining mp_joining_construct(rc::Cpu& c, MpJoining self) {
-	call_method(c, civ3_form_construct, self.addr);
+	civ3::direct<civ3::engine::form_construct>(c, civ3::Form(c, self.addr));
 	direct<button_construct>(c, self.cancel_button());
 	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(self.cancel_sprites()[0].addr), Sprite::size, 3,
-	                                            entries::sprite_construct, entries::sprite_destruct);
-	self.form().window().vtable() = globals::mp_joining_vtable;
-	self.form().surface().vtable() = globals::mp_joining_surface_vtable;
+	                                            ::civ3::code_of<&::civ3::engine::sprite_construct>().addr, ::civ3::code_of<&::civ3::engine::sprite_destruct>().addr);
+	self.form().window().vtable() = CIV3_VTABLE(mp_joining_vtable).addr;
+	self.form().surface().vtable() = CIV3_VTABLE(mp_joining_surface_vtable).addr;
 	self.attempts() = 0;
 	return self;
 }
 
 void mp_joining_destruct(rc::Cpu& c, MpJoining self) {
-	self.form().window().vtable() = globals::mp_joining_vtable;
-	self.form().surface().vtable() = globals::mp_joining_surface_vtable;
+	self.form().window().vtable() = CIV3_VTABLE(mp_joining_vtable).addr;
+	self.form().surface().vtable() = CIV3_VTABLE(mp_joining_surface_vtable).addr;
 	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(self.cancel_sprites()[0].addr), Sprite::size, 3,
-	                                           entries::sprite_destruct);
+	                                           ::civ3::code_of<&::civ3::engine::sprite_destruct>().addr);
 	destruct_popup_button<Inline::once>(c, 0, self.cancel_button());
-	call_method(c, civ3_form_destruct, self.addr);
+	civ3::direct<civ3::engine::form_destruct>(c, civ3::Form(c, self.addr));
 }
 
 void mp_joining_setup(rc::Cpu& c, MpJoining self) {
 	// The surface the button's images are read into, where the original's
 	// frame has it; the calls go below it.
 	constexpr uint32_t depth = 0x2d4;
-	const uint32_t surface = c.esp - 0x2c4;
+	const uint32_t surface = Frame(c).local<Surface>(0x2c4).addr;
 	constexpr int32_t width = 400, height = 200;
-	const int32_t top = (Field<int32_t>(c.mem, globals::screen_height) - height) / 2;
-	const int32_t left = (Field<int32_t>(c.mem, globals::screen_width) - width) / 2;
+	const int32_t top = (civ3::the_scenario(c).screen_height() - height) / 2;
+	const int32_t left = (civ3::the_scenario(c).screen_width() - width) / 2;
 	const UiRect rect = self.rect();
 	rect.left() = left;
 	rect.top() = top;
 	rect.right() = left + width;
 	rect.bottom() = top + height;
-	method_at(c, depth, civ3_window_set_rect, self.addr, {rect.addr, 0, 0x1000020, globals::main_screen, 0, 0});
-	method_at(c, depth, civ3_surface_construct, surface);
+	civ3::direct_at<civ3::engine::window_set_rect>(c, depth, self.form(), rect,
+		0, 0x1000020, civ3::Window(c, civ3::the_main_screen(c).addr), civ3::Window(c, 0),
+		civ3::engine::WindowFrameMetrics(c, 0));
+	civ3::direct_at<civ3::engine::surface_construct>(c, depth, civ3::Surface(c, surface));
 	const gaddr<char> boxes = direct_at<paths::scenario_resolve>(
-	    c, depth, the_scenario(c), gaddr<const char>(globals::str_civilopedia_description_box), true);
-	method_at(c, depth, civ3_pcx_read, surface, {boxes.addr, 0, 0, 0x100, 1});
+	    c, depth, civ3::the_scenario(c), gaddr<const char>(::civ3::source_literals::str_civilopedia_description_box.ptr().addr), true);
+	civ3::direct_at<civ3::engine::pcx_read>(c, depth, civ3::Surface(c, surface), boxes.addr, 0, 0, 0x100, 1);
 	for (uint32_t k = 0; k < 3; ++k)
-		method_at(c, depth, civ3_sprite_copy_surface, self.cancel_sprites()[k].addr, {surface, 1 + 0x67 * k, 1, 0x66, 0x11, 1, 1});
-	method_at(c, depth, civ3_surface_release, surface);
+		(civ3::direct_at<civ3::engine::sprite_copy_surface>(c, depth, civ3::Sprite(c, self.cancel_sprites()[k].addr),
+			civ3::Surface(c, surface), static_cast<int32_t>(1 + 0x67 * k), 1, 0x66, 0x11, 1, 1), civ3::previous_result(c));
+	civ3::direct_at<civ3::engine::surface_release>(c, depth, civ3::Surface(c, surface));
 	// The button "Cancel", of its first image's size, centred below the
 	// text.
 	const Sprite image = self.cancel_sprites()[0];
@@ -130,16 +137,18 @@ void mp_joining_setup(rc::Cpu& c, MpJoining self) {
 	direct_at<button_create>(c, depth, button, gaddr<const char>(text), 0, (width - w) / 2, 0xbe - h, w, h,
 	                         gaddr<void>(self.addr), 0u);
 	for (uint32_t k = 0; k < 3; ++k) button.images()[k] = self.cancel_sprites()[k].addr;
-	const uint32_t font = call_at(c, depth, civ3_font_get, {0xe, 0, 0});
-	method_at(c, depth, civ3_surface_set_font, button.control().form().surface().addr, {font, 0, 0, 0});
-	virtual_at(c, depth, button.addr, Window::refresh_slot);
-	virtual_at(c, depth, button.addr, Window::close_slot);
-	virtual_at(c, depth, button.addr, Window::open_slot, {0});
+	const uint32_t font = civ3::ui::font_get_at(c, depth, 0xe, 0, 0).addr;
+	civ3::direct_at<civ3::engine::surface_set_font>(c, depth,
+		civ3::Surface(c, button.control().form().surface().addr), civ3::DrawingFont(c, font),
+		civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0));
+	::civ3::Window(c, button.addr).refresh_at(c, depth);
+	::civ3::Window(c, button.addr).close_at(c, depth);
+	::civ3::Window(c, button.addr).open_at(c, depth, 0);
 	self.seconds() = 0;
 	self.started() = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 	self.connected() = 1;
 	self.cancelled() = 0;
-	method_at(c, depth, civ3_surface_destruct, surface);
+	civ3::direct_at<civ3::engine::surface_destruct>(c, depth, civ3::Surface(c, surface));
 }
 
 uint8_t mp_joining_run_listed(rc::Cpu& c, MpJoining self, gaddr<const char> player, int32_t game) {
@@ -157,7 +166,7 @@ uint8_t mp_joining_run_address(rc::Cpu& c, MpJoining self, gaddr<const char> pla
 	direct<mp_joining_setup>(c, self);
 	open_and_run(c, 0, self);
 	return settle(c, 0, self, [&] {
-		return direct<mp_joining_run_address>(c, MpJoining(c, globals::mp_connecting), player, ip);
+		return direct<mp_joining_run_address>(c, ::civ3::the_mp_joining(c), player, ip);
 	});
 }
 
@@ -165,22 +174,25 @@ void mp_joining_draw(rc::Cpu& c, MpJoining self) {
 	// The first line is drawn from a copy in the frame, where the original
 	// has it, as its address is passed on; the calls go below it.
 	constexpr uint32_t depth = 0x168;
-	const uint32_t line = c.esp - 0x104;
-	const uint32_t surface = self.addr + Form::surface_at;
+	const Text<0x104> line = Frame(c).local<char[0x104]>(0x104);
+	const uint32_t surface = self.form().surface().addr;
 	const uint32_t jgl_surface = Surface(c, surface).jgl_surface();
-	const uint32_t rect = jgl_surface ? virtual_at(c, depth, jgl_surface, jgl_surface::bounds) : 0;
-	method_at(c, depth, civ3_surface_draw_sprite_frame, surface, {rect, globals::popup_frame});
-	rc::wr8(c.mem, line, 0);
-	copy_str(c, line, label(c, depth, labels::connecting_to_game));
-	method_at(c, depth, civ3_surface_draw_wrapped_at, surface, {line, 0xa, 0xa, 0x17c});
+	const uint32_t rect = jgl_surface ? engine::WindowSurface(c, jgl_surface).bounds_at(c, depth).addr : 0;
+	civ3::direct_at<civ3::engine::surface_draw_sprite_frame>(c, depth, civ3::Surface(c, surface),
+		civ3::Clip(c, rect), the_popup_frame(c));
+	line.bytes()[0] = 0;
+	::civ3::Bytes(c, line.addr).strcpy(::civ3::Bytes(c, label(c, depth, labels::connecting_to_game)));
+	civ3::direct_at<civ3::engine::surface_draw_wrapped_at>(c, depth, civ3::Surface(c, surface), line.addr, 0xa, 0xa,
+		0x17c);
 	// The seconds left, which may be fewer than none: the time runs out at
 	// the poll after the seconds pass it.
-	const uint32_t temp = globals::temp_str;
+	const uint32_t temp = civ3::temp_str(c).addr;
 	crt::write_decimal(c, temp, MpJoining::timeout - self.seconds());
-	append(c, temp, globals::str_space);
+	append(c, temp, ::civ3::source_literals::str_space.ptr().addr);
 	append(c, temp, label(c, depth, labels::seconds));
-	const int32_t y = static_cast<int32_t>(method_at(c, depth, civ3_surface_baseline_height, surface)) * 2 + 0xe;
-	method_at(c, depth, civ3_surface_draw_wrapped_at, surface, {temp, 0xa, u32(y), 0x17c});
+	const int32_t y = static_cast<int32_t>(civ3::direct_at<civ3::engine::surface_baseline_height>(c, depth,
+		civ3::Surface(c, surface))) * 2 + 0xe;
+	civ3::direct_at<civ3::engine::surface_draw_wrapped_at>(c, depth, civ3::Surface(c, surface), temp, 0xa, y, 0x17c);
 }
 
 int32_t mp_joining_on_key(rc::Cpu& c, MpJoining self, int32_t unused, int32_t key) {
@@ -204,7 +216,7 @@ void mp_joining_on_button(rc::Cpu& c, MpJoining self, int32_t id) {
 int32_t mp_joining_poll(rc::Cpu& c, MpJoining self) {
 	if (seconds_since(c, self) != self.seconds()) {
 		self.seconds() = seconds_since(c, self);
-		call_virtual(c, self.addr, Window::refresh_slot);
+		::civ3::Window(c, self.addr).refresh(c);
 	}
 	// The time up or the connect failed ends it unconnected, a connect
 	// that succeeded connected; one that goes on is asked after.
@@ -224,15 +236,15 @@ uint32_t mp_joining_delete(rc::Cpu& c, MpJoining self, int32_t flags) {
 }
 
 uint32_t mp_joining_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t flags) {
-	return direct<mp_joining_delete>(c, MpJoining(c, surface - Form::surface_at), flags);
+	return direct<mp_joining_delete>(c, MpJoining(c, Form::from_surface(Surface(c, surface)).addr), flags);
 }
 
 int32_t mp_joining_static_initialize(rc::Cpu& c) {
-	direct<mp_joining_construct>(c, MpJoining(c, globals::mp_connecting));
-	return static_cast<int32_t>(call(c, civ3_atexit, {entries::mp_joining_static_destroy}));
+	direct<mp_joining_construct>(c, ::civ3::the_mp_joining(c));
+	return civ3::direct<civ3::crt::atexit>(c, civ3::code_of<&civ3::ui::mp_joining_static_destroy>());
 }
 
-void mp_joining_static_destroy(rc::Cpu& c) { direct<mp_joining_destruct>(c, MpJoining(c, globals::mp_connecting)); }
+void mp_joining_static_destroy(rc::Cpu& c) { direct<mp_joining_destruct>(c, ::civ3::the_mp_joining(c)); }
 
 } // namespace civ3::ui
 

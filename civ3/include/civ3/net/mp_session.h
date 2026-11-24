@@ -9,6 +9,7 @@
 #include "civ3/net/mp_player.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/picker.h"
+#include "civ3/ui/regions.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/text_field.h"
 #include "civ3/guest/view.h"
@@ -39,23 +40,22 @@ struct MpSessionLayout {
 	// Whether the game starts from a scenario that the host sends each
 	// machine that joins (kind 0x4d).
 	uint8_t sends_scenario;            // 0x00ccf
-	uint8_t pad1[0x25110 - 0xcd0];
+	uint8_t pad1[0x7650 - 0xcd0];
+	embed<Picker> speed_picker;
+	uint8_t pad_speed_picker[0x25110 - 0x7650 - sizeof(PickerLayout)];
 	uint8_t send_setup;                // 0x25110, the setup due to every machine at the next send (mp_session_poll)
 	uint8_t pad2[0x25584 - 0x25111];
 	// The slots' widgets, by record, each 0x6d4 bytes, of which only the
 	// vtable's slots are called here.
 	uint8_t slot_widgets[0x6d4 * mp_player::records]; // 0x25584
-	// The slots' pickers of a civilization, by record less one, each in
-	// 0x34c0 bytes (civ_picker).
-	uint8_t civ_pickers[0x34c0 * mp_player::machines]; // 0x292f8
-	uint8_t pad4[0x5def8 - 0x438f8];
+	uint8_t pad4[0x5def8 - 0x292f8];
 	// The chat's field (a TextField, chat_field), up to the scroll bar.
 	uint8_t chat_field[0x5f89c - 0x5def8]; // 0x5def8
 	embed<ScrollBar> log_scroll;       // 0x5f89c, the log's scroll bar
 	uint8_t pad6[0x6201c - 0x60c5c];
 	// The marker of this machine's slot, at (0x3c9, 0x56 + 0x23 * slot),
 	// 0x18 by 0x17.
-	int32_t local_marker[4];           // 0x6201c, left, top, right, bottom
+	embed<UiRect> local_marker;           // 0x6201c, left, top, right, bottom
 	uint8_t pad7[0x620fc - 0x6202c];
 	int32_t result;                    // 0x620fc, a SessionResult
 	uint8_t pad8[0x62104 - 0x62100];
@@ -99,10 +99,10 @@ struct MpSessionLayout {
 };
 static_assert(offsetof(MpSessionLayout, from_save) == 0xccc);
 static_assert(offsetof(MpSessionLayout, sends_scenario) == 0xccf);
+static_assert(offsetof(MpSessionLayout, speed_picker) == 0x7650);
 static_assert(offsetof(MpSessionLayout, send_setup) == 0x25110);
 static_assert(offsetof(MpSessionLayout, slot_widgets) == 0x25584);
-static_assert(offsetof(MpSessionLayout, civ_pickers) == 0x292f8);
-static_assert(offsetof(MpSessionLayout, pad4) == 0x438f8);
+static_assert(offsetof(MpSessionLayout, pad4) == 0x292f8);
 static_assert(offsetof(MpSessionLayout, chat_field) == 0x5def8);
 static_assert(offsetof(MpSessionLayout, pad6) == 0x5f89c + sizeof(ScrollBarLayout));
 static_assert(offsetof(MpSessionLayout, log_scroll) == 0x5f89c);
@@ -132,7 +132,7 @@ static_assert(offsetof(MpSessionLayout, unknown_73fc0) == 0x73fc0);
 
 struct MpSession : View<MpSession, MpSessionLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, from_save, unknown_ccd, joining, sends_scenario, send_setup, slot_widgets, civ_pickers,
+	CIV3_FIELDS(vtable, speed_picker, from_save, unknown_ccd, joining, sends_scenario, send_setup, slot_widgets,
 	            log_scroll, local_marker, result, owes_files, counting_down, setup_changed, redraw, leaving,
 	            custom_rules, owes_scenario, owes_save_query, log_lines, log_colours, log_unknown, setup_load_path,
 	            text, log_first, log_next, log_count, countdown_began, last_poll, countdown_seconds, owes_record,
@@ -143,16 +143,13 @@ struct MpSession : View<MpSession, MpSessionLayout> {
 	static constexpr uint32_t speed_picker_at = 0x7650;
 	TextField chat_field() const { return {mem, chat_field_addr()}; }
 	uint32_t chat_field_addr() const { return addr + static_cast<uint32_t>(offsetof(MpSessionLayout, chat_field)); }
-	// The widget of record k's slot, and the picker of a civilization of
-	// record k (1 to 8).
+	// The widget of record k's slot.
 	uint32_t slot_widget(uint32_t k) const { return slot_widgets().addr + k * slot_widget_size; }
-	static constexpr uint32_t civ_picker_size = 0x34c0;
-	Picker civ_picker(uint32_t k) const { return {mem, civ_pickers().addr + (k - 1) * civ_picker_size}; }
 	// The colour of the log's lines of the session's own (RGB555's black, the
 	// colour flag set).
 	static constexpr uint32_t log_black = 0x80000000;
 };
 
-inline MpSession the_mp_session(const rc::Cpu& c) { return {c.mem, globals::mp_session}; }
+CIV3_GLOBAL(the_mp_session, mp_session, MpSession);
 
 } // namespace civ3::net

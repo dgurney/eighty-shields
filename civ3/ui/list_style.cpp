@@ -4,6 +4,11 @@
 
 namespace civ3::ui {
 
+namespace {
+CIV3_GLOBAL(default_fonts, list_font_defaults, uint32_t[3]);
+CIV3_GLOBAL(default_style_values, list_color_defaults, int32_t[13]);
+}
+
 uint32_t window_set_font(rc::Cpu&, ListBoxBase self, DrawingFont main, uint32_t selected, uint32_t alternate) {
 	if (!main) return 3;
 	if (main.jgl_font()) self.fonts()[0] = main.addr;
@@ -35,9 +40,9 @@ void list_set_alternate_text_style(rc::Cpu&, ListBoxBase self, int32_t color, in
 
 uint32_t control_set_default_fonts(rc::Cpu& c, DrawingFont main, uint32_t selected, uint32_t alternate) {
 	if (!main) return 3;
-	if (main.jgl_font()) rc::wr32(c.mem, globals::list_font_defaults, main.addr);
-	rc::wr32(c.mem, globals::list_font_defaults + 4, selected);
-	rc::wr32(c.mem, globals::list_font_defaults + 8, alternate);
+	if (main.jgl_font()) default_fonts(c)[0] = main.addr;
+	default_fonts(c)[1] = selected;
+	default_fonts(c)[2] = alternate;
 	return 0;
 }
 
@@ -45,21 +50,16 @@ void list_set_default_text_style(rc::Cpu& c, int32_t color, int32_t shadow, int3
 	if (style < 0 || style > 3) style = 0;
 	// Index three deliberately crosses each three-entry style array. The
 	// original accepts it, and its last store changes the following default.
-	const uint32_t offset = static_cast<uint32_t>(style) * 4;
-	rc::wr32(c.mem, globals::list_color_defaults + offset, color);
-	rc::wr32(c.mem, globals::list_color_defaults + offset + 0xc, shadow);
-	rc::wr32(c.mem, globals::list_color_defaults + offset + 0x18, dx);
-	rc::wr32(c.mem, globals::list_color_defaults + offset + 0x24, dy);
+	const uint32_t index = static_cast<uint32_t>(style);
+	const Array<Field<int32_t>, 13> values = default_style_values(c);
+	values[index] = color;
+	values[3 + index] = shadow;
+	values[6 + index] = dx;
+	values[9 + index] = dy;
 }
 
 } // namespace civ3::ui
 
-CIV3_NATIVE(thiscall, civ3::ui::window_set_font, window_set_font);
-CIV3_NATIVE(thiscall, civ3::ui::window_set_text_color, window_set_text_color);
-CIV3_NATIVE(thiscall, civ3::ui::list_set_selected_text_style, list_set_selected_text_style);
-CIV3_NATIVE(thiscall, civ3::ui::list_set_alternate_text_style, list_set_alternate_text_style);
-CIV3_NATIVE(cdecl, civ3::ui::control_set_default_fonts, control_set_default_fonts);
-CIV3_NATIVE(cdecl, civ3::ui::list_set_default_text_style, list_set_default_text_style);
 
 CIV3_ADAPTER(window_set_font, civ3::ui::window_set_font);
 CIV3_ADAPTER(window_set_text_color, civ3::ui::window_set_text_color);

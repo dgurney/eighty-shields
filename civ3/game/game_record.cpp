@@ -22,24 +22,23 @@
 // copy over them; a failed allocation crashes it in the clears, as the
 // original.
 
+#include "civ3/game/native/game_record.h"
+#include "civ3/engine/native/dataio.h"
+#include "civ3/game/scenario.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/game.h"
+#include "civ3/game/save.h"
+#include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 
 #include <cstring>
 
-CIV3_HAND_WRITTEN(dataio_write);
-CIV3_HAND_WRITTEN(dataio_read);
-CIV3_HAND_WRITTEN(dataio_record_size);
-CIV3_HAND_WRITTEN(dataio_destruct);
-CIV3_HAND_WRITTEN(plague_destruct);
 
 namespace {
 
 using civ3::DataIO;
 using civ3::Date;
-using civ3::Field;
 using civ3::Game;
 using civ3::gaddr;
 using rc::Cpu;
@@ -59,9 +58,9 @@ constexpr int32_t version_with_date_read = 2, version_with_plague = 3, version_w
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-int32_t tech_count(const Cpu& c) { return Field<int32_t>(c.mem, civ3::globals::scenario_tech_count); }
-int32_t building_count(const Cpu& c) { return Field<int32_t>(c.mem, civ3::globals::scenario_building_count); }
-int32_t unit_type_count(const Cpu& c) { return Field<int32_t>(c.mem, civ3::globals::scenario_unit_type_count); }
+int32_t tech_count(const Cpu& c) { return civ3::the_scenario(c).tech_count(); }
+int32_t building_count(const Cpu& c) { return civ3::the_scenario(c).building_count(); }
+int32_t unit_type_count(const Cpu& c) { return civ3::the_scenario(c).unit_type_count(); }
 
 uint32_t allocate(Cpu& c, uint32_t size) { return civ3::direct<civ3::crt::operator_new>(c, size).addr; }
 
@@ -72,11 +71,11 @@ void set_short_block(Cpu& c, const Game& g) { g.io().set_block(c, g, CIV3_SAVED(
 
 // `n` bytes of an array to the record at `at`, and past them.
 void put(Cpu& c, uint32_t bytes, uint32_t& at, uint32_t array, uint32_t n) {
-	civ3::copy_forward(c, bytes + at, array, n);
+	civ3::Bytes(c, bytes + at).copy_forward(c, civ3::Bytes(c, array), n);
 	at += n;
 }
 void get(Cpu& c, uint32_t array, uint32_t bytes, uint32_t& at, uint32_t n) {
-	civ3::copy_forward(c, array, bytes + at, n);
+	civ3::Bytes(c, array).copy_forward(c, civ3::Bytes(c, bytes + at), n);
 	at += n;
 }
 
@@ -90,11 +89,11 @@ template <class P> void release(Cpu& c, P array) {
 // The elements of the PRTO arrays in a save before major 17: the base unit
 // types' where the scenario's BIQ is 3.0 or later.
 int32_t old_unit_type_count(Cpu& c) {
-	const uint32_t minor = Field<uint32_t>(c.mem, civ3::globals::scenario_biq_minor);
-	const int32_t major = Field<int32_t>(c.mem, civ3::globals::scenario_biq_major);
+	const uint32_t minor = civ3::the_scenario(c).version().minor();
+	const int32_t major = static_cast<int32_t>(civ3::the_scenario(c).version().major().get());
 	const double version = static_cast<double>(minor) * static_cast<double>(biq_minor_scale) + static_cast<double>(major);
 	if (version < static_cast<double>(biq_with_base_unit_types)) return unit_type_count(c);
-	return Field<int32_t>(c.mem, civ3::globals::scenario_base_unit_type_count);
+	return civ3::the_scenario(c).base_unit_type_count();
 }
 
 } // namespace
@@ -200,7 +199,7 @@ void reset_building_arrays(Cpu& c, Game g) {
 int32_t write(Cpu& c, Game g, gaddr<uint8_t> bytes) {
 	g.record_version() = Game::current_record_version;
 	set_block(c, g);
-	uint32_t at = call_method(c, civ3_dataio_write, g.addr, {bytes.addr});
+	uint32_t at = civ3::direct<civ3::engine::dataio_write>(c, civ3::DataIO(c, g.addr), bytes.addr);
 	const uint32_t techs = u32(tech_count(c)) * 4, units = u32(unit_type_count(c)) * 4;
 	if (g.per_continent()) put(c, bytes.addr, at, g.per_continent().get(), u32(g.continent_count()) << 2);
 	if (g.per_tech_1()) put(c, bytes.addr, at, g.per_tech_1().get(), techs);
@@ -211,11 +210,11 @@ int32_t write(Cpu& c, Game g, gaddr<uint8_t> bytes) {
 	if (g.unit_type_kinds()) put(c, bytes.addr, at, g.unit_type_kinds().get(), units);
 	if (g.unit_type_kinds_often()) put(c, bytes.addr, at, g.unit_type_kinds_often().get(), units);
 	if (g.tech_kinds()) put(c, bytes.addr, at, g.tech_kinds().get(), techs);
-	at += g.date().call_virtual(c, DataIO::write_slot, {bytes.addr + at});
-	at += g.plague().call_virtual(c, DataIO::write_slot, {bytes.addr + at});
-	Field<int32_t>(c.mem, bytes.addr + at) = g.gold_for_capture();
+	at += ::civ3::DataIO(c, g.date().addr).write(c, bytes.addr + at);
+	at += ::civ3::DataIO(c, g.plague().addr).write(c, bytes.addr + at);
+	civ3::Bytes(c, bytes).at<int32_t>(at) = g.gold_for_capture();
 	at += 4;
-	Field<int32_t>(c.mem, bytes.addr + at) = g.aggression();
+	civ3::Bytes(c, bytes).at<int32_t>(at) = g.aggression();
 	return static_cast<int32_t>(at + 4);
 }
 
@@ -229,17 +228,17 @@ int32_t read(Cpu& c, Game g, gaddr<const uint8_t> bytes) {
 	global.airbase_count() = 0;
 	global.victory_location_count() = 0;
 	g.record_version() = 0;
-	const int32_t major = Field<int32_t>(c.mem, globals::save_major);
+	const int32_t major = civ3::save_major(c).get();
 	uint32_t at;
 	if (major < first_major_with_version) {
 		set_short_block(c, g);
-		at = call_method(c, civ3_dataio_read, g.addr, {bytes.addr});
+		at = civ3::direct<civ3::engine::dataio_read>(c, civ3::DataIO(c, g.addr), bytes.addr);
 		const uint32_t block = u32(g.io().size());
 		if (major < first_major_with_cleared_block && at < block)
-			civ3::guest_fill(c, g.save_nonce().addr + at, 0, block - at);
+			civ3::Bytes(c, g.save_nonce().addr + at).fill(0, block - at);
 	} else {
 		set_block(c, g);
-		at = call_method(c, civ3_dataio_read, g.addr, {bytes.addr});
+		at = civ3::direct<civ3::engine::dataio_read>(c, civ3::DataIO(c, g.addr), bytes.addr);
 	}
 
 	const int32_t continents = g.continent_count();
@@ -283,16 +282,16 @@ int32_t read(Cpu& c, Game g, gaddr<const uint8_t> bytes) {
 	if (tech_count(c) && g.tech_kinds()) get(c, g.tech_kinds().get(), bytes.addr, at, u32(tech_count(c)) * 4);
 
 	const int32_t version = g.record_version();
-	if (version == 1) at += g.date().call_virtual(c, Date::read_version_1, {bytes.addr + at});
-	else if (version >= version_with_date_read) at += g.date().call_virtual(c, DataIO::read_slot, {bytes.addr + at});
-	if (g.record_version() >= version_with_plague) at += g.plague().call_virtual(c, DataIO::read_slot, {bytes.addr + at});
+	if (version == 1) at += g.date().read_old_record(c, bytes.addr + at);
+	else if (version >= version_with_date_read) at += ::civ3::DataIO(c, g.date().addr).read(c, bytes.addr + at);
+	if (g.record_version() >= version_with_plague) at += ::civ3::DataIO(c, g.plague().addr).read(c, bytes.addr + at);
 	const int32_t last = g.record_version();
 	if (last >= version_with_gold_for_capture) {
-		g.gold_for_capture() = Field<int32_t>(c.mem, bytes.addr + at);
+		g.gold_for_capture() = civ3::Bytes(c, bytes).at<int32_t>(at);
 		at += 4;
 	}
 	if (last >= version_with_aggression) {
-		g.aggression() = Field<int32_t>(c.mem, bytes.addr + at);
+		g.aggression() = civ3::Bytes(c, bytes).at<int32_t>(at);
 		at += 4;
 	}
 	return static_cast<int32_t>(at);
@@ -303,7 +302,7 @@ int32_t read(Cpu& c, Game g, gaddr<const uint8_t> bytes) {
 // where both their pointer and their count are set.
 int32_t record_size(Cpu& c, Game g) {
 	set_block(c, g);
-	uint32_t n = call_method(c, civ3_dataio_record_size, g.addr);
+	uint32_t n = civ3::direct<civ3::engine::dataio_record_size>(c, civ3::DataIO(c, g.addr));
 	const uint32_t techs = u32(tech_count(c)), buildings = u32(building_count(c)), units = u32(unit_type_count(c));
 	if (g.continent_count() && g.per_continent()) n += u32(g.continent_count()) * 4;
 	if (techs && g.per_tech_1()) n += techs * 4;
@@ -318,8 +317,8 @@ int32_t record_size(Cpu& c, Game g) {
 		if (g.unit_type_kinds_often()) n += units * 4;
 	}
 	if (techs && g.tech_kinds()) n += techs * 4;
-	n += call_method(c, civ3_dataio_record_size, g.date().addr);
-	n += g.plague().call_virtual(c, DataIO::record_size_slot);
+	n += civ3::direct<civ3::engine::dataio_record_size>(c, civ3::DataIO(c, g.date().addr));
+	n += ::civ3::DataIO(c, g.plague().addr).record_size(c);
 	return static_cast<int32_t>(n + 8);
 }
 
@@ -331,49 +330,59 @@ int32_t record_size(Cpu& c, Game g) {
 // vtables and the size directly. Each returns the record's bytes.
 namespace {
 
-using civ3::call_method;
 using civ3::Plague;
 
 void first_block(Cpu& c, const Plague& p) { p.io().set_block(c, p, CIV3_SAVED(Plague, unknown_1c, unknown_1c)); }
 void second_block(Cpu& c, const Plague& p) { p.io().set_block(c, p, CIV3_SAVED(Plague, occurrences, unknown_24)); }
 
-uint32_t plague_move(Cpu& c, const Plague& p, rc::HostFn move, uint32_t slot, uint32_t bytes) {
+template <auto Move, class MoveDate>
+uint32_t plague_move(Cpu& c, Plague p, gaddr<void> bytes, MoveDate move_date) {
 	first_block(c, p);
-	uint32_t n = call_method(c, move, p.addr, {bytes});
+	uint32_t n = civ3::direct<Move>(c, p.io(), bytes);
 	second_block(c, p);
-	n += call_method(c, move, p.addr, {bytes + n});
-	n += p.start().call_virtual(c, slot, {bytes + n});
-	return n + p.checked().call_virtual(c, slot, {bytes + n});
+	n += civ3::direct<Move>(c, p.io(), bytes.addr + n);
+	n += move_date(p.start().io(), c, bytes.addr + n);
+	return n + move_date(p.checked().io(), c, bytes.addr + n);
 }
 
 } // namespace
 
-CIV3_THISCALL(plague_read, 1) { return plague_move(c, Plague(c, c.ecx), civ3_dataio_read, DataIO::read_slot, A(0)); }
-CIV3_THISCALL(plague_write, 1) { return plague_move(c, Plague(c, c.ecx), civ3_dataio_write, DataIO::write_slot, A(0)); }
-CIV3_THISCALL(plague_record_size, 0) {
-	const Plague p(c, c.ecx);
-	first_block(c, p);
-	uint32_t n = call_method(c, civ3_dataio_record_size, p.addr);
-	second_block(c, p);
-	n += call_method(c, civ3_dataio_record_size, p.addr);
-	n += call_method(c, civ3_dataio_record_size, p.start().addr);
-	return n + call_method(c, civ3_dataio_record_size, p.checked().addr);
+uint32_t civ3::game::plague_read(rc::Cpu& c, Plague p, gaddr<void> bytes) {
+	return plague_move<civ3::engine::dataio_read>(c, p, bytes,
+		[](DataIO date, Cpu& cpu, gaddr<void> buffer) { return date.read(cpu, buffer); });
 }
+CIV3_ADAPTER(plague_read, civ3::game::plague_read);
+
+uint32_t civ3::game::plague_write(rc::Cpu& c, Plague p, gaddr<void> bytes) {
+	return plague_move<civ3::engine::dataio_write>(c, p, bytes,
+		[](DataIO date, Cpu& cpu, gaddr<void> buffer) { return date.write(cpu, buffer); });
+}
+CIV3_ADAPTER(plague_write, civ3::game::plague_write);
+
+uint32_t civ3::game::plague_record_size(rc::Cpu& c, const civ3::Plague p) {
+	first_block(c, p);
+	uint32_t n = civ3::direct<civ3::engine::dataio_record_size>(c, civ3::DataIO(c, p.addr));
+	second_block(c, p);
+	n += civ3::direct<civ3::engine::dataio_record_size>(c, civ3::DataIO(c, p.addr));
+	n += civ3::direct<civ3::engine::dataio_record_size>(c, civ3::DataIO(c, p.start().addr));
+	return n + civ3::direct<civ3::engine::dataio_record_size>(c, civ3::DataIO(c, p.checked().addr));
+}
+CIV3_ADAPTER(plague_record_size, civ3::game::plague_record_size);
 
 // Its destructor: its dates' DataIOs', then its own; and its deleting
 // destructor (slot 0).
-CIV3_THISCALL(plague_destruct, 0) {
-	const Plague p(c, c.ecx);
-	call_method(c, civ3_dataio_destruct, p.checked().addr);
-	call_method(c, civ3_dataio_destruct, p.start().addr);
-	return call_method(c, civ3_dataio_destruct, p.addr);
+void civ3::game::plague_destruct(rc::Cpu& c, Plague p) {
+	civ3::direct<civ3::engine::dataio_destruct>(c, civ3::DataIO(c, p.checked().addr));
+	civ3::direct<civ3::engine::dataio_destruct>(c, civ3::DataIO(c, p.start().addr));
+	civ3::direct<civ3::engine::dataio_destruct>(c, p.io());
 }
-CIV3_THISCALL(plague_delete, 1) {
-	const uint32_t self = c.ecx;
-	call_method(c, civ3_plague_destruct, self);
-	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, gaddr<void>(self));
-	return self;
+CIV3_ADAPTER(plague_destruct, civ3::game::plague_destruct);
+civ3::Plague civ3::game::plague_delete(rc::Cpu& c, Plague p, uint32_t flags) {
+	civ3::direct<plague_destruct>(c, p);
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, gaddr<void>(p.addr));
+	return p;
 }
+CIV3_ADAPTER(plague_delete, civ3::game::plague_delete);
 
 CIV3_ADAPTER(game_write, civ3::game::write);
 CIV3_ADAPTER(game_read, civ3::game::read);

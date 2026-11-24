@@ -1,5 +1,46 @@
 // The lobby's filters (civ3/include/civ3/ui/mp_filters.h).
 
+#include "civ3/ui/front_end.h"
+#include "civ3/engine/native/feedback.h"
+#include "civ3/engine/native/drawing.h"
+#include "civ3/ui/popup.h"
+#include "civ3/engine/native/text_alignment.h"
+#include "civ3/libs/gamespy.h"
+#include "civ3/ui/native/ui_styles.h"
+#include "civ3/crt/host.h"
+#include "civ3/engine/native/text_fields.h"
+#include "civ3/engine/native/text_helpers.h"
+#include "civ3/engine/native/surface.h"
+#include "civ3/engine/native/window_create.h"
+#include "civ3/game/audio.h"
+#include "civ3/engine/window_graphics.h"
+#include "civ3/ui/native/picker.h"
+#include "civ3/ui/mp_lobby.h"
+#include "civ3/engine/native/form.h"
+#include "civ3/engine/native/sprites.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/code.h"
+#include "civ3/engine/files.h"
+#include "civ3/ui/main_screen.h"
+#include "civ3/guest/frame.h"
+#include "civ3/source_literals.h"
+#include "civ3/ui/source_literals.h"
+#include "civ3/guest/override.h"
+
+namespace {
+
+CIV3_GLOBAL(mp_filter_players, mp_filter_players, uint32_t);
+CIV3_GLOBAL(mp_filter_types, mp_filter_types, uint32_t);
+CIV3_GLOBAL(mp_filter_rules, mp_filter_rules, uint32_t);
+CIV3_GLOBAL(mp_filter_states, mp_filter_states, uint32_t);
+CIV3_GLOBAL(mp_filter_ping, mp_filter_ping, int32_t);
+namespace source_literals {
+
+CIV3_STRING(str_filters_background, "art\\Multiplayer\\x_filters background.pcx");
+
+} // namespace source_literals
+} // namespace
+
 #include "civ3/ui/mp_filters.h"
 
 #include <array>
@@ -11,40 +52,10 @@
 #include "civ3/game/paths.h"
 #include "civ3/game/prefs.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/override.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/name_list.h"
 
-CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_HAND_WRITTEN(form_construct);
-CIV3_HAND_WRITTEN(sprite_construct);
-CIV3_HAND_WRITTEN(sprite_release);
-CIV3_HAND_WRITTEN(sprite_from_surface);
-CIV3_HAND_WRITTEN(sprite_draw);
-CIV3_HAND_WRITTEN(picker_construct);
-CIV3_HAND_WRITTEN(picker_destruct);
-CIV3_HAND_WRITTEN(picker_create);
-CIV3_HAND_WRITTEN(picker_reset);
-CIV3_HAND_WRITTEN(picker_add);
-CIV3_HAND_WRITTEN(picker_select);
-CIV3_HAND_WRITTEN(surface_construct);
-CIV3_HAND_WRITTEN(surface_destruct);
-CIV3_HAND_WRITTEN(surface_release);
-CIV3_HAND_WRITTEN(pcx_read);
-CIV3_HAND_WRITTEN(window_create);
-CIV3_HAND_WRITTEN(font_get);
-CIV3_HAND_WRITTEN(surface_set_font);
-CIV3_HAND_WRITTEN(surface_set_style0);
-CIV3_HAND_WRITTEN(surface_draw_text);
-CIV3_HAND_WRITTEN(surface_draw_text_centered);
-CIV3_HAND_WRITTEN(text_spread);
-CIV3_HAND_WRITTEN(play_sound_effect);
-CIV3_HAND_WRITTEN(feedback_on);
-CIV3_HAND_WRITTEN(feedback_play);
-CIV3_HAND_WRITTEN(close_popups);
-CIV3_HAND_WRITTEN(gamespy_peer_think);
-CIV3_HAND_WRITTEN(atexit);
 
 namespace civ3::ui {
 
@@ -53,19 +64,19 @@ namespace {
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 uint32_t label(rc::Cpu& c, uint32_t depth, uint32_t offset) {
-	return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
-	                 {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + offset)});
+	return civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
+		civ3::StringPool(c, civ3::the_text_buffer(c).addr), civ3::text_labels(c)[(offset) / 4].get()).addr;
 }
 
-uint32_t length(const rc::Cpu& c, uint32_t text) { return static_cast<uint32_t>(std::strlen(ptr(c, text))); }
+uint32_t length(const rc::Cpu& c, uint32_t text) { return static_cast<uint32_t>(::civ3::Bytes(c, text).str().size()); }
 
 // The game's temporary string emptied and a label appended to it, as the
 // originals copy one there.
 uint32_t set_temp(rc::Cpu& c, uint32_t depth, uint32_t offset) {
-	rc::wr8(c.mem, globals::temp_str, 0);
+	civ3::temp_str(c).bytes()[0] = 0;
 	const uint32_t text = label(c, depth, offset);
-	copy_str(c, globals::temp_str + length(c, globals::temp_str), text);
-	return globals::temp_str;
+	::civ3::Bytes(c, civ3::temp_str(c).addr + length(c, civ3::temp_str(c).addr)).strcpy(::civ3::Bytes(c, text));
+	return civ3::temp_str(c).addr;
 }
 
 // A box: its label, and its place among `boxes`, which the set-up stores
@@ -117,68 +128,70 @@ uint32_t bits(MpFilters self, uint32_t first, uint32_t count) {
 }
 
 void end(rc::Cpu& c, MpFilters self) {
-	call_virtual(c, self.addr, Window::close_slot);
-	call_virtual(c, self.addr, Window::end_modal_slot);
+	::civ3::Window(c, self.addr).close(c);
+	::civ3::Window(c, self.addr).end_modal(c);
 }
 
 } // namespace
 
 MpFilters mp_filters_construct(rc::Cpu& c, MpFilters self) {
-	call_method(c, civ3_form_construct, self.addr);
-	call_method(c, civ3_sprite_construct, self.background().addr);
+	civ3::direct<civ3::engine::form_construct>(c, civ3::Form(c, self.addr));
+	civ3::direct<civ3::engine::sprite_construct>(c, civ3::Sprite(c, self.background().addr));
 	direct<button_construct>(c, self.ok_button());
 	direct<button_construct>(c, self.cancel_button());
 	const Picker picker = self.ping_picker();
-	call_method(c, civ3_picker_construct, picker.addr);
-	picker.vtable() = globals::mp_filters_picker_vtable;
+	civ3::direct<civ3::ui::picker_construct>(c, civ3::Picker(c, picker.addr));
+	picker.vtable() = CIV3_VTABLE(mp_filters_picker_vtable);
 	self.ping_picker_unknown() = 0;
-	self.form().window().vtable() = globals::mp_filters_vtable;
-	self.form().surface().vtable() = globals::mp_filters_surface_vtable;
+	self.form().window().vtable() = CIV3_VTABLE(mp_filters_vtable).addr;
+	self.form().surface().vtable() = CIV3_VTABLE(mp_filters_surface_vtable).addr;
 	return self;
 }
 
 void mp_filters_destruct(rc::Cpu& c, MpFilters self) {
-	self.form().window().vtable() = globals::mp_filters_vtable;
-	self.form().surface().vtable() = globals::mp_filters_surface_vtable;
+	self.form().window().vtable() = CIV3_VTABLE(mp_filters_vtable).addr;
+	self.form().surface().vtable() = CIV3_VTABLE(mp_filters_surface_vtable).addr;
 	const Picker picker = self.ping_picker();
-	picker.vtable() = globals::mp_filters_picker_vtable;
+	picker.vtable() = CIV3_VTABLE(mp_filters_picker_vtable);
 	self.ping_picker_unknown() = 0;
-	call_method(c, civ3_picker_destruct, picker.addr);
+	civ3::direct<civ3::ui::picker_destruct>(c, civ3::Picker(c, picker.addr));
 	destruct_popup_button<Inline::once>(c, 0, self.cancel_button());
 	destruct_popup_button<Inline::once>(c, 0, self.ok_button());
 	// The sprite's destructor, inlined: its vtable, then its release.
-	self.background().vtable() = globals::sprite_vtable;
-	call_method(c, civ3_sprite_release, self.background().addr);
-	call_method(c, civ3_form_destruct, self.addr);
+	self.background().vtable() = CIV3_VTABLE(sprite_vtable);
+	civ3::direct<civ3::engine::sprite_release>(c, civ3::Sprite(c, self.background().addr));
+	civ3::direct<civ3::engine::form_destruct>(c, civ3::Form(c, self.addr));
 }
 
 void mp_filters_load_background(rc::Cpu& c, MpFilters self) {
 	// The surface the picture is read into, where the original's frame has
 	// it; the calls go below it.
 	constexpr uint32_t depth = 0x2cc;
-	const uint32_t surface = c.esp - 0x2c4;
-	method_at(c, depth, civ3_surface_construct, surface);
+	const uint32_t surface = Frame(c).local<Surface>(0x2c4).addr;
+	civ3::direct_at<civ3::engine::surface_construct>(c, depth, civ3::Surface(c, surface));
 	const gaddr<char> path = direct_at<paths::scenario_resolve>(
-	    c, depth, the_scenario(c), gaddr<const char>(globals::str_filters_background), true);
-	method_at(c, depth, civ3_pcx_read, surface, {path.addr, 0, 0, 0x100, 2});
+	    c, depth, civ3::the_scenario(c), gaddr<const char>(::source_literals::str_filters_background.ptr().addr), true);
+	civ3::direct_at<civ3::engine::pcx_read>(c, depth, civ3::Surface(c, surface), path.addr, 0, 0, 0x100, 2);
 	// The whole surface: its jgl surface's height (slot 0xdc) and width
 	// (0xd8), none without one.
 	const uint32_t jgl = Surface(c, surface).jgl_surface();
 	uint32_t height = 0, width = 0;
 	if (jgl) {
-		height = virtual_at(c, depth, jgl, jgl_surface::height);
+		height = engine::WindowSurface(c, jgl).height_at(c, depth);
 		const uint32_t again = Surface(c, surface).jgl_surface();
-		width = again ? virtual_at(c, depth, again, jgl_surface::width) : 0;
+		width = again ? engine::WindowSurface(c, again).width_at(c, depth) : 0;
 	}
-	method_at(c, depth, civ3_sprite_from_surface, self.background().addr, {surface, 0, 0, width, height, 1, 1});
-	method_at(c, depth, civ3_surface_release, surface);
-	method_at(c, depth, civ3_surface_destruct, surface);
+	civ3::direct_at<civ3::engine::sprite_from_surface>(c, depth, civ3::Sprite(c, self.background().addr),
+		civ3::Surface(c, surface), 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
+	civ3::direct_at<civ3::engine::surface_release>(c, depth, civ3::Surface(c, surface));
+	civ3::direct_at<civ3::engine::surface_destruct>(c, depth, civ3::Surface(c, surface));
 }
 
 void mp_filters_setup(rc::Cpu& c, MpFilters self) {
-	const int32_t sw = Field<int32_t>(c.mem, globals::screen_width), sh = Field<int32_t>(c.mem, globals::screen_height);
-	call_method(c, civ3_window_create, self.addr,
-	            {u32((sw - 0x400) / 2), u32((sh - 0x300) / 2), 0x400, 0x300, 0, 0x20, globals::main_screen, 0, 0});
+	const int32_t sw = civ3::the_scenario(c).screen_width(), sh = civ3::the_scenario(c).screen_height();
+	civ3::direct<civ3::engine::window_create>(c, civ3::Form(c, self.addr), (sw - 0x400) / 2, (sh - 0x300) / 2,
+		0x400, 0x300, 0, 0x20, civ3::Window(c, civ3::the_main_screen(c).addr), civ3::Window(c, 0),
+		civ3::engine::WindowFrameMetrics(c, 0));
 	// The boxes' places, by `boxes`' index: x 0xf8 to 0x1de, and 0xe pixels
 	// high from each top.
 	static constexpr std::array<int32_t, MpFilters::boxes_count> tops = {
@@ -192,55 +205,55 @@ void mp_filters_setup(rc::Cpu& c, MpFilters self) {
 	}
 	for (uint32_t k = 0; k < MpFilters::boxes_count; ++k) self.checked()[k] = 0;
 	self.hovered() = -1;
-	const auto from = [&](uint32_t global, uint32_t first, uint32_t count) {
-		const uint32_t v = rc::rd32(c.mem, global);
+	const auto from = [&](uint32_t v, uint32_t first, uint32_t count) {
 		for (uint32_t k = 0; k < count; ++k)
 			if (v & (1u << k)) self.checked()[first + k] = 1;
 	};
-	from(globals::mp_filter_players, MpFilters::players_first, 2);
-	from(globals::mp_filter_types, MpFilters::types_first, 3);
-	from(globals::mp_filter_states, MpFilters::states_first, 3);
-	from(globals::mp_filter_rules, MpFilters::rules_first, 7);
-	self.ping() = Field<int32_t>(c.mem, globals::mp_filter_ping);
+	from(mp_filter_players(c).get(), MpFilters::players_first, 2);
+	from(mp_filter_types(c).get(), MpFilters::types_first, 3);
+	from(mp_filter_states(c).get(), MpFilters::states_first, 3);
+	from(mp_filter_rules(c).get(), MpFilters::rules_first, 7);
+	self.ping() = mp_filter_ping(c).get();
 	// The picker's drop list emptied, its selection, top row and lines
 	// none; then its choices, "< 200", "< 400" and "All".
 	const Picker picker = self.ping_picker();
-	const ListBox drop(c, picker.addr + Picker::drop_list_at);
+	const ListBox drop = picker.drop().box();
 	direct<name_list_clear>(c, drop.base().rows());
 	drop.base().selected() = 0;
 	drop.top() = 0;
 	drop.lines() = 0;
 	static constexpr std::array<uint32_t, 3> pings = {0xe8, 0xec, 0xf0};
 	for (uint32_t k = 0; k < pings.size(); ++k)
-		call_method(c, civ3_picker_add, picker.addr, {set_temp(c, 0, pings[k]), k});
-	call_method(c, civ3_picker_create, picker.addr, {0xfb, 0x6f, 0x55, 0x56, self.addr, 0});
+		civ3::direct<civ3::ui::picker_add>(c, picker, set_temp(c, 0, pings[k]), static_cast<int32_t>(k));
+	civ3::direct<civ3::ui::picker_create>(c, picker, 0xfb, 0x6f, 0x55, 0x56,
+		civ3::Window(c, self.addr), 0);
 	self.ping_picker_unknown() = 0;
-	call_method(c, civ3_picker_reset, picker.addr);
+	civ3::direct<civ3::ui::picker_reset>(c, civ3::Picker(c, picker.addr));
 	// The buttons, OK (0) and Cancel (1), each of its sprites' size, with
 	// its tooltip.
-	const auto button = [&](Button b, int32_t id, int32_t x, uint32_t sprites, uint32_t tip, uint32_t text) {
-		const Sprite first(c, sprites);
+	const auto button = [&](Button b, int32_t id, int32_t x, const Array<Sprite, 3>& sprites, uint32_t tip, uint32_t text) {
+		const Sprite first = sprites[0];
 		direct<button_create>(c, b, gaddr<const char>(0), id, x, 0x2da, first.width().get(), first.height().get(),
 		                      gaddr<void>(self.addr), 0u);
-		for (uint32_t k = 0; k < 3; ++k) b.images()[k] = sprites + Sprite::size * k;
-		rc::wr8(c.mem, tip, 0);
-		copy_str(c, tip + length(c, tip), label(c, 0, text));
+		for (uint32_t k = 0; k < 3; ++k) b.images()[k] = sprites[k].addr;
+		Bytes(c, tip).at<uint8_t>(0) = 0;
+		::civ3::Bytes(c, tip + length(c, tip)).strcpy(::civ3::Bytes(c, label(c, 0, text)));
 		direct<button_set_tooltip>(c, b, gaddr<const char>(tip));
-		call_virtual(c, b.addr, Window::open_slot, {0});
-		call_virtual(c, b.addr, Window::refresh_slot);
+		::civ3::Window(c, b.addr).open(c, 0);
+		::civ3::Window(c, b.addr).refresh(c);
 	};
-	button(self.ok_button(), 0, 0x3c0, globals::ok_button_sprites, self.ok_tip().addr, labels::ok);
-	button(self.cancel_button(), 1, 0x3de, globals::close_button_sprites, self.cancel_tip().addr, labels::cancel);
+	button(self.ok_button(), 0, 0x3c0, ok_button_sprites(c), self.ok_tip().addr, labels::ok);
+	button(self.cancel_button(), 1, 0x3de, close_button_sprites(c), self.cancel_tip().addr, labels::cancel);
 }
 
 void mp_filters_run(rc::Cpu& c, MpFilters self) {
 	direct<mp_filters_load_background>(c, self);
 	direct<mp_filters_setup>(c, self);
-	call_virtual(c, self.addr, Window::open_slot, {0});
-	call_method(c, civ3_picker_select, self.ping_picker().addr, {u32(self.ping())});
-	call(c, civ3_close_popups, {0});
-	call_virtual(c, self.addr, Window::run_slot, {0, 0, 0});
-	call_method(c, civ3_sprite_release, self.background().addr);
+	::civ3::Window(c, self.addr).open(c, 0);
+	civ3::direct<civ3::ui::picker_select>(c, civ3::Picker(c, self.ping_picker().addr), self.ping());
+	civ3::direct<civ3::ui::close_popups>(c, false);
+	::civ3::Window(c, self.addr).run(c, 0, 0, 0);
+	civ3::direct<civ3::engine::sprite_release>(c, civ3::Sprite(c, self.background().addr));
 }
 
 void mp_filters_apply(rc::Cpu& c, MpFilters self) {
@@ -249,60 +262,69 @@ void mp_filters_apply(rc::Cpu& c, MpFilters self) {
 	const uint32_t rules = bits(self, MpFilters::rules_first, 7);
 	const uint32_t states = bits(self, MpFilters::states_first, 3);
 	const int32_t ping = self.ping();
-	direct<prefs::write_int>(c, gaddr<const char>(globals::str_type_filters), types, 1);
-	direct<prefs::write_int>(c, gaddr<const char>(globals::str_player_filters), players, 1);
-	direct<prefs::write_int>(c, gaddr<const char>(globals::str_rules_filters), rules, 1);
-	direct<prefs::write_int>(c, gaddr<const char>(globals::str_state_filters), states, 1);
-	direct<prefs::write_int>(c, gaddr<const char>(globals::str_ping_filters), u32(ping), 0);
-	rc::wr32(c.mem, globals::mp_filter_players, players);
-	rc::wr32(c.mem, globals::mp_filter_types, types);
-	rc::wr32(c.mem, globals::mp_filter_rules, rules);
-	rc::wr32(c.mem, globals::mp_filter_states, states);
-	rc::wr32(c.mem, globals::mp_filter_ping, u32(ping));
+	direct<prefs::write_int>(c, gaddr<const char>(::civ3::source_literals::str_type_filters.ptr().addr), types, 1);
+	direct<prefs::write_int>(c, gaddr<const char>(::civ3::source_literals::str_player_filters.ptr().addr), players, 1);
+	direct<prefs::write_int>(c, gaddr<const char>(::civ3::source_literals::str_rules_filters.ptr().addr), rules, 1);
+	direct<prefs::write_int>(c, gaddr<const char>(::civ3::source_literals::str_state_filters.ptr().addr), states, 1);
+	direct<prefs::write_int>(c, gaddr<const char>(::civ3::source_literals::str_ping_filters.ptr().addr), u32(ping), 0);
+	mp_filter_players(c) = players;
+	mp_filter_types(c) = types;
+	mp_filter_rules(c) = rules;
+	mp_filter_states(c) = states;
+	mp_filter_ping(c) = ping;
 }
 
 void mp_filters_draw(rc::Cpu& c, MpFilters self) {
-	call_method(c, civ3_sprite_draw, self.background().addr, {self.addr + Form::surface_at, 0, 0, 0});
+	civ3::direct<civ3::engine::sprite_draw>(c, civ3::Sprite(c, self.background().addr),
+		self.form().surface(), 0, 0, civ3::Palette(c, 0));
 	direct<mp_filters_draw_headings>(c, self);
 	direct<mp_filters_draw_boxes>(c, self);
 }
 
 void mp_filters_draw_headings(rc::Cpu& c, MpFilters self) {
-	const uint32_t surface = self.addr + Form::surface_at;
-	call_method(c, civ3_surface_set_style0, surface, {0x80000000, u32(-1), 2, 2});
-	call_method(c, civ3_surface_set_font, surface, {call(c, civ3_font_get, {0x18, 0, 0}), 0, 0, 0});
-	call_virtual(c, self.ok_button().addr, Window::refresh_slot);
-	call_virtual(c, self.cancel_button().addr, Window::refresh_slot);
+	const uint32_t surface = self.form().surface().addr;
+	civ3::direct<civ3::engine::surface_set_style0>(c, civ3::Surface(c, surface), 0x80000000, u32(-1), 2, 2);
+	const Surface font_surface(c, surface);
+	const DrawingFont main_font = civ3::ui::font_get_at(c, 0, 0x18, 0, 0);
+	direct<engine::surface_set_font>(c, font_surface, main_font, DrawingFont(c, 0), DrawingFont(c, 0), DrawingFont(c, 0));
+	::civ3::Window(c, self.ok_button().addr).refresh(c);
+	::civ3::Window(c, self.cancel_button().addr).refresh(c);
 	// "FILTERS", spread out and centred across the top.
 	const uint32_t temp = set_temp(c, 0, 0xd8);
-	call(c, civ3_text_spread, {temp, 0x104, 0x20, 2});
-	call_method(c, civ3_surface_draw_text_centered, surface, {temp, 0, 0x1a, 0x400, length(c, temp)});
+	civ3::direct<civ3::engine::text_spread>(c, temp, 0x104, 0x20, 2);
+	civ3::direct<civ3::engine::surface_draw_text_centered>(c, civ3::Surface(c, surface), temp, 0, 0x1a, 0x400,
+		static_cast<int32_t>(length(c, temp)));
 	// The headings: "HOST PERFORMANCE", "PLAYERS", "TYPE", "STATE" and
 	// "MODE".
 	static constexpr std::array<std::pair<uint32_t, int32_t>, 5> headings = {
 	    {{0xdc, 0x55}, {0x12c, 0x9d}, {0x120, 0xf7}, {0x128, 0x16c}, {0x124, 0x1e3}}};
 	for (const auto& [text, y] : headings) {
 		set_temp(c, 0, text);
-		call_method(c, civ3_surface_draw_text, surface, {temp, 100, u32(y), length(c, temp)});
+		civ3::direct<civ3::engine::surface_draw_text>(c, civ3::Surface(c, surface), temp, 100, u32(y),
+			static_cast<int32_t>(length(c, temp)));
 	}
 }
 
 void mp_filters_draw_boxes(rc::Cpu& c, MpFilters self) {
-	const uint32_t surface = self.addr + Form::surface_at;
-	call_method(c, civ3_surface_set_font, surface, {call(c, civ3_font_get, {0xe, 0, 0}), 0, 0, 0});
+	const uint32_t surface = self.form().surface().addr;
+	const Surface font_surface(c, surface);
+	const DrawingFont main_font = civ3::ui::font_get_at(c, 0, 0xe, 0, 0);
+	direct<engine::surface_set_font>(c, font_surface, main_font, DrawingFont(c, 0), DrawingFont(c, 0), DrawingFont(c, 0));
 	// The labels' colour by the display's format, which jgl's IsRGB565 says
 	// is never 565 (civ3/engine/pcx.h, jgl_object): RGB555's.
-	call_method(c, civ3_surface_set_style0, surface, {0x80007ff9u, u32(-1), 2, 2});
+	civ3::direct<civ3::engine::surface_set_style0>(c, civ3::Surface(c, surface), 0x80007ff9u, u32(-1), 2, 2);
 	for (uint32_t k = 0; k < MpFilters::boxes_count; ++k) {
 		if (k == turnless) continue;
 		const uint32_t temp = set_temp(c, 0, rows[k].label);
 		// The box's sprite: under the pointer, checked or not.
-		const uint32_t sprite = self.hovered() == static_cast<int32_t>(k) ? globals::check_box_sprites + Sprite::size
-		                        : self.checked()[k]                     ? globals::check_box_sprites + 2 * Sprite::size
-		                                                                : globals::check_box_sprites;
+		const uint32_t sprite = self.hovered() == static_cast<int32_t>(k) ? check_box_sprites(c)[1].addr
+		                        : self.checked()[k]                     ? check_box_sprites(c)[2].addr
+		                                                                : check_box_sprites(c)[0].addr;
 		const UiRect r = box_rect(self, k);
-		call_method(c, civ3_sprite_draw, sprite, {surface, u32(r.left()), u32(r.top()), 0});
-		call_method(c, civ3_surface_draw_text, surface, {temp, u32(r.left() + 0x16), u32(r.top()), length(c, temp)});
+		civ3::direct<civ3::engine::sprite_draw>(c, civ3::Sprite(c, sprite), civ3::Surface(c, surface),
+			u32(r.left()), u32(r.top()), civ3::Palette(c, 0));
+		civ3::direct<civ3::engine::surface_draw_text>(c, civ3::Surface(c, surface), temp, u32(r.left() + 0x16),
+			u32(r.top()), static_cast<int32_t>(length(c, temp)));
 	}
 }
 
@@ -311,8 +333,9 @@ void mp_filters_on_mouse_move(rc::Cpu& c, MpFilters self, int32_t x, int32_t y) 
 	if (box == static_cast<int32_t>(turnless)) return;
 	if (self.hovered() == box) return;
 	self.hovered() = box;
-	if (box != -1 && call(c, civ3_feedback_on)) call(c, civ3_feedback_play, {globals::str_mouseoverleft});
-	call_virtual(c, self.addr, Window::refresh_slot);
+	if (box != -1 && civ3::direct<civ3::engine::feedback_on>(c))
+		civ3::direct<civ3::engine::feedback_play>(c, ::civ3::source_literals::str_mouseoverleft.ptr());
+	::civ3::Window(c, self.addr).refresh(c);
 }
 
 void mp_filters_on_left_click(rc::Cpu& c, MpFilters self, int32_t x, int32_t y) {
@@ -322,8 +345,8 @@ void mp_filters_on_left_click(rc::Cpu& c, MpFilters self, int32_t x, int32_t y) 
 		Field<uint8_t> checked = self.checked()[u32(box)];
 		checked = checked.get() == 0;
 	}
-	call(c, civ3_play_sound_effect, {0xd});
-	call_virtual(c, self.addr, Window::refresh_slot);
+	civ3::direct<civ3::game::play_sound_effect>(c, 0xd);
+	::civ3::Window(c, self.addr).refresh(c);
 }
 
 int32_t mp_filters_on_key(rc::Cpu& c, MpFilters self, int32_t unused, int32_t key) {
@@ -338,15 +361,15 @@ int32_t mp_filters_on_key(rc::Cpu& c, MpFilters self, int32_t unused, int32_t ke
 void mp_filters_on_button(rc::Cpu& c, MpFilters self, int32_t id) {
 	if (id != 0 && id != 1) return;
 	if (id == 0) direct<mp_filters_apply>(c, self);
-	call_virtual(c, self.addr, Window::close_slot);
-	call(c, civ3_play_sound_effect, {u32(id)});
-	call_virtual(c, self.addr, Window::end_modal_slot);
+	::civ3::Window(c, self.addr).close(c);
+	civ3::direct<civ3::game::play_sound_effect>(c, u32(id));
+	::civ3::Window(c, self.addr).end_modal(c);
 }
 
 int32_t mp_filters_ping_chosen(rc::Cpu& c, Picker self) {
 	(void)self;
-	call(c, civ3_play_sound_effect, {0x1b});
-	const MpFilters filters(c, globals::mp_filters);
+	civ3::direct<civ3::game::play_sound_effect>(c, 0x1b);
+	const MpFilters filters = ::civ3::the_mp_filters(c);
 	const int32_t chosen = filters.ping_picker().chosen();
 	if (chosen != filters.ping()) filters.ping() = chosen;
 	return chosen;
@@ -354,7 +377,7 @@ int32_t mp_filters_ping_chosen(rc::Cpu& c, Picker self) {
 
 int32_t mp_filters_poll(rc::Cpu& c, MpFilters self) {
 	(void)self;
-	if (const uint32_t peer = rc::rd32(c.mem, globals::gamespy_peer)) call(c, civ3_gamespy_peer_think, {peer});
+	if (const uint32_t peer = ::civ3::gamespy_peer(c).get()) civ3::direct<civ3::gamespy::peer_think>(c, peer);
 	return 1;
 }
 
@@ -365,15 +388,15 @@ uint32_t mp_filters_delete(rc::Cpu& c, MpFilters self, int32_t flags) {
 }
 
 uint32_t mp_filters_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t flags) {
-	return direct<mp_filters_delete>(c, MpFilters(c, surface - Form::surface_at), flags);
+	return direct<mp_filters_delete>(c, MpFilters(c, Form::from_surface(Surface(c, surface)).addr), flags);
 }
 
 int32_t mp_filters_static_initialize(rc::Cpu& c) {
-	direct<mp_filters_construct>(c, MpFilters(c, globals::mp_filters));
-	return static_cast<int32_t>(call(c, civ3_atexit, {entries::mp_filters_static_destroy}));
+	direct<mp_filters_construct>(c, ::civ3::the_mp_filters(c));
+	return civ3::direct<civ3::crt::atexit>(c, civ3::code_of<&civ3::ui::mp_filters_static_destroy>());
 }
 
-void mp_filters_static_destroy(rc::Cpu& c) { direct<mp_filters_destruct>(c, MpFilters(c, globals::mp_filters)); }
+void mp_filters_static_destroy(rc::Cpu& c) { direct<mp_filters_destruct>(c, ::civ3::the_mp_filters(c)); }
 
 } // namespace civ3::ui
 

@@ -6,13 +6,14 @@
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/override.h"
+#include "civ3/engine/native/text_fields.h"
+#include "civ3/game/labels.h"
+#include "civ3/game/scenario.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/net/multiplayer.h"
+#include "civ3/ui/main_screen.h"
 #include "civ3/ui/victory_status.h"
 
-#include <cstring>
-
-CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 
 namespace civ3::ui::victory_text {
 
@@ -93,19 +94,19 @@ inline uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 inline int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 inline uint32_t bit(int32_t id) { return 1u << (u32(id) & 31); }
 
-inline int32_t screen_player(const rc::Cpu& c) { return Field<int32_t>(c.mem, globals::screen_player); }
+inline int32_t screen_player(const rc::Cpu& c) { return the_main_screen(c).screen_player(); }
 inline Player player_at(const rc::Cpu& c, int32_t p) { return civ3::player(c, u32(p)); }
 inline bool in_game(const rc::Cpu& c, int32_t id) { return (the_game(c).player_bits() & bit(id)) != 0; }
-inline biq::GameSetup game_setup(const rc::Cpu& c) { return {c.mem, globals::game_setup}; }
+inline biq::GameSetup game_setup(const rc::Cpu& c) { return the_scenario(c).game_setup(); }
 
 inline bool multiplayer(rc::Cpu& c, uint32_t depth = 0) {
-	return static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) != 0;
+	return direct_at<net::is_multiplayer>(c, depth);
 }
 // Whether the scenario's alliances win together (its alliances, and their
 // victory's kind not 0).
 inline bool alliances_win(rc::Cpu& c, uint32_t depth) {
 	return direct_at<biq::game_setup::has_alliances>(c, depth, game_setup(c)) &&
-	       Field<int32_t>(c.mem, globals::game_setup_alliance_victory_type) != 0;
+	       game_setup(c).alliance_victory_type() != 0;
 }
 inline int32_t alliance_of(rc::Cpu& c, uint32_t depth, int32_t race) {
 	return direct_at<biq::game_setup::civ_alliance>(c, depth, game_setup(c), race);
@@ -128,10 +129,10 @@ inline bool shown(rc::Cpu& c, uint32_t depth, VictoryStatus self, int32_t p) {
 // A label's text, as text_buffer_check_ptr gives it (the buffer's own, its
 // start, or none).
 inline uint32_t label_text(rc::Cpu& c, uint32_t depth, uint32_t offset) {
-	const uint32_t line = rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + offset);
-	return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer, {line});
+	const gaddr<const char> line = text_labels(c)[offset / sizeof(gaddr<const char>)].get();
+	return direct_at<engine::text_buffer_check_ptr>(c, depth, the_text_buffer(c), line).addr;
 }
-inline uint32_t length(const rc::Cpu& c, uint32_t text) { return static_cast<uint32_t>(std::strlen(ptr(c, text))); }
-inline void append(const rc::Cpu& c, uint32_t to, uint32_t text) { guest_strcat(c, to, text); }
+inline uint32_t length(const rc::Cpu& c, uint32_t text) { return static_cast<uint32_t>(Bytes(c, text).str().size()); }
+inline void append(const rc::Cpu& c, uint32_t to, uint32_t text) { Bytes(c, to).strcat(Bytes(c, text)); }
 
 } // namespace civ3::ui::victory_text

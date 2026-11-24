@@ -2,6 +2,12 @@
 // advance, the defender's fortifying, the attacker's return and the attack
 // of a bombarder, and a network game's queued fortifying.
 
+#include "civ3/guest/frame.h"
+#include "civ3/game/native/unit_life.h"
+#include "civ3/engine/native/animation.h"
+#include "civ3/game/scenario.h"
+#include "civ3/net/multiplayer.h"
+#include "civ3/ui/animator.h"
 #include "civ3/engine/animation.h"
 #include "civ3/game/animation_queue.h"
 #include "civ3/game/biq/unit_type.h"
@@ -11,15 +17,6 @@
 #include "civ3/guest/override.h"
 #include "platform/timer.h"
 
-CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_HAND_WRITTEN(animation_set_position);
-CIV3_HAND_WRITTEN(animation_complete);
-CIV3_HAND_WRITTEN(animation_show_attack_once);
-CIV3_HAND_WRITTEN(unit_type_art_has);
-CIV3_HAND_WRITTEN(unit_set_moving);
-CIV3_HAND_WRITTEN(animator_run);
-CIV3_HAND_WRITTEN(animator_wait);
-CIV3_HAND_WRITTEN(animator_play_unit);
 
 namespace civ3 {
 
@@ -30,23 +27,29 @@ using rc::Cpu;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-bool multiplayer(Cpu& c, uint32_t depth) { return static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) != 0; }
-void run(Cpu& c, uint32_t depth) { method_at(c, depth, civ3_animator_run, globals::animator); }
+bool multiplayer(Cpu& c, uint32_t depth) { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c,
+	depth)) != 0; }
+void run(Cpu& c, uint32_t depth) { civ3::direct_at<civ3::ui::animator_run>(c, depth,
+	civ3::the_animator(c)); }
 void play(Cpu& c, uint32_t depth, Unit u, int32_t kind) {
-	method_at(c, depth, civ3_animator_play_unit, globals::animator, {u.addr, u32(kind), 0});
+	civ3::direct_at<civ3::ui::animator_play_unit>(c, depth, civ3::the_animator(c),
+		u, kind, 0);
 }
 bool complete(Cpu& c, uint32_t depth, Animation a) {
-	return static_cast<uint8_t>(method_at(c, depth, civ3_animation_complete, a.addr + Animation::summary_at)) != 0;
+	return static_cast<uint8_t>(civ3::direct_at<civ3::engine::animation_complete>(c, depth,
+		a.summary())) != 0;
 }
-UnitType type_of(const Cpu& c, Unit u) { return Ptr<UnitType>(c.mem, globals::scenario_unit_types)[u32(u.type())]; }
+UnitType type_of(const Cpu& c, Unit u) { return civ3::the_scenario(c).unit_types()[u32(u.type())]; }
 bool type_has(Cpu& c, uint32_t depth, Unit u, uint32_t ability) {
 	return direct_at<biq::unit_type::has_ability>(c, depth, type_of(c, u), static_cast<int32_t>(ability));
 }
 // A unit's art has the animation of a kind.
 bool art_has(Cpu& c, uint32_t depth, Unit u, int32_t kind) {
-	return static_cast<uint8_t>(method_at(c, depth, civ3_unit_type_art_has, u.animation().info().get(), {u32(kind)})) != 0;
+	return static_cast<uint8_t>(civ3::direct_at<civ3::engine::unit_type_art_has>(c, depth,
+		civ3::UnitTypeArt(c, u.animation().info().get()), u32(kind))) != 0;
 }
-void set_moving(Cpu& c, uint32_t depth, Unit u, bool moving) { method_at(c, depth, civ3_unit_set_moving, u.addr, {moving}); }
+void set_moving(Cpu& c, uint32_t depth, Unit u, bool moving) { civ3::direct_at<civ3::game::unit_set_moving>(c,
+	depth, u, static_cast<uint8_t>(moving)); }
 
 // The map's pixels of a tile's x and y, before the animation's setters add
 // half a tile.
@@ -149,17 +152,18 @@ void animate_advance(Cpu& c, Fighter f, Unit attacker, Unit defender) {
 	// The neighbour's offsets, where the original's frame has them, as their
 	// addresses are passed on.
 	constexpr uint32_t depth = 0xc;
-	const uint32_t dx = c.esp - 0xc, dy = c.esp - 8;
-	direct_at<map::neighbor_offset>(c, depth, f.attack_direction(), gaddr<int32_t>{dx}, gaddr<int32_t>{dy});
+	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(0xc);
+	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(8);
+	direct_at<map::neighbor_offset>(c, depth, f.attack_direction(), dx.ptr(), dy.ptr());
 	const int32_t ax = f.attacker_x(), ay = f.attacker_y();
-	const int32_t x = (pixel_x(ax) + pixel_x(ax + Field<int32_t>(c.mem, dx))) / 2;
-	const int32_t y = (pixel_y(ay) + pixel_y(ay + Field<int32_t>(c.mem, dy))) / 2;
+	const int32_t x = (pixel_x(ax) + pixel_x(ax + dx)) / 2;
+	const int32_t y = (pixel_y(ay) + pixel_y(ay + dy)) / 2;
 	const Animation a = attacker.animation();
 	direct_at<animations::set_target>(c, depth, a, x, y);
 	a.queued_kind() = walk;
 	a.direction() = f.attack_direction();
 	if (!direct_at<shows_battle>(c, depth, f, attacker, defender, true)) {
-		method_at(c, depth, civ3_animation_set_position, a.addr, {u32(x), u32(y)});
+		civ3::direct_at<civ3::engine::animation_set_position>(c, depth, a, x, y);
 		run(c, depth);
 		return;
 	}
@@ -203,7 +207,8 @@ void animate_start(Cpu& c, Fighter f, Unit attacker, Unit defender) {
 	};
 	if (!fighting(defender)) defender.animation().queued_kind() = Animation::attack;
 	if (!fighting(attacker)) attacker.animation().queued_kind() = fortify;
-	if (!multiplayer(c, depth)) method_at(c, depth, civ3_animator_wait, globals::animator, {650, 0});
+	if (!multiplayer(c, depth)) civ3::direct_at<civ3::ui::animator_wait>(c, depth,
+		civ3::the_animator(c), 650, 0);
 	attacker.animation().queued_kind() = Animation::attack;
 }
 
@@ -217,7 +222,7 @@ void animate_end(Cpu& c, Fighter f, Unit u) {
 	direct_at<animations::set_target>(c, depth, a, x, y);
 	a.direction() = f.defence_direction();
 	if (!direct_at<shows_battle>(c, depth, f, u, Unit(c, f.defender().get()), true)) {
-		method_at(c, depth, civ3_animation_set_position, a.addr, {u32(x), u32(y)});
+		civ3::direct_at<civ3::engine::animation_set_position>(c, depth, a, x, y);
 		run(c, depth);
 		return;
 	}
@@ -241,24 +246,27 @@ namespace civ3::units {
 void play_attack_animation(rc::Cpu& c, Unit u, int32_t direction) {
 	constexpr uint32_t depth = 0;
 	const Animation a = u.animation();
-	if (static_cast<uint8_t>(method_at(c, depth, civ3_animation_show_attack_once, a.addr))) return;
-	Field<uint8_t>(c.mem, globals::animating) = 1;
+	if (static_cast<uint8_t>(civ3::direct_at<civ3::engine::animation_show_attack_once>(c, depth,
+		a))) return;
+	civ3::the_animator(c).animating() = 1;
 	const int32_t army = direct_at<army_type>(c, depth, u);
 	const auto rotates = [&](int32_t type) {
-		return direct_at<biq::unit_type::has_ability>(c, depth, Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(type)],
+		return direct_at<biq::unit_type::has_ability>(c, depth, civ3::the_scenario(c).unit_types()[u32(type)],
 		                                              static_cast<int32_t>(biq::UnitType::rotate_before_attack));
 	};
 	if (army != -1 ? rotates(u.type()) || rotates(army) : rotates(u.type()))
 		direct_at<fighter::animate_turn>(c, depth, the_fighter(c), u, Unit(c, 0), direction);
 	else
 		a.direction() = direction;
-	const biq::UnitType type = Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(u.type())];
+	const biq::UnitType type = civ3::the_scenario(c).unit_types()[u32(u.type())];
 	if (type.unit_class() != biq::UnitType::sea)
-		method_at(c, depth, civ3_animator_play_unit, globals::animator, {u.addr, u32(Animation::fortify), 0});
-	method_at(c, depth, civ3_animator_play_unit, globals::animator, {u.addr, u32(Animation::attack), 0});
+		civ3::direct_at<civ3::ui::animator_play_unit>(c, depth, civ3::the_animator(c),
+			u, Animation::fortify, 0);
+	civ3::direct_at<civ3::ui::animator_play_unit>(c, depth, civ3::the_animator(c),
+		u, Animation::attack, 0);
 	a.queued_kind() = Animation::idle;
-	method_at(c, depth, civ3_animator_run, globals::animator);
-	Field<uint8_t>(c.mem, globals::animating) = 0;
+	civ3::direct_at<civ3::ui::animator_run>(c, depth, civ3::the_animator(c));
+	civ3::the_animator(c).animating() = 0;
 }
 
 // The unit ready to act in a network game or not (0x005cd490), and a
@@ -267,7 +275,8 @@ void play_attack_animation(rc::Cpu& c, Unit u, int32_t direction) {
 void set_network_ready(rc::Cpu& c, Unit u, bool ready) {
 	constexpr uint32_t depth = 0;
 	u.network_ready() = ready;
-	if (!ready || u.state() != Unit::fortified || !static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) return;
+	if (!ready || u.state() != Unit::fortified || !static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c,
+		depth))) return;
 	if (mp::animation_queued(c, u.id()) || mp::move_queued(c, u.id())) return;
 	const uint32_t now = platform_at<platform::timer::milliseconds>(c, depth);
 	mp::queue_animation(c, u.id(), Animation::fortify, -1, now);

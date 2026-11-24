@@ -9,6 +9,7 @@
 
 #include "civ3/game/map.h"
 #include "civ3/game/map_sight.h"
+#include "civ3/game/source_literals.h"
 #include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 
@@ -47,7 +48,7 @@ Place step(Cpu& c, const Map& map, Place from, int32_t d) {
 
 bool on_map(const Map& map, Place p) { return p.x >= 0 && p.x < map.width() && p.y >= 0 && p.y < map.height(); }
 
-int32_t terrain(Cpu& c, const Map& map, Place p) { return map.tile_xy(c, p.x, p.y).terrain_of(c); }
+int32_t terrain(Cpu& c, const Map& map, Place p) { return map.tile_xy(c, p.x, p.y).terrain_type(c); }
 
 // The game's map's tile by tile_at's index, or the dummy tile beyond its
 // tiles, as the original inlines it.
@@ -55,16 +56,13 @@ Tile tile_of(Cpu& c, int32_t x, int32_t y) {
 	const Map map = civ3::the_map(c);
 	const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
 	if (!map.tiles() || index >= map.tile_count()) return civ3::dummy_tile(c);
-	return {c, map.tiles()[index].get()};
+	return *map.tiles()[index];
 }
 
-int32_t direction_previous(const Cpu& c, int32_t d) { return civ3::Field<int32_t>(c.mem, civ3::globals::direction_previous + u32(d) * 4); }
-int32_t direction_next(const Cpu& c, int32_t d) { return civ3::Field<int32_t>(c.mem, civ3::globals::direction_next + u32(d) * 4); }
-// The two directions of the first ring between the centre and the second
-// ring's n-th tile (9 to 24), 0 for the centre itself.
-int32_t between(const Cpu& c, int32_t n, uint32_t k) {
-	return civ3::Field<int32_t>(c.mem, civ3::globals::ring2_between + (u32(n) - 9) * 8 + k * 4);
-}
+CIV3_LITERAL(ring2_between, int32_t[32], {8, 1, 0, 1, 1, 2, 2, 3, 0, 3, 3, 4, 4, 5, 0, 5, 5, 6, 6, 7, 0, 7, 7, 8, 8, 0, 2, 0, 4, 0, 6, 0});
+
+// The pairs are ordered by the second-ring tile indices (9 to 24).
+int32_t between(int32_t n, uint32_t k) { return ring2_between.get()[(u32(n) - 9) * 2 + k]; }
 
 constexpr int32_t first_ring_end = 9, around = 25;
 
@@ -82,8 +80,8 @@ void refresh_tile(Cpu& c, Map map, int32_t x, int32_t y) {
 		// Whether a first-ring tile `a` (direction d) has the target beyond
 		// it, on either side.
 		const auto beyond = [&](Place a, int32_t d) {
-			return step(c, map, a, d) == target || step(c, map, a, direction_previous(c, d)) == target ||
-			       step(c, map, a, direction_next(c, d)) == target;
+			return step(c, map, a, d) == target || step(c, map, a, civ3::source_literals::direction_previous.get()[u32(d)]) == target ||
+			       step(c, map, a, civ3::source_literals::direction_next.get()[u32(d)]) == target;
 		};
 		const auto sees = [&] {
 			if (n < first_ring_end) return true;
@@ -91,7 +89,7 @@ void refresh_tile(Cpu& c, Map map, int32_t x, int32_t y) {
 				const Place a = step(c, map, centre, d);
 				if (!on_map(map, a)) continue;
 				const Tile t = map.tile_xy(c, a.x, a.y);
-				if (static_cast<uint8_t>(t.call_virtual(c, Tile::is_water_slot)) && beyond(a, d)) return true;
+				if (t.is_water(c) && beyond(a, d)) return true;
 			}
 			if (terrain(c, map, centre) == T::mountains || terrain(c, map, centre) == T::volcano) {
 				for (int32_t d = 1; d < first_ring_end; ++d) {
@@ -111,14 +109,14 @@ void refresh_tile(Cpu& c, Map map, int32_t x, int32_t y) {
 			}
 			if (terrain(c, map, target) == T::mountains || terrain(c, map, target) == T::volcano) {
 				for (uint32_t k = 0; k < 2; ++k) {
-					const Place a = step(c, map, centre, between(c, n, k));
+					const Place a = step(c, map, centre, between(n, k));
 					if (!on_map(map, a) || a == centre || terrain(c, map, a) == T::mountains) continue;
 					if (terrain(c, map, a) != T::volcano) return true;
 				}
 			}
 			if (terrain(c, map, target) != T::hills) return false;
 			for (uint32_t k = 0; k < 2; ++k) {
-				const Place a = step(c, map, centre, between(c, n, k));
+				const Place a = step(c, map, centre, between(n, k));
 				if (!on_map(map, a) || a == centre || terrain(c, map, a) == T::mountains || terrain(c, map, a) == T::hills ||
 				    terrain(c, map, a) == T::volcano || terrain(c, map, a) == T::forest)
 					continue;

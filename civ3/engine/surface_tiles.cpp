@@ -1,20 +1,18 @@
 // Pattern tiling with the original's clipping and phase.
 #include "civ3/guest/frame.h"
+#include "civ3/engine/native/drawing.h"
+#include "civ3/engine/native/sprites.h"
 #include "civ3/engine/native/surface_tiles.h"
 #include "civ3/engine/native/surface_drawing.h"
 #include "civ3/engine/drawing.h"
 #include "civ3/guest/override.h"
 #include "platform/rect.h"
 
-CIV3_HAND_WRITTEN(surface_set_clip);
-CIV3_HAND_WRITTEN(surface_copy_area);
-CIV3_HAND_WRITTEN(sprite_draw);
 
 namespace {
 using civ3::Surface;
 using civ3::Sprite;
 using civ3::Clip;
-using civ3::method_at;
 
 platform::Rect read(Clip r) { return {r.left(),r.top(),r.right(),r.bottom()}; }
 void write(Clip r, platform::Rect value) {
@@ -39,7 +37,7 @@ uint32_t tile(rc::Cpu& c, Surface dest, uint32_t source, int32_t ox, int32_t oy,
 	const platform::Rect r=platform::Rect{x,y,right,bottom}.intersect(read(old));
 	write(area,r);
 	if (r.empty()) return 0;
-	method_at(c,depth,civ3_surface_set_clip,dest.addr,{area.addr});
+	civ3::direct_at<civ3::engine::surface_set_clip>(c, depth, civ3::Surface(c, dest.addr), civ3::Clip(c, area.addr));
 	int32_t sw,sh;
 	if (sprite) {
 		const Sprite s(c,source);sw=s.width();sh=s.height();
@@ -60,15 +58,17 @@ uint32_t tile(rc::Cpu& c, Surface dest, uint32_t source, int32_t ox, int32_t oy,
 	for (int32_t row=0;row<rows;++row,cy=add(cy,sh)) {
 		int32_t cx=first_x;
 		for (int32_t col=0;col<columns;++col,cx=add(cx,sw)) {
-			if (sprite) method_at(c,depth,civ3_sprite_draw,source,{dest.addr,static_cast<uint32_t>(cx),static_cast<uint32_t>(cy),0});
+			if (sprite) civ3::direct_at<civ3::engine::sprite_draw>(c, depth, civ3::Sprite(c, source),
+				civ3::Surface(c, dest.addr), static_cast<uint32_t>(cx), static_cast<uint32_t>(cy),
+				civ3::Palette(c, 0));
 			else if (masked) civ3::drawing_surface(c, Surface(c, source)).copy_masked_area_at(c, depth,
 				civ3::drawing_surface(c, dest), 0, 0, cx, cy, sw, sh, key);
-			else civ3::direct_at<civ3::engine::surface_copy_area>(c, depth, source, dest.addr, 0, 0,
+			else civ3::direct_at<civ3::engine::surface_copy_area>(c, depth, Surface(c, source), dest, 0, 0,
 				static_cast<uint32_t>(cx), static_cast<uint32_t>(cy), static_cast<uint32_t>(sw),
 				static_cast<uint32_t>(sh));
 		}
 	}
-	method_at(c,depth,civ3_surface_set_clip,dest.addr,{old.addr});
+	civ3::direct_at<civ3::engine::surface_set_clip>(c, depth, civ3::Surface(c, dest.addr), civ3::Clip(c, old.addr));
 	return 0;
 }
 }

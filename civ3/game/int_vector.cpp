@@ -5,6 +5,8 @@
 // that every vector's check throws. Their storage comes from operator new
 // and goes back to operator delete; a failed allocation leaves a vector
 // without storage, whose elements' constructions skip the null places.
+#include "civ3/game/native/int_vector.h"
+#include "civ3/guest/override.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/animation.h"
 #include "civ3/guest/bytes.h"
@@ -12,7 +14,7 @@
 #include "civ3/game/int_vector.h"
 #include "civ3/game/cxx_string.h"
 #include "civ3/guest/override.h"
-#include "platform/process.h"
+#include "civ3/guest/diagnostics.h"
 
 #include <exception>
 
@@ -205,34 +207,31 @@ uint32_t civ3::int_vector::erase(rc::Cpu& c, biq::IntVector v, uint32_t from, ui
 
 CIV3_ADAPTER(int_vector_erase, civ3::int_vector::erase);
 
-uint32_t civ3::int_vector::resize_entry(rc::Cpu& c, biq::IntVector v, uint32_t n, uint32_t value) {
+void civ3::int_vector::resize_entry(rc::Cpu& c, biq::IntVector v, uint32_t n, uint32_t value) {
 	Ints::resize(c, v, n, value);
-	return previous_result(c);
 }
 
 CIV3_ADAPTER(int_vector_resize, civ3::int_vector::resize_entry);
-uint32_t civ3::int_vector::lava_resize(rc::Cpu& c, biq::IntVector v, uint32_t n, uint32_t value) {
+void civ3::int_vector::lava_resize(rc::Cpu& c, biq::IntVector v, uint32_t n, uint32_t value) {
 	Pairs::resize(c, v, n, value);
-	return previous_result(c);
 }
 
 CIV3_ADAPTER(lava_resize, civ3::int_vector::lava_resize);
 
 // The checked subscript: the place of element `i`, after the range error
 // for one past the end.
-uint32_t civ3::int_vector::at(rc::Cpu& c, biq::IntVector v, uint32_t i) {
-	if (!v.first() || Ints::count(c, v) <= i) direct<out_of_range>(c, v);
+uint32_t civ3::game::int_vector_at(rc::Cpu& c, biq::IntVector v, uint32_t i) {
+	if (!v.first() || Ints::count(c, v) <= i) direct<vector_out_of_range>(c, v.addr);
 	return v.first().get() + i * 4;
 }
+CIV3_ADAPTER(int_vector_at, civ3::game::int_vector_at);
 
-CIV3_ADAPTER(int_vector_at, civ3::int_vector::at);
 
 // insert(at, n, value): `n` copies of `*value` at `at`, the elements after
 // it moved up, in new storage where it has no room (twice its size, or
 // what it needs if that is more).
-uint32_t civ3::int_vector::insert(rc::Cpu& c, biq::IntVector v, uint32_t at, uint32_t n, uint32_t value) {
+void civ3::int_vector::insert(rc::Cpu& c, biq::IntVector v, uint32_t at, uint32_t n, uint32_t value) {
 	Ints::insert(c, v, at, n, value);
-	return previous_result(c);
 }
 
 CIV3_ADAPTER(int_vector_insert, civ3::int_vector::insert);
@@ -322,7 +321,7 @@ struct VectorRangeError : civ3::View<VectorRangeError, VectorRangeErrorLayout> {
 	CIV3_FIELDS(vtable, message)
 };
 
-[[noreturn]] void throw_out_of_range(rc::Cpu& c, uint32_t thrown) {
+[[noreturn]] void throw_out_of_range(rc::Cpu& c, civ3::DiagnosticSite thrown) {
 	constexpr uint32_t depth = 0x4c;
 	const civ3::Frame frame(c);
 	const civ3::CxxString text = frame.local<civ3::CxxString>(0x38);
@@ -346,16 +345,16 @@ struct VectorRangeError : civ3::View<VectorRangeError, VectorRangeErrorLayout> {
 	civ3::direct_at<civ3::cxx_string::tidy>(c, depth, message, 0u);
 	civ3::direct_at<civ3::cxx_string::assign>(c, depth, message, text, 0u, 0xffffffffu);
 	error.vtable() = CIV3_VTABLE(out_of_range_vtable);
-	civ3::platform_at<platform::process::uncaught_throw>(c, depth, thrown, error.addr,
+	civ3::uncaught_throw_at(c, depth, thrown, error.addr,
 		out_of_range_throw_info(c).addr, str_invalid_vector_subscript.get());
 	std::terminate();
 }
 
 } // namespace
 
-void civ3::int_vector::out_of_range(rc::Cpu& c, biq::IntVector) { throw_out_of_range(c, 0x00576da0); }
-CIV3_ADAPTER(vector_out_of_range, civ3::int_vector::out_of_range);
-void civ3::int_vector::lava_out_of_range(rc::Cpu& c, biq::IntVector) { throw_out_of_range(c, 0x004f73b0); }
-CIV3_ADAPTER(lava_out_of_range, civ3::int_vector::lava_out_of_range);
-void civ3::int_vector::unit_rows_out_of_range(rc::Cpu& c, biq::IntVector) { throw_out_of_range(c, 0x005772a0); }
-CIV3_ADAPTER(unit_rows_out_of_range, civ3::int_vector::unit_rows_out_of_range);
+uint32_t civ3::game::vector_out_of_range(rc::Cpu& c, uint32_t) { throw_out_of_range(c, DiagnosticSite::vector_subscript_throw); }
+CIV3_ADAPTER(vector_out_of_range, civ3::game::vector_out_of_range);
+uint32_t civ3::game::lava_out_of_range(rc::Cpu& c, uint32_t) { throw_out_of_range(c, DiagnosticSite::lava_subscript_throw); }
+CIV3_ADAPTER(lava_out_of_range, civ3::game::lava_out_of_range);
+uint32_t civ3::game::unit_rows_out_of_range(rc::Cpu& c, uint32_t) { throw_out_of_range(c, DiagnosticSite::unit_row_subscript_throw); }
+CIV3_ADAPTER(unit_rows_out_of_range, civ3::game::unit_rows_out_of_range);

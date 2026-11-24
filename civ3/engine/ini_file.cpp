@@ -8,6 +8,19 @@
 // the copy is of the platform's name for the game's folder, made on the heap
 // as the original's, which the file owns.
 
+#include "civ3/guest/bytes.h"
+#include "civ3/engine/native/files.h"
+#include "civ3/engine/native/text_fields.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_cini_error, "CINIError");
+CIV3_STRING(str_ini_null, "NULL");
+
+} // namespace source_literals
+} // namespace
+
 #include "civ3/engine/ini_file.h"
 
 #include "civ3/crt/runtime.h"
@@ -17,8 +30,6 @@
 #include "civ3/guest/override.h"
 #include "platform/vfs.h"
 
-CIV3_HAND_WRITTEN(text_reader_close);
-CIV3_HAND_WRITTEN(text_reader_base_destruct);
 
 #include <bit>
 #include <cstring>
@@ -28,19 +39,16 @@ CIV3_HAND_WRITTEN(text_reader_base_destruct);
 namespace {
 
 // strcpy's: the bytes and the NUL.
-void put(rc::Cpu& c, uint32_t to, std::string_view s) {
-	civ3::guest_copy(c, to, s.data(), s.size());
-	rc::wr8(c.mem, to + static_cast<uint32_t>(s.size()), 0);
-	RC_AUDIT_WRITE(to, static_cast<uint32_t>(s.size() + 1));
+void put(civ3::Bytes to, std::string_view text) {
+	to.copy(text.data(), text.size());
+	to.at<uint8_t>(text.size()) = 0;
 }
 
-// A copy of the string at `from` on the heap (operator new's), as the
-// original's strlen, new and copy loop make it.
-uint32_t copy_string(rc::Cpu& c, uint32_t from) {
-	const std::string_view text = civ3::ptr(c, from);
-	const uint32_t to = civ3::direct<civ3::crt::operator_new>(c, static_cast<uint32_t>(text.size() + 1)).addr;
-	put(c, to, text);
-	return to;
+uint32_t copy_string(rc::Cpu& c, civ3::Bytes from) {
+	const std::string_view text = from.str();
+	const civ3::gaddr<void> to = civ3::direct<civ3::crt::operator_new>(c, static_cast<uint32_t>(text.size() + 1));
+	put(civ3::Bytes(c, to), text);
+	return to.addr;
 }
 
 } // namespace
@@ -48,17 +56,17 @@ uint32_t copy_string(rc::Cpu& c, uint32_t from) {
 void civ3::ini_file::set_path(rc::Cpu& c, IniFile file, gaddr<char> path) {
 	if (!path.addr) return;
 	if (file.name().get()) civ3::direct<crt::operator_delete>(c, gaddr<void>(file.name().get()));
-	char* const slash = std::strrchr(civ3::ptr(c, path.addr), '\\');
-	if (!slash) {
-		file.name().set(copy_string(c, path.addr));
+	const Bytes input(c, path);
+	const size_t slash = input.str().rfind('\\');
+	if (slash == std::string_view::npos) {
+		file.name().set(copy_string(c, input));
 		return;
 	}
-	const uint32_t at = path.addr + static_cast<uint32_t>(slash - civ3::ptr(c, path.addr));
-	rc::wr8(c.mem, at, 0);
-	if (file.folder().get()) civ3::direct<crt::operator_delete>(c, gaddr<void>(file.folder().get()));
-	file.folder().set(copy_string(c, path.addr));
-	rc::wr8(c.mem, at, '\\');
-	file.name().set(copy_string(c, at + 1));
+	input.at<uint8_t>(slash) = 0;
+	if (file.folder().get()) direct<crt::operator_delete>(c, gaddr<void>(file.folder().get()));
+	file.folder().set(copy_string(c, input));
+	input.at<uint8_t>(slash) = '\\';
+	file.name().set(copy_string(c, input + slash + 1));
 }
 
 bool civ3::ini_file::path(rc::Cpu& c, IniFile file) {
@@ -66,25 +74,25 @@ bool civ3::ini_file::path(rc::Cpu& c, IniFile file) {
 		constexpr std::string_view folder = platform::vfs::kGameFolder;
 		const gaddr<void> copy = civ3::direct<crt::operator_new>(c, static_cast<uint32_t>(folder.size() + 1));
 		file.folder().set(copy.addr);
-		put(c, copy.addr, folder);
+		put(Bytes(c, copy), folder);
 	}
-	if (!file.folder().get() || !file.name().get() || !rc::rd8(c.mem, file.section().addr)) return false;
-	const std::string folder = civ3::ptr(c, file.folder().get());
-	const std::string name = civ3::ptr(c, file.name().get());
-	put(c, file.path().addr, folder);
+	if (!file.folder().get() || !file.name().get() || !file.section().bytes()[0].get()) return false;
+	const std::string folder(Bytes(file.folder()).str());
+	const std::string name(Bytes(file.name()).str());
+	put(Bytes(c, file.path().addr), folder);
 	if (folder.size() + name.size() + 1 > sizeof(IniFileLayout::path)) return false;
-	put(c, file.path().addr, folder + "\\" + name);
+	put(Bytes(c, file.path().addr), folder + "\\" + name);
 	return true;
 }
 
 void civ3::ini_file::destruct(rc::Cpu& c, IniFile file) {
-	constexpr uint32_t reader_at = 0x24c;
-	rc::wr32(c.mem, file.addr, globals::ini_file_vtable);
+	file.vtable() = CIV3_VTABLE(ini_file_vtable);
 	for (const uint32_t block : {file.folder().get(), file.name().get()})
 		if (block) direct<crt::operator_delete>(c, gaddr<void>(block));
-	call_method(c, civ3_text_reader_close, file.addr + reader_at);
-	rc::wr32(c.mem, file.addr + reader_at, globals::text_reader_vtable);
-	call_method(c, civ3_text_reader_base_destruct, file.addr + reader_at);
+	const TextReader reader = file.reader();
+	direct<engine::text_reader_close>(c, reader);
+	reader.vtable() = CIV3_VTABLE(text_reader_vtable);
+	direct<engine::text_reader_base_destruct>(c, reader);
 }
 
 civ3::IniFile civ3::ini_file::scalar_deleting_destructor(rc::Cpu& c, IniFile file, uint32_t flags) {
@@ -106,62 +114,42 @@ CIV3_ADAPTER(ini_file_set_path, civ3::ini_file::set_path);
 // original matches them (strncmp of the header's and the key's lengths). A
 // stream at its end is read again from its start once while the header is
 // looked for.
-CIV3_HAND_WRITTEN(text_reader_construct);
-CIV3_HAND_WRITTEN(text_reader_init);
-CIV3_HAND_WRITTEN(text_reader_open);
-CIV3_HAND_WRITTEN(text_reader_read_line);
-CIV3_HAND_WRITTEN(string_trim);
-CIV3_HAND_WRITTEN(ini_file_profile_int);
-CIV3_HAND_WRITTEN(ini_file_profile_string);
 
 namespace {
 
-constexpr uint32_t reader_at = 0x24c;
-// A FILE's flag at its end (the C runtime's _IOEOF).
-constexpr uint32_t eof_flag = 0x10;
+bool at_end(rc::Cpu& c, civ3::TextReader reader) { return civ3::crt::at_eof(c, reader.stream().get()); }
 
-bool at_end(rc::Cpu& c, uint32_t file) {
-	const civ3::TextReader reader(c, file + reader_at);
-	return (civ3::CrtFile(c, reader.stream().get()).flag() & eof_flag) != 0;
+void rewind_stream(rc::Cpu& c, civ3::TextReader reader) {
+	civ3::direct<civ3::crt::rewind>(c, civ3::gaddr<civ3::CrtFile>(reader.stream().get()));
 }
 
-uint32_t read_line(rc::Cpu& c, uint32_t file, uint32_t depth) {
-	return civ3::method_at(c, depth, civ3_text_reader_read_line, file + reader_at);
-}
-
-void rewind_stream(rc::Cpu& c, uint32_t file) {
-	civ3::direct<civ3::crt::rewind>(c, civ3::gaddr<civ3::CrtFile>(civ3::TextReader(c, file + reader_at).stream().get()));
-}
-
-bool starts(rc::Cpu& c, const std::string& prefix, uint32_t line) {
-	return std::strncmp(prefix.c_str(), civ3::ptr(c, line), prefix.size()) == 0;
-}
-
-// The file opened and its key's line found, as profile_int and
-// profile_string share it: the line, or 0 where the file's end comes first.
-uint32_t find_key(rc::Cpu& c, uint32_t file, uint32_t section, uint32_t key, uint32_t path, uint32_t depth) {
-	civ3::method_at(c, depth, civ3_text_reader_open, file + reader_at, {path, 0});
-	const std::string header = std::string("[") + civ3::ptr(c, section) + "]";
+// Return the first matching key after the section header.
+civ3::Bytes find_key(rc::Cpu& c, civ3::TextReader reader, civ3::Bytes section, civ3::Bytes key,
+                     civ3::gaddr<const char> path, uint32_t depth) {
+	using namespace civ3;
+	direct_at<engine::text_reader_open>(c, depth, reader, path, gaddr<const char>{});
+	const std::string header = "[" + std::string(section.str()) + "]";
+	const auto read_line = [&] { return Bytes(c, direct_at<engine::text_reader_read_line>(c, depth, reader)); };
 	for (bool first = true;;) {
-		const bool end = at_end(c, file);
-		if (end && !first) return 0;
+		const bool end = at_end(c, reader);
+		if (end && !first) return Bytes(c, 0);
 		if (end) first = false;
-		const uint32_t line = read_line(c, file, depth);
+		const Bytes line = read_line();
 		if (!line) {
-			rewind_stream(c, file);
+			rewind_stream(c, reader);
 			continue;
 		}
-		if (starts(c, header, line)) break;
+		if (line.str().starts_with(header)) break;
 	}
-	const std::string name = civ3::ptr(c, key);
+	const std::string name(key.str());
 	for (;;) {
-		if (at_end(c, file)) return 0;
-		const uint32_t line = read_line(c, file, depth);
+		if (at_end(c, reader)) return Bytes(c, 0);
+		const Bytes line = read_line();
 		if (!line) {
-			rewind_stream(c, file);
+			rewind_stream(c, reader);
 			continue;
 		}
-		if (starts(c, name, line)) return line;
+		if (line.str().starts_with(name)) return line;
 	}
 }
 
@@ -174,49 +162,52 @@ uint32_t find_key(rc::Cpu& c, uint32_t file, uint32_t section, uint32_t key, uin
 // before, which the stack decides; the rewrite returns `default` there, as
 // for a key it does not find (docs/re/departures.md, "An INI's number that
 // is no number").
-CIV3_THISCALL(ini_file_profile_int, 4) {
+int32_t civ3::ini_file::profile_int(rc::Cpu& c, IniFile file, gaddr<const char> section, gaddr<const char> key,
+                                    int32_t fallback, gaddr<const char> path) {
 	constexpr uint32_t depth = 0x120;
-	const uint32_t file = c.ecx, key = A(1), fallback = A(2);
-	const uint32_t line = find_key(c, file, A(0), key, A(3), depth);
+	const Bytes name(c, key);
+	const Bytes line = find_key(c, file.reader(), Bytes(c, section), name, path, depth);
 	if (!line) return fallback;
 	namespace scan = civ3::crt::scan;
-	scan::Text text{c, line + static_cast<uint32_t>(std::strlen(civ3::ptr(c, key)))};
-	auto value = static_cast<int32_t>(fallback);
+	scan::Text text{c, (line + name.str().size()).addr};
+	int32_t value = fallback;
 	scan::white(text);
 	if (scan::literal(text, '=')) {
 		scan::white(text);
 		scan::decimal(text, value);
 	}
-	return static_cast<uint32_t>(value);
+	return value;
 }
+CIV3_ADAPTER(ini_file_profile_int, civ3::ini_file::profile_int);
 
 // profile_string(section, key, default, buffer, size, path) (0x00427cf0):
 // the key's line after its first '=' (or nothing where it has none), trimmed,
 // into `buffer` (whose size it heeds not), and its length; else `default`
 // copied there, and 0.
-CIV3_THISCALL(ini_file_profile_string, 6) {
+uint32_t civ3::ini_file::profile_string(rc::Cpu& c, IniFile file, gaddr<const char> section, gaddr<const char> key,
+                                        gaddr<const char> fallback, gaddr<char> output, uint32_t, gaddr<const char> path) {
 	constexpr uint32_t depth = 0x11c;
-	const uint32_t file = c.ecx, key = A(1), fallback = A(2), buffer = A(3);
-	const uint32_t line = find_key(c, file, A(0), key, A(5), depth);
+	const Bytes name(c, key), buffer(c, output);
+	const Bytes line = find_key(c, file.reader(), Bytes(c, section), name, path, depth);
 	if (!line) {
-		civ3::guest_strcpy(c, buffer, fallback);
+		buffer.strcpy(Bytes(c, fallback));
 		return 0;
 	}
-	const std::string_view text = civ3::ptr(c, line);
-	size_t at = std::strlen(civ3::ptr(c, key));
+	const std::string_view text = line.str();
+	size_t at = name.str().size();
 	while (at < text.size())
 		if (text[at++] == '=') break;
-	civ3::guest_strcpy(c, buffer, line + static_cast<uint32_t>(at));
-	civ3::call_at(c, depth, civ3_string_trim, {buffer});
-	return static_cast<uint32_t>(std::strlen(civ3::ptr(c, buffer)));
+	buffer.strcpy(line + at);
+	direct_at<engine::string_trim>(c, depth, output);
+	return static_cast<uint32_t>(buffer.str().size());
 }
+CIV3_ADAPTER(ini_file_profile_string, civ3::ini_file::profile_string);
 
-// set_section(name) (0x00427660): the section the reads look in, unless the
-// name is null or longer than 0x40.
-CIV3_THISCALL(ini_file_set_section, 1) {
-	if (A(0) && std::strlen(civ3::ptr(c, A(0))) <= 0x40) civ3::guest_strcpy(c, civ3::IniFile(c, c.ecx).section().addr, A(0));
-	return c.eax;
+void civ3::ini_file::set_section(rc::Cpu& c, IniFile file, gaddr<const char> name) {
+	const Bytes text(c, name);
+	if (text && text.str().size() <= 0x40) Bytes(c, file.section().addr).strcpy(text);
 }
+CIV3_ADAPTER(ini_file_set_section, civ3::ini_file::set_section);
 
 namespace {
 // The value of a key of the section as a string, where the file has it:
@@ -227,83 +218,85 @@ struct Value {
 	bool read;
 	bool error;
 };
-Value read_value(rc::Cpu& c, uint32_t file, uint32_t key, uint32_t buffer, uint32_t depth) {
-	if (!key || !civ3::direct<civ3::ini_file::path>(c, civ3::IniFile(c, file))) return {false, false};
-	const civ3::IniFile f(c, file);
-	if (!civ3::method_at(c, depth, civ3_ini_file_profile_string, file,
-	                     {f.section().addr, key, civ3::globals::str_cini_error, buffer, 0x200, f.path().addr}))
+Value read_value(rc::Cpu& c, civ3::IniFile file, civ3::gaddr<const char> key, civ3::Bytes buffer, uint32_t depth) {
+	using namespace civ3;
+	if (!key.addr || !direct<ini_file::path>(c, file)) return {false, false};
+	if (!direct_at<ini_file::profile_string>(c, depth, file, gaddr<const char>(file.section().addr), key,
+	                                         ::source_literals::str_cini_error.ptr(), buffer.ptr<char>(), 0x200,
+	                                         gaddr<const char>(file.path().addr)))
 		return {false, false};
-	const bool error = std::memcmp(civ3::ptr(c, buffer), civ3::ptr(c, civ3::globals::str_cini_error), 10) == 0;
+	const bool error = buffer.str() == "CINIError";
 	return {!error, error};
 }
+
 } // namespace
 
 // read_int(key, out, default) (0x004276a0): the key's number, in `out` and
 // true; `default` and false where the file has no such key, or its number is
 // -1 (profile_int's default). The bool in al, over what eax held.
-CIV3_THISCALL(ini_file_read_int, 3) {
-	const uint32_t file = c.ecx, key = A(0), out = A(1), fallback = A(2);
-	if (key && civ3::direct<civ3::ini_file::path>(c, civ3::IniFile(c, file))) {
-		const civ3::IniFile f(c, file);
-		const uint32_t v =
-		    civ3::method_at(c, 0, civ3_ini_file_profile_int, file, {f.section().addr, key, 0xffffffffu, f.path().addr});
-		if (v != 0xffffffffu) {
-			rc::wr32(c.mem, out, v);
-			return (v & ~0xffu) | 1;
-		}
-		rc::wr32(c.mem, out, v);
+uint32_t civ3::ini_file::read_int(rc::Cpu& c, IniFile file, gaddr<const char> key, gaddr<int32_t> output, int32_t fallback) {
+	Local<int32_t> out = Bytes(c, output).at<int32_t>(0);
+	if (key.addr && direct<path>(c, file)) {
+		const int32_t value = direct<profile_int>(c, file, gaddr<const char>(file.section().addr), key,
+		                                          -1, gaddr<const char>(file.path().addr));
+		out = value;
+		if (value != -1) return (static_cast<uint32_t>(value) & ~0xffu) | 1;
 	}
-	rc::wr32(c.mem, out, fallback);
-	return fallback & ~0xffu;
+	out = fallback;
+	return static_cast<uint32_t>(fallback) & ~0xffu;
 }
+CIV3_ADAPTER(ini_file_read_int, civ3::ini_file::read_int);
 
 // read_float(key, out, default) (0x00427700): the key's value read by atof
 // into `out` (the original's from a copy of the string in its frame, which
 // nothing reads after), as a float, and true; else `default`, as the x87
 // loads and stores it, and false.
-CIV3_THISCALL(ini_file_read_float, 3) {
+uint32_t civ3::ini_file::read_float(rc::Cpu& c, IniFile file, gaddr<const char> key, gaddr<float> output,
+                                    uint32_t fallback_bits) {
 	constexpr uint32_t depth = 0x26c, buffer_at = 0x200;
-	const uint32_t file = c.ecx, key = A(0), out = A(1), entry = c.esp;
-	const uint32_t buffer = entry - buffer_at;
+	const Bytes buffer(c, Frame(c).local<uint8_t>(buffer_at).ptr());
+	Local<float> out = Bytes(c, output).at<float>(0);
 	if (read_value(c, file, key, buffer, depth).read) {
-		civ3::store<float>(c.mem, out, static_cast<float>(civ3::crt::read_float(civ3::ptr(c, buffer))));
+		out = static_cast<float>(crt::read_float(buffer.str().data()));
 		return 1;
 	}
-	civ3::store<float>(c.mem, out, std::bit_cast<float>(A(2)));
-	return out & ~0xffu;
+	out = std::bit_cast<float>(fallback_bits);
+	return output.addr & ~0xffu;
 }
+CIV3_ADAPTER(ini_file_read_float, civ3::ini_file::read_float);
 
 // read_string(key, out, default) (0x004277c0): the key's value in `out`, and
 // true; else `default` copied there (over "CINIError" where the file gives
 // that), and false. A null default would be
 // "NULL" copied to address 0 and then to `out`, as the original does; its
 // callers all pass one (str_none).
-CIV3_THISCALL(ini_file_read_string, 3) {
+uint32_t civ3::ini_file::read_string(rc::Cpu& c, IniFile file, gaddr<const char> key, gaddr<char> output,
+                                     gaddr<const char> fallback) {
 	constexpr uint32_t depth = 0x214, buffer_at = 0x200;
-	const uint32_t file = c.ecx, key = A(0), out = A(1), fallback = A(2);
-	const uint32_t buffer = c.esp - buffer_at;
-	const Value v = read_value(c, file, key, buffer, depth);
-	if (v.read) {
-		civ3::guest_strcpy(c, out, buffer);
+	const Bytes buffer(c, Frame(c).local<uint8_t>(buffer_at).ptr()), out(c, output);
+	const Value value = read_value(c, file, key, buffer, depth);
+	if (value.read) {
+		out.strcpy(buffer);
 		return 1;
 	}
-	if (v.error) civ3::guest_strcpy(c, out, civ3::globals::str_cini_error);
-	if (!fallback) civ3::guest_strcpy(c, 0, civ3::globals::str_ini_null);
-	civ3::guest_strcpy(c, out, fallback);
+	if (value.error) out.strcpy(Bytes(c, ::source_literals::str_cini_error.ptr()));
+	if (!fallback.addr) Bytes(c, 0).strcpy(Bytes(c, ::source_literals::str_ini_null.ptr()));
+	out.strcpy(Bytes(c, fallback));
 	return 0;
 }
+CIV3_ADAPTER(ini_file_read_string, civ3::ini_file::read_string);
 
 // The constructor (0x00427a00): its text reader made and given a line of
 // 0x104, no folder, name, path or section, then its path set.
-CIV3_THISCALL(ini_file_construct, 1) {
-	const civ3::IniFile file(c, c.ecx);
-	civ3::call_method(c, civ3_text_reader_construct, file.addr + reader_at);
-	rc::wr32(c.mem, file.addr, civ3::globals::ini_file_vtable);
-	civ3::call_method(c, civ3_text_reader_init, file.addr + reader_at, {0x104});
+civ3::IniFile civ3::ini_file::construct(rc::Cpu& c, IniFile file, gaddr<char> path) {
+	direct<engine::text_reader_construct>(c, file.reader());
+	file.vtable() = CIV3_VTABLE(ini_file_vtable);
+	direct<engine::text_reader_init>(c, file.reader(), 0x104);
 	file.folder() = nullptr;
 	file.name() = nullptr;
-	rc::wr8(c.mem, file.section().addr, 0);
-	rc::wr8(c.mem, file.path().addr, 0);
-	civ3::direct<civ3::ini_file::set_path>(c, file, civ3::gaddr<char>(A(0)));
-	return file.addr;
+	file.section().bytes()[0] = 0;
+	file.path().bytes()[0] = 0;
+	direct<set_path>(c, file, path);
+	return file;
 }
+CIV3_ADAPTER(ini_file_construct, civ3::ini_file::construct);

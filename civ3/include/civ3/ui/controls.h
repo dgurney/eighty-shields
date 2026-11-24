@@ -7,20 +7,24 @@
 
 #include "civ3/guest/virtual.h"
 #include "civ3/engine/pcx.h"
+#include "civ3/engine/window_graphics.h"
 #include "civ3/engine/timer.h"
 #include "civ3/ui/regions.h"
 #include "civ3/guest/code.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
+#include "civ3/guest/virtual.h"
 
 namespace civ3 {
+
+struct ScrollBar;
 
 // A window's list of its controls (Window::controls), another list
 // template's: its first node, cursor, count and the cursor's index; a
 // node's control at +4 and the next node at +0xc.
 struct ControlListLayout {
-	uint32_t vtable;                   // 0x00
+	vptr vtable;                   // 0x00
 	uint32_t first;                    // 0x04
 	uint32_t cursor;                   // 0x08
 	int32_t count;                     // 0x0c
@@ -181,6 +185,7 @@ static_assert(sizeof(WindowLayout) == 0x274);
 
 struct Window : View<Window, WindowLayout> {
 	using View::View;
+	VptrField vfptr() const { return {mem, vtable().addr}; }
 	CIV3_FIELDS(vtable, opened_hook, closed_hook, event_hooks, flags, style, regions, parent, controls, title, refreshed_with, frame_width,
 	            frame_top, frame_bottom, frame_margin, minimum_frame_width, minimum_frame_height, area_left, area_top, area_right, area_bottom, left, top, right,
 	            bottom, state, descendants, descendant_capacity, descendant_count, input_callbacks, scroll_v, scroll_h,
@@ -218,6 +223,68 @@ struct Window : View<Window, WindowLayout> {
 		focus_slot = 0x130,                 // (control): window_focus
 		reset_slot = 0x170,                 // (): before it is made anew
 	};
+	// The supplied companion receives the window being created at slot 0x170.
+	CIV3_VIRTUAL(attach_window, 0x170, uint32_t(gaddr<Window>))
+	CIV3_VIRTUAL(inherited_scroll_bar, 0x18, uint32_t())
+	CIV3_VIRTUAL(detach_scroll_bar, 0x1c, gaddr<Window>(gaddr<Window>))
+	CIV3_VIRTUAL(delete_instance, 0, void(uint32_t))
+	CIV3_VIRTUAL(is_running_modal, 0x118, uint32_t())
+	CIV3_VIRTUAL(input_wheel, 0x64, uint32_t(int32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(input_move, 0x68, uint32_t(int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(input_leave, 0x70, void(int32_t, int32_t))
+	CIV3_VIRTUAL(input_key, 0x148, void(uint32_t, uint32_t))
+	CIV3_VIRTUAL(input_character, 0x14c, uint32_t(uint32_t))
+	CIV3_VIRTUAL(input_left_down, 0x150, void(uint32_t, int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(input_left_up, 0x154, uint32_t(int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(input_right_down, 0x158, void(uint32_t, int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(input_right_up, 0x15c, uint32_t(int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(hit_frame, 0x144, int32_t(int32_t, int32_t))
+	// Button input notifies its parent with the control ID.
+	CIV3_VIRTUAL(button_hovered, 0xc4, void(int32_t, uint32_t))
+	CIV3_VIRTUAL(button_repeated, 0xc8, uint32_t(int32_t))
+	CIV3_VIRTUAL(button_released, 0xcc, void(int32_t))
+	CIV3_VIRTUAL(button_pressed, 0xd0, void(int32_t))
+	CIV3_VIRTUAL(button_state, 0xd8, void(int32_t, int32_t))
+	CIV3_VIRTUAL(draw_button_text, 0x14, uint32_t(gaddr<Window>, gaddr<const char>, int32_t))
+	CIV3_VIRTUAL(menu_to_screen, 0x180, void(gaddr<int32_t>, gaddr<int32_t>))
+	CIV3_VIRTUAL(advisor_screen_made, 0x184, void())
+	CIV3_VIRTUAL(invoke_button, 0xd4, void(int32_t))
+	CIV3_VIRTUAL(advance_focus, 0x12c, void())
+	CIV3_VIRTUAL(region_mouse_move, 0x50, uint32_t(uint32_t, uint32_t, UiRect))
+	CIV3_VIRTUAL(mouse_move, 0x6c, void(uint32_t, uint32_t))
+	CIV3_VIRTUAL(alternate_mouse_move, 0xa0, void(uint32_t, uint32_t))
+	CIV3_VIRTUAL(follow_number_link, 0x160, uint32_t(uint32_t, int32_t))
+	CIV3_VIRTUAL(follow_name_link, 0x164, uint32_t(uint32_t, gaddr<const char>))
+	CIV3_VIRTUAL(release_key, 0x94, uint32_t(uint32_t))
+	CIV3_VIRTUAL(press_key, 0x90, uint32_t(uint32_t))
+	// The file window creates its bar (0x004a0940); the base answers zero.
+	CIV3_VIRTUAL(make_scroll_bar, 0x20, gaddr<ScrollBar>())
+	// The base returns its argument (0x004115f0), the file window zero.
+	CIV3_VIRTUAL(translate_control_value, 0x24, uint32_t(uint32_t))
+	// A parent may paint a child's background (check_box_paint).
+	CIV3_VIRTUAL(draw_control_background, 0x28, uint32_t(gaddr<Window>))
+	CIV3_VIRTUAL(draw_control_row, 0x2c, uint32_t(Window, int32_t, uint32_t, UiRect))
+	// Window input routes these slots with the pointer's client coordinates.
+	CIV3_VIRTUAL(left_button_up, 0x74, uint32_t(int32_t, int32_t))
+	CIV3_VIRTUAL(left_button_down, 0x78, uint32_t(int32_t, int32_t))
+	CIV3_VIRTUAL(left_double_click, 0x98, uint32_t(int32_t, int32_t))
+	// list_box_scroll reads a signed operation and position at slot 0xe8.
+	CIV3_VIRTUAL(scroll_tracked, 0xe4, uint32_t(int32_t, int32_t))
+	CIV3_VIRTUAL(scroll, 0xe8, uint32_t(int32_t, int32_t))
+	// list_box_select_row reports the selected ID, then the ID and notice flag.
+	CIV3_VIRTUAL(list_selection_notice, 0x100, void(int32_t, uint32_t))
+	CIV3_VIRTUAL(list_selection, 0x104, void(int32_t))
+	CIV3_VIRTUAL(list_row_notice, 0x108, void(int32_t, uint32_t))
+	CIV3_VIRTUAL(list_row_chosen, 0x10c, void(int32_t))
+	CIV3_VIRTUAL(adjust_resize, 0x54, void(gaddr<int32_t>, gaddr<int32_t>, gaddr<uint32_t>))
+	CIV3_VIRTUAL(resized, 0x5c, void(uint32_t, uint32_t))
+	CIV3_VIRTUAL(has_drawing_surface, 0x120, uint32_t())
+	CIV3_VIRTUAL(draw_frame, 0x134, void())
+	CIV3_VIRTUAL(draw_frame_surfaces, 0x138, void(int32_t))
+	CIV3_VIRTUAL(present_frame_part, 0x11c, void(Surface, int32_t))
+	CIV3_VIRTUAL(paint_surface, 0x13c, void(UiRect))
+	CIV3_VIRTUAL(paint_frame, 0x140, void(uint32_t, int32_t))
+
 	// window_open's `how`: without its paint, its fit to its area's size,
 	// or its register [guess].
 	enum Open : uint32_t {
@@ -236,8 +303,9 @@ struct Window : View<Window, WindowLayout> {
 	CIV3_VIRTUAL(open, open_slot, uint32_t(uint32_t))
 	CIV3_VIRTUAL(opening, opening_slot, void())
 	CIV3_VIRTUAL(paint, paint_slot, void())
-	CIV3_VIRTUAL(present, present_slot, void())
-	CIV3_VIRTUAL(refresh, refresh_slot, void())
+	CIV3_VIRTUAL(present, present_slot, uint32_t())
+	// The list box and radio list refresh adapters forward the result.
+	CIV3_VIRTUAL(refresh, refresh_slot, uint32_t())
 	CIV3_VIRTUAL(released, released_slot, void())
 	CIV3_VIRTUAL(reset, reset_slot, void())
 	CIV3_VIRTUAL(resize, resize_slot, void(int32_t, int32_t, uint32_t, uint32_t))
@@ -266,13 +334,19 @@ static_assert(sizeof(FormLayout) == 0x574);
 struct Form : View<Form, FormLayout> {
 	using View::View;
 	CIV3_FIELDS(window, surface, frame_sprites, background_surface, background_hook, draw_hook)
+	CIV3_VIRTUAL(draw_caption, 0x168, void(gaddr<const char>, Surface))
 
 	static constexpr uint32_t surface_at = 0x274;
+
+	// Fixed adjustment from the embedded Surface used by the second vtable.
+	static Form from_surface(Surface surface) {
+		return {surface.mem, surface.addr - surface_at};
+	}
 
 	// The form of a slot's thunk entered with `self` where a class has the
 	// form as a virtual base: `self` less the vtordisp, the dword before it
 	// (the thunks' `sub ecx, [ecx-4]`).
-	static Form of_vtordisp(const rc::Cpu& c, uint32_t self) { return {c.mem, self - rc::rd32(c.mem, self - 4)}; }
+	static Form of_vtordisp(const rc::Cpu& c, uint32_t self) { return Form(c, self).adjusted_this(); }
 };
 
 // The control (constructor `control_construct`, 0x0060ad90), a form that
@@ -304,8 +378,8 @@ struct ControlLayout {
 	uint32_t pressed_at;               // 0x61c, timeGetTime's at the press
 	uint32_t group;                    // 0x620, a radio group, which nothing sets
 	uint32_t quiet;                    // 0x624, non-zero: its press and click tell no one
-	uint32_t click_callback;           // 0x628, cdecl (id), or 0
-	uint32_t press_callback;           // 0x62c, cdecl (id), or 0
+	Code<void(int32_t)> click_callback; // 0x628, cdecl (id), or 0
+	Code<void(int32_t)> press_callback; // 0x62c, cdecl (id), or 0
 };
 static_assert(offsetof(ControlLayout, id) == 0x5e8);
 static_assert(offsetof(ControlLayout, text) == 0x5f4);
@@ -383,18 +457,46 @@ namespace ui {
 // windows' stack (its count, and its top's window and its other value
 // [guess]), whose windows and other values are modal_windows and
 // modal_others. The cells that are globals of their own have their names.
+CIV3_GLOBAL(window_handling, window_handling, uint32_t);
+
 namespace window_state {
-constexpr uint32_t at(uint32_t global) { return global - globals::ui_defaults; }
+// Offsets within WindowInputState and the adjoining modal state (ui_defaults at 0x00cad338).
 constexpr uint32_t input = 0x68, input2 = 0x6c;
-constexpr uint32_t hovered_window = at(globals::hovered_window), hovered_window2 = at(globals::hovered_window2);
+constexpr uint32_t hovered_window = 0x78, hovered_window2 = 0x7c;
 // Which button the last press was (1 the left), and the buttons' hooks of a
 // click on the ids -1 and -2 and of the pointer entering them, as the startup
 // sets them.
-constexpr uint32_t left_pressed = at(globals::left_pressed);
-constexpr uint32_t ok_click_hook = at(globals::ok_click_hook), cancel_click_hook = at(globals::cancel_click_hook),
-                   button_hover_hook = at(globals::button_hover_hook);
-constexpr uint32_t modal_other = 0x88, modal_window = at(globals::modal_window), modal_count = 0x90;
+constexpr uint32_t left_pressed = 0x80;
+constexpr uint32_t ok_click_hook = 0x44, cancel_click_hook = 0x48,
+                   button_hover_hook = 0x4c;
+constexpr uint32_t modal_other = 0x88, modal_window = 0x8c, modal_count = 0x90;
 } // namespace window_state
+
+struct WindowInputStateLayout {
+	static constexpr bool partial = true;
+
+	uint8_t before_hooks[0x44];
+	Code<void()> ok_click_hook, cancel_click_hook, button_hover_hook;
+	uint8_t before_capture[0x68 - 0x50];
+	gaddr<Window> input, input2;
+	uint8_t before_hover[0x78 - 0x70];
+	gaddr<Window> hovered_window, hovered_window2;
+	uint32_t last_button;
+};
+static_assert(offsetof(WindowInputStateLayout, ok_click_hook) == window_state::ok_click_hook);
+static_assert(offsetof(WindowInputStateLayout, button_hover_hook) == window_state::button_hover_hook);
+static_assert(offsetof(WindowInputStateLayout, input) == window_state::input);
+static_assert(offsetof(WindowInputStateLayout, input2) == window_state::input2);
+static_assert(offsetof(WindowInputStateLayout, hovered_window) == window_state::hovered_window);
+static_assert(offsetof(WindowInputStateLayout, hovered_window2) == window_state::hovered_window2);
+static_assert(offsetof(WindowInputStateLayout, last_button) == window_state::left_pressed);
+
+struct WindowInputState : View<WindowInputState, WindowInputStateLayout> {
+	using View::View;
+	CIV3_FIELDS(ok_click_hook, cancel_click_hook, button_hover_hook, input, input2, hovered_window, hovered_window2, last_button)
+};
+
+CIV3_GLOBAL(the_window_input_state, ui_defaults, WindowInputState);
 
 // The window's methods (civ3/ui/window.cpp): its open (its slot 4), which
 // shows it with `how` (Window::Open) where it is made and not open; its
@@ -422,20 +524,20 @@ uint64_t focus_lost_writes();
 // Each also asked from `depth` below the entry esp, below the caller's kept
 // locals.
 inline int32_t form_width(rc::Cpu& c, uint32_t depth, const Form& f) {
-	const uint32_t s = f.surface().jgl_surface();
-	return s ? static_cast<int32_t>(virtual_at(c, depth, s, 0xd8)) : 0;
+	const JglSurface surface(c, f.surface().jgl_surface());
+	return surface ? surface.width_at(c, depth) : 0;
 }
 inline int32_t form_height(rc::Cpu& c, uint32_t depth, const Form& f) {
-	const uint32_t s = f.surface().jgl_surface();
-	return s ? static_cast<int32_t>(virtual_at(c, depth, s, 0xdc)) : 0;
+	const JglSurface surface(c, f.surface().jgl_surface());
+	return surface ? surface.height_at(c, depth) : 0;
 }
 inline int32_t screen_width(rc::Cpu& c, uint32_t depth) {
-	const uint32_t j = rc::rd32(c.mem, globals::jgl);
-	return j ? static_cast<int32_t>(virtual_at(c, depth, j, 0xa8)) : 0;
+	const engine::WindowGraphics graphics = *engine::window_graphics(c);
+	return graphics ? static_cast<int32_t>(graphics.width_at(c, depth)) : 0;
 }
 inline int32_t screen_height(rc::Cpu& c, uint32_t depth) {
-	const uint32_t j = rc::rd32(c.mem, globals::jgl);
-	return j ? static_cast<int32_t>(virtual_at(c, depth, j, 0xac)) : 0;
+	const engine::WindowGraphics graphics = *engine::window_graphics(c);
+	return graphics ? static_cast<int32_t>(graphics.height_at(c, depth)) : 0;
 }
 inline int32_t form_width(rc::Cpu& c, const Form& f) { return form_width(c, 0, f); }
 inline int32_t form_height(rc::Cpu& c, const Form& f) { return form_height(c, 0, f); }
@@ -474,3 +576,41 @@ CIV3_NATIVE(thiscall, civ3::ui::button_construct, button_construct);
 CIV3_NATIVE(thiscall, civ3::ui::button_destruct, button_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::button_create, button_create);
 CIV3_NATIVE(thiscall, civ3::ui::button_set_tooltip, button_set_tooltip);
+
+namespace civ3::engine {
+uint32_t window_set_cursor_image(rc::Cpu& c, Window window, gaddr<Sprite> image, int32_t x, int32_t y);
+uint32_t window_shown(rc::Cpu& c, civ3::Window window);
+void window_to_screen(rc::Cpu& c, Window window, gaddr<int32_t> x, gaddr<int32_t> y);
+void window_set_border(rc::Cpu& c, Window window, int32_t border);
+void window_invalidate(rc::Cpu& c, civ3::Window window, civ3::UiRect rect);
+void window_invalidate_child(rc::Cpu& c, civ3::Window window, civ3::UiRect rect);
+void window_from_screen(rc::Cpu& c, civ3::Window window, civ3::gaddr<int32_t> x, civ3::gaddr<int32_t> y);
+void window_origin_from_screen(rc::Cpu& c, civ3::Window window, civ3::gaddr<int32_t> x, civ3::gaddr<int32_t> y);
+void window_outer_rect(rc::Cpu& c, civ3::Window window, civ3::UiRect rect);
+void window_set_title(rc::Cpu& c, civ3::Window window, gaddr<const char> text);
+void window_add_child(rc::Cpu& c, civ3::Window window, civ3::Window child);
+void window_remove_child(rc::Cpu& c, civ3::Window window, civ3::Window child);
+void window_unregister_control(rc::Cpu& c, civ3::Window window);
+uint32_t window_contains(rc::Cpu& c, civ3::Window window, civ3::Window child);
+void window_inner_rect(rc::Cpu& c, civ3::Window window, civ3::UiRect rect);
+void window_outer_size(rc::Cpu& c, civ3::Window window, gaddr<int32_t> width, gaddr<int32_t> height);
+void window_inner_size(rc::Cpu& c, civ3::Window window, gaddr<int32_t> width, gaddr<int32_t> height);
+}
+CIV3_NATIVE(thiscall, civ3::engine::window_shown, window_shown);
+CIV3_NATIVE(thiscall, civ3::engine::window_to_screen, window_to_screen);
+CIV3_NATIVE(thiscall, civ3::engine::window_set_border, window_set_border);
+CIV3_NATIVE(thiscall, civ3::engine::window_invalidate, window_invalidate);
+CIV3_NATIVE(thiscall, civ3::engine::window_invalidate_child, window_invalidate_child);
+CIV3_NATIVE(thiscall, civ3::engine::window_from_screen, window_from_screen);
+CIV3_NATIVE(thiscall, civ3::engine::window_outer_rect, window_outer_rect);
+CIV3_NATIVE(thiscall, civ3::engine::window_inner_rect, window_inner_rect);
+CIV3_NATIVE(thiscall, civ3::engine::window_outer_size, window_outer_size);
+CIV3_NATIVE(thiscall, civ3::engine::window_inner_size, window_inner_size);
+CIV3_NATIVE(thiscall, civ3::engine::window_set_title, window_set_title);
+CIV3_NATIVE(thiscall, civ3::engine::window_add_child, window_add_child);
+CIV3_NATIVE(thiscall, civ3::engine::window_contains, window_contains);
+CIV3_NATIVE(thiscall, civ3::engine::window_remove_child, window_remove_child);
+CIV3_NATIVE(thiscall, civ3::engine::window_unregister_control, window_unregister_control);
+CIV3_NATIVE(thiscall, civ3::engine::window_origin_from_screen, window_origin_from_screen);
+
+CIV3_NATIVE(thiscall, civ3::engine::window_set_cursor_image, window_set_cursor_image);

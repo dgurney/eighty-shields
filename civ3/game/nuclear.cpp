@@ -1,5 +1,15 @@
 // Nuclear strikes, their diplomatic consequences and SDI.
 
+#include "civ3/ui/animator.h"
+#include "civ3/guest/frame.h"
+#include "civ3/engine/native/snippets.h"
+#include "civ3/net/multiplayer.h"
+#include "civ3/game/scenario.h"
+#include "civ3/game/attitude.h"
+#include "civ3/game/sight.h"
+#include "civ3/ui/main_screen.h"
+#include "civ3/ui/popup.h"
+#include "civ3/guest/override.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
@@ -8,101 +18,90 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/senders.h"
-#include "civ3/guest/override.h"
 
 #include <algorithm>
 
-CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_HAND_WRITTEN(is_multiplayer_host);
-CIV3_HAND_WRITTEN(player_declare_war);
-CIV3_HAND_WRITTEN(player_roll_to_declare_war);
-CIV3_HAND_WRITTEN(player_count_aggression);
-CIV3_HAND_WRITTEN(player_civ_adjective);
-CIV3_HAND_WRITTEN(text_param_string);
-CIV3_HAND_WRITTEN(get_popup_form);
-CIV3_HAND_WRITTEN(popup_show);
-CIV3_HAND_WRITTEN(main_screen_watches_unit_at);
-CIV3_HAND_WRITTEN(main_screen_tile_on_screen);
-CIV3_HAND_WRITTEN(unit_despawn);
-CIV3_HAND_WRITTEN(unit_disembark);
-CIV3_HAND_WRITTEN(city_has_unprotected_improvement);
-CIV3_HAND_WRITTEN(city_add_or_remove_improvement);
-CIV3_HAND_WRITTEN(city_remove_population);
-CIV3_HAND_WRITTEN(colony_remove);
-CIV3_HAND_WRITTEN(airfield_remove);
-CIV3_HAND_WRITTEN(map_remove_radar_tower);
-CIV3_HAND_WRITTEN(map_remove_outpost);
-CIV3_HAND_WRITTEN(map_change_tile_terrain);
-CIV3_HAND_WRITTEN(sight_reveal_tile);
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_our_nuke_failed, "OURNUKEFAILED");
+CIV3_STRING(str_their_nuke_failed_by_others, "THEIRNUKEFAILEDBYOTHERS");
+CIV3_STRING(str_their_nuke_failed_by_us, "THEIRNUKEFAILEDBYUS");
+
+} // namespace source_literals
+} // namespace
 
 namespace {
 
-using civ3::Field;
+using namespace civ3;
 using civ3::Player;
 using civ3::Tile;
 using civ3::Unit;
 using civ3::biq::UnitType;
 using rc::Cpu;
 
+CIV3_GLOBAL(nuclear_victims, nuke_victims, uint8_t[Player::count]);
+
+// Victim and witness counters updated by unit_nuke (0x005b3d10), toward the attacker.
+constexpr uint32_t nuked_by = 11;
+constexpr uint32_t witnessed_nuke_by = 12;
+
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
-bool multiplayer(Cpu& c) { return static_cast<uint8_t>(civ3::call(c, civ3_is_multiplayer)) != 0; }
-int32_t screen(const Cpu& c) { return Field<int32_t>(c.mem, civ3::globals::screen_player); }
+bool multiplayer(Cpu& c) { return static_cast<uint8_t>(civ3::direct<civ3::net::is_multiplayer>(c)) != 0; }
+int32_t screen(const Cpu& c) { return civ3::the_main_screen(c).screen_player(); }
 uint32_t player_id(const Cpu& c, int32_t p) {
-	return Field<uint32_t>(c.mem, civ3::globals::players_id + u32(p) * sizeof(civ3::PlayerLayout));
+	return u32(player(c, u32(p)).id());
 }
 bool alive(const Cpu& c, int32_t p) { return civ3::the_game(c).player_bits() & (1u << (player_id(c, p) & 31)); }
 bool human(const Cpu& c, int32_t p) { return civ3::the_game(c).human_players() & (1u << (player_id(c, p) & 31)); }
 bool ours_to_send(Cpu& c, Unit u) {
-	return u.owner() == screen(c) || (static_cast<uint8_t>(civ3::call(c, civ3_is_multiplayer_host)) && !human(c, u.owner()));
+	return u.owner() == screen(c) || (static_cast<uint8_t>(civ3::direct<civ3::net::is_multiplayer_host>(c)) && !human(c, u.owner()));
 }
 bool allied(const Cpu& c, int32_t p, int32_t q) {
-	return Field<uint32_t>(c.mem, civ3::globals::players_treaties + u32(p) * sizeof(civ3::PlayerLayout) + u32(q) * 4) & 4;
+	return player(c, u32(p)).treaties()[u32(q)] & 4;
 }
 bool at_war(const Cpu& c, int32_t p, int32_t q) {
-	return Field<uint8_t>(c.mem, civ3::globals::players_at_war + u32(p) * sizeof(civ3::PlayerLayout) + u32(q)) != 0;
+	return player(c, u32(p)).is_at_war_with(u32(q));
 }
 void declare(Cpu& c, int32_t p, int32_t q, uint32_t reason) {
-	civ3::call_method(c, civ3_player_declare_war, civ3::player(c, u32(p)).addr, {u32(q), reason});
+	civ3::direct<civ3::players::declare_war>(c, player(c, u32(p)), q,
+		static_cast<int32_t>(reason));
 }
 void detach(Cpu& c, Unit u) {
-	if (u.container() != -1) civ3::call_method(c, civ3_unit_disembark, u.addr, {~0u, ~0u});
+	if (u.container() != -1) civ3::direct<civ3::units::disembark>(c, u, -1, -1);
 }
 void remove_unit(Cpu& c, Unit u) {
 	if (multiplayer(c))
 		civ3::direct<civ3::net::despawn>(c, civ3::the_mp_object(c), u.id(), 0, 0, 0, 0, 0);
 	else
-		civ3::call_method(c, civ3_unit_despawn, u.addr, {0, 0, 0, 0, 0, 0, 0});
+		civ3::direct<civ3::units::despawn>(c, u, 0, false, false, false, false, false, false);
 }
 bool watches(Cpu& c, Unit u, int32_t x, int32_t y) {
-	return static_cast<uint8_t>(civ3::call_method(c, civ3_main_screen_watches_unit_at, civ3::globals::main_screen, {u32(x), u32(y), u.addr})) != 0;
+	return civ3::direct<civ3::ui::main_screen_watches_unit_at>(c,
+		civ3::the_main_screen(c), x, y, u) != 0;
 }
 int32_t draw(Cpu& c, uint32_t n) { return civ3::direct<civ3::random::draw>(c, civ3::the_game(c).random(), n); }
 UnitType type_of(const Cpu& c, Unit u) {
-	return civ3::Ptr<UnitType>(c.mem, civ3::globals::scenario_unit_types)[u32(u.type())];
+	return civ3::the_scenario(c).unit_types()[u32(u.type())];
 }
 int32_t hit_points(Cpu& c, Unit u) {
 	return std::clamp(plus(civ3::direct<civ3::units::max_hit_points>(c, u), -u.damage()), 0, 9999);
 }
-bool has(Cpu& c, Tile t, uint32_t slot) {
-	return static_cast<uint8_t>(civ3::call_virtual(c, t.addr, slot, {0})) != 0;
-}
-void flags(Cpu& c, Tile t, uint32_t slot, uint32_t mask, int32_t x = -1, int32_t y = -1) {
-	civ3::call_virtual(c, t.addr, slot, {0, mask, u32(x), u32(y)});
-}
 int32_t building(Cpu& c, Tile t) {
-	return static_cast<int16_t>(civ3::call_virtual(c, t.addr, Tile::get_building_slot));
+	return static_cast<int16_t>(t.get_building(c));
 }
 // Both callers pass addresses of these offsets; the rest of their local
 // frames is dead. Calls under the two live slots cannot overwrite them.
 template <class Visit>
 void blast_area(Cpu& c, int32_t x, int32_t y, Visit visit) {
 	constexpr uint32_t depth = 8;
-	const civ3::gaddr<int32_t> dx{c.esp - 8}, dy{c.esp - 4};
+	const Frame frame(c);
+	const Local<int32_t> dx = frame.local<int32_t>(8), dy = frame.local<int32_t>(4);
 	for (int32_t n = 0; n < 9; ++n) {
-		civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, dx, dy);
-		const int32_t nx = civ3::direct_at<civ3::map::wrap_x>(c, depth, civ3::the_map(c), plus(x, Field<int32_t>(c.mem, dx.addr)));
-		const int32_t ny = civ3::direct_at<civ3::map::wrap_y>(c, depth, civ3::the_map(c), plus(y, Field<int32_t>(c.mem, dy.addr)));
+		civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, dx.ptr(), dy.ptr());
+		const int32_t nx = civ3::direct_at<civ3::map::wrap_x>(c, depth, civ3::the_map(c), plus(x, dx));
+		const int32_t ny = civ3::direct_at<civ3::map::wrap_y>(c, depth, civ3::the_map(c), plus(y, dy));
 		if (civ3::direct<civ3::map::in_bounds>(c, civ3::the_map(c), nx, ny)) visit(nx, ny);
 	}
 }
@@ -112,28 +111,28 @@ void blast_area(Cpu& c, int32_t x, int32_t y, Visit visit) {
 namespace civ3::units {
 
 bool prepare_nuke(Cpu& c, Unit u, int32_t x, int32_t y) {
-	for (uint32_t p = 0; p < 32; ++p) Field<uint8_t>(c.mem, globals::nuke_victims + p) = 0;
+	for (uint32_t p = 0; p < 32; ++p) nuclear_victims(c)[p] = 0;
 	blast_area(c, x, y, [&](int32_t nx, int32_t ny) {
 		const Tile t = direct<map::tile_at>(c, nx, ny);
-		const uint32_t territory = static_cast<uint8_t>(call_virtual(c, t.addr, Tile::get_territory_slot));
-		if (territory != 0 && territory != u32(u.owner())) Field<uint8_t>(c.mem, globals::nuke_victims + territory) = 1;
+		const uint32_t territory = static_cast<uint8_t>(t.get_territory(c));
+		if (territory != 0 && territory != u32(u.owner())) nuclear_victims(c)[territory] = 1;
 		const int32_t holder = direct<map::holder_at>(c, nx, ny, u.owner(), false);
-		if (holder > 0 && holder != u.owner()) Field<uint8_t>(c.mem, globals::nuke_victims + u32(holder)) = 1;
+		if (holder > 0 && holder != u.owner()) nuclear_victims(c)[u32(holder)] = 1;
 	});
 	for (int32_t p = 1; p < 32; ++p)
-		if (alive(c, p) && Field<uint8_t>(c.mem, globals::nuke_victims + u32(p)) && !multiplayer(c) &&
+		if (alive(c, p) && nuclear_victims(c)[u32(p)] && !multiplayer(c) &&
 		    !direct<confirm_war>(c, u, p, true)) return false;
 	return true;
 }
 
 void nuke(Cpu& c, Unit u, int32_t x, int32_t y) {
 	if (!direct<prepare_nuke>(c, u, x, y)) return;
-	call(c, civ3_get_popup_form);
+	civ3::direct<civ3::ui::get_popup_form>(c);
 	const int32_t roll = draw(c, 4);
 	if (multiplayer(c)) u.status() |= 4;
 	int32_t sdi = -1;
 	for (int32_t p = 1; p < 32; ++p) {
-		if (!alive(c, p) || !Field<uint8_t>(c.mem, globals::nuke_victims + u32(p))) continue;
+		if (!alive(c, p) || !nuclear_victims(c)[u32(p)]) continue;
 		if (multiplayer(c) && !allied(c, p, u.owner())) declare(c, u.owner(), p, 0);
 		direct<may_declare_war>(c, u, p, true);
 		if (direct<players::count_wonders_with_small_flag>(c, player(c, u32(p)), 0x40, City{c, 0}) > 0) {
@@ -144,15 +143,16 @@ void nuke(Cpu& c, Unit u, int32_t x, int32_t y) {
 	}
 	for (int32_t p = 1; p < 32; ++p) {
 		if (!alive(c, p)) continue;
-		if (Field<uint8_t>(c.mem, globals::nuke_victims + u32(p))) {
-			Field<int32_t>(c.mem, (globals::players_relations + 4 * 11) + u32(p) * sizeof(PlayerLayout) + u32(u.owner()) * 19 * 4) += 1;
+		if (nuclear_victims(c)[u32(p)]) {
+			player(c, u32(p)).relations()[u32(u.owner())][nuked_by] += 1;
 			continue;
 		}
 		for (int32_t q = 1; q < 32; ++q) {
-			if (!alive(c, q) || !Field<uint8_t>(c.mem, globals::nuke_victims + u32(q)) || at_war(c, p, q)) continue;
-			Field<int32_t>(c.mem, (globals::players_relations + 4 * 12) + u32(p) * sizeof(PlayerLayout) + u32(u.owner()) * 19 * 4) += 1;
-			if (!human(c, p) && (Field<uint32_t>(c.mem, globals::players_contact + u32(p) * sizeof(PlayerLayout) + u32(u.owner()) * 4) & 1) &&
-			    static_cast<uint8_t>(call_method(c, civ3_player_roll_to_declare_war, player(c, u32(p)).addr, {u32(u.owner())})) &&
+			if (!alive(c, q) || !nuclear_victims(c)[u32(q)] || at_war(c, p, q)) continue;
+			player(c, u32(p)).relations()[u32(u.owner())][witnessed_nuke_by] += 1;
+			if (!human(c, p) && (player(c, u32(p)).contact()[u32(u.owner())] & Player::has_contact) &&
+			    static_cast<uint8_t>(civ3::direct<civ3::players::roll_to_declare_war>(c,
+					player(c, u32(p)), u.owner())) &&
 			    !allied(c, p, u.owner())) declare(c, p, u.owner(), 1);
 			break;
 		}
@@ -160,8 +160,8 @@ void nuke(Cpu& c, Unit u, int32_t x, int32_t y) {
 	direct<animate_nuke_launch>(c, u);
 	const bool intercepted = sdi != -1 && roll != 0;
 	if (!multiplayer(c)) {
-		if (intercepted) direct<nuke_intercepted>(c, u, x, y, sdi, gaddr<uint8_t>{globals::nuke_victims});
-		else direct<nuke_blast>(c, u, x, y, gaddr<uint8_t>{globals::nuke_victims});
+		if (intercepted) direct<nuke_intercepted>(c, u, x, y, sdi, gaddr<uint8_t>{nuclear_victims(c).addr});
+		else direct<nuke_blast>(c, u, x, y, gaddr<uint8_t>{nuclear_victims(c).addr});
 		return;
 	}
 	detach(c, u);
@@ -170,11 +170,11 @@ void nuke(Cpu& c, Unit u, int32_t x, int32_t y) {
 		else direct<animate_nuke_blast>(c, u, x, y);
 	}
 	if (ours_to_send(c, u))
-		direct<net::send_nuke>(c, the_mp_object(c), u.id(), x, y, sdi, globals::nuke_victims, roll);
+		direct<net::send_nuke>(c, the_mp_object(c), u.id(), x, y, sdi, gaddr<const int32_t>{nuclear_victims(c).addr}, roll);
 }
 
 void nuke_intercepted(Cpu& c, Unit u, int32_t x, int32_t y, int32_t sdi, gaddr<uint8_t> victims) {
-	const uint32_t popup = call(c, civ3_get_popup_form);
+	const Popup popup(c, direct<ui::get_popup_form>(c).addr);
 	if (!multiplayer(c)) {
 		detach(c, u);
 		if (watches(c, u, x, y)) direct<animate_sdi>(c, u, x, y);
@@ -182,22 +182,22 @@ void nuke_intercepted(Cpu& c, Unit u, int32_t x, int32_t y, int32_t sdi, gaddr<u
 	} else {
 		direct<net::despawn>(c, the_mp_object(c), u.id(), 0, 0, 0, 0, 0);
 	}
-	uint32_t key;
+	gaddr<const char> key;
 	if (u.owner() == screen(c)) {
-		key = globals::str_our_nuke_failed;
+		key = ::source_literals::str_our_nuke_failed.ptr();
 	} else {
-		if (!Field<uint8_t>(c.mem, victims.addr + u32(screen(c)))) return;
+		if (!elements(c, victims)[u32(screen(c))]) return;
 		const bool defended = direct<players::count_wonders_with_small_flag>(c, player(c, u32(screen(c))), 0x40, City{c, 0}) > 0;
-		const uint32_t attacker = call_method(c, civ3_player_civ_adjective, player(c, u32(u.owner())).addr, {~0u, ~0u});
-		call(c, civ3_text_param_string, {0, attacker, ~0u, ~0u});
+		const gaddr<char> attacker = direct_at<players::civ_adjective>(c, 8, player(c, u32(u.owner())));
+		civ3::direct<civ3::engine::text_param_string>(c, 0, attacker.as<const char>(), -1, -1);
 		if (!defended) {
-			const uint32_t protector = call_method(c, civ3_player_civ_adjective, player(c, u32(sdi)).addr, {~0u, ~0u});
-			call(c, civ3_text_param_string, {1, protector, ~0u, ~0u});
+			const gaddr<char> protector = direct_at<players::civ_adjective>(c, 8, player(c, u32(sdi)));
+			civ3::direct<civ3::engine::text_param_string>(c, 1, protector.as<const char>(), -1, -1);
 		}
-		key = defended ? globals::str_their_nuke_failed_by_us : globals::str_their_nuke_failed_by_others;
+		key = defended ? ::source_literals::str_their_nuke_failed_by_us.ptr() : ::source_literals::str_their_nuke_failed_by_others.ptr();
 	}
-	call_virtual(c, popup, 0x170, {globals::script_path, key, ~0u, 0, multiplayer(c) ? 0x4000u : 0u, 0});
-	call_method(c, civ3_popup_show, popup, {0, 0});
+	popup.set_script_text(c, script_path(c).addr, key, -1, 0, multiplayer(c) ? 0x4000u : 0u, 0);
+	civ3::direct<civ3::ui::popup_show>(c, popup, 0, 0);
 }
 
 void nuke_blast(Cpu& c, Unit u, int32_t x, int32_t y, gaddr<uint8_t> victims) {
@@ -210,38 +210,42 @@ void nuke_blast(Cpu& c, Unit u, int32_t x, int32_t y, gaddr<uint8_t> victims) {
 	}
 	the_game(c).nuclear_events() += 1;
 	if (const City city = direct<map::city_at>(c, x, y)) {
-		for (int32_t b = 0; b < Field<int32_t>(c.mem, globals::scenario_building_count); ++b)
-			if (static_cast<uint8_t>(call_method(c, civ3_city_has_unprotected_improvement, city.addr, {u32(b)})) && draw(c, 2) == 0)
-				call_method(c, civ3_city_add_or_remove_improvement, city.addr, {u32(b), 0, 0});
+		for (int32_t b = 0; b < civ3::the_scenario(c).building_count(); ++b)
+			if (civ3::direct<civ3::cities::has_unprotected_improvement>(c,
+				city, b) && draw(c, 2) == 0)
+				civ3::direct<civ3::cities::add_or_remove_improvement>(c, city, b, 0, 0);
 	}
 	blast_area(c, x, y, [&](int32_t nx, int32_t ny) {
 		if (const City city = direct<map::city_at>(c, nx, ny); city && city.population().size() > 1)
-			call_method(c, civ3_city_remove_population, city.addr, {u32(nx == x && ny == y ? city.population().size() / 2 : 1), ~0u, 0});
+			civ3::direct<civ3::cities::remove_population>(c, city,
+				nx == x && ny == y ? city.population().size() / 2 : 1, -1, false);
 		const Tile t = direct<map::tile_at>(c, nx, ny);
 		if (direct<tile::has_colony>(c, t)) {
-			const uint32_t colony = IdList(c, globals::colony_list).object(building(c, t));
-			if (colony) call_method(c, civ3_colony_remove, colony, {1});
+			const uint32_t colony = colonies(c).object(building(c, t));
+			if (colony) civ3::direct<civ3::buildings::remove_colony>(c, civ3::MapBuilding(c, colony), true);
 		}
-		if (has(c, t, Tile::has_airfield_slot)) {
+		if (t.has_airfield(c, 0)) {
 			for (int32_t id = 0; id <= the_unit_list(c).last(); ++id) {
 				const Unit aircraft = find_unit(the_unit_list(c), id);
 				if (aircraft && aircraft.x() == nx && aircraft.y() == ny && type_of(c, aircraft).unit_class() == UnitType::air)
 					remove_unit(c, aircraft);
 			}
-			const uint32_t base = IdList(c, globals::airbase_list).object(building(c, t));
-			if (base) call_method(c, civ3_airfield_remove, base, {1});
+			const uint32_t base = airbases(c).object(building(c, t));
+			if (base) civ3::direct<civ3::buildings::remove_airbase>(c, civ3::MapBuilding(c, base), true);
 		}
-		if (has(c, t, Tile::has_radar_slot)) call_method(c, civ3_map_remove_radar_tower, globals::map, {u32(nx), u32(ny)});
-		if (has(c, t, Tile::has_outpost)) call_method(c, civ3_map_remove_outpost, globals::map, {u32(nx), u32(ny)});
-		if (has(c, t, Tile::has_camp_slot)) {
-			flags(c, t, Tile::clear_flags_slot, 0x80);
-			const int16_t tribe = static_cast<int16_t>(call_virtual(c, t.addr, Tile::get_barbarian_tribe_slot));
-			the_game(c).unknown_070()[u32(tribe)] = 0;
-			call_virtual(c, t.addr, Tile::set_barbarian_tribe_slot, {~0u});
+		if (t.has_radar(c, 0)) civ3::direct<civ3::map::remove_radar_tower>(c, the_map(c),
+			nx, ny);
+		if (t.has_outpost(c, 0)) civ3::direct<civ3::map::remove_outpost>(c, the_map(c), nx,
+			ny);
+		if (t.has_camp(c, 0)) {
+			t.clear_flags(c, 0, 0x80, -1, -1);
+			const int16_t tribe = static_cast<int16_t>(t.get_barbarian_tribe(c));
+			the_game(c).barbarian_tribes_in_use()[u32(tribe)] = 0;
+			t.set_barbarian_tribe(c, -1);
 		}
-		if (!direct<tile::has_city>(c, t)) flags(c, t, Tile::clear_flags_slot, 3, nx, ny);
-		flags(c, t, Tile::clear_flags_slot, 0x3c);
-		if (!direct<tile::has_city>(c, t) && !direct<tile::is_water>(c, t)) flags(c, t, Tile::set_flags_slot, 0x40, nx, ny);
+		if (!direct<tile::has_city>(c, t)) t.clear_flags(c, 0, 3, nx, ny);
+		t.clear_flags(c, 0, 0x3c, -1, -1);
+		if (!direct<tile::has_city>(c, t) && !direct<tile::is_water>(c, t)) t.set_flags(c, 0, 0x40, nx, ny);
 		for (int32_t id = 0; id <= the_unit_list(c).last(); ++id) {
 			const Unit target = find_unit(the_unit_list(c), id);
 			if (!target || target.x() != nx || target.y() != ny || direct<has_ability>(c, target, 0x10)) continue;
@@ -257,17 +261,18 @@ void nuke_blast(Cpu& c, Unit u, int32_t x, int32_t y, gaddr<uint8_t> victims) {
 				remove_unit(c, target);
 			}
 		}
-		const int32_t terrain = static_cast<int32_t>(call_virtual(c, t.addr, Tile::terrain_rule_74_slot));
+		const int32_t terrain = static_cast<int32_t>(t.terrain_rule_74(c));
 		if (terrain != -1 && terrain < 4)
-			call_method(c, civ3_map_change_tile_terrain, globals::map, {u32(terrain), u32(nx), u32(ny)});
-		call_method(c, civ3_sight_reveal_tile, player(c, u32(u.owner())).addr, {u32(nx), u32(ny)});
+			civ3::direct<civ3::map::change_tile_terrain>(c, the_map(c), terrain, nx, ny);
+		civ3::direct<civ3::players::reveal_tile>(c, player(c, u32(u.owner())), nx, ny);
 	});
 	for (int32_t p = 1; p < 32; ++p)
-		if (alive(c, p) && Field<uint8_t>(c.mem, victims.addr + u32(p)))
-			call_method(c, civ3_player_count_aggression, player(c, u32(u.owner())).addr, {u32(p), 8});
-	if (static_cast<uint8_t>(call_method(c, civ3_main_screen_tile_on_screen, globals::main_screen, {u32(x), u32(y), 0, 0})) &&
+		if (alive(c, p) && elements(c, victims)[u32(p)])
+			civ3::direct<civ3::players::count_aggression>(c, player(c, u32(u.owner())), p, 8);
+	if (civ3::direct<civ3::ui::main_screen_tile_on_screen>(c,
+		civ3::the_main_screen(c), x, y, 0, 0) &&
 	    (direct<map::tile_at>(c, x, y).explored() & (1u << (player_id(c, screen(c)) & 31))))
-		Field<uint8_t>(c.mem, globals::map_redraw) = 1;
+		civ3::the_animator(c).map_redraw() = 1;
 }
 
 } // namespace civ3::units

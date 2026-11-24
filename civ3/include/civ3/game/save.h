@@ -6,6 +6,7 @@
 // ("Autosaves").
 #pragma once
 
+#include "civ3/engine/dataio.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/scenario.h"
 #include "civ3/guest/override.h"
@@ -53,6 +54,7 @@ struct SaveHeader : View<SaveHeader, SaveHeaderLayout> {
 CIV3_GLOBAL(save_major, save_major, int32_t);
 CIV3_GLOBAL(save_minor, save_minor, int32_t);
 CIV3_GLOBAL(save_guid, save_guid, uint8_t[16]);
+CIV3_GLOBAL(faxx_record, faxx, DataIO);
 
 // The compressor's temporary file (0x005f7800 constructs one, 0x400
 // bytes of zeros), which compress and decompress write through: its name,

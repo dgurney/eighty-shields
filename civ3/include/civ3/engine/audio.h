@@ -37,6 +37,9 @@ struct SoundProxy : View<SoundProxy, SoundProxyLayout> {
 	CIV3_FIELDS(vtable, volume, pan, properties, loop, delay, fade_time, channel, inner,
 	            flags, previous, next, filename, type, wave_flags, pitch, frequency, length, played_at)
 	Field<uint8_t> wave_flags_byte() const { return {mem, wave_flags().addr}; }
+	CIV3_VIRTUAL(delete_sound, 0x00, void(uint32_t))
+	CIV3_VIRTUAL(open_amb_file, 0xc4, uint32_t(gaddr<const char>, uint32_t))
+	CIV3_VIRTUAL(open_wave_file, 0x90, uint32_t(gaddr<const char>, uint32_t))
 	CIV3_VIRTUAL(set_fade_duration, 0x04, uint32_t(uint32_t))
 	CIV3_VIRTUAL(load, 0x10, uint32_t(uint32_t))
 	CIV3_VIRTUAL(unload, 0x14, uint32_t())
@@ -134,6 +137,8 @@ static_assert(sizeof(SoundPlaylistLayout) == 0xf8);
 struct SoundPlaylist : View<SoundPlaylist, SoundPlaylistLayout> {
 	using View::View;
 	CIV3_FIELDS(tracks)
+	CIV3_VIRTUAL(select_track, 0x84, uint32_t(uint32_t))
+	CIV3_VIRTUAL(track_playing, 0x88, uint8_t())
 };
 } // namespace civ3
 

@@ -11,6 +11,7 @@
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/ui/controls.h"
+#include "civ3/engine/native/progress_window.h"
 #include "civ3/ui/popup.h"
 #include "civ3/guest/view.h"
 
@@ -20,7 +21,7 @@ namespace civ3 {
 // above a tile, shown from shown_at for `duration` milliseconds of
 // timeGetTime's, and drawn by the animator while it is in its messages.
 struct MapMessageLayout {
-	uint32_t vtable;                   // 0x000, map_message_vtable
+	vptr vtable;                       // 0x000, map_message_vtable
 	uint8_t waiting;                   // 0x004, set for its first second, which a waiting show waits out
 	uint8_t pad0a[0x8 - 0x5];
 	uint32_t font;                     // 0x008, the font its text is drawn in
@@ -35,7 +36,7 @@ struct MapMessageLayout {
 	uint8_t shown;                     // 0x026
 	uint8_t pad2[0x28 - 0x27];
 	int32_t rect[4];                   // 0x028, left, top, right and bottom on the screen, or 0s
-	uint8_t timer[0x30];               // 0x038, a Timer: its first second's end, then the restart of its time
+	embed<EngineTimer> timer;          // 0x038, a Timer: its first second's end, then the restart of its time
 	char text[0x100];                  // 0x068, cleared as the animator ends it
 	uint32_t shown_at;                 // 0x168
 	uint32_t duration;                 // 0x16c, in milliseconds
@@ -58,7 +59,7 @@ struct MapMessage : View<MapMessage, MapMessageLayout> {
 // bytes, which the list's add (unit_id_list_append) makes with operator new
 // and whose slot 0 deletes one.
 struct UnitIdNodeLayout {
-	uint32_t vtable;                   // 0x00
+	vptr vtable;                   // 0x00
 	int32_t id;                        // 0x04
 	uint32_t next;                     // 0x08
 	uint32_t prev;                     // 0x0c
@@ -68,10 +69,12 @@ static_assert(sizeof(UnitIdNodeLayout) == 0x10);
 struct UnitIdNode : View<UnitIdNode, UnitIdNodeLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, id, next, prev)
+	CIV3_VIRTUAL(delete_node, 0, void(uint32_t))
+	CIV3_VIRTUAL(delete_with, 0, UnitIdNode(uint32_t))
 };
 
 struct UnitIdListLayout {
-	uint32_t vtable;                   // 0x00
+	vptr vtable;                       // 0x00
 	int32_t count;                     // 0x04
 	uint32_t first;                    // 0x08
 	uint32_t last;                     // 0x0c
@@ -96,7 +99,7 @@ struct MenuUnitItemLayout {
 };
 static_assert(offsetof(MenuUnitItemLayout, in_army) == 0x08);
 static_assert(offsetof(MenuUnitItemLayout, idle) == 0x0a);
-static_assert(sizeof(MenuUnitItemLayout) <= 0x0c);
+static_assert(sizeof(MenuUnitItemLayout) == 0x0c);
 
 struct MenuUnitItem : View<MenuUnitItem, MenuUnitItemLayout> {
 	using View::View;
@@ -110,7 +113,7 @@ struct MenuUnitItem : View<MenuUnitItem, MenuUnitItemLayout> {
 // first, their end and the end of its room.
 struct MenuUnitItemsLayout {
 	uint8_t allocator;                 // 0x00
-	uint32_t first;                    // 0x04, or null without room
+	gaddr<MenuUnitItem> first;         // 0x04, or null without room
 	uint32_t last;                     // 0x08
 	uint32_t end;                      // 0x0c
 };
@@ -118,6 +121,31 @@ static_assert(offsetof(MenuUnitItemsLayout, first) == 0x04);
 static_assert(offsetof(MenuUnitItemsLayout, end) == 0x0c);
 
 struct MenuUnitItems : View<MenuUnitItems, MenuUnitItemsLayout> {
+	using View::View;
+	CIV3_FIELDS(allocator, first, last, end)
+};
+
+// The selected unit and its deleting-destructor table.
+struct CurrentUnitHolderLayout {
+	vptr vtable;
+	uint32_t current_unit;
+};
+static_assert(sizeof(CurrentUnitHolderLayout) == 8);
+struct CurrentUnitHolder : View<CurrentUnitHolder, CurrentUnitHolderLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, current_unit)
+};
+
+// The redraw list holds four-byte places in an MSVC 6 vector.
+struct MapRedrawListLayout {
+	uint8_t allocator;
+	uint32_t first;
+	uint32_t last;
+	uint32_t end;
+};
+static_assert(offsetof(MapRedrawListLayout, first) == 4);
+static_assert(sizeof(MapRedrawListLayout) == 0x10);
+struct MapRedrawList : View<MapRedrawList, MapRedrawListLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, first, last, end)
 };
@@ -133,7 +161,7 @@ struct MainScreenLayout {
 	uint8_t pad0b[0x574 - 0x52c];
 	embed<DataIO> cnsl;                // 0x0574, the record "CNSL" that a save holds
 	embed<MapMessage> map_messages[50]; // 0x0590
-	uint8_t pad1[0x4d74 - 0x4d70];
+	vptr current_unit_holder_vtable;   // 0x4d70
 	uint32_t current_unit;             // 0x4d74, the selected unit, or null
 	// A click's: set by a double click, so that the left button's press it
 	// ends takes no other action; what the click came on, the part of a
@@ -235,13 +263,12 @@ struct MainScreenLayout {
 	uint8_t pad9k[0x2e150 - 0x19458];
 	embed<UnitIdList> selectable;      // 0x2e150, the units that cycle, nearest first
 	uint32_t cycle_cursor;             // 0x2e160, the node the cycle is on, or null
-	uint32_t turn_timer;               // 0x2e164, the turn's timer (its vtable)
-	uint8_t pad10[0x2e194 - 0x2e168];
+	embed<EngineTimer> turn_timer;     // 0x2e164
 	int32_t main_menu_line;            // 0x2e194, 0 to 10, the main menu's highlighted item (main_menu_draw)
 	uint8_t turn_waiting;              // 0x2e198, set while the player's turn waits for its end (C3X's turn_end_flag)
 	uint8_t loading;                   // 0x2e199, set by a load and cleared once the turn loop resumed its turn (C3X's is_now_loading_game)
 	uint8_t pad11[0x2e19c - 0x2e19a];
-	uint8_t map_list[0x10];            // 0x2e19c, the tiles to redraw (main_screen_redraw_tile adds them): an MSVC vector of their places, x and y words, its first, last and end at 4, 8 and 0xc
+	embed<MapRedrawList> map_list;            // 0x2e19c, the tiles to redraw (main_screen_redraw_tile adds them): an MSVC vector of their places, x and y words, its first, last and end at 4, 8 and 0xc
 	uint8_t goto_shown;                // 0x2e1ac, set where the go-to's mode is on for the selected unit [guess]
 	uint8_t city_site_drawn;           // 0x2e1ad, the city site drawn since the map was last drawn anew, which clears it
 	uint8_t pad11b[0x2e1b0 - 0x2e1ae];
@@ -274,6 +301,8 @@ static_assert(offsetof(MainScreenLayout, mode) == 0x4ecc);
 static_assert(offsetof(MainScreenLayout, mode_5) == 0x4ed0);
 static_assert(offsetof(MainScreenLayout, unknown_4ed4) == 0x4ed4);
 static_assert(offsetof(MainScreenLayout, turn_window) == 0x4ed8);
+CIV3_GLOBAL_MEMBER(main_screen, MainScreenLayout, turn_window);
+CIV3_GLOBAL_MEMBER(main_screen, MainScreenLayout, turn_waiting);
 static_assert(offsetof(MainScreenLayout, main_gui) == 0x5450);
 static_assert(offsetof(MainScreenLayout, selectable) == 0x2e150);
 static_assert(offsetof(MainScreenLayout, cycle_cursor) == 0x2e160);
@@ -283,7 +312,7 @@ static_assert(offsetof(MainScreenLayout, mouse_x) == 0x2e1b0);
 
 struct MainScreen : View<MainScreen, MainScreenLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, surface, cnsl, map_messages, current_unit, double_clicked, clicked_city, clicked_box_part, clicked_unit,
+	CIV3_FIELDS(vtable, surface, cnsl, map_messages, current_unit_holder_vtable, current_unit, double_clicked, clicked_city, clicked_box_part, clicked_unit,
 	            click_timer, scroll_speed, screen_player, site_unit, site_x, site_y, site_sides, units_listed, left_held, hold_timer,
 	            dirty_area, screen_tile_left, screen_tile_right, screen_tile_top, screen_tile_bottom, dragging,
 	            drag, unknown_4e94, joining, joining_ctrl, scroll_x, scroll_y, debug_player, debug_type,
@@ -296,6 +325,7 @@ struct MainScreen : View<MainScreen, MainScreenLayout> {
 	static constexpr uint32_t main_gui_at = 0x5450, animator_at = 0x2e1b8, timer_at = 0x1c0d0, turn_timer_at = 0x2e164;
 	// Its DataIO base, after its Form: the part its saves' records go through.
 	static constexpr uint32_t dataio_at = 0x574;
+	static MainScreen from_cnsl(DataIO record) { return {record.mem, record.addr - dataio_at}; }
 	// Its game popup, whose text a civilization's destruction sets for its summary.
 	static constexpr uint32_t popup_at = 0x1668c;
 	// The mode that a selection leaves as it is.
@@ -304,6 +334,49 @@ struct MainScreen : View<MainScreen, MainScreenLayout> {
 
 static_assert(offsetof(MainScreenLayout, surface) == Form::surface_at);
 static_assert(offsetof(MainScreenLayout, game_popup) == MainScreen::popup_at);
+// The right-click menu's page state follows its ContextMenu base. The
+// image also names the global menu's page state independently.
+struct RightClickScrollLayout {
+	int32_t top;
+	int32_t direction;
+	uint8_t split;
+	uint8_t padding[3];
+	int32_t last;
+	int32_t first;
+	int32_t page;
+	uint8_t arrow_shown;
+};
+static_assert(offsetof(RightClickScrollLayout, last) == 0xc);
+static_assert(offsetof(RightClickScrollLayout, arrow_shown) == 0x18);
+static_assert(sizeof(RightClickScrollLayout) == 0x1c);
+
+struct RightClickScroll : View<RightClickScroll, RightClickScrollLayout> {
+	using View::View;
+	CIV3_FIELDS(top, direction, split, last, first, page, arrow_shown)
+
+	void reset() const {
+		top() = 0;
+		direction() = 1;
+		split() = 0;
+		last() = 0;
+		first() = 0;
+		page() = 0;
+		arrow_shown() = 1;
+	}
+};
+CIV3_GLOBAL(menu_scroll_icons, menu_scroll_arrows, embed<Sprite>[2]);
+CIV3_GLOBAL(main_screen_input_disabled, keys_off, uint8_t);
+CIV3_GLOBAL(last_zoom_city, zoom_city, int32_t);
+CIV3_GLOBAL(key_swallowed, key_swallowed, uint8_t);
+CIV3_GLOBAL(map_range_shown, map_range_shown, int32_t);
+CIV3_GLOBAL(right_click_scroll, right_click_menu_scroll, RightClickScroll);
+CIV3_GLOBAL(map_range, map_range, int32_t);
+CIV3_GLOBAL(map_range_x, map_range_x, int32_t);
+CIV3_GLOBAL(map_range_y, map_range_y, int32_t);
+CIV3_GLOBAL(screen_cursor_sprites, cursor_sprites, embed<Sprite>[23]);
+CIV3_GLOBAL(cursor_hot_x, cursor_hot_x, int32_t[23]);
+CIV3_GLOBAL(cursor_hot_y, cursor_hot_y, int32_t[23]);
+
 CIV3_GLOBAL(the_main_screen, main_screen, MainScreen);
 
 // A unit command's button on the main screen's interface (C3X's
@@ -326,6 +399,8 @@ struct CommandButton : View<CommandButton, CommandButtonLayout> {
 // which the screen's code calls its units' control): a form with the
 // command buttons, the map's navigator and the unit's status panel, as far
 // as its hand-written methods read it.
+using NoticeAction = Code<void(int32_t)>;
+
 struct MainGuiLayout {
 	static constexpr bool partial = true;
 
@@ -360,7 +435,9 @@ struct MainGuiLayout {
 	// The texts of its own buttons, Text\labels.txt's #INTERFACE_LABELS
 	// (main_gui_load_art), 0x104 bytes each.
 	char labels[26][0x104];            // 0x01294
-	uint8_t pad2[0x2f0c - 0x2cfc];
+	char menu_tooltip[0x104];           // 0x02cfc
+	char civilopedia_tooltip[0x104];   // 0x02e00
+	uint8_t pad2[0x2f0c - 0x2f04];
 	// The paths of the pictures that main_gui_load_art read last, each as the
 	// scenario resolved it: it reads one again only where the scenario
 	// resolves it to another path, case aside. The x_cycle buttons' four
@@ -430,14 +507,14 @@ struct MainGuiLayout {
 	// of another (message_log_add's, negative); -1 for none.
 	int32_t message_from[12];          // 0x106f0
 	uint8_t navigator[0x11238 - 0x10720]; // 0x10720, the map's navigator (C3X's Navigator_Data), a map view (map_view.h): its 4 points at its 0x18 or its 0x2d0
-	uint8_t pad6a[0x1123c - 0x11238];
+	uint32_t refresh_flags;            // 0x11238, bit 0 set when the animator refreshes the map
 	// The popup a notice's action is run with (main_gui_click_players_panel):
 	// a popup (popup_construct's, 0x2134 bytes) and a form after it at its
 	// 0x2138, of its own vtables (the constructor's 0x005588c1).
-	uint8_t notice_window[0x138f0 - 0x1123c]; // 0x1123c
+	embed<GamePopup> notice_window; // 0x1123c
 	// The progress window that main_gui_open_progress opens
 	// (civ3/engine/progress_window.cpp; its last field at 0x618).
-	uint8_t progress[0x13f18 - 0x138f0]; // 0x138f0
+	embed<ProgressWindow> progress; // 0x138f0
 	// The players' panel's toggle of its rows and a box beside it [what:
 	// not known], each a RECT (main_gui_lay_out_players_panel).
 	int32_t players_toggle[4];         // 0x13f18
@@ -458,17 +535,19 @@ struct MainGuiLayout {
 	int32_t players_rows[8][4];        // 0x14058, beside the marks [what: not known]
 	// The game's end's picture (Art\interface\gameEnd.pcx) and the player
 	// list's divider [guess: a line one pixel wide], sprites of 0x2c bytes.
-	uint8_t game_end_image[0x2c];      // 0x140d8
-	uint8_t player_list_divider[0x2c]; // 0x14104
-	uint8_t images[0x16c80 - 0x14130]; // 0x14130, its sprites, 0x2c bytes each: the buttons' alpha first
-	uint8_t timer[0x30];               // 0x16c80, a timer (timer_reset's)
-	uint8_t pad9[0x16ce0 - 0x16cb0];
-	uint32_t notice_action;            // 0x16ce0
+	embed<Sprite> game_end_image;      // 0x140d8
+	embed<Sprite> player_list_divider; // 0x14104
+	embed<Sprite> images[252]; // 0x14130, its sprites, 0x2c bytes each: the buttons' alpha first
+	embed<EngineTimer> timer;          // 0x16c80, reset by the pointer handlers
+	embed<EngineTimer> second_timer;   // 0x16cb0
+	NoticeAction notice_action;            // 0x16ce0
 	embed<CommandButton> command_buttons[42]; // 0x16ce4
 };
 static_assert(offsetof(MainGuiLayout, unknown_584) == 0x584);
 static_assert(offsetof(MainGuiLayout, open) == 0x585);
 static_assert(offsetof(MainGuiLayout, labels) == 0x1294);
+static_assert(offsetof(MainGuiLayout, menu_tooltip) == 0x2cfc);
+static_assert(offsetof(MainGuiLayout, civilopedia_tooltip) == 0x2e00);
 static_assert(offsetof(MainGuiLayout, loaded_cycle_buttons) == 0x2f0c);
 static_assert(offsetof(MainGuiLayout, loaded_next_turn) == 0x331c);
 static_assert(offsetof(MainGuiLayout, loaded_global_warming) == 0x3524);
@@ -488,6 +567,7 @@ static_assert(offsetof(MainGuiLayout, city_mode) == 0x10638);
 static_assert(offsetof(MainGuiLayout, like_units) == 0x10648);
 static_assert(offsetof(MainGuiLayout, unit_mode) == 0x10658);
 static_assert(offsetof(MainGuiLayout, navigator) == 0x10720);
+static_assert(offsetof(MainGuiLayout, refresh_flags) == 0x11238);
 static_assert(offsetof(MainGuiLayout, navigator_rect) == 0x13f38);
 static_assert(offsetof(MainGuiLayout, messages) == 0x590);
 static_assert(offsetof(MainGuiLayout, screen_buttons) == 0xd64c);
@@ -506,20 +586,21 @@ static_assert(offsetof(MainGuiLayout, game_end_image) == 0x140d8);
 static_assert(offsetof(MainGuiLayout, player_list_divider) == 0x14104);
 static_assert(offsetof(MainGuiLayout, images) == 0x14130);
 static_assert(offsetof(MainGuiLayout, timer) == 0x16c80);
+static_assert(offsetof(MainGuiLayout, second_timer) == 0x16cb0);
 static_assert(offsetof(MainGuiLayout, notice_action) == 0x16ce0);
 static_assert(offsetof(MainGuiLayout, command_buttons) == 0x16ce4);
 
 struct MainGui : View<MainGui, MainGuiLayout> {
 	using View::View;
-	CIV3_FIELDS(form, notice, notice_mood, notice_advisor, progress_open, toggle_hovered, players_expanded, boxes_placed, unknown_584, open, notice_shown, unknown_587, mark_hovered, units_control, messages, next_message, message_x, message_y, jump_at, message_time, message_from, notice_window, progress, players_toggle, players_box_13f28, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
+	CIV3_FIELDS(form, notice, notice_mood, notice_advisor, progress_open, toggle_hovered, players_expanded, boxes_placed, unknown_584, open, notice_shown, unknown_587, mark_hovered, units_control, messages, next_message, message_x, message_y, jump_at, message_time, message_from, notice_window, progress, players_toggle, players_box_13f28, labels, menu_tooltip, civilopedia_tooltip, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
 	            loaded_boxes, loaded_menu_buttons, loaded_player_list_arrows, loaded_player_list_bar,
 	            loaded_player_list_parts, loaded_labels, loaded_buttons, unit_actions, advisors_button, menu_button,
-	            map_button, civilopedia_button, navigator_buttons, screen_buttons, button_ff44, font_12, font_16, fonts_12, saved_cursor, end_turn_alerts, city_mode, painted_unit, unknown_10640, picture_unit, like_units, end_turn_hovered, end_turn_hover, end_turn_picture, unit_mode, navigator, navigator_rect, unknown_13f58, players_marks, status_left, status_top, status_right, status_bottom, boxes, players_rows, game_end_image,
-	            player_list_divider, images, timer, notice_action, command_buttons)
+	            map_button, civilopedia_button, navigator_buttons, screen_buttons, button_ff44, font_12, font_16, fonts_12, saved_cursor, end_turn_alerts, city_mode, painted_unit, unknown_10640, picture_unit, like_units, end_turn_hovered, end_turn_hover, end_turn_picture, unit_mode, navigator, refresh_flags, navigator_rect, unknown_13f58, players_marks, status_left, status_top, status_right, status_bottom, boxes, players_rows, game_end_image,
+	            player_list_divider, images, timer, second_timer, notice_action, command_buttons)
 
 	// A sprite of `images`, by its index.
 	static constexpr uint32_t sprite_size = 0x2c;
-	uint32_t image(uint32_t k) const { return addr + offsetof(MainGuiLayout, images) + sprite_size * k; }
+	uint32_t image(uint32_t k) const { return images()[k].addr; }
 	// The command buttons' pictures: three rows (normal, under the mouse,
 	// pressed [C3X's]) of all 59 commands', from the orders' first; and the
 	// buttons' alpha.
@@ -543,6 +624,12 @@ CIV3_GLOBAL(the_main_gui, main_gui, MainGui);
 
 namespace ui {
 
+void main_gui_show_notice(rc::Cpu& c, MainGui gui, gaddr<const char> key, NoticeAction action);
+int32_t unit_id_list_append(rc::Cpu& c, UnitIdList list, int32_t id);
+UnitIdNode unit_id_node_delete(rc::Cpu& c, UnitIdNode node, uint32_t flags);
+UnitIdList unit_id_list_delete(rc::Cpu& c, UnitIdList list, uint32_t flags);
+
+
 // A map message's methods (civ3/ui/map_messages.cpp): its show above
 // (x, y) of the script's text under `key`, waiting out its first second
 // where `wait` asks (0x004d7810); its drawing on `surface`, shaded from the
@@ -553,7 +640,7 @@ namespace ui {
 // screen, no text, no font, its colours, flags and tile -1.
 MapMessage map_message_construct(rc::Cpu& c, MapMessage self);
 void map_message_show(rc::Cpu& c, MapMessage self, int32_t x, int32_t y, gaddr<const char> key, uint8_t wait);
-void map_message_draw(rc::Cpu& c, MapMessage self, uint32_t surface, uint32_t screen);
+void map_message_draw(rc::Cpu& c, MapMessage self, Surface surface, Surface screen);
 uint32_t map_message_rect(rc::Cpu& c, MapMessage self);
 uint32_t map_message_first_second(rc::Cpu& c, uint32_t message);
 uint32_t map_message_time_restart(rc::Cpu& c, uint32_t message);
@@ -717,12 +804,31 @@ void main_gui_reset_group_buttons(rc::Cpu& c, MainGui self);
 // Its boxes placed on the screen (0x00557720), and its progress window
 // opened (0x005584f0).
 void main_gui_place_boxes(rc::Cpu& c, MainGui self);
+void main_gui_close(rc::Cpu& c, MainGui self, uint8_t whole);
+void main_gui_left_up(rc::Cpu& c, MainGui gui, int32_t x, int32_t y);
+void main_gui_draw_messages(rc::Cpu& c, MainGui gui);
+uint32_t main_gui_construct(rc::Cpu& c, MainGui gui);
+void main_gui_start(rc::Cpu& c, MainGui gui);
+void main_gui_make_menu_buttons(rc::Cpu& c, MainGui gui);
+void main_gui_make_navigator_buttons(rc::Cpu& c, MainGui gui);
+void main_gui_lay_out_players_panel(rc::Cpu& c, MainGui gui);
+void main_gui_click_players_panel(rc::Cpu& c, MainGui gui, int32_t x, int32_t y);
+void main_gui_click_map(rc::Cpu& c, MainGui gui, int32_t x, int32_t y);
+void main_gui_left_down(rc::Cpu& c, MainGui gui, int32_t x, int32_t y);
+void main_gui_mouse_move(rc::Cpu& c, MainGui gui, int32_t x, int32_t y);
+void main_gui_draw_navigator(rc::Cpu& c, MainGui gui, Surface surface, int32_t x, int32_t y, uint32_t mode, uint8_t redraw);
+void main_gui_clear_panel(rc::Cpu& c, MainGui gui);
+void main_gui_paint(rc::Cpu& c, MainGui gui);
+void main_gui_open_menu_buttons(rc::Cpu& c, MainGui gui);
+void main_gui_left_released(rc::Cpu& c, MainGui gui, int32_t x, int32_t y);
+uint32_t main_gui_delete(rc::Cpu& c, MainGui gui, uint32_t flags);
+uint32_t main_gui_delete_from_surface(rc::Cpu& c, Surface surface, uint32_t flags);
 // Its command buttons made for its layout (0x005518c0), all 42 reset
 // (0x00551890), and toggling the command bar layout (0x0047a880).
 void main_gui_reset_commands(rc::Cpu& c, MainGui self);
 void main_gui_create_command_buttons(rc::Cpu& c, MainGui self);
 void units_control_toggle(rc::Cpu& c, MainGui self, int32_t mode);
-void main_gui_open_progress(rc::Cpu& c, MainGui self, int32_t steps, uint32_t rect, uint32_t font);
+void main_gui_open_progress(rc::Cpu& c, MainGui self, int32_t steps, UiRect rect, DrawingFont font);
 // The command buttons set up for the selected unit (0x00550bb0,
 // C3X's Main_GUI_set_up_unit_command_buttons): all 42 closed,
 // then those of its type's commands that it can carry out now, in three
@@ -822,7 +928,7 @@ void main_screen_redraw_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_t y);
 // 4-byte places): n copies of *value before `position`, the list grown to
 // its size plus the larger of its size and n where it has no room, the old
 // places' destructor (-1 words) run before their block is deleted.
-void place_vector_insert(rc::Cpu& c, uint32_t vector, uint32_t position, uint32_t n, gaddr<uint32_t> value);
+void place_vector_insert(rc::Cpu& c, MapRedrawList vector, uint32_t position, uint32_t n, gaddr<uint32_t> value);
 
 // The screen's player's popup that `city` needs `building` to grow
 // (0x004dd530, civ3/game/city_growth.cpp).
@@ -1316,3 +1422,28 @@ CIV3_NATIVE(thiscall, civ3::ui::menu_unit_items_construct, menu_unit_items_const
 CIV3_NATIVE(cdecl, civ3::ui::menu_unit_items_destroy, menu_unit_items_destroy);
 CIV3_NATIVE(thiscall, civ3::ui::menu_unit_items_erase, menu_unit_items_erase);
 CIV3_NATIVE(thiscall, civ3::ui::menu_unit_items_resize, menu_unit_items_resize);
+
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_show_notice, main_gui_show_notice);
+CIV3_NATIVE(thiscall, civ3::ui::unit_id_list_append, unit_id_list_append);
+CIV3_NATIVE(thiscall, civ3::ui::unit_id_node_delete, unit_id_node_delete);
+CIV3_NATIVE(thiscall, civ3::ui::unit_id_list_delete, unit_id_list_delete);
+
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_close, main_gui_close);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_delete_from_surface, main_gui_delete_from_surface);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_delete, main_gui_delete);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_left_released, main_gui_left_released);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_open_menu_buttons, main_gui_open_menu_buttons);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_paint, main_gui_paint);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_clear_panel, main_gui_clear_panel);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_draw_navigator, main_gui_draw_navigator);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_mouse_move, main_gui_mouse_move);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_left_down, main_gui_left_down);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_click_map, main_gui_click_map);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_click_players_panel, main_gui_click_players_panel);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_lay_out_players_panel, main_gui_lay_out_players_panel);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_make_navigator_buttons, main_gui_make_navigator_buttons);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_make_menu_buttons, main_gui_make_menu_buttons);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_start, main_gui_start);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_construct, main_gui_construct);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_draw_messages, main_gui_draw_messages);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_left_up, main_gui_left_up);

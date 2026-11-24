@@ -9,6 +9,7 @@ namespace civ3 {
 
 // The library's results: implode's and explode's return values.
 namespace dcl {
+uint32_t crc32(rc::Cpu& c, gaddr<const uint8_t> buffer, gaddr<const uint32_t> size, gaddr<const uint32_t> prior);
 inline constexpr uint32_t ok = 0;
 inline constexpr uint32_t invalid_dictsize = 1;  // not 1, 2 or 4 KiB (explode: the header's 4 to 6 bits)
 inline constexpr uint32_t invalid_mode = 2;      // neither binary nor ASCII
@@ -143,3 +144,5 @@ uint32_t explode(rc::Cpu& c, Read read, Write write, ExplodeWork work, gaddr<dcl
 
 CIV3_NATIVE(cdecl, civ3::dcl::implode, implode);
 CIV3_NATIVE(cdecl, civ3::dcl::explode, explode);
+
+CIV3_NATIVE(cdecl, civ3::dcl::crc32, crc32);

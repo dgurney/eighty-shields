@@ -2,8 +2,11 @@
 // column, what they make and what the sliders of science and luxury take of it.
 #pragma once
 
+#include "civ3/engine/drawing.h"
 #include "civ3/guest/native.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/regions.h"
+#include "civ3/ui/scroll_bar.h"
 
 namespace civ3::game {
 
@@ -29,6 +32,89 @@ namespace domestic {
 // rows' count (16 bits each) and the cities' ids by row (16 bits each).
 inline constexpr uint32_t top_at = 0x401c, count_at = 0x401e, ids_at = 0x4080;
 } // namespace domestic
+
+struct DomesticAdvisorLayout {
+	embed<Form> form;
+	uint8_t before_labels[0x5b8 - sizeof(FormLayout)];
+	char labels[55][0x104];
+	embed<UiRect> row_boxes[9];
+	embed<UiRect> order_boxes[9];
+	uint32_t row_font;
+	embed<DrawingFont> fonts[2];
+	int32_t tip_row;
+	embed<UiRect> tip_box;
+	int32_t tip_citizen;
+	uint8_t unknown_3f10;
+	uint8_t before_city_list[0x401c - 0x3f11];
+	int16_t first_city;
+	int16_t city_count;
+	embed<RegionMap> regions;
+	int16_t city_ids[512];
+	embed<UiRect> science_box;
+	embed<UiRect> luxury_box;
+	embed<UiRect> government_box;
+	embed<UiRect> mobilize_box;
+	uint8_t before_dragging[0x44d8 - 0x44c0];
+	uint8_t dragging[2];
+	uint8_t tips_shown[8];
+	uint8_t before_sort[2];
+	int32_t ascending[15];
+	int32_t sorted_ascending[15];
+	int32_t column;
+	int32_t sorted_column;
+	uint8_t cursor_set;
+	uint8_t unknown_4565[3];
+	int32_t hovered_column;
+	int32_t hovered_order;
+	embed<Sprite> panel_sprite;
+	gaddr<Sprite> button_art[3];
+	embed<ScrollBar> scroll_bar;
+	embed<UiRect> arrow_boxes[4];
+	embed<UiRect> science_track;
+	embed<UiRect> luxury_track;
+	gaddr<Sprite> minus_art;
+	gaddr<Sprite> plus_art;
+	embed<Button> arrows[4];
+	embed<Button> close_button;
+	uint8_t panel_highlighted[2];
+	uint8_t unknown_7bf6[2];
+	int32_t hovered_panel;
+	int32_t hovered_row;
+	int32_t sounded_row;
+	uint8_t keeps_art;
+};
+static_assert(offsetof(DomesticAdvisorLayout, labels) == 0x5b8);
+static_assert(offsetof(DomesticAdvisorLayout, row_boxes) == 0x3d94);
+static_assert(offsetof(DomesticAdvisorLayout, order_boxes) == 0x3e24);
+static_assert(offsetof(DomesticAdvisorLayout, row_font) == 0x3eb4);
+static_assert(offsetof(DomesticAdvisorLayout, tip_box) == 0x3efc);
+static_assert(offsetof(DomesticAdvisorLayout, first_city) == domestic::top_at);
+static_assert(offsetof(DomesticAdvisorLayout, city_ids) == domestic::ids_at);
+static_assert(offsetof(DomesticAdvisorLayout, ascending) == 0x44e4);
+static_assert(offsetof(DomesticAdvisorLayout, cursor_set) == 0x4564);
+static_assert(offsetof(DomesticAdvisorLayout, dragging) == 0x44d8);
+static_assert(offsetof(DomesticAdvisorLayout, tips_shown) == 0x44da);
+static_assert(offsetof(DomesticAdvisorLayout, scroll_bar) == 0x45a8);
+static_assert(offsetof(DomesticAdvisorLayout, arrow_boxes) == 0x5968);
+static_assert(offsetof(DomesticAdvisorLayout, science_track) == 0x59a8);
+static_assert(offsetof(DomesticAdvisorLayout, panel_highlighted) == 0x7bf4);
+static_assert(offsetof(DomesticAdvisorLayout, hovered_panel) == 0x7bf8);
+static_assert(offsetof(DomesticAdvisorLayout, keeps_art) == 0x7c04);
+static_assert(offsetof(DomesticAdvisorLayout, labels) == 0x5b8);
+static_assert(offsetof(DomesticAdvisorLayout, button_art) == 0x459c);
+static_assert(offsetof(DomesticAdvisorLayout, minus_art) == 0x59c8);
+static_assert(offsetof(DomesticAdvisorLayout, plus_art) == 0x59cc);
+static_assert(offsetof(DomesticAdvisorLayout, arrows) == 0x59d0);
+
+struct DomesticAdvisor : View<DomesticAdvisor, DomesticAdvisorLayout> {
+	using View::View;
+	CIV3_FIELDS(form, labels, row_boxes, order_boxes, row_font, fonts, tip_row, tip_box, tip_citizen, unknown_3f10, first_city, city_count, regions,
+	            city_ids, science_box, luxury_box, government_box, mobilize_box, dragging, tips_shown, ascending, sorted_ascending,
+	            column, sorted_column, cursor_set, hovered_column, hovered_order, panel_sprite, button_art, scroll_bar, arrow_boxes,
+	            science_track, luxury_track, minus_art, plus_art, arrows, close_button,
+	            panel_highlighted, hovered_panel, hovered_row,
+	            sounded_row, keeps_art)
+};
 
 // The screen's fields, after its window's constructor: its layout, its regions
 // and its scroll bar, then its arrangement (domestic_advisor_arrange).

@@ -1,73 +1,84 @@
 // The engine movie loop on the shared FFmpeg-backed Bink operations.
+#include "civ3/engine/native/movies.h"
+#include "civ3/engine/native/message_pump.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/engine/drawing.h"
-#include "civ3/guest/override.h"
 #include "platform/input.h"
 #include "platform/movie.h"
 
-CIV3_HAND_WRITTEN(movie_player_destruct);
-CIV3_HAND_WRITTEN(movie_player_frame);
-CIV3_HAND_WRITTEN(pump_keyboard);
-CIV3_HAND_WRITTEN(pump_mouse);
+namespace civ3::engine {
 namespace {
-using civ3::MoviePlayer;
-namespace movie=platform::movie;
+namespace movie = platform::movie;
+CIV3_GLOBAL(key_swallowed, key_swallowed, uint8_t);
 }
-CIV3_THISCALL(movie_player_construct,0) {
-	const MoviePlayer player(c,c.ecx);
-	player.vtable()=civ3::globals::movie_player_vtable;
-	player.movie()=nullptr;player.buffer()=nullptr;player.window()=0;player.x()=0;player.y()=0;player.unused18()=0;
-	return player.addr;
+
+MoviePlayer movie_player_construct(rc::Cpu&, MoviePlayer player) {
+	player.vtable() = CIV3_VTABLE(movie_player_vtable);
+	player.movie() = nullptr;
+	player.buffer() = nullptr;
+	player.window() = 0;
+	player.x() = 0;
+	player.y() = 0;
+	player.unused18() = 0;
+	return player;
 }
-CIV3_THISCALL(movie_player_delete,1) {
-	const uint32_t self=c.ecx,flags=A(0);
-	civ3::call_method(c,civ3_movie_player_destruct,self);
-	if (flags&1) civ3::direct<civ3::crt::operator_delete>(c,self);
-	return self;
+
+MoviePlayer movie_player_delete(rc::Cpu& c, MoviePlayer player, uint32_t flags) {
+	direct<movie_player_destruct>(c, player);
+	if (flags & 1) direct<crt::operator_delete>(c, player.addr);
+	return player;
 }
-CIV3_THISCALL(movie_player_destruct,0) {
-	const MoviePlayer player(c,c.ecx);
-	player.vtable()=civ3::globals::movie_player_vtable;
-	if (player.movie().get()) movie::close(c,player.movie().get());
-	if (player.buffer().get()) movie::buffer_close(c,player.buffer().get());
-	player.movie()=nullptr;player.buffer()=nullptr;
-	return c.eax;
+
+void movie_player_destruct(rc::Cpu& c, MoviePlayer player) {
+	player.vtable() = CIV3_VTABLE(movie_player_vtable);
+	if (player.movie()) movie::close(c, player.movie().get());
+	if (player.buffer()) movie::buffer_close(c, player.buffer().get());
+	player.movie() = nullptr;
+	player.buffer() = nullptr;
 }
-CIV3_THISCALL(movie_player_play,4) {
-	const MoviePlayer player(c,c.ecx);const uint32_t path=A(0),x=A(1),y=A(2),sound=A(3);
+
+uint32_t movie_player_play(rc::Cpu& c, MoviePlayer player, gaddr<const char> path, int32_t x, int32_t y,
+                           gaddr<void> sound) {
 	if (!player.window()) return 7;
-	if (sound) movie::use_direct_sound(c, sound);
-	movie::io_size(c,10240000);
-	player.movie().set(movie::open(c,path,0x1000000));
-	if (!player.movie().get()||player.movie()->read_error()) return 1;
-	player.buffer().set(movie::buffer_open(c,player.window(),player.movie()->width(),player.movie()->height(),0));
-	if (!player.buffer().get()) return 1;
-	player.x()=x;player.y()=y;
-	movie::buffer_offset(c,player.buffer().get(),x,y);
-	rc::wr8(c.mem,civ3::globals::key_swallowed,1);
-	platform::input::show_cursor(c,false);
+	if (sound.addr) movie::use_direct_sound(c, sound.addr);
+	movie::io_size(c, 10240000);
+	player.movie().set(movie::open(c, path.addr, 0x1000000));
+	if (!player.movie() || player.movie()->read_error()) return 1;
+	player.buffer().set(movie::buffer_open(c, player.window(), player.movie()->width(), player.movie()->height(), 0));
+	if (!player.buffer()) return 1;
+	player.x() = x;
+	player.y() = y;
+	movie::buffer_offset(c, player.buffer().get(), x, y);
+	key_swallowed(c) = 1;
+	platform::input::show_cursor(c, false);
 	for (;;) {
-		while (movie::wait(c,player.movie().get())) {
-			civ3::call(c,civ3_pump_keyboard);
-			civ3::call(c,civ3_pump_mouse);
+		while (movie::wait(c, player.movie().get())) {
+			direct<pump_keyboard>(c);
+			direct<pump_mouse>(c);
 		}
-		if (!rc::rd8(c.mem,civ3::globals::key_swallowed)) break;
-		if (!(civ3::call_method(c,civ3_movie_player_frame,player.addr)&0xff)) break;
+		if (!key_swallowed(c)) break;
+		if (!(direct<movie_player_frame>(c, player) & 0xff)) break;
 	}
-	platform::input::show_cursor(c,true);
+	platform::input::show_cursor(c, true);
 	return 0;
 }
-CIV3_THISCALL(movie_player_frame,0) {
-	const MoviePlayer player(c,c.ecx);
-	movie::decode(c,player.movie().get());
-	if (movie::buffer_lock(c,player.buffer().get())) {
-		const civ3::MovieBuffer buffer=*player.buffer();
-		movie::copy(c,player.movie().get(),buffer.pixels().get(),buffer.pitch(),buffer.height(),0,0,buffer.format());
-		movie::buffer_unlock(c,player.buffer().get());
+
+uint32_t movie_player_frame(rc::Cpu& c, MoviePlayer player) {
+	movie::decode(c, player.movie().get());
+	if (movie::buffer_lock(c, player.buffer().get())) {
+		const MovieBuffer buffer = *player.buffer();
+		movie::copy(c, player.movie().get(), buffer.pixels().get(), buffer.pitch(), buffer.height(), 0, 0, buffer.format());
+		movie::buffer_unlock(c, player.buffer().get());
 	}
-	const uint32_t count=movie::rectangles(c,player.movie().get(),player.buffer()->format());
-	movie::buffer_blit(c,player.buffer().get(),player.movie().get()+civ3::MovieInfo::rectangles_at,count);
-	if (player.movie()->frame_number()==player.movie()->frames()) return 0;
-	movie::next(c,player.movie().get());
+	const uint32_t count = movie::rectangles(c, player.movie().get(), player.buffer()->format());
+	movie::buffer_blit(c, player.buffer().get(), player.movie()->rectangles().addr, count);
+	if (player.movie()->frame_number() == player.movie()->frames()) return 0;
+	movie::next(c, player.movie().get());
 	return 1;
 }
+} // namespace civ3::engine
+
+CIV3_ADAPTER(movie_player_construct, civ3::engine::movie_player_construct);
+CIV3_ADAPTER(movie_player_delete, civ3::engine::movie_player_delete);
+CIV3_ADAPTER(movie_player_destruct, civ3::engine::movie_player_destruct);
+CIV3_ADAPTER(movie_player_play, civ3::engine::movie_player_play);
+CIV3_ADAPTER(movie_player_frame, civ3::engine::movie_player_frame);

@@ -5,6 +5,21 @@
 // the citizens (the city's governor bit 1), the player is asked to take
 // them over first.
 
+#include "civ3/engine/files.h"
+#include "civ3/engine/native/text_fields.h"
+#include "civ3/ui/native/popup_setters.h"
+#include "civ3/net/multiplayer.h"
+#include "civ3/guest/frame.h"
+#include "civ3/guest/override.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_cancel_governor_citizens, "CANCELGOVCITIZENS");
+
+} // namespace source_literals
+} // namespace
+
 #include "civ3/game/biq/citizen.h"
 #include "civ3/game/city.h"
 #include "civ3/game/id_list.h"
@@ -14,26 +29,11 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/net/senders.h"
-#include "civ3/guest/override.h"
 #include "civ3/ui/city_citizens.h"
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/popup.h"
 
-CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_HAND_WRITTEN(popup_clear_choices);
-CIV3_HAND_WRITTEN(popup_set_title);
-CIV3_HAND_WRITTEN(citizen_is_specialist);
-CIV3_HAND_WRITTEN(city_make_specialist);
-CIV3_HAND_WRITTEN(city_set_tile_worked);
-CIV3_HAND_WRITTEN(city_start_working_tile);
-CIV3_HAND_WRITTEN(city_reset_specialists);
-CIV3_HAND_WRITTEN(city_recompute_food_and_yields);
-CIV3_HAND_WRITTEN(city_update_food_consumption);
-CIV3_HAND_WRITTEN(city_resisting_citizens);
-CIV3_HAND_WRITTEN(city_can_draft);
-CIV3_HAND_WRITTEN(city_draft);
 
 namespace civ3::ui {
 
@@ -49,16 +49,16 @@ int32_t index_of(const Map m, int32_t x, int32_t y) {
 	return s32((u32(times(m.width() >> 1, y)) + ((u32(x) & 0xffff) >> 1)) & 0xffff);
 }
 
-bool multiplayer(rc::Cpu& c, uint32_t depth) { return yes(call_at(c, depth, civ3_is_multiplayer)); }
+bool multiplayer(rc::Cpu& c, uint32_t depth) { return yes(static_cast<uint32_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth))); }
 
 int32_t default_citizen(const rc::Cpu& c) { return the_scenario(c).default_citizen(); }
 int32_t citizen_kinds(const rc::Cpu& c) { return the_scenario(c).citizen_count(); }
 biq::Citizen citizen_kind(const rc::Cpu& c, int32_t t) {
-	return Ptr<biq::Citizen>(c.mem, globals::scenario_citizens)[u32(t)];
+	return civ3::the_scenario(c).citizens()[u32(t)];
 }
 
 bool is_specialist(rc::Cpu& c, uint32_t depth, Citizen z) {
-	return yes(method_at(c, depth, civ3_citizen_is_specialist, z.addr));
+	return yes(static_cast<uint32_t>(civ3::direct_at<civ3::citizens::is_specialist>(c, depth, civ3::Citizen(c, z.addr))));
 }
 
 // Whether the city's owner knows the advance that the citizen kind needs.
@@ -67,7 +67,7 @@ bool can_be(rc::Cpu& c, uint32_t depth, City city, int32_t t) {
 }
 
 // The citizen of slot `k` of the city's, or none.
-Citizen citizen_at(rc::Cpu& c, City city, int32_t k) { return {c.mem, city.citizens().object(k)}; }
+Citizen citizen_at(rc::Cpu& c, City city, int32_t k) { return {c, city.citizens().object(k)}; }
 
 // The first citizen who works the tile `index`, of those who neither
 // resist nor specialize, or none.
@@ -77,7 +77,7 @@ Citizen worker_of(rc::Cpu& c, uint32_t depth, City city, int32_t index) {
 		if (!z || z.status() || is_specialist(c, depth, z)) continue;
 		if (z.tile() == u32(index)) return z;
 	}
-	return {c.mem, 0};
+	return {c, 0};
 }
 
 // The citizen who works the tile `index` let go of it: the first one of
@@ -88,7 +88,7 @@ template <class F> bool let_go(rc::Cpu& c, uint32_t depth, City city, int32_t in
 		const Citizen z = citizen_at(c, city, k);
 		if (!z || z.tile() != u32(index)) continue;
 		z.tile() = 0;
-		method_at(c, depth, civ3_city_set_tile_worked, city.addr, {u32(index), 0});
+		civ3::direct_at<civ3::cities::set_tile_worked>(c, depth, civ3::City(c, city.addr), index, false);
 		recompute();
 		return true;
 	}
@@ -105,7 +105,7 @@ template <class F> void recompute_after_kind(rc::Cpu& c, uint32_t depth, City ci
 	} else {
 		const int32_t size = city.population().size();
 		city.yields()[City::food_eaten] =
-		    times(minus(size, resisting()), Field<int32_t>(c.mem, globals::scenario_food_per_citizen));
+		    times(minus(size, resisting()), civ3::the_scenario(c).rules().food_per_citizen());
 	}
 	city.yields()[City::food_surplus] = minus(city.tile_yields()[0], city.yields()[City::food_eaten]);
 	direct_at<cities::recompute_production>(c, depth, city);
@@ -124,8 +124,8 @@ void set_kind(rc::Cpu& c, Citizen z, int32_t t) {
 // governor, a game popup at `at` (CANCELGOVCITIZENS): its choice.
 int32_t ask_governor(rc::Cpu& c, uint32_t depth, GamePopup popup) {
 	construct_game_popup(c, depth, popup);
-	virtual_at(c, depth, popup.addr, Popup::text_slot,
-	           {globals::script_path, globals::str_cancel_governor_citizens, ~0u, 0, 0, 0});
+	popup.popup().set_script_text_at(c, depth, script_path(c).addr,
+		::source_literals::str_cancel_governor_citizens.ptr(), -1, 0, 0, 0);
 	const int32_t chosen = direct_at<popup_show>(c, depth, popup.popup(), 0, 0);
 	destroy_game_popup(c, depth, popup);
 	return chosen;
@@ -138,46 +138,49 @@ constexpr uint32_t governs_citizens = 1;
 void city_toggle_tile(rc::Cpu& c, City city, int32_t index) {
 	// The tile's offset, locals whose addresses the original passes on.
 	constexpr uint32_t depth = 0x26d8;
-	const gaddr<int32_t> dx(c.esp - 0x26c4), dy(c.esp - 0x26c8);
+	const Frame frame(c);
+	const Local<int32_t> dx = frame.local<int32_t>(0x26c4), dy = frame.local<int32_t>(0x26c8);
 	const Map m = the_map(c);
-	direct_at<map::neighbor_offset>(c, depth, index, dx, dy);
-	const int32_t x = direct_at<map::wrap_x>(c, depth, m, int32_t{city.x()} + Field<int32_t>(c.mem, dx.addr));
-	const int32_t y = direct_at<map::wrap_y>(c, depth, m, int32_t{city.y()} + Field<int32_t>(c.mem, dy.addr));
+	direct_at<map::neighbor_offset>(c, depth, index, dx.ptr(), dy.ptr());
+	const int32_t x = direct_at<map::wrap_x>(c, depth, m, int32_t{city.x()} + dx);
+	const int32_t y = direct_at<map::wrap_y>(c, depth, m, int32_t{city.y()} + dy);
 	if (x < 0 || x >= m.width() || y < 0 || y >= m.height()) return;
 	if (city.governor() & governs_citizens) {
-		if (!multiplayer(c, depth) && ask_governor(c, depth, GamePopup(c, c.esp - 0x26c0)) == 1) return;
+		if (!multiplayer(c, depth) && ask_governor(c, depth, frame.local<GamePopup>(0x26c0)) == 1) return;
 		city.governor() &= ~governs_citizens;
 	}
 	if (index == 0) {
-		virtual_at(c, depth, city.addr, City::assign_citizens_slot, {1});
+		city.assign_citizens_at(c, depth, 1);
 		return;
 	}
 	const Tile tile = direct_at<map::tile>(c, depth, m, index_of(m, x, y));
 	if (tile.city_area() == city.id()) {
 		const Citizen worker = worker_of(c, depth, city, index);
-		method_at(c, depth, civ3_city_make_specialist, city.addr, {worker.addr, ~0u});
+		civ3::direct_at<civ3::cities::make_specialist>(c, depth, civ3::City(c, city.addr),
+			civ3::Citizen(c, worker.addr), -1);
 		return;
 	}
 	if (direct_at<map::tile>(c, depth, m, index_of(m, x, y)).city_area() != -1) return;
 	if (!direct_at<cities::controls_tile>(c, depth, city, index, true)) return;
 	if (city.population().specialists() == 0) {
-		const int32_t spare = s32(virtual_at(c, depth, city.addr, City::worst_worked_tile_slot));
+		const int32_t spare = s32(static_cast<uint32_t>(city.worst_worked_tile_at(c, depth)));
 		if (spare == 0) return;
-		let_go(c, depth, city, spare, [&] { method_at(c, depth, civ3_city_recompute_food_and_yields, city.addr); });
+		let_go(c, depth, city, spare, [&] { civ3::direct_at<civ3::cities::recompute_food_and_yields>(c, depth,
+			civ3::City(c, city.addr)); });
 	} else {
-		method_at(c, depth, civ3_city_reset_specialists, city.addr, {1, ~0u});
+		civ3::direct_at<civ3::cities::reset_specialists>(c, depth, civ3::City(c, city.addr), 1, -1);
 	}
-	method_at(c, depth, civ3_city_start_working_tile, city.addr, {u32(index)});
+	civ3::direct_at<civ3::cities::start_working_tile>(c, depth, civ3::City(c, city.addr), index);
 }
 
 bool city_cycle_specialist_type(rc::Cpu& c, City city, int32_t, int32_t, Citizen citizen, uint32_t form) {
 	constexpr uint32_t depth = 0x26dc;
 	if (!is_specialist(c, depth, citizen)) return false;
 	if (city.governor() & governs_citizens) {
-		const GamePopup popup(c, c.esp - 0x26c0);
+		const GamePopup popup = civ3::Frame(c).local<GamePopup>(0x26c0);
 		construct_game_popup(c, depth, popup);
-		virtual_at(c, depth, popup.addr, Popup::text_slot,
-		           {globals::script_path, globals::str_cancel_governor_citizens, ~0u, 0, 0, 0});
+		popup.popup().set_script_text_at(c, depth, script_path(c).addr,
+		::source_literals::str_cancel_governor_citizens.ptr(), -1, 0, 0, 0);
 		if (direct_at<popup_show>(c, depth, popup.popup(), 0, 0) == 1) {
 			destroy_game_popup(c, depth, popup);
 			return false;
@@ -204,7 +207,7 @@ bool city_cycle_specialist_type(rc::Cpu& c, City city, int32_t, int32_t, Citizen
 			}
 			return resisting;
 		});
-		virtual_at(c, depth, form, Window::refresh_slot);
+		::civ3::Window(c, form).refresh_at(c, depth);
 		return true;
 	}
 	return false;
@@ -213,30 +216,31 @@ bool city_cycle_specialist_type(rc::Cpu& c, City city, int32_t, int32_t, Citizen
 void city_citizen_menu(rc::Cpu& c, City city, int32_t x, int32_t y, Citizen citizen, bool offer) {
 	// The context menu, a local whose address the original passes on.
 	constexpr uint32_t depth = 0x21e0;
-	const ContextMenu menu(c, c.esp - 0x21c0);
+	const ContextMenu menu = civ3::Frame(c).local<ContextMenu>(0x21c0);
 	enum : int32_t { convert = 6, draft = 7 };
 	const auto label = [&](uint32_t at) {
-		return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
-		                 {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + at)});
+		return direct_at<engine::text_buffer_check_ptr>(c, depth, the_text_buffer(c),
+			text_labels(c)[at / sizeof(uint32_t)].get());
 	};
 	const auto recompute_food = [&] {
-		method_at(c, depth, civ3_city_update_food_consumption, city.addr);
+		civ3::direct_at<civ3::cities::update_food_consumption>(c, depth, civ3::City(c, city.addr));
 		direct_at<cities::recompute_production>(c, depth, city);
 		direct_at<cities::recompute_commerce>(c, depth, city);
 		direct_at<cities::recompute_happiness>(c, depth, city);
 	};
-	const auto add = [&](int32_t id, uint32_t text) {
-		direct_at<context_menu_add_item>(c, depth, menu, id, gaddr<int8_t>(text), false, 0);
+	const auto add = [&](int32_t id, gaddr<char> text) {
+		direct_at<context_menu_add_item>(c, depth, menu, id, text.as<int8_t>(), false, 0);
 	};
 	direct_at<context_menu_construct>(c, depth, menu);
-	const Popup popup = Popup(c, direct_at<get_popup_form>(c, depth).addr);
+	const Popup popup = deref(c, direct_at<get_popup_form>(c, depth));
 	direct_at<context_menu_create>(c, depth, menu, 0u);
 	int32_t items = 0;
 	if (offer && citizen.status() == 0) {
 		add(convert, label(labels::convert_to_specialist));
 		items = 1;
 	}
-	if (yes(method_at(c, depth, civ3_city_can_draft, city.addr, {citizen.addr}))) {
+	if (yes(static_cast<uint32_t>(civ3::direct_at<civ3::cities::can_draft>(c, depth, civ3::City(c, city.addr),
+		civ3::Citizen(c, citizen.addr))))) {
 		add(draft, label(labels::draft_citizen));
 		++items;
 	}
@@ -249,12 +253,12 @@ void city_citizen_menu(rc::Cpu& c, City city, int32_t x, int32_t y, Citizen citi
 		if (multiplayer(c, depth))
 			direct_at<net::send_city_citizens>(c, depth, the_mp_object(c), city.id(), ~0u, ~0u, ~0u, 0);
 		else
-			method_at(c, depth, civ3_city_draft, city.addr);
+			civ3::direct_at<civ3::cities::draft>(c, depth, civ3::City(c, city.addr));
 		return done();
 	}
 	if (chosen != convert) return done();
-	method_at(c, depth, civ3_popup_clear_choices, popup.addr, {0x40, 0});
-	method_at(c, depth, civ3_popup_set_title, popup.addr, {label(labels::select_specialist)});
+	civ3::direct_at<civ3::ui::popup_clear_choices>(c, depth, civ3::Popup(c, popup.addr), 0x40, 0);
+	direct_at<popup_set_title>(c, depth, popup, label(labels::select_specialist).as<const char>());
 	for (int32_t t = 0; t < citizen_kinds(c); ++t) {
 		if (citizen.worker_type() == t || default_citizen(c) == t || !can_be(c, depth, city, t)) continue;
 		direct_at<popup_add_choice>(c, depth, popup.choices(), gaddr<const char>(citizen_kind(c, t).name().addr), t);
@@ -268,10 +272,11 @@ void city_citizen_menu(rc::Cpu& c, City city, int32_t x, int32_t y, Citizen citi
 		}
 		set_kind(c, citizen, kind);
 		recompute_after_kind(c, depth, city,
-		                     [&] { return s32(method_at(c, depth, civ3_city_resisting_citizens, city.addr, {~0u})); });
+		                     [&] { return s32(static_cast<uint32_t>(civ3::direct_at<civ3::cities::resisting_citizens>(c, depth,
+		    civ3::City(c, city.addr), -1))); });
 		return done();
 	}
-	const int32_t spare = s32(virtual_at(c, depth, city.addr, City::worst_worked_tile_slot));
+	const int32_t spare = s32(static_cast<uint32_t>(city.worst_worked_tile_at(c, depth)));
 	const Citizen worker = worker_of(c, depth, city, spare);
 	if (!worker) return done();
 	const bool network = multiplayer(c, depth);
@@ -279,7 +284,8 @@ void city_citizen_menu(rc::Cpu& c, City city, int32_t x, int32_t y, Citizen citi
 		if (network)
 			direct_at<net::send_city_citizens>(c, depth, the_mp_object(c), city.id(), kind, ~0u, worker.index(), 0);
 		else
-			method_at(c, depth, civ3_city_make_specialist, city.addr, {worker.addr, u32(kind)});
+			civ3::direct_at<civ3::cities::make_specialist>(c, depth, civ3::City(c, city.addr),
+				civ3::Citizen(c, worker.addr), kind);
 		return done();
 	}
 	if (network) {
@@ -289,14 +295,15 @@ void city_citizen_menu(rc::Cpu& c, City city, int32_t x, int32_t y, Citizen citi
 	}
 	const int32_t freed = int32_t{citizen.tile()};
 	if (freed) let_go(c, depth, city, freed, recompute_food);
-	method_at(c, depth, civ3_city_make_specialist, city.addr, {citizen.addr, u32(kind)});
+	civ3::direct_at<civ3::cities::make_specialist>(c, depth, civ3::City(c, city.addr),
+		civ3::Citizen(c, citizen.addr), kind);
 	if (const int32_t other = int32_t{worker.tile()}) let_go(c, depth, city, other, recompute_food);
 	for (int32_t k = 0; k <= city.citizens().last(); ++k) {
 		const Citizen z = citizen_at(c, city, k);
 		if (!z || z.status() || is_specialist(c, depth, z) || z.tile()) continue;
 		z.tile() = static_cast<uint8_t>(freed);
-		method_at(c, depth, civ3_city_set_tile_worked, city.addr, {u32(freed), 1});
-		method_at(c, depth, civ3_city_recompute_food_and_yields, city.addr);
+		civ3::direct_at<civ3::cities::set_tile_worked>(c, depth, civ3::City(c, city.addr), freed, true);
+		civ3::direct_at<civ3::cities::recompute_food_and_yields>(c, depth, civ3::City(c, city.addr));
 		break;
 	}
 	return done();

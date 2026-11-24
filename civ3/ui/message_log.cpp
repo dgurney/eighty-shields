@@ -1,3 +1,8 @@
+#include "civ3/engine/window_graphics.h"
+#include "civ3/guest/code.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/engine/native/progress_window.h"
 // The interface's message log (civ3/include/civ3/ui/main_screen.h's
 // MainGui): its messages and their places, the jump to them and its
 // progress window.
@@ -9,13 +14,6 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/main_screen.h"
 
-CIV3_HAND_WRITTEN(message_log_add);
-CIV3_HAND_WRITTEN(message_log_jump);
-CIV3_HAND_WRITTEN(message_log_progress);
-CIV3_HAND_WRITTEN(message_log_begin_progress);
-CIV3_HAND_WRITTEN(main_screen_center_on);
-CIV3_HAND_WRITTEN(progress_window_step);
-CIV3_HAND_WRITTEN(main_gui_open_progress);
 
 namespace civ3::ui {
 
@@ -39,8 +37,8 @@ void message_log_add(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t x
 	const int32_t last = self.next_message() - 1 < 0 ? 12 : self.next_message() - 1;
 	const uint32_t previous = self.messages()[u32(last)].addr;
 	for (uint32_t k = 0;; ++k) {
-		const uint8_t a = rc::rd8(c.mem, previous + k);
-		if (a != rc::rd8(c.mem, text.addr + k)) break;
+		const uint8_t a = deref(c, gaddr<uint8_t>(previous + k)).get();
+		if (a != deref(c, gaddr<uint8_t>(text.addr + k)).get()) break;
 		if (!a) return;
 	}
 	for (uint32_t k = messages_kept - 1; k > 0; --k) {
@@ -56,21 +54,21 @@ void message_log_add(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t x
 	self.next_message() += 1;
 	if (self.next_message() >= messages_kept) self.next_message() = 0;
 	self.jump_at() = 0;
-	virtual_at(c, depth, self.addr, Window::refresh_slot);
+	::civ3::Window(c, self.addr).refresh_at(c, depth);
 }
 
 void message_log_add_chat(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t player) {
 	const uint32_t to = self.messages()[u32(self.next_message())].addr;
 	for (uint32_t k = 0;; ++k) {
-		const uint8_t b = rc::rd8(c.mem, text.addr + k);
-		rc::wr8(c.mem, to + k, b);
+		const uint8_t b = deref(c, gaddr<uint8_t>(text.addr + k)).get();
+		deref(c, gaddr<uint8_t>(to + k)) = b;
 		if (!b) break;
 	}
 	self.message_from()[u32(self.next_message())] = player;
 	self.message_time()[u32(self.next_message())] = platform::timer::milliseconds(c);
 	self.next_message() += 1;
 	if (self.next_message() >= messages_kept) self.next_message() = 0;
-	virtual_at(c, 0, self.addr, Window::refresh_slot);
+	::civ3::Window(c, self.addr).refresh_at(c, 0);
 }
 
 // (0x005541f0) The main screen centred on the place of the message the jump
@@ -94,7 +92,7 @@ void message_log_jump(rc::Cpu& c, MainGui self) {
 // (0x00558700) Its progress window stepped (progress_window_step) where it
 // shows.
 void message_log_progress(rc::Cpu& c, MainGui self, uint32_t step, uint32_t text) {
-	if (self.progress_open()) method_at(c, 0, civ3_progress_window_step, self.progress().addr, {step, text});
+	if (self.progress_open()) civ3::direct_at<civ3::engine::progress_window_step>(c, 0, self.progress(), step, text);
 }
 
 // (0x00558650) Its progress window opened (main_gui_open_progress) for
@@ -102,25 +100,26 @@ void message_log_progress(rc::Cpu& c, MainGui self, uint32_t step, uint32_t text
 // its callers pass 1) in the screen's middle, 200 by 24 pixels.
 void message_log_begin_progress(rc::Cpu& c, MainGui self, uint32_t steps, int32_t where, uint32_t flags) {
 	constexpr uint32_t depth = 0x18;
-	const uint32_t box = c.esp - 0x10;
+	const UiRect box = Frame(c).local<UiRect>(0x10);
 	const auto at = [&](uint32_t k) { return int32_t{self.boxes()[1][k]}; };
 	const auto put = [&](int32_t left, int32_t top, int32_t right, int32_t bottom) {
-		rc::wr32(c.mem, box, u32(left));
-		rc::wr32(c.mem, box + 4, u32(top));
-		rc::wr32(c.mem, box + 8, u32(right));
-		rc::wr32(c.mem, box + 0xc, u32(bottom));
+		box.left() = left;
+		box.top() = top;
+		box.right() = right;
+		box.bottom() = bottom;
 	};
 	if (where == 0) {
 		put(at(0), at(1), at(2) - at(0) + at(0), at(1) + 0x18);
 	} else if (where == 1) {
-		const uint32_t jgl = rc::rd32(c.mem, globals::jgl);
-		const auto height = static_cast<int32_t>(virtual_at(c, depth, jgl, 0xac));
+		const engine::WindowGraphics jgl = *engine::window_graphics(c);
+		const auto height = static_cast<int32_t>(jgl.height_at(c, depth));
 		const int32_t top = height / 2 - 0x18;
-		const auto width = static_cast<int32_t>(virtual_at(c, depth, jgl, 0xa8));
+		const auto width = static_cast<int32_t>(jgl.width_at(c, depth));
 		const int32_t left = width / 2 - 0x64;
 		put(left, top, left + 0xc8, top + 0x18);
 	}
-	method_at(c, depth, civ3_main_gui_open_progress, self.addr, {steps, box, flags});
+	civ3::direct_at<civ3::ui::main_gui_open_progress>(c, depth, civ3::MainGui(c, self.addr),
+		static_cast<int32_t>(steps), box, DrawingFont(c, flags));
 }
 
 } // namespace civ3::ui

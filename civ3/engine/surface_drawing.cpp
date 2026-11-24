@@ -1,5 +1,6 @@
 // Surface copying and geometry.
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/native/drawing.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/native/surface_drawing.h"
 #include "civ3/ui/regions.h"
@@ -8,8 +9,6 @@
 
 namespace {
 using civ3::Surface;
-using civ3::call_method;
-using civ3::method_at;
 
 void rect(civ3::Clip r, uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
 	r.left() = x; r.top() = y; r.right() = x + w; r.bottom() = y + h;
@@ -18,16 +17,6 @@ void rect(civ3::Clip r, uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
 
 }
 
-CIV3_HAND_WRITTEN(surface_copy_scaled);
-CIV3_HAND_WRITTEN(surface_copy_rects);
-CIV3_HAND_WRITTEN(surface_hline);
-CIV3_HAND_WRITTEN(surface_vline);
-CIV3_HAND_WRITTEN(surface_dotted_hline);
-CIV3_HAND_WRITTEN(surface_dotted_vline);
-CIV3_HAND_WRITTEN(surface_draw_frame);
-CIV3_HAND_WRITTEN(surface_draw_dotted_frame);
-CIV3_HAND_WRITTEN(surface_pixel_address);
-CIV3_HAND_WRITTEN(region_map_reset);
 
 uint32_t civ3::engine::surface_copy_at(rc::Cpu& c, civ3::Surface source, civ3::Surface onto, uint32_t x, uint32_t y) {
 	const JglSurface graphics = drawing_surface(c, source);
@@ -65,8 +54,8 @@ uint32_t civ3::engine::surface_copy_shaded(rc::Cpu& c, civ3::Surface source, civ
 }
 CIV3_ADAPTER(surface_copy_shaded, civ3::engine::surface_copy_shaded);
 // The area at (x, y) of its own drawn onto `onto` at (to_x, to_y).
-uint32_t civ3::engine::surface_copy_area(rc::Cpu& c, uint32_t self, uint32_t onto, uint32_t x, uint32_t y, uint32_t to_x, uint32_t to_y, uint32_t w, uint32_t h) {
-	return civ3::direct<civ3::engine::surface_copy_scaled>(c, civ3::Surface(c, self), civ3::Surface(c, onto), x, y,
+uint32_t civ3::engine::surface_copy_area(rc::Cpu& c, Surface self, Surface onto, uint32_t x, uint32_t y, uint32_t to_x, uint32_t to_y, uint32_t w, uint32_t h) {
+	return civ3::direct<civ3::engine::surface_copy_scaled>(c, self, onto, x, y,
 		w, h, to_x, to_y, w, h);
 }
 CIV3_ADAPTER(surface_copy_area, civ3::engine::surface_copy_area);
@@ -121,7 +110,7 @@ uint32_t civ3::engine::surface_replace_colour(rc::Cpu& c, civ3::Surface s, uint3
 }
 CIV3_ADAPTER(surface_replace_colour, civ3::engine::surface_replace_colour);
 void civ3::engine::surface_reset_links(rc::Cpu& c, const civ3::Surface s) {
-	civ3::direct<civ3::ui::region_map_reset>(c, civ3::RegionMap(c, s.addr + Surface::link_spots_at), 0x50);
+	civ3::direct<civ3::ui::region_map_reset>(c, s.link_spots(), 0x50);
 	s.link_count() = 0;
 	for (uint32_t i = 0; i < 0x28; ++i) {
 		s.link_names()[i] = 0;
@@ -131,19 +120,19 @@ void civ3::engine::surface_reset_links(rc::Cpu& c, const civ3::Surface s) {
 }
 CIV3_ADAPTER(surface_reset_links, civ3::engine::surface_reset_links);
 void civ3::engine::surface_reset_dropdowns(rc::Cpu& c, const civ3::Surface s) {
-	civ3::direct<civ3::ui::region_map_reset>(c, civ3::RegionMap(c, s.addr + Surface::dropdown_spots_at), 10);
+	civ3::direct<civ3::ui::region_map_reset>(c, s.dropdown_spots(), 10);
 	s.dropdown_count() = 0;
 	return;
 }
 CIV3_ADAPTER(surface_reset_dropdowns, civ3::engine::surface_reset_dropdowns);
-uint32_t civ3::engine::surface_draw_frame(rc::Cpu& c, uint32_t self, uint32_t x, uint32_t y, uint32_t right, uint32_t bottom, uint32_t light, uint32_t dark) {
-	call_method(c, civ3_surface_hline, self, {x + 1, right, y, light});
-	call_method(c, civ3_surface_hline, self, {x, right - 1, bottom, dark});
-	call_method(c, civ3_surface_vline, self, {x, y, bottom - 1, light});
-	return call_method(c, civ3_surface_vline, self, {right, y + 1, bottom, dark});
+void civ3::engine::surface_draw_frame(rc::Cpu& c, Surface self, uint32_t x, uint32_t y, uint32_t right, uint32_t bottom, uint32_t light, uint32_t dark) {
+	civ3::direct<civ3::engine::surface_hline>(c, self, x + 1, right, y, light);
+	civ3::direct<civ3::engine::surface_hline>(c, self, x, right - 1, bottom, dark);
+	civ3::direct<civ3::engine::surface_vline>(c, self, x, y, bottom - 1, light);
+	civ3::direct<civ3::engine::surface_vline>(c, self, right, y + 1, bottom, dark);
 }
 CIV3_ADAPTER(surface_draw_frame, civ3::engine::surface_draw_frame);
-uint32_t civ3::engine::surface_draw_frame_rect(rc::Cpu& c, uint32_t self, civ3::Clip r, uint32_t light, uint32_t dark) {
+uint32_t civ3::engine::surface_draw_frame_rect(rc::Cpu& c, Surface self, civ3::Clip r, uint32_t light, uint32_t dark) {
 	if (!r) return 3;
 	civ3::direct<civ3::engine::surface_draw_frame>(c, self, static_cast<uint32_t>(r.left()),
 		static_cast<uint32_t>(r.top()), static_cast<uint32_t>(r.right()) - 1, static_cast<uint32_t>(r.bottom()) - 1,
@@ -151,14 +140,14 @@ uint32_t civ3::engine::surface_draw_frame_rect(rc::Cpu& c, uint32_t self, civ3::
 	return 0;
 }
 CIV3_ADAPTER(surface_draw_frame_rect, civ3::engine::surface_draw_frame_rect);
-uint32_t civ3::engine::surface_draw_dotted_frame(rc::Cpu& c, uint32_t self, uint32_t x, uint32_t y, uint32_t right, uint32_t bottom, uint32_t color) {
-	call_method(c, civ3_surface_dotted_hline, self, {x + 1, right, y, color});
-	call_method(c, civ3_surface_dotted_hline, self, {x, right - 1, bottom, color});
-	call_method(c, civ3_surface_dotted_vline, self, {x, y, bottom, color});
-	return call_method(c, civ3_surface_dotted_vline, self, {right, y + 1, bottom, color});
+void civ3::engine::surface_draw_dotted_frame(rc::Cpu& c, Surface self, uint32_t x, uint32_t y, uint32_t right, uint32_t bottom, uint32_t color) {
+	civ3::direct<civ3::engine::surface_dotted_hline>(c, self, x + 1, right, y, color);
+	civ3::direct<civ3::engine::surface_dotted_hline>(c, self, x, right - 1, bottom, color);
+	civ3::direct<civ3::engine::surface_dotted_vline>(c, self, x, y, bottom, color);
+	civ3::direct<civ3::engine::surface_dotted_vline>(c, self, right, y + 1, bottom, color);
 }
 CIV3_ADAPTER(surface_draw_dotted_frame, civ3::engine::surface_draw_dotted_frame);
-uint32_t civ3::engine::surface_draw_dotted_frame_rect(rc::Cpu& c, uint32_t self, civ3::Clip r, uint32_t colour) {
+uint32_t civ3::engine::surface_draw_dotted_frame_rect(rc::Cpu& c, Surface self, civ3::Clip r, uint32_t colour) {
 	if (!r) return 0x10;
 	civ3::direct<civ3::engine::surface_draw_dotted_frame>(c, self, static_cast<uint32_t>(r.left()),
 		static_cast<uint32_t>(r.top()), static_cast<uint32_t>(r.right()) - 1, static_cast<uint32_t>(r.bottom()) - 1,
@@ -166,7 +155,7 @@ uint32_t civ3::engine::surface_draw_dotted_frame_rect(rc::Cpu& c, uint32_t self,
 	return 0;
 }
 CIV3_ADAPTER(surface_draw_dotted_frame_rect, civ3::engine::surface_draw_dotted_frame_rect);
-uint32_t civ3::engine::surface_pixel_address(rc::Cpu& c, civ3::Surface s, uint32_t x, uint32_t y) {
+civ3::gaddr<uint8_t> civ3::engine::surface_pixel_address(rc::Cpu& c, civ3::Surface s, uint32_t x, uint32_t y) {
 	if (static_cast<int32_t>(x) >= static_cast<int32_t>(s.jgl_surface() ? drawing_surface(c, s).width(c) : 0)) return 0;
 	if (static_cast<int32_t>(y) >= static_cast<int32_t>(s.jgl_surface() ? drawing_surface(c, s).height(c) : 0)) return 0;
 	const uint32_t pixels = drawing_surface(c, s).lock(c);
@@ -182,9 +171,9 @@ uint32_t civ3::engine::surface_get_pixel(rc::Cpu& c, civ3::Surface s, uint32_t x
 	if (!s.jgl_surface() || static_cast<int32_t>(x) < 0 || static_cast<int32_t>(y) < 0) return 0;
 	if (static_cast<int32_t>(x) >= static_cast<int32_t>(s.jgl_surface() ? drawing_surface(c, s).width(c) : 0)) return 0;
 	if (static_cast<int32_t>(y) >= static_cast<int32_t>(s.jgl_surface() ? drawing_surface(c, s).height(c) : 0)) return 0;
-	const uint32_t p = civ3::direct<civ3::engine::surface_pixel_address>(c, civ3::Surface(c, s.addr), x, y);
+	const gaddr<uint8_t> p = civ3::direct<surface_pixel_address>(c, s, x, y);
 	if (s.jgl_surface()) drawing_surface(c, s).unlock(c, 1);
-	if (!p) return 0;
+	if (!p.addr) return 0;
 	const PixelFormat format = s.jgl_surface() ? drawing_surface(c, s).format(c) : PixelFormat(c, 0);
 	if (format.bits() == 8) return civ3::Bytes(c, p).at<uint8_t>(0).get();
 	if (format.bits() == 16) return civ3::Bytes(c, p).at<uint16_t>(0).get();

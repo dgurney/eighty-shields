@@ -5,127 +5,137 @@
 // the vtordisp before the virtual base, and those of the surface and the
 // list's parts, which move `this` back to the form, are here too.
 
+#include "civ3/ui/native/list_box_form.h"
 #include "civ3/crt/runtime.h"
+#include "civ3/engine/native/audio_helpers.h"
+#include "civ3/engine/native/form.h"
+#include "civ3/engine/native/window_redraw.h"
+#include "civ3/engine/native/window_scroll.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/list_box.h"
+#include "civ3/ui/list_part.h"
+#include "civ3/ui/scroll_bar.h"
 
-CIV3_HAND_WRITTEN(form_destruct);
-CIV3_HAND_WRITTEN(window_scroll_v_to);
 CIV3_HAND_WRITTEN(engine_noop_argument);
-CIV3_HAND_WRITTEN(list_box_attach);
-CIV3_HAND_WRITTEN(list_box_destruct);
-CIV3_HAND_WRITTEN(list_part_destruct);
-CIV3_HAND_WRITTEN(window_blit);
 
 namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+ListBox box_of(Form form) { return ListBox::from_form(form); }
 
-ListBox box_of(rc::Cpu& c, uint32_t form) { return ListBox(c, form - ListBox::form_at); }
-
-// The form as the vbtable places it, and its parent.
-Form form_of(ListBox box) { return box.window(); }
-uint32_t parent_of(ListBox box) { return box.window().window().parent(); }
+Window parent_of(rc::Cpu& c, ListBox box) { return Window(c, box.window().window().parent()); }
 
 void forget_hover(ListBox box) { box.base().unknown_f4() = -1; }
 
-uint32_t refresh(rc::Cpu& c, ListBox box) { return call_virtual(c, form_of(box).addr, Window::refresh_slot); }
+// list_box_chosen (0x006187e0) notifies the parent's hook at 0x98,
+// entry 33 of its event_hooks array beginning at 0x14.
+struct ChoiceHookLayout {
+	[[maybe_unused]] static constexpr bool partial = true;
+	vptr vtable;
+};
+struct ChoiceHook : View<ChoiceHook, ChoiceHookLayout> {
+	using View::View;
+	CIV3_VIRTUAL(notify, 0x1c, void())
+};
+constexpr uint32_t choice_hook = 33;
+static_assert(offsetof(WindowLayout, event_hooks) + choice_hook * sizeof(uint32_t) == 0x98);
 
 } // namespace
 
 ListBox list_box_delete(rc::Cpu& c, Form form, uint32_t flags) {
-	const ListBox box = box_of(c, form.addr);
-	call_method(c, civ3_list_box_destruct, form.addr);
-	call_method(c, civ3_list_part_destruct, box.addr + ListBox::base_at);
-	call_method(c, civ3_form_destruct, form.addr);
+	const ListBox box = box_of(form);
+	direct<list_box_destruct>(c, form);
+	direct<list_part_destruct>(c, box.standalone_part());
+	direct<engine::form_destruct>(c, form);
 	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(box.addr));
 	return box;
 }
 
-uint32_t control_parent_slot_20(rc::Cpu& c, Form form) {
-	const Window window = form_of(box_of(c, form.addr)).window();
-	const uint32_t parent = window.parent();
-	if (!(window.flags() & 0x40) || !parent) return 0;
-	return call_virtual(c, parent, 0x20);
+gaddr<ScrollBar> control_parent_slot_20(rc::Cpu& c, Form form) {
+	const Window window = box_of(form).window().window();
+	const Window parent(c, window.parent());
+	if (!(window.flags() & ListBox::flag_40) || !parent) return 0;
+	return parent.make_scroll_bar(c);
 }
 
 uint32_t control_parent_slot_24(rc::Cpu& c, Form form, uint32_t value) {
-	const Window window = form_of(box_of(c, form.addr)).window();
-	const uint32_t parent = window.parent();
-	if (!(window.flags() & 0x40) || !parent) return value;
-	return call_virtual(c, parent, 0x24, {value});
+	const Window window = box_of(form).window().window();
+	const Window parent(c, window.parent());
+	if (!(window.flags() & ListBox::flag_40) || !parent) return value;
+	return parent.translate_control_value(c, value);
 }
 
 void list_box_forget_hover(rc::Cpu& c, Form form, uint32_t, uint32_t) {
-	const ListBox box = box_of(c, form.addr);
+	const ListBox box = box_of(form);
 	forget_hover(box);
-	refresh(c, box);
+	box.window().window().refresh(c);
 }
 
 // The parent's release of the left button (a window's slot 0x74), whose
 // result the window's dispatch reads nothing of (0x00605abc).
-void list_box_parent_slot_74(rc::Cpu& c, Form form, uint32_t a, uint32_t b) {
-	if (const uint32_t parent = parent_of(box_of(c, form.addr))) call_virtual(c, parent, 0x74, {a, b});
+void list_box_parent_slot_74(rc::Cpu& c, Form form, uint32_t x, uint32_t y) {
+	if (const Window parent = parent_of(c, box_of(form))) parent.left_button_up(c, x, y);
 }
 
-uint32_t list_box_notice_78(rc::Cpu& c, Form form, uint32_t a, uint32_t b) {
-	rc::wr32(c.mem, globals::list_box_notice, 1);
-	const uint32_t result = call_virtual(c, form_of(box_of(c, form.addr)).addr, 0x78, {a, b});
-	rc::wr32(c.mem, globals::list_box_notice, 0);
+uint32_t list_box_notice_78(rc::Cpu& c, Form form, uint32_t x, uint32_t y) {
+	list_box_notice(c) = 1;
+	const uint32_t result = box_of(form).window().window().left_button_down(c, x, y);
+	list_box_notice(c) = 0;
 	return result;
 }
 
-uint32_t list_box_notice_98(rc::Cpu& c, Form form, uint32_t a, uint32_t b) {
-	rc::wr32(c.mem, globals::list_box_notice, 1);
-	const uint32_t result = call_virtual(c, form_of(box_of(c, form.addr)).addr, 0x98, {a, b});
-	rc::wr32(c.mem, globals::list_box_notice, 0);
+uint32_t list_box_notice_98(rc::Cpu& c, Form form, uint32_t x, uint32_t y) {
+	list_box_notice(c) = 1;
+	const uint32_t result = box_of(form).window().window().left_double_click(c, x, y);
+	list_box_notice(c) = 0;
 	return result;
 }
 
-uint32_t list_box_form_slot_e8(rc::Cpu& c, Form form, uint32_t a, uint32_t b) {
-	return call_virtual(c, form_of(box_of(c, form.addr)).addr, 0xe8, {a, b});
+uint32_t list_box_form_slot_e8(rc::Cpu& c, Form form, uint32_t how, uint32_t value) {
+	return box_of(form).window().window().scroll(c, how, value);
 }
 
 void list_box_scroll(rc::Cpu& c, Form form, int32_t how, int32_t value) {
-	const ListBox box = box_of(c, form.addr);
-	rc::wr32(c.mem, globals::window_handling, parent_of(box));
+	const ListBox box = box_of(form);
+	window_handling(c) = parent_of(c, box).addr;
 	const int32_t top = box.top();
 	const ListBoxBase base = box.base();
 	const int32_t selected = base.selected();
 	if (how == -2) box.top() = base.column_rows() * value;
 	else if (how == -1) box.top() = value;
-	if (rc::rd32(c.mem, globals::scroll_bar_keyed)) direct<list_box_select_row>(c, box, box.top(), 1);
+	if (scroll_bar_keyed(c)) direct<list_box_select_row>(c, box, box.top(), 1);
 	if (box.top() != top) {
 		forget_hover(box);
-		refresh(c, box);
+		box.window().window().refresh(c);
 		return;
 	}
 	if (selected != base.selected()) {
-		call_virtual(c, box.addr, 0, {u32(selected)});
-		call_virtual(c, box.addr, 0, {u32(base.selected())});
+		box.draw_row(c, selected);
+		box.draw_row(c, base.selected());
 	}
-	call_method(c, civ3_window_blit, form_of(box).addr);
+	direct<engine::window_blit>(c, box.window());
 }
 
 void list_box_chosen(rc::Cpu& c, Form form, uint32_t, uint32_t) {
-	const ListBox box = box_of(c, form.addr);
-	rc::wr32(c.mem, globals::window_handling, parent_of(box));
+	const ListBox box = box_of(form);
+	window_handling(c) = parent_of(c, box).addr;
 	forget_hover(box);
-	if (box.unknown_5c()) call_indirect(c, box.unknown_5c(), {u32(direct<list_box_selected_id>(c, box.base()))});
-	const uint32_t parent = parent_of(box);
+	if (const Code<void(int32_t)> callback = box.on_chosen().get())
+		callback(c, direct<list_box_selected_id>(c, box.base()));
+	const Window parent = parent_of(c, box);
 	if (!parent) return;
-	call_virtual(c, parent, 0x10c, {u32(direct<list_box_selected_id>(c, box.base()))});
-	const uint32_t notice = rc::rd32(c.mem, globals::list_box_notice);
-	const uint32_t again = parent_of(box);
-	call_virtual(c, again, 0x108, {u32(direct<list_box_selected_id>(c, box.base())), notice});
-	if (const uint32_t holder = rc::rd32(c.mem, parent_of(box) + 0x98)) call_virtual(c, holder, 0x1c);
+	parent.list_row_chosen(c, direct<list_box_selected_id>(c, box.base()));
+	const uint32_t notice = list_box_notice(c);
+	const Window again = parent_of(c, box);
+	again.list_row_notice(c, direct<list_box_selected_id>(c, box.base()), notice);
+	const ChoiceHook hook(c, parent_of(c, box).event_hooks()[choice_hook]);
+	if (hook) hook.notify(c);
 }
 
 void list_box_wheel(rc::Cpu& c, Form form, int32_t delta, uint32_t, uint32_t) {
-	const ListBox box = box_of(c, form.addr);
-	if (!(form_of(box).window().flags() & ListBox::scrolls_down)) return;
+	const ListBox box = box_of(form);
+	if (!(box.window().window().flags() & ListBox::scrolls_down)) return;
 	const int32_t top = box.top();
 	if (delta > 0) {
 		if (top <= 0) return;
@@ -134,9 +144,9 @@ void list_box_wheel(rc::Cpu& c, Form form, int32_t delta, uint32_t, uint32_t) {
 		if (top >= box.base().rows().count() - 1) return;
 		box.top() = top + 1;
 	}
-	call_method(c, civ3_window_scroll_v_to, form_of(box).addr, {u32(box.top())});
+	direct<engine::window_scroll_v_to>(c, box.window().window(), box.top());
 	forget_hover(box);
-	refresh(c, box);
+	box.window().window().refresh(c);
 }
 
 } // namespace civ3::ui
@@ -153,78 +163,111 @@ CIV3_ADAPTER(list_box_scroll, civ3::ui::list_box_scroll);
 CIV3_ADAPTER(list_box_chosen, civ3::ui::list_box_chosen);
 CIV3_ADAPTER(list_box_wheel, civ3::ui::list_box_wheel);
 
-// The thunks of the box's vtables: the form's slots, `this` less the
-// vtordisp before the form; the surface's and the list part's deleting
-// destructors, `this` moved back to the form.
-namespace {
-uint32_t form_thunk(rc::Cpu& c) { return c.ecx - rc::rd32(c.mem, c.ecx - 4); }
-}
-CIV3_THISCALL(list_box_delete_thunk, 1) {
-	return civ3::direct<civ3::ui::list_box_delete>(c, civ3::Form(c, form_thunk(c)), A(0)).addr;
-}
-CIV3_THISCALL(list_box_surface_delete, 1) {
-	const uint32_t form = c.ecx - rc::rd32(c.mem, c.ecx - 0x278) - civ3::Form::surface_at;
-	return civ3::direct<civ3::ui::list_box_delete>(c, civ3::Form(c, form), A(0)).addr;
-}
-CIV3_THISCALL(list_box_part_delete, 1) {
-	const uint32_t form = form_thunk(c) - (civ3::ListBox::base_at - 0x64);
-	return civ3::direct<civ3::ui::list_box_delete>(c, civ3::Form(c, form), A(0)).addr;
-}
-CIV3_THISCALL(list_box_slot_18, 0) {
-	return civ3::direct<civ3::ui::control_parent_slot_20>(c, civ3::Form(c, form_thunk(c)));
-}
-CIV3_THISCALL(list_box_slot_1c, 1) {
-	return civ3::direct<civ3::ui::control_parent_slot_24>(c, civ3::Form(c, form_thunk(c)), A(0));
-}
-CIV3_THISCALL(list_box_slot_64, 3) {
-	civ3::direct<civ3::ui::list_box_wheel>(c, civ3::Form(c, form_thunk(c)), static_cast<int32_t>(A(0)), A(1), A(2));
-	return c.eax;
-}
-CIV3_THISCALL(list_box_slot_70, 2) {
-	civ3::direct<civ3::ui::list_box_forget_hover>(c, civ3::Form(c, form_thunk(c)), A(0), A(1));
-	return c.eax;
-}
-CIV3_THISCALL(list_box_slot_74, 2) {
-	civ3::direct<civ3::ui::list_box_parent_slot_74>(c, civ3::Form(c, form_thunk(c)), A(0), A(1));
-	return c.eax;
-}
-CIV3_THISCALL(list_box_slot_84, 2) {
-	return civ3::direct<civ3::ui::list_box_notice_78>(c, civ3::Form(c, form_thunk(c)), A(0), A(1));
-}
-CIV3_THISCALL(list_box_slot_98, 2) {
-	civ3::direct<civ3::ui::list_box_chosen>(c, civ3::Form(c, form_thunk(c)), A(0), A(1));
-	return c.eax;
-}
-CIV3_THISCALL(list_box_slot_9c, 2) {
-	return civ3::direct<civ3::ui::list_box_notice_98>(c, civ3::Form(c, form_thunk(c)), A(0), A(1));
-}
-CIV3_THISCALL(list_box_slot_e4, 2) {
-	return civ3::direct<civ3::ui::list_box_form_slot_e8>(c, civ3::Form(c, form_thunk(c)), A(0), A(1));
-}
-CIV3_THISCALL(list_box_slot_e8, 2) {
-	civ3::direct<civ3::ui::list_box_scroll>(c, civ3::Form(c, form_thunk(c)), static_cast<int32_t>(A(0)),
-	                                        static_cast<int32_t>(A(1)));
-	return c.eax;
-}
-CIV3_THISCALL(list_box_slot_f0, 1) {
-	civ3::call(c, civ3_engine_noop_argument, {A(0)});
-	return c.eax;
-}
-CIV3_THISCALL(list_box_part_attach, 4) {
-	return civ3::call_method(c, civ3_list_box_attach, form_thunk(c), {A(0), A(1), A(2), A(3)});
+namespace civ3::ui {
+
+// The form and list-part thunks undo the construction displacement of their virtual base.
+ListBox list_box_delete_thunk(rc::Cpu& c, Form form, uint32_t flags) {
+	return direct<list_box_delete>(c, form.adjusted_this(), flags);
 }
 
-// The thunks of the box's paint (form slot 0x58, and the list part's slot
-// 8), its mouse's moves and presses (0x6c, 0x78) and its keys (0x90), whose
-// bodies are civ3/ui/list_box_input.cpp's.
-CIV3_HAND_WRITTEN(list_box_paint);
-CIV3_HAND_WRITTEN(list_box_mouse_move);
-CIV3_HAND_WRITTEN(list_box_mouse_down);
-CIV3_HAND_WRITTEN(list_box_key_down);
-CIV3_THISCALL(list_box_slot_58, 0) { return civ3::call_method(c, civ3_list_box_paint, form_thunk(c)); }
-CIV3_THISCALL(list_box_part_paint, 0) {
-	return civ3::call_method(c, civ3_list_box_paint, form_thunk(c) - (civ3::ListBox::base_at - 0x64));
+ListBox list_box_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags) {
+	const Form form = Form::from_surface(surface);
+	return direct<list_box_delete>(c, form.adjusted_this(), flags);
 }
-CIV3_THISCALL(list_box_slot_6c, 2) { return civ3::call_method(c, civ3_list_box_mouse_move, form_thunk(c), {A(0), A(1)}); }
-CIV3_THISCALL(list_box_slot_78, 2) { return civ3::call_method(c, civ3_list_box_mouse_down, form_thunk(c), {A(0), A(1)}); }
-CIV3_THISCALL(list_box_slot_90, 1) { return civ3::call_method(c, civ3_list_box_key_down, form_thunk(c), {A(0)}); }
+
+ListBox list_box_part_delete(rc::Cpu& c, ListBoxBase part, uint32_t flags) {
+	const Form form = ListBox::from_part(part.adjusted_this()).standalone_form();
+	return direct<list_box_delete>(c, form, flags);
+}
+
+gaddr<ScrollBar> list_box_slot_18(rc::Cpu& c, Form form) {
+	return direct<control_parent_slot_20>(c, form.adjusted_this());
+}
+
+uint32_t list_box_slot_1c(rc::Cpu& c, Form form, uint32_t value) {
+	return direct<control_parent_slot_24>(c, form.adjusted_this(), value);
+}
+
+uint32_t list_box_slot_58(rc::Cpu& c, Form form) {
+	return direct<list_box_paint>(c, form.adjusted_this());
+}
+
+void list_box_slot_64(rc::Cpu& c, Form form, int32_t delta, int32_t x, int32_t y) {
+	direct<list_box_wheel>(c, form.adjusted_this(), delta, x, y);
+}
+
+uint32_t list_box_slot_6c(rc::Cpu& c, Form form, int32_t x, int32_t y) {
+	return direct<list_box_mouse_move>(c, form.adjusted_this(), x, y);
+}
+
+void list_box_slot_70(rc::Cpu& c, Form form, int32_t x, int32_t y) {
+	direct<list_box_forget_hover>(c, form.adjusted_this(), x, y);
+}
+
+void list_box_slot_74(rc::Cpu& c, Form form, int32_t x, int32_t y) {
+	direct<list_box_parent_slot_74>(c, form.adjusted_this(), x, y);
+}
+
+uint32_t list_box_slot_78(rc::Cpu& c, Form form, int32_t x, int32_t y) {
+	return direct<list_box_mouse_down>(c, form.adjusted_this(), x, y);
+}
+
+uint32_t list_box_slot_84(rc::Cpu& c, Form form, int32_t x, int32_t y) {
+	return direct<list_box_notice_78>(c, form.adjusted_this(), x, y);
+}
+
+uint32_t list_box_slot_90(rc::Cpu& c, Form form, uint32_t key) {
+	return direct<list_box_key_down>(c, form.adjusted_this(), key);
+}
+
+void list_box_slot_98(rc::Cpu& c, Form form, int32_t x, int32_t y) {
+	direct<list_box_chosen>(c, form.adjusted_this(), x, y);
+}
+
+uint32_t list_box_slot_9c(rc::Cpu& c, Form form, int32_t x, int32_t y) {
+	return direct<list_box_notice_98>(c, form.adjusted_this(), x, y);
+}
+
+uint32_t list_box_slot_e4(rc::Cpu& c, Form form, int32_t how, int32_t value) {
+	return direct<list_box_form_slot_e8>(c, form.adjusted_this(), how, value);
+}
+
+void list_box_slot_e8(rc::Cpu& c, Form form, int32_t how, int32_t value) {
+	direct<list_box_scroll>(c, form.adjusted_this(), how, value);
+}
+
+uint32_t list_box_slot_f0(rc::Cpu& c, Form, uint32_t state) {
+	return direct<engine::engine_noop_argument>(c, state);
+}
+
+int32_t list_box_part_attach(rc::Cpu& c, ListBoxBase part, Window parent, int32_t x, int32_t y, uint32_t flags) {
+	return direct<list_box_attach>(c, part.adjusted_this(), parent.addr, x, y, flags);
+}
+
+uint32_t list_box_part_paint(rc::Cpu& c, ListBoxBase part) {
+	const Form form = ListBox::from_part(part.adjusted_this()).standalone_form();
+	return direct<list_box_paint>(c, form);
+}
+
+} // namespace civ3::ui
+
+CIV3_ADAPTER(list_box_delete_thunk, civ3::ui::list_box_delete_thunk);
+CIV3_ADAPTER(list_box_surface_delete, civ3::ui::list_box_surface_delete);
+CIV3_ADAPTER(list_box_part_delete, civ3::ui::list_box_part_delete);
+CIV3_ADAPTER(list_box_slot_18, civ3::ui::list_box_slot_18);
+CIV3_ADAPTER(list_box_slot_1c, civ3::ui::list_box_slot_1c);
+CIV3_ADAPTER(list_box_slot_58, civ3::ui::list_box_slot_58);
+CIV3_ADAPTER(list_box_slot_64, civ3::ui::list_box_slot_64);
+CIV3_ADAPTER(list_box_slot_6c, civ3::ui::list_box_slot_6c);
+CIV3_ADAPTER(list_box_slot_70, civ3::ui::list_box_slot_70);
+CIV3_ADAPTER(list_box_slot_74, civ3::ui::list_box_slot_74);
+CIV3_ADAPTER(list_box_slot_78, civ3::ui::list_box_slot_78);
+CIV3_ADAPTER(list_box_slot_84, civ3::ui::list_box_slot_84);
+CIV3_ADAPTER(list_box_slot_90, civ3::ui::list_box_slot_90);
+CIV3_ADAPTER(list_box_slot_98, civ3::ui::list_box_slot_98);
+CIV3_ADAPTER(list_box_slot_9c, civ3::ui::list_box_slot_9c);
+CIV3_ADAPTER(list_box_slot_e4, civ3::ui::list_box_slot_e4);
+CIV3_ADAPTER(list_box_slot_e8, civ3::ui::list_box_slot_e8);
+CIV3_ADAPTER(list_box_slot_f0, civ3::ui::list_box_slot_f0);
+CIV3_ADAPTER(list_box_part_attach, civ3::ui::list_box_part_attach);
+CIV3_ADAPTER(list_box_part_paint, civ3::ui::list_box_part_paint);

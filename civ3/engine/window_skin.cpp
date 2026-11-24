@@ -1,12 +1,13 @@
 // The frame's default sprite pointers, copied in the caller's order.
-#include "civ3/guest/view.h"
-#include "civ3/guest/override.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/engine/native/window_skin.h"
 
-CIV3_CDECL(window_frame_set_defaults) {
-	const uint32_t source = A(0);
-	if (!source) return 0;
-	const civ3::Array<civ3::Field<uint32_t>, 11> input(c.mem, source);
-	const civ3::Array<civ3::Field<uint32_t>, 11> output(c.mem, civ3::globals::window_frame_defaults);
+namespace civ3::engine {
+
+void window_frame_set_defaults(rc::Cpu& c, gaddr<const uint32_t> source) {
+	if (!source.addr) return;
+	const Array<Field<uint32_t>, 11> input = Bytes(c, source).at<uint32_t[11]>(0);
+	const Array<Field<uint32_t>, 11> output = window_frame_defaults(c);
 	// Keep the assignment order as well as the permutation: callers pass
 	// a guest array and a later load can observe an earlier aliased store.
 	output[0] = input[0];
@@ -20,5 +21,8 @@ CIV3_CDECL(window_frame_set_defaults) {
 	output[9] = input[9];
 	output[8] = input[10];
 	output[10] = input[8];
-	return 0;
 }
+
+} // namespace civ3::engine
+
+CIV3_ADAPTER(window_frame_set_defaults, civ3::engine::window_frame_set_defaults);

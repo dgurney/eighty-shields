@@ -102,6 +102,8 @@ struct ReplayScreen : View<ReplayScreen, ReplayScreenLayout> {
 	                          rewind_pictures = 12;
 };
 
+CIV3_GLOBAL(the_replay_screen, replay_screen, ReplayScreen);
+
 namespace ui {
 
 // (0x0058c630) Its destructor, its members' in the reverse of the
@@ -157,7 +159,7 @@ void replay_mark_razed_city(rc::Cpu& c, MapView self, int32_t tx, int32_t ty, ui
 // (0x0058b900) The turn at the log's cursor drawn on `view` (the screen's
 // map view), entry by entry, each handed to the screen with the turn's
 // number (civ3/ui/replay_draw.cpp).
-void replay_draw_turn(rc::Cpu& c, Replay self, uint32_t view);
+void replay_draw_turn(rc::Cpu& c, Replay self, MapView view);
 // (0x0058bcf0) The turn at the log's cursor undone on `view`: each entry's
 // mark taken back (a founded city's greyed, a razed or taken city's marked
 // again, a territory's change painted in its old owner's colour or

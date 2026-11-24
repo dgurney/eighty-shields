@@ -9,7 +9,9 @@
 #include "civ3/guest/native.h"
 #include "civ3/ui/leader_art.h"
 #include "civ3/ui/regions.h"
+#include "civ3/ui/text_field.h"
 #include "civ3/guest/view.h"
+#include "civ3/guest/virtual.h"
 
 namespace civ3 {
 
@@ -31,14 +33,20 @@ static_assert(sizeof(TradableItemLayout) == 0xc);
 struct TradableItem : View<TradableItem, TradableItemLayout> {
 	using View::View;
 	CIV3_FIELDS(label, ours, ours_tradable, theirs, theirs_tradable, offered)
+
+	// The original passes the four adjacent availability bytes as a dword
+	// to diplomacy_form_print_tradable_item_name.
+	uint32_t availability() const {
+		return uint32_t{ours()} | (uint32_t{ours_tradable()} << 8) |
+		       (uint32_t{theirs()} << 16) | (uint32_t{theirs_tradable()} << 24);
+	}
 };
 
 // The screen, as far as its hand-written methods read it.
 struct DiplomacyFormLayout {
 	static constexpr bool partial = true;
 
-	uint32_t vtable;                   // 0x0000
-	uint8_t pad0[0x574 - 0x4];
+	embed<Form> form;                  // 0x0000
 	// The paths its pictures and words were read from last (Path), which a
 	// load reads again only where the scenario resolves them otherwise.
 	char paths[9][0x104];              // 0x0574
@@ -136,6 +144,7 @@ struct DiplomacyFormLayout {
 	// neutral and angry.
 	int32_t expression;                // 0x2068
 	int32_t hovered_expression;        // 0x206c
+	embed<TextField> chat;             // 0x2070, the network chat
 };
 static_assert(offsetof(DiplomacyFormLayout, paths) == 0x0574);
 static_assert(offsetof(DiplomacyFormLayout, other) == 0x0e98);
@@ -179,10 +188,18 @@ static_assert(offsetof(DiplomacyFormLayout, advice_box) == 0x1910);
 static_assert(offsetof(DiplomacyFormLayout, leader_surface) == 0x193c);
 static_assert(offsetof(DiplomacyFormLayout, leader) == 0x1bf4);
 static_assert(offsetof(DiplomacyFormLayout, expression) == 0x2068);
+static_assert(offsetof(DiplomacyFormLayout, chat) == 0x2070);
 
 struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, paths, other, messages_said, drawn, drawn_choices, drawn_theirs, drawn_ours, drawn_table,
+
+	// Its deleting thunk enters through the fixed form surface base.
+	static DiplomacyForm from_surface(Surface surface) {
+		constexpr uint32_t surface_offset = offsetof(DiplomacyFormLayout, form) + offsetof(FormLayout, surface);
+		return {surface.mem, surface.addr - surface_offset};
+	}
+
+	CIV3_FIELDS(form, paths, other, messages_said, drawn, drawn_choices, drawn_theirs, drawn_ours, drawn_table,
 	            drawn_advice, drawn_expressions, open, meeting, outcome, hovered_choice, hovered_ours, hovered_theirs,
 	            hovered_their_offer, hovered_our_offer, first_ours, first_theirs, first_their_offer, first_our_offer,
 	            first_deal, mode, fade_time, advice_shade, advice_time, advice_fades, their_proposal, trade_state,
@@ -190,7 +207,7 @@ struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	            book_cursor, their_offers, our_offers, our_choices, their_message, their_message_arg,
 	            their_message_lines, categories, items, moods, boxes, talk_art, proposal_art, trade_art, up_arrow,
 	            down_arrow, person_art, expanded_icons, icons, advice_box, leader_surface, leader, expression,
-	            hovered_expression)
+	            hovered_expression, chat)
 
 	// The categories of what can be traded (C3X's TradableItemKind), which
 	// are an offer's kinds too.
@@ -262,9 +279,15 @@ struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	// The vtable's slots: its drawing (0x58), and its last, which leaves the
 	// window (0x170, diplomacy_form_leave: with 1 the leader's art stays).
 	static constexpr uint32_t draw_slot = 0x58, leave_slot = 0x170;
+	CIV3_VIRTUAL(leave, leave_slot, void(uint8_t))
 };
 
+CIV3_GLOBAL(the_diplomacy_form, diplomacy_form, DiplomacyForm);
+
 namespace ui {
+
+DiplomacyForm diplomacy_form_construct(rc::Cpu& c, DiplomacyForm self);
+uint32_t diplomacy_form_destruct(rc::Cpu& c, DiplomacyForm self);
 
 // The other party's words (0x005161c0, C3X's
 // DiploForm_set_their_message) in the text buffer, in the screen's font of
@@ -386,6 +409,8 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 } // namespace ui
 } // namespace civ3
 
+CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_construct, diplomacy_form_construct);
+CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_destruct, diplomacy_form_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_set_their_message, diplomacy_form_set_their_message);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_close, diplomacy_form_close);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_reset_our_message_choices, diplomacy_form_reset_our_message_choices);

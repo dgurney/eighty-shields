@@ -47,6 +47,8 @@ struct MpWaiting : View<MpWaiting, MpWaitingLayout> {
 	static constexpr int32_t line_width = 0x118;
 };
 
+CIV3_GLOBAL(the_mp_waiting, mp_wait_dialog, MpWaiting);
+
 namespace ui {
 
 // The constructor (0x0047d800): its form's, its button's and its sprites',

@@ -10,105 +10,104 @@
 // addresses go to their callees: they are where the originals have them,
 // and the calls go below the frame.
 
+#include "civ3/image_strings.h"
+#include "civ3/ui/image_strings.h"
+#include "civ3/engine/files.h"
+#include "civ3/source_literals.h"
+#include "civ3/ui/diplomacy_window.h"
+#include "civ3/guest/override.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_LITERAL(advisor_background_files, char[10][260], {
+	"art\\Advisors\\domestic.pcx",
+	"art\\Advisors\\trade.pcx",
+	"art\\Advisors\\military.pcx",
+	"art\\Advisors\\foreign.pcx",
+	"art\\Advisors\\culture.pcx",
+	"art\\Advisors\\science_ancient.pcx",
+	"art\\Advisors\\science_middle.pcx",
+	"art\\Advisors\\science_industrial_new.pcx",
+	"art\\Advisors\\science_modern.pcx",
+	"art\\Advisors\\dialogbox.pcx"
+});
+CIV3_LITERAL(advisor_picture_files, char[6][260], {
+	"art\\SmallHeads\\popupDomestic.pcx",
+	"art\\SmallHeads\\popupTrade.pcx",
+	"art\\SmallHeads\\popupMilitary.pcx",
+	"art\\SmallHeads\\popupForeign.pcx",
+	"art\\SmallHeads\\popupCulture.pcx",
+	"art\\SmallHeads\\popupScience.pcx"
+});
+CIV3_STRING(str_advisor_exit, "art\\Advisors\\advisor_EXIT.pcx");
+CIV3_STRING(str_advisor_moods, "ADVISOR_MOODS");
+CIV3_STRING(str_advisor_science_industrial, "art\\Advisors\\science_industrial.pcx");
+CIV3_STRING(str_advisor_tab, "art\\smallheads\\advisor_tab.pcx");
+CIV3_STRING(str_advisors_section, "ADVISORS");
+CIV3_STRING(str_citizen_descriptions, "CITIZEN_DESCRIPTIONS");
+CIV3_STRING(str_citizen_unhappy_reasons, "CITIZEN_UNHAPPY_REASONS");
+CIV3_STRING(str_foreign_mystery, "art\\Advisors\\foreignMYSTERY.pcx");
+CIV3_STRING(str_unit_palettes, "Art\\Units\\Palettes\\ntp");
+
+} // namespace source_literals
+} // namespace
+
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/save.h"
-#include "civ3/guest/override.h"
 #include "civ3/ui/advisors_form.h"
 #include "civ3/ui/scenario_art.h"
 
-#include <string>
-#include <string_view>
-#ifdef _WIN32
-#define strcasecmp _stricmp
-#else
-#include <strings.h>
-#endif
+#include "civ3/crt/runtime.h"
+#include "civ3/crt/strings.h"
+#include "civ3/engine/native/drawing.h"
+#include "civ3/engine/native/files.h"
+#include "civ3/engine/native/sprites.h"
+#include "civ3/engine/native/surface.h"
+#include "civ3/engine/native/text_fields.h"
+#include "civ3/engine/unit_art.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/ui/advisor_base.h"
+#include "civ3/ui/art_assets.h"
+#include "civ3/ui/art_loader.h"
+#include "civ3/ui/main_screen.h"
 
-CIV3_HAND_WRITTEN(surface_construct);
-CIV3_HAND_WRITTEN(surface_destruct);
-CIV3_HAND_WRITTEN(surface_release);
-CIV3_HAND_WRITTEN(pcx_read);
-CIV3_HAND_WRITTEN(palette_construct);
-CIV3_HAND_WRITTEN(palette_destruct);
-CIV3_HAND_WRITTEN(text_reader_construct);
-CIV3_HAND_WRITTEN(text_reader_init);
-CIV3_HAND_WRITTEN(text_reader_open);
-CIV3_HAND_WRITTEN(text_reader_read_line);
-CIV3_HAND_WRITTEN(text_reader_close);
-CIV3_HAND_WRITTEN(text_reader_base_destruct);
-CIV3_HAND_WRITTEN(text_open);
-CIV3_HAND_WRITTEN(text_read_line);
-CIV3_HAND_WRITTEN(diplomacy_form_load_art);
-CIV3_HAND_WRITTEN(diplomacy_form_reset);
-CIV3_HAND_WRITTEN(sprite_from_surface);
-CIV3_HAND_WRITTEN(sprite_copy_surface);
+#include <string>
 
 namespace {
 
-namespace globals = civ3::globals;
-using civ3::gaddr;
-using rc::Cpu;
+using namespace civ3;
 
-uint32_t rd(const Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
-void wr(Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
-
-std::string_view text(const Cpu& c, uint32_t a) { return reinterpret_cast<const char*>(c.mem + a); }
-
-// The file through the scenario's folders, from `depth` below the frame.
-uint32_t resolve(Cpu& c, uint32_t depth, uint32_t name) {
-	return civ3::direct_at<civ3::paths::scenario_resolve>(c, depth, civ3::Scenario(c, globals::scenario),
-	                                                      gaddr<const char>(name), true)
-	    .addr;
+gaddr<char> resolve(rc::Cpu& c, uint32_t depth, gaddr<const char> name) {
+	return direct_at<paths::scenario_resolve>(c, depth, the_scenario(c), name, true);
 }
 
-// The path kept where it differs from the one read last: false where it is
-// the same, which the loaders do not read again.
-bool changed(Cpu& c, uint32_t path, uint32_t kept) {
-	if (strcasecmp(text(c, path).data(), text(c, kept).data()) == 0) return false;
-	civ3::copy_str(c, kept, path);
+bool changed(rc::Cpu& c, gaddr<char> path, Text<0x104> kept) {
+	if (crt::same_ignoring_case(c, path.addr, kept.addr)) return false;
+	Bytes(c, kept.addr).strcpy(Bytes(c, path));
 	return true;
 }
 
-// lstrcpynA's: at most n - 1 bytes, and a NUL after them.
-void copy_line(Cpu& c, uint32_t to, uint32_t from, uint32_t n) {
-	uint32_t k = 0;
-	for (; k + 1 < n; ++k) {
-		const uint8_t b = rc::rd8(c.mem, from + k);
-		if (!b) break;
-		rc::wr8(c.mem, to + k, b);
-	}
-	rc::wr8(c.mem, to + k, 0);
+template <size_t N>
+void read_lines(rc::Cpu& c, uint32_t depth, TextReader reader, gaddr<char> file, gaddr<const char> section,
+                Array<Text<0x104>, N> output) {
+	if (direct_at<engine::text_reader_open>(c, depth, reader, file.as<const char>(), section)) return;
+	// The original pushes lstrcpynA's count before reading the line.
+	for (uint32_t k = 0; k < N; ++k)
+		ui::copy_art_line(c, output[k], direct_at<engine::text_reader_read_line>(c, depth + 4, reader));
 }
 
-// A text reader's section of `lines` lines into buffers of 0x104 bytes
-// from `at`, where it opens.
-void read_lines(Cpu& c, uint32_t depth, uint32_t reader, uint32_t file, uint32_t section, uint32_t at,
-                uint32_t lines) {
-	if (civ3::method_at(c, depth, civ3_text_reader_open, reader, {file, section})) return;
-	// The original pushes lstrcpynA's count before the line's read.
-	for (uint32_t k = 0; k < lines; ++k)
-		copy_line(c, at + 0x104 * k, civ3::method_at(c, depth + 4, civ3_text_reader_read_line, reader), 0x104);
+void cut(rc::Cpu& c, uint32_t depth, Sprite to, Surface surface, int32_t x, int32_t y, int32_t w, int32_t h) {
+	direct_at<engine::sprite_from_surface>(c, depth, to, surface, x, y, w, h, 1, 1);
 }
 
-void sprite(Cpu& c, uint32_t depth, uint32_t to, uint32_t surface, uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
-	civ3::method_at(c, depth, civ3_sprite_from_surface, to, {surface, x, y, w, h, 1, 1});
+void copy_whole(rc::Cpu& c, uint32_t depth, Sprite to, Surface surface) {
+	const JglSurface jgl(c, surface.jgl_surface());
+	const int32_t h = jgl ? static_cast<int32_t>(jgl.height_at(c, depth)) : 0;
+	const int32_t w = jgl ? static_cast<int32_t>(JglSurface(c, surface.jgl_surface()).width_at(c, depth)) : 0;
+	direct_at<engine::sprite_copy_surface>(c, depth, to, surface, 0, 0, w, h, 1, 1);
 }
-
-// A surface's JGL surface's height and width (its slots 0xdc and 0xd8),
-// none without one.
-constexpr uint32_t height_slot = 0xdc, width_slot = 0xd8;
-
-// The whole surface copied into the sprite at `to`, its height asked first.
-void copy_whole(Cpu& c, uint32_t depth, uint32_t to, uint32_t surface) {
-	const uint32_t jgl = rd(c, surface + 4);
-	const uint32_t h = jgl ? civ3::virtual_at(c, depth, jgl, height_slot) : 0;
-	const uint32_t w = jgl ? civ3::virtual_at(c, depth, rd(c, surface + 4), width_slot) : 0;
-	civ3::method_at(c, depth, civ3_sprite_copy_surface, to, {surface, 0, 0, w, h, 1, 1});
-}
-
-constexpr uint32_t sprite_size = 0x2c;
-constexpr uint32_t line = 0x104;
 
 } // namespace
 
@@ -118,33 +117,34 @@ namespace civ3::ui {
 // in place of the old, read as the palette of a PCX into a surface of the
 // frame. Answers 0, or 7 at the first file that fails to read, whose
 // palette stays.
-int32_t unit_art_load_palettes(Cpu& c, uint32_t self) {
+int32_t unit_art_load_palettes(rc::Cpu& c, UnitArt self) {
 	constexpr uint32_t depth = 0x328;
-	const uint32_t surface = c.esp - 0x2c4;
-	method_at(c, depth, civ3_surface_construct, surface);
+	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	direct_at<engine::surface_construct>(c, depth, surface);
 	int32_t result = 0;
-	for (uint32_t k = 0; k < 32; ++k) {
-		std::string path(text(c, globals::str_unit_palettes));
-		if (k < 10) path += text(c, globals::str_zero);
+	for (uint32_t k = 0; k < self.palettes().count; ++k) {
+		std::string path(::source_literals::str_unit_palettes.get());
+		if (k < 10) path += ::civ3::source_literals::str_zero.get();
 		path += std::to_string(k);
-		path += text(c, globals::str_pcx);
-		for (uint32_t i = 0; i <= path.size(); ++i) rc::wr8(c.mem, globals::temp_str + i, i < path.size() ? path[i] : 0);
-		const uint32_t slot = self + 4 + 4 * k;
-		if (const uint32_t old = rd(c, slot)) {
-			method_at(c, depth, civ3_palette_destruct, old);
-			direct_at<crt::operator_delete>(c, depth, gaddr<void>(old));
-			wr(c, slot, 0);
+		path += ::civ3::source_literals::str_pcx.get();
+		const Bytes name(c, temp_str(c).addr);
+		name.strcpy(path.c_str());
+		const Ptr<Palette> slot = self.palettes()[k];
+		if (const Palette old = *slot; old) {
+			direct_at<engine::palette_destruct>(c, depth, old);
+			direct_at<crt::operator_delete>(c, depth, gaddr<void>(old.addr));
+			slot.set(0);
 		}
-		uint32_t palette = direct_at<crt::operator_new>(c, depth, 0x58u).addr;
-		if (palette) palette = method_at(c, depth, civ3_palette_construct, palette);
-		wr(c, slot, palette);
-		const uint32_t file = resolve(c, depth, globals::temp_str);
-		if (method_at(c, depth, civ3_pcx_read, surface, {file, rd(c, slot), 0, 0xff, 0})) {
+		Palette palette(c, direct_at<crt::operator_new>(c, depth, Palette::size).addr);
+		if (palette) palette = direct_at<engine::palette_construct>(c, depth, palette);
+		slot.set(palette.addr);
+		const gaddr<char> file = resolve(c, depth, name.ptr<const char>());
+		if (direct_at<engine::pcx_read>(c, depth, surface, file.addr, slot.get(), 0, 0xff, 0)) {
 			result = 7;
 			break;
 		}
 	}
-	method_at(c, depth, civ3_surface_destruct, surface);
+	direct_at<engine::surface_destruct>(c, depth, surface);
 	return result;
 }
 
@@ -153,61 +153,65 @@ int32_t unit_art_load_palettes(Cpu& c, uint32_t self) {
 // four rows hold its kinds 1, 0, 3 and 2) in ten moods across, and the
 // citizens' specialists, two each, of every CTZN record but the last, in
 // four eras.
-void citizen_art_load_heads(Cpu& c, uint32_t self) {
+void citizen_art_load_heads(rc::Cpu& c, CitizenArt self) {
 	constexpr uint32_t depth = 0x2f8;
-	const uint32_t surface = c.esp - 0x2c4;
-	method_at(c, depth, civ3_surface_construct, surface);
-	constexpr uint32_t rows[4] = {1, 0, 3, 2};
-	const uint32_t file = resolve(c, depth, rd(c, globals::citizen_heads_file));
-	if (changed(c, file, self + CitizenArt::heads_path)) {
-		method_at(c, depth, civ3_pcx_read, surface, {file, 0, 0, 0x100, 2});
-		for (uint32_t era = 0; era < 16; era += 4) {
-			for (uint32_t j = 0; j < 4; ++j) {
-				const uint32_t y = (rows[j] + era) * 50 + 1;
-				uint32_t to = self + CitizenArt::heads + era / 4 * sprite_size + j * 0xb0;
-				for (uint32_t x = 1; x < 0x1f5; x += 50, to += 0x8f0) sprite(c, depth, to, surface, x, y, 0x31, 0x31);
+	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	direct_at<engine::surface_construct>(c, depth, surface);
+	constexpr int32_t rows[4] = {1, 0, 3, 2};
+	const gaddr<char> file = resolve(c, depth, ::civ3::image_strings::citizen_heads_file(c).get());
+	if (changed(c, file, self.heads_file())) {
+		direct_at<engine::pcx_read>(c, depth, surface, file.addr, 0, 0, 0x100, 2);
+		const Array<Sprite, CitizenArt::sprite_count> sprites = self.sprites();
+		for (uint32_t era = 0; era < 4; ++era) {
+			for (uint32_t kind = 0; kind < 4; ++kind) {
+				const int32_t y = (rows[kind] + 4 * static_cast<int32_t>(era)) * 50 + 1;
+				uint32_t to = era + 4 * kind;
+				for (int32_t x = 1; x < 0x1f5; x += 50, to += 4 * 13)
+					cut(c, depth, sprites[to], surface, x, y, 0x31, 0x31);
 			}
 		}
-		for (uint32_t x = 1, base = self + CitizenArt::specialists; x < 0xc9; x += 50, base += sprite_size) {
-			uint32_t y = 0x321, at = base;
-			for (int32_t i = 0; i < Field<int32_t>(c.mem, globals::scenario_citizen_count) - 1; ++i, y += 50, at += 0xb0) {
-				sprite(c, depth, at, surface, x, y, 0x31, 0x31);
-				sprite(c, depth, at + 0x2cb0, surface, x + 0xfa, y, 0x31, 0x31);
+		for (uint32_t era = 0; era < 4; ++era) {
+			const int32_t x = 1 + 50 * static_cast<int32_t>(era);
+			int32_t y = 0x321;
+			uint32_t to = 5 * 4 + era;
+			for (int32_t i = 0; i < the_scenario(c).citizen_count() - 1; ++i, y += 50, to += 4) {
+				cut(c, depth, sprites[to], surface, x, y, 0x31, 0x31);
+				cut(c, depth, sprites[to + 4 * 13 * 5], surface, x + 0xfa, y, 0x31, 0x31);
 			}
 		}
-		method_at(c, depth, civ3_surface_release, surface);
+		direct_at<engine::surface_release>(c, depth, surface);
 	}
-	method_at(c, depth, civ3_surface_destruct, surface);
+	direct_at<engine::surface_destruct>(c, depth, surface);
 }
 
 // Text\labels.txt's CITIZEN_DESCRIPTIONS (five lines) and
 // CITIZEN_UNHAPPY_REASONS (nine), where its path differs from the last
 // read; the original reads both whether or not they open.
-void citizen_art_load_texts(Cpu& c, uint32_t self) {
+void citizen_art_load_texts(rc::Cpu& c, CitizenArt self) {
 	constexpr uint32_t depth = 0x238;
-	const uint32_t reader = c.esp - 0x228;
-	method_at(c, depth, civ3_text_reader_construct, reader);
-	const uint32_t file = resolve(c, depth, rd(c, globals::citizen_labels_file));
-	if (changed(c, file, self + CitizenArt::texts_path)) {
-		method_at(c, depth + 4, civ3_text_reader_init, reader, {0x104});
-		method_at(c, depth, civ3_text_reader_open, reader, {file, globals::str_citizen_descriptions});
-		for (uint32_t k = 0; k < 5; ++k)
-			copy_line(c, self + CitizenArt::descriptions + line * k,
-			          method_at(c, depth + 8, civ3_text_reader_read_line, reader), line);
-		method_at(c, depth + 4, civ3_text_reader_close, reader);
-		method_at(c, depth + 4, civ3_text_reader_open, reader, {file, globals::str_citizen_unhappy_reasons});
-		for (uint32_t k = 0; k < 9; ++k)
-			copy_line(c, self + CitizenArt::unhappy_reasons + line * k,
-			          method_at(c, depth + 4, civ3_text_reader_read_line, reader), line);
-		method_at(c, depth, civ3_text_reader_close, reader);
+	const TextReader reader = Frame(c).local<TextReader>(0x228);
+	direct_at<engine::text_reader_construct>(c, depth, reader);
+	const gaddr<char> file = resolve(c, depth, ::civ3::image_strings::citizen_labels_file(c).get());
+	if (changed(c, file, self.texts_file())) {
+		direct_at<engine::text_reader_init>(c, depth + 4, reader, 0x104);
+		direct_at<engine::text_reader_open>(c, depth, reader, file.as<const char>(),
+			::source_literals::str_citizen_descriptions.ptr());
+		for (uint32_t k = 0; k < self.description_templates().count; ++k)
+			copy_art_line(c, self.description_templates()[k], direct_at<engine::text_reader_read_line>(c, depth + 8, reader));
+		direct_at<engine::text_reader_close>(c, depth + 4, reader);
+		direct_at<engine::text_reader_open>(c, depth + 4, reader, file.as<const char>(),
+			::source_literals::str_citizen_unhappy_reasons.ptr());
+		for (uint32_t k = 0; k < self.unhappiness_reasons().count; ++k)
+			copy_art_line(c, self.unhappiness_reasons()[k], direct_at<engine::text_reader_read_line>(c, depth + 4, reader));
+		direct_at<engine::text_reader_close>(c, depth, reader);
 	}
-	wr(c, reader, globals::text_reader_vtable);
-	method_at(c, depth, civ3_text_reader_base_destruct, reader);
+	reader.vtable() = CIV3_VTABLE(text_reader_vtable);
+	direct_at<engine::text_reader_base_destruct>(c, depth, reader);
 }
 
 // The texts, then the heads at this function's esp, as the original's tail
 // jump to them.
-void citizen_art_load(Cpu& c, uint32_t self) {
+void citizen_art_load(rc::Cpu& c, CitizenArt self) {
 	direct_at<citizen_art_load_texts>(c, 4, self);
 	citizen_art_load_heads(c, self);
 }
@@ -216,49 +220,51 @@ void citizen_art_load(Cpu& c, uint32_t self) {
 // moods of four eras, 0x72 pixels square): from Art\Advisors\foreignMYSTERY.pcx
 // where its RACE record's key has no entry in Text\PediaIcons.txt, else
 // from the file of the entry's second line.
-void main_screen_load_leaders(Cpu& c, uint32_t) {
+void main_screen_load_leaders(rc::Cpu& c, MainScreen) {
 	constexpr uint32_t depth = 0x2e4;
-	const uint32_t surface = c.esp - 0x2c4;
-	method_at(c, depth, civ3_surface_construct, surface);
-	const int32_t count = Field<int32_t>(c.mem, globals::scenario_civilization_count);
+	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	direct_at<engine::surface_construct>(c, depth, surface);
+	const Scenario scenario = the_scenario(c);
+	const int32_t count = scenario.civilization_count();
+	const Array<Sprite, 384> pictures = art_assets::leader_pictures(c);
 	for (int32_t i = 0; i < count; ++i) {
-		const uint32_t pictures = globals::leader_pictures + 0x210 * static_cast<uint32_t>(i);
-		const uint32_t icons = resolve(c, depth, globals::str_pedia_icons);
-		const uint32_t key = rd(c, globals::scenario_civilizations) + 0x974 * static_cast<uint32_t>(i) + 0x54;
-		if (call_at(c, depth, civ3_text_open, {icons, key})) {
-			method_at(c, depth, civ3_pcx_read, surface, {resolve(c, depth, globals::str_foreign_mystery), 0, 0, 0x100, 1});
-			uint32_t to = pictures;
-			for (uint32_t k = 0; k < 12; ++k, to += sprite_size)
-				method_at(c, depth, civ3_sprite_copy_surface, to, {surface, 0, 0, 0x72, 0x72, 1, 1});
+		uint32_t to = 12 * static_cast<uint32_t>(i);
+		const gaddr<char> icons = resolve(c, depth, ::civ3::source_literals::str_pedia_icons.ptr());
+		const gaddr<const char> key = scenario.civilizations()[static_cast<uint32_t>(i)].civilopedia().addr;
+		if (direct_at<engine::text_open>(c, depth, icons.as<const char>(), key)) {
+			const gaddr<char> mystery = resolve(c, depth, ::source_literals::str_foreign_mystery.ptr());
+			direct_at<engine::pcx_read>(c, depth, surface, mystery.addr, 0, 0, 0x100, 1);
+			for (uint32_t k = 0; k < 12; ++k)
+				direct_at<engine::sprite_copy_surface>(c, depth, pictures[to++], surface, 0, 0, 0x72, 0x72, 1, 1);
 		} else {
-			call_at(c, depth, civ3_text_read_line);
-			const uint32_t name = call_at(c, depth, civ3_text_read_line);
-			method_at(c, depth, civ3_pcx_read, surface, {resolve(c, depth, name), 0, 0, 0x100, 2});
-			uint32_t to = pictures;
-			for (uint32_t x = 0; x < 4 * 0x73; x += 0x73)
-				for (uint32_t y = 0; y < 3 * 0x73; y += 0x73, to += sprite_size)
-					sprite(c, depth, to, surface, x, y, 0x72, 0x72);
+			direct_at<engine::text_read_line>(c, depth);
+			const gaddr<char> name = direct_at<engine::text_read_line>(c, depth);
+			const gaddr<char> sheet = resolve(c, depth, name.as<const char>());
+			direct_at<engine::pcx_read>(c, depth, surface, sheet.addr, 0, 0, 0x100, 2);
+			for (int32_t x = 0; x < 4 * 0x73; x += 0x73)
+				for (int32_t y = 0; y < 3 * 0x73; y += 0x73)
+					cut(c, depth, pictures[to++], surface, x, y, 0x72, 0x72);
 		}
 	}
-	method_at(c, depth, civ3_surface_destruct, surface);
+	direct_at<engine::surface_destruct>(c, depth, surface);
 }
 
 // Text\labels.txt's ADVISORS (seven lines: the tabs' names and the word
 // after them) and ADVISOR_MOODS (four), where the file's path differs from
 // the last read and each section opens.
-void advisors_load_texts(Cpu& c, AdvisorsForm self) {
+void advisors_load_texts(rc::Cpu& c, AdvisorsForm self) {
 	constexpr uint32_t depth = 0x238;
-	const uint32_t reader = c.esp - 0x228;
-	method_at(c, depth, civ3_text_reader_construct, reader);
-	const uint32_t file = resolve(c, depth, rd(c, globals::labels_file));
-	if (changed(c, file, self.addr + AdvisorsForm::labels_path)) {
-		method_at(c, depth + 4, civ3_text_reader_init, reader, {0x104});
-		read_lines(c, depth + 4, reader, file, globals::str_advisors_section, self.tab_names().addr, 7);
-		read_lines(c, depth + 4, reader, file, globals::str_advisor_moods, self.addr + AdvisorsForm::moods, 4);
-		method_at(c, depth + 4, civ3_text_reader_close, reader);
+	const TextReader reader = Frame(c).local<TextReader>(0x228);
+	direct_at<engine::text_reader_construct>(c, depth, reader);
+	const gaddr<char> file = resolve(c, depth, ::civ3::image_strings::labels_file(c).get());
+	if (changed(c, file, self.loaded_labels())) {
+		direct_at<engine::text_reader_init>(c, depth + 4, reader, 0x104);
+		read_lines(c, depth + 4, reader, file, ::source_literals::str_advisors_section.ptr(), self.tab_names());
+		read_lines(c, depth + 4, reader, file, ::source_literals::str_advisor_moods.ptr(), self.mood_names());
+		direct_at<engine::text_reader_close>(c, depth + 4, reader);
 	}
-	wr(c, reader, globals::text_reader_vtable);
-	method_at(c, depth, civ3_text_reader_base_destruct, reader);
+	reader.vtable() = CIV3_VTABLE(text_reader_vtable);
+	direct_at<engine::text_reader_base_destruct>(c, depth, reader);
 }
 
 // The advisors' art, each file where its path differs from the last read
@@ -267,71 +273,90 @@ void advisors_load_texts(Cpu& c, AdvisorsForm self) {
 // the file by its name, not by the path it resolves); the tabs' eighteen
 // sprites; the six advisors' sixteen pictures (four eras of four moods);
 // the close button's three; then the texts.
-void advisors_load(Cpu& c, AdvisorsForm self) {
+void advisors_load(rc::Cpu& c, AdvisorsForm self) {
 	constexpr uint32_t depth = 0x2e8;
-	const uint32_t surface = c.esp - 0x2c4;
-	method_at(c, depth, civ3_surface_construct, surface);
-	const auto read = [&](uint32_t file, uint32_t kept, uint32_t mode, uint32_t name) {
+	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	direct_at<engine::surface_construct>(c, depth, surface);
+	const auto read = [&](gaddr<char> file, Text<0x104> kept, uint32_t mode, gaddr<const char> name) {
 		if (!changed(c, file, kept)) return false;
-		return method_at(c, depth, civ3_pcx_read, surface, {name, 0, 0, 0x100, mode}) == 0;
+		return direct_at<engine::pcx_read>(c, depth, surface, name.addr, 0, 0, 0x100, mode) == 0;
 	};
-	for (uint32_t k = 0; k < 10; ++k) {
-		const uint32_t file = resolve(c, depth, globals::advisor_background_files + line * k);
-		if (read(file, self.addr + AdvisorsForm::background_paths + line * k, 1, file))
-			copy_whole(c, depth, self.addr + AdvisorsForm::backgrounds + sprite_size * k, surface);
+	const Array<Text<0x104>, 10> backgrounds =
+		Bytes(c, ::source_literals::advisor_background_files.ptr()).at<char[10][0x104]>(0);
+	for (uint32_t k = 0; k < backgrounds.count; ++k) {
+		const gaddr<char> file = resolve(c, depth, gaddr<const char>(backgrounds[k].addr));
+		if (read(file, self.loaded_backgrounds()[k], 1, file.as<const char>()))
+			copy_whole(c, depth, self.background_sprites()[k], surface);
 	}
-	if (Field<int32_t>(c.mem, globals::save_minor) < 10) {
-		const uint32_t file = resolve(c, depth, globals::str_advisor_science_industrial);
-		if (read(file, self.addr + AdvisorsForm::industrial_path, 1, globals::str_advisor_science_industrial))
-			copy_whole(c, depth, self.addr + AdvisorsForm::industrial_background, surface);
+	if (save_minor(c) < 10) {
+		const gaddr<const char> name = ::source_literals::str_advisor_science_industrial.ptr();
+		const gaddr<char> file = resolve(c, depth, name);
+		if (read(file, self.loaded_backgrounds()[7], 1, name))
+			copy_whole(c, depth, self.background_sprites()[7], surface);
 	}
-	const uint32_t tabs = resolve(c, depth, globals::str_advisor_tab);
-	if (read(tabs, self.addr + AdvisorsForm::tabs_path, 2, tabs)) {
-		uint32_t to = self.addr + AdvisorsForm::tabs;
-		for (uint32_t y = 0; y < 0x150; y += 0x38)
-			for (uint32_t x = 0; x < 0xa8; x += 0x38, to += sprite_size) sprite(c, depth, to, surface, x, y, 0x38, 0x38);
+	const gaddr<char> tabs = resolve(c, depth, ::source_literals::str_advisor_tab.ptr());
+	if (read(tabs, self.loaded_tabs(), 2, tabs.as<const char>())) {
+		for (uint32_t row = 0; row < 6; ++row)
+			for (uint32_t column = 0; column < 3; ++column)
+				cut(c, depth, self.tab_sprites()[row][column], surface, 0x38 * static_cast<int32_t>(column),
+					0x38 * static_cast<int32_t>(row), 0x38, 0x38);
 	}
-	for (uint32_t k = 0; k < 6; ++k) {
-		const uint32_t file = resolve(c, depth, globals::advisor_picture_files + line * k);
-		if (!read(file, self.addr + AdvisorsForm::picture_paths + line * k, 2, file)) continue;
-		uint32_t to = self.addr + AdvisorsForm::pictures + 0x2c0 * k;
-		for (uint32_t y = 0x29; y < 0x29 + 4 * 0x96; y += 0x96)
-			for (uint32_t x = 1; x < 1 + 4 * 0x96; x += 0x96, to += sprite_size) sprite(c, depth, to, surface, x, y, 0x95, 0x6d);
+	const Array<Text<0x104>, 6> pictures =
+		Bytes(c, ::source_literals::advisor_picture_files.ptr()).at<char[6][0x104]>(0);
+	for (uint32_t k = 0; k < pictures.count; ++k) {
+		const gaddr<char> file = resolve(c, depth, gaddr<const char>(pictures[k].addr));
+		if (!read(file, self.loaded_pictures()[k], 2, file.as<const char>())) continue;
+		uint32_t to = 16 * k;
+		for (int32_t y = 0x29; y < 0x29 + 4 * 0x96; y += 0x96)
+			for (int32_t x = 1; x < 1 + 4 * 0x96; x += 0x96)
+				cut(c, depth, self.advisor_pictures()[to++], surface, x, y, 0x95, 0x6d);
 	}
-	const uint32_t exit = resolve(c, depth, globals::str_advisor_exit);
-	if (read(exit, self.addr + AdvisorsForm::close_path, 2, exit)) {
-		uint32_t to = self.addr + AdvisorsForm::close_sprites;
-		for (uint32_t x = 1; x < 0x4f; x += 0x1a, to += sprite_size) sprite(c, depth, to, surface, x, 1, 0x1a, 0x1e);
+	const gaddr<char> exit = resolve(c, depth, ::source_literals::str_advisor_exit.ptr());
+	if (read(exit, self.loaded_close(), 2, exit.as<const char>())) {
+		for (uint32_t k = 0; k < self.close_pictures().count; ++k)
+			cut(c, depth, self.close_pictures()[k], surface, 1 + 0x1a * static_cast<int32_t>(k), 1, 0x1a, 0x1e);
 	}
 	direct_at<advisors_load_texts>(c, depth, self);
-	method_at(c, depth, civ3_surface_destruct, surface);
+	direct_at<engine::surface_destruct>(c, depth, surface);
 }
 
 // The art, then each screen's own (its slot 0x188).
-void advisors_load_all(Cpu& c, AdvisorsForm self) {
+void advisors_load_all(rc::Cpu& c, AdvisorsForm self) {
 	direct_at<advisors_load>(c, 8, self);
 	for (uint32_t k = 0; k < 8; ++k)
-		if (const uint32_t screen = self.screens()[k]) virtual_at(c, 8, screen, AdvisorsForm::load_art);
+		if (const Advisor screen{c, self.screens()[k]}) screen.load_art_at(c, 8);
 }
 
 // The form's art, then its three tables made anew: a record of 12 bytes,
 // its first -1, per GOOD record (two) and per TECH record (one), each the
 // old one freed first. A table of a count of 0 is freed and its pointer
 // kept, as the original does; then the form's reset.
-void diplomacy_form_load_tables(Cpu& c, uint32_t self) {
-	method_at(c, 4, civ3_diplomacy_form_load_art, self);
-	const auto table = [&](uint32_t at, uint32_t count_global) {
-		if (const uint32_t old = rd(c, self + at)) direct_at<crt::operator_delete>(c, 4, gaddr<void>(old));
-		if (const int32_t n = Field<int32_t>(c.mem, count_global))
-			wr(c, self + at, direct_at<crt::operator_new>(c, 4, static_cast<uint32_t>(n) * 12).addr);
-		for (int32_t i = 0; i < Field<int32_t>(c.mem, count_global); ++i)
-			wr(c, rd(c, self + at) + 12 * static_cast<uint32_t>(i), 0xffffffffu);
+void diplomacy_form_load_tables(rc::Cpu& c, DiplomacyForm self) {
+	direct_at<diplomacy_form_load_art>(c, 4, self);
+	const Scenario scenario = the_scenario(c);
+	const auto table = [&](Ptr<TradableItem> items, Field<int32_t> count) {
+		if (items) direct_at<crt::operator_delete>(c, 4, gaddr<void>(items.get()));
+		if (const int32_t n = count)
+			items.set(direct_at<crt::operator_new>(c, 4, static_cast<uint32_t>(n) * sizeof(TradableItemLayout)).addr);
+		for (int32_t i = 0; i < count; ++i)
+			items[static_cast<uint32_t>(i)].label().set(~0u);
 	};
-	table(0x13b4, globals::scenario_good_count);
-	table(0x13b8, globals::scenario_good_count);
-	table(0x13c0, globals::scenario_tech_count);
-	// At this function's esp, as the original's tail jump.
-	call_method(c, civ3_diplomacy_form_reset, self);
+	table(self.items()[DiplomacyForm::strategic_resources], scenario.resource_count());
+	table(self.items()[DiplomacyForm::luxuries], scenario.resource_count());
+	table(self.items()[DiplomacyForm::technologies], scenario.tech_count());
+	// The original tail-jumps into the reset.
+	direct<diplomacy_form_reset>(c, self);
+}
+
+Sprite citizen_head_sprite(rc::Cpu& c, CitizenArt self, uint32_t era, uint32_t kind, uint32_t mood,
+                           uint32_t variant, int32_t culture) {
+	uint32_t group = culture >= 0 && culture < 5 ? static_cast<uint32_t>(culture) : 0;
+	uint32_t row = mood;
+	if (static_cast<int32_t>(kind) != the_scenario(c).default_citizen()) {
+		row = kind + 4;
+		group = 0;
+	}
+	return self.sprites()[era + 4 * (row + 13 * (5 * variant + group))];
 }
 
 } // namespace civ3::ui
@@ -339,22 +364,7 @@ void diplomacy_form_load_tables(Cpu& c, uint32_t self) {
 CIV3_ADAPTER(unit_art_load_palettes, civ3::ui::unit_art_load_palettes);
 CIV3_ADAPTER(citizen_art_load_heads, civ3::ui::citizen_art_load_heads);
 
-// A citizen's head among the art's sprites: by era, kind, mood, the
-// fourth argument [what: not known; the citizen's unknown_12c] and culture
-// group (0 out of 0 to 4). The default citizen's head is of its mood and
-// culture group; another kind's of the kind, four rows on, of no culture
-// group's.
-CIV3_THISCALL(citizen_head_sprite, 5) {
-	const uint32_t era = A(0), kind = A(1), mood = A(2), unknown = A(3);
-	const auto culture = static_cast<int32_t>(A(4));
-	uint32_t group = culture >= 0 && culture < 5 ? static_cast<uint32_t>(culture) : 0;
-	uint32_t row = mood;
-	if (static_cast<int32_t>(kind) != civ3::the_scenario(c).default_citizen()) {
-		row = kind + 4;
-		group = 0;
-	}
-	return c.ecx + civ3::CitizenArt::heads + uint32_t{sizeof(civ3::SpriteLayout)} * (era + 4 * (row + 13 * (5 * unknown + group)));
-}
+CIV3_ADAPTER(citizen_head_sprite, civ3::ui::citizen_head_sprite);
 CIV3_ADAPTER(citizen_art_load_texts, civ3::ui::citizen_art_load_texts);
 CIV3_ADAPTER(citizen_art_load, civ3::ui::citizen_art_load);
 CIV3_ADAPTER(main_screen_load_leaders, civ3::ui::main_screen_load_leaders);

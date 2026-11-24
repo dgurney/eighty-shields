@@ -1,5 +1,6 @@
 // The drawing defaults copied when a Window is constructed or reset.
 #pragma once
+#include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
 namespace civ3 {
 struct WindowResourceDefaultsLayout {
@@ -32,4 +33,46 @@ struct WindowFrameDefaults : View<WindowFrameDefaults, WindowFrameDefaultsLayout
 	using View::View;
 	CIV3_FIELDS(background_color, title_height, title_colors, border, bottom_border, frame_light, margin)
 };
+
+struct WindowMetricsLayout {
+	static constexpr bool partial = true;
+	uint32_t before_title_height[3];
+	int32_t title_height;
+};
+static_assert(offsetof(WindowMetricsLayout, title_height) == 0xc);
+struct WindowMetrics : View<WindowMetrics, WindowMetricsLayout> {
+	using View::View;
+	CIV3_FIELDS(title_height)
+};
+
+CIV3_GLOBAL(the_window_resources, window_resource_defaults, WindowResourceDefaults);
+CIV3_GLOBAL(the_window_frame_defaults, window_frame_settings, WindowFrameDefaults);
+CIV3_GLOBAL(the_window_metrics, control_metrics, WindowMetrics);
+
+struct ControlSettingsLayout {
+	int32_t setting_5fc, setting_600, setting_604, setting_608;
+	uint32_t min_press;
+};
+static_assert(offsetof(ControlSettingsLayout, setting_608) == 0xc);
+static_assert(offsetof(ControlSettingsLayout, min_press) == 0x10);
+static_assert(sizeof(ControlSettingsLayout) == 0x14);
+
+struct ControlSettings : View<ControlSettings, ControlSettingsLayout> {
+	using View::View;
+	CIV3_FIELDS(setting_5fc, setting_600, setting_604, setting_608, min_press)
+};
+
+struct ControlSettingDefaultsLayout {
+	int32_t setting_60c, setting_610;
+};
+static_assert(offsetof(ControlSettingDefaultsLayout, setting_610) == 4);
+static_assert(sizeof(ControlSettingDefaultsLayout) == 8);
+
+struct ControlSettingDefaults : View<ControlSettingDefaults, ControlSettingDefaultsLayout> {
+	using View::View;
+	CIV3_FIELDS(setting_60c, setting_610)
+};
+
+CIV3_GLOBAL(the_control_settings, control_settings, ControlSettings);
+CIV3_GLOBAL(the_control_setting_defaults, control_setting_defaults, ControlSettingDefaults);
 } // namespace civ3

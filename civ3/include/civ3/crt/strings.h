@@ -11,6 +11,7 @@
 // the host's function, whose result for these arguments is the original's.
 #pragma once
 
+#include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 
 #include <charconv>
@@ -69,9 +70,9 @@ constexpr uint8_t lower_ascii(uint8_t ch) { return ch >= 'A' && ch <= 'Z' ? stat
 // original's run, once WinMain runs, every byte is the image's, and the
 // hand-written build, which starts natively (src/game_start.cpp) and has no
 // code that writes the range, holds the same.
+CIV3_GLOBAL(character_types, _pctype, gaddr<const uint16_t>);
 inline uint16_t character_class(const rc::Cpu& c, int32_t ch) {
-	const uint32_t table = rc::rd32(c.mem, globals::_pctype);
-	return rc::rd16(c.mem, table + 2 * static_cast<uint32_t>(ch));
+	return Bytes(character_types(c)).at<uint16_t>(2 * static_cast<uint32_t>(ch));
 }
 inline bool is_digit(const rc::Cpu& c, int32_t ch) { return (character_class(c, ch) & 4) != 0; }
 inline bool is_print(const rc::Cpu& c, int32_t ch) { return (character_class(c, ch) & 0x157) != 0; }
@@ -81,8 +82,9 @@ inline bool is_print(const rc::Cpu& c, int32_t ch) { return (character_class(c, 
 // as -1 or 1, or 0 for strings that are the same. The advisors sort cities'
 // names by it, whose bytes from 0x80 up the host's locale could fold.
 inline int32_t compare_ignoring_case(const rc::Cpu& c, uint32_t a, uint32_t b) {
+	const Bytes first(c, a), second(c, b);
 	for (uint32_t k = 0;; ++k) {
-		const uint8_t x = lower_ascii(rc::rd8(c.mem, a + k)), y = lower_ascii(rc::rd8(c.mem, b + k));
+		const uint8_t x = lower_ascii(first.at<uint8_t>(k)), y = lower_ascii(second.at<uint8_t>(k));
 		if (x != y) return x < y ? -1 : 1;
 		if (!x) return 0;
 	}
@@ -91,8 +93,9 @@ inline int32_t compare_ignoring_case(const rc::Cpu& c, uint32_t a, uint32_t b) {
 // _strnicmp(a, b, n) == 0 in the C locale (0x0064cfc0): the first n bytes
 // the same but for ASCII case, or both strings ending before them alike.
 inline bool starts_ignoring_case(const rc::Cpu& c, uint32_t a, uint32_t b, uint32_t n) {
+	const Bytes first(c, a), second(c, b);
 	for (uint32_t k = 0; k < n; ++k) {
-		const uint8_t x = rc::rd8(c.mem, a + k), y = rc::rd8(c.mem, b + k);
+		const uint8_t x = first.at<uint8_t>(k), y = second.at<uint8_t>(k);
 		if (lower_ascii(x) != lower_ascii(y)) return false;
 		if (!x) return true;
 	}
@@ -113,15 +116,20 @@ inline uint32_t to_lower(uint32_t ch) {
 // _stricmp(a, b) == 0: the same strings but for the case of ASCII letters.
 inline bool same_ignoring_case(const rc::Cpu& c, uint32_t a, uint32_t b) {
 #ifdef _WIN32
-	return _stricmp(ptr(c, a), ptr(c, b)) == 0;
+	return _stricmp(Bytes(c, a).str().data(), Bytes(c, b).str().data()) == 0;
 #else
-	return strcasecmp(ptr(c, a), ptr(c, b)) == 0;
+	return strcasecmp(Bytes(c, a).str().data(), Bytes(c, b).str().data()) == 0;
 #endif
 }
 
 // _strupr(s) in the C locale: its ASCII letters raised in place.
 inline void upper_case(const rc::Cpu& c, uint32_t s) {
-	for (auto* p = ptr<uint8_t>(c, s); *p; ++p) *p = static_cast<uint8_t>(to_upper(*p));
+	const Bytes text(c, s);
+	for (uint32_t k = 0;; ++k) {
+		const uint8_t byte = text.at<uint8_t>(k);
+		if (!byte) break;
+		text.at<uint8_t>(k) = static_cast<uint8_t>(to_upper(byte));
+	}
 }
 
 // _itoa(value, dst, 10): the value in decimal, a minus sign first if it is
@@ -129,7 +137,7 @@ inline void upper_case(const rc::Cpu& c, uint32_t s) {
 inline void write_decimal(const rc::Cpu& c, uint32_t dst, int32_t value) {
 	char digits[12];
 	*std::to_chars(digits, digits + 11, value).ptr = 0;
-	guest_strcpy(c, dst, digits);
+	Bytes(c, dst).strcpy(digits);
 }
 
 // atoi: white space, one sign and decimal digits, the value wrapping as it
@@ -138,12 +146,15 @@ inline void write_decimal(const rc::Cpu& c, uint32_t dst, int32_t value) {
 // limit, so overflow is reachable; host atoi/strtol do not specify this
 // result for strings outside their result type's range.
 inline int32_t read_decimal(const rc::Cpu& c, uint32_t s) {
-	const char* p = ptr(c, s);
-	while (*p == ' ' || (*p >= '\t' && *p <= '\r')) ++p;
-	const char sign = *p;
-	if (sign == '-' || sign == '+') ++p;
+	const Bytes text(c, s);
+	uint32_t offset = 0;
+	uint8_t byte = text.at<uint8_t>(offset);
+	while (is_space(byte)) byte = text.at<uint8_t>(++offset);
+	const uint8_t sign = byte;
+	if (sign == '-' || sign == '+') byte = text.at<uint8_t>(++offset);
 	uint32_t total = 0;
-	for (; *p >= '0' && *p <= '9'; ++p) total = total * 10 + static_cast<uint32_t>(*p - '0');
+	for (; is_decimal_digit(byte); byte = text.at<uint8_t>(++offset))
+		total = total * 10 + static_cast<uint32_t>(byte - '0');
 	return static_cast<int32_t>(sign == '-' ? 0 - total : total);
 }
 
@@ -151,7 +162,7 @@ inline int32_t read_decimal(const rc::Cpu& c, uint32_t s) {
 inline uint32_t write_unsigned_decimal(const rc::Cpu& c, uint32_t dst, uint32_t value) {
 	char digits[11];
 	*std::to_chars(digits, digits + 10, value).ptr = 0;
-	guest_strcpy(c, dst, digits);
+	Bytes(c, dst).strcpy(digits);
 	return dst;
 }
 
@@ -162,14 +173,16 @@ inline uint32_t write_unsigned_decimal(const rc::Cpu& c, uint32_t dst, uint32_t 
 // field's (world_setup_run, 0x005dcd50), whose ten characters reach past 32
 // bits.
 inline uint32_t read_unsigned_decimal(const rc::Cpu& c, uint32_t s) {
-	const char* p = ptr(c, s);
-	while (is_space(static_cast<uint8_t>(*p))) ++p;
-	const char sign = *p;
-	if (sign == '-' || sign == '+') ++p;
+	const Bytes text(c, s);
+	uint32_t offset = 0;
+	uint8_t byte = text.at<uint8_t>(offset);
+	while (is_space(byte)) byte = text.at<uint8_t>(++offset);
+	const uint8_t sign = byte;
+	if (sign == '-' || sign == '+') byte = text.at<uint8_t>(++offset);
 	uint32_t total = 0;
 	bool overflow = false;
-	for (; is_decimal_digit(*p); ++p) {
-		const auto digit = static_cast<uint32_t>(*p - '0');
+	for (; is_decimal_digit(byte); byte = text.at<uint8_t>(++offset)) {
+		const auto digit = static_cast<uint32_t>(byte - '0');
 		if (total < 0xffffffffu / 10 || (total == 0xffffffffu / 10 && digit <= 0xffffffffu % 10))
 			total = total * 10 + digit;
 		else

@@ -5,6 +5,7 @@
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/text_field.h"
+#include "civ3/ui/control_node.h"
 
 namespace civ3::ui {
 
@@ -14,7 +15,7 @@ namespace {
 void caret_to_end(rc::Cpu& c, TextField self, uint32_t depth = 0) {
 	self.selection() = 0;
 	self.caret() = static_cast<int32_t>(Bytes(self.text()).str().size());
-	virtual_at(c, depth, self.addr, TextField::redraw);
+	self.redraw_field_at(c, depth);
 }
 
 } // namespace
@@ -38,7 +39,7 @@ void text_field_caret_to_end(rc::Cpu& c, TextField self, uint32_t depth) { caret
 gaddr<int8_t> text_field_text(rc::Cpu&, TextField self) { return gaddr<int8_t>(self.text().get()); }
 
 uint32_t control_list_current(rc::Cpu& c, ControlList self) {
-	return self.first() ? rc::rd32(c.mem, self.cursor() + ControlList::node_control) : 0;
+	return self.first() ? ControlNode(c, self.cursor()).control() : 0;
 }
 
 int32_t control_list_has(rc::Cpu& c, ControlList self, uint32_t control) {
@@ -46,9 +47,9 @@ int32_t control_list_has(rc::Cpu& c, ControlList self, uint32_t control) {
 	self.index() = 0;
 	self.cursor() = self.first().get();
 	for (int32_t k = 0; k < self.count(); ++k) {
-		if (rc::rd32(c.mem, self.cursor() + ControlList::node_control) == control) return 1;
+		if (ControlNode(c, self.cursor()).control() == control) return 1;
 		self.index() += 1;
-		self.cursor() = rc::rd32(c.mem, self.cursor() + ControlList::node_next);
+		self.cursor() = ControlNode(c, self.cursor()).next().get();
 	}
 	return 0;
 }

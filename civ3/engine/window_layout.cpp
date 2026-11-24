@@ -1,18 +1,17 @@
 // A form's resize and its caption buttons' places.
+#include "civ3/engine/native/window_layout.h"
+#include "civ3/engine/native/surface.h"
+#include "civ3/engine/native/window_manager.h"
+#include "civ3/engine/window_graphics.h"
+#include "civ3/engine/debug_trace.h"
+#include "civ3/guest/frame.h"
 #include "civ3/ui/controls.h"
 
-CIV3_HAND_WRITTEN(window_outer_size);
-CIV3_HAND_WRITTEN(window_inner_size);
-CIV3_HAND_WRITTEN(window_move);
-CIV3_HAND_WRITTEN(surface_init);
-CIV3_HAND_WRITTEN(window_resize_base);
-CIV3_HAND_WRITTEN(window_inner_rect);
-CIV3_HAND_WRITTEN(window_update_clip);
-CIV3_HAND_WRITTEN(window_fit);
-CIV3_HAND_WRITTEN(window_place_caption_buttons);
-CIV3_HAND_WRITTEN(debug_trace);
 
+namespace civ3::engine {
 namespace {
+
+CIV3_GLOBAL(window_handling, window_handling, gaddr<Window>);
 
 uint32_t area_width(civ3::Window w) {
 	return static_cast<uint32_t>(w.area_right().get()) - static_cast<uint32_t>(w.area_left().get());
@@ -20,10 +19,8 @@ uint32_t area_width(civ3::Window w) {
 uint32_t area_height(civ3::Window w) {
 	return static_cast<uint32_t>(w.area_bottom().get()) - static_cast<uint32_t>(w.area_top().get());
 }
-// A scroll bar's (a form's) surface's width (0xd8) or height (0xdc).
-uint32_t bar_size(rc::Cpu& c, uint32_t bar, uint32_t slot) {
-	const uint32_t s = civ3::Form(c, bar).surface().jgl_surface();
-	return s ? civ3::call_virtual(c, s, slot) : 0;
+JglSurface bar_surface(rc::Cpu& c, uint32_t bar) {
+	return drawing_surface(c, Form(c, bar).surface());
 }
 
 } // namespace
@@ -35,49 +32,49 @@ uint32_t bar_size(rc::Cpu& c, uint32_t bar, uint32_t slot) {
 // the window's flag bit 31 asks, with `palette`), then the window's
 // geometry follows. The surface's result. The original keeps the three in
 // their argument slots, where slot 0x54 changes them.
-CIV3_THISCALL(window_resize, 4) {
-	const civ3::Form form(c, c.ecx);
-	const uint32_t width = c.esp + 4, height = c.esp + 8, client = c.esp + 12;
-	civ3::call_virtual(c, form.addr, 0x54, {width, height, client});
-	const auto at_least = [&](uint32_t a, int32_t v) {
-		if (static_cast<int32_t>(rc::rd32(c.mem, a)) < v) rc::wr32(c.mem, a, static_cast<uint32_t>(v));
-	};
-	if (rc::rd32(c.mem, client)) {
-		at_least(width, 1);
-		at_least(height, 1);
+uint32_t window_resize(rc::Cpu& c, Form form, int32_t, int32_t, uint32_t, uint32_t) {
+	const Frame frame(c);
+	const Window window = form.window();
+	Local<int32_t> width = frame.arg<int32_t>(0), height = frame.arg<int32_t>(1);
+	const Local<uint32_t> client = frame.arg<uint32_t>(2);
+	window.adjust_resize(c, width.ptr(), height.ptr(), client.ptr());
+	if (client) {
+		if (width < 1) width = 1;
+		if (height < 1) height = 1;
 	} else {
-		const uint32_t minimum = c.esp - 8;
-		rc::wr32(c.mem, minimum, 1);
-		rc::wr32(c.mem, minimum + 4, 1);
-		civ3::method_at(c, 8, civ3_window_outer_size, form.addr, {minimum, minimum + 4});
-		at_least(width, static_cast<int32_t>(rc::rd32(c.mem, minimum)));
-		at_least(height, static_cast<int32_t>(rc::rd32(c.mem, minimum + 4)));
-		civ3::method_at(c, 8, civ3_window_inner_size, form.addr, {width, height});
+		Local<int32_t> min_width = frame.local<int32_t>(8), min_height = frame.local<int32_t>(4);
+		min_width = 1;
+		min_height = 1;
+		direct_at<window_outer_size>(c, 8, window, min_width.ptr(), min_height.ptr());
+		if (width < min_width.get()) width = min_width.get();
+		if (height < min_height.get()) height = min_height.get();
+		direct_at<window_inner_size>(c, 8, window, width.ptr(), height.ptr());
 	}
-	rc::wr32(c.mem, civ3::globals::surface_creating, 1);
-	const uint32_t depth = form.window().flags() >> 28 & 8;
-	const uint32_t w = rc::rd32(c.mem, width), h = rc::rd32(c.mem, height);
-	const uint32_t result = civ3::method_at(c, 8, civ3_surface_init, form.surface().addr, {w, h, A(3), 0, depth, 0});
-	rc::wr32(c.mem, civ3::globals::surface_creating, 0);
-	if (!result) civ3::method_at(c, 8, civ3_window_resize_base, form.addr, {w, h, 1, 0});
-	return result ? result : c.eax;
+	surface_creating(c) = 1;
+	const uint32_t depth = window.flags() >> 28 & 8;
+	const int32_t w = width, h = height;
+	const uint32_t result = direct_at<surface_init>(c, 8, form.surface(), static_cast<uint32_t>(w),
+	                                                static_cast<uint32_t>(h), frame.arg<uint32_t>(3).get(), 0, depth, 0);
+	surface_creating(c) = 0;
+	if (result) return result;
+	return direct_at<window_resize_base>(c, 8, window, w, h, 1, 0);
 }
 
 // The caption's buttons moved to the frame's top right, the third first
 // and the others left of it (both at the same place, as the original).
-CIV3_THISCALL(window_place_caption_buttons, 0) {
-	const civ3::Window window(c, c.ecx);
+void window_place_caption_buttons(rc::Cpu& c, const civ3::Window window) {
 	const uint32_t margin = static_cast<uint32_t>(window.frame_margin().get());
 	uint32_t x = static_cast<uint32_t>(window.right().get()) - 2 * margin - static_cast<uint32_t>(window.left().get()) -
 	             static_cast<uint32_t>(window.frame_top().get()) - static_cast<uint32_t>(window.frame_width().get()) - 2;
 	if (const uint32_t button = window.caption_buttons()[2]) {
-		civ3::call_method(c, civ3_window_move, button, {x, margin});
-		const uint32_t surface = civ3::Form(c, window.caption_buttons()[2]).surface().jgl_surface();
-		x += 0xfffffffdu - (surface ? civ3::call_virtual(c, surface, 0xd8) : 0);
+		civ3::direct<civ3::engine::window_move>(c, civ3::Window(c, button), x, margin);
+		const JglSurface surface = bar_surface(c, window.caption_buttons()[2]);
+		x += 0xfffffffdu - (surface ? surface.width(c) : 0);
 	}
-	if (const uint32_t button = window.caption_buttons()[1]) civ3::call_method(c, civ3_window_move, button, {x, margin});
-	if (const uint32_t button = window.caption_buttons()[0]) civ3::call_method(c, civ3_window_move, button, {x, margin});
-	return c.eax;
+	if (const uint32_t button = window.caption_buttons()[1]) civ3::direct<civ3::engine::window_move>(c,
+		civ3::Window(c, button), x, margin);
+	if (const uint32_t button = window.caption_buttons()[0]) civ3::direct<civ3::engine::window_move>(c,
+		civ3::Window(c, button), x, margin);
 }
 
 // The window's geometry made for (width, height) after a resize: the
@@ -88,21 +85,22 @@ CIV3_THISCALL(window_place_caption_buttons, 0) {
 // owner's resize (slot 0x0c) where it is another window, the fit, jgl's
 // blit and the paint (slot 0x58). The original keeps the three in their
 // argument slots, as `window_resize` does.
-CIV3_THISCALL(window_resize_base, 4) {
-	const civ3::Window window(c, c.ecx);
-	const uint32_t width = c.esp + 4, height = c.esp + 8, client = c.esp + 12;
-	if (!civ3::call_virtual(c, window.addr, 0x120)) civ3::call_virtual(c, window.addr, 0x54, {width, height, client});
-	const auto w = [&] { return rc::rd32(c.mem, width); };
-	const auto h = [&] { return rc::rd32(c.mem, height); };
+uint32_t window_resize_base(rc::Cpu& c, Window window, int32_t, int32_t, uint32_t, uint32_t) {
+	const Frame arguments(c);
+	const Local<int32_t> width = arguments.arg<int32_t>(0), height = arguments.arg<int32_t>(1);
+	Local<uint32_t> client = arguments.arg<uint32_t>(2);
+	if (!window.has_drawing_surface(c)) window.adjust_resize(c, width.ptr(), height.ptr(), client.ptr());
+	const auto w = [&] { return static_cast<uint32_t>(width.get()); };
+	const auto h = [&] { return static_cast<uint32_t>(height.get()); };
 	bool frame = true;
-	if (rc::rd32(c.mem, client)) {
+	if (client) {
 		if (!(window.style() & civ3::Window::child)) {
 			window.area_right() = static_cast<int32_t>(static_cast<uint32_t>(window.area_left().get()) + w());
 			window.area_bottom() = static_cast<int32_t>(static_cast<uint32_t>(window.area_top().get()) + h());
 			frame = false;
 		} else {
-			civ3::call_method(c, civ3_window_outer_size, window.addr, {width, height});
-			rc::wr32(c.mem, client, 0);
+			direct<window_outer_size>(c, window, width.ptr(), height.ptr());
+			client = 0;
 		}
 	}
 	if (frame) {
@@ -112,15 +110,15 @@ CIV3_THISCALL(window_resize_base, 4) {
 		window.area_top() = 0;
 		window.area_right() = static_cast<int32_t>(static_cast<uint32_t>(window.right().get()) - static_cast<uint32_t>(window.left().get()));
 		window.area_bottom() = static_cast<int32_t>(static_cast<uint32_t>(window.bottom().get()) - static_cast<uint32_t>(window.top().get()));
-		civ3::call_method(c, civ3_window_inner_rect, window.addr, {window.addr + 0x1ac});
+		direct<window_inner_rect>(c, window, UiRect(c, window.area_left().addr));
 	}
-	civ3::call_virtual(c, window.addr, 0x134);
-	civ3::call_method(c, civ3_debug_trace, window.addr);
-	civ3::call(c, civ3_window_update_clip, {window.addr, window.clip_area().addr});
-	if (window.routing_root() != window.addr) civ3::call_virtual(c, window.routing_root(), 0x0c, {w(), h(), 0, 0});
-	civ3::call_method(c, civ3_window_fit, window.addr, {area_width(window), area_height(window)});
-	if (const uint32_t jgl = rc::rd32(c.mem, civ3::globals::jgl)) civ3::call_virtual(c, jgl, 0x30, {0});
-	civ3::call_virtual(c, window.addr, 0x58);
+	window.draw_frame(c);
+	direct<debug_trace>(c);
+	direct<window_update_clip>(c, window, window.clip_area());
+	if (window.routing_root() != window.addr) Window(c, window.routing_root()).resize(c, width, height, 0, 0);
+	direct<window_fit>(c, window, area_width(window), area_height(window));
+	if (const Ptr<WindowGraphics> graphics = window_graphics(c)) graphics->invalidate_window(c, UiRect(c, 0));
+	window.paint(c);
 	return 0;
 }
 
@@ -128,28 +126,38 @@ CIV3_THISCALL(window_resize_base, 4) {
 // down its right side and its horizontal one along its bottom (unless flag
 // 0x40), short of each other; then its resize callback (+0x230) and its
 // slot 0x5c with the size it was given, and the caption buttons' places.
-CIV3_THISCALL(window_fit, 2) {
-	const civ3::Window window(c, c.ecx);
-	const uint32_t width = A(0), height = A(1);
-	rc::wr32(c.mem, civ3::globals::window_handling, window.addr);
+void window_fit(rc::Cpu& c, Window window, uint32_t width, uint32_t height) {
+	window_handling(c) = window;
 	if (!(window.flags() & 0x40)) {
 		if (const uint32_t v = window.scroll_v()) {
-			civ3::call_method(c, civ3_window_move, v, {area_width(window), 0});
+			civ3::direct<civ3::engine::window_move>(c, civ3::Window(c, v), area_width(window), 0);
 			uint32_t bar_height = area_height(window);
-			if (const uint32_t hbar = window.scroll_h()) bar_height -= bar_size(c, hbar, 0xdc);
-			const uint32_t bar_width = bar_size(c, window.scroll_v(), 0xd8);
-			civ3::call_virtual(c, window.scroll_v(), 0x0c, {bar_width, bar_height, 0, 0});
+			if (const uint32_t hbar = window.scroll_h()) {
+				if (const JglSurface surface = bar_surface(c, hbar)) bar_height -= surface.height(c);
+			}
+			const JglSurface surface = bar_surface(c, window.scroll_v());
+			const uint32_t bar_width = surface ? surface.width(c) : 0;
+			Window(c, window.scroll_v()).resize(c, static_cast<int32_t>(bar_width), static_cast<int32_t>(bar_height), 0, 0);
 		}
 		if (const uint32_t hbar = window.scroll_h()) {
-			civ3::call_method(c, civ3_window_move, hbar, {0, area_height(window)});
-			const uint32_t bar_height = bar_size(c, window.scroll_h(), 0xdc);
+			civ3::direct<civ3::engine::window_move>(c, civ3::Window(c, hbar), 0, area_height(window));
+			const JglSurface surface = bar_surface(c, window.scroll_h());
+			const uint32_t bar_height = surface ? surface.height(c) : 0;
 			uint32_t bar_width = area_width(window);
-			if (const uint32_t v = window.scroll_v()) bar_width -= bar_size(c, v, 0xd8);
-			civ3::call_virtual(c, window.scroll_h(), 0x0c, {bar_width, bar_height, 0, 0});
+			if (const uint32_t v = window.scroll_v()) {
+				if (const JglSurface vertical = bar_surface(c, v)) bar_width -= vertical.width(c);
+			}
+			Window(c, window.scroll_h()).resize(c, static_cast<int32_t>(bar_width), static_cast<int32_t>(bar_height), 0, 0);
 		}
 	}
 	if (const civ3::Code<void(uint32_t, uint32_t)> resized = window.resize_callback()) resized(c, width, height);
-	civ3::call_virtual(c, window.addr, 0x5c, {width, height});
-	civ3::call_method(c, civ3_window_place_caption_buttons, window.addr);
-	return c.eax;
+	window.resized(c, width, height);
+	direct<window_place_caption_buttons>(c, window);
 }
+
+} // namespace civ3::engine
+
+CIV3_ADAPTER(window_resize, civ3::engine::window_resize);
+CIV3_ADAPTER(window_place_caption_buttons, civ3::engine::window_place_caption_buttons);
+CIV3_ADAPTER(window_resize_base, civ3::engine::window_resize_base);
+CIV3_ADAPTER(window_fit, civ3::engine::window_fit);

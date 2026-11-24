@@ -135,6 +135,7 @@ int32_t write(rc::Cpu& c, Government g, gaddr<CrtFile> file);
 // A ruler's title of government `gov` for a leader of `gender` (0 or 1),
 // one of its pairs at random (civ3/game/player_names.cpp); thiscall on an
 // object it does not read.
+CIV3_GLOBAL(leader_title_receiver, leader_titles, uint8_t);
 gaddr<char> leader_title(rc::Cpu& c, uint32_t unread, int32_t gov, int32_t gender);
 
 } // namespace government

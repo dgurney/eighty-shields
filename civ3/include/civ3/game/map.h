@@ -22,7 +22,7 @@ namespace civ3 {
 // (Tile::reset_slot) the tile's; the tile's constructor only its vtables, FOURCC
 // and `effect`.
 struct TileLayout {
-	uint32_t vtable;                   // 0x00, Tile's, or TileBase's while the base's constructor runs
+	vptr vtable;                       // 0x00, Tile's, or TileBase's while the base's constructor runs
 	uint8_t rivers;                    // 0x04, a bit per river edge [guess]; 0 for none
 	uint8_t territory;                 // 0x05, the player whose territory it is, 0 for none
 	int16_t unknown_06;                // 0x06, nothing of the tile's writes it; saved
@@ -144,14 +144,14 @@ struct Tile : View<Tile, TileLayout> {
 		set_stage_slot = 0x02c,               // (v): `version` = v where it is 2 to 4, else 0
 		is_pine_forest_slot = 0x030,          // () -> 0 or 1, forest with bit 21 of the features
 		has_fortress_slot = 0x034,            // (player) -> bool
-		has_barricade = 0x038,           // (player) -> bool
+		has_barricade_slot = 0x038,           // (player) -> bool
 		has_goody_hut_slot = 0x03c,           // (player) -> bool
-		is_hills_or_mountains = 0x040,   // () -> 0 or 1
+		is_hills_or_mountains_slot = 0x040,   // () -> 0 or 1
 		has_irrigation_slot = 0x044,          // (player) -> bool
 		has_mine_slot = 0x048,                // (player) -> bool
-		has_outpost = 0x04c,             // (player) -> bool
-		has_pollution = 0x050,           // (player) -> bool
-		has_craters = 0x054,             // (player) -> bool
+		has_outpost_slot = 0x04c,             // (player) -> bool
+		has_pollution_slot = 0x050,           // (player) -> bool
+		has_craters_slot = 0x054,             // (player) -> bool
 		has_pollution_or_craters_slot = 0x058, // (player) -> 0 or 1
 		has_railroad_slot = 0x05c,            // (player) -> bool; a tile's own: none on a city's or colony's whose owner lacks the tech
 		has_river_slot = 0x060,               // () -> 0 or 1
@@ -182,9 +182,9 @@ struct Tile : View<Tile, TileLayout> {
 		base_terrain_slot = 0x0c4,            // () -> bits 8 to 11 of the terrain
 		terrain_type_slot = 0x0c8,            // () -> bits 12 to 15 of the terrain
 		clear_flags_slot = 0x0cc,             // (kind, mask, x, y); a tile's own updates the map's display at (x, y)
-		clear_rivers = 0x0d0,            // (mask): remove_river once none is left
+		clear_rivers_slot = 0x0d0,            // (mask): remove_river once none is left
 		remove_river_slot = 0x0d4,            // (): rivers and their features, and a flood plain becomes desert
-		set_art = 0x0d8,                 // (v)
+		set_art_slot = 0x0d8,                 // (v)
 		set_barbarian_tribe_slot = 0x0dc,     // (v)
 		set_flags_slot = 0x0e0,               // (kind, mask, x, y); as clear_flags
 		set_city_slot = 0x0e4,                // (id): unknown_24 = 0 for one that is not -1
@@ -210,13 +210,8 @@ struct Tile : View<Tile, TileLayout> {
 	};
 	static constexpr uint32_t slot_count = 0x134 / 4;
 
-	// The vtable's methods, through the vtable.
-	bool overlay(rc::Cpu& c, Slot has, uint32_t player) const {
-		return static_cast<uint8_t>(call_virtual(c, has, {player})) != 0;
-	}
-	int16_t landmass_of(rc::Cpu& c) const { return static_cast<int16_t>(call_virtual(c, get_landmass_slot)); }
-	int32_t terrain_of(rc::Cpu& c) const { return static_cast<int32_t>(call_virtual(c, terrain_type_slot)); }
-	uint32_t overlays_seen_by(rc::Cpu& c, uint32_t player) const { return call_virtual(c, get_overlays_slot, {player}); }
+	CIV3_VIRTUAL(clear_rivers, clear_rivers_slot, void(uint8_t))
+	CIV3_VIRTUAL(set_art, set_art_slot, void(int32_t))
 	CIV3_VIRTUAL(add_rivers, add_rivers_slot, void(uint8_t))
 	CIV3_VIRTUAL(base_terrain, base_terrain_slot, int32_t())
 	CIV3_VIRTUAL(building_owner, building_owner_slot, int32_t())
@@ -230,6 +225,9 @@ struct Tile : View<Tile, TileLayout> {
 	CIV3_VIRTUAL(get_city, get_city_slot, uint32_t())
 	CIV3_VIRTUAL(get_features, get_features_slot, uint32_t())
 	CIV3_VIRTUAL(get_landmass, get_landmass_slot, int16_t())
+	// tutorial_nearest_city puts its search's last three words on the stack
+	// before the tile's landmass call, whose callee leaves them there.
+	CIV3_VIRTUAL(landmass_before_city_search, get_landmass_slot, int16_t(int32_t, int32_t, gaddr<City>))
 	CIV3_VIRTUAL(get_overlays, get_overlays_slot, uint32_t(uint32_t))
 	CIV3_VIRTUAL(get_resource, get_resource_slot, int32_t())
 	CIV3_VIRTUAL(get_rivers, get_rivers_slot, uint8_t())
@@ -252,9 +250,14 @@ struct Tile : View<Tile, TileLayout> {
 	CIV3_VIRTUAL(has_radar, has_radar_slot, uint8_t(uint32_t))
 	CIV3_VIRTUAL(has_railroad, has_railroad_slot, uint8_t(uint32_t))
 	CIV3_VIRTUAL(has_river, has_river_slot, uint8_t())
+	CIV3_VIRTUAL(has_outpost, has_outpost_slot, uint8_t(uint32_t))
+	CIV3_VIRTUAL(has_barricade, has_barricade_slot, uint8_t(uint32_t))
+	CIV3_VIRTUAL(has_craters, has_craters_slot, uint8_t(uint32_t))
+	CIV3_VIRTUAL(has_pollution, has_pollution_slot, uint8_t(uint32_t))
 	CIV3_VIRTUAL(has_road, has_road_slot, uint8_t(uint32_t))
 	CIV3_VIRTUAL(has_victory_location, has_victory_location_slot, uint8_t())
 	CIV3_VIRTUAL(is_chokepoint, is_chokepoint_slot, uint8_t())
+	CIV3_VIRTUAL(is_hills_or_mountains, is_hills_or_mountains_slot, uint8_t())
 	CIV3_VIRTUAL(is_landmark, is_landmark_slot, uint32_t())
 	CIV3_VIRTUAL(is_pine_forest, is_pine_forest_slot, uint8_t())
 	CIV3_VIRTUAL(is_snowcapped, is_snowcapped_slot, uint8_t())
@@ -284,6 +287,10 @@ struct Tile : View<Tile, TileLayout> {
 	CIV3_VIRTUAL(terrain_rule_74, terrain_rule_74_slot, int32_t())
 	CIV3_VIRTUAL(terrain_type, terrain_type_slot, int32_t())
 	CIV3_VIRTUAL(upgrade, upgrade_slot, void(bool))
+
+	int16_t landmass_of(rc::Cpu& c) const { return get_landmass(c); }
+	int32_t terrain_of(rc::Cpu& c) const { return terrain_type(c); }
+	uint32_t overlays_seen_by(rc::Cpu& c, uint32_t player) const { return get_overlays(c, player); }
 };
 
 // A landmass, of land or water (a CONT record): what the queries of the
@@ -291,7 +298,7 @@ struct Tile : View<Tile, TileLayout> {
 // reader puts back on its local record before the DataIO's destructor.
 struct ContinentLayout {
 	embed<DataIO> io;                  // 0x00, "CONT"
-	uint32_t item_vtable;              // 0x1c, the list-item base's
+	vptr item_vtable;                  // 0x1c, the list-item base's
 	int32_t is_land;                   // 0x20, 1 for land, 0 for water: its reset's argument is whether it is water
 	int32_t tile_count;                // 0x24, its tiles; a sea of more than 20 is no lake [likely]
 };
@@ -303,6 +310,7 @@ static_assert(sizeof(ContinentLayout) == 0x28);
 struct Continent : View<Continent, ContinentLayout> {
 	using View::View;
 	CIV3_FIELDS(io, item_vtable, is_land, tile_count)
+	CIV3_VIRTUAL(delete_vector, DataIO::scalar_deleting_destructor, Continent(uint32_t))
 };
 
 // The WCHR record, the world's settings at the map's 0x04, each as chosen on
@@ -386,7 +394,7 @@ struct MapJob : View<MapJob, MapJobLayout> {
 struct MapLayout {
 	static constexpr bool partial = true;
 
-	uint32_t vtable;                   // 0x000, the map's (0x00670120) but while its base is built or destroyed
+	vptr vtable;                       // 0x000, the map's (0x00670120) but while its base is built or destroyed
 	embed<WorldCharacteristics> world; // 0x004, the WCHR record
 	// The generation's regions, while Map_impl_generate has them allocated:
 	// per landmass, the count of its regions; per tile, its region of its
@@ -528,6 +536,18 @@ struct Map : View<Map, MapLayout> {
 	};
 
 	// The slots as methods (civ3/guest/virtual.h).
+	// The map table at 0x00670120 reaches map_city_site_value (0x005d3830),
+	// map_progress_step (0x005d16e0), map_resource_site_ok (0x005f3320)
+	// and map_hut_site_ok (0x005f2c60) at these offsets.
+	CIV3_VIRTUAL(city_site_value, 0x008, int32_t(int32_t, int32_t))
+	CIV3_VIRTUAL(advance_progress, 0x00c, uint32_t())
+	CIV3_VIRTUAL(resource_site_ok, 0x044, uint8_t(int32_t, int32_t, int32_t, uint8_t))
+	CIV3_VIRTUAL(hut_site_ok, 0x048, uint8_t(int32_t, int32_t))
+	CIV3_VIRTUAL(evaluate_site, 0x008, int32_t(int32_t, int32_t))
+	CIV3_VIRTUAL(progress, 0x00c, void())
+	CIV3_VIRTUAL(tile_changed, 0x03c, void(int32_t, int32_t))
+	CIV3_VIRTUAL(make_tiles, make_tiles_slot, uint8_t(gaddr<gaddr<Tile>>))
+	CIV3_VIRTUAL(reset_terrain, 0x078, void(int32_t, bool))
 	CIV3_VIRTUAL(reorder_continents, reorder_continents_slot, void(gaddr<const int32_t>))
 	CIV3_VIRTUAL(zoomed, zoomed_slot, bool())
 	CIV3_VIRTUAL(tile_xy, tile_xy_slot, Tile(int32_t, int32_t))
@@ -549,12 +569,14 @@ struct Map : View<Map, MapLayout> {
 	CIV3_VIRTUAL(neighbor_index, neighbor_index_slot, int32_t(int32_t, int32_t, int32_t, int32_t, int32_t))
 	CIV3_VIRTUAL(prepare_generation, prepare_generation_slot, uint8_t())
 	CIV3_VIRTUAL(scenario_record, scenario_record_slot, uint32_t(uint32_t, int32_t, gaddr<uint32_t>))
+	CIV3_CAPTURE_VIRTUAL(capture_scenario_record, scenario_record_slot, uint32_t(uint32_t, int32_t, gaddr<uint32_t>))
 };
 
 // The game's map, and the tile that the lookups return for an index outside
 // the map.
 CIV3_GLOBAL(the_map, map, Map);
 CIV3_GLOBAL(dummy_tile, dummy_tile, Tile);
+CIV3_GLOBAL(tile_rules_map, tile_map, gaddr<Map>);
 
 // The count of the map's landmasses (MapLayout::unknown_230), compared
 // signed by the original's callers.
@@ -593,6 +615,9 @@ void resource_runs_out(rc::Cpu& c, Map map, int32_t x, int32_t y, bool tell);
 // ring: the 8 neighbours, then the 16 around them and so on, the ring of
 // distance r from n = (2r - 1)^2 on.
 void neighbor_offset(rc::Cpu& c, int32_t n, gaddr<int32_t> dx, gaddr<int32_t> dy);
+int32_t neighbor_index_of_offset(rc::Cpu& c, int32_t dx, int32_t dy, int32_t count);
+int32_t direction_of_offset(rc::Cpu& c, int32_t dx, int32_t dy);
+int32_t neighbor_direction(rc::Cpu& c, int32_t n);
 // How far apart two x or two y coordinates are, the short way round where the
 // map wraps that way.
 int32_t distance_x(rc::Cpu& c, Map map, int32_t x1, int32_t x2);
@@ -689,3 +714,7 @@ CIV3_NATIVE(cdecl, civ3::map::holder_at, holder_at);
 CIV3_NATIVE(cdecl, civ3::map::count_units_at, count_units_at);
 CIV3_NATIVE(cdecl, civ3::map::building_defence_bonus_at, building_defence_bonus_at);
 CIV3_NATIVE(thiscall, civ3::map::resource_runs_out, map_resource_runs_out);
+
+CIV3_NATIVE(cdecl, civ3::map::neighbor_index_of_offset, neighbor_index_of_offset);
+CIV3_NATIVE(cdecl, civ3::map::direction_of_offset, direction_of_offset);
+CIV3_NATIVE(cdecl, civ3::map::neighbor_direction, neighbor_direction);

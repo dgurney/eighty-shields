@@ -44,6 +44,9 @@ struct ListPartLiveDefaults : View<ListPartLiveDefaults, ListPartLiveDefaultsLay
 	CIV3_FIELDS(height, text_indent, unknown_44, fonts, unknown_b0, unknown_b4, unknown_b8, unknown_bc)
 };
 
+CIV3_GLOBAL(list_image_defaults, list_part_image_defaults, ListPartImageDefaults);
+CIV3_GLOBAL(list_live_defaults, list_part_live_defaults, ListPartLiveDefaults);
+
 namespace ui {
 // The name list's clear as the original inlines it (list_part.cpp).
 void name_list_clear_inline(rc::Cpu& c, NameList rows);
@@ -56,7 +59,7 @@ uint32_t window_set_bounds(rc::Cpu& c, ListBoxBase self, int32_t x, int32_t y, i
                            int32_t bytes);
 uint32_t list_part_set_bounds_rect(rc::Cpu& c, ListBoxBase self, UiRect rect, int32_t bytes);
 uint32_t list_part_set_allocation(rc::Cpu& c, ListBoxBase self, int32_t bytes);
-uint32_t list_part_set_arena(rc::Cpu& c, ListBoxBase self, uint32_t arena);
+uint32_t list_part_set_arena(rc::Cpu& c, ListBoxBase self, gaddr<Arena> arena);
 uint32_t choice_list_add(rc::Cpu& c, ListBoxBase self, gaddr<const char> text, int32_t id);
 } // namespace ui
 } // namespace civ3

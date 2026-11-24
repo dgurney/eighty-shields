@@ -11,6 +11,8 @@
 // objects, ten or more of them, the first `count` in use.
 #pragma once
 
+#include "civ3/guest/virtual.h"
+
 #include "civ3/engine/dataio.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
@@ -56,6 +58,8 @@ struct CampaignEntry : View<CampaignEntry, CampaignEntryLayout> {
 	using View::View;
 	CIV3_FIELDS(io, version, name, campaign, score, unknown_12c, civilization, difficulty, victory, race,
 	            civilization_name, difficulty_name)
+
+	CIV3_VIRTUAL(delete_instance, DataIO::scalar_deleting_destructor, void(uint32_t))
 
 	static constexpr uint32_t size = 0x348;
 	// The score of an entry not won yet.
@@ -131,22 +135,18 @@ CIV3_GLOBAL(the_campaign_record, campaign_record, CampaignRecord);
 struct CampaignScreenLayout {
 	static constexpr bool partial = true;
 
-	uint8_t pad0[0x574];
-	uint8_t background[0x18];          // 0x0574, the background's sprite, 0x2c bytes, to its size:
-	int32_t width;                     // 0x058c
-	int32_t height;                    // 0x0590
-	uint8_t background_rest[0x5a0 - 0x594];
-	uint8_t exit_button[0x6d4];        // 0x05a0, each button's images at +0x654 to +0x65c
-	uint8_t hall_of_fame_button[0x6d4]; // 0x0c74
-	uint8_t next_images[3][0x2c];      // 0x1348, the Next button's sprites
-	uint8_t next_button[0x6d4];        // 0x13cc
+	embed<Form> form;                  // 0x0000
+	embed<Sprite> background;          // 0x0574
+	embed<Button> exit_button;         // 0x05a0
+	embed<Button> hall_of_fame_button; // 0x0c74
+	embed<Sprite> next_images[3];      // 0x1348, the Next button's sprites
+	embed<Button> next_button;         // 0x13cc
 	uint8_t show_next;                 // 0x1aa0, the set-up's flag: the Hall of Fame and Next buttons
 	uint8_t pad1[3];
 	int32_t result;                    // 0x1aa4, the show's: 1 where Next closed it
 	char next_path[0x104];             // 0x1aa8, campaign_path: the next campaign's file, which Next plays
 };
-static_assert(offsetof(CampaignScreenLayout, width) == 0x058c);
-static_assert(offsetof(CampaignScreenLayout, height) == 0x0590);
+static_assert(offsetof(CampaignScreenLayout, background) == 0x0574);
 static_assert(offsetof(CampaignScreenLayout, exit_button) == 0x05a0);
 static_assert(offsetof(CampaignScreenLayout, hall_of_fame_button) == 0x0c74);
 static_assert(offsetof(CampaignScreenLayout, next_images) == 0x1348);
@@ -157,8 +157,11 @@ static_assert(offsetof(CampaignScreenLayout, next_path) == 0x1aa8);
 
 struct CampaignScreen : View<CampaignScreen, CampaignScreenLayout> {
 	using View::View;
-	CIV3_FIELDS(background, width, height, background_rest, exit_button, hall_of_fame_button, next_images, next_button,
+	CIV3_FIELDS(form, background, exit_button, hall_of_fame_button, next_images, next_button,
 	            show_next, result, next_path)
+
+	Field<int32_t> width() const { return background().width(); }
+	Field<int32_t> height() const { return background().height(); }
 
 	// A button's images, normal, highlighted and pressed [guess].
 	static constexpr uint32_t button_images = 0x654;
@@ -166,7 +169,7 @@ struct CampaignScreen : View<CampaignScreen, CampaignScreenLayout> {
 
 // A high score as the Hall of Fame keeps it, 0x11c bytes, in a list by score.
 struct HighScoreLayout {
-	uint32_t vtable;                   // 0x000, globals::high_score_vtable
+	vptr vtable;                       // 0x000, globals::high_score_vtable
 	char name[0x100];                  // 0x004, the leader's, '_' for each space in the file
 	int32_t race;                      // 0x104
 	int32_t score;                     // 0x108
@@ -187,13 +190,14 @@ static_assert(sizeof(HighScoreLayout) == 0x11c);
 struct HighScore : View<HighScore, HighScoreLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, name, race, score, difficulty, victory, won, next)
+	CIV3_VIRTUAL(delete_instance, 0, void(uint32_t))
 };
 
 // The Hall of Fame's lists of high scores (0x00b2c678 + 0x252c): all of
 // them, by score, and the table's (HallOfFame::shown), which the read
 // empties too. Each is a vtable, its first node and a cursor.
 struct HighScoreListLayout {
-	uint32_t vtable;                   // 0x0, globals::high_score_list_vtable
+	vptr vtable;                       // 0x0, globals::high_score_list_vtable
 	gaddr<HighScore> first;            // 0x4
 	gaddr<HighScore> cursor;           // 0x8
 };
@@ -356,6 +360,7 @@ void screen_paint(rc::Cpu& c, CampaignScreen self);
 void screen_draw_table(rc::Cpu& c, CampaignScreen self);
 bool screen_find_next(rc::Cpu& c, CampaignScreen self, gaddr<const char> name);
 void screen_button(rc::Cpu& c, CampaignScreen self, int32_t id);
+uint32_t screen_list_chosen(rc::Cpu& c, CampaignScreen self, int32_t id);
 // A key (its vtable's slot 0x8c, also the Hall of Fame's, whose code is
 // the same): Escape and Return close the screen, each with its sound. 1.
 uint32_t screen_key_down(rc::Cpu& c, Form self, int32_t character, int32_t key);
@@ -462,6 +467,7 @@ CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_paint, campaign_screen_paint);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_draw_table, campaign_screen_draw_table);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_find_next, campaign_screen_find_next);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_button, campaign_screen_button);
+CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_list_chosen, campaign_screen_list_chosen);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_key_down, campaign_screen_key_down);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::scores_write, high_scores_write);
 CIV3_NATIVE(cdecl, civ3::hall_of_fame::score, campaign_score);

@@ -1,5 +1,5 @@
-# FFmpeg, reduced to what Civ3's Bink 1 movies need (demuxer + video/audio
-# decoders): a pinned release with everything else disabled. Always built
+# FFmpeg, reduced to Civ3's Bink 1 movies and indexed terrain art: a
+# pinned release with everything else disabled. Always built
 # rather than taken from the system, which may lack the Bink codecs or
 # predate the API used (ch_layout, FFmpeg 5.1); the build is small.
 #
@@ -14,7 +14,7 @@ set(FFMPEG_FLAGS
 	--disable-network --disable-avdevice --disable-avfilter --disable-swscale
 	--disable-swresample
 	--enable-static --disable-shared --enable-pic
-	--enable-demuxer=bink --enable-decoder=bink,binkaudio_dct,binkaudio_rdft
+	--enable-demuxer=bink --enable-decoder=bink,binkaudio_dct,binkaudio_rdft,pcx
 	--enable-protocol=file
 	# The build's own compiler, which the key names; FFmpeg would take gcc.
 	--cc=${CMAKE_C_COMPILER})

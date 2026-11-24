@@ -12,6 +12,7 @@
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
+#include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
@@ -19,6 +20,7 @@
 namespace civ3 {
 
 struct City;
+struct Scenario;
 
 // The ids of the units that escort a unit, a record of its own (IDLS) inside
 // the unit: a std::vector<int> that the constructor and a read reset to ten
@@ -28,23 +30,20 @@ struct UnitEscortersLayout {
 	embed<DataIO> io;                  // 0x00, "IDLS": its record is 0x1c to 0x23, then `count` ids
 	int32_t unknown_1c;                // 0x1c, 1 from the constructor; saved
 	int32_t count;                     // 0x20, the ids saved: the vector's size as reset
-	uint8_t allocator;                 // 0x24, the vector's allocator, which nothing reads: 0 (the original copies a byte of the constructor's stack)
-	uint8_t pad0[0x28 - 0x25];
-	gaddr<int32_t> first;              // 0x28, the vector's elements: unit ids, -1 for a free slot
-	gaddr<int32_t> last;               // 0x2c, past the last element
-	gaddr<int32_t> end;                // 0x30, past the storage
+	embed<biq::IntVector> ids;          // 0x24, one unit id per slot, -1 for a free slot
 };
 static_assert(offsetof(UnitEscortersLayout, unknown_1c) == 0x1c);
 static_assert(offsetof(UnitEscortersLayout, count) == 0x20);
-static_assert(offsetof(UnitEscortersLayout, allocator) == 0x24);
-static_assert(offsetof(UnitEscortersLayout, first) == 0x28);
-static_assert(offsetof(UnitEscortersLayout, last) == 0x2c);
-static_assert(offsetof(UnitEscortersLayout, end) == 0x30);
+static_assert(offsetof(UnitEscortersLayout, ids) == 0x24);
 static_assert(sizeof(UnitEscortersLayout) == 0x34);
 
 struct UnitEscorters : View<UnitEscorters, UnitEscortersLayout> {
 	using View::View;
-	CIV3_FIELDS(io, unknown_1c, count, allocator, first, last, end)
+	CIV3_FIELDS(io, unknown_1c, count, ids)
+	Field<uint8_t> allocator() const { return ids().allocator(); }
+	Ptr<Field<int32_t>> first() const { return ids().first(); }
+	Ptr<Field<int32_t>> last() const { return ids().last(); }
+	Ptr<Field<int32_t>> end() const { return ids().end(); }
 };
 
 // A unit: a class whose base derives from DataIO, at 0, and from a class of
@@ -55,7 +54,7 @@ struct UnitEscorters : View<UnitEscorters, UnitEscortersLayout> {
 // what its memory held before.
 struct UnitLayout {
 	embed<DataIO> io;                  // 0x000, "UNIT": its record is 0x20 to 0x1f7, then `escorters`
-	uint32_t item_vtable;              // 0x01c, the list item's: the unit list points here
+	vptr item_vtable;              // 0x01c, the list item's: the unit list points here
 	int32_t id;                        // 0x020, its index in the unit list
 	int32_t x;                         // 0x024
 	int32_t y;                         // 0x028
@@ -196,6 +195,20 @@ static_assert(offsetof(UnitLayout, unknown_26c) == 0x26c);
 static_assert(offsetof(UnitLayout, animation) == 0x27c);
 static_assert(sizeof(UnitLayout) == 0x404);
 
+// The battle state passed to unit_opponent and unit_opponent_set through their
+// this pointer (0x005b2820 and 0x005b2800).
+struct UnitBattleLayout {
+	uint8_t other_state[0x1c];
+	int32_t opponent;
+};
+static_assert(offsetof(UnitBattleLayout, opponent) ==
+              offsetof(UnitLayout, opponent) - offsetof(UnitLayout, unknown_22c));
+
+struct UnitBattle : View<UnitBattle, UnitBattleLayout> {
+	using View::View;
+	CIV3_FIELDS(opponent)
+};
+
 struct Unit : View<Unit, UnitLayout> {
 	using View::View;
 	CIV3_FIELDS(io, item_vtable, id, x, y, previous_x, previous_y, owner, race, barbarian_tribe, type, experience,
@@ -206,6 +219,8 @@ struct Unit : View<Unit, UnitLayout> {
 	            unknown_22c, unknown_230, unknown_234, unknown_238, unknown_23c, unknown_240, unknown_244,
 	            opponent, unknown_24c, unknown_24d, unknown_24e, unknown_24f, unknown_250, unknown_254,
 	            network_ready, spent, screen_rect, unknown_26c, animation)
+
+	UnitBattle battle() const { return {mem, unknown_22c().addr}; }
 
 	// The UNIT record's format that the game writes: from 2 on, the escorters
 	// follow it.
@@ -266,7 +281,7 @@ struct Unit : View<Unit, UnitLayout> {
 		escort_strength = 0x1c,            // () -> its strength as an escort: defence and air defence
 		has_enough_escorts_slot = 0x20,         // () -> bool, against escorts_needed
 		escorts_with_it_slot = 0x24,            // (any*, moving*): whether an escorter is with it, and one may move
-		ai_pillage_at = 0x28,              // (x, y): an AI's pillage of a tile of a player at war
+		ai_pillage_at_slot = 0x28,              // (x, y): an AI's pillage of a tile of a player at war
 		ai_site_value_slot = 0x2c,              // (x, y, City* or 0) -> its AI's value of a telepad's site
 		ai_tile_value_slot = 0x30,              // (x, y) -> its AI's value of a tile, from ai_site_value
 		adjacent_sea_slot = 0x34,               // () -> the landmass of its city's sea or its tile's water, or -1
@@ -280,16 +295,15 @@ struct Unit : View<Unit, UnitLayout> {
 		take_turn_slot = 0x54,                  // (): the unit's turn, its orders carried out
 		standing_orders_slot = 0x58,            // (pass, 0 to 14): take_turn if the type's AI strategy has the pass's bit
 		carry_out_orders_slot = 0x5c,           // (): what `state` asks, auto-bombardment among it
-		set_target = 0x60,                 // (x, y): target_x and target_y, for types with a flag
+		set_target_slot = 0x60,                 // (x, y): target_x and target_y, for types with a flag
 		escorter_here_slot = 0x64,              // () -> bool, an escorter of its on its tile
 		clear_orders_slot = 0x68,               // (): no orders, not automated, not escorting
 		ai_target_value_slot = 0x6c,            // (Unit*) -> its AI's value of a target unit
 	};
 	static constexpr uint32_t slot_count = 0x70 / 4;
 
-	// The unit's turn (#63), and the standing orders' pass `pass`.
-	uint32_t take_turn_now(rc::Cpu& c) const { return call_virtual(c, take_turn_slot); }
-	uint32_t run_standing_orders(rc::Cpu& c, uint32_t pass) const { return call_virtual(c, standing_orders_slot, {pass}); }
+	CIV3_VIRTUAL(ai_pillage, ai_pillage_at_slot, void(int32_t, int32_t))
+	CIV3_VIRTUAL(set_target, set_target_slot, void(int32_t, int32_t))
 	CIV3_VIRTUAL(adjacent_sea, adjacent_sea_slot, int32_t())
 	CIV3_VIRTUAL(ai_site_value, ai_site_value_slot, int32_t(int32_t, int32_t, gaddr<City>))
 	CIV3_VIRTUAL(ai_target_value, ai_target_value_slot, int32_t(gaddr<Unit>))
@@ -302,7 +316,8 @@ struct Unit : View<Unit, UnitLayout> {
 	CIV3_VIRTUAL(escorts_with_it, escorts_with_it_slot, void(gaddr<uint8_t>, gaddr<uint8_t>))
 	CIV3_VIRTUAL(has_enough_escorts, has_enough_escorts_slot, uint8_t())
 	CIV3_VIRTUAL(has_strong_escorts, has_strong_escorts_slot, uint8_t(gaddr<Unit>))
-	CIV3_VIRTUAL(is_enemy_of_player, is_enemy_of_player_slot, uint8_t(int32_t, bool))
+	// The AI forwards the full word from has_city (ai_units.cpp city_dword).
+	CIV3_VIRTUAL(is_enemy_of_player, is_enemy_of_player_slot, uint8_t(int32_t, uint32_t))
 	CIV3_VIRTUAL(is_enemy_of_unit, is_enemy_of_unit_slot, uint8_t(gaddr<Unit>, bool))
 	CIV3_VIRTUAL(standing_orders, standing_orders_slot, void(int32_t))
 	CIV3_VIRTUAL(step, step_slot, int32_t(int32_t, bool))
@@ -390,6 +405,9 @@ struct TileHolders : View<TileHolders, TileHoldersLayout> {
 
 // Its escorters and the unit's destructors (civ3/game/unit_escorters.cpp).
 namespace units {
+
+bool type_art_path(rc::Cpu& c, Scenario s, int32_t type, int32_t era, gaddr<char> output, int32_t player);
+bool animation_path(rc::Cpu& c, Scenario s, Unit u, int32_t era, gaddr<char> output, int32_t player);
 
 // The escorters' record of ids: an id added once, in the first free slot
 // or one more (whether it was added); reset to ten free slots; the next id
@@ -481,7 +499,7 @@ int32_t escortee(rc::Cpu& c, Unit u);
 // start by `first`), -1 with `walk` -1 after the last; and whether `id` is
 // one.
 int32_t escorter_count(rc::Cpu& c, Unit u, bool here);
-int32_t next_escorter(rc::Cpu& c, Unit u, gaddr<int32_t> walk, bool first);
+ResultWithPointer<int32_t> next_escorter(rc::Cpu& c, Unit u, gaddr<int32_t> walk, bool first);
 bool has_escorter(rc::Cpu& c, Unit u, int32_t id);
 // Its type's shield cost, or a tenth of it by `tenth`.
 int32_t shield_cost(rc::Cpu& c, Unit u, bool tenth);
@@ -738,7 +756,7 @@ void animate_paradrop(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 // with `follow`, else the slide's, quicker where `fast`
 // (civ3/game/move_animations.cpp).
 void animate_battle_move(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t steps, int32_t ms);
-void animate_move(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t direction, bool follow, bool fast);
+void animate_move(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t direction, uint8_t follow, uint8_t fast);
 // Two units' steps together, each from its (x, y) toward its direction with
 // its follow, the air combat's.
 void animate_moves_together(rc::Cpu& c, Unit u, Unit other, int32_t x, int32_t y, int32_t other_x, int32_t other_y,
@@ -950,6 +968,19 @@ namespace biq::unit_type {
 int32_t max_move_points(rc::Cpu& c, UnitType t, int32_t owner);
 
 } // namespace biq::unit_type
+
+namespace units {
+
+Unit construct_base(rc::Cpu& c, Unit u);
+Unit construct(rc::Cpu& c, Unit u);
+uint32_t record_size(rc::Cpu& c, Unit u);
+uint32_t write(rc::Cpu& c, Unit u, gaddr<void> output);
+uint32_t read(rc::Cpu& c, Unit u, gaddr<const void> input);
+
+int32_t set_opponent(rc::Cpu& c, UnitBattle battle, Unit other);
+Unit opponent(rc::Cpu& c, UnitBattle battle);
+
+} // namespace units
 
 } // namespace civ3
 
@@ -1166,15 +1197,26 @@ namespace civ3::units {
 // `next` where it is a local.
 struct Stack {
 	rc::Cpu& c;
-	uint32_t next;
+	gaddr<int32_t> next;
 
 	int32_t first(const Tile& t, uint32_t depth) const {
-		const auto slot = static_cast<int32_t>(::civ3::Tile(c, t.addr).get_unit_at(c, depth));
-		return direct_at<tile_units::get>(c, depth, the_tile_units(c), slot, gaddr<int32_t>(next));
+		const auto slot = t.get_unit_at(c, depth);
+		return direct_at<tile_units::get>(c, depth, the_tile_units(c), slot, next);
 	}
 	int32_t after() const {
-		return tile_units::get(c, the_tile_units(c), static_cast<int32_t>(rc::rd32(c.mem, next)), gaddr<int32_t>(next));
+		return tile_units::get(c, the_tile_units(c), deref(c, next).get(), next);
 	}
 };
 
 } // namespace civ3::units
+
+CIV3_NATIVE(thiscall, civ3::units::set_opponent, unit_opponent_set);
+CIV3_NATIVE(thiscall, civ3::units::opponent, unit_opponent);
+CIV3_NATIVE(thiscall, civ3::units::construct_base, unit_base_construct);
+CIV3_NATIVE(thiscall, civ3::units::construct, unit_construct);
+CIV3_NATIVE(thiscall, civ3::units::record_size, unit_record_size);
+CIV3_NATIVE(thiscall, civ3::units::write, unit_write);
+CIV3_NATIVE(thiscall, civ3::units::read, unit_read);
+
+CIV3_NATIVE(thiscall, civ3::units::type_art_path, scenario_unit_art_path);
+CIV3_NATIVE(thiscall, civ3::units::animation_path, unit_animation_path);

@@ -2,23 +2,103 @@
 // their culture, sorted by a column, and the chosen city's map and buildings.
 #pragma once
 
+#include "civ3/game/game.h"
 #include "civ3/guest/native.h"
+#include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/controls.h"
+
+namespace civ3 {
+struct City;
+struct Culture;
+}
 
 namespace civ3::ui {
 
+struct CultureAdvisorLayout {
+	static constexpr bool partial = true;
+
+	embed<Form> form;
+	uint8_t advisor_members[0x5b4 - 0x574];
+	int32_t hovered_region;
+	char labels[30][0x104];            // 0x05b8
+	char button_text[4][0x104];        // 0x2430, CULTURE_ADVISOR_BUTTONS
+	uint8_t unknown_2840;              // 0x2840, cleared on initialization
+	uint8_t pad1[0x2944 - 0x2841];
+	uint32_t row_font;                 // 0x2944
+	int32_t first_city;                // 0x2948, first row shown
+	int32_t city_count;                // 0x294c
+	int32_t city_ids[512];             // 0x2950, in the selected sort order
+	int32_t selected_row;              // 0x3150
+	int32_t building_count;            // 0x3154
+	int32_t first_building;            // 0x3158
+	int32_t shown_buildings[7];        // 0x315c
+	int32_t previous_first_city;       // 0x3178
+	int32_t previous_first_building;   // 0x317c
+	int32_t hovered_row;               // 0x3180
+	int32_t sounded_row;               // 0x3184
+	int32_t ascending[7];              // 0x3188
+	int32_t sorted_ascending[7];       // 0x31a4
+	int32_t column;                    // 0x31c0
+	int32_t sorted_column;             // 0x31c4
+	uint8_t cursor_set;                // 0x31c8
+	uint8_t keeps_art;                 // 0x31c9
+	uint8_t pad2[0x31cc - 0x31ca];
+	embed<Button> unused_buttons[4];
+	embed<Button> view_button;         // 0x4d1c
+	embed<Button> close_button;        // 0x53f0
+	int32_t map_frame[8];              // 0x5ac4
+	embed<UiRect> row_boxes[8];         // 0x5ae4
+	embed<UiRect> building_boxes[7];    // 0x5b64
+	embed<RegionMap> regions;           // 0x5bd4
+	uint32_t arrow;                    // 0x5c34
+	uint32_t meter;                    // 0x5c38
+	uint32_t view_icons;               // 0x5c3c
+	uint32_t map;                      // 0x5c40
+	embed<ScrollBar> rows_bar;         // 0x5c44
+	embed<ScrollBar> buildings_bar;    // 0x7004
+};
+static_assert(offsetof(CultureAdvisorLayout, hovered_region) == 0x5b4);
+static_assert(offsetof(CultureAdvisorLayout, labels) == 0x5b8);
+static_assert(offsetof(CultureAdvisorLayout, unknown_2840) == 0x2840);
+static_assert(offsetof(CultureAdvisorLayout, row_font) == 0x2944);
+static_assert(offsetof(CultureAdvisorLayout, city_ids) == 0x2950);
+static_assert(offsetof(CultureAdvisorLayout, selected_row) == 0x3150);
+static_assert(offsetof(CultureAdvisorLayout, shown_buildings) == 0x315c);
+static_assert(offsetof(CultureAdvisorLayout, ascending) == 0x3188);
+static_assert(offsetof(CultureAdvisorLayout, column) == 0x31c0);
+static_assert(offsetof(CultureAdvisorLayout, cursor_set) == 0x31c8);
+static_assert(offsetof(CultureAdvisorLayout, view_button) == 0x4d1c);
+static_assert(offsetof(CultureAdvisorLayout, close_button) == 0x53f0);
+static_assert(offsetof(CultureAdvisorLayout, map_frame) == 0x5ac4);
+static_assert(offsetof(CultureAdvisorLayout, row_boxes) == 0x5ae4);
+static_assert(offsetof(CultureAdvisorLayout, building_boxes) == 0x5b64);
+static_assert(offsetof(CultureAdvisorLayout, regions) == 0x5bd4);
+static_assert(offsetof(CultureAdvisorLayout, rows_bar) == 0x5c44);
+static_assert(offsetof(CultureAdvisorLayout, buildings_bar) == 0x7004);
+
+struct CultureAdvisor : View<CultureAdvisor, CultureAdvisorLayout> {
+	using View::View;
+	CIV3_FIELDS(form, hovered_region, labels, button_text, unknown_2840, row_font, first_city, city_count, city_ids, selected_row, building_count,
+	            first_building, shown_buildings, previous_first_city, previous_first_building, hovered_row, sounded_row,
+	            ascending, sorted_ascending, column, sorted_column, cursor_set, keeps_art, unused_buttons, view_button, close_button,
+	            map_frame, row_boxes, building_boxes, regions, arrow, meter, view_icons, map, rows_bar, buildings_bar)
+	Array<Sprite, 3> city_view_sprites() const { return {mem, view_icons().get()}; }
+};
+
+CIV3_GLOBAL(the_culture_advisor, culture_advisor, CultureAdvisor);
+
 // A date whose calendar (0x5c, 0 by years, 1 by months, 2 by weeks [guess])
 // falls after another's by that calendar's fields; its parts that are 0 count as 1.
-bool culture_date_after(rc::Cpu& c, uint32_t self, uint32_t other);
+bool culture_date_after(rc::Cpu& c, Date self, Date other);
 // Whether it falls before another's (0x004fc4c0): by years an earlier
 // year, by months an earlier year or month of the same year, and by weeks
 // the same year.
-bool date_before(rc::Cpu& c, uint32_t self, uint32_t other);
+bool date_before(rc::Cpu& c, Date self, Date other);
 
 // A city's culture a turn as `this` (the player's) sees it: what its wonders
 // earn, what its other buildings earn, and the rest of its income. Each output
 // but `rest` is a total the buildings add to; any may be null.
-void culture_city_points(rc::Cpu& c, uint32_t self, uint32_t city, gaddr<int32_t> wonders, gaddr<int32_t> buildings,
+void culture_city_points(rc::Cpu& c, Culture self, City city, gaddr<int32_t> wonders, gaddr<int32_t> buildings,
                          gaddr<int32_t> rest);
 
 // The screen's fields, after its window's constructor. Its layout, its

@@ -10,6 +10,7 @@
 
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/flc.h"
+#include "civ3/game/player.h"
 #include "civ3/game/score.h"
 #include "civ3/guest/native.h"
 #include "civ3/ui/controls.h"
@@ -86,6 +87,9 @@ static_assert(offsetof(VictoryStatusLayout, turn_scores) == 0x208c);
 static_assert(offsetof(VictoryStatusLayout, game_over) == 0x208d);
 static_assert(offsetof(VictoryStatusLayout, pickers) == 0x2090);
 static_assert(sizeof(VictoryStatusLayout) == 0x8a18);
+
+CIV3_GLOBAL(victory_scrolls, victory_status_scrolls, uint8_t);
+CIV3_GLOBAL(victory_row_count, victory_status_count, int32_t);
 
 struct VictoryStatus : View<VictoryStatus, VictoryStatusLayout> {
 	using View::View;

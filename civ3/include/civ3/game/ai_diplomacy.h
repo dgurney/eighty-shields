@@ -8,6 +8,8 @@
 
 namespace civ3::players {
 
+CIV3_GLOBAL(tech_trade_flavor_min, tech_trade_flavor_min, int32_t);
+
 // Slot 0x70: its deals whose turn has come end, and are offered again.
 void expire_deals(rc::Cpu& c, Player p);
 // Slot 0x74: the meeting with q its contact's bit 2 asks for.

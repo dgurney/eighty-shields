@@ -548,7 +548,8 @@ int32_t civ3::biq::load_sequence(Cpu& c, Scenario s, gaddr<const char> path, gad
 	constexpr uint32_t depth = sequence_depth;
 	const uint32_t old_cursor = civ3::platform_at<platform::input::cursor>(c, depth);
 	civ3::platform_at<platform::input::set_cursor>(c, depth, civ3::platform_at<platform::input::load_cursor>(c, depth, 0, idc_wait));
-	const auto word = [&](uint32_t k) { return rd32(c, mask.addr + 4 * k); };
+	const auto sections = civ3::Bytes(c, mask).at<uint32_t[mask_words]>(0);
+	const auto word = [&](uint32_t k) { return sections[k].get(); };
 	for (uint32_t k = 0; k < mask_words; ++k)
 		if (word(k)) s.sections_loaded()[k] = 0;
 	if (word(2)) {
@@ -653,7 +654,7 @@ int32_t civ3::biq::load_sequence(Cpu& c, Scenario s, gaddr<const char> path, gad
 		if (dot != std::string_view::npos && dot > base) {
 			const uint32_t name_copy = frame.local<char[max_path]>(name_copy_at).addr;
 			Bytes(c, name_copy).fill(0, max_path);
-			direct_at<crt::strncpy>(c, depth, gaddr<char>(name_copy), gaddr<const char>(path_copy + base),
+			direct_at<crt::strncpy_msvc>(c, depth, gaddr<char>(name_copy), gaddr<const char>(path_copy + base),
 			                       static_cast<uint32_t>(dot) - base);
 			put(c, s.game_setup().unknown_name().addr, text(c, name_copy));
 		}

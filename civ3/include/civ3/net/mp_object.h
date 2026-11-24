@@ -9,7 +9,9 @@
 #pragma once
 
 #include "civ3/engine/dataio.h"
+#include "civ3/game/animation_queue.h"
 #include "civ3/net/net_queue.h"
+#include "civ3/net/meetings.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/guest/view.h"
@@ -43,7 +45,7 @@ struct MpObjectLayout {
 	// (0x004695d0); the constructor sets it to -1, and the reset and the
 	// resynchronisation's reset (mp_restart) clear it.
 	int32_t game_type;                 // 0x28
-	int32_t unknown_2c;                // 0x2c, so too
+	int32_t turn_timer;                // 0x2c, copied to and from the setup's turn timer (mp_setup_run)
 	int32_t progress_from;             // 0x30
 	int32_t progress_to;               // 0x34
 	// Set on a client by the host's go (0x00468d67, kind 9), and 0 in the
@@ -176,6 +178,12 @@ struct MpObjectLayout {
 	int32_t un_votes[32];              // 0x21a8
 	uint8_t un_voted[32];              // 0x2228
 	uint8_t un_candidates[32];         // 0x2248
+	embed<mp::Queues> animation_queues;
+	embed<net::MpMeetings> meetings;
+	uint8_t pad_pending_deal[0x7a3a0 - 0x7a2f8];
+	embed<net::MpPendingDeal> pending_deal;
+	uint8_t pad_city_flags[0x7bdd4 - 0x7a3d4];
+	uint8_t city_flags[0x200];
 };
 static_assert(offsetof(MpObjectLayout, unknown_1c) == 0x1c);
 static_assert(offsetof(MpObjectLayout, step) == 0x20);
@@ -208,6 +216,7 @@ static_assert(offsetof(MpObjectLayout, audience_wait) == 0x209c);
 static_assert(offsetof(MpObjectLayout, battle_tiles) == 0x2164);
 static_assert(offsetof(MpObjectLayout, attacks) == 0x2190);
 static_assert(offsetof(MpObjectLayout, game_type) == 0x28);
+static_assert(offsetof(MpObjectLayout, turn_timer) == 0x2c);
 static_assert(offsetof(MpObjectLayout, turn_player) == 0x207c);
 static_assert(offsetof(MpObjectLayout, pauses) == 0x208c);
 static_assert(offsetof(MpObjectLayout, turn_done) == 0x2129);
@@ -223,15 +232,20 @@ static_assert(offsetof(MpObjectLayout, un_votes) == 0x21a8);
 static_assert(offsetof(MpObjectLayout, un_voted) == 0x2228);
 static_assert(offsetof(MpObjectLayout, un_candidates) == 0x2248);
 
+static_assert(offsetof(MpObjectLayout, animation_queues) == 0x2268);
+static_assert(offsetof(MpObjectLayout, meetings) == 0x7a26c);
+static_assert(offsetof(MpObjectLayout, pending_deal) == 0x7a3a0);
+static_assert(offsetof(MpObjectLayout, city_flags) == 0x7bdd4);
+
 struct MpObject : View<MpObject, MpObjectLayout> {
 	using View::View;
 	CIV3_FIELDS(io, unknown_1c, step, clock, progress_from, progress_to, running, turn_begun, fought, go_replied, draw_kept,
 	            dropped, go_replied_at, draws, go_at, step_began, latency, latency_step, steps_since_reset, clock_started,
 	            most_idle_units, most_cities, weighed_step, interval, elimination_step, end_turn_step, unknown_2128,
 	            resynching, fighting, animating, end_requested, queue, attacks, in_audience, audience_wait, battle_tiles, deferred_popup,
-	            deferred_args, game_type, unknown_2c, unknown_213f, un_votes, un_voted, un_candidates, turn_player, pauses,
+	            deferred_args, game_type, turn_timer, unknown_213f, un_votes, un_voted, un_candidates, turn_player, pauses,
 	            turn_done, player_marks, online_rand_noise, paused, game_end_running, run_sent, waiting, we_have_not_accepted,
-	            they_have_not_accepted)
+	            they_have_not_accepted, animation_queues, meetings, pending_deal, city_flags)
 
 	// Its parts far past its layout's, which [globals] names too: what the
 	// start of an AI's turn leaves for this machine's person (mp_meetings,
@@ -250,6 +264,6 @@ struct MpObject : View<MpObject, MpObjectLayout> {
 	bool started() const { return steps_since_reset() > start_steps; }
 };
 
-inline MpObject the_mp_object(const rc::Cpu& c) { return {c.mem, globals::mp_object}; }
+CIV3_GLOBAL(the_mp_object, mp_object, MpObject);
 
 } // namespace civ3

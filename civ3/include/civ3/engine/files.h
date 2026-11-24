@@ -17,7 +17,7 @@ namespace civ3 {
 // time into a buffer of its own. The game has one global reader
 // (`text_reader`), which the thunks use, and makes others on the stack.
 struct TextReaderLayout {
-	uint32_t vtable;                   // 0x000, globals::text_reader_vtable
+	vptr vtable;                       // 0x000, TextReader's virtual methods
 	char name[0x104];                  // 0x004, the file's name as open was given it, ".txt" added
 	char path[0x104];                  // 0x108, where the search path found it
 	gaddr<char> next;                  // 0x20c, where the field reader goes on in the line
@@ -41,12 +41,14 @@ struct TextReader : View<TextReader, TextReaderLayout> {
 	static constexpr uint32_t line_max = 0x1ff;
 };
 
+CIV3_GLOBAL(the_text_reader, text_reader, TextReader);
+
 // One of the text files' key indexes (text_indexes, four of them), 0x124
 // bytes: a file's name and the offsets of its keys, each an offset and the
 // key after it in the arena's buffer. Nothing in the game fills them, so
 // their counts stay 0.
 struct TextIndexLayout {
-	uint32_t vtable;                   // 0x000, globals::text_index_vtable
+	vptr vtable;                       // 0x000, TextIndex's virtual methods
 	char name[0x104];                  // 0x004
 	int32_t count;                     // 0x108, the keys
 	embed<Arena> arena;                // 0x10c, its buffer at 0x114
@@ -64,19 +66,21 @@ struct TextIndex : View<TextIndex, TextIndexLayout> {
 	static constexpr uint32_t count_of = 4;
 };
 
+CIV3_GLOBAL(the_text_indexes, text_indexes, embed<TextIndex>[TextIndex::count_of]);
+
 // The string pool, an arena that keeps copies of strings, 0x1c bytes; the
 // game's one is text_buffer, which holds the labels.
 struct StringPoolLayout {
-	uint32_t vtable;                   // 0x00, the arena's, then globals::string_pool_vtable
-	uint8_t arena[0x14];               // 0x04, the rest of the Arena
+	embed<Arena> arena;                // 0x00, a string pool extends the arena
 	uint32_t filled;                   // 0x18, 1 once reset has given it a buffer
 };
+static_assert(offsetof(StringPoolLayout, arena) == 0);
 static_assert(offsetof(StringPoolLayout, filled) == 0x18);
 static_assert(sizeof(StringPoolLayout) == 0x1c);
 
 struct StringPool : View<StringPool, StringPoolLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, filled)
+	CIV3_FIELDS(arena, filled)
 };
 
 CIV3_GLOBAL(the_text_buffer, text_buffer, StringPool);
@@ -85,7 +89,7 @@ CIV3_GLOBAL(temp_str, temp_str, char[0x1000]);
 // The engine's mapped file (0x0062ae90), 0x14 bytes: a file mapped
 // into memory whole, read-only.
 struct MappedFileLayout {
-	uint32_t vtable;                   // 0x00, its slot 0 the scalar deleting destructor
+	vptr vtable;                       // 0x00, its slot 0 the scalar deleting destructor
 	gaddr<uint8_t> view;               // 0x04, the file's bytes, or null
 	uint32_t handle;                   // 0x08, the file's, INVALID_HANDLE_VALUE (-1) while none is open
 	uint32_t mapping;                  // 0x0c, the file mapping's (the platform's view), or 0
@@ -119,6 +123,7 @@ struct MappedFile : View<MappedFile, MappedFileLayout> {
 namespace engine {
 MappedFile mapped_file_construct(rc::Cpu& c, MappedFile file);
 void mapped_file_destruct(rc::Cpu& c, MappedFile file);
+MappedFile mapped_file_delete(rc::Cpu& c, MappedFile file, uint32_t flags);
 gaddr<uint8_t> mapped_file_open(rc::Cpu& c, MappedFile file, gaddr<const char> path, uint32_t sequential);
 gaddr<uint8_t> mapped_file_create(rc::Cpu& c, MappedFile file, gaddr<const char> path, uint32_t size,
                                   uint32_t sequential);
@@ -132,3 +137,4 @@ CIV3_NATIVE(thiscall, civ3::engine::mapped_file_destruct, mapped_file_destruct);
 CIV3_NATIVE(thiscall, civ3::engine::mapped_file_open, mapped_file_open);
 CIV3_NATIVE(thiscall, civ3::engine::mapped_file_create, mapped_file_create);
 CIV3_NATIVE(thiscall, civ3::engine::mapped_file_close, mapped_file_close);
+CIV3_NATIVE(thiscall, civ3::engine::mapped_file_delete, mapped_file_delete);

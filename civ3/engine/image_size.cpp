@@ -2,20 +2,28 @@
 // are laid out by.
 
 #include "civ3/engine/files.h"
-#include "civ3/engine/pcx.h"
+#include "civ3/engine/native/pcx.h"
+#include "civ3/engine/source_literals.h"
+#include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
+#include "civ3/guest/bytes.h"
 
 #include <cstring>
 
+namespace civ3::engine {
 namespace {
+
+CIV3_GLOBAL(language, language, uint32_t);
+CIV3_STRING(str_pcf, ".pcf");
+CIV3_STRING(str_pcg, ".pcg");
 
 // The language's extension for a name without one: German (1) and French
 // (2) art have their own; the others PCX's.
-uint32_t extension(const rc::Cpu& c) {
-	switch (rc::rd32(c.mem, civ3::globals::language)) {
-	case 1: return civ3::globals::str_pcf;
-	case 2: return civ3::globals::str_pcg;
-	default: return civ3::globals::str_pcx;
+Bytes extension(const rc::Cpu& c) {
+	switch (language(c).get()) {
+	case 1: return {c, str_pcf.ptr()};
+	case 2: return {c, str_pcg.ptr()};
+	default: return {c, source_literals::str_pcx.ptr()};
 	}
 }
 
@@ -26,37 +34,43 @@ uint32_t extension(const rc::Cpu& c) {
 // RLE PCX (the version and planes are not looked at), 6 where it does not
 // open. The file's GetFileSize, which the original asks and drops, is left
 // out.
-CIV3_CDECL(pcx_image_size) {
-	const uint32_t path = A(0), width_out = A(1), height_out = A(2);
+uint32_t pcx_image_size(rc::Cpu& c, gaddr<const char> path, gaddr<uint32_t> width_out,
+                        gaddr<uint32_t> height_out) {
 	// The mapped file and the name with its extension, where the original's
 	// frame has them; the calls go below.
 	constexpr uint32_t depth = 0x1b4;
-	const civ3::MappedFile file(c, c.esp - 0x1a4);
-	const uint32_t name = c.esp - 0x110;
+	const Frame frame(c);
+	const MappedFile file = frame.local<MappedFile>(0x1a4);
+	const Bytes name(c, frame.local<uint8_t>(0x110).ptr());
 	civ3::direct_at<civ3::engine::mapped_file_construct>(c, depth, file);
 	const uint32_t result = [&]() -> uint32_t {
-		if (!path || !width_out || !height_out) return 3;
-		const uint32_t length = static_cast<uint32_t>(std::strlen(civ3::ptr(c, path)));
-		civ3::copy_forward(c, name, path, length + 1);
+		if (!path.addr || !width_out.addr || !height_out.addr) return 3;
+		const Bytes source(c, path);
+		const uint32_t length = static_cast<uint32_t>(source.str().size());
+		name.copy_forward(c, source, length + 1);
 		// A '.' but in the first byte is its extension.
 		bool dotted = false;
-		for (uint32_t k = length; k && !dotted; --k) dotted = rc::rd8(c.mem, name + k) == '.';
-		if (!dotted) civ3::copy_forward(c, name + length, extension(c), 5);
-		if (!civ3::direct_at<civ3::engine::mapped_file_open>(c, depth, file, civ3::gaddr<const char>(name),
+		for (uint32_t k = length; k && !dotted; --k) dotted = name.at<uint8_t>(k) == '.';
+		if (!dotted) (name + length).copy_forward(c, extension(c), 5);
+		if (!civ3::direct_at<civ3::engine::mapped_file_open>(c, depth, file, name.ptr<const char>(),
 		                                                     civ3::MappedFile::sequential).addr)
 			return 6;
-		uint32_t data = file.view().get();
-		const uint32_t magic = civ3::globals::pcx_magic;
-		const size_t magic_length = std::strlen(civ3::ptr(c, magic));
-		if (!std::strncmp(civ3::ptr(c, data), civ3::ptr(c, magic), magic_length))
-			data += static_cast<uint32_t>(magic_length) + 1;
-		const civ3::PcxHeader header(c, data);
+		Bytes data(c, file.view().get());
+		const char* magic = source_literals::pcx_magic.get();
+		const uint32_t magic_length = static_cast<uint32_t>(std::strlen(magic));
+		if (!std::strncmp(reinterpret_cast<const char*>(data.contiguous_data()), magic, magic_length))
+			data = data + magic_length + 1;
+		const PcxHeader header = data.at<PcxHeader>(0);
 		if (header.manufacturer() != civ3::PcxHeader::zsoft || header.encoding() != civ3::PcxHeader::rle) return 3;
-		rc::wr32(c.mem, width_out, static_cast<uint32_t>(header.xmax()) - header.xmin() + 1);
-		rc::wr32(c.mem, height_out, static_cast<uint32_t>(header.ymax()) - header.ymin() + 1);
+		deref(c, width_out) = static_cast<uint32_t>(header.xmax()) - header.xmin() + 1;
+		deref(c, height_out) = static_cast<uint32_t>(header.ymax()) - header.ymin() + 1;
 		civ3::direct_at<civ3::engine::mapped_file_close>(c, depth, file);
 		return 0;
 	}();
 	civ3::direct_at<civ3::engine::mapped_file_destruct>(c, depth, file);
 	return result;
 }
+
+} // namespace civ3::engine
+
+CIV3_ADAPTER(pcx_image_size, civ3::engine::pcx_image_size);

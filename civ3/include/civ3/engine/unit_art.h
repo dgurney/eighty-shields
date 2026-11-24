@@ -42,6 +42,40 @@ struct UnitArt : View<UnitArt, UnitArtLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, palettes, step, default_step, released_allocator, released, released_count, loaded_allocator,
 	            loaded, loaded_count)
+	Field<uint32_t> step_bits() const { return {mem, step().addr}; }
+	Field<uint32_t> default_step_bits() const { return {mem, default_step().addr}; }
 };
 
+struct DwordList;
+
+CIV3_GLOBAL(the_unit_art, unit_art, UnitArt);
+CIV3_GLOBAL(unit_art_actions, unit_art_actions, int32_t[19 * 9]);
+CIV3_GLOBAL(unit_art_directions, unit_art_directions, int32_t[19 * 9]);
+CIV3_GLOBAL(unit_art_mirror, unit_art_mirror, uint32_t[8]);
+CIV3_GLOBAL(resource_shades, resource_shade, gaddr<uint16_t>);
+CIV3_GLOBAL(unit_art_palette_list, unit_art_palettes, gaddr<DwordList>);
+CIV3_GLOBAL(unit_art_sheet_list, unit_art_sheets, gaddr<DwordList>);
+
+struct Animation;
+struct Unit;
+
+
+namespace engine {
+void unit_art_destroy(rc::Cpu& c);
+
+void unit_animation_release(rc::Cpu& c, UnitArt units, Animation animation);
+void unit_art_load_animation(rc::Cpu& c, UnitArt units, gaddr<const char> path, Animation animation,
+                             int32_t player, uint32_t flags, uint32_t unused, bool sounds);
+uint32_t unit_set_worker_animation(rc::Cpu& c, UnitArt units, Unit unit, uint32_t job);
+void unit_clear_worker_animation(rc::Cpu& c, UnitArt units, Unit unit);
+void units_set_animations(rc::Cpu& c);
+
+} // namespace engine
 } // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::engine::unit_animation_release, unit_animation_release);
+CIV3_NATIVE(thiscall, civ3::engine::unit_art_load_animation, unit_art_load_animation);
+CIV3_NATIVE(thiscall, civ3::engine::unit_set_worker_animation, unit_set_worker_animation);
+CIV3_NATIVE(thiscall, civ3::engine::unit_clear_worker_animation, unit_clear_worker_animation);
+CIV3_NATIVE(cdecl, civ3::engine::units_set_animations, units_set_animations);
+CIV3_NATIVE(cdecl, civ3::engine::unit_art_destroy, unit_art_destroy);

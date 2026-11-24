@@ -14,7 +14,7 @@ namespace civ3 {
 struct AdvisorWordsLayout {
 	static constexpr bool partial = true;
 
-	uint8_t pad0[0x4];
+	vptr vtable;                       // 0x000
 	char trade_word[0x100];            // 0x004, the foreign advisor's word on trade with the diplomacy screen's other party
 	int32_t kind;                      // 0x104, the foreign advisor's next word's kind on the diplomacy screen, 0 to 10
 	char words[6][0x100];              // 0x108
@@ -27,8 +27,10 @@ static_assert(offsetof(AdvisorWordsLayout, said) == 0x708);
 
 struct AdvisorWords : View<AdvisorWords, AdvisorWordsLayout> {
 	using View::View;
-	CIV3_FIELDS(trade_word, kind, words, said)
+	CIV3_FIELDS(vtable, trade_word, kind, words, said)
 };
+
+CIV3_GLOBAL(the_advisor_words, advisor_words, AdvisorWords);
 
 namespace ui {
 

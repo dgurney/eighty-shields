@@ -12,12 +12,27 @@
 
 namespace civ3 {
 
+struct FileBrowserSettingsLayout {
+	uint32_t flags;
+	embed<UiRect> list, field, ok, cancel;
+};
+static_assert(offsetof(FileBrowserSettingsLayout, list) == 4);
+static_assert(offsetof(FileBrowserSettingsLayout, cancel) == 0x34);
+static_assert(sizeof(FileBrowserSettingsLayout) == 0x44);
+
+struct FileBrowserSettings : View<FileBrowserSettings, FileBrowserSettingsLayout> {
+	using View::View;
+	CIV3_FIELDS(flags, list, field, ok, cancel)
+};
+
+CIV3_GLOBAL(the_file_browser_settings, file_browser_settings, FileBrowserSettings);
+
 // The browser, 0x34bc bytes, of the window (the file window's form) that it
 // is drawn in.
 struct FileBrowserLayout {
-	uint32_t vtable;                   // 0x000, its slot 0 the destructor
+	vptr vtable;                       // 0x000, its slot 0 the destructor
 	uint32_t flags;                    // 0x004, FileBrowser::Flag, from its making
-	uint8_t pad0[0x034 - 0x008];
+	embed<Sprite> sprite;              // 0x008
 	// The current directory before its last move, to go back to where the
 	// move fails, and as it closes without being cancelled.
 	char folder[0x104];                // 0x034
@@ -43,7 +58,11 @@ struct FileBrowserLayout {
 	uint32_t window;                   // 0x670, the form it is drawn in, a Window; null before it is made
 	// The places of its list box and text field [guess] (0x674), its OK
 	// and Cancel buttons (0x694, 0xd68) and its text field (0x143c).
-	uint8_t pad3[0x2de0 - 0x674];
+	embed<UiRect> list_rect;            // 0x674
+	embed<UiRect> field_rect;           // 0x684
+	embed<Button> ok_button;           // 0x694
+	embed<Button> cancel_button;       // 0xd68
+	embed<TextField> field;            // 0x143c
 	embed<ListBox> list;               // 0x2de0
 	uint32_t hwnd;                     // 0x34b8, an invisible LISTBOX window that nothing uses
 };
@@ -58,6 +77,10 @@ static_assert(offsetof(FileBrowserLayout, extensions) == 0x54c);
 static_assert(offsetof(FileBrowserLayout, start_folder) == 0x565);
 static_assert(offsetof(FileBrowserLayout, state) == 0x66c);
 static_assert(offsetof(FileBrowserLayout, window) == 0x670);
+static_assert(offsetof(FileBrowserLayout, sprite) == 0x008);
+static_assert(offsetof(FileBrowserLayout, ok_button) == 0x694);
+static_assert(offsetof(FileBrowserLayout, cancel_button) == 0xd68);
+static_assert(offsetof(FileBrowserLayout, field) == 0x143c);
 static_assert(offsetof(FileBrowserLayout, list) == 0x2de0);
 static_assert(offsetof(FileBrowserLayout, hwnd) == 0x34b8);
 static_assert(sizeof(FileBrowserLayout) == 0x34bc);
@@ -65,7 +88,7 @@ static_assert(sizeof(FileBrowserLayout) == 0x34bc);
 struct FileBrowser : View<FileBrowser, FileBrowserLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, flags, folder, opened_in, path, name, file, extension_count, extensions, start_folder,
-	            state, window, list, hwnd)
+	            state, window, sprite, list_rect, field_rect, ok_button, cancel_button, field, list, hwnd)
 
 	// Its parts: a sprite nothing draws [guess], OK and Cancel, the text field.
 	static constexpr uint32_t sprite_at = 0x8, ok_at = 0x694, cancel_at = 0xd68, field_at = 0x143c, extension_size = 5;
@@ -88,7 +111,6 @@ struct FileBrowser : View<FileBrowser, FileBrowserLayout> {
 		up = 3,                        // the folder above [guess: Backspace's]
 	};
 
-	TextField field() const { return {mem, addr + field_at}; }
 	uint32_t extension(int32_t k) const { return addr + offsetof(FileBrowserLayout, extensions) + extension_size * k; }
 };
 

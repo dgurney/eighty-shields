@@ -7,6 +7,8 @@
 // the searching player's sight and treaties through `players`, its wars
 // through players_at_war.
 
+#include "civ3/guest/frame.h"
+#include "civ3/game/scenario.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
@@ -20,8 +22,6 @@
 
 #include <algorithm>
 
-CIV3_HAND_WRITTEN(tile_first_unit_at);
-CIV3_HAND_WRITTEN(game_has_debug_bit);
 
 namespace {
 
@@ -35,7 +35,6 @@ using civ3::Unit;
 using civ3::biq::UnitType;
 using rc::Cpu;
 
-constexpr uint32_t player_size = sizeof(Player::Layout);
 // The game's debug bit by which every player sees everything.
 constexpr uint32_t sees_all = 8;
 // Hit points are clamped to this.
@@ -48,11 +47,11 @@ int32_t places(const PathFinder& f) {
 	return static_cast<int32_t>(u32(side) * u32(side));
 }
 UnitType type_of(const Cpu& c, const Unit& u) {
-	return civ3::Ptr<UnitType>(c.mem, civ3::globals::scenario_unit_types)[u32(u.type())];
+	return civ3::the_scenario(c).unit_types()[u32(u.type())];
 }
 Player player_of(const Cpu& c, int32_t p) { return civ3::player(c, u32(p)); }
 bool at_war(const Cpu& c, int32_t p, int32_t other) {
-	return Field<uint8_t>(c.mem, civ3::globals::players_at_war + u32(p) * player_size + u32(other)) != 0;
+	return civ3::the_players(c)[u32(p)].is_at_war_with(u32(other));
 }
 bool allied(const Cpu& c, int32_t p, int32_t other) { return (player_of(c, p).treaties()[u32(other)] & 4) != 0; }
 
@@ -67,9 +66,6 @@ Tile tile_there(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
 	const Map map = civ3::the_map(c);
 	const auto index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF);
 	return civ3::direct_at<civ3::map::tile>(c, depth, map, index);
-}
-uint32_t tile_call(Cpu& c, uint32_t depth, const Tile& t, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
-	return civ3::virtual_at(c, depth, t.addr, slot, args);
 }
 bool explored(const Cpu& c, const PathFinder& f, const Tile& t) {
 	return t.explored() & (1u << (u32(player_of(c, f.player()).id()) & 31));
@@ -98,12 +94,12 @@ bool left_out_as_ally(const Cpu& c, const PathFinder& f, int32_t owner) {
 // Walks the places around (x, y) with the map's own wrap (the units'
 // search) or the inlined one (the others'), giving each on the map.
 template <class Each>
-int32_t walk(Cpu& c, uint32_t depth, const PathFinder& f, uint32_t dx, uint32_t dy, Each each) {
+int32_t walk(Cpu& c, uint32_t depth, const PathFinder& f, civ3::Local<int32_t> dx, civ3::Local<int32_t> dy, Each each) {
 	for (int32_t k = 0; k < places(f); ++k) {
-		civ3::direct_at<civ3::map::neighbor_offset>(c, depth, k, civ3::gaddr<int32_t>(dx), civ3::gaddr<int32_t>(dy));
+		civ3::direct_at<civ3::map::neighbor_offset>(c, depth, k, dx.ptr(), dy.ptr());
 		const Map map = civ3::the_map(c);
-		const int32_t x = wrapped(plus(f.x(), static_cast<int32_t>(rc::rd32(c.mem, dx))), map.width(), map.wrap_flags() & Map::wraps_x);
-		const int32_t y = wrapped(plus(f.y(), static_cast<int32_t>(rc::rd32(c.mem, dy))), map.height(), map.wrap_flags() & Map::wraps_y);
+		const int32_t x = wrapped(plus(f.x(), dx.get()), map.width(), map.wrap_flags() & Map::wraps_x);
+		const int32_t y = wrapped(plus(f.y(), dy.get()), map.height(), map.wrap_flags() & Map::wraps_y);
 		if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
 		if (const int32_t found = each(x, y); found != -1) return found;
 	}
@@ -138,14 +134,15 @@ int32_t find(rc::Cpu& c, PathFinder f, uint32_t kinds, int32_t x, int32_t y, int
 // (dx), where the original's frame has them.
 bool in_range(rc::Cpu& c, PathFinder, int32_t from_x, int32_t from_y, int32_t x, int32_t y, int32_t range) {
 	constexpr uint32_t depth = 0x10;
-	const uint32_t dx = c.esp + 0x14, dy = c.esp + 8;
+	civ3::Local<int32_t> dx = civ3::Frame(c).arg<int32_t>(4);
+	civ3::Local<int32_t> dy = civ3::Frame(c).arg<int32_t>(1);
 	const int32_t side = plus(plus(range, range), 1);
 	const auto all = static_cast<int32_t>(u32(side) * u32(side));
 	for (int32_t k = 0; k < all; ++k) {
-		direct_at<map::neighbor_offset>(c, depth, k, gaddr<int32_t>(dx), gaddr<int32_t>(dy));
+		direct_at<map::neighbor_offset>(c, depth, k, dx.ptr(), dy.ptr());
 		const Map map = the_map(c);
-		const int32_t nx = wrapped(plus(static_cast<int32_t>(rc::rd32(c.mem, dx)), from_x), map.width(), map.wrap_flags() & Map::wraps_x);
-		const int32_t ny = wrapped(plus(static_cast<int32_t>(rc::rd32(c.mem, dy)), from_y), map.height(), map.wrap_flags() & Map::wraps_y);
+		const int32_t nx = wrapped(plus(dx.get(), from_x), map.width(), map.wrap_flags() & Map::wraps_x);
+		const int32_t ny = wrapped(plus(dy.get(), from_y), map.height(), map.wrap_flags() & Map::wraps_y);
 		if (nx >= 0 && nx < map.width() && ny >= 0 && ny < map.height() && nx == x && ny == y) return true;
 	}
 	return false;
@@ -159,37 +156,41 @@ bool in_range(rc::Cpu& c, PathFinder, int32_t from_x, int32_t from_y, int32_t x,
 // places.
 int32_t find_unit(rc::Cpu& c, PathFinder f) {
 	constexpr uint32_t depth = 0x3c;
-	const uint32_t next = c.esp - 0x28, first_next = c.esp - 0x1c, dx = c.esp - 0x14, dy = c.esp - 0x10;
-	virtual_at(c, depth, tile_there(c, depth, f.x(), f.y()).addr, Tile::is_water_slot);
+	civ3::Local<int32_t> next = civ3::Frame(c).local<int32_t>(0x28);
+	civ3::Local<int32_t> first_next = civ3::Frame(c).local<int32_t>(0x1c);
+	civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(0x14);
+	civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(0x10);
+	::civ3::Tile(c, tile_there(c, depth, f.x(), f.y()).addr).is_water_at(c, depth);
 	const IdList units = the_unit_list(c);
 	const Unit u = civ3::find_unit(units, f.unit());
 	if (!u) return -1;
 	int32_t best = -1;
 	for (int32_t k = 0; k < places(f); ++k) {
-		direct_at<map::neighbor_offset>(c, depth, k, gaddr<int32_t>(dx), gaddr<int32_t>(dy));
+		direct_at<map::neighbor_offset>(c, depth, k, dx.ptr(), dy.ptr());
 		const Map map = the_map(c);
-		const int32_t x = direct_at<map::wrap_x>(c, depth, map, plus(f.x(), static_cast<int32_t>(rc::rd32(c.mem, dx))));
-		const int32_t y = direct_at<map::wrap_y>(c, depth, map, plus(f.y(), static_cast<int32_t>(rc::rd32(c.mem, dy))));
+		const int32_t x = direct_at<map::wrap_x>(c, depth, map, plus(f.x(), dx.get()));
+		const int32_t y = direct_at<map::wrap_y>(c, depth, map, plus(f.y(), dy.get()));
 		if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
 		if (!explored(c, f, tile_there(c, depth, x, y))) continue;
 		if (f.kinds() & PathFinder::not_allied) {
 			const bool sea = direct_at<units::has_ability>(c, depth, u, UnitType::lethal_sea);
 			const bool land = direct_at<units::has_ability>(c, depth, u, UnitType::lethal_land);
 			bool hit = false;
-			for (auto id = static_cast<int32_t>(call_at(c, depth, civ3_tile_first_unit_at, {u32(x), u32(y), first_next}));
+			for (auto id = civ3::direct_at<civ3::map::first_unit_at>(c, depth, x, y,
+				first_next.ptr());
 			     id != -1;) {
-				const Unit v{c.mem, units.object(id)};
+				const Unit v = find_unit(units, id);
 				if (v && direct_at<units::bombard_may_hit>(c, depth, v, land, sea)) {
 					hit = true;
 					break;
 				}
-				id = direct_at<tile_units::get>(c, depth, the_tile_units(c), static_cast<int32_t>(rc::rd32(c.mem, first_next)),
-				                                gaddr<int32_t>(first_next));
+				id = direct_at<tile_units::get>(c, depth, the_tile_units(c), first_next.get(),
+				                                first_next.ptr());
 			}
 			if (!hit) continue;
 		}
 		if (!direct_at<map::in_bounds>(c, depth, map, x, y)) continue;
-		const units::Stack s{c, next};
+		const units::Stack s{c, next.ptr()};
 		for (int32_t id = s.first(tile_there(c, depth, x, y), depth); id != -1; id = s.after()) {
 			const Unit v = civ3::find_unit(units, id);
 			if (!v || v.addr == u.addr) continue;
@@ -208,7 +209,8 @@ int32_t find_unit(rc::Cpu& c, PathFinder f) {
 			if (!counts(c, f, owner) || left_out_as_ally(c, f, owner)) continue;
 			if ((f.kinds() & PathFinder::with_ability) && !direct_at<units::has_ability>(c, depth, v, f.ability())) continue;
 			const int32_t p = f.player();
-			if (!static_cast<uint8_t>(method_at(c, depth, civ3_game_has_debug_bit, globals::game, {sees_all})) &&
+			if (!civ3::direct_at<civ3::game::has_debug_bit>(c, depth,
+				civ3::the_game(c), sees_all) &&
 			    !direct_at<players::sees_tile>(c, depth, player_of(c, p), v.x(), v.y()) &&
 			    !direct_at<units::owner_on_military_map_of>(c, depth, v, p))
 				continue;
@@ -226,7 +228,8 @@ int32_t find_unit(rc::Cpu& c, PathFinder f) {
 // The offsets are locals 8 and 4 below the entry esp.
 int32_t find_city(rc::Cpu& c, PathFinder f) {
 	constexpr uint32_t depth = 0x1c;
-	const uint32_t dx = c.esp - 8, dy = c.esp - 4;
+	civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(8);
+	civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(4);
 	return walk(c, depth, f, dx, dy, [&](int32_t x, int32_t y) {
 		if (!explored(c, f, tile_there(c, depth, x, y))) return -1;
 		const int32_t owner = direct_at<map::city_owner_at>(c, depth, x, y);
@@ -242,13 +245,14 @@ int32_t find_city(rc::Cpu& c, PathFinder f) {
 // The offsets are locals 8 and 4 below the entry esp.
 int32_t find_tile(rc::Cpu& c, PathFinder f, uint32_t overlays, bool known_only) {
 	constexpr uint32_t depth = 0x1c;
-	const uint32_t dx = c.esp - 8, dy = c.esp - 4;
+	civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(8);
+	civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(4);
 	return walk(c, depth, f, dx, dy, [&](int32_t x, int32_t y) {
 		if (!explored(c, f, tile_there(c, depth, x, y))) return -1;
-		bool has = tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_overlays_slot, {0}) & overlays;
-		if (!known_only && !has) has = tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_features_slot) & overlays;
+		bool has = tile_there(c, depth, x, y).get_overlays_at(c, depth, 0) & overlays;
+		if (!known_only && !has) has = tile_there(c, depth, x, y).get_features_at(c, depth) & overlays;
 		if (!has) return -1;
-		const int32_t territory = static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_territory_slot));
+		const int32_t territory = static_cast<uint8_t>(tile_there(c, depth, x, y).get_territory_at(c, depth));
 		if (left_out_as_ally(c, f, territory)) return -1;
 		if ((f.kinds() & PathFinder::no_city) && direct_at<tile::has_city>(c, depth, tile_there(c, depth, x, y))) return -1;
 		return territory;

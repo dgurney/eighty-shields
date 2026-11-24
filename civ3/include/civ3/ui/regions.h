@@ -2,10 +2,14 @@
 #pragma once
 
 #include "civ3/guest/native.h"
+#include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
 #include "civ3/engine/timer.h"
 
 namespace civ3 {
+
+struct DrawingFont;
+CIV3_GLOBAL(region_tip_font, region_tip_font, gaddr<DrawingFont>);
 
 struct UiRectLayout {
 	int32_t left, top, right, bottom;
@@ -22,7 +26,7 @@ struct UiRect : View<UiRect, UiRectLayout> {
 };
 
 struct RegionEntryLayout {
-	uint32_t vtable;                   // 0x00
+	vptr vtable;                       // 0x00
 	embed<UiRect> rect;                // 0x04, right and bottom excluded
 	int32_t detail;                    // 0x14
 	int32_t id;                        // 0x18
@@ -35,12 +39,13 @@ static_assert(offsetof(RegionEntryLayout, tooltip) == 0x1c);
 static_assert(sizeof(RegionEntryLayout) == 0x20);
 
 struct RegionEntry : View<RegionEntry, RegionEntryLayout> {
+	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
 	using View::View;
 	CIV3_FIELDS(vtable, rect, detail, id, tooltip)
 };
 
 struct RegionMapLayout {
-	uint32_t vtable;                   // 0x00
+	vptr vtable;                       // 0x00
 	int32_t hover_id, hover_detail;    // 0x04
 	uint32_t owner;                    // 0x0c, the window whose tooltips it shows, set by hover
 	uint32_t font;                     // 0x10, the tooltips', or 0 for the default
@@ -93,6 +98,7 @@ int32_t region_map_add(rc::Cpu& c, RegionMap map, int32_t id, int32_t detail,
 void region_map_show_tip(rc::Cpu& c, RegionMap map, int32_t index);
 void region_map_hover(rc::Cpu& c, RegionMap map, int32_t id, int32_t detail, uint32_t owner);
 void region_map_hide_tip(rc::Cpu& c, RegionMap map);
+void region_map_timer(rc::Cpu& c, int32_t index, RegionMap map);
 uint32_t table_delete(rc::Cpu& c, RegionMap map, uint8_t flags);
 } // namespace ui
 } // namespace civ3
@@ -116,4 +122,5 @@ CIV3_NATIVE(thiscall, civ3::ui::region_map_add, region_map_add);
 CIV3_NATIVE(thiscall, civ3::ui::region_map_show_tip, region_map_show_tip);
 CIV3_NATIVE(thiscall, civ3::ui::region_map_hover, region_map_hover);
 CIV3_NATIVE(thiscall, civ3::ui::region_map_hide_tip, region_map_hide_tip);
+CIV3_NATIVE(cdecl, civ3::ui::region_map_timer, region_map_timer);
 CIV3_NATIVE(thiscall, civ3::ui::table_delete, table_delete);

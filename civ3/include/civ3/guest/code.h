@@ -58,6 +58,13 @@ template <class R, class... P, Convention C> struct Code<R(P...), C> {
 		if constexpr (!std::is_void_v<R>) return detail::from_guest<R>(c, r);
 	}
 
+	// An indirect CALL through eax leaves the entry in eax for a callback
+	// that preserves its caller's result.
+	R with_entry_result(rc::Cpu& c, P... args) const {
+		c.eax = addr;
+		return (*this)(c, args...);
+	}
+
 private:
 	template <class... A> uint32_t through(rc::Cpu& c, uint32_t depth, const A&... args) const {
 		if constexpr (C == Convention::thiscall) return with_this(c, depth, args...);
@@ -85,6 +92,13 @@ template <auto Fn> using code_t = typename detail::code_type<decltype(Fn)>::temp
 template <auto Fn> code_t<Fn> code_of() {
 	static_assert(convention_of<Fn> != Convention::none, "declare the function with CIV3_NATIVE");
 	return code_t<Fn>(detail::entry_of<Fn>());
+}
+
+// A nonvirtual selection from a specified class table, for original calls
+// that load a slot directly from that table instead of the receiver's vptr.
+template <class Signature>
+Code<Signature, Convention::thiscall> class_method(const rc::Cpu& c, Vtable table, uint32_t slot) {
+	return Code<Signature, Convention::thiscall>(rc::rd32(c.mem, table.addr + slot));
 }
 
 // A Code field: a function pointer in guest memory, which converts to its

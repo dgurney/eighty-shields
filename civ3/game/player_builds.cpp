@@ -17,10 +17,10 @@
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(city_get_order);
-CIV3_HAND_WRITTEN(game_wonder_built);
 
 namespace {
 
@@ -65,27 +65,27 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t times(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) * u32(b)); }
 uint32_t bit(int32_t id) { return 1u << (u32(id) & 31); }
 
-Building building(const Cpu& c, int32_t b) { return civ3::Ptr<Building>(c.mem, civ3::globals::scenario_buildings)[u32(b)]; }
-UnitType unit_type(const Cpu& c, int32_t t) { return civ3::Ptr<UnitType>(c.mem, civ3::globals::scenario_unit_types)[u32(t)]; }
-int32_t building_count(const Cpu& c) { return Field<int32_t>(c.mem, civ3::globals::scenario_building_count); }
+Building building(const Cpu& c, int32_t b) { return civ3::the_scenario(c).buildings()[u32(b)]; }
+UnitType unit_type(const Cpu& c, int32_t t) { return civ3::the_scenario(c).unit_types()[u32(t)]; }
+int32_t building_count(const Cpu& c) { return civ3::the_scenario(c).building_count(); }
 civ3::biq::Rules rules(const Cpu& c) { return civ3::the_scenario(c).rules(); }
 civ3::biq::Civilization civilization(const Cpu& c, const Player& p) {
-	return civ3::Ptr<civ3::biq::Civilization>(c.mem, civ3::globals::scenario_civilizations)[u32(p.race())];
+	return civ3::the_scenario(c).civilizations()[u32(p.race())];
 }
 int32_t optimal_cities(const Cpu& c) {
 	const int32_t size = civ3::the_map(c).world().world_size();
-	return civ3::Ptr<civ3::biq::WorldSize>(c.mem, civ3::globals::scenario_world_sizes)[u32(size)].optimal_cities();
+	return civ3::the_scenario(c).world_sizes()[u32(size)].optimal_cities();
 }
 
 // Whether it knows a tech of a record's: none, yes; the tech count, never.
 bool knows(const Cpu& c, const Player& p, int32_t tech) {
 	if (tech == -1) return true;
-	if (tech == Field<int32_t>(c.mem, civ3::globals::scenario_tech_count)) return false;
+	if (tech == civ3::the_scenario(c).tech_count()) return false;
 	return (static_cast<uint32_t>(civ3::the_game(c).per_tech_1()[u32(tech)].get()) & bit(p.id())) != 0;
 }
 
 bool wonder_built(Cpu& c, int32_t b) {
-	return static_cast<uint8_t>(civ3::call_method(c, civ3_game_wonder_built, civ3::globals::game, {u32(b)})) != 0;
+	return civ3::direct<civ3::game::wonder_built>(c, civ3::the_game(c), b) != 0;
 }
 
 template <class F> void each_city(const Cpu& c, const Player& p, F f) {
@@ -106,9 +106,9 @@ bool queued(const City& city, int32_t b) {
 bool auto_has(Cpu& c, const Player& p, int32_t key) {
 	const PlayerHash h = p.hash();
 	if (!h.buckets()) return false;
-	const uint32_t start = h.call_virtual(c, PlayerHash::key_index, {u32(key)});
+	const uint32_t start = h.bucket_for(c, key);
 	const auto key_at = [&](uint32_t i) {
-		return static_cast<int32_t>(rc::rd32(c.mem, h.buckets() + i * PlayerHash::bucket_size));
+		return civ3::Bytes(c, h.buckets()).at<civ3::PlayerHashBucket>(i * PlayerHash::bucket_size).key().get();
 	};
 	for (uint32_t i = start;;) {
 		if (key_at(i) == key) return true;
@@ -122,7 +122,7 @@ int32_t factor(const Cpu& c, const Player& p, bool full) {
 	const civ3::Game game = civ3::the_game(c);
 	int32_t f = (game.human_players() & bit(p.id())) || full
 	                ? person_factor
-	                : int32_t{civ3::Ptr<civ3::biq::Difficulty>(c.mem, civ3::globals::scenario_difficulties)[u32(game.difficulty())].cost_factor()};
+	                : int32_t{civ3::the_scenario(c).difficulties()[u32(game.difficulty())].cost_factor()};
 	if (game.flags() & accelerated) f /= 2;
 	return f < 1 ? 1 : f;
 }
@@ -149,7 +149,7 @@ int32_t improvement_cost(rc::Cpu& c, Player p, int32_t b, bool full) {
 	int32_t cost = times(factor(c, p, full), building(c, b).cost());
 	if (!(building(c, b).characteristics() & (Building::wonder | Building::small_wonder))) {
 		for (const Halving h : halvings) {
-			if (static_cast<uint8_t>(call_virtual(c, civilization(c, p).addr, biq::Civilization::has_trait_slot, {h.trait})) &&
+			if (static_cast<uint8_t>(civilization(c, p).has_trait(c, static_cast<int32_t>(h.trait))) &&
 			    (building(c, b).characteristics() & h.characteristic) == h.characteristic) {
 				cost /= 2;
 				break;
@@ -200,11 +200,12 @@ bool can_build_improvement(rc::Cpu& c, Player p, int32_t b, bool strict) {
 		                           (!(r.flags() & not_built) && r.spaceship_part() != -1);
 		if (one_of_a_kind && !(r.flags() & not_built)) {
 			constexpr uint32_t depth = 0x28;
-			const uint32_t type_at = c.esp - 4, id_at = c.esp - 8;
+			const Local<int32_t> type = Frame(c).local<int32_t>(4);
+			const Local<int32_t> id = Frame(c).local<int32_t>(8);
 			bool building_it = false;
 			each_city(c, p, [&](const City& city) {
-				method_at(c, depth, civ3_city_get_order, city.addr, {type_at, id_at});
-				building_it = (rc::rd32(c.mem, type_at) == order_improvement && static_cast<int32_t>(rc::rd32(c.mem, id_at)) == b) ||
+				civ3::direct_at<civ3::cities::get_order>(c, depth, city, type.ptr(), id.ptr());
+				building_it = (type == order_improvement && id == b) ||
 				              queued(city, b);
 				return !building_it;
 			});

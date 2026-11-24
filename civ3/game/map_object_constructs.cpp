@@ -4,53 +4,74 @@
 // the block from 0x20: three dwords, an airbase's four, the last a byte
 // that it clears, and a victory location's last -1.
 
+#include "civ3/engine/native/dataio.h"
+#include "civ3/game/native/map_object_constructs.h"
+#include "civ3/game/source_literals.h"
+#include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/tile.h"
-#include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(dataio_construct);
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_aibs, "aibs");
+CIV3_STRING(str_clny, "Clny");
+CIV3_STRING(str_outp, "outp");
+CIV3_STRING(str_radt, "radt");
+
+} // namespace source_literals
+} // namespace
 
 namespace {
 
 using civ3::DataIO;
 using civ3::MapBuilding;
 
-uint32_t construct(rc::Cpu& c, uint32_t depth, uint32_t vtable, uint32_t item_vtable, uint32_t fourcc,
-                   const civ3::SavedRange<MapBuilding>& block) {
-	const MapBuilding b(c, c.ecx);
-	const DataIO io(c, b.addr);
-	civ3::method_at(c, depth, civ3_dataio_construct, b.addr);
-	b.item_vtable() = civ3::globals::list_item_vtable;
-	io.vtable() = vtable;
-	b.item_vtable() = item_vtable;
-	io.fourcc() = civ3::record_code(c.mem + fourcc, true);
-	io.set_block(c, b, block);
-	return b.addr;
+MapBuilding construct(rc::Cpu& c, MapBuilding building, uint32_t depth, civ3::Vtable vtable,
+                      civ3::Vtable item_vtable, const char* fourcc,
+                      const civ3::SavedRange<MapBuilding>& block) {
+	const DataIO io = building.io();
+	civ3::direct_at<civ3::engine::dataio_construct>(c, depth, io);
+	building.item_vtable() = CIV3_VTABLE(list_item_vtable).addr;
+	io.vtable() = vtable.addr;
+	building.item_vtable() = item_vtable.addr;
+	io.fourcc() = civ3::record_code(reinterpret_cast<const uint8_t*>(fourcc), true);
+	io.set_block(c, building, block);
+	return building;
 }
 
 } // namespace
 
-CIV3_THISCALL(colony_construct, 0) {
-	return construct(c, 0x14, civ3::globals::colony_vtable, civ3::globals::colony_item_vtable, civ3::globals::str_clny,
-	                 civ3::map_building_block);
+civ3::MapBuilding civ3::game::colony_construct(rc::Cpu& c, MapBuilding building) {
+	return construct(c, building, 0x14, CIV3_VTABLE(colony_vtable), CIV3_VTABLE(colony_item_vtable),
+	                 ::source_literals::str_clny.get(), civ3::map_building_block);
 }
-CIV3_THISCALL(airfield_construct, 0) {
-	MapBuilding(c, c.ecx).airlifted() = 0;
-	return construct(c, 0x18, civ3::globals::airfield_vtable, civ3::globals::airfield_item_vtable, civ3::globals::str_aibs,
-	                 civ3::airbase_block);
+CIV3_ADAPTER(colony_construct, civ3::game::colony_construct);
+
+civ3::MapBuilding civ3::game::airfield_construct(rc::Cpu& c, MapBuilding building) {
+	building.airlifted() = 0;
+	return construct(c, building, 0x18, CIV3_VTABLE(airfield_vtable), CIV3_VTABLE(airfield_item_vtable),
+	                 ::source_literals::str_aibs.get(), civ3::airbase_block);
 }
-CIV3_THISCALL(outpost_construct, 0) {
-	return construct(c, 0x14, civ3::globals::outpost_vtable, civ3::globals::outpost_item_vtable, civ3::globals::str_outp,
-	                 civ3::map_building_block);
+CIV3_ADAPTER(airfield_construct, civ3::game::airfield_construct);
+
+civ3::MapBuilding civ3::game::outpost_construct(rc::Cpu& c, MapBuilding building) {
+	return construct(c, building, 0x14, CIV3_VTABLE(outpost_vtable), CIV3_VTABLE(outpost_item_vtable),
+	                 ::source_literals::str_outp.get(), civ3::map_building_block);
 }
-CIV3_THISCALL(radar_tower_construct, 0) {
-	return construct(c, 0x14, civ3::globals::radar_tower_vtable, civ3::globals::radar_tower_item_vtable, civ3::globals::str_radt,
-	                 civ3::map_building_block);
+CIV3_ADAPTER(outpost_construct, civ3::game::outpost_construct);
+
+civ3::MapBuilding civ3::game::radar_tower_construct(rc::Cpu& c, MapBuilding building) {
+	return construct(c, building, 0x14, CIV3_VTABLE(radar_tower_vtable), CIV3_VTABLE(radar_tower_item_vtable),
+	                 ::source_literals::str_radt.get(), civ3::map_building_block);
 }
-CIV3_THISCALL(victory_location_construct, 0) {
-	rc::wr32(c.mem, c.ecx + 0x2c, 0xffffffff);
-	return construct(c, 0x18, civ3::globals::victory_location_vtable, civ3::globals::victory_location_item_vtable,
-	                 civ3::globals::str_vloc, civ3::map_building_block);
+CIV3_ADAPTER(radar_tower_construct, civ3::game::radar_tower_construct);
+
+civ3::MapBuilding civ3::game::victory_location_construct(rc::Cpu& c, MapBuilding building) {
+	building.owner_word() = -1;
+	return construct(c, building, 0x18, CIV3_VTABLE(victory_location_vtable), CIV3_VTABLE(victory_location_item_vtable),
+	                 ::civ3::source_literals::str_vloc.get(), civ3::map_building_block);
 }
+CIV3_ADAPTER(victory_location_construct, civ3::game::victory_location_construct);

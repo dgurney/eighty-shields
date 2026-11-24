@@ -4,6 +4,7 @@
 // players.
 #pragma once
 
+#include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
 
 #include <cstdint>
@@ -59,6 +60,8 @@ struct Queues : View<Queues, QueuesLayout> {
 	            move_unit, move_x, move_y, move_step, move_follow, move_fast, move_done, move_time, moves_changed, other)
 	static constexpr uint32_t at = 0x2268;
 };
+
+CIV3_GLOBAL(animation_queues, mp_animation_queues, Queues);
 
 // Queues an animation of a kind of the unit of an id, for a player, at a
 // time: before the first entry not yet started that is later, else after the

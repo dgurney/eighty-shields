@@ -1,5 +1,25 @@
 // The network game's senders (civ3/include/civ3/net/senders.h).
 
+#include "civ3/game/unit_state.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/game/native/city_governor_settings.h"
+#include "civ3/engine/native/snippets.h"
+#include "civ3/game/clamp.h"
+#include "civ3/net/layer_globals.h"
+#include "civ3/guest/frame.h"
+#include "civ3/net/multiplayer.h"
+#include "civ3/net/source_literals.h"
+#include "civ3/source_literals.h"
+#include "civ3/guest/override.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_faction_upkeep, "Faction Upkeep -- m_iTurnSlice == %d, GetTurnSlicesBetweenFactionUpkeep() == %d, Turn for upkeep == %d\n");
+
+} // namespace source_literals
+} // namespace
+
 #include "civ3/net/senders.h"
 #include "civ3/net/layer.h"
 
@@ -28,12 +48,6 @@
 #include "civ3/net/poll.h"
 #include "platform/timer.h"
 
-CIV3_HAND_WRITTEN(is_multiplayer_host);
-CIV3_HAND_WRITTEN(clamp_int);
-CIV3_HAND_WRITTEN(text_param_string);
-CIV3_HAND_WRITTEN(city_get_governor);
-CIV3_HAND_WRITTEN(city_get_build_never);
-CIV3_HAND_WRITTEN(city_get_build_often);
 
 namespace civ3::net {
 
@@ -44,18 +58,26 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 // strcpy's copy, to the NUL and no further: the text's bytes past it stay
 // what the frame held.
 void copy_text(rc::Cpu& c, uint32_t to, uint32_t from) {
-	for (uint8_t b = 1; b;) rc::wr8(c.mem, to++, b = rc::rd8(c.mem, from++));
+	const Bytes source(c, from), destination(c, to);
+	for (uint32_t k = 0;; ++k) {
+		const uint8_t byte = source.at<uint8_t>(k);
+		destination.at<uint8_t>(k) = byte;
+		if (!byte) break;
+	}
 }
 
 // `text` and its terminator written at `to`.
 void put_text(rc::Cpu& c, uint32_t to, const std::string& text) {
-	for (const char ch : text) rc::wr8(c.mem, to++, static_cast<uint8_t>(ch));
-	rc::wr8(c.mem, to, 0);
+	const Bytes dest(c, to);
+	if (!text.empty()) dest.copy(text.data(), text.size());
+	dest.at<uint8_t>(static_cast<uint32_t>(text.size())) = 0;
 }
 
 // `n` dwords copied from `from` to `to`.
 void copy_dwords(rc::Cpu& c, uint32_t to, gaddr<const int32_t> from, uint32_t n) {
-	for (uint32_t k = 0; k < n; ++k) rc::wr32(c.mem, to + 4 * k, rc::rd32(c.mem, from.addr + 4 * k));
+	const Bytes source(c, from), destination(c, to);
+	for (uint32_t k = 0; k < n; ++k)
+		destination.at<uint32_t>(4 * k) = source.at<uint32_t>(4 * k).get();
 }
 
 Unit unit_of(const rc::Cpu& c, int32_t id) { return find_unit(the_unit_list(c), id); }
@@ -85,7 +107,7 @@ template <class M> void tile_units(rc::Cpu& c, MpObject self, int32_t unit) {
 
 void request_end(rc::Cpu& c, MpObject self) {
 	constexpr uint32_t size = head_size;
-	const MessageHead message(c, c.esp - size);
+	const MessageHead message = Frame(c).local<MessageHead>(size);
 	direct_at<message_make>(c, size, message, MessageKind::request_end, size, 0u, int32_t{to_all});
 	send_to_all(c, size, self, message);
 }
@@ -93,7 +115,7 @@ void request_end(rc::Cpu& c, MpObject self) {
 void send_hurry(rc::Cpu& c, MpObject self, int32_t city, int32_t reason) {
 	const HurryMessage message = make_in_frame<HurryMessage>(c);
 	message.city() = city;
-	message.player() = Field<int32_t>(c.mem, globals::screen_player).get();
+	message.player() = civ3::the_main_screen(c).screen_player().get();
 	message.reason() = reason;
 	send_to_all(c, sizeof(HurryMessageLayout), self, message.head());
 }
@@ -107,7 +129,7 @@ void send_unit_name(rc::Cpu& c, MpObject self, int32_t unit, gaddr<const char> n
 
 void send_clear_deal(rc::Cpu& c, MpObject, int32_t player) {
 	constexpr uint32_t size = head_size;
-	const MessageHead message(c, c.esp - size);
+	const MessageHead message = Frame(c).local<MessageHead>(size);
 	direct_at<message_make>(c, size, message, MessageKind::clear_deal, size, 0u, int32_t{to_all});
 	direct_at<civ3::net::message_send>(c, size, static_cast<int32_t>(u32(mp_player::machine_of(c, player))), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 	direct_at<message_make>(c, size, message, MessageKind::clear_deal, size, 0u, int32_t{to_all});
@@ -582,7 +604,7 @@ CaptureMessage make_capture(rc::Cpu& c, CaptureMessage m, int32_t player, int32_
 
 bool speaks_for(rc::Cpu& c, int32_t player) {
 	if (player == screen_player(c)) return true;
-	if (!static_cast<uint8_t>(call(c, civ3_is_multiplayer_host))) return false;
+	if (!civ3::direct<civ3::net::is_multiplayer_host>(c)) return false;
 	const uint32_t id = static_cast<uint32_t>(civ3::player(c, u32(player)).id().get());
 	return !(the_game(c).human_players() & 1u << (id & 0x1f));
 }
@@ -607,7 +629,7 @@ void despawn(rc::Cpu& c, MpObject self, int32_t unit, int32_t killer, uint8_t co
 void unlock_technology(rc::Cpu& c, MpObject self, int32_t player, int32_t tech, uint8_t researched, uint8_t silent,
                        uint8_t era_check) {
 	if (!speaks_for(c, player)) return;
-	Field<uint8_t>(c.mem, globals::mp_tech_flags + u32(tech)) = 1;
+	net_globals::tech_flags(c)[u32(tech)] = 1;
 	const UnlockTechnologyMessage message = make_in_frame<UnlockTechnologyMessage>(c);
 	message.player() = player;
 	message.tech() = tech;
@@ -662,9 +684,9 @@ template <class M> void set_governor(rc::Cpu& c, uint32_t depth, M message) {
 	                         ? find_city(the_city_list(c), civ3::player(c, u32(screen_player(c))).capital())
 	                         : City(c, 0u);
 	if (capital) {
-		message.governor() = method_at(c, depth, civ3_city_get_governor, capital.addr);
-		message.build_never() = method_at(c, depth, civ3_city_get_build_never, capital.addr);
-		message.build_often() = method_at(c, depth, civ3_city_get_build_often, capital.addr);
+		message.governor() = direct_at<game::city_get_governor>(c, depth, capital);
+		message.build_never() = direct_at<game::city_get_build_never>(c, depth, capital);
+		message.build_often() = direct_at<game::city_get_build_often>(c, depth, capital);
 	} else {
 		const NewGame setup = the_new_game(c);
 		message.governor() = setup.governor().get();
@@ -678,7 +700,7 @@ template <class M> void set_governor(rc::Cpu& c, uint32_t depth, M message) {
 int32_t territory_under(rc::Cpu& c, uint32_t depth, Unit unit) {
 	const Map map = the_map(c);
 	const int32_t index = static_cast<int32_t>((u32((map.width() >> 1) * unit.y()) + ((u32(unit.x()) & 0xffff) >> 1)) & 0xffff);
-	return static_cast<uint8_t>(virtual_at(c, depth, direct_at<map::tile>(c, depth, map, index).addr, Tile::get_territory_slot));
+	return static_cast<uint8_t>(::civ3::Tile(c, direct_at<map::tile>(c, depth, map, index).addr).get_territory_at(c, depth));
 }
 
 } // namespace
@@ -698,7 +720,7 @@ void send_build_city(rc::Cpu& c, MpObject self, Unit unit) {
 		return;
 	if (unit.status() & Unit::founding_sent) return;
 	if (!direct_at<ask_city_name>(c, depth, the_main_screen(c))) return;
-	copy_text(c, message.name().addr, globals::entered_text);
+	copy_text(c, message.name().addr, civ3::entered_text(c).addr);
 	message.unit() = unit.id().get();
 	message.x() = unit.x().get();
 	message.y() = unit.y().get();
@@ -730,15 +752,15 @@ void un_election(rc::Cpu& c, MpObject self) {
 	const Map map = the_map(c);
 	for (uint32_t i = 0; i < map.tile_count(); ++i) {
 		const Tile t = direct_at<map::tile>(c, depth, map, static_cast<int32_t>(i));
-		if (static_cast<uint8_t>(t.call_virtual(c, Tile::is_water_slot)) &&
-		    static_cast<int32_t>(t.call_virtual(c, Tile::terrain_type_slot)) != lake)
+		if (static_cast<uint8_t>(t.is_water(c)) &&
+		    static_cast<int32_t>(t.terrain_type(c)) != lake)
 			continue;
-		++land[t.call_virtual(c, Tile::get_territory_slot) & 0xff];
+		++land[t.get_territory(c)];
 		++total_land;
 	}
 	const IdList cities = the_city_list(c);
 	for (int32_t id = 0; id <= cities.last(); ++id) {
-		const City city{c.mem, cities.object(id)};
+		const City city{c, cities.object(id)};
 		if (!city) continue;
 		const int32_t citizens = city.population().size();
 		people[city.owner()] = static_cast<int32_t>(u32(people[city.owner()]) + u32(citizens));
@@ -753,7 +775,7 @@ void un_election(rc::Cpu& c, MpObject self) {
 	for (int32_t p = 1; p < static_cast<int32_t>(Player::count); ++p) {
 		if (!in_game(p)) continue;
 		if (direct_at<players::count_wonders_with_flag>(c, depth, civ3::player(c, u32(p)), united_nations_flag,
-		                                                 City{c.mem, 0}) ||
+		                                                 City(c, 0)) ||
 		    land[p] > quarter(total_land) || people[p] > quarter(total_people)) {
 			++count;
 			candidates[p] = 1;
@@ -761,7 +783,7 @@ void un_election(rc::Cpu& c, MpObject self) {
 	}
 	// The popup the original makes and destroys around the message, which
 	// it never shows.
-	const GamePopup popup(c, c.esp - popup_at);
+	const GamePopup popup = Frame(c).local<GamePopup>(popup_at);
 	ui::construct_game_popup(c, depth, popup);
 	if (count == 1) {
 		// The most populous other player in the game, where there is one.
@@ -773,7 +795,7 @@ void un_election(rc::Cpu& c, MpObject self) {
 		}
 		if (other != -1) candidates[other] = 1;
 	}
-	const UnElectionMessage message(c, c.esp - message_at);
+	const UnElectionMessage message = Frame(c).local<UnElectionMessage>(message_at);
 	direct_at<message_make>(c, depth, message.head(), UnElectionMessage::kind, sizeof(UnElectionMessageLayout), 0u,
 	                        int32_t{to_all});
 	for (uint32_t p = 0; p < Player::count; ++p) message.candidates()[p] = candidates[p];
@@ -787,27 +809,27 @@ void save_game(rc::Cpu& c, MpObject self) {
 	// keep.
 	constexpr uint32_t frame = 0x390, message_at = 0x380, path_at = 0x240;
 	constexpr uint32_t path_room = 0xfe, head_time = 0x4c80;
-	if (!static_cast<uint8_t>(call(c, civ3_is_multiplayer_host))) return;
-	const uint32_t path = c.esp - path_at;
+	if (!civ3::direct<civ3::net::is_multiplayer_host>(c)) return;
+	const uint32_t path = Frame(c).local<uint8_t>(path_at).addr;
 	if (direct_at<save::save_file_dialog>(c, frame, gaddr<char>(path), path_room) != 0) return;
 	// strrchr's '\\': the name moved to the path's start.
 	uint32_t name = path;
-	for (uint32_t at = path; rc::rd8(c.mem, at); ++at)
-		if (rc::rd8(c.mem, at) == '\\') name = at + 1;
+	for (uint32_t at = path; Bytes(c, at).at<uint8_t>(0); ++at)
+		if (Bytes(c, at).at<uint8_t>(0) == '\\') name = at + 1;
 	copy_text(c, path, name);
 	const platform::file::Found found = platform_at<platform::file::find_first>(c, frame, path);
 	if (found.error == platform::file::Error::none) {
 		put_text(c, path, found.entry.name);
 		platform_at<platform::file::find_close>(c, frame, found.search);
 	}
-	const uint32_t guid = c.esp - frame;
+	const uint32_t guid = Frame(c).local<uint8_t>(frame).addr;
 	platform_at<platform::process::make_guid>(c, frame, guid);
-	const SaveGameMessage message(c, c.esp - message_at);
+	const SaveGameMessage message = Frame(c).local<SaveGameMessage>(message_at);
 	direct_at<message_make>(c, frame, message.head(), SaveGameMessage::kind, sizeof(SaveGameMessageLayout), 0u,
 	                        int32_t{to_all});
 	copy_text(c, message.name().addr, path);
 	for (uint32_t k = 0; k < sizeof(SaveGameMessageLayout::guid); ++k)
-		rc::wr8(c.mem, message.guid().addr + k, rc::rd8(c.mem, guid + k));
+		message.guid()[k] = Bytes(c, guid).at<uint8_t>(k).get();
 	message.head().time() = head_time;
 	send_to_all(c, frame, self, message.head());
 }
@@ -851,7 +873,7 @@ bool war_confirmed(rc::Cpu& c, Unit unit, int32_t direction, uint32_t depth) {
 	// (can_move_to_adjacent_tile's 9).
 	constexpr int32_t peace_territory = 9;
 	if (direct_at<units::can_move_to_adjacent_tile>(c, depth, unit, direction, false) != peace_territory) return true;
-	const TileHolders holders(c, c.esp - depth);
+	const TileHolders holders = Frame(c).local<TileHolders>(depth);
 	direct_at<units::holders_toward>(c, depth, unit, direction, gaddr<TileHolders>(holders.addr));
 	return direct_at<units::confirm_war>(c, depth, unit, holders.holder(), true);
 }
@@ -862,17 +884,17 @@ void send_battle(rc::Cpu& c, MpObject self, Unit unit, int32_t direction) {
 	if (!may_act(c, self) || !unit || unit.moving()) return;
 	const int32_t used = unit.moves_used();
 	const int32_t max = direct_at<units::max_move_points>(c, depth, unit);
-	if (!call_at(c, depth, civ3_clamp_int, {u32(max) - u32(used), 0, 9999})) return;
+	if (!static_cast<uint32_t>(civ3::direct_at<civ3::clamp_int>(c, depth, static_cast<int32_t>(u32(max) - u32(used)), 0, 9999))) return;
 	if (!war_confirmed(c, unit, direction, depth)) return;
 	// Why the step fails, which the main screen shows on the unit's tile
 	// (can_move_to_adjacent_tile's 3 to 8, the switch at 0x00471221).
 	uint32_t why = 0;
 	switch (direct_at<units::can_move_to_adjacent_tile>(c, depth, unit, direction, false)) {
-	case 3: why = globals::str_combatconquer; break;
-	case 4: why = globals::str_landconquer; break;
-	case 5: case 6: why = globals::str_notamphib; break;
-	case 7: why = globals::str_noncombatant; break;
-	case 8: why = globals::str_blitzlimit; break;
+	case 3: why = ::civ3::source_literals::str_combatconquer.ptr().addr; break;
+	case 4: why = ::civ3::source_literals::str_landconquer.ptr().addr; break;
+	case 5: case 6: why = ::civ3::source_literals::str_notamphib.ptr().addr; break;
+	case 7: why = ::civ3::source_literals::str_noncombatant.ptr().addr; break;
+	case 8: why = ::civ3::source_literals::str_blitzlimit.ptr().addr; break;
 	default: break;
 	}
 	if (why)
@@ -935,7 +957,7 @@ template <class M> void send_unit_message(rc::Cpu& c, MpObject self, Unit unit, 
 	if (owner != screen_player(c)) {
 		const uint32_t id = static_cast<uint32_t>(civ3::player(c, u32(owner)).id().get());
 		if (the_game(c).human_players() & 1u << (id & 0x1f)) return;
-		if (!static_cast<uint8_t>(call(c, civ3_is_multiplayer_host))) return;
+		if (!civ3::direct<civ3::net::is_multiplayer_host>(c)) return;
 	}
 	if (self.started() || sent_before_start(message.head().kind()))
 		direct<civ3::net::message_send>(c, static_cast<int32_t>(u32(to_all)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
@@ -952,7 +974,7 @@ void send_unit(rc::Cpu& c, MpObject self, Unit unit, int32_t mark) {
 }
 
 void send_city(rc::Cpu& c, MpObject self, int32_t city, int32_t) {
-	if (!static_cast<uint8_t>(call(c, civ3_is_multiplayer_host)) || game_type(c) != game_type_2) return;
+	if (!civ3::direct<civ3::net::is_multiplayer_host>(c) || game_type(c) != game_type_2) return;
 	const CityMessage message = heap_message<CityMessage>(c);
 	if (message) message.city() = city;
 	message.head().due_step() = u32(self.step()) + u32(due_after(c, self));
@@ -961,7 +983,7 @@ void send_city(rc::Cpu& c, MpObject self, int32_t city, int32_t) {
 }
 
 void send_step(rc::Cpu& c, MpObject self, int32_t time) {
-	if (!static_cast<uint8_t>(call(c, civ3_is_multiplayer_host)) || game_type(c) != game_type_2) return;
+	if (!civ3::direct<civ3::net::is_multiplayer_host>(c) || game_type(c) != game_type_2) return;
 	const MessageHead message = heap_message<StepMessage>(c).head();
 	message.due_step() = u32(self.step()) + u32(due_after(c, self));
 	message.time() = u32(time) + 999999;
@@ -976,9 +998,9 @@ void send_step(rc::Cpu& c, MpObject self, int32_t time) {
 	}
 	if (!held_one) direct<civ3::net::message_send>(c, static_cast<int32_t>(u32(to_all)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
 	// The debugger's line, in the original's frame (0x00470b6e).
-	const uint32_t line = c.esp - 0x10c;
+	const uint32_t line = Frame(c).local<uint8_t>(0x10c).addr;
 	const int32_t interval = due_after(c, self);
-	crt::format(c, line, globals::str_faction_upkeep, self.step().get(), interval, self.step() + interval);
+	crt::format(c, line, ::source_literals::str_faction_upkeep.ptr().addr, self.step().get(), interval, self.step() + interval);
 	self.progress_from() = self.step().get();
 	self.progress_to() = self.step() + due_after(c, self);
 	platform::process::debug_output(c, line);
@@ -1036,7 +1058,7 @@ void send_unit_command(rc::Cpu& c, MpObject self, int32_t unit, uint32_t command
 		if (direct<unit_needs_war>(c, u, territory_under(c, 0, u), false) &&
 		    !direct<units::confirm_war>(c, u, territory_under(c, 0, u), true))
 			return;
-		const UnitActionMessage action(c, c.esp - depth);
+		const UnitActionMessage action = Frame(c).local<UnitActionMessage>(depth);
 		direct_at<make_unit_action>(c, depth, action, u.id().get(), 3, -1, uint8_t{0}, 4, -1, -1, uint8_t{0}, -1);
 		direct_at<send_message_to_all>(c, depth, self, action.head());
 		return;
@@ -1082,7 +1104,7 @@ void send_join(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y, ui
 	if (!u) return;
 	const int32_t direction = direct_at<map::neighbor_index>(c, depth, the_map(c), u.x(), u.y(), x, y, 9);
 	if (direction != -1) {
-		const TileHolders holders(c, c.esp - depth);
+		const TileHolders holders = Frame(c).local<TileHolders>(depth);
 		direct_at<units::holders_toward>(c, depth, u, direction, gaddr<TileHolders>(holders.addr));
 		if (!direct_at<units::confirm_war>(c, depth, u, holders.holder(), true)) return;
 	}
@@ -1146,7 +1168,7 @@ namespace {
 // civilizations at war (biq::GameSetup::alliance_wars, by each one's
 // alliance), which keeps their leaders from meeting.
 bool alliances_at_war(rc::Cpu& c, int32_t other) {
-	const biq::GameSetup setup(c, globals::game_setup);
+	const biq::GameSetup setup = civ3::the_scenario(c).game_setup();
 	const auto alliance = [&](int32_t player) {
 		return direct<biq::game_setup::civ_alliance>(c, setup, civ3::player(c, u32(player)).race().get());
 	};
@@ -1159,7 +1181,7 @@ bool alliances_at_war(rc::Cpu& c, int32_t other) {
 
 void send_audience(rc::Cpu& c, MpObject self, int32_t asker, int32_t asked) {
 	if (self.step() - self.progress_from() <= 2) return;
-	const biq::GameSetup setup(c, globals::game_setup);
+	const biq::GameSetup setup = civ3::the_scenario(c).game_setup();
 	if (!self.in_audience() && (!direct<biq::game_setup::has_alliances>(c, setup) || !alliances_at_war(c, asked))) {
 		const AudienceMessage message = make_in_frame<AudienceMessage>(c);
 		message.asked() = asked;
@@ -1173,13 +1195,13 @@ void send_audience(rc::Cpu& c, MpObject self, int32_t asker, int32_t asked) {
 	// name, in the game's popup (MP_DIPLOREJECT).
 	const Player me = civ3::player(c, u32(screen_player(c)));
 	const int32_t government = me.government();
-	const gaddr<char> title = direct<biq::government::leader_title>(c, globals::leader_titles, government,
+	const gaddr<char> title = direct<biq::government::leader_title>(c, civ3::leader_titles(c).addr, government,
 	                                                                 direct<players::leader_gender>(c, me));
-	call(c, civ3_text_param_string, {0, title.addr, ~0u, ~0u});
+	civ3::direct<civ3::engine::text_param_string>(c, 0, title.addr, -1, -1);
 	const gaddr<char> name = direct<players::civ_formal_name>(c, civ3::player(c, u32(asked)));
-	call(c, civ3_text_param_string, {1, name.addr, ~0u, ~0u});
+	civ3::direct<civ3::engine::text_param_string>(c, 1, name.addr, -1, -1);
 	const Popup popup(c, direct<ui::get_popup_form>(c).addr);
-	call_virtual(c, popup.addr, Popup::text_slot, {globals::script_path, globals::str_mp_diploreject, ~0u, 0, 0x4000, 0});
+	Popup(c, popup.addr).set_script_text(c, civ3::script_path(c).addr, ::civ3::source_literals::str_mp_diploreject.ptr(), -1, 0, 0x4000, 0);
 	direct<ui::popup_show>(c, popup, 0, 0);
 }
 

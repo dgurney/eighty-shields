@@ -8,6 +8,8 @@
 
 #include "civ3/engine/flc.h"
 #include "civ3/guest/view.h"
+#include "civ3/guest/virtual.h"
+#include "civ3/ui/regions.h"
 
 namespace civ3 {
 
@@ -124,12 +126,12 @@ struct SurfaceLayout {
 	// link's index and its rectangle), and each one's target: a number, or
 	// -1 for a name, which is copied into a block of the heap (-2 for none).
 	uint32_t link_count;               // 0xb0
-	uint32_t link_spots[0x18];         // 0xb4
+	embed<RegionMap> link_spots;         // 0xb4
 	int32_t link_targets[0x28];        // 0x114
 	uint32_t link_names[0x28];         // 0x1b4, which release frees
 	// The drop-downs' spots, of their text and of their arrows, of at
 	// most 20 (surface_reset_dropdowns), and their count.
-	uint32_t dropdown_spots[0x18];     // 0x254, as link_spots
+	embed<RegionMap> dropdown_spots;     // 0x254, as link_spots
 	uint32_t dropdown_count;           // 0x2b4
 };
 static_assert(offsetof(SurfaceLayout, jgl_surface) == 0x04);
@@ -170,10 +172,11 @@ static_assert(sizeof(SurfaceLayout) == 0x2b8);
 
 struct Surface : View<Surface, SurfaceLayout> {
 	using View::View;
+	VptrField vfptr() const { return {mem, vtable().addr}; }
 	CIV3_FIELDS(vtable, jgl_surface, jgl_flags, draw_text_hook, paragraph_hook, indent, pending_indent, lines, kind,
 	            unused_24, pixel_format_set, unused_2c, draw_style, wrap_style, measure_style, tag, markup,
 	            dropdown, wrap_dropdown, measure_dropdown, draw_dropdown, dropdown_arrow, unused_58, fonts,
-	            text_colors, shadow_colors, shadow_dx, shadow_dy, own_palette, link_count, link_targets, link_names,
+	            text_colors, shadow_colors, shadow_dx, shadow_dy, own_palette, link_count, link_spots, link_targets, link_names, dropdown_spots,
 	            dropdown_count)
 
 	static constexpr uint32_t size = 0x2b8;
@@ -202,6 +205,9 @@ struct Surface : View<Surface, SurfaceLayout> {
 		out_of_memory = 4,   // the own palette not made
 		not_found = 6,       // the file not mapped
 	};
+	// The scalar deleting destructor used for a form's owned background.
+	CIV3_VIRTUAL(delete_owned, 0x0c, void(uint32_t))
+	CIV3_VIRTUAL(delegate_window, delegate, gaddr<void>())
 };
 
 // The vtable slots of jgl's object, which the global
@@ -283,9 +289,26 @@ struct PixelFormat : View<PixelFormat, PixelFormatLayout> {
 struct JglObjectLayout { vptr vtable; };
 struct JglObject : View<JglObject, JglObjectLayout> {
 	using View::View;
+	CIV3_VIRTUAL(window_handle, jgl_object::window, uint32_t())
+	CIV3_VIRTUAL(make_font, 0x74, uint32_t(gaddr<uint32_t>))
+	CIV3_VIRTUAL(destroy_font, 0x88, void(uint32_t))
+	CIV3_VIRTUAL(is_rgb565, jgl_object::is_rgb565, uint32_t())
+	CIV3_VIRTUAL(initialize_fonts, 0xb8, uint32_t())
+	CIV3_VIRTUAL(shutdown_fonts, 0xbc, void())
+	// Slots 0x6c and 0x70 save and restore the display mode around movie playback.
+	CIV3_VIRTUAL(set_movie_mode, 0x6c, uint32_t(int32_t, int32_t))
+	CIV3_VIRTUAL(restore_movie_mode, 0x70, void())
+	CIV3_VIRTUAL(make_palette, 0x78, uint32_t(Palette))
+	CIV3_VIRTUAL(make_sprite, 0x80, uint32_t(gaddr<uint32_t>, uint32_t))
+	CIV3_VIRTUAL(destroy_palette, 0x90, void(uint32_t))
+	CIV3_VIRTUAL(destroy_sprite, 0x94, void(uint32_t))
+	CIV3_VIRTUAL(get_sprite_scale, 0xa0, void(gaddr<uint32_t>, gaddr<uint32_t>, gaddr<uint32_t>))
+	CIV3_VIRTUAL(init_global_palette, 0xc0, uint32_t(Palette, Palette))
+	CIV3_VIRTUAL(release_global_palette, 0xc4, uint32_t())
 	CIV3_VIRTUAL(make_surface, jgl_object::new_surface, uint32_t(Surface, uint32_t))
 	CIV3_VIRTUAL(destroy_surface, jgl_object::destroy_surface, uint32_t(uint32_t))
 	CIV3_VIRTUAL(set_sprite_scale, 0x9c, uint32_t(uint32_t, uint32_t, uint32_t))
+	CIV3_VIRTUAL(screen_width, 0xa8, int32_t())
 };
 CIV3_GLOBAL(jgl_object_ptr, jgl, gaddr<JglObject>);
 
@@ -298,6 +321,16 @@ struct JglSurface : View<JglSurface, JglObjectLayout> {
 	CIV3_VIRTUAL(bits8, jgl_surface::bits8, uint32_t())
 	CIV3_VIRTUAL(bits16, jgl_surface::bits16, uint32_t())
 	CIV3_VIRTUAL(unlock, jgl_surface::unlock, uint32_t(uint32_t))
+	CIV3_VIRTUAL(device_context, 0x28, uint32_t())
+	CIV3_VIRTUAL(set_clip, 0x34, uint32_t(Clip))
+	CIV3_VIRTUAL(fill, 0x44, uint32_t(Clip, uint32_t))
+	CIV3_VIRTUAL(tint, jgl_surface::tint, uint32_t(Clip, int32_t, int32_t))
+	CIV3_VIRTUAL(shade, 0x54, uint32_t(Clip, gaddr<JglSurface>, int32_t, gaddr<const uint16_t>))
+	CIV3_VIRTUAL(line, 0x64, void(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))
+	CIV3_VIRTUAL(copy_bounds, jgl_surface::get_bounds, void(Clip))
+	CIV3_VIRTUAL(bounds, jgl_surface::bounds, Clip())
+	CIV3_VIRTUAL(colour_key, 0xc0, uint32_t())
+	CIV3_VIRTUAL(palette, 0xe8, uint32_t())
 	CIV3_VIRTUAL(copy_masked_area, 0x38, uint32_t(JglSurface, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))
 	CIV3_VIRTUAL(copy_rects, 0x40, uint32_t(JglSurface, Clip, Clip))
 	CIV3_VIRTUAL(replace_colour, 0x58, uint32_t(Clip, uint32_t, uint32_t))
@@ -307,10 +340,18 @@ struct JglSurface : View<JglSurface, JglObjectLayout> {
 	CIV3_VIRTUAL(copy_blended, 0x90, uint32_t(JglSurface, uint32_t, uint32_t, uint32_t))
 	CIV3_VIRTUAL(copy_shaded, 0xa0, uint32_t(JglSurface, uint32_t, uint32_t, uint32_t))
 	CIV3_VIRTUAL(copy_filtered, 0xa4, uint32_t(JglSurface, uint32_t, uint32_t, uint32_t))
+	CIV3_VIRTUAL(select_font, jgl_surface::select_font, void(gaddr<uint32_t>))
+	CIV3_VIRTUAL(deselect_font, jgl_surface::deselect_font, void())
+	CIV3_VIRTUAL(set_text_index, jgl_surface::text_index, void(uint32_t))
+	CIV3_VIRTUAL(set_text_rgb, jgl_surface::text_rgb, void(uint32_t, uint32_t, uint32_t))
+	CIV3_VIRTUAL(text_out, jgl_surface::text_out, void(uint32_t, uint32_t, gaddr<const char>, uint32_t))
 	CIV3_VIRTUAL(get_clip, jgl_surface::get_clip, uint32_t(Clip))
 	CIV3_VIRTUAL(clip, jgl_surface::clip, Clip())
-	CIV3_VIRTUAL(width, jgl_surface::width, uint32_t())
-	CIV3_VIRTUAL(height, jgl_surface::height, uint32_t())
+	// The JGL surface table reaches 0x10002640 and 0x100026a0.
+	CIV3_VIRTUAL(reset_clip, jgl_surface::reset_clip, uint32_t())
+	// jgl_surface_width and jgl_surface_height at 0x100026b0 and 0x100026c0.
+	CIV3_VIRTUAL(width, jgl_surface::width, int32_t())
+	CIV3_VIRTUAL(height, jgl_surface::height, int32_t())
 	CIV3_VIRTUAL(pitch, jgl_surface::pitch, uint32_t())
 	CIV3_VIRTUAL(format, jgl_surface::format, PixelFormat())
 	CIV3_VIRTUAL(set_palette, jgl_surface::set_palette, uint32_t(uint32_t))
@@ -332,9 +373,13 @@ inline constexpr uint32_t lut565 = 0x1c;      // (): RGB565's, which no surface 
 
 struct JglPalette : View<JglPalette, JglObjectLayout> {
 	using View::View;
+	CIV3_VIRTUAL(initialize, 0x04, void())
+	CIV3_VIRTUAL(present, 0x0c, void())
 	CIV3_VIRTUAL(get_entries, Palette::jgl_get, uint32_t(uint32_t, uint32_t, uint32_t))
-	CIV3_VIRTUAL(set_entries, Palette::jgl_set, uint32_t(uint32_t, uint32_t, uint32_t))
+	CIV3_VIRTUAL(set_entries, Palette::jgl_set, uint32_t(gaddr<const uint8_t>, uint32_t, uint32_t))
 	CIV3_VIRTUAL(lut555, jgl_palette::lut555, uint32_t())
+	CIV3_VIRTUAL(lut565, jgl_palette::lut565, uint32_t())
+	CIV3_VIRTUAL(entry_colour, 0x20, gaddr<uint8_t>(uint32_t))
 };
 
 inline JglPalette drawing_palette(const rc::Cpu& c, Palette palette) { return {c, palette.jgl_palette()}; }

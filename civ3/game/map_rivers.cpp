@@ -12,6 +12,8 @@
 // allocates are allocated too: a landmass's index that the tiles hold reads
 // them as the original's does, past their ends where it is out of range.
 
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include <array>
 #include <cstdlib>
 #include <utility>
@@ -90,9 +92,9 @@ bool low_words_on_map(Map map, Place p) {
 
 // The offset of the n-th tile around one (neighbor_offset), through the
 // dwords at dx_at and dy_at, which it writes.
-Place offset_of(Cpu& c, uint32_t depth, int32_t n, uint32_t dx_at, uint32_t dy_at) {
-	civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, civ3::gaddr<int32_t>(dx_at), civ3::gaddr<int32_t>(dy_at));
-	return {static_cast<int32_t>(rc::rd32(c.mem, dx_at)), static_cast<int32_t>(rc::rd32(c.mem, dy_at))};
+Place offset_of(Cpu& c, uint32_t depth, int32_t n, civ3::Local<int32_t> dx_at, civ3::Local<int32_t> dy_at) {
+	civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, dx_at.ptr(), dy_at.ptr());
+	return {dx_at.get(), dy_at.get()};
 }
 
 Tile tile_xy_of(Cpu& c, uint32_t depth, Map map, int32_t x, int32_t y) {
@@ -103,24 +105,24 @@ Tile tile_by_index(Cpu& c, uint32_t depth, Map map, uint32_t index) {
 	return civ3::direct_at<civ3::map::tile_unchecked>(c, depth, map, static_cast<int32_t>(index));
 }
 bool is_water(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::is_water_slot)) != 0;
+	return static_cast<uint8_t>(t.is_water_at(c, depth)) != 0;
 }
 bool has_river(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::has_river_slot)) != 0;
+	return static_cast<uint8_t>(t.has_river_at(c, depth)) != 0;
 }
 uint8_t rivers_of(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_rivers_slot));
+	return static_cast<uint8_t>(t.get_rivers_at(c, depth));
 }
 int16_t landmass_of(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_landmass_slot));
+	return static_cast<int16_t>(t.get_landmass_at(c, depth));
 }
 int32_t terrain_of(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<int32_t>(civ3::virtual_at(c, depth, t.addr, Tile::terrain_type_slot));
+	return static_cast<int32_t>(t.terrain_type_at(c, depth));
 }
 // The terrain set at the tile, which tells the map's display nothing (x and
 // y -1).
 void set_terrain(Cpu& c, uint32_t depth, Tile t, int32_t terrain) {
-	civ3::virtual_at(c, depth, t.addr, Tile::set_terrain_at_slot, {u32(terrain), 0xffffffff, 0xffffffff});
+	t.set_terrain_at_at(c, depth, terrain, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
 }
 int32_t draw(Cpu& c, uint32_t depth, Random rng, uint32_t limit) {
 	return civ3::direct_at<civ3::random::draw>(c, depth, rng, limit) & 0xffff;
@@ -161,12 +163,12 @@ Place around_corner(Map map, int32_t x, int32_t y, uint32_t k) {
 // base where its terrain_rule_70 is not -1. The lakes' step looks it up for
 // each tile it tests, and reads nothing of it: the irrigation bonus that it
 // tests looks the terrain up itself.
-void look_up_terrain(Cpu& c, uint32_t depth, Map map, Place p, uint32_t record_at) {
+void look_up_terrain(Cpu& c, uint32_t depth, Map map, Place p, civ3::Local<uint32_t> record_at) {
 	const bool by_base =
-		static_cast<int32_t>(civ3::virtual_at(c, depth, tile_xy_of(c, depth, map, p).addr, Tile::terrain_rule_70_slot)) != -1;
-	const uint32_t terrain =
-		civ3::virtual_at(c, depth, tile_xy_of(c, depth, map, p).addr, by_base ? Tile::base_terrain_slot : Tile::terrain_type_slot);
-	civ3::virtual_at(c, depth, map.addr, Map::scenario_record_slot, {0x52524554, terrain, record_at});
+		static_cast<int32_t>(::civ3::Tile(c, tile_xy_of(c, depth, map, p).addr).terrain_rule_70_at(c, depth)) != -1;
+	const Tile tile = tile_xy_of(c, depth, map, p);
+	const int32_t terrain = by_base ? tile.base_terrain_at(c, depth) : tile.terrain_type_at(c, depth);
+	::civ3::Map(c, map.addr).scenario_record_at(c, depth, 0x52524554, static_cast<int32_t>(terrain), record_at.ptr());
 }
 
 int32_t irrigation_bonus(Cpu& c, uint32_t depth, Tile t) {
@@ -182,18 +184,18 @@ namespace civ3::map {
 // for the whole map) and stop at the first that suits.
 void make_lakes(Cpu& c, Map map) {
 	constexpr uint32_t depth = 16;
-	const Random rng(c, c.esp - 4);
-	const uint32_t dx_at = c.esp - 12, dy_at = c.esp - 8, record_at = c.esp - 16;
+	const Random rng = civ3::Frame(c).local<Random>(4);
+	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(12);
+	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(8);
+	civ3::Local<uint32_t> record_at = civ3::Frame(c).local<uint32_t>(16);
 	const uint32_t order = direct_at<crt::operator_new>(c, depth, u32(map.tile_count()) * 4).addr;
 	rng.state() = u32(map.seed()) + 0x7c0;
 	steps(c, depth, rng, 3);
-	for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map.tile_count()}; ++i) rc::wr32(c.mem, order + i * 4, i);
+	for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map.tile_count()}; ++i) civ3::elements(c, civ3::gaddr<uint32_t>(order))[i] = i;
 	for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map.tile_count()}; ++i) {
 		const uint32_t j = draw(c, depth, rng, u32(map.tile_count()) - i) + i;
 		if (j == i) continue;
-		const uint32_t a = rc::rd32(c.mem, order + i * 4), b = rc::rd32(c.mem, order + j * 4);
-		rc::wr32(c.mem, order + i * 4, b);
-		rc::wr32(c.mem, order + j * 4, a);
+		swap(civ3::elements(c, civ3::gaddr<uint32_t>(order))[i], civ3::elements(c, civ3::gaddr<uint32_t>(order))[j]);
 	}
 
 	// Whether every tile around the tile at the index (the tile and its eight
@@ -211,7 +213,7 @@ void make_lakes(Cpu& c, Map map) {
 	// rivers whose tiles around pass.
 	const auto lake = [&](int32_t landmass, auto&& passes) {
 		for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map.tile_count()}; ++i) {
-			const Place p = place_of(c, map, rc::rd32(c.mem, order + i * 4), "map_make_lakes");
+			const Place p = place_of(c, map, civ3::elements(c, civ3::gaddr<uint32_t>(order))[i].get(), "map_make_lakes");
 			if (landmass_of(c, depth, tile_xy_of(c, depth, map, p)) != landmass) continue;
 			if (rivers_of(c, depth, tile_xy_of(c, depth, map, p))) continue;
 			if (!all_around(p, passes)) continue;
@@ -228,7 +230,7 @@ void make_lakes(Cpu& c, Map map) {
 			const Place p = place_of(c, map, i, "map_make_lakes");
 			if (landmass_of(c, depth, tile_xy_of(c, depth, map, p)) != k) continue;
 			if (!static_cast<uint8_t>(
-					virtual_at(c, depth, map.addr, Map::has_fresh_water_slot, {u32(p.x) & 0xffff, u32(p.y) & 0xffff})))
+					map.has_fresh_water_at(c, depth, u32(p.x) & 0xffff, u32(p.y) & 0xffff)))
 				continue;
 			look_up_terrain(c, depth, map, p, record_at);
 			if (irrigation_bonus(c, depth, tile_xy_of(c, depth, map, p)) > 0) {
@@ -244,7 +246,7 @@ void make_lakes(Cpu& c, Map map) {
 		});
 		if (!made) lake(k, [&](Place q) { return !is_water(c, depth, tile_xy_of(c, depth, map, q)); });
 	}
-	virtual_at(c, depth, map.addr, Map::find_landmasses_slot);
+	::civ3::Map(c, map.addr).find_landmasses_at(c, depth);
 	direct_at<crt::operator_delete>(c, depth, gaddr<void>(order));
 }
 
@@ -257,8 +259,9 @@ void make_lakes(Cpu& c, Map map) {
 // distance takes as one.
 void make_rivers(Cpu& c, Map map) {
 	constexpr uint32_t depth = 12;
-	const Random rng(c, c.esp - 4);
-	const uint32_t dx_at = c.esp - 12, dy_at = c.esp - 8;
+	const Random rng = civ3::Frame(c).local<Random>(4);
+	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(12);
+	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(8);
 	const uint32_t shares = direct_at<crt::operator_new>(c, depth, u32(continent_count(map))).addr;
 	const uint32_t order = direct_at<crt::operator_new>(c, depth, u32(map.tile_count()) * 2).addr;
 	const uint32_t tiles = map.tile_count();
@@ -266,23 +269,21 @@ void make_rivers(Cpu& c, Map map) {
 	int32_t budget = rivers < 0 ? 0 : rivers > 256 ? 256 : rivers;
 	rng.state() = u32(map.seed()) + 0x87b01;
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i)
-		rc::wr16(c.mem, order + (i & 0xffff) * 2, static_cast<uint16_t>(i));
+		civ3::elements(c, civ3::gaddr<uint16_t>(order))[(i & 0xffff)] = static_cast<uint16_t>(i);
 	std::array<uint16_t, 256> scores{}, starts{};
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
 		const uint32_t at = i & 0xffff;
 		const uint32_t j = draw(c, depth, rng, u32(map.tile_count()) - i) + at;
 		if (j == at) continue;
-		const uint16_t a = rc::rd16(c.mem, order + at * 2), b = rc::rd16(c.mem, order + j * 2);
-		rc::wr16(c.mem, order + at * 2, b);
-		rc::wr16(c.mem, order + j * 2, a);
+		swap(civ3::elements(c, civ3::gaddr<uint16_t>(order))[at], civ3::elements(c, civ3::gaddr<uint16_t>(order))[j]);
 	}
 
 	// The shares: one river for each landmass of 37 tiles or more, the
 	// rest of the budget by the landmasses' sizes from the last but the
 	// first, which gets what is left; then the end of each landmass's run
 	// of slots, up to the first landmass without one.
-	const auto share = [&](uint32_t k) { return rc::rd8(c.mem, shares + k); };
-	const auto set_share = [&](uint32_t k, uint32_t v) { rc::wr8(c.mem, shares + k, static_cast<uint8_t>(v)); };
+	const auto share = [&](uint32_t k) { return civ3::elements(c, civ3::gaddr<uint8_t>(shares))[k].get(); };
+	const auto set_share = [&](uint32_t k, uint32_t v) { civ3::elements(c, civ3::gaddr<uint8_t>(shares))[k] = static_cast<uint8_t>(v); };
 	int32_t total = 0;
 	for (uint32_t k = 0; static_cast<int32_t>(k & 0xffff) < continent_count(map); ++k) {
 		const int32_t size = map.continents()[k & 0xffff].tile_count();
@@ -314,10 +315,10 @@ void make_rivers(Cpu& c, Map map) {
 	// tile's landmass within 5 tiles of it, more for the nearer and for
 	// jungles and marshes.
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
-		const uint32_t slot = order + (i & 0xffff) * 2;
-		const auto landmass = [&] { return landmass_of(c, depth, tile_by_index(c, depth, map, rc::rd16(c.mem, slot))); };
+		const Field<uint16_t> slot = civ3::elements(c, gaddr<uint16_t>(order))[i & 0xffff];
+		const auto landmass = [&] { return landmass_of(c, depth, tile_by_index(c, depth, map, slot.get())); };
 		if (!share(u32(int32_t{landmass()}))) continue;
-		const Place here = place_of(c, map, rc::rd16(c.mem, slot), "map_make_rivers");
+		const Place here = place_of(c, map, slot.get(), "map_make_rivers");
 		const int32_t x = here.x & 0xffff, y = here.y & 0xffff;
 		bool water[4] = {};
 		int32_t waters = 0, k = 0;
@@ -414,8 +415,7 @@ void make_rivers(Cpu& c, Map map) {
 			const Place q = wrapped(map, plus(x, d.x), plus(y, d.y));
 			if (!low_words_on_map(map, q)) continue;
 			if (direct_at<river_crosses>(c, depth, map, x, y, q.x & 0xffff, q.y & 0xffff))
-				virtual_at(c, depth, tile_by_index(c, depth, map, i & 0xffff).addr, Tile::add_rivers_slot,
-				           {1u << corner});
+				tile_by_index(c, depth, map, i & 0xffff).add_rivers_at(c, depth, 1u << corner);
 		}
 	}
 	direct_at<crt::operator_delete>(c, depth, gaddr<void>(shares));
@@ -424,7 +424,7 @@ void make_rivers(Cpu& c, Map map) {
 bool river_course(Cpu& c, Map map, int32_t x, int32_t y, int32_t direction, int32_t length, int32_t since_fork,
                   int32_t turn, int32_t straight) {
 	constexpr uint32_t depth = 12;
-	const gaddr<int32_t> scores(c.esp - 12);
+	const Array<Field<int32_t>, 3> scores = Frame(c).local<int32_t[3]>(12);
 	if (length > 20) {
 		make_source(c, map, minus(x, step_x[direction]), minus(y, step_y[direction]));
 		return true;
@@ -437,19 +437,19 @@ bool river_course(Cpu& c, Map map, int32_t x, int32_t y, int32_t direction, int3
 		                                    divisor);
 	};
 	const int32_t left = turn < -1 ? -1 : appeal(left_of(direction), turn >= 0 ? 0 : 2);
-	rc::wr32(c.mem, scores.addr, u32(left));
+	scores[0] = left;
 	const int32_t ahead =
 		appeal(direction, straight >= 2 ? static_cast<int32_t>(1u << ((u32(straight) - 1) & 31)) : 0);
-	rc::wr32(c.mem, scores.addr + 4, u32(ahead));
+	scores[1] = ahead;
 	const int32_t right = turn > 1 ? -1 : appeal(right_of(direction), turn <= 0 ? 0 : 2);
-	rc::wr32(c.mem, scores.addr + 8, u32(right));
+	scores[2] = right;
 	if (left < 0 && ahead < 0 && right < 0) {
 		if (length >= 4 && since_fork >= 2) {
 			const int32_t back = plus(direction, 2) % 4;
 			make_source(c, map, minus(x, step_x[back]), minus(y, step_y[back]));
 			return true;
 		}
-	} else if (direct_at<river_fork>(c, depth, map, cx, cy, direction, length, since_fork, turn, straight, scores)) {
+	} else if (direct_at<river_fork>(c, depth, map, cx, cy, direction, length, since_fork, turn, straight, gaddr<int32_t>(scores.addr))) {
 		return true;
 	}
 	direct_at<clear_river_edge>(c, depth, map, x, y, ne_sw);
@@ -462,9 +462,9 @@ bool river_course(Cpu& c, Map map, int32_t x, int32_t y, int32_t direction, int3
 bool river_fork(Cpu& c, Map map, int32_t x, int32_t y, int32_t direction, int32_t length, int32_t since_fork,
                 int32_t turn, int32_t straight, gaddr<int32_t> scores) {
 	constexpr uint32_t depth = 4;
-	const Random rng(c, c.esp - 4);
+	const Random rng = civ3::Frame(c).local<Random>(4);
 	seed_at(c, depth, rng, map, x, y, 42);
-	const auto score = [&](int32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, scores.addr + u32(k) * 4)); };
+	const auto score = [&](int32_t k) { return static_cast<int32_t>(civ3::elements(c, scores)[u32(k)].get()); };
 	const int32_t s0 = score(0), s1 = score(1), s2 = score(2);
 	int32_t order[3];
 	if (s0 >= s1 && s1 >= s2) order[0] = 0, order[1] = 1, order[2] = 2;
@@ -502,7 +502,8 @@ bool river_fork(Cpu& c, Map map, int32_t x, int32_t y, int32_t direction, int32_
 int32_t river_edge_appeal(Cpu& c, Map map, int32_t x, int32_t y, int32_t direction, int32_t length,
                           int32_t divisor) {
 	constexpr uint32_t depth = 8;
-	const uint32_t dx_at = c.esp - 8, dy_at = c.esp - 4;
+	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(8);
+	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(4);
 	// The sides of the edge: the directions to the tiles beside its middle.
 	const int32_t side = ~direction & 1, other = side + 2;
 	const auto land = [&](Place p) { return on_map(map, p) && !is_water(c, depth, tile_xy_of(c, depth, map, p)); };
@@ -536,7 +537,7 @@ int32_t river_edge_appeal(Cpu& c, Map map, int32_t x, int32_t y, int32_t directi
 
 int32_t river_tile_appeal(Cpu& c, Map map, int32_t x, int32_t y, int32_t length, int32_t rank) {
 	constexpr uint32_t depth = 4;
-	const Random rng(c, c.esp - 4);
+	const Random rng = civ3::Frame(c).local<Random>(4);
 	seed_at(c, depth, rng, map, x, y, 666);
 	if (!on_map(map, x, y) || is_water(c, depth, tile_xy_of(c, depth, map, x, y))) return -10;
 	const bool early = length < 4, late = length >= 8;
@@ -562,15 +563,15 @@ int32_t river_tile_appeal(Cpu& c, Map map, int32_t x, int32_t y, int32_t length,
 void add_river_edge(Cpu& c, Map map, int32_t x, int32_t y, bool ne_sw) {
 	const int32_t side = ne_sw;
 	const Place a = beside(x, y, side), b = beside(x, y, side + 2);
-	if (on_map(map, a)) virtual_at(c, 0, tile_xy_of(c, 0, map, a).addr, Tile::add_rivers_slot, {ne_sw ? 0x80u : 0x20u});
-	if (on_map(map, b)) virtual_at(c, 0, tile_xy_of(c, 0, map, b).addr, Tile::add_rivers_slot, {ne_sw ? 0x08u : 0x02u});
+	if (on_map(map, a)) tile_xy_of(c, 0, map, a).add_rivers(c, ne_sw ? 0x80u : 0x20u);
+	if (on_map(map, b)) tile_xy_of(c, 0, map, b).add_rivers(c, ne_sw ? 0x08u : 0x02u);
 }
 
 void clear_river_edge(Cpu& c, Map map, int32_t x, int32_t y, bool ne_sw) {
 	const int32_t side = ne_sw;
 	const Place a = beside(x, y, side), b = beside(x, y, side + 2);
-	if (on_map(map, a)) virtual_at(c, 0, tile_xy_of(c, 0, map, a).addr, Tile::clear_rivers, {ne_sw ? 0x80u : 0x20u});
-	if (on_map(map, b)) virtual_at(c, 0, tile_xy_of(c, 0, map, b).addr, Tile::clear_rivers, {ne_sw ? 0x08u : 0x02u});
+	if (on_map(map, a)) tile_xy_of(c, 0, map, a).clear_rivers(c, ne_sw ? 0x80u : 0x20u);
+	if (on_map(map, b)) tile_xy_of(c, 0, map, b).clear_rivers(c, ne_sw ? 0x08u : 0x02u);
 }
 
 // The corner is between the directions before and after it round the tile
@@ -579,9 +580,10 @@ void clear_river_edge(Cpu& c, Map map, int32_t x, int32_t y, bool ne_sw) {
 // the corner.
 bool river_crosses(Cpu& c, Map map, int32_t x, int32_t y, int32_t x2, int32_t y2) {
 	constexpr uint32_t depth = 8;
-	const uint32_t dx_at = c.esp - 8, dy_at = c.esp - 4;
+	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(8);
+	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(4);
 	const int32_t n =
-		static_cast<int32_t>(virtual_at(c, depth, map.addr, Map::neighbor_index_slot, {u32(x), u32(y), u32(x2), u32(y2), 9}));
+		static_cast<int32_t>(::civ3::Map(c, map.addr).neighbor_index_at(c, depth, x, y, x2, y2, 9));
 	const int32_t before = plus(n, 7) % 8, after = plus(n, 1) % 8;
 	const auto bit = [](int32_t i) { return static_cast<uint8_t>(1u << (u32(i) & 31)); };
 	const auto neighbor = [&](int32_t k) {

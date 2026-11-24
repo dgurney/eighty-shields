@@ -830,16 +830,19 @@ void visit(Hasher& h, const IdList& l) {
 // objects, which it holds as numbers; the step's playback state that the
 // constructor leaves as the heap's bytes (0x00402270 writes none of 0x54,
 // 0xe0, 0xec, 0x100, 0x10c, 0x114 to 0x120 and 0x128) until a step, a move or
-// its art's load sets it, which the builds with and without the hand-written
+// its art's load sets it, and its two FLC playback objects at 0x58 and 0x9c
+// (the animation view previously exposed neither). These are media state,
+// which the builds with and without the hand-written
 // code leave differently while they play the same game.
 void visit(Hasher& h, const Animation& a) {
-	h.fields(a, {"unknown_54", "unknown_e0", "pending", "frame_length", "unknown_10c", "last_kind", "next_kind",
+	h.fields(a, {"unknown_54", "player", "player2", "unknown_e0", "pending", "frame_length", "unknown_10c", "last_kind", "next_kind",
 	             "last_direction", "next_direction", "race", "sounds"});
 }
 
 void visit(Hasher& h, const UnitEscorters& v) {
-	h.fields(v, {"allocator", "first", "last", "end"});
-	h.vector("ids", v.first(), v.last());
+	h.fields(v, {"ids"});
+	const biq::IntVector ids = v.ids();
+	h.vector("ids", ids.first(), ids.last());
 }
 // The go-to's path is its first path_length directions, of which it takes
 // the last next; where the unit was drawn is not the game's.
@@ -858,13 +861,14 @@ void visit(Hasher& h, const CityBuildings& b) {
 void visit(Hasher& h, const CityOrder& o) { h.fields(o, {}, {"id", "type"}); }
 void visit(Hasher& h, const City& c) {
 	h.fields(c,
-	         {"timers_allocator", "timers", "timers_last", "timers_end", "unknown_29", "old_founding_year",
+	         {"timer_vector", "unknown_29", "old_founding_year",
 	          "unknown_60", "unknown_69", "unknown_a1", "unknown_d5", "teleports"},
 	         {"status", "governor", "build_never", "shields", "pollution", "flip_grace", "culture_level",
 	          "draft_count", "draft_unhappy_turns", "variants", "variants_too", "animation_id", "hud_icons",
 	          "culture", "propaganda_unhappy", "rush_unhappy_turns", "tile_yields", "rally_x", "rally_y",
 	          "queue_count", "yields"});
-	h.vector("timers", c.timers(), c.timers_last());
+	const biq::IntVector timers = c.timer_vector();
+	h.vector("timers", timers.first(), timers.last());
 	const IdList citizens = c.citizens();
 	h.group("citizen_objects", [&] {
 		for (int32_t id = 0; id <= citizens.last(); ++id)

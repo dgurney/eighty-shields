@@ -1,6 +1,21 @@
 // The City View's drawing (civ3/include/civ3/ui/aerial_view.h): its terrain,
 // its roads and its lots, and the buildings' art by building.
 
+#include "civ3/guest/bytes.h"
+#include "civ3/engine/native/sprites.h"
+#include "civ3/guest/frame.h"
+#include "civ3/game/scenario.h"
+#include "civ3/game/city.h"
+#include "civ3/guest/override.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_building_failed_to_draw, "building failed to draw\n");
+
+} // namespace source_literals
+} // namespace
+
 #include "platform/process.h"
 #include <bit>
 #include <cmath>
@@ -11,40 +26,34 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
 #include "civ3/game/random.h"
-#include "civ3/guest/override.h"
 #include "civ3/ui/aerial_view.h"
 #include "civ3/ui/aerial_view_parts.h"
 
-CIV3_HAND_WRITTEN(city_bombard_defence);
-CIV3_HAND_WRITTEN(sprite_draw);
-CIV3_HAND_WRITTEN(sprite_draw_direct);
-CIV3_HAND_WRITTEN(sprite_draw_filtered);
-CIV3_HAND_WRITTEN(sprite_draw_keyed);
 
 namespace civ3::ui {
+
+CIV3_GLOBAL(art_keys, aerial_view_art_keys, char[0x52c]);
 
 using namespace aerial;
 
 namespace {
 
-uint32_t surface_of(AerialView self) { return self.addr + AerialView::surface_at; }
 
 // The drawing calls, each `depth` below the caller's esp, under the locals
 // of its frame.
 void draw(rc::Cpu& c, uint32_t depth, AerialView self, uint32_t sprite, int32_t x, int32_t y) {
-	method_at(c, depth, civ3_sprite_draw, sprite, {surface_of(self), u32(x), u32(y), 0});
+	civ3::direct_at<civ3::engine::sprite_draw>(c, depth, civ3::Sprite(c, sprite), self.form().surface(), u32(x), u32(y), civ3::Palette(c, 0));
 }
 void draw_direct(rc::Cpu& c, uint32_t depth, AerialView self, uint32_t sprite, int32_t x, int32_t y) {
-	method_at(c, depth, civ3_sprite_draw_direct, sprite, {surface_of(self), u32(x), u32(y), 0});
+	civ3::direct_at<civ3::engine::sprite_draw_direct>(c, depth, civ3::Sprite(c, sprite), self.form().surface(), u32(x), u32(y), civ3::Palette(c, 0));
 }
 // A shadow, through the shade tables.
 void draw_shadow(rc::Cpu& c, uint32_t depth, AerialView self, uint32_t sprite, int32_t x, int32_t y) {
-	method_at(c, depth, civ3_sprite_draw_filtered, sprite,
-	          {surface_of(self), u32(x), u32(y), rc::rd32(c.mem, globals::explosion_shade_tables), 0});
+	civ3::direct_at<civ3::engine::sprite_draw_filtered>(c, depth, civ3::Sprite(c, sprite), self.form().surface(), u32(x), u32(y), civ3::the_scenario(c).explosion_palette().get(), civ3::Palette(c, 0));
 }
 // The building's index in the hit map's pixels.
 void draw_hit(rc::Cpu& c, uint32_t depth, AerialView self, uint32_t sprite, int32_t x, int32_t y, int32_t b) {
-	method_at(c, depth, civ3_sprite_draw_keyed, sprite, {self.hit_map().addr, u32(x), u32(y), u32(b), 0});
+	civ3::direct_at<civ3::engine::sprite_draw_keyed>(c, depth, civ3::Sprite(c, sprite), self.hit_map(), u32(x), u32(y), u32(b), civ3::Palette(c, 0));
 }
 
 uint32_t art_key(rc::Cpu& c, int32_t art) { return direct<aerial_view_art_key>(c, art).addr; }
@@ -66,10 +75,10 @@ bool has_sited(rc::Cpu& c, uint32_t depth, AerialView self, int32_t b) {
 bool palisaded(rc::Cpu& c, uint32_t depth, AerialView self) {
 	const int32_t size = self.city()->population().size();
 	const auto max_size = [&](uint32_t level) {
-		return s32(rc::rd32(c.mem, globals::scenario_city_level_max_size + 4 * level));
+		return city_level_max_sizes(c)[u32(level)].get();
 	};
 	return size <= max_size(1) && size <= max_size(0) &&
-	       s32(method_at(c, depth, civ3_city_bombard_defence, self.city().get())) > 0;
+	       s32(static_cast<uint32_t>(civ3::direct_at<civ3::cities::bombard_defence>(c, depth, civ3::City(c, self.city().get())))) > 0;
 }
 
 // The city's walls (building 7) standing and giving a bombard defence and
@@ -119,9 +128,9 @@ constexpr uint16_t art_key_offsets[0x4f] = {
 
 } // namespace
 
-gaddr<const char> aerial_view_art_key(rc::Cpu&, int32_t art) {
+gaddr<const char> aerial_view_art_key(rc::Cpu& c, int32_t art) {
 	const uint32_t k = u32(art);
-	return gaddr<const char>(globals::aerial_view_art_keys + (k < std::size(art_key_offsets) ? art_key_offsets[k] : 0u));
+	return gaddr<const char>(art_keys(c).addr + (k < std::size(art_key_offsets) ? art_key_offsets[k] : 0u));
 }
 
 int32_t aerial_view_building_of_key(rc::Cpu& c, gaddr<const char> key, int32_t art) {
@@ -288,7 +297,7 @@ void aerial_view_draw_roads(rc::Cpu& c, AerialView self) {
 	// A corner's road and its neighbours' (read by address: the bottom
 	// row's below runs on past the grid, into the view's fields after it
 	// and beyond it, as the original's does).
-	const auto road = [&](int32_t i) { return s32(rc::rd32(c.mem, self.roads().addr + 4 * u32(i))); };
+	const auto road = [&](int32_t i) { return self.roads()[u32(i)].get(); };
 	for (int32_t row = 0; row < 14; ++row) {
 		for (int32_t column = 0; column < 18; ++column) {
 			const int32_t i = row * 18 + column;
@@ -320,8 +329,8 @@ void aerial_view_nearest_road(rc::Cpu& c, AerialView self, int32_t row, int32_t 
 	const auto take = [&](int32_t r, int32_t k, int32_t distance) {
 		if (distance >= best) return;
 		best = distance;
-		rc::wr32(c.mem, road_row.addr, u32(r));
-		rc::wr32(c.mem, road_column.addr, u32(k));
+		deref(c, road_row) = r;
+		deref(c, road_column) = k;
 	};
 	for (int32_t r = 0; r < AerialView::rows; ++r) {
 		for (int32_t k = 0; k < AerialView::columns; ++k) {
@@ -437,21 +446,21 @@ void aerial_view_road_to(rc::Cpu& c, AerialView self, int32_t shape, int32_t row
 	// arguments' slots: the row into the column's, the column into the
 	// row's; its calls go below its frame.
 	constexpr uint32_t depth = 0x10;
-	const gaddr<int32_t> road_row(c.esp + 0xc), road_column(c.esp + 8);
+	const gaddr<int32_t> road_row = civ3::Frame(c).arg<int32_t>(2).ptr(), road_column = civ3::Frame(c).arg<int32_t>(1).ptr();
 	for (const ShapeLot& l : lots) {
 		const int32_t r = row + l.dr, k = column + l.dk;
 		if (self.roads()[u32(row * 18 + column + l.dr * 18 + l.dk)] == -1) continue;
 		if (lot(c, self, row + l.lot_dr, column + l.lot_dk) == AerialView::empty) continue;
 		direct_at<aerial_view_nearest_road>(c, depth, self, r, k, road_row, road_column);
-		direct_at<aerial_view_route>(c, depth, self, r, k, s32(rc::rd32(c.mem, road_row.addr)),
-		                             s32(rc::rd32(c.mem, road_column.addr)), -1, -1, 0, 0);
+		direct_at<aerial_view_route>(c, depth, self, r, k, deref(c, road_row).get(),
+		                             deref(c, road_column).get(), -1, -1, 0, 0);
 	}
 }
 
 void aerial_view_draw_lot(rc::Cpu& c, AerialView self, int32_t row, int32_t column, int32_t what, uint32_t kind) {
 	// The lot's generator, where the original's frame has it.
 	constexpr uint32_t depth = 0x18;
-	const Random rng = seeded(c, depth, c.esp - 8, lot_seed(*self.city(), row, column));
+	const Random rng = seeded(c, depth, Frame(c).local<uint8_t>(8).addr, lot_seed(*self.city(), row, column));
 	if (!self.city().get()) return;
 	// The shape of the building's art, for an empty plot.
 	int32_t shape = 0;
@@ -508,7 +517,7 @@ void aerial_view_draw_lot(rc::Cpu& c, AerialView self, int32_t row, int32_t colu
 	if (const uint32_t shadow = self.building_shadows()[kind]) draw_shadow(c, depth, self, shadow, x, y);
 	const uint32_t sprite = self.building_sprites()[kind];
 	if (!sprite) {
-		platform::process::debug_output(c, globals::str_building_failed_to_draw);
+		platform::process::debug_output(c, ::source_literals::str_building_failed_to_draw.ptr().addr);
 		return;
 	}
 	draw(c, depth, self, sprite, x, y);
@@ -524,7 +533,7 @@ void aerial_view_draw_houses(rc::Cpu& c, AerialView self, int32_t row, int32_t c
 	// each lot's in one of the slots, the spread's chances' below them.
 	constexpr uint32_t depth = 0x14;
 	const City city = *self.city();
-	const uint32_t spread_at = c.esp - 4;
+	const uint32_t spread_at = Frame(c).local<uint8_t>(4).addr;
 	const int32_t what = lot(c, self, row, column);
 	if (what == AerialView::road_main || what == AerialView::road_end || what == AerialView::road_piece) return;
 	const bool modern = self.era() >= 2;
@@ -541,7 +550,7 @@ void aerial_view_draw_houses(rc::Cpu& c, AerialView self, int32_t row, int32_t c
 	// A lot drawn: its road where the roads are planned, else its house.
 	const auto house = [&](int32_t r, int32_t k, uint32_t slot) {
 		if (roads) {
-			const Random rng = seeded(c, depth, c.esp + slot, lot_seed(city, r, k));
+			const Random rng = seeded(c, depth, Frame(c).local<Random>(0u - slot).addr, lot_seed(city, r, k));
 			if (likely(c, depth, rng)) direct_at<aerial_view_road_to>(c, depth, self, 0, r, k);
 		} else {
 			direct_at<aerial_view_draw_lot>(c, depth, self, r, k, int32_t{AerialView::house}, 0u);
@@ -583,7 +592,7 @@ void aerial_view_draw_houses(rc::Cpu& c, AerialView self, int32_t row, int32_t c
 void aerial_view_plan_roads(rc::Cpu& c, AerialView self) {
 	// The city's generator, where the original's frame has it.
 	constexpr uint32_t depth = 0x30;
-	const Random rng = seeded(c, depth, c.esp - 0x14, city_seed(*self.city()));
+	const Random rng = seeded(c, depth, Frame(c).local<uint8_t>(0x14).addr, city_seed(*self.city()));
 	for (int32_t diagonal = 0; diagonal < 29; ++diagonal) {
 		// From the top right's diagonal to the bottom left's: each from its
 		// top to its bottom.
@@ -639,11 +648,11 @@ uint8_t aerial_view_lot_drawn(rc::Cpu&, AerialView self, int32_t row, int32_t co
 void aerial_view_draw_city(rc::Cpu& c, AerialView self) {
 	// The city's generator, where the original's frame has it.
 	constexpr uint32_t depth = 0x34;
-	const Random rng = seeded(c, depth, c.esp - 0x14, city_seed(*self.city()));
+	const Random rng = seeded(c, depth, Frame(c).local<uint8_t>(0x14).addr, city_seed(*self.city()));
 	// The original asks some things of the global view rather than of this
 	// one (which is it, in the game): whether the city has a building, and
 	// the city and its water for a building it lacks.
-	const AerialView global(c, globals::aerial_view);
+	const AerialView global = the_aerial_view(c);
 	const auto global_has = [&](int32_t b) { return city_has(c, depth, global, b); };
 	// The ruins of a landmark the city built but no longer has.
 	const auto ruins = [&](int32_t art, int32_t x, int32_t y, uint32_t which) {

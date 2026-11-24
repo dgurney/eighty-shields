@@ -8,6 +8,51 @@
 // surface, _itoa's digits) are where the originals' frames have them, the
 // calls below the frame.
 
+#include "civ3/engine/arena.h"
+#include "civ3/engine/native/drawing.h"
+#include "civ3/engine/native/files.h"
+#include "civ3/engine/native/form.h"
+#include "civ3/engine/native/sprites.h"
+#include "civ3/engine/native/surface.h"
+#include "civ3/engine/native/surface_drawing.h"
+#include "civ3/engine/native/text_fields.h"
+#include "civ3/engine/native/text_helpers.h"
+#include "civ3/engine/native/window_create.h"
+#include "civ3/game/audio.h"
+#include "civ3/ui/map_view.h"
+#include "civ3/ui/native/ui_styles.h"
+#include "civ3/engine/files.h"
+#include "civ3/game/labels.h"
+#include "civ3/ui/native/scenario_screen.h"
+#include "civ3/crt/runtime.h"
+#include "civ3/ui/controls.h"
+#include "civ3/ui/list_part.h"
+#include "civ3/source_literals.h"
+#include "civ3/ui/source_literals.h"
+#include "civ3/guest/override.h"
+#include "civ3/guest/frame.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/ui/popup.h"
+#include "civ3/engine/native/text_flow.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_LITERAL(rule_bits, int32_t[12], {
+	64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 131072, 262144
+});
+CIV3_STRING(str_by, " X ");
+CIV3_STRING(str_file_icons, "Art\\file.pcx");
+CIV3_STRING(str_scenario_background, "Art\\Scenario Mgmt\\x_Scenario Mgmt Back.pcx");
+CIV3_STRING(str_scenario_pane, "Art\\Scenario Mgmt\\SCENARIO POP UP.PCX");
+CIV3_STRING(str_scenario_window_labels, "SCENARIO_WINDOW_LABELS");
+CIV3_LITERAL(victory_condition_bits, int32_t[6], {
+	1, 2, 4, 8, 16, 65536
+});
+
+} // namespace source_literals
+} // namespace
+
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/scenario.h"
@@ -16,110 +61,76 @@
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/paths.h"
-#include "civ3/guest/override.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/scenario_screen.h"
 
 #include <string>
 
-CIV3_HAND_WRITTEN(text_reader_construct);
-CIV3_HAND_WRITTEN(text_reader_init);
-CIV3_HAND_WRITTEN(text_reader_open);
-CIV3_HAND_WRITTEN(text_reader_read_line);
-CIV3_HAND_WRITTEN(text_reader_close);
-CIV3_HAND_WRITTEN(text_reader_base_destruct);
-CIV3_HAND_WRITTEN(surface_construct);
-CIV3_HAND_WRITTEN(surface_destruct);
-CIV3_HAND_WRITTEN(surface_release);
-CIV3_HAND_WRITTEN(surface_init);
-CIV3_HAND_WRITTEN(surface_copy_area);
-CIV3_HAND_WRITTEN(pcx_read);
-CIV3_HAND_WRITTEN(sprite_from_surface);
-CIV3_HAND_WRITTEN(sprite_draw);
-CIV3_HAND_WRITTEN(button_create);
-CIV3_HAND_WRITTEN(button_set_tooltip);
-CIV3_HAND_WRITTEN(window_create);
-CIV3_HAND_WRITTEN(window_open);
-CIV3_HAND_WRITTEN(close_popups);
-CIV3_HAND_WRITTEN(play_sound_effect);
-CIV3_HAND_WRITTEN(arena_list_destruct);
-CIV3_HAND_WRITTEN(font_get);
-CIV3_HAND_WRITTEN(surface_set_font);
-CIV3_HAND_WRITTEN(surface_set_style0);
-CIV3_HAND_WRITTEN(surface_draw_text);
-CIV3_HAND_WRITTEN(surface_draw_text_centered);
-CIV3_HAND_WRITTEN(surface_draw_text_fit);
-CIV3_HAND_WRITTEN(surface_draw_text_in);
-CIV3_HAND_WRITTEN(surface_line_height);
-CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_HAND_WRITTEN(game_has_setup_kind);
-CIV3_HAND_WRITTEN(scenario_lists_fill);
-CIV3_HAND_WRITTEN(scenario_screen_list);
-CIV3_HAND_WRITTEN(text_spread);
-CIV3_HAND_WRITTEN(minimap_draw);
-CIV3_HAND_WRITTEN(scenario_screen_delete);
-CIV3_HAND_WRITTEN(scenario_screen_destruct);
-CIV3_HAND_WRITTEN(list_box_destruct);
-CIV3_HAND_WRITTEN(list_part_destruct);
-CIV3_HAND_WRITTEN(form_destruct);
-CIV3_HAND_WRITTEN(sprite_release);
-CIV3_HAND_WRITTEN(list_box_clear);
-CIV3_HAND_WRITTEN(list_box_construct);
-CIV3_HAND_WRITTEN(button_construct);
-CIV3_HAND_WRITTEN(form_construct);
-CIV3_HAND_WRITTEN(operator_delete);
 
 namespace {
 
-namespace globals = civ3::globals;
+CIV3_GLOBAL(close_button_sprites_art, close_button_sprites, civ3::embed<civ3::Sprite>[3]);
+CIV3_GLOBAL(ok_button_sprites_art, ok_button_sprites, civ3::embed<civ3::Sprite>[3]);
+CIV3_GLOBAL(scenario_background_art, scenario_background, civ3::Sprite);
+CIV3_GLOBAL(scenario_icon_bic_art, scenario_icon_bic, civ3::Sprite);
+CIV3_GLOBAL(scenario_icon_bix_art, scenario_icon_bix, civ3::Sprite);
+CIV3_GLOBAL(scenario_icon_file_art, scenario_icon_file, civ3::Sprite);
+CIV3_GLOBAL(scenario_list_bic_data, scenario_list_bic, civ3::NameList);
+CIV3_GLOBAL(scenario_list_biq_data, scenario_list_biq, civ3::NameList);
+CIV3_GLOBAL(scenario_list_bix_data, scenario_list_bix, civ3::NameList);
+CIV3_GLOBAL(scenario_pane_bottom_art, scenario_pane_bottom, civ3::Sprite);
+CIV3_GLOBAL(scenario_pane_bottom_left_art, scenario_pane_bottom_left, civ3::Sprite);
+CIV3_GLOBAL(scenario_pane_bottom_right_art, scenario_pane_bottom_right, civ3::Sprite);
+CIV3_GLOBAL(scenario_pane_left_art, scenario_pane_left, civ3::Sprite);
+CIV3_GLOBAL(scenario_pane_middle_art, scenario_pane_middle, civ3::Surface);
+CIV3_GLOBAL(scenario_pane_right_art, scenario_pane_right, civ3::Sprite);
+CIV3_GLOBAL(scenario_pane_top_art, scenario_pane_top, civ3::Sprite);
+CIV3_GLOBAL(scenario_pane_top_left_art, scenario_pane_top_left, civ3::Sprite);
+CIV3_GLOBAL(scenario_pane_top_right_art, scenario_pane_top_right, civ3::Sprite);
+
 using civ3::gaddr;
 using rc::Cpu;
 
-uint32_t rd(const Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
-void wr(Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
-int32_t global(const Cpu& c, uint32_t a) { return static_cast<int32_t>(rd(c, a)); }
+CIV3_GLOBAL(conquests_scenarios, conquests_scenario_list, civ3::NameList);
+CIV3_GLOBAL(scenario_has_map, scenario_map_sections_loaded, uint32_t);
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-constexpr uint32_t line = 0x104, sprite_size = 0x2c;
+constexpr uint32_t line = 0x104;
 // The screen's lines of Text\labels.txt's SCENARIO_WINDOW_LABELS, from
 // 0x958: its tooltips (0, 1), the prompts without and with a preview (2,
 // 3), the players' and the map's captions (4, 5), the victory conditions'
 // captions with and without the defaults (6, 7), the rules' (8, 9) and the
 // title (10).
-constexpr uint32_t labels = 0x958;
-uint32_t label(uint32_t screen, uint32_t k) { return screen + labels + line * k; }
-// Its picture of the scenario's map (a surface).
-constexpr uint32_t map_at = 0x59c, surface_at = 0x274;
-// Its buttons, OK and close, and its list box.
-constexpr uint32_t ok_at = 0x1b5c, close_at = 0x1488, list_at = 0x2230;
+uint32_t label(civ3::ScenarioScreen screen, uint32_t k) { return screen.labels()[k].addr; }
 
 // lstrcpynA's: at most n - 1 bytes, and a NUL after them.
 void copy_line(Cpu& c, uint32_t to, uint32_t from, uint32_t n) {
 	uint32_t k = 0;
 	for (; k + 1 < n; ++k) {
-		const uint8_t b = rc::rd8(c.mem, from + k);
+		const uint8_t b = civ3::Bytes(c, from).at<uint8_t>(k);
 		if (!b) break;
-		rc::wr8(c.mem, to + k, b);
+		civ3::Bytes(c, to).at<uint8_t>(k) = b;
 	}
-	rc::wr8(c.mem, to + k, 0);
+	civ3::Bytes(c, to).at<uint8_t>(k) = 0;
 }
 
-std::string text(const Cpu& c, uint32_t a) { return civ3::ptr(c, a); }
+std::string text(const Cpu& c, uint32_t a) { return std::string(civ3::Bytes(c, a).str()); }
 // The game's temporary string made `s`, as the originals' strcpy and
 // strcat leave it.
 void temp(Cpu& c, const std::string& s) {
-	for (uint32_t k = 0; k <= s.size(); ++k) rc::wr8(c.mem, globals::temp_str + k, k < s.size() ? s[k] : 0);
+	for (uint32_t k = 0; k <= s.size(); ++k) civ3::temp_str(c).bytes()[k] = k < s.size() ? s[k] : 0;
 }
 
 uint32_t resolve(Cpu& c, uint32_t depth, uint32_t name) {
-	return civ3::direct_at<civ3::paths::scenario_resolve>(c, depth, civ3::Scenario(c, globals::scenario),
+	return civ3::direct_at<civ3::paths::scenario_resolve>(c, depth, civ3::the_scenario(c),
 	                                                      gaddr<const char>(name), true)
 	    .addr;
 }
 
 // The sprite cut from the surface at (x, y), w by h.
 void cut(Cpu& c, uint32_t depth, uint32_t sprite, uint32_t surface, uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
-	civ3::method_at(c, depth, civ3_sprite_from_surface, sprite, {surface, x, y, w, h, 1, 1});
+	civ3::direct_at<civ3::engine::sprite_from_surface>(c, depth, civ3::Sprite(c, sprite), civ3::Surface(c, surface),
+		static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(w), static_cast<int32_t>(h), 1, 1);
 }
 
 // The paint's font and colour, as each text sets them: a size and a style
@@ -129,11 +140,12 @@ constexpr uint32_t black = 0x80000000u;
 // each set-up then asks jgl's IsRGB565 (slot 0xb4), which answers 0
 // (jgl/include/jgl/surface.h, SurfaceFormat).
 void set_font(Cpu& c, uint32_t surface, uint32_t size, uint32_t style) {
-	const uint32_t f = civ3::call(c, civ3_font_get, {size, style, 0});
-	civ3::call_method(c, civ3_surface_set_font, surface, {f, 0, 0, 0});
+	const uint32_t f = civ3::ui::font_get_at(c, 0, static_cast<int32_t>(size), static_cast<int32_t>(style), 0).addr;
+	civ3::direct<civ3::engine::surface_set_font>(c, civ3::Surface(c, surface), civ3::DrawingFont(c, f),
+		civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0));
 }
 void set_color(Cpu& c, uint32_t surface, uint32_t color) {
-	civ3::call_method(c, civ3_surface_set_style0, surface, {color, 0xffffffffu, 2, 2});
+	civ3::direct<civ3::engine::surface_set_style0>(c, civ3::Surface(c, surface), color, 0xffffffffu, 2, 2);
 }
 void font(Cpu& c, uint32_t surface, uint32_t size, uint32_t style, uint32_t color) {
 	set_font(c, surface, size, style);
@@ -141,10 +153,10 @@ void font(Cpu& c, uint32_t surface, uint32_t size, uint32_t style, uint32_t colo
 }
 uint32_t length(const Cpu& c, uint32_t s) { return static_cast<uint32_t>(text(c, s).size()); }
 void centered(Cpu& c, uint32_t surface, uint32_t s, uint32_t x, uint32_t y, uint32_t w) {
-	civ3::call_method(c, civ3_surface_draw_text_centered, surface, {s, x, y, w, length(c, s)});
+	civ3::direct<civ3::engine::surface_draw_text_centered>(c, civ3::Surface(c, surface), s, x, y, w, static_cast<int32_t>(length(c, s)));
 }
 void at(Cpu& c, uint32_t surface, uint32_t s, uint32_t x, uint32_t y) {
-	civ3::call_method(c, civ3_surface_draw_text, surface, {s, x, y, length(c, s)});
+	civ3::direct<civ3::engine::surface_draw_text>(c, civ3::Surface(c, surface), s, x, y, static_cast<int32_t>(length(c, s)));
 }
 
 // _itoa's decimal digits of `v`, into the buffer at `digits` (the
@@ -159,14 +171,14 @@ std::string itoa(Cpu& c, int32_t v, uint32_t digits) {
 void rules(Cpu& c, uint32_t surface, uint32_t bits, uint32_t first, uint32_t end, uint32_t x) {
 	uint32_t n = 0;
 	for (uint32_t k = first; k < end; k += 4) {
-		if (!(civ3::biq::GameSetup(c, globals::game_setup).rules() & rd(c, bits + k - first))) continue;
-		rc::wr8(c.mem, globals::temp_str, 0);
-		const uint32_t s = civ3::call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer,
-		                                     {rd(c, rd(c, globals::text_labels) + k)});
+		if (!(civ3::the_scenario(c).game_setup().rules() & civ3::Bytes(c, bits).at<uint32_t>(k - first).get())) continue;
+		civ3::temp_str(c).bytes()[0] = 0;
+		const uint32_t s = civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
+			civ3::StringPool(c, civ3::the_text_buffer(c).addr), gaddr<const char>(civ3::text_labels(c)[k / 4].get())).addr;
 		temp(c, text(c, s));
-		const uint32_t y = civ3::call_method(c, civ3_surface_line_height, surface) * n + 0x15d;
+		const uint32_t y = civ3::direct<civ3::engine::surface_line_height>(c, civ3::Surface(c, surface)) * n + 0x15d;
 		++n;
-		at(c, surface, globals::temp_str, x, y);
+		at(c, surface, civ3::temp_str(c).addr, x, y);
 	}
 }
 
@@ -176,106 +188,113 @@ namespace civ3::ui {
 
 // The atexit end of Conquests!' list (0x0059eb50): its list's base's.
 void conquests_scenario_list_destruct(Cpu& c) {
-	const uint32_t base = globals::conquests_scenario_list + 0x28;
-	call_method(c, civ3_arena_list_destruct, base);
-	wr(c, base, globals::arena_object_vtable);
-	wr(c, globals::object_arena, rd(c, base + 4));
+	const NameList list = conquests_scenarios(c);
+	direct<ui::arena_list_destruct>(c, gaddr<void>(list.base_vtable().addr));
+	list.base_vtable() = CIV3_VTABLE(arena_object_vtable).addr;
+	object_arena(c).set(list.base_arena());
 }
 
-void scenario_screen_load_labels(Cpu& c, uint32_t self) {
+void scenario_screen_load_labels(Cpu& c, civ3::ScenarioScreen self) {
 	constexpr uint32_t depth = 0x22c;
-	const uint32_t reader = c.esp - 0x228;
-	method_at(c, depth, civ3_text_reader_construct, reader);
-	method_at(c, depth, civ3_text_reader_init, reader, {0x104});
-	const uint32_t file = resolve(c, depth + 4, globals::str_main_gui_labels);
-	if (!method_at(c, depth, civ3_text_reader_open, reader, {file, globals::str_scenario_window_labels})) {
+	const TextReader reader = Frame(c).local<TextReader>(0x228);
+	civ3::direct_at<civ3::engine::text_reader_construct>(c, depth, reader);
+	civ3::direct_at<civ3::engine::text_reader_init>(c, depth, reader, 0x104);
+	const uint32_t file = resolve(c, depth + 4, ::civ3::source_literals::str_main_gui_labels.ptr().addr);
+	if (!civ3::direct_at<civ3::engine::text_reader_open>(c, depth, reader, file,
+		::source_literals::str_scenario_window_labels.ptr().addr)) {
 		for (uint32_t k = 0; k < 11; ++k) {
-			rc::wr8(c.mem, label(self, k), 0);
-			copy_line(c, label(self, k), method_at(c, depth + 12, civ3_text_reader_read_line, reader), line);
+			self.labels()[k].bytes()[0] = 0;
+			copy_line(c, label(self, k), civ3::direct_at<civ3::engine::text_reader_read_line>(c, depth + 12,
+				reader), line);
 		}
-		method_at(c, depth + 8, civ3_text_reader_close, reader);
+		civ3::direct_at<civ3::engine::text_reader_close>(c, depth + 8, reader);
 	}
-	wr(c, reader, globals::text_reader_vtable);
-	method_at(c, depth, civ3_text_reader_base_destruct, reader);
+	reader.vtable() = CIV3_VTABLE(text_reader_vtable);
+	civ3::direct_at<civ3::engine::text_reader_base_destruct>(c, depth, reader);
 }
 
 // The background, the list box's frame (eight sprites and the middle's
 // surface) from Art\Scenario Mgmt\SCENARIO POP UP.PCX, and the icons of a
 // BIC, a BIX and another file from Art\file.pcx, into the screen's globals.
-void scenario_screen_load_art(Cpu& c, uint32_t) {
+void scenario_screen_load_art(Cpu& c, ScenarioScreen) {
 	constexpr uint32_t depth = 0x2c8;
-	const uint32_t surface = c.esp - 0x2c4;
-	method_at(c, depth, civ3_surface_construct, surface);
+	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	const auto read = [&](uint32_t name) {
-		method_at(c, depth, civ3_pcx_read, surface, {resolve(c, depth, name), 0, 0, 0x100, 2});
+		civ3::direct_at<civ3::engine::pcx_read>(c, depth, surface, resolve(c, depth, name), 0, 0,
+			0x100, 2);
 	};
-	read(globals::str_scenario_background);
-	const uint32_t jgl = rd(c, surface + 4);
-	const uint32_t h = jgl ? virtual_at(c, depth, jgl, 0xdc) : 0;
-	const uint32_t w = jgl ? virtual_at(c, depth, rd(c, surface + 4), 0xd8) : 0;
-	method_at(c, depth, civ3_sprite_from_surface, globals::scenario_background, {surface, 0, 0, w, h, 1, 1});
-	method_at(c, depth, civ3_surface_release, surface);
-	read(globals::str_scenario_pane);
+	read(::source_literals::str_scenario_background.ptr().addr);
+	const JglSurface drawing(c, surface.jgl_surface());
+	const int32_t h = drawing ? drawing.height_at(c, depth) : 0;
+	const int32_t w = drawing ? JglSurface(c, surface.jgl_surface()).width_at(c, depth) : 0;
+	civ3::direct_at<civ3::engine::sprite_from_surface>(c, depth, civ3::Sprite(c, scenario_background_art(c).addr),
+		surface, 0, 0, static_cast<int32_t>(w), static_cast<int32_t>(h), 1, 1);
+	civ3::direct_at<civ3::engine::surface_release>(c, depth, surface);
+	read(::source_literals::str_scenario_pane.ptr().addr);
 	const struct {
 		uint32_t sprite, x, y;
 	} pane[] = {
-		{globals::scenario_pane_top_left, 0xfb, 1},    {globals::scenario_pane_top, 0x139, 1},
-		{globals::scenario_pane_top_right, 0x177, 1},  {globals::scenario_pane_left, 0xfb, 0x2e},
-		{globals::scenario_pane_right, 0x177, 0x2e},   {globals::scenario_pane_bottom_left, 0xfb, 0x5b},
-		{globals::scenario_pane_bottom, 0x139, 0x5b},  {globals::scenario_pane_bottom_right, 0x177, 0x5b},
+		{scenario_pane_top_left_art(c).addr, 0xfb, 1},    {scenario_pane_top_art(c).addr, 0x139, 1},
+		{scenario_pane_top_right_art(c).addr, 0x177, 1},  {scenario_pane_left_art(c).addr, 0xfb, 0x2e},
+		{scenario_pane_right_art(c).addr, 0x177, 0x2e},   {scenario_pane_bottom_left_art(c).addr, 0xfb, 0x5b},
+		{scenario_pane_bottom_art(c).addr, 0x139, 0x5b},  {scenario_pane_bottom_right_art(c).addr, 0x177, 0x5b},
 	};
-	for (const auto& p : pane) cut(c, depth, p.sprite, surface, p.x, p.y, 0x3d, 0x2c);
-	method_at(c, depth, civ3_surface_init, globals::scenario_pane_middle, {0x3d, 0x2c, 0, 1, 0, 0});
-	method_at(c, depth, civ3_surface_copy_area, surface, {globals::scenario_pane_middle, 0x139, 0x2e, 0, 0, 0x3d, 0x2c});
-	method_at(c, depth, civ3_surface_release, surface);
-	read(globals::str_file_icons);
-	cut(c, depth, globals::scenario_icon_bic, surface, 0x41, 1, 0x10, 0xe);
-	cut(c, depth, globals::scenario_icon_bix, surface, 0x31, 1, 0x10, 0xe);
-	cut(c, depth, globals::scenario_icon_file, surface, 0x51, 1, 0x10, 0xe);
-	method_at(c, depth, civ3_surface_release, surface);
-	method_at(c, depth, civ3_surface_destruct, surface);
+	for (const auto& p : pane) cut(c, depth, p.sprite, surface.addr, p.x, p.y, 0x3d, 0x2c);
+	civ3::direct_at<civ3::engine::surface_init>(c, depth, civ3::Surface(c, scenario_pane_middle_art(c).addr), 0x3d,
+		0x2c, 0, 1, 0, 0);
+	civ3::direct_at<civ3::engine::surface_copy_area>(c, depth, surface, scenario_pane_middle_art(c), 0x139, 0x2e,
+		0, 0, 0x3d, 0x2c);
+	civ3::direct_at<civ3::engine::surface_release>(c, depth, surface);
+	read(::source_literals::str_file_icons.ptr().addr);
+	cut(c, depth, scenario_icon_bic_art(c).addr, surface.addr, 0x41, 1, 0x10, 0xe);
+	cut(c, depth, scenario_icon_bix_art(c).addr, surface.addr, 0x31, 1, 0x10, 0xe);
+	cut(c, depth, scenario_icon_file_art(c).addr, surface.addr, 0x51, 1, 0x10, 0xe);
+	civ3::direct_at<civ3::engine::surface_release>(c, depth, surface);
+	civ3::direct_at<civ3::engine::surface_destruct>(c, depth, surface);
 }
 
 // OK (-1) and close (-2), with their tooltips (the labels' 0x104 and 0)
 // and their three sprites each, shown.
-void scenario_screen_make_buttons(Cpu& c, uint32_t self) {
+void scenario_screen_make_buttons(Cpu& c, civ3::ScenarioScreen self) {
 	const struct {
-		uint32_t at, id, x, sprites, tip;
+		Button button;
+		int32_t id, x;
+		Array<Sprite, 3> sprites;
+		uint32_t tip;
 	} buttons[] = {
-		{ok_at, 0xffffffffu, 0x3c5, globals::ok_button_sprites, label(self, 1)},
-		{close_at, 0xfffffffeu, 0x3e3, globals::close_button_sprites, label(self, 0)},
+		{self.ok_button(), -1, 0x3c5, ok_button_sprites_art(c), label(self, 1)},
+		{self.close_button(), -2, 0x3e3, close_button_sprites_art(c), label(self, 0)},
 	};
 	for (const auto& b : buttons) {
-		const uint32_t button = self + b.at;
-		method_at(c, 8, civ3_button_create, button,
-		          {0, b.id, b.x, 0x2df, rd(c, b.sprites + 0x18), rd(c, b.sprites + 0x1c), self, 0});
-		for (uint32_t k = 0; k < 3; ++k) wr(c, button + 0x654 + 4 * k, b.sprites + sprite_size * k);
-		method_at(c, 8, civ3_button_set_tooltip, button, {b.tip});
-		virtual_at(c, 8, button, 8);
+		const Sprite normal = b.sprites[0];
+		direct_at<ui::button_create>(c, 8, b.button, 0, b.id, b.x, 0x2df, normal.width(), normal.height(), gaddr<void>(self.addr), 0);
+		for (uint32_t k = 0; k < 3; ++k) b.button.images()[k] = b.sprites[k].addr;
+		direct_at<ui::button_set_tooltip>(c, 8, b.button, b.tip);
+		b.button.control().form().window().close_at(c, 8);
 	}
 }
 
-void scenario_screen_run(Cpu& c, uint32_t self) {
+void scenario_screen_run(Cpu& c, civ3::ScenarioScreen self) {
 	constexpr uint32_t depth = 8;
 	direct_at<scenario_screen_load_labels>(c, depth, self);
 	direct_at<scenario_screen_load_art>(c, depth, self);
-	direct_at<scenario_list::fill>(c, depth, ScenarioScreen(c, self));
-	const int32_t w = global(c, globals::scenario_background + 0x18), h = global(c, globals::scenario_background + 0x1c);
-	method_at(c, depth, civ3_window_create, self,
-	          {u32((global(c, globals::screen_width) - w) / 2), u32((global(c, globals::screen_height) - h) / 2), u32(w),
-	           u32(h), 0, 0, 0, 0, 0});
+	direct_at<scenario_list::fill>(c, depth, self);
+	const Sprite background(c, scenario_background_art(c).addr);
+	const int32_t w = background.width(), h = background.height();
+	civ3::direct_at<civ3::engine::window_create>(c, depth, self.form(),
+		(civ3::the_scenario(c).screen_width().get() - w) / 2, (civ3::the_scenario(c).screen_height().get() - h) / 2,
+		w, h, 0, 0, civ3::Window(c, 0), civ3::Window(c, 0), civ3::engine::WindowFrameMetrics(c, 0));
 	direct_at<scenario_screen_make_buttons>(c, depth, self);
-	direct_at<scenario_list::show>(c, depth, ScenarioScreen(c, self));
-	method_at(c, depth, civ3_window_open, self, {0});
+	direct_at<scenario_list::show>(c, depth, self);
+	civ3::direct_at<civ3::ui::window_open>(c, depth, self.form().window(), 0);
 	// The list box's window, by its virtual base, its OK and its close
 	// button shown (their slot 4).
-	const uint32_t list = self + list_at;
-	const uint32_t list_window = list + 4 + rd(c, rd(c, list + 4) + 4);
-	virtual_at(c, depth, list_window, 4, {0});
-	virtual_at(c, depth, self + ok_at, 4, {0});
-	virtual_at(c, depth, self + close_at, 4, {0});
-	call_at(c, depth, civ3_close_popups, {0});
-	virtual_at(c, depth, self, 0x110, {0, 0, 0});
+	self.list().window().window().open_at(c, depth, 0);
+	self.ok_button().control().form().window().open_at(c, depth, 0);
+	self.close_button().control().form().window().open_at(c, depth, 0);
+	direct_at<ui::close_popups>(c, depth, false);
+	self.form().window().run_at(c, depth, 0, 0, 0);
 	direct<scenario_screen_end>(c, self);
 }
 
@@ -284,10 +303,10 @@ void scenario_screen_run(Cpu& c, uint32_t self) {
 // width over its height (an integer quotient) where that is above 1, or
 // its width by the height over the width where that is 0; its width made
 // even; drawn by the minimap's draw, and previewed 2. Else previewed 0.
-void scenario_screen_describe(Cpu& c, uint32_t self) {
-	method_at(c, 8, civ3_surface_release, self + map_at);
-	if (!rd(c, globals::scenario_map_sections_loaded)) {
-		ScenarioScreen(c, self).previewed() = 0;
+void scenario_screen_describe(Cpu& c, civ3::ScenarioScreen self) {
+	civ3::direct_at<civ3::engine::surface_release>(c, 8, self.preview());
+	if (!scenario_has_map(c)) {
+		self.previewed() = 0;
 		return;
 	}
 	const Map map = the_map(c);
@@ -296,20 +315,22 @@ void scenario_screen_describe(Cpu& c, uint32_t self) {
 	if (ratio > 1) h = 0x6e / ratio;
 	else if (ratio < 1) w = 0xe6 / (map.height() / map.width());
 	if (w & 1) ++w;
-	method_at(c, 0x14, civ3_surface_init, self + map_at, {u32(w), u32(h), 0x10, 1, 0, 0});
-	call_at(c, 0x14, civ3_minimap_draw, {self + map_at, u32(w), u32(h)});
-	ScenarioScreen(c, self).previewed() = 2;
+	civ3::direct_at<civ3::engine::surface_init>(c, 0x14, self.preview(), u32(w), u32(h), 0x10, 1,
+		0, 0);
+	civ3::direct_at<civ3::ui::minimap_draw>(c, 0x14, self.preview(), w, h);
+	self.previewed() = 2;
 }
 
 // The paint (its vtable's): the background, the title, then the chosen
 // scenario's description, which the original's tail jump to it draws.
-void scenario_screen_paint(Cpu& c, uint32_t self) {
-	const uint32_t surface = self ? self + surface_at : 0;
-	method_at(c, 0x10, civ3_sprite_draw, globals::scenario_background, {surface, 0, 0, 0});
-	font(c, self + surface_at, 0x18, 0, black);
+void scenario_screen_paint(Cpu& c, civ3::ScenarioScreen self) {
+	const uint32_t surface = self ? self.form().surface().addr : 0;
+	civ3::direct_at<civ3::engine::sprite_draw>(c, 0x10, civ3::Sprite(c, scenario_background_art(c).addr),
+		civ3::Surface(c, surface), 0, 0, civ3::Palette(c, 0));
+	font(c, self.form().surface().addr, 0x18, 0, black);
 	temp(c, text(c, label(self, 10)));
-	call_at(c, 0x10, civ3_text_spread, {globals::temp_str, 0x1000, 0x20, 2});
-	centered(c, self + surface_at, globals::temp_str, 0xd3, 0x1c, 0x22e);
+	civ3::direct_at<civ3::engine::text_spread>(c, 0x10, civ3::temp_str(c).addr, 0x1000, 0x20, 2);
+	centered(c, self.form().surface().addr, civ3::temp_str(c).addr, 0xd3, 0x1c, 0x22e);
 	scenario_screen_draw_description(c, self);
 }
 
@@ -319,100 +340,108 @@ void scenario_screen_paint(Cpu& c, uint32_t self) {
 // of GAME's), the rules, then the map's picture or the prompt (with or
 // without a preview), and the map's size where it has one. The digits of
 // _itoa go where the original's frame has them, 0x50 below the entry.
-void scenario_screen_draw_description(Cpu& c, uint32_t self) {
+void scenario_screen_draw_description(Cpu& c, civ3::ScenarioScreen self) {
 	constexpr uint32_t depth = 0x6c;
-	const uint32_t digits = c.esp - 0x50;
-	const uint32_t s = self + surface_at;
-	const Scenario sc(c, globals::scenario);
-	const bool has_map = rd(c, globals::scenario_map_sections_loaded) != 0;
+	const uint32_t digits = Frame(c).local<char[16]>(0x50).addr;
+	const uint32_t s = self.form().surface().addr;
+	const Scenario sc = civ3::the_scenario(c);
+	const bool has_map = scenario_has_map(c) != 0;
 	const bool has_players = sc.leader_count() > 0 && sc.first_human_player() > -1;
 	if (has_map || has_players) {
 		font(c, s, 0x12, 0, black);
-		std::string t = text(c, label(self, 4)) + text(c, globals::str_space);
+		std::string t = text(c, label(self, 4)) + text(c, ::civ3::source_literals::str_space.ptr().addr);
 		t += itoa(c, has_players ? sc.leader_count().get() : the_map(c).civ_count().get(), digits);
 		temp(c, t);
-		centered(c, s, globals::temp_str, 0x1f6, 0x5a, 0x1c5);
+		centered(c, s, civ3::temp_str(c).addr, 0x1f6, 0x5a, 0x1c5);
 	}
 	set_font(c, s, 0x16, 0);
 	set_color(c, s, 0x80007fd9u);
 	temp(c, text(c, sc.version().title().addr));
-	centered(c, s, globals::temp_str, 0x1f6, 0x7c, 0x1c5);
+	centered(c, s, civ3::temp_str(c).addr, 0x1f6, 0x7c, 0x1c5);
 	font(c, s, 0xe, 0, black);
-	call_method(c, civ3_surface_draw_text_fit, s, {sc.version().description().addr, 0x1f6, 0xaa, 0x1c5});
+	direct<engine::surface_draw_text_fit>(c, Surface(c, s), sc.version().description().addr, 0x1f6, 0xaa, 0x1c5);
 	font(c, s, 0x12, 2, black);
-	const bool kind = static_cast<uint8_t>(call_method(c, civ3_game_has_setup_kind, globals::game, {2})) != 0;
+	const bool kind = static_cast<uint8_t>(civ3::direct<civ3::game::has_setup_kind>(c, civ3::the_game(c),
+		2)) != 0;
 	centered(c, s, label(self, kind ? 6 : 7), 0x1f6, 0x140, 0x1c5);
-	const civ3::biq::GameSetup setup(c, globals::game_setup);
+	const civ3::biq::GameSetup setup = civ3::the_scenario(c).game_setup();
 	if (setup.default_victory_conditions()) {
 		font(c, s, 0xe, 2, black);
 		at(c, s, label(self, 9), 0x1f6, 0x15d);
 	} else {
 		font(c, s, 0xe, 0, black);
-		rules(c, s, globals::victory_condition_bits, 0x89c, 0x8b4, 0x1eb);
+		rules(c, s, ::source_literals::victory_condition_bits.ptr().addr, 0x89c, 0x8b4, 0x1eb);
 	}
 	if (setup.use_default_rules()) {
 		font(c, s, 0xe, 2, black);
 		at(c, s, label(self, 8), 0x2e7, 0x15d);
 	} else {
 		font(c, s, 0xe, 0, black);
-		rules(c, s, globals::rule_bits, 0x8b4, 0x8e4, 0x2dc);
+		rules(c, s, ::source_literals::rule_bits.ptr().addr, 0x8b4, 0x8e4, 0x2dc);
 	}
-	switch (ScenarioScreen(c, self).previewed()) {
+	switch (self.previewed()) {
 	case 2: {
-		const uint32_t map = self + map_at;
-		const auto slot = [&](uint32_t n) { return rd(c, map + 4) ? virtual_at(c, depth, rd(c, map + 4), n) : 0; };
-		const uint32_t mh = slot(0xdc), mw = slot(0xd8), mh2 = slot(0xdc), mw2 = slot(0xd8);
-		method_at(c, depth, civ3_surface_copy_area, map,
-		          {s, 0, 0, u32((0xe6 - static_cast<int32_t>(mw2)) / 2 + 0x26f), u32((0x6e - static_cast<int32_t>(mh2)) / 2 + 0x213), mw, mh});
+		const Surface map = self.preview();
+		const auto dimension = [&](bool height) {
+			const JglSurface drawing(c, map.jgl_surface());
+			return drawing ? (height ? drawing.height_at(c, depth) : drawing.width_at(c, depth)) : 0;
+		};
+		const uint32_t mh = dimension(true), mw = dimension(false),
+			mh2 = dimension(true), mw2 = dimension(false);
+		civ3::direct_at<civ3::engine::surface_copy_area>(c, depth, map, Surface(c, s), 0, 0,
+			u32((0xe6 - static_cast<int32_t>(mw2)) / 2 + 0x26f),
+			u32((0x6e - static_cast<int32_t>(mh2)) / 2 + 0x213), mw, mh);
 		break;
 	}
 	case 1:
 		font(c, s, 0x10, 2, black);
-		call_method(c, civ3_surface_draw_text_in, s, {label(self, 3), 0x26f, 0x213, 0xe6, 0x6e, length(c, label(self, 3))});
+		direct<engine::surface_draw_text_in>(c, Surface(c, s), label(self, 3), 0x26f, 0x213, 0xe6, 0x6e, static_cast<int32_t>(length(c, label(self, 3))));
 		break;
 	case 0:
 		font(c, s, 0x10, 2, black);
-		call_method(c, civ3_surface_draw_text_in, s, {label(self, 2), 0x26f, 0x213, 0xe6, 0x6e, length(c, label(self, 2))});
+		direct<engine::surface_draw_text_in>(c, Surface(c, s), label(self, 2), 0x26f, 0x213, 0xe6, 0x6e, static_cast<int32_t>(length(c, label(self, 2))));
 		break;
 	default: break;
 	}
 	if (!has_map) return;
 	font(c, s, 0x12, 0, black);
-	std::string t = text(c, label(self, 5)) + text(c, globals::str_space);
+	std::string t = text(c, label(self, 5)) + text(c, ::civ3::source_literals::str_space.ptr().addr);
 	t += itoa(c, the_map(c).width().get(), digits);
-	t += text(c, globals::str_by);
+	t += text(c, ::source_literals::str_by.ptr().addr);
 	t += itoa(c, the_map(c).height().get(), digits);
 	temp(c, t);
-	centered(c, s, globals::temp_str, 0x26f, 0x28a, 0xe6);
+	centered(c, s, civ3::temp_str(c).addr, 0x26f, 0x28a, 0xe6);
 }
 
 // A row's icon (the list box's draw callback): the file's of the row's id
 // in the first list that has it, BIQs', BICs' then BIXs', centred in the
 // row's height a quarter of the icon's width in. Each list's cursor is left
 // at its search's end.
-void scenario_row_draw(Cpu& c, uint32_t owner, int32_t id, uint32_t, int32_t x, int32_t y, int32_t height) {
-	if (const uint32_t jgl = rd(c, globals::jgl)) virtual_at(c, 8, jgl, 0x9c, {1, 1, 1});
+void scenario_row_draw(Cpu& c, Form owner, int32_t id, uint32_t, int32_t x, int32_t y, int32_t height) {
+	if (const JglObject jgl = *jgl_object_ptr(c)) jgl.set_sprite_scale_at(c, 8, 1, 1, 1);
 	const struct {
 		uint32_t list, icon;
 	} lists[] = {
-		{globals::scenario_list_biq, globals::scenario_icon_file},
-		{globals::scenario_list_bic, globals::scenario_icon_bic},
-		{globals::scenario_list_bix, globals::scenario_icon_bix},
+		{scenario_list_biq_data(c).addr, scenario_icon_file_art(c).addr},
+		{scenario_list_bic_data(c).addr, scenario_icon_bic_art(c).addr},
+		{scenario_list_bix_data(c).addr, scenario_icon_bix_art(c).addr},
 	};
 	for (const auto& l : lists) {
-		const NameList list(c.mem, l.list);
+		const NameList list(c, l.list);
 		if (!list.first()) continue;
 		list.index() = 0;
 		list.cursor() = list.first().get();
 		for (int32_t k = 0; k < list.count(); ++k) {
-			if (static_cast<int32_t>(rd(c, list.cursor() + 4)) == id) {
-				const int32_t w = global(c, l.icon + 0x18), h = global(c, l.icon + 0x1c);
-				method_at(c, 8, civ3_sprite_draw, l.icon,
-				          {owner ? owner + surface_at : 0, u32(w / 4 + x), u32((height - h) / 2 + y), 0});
+			if (list.at_cursor().id() == id) {
+				const Sprite icon(c, l.icon);
+				const int32_t w = icon.width(), h = icon.height();
+				civ3::direct_at<civ3::engine::sprite_draw>(c, 8, civ3::Sprite(c, l.icon),
+					owner ? owner.surface() : Surface(c, 0), u32(w / 4 + x), u32((height - h) / 2 + y),
+					civ3::Palette(c, 0));
 				return;
 			}
 			list.index() += 1;
-			list.cursor() = rd(c, list.cursor() + 0xc);
+			list.cursor() = list.at_cursor().next().get();
 		}
 	}
 }
@@ -420,24 +449,24 @@ void scenario_row_draw(Cpu& c, uint32_t owner, int32_t id, uint32_t, int32_t x, 
 // Its buttons' handler (a vtable slot): close (-2) empties the path, with
 // sound 1; OK (-1) empties the BIQ data, with sound 0; either closes the
 // screen (its slot 8).
-void scenario_screen_button(Cpu& c, uint32_t self, int32_t id) {
+void scenario_screen_button(Cpu& c, civ3::ScenarioScreen self, int32_t id) {
 	if (id == -2) {
-		rc::wr8(c.mem, self + 0x854, 0);
-		call(c, civ3_play_sound_effect, {1});
+		self.path().bytes()[0] = 0;
+		civ3::direct<civ3::game::play_sound_effect>(c, 1);
 	} else if (id == -1) {
-		direct<scenario::set_up>(c, Scenario(c, globals::scenario));
-		call(c, civ3_play_sound_effect, {0});
+		direct<scenario::set_up>(c, civ3::the_scenario(c));
+		civ3::direct<civ3::game::play_sound_effect>(c, 0);
 	} else {
 		return;
 	}
-	virtual_at(c, 4, self, 8);
+	self.form().window().close_at(c, 4);
 }
 
 // Its slot that sets the list box's selection: its slot 0x104 with the
 // argument, then 0xd4 with none.
-void scenario_screen_select(Cpu& c, uint32_t self, uint32_t arg) {
-	virtual_at(c, 4, self, 0x104, {arg});
-	virtual_at(c, 4, self, 0xd4, {0xffffffffu});
+void scenario_screen_select(Cpu& c, civ3::ScenarioScreen self, uint32_t arg) {
+	self.form().window().list_selection_at(c, 4, static_cast<int32_t>(arg));
+	self.form().window().invoke_button_at(c, 4, -1);
 }
 
 // The screen's end (0x0059ce50): its two buttons hidden (their slot
@@ -445,30 +474,30 @@ void scenario_screen_select(Cpu& c, uint32_t self, uint32_t arg) {
 // box cleared, its art released, Conquests!'s three lists of scenarios
 // cleared (the same) with their cursors' index 0, and its surface at 0x59c
 // released, a tail call. Its result is the release's.
-uint32_t scenario_screen_end(Cpu& c, uint32_t self) {
+uint32_t scenario_screen_end(Cpu& c, civ3::ScenarioScreen self) {
 	constexpr uint32_t depth = 0x14;
-	virtual_at(c, depth, self + close_at, 0x170);
-	virtual_at(c, depth, self + ok_at, 0x170);
-	const ListBox box(c, self + list_at);
+	self.close_button().control().form().window().reset_at(c, depth);
+	self.ok_button().control().form().window().reset_at(c, depth);
+	const ListBox box = self.list();
 	const ListBoxBase base = box.base();
 	name_list_clear(c, base.rows());
 	base.selected() = 0;
 	box.top() = 0;
 	box.lines() = 0;
 	direct_at<list_box_clear>(c, depth, box);
-	method_at(c, depth, civ3_surface_release, globals::scenario_pane_middle);
+	civ3::direct_at<civ3::engine::surface_release>(c, depth, civ3::Surface(c, scenario_pane_middle_art(c).addr));
 	for (const uint32_t sprite :
-	     {globals::scenario_background, globals::scenario_pane_bottom, globals::scenario_pane_bottom_left,
-	      globals::scenario_pane_bottom_right, globals::scenario_pane_left, globals::scenario_pane_right,
-	      globals::scenario_pane_top, globals::scenario_pane_top_left, globals::scenario_pane_top_right,
-	      globals::scenario_icon_bic, globals::scenario_icon_bix})
-		method_at(c, depth, civ3_sprite_release, sprite);
-	for (const uint32_t list : {globals::scenario_list_bic, globals::scenario_list_bix, globals::scenario_list_biq}) {
+	     {scenario_background_art(c).addr, scenario_pane_bottom_art(c).addr, scenario_pane_bottom_left_art(c).addr,
+	      scenario_pane_bottom_right_art(c).addr, scenario_pane_left_art(c).addr, scenario_pane_right_art(c).addr,
+	      scenario_pane_top_art(c).addr, scenario_pane_top_left_art(c).addr, scenario_pane_top_right_art(c).addr,
+	      scenario_icon_bic_art(c).addr, scenario_icon_bix_art(c).addr})
+		(civ3::direct_at<civ3::engine::sprite_release>(c, depth, civ3::Sprite(c, sprite)));
+	for (const uint32_t list : {scenario_list_bic_data(c).addr, scenario_list_bix_data(c).addr, scenario_list_biq_data(c).addr}) {
 		const NameList l(c, list);
 		name_list_clear(c, l);
 		l.index() = 0;
 	}
-	return method_at(c, 0, civ3_surface_release, self + 0x59c);
+	return civ3::direct_at<civ3::engine::surface_release>(c, 0, self.preview());
 }
 
 } // namespace civ3::ui
@@ -477,35 +506,37 @@ uint32_t scenario_screen_end(Cpu& c, uint32_t self) {
 // list box (its own destructor's, its list part's, then its form's), its
 // two buttons (their destructors inlined), its surface
 // at 0x59c, then its form.
-CIV3_THISCALL(scenario_screen_destruct, 0) {
-	const uint32_t self = c.ecx;
-	rc::wr32(c.mem, self, civ3::globals::scenario_screen_vtable);
-	rc::wr32(c.mem, self + civ3::Form::surface_at, civ3::globals::scenario_screen_part_vtable);
+uint32_t civ3::ui::scenario_screen_destruct(rc::Cpu& c, const civ3::ScenarioScreen self) {
+	self.form().window().vtable() = CIV3_VTABLE(scenario_screen_vtable).addr;
+	self.form().surface().vtable() = CIV3_VTABLE(scenario_screen_part_vtable).addr;
 	civ3::direct<civ3::ui::scenario_screen_end>(c, self);
 	// The list box's own destructor and its form's take its form part, 0x64
 	// into it, as the popup's choices' do (popup_choices_life.cpp).
-	const uint32_t list = self + list_at;
-	civ3::call_method(c, civ3_list_box_destruct, list + 0x64);
-	civ3::call_method(c, civ3_list_part_destruct, list + 0x5dc);
-	civ3::call_method(c, civ3_form_destruct, list + 0x64);
-	for (const uint32_t at : {ok_at, close_at})
-		civ3::ui::destruct_popup_button<civ3::ui::Inline::once>(c, 0, civ3::Button(c, self + at));
-	civ3::call_method(c, civ3_surface_destruct, self + 0x59c);
-	return civ3::call_method(c, civ3_form_destruct, self);
+	const civ3::ListBox list = self.list();
+	civ3::direct<civ3::ui::list_box_destruct>(c, list.standalone_form());
+	civ3::direct<civ3::ui::list_part_destruct>(c, list.standalone_part());
+	civ3::direct<civ3::engine::form_destruct>(c, list.standalone_form());
+	for (const Button button : {self.ok_button(), self.close_button()})
+		civ3::ui::destruct_popup_button<civ3::ui::Inline::once>(c, 0, button);
+	civ3::direct<civ3::engine::surface_destruct>(c, self.preview());
+	return civ3::direct<civ3::engine::form_destruct>(c, self.form());
 }
+CIV3_ADAPTER(scenario_screen_destruct, civ3::ui::scenario_screen_destruct);
 // Its deleting destructor (0x0059cd30).
-CIV3_THISCALL(scenario_screen_delete, 1) {
-	const uint32_t self = c.ecx;
-	civ3::call_method(c, civ3_scenario_screen_destruct, self);
-	if (A(0) & 1) civ3::call(c, civ3_operator_delete, {self});
+civ3::ScenarioScreen civ3::ui::scenario_screen_delete(rc::Cpu& c, ScenarioScreen self, uint32_t flags) {
+	civ3::direct<scenario_screen_destruct>(c, self);
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, gaddr<void>(self.addr));
 	return self;
 }
 
 // The surface part's deleting destructor: the screen's, `this` moved back
 // to it.
-CIV3_THISCALL(scenario_screen_surface_delete, 1) {
-	return civ3::call_method(c, civ3_scenario_screen_delete, c.ecx - 0x274, {A(0)});
+civ3::ScenarioScreen civ3::ui::scenario_screen_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags) {
+	return civ3::direct<scenario_screen_delete>(c, ScenarioScreen(c, Form::from_surface(surface).addr), flags);
 }
+
+CIV3_ADAPTER(scenario_screen_delete, civ3::ui::scenario_screen_delete);
+CIV3_ADAPTER(scenario_screen_surface_delete, civ3::ui::scenario_screen_surface_delete);
 
 CIV3_ADAPTER(conquests_scenario_list_destruct, civ3::ui::conquests_scenario_list_destruct);
 CIV3_ADAPTER(scenario_screen_load_labels, civ3::ui::scenario_screen_load_labels);
@@ -522,16 +553,18 @@ CIV3_ADAPTER(scenario_screen_end, civ3::ui::scenario_screen_end);
 // The constructor (scenario_screen_construct): the form, its surface at
 // 0x59c, its two buttons and its list box (complete), then its argument at
 // 0x2908 and the screen's vtables. Its `this`.
-CIV3_THISCALL(scenario_screen_construct, 1) {
+civ3::ScenarioScreen civ3::ui::scenario_screen_construct(rc::Cpu& c, ScenarioScreen screen, int32_t scenarios) {
 	constexpr uint32_t depth = 0x14;
-	const uint32_t self = c.ecx, arg = A(0);
-	civ3::method_at(c, depth, civ3_form_construct, self);
-	civ3::method_at(c, depth, civ3_surface_construct, self + 0x59c);
-	civ3::method_at(c, depth, civ3_button_construct, self + close_at);
-	civ3::method_at(c, depth, civ3_button_construct, self + ok_at);
-	civ3::method_at(c, depth, civ3_list_box_construct, self + list_at, {1});
-	rc::wr32(c.mem, self + 0x2908, arg);
-	rc::wr32(c.mem, self, civ3::globals::scenario_screen_vtable);
-	rc::wr32(c.mem, self + civ3::Form::surface_at, civ3::globals::scenario_screen_part_vtable);
-	return self;
+	const ScenarioScreen self = screen;
+	civ3::direct_at<civ3::engine::form_construct>(c, depth, self.form());
+	civ3::direct_at<civ3::engine::surface_construct>(c, depth, self.preview());
+	civ3::direct_at<civ3::ui::button_construct>(c, depth, self.close_button());
+	civ3::direct_at<civ3::ui::button_construct>(c, depth, self.ok_button());
+	civ3::direct_at<civ3::ui::list_box_construct>(c, depth, self.list(), 1);
+	screen.scenarios() = scenarios;
+	self.form().window().vtable() = CIV3_VTABLE(scenario_screen_vtable).addr;
+	self.form().surface().vtable() = CIV3_VTABLE(scenario_screen_part_vtable).addr;
+	return screen;
 }
+
+CIV3_ADAPTER(scenario_screen_construct, civ3::ui::scenario_screen_construct);

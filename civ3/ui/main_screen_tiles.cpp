@@ -2,6 +2,9 @@
 // the list of tiles to redraw with its insert (an MSVC 6 vector of the
 // places' x and y words).
 
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/ui/map_view.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/main_screen.h"
@@ -12,17 +15,13 @@ using rc::Cpu;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-// The vector's fields: its first place, its last and the end of its block.
-constexpr uint32_t first_at = 4, last_at = 8, end_at = 0xc;
 // The places' size, and their destructor's words.
 constexpr uint32_t place = 4;
 constexpr uint16_t gone = 0xffff;
 
-uint32_t get(const Cpu& c, uint32_t vector, uint32_t at) { return rc::rd32(c.mem, vector + at); }
-
 // A place constructed at `to` (the new expression's null test).
 void construct(Cpu& c, uint32_t to, uint32_t v) {
-	if (to) rc::wr32(c.mem, to, v);
+	if (to) civ3::deref(c, civ3::gaddr<uint32_t>(to)).set(v);
 }
 
 } // namespace
@@ -46,60 +45,61 @@ void main_screen_extend_dirty(Cpu&, MainScreen self, int32_t x, int32_t y) {
 // The place's words go to the x argument's slot, whose address the insert
 // takes.
 void main_screen_redraw_tile(Cpu& c, MainScreen self, int32_t x, int32_t y) {
-	const uint32_t value = c.esp + 4;
-	rc::wr16(c.mem, value, static_cast<uint16_t>(x));
-	rc::wr16(c.mem, value + 2, static_cast<uint16_t>(y));
-	const uint32_t list = self.addr + static_cast<uint32_t>(offsetof(MainScreen::Layout, map_list));
-	direct<place_vector_insert>(c, list, get(c, list, last_at), 1u, gaddr<uint32_t>(value));
+	const Point16 value = Frame(c).arg<Point16>(0);
+	value.x() = static_cast<uint16_t>(x);
+	value.y() = static_cast<uint16_t>(y);
+	const MapRedrawList list = self.map_list();
+	direct<place_vector_insert>(c, list, list.last(), 1u, value.addr);
 }
 
-void place_vector_insert(Cpu& c, uint32_t vector, uint32_t position, uint32_t n, gaddr<uint32_t> value) {
-	const uint32_t first = get(c, vector, first_at), last = get(c, vector, last_at);
-	const auto x = [&] { return rc::rd32(c.mem, value.addr); };
-	if ((get(c, vector, end_at) - last) / place < n) {
+void place_vector_insert(Cpu& c, MapRedrawList vector, uint32_t position, uint32_t n, gaddr<uint32_t> value) {
+	const uint32_t first = vector.first().get(), last = vector.last().get();
+	const auto x = [&] { return deref(c, value).get(); };
+	if ((vector.end().get() - last) / place < n) {
 		const uint32_t size = first ? (last - first) / place : 0;
 		const uint32_t more = first && n < (last - first) / place ? (last - first) / place : n;
 		const int32_t length = static_cast<int32_t>(size + more);
 		const uint32_t block = direct<crt::operator_new>(c, u32(length < 0 ? 0 : length) * place).addr;
 		uint32_t to = block;
-		for (uint32_t from = first; from != position; from += place, to += place) construct(c, to, rc::rd32(c.mem, from));
+		for (uint32_t from = first; from != position; from += place, to += place) construct(c, to, deref(c, gaddr<uint32_t>(from)).get());
 		for (uint32_t k = 0, at = to; k < n; ++k, at += place) construct(c, at, x());
 		uint32_t at = to + n * place;
-		for (uint32_t from = position; from != get(c, vector, last_at); from += place, at += place)
-			construct(c, at, rc::rd32(c.mem, from));
-		for (uint32_t p = get(c, vector, first_at); p != get(c, vector, last_at); p += place) {
-			rc::wr16(c.mem, p, gone);
-			rc::wr16(c.mem, p + 2, gone);
+		for (uint32_t from = position; from != vector.last().get(); from += place, at += place)
+			construct(c, at, deref(c, gaddr<uint32_t>(from)).get());
+		for (uint32_t p = vector.first().get(); p != vector.last().get(); p += place) {
+			const Point16 point(c, p);
+			point.x() = gone;
+			point.y() = gone;
 		}
-		direct<crt::operator_delete>(c, gaddr<void>(get(c, vector, first_at)));
-		rc::wr32(c.mem, vector + end_at, block + u32(length) * place);
-		const uint32_t old_first = get(c, vector, first_at);
-		const uint32_t kept = old_first ? (get(c, vector, last_at) - old_first) / place + n : n;
-		rc::wr32(c.mem, vector + first_at, block);
-		rc::wr32(c.mem, vector + last_at, block + kept * place);
+		direct<crt::operator_delete>(c, gaddr<void>(vector.first().get()));
+		vector.end() = block + u32(length) * place;
+		const uint32_t old_first = vector.first().get();
+		const uint32_t kept = old_first ? (vector.last().get() - old_first) / place + n : n;
+		vector.first() = block;
+		vector.last() = block + kept * place;
 		return;
 	}
 	if ((last - position) / place < n) {
 		const uint32_t shift = n * place;
 		for (uint32_t from = position, to = position + shift; from != last; from += place, to += place)
-			construct(c, to, rc::rd32(c.mem, from));
-		uint32_t at = get(c, vector, last_at);
-		for (uint32_t k = n - (get(c, vector, last_at) - position) / place; k; --k, at += place) construct(c, at, x());
-		for (uint32_t p = position; p != get(c, vector, last_at); p += place) rc::wr32(c.mem, p, x());
-		rc::wr32(c.mem, vector + last_at, get(c, vector, last_at) + shift);
+			construct(c, to, deref(c, gaddr<uint32_t>(from)).get());
+		uint32_t at = vector.last().get();
+		for (uint32_t k = n - (vector.last().get() - position) / place; k; --k, at += place) construct(c, at, x());
+		for (uint32_t p = position; p != vector.last().get(); p += place) deref(c, gaddr<uint32_t>(p)).set(x());
+		vector.last() = vector.last().get() + shift;
 		return;
 	}
 	if (!n) return;
 	const uint32_t shift = n * place;
 	for (uint32_t from = last - shift, to = last; from != last; from += place, to += place)
-		construct(c, to, rc::rd32(c.mem, from));
-	for (uint32_t from = get(c, vector, last_at) - shift, to = get(c, vector, last_at); from != position;) {
+		construct(c, to, deref(c, gaddr<uint32_t>(from)).get());
+	for (uint32_t from = vector.last().get() - shift, to = vector.last().get(); from != position;) {
 		from -= place;
 		to -= place;
-		rc::wr32(c.mem, to, rc::rd32(c.mem, from));
+		deref(c, gaddr<uint32_t>(to)).set(deref(c, gaddr<uint32_t>(from)).get());
 	}
-	for (uint32_t p = position; p != position + shift; p += place) rc::wr32(c.mem, p, x());
-	rc::wr32(c.mem, vector + last_at, get(c, vector, last_at) + shift);
+	for (uint32_t p = position; p != position + shift; p += place) deref(c, gaddr<uint32_t>(p)).set(x());
+	vector.last() = vector.last().get() + shift;
 }
 
 } // namespace civ3::ui

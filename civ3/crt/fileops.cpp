@@ -17,6 +17,7 @@
 // that every later block of a caller's test lands elsewhere.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 #include "platform/file.h"
 
@@ -25,7 +26,6 @@ namespace file = platform::file;
 namespace {
 
 using civ3::FindData;
-using civ3::FindDataLayout;
 
 // FILE_ATTRIBUTE_NORMAL, and _access's write permission.
 constexpr uint32_t file_attribute_normal = 0x80;
@@ -54,9 +54,7 @@ void fill(rc::Cpu& c, FindData data, const file::Entry& e) {
 	data.time_write() = timet(e.written);
 	data.size() = static_cast<uint32_t>(e.size);
 	// strcpy's: the name and its NUL, nothing after.
-	const uint32_t name = data.addr + offsetof(FindDataLayout, name);
-	civ3::guest_copy(c, name, e.name.c_str(), e.name.size() + 1);
-	RC_AUDIT_WRITE(name, static_cast<uint32_t>(e.name.size() + 1));
+	civ3::Bytes(c, data.name().addr).strcpy(e.name.c_str());
 }
 
 } // namespace

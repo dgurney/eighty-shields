@@ -11,6 +11,8 @@
 
 namespace civ3::prefs {
 
+CIV3_GLOBAL(value, prefs_value, gaddr<const char>);
+
 // The key's number, by atoi of the line: the default, as _itoa writes it
 // into the game's temporary string, where the file has no value.
 int32_t read_int(rc::Cpu& c, gaddr<const char> key, int32_t value, int32_t flag);

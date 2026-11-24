@@ -7,6 +7,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/guest/native.h"
+#include "civ3/guest/virtual.h"
 #include "civ3/guest/view.h"
 
 namespace civ3::biq {
@@ -64,6 +65,7 @@ static_assert(sizeof(FlavorsLayout) == 0x1c);
 struct Flavors : View<Flavors, FlavorsLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, version, count, flavors)
+	CIV3_VIRTUAL(delete_with, 0, Flavors(uint32_t))
 
 	// What a new flavour is (the reset's and the flavour reader's defaults).
 	static constexpr int32_t current_version = 1, default_relation_count = 7;

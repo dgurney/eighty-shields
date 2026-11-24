@@ -123,7 +123,7 @@ struct FlcChunk : View<FlcChunk, FlcChunkLayout> {
 // A sprite of the engine's, 0x2c bytes, which holds one of jgl's sprites:
 // the decoder writes the frames into it.
 struct SpriteLayout {
-	uint32_t vtable;                   // 0x00
+	vptr vtable;                       // 0x00
 	uint32_t jgl_sprite;               // 0x04, JglSprite's slots below
 	gaddr<int8_t> path;                // 0x08, a deferred PCX file, or null
 	gaddr<struct Palette> palette;     // 0x0c, owned, or null
@@ -147,8 +147,12 @@ static_assert(offsetof(SpriteLayout, flags) == 0x28);
 static_assert(sizeof(SpriteLayout) == 0x2c);
 
 struct Sprite : View<Sprite, SpriteLayout> {
+	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
 	using View::View;
 	CIV3_FIELDS(vtable, jgl_sprite, path, palette, trimmed_width, trimmed_height, width, height, origin_x, origin_y, flags)
+	CIV3_VIRTUAL(delete_vector, 0, gaddr<void>(uint32_t))
+
+	CIV3_VIRTUAL(scalar_deleting_destructor, 0x00, void(uint32_t))
 
 	// The size of one, as the players' caches have them in an array.
 	static constexpr uint32_t size = 0x2c;
@@ -166,9 +170,29 @@ inline constexpr uint32_t height = 0x34;   // ()
 
 struct FlcMediaObjectLayout { vptr vtable; };
 
+struct JglSurface;
+struct JglPalette;
+
 struct JglSprite : View<JglSprite, FlcMediaObjectLayout> {
 	using View::View;
+	CIV3_VIRTUAL(load, 0x04, uint32_t(gaddr<const uint8_t>, uint32_t, uint32_t, uint32_t, uint32_t, gaddr<JglPalette>))
+	CIV3_VIRTUAL(copy, 0x0c, void(gaddr<JglSprite>))
+	CIV3_VIRTUAL(set_palette, 0x10, void(gaddr<JglPalette>))
+	CIV3_VIRTUAL(palette, jgl_sprite::palette, gaddr<JglPalette>())
+	CIV3_VIRTUAL(set_key, 0x18, void(uint32_t))
+	CIV3_VIRTUAL(draw, 0x44, uint32_t(gaddr<JglSurface>, uint32_t, uint32_t, gaddr<JglPalette>))
+	CIV3_VIRTUAL(draw_alpha, 0x50, uint32_t(gaddr<JglSprite>, gaddr<JglSurface>, gaddr<JglSurface>, uint32_t, uint32_t, gaddr<JglPalette>))
+	CIV3_VIRTUAL(draw_masked, 0x58, uint32_t(gaddr<JglSprite>, gaddr<JglSurface>, uint32_t, uint32_t, gaddr<JglPalette>))
+	CIV3_VIRTUAL(draw_direct, 0x5c, uint32_t(gaddr<JglSurface>, uint32_t, uint32_t, gaddr<JglPalette>))
+	CIV3_VIRTUAL(draw_keyed, 0x74, uint32_t(gaddr<JglSurface>, uint32_t, uint32_t, uint32_t, gaddr<JglPalette>))
+	CIV3_VIRTUAL(draw_shaded, 0x7c, uint32_t(gaddr<JglSurface>, uint32_t, uint32_t, uint32_t, gaddr<JglPalette>))
+	CIV3_VIRTUAL(draw_filtered, 0x84, uint32_t(gaddr<JglSurface>, uint32_t, uint32_t, uint32_t, gaddr<JglPalette>))
+	CIV3_VIRTUAL(draw_blended_scaled, 0x88, uint32_t(gaddr<JglSurface>, gaddr<JglSurface>, uint32_t, uint32_t,
+	                                                uint32_t, uint32_t, uint32_t, uint32_t, gaddr<JglPalette>))
+	CIV3_VIRTUAL(draw_blended, 0x8c, uint32_t(gaddr<JglSurface>, gaddr<JglSurface>, uint32_t, uint32_t, uint32_t, gaddr<JglPalette>))
+	CIV3_VIRTUAL(draw_tinted, 0x94, uint32_t(gaddr<JglSurface>, uint32_t, uint32_t, uint32_t, gaddr<JglPalette>, uint32_t))
 	CIV3_VIRTUAL(pixels, jgl_sprite::pixels, uint32_t())
+	CIV3_VIRTUAL(pitch, jgl_sprite::pitch, uint32_t())
 	CIV3_VIRTUAL(written, jgl_sprite::written, uint32_t(uint32_t))
 	CIV3_VIRTUAL(width, jgl_sprite::width, uint32_t())
 	CIV3_VIRTUAL(height, jgl_sprite::height, uint32_t())
@@ -189,7 +213,7 @@ struct Flc;
 // the other; with the cache, the first frame of each direction is a sprite
 // of its own, which the frame's chunks are copied from instead.
 struct FlcPlayerLayout {
-	uint32_t vtable;                   // 0x00
+	vptr vtable;                       // 0x00
 	gaddr<Flc> flc;                    // 0x04, or null
 	uint8_t sprite[0x34 - 0x08];       // 0x08, a Sprite
 	uint32_t cache;                    // 0x34, Sprites, one a direction, or null
@@ -235,7 +259,7 @@ struct PaletteEffect : View<PaletteEffect, PaletteEffectLayout> {
 };
 
 struct PaletteLayout {
-	uint32_t vtable;                   // 0x00, slot 0 (): makes `jgl_palette`
+	vptr vtable;                       // 0x00, slot 0 (): makes `jgl_palette`
 	uint32_t jgl_palette;              // 0x04, or null
 	embed<PaletteEffect> effects[5];   // 0x08, palette animations
 };
@@ -297,6 +321,7 @@ struct Flc : View<Flc, FlcLayout> {
 	using View::View;
 	CIV3_FIELDS(player, data, directions, frames, load_flags, file, header, owned_5c, owned_60, owned_64, owned_68,
 	            owned_6c, owned_70, palette, own_palette, file_size)
+	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
 
 	// open's and load's flags: keep a copy of the file rather than its view
 	// (`copy`), and give the player a cache of each direction's first frame
@@ -336,6 +361,8 @@ struct ArenaVirtualBase : View<ArenaVirtualBase, ArenaVirtualBaseLayout> {
 // The engine's palette list (0x00caade8): a list template's instance, whose
 // `add` makes a node and an item and has the list's slot 0 fill the item,
 // which leaves the palette in `made`. The compiler inlined `add` into open.
+struct PaletteListItem;
+
 struct PaletteListLayout {
 	vptr vtable;                       // 0x00, slot 0 (item): makes its palette into `made`
 	vptr vbtable;                      // 0x04, [1] is the virtual base's offset from here
@@ -365,6 +392,10 @@ struct PaletteList : View<PaletteList, PaletteListLayout> {
 	// made in when the list has none of its own.
 	ArenaVirtualBase base() const { return vbtable().virtual_base<ArenaVirtualBase>(1); }
 	uint32_t base_arena() const { return base().arena(); }
+	// The complete constructor and deleting destructor use this fixed base.
+	ArenaVirtualBase complete_base() const { return {mem, addr + uint32_t{sizeof(Layout)}}; }
+	static PaletteList from_base(ArenaVirtualBase base) { return {base.mem, base.addr - uint32_t{sizeof(Layout)}}; }
+	CIV3_VIRTUAL(free_item, 4, void(gaddr<PaletteListItem>))
 };
 
 // A node of the list, 0x1c bytes, in a circle through `next` and `prev`.

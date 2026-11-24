@@ -1,12 +1,16 @@
 // The Civilopedia's entries of the governments (civ3/include/civ3/ui/civilopedia_records.h).
 
+#include "civ3/guest/frame.h"
+#include "civ3/engine/native/surface.h"
+#include "civ3/engine/native/sprites.h"
+#include "civ3/game/scenario.h"
+#include "civ3/ui/source_literals.h"
 #include "civ3/ui/civilopedia_records.h"
 
 #include "civ3/game/biq/government.h"
 #include "civ3/game/labels.h"
 #include "civ3/ui/civilopedia_page.h"
 
-CIV3_HAND_WRITTEN(tech_picture);
 
 namespace civ3::ui {
 
@@ -15,7 +19,7 @@ namespace {
 using namespace civilopedia_page;
 
 biq::Government government(const rc::Cpu& c, CivilopediaEntry self) {
-	return Ptr<biq::Government>(c.mem, globals::scenario_governments)[u32(self.record())];
+	return civ3::the_scenario(c).governments()[u32(self.record())];
 }
 
 } // namespace
@@ -25,14 +29,14 @@ CivilopediaEntry civilopedia_government_delete(rc::Cpu& c, CivilopediaEntry self
 }
 
 void civilopedia_government_destruct(rc::Cpu& c, CivilopediaEntry self) {
-	destruct(c, self, globals::civilopedia_government_vtable);
+	destruct(c, self, CIV3_VTABLE(civilopedia_government_vtable));
 }
 
 void civilopedia_government_page(rc::Cpu& c, CivilopediaEntry self) {
 	// The text reader and the second text's key, where the original's frame
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x280;
-	const uint32_t reader = c.esp - reader_at, key = c.esp - 0x268;
+	const uint32_t reader = Frame(c).local<TextReader>(reader_at).addr, key = Frame(c).local<uint8_t>(0x268).ptr().addr;
 	const Page page(c, depth);
 	const biq::Government g = government(c, self);
 	record_at(self) = g.addr;
@@ -89,66 +93,69 @@ void civilopedia_government_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x
 	// of the picture that stands for it, where the original's frame has
 	// them; the calls go below them.
 	constexpr uint32_t depth = 0x5d8;
-	const uint32_t surface = c.esp - icon_surface_at, sprite = c.esp - 0x5a8;
-	const uint32_t other_surface = c.esp - 0x57c, other_sprite = c.esp - 0x5d4;
+	const uint32_t surface = Frame(c).local<Surface>(icon_surface_at).addr, sprite = Frame(c).local<Sprite>(0x5a8).addr;
+	const uint32_t other_surface = Frame(c).local<Surface>(0x57c).addr, other_sprite = Frame(c).local<Sprite>(0x5d4).addr;
 	const auto draw = [&](uint32_t picture) {
-		method_at(c, depth, civ3_sprite_draw, picture, {form_surface(c), u32(x + 1), u32(y + 1), 0});
+		civ3::direct_at<civ3::engine::sprite_draw>(c, depth, civ3::Sprite(c, picture),
+			civ3::Surface(c, form_surface(c)), u32(x + 1), u32(y + 1), civ3::Palette(c, 0));
 	};
-	method_at(c, depth, civ3_surface_construct, surface);
-	method_at(c, depth, civ3_sprite_construct, sprite);
-	method_at(c, depth, civ3_surface_init, surface, {0x80, 0x80, 0, 1, 0, 0});
+	civ3::direct_at<civ3::engine::surface_construct>(c, depth, civ3::Surface(c, surface));
+	civ3::direct_at<civ3::engine::sprite_construct>(c, depth, civ3::Sprite(c, sprite));
+	civ3::direct_at<civ3::engine::surface_init>(c, depth, civ3::Surface(c, surface), 0x80, 0x80, 0, 1, 0, 0);
 	if (!self.large_picture().get().empty()) {
 		cut_whole(c, depth, surface, sprite, self.large_picture().addr);
 		draw(sprite);
 	} else if (const int32_t tech = government(c, self).required_tech(); tech != -1) {
 		// Its tech's picture.
-		method_at(c, depth, civ3_sprite_construct, other_sprite);
-		method_at(c, depth, civ3_tech_picture, globals::tech_tree, {u32(tech), other_sprite});
+		civ3::direct_at<civ3::engine::sprite_construct>(c, depth, civ3::Sprite(c, other_sprite));
+		civ3::direct_at<civ3::ui::tech_picture>(c, depth, the_tech_tree(c).addr, tech, civ3::Sprite(c, other_sprite));
 		draw(other_sprite);
-		method_at(c, depth, civ3_sprite_release, other_sprite);
+		civ3::direct_at<civ3::engine::sprite_release>(c, depth, civ3::Sprite(c, other_sprite));
 		end_sprite(c, depth, other_sprite);
 	} else {
 		// The concepts'.
-		method_at(c, depth, civ3_surface_construct, other_surface);
-		method_at(c, depth, civ3_sprite_construct, other_sprite);
-		method_at(c, depth, civ3_surface_init, other_surface, {0x80, 0x80, 0, 1, 0, 0});
-		cut_whole(c, depth, other_surface, other_sprite, globals::str_concepts_large);
+		civ3::direct_at<civ3::engine::surface_construct>(c, depth, civ3::Surface(c, other_surface));
+		civ3::direct_at<civ3::engine::sprite_construct>(c, depth, civ3::Sprite(c, other_sprite));
+		civ3::direct_at<civ3::engine::surface_init>(c, depth, civ3::Surface(c, other_surface), 0x80, 0x80, 0, 1, 0,
+			0);
+		cut_whole(c, depth, other_surface, other_sprite, ::civ3::source_literals::str_concepts_large.ptr().addr);
 		draw(other_sprite);
-		method_at(c, depth, civ3_surface_release, other_surface);
-		method_at(c, depth, civ3_sprite_release, other_sprite);
+		civ3::direct_at<civ3::engine::surface_release>(c, depth, civ3::Surface(c, other_surface));
+		civ3::direct_at<civ3::engine::sprite_release>(c, depth, civ3::Sprite(c, other_sprite));
 		end_sprite(c, depth, other_sprite);
-		method_at(c, depth, civ3_surface_destruct, other_surface);
+		civ3::direct_at<civ3::engine::surface_destruct>(c, depth, civ3::Surface(c, other_surface));
 	}
 	end_sprite(c, depth, sprite);
-	method_at(c, depth, civ3_surface_destruct, surface);
+	civ3::direct_at<civ3::engine::surface_destruct>(c, depth, civ3::Surface(c, surface));
 }
 
 void civilopedia_government_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t window) {
 	// The surface and sprite of a file's picture, where the original's
 	// frame has them; the calls go below them.
 	constexpr uint32_t depth = icon_depth;
-	const uint32_t surface = c.esp - icon_surface_at, sprite = c.esp - icon_sprite_at;
+	const uint32_t surface = Frame(c).local<Surface>(icon_surface_at).addr, sprite = Frame(c).local<Sprite>(icon_sprite_at).addr;
 	const auto draw = [&](uint32_t picture) {
-		method_at(c, depth, civ3_sprite_draw, picture, {window_surface(window), u32(x + 2), u32(y + 2), 0});
+		civ3::direct_at<civ3::engine::sprite_draw>(c, depth, civ3::Sprite(c, picture),
+			civ3::Surface(c, window_surface(window)), u32(x + 2), u32(y + 2), civ3::Palette(c, 0));
 	};
 	small_ground(c, window, x, y, 0x80005dd7);
-	method_at(c, depth, civ3_surface_construct, surface);
-	method_at(c, depth, civ3_sprite_construct, sprite);
-	method_at(c, depth, civ3_surface_init, surface, {0x80, 0x80, 0, 1, 0, 0});
+	civ3::direct_at<civ3::engine::surface_construct>(c, depth, civ3::Surface(c, surface));
+	civ3::direct_at<civ3::engine::sprite_construct>(c, depth, civ3::Sprite(c, sprite));
+	civ3::direct_at<civ3::engine::surface_init>(c, depth, civ3::Surface(c, surface), 0x80, 0x80, 0, 1, 0, 0);
 	if (!self.small_picture().get().empty()) {
 		cut_whole(c, depth, surface, sprite, self.small_picture().addr);
 		draw(sprite);
 	} else if (const int32_t tech = government(c, self).required_tech(); tech != -1) {
 		// Its tech's small picture, which the game holds.
-		draw(rc::rd32(c.mem, globals::tech_icons) + Sprite::size * u32(tech));
+		draw(tech_icons(c)[u32(tech)].addr);
 	} else {
-		cut_whole(c, depth, surface, sprite, globals::str_concepts_small);
+		cut_whole(c, depth, surface, sprite, ::civ3::source_literals::str_concepts_small.ptr().addr);
 		draw(sprite);
-		method_at(c, depth, civ3_surface_release, surface);
-		method_at(c, depth, civ3_sprite_release, sprite);
+		civ3::direct_at<civ3::engine::surface_release>(c, depth, civ3::Surface(c, surface));
+		civ3::direct_at<civ3::engine::sprite_release>(c, depth, civ3::Sprite(c, sprite));
 	}
 	end_sprite(c, depth, sprite);
-	method_at(c, depth, civ3_surface_destruct, surface);
+	civ3::direct_at<civ3::engine::surface_destruct>(c, depth, civ3::Surface(c, surface));
 }
 
 } // namespace civ3::ui

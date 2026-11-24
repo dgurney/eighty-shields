@@ -15,7 +15,7 @@
 namespace civ3 {
 
 struct PathFinderLayout {
-	uint32_t vtable;                   // 0x00
+	vptr vtable;                       // 0x00
 	int32_t unit;                      // 0x04, the searching unit's id
 	int32_t range;                     // 0x08, the search's (2 * range + 1)^2 places around (x, y)
 	int32_t x;                         // 0x0c
@@ -58,6 +58,8 @@ struct PathFinder : View<PathFinder, PathFinderLayout> {
 		at_peace = 4,                  // a player it is not at war with
 	};
 };
+
+CIV3_GLOBAL(the_path_finder, path_finder, PathFinder);
 
 namespace path_finder {
 

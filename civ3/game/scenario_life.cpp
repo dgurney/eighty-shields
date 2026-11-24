@@ -20,6 +20,27 @@
 // null before its destructor (0x004c95c8) is MSVC's cast of a member, which
 // is never null, and is left out.
 
+#include "civ3/crt/host.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/net/screen_views.h"
+#include "civ3/ui/advisor_base.h"
+#include "civ3/ui/interface_art.h"
+#include "civ3/image_strings.h"
+#include "civ3/engine/native/audio_helpers.h"
+#include "civ3/engine/native/dataio.h"
+#include "civ3/engine/native/form.h"
+#include "civ3/engine/native/sprites.h"
+#include "civ3/engine/native/text_fields.h"
+#include "civ3/engine/native/window_lifecycle.h"
+#include "civ3/game/biq/game_rules.h"
+#include "civ3/game/biq/native/game_rules.h"
+#include "civ3/game/clamp.h"
+#include "civ3/ui/map_renderer.h"
+#include "civ3/ui/native/picker.h"
+#include "civ3/ui/advisors_form.h"
+#include "civ3/ui/civilopedia.h"
+#include "civ3/source_literals.h"
+#include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
 #include "civ3/game/scenario_life.h"
 
@@ -30,10 +51,16 @@
 #include "civ3/game/scenario_load.h"
 #include "civ3/game/prefs.h"
 #include "civ3/game/start_up.h"
-#include "civ3/guest/override.h"
 #include "civ3/ui/aerial_view.h"
 
-CIV3_HAND_WRITTEN(atexit);
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_wrld, "wrld");
+
+} // namespace source_literals
+} // namespace
+
 CIV3_HAND_WRITTEN(clamp_int);
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
@@ -57,7 +84,6 @@ namespace {
 
 using civ3::gaddr;
 using rc::Cpu;
-namespace globals = civ3::globals;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
@@ -138,7 +164,7 @@ void civ3::map::construct_job(Cpu&, MapJob job, int32_t index) {
 }
 
 civ3::Map civ3::map::set_tile_map(Cpu& c, Map map) {
-	rc::wr32(c.mem, globals::tile_map, map.addr);
+	tile_rules_map(c) = map;
 	return map;
 }
 
@@ -160,7 +186,7 @@ civ3::Map civ3::map::construct_base(Cpu& c, Map map) {
 	// The jobs' records built for no job, then again for theirs below, as
 	// the original's array constructor and loop do.
 	for (uint32_t i = 0; i < 13; ++i) direct<construct_job>(c, map.jobs()[i], -1);
-	map.vtable() = globals::map_base_vtable;
+	map.vtable() = CIV3_VTABLE(map_base_vtable);
 	map.landmass_regions() = nullptr;
 	map.tile_regions() = nullptr;
 	map.resource_counts() = nullptr;
@@ -168,11 +194,11 @@ civ3::Map civ3::map::construct_base(Cpu& c, Map map) {
 	map.tile_count() = 0;
 	// The setup's bounds of the map's size (16 to 362, even), of the
 	// distance between civilizations and of their count.
-	const uint32_t side = civ3::call(c, civ3_clamp_int, {100, 16, 362});
+	const uint32_t side = static_cast<uint32_t>(civ3::direct<civ3::clamp_int>(c, 100, 16, 362));
 	map.width() = static_cast<int32_t>(side & ~1u);
 	map.height() = static_cast<int32_t>(side & ~1u);
-	map.civ_distance() = static_cast<int32_t>(civ3::call(c, civ3_clamp_int, {1, 1, 362}));
-	map.civ_count() = static_cast<int32_t>(civ3::call(c, civ3_clamp_int, {8, 1, 31}));
+	map.civ_distance() = civ3::direct<civ3::clamp_int>(c, 1, 1, 362);
+	map.civ_count() = civ3::direct<civ3::clamp_int>(c, 8, 1, 31);
 	map.wrap_flags() = 5;
 	map.unknown_164() = 0;
 	map.seed() = 0;
@@ -184,45 +210,45 @@ civ3::Map civ3::map::construct_base(Cpu& c, Map map) {
 
 civ3::Map civ3::map::construct(Cpu& c, Map map) {
 	direct<construct_base>(c, map);
-	civ3::call_method(c, civ3_dataio_construct, map.world_record().addr);
+	civ3::direct<civ3::engine::dataio_construct>(c, map.world_record());
 	const IdList landmasses = map.landmasses();
-	landmasses.vtable() = globals::landmass_list_vtable;
+	landmasses.vtable() = CIV3_VTABLE(landmass_list_vtable).addr;
 	landmasses.slots() = nullptr;
 	landmasses.free_head() = -1;
 	landmasses.free_count() = 0;
 	landmasses.last() = -1;
 	landmasses.capacity() = 0;
-	civ3::call_method(c, civ3_map_renderer_construct, map.renderer().addr);
-	map.vtable() = globals::map_vtable;
-	map.world_record().vtable() = globals::map_io_vtable;
+	civ3::direct<civ3::ui::map_renderer_construct>(c, civ3::MapRenderer(c, map.renderer().addr));
+	map.vtable() = CIV3_VTABLE(map_vtable);
+	map.world_record().vtable() = CIV3_VTABLE(map_io_vtable).addr;
 	map.unknown_210() = 0;
 	map.continents() = nullptr;
 	map.world_record().fourcc() =
-		civ3::record_code(c.mem + globals::str_wrld, true);
+		civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_wrld.get()), true);
 	return map;
 }
 
 void civ3::scenario::set_title(Cpu& c, BiqVersion version, gaddr<const char> title) {
-	version.title() = ptr(c, title.addr);
+	version.title() = Bytes(c, title).str();
 }
 
 civ3::Scenario civ3::scenario::construct_base(Cpu& c, Scenario s) {
-	civ3::call_method(c, civ3_dataio_construct, s.addr);
+	civ3::direct<civ3::engine::dataio_construct>(c, s.io());
 	for (uint32_t i = 0; i < 5; ++i) s.sections_loaded()[i] = 0xffffffff;
 	const BiqVersion version = s.version();
 	version.unread() = 0;
 	version.unknown_8() = 0;
 	version.major() = 12;
 	version.minor() = 8;
-	version.description() = ptr(c, globals::ansi_empty);
-	direct<set_title>(c, version, gaddr<const char>(globals::ansi_empty));
-	civ3::call_method(c, civ3_biq_game_setup_construct, s.game_setup().addr);
+	version.description() = std::string_view{};
+	direct<set_title>(c, version, gaddr<const char>(::civ3::image_strings::ansi_empty.ptr().addr));
+	civ3::direct<civ3::game::biq_game_setup_construct>(c, s.game_setup());
 	const biq::Rules rules = s.rules();
 	rules.vtable() = CIV3_VTABLE(rules_vtable);
 	rules.spaceship_parts() = nullptr;
 	rules.culture_level_names() = nullptr;
-	civ3::call_method(c, civ3_biq_rules_reset, rules.addr);
-	s.io().vtable() = globals::scenario_base_vtable;
+	civ3::direct<civ3::game::biq_rules_reset>(c, rules);
+	s.io().vtable() = CIV3_VTABLE(scenario_base_vtable).addr;
 	direct<biq::remove_temp_files>(c);
 	s.io().fourcc() = fourcc("BIC ");
 	s.path_changed() = 0;
@@ -262,18 +288,18 @@ civ3::Scenario civ3::scenario::construct(Cpu& c, Scenario s) {
 	direct<construct_base>(c, s);
 	direct<fighter::construct>(c, s.fighter());
 	direct<map::construct>(c, s.map());
-	s.io().vtable() = globals::scenario_vtable;
+	s.io().vtable() = CIV3_VTABLE(scenario_vtable).addr;
 	s.explosion_palette() = nullptr;
 	return s;
 }
 
 void civ3::scenario::destruct(Cpu& c, Scenario s) {
 	const Map map = s.map();
-	civ3::call_method(c, civ3_map_renderer_destruct, map.renderer().addr);
+	civ3::direct<civ3::ui::map_renderer_destruct>(c, civ3::MapRenderer(c, map.renderer().addr));
 	// The landmasses' list's destructor: each landmass deleted through its
 	// scalar deleting destructor, and the slots freed.
 	const IdList landmasses = map.landmasses();
-	landmasses.vtable() = globals::landmass_list_vtable;
+	landmasses.vtable() = CIV3_VTABLE(landmass_list_vtable).addr;
 	if (landmasses.slots().get()) {
 		landmasses.free_head() = -1;
 		landmasses.last() = -1;
@@ -281,35 +307,35 @@ void civ3::scenario::destruct(Cpu& c, Scenario s) {
 		for (int32_t i = 0; i < landmasses.capacity(); ++i) {
 			const IdSlot slot = landmasses.slots()[u32(i)];
 			slot.next_free() = -1;
-			if (const uint32_t item = slot.item()) civ3::call_virtual(c, item, 0, {1});
+			if (const Continent item(c, slot.item()); item) (void)item.delete_vector(c, 1);
 			landmasses.slots()[u32(i)].item() = 0;
 		}
 		direct<crt::operator_delete>(c, gaddr<void>(landmasses.slots().get()));
 		landmasses.slots() = nullptr;
 	}
-	civ3::call_method(c, civ3_dataio_destruct, map.world_record().addr);
+	civ3::direct<civ3::engine::dataio_destruct>(c, map.world_record());
 	direct<civ3::map::base_destruct>(c, map);
 	// The base's destructor, which the original inlines.
 	base_destruct(c, s);
 }
 
 void civ3::scenario::base_destruct(Cpu& c, Scenario s) {
-	s.io().vtable() = globals::scenario_base_vtable;
+	s.io().vtable() = CIV3_VTABLE(scenario_base_vtable).addr;
 	direct<set_up>(c, s);
 	direct<biq::remove_temp_files>(c);
-	civ3::call_method(c, civ3_biq_rules_destruct, s.rules().addr);
-	civ3::call_method(c, civ3_biq_game_setup_destruct, s.game_setup().addr);
-	civ3::call_method(c, civ3_dataio_destruct, s.addr);
+	civ3::direct<civ3::game::biq_rules_destruct>(c, s.rules());
+	civ3::direct<civ3::biq::game_setup::destruct>(c, s.game_setup());
+	civ3::direct<civ3::engine::dataio_destruct>(c, s.io());
 }
 
 civ3::Scenario civ3::scenario::base_delete(Cpu& c, Scenario s, uint32_t flags) {
-	civ3::method_at(c, 4, civ3_scenario_base_destruct, s.addr);
+	civ3::direct_at<civ3::scenario::base_destruct>(c, 4, s);
 	if (flags & 1) direct_at<crt::operator_delete>(c, 4, gaddr<void>(s.addr));
 	return s;
 }
 
 civ3::Scenario civ3::scenario::scalar_deleting_destructor(Cpu& c, Scenario s, uint32_t flags) {
-	civ3::method_at(c, 4, civ3_scenario_destruct, s.addr);
+	civ3::direct_at<civ3::scenario::destruct>(c, 4, s);
 	if (flags & 1) direct_at<crt::operator_delete>(c, 4, gaddr<void>(s.addr));
 	return s;
 }
@@ -318,64 +344,63 @@ void civ3::scenario::run(Cpu& c, Scenario s, int32_t width, int32_t height, int3
 	s.screen_height() = height;
 	s.screen_width() = width;
 	if (!direct<game::scenario_start_up>(c, s)) direct<world::game_loop>(c, quick_start);
-	direct<ui::advisors_free_art>(c, AdvisorsForm(c, globals::advisors));
-	civ3::call_method(c, civ3_form_reset, globals::palace_view);
-	civ3::call_method(c, civ3_civilopedia_clear, globals::civilopedia);
-	civ3::call(c, civ3_text_labels_free);
-	civ3::call_method(c, civ3_string_pool_clear, globals::text_buffer);
-	direct<ui::aerial_view_free_art>(c, civ3::AerialView(c, globals::aerial_view));
-	civ3::call(c, civ3_engine_zero);
+	direct<ui::advisors_free_art>(c, civ3::the_advisors(c));
+	civ3::direct<civ3::engine::form_reset>(c, net::screens::palace_view(c).form());
+	civ3::direct<civ3::ui::civilopedia_clear>(c, civ3::the_civilopedia(c));
+	civ3::direct<civ3::engine::text_labels_free>(c);
+	civ3::direct<civ3::engine::string_pool_clear>(c, civ3::the_text_buffer(c));
+	direct<ui::aerial_view_free_art>(c, AerialView(c, net::screens::aerial_view(c).addr));
+	civ3::direct<civ3::engine::engine_zero>(c);
 	direct<ui::interface_art_free>(c);
 	direct<ui::improvement_art_free>(c);
 	direct<ui::combo_art_free>(c);
-	direct<ui::main_screen_save_scroll_speed>(c, MainScreen(c, globals::main_screen));
+	direct<ui::main_screen_save_scroll_speed>(c, the_main_screen(c));
 	direct<civ3::map::free_all>(c, s.map());
 	if (const uint32_t palette = s.explosion_palette().get())
 		direct<crt::operator_delete>(c, gaddr<void>(palette));
 }
 
 void civ3::ui::advisors_free_art(Cpu& c, AdvisorsForm advisors) {
-	constexpr uint32_t pictures = 6 * 4 * 4, backgrounds = 10;
-	for (uint32_t i = 0; i < pictures; ++i)
-		civ3::call_method(c, civ3_sprite_release, advisors.addr + AdvisorsForm::pictures + i * AdvisorsForm::sprite_size);
-	for (uint32_t i = 0; i < backgrounds; ++i)
-		civ3::call_method(c, civ3_sprite_release,
-		                  advisors.addr + AdvisorsForm::backgrounds + i * AdvisorsForm::sprite_size);
-	// A screen's slot 0x180: its rows and sprites freed.
-	constexpr uint32_t free_art = 0x180;
+	const Array<Sprite, 96> pictures = advisors.advisor_pictures();
+	const Array<Sprite, 10> backgrounds = advisors.background_sprites();
+	for (uint32_t i = 0; i < pictures.count; ++i) direct<engine::sprite_release>(c, pictures[i]);
+	for (uint32_t i = 0; i < backgrounds.count; ++i) direct<engine::sprite_release>(c, backgrounds[i]);
 	for (uint32_t i = 0; i < 8; ++i) {
-		const uint32_t screen = advisors.screens()[i];
+		const Advisor screen(c, advisors.screens()[i]);
 		if (!screen) continue;
-		civ3::call_virtual(c, screen, free_art);
-		civ3::call_method(c, civ3_form_reset, advisors.screens()[i]);
+		screen.free_art(c);
+		direct<engine::form_reset>(c, Advisor(c, advisors.screens()[i]).form());
 	}
-	civ3::call_method(c, civ3_window_reset, advisors.addr);
+	direct<engine::window_reset>(c, advisors.form().window());
 }
 
 void civ3::ui::main_screen_save_scroll_speed(Cpu& c, MainScreen screen) {
-	direct<prefs::write_int>(c, gaddr<const char>(globals::str_scroll_speed), u32(screen.scroll_speed()), 0);
+	direct<prefs::write_int>(c, gaddr<const char>(::civ3::source_literals::str_scroll_speed.ptr().addr), u32(screen.scroll_speed()), 0);
 }
 
 void civ3::ui::combo_art_free(Cpu& c) {
-	civ3::call(c, civ3_combo_free_topbar);
-	civ3::call(c, civ3_combo_free_buttons);
+	civ3::direct<civ3::ui::combo_free_topbar>(c);
+	civ3::direct<civ3::ui::combo_free_buttons>(c);
 }
 
 namespace {
 
+CIV3_GLOBAL(improvement_art_array, improvement_art, civ3::gaddr<civ3::ImprovementArt>);
+CIV3_GLOBAL(unit_icon_array, unit_icons, civ3::gaddr<civ3::Sprite>);
+
 // The improvements' art destroyed and freed, which both of the run's frees
 // do (the second finds none).
 void free_improvement_art(Cpu& c) {
-	const uint32_t art = rc::rd32(c.mem, globals::improvement_art);
+	const uint32_t art = improvement_art_array(c).get();
 	if (!art) return;
 	// operator new[]'s block: the count, then the 0x40-byte entries.
 	const uint32_t block = art - 4;
-	constexpr uint32_t entry_size = 0x40;
+	constexpr uint32_t entry_size = sizeof(civ3::ImprovementArtLayout);
 	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, gaddr<void>(art), entry_size,
-	                                                       static_cast<int32_t>(rc::rd32(c.mem, block)),
-	                                                       civ3::entries::improvement_art_destruct);
+	                                                       civ3::Bytes(c, block).at<int32_t>(0).get(),
+	                                                       civ3::code_of<&civ3::ui::improvement_art_destruct>().addr);
 	civ3::direct<civ3::crt::operator_delete>(c, gaddr<void>(block));
-	rc::wr32(c.mem, globals::improvement_art, 0);
+	improvement_art_array(c) = nullptr;
 }
 
 } // namespace
@@ -385,21 +410,22 @@ void civ3::ui::improvement_art_free(Cpu& c) { free_improvement_art(c); }
 void civ3::ui::interface_art_free(Cpu& c) {
 	free_improvement_art(c);
 	// The vector deleting destructor's flags: an array (2), freed (1).
-	if (const uint32_t icons = rc::rd32(c.mem, globals::unit_icons)) {
-		civ3::call_virtual(c, icons, 0, {3});
-		rc::wr32(c.mem, globals::unit_icons, 0);
+	if (const Sprite icons = *unit_icon_array(c)) {
+		(void)icons.delete_vector(c, 3);
+		unit_icon_array(c) = nullptr;
 	}
 }
 
-CIV3_CDECL(scenario_static_init) {
-	civ3::direct<civ3::scenario::construct>(c, civ3::the_scenario(c));
-	return civ3::call(c, civ3_atexit, {civ3::entries::scenario_static_destroy});
+int32_t civ3::scenario::static_init(rc::Cpu& c) {
+	direct<construct>(c, the_scenario(c));
+	return direct<crt::atexit>(c, code_of<&static_destroy>());
 }
+CIV3_ADAPTER(scenario_static_init, civ3::scenario::static_init);
 
-CIV3_CDECL(scenario_static_destroy) {
-	civ3::direct<civ3::scenario::destruct>(c, civ3::the_scenario(c));
-	return c.eax;
+void civ3::scenario::static_destroy(rc::Cpu& c) {
+	direct<destruct>(c, the_scenario(c));
 }
+CIV3_ADAPTER(scenario_static_destroy, civ3::scenario::static_destroy);
 
 CIV3_ADAPTER(fighter_construct, civ3::fighter::construct);
 CIV3_ADAPTER(map_job_construct, civ3::map::construct_job);

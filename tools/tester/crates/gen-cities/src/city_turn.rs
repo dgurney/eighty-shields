@@ -4418,6 +4418,9 @@ pub fn module() -> Module {
                 run: |p| {
                     if p.cx.ctx.get::<PhasePlayer>().is_some() {
                         phase::settle_governments(p.cx.st, p.cx.places);
+                        if p.cx.ctx.function == "player_do_production_phase" {
+                            phase::settle_spies(p.cx.st, p.cx.places["players"]);
+                        }
                     }
                     Ok(())
                 },

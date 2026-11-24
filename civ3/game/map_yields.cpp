@@ -10,6 +10,8 @@
 // resource, as the original does; `assume_improved` (the AI's view of a
 // tile it would improve) counts the irrigation, mine or road it lacks.
 
+#include "civ3/engine/native/sprites.h"
+#include "civ3/game/scenario.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/government.h"
 #include "civ3/game/biq/resource.h"
@@ -24,8 +26,6 @@
 #include "civ3/guest/override.h"
 
 #include <utility>
-
-CIV3_HAND_WRITTEN(sprite_draw);
 
 namespace {
 
@@ -59,11 +59,7 @@ constexpr int32_t penalty_above = 2;
 constexpr int32_t order_unit = 2;
 
 Tile tile_xy(Cpu& c, const Map& map, int32_t x, int32_t y) {
-	return {c, map.call_virtual(c, Map::tile_xy_slot, {u32(x), u32(y)})};
-}
-bool asks(Cpu& c, const Tile& t, Tile::Slot slot) { return static_cast<uint8_t>(t.call_virtual(c, slot)) != 0; }
-bool asks(Cpu& c, const Tile& t, Tile::Slot slot, uint32_t player) {
-	return static_cast<uint8_t>(t.call_virtual(c, slot, {player})) != 0;
+	return {c, map.tile_xy(c, x, y).addr};
 }
 
 // The game's map's tile at (x, y) by tile_at's index.
@@ -75,14 +71,14 @@ Tile game_tile(Cpu& c, int32_t x, int32_t y) {
 
 // A field of the tile's TERR record, or of its landmark's: is_landmark asked
 // first, then the terrain's type.
-template <size_t plain, size_t landmark> int32_t terrain_value(Cpu& c, const Tile& t) {
-	const bool is_landmark = asks(c, t, Tile::is_landmark_slot);
-	const auto type = static_cast<int32_t>(t.call_virtual(c, Tile::terrain_type_slot));
-	const biq::Terrain rec = Ptr<biq::Terrain>(c.mem, civ3::globals::scenario_terrains)[u32(type)];
-	return civ3::Field<int32_t>(c.mem, rec.addr + static_cast<uint32_t>(is_landmark ? landmark : plain));
+template <auto plain, auto landmark> int32_t terrain_value(Cpu& c, const Tile& t) {
+	const bool is_landmark = t.is_landmark(c);
+	const auto type = static_cast<int32_t>(::civ3::Tile(c, t.addr).terrain_type(c));
+	const biq::Terrain rec = civ3::the_scenario(c).terrains()[u32(type)];
+	return is_landmark ? (rec.*landmark)().get() : (rec.*plain)().get();
 }
 
-biq::Resource good(const Cpu& c, int32_t g) { return Ptr<biq::Resource>(c.mem, civ3::globals::scenario_goods)[u32(g)]; }
+biq::Resource good(const Cpu& c, int32_t g) { return civ3::the_scenario(c).resources()[u32(g)]; }
 
 bool has_tech(Cpu& c, int32_t player, int32_t tech) {
 	return civ3::direct<civ3::players::has_tech>(c, civ3::player(c, u32(player)), tech);
@@ -97,36 +93,36 @@ int32_t resource_seen(Cpu& c, const Tile& t, int32_t player) {
 // The player's civilization's trait, through its record's vtable.
 bool trait(Cpu& c, int32_t player, uint32_t which) {
 	const int32_t race = civ3::player(c, u32(player)).race();
-	const biq::Civilization civ = Ptr<biq::Civilization>(c.mem, civ3::globals::scenario_civilizations)[u32(race)];
-	return static_cast<uint8_t>(civ.call_virtual(c, biq::Civilization::has_trait_slot, {which})) != 0;
+	const biq::Civilization civ = civ3::the_scenario(c).civilizations()[u32(race)];
+	return static_cast<uint8_t>(civ.has_trait(c, static_cast<int32_t>(which))) != 0;
 }
 
 biq::Government government_of(Cpu& c, int32_t player) {
-	return Ptr<biq::Government>(c.mem, civ3::globals::scenario_governments)[u32(civ3::player(c, u32(player)).government())];
+	return civ3::the_scenario(c).governments()[u32(civ3::player(c, u32(player)).government())];
 }
 
 // The railroad's tech, which an irrigated or mined tile with a railroad
 // needs for its yield more.
 int32_t railroad_tech(const Cpu& c) {
-	return Ptr<biq::WorkerJob>(c.mem, civ3::globals::scenario_worker_jobs)[biq::WorkerJob::railroad].required_tech();
+	return civ3::the_scenario(c).worker_jobs()[biq::WorkerJob::railroad].required_tech();
 }
 
 // A sea tile's landmass, of the game's map's tile there, is a large sea.
 bool large_sea(Cpu& c, const Map& map, int32_t x, int32_t y) {
-	const auto landmass = static_cast<int16_t>(game_tile(c, x, y).call_virtual(c, Tile::get_landmass_slot));
-	return civ3::Continent(c, map.call_virtual(c, Map::continent_slot, {u32(landmass)})).tile_count() > lake_tiles;
+	const auto landmass = static_cast<int16_t>(::civ3::Tile(c, game_tile(c, x, y).addr).get_landmass(c));
+	return civ3::Continent(c, map.continent(c, landmass).addr).tile_count() > lake_tiles;
 }
 
 // The city on the tile at (x, y), by the city list.
 City city_there(Cpu& c, const Map& map, int32_t x, int32_t y) {
-	return civ3::find_city(civ3::the_city_list(c), static_cast<int16_t>(tile_xy(c, map, x, y).call_virtual(c, Tile::get_city_slot)));
+	return civ3::find_city(civ3::the_city_list(c), static_cast<int16_t>(::civ3::Tile(c, tile_xy(c, map, x, y).addr).get_city(c)));
 }
 
 // The city's level by its size: 0 a town, 1 a city, 2 a metropolis.
 int32_t level_of(Cpu& c, const City& city) {
 	const int32_t size = city.population().size();
-	if (size > civ3::Field<int32_t>(c.mem, civ3::globals::scenario_city_level_max_size + 4)) return 2;
-	return size > civ3::Field<int32_t>(c.mem, civ3::globals::scenario_city_level_max_size) ? 1 : 0;
+	if (size > civ3::the_scenario(c).rules().city_level_max_size()[1]) return 2;
+	return size > civ3::the_scenario(c).rules().city_level_max_size()[0] ? 1 : 0;
 }
 
 bool golden_age(Cpu& c, int32_t player) { return civ3::the_game(c).turn() < civ3::player(c, u32(player)).golden_age_end(); }
@@ -138,38 +134,38 @@ int32_t at_least_0(int32_t v) { return v > 0 ? v : 0; }
 namespace civ3::map {
 
 int32_t food_yield_at(Cpu& c, Map map, int32_t x, int32_t y, int32_t, int32_t player, int32_t assume_improved, City city) {
-	if (asks(c, tile_xy(c, map, x, y), Tile::has_pollution, 0)) return 0;
+	if (tile_xy(c, map, x, y).has_pollution(c, 0)) return 0;
 	const Tile t = game_tile(c, x, y);
 	const int32_t resource = resource_seen(c, t, player);
-	int32_t food = terrain_value<offsetof(biq::TerrainLayout, food), offsetof(biq::TerrainLayout, landmark_food)>(c, t);
-	if (food > 0 && asks(c, tile_xy(c, map, x, y), Tile::has_craters, 0)) --food;
-	if (asks(c, tile_xy(c, map, x, y), Tile::has_irrigation_slot, 0) || assume_improved) {
-		const int32_t bonus = terrain_value<offsetof(biq::TerrainLayout, irrigation_bonus),
-		                                    offsetof(biq::TerrainLayout, landmark_irrigation_bonus)>(c, t);
+	int32_t food = terrain_value<&biq::Terrain::food, &biq::Terrain::landmark_food>(c, t);
+	if (food > 0 && tile_xy(c, map, x, y).has_craters(c, 0)) --food;
+	if (tile_xy(c, map, x, y).has_irrigation(c, 0) || assume_improved) {
+		const int32_t bonus = terrain_value<&biq::Terrain::irrigation_bonus,
+		                                    &biq::Terrain::landmark_irrigation_bonus>(c, t);
 		food = plus(food, bonus);
-		if (bonus > 0 && (asks(c, tile_xy(c, map, x, y), Tile::has_railroad_slot, 0) || assume_improved) &&
+		if (bonus > 0 && (tile_xy(c, map, x, y).has_railroad(c, 0) || assume_improved) &&
 		    has_tech(c, player, railroad_tech(c)))
 			++food;
-		if (static_cast<int32_t>(tile_xy(c, map, x, y).call_virtual(c, Tile::terrain_type_slot)) == Tile::desert &&
+		if (static_cast<int32_t>(::civ3::Tile(c, tile_xy(c, map, x, y).addr).terrain_type(c)) == Tile::desert &&
 		    trait(c, player, agricultural))
 			++food;
 	}
 	if (resource != -1) food = plus(food, good(c, resource).food());
-	if (asks(c, tile_xy(c, map, x, y), Tile::is_water_slot)) {
+	if (tile_xy(c, map, x, y).is_water(c)) {
 		if (!large_sea(c, map, x, y)) ++food;
 		else if (city) food = plus(food, direct<cities::count_improvements_with_flag>(c, city, sea_food));
 	}
 	if (direct<tile::has_city>(c, tile_xy(c, map, x, y))) {
 		// A city's tile gives the food a citizen eats, whatever it had.
-		food = Field<int32_t>(c.mem, globals::scenario_food_per_citizen);
-		const auto owner = static_cast<int32_t>(tile_xy(c, map, x, y).call_virtual(c, Tile::city_owner_slot));
+		food = civ3::the_scenario(c).rules().food_per_citizen();
+		const auto owner = static_cast<int32_t>(::civ3::Tile(c, tile_xy(c, map, x, y).addr).city_owner(c));
 		if (trait(c, owner, agricultural)) ++food;
-		tile_xy(c, map, x, y).call_virtual(c, Tile::get_city_slot);
+		::civ3::Tile(c, tile_xy(c, map, x, y).addr).get_city(c);
 	}
 	if (government_of(c, player).tile_penalty()) {
 		// An agricultural civilization's city with fresh water keeps its food.
 		const bool spared = trait(c, player, agricultural) && direct<tile::has_city>(c, tile_xy(c, map, x, y)) &&
-		                    static_cast<uint8_t>(map.call_virtual(c, Map::has_fresh_water_slot, {u32(x), u32(y)}));
+		                    static_cast<uint8_t>(map.has_fresh_water(c, x, y));
 		if (!spared && food > penalty_above) return at_least_0(food - 1);
 	}
 	return at_least_0(food);
@@ -177,24 +173,24 @@ int32_t food_yield_at(Cpu& c, Map map, int32_t x, int32_t y, int32_t, int32_t pl
 
 int32_t shield_yield_at(Cpu& c, Map map, int32_t x, int32_t y, int32_t terrain, int32_t player, int32_t assume_improved,
                         City city) {
-	if (asks(c, tile_xy(c, map, x, y), Tile::has_pollution, 0)) return 0;
+	if (tile_xy(c, map, x, y).has_pollution(c, 0)) return 0;
 	const int32_t resource = resource_seen(c, game_tile(c, x, y), player);
 	int32_t shields =
-		terrain_value<offsetof(biq::TerrainLayout, shields), offsetof(biq::TerrainLayout, landmark_shields)>(c, game_tile(c, x, y));
-	if (shields > 0 && asks(c, tile_xy(c, map, x, y), Tile::has_craters, 0)) --shields;
-	if (asks(c, tile_xy(c, map, x, y), Tile::has_mine_slot, 0) || assume_improved) {
-		const int32_t bonus = terrain_value<offsetof(biq::TerrainLayout, mining_bonus),
-		                                    offsetof(biq::TerrainLayout, landmark_mining_bonus)>(c, game_tile(c, x, y));
+		terrain_value<&biq::Terrain::shields, &biq::Terrain::landmark_shields>(c, game_tile(c, x, y));
+	if (shields > 0 && tile_xy(c, map, x, y).has_craters(c, 0)) --shields;
+	if (tile_xy(c, map, x, y).has_mine(c, 0) || assume_improved) {
+		const int32_t bonus = terrain_value<&biq::Terrain::mining_bonus,
+		                                    &biq::Terrain::landmark_mining_bonus>(c, game_tile(c, x, y));
 		shields = plus(shields, bonus);
-		if (bonus > 0 && (asks(c, tile_xy(c, map, x, y), Tile::has_railroad_slot, 0) || assume_improved) &&
+		if (bonus > 0 && (tile_xy(c, map, x, y).has_railroad(c, 0) || assume_improved) &&
 		    has_tech(c, player, railroad_tech(c)))
 			++shields;
 	}
 	if (resource != -1) shields = plus(shields, good(c, resource).shields());
 	// Grassland's shield: the terrain the caller gives, and the tile's
 	// feature 16.
-	if (terrain == Tile::grassland && asks(c, tile_xy(c, map, x, y), Tile::has_feature_16_slot)) ++shields;
-	if (asks(c, tile_xy(c, map, x, y), Tile::is_water_slot) && large_sea(c, map, x, y) && city)
+	if (terrain == Tile::grassland && tile_xy(c, map, x, y).has_feature_16(c)) ++shields;
+	if (tile_xy(c, map, x, y).is_water(c) && large_sea(c, map, x, y) && city)
 		shields = plus(shields, direct<cities::count_improvements_with_flag>(c, city, sea_shields));
 	if (const City here = city_there(c, map, x, y)) {
 		switch (level_of(c, here)) {
@@ -210,7 +206,7 @@ int32_t shield_yield_at(Cpu& c, Map map, int32_t x, int32_t y, int32_t terrain, 
 	if (golden_age(c, player) && shields > 0) ++shields;
 	if (city && shields > 0 && static_cast<uint8_t>(direct<cities::builds_for_mobilization>(c, city)) &&
 	    city.order().type() == order_unit &&
-	    Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(city.order().id().get())].attack())
+	    civ3::the_scenario(c).unit_types()[u32(city.order().id().get())].attack())
 		++shields;
 	if (government_of(c, player).tile_penalty() && shields > penalty_above) --shields;
 	return at_least_0(shields);
@@ -218,17 +214,17 @@ int32_t shield_yield_at(Cpu& c, Map map, int32_t x, int32_t y, int32_t terrain, 
 
 int32_t commerce_yield_at(Cpu& c, Map map, int32_t x, int32_t y, int32_t, int32_t player, int32_t assume_improved,
                           City city) {
-	if (asks(c, tile_xy(c, map, x, y), Tile::has_pollution, 0)) return 0;
+	if (tile_xy(c, map, x, y).has_pollution(c, 0)) return 0;
 	const int32_t resource = resource_seen(c, game_tile(c, x, y), player);
-	int32_t commerce = terrain_value<offsetof(biq::TerrainLayout, commerce), offsetof(biq::TerrainLayout, landmark_commerce)>(
+	int32_t commerce = terrain_value<&biq::Terrain::commerce, &biq::Terrain::landmark_commerce>(
 		c, game_tile(c, x, y));
-	if (commerce > 0 && asks(c, tile_xy(c, map, x, y), Tile::has_craters, 0)) --commerce;
-	if (asks(c, tile_xy(c, map, x, y), Tile::has_road_slot, 0) || assume_improved)
-		commerce = plus(commerce, terrain_value<offsetof(biq::TerrainLayout, road_bonus),
-		                                       offsetof(biq::TerrainLayout, landmark_road_bonus)>(c, game_tile(c, x, y)));
+	if (commerce > 0 && tile_xy(c, map, x, y).has_craters(c, 0)) --commerce;
+	if (tile_xy(c, map, x, y).has_road(c, 0) || assume_improved)
+		commerce = plus(commerce, terrain_value<&biq::Terrain::road_bonus,
+		                                       &biq::Terrain::landmark_road_bonus>(c, game_tile(c, x, y)));
 	if (resource != -1) commerce = plus(commerce, good(c, resource).commerce());
-	if (asks(c, tile_xy(c, map, x, y), Tile::has_river_slot)) ++commerce;
-	if (asks(c, tile_xy(c, map, x, y), Tile::is_water_slot) && large_sea(c, map, x, y) && city)
+	if (tile_xy(c, map, x, y).has_river(c)) ++commerce;
+	if (tile_xy(c, map, x, y).is_water(c) && large_sea(c, map, x, y) && city)
 		commerce = plus(commerce, direct<cities::count_improvements_with_flag>(c, city, sea_commerce));
 	if (const City here = city_there(c, map, x, y)) {
 		switch (level_of(c, here)) {
@@ -241,7 +237,7 @@ int32_t commerce_yield_at(Cpu& c, Map map, int32_t x, int32_t y, int32_t, int32_
 		if (commerce < least) commerce = least;
 		const int32_t sea = direct<cities::largest_adjacent_sea>(c, here);
 		if (sea != -1 && the_map(c).continents()[u32(sea)].tile_count() > lake_tiles) {
-			const auto owner = static_cast<int32_t>(tile_xy(c, map, x, y).call_virtual(c, Tile::city_owner_slot));
+			const auto owner = static_cast<int32_t>(::civ3::Tile(c, tile_xy(c, map, x, y).addr).city_owner(c));
 			if (trait(c, owner, seafaring)) ++commerce;
 		}
 	}
@@ -258,7 +254,9 @@ int32_t commerce_yield_at(Cpu& c, Map map, int32_t x, int32_t y, int32_t, int32_
 // and food, and the three highlighted.
 namespace {
 constexpr uint32_t no_yield_icon = 4, shield_icon = 12, commerce_icon = 13, food_icon = 14, highlighted = 7;
-Sprite yield_icon(const rc::Cpu& c, uint32_t k) { return {c, globals::domestic_icons + Sprite::size * k}; }
+CIV3_GLOBAL(domestic_icons, domestic_icons, civ3::embed<Sprite>[21]);
+
+Sprite yield_icon(const rc::Cpu& c, uint32_t k) { return domestic_icons(c)[k]; }
 } // namespace
 
 void draw_tile_yields(rc::Cpu& c, Map map, Surface surface, int32_t x, int32_t y, int32_t sx, int32_t sy, int32_t player,
@@ -276,8 +274,8 @@ void draw_tile_yields(rc::Cpu& c, Map map, Surface surface, int32_t x, int32_t y
 	// Each yield of the tile for the player, as the city that works it gets it.
 	const auto yield = [&]<Yield fn>() {
 		const City city = worker();
-		const uint32_t t = map.call_virtual(c, Map::tile_xy_slot, {static_cast<uint32_t>(x), static_cast<uint32_t>(y)});
-		const auto terrain = static_cast<int32_t>(call_virtual(c, t, Tile::terrain_type_slot));
+		const uint32_t t = map.tile_xy(c, x, y).addr;
+		const auto terrain = static_cast<int32_t>(::civ3::Tile(c, t).terrain_type(c));
 		return direct<fn>(c, map, x, y, terrain, player, 0, city);
 	};
 	const int32_t food = yield.operator()<food_yield_at>();
@@ -296,12 +294,12 @@ void draw_tile_yields(rc::Cpu& c, Map map, Surface surface, int32_t x, int32_t y
 	}
 	const int32_t half = width >> 1;
 	// Half a tile on the screen, zoomed out or not.
-	const auto half_tile = [&] { return (static_cast<uint8_t>(map.call_virtual(c, Map::zoomed_slot)) ? 0x40 : 0x80) >> 1; };
+	const auto half_tile = [&] { return (static_cast<uint8_t>(map.zoomed(c)) ? 0x40 : 0x80) >> 1; };
 	int32_t at = sx - (half < half_tile() - 5 ? half : half_tile() - 5);
 	const int32_t top = sy - (food_sprite.height() >> 1);
 	const auto draw = [&](uint32_t k, int32_t px) {
-		call_method(c, civ3_sprite_draw, yield_icon(c, highlight ? k + highlighted : k).addr,
-		            {surface.addr, static_cast<uint32_t>(px), static_cast<uint32_t>(top), 0});
+		direct<engine::sprite_draw>(c, yield_icon(c, highlight ? k + highlighted : k),
+		                            surface, px, top, Palette(c, 0));
 	};
 	const std::pair<uint32_t, int32_t> rows[] = {{food_icon, food}, {shield_icon, shields}, {commerce_icon, commerce}};
 	if (half_tile() >= half) {
@@ -316,7 +314,7 @@ void draw_tile_yields(rc::Cpu& c, Map map, Surface surface, int32_t x, int32_t y
 		}
 	} else {
 		// Squeezed into the tile less 10, overlapping by up to 16 a step.
-		const int32_t room = (static_cast<uint8_t>(map.call_virtual(c, Map::zoomed_slot)) ? 0x40 : 0x80) - 10;
+		const int32_t room = (static_cast<uint8_t>(map.zoomed(c)) ? 0x40 : 0x80) - 10;
 		int32_t step = 0x10;
 		if (total > 1 && total * 0x10 > room) {
 			step = (room - 0x10) / (total - 1);
@@ -325,7 +323,7 @@ void draw_tile_yields(rc::Cpu& c, Map map, Surface surface, int32_t x, int32_t y
 		for (const auto& [k, n] : rows)
 			for (int32_t i = 0; i < n; ++i, at += step) draw(k, at);
 	}
-	if (!total) call_method(c, civ3_sprite_draw, yield_icon(c, no_yield_icon).addr, {surface.addr, static_cast<uint32_t>(at), static_cast<uint32_t>(top), 0});
+	if (!total) direct<engine::sprite_draw>(c, yield_icon(c, no_yield_icon), surface, at, top, Palette(c, 0));
 }
 
 } // namespace civ3::map
@@ -338,7 +336,7 @@ namespace civ3::cities {
 bool builds_for_mobilization(Cpu& c, City city) {
 	if (player(c, city.owner()).mobilized() != 1) return false;
 	if (city.order().type() != order_unit) return false;
-	const biq::UnitType t = Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(city.order().id().get())];
+	const biq::UnitType t = civ3::the_scenario(c).unit_types()[u32(city.order().id().get())];
 	if (t.capacity() > 0 && !direct<biq::unit_type::has_ability>(c, t, biq::UnitType::carries_only_aircraft) &&
 	    !direct<biq::unit_type::has_ability>(c, t, biq::UnitType::carries_only_tactical_missiles))
 		return false;

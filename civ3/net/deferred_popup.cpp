@@ -4,6 +4,13 @@
 // The original makes its game popup at 0x26c0 below its entry esp and its
 // messages at 0x2700, with its calls below 0x272c.
 
+#include "civ3/game/unit_state.h"
+#include "civ3/net/screen_views.h"
+#include "civ3/engine/native/snippets.h"
+#include "civ3/net/popup_text.h"
+#include "civ3/engine/files.h"
+#include "civ3/guest/frame.h"
+#include "civ3/source_literals.h"
 #include "civ3/net/poll.h"
 
 #include <string_view>
@@ -19,16 +26,12 @@
 #include "civ3/game/scenario.h"
 #include "civ3/net/senders.h"
 #include "civ3/ui/civilopedia.h"
+#include "civ3/ui/civilopedia_records.h"
+#include "civ3/ui/native/choice_grid.h"
 #include "civ3/ui/advisor_espionage.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/popup.h"
 #include "civ3/net/mp_screens.h"
-
-CIV3_HAND_WRITTEN(text_param_string);
-CIV3_HAND_WRITTEN(text_param_link);
-CIV3_HAND_WRITTEN(text_param_int);
-CIV3_HAND_WRITTEN(building_civilopedia_kind);
-CIV3_HAND_WRITTEN(popup_picture_set);
 
 namespace civ3::net {
 
@@ -74,7 +77,6 @@ constexpr int32_t converted_relation = 15;
 // The preferences' bit that the population limit's "never again" sets [what].
 constexpr uint32_t population_limit_off = 0x400000;
 // The size of a sprite of the tech icons' array (Sprite).
-constexpr uint32_t sprite_size = 0x2c;
 
 struct Shower {
 	rc::Cpu& c;
@@ -83,11 +85,13 @@ struct Shower {
 
 	Popup form() const { return Popup(c, popup.addr); }
 	City city(int32_t id) const { return City(c, the_city_list(c).object(id)); }
-	void param(uint32_t i, uint32_t text) { call_at(c, depth, civ3_text_param_string, {i, text, none, none}); }
-	void link(uint32_t i, uint32_t text, int32_t link) { call_at(c, depth, civ3_text_param_link, {i, text, u32(link)}); }
+	void param(uint32_t i, uint32_t text) { civ3::direct_at<civ3::engine::text_param_string>(c, depth, i, text,
+		static_cast<int32_t>(none), static_cast<int32_t>(none)); }
+	void link(uint32_t i, uint32_t text, int32_t link) { civ3::direct_at<civ3::engine::text_param_link>(c, depth, i,
+		text, link); }
 	// The text of the script's key, through the popup's vtable's slot.
 	void text(uint32_t key, uint32_t flags = 0) {
-		virtual_at(c, depth, popup.addr, Popup::text_slot, {globals::script_path, key, none, 0, flags, 0});
+		::civ3::Popup(c, popup.addr).set_script_text_at(c, depth, civ3::script_path(c).addr, key, static_cast<int32_t>(none), 0, flags, 0);
 	}
 	int32_t show() { return direct_at<ui::popup_show>(c, depth, form(), 0, 0); }
 	// The leader's title of a player's government.
@@ -95,21 +99,21 @@ struct Shower {
 		const Player p = player(c, u32(player_index));
 		const int32_t government = p.government();
 		const int32_t gender = direct_at<players::leader_gender>(c, depth, p);
-		param(i, direct_at<biq::government::leader_title>(c, depth, globals::leader_titles, government, gender).addr);
+		param(i, direct_at<biq::government::leader_title>(c, depth, civ3::leader_titles(c).addr, government, gender).addr);
 	}
 	uint32_t building_name(int32_t b) const {
-		return Ptr<biq::Building>(c.mem, globals::scenario_buildings)[u32(b)].name().addr;
+		return civ3::the_scenario(c).buildings()[u32(b)].name().addr;
 	}
 	uint32_t unit_type_name(int32_t t) const {
-		return Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(t)].name().addr;
+		return civ3::the_scenario(c).unit_types()[u32(t)].name().addr;
 	}
-	biq::Government government(int32_t g) const { return Ptr<biq::Government>(c.mem, globals::scenario_governments)[u32(g)]; }
+	biq::Government government(int32_t g) const { return civ3::the_scenario(c).governments()[u32(g)]; }
 	int32_t building_link(int32_t b) {
-		const int32_t kind = static_cast<int32_t>(call_at(c, depth, civ3_building_civilopedia_kind, {u32(b)}));
-		return direct_at<ui::civilopedia_link>(c, depth, Civilopedia(c, globals::civilopedia), b, kind);
+		const int32_t kind = static_cast<int32_t>(direct_at<biq::building::civilopedia_kind>(c, depth, u32(b)));
+		return direct_at<ui::civilopedia_link>(c, depth, screens::civilopedia(c), b, kind);
 	}
 	template <class M> M message(MessageKind kind) {
-		const M m(c, c.esp - message_at);
+		const M m = Frame(c).local<M>(message_at);
 		direct_at<message_make>(c, depth, m.head(), kind, u32(sizeof(typename M::Layout)), 0u, int32_t{to_all});
 		return m;
 	}
@@ -164,21 +168,21 @@ struct FourMessage : View<FourMessage, FourMessageLayout> {
 };
 
 void Shower::show_espionage() {
-	direct_at<ui::popup_form_set_text>(c, depth, form(), gaddr<const char>(globals::script_path),
-	                                   gaddr<const char>(globals::str_writing), -1, 0, 0u, 0);
-	if (show() == 0) direct_at<ui::espionage_screen_open>(c, depth, globals::espionage_screen, -1);
+	direct_at<ui::popup_form_set_text>(c, depth, form(), gaddr<const char>(civ3::script_path(c).addr),
+	                                   gaddr<const char>(::civ3::source_literals::str_writing.ptr().addr), -1, 0, 0u, 0);
+	if (show() == 0) direct_at<ui::espionage_screen_open>(c, depth, screens::espionage_screen(c).addr, -1);
 }
 
 void Shower::show_change_government() {
-	direct_at<ui::popup_form_set_text>(c, depth, form(), gaddr<const char>(globals::script_path),
-	                                   gaddr<const char>(globals::str_change_government), -1, 0, 0x40u, 0);
+	direct_at<ui::popup_form_set_text>(c, depth, form(), gaddr<const char>(civ3::script_path(c).addr),
+	                                   gaddr<const char>(::civ3::source_literals::str_change_government.ptr().addr), -1, 0, 0x40u, 0);
 	const Scenario s = the_scenario(c);
 	int32_t offered = 0;
 	for (int32_t g = 0; g < s.government_count(); ++g) {
 		if (g == s.transition_government()) continue;
 		const Player p = player(c, u32(screen_player(c)));
 		if (!direct_at<players::has_tech>(c, depth, p, government(g).required_tech().get())) continue;
-		direct_at<ui::popup_add_choice>(c, depth, gaddr<void>(popup.addr + Popup::choices_at),
+		direct_at<ui::popup_add_choice>(c, depth, popup.popup().choices(),
 		                                gaddr<const char>(government(g).name().addr), g);
 		++offered;
 	}
@@ -193,7 +197,7 @@ void Shower::show_change_government() {
 
 void Shower::show_meltdown(City city) {
 	param(0, city.name().addr);
-	text(globals::str_meltdown);
+	text(::civ3::source_literals::str_meltdown.ptr().addr);
 	if (show() == 1) direct_at<cities::zoom_to>(c, depth, city, 0);
 }
 
@@ -208,8 +212,8 @@ void Shower::show_wonder_change() {
 		link(1, building_name(was), building_link(was));
 	else if (kind == order_unit)
 		link(1, unit_type_name(was),
-		     direct_at<ui::civilopedia_link>(c, depth, Civilopedia(c, globals::civilopedia), was, link_unit_type));
-	text(globals::str_wonderchange);
+		     direct_at<ui::civilopedia_link>(c, depth, screens::civilopedia(c), was, link_unit_type));
+	text(::civ3::source_literals::str_wonderchange.ptr().addr);
 	if (show() == 0) direct_at<cities::zoom_to>(c, depth, city, 0);
 }
 
@@ -219,9 +223,9 @@ void Shower::show_maintenance_short() {
 	if (!city) return;
 	param(0, building_name(building));
 	param(1, city.name().addr);
-	text(globals::str_maintshort);
+	text(::civ3::source_literals::str_maintshort.ptr().addr);
 	if (show() == 1)
-		direct_at<ui::civilopedia_open>(c, depth, Civilopedia(c, globals::civilopedia), globals::str_gcon_treasury,
+		direct_at<ui::civilopedia_open>(c, depth, screens::civilopedia(c), ::civ3::source_literals::str_gcon_treasury.ptr().addr,
 		                                uint8_t{1});
 }
 
@@ -235,16 +239,17 @@ void Shower::show_new_governments() {
 		const int32_t current = player(c, u32(screen_player(c))).government();
 		param(2, government(current).name().addr);
 		link(0, government(g).name().addr,
-		     direct_at<ui::civilopedia_link>(c, depth, Civilopedia(c, globals::civilopedia), g, link_government));
-		text(globals::str_new_government_available);
+		     direct_at<ui::civilopedia_link>(c, depth, screens::civilopedia(c), g, link_government));
+		text(::civ3::source_literals::str_new_government_available.ptr().addr);
 		// The popup's picture: the tech's icon, kept unless it has one of
 		// its own.
-		const uint32_t icon = Field<uint32_t>(c.mem, globals::tech_icons) + u32(tech) * sprite_size;
-		form().unknown_13d8() = static_cast<int32_t>(Field<uint32_t>(c.mem, popup.addr + Popup::no_image_at) == 0 ? icon : 0);
-		method_at(c, depth, civ3_popup_picture_set, popup.addr + Popup::image_at, {icon, 0, u32(tech)});
+		const gaddr<Sprite> icon(civ3::tech_icons(c)[u32(tech)].addr);
+		const ChoiceGrid grid = form().picture_grid();
+		form().unknown_13d8() = static_cast<int32_t>(grid.pictures().count() == 0 ? icon.addr : 0);
+		direct_at<ui::popup_picture_set>(c, depth, grid, icon, gaddr<const char>{0}, tech);
 		const int32_t answer = show();
 		if (answer == 0) {
-			direct_at<ui::civilopedia_open>(c, depth, Civilopedia(c, globals::civilopedia), government(g).civilopedia().addr,
+			direct_at<ui::civilopedia_open>(c, depth, screens::civilopedia(c), government(g).civilopedia().addr,
 			                                uint8_t{1});
 		} else if (answer == 1) {
 			const int32_t screen = screen_player(c);
@@ -258,10 +263,10 @@ void Shower::show_new_governments() {
 // The script's key of a disorder's report, as main_screen_disorder_report
 // builds it in temp_str.
 void append(rc::Cpu& c, std::string_view s) {
-	uint32_t at = globals::temp_str;
-	while (rc::rd8(c.mem, at)) ++at;
-	for (const char ch : s) rc::wr8(c.mem, at++, static_cast<uint8_t>(ch));
-	rc::wr8(c.mem, at, 0);
+	const Bytes text(c, civ3::temp_str(c).addr);
+	const Bytes end = text + static_cast<uint32_t>(text.str().size());
+	if (!s.empty()) end.copy(s.data(), s.size());
+	end.at<uint8_t>(static_cast<uint32_t>(s.size())) = 0;
 }
 
 void Shower::show_disorder() {
@@ -270,12 +275,12 @@ void Shower::show_disorder() {
 	title(0, screen_player(c));
 	param(1, city.name().addr);
 	const bool entertainers = direct_at<cities::can_add_specialist>(c, depth, city, false);
-	rc::wr8(c.mem, globals::temp_str, 0);
+	civ3::temp_str(c).bytes()[0] = 0;
 	append(c, entertainers ? "DISORDER_REPORT_ENTERTAINERS" : "DISORDER_REPORT");
 	const int32_t war =
 	    int32_t{city.unhappiness()[City::unhappy_aggression]} + int32_t{city.unhappiness()[City::unhappy_war_weariness]};
 	if (war > 0 && war >= direct_at<cities::citizens_in_mood>(c, depth, city, 2) / 2) append(c, "_WAR");
-	text(globals::temp_str);
+	text(civ3::temp_str(c).addr);
 	switch (show()) {
 	case 1: {
 		const int32_t id = city.id();
@@ -301,7 +306,7 @@ void Shower::show_population_limit() {
 	param(2, building_name(building));
 	if (kind == order_building) param(3, building_name(order));
 	else if (kind == order_unit) param(3, unit_type_name(order));
-	text(globals::str_population_limit);
+	text(::civ3::source_literals::str_population_limit.ptr().addr);
 	switch (show()) {
 	case 0:
 		if (direct_at<cities::confirm_production_switch>(c, depth, city, order_building, building)) {
@@ -334,9 +339,7 @@ void Shower::show_population_limit() {
 
 void Shower::show_un_vote() {
 	// The popup vtable's slot, called directly.
-	c.ecx = popup.addr;
-	call_indirect_at(c, depth, rc::rd32(c.mem, globals::popup_vtable + Popup::text_slot),
-	                 {globals::script_path, globals::str_diplo_victory_vote_option, none, 0, 0, 0});
+	set_base_script_text(c, depth, popup.popup(), ::civ3::source_literals::str_diplo_victory_vote_option.ptr());
 	if (show() == 0) direct_at<un_election>(c, depth, self);
 	self.unknown_213f() = 0;
 }
@@ -345,8 +348,8 @@ void Shower::show_diplomacy() {
 	const int32_t other = self.deferred_args()[2];
 	param(0, direct_at<players::civ_noun>(c, depth, player(c, u32(other))).addr);
 	param(1, direct_at<players::civ_formal_name>(c, depth, player(c, u32(screen_player(c)))).addr);
-	call_at(c, depth, civ3_text_param_int, {0, u32(screen_player(c))});
-	text(globals::str_confirm_diplomacy);
+	civ3::direct_at<civ3::engine::text_param_int>(c, depth, 0, screen_player(c));
+	text(::civ3::source_literals::str_confirm_diplomacy.ptr().addr);
 	if (show() == 0) direct_at<open_pending_diplomacy>(c, depth, self);
 }
 
@@ -356,7 +359,7 @@ void Shower::show_convert_city(bool wonder, City city) {
 	const int32_t from = self.deferred_args()[1], to = self.deferred_args()[2];
 	title(0, from);
 	param(1, city.name().addr);
-	text(wonder ? globals::str_we_convert_city_with_wonder : globals::str_we_convert_city);
+	text(wonder ? ::civ3::source_literals::str_we_convert_city_with_wonder.ptr().addr : ::civ3::source_literals::str_we_convert_city.ptr().addr);
 	if (show() == 1) {
 		const int32_t relation = player(c, u32(to)).relations()[u32(from)][u32(converted_relation)];
 		const FourMessage m = message<FourMessage>(MessageKind::relation);
@@ -384,7 +387,7 @@ void show_deferred_popup(rc::Cpu& c, MpObject self) {
 		self.deferred_popup() = 0;
 		return;
 	}
-	const GamePopup popup(c, c.esp - popup_at);
+	const GamePopup popup = Frame(c).local<GamePopup>(popup_at);
 	ui::construct_game_popup(c, depth, popup);
 	Shower s{c, self, popup};
 	const uint32_t kinds = self.deferred_popup();

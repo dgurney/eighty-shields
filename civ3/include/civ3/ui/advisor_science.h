@@ -13,9 +13,10 @@ struct ScienceAdvisorLayout {
 	static constexpr bool partial = true;
 
 	embed<Form> form;                  // 0x0000
-	uint8_t pad0[0x13f0 - 0x0574];
+	uint8_t pad0[0x05b8 - 0x0574];
+	char player_texts[14][0x104];      // 0x05b8
 	char arrow_texts[4][0x104];        // 0x13f0, each arrow's text and tooltip
-	uint8_t pad1[0x25a8 - 0x1800];
+	embed<Button> arrows[2];           // 0x1800, next and back
 	uint32_t font;                     // 0x25a8
 	uint32_t small_font;               // 0x25ac
 	uint32_t bold_font;                // 0x25b0
@@ -23,7 +24,11 @@ struct ScienceAdvisorLayout {
 	int32_t arrow_places[4];           // 0x25cc, each arrow's x and y
 	int16_t first;                     // 0x25dc, the first player shown
 	int16_t count;                     // 0x25de, of the players listed
+	int32_t players[16];               // 0x25e0, -1 when empty
 };
+static_assert(offsetof(ScienceAdvisorLayout, player_texts) == 0x05b8);
+static_assert(offsetof(ScienceAdvisorLayout, arrows) == 0x1800);
+static_assert(offsetof(ScienceAdvisorLayout, players) == 0x25e0);
 static_assert(offsetof(ScienceAdvisorLayout, arrow_texts) == 0x13f0);
 static_assert(offsetof(ScienceAdvisorLayout, font) == 0x25a8);
 static_assert(offsetof(ScienceAdvisorLayout, colors) == 0x25b4);
@@ -33,10 +38,11 @@ static_assert(offsetof(ScienceAdvisorLayout, count) == 0x25de);
 
 struct ScienceAdvisor : View<ScienceAdvisor, ScienceAdvisorLayout> {
 	using View::View;
-	CIV3_FIELDS(form, arrow_texts, font, small_font, bold_font, colors, arrow_places, first, count)
+	CIV3_FIELDS(form, player_texts, arrow_texts, arrows, font, small_font, bold_font, colors, arrow_places, first, count,
+	            players)
 
-	// Its arrows: on the next page, and on the page before.
-	static constexpr uint32_t next_arrow = 0x1800, back_arrow = 0x1ed4;
+	Button next_arrow() const { return arrows()[0]; }
+	Button back_arrow() const { return arrows()[1]; }
 };
 
 namespace ui {

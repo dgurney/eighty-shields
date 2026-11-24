@@ -7,66 +7,48 @@
 // them. The original asks jgl's IsRGB565 (slot 0xb4) before most of them,
 // also where it does not use the answer, and picks RGB565's where it answers
 // 1; it answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
+#include "civ3/ui/native/ui_styles.h"
+#include "civ3/engine/native/drawing_helpers.h"
+#include "civ3/engine/native/fonts.h"
+#include "civ3/ui/native/popup_setters.h"
+#include "civ3/ui/native/button_input.h"
+#include "civ3/ui/context_menu.h"
+#include "civ3/ui/edit_field.h"
+#include "civ3/ui/list_box.h"
+#include "civ3/ui/scroll_bar.h"
+#include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/window_defaults.h"
+#include "civ3/ui/native/popup_defaults.h"
+#include "civ3/ui/front_end.h"
+#include "civ3/engine/window_state.h"
 
-CIV3_HAND_WRITTEN(color_from_rgb);
-CIV3_HAND_WRITTEN(color_red_byte);
-CIV3_HAND_WRITTEN(scroll_bar_defaults_large);
-CIV3_HAND_WRITTEN(font_table_get);
-CIV3_HAND_WRITTEN(popup_set_default_fonts);
-CIV3_HAND_WRITTEN(popup_set_heading_fonts);
-CIV3_HAND_WRITTEN(popup_set_text_style0);
-CIV3_HAND_WRITTEN(popup_set_text_style1);
-CIV3_HAND_WRITTEN(popup_set_text_style2);
-CIV3_HAND_WRITTEN(popup_set_text_style3);
-CIV3_HAND_WRITTEN(popup_set_button_style0);
-CIV3_HAND_WRITTEN(popup_set_button_style1);
-CIV3_HAND_WRITTEN(popup_set_button_style2);
-CIV3_HAND_WRITTEN(button_set_default_text_style);
-CIV3_HAND_WRITTEN(button_set_default_fonts);
-CIV3_HAND_WRITTEN(control_set_default_fonts);
-CIV3_HAND_WRITTEN(list_set_default_text_style);
 
 namespace {
 
-namespace globals = civ3::globals;
 
-void wr32(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
+CIV3_GLOBAL(ui_font_slots, fonts, civ3::gaddr<civ3::DrawingFont>[25]);
+CIV3_GLOBAL(menu_bar_defaults, menu_bar_defaults, uint32_t[7]);
+CIV3_GLOBAL(menu_bar_colors, menu_bar_colors, uint32_t[2]);
 
-uint32_t rgb(rc::Cpu& c, uint32_t r, uint32_t g, uint32_t b) { return civ3::call(c, civ3_color_from_rgb, {r, g, b}); }
+CIV3_GLOBAL(popup_player_list, popup_player_list, uint32_t);
+
+uint32_t rgb(rc::Cpu& c, uint32_t r, uint32_t g, uint32_t b) { return civ3::direct<civ3::engine::color_from_rgb>(c,
+	r, g, b); }
 
 uint32_t font(rc::Cpu& c, uint32_t size, uint32_t style) {
-	return civ3::call_method(c, civ3_font_table_get, globals::font_table, {size, style});
+	return civ3::direct<civ3::engine::font_table_get>(c, civ3::font_table(c),
+		static_cast<int32_t>(size), static_cast<int32_t>(style));
 }
 
 // The fonts' slots (globals::fonts) that the popups and lists take: the 16
 // pixel ones that fonts_init makes, plain (24 and 22), bold (19 and 15),
 // italic (20 and 16) and underlined (12).
-uint32_t slot(const rc::Cpu& c, uint32_t k) { return rc::rd32(c.mem, globals::fonts + 4 * k); }
+uint32_t slot(const rc::Cpu& c, uint32_t k) { return ui_font_slots(c)[k].get(); }
 
 constexpr uint32_t none = 0xffffffff;
 constexpr uint32_t key = 0x80000000;  // the colour key's flag alone: black
-
-// Offsets of the defaults' words that their readers name: the popups'
-// (popup_construct, by popup_defaults' offset), the controls', the context
-// menus' look (context_menu_input.cpp's `look`), the list boxes', the text
-// fields' and the scroll bars' (scroll_bar_input.cpp's set_defaults).
-namespace popup {
-constexpr uint32_t unknown_1fdc_2 = 0x08, button_setting_5fc = 0x7c, button_settings_0 = 0x80, button_settings_1 = 0x84;
-}
-namespace control {
-constexpr uint32_t setting_5fc = 0x0, setting_600 = 0x4, setting_604 = 0x8, setting_608 = 0xc;
-constexpr uint32_t setting_60c = 0x0, setting_610 = 0x4;  // control_setting_defaults'
-}
-namespace look {
-constexpr uint32_t background = 0x00, chosen_text = 0x04, disabled_text = 0x08, shadow = 0x0c, chosen_shadow = 0x10,
-                   disabled_shadow = 0x14, light = 0x18, dark = 0x1c;
-}
-namespace scroll {
-constexpr uint32_t border = 0xc, initial_delay = 0x14, repeat_delay = 0x18, fill = 0x1c, frames = 0x20;
-}
 
 } // namespace
 
@@ -74,16 +56,19 @@ constexpr uint32_t border = 0xc, initial_delay = 0x14, repeat_delay = 0x18, fill
 // underlined, of which jgl's font makes the LOGFONT's weight 700, italic and
 // underline, 0x1003c2e1 to 0x1003c30e); its callers push a third argument,
 // which it does not read.
-CIV3_CDECL(font_get) { return civ3::call_method(c, civ3_font_table_get, globals::font_table, {A(0), A(1)}); }
+civ3::DrawingFont civ3::ui::font_get(rc::Cpu& c, int32_t size, int32_t style) {
+	return DrawingFont(c, font(c, static_cast<uint32_t>(size), static_cast<uint32_t>(style)));
+}
+CIV3_ADAPTER(font_get, civ3::ui::font_get);
 
-CIV3_CDECL(ui_styles_init) {
-	wr32(c, globals::popup_player_list, 0);
-	wr32(c, globals::popup_style, 0);
-	for (uint32_t k = 0; k < 4; ++k) wr32(c, globals::popup_text_margins + 4 * k, 3);
+void civ3::ui::ui_styles_init(rc::Cpu& c) {
+	popup_player_list(c) = 0;
+	popup_style(c) = 0;
+	for (uint32_t k = 0; k < 4; ++k) popup_text_margins(c)[k] = 3;
 
 	// The windows' frame and title.
-	const civ3::WindowFrameDefaults frame(c, globals::window_frame_settings);
-	const civ3::WindowResourceDefaults resources(c, globals::window_resource_defaults);
+	const WindowFrameDefaults frame = the_window_frame_defaults(c);
+	const WindowResourceDefaults resources = the_window_resources(c);
 	frame.background_color() = key;
 	resources.title_color() = key;
 	frame.title_colors()[0] = -1;
@@ -94,116 +79,128 @@ CIV3_CDECL(ui_styles_init) {
 	resources.frame_dark() = 0x80002108;
 
 	// The popups' and lists' fonts.
-	civ3::call(c, civ3_popup_set_default_fonts, {slot(c, 24), slot(c, 19), slot(c, 20), slot(c, 12)});
-	civ3::call(c, civ3_control_set_default_fonts, {slot(c, 24), slot(c, 19), slot(c, 20)});
-	civ3::call(c, civ3_popup_set_heading_fonts, {slot(c, 22), slot(c, 15), slot(c, 16)});
-	wr32(c, globals::popup_text_flags, 0xf);
-	wr32(c, globals::popup_text_flags + 4, 4);
-	rc::wr8(c.mem, globals::popup_defaults + popup::button_setting_5fc, 0xd6);
+	civ3::direct<civ3::ui::popup_set_default_fonts>(c, civ3::DrawingFont(c, slot(c, 24)), slot(c, 19), slot(c, 20),
+		slot(c, 12));
+	civ3::direct<civ3::ui::control_set_default_fonts>(c, civ3::DrawingFont(c, slot(c, 24)), slot(c, 19),
+		slot(c, 20));
+	civ3::direct<civ3::ui::popup_set_heading_fonts>(c, civ3::DrawingFont(c, slot(c, 22)), slot(c, 15), slot(c, 16));
+	popup_text_flags(c)[0] = 0xf;
+	popup_text_flags(c)[1] = 4;
+	popup_defaults(c).button_setting_5fc().value() = 0xd6;
 
 	// The popups' button and text styles: (colour, shadow, dx, dy).
-	civ3::call(c, civ3_popup_set_button_style0, {0, none, 1, 1});
-	civ3::call(c, civ3_popup_set_button_style1, {0, none, 1, 1});
-	civ3::call(c, civ3_popup_set_button_style2, {0, none, 1, 1});
-	civ3::call(c, civ3_popup_set_text_style0, {key, none, 0, 1});
-	civ3::call(c, civ3_popup_set_text_style1, {key, none, 0, 1});
-	civ3::call(c, civ3_popup_set_text_style2, {key, none, 0, 1});
+	civ3::direct<civ3::ui::popup_set_button_style0>(c, 0, none, 1, 1);
+	civ3::direct<civ3::ui::popup_set_button_style1>(c, 0, none, 1, 1);
+	civ3::direct<civ3::ui::popup_set_button_style2>(c, 0, none, 1, 1);
+	civ3::direct<civ3::ui::popup_set_text_style0>(c, key, none, 0, 1);
+	civ3::direct<civ3::ui::popup_set_text_style1>(c, key, none, 0, 1);
+	civ3::direct<civ3::ui::popup_set_text_style2>(c, key, none, 0, 1);
 
 	// The list parts'.
-	const civ3::ListPartImageDefaults image(c, globals::list_part_image_defaults);
-	const civ3::ListPartLiveDefaults live(c, globals::list_part_live_defaults);
+	const ListPartImageDefaults image = list_image_defaults(c);
+	const ListPartLiveDefaults live = list_live_defaults(c);
 	image.unknown_70() = 0x80007fdb;
-	civ3::call(c, civ3_list_set_default_text_style, {key, none, 0, 1, 0});
+	civ3::direct<civ3::ui::list_set_default_text_style>(c, static_cast<int32_t>(key), static_cast<int32_t>(none), 0,
+		1, 0);
 	live.unknown_b0() = 0x80006e31;
 	live.unknown_b8() = 0;
 	live.unknown_bc() = none;
 	live.unknown_b4() = 0x80006e31;
-	civ3::call(c, civ3_popup_set_text_style3, {0x8000001f, none, 1, 1});
+	civ3::direct<civ3::ui::popup_set_text_style3>(c, 0x8000001f, none, 1, 1);
 
 	// More of the popups'.
-	wr32(c, globals::popup_defaults + popup::unknown_1fdc_2, key);
-	wr32(c, globals::popup_defaults + popup::button_settings_0, 0x80006e31);
-	wr32(c, globals::popup_defaults + popup::button_settings_1, 0x80006e31);
-	wr32(c, globals::popup_button_settings + 4, 0x80003924);
-	wr32(c, globals::popup_button_settings, key);
+	popup_defaults(c).unknown_1fdc()[2] = static_cast<int32_t>(key);
+	popup_defaults(c).button_settings()[0] = static_cast<int32_t>(0x80006e31);
+	popup_defaults(c).button_settings()[1] = static_cast<int32_t>(0x80006e31);
+	popup_button_settings(c)[1] = static_cast<int32_t>(0x80003924);
+	popup_button_settings(c)[0] = static_cast<int32_t>(key);
 
 	// The menu bar's, which nothing reads.
-	const uint32_t bar = globals::menu_bar_defaults;
-	wr32(c, bar, 0x80005ad6);
-	wr32(c, globals::menu_bar_colors, rgb(c, 0x75, 0x4c, 0x24));
-	wr32(c, globals::menu_bar_colors + 4, rgb(c, 0, 0x31, 0x28));
-	wr32(c, bar + 0x14, none);
-	wr32(c, bar + 4, rgb(c, 0, 0, 0));
+	menu_bar_defaults(c)[0] = 0x80005ad6;
+	menu_bar_colors(c)[0] = rgb(c, 0x75, 0x4c, 0x24);
+	menu_bar_colors(c)[1] = rgb(c, 0, 0x31, 0x28);
+	menu_bar_defaults(c)[5] = none;
+	menu_bar_defaults(c)[1] = rgb(c, 0, 0, 0);
 	uint32_t light = rgb(c, 0xfc, 0xfc, 0xfc);
-	wr32(c, bar + 8, rgb(c, 0x84, 0x84, 0x84));
-	wr32(c, bar + 0x18, light);
+	menu_bar_defaults(c)[2] = rgb(c, 0x84, 0x84, 0x84);
+	menu_bar_defaults(c)[6] = light;
 	light = rgb(c, 0xfc, 0xfc, 0xfc);
-	wr32(c, bar + 0xc, rgb(c, 0x84, 0x84, 0x84));
-	wr32(c, bar + 0x10, light);
+	menu_bar_defaults(c)[3] = rgb(c, 0x84, 0x84, 0x84);
+	menu_bar_defaults(c)[4] = light;
 
 	// The windows' title height and borders.
-	frame.title_height() = static_cast<int32_t>(rc::rd32(c.mem, globals::control_metrics + 0xc));
+	frame.title_height() = the_window_metrics(c).title_height().get();
 	frame.bottom_border() = 3;
 	frame.border() = 3;
-	wr32(c, globals::ui_defaults, font(c, 0xc, 0));
+	engine::window_system(c).tooltip_font().set(font(c, 0xc, 0));
 
 	// The controls' and buttons'.
-	wr32(c, globals::control_settings + control::setting_608, 2);
-	wr32(c, globals::control_settings + control::setting_600, rgb(c, 0xd9, 0x8d, 0x8d));
-	wr32(c, globals::control_settings + control::setting_604, rgb(c, 0xd9, 0x8d, 0x8d));
-	const uint32_t red = civ3::call(c, civ3_color_red_byte, {rgb(c, 0, 0, 0)}) & 0xff;
-	civ3::call(c, civ3_button_set_default_text_style, {red, none, 1, 1});
-	wr32(c, globals::control_settings + control::setting_5fc, rgb(c, 0xb4, 0xb4, 0xb4));
-	wr32(c, globals::control_setting_defaults + control::setting_60c, rgb(c, 0, 0, 0));
-	civ3::call(c, civ3_button_set_default_fonts, {font(c, 0xc, 0), 0, 0});
-	wr32(c, globals::control_setting_defaults + control::setting_610, rgb(c, 0xed, 0x1c, 0x24));
-	wr32(c, globals::region_tip_font, font(c, 0xc, 0));
+	const ControlSettings settings = the_control_settings(c);
+	const ControlSettingDefaults defaults = the_control_setting_defaults(c);
+	settings.setting_608() = 2;
+	settings.setting_600() = static_cast<int32_t>(rgb(c, 0xd9, 0x8d, 0x8d));
+	settings.setting_604() = static_cast<int32_t>(rgb(c, 0xd9, 0x8d, 0x8d));
+	const uint32_t red = civ3::direct<civ3::engine::color_red_byte>(c, static_cast<int32_t>(rgb(c, 0, 0, 0))) & 0xff;
+	civ3::direct<civ3::ui::button_set_default_text_style>(c, static_cast<int32_t>(red), static_cast<int32_t>(none),
+		1, 1);
+	settings.setting_5fc() = static_cast<int32_t>(rgb(c, 0xb4, 0xb4, 0xb4));
+	defaults.setting_60c() = static_cast<int32_t>(rgb(c, 0, 0, 0));
+	civ3::direct<civ3::ui::button_set_default_fonts>(c, civ3::DrawingFont(c, font(c, 0xc, 0)), 0, 0);
+	defaults.setting_610() = static_cast<int32_t>(rgb(c, 0xed, 0x1c, 0x24));
+	region_tip_font(c).set(font(c, 0xc, 0));
 
 	// The context menus'.
-	wr32(c, globals::menu_look + look::background, rgb(c, 0xff, 0xf7, 0xde));
-	wr32(c, globals::menu_colors, rgb(c, 0xff, 0xbe, 0x6f));
-	wr32(c, globals::menu_colors + 4, rgb(c, 0, 0, 0));
-	wr32(c, globals::menu_look + look::shadow, none);
-	wr32(c, globals::menu_look + look::chosen_text, rgb(c, 0, 0, 0));
-	wr32(c, globals::menu_look + look::chosen_shadow, none);
+	const ContextMenuColors menu = the_context_menu_colors(c);
+	const ContextMenuSelectionColors selection = the_context_menu_selection_colors(c);
+	menu.background() = static_cast<int32_t>(rgb(c, 0xff, 0xf7, 0xde));
+	selection.background() = static_cast<int32_t>(rgb(c, 0xff, 0xbe, 0x6f));
+	selection.text() = static_cast<int32_t>(rgb(c, 0, 0, 0));
+	menu.shadow() = static_cast<int32_t>(none);
+	menu.chosen_text() = static_cast<int32_t>(rgb(c, 0, 0, 0));
+	menu.chosen_shadow() = static_cast<int32_t>(none);
 	light = rgb(c, 0xfc, 0xfc, 0xfc);
-	wr32(c, globals::menu_look + look::disabled_text, rgb(c, 0x84, 0x84, 0x84));
-	wr32(c, globals::menu_look + look::disabled_shadow, light);
+	menu.disabled_text() = static_cast<int32_t>(rgb(c, 0x84, 0x84, 0x84));
+	menu.disabled_shadow() = static_cast<int32_t>(light);
 	const uint32_t edge = rgb(c, 0xad, 0xae, 0x94);
-	wr32(c, globals::menu_look + look::light, rgb(c, 0xad, 0xae, 0x94));
-	wr32(c, globals::menu_look + look::dark, edge);
-	wr32(c, globals::menu_border, 1);
-	wr32(c, globals::font_14, font(c, 0xe, 0));
+	menu.frame_light() = static_cast<int32_t>(rgb(c, 0xad, 0xae, 0x94));
+	menu.frame_dark() = static_cast<int32_t>(edge);
+	context_menu_border(c) = 1;
+	context_menu_font(c).set(font(c, 0xe, 0));
 
 	// The list boxes'.
 	const uint32_t pink = rgb(c, 0xd9, 0x8d, 0x8d);
-	wr32(c, globals::list_box_look, rgb(c, 0xd9, 0x8d, 0x8d));
-	wr32(c, globals::list_box_settings, pink);
-	wr32(c, globals::list_box_look + 0xc, rgb(c, 0x75, 0x4c, 0x24));
-	wr32(c, globals::list_box_settings + 4, 0);
-	wr32(c, globals::list_box_look + 8, rgb(c, 0xed, 0x1c, 0x24));
-	wr32(c, globals::list_box_settings + 8, globals::str_mouseoverleft);
+	const ListBoxLook list_look = the_list_box_look(c);
+	const ListBoxSettings list_settings = the_list_box_settings(c);
+	list_look.frame_light() = static_cast<int32_t>(rgb(c, 0xd9, 0x8d, 0x8d));
+	list_settings.frame_dark() = static_cast<int32_t>(pink);
+	list_look.selected_fill() = rgb(c, 0x75, 0x4c, 0x24);
+	list_settings.selected_tint_percent() = 0;
+	list_look.selected_text() = static_cast<int32_t>(rgb(c, 0xed, 0x1c, 0x24));
+	list_settings.hover_sound().set(civ3::source_literals::str_mouseoverleft.ptr().addr);
 
 	// The text fields'.
-	wr32(c, globals::ui_colors_a, rgb(c, 0xff, 0xf7, 0xde));
-	wr32(c, globals::ui_colors_a + 0x18, rgb(c, 0xb5, 0xcf, 0xb5));
-	wr32(c, globals::ui_colors_a + 0x1c, rgb(c, 0, 0, 0));
-	wr32(c, globals::ui_colors_a + 4, 1);
-	wr32(c, globals::ui_colors_b + 4, rgb(c, 0xad, 0xae, 0x94));
-	wr32(c, globals::ui_colors_b, rgb(c, 0xad, 0xae, 0x94));
+	const edit_field::EditFieldStyle field_style = edit_field::the_edit_field_style(c);
+	const edit_field::EditFieldColors field_colors = edit_field::the_edit_field_colors(c);
+	field_style.background() = static_cast<int32_t>(rgb(c, 0xff, 0xf7, 0xde));
+	field_style.selected_background() = static_cast<int32_t>(rgb(c, 0xb5, 0xcf, 0xb5));
+	field_style.selected_text() = static_cast<int32_t>(rgb(c, 0, 0, 0));
+	field_style.frame_width() = 1;
+	field_colors.frame_dark() = static_cast<int32_t>(rgb(c, 0xad, 0xae, 0x94));
+	field_colors.frame_light() = static_cast<int32_t>(rgb(c, 0xad, 0xae, 0x94));
 
 	// The scroll bars'.
-	const uint32_t s = globals::scroll_bar_image_defaults;
-	wr32(c, s + scroll::border, none);
-	wr32(c, s + scroll::fill, 0x37);
-	wr32(c, s + scroll::initial_delay, 0x37);
-	wr32(c, s + scroll::repeat_delay, 0x37);
-	wr32(c, s + scroll::frames, 0);
-	civ3::call(c, civ3_scroll_bar_defaults_large);
+	const civ3::ScrollBarImageDefaults scroll = civ3::the_scroll_bar_image_defaults(c);
+	scroll.border() = -1;
+	scroll.settings()[0] = 0x37;
+	scroll.initial_delay() = 0x37;
+	scroll.repeat_delay() = 0x37;
+	scroll.settings()[1] = 0;
+	civ3::direct<civ3::ui::scroll_bar_defaults_large>(c);
 
-	wr32(c, globals::choice_grid_frame_color, rgb(c, 0x80, 0x80, 0));
+	choice_grid_frame_color(c) = rgb(c, 0x80, 0x80, 0);
 	// The text fields' two again, the other way round.
-	wr32(c, globals::ui_colors_b, rgb(c, 0xad, 0xae, 0x94));
-	wr32(c, globals::ui_colors_b + 4, rgb(c, 0xad, 0xae, 0x94));
-	return c.eax;
+	field_colors.frame_light() = static_cast<int32_t>(rgb(c, 0xad, 0xae, 0x94));
+	field_colors.frame_dark() = static_cast<int32_t>(rgb(c, 0xad, 0xae, 0x94));
+	return;
 }
+CIV3_ADAPTER(ui_styles_init, civ3::ui::ui_styles_init);

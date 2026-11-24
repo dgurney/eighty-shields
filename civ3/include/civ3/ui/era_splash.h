@@ -6,40 +6,40 @@
 
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
+#include "civ3/ui/controls.h"
+#include "civ3/ui/radio_list.h"
 
 namespace civ3 {
 
 struct EraSplashLayout {
 	static constexpr bool partial = true;
 
-	uint32_t vtable;                   // 0x000, 0x0066c418
-	uint8_t pad0[0x274 - 0x4];
-	uint32_t surface_vtable;           // 0x274, its surface part's, 0x0066c404
-	uint32_t surface_jgl;              // 0x278, the surface's drawing object, or none
-	uint8_t pad1[0x574 - 0x27c];
-	uint32_t next_picture;             // 0x574, the next era's sprite, or none
-	uint32_t picture;                  // 0x578, the era's sprite, or none
+	embed<Form> form;                  // 0x000, with the era splash's vtables
+	gaddr<Sprite> next_picture;         // 0x574, the next era's sprite, or none
+	gaddr<Sprite> picture;              // 0x578, the era's sprite, or none
 	char text[0x104];                  // 0x57c, its text (the script's TECH_NEW_ERA1 or 2)
 	int32_t era;                       // 0x680, the era shown's index
 	uint32_t last_step;                // 0x684, timeGetTime of the fade's last step
 	uint32_t opened;                   // 0x688, timeGetTime as it opened
 	int32_t faded;                     // 0x68c, 1 once the fade ended, else 0
 	float alpha;                       // 0x690, the era's picture's share, from 1 down
-	uint8_t pad2[0x6a8 - 0x694];
-	uint32_t on_choice;                // 0x6a8, the choices' callback (era_splash_answer)
+	embed<RadioList> choices;           // 0x694, whether to open the science advisor
+	embed<Button> ok;                   // 0xd30
+	embed<Button> close;                // 0x1404
 };
-static_assert(offsetof(EraSplashLayout, surface_vtable) == 0x274);
+static_assert(offsetof(EraSplashLayout, form) == 0);
 static_assert(offsetof(EraSplashLayout, next_picture) == 0x574);
 static_assert(offsetof(EraSplashLayout, picture) == 0x578);
 static_assert(offsetof(EraSplashLayout, text) == 0x57c);
 static_assert(offsetof(EraSplashLayout, era) == 0x680);
 static_assert(offsetof(EraSplashLayout, alpha) == 0x690);
-static_assert(offsetof(EraSplashLayout, on_choice) == 0x6a8);
+static_assert(offsetof(EraSplashLayout, choices) == 0x694);
+static_assert(offsetof(EraSplashLayout, ok) == 0xd30);
+static_assert(offsetof(EraSplashLayout, close) == 0x1404);
 
 struct EraSplash : View<EraSplash, EraSplashLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, surface_vtable, surface_jgl, next_picture, picture, text, era, last_step, opened, faded,
-	            alpha, on_choice)
+	CIV3_FIELDS(form, next_picture, picture, text, era, last_step, opened, faded, alpha, choices, ok, close)
 
 	// Its surface part, its choices (a radio list: the science advisor, or
 	// not), and its OK and close buttons.
@@ -48,6 +48,8 @@ struct EraSplash : View<EraSplash, EraSplashLayout> {
 	// the fade's steps.
 	static constexpr uint32_t hold_ms = 2000, step_ms = 80;
 };
+
+CIV3_GLOBAL(the_era_splash, era_splash, EraSplash);
 
 namespace ui {
 

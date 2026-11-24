@@ -19,8 +19,15 @@
 // it.
 
 #include "civ3/guest/override.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/libs/gamespy.h"
 
 #include <utility>
+
+using civ3::deref;
+using civ3::gaddr;
+
+using civ3::gamespy::ConnectCallback;
 
 namespace {
 
@@ -31,7 +38,9 @@ constexpr uint32_t peer_handle = 1;
 // The connect that peerConnect started, whose failure the next peerThink
 // reports to its callback, as the SDK does.
 struct PendingConnect {
-	uint32_t peer = 0, callback = 0, param = 0;
+	uint32_t peer = 0;
+	ConnectCallback callback = nullptr;
+	gaddr<void> param{};
 };
 PendingConnect pending;
 
@@ -40,77 +49,99 @@ PendingConnect pending;
 // qr_init(&qrec, ip, base port, game name, secret key, the four query
 // callbacks, user data): 0 for success. The record is the SDK's, which the
 // game only passes back to qr_think, qr_send_statechanged and qr_shutdown.
-CIV3_CDECL(gamespy_qr_init) {
-	if (A(0)) rc::wr32(c.mem, A(0), 0);
+uint32_t gamespy_qr_init(rc::Cpu& c, gaddr<uint32_t> record, gaddr<const char>, uint32_t, gaddr<const char>, gaddr<const char>,
+                         uint32_t, uint32_t, uint32_t, uint32_t, gaddr<void>) {
+	if (civ3::Bytes(c, record)) deref(c, record) = 0;
 	return 0;
 }
 
 // qr_think(qrec): answers queries that never come, and sends heartbeats to
 // a master server that is gone.
-CIV3_CDECL(gamespy_qr_think) {
-	(void)c;
+uint32_t gamespy_qr_think(rc::Cpu&, uint32_t) {
 	return 0;
 }
 
 // qr_send_statechanged(qrec): a heartbeat to the master server.
-CIV3_CDECL(gamespy_qr_send_statechanged) {
-	(void)c;
+uint32_t gamespy_qr_send_statechanged(rc::Cpu&, uint32_t) {
 	return 0;
 }
 
 // qr_shutdown(qrec).
-CIV3_CDECL(gamespy_qr_shutdown) {
-	(void)c;
+uint32_t gamespy_qr_shutdown(rc::Cpu&, uint32_t) {
 	return 0;
 }
 
 // ptTrackUsage(user ID, game ID, version, subscriber count, blocking): an
 // HTTP request to GameSpy, which fails; the staging screen ignores the
 // result.
-CIV3_CDECL(gamespy_pt_track_usage) {
-	(void)c;
+uint32_t gamespy_pt_track_usage(rc::Cpu&, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
 	return 0;
 }
 
 // peerInitialize(callbacks): the peer.
-CIV3_CDECL(gamespy_peer_initialize) {
-	(void)c;
+uint32_t civ3::gamespy::peer_initialize(rc::Cpu&, gaddr<void>) {
 	pending = {};
 	return peer_handle;
 }
 
 // peerSetTitle(peer, title, secret key, ...): 1 for success.
-CIV3_CDECL(gamespy_peer_set_title) {
-	(void)c;
+uint32_t civ3::gamespy::peer_set_title(rc::Cpu&, uint32_t, gaddr<const char>, gaddr<const char>,
+                               gaddr<const char>, gaddr<const char>, uint32_t, gaddr<void>, gaddr<void>) {
 	return 1;
 }
 
 // peerConnect(peer, nick, profile ID, nick error callback, connect
 // callback, param, blocking). The game connects without blocking.
-CIV3_CDECL(gamespy_peer_connect) {
-	pending = {A(0), A(4), A(5)};
+uint32_t civ3::gamespy::peer_connect(rc::Cpu&, uint32_t peer, gaddr<const char>, uint32_t, uint32_t,
+                             ConnectCallback callback, gaddr<void> param, uint32_t) {
+	pending = {peer, callback, param};
 	return 0;
 }
 
 // peerThink(peer): reports the failed connect, as callback(peer, success =
 // 0, param); the game's callback reads only `success`.
-CIV3_CDECL(gamespy_peer_think) {
-	if (pending.callback && pending.peer == A(0)) {
+uint32_t civ3::gamespy::peer_think(rc::Cpu& c, uint32_t peer) {
+	if (pending.callback && pending.peer == peer) {
 		const PendingConnect p = std::exchange(pending, {});
-		civ3::call_indirect(c, p.callback, {p.peer, 0, p.param});
+		p.callback(c, p.peer, 0, p.param);
 	}
 	return 0;
 }
 
 // peerIsConnected(peer).
-CIV3_CDECL(gamespy_peer_is_connected) {
-	(void)c;
+uint32_t civ3::gamespy::peer_is_connected(rc::Cpu&, uint32_t) {
 	return 0;
 }
 
 // peerShutdown(peer).
-CIV3_CDECL(gamespy_peer_shutdown) {
-	(void)c;
+uint32_t civ3::gamespy::peer_shutdown(rc::Cpu&, uint32_t) {
 	pending = {};
 	return 0;
 }
+
+CIV3_NATIVE(cdecl, gamespy_qr_init, gamespy_qr_init);
+CIV3_ADAPTER(gamespy_qr_init, gamespy_qr_init);
+
+CIV3_NATIVE(cdecl, gamespy_qr_think, gamespy_qr_think);
+CIV3_ADAPTER(gamespy_qr_think, gamespy_qr_think);
+
+CIV3_NATIVE(cdecl, gamespy_qr_send_statechanged, gamespy_qr_send_statechanged);
+CIV3_ADAPTER(gamespy_qr_send_statechanged, gamespy_qr_send_statechanged);
+
+CIV3_NATIVE(cdecl, gamespy_qr_shutdown, gamespy_qr_shutdown);
+CIV3_ADAPTER(gamespy_qr_shutdown, gamespy_qr_shutdown);
+
+CIV3_NATIVE(cdecl, gamespy_pt_track_usage, gamespy_pt_track_usage);
+CIV3_ADAPTER(gamespy_pt_track_usage, gamespy_pt_track_usage);
+
+CIV3_ADAPTER(gamespy_peer_initialize, civ3::gamespy::peer_initialize);
+
+CIV3_ADAPTER(gamespy_peer_set_title, civ3::gamespy::peer_set_title);
+
+CIV3_ADAPTER(gamespy_peer_connect, civ3::gamespy::peer_connect);
+
+CIV3_ADAPTER(gamespy_peer_think, civ3::gamespy::peer_think);
+
+CIV3_ADAPTER(gamespy_peer_is_connected, civ3::gamespy::peer_is_connected);
+
+CIV3_ADAPTER(gamespy_peer_shutdown, civ3::gamespy::peer_shutdown);

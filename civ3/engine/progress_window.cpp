@@ -1,201 +1,195 @@
-// The engine's progress window: a form with a label and a bar of a number of
-// steps, which the map's generation shows: its making, opening, stepping,
-// painting and deletion.
-
-#include "platform/guest_rect.h"
+// The progress form used by map generation, with a label and a bar.
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
+#include "civ3/engine/native/drawing.h"
+#include "civ3/engine/native/form.h"
+#include "civ3/engine/native/form_fill.h"
+#include "civ3/engine/native/frame_draw.h"
+#include "civ3/engine/native/message_pump.h"
+#include "civ3/engine/native/progress_window.h"
+#include "civ3/engine/native/text_alignment.h"
+#include "civ3/engine/native/window_create.h"
+#include "civ3/engine/native/window_drawing.h"
+#include "civ3/engine/native/window_helpers.h"
+#include "civ3/engine/window_graphics.h"
+#include "civ3/image_strings.h"
+#include "platform/guest_rect.h"
 
-#include <cstring>
-
-CIV3_HAND_WRITTEN(form_construct);
-CIV3_HAND_WRITTEN(form_destruct);
-CIV3_HAND_WRITTEN(surface_set_font);
-CIV3_HAND_WRITTEN(progress_window_reset);
-CIV3_HAND_WRITTEN(progress_window_delete);
-CIV3_HAND_WRITTEN(window_set_rect);
-CIV3_HAND_WRITTEN(window_draw_frame_parts);
-CIV3_HAND_WRITTEN(window_frame_surface);
-CIV3_HAND_WRITTEN(pump_paint_step);
-CIV3_HAND_WRITTEN(surface_draw_sprite_frame);
-CIV3_HAND_WRITTEN(form_clear);
-CIV3_HAND_WRITTEN(form_fill_area);
-CIV3_HAND_WRITTEN(surface_set_clip);
-CIV3_HAND_WRITTEN(surface_set_style0);
-CIV3_HAND_WRITTEN(surface_baseline_height);
-CIV3_HAND_WRITTEN(surface_draw_text_centered);
+#include <algorithm>
 
 namespace {
+namespace source_literals {
 
-// Its fields after the form (a window of 0x274 bytes and its surface): its
-// frame, label (0x80 bytes), scale, steps done, colours, bar's end, steps
-// and the bar's area.
-constexpr uint32_t surface_at = 0x274, frame_at = 0x574, label_at = 0x578, scale_at = 0x5f8, unknown_5fc = 0x5fc,
-	done_at = 0x600, bar_color_at = 0x604, bar_end_at = 0x608, text_color_at = 0x60c, fill_at = 0x610,
-	steps_at = 0x614, area_at = 0x618;
-constexpr uint32_t label_size = 0x80;
+CIV3_STRING(str_percent_format, "%d%%");
 
-// The jgl surface's slots of its rectangle, width and height, and the end
-// of a drawing.
-constexpr uint32_t jgl_rect = 0xd4, jgl_width = 0xd8, jgl_height = 0xdc, jgl_flush = 0xc4;
+} // namespace source_literals
+} // namespace
 
-uint32_t rd(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
-int32_t rdi(const rc::Cpu& c, uint32_t a) { return static_cast<int32_t>(rc::rd32(c.mem, a)); }
+namespace civ3::engine {
+namespace {
 
-uint32_t jgl_surface(const rc::Cpu& c, uint32_t self) { return rd(c, self + surface_at + 4); }
-
-uint32_t jgl_call(rc::Cpu& c, uint32_t self, uint32_t slot) {
-	const uint32_t s = jgl_surface(c, self);
-	return s ? civ3::call_virtual(c, s, slot) : 0;
+void copy_rect(UiRect to, UiRect from) {
+	to.left() = from.left();
+	to.top() = from.top();
+	to.right() = from.right();
+	to.bottom() = from.bottom();
 }
 
-// The same, below the paint's locals.
-uint32_t jgl_call_at(rc::Cpu& c, uint32_t depth, uint32_t self, uint32_t slot) {
-	const uint32_t s = jgl_surface(c, self);
-	return s ? civ3::virtual_at(c, depth, s, slot) : 0;
+WindowSurface window_surface(rc::Cpu& c, ProgressWindow window) {
+	return {c, window.form().surface().jgl_surface()};
+}
+
+uint32_t width_at(rc::Cpu& c, uint32_t depth, ProgressWindow window) {
+	const WindowSurface surface = window_surface(c, window);
+	return surface ? surface.width_at(c, depth) : 0;
+}
+
+uint32_t height_at(rc::Cpu& c, uint32_t depth, ProgressWindow window) {
+	const WindowSurface surface = window_surface(c, window);
+	return surface ? surface.height_at(c, depth) : 0;
 }
 
 } // namespace
 
-CIV3_THISCALL(progress_window_construct, 0) {
-	const uint32_t self = c.ecx;
-	civ3::call_method(c, civ3_form_construct, self);
-	rc::wr32(c.mem, self, civ3::globals::progress_window_vtable);
-	rc::wr32(c.mem, self + surface_at, civ3::globals::progress_window_surface_vtable);
-	rc::wr32(c.mem, self + frame_at, 0);
-	civ3::call_method(c, civ3_progress_window_reset, self);
-	for (uint32_t k = 0; k < 16; k += 4) rc::wr32(c.mem, self + area_at + k, 0);
-	return self;
+ProgressWindow progress_window_construct(rc::Cpu& c, gaddr<ProgressWindow> storage) {
+	const ProgressWindow window(c, storage.addr);
+	direct<form_construct>(c, window.form());
+	window.form().window().vtable() = CIV3_VTABLE(progress_window_vtable).addr;
+	window.form().surface().vtable() = CIV3_VTABLE(progress_window_surface_vtable).addr;
+	window.frame() = nullptr;
+	direct<progress_window_reset>(c, window);
+	window.area().left() = 0;
+	window.area().top() = 0;
+	window.area().right() = 0;
+	window.area().bottom() = 0;
+	return window;
 }
 
-// No steps done of none, and the label the default one (empty).
-CIV3_THISCALL(progress_window_reset, 0) {
-	const uint32_t self = c.ecx;
-	uint8_t b;
-	uint32_t k = 0;
-	do {
-		b = rc::rd8(c.mem, civ3::globals::ansi_empty + k);
-		rc::wr8(c.mem, self + label_at + k++, b);
-	} while (b);
-	for (uint32_t at : {scale_at, unknown_5fc, done_at, bar_color_at, bar_end_at, text_color_at, steps_at})
-		rc::wr32(c.mem, self + at, 0);
-	return c.eax;
+// No steps done of none, and the default label.
+void progress_window_reset(rc::Cpu& c, ProgressWindow window) {
+	Bytes(c, window.label().addr).strcpy(Bytes(c, image_strings::ansi_empty.ptr()));
+	window.scale() = 0.0;
+	window.steps_done() = 0;
+	window.bar_colour() = 0;
+	window.bar_end() = 0;
+	window.text_colour() = 0;
+	window.steps() = 0;
 }
 
-// open(rect, parent, steps, font): its window made at `rect` in `parent`, its
-// bar's area its surface's less 2 pixels each side, and its font set; 0.
-CIV3_THISCALL(progress_window_open, 4) {
-	const uint32_t self = c.ecx, rect = A(0), parent = A(1), steps = A(2), font = A(3);
-	civ3::call_method(c, civ3_progress_window_reset, self);
-	civ3::call_method(c, civ3_window_set_rect, self, {rect, 0, 0x20, parent, 0, 0});
-	const uint32_t surface_rect = jgl_call(c, self, jgl_rect);
-	const uint32_t area = self + area_at;
-	for (uint32_t k = 0; k < 16; k += 4) rc::wr32(c.mem, area + k, rd(c, surface_rect + k));
-	platform::rect::inflate(c, area, ~1u, ~1u);
-	const int32_t width = rdi(c, area + 8) - rdi(c, area);
-	rc::wr32(c.mem, self + steps_at, steps);
-	const double scale = static_cast<double>(width) / static_cast<double>(static_cast<int32_t>(steps));
-	civ3::store<double>(c.mem, self + scale_at, scale);
-	civ3::call_method(c, civ3_surface_set_font, self + surface_at, {font, 0, 0, 0});
+// The bar's area is the surface's, less two pixels on each side.
+uint32_t progress_window_open(rc::Cpu& c, ProgressWindow window, UiRect rect, Window parent, int32_t steps,
+                              DrawingFont font) {
+	direct<progress_window_reset>(c, window);
+	direct<window_set_rect>(c, window.form(), rect, gaddr<const char>{}, 0x20, parent, Window(c, 0),
+	                        WindowFrameMetrics(c, 0));
+	const WindowSurface surface = window_surface(c, window);
+	const UiRect area = window.area();
+	copy_rect(area, surface ? surface.bounds(c) : UiRect(c, 0));
+	platform::rect::inflate(c, area.addr, ~1u, ~1u);
+	const int32_t width = area.right() - area.left();
+	window.steps() = steps;
+	window.scale() = static_cast<double>(width) / static_cast<double>(steps);
+	const DrawingFont no_font(c, 0);
+	direct<surface_set_font>(c, window.form().surface(), font, no_font, no_font, no_font);
 	return 0;
 }
 
-// Its slot 0x138, a part of its frame drawn: the window's (a tail jump).
-CIV3_THISCALL(progress_window_draw_frame, 1) { return civ3::call_method(c, civ3_window_draw_frame_parts, c.ecx, {A(0)}); }
-
-// Its deleting destructor, whose destructor is the form's, and its surface's,
-// from the surface's place in it.
-CIV3_THISCALL(progress_window_delete, 1) {
-	const uint32_t self = c.ecx, flags = A(0);
-	civ3::call_method(c, civ3_form_destruct, self);
-	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(self));
-	return self;
-}
-CIV3_THISCALL(progress_window_surface_delete, 1) {
-	return civ3::call_method(c, civ3_progress_window_delete, c.ecx - surface_at, {A(0)});
+uint32_t progress_window_draw_frame(rc::Cpu& c, ProgressWindow window, int32_t part) {
+	direct<window_draw_frame_parts>(c, window.form().window(), part);
+	return previous_result(c);
 }
 
-// step(steps, label): `steps` more done, up to all of them, the bar's end
-// their share of its area, and the label set where one is given; drawn
-// again and its paint messages pumped where the bar reaches past its start
-// or the label changed.
-CIV3_THISCALL(progress_window_step, 2) {
-	const uint32_t self = c.ecx, label = A(1);
-	const int32_t steps = rdi(c, self + steps_at);
-	int32_t done = static_cast<int32_t>(rd(c, self + done_at) + A(0));
-	if (done >= steps) done = steps;
-	rc::wr32(c.mem, self + done_at, static_cast<uint32_t>(done));
-	const auto end = static_cast<uint32_t>(civ3::ftol(static_cast<double>(done) * civ3::load<double>(c.mem, self + scale_at)));
-	rc::wr32(c.mem, self + bar_end_at, end);
-	if (label) {
-		// strncpy of all but the last byte, padded with NULs, and that one 0.
-		const uint32_t n = static_cast<uint32_t>(strnlen(civ3::ptr(c, label), label_size - 1));
-		for (uint32_t k = 0; k < label_size; ++k)
-			rc::wr8(c.mem, self + label_at + k, k < n ? rc::rd8(c.mem, label + k) : 0);
+ProgressWindow progress_window_delete(rc::Cpu& c, ProgressWindow window, uint32_t flags) {
+	direct<form_destruct>(c, window.form());
+	if (flags & 1) direct<crt::operator_delete>(c, window.addr);
+	return window;
+}
+
+ProgressWindow progress_window_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags) {
+	return direct<progress_window_delete>(c, ProgressWindow(c, Form::from_surface(surface).addr), flags);
+}
+
+// Redraw where the bar reaches past its start or the label changed.
+uint32_t progress_window_step(rc::Cpu& c, ProgressWindow window, int32_t steps, gaddr<const char> label) {
+	const int32_t done = std::min<int32_t>(window.steps_done() + steps, window.steps());
+	window.steps_done() = done;
+	const int32_t end = civ3::ftol(static_cast<double>(done) * window.scale());
+	window.bar_end() = end;
+	if (label.addr) {
+		const Bytes text(c, label);
+		const Text<0x80> destination = window.label();
+		size_t n = 0;
+		while (n < destination.count - 1 && text.at<uint8_t>(n)) ++n;
+		for (size_t i = 0; i < destination.count; ++i)
+			destination.bytes()[i] = i < n ? text.at<uint8_t>(i).get() : 0;
 	}
-	if (!end && !label) return c.eax;
-	civ3::call_virtual(c, self, 0x124);
-	civ3::call_method(c, civ3_window_frame_surface, self, {~0u});
-	return civ3::call(c, civ3_pump_paint_step);
+	if (!end && !label.addr) return previous_result(c);
+	const Window form = window.form().window();
+	form.refresh(c);
+	direct<window_frame_surface>(c, form, ~0u);
+	return direct<pump_paint_step>(c);
 }
 
-// Its paint (slot 0x58): its frame of sprites, or its fill where it has
-// none, the bar, and the label (or the share done, "N%") centred over all of
-// it, in the text's colour over the bar and the bar's colour beside it.
-CIV3_THISCALL(progress_window_paint, 0) {
-	const uint32_t self = c.ecx, surface = self + surface_at;
-	// The share's text, the bar's rectangle and the rectangle beside the
-	// bar, where the original's frame has them, as the callees are given
-	// their addresses; the calls go below them.
+// The label is drawn twice with different clips and colours.
+uint32_t progress_window_paint(rc::Cpu& c, ProgressWindow window) {
 	constexpr uint32_t depth = 0x28;
-	const uint32_t percent = c.esp - 0x28, bar = c.esp - 0x20, rest = c.esp - 0x10;
-	if (const uint32_t frame = rd(c, self + frame_at)) {
-		const uint32_t rect = jgl_call_at(c, depth, self, jgl_rect);
-		civ3::method_at(c, depth, civ3_surface_draw_sprite_frame, surface, {rect, frame});
+	const Frame frame(c);
+	const Bytes percent(c, frame.local<uint8_t>(0x28).ptr());
+	const UiRect bar = frame.local<UiRect>(0x20), rest = frame.local<UiRect>(0x10);
+	const Surface surface = window.form().surface();
+	if (const SurfaceFrame art = *window.frame()) {
+		const WindowSurface drawing = window_surface(c, window);
+		const UiRect rect = drawing ? drawing.bounds_at(c, depth) : UiRect(c, 0);
+		direct_at<surface_draw_sprite_frame>(c, depth, surface, Clip(c, rect.addr), art);
 	} else {
-		civ3::method_at(c, depth, civ3_form_clear, self, {rd(c, self + fill_at)});
+		direct_at<form_clear>(c, depth, window.form(), window.background_colour());
 	}
-	for (uint32_t k = 0; k < 16; k += 4) rc::wr32(c.mem, bar + k, rd(c, self + area_at + k));
-	rc::wr32(c.mem, bar + 8, rd(c, self + bar_end_at));
-	civ3::method_at(c, depth, civ3_form_fill_area, self, {bar, rd(c, self + bar_color_at)});
-	uint32_t text = self + label_at;
-	if (!rc::rd8(c.mem, text)) {
-		const int32_t steps = rdi(c, self + steps_at);
-		const auto share = static_cast<int32_t>(rd(c, self + done_at) * 100);
-		if (!steps || (share == INT32_MIN && steps == -1)) civ3::divide_error(c, "progress_window_paint");
-		civ3::crt::format(c, percent, civ3::globals::str_percent_format,
-			static_cast<int32_t>(static_cast<uint32_t>(share / steps)));
+
+	copy_rect(bar, window.area());
+	bar.right() = window.bar_end();
+	direct_at<form_fill_area>(c, depth, window.form(), bar, window.bar_colour());
+	Bytes text(c, window.label().addr);
+	if (!text.at<uint8_t>(0)) {
+		const int32_t steps = window.steps();
+		const int32_t share = window.steps_done() * 100;
+		if (!steps || (share == INT32_MIN && steps == -1)) divide_error(c, "progress_window_paint");
+		crt::format(c, percent.addr, ::source_literals::str_percent_format.ptr().addr, share / steps);
 		text = percent;
 	}
-	// The text centred across the surface's width, from x 0, and halfway
-	// down its height less the font's.
 	const auto label = [&](uint32_t width, uint32_t height) {
-		const auto line = static_cast<int32_t>(civ3::method_at(c, depth, civ3_surface_baseline_height, surface));
-		const int32_t y = static_cast<int32_t>(height - static_cast<uint32_t>(line)) / 2;
-		const auto length = static_cast<uint32_t>(std::strlen(civ3::ptr(c, text)));
-		civ3::method_at(c, depth, civ3_surface_draw_text_centered, surface,
-		                {text, 0, static_cast<uint32_t>(y), width, length});
+		const uint32_t line = direct_at<surface_baseline_height>(c, depth, surface);
+		const int32_t y = static_cast<int32_t>(height - line) / 2;
+		direct_at<surface_draw_text_centered>(c, depth, surface, text.ptr<const char>(), 0, y, width,
+		                                      static_cast<int32_t>(text.str().size()));
 	};
-	civ3::method_at(c, depth, civ3_surface_set_clip, surface, {bar});
-	civ3::method_at(c, depth, civ3_surface_set_style0, surface, {rd(c, self + text_color_at), ~0u, 2, 2});
+	direct_at<surface_set_clip>(c, depth, surface, Clip(c, bar.addr));
+	direct_at<surface_set_style0>(c, depth, surface, window.text_colour(), ~0u, 2, 2);
 	{
-		const uint32_t width = jgl_call_at(c, depth, self, jgl_width);
-		const uint32_t height = jgl_call_at(c, depth, self, jgl_height);
+		const uint32_t width = width_at(c, depth, window), height = height_at(c, depth, window);
 		label(width, height);
 	}
-	const uint32_t height = jgl_call_at(c, depth, self, jgl_height), width = jgl_call_at(c, depth, self, jgl_width);
-	rc::wr32(c.mem, rest, rd(c, bar + 8));
-	rc::wr32(c.mem, rest + 4, rd(c, bar + 4));
-	rc::wr32(c.mem, rest + 8, width);
-	rc::wr32(c.mem, rest + 12, height + rd(c, bar + 4));
-	civ3::method_at(c, depth, civ3_surface_set_clip, surface, {rest});
-	civ3::method_at(c, depth, civ3_surface_set_style0, surface, {rd(c, self + bar_color_at), ~0u, 2, 2});
+	const uint32_t height = height_at(c, depth, window), width = width_at(c, depth, window);
+	rest.left() = bar.right();
+	rest.top() = bar.top();
+	rest.right() = width;
+	rest.bottom() = height + static_cast<uint32_t>(bar.top());
+	direct_at<surface_set_clip>(c, depth, surface, Clip(c, rest.addr));
+	direct_at<surface_set_style0>(c, depth, surface, window.bar_colour(), ~0u, 2, 2);
 	{
-		const uint32_t w = jgl_call_at(c, depth, self, jgl_width);
-		const uint32_t h = jgl_call_at(c, depth, self, jgl_height);
-		label(w, h);
+		const uint32_t width = width_at(c, depth, window), height = height_at(c, depth, window);
+		label(width, height);
 	}
-	if (const uint32_t s = jgl_surface(c, self)) return civ3::virtual_at(c, depth, s, jgl_flush);
-	return c.eax;
+	if (const JglSurface drawing = drawing_surface(c, surface)) drawing.reset_clip_at(c, depth);
+	return previous_result(c);
 }
+
+} // namespace civ3::engine
+
+CIV3_ADAPTER(progress_window_construct, civ3::engine::progress_window_construct);
+CIV3_ADAPTER(progress_window_reset, civ3::engine::progress_window_reset);
+CIV3_ADAPTER(progress_window_open, civ3::engine::progress_window_open);
+CIV3_ADAPTER(progress_window_draw_frame, civ3::engine::progress_window_draw_frame);
+CIV3_ADAPTER(progress_window_delete, civ3::engine::progress_window_delete);
+CIV3_ADAPTER(progress_window_surface_delete, civ3::engine::progress_window_surface_delete);
+CIV3_ADAPTER(progress_window_step, civ3::engine::progress_window_step);
+CIV3_ADAPTER(progress_window_paint, civ3::engine::progress_window_paint);

@@ -1,7 +1,15 @@
 // The handlers of the network game's received messages of players' research,
 // techs, deals and espionage (civ3/include/civ3/net/received.h).
 
+#include "civ3/net/screen_views.h"
+#include "civ3/engine/native/text_fields.h"
+#include "civ3/ui/controls.h"
+#include "civ3/net/layer_globals.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/engine/files.h"
+#include "civ3/guest/frame.h"
 #include "civ3/net/received.h"
+#include "civ3/crt/runtime.h"
 
 #include "civ3/game/ai_diplomacy.h"
 #include "civ3/game/espionage.h"
@@ -15,9 +23,6 @@
 #include "civ3/ui/diplomacy_window.h"
 #include "civ3/ui/main_screen.h"
 
-CIV3_HAND_WRITTEN(window_shown);
-CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_HAND_WRITTEN(operator_new);
 
 namespace civ3::net {
 
@@ -25,14 +30,14 @@ namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-bool diplomacy_open(const rc::Cpu& c) { return Field<uint8_t>(c.mem, globals::diplomacy_form_is_open) != 0; }
+bool diplomacy_open(const rc::Cpu& c) { return net_globals::diplomacy_form_is_open(c) != 0; }
 
-DiplomacyForm the_diplomacy_form(const rc::Cpu& c) { return {c, globals::diplomacy_form}; }
+DiplomacyForm the_diplomacy_form(const rc::Cpu& c) { return screens::diplomacy_form(c); }
 
 // The marks of a network game's deal on the table: while we, and while
 // they, have not accepted it.
-Field<uint32_t> we_have_not_accepted(const rc::Cpu& c) { return {c.mem, globals::mp_we_have_not_accepted}; }
-Field<uint32_t> they_have_not_accepted(const rc::Cpu& c) { return {c.mem, globals::mp_they_have_not_accepted}; }
+Field<int32_t> we_have_not_accepted(const rc::Cpu& c) { return the_mp_object(c).we_have_not_accepted(); }
+Field<int32_t> they_have_not_accepted(const rc::Cpu& c) { return the_mp_object(c).they_have_not_accepted(); }
 
 // The meeting over: the screen left where it is open, both marks set.
 void end_meeting(rc::Cpu& c, MpObject self) {
@@ -50,7 +55,7 @@ uint32_t ring_index(int32_t start, int32_t i) { return u32((start + i) % 256); }
 // locals.
 TripleList frame_list(rc::Cpu& c, uint32_t at) {
 	const TripleList l(c, at);
-	l.vtable() = globals::triple_list_vtable;
+	l.vtable() = CIV3_VTABLE(triple_list_vtable);
 	l.count() = 0;
 	l.head().set(0);
 	l.tail().set(0);
@@ -63,13 +68,13 @@ TripleList frame_list(rc::Cpu& c, uint32_t at) {
 // the original links it.
 constexpr uint32_t deal_offers = 0x264;
 void fill_list(rc::Cpu& c, uint32_t depth, TripleList l, uint32_t items) {
-	const Array<Array<Field<int32_t>, 3>, deal_offers> offers(c.mem, items);
+	const Array<Array<Field<int32_t>, 3>, deal_offers> offers = Bytes(c, items).at<int32_t[deal_offers][3]>(0);
 	for (uint32_t k = 0; k < deal_offers; ++k) {
 		const int32_t kind = offers[k][0], sub = offers[k][1], amount = offers[k][2];
 		if (kind < 0) break;
-		const TripleNode n(c, call_at(c, depth, civ3_operator_new, {uint32_t{sizeof(TripleNodeLayout)}}));
+		const TripleNode n(c, civ3::direct_at<civ3::crt::operator_new>(c, depth, uint32_t{sizeof(TripleNodeLayout)}).addr);
 		if (n) {
-			n.vtable() = globals::triple_node_vtable;
+			n.vtable() = CIV3_VTABLE(triple_node_vtable);
 			n.next().set(0);
 			n.prev().set(0);
 			n.item()[0] = kind;
@@ -90,8 +95,9 @@ void fill_list(rc::Cpu& c, uint32_t depth, TripleList l, uint32_t items) {
 // The list's nodes deleted by their destructors (slot 0, 1).
 void delete_nodes(rc::Cpu& c, uint32_t depth, uint32_t first) {
 	for (uint32_t n = first; n;) {
-		const uint32_t next = TripleNode(c, n).next().get();
-		virtual_at(c, depth, n, 0, {1});
+		const TripleNode item(c, n);
+		const uint32_t next = item.next().get();
+		item.delete_with_at(c, depth, 1);
 		n = next;
 	}
 }
@@ -104,7 +110,7 @@ Ring goals_message_ring(rc::Cpu&, GoalsMessage self, Ring out) {
 	out.start() = goals.start().get();
 	out.count() = goals.count().get();
 	for (uint32_t k = 0; k < 256; ++k) out.items()[k] = goals.items()[k].get();
-	out.vtable() = globals::ring_vtable;
+	out.vtable() = CIV3_VTABLE(ring_vtable).addr;
 	return out;
 }
 
@@ -131,8 +137,8 @@ void receive_unlock_technology(rc::Cpu& c, MpObject self, UnlockTechnologyMessag
 	// original leaves as they were (0x00479c8e..0x00479c98): ecx's `this`,
 	// and edx the message's tech where the player is the screen player, else
 	// the player. player_unlock_technology passes them on whole.
-	const bool mine = message.player() == Field<int32_t>(c.mem, globals::screen_player);
-	if (mine) Field<uint8_t>(c.mem, globals::mp_tech_flags + u32(tech)) = 0;
+	const bool mine = message.player() == civ3::the_main_screen(c).screen_player();
+	if (mine) net_globals::tech_flags(c)[u32(tech)] = 0;
 	const uint32_t ecx = self.addr & ~0xffu, edx = u32(mine ? tech : message.player().get()) & ~0xffu;
 	direct<players::unlock_technology>(c, player(c, u32(message.player())), tech, ecx | message.flags()[0],
 	                                   edx | message.flags()[1], ecx | message.flags()[2]);
@@ -151,8 +157,8 @@ void receive_end_deals(rc::Cpu& c, MpObject self, EndDealsMessage message) {
 	const int32_t a = message.player(), b = message.other();
 	direct<players::end_deal_item>(c, player(c, u32(a)), b, 0, 0, 0);
 	direct<players::end_deal_item>(c, player(c, u32(b)), a, 0, 0, 0);
-	if (!call_method(c, civ3_window_shown, globals::diplomacy_form)) return;
-	const int32_t screen = Field<int32_t>(c.mem, globals::screen_player);
+	if (!civ3::direct<civ3::engine::window_shown>(c, civ3::Window(c, screens::diplomacy_form(c).addr))) return;
+	const int32_t screen = civ3::the_main_screen(c).screen_player();
 	if (message.player() != screen && message.other() != screen) return;
 	end_meeting(c, self);
 }
@@ -161,25 +167,23 @@ void receive_espionage(rc::Cpu& c, MpObject self, EspionageMessage message) {
 	direct<player_carry_out_espionage>(c, player(c, u32(message.player())), message.chance().get(), message.city().get(),
 	                                   message.unknown_3c().get(), message.cost().get(), message.mission().get(),
 	                                   message.spy_kind().get());
-	using ui::EspionageScreen;
-	const uint32_t screen = globals::espionage_screen;
-	Field<uint8_t> restart(c.mem, screen + EspionageScreen::restart);
-	if (restart) {
-		restart = 0;
+	const screens::EspionageStatus screen = screens::espionage_status(c);
+	if (screen.restart()) {
+		screen.restart() = 0;
 		if (direct<screens_free>(c, self, false, true)) {
-			direct<ui::espionage_screen_open>(c, screen, Field<int32_t>(c.mem, screen + EspionageScreen::selected).get());
+			direct<ui::espionage_screen_open>(c, screen.addr, screen.selected().get());
 			return;
 		}
 	}
-	Field<uint8_t>(c.mem, screen + EspionageScreen::open) = 0;
+	screen.open() = 0;
 }
 
 void receive_accept_deal(rc::Cpu& c, MpObject self, AcceptDealMessage message) {
-	const int32_t screen = Field<int32_t>(c.mem, globals::screen_player);
+	const int32_t screen = civ3::the_main_screen(c).screen_player();
 	// The mark of the side that accepted, and the other side's.
 	const bool ours = message.player() == screen;
-	Field<uint32_t> mark = ours ? they_have_not_accepted(c) : we_have_not_accepted(c);
-	Field<uint32_t> other = ours ? we_have_not_accepted(c) : they_have_not_accepted(c);
+	Field<int32_t> mark = ours ? they_have_not_accepted(c) : we_have_not_accepted(c);
+	Field<int32_t> other = ours ? we_have_not_accepted(c) : they_have_not_accepted(c);
 	if (mark == 0) {
 		mark = 1;
 	} else {
@@ -191,11 +195,12 @@ void receive_accept_deal(rc::Cpu& c, MpObject self, AcceptDealMessage message) {
 			if (screen < form.other()) direct<ui::diplomacy_form_send_deal>(c, form);
 			we_have_not_accepted(c) = 1;
 			they_have_not_accepted(c) = 1;
-			rc::wr8(c.mem, globals::temp_str, 0);
-			const uint32_t text = call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer,
-			                                  {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + labels::trade_completed)});
-			guest_strcat(c, globals::temp_str, text);
-			direct<ui::message_log_add>(c, MainGui(c, globals::main_gui), gaddr<const char>(globals::temp_str), -1, -1);
+			civ3::temp_str(c).bytes()[0] = 0;
+			const uint32_t text = civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
+				civ3::StringPool(c, civ3::the_text_buffer(c).addr),
+				Bytes(civ3::text_labels(c)).at<gaddr<const char>>(labels::trade_completed).get()).addr;
+			Bytes(c, civ3::temp_str(c).addr).strcat(Bytes(c, text));
+			direct<ui::message_log_add>(c, civ3::the_main_gui(c), gaddr<const char>(civ3::temp_str(c).addr), -1, -1);
 			end_meeting(c, self);
 		}
 	}
@@ -224,8 +229,8 @@ void receive_deal(rc::Cpu& c, MpObject, DealMessage message) {
 	// The two lists in the frame, as the original's: the player's offers'
 	// 0x1c and the other's 0x2c below the entry esp; the calls go below.
 	constexpr uint32_t depth = 0x2c;
-	const TripleList players_offers = frame_list(c, c.esp - 0x1c);
-	const TripleList others_offers = frame_list(c, c.esp - 0x2c);
+	const TripleList players_offers = frame_list(c, Frame(c).local<uint8_t>(0x1c).addr);
+	const TripleList others_offers = frame_list(c, Frame(c).local<uint8_t>(0x2c).addr);
 	fill_list(c, depth, players_offers, message.ours().addr);
 	fill_list(c, depth, others_offers, message.theirs().addr);
 	const int32_t p = message.player(), q = message.other();

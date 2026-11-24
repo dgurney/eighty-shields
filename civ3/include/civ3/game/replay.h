@@ -23,6 +23,17 @@ struct ListNode : View<ListNode, ListNodeLayout> {
 	CIV3_FIELDS(next, prev, value)
 };
 
+// The iterator stores the current node, including the list's sentinel.
+struct PtrListIteratorLayout {
+	gaddr<ListNode> node;
+};
+static_assert(sizeof(PtrListIteratorLayout) == 4);
+
+struct PtrListIterator : View<PtrListIterator, PtrListIteratorLayout> {
+	using View::View;
+	CIV3_FIELDS(node)
+};
+
 // An MSVC 6 std::list as the ptr_list helpers take it: its allocator, which
 // is empty and takes a byte, its head node and its size.
 struct PtrListLayout {
@@ -61,6 +72,7 @@ static_assert(sizeof(ReplayEntryLayout) == 0x28);
 struct ReplayEntry : View<ReplayEntry, ReplayEntryLayout> {
 	using View::View;
 	CIV3_FIELDS(io, kind, player, x, y, other, text)
+	CIV3_VIRTUAL(delete_with, DataIO::scalar_deleting_destructor, void(uint32_t))
 };
 
 // A turn, `new 0x34`: its record is 0x1c to 0x20, then the count and the
@@ -85,6 +97,7 @@ static_assert(sizeof(ReplayTurnLayout) == 0x34);
 struct ReplayTurn : View<ReplayTurn, ReplayTurnLayout> {
 	using View::View;
 	CIV3_FIELDS(io, turn, unknown_20, entries_allocator, entries, entry_count, cursor)
+	CIV3_VIRTUAL(delete_with, DataIO::scalar_deleting_destructor, void(uint32_t))
 };
 
 struct ReplayLayout {
@@ -123,7 +136,7 @@ Replay construct(rc::Cpu& c, Replay r);
 void destruct(rc::Cpu& c, Replay r);
 // An entry for now: first a turn for each turn since the last one's, then
 // the entry, with a copy of `text` where it is not null.
-void add(rc::Cpu& c, Replay r, uint8_t kind, uint8_t player, int16_t x, int16_t y, gaddr<const char> text,
+void add(rc::Cpu& c, Replay r, uint8_t kind, int32_t player, int32_t x, int32_t y, gaddr<const char> text,
          uint8_t other);
 // The records' write, read and size (the DataIO vtable's slots 8, 0xc and
 // 0x10): the bytes written or read, 0 where a nested record's is not above 0.
@@ -153,7 +166,7 @@ uint32_t previous_turn(rc::Cpu& c, Replay r);
 int32_t cursor_turn_number(rc::Cpu& c, Replay r);
 int32_t last_turn_number(rc::Cpu& c, Replay r);
 void destruct_turn(rc::Cpu& c, ReplayTurn t);
-void destruct_entry(rc::Cpu& c, ReplayEntry e);
+uint32_t destruct_entry(rc::Cpu& c, ReplayEntry e);
 
 } // namespace replay
 

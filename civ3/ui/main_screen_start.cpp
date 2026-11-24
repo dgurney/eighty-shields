@@ -3,6 +3,27 @@
 // start, the screen's fonts and messages set up for the turns, and whether
 // the screen player sees a unit, or a tile's units hide it.
 
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/engine/window_graphics.h"
+#include "civ3/ui/mp_lobby.h"
+#include "civ3/ui/native/ui_styles.h"
+#include "civ3/engine/native/audio.h"
+#include "civ3/engine/native/message_pump.h"
+#include "civ3/engine/native/movies.h"
+#include "civ3/engine/native/form_fill.h"
+#include "civ3/guest/override.h"
+#include "civ3/net/multiplayer.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_intro_movie, "Art\\Movies\\CivComplete.bik");
+CIV3_STRING(str_play_intro, "PlayIntro");
+
+} // namespace source_literals
+} // namespace
+
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
@@ -12,23 +33,12 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/override.h"
 #include "civ3/ui/animator.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/main_screen.h"
 
 #include <cstddef>
 
-CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_HAND_WRITTEN(movie_player_construct);
-CIV3_HAND_WRITTEN(movie_player_play);
-CIV3_HAND_WRITTEN(movie_player_destruct);
-CIV3_HAND_WRITTEN(pump_messages_idle);
-CIV3_HAND_WRITTEN(form_clear);
-CIV3_HAND_WRITTEN(font_get);
-CIV3_HAND_WRITTEN(sound_wave_device_direct_sound);
-CIV3_HAND_WRITTEN(tile_set_unit);
-CIV3_HAND_WRITTEN(request_redraw);
 
 namespace civ3::ui {
 
@@ -36,48 +46,43 @@ namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-// jgl's slots that these call: its window (0x20), and the display's mode set
-// to a size and back (0x6c, 0x70). The originals also ask its IsRGB565 (slot
-// 0xb4) before each colour, even black, which answers 0
-// (jgl/include/jgl/surface.h, SurfaceFormat).
-constexpr uint32_t jgl_hwnd = 0x20, jgl_set_mode = 0x6c, jgl_restore_mode = 0x70;
-
-bool multiplayer(rc::Cpu& c) { return static_cast<uint8_t>(call(c, civ3_is_multiplayer)) != 0; }
+bool multiplayer(rc::Cpu& c) { return static_cast<uint8_t>(civ3::direct<civ3::net::is_multiplayer>(c)) != 0; }
 
 } // namespace
 
 void main_screen_new_game(rc::Cpu& c, MainScreen self) {
-	if (Field<uint8_t>(c.mem, globals::mp_join_pending)) return;
-	if (direct<prefs::read_int>(c, gaddr<const char>(globals::str_play_intro), 1, 0) != 1) return;
+	if (mp_join_pending(c)) return;
+	if (direct<prefs::read_int>(c, gaddr<const char>(::source_literals::str_play_intro.ptr().addr), 1, 0) != 1) return;
 	// The movie's player and the movie's path in the frame, where the
 	// original has them, which the callees take.
 	constexpr uint32_t depth = 0x130;
-	const uint32_t movie = c.esp - 0x12c, path = c.esp - 0x110;
-	const uint32_t jgl = rc::rd32(c.mem, globals::jgl);
-	method_at(c, depth, civ3_movie_player_construct, movie);
-	method_at(c, depth, civ3_tile_set_unit, movie, {virtual_at(c, depth, jgl, jgl_hwnd)});
-	uint32_t from = direct_at<paths::scenario_resolve>(c, depth, the_scenario(c), gaddr<const char>(globals::str_intro_movie), false).addr;
-	for (uint32_t to = path;; ++from, ++to) {
-		const uint8_t b = rc::rd8(c.mem, from);
-		rc::wr8(c.mem, to, b);
-		if (!b) break;
-	}
-	call_at(c, depth, civ3_pump_messages_idle);
-	method_at(c, depth, civ3_form_clear, self.addr, {0x80000000});
+	const Frame frame(c);
+	const MoviePlayer movie = frame.local<MoviePlayer>(0x12c);
+	const uint32_t path = frame.local<char[0x110]>(0x110).addr;
+	const engine::WindowGraphics graphics = *engine::window_graphics(c);
+	civ3::direct_at<civ3::engine::movie_player_construct>(c, depth, movie);
+	movie.window() = graphics.window_handle_at(c, depth);
+	const gaddr<char> source = direct_at<paths::scenario_resolve>(c, depth, the_scenario(c),
+		::source_literals::str_intro_movie.ptr(), false);
+	Bytes(c, path).strcpy(Bytes(c, source));
+	civ3::direct_at<civ3::engine::pump_messages_idle>(c, depth);
+	direct_at<engine::form_clear>(c, depth, Form(c, self.addr), 0x80000000u);
 	// At 640 by 480 where the display takes the mode, else in the middle of
 	// the screen.
-	if (!virtual_at(c, depth, jgl, jgl_set_mode, {0x280, 0x1e0})) {
-		const uint32_t device = method_at(c, depth, civ3_sound_wave_device_direct_sound, globals::sound_wave_manager);
-		method_at(c, depth, civ3_movie_player_play, movie, {path, 0, 0x3c, device});
-		virtual_at(c, depth, jgl, jgl_restore_mode);
+	if (!graphics.switch_mode_at(c, depth, 0x280, 0x1e0)) {
+		const uint32_t device = civ3::direct_at<civ3::engine::sound_wave_device_direct_sound>(c, depth,
+			the_sound_wave_manager(c).addr);
+		direct_at<engine::movie_player_play>(c, depth, movie, path, 0, 0x3c, device);
+		graphics.restore_mode_at(c, depth);
 	} else {
-		const int32_t height = Field<int32_t>(c.mem, globals::screen_height), width = Field<int32_t>(c.mem, globals::screen_width);
-		const uint32_t device = method_at(c, depth, civ3_sound_wave_device_direct_sound, globals::sound_wave_manager);
-		method_at(c, depth, civ3_movie_player_play, movie, {path, u32((width - 0x280) / 2), u32((height - 0x168) / 2), device});
+		const int32_t height = civ3::the_scenario(c).screen_height(), width = civ3::the_scenario(c).screen_width();
+		const uint32_t device = civ3::direct_at<civ3::engine::sound_wave_device_direct_sound>(c, depth,
+			the_sound_wave_manager(c).addr);
+		direct_at<engine::movie_player_play>(c, depth, movie, path, (width - 0x280) / 2, (height - 0x168) / 2, device);
 	}
-	method_at(c, depth, civ3_form_clear, self.addr, {0x80000000});
-	Field<uint8_t>(c.mem, globals::key_swallowed) = 0;
-	method_at(c, depth, civ3_movie_player_destruct, movie);
+	direct_at<engine::form_clear>(c, depth, Form(c, self.addr), 0x80000000u);
+	key_swallowed(c) = 0;
+	civ3::direct_at<civ3::engine::movie_player_destruct>(c, depth, movie);
 }
 
 void main_screen_debug_start(rc::Cpu& c, MainScreen self) {
@@ -90,14 +95,14 @@ void main_screen_debug_start(rc::Cpu& c, MainScreen self) {
 		game.debug_bits() |= 8;
 	else
 		game.debug_bits() &= ~8u;
-	call(c, civ3_request_redraw);
-	Animator(c, self.addr + MainScreen::animator_at).map_redraw() = 1;
-	call_virtual(c, self.addr + MainScreen::main_gui_at, Window::refresh_slot);
+	civ3::direct<civ3::ui::request_redraw>(c);
+	Animator(c, self.animator().addr).map_redraw() = 1;
+	::civ3::Window(c, self.main_gui().addr).refresh(c);
 	// The screen player's score and its civilization's names marked.
-	const int32_t p = Field<int32_t>(c.mem, globals::screen_player);
-	rc::wr32(c.mem, player(c, u32(p)).addr + offsetof(PlayerLayout, score), 0);
+	const int32_t p = civ3::the_main_screen(c).screen_player();
+	player(c, u32(p)).score() = 0;
 	const auto civilization = [&] {
-		return Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[u32(player(c, u32(Field<int32_t>(c.mem, globals::screen_player))).race())];
+		return civ3::the_scenario(c).civilizations()[u32(player(c, u32(civ3::the_main_screen(c).screen_player())).race())];
 	};
 	const std::string_view debug = "DEBUG";
 	civilization().name().set(debug);
@@ -109,13 +114,13 @@ void main_screen_start_turns(rc::Cpu& c, MainScreen self) {
 	direct<main_screen_scroll_to>(c, self, 0, 0, 0, uint8_t{0});
 	self.city_font_size() = 0xa;
 	self.map_font_size() = 0xc;
-	self.city_font() = static_cast<uint32_t>(call(c, civ3_font_get, {0xa, 0, 0}));
-	self.map_font() = static_cast<uint32_t>(call(c, civ3_font_get, {0xc, 2, 0}));
+	self.city_font() = static_cast<uint32_t>(civ3::ui::font_get_at(c, 0, 0xa, 0, 0).addr);
+	self.map_font() = static_cast<uint32_t>(civ3::ui::font_get_at(c, 0, 0xc, 2, 0).addr);
 	// The map's messages: their font and white, RGB555's, with the flag
 	// 0x80000000.
 	for (uint32_t k = 0; k < 50; ++k) {
 		const MapMessage m = self.map_messages()[k];
-		const uint32_t font = static_cast<uint32_t>(call(c, civ3_font_get, {0xa, 0, 0}));
+		const uint32_t font = static_cast<uint32_t>(civ3::ui::font_get_at(c, 0, 0xa, 0, 0).addr);
 		m.flags() = 0x80000000;
 		m.back_color() = -1;
 		m.font() = font;

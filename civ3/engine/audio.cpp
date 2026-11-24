@@ -10,8 +10,6 @@
 #include <algorithm>
 #include <utility>
 
-CIV3_HAND_WRITTEN(operator_new);
-CIV3_HAND_WRITTEN(operator_delete);
 
 namespace {
 CIV3_STRING(str_sound_library, ".\\sound.dll");
@@ -558,8 +556,8 @@ uint32_t civ3::engine::sound_exports_clear(rc::Cpu& c) {
 	return 0;
 }
 CIV3_ADAPTER(sound_exports_clear, civ3::engine::sound_exports_clear);
-uint32_t civ3::engine::sound_timer_initialize(rc::Cpu& c, uint32_t window, uint32_t callback) {
-	return civ3::sound_module(c).get() ? civ3::sound_ordinal<uint32_t(uint32_t, uint32_t)>(c, 3)(c, window, callback) : 4;
+uint32_t civ3::engine::sound_timer_initialize(rc::Cpu& c, uint32_t window, uint32_t flags) {
+	return civ3::sound_module(c).get() ? civ3::sound_ordinal<uint32_t(uint32_t, uint32_t)>(c, 3)(c, window, flags) : 4;
 }
 CIV3_ADAPTER(sound_timer_initialize, civ3::engine::sound_timer_initialize);
 uint32_t civ3::engine::sound_version(rc::Cpu& c) { return civ3::sound_module(c).get() ? civ3::sound_ordinal<uint32_t()>(c, 11)(c) : 0; }
@@ -649,7 +647,7 @@ uint32_t wave_flags(rc::Cpu& c, const SoundProxy& sound, bool deferred) {
 uint32_t wave_load(rc::Cpu& c, const SoundProxy& sound, uint32_t filename, bool deferred) {
 	if (deferred && !filename) return 8;
 	if (!sound.inner()) {
-		const uint32_t error = create_sound(c, sound.addr + 0x40, filename, 1);
+		const uint32_t error = create_sound(c, sound.inner().addr, filename, 1);
 		if (error) return error;
 	}
 	const uint32_t flags = wave_flags(c, sound, deferred);
@@ -734,7 +732,7 @@ uint32_t civ3::engine::sound_wave_configure(rc::Cpu& c, civ3::SoundProxy sound, 
 	if (flags & 4) {
 		sound.wave_flags() |= 2;
 		if (!sound.inner()) {
-			if (!create_sound(c, sound.addr + 0x40, filename, 1)) {
+			if (!create_sound(c, sound.inner().addr, filename, 1)) {
 				const uint32_t existing = sound.playback_flags(c);
 				civ3::SoundProxy(c, sound.inner()).set_playback_flags(c, existing);
 				sound.link_loaded_sound(c);
@@ -919,7 +917,7 @@ uint32_t civ3::engine::sound_length(rc::Cpu& c, uint32_t self) { return SoundPro
 CIV3_ADAPTER(sound_length, civ3::engine::sound_length);
 uint32_t civ3::engine::sound_wave_create(rc::Cpu& c, civ3::SoundProxy sound, uint32_t filename) {
 	if (sound.inner()) return 12;
-	const uint32_t error = create_sound(c, sound.addr + 0x40, filename, 1);
+	const uint32_t error = create_sound(c, sound.inner().addr, filename, 1);
 	if (!error) {
 		const uint32_t flags = sound.playback_flags(c);
 		civ3::SoundProxy(c, sound.inner()).set_playback_flags(c, flags);
@@ -932,7 +930,7 @@ uint32_t civ3::engine::sound_wave_preload(rc::Cpu& c, const civ3::SoundProxy sou
 	const uint32_t filename = sound.filename();
 	if (!filename) return 8;
 	if (!sound.inner()) {
-		const uint32_t error = create_sound(c, sound.addr + 0x40, filename, 1);
+		const uint32_t error = create_sound(c, sound.inner().addr, filename, 1);
 		if (error) return error;
 	}
 	uint32_t flags = (sound.wave_flags().get() & 1) != 0;

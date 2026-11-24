@@ -1,5 +1,69 @@
 // The spaceship screen (civ3/include/civ3/ui/advisor_spaceship.h).
 
+#include "civ3/engine/window_graphics.h"
+#include "civ3/ui/native/ui_styles.h"
+#include "civ3/engine/native/startup.h"
+#include "civ3/ui/image_strings.h"
+#include "civ3/net/mp_object.h"
+#include "civ3/net/received.h"
+#include "civ3/ui/animator.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/code.h"
+#include "civ3/guest/frame.h"
+#include "civ3/engine/native/drawing.h"
+#include "civ3/engine/native/feedback.h"
+#include "civ3/engine/native/text_alignment.h"
+#include "civ3/engine/native/text_markup.h"
+#include "civ3/engine/native/snippets.h"
+#include "civ3/engine/native/surface.h"
+#include "civ3/engine/native/surface_drawing.h"
+#include "civ3/engine/native/text_fields.h"
+#include "civ3/game/audio.h"
+#include "civ3/engine/files.h"
+#include "civ3/engine/native/form.h"
+#include "civ3/engine/native/message_pump.h"
+#include "civ3/engine/native/sprites.h"
+#include "civ3/engine/native/window_helpers.h"
+#include "civ3/engine/native/window_create.h"
+#include "civ3/net/multiplayer.h"
+#include "civ3/game/labels.h"
+#include "civ3/ui/main_screen.h"
+#include "civ3/game/scenario.h"
+#include "civ3/game/paths.h"
+#include "civ3/ui/civilopedia.h"
+#include "civ3/ui/context_menu.h"
+#include "civ3/ui/front_end.h"
+#include "civ3/ui/native/popup_setters.h"
+#include "civ3/ui/controls.h"
+#include "civ3/ui/popup.h"
+#include "civ3/ui/regions.h"
+#include "civ3/source_literals.h"
+#include "civ3/ui/source_literals.h"
+#include "civ3/guest/override.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_gcon_spaceship, "GCON_Spaceship");
+CIV3_STRING(str_ship_background, "art\\Spaceship\\SHIPbackground.pcx");
+CIV3_STRING(str_ship_big_brother, "art\\spaceship\\bigbrother.pcx");
+CIV3_STRING(str_ship_launch_button, "art\\Spaceship\\launchbutton.pcx");
+CIV3_STRING(str_ship_progress_bar, "art\\Spaceship\\progressbar.pcx");
+CIV3_STRING(str_spacebuzzer, "spacebuzzer");
+CIV3_STRING(str_spacelaunch, "spacelaunch");
+CIV3_STRING(str_spaceship_city_turns, "%s (%d(%d) %s)");
+CIV3_STRING(str_spaceship_needs, "%s $LINK<%s=%d>.");
+CIV3_STRING(str_spaceship_parts_head, "^%s -- %s(%s)/%s");
+CIV3_STRING(str_spaceship_parts_line, "^%s -- %d(%d)/%d");
+CIV3_STRING(str_spaceship_parts_unknown, "%s %s.");
+CIV3_STRING(str_spaceship_queued, "%s (%s %d)");
+CIV3_STRING(str_spaceship_turns, "%s (%d %s)");
+CIV3_STRING(str_spaceship_unbuilt, ">%s");
+CIV3_STRING(str_ssview_switch_prod, "SSVIEW_SWITCH_PROD");
+
+} // namespace source_literals
+} // namespace
+
 #include "platform/timer.h"
 #include "civ3/net/layer.h"
 #include "civ3/net/poll.h"
@@ -16,88 +80,60 @@
 #include "civ3/game/game.h"
 #include "civ3/net/message.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/override.h"
 #include "civ3/ui/screen_lifetimes.h"
 
-CIV3_HAND_WRITTEN(building_civilopedia_kind);
-CIV3_HAND_WRITTEN(city_order_cost);
-CIV3_HAND_WRITTEN(city_shields_toward_order);
-CIV3_HAND_WRITTEN(form_reset);
-CIV3_HAND_WRITTEN(pump_keyboard);
-CIV3_HAND_WRITTEN(pump_mouse);
-CIV3_HAND_WRITTEN(sprite_release);
-CIV3_HAND_WRITTEN(surface_release);
-CIV3_HAND_WRITTEN(window_dismiss);
-CIV3_HAND_WRITTEN(window_open);
-CIV3_HAND_WRITTEN(window_shown);
-CIV3_HAND_WRITTEN(city_can_build_improvement);
-CIV3_HAND_WRITTEN(city_next_in_queue);
-CIV3_HAND_WRITTEN(city_queue_add);
-CIV3_HAND_WRITTEN(city_queue_set);
-CIV3_HAND_WRITTEN(city_set_production);
-CIV3_HAND_WRITTEN(city_turns_to_build);
-CIV3_HAND_WRITTEN(city_zoom_to);
-CIV3_HAND_WRITTEN(civilopedia_link);
-CIV3_HAND_WRITTEN(civilopedia_open);
-CIV3_HAND_WRITTEN(civilopedia_show_entry);
-CIV3_HAND_WRITTEN(get_popup_form);
-CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_HAND_WRITTEN(feedback_play);
-CIV3_HAND_WRITTEN(play_sound_effect);
-CIV3_HAND_WRITTEN(player_civ_formal_name);
-CIV3_HAND_WRITTEN(player_civ_noun);
-CIV3_HAND_WRITTEN(player_has_tech);
-CIV3_HAND_WRITTEN(popup_add_choice);
-CIV3_HAND_WRITTEN(popup_add_text);
-CIV3_HAND_WRITTEN(popup_clear_choices);
-CIV3_HAND_WRITTEN(popup_set_title);
-CIV3_HAND_WRITTEN(popup_show);
-CIV3_HAND_WRITTEN(region_map_at);
-CIV3_HAND_WRITTEN(feedback_on);
-CIV3_HAND_WRITTEN(spaceship_screen_close);
-CIV3_HAND_WRITTEN(spaceship_screen_fill);
-CIV3_HAND_WRITTEN(surface_construct);
-CIV3_HAND_WRITTEN(surface_destruct);
-CIV3_HAND_WRITTEN(surface_init);
-CIV3_HAND_WRITTEN(surface_set_style_brackets);
-CIV3_HAND_WRITTEN(window_set_rect);
-CIV3_HAND_WRITTEN(font_get);
-CIV3_HAND_WRITTEN(scenario_resolve);
-CIV3_HAND_WRITTEN(pcx_read);
-CIV3_HAND_WRITTEN(sprite_copy_surface);
-CIV3_HAND_WRITTEN(sprite_draw_keyed);
-CIV3_HAND_WRITTEN(spaceship_screen_update);
-CIV3_HAND_WRITTEN(sprite_draw);
-CIV3_HAND_WRITTEN(sprite_draw_tinted);
-CIV3_HAND_WRITTEN(surface_draw_text);
-CIV3_HAND_WRITTEN(surface_draw_text_centered_at);
-CIV3_HAND_WRITTEN(surface_draw_text_right);
-CIV3_HAND_WRITTEN(surface_fill);
-CIV3_HAND_WRITTEN(surface_get_pixel);
-CIV3_HAND_WRITTEN(surface_reset_links);
-CIV3_HAND_WRITTEN(surface_set_font);
-CIV3_HAND_WRITTEN(surface_set_style0);
-CIV3_HAND_WRITTEN(surface_text_width);
-CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_HAND_WRITTEN(text_param_int);
-CIV3_HAND_WRITTEN(text_param_string);
-CIV3_HAND_WRITTEN(window_fill_rect);
-CIV3_HAND_WRITTEN(window_set_cursor);
-CIV3_HAND_WRITTEN(window_set_cursor_image);
-CIV3_HAND_WRITTEN(window_show);
 
 namespace civ3::ui {
 
 namespace {
 
-// The screen's fields past its form.
-struct Ship {
-	static constexpr uint32_t regions = 0x328, hot_spots = 0x574;
-	static constexpr uint32_t font = 0x82c, underlined_font = 0x830, background = 0x834, parts = 0x860, bar = 0xb4c;
-	static constexpr uint32_t launch_sprites = 0xb78, launched_sprites = 0xbfc, info_sprites = 0xc80;
-	static constexpr uint32_t tick = 0xd04, started = 0xd08, state = 0xd30, alpha = 0xd58, color = 0xd80;
-	static constexpr uint32_t kept_key = 0xda8, hover = 0xdac, built = 0xdb0, building = 0xdb4, city = 0xddc, slot = 0xe04;
-	static constexpr uint32_t progress = 0xe2c, loaded = 0xe54, closing = 0xe55, animating = 0xe56, locked = 0xe57;
+struct SpaceshipLayout {
+	embed<Form> form;
+	embed<Surface> hot_spots;
+	gaddr<DrawingFont> font, underlined_font;
+	embed<Sprite> background, parts[17], bar;
+	embed<Sprite> launch_sprites[3], launched_sprites[3], info_sprites[3];
+	uint32_t tick, started[10];
+	int32_t state[10];
+	float alpha[10];
+	uint32_t color[10], kept_key;
+	int32_t hover;
+	uint32_t built;
+	int32_t building[10], city[10], slot[10];
+	float progress[10];
+	uint8_t loaded, closing, animating, locked;
+};
+static_assert(offsetof(SpaceshipLayout, hot_spots) == 0x574);
+static_assert(offsetof(SpaceshipLayout, font) == 0x82c);
+static_assert(offsetof(SpaceshipLayout, underlined_font) == 0x830);
+static_assert(offsetof(SpaceshipLayout, background) == 0x834);
+static_assert(offsetof(SpaceshipLayout, parts) == 0x860);
+static_assert(offsetof(SpaceshipLayout, bar) == 0xb4c);
+static_assert(offsetof(SpaceshipLayout, launch_sprites) == 0xb78);
+static_assert(offsetof(SpaceshipLayout, launched_sprites) == 0xbfc);
+static_assert(offsetof(SpaceshipLayout, info_sprites) == 0xc80);
+static_assert(offsetof(SpaceshipLayout, tick) == 0xd04);
+static_assert(offsetof(SpaceshipLayout, started) == 0xd08);
+static_assert(offsetof(SpaceshipLayout, state) == 0xd30);
+static_assert(offsetof(SpaceshipLayout, alpha) == 0xd58);
+static_assert(offsetof(SpaceshipLayout, color) == 0xd80);
+static_assert(offsetof(SpaceshipLayout, kept_key) == 0xda8);
+static_assert(offsetof(SpaceshipLayout, hover) == 0xdac);
+static_assert(offsetof(SpaceshipLayout, built) == 0xdb0);
+static_assert(offsetof(SpaceshipLayout, building) == 0xdb4);
+static_assert(offsetof(SpaceshipLayout, city) == 0xddc);
+static_assert(offsetof(SpaceshipLayout, slot) == 0xe04);
+static_assert(offsetof(SpaceshipLayout, progress) == 0xe2c);
+static_assert(offsetof(SpaceshipLayout, loaded) == 0xe54);
+static_assert(offsetof(SpaceshipLayout, closing) == 0xe55);
+static_assert(offsetof(SpaceshipLayout, animating) == 0xe56);
+static_assert(offsetof(SpaceshipLayout, locked) == 0xe57);
+
+struct Spaceship : View<Spaceship, SpaceshipLayout> {
+	using View::View;
+	CIV3_FIELDS(form, hot_spots, font, underlined_font, background, parts, bar, launch_sprites, launched_sprites,
+	            info_sprites, tick, started, state, alpha, color, kept_key, hover, built, building, city, slot,
+	            progress, loaded, closing, animating, locked)
 };
 
 // What the hot spots hold besides a part's index.
@@ -111,11 +147,15 @@ constexpr uint32_t part_page = 5, tech_page = 6;
 // parts of its bits.
 constexpr std::array<uint32_t, 17> part_bits = {16, 1, 16, 512, 2, 32, 64, 4, 128, 256, 8, 512, 512, 1006, 16, 1, 16};
 
-constexpr uint32_t building_name = 0x44, building_part = 0xd8, building_tech = 0xdc, city_name = 0x1e0;
+CIV3_GLOBAL(ship_colours, spaceship_colors, int32_t[6]);
+CIV3_GLOBAL(ship_exit_box, exit_box_sprite, Sprite);
+CIV3_GLOBAL(city_cursor_sprite, city_cursor, Sprite);
+CIV3_GLOBAL(city_cursor_hot_x, city_cursor_x, int32_t);
+CIV3_GLOBAL(city_cursor_hot_y, city_cursor_y, int32_t);
+
+constexpr uint32_t city_name = 0x1e0;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-
-int32_t i32(rc::Cpu& c, uint32_t at) { return static_cast<int32_t>(rc::rd32(c.mem, at)); }
 
 // A colour of the drawing's. Its colours are RGB555's: the originals ask
 // jgl's IsRGB565 (slot 0xb4) for each, which answers 0
@@ -127,88 +167,91 @@ uint32_t pixel(uint32_t r, uint32_t g, uint32_t b) {
 	return 0x80000000u | (r >> 3) << 10 | (g >> 3) << 5 | b >> 3;
 }
 
-// Whether the float at `at` is above 0 (false for NaN).
-bool above_zero(rc::Cpu& c, uint32_t at) { return static_cast<double>(Field<float>(c.mem, at).get()) > 0.0; }
-
 uint32_t label(rc::Cpu& c, uint32_t at) {
-	return call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer, {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + at)});
+	return civ3::direct<civ3::engine::text_buffer_check_ptr>(c, civ3::StringPool(c, civ3::the_text_buffer(c).addr),
+		civ3::text_labels(c)[at / sizeof(uint32_t)].get()).addr;
 }
 
-uint32_t building_of(rc::Cpu& c, int32_t b) { return rc::rd32(c.mem, globals::scenario_buildings) + 0x110 * u32(b); }
+biq::Building building_of(rc::Cpu& c, int32_t b) { return the_scenario(c).buildings()[u32(b)]; }
 
-uint32_t length_of(rc::Cpu& c, uint32_t text) { return static_cast<uint32_t>(std::strlen(ptr(c, text))); }
+uint32_t length_of(rc::Cpu& c, uint32_t text) { return static_cast<uint32_t>(Bytes(c, text).str().size()); }
 
-void append(rc::Cpu& c, uint32_t text) { copy_str(c, globals::temp_str + length_of(c, globals::temp_str), text); }
+void append(rc::Cpu& c, uint32_t text) { Bytes(c, temp_str(c).addr).strcat(Bytes(c, text)); }
 
 void set_style(rc::Cpu& c, uint32_t surface, uint32_t color) {
-	call_method(c, civ3_surface_set_style0, surface, {color, u32(-1), 2, 2});
+	civ3::direct<civ3::engine::surface_set_style0>(c, civ3::Surface(c, surface), color, u32(-1), 2, 2);
 }
 
 void draw_at(rc::Cpu& c, uint32_t surface, uint32_t sprite, int32_t x, int32_t y) {
-	call_method(c, civ3_sprite_draw, sprite, {surface, u32(x), u32(y), 0});
+	civ3::direct<civ3::engine::sprite_draw>(c, civ3::Sprite(c, sprite), civ3::Surface(c, surface), u32(x), u32(y),
+		civ3::Palette(c, 0));
 }
 
 void draw_centered(rc::Cpu& c, uint32_t surface, uint32_t text, int32_t x, int32_t y) {
-	call_method(c, civ3_surface_draw_text_centered_at, surface, {text, u32(x), u32(y), length_of(c, text)});
+	direct<engine::surface_draw_text_centered_at>(c, Surface(c, surface), gaddr<const char>(text), u32(x), u32(y), static_cast<int32_t>(length_of(c, text)));
 }
 
 void draw_left(rc::Cpu& c, uint32_t surface, uint32_t text, int32_t x, int32_t y) {
-	call_method(c, civ3_surface_draw_text, surface, {text, u32(x), u32(y), length_of(c, text)});
+	direct<engine::surface_draw_text>(c, Surface(c, surface), gaddr<const char>(text), u32(x), u32(y), static_cast<int32_t>(length_of(c, text)));
 }
 
 // "$LINK<name=entry>" onto the game's temporary string.
 void append_link(rc::Cpu& c, uint32_t name) {
-	rc::wr8(c.mem, globals::temp_str, 0);
-	append(c, globals::str_link_open);
+	civ3::temp_str(c).bytes()[0] = 0;
+	append(c, ::civ3::source_literals::str_link_open.ptr().addr);
 	append(c, name);
 }
 
 void append_link_end(rc::Cpu& c, int32_t entry) {
-	append(c, globals::str_link_equals);
-	crt::write_decimal(c, globals::temp_str + length_of(c, globals::temp_str), entry);
-	append(c, globals::str_link_close);
+	append(c, ::civ3::source_literals::str_link_equals.ptr().addr);
+	crt::write_decimal(c, civ3::temp_str(c).addr + length_of(c, civ3::temp_str(c).addr), entry);
+	append(c, ::civ3::source_literals::str_link_close.ptr().addr);
 }
 
 void play_if_sounds(rc::Cpu& c, uint32_t name) {
-	if (call(c, civ3_feedback_on)) call(c, civ3_feedback_play, {name});
+	if (direct<engine::feedback_on>(c)) direct<engine::feedback_play>(c, gaddr<const char>(name));
 }
 
 // The part's city gives up the part, its order to the next of its queue or
 // else its AI's, or the queue's place it held.
 void take_from_city(rc::Cpu& c, uint32_t self, int32_t part) {
-	const int32_t held = i32(c, self + Ship::city + 4 * u32(part));
+	const Spaceship ship(c, self);
+	const int32_t held = ship.city()[u32(part)].get();
 	if (held == -1) return;
 	const uint32_t city = the_city_list(c).object(held);
-	const int32_t slot = i32(c, self + Ship::slot + 4 * u32(part));
+	const int32_t slot = ship.slot()[u32(part)].get();
 	if (slot == 0) {
-		if (!static_cast<uint8_t>(call_method(c, civ3_city_next_in_queue, city))) call_virtual(c, city, 0x58, {0});
+		if (!civ3::direct<civ3::cities::next_in_queue>(c, civ3::City(c, city))) City(c, city).ai_set_production(c, 0);
 	} else {
-		call_method(c, civ3_city_queue_set, city, {1, rc::rd32(c.mem, self + Ship::building + 4 * u32(part)), u32(slot - 1), 0});
+		civ3::direct<civ3::cities::queue_set>(c, civ3::City(c, city), 1,
+			static_cast<int32_t>(ship.building()[u32(part)].get()), slot - 1, 0);
 	}
 }
 
 } // namespace
 
 void spaceship_screen_animate(rc::Cpu& c, Form self) {
-	const uint32_t f = self.addr;
-	const int32_t hover = i32(c, f + Ship::hover);
+	const Spaceship ship(c, self.addr);
+	const int32_t hover = ship.hover().get();
 	for (uint32_t k = 0; k < 10; ++k) {
-		const uint32_t alpha = f + Ship::alpha + 4 * k, color = f + Ship::color + 4 * k, state = f + Ship::state + 4 * k;
-		const bool ready = (rc::rd32(c.mem, f + Ship::built) >> k & 1) || i32(c, f + Ship::city + 4 * k) != -1;
-		const uint32_t base = globals::spaceship_colors + (ready ? 0xc : 0);
-		const int32_t r = i32(c, base), g = i32(c, base + 4), b = i32(c, base + 8);
+		const Field<float> alpha = ship.alpha()[k];
+		const Field<uint32_t> color = ship.color()[k];
+		const Field<int32_t> state = ship.state()[k];
+		const bool ready = (ship.built().get() >> k & 1) || ship.city()[k].get() != -1;
+		const uint32_t base = ready ? 3 : 0;
+		const int32_t r = ship_colours(c)[base], g = ship_colours(c)[base + 1], b = ship_colours(c)[base + 2];
 		const uint32_t lit_r = ready ? 0xe8 : 0x44, lit_g = ready ? 0x65 : 0x8c, lit_b = ready ? 0x22 : 0xcb;
-		const float progress = Field<float>(c.mem, f + Ship::progress + 4 * k).get();
-		rc::wr32(c.mem, alpha, rc::rd32(c.mem, f + Ship::progress + 4 * k));
+		const float progress = ship.progress()[k].get();
+		alpha.bits() = ship.progress()[k].bits();
 		// The glow on top of it: to full under the mouse.
 		float glow = static_cast<float>(static_cast<double>(progress) > 0.5 ? 1.0 - static_cast<double>(progress) : 0.5);
 		const auto add_glow = [&] {
-			Field<float>(c.mem, alpha).set(static_cast<float>(static_cast<double>(glow) + static_cast<double>(Field<float>(c.mem, alpha).get())));
+			alpha.set(static_cast<float>(static_cast<double>(glow) + static_cast<double>(alpha.get())));
 		};
-		const auto lit = [&] { rc::wr32(c.mem, color, pixel(lit_r, lit_g, lit_b)); };
+		const auto lit = [&] { color.set(pixel(lit_r, lit_g, lit_b)); };
 		const auto brightest = [&] {
 			add_glow();
-			rc::wr32(c.mem, color, pixel(u32(r) + lit_r, u32(g) + lit_g, u32(b) + lit_b));
+			color.set(pixel(u32(r) + lit_r, u32(g) + lit_g, u32(b) + lit_b));
 		};
 		const auto blend = [&](double share) {
 			const uint32_t mix_b = lit_b + static_cast<uint32_t>(civ3::ftol(static_cast<double>(b) * share));
@@ -216,9 +259,9 @@ void spaceship_screen_animate(rc::Cpu& c, Form self) {
 			const uint32_t mix_r = lit_r + static_cast<uint32_t>(civ3::ftol(static_cast<double>(r) * share));
 			const uint32_t mixed = pixel(mix_r, mix_g, mix_b);
 			add_glow();
-			rc::wr32(c.mem, color, mixed);
+			color.set(mixed);
 		};
-		const int32_t fading = i32(c, state);
+		const int32_t fading = state.get();
 		if (fading == 0) {
 			if (hover == static_cast<int32_t>(k))
 				brightest();
@@ -226,11 +269,11 @@ void spaceship_screen_animate(rc::Cpu& c, Form self) {
 				lit();
 			continue;
 		}
-		const int32_t ticks = static_cast<int32_t>(rc::rd32(c.mem, f + Ship::tick) - rc::rd32(c.mem, f + Ship::started + 4 * k));
-		rc::wr8(c.mem, f + Ship::animating, 1);
+		const int32_t ticks = static_cast<int32_t>(ship.tick().get() - ship.started()[k].get());
+		ship.animating() = 1;
 		if (fading == 1) {
 			if (ticks > 8) {
-				rc::wr32(c.mem, state, 0);
+				state.set(0);
 				brightest();
 			} else {
 				const double share = static_cast<double>(ticks) * 0.125;
@@ -238,7 +281,7 @@ void spaceship_screen_animate(rc::Cpu& c, Form self) {
 				blend(share);
 			}
 		} else if (ticks > 0x10) {
-			rc::wr32(c.mem, state, 0);
+			state.set(0);
 			lit();
 		} else {
 			const double share = static_cast<double>(ticks) * 0.0625;
@@ -249,40 +292,43 @@ void spaceship_screen_animate(rc::Cpu& c, Form self) {
 }
 
 void spaceship_screen_draw(rc::Cpu& c, Form self) {
-	const uint32_t f = self.addr, surface = f + Form::surface_at;
-	const auto spot = [&] { return i32(c, f + Ship::hover); };
-	rc::wr8(c.mem, f + Ship::animating, 0);
-	const int32_t left = (Field<int32_t>(c.mem, globals::screen_width).get() - 0x400) / 2;
-	const int32_t top = (Field<int32_t>(c.mem, globals::screen_height).get() - 0x300) / 2;
-	const auto built = [&] { return rc::rd32(c.mem, f + Ship::built); };
-	draw_at(c, surface, f + Ship::background, left, top);
+	const Spaceship ship(c, self.addr);
+	const uint32_t surface = self.surface().addr;
+	const auto spot = [&] { return ship.hover().get(); };
+	ship.animating() = 0;
+	const int32_t left = (civ3::the_scenario(c).screen_width().get() - 0x400) / 2;
+	const int32_t top = (civ3::the_scenario(c).screen_height().get() - 0x300) / 2;
+	const auto built = [&] { return ship.built().get(); };
+	draw_at(c, surface, ship.background().addr, left, top);
 	const uint32_t launch_text = label(c, 0x6ec);
 	// The launch button, and its colour, with all parts built; else the
 	// button's art with the close button's.
 	uint32_t sprite;
 	if ((built() & all_parts) == all_parts) {
 		set_style(c, surface, 0x80007b81);
-		sprite = f + Ship::launched_sprites + (spot() == launch_spot ? 0x2c : 0);
+		sprite = ship.launched_sprites()[spot() == launch_spot ? 1 : 0].addr;
 	} else {
 		set_style(c, surface, 0x80002239);
-		sprite = f + Ship::launch_sprites + (spot() == launch_spot ? 0x2c : 0);
-		draw_at(c, surface, globals::exit_box_sprite, left + 0x3b8, top + 0x2ce);
-		draw_at(c, surface, globals::close_button_sprites + (spot() == close_spot ? 0x2c : 0), left + 0x3d5, top + 0x2dd);
+		sprite = ship.launch_sprites()[spot() == launch_spot ? 1 : 0].addr;
+		draw_at(c, surface, ship_exit_box(c).addr, left + 0x3b8, top + 0x2ce);
+		draw_at(c, surface, close_button_sprites(c)[spot() == close_spot ? 1 : 0].addr, left + 0x3d5, top + 0x2dd);
 	}
 	draw_at(c, surface, sprite, left + 0x30f, top + 0x1d5);
-	if (launch_text) draw_centered(c, surface, launch_text, left + 0x35a, top + 0x1f6 - i32(c, rc::rd32(c.mem, f + Ship::font) + 0x10) / 2);
-	draw_at(c, surface, f + Ship::info_sprites + (spot() == info_spot ? 0x2c : 0), left + 0x319, top + 0x171);
-	call_method(c, civ3_surface_set_font, surface, {rc::rd32(c.mem, f + Ship::font), 0, 0, 0});
+	if (launch_text) draw_centered(c, surface, launch_text, left + 0x35a, top + 0x1f6 - ship.font()->baseline_height().get() / 2);
+	draw_at(c, surface, ship.info_sprites()[spot() == info_spot ? 1 : 0].addr, left + 0x319, top + 0x171);
+	civ3::direct<civ3::engine::surface_set_font>(c, civ3::Surface(c, surface),
+		*ship.font(), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0),
+		civ3::DrawingFont(c, 0));
 	set_style(c, surface, 0x80002239);
-	const int32_t line_height = i32(c, rc::rd32(c.mem, surface + 0x5c) + 0x10);
+	const int32_t line_height = DrawingFont(c, self.surface().fonts()[0]).baseline_height().get();
 	if (const uint32_t info = label(c, 0x72c)) draw_left(c, surface, info, left + 0x341, (0x20 - line_height) / 2 + top + 0x171);
-	call_method(c, civ3_surface_reset_links, surface);
+	civ3::direct<civ3::engine::surface_reset_links>(c, civ3::Surface(c, surface));
 	direct<spaceship_screen_animate>(c, self);
 	// The parts built, whole, and those being built, by their fades. A sprite
 	// of no single part reads the place before the first's alpha (the last
 	// state), which the original compares as a float.
 	for (uint32_t j = 0; j < part_bits.size(); ++j) {
-		const uint32_t bits = part_bits[j], part = f + Ship::parts + 0x2c * j;
+		const uint32_t bits = part_bits[j], part = ship.parts()[j].addr;
 		int32_t index = -1;
 		if (bits && !(bits & (bits - 1))) {
 			for (uint32_t v = bits >> 1; v; v >>= 1) ++index;
@@ -291,14 +337,17 @@ void spaceship_screen_draw(rc::Cpu& c, Form self) {
 		if ((bits & built()) == bits) {
 			draw_at(c, surface, part, left, top);
 		} else {
-			const uint32_t alpha = f + Ship::alpha + 4 * u32(index);
-			if (above_zero(c, alpha))
-				call_method(c, civ3_sprite_draw_tinted, part, {surface, u32(left), u32(top), rc::rd32(c.mem, alpha), 0, 0});
+			const Field<float> alpha = ship.alpha()[u32(index)];
+			if (static_cast<double>(alpha.get()) > 0.0)
+				civ3::direct<civ3::engine::sprite_draw_tinted>(c, civ3::Sprite(c, part), civ3::Surface(c, surface),
+					u32(left), u32(top), alpha.bits().get(), civ3::Palette(c, 0), 0);
 		}
 	}
 	set_style(c, surface, 0x80002239);
-	const uint32_t font = rc::rd32(c.mem, f + Ship::font);
-	call_method(c, civ3_surface_set_font, surface, {font, font, font, rc::rd32(c.mem, f + Ship::underlined_font)});
+	const uint32_t font = ship.font().get();
+	civ3::direct<civ3::engine::surface_set_font>(c, civ3::Surface(c, surface), civ3::DrawingFont(c, font),
+		civ3::DrawingFont(c, font), civ3::DrawingFont(c, font),
+		*ship.underlined_font());
 	if (const uint32_t text = label(c, 0x6dc)) draw_centered(c, surface, text, left + 0xf1, top + 0x1ff);
 	if (const uint32_t text = label(c, 0x6e4)) draw_centered(c, surface, text, left + 0x2e0, top + 0x4d);
 	if (const uint32_t text = label(c, 0x6e0)) draw_centered(c, surface, text, left + 0x2e0, top + 0xff);
@@ -306,249 +355,270 @@ void spaceship_screen_draw(rc::Cpu& c, Form self) {
 		const int32_t row = top + 0xb4 + 0x19 * static_cast<int32_t>(k);
 		const int32_t x = left + (k < 4 ? 0xaa : 0x299);
 		const int32_t y = k < 4 ? row + 0x164 : k >= 6 ? row - 0xe4 : row;
-		const int32_t b = i32(c, f + Ship::building + 4 * k);
-		const uint32_t row_color = f + Ship::color + 4 * k;
-		const int32_t tech = i32(c, building_of(c, b) + building_tech);
-		const Player me = player(c, rc::rd32(c.mem, globals::screen_player));
-		if (tech != -1 && !static_cast<uint8_t>(call_method(c, civ3_player_has_tech, me.addr, {u32(tech)}))) {
+		const int32_t b = ship.building()[k].get();
+		const Field<uint32_t> row_color = ship.color()[k];
+		const int32_t tech = building_of(c, b).required_tech().get();
+		const Player me = player(c, static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get()));
+		if (tech != -1 && !static_cast<uint8_t>(civ3::direct<civ3::players::has_tech>(c, civ3::Player(c, me.addr),
+			tech))) {
 			// The tech it needs, with a link to its page.
-			const uint32_t entry = call_method(c, civ3_civilopedia_link, globals::civilopedia,
-			                                   {rc::rd32(c.mem, building_of(c, b) + building_tech), tech_page});
-			set_style(c, surface, rc::rd32(c.mem, row_color));
-			rc::wr8(c.mem, globals::temp_str, 0);
-			const uint32_t record = rc::rd32(c.mem, rc::rd32(c.mem, globals::civilopedia + 0x9178) + 4 * entry);
-			civ3::crt::format(c, globals::temp_str, globals::str_spaceship_needs,
+			const uint32_t entry = static_cast<uint32_t>(civ3::direct<civ3::ui::civilopedia_link>(c,
+				civ3::the_civilopedia(c),
+				building_of(c, b).required_tech().get(),
+				static_cast<int32_t>(tech_page)));
+			set_style(c, surface, row_color.get());
+			civ3::temp_str(c).bytes()[0] = 0;
+			const CivilopediaEntry record = the_civilopedia(c).entry(static_cast<int32_t>(entry));
+			civ3::crt::format(c, civ3::temp_str(c).addr, ::source_literals::str_spaceship_needs.ptr().addr,
 				civ3::crt::string_arg(c, label(c, 0x6e8)),
-				civ3::crt::string_arg(c, record + 4),
+				civ3::crt::string_arg(c, record.name().addr),
 				static_cast<int32_t>(entry));
-			draw_centered(c, surface, globals::temp_str, x + 0x47, y);
+			draw_centered(c, surface, civ3::temp_str(c).addr, x + 0x47, y);
 			continue;
 		}
-		uint32_t name = building_of(c, b) + building_name;
-		set_style(c, surface, rc::rd32(c.mem, row_color));
+		uint32_t name = building_of(c, b).name().addr;
+		set_style(c, surface, row_color.get());
 		// "SS " before a part's name goes.
 		const uint32_t prefix_length = length_of(c, label(c, 0x710));
-		if (!std::strncmp(ptr(c, label(c, 0x710)), ptr(c, name), prefix_length)) name += 3;
-		call_method(c, civ3_surface_draw_text_right, surface, {name, u32(x - 0xd), u32(y), length_of(c, name)});
-		const uint32_t progress = f + Ship::progress + 4 * k;
+		const Bytes prefix(c, label(c, 0x710)), part_name(c, name);
+		if (!std::strncmp(reinterpret_cast<const char*>(prefix.contiguous_data()),
+		                  reinterpret_cast<const char*>(part_name.contiguous_data()), prefix_length))
+			name += 3;
+		direct<engine::surface_draw_text_right>(c, self.surface(), gaddr<const char>(name), u32(x - 0xd), u32(y), static_cast<int32_t>(length_of(c, name)));
+		const Field<float> progress = ship.progress()[k];
 		const auto fill = [&](int32_t at_x, int32_t at_y, int32_t width, int32_t height, uint32_t color) {
-			call_method(c, civ3_window_fill_rect, f, {u32(at_x), u32(at_y), u32(width), u32(height), color});
+			direct<engine::window_fill_rect>(c, self, u32(at_x), u32(at_y), u32(width), u32(height), color);
 		};
-		const bool some = above_zero(c, progress);
+		const bool some = static_cast<double>(progress.get()) > 0.0;
 		fill(x, y + 2, 0x8e, 8, some ? 0x80006566 : 0x80003190);
-		rc::wr8(c.mem, globals::temp_str, 0);
-		if (!some && i32(c, f + Ship::city + 4 * k) == -1) {
-			civ3::crt::format(c, globals::temp_str, globals::str_spaceship_unbuilt, civ3::crt::string_arg(c, label(c, 0x6f8)));
-			draw_left(c, surface, globals::temp_str, x + 0x9b, y);
+		civ3::temp_str(c).bytes()[0] = 0;
+		if (!some && ship.city()[k].get() == -1) {
+			civ3::crt::format(c, civ3::temp_str(c).addr, ::source_literals::str_spaceship_unbuilt.ptr().addr, civ3::crt::string_arg(c, label(c, 0x6f8)));
+			draw_left(c, surface, civ3::temp_str(c).addr, x + 0x9b, y);
 			fill(x + 1, y + 3, 0x8c, 6, 0x800018c8);
 		} else {
-			draw_at(c, surface, f + Ship::bar, x + 1, y + 3);
+			draw_at(c, surface, ship.bar().addr, x + 1, y + 3);
 			if (built() >> k & 1) {
 				set_style(c, surface, 0x80000bc3);
 				append(c, label(c, 0x6f4));
-				draw_left(c, surface, globals::temp_str, x + 0x9b, y);
+				draw_left(c, surface, civ3::temp_str(c).addr, x + 0x9b, y);
 			} else {
-				const int32_t built_by = i32(c, f + Ship::city + 4 * k);
+				const int32_t built_by = ship.city()[k].get();
 				const uint32_t city = the_city_list(c).object(built_by);
-				const int32_t slot = i32(c, f + Ship::slot + 4 * k);
+				const int32_t slot = ship.slot()[k].get();
 				if (slot != 0) {
 					const uint32_t in_queue = label(c, 0x70c);
-					civ3::crt::format(c, globals::temp_str, globals::str_spaceship_queued,
+					civ3::crt::format(c, civ3::temp_str(c).addr, ::source_literals::str_spaceship_queued.ptr().addr,
 						civ3::crt::string_arg(c, city + city_name),
 						civ3::crt::string_arg(c, in_queue),
 						static_cast<int32_t>(u32(slot + 1)));
 				} else {
 					const uint32_t turns = label(c, 0x370);
-					const uint32_t count = call_method(c, civ3_city_turns_to_build, city, {1, u32(b), 1});
-					civ3::crt::format(c, globals::temp_str, globals::str_spaceship_turns,
+					const uint32_t count = static_cast<uint32_t>(civ3::direct<civ3::cities::turns_to_build>(c, civ3::City(c, city), 1, b,
+						true));
+					civ3::crt::format(c, civ3::temp_str(c).addr, ::source_literals::str_spaceship_turns.ptr().addr,
 						civ3::crt::string_arg(c, city + city_name),
 						static_cast<int32_t>(count),
 						civ3::crt::string_arg(c, turns));
 				}
 				// The bar from its right end, 140 wide when whole.
-				const float share = Field<float>(c.mem, progress).get();
+				const float share = progress.get();
 				const double whole = static_cast<double>(share) < 1.0 ? static_cast<double>(share) : 1.0;
 				const int32_t start = x - civ3::ftol(whole * -140.0) + 1;
 				fill(start, y + 3, x - start + 0x8d, 6, 0x800018c8);
-				draw_left(c, surface, globals::temp_str, x + 0x9b, y);
+				draw_left(c, surface, civ3::temp_str(c).addr, x + 0x9b, y);
 			}
 		}
 		// The row's hot spot: the name's, the bar's and the text's.
-		const int32_t height = i32(c, rc::rd32(c.mem, f + Ship::font) + 0x10) + 4;
-		const int32_t name_width = static_cast<int32_t>(call_method(c, civ3_surface_text_width, surface, {name}));
-		const int32_t text_width = static_cast<int32_t>(call_method(c, civ3_surface_text_width, surface, {globals::temp_str}));
+		const int32_t height = ship.font()->baseline_height().get() + 4;
+		const int32_t name_width = static_cast<int32_t>(direct<engine::surface_text_width>(c, self.surface(), gaddr<const char>(name)));
+		const int32_t text_width = static_cast<int32_t>(direct<engine::surface_text_width>(c, self.surface(), gaddr<const char>(civ3::temp_str(c).addr)));
 		const int32_t width = name_width + text_width + 0xa8;
-		const int32_t again = static_cast<int32_t>(call_method(c, civ3_surface_text_width, surface, {name}));
-		call_method(c, civ3_surface_fill, f + Ship::hot_spots, {u32(x - again - 0xd), u32(y), u32(width), u32(height), k});
+		const int32_t again = static_cast<int32_t>(direct<engine::surface_text_width>(c, self.surface(), gaddr<const char>(name)));
+		civ3::direct<civ3::engine::surface_fill>(c, ship.hot_spots(), u32(x - again - 0xd),
+			u32(y), u32(width), u32(height), k);
 	}
-	call_virtual(c, f, 0x128);
+	self.window().present(c);
 }
 
 void spaceship_screen_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y) {
-	const uint32_t f = self.addr;
-	const int32_t old = i32(c, f + Ship::hover);
-	int32_t now = static_cast<int32_t>(call_method(c, civ3_surface_get_pixel, f + Ship::hot_spots, {u32(x), u32(y)}));
+	const Spaceship ship(c, self.addr);
+	const int32_t old = ship.hover().get();
+	int32_t now = static_cast<int32_t>(civ3::direct<civ3::engine::surface_get_pixel>(c,
+		ship.hot_spots(), u32(x), u32(y)));
 	if (now == no_spot) now = -1;
-	rc::wr32(c.mem, f + Ship::hover, u32(now));
+	ship.hover() = now;
 	if (now == -1) {
-		now = static_cast<int32_t>(call_method(c, civ3_region_map_at, f + Ship::regions, {u32(x), u32(y), 0, 0}));
-		rc::wr32(c.mem, f + Ship::hover, u32(now));
+		now = civ3::direct<civ3::ui::region_map_at>(c, self.surface().link_spots(),
+			x, y, 0, 0);
+		ship.hover() = now;
 	}
 	if (now == info_spot) {
 		if (the_game(c).preferences() & hand_preference)
-			call_method(c, civ3_window_set_cursor_image, f,
-			            {globals::city_cursor, rc::rd32(c.mem, globals::city_cursor_x), rc::rd32(c.mem, globals::city_cursor_y)});
+			direct<engine::window_set_cursor_image>(c, self.window(), gaddr<Sprite>(city_cursor_sprite(c).addr), city_cursor_hot_x(c).get(), city_cursor_hot_y(c).get());
 		if (now == old) return;
-		play_if_sounds(c, globals::str_mouseoverleftright);
+		play_if_sounds(c, ::civ3::source_literals::str_mouseoverleftright.ptr().addr);
 	} else if (now != -1 && now < info_spot) {
-		if (now != old) play_if_sounds(c, globals::str_mouseoverleftright);
-		call_method(c, civ3_window_set_cursor, f, {link_cursor});
+		if (now != old) play_if_sounds(c, ::civ3::source_literals::str_mouseoverleftright.ptr().addr);
+		civ3::direct<civ3::engine::window_set_cursor>(c, self.window(), static_cast<int32_t>(link_cursor));
 	} else {
-		if (now != -1 && now != old) play_if_sounds(c, globals::str_mouseoverleft);
-		call_method(c, civ3_window_set_cursor, f, {arrow_cursor});
+		if (now != -1 && now != old) play_if_sounds(c, ::civ3::source_literals::str_mouseoverleft.ptr().addr);
+		civ3::direct<civ3::engine::window_set_cursor>(c, self.window(), static_cast<int32_t>(arrow_cursor));
 	}
 	if (now == old) return;
-	const int32_t tick = i32(c, f + Ship::tick);
+	const int32_t tick = ship.tick().get();
 	if (old >= 0 && old < 10) {
-		call(c, civ3_play_sound_effect, {0x22});
-		rc::wr32(c.mem, f + Ship::state + 4 * u32(old), u32(-1));
-		rc::wr32(c.mem, f + Ship::started + 4 * u32(old), u32(tick));
+		civ3::direct<civ3::game::play_sound_effect>(c, 0x22);
+		ship.state()[u32(old)] = -1;
+		ship.started()[u32(old)] = u32(tick);
 	}
 	if (now >= 0 && now < 10) {
-		call(c, civ3_play_sound_effect, {0x21});
-		rc::wr32(c.mem, f + Ship::state + 4 * u32(now), 1);
-		rc::wr32(c.mem, f + Ship::started + 4 * u32(now), u32(tick));
+		civ3::direct<civ3::game::play_sound_effect>(c, 0x21);
+		ship.state()[u32(now)] = 1;
+		ship.started()[u32(now)] = u32(tick);
 	}
-	call_virtual(c, f, Window::refresh_slot);
+	self.window().refresh(c);
 }
 
 int32_t spaceship_screen_key(rc::Cpu& c, Form self, uint32_t, int32_t key) {
-	const uint32_t f = self.addr;
-	if (rc::rd8(c.mem, f + Ship::locked)) return 1;
+	const Spaceship ship(c, self.addr);
+	if (ship.locked().get()) return 1;
 	if (key == 0xd || key == 0x1b) {
-		rc::wr8(c.mem, f + Ship::closing, 1);
+		ship.closing() = 1;
 		return 1;
 	}
 	// F1 to F9 and F11.
 	if ((key >= 0x70 && key <= 0x78) || key == 0x7a) {
-		rc::wr32(c.mem, f + Ship::kept_key, u32(key));
-		rc::wr8(c.mem, f + Ship::closing, 1);
+		ship.kept_key() = u32(key);
+		ship.closing() = 1;
 		return 1;
 	}
 	return 0;
 }
 
 int32_t spaceship_screen_open_page(rc::Cpu& c, Form, uint32_t, uint32_t page) {
-	call_method(c, civ3_civilopedia_open, globals::civilopedia, {page, 1});
+	civ3::direct<civ3::ui::civilopedia_open>(c, civ3::the_civilopedia(c), page, 1);
 	return 0;
 }
 
 int32_t spaceship_screen_show_entry(rc::Cpu& c, Form, uint32_t, uint32_t entry) {
-	call_method(c, civ3_civilopedia_show_entry, globals::civilopedia, {entry, 1});
+	civ3::direct<civ3::ui::civilopedia_show_entry>(c, civ3::the_civilopedia(c),
+		static_cast<int32_t>(entry), 1);
 	return 0;
 }
 
 void spaceship_screen_click(rc::Cpu& c, Form self, int32_t x, int32_t y) {
-	const uint32_t f = self.addr;
-	const int32_t spot = static_cast<int32_t>(call_method(c, civ3_surface_get_pixel, f + Ship::hot_spots, {u32(x), u32(y)}));
+	const Spaceship ship(c, self.addr);
+	const int32_t spot = static_cast<int32_t>(civ3::direct<civ3::engine::surface_get_pixel>(c,
+		ship.hot_spots(), u32(x), u32(y)));
 	if (spot == no_spot) return;
 	if (spot >= info_spot && spot <= launch_spot) {
-		call_virtual(c, f, 0xd4, {u32(spot)});
+		self.window().invoke_button(c, spot);
 		return;
 	}
-	if (spot < 0 || spot >= Field<int32_t>(c.mem, globals::scenario_spaceship_part_count).get()) return;
-	if (rc::rd32(c.mem, f + Ship::built) >> (spot & 31) & 1) return;
+	if (spot < 0 || spot >= civ3::the_scenario(c).rules().spaceship_part_count().get()) return;
+	if (ship.built().get() >> (spot & 31) & 1) return;
 	const uint32_t part = u32(spot);
-	const auto building = [&] { return rc::rd32(c.mem, f + Ship::building + 4 * part); };
-	const auto held_by = [&] { return i32(c, f + Ship::city + 4 * part); };
-	const uint32_t popup = call(c, civ3_get_popup_form);
-	call_method(c, civ3_popup_clear_choices, popup, {0x42, 0});
-	call(c, civ3_play_sound_effect, {0x24});
+	const auto building = [&] { return ship.building()[part].get(); };
+	const auto held_by = [&] { return ship.city()[part].get(); };
+	const uint32_t popup = civ3::direct<civ3::ui::get_popup_form>(c).addr;
+	civ3::direct<civ3::ui::popup_clear_choices>(c, civ3::Popup(c, popup), 0x42, 0);
+	civ3::direct<civ3::game::play_sound_effect>(c, 0x24);
 	// The cities of the player's that can build it, but the one that does.
 	int32_t choices = 0;
 	const IdList list = the_city_list(c);
 	for (int32_t id = 0; id <= list.last(); ++id) {
 		const uint32_t at = list.object(id);
-		if (!at || City(c, at).owner() != rc::rd32(c.mem, globals::screen_player)) continue;
-		if (!static_cast<uint8_t>(call_method(c, civ3_city_can_build_improvement, at, {building(), 0}))) continue;
+		if (!at || City(c, at).owner() != static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get())) continue;
+		if (!civ3::direct<civ3::cities::can_build_improvement>(c, civ3::City(c, at),
+			static_cast<int32_t>(building()), 0)) continue;
 		if (id == held_by()) continue;
 		++choices;
-		rc::wr8(c.mem, globals::temp_str, 0);
+		civ3::temp_str(c).bytes()[0] = 0;
 		const uint32_t turns = label(c, 0x370);
-		const uint32_t slow = call_method(c, civ3_city_turns_to_build, at, {1, building(), 0});
-		const uint32_t fast = call_method(c, civ3_city_turns_to_build, at, {1, building(), 1});
-		civ3::crt::format(c, globals::temp_str, globals::str_spaceship_city_turns,
+		const uint32_t slow = static_cast<uint32_t>(civ3::direct<civ3::cities::turns_to_build>(c, civ3::City(c, at), 1,
+			static_cast<int32_t>(building()), false));
+		const uint32_t fast = static_cast<uint32_t>(civ3::direct<civ3::cities::turns_to_build>(c, civ3::City(c, at), 1,
+			static_cast<int32_t>(building()), true));
+		civ3::crt::format(c, civ3::temp_str(c).addr, ::source_literals::str_spaceship_city_turns.ptr().addr,
 			civ3::crt::string_arg(c, at + city_name),
 			static_cast<int32_t>(fast),
 			static_cast<int32_t>(slow),
 			civ3::crt::string_arg(c, turns));
-		call_method(c, civ3_popup_add_choice, popup + 0x1468, {globals::temp_str, u32(id)});
+		civ3::direct<civ3::ui::popup_add_choice>(c, Popup(c, popup).choices_storage().addr, civ3::temp_str(c).addr, id);
 	}
 	if (choices == 0) {
-		const uint32_t entry = call_method(c, civ3_civilopedia_link, globals::civilopedia, {building(), part_page});
-		call_method(c, civ3_popup_add_choice, popup + 0x1468, {label(c, 0x6fc), entry});
+		const uint32_t entry = static_cast<uint32_t>(civ3::direct<civ3::ui::civilopedia_link>(c,
+			civ3::the_civilopedia(c), static_cast<int32_t>(building()),
+			static_cast<int32_t>(part_page)));
+		civ3::direct<civ3::ui::popup_add_choice>(c, Popup(c, popup).choices_storage().addr, label(c, 0x6fc), static_cast<int32_t>(entry));
 	}
-	call_method(c, civ3_popup_set_title, popup, {label(c, 0x700)});
-	const int32_t chosen = static_cast<int32_t>(call_method(c, civ3_popup_show, popup, {0, 0}));
+	direct<popup_set_title>(c, Popup(c, popup), gaddr<const char>(label(c, 0x700)));
+	const int32_t chosen = civ3::direct<civ3::ui::popup_show>(c, civ3::Popup(c, popup), 0, 0);
 	if (chosen == -1) return;
 	if (choices == 0) {
-		call_method(c, civ3_civilopedia_show_entry, globals::civilopedia, {u32(chosen), 1});
+		civ3::direct<civ3::ui::civilopedia_show_entry>(c, civ3::the_civilopedia(c), chosen, 1);
 		return;
 	}
 	const uint32_t at = list.object(chosen);
 	const City city(c, at);
-	call(c, civ3_text_param_string, {0, at + city_name, u32(-1), u32(-1)});
+	civ3::direct<civ3::engine::text_param_string>(c, 0, at + city_name, -1, -1);
 	// The parameters of its question: what it builds now, with its link and
 	// its name, how many turns' worth its queue holds, and the part's.
 	const int32_t order_id = city.order().id();
-	const int32_t kind = city.order().type() == 1 ? static_cast<int32_t>(call(c, civ3_building_civilopedia_kind, {u32(order_id)})) : 9;
-	const uint32_t entry = call_method(c, civ3_civilopedia_link, globals::civilopedia, {u32(order_id), u32(kind)});
-	const auto entries = [&] { return rc::rd32(c.mem, globals::civilopedia + 0x9178); };
-	append_link(c, rc::rd32(c.mem, entries() + 4 * entry) + 4);
+	const int32_t kind = city.order().type() == 1 ? static_cast<int32_t>(civ3::direct<civ3::biq::building::civilopedia_kind>(c,
+		u32(order_id))) : 9;
+	const uint32_t entry = static_cast<uint32_t>(civ3::direct<civ3::ui::civilopedia_link>(c, civ3::the_civilopedia(c),
+		order_id, kind));
+	const auto entry_name = [&] { return the_civilopedia(c).entry(static_cast<int32_t>(entry)).name().addr; };
+	append_link(c, entry_name());
 	append_link_end(c, static_cast<int32_t>(entry));
-	call(c, civ3_text_param_string, {1, globals::temp_str, u32(-1), u32(-1)});
-	call(c, civ3_text_param_string, {2, rc::rd32(c.mem, entries() + 4 * entry) + 4, u32(-1), u32(-1)});
-	call(c, civ3_text_param_int, {0, u32(city.queue_count())});
-	append_link(c, building_of(c, static_cast<int32_t>(building())) + building_name);
-	append_link_end(c, static_cast<int32_t>(call_method(c, civ3_civilopedia_link, globals::civilopedia, {building(), part_page})));
-	call(c, civ3_text_param_string, {5, globals::temp_str, u32(-1), u32(-1)});
-	call(c, civ3_text_param_string, {4, building_of(c, static_cast<int32_t>(building())) + building_name, u32(-1), u32(-1)});
+	civ3::direct<civ3::engine::text_param_string>(c, 1, civ3::temp_str(c).addr, -1, -1);
+	civ3::direct<civ3::engine::text_param_string>(c, 2, entry_name(), -1, -1);
+	civ3::direct<civ3::engine::text_param_int>(c, 0, city.queue_count());
+	append_link(c, building_of(c, static_cast<int32_t>(building())).name().addr);
+	append_link_end(c, civ3::direct<civ3::ui::civilopedia_link>(c,
+		civ3::the_civilopedia(c), static_cast<int32_t>(building()),
+		static_cast<int32_t>(part_page)));
+	civ3::direct<civ3::engine::text_param_string>(c, 5, civ3::temp_str(c).addr, -1, -1);
+	civ3::direct<civ3::engine::text_param_string>(c, 4,
+		building_of(c, static_cast<int32_t>(building())).name().addr, -1, -1);
 	const uint32_t queue_text = label(c, city.queue_count() == 1 ? 0x708 : 0x704);
-	call(c, civ3_text_param_string, {3, queue_text, u32(-1), u32(-1)});
-	call_method(c, civ3_surface_reset_links, popup + Form::surface_at);
-	call_virtual(c, popup, Window::reset_slot, {globals::script_path, globals::str_ssview_switch_prod, u32(-1), 0, 0x40, 0});
-	const int32_t answer = static_cast<int32_t>(call_method(c, civ3_popup_show, popup, {0, 0}));
-	if (static_cast<uint8_t>(call(c, civ3_is_multiplayer))) {
-		direct<mp_send_spaceship_choice>(c, globals::mp_object, city.id(), held_by(),
-		                                 i32(c, f + Ship::slot + 4 * part), static_cast<int32_t>(building()), answer);
+	civ3::direct<civ3::engine::text_param_string>(c, 3, queue_text, -1, -1);
+	civ3::direct<civ3::engine::surface_reset_links>(c, Popup(c, popup).form().surface());
+	Popup(c, popup).set_script_text(c, civ3::script_path(c).addr, ::source_literals::str_ssview_switch_prod.ptr().addr, -1, 0, 0x40, 0);
+	const int32_t answer = civ3::direct<civ3::ui::popup_show>(c, civ3::Popup(c, popup), 0, 0);
+	if (civ3::direct<civ3::net::is_multiplayer>(c)) {
+		direct<mp_send_spaceship_choice>(c, civ3::the_mp_object(c), city.id(), held_by(),
+		                                 ship.slot()[part].get(), static_cast<int32_t>(building()), answer);
 		return;
 	}
 	switch (answer) {
 	case -1:
 		return;
 	case 0:
-		call_method(c, civ3_spaceship_screen_close, f);
-		call(c, civ3_window_show, {globals::main_screen});
-		call_method(c, civ3_city_zoom_to, at, {0});
-		call_method(c, civ3_spaceship_screen_update, f, {0});
+		(civ3::direct<civ3::ui::spaceship_screen_close>(c, self), civ3::previous_result(c));
+		civ3::direct<civ3::engine::window_show>(c, civ3::Window(c, civ3::the_main_screen(c).addr));
+		civ3::direct<civ3::cities::zoom_to>(c, civ3::City(c, at), 0);
+		civ3::direct<civ3::ui::spaceship_screen_update>(c, self, false);
 		return;
 	case 1:
-		take_from_city(c, f, spot);
-		call_method(c, civ3_city_set_production, at, {1, building(), 1});
+		take_from_city(c, self.addr, spot);
+		civ3::direct<civ3::cities::set_production>(c, civ3::City(c, at), 1, static_cast<int32_t>(building()), 1);
 		break;
 	case 2:
-		take_from_city(c, f, spot);
-		call_method(c, civ3_city_queue_add, at, {1, building(), 0, 1});
+		take_from_city(c, self.addr, spot);
+		civ3::direct<civ3::cities::queue_add>(c, civ3::City(c, at), 1, static_cast<int32_t>(building()), 0, true);
 		break;
 	case 3:
-		take_from_city(c, f, spot);
-		call_method(c, civ3_city_queue_add, at, {1, building(), u32(-1), 1});
+		take_from_city(c, self.addr, spot);
+		civ3::direct<civ3::cities::queue_add>(c, civ3::City(c, at), 1, static_cast<int32_t>(building()), -1, true);
 		break;
 	default:
 		break;
 	}
-	call_method(c, civ3_spaceship_screen_fill, f);
-	call_virtual(c, f, Window::refresh_slot);
+	civ3::direct<civ3::ui::spaceship_screen_fill>(c, self);
+	self.window().refresh(c);
 }
 
 namespace {
@@ -561,71 +631,76 @@ constexpr uint32_t door_sound = 0x15;
 } // namespace
 
 void spaceship_screen_update(rc::Cpu& c, Form self, bool locked) {
+	const Spaceship ship(c, self.addr);
 	constexpr uint32_t depth = 0xc;
-	const uint32_t f = self.addr;
-	if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) &&
-	    method_at(c, depth, civ3_window_shown, globals::right_click_menu))
-		method_at(c, depth, civ3_window_dismiss, globals::right_click_menu);
+	if (civ3::direct_at<civ3::net::is_multiplayer>(c, depth) &&
+	    civ3::direct_at<civ3::engine::window_shown>(c, depth, civ3::the_right_click_menu(c).form().window()))
+		(civ3::direct_at<civ3::ui::window_dismiss>(c, depth, civ3::the_right_click_menu(c).form().window()), civ3::previous_result(c));
 	if (!(the_game(c).flags() & allows_space_race)) return;
-	rc::wr32(c.mem, f + Ship::kept_key, 0);
-	method_at(c, depth, civ3_spaceship_screen_load, f);
-	rc::wr8(c.mem, f + Ship::locked, locked);
-	call_at(c, depth, civ3_play_sound_effect, {door_sound});
+	ship.kept_key() = 0;
+	civ3::direct_at<civ3::ui::spaceship_screen_load>(c, depth, self);
+	ship.locked() = locked;
+	civ3::direct_at<civ3::game::play_sound_effect>(c, depth, door_sound);
 	const auto ticks = [&] { return civ3::platform_at<platform::timer::milliseconds>(c, depth) >> 5; };
-	rc::wr32(c.mem, f + Ship::tick, ticks());
+	ship.tick() = ticks();
 	for (uint32_t k = 0; k < 10; ++k) {
-		rc::wr32(c.mem, f + Ship::started + 4 * k, 0);
-		rc::wr32(c.mem, f + Ship::state + 4 * k, 0);
-		rc::wr32(c.mem, f + Ship::alpha + 4 * k, 0);
+		ship.started()[k] = 0;
+		ship.state()[k] = 0;
+		ship.alpha()[k] = 0.0f;
 	}
-	method_at(c, depth, civ3_spaceship_screen_fill, f);
-	method_at(c, depth, civ3_spaceship_screen_mark_hot_spots, f);
+	civ3::direct_at<civ3::ui::spaceship_screen_fill>(c, depth, self);
+	civ3::direct_at<civ3::ui::spaceship_screen_mark_hot_spots>(c, depth, self);
 	// Shown where its art loaded, unless all its parts are built and it was
 	// not opened locked.
-	if (!rc::rd8(c.mem, f + Ship::loaded) || (!locked && (rc::rd32(c.mem, f + Ship::built) & all_parts) == all_parts)) {
-		method_at(c, depth, civ3_spaceship_screen_close, f);
+	if (!ship.loaded().get() || (!locked && (ship.built().get() & all_parts) == all_parts)) {
+		civ3::direct_at<civ3::ui::spaceship_screen_close>(c, depth, self);
 		return;
 	}
-	method_at(c, depth, civ3_window_open, f, {0});
-	call_at(c, depth, civ3_window_show, {f});
+	civ3::direct_at<civ3::ui::window_open>(c, depth, self.window(), 0);
+	civ3::direct_at<civ3::engine::window_show>(c, depth, self.window());
 	// Its own loop until a click or a key closes it, refreshed each 32 ms.
-	rc::wr8(c.mem, f + Ship::closing, 0);
+	ship.closing() = 0;
 	do {
-		if (ticks() > rc::rd32(c.mem, f + Ship::tick)) {
-			rc::wr32(c.mem, f + Ship::tick, ticks());
-			virtual_at(c, depth, f, Window::refresh_slot);
+		if (ticks() > ship.tick().get()) {
+			ship.tick() = ticks();
+			self.window().refresh_at(c, depth);
 		}
 		civ3::direct_at<civ3::net::poll>(c, depth);
-		call_at(c, depth, civ3_pump_mouse);
-		call_at(c, depth, civ3_pump_keyboard);
-	} while (!rc::rd8(c.mem, f + Ship::closing));
-	call_at(c, depth, civ3_window_show, {globals::main_screen});
-	method_at(c, depth, civ3_spaceship_screen_close, f);
-	rc::wr8(c.mem, globals::map_redraw, 1);
+		civ3::direct_at<civ3::engine::pump_mouse>(c, depth);
+		civ3::direct_at<civ3::engine::pump_keyboard>(c, depth);
+	} while (!ship.closing().get());
+	civ3::direct_at<civ3::engine::window_show>(c, depth, civ3::Window(c, civ3::the_main_screen(c).addr));
+	civ3::direct_at<civ3::ui::spaceship_screen_close>(c, depth, self);
+	civ3::the_animator(c).map_redraw() = 1;
 	// The key that closed it, for the main screen.
-	if (const uint32_t key = rc::rd32(c.mem, f + Ship::kept_key)) {
-		const uint32_t window = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::window);
+	if (const uint32_t key = ship.kept_key().get()) {
+		const uint32_t window = civ3::engine::window_graphics(c)->window_handle_at(c, depth);
 		civ3::platform_at<platform::timer::post>(c, depth, window, 0x100, key, 0);
-		rc::wr32(c.mem, f + Ship::kept_key, 0);
+		ship.kept_key() = 0;
 	}
 }
 
 // Its art and hot spots let go, with the door's sound unless all its parts
 // are built.
 void spaceship_screen_close(rc::Cpu& c, Form self) {
+	const Spaceship ship(c, self.addr);
 	constexpr uint32_t depth = 0xc;
-	const uint32_t f = self.addr;
-	if ((rc::rd32(c.mem, f + Ship::built) & all_parts) != all_parts) call_at(c, depth, civ3_play_sound_effect, {door_sound});
-	method_at(c, depth, civ3_surface_release, f + Ship::hot_spots);
-	method_at(c, depth, civ3_sprite_release, f + Ship::background);
-	for (uint32_t k = 0; k < 17; ++k) method_at(c, depth, civ3_sprite_release, f + Ship::parts + Sprite::size * k);
-	method_at(c, depth, civ3_sprite_release, f + Ship::bar);
+	if ((ship.built().get() & all_parts) != all_parts) civ3::direct_at<civ3::game::play_sound_effect>(c,
+		depth, door_sound);
+	civ3::direct_at<civ3::engine::surface_release>(c, depth, ship.hot_spots());
+	civ3::direct_at<civ3::engine::sprite_release>(c, depth, ship.background());
+	for (uint32_t k = 0; k < 17; ++k) civ3::direct_at<civ3::engine::sprite_release>(c, depth,
+		ship.parts()[k]);
+	civ3::direct_at<civ3::engine::sprite_release>(c, depth, ship.bar());
 	for (uint32_t k = 0; k < 3; ++k) {
-		method_at(c, depth, civ3_sprite_release, f + Ship::launch_sprites + Sprite::size * k);
-		method_at(c, depth, civ3_sprite_release, f + Ship::launched_sprites + Sprite::size * k);
-		method_at(c, depth, civ3_sprite_release, f + Ship::info_sprites + Sprite::size * k);
+		civ3::direct_at<civ3::engine::sprite_release>(c, depth,
+			ship.launch_sprites()[k]);
+		civ3::direct_at<civ3::engine::sprite_release>(c, depth,
+			ship.launched_sprites()[k]);
+		civ3::direct_at<civ3::engine::sprite_release>(c, depth,
+			ship.info_sprites()[k]);
 	}
-	call_method(c, civ3_form_reset, f);
+	civ3::direct<civ3::engine::form_reset>(c, self);
 }
 
 // Its art loaded, where the scenario's space race is the game's (its ten
@@ -641,83 +716,92 @@ void spaceship_screen_close(rc::Cpu& c, Form self) {
 // pictures are read into is a local 0x2c4 below the entry esp, and the
 // window's rectangle 0x2d4, as the original's.
 void spaceship_screen_load(rc::Cpu& c, Form self) {
+	const Spaceship ship(c, self.addr);
 	constexpr uint32_t outer = 0x2dc, depth = 0x2e4;
-	const uint32_t f = self.addr, surface = c.esp - 0x2c4, rect = c.esp - 0x2d4;
-	method_at(c, outer, civ3_surface_construct, surface);
-	const uint32_t sw = rc::rd32(c.mem, globals::screen_width), sh = rc::rd32(c.mem, globals::screen_height);
-	rc::wr32(c.mem, rect + 8, sw);
-	rc::wr32(c.mem, rect + 12, sh);
-	rc::wr8(c.mem, f + Ship::loaded, 1);
-	rc::wr32(c.mem, rect, 0);
-	rc::wr32(c.mem, rect + 4, 0);
+	const Frame frame(c);
+	const Surface surface = frame.local<Surface>(0x2c4);
+	const UiRect rect = frame.local<UiRect>(0x2d4);
+	civ3::direct_at<civ3::engine::surface_construct>(c, outer, surface);
+	const uint32_t sw = static_cast<uint32_t>(civ3::the_scenario(c).screen_width().get()), sh = static_cast<uint32_t>(civ3::the_scenario(c).screen_height().get());
+	rect.right().set(static_cast<int32_t>(sw));
+	rect.bottom().set(static_cast<int32_t>(sh));
+	ship.loaded() = 1;
+	rect.left().set(0);
+	rect.top().set(0);
 	const auto race = [&] {
-		if (Field<int32_t>(c.mem, globals::scenario_spaceship_part_count) != 10) return false;
-		const uint32_t counts = rc::rd32(c.mem, globals::scenario_spaceship_parts);
+		if (civ3::the_scenario(c).rules().spaceship_part_count() != 10) return false;
+		const Ptr<Field<int32_t>> counts = the_scenario(c).rules().spaceship_parts();
 		for (uint32_t k = 0; k < 10; ++k)
-			if (rc::rd32(c.mem, counts + 4 * k) != 1) return false;
+			if (counts[k] != 1) return false;
 		return true;
 	};
 	if (!race()) {
-		rc::wr8(c.mem, f + Ship::loaded, 0);
-		method_at(c, outer, civ3_surface_destruct, surface);
+		ship.loaded() = 0;
+		civ3::direct_at<civ3::engine::surface_destruct>(c, outer, surface);
 		return;
 	}
-	if (method_at(c, outer, civ3_window_set_rect, f, {rect, 0, 0, 0, 0, 0})) {
-		method_at(c, outer, civ3_surface_destruct, surface);
+	if (direct_at<engine::window_set_rect>(c, outer, self, rect, gaddr<const char>(0), 0, Window(c, 0), Window(c, 0),
+		engine::WindowFrameMetrics(c, 0))) {
+		civ3::direct_at<civ3::engine::surface_destruct>(c, outer, surface);
 		return;
 	}
-	rc::wr32(c.mem, f + Ship::hover, 0xffffffffu);
-	const uint32_t spots = f + Ship::hot_spots;
-	method_at(c, depth, civ3_surface_init, spots, {sw, sh, 8, 1, 0, 0});
-	method_at(c, depth, civ3_surface_fill, spots, {0, 0, sw, sh, u32(no_spot)});
-	rc::wr32(c.mem, f + Ship::font, call_at(c, depth, civ3_font_get, {0xe, 0, 0}));
-	rc::wr32(c.mem, f + Ship::underlined_font, call_at(c, depth + 0xc, civ3_font_get, {0xe, 4, 0}));
-	method_at(c, depth, civ3_surface_set_style_brackets, f + Form::surface_at, {0x8000001f, 0xffffffffu, 2, 2});
-	rc::wr32(c.mem, f + Ship::built, 0);
+	ship.hover() = -1;
+	const Surface spots = ship.hot_spots();
+	civ3::direct_at<civ3::engine::surface_init>(c, depth, spots, sw, sh, 8, 1, 0, 0);
+	civ3::direct_at<civ3::engine::surface_fill>(c, depth, spots, 0, 0, sw, sh, u32(no_spot));
+	ship.font() = civ3::ui::font_get_at(c, depth, 0xe, 0, 0);
+	ship.underlined_font() = civ3::ui::font_get_at(c, depth + 0xc, 0xe, 4, 0);
+	civ3::direct_at<civ3::engine::surface_set_style_brackets>(c, depth, self.surface(),
+		0x8000001f, 0xffffffffu, 2, 2);
+	ship.built() = 0;
 	for (uint32_t k = 0; k < 10; ++k) {
-		rc::wr32(c.mem, f + Ship::progress + 4 * k, 0);
-		rc::wr32(c.mem, f + Ship::city + 4 * k, 0xffffffffu);
-		rc::wr32(c.mem, f + Ship::building + 4 * k, 0xffffffffu);
+		ship.progress()[k] = 0.0f;
+		ship.city()[k] = -1;
+		ship.building()[k] = -1;
 	}
-	for (int32_t b = 0; b < Field<int32_t>(c.mem, globals::scenario_building_count); ++b) {
-		const int32_t part = static_cast<int32_t>(rc::rd32(c.mem, rc::rd32(c.mem, globals::scenario_buildings) + 0x110 * u32(b) + building_part));
-		if (part != -1) rc::wr32(c.mem, f + Ship::building + 4 * u32(part), u32(b));
+	for (int32_t b = 0; b < civ3::the_scenario(c).building_count(); ++b) {
+		const int32_t part = building_of(c, b).spaceship_part().get();
+		if (part != -1) ship.building()[u32(part)] = b;
 	}
-	method_at(c, depth, civ3_surface_init, surface, {sw, sh, 0, 1, 0, 0});
+	civ3::direct_at<civ3::engine::surface_init>(c, depth, surface, sw, sh, 0, 1, 0, 0);
 	const auto read = [&](uint32_t path) {
-		const uint32_t file = method_at(c, depth, civ3_scenario_resolve, globals::scenario, {path, 1});
-		method_at(c, depth, civ3_pcx_read, surface, {file, 0, 0, 0x100, 1});
+		const uint32_t file = civ3::direct_at<civ3::paths::scenario_resolve>(c, depth,
+			the_scenario(c), path, true).addr;
+		civ3::direct_at<civ3::engine::pcx_read>(c, depth, surface, file, 0, 0, 0x100, 1);
 	};
 	// The whole picture into `sprite`, of its jgl surface's size.
 	const auto whole = [&](uint32_t sprite) {
-		const Surface s(c, surface);
+		const Surface s = surface;
 		uint32_t width = 0, height = 0;
 		if (s.jgl_surface()) {
-			height = virtual_at(c, depth, s.jgl_surface(), jgl_surface::height);
-			if (s.jgl_surface()) width = virtual_at(c, depth, s.jgl_surface(), jgl_surface::width);
+			height = ::civ3::JglSurface(c, s.jgl_surface()).height_at(c, depth);
+			if (s.jgl_surface()) width = ::civ3::JglSurface(c, s.jgl_surface()).width_at(c, depth);
 		}
-		method_at(c, depth, civ3_sprite_copy_surface, sprite, {surface, 0, 0, width, height, 1, 1});
+		civ3::direct_at<civ3::engine::sprite_copy_surface>(c, depth, civ3::Sprite(c, sprite),
+			surface, 0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, 1);
 	};
 	const auto cut = [&](uint32_t sprite, uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
-		method_at(c, depth, civ3_sprite_copy_surface, sprite, {surface, x, y, w, h, 1, 1});
+		civ3::direct_at<civ3::engine::sprite_copy_surface>(c, depth, civ3::Sprite(c, sprite),
+			surface, static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(w),
+			static_cast<int32_t>(h), 1, 1);
 	};
-	read(globals::str_ship_background);
-	whole(f + Ship::background);
+	read(::source_literals::str_ship_background.ptr().addr);
+	whole(ship.background().addr);
 	for (uint32_t k = 0; k < 17; ++k) {
-		read(rc::rd32(c.mem, globals::spaceship_part_files + 4 * k));
-		whole(f + Ship::parts + Sprite::size * k);
+		read(::civ3::image_strings::spaceship_part_files(c)[k].get());
+		whole(ship.parts()[k].addr);
 	}
-	read(globals::str_ship_progress_bar);
-	whole(f + Ship::bar);
-	read(globals::str_ship_launch_button);
-	for (uint32_t k = 0; k < 3; ++k) cut(f + Ship::launched_sprites + Sprite::size * k, 1, 1 + 0x44 * k, 0x97, 0x43);
-	for (uint32_t k = 0; k < 3; ++k) cut(f + Ship::launch_sprites + Sprite::size * k, 0x99, 1 + 0x44 * k, 0x97, 0x43);
-	read(globals::str_ship_big_brother);
-	cut(f + Ship::info_sprites, 1, 1, 0x20, 0x20);
-	cut(f + Ship::info_sprites + Sprite::size, 0x21, 1, 0x20, 0x20);
-	cut(f + Ship::info_sprites + 2 * Sprite::size, 0x40, 1, 0x20, 0x20);
-	method_at(c, depth, civ3_surface_release, surface);
-	method_at(c, depth, civ3_surface_destruct, surface);
+	read(::source_literals::str_ship_progress_bar.ptr().addr);
+	whole(ship.bar().addr);
+	read(::source_literals::str_ship_launch_button.ptr().addr);
+	for (uint32_t k = 0; k < 3; ++k) cut(ship.launched_sprites()[k].addr, 1, 1 + 0x44 * k, 0x97, 0x43);
+	for (uint32_t k = 0; k < 3; ++k) cut(ship.launch_sprites()[k].addr, 0x99, 1 + 0x44 * k, 0x97, 0x43);
+	read(::source_literals::str_ship_big_brother.ptr().addr);
+	cut(ship.info_sprites()[0].addr, 1, 1, 0x20, 0x20);
+	cut(ship.info_sprites()[1].addr, 0x21, 1, 0x20, 0x20);
+	cut(ship.info_sprites()[2].addr, 0x40, 1, 0x20, 0x20);
+	civ3::direct_at<civ3::engine::surface_release>(c, depth, surface);
+	civ3::direct_at<civ3::engine::surface_destruct>(c, depth, surface);
 }
 
 // The hot spots' map marked: the surface cleared to none, then each part's
@@ -727,58 +811,65 @@ void spaceship_screen_load(rc::Cpu& c, Form self) {
 // area, the close box (where not all ten parts are built) and the info
 // button's, at their places on the art, which is centred on the screen.
 void spaceship_screen_mark_hot_spots(rc::Cpu& c, Form self) {
-	constexpr uint32_t depth = 0x1c, player_size = 0x20e4, building_size = 0x110;
-	const uint32_t f = self.addr, spots = f + Ship::hot_spots;
-	const int32_t sw = Field<int32_t>(c.mem, globals::screen_width), sh = Field<int32_t>(c.mem, globals::screen_height);
-	const int32_t x = sw / 2 - Field<int32_t>(c.mem, f + Ship::background + 0x18) / 2;
-	const int32_t y = sh / 2 - Field<int32_t>(c.mem, f + Ship::background + 0x1c) / 2;
-	method_at(c, depth, civ3_surface_fill, spots, {0, 0, u32(sw), u32(sh), u32(no_spot)});
+	const Spaceship ship(c, self.addr);
+	constexpr uint32_t depth = 0x1c;
+	const Surface spots = ship.hot_spots();
+	const int32_t sw = civ3::the_scenario(c).screen_width(), sh = civ3::the_scenario(c).screen_height();
+	const int32_t x = sw / 2 - ship.background().width() / 2;
+	const int32_t y = sh / 2 - ship.background().height() / 2;
+	civ3::direct_at<civ3::engine::surface_fill>(c, depth, spots, 0, 0, u32(sw), u32(sh),
+		u32(no_spot));
 	for (uint32_t k = 0; k < 17; ++k) {
 		const uint32_t bit = part_bits[k];
 		if (!bit || (bit & (bit - 1)) || !((1u << k) & 0x1cfffu)) continue;
 		int32_t index = -1;
 		for (int32_t v = static_cast<int32_t>(bit); v; v >>= 1) ++index;
-		if (rc::rd32(c.mem, f + Ship::built) & bit) continue;
-		const uint32_t building = rc::rd32(c.mem, f + Ship::building + 4 * u32(index));
-		const int32_t tech = static_cast<int32_t>(
-			rc::rd32(c.mem, rc::rd32(c.mem, globals::scenario_buildings) + building * building_size + building_tech));
+		if (ship.built().get() & bit) continue;
+		const uint32_t building = ship.building()[u32(index)].get();
+		const int32_t tech = building_of(c, static_cast<int32_t>(building)).required_tech().get();
 		if (tech != -1) {
-			const uint32_t screen = rc::rd32(c.mem, globals::screen_player);
-			if (!static_cast<uint8_t>(method_at(c, depth, civ3_player_has_tech, globals::players + screen * player_size, {u32(tech)})))
+			const uint32_t screen = static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get());
+			if (!civ3::direct_at<civ3::players::has_tech>(c, depth,
+				player(c, screen), tech))
 				continue;
 		}
-		method_at(c, depth, civ3_sprite_draw_keyed, f + Ship::parts + Sprite::size * k, {spots, u32(x), u32(y), u32(index), 0});
+		civ3::direct_at<civ3::engine::sprite_draw_keyed>(c, depth,
+			ship.parts()[k], spots, u32(x), u32(y),
+			u32(index), civ3::Palette(c, 0));
 	}
-	method_at(c, depth, civ3_surface_fill, spots, {u32(x + 0x30f), u32(y + 0x1d5), 0x97, 0x43, u32(launch_spot)});
-	if ((rc::rd32(c.mem, f + Ship::built) & all_parts) != all_parts)
-		method_at(c, depth, civ3_sprite_draw_keyed, globals::exit_box_sprite, {spots, u32(x + 0x3b8), u32(y + 0x2ce), u32(close_spot), 0});
-	method_at(c, depth, civ3_surface_fill, spots, {u32(x + 0x319), u32(y + 0x171), 0x97, 0x34, u32(info_spot)});
+	civ3::direct_at<civ3::engine::surface_fill>(c, depth, spots, u32(x + 0x30f), u32(y + 0x1d5),
+		0x97, 0x43, u32(launch_spot));
+	if ((ship.built().get() & all_parts) != all_parts)
+		civ3::direct_at<civ3::engine::sprite_draw_keyed>(c, depth, civ3::Sprite(c, ship_exit_box(c).addr),
+			spots, u32(x + 0x3b8), u32(y + 0x2ce), u32(close_spot), civ3::Palette(c, 0));
+	civ3::direct_at<civ3::engine::surface_fill>(c, depth, spots, u32(x + 0x319), u32(y + 0x171),
+		0x97, 0x34, u32(info_spot));
 }
 
 // The parts the screen's player has, and for the others the city of its
 // that builds each: the one whose order it is, with its progress, else the
 // last whose queue holds it, with its place there.
 void spaceship_screen_fill(rc::Cpu& c, Form self) {
+	const Spaceship ship(c, self.addr);
 	constexpr uint32_t depth = 0x1c;
-	const uint32_t f = self.addr;
-	const uint32_t me = rc::rd32(c.mem, globals::screen_player);
+	const uint32_t me = static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get());
 	const Player p = player(c, me);
 	// The scenario may have fewer kinds of part than the screen's ten: the
 	// original reads on past the player's array into the heap, where the
 	// rewrite takes them as not built (docs/re/departures.md, "The spaceship
 	// screen's parts past the scenario's"). With none the array is null, which
 	// both fault on.
-	const int32_t kinds = Field<int32_t>(c.mem, globals::scenario_spaceship_part_count);
-	rc::wr32(c.mem, f + Ship::built, 0);
+	const int32_t kinds = civ3::the_scenario(c).rules().spaceship_part_count();
+	ship.built() = 0;
 	for (uint32_t k = 0; k < 10; ++k) {
 		const bool has = (static_cast<int32_t>(k) < kinds || kinds == 0) && p.spaceship_parts()[k] >= 1;
-		if (has) rc::wr32(c.mem, f + Ship::built, rc::rd32(c.mem, f + Ship::built) | 1u << k);
-		Field<float>(c.mem, f + Ship::progress + 4 * k).set(has ? 1.0f : 0.0f);
-		rc::wr32(c.mem, f + Ship::city + 4 * k, u32(-1));
-		rc::wr32(c.mem, f + Ship::slot + 4 * k, u32(-1));
+		if (has) ship.built() |= 1u << k;
+		ship.progress()[k].set(has ? 1.0f : 0.0f);
+		ship.city()[k] = -1;
+		ship.slot()[k] = -1;
 	}
 	const IdList list = the_city_list(c);
-	const auto part_of = [&](int32_t building) { return i32(c, building_of(c, building) + building_part); };
+	const auto part_of = [&](int32_t building) { return building_of(c, building).spaceship_part().get(); };
 	for (int32_t id = 0; id <= list.last(); ++id) {
 		const uint32_t at = list.object(id);
 		if (!at) continue;
@@ -786,11 +877,13 @@ void spaceship_screen_fill(rc::Cpu& c, Form self) {
 		if (city.owner() != me) continue;
 		if (city.order().type() == City::improvement) {
 			if (const int32_t part = part_of(city.order().id()); part != -1) {
-				const float shields = static_cast<float>(static_cast<int32_t>(method_at(c, depth, civ3_city_shields_toward_order, at)));
-				const int32_t cost = static_cast<int32_t>(method_at(c, depth, civ3_city_order_cost, at));
-				rc::wr32(c.mem, f + Ship::city + 4 * u32(part), u32(id));
-				rc::wr32(c.mem, f + Ship::slot + 4 * u32(part), 0);
-				Field<float>(c.mem, f + Ship::progress + 4 * u32(part))
+				const float shields = static_cast<float>(civ3::direct_at<civ3::cities::shields_toward_order>(c,
+					depth, civ3::City(c, at)));
+				const int32_t cost = civ3::direct_at<civ3::cities::order_cost>(c, depth,
+					civ3::City(c, at));
+				ship.city()[u32(part)] = id;
+				ship.slot()[u32(part)] = 0;
+				ship.progress()[u32(part)]
 				    .set(static_cast<float>(static_cast<double>(shields) / static_cast<double>(cost)));
 			}
 		}
@@ -798,78 +891,81 @@ void spaceship_screen_fill(rc::Cpu& c, Form self) {
 			const CityOrder queued = city.queue()[u32(k)];
 			if (queued.type() != City::improvement) continue;
 			if (const int32_t part = part_of(queued.id()); part != -1) {
-				rc::wr32(c.mem, f + Ship::city + 4 * u32(part), u32(id));
-				rc::wr32(c.mem, f + Ship::slot + 4 * u32(part), u32(k + 1));
+				ship.city()[u32(part)] = id;
+				ship.slot()[u32(part)] = k + 1;
 			}
 		}
 	}
 }
 
 void spaceship_screen_right_click(rc::Cpu& c, Form self, int32_t x, int32_t y) {
-	const uint32_t f = self.addr;
-	const int32_t spot = static_cast<int32_t>(call_method(c, civ3_surface_get_pixel, f + Ship::hot_spots, {u32(x), u32(y)}));
+	const Spaceship ship(c, self.addr);
+	const int32_t spot = static_cast<int32_t>(civ3::direct<civ3::engine::surface_get_pixel>(c,
+		ship.hot_spots(), u32(x), u32(y)));
 	if (spot == info_spot) {
-		call_method(c, civ3_civilopedia_open, globals::civilopedia, {globals::str_gcon_spaceship, 1});
+		civ3::direct<civ3::ui::civilopedia_open>(c, civ3::the_civilopedia(c),
+			::source_literals::str_gcon_spaceship.ptr().addr, 1);
 		return;
 	}
-	if (spot >= Field<int32_t>(c.mem, globals::scenario_building_count).get()) return;
-	const uint32_t entry = call_method(c, civ3_civilopedia_link, globals::civilopedia,
-	                                   {rc::rd32(c.mem, f + Ship::building + 4 * u32(spot)), part_page});
-	call_method(c, civ3_civilopedia_show_entry, globals::civilopedia, {entry, 1});
+	if (spot >= civ3::the_scenario(c).building_count().get()) return;
+	const uint32_t entry = static_cast<uint32_t>(civ3::direct<civ3::ui::civilopedia_link>(c, civ3::the_civilopedia(c),
+		ship.building()[u32(spot)].get(), static_cast<int32_t>(part_page)));
+	civ3::direct<civ3::ui::civilopedia_show_entry>(c, civ3::the_civilopedia(c),
+		static_cast<int32_t>(entry), 1);
 }
 
 void spaceship_screen_button(rc::Cpu& c, Form self, int32_t id) {
-	const uint32_t f = self.addr;
+	const Spaceship ship(c, self.addr);
 	switch (id) {
 	case info_spot:
 		direct<spaceship_screen_parts_popup>(c, self);
 		return;
 	case close_spot:
-		rc::wr8(c.mem, f + Ship::closing, 1);
+		ship.closing() = 1;
 		return;
 	case launch_spot:
-		if ((rc::rd32(c.mem, f + Ship::built) & all_parts) == all_parts) {
-			play_if_sounds(c, globals::str_spacelaunch);
-			call(c, civ3_play_sound_effect, {0x23});
-			rc::wr8(c.mem, f + Ship::closing, 1);
+		if ((ship.built().get() & all_parts) == all_parts) {
+			play_if_sounds(c, ::source_literals::str_spacelaunch.ptr().addr);
+			civ3::direct<civ3::game::play_sound_effect>(c, 0x23);
+			ship.closing() = 1;
 		} else {
-			play_if_sounds(c, globals::str_spacebuzzer);
-			call(c, civ3_play_sound_effect, {0x25});
+			play_if_sounds(c, ::source_literals::str_spacebuzzer.ptr().addr);
+			civ3::direct<civ3::game::play_sound_effect>(c, 0x25);
 		}
 		return;
 	default:
-		call(c, civ3_play_sound_effect, {0x24});
+		civ3::direct<civ3::game::play_sound_effect>(c, 0x24);
 	}
 }
 
 void spaceship_screen_parts_popup(rc::Cpu& c, Form) {
-	const uint32_t popup = call(c, civ3_get_popup_form);
-	call_method(c, civ3_popup_clear_choices, popup, {0, 0});
-	call_method(c, civ3_popup_set_title, popup, {label(c, 0x72c)});
-	rc::wr8(c.mem, globals::temp_str, 0);
+	const uint32_t popup = civ3::direct<civ3::ui::get_popup_form>(c).addr;
+	civ3::direct<civ3::ui::popup_clear_choices>(c, civ3::Popup(c, popup), 0, 0);
+	direct<popup_set_title>(c, Popup(c, popup), gaddr<const char>(label(c, 0x72c)));
+	civ3::temp_str(c).bytes()[0] = 0;
 	{
 		const uint32_t d = label(c, 0x718), e = label(c, 0x728), g = label(c, 0x724), h = label(c, 0x71c);
-		civ3::crt::format(c, globals::temp_str, globals::str_spaceship_parts_head,
+		civ3::crt::format(c, civ3::temp_str(c).addr, ::source_literals::str_spaceship_parts_head.ptr().addr,
 			civ3::crt::string_arg(c, h),
 			civ3::crt::string_arg(c, g),
 			civ3::crt::string_arg(c, e),
 			civ3::crt::string_arg(c, d));
 	}
-	call_method(c, civ3_popup_add_text, popup, {globals::temp_str, 0});
-	const auto part_count = [&] { return Field<int32_t>(c.mem, globals::scenario_spaceship_part_count).get(); };
+	civ3::direct<civ3::ui::popup_add_text>(c, civ3::Popup(c, popup), civ3::temp_str(c).addr, false);
+	const auto part_count = [&] { return civ3::the_scenario(c).rules().spaceship_part_count().get(); };
 	int32_t needed = 0;
-	const uint32_t needs = rc::rd32(c.mem, globals::scenario_spaceship_parts);
-	for (int32_t k = 0; k < part_count(); ++k) needed = static_cast<int32_t>(u32(needed) + rc::rd32(c.mem, needs + 4 * u32(k)));
+	const Ptr<Field<int32_t>> needs = the_scenario(c).rules().spaceship_parts();
+	for (int32_t k = 0; k < part_count(); ++k) needed = static_cast<int32_t>(u32(needed) + u32(needs[u32(k)]));
 	// Every other player in the game but the first, the barbarians: what it has
 	// of the parts where the screen's player has a spy with it, else its name.
 	for (int32_t p = 1; p < 32; ++p) {
 		const Player who = player(c, u32(p));
-		const int32_t me = i32(c, globals::screen_player);
+		const int32_t me = civ3::the_main_screen(c).screen_player().get();
 		if (!(the_game(c).player_bits() & (1u << (who.id() & 31))) || me == p) continue;
 		if (player(c, u32(me)).spy()[u32(p)]) {
 			int32_t has = 0;
-			const uint32_t parts = rc::rd32(c.mem, who.addr + 0x15fc);
-			for (int32_t k = 0; k < part_count(); ++k) has += static_cast<int16_t>(rc::rd16(c.mem, parts + 2 * u32(k)));
+			const Ptr<Field<int16_t>> parts = who.spaceship_parts();
+			for (int32_t k = 0; k < part_count(); ++k) has += parts[u32(k)].get();
 			int32_t building_parts = 0;
 			const IdList list = the_city_list(c);
 			for (int32_t id = 0; id <= list.last(); ++id) {
@@ -877,24 +973,24 @@ void spaceship_screen_parts_popup(rc::Cpu& c, Form) {
 				if (!at) continue;
 				const City city(c, at);
 				if (city.owner() != u32(p) || city.order().type() != 1) continue;
-				if (i32(c, building_of(c, city.order().id()) + building_part) != -1) ++building_parts;
+				if (building_of(c, city.order().id()).spaceship_part().get() != -1) ++building_parts;
 			}
-			const uint32_t name = call_method(c, civ3_player_civ_formal_name, who.addr);
-			civ3::crt::format(c, globals::temp_str, globals::str_spaceship_parts_line,
+			const uint32_t name = civ3::direct<civ3::players::civ_formal_name>(c, civ3::Player(c, who.addr)).addr;
+			civ3::crt::format(c, civ3::temp_str(c).addr, ::source_literals::str_spaceship_parts_line.ptr().addr,
 				civ3::crt::string_arg(c, name),
 				static_cast<int32_t>(u32(has)),
 				static_cast<int32_t>(u32(building_parts)),
 				static_cast<int32_t>(u32(needed)));
 		} else {
-			rc::wr8(c.mem, globals::temp_str, 0);
-			const uint32_t noun = call_method(c, civ3_player_civ_noun, who.addr);
-			civ3::crt::format(c, globals::temp_str, globals::str_spaceship_parts_unknown,
+			civ3::temp_str(c).bytes()[0] = 0;
+			const uint32_t noun = civ3::direct<civ3::players::civ_noun>(c, civ3::Player(c, who.addr)).addr;
+			civ3::crt::format(c, civ3::temp_str(c).addr, ::source_literals::str_spaceship_parts_unknown.ptr().addr,
 				civ3::crt::string_arg(c, label(c, 0x714)),
 				civ3::crt::string_arg(c, noun));
 		}
-		call_method(c, civ3_popup_add_text, popup, {globals::temp_str, 0});
+		civ3::direct<civ3::ui::popup_add_text>(c, civ3::Popup(c, popup), civ3::temp_str(c).addr, false);
 	}
-	call_method(c, civ3_popup_show, popup, {0, 0});
+	civ3::direct<civ3::ui::popup_show>(c, civ3::Popup(c, popup), 0, 0);
 }
 
 // Its form, its hot spots' surface, its background's and its progress
@@ -904,34 +1000,37 @@ void spaceship_screen_parts_popup(rc::Cpu& c, Form) {
 namespace {
 constexpr uint32_t part_pictures = 17, launch_pictures = 6, info_pictures = 3;
 void construct_sprites(rc::Cpu& c, uint32_t at, uint32_t n) {
-	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(at), Sprite::size, n, entries::sprite_construct,
-	                                            entries::sprite_destruct);
+	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(at), Sprite::size, n, ::civ3::code_of<&civ3::engine::sprite_construct>().addr,
+	                                            ::civ3::code_of<&civ3::engine::sprite_destruct>().addr);
 }
 void destruct_sprites(rc::Cpu& c, uint32_t at, uint32_t n) {
-	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(at), Sprite::size, n, entries::sprite_destruct);
+	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(at), Sprite::size, n, ::civ3::code_of<&civ3::engine::sprite_destruct>().addr);
 }
 } // namespace
 Form spaceship_screen_construct(rc::Cpu& c, Form self) {
+	const Spaceship ship(c, self.addr);
 	const uint32_t a = self.addr;
-	call_method(c, civ3_form_construct, a);
-	call_method(c, civ3_surface_construct, a + Ship::hot_spots);
-	construct_sprite(c, a + Ship::background);
-	construct_sprites(c, a + Ship::parts, part_pictures);
-	construct_sprite(c, a + Ship::bar);
-	construct_sprites(c, a + Ship::launch_sprites, launch_pictures);
-	construct_sprites(c, a + Ship::info_sprites, info_pictures);
-	set_form_vtables(c, a, globals::spaceship_screen_vtable, globals::spaceship_screen_part_vtable);
+	civ3::direct<civ3::engine::form_construct>(c, civ3::Form(c, a));
+	civ3::direct<civ3::engine::surface_construct>(c, ship.hot_spots());
+	construct_sprite(c, ship.background().addr);
+	construct_sprites(c, ship.parts().addr, part_pictures);
+	construct_sprite(c, ship.bar().addr);
+	construct_sprites(c, ship.launch_sprites().addr, launch_pictures);
+	construct_sprites(c, ship.info_sprites().addr, info_pictures);
+	self.window().vfptr() = CIV3_VTABLE(spaceship_screen_vtable);
+	self.surface().vfptr() = CIV3_VTABLE(spaceship_screen_part_vtable);
 	return self;
 }
 void spaceship_screen_destruct(rc::Cpu& c, Form self) {
+	const Spaceship ship(c, self.addr);
 	const uint32_t a = self.addr;
-	destruct_sprites(c, a + Ship::info_sprites, info_pictures);
-	destruct_sprites(c, a + Ship::launch_sprites, launch_pictures);
-	destruct_sprite(c, a + Ship::bar);
-	destruct_sprites(c, a + Ship::parts, part_pictures);
-	destruct_sprite(c, a + Ship::background);
-	call_method(c, civ3_surface_destruct, a + Ship::hot_spots);
-	call_method(c, civ3_form_destruct, a);
+	destruct_sprites(c, ship.info_sprites().addr, info_pictures);
+	destruct_sprites(c, ship.launch_sprites().addr, launch_pictures);
+	destruct_sprite(c, ship.bar().addr);
+	destruct_sprites(c, ship.parts().addr, part_pictures);
+	destruct_sprite(c, ship.background().addr);
+	civ3::direct<civ3::engine::surface_destruct>(c, ship.hot_spots());
+	civ3::direct<civ3::engine::form_destruct>(c, civ3::Form(c, a));
 }
 
 uint32_t spaceship_screen_delete(rc::Cpu& c, Form self, uint32_t flags) {
@@ -941,19 +1040,23 @@ uint32_t spaceship_screen_delete(rc::Cpu& c, Form self, uint32_t flags) {
 }
 
 uint32_t spaceship_screen_part_delete(rc::Cpu& c, uint32_t surface, uint32_t flags) {
-	return spaceship_screen_delete(c, Form(c, surface - Form::surface_at), flags);
+	return spaceship_screen_delete(c, Form::from_surface(Surface(c, surface)), flags);
 }
 
-void mp_send_spaceship_choice(rc::Cpu& c, uint32_t self, int32_t city, int32_t from, int32_t slot, int32_t building, int32_t choice) {
+void mp_send_spaceship_choice(rc::Cpu& c, MpObject self, int32_t city, int32_t from, int32_t slot, int32_t building, int32_t choice) {
 	// The message, in the original's frame: its head, made for its kind and
 	// size, and these fields. Its kind is none of the few that go out in any
 	// state of the connection.
 	constexpr uint32_t depth = 0x48;
-	const uint32_t message = c.esp - depth;
-	direct_at<net::message_make>(c, depth, net::MessageHead(c, message), net::MessageKind::spaceship_choice, depth, 0u, int32_t{net::to_all});
-	const std::array<int32_t, 6> fields = {city, from, slot, building, choice, i32(c, globals::screen_player)};
-	for (uint32_t k = 0; k < fields.size(); ++k) rc::wr32(c.mem, message + 0x30 + 4 * k, u32(fields[k]));
-	if (i32(c, self + 0x2060) > 2) direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(0), civ3::net::MessageHead(c, message), static_cast<uint32_t>(8));
+	const net::SpaceshipChoiceMessage message = Frame(c).local<net::SpaceshipChoiceMessage>(depth);
+	direct_at<net::message_make>(c, depth, message.head(), net::SpaceshipChoiceMessage::kind, depth, 0u, int32_t{net::to_all});
+	message.city() = city;
+	message.other() = from;
+	message.entry() = slot;
+	message.part() = building;
+	message.choice() = choice;
+	message.player() = the_main_screen(c).screen_player().get();
+	if (self.started()) direct_at<net::message_send>(c, depth, 0, message.head(), 8u);
 }
 
 } // namespace civ3::ui

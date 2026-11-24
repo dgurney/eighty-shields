@@ -57,6 +57,8 @@ struct MpJoining : View<MpJoining, MpJoiningLayout> {
 	static constexpr int32_t timeout = 20;
 };
 
+CIV3_GLOBAL(the_mp_joining, mp_connecting, MpJoining);
+
 namespace ui {
 
 // The constructor (0x0047ab10): its form's, its button's and its sprites',

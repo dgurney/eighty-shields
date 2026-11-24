@@ -1,6 +1,7 @@
 // Text substitution records that the popups and the drawing code share.
 #pragma once
 
+#include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
 
 namespace civ3 {
@@ -17,30 +18,8 @@ struct SnippetLink : View<SnippetLink, SnippetLinkLayout> {
 	CIV3_FIELDS(text, target)
 };
 
-struct SnippetPopupRowLayout {
-	uint8_t pad0[0x578];
-	uint32_t text;
-};
-static_assert(offsetof(SnippetPopupRowLayout, text) == 0x578);
-static_assert(sizeof(SnippetPopupRowLayout) == 0x57c);
-
-// A shifted view: row n is this view at popup + n * 0x1c.
-struct SnippetPopupRow : View<SnippetPopupRow, SnippetPopupRowLayout> {
-	using View::View;
-	CIV3_FIELDS(text)
-};
-
-struct SnippetPickerLayout {
-	uint8_t pad0[0x1c];
-	int32_t selected;
-};
-static_assert(offsetof(SnippetPickerLayout, selected) == 0x1c);
-static_assert(sizeof(SnippetPickerLayout) == 0x20);
-
-struct SnippetPicker : View<SnippetPicker, SnippetPickerLayout> {
-	using View::View;
-	CIV3_FIELDS(selected)
-};
+struct Picker;
+using SnippetPicker = Picker;
 
 } // namespace civ3
 
@@ -70,4 +49,60 @@ struct TextListItem : View<TextListItem, TextListItemLayout> {
 	using View::View;
 	CIV3_FIELDS(next, key, text, kind)
 };
+} // namespace civ3
+
+namespace civ3 {
+
+struct ContextMenu;
+
+struct SnippetChoiceLayout {
+	gaddr<ContextMenu> menu;
+	int32_t id;
+};
+static_assert(sizeof(SnippetChoiceLayout) == 8);
+
+struct SnippetChoice : View<SnippetChoice, SnippetChoiceLayout> {
+	using View::View;
+	CIV3_FIELDS(menu, id)
+};
+
+struct SnippetListLayout {
+	gaddr<SnippetPicker> picker;
+	int32_t target;
+};
+static_assert(sizeof(SnippetListLayout) == 8);
+
+struct SnippetList : View<SnippetList, SnippetListLayout> {
+	using View::View;
+	CIV3_FIELDS(picker, target)
+};
+
+namespace snippet_state {
+
+inline constexpr uint32_t text_count = 10;
+inline constexpr uint32_t text_size = 0x1000;
+inline constexpr uint32_t number_count = 20;
+
+CIV3_GLOBAL(strings, entered_text, char[text_count][text_size]);
+CIV3_GLOBAL(numbers, text_param_numbers, int32_t[number_count]);
+CIV3_GLOBAL(genders, text_param_colors, uint32_t[text_count]);
+CIV3_GLOBAL(plurals, text_param_plurals, uint32_t[text_count]);
+CIV3_GLOBAL(links, text_param_links, embed<SnippetLink>[text_count]);
+CIV3_GLOBAL(choices, text_param_choices, embed<SnippetChoice>[text_count]);
+CIV3_GLOBAL(lists, text_param_lists, embed<SnippetList>[text_count]);
+CIV3_GLOBAL(default_gender, text_param_default_gender, int32_t);
+CIV3_GLOBAL(default_plural, text_param_default_plural, int32_t);
+CIV3_GLOBAL(saved_strings, text_param_saved_strings, char[text_count][text_size]);
+CIV3_GLOBAL(saved_genders, text_param_saved_genders, uint32_t[text_count]);
+// Save and restore copy all 20 numbers starting here (0x0061bb80 and 0x0061bc10).
+// The last ten overlap the start of saved_links, which each routine copies later.
+CIV3_GLOBAL(saved_numbers, text_param_saved_numbers, int32_t[number_count]);
+CIV3_GLOBAL(saved_plurals, text_param_saved_plurals, uint32_t[text_count]);
+CIV3_GLOBAL(saved_choices, text_param_saved_choices, embed<SnippetChoice>[text_count]);
+CIV3_GLOBAL(saved_links, text_param_saved_links, embed<SnippetLink>[text_count]);
+CIV3_GLOBAL(saved_gender, text_param_saved_gender, int32_t);
+CIV3_GLOBAL(saved_plural, text_param_saved_plural, int32_t);
+CIV3_GLOBAL(language, language, uint32_t);
+
+} // namespace snippet_state
 } // namespace civ3

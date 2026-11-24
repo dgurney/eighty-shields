@@ -147,6 +147,8 @@ template <class T> struct Field {
 	Field(const Field&) = default;
 	T get() const { return load<T>(mem, addr); }
 	operator T() const { return get(); }
+	// The stored word for callers that move it as an integer bit pattern.
+	Field<uint32_t> bits() const requires std::is_same_v<T, float> { return {mem, addr}; }
 	void set(T v) const { store<T>(mem, addr, v); }
 	Field& operator=(T v) {
 		set(v);
@@ -406,6 +408,14 @@ template <class Derived, class L> struct View {
 	View(const rc::Cpu& c, uint32_t a) : mem(c.mem), addr(a) {}
 	explicit operator bool() const { return addr != 0; }
 	friend bool operator==(const View& a, const View& b) { return a.addr == b.addr && a.mem == b.mem; }
+	// MSVC places a construction displacement immediately before a virtual
+	// base. Its adjusting thunks subtract it before calling the method.
+	Field<int32_t> vtordisp() const { return {mem, addr - uint32_t{sizeof(uint32_t)}}; }
+	Derived adjusted_this() const { return {mem, addr - static_cast<uint32_t>(vtordisp().get())}; }
+
+	// Another view in the same memory, at an address read from this view.
+	template <class V> V at_address(uint32_t a) const { return V(mem, a); }
+
 	// So that a Ptr's -> reaches the fields.
 	const Derived* operator->() const { return static_cast<const Derived*>(this); }
 
@@ -415,6 +425,12 @@ template <class Derived, class L> struct View {
 		return ::civ3::call_virtual(c, addr, slot, args);
 	}
 };
+
+// MSVC places a construction displacement immediately before a virtual base
+// whose thunks adjust the receiver during construction and destruction.
+template <class Base> void set_vtordisp(Base base, uint32_t displacement) {
+	rc::wr32(base.mem, base.addr - sizeof(uint32_t), displacement);
+}
 
 } // namespace civ3
 

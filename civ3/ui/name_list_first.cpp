@@ -2,10 +2,7 @@
 // new last node's id and item swapped down to the first node, a pair at a
 // time, by the list's inlined seek by index, as the original does.
 
-#include "civ3/guest/override.h"
-#include "civ3/ui/name_list.h"
-
-CIV3_HAND_WRITTEN(name_list_add);
+#include "civ3/ui/native/name_list.h"
 
 namespace {
 
@@ -19,25 +16,25 @@ bool seek(NameList list, int32_t k) {
 	if (k > count - 1) return false;
 	list.cursor() = list.first();
 	if (k >= 0) {
-		for (int32_t n = k; n > 0; --n) list.cursor() = NameNode(list.mem, list.cursor()).next();
+		for (int32_t n = k; n > 0; --n) list.cursor() = list.at_cursor().next();
 		list.index() = k;
 		return true;
 	}
 	const int32_t back = -k;
 	if (back > count) return false;
-	for (int32_t n = back; n > 0; --n) list.cursor() = NameNode(list.mem, list.cursor()).prev();
+	for (int32_t n = back; n > 0; --n) list.cursor() = list.at_cursor().prev();
 	list.index() = count + k;
 	return true;
 }
 
 } // namespace
 
-CIV3_THISCALL(name_list_add_first, 4) {
-	const NameList list(c, c.ecx);
-	list.name().set(A(0));
-	list.unknown_20() = A(2);
-	list.tag() = A(3);
-	const uint32_t result = civ3::call_method(c, civ3_name_list_add, list.addr, {A(1)});
+uint32_t civ3::ui::name_list_add_first(rc::Cpu& c, NameList list, gaddr<const char> name, int32_t id,
+                                      uint32_t metadata, uint32_t tag) {
+	list.name().set(name.addr);
+	list.unknown_20() = metadata;
+	list.tag() = tag;
+	const uint32_t result = direct<name_list_add>(c, list, id);
 	if (result) return result;
 	int32_t slot = list.count();
 	for (int32_t i = list.count() - 1; i > 0; --i, --slot) {
@@ -57,3 +54,5 @@ CIV3_THISCALL(name_list_add_first, 4) {
 	}
 	return 0;
 }
+
+CIV3_ADAPTER(name_list_add_first, civ3::ui::name_list_add_first);

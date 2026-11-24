@@ -8,21 +8,28 @@
 // block comes from operator new and goes back to operator delete.
 #include "civ3/crt/runtime.h"
 #include "civ3/game/cxx_string.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
-#include "platform/process.h"
+#include "civ3/guest/diagnostics.h"
 
 #include <algorithm>
-#include <cstring>
 
 namespace {
 
+using civ3::Bytes;
 using civ3::CxxString;
+using civ3::Local;
+
+CIV3_GLOBAL(int_throw_info, throw_info_int, uint32_t);
 
 constexpr uint32_t max_size = 0xfffffffd;
 // The count of a block that is shared no more.
 constexpr uint8_t frozen = 0xff;
 
-uint8_t& sharers(rc::Cpu& c, uint32_t text) { return *reinterpret_cast<uint8_t*>(civ3::ptr(c, text - 1)); }
+Local<uint8_t> sharers(rc::Cpu& c, uint32_t text) {
+	return Bytes(c, text - 1).at<uint8_t>(0);
+}
 
 bool shared(rc::Cpu& c, const CxxString s) {
 	const uint32_t text = s.text().get();
@@ -34,7 +41,7 @@ bool shared(rc::Cpu& c, const CxxString s) {
 void release(rc::Cpu& c, const CxxString s) {
 	const uint32_t text = s.text().get();
 	if (!text) return;
-	uint8_t& n = sharers(c, text);
+	Local<uint8_t> n = sharers(c, text);
 	if (n == 0 || n == frozen) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(text - 1));
 	else --n;
 }
@@ -53,13 +60,13 @@ void copy(rc::Cpu& c, const CxxString s, uint32_t n) {
 	const int32_t bytes = static_cast<int32_t>(room + 2);
 	const uint32_t block = civ3::direct<civ3::crt::operator_new>(c, static_cast<uint32_t>(std::max(bytes, 0))).addr;
 	const uint32_t kept = std::min(s.size().get(), room);
-	if (kept) civ3::guest_copy(c, block + 1, s.text().get(), kept);
+	if (kept) Bytes(c, block + 1).copy(Bytes(s.text()), kept);
 	release(c, s);
-	rc::wr8(c.mem, block, 0);
+	Bytes(c, block).at<uint8_t>(0) = 0;
 	s.text().set(block + 1);
 	s.capacity() = room;
 	s.size() = kept;
-	rc::wr8(c.mem, block + 1 + kept, 0);
+	Bytes(s.text()).at<uint8_t>(kept) = 0;
 }
 
 // _Grow(n, trim): room for n characters, whether there is some. An empty
@@ -83,7 +90,7 @@ bool grow(rc::Cpu& c, const CxxString s, uint32_t n, bool trim) {
 			clear(s);
 		} else if (s.text()) {
 			s.size() = 0;
-			rc::wr8(c.mem, s.text().get(), 0);
+			Bytes(s.text()).at<uint8_t>(0) = 0;
 		}
 		return false;
 	}
@@ -98,9 +105,9 @@ bool grow(rc::Cpu& c, const CxxString s, uint32_t n, bool trim) {
 	return true;
 }
 
-void set_size(rc::Cpu& c, const CxxString s, uint32_t n) {
+void set_size(const CxxString s, uint32_t n) {
 	s.size() = n;
-	rc::wr8(c.mem, s.text().get() + n, 0);
+	Bytes(s.text()).at<uint8_t>(n) = 0;
 }
 
 // _Split: a shared text copied into a block of the string's own, up to
@@ -110,11 +117,11 @@ void split(rc::Cpu& c, const CxxString s) {
 	const uint32_t old = s.text().get();
 	--sharers(c, old);
 	clear(s);
-	const uint32_t n = static_cast<uint32_t>(std::strlen(civ3::ptr(c, old)));
+	const uint32_t n = static_cast<uint32_t>(Bytes(c, old).str().size());
 	if (!n) return;
 	copy(c, s, n);
-	civ3::guest_copy(c, s.text().get(), old, n);
-	set_size(c, s, n);
+	Bytes(s.text()).copy(Bytes(c, old), n);
+	set_size(s, n);
 }
 
 // _Xlen: a throw of the int -1 from a local below the entry esp, the
@@ -122,20 +129,22 @@ void split(rc::Cpu& c, const CxxString s) {
 // platform::process::uncaught_throw), where _Xlen calls _CxxThrowException
 // (0x00499803).
 [[noreturn]] void throw_length(rc::Cpu& c) {
-	constexpr uint32_t depth = 4, thrown = 0x00499803;
-	const uint32_t at = c.esp - depth;
-	rc::wr32(c.mem, at, 0xffffffff);
-	civ3::platform_at<platform::process::uncaught_throw>(c, depth, thrown, at, civ3::globals::throw_info_int, "-1");
-	rc::trap(c, thrown, "the platform's uncaught throw returned");
+	constexpr uint32_t depth = 4;
+	constexpr civ3::DiagnosticSite thrown = civ3::DiagnosticSite::string_length_throw;
+	Local<int32_t> value = civ3::Frame(c).local<int32_t>(depth);
+	value = -1;
+	civ3::uncaught_throw_at(c, depth, thrown, value.addr, int_throw_info(c).addr, "-1");
+	civ3::trap_at(c, thrown, "the platform's uncaught throw returned");
 }
 
 // erase(at, n) of a string of its own, n within it: the rest moved down
 // and the length cut, where it has room for it.
 void erase(rc::Cpu& c, const CxxString s, uint32_t at, uint32_t n) {
 	if (!n) return;
-	const uint32_t text = s.text().get(), size = s.size().get();
-	civ3::guest_copy(c, text + at, text + at + n, size - at - n);
-	if (grow(c, s, size - n, false)) set_size(c, s, size - n);
+	const Bytes text(s.text());
+	const uint32_t size = s.size();
+	(text + at).copy(text + at + n, size - at - n);
+	if (grow(c, s, size - n, false)) set_size(s, size - n);
 }
 
 } // namespace
@@ -164,18 +173,17 @@ uint32_t civ3::cxx_string::assign(rc::Cpu& c, CxxString s, CxxString from, uint3
 		return s.addr;
 	}
 	if (grow(c, s, n, true)) {
-		civ3::guest_copy(c, s.text().get(), from.text().get() + at, n);
-		set_size(c, s, n);
+		Bytes(s.text()).copy(Bytes(from.text()) + at, n);
+		set_size(s, n);
 	}
 	return s.addr;
 }
 
 // _Tidy(built): the string emptied, letting go of its block where `built`
 // (else its fields are taken for unset).
-uint32_t civ3::cxx_string::tidy(rc::Cpu& c, CxxString s, uint32_t built) {
+void civ3::cxx_string::tidy(rc::Cpu& c, CxxString s, uint32_t built) {
 	if (built & 0xff) release(c, s);
 	clear(s);
-	return civ3::previous_result(c);
 }
 
 uint32_t civ3::cxx_string::grow(rc::Cpu& c, CxxString s, uint32_t size, uint32_t trim) {

@@ -1,32 +1,35 @@
 // The victory status screen's drawing and its first page, the victory
 // conditions (civ3/include/civ3/ui/victory_status.h).
 
+#include "civ3/source_literals.h"
+#include "civ3/ui/source_literals.h"
+#include "civ3/guest/override.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_city_of_civ, "%s(%s)");
+
+} // namespace source_literals
+} // namespace
+
 #include "civ3/ui/victory_status.h"
 
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
+#include "civ3/engine/native/drawing.h"
+#include "civ3/engine/native/sprites.h"
+#include "civ3/engine/native/text_alignment.h"
+#include "civ3/engine/native/text_markup.h"
+#include "civ3/engine/native/window_helpers.h"
+#include "civ3/guest/bytes.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/override.h"
 #include "civ3/ui/victory_status_text.h"
-
-CIV3_HAND_WRITTEN(sprite_draw);
-CIV3_HAND_WRITTEN(surface_draw_text);
-CIV3_HAND_WRITTEN(surface_draw_text_at);
-CIV3_HAND_WRITTEN(surface_draw_text_centered_at_with_font);
-CIV3_HAND_WRITTEN(surface_draw_text_centered_in);
-CIV3_HAND_WRITTEN(surface_draw_text_right);
-CIV3_HAND_WRITTEN(surface_draw_text_right_with_font);
-CIV3_HAND_WRITTEN(surface_line_height);
-CIV3_HAND_WRITTEN(surface_set_font);
-CIV3_HAND_WRITTEN(surface_set_style0);
-CIV3_HAND_WRITTEN(surface_text_width);
-CIV3_HAND_WRITTEN(window_fill_rect);
-CIV3_HAND_WRITTEN(window_shown);
 
 namespace civ3::ui {
 
@@ -34,7 +37,6 @@ namespace {
 
 using namespace victory_text;
 
-constexpr uint32_t player_size = uint32_t{sizeof(PlayerLayout)};
 // The colour of the text, black, with no shadow (surface_set_style0's).
 constexpr uint32_t black = 0x80000000u;
 
@@ -50,14 +52,24 @@ int32_t centred(int32_t screen, int32_t art) { return screen / 2 - art / 2; }
 // dialogs and the governor set. Whether its bit is among the players in
 // the game decides whether an alliance can be the leading rival; the
 // rewrite reads them as the original does.
-int32_t id_at(const rc::Cpu& c, int32_t k) { return Field<int32_t>(c.mem, globals::players_id + u32(k) * player_size); }
+struct VictoryPlayerSlotLayout {
+	int32_t id;
+	uint8_t to_next_id[sizeof(PlayerLayout) - sizeof(int32_t)];
+};
+static_assert(sizeof(VictoryPlayerSlotLayout) == sizeof(PlayerLayout));
+
+struct VictoryPlayerSlot : View<VictoryPlayerSlot, VictoryPlayerSlotLayout> {
+	using View::View;
+	CIV3_FIELDS(id)
+};
+CIV3_GLOBAL(victory_player_slots, players_id, embed<VictoryPlayerSlot>[entry_count]);
 
 // Whether the leaders' loops count entry k: in the game by its id, not the
 // screen player's own nor its entry, and the screen player has met it (an
 // alliance's always).
 bool rival(rc::Cpu& c, int32_t k, int32_t mine) {
 	const int32_t sp = screen_player(c);
-	if (!in_game(c, id_at(c, k)) || k == mine || k == sp) return false;
+	if (!in_game(c, victory_player_slots(c)[u32(k)].id()) || k == mine || k == sp) return false;
 	return k >= int32_t{alliance_base} || (player_at(c, sp).contact()[u32(k)] & 1);
 }
 
@@ -68,24 +80,24 @@ using Values = Array<Field<int32_t>, entry_count>;
 struct Writer {
 	rc::Cpu& c;
 	uint32_t depth;
-	uint32_t surface;
+	Surface surface;
 	uint32_t buffer;
 
 	uint32_t text(uint32_t offset) const { return label_text(c, depth, offset); }
 	void at(uint32_t font, uint32_t t, int32_t x, int32_t y) const {
-		method_at(c, depth, civ3_surface_draw_text_at, surface, {font, t, u32(x), u32(y), length(c, t)});
+		direct_at<engine::surface_draw_text_at>(c, depth, surface, DrawingFont(c, font), t, u32(x), u32(y), length(c, t));
 	}
 	void centred_in(uint32_t font, uint32_t t, int32_t x, int32_t y, int32_t width) const {
-		method_at(c, depth, civ3_surface_draw_text_centered_in, surface, {font, t, u32(x), u32(y), u32(width), length(c, t)});
+		direct_at<engine::surface_draw_text_centered_in>(c, depth, surface, DrawingFont(c, font), t, u32(x), u32(y), u32(width), length(c, t));
 	}
 	void right_with(uint32_t font, uint32_t t, int32_t x, int32_t y) const {
-		method_at(c, depth, civ3_surface_draw_text_right_with_font, surface, {font, t, u32(x), u32(y), length(c, t)});
+		direct_at<engine::surface_draw_text_right_with_font>(c, depth, surface, DrawingFont(c, font), t, u32(x), u32(y), length(c, t));
 	}
 	void right(uint32_t t, int32_t x, int32_t y) const {
-		method_at(c, depth, civ3_surface_draw_text_right, surface, {t, u32(x), u32(y), length(c, t)});
+		direct_at<engine::surface_draw_text_right>(c, depth, surface, t, u32(x), u32(y), length(c, t));
 	}
 	void plain(uint32_t t, int32_t x, int32_t y) const {
-		method_at(c, depth, civ3_surface_draw_text, surface, {t, u32(x), u32(y), length(c, t)});
+		direct_at<engine::surface_draw_text>(c, depth, surface, t, u32(x), u32(y), length(c, t));
 	}
 	// A label, where the text buffer has its text.
 	void label_at(uint32_t font, uint32_t offset, int32_t x, int32_t y) const {
@@ -99,7 +111,7 @@ struct Writer {
 	}
 	// A number, sprintf's "%d" into the buffer, at the right.
 	void number(int32_t v, int32_t x, int32_t y) const {
-		crt::format(c, buffer, globals::str_number, v);
+		crt::format(c, buffer, ::civ3::source_literals::str_number.ptr().addr, v);
 		right(buffer, x, y);
 	}
 	// An entry's name: its alliance's (from 32) or its player's.
@@ -117,9 +129,9 @@ struct Writer {
 
 // The percentage of `part` in `whole` (a float of the count): the quotient
 // times 100.0f, truncated.
-int32_t percent(rc::Cpu& c, int32_t part, float whole) {
+int32_t percent(int32_t part, float whole) {
 	const double v = (static_cast<double>(part) / static_cast<double>(whole)) *
-	                 static_cast<double>(civ3::load<float>(c.mem, globals::float_100));
+	                 static_cast<double>(::civ3::source_literals::float_100.get());
 	return civ3::ftol(v);
 }
 
@@ -128,8 +140,8 @@ int32_t percent(rc::Cpu& c, int32_t part, float whole) {
 void victory_status_leaders(rc::Cpu& c, VictoryStatus, gaddr<int32_t> values, gaddr<int32_t> mine, gaddr<int32_t> best,
                             bool alliances) {
 	const int32_t sp = screen_player(c);
-	const Values v(c.mem, values.addr);
-	Field<int32_t> own(c.mem, mine.addr), lead(c.mem, best.addr);
+	const Values v = deref(c, values.as<int32_t[entry_count]>());
+	Local<int32_t> own = deref(c, mine), lead = deref(c, best);
 	own = -1;
 	lead = -1;
 	if (alliances && alliances_win(c, 0)) {
@@ -157,10 +169,10 @@ void victory_status_leaders(rc::Cpu& c, VictoryStatus, gaddr<int32_t> values, ga
 
 void victory_status_draw_domination(rc::Cpu& c, VictoryStatus self, gaddr<int32_t> y_at, int32_t line, int32_t left,
                                     int32_t) {
-	Field<int32_t> y(c.mem, y_at.addr);
+	Local<int32_t> y = deref(c, y_at);
 	// The buffer of its numbers, in the original's frame; the calls below.
 	constexpr uint32_t depth = 0x258;
-	const Writer w{c, depth, self.form().surface().addr, c.esp - 0x194};
+	const Writer w{c, depth, self.form().surface(), Frame(c).local<char[0x100]>(0x194).addr};
 	const int32_t sp = screen_player(c);
 	int32_t people[entry_count] = {}, land[entry_count] = {};
 	int32_t all_people = 0, all_land = 0, mine = 0;
@@ -168,9 +180,9 @@ void victory_status_draw_domination(rc::Cpu& c, VictoryStatus self, gaddr<int32_
 	// The land of each territory, a lake counting as land.
 	const Map map = the_map(c);
 	for (int32_t t = 0; t < map.tile_count(); ++t) {
-		const auto ask = [&](uint32_t slot) { return virtual_at(c, depth, direct_at<map::tile>(c, depth, map, t).addr, slot); };
-		if (static_cast<uint8_t>(ask(Tile::is_water_slot)) && s32(ask(Tile::terrain_type_slot)) != lake) continue;
-		const uint32_t owner = ask(Tile::get_territory_slot) & 0xff;
+		const auto tile = [&] { return direct_at<map::tile>(c, depth, map, t); };
+		if (tile().is_water_at(c, depth) && tile().terrain_type_at(c, depth) != lake) continue;
+		const uint32_t owner = tile().get_territory_at(c, depth);
 		++land[owner];
 		++all_land;
 	}
@@ -221,10 +233,10 @@ void victory_status_draw_domination(rc::Cpu& c, VictoryStatus self, gaddr<int32_
 		w.number(game.unknown_340()[condition], left + 0x1a6, y.get());
 		w.label_plain(own, left + 0x1c4, y.get());
 		const float whole = static_cast<float>(total);
-		w.number(percent(c, counts[mine], whole), left + 0x29b, y.get());
+		w.number(percent(counts[mine], whole), left + 0x29b, y.get());
 		if (most <= 0) return;
 		if (const uint32_t name = w.entry_name(most)) w.plain(name, left + 0x2b9, y.get());
-		w.number(percent(c, counts[most], whole), left + 0x3a4, y.get());
+		w.number(percent(counts[most], whole), left + 0x3a4, y.get());
 	};
 	row(label::world_area, label::own_area, domination_land, land, all_land, most_land);
 	y += line;
@@ -233,9 +245,9 @@ void victory_status_draw_domination(rc::Cpu& c, VictoryStatus self, gaddr<int32_
 }
 
 void victory_status_draw_culture(rc::Cpu& c, VictoryStatus self, gaddr<int32_t> y_at, int32_t line, int32_t left, int32_t) {
-	Field<int32_t> y(c.mem, y_at.addr);
+	Local<int32_t> y = deref(c, y_at);
 	constexpr uint32_t depth = 0x2c8;
-	const Writer w{c, depth, self.form().surface().addr, c.esp - 0x200};
+	const Writer w{c, depth, self.form().surface(), Frame(c).local<char[0x100]>(0x200).addr};
 	const int32_t sp = screen_player(c);
 	const bool alliances = alliances_win(c, depth);
 	int32_t culture[entry_count] = {};
@@ -292,7 +304,7 @@ void victory_status_draw_culture(rc::Cpu& c, VictoryStatus self, gaddr<int32_t> 
 	}
 	if (rival_city) {
 		const uint32_t civ = direct_at<players::civ_formal_name>(c, depth, player_at(c, rival_city.owner())).addr;
-		crt::format(c, w.buffer, globals::str_city_of_civ, crt::string_arg(c, rival_city.name().addr), crt::string_arg(c, civ));
+		crt::format(c, w.buffer, ::source_literals::str_city_of_civ.ptr().addr, crt::string_arg(c, rival_city.name().addr), crt::string_arg(c, civ));
 		w.plain(w.buffer, left + 0x2b9, y.get());
 		w.number(rival_most, left + 0x3a4, y.get());
 	}
@@ -317,34 +329,35 @@ void draw_conditions(rc::Cpu& c, VictoryStatus self) {
 	// leading rival and the screen player's entry, the row's y, the buffer
 	// of the texts and numbers, and each victory's values; the calls below.
 	constexpr uint32_t depth = 0x1d8;
-	const uint32_t entry = c.esp;
-	const gaddr<int32_t> best_at(entry - 0x1c4), y_at(entry - 0x1c0), mine_at(entry - 0x1a8), values_at(entry - 0x94);
-	Field<int32_t> best(c.mem, best_at.addr), y(c.mem, y_at.addr), mine(c.mem, mine_at.addr);
-	const Values values(c.mem, values_at.addr);
-	const Writer w{c, depth, self.form().surface().addr, entry - 0x194};
+	const Frame frame(c);
+	Local<int32_t> best = frame.local<int32_t>(0x1c4), y = frame.local<int32_t>(0x1c0);
+	Local<int32_t> mine = frame.local<int32_t>(0x1a8);
+	const Values values = frame.local<int32_t[entry_count]>(0x94);
+	const Writer w{c, depth, self.form().surface(), frame.local<char[0x100]>(0x194).addr};
 	const int32_t sp = screen_player(c);
 	const Player own = player_at(c, sp);
 	const bool alliances = alliances_win(c, depth);
 	const int32_t own_alliance = alliances ? alliance_of(c, depth, own.race()) : 0;
-	const int32_t left = centred(Field<int32_t>(c.mem, globals::screen_width), self.status_art().width());
-	const int32_t top = centred(Field<int32_t>(c.mem, globals::screen_height), self.status_art().height());
+	const int32_t left = centred(civ3::the_scenario(c).screen_width(), self.status_art().width());
+	const int32_t top = centred(civ3::the_scenario(c).screen_height(), self.status_art().height());
 	const uint32_t label_font = self.label_font().get();
-	method_at(c, depth, civ3_sprite_draw, self.status_art().addr, {w.surface, u32(left), u32(top), 0});
+	direct_at<engine::sprite_draw>(c, depth, self.status_art(), w.surface, u32(left), u32(top), Palette(c, 0));
 	if (const uint32_t t = w.text(label::title)) w.centred_in(self.title_font().get(), t, left + 0x8e, top + 0x15, 0x258);
-	method_at(c, depth, civ3_surface_set_style0, w.surface, {black, ~0u, 2, 2});
-	method_at(c, depth, civ3_surface_set_font, w.surface, {self.text_font().get(), 0, 0, 0});
-	const int32_t line = s32(method_at(c, depth, civ3_surface_line_height, w.surface));
+	direct_at<engine::surface_set_style0>(c, depth, w.surface, black, ~0u, 2, 2);
+	const DrawingFont default_font(c, 0);
+	direct_at<engine::surface_set_font>(c, depth, w.surface, *self.text_font(), default_font, default_font, default_font);
+	const int32_t line = s32(direct_at<engine::surface_line_height>(c, depth, w.surface));
 
 	// The header: the columns' titles, and the screen player's civilization
 	// (with its alliance where the alliances win together).
 	int32_t at_y = top + 0x82;
 	w.label_at(label_font, label::condition, left + 0xa7, at_y);
 	if (const uint32_t t = w.text(label::to_win)) w.right_with(label_font, t, left + 0x1a6, at_y);
-	copy_str(c, w.buffer, direct_at<players::civ_formal_name>(c, depth, own).addr);
+	Bytes(c, w.buffer).strcpy(Bytes(c, direct_at<players::civ_formal_name>(c, depth, own)));
 	if (alliances && own_alliance) {
-		append(c, w.buffer, globals::str_open_paren);
+		append(c, w.buffer, ::civ3::source_literals::str_open_paren.ptr().addr);
 		append(c, w.buffer, alliance_name(c, own_alliance));
-		append(c, w.buffer, globals::str_close_paren);
+		append(c, w.buffer, ::civ3::source_literals::str_close_paren.ptr().addr);
 	}
 	w.centred_in(label_font, w.buffer, left + 0x1c4, at_y, 0xd7);
 	if (const uint32_t t = w.text(label::rivals)) w.centred_in(label_font, t, left + 0x2b9, at_y, 0xeb);
@@ -354,8 +367,8 @@ void draw_conditions(rc::Cpu& c, VictoryStatus self) {
 	y = at_y;
 
 	const Game game = the_game(c);
-	if (game.flags() & allows_domination) direct_at<victory_status_draw_domination>(c, depth, self, y_at, line, left, top);
-	if (game.flags() & allows_culture) direct_at<victory_status_draw_culture>(c, depth, self, y_at, line, left, top);
+	if (game.flags() & allows_domination) direct_at<victory_status_draw_domination>(c, depth, self, y.ptr(), line, left, top);
+	if (game.flags() & allows_culture) direct_at<victory_status_draw_culture>(c, depth, self, y.ptr(), line, left, top);
 	at_y = y;
 	// Each player's value of a victory into `values`, by `of` for those in
 	// the game, from player `first`; then the leaders.
@@ -365,7 +378,7 @@ void draw_conditions(rc::Cpu& c, VictoryStatus self) {
 			const Player pl = player_at(c, p);
 			if (in_game(c, pl.id())) values[u32(p)] = of(pl);
 		}
-		direct_at<victory_status_leaders>(c, depth, self, values_at, mine_at, best_at, with_alliances);
+		direct_at<victory_status_leaders>(c, depth, self, values.addr, mine.ptr(), best.ptr(), with_alliances);
 	};
 	// The screen player's value: none where it has no entry (-1, out of the
 	// game while the alliances win together), where the original reads the
@@ -397,10 +410,10 @@ void draw_conditions(rc::Cpu& c, VictoryStatus self) {
 	at_y += 2 * line;
 
 	if (game.flags() & allows_space_race) {
-		const int32_t parts = Field<int32_t>(c.mem, globals::scenario_spaceship_part_count);
+		const int32_t parts = civ3::the_scenario(c).rules().spaceship_part_count();
 		fill(0, [&](Player pl) {
 			int32_t built = 0;
-			for (int32_t k = 0; k < Field<int32_t>(c.mem, globals::scenario_spaceship_part_count); ++k)
+			for (int32_t k = 0; k < civ3::the_scenario(c).rules().spaceship_part_count(); ++k)
 				if (pl.spaceship_parts()[u32(k)].get() >= the_scenario(c).rules().spaceship_parts()[u32(k)].get()) ++built;
 			return built;
 		}, false);
@@ -435,7 +448,7 @@ void draw_conditions(rc::Cpu& c, VictoryStatus self) {
 		w.label_plain(label::rivals_alive, left + 0x2b9, at_y);
 		// The rivals in the game, but the screen player's allies where the
 		// scenario has alliances (whatever their victory).
-		Field<int32_t> alive(c.mem, globals::victory_status_count);
+		Field<int32_t> alive = victory_row_count(c);
 		alive = 0;
 		const int32_t ally = direct_at<biq::game_setup::has_alliances>(c, depth, game_setup(c)) ? alliance_of(c, depth, own.race()) : 0;
 		for (int32_t p = 1; p < int32_t{Player::count}; ++p) {
@@ -456,7 +469,7 @@ void draw_conditions(rc::Cpu& c, VictoryStatus self) {
 	if (game.flags() & allows_wonders) {
 		// The great wonders, those built by the screen player and by others
 		// (each owner counted, the barbarians too).
-		Field<int32_t> wonders(c.mem, globals::victory_status_count);
+		Field<int32_t> wonders = victory_row_count(c);
 		wonders = 0;
 		int32_t own_built = 0, others_built = 0;
 		const Scenario scenario = the_scenario(c);
@@ -516,24 +529,25 @@ void draw_conditions(rc::Cpu& c, VictoryStatus self) {
 void victory_status_draw(rc::Cpu& c, VictoryStatus self) {
 	constexpr uint32_t depth = 0x3c;
 	const ScrollBar bar = self.scroll_bar();
-	const bool scrolls = Field<uint8_t>(c.mem, globals::victory_status_scrolls) != 0;
+	const bool scrolls = victory_scrolls(c) != 0;
 	if (self.page() == VictoryStatus::status) {
-		if (scrolls) virtual_at(c, depth, bar.addr, Window::close_slot);
+		if (scrolls) ::civ3::Window(c, bar.addr).close_at(c, depth);
 		draw_conditions(c, self);
 		return;
 	}
-	if (scrolls) virtual_at(c, depth, bar.addr, Window::open_slot, {0});
-	const Writer w{c, depth, self.form().surface().addr, 0};
-	const int32_t left = centred(Field<int32_t>(c.mem, globals::screen_width), self.histograph_art().width());
-	const int32_t top = centred(Field<int32_t>(c.mem, globals::screen_height), self.histograph_art().height());
-	method_at(c, depth, civ3_sprite_draw, self.histograph_art().addr, {w.surface, u32(left), u32(top), 0});
+	if (scrolls) ::civ3::Window(c, bar.addr).open_at(c, depth, 0);
+	const Writer w{c, depth, self.form().surface(), 0};
+	const int32_t left = centred(civ3::the_scenario(c).screen_width(), self.histograph_art().width());
+	const int32_t top = centred(civ3::the_scenario(c).screen_height(), self.histograph_art().height());
+	direct_at<engine::sprite_draw>(c, depth, self.histograph_art(), w.surface, u32(left), u32(top), Palette(c, 0));
 	if (const uint32_t t = w.text(label::histograph)) w.centred_in(self.title_font().get(), t, left + 0x8e, top + 0x15, 0x258);
 	if (const uint32_t t = w.text(label::histograph_score))
-		method_at(c, depth, civ3_surface_draw_text_centered_at_with_font, w.surface,
-		          {self.title_font().get(), t, u32(left + 0x369), u32(top + 0x15), length(c, t)});
-	direct_at<histograph_draw_graph>(c, depth, self, self.range_from().get(), self.range_to().get(), gaddr<Surface>(w.surface),
+		direct_at<engine::surface_draw_text_centered_at_with_font>(c, depth, w.surface,
+			*self.title_font(), t, u32(left + 0x369), u32(top + 0x15), length(c, t));
+	direct_at<histograph_draw_graph>(c, depth, self, self.range_from().get(), self.range_to().get(), gaddr<Surface>(w.surface.addr),
 	                                 0x8e, 0x5f, 0x25b, 0x23b, false);
-	method_at(c, depth, civ3_surface_set_font, w.surface, {self.text_font().get(), 0, 0, 0});
+	const DrawingFont default_font(c, 0);
+	direct_at<engine::surface_set_font>(c, depth, w.surface, *self.text_font(), default_font, default_font, default_font);
 
 	// The legend: a box of each civilization shown in its colour, with its
 	// name (its alliance's where the alliances win together), spread across
@@ -544,10 +558,10 @@ void victory_status_draw(rc::Cpu& c, VictoryStatus self) {
 		if (alliances && a) return alliance_name(c, a);
 		return direct_at<players::civ_formal_name>(c, depth, player_at(c, k)).addr;
 	};
-	const auto width_of = [&](uint32_t name) { return s32(method_at(c, depth, civ3_surface_text_width, w.surface, {name})); };
+	const auto width_of = [&](uint32_t name) { return s32(direct_at<engine::surface_text_width>(c, depth, w.surface, name)); };
 	int32_t widths = 0, count = 0;
 	for (int32_t k = 0; k < int32_t{Player::count}; ++k) {
-		if (!shown(c, depth, self, k) || !(History(c, globals::history).players() & bit(k))) continue;
+		if (!shown(c, depth, self, k) || !(the_history(c).players() & bit(k))) continue;
 		++count;
 		const int32_t a = alliances ? alliance_of(c, depth, player_at(c, k).race()) : 0;
 		widths += width_of(name_of(k, a)) + 6;
@@ -555,7 +569,7 @@ void victory_status_draw(rc::Cpu& c, VictoryStatus self) {
 	const int32_t gap = count <= 1 ? 0 : widths < 0x251 ? (0x251 - widths) / (count - 1) : 5;
 	int32_t x = 0x96, y = 0x50;
 	for (int32_t k = 0; k < int32_t{Player::count}; ++k) {
-		if (!shown(c, depth, self, k) || !(History(c, globals::history).players() & bit(k))) continue;
+		if (!shown(c, depth, self, k) || !(the_history(c).players() & bit(k))) continue;
 		const Player pl = player_at(c, k);
 		const int32_t a = alliances ? alliance_of(c, depth, pl.race()) : 0;
 		const int32_t box = width_of(name_of(k, a)) + 6;
@@ -564,18 +578,18 @@ void victory_status_draw(rc::Cpu& c, VictoryStatus self) {
 			x = 0x96;
 		}
 		const uint32_t colour = direct_at<players::civ_color>(c, depth, pl);
-		method_at(c, depth, civ3_window_fill_rect, self.addr, {u32(x + left), u32(y + top), u32(box), u32(height), colour});
+		direct_at<engine::window_fill_rect>(c, depth, self.form(), u32(x + left), u32(y + top), u32(box), u32(height), colour);
 		// The original asks the colour again and leaves it.
 		direct_at<players::civ_color>(c, depth, pl);
-		method_at(c, depth, civ3_surface_set_style0, w.surface, {direct_at<players::text_color>(c, depth, pl), ~0u, 2, 2});
+		direct_at<engine::surface_set_style0>(c, depth, w.surface, direct_at<players::text_color>(c, depth, pl), ~0u, 2, 2);
 		if (const uint32_t name = name_of(k, a)) w.plain(name, x + left + 3, y + top + 3);
 		x += gap + box;
 	}
-	method_at(c, depth, civ3_surface_set_style0, w.surface, {black, ~0u, 2, 2});
+	direct_at<engine::surface_set_style0>(c, depth, w.surface, black, ~0u, 2, 2);
 	if (self.page() == VictoryStatus::victory_points) direct_at<histograph_draw_points_side>(c, depth, self);
 	else direct_at<histograph_draw_side>(c, depth, self);
 	w.label_plain(label::show, left + 0x96, top + 0x2a2);
-	if (call_method(c, civ3_window_shown, bar.addr)) virtual_at(c, 0, bar.addr, Window::refresh_slot);
+	if (direct<engine::window_shown>(c, Window(c, bar.addr))) ::civ3::Window(c, bar.addr).refresh_at(c, 0);
 }
 
 } // namespace civ3::ui

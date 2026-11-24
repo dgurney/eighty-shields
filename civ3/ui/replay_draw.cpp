@@ -9,22 +9,14 @@
 #include "civ3/game/int_vector.h"
 #include "civ3/game/player.h"
 #include "civ3/game/replay.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/ui/replay_screen.h"
 
-CIV3_HAND_WRITTEN(lava_resize);
-CIV3_HAND_WRITTEN(player_civ_color);
-CIV3_HAND_WRITTEN(replay_mark_city);
-CIV3_HAND_WRITTEN(replay_mark_razed_city);
-CIV3_HAND_WRITTEN(replay_clear_tile_territory);
-CIV3_HAND_WRITTEN(replay_paint_tile_territory);
-CIV3_HAND_WRITTEN(replay_screen_show_entry);
-CIV3_HAND_WRITTEN(map_view_redraw_tiles);
-
 namespace {
 
-using civ3::Field;
 using civ3::ListNode;
 using civ3::Replay;
 using civ3::ReplayEntry;
@@ -35,28 +27,37 @@ using rc::Cpu;
 // The calls go below the original's frame: its 0x14 bytes of locals and the
 // four registers it saves.
 constexpr uint32_t depth = 0x24;
-// jgl's IsRGB565 (jgl/include/jgl/surface.h), which the original asks
-// before it marks a razed city of no one, its answer unused.
-constexpr uint32_t jgl_is_rgb565 = 0xb4;
-// A razed city's mark of no one's colour.
+// The colour used for a razed city whose owner is absent. The original
+// asks jgl's IsRGB565 (jgl/include/jgl/surface.h) and ignores its answer.
 constexpr uint32_t no_colour = 0x80000000u;
 // The tiles' slots the vector grows by, and a free slot's x and y.
 constexpr uint32_t grow_by = 10;
-constexpr uint32_t free_slot = 0xffffffffu;
+constexpr int32_t free_slot = -1;
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+struct ReplayCityTileLayout {
+	int32_t x;
+	int32_t y;
+};
+static_assert(offsetof(ReplayCityTileLayout, y) == 4);
+static_assert(sizeof(ReplayCityTileLayout) == 8);
 
-IntVector tiles(Cpu& c) { return IntVector(c, civ3::globals::replay_city_tiles); }
-Field<uint32_t> count(Cpu& c) { return Field<uint32_t>(c.mem, civ3::globals::replay_city_tile_count); }
+struct ReplayCityTile : civ3::View<ReplayCityTile, ReplayCityTileLayout> {
+	using View::View;
+	CIV3_FIELDS(x, y)
 
-// The vector's i-th slot. The original calls its checked subscript
-// (0x0058c170), whose range error no call reaches: every index is below the
-// count of slots, which the vector grows past its count of tiles first.
-uint32_t slot(Cpu& c, uint32_t i) { return tiles(c).first().get() + i * 8; }
+	void set(int32_t new_x, int32_t new_y) const {
+		x() = new_x;
+		y() = new_y;
+	}
+};
 
-void put(Cpu& c, uint32_t i, uint32_t x, uint32_t y) {
-	rc::wr32(c.mem, slot(c, i), x);
-	rc::wr32(c.mem, slot(c, i) + 4, y);
+CIV3_GLOBAL(tiles, replay_city_tiles, IntVector);
+CIV3_GLOBAL(count, replay_city_tile_count, uint32_t);
+
+// The original's checked subscript (0x0058c170) accepts every index here.
+// The vector grows before count reaches its number of allocated slots.
+ReplayCityTile slot(Cpu& c, uint32_t i) {
+	return civ3::Bytes(tiles(c).first()).at<ReplayCityTile>(i * sizeof(ReplayCityTileLayout));
 }
 
 // A founded city's tile kept: in the first free slot (x below 0), else at
@@ -65,36 +66,36 @@ void put(Cpu& c, uint32_t i, uint32_t x, uint32_t y) {
 // sets (0x0058b9b7, 0x0058ba71), which decides whether they count as free:
 // the rewrite takes them free, as the slots its razed cities free are
 // (docs/re/departures.md, "The replay's new slots for founded cities").
-void keep(Cpu& c, uint32_t x, uint32_t y) {
-	const uint32_t fill = c.esp - 0x10;
+void keep(Cpu& c, int32_t x, int32_t y) {
+	const ReplayCityTile fill = civ3::Frame(c).local<ReplayCityTile>(0x10);
 	for (uint32_t i = 0; i < civ3::int_vector::pairs_count(c, tiles(c)); ++i) {
-		if (static_cast<int32_t>(rc::rd32(c.mem, slot(c, i))) < 0) {
-			put(c, i, x, y);
+		if (slot(c, i).x() < 0) {
+			slot(c, i).set(x, y);
 			return;
 		}
 	}
 	if (count(c) >= civ3::int_vector::pairs_count(c, tiles(c))) {
-		rc::wr32(c.mem, fill, free_slot);
-		rc::wr32(c.mem, fill + 4, free_slot);
-		civ3::method_at(c, depth, civ3_lava_resize, tiles(c).addr,
-		                {civ3::int_vector::pairs_count(c, tiles(c)) + grow_by, fill});
+		fill.set(free_slot, free_slot);
+		civ3::direct_at<civ3::int_vector::lava_resize>(c, depth, tiles(c),
+			civ3::int_vector::pairs_count(c, tiles(c)) + grow_by, fill.addr);
 	}
-	put(c, count(c), x, y);
+	slot(c, count(c)).set(x, y);
 	count(c) = count(c) + 1;
 }
 
 // The first slot of (x, y), or 0.
-uint32_t find(Cpu& c, uint32_t x, uint32_t y) {
-	for (uint32_t at = tiles(c).first().get(); at != tiles(c).last().get(); at += 8)
-		if (rc::rd32(c.mem, at) == x && rc::rd32(c.mem, at + 4) == y) return at;
-	return 0;
+ReplayCityTile find(Cpu& c, int32_t x, int32_t y) {
+	const uint32_t size = civ3::int_vector::pairs_count(c, tiles(c));
+	for (uint32_t i = 0; i < size; ++i) {
+		const ReplayCityTile tile = slot(c, i);
+		if (tile.x() == x && tile.y() == y) return tile;
+	}
+	return {c, 0};
 }
 
 uint32_t colour_of(Cpu& c, uint8_t player, uint32_t at = depth) {
-	return civ3::method_at(c, at, civ3_player_civ_color, civ3::player(c, player).addr);
+	return civ3::direct_at<civ3::players::civ_color>(c, at, civ3::Player(c, civ3::player(c, player).addr));
 }
-
-civ3::ReplayScreen the_screen(Cpu& c) { return civ3::ReplayScreen(c, civ3::globals::replay_screen); }
 
 } // namespace
 
@@ -106,16 +107,16 @@ namespace civ3::ui {
 // city taken marked, and a territory's change painted, or cleared for no
 // one, with the mark of a city kept there drawn again over it; then the
 // entry handed to the screen with the turn's number.
-void replay_draw_turn(rc::Cpu& c, Replay self, uint32_t view) {
+void replay_draw_turn(rc::Cpu& c, Replay self, MapView view) {
 	IntVector v = tiles(c);
 	v.last().set(v.first().get());
 	count(c) = 0;
 	const auto entries = [&] { return ReplayTurn(c, ListNode(c, self.cursor()).value()).entries(); };
 	for (uint32_t node = ListNode(c, entries()).next(); node != entries(); node = ListNode(c, node).next()) {
 		const auto entry = [&] { return ReplayEntry(c, ListNode(c, node).value()); };
-		const auto x = [&] { return u32(uint16_t(entry().x())); };
-		const auto y = [&] { return u32(uint16_t(entry().y())); };
-		const auto mark = [&] { direct_at<replay_mark_city>(c, depth, MapView(c, view), int32_t(x()), int32_t(y())); };
+		const auto x = [&] { return int32_t{uint16_t(entry().x())}; };
+		const auto y = [&] { return int32_t{uint16_t(entry().y())}; };
+		const auto mark = [&] { direct_at<replay_mark_city>(c, depth, view, x(), y()); };
 		switch (uint8_t{entry().kind()}) {
 		case Replay::city_founded_0:
 		case Replay::city_founded:
@@ -125,15 +126,15 @@ void replay_draw_turn(rc::Cpu& c, Replay self, uint32_t view) {
 		case Replay::city_razed:
 		case Replay::city_razed_own: {
 			if (entry().kind() == Replay::city_razed) {
-				virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_is_rgb565);
-				direct_at<replay_mark_razed_city>(c, depth, MapView(c, view), int32_t(x()), int32_t(y()), no_colour);
+				jgl_object_ptr(c)->is_rgb565_at(c, depth);
+				direct_at<replay_mark_razed_city>(c, depth, view, x(), y(), no_colour);
 			} else {
 				const uint32_t colour = colour_of(c, entry().player());
-				direct_at<replay_mark_razed_city>(c, depth, MapView(c, view), int32_t(x()), int32_t(y()), colour);
+				direct_at<replay_mark_razed_city>(c, depth, view, x(), y(), colour);
 			}
-			if (const uint32_t at = find(c, x(), y())) {
-				rc::wr32(c.mem, at + 4, free_slot);
-				rc::wr32(c.mem, at, free_slot);
+			if (const ReplayCityTile tile = find(c, x(), y())) {
+				tile.y() = free_slot;
+				tile.x() = free_slot;
 			}
 			break;
 		}
@@ -141,16 +142,16 @@ void replay_draw_turn(rc::Cpu& c, Replay self, uint32_t view) {
 		case Replay::territory:
 			if (entry().player()) {
 				const uint32_t colour = colour_of(c, entry().player());
-				direct_at<replay_paint_tile_territory>(c, depth, MapView(c, view), int32_t(x()), int32_t(y()), colour);
+				direct_at<replay_paint_tile_territory>(c, depth, view, x(), y(), colour);
 			} else {
-				direct_at<replay_clear_tile_territory>(c, depth, MapView(c, view), int32_t(x()), int32_t(y()));
+				direct_at<replay_clear_tile_territory>(c, depth, view, x(), y());
 			}
 			if (find(c, x(), y())) mark();
 			break;
 		default: break;
 		}
 		const int32_t turn = ReplayTurn(c, ListNode(c, self.cursor()).value()).turn();
-		direct_at<replay_screen_show_entry>(c, depth, the_screen(c), entry(), turn, uint8_t{0});
+		direct_at<replay_screen_show_entry>(c, depth, the_replay_screen(c), entry(), turn, uint8_t{0});
 	}
 }
 
@@ -170,7 +171,7 @@ void replay_undraw_turn(rc::Cpu& c, Replay self, MapView view, uint8_t quiet) {
 		switch (uint8_t{entry().kind()}) {
 		case Replay::city_founded_0:
 		case Replay::city_founded:
-			virtual_at(c, at, rc::rd32(c.mem, globals::jgl), jgl_is_rgb565);
+			jgl_object_ptr(c)->is_rgb565_at(c, at);
 			direct_at<replay_mark_razed_city>(c, at, view, x(), y(), no_colour);
 			break;
 		case Replay::city_razed:
@@ -189,7 +190,7 @@ void replay_undraw_turn(rc::Cpu& c, Replay self, MapView view, uint8_t quiet) {
 		direct_at<map_view_redraw_tiles>(c, at, view, uint8_t{0});
 		if (!quiet) {
 			const int32_t turn = ReplayTurn(c, ListNode(c, self.cursor()).value()).turn();
-			direct_at<replay_screen_show_entry>(c, at, the_screen(c), entry(), turn, uint8_t{1});
+			direct_at<replay_screen_show_entry>(c, at, the_replay_screen(c), entry(), turn, uint8_t{1});
 		}
 	}
 }

@@ -13,6 +13,8 @@
 // template's.
 
 #include "civ3/guest/bytes.h"
+#include "civ3/engine/native/palette_list.h"
+#include "civ3/engine/native/drawing.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/native/surface.h"
 #include "civ3/engine/native/pcx.h"
@@ -29,9 +31,7 @@
 namespace {
 
 
-using civ3::call_method;
 using civ3::MappedFile;
-using civ3::method_at;
 using civ3::Palette;
 using civ3::PaletteList;
 using civ3::Surface;
@@ -104,27 +104,13 @@ bool has_extension(const rc::Cpu& c, uint32_t name, uint32_t length) {
 
 } // namespace
 
-CIV3_HAND_WRITTEN(pcx_decode);
-CIV3_HAND_WRITTEN(surface_destruct);
-CIV3_HAND_WRITTEN(surface_release);
-CIV3_HAND_WRITTEN(surface_init);
-CIV3_HAND_WRITTEN(table_construct);
-CIV3_HAND_WRITTEN(table_destruct);
-CIV3_HAND_WRITTEN(surface_reset_links);
-CIV3_HAND_WRITTEN(surface_reset_dropdowns);
-CIV3_HAND_WRITTEN(surface_set_font);
-CIV3_HAND_WRITTEN(palette_construct);
-
-
-CIV3_HAND_WRITTEN(palette_destruct);
-CIV3_HAND_WRITTEN(palette_list_add);
 
 namespace {
 
 // The palette deleted, its destructor and operator delete inlined, from
 // `depth` below the caller's entry.
 void delete_palette(rc::Cpu& c, uint32_t depth, uint32_t palette) {
-	method_at(c, depth, civ3_palette_destruct, palette);
+	civ3::direct_at<civ3::engine::palette_destruct>(c, depth, civ3::Palette(c, palette));
 	civ3::direct_at<civ3::crt::operator_delete>(c, depth, palette);
 }
 
@@ -135,8 +121,8 @@ void delete_palette(rc::Cpu& c, uint32_t depth, uint32_t palette) {
 civ3::Surface civ3::engine::surface_construct(rc::Cpu& c, const civ3::Surface s) {
 	s.vtable() = CIV3_VTABLE(surface_base_vtable).addr;
 	s.jgl_surface() = 0;
-	civ3::direct<civ3::ui::table_construct>(c, civ3::RegionMap(c, s.addr + Surface::link_spots_at));
-	civ3::direct<civ3::ui::table_construct>(c, civ3::RegionMap(c, s.addr + Surface::dropdown_spots_at));
+	civ3::direct<civ3::ui::table_construct>(c, s.link_spots());
+	civ3::direct<civ3::ui::table_construct>(c, s.dropdown_spots());
 	construct_fields(c, s);
 	s.fonts()[0] = civ3::default_font_ptr(c).get();
 	return s;
@@ -153,11 +139,11 @@ uint32_t civ3::engine::surface_delete(rc::Cpu& c, uint32_t s, uint32_t flags) {
 CIV3_ADAPTER(surface_delete, civ3::engine::surface_delete);
 
 // The destructor: release, and the tables' destructors.
-uint32_t civ3::engine::surface_destruct(rc::Cpu& c, const civ3::Surface s) {
+void civ3::engine::surface_destruct(rc::Cpu& c, const civ3::Surface s) {
 	s.vtable() = CIV3_VTABLE(surface_vtable).addr;
 	civ3::direct<civ3::engine::surface_release>(c, civ3::Surface(c, s.addr));
-	civ3::direct<civ3::ui::table_destruct>(c, civ3::RegionMap(c, s.addr + Surface::dropdown_spots_at));
-	return (civ3::direct<civ3::ui::table_destruct>(c, civ3::RegionMap(c, s.addr + Surface::link_spots_at)), civ3::previous_result(c));
+	civ3::direct<civ3::ui::table_destruct>(c, s.dropdown_spots());
+	civ3::direct<civ3::ui::table_destruct>(c, s.link_spots());
 }
 CIV3_ADAPTER(surface_destruct, civ3::engine::surface_destruct);
 
@@ -202,7 +188,9 @@ uint32_t civ3::engine::surface_init(rc::Cpu& c, civ3::Surface s, uint32_t width,
 	}
 	civ3::direct<civ3::engine::surface_reset_links>(c, civ3::Surface(c, s.addr));
 	civ3::direct<civ3::engine::surface_reset_dropdowns>(c, civ3::Surface(c, s.addr));
-	call_method(c, civ3_surface_set_font, s.addr, {civ3::default_font_ptr(c).get(), 0, 0, 0});
+	civ3::direct<civ3::engine::surface_set_font>(c, civ3::Surface(c, s.addr),
+		civ3::DrawingFont(c, civ3::default_font_ptr(c).get()), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0),
+		civ3::DrawingFont(c, 0));
 	s.kind() = kind;
 	return Surface::ok;
 }
@@ -251,7 +239,8 @@ uint32_t civ3::engine::pcx_read(rc::Cpu& c, civ3::Surface s, uint32_t path, uint
 			if (given) return Surface::bad_argument;
 			if (!s.own_palette()) {
 				const uint32_t block = civ3::direct_at<civ3::crt::operator_new>(c, depth, Palette::size).addr;
-				s.own_palette().set(block ? method_at(c, depth, civ3_palette_construct, block) : 0);
+				s.own_palette().set(block ? civ3::direct_at<civ3::engine::palette_construct>(c, depth,
+					civ3::Palette(c, block)).addr : 0);
 				if (!s.own_palette()) return Surface::out_of_memory;
 			}
 			palette = s.own_palette().get();
@@ -264,7 +253,7 @@ uint32_t civ3::engine::pcx_read(rc::Cpu& c, civ3::Surface s, uint32_t path, uint
 			// The palette list's add, but for the template's.
 			const PaletteList list = civ3::the_palette_list(c);
 			list.made() = nullptr;
-			method_at(c, depth, civ3_palette_list_add, list.addr, {0});
+			civ3::direct_at<civ3::engine::palette_list_add>(c, depth, civ3::PaletteList(c, list.addr), 0);
 			palette = list.made().get();
 			Palette(c, palette).make_palette_at(c, depth);
 			civ3::pcx_list_palette_ptr(c).set(palette);

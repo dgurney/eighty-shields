@@ -7,6 +7,8 @@
 
 #include "civ3/engine/arena.h"
 
+#include "civ3/engine/drawing.h"
+#include "civ3/guest/code.h"
 #include "civ3/guest/native.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/name_list.h"
@@ -106,11 +108,13 @@ static_assert(sizeof(ListBoxBaseLayout) == 0xfc);
 
 struct ListBoxBase : View<ListBoxBase, ListBoxBaseLayout> {
 	using View::View;
+	VptrField vfptr() const { return {mem, vtable().addr}; }
 	CIV3_FIELDS(vtable, arena, external_arena, allocation_bytes, flags, x, y, width, height, text_indent, top_margin,
 	            unknown_40, margin, gap, unknown_4c, column_count, most_column_rows, columns, column_rows,
 	            window_width, window_height, column_width, row_height, background, fonts, text_colors, shadow_colors,
 	            shadow_dx, shadow_dy, frame_colors, unknown_b8, focus_color, rows, selected, unknown_f4,
 	            unknown_f8)
+	CIV3_VIRTUAL(attach_to_window, attach, uint32_t(uint32_t, int32_t, int32_t, uint32_t))
 
 	enum Look : uint32_t {
 		fixed_height = 0x1,            // its `height` kept, the rows that fit it shown
@@ -119,6 +123,7 @@ struct ListBoxBase : View<ListBoxBase, ListBoxBaseLayout> {
 	};
 
 	static constexpr uint32_t attach = 0x4;
+	CIV3_VIRTUAL(attach_to, attach, int32_t(Window, int32_t, int32_t, uint32_t))
 
 	// The rows a step of the scroll bar moves by: a column's.
 	int32_t step() const { return columns() > 1 ? column_rows() : 1; }
@@ -155,8 +160,13 @@ struct ListBoxLayout {
 	uint32_t unknown_50;               // 0x50, 0 from the clear; cdecl (form, id, row, rect, text), which draws the whole row where it answers nonzero
 	uint32_t unknown_54;               // 0x54, 0 from the clear; cdecl, which draws the background instead where it answers nonzero: (form, 0, 0, 0) from the paint, (form, id, row shown, rect) from the row's draw
 	uint32_t on_select;                // 0x58, cdecl, called with the selected row's id, or null
-	uint32_t unknown_5c;               // 0x5c, 0 from the clear
-	uint8_t pad1[0x6d8 - 0x60];
+	Code<void(int32_t)> on_chosen;     // 0x5c, chosen row's id (0x006187e0), or null
+	// Fixed bases of a complete ListBox, used during teardown. Derived
+	// controls place their bases separately.
+	int32_t form_displacement;
+	embed<Form> standalone_form;
+	int32_t part_displacement;
+	embed<ListBoxBase> standalone_part;
 };
 static_assert(offsetof(ListBoxLayout, vbtable) == 0x04);
 static_assert(offsetof(ListBoxLayout, look) == 0x08);
@@ -174,20 +184,27 @@ static_assert(offsetof(ListBoxLayout, unknown_44) == 0x44);
 static_assert(offsetof(ListBoxLayout, frame) == 0x48);
 static_assert(offsetof(ListBoxLayout, row_draw) == 0x4c);
 static_assert(offsetof(ListBoxLayout, on_select) == 0x58);
-static_assert(offsetof(ListBoxLayout, unknown_5c) == 0x5c);
+static_assert(offsetof(ListBoxLayout, on_chosen) == 0x5c);
+static_assert(offsetof(ListBoxLayout, standalone_form) == 0x64);
+static_assert(offsetof(ListBoxLayout, standalone_part) == 0x5dc);
 static_assert(sizeof(ListBoxLayout) == 0x6d8);
 
 struct ListBox : View<ListBox, ListBoxLayout> {
 	using View::View;
+	// Slot zero reaches list_box_draw_row (0x00617540) on ListBox and DropList.
+	CIV3_VIRTUAL(draw_row, 0x00, void(int32_t))
 	CIV3_FIELDS(vtable, vbtable, look, unknown_0c, selecting, layout, unknown_18, row_color, unknown_20, mouse_x, mouse_y,
 	            top, shown, lines, unknown_38, unknown_3c, unknown_40, unknown_44, frame, row_draw, unknown_50,
-	            unknown_54, on_select, unknown_5c)
+	            unknown_54, on_select, on_chosen, standalone_form, standalone_part)
+
 
 	// Where the form and the list's part are in a list box's own class: the
 	// `this` of the form's slots' bodies (civ3/ui/list_box_form.cpp), which a
 	// derived class's thunks give them at the same place from the box, and
 	// the attach's.
 	static constexpr uint32_t form_at = 0x64, base_at = 0x5dc;
+	static ListBox from_form(Form form) { return {form.mem, form.addr - form_at}; }
+	static ListBox from_part(ListBoxBase part) { return {part.mem, part.addr - base_at}; }
 
 	// The window's flags (Window::flags) that the attach sets: the scroll
 	// bars, and the bits it adds.
@@ -202,15 +219,40 @@ struct ListBox : View<ListBox, ListBoxLayout> {
 	};
 
 	// The virtual bases, which the vbtable's entries place from the vbptr.
-	Form window() const { return {mem, vbase(4)}; }
-	ListBoxBase base() const { return {mem, vbase(8)}; }
-
-private:
-	uint32_t vbase(uint32_t entry) const {
-		const uint32_t vbptr = addr + static_cast<uint32_t>(offsetof(ListBoxLayout, vbtable));
-		return vbptr + rc::rd32(mem, vbtable() + entry);
-	}
+	Form window() const { return VptrField(mem, vbtable().addr).virtual_base<Form>(1); }
+	ListBoxBase base() const { return VptrField(mem, vbtable().addr).virtual_base<ListBoxBase>(2); }
 };
+
+CIV3_GLOBAL(list_box_drawing, list_box_drawing, gaddr<ListBox>);
+CIV3_GLOBAL(list_box_shown_row, list_box_shown_row, int32_t);
+
+struct ListBoxLookLayout {
+	int32_t frame_light, frame_width, selected_text;
+	uint32_t selected_fill;
+};
+static_assert(offsetof(ListBoxLookLayout, frame_width) == 4);
+static_assert(offsetof(ListBoxLookLayout, selected_text) == 8);
+static_assert(offsetof(ListBoxLookLayout, selected_fill) == 0xc);
+static_assert(sizeof(ListBoxLookLayout) == 0x10);
+struct ListBoxLook : View<ListBoxLook, ListBoxLookLayout> {
+	using View::View;
+	CIV3_FIELDS(frame_light, frame_width, selected_text, selected_fill)
+};
+
+struct ListBoxSettingsLayout {
+	int32_t frame_dark, selected_tint_percent;
+	gaddr<const char> hover_sound;
+};
+static_assert(offsetof(ListBoxSettingsLayout, selected_tint_percent) == 4);
+static_assert(offsetof(ListBoxSettingsLayout, hover_sound) == 8);
+static_assert(sizeof(ListBoxSettingsLayout) == 0xc);
+struct ListBoxSettings : View<ListBoxSettings, ListBoxSettingsLayout> {
+	using View::View;
+	CIV3_FIELDS(frame_dark, selected_tint_percent, hover_sound)
+};
+
+CIV3_GLOBAL(the_list_box_look, list_box_look, ListBoxLook);
+CIV3_GLOBAL(the_list_box_settings, list_box_settings, ListBoxSettings);
 
 // A list box that keeps a value of each row (constructor
 // tagged_list_box_construct), 0x6e8 bytes: the list box's own fields
@@ -222,32 +264,54 @@ struct TaggedListBoxLayout {
 	int32_t count;                     // 0x064, the rows added
 	int32_t capacity;                  // 0x068
 	uint32_t parent;                   // 0x06c, the form it is shown in
-	uint8_t bases[0x6e8 - 0x70];       // 0x070
+	int32_t form_displacement;         // 0x070
+	embed<Form> fixed_form;            // 0x074
+	int32_t part_displacement;         // 0x5e8
+	embed<ListBoxBase> fixed_part;     // 0x5ec
 };
 static_assert(offsetof(TaggedListBoxLayout, values) == 0x60);
 static_assert(offsetof(TaggedListBoxLayout, parent) == 0x6c);
+static_assert(offsetof(TaggedListBoxLayout, fixed_form) == 0x74);
+static_assert(offsetof(TaggedListBoxLayout, fixed_part) == 0x5ec);
 static_assert(sizeof(TaggedListBoxLayout) == 0x6e8);
 
 struct TaggedListBox : View<TaggedListBox, TaggedListBoxLayout> {
 	using View::View;
-	CIV3_FIELDS(values, count, capacity, parent)
+	CIV3_FIELDS(values, count, capacity, parent, fixed_form, fixed_part)
 
 	ListBox box() const { return {mem, addr}; }
 
 	// Where its form is, as its constructor's vbtable places it (the list
 	// box's own fields and the tagged list box's, then the form's vtordisp
 	// at 0x70): what its form's slots are given as `this`.
-	static constexpr uint32_t form_at = 0x74;
+	static constexpr uint32_t form_at = offsetof(TaggedListBoxLayout, fixed_form);
 	// And its list part, after the form and its vtordisp at 0x5e8: what
 	// the part's slots are given.
-	static constexpr uint32_t part_at = 0x5ec;
+	static constexpr uint32_t part_at = offsetof(TaggedListBoxLayout, fixed_part);
+
+	// From the fixed base address after any construction displacement was applied.
+	static TaggedListBox from_form(Form form) { return {form.mem, form.addr - form_at}; }
+	static TaggedListBox from_part(ListBoxBase part) { return {part.mem, part.addr - part_at}; }
 };
 
+CIV3_GLOBAL(list_box_notice, list_box_notice, uint32_t);
+
 namespace ui {
+
+uint32_t list_box_paint(rc::Cpu& c, Form self);
+uint32_t list_box_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y);
+uint32_t list_box_mouse_down(rc::Cpu& c, Form self, int32_t x, int32_t y);
+uint32_t list_box_key_down(rc::Cpu& c, Form self, uint32_t key);
+
 
 // Its constructor (0x00423500): its virtual bases (its form and its list
 // part, with its vbtable) where it is the most derived class, the list
 // box's own fields, its vtables, and no rows' values or parent.
+uint32_t tagged_list_box_form_delete(rc::Cpu& c, Form self, uint32_t flags);
+uint32_t tagged_list_box_surface_delete(rc::Cpu& c, Surface self, uint32_t flags);
+uint32_t tagged_list_box_part_delete(rc::Cpu& c, ListBoxBase self, uint32_t flags);
+uint32_t tagged_list_box_slot_84(rc::Cpu& c, Form self, uint32_t x, uint32_t y);
+
 TaggedListBox tagged_list_box_construct(rc::Cpu& c, TaggedListBox self, uint32_t most_derived);
 
 // Its destructor (0x004235e0), entered at its form: its vtables put back,
@@ -278,6 +342,8 @@ int32_t list_box_find(rc::Cpu& c, ListBox self, gaddr<const char> text);
 // The box emptied (0x00615e80): the cursor's refresh, the
 // list's part reset and the box's fields from their defaults.
 void list_box_clear(rc::Cpu& c, ListBox self);
+void list_box_draw_row(rc::Cpu& c, ListBox box, int32_t row);
+uint32_t list_box_draw(rc::Cpu& c, ListBox self);
 
 // The row of `id` selected (0x00615f20), or none where no row
 // has it, the parent told.
@@ -325,14 +391,15 @@ int32_t list_box_id_at(rc::Cpu& c, ListBoxBase self, int32_t row);
 // 0x74); the form's slots 0x78 and 0x98 with list_box_notice set; the
 // form's slot 0xe8; the scroll bar's notice (`how` -2 a column, -1 a row);
 // a row chosen (the callback and the parent told); and the wheel.
+void list_box_destruct(rc::Cpu& c, Form form);
 ListBox list_box_delete(rc::Cpu& c, Form form, uint32_t flags);
-uint32_t control_parent_slot_20(rc::Cpu& c, Form form);
+gaddr<ScrollBar> control_parent_slot_20(rc::Cpu& c, Form form);
 uint32_t control_parent_slot_24(rc::Cpu& c, Form form, uint32_t value);
 void list_box_forget_hover(rc::Cpu& c, Form form, uint32_t, uint32_t);
-void list_box_parent_slot_74(rc::Cpu& c, Form form, uint32_t a, uint32_t b);
-uint32_t list_box_notice_78(rc::Cpu& c, Form form, uint32_t a, uint32_t b);
-uint32_t list_box_notice_98(rc::Cpu& c, Form form, uint32_t a, uint32_t b);
-uint32_t list_box_form_slot_e8(rc::Cpu& c, Form form, uint32_t a, uint32_t b);
+void list_box_parent_slot_74(rc::Cpu& c, Form form, uint32_t x, uint32_t y);
+uint32_t list_box_notice_78(rc::Cpu& c, Form form, uint32_t x, uint32_t y);
+uint32_t list_box_notice_98(rc::Cpu& c, Form form, uint32_t x, uint32_t y);
+uint32_t list_box_form_slot_e8(rc::Cpu& c, Form form, uint32_t how, uint32_t value);
 void list_box_scroll(rc::Cpu& c, Form form, int32_t how, int32_t value);
 void list_box_chosen(rc::Cpu& c, Form form, uint32_t, uint32_t);
 void list_box_wheel(rc::Cpu& c, Form form, int32_t delta, uint32_t, uint32_t);
@@ -345,18 +412,30 @@ gaddr<char> name_list_next_name(rc::Cpu& c, NameList self);
 // the last where none has it.
 int32_t name_list_find_id(rc::Cpu& c, NameList self, int32_t id);
 
+uint32_t window_set_font(rc::Cpu& c, ListBoxBase self, DrawingFont main, uint32_t selected, uint32_t alternate);
+void window_set_text_color(rc::Cpu& c, ListBoxBase self, int32_t color, int32_t shadow, int32_t dx, int32_t dy);
+void list_set_selected_text_style(rc::Cpu& c, ListBoxBase self, int32_t color, int32_t shadow, int32_t dx, int32_t dy);
+void list_set_alternate_text_style(rc::Cpu& c, ListBoxBase self, int32_t color, int32_t shadow, int32_t dx, int32_t dy);
+uint32_t control_set_default_fonts(rc::Cpu& c, DrawingFont main, uint32_t selected, uint32_t alternate);
+void list_set_default_text_style(rc::Cpu& c, int32_t color, int32_t shadow, int32_t dx, int32_t dy, int32_t style);
+void list_part_select_id(rc::Cpu& c, ListBoxBase self, int32_t id);
+int32_t list_part_find_id(rc::Cpu& c, ListBoxBase self, int32_t id);
+
 } // namespace ui
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::ui::list_box_add, list_box_add);
 CIV3_NATIVE(thiscall, civ3::ui::list_box_find, list_box_find);
 CIV3_NATIVE(thiscall, civ3::ui::list_box_clear, list_box_clear);
+CIV3_NATIVE(thiscall, civ3::ui::list_box_draw_row, list_box_draw_row);
+CIV3_NATIVE(thiscall, civ3::ui::list_box_draw, list_box_draw);
 CIV3_NATIVE(thiscall, civ3::ui::list_box_select, list_box_select);
 CIV3_NATIVE(thiscall, civ3::ui::list_box_select_row, list_box_select_row);
 CIV3_NATIVE(thiscall, civ3::ui::list_box_refresh, list_box_refresh);
 CIV3_NATIVE(thiscall, civ3::ui::list_box_attach, list_box_attach);
 CIV3_NATIVE(thiscall, civ3::ui::list_box_selected_id, list_box_selected_id);
 CIV3_NATIVE(thiscall, civ3::ui::list_box_id_at, list_box_id_at);
+CIV3_NATIVE(thiscall, civ3::ui::list_box_destruct, list_box_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::list_box_delete, list_box_delete);
 CIV3_NATIVE(thiscall, civ3::ui::control_parent_slot_20, control_parent_slot_20);
 CIV3_NATIVE(thiscall, civ3::ui::control_parent_slot_24, control_parent_slot_24);
@@ -373,3 +452,28 @@ CIV3_NATIVE(thiscall, civ3::ui::list_box_form_slot_e8, list_box_form_slot_e8);
 CIV3_NATIVE(thiscall, civ3::ui::list_box_scroll, list_box_scroll);
 CIV3_NATIVE(thiscall, civ3::ui::list_box_chosen, list_box_chosen);
 CIV3_NATIVE(thiscall, civ3::ui::list_box_wheel, list_box_wheel);
+
+CIV3_NATIVE(thiscall, civ3::ui::window_set_font, window_set_font);
+CIV3_NATIVE(thiscall, civ3::ui::window_set_text_color, window_set_text_color);
+CIV3_NATIVE(thiscall, civ3::ui::list_set_selected_text_style, list_set_selected_text_style);
+CIV3_NATIVE(thiscall, civ3::ui::list_set_alternate_text_style, list_set_alternate_text_style);
+CIV3_NATIVE(cdecl, civ3::ui::control_set_default_fonts, control_set_default_fonts);
+CIV3_NATIVE(cdecl, civ3::ui::list_set_default_text_style, list_set_default_text_style);
+CIV3_NATIVE(thiscall, civ3::ui::list_part_select_id, list_part_select_id);
+CIV3_NATIVE(thiscall, civ3::ui::list_part_find_id, list_part_find_id);
+
+CIV3_NATIVE(thiscall, civ3::ui::list_box_paint, list_box_paint);
+CIV3_NATIVE(thiscall, civ3::ui::list_box_mouse_move, list_box_mouse_move);
+CIV3_NATIVE(thiscall, civ3::ui::list_box_mouse_down, list_box_mouse_down);
+CIV3_NATIVE(thiscall, civ3::ui::list_box_key_down, list_box_key_down);
+
+CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_form_delete, tagged_list_box_form_delete);
+CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_surface_delete, tagged_list_box_surface_delete);
+CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_part_delete, tagged_list_box_part_delete);
+CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_84, tagged_list_box_slot_84);
+
+namespace civ3::ui {
+civ3::ListBox list_box_construct(rc::Cpu& c, ListBox self, uint32_t most_derived);
+} // namespace civ3::ui
+
+CIV3_NATIVE(thiscall, civ3::ui::list_box_construct, list_box_construct);

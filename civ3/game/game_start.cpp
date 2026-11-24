@@ -10,6 +10,27 @@
 // dialog's texts are formatted on the host: the original's _itoa buffer
 // in its frame is read by nothing else.
 
+#include "civ3/engine/files.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/game/native/count_bits.h"
+#include "civ3/ui/native/popup_setters.h"
+#include "civ3/engine/native/snippets.h"
+#include "civ3/engine/native/text_fields.h"
+#include "civ3/engine/native/dataio.h"
+#include "civ3/engine/native/form.h"
+#include "civ3/ui/controls.h"
+#include "civ3/ui/native/error_message.h"
+#include "civ3/guest/frame.h"
+#include "civ3/crt/runtime.h"
+#include "civ3/net/multiplayer.h"
+#include "civ3/game/native/game_start.h"
+#include "civ3/game/biq/government.h"
+#include "civ3/game/map_queries.h"
+#include "civ3/game/native/dates.h"
+#include "civ3/ui/civilopedia.h"
+#include "civ3/ui/main_screen.h"
+#include "civ3/source_literals.h"
+#include "civ3/guest/override.h"
 #include "platform/input.h"
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/civilization.h"
@@ -26,44 +47,30 @@
 #include "civ3/game/player.h"
 #include "civ3/game/save.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/override.h"
 #include "civ3/ui/popup.h"
 
 #include <charconv>
 #include <cstring>
 
-CIV3_HAND_WRITTEN(game_setup_is_playable);
-CIV3_HAND_WRITTEN(count_bits);
-CIV3_HAND_WRITTEN(window_shown);
-CIV3_HAND_WRITTEN(form_reset);
-CIV3_HAND_WRITTEN(error_message);
-CIV3_HAND_WRITTEN(map_largest_adjacent_sea);
-CIV3_HAND_WRITTEN(message_log_begin_progress);
-CIV3_HAND_WRITTEN(message_log_progress);
-CIV3_HAND_WRITTEN(race_in_play);
-CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_HAND_WRITTEN(rand);
-CIV3_HAND_WRITTEN(get_popup_form);
-CIV3_HAND_WRITTEN(date_append_text);
-CIV3_HAND_WRITTEN(text_param_string);
-CIV3_HAND_WRITTEN(player_leader_name);
-CIV3_HAND_WRITTEN(player_leader_gender);
-CIV3_HAND_WRITTEN(government_leader_title);
-CIV3_HAND_WRITTEN(scenario_researcher_name);
-CIV3_HAND_WRITTEN(append_trait_name);
-CIV3_HAND_WRITTEN(player_tech_cost);
-CIV3_HAND_WRITTEN(civilopedia_link);
-CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_HAND_WRITTEN(popup_set_title);
-CIV3_HAND_WRITTEN(popup_show);
-CIV3_HAND_WRITTEN(dataio_construct);
-CIV3_HAND_WRITTEN(dataio_destruct);
-CIV3_HAND_WRITTEN(date_construct);
-CIV3_HAND_WRITTEN(date_set_turn);
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_dawn_of_man, "DAWN_OF_MAN");
+CIV3_STRING(str_dawn_of_man_bare, "DAWN_OF_MAN_BARE");
+CIV3_STRING(str_dawn_of_man_no_bonus, "DAWN_OF_MAN_NO_BONUS");
+CIV3_STRING(str_dawn_of_man_no_techs, "DAWN_OF_MAN_NO_TECHS");
+CIV3_STRING(str_dawn_of_scenario, "DAWN_OF_SCENARIO");
+CIV3_STRING(str_gcon_strengths, "GCON_Strengths");
+
+} // namespace source_literals
+} // namespace
+
 
 namespace {
 
+using civ3::Bytes;
 using civ3::Field;
+using civ3::Local;
 using civ3::Game;
 using civ3::Map;
 using civ3::Player;
@@ -72,7 +79,6 @@ using civ3::Tile;
 using civ3::gaddr;
 using rc::Cpu;
 namespace biq = civ3::biq;
-namespace globals = civ3::globals;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
@@ -91,23 +97,6 @@ constexpr uint32_t label_players = labels::customizing_players, label_civilizati
 constexpr uint32_t label_placing = labels::configuring_human, label_player = labels::configuring_ai;
 constexpr uint32_t label_relations = labels::assigning_colors;
 
-// The network game's players' records (mp_player.h), which a hotseat game's
-// players come from: the custom leader's fields, the civilization (-1 none,
-// the RACE count for a random one) and the kind of player, a person (3 or
-// 4) or the AI (2).
-constexpr uint32_t mp_record_size = civ3::mp_player::size;
-constexpr uint32_t mp_leader_name = 0x000, mp_formal_name = 0x104, mp_noun = 0x208, mp_adjective = 0x30c;
-constexpr uint32_t mp_leader_title = 0x410, mp_gender = 0x514, mp_civ = 0x628, mp_kind = 0x630;
-constexpr int32_t mp_ai = 2, mp_person = 3, mp_host = 4;
-
-uint32_t mp_record(int32_t i) { return globals::mp_player_records + u32(i) * mp_record_size; }
-Field<int32_t> mp_civ_of(const Cpu& c, int32_t i) { return {c.mem, mp_record(i) + mp_civ}; }
-int32_t mp_kind_of(const Cpu& c, int32_t i) { return Field<int32_t>(c.mem, mp_record(i) + mp_kind); }
-bool mp_human(const Cpu& c, int32_t i) {
-	const int32_t k = mp_kind_of(c, i);
-	return k == mp_host || k == mp_person;
-}
-
 // The Game::flags bit by which a random civilization goes first to one of
 // the culture group of a player on the same landmass: the player setup's
 // "Culturally Linked Start Loc." rule.
@@ -120,12 +109,9 @@ constexpr int32_t alliance_war_bb0 = 1000000, alliance_war_weariness = 0x78;
 // Player::contact and Player::treaties bits that the alliances set.
 constexpr uint32_t contact_met = 1, contact_allied = 3, treaty_alliance = 4;
 
-Player player_at(const Cpu& c, int32_t i) { return {c, globals::players + u32(i) * civ3::elem_size<Player>}; }
-Field<int32_t> screen_player(const Cpu& c) { return {c.mem, globals::screen_player}; }
-uint32_t civilization(const Cpu& c, int32_t index) {
-	return civ3::the_scenario(c).civilizations().get() + u32(index) * civ3::elem_size<biq::Civilization>;
-}
-biq::Civilization race(const Cpu& c, int32_t index) { return {c.mem, civilization(c, index)}; }
+Player player_at(const Cpu& c, int32_t i) { return civ3::player(c, u32(i)); }
+Field<int32_t> screen_player(const Cpu& c) { return civ3::the_main_screen(c).screen_player(); }
+biq::Civilization race(const Cpu& c, int32_t index) { return civ3::the_scenario(c).civilizations()[u32(index)]; }
 // A LEAD record by a player's slot, the barbarians' slot 0 giving the one
 // before the array, as the original indexes it.
 biq::Leader leader_of(const Cpu& c, int32_t slot) { return civ3::the_scenario(c).leaders()[u32(slot - 1)]; }
@@ -137,53 +123,52 @@ bool scenario_players(const Scenario& s) { return s.leader_count() > 0 && s.firs
 
 // The civilization a player of the game was given (`civs`), for the
 // players other than the barbarians and the screen player, in their order.
-Field<int32_t> civ_of(const Cpu& c, gaddr<int32_t> civs, int32_t i, int32_t screen) {
-	const uint32_t at = u32(i) * 4 - 4 - (i >= screen ? 4u : 0u);
-	return {c.mem, civs.addr + at};
+Local<int32_t> civ_of(const Cpu& c, gaddr<int32_t> civs, int32_t i, int32_t screen) {
+	const uint32_t at = (u32(i) - 1 - (i >= screen ? 1u : 0u)) * sizeof(int32_t);
+	return Bytes(c, civs).at<int32_t>(at);
 }
 
 bool seafaring(Cpu& c, int32_t civ) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, civilization(c, civ), biq::Civilization::has_trait_slot,
-	                                             {biq::Civilization::seafaring})) != 0;
+	return static_cast<uint8_t>(race(c, civ).has_trait_at(c, depth, static_cast<int32_t>(biq::Civilization::seafaring))) != 0;
 }
 bool playable(Cpu& c, int32_t civ) {
-	return civ3::method_at(c, depth, civ3_game_setup_is_playable, globals::game_setup, {u32(civ)}) != 0;
+	return static_cast<uint32_t>(civ3::direct_at<civ3::biq::game_setup::is_playable>(c, depth,
+		civ3::the_scenario(c).game_setup(), civ)) != 0;
 }
-bool in_play(Cpu& c, int32_t civ) { return civ3::method_at(c, depth, civ3_race_in_play, civilization(c, civ)) != 0; }
-int16_t landmass_at(Cpu& c, Tile t) { return static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_landmass_slot)); }
+bool in_play(Cpu& c, int32_t civ) { return civ3::direct_at<civ3::biq::civilization::in_play>(c, depth,
+	race(c, civ)) != 0; }
+int16_t landmass_at(Cpu& c, Tile t) { return static_cast<int16_t>(::civ3::Tile(c, t.addr).get_landmass_at(c, depth)); }
 
 // The progress dialog's step with the text of a label (cleared, then the
 // label appended, as the original's strcat).
 uint32_t label_text(Cpu& c, uint32_t label) {
-	rc::wr8(c.mem, globals::temp_str, 0);
-	const uint32_t text = Field<uint32_t>(c.mem, Field<uint32_t>(c.mem, globals::text_labels) + label);
-	civ3::copy_str(c, globals::temp_str, civ3::method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer, {text}));
-	return globals::temp_str;
+	civ3::temp_str(c).bytes()[0] = 0;
+	const uint32_t text = civ3::text_labels(c)[label / sizeof(uint32_t)].get();
+	const gaddr<char> value = civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
+		civ3::the_text_buffer(c), text);
+	Bytes(c, civ3::temp_str(c).addr).strcpy(Bytes(c, value));
+	return civ3::temp_str(c).addr;
 }
 void log_progress(Cpu& c, uint32_t flag, uint32_t text) {
-	civ3::method_at(c, depth, civ3_message_log_progress, globals::main_gui, {flag, text});
+	civ3::direct_at<civ3::ui::message_log_progress>(c, depth, civ3::the_main_gui(c), flag, text);
 }
 void log_label(Cpu& c, uint32_t label, uint32_t flag = 1) { log_progress(c, flag, label_text(c, label)); }
 // A player's step: the label, the image's " ", its number, the image's
 // "...".
 void log_player(Cpu& c, int32_t i) {
 	label_text(c, label_player);
-	uint32_t end = globals::temp_str;
-	while (rc::rd8(c.mem, end)) ++end;
-	const auto append = [&](uint32_t from) {
-		for (uint8_t b; (b = rc::rd8(c.mem, from++)) != 0;) rc::wr8(c.mem, end++, b);
-		rc::wr8(c.mem, end, 0);
-	};
+	const Bytes out(c, civ3::temp_str(c).addr);
 	char number[16] = {};
 	std::to_chars(number, number + sizeof number - 1, i);
-	append(globals::str_space);
-	for (const char* d = number; *d; ++d) rc::wr8(c.mem, end++, static_cast<uint8_t>(*d));
-	append(globals::str_ellipsis);
-	log_progress(c, 1, globals::temp_str);
+	out.strcat(::civ3::source_literals::str_space.get());
+	out.strcat(number);
+	out.strcat(::civ3::source_literals::str_ellipsis.get());
+	log_progress(c, 1, out.addr);
 }
 
 void start(Cpu& c, int32_t i, int32_t civ) { civ3::direct_at<civ3::players::start>(c, depth, player_at(c, i), civ); }
-void error(Cpu& c) { civ3::call_at(c, depth, civ3_error_message, {globals::str_start_loc_error, 1}); }
+void error(Cpu& c) { civ3::direct_at<civ3::ui::error_message>(c, depth,
+	::civ3::source_literals::str_start_loc_error.ptr().addr, 1); }
 
 // A civilization by a draw of the C runtime's rand: the offset of the
 // first one looked at, of the RACE count less one (none for a count of 1
@@ -191,7 +176,7 @@ void error(Cpu& c) { civ3::call_at(c, depth, civ3_error_message, {globals::str_s
 int32_t draw(Cpu& c, int32_t civ_count) {
 	const uint32_t n = u32(civ_count - 1) & 0xffff;
 	if (n == 0) return 0;
-	const int32_t r = static_cast<int32_t>(civ3::call_at(c, depth, civ3_rand));
+	const int32_t r = static_cast<int32_t>(civ3::direct_at<civ3::crt::rand>(c, depth));
 	return (r % static_cast<int32_t>(n)) & 0xffff;
 }
 
@@ -237,20 +222,21 @@ int32_t random_civ(Cpu& c, int32_t i, int32_t count, const uint8_t (&placed)[32]
 }
 
 void copy_leader(Cpu& c, const civ3::CustomLeader& leader, int32_t slot) {
-	civ3::guest_copy(c, player_at(c, slot).custom_leader_name().addr, leader.addr, sizeof(civ3::CustomLeaderLayout));
+	Bytes(c, player_at(c, slot).custom_leader_name().addr).copy(Bytes(c, leader.addr), sizeof(civ3::CustomLeaderLayout));
 }
 
 // A hotseat player's custom leader from its network record: the name, and
 // the other texts and the gender where they are set.
 void copy_mp_leader(Cpu& c, int32_t i) {
 	const Player p = player_at(c, i);
-	const uint32_t r = mp_record(i);
-	civ3::copy_str(c, p.custom_leader_name().addr, r + mp_leader_name);
-	if (rc::rd8(c.mem, r + mp_adjective)) civ3::copy_str(c, p.custom_adjective().addr, r + mp_adjective);
-	if (rc::rd8(c.mem, r + mp_formal_name)) civ3::copy_str(c, p.custom_formal_name().addr, r + mp_formal_name);
-	if (const int32_t g = Field<int32_t>(c.mem, r + mp_gender)) p.custom_gender() = g;
-	if (rc::rd8(c.mem, r + mp_noun)) civ3::copy_str(c, p.custom_noun().addr, r + mp_noun);
-	if (rc::rd8(c.mem, r + mp_leader_title)) civ3::copy_str(c, p.custom_leader_title().addr, r + mp_leader_title);
+	const civ3::mp_player::Record record = civ3::mp_player::record(c, u32(i));
+	const auto copy = [&](uint32_t to, uint32_t from) { Bytes(c, to).strcpy(Bytes(c, from)); };
+	copy(p.custom_leader_name().addr, record.name().addr);
+	if (record.adjective().bytes()[0]) copy(p.custom_adjective().addr, record.adjective().addr);
+	if (record.formal_name().bytes()[0]) copy(p.custom_formal_name().addr, record.formal_name().addr);
+	if (const int32_t gender = record.gender()) p.custom_gender() = gender;
+	if (record.noun().bytes()[0]) copy(p.custom_noun().addr, record.noun().addr);
+	if (record.title().bytes()[0]) copy(p.custom_leader_title().addr, record.title().addr);
 }
 
 // A seafaring player's start location swapped with the first coastal one
@@ -338,7 +324,7 @@ void choose_colours(Cpu& c, int32_t count) {
 // The scenario's alliances: players of one alliance allied, those of two
 // alliances at war at war with each other, their deals cancelled.
 void set_alliances(Cpu& c, int32_t count) {
-	const biq::GameSetup setup{c.mem, globals::game_setup};
+	const biq::GameSetup setup = civ3::the_scenario(c).game_setup();
 	for (int32_t o = 0; o <= count; ++o) {
 		if (setup.playable_civ_count() <= 0) break;
 		const Player p = player_at(c, o);
@@ -352,12 +338,9 @@ void set_alliances(Cpu& c, int32_t count) {
 				p.contact()[u32(k)] |= contact_allied;
 				continue;
 			}
-			const uint32_t war = globals::game_setup + uint32_t{offsetof(biq::GameSetupLayout, alliance_wars)} +
-			                     u32(a) * 20 + u32(b) * 4;
-			if (Field<int32_t>(c.mem, war) == 0) continue;
+			if (setup.alliance_wars()[u32(a)][u32(b)] == 0) continue;
 			// Its first relation with the other, of the 19 a player has.
-			Field<int32_t> relation{c.mem, p.addr + uint32_t{offsetof(civ3::PlayerLayout, relations)} + u32(k) * 0x4c};
-			++relation;
+			++p.relations()[u32(k)][0];
 			p.at_war()[u32(k)] = 1;
 			p.contact()[u32(k)] |= contact_met;
 			p.unknown_bb0()[u32(k)] = alliance_war_bb0;
@@ -372,7 +355,7 @@ void set_alliances(Cpu& c, int32_t count) {
 // array, as the original reads it.
 void set_embassies(Cpu& c, int32_t count) {
 	const Scenario s = civ3::the_scenario(c);
-	const biq::GameSetup setup{c.mem, globals::game_setup};
+	const biq::GameSetup setup = civ3::the_scenario(c).game_setup();
 	if (!scenario_players(s) || count < 0) return;
 	for (int32_t o = 0; o <= count; ++o) {
 		if (setup.playable_civ_count() <= 0) break;
@@ -402,8 +385,9 @@ void start_players(Cpu& c, int32_t count, gaddr<int32_t> civs, int32_t screen_ci
 	civ3::platform_at<platform::input::set_cursor>(c, depth, civ3::platform_at<platform::input::load_cursor>(c, depth, 0, idc_wait));
 	save_major(c) = current_save_major;
 	save_minor(c) = current_save_minor;
-	const bool started = Field<uint8_t>(c.mem, globals::cursor_busy_flag) == 0;
-	if (started) method_at(c, depth, civ3_message_log_begin_progress, globals::main_gui, {u32(plus(count, 5)), 1, 0});
+	const bool started = civ3::the_main_screen(c).cursor_busy_flag() == 0;
+	if (started) civ3::direct_at<civ3::ui::message_log_begin_progress>(c, depth,
+		civ3::the_main_gui(c), u32(plus(count, 5)), 1, 0);
 	log_label(c, label_starting, 0);
 
 	if (count > s.civilization_count() - 1) count = s.civilization_count() - 1;
@@ -425,8 +409,8 @@ void start_players(Cpu& c, int32_t count, gaddr<int32_t> civs, int32_t screen_ci
 			const biq::Leader r = leader_of(c, i);
 			if (r.custom_civ_data() == 0) continue;
 			const Player p = player_at(c, i);
-			copy_str(c, p.custom_leader_name().addr, r.name().addr);
-			if (rc::rd8(c.mem, p.custom_leader_name().addr)) p.custom_gender() = r.gender().get();
+			Bytes(c, p.custom_leader_name().addr).strcpy(Bytes(c, r.name().addr));
+			if (p.custom_leader_name().bytes()[0].get()) p.custom_gender() = r.gender().get();
 		}
 	}
 	game.is_offline_mp() = hotseat ? 1 : 0;
@@ -443,13 +427,13 @@ void start_players(Cpu& c, int32_t count, gaddr<int32_t> civs, int32_t screen_ci
 		// The people first (the last of them is the screen player), then
 		// the AIs of a chosen civilization, then those of a random one.
 		for (int32_t i = 1; i <= count; ++i) {
-			if (!mp_human(c, i)) continue;
+			if (!mp_player::record(c, u32(i)).human()) continue;
 			screen_player(c) = i;
 			if (start_at(i) < 0) {
 				error(c);
 				continue;
 			}
-			const int32_t civ = mp_civ_of(c, i);
+			const int32_t civ = mp_player::record(c, u32(i)).civ();
 			if (civ == -1) continue;
 			game.human_players() |= bit(i);
 			placed[i] = 1;
@@ -457,16 +441,16 @@ void start_players(Cpu& c, int32_t count, gaddr<int32_t> civs, int32_t screen_ci
 			copy_mp_leader(c, i);
 		}
 		for (int32_t i = 1; i <= count; ++i) {
-			const int32_t civ = mp_civ_of(c, i);
-			if (mp_kind_of(c, i) != mp_ai || placed[i] || start_at(i) < 0 || civ == s.civilization_count()) continue;
+			const int32_t civ = mp_player::record(c, u32(i)).civ();
+			if (mp_player::record(c, u32(i)).kind() != mp_player::ai || placed[i] || start_at(i) < 0 || civ == s.civilization_count()) continue;
 			placed[i] = 1;
 			game.races() |= bit(civ);
 		}
 		for (int32_t i = 1; i <= count; ++i) {
-			if (mp_kind_of(c, i) != mp_ai || placed[i] || start_at(i) < 0) continue;
-			if (mp_civ_of(c, i) != s.civilization_count()) continue;
+			if (mp_player::record(c, u32(i)).kind() != mp_player::ai || placed[i] || start_at(i) < 0) continue;
+			if (mp_player::record(c, u32(i)).civ() != s.civilization_count()) continue;
 			const int32_t civ = random_civ(c, i, count, placed);
-			mp_civ_of(c, i) = civ;
+			mp_player::record(c, u32(i)).civ() = civ;
 			if (civ == -1) continue;
 			game.races() |= bit(civ);
 			placed[i] = 1;
@@ -492,7 +476,7 @@ void start_players(Cpu& c, int32_t count, gaddr<int32_t> civs, int32_t screen_ci
 		}
 		for (int32_t i = 1; i <= count; ++i) {
 			if (i == screen_player(c) || placed[i] || start_at(i) < 0) continue;
-			Field<int32_t> slot = civ_of(c, civs, i, screen_player(c));
+			Local<int32_t> slot = civ_of(c, civs, i, screen_player(c));
 			if (slot != s.civilization_count()) continue;
 			const int32_t civ = random_civ(c, i, count, placed);
 			slot = civ;
@@ -514,7 +498,8 @@ void start_players(Cpu& c, int32_t count, gaddr<int32_t> civs, int32_t screen_ci
 		const int32_t index = static_cast<int32_t>(u32(at) & 0xffff);
 		const int32_t y = index / half, x = plus(y & 1, (index % half) * 2);
 		const int32_t sea = static_cast<int32_t>(
-			method_at(c, depth, civ3_map_largest_adjacent_sea, map.addr, {u32(x) & 0xffff, u32(y) & 0xffff}));
+			static_cast<uint32_t>(civ3::direct_at<civ3::map::largest_adjacent_sea>(c, depth, civ3::Map(c, map.addr),
+				static_cast<int32_t>(u32(x) & 0xffff), static_cast<int32_t>(u32(y) & 0xffff))));
 		if (sea != -1 && map.continents()[u32(sea)].tile_count() > coastal_sea) coastal[k] = 1;
 	}
 	if (s.start_location_count() == 0) {
@@ -530,15 +515,15 @@ void start_players(Cpu& c, int32_t count, gaddr<int32_t> civs, int32_t screen_ci
 			// The people keep a coastal start location of their own; then
 			// everyone's is swapped for one of the first eight slots'.
 			for (int32_t i = 0; i <= count; ++i) {
-				if (!mp_human(c, i)) continue;
-				const int32_t civ = mp_civ_of(c, i);
+				if (!mp_player::record(c, u32(i)).human()) continue;
+				const int32_t civ = mp_player::record(c, u32(i)).civ();
 				if (civ == 0 || civ == -1 || !seafaring(c, civ)) continue;
 				if (start_at(i) >= 0 && coastal[i] == 1) coastal[i] = 0;
 			}
 			for (int32_t i = 0; i <= count; ++i) {
-				const int32_t kind = mp_kind_of(c, i);
-				if (kind != mp_host && kind != mp_person && kind != mp_ai) continue;
-				const int32_t civ = mp_civ_of(c, i);
+				const int32_t kind = mp_player::record(c, u32(i)).kind();
+				if (kind != mp_player::remote && kind != mp_player::person && kind != mp_player::ai) continue;
+				const int32_t civ = mp_player::record(c, u32(i)).civ();
 				if (civ == 0 || civ == -1 || !seafaring(c, civ)) continue;
 				if (start_at(i) < 0) continue;
 				move_to_coast(start_at(i), i, 8, coastal, map);
@@ -551,18 +536,18 @@ void start_players(Cpu& c, int32_t count, gaddr<int32_t> civs, int32_t screen_ci
 	log_label(c, label_placing);
 	if (hotseat) {
 		for (int32_t i = 0; i <= count; ++i) {
-			if (!mp_human(c, i)) continue;
+			if (!mp_player::record(c, u32(i)).human()) continue;
 			screen_player(c) = i;
-			if (start_at(i) < 0 || mp_civ_of(c, i) == -1) continue;
+			if (start_at(i) < 0 || mp_player::record(c, u32(i)).civ() == -1) continue;
 			game.player_bits() |= bit(i);
-			start(c, i, mp_civ_of(c, i));
+			start(c, i, mp_player::record(c, u32(i)).civ());
 		}
 		for (int32_t i = 1; i <= count; ++i) {
-			if (mp_kind_of(c, i) != mp_ai || !placed[i] || start_at(i) < 0) continue;
-			if (mp_civ_of(c, i) == s.civilization_count()) continue;
+			if (mp_player::record(c, u32(i)).kind() != mp_player::ai || !placed[i] || start_at(i) < 0) continue;
+			if (mp_player::record(c, u32(i)).civ() == s.civilization_count()) continue;
 			log_player(c, i);
 			game.player_bits() |= bit(i);
-			start(c, i, mp_civ_of(c, i));
+			start(c, i, mp_player::record(c, u32(i)).civ());
 		}
 	} else {
 		const int32_t screen = screen_player(c);
@@ -578,7 +563,7 @@ void start_players(Cpu& c, int32_t count, gaddr<int32_t> civs, int32_t screen_ci
 			start(c, i, civ_of(c, civs, i, screen_player(c)));
 		}
 	}
-	game.last_player() = plus(static_cast<int32_t>(call(c, civ3_count_bits, {game.player_bits().get()})), -1);
+	game.last_player() = plus(static_cast<int32_t>(direct<count_bits>(c, game.player_bits().get())), -1);
 	log_label(c, label_relations);
 	choose_colours(c, count);
 	set_alliances(c, count);
@@ -586,12 +571,12 @@ void start_players(Cpu& c, int32_t count, gaddr<int32_t> civs, int32_t screen_ci
 	log_progress(c, 1, 0);
 
 	if (started) {
-		Field<uint8_t> busy{c.mem, globals::cursor_busy_flag};
-		if (busy || method_at(c, depth, civ3_window_shown, globals::cursor_object) != 0) {
-			civ3::platform_at<platform::input::set_cursor>(c, depth, Field<uint32_t>(c.mem, globals::cursor_handle));
+		Field<uint8_t> busy = civ3::the_main_screen(c).cursor_busy_flag();
+		if (busy || civ3::direct_at<civ3::engine::window_shown>(c, depth, civ3::Form(c, civ3::the_main_screen(c).cursor_object().addr).window()) != 0) {
+			civ3::platform_at<platform::input::set_cursor>(c, depth, civ3::the_main_screen(c).cursor_handle().get());
 			busy = 0;
 		}
-		method_at(c, depth, civ3_form_reset, globals::cursor_object);
+		civ3::direct_at<civ3::engine::form_reset>(c, depth, civ3::Form(c, civ3::the_main_screen(c).cursor_object().addr));
 	}
 	civ3::platform_at<platform::input::set_cursor>(c, depth, saved);
 }
@@ -621,30 +606,26 @@ constexpr int32_t default_free_techs = 4, most_listed = 4;
 constexpr int32_t first_year = -4000;
 
 void append(Cpu& c, uint32_t src) {
-	uint32_t end = globals::temp_str;
-	while (rc::rd8(c.mem, end)) ++end;
-	for (;; ++src, ++end) {
-		const uint8_t b = rc::rd8(c.mem, src);
-		rc::wr8(c.mem, end, b);
-		if (!b) break;
-	}
+	Bytes(c, civ3::temp_str(c).addr).strcat(Bytes(c, src));
 }
 
 // A list's separator after an item, `left` the items still to come: " and "
 // before the last, ", " before the others.
 void separate(Cpu& c, int32_t left) {
 	if (left == 1) {
-		append(c, globals::str_space);
-		append(c, civ3::method_at(c, dawn_depth, civ3_text_buffer_check_ptr, globals::text_buffer,
-		                          {Field<uint32_t>(c.mem, Field<uint32_t>(c.mem, globals::text_labels) + label_and)}));
-		append(c, globals::str_space);
+		append(c, ::civ3::source_literals::str_space.ptr().addr);
+		append(c, civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, dawn_depth,
+			civ3::the_text_buffer(c),
+			civ3::text_labels(c)[label_and / sizeof(uint32_t)].get()).addr);
+		append(c, ::civ3::source_literals::str_space.ptr().addr);
 	} else if (left != 0) {
-		append(c, globals::str_comma_space);
+		append(c, ::civ3::source_literals::str_comma_space.ptr().addr);
 	}
 }
 
 void param(Cpu& c, uint32_t depth, uint32_t k, uint32_t text) {
-	civ3::call_at(c, depth, civ3_text_param_string, {k, text, none, none});
+	civ3::direct_at<civ3::engine::text_param_string>(c, depth, k, text, static_cast<int32_t>(none),
+		static_cast<int32_t>(none));
 }
 
 } // namespace
@@ -658,41 +639,43 @@ void param(Cpu& c, uint32_t depth, uint32_t k, uint32_t text) {
 // scenario's DAWN_OF_SCENARIO, with the civilization's adjective and noun,
 // where the setup's 1a72 is set), "only OK" in a network game; its title
 // the scenario's or the era's (none at 4000 BC).
-CIV3_CDECL(game_start_single) {
+void civ3::game::game_start_single(rc::Cpu& c) {
 	constexpr uint32_t depth = dawn_depth;
-	const uint32_t popup = civ3::call_at(c, 0xac, civ3_get_popup_form);
+	const Popup popup = deref(c, direct_at<ui::get_popup_form>(c, 0xac));
 	const Game game = civ3::the_game(c);
-	if (static_cast<int32_t>(game.human_players().get()) <= 0) return popup;
+	if (static_cast<int32_t>(game.human_players().get()) <= 0) return;
 	const int32_t sp = screen_player(c);
 	const Player p = player_at(c, sp);
-	rc::wr8(c.mem, globals::temp_str, 0);
-	civ3::call_at(c, depth, civ3_date_append_text);
-	param(c, depth, param_date, globals::temp_str);
-	param(c, depth, param_leader, civ3::method_at(c, depth + 8, civ3_player_leader_name, p.addr));
+	civ3::temp_str(c).bytes()[0] = 0;
+	civ3::direct_at<civ3::game::date_append_text>(c, depth);
+	param(c, depth, param_date, civ3::temp_str(c).addr);
+	param(c, depth, param_leader, civ3::direct_at<civ3::players::leader_name>(c, depth + 8, civ3::Player(c, p.addr)).addr);
 	{
 		const uint32_t government = u32(p.government());
-		const uint32_t gender = civ3::method_at(c, depth + 8, civ3_player_leader_gender, p.addr);
-		param(c, depth, param_title, civ3::method_at(c, depth + 8, civ3_government_leader_title, globals::leader_titles, {government, gender}));
+		const uint32_t gender = static_cast<uint32_t>(civ3::direct_at<civ3::players::leader_gender>(c, depth + 8, civ3::Player(c, p.addr)));
+		param(c, depth, param_title, civ3::direct_at<civ3::biq::government::leader_title>(c, depth + 8,
+			biq::government::leader_title_receiver(c).addr, static_cast<int32_t>(government), static_cast<int32_t>(gender)).addr);
 	}
-	param(c, depth, param_researcher, civ3::method_at(c, depth + 8, civ3_scenario_researcher_name, globals::scenario, {u32(p.era())}));
+	param(c, depth, param_researcher, civ3::direct_at<civ3::biq::researcher_name>(c, depth + 8,
+		the_scenario(c), u32(p.era())).addr);
 	const biq::Civilization civ = race(c, p.race());
-	const auto has_trait = [&](int32_t t) { return static_cast<uint8_t>(civ3::virtual_at(c, depth, civ.addr, biq::Civilization::has_trait_slot, {u32(t)})) != 0; };
+	const auto has_trait = [&](int32_t t) { return static_cast<uint8_t>(::civ3::biq::Civilization(c, civ.addr).has_trait_at(c, depth, t)) != 0; };
 	int32_t traits = 0;
 	for (int32_t t = 0; t < 8; ++t)
 		if (has_trait(t)) ++traits;
-	rc::wr8(c.mem, globals::temp_str, 0);
+	civ3::temp_str(c).bytes()[0] = 0;
 	bool any_trait = false;
 	for (int32_t t = 0; t < 8 && traits != 0; ++t) {
 		if (!has_trait(t)) continue;
-		append(c, globals::str_link_open);
+		append(c, ::civ3::source_literals::str_link_open.ptr().addr);
 		any_trait = true;
-		civ3::method_at(c, depth, civ3_append_trait_name, civ3::the_scenario(c).flavors().get(), {u32(t)});
-		append(c, globals::str_link_equals);
-		append(c, globals::str_gcon_strengths);
-		append(c, globals::str_link_close);
+		civ3::direct_at<append_trait_name>(c, depth, *civ3::the_scenario(c).flavors(), t);
+		append(c, ::civ3::source_literals::str_link_equals.ptr().addr);
+		append(c, ::source_literals::str_gcon_strengths.ptr().addr);
+		append(c, ::civ3::source_literals::str_link_close.ptr().addr);
 		separate(c, --traits);
 	}
-	if (any_trait) param(c, depth, param_traits, globals::temp_str);
+	if (any_trait) param(c, depth, param_traits, civ3::temp_str(c).addr);
 
 	// The leader's slot: its index less one, as the scenario's LEAD records
 	// count the barbarians' out.
@@ -701,14 +684,14 @@ CIV3_CDECL(game_start_single) {
 	const auto own_techs = [&] { return scenario_players(s) && s.leaders()[u32(slot)].custom_civ_data() != 0; };
 	const int32_t free_techs = own_techs() ? int32_t{s.leaders()[u32(slot)].start_tech_count()} : default_free_techs;
 	const auto free_tech = [&](int32_t k) -> int32_t {
-		if (own_techs()) return Field<int32_t>(c.mem, s.leaders()[u32(slot)].start_techs().get() + 4 * u32(k));
-		return static_cast<int32_t>(civ3::virtual_at(c, depth, civ.addr, biq::Civilization::get_free_tech_slot, {u32(k)}));
+		if (own_techs()) return s.leaders()[u32(slot)].start_techs()[u32(k)];
+		return static_cast<int32_t>(::civ3::biq::Civilization(c, civ.addr).get_free_tech_at(c, depth, k));
 	};
 	int32_t listed = 0;
 	for (int32_t k = 0; k < free_techs; ++k)
 		if (free_tech(k) > -1) ++listed;
 	if (listed >= most_listed) listed = most_listed;
-	rc::wr8(c.mem, globals::temp_str, 0);
+	civ3::temp_str(c).bytes()[0] = 0;
 	bool any_tech = false;
 	struct Kept {
 		int32_t tech, cost;
@@ -717,7 +700,8 @@ CIV3_CDECL(game_start_single) {
 	for (int32_t k = 0; k < free_techs; ++k) {
 		const int32_t tech = free_tech(k);
 		if (tech <= -1) continue;
-		const int32_t cost = static_cast<int32_t>(civ3::method_at(c, depth, civ3_player_tech_cost, p.addr, {u32(tech), 1}));
+		const int32_t cost = civ3::direct_at<civ3::players::tech_cost>(c, depth,
+			civ3::Player(c, p.addr), tech, true);
 		bool placed = false;
 		for (auto& e : kept)
 			if (e.tech == -1) {
@@ -732,67 +716,70 @@ CIV3_CDECL(game_start_single) {
 				break;
 			}
 	}
-	const uint32_t digits = c.esp - dawn_date_at;
+	const uint32_t digits = civ3::Frame(c).local<char[sizeof(civ3::DateLayout)]>(dawn_date_at).addr;
 	for (int32_t k = 0; k < most_listed && listed > 0; ++k) {
 		const int32_t tech = kept[k].tech;
 		if (tech == -1) continue;
-		append(c, globals::str_link_open);
+		append(c, ::civ3::source_literals::str_link_open.ptr().addr);
 		any_tech = true;
-		append(c, civ3::Ptr<biq::Tech>(c.mem, globals::scenario_techs)[u32(tech)].name().addr);
-		append(c, globals::str_link_equals);
-		civ3::crt::write_decimal(c, digits, static_cast<int32_t>(civ3::method_at(c, depth, civ3_civilopedia_link, globals::civilopedia, {u32(tech), 6})));
+		append(c, civ3::the_scenario(c).techs()[u32(tech)].name().addr);
+		append(c, ::civ3::source_literals::str_link_equals.ptr().addr);
+		civ3::crt::write_decimal(c, digits, civ3::direct_at<civ3::ui::civilopedia_link>(c,
+			depth, civ3::the_civilopedia(c), tech, 6));
 		append(c, digits);
-		append(c, globals::str_link_close);
+		append(c, ::civ3::source_literals::str_link_close.ptr().addr);
 		separate(c, --listed);
 	}
-	if (any_tech) param(c, depth, param_techs, globals::temp_str);
+	if (any_tech) param(c, depth, param_techs, civ3::temp_str(c).addr);
 
-	const bool scenario_intro = rc::rd8(c.mem, globals::game_setup_unknown_1a72) != 0;
+	const bool scenario_intro = civ3::the_scenario(c).game_setup().unknown_1a72().get() != 0;
 	uint32_t key;
 	if (scenario_intro) {
-		param(c, depth, param_adjective, civ3::virtual_at(c, depth + 8, civ.addr, biq::Civilization::get_adjective_slot));
-		param(c, depth, param_researcher, civ3::virtual_at(c, depth + 8, civ.addr, biq::Civilization::get_noun_slot));
-		key = globals::str_dawn_of_scenario;
+		param(c, depth, param_adjective, ::civ3::biq::Civilization(c, civ.addr).get_adjective_at(c, depth + 8).addr);
+		param(c, depth, param_researcher, ::civ3::biq::Civilization(c, civ.addr).get_noun_at(c, depth + 8).addr);
+		key = ::source_literals::str_dawn_of_scenario.ptr().addr;
 	} else if (!any_tech) {
-		key = any_trait ? globals::str_dawn_of_man_no_techs : globals::str_dawn_of_man_bare;
+		key = any_trait ? ::source_literals::str_dawn_of_man_no_techs.ptr().addr : ::source_literals::str_dawn_of_man_bare.ptr().addr;
 	} else {
-		key = any_trait ? globals::str_dawn_of_man : globals::str_dawn_of_man_no_bonus;
+		key = any_trait ? ::source_literals::str_dawn_of_man.ptr().addr : ::source_literals::str_dawn_of_man_no_bonus.ptr().addr;
 	}
-	const uint32_t flags = static_cast<uint8_t>(civ3::call_at(c, depth, civ3_is_multiplayer)) ? 0x4000u : 0u;
-	civ3::virtual_at(c, depth, popup, civ3::Popup::text_slot, {globals::script_path, key, none, 0, flags, 0});
+	const uint32_t flags = static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) ? 0x4000u : 0u;
+	popup.set_script_text_at(c, depth, civ3::script_path(c).addr, key, static_cast<int32_t>(none), 0, flags, 0);
 	if (scenario_intro) {
-		civ3::method_at(c, depth, civ3_popup_set_title, popup, {globals::scenario_title});
+		civ3::direct_at<civ3::ui::popup_set_title>(c, depth, popup, the_scenario(c).version().title().addr);
 	} else {
-		const civ3::Date date(c, c.esp - dawn_date_at);
-		civ3::method_at(c, depth, civ3_dataio_construct, date.addr);
-		date.io().vtable() = globals::date_vtable;
-		civ3::method_at(c, depth, civ3_date_construct, date.addr);
-		civ3::method_at(c, depth, civ3_date_set_turn, date.addr, {u32(game.turn())});
+		const civ3::Date date = civ3::Frame(c).local<civ3::Date>(dawn_date_at);
+		civ3::direct_at<civ3::engine::dataio_construct>(c, depth, civ3::DataIO(c, date.addr));
+		date.io().vtable() = CIV3_VTABLE(date_vtable).addr;
+		civ3::direct_at<civ3::date::construct>(c, depth, civ3::Date(c, date.addr));
+		civ3::direct_at<civ3::date::set_turn>(c, depth, civ3::Date(c, date.addr), game.turn());
 		if (date.unit() != 0 || date.year() == 0 || date.year() != first_year) {
-			const biq::Era era = civ3::Ptr<biq::Era>(c.mem, globals::scenario_eras)[u32(p.era())];
-			civ3::method_at(c, depth, civ3_popup_set_title, popup, {era.name().addr});
+			const biq::Era era = civ3::the_scenario(c).eras()[u32(p.era())];
+			civ3::direct_at<civ3::ui::popup_set_title>(c, depth, popup, era.name().addr);
 		}
-		civ3::method_at(c, depth, civ3_dataio_destruct, date.addr);
+		civ3::direct_at<civ3::engine::dataio_destruct>(c, depth, civ3::DataIO(c, date.addr));
 	}
-	return civ3::method_at(c, depth, civ3_popup_show, popup, {0, 0});
+	civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0);
 }
-CIV3_HAND_WRITTEN(game_start_single);
+CIV3_ADAPTER(game_start_single, civ3::game::game_start_single);
 
 
 // The save format set to the current one, which a new game is written in
 // (start_players inlines it).
-CIV3_CDECL(save_version_reset) {
+void civ3::game::save_version_reset(rc::Cpu& c) {
 	civ3::save_major(c) = current_save_major;
 	civ3::save_minor(c) = current_save_minor;
-	return c.eax;
+	return;
 }
+CIV3_ADAPTER(save_version_reset, civ3::game::save_version_reset);
 
 // append_trait_name(trait): the trait's name (its label, through the text
 // buffer's check) appended to the temporary string. Its callers' ecx is
 // the scenario's flavours, which it does not read.
-CIV3_THISCALL(append_trait_name, 1) {
+void civ3::game::append_trait_name(rc::Cpu& c, biq::Flavors, int32_t trait) {
 	constexpr uint32_t depth = 8;
-	const uint32_t label = rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + civ3::labels::traits + 4 * A(0));
-	append(c, civ3::method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer, {label}));
-	return c.eax;
+	const uint32_t label = civ3::labels::traits / sizeof(uint32_t) + u32(trait);
+	append(c, civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
+		civ3::the_text_buffer(c), civ3::text_labels(c)[label].get()).addr);
 }
+CIV3_ADAPTER(append_trait_name, civ3::game::append_trait_name);

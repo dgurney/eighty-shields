@@ -4,6 +4,9 @@
 // unit, of a tech to take from another, of the city an uprising's message
 // names and of a rival's city to sabotage or turn by propaganda.
 
+#include "civ3/game/scenario.h"
+#include "civ3/game/map_queries.h"
+#include "civ3/game/trade_net.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/tech.h"
 #include "civ3/game/biq/unit_type.h"
@@ -15,20 +18,15 @@
 #include "civ3/game/sight.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
+#include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 
 #include <cstdint>
 
-CIV3_HAND_WRITTEN(trade_net_recompute_resources);
-CIV3_HAND_WRITTEN(find_nearest_city);
-CIV3_HAND_WRITTEN(count_units_at);
-CIV3_HAND_WRITTEN(city_count_citizens_of_race);
-CIV3_HAND_WRITTEN(city_count_improvements_with_flag);
 
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::Map;
 using civ3::Player;
 using civ3::Tile;
@@ -48,13 +46,13 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t times(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) * u32(b)); }
 uint32_t bit(int32_t id) { return 1u << (u32(id) & 31); }
 
-UnitType unit_type(const Cpu& c, int32_t t) { return civ3::Ptr<UnitType>(c.mem, civ3::globals::scenario_unit_types)[u32(t)]; }
-civ3::biq::Tech tech(const Cpu& c, int32_t t) { return civ3::Ptr<civ3::biq::Tech>(c.mem, civ3::globals::scenario_techs)[u32(t)]; }
-int32_t tech_count(const Cpu& c) { return Field<int32_t>(c.mem, civ3::globals::scenario_tech_count); }
+UnitType unit_type(const Cpu& c, int32_t t) { return civ3::the_scenario(c).unit_types()[u32(t)]; }
+civ3::biq::Tech tech(const Cpu& c, int32_t t) { return civ3::the_scenario(c).techs()[u32(t)]; }
+int32_t tech_count(const Cpu& c) { return civ3::the_scenario(c).tech_count(); }
 bool knows(const Cpu& c, const Player& p, int32_t t) {
 	return (static_cast<uint32_t>(civ3::the_game(c).per_tech_1()[u32(t)].get()) & bit(p.id())) != 0;
 }
-bool in_game(const Cpu& c, int32_t id) { return (civ3::the_game(c).player_bits() & bit(id)) != 0; }
+bool player_in_game(const Cpu& c, int32_t id) { return (civ3::the_game(c).player_bits() & bit(id)) != 0; }
 
 // The tile at (x, y), by the index the original inlines.
 Tile tile_at(Cpu& c, int32_t x, int32_t y) {
@@ -63,7 +61,7 @@ Tile tile_at(Cpu& c, int32_t x, int32_t y) {
 	return civ3::direct<civ3::map::tile>(c, map, static_cast<int32_t>(index));
 }
 
-int32_t nearest_distance(const Cpu& c) { return Field<int32_t>(c.mem, civ3::globals::nearest_city_distance); }
+CIV3_GLOBAL(nearest_distance, nearest_city_distance, int32_t);
 
 // A signed division as the original's idiv, which traps on a zero divisor
 // and on the one overflow.
@@ -116,11 +114,11 @@ void set_capital(rc::Cpu& c, Player p, City city) {
 		return;
 	}
 	p.capital() = city.id();
-	call_method(c, civ3_trade_net_recompute_resources, globals::trade_net, {0});
+	civ3::direct<civ3::trade_net::recompute_resources>(c, civ3::the_trade_net(c), false);
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		if (q == p.id()) continue;
 		const Player other = player(c, u32(q));
-		if (!in_game(c, other.id())) continue;
+		if (!player_in_game(c, other.id())) continue;
 		if (p.embassy()[u32(q)] || p.spy()[u32(q)]) direct<reveal_tile>(c, other, city.x(), city.y());
 	}
 }
@@ -130,7 +128,7 @@ void set_capital(rc::Cpu& c, Player p, City city) {
 void cities_rush_unit(rc::Cpu& c, Player p) {
 	for (int32_t i = 0; i <= the_city_list(c).last(); ++i)
 		if (const City city = find_city(the_city_list(c), i); city && int32_t{city.owner()} == p.id())
-			call_virtual(c, city.addr, City::rush_unit_slot);
+			::civ3::City(c, city.addr).rush_unit(c);
 }
 
 // The land unit type it can build and has a unit of with the best of three
@@ -138,7 +136,7 @@ void cities_rush_unit(rc::Cpu& c, Player p) {
 // added where that is above none, if that is above none; -1 for none.
 int32_t best_unit(rc::Cpu& c, Player p) {
 	int32_t best = 0, best_type = -1;
-	for (int32_t t = 0; t < Field<int32_t>(c.mem, globals::scenario_unit_type_count); ++t) {
+	for (int32_t t = 0; t < civ3::the_scenario(c).unit_type_count(); ++t) {
 		if (unit_type(c, t).unit_class() != UnitType::land) continue;
 		if (!direct<can_build_unit>(c, p, t, 0, false)) continue;
 		const IdList units = the_unit_list(c);
@@ -166,7 +164,7 @@ int32_t strategy_units_on(rc::Cpu& c, Player p, int32_t strategy, int32_t landma
 		const Unit u = find_unit(the_unit_list(c), i);
 		if (!u || u.owner() != p.id()) continue;
 		if (!(unit_type(c, u.type()).ai_strategies() & bit(strategy))) continue;
-		if (tile_at(c, u.x(), u.y()).landmass_of(c) == landmass) ++count;
+		if (tile_at(c, u.x(), u.y()).get_landmass(c) == landmass) ++count;
 	}
 	return count;
 }
@@ -178,7 +176,7 @@ int32_t best_tech_from(rc::Cpu& c, Player p, int32_t other) {
 	for (int32_t t = 0; t < tech_count(c); ++t) {
 		if (!direct<can_research>(c, p, t)) continue;
 		if (!direct<has_tech>(c, player(c, u32(other)), t)) continue;
-		const int32_t v = static_cast<int32_t>(p.call_virtual(c, Player::tech_value_slot, {u32(t), 0, 0}));
+		const int32_t v = static_cast<int32_t>(p.tech_value(c, t, false, false));
 		if (v > best) {
 			best = v;
 			best_tech = t;
@@ -192,7 +190,7 @@ int32_t best_tech_from(rc::Cpu& c, Player p, int32_t other) {
 // on the camp's landmass, the nearest within 10. Its tribe into `tribe`,
 // where given, -1 for none.
 City city_for_message(rc::Cpu& c, Player p, int32_t landmass, gaddr<int32_t> tribe) {
-	if (tribe.addr) Field<int32_t>(c.mem, tribe.addr) = -1;
+	if (tribe.addr) deref(c, tribe) = -1;
 	int32_t best = far;
 	City found{c, 0};
 	const Map map = the_map(c);
@@ -200,14 +198,15 @@ City city_for_message(rc::Cpu& c, Player p, int32_t landmass, gaddr<int32_t> tri
 		const int32_t half = map.width() >> 1;
 		const int32_t y = quotient(c, static_cast<int32_t>(i), half, "player_city_for_message");
 		const int32_t x = static_cast<int32_t>(u32(y & 1) + u32(static_cast<int32_t>(i) % half) * 2);
-		if (landmass != -1 && tile_at(c, x, y).landmass_of(c) != landmass) continue;
-		if (!tile_at(c, x, y).overlay(c, Tile::has_camp_slot, 0)) continue;
-		const int32_t on = tile_at(c, x, y).landmass_of(c);
-		const City city{c.mem, call(c, civ3_find_nearest_city, {u32(x) & 0xFFFF, u32(y) & 0xFFFF, u32(p.id()), u32(on), none, none, 0})};
+		if (landmass != -1 && tile_at(c, x, y).get_landmass(c) != landmass) continue;
+		if (!tile_at(c, x, y).has_camp(c, 0u)) continue;
+		const int32_t on = tile_at(c, x, y).get_landmass(c);
+		const City city = direct<map::nearest_city>(c, static_cast<int32_t>(u32(x) & 0xFFFF),
+		                                         static_cast<int32_t>(u32(y) & 0xFFFF), p.id(), on, none, none, City(c, 0));
 		if (!city || nearest_distance(c) >= camp_near || nearest_distance(c) >= best) continue;
 		if (tribe.addr)
-			Field<int32_t>(c.mem, tribe.addr) =
-			    static_cast<int16_t>(tile_at(c, x, y).call_virtual(c, Tile::get_barbarian_tribe_slot));
+			deref(c, tribe) =
+			    static_cast<int16_t>(::civ3::Tile(c, tile_at(c, x, y).addr).get_barbarian_tribe(c));
 		best = nearest_distance(c);
 		found = city;
 	}
@@ -224,7 +223,7 @@ int32_t ai_sabotage_target(rc::Cpu& c, Player, int32_t target) {
 		if (!city || int32_t{city.owner()} != target) continue;
 		int32_t v = city.shields();
 		if (city.order().type() == order_improvement) {
-			const biq::Building b = Ptr<biq::Building>(c.mem, globals::scenario_buildings)[u32(city.order().id())];
+			const biq::Building b = civ3::the_scenario(c).buildings()[u32(city.order().id())];
 			if (b.spaceship_part() != -1) v = static_cast<int32_t>(u32(v) << 4);
 			if (b.characteristics() & biq::Building::wonder) v = static_cast<int32_t>(u32(v) << 2);
 		}
@@ -247,19 +246,22 @@ int32_t ai_propaganda_target(rc::Cpu& c, Player p, int32_t target) {
 	for (int32_t i = 0; i <= the_city_list(c).last(); ++i) {
 		const City city = find_city(the_city_list(c), i);
 		if (!city || int32_t{city.owner()} != target) continue;
-		const int32_t ours = static_cast<int32_t>(call_method(c, civ3_city_count_citizens_of_race, city.addr, {u32(p.race())}));
+		const int32_t ours = civ3::direct<civ3::cities::count_citizens_of_race>(c,
+			civ3::City(c, city.addr), p.race());
 		int32_t v = static_cast<int32_t>(u32(city.population().size()) + u32(ours));
-		call(c, civ3_find_nearest_city, {u32(int32_t{city.x()}), u32(int32_t{city.y()}), u32(p.id()), none, none, none, 0});
+		civ3::direct<civ3::map::nearest_city>(c, int32_t{city.x()}, int32_t{city.y()}, p.id(),
+			static_cast<int32_t>(none), static_cast<int32_t>(none), static_cast<int32_t>(none), civ3::City(c, 0));
 		v = quotient(c, times(v, 1000), nearest_distance(c), "player_ai_propaganda_target");
 		const int32_t units =
-		    static_cast<int32_t>(call(c, civ3_count_units_at, {u32(int32_t{city.x()}), u32(int32_t{city.y()}), 4, none, 0, none}));
+		    civ3::direct<civ3::map::count_units_at>(c, int32_t{city.x()}, int32_t{city.y()}, 4,
+				static_cast<int32_t>(none), 0, static_cast<int32_t>(none));
 		if (units == 0) v = times(v, 3) / 2;
 		else if (units == 2) v = times(v, 3) / 4;
 		else if (units == 3) v = times(v, 2) / 3;
 		else if (units >= 4) v /= 2;
-		if (city.id() == Field<int32_t>(c.mem, globals::players_capital + u32(city.owner()) * uint32_t{sizeof(Player::Layout)}))
+		if (city.id() == player(c, city.owner()).capital())
 			v /= 2;
-		if (call_method(c, civ3_city_count_improvements_with_flag, city.addr, {propaganda_flag})) v = times(v, 2) / 3;
+		if (static_cast<uint32_t>(civ3::direct<civ3::cities::count_improvements_with_flag>(c, civ3::City(c, city.addr), propaganda_flag))) v = times(v, 2) / 3;
 		if (city.status() & City::celebrating) v = times(v, 3) / 4;
 		if (city.status() & City::civil_disorder) v = times(v, 3) / 2;
 		if (v > best) {

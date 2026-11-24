@@ -5,6 +5,7 @@
 #include "civ3/guest/virtual.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/flc.h"
+#include "civ3/engine/pcx.h"
 #include "civ3/game/city.h"
 #include "civ3/net/message.h"
 #include "civ3/net/mp_object.h"
@@ -106,9 +107,9 @@ struct CityFormLayout {
 	// building each (city_form_load_improvement_art, of its owner's era and
 	// culture), small and large, and the luxuries' icons
 	// (city_form_load_art), cells of 22 pixels.
-	uint32_t improvement_icons_small;  // 0x6548
-	uint32_t improvement_icons_large;  // 0x654c
-	uint32_t luxury_icons;             // 0x6550
+	gaddr<Sprite> improvement_icons_small;  // 0x6548
+	gaddr<Sprite> improvement_icons_large;  // 0x654c
+	gaddr<Sprite> luxury_icons;             // 0x6550
 	uint8_t pad1[0x6664 - 0x6554];
 	// Sprites that only its constructor and destructor touch.
 	embed<Sprite> sprite_6664;         // 0x6664
@@ -493,12 +494,62 @@ struct LuxuryList : View<LuxuryList, LuxuryListLayout> {
 	int32_t size() const { return first().get() ? static_cast<int32_t>(last().get() - first().get()) >> 3 : 0; }
 };
 
+CIV3_GLOBAL(the_city_form, city_form, CityForm);
+CIV3_GLOBAL(city_form_shift_held, city_form_shift_held, uint8_t);
+
+CIV3_GLOBAL(city_form_kept_log, city_form_kept_log, uint8_t);
+CIV3_GLOBAL(city_form_kept_zoom, city_form_kept_zoom, uint8_t);
+CIV3_GLOBAL(city_form_kept_domestic_advisor, city_form_kept_domestic_advisor, uint8_t);
+CIV3_GLOBAL(city_form_kept_military_advisor, city_form_kept_military_advisor, uint8_t);
+CIV3_GLOBAL(map_city_shown, map_city_shown, gaddr<City>);
+CIV3_GLOBAL(the_luxury_list, luxury_list, LuxuryList);
+CIV3_GLOBAL(worked_elsewhere_marker, worked_elsewhere_sprite, Sprite);
+CIV3_GLOBAL(building_icons, building_icons, gaddr<Sprite>);
+
 namespace ui {
 
-// The palette of the players' colour scheme `scheme` (Player::colour), of
-// the table of pointers player_palettes.
+uint32_t city_production_button_right_click(rc::Cpu& c, Button button, uint32_t x, uint32_t y);
+uint32_t city_form_production_choose(rc::Cpu& c, int32_t id);
+biq::IntVector luxury_list_construct(rc::Cpu& c, biq::IntVector v);
+uint32_t luxury_list_reset(rc::Cpu& c, biq::IntVector v, uint32_t count);
+
+uint32_t city_form_surface_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
+uint32_t city_production_button_delete(rc::Cpu& c, Button self, uint32_t flags);
+uint32_t city_production_button_part_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
+uint32_t scroll_bar_delete(rc::Cpu& c, ScrollBar self, uint32_t flags);
+uint32_t scroll_bar_part_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
+uint32_t city_list_delete(rc::Cpu& c, uint32_t base, uint32_t flags);
+uint32_t city_list_surface_delete(rc::Cpu& c, uint32_t base, uint32_t flags);
+uint32_t city_list_part_delete(rc::Cpu& c, uint32_t base, uint32_t flags);
+uint32_t tagged_list_box_slot_1c(rc::Cpu& c, uint32_t base, uint32_t attach);
+uint32_t tagged_list_box_slot_64(rc::Cpu& c, uint32_t base, int32_t delta, uint32_t keys, uint32_t position);
+uint32_t tagged_list_box_slot_6c(rc::Cpu& c, uint32_t base, uint32_t x, uint32_t y);
+uint32_t tagged_list_box_slot_70(rc::Cpu& c, uint32_t base, uint32_t x, uint32_t y);
+uint32_t tagged_list_box_slot_74(rc::Cpu& c, uint32_t base, uint32_t x, uint32_t y);
+uint32_t tagged_list_box_slot_78(rc::Cpu& c, uint32_t base, uint32_t x, uint32_t y);
+uint32_t tagged_list_box_slot_98(rc::Cpu& c, uint32_t base, uint32_t row, uint32_t value);
+uint32_t tagged_list_box_slot_9c(rc::Cpu& c, uint32_t base, uint32_t first, uint32_t second);
+uint32_t tagged_list_box_slot_e4(rc::Cpu& c, uint32_t base, uint32_t first, uint32_t second);
+uint32_t tagged_list_box_slot_e8(rc::Cpu& c, uint32_t base, int32_t direction, int32_t count);
+uint32_t tagged_list_box_slot_f0(rc::Cpu& c, uint32_t, uint32_t focused);
+uint32_t tagged_list_box_part_attach(rc::Cpu& c, uint32_t base, uint32_t parent, int32_t x, int32_t y, uint32_t flags);
+uint32_t tagged_list_box_key_down(rc::Cpu& c, uint32_t base, uint32_t key);
+uint32_t improvements_list_slot_74(rc::Cpu& c, uint32_t base, uint32_t x, uint32_t y);
+uint32_t improvements_list_slot_80(rc::Cpu& c, uint32_t base, uint32_t x, uint32_t y);
+uint32_t improvements_list_slot_84(rc::Cpu& c, uint32_t base, uint32_t x, uint32_t y);
+
+uint32_t city_list_draw_row(rc::Cpu& c, TaggedListBox list, int32_t row);
+uint32_t city_production_button_draw(rc::Cpu& c, Button self);
+uint32_t city_list_right_press(rc::Cpu& c, uint32_t form_base, int32_t x, int32_t y);
+
+// The city cursor is entry 13 of the art and hotspot arrays
+// (the city_cursor symbols in overrides.toml).
+inline constexpr uint32_t city_cursor_index = 13;
+
+// The palette of a player's colour scheme (Player::colour).
+CIV3_GLOBAL(player_palette_schemes, player_palettes, gaddr<Palette>[32]);
 inline Palette player_palette(const rc::Cpu& c, int32_t scheme) {
-	return {c.mem, rc::rd32(c.mem, globals::player_palettes + 4 * static_cast<uint32_t>(scheme))};
+	return *player_palette_schemes(c)[static_cast<uint32_t>(scheme)];
 }
 
 // A unit's icon in a player's colours: the first 0x40 colours of `palette`
@@ -507,11 +558,11 @@ inline Palette player_palette(const rc::Cpu& c, int32_t scheme) {
 // there is an icon with a jgl sprite. The calls go `depth` below c.esp.
 inline void recolour_icon(rc::Cpu& c, uint32_t depth, Palette palette, Sprite icon, uint32_t colours) {
 	constexpr uint32_t first = 0, count = 0x40;
-	if (const uint32_t jgl = palette.jgl_palette()) virtual_at(c, depth, jgl, Palette::jgl_get, {colours, first, count});
+	if (const JglPalette source = drawing_palette(c, palette)) source.get_entries_at(c, depth, colours, first, count);
 	if (!icon) return;
-	if (const uint32_t jgl = icon.jgl_sprite()) {
-		const uint32_t its = virtual_at(c, depth, jgl, jgl_sprite::palette);
-		virtual_at(c, depth, its, Palette::jgl_set, {colours, first, count});
+	if (const JglSprite sprite = drawing_sprite(c, icon)) {
+		const JglPalette target(c, sprite.palette_at(c, depth).addr);
+		target.set_entries_at(c, depth, gaddr<const uint8_t>(colours), first, count);
 	}
 }
 
@@ -752,12 +803,24 @@ void city_form_draw_food(rc::Cpu& c, CityForm self);
 void city_form_draw_improvement_icons(rc::Cpu& c, uint32_t list, int32_t building, uint32_t unused, int32_t x,
                                       int32_t y);
 
+struct CityProductionTextLayout {
+	char order[0x100];
+	char turns[0x100];
+};
+static_assert(offsetof(CityProductionTextLayout, turns) == 0x100);
+static_assert(sizeof(CityProductionTextLayout) == 0x200);
+
+struct CityProductionText : View<CityProductionText, CityProductionTextLayout> {
+	using View::View;
+	CIV3_FIELDS(order, turns)
+};
+
 // The production's two lines (0x0041b4c0, C3X's
 // City_Form_print_production_info) into `out` (two of 0x100 bytes): what
 // the city builds, its name (asking its owner the cost of it first), and
 // the turns it takes, with the screen's texts around the count. The
 // callers pass the line's size, 0x100, which it does not read.
-void city_form_print_production(rc::Cpu& c, CityForm self, gaddr<char> out, uint32_t size);
+void city_form_print_production(rc::Cpu& c, CityForm self, CityProductionText out, uint32_t size);
 
 // The screen opened on a city (0x004216a0, C3X's
 // City_Form_open), unless it shows one already: the main screen's state
@@ -989,3 +1052,37 @@ CIV3_NATIVE(thiscall, civ3::ui::city_form_draw_production_art, city_form_draw_pr
 CIV3_NATIVE(thiscall, civ3::ui::city_form_order_text, city_form_order_text);
 CIV3_NATIVE(thiscall, civ3::ui::city_form_load_unit_art, city_form_load_unit_art);
 CIV3_NATIVE(thiscall, civ3::ui::city_form_draw_citizens, city_form_draw_citizens);
+
+CIV3_NATIVE(thiscall, civ3::ui::city_list_draw_row, city_list_draw_row);
+CIV3_NATIVE(thiscall, civ3::ui::city_production_button_draw, city_production_button_draw);
+CIV3_NATIVE(thiscall, civ3::ui::city_list_right_press, city_list_right_press);
+
+CIV3_NATIVE(thiscall, civ3::ui::city_form_surface_delete, city_form_surface_delete);
+CIV3_NATIVE(thiscall, civ3::ui::city_production_button_delete, city_production_button_delete);
+CIV3_NATIVE(thiscall, civ3::ui::city_production_button_part_delete, city_production_button_part_delete);
+CIV3_NATIVE(thiscall, civ3::ui::scroll_bar_delete, scroll_bar_delete);
+CIV3_NATIVE(thiscall, civ3::ui::scroll_bar_part_delete, scroll_bar_part_delete);
+CIV3_NATIVE(thiscall, civ3::ui::city_list_delete, city_list_delete);
+CIV3_NATIVE(thiscall, civ3::ui::city_list_surface_delete, city_list_surface_delete);
+CIV3_NATIVE(thiscall, civ3::ui::city_list_part_delete, city_list_part_delete);
+CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_1c, tagged_list_box_slot_1c);
+CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_64, tagged_list_box_slot_64);
+CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_6c, tagged_list_box_slot_6c);
+CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_70, tagged_list_box_slot_70);
+CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_74, tagged_list_box_slot_74);
+CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_78, tagged_list_box_slot_78);
+CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_98, tagged_list_box_slot_98);
+CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_9c, tagged_list_box_slot_9c);
+CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_e4, tagged_list_box_slot_e4);
+CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_e8, tagged_list_box_slot_e8);
+CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_slot_f0, tagged_list_box_slot_f0);
+CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_part_attach, tagged_list_box_part_attach);
+CIV3_NATIVE(thiscall, civ3::ui::tagged_list_box_key_down, tagged_list_box_key_down);
+CIV3_NATIVE(thiscall, civ3::ui::improvements_list_slot_74, improvements_list_slot_74);
+CIV3_NATIVE(thiscall, civ3::ui::improvements_list_slot_80, improvements_list_slot_80);
+CIV3_NATIVE(thiscall, civ3::ui::improvements_list_slot_84, improvements_list_slot_84);
+
+CIV3_NATIVE(thiscall, civ3::ui::city_production_button_right_click, city_production_button_right_click);
+CIV3_NATIVE(cdecl, civ3::ui::city_form_production_choose, city_form_production_choose);
+CIV3_NATIVE(thiscall, civ3::ui::luxury_list_construct, luxury_list_construct);
+CIV3_NATIVE(thiscall, civ3::ui::luxury_list_reset, luxury_list_reset);

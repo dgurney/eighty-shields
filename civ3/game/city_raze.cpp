@@ -12,6 +12,19 @@
 // below them, as are the
 // order's type and id that the sale asks of the city.
 
+#include "civ3/game/replay.h"
+#include "civ3/net/screen_views.h"
+#include "civ3/guest/frame.h"
+#include "civ3/engine/native/snippets.h"
+#include "civ3/net/mp_object.h"
+#include "civ3/ui/animator.h"
+#include "civ3/game/source_literals.h"
+#include "civ3/net/multiplayer.h"
+#include "civ3/game/map_queries.h"
+#include "civ3/ui/main_screen.h"
+#include "civ3/ui/map_view.h"
+#include "civ3/ui/popup.h"
+#include "civ3/source_literals.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/unit_type.h"
@@ -34,34 +47,10 @@
 
 #include <utility>
 
-CIV3_HAND_WRITTEN(city_add_or_remove_tile_yield);
-CIV3_HAND_WRITTEN(city_tile_in_area);
-CIV3_HAND_WRITTEN(city_update_food_consumption);
-CIV3_HAND_WRITTEN(city_get_order);
-CIV3_HAND_WRITTEN(deferred_delete);
-CIV3_HAND_WRITTEN(find_nearest_city);
-CIV3_HAND_WRITTEN(main_screen_map_message);
-CIV3_HAND_WRITTEN(map_view_refresh);
-CIV3_HAND_WRITTEN(player_food_cost_factor);
-CIV3_HAND_WRITTEN(player_improvement_cost);
-CIV3_HAND_WRITTEN(player_improvement_is_plain);
-CIV3_HAND_WRITTEN(player_recompute_landmasses);
-CIV3_HAND_WRITTEN(player_remove_unit_strategies);
-CIV3_HAND_WRITTEN(player_unit_cost);
-CIV3_HAND_WRITTEN(race_player);
-CIV3_HAND_WRITTEN(replay_add);
-CIV3_HAND_WRITTEN(text_param_string);
-CIV3_HAND_WRITTEN(trade_net_recompute_player_connections);
-CIV3_HAND_WRITTEN(trade_net_recompute_resources);
-CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_HAND_WRITTEN(popup_show);
-CIV3_HAND_WRITTEN(main_screen_show_tile);
-
 namespace {
 
 using civ3::City;
 using civ3::Citizen;
-using civ3::Field;
 using civ3::Game;
 using civ3::IdList;
 using civ3::Map;
@@ -78,7 +67,6 @@ using civ3::biq::WorkerJob;
 using rc::Cpu;
 
 constexpr uint32_t none = 0xFFFFFFFFu;
-constexpr uint32_t player_size = sizeof(Player::Layout);
 // The tiles of a city's area (neighbor_offset's first 21), and the
 // features' bit of a tile in one (Tile::Flags' 2) [guess: what it means].
 constexpr int32_t area_tiles = 21;
@@ -96,7 +84,6 @@ constexpr int32_t sea = 1, air = 2;
 // The size of a player's relations with another (Player::relations); the
 // 17th of them counts the citizens of its nation that the other's cities
 // lose [guess: what it means].
-constexpr uint32_t relation_size = 0x4c;
 // The tech flag of the techs that let a sale's gold go into the production
 // [guess: what the flag is], and the status bit a sale may set
 // [guess: what it means].
@@ -108,15 +95,12 @@ int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b
 uint32_t bit(int32_t id) { return 1u << (u32(id) & 31); }
 
 Player player_of(const Cpu& c, int32_t p) { return civ3::player(c, u32(p)); }
-template <class T> Field<T> of_player(const Cpu& c, uint32_t first, int32_t p) {
-	return {c.mem, first + u32(p) * player_size};
-}
-int32_t screen_player(const Cpu& c) { return Field<int32_t>(c.mem, civ3::globals::screen_player); }
-Building building(const Cpu& c, int32_t b) { return Ptr<Building>(c.mem, civ3::globals::scenario_buildings)[u32(b)]; }
-int32_t building_count(const Cpu& c) { return Field<int32_t>(c.mem, civ3::globals::scenario_building_count); }
-UnitType type_of(const Cpu& c, int32_t t) { return Ptr<UnitType>(c.mem, civ3::globals::scenario_unit_types)[u32(t)]; }
+int32_t screen_player(const Cpu& c) { return civ3::the_main_screen(c).screen_player(); }
+Building building(const Cpu& c, int32_t b) { return civ3::the_scenario(c).buildings()[u32(b)]; }
+int32_t building_count(const Cpu& c) { return civ3::the_scenario(c).building_count(); }
+UnitType type_of(const Cpu& c, int32_t t) { return civ3::the_scenario(c).unit_types()[u32(t)]; }
 int32_t level_size(const Cpu& c, uint32_t k) {
-	return Field<int32_t>(c.mem, civ3::globals::scenario_city_level_max_size + 4 * k);
+	return civ3::the_scenario(c).rules().city_level_max_size()[k];
 }
 // The city's level, as the original inlines city_size_level.
 int32_t inlined_size_level(const Cpu& c, const City& city) {
@@ -140,11 +124,11 @@ Tile tile_there(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
 bool on_map(const Map& m, int32_t x, int32_t y) { return x >= 0 && x < m.width() && y >= 0 && y < m.height(); }
 // The n-th tile around (x, y), by neighbor_offset's offsets at dx and dy,
 // through map::wrap_x and wrap_y.
-std::pair<int32_t, int32_t> around(Cpu& c, uint32_t depth, uint32_t dx, uint32_t dy, int32_t n, int32_t x, int32_t y) {
+std::pair<int32_t, int32_t> around(Cpu& c, uint32_t depth, civ3::Local<int32_t> dx, civ3::Local<int32_t> dy, int32_t n, int32_t x, int32_t y) {
 	const Map map = civ3::the_map(c);
-	civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, gaddr<int32_t>(dx), gaddr<int32_t>(dy));
-	const int32_t nx = civ3::direct_at<civ3::map::wrap_x>(c, depth, map, plus(x, Field<int32_t>(c.mem, dx)));
-	const int32_t ny = civ3::direct_at<civ3::map::wrap_y>(c, depth, map, plus(y, Field<int32_t>(c.mem, dy)));
+	civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, dx.ptr(), dy.ptr());
+	const int32_t nx = civ3::direct_at<civ3::map::wrap_x>(c, depth, map, plus(x, dx));
+	const int32_t ny = civ3::direct_at<civ3::map::wrap_y>(c, depth, map, plus(y, dy));
 	return {nx, ny};
 }
 // A coordinate plus an offset, wrapped once around a size, as the original
@@ -158,7 +142,7 @@ int32_t wrapped(int32_t v, int32_t size, bool wraps) {
 // slot put first on the free list.
 void free_slot(Cpu& c, uint32_t depth, const IdList& list, int32_t id) {
 	if (!list.slots().get() || id < 0 || id > list.last() || !list.slots()[u32(id)].item()) return;
-	civ3::method_at(c, depth, civ3_deferred_delete, list.slots()[u32(id)].item());
+	civ3::direct_at<civ3::id_list::deferred_delete>(c, depth, list.slots()[u32(id)].item());
 	list.slots()[u32(id)].item() = 0;
 	list.slots()[u32(id)].next_free() = list.free_head();
 	list.free_head() = id;
@@ -183,20 +167,20 @@ namespace civ3::cities {
 // city, and at -0x10 and -0x14 for those around the others.
 void raze(rc::Cpu& c, City city, int32_t player, bool ending) {
 	constexpr uint32_t depth = 0x28;
-	const uint32_t dx = c.esp - 0x28, dy = c.esp - 0x24, other_dx = c.esp - 0x10, other_dy = c.esp - 0x14;
+	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(0x28), dy = civ3::Frame(c).local<int32_t>(0x24), other_dx = civ3::Frame(c).local<int32_t>(0x10), other_dy = civ3::Frame(c).local<int32_t>(0x14);
 	const int32_t level = city.culture_level();
 	const int32_t id = city.id();
 	const int32_t x = city.x(), y = city.y();
 	const int32_t landmass =
-		static_cast<int16_t>(virtual_at(c, depth, direct_at<map::tile_at>(c, depth, x, y).addr, Tile::get_landmass_slot));
+		static_cast<int16_t>(::civ3::Tile(c, direct_at<map::tile_at>(c, depth, x, y).addr).get_landmass_at(c, depth));
 	const int32_t owner = city.owner();
 	const Map map = the_map(c);
 	const Game game = the_game(c);
 	const auto here = [&] { return tile_there(c, depth, x, y); };
 	{
 		const Tile t = here();
-		virtual_at(c, depth, t.addr, Tile::has_railroad_slot, {0});
-		virtual_at(c, depth, t.addr, Tile::has_road_slot, {0});
+		::civ3::Tile(c, t.addr).has_railroad_at(c, depth, 0);
+		::civ3::Tile(c, t.addr).has_road_at(c, depth, 0);
 	}
 	// Its unhappiness of the draft, of rushing and of propaganda, which the
 	// nearest of its owner's cities takes where the owner razes it.
@@ -207,10 +191,11 @@ void raze(rc::Cpu& c, City city, int32_t player, bool ending) {
 	// Its order no longer counts among its owner's.
 	const int32_t order_type = city.order().type(), order_id = city.order().id();
 	if (order_type == City::improvement) {
-		Field<int16_t>(c.mem, of_player<uint32_t>(c, globals::players_improvements_ordered, owner) + 2 * u32(order_id)) -= 1;
+		civ3::player(c, owner).improvements_ordered()[u32(order_id)] -= 1;
 	} else if (order_type == City::unit) {
-		Field<int16_t>(c.mem, of_player<uint32_t>(c, globals::players_units_ordered, owner) + 2 * u32(order_id)) -= 1;
-		method_at(c, depth, civ3_player_remove_unit_strategies, player_of(c, owner).addr, {u32(order_id), 1});
+		civ3::player(c, owner).units_ordered()[u32(order_id)] -= 1;
+		civ3::direct_at<civ3::players::remove_unit_strategies>(c, depth, civ3::Player(c, player_of(c, owner).addr),
+			order_id, 1);
 	}
 	direct_at<despawn_sea_and_air_units>(c, depth, city, player);
 
@@ -229,14 +214,14 @@ void raze(rc::Cpu& c, City city, int32_t player, bool ending) {
 	}
 
 	// The capital: the spaceship lost, the owner's new capital.
-	if (city.id() == of_player<int32_t>(c, globals::players_capital, city.owner())) {
+	if (city.id() == civ3::player(c, city.owner()).capital()) {
 		direct_at<players::lose_spaceship>(c, depth, player_of(c, owner), player);
 		direct_at<players::choose_capital>(c, depth, player_of(c, owner), city);
 	}
 	for (int32_t b = 0; b < building_count(c); ++b)
 		if (direct_at<has_improvement>(c, depth, city, b, false))
 			direct_at<add_or_remove_improvement>(c, depth, city, b, 0u, 0u);
-	virtual_at(c, depth, here().addr, Tile::set_city_slot, {none});
+	here().set_city_at(c, depth, -1);
 
 	// The tiles of its area: out of a city's area where no other city is
 	// around them, and no longer its.
@@ -248,34 +233,34 @@ void raze(rc::Cpu& c, City city, int32_t player, bool ending) {
 			const auto [bx, by] = around(c, depth, dx, dy, j, ax, ay);
 			if (on_map(map, bx, by) && direct_at<tile::has_city>(c, depth, tile_there(c, depth, bx, by))) alone = false;
 		}
-		if (alone) virtual_at(c, depth, tile_there(c, depth, ax, ay).addr, Tile::clear_flags_slot, {features, area_feature, none, none});
+		if (alone) ::civ3::Tile(c, tile_there(c, depth, ax, ay).addr).clear_flags_at(c, depth, static_cast<int32_t>(features), area_feature, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		if (tile_there(c, depth, ax, ay).city_area() == id) tile_there(c, depth, ax, ay).city_area() = -1;
 	}
 
 	// The counts of cities, its tile's, and its slot of the list.
-	of_player<int32_t>(c, globals::players_city_count, owner) -= 1;
+	civ3::player(c, owner).city_count() -= 1;
 	player_of(c, owner).cities_on_landmass()[u32(landmass)] -= 1;
 	game.city_count() -= 1;
 	game.per_continent()[u32(landmass)] -= 1;
-	virtual_at(c, depth, here().addr, Tile::set_unknown_24_slot, {1});
+	::civ3::Tile(c, here().addr).set_unknown_24_at(c, depth, 1);
 	free_slot(c, depth, the_city_list(c), id);
-	direct_at<trade_net::remove_city>(c, depth, TradeNet(c, globals::trade_net), id, owner);
+	direct_at<trade_net::remove_city>(c, depth, civ3::the_trade_net(c), id, owner);
 
 	// Its tile's road and railroad where the owner lacks their techs.
 	const Player p = player_of(c, owner);
-	const auto jobs = Ptr<WorkerJob>(c.mem, globals::scenario_worker_jobs);
+	const auto jobs = civ3::the_scenario(c).worker_jobs();
 	if (!direct_at<players::has_tech>(c, depth, p, jobs[road_job].required_tech()))
-		virtual_at(c, depth, here().addr, Tile::clear_flags_slot, {overlays, road, u32(x), u32(y)});
+		::civ3::Tile(c, here().addr).clear_flags_at(c, depth, static_cast<int32_t>(overlays), road, x, y);
 	if (!direct_at<players::has_tech>(c, depth, p, jobs[railroad_job].required_tech()))
-		virtual_at(c, depth, here().addr, Tile::clear_flags_slot, {overlays, railroad, u32(x), u32(y)});
+		::civ3::Tile(c, here().addr).clear_flags_at(c, depth, static_cast<int32_t>(overlays), railroad, x, y);
 
 	direct_at<territory::recompute_borders>(c, depth, map);
-	method_at(c, depth, civ3_map_view_refresh, globals::map_view,
-	          {u32(int32_t{city.x()}), u32(int32_t{city.y()}), u32(plus(level, 1))});
-	const uint32_t territory = virtual_at(c, depth, tile_there(c, depth, city.x(), city.y()).addr, Tile::get_territory_slot) & 0xff;
-	method_at(c, depth, civ3_replay_add, globals::replay,
-	          {static_cast<int32_t>(territory) == owner ? replay_razed_own : replay_razed, u32(int32_t{city.owner()}),
-	           u32(int32_t{city.x()}), u32(int32_t{city.y()}), city.name().addr, 0});
+	civ3::direct_at<civ3::ui::map_view_refresh>(c, depth, civ3::net::screens::map_view(c), int32_t{city.x()},
+		int32_t{city.y()}, plus(level, 1));
+	const uint32_t territory = static_cast<uint32_t>(::civ3::Tile(c, tile_there(c, depth, city.x(), city.y()).addr).get_territory_at(c, depth)) & 0xff;
+	direct_at<replay::add>(c, depth, the_replay(c),
+	                      static_cast<int32_t>(territory) == owner ? replay_razed_own : replay_razed,
+	                      city.owner(), static_cast<int16_t>(city.x()), static_cast<int16_t>(city.y()), city.name().addr, 0);
 
 	// Every city's area marked again.
 	const IdList cities = the_city_list(c);
@@ -285,13 +270,14 @@ void raze(rc::Cpu& c, City city, int32_t player, bool ending) {
 		for (int32_t k = 0; k < area_tiles; ++k) {
 			const auto [ax, ay] = around(c, depth, other_dx, other_dy, k, other.x(), other.y());
 			if (on_map(map, ax, ay))
-				virtual_at(c, depth, tile_there(c, depth, ax, ay).addr, Tile::set_flags_slot, {features, area_feature, none, none});
+				::civ3::Tile(c, tile_there(c, depth, ax, ay).addr).set_flags_at(c, depth, static_cast<int32_t>(features), area_feature, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		}
 	}
 
 	// Razed by its owner: the nearest of its cities takes its unhappiness.
 	if (owner == player) {
-		const City near{c.mem, call_at(c, depth, civ3_find_nearest_city, {u32(x), u32(y), u32(owner), none, none, none, 0})};
+		const City near{c, civ3::direct_at<civ3::map::nearest_city>(c, depth, x, y, owner,
+			static_cast<int32_t>(none), static_cast<int32_t>(none), static_cast<int32_t>(none), civ3::City(c, 0)).addr};
 		if (near) {
 			near.draft_unhappy_turns() += draft;
 			near.rush_unhappy_turns() += rush;
@@ -300,37 +286,38 @@ void raze(rc::Cpu& c, City city, int32_t player, bool ending) {
 	}
 	{
 		const Tile t = here();
-		virtual_at(c, depth, t.addr, Tile::clear_flags_slot, {overlays, city_overlays, u32(x), u32(y)});
-		virtual_at(c, depth, t.addr, Tile::has_railroad_slot, {0});
-		virtual_at(c, depth, t.addr, Tile::has_road_slot, {0});
+		::civ3::Tile(c, t.addr).clear_flags_at(c, depth, static_cast<int32_t>(overlays), city_overlays, x, y);
+		::civ3::Tile(c, t.addr).has_railroad_at(c, depth, 0);
+		::civ3::Tile(c, t.addr).has_road_at(c, depth, 0);
 	}
 	if (!ending) direct_at<players::check_elimination>(c, depth, p, landmass, player, false);
 	for (uint32_t k = 1; k < Player::count; ++k) {
 		const Player q = civ3::player(c, k);
-		if (game.player_bits() & bit(q.id())) method_at(c, depth, civ3_player_recompute_landmasses, q.addr, {1});
+		if (game.player_bits() & bit(q.id())) civ3::direct_at<civ3::players::recompute_landmasses>(c, depth,
+			civ3::Player(c, q.addr), true);
 	}
 
 	// The map redrawn where the screen player has explored a tile of its
 	// area, and always in a player's end.
 	for (int32_t k = 0; k < area_tiles; ++k) {
-		direct_at<map::neighbor_offset>(c, depth, k, gaddr<int32_t>(dx), gaddr<int32_t>(dy));
-		const int32_t ax = wrapped(plus(city.x(), Field<int32_t>(c.mem, dx)), map.width(), map.wrap_flags() & Map::wraps_x);
-		const int32_t ay = wrapped(plus(city.y(), Field<int32_t>(c.mem, dy)), map.height(), map.wrap_flags() & Map::wraps_y);
+		direct_at<map::neighbor_offset>(c, depth, k, dx.ptr(), dy.ptr());
+		const int32_t ax = wrapped(plus(city.x(), dx), map.width(), map.wrap_flags() & Map::wraps_x);
+		const int32_t ay = wrapped(plus(city.y(), dy), map.height(), map.wrap_flags() & Map::wraps_y);
 		if (!on_map(map, ax, ay)) continue;
-		const int32_t viewer = of_player<int32_t>(c, globals::players_id, screen_player(c));
+		const int32_t viewer = civ3::player(c, screen_player(c)).id();
 		if (tile_there(c, depth, ax, ay).explored() & bit(viewer)) {
-			Field<uint8_t>(c.mem, globals::map_redraw) = 1;
+			civ3::the_animator(c).map_redraw() = 1;
 			return;
 		}
 	}
-	if (ending) Field<uint8_t>(c.mem, globals::map_redraw) = 1;
+	if (ending) civ3::the_animator(c).map_redraw() = 1;
 }
 
 // The offsets of a citizen's tile are at -0x14 and -0x10, those of the
 // city's own at -8 and -4.
 int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bool count_nationals) {
 	constexpr uint32_t depth = 0x14;
-	const uint32_t dx = c.esp - 0x14, dy = c.esp - 0x10, own_dx = c.esp - 8, own_dy = c.esp - 4;
+	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(0x14), dy = civ3::Frame(c).local<int32_t>(0x10), own_dx = civ3::Frame(c).local<int32_t>(8), own_dy = civ3::Frame(c).local<int32_t>(4);
 	if (count <= 0) return 0;
 	int32_t removed = 0;
 	const IdList zs = city.citizens();
@@ -341,9 +328,9 @@ int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bo
 		const int32_t start = direct_at<random::draw>(c, depth, the_game(c).random(), u32(plus(zs.last(), 1))) & 0xffff;
 		if (zs.last() < 0) continue;
 		const int32_t span = plus(zs.last(), 1);
-		Citizen z{c.mem, 0};
+		Citizen z{c, 0};
 		for (int32_t i = 0; i <= zs.last(); ++i) {
-			const Citizen at{c.mem, zs.object((i + start) % span)};
+			const Citizen at{c, zs.object((i + start) % span)};
 			if (at && (race == -1 || at.race() == race)) {
 				z = at;
 				break;
@@ -352,11 +339,11 @@ int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bo
 		if (!z) continue;
 
 		if (count_nationals) {
-			const Civilization civ = Ptr<Civilization>(c.mem, globals::scenario_civilizations)[u32(z.race())];
-			const int32_t nation = static_cast<int32_t>(method_at(c, depth, civ3_race_player, civ.addr));
+			const Civilization civ = civ3::the_scenario(c).civilizations()[u32(z.race())];
+			const int32_t nation = civ3::direct_at<civ3::biq::civilization::player>(c, depth,
+				civ3::biq::Civilization(c, civ.addr));
 			if (nation != int32_t{city.owner()})
-				Field<int32_t>(c.mem, (globals::players_relations + 4 * 17) + u32(nation) * player_size +
-				                          u32(int32_t{city.owner()}) * relation_size) += 1;
+				civ3::player(c, nation).relations()[u32(city.owner())][Player::units_lost] += 1;
 		}
 		// The tile it worked.
 		const int32_t worked = z.tile();
@@ -364,7 +351,8 @@ int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bo
 			const auto [wx, wy] = around(c, depth, dx, dy, worked, city.x(), city.y());
 			if (direct_at<map::in_bounds>(c, depth, map, wx, wy)) {
 				direct_at<map::tile_at>(c, depth, wx, wy).city_area() = -1;
-				method_at(c, depth, civ3_city_add_or_remove_tile_yield, city.addr, {u32(worked), 0});
+				civ3::direct_at<civ3::cities::add_or_remove_tile_yield>(c, depth, civ3::City(c, city.addr), worked,
+					false);
 			}
 		}
 		if (z.worker_type() != the_scenario(c).default_citizen()) specialist = true;
@@ -379,13 +367,15 @@ int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bo
 		if (resisting && int32_t{city.owner()} == screen_player(c)) {
 			int32_t left = 0;
 			for (int32_t i = 0; zs.last() >= 0 && i <= zs.last(); ++i) {
-				const Citizen other{c.mem, direct_at<id_list::object>(c, depth, zs, i)};
+				const Citizen other{c, direct_at<id_list::object>(c, depth, zs, i)};
 				if (other && other.status()) ++left;
 			}
 			if (!left) {
-				call_at(c, depth, civ3_text_param_string, {0, city.name().addr, none, none});
-				method_at(c, depth, civ3_main_screen_map_message, globals::main_screen,
-				          {u32(int32_t{city.x()}), u32(int32_t{city.y()}), globals::str_resistanceends, 1});
+				civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, city.name().addr,
+					static_cast<int32_t>(none), static_cast<int32_t>(none));
+				civ3::direct_at<civ3::ui::main_screen_map_message>(c, depth,
+					civ3::the_main_screen(c), int32_t{city.x()}, int32_t{city.y()},
+					::civ3::source_literals::str_resistanceends.ptr().addr, 1);
 			}
 		}
 		// A city of another level keeps the food a building that doubles its
@@ -399,7 +389,8 @@ int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bo
 			}
 			if (granaries > 0) {
 				const int32_t factor = static_cast<int32_t>(
-					method_at(c, depth, civ3_player_food_cost_factor, player_of(c, city.owner()).addr, {0}));
+					static_cast<uint32_t>(civ3::direct_at<civ3::players::food_cost_factor>(c, depth,
+						civ3::Player(c, player_of(c, city.owner()).addr), false)));
 				const int32_t at = direct_at<cities::size_level>(c, depth, city);
 				const int32_t kept = static_cast<int32_t>(u32(factor) * u32(plus(at, 1)) << 1) / 2;
 				city.food() = city.food() < kept ? city.food().get() : kept;
@@ -418,13 +409,14 @@ int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bo
 			}
 		}
 		for (int32_t t = 1; t < area_tiles; ++t)
-			if (static_cast<uint8_t>(method_at(c, depth, civ3_city_tile_in_area, city.addr, {u32(t)})))
-				method_at(c, depth, civ3_city_add_or_remove_tile_yield, city.addr, {u32(t), 1});
-		method_at(c, depth, civ3_city_update_food_consumption, city.addr);
+			if (civ3::direct_at<civ3::cities::tile_in_area>(c, depth, civ3::City(c, city.addr),
+				t))
+				civ3::direct_at<civ3::cities::add_or_remove_tile_yield>(c, depth, civ3::City(c, city.addr), t, true);
+		civ3::direct_at<civ3::cities::update_food_consumption>(c, depth, civ3::City(c, city.addr));
 		direct_at<recompute_production>(c, depth, city);
 		direct_at<recompute_commerce>(c, depth, city);
 		direct_at<recompute_happiness>(c, depth, city);
-		virtual_at(c, depth, city.addr, City::assign_citizens_slot, {1});
+		::civ3::City(c, city.addr).assign_citizens_at(c, depth, 1);
 	}
 	return removed;
 }
@@ -434,13 +426,15 @@ int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bo
 // unset, the argument slot of `set_status`: its whole dword.
 void sell_improvement(rc::Cpu& c, City city, int32_t building_id, uint32_t set_status) {
 	constexpr uint32_t depth = 8;
-	const uint32_t type_at = c.esp - 4, id_at = c.esp - 8;
+	const auto type_at = Frame(c).local<int32_t>(4), id_at = Frame(c).local<int32_t>(8);
 	const auto owner = [&] { return player_of(c, city.owner()); };
 	const auto cost = [&](int32_t b) {
-		return static_cast<int32_t>(method_at(c, depth, civ3_player_improvement_cost, owner().addr, {u32(b), 0}));
+		return civ3::direct_at<civ3::players::improvement_cost>(c, depth,
+			civ3::Player(c, owner().addr), b, false);
 	};
 	const auto plain = [&](int32_t b) {
-		return static_cast<uint8_t>(method_at(c, depth, civ3_player_improvement_is_plain, owner().addr, {u32(b)})) != 0;
+		return static_cast<uint8_t>(civ3::direct_at<civ3::players::improvement_is_plain>(c, depth,
+			civ3::Player(c, owner().addr), b)) != 0;
 	};
 	// The cost of its order, as the original inlines city_order_cost.
 	const auto order_cost = [&] {
@@ -449,13 +443,14 @@ void sell_improvement(rc::Cpu& c, City city, int32_t building_id, uint32_t set_s
 		case City::nothing: return 0;
 		case City::improvement: return cost(id);
 		case City::unit:
-			return static_cast<int32_t>(method_at(c, depth, civ3_player_unit_cost, owner().addr, {u32(id), 0}));
+			return civ3::direct_at<civ3::players::unit_cost>(c, depth,
+				civ3::Player(c, owner().addr), id, false);
 		default: return static_cast<int32_t>(set_status);
 		}
 	};
 
 	// The gold: its cost over the RULE's shield cost in gold.
-	const int32_t gold = quotient(c, cost(building_id), Field<int32_t>(c.mem, globals::scenario_shield_cost_in_gold),
+	const int32_t gold = quotient(c, cost(building_id), civ3::the_scenario(c).rules().shield_cost_in_gold(),
 	                              "city_sell_improvement");
 	set_gold(c, depth, owner(), plus(plus(owner().gold_rest(), owner().gold_key()), gold));
 
@@ -464,8 +459,8 @@ void sell_improvement(rc::Cpu& c, City city, int32_t building_id, uint32_t set_s
 	const bool into_production = [&] {
 		if (city.order().type() == City::improvement && !plain(city.order().id())) return false;
 		if (!direct_at<players::knows_tech_with_flags>(c, depth, owner(), sale_tech)) return false;
-		method_at(c, depth, civ3_city_get_order, city.addr, {type_at, id_at});
-		if (Field<int32_t>(c.mem, type_at) == City::improvement && !plain(Field<int32_t>(c.mem, id_at))) return false;
+		civ3::direct_at<civ3::cities::get_order>(c, depth, civ3::City(c, city.addr), type_at.ptr(), id_at.ptr());
+		if (type_at == City::improvement && !plain(id_at)) return false;
 		return true;
 	}();
 	if (into_production) {
@@ -490,8 +485,10 @@ void set_shields(rc::Cpu& c, City city, int32_t shields) {
 		switch (city.order().type()) {
 		case City::nothing: return 0;
 		case City::improvement:
-			return static_cast<int32_t>(method_at(c, depth, civ3_player_improvement_cost, owner, {u32(id), 0}));
-		case City::unit: return static_cast<int32_t>(method_at(c, depth, civ3_player_unit_cost, owner, {u32(id), 0}));
+			return civ3::direct_at<civ3::players::improvement_cost>(c, depth,
+				civ3::Player(c, owner), id, false);
+		case City::unit: return civ3::direct_at<civ3::players::unit_cost>(c, depth,
+			civ3::Player(c, owner), id, false);
 		default: return shields;
 		}
 	};
@@ -509,15 +506,17 @@ void set_shields(rc::Cpu& c, City city, int32_t shields) {
 bool destroy_building(rc::Cpu& c, City city, int32_t player) {
 	constexpr uint32_t depth = 0x26d8, popup_at = 0x26c0;
 	constexpr uint32_t mp_request_sale = 0x20;
-	const uint32_t popup = c.esp - popup_at;
-	const auto building = [&](int32_t b) { return Ptr<civ3::biq::Building>(c.mem, globals::scenario_buildings)[u32(b)]; };
+	const GamePopup local_popup = Frame(c).local<GamePopup>(popup_at);
+	const uint32_t popup = local_popup.addr;
+	const auto building = [&](int32_t b) { return civ3::the_scenario(c).buildings()[u32(b)]; };
 	const auto lost = [&](int32_t b) {
 		const civ3::biq::Building bldg = building(b);
 		if (bldg.characteristics() & (civ3::biq::Building::wonder | civ3::biq::Building::small_wonder)) return false;
 		return !(bldg.flags() & (civ3::biq::Building::center_of_empire | civ3::biq::Building::allows_city_level_2 |
 		                         civ3::biq::Building::allows_city_level_3));
 	};
-	const auto text = [&](uint32_t k, uint32_t s) { call_at(c, depth, civ3_text_param_string, {k, s, none, none}); };
+	const auto text = [&](uint32_t k, uint32_t s) { civ3::direct_at<civ3::engine::text_param_string>(c, depth, k, s,
+		static_cast<int32_t>(none), static_cast<int32_t>(none)); };
 	const int32_t from = static_cast<int32_t>(direct_at<civ3::random::draw>(c, depth, the_game(c).random(), building_count(c)) & 0xFFFF);
 	for (int32_t i = 0; i < building_count(c); ++i) {
 		const int32_t b = (i + from) % building_count(c);
@@ -528,8 +527,9 @@ bool destroy_building(rc::Cpu& c, City city, int32_t player) {
 			if (player == screen_player(c) || owner == screen_player(c)) {
 				text(0, city.name().addr);
 				text(1, building(b).name().addr);
-				method_at(c, depth, civ3_main_screen_map_message, globals::main_screen,
-				          {u32(int32_t{city.x()}), u32(int32_t{city.y()}), globals::str_facility_destroyed, 0});
+				civ3::direct_at<civ3::ui::main_screen_map_message>(c, depth,
+					civ3::the_main_screen(c), int32_t{city.x()}, int32_t{city.y()},
+					::civ3::source_literals::str_facility_destroyed.ptr().addr, 0);
 			}
 			return true;
 		}
@@ -543,22 +543,23 @@ bool destroy_building(rc::Cpu& c, City city, int32_t player) {
 		}
 		direct_at<add_or_remove_improvement>(c, depth, city, b, 0u, 0u);
 		if (int32_t{city.owner()} != screen_player(c)) return true;
-		if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) {
-			const uint32_t r = globals::mp_deferred_popup;
-			rc::wr32(c.mem, r, mp_request_sale);
-			rc::wr32(c.mem, r + 4, u32(b));
-			rc::wr32(c.mem, r + 8, u32(city.id()));
-			rc::wr32(c.mem, r + 0xc, none);
-			rc::wr32(c.mem, r + 0x10, none);
+		if (civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) {
+			const civ3::MpObject mp = civ3::the_mp_object(c);
+			mp.deferred_popup() = mp_request_sale;
+			mp.deferred_args()[0] = b;
+			mp.deferred_args()[1] = city.id();
+			mp.deferred_args()[2] = -1;
+			mp.deferred_args()[3] = -1;
 			return true;
 		}
 		civ3::ui::construct_game_popup(c, depth, civ3::GamePopup(c, popup));
 		text(0, building(b).name().addr);
 		text(1, city.name().addr);
-		virtual_at(c, depth, popup, civ3::Popup::text_slot, {globals::script_path, globals::str_maintshort, none, 0, 0, 0});
-		method_at(c, depth, civ3_main_screen_show_tile, globals::main_screen, {u32(int32_t{city.x()}), u32(int32_t{city.y()})});
-		if (static_cast<int32_t>(method_at(c, depth, civ3_popup_show, popup, {0, 0})) == 1)
-			direct_at<civ3::ui::civilopedia_open>(c, depth, civ3::Civilopedia(c, globals::civilopedia), globals::str_gcon_treasury, 1);
+		civ3::Popup(c, popup).set_script_text_at(c, depth, civ3::gaddr<const char>(civ3::script_path(c).addr), ::civ3::source_literals::str_maintshort.ptr(), -1, 0, 0, 0);
+		civ3::direct_at<civ3::ui::main_screen_show_tile>(c, depth, civ3::the_main_screen(c),
+			int32_t{city.x()}, int32_t{city.y()});
+		if (civ3::direct_at<civ3::ui::popup_show>(c, depth, civ3::Popup(c, popup), 0, 0) == 1)
+			direct_at<civ3::ui::civilopedia_open>(c, depth, civ3::net::screens::civilopedia(c), ::civ3::source_literals::str_gcon_treasury.ptr().addr, 1);
 		civ3::ui::destroy_game_popup(c, depth, civ3::GamePopup(c, popup));
 		return true;
 	}
@@ -573,7 +574,7 @@ void despawn_sea_and_air_units(rc::Cpu& c, City city, int32_t player) {
 		if (!u || u.x() != city.x() || u.y() != city.y()) continue;
 		const int32_t kind = type_of(c, u.type()).unit_class();
 		if (kind != air && kind != sea) continue;
-		if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)))
+		if (civ3::direct_at<civ3::net::is_multiplayer>(c, depth))
 			direct_at<net::despawn>(c, depth, the_mp_object(c), u.id(), player, 0, 0, 0, 0);
 		else
 			direct_at<units::despawn>(c, depth, u, player, false, false, false, false, false, false);
@@ -593,9 +594,10 @@ void remove_city(rc::Cpu& c, TradeNet net, int32_t city, int32_t player) {
 		const Player q = civ3::player(c, k);
 		if (!(game.player_bits() & bit(q.id())) && player != static_cast<int32_t>(k)) continue;
 		if (q.at_war()[u32(player)]) continue;
-		method_at(c, depth, civ3_trade_net_recompute_player_connections, globals::trade_net, {k, 1, 0, u32(city)});
+		civ3::direct_at<civ3::trade_net::recompute_player_connections>(c, depth,
+			civ3::the_trade_net(c), static_cast<int32_t>(k), true, false, city);
 	}
-	method_at(c, depth, civ3_trade_net_recompute_resources, net.addr, {0});
+	civ3::direct_at<civ3::trade_net::recompute_resources>(c, depth, civ3::TradeNet(c, net.addr), false);
 }
 
 // A city added: the connections of each player in the game that is not at
@@ -610,9 +612,10 @@ void add_city(rc::Cpu& c, TradeNet net, City city) {
 		if (q.at_war()[u32(city.owner())]) continue;
 		int32_t from = tile_there(c, depth, city.x(), city.y()).connected_city()[k];
 		if (from == -1) from = city.id();
-		method_at(c, depth, civ3_trade_net_recompute_player_connections, globals::trade_net, {k, 1, 0, u32(from)});
+		civ3::direct_at<civ3::trade_net::recompute_player_connections>(c, depth,
+			civ3::the_trade_net(c), static_cast<int32_t>(k), true, false, from);
 	}
-	method_at(c, 0, civ3_trade_net_recompute_resources, net.addr, {0});
+	civ3::direct_at<civ3::trade_net::recompute_resources>(c, 0, civ3::TradeNet(c, net.addr), false);
 }
 
 } // namespace civ3::trade_net

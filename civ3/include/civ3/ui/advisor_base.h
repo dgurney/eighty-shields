@@ -33,10 +33,19 @@ static_assert(offsetof(AdvisorLayout, mouse_away) == 0x5b4);
 
 struct Advisor : View<Advisor, AdvisorLayout> {
 	using View::View;
+	CIV3_VIRTUAL(free_art, 0x180, void())
 	CIV3_FIELDS(form, faded_at, fade, fading, sprite, said_at, unknown_5b0, mouse_away)
 
 	// The vtable's slot that gives the advisor it is (6 for none).
 	static constexpr uint32_t kind_slot = 0x170;
+	CIV3_VIRTUAL(kind, kind_slot, int32_t())
+	CIV3_VIRTUAL(may_close, 0x178, uint8_t())
+	CIV3_VIRTUAL(show_self, 0x17c, uint8_t())
+	CIV3_VIRTUAL(poll_screen, 0x118, void())
+	CIV3_VIRTUAL(load_art, 0x188, void())
+	CIV3_VIRTUAL(pass_event, 0x64, void(uint32_t, uint32_t, uint32_t))
+	CIV3_VIRTUAL(left_down, 0x74, void(int32_t, int32_t))
+	CIV3_VIRTUAL(right_up, 0x80, void(int32_t, int32_t))
 };
 
 namespace ui {

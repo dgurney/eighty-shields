@@ -119,6 +119,7 @@ void scenario_load_temp(rc::Cpu& c, Scenario self, gaddr<const char> path);
 // (0x00493e10, mp_records_take_leaders) Each LEAD record's name, where it has
 // one, and gender into the record of its player (1 on).
 void records_take_leaders(rc::Cpu& c);
+void close_setup_pickers(rc::Cpu& c, MpSession session);
 // (0x00493ea0, mp_session_take_leader_civs) Each slot's civilization (1 to
 // the civilizations less one and the map's count) from its leader where a
 // person or the AI plays it, its picker chosen so, and this machine's

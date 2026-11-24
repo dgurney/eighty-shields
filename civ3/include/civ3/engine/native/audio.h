@@ -73,7 +73,7 @@ uint32_t sound_wave_device_direct_sound(rc::Cpu& c, uint32_t self);
 uint32_t sound_member_add(rc::Cpu& c, uint32_t self, uint32_t sound);
 uint32_t sound_mixer_add(rc::Cpu& c, uint32_t self, uint32_t index, civ3::SoundProxy sound);
 uint32_t sound_mixer_remove(rc::Cpu& c, uint32_t self, civ3::SoundProxy sound);
-uint32_t sound_timer_initialize(rc::Cpu& c, uint32_t window, uint32_t callback);
+uint32_t sound_timer_initialize(rc::Cpu& c, uint32_t window, uint32_t flags);
 uint32_t sound_object_create(rc::Cpu& c, uint32_t out, uint32_t filename, uint32_t type);
 uint32_t sound_object_delete(rc::Cpu& c, uint32_t sound);
 uint32_t sound_open_device(rc::Cpu& c, uint32_t window, uint32_t flags);

@@ -3,32 +3,36 @@
 // in the defaults that a scroll bar's reset copies (scroll_bar_live_defaults,
 // scroll_bar_input.cpp), and the bar's width the thumb's.
 
-#include "civ3/guest/override.h"
+#include "civ3/ui/scroll_bar.h"
 
+namespace civ3::ui {
 namespace {
 
-namespace globals = civ3::globals;
-
-// Where each of the arrows' twelve sprites goes among the art's first
-// twelve words, by its place in Art\Scroll.PCX's pieces.
+// The destinations of the twelve pieces cut from Art/Scroll.PCX.
 constexpr uint32_t button_slots[12] = {3, 4, 5, 9, 10, 11, 0, 1, 2, 6, 7, 8};
-constexpr uint32_t sprite_size = 0x2c, sprite_width = 0x18, arrows_at = 0x8, thumb_at = 0x3c, track_at = 0x40;
 
-uint32_t set(rc::Cpu& c, uint32_t buttons, uint32_t thumb, uint32_t track) {
-	const uint32_t width = rc::rd32(c.mem, thumb + sprite_width);
+int32_t set_defaults(rc::Cpu& c, Array<Sprite, 12> buttons, Sprite thumb, Sprite track) {
+	const ScrollBarLiveDefaults defaults = the_scroll_bar_live_defaults(c);
+	const int32_t width = thumb.width();
 	for (uint32_t k = 0; k < 12; ++k)
-		rc::wr32(c.mem, globals::scroll_bar_live_defaults + arrows_at + 4 * button_slots[k], buttons + sprite_size * k);
-	rc::wr32(c.mem, globals::scroll_bar_live_defaults + thumb_at, thumb);
-	rc::wr32(c.mem, globals::scroll_bar_live_defaults + track_at, track);
-	rc::wr32(c.mem, globals::scroll_bar_width, width);
+		defaults.arrows()[button_slots[k]] = buttons[k];
+	defaults.thumb() = thumb;
+	defaults.track() = track;
+	scroll_bar_width(c) = width;
 	return width;
 }
 
 } // namespace
 
-CIV3_CDECL(scroll_bar_defaults_large) {
-	return set(c, globals::scroll_arrow_sprites, globals::scroll_thumb_sprite, globals::scroll_track_sprite);
+int32_t scroll_bar_defaults_large(rc::Cpu& c) {
+	return set_defaults(c, scroll_arrow_sprites(c), scroll_thumb_sprite(c), scroll_track_sprite(c));
 }
-CIV3_CDECL(scroll_bar_defaults_small) {
-	return set(c, globals::small_scroll_arrow_sprites, globals::small_scroll_thumb_sprite, globals::small_scroll_track_sprite);
+
+int32_t scroll_bar_defaults_small(rc::Cpu& c) {
+	return set_defaults(c, small_scroll_arrow_sprites(c), small_scroll_thumb_sprite(c), small_scroll_track_sprite(c));
 }
+
+} // namespace civ3::ui
+
+CIV3_ADAPTER(scroll_bar_defaults_large, civ3::ui::scroll_bar_defaults_large);
+CIV3_ADAPTER(scroll_bar_defaults_small, civ3::ui::scroll_bar_defaults_small);

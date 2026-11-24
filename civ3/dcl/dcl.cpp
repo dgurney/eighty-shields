@@ -10,6 +10,8 @@ namespace {
 
 using namespace civ3;
 
+CIV3_GLOBAL(crc_table, dcl_crc_table, uint32_t[256]);
+
 CIV3_LITERAL(implode_dist_bits, uint8_t[0x40], {
 	0x02, 0x04, 0x04, 0x05, 0x05, 0x05, 0x05, 0x06, 0x06, 0x06, 0x06, 0x06,
 	0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x07, 0x07,
@@ -593,21 +595,23 @@ void gen_asc_tabs(rc::Cpu& c, const ExplodeWork& w) {
 }
 
 
-uint8_t rd8(const rc::Cpu& c, uint32_t a) { return rc::rd8(c.mem, a); }
-uint32_t rd32(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
 
 } // namespace
 
 // crc32(buffer, &size, &crc): the CRC-32 of the buffer's bytes, continued
 // from *crc, by the reflected polynomial's table but without the usual
 // inversions before and after. *crc is left alone: the result is returned.
-CIV3_CDECL(crc32) {
-	const uint32_t buffer = A(0), size = rd32(c, A(1));
-	uint32_t crc = rd32(c, A(2));
-	for (uint32_t k = 0; k < size; ++k)
-		crc = rd32(c, civ3::globals::dcl_crc_table + 4 * ((rd8(c, buffer + k) ^ crc) & 0xFF)) ^ crc >> 8;
+uint32_t civ3::dcl::crc32(rc::Cpu& c, gaddr<const uint8_t> buffer, gaddr<const uint32_t> size, gaddr<const uint32_t> prior) {
+	const uint32_t length = deref(c, size);
+	uint32_t crc = deref(c, prior);
+	const Bytes bytes(c, buffer);
+	const auto table = crc_table(c);
+	for (uint32_t k = 0; k < length; ++k)
+		crc = table[(static_cast<uint8_t>(bytes.at<uint8_t>(k)) ^ crc) & 0xFF] ^ crc >> 8;
 	return crc;
 }
+
+CIV3_ADAPTER(crc32, civ3::dcl::crc32);
 
 uint32_t civ3::dcl::implode(rc::Cpu& c, Read read, Write write, ImplodeWork w, gaddr<Param> param,
                             gaddr<const uint32_t> mode, gaddr<const uint32_t> dict_size) {

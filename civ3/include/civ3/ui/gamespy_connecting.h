@@ -48,6 +48,8 @@ struct GamespyConnecting : View<GamespyConnecting, GamespyConnectingLayout> {
 	static constexpr int32_t timeout = 120;
 };
 
+CIV3_GLOBAL(the_gamespy_connecting, gamespy_connecting, GamespyConnecting);
+
 namespace ui {
 
 // The constructor (0x0053a160): its form's, its button's and its sprites',
@@ -70,7 +72,7 @@ void gamespy_connecting_setup(rc::Cpu& c, GamespyConnecting self);
 uint8_t gamespy_connecting_run(rc::Cpu& c, GamespyConnecting self, gaddr<const char> nick);
 // The connect's callback (0x0053a4f0), whose `peer` and `param` it does
 // not read: the answer kept, and the popup closed and its modal loop left.
-void gamespy_connecting_answer(rc::Cpu& c, uint32_t peer, int32_t success, uint32_t param);
+void gamespy_connecting_answer(rc::Cpu& c, uint32_t peer, int32_t success, gaddr<void> param);
 
 // The popup drawn (slot 0x58): its frame, its text and the seconds left.
 void gamespy_connecting_draw(rc::Cpu& c, GamespyConnecting self);
@@ -84,6 +86,10 @@ void gamespy_connecting_on_button(rc::Cpu& c, GamespyConnecting self, int32_t id
 // the time is up. 1.
 int32_t gamespy_connecting_poll(rc::Cpu& c, GamespyConnecting self);
 
+uint32_t gamespy_connecting_delete(rc::Cpu& c, GamespyConnecting self, uint32_t flags);
+
+uint32_t gamespy_connecting_base_delete(rc::Cpu& c, Surface base, uint32_t flags);
+
 } // namespace ui
 } // namespace civ3
 
@@ -96,3 +102,5 @@ CIV3_NATIVE(thiscall, civ3::ui::gamespy_connecting_draw, gamespy_connecting_draw
 CIV3_NATIVE(thiscall, civ3::ui::gamespy_connecting_on_key, gamespy_connecting_on_key);
 CIV3_NATIVE(thiscall, civ3::ui::gamespy_connecting_on_button, gamespy_connecting_on_button);
 CIV3_NATIVE(thiscall, civ3::ui::gamespy_connecting_poll, gamespy_connecting_poll);
+CIV3_NATIVE(thiscall, civ3::ui::gamespy_connecting_delete, gamespy_connecting_delete);
+CIV3_NATIVE(thiscall, civ3::ui::gamespy_connecting_base_delete, gamespy_connecting_base_delete);

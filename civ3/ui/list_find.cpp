@@ -28,7 +28,5 @@ int32_t list_part_find_id(rc::Cpu&, ListBoxBase self, int32_t id) {
 
 } // namespace civ3::ui
 
-CIV3_NATIVE(thiscall, civ3::ui::list_part_select_id, list_part_select_id);
-CIV3_NATIVE(thiscall, civ3::ui::list_part_find_id, list_part_find_id);
 CIV3_ADAPTER(list_part_select_id, civ3::ui::list_part_select_id);
 CIV3_ADAPTER(list_part_find_id, civ3::ui::list_part_find_id);

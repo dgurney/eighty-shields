@@ -1,16 +1,17 @@
 // The science advisor's own slots (civ3/include/civ3/ui/advisor_science.h).
 
+#include "civ3/engine/window_graphics.h"
+#include "civ3/ui/native/ui_styles.h"
 #include "civ3/ui/advisor_science.h"
+#include "civ3/engine/native/drawing.h"
+#include "civ3/engine/native/form_fill.h"
+#include "civ3/ui/controls.h"
 
 #include "civ3/crt/runtime.h"
+#include "civ3/guest/code.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/screen_lifetimes.h"
 
-CIV3_HAND_WRITTEN(font_get);
-CIV3_HAND_WRITTEN(surface_set_font);
-CIV3_HAND_WRITTEN(surface_vline);
-CIV3_HAND_WRITTEN(form_clear);
-CIV3_HAND_WRITTEN(window_shown);
 
 namespace civ3::ui {
 
@@ -25,13 +26,13 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 void show_arrows(rc::Cpu& c, S self) {
 	const auto show = [&](uint32_t arrow, bool shown) {
 		if (shown)
-			call_virtual(c, arrow, Window::open_slot, {0});
+			::civ3::Window(c, arrow).open(c, 0);
 		else
-			call_virtual(c, arrow, Window::close_slot);
+			::civ3::Window(c, arrow).close(c);
 	};
-	show(self.addr + S::back_arrow, self.first() != 0);
-	show(self.addr + S::next_arrow, self.first() + 8 < self.count());
-	call_virtual(c, self.addr, Window::refresh_slot);
+	show(self.back_arrow().addr, self.first() != 0);
+	show(self.next_arrow().addr, self.first() + 8 < self.count());
+	self.form().window().refresh(c);
 }
 
 } // namespace
@@ -41,7 +42,8 @@ void science_advisor_click(rc::Cpu& c, Advisor self, int32_t x, int32_t y) { dir
 int32_t science_advisor_key(rc::Cpu& c, S self, int32_t, int32_t key) {
 	const bool back = key == 0x25 || key == 0x64;
 	if (!back && key != 0x27 && key != 0x66) return 0;
-	if (!call_method(c, civ3_window_shown, self.addr + (back ? S::back_arrow : S::next_arrow))) return 1;
+	if (!civ3::direct<civ3::engine::window_shown>(c,
+		civ3::Window(c, (back ? self.back_arrow() : self.next_arrow()).addr))) return 1;
 	self.first() = static_cast<int16_t>(self.first() + (back ? -1 : 1));
 	show_arrows(c, self);
 	return 1;
@@ -55,7 +57,7 @@ void science_advisor_button(rc::Cpu& c, S self, int32_t id) {
 
 void science_advisor_reset(rc::Cpu& c, S self) {
 	const Advisor base(c, self.addr);
-	const auto font = [&](uint32_t size, uint32_t style) { return call(c, civ3_font_get, {size, style, 0}); };
+	const auto font = [&](uint32_t size, uint32_t style) { return civ3::ui::font_get_at(c, 0, size, style, 0).addr; };
 	base.said_at() = 0;
 	base.faded_at() = 0;
 	base.fade() = 0;
@@ -77,13 +79,15 @@ void science_advisor_reset(rc::Cpu& c, S self) {
 	self.arrow_places()[2] = 0xa;
 	self.arrow_places()[3] = form_height(c, form) - 0x1e;
 	for (uint32_t k = 0; k < 2; ++k) {
-		const Button arrow(c, self.addr + S::next_arrow + k * Button::size);
-		const uint32_t text = self.addr + offsetof(ScienceAdvisorLayout, arrow_texts) + k * 2 * 0x104;
+		const Button arrow = self.arrows()[k];
+		const uint32_t text = self.arrow_texts()[2 * k].addr;
 		direct<button_create>(c, arrow, gaddr<const char>(text), static_cast<int32_t>(k), self.arrow_places()[2 * k].get(),
 		                      self.arrow_places()[2 * k + 1].get(), 0xf, 0x14, gaddr<void>(self.addr), 0u);
-		call_method(c, civ3_surface_set_font, arrow.addr + Form::surface_at, {self.font().get(), 0, 0, 0});
-		call_virtual(c, arrow.addr, Window::refresh_slot);
-		direct<button_set_tooltip>(c, arrow, gaddr<const char>(text + 0x104));
+		civ3::direct<civ3::engine::surface_set_font>(c, civ3::Surface(c, arrow.control().form().surface().addr),
+			civ3::DrawingFont(c, self.font().get()), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0),
+			civ3::DrawingFont(c, 0));
+		arrow.control().form().window().refresh(c);
+		direct<button_set_tooltip>(c, arrow, gaddr<const char>(self.arrow_texts()[2 * k + 1].addr));
 	}
 }
 
@@ -94,19 +98,19 @@ void science_advisor_reset(rc::Cpu& c, S self) {
 ScienceAdvisor science_advisor_construct(rc::Cpu& c, ScienceAdvisor self) {
 	const uint32_t a = self.addr;
 	construct_advisor_base(c, a);
-	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(a + 0x1800), Button::size, 2, entries::button_construct,
-	                                            entries::button_destruct);
-	set_form_vtables(c, a, globals::science_advisor_vtable, globals::science_advisor_part_vtable);
-	for (uint32_t k = 0; k < 14; ++k) rc::wr8(c.mem, a + 0x5b8 + 0x104 * k, 0);
-	for (uint32_t k = 0; k < 6; ++k) rc::wr32(c.mem, a + 0x25b4 + 4 * k, 0xffffffffu);
-	for (uint32_t k = 0; k < 4; ++k) rc::wr32(c.mem, a + 0x25cc + 4 * k, 0);
-	rc::wr16(c.mem, a + 0x25dc, 0);
-	rc::wr16(c.mem, a + 0x25de, 0);
-	for (uint32_t k = 0; k < 16; ++k) rc::wr32(c.mem, a + 0x25e0 + 4 * k, 0xffffffffu);
+	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(self.arrows().addr), Button::size, 2, code_of<&button_construct>().addr,
+	                                            code_of<&button_destruct>().addr);
+	set_form_vtables(civ3::Form(c, a), CIV3_VTABLE(science_advisor_vtable), CIV3_VTABLE(science_advisor_part_vtable));
+	for (uint32_t k = 0; k < self.player_texts().count; ++k) self.player_texts()[k].bytes()[0] = 0;
+	for (uint32_t k = 0; k < self.colors().count; ++k) self.colors()[k] = 0xffffffffu;
+	for (uint32_t k = 0; k < self.arrow_places().count; ++k) self.arrow_places()[k] = 0;
+	self.first() = 0;
+	self.count() = 0;
+	for (uint32_t k = 0; k < self.players().count; ++k) self.players()[k] = -1;
 	return self;
 }
 void science_advisor_destruct(rc::Cpu& c, ScienceAdvisor self) {
-	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(self.addr + 0x1800), Button::size, 2, entries::button_destruct);
+	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(self.arrows().addr), Button::size, 2, code_of<&button_destruct>().addr);
 	destruct_advisor_base(c, self.addr);
 }
 
@@ -117,22 +121,23 @@ S science_advisor_delete(rc::Cpu& c, S self, uint32_t flags) {
 }
 
 S science_advisor_surface_delete(rc::Cpu& c, uint32_t surface, uint32_t flags) {
-	return direct<science_advisor_delete>(c, S(c, surface - Form::surface_at), flags);
+	return direct<science_advisor_delete>(c, S(c, Form::from_surface(Surface(c, surface)).addr), flags);
 }
 
 void science_advisor_draw(rc::Cpu& c, S self) {
 	const Form form = self.form();
-	const uint32_t surface = self.addr + Form::surface_at;
+	const uint32_t surface = form.surface().addr;
 	const uint32_t jgl_surface = form.surface().jgl_surface();
-	call_method(c, civ3_form_clear, self.addr, {jgl_surface ? call_virtual(c, jgl_surface, 0xc0) : 0xffu});
+	direct<engine::form_clear>(c, form, jgl_surface ? engine::WindowSurface(c, jgl_surface).clear_colour(c) : 0xffu);
 	const int32_t width = (form_width(c, form) - 0x14) / 8;
 	// Asked and not used.
-	if (form.surface().jgl_surface()) call_virtual(c, form.surface().jgl_surface(), 0xdc);
+	if (form.surface().jgl_surface()) ::civ3::JglSurface(c, form.surface().jgl_surface()).height(c);
 	int32_t x = width + 9;
 	for (int32_t column = 0; column < 7; ++column, x += width)
 		for (int32_t twice = 0; twice < 2; ++twice) {
 			const int32_t bottom = form_height(c, form) - 1;
-			call_method(c, civ3_surface_vline, surface, {u32(x), 0, u32(bottom), self.colors()[0].get()});
+			civ3::direct<civ3::engine::surface_vline>(c, civ3::Surface(c, surface), u32(x), 0, u32(bottom),
+				self.colors()[0].get());
 		}
 	direct<advisor_draw>(c, Advisor(c, self.addr));
 }

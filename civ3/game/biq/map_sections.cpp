@@ -118,7 +118,7 @@ void civ3::biq::read_continents(Cpu& c, Scenario, gaddr<CrtFile> file) {
 		civ3::direct_at<civ3::map::add_continent>(c, depth, map, local);
 	}
 	civ3::direct_at<civ3::map::finish_continents>(c, depth, map);
-	local.item_vtable() = CIV3_VTABLE(list_item_vtable).addr;
+	local.item_vtable() = CIV3_VTABLE(list_item_vtable);
 	direct_at<engine::dataio_destruct>(c, depth, local.io());
 }
 

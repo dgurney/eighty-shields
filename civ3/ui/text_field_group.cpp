@@ -5,97 +5,83 @@
 // rows are the fields' names; its cells' measures place the fields, a column
 // of rows by a row of columns. Here are its constructor, its reset and
 // destructor, its rows' add, its layout, its fields' making and its paint.
+#include "civ3/guest/frame.h"
+#include "civ3/engine/native/drawing.h"
+#include "civ3/engine/native/form.h"
+#include "civ3/engine/native/surface_drawing.h"
+#include "civ3/engine/native/text_alignment.h"
+#include "civ3/engine/native/text_markup.h"
+#include "civ3/engine/native/window_create.h"
+#include "civ3/ui/native/edit_field.h"
+#include "civ3/ui/native/text_field_group.h"
 #include "civ3/crt/runtime.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/ui/text_field_group.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/text_field.h"
 
 #include <climits>
-#include <cstring>
 
-CIV3_HAND_WRITTEN(form_construct);
-CIV3_HAND_WRITTEN(window_create);
-CIV3_HAND_WRITTEN(surface_set_style0);
-CIV3_HAND_WRITTEN(surface_set_style_braces);
-CIV3_HAND_WRITTEN(surface_set_style_brackets);
-CIV3_HAND_WRITTEN(surface_set_font);
-CIV3_HAND_WRITTEN(surface_text_width);
-CIV3_HAND_WRITTEN(surface_line_height);
-CIV3_HAND_WRITTEN(surface_copy_area);
-CIV3_HAND_WRITTEN(surface_draw_text_left_in_rect);
-CIV3_HAND_WRITTEN(text_field_set_limit);
-CIV3_HAND_WRITTEN(text_field_reset);
-CIV3_HAND_WRITTEN(text_field_layout);
-CIV3_HAND_WRITTEN(text_field_construct);
-CIV3_HAND_WRITTEN(text_field_create);
-CIV3_HAND_WRITTEN(name_list_add);
 
 namespace {
 
-// Its fields (edit fields of the heap), their labels (blocks of the heap)
-// and their limits, ten each; the widest name and label, from its layout.
-constexpr uint32_t fields_at = 0x4, labels_at = 0x2c, limits_at = 0x54, count = 10;
-constexpr uint32_t widest_name = 0x7c, widest_label = 0x80, default_limit = 10;
-// The edit field's size.
-constexpr uint32_t field_size = 0x19a4;
+using civ3::TextFieldGroup;
+using civ3::NameList;
+using civ3::ListBoxBase;
+using civ3::Form;
 
-// Its virtual bases, by its vbtable: the form and the list part.
-uint32_t form_of(rc::Cpu& c, uint32_t self) { return self + rc::rd32(c.mem, rc::rd32(c.mem, self) + 4); }
-uint32_t part_of(rc::Cpu& c, uint32_t self) { return self + rc::rd32(c.mem, rc::rd32(c.mem, self) + 8); }
-uint32_t surface_of(rc::Cpu& c, uint32_t self) { return form_of(c, self) + civ3::Form::surface_at; }
+constexpr uint32_t default_limit = 10;
+CIV3_GLOBAL(default_group_state, text_field_group_default_84, uint32_t);
 
-uint32_t field(rc::Cpu& c, uint32_t self, uint32_t k) { return rc::rd32(c.mem, self + fields_at + 4 * k); }
-int32_t part_word(rc::Cpu& c, uint32_t part, uint32_t at) { return static_cast<int32_t>(rc::rd32(c.mem, part + at)); }
 uint32_t u(int32_t v) { return static_cast<uint32_t>(v); }
 
-// Its vtables and the vtordisps before its virtual bases.
-void set_vtables(rc::Cpu& c, uint32_t self) {
-	const uint32_t vbtable = rc::rd32(c.mem, self);
-	const uint32_t form = rc::rd32(c.mem, vbtable + 4), part = rc::rd32(c.mem, vbtable + 8);
-	rc::wr32(c.mem, self + form, civ3::globals::text_field_group_form_vtable);
-	rc::wr32(c.mem, self + form + civ3::Form::surface_at, civ3::globals::text_field_group_surface_vtable);
-	rc::wr32(c.mem, self + part, civ3::globals::text_field_group_part_vtable);
-	rc::wr32(c.mem, self + form - 4, form - 0x8c);
-	rc::wr32(c.mem, self + part - 4, part - 0x604);
+void set_vtables(rc::Cpu& c, TextFieldGroup self) {
+	const Form form = self.form();
+	const ListBoxBase part = self.part();
+	form.window().vtable() = CIV3_VTABLE(text_field_group_form_vtable).addr;
+	form.surface().vtable() = CIV3_VTABLE(text_field_group_surface_vtable).addr;
+	part.vtable() = CIV3_VTABLE(text_field_group_part_vtable).addr;
+	civ3::Bytes(c, form.addr - 4).at<uint32_t>(0) = form.addr - self.fixed_form().addr;
+	civ3::Bytes(c, part.addr - 4).at<uint32_t>(0) = part.addr - self.fixed_part().addr;
 }
 
 // The surface's text styles and fonts from the list part's: its normal,
 // braced and bracketed styles (each four words, a word apart) and its three
 // fonts.
-void style(rc::Cpu& c, uint32_t surface, uint32_t part) {
-	const auto w = [&](uint32_t at) { return rc::rd32(c.mem, part + at); };
-	civ3::call_method(c, civ3_surface_set_style0, surface, {w(0x80), w(0x8c), w(0x98), w(0xa4)});
-	civ3::call_method(c, civ3_surface_set_style_braces, surface, {w(0x84), w(0x90), w(0x9c), w(0xa8)});
-	civ3::call_method(c, civ3_surface_set_style_brackets, surface, {w(0x88), w(0x94), w(0xa0), w(0xac)});
-	civ3::call_method(c, civ3_surface_set_font, surface, {w(0x74), w(0x78), w(0x7c), 0});
+void style(rc::Cpu& c, uint32_t surface, ListBoxBase part) {
+	civ3::direct<civ3::engine::surface_set_style0>(c, civ3::Surface(c, surface), u(part.text_colors()[0]),
+		u(part.shadow_colors()[0]), u(part.shadow_dx()[0]), u(part.shadow_dy()[0]));
+	civ3::direct<civ3::engine::surface_set_style_braces>(c, civ3::Surface(c, surface), u(part.text_colors()[1]),
+		u(part.shadow_colors()[1]), u(part.shadow_dx()[1]), u(part.shadow_dy()[1]));
+	civ3::direct<civ3::engine::surface_set_style_brackets>(c, civ3::Surface(c, surface), u(part.text_colors()[2]),
+		u(part.shadow_colors()[2]), u(part.shadow_dx()[2]), u(part.shadow_dy()[2]));
+	civ3::direct<civ3::engine::surface_set_font>(c, civ3::Surface(c, surface),
+		civ3::DrawingFont(c, part.fonts()[0].get()), civ3::DrawingFont(c, part.fonts()[1].get()),
+		civ3::DrawingFont(c, part.fonts()[2].get()), civ3::DrawingFont(c, 0));
 }
 
 // The rows' list's cursor put on the last row (the list's inlined seek of
 // index count - 1, a step back from the first): on the first where it has
 // none.
-void seek_last(rc::Cpu& c, civ3::NameList list) {
+void seek_last(NameList list) {
 	const int32_t n = list.count();
 	if (n < 0) return;
 	list.cursor() = list.first().get();
 	if (n < 1) return;
-	list.cursor() = rc::rd32(c.mem, list.cursor() + 0x10);
+	list.cursor() = list.at_cursor().prev().get();
 	list.index() = n - 1;
 }
 
 // The next row's name: the cursor moved on (back to the first after the
 // last), and its item's name, read as the original does where the list has
 // no first row (address 4); 0 without a cursor.
-uint32_t next_name(rc::Cpu& c, civ3::NameList list) {
-	const uint32_t first = list.first().get();
-	if (first) {
-		list.cursor() = rc::rd32(c.mem, list.cursor() + 0xc);
-		list.index() += 1;
-		if (list.index() == list.count()) list.index() = 0;
-	}
+uint32_t next_name(rc::Cpu& c, NameList list) {
+	const uint32_t first = list.first();
+	list.advance();
 	if (!list.cursor()) return 0;
-	const uint32_t item = first ? rc::rd32(c.mem, list.cursor() + 8) : 0;
-	return rc::rd32(c.mem, item + 4);
+	return first ? list.current().name().get() : civ3::NameItem(c, 0).name().get();
 }
 
 int32_t divide(rc::Cpu& c, int32_t a, int32_t b) {
@@ -108,130 +94,124 @@ int32_t divide(rc::Cpu& c, int32_t a, int32_t b) {
 // Its constructor (0x0061f460): where it is the most derived class (its
 // argument), its vbptr and its virtual bases; then its vtables, no fields
 // or labels, the limits 10 and its +0x84 from 0x00cc37b8.
-CIV3_THISCALL(text_field_base_construct, 1) {
-	const uint32_t self = c.ecx;
-	if (A(0)) {
-		rc::wr32(c.mem, self, civ3::globals::text_field_group_vbtable);
-		civ3::call_method(c, civ3_form_construct, self + 0x8c);
-		civ3::direct<civ3::ui::list_part_construct>(c, civ3::ListBoxBase(c, self + 0x604));
+TextFieldGroup civ3::ui::text_field_group_construct(rc::Cpu& c, TextFieldGroup self, uint32_t most_derived) {
+	if (most_derived) {
+		self.vbtable() = CIV3_VTABLE(text_field_group_vbtable);
+		civ3::direct<civ3::engine::form_construct>(c, self.fixed_form());
+		direct<list_part_construct>(c, self.fixed_part());
 	}
 	set_vtables(c, self);
-	for (uint32_t k = 0; k < count; ++k) {
-		rc::wr32(c.mem, self + fields_at + 4 * k, 0);
-		rc::wr32(c.mem, self + labels_at + 4 * k, 0);
-		rc::wr32(c.mem, self + limits_at + 4 * k, default_limit);
+	for (uint32_t k = 0; k < TextFieldGroup::count; ++k) {
+		self.fields()[k] = nullptr;
+		self.labels()[k] = nullptr;
+		self.limits()[k] = default_limit;
 	}
-	rc::wr32(c.mem, self + 0x84, rc::rd32(c.mem, civ3::globals::text_field_group_default_84));
+	self.unknown_84() = default_group_state(c);
 	return self;
 }
+CIV3_ADAPTER(text_field_base_construct, civ3::ui::text_field_group_construct);
 
-// Its reset (0x0061f5b0): each field deleted (its slot 0 with 1) and its
-// limit back to 10, each label freed, its +0x84 again, and the list part
-// reset.
-CIV3_THISCALL(text_field_reset, 0) {
-	const uint32_t self = c.ecx;
-	for (uint32_t k = 0; k < count; ++k) {
-		if (const uint32_t f = field(c, self, k)) {
-			civ3::call_virtual(c, f, 0, {1});
-			rc::wr32(c.mem, self + fields_at + 4 * k, 0);
-			rc::wr32(c.mem, self + limits_at + 4 * k, default_limit);
+// Each edit field deleted, its limit restored, and each label freed.
+void civ3::ui::text_field_group_reset(rc::Cpu& c, TextFieldGroup self) {
+	for (uint32_t k = 0; k < TextFieldGroup::count; ++k) {
+		if (const TextField field = *self.fields()[k]; field) {
+			field.delete_with(c, 1u);
+			self.fields()[k] = nullptr;
+			self.limits()[k] = default_limit;
 		}
-		if (const uint32_t label = rc::rd32(c.mem, self + labels_at + 4 * k)) {
-			civ3::direct<civ3::crt::free>(c, civ3::gaddr<void>(label));
-			rc::wr32(c.mem, self + labels_at + 4 * k, 0);
+		if (const uint32_t label = self.labels()[k].get()) {
+			direct<crt::free>(c, gaddr<void>(label));
+			self.labels()[k] = nullptr;
 		}
 	}
-	rc::wr32(c.mem, self + 0x84, rc::rd32(c.mem, civ3::globals::text_field_group_default_84));
-	civ3::direct<civ3::ui::list_part_reset>(c, civ3::ListBoxBase(c, part_of(c, self)));
-	return c.eax;
+	self.unknown_84() = default_group_state(c);
+	direct<list_part_reset>(c, self.part());
 }
+CIV3_ADAPTER(text_field_reset, civ3::ui::text_field_group_reset);
 
-// Its form part's destructor (0x0061f540, `this` the form): its vtables
-// again, then the reset.
-CIV3_THISCALL(text_field_form_destruct, 0) {
-	const uint32_t self = c.ecx - 0x8c;
+// The destructor is entered at the form.
+void civ3::ui::text_field_group_destruct(rc::Cpu& c, Form form) {
+	const TextFieldGroup self = TextFieldGroup::from_form(form);
 	set_vtables(c, self);
-	return civ3::call_method(c, civ3_text_field_reset, self);
+	direct<text_field_group_reset>(c, self);
 }
+CIV3_ADAPTER(text_field_form_destruct, civ3::ui::text_field_group_destruct);
 
-// A field added (0x0061faa0): `name` its row's name, `label` its label (a
-// copy of the heap's, or the old one kept without), `limit` its limit; 1
-// where it has ten, 4 where the label's block or the row is not had, else
-// 0.
-CIV3_THISCALL(text_field_init, 3) {
-	const uint32_t self = c.ecx, name = A(0), label = A(1), limit = A(2);
-	const uint32_t part = part_of(c, self);
-	const civ3::NameList list(c, part + 0xc0);
-	const int32_t n = list.count();
-	if (n == static_cast<int32_t>(count)) return 1;
-	const uint32_t slot = self + labels_at + 4 * u(n);
-	if (label) {
-		if (const uint32_t old = rc::rd32(c.mem, slot)) civ3::direct<civ3::crt::free>(c, civ3::gaddr<void>(old));
-		const uint32_t size = static_cast<uint32_t>(std::strlen(civ3::ptr(c, label))) + 1;
-		const uint32_t copy = civ3::direct<civ3::crt::malloc>(c, size).addr;
-		rc::wr32(c.mem, slot, copy);
-		if (!copy) return 4;
-		// An strcat onto the emptied block: the label measured again after.
-		rc::wr8(c.mem, copy, 0);
-		civ3::copy_forward(c, copy, label, static_cast<uint32_t>(std::strlen(civ3::ptr(c, label))) + 1);
+// Add the field's name and copy the initial text when supplied.
+uint32_t civ3::ui::text_field_group_add(rc::Cpu& c, TextFieldGroup self, gaddr<const char> name,
+                                        gaddr<const char> label, uint32_t limit) {
+	const NameList list = self.part().rows();
+	const uint32_t n = u(list.count());
+	if (n == TextFieldGroup::count) return 1;
+	if (label.addr) {
+		if (const uint32_t old = self.labels()[n].get()) direct<crt::free>(c, gaddr<void>(old));
+		const Bytes initial(c, label);
+		const uint32_t size = static_cast<uint32_t>(initial.str().size()) + 1;
+		const gaddr<void> copy = direct<crt::malloc>(c, size);
+		self.labels()[n].set(copy.addr);
+		if (!copy.addr) return 4;
+		const Bytes destination(c, copy);
+		destination.at<uint8_t>(0) = 0;
+		destination.copy_forward(c, initial, static_cast<uint32_t>(initial.str().size()) + 1);
 	}
-	list.name().set(name);
+	list.name().set(name.addr);
 	list.unknown_20() = 0;
 	list.tag() = 0;
-	if (civ3::call_method(c, civ3_name_list_add, list.addr, {u(n)})) return 4;
-	rc::wr32(c.mem, self + limits_at + 4 * u(n), limit);
+	if (civ3::direct<civ3::ui::name_list_add>(c, list, static_cast<int32_t>(n))) return 4;
+	self.limits()[n] = limit;
 	return 0;
 }
+CIV3_ADAPTER(text_field_init, civ3::ui::text_field_group_add);
 
 // Its layout (0x0061fc60): 7 without rows. Its surface gets the list
 // part's styles and fonts; its columns are its rows, at most its +0x54;
 // the widest name and label (the label's with the part's gap on each side,
 // 10 at least) give its cells' width, a line and the gap their height; its
 // size then gives the cells' count across and down, or the cells its size.
-CIV3_THISCALL(text_field_layout, 0) {
-	const uint32_t self = c.ecx, part = part_of(c, self);
-	const civ3::NameList list(c, part + 0xc0);
+uint32_t civ3::ui::text_field_group_layout(rc::Cpu& c, TextFieldGroup self) {
+	const ListBoxBase part = self.part();
+	const NameList list = part.rows();
 	if (!list.count()) return 7;
-	const uint32_t surface = surface_of(c, self);
+	const uint32_t surface = self.form().surface().addr;
 	style(c, surface, part);
-	const auto w = [&](uint32_t at) { return part_word(c, part, at); };
-	const auto set = [&](uint32_t at, int32_t v) { rc::wr32(c.mem, part + at, u(v)); };
-	set(0x5c, w(0xd0) < w(0x54) ? w(0xd0) : w(0x54));
-	seek_last(c, list);
-	rc::wr32(c.mem, self + widest_name, 0);
-	rc::wr32(c.mem, self + widest_label, 0);
+	part.column_rows() = list.count() < part.most_column_rows() ? list.count().get() : part.most_column_rows().get();
+	seek_last(list);
+	self.widest_name() = 0;
+	self.widest_label() = 0;
 	const int32_t n = list.count();
 	for (int32_t k = 0; k < n; ++k) {
 		const uint32_t name = next_name(c, list);
-		const int32_t width = static_cast<int32_t>(civ3::call_method(c, civ3_surface_text_width, surface, {name}));
-		if (width > static_cast<int32_t>(rc::rd32(c.mem, self + widest_name))) rc::wr32(c.mem, self + widest_name, u(width));
-		const uint32_t label = rc::rd32(c.mem, self + labels_at + 4 * u(k));
-		const int32_t lw = static_cast<int32_t>(civ3::call_method(c, civ3_surface_text_width, surface, {label}));
-		if (lw > static_cast<int32_t>(rc::rd32(c.mem, self + widest_label)))
-			rc::wr32(c.mem, self + widest_label, u(lw + 2 * w(0x44)));
+		const int32_t width = static_cast<int32_t>(civ3::direct<civ3::engine::surface_text_width>(c,
+			civ3::Surface(c, surface), name));
+		if (width > self.widest_name()) self.widest_name() = width;
+		const uint32_t label = self.labels()[u(k)].get();
+		const int32_t lw = static_cast<int32_t>(civ3::direct<civ3::engine::surface_text_width>(c,
+			civ3::Surface(c, surface), label));
+		if (lw > self.widest_label()) self.widest_label() = lw + 2 * part.margin();
 	}
-	const int32_t widest = static_cast<int32_t>(rc::rd32(c.mem, self + widest_label));
-	rc::wr32(c.mem, self + widest_label, u(widest > 10 ? widest : 10));
-	set(0x68, w(0x38) + 2 * (w(0x48) + w(0x44)) + static_cast<int32_t>(rc::rd32(c.mem, self + widest_label)) +
-	              static_cast<int32_t>(rc::rd32(c.mem, self + widest_name)));
-	set(0x6c, static_cast<int32_t>(civ3::call_method(c, civ3_surface_line_height, surface)) + w(0x48));
-	if ((rc::rd8(c.mem, part + 0x24) & 2) && w(0x30)) {
-		set(0x60, w(0x30));
-		set(0x58, divide(c, w(0x30), w(0x68)));
+	const int32_t widest = self.widest_label();
+	self.widest_label() = widest > 10 ? widest : 10;
+	part.column_width() = part.text_indent() + 2 * (part.gap() + part.margin()) + self.widest_label() + self.widest_name();
+	part.row_height() = static_cast<int32_t>(civ3::direct<civ3::engine::surface_line_height>(c,
+		civ3::Surface(c, surface))) + part.gap();
+	if ((part.flags() & 2) && part.width()) {
+		part.window_width() = part.width();
+		part.columns() = divide(c, part.width(), part.column_width());
 	} else {
-		const int32_t cells = w(0x68) * w(0x50);
-		set(0x60, w(0x30) > cells ? w(0x30) : cells);
-		set(0x68, divide(c, w(0x60), w(0x50)));
-		set(0x58, w(0x50));
+		const int32_t cells = part.column_width() * part.column_count();
+		part.window_width() = part.width() > cells ? part.width().get() : cells;
+		part.column_width() = divide(c, part.window_width(), part.column_count());
+		part.columns() = part.column_count();
 	}
-	if ((rc::rd8(c.mem, part + 0x24) & 1) && w(0x34)) {
-		set(0x64, w(0x34));
-		set(0x5c, divide(c, w(0x34), w(0x6c)));
+	if ((part.flags() & 1) && part.height()) {
+		part.window_height() = part.height();
+		part.column_rows() = divide(c, part.height(), part.row_height());
 		return 0;
 	}
-	set(0x64, w(0x6c) * w(0x5c) + w(0x48));
+	part.window_height() = part.row_height() * part.column_rows() + part.gap();
 	return 0;
 }
+CIV3_ADAPTER(text_field_layout, civ3::ui::text_field_group_layout);
 
 // Its fields made (0x0061f610, `this` the list part; a parent, x, y,
 // flags): 3 without a parent. It is laid out, its window made at (x, y) of
@@ -242,102 +222,103 @@ CIV3_THISCALL(text_field_layout, 0) {
 // its font the part's, its limit and its label's text, its colours from the
 // part's, its caret at its text's end, drawn and opened). The window's
 // error, 4 where a field is not had, a field's creation's error, or 0.
-CIV3_THISCALL(text_field_make, 4) {
-	const uint32_t self = c.ecx - 0x604, parent = A(0), x = A(1), y = A(2);
-	uint32_t flags = A(3);
+uint32_t civ3::ui::text_field_group_make(rc::Cpu& c, ListBoxBase base, Window parent, int32_t x, int32_t y, uint32_t flags) {
 	if (!parent) return 3;
-	civ3::call_method(c, civ3_text_field_layout, self);
-	const uint32_t part = part_of(c, self), form = form_of(c, self);
-	const auto w = [&](uint32_t at) { return part_word(c, part, at); };
-	rc::wr32(c.mem, part + 0x28, x);
-	rc::wr32(c.mem, part + 0x2c, y);
-	if (!(rc::rd32(c.mem, parent + 0x9c) & 0x1000)) flags |= 0x100000;
-	if (const uint32_t error = civ3::call_method(c, civ3_window_create, form,
-	                                             {x, y, u(w(0x60)), u(w(0x64)), 0, flags, parent, 0, 0}))
+	const TextFieldGroup self = TextFieldGroup::from_part(base);
+	direct<text_field_group_layout>(c, self);
+	const ListBoxBase part = self.part();
+	const Form form = self.form();
+	part.x() = x;
+	part.y() = y;
+	if (!(parent.flags() & 0x1000)) flags |= 0x100000;
+	if (const uint32_t error = civ3::direct<civ3::engine::window_create>(c, civ3::Form(c, form.addr),
+		static_cast<int32_t>(u(x)), static_cast<int32_t>(u(y)), static_cast<int32_t>(u(part.window_width())),
+		static_cast<int32_t>(u(part.window_height())), 0, flags, civ3::Window(c, parent.addr), civ3::Window(c, 0),
+		civ3::engine::WindowFrameMetrics(c, 0)))
 		return error;
-	style(c, form + civ3::Form::surface_at, part);
-	const int32_t label = static_cast<int32_t>(rc::rd32(c.mem, self + 0x7c));
-	const int32_t gap = w(0x48);
-	const int32_t left0 = w(0x38) + 2 * gap + label, right0 = w(0x38) + w(0x68);
-	const int32_t top0 = gap >> 1, bottom0 = w(0x6c) - gap + (gap >> 1);
+	style(c, form.surface().addr, part);
+	const int32_t name_width = self.widest_name(), gap = part.gap();
+	const int32_t left0 = part.text_indent() + 2 * gap + name_width, right0 = part.text_indent() + part.column_width();
+	const int32_t top0 = gap >> 1, bottom0 = part.row_height() - gap + (gap >> 1);
 	uint32_t k = 0;
-	for (int32_t r = 0; r < w(0x58); ++r) {
-		const int32_t across = w(0x68) * r;
+	for (int32_t r = 0; r < part.columns(); ++r) {
+		const int32_t across = part.column_width() * r;
 		const int32_t left = left0 + across, right = right0 + across;
 		int32_t top = top0, bottom = bottom0;
-		for (int32_t col = 0; col < w(0x5c); ++col, ++k) {
-			const uint32_t slot = self + fields_at + 4 * k;
-			if (const uint32_t old = rc::rd32(c.mem, slot)) civ3::call_virtual(c, old, 0, {1});
-			uint32_t f = civ3::direct<civ3::crt::operator_new>(c, field_size).addr;
-			if (f) f = civ3::call_method(c, civ3_text_field_construct, f);
-			rc::wr32(c.mem, slot, f);
-			if (!f) return 4;
-			if (const uint32_t error = civ3::call_method(c, civ3_text_field_create, f,
-			                                             {u(left), u(top), u(right - left), u(bottom - top), form, 1}))
+		for (int32_t col = 0; col < part.column_rows(); ++col, ++k) {
+			if (const TextField old = *self.fields()[k]; old) old.delete_with(c, 1u);
+			TextField field(c, direct<crt::operator_new>(c, TextField::size).addr);
+			if (field) field = direct<text_field_construct>(c, field);
+			self.fields()[k] = field;
+			if (!field) return 4;
+			if (const uint32_t error = direct<text_field_create>(c, field, u(left), u(top), right - left,
+			                                                    u(bottom - top), form.addr, 1))
 				return error;
-			if (rc::rd32(c.mem, part + 0x24) & 0x1000) rc::wr32(c.mem, f + 0x1964, rc::rd32(c.mem, f + 0x1964) | 2);
-			const uint32_t surface = f + civ3::Form::surface_at;
-			civ3::call_method(c, civ3_surface_set_style0, surface,
-			                  {u(w(0x80)), u(w(0x8c)), u(w(0x98)), u(w(0xa4))});
-			civ3::call_method(c, civ3_surface_set_font, surface, {u(w(0x74)), u(w(0x78)), u(w(0x7c)), 0});
-			civ3::call_method(c, civ3_text_field_set_limit, f, {rc::rd32(c.mem, slot + limits_at - fields_at)});
-			civ3::direct<civ3::ui::text_field_set_text>(c, civ3::TextField(c, f),
-			                                            civ3::gaddr<int8_t>(rc::rd32(c.mem, slot + labels_at - fields_at)));
-			rc::wr32(c.mem, f + 0x1944, u(w(0x70)));
-			rc::wr32(c.mem, f + 0x1950, u(w(0xb0)));
-			rc::wr32(c.mem, f + 0x1954, u(w(0xb4)));
-			rc::wr32(c.mem, f + 0x1958, u(w(0xb8)));
-			rc::wr32(c.mem, f + 0x195c, u(w(0x44)));
-			const civ3::TextField t(c, f);
-			t.selection() = 0;
-			t.caret() = static_cast<int32_t>(std::strlen(civ3::ptr(c, t.text().get())));
-			civ3::call_virtual(c, f, civ3::TextField::redraw);
-			civ3::call_virtual(c, f, civ3::Window::open_slot, {0});
-			top += w(0x6c);
-			bottom += w(0x6c);
+			if (part.flags() & 0x1000) field.flags() |= TextField::masked;
+			const Form input(c, field.addr);
+			const uint32_t surface = input.surface().addr;
+			civ3::direct<civ3::engine::surface_set_style0>(c, civ3::Surface(c, surface), u(part.text_colors()[0]),
+				u(part.shadow_colors()[0]), u(part.shadow_dx()[0]), u(part.shadow_dy()[0]));
+			civ3::direct<civ3::engine::surface_set_font>(c, civ3::Surface(c, surface),
+				civ3::DrawingFont(c, part.fonts()[0]), civ3::DrawingFont(c, part.fonts()[1]),
+				civ3::DrawingFont(c, part.fonts()[2]), civ3::DrawingFont(c, 0));
+			civ3::direct<civ3::ui::text_field_set_limit>(c, civ3::TextField(c, field.addr), self.limits()[k]);
+			direct<text_field_set_text>(c, field, gaddr<int8_t>(self.labels()[k].get()));
+			field.background() = static_cast<int32_t>(part.background().get());
+			field.frame_light() = static_cast<int32_t>(part.frame_colors()[0].get());
+			field.frame_dark() = static_cast<int32_t>(part.frame_colors()[1].get());
+			field.frame_width() = part.unknown_b8();
+			field.padding() = part.margin();
+			field.selection() = 0;
+			field.caret() = static_cast<int32_t>(Bytes(field.text()).str().size());
+			field.redraw_field(c);
+			input.window().open(c, 0);
+			top += part.row_height();
+			bottom += part.row_height();
 		}
 	}
 	return 0;
 }
+CIV3_ADAPTER(text_field_make, civ3::ui::text_field_group_make);
 
 // Its paint (0x0061ff50, `this` the form): nothing without a parent.
 // The parent becomes window_handling, the parent's surface is copied
 // under the group's window, and each cell's name is drawn left in the cell
 // before its field.
-CIV3_THISCALL(text_field_paint, 0) {
-	const uint32_t self = c.ecx - 0x8c;
-	const uint32_t form = form_of(c, self), part = part_of(c, self);
-	const uint32_t parent = rc::rd32(c.mem, form + 0x130);
-	if (!parent) return c.eax;
-	rc::wr32(c.mem, civ3::globals::window_handling, parent);
-	const uint32_t surface = form + civ3::Form::surface_at;
-	const uint32_t jgl = rc::rd32(c.mem, surface + 4);
-	const uint32_t h = jgl ? civ3::call_virtual(c, jgl, 0xdc) : 0;
-	const uint32_t wd = jgl ? civ3::call_virtual(c, jgl, 0xd8) : 0;
-	civ3::call_method(c, civ3_surface_copy_area, parent + civ3::Form::surface_at,
-	                  {surface, rc::rd32(c.mem, part + 0x28), rc::rd32(c.mem, part + 0x2c), 0, 0, wd, h});
-	const auto w = [&](uint32_t at) { return part_word(c, part, at); };
-	const int32_t left0 = w(0x38) + w(0x44), right0 = w(0x68) + left0;
-	const int32_t top0 = w(0x48) >> 1, bottom0 = w(0x6c) - w(0x48) + top0;
-	const civ3::NameList list(c, part + 0xc0);
-	seek_last(c, list);
-	// The cell's rectangle, which the original passes on by address, 0x20
-	// below its entry esp.
-	const civ3::UiRect rect(c, c.esp - 0x20);
-	for (int32_t r = 0; r < w(0x58); ++r) {
-		const int32_t across = w(0x68) * r;
+void civ3::ui::text_field_group_paint(rc::Cpu& c, Form entry) {
+	const TextFieldGroup self = TextFieldGroup::from_form(Form(c, entry.addr));
+	const Form form = self.form();
+	const ListBoxBase part = self.part();
+	const Form parent(c, form.window().parent());
+	if (!parent) return;
+	window_handling(c) = parent.addr;
+	const uint32_t surface = form.surface().addr;
+	const JglSurface jgl = drawing_surface(c, form.surface());
+	const uint32_t h = jgl ? u(jgl.height(c)) : 0;
+	const uint32_t w = jgl ? u(jgl.width(c)) : 0;
+	civ3::direct<civ3::engine::surface_copy_area>(c, civ3::Surface(c, parent.surface().addr),
+		civ3::Surface(c, surface), u(part.x()), u(part.y()), 0, 0, w, h);
+	const int32_t left0 = part.text_indent() + part.margin(), right0 = part.column_width() + left0;
+	const int32_t top0 = part.gap() >> 1, bottom0 = part.row_height() - part.gap() + top0;
+	const NameList list = part.rows();
+	seek_last(list);
+	// The text draw takes the cell's rectangle from the original's frame.
+	const UiRect rect = Frame(c).local<UiRect>(0x20);
+	for (int32_t r = 0; r < part.columns(); ++r) {
+		const int32_t across = part.column_width() * r;
 		rect.left() = left0 + across;
 		rect.top() = top0;
 		rect.right() = right0 + across;
 		rect.bottom() = bottom0;
-		for (int32_t col = 0; col < w(0x5c); ++col) {
+		for (int32_t col = 0; col < part.column_rows(); ++col) {
 			if (const uint32_t name = next_name(c, list)) {
-				const uint32_t length = static_cast<uint32_t>(std::strlen(civ3::ptr(c, name)));
-				civ3::method_at(c, 0x20, civ3_surface_draw_text_left_in_rect, surface, {name, rect.addr, length});
+				const uint32_t length = static_cast<uint32_t>(Bytes(c, name).str().size());
+				civ3::direct_at<civ3::engine::surface_draw_text_left_in_rect>(c, 0x20, civ3::Surface(c, surface),
+					name, civ3::Clip(c, rect.addr), static_cast<int32_t>(length));
 			}
-			rect.top() = rect.top() + w(0x6c);
-			rect.bottom() = rect.bottom() + w(0x6c);
+			rect.top() += part.row_height();
+			rect.bottom() += part.row_height();
 		}
 	}
-	return c.eax;
 }
+CIV3_ADAPTER(text_field_paint, civ3::ui::text_field_group_paint);

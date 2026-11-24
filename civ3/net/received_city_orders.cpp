@@ -1,6 +1,11 @@
 // The handlers of the network game's received messages of cities'
 // production, queues and citizens (civ3/include/civ3/net/received.h).
 
+#include "civ3/net/screen_views.h"
+#include "civ3/engine/native/startup.h"
+#include "civ3/net/layer_globals.h"
+#include "civ3/ui/main_screen.h"
+#include "civ3/game/scenario.h"
 #include "civ3/net/received.h"
 
 #include "civ3/game/city.h"
@@ -10,8 +15,6 @@
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/controls.h"
 
-CIV3_HAND_WRITTEN(window_shown);
-CIV3_HAND_WRITTEN(window_show);
 
 namespace civ3::net {
 
@@ -21,7 +24,8 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 City city_of(rc::Cpu& c, int32_t id) { return find_city(the_city_list(c), id); }
 
-bool shown(rc::Cpu& c, uint32_t window) { return call_method(c, civ3_window_shown, window) != 0; }
+bool shown(rc::Cpu& c, uint32_t window) { return civ3::direct<civ3::engine::window_shown>(c,
+	civ3::Window(c, window)) != 0; }
 
 // A citizen of the city by its index in the city's citizens, or none.
 Citizen citizen_of(rc::Cpu& c, City city, int32_t index) { return {c, city.citizens().object(index)}; }
@@ -35,13 +39,13 @@ void receive_production(rc::Cpu& c, MpObject, ProductionMessage message) {
 	if ((type == City::unit && direct<cities::can_build_unit>(c, city, id, true, 1, 0u)) ||
 	    (type == City::improvement && direct<cities::can_build_improvement>(c, city, id, 1u)))
 		direct<cities::set_production>(c, city, type, id, 1u);
-	const CityForm form(c, globals::city_form);
+	const CityForm form = screens::city_form(c);
 	if (!shown(c, form.addr)) {
-		Field<uint8_t>(c.mem, globals::map_redraw) = 1;
+		net_globals::map_redraw(c) = 1;
 		return;
 	}
 	direct<ui::city_form_list_refresh>(c, form.production_list());
-	const City shown_city(c, rc::rd32(c.mem, globals::city_form_city));
+	const City shown_city(c, form.city());
 	if (shown_city.order().type() == City::unit) direct<ui::city_form_load_unit_art>(c, form, shown_city.order().id().get());
 	direct<ui::window_refresh>(c, Form(c, form.addr));
 }
@@ -51,8 +55,8 @@ void receive_queue_set(rc::Cpu& c, MpObject, QueueSetMessage message) {
 	if (city)
 		direct<cities::queue_set>(c, city, message.type().get(), message.id().get(), message.row().get(),
 		                          message.add().get());
-	if (city.owner() != Field<int32_t>(c.mem, globals::screen_player)) return;
-	const CityForm form(c, globals::city_form);
+	if (city.owner() != civ3::the_main_screen(c).screen_player()) return;
+	const CityForm form = screens::city_form(c);
 	if (shown(c, form.addr))
 		direct<ui::city_form_queue_changed>(c, form, message.type().get(), message.id().get(), u32(message.add()),
 		                                    message.selected().get());
@@ -70,7 +74,7 @@ void receive_city_citizens(rc::Cpu& c, MpObject, CityCitizensMessage message) {
 	if (message.worker() == -1) {
 		const Citizen z = citizen_of(c, city, message.citizen());
 		z.worker_type() = kind;
-		if (kind != Field<int32_t>(c.mem, globals::scenario_default_citizen)) z.mood() = 4;
+		if (kind != civ3::the_scenario(c).default_citizen()) z.mood() = 4;
 		direct<cities::recompute_food_and_yields>(c, city);
 		return;
 	}
@@ -94,9 +98,9 @@ void receive_spaceship_choice(rc::Cpu& c, MpObject, SpaceshipChoiceMessage messa
 	if (!city) return;
 	const int32_t choice = message.choice();
 	if (choice == SpaceshipChoiceMessage::show_city) {
-		if (message.player() != Field<int32_t>(c.mem, globals::screen_player)) return;
-		direct<ui::spaceship_screen_close>(c, Form(c, globals::spaceship_screen));
-		call(c, civ3_window_show, {globals::main_screen});
+		if (message.player() != civ3::the_main_screen(c).screen_player()) return;
+		direct<ui::spaceship_screen_close>(c, screens::spaceship_screen(c));
+		direct<engine::window_show>(c, Window(c, the_main_screen(c).addr));
 		direct<cities::zoom_to>(c, city, 0);
 		return;
 	}
@@ -121,7 +125,7 @@ void receive_spaceship_choice(rc::Cpu& c, MpObject, SpaceshipChoiceMessage messa
 		if (entry != 0) {
 			direct<cities::queue_set>(c, other, City::improvement, part, entry - 1, 0);
 		} else if (!direct<cities::next_in_queue>(c, other)) {
-			other.call_virtual(c, City::ai_set_production_slot, {0});
+			::civ3::City(c, other.addr).ai_set_production(c, 0);
 			if (choice != SpaceshipChoiceMessage::build_last) {
 				build();
 				return;

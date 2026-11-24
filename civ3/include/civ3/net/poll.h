@@ -56,7 +56,7 @@ struct MpPlayers : View<MpPlayers, MpPlayersLayout> {
 	CIV3_FIELDS(gos, unknown_04, unknown_08, unknown_0c, started_at, turn_player, turn_begun, turn_ended)
 };
 
-inline MpPlayers the_mp_players(const rc::Cpu& c) { return {c.mem, globals::mp_players_state}; }
+CIV3_GLOBAL(the_mp_players, mp_players_state, MpPlayers);
 
 // The dialog that waits for a machine that has not replied
 // (globals::mp_wait_dialog), a form: its Drop Player button and the

@@ -7,6 +7,8 @@
 // The original reads the players' fields at their players_ globals,
 // indexed by the player, as the tester keeps them.
 
+#include "civ3/guest/bytes.h"
+#include "civ3/game/scenario.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/difficulty.h"
@@ -17,19 +19,15 @@
 #include "civ3/game/tile.h"
 #include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(race_player);
-
 namespace {
 
 using civ3::Citizen;
 using civ3::City;
-using civ3::Field;
 using civ3::IdList;
 using civ3::Tile;
 using civ3::biq::Building;
 using rc::Cpu;
 
-constexpr uint32_t player_size = sizeof(civ3::Player::Layout);
 constexpr int32_t player_count = 32;
 // The war weariness toward a player (Player's unknown_cb0) past which its
 // unhappiness is doubled, whole and halved.
@@ -46,21 +44,18 @@ int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)
 int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); }
 int32_t at_least_0(int32_t v) { return v < 0 ? 0 : v; }
 
-template <class T> Field<T> of(const Cpu& c, uint32_t global, int32_t player, uint32_t offset = 0) {
-	return {c.mem, global + u32(player) * player_size + offset};
-}
 bool in_game(const Cpu& c, int32_t player) {
-	return (civ3::the_game(c).player_bits() & 1u << (u32(of<int32_t>(c, civ3::globals::players_id, player)) & 31)) != 0;
+	return (civ3::the_game(c).player_bits() & 1u << (u32(civ3::player(c, player).id()) & 31)) != 0;
 }
 bool at_war(const Cpu& c, int32_t player, int32_t other) {
-	return of<uint8_t>(c, civ3::globals::players_at_war, player, u32(other)) != 0;
+	return civ3::player(c, player).at_war()[u32(other)] != 0;
 }
 int32_t weariness(const Cpu& c, int32_t player, int32_t other) {
-	return of<int32_t>(c, civ3::globals::players_unknown_cb0, player, 4 * u32(other));
+	return civ3::player(c, player).unknown_cb0()[u32(other)];
 }
-int32_t building_count(const Cpu& c) { return Field<int32_t>(c.mem, civ3::globals::scenario_building_count); }
+int32_t building_count(const Cpu& c) { return civ3::the_scenario(c).building_count(); }
 Building building(const Cpu& c, int32_t b) {
-	return civ3::Ptr<Building>(c.mem, civ3::globals::scenario_buildings)[u32(b)];
+	return civ3::the_scenario(c).buildings()[u32(b)];
 }
 // A citizen that neither resists nor is a specialist: one whose mood counts.
 bool has_mood(Cpu& c, const Citizen& z) { return !z.status() && !civ3::direct<civ3::citizens::is_specialist>(c, z); }
@@ -81,8 +76,8 @@ namespace civ3::cities {
 // others unhappy, whom crowding counts.
 void set_base_moods(rc::Cpu& c, City city) {
 	for (uint32_t k = 0; k < City::unhappy_causes; ++k) city.unhappiness()[k] = 0;
-	const int32_t limit = Ptr<biq::Difficulty>(c.mem, globals::scenario_difficulties)[u32(
-		of<int32_t>(c, globals::players_difficulty, city.owner()))].content_citizens();
+	const int32_t limit = civ3::the_scenario(c).difficulties()[u32(
+		civ3::player(c, city.owner()).difficulty())].content_citizens();
 	const IdList zs = city.citizens();
 	int32_t content = 0, unhappy = 0;
 	for (int32_t i = 0; i <= zs.last(); ++i) {
@@ -108,7 +103,7 @@ void add_war_happiness(rc::Cpu& c, City city, gaddr<int32_t>, gaddr<int32_t> hap
 		faces = plus(faces, city.population().size() / 4);
 	}
 	const int32_t size = city.population().size();
-	Field<int32_t>(c.mem, happy.addr) += size < faces ? size : faces;
+	deref(c, happy) += size < faces ? size : faces;
 }
 
 // Of a government with war weariness, for each player in the game it is at
@@ -119,8 +114,8 @@ void add_war_happiness(rc::Cpu& c, City city, gaddr<int32_t>, gaddr<int32_t> hap
 // and at most its size, taken from `happy` and counted as the war's.
 void add_war_weariness(rc::Cpu& c, City city, gaddr<int32_t>, gaddr<int32_t> happy) {
 	const int32_t owner = city.owner();
-	const int32_t kind = Ptr<biq::Government>(c.mem, globals::scenario_governments)[u32(
-		of<int32_t>(c, globals::players_government, owner))].war_weariness();
+	const int32_t kind = civ3::the_scenario(c).governments()[u32(
+		civ3::player(c, owner).government())].war_weariness();
 	if (!kind) return;
 	int32_t faces = 0;
 	for (int32_t j = 1; j < player_count; ++j) {
@@ -149,7 +144,7 @@ void add_war_weariness(rc::Cpu& c, City city, gaddr<int32_t>, gaddr<int32_t> hap
 	if (wonders > 0) faces = at_least_0(minus(faces, wonders));
 	const int32_t size = city.population().size();
 	if (size < faces) faces = size;
-	Field<int32_t>(c.mem, happy.addr) -= faces;
+	deref(c, happy) -= faces;
 	city.unhappiness()[City::unhappy_war_weariness] =
 		static_cast<uint8_t>(city.unhappiness()[City::unhappy_war_weariness] + faces);
 }
@@ -164,13 +159,14 @@ void add_nationality_unhappiness(rc::Cpu& c, City city, gaddr<int32_t>, gaddr<in
 		const Citizen z(c, zs.object(i));
 		if (!z || z.status()) continue;
 		const int32_t race = z.race();
-		if (race == of<int32_t>(c, globals::players_race, city.owner())) continue;
-		const auto civ = Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[u32(race)];
-		const auto nation = static_cast<int32_t>(call_method(c, civ3_race_player, civ.addr));
+		if (race == civ3::player(c, city.owner()).race()) continue;
+		const auto civ = civ3::the_scenario(c).civilizations()[u32(race)];
+		const auto nation = civ3::direct<civ3::biq::civilization::player>(c,
+			civ3::biq::Civilization(c, civ.addr));
 		if (nation == -1 || !in_game(c, nation) || !at_war(c, city.owner(), nation)) continue;
 		++faces;
 	}
-	Field<int32_t>(c.mem, happy.addr) -= faces;
+	deref(c, happy) -= faces;
 	city.unhappiness()[City::unhappy_aggression] =
 		static_cast<uint8_t>(city.unhappiness()[City::unhappy_aggression] + faces);
 }
@@ -188,7 +184,7 @@ int32_t change_moods(rc::Cpu& c, City city, int32_t n, int32_t from, int32_t to)
 		if (n == 0 || changed >= city.unhappiness()[City::unhappy_aggression]) break;
 		const Citizen z(c, zs.object(i));
 		if (!z) continue;
-		const bool foreign = z.race() != of<int32_t>(c, globals::players_race, city.owner());
+		const bool foreign = z.race() != civ3::player(c, city.owner()).race();
 		if (!(foreign ? to == Citizen::unhappy : from == Citizen::unhappy)) continue;
 		if (!has_mood(c, z) || z.mood() != from) continue;
 		z.mood() = to;
@@ -214,8 +210,8 @@ int32_t count_on_continent(rc::Cpu& c, City city, int32_t b) {
 		const City other(c, cities.object(i));
 		if (!other || other.owner() != city.owner() || other.id() == city.id()) continue;
 		const Tile there = city_tile(c, other);
-		const auto mine = static_cast<int16_t>(city_tile(c, city).call_virtual(c, Tile::get_landmass_slot));
-		if (static_cast<int16_t>(there.call_virtual(c, Tile::get_landmass_slot)) != mine) continue;
+		const auto mine = static_cast<int16_t>(::civ3::Tile(c, city_tile(c, city).addr).get_landmass(c));
+		if (static_cast<int16_t>(there.get_landmass(c)) != mine) continue;
 		if (direct<has_improvement>(c, other, b, true)) ++count;
 	}
 	return count;

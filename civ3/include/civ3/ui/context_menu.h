@@ -2,10 +2,53 @@
 // such as the map's, run as a modal window until one is chosen or none.
 #pragma once
 
+#include "civ3/engine/drawing.h"
 #include "civ3/engine/flc.h"
 #include "civ3/ui/controls.h"
 
 namespace civ3 {
+
+struct ContextMenuColorsLayout {
+	int32_t background, chosen_text, disabled_text, shadow;
+	int32_t chosen_shadow, disabled_shadow, frame_light, frame_dark;
+};
+static_assert(offsetof(ContextMenuColorsLayout, chosen_shadow) == 0x10);
+static_assert(offsetof(ContextMenuColorsLayout, frame_dark) == 0x1c);
+static_assert(sizeof(ContextMenuColorsLayout) == 0x20);
+
+struct ContextMenuColors : View<ContextMenuColors, ContextMenuColorsLayout> {
+	using View::View;
+	CIV3_FIELDS(background, chosen_text, disabled_text, shadow, chosen_shadow, disabled_shadow, frame_light, frame_dark)
+};
+
+struct ContextMenuSelectionColorsLayout {
+	int32_t background, text;
+};
+static_assert(offsetof(ContextMenuSelectionColorsLayout, text) == 4);
+static_assert(sizeof(ContextMenuSelectionColorsLayout) == 8);
+
+struct ContextMenuSelectionColors : View<ContextMenuSelectionColors, ContextMenuSelectionColorsLayout> {
+	using View::View;
+	CIV3_FIELDS(background, text)
+};
+
+struct ContextMenuMarkedColorsLayout {
+	int32_t text, shadow;
+};
+static_assert(offsetof(ContextMenuMarkedColorsLayout, shadow) == 4);
+static_assert(sizeof(ContextMenuMarkedColorsLayout) == 8);
+
+struct ContextMenuMarkedColors : View<ContextMenuMarkedColors, ContextMenuMarkedColorsLayout> {
+	using View::View;
+	CIV3_FIELDS(text, shadow)
+};
+
+CIV3_GLOBAL(the_context_menu_colors, menu_look, ContextMenuColors);
+CIV3_GLOBAL(the_context_menu_selection_colors, menu_colors, ContextMenuSelectionColors);
+CIV3_GLOBAL(the_context_menu_marked_colors, menu_item_colors, ContextMenuMarkedColors);
+CIV3_GLOBAL(context_menu_border, menu_border, int32_t);
+CIV3_GLOBAL(context_menu_margin, menu_margin, int32_t);
+CIV3_GLOBAL(context_menu_font, font_14, gaddr<DrawingFont>);
 
 // An item of the menu, 0x1c bytes: its text up to a '|', with the '&' of
 // its key taken out, what follows the '|' [guess: its shortcut's text],
@@ -37,6 +80,24 @@ struct MenuItem : View<MenuItem, MenuItemLayout> {
 };
 
 // The menu, a form, as far as its items and their layout.
+struct ContextMenu;
+using ContextMenuItemDrawHook = Code<void(gaddr<ContextMenu>, uint32_t, UiRect)>;
+using ContextMenuDrawHook = Code<void(gaddr<ContextMenu>)>;
+
+struct ContextMenuDrawHooksLayout {
+	ContextMenuItemDrawHook item;
+	ContextMenuDrawHook menu;
+};
+static_assert(offsetof(ContextMenuDrawHooksLayout, menu) == 4);
+static_assert(sizeof(ContextMenuDrawHooksLayout) == 8);
+
+struct ContextMenuDrawHooks : View<ContextMenuDrawHooks, ContextMenuDrawHooksLayout> {
+	using View::View;
+	CIV3_FIELDS(item, menu)
+};
+
+CIV3_GLOBAL(context_menu_draw_hooks, menu_hooks, ContextMenuDrawHooks);
+
 struct ContextMenuLayout {
 	static constexpr bool partial = true;
 
@@ -63,8 +124,8 @@ struct ContextMenuLayout {
 	// clears and each draw: one that draws an item's background, with (the
 	// menu, whether it is the chosen one, its rectangle), and one that
 	// draws the menu's own, with (the menu), instead of the menu's.
-	uint32_t item_hook;                // 0x21ac
-	uint32_t draw_hook;                // 0x21b0
+	ContextMenuItemDrawHook item_hook; // 0x21ac
+	ContextMenuDrawHook draw_hook;     // 0x21b0
 };
 static_assert(offsetof(ContextMenuLayout, style) == 0x574);
 static_assert(offsetof(ContextMenuLayout, items) == 0x578);
@@ -81,6 +142,7 @@ struct ContextMenu : View<ContextMenu, ContextMenuLayout> {
 	using View::View;
 	CIV3_FIELDS(form, style, items, unknown_2178, run_flag, hook, count, text_width, row_height, chosen, rows, owner,
 	            dirty, icon_scale_x, icon_scale_y, icon_scale, item_hook, draw_hook)
+	CIV3_VIRTUAL(mouse_released, 0x7c, uint32_t(int32_t, int32_t))
 
 	static constexpr int32_t capacity = 0x100;
 	// `style`'s bit of a menu opened to the left of where it is asked to be.
@@ -97,6 +159,8 @@ struct ContextMenu : View<ContextMenu, ContextMenuLayout> {
 		out_of_range = 0x1b,           // an index past the slots in use
 	};
 };
+
+CIV3_GLOBAL(the_right_click_menu, right_click_menu, ContextMenu);
 
 namespace ui {
 
@@ -131,6 +195,7 @@ void context_menu_item_clear(rc::Cpu& c, MenuItem self);
 ContextMenu context_menu_construct(rc::Cpu& c, ContextMenu self);
 void context_menu_destruct(rc::Cpu& c, ContextMenu self);
 ContextMenu context_menu_delete(rc::Cpu& c, ContextMenu self, uint32_t flags);
+ContextMenu context_menu_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags);
 
 // The menu's window made for `owner` (0x00619db0), without the surface's
 // markup and with no items; window_create's result.
@@ -198,6 +263,7 @@ CIV3_NATIVE(thiscall, civ3::ui::context_menu_item_clear, context_menu_item_clear
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_construct, context_menu_construct);
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_destruct, context_menu_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_delete, context_menu_delete);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_surface_delete, context_menu_surface_delete);
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_create, context_menu_make_window);
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_reset, context_menu_reset);
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_clear_items, context_menu_clear_items);

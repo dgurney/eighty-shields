@@ -233,6 +233,12 @@ struct MpSession : View<MpSession, MpSessionLayout> {
 	            session_name_flag, opened_at, unknown_73f6c, unknown_73f78, unknown_73f9c, lock, unknown_73fc0,
 	            unknown_73fc4)
 
+	// Mouse input starts one rectangle before the number spots, so slot zero
+	// uses the preceding rectangle and slot one uses the first number spot.
+	UiRect local_number_spot(int32_t slot) const {
+		return unknown_rects()[4u + static_cast<uint32_t>(slot)];
+	}
+
 	static constexpr uint32_t messages_count = 256, message_size = 0x104;
 	// Its rows: the eight slots, 0x23 pixels apart.
 	static constexpr int32_t row_height = 0x23;
@@ -252,18 +258,20 @@ struct MpSession : View<MpSession, MpSessionLayout> {
 	CIV3_VIRTUAL(scrolled, scrolled_slot, void(int32_t, int32_t))
 };
 
-inline MpSession the_mp_session(const rc::Cpu& c) { return {c.mem, globals::mp_session}; }
+CIV3_GLOBAL(the_mp_session, mp_session, MpSession);
 
 namespace mp_setup {
 
 inline constexpr uint32_t slots = 8;
+CIV3_GLOBAL(slot_names, mp_slot_names, char[slots][0x104]);
+CIV3_GLOBAL(slot_words, mp_slot_words, uint32_t[2][slots]);
 
 // The slots emptied: the name and the two words.
 inline void clear_slots(rc::Cpu& c) {
 	for (uint32_t k = 0; k < slots; ++k) {
-		rc::wr8(c.mem, globals::mp_slot_names + 0x104 * k, 0);
-		rc::wr32(c.mem, globals::mp_slot_words + 4 * k, 0);
-		rc::wr32(c.mem, globals::mp_slot_words + 0x20 + 4 * k, 0);
+		slot_names(c)[k].bytes()[0] = 0;
+		slot_words(c)[0][k] = 0;
+		slot_words(c)[1][k] = 0;
 	}
 }
 
@@ -361,7 +369,7 @@ struct MpSetup : View<MpSetup, MpSetupLayout> {
 	            time_limit, ai_patrol, version_major, version_minor, version_letter, victory, gold_for_capture, aggression)
 };
 
-inline MpSetup the_mp_setup(const rc::Cpu& c) { return {c.mem, globals::mp_setup}; }
+CIV3_GLOBAL(the_mp_setup, mp_setup, MpSetup);
 
 } // namespace mp_setup
 } // namespace civ3

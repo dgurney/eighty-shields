@@ -8,10 +8,10 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
+#include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
-
 
 namespace {
 
@@ -21,10 +21,9 @@ using civ3::Player;
 using civ3::Unit;
 using rc::Cpu;
 
-int32_t tech_count(const Cpu& c) { return civ3::Field<int32_t>(c.mem, civ3::globals::scenario_tech_count); }
-int32_t building_count(const Cpu& c) { return civ3::Field<int32_t>(c.mem, civ3::globals::scenario_building_count); }
-civ3::Ptr<civ3::biq::Tech> techs(const Cpu& c) { return {c.mem, civ3::globals::scenario_techs}; }
-civ3::Ptr<civ3::biq::Building> building_records(const Cpu& c) { return {c.mem, civ3::globals::scenario_buildings}; }
+CIV3_GLOBAL(the_colony_list, colony_list, IdList);
+CIV3_GLOBAL(the_airbase_list, airbase_list, IdList);
+CIV3_GLOBAL(the_radar_tower_list, radar_tower_list, IdList);
 
 // The player's bit in the masks by player, as `shl` takes the count: modulo 32.
 uint32_t bit(const Player& p) { return 1u << (static_cast<uint32_t>(p.id().get()) & 31); }
@@ -39,7 +38,7 @@ bool knows(const Cpu& c, const Player& p, int32_t tech) {
 // which the tech count is never.
 bool obsolete(const Cpu& c, const Player& p, const civ3::biq::Building& b) {
 	const int32_t tech = b.obsolete_by();
-	return tech != -1 && tech != tech_count(c) && knows(c, p, tech);
+	return tech != -1 && tech != civ3::the_scenario(c).tech_count() && knows(c, p, tech);
 }
 
 // The building's government is any, or the player's.
@@ -69,13 +68,12 @@ int16_t landmass_at(Cpu& c, int32_t x, int32_t y) {
 	const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) +
 	                        ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
 	const civ3::Tile t = civ3::direct<civ3::map::tile>(c, map, static_cast<int32_t>(index));
-	return static_cast<int16_t>(t.call_virtual(c, civ3::Tile::get_landmass_slot));
+	return t.get_landmass(c);
 }
 
 // The player's colonies, airbases or radar towers on a landmass: their
 // list's objects of its own (the owner's byte against the whole id).
-int32_t buildings_on(Cpu& c, const Player& p, uint32_t list, int32_t landmass) {
-	const civ3::IdList buildings(c, list);
+int32_t buildings_on(Cpu& c, const Player& p, const IdList& buildings, int32_t landmass) {
 	int32_t n = 0;
 	for (int32_t i = 0; i <= buildings.last(); ++i) {
 		const civ3::MapBuilding b(c, buildings.object(i));
@@ -156,25 +154,26 @@ bool is_hostile_unit(Cpu& c, Player p, Unit u) {
 }
 
 int32_t colonies_on_landmass(Cpu& c, Player p, int32_t landmass) {
-	return buildings_on(c, p, globals::colony_list, landmass);
+	return buildings_on(c, p, the_colony_list(c), landmass);
 }
 int32_t airbases_on_landmass(Cpu& c, Player p, int32_t landmass) {
-	return buildings_on(c, p, globals::airbase_list, landmass);
+	return buildings_on(c, p, the_airbase_list(c), landmass);
 }
 int32_t radar_towers_on_landmass(Cpu& c, Player p, int32_t landmass) {
-	return buildings_on(c, p, globals::radar_tower_list, landmass);
+	return buildings_on(c, p, the_radar_tower_list(c), landmass);
 }
 
 bool has_tech(Cpu& c, Player p, int32_t tech) {
 	if (tech == -1) return true;
-	if (tech == tech_count(c)) return false;
+	if (tech == the_scenario(c).tech_count()) return false;
 	return knows(c, p, tech);
 }
 
 // The tech count and the arrays are read once, before the loop.
 bool knows_tech_with_flags(Cpu& c, Player p, uint32_t flags) {
-	const int32_t n = tech_count(c);
-	const auto all = techs(c);
+	const Scenario scenario = the_scenario(c);
+	const int32_t n = scenario.tech_count();
+	const Ptr<biq::Tech> all = scenario.techs();
 	for (int32_t i = 0; i < n; ++i) {
 		if ((all[static_cast<uint32_t>(i)].flags() & flags) == flags && knows(c, p, i)) return true;
 	}
@@ -186,8 +185,8 @@ bool knows_tech_with_flags(Cpu& c, Player p, uint32_t flags) {
 // original tests the government a second time there, against the same value.
 int32_t count_wonders_with_flag(Cpu& c, Player p, uint32_t flags, City city) {
 	int32_t count = 0;
-	for (int32_t b = 0; b < building_count(c); ++b) {
-		const biq::Building bldg = building_records(c)[static_cast<uint32_t>(b)];
+	for (int32_t b = 0; b < the_scenario(c).building_count(); ++b) {
+		const biq::Building bldg = the_scenario(c).buildings()[static_cast<uint32_t>(b)];
 		if (!allowed(p, bldg) || !(bldg.wonder_flags() & flags)) continue;
 		City at{c, 0};
 		if (bldg.characteristics() & biq::Building::wonder) {
@@ -207,8 +206,8 @@ int32_t count_wonders_with_flag(Cpu& c, Player p, uint32_t flags, City city) {
 // wonders count too.
 int32_t count_wonders_with_small_flag(Cpu& c, Player p, uint32_t flags, City city) {
 	int32_t count = 0;
-	for (int32_t b = 0; b < building_count(c); ++b) {
-		const biq::Building bldg = building_records(c)[static_cast<uint32_t>(b)];
+	for (int32_t b = 0; b < the_scenario(c).building_count(); ++b) {
+		const biq::Building bldg = the_scenario(c).buildings()[static_cast<uint32_t>(b)];
 		if (!allowed(p, bldg) || !(bldg.small_wonder_flags() & flags)) continue;
 		City at{c, 0};
 		if (bldg.characteristics() & biq::Building::small_wonder) {
@@ -224,8 +223,8 @@ int32_t count_wonders_with_small_flag(Cpu& c, Player p, uint32_t flags, City cit
 }
 
 bool has_wonder_doubling_happiness_of(Cpu& c, Player p, int32_t building) {
-	for (int32_t b = 0; b < building_count(c); ++b) {
-		const biq::Building bldg = building_records(c)[static_cast<uint32_t>(b)];
+	for (int32_t b = 0; b < the_scenario(c).building_count(); ++b) {
+		const biq::Building bldg = the_scenario(c).buildings()[static_cast<uint32_t>(b)];
 		if (!(bldg.characteristics() & biq::Building::wonder) || bldg.doubles_happiness_of() != building ||
 		    !allowed(p, bldg) || obsolete(c, p, bldg))
 			continue;
@@ -267,7 +266,7 @@ void count_aggression(rc::Cpu& c, Player p, int32_t other, int32_t n) {
 void unit_type_lost(rc::Cpu& c, Player p, int32_t type, int32_t n) {
 	constexpr uint32_t strategies = 20;
 	for (uint32_t k = 0; k < strategies; ++k) {
-		const auto t = Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[static_cast<uint32_t>(type)];
+		const biq::UnitType t = the_scenario(c).unit_types()[static_cast<uint32_t>(type)];
 		if (!(t.ai_strategies() & 1u << k)) continue;
 		const auto v = static_cast<int32_t>(static_cast<uint32_t>(p.units_by_strategy()[k].get()) - static_cast<uint32_t>(n));
 		p.units_by_strategy()[k] = static_cast<int16_t>(v < 0 ? 0 : v);

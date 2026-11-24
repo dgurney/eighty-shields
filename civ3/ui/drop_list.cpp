@@ -1,165 +1,178 @@
-// The picker's drop list: a list box (civ3/include/civ3/ui/list_box.h) with
-// a vtable of its own at 0, the list box's vbptr at 4 and its virtual bases
-// 4 bytes further on than a list box's: the form at 0x68, the list's part at
-// 0x5e0. Its vtables' thunks move `this` from the form (less the vtordisp
-// before it) to the list box's own `this` for its form's methods, 4 bytes
-// below the form; its own methods take the form. Here are those thunks, its
-// form's destructor and its deleting destructors.
-
+// The picker's drop list installs its own vtable and places the list box's
+// two virtual bases one word farther on. Its form callbacks pass the list
+// box's nominal form to base methods, including during destruction.
+#include "civ3/ui/native/drop_list.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
-#include "civ3/ui/list_box.h"
+#include "civ3/engine/native/audio_helpers.h"
+#include "civ3/engine/native/form.h"
+#include "civ3/ui/list_part.h"
 
-CIV3_HAND_WRITTEN(form_destruct);
-CIV3_HAND_WRITTEN(list_box_destruct);
-CIV3_HAND_WRITTEN(engine_noop_argument);
-CIV3_HAND_WRITTEN(list_box_attach);
-CIV3_HAND_WRITTEN(list_box_chosen);
-CIV3_HAND_WRITTEN(list_box_scroll);
-CIV3_HAND_WRITTEN(list_box_form_slot_e8);
-CIV3_HAND_WRITTEN(list_box_notice_98);
-CIV3_HAND_WRITTEN(list_box_notice_78);
-CIV3_HAND_WRITTEN(list_box_forget_hover);
-CIV3_HAND_WRITTEN(list_box_wheel);
-CIV3_HAND_WRITTEN(control_parent_slot_24);
-CIV3_HAND_WRITTEN(control_parent_slot_20);
-CIV3_HAND_WRITTEN(list_part_destruct);
-CIV3_HAND_WRITTEN(list_box_paint);
-CIV3_HAND_WRITTEN(list_box_mouse_down);
-CIV3_HAND_WRITTEN(list_box_key_down);
-CIV3_HAND_WRITTEN(list_box_mouse_move);
+namespace civ3::ui {
 
 namespace {
 
-using civ3::Form;
-using civ3::Window;
+DropList drop_list_of(Form form) { return DropList::from_form(form); }
 
-// Where its parts are: the form, and the list's part.
-constexpr uint32_t form_at = 0x68, part_at = 0x5e0;
-// The picker it shows the choices of (its +0x60), below the form.
-constexpr uint32_t picker_below = 8;
-
-uint32_t form_thunk(rc::Cpu& c) { return c.ecx - rc::rd32(c.mem, c.ecx - 4); }
-// The list box's `this` for its form's methods, from the form.
-uint32_t box_this(rc::Cpu& c) { return form_thunk(c) - 4; }
-
-// The form's destructor (0x00621fb0): its vtables and the vtordisps
-// before its virtual bases, its picker (below the form) none, then the list
-// box's destructor.
-void destruct_drop_list_form(rc::Cpu& c, uint32_t form) {
-	const uint32_t self = form - form_at, vbptr = self + 4, vbtable = rc::rd32(c.mem, vbptr);
-	const uint32_t form_offset = rc::rd32(c.mem, vbtable + 4), part_offset = rc::rd32(c.mem, vbtable + 8);
-	rc::wr32(c.mem, self, civ3::globals::drop_list_vtable);
-	rc::wr32(c.mem, vbptr + form_offset, civ3::globals::drop_list_form_vtable);
-	rc::wr32(c.mem, vbptr + form_offset + Form::surface_at, civ3::globals::drop_list_surface_vtable);
-	rc::wr32(c.mem, vbptr + part_offset, civ3::globals::drop_list_part_vtable);
-	rc::wr32(c.mem, vbptr + form_offset - 4, form_offset - 0x64);
-	rc::wr32(c.mem, vbptr + part_offset - 4, part_offset - 0x5dc);
-	rc::wr32(c.mem, form - picker_below, 0);
-	civ3::call_method(c, civ3_list_box_destruct, form - 4);
+// Base form methods address the control through ListBox::form_at.
+Form list_box_form(Form form) {
+	return DropList::from_form(form).box().standalone_form();
 }
 
-// The deleting destructor's body (0x00622210), `this` the form: the form's
-// destructor, the list part's and the form part's, and the list freed
-// for flag 1.
-uint32_t destroy(rc::Cpu& c, uint32_t form, uint32_t flags) {
-	const uint32_t self = form - form_at;
-	destruct_drop_list_form(c, form);
-	civ3::call_method(c, civ3_list_part_destruct, self + part_at);
-	civ3::call_method(c, civ3_form_destruct, form);
-	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(self));
+} // namespace
+
+// Restoring the derived vtables precedes destruction of the base at 0x00621fb0.
+void drop_list_form_destruct(rc::Cpu& c, Form form) {
+	const DropList self = drop_list_of(form);
+	const Form virtual_form = self.window();
+	const ListBoxBase part = self.base();
+	self.vtable() = CIV3_VTABLE(drop_list_vtable);
+	virtual_form.window().vfptr() = CIV3_VTABLE(drop_list_form_vtable);
+	virtual_form.surface().vfptr() = CIV3_VTABLE(drop_list_surface_vtable);
+	part.vfptr() = CIV3_VTABLE(drop_list_part_vtable);
+	virtual_form.vtordisp() = static_cast<int32_t>(virtual_form.addr - self.fixed_form().addr);
+	part.vtordisp() = static_cast<int32_t>(part.addr - self.fixed_part().addr);
+	self.picker() = nullptr;
+	direct<list_box_destruct>(c, list_box_form(form));
+}
+
+void drop_list_destruct(rc::Cpu& c, DropList self) {
+	const Form form = self.fixed_form();
+	drop_list_form_destruct(c, form);
+	direct<list_part_destruct>(c, self.fixed_part());
+	direct<engine::form_destruct>(c, form);
+}
+
+namespace {
+
+DropList delete_drop_list(rc::Cpu& c, Form form, uint32_t flags) {
+	const DropList self = drop_list_of(form);
+	drop_list_destruct(c, self);
+	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
 	return self;
 }
 
 } // namespace
 
-// The form's destructor (0x00621fb0).
-CIV3_THISCALL(drop_list_form_destruct, 0) {
-	destruct_drop_list_form(c, c.ecx);
-	return c.eax;
+uint32_t drop_list_mouse_move(rc::Cpu& c, Form form, int32_t x, int32_t y) {
+	const DropList self = drop_list_of(form);
+	const Window window = self.window().window();
+	const Window parent(c, window.parent());
+	parent.focus(c, gaddr<Window>(self ? window.addr : 0));
+	return direct<list_box_mouse_move>(c, list_box_form(form), x, y);
 }
 
-// The destructor (0x00621f80), `this` the list: the form's, the list
-// part's and the form part's.
-CIV3_THISCALL(drop_list_destruct, 0) {
-	const uint32_t self = c.ecx;
-	destruct_drop_list_form(c, self + form_at);
-	civ3::call_method(c, civ3_list_part_destruct, self + part_at);
-	return civ3::call_method(c, civ3_form_destruct, self + form_at);
+void drop_list_chosen(rc::Cpu& c, Form form, int32_t x, int32_t y) {
+	drop_list_of(form).window().window().close(c);
+	direct<list_box_chosen>(c, list_box_form(form), x, y);
 }
 
-// The deleting destructors of its form, its surface and its list part.
-CIV3_THISCALL(drop_list_delete, 1) { return destroy(c, form_thunk(c), A(0)); }
-CIV3_THISCALL(drop_list_surface_delete, 1) {
-	return destroy(c, c.ecx - rc::rd32(c.mem, c.ecx - 0x278) - Form::surface_at, A(0));
-}
-CIV3_THISCALL(drop_list_part_delete, 1) { return destroy(c, form_thunk(c) - (part_at - form_at), A(0)); }
+} // namespace civ3::ui
 
-// The form's slots that are the list box's.
-CIV3_THISCALL(drop_list_slot_18, 0) {
-	return civ3::call_method(c, civ3_control_parent_slot_20, box_this(c));
-}
-CIV3_THISCALL(drop_list_slot_1c, 1) {
-	return civ3::call_method(c, civ3_control_parent_slot_24, box_this(c), {A(0)});
-}
-CIV3_THISCALL(drop_list_slot_58, 0) { return civ3::call_method(c, civ3_list_box_paint, box_this(c)); }
-CIV3_THISCALL(drop_list_slot_64, 3) {
-	civ3::call_method(c, civ3_list_box_wheel, box_this(c), {A(0), A(1), A(2)});
-	return c.eax;
-}
-CIV3_THISCALL(drop_list_slot_70, 2) {
-	civ3::call_method(c, civ3_list_box_forget_hover, box_this(c), {A(0), A(1)});
-	return c.eax;
-}
-CIV3_THISCALL(drop_list_slot_78, 2) {
-	return civ3::call_method(c, civ3_list_box_mouse_down, box_this(c), {A(0), A(1)});
-}
-CIV3_THISCALL(drop_list_slot_84, 2) {
-	return civ3::call_method(c, civ3_list_box_notice_78, box_this(c), {A(0), A(1)});
-}
-CIV3_THISCALL(drop_list_slot_90, 1) { return civ3::call_method(c, civ3_list_box_key_down, box_this(c), {A(0)}); }
-CIV3_THISCALL(drop_list_slot_9c, 2) {
-	return civ3::call_method(c, civ3_list_box_notice_98, box_this(c), {A(0), A(1)});
-}
-CIV3_THISCALL(drop_list_slot_e4, 2) {
-	return civ3::call_method(c, civ3_list_box_form_slot_e8, box_this(c), {A(0), A(1)});
-}
-CIV3_THISCALL(drop_list_slot_e8, 2) {
-	civ3::call_method(c, civ3_list_box_scroll, box_this(c), {A(0), A(1)});
-	return c.eax;
-}
-CIV3_THISCALL(drop_list_slot_f0, 1) {
-	civ3::call(c, civ3_engine_noop_argument, {A(0)});
-	return c.eax;
-}
-CIV3_THISCALL(drop_list_part_attach, 4) {
-	return civ3::call_method(c, civ3_list_box_attach, box_this(c), {A(0), A(1), A(2), A(3)});
-}
-CIV3_THISCALL(drop_list_part_paint, 0) {
-	return civ3::call_method(c, civ3_list_box_paint, form_thunk(c) - (part_at - form_at) - 4);
+CIV3_ADAPTER(drop_list_form_destruct, civ3::ui::drop_list_form_destruct);
+CIV3_ADAPTER(drop_list_destruct, civ3::ui::drop_list_destruct);
+CIV3_ADAPTER(drop_list_mouse_move, civ3::ui::drop_list_mouse_move);
+CIV3_ADAPTER(drop_list_chosen, civ3::ui::drop_list_chosen);
+
+namespace civ3::ui {
+
+// The form and list-part thunks undo the construction displacement of their virtual base.
+DropList drop_list_delete(rc::Cpu& c, Form form, uint32_t flags) {
+	return delete_drop_list(c, form.adjusted_this(), flags);
 }
 
-// Its own methods, `this` the form: the pointer's move (form slot 0x6c,
-// 0x00621ed0), the form given the focus of its parent's (its slot 0x130)
-// before the list box's; the choice (0x98, 0x00621ea0), the form closed
-// before the list box's.
-CIV3_THISCALL(drop_list_mouse_move, 2) {
-	const uint32_t form = c.ecx, self = form - form_at;
-	const uint32_t vbase = self + 4 + rc::rd32(c.mem, rc::rd32(c.mem, self + 4) + 4);
-	civ3::call_virtual(c, Form(c, vbase).window().parent(), 0x130, {self ? vbase : 0});
-	return civ3::call_method(c, civ3_list_box_mouse_move, form - 4, {A(0), A(1)});
-}
-CIV3_THISCALL(drop_list_chosen, 2) {
-	const uint32_t form = c.ecx, self = form - form_at;
-	civ3::call_virtual(c, self + 4 + rc::rd32(c.mem, rc::rd32(c.mem, self + 4) + 4), Window::close_slot);
-	civ3::call_method(c, civ3_list_box_chosen, form - 4, {A(0), A(1)});
-	return c.eax;
+DropList drop_list_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags) {
+	const Form form = Form::from_surface(surface);
+	return delete_drop_list(c, form.adjusted_this(), flags);
 }
 
-// Their thunks.
-CIV3_THISCALL(drop_list_slot_6c, 2) {
-	return civ3::call_method(c, civ3_drop_list_mouse_move, form_thunk(c), {A(0), A(1)});
+DropList drop_list_part_delete(rc::Cpu& c, ListBoxBase part, uint32_t flags) {
+	const Form form = DropList::from_part(part.adjusted_this()).fixed_form();
+	return delete_drop_list(c, form, flags);
 }
-CIV3_THISCALL(drop_list_slot_98, 2) {
-	return civ3::call_method(c, civ3_drop_list_chosen, form_thunk(c), {A(0), A(1)});
+
+gaddr<ScrollBar> drop_list_slot_18(rc::Cpu& c, Form form) {
+	return direct<control_parent_slot_20>(c, list_box_form(form.adjusted_this()));
 }
+
+uint32_t drop_list_slot_1c(rc::Cpu& c, Form form, uint32_t value) {
+	return direct<control_parent_slot_24>(c, list_box_form(form.adjusted_this()), value);
+}
+
+uint32_t drop_list_slot_58(rc::Cpu& c, Form form) {
+	return direct<list_box_paint>(c, list_box_form(form.adjusted_this()));
+}
+
+void drop_list_slot_64(rc::Cpu& c, Form form, int32_t delta, int32_t x, int32_t y) {
+	direct<list_box_wheel>(c, list_box_form(form.adjusted_this()), delta, x, y);
+}
+
+uint32_t drop_list_slot_6c(rc::Cpu& c, Form form, int32_t x, int32_t y) {
+	return direct<drop_list_mouse_move>(c, form.adjusted_this(), x, y);
+}
+
+void drop_list_slot_70(rc::Cpu& c, Form form, int32_t x, int32_t y) {
+	direct<list_box_forget_hover>(c, list_box_form(form.adjusted_this()), x, y);
+}
+
+uint32_t drop_list_slot_78(rc::Cpu& c, Form form, int32_t x, int32_t y) {
+	return direct<list_box_mouse_down>(c, list_box_form(form.adjusted_this()), x, y);
+}
+
+uint32_t drop_list_slot_84(rc::Cpu& c, Form form, int32_t x, int32_t y) {
+	return direct<list_box_notice_78>(c, list_box_form(form.adjusted_this()), x, y);
+}
+
+uint32_t drop_list_slot_90(rc::Cpu& c, Form form, uint32_t key) {
+	return direct<list_box_key_down>(c, list_box_form(form.adjusted_this()), key);
+}
+
+void drop_list_slot_98(rc::Cpu& c, Form form, int32_t x, int32_t y) {
+	direct<drop_list_chosen>(c, form.adjusted_this(), x, y);
+}
+
+uint32_t drop_list_slot_9c(rc::Cpu& c, Form form, int32_t x, int32_t y) {
+	return direct<list_box_notice_98>(c, list_box_form(form.adjusted_this()), x, y);
+}
+
+uint32_t drop_list_slot_e4(rc::Cpu& c, Form form, int32_t how, int32_t value) {
+	return direct<list_box_form_slot_e8>(c, list_box_form(form.adjusted_this()), how, value);
+}
+
+void drop_list_slot_e8(rc::Cpu& c, Form form, int32_t how, int32_t value) {
+	direct<list_box_scroll>(c, list_box_form(form.adjusted_this()), how, value);
+}
+
+uint32_t drop_list_slot_f0(rc::Cpu& c, Form, uint32_t state) {
+	return direct<engine::engine_noop_argument>(c, state);
+}
+
+int32_t drop_list_part_attach(rc::Cpu& c, ListBoxBase part, Window parent, int32_t x, int32_t y, uint32_t flags) {
+	return direct<list_box_attach>(c, DropList::from_part(part.adjusted_this()).box().standalone_part(), parent.addr, x, y, flags);
+}
+
+uint32_t drop_list_part_paint(rc::Cpu& c, ListBoxBase part) {
+	const Form form = DropList::from_part(part.adjusted_this()).fixed_form();
+	return direct<list_box_paint>(c, list_box_form(form));
+}
+
+} // namespace civ3::ui
+
+CIV3_ADAPTER(drop_list_delete, civ3::ui::drop_list_delete);
+CIV3_ADAPTER(drop_list_surface_delete, civ3::ui::drop_list_surface_delete);
+CIV3_ADAPTER(drop_list_part_delete, civ3::ui::drop_list_part_delete);
+CIV3_ADAPTER(drop_list_slot_18, civ3::ui::drop_list_slot_18);
+CIV3_ADAPTER(drop_list_slot_1c, civ3::ui::drop_list_slot_1c);
+CIV3_ADAPTER(drop_list_slot_58, civ3::ui::drop_list_slot_58);
+CIV3_ADAPTER(drop_list_slot_64, civ3::ui::drop_list_slot_64);
+CIV3_ADAPTER(drop_list_slot_6c, civ3::ui::drop_list_slot_6c);
+CIV3_ADAPTER(drop_list_slot_70, civ3::ui::drop_list_slot_70);
+CIV3_ADAPTER(drop_list_slot_78, civ3::ui::drop_list_slot_78);
+CIV3_ADAPTER(drop_list_slot_84, civ3::ui::drop_list_slot_84);
+CIV3_ADAPTER(drop_list_slot_90, civ3::ui::drop_list_slot_90);
+CIV3_ADAPTER(drop_list_slot_98, civ3::ui::drop_list_slot_98);
+CIV3_ADAPTER(drop_list_slot_9c, civ3::ui::drop_list_slot_9c);
+CIV3_ADAPTER(drop_list_slot_e4, civ3::ui::drop_list_slot_e4);
+CIV3_ADAPTER(drop_list_slot_e8, civ3::ui::drop_list_slot_e8);
+CIV3_ADAPTER(drop_list_slot_f0, civ3::ui::drop_list_slot_f0);
+CIV3_ADAPTER(drop_list_part_attach, civ3::ui::drop_list_part_attach);
+CIV3_ADAPTER(drop_list_part_paint, civ3::ui::drop_list_part_paint);

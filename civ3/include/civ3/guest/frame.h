@@ -59,6 +59,10 @@ public:
 
 	// The local `at` bytes below the entry esp.
 	template <class T> auto local(uint32_t at) const { return detail::place<T>(mem_, entry_ - at); }
+	// An aligned stack slot, where the original rounds its allocation down.
+	template <class T> auto aligned_local(uint32_t at, uint32_t alignment) const {
+		return detail::place<T>(mem_, (entry_ - at) & ~(alignment - 1));
+	}
 	// Stack argument i (0 the first, above the return address), where the
 	// original uses its slot as a variable or passes its address.
 	template <class T> auto arg(uint32_t i) const { return detail::place<T>(mem_, entry_ + 4 + 4 * i); }
@@ -66,6 +70,16 @@ public:
 private:
 	uint8_t* mem_;
 	uint32_t entry_;
+};
+
+// The callee-saved registers of the code that the platform's dispatch
+// interrupts, kept across the handler as rc::guest_call keeps them across
+// the adapter's call of the original's.
+struct CallbackRegisters {
+	rc::Cpu& c;
+	const uint32_t esp = c.esp, ebx = c.ebx, esi = c.esi, edi = c.edi, ebp = c.ebp;
+	explicit CallbackRegisters(rc::Cpu& cpu) : c(cpu) {}
+	~CallbackRegisters() { c.esp = esp, c.ebx = ebx, c.esi = esi, c.edi = edi, c.ebp = ebp; }
 };
 
 // The MSVC exception registration chain head (FS:[0]). The vector range

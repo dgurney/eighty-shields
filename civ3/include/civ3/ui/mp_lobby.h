@@ -20,6 +20,21 @@
 
 namespace civ3 {
 
+CIV3_GLOBAL(mp_join_connect, mp_join_connect, char[0x104]);
+CIV3_GLOBAL(gamespy_peer, gamespy_peer, uint32_t);
+CIV3_GLOBAL(gamespy_peer_flag, gamespy_peer_flag, uint8_t);
+CIV3_GLOBAL(gamespy_connected, gamespy_connected, uint32_t);
+CIV3_GLOBAL(mp_lobby_hosting, mp_lobby_hosting, uint8_t);
+CIV3_GLOBAL(mp_lobby_host_pending, mp_lobby_host_pending, uint8_t);
+CIV3_GLOBAL(mp_session_game_made, mp_session_game_made, uint8_t);
+CIV3_GLOBAL(mp_session_joining, mp_session_joining, uint8_t);
+CIV3_GLOBAL(mp_join_pending, mp_join_pending, uint8_t);
+CIV3_GLOBAL(mp_join_direct, mp_join_direct, uint8_t);
+CIV3_GLOBAL(mp_hotseat_chosen, mp_hotseat_chosen, uint8_t);
+CIV3_GLOBAL(mp_email_chosen, mp_email_chosen, uint8_t);
+CIV3_GLOBAL(mp_join_name, mp_join_name, char[0x104]);
+CIV3_GLOBAL(mp_session_address, mp_session_address, char[0x100]);
+
 // A game of the lobby's lists (its constructor 0x00483f40 and destructor
 // 0x00483f80 reset it alike): the network layer's record of a host found
 // (0x0049b580's, which the list's fill copies whole, 0x00481f33), whose
@@ -199,7 +214,11 @@ struct MpLobby : View<MpLobby, MpLobbyLayout> {
 	static constexpr uint32_t refresh_ms = 5000;
 	// Its vtable's slot of a scroll bar's move (mp_lobby_on_scroll).
 	static constexpr uint32_t scroll_slot = 0xe8;
+	CIV3_VIRTUAL(scroll_dispatch, scroll_slot, void(int32_t, int32_t))
 };
+
+CIV3_GLOBAL(the_mp_lobby, mp_lobby, MpLobby);
+CIV3_GLOBAL(the_mp_session_game, mp_session_game, MpGame);
 
 namespace ui {
 

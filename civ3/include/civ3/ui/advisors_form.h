@@ -2,8 +2,10 @@
 // advisors' screens and the tabs that choose among them.
 #pragma once
 
+#include "civ3/engine/audio.h"
 #include "civ3/guest/native.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/map_view.h"
 
 namespace civ3 {
 
@@ -32,6 +34,12 @@ struct AdvisorsFormLayout {
 	int32_t area_top;                  // 0x252c
 	int32_t area_right;                // 0x2530
 	int32_t area_bottom;               // 0x2534
+	embed<Sprite> background_sprites[10]; // 0x2538
+	embed<Sprite> tab_sprites[6][3];    // 0x26f0, plain, hovered and selected
+	embed<Sprite> close_pictures[3];  // 0x2a08
+	embed<Button> dismiss_button;     // 0x2a8c
+	embed<Sprite> advisor_pictures[96]; // 0x3160, by advisor, era and mood
+	embed<MapView> advisor_map;        // 0x41e0
 };
 static_assert(offsetof(AdvisorsFormLayout, screens) == 0x574);
 static_assert(offsetof(AdvisorsFormLayout, tab_names) == 0x594);
@@ -48,14 +56,20 @@ static_assert(offsetof(AdvisorsFormLayout, plain_font) == 0x2520);
 static_assert(offsetof(AdvisorsFormLayout, bold_font) == 0x2524);
 static_assert(offsetof(AdvisorsFormLayout, area_left) == 0x2528);
 static_assert(offsetof(AdvisorsFormLayout, area_bottom) == 0x2534);
+static_assert(offsetof(AdvisorsFormLayout, background_sprites) == 0x2538);
+static_assert(offsetof(AdvisorsFormLayout, tab_sprites) == 0x26f0);
+static_assert(offsetof(AdvisorsFormLayout, close_pictures) == 0x2a08);
+static_assert(offsetof(AdvisorsFormLayout, dismiss_button) == 0x2a8c);
+static_assert(offsetof(AdvisorsFormLayout, advisor_pictures) == 0x3160);
+static_assert(offsetof(AdvisorsFormLayout, advisor_map) == 0x41e0);
 
 struct AdvisorsForm : View<AdvisorsForm, AdvisorsFormLayout> {
 	using View::View;
 	CIV3_FIELDS(form, screens, tab_names, mood_names, tip, loaded_backgrounds, loaded_pictures, loaded_tabs, loaded_close,
 	            loaded_labels, current, hovered, mood, key_after, plain_font, bold_font, area_left, area_top, area_right,
-	            area_bottom)
+	            area_bottom, background_sprites, tab_sprites, close_pictures, dismiss_button, advisor_pictures, advisor_map)
 
-	// Its sprites, 0x2c bytes each: its ten backgrounds (the ninth the word
+	// Its sprites, 0x2c bytes each: its ten backgrounds (the last the word
 	// box's), a tab's three (plain, hovered, shown) and the advisors'
 	// pictures, by advisor, era and mood.
 	static constexpr uint32_t backgrounds = 0x2538, word_box_sprite = 0x26c4, tabs = 0x26f0, pictures = 0x3160;
@@ -82,6 +96,11 @@ struct AdvisorsForm : View<AdvisorsForm, AdvisorsFormLayout> {
 	                          tabs_path = 0x2204, close_path = 0x2308, labels_path = 0x240c, moods = 0xcb0,
 	                          industrial_background = 0x266c;
 };
+
+CIV3_GLOBAL(the_advisors, advisors, AdvisorsForm);
+
+CIV3_GLOBAL(science_advisor_page, science_advisor_page, uint32_t);
+CIV3_GLOBAL(advisors_close_sound, advisors_close_sound, SoundProxy);
 
 namespace ui {
 

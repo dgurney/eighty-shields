@@ -45,6 +45,18 @@ namespace civ3 {
 // first parameter is `this`, in ecx, and the rest are on the stack.
 enum class Convention { none, cdecl, stdcall, thiscall };
 
+// A native result whose original also leaves a pointer in ECX. The native
+// callers use the value. A null pointer leaves ECX as the callee left it.
+template <class T> struct ResultWithPointer {
+	T value;
+	gaddr<const void> pointer;
+};
+
+// A byte result written to AL, preserving the upper bytes of EAX.
+struct ResultInAl {
+	uint8_t value;
+};
+
 // A structure passed by value, as MSVC pushes one: its bytes take the
 // argument slots, a dword each, and the function sees it in them, as the
 // view `in` at their place. A hand-written caller passes the structure to
@@ -82,6 +94,9 @@ template <class T> struct is_gaddr : std::false_type {};
 template <class V> struct is_gaddr<gaddr<V>> : std::true_type {};
 template <class T> struct is_by_value : std::false_type {};
 template <class V> struct is_by_value<by_value<V>> : std::true_type {};
+template <class T> struct native_result { using type = T; };
+template <class T> struct native_result<ResultWithPointer<T>> { using type = T; };
+template <> struct native_result<ResultInAl> { using type = uint8_t; };
 
 // Another guest address that a parameter can be, kept as its `addr`: a
 // guest function pointer (civ3::Code, civ3/guest/code.h) says so.
@@ -122,6 +137,7 @@ template <class T> constexpr uint32_t slots_of() {
 template <auto Fn, class F = decltype(Fn)> struct Native;
 
 template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)> {
+	using Value = typename native_result<R>::type;
 	static_assert(convention_of<Fn> != Convention::none, "declare the function with CIV3_NATIVE");
 	static_assert(((dword_param<P> || is_by_value<P>::value) && ...),
 	              "a parameter is an integer, an enum, bool, a view, a gaddr or a structure by value");
@@ -173,14 +189,16 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 			rc::wr32(c.mem, at + 4 * slot[i], to_guest(v));
 		}
 	}
-	template <size_t... I>
+	template <uint32_t Omitted = 0, size_t... I>
 	static void put_all([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t at, std::index_sequence<I...>, const P&... args) {
-		(put(c, at, I, args), ...);
+		([&] {
+			if constexpr (I < sizeof...(P) - Omitted) put(c, at, I, args);
+		}(), ...);
 	}
 
 	static constexpr bool in_st0 = std::is_same_v<R, double>;
 	static constexpr bool in_edx_eax = std::is_same_v<R, uint64_t> || std::is_same_v<R, int64_t>;
-	static_assert(std::is_void_v<R> || in_st0 || in_edx_eax || dword_param<R>,
+	static_assert(std::is_void_v<R> || in_st0 || in_edx_eax || dword_param<Value>,
 	              "a result is an integer, an enum, bool, a view, a gaddr, a double in ST(0) or 64 bits in edx:eax");
 
 	// The result in eax or edx:eax; a double the adapter pushes onto the x87
@@ -191,7 +209,14 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 			c.eax = static_cast<uint32_t>(r);
 			c.edx = static_cast<uint32_t>(static_cast<uint64_t>(r) >> 32);
 		} else if constexpr (!in_st0) {
-			c.eax = to_guest(r);
+			if constexpr (std::is_same_v<R, ResultInAl>) {
+				c.eax = (c.eax & 0xffffff00u) | r.value;
+			} else if constexpr (std::is_same_v<R, Value>) {
+				c.eax = to_guest(r);
+			} else {
+				c.eax = to_guest(r.value);
+				if (r.pointer.addr) c.ecx = r.pointer.addr;
+			}
 		}
 	}
 
@@ -208,16 +233,43 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 		c.esp += 4 + pops;
 	}
 
+	// A cdecl tail jump reuses the return address and argument slots.
+	static R tail(rc::Cpu& c, P... args) {
+		static_assert(convention_of<Fn> == Convention::cdecl);
+		static_assert(!(is_by_value<P>::value || ...) && !in_st0 && !in_edx_eax);
+		put_all(c, c.esp + 4, std::index_sequence_for<P...>{}, args...);
+#if defined(CIV3_TESTER) || defined(CIV3_SHADOW) || defined(CIV3_COVERAGE)
+		const uint32_t esp = c.esp;
+		adapter_of<Fn>(c);
+		c.esp = esp;
+		if constexpr (std::is_same_v<R, ResultInAl>) return {from_guest<Value>(c, c.eax)};
+		else if constexpr (!std::is_void_v<R>) return from_guest<R>(c, c.eax);
+#else
+		if constexpr (std::is_void_v<R>) {
+			Fn(c, args...);
+		} else {
+			const R r = Fn(c, args...);
+			set_result(c, r);
+			return r;
+		}
+#endif
+	}
+
 	// civ3::direct: c.esp lowered to the callee's entry, as a call from
 	// `depth` bytes below it, with the stack arguments and a return address
 	// written where that call pushes them, and the call guard's fills below
 	// that call's esp (detail::scribble), as civ3::call has them.
-	static R direct(rc::Cpu& c, uint32_t depth, P... args) {
+	template <uint32_t Omitted = 0, size_t Extra = 0>
+	static Value direct(rc::Cpu& c, uint32_t depth, const std::array<uint32_t, Extra>& extra, P... args) {
+		static_assert(!Extra || (Omitted == 0 && convention_of<Fn> == Convention::cdecl));
+		static_assert(Omitted == 0 || (convention_of<Fn> == Convention::cdecl && Omitted <= stack_args &&
+		                               !(is_by_value<P>::value || ...)));
 		const uint32_t esp = c.esp;
 		scribble(c, esp - depth);
-		c.esp -= depth + 4 * stack_args + 4;
+		c.esp -= depth + 4 * (stack_args - Omitted + Extra) + 4;
 		rc::wr32(c.mem, c.esp, rc::return_to_host);
-		put_all(c, c.esp + 4, std::index_sequence_for<P...>{}, args...);
+		put_all<Omitted>(c, c.esp + 4, std::index_sequence_for<P...>{}, args...);
+		for (size_t i = 0; i < Extra; ++i) rc::wr32(c.mem, c.esp + 4 * (stack_args + 1 + i), extra[i]);
 #if defined(CIV3_TESTER) || defined(CIV3_SHADOW)
 		// Through the adapter, or what takes its place: the stub of a
 		// function that needs the rest of the process (the allocator), or a
@@ -234,7 +286,7 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 		} else if constexpr (in_edx_eax) {
 			return static_cast<R>(c.eax | uint64_t{c.edx} << 32);
 		} else if constexpr (!std::is_void_v<R>) {
-			return from_guest<R>(c, c.eax);
+			return from_guest<Value>(c, c.eax);
 		}
 #else
 #ifdef CIV3_COVERAGE
@@ -256,7 +308,8 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 			set_result(c, r);
 			c.esp = esp;
 			scribble(c, esp - depth);
-			return r;
+			if constexpr (std::is_same_v<R, Value>) return r;
+			else return r.value;
 		}
 #endif
 	}
@@ -264,17 +317,64 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 
 } // namespace detail
 
+// A cdecl call that leaves off its last Omitted arguments on a path where
+// the callee does not read them. Arguments for those slots are supplied to
+// the native body but no guest stack slots are pushed for them.
+template <auto Fn, uint32_t Omitted, class... Args> decltype(auto) direct_prefix_at(rc::Cpu& c, uint32_t depth, Args&&... args) {
+	return detail::Native<Fn>::template direct<Omitted>(c, depth, {}, std::forward<Args>(args)...);
+}
+
 // Calls the native function Fn from hand-written code: its stack arguments
 // and a return address are written where a call pushes them and `this` is in
 // ecx, as civ3::call and civ3::call_method leave them, and Fn sees c.esp at
 // the return address, as through its adapter. The result is in eax
 // (edx:eax) too, as the adapter leaves it.
 template <auto Fn, class... Args> decltype(auto) direct(rc::Cpu& c, Args&&... args) {
-	return detail::Native<Fn>::direct(c, 0, std::forward<Args>(args)...);
+	return detail::Native<Fn>::direct(c, 0, {}, std::forward<Args>(args)...);
 }
 // The same from `depth` bytes below c.esp, as civ3::call_at.
 template <auto Fn, class... Args> decltype(auto) direct_at(rc::Cpu& c, uint32_t depth, Args&&... args) {
-	return detail::Native<Fn>::direct(c, depth, std::forward<Args>(args)...);
+	return detail::Native<Fn>::direct(c, depth, {}, std::forward<Args>(args)...);
+}
+
+// A cdecl caller that pushed one more word than the callee reads. The word
+// is last on the stack, after its fixed arguments; the adapter still
+// receives only the fixed arguments.
+template <auto Fn, class... Args>
+decltype(auto) direct_at_with_unused_arg(rc::Cpu& c, uint32_t depth, uint32_t extra, Args&&... args) {
+	return detail::Native<Fn>::template direct<0, 1>(c, depth, {extra}, std::forward<Args>(args)...);
+}
+
+// The additional words in callee stack order, after the fixed arguments.
+template <auto Fn, size_t N, class... Args>
+decltype(auto) direct_at_with_unused_args(rc::Cpu& c, uint32_t depth, const std::array<uint32_t, N>& extra, Args&&... args) {
+	return detail::Native<Fn>::template direct<0, N>(c, depth, extra, std::forward<Args>(args)...);
+}
+
+template <auto Fn, class... Args> decltype(auto) direct_tail(rc::Cpu& c, Args&&... args) {
+	return detail::Native<Fn>::tail(c, std::forward<Args>(args)...);
+}
+
+// A named cdecl entry that reads its variadic words in the original frame.
+template <auto Fn, class... Args>
+uint32_t direct_variadic_at(rc::Cpu& c, uint32_t depth, Args... args) {
+	static_assert(convention_of<Fn> == Convention::cdecl);
+	static_assert((detail::dword_param<Args> && ...));
+	return call_at(c, depth, adapter_of<Fn>, {detail::to_guest(args)...});
+}
+
+// Forward a variadic frame with one extra leading argument in place of
+// the caller's return address, as the MAIN remark entry does. Its saved
+// return word is shared with the game's own remark dispatcher.
+template <auto Fn, class Prefix, class ReturnSlot>
+uint32_t call_with_prefixed_argument(rc::Cpu& c, Prefix prefix, const ReturnSlot& saved_return) {
+	const uint32_t entry = c.esp;
+	saved_return.set(rc::rd32(c.mem, entry));
+	rc::wr32(c.mem, entry, detail::to_guest(prefix));
+	push(c, rc::return_to_host);
+	adapter_of<Fn>(c);
+	rc::wr32(c.mem, entry, saved_return.get());
+	return c.eax;
 }
 
 } // namespace civ3

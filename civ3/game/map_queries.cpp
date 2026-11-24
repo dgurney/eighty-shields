@@ -10,6 +10,10 @@
 // the offsets' dwords in guest memory, whose addresses neighbor_offset
 // takes: they are below the calls' esp here, the original's in its frame.
 
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/net/multiplayer.h"
+#include "civ3/game/scenario.h"
 #include "civ3/game/biq/resource.h"
 #include "civ3/game/biq/terrain.h"
 #include "civ3/game/biq/unit_type.h"
@@ -21,9 +25,6 @@
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(resource_is_tradable);
-CIV3_HAND_WRITTEN(direction_of_offset);
-CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace {
 
@@ -50,9 +51,9 @@ struct Place {
 
 // The n-th neighbour's offset.
 Place offset_of(Cpu& c, int32_t n) {
-	const gaddr<int32_t> dx(c.esp - 4), dy(c.esp - 8);
+	const gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(4).ptr(), dy = civ3::Frame(c).local<int32_t>(8).ptr();
 	civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, dx, dy);
-	return {static_cast<int32_t>(rc::rd32(c.mem, dx.addr)), static_cast<int32_t>(rc::rd32(c.mem, dy.addr))};
+	return {civ3::deref(c, dx).get(), civ3::deref(c, dy).get()};
 }
 
 // A coordinate wrapped once, where the map wraps that way.
@@ -76,24 +77,18 @@ bool neighbor(const Map& map, int32_t x, int32_t y, Place d, Place& out) {
 
 // A unit type's record.
 civ3::biq::UnitType type_of(const Cpu& c, const Unit& u) {
-	return civ3::Ptr<civ3::biq::UnitType>(c.mem, civ3::globals::scenario_unit_types)[u32(u.type())];
+	return civ3::the_scenario(c).unit_types()[u32(u.type())];
 }
 
 // The map's lookups through its vtable.
 Tile tile_xy(Cpu& c, const Map& map, int32_t x, int32_t y) {
-	return {c, civ3::virtual_at(c, depth, map.addr, Map::tile_xy_slot, {u32(x), u32(y)})};
+	return {c, ::civ3::Map(c, map.addr).tile_xy_at(c, depth, x, y).addr};
 }
 Continent continent(Cpu& c, const Map& map, int32_t landmass) {
-	return {c, civ3::virtual_at(c, depth, map.addr, Map::continent_slot, {u32(landmass)})};
-}
-bool asks(Cpu& c, const Tile& t, Tile::Slot slot) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, slot)) != 0;
-}
-bool asks(Cpu& c, const Tile& t, Tile::Slot slot, uint32_t player) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, slot, {player})) != 0;
+	return {c, ::civ3::Map(c, map.addr).continent_at(c, depth, landmass).addr};
 }
 int32_t landmass_of(Cpu& c, const Tile& t) {
-	return static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_landmass_slot));
+	return static_cast<int16_t>(t.get_landmass_at(c, depth));
 }
 
 // The game's map's tile at (x, y) by tile_at's index, unchecked: through
@@ -127,7 +122,7 @@ int32_t octant_of(int32_t dx, int32_t dy2, int32_t steep, int32_t flat, int32_t 
 }
 
 // The territory's owner of a tile, in al.
-uint8_t territory_of(Cpu& c, const Tile& t) { return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_territory_slot)); }
+uint8_t territory_of(Cpu& c, const Tile& t) { return static_cast<uint8_t>(t.get_territory_at(c, depth)); }
 
 } // namespace
 
@@ -165,22 +160,22 @@ int32_t direction(Cpu& c, int32_t dx, int32_t dy) {
 // sea's place again from the direction it found, by the game's map.
 bool sea_direction(Cpu& c, Map map, int32_t x, int32_t y, int32_t player, gaddr<int32_t> out_direction,
                    gaddr<int32_t> out_landmass) {
-	if (out_direction.addr) rc::wr32(c.mem, out_direction.addr, 0);
-	if (out_landmass.addr) rc::wr32(c.mem, out_landmass.addr, 0xffffffffu);
-	if (asks(c, tile_xy(c, map, x, y), Tile::is_water_slot)) return false;
+	if (out_direction.addr) civ3::deref(c, out_direction) = 0;
+	if (out_landmass.addr) civ3::deref(c, out_landmass) = 0xffffffffu;
+	if (tile_xy(c, map, x, y).is_water_at(c, depth)) return false;
 	bool found = false;
 	for (int32_t n = 1; n < 9; ++n) {
 		Place q;
-		if (!neighbor(map, x, y, offset_of(c, n), q) || !asks(c, tile_xy(c, map, q.x, q.y), Tile::is_water_slot)) continue;
+		if (!neighbor(map, x, y, offset_of(c, n), q) || !tile_xy(c, map, q.x, q.y).is_water_at(c, depth)) continue;
 		found = true;
 		if (player != -1) {
 			const int32_t holder = direct_at<occupier_at>(c, depth, q.x, q.y, -1, true);
 			if (holder != -1 && holder != player) continue;
 		}
 		if (out_direction.addr) {
-			const int32_t best = static_cast<int32_t>(rc::rd32(c.mem, out_direction.addr));
+			const int32_t best = civ3::deref(c, out_direction).get();
 			if (!best) {
-				rc::wr32(c.mem, out_direction.addr, u32(n));
+				civ3::deref(c, out_direction) = u32(n);
 			} else {
 				const Place d = offset_of(c, best);
 				const int32_t here = continent(c, map, landmass_of(c, game_tile(c, q.x, q.y))).tile_count();
@@ -188,17 +183,17 @@ bool sea_direction(Cpu& c, Map map, int32_t x, int32_t y, int32_t player, gaddr<
 				const int32_t by = wrap_once(wraps & Map::wraps_y, map.height(), plus(d.y, y));
 				const int32_t bx = wrap_once(wraps & Map::wraps_x, map.width(), plus(d.x, x));
 				if (here > continent(c, map, landmass_of(c, game_tile(c, bx, by))).tile_count())
-					rc::wr32(c.mem, out_direction.addr, u32(n));
+					civ3::deref(c, out_direction) = u32(n);
 			}
 		}
 		if (out_landmass.addr) {
-			const int32_t best = static_cast<int32_t>(rc::rd32(c.mem, out_landmass.addr));
+			const int32_t best = civ3::deref(c, out_landmass).get();
 			if (best == -1) {
-				rc::wr32(c.mem, out_landmass.addr, u32(landmass_of(c, game_tile(c, q.x, q.y))));
+				civ3::deref(c, out_landmass) = u32(landmass_of(c, game_tile(c, q.x, q.y)));
 			} else {
 				const int32_t tiles = continent(c, map, landmass_of(c, game_tile(c, q.x, q.y))).tile_count();
 				if (tiles > continent(c, map, best).tile_count())
-					rc::wr32(c.mem, out_landmass.addr, u32(landmass_of(c, game_tile(c, q.x, q.y))));
+					civ3::deref(c, out_landmass) = u32(landmass_of(c, game_tile(c, q.x, q.y)));
 			}
 		}
 	}
@@ -211,7 +206,7 @@ int32_t largest_adjacent_sea(Cpu& c, Map map, int32_t x, int32_t y) {
 	int32_t best = -1;
 	for (int32_t n = 1; n < 9; ++n) {
 		Place q;
-		if (!neighbor(map, x, y, offset_of(c, n), q) || !asks(c, tile_xy(c, map, q.x, q.y), Tile::is_water_slot)) continue;
+		if (!neighbor(map, x, y, offset_of(c, n), q) || !tile_xy(c, map, q.x, q.y).is_water_at(c, depth)) continue;
 		const int32_t sea = landmass_of(c, tile_xy(c, map, q.x, q.y));
 		if (sea == best) continue;
 		if (best == -1) {
@@ -225,23 +220,23 @@ int32_t largest_adjacent_sea(Cpu& c, Map map, int32_t x, int32_t y) {
 }
 
 bool has_fresh_water(Cpu& c, Map map, int32_t x, int32_t y) {
-	if (static_cast<uint8_t>(map.call_virtual(c, Map::lake_within_slot, {u32(x), u32(y), 9}))) return true;
-	return asks(c, tile_xy(c, map, x, y), Tile::has_river_slot);
+	if (static_cast<uint8_t>(::civ3::Map(c, map.addr).lake_within(c, x, y, 9))) return true;
+	return tile_xy(c, map, x, y).has_river_at(c, depth);
 }
 
 bool river_within(Cpu& c, Map map, int32_t x, int32_t y, int32_t count) {
-	return any_within(c, map, x, y, count, [&](const Tile& t) { return asks(c, t, Tile::has_river_slot); });
+	return any_within(c, map, x, y, count, [&](const Tile& t) { return t.has_river_at(c, depth); });
 }
 
 bool water_within(Cpu& c, Map map, int32_t x, int32_t y, int32_t count) {
-	return any_within(c, map, x, y, count, [&](const Tile& t) { return asks(c, t, Tile::is_water_slot); });
+	return any_within(c, map, x, y, count, [&](const Tile& t) { return t.is_water_at(c, depth); });
 }
 
 // A lake: water of a landmass of 20 tiles or fewer.
 bool lake_within(Cpu& c, Map map, int32_t x, int32_t y, int32_t count) {
 	for (int32_t n = 0; n < count; ++n) {
 		Place q;
-		if (!neighbor(map, x, y, offset_of(c, n), q) || !asks(c, tile_xy(c, map, q.x, q.y), Tile::is_water_slot)) continue;
+		if (!neighbor(map, x, y, offset_of(c, n), q) || !tile_xy(c, map, q.x, q.y).is_water_at(c, depth)) continue;
 		if (continent(c, map, landmass_of(c, tile_xy(c, map, q.x, q.y))).tile_count() <= lake_tiles) return true;
 	}
 	return false;
@@ -250,11 +245,11 @@ bool lake_within(Cpu& c, Map map, int32_t x, int32_t y, int32_t count) {
 // Fresh water there, or irrigation beside it, or with `through_cities` a
 // city beside it with fresh water near it (asked without cities).
 bool near_fresh_water(Cpu& c, Map map, int32_t x, int32_t y, bool through_cities) {
-	if (static_cast<uint8_t>(map.call_virtual(c, Map::has_fresh_water_slot, {u32(x), u32(y)}))) return true;
+	if (static_cast<uint8_t>(::civ3::Map(c, map.addr).has_fresh_water(c, x, y))) return true;
 	for (int32_t n = 1; n < 9; ++n) {
 		Place q;
 		if (!neighbor(map, x, y, offset_of(c, n), q)) continue;
-		if (asks(c, tile_xy(c, map, q.x, q.y), Tile::has_irrigation_slot, 0)) return true;
+		if (tile_xy(c, map, q.x, q.y).has_irrigation_at(c, depth, 0)) return true;
 		if (through_cities && direct_at<tile::has_city>(c, depth, tile_xy(c, map, q.x, q.y)) &&
 		    direct_at<near_fresh_water>(c, depth, map, q.x, q.y, false))
 			return true;
@@ -278,26 +273,28 @@ bool territory_near(Cpu& c, Map map, int32_t x, int32_t y, int32_t player) {
 // The site check of the tile at (x, y) (slot 0x68).
 int32_t colony_block_at(Cpu& c, Map map, int32_t x, int32_t y, int32_t player, uint32_t colonies) {
 	const Tile t = tile_xy(c, map, x, y);
-	return static_cast<int32_t>(map.call_virtual(c, Map::colony_block_slot, {t.addr, u32(player), colonies}));
+	return static_cast<int32_t>(map.colony_block(c, gaddr<Tile>(t.addr), u32(player), colonies));
 }
 
 // The resource's GOOD record is looked up into the tile argument's slot,
 // and the TERR record into the slot below the entry esp, as the original
 // keeps them.
 int32_t colony_block(Cpu& c, Map map, Tile t, int32_t, bool colonies) {
-	const uint32_t good_at = c.esp + 4, terrain_at = c.esp - 4;
+	civ3::Local<uint32_t> good_at = civ3::Frame(c).arg<uint32_t>(0);
+	civ3::Local<uint32_t> terrain_at = civ3::Frame(c).local<uint32_t>(4);
 	constexpr uint32_t below = 8;
-	const int32_t resource = static_cast<int32_t>(virtual_at(c, below, t.addr, Tile::get_resource_slot));
-	virtual_at(c, below, map.addr, Map::scenario_record_slot, {biq::Resource::tag, u32(resource), good_at});
-	const uint32_t good = rc::rd32(c.mem, good_at);
-	if (!good || !static_cast<uint8_t>(method_at(c, below, civ3_resource_is_tradable, good))) return colony_no_resource;
+	const int32_t resource = static_cast<int32_t>(t.get_resource_at(c, below));
+	::civ3::Map(c, map.addr).scenario_record_at(c, below, biq::Resource::tag, resource, good_at.ptr());
+	const uint32_t good = good_at.get();
+	if (!good || !static_cast<uint8_t>(civ3::direct_at<civ3::biq::resource::is_tradable>(c, below,
+		civ3::biq::Resource(c, good)))) return colony_no_resource;
 	if (direct_at<tile::has_city>(c, below, t)) return colony_taken;
 	if (colonies && direct_at<tile::has_colony>(c, below, t)) return colony_taken;
-	if (static_cast<uint8_t>(virtual_at(c, below, t.addr, Tile::has_camp_slot, {0}))) return colony_taken;
-	const int32_t type = static_cast<int32_t>(virtual_at(c, below, t.addr, Tile::terrain_type_slot));
-	virtual_at(c, below, map.addr, Map::scenario_record_slot, {biq::Terrain::tag, u32(type), terrain_at});
-	if (biq::Terrain(c, rc::rd32(c.mem, terrain_at)).allow_colonies()) return colony_ok;
-	return static_cast<uint8_t>(virtual_at(c, below, t.addr, Tile::is_water_slot)) ? colony_water : colony_terrain;
+	if (static_cast<uint8_t>(t.has_camp_at(c, below, 0))) return colony_taken;
+	const int32_t type = static_cast<int32_t>(t.terrain_type_at(c, below));
+	::civ3::Map(c, map.addr).scenario_record_at(c, below, biq::Terrain::tag, type, terrain_at.ptr());
+	if (biq::Terrain(c, terrain_at.get()).allow_colonies()) return colony_ok;
+	return static_cast<uint8_t>(t.is_water_at(c, below)) ? colony_water : colony_terrain;
 }
 
 // What colony_block_at says, but for a site it allows: none for a resource
@@ -308,11 +305,12 @@ int32_t colony_blocked(Cpu& c, Map map, int32_t x, int32_t y, int32_t player) {
 	if (site) return site;
 	const Tile t = game_tile(c, x, y);
 	if (t.resource() == -1) return colony_no_resource;
-	const Ptr<biq::Resource> goods{c.mem, globals::scenario_goods};
+	const Ptr<biq::Resource> goods = the_scenario(c).resources();
 	if (!direct<players::has_tech>(c, civ3::player(c, u32(player)), goods[u32(t.resource().get())].required_tech()))
 		return colony_no_resource;
 	if (t.resource() == -1) return colony_no_resource;
-	if (!static_cast<uint8_t>(call_method(c, civ3_resource_is_tradable, goods[u32(t.resource().get())].addr)))
+	if (!civ3::direct<civ3::biq::resource::is_tradable>(c,
+		civ3::biq::Resource(c, goods[u32(t.resource().get())].addr)))
 		return colony_no_resource;
 	if (territory_of(c, tile_xy(c, map, x, y))) return colony_territory;
 	return site;
@@ -329,8 +327,8 @@ City nearest_city(Cpu& c, int32_t x, int32_t y, int32_t owner, int32_t landmass,
                   City exclude) {
 	constexpr int32_t none = 0x7fffffff, farthest = 9999;
 	constexpr uint32_t network_cleared = 0x0c, reveal_all = 0x08;
-	Field<int32_t>(c.mem, globals::nearest_city_distance) = none;
-	Field<int32_t>(c.mem, globals::nearest_city_steps) = none;
+	nearest_city_distance(c) = none;
+	nearest_city_steps(c) = none;
 	const Map map = the_map(c);
 	const IdList cities = the_city_list(c);
 	int32_t best_distance = farthest;
@@ -350,7 +348,7 @@ City nearest_city(Cpu& c, int32_t x, int32_t y, int32_t owner, int32_t landmass,
 		if (not_owner >= 0 && city.owner() == not_owner) continue;
 		if (seen_by >= 0) {
 			const Game game = the_game(c);
-			if (static_cast<uint8_t>(call(c, civ3_is_multiplayer))) game.debug_bits() = game.debug_bits() & ~network_cleared;
+			if (civ3::direct<civ3::net::is_multiplayer>(c)) game.debug_bits() = game.debug_bits() & ~network_cleared;
 			if ((game.debug_bits() & reveal_all) != reveal_all) {
 				const Tile t = direct_at<tile_at>(c, depth, city.x(), city.y());
 				const uint32_t id = u32(player(c, u32(seen_by) & 0xff).id());
@@ -368,27 +366,27 @@ City nearest_city(Cpu& c, int32_t x, int32_t y, int32_t owner, int32_t landmass,
 		}
 	}
 	if (!best) return best;
-	Field<int32_t>(c.mem, globals::nearest_city_distance) = best_distance;
+	nearest_city_distance(c) = best_distance;
 	const uint32_t wraps = map.wrap_flags();
 	const auto span = [](bool wrapped, int32_t size, int32_t a, int32_t b) {
 		const int32_t d = magnitude(minus(a, b));
 		return wrapped && d > size / 2 ? minus(size, d) : d;
 	};
-	Field<int32_t>(c.mem, globals::nearest_city_steps) =
+	nearest_city_steps(c) =
 		plus(span(wraps & Map::wraps_x, map.width(), x, best.x()), span(wraps & Map::wraps_y, map.height(), y, best.y())) / 2;
 	return best;
 }
 
 // The units on (x, y) of the game's map, walked by the tile units' list with
 // the next's slot in the x argument's slot, as the original keeps it.
-template <class Visit> void walk_units(Cpu& c, int32_t x, int32_t y, uint32_t next_at, Visit visit) {
+template <class Visit> void walk_units(Cpu& c, int32_t x, int32_t y, gaddr<int32_t> next_at, Visit visit) {
 	const TileUnits list = the_tile_units(c);
 	const Tile t = game_tile(c, x, y);
-	auto id = direct_at<tile_units::get>(c, depth, list, static_cast<int32_t>(t.call_virtual(c, Tile::get_unit_slot)),
-	                                     gaddr<int32_t>(next_at));
+	auto id = direct_at<tile_units::get>(c, depth, list, static_cast<int32_t>(t.get_unit(c)),
+	                                     next_at);
 	while (id != -1) {
 		if (const Unit u = find_unit(the_unit_list(c), id); u && visit(u)) return;
-		id = tile_units::get(c, list, static_cast<int32_t>(rc::rd32(c.mem, next_at)), gaddr<int32_t>(next_at));
+		id = tile_units::get(c, list, civ3::deref(c, next_at).get(), next_at);
 	}
 }
 
@@ -401,7 +399,7 @@ int32_t military_owner_at(Cpu& c, int32_t x, int32_t y, int32_t player, bool by_
 	const Map map = the_map(c);
 	if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) return -1;
 	int32_t owner = -1;
-	walk_units(c, x, y, c.esp + 4, [&](const Unit& u) {
+	walk_units(c, x, y, Frame(c).arg<int32_t>(0).ptr(), [&](const Unit& u) {
 		// The type's bombardment is asked before and after a nuclear
 		// weapon's ability, a cruise missile's or not.
 		const auto bombards = [&](bool missile) {
@@ -448,7 +446,7 @@ bool tile_defended(Cpu& c, int32_t x, int32_t y, bool weak_land, bool weak_sea) 
 	// Of more than 1 hit point left (the original's test above 9999 too
 	// changes nothing).
 	const auto strong = [&](const Unit& u) { return minus(direct_at<units::max_hit_points>(c, depth, u), u.damage()) > 1; };
-	for (int32_t id = first(static_cast<int32_t>(t.call_virtual(c, Tile::get_unit_slot))); id != -1; id = first(next)) {
+	for (int32_t id = first(static_cast<int32_t>(t.get_unit(c))); id != -1; id = first(next)) {
 		const Unit u = find_unit(the_unit_list(c), id);
 		if (!u || direct_at<units::defence_strength>(c, depth, u) <= 0) continue;
 		if (type_of(c, u).unit_class() == biq::UnitType::land && !weak_land && !strong(u)) continue;
@@ -479,13 +477,13 @@ int32_t river_defence_bonus(Cpu& c, int32_t from_x, int32_t from_y, int32_t x, i
 		};
 		const int32_t dy = around(minus(from_y, y), map.height());
 		const int32_t dx = around(minus(from_x, x), map.width());
-		side = static_cast<int32_t>(call_at(c, depth, civ3_direction_of_offset, {u32(dx), u32(dy)}));
+		side = direct_at<map::direction_of_offset>(c, depth, dx, dy);
 	}
 	if (side == 8) side = 0;
-	const auto rivers = static_cast<uint8_t>(game_tile(c, x, y).call_virtual(c, Tile::get_rivers_slot));
+	const auto rivers = static_cast<uint8_t>(::civ3::Tile(c, game_tile(c, x, y).addr).get_rivers(c));
 	// The original's shl takes the count modulo 32, and its test the low byte.
 	if (!(static_cast<uint8_t>(1u << (u32(side) & 31)) & rivers)) return bonus;
-	return plus(bonus, Field<int32_t>(c.mem, globals::scenario_river_defence_bonus));
+	return plus(bonus, civ3::the_scenario(c).rules().river_defence_bonus());
 }
 
 } // namespace civ3::map

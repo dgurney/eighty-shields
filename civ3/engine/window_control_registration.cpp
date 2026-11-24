@@ -2,22 +2,20 @@
 // controls (its node and the node's word from the ring's arena, or the heap),
 // which then points at its first; a failed node allocation still overwrites
 // the tail's link, as the original.
+#include "civ3/engine/native/window_control_registration.h"
+#include "civ3/engine/arena.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/control_node.h"
 #include "civ3/crt/runtime.h"
 
-CIV3_HAND_WRITTEN(arena_alloc);
-
 namespace {
 uint32_t allocate(rc::Cpu& c, civ3::ControlList list, uint32_t size) {
-	return list.arena() ? civ3::call_method(c, civ3_arena_alloc, list.arena(), {size})
+	return list.arena() ? civ3::direct<civ3::engine::arena_alloc>(c, civ3::Arena(c, list.arena()), static_cast<int32_t>(size)).addr
 	                    : civ3::direct<civ3::crt::malloc>(c, size).addr;
 }
 }
 
-CIV3_THISCALL(window_register_control, 1) {
-	const civ3::Window window(c, c.ecx);
-	const uint32_t parent = A(0);
+uint32_t civ3::engine::window_register_control(rc::Cpu& c, const civ3::Window window, const uint32_t parent) {
 	if ((window.flags() & 0x200000) || (window.style() & 8)) return 0;
 	if ((window.flags() & 0x1000) && !parent) return 0;
 	const civ3::Window owner(c, parent);
@@ -66,3 +64,4 @@ CIV3_THISCALL(window_register_control, 1) {
 	window.parent() = parent;
 	return 0;
 }
+CIV3_ADAPTER(window_register_control, civ3::engine::window_register_control);

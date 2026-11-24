@@ -77,10 +77,10 @@ pub const PLANTS: &[Plant] = &[
         "m.flag() = static_cast<uint8_t>(flag);", "m.flag() = static_cast<uint8_t>(flag); rc::wr8(c.mem, m.addr + 0x39, 0xa5);", 1
     )]), fails: false },
     Plant { name: "diplomacy_form_send_chat", bug: "drops the first text byte", code: File("ui/diplomacy_window.cpp", &[(
-        "copy_str(c, message + 0x34, copy);", "copy_str(c, message + 0x34, copy + 1);", 1
+        "Bytes(c, message.text().addr).strcpy(Bytes(c, copy.addr));", "Bytes(c, message.text().addr).strcpy(Bytes(c, copy.addr) + 1);", 1
     )]), fails: true },
-    Plant { name: "strncpy", bug: r#"pads one byte too few"#, code: File("crt/string.cpp", &[(r#"void pad(rc::Cpu& c, uint32_t d, uint32_t n) {
-"#, r#"void pad(rc::Cpu& c, uint32_t d, uint32_t n) {
+    Plant { name: "strncpy", bug: r#"pads one byte too few"#, code: File("crt/string.cpp", &[(r#"void pad(const Bytes& out, uint32_t d, uint32_t n) {
+"#, r#"void pad(const Bytes& out, uint32_t d, uint32_t n) {
 	if (n) --n;
 "#, 1)]), fails: true },
     Plant { name: "qsort", bug: r#"compares the pivot with the element, not the element with the pivot"#, code: File("crt/qsort.cpp", &[(r#"comp, loguy, lo);
@@ -97,8 +97,10 @@ pub const PLANTS: &[Plant] = &[
     // renumbers landmasses (map_sort_continents).
     Plant { name: "qsort", bug: r#"selection-sorts nine-element partitions"#, code: File("crt/qsort.cpp", &[(r#"constexpr uint32_t cutoff = 8;"#, r#"constexpr uint32_t cutoff = 9;"#, 1)]), fails: true },
     // Game code, whose global the tests give every state (enum:7).
-    Plant { name: "clamp_int", bug: r#"compares unsigned"#, code: File("game/clamp.cpp", &[(r#"const auto value = static_cast<int32_t>(A(0)), low = static_cast<int32_t>(A(1)),
-	           high = static_cast<int32_t>(A(2));"#, r#"const uint32_t value = A(0), low = A(1), high = A(2);"#, 1)]), fails: true },
+    Plant { name: "clamp_int", bug: r#"compares unsigned"#, code: File("game/clamp.cpp", &[(r#"if (high < low || value < low) return low;
+	if (value > high) return high;"#, r#"if (static_cast<uint32_t>(high) < static_cast<uint32_t>(low) ||
+	    static_cast<uint32_t>(value) < static_cast<uint32_t>(low)) return low;
+	if (static_cast<uint32_t>(value) > static_cast<uint32_t>(high)) return high;"#, 1)]), fails: true },
     Plant { name: "is_multiplayer", bug: r#"is true while closing"#, code: Text(r#"CIV3_CDECL(is_multiplayer) {
 	const uint32_t s = rc::rd32(c.mem, civ3::globals::multiplayer_state);
 	return s == 4 || s == 5 || s == 6;
@@ -114,11 +116,11 @@ CIV3_CDECL(is_single_player) {
 	return s != 4 && s != 5 && s != 2;
 }"#), fails: true },
     // A virtual call's, which the call log catches.
-    Plant { name: "tile_is_volcano", bug: r#"calls the method twice"#, code: File("game/tile_effects.cpp", &[(r#"bool is_volcano(rc::Cpu& c, Tile t) { return t.call_virtual(c, Tile::terrain_type_slot) == Tile::volcano; }"#, r#"bool is_volcano(rc::Cpu& c, Tile t) { t.call_virtual(c, Tile::terrain_type_slot); return t.call_virtual(c, Tile::terrain_type_slot) == Tile::volcano; }"#, 1)]), fails: true },
-    Plant { name: "tile_is_volcano", bug: r#"passes the vtable as this"#, code: File("game/tile_effects.cpp", &[(r#"bool is_volcano(rc::Cpu& c, Tile t) { return t.call_virtual(c, Tile::terrain_type_slot) == Tile::volcano; }"#, r#"bool is_volcano(rc::Cpu& c, Tile t) { const uint32_t vtable = rc::rd32(c.mem, t.addr); return civ3::call_thiscall(c, rc::rd32(c.mem, vtable + Tile::terrain_type_slot), vtable) == Tile::volcano; }"#, 1)]), fails: true },
+    Plant { name: "tile_is_volcano", bug: r#"calls the method twice"#, code: File("game/tile_effects.cpp", &[(r#"bool is_volcano(rc::Cpu& c, Tile t) { return static_cast<uint32_t>(t.terrain_type(c)) == Tile::volcano; }"#, r#"bool is_volcano(rc::Cpu& c, Tile t) { t.terrain_type(c); return static_cast<uint32_t>(t.terrain_type(c)) == Tile::volcano; }"#, 1)]), fails: true },
+    Plant { name: "tile_is_volcano", bug: r#"passes the vtable as this"#, code: File("game/tile_effects.cpp", &[(r#"bool is_volcano(rc::Cpu& c, Tile t) { return static_cast<uint32_t>(t.terrain_type(c)) == Tile::volcano; }"#, r#"bool is_volcano(rc::Cpu& c, Tile t) { const uint32_t vtable = rc::rd32(c.mem, t.addr); return civ3::call_thiscall(c, rc::rd32(c.mem, vtable + Tile::terrain_type_slot), vtable) == Tile::volcano; }"#, 1)]), fails: true },
     // The network layer's, which the call log catches.
     Plant { name: "mp_message_next", bug: r#"takes the message on a peek"#, code: File("net/layer_state.cpp", &[(r#"	if (!peek) received_drop_front(c);"#, r#"	received_drop_front(c);"#, 1)]), fails: true },
-    Plant { name: "mp_message_send", bug: r#"addresses a message to the host by this machine's id"#, code: File("net/layer_state.cpp", &[(r#"	case to_host: message.to_id() = rc::rd32(c.mem, globals::mp_host_id); break;"#, r#"	case to_host: message.to_id() = rc::rd32(c.mem, globals::mp_local_id); break;"#, 1)]), fails: true },
+    Plant { name: "mp_message_send", bug: r#"addresses a message to the host by this machine's id"#, code: File("net/layer_state.cpp", &[(r#"	case to_host: message.to_id() = net_globals::mp_host_id(c).get(); break;"#, r#"	case to_host: message.to_id() = net_globals::mp_local_id(c).get(); break;"#, 1)]), fails: true },
     Plant { name: "random_step", bug: r#"takes the bits from the state before the step"#, code: Text(r#"#include "civ3/game/random.h"
 namespace planted_random_step {
 double step(rc::Cpu&, civ3::Random rng) {
@@ -228,8 +230,8 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"#), fails: true }
     Plant { name: "arena_alloc", bug: r#"compares the sizes unsigned"#, code: File("engine/memory.cpp", &[(r#"while (arena.free() < size) {"#, r#"while (static_cast<uint32_t>(arena.free().get()) < static_cast<uint32_t>(size)) {"#, 1)]), fails: true },
     Plant { name: "arena_alloc", bug: r#"grows a fixed arena"#, code: File("engine/memory.cpp", &[(r#"if (arena.flags() & civ3::Arena::fixed) return 0;"#, r#"if (arena.flags() & 0x80) return 0;"#, 1)]), fails: true },
     Plant { name: "arena_alloc", bug: r#"shows the size asked for as the free bytes"#, code: File("engine/memory.cpp", &[(r#"label_bytes, static_cast<uint32_t>(arena.free().get()));"#, r#"label_bytes, size);"#, 1)]), fails: true },
-    Plant { name: "arena_new", bug: r#"clears object_arena when malloc fails"#, code: File("engine/memory.cpp", &[(r#"if (block) rc::wr32(c.mem, civ3::globals::object_arena, 0);"#, r#"rc::wr32(c.mem, civ3::globals::object_arena, 0);"#, 1)]), fails: true },
-    Plant { name: "arena_new", bug: r#"shows its message with the caption for the text"#, code: File("engine/memory.cpp", &[(r#"abort_with(c, civ3::globals::str_out_of_heap, civ3::globals::str_aborting);"#, r#"abort_with(c, civ3::globals::str_aborting, civ3::globals::str_out_of_heap);"#, 1)]), fails: true },
+    Plant { name: "arena_new", bug: r#"clears object_arena when malloc fails"#, code: File("engine/memory.cpp", &[(r#"if (block) object_arena(c) = nullptr;"#, r#"object_arena(c) = nullptr;"#, 1)]), fails: true },
+    Plant { name: "arena_new", bug: r#"shows its message with the caption for the text"#, code: File("engine/memory.cpp", &[(r#"abort_with(c, ::source_literals::str_out_of_heap.ptr().addr, ::source_literals::str_aborting.ptr().addr);"#, r#"abort_with(c, ::source_literals::str_aborting.ptr().addr, ::source_literals::str_out_of_heap.ptr().addr);"#, 1)]), fails: true },
     Plant { name: "dataio_construct", bug: r#"leaves the reserved field"#, code: File("engine/dataio.cpp", &[(r#"	io.reserved() = 0;
 "#, r#""#, 1)]), fails: true },
     // Not an unsigned compare of the bounds, which no game can tell apart:
@@ -242,20 +244,20 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"#), fails: true }
     Plant { name: "dataio_set_block", bug: r#"leaves the last element's size out of the block's"#, code: File("engine/dataio.cpp", &[(r#"io.size() = static_cast<int32_t>(last - begin + last_size);"#, r#"io.size() = static_cast<int32_t>(last - begin);"#, 1)]), fails: true },
     // Save and load pass a bool, 1 and 0 (serialize_game_data, 0x00590030), so testing its
     // whole dword instead of its low byte cannot distinguish their paths.
-    Plant { name: "dataio_serialize", bug: r#"swaps reading and writing"#, code: File("engine/dataio.cpp", &[(r#"const bool write = static_cast<uint8_t>(A(0)) != 0;"#, r#"const bool write = static_cast<uint8_t>(A(0)) == 0;"#, 1)]), fails: true },
-    Plant { name: "dataio_write", bug: r#"writes the size with the header"#, code: File("engine/dataio.cpp", &[(r#"rc::wr32(c.mem, bytes + 4, static_cast<uint32_t>(io.size().get()));"#, r#"rc::wr32(c.mem, bytes + 4, static_cast<uint32_t>(io.size().get()) + DataIO::header);"#, 1)]), fails: true },
-    Plant { name: "dataio_read", bug: r#"compares the FOURCCs' low bytes"#, code: File("engine/dataio.cpp", &[(r#"if (io.fourcc() != rc::rd32(c.mem, bytes)) {"#, r#"if ((io.fourcc() & 0xFF) != (rc::rd32(c.mem, bytes) & 0xFF)) {"#, 1)]), fails: true },
+    Plant { name: "dataio_serialize", bug: r#"swaps reading and writing"#, code: File("engine/dataio.cpp", &[(r#"return write ? io.write(c, bytes) : io.read(c, bytes);"#, r#"return write ? io.read(c, bytes) : io.write(c, bytes);"#, 1)]), fails: true },
+    Plant { name: "dataio_write", bug: r#"writes the size with the header"#, code: File("engine/dataio.cpp", &[(r#"record.at<int32_t>(4) = io.size().get();"#, r#"record.at<int32_t>(4) = io.size().get() + DataIO::header;"#, 1)]), fails: true },
+    Plant { name: "dataio_read", bug: r#"compares the FOURCCs' low bytes"#, code: File("engine/dataio.cpp", &[(r#"if (io.fourcc() != record.at<uint32_t>(0).get()) {"#, r#"if ((io.fourcc() & 0xFF) != (record.at<uint32_t>(0).get() & 0xFF)) {"#, 1)]), fails: true },
     Plant { name: "dataio_read", bug: r#"copies a byte past the block from a longer record"#, code: File("engine/dataio.cpp", &[(r#"recorded <= size ? recorded : size"#, r#"recorded <= size + 1 ? recorded : size"#, 1)]), fails: true },
     Plant { name: "dataio_read", bug: r#"returns the bytes it copied"#, code: File("engine/dataio.cpp", &[(r#"return static_cast<uint32_t>(recorded) + DataIO::header;"#, r#"return static_cast<uint32_t>(recorded <= size ? recorded : size) + DataIO::header;"#, 1)]), fails: true },
-    Plant { name: "dataio_read", bug: r#"copies as memmove does over an overlapping block"#, code: File("engine/dataio.cpp", &[(r#"	civ3::copy_forward(c, block, bytes + DataIO::header,"#, r#"	std::memmove(c.mem + block, c.mem + bytes + DataIO::header,"#, 1)]), fails: true },
+    Plant { name: "dataio_read", bug: r#"copies as memmove does over an overlapping block"#, code: File("engine/dataio.cpp", &[(r#"	Bytes(c, block).copy_forward(c, record + DataIO::header,"#, r#"	std::memmove(Bytes(c, block).contiguous_data(), (record + DataIO::header).contiguous_data(),"#, 1)]), fails: true },
     Plant { name: "dataio_fail", bug: r#"takes the code without has_code"#, code: File("engine/dataio.cpp", &[(r#"const uint32_t error = !has_code ?"#, r#"const uint32_t error = !has_code && false ?"#, 1)]), fails: true },
     // On the platform's file API (tests/platform/file.cpp).
-    Plant { name: "eh_vector_destructor_iterator", bug: r#"destroys the elements from the first"#, code: File("crt/helpers.cpp", &[(r#"c.ecx = array.addr + n * size;"#, r#"c.ecx = array.addr + (static_cast<uint32_t>(count) - 1 - n) * size;"#, 1)]), fails: true },
+    Plant { name: "eh_vector_destructor_iterator", bug: r#"destroys the elements from the first"#, code: File("crt/helpers.cpp", &[(r#"destroy(c, (elements + n * size).ptr());"#, r#"destroy(c, (elements + (static_cast<uint32_t>(count) - 1 - n) * size).ptr());"#, 1)]), fails: true },
     Plant { name: "eh_vector_destructor_iterator", bug: r#"pops no arguments"#, code: File("crt/helpers.cpp", &[(r#"CIV3_ADAPTER(eh_vector_destructor_iterator, civ3::crt::eh_vector_destructor_iterator);"#, r#"CIV3_REGISTERS(eh_vector_destructor_iterator) {
 	civ3::crt::eh_vector_destructor_iterator(c, A(0), A(1), static_cast<int32_t>(A(2)), A(3));
 }"#, 1)]), fails: true },
     // The DCL's (the dcl test, with the edge cases only).
-    Plant { name: "crc32", bug: r#"inverts the CRC before"#, code: File("dcl/dcl.cpp", &[(r#"uint32_t crc = rd32(c, A(2));"#, r#"uint32_t crc = ~rd32(c, A(2));"#, 1)]), fails: true },
+    Plant { name: "crc32", bug: r#"inverts the CRC before"#, code: File("dcl/dcl.cpp", &[(r#"uint32_t crc = deref(c, prior);"#, r#"uint32_t crc = ~deref(c, prior);"#, 1)]), fails: true },
     Plant { name: "implode", bug: r#"extends repetitions longer than 11 bytes, not 10"#, code: File("dcl/dcl.cpp", &[(r#"if (len > 10) break;"#, r#"if (len > 11) break;"#, 1)]), fails: true },
     Plant { name: "explode", bug: r#"refuses data that ends right after the end code"#, code: File("dcl/dcl.cpp", &[(r#"group + offset != 0x10e"#, r#"group + offset != 0x10f"#, 1)]), fails: true },
     // The host ABI now preserves registers across waste_bits. Keep a plant
@@ -265,33 +267,32 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"#), fails: true }
     Plant { name: "flc_delta_flc", bug: r#"fills 128 words for a count of -128"#, code: File("engine/flc.cpp", &[(r#"k < static_cast<int8_t>(-count);"#, r#"k < -count;"#, 1)]), fails: true },
     Plant { name: "flc_decode_frame", bug: r#"counts every direction below, not the mask's"#, code: File("engine/flc.cpp", &[(r#"if (mask & 1u << (i & 31)) ++below;"#, r#"++below;"#, 1)]), fails: true },
     Plant { name: "flc_decode_frame", bug: r#"decodes a direction's first frame into its own sprite, not the target's"#, code: File("engine/flc.cpp", &[(r#"[static_cast<uint32_t>(direction)].get());
-		call_method(c, civ3_flc_chunk, flc.addr, {player.chunk().get(), player.addr, target});"#, r#"[static_cast<uint32_t>(direction)].get());
-		call_method(c, civ3_flc_chunk, flc.addr, {player.chunk().get(), player.addr, 0});"#, 1)]), fails: true },
+		civ3::direct<civ3::engine::flc_chunk>(c, flc.addr, player.chunk().get(), civ3::FlcPlayer(c, player.addr),
+			target);"#, r#"[static_cast<uint32_t>(direction)].get());
+		civ3::direct<civ3::engine::flc_chunk>(c, flc.addr, player.chunk().get(), civ3::FlcPlayer(c, player.addr),
+			0);"#, 1)]), fails: true },
     // The text reader's, the search path's and the mapped file's (the text
     // test, with its edge cases only).
-    Plant { name: "text_reader_open", bug: r#"does not go round from the start"#, code: File("engine/files.cpp", &[(r#"			civ3::direct_at<civ3::crt::rewind>(c, depth, stream());
+    Plant { name: "text_reader_open", bug: r#"does not go round from the start"#, code: File("engine/files.cpp", &[(r#"			civ3::direct_at<crt::rewind>(c, depth, stream());
 "#, r#""#, 1)]), fails: true },
-    Plant { name: "text_reader_open", bug: r#"compares keys with their case"#, code: File("engine/files.cpp", &[(r#"#include "civ3/guest/override.h"
-"#, r#"#include "civ3/guest/override.h"
-CIV3_HAND_WRITTEN(strcmp);
-"#, 1), (r#"strcasecmp(civ3::ptr(c, key_buffer), civ3::ptr(c, reader.line().get()))"#, r#"civ3::call_at(c, depth, civ3_strcmp, {key_buffer, reader.line().get()})"#, 1)]), fails: true },
-    Plant { name: "text_reader_read_line", bug: r#"keeps the white space around a line"#, code: File("engine/files.cpp", &[(r#"	civ3::call(c, civ3_string_trim, {reader.line().get()});
+    Plant { name: "text_reader_open", bug: r#"compares keys with their case"#, code: File("engine/files.cpp", &[(r#"crt::same_ignoring_case(c, key_buffer.ptr<const char>().addr, line.addr)"#, r#"key_buffer.str() == Bytes(c, line).str()"#, 1)]), fails: true },
+    Plant { name: "text_reader_read_line", bug: r#"keeps the white space around a line"#, code: File("engine/files.cpp", &[(r#"	civ3::direct<string_trim>(c, line);
 "#, r#""#, 1)]), fails: true },
-    Plant { name: "string_trim_end", bug: r#"stops at the string's start"#, code: File("engine/files.cpp", &[(r#"while (space(c, p)) wr8"#, r#"while (p >= s && space(c, p)) wr8"#, 1)]), fails: true },
-    Plant { name: "search_path_find", bug: r#"never looks in the last folder"#, code: File("engine/files.cpp", &[(r#"found_in(civ3::globals::search_path_last)"#, r#"false"#, 1)]), fails: true },
+    Plant { name: "string_trim_end", bug: r#"stops at the string's start"#, code: File("engine/files.cpp", &[(r#"while (crt::is_space(buffer.at<uint8_t>(offset)))"#, r#"while (offset != UINT32_MAX && crt::is_space(buffer.at<uint8_t>(offset)))"#, 1)]), fails: true },
+    Plant { name: "search_path_find", bug: r#"never looks in the last folder"#, code: File("engine/files.cpp", &[(r#"if (search_last(c)"#, r#"if (false && search_last(c)"#, 1)]), fails: true },
     Plant { name: "mapped_file_open", bug: r#"keeps the size less one"#, code: File("engine/files.cpp", &[(r#"static_cast<uint32_t>(p.offset) : 0xffffffff;"#, r#"static_cast<uint32_t>(p.offset) - 1 : 0xffffffff;"#, 1)]), fails: true },
     Plant { name: "mapped_file_create", bug: r#"makes the file without emptying it"#, code: File("engine/files.cpp", &[(r#"file::Disposition::create_always"#, r#"file::Disposition::open_always"#, 1)]), fails: true },
     Plant { name: "mapped_file_close", bug: r#"leaves the file open"#, code: File("engine/files.cpp", &[(r#"	file::close(c, file.handle());
 "#, r#""#, 1)]), fails: true },
     // The preferences', on the platform's INI files (tests/platform/ini.cpp).
-    Plant { name: "prefs_read_int", bug: r#"parses the value without its white space"#, code: File("game/prefs.cpp", &[(r#"	while (*p == ' ' || (*p >= '\t' && *p <= '\r')) ++p;
+    Plant { name: "prefs_read_int", bug: r#"parses the value without its white space"#, code: File("game/prefs.cpp", &[(r#"	while (ch == ' ' || (ch >= '\t' && ch <= '\r')) ch = bytes.at<uint8_t>(++at);
 "#, r#""#, 1)]), fails: true },
     Plant { name: "prefs_write_int", bug: r#"writes the bits from the lowest"#, code: File("game/prefs.cpp", &[(r#"for (int i = 31; i >= 0; --i)"#, r#"for (int i = 0; i < 32; ++i)"#, 1)]), fails: true },
     Plant { name: "prefs_read_string", bug: r#"keeps the spaces at a default's end"#, code: File("game/prefs.cpp", &[(r#"		def.erase(def.find_last_not_of(' ') + 1);
 "#, r#""#, 1)]), fails: true },
     Plant { name: "prefs_read_string", bug: r#"takes a value of 0x100 bytes"#, code: File("game/prefs.cpp", &[(r#".substr(0, 0xff)"#, r#".substr(0, 0x100)"#, 1)]), fails: true },
     Plant { name: "prefs_read_string", bug: r#"asks the file whatever its format"#, code: File("game/prefs.cpp", &[(r#"ask = number(c, value_buffer(c)) == 2;"#, r#"ask = true;"#, 1)]), fails: true },
-    Plant { name: "prefs_read_setup", bug: r#"reads a number's field as bits"#, code: File("game/prefs.cpp", &[(r#"dword(c, setup, k, i) = civ3::call(c, civ3_text_read_number);"#, r#"dword(c, setup, k, i) = civ3::call(c, civ3_text_read_bits);"#, 1)]), fails: true },
+    Plant { name: "prefs_read_setup", bug: r#"reads a number's field as bits"#, code: File("game/prefs.cpp", &[(r#"k.store_number(setup, i, civ3::direct<civ3::engine::text_read_number>(c));"#, r#"k.store_number(setup, i, civ3::direct<civ3::engine::text_read_bits>(c));"#, 1)]), fails: true },
     Plant { name: "prefs_read_setup", bug: r#"leaves the game's preferences as they were"#, code: File("game/prefs.cpp", &[(r#"	the_game(c).preferences() |= setup.preferences();
 "#, r#""#, 1)]), fails: true },
     Plant { name: "prefs_write_setup", bug: r#"writes the setup's preferences, not the game's"#, code: File("game/prefs.cpp", &[(r#"	setup.preferences() = the_game(c).preferences();
@@ -311,7 +312,7 @@ CIV3_HAND_WRITTEN(strcmp);
     // What the game asks of its install.
     Plant { name: "min_install", bug: r#"says the install is a minimal one"#, code: File("game/install.cpp", &[(r#"{ return false; }"#, r#"{ return true; }"#, 1)]), fails: true },
     Plant { name: "startup_init", bug: r#"keeps Cancel's case in every language"#, code: File("game/install.cpp", &[(r#"!= language_mixed_case"#, r#"== 0xffffffff"#, 1)]), fails: true },
-    Plant { name: "fonts_init", bug: r#"keeps the stale font file"#, code: File("game/install.cpp", &[(r#"	civ3::direct<crt::remove>(c, gaddr<const char>(globals::str_lsans_fot));
+    Plant { name: "fonts_init", bug: r#"keeps the stale font file"#, code: File("game/install.cpp", &[(r#"	civ3::direct<crt::remove>(c, gaddr<const char>(::source_literals::str_lsans_fot.ptr().addr));
 "#, r#""#, 1)]), fails: true },
     // Not an 800-pixel screen's fonts: the screen's width (0x009c7338, the
     // game object 0x009c3508's 0x3e30) has one writer, 0x004c9170, whose
@@ -319,32 +320,32 @@ CIV3_HAND_WRITTEN(strcmp);
     // GetSystemMetrics' width clamped to 1024..8192, 1152, 1280 or 1600.
     Plant { name: "fonts_init", bug: r#"makes the bold font of the screen's size plain"#, code: File("game/install.cpp", &[(r#"set_font(c, 6, size, 1);"#, r#"set_font(c, 6, size, 0);"#, 1)]), fails: true },
     // Where the game's files are.
-    Plant { name: "scenario_resolve", bug: r#"looks in Civilization III's folder before Play the World's"#, code: File("game/paths.cpp", &[(r#"direct<scenario_ptw_folder>(c, scenario).addr))) return found;
-	if (try_at(text(c, direct<scenario_civ3_folder>"#, r#"direct<scenario_civ3_folder>(c, scenario).addr))) return found;
-	if (try_at(text(c, direct<scenario_ptw_folder>"#, 1)]), fails: true },
-    Plant { name: "scenario_resolve", bug: r#"adds a '\' after an empty search folder whatever the byte before"#, code: File("game/paths.cpp", &[(r#"dir.empty() ? rd8(c, found - 1)"#, r#"dir.empty() ? 0"#, 1)]), fails: true },
+    Plant { name: "scenario_resolve", bug: r#"looks in Civilization III's folder before Play the World's"#, code: File("game/paths.cpp", &[(r#"direct<scenario_ptw_folder>(c, scenario))))) return found.ptr<char>();
+	if (try_at(text(Bytes(c, direct<scenario_civ3_folder>"#, r#"direct<scenario_civ3_folder>(c, scenario))))) return found.ptr<char>();
+	if (try_at(text(Bytes(c, direct<scenario_ptw_folder>"#, 1)]), fails: true },
+    Plant { name: "scenario_resolve", bug: r#"adds a '\' after an empty search folder whatever the byte before"#, code: File("game/paths.cpp", &[(r#"dir.empty() ? found.at<uint8_t>(~0u).get()"#, r#"dir.empty() ? 0"#, 1)]), fails: true },
     Plant { name: "scenario_set_folder", bug: r#"keeps the extension's dot"#, code: File("game/paths.cpp", &[(r#"dir.resize(dot);"#, r#"dir.resize(dot + 1);"#, 1)]), fails: true },
-    Plant { name: "scenario_find_folder", bug: r#"takes a file of the name whatever its bytes"#, code: File("game/paths.cpp", &[(r#"&& file_adler32(c, local, depth) == sum;"#, r#"&& (file_adler32(c, local, depth), true);"#, 1)]), fails: true },
+    Plant { name: "scenario_find_folder", bug: r#"takes a file of the name whatever its bytes"#, code: File("game/paths.cpp", &[(r#"&& file_adler32(c, local.ptr<const char>(), depth) == sum;"#, r#"&& (file_adler32(c, local.ptr<const char>(), depth), true);"#, 1)]), fails: true },
     // Saved games and the files compressed through the DCL.
-    Plant { name: "dcl_read_file", bug: r#"and dcl_write_file keep the count in the size's slot"#, code: File("game/save.cpp", &[(r#"count_slot = c.esp + 0xc;"#, r#"count_slot = c.esp + 8;"#, 2)]), fails: true },
+    Plant { name: "dcl_read_file", bug: r#"and dcl_write_file keep the count in the size's slot"#, code: File("game/save.cpp", &[(r#"count_slot = Frame(c).arg<uint32_t>(2);"#, r#"count_slot = Frame(c).arg<uint32_t>(1);"#, 2)]), fails: true },
     Plant { name: "compress_file", bug: r#"puts the temporary file in the place of the path whatever the out"#, code: File("game/save.cpp", &[(r#"replace(c, temp, out.addr ? out : path, depth);"#, r#"replace(c, temp, path, depth);"#, 1)]), fails: true },
     Plant { name: "decompress_file", bug: r#"reads the temporary file whatever explode gives"#, code: File("game/save.cpp", &[(r#"	if (r != dcl::ok) return path;
 "#, r#""#, 1)]), fails: true },
-    Plant { name: "list_box_delete", bug: r#"leaves its list part undestroyed"#, code: File("ui/list_box_form.cpp", &[(r#"	call_method(c, civ3_list_part_destruct, box.addr + ListBox::base_at);
+    Plant { name: "list_box_delete", bug: r#"leaves its list part undestroyed"#, code: File("ui/list_box_form.cpp", &[(r#"	direct<list_part_destruct>(c, box.standalone_part());
 "#, "", 1)]), fails: true },
-    Plant { name: "list_box_delete", bug: r#"destroys its form twice"#, code: File("ui/list_box_form.cpp", &[(r#"	call_method(c, civ3_form_destruct, form.addr);
-	if (flags & 1)"#, r#"	call_method(c, civ3_form_destruct, form.addr);
-	call_method(c, civ3_form_destruct, form.addr);
+    Plant { name: "list_box_delete", bug: r#"destroys its form twice"#, code: File("ui/list_box_form.cpp", &[(r#"	direct<engine::form_destruct>(c, form);
+	if (flags & 1)"#, r#"	direct<engine::form_destruct>(c, form);
+	direct<engine::form_destruct>(c, form);
 	if (flags & 1)"#, 1)]), fails: true },
-    Plant { name: "list_box_delete", bug: r#"destroys the form at the box's address"#, code: File("ui/list_box_form.cpp", &[(r#"	call_method(c, civ3_form_destruct, form.addr);
-	if (flags & 1)"#, r#"	call_method(c, civ3_form_destruct, box.addr);
+    Plant { name: "list_box_delete", bug: r#"destroys the form at the box's address"#, code: File("ui/list_box_form.cpp", &[(r#"	direct<engine::form_destruct>(c, form);
+	if (flags & 1)"#, r#"	direct<engine::form_destruct>(c, Form(c, box.addr));
 	if (flags & 1)"#, 1)]), fails: true },
     Plant { name: "temp_file_destruct", bug: r#"deletes the file only where it is not there"#, code: File("game/save.cpp", &[(r#"direct<crt::_access>(c, temp.addr, 0) == 0"#, r#"direct<crt::_access>(c, temp.addr, 0) != 0"#, 1)]), fails: true },
-    Plant { name: "save_size", bug: r#"leaves the network game's queue out"#, code: File("game/save.cpp", &[(r#"	n += call_virtual(c, globals::mp_object + mp_queue, DataIO::record_size_slot);
+    Plant { name: "save_size", bug: r#"leaves the network game's queue out"#, code: File("game/save.cpp", &[(r#"	n += ::civ3::DataIO(c, civ3::the_mp_object(c).queue().addr).record_size(c);
 "#, r#""#, 1)]), fails: true },
     Plant { name: "save_game", bug: r#"adds the ticks since the last save whether the clock moved past them or not"#, code: File("game/save.cpp", &[(r#"now > last ? now - last : now - last - 1"#, r#"now - last"#, 1)]), fails: true },
     Plant { name: "load_game", bug: r#"takes the minor version 1"#, code: File("game/save.cpp", &[(r#"if (minor == 1) return refused;"#, r#"if (minor == 2) return refused;"#, 1)]), fails: true },
-    Plant { name: "save_present_with_guid", bug: r#"takes a format without a GUID"#, code: File("game/save.cpp", &[(r#"number() >= SaveHeader::first_minor_with_guid &&"#, r#""#, 1)]), fails: true },
+    Plant { name: "save_present_with_guid", bug: r#"takes a format without a GUID"#, code: File("game/save.cpp", &[(r#" && number() >= SaveHeader::first_minor_with_guid"#, r#""#, 1)]), fails: true },
     Plant { name: "save_game_dialog", bug: r#"saves the game uncompressed"#, code: File("game/save.cpp", &[(r#"direct_at<save_game>(c, depth, chosen, true, 0u)"#, r#"direct_at<save_game>(c, depth, chosen, false, 0u)"#, 1)]), fails: true },
     // The autosaves.
     Plant { name: "autosave", bug: r#"keeps the autosave of the turn after the last it removes"#, code: File("game/save.cpp", &[(r#"if (oldest > 0) {"#, r#"if (oldest > 1) {"#, 1)]), fails: true },
@@ -357,17 +358,17 @@ CIV3_HAND_WRITTEN(strcmp);
     Plant { name: "scenario_load_sequence", bug: r#"keeps the rules' kind where the sum differs"#, code: File("game/biq/scenario_file.cpp", &[(r#"				s.rules_kind() = 0;
 "#, r#"				s.rules_kind() = s.rules_kind();
 "#, 1)]), fails: true },
-    Plant { name: "scenario_load_sequence", bug: r#"keeps the temporary file's name from the description's copy"#, code: File("game/biq/scenario_file.cpp", &[(r#"text(c, description.addr), c.esp - locals_end_at)"#, r#"text(c, description.addr), c.esp - temp_at)"#, 1)]), fails: true },
+    Plant { name: "scenario_load_sequence", bug: r#"keeps the temporary file's name from the description's copy"#, code: File("game/biq/scenario_file.cpp", &[(r#"text(c, description.addr), description_copy_at - locals_end_at)"#, r#"text(c, description.addr), description_copy_at - temp_at)"#, 1)]), fails: true },
     Plant { name: "biq_version_read", bug: r#"reads the field after the first with 4 left"#, code: File("game/biq/scenario_file.cpp", &[(r#"if (left > 4) read("#, r#"if (left >= 4) read("#, 1)]), fails: true },
     Plant { name: "scenario_file_adler32", bug: r#"gives the sum less one"#, code: File("game/biq/scenario_file.cpp", &[(r#"return paths::file_adler32(c, path, 0);"#, r#"return paths::file_adler32(c, path, 0) - 1;"#, 1)]), fails: true },
     Plant { name: "biq_version_reset", bug: r#"gives the minor version 7"#, code: File("game/biq/scenario_file.cpp", &[(r#"version.minor() = 8;"#, r#"version.minor() = 7;"#, 1)]), fails: true },
     // The readers of the map's sections.
     Plant { name: "scenario_read_world_characteristics", bug: r#"resets the world size to 1"#, code: File("game/biq/map_sections.cpp", &[(r#"w.world_size() = 2;"#, r#"w.world_size() = 1;"#, 1)]), fails: true },
-    Plant { name: "scenario_read_tiles", bug: r#"gives the tiles' units 0"#, code: File("game/biq/map_sections.cpp", &[(r#"Tile::set_unit_slot, {0xffffffff}"#, r#"Tile::set_unit_slot, {0}"#, 1)]), fails: true },
+    Plant { name: "scenario_read_tiles", bug: r#"gives the tiles' units 0"#, code: File("game/biq/map_sections.cpp", &[(r#"t.set_unit_at(c, depth, -1);"#, r#"t.set_unit_at(c, depth, 0);"#, 1)]), fails: true },
     Plant { name: "scenario_read_continents", bug: r#"leaves the clear's -1 in largest_sea"#, code: File("game/biq/map_sections.cpp", &[(r#"	map.largest_sea() = kept;
 "#, r#""#, 1)]), fails: true },
     // The writer, VER#'s writer and the section writers.
-    Plant { name: "scenario_write_file", bug: r#"writes BICX"#, code: File("game/biq/scenario_writer.cpp", &[(r#"put(c, depth, f, magic_at, Scenario::magic_bicq);"#, r#"put(c, depth, f, magic_at, Scenario::magic_bicx);"#, 1)]), fails: true },
+    Plant { name: "scenario_write_file", bug: r#"writes BICX"#, code: File("game/biq/scenario_writer.cpp", &[(r#"put(c, depth, f, magic, Scenario::magic_bicq);"#, r#"put(c, depth, f, magic, Scenario::magic_bicx);"#, 1)]), fails: true },
     Plant { name: "scenario_write_file", bug: r#"keeps the LEAD bit without a human player"#, code: File("game/biq/scenario_writer.cpp", &[(r#"s.leader_count() <= 0 || s.first_human_player() < 0"#, r#"s.leader_count() <= 0"#, 1)]), fails: true },
     Plant { name: "scenario_write_file", bug: r#"writes TERR before TFRM"#, code: File("game/biq/scenario_writer.cpp", &[(r#"	if (wanted(0, 0x4000)) direct_at<write_worker_jobs>(c, depth, s, file);
 	if (wanted(0, 0x2000)) direct_at<write_terrains>(c, depth, s, file);
@@ -376,9 +377,9 @@ CIV3_HAND_WRITTEN(strcmp);
 "#, 1)]), fails: true },
     Plant { name: "biq_version_write", bug: r#"leaves out the title"#, code: File("game/biq/scenario_writer.cpp", &[(r#"version.description(),
 	         version.title());"#, r#"version.description());"#, 1)]), fails: true },
-    Plant { name: "scenario_write_techs", bug: r#"writes the terrains' array"#, code: File("game/biq/scenario_writer.cpp", &[(r#"s.techs().addr, elem_size<Tech>"#, r#"s.terrains().addr, elem_size<Tech>"#, 1)]), fails: true },
+    Plant { name: "scenario_write_techs", bug: r#"writes the terrains' array"#, code: File("game/biq/scenario_writer.cpp", &[(r#"s.tech_count(), s.techs());"#, r#"s.tech_count(), civ3::Ptr<Tech>(c.mem, s.terrains().addr));"#, 1)]), fails: true },
     Plant { name: "scenario_write_tiles", bug: r#"writes one tile more"#, code: File("game/biq/scenario_writer.cpp", &[(r#"i < int32_t{map.tile_count()}; ++i)"#, r#"i <= int32_t{map.tile_count()}; ++i)"#, 1)]), fails: true },
-    Plant { name: "scenario_write_continents", bug: r#"counts the landmasses by their indexes alone"#, code: File("game/biq/scenario_writer.cpp", &[(r#"count_at(c), static_cast<uint32_t>(continent_count(map))"#, r#"count_at(c), static_cast<uint32_t>(map.landmasses().last().get() - map.landmasses().free_count().get() + 1)"#, 1)]), fails: true },
+    Plant { name: "scenario_write_continents", bug: r#"counts the landmasses by their indexes alone"#, code: File("game/biq/scenario_writer.cpp", &[(r#"count_slot(c), static_cast<uint32_t>(continent_count(map))"#, r#"count_slot(c), static_cast<uint32_t>(map.landmasses().last().get() - map.landmasses().free_count().get() + 1)"#, 1)]), fails: true },
     // The scenario in a saved game.
     Plant { name: "scenario_record_write", bug: r#"saves the data over the record"#, code: File("game/biq/saved_scenario.cpp", &[(r#"gaddr<uint8_t>(bytes.addr + n)"#, r#"gaddr<uint8_t>(bytes.addr)"#, 1)]), fails: true },
     Plant { name: "scenario_record_read", bug: r#"keeps the rules' kind of a short record"#, code: File("game/biq/saved_scenario.cpp", &[(r#"		keep = false;
@@ -386,19 +387,19 @@ CIV3_HAND_WRITTEN(strcmp);
 "#, r#"		keep = false;
 "#, 1)]), fails: true },
     Plant { name: "scenario_save_to_stream", bug: r#"saves the rules that are the default rules"#, code: File("game/biq/saved_scenario.cpp", &[(r#"mask_of(c, default_rules_loaded(s) ? 0 : none)"#, r#"mask_of(c, none)"#, 1)]), fails: true },
-    Plant { name: "scenario_load_from_stream", bug: r#"copies a byte less"#, code: File("game/biq/saved_scenario.cpp", &[(r#"from.addr, s.biq_size());"#, r#"from.addr, s.biq_size() - 1);"#, 1)]), fails: true },
-    Plant { name: "scenario_remove_temp_files", bug: r#"leaves bic__out.tmp"#, code: File("game/biq/saved_scenario.cpp", &[(r#"	file::remove(c, name_at(c, globals::bic_out_tmp_name).addr);
+    Plant { name: "scenario_load_from_stream", bug: r#"copies a byte less"#, code: File("game/biq/saved_scenario.cpp", &[(r#"Bytes(c, from), s.biq_size());"#, r#"Bytes(c, from), s.biq_size() - 1);"#, 1)]), fails: true },
+    Plant { name: "scenario_remove_temp_files", bug: r#"leaves bic__out.tmp"#, code: File("game/biq/saved_scenario.cpp", &[(r#"	file::remove(c, bic_output_path(c).get());
 "#, r#""#, 1)]), fails: true },
     // The campaigns' record and the high scores.
-    Plant { name: "campaign_record_construct", bug: r#"leaves the labels unread"#, code: File("game/hall_of_fame.cpp", &[(r#"				put(c, label(i), std::string_view(s).substr(0, label_size - 1));
+    Plant { name: "campaign_record_construct", bug: r#"leaves the labels unread"#, code: File("game/hall_of_fame.cpp", &[(r#"				put(c, label(c, i).addr, std::string_view(s).substr(0, label_size - 1));
 "#, r#""#, 1)]), fails: true },
     Plant { name: "campaign_record_create", bug: r#"keeps the names' extensions"#, code: File("game/hall_of_fame.cpp", &[(r#"dot != std::string::npos && dot > base ? name.substr(base, dot - base) : name"#, r#"name"#, 1)]), fails: true },
     Plant { name: "campaign_record_create", bug: r#"adds entries past the vector's end"#, code: File("game/hall_of_fame.cpp", &[(r#"if (record.size() <= record.count()) {"#, r#"if (false) {"#, 1)]), fails: true },
-    Plant { name: "campaign_record_reload", bug: r#"keeps the entries"#, code: File("game/hall_of_fame.cpp", &[(r#"	entries.last().set(kept);
+    Plant { name: "campaign_record_reload", bug: r#"keeps the entries"#, code: File("game/hall_of_fame.cpp", &[(r#"	entries.last().set(kept.addr);
 "#, r#""#, 1)]), fails: true },
     Plant { name: "campaign_record_add", bug: r#"leaves out the win's kind"#, code: File("game/hall_of_fame.cpp", &[(r#"	e.victory() = victory;
 "#, r#""#, 1)]), fails: true },
-    Plant { name: "campaign_screen_init", bug: r#"swaps the background's width and height"#, code: File("game/hall_of_fame.cpp", &[(r#"{surface, 0, 0, width, height, 1, 1}"#, r#"{surface, 0, 0, height, width, 1, 1}"#, 1)]), fails: true },
+    Plant { name: "campaign_screen_init", bug: r#"swaps the background's width and height"#, code: File("game/hall_of_fame.cpp", &[(r#"screen.background(), surface, 0, 0, width, height, 1, 1"#, r#"screen.background(), surface, 0, 0, height, width, 1, 1"#, 1)]), fails: true },
     Plant { name: "high_scores_write", bug: r#"keeps the leader's spaces"#, code: File("game/hall_of_fame.cpp", &[(r#"		if (ch == ' ') ch = '_';
 "#, r#"		(void)ch;
 "#, 1)]), fails: true },
@@ -439,7 +440,9 @@ CIV3_HAND_WRITTEN(strcmp);
     Plant { name: "unit_type_write", bug: r#"skips the first int of each list"#, code: File("game/biq/unit_type.cpp", &[(r#"for (int32_t i = 0; i < l.count(); ++i) {"#, r#"for (int32_t i = 1; i < l.count(); ++i) {"#, 1)]), fails: true },
     Plant { name: "terrain_write", bug: r#"leaves unknown_80 as it was"#, code: File("game/biq/terrain.cpp", &[(r#"	t.unknown_80() = 3;
 	w.fields("#, r#"	w.fields("#, 1)]), fails: true },
-    Plant { name: "world_characteristics_write", bug: r#"leaves out the world size"#, code: File("game/biq/map_records.cpp", &[(r#"w.final_age(), w.world_size());"#, r#"w.final_age());"#, 1)]), fails: true },
+    Plant { name: "world_characteristics_write", bug: r#"leaves out the world size"#, code: File("game/biq/map_records.cpp", &[(r#"w.final_age(), w.world_size());
+	return r.finish();"#, r#"w.final_age());
+	return r.finish();"#, 1)]), fails: true },
     Plant { name: "world_map_write", bug: r#"writes a byte of each resource's count"#, code: File("game/biq/map_records.cpp", &[(r#"map.resource_counts().get(), n * 4);"#, r#"map.resource_counts().get(), n);"#, 1)]), fails: true },
     Plant { name: "tile_write_biq", bug: r#"leaves the version as it was"#, code: File("game/biq/map_records.cpp", &[(r#"	t.version() = Tile::current_version;
 "#, r#""#, 1)]), fails: true },
@@ -456,15 +459,15 @@ CIV3_HAND_WRITTEN(strcmp);
     Plant { name: "biq_leader_write", bug: r#"writes the start techs without their count"#, code: File("game/biq/leader.cpp", &[(r#"w.fields(r.gender(), r.start_tech_count());"#, r#"w.fields(r.gender());"#, 1)]), fails: true },
     Plant { name: "flavors_write", bug: r#"keeps one flavour more than the count"#, code: File("game/biq/flavor.cpp", &[(r#"v.first() && count < size"#, r#"v.first() && count + 1 < size"#, 1)]), fails: true },
     Plant { name: "biq_civilization_write", bug: r#"writes the scientific leaders before the diplomacy text"#, code: File("game/biq/civilization.cpp", &[(r#"r.format(), r.diplomacy_text());
-	write_list(w, c, r.addr, scientific_leaders);"#, r#"r.format());
-	write_list(w, c, r.addr, scientific_leaders);
+	write_list(w, scientific_leaders(r));"#, r#"r.format());
+	write_list(w, scientific_leaders(r));
 	w.fields(r.diplomacy_text());"#, 1)]), fails: true },
     // The PCX decoders' (the pcx test, with the edge cases and the lines).
     Plant { name: "pcx_decode8", bug: r#"and pcx_decode16 take a run one pixel longer"#, code: File("engine/pcx.cpp", &[(r#"count = b & PcxHeader::run_count;"#, r#"count = (b & PcxHeader::run_count) + 1;"#, 1)]), fails: true },
     Plant { name: "pcx_decode8", bug: r#"loads a negative palette entry at its low byte"#, code: File("engine/pcx.cpp", &[(r#"if (sgn(k) < 0) k = ((k - 1) | 0xFFFFFF00u) + 1;"#, r#"k &= 0xFF;"#, 1)]), fails: true },
     // The original's RGB565 table is for a surface that no jgl surface is (jgl/include/jgl/surface.h,
     // SurfaceFormat; #378): the bug takes it on the RGB555 path the lines run.
-    Plant { name: "dotted_hline16", bug: r#"converts through the RGB565 table"#, code: File("engine/pcx.cpp", &[(r#"jgl_at(c, 0, palette, jgl_palette::lut555);"#, r#"jgl_at(c, 0, palette, jgl_palette::lut565);"#, 1)]), fails: true },
+    Plant { name: "dotted_hline16", bug: r#"converts through the RGB565 table"#, code: File("engine/pcx.cpp", &[(r#"colors.lut555(c) : 0;"#, r#"colors.lut565(c) : 0;"#, 1)]), fails: true },
     // The engine surface's (the pcx test, with the surface's and the reader's
     // cases).
     Plant { name: "surface_release", bug: r#"leaves the links' names it frees in the surface"#, code: File("engine/surface.cpp", &[(r#"civ3::direct<civ3::crt::free>(c, block);
@@ -475,16 +478,18 @@ CIV3_HAND_WRITTEN(strcmp);
     // below the esp of a call made from the entry esp, whose callee here pushes nowhere near
     // it, reads the guard's fill; a local whose address is taken before such a call and that
     // is written only after it does not.
-    Plant { name: "window_draw_frame_to_screen", bug: r#"calls origin_to_screen from the entry esp, above the point it fills"#, code: File("engine/window_drawing.cpp", &[(r#"civ3::method_at(c, depth, civ3_window_origin_to_screen, w.addr, {px, py});"#, r#"civ3::call_method(c, civ3_window_origin_to_screen, w.addr, {px, py});"#, 1)]), fails: true },
-    Plant { name: "window_draw_frame_to_screen", bug: r#"takes the point's address before a call from the entry esp, and writes it after"#, code: File("engine/window_drawing.cpp", &[(r#"	if (const uint32_t jgl = rc::rd32(c.mem, civ3::globals::jgl)) civ3::virtual_at(c, depth, jgl, 0x9c, {1, 1, 1});
-	const uint32_t px = c.esp - 0x14, py = c.esp - 0x18;
-"#, r#"	const uint32_t px = c.esp - 0x14, py = c.esp - 0x18;
-	if (const uint32_t jgl = rc::rd32(c.mem, civ3::globals::jgl)) civ3::call_virtual(c, jgl, 0x9c, {1, 1, 1});
+    Plant { name: "window_draw_frame_to_screen", bug: r#"calls origin_to_screen from the entry esp, above the point it fills"#, code: File("engine/window_drawing.cpp", &[(r#"direct_at<window_origin_to_screen>(c, depth, w, px.ptr(), py.ptr());"#, r#"direct<window_origin_to_screen>(c, w, px.ptr(), py.ptr());"#, 1)]), fails: true },
+    Plant { name: "window_draw_frame_to_screen", bug: r#"takes the point's address before a call from the entry esp, and writes it after"#, code: File("engine/window_drawing.cpp", &[(r#"	if (const Ptr<JglObject> jgl = jgl_object_ptr(c)) jgl->set_sprite_scale_at(c, depth, 1, 1, 1);
+	const Frame frame(c);
+	Local<int32_t> px = frame.local<int32_t>(0x14), py = frame.local<int32_t>(0x18);
+"#, r#"	const Frame frame(c);
+	Local<int32_t> px = frame.local<int32_t>(0x14), py = frame.local<int32_t>(0x18);
+	if (const Ptr<JglObject> jgl = jgl_object_ptr(c)) jgl->set_sprite_scale(c, 1, 1, 1);
 "#, 1)]), fails: false },
-    Plant { name: "window_show_tip", bug: r#"keeps as the tip's owner the ecx that tooltip_hide left"#, code: File("engine/window_tooltip.cpp", &[(r#"rc::wr32(c.mem, civ3::globals::tooltip_owner, self);"#, r#"rc::wr32(c.mem, civ3::globals::tooltip_owner, c.ecx);"#, 1)]), fails: true },
+    Plant { name: "window_show_tip", bug: r#"keeps as the tip's owner the ecx that tooltip_hide left"#, code: File("engine/window_tooltip.cpp", &[(r#"tooltip_owner(c) = window;"#, r#"tooltip_owner(c).set(c.ecx);"#, 1)]), fails: true },
     Plant { name: "surface_init", bug: r#"keeps the surface's jgl flags when given others"#, code: File("engine/surface.cpp", &[(r#"if (flags) s.jgl_flags() = flags;
 	else if (!s.jgl_flags())"#, r#"if (!flags && !s.jgl_flags())"#, 1)]), fails: true },
-    Plant { name: "pcx_read", bug: r#"adds the extension to a name with a dot"#, code: File("engine/surface.cpp", &[(r#"if (rd8(c, p) == '.') return true;"#, r#"if (rd8(c, p) == '.') return false;"#, 1)]), fails: true },
+    Plant { name: "pcx_read", bug: r#"adds the extension to a name with a dot"#, code: File("engine/surface.cpp", &[(r#"if (civ3::Bytes(c, p).at<uint8_t>(0).get() == '.') return true;"#, r#"if (civ3::Bytes(c, p).at<uint8_t>(0).get() == '.') return false;"#, 1)]), fails: true },
     Plant { name: "pcx_read", bug: r#"gives the jgl surface the list's palette without a palette mode"#, code: File("engine/surface.cpp", &[(r#"} else if (flags & Surface::from_list) {"#, r#"} else {"#, 1), (r#"!decoded && flags & (Surface::own_palette_mode | Surface::from_list)"#, r#"!decoded"#, 1)]), fails: true },
     Plant { name: "_output", bug: r#"keeps the 0 flag of an integer with a precision"#, code: File("crt/output.cpp", &[(r#"flags &= ~fl_leadzero;"#, r#""#, 1)]), fails: true },
     // Changes that the overrides suite must pass, as they change only what
@@ -513,7 +518,9 @@ CIV3_HAND_WRITTEN(strcmp);
     Plant { name: "main_screen_key_down", bug: r#"takes no key for one with Ctrl"#, code: File("ui/main_screen.cpp", &[(r#"if (key & 0x20000) ctrl = true;"#, r#"if (key & 0x40000) ctrl = true;"#, 1)]), fails: true },
     // A popup's choices given another member than its list (the spy
     // missions' once were, 8 bytes past it), which the popup does not show.
-    Plant { name: "espionage_start_embassy", bug: r#"adds its choices 8 bytes past the popup's list"#, code: File("game/espionage_missions.cpp", &[(r#"Popup(c, popup).choices().addr, {globals::temp_str, u32(j)})"#, r#"Popup(c, popup).choices().addr + 8, {globals::temp_str, u32(j)})"#, 1)]), fails: true },
+    Plant { name: "espionage_start_embassy", bug: r#"adds its choices 8 bytes past the popup's list"#, code: File("game/espionage_missions.cpp", &[(r#"popup.choices().addr,
+				civ3::temp_str(c).addr, j)"#, r#"popup.choices().addr + 8,
+				civ3::temp_str(c).addr, j)"#, 1)]), fails: true },
     // Just below the locals that neighbor_offset writes, where the original
     // calls it 0x18 bytes lower.
     Plant { name: "player_find_enemy_near", bug: r#"calls city_owner_at higher, with another ebp"#, code: File("game/enemy_scan.cpp", &[(r#"civ3::direct<civ3::map::city_owner_at>(c, x_at, y_at)"#, r#"[&] { const uint32_t own = c.ebp; c.ebp = 0x5a5a5a5a; const int32_t r = civ3::direct_at<civ3::map::city_owner_at>(c, depth, x_at, y_at); c.ebp = own; return r; }()"#, 1)]), fails: false },
@@ -598,23 +605,23 @@ CIV3_ADAPTER(tile_at, planted_tile_at::tile_at);"#), fails: false },
     // ranking's phase ends fails at the round that comes back to the cycle (platform/rounds.h, dropped).
     Plant { name: "victory_screen_show", bug: r#"waits a millisecond past the next remark's time"#, code: File("ui/victory_screen.cpp", &[(r#"end = next;                        // gone until the next"#, r#"end = next + 1;                    // gone until the next"#, 1)]), fails: true },
     Plant { name: "victory_screen_show", bug: r#"takes the remark's fade for still"#, code: File("ui/victory_screen.cpp", &[(r#"if (t < gone) return std::nullopt; // its fade"#, r#"if (t < gone) return reading + static_cast<uint32_t>(gone - t); // its fade"#, 1)]), fails: true },
-    Plant { name: "victory_screen_show", bug: r#"waits before the round's pumps"#, code: File("ui/victory_screen.cpp", &[(r#"call_at(c, depth, civ3_pump_mouse);
-		call_at(c, depth, civ3_pump_keyboard);
+    Plant { name: "victory_screen_show", bug: r#"waits before the round's pumps"#, code: File("ui/victory_screen.cpp", &[(r#"direct_at<engine::pump_mouse>(c, depth);
+		direct_at<engine::pump_keyboard>(c, depth);
 		// The only change from the original, which goes round again at once
 		// here (0x005ce8a9): the round waited out where it repeats.
 		platform_at<platform::window::frame_wait>(c, depth, rounds::Proven::victory_screen_show_round, [self](uint32_t t) { return remark_still(self, t); });"#, r#"platform_at<platform::window::frame_wait>(c, depth, rounds::Proven::victory_screen_show_round, [self](uint32_t t) { return remark_still(self, t); });
-		call_at(c, depth, civ3_pump_mouse);
-		call_at(c, depth, civ3_pump_keyboard);"#, 1)]), fails: true },
+		direct_at<engine::pump_mouse>(c, depth);
+		direct_at<engine::pump_keyboard>(c, depth);"#, 1)]), fails: true },
     Plant { name: "victory_screen_show", bug: r#"goes round as the original does, without the wait"#, code: File("ui/victory_screen.cpp", &[(r#"platform_at<platform::window::frame_wait>(c, depth, rounds::Proven::victory_screen_show_round, [self](uint32_t t) { return remark_still(self, t); });"#, r#""#, 1)]), fails: false },
     Plant { name: "rank_view_show", bug: r#"takes the blink's fade for still"#, code: File("ui/rank_view.cpp", &[(r#"if (blink < blink_fade) return std::nullopt;"#, r#"if (blink < blink_fade) return reading + u32(blink_fade - blink);"#, 1)]), fails: true },
     Plant { name: "rank_view_show", bug: r#"waits a millisecond past the blink's cycle"#, code: File("ui/rank_view.cpp", &[(r#"blink_on + 1 : blink_cycle) - blink);"#, r#"blink_on + 1 : blink_cycle + 1) - blink);"#, 1)]), fails: true },
     Plant { name: "rank_view_show", bug: r#"claims the blink's stills in every phase, so a still where the strike's draw ends its phase"#, code: File("ui/rank_view.cpp", &[(r#"if (self.phase() != 2) return std::nullopt;"#, r#""#, 1)]), fails: true },
-    Plant { name: "rank_view_show", bug: r#"waits before the round's pumps"#, code: File("ui/rank_view.cpp", &[(r#"call(c, civ3_pump_mouse);
-				call(c, civ3_pump_keyboard);
+    Plant { name: "rank_view_show", bug: r#"waits before the round's pumps"#, code: File("ui/rank_view.cpp", &[(r#"direct<engine::pump_mouse>(c);
+				direct<engine::pump_keyboard>(c);
 				// The only change from the original, which goes round again at
 				// once here (0x005896b1): the round waited out where it repeats.
 				platform_at<platform::window::frame_wait>(c, 0, rounds::Proven::rank_view_show_round, [self](uint32_t t) { return blink_still(self, t); });"#, r#"platform_at<platform::window::frame_wait>(c, 0, rounds::Proven::rank_view_show_round, [self](uint32_t t) { return blink_still(self, t); });
-				call(c, civ3_pump_mouse);
-				call(c, civ3_pump_keyboard);"#, 1)]), fails: true },
+				direct<engine::pump_mouse>(c);
+				direct<engine::pump_keyboard>(c);"#, 1)]), fails: true },
     Plant { name: "rank_view_show", bug: r#"goes round as the original does, without the wait"#, code: File("ui/rank_view.cpp", &[(r#"platform_at<platform::window::frame_wait>(c, 0, rounds::Proven::rank_view_show_round, [self](uint32_t t) { return blink_still(self, t); });"#, r#""#, 1)]), fails: false },
 ];

@@ -2,32 +2,151 @@
 // lines of their relations or trade between them, and a panel by its tab.
 #pragma once
 
+#include "civ3/engine/dataio.h"
 #include "civ3/guest/native.h"
+#include "civ3/ui/controls.h"
+#include "civ3/ui/advisor_base.h"
+#include "civ3/ui/regions.h"
+#include "civ3/ui/check_box.h"
+#include "civ3/ui/scroll_bar.h"
 #include "civ3/guest/view.h"
+
+namespace civ3 {
+
+// The FAXX record's object at the screen's 0x5b8, which advisors.cpp's
+// set-up of the screen reads by the screen's offsets (in brackets).
+struct ForeignRecordLayout {
+	civ3::embed<civ3::DataIO> io;      // 0x00 [0x5b8], "FAXX"
+	int32_t mode;                      // 0x1c [0x5d4], which group of check boxes shows: 0 or 1; 0 when made
+	int32_t compared[8];               // 0x20 [0x5d8], the players it compares, -1 for none
+	uint8_t compared_flags[8];         // 0x40 [0x5f8], a flag of each (the other is the screen's 0x37f1); the first 1 when made
+	uint8_t mode_0_boxes[6];           // 0x48 [0x600], the first group's check boxes: the first two set when made
+	uint8_t mode_1_boxes[3];           // 0x4e [0x606], the second's
+	uint8_t pad0[0x54 - 0x51];
+	// The screen player, then for each of the players 1 to 7 the last player
+	// from it on who is in the game, played by a person and not the screen
+	// player, as made.
+	int32_t people[8];                 // 0x54 [0x60c]
+};
+static_assert(offsetof(ForeignRecordLayout, mode) == 0x1c);
+static_assert(offsetof(ForeignRecordLayout, compared) == 0x20);
+static_assert(offsetof(ForeignRecordLayout, compared_flags) == 0x40);
+static_assert(offsetof(ForeignRecordLayout, mode_0_boxes) == 0x48);
+static_assert(offsetof(ForeignRecordLayout, mode_1_boxes) == 0x4e);
+static_assert(offsetof(ForeignRecordLayout, people) == 0x54);
+static_assert(sizeof(ForeignRecordLayout) == 0x74);
+
+struct ForeignRecord : civ3::View<ForeignRecord, ForeignRecordLayout> {
+	using View::View;
+	CIV3_FIELDS(io, mode, compared, compared_flags, mode_0_boxes, mode_1_boxes, people)
+};
+
+} // namespace civ3
 
 namespace civ3::ui {
 
-// The screen, by its offsets.
-struct ForeignScreen {
-	static constexpr uint32_t mode = 0x5d4, compared = 0x5d8, flags = 0x5f8,
-	    // Its panels' texts, of 0x104 bytes each.
-	    text_title = 0x1770, text_tab_relations = 0x1464, text_tab_trade = 0x1568, text_tab_deals = 0x166c,
-	    text_trading = 0x1874, text_route = 0x1978, text_embargo = 0x1a7c, text_triangle = 0xe4c, text_triangle_right = 0x1b80,
-	    text_war = 0x1c84, text_peace = 0x1d88, text_pact = 0x1e8c, text_passage = 0x1f90, text_alliance = 0x125c,
-	    text_of = 0x27b0, text_all = 0x28b4, text_none = 0x29b8, text_deals_choose = 0x2fd0, text_deals_none = 0x30d4, text_mpp = 0x31d8,
-	    highlight = 0x35f4, highlight_hover = 0x35f8,
-	    // The leaders' centres, and how many lines lie between each two.
-	    leader_xs = 0x3614, leader_ys = 0x3634, line_counts = 0x3654, said = 0x3754,
-	    hover_leader = 0x37d8, shown_leader = 0x37dc, hover_tab = 0x37e0, shown_tab = 0x37e4, cursor_set = 0x37e8,
-	    deals_scroll = 0x37ec, in_diplomacy = 0x37f0, spoken = 0x37f1, hover_all = 0x37f9, hover_none = 0x37fa,
-	    was_all = 0x37fb, was_none = 0x37fc, sounded = 0x37fd, tab_boxes = 0x3800, leader_boxes = 0x3830,
-	    box_all = 0x38c0, box_none = 0x38d0, more_civs_button = 0x38f0, close_button = 0x3fc4,
-	    // The check boxes (each its legend's): six of relations, three of trade.
-	    box_war = 0x4698, box_peace = 0x4d2c, box_pact = 0x53c0, box_passage = 0x5a54, box_alliance = 0x60e8, box_mpp = 0x677c,
-	    box_trading = 0x6e10, box_route = 0x74a4, box_embargo = 0x7b38, scroll_bar = 0x81cc, deals_of = 0x958c,
-	    // A player's own fields it reads by their place.
-	    player_treaties = 0xf30, player_alliances = 0xfb0, player_embargoes = 0x1030, player_color = 0x10f8, player_deals = 0x1624;
+uint32_t foreign_advisor_delete(rc::Cpu& c, uint32_t self, uint32_t flags);
+uint32_t foreign_advisor_base_delete(rc::Cpu& c, Surface surface, uint32_t flags);
+uint32_t foreign_advisor_dataio_delete(rc::Cpu& c, DataIO record, uint32_t flags);
+uint32_t window_scroll_tracked(rc::Cpu& c, Window self, uint32_t bar, uint32_t position);
+
+// The F4 screen, with its serialized choices and the fields owned by its
+// drawing, input and show paths.
+struct ForeignAdvisorLayout {
+	static constexpr bool partial = true;
+	embed<Form> form;
+	uint8_t before_record[0x44];
+	embed<ForeignRecord> record;
+	char labels[46][0x104];
+	uint8_t first_input;
+	uint8_t before_fonts[0x35e8 - 0x34e5];
+	gaddr<DrawingFont> fonts[3];
+	gaddr<Sprite> highlight;
+	gaddr<Sprite> highlight_hover;
+	uint32_t relation_colors[6];
+	int32_t leader_xs[8];
+	int32_t leader_ys[8];
+	int32_t line_counts[64];
+	int32_t said;
+	int32_t best_unit[32];
+	int32_t hover_leader;
+	int32_t shown_leader;
+	int32_t hover_tab;
+	int32_t shown_tab;
+	uint8_t cursor_set;
+	uint8_t before_deals_scroll[0x3];
+	int32_t deals_scroll;
+	uint8_t in_diplomacy;
+	uint8_t spoken[8];
+	uint8_t hover_all;
+	uint8_t hover_none;
+	uint8_t was_all;
+	uint8_t was_none;
+	uint8_t sounded;
+	uint8_t before_tab_boxes[0x2];
+	embed<UiRect> tab_boxes[3];
+	embed<UiRect> leader_boxes[8];
+	uint8_t before_box_all[0x10];
+	embed<UiRect> box_all;
+	embed<UiRect> box_none;
+	embed<UiRect> more_civs_box;
+	embed<Button> more_civs_button;
+	embed<Button> close_button;
+	embed<CheckBox> check_boxes[9];
+	embed<ScrollBar> deals_bar;
+	int16_t deals_of;
 };
+static_assert(offsetof(ForeignAdvisorLayout, form) == 0x0);
+static_assert(offsetof(ForeignAdvisorLayout, record) == 0x5b8);
+static_assert(offsetof(ForeignAdvisorLayout, labels) == 0x62c);
+static_assert(offsetof(ForeignAdvisorLayout, highlight) == 0x35f4);
+static_assert(offsetof(ForeignAdvisorLayout, highlight_hover) == 0x35f8);
+static_assert(offsetof(ForeignAdvisorLayout, leader_xs) == 0x3614);
+static_assert(offsetof(ForeignAdvisorLayout, leader_ys) == 0x3634);
+static_assert(offsetof(ForeignAdvisorLayout, line_counts) == 0x3654);
+static_assert(offsetof(ForeignAdvisorLayout, said) == 0x3754);
+static_assert(offsetof(ForeignAdvisorLayout, best_unit) == 0x3758);
+static_assert(offsetof(ForeignAdvisorLayout, hover_leader) == 0x37d8);
+static_assert(offsetof(ForeignAdvisorLayout, shown_leader) == 0x37dc);
+static_assert(offsetof(ForeignAdvisorLayout, hover_tab) == 0x37e0);
+static_assert(offsetof(ForeignAdvisorLayout, shown_tab) == 0x37e4);
+static_assert(offsetof(ForeignAdvisorLayout, cursor_set) == 0x37e8);
+static_assert(offsetof(ForeignAdvisorLayout, deals_scroll) == 0x37ec);
+static_assert(offsetof(ForeignAdvisorLayout, in_diplomacy) == 0x37f0);
+static_assert(offsetof(ForeignAdvisorLayout, spoken) == 0x37f1);
+static_assert(offsetof(ForeignAdvisorLayout, hover_all) == 0x37f9);
+static_assert(offsetof(ForeignAdvisorLayout, hover_none) == 0x37fa);
+static_assert(offsetof(ForeignAdvisorLayout, was_all) == 0x37fb);
+static_assert(offsetof(ForeignAdvisorLayout, was_none) == 0x37fc);
+static_assert(offsetof(ForeignAdvisorLayout, sounded) == 0x37fd);
+static_assert(offsetof(ForeignAdvisorLayout, tab_boxes) == 0x3800);
+static_assert(offsetof(ForeignAdvisorLayout, leader_boxes) == 0x3830);
+static_assert(offsetof(ForeignAdvisorLayout, box_all) == 0x38c0);
+static_assert(offsetof(ForeignAdvisorLayout, box_none) == 0x38d0);
+static_assert(offsetof(ForeignAdvisorLayout, more_civs_box) == 0x38e0);
+static_assert(offsetof(ForeignAdvisorLayout, more_civs_button) == 0x38f0);
+static_assert(offsetof(ForeignAdvisorLayout, close_button) == 0x3fc4);
+static_assert(offsetof(ForeignAdvisorLayout, check_boxes) == 0x4698);
+static_assert(offsetof(ForeignAdvisorLayout, first_input) == 0x34e4);
+static_assert(offsetof(ForeignAdvisorLayout, fonts) == 0x35e8);
+static_assert(offsetof(ForeignAdvisorLayout, relation_colors) == 0x35fc);
+static_assert(offsetof(ForeignAdvisorLayout, deals_bar) == 0x81cc);
+static_assert(offsetof(ForeignAdvisorLayout, deals_of) == 0x958c);
+
+struct ForeignAdvisor : View<ForeignAdvisor, ForeignAdvisorLayout> {
+	using View::View;
+	CIV3_FIELDS(form, record, labels, first_input, fonts, highlight, highlight_hover, relation_colors, leader_xs, leader_ys, line_counts, said, best_unit,
+	            hover_leader, shown_leader, hover_tab, shown_tab, cursor_set, deals_scroll, in_diplomacy, spoken,
+	            hover_all, hover_none, was_all, was_none, sounded, tab_boxes, leader_boxes, box_all, box_none,
+	            more_civs_box, more_civs_button, close_button, check_boxes, deals_bar, deals_of)
+	CIV3_VIRTUAL(kind, Advisor::kind_slot, int32_t())
+
+	static ForeignAdvisor from_record_io(DataIO io) {
+		return {io.mem, io.addr - uint32_t{offsetof(ForeignAdvisorLayout, record) + offsetof(ForeignRecordLayout, io)}};
+	}
+};
+
+CIV3_GLOBAL(the_foreign_advisor, foreign_advisor, ForeignAdvisor);
 
 // Whether the screen may tell of the two: the debug bits' 4 outside a network
 // game, one of them the player, or both met with an embassy or spy with one.
@@ -140,3 +259,8 @@ CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_on_right, foreign_advisor_on_rig
 CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_next_word_kind, foreign_advisor_next_word_kind);
 CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_first_spoken, foreign_advisor_first_spoken);
 CIV3_NATIVE(thiscall, civ3::ui::foreign_advice_text, foreign_advice_text);
+
+CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_delete, foreign_advisor_delete);
+CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_base_delete, foreign_advisor_base_delete);
+CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_dataio_delete, foreign_advisor_dataio_delete);
+CIV3_NATIVE(thiscall, civ3::ui::window_scroll_tracked, window_scroll_tracked);

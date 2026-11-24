@@ -43,6 +43,7 @@ static_assert(sizeof(HistoryTurnLayout) == 0x28);
 struct HistoryTurn : View<HistoryTurn, HistoryTurnLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, next, turn, year, count, players, power, scores, cultures, victory_points)
+	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
 };
 
 // The history (0x00b38c60), the saved game's HIST
@@ -70,6 +71,8 @@ struct History : View<History, HistoryLayout> {
 	using View::View;
 	CIV3_FIELDS(io, turn_count, players, first, last, top_cities)
 };
+
+CIV3_GLOBAL(the_history, history, History);
 
 namespace score {
 

@@ -1,15 +1,13 @@
-#include "civ3/ui/controls.h"
+#include "civ3/engine/native/window_capture.h"
+#include "civ3/engine/window_graphics.h"
 #include "platform/input.h"
 
-CIV3_HAND_WRITTEN(window_shown);
-CIV3_HAND_WRITTEN(window_invalidate);
+namespace civ3::engine {
 
-CIV3_THISCALL(window_capture, 1) {
-	const civ3::Window window(c, c.ecx);
-	const uint32_t rectangle = A(0);
-	const civ3::UiRect bounds(c, civ3::globals::window_capture_state);
-	if (rectangle) {
-		const civ3::UiRect requested(c, rectangle);
+// 0x006033e0 confines the pointer only while the captured window's host has focus.
+uint32_t window_capture(rc::Cpu& c, Window window, UiRect requested) {
+	const UiRect bounds = capture_bounds(c);
+	if (requested) {
 		bounds.left() = requested.left();
 		bounds.top() = requested.top();
 		bounds.right() = requested.right();
@@ -19,25 +17,29 @@ CIV3_THISCALL(window_capture, 1) {
 		bounds.top() = window.area_top();
 		bounds.right() = window.area_right();
 		bounds.bottom() = window.area_bottom();
-		civ3::call_method(c, civ3_window_invalidate, window.addr, {bounds.addr});
+		direct<window_invalidate>(c, window, bounds);
 	}
-	rc::wr32(c.mem, civ3::globals::window_captured, window.addr);
-	if (civ3::call_method(c, civ3_window_shown, window.addr)) {
-		const uint32_t handle = civ3::call_virtual(c, rc::rd32(c.mem, civ3::globals::jgl), 0x20);
-		if (platform::input::foreground_window(c) == handle) platform::input::confine_cursor(c, bounds.addr);
-	}
-	return 0;
+	captured_window(c) = window;
+	if (!direct<window_shown>(c, window)) return 0;
+	const uint32_t handle = window_graphics(c)->window_handle(c);
+	const uint32_t foreground = platform::input::foreground_window(c);
+	return foreground == handle ? platform::input::confine_cursor(c, bounds.addr) : foreground;
 }
 
-CIV3_THISCALL(window_release_capture, 0) {
-	if (rc::rd32(c.mem, civ3::globals::window_captured) == c.ecx) {
+void window_release_capture(rc::Cpu& c, Window window) {
+	if (*captured_window(c) == window) {
 		platform::input::confine_cursor(c, 0);
-		rc::wr32(c.mem, civ3::globals::window_captured, 0);
+		captured_window(c) = nullptr;
 	}
-	return 0;
 }
 
-CIV3_CDECL(engine_primary_mouse_down) {
+uint32_t engine_primary_mouse_down(rc::Cpu& c) {
 	const int16_t state = static_cast<int16_t>(platform::input::asynchronous_key_state(c, 1));
 	return platform::input::metric(c, 23) ^ static_cast<uint32_t>(static_cast<int32_t>(state) >> 15);
 }
+
+} // namespace civ3::engine
+
+CIV3_ADAPTER(window_capture, civ3::engine::window_capture);
+CIV3_ADAPTER(window_release_capture, civ3::engine::window_release_capture);
+CIV3_ADAPTER(engine_primary_mouse_down, civ3::engine::engine_primary_mouse_down);

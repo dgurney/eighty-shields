@@ -1,6 +1,8 @@
 // The players' scan for an enemy near a tile, which the path search's
 // movement cost calls for every tile it explores (#63).
 
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
@@ -24,10 +26,10 @@ Tile tile(Cpu& c, const civ3::Map& map, uint32_t x, uint32_t y) {
 	return civ3::direct<civ3::map::tile>(c, map, static_cast<int32_t>(index));
 }
 
-int16_t landmass(Cpu& c, const Tile& t) { return static_cast<int16_t>(civ3::call_virtual(c, t.addr, Tile::get_landmass_slot)); }
+int16_t landmass(Cpu& c, const Tile& t) { return static_cast<int16_t>(t.get_landmass(c)); }
 
 bool has_camp(Cpu& c, const Tile& t, uint32_t player) {
-	return static_cast<uint8_t>(civ3::call_virtual(c, t.addr, Tile::has_camp_slot, {player})) != 0;
+	return static_cast<uint8_t>(t.has_camp(c, player)) != 0;
 }
 
 } // namespace
@@ -42,26 +44,22 @@ bool has_camp(Cpu& c, const Tile& t, uint32_t player) {
 // `by_sight` as their combat would. A camp counts with `camps_need_units`
 // only where more than one unit holds it. The result is in al; the rest of
 // eax is what the original leaves there.
-CIV3_THISCALL(player_find_enemy_near, 9) {
-	const civ3::Player p(c, c.ecx);
-	const uint32_t x = A(0), y = A(1);
-	const bool by_sight = static_cast<uint8_t>(A(2)), at_war_only = static_cast<uint8_t>(A(3)),
-	           at_peace_only = static_cast<uint8_t>(A(4)), with_barbarians = static_cast<uint8_t>(A(5)),
-	           camps_need_units = static_cast<uint8_t>(A(6));
-	const auto neighbours = static_cast<int32_t>(A(7));
-	const uint32_t found = A(8);
-	const uint32_t dx = c.esp - dx_at, dy = c.esp - dy_at;
+uint32_t civ3::players::find_enemy_near(rc::Cpu& c, Player p, uint32_t x, uint32_t y, bool by_sight,
+                                        bool at_war_only, bool at_peace_only, bool with_barbarians,
+                                        bool camps_need_units, int32_t neighbours, gaddr<int32_t> found) {
+	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(dx_at);
+	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(dy_at);
 	const civ3::Map map = civ3::the_map(c);
 	const civ3::Game game = civ3::the_game(c);
-	if (found) rc::wr32(c.mem, found, 0);
+	if (found.addr) deref(c, found) = 0;
 	const int16_t home = landmass(c, tile(c, map, x, y));
 	int32_t i = 1;
 	for (; i < neighbours; ++i) {
-		civ3::direct_at<civ3::map::neighbor_offset>(c, depth, i, civ3::gaddr<int32_t>(dx), civ3::gaddr<int32_t>(dy));
+		civ3::direct_at<civ3::map::neighbor_offset>(c, depth, i, dx.ptr(), dy.ptr());
 		const auto nx = static_cast<uint32_t>(
-			civ3::direct_at<civ3::map::wrap_x>(c, depth, map, static_cast<int32_t>(x + rc::rd32(c.mem, dx))));
+			civ3::direct_at<civ3::map::wrap_x>(c, depth, map, static_cast<int32_t>(x + static_cast<uint32_t>(dx.get()))));
 		const auto ny = static_cast<uint32_t>(
-			civ3::direct_at<civ3::map::wrap_y>(c, depth, map, static_cast<int32_t>(y + rc::rd32(c.mem, dy))));
+			civ3::direct_at<civ3::map::wrap_y>(c, depth, map, static_cast<int32_t>(y + static_cast<uint32_t>(dy.get()))));
 		if (static_cast<int32_t>(nx) < 0 || static_cast<int32_t>(nx) >= map.width() || static_cast<int32_t>(ny) < 0 ||
 		    static_cast<int32_t>(ny) >= map.height())
 			continue;
@@ -101,9 +99,11 @@ CIV3_THISCALL(player_find_enemy_near, 9) {
 		if (camps_need_units && owner == barbarians && has_camp(c, tile(c, map, nx, ny), barbarians) &&
 		    civ3::direct_at<civ3::map::count_units_at>(c, depth, x_at, y_at, barbarians, any, any, any) <= 1)
 			continue;
-		if (found) rc::wr32(c.mem, found, static_cast<uint32_t>(i));
-		return (found & 0xFFFFFF00u) | 1;
+		if (found.addr) deref(c, found) = i;
+		return (found.addr & 0xFFFFFF00u) | 1;
 	}
 	// i, at the loop's end, or 1 if it never ran.
 	return static_cast<uint32_t>(i) & 0xFFFFFF00u;
 }
+
+CIV3_ADAPTER(player_find_enemy_near, civ3::players::find_enemy_near);

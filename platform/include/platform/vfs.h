@@ -34,6 +34,9 @@ std::string absolute(std::string_view guest);
 // or C: outside the install, but on Windows).
 std::optional<fs::path> to_host(std::string_view guest);
 
+// Host path in the base installation, independent of the overlay.
+std::optional<fs::path> to_install(std::string_view guest);
+
 // Host path to write a guest path to. Normally the same as to_host; with an
 // overlay, writes go to the overlay (copy-on-write when `preserve` is set, so
 // opening an existing file for update keeps its data). Call written() once

@@ -7,6 +7,8 @@
 #include "civ3/guest/native.h"
 #include "civ3/ui/advisors.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/scroll_bar.h"
+#include "civ3/ui/map_view.h"
 #include "civ3/guest/view.h"
 
 namespace civ3::ui {
@@ -44,9 +46,9 @@ struct UnitRow : View<UnitRow, UnitRowLayout> {
 struct UnitRowsLayout {
 	uint8_t allocator;                 // 0x00
 	uint8_t pad1[3];
-	gaddr<UnitRowLayout> first;        // 0x04
-	gaddr<UnitRowLayout> last;         // 0x08
-	gaddr<UnitRowLayout> end;          // 0x0c
+	gaddr<UnitRow> first;        // 0x04
+	gaddr<UnitRow> last;         // 0x08
+	gaddr<UnitRow> end;          // 0x0c
 	uint8_t listed;                    // 0x10
 	uint8_t pad11[3];
 	int32_t row_count;                 // 0x14
@@ -61,6 +63,156 @@ struct UnitRows : View<UnitRows, UnitRowsLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, first, last, end, listed, row_count, player)
 };
+
+// The screen's two type lists and the state shared by input and drawing.
+struct MilitaryAdvisorLayout {
+	static constexpr bool partial = true;
+
+	embed<Form> form;
+	uint8_t advisor[0x5b8 - sizeof(FormLayout)];
+	embed<UnitRows> our_rows;          // 0x05b8
+	embed<UnitRows> shown_rows;        // 0x05d4
+	uint32_t first_leader;             // 0x05f0
+	int32_t leader_count;              // 0x05f4
+	char section_labels[38][0x104];    // 0x05f8, MILITARY_ADVISOR
+	char button_text[8][0x104];        // 0x2c90, MILITARY_ADVISOR_BUTTONS
+	uint8_t unknown_34b0;
+	uint8_t before_hovered_unit[0x35b4 - 0x34b1];
+	uint32_t hovered_unit;            // 0x35b4
+	uint32_t sounded_unit;
+	uint32_t hovered_city;            // 0x35bc
+	uint32_t sounded_city;
+	int32_t shown_player;              // 0x35c4, -1 before choosing another
+	int32_t first_type_row[2];         // 0x35c8
+	int32_t type_row_count[2];         // 0x35d0
+	int32_t first_city_row[2];         // 0x35d8
+	int32_t city_row_count[2];         // 0x35e0
+	int32_t screen_left;               // 0x35e8
+	int32_t screen_top;                // 0x35ec
+	uint8_t chooser_pointed_at;        // 0x35f0
+	uint8_t chooser_highlighted;       // 0x35f1
+	uint8_t our_cities;                // 0x35f2, list by city
+	uint8_t shown_cities;              // 0x35f3
+	int32_t pointed_tab;               // 0x35f4
+	int32_t highlighted_tab;           // 0x35f8
+	gaddr<DrawingFont> caption_font; // 0x35fc
+	gaddr<MapView> map_view;          // 0x3600
+	embed<Button> close_button;        // 0x3604
+	int32_t row_columns[4][6];        // 0x3cd8, scroll position for each of the four six-row lists
+	int32_t panel_columns[4];         // 0x3d38, ours taken/lost, then shown taken/lost
+	embed<Button> our_city_buttons[6];
+	int32_t our_city_scrolls[6][2];   // 0x6640, each row's x and y
+	embed<Button> shown_city_buttons[6];
+	int32_t shown_city_scrolls[6][2]; // 0x8f68
+	embed<Button> our_type_buttons[6];
+	int32_t our_type_scrolls[6][2];   // 0xb890
+	embed<Button> shown_type_buttons[6];
+	int32_t shown_type_scrolls[6][2]; // 0xe1b8
+	embed<Button> our_list_buttons[2];
+	embed<UiRect> left_list_edge;     // 0xef90
+	embed<Button> shown_list_buttons[2];
+	embed<UiRect> right_list_edge;    // 0xfd48
+	embed<UiRect> our_hit_rows[6];  // 0xfd58
+	embed<UiRect> our_city_names[6];   // 0xfdb8
+	embed<UiRect> our_unit_rows[6];    // 0xfe18
+	embed<UiRect> shown_hit_rows[6]; // 0xfe78
+	embed<UiRect> shown_city_names[6]; // 0xfed8
+	embed<UiRect> shown_unit_rows[6];  // 0xff38
+	embed<UiRect> tabs[4];           // 0xff98, each side's two list tabs
+	embed<UiRect> our_heading;         // 0xffd8
+	embed<UiRect> shown_heading;       // 0xffe8
+	embed<UiRect> chooser_box;      // 0xfff8
+	embed<UiRect> unknown_10008;
+	embed<UiRect> leaders_panel;       // 0x10018
+	embed<UiRect> capture_panels[4];   // 0x10028, in panel_columns order
+	embed<UiRect> leader_controls[4]; // 0x10068
+	embed<RegionMap> hit_regions;   // 0x100a8
+	embed<Sprite> sprites_before_navigation[2]; // 0x10108, constructed with navigation
+	embed<Sprite> navigation[3];        // 0x10160, arrows cut from militaryNAV.pcx
+	embed<ScrollBar> page_bars[4];   // 0x101e4, the vertical page controls
+	embed<ScrollBar> row_bars[2][6]; // 0x150e4
+	embed<ScrollBar> capture_bars[4];  // 0x23de4, in panel_columns order
+	int32_t panel_row_limits[4];          // 0x28ce4, corresponding to page_bars
+	int32_t row_ranges[2][6];        // 0x28cf4
+	int32_t capture_ranges[4];        // 0x28d24
+	uint8_t map_cursor;                // 0x28d34
+	uint8_t closing;                   // 0x28d35, returned by military_advisor_closing
+	uint8_t pad4[2];
+	int32_t unknown_28d38;             // 0x28d38, set to 4 while the player menu is open
+};
+static_assert(offsetof(MilitaryAdvisorLayout, our_rows) == 0x5b8);
+static_assert(offsetof(MilitaryAdvisorLayout, shown_rows) == 0x5d4);
+static_assert(offsetof(MilitaryAdvisorLayout, first_leader) == 0x5f0);
+static_assert(offsetof(MilitaryAdvisorLayout, hovered_unit) == 0x35b4);
+static_assert(offsetof(MilitaryAdvisorLayout, hovered_city) == 0x35bc);
+static_assert(offsetof(MilitaryAdvisorLayout, shown_player) == 0x35c4);
+static_assert(offsetof(MilitaryAdvisorLayout, first_city_row) == 0x35d8);
+static_assert(offsetof(MilitaryAdvisorLayout, our_cities) == 0x35f2);
+static_assert(offsetof(MilitaryAdvisorLayout, pointed_tab) == 0x35f4);
+static_assert(offsetof(MilitaryAdvisorLayout, row_columns) == 0x3cd8);
+static_assert(offsetof(MilitaryAdvisorLayout, panel_columns) == 0x3d38);
+static_assert(offsetof(MilitaryAdvisorLayout, our_city_buttons) == 0x3d48);
+static_assert(offsetof(MilitaryAdvisorLayout, our_city_scrolls) == 0x6640);
+static_assert(offsetof(MilitaryAdvisorLayout, shown_city_buttons) == 0x6670);
+static_assert(offsetof(MilitaryAdvisorLayout, shown_city_scrolls) == 0x8f68);
+static_assert(offsetof(MilitaryAdvisorLayout, our_type_buttons) == 0x8f98);
+static_assert(offsetof(MilitaryAdvisorLayout, our_type_scrolls) == 0xb890);
+static_assert(offsetof(MilitaryAdvisorLayout, shown_type_buttons) == 0xb8c0);
+static_assert(offsetof(MilitaryAdvisorLayout, shown_type_scrolls) == 0xe1b8);
+static_assert(offsetof(MilitaryAdvisorLayout, our_list_buttons) == 0xe1e8);
+static_assert(offsetof(MilitaryAdvisorLayout, left_list_edge) == 0xef90);
+static_assert(offsetof(MilitaryAdvisorLayout, shown_list_buttons) == 0xefa0);
+static_assert(offsetof(MilitaryAdvisorLayout, right_list_edge) == 0xfd48);
+static_assert(offsetof(MilitaryAdvisorLayout, our_city_names) == 0xfdb8);
+static_assert(offsetof(MilitaryAdvisorLayout, our_unit_rows) == 0xfe18);
+static_assert(offsetof(MilitaryAdvisorLayout, shown_city_names) == 0xfed8);
+static_assert(offsetof(MilitaryAdvisorLayout, shown_unit_rows) == 0xff38);
+static_assert(offsetof(MilitaryAdvisorLayout, our_heading) == 0xffd8);
+static_assert(offsetof(MilitaryAdvisorLayout, leaders_panel) == 0x10018);
+static_assert(offsetof(MilitaryAdvisorLayout, capture_panels) == 0x10028);
+static_assert(offsetof(MilitaryAdvisorLayout, capture_bars) == 0x23de4);
+static_assert(offsetof(MilitaryAdvisorLayout, capture_ranges) == 0x28d24);
+static_assert(offsetof(MilitaryAdvisorLayout, map_view) == 0x3600);
+static_assert(offsetof(MilitaryAdvisorLayout, section_labels) == 0x5f8);
+static_assert(offsetof(MilitaryAdvisorLayout, button_text) == 0x2c90);
+static_assert(offsetof(MilitaryAdvisorLayout, close_button) == 0x3604);
+static_assert(offsetof(MilitaryAdvisorLayout, navigation) == 0x10160);
+static_assert(offsetof(MilitaryAdvisorLayout, tabs) == 0xff98);
+static_assert(offsetof(MilitaryAdvisorLayout, page_bars) == 0x101e4);
+static_assert(offsetof(MilitaryAdvisorLayout, panel_row_limits) == 0x28ce4);
+static_assert(offsetof(MilitaryAdvisorLayout, sounded_unit) == 0x35b8);
+static_assert(offsetof(MilitaryAdvisorLayout, sounded_city) == 0x35c0);
+static_assert(offsetof(MilitaryAdvisorLayout, row_bars) == 0x150e4);
+static_assert(offsetof(MilitaryAdvisorLayout, panel_row_limits) == 0x28ce4);
+static_assert(offsetof(MilitaryAdvisorLayout, row_ranges) == 0x28cf4);
+static_assert(offsetof(MilitaryAdvisorLayout, sprites_before_navigation) == 0x10108);
+static_assert(offsetof(MilitaryAdvisorLayout, navigation) == 0x10160);
+static_assert(offsetof(MilitaryAdvisorLayout, hit_regions) == 0x100a8);
+static_assert(offsetof(MilitaryAdvisorLayout, leader_controls) == 0x10068);
+static_assert(offsetof(MilitaryAdvisorLayout, unknown_10008) == 0x10008);
+static_assert(offsetof(MilitaryAdvisorLayout, chooser_box) == 0xfff8);
+static_assert(offsetof(MilitaryAdvisorLayout, shown_hit_rows) == 0xfe78);
+static_assert(offsetof(MilitaryAdvisorLayout, our_hit_rows) == 0xfd58);
+static_assert(offsetof(MilitaryAdvisorLayout, close_button) == 0x3604);
+static_assert(offsetof(MilitaryAdvisorLayout, caption_font) == 0x35fc);
+static_assert(offsetof(MilitaryAdvisorLayout, unknown_34b0) == 0x34b0);
+static_assert(offsetof(MilitaryAdvisorLayout, map_cursor) == 0x28d34);
+static_assert(offsetof(MilitaryAdvisorLayout, unknown_28d38) == 0x28d38);
+
+struct MilitaryAdvisor : View<MilitaryAdvisor, MilitaryAdvisorLayout> {
+	using View::View;
+	CIV3_FIELDS(form, our_rows, shown_rows, first_leader, leader_count, section_labels, button_text, unknown_34b0, hovered_unit, sounded_unit, hovered_city, sounded_city, shown_player,
+	            first_type_row, type_row_count, first_city_row, city_row_count, screen_left, screen_top,
+	            chooser_pointed_at, chooser_highlighted, our_cities, shown_cities, pointed_tab, highlighted_tab,
+	            caption_font, map_view, close_button, row_columns, panel_columns, our_city_buttons, our_city_scrolls, shown_city_buttons, shown_city_scrolls, our_type_buttons, our_type_scrolls, shown_type_buttons, shown_type_scrolls,
+	            our_list_buttons, left_list_edge, shown_list_buttons, right_list_edge, our_hit_rows, shown_hit_rows, our_city_names, our_unit_rows, shown_city_names, shown_unit_rows,
+	            tabs, our_heading, shown_heading, chooser_box, unknown_10008, leaders_panel, capture_panels, leader_controls, hit_regions, sprites_before_navigation, navigation, page_bars, row_bars, capture_bars, panel_row_limits, row_ranges, capture_ranges, map_cursor, closing, unknown_28d38)
+
+	Array<Text<0x104>, 37> labels() const { return {mem, section_labels()[1].addr}; }
+	Array<Text<0x104>, 5> capture_text() const { return {mem, section_labels()[33].addr}; }
+};
+
+CIV3_GLOBAL(the_military_advisor, military_advisor, MilitaryAdvisor);
 
 // The rows' operations, MSVC 6's vector<UnitRow>'s (0x00576db0 to
 // 0x005778e0): a row made and emptied; a row copied into new memory (none

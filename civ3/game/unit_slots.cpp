@@ -8,6 +8,10 @@
 // neighbor_offset's offsets), it stays where the original has it, and the
 // calls are below it.
 
+#include "civ3/guest/frame.h"
+#include "civ3/game/scenario.h"
+#include "civ3/game/city.h"
+#include "civ3/guest/override.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/ai.h"
 #include "civ3/game/attitude.h"
@@ -16,11 +20,18 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(city_largest_adjacent_sea);
-CIV3_HAND_WRITTEN(unit_next_escorter);
-CIV3_HAND_WRITTEN(unit_ai_can_drop_at);
+namespace {
+namespace source_literals {
+
+CIV3_LITERAL(double_1_1, double, 0x1.199999999999ap+0);
+CIV3_LITERAL(double_1_2, double, 0x1.3333333333333p+0);
+CIV3_LITERAL(double_1_25, double, 0x1.4000000000000p+0);
+CIV3_LITERAL(double_1_5, double, 0x1.8000000000000p+0);
+
+} // namespace source_literals
+} // namespace
+
 
 namespace {
 
@@ -33,7 +44,7 @@ using rc::Cpu;
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
 
-UnitType type_of(const Cpu& c, int32_t t) { return civ3::Ptr<UnitType>(c.mem, civ3::globals::scenario_unit_types)[u32(t)]; }
+UnitType type_of(const Cpu& c, int32_t t) { return civ3::the_scenario(c).unit_types()[u32(t)]; }
 Unit unit(const Cpu& c, int32_t id) { return civ3::find_unit(civ3::the_unit_list(c), id); }
 
 // The tile's index, as the original inlines tile_at's: unchecked.
@@ -45,12 +56,12 @@ Tile tile_there(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
 	return civ3::direct_at<civ3::map::tile>(c, depth, map, tile_index(map, x, y));
 }
 int32_t territory(Cpu& c, uint32_t depth, const Tile& t) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_territory_slot));
+	return static_cast<uint8_t>(::civ3::Tile(c, t.addr).get_territory_at(c, depth));
 }
 // The owner's war with another, as the original indexes it from the first
 // player's.
 bool at_war(const Cpu& c, int32_t player, int32_t other) {
-	return rc::rd8(c.mem, civ3::globals::players_at_war + u32(player) * sizeof(civ3::Player::Layout) + u32(other)) != 0;
+	return civ3::player(c, u32(player)).at_war()[u32(other)] != 0;
 }
 // A coordinate plus an offset, wrapped once where the map wraps that way, as
 // the original inlines map_wrap_x and map_wrap_y.
@@ -74,10 +85,10 @@ namespace civ3::units {
 
 int32_t adjacent_sea(rc::Cpu& c, Unit u) {
 	if (const City city = direct<map::city_at>(c, u.x(), u.y()))
-		return static_cast<int32_t>(call_method(c, civ3_city_largest_adjacent_sea, city.addr));
+		return civ3::direct<civ3::cities::largest_adjacent_sea>(c, civ3::City(c, city.addr));
 	const Tile t = tile_there(c, 0, u.x(), u.y());
-	if (!static_cast<uint8_t>(t.call_virtual(c, Tile::is_water_slot))) return -1;
-	return static_cast<int16_t>(tile_there(c, 0, u.x(), u.y()).call_virtual(c, Tile::get_landmass_slot));
+	if (!static_cast<uint8_t>(::civ3::Tile(c, t.addr).is_water(c))) return -1;
+	return static_cast<int16_t>(::civ3::Tile(c, tile_there(c, 0, u.x(), u.y()).addr).get_landmass(c));
 }
 
 // With `by_contact`, the owner's war or its contact's bit 5 with the player;
@@ -100,7 +111,7 @@ bool is_enemy_of_unit(rc::Cpu& c, Unit u, Unit other, bool by_contact) {
 	const int32_t owner = u.owner();
 	const bool hidden = direct<has_ability>(c, other, UnitType::hidden_nationality);
 	const int32_t player = hidden && owner != -1 && owner != 0 && owner != other.owner() ? 0 : other.owner().get();
-	return static_cast<uint8_t>(u.call_virtual(c, Unit::is_enemy_of_player_slot, {u32(player), by_contact ? 1u : 0u}));
+	return u.is_enemy_of_player(c, player, by_contact);
 }
 
 // A unit that starts a golden age upgrades only of the strategy that lets
@@ -123,9 +134,11 @@ void set_target(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 // The escorters' cursor is a local 4 below the entry esp.
 bool escorter_here(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 4;
-	const uint32_t cursor = c.esp - depth;
-	for (auto id = static_cast<int32_t>(method_at(c, depth, civ3_unit_next_escorter, u.addr, {cursor, 1})); id != -1;
-	     id = static_cast<int32_t>(method_at(c, depth, civ3_unit_next_escorter, u.addr, {cursor, 0}))) {
+	const civ3::Local<int32_t> cursor = civ3::Frame(c).local<int32_t>(depth);
+	for (auto id = civ3::direct_at<civ3::units::next_escorter>(c, depth, u,
+		cursor.addr, true); id != -1;
+	     id = civ3::direct_at<civ3::units::next_escorter>(c, depth, u,
+			cursor.addr, false)) {
 		const Unit v = unit(c, id);
 		if (v && v.x() == u.x() && v.y() == u.y()) return true;
 	}
@@ -155,13 +168,13 @@ int32_t ai_target_value(rc::Cpu& c, Unit u, Unit target) {
 	if (type_of(c, u.type()).attack() < defence) return 1;
 	const uint32_t actions = t.actions()[UnitType::special_actions];
 	int32_t v = value;
-	const auto add = [&](int32_t base, uint32_t factor) {
-		v = civ3::ftol(static_cast<double>(base) * civ3::load<double>(c.mem, factor) + static_cast<double>(v));
+	const auto add = [&](int32_t base, double factor) {
+		v = civ3::ftol(static_cast<double>(base) * factor + static_cast<double>(v));
 	};
-	if (actions & 0x10020000) add(t.attack(), globals::double_1_2);
-	if (actions & 0x10040000) add(t.attack(), globals::double_1_5);
-	if (actions & 0x10010000) add(t.attack(), globals::double_1_25);
-	if (actions & teleports) add(defence, globals::double_1_1);
+	if (actions & 0x10020000) add(t.attack(), ::source_literals::double_1_2.get());
+	if (actions & 0x10040000) add(t.attack(), ::source_literals::double_1_5.get());
+	if (actions & 0x10010000) add(t.attack(), ::source_literals::double_1_25.get());
+	if (actions & teleports) add(defence, ::source_literals::double_1_1.get());
 	if (actions & telepad) v = plus(v, 3);
 	return v;
 }
@@ -176,10 +189,12 @@ int32_t ai_target_value(rc::Cpu& c, Unit u, Unit target) {
 // (find_teleport_target), picks between two copies of the same loop.
 int32_t ai_site_value(rc::Cpu& c, Unit u, int32_t x, int32_t y, uint32_t) {
 	constexpr uint32_t depth = 8;
-	const uint32_t dx = c.esp + 4, dy = c.esp - depth;
-	virtual_at(c, depth, direct_at<map::tile_at>(c, depth, x, y).addr, Tile::get_landmass_slot);
+	const civ3::Local<int32_t> dx = civ3::Frame(c).arg<int32_t>(0);
+	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(depth);
+	::civ3::Tile(c, direct_at<map::tile_at>(c, depth, x, y).addr).get_landmass_at(c, depth);
 	const bool land = type_of(c, u.type()).unit_class() == UnitType::land;
-	if (!static_cast<uint8_t>(method_at(c, depth, civ3_unit_ai_can_drop_at, u.addr, {u32(x), u32(y), land ? 1u : 0u})))
+	if (!civ3::direct_at<civ3::units::ai_can_drop_at>(c, depth, u, x, y,
+		static_cast<bool>(land)))
 		return 0;
 	const int32_t holder = direct_at<map::holder_at>(c, depth, x, y, u.owner(), true);
 	if (holder != -1 && holder != u.owner()) return 0;
@@ -191,10 +206,10 @@ int32_t ai_site_value(rc::Cpu& c, Unit u, int32_t x, int32_t y, uint32_t) {
 	else if (actions & teleports) value = 0;
 	else return 0;
 	for (int32_t k = 1; k < 9; ++k) {
-		direct_at<map::neighbor_offset>(c, depth, k, gaddr<int32_t>(dx), gaddr<int32_t>(dy));
-		const int32_t nx = wrapped(plus(static_cast<int32_t>(rc::rd32(c.mem, dx)), x), map.width(),
+		direct_at<map::neighbor_offset>(c, depth, k, dx.ptr(), dy.ptr());
+		const int32_t nx = wrapped(plus(dx.get(), x), map.width(),
 		                           map.wrap_flags() & Map::wraps_x);
-		const int32_t ny = wrapped(plus(static_cast<int32_t>(rc::rd32(c.mem, dy)), y), map.height(),
+		const int32_t ny = wrapped(plus(dy.get(), y), map.height(),
 		                           map.wrap_flags() & Map::wraps_y);
 		if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
 		if (direct_at<map::combat_occupier_at>(c, depth, nx, ny, u.owner(), true) == -1) value = plus(value, 1);
@@ -209,13 +224,15 @@ int32_t ai_site_value(rc::Cpu& c, Unit u, int32_t x, int32_t y, uint32_t) {
 // 0x10 below the entry esp, dx and dy 8 and 4 below it.
 int32_t ai_tile_value(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0x10;
-	const uint32_t next = c.esp - 0x10, dx = c.esp - 8, dy = c.esp - 4;
-	auto value = static_cast<int32_t>(u.call_virtual(c, Unit::ai_site_value_slot, {u32(x), u32(y), 0}));
+	const civ3::Local<int32_t> next = civ3::Frame(c).local<int32_t>(0x10);
+	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(8);
+	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(4);
+	auto value = static_cast<int32_t>(u.ai_site_value(c, x, y, 0));
 	const Map map = the_map(c);
 	const Tile here = tile_there(c, depth, x, y);
 	if (territory(c, depth, here) != u.owner() && !at_war(c, u.owner(), territory(c, depth, here))) return 0;
 	if (direct_at<map::in_bounds>(c, depth, map, x, y)) {
-		const Stack s{c, next};
+		const Stack s{c, next.ptr()};
 		for (int32_t slot = s.first(tile_there(c, depth, x, y), depth); slot != -1; slot = s.after()) {
 			const Unit v = unit(c, slot);
 			if (!v || v.addr == u.addr) continue;
@@ -224,9 +241,9 @@ int32_t ai_tile_value(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 		}
 	}
 	for (int32_t k = 1; k < 25; ++k) {
-		direct_at<map::neighbor_offset>(c, depth, k, gaddr<int32_t>(dx), gaddr<int32_t>(dy));
-		const int32_t nx = direct_at<map::wrap_x>(c, depth, map, plus(static_cast<int32_t>(rc::rd32(c.mem, dx)), x));
-		const int32_t ny = wrapped(plus(static_cast<int32_t>(rc::rd32(c.mem, dy)), y), map.height(),
+		direct_at<map::neighbor_offset>(c, depth, k, dx.ptr(), dy.ptr());
+		const int32_t nx = direct_at<map::wrap_x>(c, depth, map, plus(dx.get(), x));
+		const int32_t ny = wrapped(plus(dy.get(), y), map.height(),
 		                           map.wrap_flags() & Map::wraps_y);
 		if (nx < 0 || nx >= map.width() || ny < 0 || ny >= map.height()) continue;
 		const Tile t = tile_there(c, depth, nx, ny);

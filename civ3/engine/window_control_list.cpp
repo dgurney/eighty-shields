@@ -24,12 +24,13 @@ void clear_control_list(rc::Cpu& c, ControlList list) {
 
 } // namespace civ3::ui
 
-CIV3_THISCALL(window_unregister_control, 0) {
-	const civ3::Window window(c, c.ecx);
+namespace civ3::engine {
+
+void window_unregister_control(rc::Cpu& c, Window window) {
 	const uint32_t parent = window.parent();
-	if (!parent) return 0;
+	if (!parent) return;
 	const civ3::ControlList controls = civ3::Window(c, parent).controls();
-	if (!controls.first()) return 0;
+	if (!controls.first()) return;
 	for (int32_t i = 0; i < controls.count(); ++i) {
 		const civ3::ControlNode node(c, controls.cursor());
 		if (node.control() == window.addr) {
@@ -49,21 +50,23 @@ CIV3_THISCALL(window_unregister_control, 0) {
 	}
 	if (!controls.count()) controls.first() = 0;
 	controls.index() = controls.count() - 1;
-	return 0;
 }
 
-CIV3_THISCALL(control_list_destruct, 0) {
-	const civ3::ControlList controls(c, c.ecx);
-	controls.vtable() = civ3::globals::control_list_vtable;
-	civ3::ui::clear_control_list(c, controls);
-	return 0;
+void control_list_destruct(rc::Cpu& c, ControlList controls) {
+	controls.vtable() = CIV3_VTABLE(control_list_vtable);
+	ui::clear_control_list(c, controls);
 }
 
-CIV3_THISCALL(control_list_delete, 1) {
-	const uint32_t self = c.ecx, flags = A(0);
-	const civ3::ControlList controls(c, self);
-	controls.vtable() = civ3::globals::control_list_vtable;
-	civ3::ui::clear_control_list(c, controls);
-	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, self);
-	return self;
+ControlList control_list_delete(rc::Cpu& c, ControlList controls, uint32_t flags) {
+	control_list_destruct(c, controls);
+	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(controls.addr));
+	return controls;
 }
+
+} // namespace civ3::engine
+
+CIV3_ADAPTER(window_unregister_control, civ3::engine::window_unregister_control);
+CIV3_NATIVE(thiscall, civ3::engine::control_list_destruct, control_list_destruct);
+CIV3_ADAPTER(control_list_destruct, civ3::engine::control_list_destruct);
+CIV3_NATIVE(thiscall, civ3::engine::control_list_delete, control_list_delete);
+CIV3_ADAPTER(control_list_delete, civ3::engine::control_list_delete);

@@ -6,7 +6,7 @@
 namespace civ3::engine {
 
 civ3::Surface surface_construct(rc::Cpu& c, civ3::Surface s);
-uint32_t surface_destruct(rc::Cpu& c, civ3::Surface s);
+void surface_destruct(rc::Cpu& c, civ3::Surface s);
 uint32_t surface_release(rc::Cpu& c, civ3::Surface s);
 uint32_t surface_width(rc::Cpu& c, civ3::Surface surface);
 

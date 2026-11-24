@@ -91,6 +91,22 @@ private:
 	detail::LiteralRecord record_{};
 };
 
+// Registers the image's initial words while exposing the slots the game loads.
+// For example, 0x0049cb8d loads the labels_file pointer, which the
+// art-labels:advisors tester fixture can populate with a different path.
+template <class T> class ImageStringSlots {
+	static_assert(std::is_same_v<std::remove_extent_t<T>, gaddr<const char>>);
+
+public:
+	ImageStringSlots(const char* name, uint32_t addr, const typename Literal<T>::Value& initial)
+		: initial_(name, addr, initial) {}
+
+	proxy_t<T> operator()(const rc::Cpu& c) const { return {c.mem, initial_.ptr().addr}; }
+
+private:
+	Literal<T> initial_;
+};
+
 // Calls f(name, addr, bytes, size) for each literal of the program: what the
 // check compares with the images.
 template <class F> void for_each_literal(F&& f) {
@@ -103,3 +119,8 @@ template <class F> void for_each_literal(F&& f) {
 // CIV3_LITERAL and jgl_override.h's JGL_LITERAL).
 #define CIV3_LITERAL_IN(ns, name, T, ...) \
 	inline const ::civ3::Literal<T> name { #name, ::ns::globals::name, {__VA_ARGS__} }
+
+// String pointer slots of Civ3Conquests.exe, using the same registry as the
+// target strings. Read each slot from the active image through operator().
+#define CIV3_IMAGE_SLOTS(name, T, ...) \
+	inline const ::civ3::ImageStringSlots<T> name { #name, ::civ3::globals::name, {__VA_ARGS__} }

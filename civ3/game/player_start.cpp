@@ -14,6 +14,7 @@
 // 0x005e4a90), which only read them.
 
 #include "civ3/game/biq/civilization.h"
+#include "civ3/ui/main_screen.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/leader.h"
 #include "civ3/game/biq/tech.h"
@@ -28,22 +29,12 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
+#include "civ3/guest/bytes.h"
 
-CIV3_HAND_WRITTEN(player_free_arrays);
-CIV3_HAND_WRITTEN(player_allocate_arrays);
-CIV3_HAND_WRITTEN(player_clear_arrays);
-CIV3_HAND_WRITTEN(player_free_landmass_arrays);
-CIV3_HAND_WRITTEN(player_allocate_landmass_arrays);
-CIV3_HAND_WRITTEN(player_set_capital);
-CIV3_HAND_WRITTEN(player_can_build_unit);
-CIV3_HAND_WRITTEN(player_spawn_unit);
-CIV3_HAND_WRITTEN(map_add_victory_location);
-CIV3_HAND_WRITTEN(main_screen_center_on);
 
 namespace {
 
 using civ3::City;
-using civ3::Field;
 using civ3::Game;
 using civ3::IdList;
 using civ3::MapBuilding;
@@ -56,7 +47,6 @@ using civ3::biq::Leader;
 using civ3::biq::Tech;
 using civ3::biq::UnitType;
 using rc::Cpu;
-namespace globals = civ3::globals;
 
 constexpr uint32_t none = 0xFFFFFFFFu;
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
@@ -92,29 +82,16 @@ constexpr int32_t deal_header_kind = -1, deal_header_turns = 0;
 // The kept queue's orders, whose types the start clears.
 constexpr uint32_t kept_orders = 9;
 
-// A part of a field that the original writes alone: a byte or a word at
-// `offset` in the player.
-template <class T> Field<T> at(const Player& p, uint32_t offset) { return {p.mem, p.addr + offset}; }
-constexpr uint32_t off_army_count = offsetof(Player::Layout, army_count),
-                   off_unknown_ad = offsetof(Player::Layout, unknown_ad),
-                   off_score = offsetof(Player::Layout, score), off_unknown_50 = offsetof(Player::Layout, unknown_50),
-                   off_password = offsetof(Player::Layout, password),
-                   off_leader_name = offsetof(Player::Layout, custom_leader_name),
-                   off_leader_title = offsetof(Player::Layout, custom_leader_title),
-                   off_formal_name = offsetof(Player::Layout, custom_formal_name),
-                   off_noun = offsetof(Player::Layout, custom_noun),
-                   off_adjective = offsetof(Player::Layout, custom_adjective);
-
 Scenario scenario(const Cpu& c) { return civ3::the_scenario(c); }
 // Whether the scenario has LEAD records that set up the players, as the
 // original tests it before each use of them.
 bool has_leaders(const Cpu& c) { return scenario(c).leader_count() > 0 && scenario(c).first_human_player() > -1; }
 Leader leader(const Cpu& c, int32_t index) { return scenario(c).leaders()[u32(index)]; }
-int32_t tech_count(const Cpu& c) { return Field<int32_t>(c.mem, globals::scenario_tech_count); }
-Tech tech(const Cpu& c, int32_t t) { return Ptr<Tech>(c.mem, globals::scenario_techs)[u32(t)]; }
-UnitType unit_type(const Cpu& c, int32_t t) { return Ptr<UnitType>(c.mem, globals::scenario_unit_types)[u32(t)]; }
+int32_t tech_count(const Cpu& c) { return civ3::the_scenario(c).tech_count(); }
+Tech tech(const Cpu& c, int32_t t) { return civ3::the_scenario(c).techs()[u32(t)]; }
+UnitType unit_type(const Cpu& c, int32_t t) { return civ3::the_scenario(c).unit_types()[u32(t)]; }
 Civilization civ_of(const Cpu& c, int32_t race) {
-	return Ptr<Civilization>(c.mem, globals::scenario_civilizations)[u32(race)];
+	return civ3::the_scenario(c).civilizations()[u32(race)];
 }
 // Whether it knows a tech, by the game's mask of those who know it; the
 // tech count, no tech, it does not, as the original's tests go.
@@ -128,13 +105,16 @@ void give(Cpu& c, Player p, int32_t t) { civ3::direct<civ3::players::unlock_tech
 int32_t best_upgrade(Cpu& c, const Player& p, int32_t type) {
 	int32_t best = type;
 	for (int32_t next = unit_type(c, type).upgrade_to(); next != -1; next = unit_type(c, next).upgrade_to()) {
-		if (static_cast<uint8_t>(civ3::method_at(c, 0, civ3_player_can_build_unit, p.addr, {u32(next), 0, 0})))
+		if (civ3::direct_at<civ3::players::can_build_unit>(c, 0, civ3::Player(c, p.addr), next,
+			0, false))
 			best = next;
 	}
 	return best;
 }
 void spawn(Cpu& c, const Player& p, int32_t type, uint32_t x, uint32_t y) {
-	civ3::method_at(c, 0, civ3_player_spawn_unit, p.addr, {u32(type), x, y, none, none, 0, 0, none});
+	civ3::direct_at<civ3::players::spawn_unit>(c, 0, civ3::Player(c, p.addr), type, static_cast<int32_t>(x),
+		static_cast<int32_t>(y), static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0,
+		static_cast<int32_t>(none));
 }
 void enter_eras(Cpu& c, Player p) {
 	while (civ3::direct<civ3::players::advance_era>(c, p)) civ3::direct<civ3::players::enter_new_era>(c, p, 1u, 1u);
@@ -151,18 +131,18 @@ int32_t default_difficulty(const Cpu& c, const Player& p) {
 void remove_holdings(Cpu& c, Player p) {
 	const IdList units = civ3::the_unit_list(c);
 	for (int32_t i = 0; i <= units.last(); ++i) {
-		const Unit u{c.mem, units.object(i)};
+		const Unit u{c, units.object(i)};
 		if (u && u.owner() == p.id())
 			civ3::direct<civ3::units::despawn>(c, u, 0, false, false, false, false, false, false);
 	}
 	const IdList cities = civ3::the_city_list(c);
 	for (int32_t i = 0; i <= cities.last(); ++i) {
-		const City city{c.mem, cities.object(i)};
+		const City city{c, cities.object(i)};
 		if (city && int32_t{city.owner()} == p.id()) civ3::direct<civ3::cities::raze>(c, city, 0, false);
 	}
-	const IdList colonies(c, globals::colony_list);
+	const IdList colonies = civ3::colonies(c);
 	for (int32_t i = 0; i <= colonies.last(); ++i) {
-		const MapBuilding colony{c.mem, colonies.object(i)};
+		const MapBuilding colony{c, colonies.object(i)};
 		if (colony && int32_t{colony.owner()} == p.id()) civ3::direct<civ3::buildings::remove_colony>(c, colony, true);
 	}
 }
@@ -208,7 +188,7 @@ void reset_relations(Cpu& c, Player p, int32_t k) {
 		// its one item.
 		civ3::direct<civ3::triple_list::append>(c, p.lists()[q], deal_header_kind, 0,
 		                                        static_cast<int32_t>(u32(civ3::the_game(c).turn()) + u32(deal_header_turns)));
-		civ3::TripleNode{c.mem, p.lists()[q].tail().get()}.item()[1] = 1;
+		civ3::TripleNode{c, p.lists()[q].tail().get()}.item()[1] = 1;
 		civ3::direct<civ3::triple_list::append>(c, p.lists()[q], 0, 0, 0);
 	}
 }
@@ -218,9 +198,9 @@ void reset_relations(Cpu& c, Player p, int32_t k) {
 namespace civ3::players {
 
 void start(Cpu& c, Player p, int32_t race) {
-	method_at(c, 0, civ3_player_free_arrays, p.addr);
-	method_at(c, 0, civ3_player_free_landmass_arrays, p.addr);
-	method_at(c, 0, civ3_player_allocate_landmass_arrays, p.addr, {0});
+	civ3::direct_at<civ3::players::free_arrays>(c, 0, civ3::Player(c, p.addr));
+	civ3::direct_at<civ3::players::free_landmass_arrays>(c, 0, civ3::Player(c, p.addr));
+	civ3::direct_at<civ3::players::allocate_landmass_arrays>(c, 0, civ3::Player(c, p.addr), 0);
 	p.race() = race;
 	p.unknown_24() = 0;
 	p.unknown_28() = 0;
@@ -229,8 +209,8 @@ void start(Cpu& c, Player p, int32_t race) {
 	p.capital_loss_turns() = 0;
 	p.capital_taker() = -1;
 	// Only the low word, as the original writes it.
-	at<uint16_t>(p, off_army_count) = 0;
-	method_at(c, 0, civ3_player_set_capital, p.addr, {0});
+	p.army_count() = 0;
+	civ3::direct_at<civ3::players::set_capital>(c, 0, civ3::Player(c, p.addr), civ3::City(c, 0));
 	p.culture().level() = 0;
 	p.culture().total() = 0;
 	p.culture().per_turn() = 0;
@@ -239,10 +219,10 @@ void start(Cpu& c, Player p, int32_t race) {
 	p.espionage()[1].owner() = p.id();
 	p.mobilized() = 0;
 	p.tiles_discovered() = 0;
-	p.unknown_ac() = 0;
-	at<uint8_t>(p, off_unknown_ad) = 0;
-	at<uint8_t>(p, off_unknown_ad + 0x20) = 0;
-	p.unknown_f0() = -1;
+	p.tech_acquired_pending() = 0;
+	p.tech_acquired_first_source().bytes()[0] = 0;
+	p.tech_acquired_second_source().bytes()[0] = 0;
+	p.acquired_tech() = -1;
 	p.research_goals().start() = 0;
 	p.research_goals().count() = 0;
 	p.research_goals().changed() = 1;
@@ -258,7 +238,7 @@ void start(Cpu& c, Player p, int32_t race) {
 		const int32_t difficulty = leader(c, lead).difficulty();
 		p.difficulty() = difficulty == game_difficulty ? default_difficulty(c, p) : difficulty;
 	} else {
-		split_treasury(c, 0, p.gold_key(), p.gold_rest(), Field<int32_t>(c.mem, globals::scenario_start_gold));
+		split_treasury(c, 0, p.gold_key(), p.gold_rest(), civ3::the_scenario(c).rules().starting_treasury());
 		direct<set_government>(c, p, scenario(c).default_government().get());
 		p.difficulty() = default_difficulty(c, p);
 	}
@@ -286,8 +266,8 @@ void start(Cpu& c, Player p, int32_t race) {
 	p.next_city_name() = 0;
 	p.golden_age_end() = -1;
 	p.flags() = start_flags;
-	at<uint32_t>(p, off_score) = 0;
-	for (uint32_t k = 0; k < 0x4c; k += 4) at<uint32_t>(p, off_unknown_50 + k) = 0;
+	p.score() = 0.0f;
+	civ3::Bytes(c, p.unknown_50().addr).fill(0, sizeof(Player::Layout::unknown_50));
 	for (uint32_t k = 0; k < strategies_cleared; ++k) {
 		p.units_by_strategy()[k] = 0;
 		p.units_in_production()[k] = 0;
@@ -302,16 +282,16 @@ void start(Cpu& c, Player p, int32_t race) {
 	p.radar_tower_count() = 0;
 	p.outpost_count() = 0;
 	p.tech_count() = 0;
-	at<uint8_t>(p, off_password) = 0;
+	p.password().bytes()[0] = 0;
 	for (int32_t k = 0; k < int32_t{Player::count}; ++k) reset_relations(c, p, k);
 	for (uint32_t k = 0; k < kept_orders; ++k) p.kept_queue()[k].type() = 0;
 	p.colour() = 0;
 	if (race == -1) {
-		at<uint8_t>(p, off_leader_name) = 0;
-		at<uint8_t>(p, off_formal_name) = 0;
-		at<uint8_t>(p, off_noun) = 0;
-		at<uint8_t>(p, off_adjective) = 0;
-		at<uint8_t>(p, off_leader_title) = 0;
+		p.custom_leader_name().bytes()[0] = 0;
+		p.custom_formal_name().bytes()[0] = 0;
+		p.custom_noun().bytes()[0] = 0;
+		p.custom_adjective().bytes()[0] = 0;
+		p.custom_leader_title().bytes()[0] = 0;
 		p.custom_gender() = 0;
 		p.custom_198() = 1;
 	}
@@ -321,21 +301,21 @@ void start(Cpu& c, Player p, int32_t race) {
 	if (hash.buckets()) {
 		hash.count() = 0;
 		for (int32_t i = 0; i < hash.bucket_count(); ++i) {
-			const uint32_t bucket = hash.buckets() + u32(i) * PlayerHash::bucket_size;
-			rc::wr32(c.mem, bucket + 4, 0);
-			rc::wr32(c.mem, bucket, none);
+			const civ3::PlayerHashBucket bucket(c, hash.buckets() + u32(i) * PlayerHash::bucket_size);
+			bucket.value() = 0;
+			bucket.key() = -1;
 		}
 	}
 
 	// The rest is for a player in the game.
 	if (!(the_game(c).player_bits() & bit(p.id()))) return;
-	method_at(c, 0, civ3_player_free_arrays, p.addr);
-	method_at(c, 0, civ3_player_allocate_arrays, p.addr);
-	method_at(c, 0, civ3_player_clear_arrays, p.addr);
-	method_at(c, 0, civ3_player_clear_arrays, p.addr);
+	civ3::direct_at<civ3::players::free_arrays>(c, 0, civ3::Player(c, p.addr));
+	civ3::direct_at<civ3::players::allocate_arrays>(c, 0, civ3::Player(c, p.addr));
+	civ3::direct_at<civ3::players::clear_arrays>(c, 0, civ3::Player(c, p.addr));
+	civ3::direct_at<civ3::players::clear_arrays>(c, 0, civ3::Player(c, p.addr));
 	const int32_t landmasses = continent_count(the_map(c));
-	method_at(c, 0, civ3_player_free_landmass_arrays, p.addr);
-	method_at(c, 0, civ3_player_allocate_landmass_arrays, p.addr, {u32(landmasses)});
+	civ3::direct_at<civ3::players::free_landmass_arrays>(c, 0, civ3::Player(c, p.addr));
+	civ3::direct_at<civ3::players::allocate_landmass_arrays>(c, 0, civ3::Player(c, p.addr), landmasses);
 	for (int32_t i = 0; i < landmasses; ++i) {
 		const uint32_t k = u32(i);
 		p.unknown_1600()[k] = 0;
@@ -363,7 +343,7 @@ void start(Cpu& c, Player p, int32_t race) {
 	} else {
 		for (uint32_t k = 0; k < free_tech_count; ++k) {
 			const int32_t t =
-				static_cast<int32_t>(call_virtual(c, civ_of(c, p.race()).addr, Civilization::get_free_tech_slot, {k}));
+				static_cast<int32_t>(::civ3::biq::Civilization(c, civ_of(c, p.race()).addr).get_free_tech(c, static_cast<int32_t>(k)));
 			if (t > -1) era_tech(t);
 		}
 	}
@@ -386,24 +366,26 @@ void start(Cpu& c, Player p, int32_t race) {
 			}
 		}
 	} else {
-		spawn(c, p, Field<int32_t>(c.mem, globals::scenario_start_unit_1), x, y);
-		spawn(c, p, Field<int32_t>(c.mem, globals::scenario_start_unit_2), x, y);
+		spawn(c, p, civ3::the_scenario(c).rules().start_unit_1(), x, y);
+		spawn(c, p, civ3::the_scenario(c).rules().start_unit_2(), x, y);
 	}
 	const Game game = the_game(c);
-	if ((game.flags() & regicide_games) && Field<int32_t>(c.mem, globals::game_setup_auto_place_kings)) {
+	if ((game.flags() & regicide_games) && civ3::the_scenario(c).game_setup().auto_place_kings()) {
 		for (int32_t k = 0; k < ((game.flags() & mass_regicide) ? mass_kings : one_king); ++k)
 			spawn(c, p, civ_of(c, p.race()).king_unit(), x, y);
 	}
-	if ((game.flags() & flag_games) && Field<int32_t>(c.mem, globals::game_setup_place_captured_units))
-		spawn(c, p, Field<int32_t>(c.mem, globals::scenario_flag_unit), x, y);
-	if ((game.flags() & victory_point_games) && Field<int32_t>(c.mem, globals::game_setup_auto_place_victory_locations))
-		method_at(c, 0, civ3_map_add_victory_location, globals::map, {x, y, none});
-	if (static_cast<uint8_t>(call_virtual(c, civ_of(c, p.race()).addr, Civilization::has_trait_slot, {expansionist}))) {
+	if ((game.flags() & flag_games) && civ3::the_scenario(c).game_setup().place_captured_units())
+		spawn(c, p, civ3::the_scenario(c).rules().flag_unit(), x, y);
+	if ((game.flags() & victory_point_games) && civ3::the_scenario(c).game_setup().auto_place_victory_locations())
+		civ3::direct_at<civ3::map::add_victory_location>(c, 0, civ3::the_map(c), static_cast<int32_t>(x),
+			static_cast<int32_t>(y), static_cast<int32_t>(none));
+	if (static_cast<uint8_t>(::civ3::biq::Civilization(c, civ_of(c, p.race()).addr).has_trait(c, static_cast<int32_t>(expansionist)))) {
 		const int32_t scout = scenario(c).rules().scout_unit();
 		if (scout >= 0) spawn(c, p, best_upgrade(c, p, scout), x, y);
 	}
-	if (p.id() == Field<int32_t>(c.mem, globals::screen_player))
-		method_at(c, 0, civ3_main_screen_center_on, globals::main_screen, {x, y, 0, 0, 0});
+	if (p.id() == civ3::the_main_screen(c).screen_player())
+		(civ3::direct_at<civ3::ui::main_screen_center_on>(c, 0, civ3::the_main_screen(c),
+			static_cast<int32_t>(x), static_cast<int32_t>(y), 0, 0, 0), civ3::previous_result(c));
 	enter_eras(c, p);
 
 	// The techs of the eras before its LEAD record's initial era, then the

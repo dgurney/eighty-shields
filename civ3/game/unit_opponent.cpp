@@ -5,16 +5,16 @@
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"
 
-// unit_opponent_set(unit): the opponent made `unit`'s id, or -1 for none.
-// Returns what the original leaves: the id, or 0 for none.
-CIV3_THISCALL(unit_opponent_set, 1) {
-	const uint32_t unit = A(0);
-	const uint32_t id = unit ? rc::rd32(c.mem, unit + offsetof(civ3::Unit::Layout, id)) : 0;
-	rc::wr32(c.mem, c.ecx + 0x1c, unit ? id : 0xffffffff);
+// A missing opponent is stored as -1 and returns zero.
+int32_t civ3::units::set_opponent(rc::Cpu&, UnitBattle battle, Unit other) {
+	const int32_t id = other ? other.id().get() : 0;
+	battle.opponent() = other ? id : -1;
 	return id;
 }
 
-// unit_opponent(): the opponent's unit of the unit list, or 0 for none.
-CIV3_THISCALL(unit_opponent, 0) {
-	return civ3::the_unit_list(c).object(static_cast<int32_t>(rc::rd32(c.mem, c.ecx + 0x1c)));
+civ3::Unit civ3::units::opponent(rc::Cpu& c, UnitBattle battle) {
+	return find_unit(the_unit_list(c), battle.opponent());
 }
+
+CIV3_ADAPTER(unit_opponent_set, civ3::units::set_opponent);
+CIV3_ADAPTER(unit_opponent, civ3::units::opponent);

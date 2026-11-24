@@ -748,7 +748,10 @@ fn game_stubs_0_4(t: &mut Tables) {
     t.game("mp_send_capture", g(2, rl(&["ret 8"])).this().game());
     // A pillage's message to the network game's others (unit_finds.cpp's destroy_tile_improvements), the session's.
     t.game("mp_send_pillage", g(5, rl(&["ret 20"])).this().game());
-    t.game("map_direction", g(2, rl(&["ret 8"])).this().game());
+    // The original writes ECX from the stack at 0x004066f4 (map wraps X)
+    // or 0x00406728 (no X wrap) before its first read. Only dx and dy
+    // are inputs; logging a caller's stale ECX gives a different answer.
+    t.game("map_direction", g(2, rl(&["ret 8"])).game());
     // What the workers' jobs call (worker_jobs.cpp): the worker's animations,
     // the tile's bonuses of a mine and a road, the trade net's link of a tile
     // to a city, the makers of an airbase (its trade

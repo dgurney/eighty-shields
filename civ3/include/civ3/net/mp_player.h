@@ -14,6 +14,8 @@
 #include "civ3/net/mp_object.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
+#include "civ3/net/layer_globals.h"
+#include "civ3/ui/main_screen.h"
 
 #include <cstdint>
 
@@ -96,13 +98,13 @@ struct Record : View<Record, RecordLayout> {
 	// (0x004916c1, 0x0049170b).
 	void reset() const {
 		id() = 0;
-		rc::wr8(mem, name().addr, 0);
-		rc::wr8(mem, formal_name().addr, 0);
-		rc::wr8(mem, noun().addr, 0);
-		rc::wr8(mem, adjective().addr, 0);
-		rc::wr8(mem, title().addr, 0);
+		name().bytes()[0] = 0;
+		formal_name().bytes()[0] = 0;
+		noun().bytes()[0] = 0;
+		adjective().bytes()[0] = 0;
+		title().bytes()[0] = 0;
 		gender() = 0;
-		rc::wr8(mem, unknown_51c().addr, 0);
+		unknown_51c().bytes()[0] = 0;
 		slot() = -1;
 		ready() = 0;
 		unknown_628() = 2;
@@ -115,16 +117,13 @@ struct Record : View<Record, RecordLayout> {
 	bool human() const { return kind() == remote || kind() == person; }
 };
 
-inline Record record(const rc::Cpu& c, uint32_t k) {
-	return {c.mem, globals::mp_player_records - id_before + k * size};
-}
+CIV3_GLOBAL(player_records, mp_player_record_base, embed<Record>[count]);
+inline Record record(const rc::Cpu& c, uint32_t k) { return player_records(c)[k]; }
 
-// The record `k`, its machine's DirectPlay id (none where no machine plays
-// it), its player and its slot.
-inline uint32_t record(int32_t k) { return globals::mp_player_records + static_cast<uint32_t>(k) * size; }
-inline uint32_t id_of(const rc::Cpu& c, int32_t k) { return rc::rd32(c.mem, record(k) - id_before); }
-inline int32_t player_of(const rc::Cpu& c, int32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, record(k) + player_at)); }
-inline int32_t slot_of(const rc::Cpu& c, int32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, record(k) + slot_at)); }
+// The machine's DirectPlay id, the player it plays and its setup slot.
+inline uint32_t id_of(const rc::Cpu& c, int32_t k) { return record(c, static_cast<uint32_t>(k)).id(); }
+inline int32_t player_of(const rc::Cpu& c, int32_t k) { return record(c, static_cast<uint32_t>(k)).player(); }
+inline int32_t slot_of(const rc::Cpu& c, int32_t k) { return record(c, static_cast<uint32_t>(k)).slot(); }
 
 // The record (1 to 8) of the machine that plays `player`: the first with
 // the player and an id, or 9, past them, where none has both (the senders'
@@ -132,10 +131,8 @@ inline int32_t slot_of(const rc::Cpu& c, int32_t k) { return static_cast<int32_t
 inline int32_t machine_of(const rc::Cpu& c, int32_t player) {
 	uint32_t k = 1;
 	for (; k <= machines; ++k) {
-		const uint32_t record = globals::mp_player_records + k * size;
-		if (static_cast<int32_t>(rc::rd32(c.mem, record + player_at)) == player &&
-		    rc::rd32(c.mem, record - id_before) != 0)
-			break;
+		const Record candidate = record(c, k);
+		if (candidate.player() == player && candidate.id()) break;
 	}
 	return static_cast<int32_t>(k);
 }
@@ -146,8 +143,8 @@ inline int32_t machine_of(const rc::Cpu& c, int32_t player) {
 // machine's (the network layer's getter of globals::mp_local_id, 0x0049a340,
 // which each step of the loop calls), or 0.
 inline int32_t local_slot(const rc::Cpu& c) {
-	if (!the_mp_object(c).unknown_1c()) return static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player));
-	const uint32_t local = rc::rd32(c.mem, globals::mp_local_id);
+	if (!the_mp_object(c).unknown_1c()) return the_main_screen(c).screen_player().get();
+	const uint32_t local = net::net_globals::mp_local_id(c).get();
 	for (uint32_t k = 1; k <= machines; ++k)
 		if (record(c, k).id() == local) return static_cast<int32_t>(k);
 	return 0;

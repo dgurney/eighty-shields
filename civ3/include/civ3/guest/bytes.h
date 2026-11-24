@@ -65,6 +65,7 @@ struct Bytes {
 		RC_AUDIT_WRITE(other.addr, size);
 	}
 	void fill(int byte, size_t n) const { guest_fill(mem, addr, byte, n); }
+	void mark_written(uint32_t size) const { RC_AUDIT_WRITE(addr, size); }
 	// strcpy and strcat of a host string or of a guest one (guest_strcpy's
 	// and guest_strcat's).
 	void strcpy(const char* s) const { copy(s, std::strlen(s) + 1); }
@@ -75,6 +76,14 @@ struct Bytes {
 	// inlined `rep movsd` and `rep movsb` (civ3::copy_forward): a destination
 	// above an overlapping source reads what the copy wrote.
 	void copy_forward(rc::Cpu& c, const Bytes& src, uint32_t n) const { ::civ3::copy_forward(c, addr, src.addr, n); }
+
+	// An original rep movsd with a count of dwords. Keep the count separate
+	// from byte offsets so it retains all 32 bits. Overlapping copies and
+	// copies that cross the address boundary read and write one dword at a time.
+	void copy_dwords_forward(rc::Cpu& c, const Bytes& src, uint32_t count) const {
+		uint32_t unused = 0, from = src.addr, to = addr;
+		rc::rep_movs<uint32_t>(c, c.mem, unused, count, from, to);
+	}
 
 	// For a host routine that consumes a contiguous byte range. Its caller
 	// must establish that the range fits and use audited accesses in audit builds.
@@ -102,5 +111,10 @@ struct Bytes {
 // What a guest pointer points to, as *p: a view, a scalar's Local or another
 // layout type's proxy, read-only or not as the code uses it.
 template <class T> auto deref(const rc::Cpu& c, gaddr<T> p) { return detail::place<std::remove_const_t<T>>(c.mem, p.addr); }
+
+// A dynamically sized array at p. Its owning record or algorithm has the count.
+template <class T> auto elements(const rc::Cpu& c, gaddr<T> p) {
+	return Array<proxy_t<std::remove_const_t<T>>, 0>(c.mem, p.addr);
+}
 
 } // namespace civ3

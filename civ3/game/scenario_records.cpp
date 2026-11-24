@@ -3,16 +3,18 @@
 // addition of a start location (SLOC).
 
 #include "civ3/crt/runtime.h"
+#include "civ3/engine/biq_record_destruct.h"
+#include "civ3/game/biq/native/map_objects.h"
+#include "civ3/guest/bytes.h"
 #include "civ3/game/map.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/scenario_life.h"
 #include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(biq_start_location_construct);
-CIV3_HAND_WRITTEN(biq_record_destruct);
 
 namespace {
 
+using civ3::Bytes;
 using civ3::gaddr;
 using civ3::Scenario;
 using rc::Cpu;
@@ -23,48 +25,56 @@ constexpr uint32_t fourcc(const char (&s)[5]) {
 	return u32(static_cast<uint8_t>(s[0])) | u32(static_cast<uint8_t>(s[1])) << 8 | u32(static_cast<uint8_t>(s[2])) << 16 | u32(static_cast<uint8_t>(s[3])) << 24;
 }
 
-#define AT(f) static_cast<uint32_t>(offsetof(civ3::Scenario::Layout, f))
-
-// A section of an array of records: its tag, the field of its count and of
-// its array, and the size of its records.
+// A record array is selected by its BIQ tag. Both accessors follow the
+// Scenario fields, so record counts and their stride stay with the layout.
 struct Section {
-	uint32_t tag, count, array, size;
+	uint32_t tag;
+	int32_t (*count)(Scenario);
+	uint32_t (*record)(Scenario, uint32_t index);
 };
+
+template <auto Count, auto Records>
+constexpr Section section(uint32_t tag) {
+	return {tag,
+		[](Scenario scenario) { return static_cast<int32_t>((scenario.*Count)().get()); },
+		[](Scenario scenario, uint32_t index) { return (scenario.*Records)()[index].addr; }};
+}
+
 constexpr Section sections[] = {
-	{fourcc("BLDG"), AT(building_count), AT(buildings), 0x110},
-	{fourcc("CITY"), AT(city_count), AT(cities), 0x48},
-	{fourcc("CLNY"), AT(colony_count), AT(colonies), 0x14},
-	{fourcc("CTZN"), AT(citizen_count), AT(citizens), 0x80},
-	{fourcc("CULT"), AT(culture_count), AT(cultures), 0x5c},
-	{fourcc("DIFF"), AT(difficulty_count), AT(difficulties), 0x7c},
-	{fourcc("ERAS"), AT(era_count), AT(eras), 0x10c},
-	{fourcc("ESPN"), AT(espionage_count), AT(espionage), 0xec},
-	{fourcc("EXPR"), AT(experience_count), AT(experience), 0x2c},
-	{fourcc("GOOD"), AT(resource_count), AT(resources), 0x5c},
-	{fourcc("GOVT"), AT(government_count), AT(governments), 0x1e8},
-	{fourcc("LEAD"), AT(leader_count), AT(leaders), 0x6c},
-	{fourcc("PRTO"), AT(unit_type_count), AT(unit_types), 0x138},
-	{fourcc("RACE"), AT(civilization_count), AT(civilizations), 0x974},
-	{fourcc("SLOC"), AT(start_location_count), AT(start_locations), 0x10},
-	{fourcc("TECH"), AT(tech_count), AT(techs), 0x74},
-	{fourcc("TFRM"), AT(worker_job_count), AT(worker_jobs), 0x74},
-	{fourcc("TERR"), AT(terrain_count), AT(terrains), 0xf0},
-	{fourcc("UNIT"), AT(unit_count), AT(units), 0x7c},
-	{fourcc("WSIZ"), AT(world_size_count), AT(world_sizes), 0x54},
+	section<&Scenario::building_count, &Scenario::buildings>(fourcc("BLDG")),
+	section<&Scenario::city_count, &Scenario::cities>(fourcc("CITY")),
+	section<&Scenario::colony_count, &Scenario::colonies>(fourcc("CLNY")),
+	section<&Scenario::citizen_count, &Scenario::citizens>(fourcc("CTZN")),
+	section<&Scenario::culture_count, &Scenario::cultures>(fourcc("CULT")),
+	section<&Scenario::difficulty_count, &Scenario::difficulties>(fourcc("DIFF")),
+	section<&Scenario::era_count, &Scenario::eras>(fourcc("ERAS")),
+	section<&Scenario::espionage_count, &Scenario::espionage>(fourcc("ESPN")),
+	section<&Scenario::experience_count, &Scenario::experience>(fourcc("EXPR")),
+	section<&Scenario::resource_count, &Scenario::resources>(fourcc("GOOD")),
+	section<&Scenario::government_count, &Scenario::governments>(fourcc("GOVT")),
+	section<&Scenario::leader_count, &Scenario::leaders>(fourcc("LEAD")),
+	section<&Scenario::unit_type_count, &Scenario::unit_types>(fourcc("PRTO")),
+	section<&Scenario::civilization_count, &Scenario::civilizations>(fourcc("RACE")),
+	section<&Scenario::start_location_count, &Scenario::start_locations>(fourcc("SLOC")),
+	section<&Scenario::tech_count, &Scenario::techs>(fourcc("TECH")),
+	section<&Scenario::worker_job_count, &Scenario::worker_jobs>(fourcc("TFRM")),
+	section<&Scenario::terrain_count, &Scenario::terrains>(fourcc("TERR")),
+	section<&Scenario::unit_count, &Scenario::units>(fourcc("UNIT")),
+	section<&Scenario::world_size_count, &Scenario::world_sizes>(fourcc("WSIZ")),
 };
 
 // The one record of the sections of one: VER#, GAME and RULE in the
 // scenario, WCHR and WMAP the map's.
 struct Single {
-	uint32_t tag, at;
+	uint32_t tag;
+	uint32_t (*record)(Scenario);
 };
 constexpr Single singles[] = {
-	{fourcc("VER#"), AT(version)},
-	{fourcc("GAME"), AT(game_setup)},
-	{fourcc("RULE"), AT(rules)},
+	{fourcc("VER#"), [](Scenario scenario) { return scenario.version().addr; }},
+	{fourcc("GAME"), [](Scenario scenario) { return scenario.game_setup().addr; }},
+	{fourcc("RULE"), [](Scenario scenario) { return scenario.rules().addr; }},
 };
 
-#undef AT
 
 } // namespace
 
@@ -85,22 +95,21 @@ int32_t record(Cpu& c, Scenario s, uint32_t tag, int32_t index, gaddr<uint32_t> 
 	};
 	for (const Section& sec : sections)
 		if (tag == sec.tag)
-			pick(static_cast<int32_t>(rc::rd32(c.mem, s.addr + sec.count)),
-			     [&] { return rc::rd32(c.mem, s.addr + sec.array) + u32(index) * sec.size; });
+			pick(sec.count(s), [&] { return sec.record(s, u32(index)); });
 	for (const Single& one : singles)
 		if (tag == one.tag) {
 			count = 1;
-			found = s.addr + one.at;
+			found = one.record(s);
 		}
 	if (tag == fourcc("WCHR") || tag == fourcc("WMAP")) {
 		count = 1;
-		found = globals::map;
+		found = map.addr;
 	}
 	if (tag == fourcc("TILE"))
 		pick(int32_t{map.tile_count()}, [&] { return map.tiles()[u32(index)].get(); });
 	if (tag == fourcc("CONT"))
-		pick(continent_count(map), [&] { return map.continents().get() + u32(index) * sizeof(Continent::Layout); });
-	if (out.addr) rc::wr32(c.mem, out.addr, index <= -1 ? 0 : found);
+		pick(continent_count(map), [&] { return map.continents()[u32(index)].addr; });
+	if (out.addr) Bytes(c, out).at<uint32_t>(0) = index <= -1 ? 0 : found;
 	return count;
 }
 
@@ -108,26 +117,26 @@ int32_t record(Cpu& c, Scenario s, uint32_t tag, int32_t index, gaddr<uint32_t> 
 // records copied into it and the old array destroyed and deleted, then
 // `from` copied last.
 void add_start_location(Cpu& c, Scenario s, gaddr<biq::StartLocation> from) {
-	constexpr uint32_t size = 0x10;
+	constexpr uint32_t size = sizeof(biq::StartLocationLayout);
 	const int32_t n = s.start_location_count() + 1;
 	uint32_t array = 0;
 	if (const uint32_t block = direct<crt::operator_new>(c, u32(n) * size + 4).addr) {
-		rc::wr32(c.mem, block, u32(n));
+		Bytes(c, block).at<int32_t>(0) = n;
 		array = block + 4;
-		direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(array), size, n, entries::biq_start_location_construct,
-		                                            entries::biq_record_destruct);
+		direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(array), size, n, code_of<&game::biq_start_location_construct>().addr,
+		                                            code_of<&engine::biq_record_destruct>().addr);
 	}
 	for (int32_t i = 0; i < s.start_location_count(); ++i)
 		for (uint32_t b = 0; b < size; b += 4)
-			rc::wr32(c.mem, array + u32(i) * size + b, rc::rd32(c.mem, s.start_locations().get() + u32(i) * size + b));
+			Bytes(c, array + u32(i) * size).at<uint32_t>(b) = Bytes(c, s.start_locations()[u32(i)].addr).at<uint32_t>(b).get();
 	if (const uint32_t old = s.start_locations().get()) {
-		direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(old), size, static_cast<int32_t>(rc::rd32(c.mem, old - 4)),
-		                                           entries::biq_record_destruct);
+		direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(old), size, Bytes(c, old - 4).at<int32_t>(0).get(),
+		                                           code_of<&engine::biq_record_destruct>().addr);
 		direct<crt::operator_delete>(c, gaddr<void>(old - 4));
 		s.start_locations().set(0);
 	}
 	const uint32_t last = array + u32(s.start_location_count()) * size;
-	for (uint32_t b = 0; b < size; b += 4) rc::wr32(c.mem, last + b, rc::rd32(c.mem, from.addr + b));
+	for (uint32_t b = 0; b < size; b += 4) Bytes(c, last).at<uint32_t>(b) = Bytes(c, from).at<uint32_t>(b).get();
 	s.start_locations().set(array);
 	s.start_location_count() += 1;
 }

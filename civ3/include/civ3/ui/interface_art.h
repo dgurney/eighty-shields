@@ -43,6 +43,14 @@ struct ImprovementArt : View<ImprovementArt, ImprovementArtLayout> {
 	static constexpr uint32_t cultures = 5;
 };
 
+CIV3_GLOBAL(the_city_sprites, city_sprites, embed<Sprite>[80]);
+CIV3_GLOBAL(the_city_icons, city_icon_sprites, embed<Sprite>[3]);
+CIV3_GLOBAL(the_unit_icons, unit_icons, gaddr<Sprite>);
+// The domestic sheet stops before the separate happy icon at 0x007469c8.
+CIV3_GLOBAL(domestic_icons, domestic_icons, embed<Sprite>[18]);
+CIV3_GLOBAL(happy_icon, happy_icon, Sprite);
+CIV3_GLOBAL(the_improvement_art, improvement_art, gaddr<ImprovementArt>);
+
 namespace ui {
 
 // The art that the start-up loads before the main menu (0x0054b9a0): the
@@ -109,7 +117,7 @@ void improvement_art_destruct(rc::Cpu& c, ImprovementArt self);
 Sprite improvement_art_load_icon(rc::Cpu& c, ImprovementArt self, int32_t player, bool large);
 // The path of an improvement's picture for a player (0x0054bcc0), its large
 // one with `large`: the empty text where it has none.
-uint32_t improvement_art_path(rc::Cpu& c, ImprovementArt self, int32_t player, bool large);
+gaddr<const char> improvement_art_path(rc::Cpu& c, ImprovementArt self, int32_t player, bool large);
 
 // The main screen's interface's art (0x00556670): Text\labels.txt's
 // #INTERFACE_LABELS and #UNIT_ACTIONS, and the pictures of

@@ -8,14 +8,15 @@
 // stay at the original's places below the entry esp, where their addresses
 // are passed on, and the calls go below them.
 
+#include "civ3/guest/bytes.h"
+#include "civ3/engine/native/dataio.h"
+#include "civ3/guest/frame.h"
 #include "platform/timer.h"
+#include "civ3/game/continents.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map_generation.h"
 #include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(dataio_destruct);
-CIV3_HAND_WRITTEN(continent_construct);
-CIV3_HAND_WRITTEN(continent_reset);
 
 namespace {
 
@@ -94,9 +95,9 @@ bool neighbor(Map map, int32_t x, int32_t y, int32_t dx, int32_t dy, Place& to) 
 
 // The offset of the n-th tile around one (neighbor_offset), through the
 // dwords at dx_at and dy_at, which it writes.
-Place offset_of(Cpu& c, uint32_t depth, int32_t n, uint32_t dx_at, uint32_t dy_at) {
-	civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, civ3::gaddr<int32_t>(dx_at), civ3::gaddr<int32_t>(dy_at));
-	return {static_cast<int32_t>(rc::rd32(c.mem, dx_at)), static_cast<int32_t>(rc::rd32(c.mem, dy_at))};
+Place offset_of(Cpu& c, uint32_t depth, int32_t n, civ3::Local<int32_t> dx_at, civ3::Local<int32_t> dy_at) {
+	civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, dx_at.ptr(), dy_at.ptr());
+	return {dx_at.get(), dy_at.get()};
 }
 
 Tile tile_at_xy(Cpu& c, uint32_t depth, Map map, int32_t x, int32_t y) {
@@ -106,18 +107,18 @@ Tile tile_by_index(Cpu& c, uint32_t depth, Map map, int32_t index) {
 	return civ3::direct_at<civ3::map::tile_unchecked>(c, depth, map, index);
 }
 bool is_water(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::is_water_slot)) != 0;
+	return static_cast<uint8_t>(t.is_water_at(c, depth)) != 0;
 }
 int16_t landmass_of(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_landmass_slot));
+	return static_cast<int16_t>(t.get_landmass_at(c, depth));
 }
 int32_t terrain_of(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<int32_t>(civ3::virtual_at(c, depth, t.addr, Tile::terrain_type_slot));
+	return static_cast<int32_t>(t.terrain_type_at(c, depth));
 }
 // The terrain set at the tile, which tells the map's display nothing (x and
 // y -1).
 void set_terrain(Cpu& c, uint32_t depth, Tile t, int32_t terrain) {
-	civ3::virtual_at(c, depth, t.addr, Tile::set_terrain_at_slot, {u32(terrain), 0xffffffff, 0xffffffff});
+	t.set_terrain_at_at(c, depth, terrain, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
 }
 
 // The terrain types that the generation's steps set.
@@ -291,13 +292,13 @@ void reset_terrain(Cpu& c, Map map, int32_t terrain, bool renumber) {
 	map.seed() = 0;
 	for (uint32_t i = 0; i < map.tile_count(); ++i) {
 		const Tile t = direct<tile_unchecked>(c, map, static_cast<int32_t>(i));
-		t.call_virtual(c, Tile::reset_slot, {u32(terrain)});
-		if (landmark) t.call_virtual(c, Tile::set_landmark_slot, {1});
-		if (features) t.call_virtual(c, Tile::set_flags_slot, {Tile::features, features, 0xffffffff, 0xffffffff});
+		t.reset(c, terrain);
+		if (landmark) t.set_landmark(c, true);
+		if (features) t.set_flags(c, static_cast<int32_t>(Tile::features), features, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
 	}
 	if (renumber) {
-		map.call_virtual(c, Map::find_landmasses_slot);
-		map.call_virtual(c, Map::fix_terrain_slot);
+		::civ3::Map(c, map.addr).find_landmasses(c);
+		::civ3::Map(c, map.addr).fix_terrain(c);
 	}
 }
 
@@ -308,7 +309,7 @@ void reset_terrain(Cpu& c, Map map, int32_t terrain, bool renumber) {
 // barbarians (-1, none, to 3, raging).
 void finalize_settings(Cpu& c, Map map) {
 	constexpr uint32_t depth = 4;
-	const Random rng(c, c.esp - depth);
+	const Random rng = civ3::Frame(c).local<Random>(depth);
 	rng.state() = u32(map.seed()) + 0xcc98;
 	for (int k = 0; k < 3; ++k) direct_at<random::step>(c, depth, rng);
 	const WorldCharacteristics w = map.world();
@@ -343,9 +344,10 @@ void make_land(Cpu& c, Map map) {
 	// The noise maps and the generator at the original's places, the
 	// neighbours' offsets in the frame, and the calls below them.
 	constexpr uint32_t depth = 0x62e4;
-	const NoiseMap land(c, c.esp - 0x62b8), seams(c, c.esp - 0x41d0), detail(c, c.esp - 0x20e8);
-	const Random rng(c, c.esp - 0x62e4);
-	const uint32_t dx_at = c.esp - 0x62c8, dy_at = c.esp - 0x62c4;
+	const NoiseMap land = civ3::Frame(c).local<NoiseMap>(0x62b8), seams = civ3::Frame(c).local<NoiseMap>(0x41d0), detail = civ3::Frame(c).local<NoiseMap>(0x20e8);
+	const Random rng = civ3::Frame(c).local<Random>(0x62e4);
+	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(0x62c8);
+	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(0x62c4);
 
 	const WorldCharacteristics w = map.world();
 	// The percentiles of the land's and the sea's cuts: 82 and 67 for 80%
@@ -427,7 +429,7 @@ void make_land(Cpu& c, Map map) {
 			if (terrain >= 0) set_terrain(c, depth, tile_by_index(c, depth, map, i), terrain);
 		}
 
-		virtual_at(c, depth, map.addr, Map::find_landmasses_slot);
+		::civ3::Map(c, map.addr).find_landmasses_at(c, depth);
 		const int32_t count = continent_count(map);
 		const auto size = [&](uint32_t k) { return map.continents()[k].tile_count().get(); };
 		const auto is_land = [&](uint32_t k) { return map.continents()[k].is_land() != 0; };
@@ -452,7 +454,8 @@ void make_land(Cpu& c, Map map) {
 // again for each such tile. Then the landmasses are found again.
 void separate_continents(Cpu& c, Map map) {
 	constexpr uint32_t depth = 8;
-	const uint32_t dx_at = c.esp - 8, dy_at = c.esp - 4;
+	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(8);
+	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(4);
 	const int32_t k = plus(map.height(), map.width()) / 2 / 50;
 	const int32_t side = (k > 4 ? 4 : k) * 2 + 5;
 	const int32_t reach = times(side, side);
@@ -467,14 +470,15 @@ void separate_continents(Cpu& c, Map map) {
 				set_terrain(c, depth, tile_by_index(c, depth, map, i), sea);
 		}
 	}
-	virtual_at(c, depth, map.addr, Map::find_landmasses_slot);
+	::civ3::Map(c, map.addr).find_landmasses_at(c, depth);
 }
 
 // Each pass looks at the 8 neighbours until one answers, in the tiles'
 // order, so that a tile made coast is coast to the tiles after it.
 void make_coasts(Cpu& c, Map map) {
 	constexpr uint32_t depth = 8;
-	const uint32_t dx_at = c.esp - 8, dy_at = c.esp - 4;
+	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(8);
+	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(4);
 	const auto any_neighbor = [&](int32_t index, auto&& test) {
 		const Place p = place_of(c, map, u32(index), "map_make_coasts");
 		const int32_t x = p.x & 0xffff, y = p.y & 0xffff;
@@ -496,7 +500,7 @@ void make_coasts(Cpu& c, Map map) {
 		if (terrain_of(c, depth, tile_by_index(c, depth, map, index)) != ocean) continue;
 		if (!any_neighbor(index, [&](Tile t) { return terrain_of(c, depth, t) == coast; })) continue;
 		const Tile t = tile_by_index(c, depth, map, index);
-		if (!(virtual_at(c, depth, t.addr, Tile::get_features_slot) & feature_deep)) set_terrain(c, depth, t, sea);
+		if (!(t.get_features_at(c, depth) & feature_deep)) set_terrain(c, depth, t, sea);
 	}
 }
 
@@ -510,40 +514,40 @@ void find_landmasses(Cpu& c, Map map) {
 	// The local landmass and the offsets of neighbor_offset are in the frame
 	// (at the original's places), and the calls below them.
 	constexpr uint32_t depth = 0x3c;
-	const Continent local(c, c.esp - 0x34);
-	const uint32_t dx_at = c.esp - 0x3c, dy_at = c.esp - 0x38;
+	const Continent local = civ3::Frame(c).local<Continent>(0x34);
+	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(0x3c);
+	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(0x38);
 	constexpr int32_t edge_dx[] = {1, 1, -1, -1}, edge_dy[] = {-1, 1, 1, -1};
 
-	method_at(c, depth, civ3_continent_construct, local.addr);
-	const uint32_t queue = direct_at<crt::operator_new>(c, depth, u32(map.tile_count()) * 2).addr;
-	virtual_at(c, depth, map.addr, Map::clear_continents_slot);
+	civ3::direct_at<civ3::continent::construct>(c, depth, civ3::Continent(c, local.addr));
+	const gaddr<uint16_t> queue = direct_at<crt::operator_new>(c, depth, u32(map.tile_count()) * 2).addr;
+	::civ3::Map(c, map.addr).clear_continents_at(c, depth);
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i)
-		virtual_at(c, depth, tile_by_index(c, depth, map, static_cast<int32_t>(i & 0xffff)).addr, Tile::set_landmass_slot,
-		           {0xffffffff});
+		tile_by_index(c, depth, map, static_cast<int32_t>(i & 0xffff)).set_landmass_at(c, depth, 0xffffffff);
 
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
 		const int32_t start = static_cast<int32_t>(i & 0xffff);
 		if (landmass_of(c, depth, tile_by_index(c, depth, map, start)) != -1) continue;
 		const uint32_t water = static_cast<uint8_t>(
-			virtual_at(c, depth, tile_by_index(c, depth, map, start).addr, Tile::is_water_slot));
+			::civ3::Tile(c, tile_by_index(c, depth, map, start).addr).is_water_at(c, depth));
 		const int32_t id = continent_count(map);
-		method_at(c, depth, civ3_continent_reset, local.addr, {water});
-		virtual_at(c, depth, tile_by_index(c, depth, map, start).addr, Tile::set_landmass_slot, {u32(id)});
+		civ3::direct_at<civ3::continent::reset>(c, depth, civ3::Continent(c, local.addr),
+			static_cast<int32_t>(water));
+		tile_by_index(c, depth, map, start).set_landmass_at(c, depth, u32(id));
 		++local.tile_count();
 		uint32_t head = 0, tail = 1;
-		rc::wr16(c.mem, queue, static_cast<uint16_t>(i));
+		civ3::elements(c, queue)[0] = static_cast<uint16_t>(i);
 		const auto join = [&](const Place& q) {
 			const Tile t = tile_at_xy(c, depth, map, q.x, q.y);
 			if (is_water(c, depth, t) != (water != 0) || landmass_of(c, depth, t) == static_cast<int16_t>(id)) return;
 			const uint32_t index = (u32(map.width() >> 1) * u32(q.y) + ((u32(q.x) & 0xffff) >> 1)) & 0xffff;
-			rc::wr16(c.mem, queue + (tail & 0xffff) * 2, static_cast<uint16_t>(index));
-			virtual_at(c, depth, tile_by_index(c, depth, map, static_cast<int32_t>(index)).addr, Tile::set_landmass_slot,
-			           {u32(id)});
+			civ3::elements(c, queue)[(tail & 0xffff)] = static_cast<uint16_t>(index);
+			tile_by_index(c, depth, map, static_cast<int32_t>(index)).set_landmass_at(c, depth, u32(id));
 			++local.tile_count();
 			++tail;
 		};
 		do {
-			const Place p = place_of(c, map, rc::rd16(c.mem, queue + (head & 0xffff) * 2), "map_find_landmasses");
+			const Place p = place_of(c, map, civ3::elements(c, queue)[(head & 0xffff)].get(), "map_find_landmasses");
 			++head;
 			const int32_t x = p.x & 0xffff, y = p.y & 0xffff;
 			Place q;
@@ -557,12 +561,12 @@ void find_landmasses(Cpu& c, Map map) {
 				}
 			}
 		} while (static_cast<uint16_t>(tail) > static_cast<uint16_t>(head));
-		virtual_at(c, depth, map.addr, Map::add_continent_slot, {local.addr});
+		::civ3::Map(c, map.addr).add_continent_at(c, depth, local.addr);
 	}
-	virtual_at(c, depth, map.addr, Map::finish_sorted_continents_slot);
-	direct_at<crt::operator_delete>(c, depth, gaddr<void>(queue));
-	local.item_vtable() = globals::list_item_vtable;
-	method_at(c, depth, civ3_dataio_destruct, local.addr);
+	::civ3::Map(c, map.addr).finish_sorted_continents_at(c, depth);
+	direct_at<crt::operator_delete>(c, depth, queue.as<void>());
+	local.item_vtable() = CIV3_VTABLE(list_item_vtable);
+	direct_at<engine::dataio_destruct>(c, depth, local.io());
 }
 
 } // namespace civ3::map

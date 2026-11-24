@@ -25,7 +25,7 @@ void unit_draw_moves_led(rc::Cpu& c, Unit self, uint32_t surface, int32_t x, int
 
 // The unit's strength bar at (x, y), its moves' light, and with `stack` the
 // lines of the units stacked with it.
-void unit_draw_health_bar(rc::Cpu& c, Unit self, uint32_t surface, int32_t x, int32_t y, bool stack);
+void unit_draw_health_bar(rc::Cpu& c, Unit self, uint32_t surface, int32_t x, int32_t y, uint32_t stack);
 
 } // namespace civ3::ui
 

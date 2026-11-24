@@ -5,6 +5,7 @@
 // table's other slots (its destructor, whether it is too full or too empty,
 // a key's first bucket) are #331's.
 
+#include "civ3/game/scenario.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/city.h"
@@ -13,31 +14,36 @@
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
+#include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 
 namespace {
 
 using civ3::City;
-using civ3::Field;
+using civ3::Bytes;
 using civ3::Player;
 using civ3::PlayerHash;
+using civ3::PlayerHashBucket;
 using civ3::biq::Building;
 using rc::Cpu;
 
-constexpr uint32_t none = 0xFFFFFFFFu;
+constexpr int32_t none = -1;
 // A new table's buckets, and the least the shrinking leaves.
 constexpr int32_t first_buckets = 0x20, least_shrunk = 0x40;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-uint32_t key_at(const Cpu& c, uint32_t buckets, uint32_t i) { return rc::rd32(c.mem, buckets + i * PlayerHash::bucket_size); }
+PlayerHashBucket bucket(const Bytes& buckets, uint32_t i) {
+	return buckets.at<PlayerHashBucket>(i * PlayerHash::bucket_size);
+}
 
 // Every bucket emptied: its value 0 and its key -1.
 void empty(Cpu& c, const PlayerHash& h) {
 	h.count() = 0;
 	for (int32_t i = 0; i < h.bucket_count(); ++i) {
-		rc::wr32(c.mem, h.buckets() + u32(i) * PlayerHash::bucket_size + 4, 0);
-		rc::wr32(c.mem, h.buckets() + u32(i) * PlayerHash::bucket_size, none);
+		const PlayerHashBucket entry = bucket(Bytes(c, h.buckets()), u32(i));
+		entry.value() = 0;
+		entry.key() = none;
 	}
 }
 
@@ -46,31 +52,34 @@ void empty(Cpu& c, const PlayerHash& h) {
 // table is too full, then the key's bucket or the first empty one after it,
 // round to the start; a key there already is left as it is.
 void insert(Cpu& c, const PlayerHash& h, int32_t key, uint32_t value) {
-	if (!h.buckets()) h.call_virtual(c, PlayerHash::allocate);
-	if (static_cast<uint8_t>(h.call_virtual(c, PlayerHash::too_full))) h.call_virtual(c, PlayerHash::grow);
-	uint32_t i = h.call_virtual(c, PlayerHash::key_index, {u32(key)});
-	for (uint32_t k = key_at(c, h.buckets(), i); k != none; k = key_at(c, h.buckets(), i)) {
-		if (static_cast<int32_t>(k) == key) return;
+	if (!h.buckets()) h.allocate_buckets(c);
+	if (h.is_too_full(c)) h.grow_buckets(c);
+	uint32_t i = h.bucket_for(c, key);
+	const auto key_at = [&] { return bucket(Bytes(c, h.buckets()), i).key().get(); };
+	for (int32_t k = key_at(); k != none; k = key_at()) {
+		if (k == key) return;
 		i = static_cast<int32_t>(i + 1) < h.bucket_count() ? i + 1 : 0;
 	}
-	rc::wr32(c.mem, h.buckets() + i * PlayerHash::bucket_size + 4, value);
-	rc::wr32(c.mem, h.buckets() + i * PlayerHash::bucket_size, u32(key));
+	const PlayerHashBucket entry = bucket(Bytes(c, h.buckets()), i);
+	entry.value() = value;
+	entry.key() = key;
 	h.count() += 1;
 }
 
 // The buckets anew at a size, and the old ones' keys put back and freed.
 void rehash(Cpu& c, const PlayerHash& h, int32_t size) {
 	const int32_t old_count = h.bucket_count();
-	const uint32_t old = h.buckets();
+	const Bytes old(c, h.buckets());
 	h.bucket_count() = size;
 	h.mask() = u32(size - 1);
 	h.buckets() = civ3::direct<civ3::crt::operator_new>(c, u32(size) * PlayerHash::bucket_size).addr;
 	if (h.buckets()) empty(c, h);
 	for (int32_t i = 0; i < old_count; ++i) {
-		const uint32_t key = key_at(c, old, u32(i));
-		if (key != none) insert(c, h, static_cast<int32_t>(key), rc::rd32(c.mem, old + u32(i) * PlayerHash::bucket_size + 4));
+		const PlayerHashBucket entry = bucket(old, u32(i));
+		const int32_t key = entry.key();
+		if (key != none) insert(c, h, key, entry.value());
 	}
-	civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(old));
+	civ3::direct<civ3::crt::operator_delete>(c, old.ptr());
 }
 
 } // namespace
@@ -106,8 +115,8 @@ namespace civ3::players {
 void recompute_auto_improvements(rc::Cpu& c, Player p) {
 	const PlayerHash h = p.hash();
 	if (h.buckets()) empty(c, h);
-	const auto buildings = Ptr<Building>(c.mem, globals::scenario_buildings);
-	for (int32_t b = 0; b < Field<int32_t>(c.mem, globals::scenario_building_count); ++b) {
+	const Ptr<biq::Building> buildings = the_scenario(c).buildings();
+	for (int32_t b = 0; b < civ3::the_scenario(c).building_count(); ++b) {
 		if (!(buildings[u32(b)].characteristics() & Building::wonder)) continue;
 		if (buildings[u32(b)].gain_in_every_city() == -1 && buildings[u32(b)].gain_on_continent() == -1) continue;
 		if (const int32_t gov = buildings[u32(b)].required_government(); gov != -1 && gov != p.government()) continue;
@@ -121,8 +130,8 @@ void recompute_auto_improvements(rc::Cpu& c, Player p) {
 		const uint32_t index = (u32(map.width() >> 1) * u32(int32_t{city.y()}) + ((u32(int32_t{city.x()}) & 0xFFFF) >> 1)) & 0xFFFF;
 		const Tile tile = direct<map::tile>(c, map, static_cast<int32_t>(index));
 		const int32_t gain = buildings[u32(b)].gain_on_continent();
-		const int32_t landmass = tile.landmass_of(c);
-		insert(c, h, static_cast<int32_t>(u32(landmass + 1) * u32(Field<int32_t>(c.mem, globals::scenario_building_count)) + u32(gain)), 0);
+		const int32_t landmass = tile.get_landmass(c);
+		insert(c, h, static_cast<int32_t>(u32(landmass + 1) * u32(civ3::the_scenario(c).building_count()) + u32(gain)), 0);
 	}
 }
 

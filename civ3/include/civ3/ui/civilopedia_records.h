@@ -27,6 +27,12 @@
 #include "civ3/guest/native.h"
 #include "civ3/ui/civilopedia.h"
 
+namespace civ3 {
+
+CIV3_GLOBAL(the_tech_tree, tech_tree, Form);
+CIV3_GLOBAL(tech_icons, tech_icons, gaddr<Sprite>);
+}
+
 namespace civ3::ui {
 
 // A resource's (vtable 0x0066b01c): it requires its tech, shows its tile
@@ -136,6 +142,8 @@ void civilopedia_worker_job_link(rc::Cpu& c, CivilopediaMadeEntry self);
 void civilopedia_worker_job_picture(rc::Cpu& c, CivilopediaMadeEntry self, int32_t x, int32_t y);
 void civilopedia_worker_job_icon(rc::Cpu& c, CivilopediaMadeEntry self, int32_t x, int32_t y, uint32_t window);
 
+void tech_picture(rc::Cpu& c, uint32_t, int32_t tech, Sprite sprite);
+
 } // namespace civ3::ui
 
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_good_construct, civilopedia_good_construct);
@@ -186,3 +194,4 @@ CIV3_NATIVE(thiscall, civ3::ui::civilopedia_worker_job_link, civilopedia_worker_
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_worker_job_picture, civilopedia_worker_job_picture);
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_worker_job_icon, civilopedia_worker_job_icon);
 CIV3_NATIVE(cdecl, civ3::ui::resource_pedia_section, resource_pedia_section);
+CIV3_NATIVE(thiscall, civ3::ui::tech_picture, tech_picture);

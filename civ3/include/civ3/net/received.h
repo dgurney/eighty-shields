@@ -10,6 +10,7 @@
 // reads is padding here.
 #pragma once
 
+#include "civ3/guest/override.h"
 #include "civ3/game/city.h"
 #include "civ3/game/player.h"
 #include "civ3/guest/native.h"
@@ -99,7 +100,7 @@ struct MpAbandons : View<MpAbandons, MpAbandonsLayout> {
 	static constexpr uint32_t count = 0x200;
 };
 
-inline MpAbandons the_mp_abandons(const rc::Cpu& c) { return {c.mem, globals::mp_abandons}; }
+CIV3_GLOBAL(the_mp_abandons, mp_abandons, MpAbandons);
 
 // A city founded by a unit (0x00470ee0, from the founding's command): the
 // sender's screen player, the unit, the tile, the city's name and the

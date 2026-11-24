@@ -2,23 +2,20 @@
 // the shields toward it and the turns it takes, and the city screen opened
 // on the city.
 
+#include "civ3/game/scenario.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
+#include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/city_form.h"
-
-CIV3_HAND_WRITTEN(player_improvement_cost);
-CIV3_HAND_WRITTEN(player_unit_cost);
 
 namespace {
 
 using civ3::City;
 using civ3::IdList;
 using civ3::Map;
-using civ3::Tile;
-using rc::Cpu;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t at_least_0(int32_t v) { return v < 0 ? 0 : v; }
@@ -32,11 +29,11 @@ void copy_entry(const City& city, int32_t to, int32_t from) {
 
 namespace civ3::cities {
 
-void get_order(rc::Cpu& c, City city, gaddr<int32_t> type, gaddr<int32_t> id) {
-	if (type.addr) Field<int32_t>(c.mem, type.addr) = city.order().type();
-	if (id.addr) Field<int32_t>(c.mem, id.addr) = city.order().id();
+gaddr<int32_t> get_order(rc::Cpu& c, City city, gaddr<int32_t> type, gaddr<int32_t> id) {
+	if (type.addr) deref(c, type) = city.order().type();
+	if (id.addr) deref(c, id) = city.order().id();
 	// The original leaves the second pointer in eax.
-	c.eax = id.addr;
+	return id;
 }
 
 int32_t order_extra_shields(rc::Cpu&, City city) {
@@ -51,17 +48,17 @@ int32_t shields_toward_order(rc::Cpu& c, City city) {
 // slot holds there: the city's address, which its `push ecx` saved.
 int32_t order_cost(rc::Cpu& c, City city) {
 	const int32_t id = city.order().id();
-	const uint32_t owner = player(c, city.owner()).addr;
+	const Player owner = player(c, city.owner());
 	switch (city.order().type()) {
 	case City::nothing: return 0;
-	case City::improvement: return static_cast<int32_t>(call_method(c, civ3_player_improvement_cost, owner, {u32(id), 0}));
-	case City::unit: return static_cast<int32_t>(call_method(c, civ3_player_unit_cost, owner, {u32(id), 0}));
+	case City::improvement: return direct<players::improvement_cost>(c, owner, id, false);
+	case City::unit: return direct<players::unit_cost>(c, owner, id, false);
 	default: return static_cast<int32_t>(city.addr);
 	}
 }
 
 int32_t order_turns(rc::Cpu& c, City city, gaddr<CityOrder> order, bool use_stored) {
-	const CityOrder o(c, order.addr);
+	const CityOrder o = deref(c, order);
 	return direct<turns_to_build>(c, city, o.type().get(), o.id().get(), use_stored);
 }
 
@@ -71,7 +68,7 @@ void set_landmass_rally(rc::Cpu& c, City city, int32_t x, int32_t y) {
 	const Map map = the_map(c);
 	const auto landmass = [&](const City& k) {
 		const uint32_t index = (u32(map.width() >> 1) * u32(int32_t{k.y()}) + ((u32(int32_t{k.x()}) & 0xFFFF) >> 1)) & 0xFFFF;
-		return static_cast<int16_t>(call_virtual(c, direct<map::tile>(c, map, static_cast<int32_t>(index)).addr, Tile::get_landmass_slot));
+		return direct<map::tile>(c, map, static_cast<int32_t>(index)).landmass_of(c);
 	};
 	const int16_t land = landmass(city);
 	const IdList cities = the_city_list(c);
@@ -84,7 +81,7 @@ void set_landmass_rally(rc::Cpu& c, City city, int32_t x, int32_t y) {
 }
 
 void zoom_to(rc::Cpu& c, City city, int32_t opener) {
-	direct<ui::city_form_show>(c, CityForm(c, globals::city_form), city.addr, opener);
+	direct<ui::city_form_show>(c, the_city_form(c), city.addr, opener);
 }
 
 // Removing an entry other than the one at the count shortens the queue and
@@ -151,7 +148,7 @@ namespace {
 constexpr uint32_t strategies = 20;
 
 bool of_strategy(const rc::Cpu& c, int32_t type, uint32_t s) {
-	return (Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(type)].ai_strategies() & 1u << s) != 0;
+	return (civ3::the_scenario(c).unit_types()[u32(type)].ai_strategies() & 1u << s) != 0;
 }
 
 } // namespace

@@ -3,6 +3,7 @@
 // then their numbers sorted and the tiles renumbered.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/game/continents.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
 #include "civ3/game/tile.h"
@@ -10,9 +11,6 @@
 #include "civ3/guest/code.h"
 #include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(map_make_continents);
-CIV3_HAND_WRITTEN(deferred_delete);
-CIV3_HAND_WRITTEN(qsort);
 
 namespace {
 
@@ -21,6 +19,8 @@ using civ3::IdList;
 using civ3::Map;
 using civ3::Tile;
 using rc::Cpu;
+
+CIV3_GLOBAL(landmass_sort_map, landmass_sort_map, civ3::gaddr<Map>);
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
@@ -35,15 +35,14 @@ namespace civ3::map {
 // this one's.
 void finish_sorted_continents(rc::Cpu& c, Map map) {
 	constexpr uint32_t depth = 0x0c;
-	method_at(c, depth, civ3_map_make_continents, map.addr, {u32(map.continent_count_at(c, depth))});
+	civ3::direct_at<civ3::map::make_continents>(c, depth, civ3::Map(c, map.addr), map.continent_count_at(c, depth));
 	const IdList list = map.landmasses();
 	uint32_t record = 0;
 	for (int32_t i = 0; list.last() >= 0 && i <= list.last(); ++i) {
 		const uint32_t item = list.object(i);
 		if (!item) continue;
-		const Continent from{c.mem, item};
-		const Continent to{c.mem, map.continents().get() + record};
-		record += sizeof(Continent::Layout);
+		const Continent from{c, item};
+		const Continent to = map.continents()[record++];
 		to.tile_count() = from.tile_count();
 		to.is_land() = from.is_land() != 0 ? 1 : 0;
 	}
@@ -53,7 +52,8 @@ void finish_sorted_continents(rc::Cpu& c, Map map) {
 	if (list.slots().get()) {
 		for (int32_t i = 0; i < list.capacity(); ++i) {
 			list.slots()[u32(i)].next_free() = -1;
-			if (const uint32_t item = list.slots()[u32(i)].item()) method_at(c, depth, civ3_deferred_delete, item);
+			if (const uint32_t item = list.slots()[u32(i)].item()) civ3::direct_at<civ3::id_list::deferred_delete>(c,
+				depth, item);
 			list.slots()[u32(i)].item() = 0;
 		}
 	}
@@ -69,16 +69,16 @@ void sort_continents(rc::Cpu& c, Map map) {
 	const auto count = [&] { return map.continent_count_at(c, depth); };
 	const Bytes order(c, direct_at<crt::operator_new>(c, depth, u32(count()) * 4));
 	for (int32_t i = 0; i < count(); ++i) order.at<int32_t>(4 * u32(i)) = i;
-	rc::wr32(c.mem, globals::landmass_sort_map, map.addr);
-	call_at(c, depth, civ3_qsort, {order.addr, u32(count()), 4, code_of<&compare_continents>().addr});
+	landmass_sort_map(c) = map;
+	direct_at<crt::qsort>(c, depth, order.ptr(), u32(count()), 4, code_of<&compare_continents>());
 	map.reorder_continents_at(c, depth, order.ptr<const int32_t>());
 	for (int32_t t = 0; t < int32_t{map.tile_count()}; ++t) {
 		for (int32_t j = 0; j < count(); ++j) {
 			const Tile tile = map.tile_unchecked_at(c, depth, t);
-			const auto landmass = static_cast<int16_t>(virtual_at(c, depth, tile.addr, Tile::get_landmass_slot));
+			const auto landmass = static_cast<int16_t>(tile.get_landmass_at(c, depth));
 			if (int32_t{landmass} != order.at<int32_t>(4 * u32(j))) continue;
 			const Tile again = map.tile_unchecked_at(c, depth, t);
-			virtual_at(c, depth, again.addr, Tile::set_landmass_slot, {u32(j)});
+			again.set_landmass_at(c, depth, u32(j));
 			break;
 		}
 	}
@@ -89,7 +89,7 @@ void sort_continents(rc::Cpu& c, Map map) {
 int32_t compare_continents(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b) {
 	constexpr uint32_t depth = 0xc;
 	const auto continent = [&](gaddr<const void> number) {
-		const Map map(c, rc::rd32(c.mem, globals::landmass_sort_map));
+		const Map map = *landmass_sort_map(c);
 		return map.continent_at(c, depth, deref(c, number.as<const int32_t>()));
 	};
 	{

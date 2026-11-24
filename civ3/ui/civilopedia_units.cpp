@@ -1,5 +1,9 @@
 // The Civilopedia's entries of the unit types (civ3/include/civ3/ui/civilopedia_records.h).
 
+#include "civ3/engine/files.h"
+#include "civ3/ui/main_screen.h"
+#include "civ3/guest/frame.h"
+#include "civ3/game/scenario.h"
 #include "civ3/ui/civilopedia_records.h"
 
 #include "civ3/game/biq/unit_type.h"
@@ -7,20 +11,21 @@
 #include "civ3/game/player.h"
 #include "civ3/ui/civilopedia_page.h"
 
-CIV3_HAND_WRITTEN(player_may_build_unit_type);
 
 namespace civ3::ui {
 
 namespace {
 
+CIV3_GLOBAL(unit_icons, unit_icons, gaddr<Sprite>);
+
 using namespace civilopedia_page;
 
-biq::UnitType unit_type(const rc::Cpu& c, int32_t t) { return Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(t)]; }
+biq::UnitType unit_type(const rc::Cpu& c, int32_t t) { return civ3::the_scenario(c).unit_types()[u32(t)]; }
 
 // The units' icon of the type, which stands for a picture it has no file
 // of.
 Sprite unit_icon(const rc::Cpu& c, CivilopediaEntry self) {
-	return {c, rc::rd32(c.mem, globals::unit_icons) + Sprite::size * u32(unit_type(c, self.record()).icon())};
+	return unit_icons(c)[u32(unit_type(c, self.record()).icon())];
 }
 
 } // namespace
@@ -29,13 +34,13 @@ CivilopediaEntry civilopedia_unit_delete(rc::Cpu& c, CivilopediaEntry self, uint
 	return delete_entry<civilopedia_unit_destruct>(c, self, flags);
 }
 
-void civilopedia_unit_destruct(rc::Cpu& c, CivilopediaEntry self) { destruct(c, self, globals::civilopedia_unit_vtable); }
+void civilopedia_unit_destruct(rc::Cpu& c, CivilopediaEntry self) { destruct(c, self, CIV3_VTABLE(civilopedia_unit_vtable)); }
 
 void civilopedia_unit_page(rc::Cpu& c, CivilopediaEntry self) {
 	// The text reader and the second text's key, where the original's frame
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x288;
-	const uint32_t reader = c.esp - reader_at, key = c.esp - 0x268;
+	const uint32_t reader = Frame(c).local<TextReader>(reader_at).addr, key = Frame(c).local<uint8_t>(0x268).ptr().addr;
 	const Page page(c, depth);
 	const biq::UnitType t = unit_type(c, self.record());
 	record_at(self) = t.addr;
@@ -76,18 +81,18 @@ void civilopedia_unit_page(rc::Cpu& c, CivilopediaEntry self) {
 	page.text_in(heading, page.label(labels::stats), 0x33, 0x1ab);
 	y = page.baseline(heading_font) + 0x1b7;
 	page.format_number(labels::attack, t.attack());
-	y = page.wrapped(temp, 0x33, y, 0x96);
+	y = page.wrapped(civ3::temp_str(c).addr, 0x33, y, 0x96);
 	page.format_number(labels::defense, t.defence());
-	y = page.wrapped(temp, 0x33, y, 0x96);
+	y = page.wrapped(civ3::temp_str(c).addr, 0x33, y, 0x96);
 	if (t.unit_class() == biq::UnitType::air) page.format_number(labels::operational_range, t.operational_range());
 	else page.format_number(labels::movement, t.movement());
-	page.wrapped(temp, 0x33, y, 0x96);
+	page.wrapped(civ3::temp_str(c).addr, 0x33, y, 0x96);
 	const int32_t lines = (t.population_cost() != 0 ? 1 : 0) + (t.bombard_strength() != 0 ? 3 : 0) +
 	                      (t.air_defence() > 0 ? 1 : 0) + (t.capacity() != 0 ? 1 : 0);
 	y = 0x1c1 - (lines > 3 ? (lines * 3 - 9) * 4 : 0);
 	const auto figure = [&](uint32_t label_offset, int32_t v) {
 		page.format_number(label_offset, v);
-		y = page.wrapped(temp, 0xd5, y, 0x96);
+		y = page.wrapped(civ3::temp_str(c).addr, 0xd5, y, 0x96);
 	};
 	if (t.population_cost() != 0) figure(labels::population_cost, t.population_cost());
 	if (t.bombard_strength() != 0) {
@@ -101,12 +106,13 @@ void civilopedia_unit_page(rc::Cpu& c, CivilopediaEntry self) {
 	// civilization may build, or the barbarians', where it may not build
 	// this one.
 	const auto may_build = [&](uint32_t player, int32_t type) {
-		return static_cast<uint8_t>(method_at(c, depth, civ3_player_may_build_unit_type, player, {u32(type), 0})) != 0;
+		return static_cast<uint8_t>(civ3::direct_at<civ3::players::may_build_unit_type>(c, depth,
+			civ3::Player(c, player), type, 0)) != 0;
 	};
-	const auto screen_player = [&] { return player(c, rc::rd32(c.mem, globals::screen_player)).addr; };
+	const auto screen_player = [&] { return player(c, static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get())).addr; };
 	int32_t upgrade = t.upgrade_to();
 	while (upgrade != -1) {
-		const uint32_t builder = may_build(screen_player(), self.record()) ? screen_player() : globals::players;
+		const uint32_t builder = may_build(screen_player(), self.record()) ? screen_player() : player(c, 0).addr;
 		if (may_build(builder, upgrade)) break;
 		upgrade = unit_type(c, upgrade).upgrade_to();
 	}
@@ -114,19 +120,19 @@ void civilopedia_unit_page(rc::Cpu& c, CivilopediaEntry self) {
 	int32_t upgrade_width = 0;
 	if (upgrades) {
 		page.format_link(labels::upgrades_to, page.pedia.link(CivilopediaEntry::unit, upgrade));
-		upgrade_width = page.text_width(temp) + 0x28;
+		upgrade_width = page.text_width(civ3::temp_str(c).addr) + 0x28;
 	}
 	// Its cost and its upgrade side by side in the middle, the shield after
 	// the cost.
 	page.format_number(labels::cost, static_cast<int32_t>(u32(t.shield_cost()) * 10) / 10);
 	const Sprite shield = shield_icon(c);
-	const int32_t cost_width = page.text_width(temp) + shield.width();
+	const int32_t cost_width = page.text_width(civ3::temp_str(c).addr) + shield.width();
 	const int32_t x = (0x1a3 - cost_width - upgrade_width) / 2 + 0x33;
 	page.icon_after_text(shield, x, 0x17b);
-	page.wrapped(temp, x, 0x17b, 0x1a3);
+	page.wrapped(civ3::temp_str(c).addr, x, 0x17b, 0x1a3);
 	if (upgrades) {
 		page.format_link(labels::upgrades_to, page.pedia.link(CivilopediaEntry::unit, upgrade));
-		page.text(temp, cost_width + x + 0x28, 0x17b);
+		page.text(civ3::temp_str(c).addr, cost_width + x + 0x28, 0x17b);
 	}
 	page.paragraphs(self.lines(), self.line_count());
 	if (requires_nothing) page.cover(6);
@@ -137,7 +143,7 @@ void civilopedia_unit_link(rc::Cpu& c, CivilopediaEntry self) {
 	allow_by(c, self, CivilopediaEntry::tech, t.required_tech());
 	// Its resources, up to the first that is none; each one's kind is asked
 	// again once it is known to have an entry.
-	const Civilopedia pedia(c, globals::civilopedia);
+	const Civilopedia pedia = the_civilopedia(c);
 	for (uint32_t k = 0; k < 3; ++k) {
 		const int32_t needed = t.required_resources()[k];
 		if (needed == -1) break;

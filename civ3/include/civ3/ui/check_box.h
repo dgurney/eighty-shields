@@ -5,37 +5,49 @@
 // is the mask of the checked rows, a bit by row.
 #pragma once
 
-#include "civ3/guest/native.h"
+#include "civ3/guest/code.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/guest/view.h"
 
 namespace civ3 {
 
+CIV3_GLOBAL(check_box_marks, check_box_images, gaddr<Sprite>[3]);
+
 struct CheckBoxLayout {
-	uint32_t vbtable;                  // 0x00, check_box_vbtable: the form at 0x20, the list's part at 0x598
-	int32_t unknown_04;                // 0x04, 0 from the constructor and the reset
-	int32_t unknown_08;                // 0x08
-	int32_t unknown_0c;                // 0x0c
+	vptr vbtable;                  // 0x00, check_box_vbtable: the form at 0x20, the list's part at 0x598
+	int32_t cursor_row;                // 0x04, 0 from the constructor and the reset
+	Code<uint32_t(uint32_t)> on_change; // 0x08, receives the checked rows' mask
+	Code<uint32_t(uint32_t)> on_choose; // 0x0c, receives the checked rows' mask
 	// Its pictures: check_box_images' as it is made or reset, a row not
 	// checked, the row under the mouse and a checked row.
 	uint32_t images[3];                // 0x10
-	uint8_t pad0[0x694 - 0x1c];
+	uint8_t pad0[0x20 - 0x1c];
+	embed<Form> complete_form;          // 0x20, in a complete check box
+	uint8_t pad1[0x598 - 0x594];
+	embed<ListBoxBase> complete_list;   // 0x598, in a complete check box
 };
+static_assert(offsetof(CheckBoxLayout, cursor_row) == 0x04);
+static_assert(offsetof(CheckBoxLayout, on_change) == 0x08);
+static_assert(offsetof(CheckBoxLayout, on_choose) == 0x0c);
 static_assert(offsetof(CheckBoxLayout, images) == 0x10);
+static_assert(offsetof(CheckBoxLayout, complete_form) == 0x20);
+static_assert(offsetof(CheckBoxLayout, complete_list) == 0x598);
 static_assert(sizeof(CheckBoxLayout) == 0x694);
 
 struct CheckBox : View<CheckBox, CheckBoxLayout> {
 	using View::View;
-	CIV3_FIELDS(vbtable, unknown_04, unknown_08, unknown_0c, images)
+	CIV3_FIELDS(vbtable, cursor_row, on_change, on_choose, images, complete_form, complete_list)
 
 	static constexpr uint32_t form_at = 0x20, base_at = 0x598;
+	Form fixed_form() const { return {mem, addr + form_at}; }
+	ListBoxBase fixed_part() const { return {mem, addr + base_at}; }
+	static CheckBox from_form(Form form) { return {form.mem, form.addr - form_at}; }
+	static CheckBox from_part(ListBoxBase part) { return {part.mem, part.addr - base_at}; }
 
 	// The virtual bases, which the vbtable's entries place.
-	Form window() const { return {mem, vbase(4)}; }
-	ListBoxBase base() const { return {mem, vbase(8)}; }
-
-private:
-	uint32_t vbase(uint32_t entry) const { return addr + rc::rd32(mem, vbtable() + entry); }
+	Form window() const { return vbtable().virtual_base<Form>(1); }
+	ListBoxBase base() const { return vbtable().virtual_base<ListBoxBase>(2); }
+	bool any_checked() const { return base().selected() != 0; }
 };
 
 namespace ui {
@@ -47,6 +59,7 @@ CheckBox check_box_construct(rc::Cpu& c, CheckBox self, uint32_t most_derived);
 // The destructor of its form's part (0x0061df10, `this` the form): its
 // vtables back, then the reset.
 void check_box_destruct(rc::Cpu& c, Form self);
+void check_box_complete_destruct(rc::Cpu& c, CheckBox self);
 
 // The box emptied (0x0061df70): its fields and pictures, the list's part's
 // reset and its cursor's refresh.
@@ -70,11 +83,14 @@ uint32_t check_box_marked(rc::Cpu& c, CheckBox self, uint32_t row);
 // All the marks set from `mask` (0x0061e360) and the box drawn anew.
 void check_box_set_checked(rc::Cpu& c, CheckBox self, uint32_t mask);
 
+uint32_t check_box_measure(rc::Cpu& c, CheckBox self);
+
 } // namespace ui
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::ui::check_box_construct, check_box_construct);
 CIV3_NATIVE(thiscall, civ3::ui::check_box_destruct, check_box_form_part_destruct);
+CIV3_NATIVE(thiscall, civ3::ui::check_box_complete_destruct, check_box_complete_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::check_box_reset, check_box_reset);
 CIV3_NATIVE(thiscall, civ3::ui::check_box_set_text, check_box_set_text);
 CIV3_NATIVE(thiscall, civ3::ui::check_box_toggle_id, check_box_toggle_id);
@@ -84,3 +100,5 @@ CIV3_NATIVE(thiscall, civ3::ui::check_box_toggle, check_box_toggle);
 CIV3_NATIVE(thiscall, civ3::ui::check_box_mark, check_box_mark);
 CIV3_NATIVE(thiscall, civ3::ui::check_box_marked, check_box_marked);
 CIV3_NATIVE(thiscall, civ3::ui::check_box_set_checked, check_box_set_checked);
+
+CIV3_NATIVE(thiscall, civ3::ui::check_box_measure, check_box_measure);

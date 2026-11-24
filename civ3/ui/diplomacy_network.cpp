@@ -1,6 +1,9 @@
 // The diplomacy screen's table in a network game, as the other machine's
 // offers change it (civ3/include/civ3/net/received.h).
 
+#include "civ3/guest/bytes.h"
+#include "civ3/ui/main_screen.h"
+#include "civ3/net/multiplayer.h"
 #include "civ3/net/received.h"
 
 #include "civ3/game/player.h"
@@ -16,7 +19,7 @@ namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-int32_t screen_player(const rc::Cpu& c) { return Field<int32_t>(c.mem, globals::screen_player); }
+int32_t screen_player(const rc::Cpu& c) { return civ3::the_main_screen(c).screen_player(); }
 
 // The offers of each side with the other party: theirs and ours.
 TripleList their_offers(DiplomacyForm f) { return f.their_offers()[u32(f.other())]; }
@@ -71,7 +74,7 @@ void unlink(TripleList l, TripleNode n) {
 }
 
 // The node deleted by its destructor (its vtable's slot 0, 1).
-void delete_node(rc::Cpu& c, TripleNode n) { call_virtual(c, n.addr, 0, {1}); }
+void delete_node(rc::Cpu& c, TripleNode n) { TripleNode(c, n.addr).delete_with(c, 1); }
 
 // The node unlinked, deleted and counted out of the list.
 void remove_node(rc::Cpu& c, TripleList l, TripleNode n) {
@@ -155,7 +158,7 @@ void diplomacy_form_receive_put(rc::Cpu& c, DiplomacyForm self, int32_t from, in
 		const int32_t side = from == screen_player(c) ? self.other().get() : screen_player(c);
 		direct<diplomacy_form_offer_one>(c, self, category, sub, amount, items, side);
 	}
-	self.call_virtual(c, DiplomacyForm::draw_slot);
+	self.form().window().paint(c);
 }
 
 void diplomacy_form_receive_clear(rc::Cpu& c, DiplomacyForm self, int32_t from) {
@@ -193,7 +196,7 @@ void diplomacy_form_receive_clear(rc::Cpu& c, DiplomacyForm self, int32_t from) 
 	else self.first_our_offer() = 0;
 	direct<diplomacy_form_assemble_tradable_items>(c, self);
 	direct<diplomacy_form_reset_our_message_choices>(c, self);
-	self.call_virtual(c, DiplomacyForm::draw_slot);
+	self.form().window().paint(c);
 }
 
 void diplomacy_form_receive_withdraw(rc::Cpu& c, DiplomacyForm self, int32_t from, int32_t category, int32_t sub,
@@ -230,11 +233,12 @@ void diplomacy_form_send_deal(rc::Cpu& c, DiplomacyForm self) {
 	// entry esp and theirs 0x1cb0 below it, each filled with -1 and then the
 	// side's offers; the calls go below them.
 	constexpr uint32_t depth = 0x3960, items = 0x264;
-	const uint32_t ours = c.esp - depth, theirs = c.esp - 0x1cb0;
-	guest_fill(c, ours, 0xff, 12 * items);
-	guest_fill(c, theirs, 0xff, 12 * items);
-	const auto copy = [&](TripleList l, uint32_t to) {
-		const Array<Array<Field<int32_t>, 3>, items> out(c.mem, to);
+	using Offers = int32_t[items][3];
+	const Frame frame(c);
+	const Array<Array<Field<int32_t>, 3>, items> ours = frame.local<Offers>(depth), theirs = frame.local<Offers>(0x1cb0);
+	Bytes(c, ours.addr).fill(0xff, sizeof(Offers));
+	Bytes(c, theirs.addr).fill(0xff, sizeof(Offers));
+	const auto copy = [&](TripleList l, const Array<Array<Field<int32_t>, 3>, items>& out) {
 		uint32_t k = 0;
 		for (TripleNode n = *l.head(); n; n = *n.next(), ++k)
 			for (uint32_t w : {2u, 0u, 1u}) out[k][w] = n.item()[w].get();
@@ -242,8 +246,8 @@ void diplomacy_form_send_deal(rc::Cpu& c, DiplomacyForm self) {
 	copy(their_offers(self), theirs);
 	copy(our_offers(self), ours);
 	const int32_t other = self.other();
-	direct_at<net::send_deal>(c, depth, the_mp_object(c), screen_player(c), other, gaddr<const int32_t>(theirs),
-	                          gaddr<const int32_t>(ours));
+	direct_at<net::send_deal>(c, depth, the_mp_object(c), screen_player(c), other, gaddr<const int32_t>(theirs.addr),
+	                          gaddr<const int32_t>(ours.addr));
 	direct_at<net::send_clear_deal>(c, depth, the_mp_object(c), self.other().get());
 }
 
@@ -254,7 +258,7 @@ void diplomacy_form_clear_deal(rc::Cpu& c, DiplomacyForm self) {
 	if (self.meeting()) {
 		self.meeting() = 0;
 		const int32_t other = self.other(), screen = screen_player(c);
-		if (static_cast<uint8_t>(call(c, civ3_is_multiplayer))) {
+		if (civ3::direct<civ3::net::is_multiplayer>(c)) {
 			direct<net::send_end_deals>(c, the_mp_object(c), screen, other);
 		} else {
 			direct<players::end_deal_item>(c, player(c, u32(screen)), other, 0, 0, 0);

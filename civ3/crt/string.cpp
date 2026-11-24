@@ -37,7 +37,7 @@ void pad(const Bytes& out, uint32_t d, uint32_t n) {
 // copied as a byte, bytes come first until the destination is aligned.
 // Forwards, so a destination below an overlapping source gets the same
 // bytes, and one above it reads what it wrote, as the original does.
-civ3::gaddr<char> civ3::crt::strncpy(rc::Cpu& c, gaddr<char> dst, gaddr<const char> src, uint32_t n) { // raw: Bytes audits its writes
+civ3::gaddr<char> civ3::crt::strncpy_msvc(rc::Cpu& c, gaddr<char> dst, gaddr<const char> src, uint32_t n) {
 	const Bytes in(c, src), out(c, dst);
 	uint32_t s = 0, d = 0;
 	if (!n) return dst;
@@ -74,4 +74,4 @@ civ3::gaddr<char> civ3::crt::strncpy(rc::Cpu& c, gaddr<char> dst, gaddr<const ch
 	return dst;
 }
 
-CIV3_ADAPTER(strncpy, civ3::crt::strncpy);
+CIV3_ADAPTER(strncpy, civ3::crt::strncpy_msvc);

@@ -2,100 +2,93 @@
 // (temp_str), the surface's styles and the units' pictures.
 #pragma once
 
+#include "civ3/ui/native/ui_styles.h"
+#include "civ3/engine/native/drawing.h"
+#include "civ3/engine/native/text_alignment.h"
+#include "civ3/engine/native/text_markup.h"
+#include "civ3/game/unit.h"
+#include "civ3/net/multiplayer.h"
+#include "civ3/engine/files.h"
+#include "civ3/ui/main_screen.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/override.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/source_literals.h"
+#include "civ3/ui/city_form.h"
+#include "civ3/ui/interface_art.h"
 
 #include <charconv>
-#include <cstring>
-
-CIV3_HAND_WRITTEN(font_get);
-CIV3_HAND_WRITTEN(sprite_draw);
-CIV3_HAND_WRITTEN(surface_set_font);
-CIV3_HAND_WRITTEN(unit_icon_index);
-CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_HAND_WRITTEN(surface_draw_text_at);
-CIV3_HAND_WRITTEN(surface_draw_text_in_rect);
-CIV3_HAND_WRITTEN(surface_draw_text_rect_with_font);
-CIV3_HAND_WRITTEN(surface_set_style0);
-CIV3_HAND_WRITTEN(surface_text_width);
 
 namespace civ3::ui::military {
 
-inline constexpr uint32_t temp = globals::temp_str;
-
-inline uint32_t text_length(rc::Cpu& c, uint32_t text) { return static_cast<uint32_t>(std::strlen(ptr(c, text))); }
-inline void text_clear(rc::Cpu& c) { rc::wr8(c.mem, temp, 0); }
-inline void text_add(rc::Cpu& c, uint32_t s) {
-	civ3::guest_copy(c, temp + text_length(c, temp), s, text_length(c, s) + 1);
-}
+inline uint32_t text_length(rc::Cpu& c, uint32_t text) { return static_cast<uint32_t>(Bytes(c, text).str().size()); }
+inline void text_clear(rc::Cpu& c) { temp_str(c).bytes()[0] = 0; }
+inline void text_add(rc::Cpu& c, uint32_t s) { Bytes(c, temp_str(c).addr).strcat(Bytes(c, s)); }
 inline void text_add_number(rc::Cpu& c, int32_t v) {
 	char digits[12];
 	*std::to_chars(digits, digits + 11, v).ptr = 0;
-	civ3::guest_strcat(c, temp, digits);
+	Bytes(c, temp_str(c).addr).strcat(digits);
 }
 
 // The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
 // for each, even for black, which answers 0 (jgl/include/jgl/surface.h,
 // SurfaceFormat).
-inline void set_style(rc::Cpu& c, uint32_t depth, uint32_t surface, uint32_t color) {
-	method_at(c, depth, civ3_surface_set_style0, surface, {color, ~0u, 2, 2});
+inline void set_style(rc::Cpu& c, uint32_t depth, Surface surface, uint32_t color) {
+	civ3::direct_at<civ3::engine::surface_set_style0>(c, depth, surface, color, ~0u, 2, 2);
 }
-inline void style_black(rc::Cpu& c, uint32_t depth, uint32_t surface) { set_style(c, depth, surface, 0x80000000u); }
-inline void style_gold(rc::Cpu& c, uint32_t depth, uint32_t surface) { set_style(c, depth, surface, 0x800014d2u); }
-inline void style_green(rc::Cpu& c, uint32_t depth, uint32_t surface) { set_style(c, depth, surface, 0x80000de5u); }
-inline void style_red(rc::Cpu& c, uint32_t depth, uint32_t surface) { set_style(c, depth, surface, 0x80007464u); }
-inline void style_chosen(rc::Cpu& c, uint32_t depth, uint32_t surface) { set_style(c, depth, surface, 0x800001d7u); }
-inline void style_lit(rc::Cpu& c, uint32_t depth, uint32_t surface) { set_style(c, depth, surface, 0x80005960u); }
+inline void style_black(rc::Cpu& c, uint32_t depth, Surface surface) { set_style(c, depth, surface, 0x80000000u); }
+inline void style_gold(rc::Cpu& c, uint32_t depth, Surface surface) { set_style(c, depth, surface, 0x800014d2u); }
+inline void style_green(rc::Cpu& c, uint32_t depth, Surface surface) { set_style(c, depth, surface, 0x80000de5u); }
+inline void style_red(rc::Cpu& c, uint32_t depth, Surface surface) { set_style(c, depth, surface, 0x80007464u); }
+inline void style_chosen(rc::Cpu& c, uint32_t depth, Surface surface) { set_style(c, depth, surface, 0x800001d7u); }
+inline void style_lit(rc::Cpu& c, uint32_t depth, Surface surface) { set_style(c, depth, surface, 0x80005960u); }
 
-inline uint32_t get_font(rc::Cpu& c, uint32_t depth, uint32_t size) { return call_at(c, depth, civ3_font_get, {size, 0, 0}); }
+inline uint32_t get_font(rc::Cpu& c, uint32_t depth, uint32_t size) { return civ3::ui::font_get_at(c, depth, size, 0, 0).addr; }
 
 // temp_str drawn with `font`.
-inline void draw_text_at(rc::Cpu& c, uint32_t depth, uint32_t surface, uint32_t font, uint32_t x, uint32_t y) {
-	method_at(c, depth, civ3_surface_draw_text_at, surface, {font, temp, x, y, text_length(c, temp)});
+inline void draw_text_at(rc::Cpu& c, uint32_t depth, Surface surface, uint32_t font, uint32_t x, uint32_t y) {
+	civ3::direct_at<civ3::engine::surface_draw_text_at>(c, depth, surface,
+		civ3::DrawingFont(c, font), civ3::temp_str(c).addr, x, y,
+		static_cast<int32_t>(text_length(c, civ3::temp_str(c).addr)));
 }
-inline void draw_text_rect(rc::Cpu& c, uint32_t depth, uint32_t surface, uint32_t font, uint32_t rect) {
-	method_at(c, depth, civ3_surface_draw_text_rect_with_font, surface, {font, temp, rect, text_length(c, temp)});
+inline void draw_text_rect(rc::Cpu& c, uint32_t depth, Surface surface, uint32_t font, uint32_t rect) {
+	civ3::direct_at<civ3::engine::surface_draw_text_rect_with_font>(c, depth, surface,
+		civ3::DrawingFont(c, font), civ3::temp_str(c).addr, civ3::Clip(c, rect),
+		static_cast<int32_t>(text_length(c, civ3::temp_str(c).addr)));
 }
 
 // temp_str cut, with "...", until the surface's font draws it in 60 pixels.
-inline void fit_text(rc::Cpu& c, uint32_t depth, uint32_t surface) {
-	const auto width = [&] { return static_cast<int32_t>(method_at(c, depth, civ3_surface_text_width, surface, {temp})); };
+inline void fit_text(rc::Cpu& c, uint32_t depth, Surface surface) {
+	const auto width = [&] { return static_cast<int32_t>(civ3::direct_at<civ3::engine::surface_text_width>(c, depth,
+		surface, civ3::temp_str(c).addr)); };
 	if (width() <= 0x3c) return;
-	uint32_t end = temp + text_length(c, temp);
+	uint32_t end = civ3::temp_str(c).addr + text_length(c, civ3::temp_str(c).addr);
 	do {
-		rc::wr8(c.mem, end--, 0);
+		Bytes(c, end--).at<uint8_t>(0) = 0;
 	} while (width() > 0x3c);
-	civ3::guest_copy(c, temp + text_length(c, temp), globals::str_ellipsis, 4);
+	Bytes(c, temp_str(c).addr).strcat(source_literals::str_ellipsis.get());
 }
 
-inline int32_t me(rc::Cpu& c) { return static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player)); }
+inline int32_t me(rc::Cpu& c) { return civ3::the_main_screen(c).screen_player().get(); }
 
 // A debug bit as the game's inline test reads it: a network game clears
 // bits 2 and 3 first.
 inline bool debug_bit(rc::Cpu& c, uint32_t depth, uint32_t bit) {
 	Game game = the_game(c);
-	if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) game.debug_bits() &= ~0x0cu;
+	if (civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) game.debug_bits() &= ~0x0cu;
 	return (game.debug_bits() & bit) == bit;
 }
 
 
 inline uint32_t unit_icon(rc::Cpu& c, uint32_t depth, int32_t type, int32_t owner) {
-	return rc::rd32(c.mem, globals::unit_icons) +
-	       0x2c * call_at(c, depth, civ3_unit_icon_index, {static_cast<uint32_t>(type), static_cast<uint32_t>(owner), 0});
+	const int32_t index = civ3::direct_at<civ3::units::icon_index>(c, depth, type, owner, 0);
+	return the_unit_icons(c)[static_cast<uint32_t>(index)].addr;
 }
 
 // A unit's picture given its owner's colours: the scheme's palette read into
 // `palette` (0x100 bytes of the frame) and set on the sprite's surface.
 inline void give_owner_palette(rc::Cpu& c, uint32_t depth, int32_t owner, uint32_t sprite, uint32_t palette) {
-	const uint32_t scheme = rc::rd32(c.mem, player(c, owner).addr + 0x10f8);
-	if (const uint32_t from = rc::rd32(c.mem, rc::rd32(c.mem, globals::player_palettes + 4 * scheme) + 4))
-		virtual_at(c, depth, from, 0x10, {palette, 0, 0x40});
-	if (!sprite) return;
-	if (const uint32_t surface = rc::rd32(c.mem, sprite + 4)) {
-		const uint32_t to = virtual_at(c, depth, surface, 0x14);
-		virtual_at(c, depth, to, 0x14, {palette, 0, 0x40});
-	}
+	recolour_icon(c, depth, player_palette(c, player(c, owner).colour()), Sprite(c, sprite), palette);
 }
 
 } // namespace civ3::ui::military

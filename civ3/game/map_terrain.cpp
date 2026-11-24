@@ -9,15 +9,29 @@
 // stay in the frame, where their addresses are passed on, and the calls go
 // below them.
 
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/guest/override.h"
 #include "platform/file.h"
 #include "platform/process.h"
 #include "platform/timer.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map_generation.h"
 #include "civ3/game/save.h"
-#include "civ3/guest/override.h"
 
 #include <array>
+
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_civ3xinf_dat, "Civ3XInf.dat");
+CIV3_STRING(str_fixed_1st_try, "* * * * * * * * * * * * * * * * Fixed on 1st try!\n");
+CIV3_STRING(str_fixed_2nd_try, "* * * * * * * * * * * * * * * * Fixed on 2nd try!\n");
+CIV3_STRING(str_fixed_3rd_try, "* * * * * * * * * * * * * * * * Fixed on 3rd try!\n");
+CIV3_STRING(str_jaimo_zip, "Extras\\Jaimo.zip");
+
+} // namespace source_literals
+} // namespace
 
 namespace {
 
@@ -86,9 +100,9 @@ uint32_t index_of(Map map, int32_t x, int32_t y) {
 
 // The offset of the n-th tile around one (neighbor_offset), through the
 // dwords at dx_at and dy_at, which it writes.
-Place offset_of(Cpu& c, uint32_t depth, int32_t n, uint32_t dx_at, uint32_t dy_at) {
-	civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, civ3::gaddr<int32_t>(dx_at), civ3::gaddr<int32_t>(dy_at));
-	return {static_cast<int32_t>(rc::rd32(c.mem, dx_at)), static_cast<int32_t>(rc::rd32(c.mem, dy_at))};
+Place offset_of(Cpu& c, uint32_t depth, int32_t n, civ3::Local<int32_t> dx_at, civ3::Local<int32_t> dy_at) {
+	civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, dx_at.ptr(), dy_at.ptr());
+	return {dx_at.get(), dy_at.get()};
 }
 
 // The four tiles that share an edge with a tile, (dx, dy), as the table at
@@ -101,22 +115,21 @@ Tile at_xy(Cpu& c, uint32_t depth, Map map, int32_t x, int32_t y) {
 Tile at_index(Cpu& c, uint32_t depth, Map map, uint32_t index) {
 	return civ3::direct_at<civ3::map::tile_unchecked>(c, depth, map, static_cast<int32_t>(index));
 }
-uint32_t ask(Cpu& c, uint32_t depth, Tile t, uint32_t slot) { return civ3::virtual_at(c, depth, t.addr, slot); }
-bool is_water(Cpu& c, uint32_t depth, Tile t) { return static_cast<uint8_t>(ask(c, depth, t, Tile::is_water_slot)) != 0; }
+bool is_water(Cpu& c, uint32_t depth, Tile t) { return static_cast<uint8_t>(t.is_water_at(c, depth)) != 0; }
 uint16_t landmass_of(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<uint16_t>(ask(c, depth, t, Tile::get_landmass_slot));
+	return static_cast<uint16_t>(t.get_landmass_at(c, depth));
 }
 int32_t terrain_of(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<int32_t>(ask(c, depth, t, Tile::terrain_type_slot));
+	return static_cast<int32_t>(t.terrain_type_at(c, depth));
 }
-int32_t base_of(Cpu& c, uint32_t depth, Tile t) { return static_cast<int32_t>(ask(c, depth, t, Tile::base_terrain_slot)); }
+int32_t base_of(Cpu& c, uint32_t depth, Tile t) { return static_cast<int32_t>(t.base_terrain_at(c, depth)); }
 // The terrain set at the tile, the map's display told at (x, y), or nothing
 // for -1.
 void set_terrain(Cpu& c, uint32_t depth, Tile t, int32_t terrain, int32_t x = -1, int32_t y = -1) {
-	civ3::virtual_at(c, depth, t.addr, Tile::set_terrain_at_slot, {u32(terrain), u32(x), u32(y)});
+	::civ3::Tile(c, t.addr).set_terrain_at_at(c, depth, terrain, x, y);
 }
 void set_feature(Cpu& c, uint32_t depth, Tile t, uint32_t bits) {
-	civ3::virtual_at(c, depth, t.addr, Tile::set_flags_slot, {Tile::features, bits, 0xffffffff, 0xffffffff});
+	::civ3::Tile(c, t.addr).set_flags_at(c, depth, static_cast<int32_t>(Tile::features), bits, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
 }
 bool hilly(int32_t terrain) { return terrain == Tile::hills || terrain == Tile::mountains || terrain == Tile::volcano; }
 
@@ -136,10 +149,7 @@ void shuffle_words(Cpu& c, uint32_t depth, Map map, Random rng, uint32_t order) 
 	do {
 		const uint32_t j = draw(c, depth, rng, u32(map.tile_count()) - i) + i;
 		if (static_cast<uint16_t>(j) != static_cast<uint16_t>(i)) {
-			const uint32_t a = order + (j & 0xffff) * 2, b = order + (i & 0xffff) * 2;
-			const uint16_t t = rc::rd16(c.mem, a);
-			rc::wr16(c.mem, a, rc::rd16(c.mem, b));
-			rc::wr16(c.mem, b, t);
+			swap(civ3::elements(c, civ3::gaddr<uint16_t>(order))[j & 0xffff], civ3::elements(c, civ3::gaddr<uint16_t>(order))[i & 0xffff]);
 		}
 		++i;
 	} while (static_cast<uint16_t>(i) < map.tile_count());
@@ -168,8 +178,8 @@ namespace civ3::map {
 // one per tile, are of a shuffle whose order nothing reads.
 void make_hills(Cpu& c, Map map) {
 	constexpr uint32_t depth = 0x20ec;
-	const NoiseMap noise(c, c.esp - 0x20e8);
-	const Random rng(c, c.esp - 0x20ec);
+	const NoiseMap noise = civ3::Frame(c).local<NoiseMap>(0x20e8);
+	const Random rng = civ3::Frame(c).local<Random>(0x20ec);
 	direct_at<noise::fill>(c, depth, noise, map.width().get(), map.height().get(), 2, uint32_t{NoiseMap::wraps_x},
 	                       plus(map.seed(), 0x9a2112), NoiseMap(c, 0));
 	rng.state() = u32(map.seed()) + 0xd431;
@@ -227,14 +237,15 @@ void make_regions(Cpu& c, Map map) {
 	// frame's end, which its next call reads again as the original's does,
 	// are carried from one call to the next (around_carried).
 	constexpr uint32_t depth = 0x28, grow_depth = 0x50;
-	const Random rng(c, c.esp - depth);
-	const uint32_t dx_at = c.esp - 8, dy_at = c.esp - 4;
+	const Random rng = civ3::Frame(c).local<Random>(depth);
+	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(8);
+	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(4);
 	constexpr const char* fn = "map_make_regions";
 
 	const uint32_t order = direct_at<crt::operator_new>(c, depth, (u32(map.tile_count()) & 0xffff) << 1).addr;
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
 		map.tile_regions()[i & 0xffff] = 0xffff;
-		rc::wr16(c.mem, order + (i & 0xffff) * 2, static_cast<uint16_t>(i));
+		civ3::elements(c, civ3::gaddr<uint16_t>(order))[(i & 0xffff)] = static_cast<uint16_t>(i);
 	}
 	for (uint32_t k = 0; static_cast<int32_t>(k & 0xffff) < continent_count(map); ++k)
 		map.landmass_regions()[k & 0xffff] = 0;
@@ -249,7 +260,7 @@ void make_regions(Cpu& c, Map map) {
 		~Done() { around_carried = nullptr; }
 	} done;
 
-	const auto at = [&](uint32_t j) { return uint32_t{rc::rd16(c.mem, order + (j & 0xffff) * 2)}; };
+	const auto at = [&](uint32_t j) { return uint32_t{civ3::elements(c, civ3::gaddr<uint16_t>(order))[(j & 0xffff)].get()}; };
 	const auto region_of = [&](uint32_t index) { return uint16_t{map.tile_regions()[index & 0xffff]}; };
 	const auto landmass_at = [&](uint32_t index) { return landmass_of(c, depth, at_index(c, depth, map, index)); };
 	// Tile j joins the region of a neighbour of its landmass that has one:
@@ -318,8 +329,10 @@ void make_regions(Cpu& c, Map map) {
 // "The map's first region choice").
 void grow_region(Cpu& c, Map map, int32_t x, int32_t y, uint16_t region) {
 	constexpr uint32_t depth = 0x24;
-	const Random rng(c, c.esp - 0x24);
-	const uint32_t dx_at = c.esp - 0x10, dy_at = c.esp - 0xc, around = c.esp - 8;
+	const Random rng = civ3::Frame(c).local<Random>(0x24);
+	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(0x10);
+	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(0xc);
+	const auto around = civ3::Frame(c).local<uint16_t[4]>(8);
 	const auto region_at = [&](const Place& p) -> Field<uint16_t> {
 		return map.tile_regions()[index_of(map, p.x, p.y)];
 	};
@@ -328,11 +341,11 @@ void grow_region(Cpu& c, Map map, int32_t x, int32_t y, uint16_t region) {
 		return landmass_of(c, depth, at_xy(c, depth, map, a.x, a.y)) == landmass_of(c, depth, tb);
 	};
 	const auto kind_at = [&](const Place& p) {
-		return static_cast<uint8_t>(ask(c, depth, at_xy(c, depth, map, p.x, p.y), Tile::is_hills_or_mountains));
+		return static_cast<uint8_t>(at_xy(c, depth, map, p.x, p.y).is_hills_or_mountains_at(c, depth));
 	};
 
 	if (around_carried)
-		for (uint32_t q = 0; q < 4; ++q) rc::wr16(c.mem, around + q * 2, (*around_carried)[q]);
+		for (uint32_t q = 0; q < 4; ++q) around[q] = (*around_carried)[q];
 	uint8_t placed = 0, before = 0;
 	rng.state() = u32(map.seed()) + uint32_t{region} * 29;
 	step(c, depth, rng, 4);
@@ -381,14 +394,14 @@ void grow_region(Cpu& c, Map map, int32_t x, int32_t y, uint16_t region) {
 				for (int32_t q = 0; q < 4; ++q) {
 					const Place e = wrapped(map, p.x, p.y, edge_dx[q], edge_dy[q]);
 					if (!on_map(map, e)) continue;
-					const uint32_t slot = around + u32(q) * 2;
-					rc::wr16(c.mem, slot, 0xffff);
+					Field<uint16_t> slot = around[u32(q)];
+					slot = 0xffff;
 					if (!same_land({x, y}, e)) continue;
 					const uint16_t r = region_at(e);
-					if (r != region) rc::wr16(c.mem, slot, r);
+					if (r != region) slot = r;
 				}
 				uint16_t a[4];
-				for (int32_t q = 0; q < 4; ++q) a[q] = rc::rd16(c.mem, around + u32(q) * 2);
+				for (int32_t q = 0; q < 4; ++q) a[q] = around[u32(q)].get();
 				constexpr uint16_t none = 0xffff;
 				uint16_t to;
 				if (a[0] != none && (a[0] == a[1] || a[0] == a[2] || a[0] == a[3])) to = a[0];
@@ -406,7 +419,7 @@ void grow_region(Cpu& c, Map map, int32_t x, int32_t y, uint16_t region) {
 	}
 	if (placed) ++map.landmass_regions()[u32(static_cast<int16_t>(landmass_of(c, depth, at_xy(c, depth, map, x, y))))];
 	if (around_carried)
-		for (uint32_t q = 0; q < 4; ++q) (*around_carried)[q] = rc::rd16(c.mem, around + q * 2);
+		for (uint32_t q = 0; q < 4; ++q) (*around_carried)[q] = around[q].get();
 }
 
 // A tile's chill is its latitude, 0 at the middle row and 90 at the edges
@@ -429,9 +442,10 @@ void grow_region(Cpu& c, Map map, int32_t x, int32_t y, uint16_t region) {
 // bytes deeper, its offsets 8 lower).
 void make_climate(Cpu& c, Map map) {
 	constexpr uint32_t depth = 0x213c;
-	const NoiseMap noise(c, c.esp - 0x20e8);
-	const Random rng(c, c.esp - depth);
-	const uint32_t dx_at = c.esp - 0x2118, dy_at = c.esp - 0x2110;
+	const NoiseMap noise = civ3::Frame(c).local<NoiseMap>(0x20e8);
+	const Random rng = civ3::Frame(c).local<Random>(depth);
+	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(0x2118);
+	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(0x2110);
 	constexpr const char* fn = "map_make_climate";
 	const WorldCharacteristics w = map.world();
 
@@ -468,8 +482,8 @@ void make_climate(Cpu& c, Map map) {
 	const uint32_t visited = direct_at<crt::operator_new>(c, depth, u32(map.tile_count()) & 0xffff).addr;
 	rng.state() = u32(map.seed()) + 0xf0ff3;
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
-		rc::wr16(c.mem, order + (i & 0xffff) * 2, static_cast<uint16_t>(i));
-		rc::wr8(c.mem, visited + (i & 0xffff), 0);
+		civ3::elements(c, civ3::gaddr<uint16_t>(order))[(i & 0xffff)] = static_cast<uint16_t>(i);
+		civ3::elements(c, civ3::gaddr<uint8_t>(visited))[(i & 0xffff)] = 0;
 	}
 	const uint32_t flags = (map.wrap_flags() & Map::wraps_y) ? NoiseMap::wraps_x | NoiseMap::wraps_y
 	                                                         : NoiseMap::wraps_x | NoiseMap::low_poles;
@@ -484,7 +498,7 @@ void make_climate(Cpu& c, Map map) {
 	shuffle_words(c, depth, map, rng, order);
 
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
-		const uint32_t index = rc::rd16(c.mem, order + (i & 0xffff) * 2);
+		const uint32_t index = civ3::elements(c, civ3::gaddr<uint16_t>(order))[(i & 0xffff)].get();
 		const Place p = place_of(c, map, index, fn);
 		const int32_t x16 = static_cast<int32_t>(u32(p.x) & 0xffff), y16 = static_cast<int32_t>(u32(p.y) & 0xffff);
 		const int32_t height = map.height();
@@ -511,7 +525,7 @@ void make_climate(Cpu& c, Map map) {
 		const auto tile = [&] { return at_index(c, depth, map, index); };
 		if (chill > cold) set_feature(c, depth, tile(), pine);
 		else if (chill > middle && draw(c, depth, rng, 100) < 0x32) set_feature(c, depth, tile(), pine);
-		if (rc::rd8(c.mem, visited + index)) continue;
+		if (civ3::elements(c, civ3::gaddr<uint8_t>(visited))[index].get()) continue;
 
 		int32_t terrain = Tile::grassland;
 		if (chill > plains_low && chill < plains_high) terrain = Tile::plains;
@@ -556,7 +570,7 @@ void make_climate(Cpu& c, Map map) {
 			if (ring == 9 || ring == 0x19) chance >>= 1;
 			if (base_of(c, depth, at_xy(c, depth, map, q.x, q.y)) != Tile::tundra) {
 				if (ring >= 0x19) continue;
-				if (!static_cast<uint8_t>(ask(c, depth, at_xy(c, depth, map, q.x, q.y), Tile::is_snowcapped_slot))) continue;
+				if (!static_cast<uint8_t>(at_xy(c, depth, map, q.x, q.y).is_snowcapped_at(c, depth))) continue;
 			}
 			if (draw(c, depth, rng, 100) < chance) {
 				set_feature(c, depth, at_index(c, depth, map, index), snowcap);
@@ -571,9 +585,10 @@ void make_climate(Cpu& c, Map map) {
 // Recursive, depth first, in neighbor_offset's order of the eight.
 void spread_terrain(Cpu& c, Map map, int32_t x, int32_t y, int32_t terrain, gaddr<uint8_t> visited) {
 	constexpr uint32_t depth = 0xc;
-	const uint32_t dx_at = c.esp - 0xc, dy_at = c.esp - 8;
+	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(0xc);
+	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(8);
 	const uint32_t here = index_of(map, x, y);
-	rc::wr8(c.mem, visited.addr + here, 1);
+	civ3::elements(c, visited)[here] = 1;
 	const auto stops = [&](int32_t tx, int32_t ty) {
 		return terrain_of(c, depth, at_xy(c, depth, map, tx, ty)) == Tile::hills ||
 		       terrain_of(c, depth, at_xy(c, depth, map, tx, ty)) == Tile::mountains ||
@@ -590,7 +605,7 @@ void spread_terrain(Cpu& c, Map map, int32_t x, int32_t y, int32_t terrain, gadd
 		const uint32_t there = index_of(map, q.x, q.y);
 		if (map.tile_regions()[here] != map.tile_regions()[there].get()) continue;
 		if (stops(q.x, q.y)) continue;
-		if (rc::rd8(c.mem, visited.addr + there)) continue;
+		if (civ3::elements(c, visited)[there].get()) continue;
 		direct_at<spread_terrain>(c, depth, map, q.x, q.y, terrain, visited);
 	}
 }
@@ -598,27 +613,24 @@ void spread_terrain(Cpu& c, Map map, int32_t x, int32_t y, int32_t terrain, gadd
 // The generator is the argument's slot, as in the original. The order is
 // of dwords, swapped as the shuffles of words are.
 void add_bonus_grassland(Cpu& c, Map map, int32_t factor) {
-	const Random rng(c, c.esp + 4);
+	const Random rng = civ3::Frame(c).arg<Random>(0);
 	rng.state() = (u32(map.seed()) + 0x8cf78) * u32(factor);
 	const uint32_t order = direct<crt::operator_new>(c, (u32(map.tile_count()) & 0xffff) << 2).addr;
-	for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map.tile_count()}; ++i) rc::wr32(c.mem, order + i * 4, i);
+	for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map.tile_count()}; ++i) civ3::elements(c, civ3::gaddr<uint32_t>(order))[i] = i;
 	if (map.tile_count()) {
 		uint32_t i = 0;
 		do {
 			const uint32_t j = (draw(c, 0, rng, u32(map.tile_count()) - i) & 0xffffu) + i;
 			if (j != i) {
-				const uint32_t a = order + j * 4, b = order + i * 4;
-				const uint32_t t = rc::rd32(c.mem, a);
-				rc::wr32(c.mem, a, rc::rd32(c.mem, b));
-				rc::wr32(c.mem, b, t);
+				swap(civ3::elements(c, civ3::gaddr<uint32_t>(order))[j], civ3::elements(c, civ3::gaddr<uint32_t>(order))[i]);
 			}
 			++i;
 		} while (static_cast<int32_t>(i) < int32_t{map.tile_count()});
 	}
 	for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map.tile_count()}; ++i) {
-		const uint32_t index = rc::rd32(c.mem, order + i * 4);
+		const uint32_t index = civ3::elements(c, civ3::gaddr<uint32_t>(order))[i].get();
 		if (base_of(c, 0, at_index(c, 0, map, index)) != Tile::grassland) continue;
-		if (static_cast<int32_t>(ask(c, 0, at_index(c, 0, map, index), Tile::get_resource_slot)) != -1) continue;
+		if (static_cast<int32_t>(at_index(c, 0, map, index).get_resource(c)) != -1) continue;
 		if (draw(c, 0, rng, 3)) continue;
 		set_feature(c, 0, at_index(c, 0, map, index), bonus_shield);
 	}
@@ -638,15 +650,15 @@ namespace {
 // with the time and the temporary file at its places in slot 0x80's frame.
 void unpack_jaimo(Cpu& c) {
 	constexpr uint32_t depth = 0x41c;
-	const uint32_t time = c.esp - 0x41c;
-	const civ3::TempFile temp(c, c.esp - 0x40c);
-	civ3::platform_at<platform::timer::local_time>(c, depth, time);
-	if (rc::rd16(c.mem, time) < 2003) return;
-	if (civ3::direct_at<civ3::crt::_access>(c, depth, civ3::globals::str_jaimo_zip, 4) != -1) return;
-	rc::wr8(c.mem, temp.addr, 0);
+	const auto time = civ3::Frame(c).local<uint16_t[8]>(depth);
+	const civ3::TempFile temp = civ3::Frame(c).local<civ3::TempFile>(0x40c);
+	civ3::platform_at<platform::timer::local_time>(c, depth, time.addr);
+	if (time[0] < 2003) return;
+	if (civ3::direct_at<civ3::crt::_access>(c, depth, ::source_literals::str_jaimo_zip.ptr().addr, 4) != -1) return;
+	temp.name().bytes()[0] = 0;
 	const civ3::gaddr<const char> file =
-		civ3::direct_at<civ3::save::decompress_file>(c, depth, temp, civ3::globals::str_civ3xinf_dat, 0u);
-	civ3::platform_at<platform::file::rename>(c, depth, file.addr, civ3::globals::str_jaimo_zip);
+		civ3::direct_at<civ3::save::decompress_file>(c, depth, temp, ::source_literals::str_civ3xinf_dat.ptr().addr, 0u);
+	civ3::platform_at<platform::file::rename>(c, depth, file.addr, ::source_literals::str_jaimo_zip.ptr().addr);
 	civ3::direct_at<civ3::save::temp_file_destruct>(c, depth, temp);
 }
 
@@ -667,11 +679,12 @@ void fix_terrain(Cpu& c, Map map) {
 // forest), or to coast.
 void fix_tundra_and_coasts(Cpu& c, Map map) {
 	constexpr uint32_t depth = 8;
-	const uint32_t dx_at = c.esp - 8, dy_at = c.esp - 4;
+	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(8);
+	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(4);
 	constexpr const char* fn = "map_fix_tundra_and_coasts";
 	for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map.tile_count()}; ++i) {
 		const auto tile = [&] { return at_index(c, depth, map, i); };
-		const auto marked = [&] { return (ask(c, depth, tile(), Tile::get_features_slot) & kept) != 0; };
+		const auto marked = [&] { return (tile().get_features_at(c, depth) & kept) != 0; };
 		const bool tundra = base_of(c, depth, tile()) == Tile::tundra;
 		if (!tundra && base_of(c, depth, tile()) != Tile::ocean && base_of(c, depth, tile()) != Tile::sea) continue;
 		const Place p = place_of(c, map, i, fn);
@@ -719,8 +732,9 @@ void fix_tundra_and_coasts(Cpu& c, Map map) {
 // The frame's locals are at the original's places.
 void choose_terrain_art(Cpu& c, Map map) {
 	constexpr uint32_t depth = 0x98;
-	const Random rng(c, c.esp - depth), rng2(c, c.esp - 0x78);
-	const uint32_t dx_at = c.esp - 0x3c, dy_at = c.esp - 0x50;
+	const Random rng = civ3::Frame(c).local<Random>(depth), rng2 = civ3::Frame(c).local<Random>(0x78);
+	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(0x3c);
+	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(0x50);
 	constexpr const char* fn = "map_choose_terrain_art";
 	bool found_again = false;
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
@@ -762,14 +776,14 @@ void choose_terrain_art(Cpu& c, Map map) {
 				if (message) civ3::platform_at<platform::process::debug_output>(c, depth, message);
 				return true;
 			};
-			if (take(wrapped(map, x16, y16, odd ? 1 : -1, -1), true, globals::str_fixed_1st_try)) continue;
-			if (take(wrapped(map, x16, y16, odd ? -1 : 1, -1), true, globals::str_fixed_2nd_try)) continue;
+			if (take(wrapped(map, x16, y16, odd ? 1 : -1, -1), true, ::source_literals::str_fixed_1st_try.ptr().addr)) continue;
+			if (take(wrapped(map, x16, y16, odd ? -1 : 1, -1), true, ::source_literals::str_fixed_2nd_try.ptr().addr)) continue;
 			if (!take(wrapped(map, x16, y16, 0, -2), false, 0)) continue;
 			found_again = true;
 			const Place below = wrapped(map, x16, y16, 0, 2);
 			if (on_map(map, below) && is_water(c, depth, at_xy(c, depth, map, below.x, below.y)))
 				set_terrain(c, depth, at_xy(c, depth, map, below.x, below.y), Tile::coast, below.x, below.y);
-			civ3::platform_at<platform::process::debug_output>(c, depth, globals::str_fixed_3rd_try);
+			civ3::platform_at<platform::process::debug_output>(c, depth, ::source_literals::str_fixed_3rd_try.ptr().addr);
 		}
 
 		// The set (-1 for none) and the picture.
@@ -885,9 +899,9 @@ void choose_terrain_art(Cpu& c, Map map) {
 				}
 			}
 		}
-		virtual_at(c, depth, tile().addr, Tile::set_art, {(u32(set) << 8) | (picture & 0xffff)});
+		tile().set_art_at(c, depth, (u32(set) << 8) | (picture & 0xffff));
 	}
-	if (found_again) virtual_at(c, depth, map.addr, Map::find_landmasses_slot);
+	if (found_again) ::civ3::Map(c, map.addr).find_landmasses_at(c, depth);
 }
 
 } // namespace civ3::map

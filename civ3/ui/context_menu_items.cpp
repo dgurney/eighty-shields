@@ -2,19 +2,27 @@
 // constructor, destructors and clears, the search of an item by id, the
 // items' flags and the measure of their text that its width follows.
 
-#include "civ3/crt/runtime.h"
+#include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
+#include "civ3/engine/native/fonts.h"
+#include "civ3/engine/native/form.h"
+#include "civ3/engine/native/window_create.h"
+#include "civ3/ui/controls.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_menu_gap, "  ");
+
+} // namespace source_literals
+} // namespace
+
+#include "civ3/crt/runtime.h"
 #include "civ3/ui/context_menu.h"
+#include "civ3/ui/check_box.h"
 
 #include <cstring>
 
-CIV3_HAND_WRITTEN(form_construct);
-CIV3_HAND_WRITTEN(form_destruct);
-CIV3_HAND_WRITTEN(form_reset);
-CIV3_HAND_WRITTEN(window_close);
-CIV3_HAND_WRITTEN(font_text_width);
-CIV3_HAND_WRITTEN(font_text_width_n);
-CIV3_HAND_WRITTEN(window_create);
 
 namespace civ3::ui {
 
@@ -29,21 +37,23 @@ int32_t scale(int32_t size, int32_t by, int32_t over) { return s32(u32(size) * u
 // The menus' font, the default one where none is set yet, which the
 // original sets on the way.
 uint32_t menu_font(rc::Cpu& c) {
-	if (!rc::rd32(c.mem, globals::font_14)) rc::wr32(c.mem, globals::font_14, rc::rd32(c.mem, globals::default_font));
-	return rc::rd32(c.mem, globals::font_14);
+	if (!context_menu_font(c)) context_menu_font(c).set(default_font_ptr(c).get());
+	return context_menu_font(c).get();
 }
 
 int32_t text_width(rc::Cpu& c, uint32_t text) {
-	return s32(call_method(c, civ3_font_text_width, rc::rd32(c.mem, globals::font_14), {text}));
+	return s32(civ3::direct<civ3::engine::font_text_width>(c, civ3::DrawingFont(c, context_menu_font(c).get()),
+		text));
 }
 
 // The gap on each side of an item's text and what follows its '|'.
-int32_t gap_width(rc::Cpu& c) { return text_width(c, globals::str_menu_gap); }
+int32_t gap_width(rc::Cpu& c) { return text_width(c, ::source_literals::str_menu_gap.ptr().addr); }
 
 // The drawing hooks of a new or cleared menu.
 void reset_hooks(rc::Cpu& c, ContextMenu self) {
-	self.item_hook() = rc::rd32(c.mem, globals::menu_hooks);
-	self.draw_hook() = rc::rd32(c.mem, globals::menu_hooks + 4);
+	const ContextMenuDrawHooks hooks = context_menu_draw_hooks(c);
+	self.item_hook() = hooks.item().get();
+	self.draw_hook() = hooks.menu().get();
 }
 
 // Each item's texts freed, as the destructor and the clear free them.
@@ -83,10 +93,10 @@ void context_menu_item_clear(rc::Cpu&, MenuItem self) {
 }
 
 ContextMenu context_menu_construct(rc::Cpu& c, ContextMenu self) {
-	call_method(c, civ3_form_construct, self.addr);
+	civ3::direct<civ3::engine::form_construct>(c, civ3::Form(c, self.addr));
 	for (uint32_t k = 0; k < ContextMenu::capacity; ++k) direct<context_menu_item_construct>(c, self.items()[k]);
-	self.form().window().vtable() = globals::context_menu_vtable;
-	self.form().surface().vtable() = globals::context_menu_surface_vtable;
+	self.form().window().vtable() = CIV3_VTABLE(context_menu_vtable).addr;
+	self.form().surface().vtable() = CIV3_VTABLE(context_menu_surface_vtable).addr;
 	for (uint32_t k = 0; k < ContextMenu::capacity; ++k) direct<context_menu_item_clear>(c, self.items()[k]);
 	self.unknown_2178() = 0;
 	self.hook() = 0;
@@ -107,12 +117,12 @@ ContextMenu context_menu_construct(rc::Cpu& c, ContextMenu self) {
 }
 
 void context_menu_destruct(rc::Cpu& c, ContextMenu self) {
-	self.form().window().vtable() = globals::context_menu_vtable;
-	self.form().surface().vtable() = globals::context_menu_surface_vtable;
+	self.form().window().vtable() = CIV3_VTABLE(context_menu_vtable).addr;
+	self.form().surface().vtable() = CIV3_VTABLE(context_menu_surface_vtable).addr;
 	free_texts(c, self, false);
 	self.dirty() = 1;
 	reset_hooks(c, self);
-	call_method(c, civ3_form_destruct, self.addr);
+	civ3::direct<civ3::engine::form_destruct>(c, civ3::Form(c, self.addr));
 }
 
 ContextMenu context_menu_delete(rc::Cpu& c, ContextMenu self, uint32_t flags) {
@@ -124,7 +134,8 @@ ContextMenu context_menu_delete(rc::Cpu& c, ContextMenu self, uint32_t flags) {
 int32_t context_menu_create(rc::Cpu& c, ContextMenu self, uint32_t owner) {
 	menu_font(c);
 	self.owner() = owner;
-	const int32_t error = s32(call_method(c, civ3_window_create, self.addr, {0, 0, 0, 0, 0, 0, 0, 0, 0}));
+	const int32_t error = s32(civ3::direct<civ3::engine::window_create>(c, civ3::Form(c, self.addr), 0, 0, 0, 0, 0,
+		0, civ3::Window(c, 0), civ3::Window(c, 0), civ3::engine::WindowFrameMetrics(c, 0)));
 	self.form().surface().markup() = 0;
 	direct<context_menu_clear_items>(c, self);
 	self.row_height() = 0;
@@ -133,7 +144,7 @@ int32_t context_menu_create(rc::Cpu& c, ContextMenu self, uint32_t owner) {
 
 void context_menu_reset(rc::Cpu& c, ContextMenu self) {
 	direct<context_menu_clear_items>(c, self);
-	call_method(c, civ3_form_reset, self.addr);
+	civ3::direct<civ3::engine::form_reset>(c, civ3::Form(c, self.addr));
 	self.chosen() = -1;
 	self.unknown_2178() = 0;
 	self.run_flag() = 0;
@@ -232,7 +243,7 @@ void context_menu_measure_item(rc::Cpu& c, ContextMenu self, int32_t index) {
 	if (!text) return;
 	// What is drawn before the text: the check mark and the icon.
 	int32_t before = 0;
-	if (item.flags() & MenuItem::checked) before = Sprite(c, rc::rd32(c.mem, globals::check_box_images + 8)).width();
+	if (item.flags() & MenuItem::checked) before = check_box_marks(c)[2]->width();
 	if (item.flags() & MenuItem::has_icon)
 		before += scale(Sprite(c, item.icon()).trimmed_width(), self.icon_scale_x(), self.icon_scale());
 	const int32_t old = self.text_width();
@@ -259,11 +270,12 @@ void context_menu_measure(rc::Cpu& c, ContextMenu self, gaddr<const char> text) 
 		return;
 	}
 	const auto width = [&] {
-		const char* s = ptr(c, text.addr);
-		if (const char* bar = std::strchr(s, '|')) {
-			const uint32_t length = static_cast<uint32_t>(bar - s);
+		const size_t bar = Bytes(c, text).str().find('|');
+		if (bar != std::string_view::npos) {
+			const uint32_t length = static_cast<uint32_t>(bar);
 			const int32_t head =
-			    s32(call_method(c, civ3_font_text_width_n, rc::rd32(c.mem, globals::font_14), {text.addr, length}));
+			    s32(civ3::direct<civ3::engine::font_text_width_n>(c,
+				    civ3::DrawingFont(c, context_menu_font(c).get()), text.addr, static_cast<int32_t>(length)));
 			const int32_t gap = gap_width(c);
 			return head + 2 * gap + text_width(c, text.addr + length + 1);
 		}
@@ -281,8 +293,8 @@ int32_t context_menu_chosen(rc::Cpu&, ContextMenu self) {
 }
 
 void window_dismiss(rc::Cpu& c, Window self) {
-	call_virtual(c, self.addr, Window::end_modal_slot);
-	call_method(c, civ3_window_close, self.addr);
+	::civ3::Window(c, self.addr).end_modal(c);
+	civ3::direct<civ3::ui::window_close>(c, civ3::Window(c, self.addr));
 }
 
 } // namespace civ3::ui
@@ -309,8 +321,7 @@ CIV3_ADAPTER(window_dismiss, civ3::ui::window_dismiss);
 
 // The deleting destructor of the menu's surface part (its vtable's slot 3):
 // `this` moved back to the menu.
-CIV3_THISCALL(context_menu_surface_delete, 1) {
-	return civ3::direct<civ3::ui::context_menu_delete>(c, civ3::ContextMenu(c, c.ecx - civ3::Form::surface_at),
-	                                                   A(0))
-	    .addr;
+civ3::ContextMenu civ3::ui::context_menu_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags) {
+	return direct<context_menu_delete>(c, ContextMenu(c, Form::from_surface(surface).addr), flags);
 }
+CIV3_ADAPTER(context_menu_surface_delete, civ3::ui::context_menu_surface_delete);

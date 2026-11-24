@@ -9,6 +9,9 @@
 
 namespace civ3::map {
 
+CIV3_GLOBAL(nearest_city_distance, nearest_city_distance, int32_t);
+CIV3_GLOBAL(nearest_city_steps, nearest_city_steps, int32_t);
+
 // A lake: water of a landmass of so many tiles or fewer.
 inline constexpr int32_t lake_tiles = 20;
 

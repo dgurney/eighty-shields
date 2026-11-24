@@ -9,6 +9,66 @@ use civ3_gen_checks::{invariants, real_biq};
 use civ3_gen_world::world;
 use std::sync::LazyLock;
 
+/// A completed wonder tests the screen player's spy at 0x004b98c1, including slots
+/// beyond the four populated by make_world. Player start clears the flags
+/// (0x00567c80); keep any missions a fixture has already established.
+pub(super) fn settle_spies(st: &mut civ3_gen::state::State, players: i64) {
+    for player in cq::PLAYERS..invariants::PLAYERS as i64 {
+        let spies = players + player * cq::PLAYER_SIZE + PLAYER_SPY;
+        if !(0..invariants::PLAYERS as i64).any(|target| st.contains_write(spies + target)) {
+            st.write(spies, &[0; invariants::PLAYERS]);
+        } else {
+            for target in 0..invariants::PLAYERS as i64 {
+                if !st.contains_write(spies + target) {
+                    st.write(spies + target, &[0]);
+                }
+            }
+        }
+    }
+}
+
+/// The production world can generate citizens of any of its three civilizations.
+/// The population loss at 0x004ba230 uses the result of race_player
+/// (0x00539d60) as a player index. Each of those races needs a started slot;
+/// game_start_players (0x005a0050) starts the barbarians in slot 0 with race 0,
+/// and the lookup includes eliminated players. Keep the first assignment for
+/// each civilization and use duplicate slots for the unrepresented ones.
+fn settle_citizen_nations(
+    st: &mut civ3_gen::state::State,
+    places: &civ3_gen_world::cx::Places,
+    civilizations: i64,
+) {
+    use civ3_gen_stubs::marks::map_scenario::{RACE_ID, RACE_SEARCH_AT, RACE_SEARCH_MARK};
+    let players = places["players"];
+    let mut missing = ((1 << cq::PLAYERS) - 1) & !1;
+    let mut unassigned = Vec::new();
+    for slot in 1..cq::PLAYERS {
+        let at = players + cq::PLAYER_SIZE * slot + PLAYER_RACE;
+        match st.read_word32(at) {
+            Some(race) if (1..cq::PLAYERS).contains(&race) && missing & (1 << race) != 0 => {
+                missing &= !(1 << race);
+            }
+            _ => unassigned.push(slot),
+        }
+    }
+    st.write32(players + PLAYER_RACE, 0);
+    for (slot, race) in unassigned.into_iter().zip((1..cq::PLAYERS).filter(|race| missing & (1 << race) != 0)) {
+        st.write32(players + cq::PLAYER_SIZE * slot + PLAYER_RACE, race);
+    }
+    // scenario_read_civilizations (0x005961f0) puts records at their own IDs.
+    for slot in 0..cq::PLAYERS {
+        let id = civilizations + CIV_SIZE * slot + RACE_ID;
+        if st.read_word32(id).is_none() {
+            st.write32(id, slot);
+        }
+        if let Some(&races) = places.get("players_race") {
+            let race = read32(st, players + cq::PLAYER_SIZE * slot + PLAYER_RACE);
+            st.write32(races + cq::PLAYER_SIZE * slot, race);
+        }
+    }
+    st.write32(RACE_SEARCH_AT, RACE_SEARCH_MARK);
+}
+
 /// Globals choose the final player mask after the phase world shrinks its GOVT
 /// count. All GOVS records are placed already (government_world); expose the ones
 /// active players need, leaving every valid state and every random draw alone (#345).
@@ -32,6 +92,41 @@ pub(super) fn settle_governments(st: &mut civ3_gen::state::State, places: &civ3_
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn screen_player_seven_has_initialized_spy_flags() {
+        let mut st = civ3_gen::state::State::default();
+        let players = 0x20000000;
+        let spies = players + 7 * cq::PLAYER_SIZE + PLAYER_SPY;
+        st.write(spies + 3, &[1]);
+        settle_spies(&mut st, players);
+        assert_eq!(st.read_written(spies + 2, 1), Some(&[0][..]));
+        assert_eq!(st.read_written(spies + 3, 1), Some(&[1][..]));
+    }
+
+    #[test]
+    fn four_citizen_nations_have_started_player_slots() {
+        use civ3_gen_stubs::marks::map_scenario::{RACE_ID, RACE_SEARCH_AT, RACE_SEARCH_MARK};
+        let mut st = civ3_gen::state::State::default();
+        let players = 0x21000000;
+        let civilizations = 0x23000000;
+        let places = civ3_gen_world::cx::Places::from([
+            ("players".into(), players),
+            ("players_race".into(), players + PLAYER_RACE),
+        ]);
+        for (sample, expected) in [([0, 3, 1, 2], [0, 3, 1, 2]), ([2, 3, 1, 3], [0, 3, 1, 2])] {
+            for (slot, race) in sample.into_iter().enumerate() {
+                st.write32(players + slot as i64 * cq::PLAYER_SIZE + PLAYER_RACE, race);
+            }
+            settle_citizen_nations(&mut st, &places, civilizations);
+            assert_eq!(st.read_word32(RACE_SEARCH_AT), Some(RACE_SEARCH_MARK));
+            for (slot, race) in expected.into_iter().enumerate() {
+                let slot = slot as i64;
+                assert_eq!(st.read_word32(civilizations + slot * CIV_SIZE + RACE_ID), Some(slot));
+                assert_eq!(st.read_word32(players + slot * cq::PLAYER_SIZE + PLAYER_RACE), Some(race));
+            }
+        }
+    }
 
     #[test]
     fn government_count_follows_the_final_active_players() {
@@ -302,6 +397,12 @@ pub fn phase_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     // allocation fails.
     cx.ctx.allocations_hold = true;
     make_world(cx, None, false)?;
+    let production = cx.ctx.function == "player_do_production_phase";
+    if production {
+        // The units made below inherit their owners' races.
+        let civilizations = turn(cx.ctx).civ;
+        settle_citizen_nations(cx.st, cx.places, civilizations);
+    }
     let q = query(cx.ctx).clone();
     let players = cx.places["players"];
     let game = cx.places["game"];
@@ -500,6 +601,10 @@ pub fn phase_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     // The world's unit (SPAWNED_UNIT) is the player's: the one it spawns, and the one it would disband.
     let spawned = read32(cx.st, SPAWNED_UNIT);
     cx.st.write32(spawned + UNIT_OWNER, k);
+    if production {
+        let race = read32(cx.st, player + PLAYER_RACE);
+        cx.st.write32(spawned + UNIT_RACE, race);
+    }
     turn(cx.ctx).phase_government = government;
     let scenario = cx.places["scenario"];
     // The transition government (anarchy): the scenario's, its first GOVT record in the stock rules, or none.
@@ -524,7 +629,12 @@ pub fn phase_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     }
     cx.st.write32(game + cq::GAME_PLAYER_BITS, bits);
     let n = bits.count_ones() as i64;
-    players_less_one(cx);
+    if production {
+        // All four slots started at 0x005a0050. Elimination (0x00568950) clears active bits but keeps the slots.
+        cx.st.write32(game + GAME_UNKNOWN_144, cq::PLAYERS - 1);
+    } else {
+        players_less_one(cx);
+    }
     let v = cx.rng.choice(&[0, 2 * n - 3, 2 * n - 2, 4 * n - 4, 4 * n - 3, 200]);
     cx.st.write32(game + GAME_CITY_COUNT, v);
     // The players' power ranks (player.h's 0x24) as the game's ranking leaves them (game_power_ranking): the
@@ -567,6 +677,10 @@ pub fn phase_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     // as tribes too.
     let mut races = 0;
     for j in 0..cq::PLAYERS {
+        // Elimination (0x00568950) also clears the player's race bit.
+        if production && bits & (1 << j) == 0 {
+            continue;
+        }
         if let Some(race) = cx.st.read_word32(players + cq::PLAYER_SIZE * j + PLAYER_RACE) {
             races |= 1 << race;
         }

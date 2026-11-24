@@ -4,11 +4,13 @@
 // (0x0064a0be). There is no MSVC allocator here.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/guest/frame.h"
+#include "civ3/guest/override.h"
 #include "platform/heap.h"
 
 namespace {
 
-uint32_t heap(const rc::Cpu& c) { return rc::rd32(c.mem, civ3::globals::_crtheap); }
+CIV3_GLOBAL(heap, _crtheap, uint32_t);
 
 uint32_t rounded(uint32_t size) {
 	// Larger requests cannot fit the platform's guest address space. Avoid
@@ -29,12 +31,11 @@ civ3::gaddr<void> civ3::crt::operator_new(rc::Cpu& c, uint32_t size) {
 	return malloc(c, size);
 }
 
-void civ3::crt::free(rc::Cpu& c, gaddr<void> block) {
-	if (block.addr) c.eax = platform::heap::release(heap(c), block.addr);
-	else c.eax = rc::rd32(c.mem, c.fs_base);
+uint32_t civ3::crt::free(rc::Cpu& c, gaddr<void> block) {
+	return block.addr ? platform::heap::release(heap(c), block.addr) : exception_chain_head(c).get();
 }
 
-void civ3::crt::operator_delete(rc::Cpu& c, gaddr<void> block) { free(c, block); }
+uint32_t civ3::crt::operator_delete(rc::Cpu& c, gaddr<void> block) { return free(c, block); }
 
 civ3::gaddr<void> civ3::crt::realloc(rc::Cpu& c, gaddr<void> block, uint32_t size) {
 	if (!block.addr) return malloc(c, size);

@@ -94,6 +94,8 @@ CIV3_STRING(str_we_convert_city_with_wonder, "WE_CONVERT_CITY_WITH_WONDER");
 CIV3_STRING(str_wonderchange, "WONDERCHANGE");
 CIV3_STRING(str_writing, "WRITING");
 CIV3_STRING(str_zero, "0");
+CIV3_LITERAL(version_major, int32_t, 1);
+CIV3_LITERAL(version_minor, int32_t, 22);
 CIV3_LITERAL(version_letter, uint8_t, 32);
 
 } // namespace civ3::source_literals

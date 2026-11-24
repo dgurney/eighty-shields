@@ -2,6 +2,12 @@
 // MenuUnitItem): an item made of a unit, its copy, and their order in the
 // menu.
 
+#include "civ3/engine/files.h"
+#include "civ3/net/multiplayer.h"
+#include "civ3/game/labels.h"
+#include "civ3/game/scenario.h"
+#include "civ3/source_literals.h"
+#include "civ3/ui/source_literals.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/civilization.h"
@@ -15,40 +21,32 @@
 #include "civ3/guest/override.h"
 #include "civ3/ui/main_screen.h"
 
-CIV3_HAND_WRITTEN(unit_is_scientific_leader);
-CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_HAND_WRITTEN(race_player);
-CIV3_HAND_WRITTEN(player_civ_adjective);
-CIV3_HAND_WRITTEN(player_civ_formal_name);
-CIV3_HAND_WRITTEN(unit_containing_army);
-CIV3_HAND_WRITTEN(unit_attack_strength);
-CIV3_HAND_WRITTEN(unit_defence_strength);
-CIV3_HAND_WRITTEN(unit_max_hit_points);
-CIV3_HAND_WRITTEN(unit_max_move_points);
-CIV3_HAND_WRITTEN(unit_has_ability);
-CIV3_HAND_WRITTEN(clamp_int);
-CIV3_HAND_WRITTEN(tile_at);
+#include "civ3/engine/native/text_fields.h"
+#include "civ3/game/clamp.h"
+#include "civ3/guest/bytes.h"
 
 namespace civ3::ui {
 
 namespace {
 
+CIV3_GLOBAL(menu_items, menu_unit_items, MenuUnitItems);
+
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 biq::UnitType type_of(rc::Cpu& c, int32_t type) {
-	return Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(type)];
+	return civ3::the_scenario(c).unit_types()[u32(type)];
 }
 
 // The unit's army or transport, by the unit list's look-up, or none.
 Unit container_of(rc::Cpu& c, Unit u) { return Unit(c, the_unit_list(c).object(u.container())); }
 
-uint32_t name_of(rc::Cpu& c, Unit u) { return rc::rd8(c.mem, u.name().addr) ? u.name().addr : type_of(c, u.type()).name().addr; }
+uint32_t name_of(rc::Cpu& c, Unit u) { return u.name().bytes()[0] ? u.name().addr : type_of(c, u.type()).name().addr; }
 
 // strcmp's sign of two guest strings.
 int32_t compare_text(const rc::Cpu& c, uint32_t a, uint32_t b) {
-	for (;; ++a, ++b) {
-		const uint8_t x = rc::rd8(c.mem, a), y = rc::rd8(c.mem, b);
+	const Bytes left(c, a), right(c, b);
+	for (uint32_t i = 0;; ++i) {
+		const uint8_t x = left.at<uint8_t>(i), y = right.at<uint8_t>(i);
 		if (x != y) return x < y ? -1 : 1;
 		if (!x) return 0;
 	}
@@ -60,17 +58,17 @@ constexpr uint32_t network_cleared = 0x0c, reveal_all = 0x08;
 
 // Text appended to the temporary string, as strcat does.
 void append(rc::Cpu& c, uint32_t text) {
-	uint32_t end = globals::temp_str;
-	while (rc::rd8(c.mem, end)) ++end;
-	for (;; ++text, ++end) {
-		const uint8_t b = rc::rd8(c.mem, text);
-		rc::wr8(c.mem, end, b);
+	const Bytes buffer(c, civ3::temp_str(c).addr), source(c, text);
+	uint32_t end = static_cast<uint32_t>(buffer.str().size());
+	for (uint32_t i = 0;; ++i, ++end) {
+		const uint8_t b = source.at<uint8_t>(i);
+		buffer.at<uint8_t>(end) = b;
 		if (!b) break;
 	}
 }
 
 uint32_t label(rc::Cpu& c, uint32_t depth, uint32_t at) {
-	return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer, {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + at)});
+	return direct_at<engine::text_buffer_check_ptr>(c, depth, the_text_buffer(c), text_labels(c)[at / sizeof(uint32_t)].get()).addr;
 }
 
 } // namespace
@@ -124,8 +122,8 @@ uint8_t menu_units_before(rc::Cpu& c, uint32_t first, uint32_t second) {
 		if (b.addr == 1) return 0;
 		if (direct<unit_is_military_leader>(c, b)) return 1;
 		if (direct<unit_is_military_leader>(c, a)) return 0;
-		if (static_cast<uint8_t>(call_method(c, civ3_unit_is_scientific_leader, b.addr))) return 1;
-		if (static_cast<uint8_t>(call_method(c, civ3_unit_is_scientific_leader, a.addr))) return 0;
+		if (civ3::direct<civ3::units::is_scientific_leader>(c, civ3::Unit(c, b.addr))) return 1;
+		if (civ3::direct<civ3::units::is_scientific_leader>(c, civ3::Unit(c, a.addr))) return 0;
 		if (direct<units::has_ability>(c, b, 0xd)) return 1;
 		if (direct<units::has_ability>(c, a, 0xd)) return 0;
 		const Unit outer_a = container_of(c, a), outer_b = container_of(c, b);
@@ -189,7 +187,7 @@ void copy_item(MenuUnitItem to, MenuUnitItem from) {
 	to.idle() = from.idle().get();
 }
 
-uint32_t item_count(MenuUnitItems v) { return v.first() ? (v.last() - v.first()) / MenuUnitItem::size : 0; }
+uint32_t item_count(MenuUnitItems v) { return v.first() ? (v.last() - v.first().get()) / MenuUnitItem::size : 0; }
 
 } // namespace
 
@@ -204,7 +202,7 @@ MenuUnitItems menu_unit_items_construct(rc::Cpu& c, MenuUnitItems self) {
 	constexpr uint32_t padding = 0xb;
 	self.allocator() = 0;
 	dead_stack_copied(c, self.addr, 1);
-	self.first() = 0;
+	self.first().set(0);
 	self.last() = 0;
 	self.end() = 0;
 	const uint32_t room = direct<crt::operator_new>(c, n * MenuUnitItem::size).addr;
@@ -219,16 +217,16 @@ MenuUnitItems menu_unit_items_construct(rc::Cpu& c, MenuUnitItems self) {
 	}
 	// The old room freed, which an empty list has none of.
 	direct<crt::operator_delete>(c, gaddr<void>(self.first().get()));
-	self.first() = room;
+	self.first().set(room);
 	self.last() = room + n * MenuUnitItem::size;
 	self.end() = self.last().get();
 	return self;
 }
 
 uint32_t menu_unit_items_destroy(rc::Cpu& c) {
-	const MenuUnitItems self(c, globals::menu_unit_items);
+	const MenuUnitItems self = menu_items(c);
 	direct<crt::operator_delete>(c, gaddr<void>(self.first().get()));
-	self.first() = 0;
+	self.first().set(0);
 	self.last() = 0;
 	self.end() = 0;
 	return 0;
@@ -245,7 +243,7 @@ uint32_t menu_unit_items_erase(rc::Cpu& c, MenuUnitItems self, uint32_t from, ui
 void menu_unit_items_resize(rc::Cpu& c, MenuUnitItems self, uint32_t n, MenuUnitItem value) {
 	const uint32_t size = item_count(self);
 	if (n <= size) {
-		if (self.first() && n < size) self.last() = self.first() + n * MenuUnitItem::size;
+		if (self.first() && n < size) self.last() = self.first()[n].addr;
 		return;
 	}
 	const uint32_t more = n - size;
@@ -255,12 +253,12 @@ void menu_unit_items_resize(rc::Cpu& c, MenuUnitItems self, uint32_t n, MenuUnit
 		const uint32_t grown = size + (self.first() && size > more ? size : more);
 		const uint32_t room = direct<crt::operator_new>(c, static_cast<int32_t>(grown) < 0 ? 0 : grown * MenuUnitItem::size).addr;
 		at = room;
-		for (uint32_t k = self.first(); k != self.last(); k += MenuUnitItem::size, at += MenuUnitItem::size) {
+		for (uint32_t k = self.first().get(); k != self.last(); k += MenuUnitItem::size, at += MenuUnitItem::size) {
 			copy_item(MenuUnitItem(c, at), MenuUnitItem(c, k));
 			civ3::dead_stack_copied(c, at + padding_at, 1);
 		}
 		direct<crt::operator_delete>(c, gaddr<void>(self.first().get()));
-		self.first() = room;
+		self.first().set(room);
 		self.end() = room + grown * MenuUnitItem::size;
 	}
 	for (uint32_t k = 0; k < more; ++k, at += MenuUnitItem::size) {
@@ -279,37 +277,40 @@ void menu_unit_item_write_text(rc::Cpu& c, MenuUnitItem self) {
 	// frame's number text is where the original has it; its calls go at
 	// their depths in it, which change as it pushes and pops ebp.
 	constexpr uint32_t depth = 0x6c, later = 0x68;
-	const uint32_t digits = c.esp - 0x50;
+	const uint32_t digits = Frame(c).local<uint8_t>(0x50).addr;
 	const auto number = [&](int32_t v) {
 		crt::write_decimal(c, digits, v);
 		append(c, digits);
 	};
-	rc::wr8(c.mem, globals::temp_str, 0);
-	for (int32_t k = 0; k < self.depth(); ++k) append(c, globals::str_indent);
+	civ3::temp_str(c).bytes()[0] = 0;
+	for (int32_t k = 0; k < self.depth(); ++k) append(c, ::civ3::source_literals::str_indent.ptr().addr);
 	const Unit u(c, self.unit());
-	const int32_t screen = static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player));
-	const auto army = [&](uint32_t at) { return method_at(c, at, civ3_unit_containing_army, u.addr) != 0; };
-	const auto multiplayer = [&](uint32_t at) { return static_cast<uint8_t>(call_at(c, at, civ3_is_multiplayer)) != 0; };
+	const int32_t screen = civ3::the_main_screen(c).screen_player().get();
+	const auto army = [&](uint32_t at) { return civ3::direct_at<civ3::units::containing_army>(c, at,
+		civ3::Unit(c, u.addr)).addr != 0; };
+	const auto multiplayer = [&](uint32_t at) { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c,
+		at)) != 0; };
 	const Game game = the_game(c);
 	if (u.owner() == screen) {
 		if (!army(depth)) append(c, label(c, depth, u.state() == Unit::fortified ? 0x400 : 0x3fc));
-		if (u.race() != player(c, u32(rc::rd32(c.mem, globals::screen_player))).race()) {
-			const biq::Civilization civ = Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[u32(u.race())];
-			const uint32_t of = method_at(c, depth, civ3_race_player, civ.addr);
-			append(c, globals::str_space);
-			append(c, globals::str_open_paren);
-			append(c, method_at(c, depth, civ3_player_civ_adjective, player(c, of).addr));
-			append(c, globals::str_close_paren);
+		if (u.race() != player(c, u32(static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get()))).race()) {
+			const biq::Civilization civ = civ3::the_scenario(c).civilizations()[u32(u.race())];
+			const uint32_t of = static_cast<uint32_t>(civ3::direct_at<civ3::biq::civilization::player>(c, depth,
+				civ3::biq::Civilization(c, civ.addr)));
+			append(c, ::civ3::source_literals::str_space.ptr().addr);
+			append(c, ::civ3::source_literals::str_open_paren.ptr().addr);
+			append(c, civ3::direct_at<civ3::players::civ_adjective>(c, depth, civ3::Player(c, player(c, of).addr)).addr);
+			append(c, ::civ3::source_literals::str_close_paren.ptr().addr);
 		}
 	} else if (u.owner() == 0) {
-		const biq::Civilization barbarians = Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[0];
+		const biq::Civilization barbarians = civ3::the_scenario(c).civilizations()[0];
 		append(c, barbarians.city_names()[u32(u.barbarian_tribe())].text().addr);
 	} else {
 		// A unit of ability 0x11 [guess: one that hides its owner] shows its
 		// owner only where the debug bits reveal all, which a network game
 		// clears.
 		bool shown = true;
-		if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_has_ability, u.addr, {0x11})) && screen != -1 && screen != 0) {
+		if (civ3::direct_at<civ3::units::has_ability>(c, depth, civ3::Unit(c, u.addr), 0x11) && screen != -1 && screen != 0) {
 			if (multiplayer(depth)) game.debug_bits() = game.debug_bits() & ~network_cleared;
 			shown = (game.debug_bits() & reveal_all) == reveal_all;
 		}
@@ -317,72 +318,79 @@ void menu_unit_item_write_text(rc::Cpu& c, MenuUnitItem self) {
 			// Where the screen player sees the tile, the label before it. The
 			// four masks are kept in the frame where the original keeps them.
 			const int32_t x = u.x(), y = u.y();
-			const uint32_t v0 = c.esp - 0x54, v1 = c.esp - 0x58, v2 = c.esp - 0x5c;
-			rc::wr32(c.mem, v0, Tile(c, call_at(c, depth, civ3_tile_at, {u32(x), u32(y)})).visible()[0]);
-			rc::wr32(c.mem, v1, Tile(c, call_at(c, depth + 8, civ3_tile_at, {u32(x), u32(y)})).visible()[1]);
-			rc::wr32(c.mem, v2, Tile(c, call_at(c, depth + 0x10, civ3_tile_at, {u32(x), u32(y)})).visible()[2]);
-			const uint32_t recon = Tile(c, call_at(c, depth + 0x18, civ3_tile_at, {u32(x), u32(y)})).visible_by_recon();
+			const Frame frame(c);
+			Local<uint32_t> v0 = frame.local<uint32_t>(0x54), v1 = frame.local<uint32_t>(0x58),
+			    v2 = frame.local<uint32_t>(0x5c);
+			v0 = Tile(c, civ3::direct_at<civ3::map::tile_at>(c, depth, x, y).addr).visible()[0];
+			v1 = Tile(c, civ3::direct_at<civ3::map::tile_at>(c, depth + 8, x, y).addr).visible()[1];
+			v2 = Tile(c, civ3::direct_at<civ3::map::tile_at>(c, depth + 0x10, x, y).addr).visible()[2];
+			const uint32_t recon = Tile(c, civ3::direct_at<civ3::map::tile_at>(c, depth + 0x18, x, y).addr).visible_by_recon();
 			const uint32_t bit = 1u << (player(c, u32(screen)).id() & 0x1f);
-			if ((recon | rc::rd32(c.mem, v2) | rc::rd32(c.mem, v1) | rc::rd32(c.mem, v0)) & bit) {
+			if ((recon | v2.get() | v1.get() | v0.get()) & bit) {
 				append(c, label(c, depth, 0x404));
-				append(c, globals::str_space);
+				append(c, ::civ3::source_literals::str_space.ptr().addr);
 			}
-			append(c, method_at(c, depth, civ3_player_civ_formal_name, player(c, u32(u.owner())).addr));
-			append(c, globals::str_comma);
+			append(c, civ3::direct_at<civ3::players::civ_formal_name>(c, depth,
+				civ3::Player(c, player(c, u32(u.owner())).addr)).addr);
+			append(c, ::civ3::source_literals::str_comma.ptr().addr);
 		}
 	}
-	append(c, globals::str_space);
-	if (static_cast<int32_t>(method_at(c, depth, civ3_unit_attack_strength, u.addr)) > 0 ||
-	    static_cast<int32_t>(method_at(c, depth, civ3_unit_defence_strength, u.addr)) > 0) {
-		append(c, Ptr<biq::Experience>(c.mem, globals::scenario_experience)[u32(u.experience())].name().addr);
-		if (u.status() & Unit::made_leader) append(c, globals::str_star);
-		append(c, globals::str_space);
+	append(c, ::civ3::source_literals::str_space.ptr().addr);
+	if (civ3::direct_at<civ3::units::attack_strength>(c, depth, civ3::Unit(c, u.addr)) > 0 ||
+	    civ3::direct_at<civ3::units::defence_strength>(c, depth, civ3::Unit(c, u.addr)) > 0) {
+		append(c, civ3::the_scenario(c).experience()[u32(u.experience())].name().addr);
+		if (u.status() & Unit::made_leader) append(c, ::civ3::source_literals::str_star.ptr().addr);
+		append(c, ::civ3::source_literals::str_space.ptr().addr);
 		if (!army(depth)) {
-			append(c, globals::str_open_paren);
+			append(c, ::civ3::source_literals::str_open_paren.ptr().addr);
 			// The clamp's bounds are pushed before the hit points are asked.
-			const int32_t most = static_cast<int32_t>(method_at(c, depth + 8, civ3_unit_max_hit_points, u.addr));
-			const int32_t left = static_cast<int32_t>(call_at(c, depth, civ3_clamp_int, {u32(most - u.damage()), 0, 9999}));
+			const int32_t most = civ3::direct_at<civ3::units::max_hit_points>(c, depth + 8,
+				civ3::Unit(c, u.addr));
+			const int32_t left = direct_at<clamp_int>(c, depth, most - u.damage(), 0, 9999);
 			number(left);
-			append(c, globals::str_slash);
-			number(static_cast<int32_t>(method_at(c, depth, civ3_unit_max_hit_points, u.addr)));
-			append(c, globals::str_close_paren);
-			append(c, globals::str_space);
+			append(c, ::civ3::source_literals::str_slash.ptr().addr);
+			number(civ3::direct_at<civ3::units::max_hit_points>(c, depth,
+				civ3::Unit(c, u.addr)));
+			append(c, ::civ3::source_literals::str_close_paren.ptr().addr);
+			append(c, ::civ3::source_literals::str_space.ptr().addr);
 		}
 	}
 	append(c, name_of(c, u));
-	append(c, globals::str_space);
+	append(c, ::civ3::source_literals::str_space.ptr().addr);
 	if (const Unit in = container_of(c, u)) {
 		append(c, label(c, depth, 0x304));
-		append(c, globals::str_space);
+		append(c, ::civ3::source_literals::str_space.ptr().addr);
 		append(c, name_of(c, in));
-		append(c, globals::str_space);
+		append(c, ::civ3::source_literals::str_space.ptr().addr);
 	}
-	append(c, globals::str_open_paren);
-	number(static_cast<int32_t>(method_at(c, depth, civ3_unit_attack_strength, u.addr)));
+	append(c, ::civ3::source_literals::str_open_paren.ptr().addr);
+	number(civ3::direct_at<civ3::units::attack_strength>(c, depth, civ3::Unit(c, u.addr)));
 	const biq::UnitType type = type_of(c, u.type());
 	if (type.bombard_strength() > 0) {
-		append(c, globals::str_open_paren);
+		append(c, ::civ3::source_literals::str_open_paren.ptr().addr);
 		number(type.bombard_strength());
-		append(c, globals::str_close_paren);
+		append(c, ::civ3::source_literals::str_close_paren.ptr().addr);
 	}
-	append(c, globals::str_dot);
-	number(static_cast<int32_t>(method_at(c, later, civ3_unit_defence_strength, u.addr)));
+	append(c, ::civ3::source_literals::str_dot.ptr().addr);
+	number(civ3::direct_at<civ3::units::defence_strength>(c, later, civ3::Unit(c, u.addr)));
 	// Its moves, but for an immobile unit or one in an army: those left of
 	// the screen player's, and its most, in whole moves.
-	if (!static_cast<uint8_t>(method_at(c, later, civ3_unit_has_ability, u.addr, {biq::UnitType::immobile})) && !army(later)) {
-		append(c, globals::str_dot);
-		if (u.owner() == static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player))) {
+	if (!civ3::direct_at<civ3::units::has_ability>(c, later, civ3::Unit(c, u.addr),
+		static_cast<int32_t>(biq::UnitType::immobile)) && !army(later)) {
+		append(c, ::civ3::source_literals::str_dot.ptr().addr);
+		if (u.owner() == civ3::the_main_screen(c).screen_player().get()) {
 			const int32_t used = u.moves_used();
-			const int32_t left = static_cast<int32_t>(method_at(c, later, civ3_unit_max_move_points, u.addr)) - used;
+			const int32_t left = civ3::direct_at<civ3::units::max_move_points>(c, later,
+				civ3::Unit(c, u.addr)) - used;
 			const int32_t now = left < 0 ? 0 : left > 9999 ? 9999 : left;
-			const int32_t rate = static_cast<int32_t>(rc::rd32(c.mem, globals::scenario_road_movement_rate));
+			const int32_t rate = static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario(c).rules().road_movement_rate().get()));
 			number((rate + now - 1) / rate);
-			append(c, globals::str_slash);
+			append(c, ::civ3::source_literals::str_slash.ptr().addr);
 		}
-		const int32_t rate = static_cast<int32_t>(rc::rd32(c.mem, globals::scenario_road_movement_rate));
-		number(static_cast<int32_t>(method_at(c, later, civ3_unit_max_move_points, u.addr)) / rate);
+		const int32_t rate = static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario(c).rules().road_movement_rate().get()));
+		number(civ3::direct_at<civ3::units::max_move_points>(c, later, civ3::Unit(c, u.addr)) / rate);
 	}
-	append(c, globals::str_close_paren);
+	append(c, ::civ3::source_literals::str_close_paren.ptr().addr);
 	// The debug bits cleared again where the game turned out to be a network
 	// one between two asks [guess: a leftover of an inlined check].
 	if (!multiplayer(later) && multiplayer(0x5c)) game.debug_bits() = game.debug_bits() & ~network_cleared;

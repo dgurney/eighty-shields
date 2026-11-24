@@ -4,6 +4,10 @@
 // (the walks' next slots, neighbor_offset's offsets), it stays where the
 // original has it, and the calls are below it.
 
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/game/scenario.h"
+#include "civ3/guest/override.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/civilization.h"
@@ -15,11 +19,15 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
-#include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(map_distance_sum);
-CIV3_HAND_WRITTEN(map_neighbor_index);
-CIV3_HAND_WRITTEN(city_upgrade_type);
+namespace {
+namespace source_literals {
+
+CIV3_LITERAL(float_one_sixth, float, 0x1.5555560000000p-3f);
+
+} // namespace source_literals
+} // namespace
+
 
 namespace {
 
@@ -49,20 +57,18 @@ constexpr uint32_t teleport_action = 1u << 15;
 constexpr uint32_t precision_strike_tech = 0x80;
 
 UnitType type_of(const Cpu& c, int32_t type) {
-	return civ3::Ptr<UnitType>(c.mem, civ3::globals::scenario_unit_types)[static_cast<uint32_t>(type)];
+	return civ3::the_scenario(c).unit_types()[static_cast<uint32_t>(type)];
 }
-int32_t road_rate(const Cpu& c) { return civ3::Field<int32_t>(c.mem, civ3::globals::scenario_road_movement_rate); }
+int32_t road_rate(const Cpu& c) { return civ3::the_scenario(c).rules().road_movement_rate(); }
 Unit unit(const Cpu& c, int32_t id) { return civ3::find_unit(civ3::the_unit_list(c), id); }
 
 // A player's race and its contact with another, as the original indexes
 // them: from the first player's.
-constexpr uint32_t player_size = sizeof(civ3::Player::Layout);
 int32_t race_of(const Cpu& c, int32_t player) {
-	return civ3::Field<int32_t>(c.mem, civ3::globals::players_race + static_cast<uint32_t>(player) * player_size);
+	return civ3::player(c, static_cast<uint32_t>(player)).race();
 }
 uint32_t contact_of(const Cpu& c, int32_t player, int32_t other) {
-	return civ3::Field<uint32_t>(c.mem, civ3::globals::players_contact + static_cast<uint32_t>(player) * player_size +
-	                                        4 * static_cast<uint32_t>(other));
+	return civ3::player(c, static_cast<uint32_t>(player)).contact()[static_cast<uint32_t>(other)];
 }
 
 // The tile's index, as the original inlines tile_at's: unchecked.
@@ -114,7 +120,7 @@ template <auto strength> int32_t army_strength(Cpu& c, const Unit& u) {
 	constexpr uint32_t depth = 8;
 	if (!unit_has(c, depth, u, UnitType::army)) return -1;
 	int32_t sum = -1, count = 0;
-	const Stack s{c, c.esp - depth};
+	const Stack s{c, civ3::Frame(c).local<int32_t>(depth).ptr()};
 	each_in_army(c, u, s, depth, false, [&](const Unit& other) {
 		++count;
 		const int32_t v = civ3::direct_at<strength>(c, depth, other);
@@ -158,7 +164,7 @@ int32_t army_type(rc::Cpu& c, Unit u) {
 	const int32_t x = u.x(), y = u.y();
 	if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) return no_type;
 	const Tile t = direct_at<map::tile>(c, depth, map, tile_index(map, x, y));
-	const Stack s{c, c.esp - depth};
+	const Stack s{c, civ3::Frame(c).local<int32_t>(depth).ptr()};
 	int32_t type = no_type;
 	for (int32_t slot = s.first(t, depth); slot != -1; slot = s.after()) {
 		const Unit other = unit(c, slot);
@@ -195,19 +201,18 @@ int32_t escorter_count(rc::Cpu& c, Unit u, bool here) {
 
 // Its callers read the upper half of ecx, which the original leaves at the
 // vector's elements where it finds one.
-int32_t next_escorter(rc::Cpu& c, Unit u, gaddr<int32_t> walk, bool first) {
-	Field<int32_t> slot(u.mem, walk.addr);
+ResultWithPointer<int32_t> next_escorter(rc::Cpu& c, Unit u, gaddr<int32_t> walk, bool first) {
+	civ3::Local<int32_t> slot = civ3::deref(c, walk);
 	if (first) slot = -1;
 	if (u.escorters().first().get()) {
 		for (uint32_t k = static_cast<uint32_t>(slot.get()) + 1; k < escorter_slots(u); ++k) {
 			if (escorter_at(u, k) == -1) continue;
 			slot = static_cast<int32_t>(k);
-			c.ecx = u.escorters().first().get();
-			return escorter_at(u, k);
+			return {escorter_at(u, k), u.escorters().first().get()};
 		}
 	}
 	slot = -1;
-	return -1;
+	return {-1, 0};
 }
 
 bool has_escorter(rc::Cpu&, Unit u, int32_t id) {
@@ -237,7 +242,7 @@ bool can_precision_strike(rc::Cpu& c, Unit u) {
 // entry esp (8 in the original's frame).
 int32_t max_move_points(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 4;
-	const Stack s{c, c.esp - depth};
+	const Stack s{c, civ3::Frame(c).local<int32_t>(depth).ptr()};
 	const auto by_type = [&] {
 		return direct_at<biq::unit_type::max_move_points>(c, depth, type_of(c, u.type()), u.owner().get());
 	};
@@ -262,14 +267,14 @@ int32_t max_hit_points(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 4;
 	int32_t hp = -1;
 	if (unit_has(c, depth, u, UnitType::army)) {
-		const Stack s{c, c.esp - depth};
+		const Stack s{c, civ3::Frame(c).local<int32_t>(depth).ptr()};
 		each_in_army(c, u, s, depth, true, [&](const Unit& other) {
 			const int32_t v = direct_at<max_hit_points>(c, depth, other);
 			hp = hp == -1 ? v : static_cast<int32_t>(static_cast<uint32_t>(hp) + static_cast<uint32_t>(v));
 		});
 	}
 	if (hp == -1) {
-		const auto levels = Ptr<biq::Experience>(c.mem, globals::scenario_experience);
+		const auto levels = civ3::the_scenario(c).experience();
 		hp = levels[static_cast<uint32_t>(u.experience().get())].base_hit_points();
 	}
 	const int32_t full =
@@ -295,14 +300,13 @@ int32_t defence_strength(rc::Cpu& c, Unit u) {
 bool can_see_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	const Map map = the_map(c);
 	const int32_t ux = u.x(), uy = u.y();
-	const auto d = static_cast<int32_t>(call_method(c, civ3_map_distance_sum, map.addr,
-	                                                {static_cast<uint32_t>(ux), static_cast<uint32_t>(uy),
-	                                                 static_cast<uint32_t>(x), static_cast<uint32_t>(y)}));
+	const auto d = civ3::direct<civ3::map::distance_sum>(c, civ3::Map(c, map.addr), ux, uy, x,
+		y);
 	const UnitType type = type_of(c, u.type());
 	if (type.unit_class() == UnitType::sea && (u.state() == fortified || u.state() == state_0f) && d <= 3) {
 		const auto tile = [&](int32_t tx, int32_t ty) { return direct<map::tile>(c, map, tile_index(map, tx, ty)); };
-		const auto landmass = [&](const Tile& t) { return static_cast<int16_t>(call_virtual(c, t.addr, Tile::get_landmass_slot)); };
-		if (static_cast<uint8_t>(call_virtual(c, tile(x, y).addr, Tile::is_water_slot))) {
+		const auto landmass = [&](const Tile& t) { return static_cast<int16_t>(::civ3::Tile(c, t.addr).get_landmass(c)); };
+		if (static_cast<uint8_t>(::civ3::Tile(c, tile(x, y).addr).is_water(c))) {
 			if (landmass(tile(x, y)) == landmass(tile(ux, uy))) return true;
 		}
 	}
@@ -311,9 +315,7 @@ bool can_see_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	if (type_has(c, 0, u.type(), UnitType::radar)) return true;
 	if (of_army != no_type && type_has(c, 0, of_army, UnitType::radar)) return true;
 	const uint32_t sight = direct<map::tile>(c, map, tile_index(map, ux, uy)).sight_mask();
-	const uint32_t n = call_method(c, civ3_map_neighbor_index, map.addr,
-	                               {static_cast<uint32_t>(ux), static_cast<uint32_t>(uy), static_cast<uint32_t>(x),
-	                                static_cast<uint32_t>(y), static_cast<uint32_t>(sight_tiles)});
+	const uint32_t n = static_cast<uint32_t>(civ3::direct<civ3::map::neighbor_index>(c, civ3::Map(c, map.addr), ux, uy, x, y, sight_tiles));
 	return (sight & 1u << (n & 31)) != 0;
 }
 
@@ -336,7 +338,7 @@ bool is_visible_to(rc::Cpu& c, Unit u, int32_t player, uint32_t unused) {
 	const int32_t of_army = direct_at<army_type>(c, depth, u);
 	if (!detects(u, UnitType::invisible, of_army)) return true;
 	if (player == -1) return false;
-	const biq::GameSetup setup(c, globals::game_setup);
+	const biq::GameSetup setup = civ3::the_scenario(c).game_setup();
 	const int32_t owner = u.owner();
 	if (direct_at<biq::game_setup::civ_alliance>(c, depth, setup, race_of(c, owner))) {
 		const int32_t ours = direct_at<biq::game_setup::civ_alliance>(c, depth, setup, race_of(c, owner));
@@ -345,12 +347,13 @@ bool is_visible_to(rc::Cpu& c, Unit u, int32_t player, uint32_t unused) {
 	if (contact_of(c, player, owner) & Player::military_map) return true;
 	const Map map = the_map(c);
 	const int32_t ux = u.x(), uy = u.y();
-	const uint32_t dx = c.esp - 8, dy = c.esp - 4;
-	const Stack s{c, c.esp + 8};
+	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(8);
+	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(4);
+	const Stack s{c, civ3::Frame(c).arg<int32_t>(1).ptr()};
 	for (int32_t n = 1; n < sight_tiles; ++n) {
-		direct_at<map::neighbor_offset>(c, depth, n, gaddr<int32_t>(dx), gaddr<int32_t>(dy));
+		direct_at<map::neighbor_offset>(c, depth, n, dx.ptr(), dy.ptr());
 		// Wrapped once, inline.
-		int32_t x = plus(ux, static_cast<int32_t>(rc::rd32(c.mem, dx))), y = plus(uy, static_cast<int32_t>(rc::rd32(c.mem, dy)));
+		int32_t x = plus(ux, dx.get()), y = plus(uy, dy.get());
 		const int32_t w = map.width(), h = map.height();
 		if (map.wrap_flags() & Map::wraps_x) x = wrapped(x, w);
 		if (map.wrap_flags() & Map::wraps_y) y = wrapped(y, h);
@@ -375,10 +378,10 @@ int32_t fortification_bonus(rc::Cpu& c, Unit u) {
 	if (type_of(c, outer.type()).unit_class() != UnitType::land) return 0;
 	const Map map = the_map(c);
 	const Tile t = direct<map::tile>(c, map, tile_index(map, outer.x(), outer.y()));
-	if (static_cast<uint8_t>(call_virtual(c, t.addr, Tile::is_water_slot))) return 0;
+	if (static_cast<uint8_t>(::civ3::Tile(c, t.addr).is_water(c))) return 0;
 	if (outer.state() != Unit::fortified) return 0;
 	if (direct<moves_left>(c, outer) <= 0) return 0;
-	return Field<int32_t>(c.mem, globals::scenario_fortification_defence_bonus);
+	return civ3::the_scenario(c).rules().fortification_defence_bonus();
 }
 
 int32_t moves_left(rc::Cpu& c, Unit u) {
@@ -416,7 +419,8 @@ void skip_turn(rc::Cpu& c, Unit u) {
 int32_t upgrade_type(rc::Cpu& c, Unit u) {
 	const City city = direct<map::city_at>(c, u.x(), u.y());
 	if (!city) return no_type;
-	return static_cast<int32_t>(call_method(c, civ3_city_upgrade_type, city.addr, {static_cast<uint32_t>(u.type().get())}));
+	return civ3::direct<civ3::cities::upgrade_type>(c, civ3::City(c, city.addr),
+		u.type().get());
 }
 
 // The army: the unit, or the army it is in. Its units are those on the
@@ -435,7 +439,7 @@ int32_t army_bonus(rc::Cpu& c, Unit u, bool defending) {
 	const Map map = the_map(c);
 	const int32_t x = u.x(), y = u.y();
 	if (!direct_at<map::in_bounds>(c, depth, map, x, y)) return 0;
-	const Stack s{c, c.esp - depth};
+	const Stack s{c, civ3::Frame(c).local<int32_t>(depth).ptr()};
 	const Tile t = direct_at<map::tile>(c, depth, map, tile_index(map, x, y));
 	float sum = 0;
 	int32_t count = 0;
@@ -448,7 +452,7 @@ int32_t army_bonus(rc::Cpu& c, Unit u, bool defending) {
 		sum = static_cast<float>(static_cast<double>(strength) + static_cast<double>(sum));
 	}
 	if (count == 0) return 0;
-	return civ3::ftol(static_cast<double>(sum) * static_cast<double>(civ3::load<float>(c.mem, globals::float_one_sixth)));
+	return civ3::ftol(static_cast<double>(sum) * static_cast<double>(::source_literals::float_one_sixth.get()));
 }
 
 } // namespace civ3::units
@@ -466,8 +470,8 @@ int32_t max_move_points(rc::Cpu& c, UnitType t, int32_t owner) {
 		if (direct<players::count_wonders_with_flag>(c, p, uint32_t{Building::plus_two_ship_movement}, any) > 0)
 			moves += 2 * static_cast<uint32_t>(road_rate(c));
 		const Civilization civ =
-			Ptr<Civilization>(c.mem, globals::scenario_civilizations)[static_cast<uint32_t>(race_of(c, owner))];
-		if (static_cast<uint8_t>(call_virtual(c, civ.addr, Civilization::has_trait_slot, {Civilization::seafaring})))
+			civ3::the_scenario(c).civilizations()[static_cast<uint32_t>(race_of(c, owner))];
+		if (static_cast<uint8_t>(civ.has_trait(c, static_cast<int32_t>(Civilization::seafaring))))
 			moves += static_cast<uint32_t>(road_rate(c));
 	}
 	return static_cast<int32_t>(moves);

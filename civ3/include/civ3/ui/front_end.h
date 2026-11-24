@@ -4,6 +4,7 @@
 
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/flc.h"
+#include "civ3/engine/frame.h"
 #include "civ3/game/map.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/text_field.h"
@@ -11,6 +12,24 @@
 #include "civ3/guest/view.h"
 
 namespace civ3 {
+
+struct CampaignScreen;
+
+CIV3_GLOBAL(main_menu_choice, main_menu_choice, int32_t);
+CIV3_GLOBAL(main_menu_shown, main_menu_shown, uint8_t);
+CIV3_GLOBAL(version_text, version_text, char[0x20]);
+CIV3_GLOBAL(version_remark, version_remark, char[0x100]);
+CIV3_GLOBAL(version_line, version_line, char[0x100]);
+CIV3_GLOBAL(title_background_sprite, title_background_sprite, Sprite);
+CIV3_GLOBAL(title_button_sprites, title_button_sprites, embed<Sprite>[3]);
+CIV3_GLOBAL(ok_button_sprites, ok_button_sprites, embed<Sprite>[3]);
+CIV3_GLOBAL(close_button_sprites, close_button_sprites, embed<Sprite>[3]);
+CIV3_GLOBAL(check_box_sprites, check_box_sprites, embed<Sprite>[3]);
+CIV3_GLOBAL(round_button_sprites, round_button_sprites, embed<Sprite>[9]);
+CIV3_GLOBAL(radio_button_sprites, radio_button_sprites, embed<Sprite>[3]);
+CIV3_GLOBAL(advisor_close_sprites, advisor_close_sprites, embed<Sprite>[3]);
+CIV3_GLOBAL(font_table, font_table, DrawingFontTable);
+CIV3_GLOBAL(the_popup_frame, popup_frame, SurfaceFrame);
 
 // The world setup screen (constructor world_setup_construct, vtables
 // world_setup_vtable and, of its surface, world_setup_surface_vtable),
@@ -37,7 +56,7 @@ struct WorldSetupLayout {
 	embed<Sprite> temperature_buttons[9]; // 0x0e70
 	embed<Sprite> age_pictures[3];     // 0x0ffc
 	embed<Sprite> age_buttons[9];      // 0x1080
-	uint8_t seed_field[0x2bb0 - 0x120c]; // 0x120c, the seed's TextField
+	embed<TextField> seed_field;        // 0x120c, the seed's field
 	embed<Button> ok_button;           // 0x2bb0, Continue (0)
 	embed<Button> back_button;         // 0x3284, Back (-1)
 	// Its hit map, a surface whose pixels are the spots of its choices
@@ -52,6 +71,8 @@ struct WorldSetupLayout {
 	int32_t age;                       // 0x3c28
 	int32_t hovered;                   // 0x3c2c, the hit map's spot under the mouse, -1 for none
 	int32_t result;                    // 0x3c30, -1 cancelled
+	char ok_tip[0x100];                // 0x3c34
+	char back_tip[0x100];              // 0x3d34
 };
 static_assert(offsetof(WorldSetupLayout, title_font) == 0x574);
 static_assert(offsetof(WorldSetupLayout, background) == 0x580);
@@ -72,15 +93,17 @@ static_assert(offsetof(WorldSetupLayout, barbarian_activity) == 0x3c14);
 static_assert(offsetof(WorldSetupLayout, age) == 0x3c28);
 static_assert(offsetof(WorldSetupLayout, hovered) == 0x3c2c);
 static_assert(offsetof(WorldSetupLayout, result) == 0x3c30);
+static_assert(offsetof(WorldSetupLayout, ok_tip) == 0x3c34);
+static_assert(offsetof(WorldSetupLayout, back_tip) == 0x3d34);
 
 struct WorldSetup : View<WorldSetup, WorldSetupLayout> {
 	using View::View;
 	CIV3_FIELDS(form, title_font, heading_font, choice_font, background, landmass_pictures, landmass_buttons,
 	            climate_pictures, climate_buttons, temperature_pictures, temperature_buttons, age_pictures, age_buttons, seed_field, ok_button,
 	            back_button, hit_map, world_size, barbarian_activity, ocean_coverage, landmass, aridity,
-	            temperature, age, hovered, result)
+	            temperature, age, hovered, result, ok_tip, back_tip)
 
-	TextField seed() const { return {mem, addr + static_cast<uint32_t>(offsetof(WorldSetupLayout, seed_field))}; }
+	TextField seed() const { return seed_field(); }
 
 	// The hit map's spots: the world sizes (5 random), the barbarians'
 	// activities, the landmass and water's nine and random, then the
@@ -94,11 +117,14 @@ struct WorldSetup : View<WorldSetup, WorldSetupLayout> {
 	enum ButtonState : uint32_t { plain = 0, under_mouse = 1, chosen = 2 };
 };
 
+CIV3_GLOBAL(quit_game, quit_game, int32_t);
+struct PlayerSetup;
+
 namespace ui {
 
 // Whether the Conquests screen's choice can be played: its scenario's
 // file (campaign_path, at its 0x1aa8) opens for reading.
-bool campaign_chosen(rc::Cpu& c, uint32_t self);
+bool campaign_chosen(rc::Cpu& c, CampaignScreen self);
 
 // The main menu (0x0054f5d0), from the start of the game: the
 // volumes from the preferences, the version and its remark (Text\version.txt),
@@ -136,7 +162,7 @@ void title_load_art(rc::Cpu& c);
 // civilizations listed; its Continue, Back, Description and Game Limits
 // buttons; a scenario's human leader [guess] and turn limit; and the
 // chosen civilization's leader animated.
-void player_setup_load_art(rc::Cpu& c, uint32_t self, uint8_t new_game);
+void player_setup_load_art(rc::Cpu& c, PlayerSetup self, uint8_t new_game);
 
 // The world setup screen's art (0x005dcf70): the pictures of
 // art\worldsetup cut (the background, by whose size the window is put in

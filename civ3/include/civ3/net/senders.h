@@ -3,6 +3,9 @@
 // fields (net/messages.h) and sends it.
 #pragma once
 
+#include "civ3/ui/main_screen.h"
+#include "civ3/net/mp_setup.h"
+#include "civ3/guest/frame.h"
 #include "civ3/guest/native.h"
 #include "civ3/net/layer.h"
 #include "civ3/game/city.h"
@@ -19,7 +22,7 @@ namespace civ3::net {
 // sender's `sub esp, <size>` puts it, with its calls below it.
 template <class M> M make_in_frame(rc::Cpu& c) {
 	constexpr uint32_t size = sizeof(typename M::Layout);
-	const M message(c, c.esp - size);
+	const M message = Frame(c).local<M>(size);
 	direct_at<message_make>(c, size, message.head(), M::kind, size, 0u, int32_t{to_all});
 	return message;
 }
@@ -36,7 +39,7 @@ inline void send_to_all(rc::Cpu& c, uint32_t depth, MpObject self, MessageHead m
 // (mp_object+0x28, copied at 0x00486722) or the main menu sets it: 3 for
 // hot seat, 4 for play by e-mail (civ3/ui/front_end.cpp), and the setup's
 // others below them [guess: 1 a game played turn by turn].
-inline int32_t game_type(const rc::Cpu& c) { return Field<int32_t>(c.mem, globals::mp_game_type).get(); }
+inline int32_t game_type(const rc::Cpu& c) { return mp_setup::the_mp_setup(c).game_type().get(); }
 inline constexpr int32_t game_type_1 = 1, game_type_2 = 2;
 
 // Whether this machine's player acts now: always, but in a game of type 1
@@ -45,7 +48,7 @@ inline constexpr int32_t game_type_1 = 1, game_type_2 = 2;
 inline bool may_act(const rc::Cpu& c, MpObject self) { return game_type(c) != game_type_1 || self.turn_begun(); }
 
 // The setup's turn timer (globals::mp_turn_timer), -1 for none.
-inline int32_t setup_timer(const rc::Cpu& c) { return Field<int32_t>(c.mem, globals::mp_turn_timer).get(); }
+inline int32_t setup_timer(const rc::Cpu& c) { return mp_setup::the_mp_setup(c).turn_timer().get(); }
 
 // The steps after the network object's at which the heap's messages are due:
 // its interval, or -1 without the setup's timer (mp_send_unit_moved's at
@@ -53,7 +56,7 @@ inline int32_t setup_timer(const rc::Cpu& c) { return Field<int32_t>(c.mem, glob
 inline int32_t due_after(const rc::Cpu& c, MpObject self) { return setup_timer(c) == -1 ? -1 : self.interval().get(); }
 
 // The screen player, whom most senders name as the message's player.
-inline int32_t screen_player(const rc::Cpu& c) { return Field<int32_t>(c.mem, globals::screen_player).get(); }
+inline int32_t screen_player(const rc::Cpu& c) { return the_main_screen(c).screen_player().get(); }
 
 // The message made in the frame and sent to every player, as send_to_all.
 template <class M> void send(rc::Cpu& c, MpObject self, M message) {

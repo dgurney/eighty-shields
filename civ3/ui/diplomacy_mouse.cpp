@@ -1,6 +1,14 @@
 // The diplomacy screen's answer to the mouse's moves
 // (civ3/include/civ3/ui/diplomacy_draw.h).
 
+#include "civ3/ui/front_end.h"
+#include "civ3/ui/city_form.h"
+#include "civ3/guest/frame.h"
+#include "civ3/engine/native/feedback.h"
+#include "civ3/ui/controls.h"
+#include "civ3/engine/native/window_helpers.h"
+#include "civ3/source_literals.h"
+#include "civ3/ui/source_literals.h"
 #include "civ3/ui/diplomacy_draw.h"
 
 #include <algorithm>
@@ -21,11 +29,11 @@ namespace {
 constexpr const char* name = "diplomacy_form_mouse_move";
 
 // The force feedback's effects.
-bool feedback_on(rc::Cpu& c) { return call(c, civ3_feedback_on) != 0; }
-void play(rc::Cpu& c, uint32_t effect) { call(c, civ3_feedback_play, {effect}); }
-void play_left(rc::Cpu& c) { play(c, globals::str_mouseoverleft); }
+bool feedback_on(rc::Cpu& c) { return civ3::direct<civ3::engine::feedback_on>(c) != 0; }
+void play(rc::Cpu& c, uint32_t effect) { civ3::direct<civ3::engine::feedback_play>(c, effect); }
+void play_left(rc::Cpu& c) { play(c, ::civ3::source_literals::str_mouseoverleft.ptr().addr); }
 
-int32_t radio_height(rc::Cpu& c) { return Sprite(c, globals::radio_button_sprites).height(); }
+int32_t radio_height(rc::Cpu& c) { return radio_button_sprites(c)[0].height(); }
 
 // Where the lists of what can be traded end: higher in a network game with a
 // person, over the expressions.
@@ -104,9 +112,9 @@ void play_list_effect(rc::Cpu& c, DiplomacyForm self, const ListHover& hover) {
 		tradeable = hover.ours ? items[j].ours_tradable() != 0 : items[j].theirs_tradable() != 0;
 	}
 	if (tradeable)
-		play(c, hover.has_entry ? globals::str_mouseoverleftright : globals::str_mouseoverleft);
+		play(c, hover.has_entry ? ::civ3::source_literals::str_mouseoverleftright.ptr().addr : ::civ3::source_literals::str_mouseoverleft.ptr().addr);
 	else if (hover.has_entry)
-		play(c, globals::str_mouseoverright);
+		play(c, ::civ3::source_literals::str_mouseoverright.ptr().addr);
 }
 
 // The row of the player's choices that the choice under the mouse starts
@@ -308,18 +316,19 @@ int32_t box_effect(rc::Cpu& c, DiplomacyForm self, int32_t box) {
 // The Civilopedia's cursor over an item that has an entry.
 void set_cursor(rc::Cpu& c, DiplomacyForm self, bool has_entry) {
 	if (self.book_cursor() && !has_entry) {
-		call_method(c, civ3_window_set_cursor, self.addr, {0x7f00});
+		civ3::direct<civ3::engine::window_set_cursor>(c, civ3::Window(c, self.addr), 0x7f00);
 		self.book_cursor() = 0;
 	} else if (!self.book_cursor() && has_entry) {
-		call_method(c, civ3_window_set_cursor_image, self.addr,
-		            {globals::city_cursor, rc::rd32(c.mem, globals::city_cursor_x), rc::rd32(c.mem, globals::city_cursor_y)});
+		civ3::direct<civ3::engine::window_set_cursor_image>(c, civ3::Window(c, self.addr),
+			screen_cursor_sprites(c)[city_cursor_index].addr, cursor_hot_x(c)[city_cursor_index].get(),
+			cursor_hot_y(c)[city_cursor_index].get());
 		self.book_cursor() = 1;
 	}
 }
 
 // A network game's expression under the mouse, drawn again as it changes.
 void hover_expressions(rc::Cpu& c, DiplomacyForm self, int32_t x, int32_t y) {
-	const Sprite radio(c, globals::radio_button_sprites);
+	const Sprite radio = radio_button_sprites(c)[0];
 	const uint32_t height = u32(radio.height());
 	int32_t hovered = -1;
 	if (x >= 0x31c && x < static_cast<int32_t>(u32(radio.width()) + 0x31c) && y < 0x286 &&
@@ -377,7 +386,7 @@ void diplomacy_form_mouse_move(rc::Cpu& c, DiplomacyForm self, int32_t x, int32_
 	if (feedback_on(c)) {
 		// The box's id, where the original's frame has it for the search to
 		// fill; the search's call goes below it.
-		Field<int32_t> found(c.mem, c.esp - 0x18);
+		civ3::Local<int32_t> found = civ3::Frame(c).local<int32_t>(0x18);
 		if (direct_at<region_map_at>(c, 0x40, self.boxes(), x, y, gaddr<uint32_t>(found.addr), gaddr<uint32_t>(0)) != -1)
 			box = box_effect(c, self, found.get());
 	}
@@ -386,7 +395,7 @@ void diplomacy_form_mouse_move(rc::Cpu& c, DiplomacyForm self, int32_t x, int32_
 
 	// A network game draws the whole screen again.
 	if (multiplayer(c)) {
-		if (redraw_choices || redraw_ours || redraw_theirs || redraw_table) call_virtual(c, self.addr, DiplomacyForm::draw_slot);
+		if (redraw_choices || redraw_ours || redraw_theirs || redraw_table) self.form().window().paint(c);
 		self.hovered_box() = box;
 		return;
 	}

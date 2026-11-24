@@ -9,6 +9,7 @@
 // as the tester keeps the two apart. The map's landmass count is read at
 // its fields' own addresses too.
 
+#include "civ3/game/ai_diplomacy.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/flavor.h"
 #include "civ3/game/biq/tech.h"
@@ -26,7 +27,6 @@ using civ3::Field;
 using civ3::Player;
 using rc::Cpu;
 
-constexpr uint32_t player_size = sizeof(Player::Layout);
 // The TECH flags that enable a treaty or a trade: a mutual protection pact,
 // a right of passage, a military alliance, a trade embargo, the maps and
 // the communications.
@@ -46,13 +46,9 @@ constexpr uint32_t trade_by_player = 3, trade_by_good = 0x60;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 uint32_t bit(int32_t id) { return 1u << (u32(id) & 31); }
-Player player_at(const Cpu& c, int32_t q) { return {c.mem, civ3::globals::players + u32(q) * player_size}; }
-// Another player's field of `who`, at the players_ global of its field.
-template <class T> Field<T> others(const Cpu& c, uint32_t global, int32_t q, int32_t who) {
-	return {c.mem, global + u32(q) * player_size + u32(who) * uint32_t{sizeof(T)}};
-}
-bool in_game(const Cpu& c, int32_t q) {
-	return (civ3::the_game(c).player_bits() & bit(Field<int32_t>(c.mem, civ3::globals::players_id + u32(q) * player_size))) != 0;
+Player player_at(const Cpu& c, int32_t q) { return civ3::player(c, u32(q)); }
+bool player_in_game(const Cpu& c, int32_t q) {
+	return (civ3::the_game(c).player_bits() & bit(civ3::player(c, u32(q)).id())) != 0;
 }
 bool knows(Cpu& c, Player p, uint32_t flags) { return civ3::direct<civ3::players::knows_tech_with_flags>(c, p, flags); }
 // Either knows a tech of `flags`.
@@ -78,7 +74,7 @@ bool embassy_or_spy(Cpu&, Player p, int32_t q) {
 bool can_sign_pact(Cpu& c, Player p, int32_t q, bool ignore_alliances) {
 	if (!either_knows(c, p, q, tech_pact) || !p.embassy()[u32(q)] || pact(p.treaties()[u32(q)])) return false;
 	if (ignore_alliances) return true;
-	return p.alliances()[u32(q)] == 0 && others<uint32_t>(c, globals::players_alliances, q, p.id()) == 0;
+	return p.alliances()[u32(q)] == 0 && civ3::player(c, u32(q)).alliances()[u32(p.id())] == 0;
 }
 
 // Whether it may sign a right of passage with q: either knows a tech of
@@ -94,8 +90,8 @@ bool can_sign_passage(Cpu& c, Player p, int32_t q, int32_t) {
 bool can_sign_alliance(Cpu& c, Player p, int32_t q, int32_t e, bool ignore_wars) {
 	if (!either_knows(c, p, q, tech_alliance) || !p.embassy()[u32(q)] || (p.alliances()[u32(e)] & bit(q))) return false;
 	if (ignore_wars) return true;
-	if (!p.at_war()[u32(e)] && !others<uint8_t>(c, globals::players_at_war, q, e)) return false;
-	if ((p.alliances()[u32(q)] & bit(e)) || (others<uint32_t>(c, globals::players_alliances, q, p.id()) & bit(e)))
+	if (!p.at_war()[u32(e)] && !civ3::player(c, u32(q)).at_war()[u32(e)]) return false;
+	if ((p.alliances()[u32(q)] & bit(e)) || (civ3::player(c, u32(q)).alliances()[u32(p.id())] & bit(e)))
 		return false;
 	return !pact(p.treaties()[u32(e)]) && !pact(player_at(c, q).treaties()[u32(e)]);
 }
@@ -116,21 +112,21 @@ bool can_trade_communications(Cpu& c, Player p, int32_t q) { return either_knows
 // Whether both have cities on one of the map's landmasses (as many as
 // map::continent_count gives).
 bool shares_landmass(Cpu& c, Player p, int32_t q) {
-	const uint16_t n = Field<uint16_t>(c.mem, globals::map_landmass_count);
+	const uint16_t n = civ3::the_map(c).unknown_230();
 	const int32_t count = n ? int32_t{n}
-	                        : static_cast<int32_t>(u32(Field<int32_t>(c.mem, globals::map_landmass_last)) -
-	                                               u32(Field<int32_t>(c.mem, globals::map_landmass_free_count)) + 1);
-	const uint32_t theirs = Field<uint32_t>(c.mem, globals::players_cities_on_landmass + u32(q) * player_size);
+	                        : static_cast<int32_t>(u32(civ3::the_map(c).landmasses().last()) -
+	                                               u32(civ3::the_map(c).landmasses().free_count()) + 1);
+	const civ3::Ptr<Field<int32_t>> theirs = civ3::player(c, u32(q)).cities_on_landmass();
 	for (int32_t i = 0; i < count; ++i)
-		if (p.cities_on_landmass()[u32(i)] > 0 && Field<int32_t>(c.mem, theirs + 4 * u32(i)) > 0) return true;
+		if (p.cities_on_landmass()[u32(i)] > 0 && theirs[u32(i)] > 0) return true;
 	return false;
 }
 
 // Whether it trades a resource with q, a player in the game: a byte of its
 // trades not 0 for one of the GOOD records.
 bool trades_resource_with(Cpu& c, Player p, int32_t q) {
-	if (!(the_game(c).player_bits() & bit(Field<int32_t>(c.mem, globals::players_id + u32(q) * player_size)))) return false;
-	const int32_t goods = Field<int32_t>(c.mem, globals::scenario_good_count);
+	if (!(the_game(c).player_bits() & bit(civ3::player(c, u32(q)).id()))) return false;
+	const int32_t goods = civ3::the_scenario(c).resource_count();
 	for (int32_t i = 0; i < goods; ++i)
 		if (p.unknown_1614()[u32(q) * trade_by_player + u32(i) * trade_by_good]) return true;
 	return false;
@@ -139,8 +135,8 @@ bool trades_resource_with(Cpu& c, Player p, int32_t q) {
 // Whether it exchanges a resource with q, a player in the game: both the
 // first and the second byte of its trades not 0 for one of the GOOD records.
 bool exchanges_resource_with(Cpu& c, Player p, int32_t q) {
-	if (!(the_game(c).player_bits() & bit(Field<int32_t>(c.mem, globals::players_id + u32(q) * player_size)))) return false;
-	const int32_t goods = Field<int32_t>(c.mem, globals::scenario_good_count);
+	if (!(the_game(c).player_bits() & bit(civ3::player(c, u32(q)).id()))) return false;
+	const int32_t goods = civ3::the_scenario(c).resource_count();
 	for (int32_t i = 0; i < goods; ++i) {
 		const uint32_t at = u32(q) * trade_by_player + u32(i) * trade_by_good;
 		if (p.unknown_1614()[at] && p.unknown_1614()[at + 1]) return true;
@@ -152,7 +148,7 @@ bool exchanges_resource_with(Cpu& c, Player p, int32_t q) {
 int32_t contact_count(Cpu& c, Player p) {
 	int32_t n = 0;
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q)
-		if (q != p.id() && in_game(c, q) && (p.contact()[u32(q)] & Player::has_contact)) ++n;
+		if (q != p.id() && player_in_game(c, q) && (p.contact()[u32(q)] & Player::has_contact)) ++n;
 	return n;
 }
 
@@ -161,7 +157,7 @@ int32_t contact_count(Cpu& c, Player p) {
 int32_t war_count(Cpu& c, Player p, bool with_plotted) {
 	int32_t n = 0;
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
-		if (q == p.id() || !in_game(c, q)) continue;
+		if (q == p.id() || !player_in_game(c, q)) continue;
 		if (p.at_war()[u32(q)] || (with_plotted && (p.contact()[u32(q)] & contact_war_plotted))) ++n;
 	}
 	return n;
@@ -171,7 +167,7 @@ int32_t war_count(Cpu& c, Player p, bool with_plotted) {
 int32_t pact_count(Cpu& c, Player p) {
 	int32_t n = 0;
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q)
-		if (in_game(c, q) && pact(p.treaties()[u32(q)])) ++n;
+		if (player_in_game(c, q) && pact(p.treaties()[u32(q)])) ++n;
 	return n;
 }
 
@@ -179,7 +175,7 @@ int32_t pact_count(Cpu& c, Player p) {
 int32_t alliances_with_count(Cpu& c, Player p, int32_t ally) {
 	int32_t n = 0;
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q)
-		if (in_game(c, q) && (p.alliances()[u32(q)] & bit(ally))) ++n;
+		if (player_in_game(c, q) && (p.alliances()[u32(q)] & bit(ally))) ++n;
 	return n;
 }
 
@@ -187,7 +183,7 @@ int32_t alliances_with_count(Cpu& c, Player p, int32_t ally) {
 int32_t allies_against_count(Cpu& c, Player p, int32_t e) {
 	int32_t n = 0;
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q)
-		if (in_game(c, q) && (p.alliances()[u32(e)] & bit(q))) ++n;
+		if (player_in_game(c, q) && (p.alliances()[u32(e)] & bit(q))) ++n;
 	return n;
 }
 
@@ -200,13 +196,14 @@ bool would_trade_tech(Cpu& c, Player p, int32_t tech, int32_t other) {
 	const auto affinity = [&](int32_t id, int32_t race) {
 		if (civ3::the_game(c).human_players() & bit(id)) return person_affinity;
 		const uint32_t civ = s.civilizations().get() + u32(race) * civ3::elem_size<civ3::biq::Civilization>;
-		return static_cast<int32_t>(civ3::call_method(c, civ3_flavors_affinity, s.flavors().get(),
-		                                              {record().flavours(), civ3::biq::Civilization(c, civ).flavours()}));
+		return civ3::direct<civ3::biq::flavors::affinity>(c,
+			civ3::biq::Flavors(c, s.flavors().get()), record().flavours(),
+			civ3::biq::Civilization(c, civ).flavours());
 	};
-	const int32_t theirs = affinity(others<int32_t>(c, civ3::globals::players_id, other, 0).get(),
-	                                others<int32_t>(c, civ3::globals::players_race, other, 0).get());
+	const int32_t theirs = affinity(civ3::player(c, u32(other)).id().get(),
+	                                civ3::player(c, u32(other)).race().get());
 	const int32_t ours = affinity(p.id(), p.race());
-	const int32_t least = static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::tech_trade_flavor_min));
+	const int32_t least = civ3::players::tech_trade_flavor_min(c);
 	return ours >= least && theirs >= least;
 }
 

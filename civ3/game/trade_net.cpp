@@ -4,6 +4,14 @@
 // cities by their roads, the air and the sea, and the deleting destructors
 // of the network and of the path finder.
 
+#include "civ3/engine/native/snippets.h"
+#include "civ3/game/path_finder.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/ui/main_screen.h"
+#include "civ3/guest/frame.h"
+#include "civ3/net/multiplayer.h"
+#include "civ3/game/scenario.h"
+#include "civ3/guest/override.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/resource.h"
 #include "civ3/game/biq/unit_type.h"
@@ -13,16 +21,17 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
-#include "civ3/guest/override.h"
 #include "civ3/ui/popup.h"
 
-CIV3_HAND_WRITTEN(trade_net_free_arrays);
-CIV3_HAND_WRITTEN(resource_is_tradable);
-CIV3_HAND_WRITTEN(resource_is_luxury);
-CIV3_HAND_WRITTEN(resource_is_strategic);
-CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_HAND_WRITTEN(text_param_string);
-CIV3_HAND_WRITTEN(popup_show);
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_have_luxury, "HAVE_LUXURY");
+CIV3_STRING(str_have_resource, "HAVE_RESOURCE");
+CIV3_STRING(str_have_resource_no_unit, "HAVE_RESOURCE_NO_UNIT");
+
+} // namespace source_literals
+} // namespace
 
 namespace {
 
@@ -66,26 +75,30 @@ bool connected(rc::Cpu&, TradeNet net, City a, City b, int32_t player) {
 // Its arrays freed, where it has them (0x0057f2c0): the visits', and the
 // two pairs of steps and frontiers.
 void free_arrays(rc::Cpu& c, TradeNet net) {
-	for (const uint32_t at : {net.per_tile().addr, net.kept_steps().addr, net.kept_frontier().addr, net.steps().addr,
-	                          net.frontier().addr})
-		if (const uint32_t block = rc::rd32(c.mem, at)) {
-			direct<crt::operator_delete>(c, gaddr<void>(block));
-			rc::wr32(c.mem, at, 0);
-		}
+	const auto free = [&](auto array) {
+		if (!array) return;
+		direct<crt::operator_delete>(c, gaddr<void>(array.get()));
+		array = nullptr;
+	};
+	free(net.per_tile());
+	free(net.kept_steps());
+	free(net.kept_frontier());
+	free(net.steps());
+	free(net.frontier());
 }
 
 TradeNet scalar_deleting_destructor(rc::Cpu& c, TradeNet net, uint32_t flags) {
-	net.vtable() = globals::trade_net_vtable;
-	call_method(c, civ3_trade_net_free_arrays, net.addr);
+	net.vtable() = CIV3_VTABLE(trade_net_vtable);
+	civ3::direct<civ3::trade_net::free_arrays>(c, civ3::TradeNet(c, net.addr));
 	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(net.addr));
 	return net;
 }
 
 // The path finder holds nothing to release: its destructor only puts its
 // vtable back.
-uint32_t path_finder_scalar_deleting_destructor(rc::Cpu& c, uint32_t finder, uint32_t flags) {
-	rc::wr32(c.mem, finder, globals::path_finder_vtable);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(finder));
+PathFinder path_finder_scalar_deleting_destructor(rc::Cpu& c, PathFinder finder, uint32_t flags) {
+	finder.vtable() = CIV3_VTABLE(path_finder_vtable);
+	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(finder.addr));
 	return finder;
 }
 
@@ -99,7 +112,7 @@ void set_up(Cpu& c, TradeNet net) {
 	net.key_unit() = 0;
 	net.key_player() = -1;
 	net.key_flags() = 0;
-	call_method(c, civ3_trade_net_free_arrays, net.addr);
+	civ3::direct<civ3::trade_net::free_arrays>(c, civ3::TradeNet(c, net.addr));
 	const auto tiles = static_cast<uint32_t>(map.tile_count().get());
 	net.per_tile().set(direct<crt::operator_new>(c, tiles * 4).addr);
 	net.kept_steps().set(direct<crt::operator_new>(c, tiles * sizeof(PathStep::Layout)).addr);
@@ -223,7 +236,7 @@ void recompute_player_connections(Cpu& c, TradeNet net, int32_t player, bool by_
 					if (!(tile_of(c, b).explored() & 1u << (id & 31))) continue;
 				} else {
 					const uint32_t flags = keep_arrays | sea_trade | (avoid_enemy_units ? uint32_t{no_war_units} : 0u);
-					const int32_t length = direct<set_unit_path>(c, TradeNet(c, globals::trade_net), a.x().get(),
+					const int32_t length = direct<set_unit_path>(c, civ3::the_trade_net(c), a.x().get(),
 					                                             a.y().get(), b.x().get(), b.y().get(), Unit(c, 0),
 					                                             player, flags, gaddr<int32_t>(0));
 					if (length <= 0) continue;
@@ -249,9 +262,9 @@ struct Offset {
 	int32_t dx, dy;
 };
 Offset offset_of(Cpu& c, int32_t d) {
-	const civ3::gaddr<int32_t> dx(c.esp - 4), dy(c.esp - 8);
+	const civ3::gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(4).ptr(), dy = civ3::Frame(c).local<int32_t>(8).ptr();
 	civ3::direct_at<civ3::map::neighbor_offset>(c, 8, d, dx, dy);
-	return {static_cast<int32_t>(rc::rd32(c.mem, dx.addr)), static_cast<int32_t>(rc::rd32(c.mem, dy.addr))};
+	return {civ3::deref(c, dx).get(), civ3::deref(c, dy).get()};
 }
 
 // Whether the neighbours that a tile's roads reached a city through (by
@@ -308,7 +321,7 @@ void road_changed(Cpu& c, TradeNet net, int32_t x, int32_t y) {
 		const auto recompute = [&](int32_t city) {
 			direct<recompute_player_connections>(c, net, static_cast<int32_t>(p), true, false, city);
 		};
-		if (!static_cast<uint8_t>(tile_at(c, map, x, y).call_virtual(c, Tile::has_road_slot, {0}))) {
+		if (!static_cast<uint8_t>(::civ3::Tile(c, tile_at(c, map, x, y).addr).has_road(c, 0))) {
 			const int32_t city = reached(tile_at(c, map, x, y));
 			if (city == -1) continue;
 			bool same[9] = {};
@@ -384,7 +397,7 @@ namespace {
 // own to give (1), and whether that copy is spoken for (2) [guess: how the
 // three are read elsewhere].
 civ3::Field<uint8_t> trade_byte(Cpu& c, uint32_t player, int32_t good, uint32_t other, uint32_t k) {
-	return {c.mem, civ3::player(c, player).unknown_1614().get() + (u32(good) * 32 + other) * 3 + k};
+	return civ3::player(c, player).unknown_1614()[(u32(good) * 32 + other) * 3 + k];
 }
 
 // A deal's items of a strategic and a luxury resource, which a trade that
@@ -395,7 +408,7 @@ constexpr int32_t item_strategic = 5, item_luxury = 6;
 constexpr uint32_t told_luxury = 0x40, told_strategic = 0x20;
 
 civ3::biq::Resource goods(Cpu& c, int32_t good) {
-	return civ3::Ptr<civ3::biq::Resource>(c.mem, civ3::globals::scenario_goods)[u32(good)];
+	return civ3::the_scenario(c).resources()[u32(good)];
 }
 
 bool in_game(Cpu& c, uint32_t p) {
@@ -403,7 +416,8 @@ bool in_game(Cpu& c, uint32_t p) {
 }
 
 bool tradable(Cpu& c, int32_t good) {
-	return static_cast<uint8_t>(civ3::call_method(c, civ3_resource_is_tradable, goods(c, good).addr)) != 0;
+	return static_cast<uint8_t>(civ3::direct<civ3::biq::resource::is_tradable>(c,
+		civ3::biq::Resource(c, goods(c, good).addr))) != 0;
 }
 
 // Whether city `to` is joined to `from` for `player`, or for either city's
@@ -431,15 +445,14 @@ int32_t first_joined(Cpu& c, const TradeNet& net, int32_t city, uint8_t player) 
 }
 
 void text_param(Cpu& c, uint32_t index, uint32_t text) {
-	constexpr uint32_t none = 0xffffffffu;
-	civ3::call(c, civ3_text_param_string, {index, text, none, none});
+	civ3::direct<civ3::engine::text_param_string>(c, index, text, -1, -1);
 }
 
 // A popup of the screen player's from the script's entry `key`.
 void show(Cpu& c, uint32_t popup, uint32_t key) {
-	const uint32_t flags = static_cast<uint8_t>(civ3::call(c, civ3_is_multiplayer)) ? civ3::Popup::not_now : 0u;
-	civ3::call_virtual(c, popup, civ3::Popup::text_slot, {civ3::globals::script_path, key, 0xffffffffu, 0, flags, 0});
-	civ3::call_method(c, civ3_popup_show, popup, {0, 0});
+	const uint32_t flags = static_cast<uint8_t>(civ3::direct<civ3::net::is_multiplayer>(c)) ? civ3::Popup::not_now : 0u;
+	::civ3::Popup(c, popup).set_script_text(c, civ3::script_path(c).addr, key, static_cast<int32_t>(0xffffffffu), 0, flags, 0);
+	civ3::direct<civ3::ui::popup_show>(c, civ3::Popup(c, popup), 0, 0);
 }
 
 } // namespace
@@ -476,7 +489,7 @@ void connect_resource(Cpu& c, TradeNet net, int32_t good, int32_t player, int32_
 		trade_byte(c, u32(player), good, u32(player), 0) = 1;
 		trade_byte(c, u32(player), good, u32(player), 1) = 1;
 	} else {
-		++Field<uint8_t>(c.mem, p.spare_resources().get() + u32(good));
+		++p.spare_resources()[u32(good)];
 	}
 }
 
@@ -488,7 +501,7 @@ void connect_resource(Cpu& c, TradeNet net, int32_t good, int32_t player, int32_
 void recompute_resources(Cpu& c, TradeNet net, bool quiet) {
 	int32_t luxury = -1, strategic = -1, luxury_city = -1, strategic_city = -1;
 	bool new_luxury = false, new_strategic = false;
-	for (uint8_t g = 0; int32_t{g} < Field<int32_t>(c.mem, globals::scenario_good_count); ++g) {
+	for (uint8_t g = 0; int32_t{g} < civ3::the_scenario(c).resource_count(); ++g) {
 		if (!tradable(c, g)) continue;
 		for (uint32_t a = 1; a < 32; ++a) {
 			if (!in_game(c, a)) continue;
@@ -496,7 +509,7 @@ void recompute_resources(Cpu& c, TradeNet net, bool quiet) {
 				if (!in_game(c, b)) continue;
 				trade_byte(c, a, g, b, 2) = 1;
 				if (a == b) {
-					Field<uint8_t>(c.mem, player(c, a).spare_resources().get() + g) = 0;
+					player(c, a).spare_resources()[g] = 0;
 					trade_byte(c, a, g, a, 0) = 0;
 				} else if (trade_byte(c, a, g, b, 0)) {
 					trade_byte(c, a, g, b, 2) = 0;
@@ -506,29 +519,31 @@ void recompute_resources(Cpu& c, TradeNet net, bool quiet) {
 	}
 	const IdList cities = the_city_list(c);
 	for (int32_t k = 0; k <= cities.last(); ++k)
-		if (const City city{c.mem, cities.object(k)}) city.resources() = 0;
+		if (const City city = find_city(cities, k)) city.resources() = 0;
 	const Map map = the_map(c);
-	const Player screen = player(c, u32(Field<int32_t>(c.mem, globals::screen_player)));
+	const Player screen = player(c, u32(civ3::the_main_screen(c).screen_player()));
 	for (uint32_t i = 0; i < map.tile_count(); ++i) {
 		const auto tile = [&] { return direct<map::tile>(c, map, static_cast<int32_t>(i)); };
 		const uint8_t owner = direct<tile::has_colony>(c, tile())
-		                          ? static_cast<uint8_t>(tile().call_virtual(c, Tile::building_owner_slot))
-		                          : static_cast<uint8_t>(tile().call_virtual(c, Tile::get_territory_slot));
+		                          ? static_cast<uint8_t>(static_cast<uint32_t>(::civ3::Tile(c, tile().addr).building_owner(c)))
+		                          : static_cast<uint8_t>(::civ3::Tile(c, tile().addr).get_territory(c));
 		if (!owner) continue;
 		const int32_t city = tile().connected_city()[owner];
 		if (city == -1) continue;
 		const int32_t good = static_cast<uint8_t>(direct<tile::resource_visible_to>(c, tile(), int32_t{owner}));
-		if (good >= Field<int32_t>(c.mem, globals::scenario_good_count) || !tradable(c, good)) continue;
+		if (good >= civ3::the_scenario(c).resource_count() || !tradable(c, good)) continue;
 		direct<connect_resource>(c, net, good, int32_t{owner}, city);
-		if (int32_t{owner} != Field<int32_t>(c.mem, globals::screen_player) || (~screen.flags() & 0x60) == 0) continue;
-		if (static_cast<uint8_t>(call_method(c, civ3_resource_is_luxury, goods(c, good).addr))) {
+		if (int32_t{owner} != civ3::the_main_screen(c).screen_player() || (~screen.flags() & 0x60) == 0) continue;
+		if (civ3::direct<civ3::biq::resource::is_luxury>(c,
+			civ3::biq::Resource(c, goods(c, good).addr))) {
 			if (screen.flags() & told_luxury) continue;
 			luxury = good;
 			if ((luxury_city = first_joined(c, net, city, owner)) != -1) {
 				new_luxury = true;
 				screen.flags() |= told_luxury;
 			}
-		} else if (static_cast<uint8_t>(call_method(c, civ3_resource_is_strategic, goods(c, good).addr))) {
+		} else if (civ3::direct<civ3::biq::resource::is_strategic>(c,
+			civ3::biq::Resource(c, goods(c, good).addr))) {
 			if (screen.flags() & told_strategic) continue;
 			strategic = good;
 			if ((strategic_city = first_joined(c, net, city, owner)) != -1) {
@@ -537,7 +552,7 @@ void recompute_resources(Cpu& c, TradeNet net, bool quiet) {
 			}
 		}
 	}
-	for (uint8_t g = 0; int32_t{g} < Field<int32_t>(c.mem, globals::scenario_good_count); ++g) {
+	for (uint8_t g = 0; int32_t{g} < civ3::the_scenario(c).resource_count(); ++g) {
 		if (!tradable(c, g)) continue;
 		for (uint32_t a = 1; a < 32; ++a) {
 			if (!in_game(c, a)) continue;
@@ -548,16 +563,17 @@ void recompute_resources(Cpu& c, TradeNet net, bool quiet) {
 				trade_byte(c, a, g, b, 2) = 1;
 				trade_byte(c, b, g, a, 2) = 1;
 				const bool is_strategic =
-					static_cast<uint8_t>(call_method(c, civ3_resource_is_strategic, goods(c, g).addr)) != 0;
+					static_cast<uint8_t>(civ3::direct<civ3::biq::resource::is_strategic>(c,
+						civ3::biq::Resource(c, goods(c, g).addr))) != 0;
 				direct<players::cancel_pact>(c, player(c, b), static_cast<int32_t>(a),
 				                             is_strategic ? item_strategic : item_luxury, int32_t{g}, true);
 			}
 		}
 	}
 	for (int32_t k = 0; k <= cities.last(); ++k)
-		if (const City city{c.mem, cities.object(k)}) direct<cities::recompute_happiness>(c, city);
+		if (const City city = find_city(cities, k)) direct<cities::recompute_happiness>(c, city);
 	const auto tell = [&] {
-		return !quiet && !map.unknown_210() && !static_cast<uint8_t>(call(c, civ3_is_multiplayer));
+		return !quiet && !map.unknown_210() && !static_cast<uint8_t>(civ3::direct<civ3::net::is_multiplayer>(c));
 	};
 	const auto city_name = [&](int32_t k) { return cities.object(k) + static_cast<uint32_t>(offsetof(City::Layout, name)); };
 	if (new_luxury) {
@@ -566,7 +582,7 @@ void recompute_resources(Cpu& c, TradeNet net, bool quiet) {
 			const uint32_t popup = direct<ui::get_popup_form>(c).addr;
 			text_param(c, 0, goods(c, luxury).name().addr);
 			text_param(c, 1, city_name(luxury_city));
-			show(c, popup, globals::str_have_luxury);
+			show(c, popup, ::source_literals::str_have_luxury.ptr().addr);
 		}
 	}
 	if (!new_strategic) return;
@@ -575,17 +591,17 @@ void recompute_resources(Cpu& c, TradeNet net, bool quiet) {
 	const uint32_t popup = direct<ui::get_popup_form>(c).addr;
 	text_param(c, 0, goods(c, strategic).name().addr);
 	text_param(c, 1, city_name(strategic_city));
-	const Ptr<biq::UnitType> types(c.mem, globals::scenario_unit_types);
-	for (int32_t t = 0; t < Field<int32_t>(c.mem, globals::scenario_unit_type_count); ++t) {
+	const Ptr<biq::UnitType> types = civ3::the_scenario(c).unit_types();
+	for (int32_t t = 0; t < civ3::the_scenario(c).unit_type_count(); ++t) {
 		for (uint32_t r = 0; r < 3; ++r) {
 			if (types[u32(t)].required_resources()[r] != strategic) continue;
 			if (!direct<cities::can_build_unit>(c, find_city(cities, strategic_city), t, true, 0, 0u)) continue;
 			text_param(c, 2, types[u32(t)].name().addr);
-			show(c, popup, globals::str_have_resource);
+			show(c, popup, ::source_literals::str_have_resource.ptr().addr);
 			return;
 		}
 	}
-	show(c, popup, globals::str_have_resource_no_unit);
+	show(c, popup, ::source_literals::str_have_resource_no_unit.ptr().addr);
 }
 
 } // namespace civ3::trade_net

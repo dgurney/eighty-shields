@@ -1,306 +1,318 @@
-// The popup's choices' (civ3/ui/popup_choices_parts.cpp) methods of their
-// form (at 0x20c) and list part (at 0x784), at 0x00619400 to 0x00619bc0,
-// which hand each call to the chosen control's method by the kind (at
-// 0x204), or do what the original's dispatch does without one; and the
-// thunks of the vtables' slots (0x00426d40 to 0x00426ea0), which reach
-// them.
+// The choice controls' form and list-part slots forward to the control
+// selected by the script. The vtable thunks first apply the respective
+// virtual base's construction displacement.
+#include "civ3/ui/native/popup_choices_dispatch.h"
+#include "civ3/engine/native/audio_helpers.h"
+#include "civ3/engine/native/text_field_thunks.h"
+#include "civ3/engine/native/window_focus.h"
+#include "civ3/ui/native/check_box_form.h"
+#include "civ3/ui/native/choice_grid_input.h"
+#include "civ3/ui/native/popup_choices_parts.h"
+#include "civ3/ui/native/radio_list.h"
+#include "civ3/ui/native/text_field_group.h"
 
-#include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
-#include "civ3/ui/game_popup.h"
-#include "civ3/ui/list_box.h"
-#include "civ3/ui/list_part.h"
-#include "civ3/ui/radio_list.h"
-
-CIV3_HAND_WRITTEN(check_box_paint);
-CIV3_HAND_WRITTEN(check_box_mouse_move);
-CIV3_HAND_WRITTEN(check_box_forget_hover);
-CIV3_HAND_WRITTEN(check_box_press);
-CIV3_HAND_WRITTEN(check_box_key_down);
-CIV3_HAND_WRITTEN(check_box_chosen);
-CIV3_HAND_WRITTEN(check_box_refresh);
-CIV3_HAND_WRITTEN(check_box_attach);
-CIV3_HAND_WRITTEN(list_box_paint);
-CIV3_HAND_WRITTEN(list_box_mouse_move);
-CIV3_HAND_WRITTEN(list_box_mouse_down);
-CIV3_HAND_WRITTEN(list_box_key_down);
-CIV3_HAND_WRITTEN(radio_list_paint);
-CIV3_HAND_WRITTEN(radio_list_mouse_move);
-CIV3_HAND_WRITTEN(radio_list_forget_hover);
-CIV3_HAND_WRITTEN(radio_list_mouse_down);
-CIV3_HAND_WRITTEN(radio_list_key_down);
-CIV3_HAND_WRITTEN(radio_list_chosen);
-CIV3_HAND_WRITTEN(radio_list_refresh);
-CIV3_HAND_WRITTEN(radio_list_attach);
-CIV3_HAND_WRITTEN(choice_grid_paint);
-CIV3_HAND_WRITTEN(choice_grid_select_at);
-CIV3_HAND_WRITTEN(choice_grid_press_78);
-CIV3_HAND_WRITTEN(choice_grid_press_7c);
-CIV3_HAND_WRITTEN(choice_grid_press_80);
-CIV3_HAND_WRITTEN(choice_grid_press_84);
-CIV3_HAND_WRITTEN(choice_grid_press_88);
-CIV3_HAND_WRITTEN(choice_grid_press_98);
-CIV3_HAND_WRITTEN(choice_grid_press_9c);
-CIV3_HAND_WRITTEN(choice_grid_key);
-CIV3_HAND_WRITTEN(choice_grid_refresh);
-CIV3_HAND_WRITTEN(choice_grid_attach);
-CIV3_HAND_WRITTEN(text_field_paint);
-CIV3_HAND_WRITTEN(text_field_set_focus);
-CIV3_HAND_WRITTEN(text_field_make);
-CIV3_HAND_WRITTEN(text_field_focus_next);
-CIV3_HAND_WRITTEN(engine_noop_2);
-CIV3_HAND_WRITTEN(engine_noop_argument);
-CIV3_HAND_WRITTEN(window_focus_next);
-CIV3_HAND_WRITTEN(popup_choices_parent_slot_20);
-CIV3_HAND_WRITTEN(popup_choices_parent_slot_24);
-CIV3_HAND_WRITTEN(popup_choices_parent_slot_74);
-CIV3_HAND_WRITTEN(popup_choices_paint);
-CIV3_HAND_WRITTEN(popup_choices_wheel);
-CIV3_HAND_WRITTEN(popup_choices_mouse_move);
-CIV3_HAND_WRITTEN(popup_choices_forget_hover);
-CIV3_HAND_WRITTEN(popup_choices_mouse_down);
-CIV3_HAND_WRITTEN(popup_choices_press_7c);
-CIV3_HAND_WRITTEN(popup_choices_press_80);
-CIV3_HAND_WRITTEN(popup_choices_press_84);
-CIV3_HAND_WRITTEN(popup_choices_press_88);
-CIV3_HAND_WRITTEN(popup_choices_press_9c);
-CIV3_HAND_WRITTEN(popup_choices_key_down);
-CIV3_HAND_WRITTEN(popup_choices_chosen);
-CIV3_HAND_WRITTEN(popup_choices_scroll);
-CIV3_HAND_WRITTEN(popup_choices_refresh);
-CIV3_HAND_WRITTEN(popup_choices_focus_next);
-CIV3_HAND_WRITTEN(popup_choices_attach);
-
+namespace civ3::ui {
 namespace {
 
-using civ3::Form;
-using rc::Cpu;
-using rc::HostFn;
+using Choices = PopupChoicesStorage;
 
-uint32_t rd(const Cpu& c, uint32_t at) { return rc::rd32(c.mem, at); }
-
-// The kinds, as popup_choices_set_kind stores them, and the place of each
-// one's control before the form (or the list part) that a thunk gives:
-// the check box's at 0xa4, the list box's at 0x64, the text field's at
-// 0x208, the picture grid's at 0x180 and the radio list's at 0x88.
-enum Kind : uint32_t { check = 1, list = 2, field = 4, grid = 8, radio = 16 };
-constexpr uint32_t check_back = 0x168, list_back = 0x1a8, field_back = 4, grid_back = 0x8c, radio_back = 0x184;
-// The kind's place before the form, and before the list part.
-constexpr uint32_t kind_back = 8, part_kind_back = 0x580;
-// The choices from their form, and the form from its list part and its
-// surface: back past the vtordisp before each.
-constexpr uint32_t form_at = 0x20c, part_from_form = 0x578;
-uint32_t from_form(const Cpu& c) { return c.ecx - rd(c, c.ecx - 4); }
-
-struct Route {
-	Kind kind;
-	uint32_t back;
-	HostFn method;
-};
-using Routes = std::initializer_list<Route>;
-
-// The method of the chosen kind's control, at `self` less its place, with
-// the slot's arguments; without one, `otherwise`, which is what the
-// original's dispatch leaves in eax.
-uint32_t dispatch(Cpu& c, uint32_t self, uint32_t kind, Routes routes, std::initializer_list<uint32_t> args,
-                  uint32_t otherwise) {
-	for (const Route& r : routes)
-		if (r.kind == kind) return civ3::call_method(c, r.method, self - r.back, args);
-	return otherwise;
-}
-
-// The dispatch of a form's slot: the kind before the form, and without a
-// chosen control the kind less one, as the jump table's bounds check leaves
-// it in eax.
-uint32_t form_dispatch(Cpu& c, Routes routes, std::initializer_list<uint32_t> args) {
-	const uint32_t self = c.ecx, kind = rd(c, self - kind_back);
-	return dispatch(c, self, kind, routes, args, kind - 1);
-}
-
-// The paint, from the form or the list part.
-uint32_t paint(Cpu& c, uint32_t self) {
-	const uint32_t kind = rd(c, self - kind_back);
-	return dispatch(c, self, kind,
-	                {{check, check_back, civ3_check_box_paint},
-	                 {list, list_back, civ3_list_box_paint},
-	                 {field, field_back, civ3_text_field_paint},
-	                 {grid, grid_back, civ3_choice_grid_paint},
-	                 {radio, radio_back, civ3_radio_list_paint}},
-	                {}, kind - 1);
-}
-
-} // namespace
-
-// The form's slots 0x18 and 0x1c: the list box's parent's slots 0x20 and
-// 0x24 where it has a parent and the flag 0x40, as the list box's own; for
-// the other kinds 0, and the argument back.
-CIV3_THISCALL(popup_choices_parent_slot_20, 0) {
-	const uint32_t self = c.ecx;
-	if (rd(c, self - kind_back) != list) return 0;
-	return civ3::direct<civ3::ui::control_parent_slot_20>(c, Form(c, self - list_back));
-}
-CIV3_THISCALL(popup_choices_parent_slot_24, 1) {
-	const uint32_t self = c.ecx;
-	if (rd(c, self - kind_back) != list) return A(0);
-	return civ3::direct<civ3::ui::control_parent_slot_24>(c, Form(c, self - list_back), A(0));
-}
-
-// The paint (slot 0x58; the list part's slot 2).
-CIV3_THISCALL(popup_choices_paint, 0) { return paint(c, c.ecx); }
-
-// The wheel (slot 0x64) and the scrolls (0xe4, 0xe8), the list box's
-// only; for the other kinds the kind less two, which its test leaves.
-CIV3_THISCALL(popup_choices_wheel, 3) {
-	const uint32_t self = c.ecx, kind = rd(c, self - kind_back);
-	if (kind != list) return kind - 2;
-	return civ3::call_method(c, civ3_list_box_wheel, self - list_back, {A(0), A(1), A(2)});
-}
-CIV3_THISCALL(popup_choices_scroll, 2) {
-	const uint32_t self = c.ecx, kind = rd(c, self - kind_back);
-	if (kind != list) return kind - 2;
-	return civ3::call_method(c, civ3_list_box_scroll, self - list_back, {A(0), A(1)});
-}
-
-// The pointer's moves and presses (slots 0x6c to 0x9c) and the keys (0x90).
-CIV3_THISCALL(popup_choices_mouse_move, 2) {
-	return form_dispatch(c,
-	                     {{check, check_back, civ3_check_box_mouse_move},
-	                      {list, list_back, civ3_list_box_mouse_move},
-	                      {grid, grid_back, civ3_engine_noop_2},
-	                      {radio, radio_back, civ3_radio_list_mouse_move}},
-	                     {A(0), A(1)});
-}
-CIV3_THISCALL(popup_choices_forget_hover, 2) {
-	return form_dispatch(c,
-	                     {{check, check_back, civ3_check_box_forget_hover},
-	                      {list, list_back, civ3_list_box_forget_hover},
-	                      {grid, grid_back, civ3_engine_noop_2},
-	                      {radio, radio_back, civ3_radio_list_forget_hover}},
-	                     {A(0), A(1)});
-}
-CIV3_THISCALL(popup_choices_parent_slot_74, 2) {
-	return form_dispatch(c,
-	                     {{list, list_back, civ3_list_box_parent_slot_74},
-	                      {grid, grid_back, civ3_choice_grid_select_at}},
-	                     {A(0), A(1)});
-}
-CIV3_THISCALL(popup_choices_mouse_down, 2) {
-	return form_dispatch(c,
-	                     {{check, check_back, civ3_check_box_press},
-	                      {list, list_back, civ3_list_box_mouse_down},
-	                      {grid, grid_back, civ3_choice_grid_press_78},
-	                      {radio, radio_back, civ3_radio_list_mouse_down}},
-	                     {A(0), A(1)});
-}
-CIV3_THISCALL(popup_choices_key_down, 1) {
-	const uint32_t self = c.ecx, kind = rd(c, self - kind_back);
-	return dispatch(c, self, kind,
-	                {{check, check_back, civ3_check_box_key_down},
-	                 {list, list_back, civ3_list_box_key_down},
-	                 {grid, grid_back, civ3_choice_grid_key},
-	                 {radio, radio_back, civ3_radio_list_key_down}},
-	                {A(0)}, 0);
-}
-CIV3_THISCALL(popup_choices_chosen, 2) {
-	return form_dispatch(c,
-	                     {{check, check_back, civ3_check_box_chosen},
-	                      {list, list_back, civ3_list_box_chosen},
-	                      {grid, grid_back, civ3_choice_grid_press_98},
-	                      {radio, radio_back, civ3_radio_list_chosen}},
-	                     {A(0), A(1)});
-}
-
-// The picture grid's other presses (slots 0x7c to 0x9c), which its tests
-// leave eax of: the kind where it reads it into eax first (0x7c), else
-// what the caller left there.
-CIV3_THISCALL(popup_choices_press_7c, 2) {
-	const uint32_t self = c.ecx, kind = rd(c, self - kind_back);
-	if (kind != grid) return kind;
-	return civ3::call_method(c, civ3_choice_grid_press_7c, self - grid_back, {A(0), A(1)});
-}
-namespace {
-uint32_t grid_press(Cpu& c, HostFn method) {
-	const uint32_t self = c.ecx;
-	if (rd(c, self - kind_back) != grid) return c.eax;
-	return civ3::call_method(c, method, self - grid_back, {A(0), A(1)});
-}
-} // namespace
-CIV3_THISCALL(popup_choices_press_80, 2) { return grid_press(c, civ3_choice_grid_press_80); }
-CIV3_THISCALL(popup_choices_press_84, 2) { return grid_press(c, civ3_choice_grid_press_84); }
-CIV3_THISCALL(popup_choices_press_88, 2) { return grid_press(c, civ3_choice_grid_press_88); }
-CIV3_THISCALL(popup_choices_press_9c, 2) { return grid_press(c, civ3_choice_grid_press_9c); }
-
-// The refresh (slot 0xf0), and the focus's move to the next window (slot
-// 0x12c): the text field's own, the form's window's for the other
-// controls (the form by the choices' vbtable), nothing for none.
-CIV3_THISCALL(popup_choices_refresh, 1) {
-	return form_dispatch(c,
-	                     {{check, check_back, civ3_check_box_refresh},
-	                      {list, list_back, civ3_engine_noop_argument},
-	                      {field, field_back, civ3_text_field_set_focus},
-	                      {grid, grid_back, civ3_choice_grid_refresh},
-	                      {radio, radio_back, civ3_radio_list_refresh}},
-	                     {A(0)});
-}
-CIV3_THISCALL(popup_choices_focus_next, 0) {
-	const uint32_t self = c.ecx, kind = rd(c, self - kind_back);
-	switch (kind) {
-	case check:
-	case list:
-	case grid:
-	case radio: {
-		const uint32_t vbptr = self - form_at + 4;
-		return civ3::call_method(c, civ3_window_focus_next, vbptr + rd(c, rd(c, vbptr) + 4));
-	}
-	case field: return civ3::call_method(c, civ3_text_field_focus_next, self - field_back);
-	default: return kind - 1;
+template <auto method, class... Args>
+uint32_t slot_result(rc::Cpu& c, Args... args) {
+	if constexpr (std::is_void_v<decltype(direct<method>(c, args...))>) {
+		direct<method>(c, args...);
+		return previous_result(c);
+	} else {
+		return direct<method>(c, args...);
 	}
 }
 
-// The list part's attach (its slot 1): the chosen control's, as
-// popup_choices_set_kind makes them, from the list part; 7 without one.
-CIV3_THISCALL(popup_choices_attach, 4) {
-	const uint32_t self = c.ecx, kind = rd(c, self - part_kind_back);
-	return dispatch(c, self, kind,
-	                {{check, check_back, civ3_check_box_attach},
-	                 {list, list_back, civ3_list_box_attach},
-	                 {field, field_back, civ3_text_field_make},
-	                 {grid, grid_back, civ3_choice_grid_attach},
-	                 {radio, radio_back, civ3_radio_list_attach}},
-	                {A(0), A(1), A(2), A(3)}, 7);
+gaddr<void> grid_form(Choices self) {
+	return self.grid_form_entry().addr;
 }
 
-// The thunks of the vtables' slots: the form's, `this` less the vtordisp
-// before the form; the list part's paint, less its vtordisp and its place
-// after the form, and its attach, less its vtordisp.
-CIV3_THISCALL(popup_choices_slot_18, 0) { return civ3::call_method(c, civ3_popup_choices_parent_slot_20, from_form(c)); }
-CIV3_THISCALL(popup_choices_slot_1c, 1) {
-	return civ3::call_method(c, civ3_popup_choices_parent_slot_24, from_form(c), {A(0)});
-}
-CIV3_THISCALL(popup_choices_slot_58, 0) { return civ3::call_method(c, civ3_popup_choices_paint, from_form(c)); }
-CIV3_THISCALL(popup_choices_slot_64, 3) {
-	return civ3::call_method(c, civ3_popup_choices_wheel, from_form(c), {A(0), A(1), A(2)});
-}
-namespace {
-uint32_t thunk2(Cpu& c, HostFn method) { return civ3::call_method(c, method, from_form(c), {A(0), A(1)}); }
 } // namespace
-CIV3_THISCALL(popup_choices_slot_6c, 2) { return thunk2(c, civ3_popup_choices_mouse_move); }
-CIV3_THISCALL(popup_choices_slot_70, 2) { return thunk2(c, civ3_popup_choices_forget_hover); }
-CIV3_THISCALL(popup_choices_slot_74, 2) { return thunk2(c, civ3_popup_choices_parent_slot_74); }
-CIV3_THISCALL(popup_choices_slot_78, 2) { return thunk2(c, civ3_popup_choices_mouse_down); }
-CIV3_THISCALL(popup_choices_slot_7c, 2) { return thunk2(c, civ3_popup_choices_press_7c); }
-CIV3_THISCALL(popup_choices_slot_80, 2) { return thunk2(c, civ3_popup_choices_press_80); }
-CIV3_THISCALL(popup_choices_slot_84, 2) { return thunk2(c, civ3_popup_choices_press_84); }
-CIV3_THISCALL(popup_choices_slot_88, 2) { return thunk2(c, civ3_popup_choices_press_88); }
-CIV3_THISCALL(popup_choices_slot_90, 1) { return civ3::call_method(c, civ3_popup_choices_key_down, from_form(c), {A(0)}); }
-CIV3_THISCALL(popup_choices_slot_98, 2) { return thunk2(c, civ3_popup_choices_chosen); }
-CIV3_THISCALL(popup_choices_slot_9c, 2) { return thunk2(c, civ3_popup_choices_press_9c); }
-CIV3_THISCALL(popup_choices_slot_e4, 2) { return thunk2(c, civ3_popup_choices_scroll); }
-CIV3_THISCALL(popup_choices_slot_f0, 1) { return civ3::call_method(c, civ3_popup_choices_refresh, from_form(c), {A(0)}); }
-CIV3_THISCALL(popup_choices_slot_12c, 0) { return civ3::call_method(c, civ3_popup_choices_focus_next, from_form(c)); }
-CIV3_THISCALL(popup_choices_part_paint, 0) {
-	return civ3::call_method(c, civ3_popup_choices_paint, from_form(c) - part_from_form);
+
+gaddr<ScrollBar> popup_choices_parent_slot_20(rc::Cpu& c, Form entry) {
+	const Choices self = Choices::from_form(entry);
+	if (self.kind() != Choices::list_kind) return 0;
+	return direct<control_parent_slot_20>(c, self.list_form_entry());
 }
-CIV3_THISCALL(popup_choices_part_attach, 4) {
-	return civ3::call_method(c, civ3_popup_choices_attach, from_form(c), {A(0), A(1), A(2), A(3)});
+
+uint32_t popup_choices_parent_slot_24(rc::Cpu& c, Form entry, uint32_t value) {
+	const Choices self = Choices::from_form(entry);
+	if (self.kind() != Choices::list_kind) return value;
+	return direct<control_parent_slot_24>(c, self.list_form_entry(), value);
 }
+
+uint32_t popup_choices_paint(rc::Cpu& c, Form entry) {
+	const Choices self = Choices::from_form(entry);
+	switch (self.kind().get()) {
+	case Choices::check_kind: return direct<check_box_paint>(c, self.check_form_entry());
+	case Choices::list_kind: return direct<list_box_paint>(c, self.list_form_entry());
+	case Choices::text_kind: return slot_result<text_field_group_paint>(c, self.text_form_entry());
+	case Choices::grid_kind: return direct<choice_grid_paint>(c, grid_form(self));
+	case Choices::radio_kind: return direct<radio_list_paint>(c, self.radio_form_entry());
+	default: return self.kind() - 1;
+	}
+}
+
+uint32_t popup_choices_wheel(rc::Cpu& c, Form entry, int32_t delta, int32_t x, int32_t y) {
+	const Choices self = Choices::from_form(entry);
+	if (self.kind() != Choices::list_kind) return self.kind() - 2;
+	return slot_result<list_box_wheel>(c, self.list_form_entry(), delta, x, y);
+}
+
+uint32_t popup_choices_scroll(rc::Cpu& c, Form entry, int32_t how, int32_t value) {
+	const Choices self = Choices::from_form(entry);
+	if (self.kind() != Choices::list_kind) return self.kind() - 2;
+	return slot_result<list_box_scroll>(c, self.list_form_entry(), how, value);
+}
+
+uint32_t popup_choices_mouse_move(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	const Choices self = Choices::from_form(entry);
+	switch (self.kind().get()) {
+	case Choices::check_kind: return direct<check_box_mouse_move>(c, self.check_form_entry(), x, y);
+	case Choices::list_kind: return direct<list_box_mouse_move>(c, self.list_form_entry(), x, y);
+	case Choices::grid_kind: return direct<engine_noop_2>(c, grid_form(self).addr, x, y);
+	case Choices::radio_kind: return direct<radio_list_mouse_move>(c, self.radio_form_entry(), x, y);
+	default: return self.kind() - 1;
+	}
+}
+
+uint32_t popup_choices_forget_hover(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	const Choices self = Choices::from_form(entry);
+	switch (self.kind().get()) {
+	case Choices::check_kind: return direct<check_box_forget_hover>(c, self.check_form_entry(), x, y);
+	case Choices::list_kind: return slot_result<list_box_forget_hover>(c, self.list_form_entry(), x, y);
+	case Choices::grid_kind: return direct<engine_noop_2>(c, grid_form(self).addr, x, y);
+	case Choices::radio_kind: return direct<radio_list_forget_hover>(c, self.radio_form_entry(), x, y);
+	default: return self.kind() - 1;
+	}
+}
+
+uint32_t popup_choices_parent_slot_74(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	const Choices self = Choices::from_form(entry);
+	switch (self.kind().get()) {
+	case Choices::list_kind: return slot_result<list_box_parent_slot_74>(c, self.list_form_entry(), x, y);
+	case Choices::grid_kind: return direct<choice_grid_select_at>(c, grid_form(self), x, y);
+	default: return self.kind() - 1;
+	}
+}
+
+uint32_t popup_choices_mouse_down(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	const Choices self = Choices::from_form(entry);
+	switch (self.kind().get()) {
+	case Choices::check_kind: return direct<check_box_press>(c, self.check_form_entry(), x, y);
+	case Choices::list_kind: return direct<list_box_mouse_down>(c, self.list_form_entry(), x, y);
+	case Choices::grid_kind: return direct<choice_grid_press_78>(c, grid_form(self), x, y);
+	case Choices::radio_kind: return direct<radio_list_mouse_down>(c, self.radio_form_entry(), x, y);
+	default: return self.kind() - 1;
+	}
+}
+
+uint32_t popup_choices_key_down(rc::Cpu& c, Form entry, uint32_t key) {
+	const Choices self = Choices::from_form(entry);
+	switch (self.kind().get()) {
+	case Choices::check_kind: return direct<check_box_key_down>(c, self.check_form_entry(), key);
+	case Choices::list_kind: return direct<list_box_key_down>(c, self.list_form_entry(), key);
+	case Choices::grid_kind: return direct<choice_grid_key>(c, grid_form(self), key);
+	case Choices::radio_kind: return direct<radio_list_key_down>(c, self.radio_form_entry(), key);
+	default: return 0;
+	}
+}
+
+uint32_t popup_choices_chosen(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	const Choices self = Choices::from_form(entry);
+	switch (self.kind().get()) {
+	case Choices::check_kind: return direct<check_box_chosen>(c, self.check_form_entry(), x, y);
+	case Choices::list_kind: return slot_result<list_box_chosen>(c, self.list_form_entry(), x, y);
+	case Choices::grid_kind: return direct<choice_grid_press_98>(c, grid_form(self), x, y);
+	case Choices::radio_kind: return direct<radio_list_chosen>(c, self.radio_form_entry(), x, y);
+	default: return self.kind() - 1;
+	}
+}
+
+uint32_t popup_choices_press_7c(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	const Choices self = Choices::from_form(entry);
+	if (self.kind() != Choices::grid_kind) return self.kind();
+	return direct<choice_grid_press_7c>(c, grid_form(self), x, y);
+}
+
+namespace {
+
+template <auto method>
+uint32_t grid_press(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	const Choices self = Choices::from_form(entry);
+	if (self.kind() != Choices::grid_kind) return previous_result(c);
+	return direct<method>(c, grid_form(self), x, y);
+}
+
+} // namespace
+
+uint32_t popup_choices_press_80(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	return grid_press<choice_grid_press_80>(c, entry, x, y);
+}
+
+uint32_t popup_choices_press_84(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	return grid_press<choice_grid_press_84>(c, entry, x, y);
+}
+
+uint32_t popup_choices_press_88(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	return grid_press<choice_grid_press_88>(c, entry, x, y);
+}
+
+uint32_t popup_choices_press_9c(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	return grid_press<choice_grid_press_9c>(c, entry, x, y);
+}
+
+uint32_t popup_choices_refresh(rc::Cpu& c, Form entry, uint32_t state) {
+	const Choices self = Choices::from_form(entry);
+	switch (self.kind().get()) {
+	case Choices::check_kind: return direct<check_box_refresh>(c, self.check_form_entry(), state);
+	case Choices::list_kind: return direct<engine::engine_noop_argument>(c, state);
+	case Choices::text_kind: return slot_result<engine::text_field_set_focus>(c, self.text_form_entry(), state);
+	case Choices::grid_kind: return direct<choice_grid_refresh>(c, grid_form(self), state);
+	case Choices::radio_kind: return direct<radio_list_refresh>(c, self.radio_form_entry(), state);
+	default: return self.kind() - 1;
+	}
+}
+
+uint32_t popup_choices_focus_next(rc::Cpu& c, Form entry) {
+	const Choices self = Choices::from_form(entry);
+	switch (self.kind().get()) {
+	case Choices::check_kind:
+	case Choices::list_kind:
+	case Choices::grid_kind:
+	case Choices::radio_kind: return slot_result<engine::window_focus_next>(c, self.virtual_form().window());
+	case Choices::text_kind: return slot_result<engine::text_field_focus_next>(c, self.text_form_entry());
+	default: return self.kind() - 1;
+	}
+}
+
+uint32_t popup_choices_attach(rc::Cpu& c, ListBoxBase entry, Window parent, int32_t x, int32_t y, uint32_t flags) {
+	return attach_popup_choices(c, Choices::from_part(entry), parent, x, y, flags, 7);
+}
+
+gaddr<ScrollBar> popup_choices_slot_18(rc::Cpu& c, Form entry) {
+	return direct<popup_choices_parent_slot_20>(c, entry.adjusted_this());
+}
+
+uint32_t popup_choices_slot_1c(rc::Cpu& c, Form entry, uint32_t value) {
+	return direct<popup_choices_parent_slot_24>(c, entry.adjusted_this(), value);
+}
+
+uint32_t popup_choices_slot_58(rc::Cpu& c, Form entry) {
+	return direct<popup_choices_paint>(c, entry.adjusted_this());
+}
+
+uint32_t popup_choices_slot_64(rc::Cpu& c, Form entry, int32_t delta, int32_t x, int32_t y) {
+	return direct<popup_choices_wheel>(c, entry.adjusted_this(), delta, x, y);
+}
+
+uint32_t popup_choices_slot_6c(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	return direct<popup_choices_mouse_move>(c, entry.adjusted_this(), x, y);
+}
+
+uint32_t popup_choices_slot_70(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	return direct<popup_choices_forget_hover>(c, entry.adjusted_this(), x, y);
+}
+
+uint32_t popup_choices_slot_74(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	return direct<popup_choices_parent_slot_74>(c, entry.adjusted_this(), x, y);
+}
+
+uint32_t popup_choices_slot_78(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	return direct<popup_choices_mouse_down>(c, entry.adjusted_this(), x, y);
+}
+
+uint32_t popup_choices_slot_7c(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	return direct<popup_choices_press_7c>(c, entry.adjusted_this(), x, y);
+}
+
+uint32_t popup_choices_slot_80(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	return direct<popup_choices_press_80>(c, entry.adjusted_this(), x, y);
+}
+
+uint32_t popup_choices_slot_84(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	return direct<popup_choices_press_84>(c, entry.adjusted_this(), x, y);
+}
+
+uint32_t popup_choices_slot_88(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	return direct<popup_choices_press_88>(c, entry.adjusted_this(), x, y);
+}
+
+uint32_t popup_choices_slot_90(rc::Cpu& c, Form entry, uint32_t key) {
+	return direct<popup_choices_key_down>(c, entry.adjusted_this(), key);
+}
+
+uint32_t popup_choices_slot_98(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	return direct<popup_choices_chosen>(c, entry.adjusted_this(), x, y);
+}
+
+uint32_t popup_choices_slot_9c(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+	return direct<popup_choices_press_9c>(c, entry.adjusted_this(), x, y);
+}
+
+uint32_t popup_choices_slot_e4(rc::Cpu& c, Form entry, int32_t how, int32_t value) {
+	return direct<popup_choices_scroll>(c, entry.adjusted_this(), how, value);
+}
+
+uint32_t popup_choices_slot_f0(rc::Cpu& c, Form entry, uint32_t state) {
+	return direct<popup_choices_refresh>(c, entry.adjusted_this(), state);
+}
+
+uint32_t popup_choices_slot_12c(rc::Cpu& c, Form entry) {
+	return direct<popup_choices_focus_next>(c, entry.adjusted_this());
+}
+
+
+uint32_t popup_choices_part_paint(rc::Cpu& c, ListBoxBase part) {
+	const Choices self = Choices::from_part(part.adjusted_this());
+	return direct<popup_choices_paint>(c, self.form());
+}
+
+uint32_t popup_choices_part_attach(rc::Cpu& c, ListBoxBase part, Window parent, int32_t x, int32_t y, uint32_t flags) {
+	return direct<popup_choices_attach>(c, part.adjusted_this(), parent, x, y, flags);
+}
+
+} // namespace civ3::ui
+
+CIV3_ADAPTER(popup_choices_parent_slot_20, civ3::ui::popup_choices_parent_slot_20);
+CIV3_ADAPTER(popup_choices_parent_slot_24, civ3::ui::popup_choices_parent_slot_24);
+CIV3_ADAPTER(popup_choices_paint, civ3::ui::popup_choices_paint);
+CIV3_ADAPTER(popup_choices_wheel, civ3::ui::popup_choices_wheel);
+CIV3_ADAPTER(popup_choices_scroll, civ3::ui::popup_choices_scroll);
+CIV3_ADAPTER(popup_choices_mouse_move, civ3::ui::popup_choices_mouse_move);
+CIV3_ADAPTER(popup_choices_forget_hover, civ3::ui::popup_choices_forget_hover);
+CIV3_ADAPTER(popup_choices_parent_slot_74, civ3::ui::popup_choices_parent_slot_74);
+CIV3_ADAPTER(popup_choices_mouse_down, civ3::ui::popup_choices_mouse_down);
+CIV3_ADAPTER(popup_choices_key_down, civ3::ui::popup_choices_key_down);
+CIV3_ADAPTER(popup_choices_chosen, civ3::ui::popup_choices_chosen);
+CIV3_ADAPTER(popup_choices_press_7c, civ3::ui::popup_choices_press_7c);
+CIV3_ADAPTER(popup_choices_press_80, civ3::ui::popup_choices_press_80);
+CIV3_ADAPTER(popup_choices_press_84, civ3::ui::popup_choices_press_84);
+CIV3_ADAPTER(popup_choices_press_88, civ3::ui::popup_choices_press_88);
+CIV3_ADAPTER(popup_choices_press_9c, civ3::ui::popup_choices_press_9c);
+CIV3_ADAPTER(popup_choices_refresh, civ3::ui::popup_choices_refresh);
+CIV3_ADAPTER(popup_choices_focus_next, civ3::ui::popup_choices_focus_next);
+CIV3_ADAPTER(popup_choices_attach, civ3::ui::popup_choices_attach);
+CIV3_ADAPTER(popup_choices_slot_18, civ3::ui::popup_choices_slot_18);
+CIV3_ADAPTER(popup_choices_slot_1c, civ3::ui::popup_choices_slot_1c);
+CIV3_ADAPTER(popup_choices_slot_58, civ3::ui::popup_choices_slot_58);
+CIV3_ADAPTER(popup_choices_slot_64, civ3::ui::popup_choices_slot_64);
+CIV3_ADAPTER(popup_choices_slot_6c, civ3::ui::popup_choices_slot_6c);
+CIV3_ADAPTER(popup_choices_slot_70, civ3::ui::popup_choices_slot_70);
+CIV3_ADAPTER(popup_choices_slot_74, civ3::ui::popup_choices_slot_74);
+CIV3_ADAPTER(popup_choices_slot_78, civ3::ui::popup_choices_slot_78);
+CIV3_ADAPTER(popup_choices_slot_7c, civ3::ui::popup_choices_slot_7c);
+CIV3_ADAPTER(popup_choices_slot_80, civ3::ui::popup_choices_slot_80);
+CIV3_ADAPTER(popup_choices_slot_84, civ3::ui::popup_choices_slot_84);
+CIV3_ADAPTER(popup_choices_slot_88, civ3::ui::popup_choices_slot_88);
+CIV3_ADAPTER(popup_choices_slot_90, civ3::ui::popup_choices_slot_90);
+CIV3_ADAPTER(popup_choices_slot_98, civ3::ui::popup_choices_slot_98);
+CIV3_ADAPTER(popup_choices_slot_9c, civ3::ui::popup_choices_slot_9c);
+CIV3_ADAPTER(popup_choices_slot_e4, civ3::ui::popup_choices_slot_e4);
+CIV3_ADAPTER(popup_choices_slot_f0, civ3::ui::popup_choices_slot_f0);
+CIV3_ADAPTER(popup_choices_slot_12c, civ3::ui::popup_choices_slot_12c);
+CIV3_ADAPTER(popup_choices_part_paint, civ3::ui::popup_choices_part_paint);
+CIV3_ADAPTER(popup_choices_part_attach, civ3::ui::popup_choices_part_attach);

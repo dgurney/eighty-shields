@@ -7,10 +7,6 @@
 #include "civ3/engine/audio.h"
 #include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(sound_wave_construct);
-CIV3_HAND_WRITTEN(sound_wave_destroy);
-CIV3_HAND_WRITTEN(operator_delete);
-CIV3_HAND_WRITTEN(sound_proxy_unload);
 
 uint32_t civ3::engine::engine_noop_argument(rc::Cpu& c, uint32_t) { (void)c; return 0; }
 CIV3_ADAPTER(engine_noop_argument, civ3::engine::engine_noop_argument);
@@ -25,13 +21,13 @@ CIV3_ADAPTER(debug_trace, civ3::engine::debug_trace);
 uint32_t civ3::engine::biq_record_destruct(rc::Cpu&) { return 0; }
 CIV3_ADAPTER(biq_record_destruct, civ3::engine::biq_record_destruct);
 
-uint32_t civ3::engine::sound_fade_parameters(rc::Cpu& c, uint32_t self, uint32_t duration, uint32_t target, uint32_t flags) {
+uint32_t civ3::engine::sound_fade_parameters(rc::Cpu& c, uint32_t self, uint32_t target_volume, uint32_t start_volume, uint32_t duration) {
 	const uint32_t inner = civ3::SoundProxy(c, self).inner();
-	return inner ? civ3::SoundProxy(c, inner).set_fade_parameters(c, duration, target, flags) : 0;
+	return inner ? civ3::SoundProxy(c, inner).set_fade_parameters(c, target_volume, start_volume, duration) : 0;
 }
 CIV3_ADAPTER(sound_fade_parameters, civ3::engine::sound_fade_parameters);
-uint32_t civ3::engine::sound_amb_open(rc::Cpu& c, civ3::SoundProxy sound, uint32_t filename, uint32_t arg_1) {
-	if (arg_1 & 1) sound.wave_flags() |= 2;
+uint32_t civ3::engine::sound_amb_open(rc::Cpu& c, civ3::SoundProxy sound, uint32_t filename, uint32_t flags) {
+	if (flags & 1) sound.wave_flags() |= 2;
 	return sound.load(c, filename);
 }
 CIV3_ADAPTER(sound_amb_open, civ3::engine::sound_amb_open);

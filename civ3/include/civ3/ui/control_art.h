@@ -8,6 +8,12 @@
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 
+namespace civ3 {
+struct Animator;
+struct Window;
+struct Surface;
+}
+
 namespace civ3::ui {
 
 // The cursors that Art\CURSOR.PCX holds (cursor_sprites).
@@ -31,14 +37,14 @@ void cursors_load_art(rc::Cpu& c);
 
 // The animator's cursor animation (0x004f0640, its 0x193c) loaded from
 // Art\Animations\Cursor\Cursor.ini.
-void animator_load_cursor(rc::Cpu& c, uint32_t self);
+void animator_load_cursor(rc::Cpu& c, Animator self);
 
 // The popups' background hook (popup_background_hook, which forms
 // take): a window's title drawn on its surface, in the window's title
 // colours and font, clipped to the surface's bounds and indented by its
 // title_indent, left, right or centred by its flags (0x10000, 0x40000);
 // nothing without a text.
-void popup_paint_background(rc::Cpu& c, uint32_t window, gaddr<const char> text, uint32_t surface);
+void popup_paint_background(rc::Cpu& c, Window window, gaddr<const char> text, Surface surface);
 
 } // namespace civ3::ui
 

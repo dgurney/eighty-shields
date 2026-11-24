@@ -1265,7 +1265,7 @@ uint32_t asynchronous_key_state(rc::Cpu&, uint32_t key) { return platform::host:
 uint32_t virtual_key(rc::Cpu&, uint32_t code, uint32_t type) { return platform::host::user::virtual_key(code, type); }
 uint32_t metric(rc::Cpu&, uint32_t index) { return platform::host::user::metric(index); }
 uint32_t foreground_window(rc::Cpu&) { return platform::host::user::foreground_window(); }
-bool confine_cursor(rc::Cpu&, uint32_t rectangle) {
+uint32_t confine_cursor(rc::Cpu&, uint32_t rectangle) {
 	platform::host::rounds::effect("input::confine_cursor");
 	return platform::host::user::confine_cursor(rectangle);
 }

@@ -43,6 +43,9 @@ Map construct(rc::Cpu& c, Map map);
 } // namespace map
 
 namespace scenario {
+
+int32_t static_init(rc::Cpu& c);
+void static_destroy(rc::Cpu& c);
 // VER#'s title (0x0059b5a0), as strncpy keeps its first 63 bytes.
 void set_title(rc::Cpu& c, BiqVersion version, gaddr<const char> title);
 // The BIQ data built (0x00593f40): its DataIO ("BIC "), no sections loaded,
@@ -121,3 +124,6 @@ CIV3_NATIVE(cdecl, civ3::ui::interface_art_free, interface_art_free);
 CIV3_NATIVE(cdecl, civ3::ui::improvement_art_free, improvement_art_free);
 CIV3_NATIVE(thiscall, civ3::scenario::record, scenario_record);
 CIV3_NATIVE(thiscall, civ3::scenario::add_start_location, scenario_add_start_location);
+
+CIV3_NATIVE(cdecl, civ3::scenario::static_init, scenario_static_init);
+CIV3_NATIVE(cdecl, civ3::scenario::static_destroy, scenario_static_destroy);

@@ -12,6 +12,7 @@
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
+#include "civ3/guest/virtual.h"
 
 namespace civ3 {
 
@@ -23,7 +24,7 @@ struct TripleNode;
 
 // A node of a TripleList: three dwords, linked both ways.
 struct TripleNodeLayout {
-	uint32_t vtable;                   // 0x00, 1 slot: its scalar deleting destructor
+	vptr vtable;                       // 0x00, 1 slot: its scalar deleting destructor
 	int32_t item[3];                   // 0x04
 	gaddr<TripleNode> next;            // 0x10
 	gaddr<TripleNode> prev;            // 0x14
@@ -36,12 +37,15 @@ static_assert(sizeof(TripleNodeLayout) == 0x18);
 struct TripleNode : View<TripleNode, TripleNodeLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, item, next, prev)
+
+	enum Slot : uint32_t { deleting_destructor_slot = 0 };
+	CIV3_VIRTUAL(delete_with, deleting_destructor_slot, void(uint32_t))
 };
 
 // A list of three-dword items, of which a player has three arrays of 32, one
 // list per other player; its methods are hand-written (triple_list below).
 struct TripleListLayout {
-	uint32_t vtable;                   // 0x00, 1 slot: its scalar deleting destructor
+	vptr vtable;                       // 0x00, 1 slot: its scalar deleting destructor
 	int32_t count;                     // 0x04
 	gaddr<TripleNode> head;            // 0x08
 	gaddr<TripleNode> tail;            // 0x0c
@@ -108,6 +112,7 @@ struct Espionage : View<Espionage, EspionageLayout> {
 	// The vtable's slot after DataIO's five: whether it can act (its
 	// owner's capital and diplomacy's tech, or its intelligence agency).
 	static constexpr uint32_t can_act = 0x14;
+	CIV3_VIRTUAL(can_run_mission, can_act, uint8_t())
 };
 
 // A queue of up to 256 dwords in a ring; its methods are not identified.
@@ -136,6 +141,18 @@ struct Ring : View<Ring, RingLayout> {
 // without building them (C3X's Auto_Improvements): a building's index for
 // all of them, (landmass + 1) * the building count + the index for those on
 // a landmass.
+struct PlayerHashBucketLayout {
+	int32_t key;
+	uint32_t value;
+};
+static_assert(offsetof(PlayerHashBucketLayout, value) == 4);
+static_assert(sizeof(PlayerHashBucketLayout) == 8);
+
+struct PlayerHashBucket : View<PlayerHashBucket, PlayerHashBucketLayout> {
+	using View::View;
+	CIV3_FIELDS(key, value)
+};
+
 struct PlayerHashLayout {
 	uint32_t vtable;                   // 0x00, 7 slots
 	uint32_t buckets;                  // 0x04, bucket_count {key, value} pairs, or null; freed by the destructor
@@ -156,7 +173,12 @@ struct PlayerHash : View<PlayerHash, PlayerHashLayout> {
 	// key's first bucket ((key) -> index).
 	static constexpr uint32_t allocate = 0x04, grow = 0x08, shrink = 0x0c, too_full = 0x10, key_index = 0x18;
 	// A bucket's bytes, its key first.
-	static constexpr uint32_t bucket_size = 8;
+	static constexpr uint32_t bucket_size = sizeof(PlayerHashBucketLayout);
+
+	CIV3_VIRTUAL(allocate_buckets, allocate, void())
+	CIV3_VIRTUAL(grow_buckets, grow, void())
+	CIV3_VIRTUAL(is_too_full, too_full, bool())
+	CIV3_VIRTUAL(bucket_for, key_index, uint32_t(int32_t))
 };
 
 // A player, of a class with an abstract base: the base
@@ -185,10 +207,15 @@ struct PlayerLayout {
 	int32_t government;                // 0x00a0, a GOVT record's index
 	int32_t mobilized;                 // 0x00a4 [guess]
 	int32_t tiles_discovered;          // 0x00a8 [guess]
-	uint8_t unknown_ac;                // 0x00ac
-	char unknown_ad[0x21];             // 0x00ad, a civilisation's noun, copied unbounded, then 0xcd cleared
-	uint8_t pad0[0xf0 - 0xce];
-	int32_t unknown_f0;                // 0x00f0, -1 from the constructor: a tech
+	// The TECH_ACQUIRED popup (0x005625d0). The Great Library (0x00562380)
+	// can set both civilization nouns. A deal (0x00502d90) or theft
+	// (0x005a9390) sets the first and clears the second. Each writer
+	// copies through the noun's NUL.
+	uint8_t tech_acquired_pending;     // 0x00ac
+	char tech_acquired_first_source[32];  // 0x00ad
+	char tech_acquired_second_source[32]; // 0x00cd
+	uint8_t pad0[3];
+	int32_t acquired_tech;             // 0x00f0, -1 when clear
 	int32_t era;                       // 0x00f4
 	int32_t research_bulbs;            // 0x00f8
 	int32_t research;                  // 0x00fc, a TECH record's index, or -1
@@ -314,9 +341,10 @@ static_assert(offsetof(PlayerLayout, anarchy_turns) == 0x009c);
 static_assert(offsetof(PlayerLayout, government) == 0x00a0);
 static_assert(offsetof(PlayerLayout, mobilized) == 0x00a4);
 static_assert(offsetof(PlayerLayout, tiles_discovered) == 0x00a8);
-static_assert(offsetof(PlayerLayout, unknown_ac) == 0x00ac);
-static_assert(offsetof(PlayerLayout, unknown_ad) == 0x00ad);
-static_assert(offsetof(PlayerLayout, unknown_f0) == 0x00f0);
+static_assert(offsetof(PlayerLayout, tech_acquired_pending) == 0x00ac);
+static_assert(offsetof(PlayerLayout, tech_acquired_first_source) == 0x00ad);
+static_assert(offsetof(PlayerLayout, tech_acquired_second_source) == 0x00cd);
+static_assert(offsetof(PlayerLayout, acquired_tech) == 0x00f0);
 static_assert(offsetof(PlayerLayout, era) == 0x00f4);
 static_assert(offsetof(PlayerLayout, research_bulbs) == 0x00f8);
 static_assert(offsetof(PlayerLayout, research) == 0x00fc);
@@ -418,7 +446,8 @@ struct Player : View<Player, PlayerLayout> {
 	using View::View;
 	CIV3_FIELDS(io, id, race, unknown_24, unknown_28, capital, difficulty, government_timer, next_military_leader,
 	            golden_age_end, flags, gold_key, gold_rest, score, unknown_50, anarchy_turns, government,
-	            mobilized, tiles_discovered, unknown_ac, unknown_ad, unknown_f0, era, research_bulbs, research,
+	            mobilized, tiles_discovered, tech_acquired_pending, tech_acquired_first_source, tech_acquired_second_source,
+	            acquired_tech, era, research_bulbs, research,
 	            research_turns, future_techs, units_by_strategy, units_in_production, army_count, unit_count,
 	            military_unit_count, city_count, colony_count, landmass_count, tech_count, luxury_rate,
 	            science_rate, tax_rate, relations, unknown_b30, unknown_bb0, unknown_c30, unknown_cb0, at_war,
@@ -511,18 +540,8 @@ struct Player : View<Player, PlayerLayout> {
 
 	bool is_at_war_with(uint32_t other) const { return at_war()[other] != 0; }
 
-	// Its units' standing orders (#63), the government and the research the
-	// AI would pick, and its mood toward another player.
-	uint32_t run_units_standing_orders(rc::Cpu& c, uint32_t a) const { return call_virtual(c, run_unit_orders, {a}); }
-	int32_t preferred_government(rc::Cpu& c) const { return static_cast<int32_t>(call_virtual(c, best_government_slot)); }
-	int32_t research_choice(rc::Cpu& c, uint32_t a) const {
-		return static_cast<int32_t>(call_virtual(c, choose_research_slot, {a}));
-	}
-	int32_t mood(rc::Cpu& c, uint32_t other, uint32_t a) const {
-		return static_cast<int32_t>(call_virtual(c, mood_toward_slot, {other, a}));
-	}
 	CIV3_VIRTUAL(accepts_converted_city, accepts_converted_city_slot, uint8_t(gaddr<City>))
-	CIV3_VIRTUAL(attitude_toward, attitude_toward_slot, int32_t(int32_t, bool))
+	CIV3_VIRTUAL(attitude_toward, attitude_toward_slot, int32_t(int32_t, int32_t))
 	CIV3_VIRTUAL(balance_rates, balance_rates_slot, void())
 	CIV3_VIRTUAL(best_government, best_government_slot, int32_t())
 	CIV3_VIRTUAL(choose_research, choose_research_slot, int32_t(uint32_t))
@@ -566,7 +585,23 @@ int32_t add(rc::Cpu& c, Culture self, int32_t n);
 
 } // namespace culture
 
+namespace rings {
+Ring delete_with(rc::Cpu& c, Ring ring, uint32_t flags);
+} // namespace rings
+
 namespace players {
+
+uint32_t destruct_base(rc::Cpu& c, Player self);
+uint32_t destruct(rc::Cpu& c, Player self);
+Player delete_base(rc::Cpu& c, Player self, uint32_t flags);
+Player delete_with(rc::Cpu& c, Player self, uint32_t flags);
+uint32_t find_enemy_near(rc::Cpu& c, Player p, uint32_t x, uint32_t y, bool by_sight, bool at_war_only,
+                         bool at_peace_only, bool with_barbarians, bool camps_need_units, int32_t neighbours,
+                         gaddr<int32_t> found);
+
+uint32_t is_human(rc::Cpu& c, Player self);
+bool in_game(rc::Cpu& c, Player self);
+void set_relation(rc::Cpu& c, Player self, uint32_t other, uint32_t kind, int32_t value);
 
 // Whether it knows a tech: -1, no tech, it does, and the tech count, none,
 // it does not.
@@ -1138,7 +1173,9 @@ int32_t building_points(rc::Cpu& c, Culture self, int32_t b, City city);
 // The CULT record of one culture over another's (stdcall,
 // civ3/game/city_culture.cpp): the record whose ratio_percent the ratio
 // in a hundred reaches.
-int32_t opinion(rc::Cpu& c, int32_t mine, int32_t theirs);
+// Citizens and espionage call 0x004f8c50 with this static receiver.
+CIV3_GLOBAL(opinion_receiver, unknown_00a2a7e8, uint8_t);
+int32_t opinion(rc::Cpu& c, gaddr<void> unused, int32_t mine, int32_t theirs);
 // The turn's culture of its owner (civ3/game/city_culture.cpp): none under
 // a government of catastrophic corruption; else its cities' income of the
 // turn, never below none, added to the total, never below none, and the
@@ -1156,7 +1193,7 @@ bool look_up(rc::Cpu& c, PlayerHash h, int32_t key, gaddr<int32_t> value);
 } // namespace civ3::hash_table
 
 CIV3_NATIVE(thiscall, civ3::culture::building_points, culture_building_points);
-CIV3_NATIVE(stdcall, civ3::culture::opinion, culture_opinion);
+CIV3_NATIVE(thiscall, civ3::culture::opinion, culture_opinion);
 CIV3_NATIVE(thiscall, civ3::culture::add_turn, culture_add_turn);
 CIV3_NATIVE(thiscall, civ3::hash_table::look_up, hash_table_look_up);
 CIV3_NATIVE(thiscall, civ3::players::add_unit_strategies, player_add_unit_strategies);
@@ -1387,3 +1424,14 @@ CIV3_NATIVE(thiscall, civ3::players::civ_color, player_civ_color);
 CIV3_NATIVE(thiscall, civ3::players::color, player_color);
 CIV3_NATIVE(thiscall, civ3::players::text_color, player_text_color);
 CIV3_NATIVE(thiscall, civ3::players::dark_color, player_dark_color);
+
+CIV3_NATIVE(thiscall, civ3::players::is_human, player_is_human);
+CIV3_NATIVE(thiscall, civ3::rings::delete_with, ring_delete);
+CIV3_NATIVE(thiscall, civ3::players::set_relation, player_set_relation);
+CIV3_NATIVE(thiscall, civ3::players::in_game, player_in_game);
+CIV3_NATIVE(thiscall, civ3::players::destruct_base, player_base_destruct);
+CIV3_NATIVE(thiscall, civ3::players::destruct, player_destruct);
+CIV3_NATIVE(thiscall, civ3::players::delete_base, player_base_delete);
+CIV3_NATIVE(thiscall, civ3::players::delete_with, player_delete);
+
+CIV3_NATIVE(thiscall, civ3::players::find_enemy_near, player_find_enemy_near);

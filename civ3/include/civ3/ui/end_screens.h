@@ -178,6 +178,8 @@ uint32_t rank_view_key_down(rc::Cpu& c, RankView self, uint32_t character, uint3
 // Its destructor (0x004f1a60, which the end inlines): its FLC players, FLCs
 // and sprites, the last first, then its form.
 void rank_view_destruct(rc::Cpu& c, RankView self);
+gaddr<RankView> rank_view_delete(rc::Cpu& c, RankView self, uint32_t flags);
+gaddr<RankView> rank_view_part_delete(rc::Cpu& c, Surface part, uint32_t flags);
 
 } // namespace ui
 
@@ -196,3 +198,5 @@ CIV3_NATIVE(thiscall, civ3::ui::rank_view_mouse_move, rank_view_mouse_move);
 CIV3_NATIVE(thiscall, civ3::ui::rank_view_click, rank_view_click);
 CIV3_NATIVE(thiscall, civ3::ui::rank_view_key_down, rank_view_key_down);
 CIV3_NATIVE(thiscall, civ3::ui::rank_view_destruct, rank_view_destruct);
+CIV3_NATIVE(thiscall, civ3::ui::rank_view_delete, rank_view_delete);
+CIV3_NATIVE(thiscall, civ3::ui::rank_view_part_delete, rank_view_part_delete);

@@ -1,13 +1,23 @@
 // The network game's queue of held messages (civ3/include/civ3/net/net_queue.h).
 
+#include "civ3/guest/bytes.h"
+#include "civ3/engine/native/dataio.h"
+#include "civ3/guest/override.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_net_queue_bad_count, "FNetQueue::readData  bad itotalnodes count...\n");
+
+} // namespace source_literals
+} // namespace
+
 #include "civ3/net/net_queue.h"
 
 #include "civ3/crt/runtime.h"
 #include "civ3/net/mp_object.h"
 #include "platform/process.h"
 
-CIV3_HAND_WRITTEN(dataio_construct);
-CIV3_HAND_WRITTEN(dataio_destruct);
 
 namespace civ3::net {
 
@@ -38,22 +48,22 @@ bool queue_saves(const rc::Cpu& c, MessageHead m) {
 }
 
 // The node's message, which a walk tests before it reads the message's fields.
-MessageHead message_of(const rc::Cpu& c, QueueNode node) { return {c.mem, node.message().get()}; }
+MessageHead message_of(const rc::Cpu& c, QueueNode node) { return {c, node.message().get()}; }
 
 } // namespace
 
 NetQueue queue_construct(rc::Cpu& c, NetQueue q) {
-	call_method(c, civ3_dataio_construct, q.addr);
-	q.io().vtable() = globals::net_queue_vtable;
-	q.io().fourcc() = record_code(c.mem + globals::str_netq, true);
+	civ3::direct<civ3::engine::dataio_construct>(c, civ3::DataIO(c, q.addr));
+	q.io().vtable() = CIV3_VTABLE(net_queue_vtable).addr;
+	q.io().fourcc() = fourcc("NETQ");
 	q.head().set(0);
 	q.cursor().set(0);
 	return q;
 }
 
 void queue_destruct(rc::Cpu& c, NetQueue q) {
-	q.io().vtable() = globals::net_queue_vtable;
-	call_method(c, civ3_dataio_destruct, q.addr);
+	q.io().vtable() = CIV3_VTABLE(net_queue_vtable).addr;
+	civ3::direct<civ3::engine::dataio_destruct>(c, civ3::DataIO(c, q.addr));
 }
 
 NetQueue queue_delete(rc::Cpu& c, NetQueue q, uint32_t flags) {
@@ -168,30 +178,31 @@ uint32_t queue_take(rc::Cpu& c, NetQueue q, uint32_t step) {
 }
 
 uint32_t queue_read(rc::Cpu& c, NetQueue q, uint32_t bytes) {
-	const int32_t count = static_cast<int32_t>(rc::rd32(c.mem, bytes));
+	const Bytes saved(c, bytes);
+	const int32_t count = saved.at<int32_t>(0);
 	uint32_t at = NetQueue::count_size;
 	if (count != 0) {
-		const uint32_t size = rc::rd32(c.mem, bytes + at);
+		const uint32_t size = saved.at<MessageHead>(at).size().get();
 		const QueueNode node = new_node(c);
 		q.head().set(node.addr);
 		q.cursor().set(node.addr);
 		const uint32_t message = direct<crt::operator_new>(c, size).addr;
-		copy_forward(c, message, bytes + at, size);
+		Bytes(c, message).copy_forward(c, saved + at, size);
 		at += size;
 		q.head()->message().set(message);
 		q.head()->next().set(0);
 	}
 	for (int32_t i = 1; i < count; ++i) {
-		const uint32_t size = rc::rd32(c.mem, bytes + at);
+		const uint32_t size = saved.at<MessageHead>(at).size().get();
 		const QueueNode node = new_node(c);
 		q.cursor()->next().set(node.addr);
 		q.cursor().set(q.cursor()->next().get());
 		const uint32_t message = direct<crt::operator_new>(c, size).addr;
 		if (!message) {
-			platform::process::debug_output(c, globals::str_net_queue_bad_count);
+			platform::process::debug_output(c, ::source_literals::str_net_queue_bad_count.ptr().addr);
 			return at;
 		}
-		copy_forward(c, message, bytes + at, size);
+		Bytes(c, message).copy_forward(c, saved + at, size);
 		q.cursor()->message().set(message);
 		at += size;
 		q.cursor()->next().set(0);
@@ -219,16 +230,16 @@ uint32_t queue_write(rc::Cpu& c, NetQueue q, uint32_t bytes) {
 	// the copy counted them.
 	uint32_t count = 0;
 	walk(c, q, [&](MessageHead m) { count += queue_saves(c, m) ? 1 : 0; });
-	rc::wr32(c.mem, bytes, count);
+	Bytes(c, bytes).at<uint32_t>(0) = count;
 	count = 0;
 	uint32_t at = NetQueue::count_size;
 	walk(c, q, [&](MessageHead m) {
 		if (!queue_saves(c, m)) return;
-		copy_forward(c, bytes + at, m.addr, m.size());
+		(Bytes(c, bytes) + at).copy_forward(c, Bytes(c, m.addr), m.size());
 		at += m.size();
 		++count;
 	});
-	rc::wr32(c.mem, bytes, count);
+	Bytes(c, bytes).at<uint32_t>(0) = count;
 	return at;
 }
 

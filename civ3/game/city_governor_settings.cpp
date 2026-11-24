@@ -1,28 +1,41 @@
-// The city's accessors of its governor's settings (0x034 to 0x03c), which
-// the governor's dialog and the multiplayer messages of a city's settings
-// call.
+// The governor dialog and multiplayer messages use these settings.
 
-#include "civ3/game/city.h"
-#include "civ3/guest/override.h"
+#include "civ3/game/native/city_governor_settings.h"
 
-namespace {
+namespace civ3::game {
 
-using civ3::City;
-
-} // namespace
-
-CIV3_THISCALL(city_set_governor, 1) {
-	City(c, c.ecx).governor() = A(0);
-	return A(0);
+uint32_t city_set_governor(rc::Cpu&, City city, uint32_t settings) {
+	city.governor() = settings;
+	return settings;
 }
-CIV3_THISCALL(city_get_governor, 0) { return City(c, c.ecx).governor(); }
-CIV3_THISCALL(city_set_build_never, 1) {
-	City(c, c.ecx).build_never() = A(0);
-	return A(0);
+
+uint32_t city_get_governor(rc::Cpu&, City city) {
+	return city.governor();
 }
-CIV3_THISCALL(city_get_build_never, 0) { return City(c, c.ecx).build_never(); }
-CIV3_THISCALL(city_set_build_often, 1) {
-	City(c, c.ecx).build_often() = A(0);
-	return A(0);
+
+uint32_t city_set_build_never(rc::Cpu&, City city, uint32_t settings) {
+	city.build_never() = settings;
+	return settings;
 }
-CIV3_THISCALL(city_get_build_often, 0) { return City(c, c.ecx).build_often(); }
+
+uint32_t city_get_build_never(rc::Cpu&, City city) {
+	return city.build_never();
+}
+
+uint32_t city_set_build_often(rc::Cpu&, City city, uint32_t settings) {
+	city.build_often() = settings;
+	return settings;
+}
+
+uint32_t city_get_build_often(rc::Cpu&, City city) {
+	return city.build_often();
+}
+
+} // namespace civ3::game
+
+CIV3_ADAPTER(city_set_governor, civ3::game::city_set_governor);
+CIV3_ADAPTER(city_get_governor, civ3::game::city_get_governor);
+CIV3_ADAPTER(city_set_build_never, civ3::game::city_set_build_never);
+CIV3_ADAPTER(city_get_build_never, civ3::game::city_get_build_never);
+CIV3_ADAPTER(city_set_build_often, civ3::game::city_set_build_often);
+CIV3_ADAPTER(city_get_build_often, civ3::game::city_get_build_often);

@@ -15,9 +15,14 @@
 
 #include "platform/timer.h"
 #include "civ3/guest/override.h"
+#include "civ3/guest/native.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/libs/cpu_info.h"
 
-CIV3_CDECL(cpu_info) {
-	if (!A(1)) return 0;
+uint32_t cpu_info(rc::Cpu& c, uint32_t, civ3::gaddr<void> result) {
+	if (!civ3::Bytes(c, result)) return 0;
 	for (int k = 0; k < 2; ++k) platform::timer::sleep(c, 0);
 	return 1;
 }
+
+CIV3_ADAPTER(cpu_info, cpu_info);

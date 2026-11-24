@@ -6,17 +6,17 @@
 
 #include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(triple_list_prepend);
-
 namespace civ3::players {
 
 namespace {
+
+CIV3_GLOBAL(screen_player, screen_player, int32_t);
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The screen's player and `other` have no longer accepted their deal.
 void take_back_acceptance(rc::Cpu& c, int32_t other) {
-	const int32_t screen = Field<int32_t>(c.mem, globals::screen_player);
+	const int32_t screen = screen_player(c);
 	player(c, u32(screen)).hotseat_accepted()[u32(other)] = 0;
 	player(c, u32(other)).hotseat_accepted()[u32(screen)] = 0;
 }
@@ -32,7 +32,7 @@ uint8_t hotseat_accepted(rc::Cpu&, Player p, int32_t other) { return p.hotseat_a
 TripleList hotseat_offers(rc::Cpu&, Player p, int32_t other) { return p.hotseat_offers()[u32(other)]; }
 
 void hotseat_offer_first(rc::Cpu& c, Player p, int32_t kind, int32_t id, int32_t amount, int32_t other) {
-	call_method(c, civ3_triple_list_prepend, p.hotseat_offers()[u32(other)].addr, {u32(kind), u32(id), u32(amount)});
+	direct<triple_list::prepend>(c, p.hotseat_offers()[u32(other)], kind, id, amount);
 	take_back_acceptance(c, other);
 }
 
@@ -43,31 +43,30 @@ void hotseat_offer(rc::Cpu& c, Player p, int32_t kind, int32_t id, int32_t amoun
 
 void hotseat_withdraw(rc::Cpu& c, Player p, int32_t kind, int32_t id, int32_t amount, int32_t other) {
 	const TripleList offers = p.hotseat_offers()[u32(other)];
-	for (uint32_t at = offers.head().get(); at; at = TripleNode(c, at).next().get()) {
-		const TripleNode node(c, at);
+	for (TripleNode node = *offers.head(); node; node = *node.next()) {
 		if (node.item()[2] != amount || node.item()[0] != kind || node.item()[1] != id) continue;
 		unlink(offers, node);
-		call_virtual(c, at, 0, {1});
+		node.delete_with(c, 1u);
 		offers.count() -= 1;
 		break;
 	}
 	take_back_acceptance(c, other);
 }
 
-TripleNode first_deal_node(rc::Cpu& c, Player p, int32_t other) {
-	return {c, p.lists()[u32(other)].head().get()};
+TripleNode first_deal_node(rc::Cpu&, Player p, int32_t other) {
+	return *p.lists()[u32(other)].head();
 }
 
 TripleNode next_deal_node(rc::Cpu& c, Player, int32_t, TripleNode node) {
-	return {c, node ? node.next().get() : 0};
+	return node ? *node.next() : TripleNode(c, 0);
 }
 
 TripleNode remove_deal_node(rc::Cpu& c, Player p, int32_t other, TripleNode node) {
 	if (!node) return node;
 	const TripleList deals = p.lists()[u32(other)];
-	const TripleNode next(c, node.next().get());
+	const TripleNode next = *node.next();
 	unlink(deals, node);
-	call_virtual(c, node.addr, 0, {1});
+	node.delete_with(c, 1u);
 	deals.count() -= 1;
 	return next;
 }

@@ -1,37 +1,45 @@
 // The main screen's message of what a goody hut gave
 // (civ3/include/civ3/ui/main_screen.h).
 
+#include "civ3/game/scenario.h"
+#include "civ3/net/multiplayer.h"
+#include "civ3/guest/override.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_goody_barbarians, "GOODY_BARBARIANS");
+CIV3_STRING(str_goody_city, "GOODY_CITY");
+CIV3_STRING(str_goody_maps, "GOODY_MAPS");
+CIV3_STRING(str_goody_mercenaries, "GOODY_MERCENARIES");
+CIV3_STRING(str_goody_money, "GOODY_MONEY");
+CIV3_STRING(str_goody_nothing, "GOODY_NOTHING");
+CIV3_STRING(str_goody_settlers, "GOODY_SETTLERS");
+CIV3_STRING(str_goody_tech, "GOODY_TECH");
+
+} // namespace source_literals
+} // namespace
+
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/government.h"
 #include "civ3/game/player.h"
-#include "civ3/guest/override.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"
 
-CIV3_HAND_WRITTEN(text_param_int);
-CIV3_HAND_WRITTEN(text_param_string);
-CIV3_HAND_WRITTEN(text_param_link);
-CIV3_HAND_WRITTEN(get_popup_form);
-CIV3_HAND_WRITTEN(popup_show);
-CIV3_HAND_WRITTEN(popup_picture_set);
-CIV3_HAND_WRITTEN(is_multiplayer);
+#include "civ3/engine/native/snippets.h"
+#include "civ3/ui/civilopedia_records.h"
+#include "civ3/ui/native/choice_grid.h"
 
 namespace {
 
-using civ3::Field;
-using civ3::Ptr;
-using civ3::globals::script_path;
-
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-constexpr uint32_t none = 0xFFFFFFFFu;
+constexpr int32_t none = -1;
 // The popup text's flag of a network game [guess: not modal].
 constexpr uint32_t network_text = 0x4000;
 // The kinds of hut_outcome's messages, and the Civilopedia's kind of a tech.
 enum Hut : int32_t { gold = 0, maps = 1, city = 2, nothing = 3, settlers = 4, mercenaries = 5, tech = 6, barbarians = 7 };
 constexpr int32_t pedia_tech = 6;
-// A tech's icon (globals::tech_icons, 0x2c bytes each).
-constexpr uint32_t tech_icon_size = 0x2c;
 
 } // namespace
 
@@ -49,50 +57,53 @@ void main_screen_hut_message(rc::Cpu& c, MainScreen self, int32_t player, int32_
 	constexpr uint32_t depth = 0x0c;
 	const auto mine = [&] { return player == self.screen_player(); };
 	if (!mine() || u32(kind) > barbarians) return;
-	const auto param = [&](uint32_t index, uint32_t text) { call_at(c, depth, civ3_text_param_string, {index, text, none, none}); };
+	const auto param = [&](uint32_t index, uint32_t text) {
+		direct_at<engine::text_param_string>(c, depth, index, gaddr<const char>(text), none, none);
+	};
 	const auto tribe_name = [&] {
-		const auto barbarians_civ = Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[0];
-		param(0, barbarians_civ.city_names().get() + u32(tribe) * sizeof(biq::CityName::Layout));
+		const biq::Civilization barbarians_civ = civ3::the_scenario(c).civilizations()[0];
+		param(0, barbarians_civ.city_names()[u32(tribe)].text().addr);
 	};
 	const auto tell = [&](uint32_t key) {
 		if (mine()) direct_at<main_screen_map_message>(c, depth, self, x, y, gaddr<const char>(key), 1);
 	};
 	switch (kind) {
 	case gold:
-		call_at(c, depth, civ3_text_param_int, {0, value});
+		direct_at<engine::text_param_int>(c, depth, 0, static_cast<int32_t>(value));
 		tribe_name();
-		return tell(globals::str_goody_money);
-	case maps: tribe_name(); return tell(globals::str_goody_maps);
-	case city: tribe_name(); return tell(globals::str_goody_city);
-	case nothing: tribe_name(); return tell(globals::str_goody_nothing);
+		return tell(::source_literals::str_goody_money.ptr().addr);
+	case maps: tribe_name(); return tell(::source_literals::str_goody_maps.ptr().addr);
+	case city: tribe_name(); return tell(::source_literals::str_goody_city.ptr().addr);
+	case nothing: tribe_name(); return tell(::source_literals::str_goody_nothing.ptr().addr);
 	case settlers: {
 		tribe_name();
 		param(1, value);
-		const auto government = Ptr<biq::Government>(c.mem, globals::scenario_governments)[u32(civ3::player(c, u32(player)).government())];
+		const biq::Government government = civ3::the_scenario(c).governments()[u32(civ3::player(c, u32(player)).government())];
 		param(2, government.name().addr);
-		return tell(globals::str_goody_settlers);
+		return tell(::source_literals::str_goody_settlers.ptr().addr);
 	}
 	case mercenaries:
 		tribe_name();
 		param(1, value);
-		return tell(globals::str_goody_mercenaries);
+		return tell(::source_literals::str_goody_mercenaries.ptr().addr);
 	case tech: {
 		tribe_name();
-		const int32_t link = direct_at<civilopedia_find>(c, depth, Civilopedia(c, globals::civilopedia), value, pedia_tech);
-		call_at(c, depth, civ3_text_param_link, {0, value, u32(link)});
-		const uint32_t form = call_at(c, depth, civ3_get_popup_form);
-		const uint32_t flags = static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) ? network_text : 0;
-		virtual_at(c, depth, form, Popup::text_slot, {civ3::script_path(c).addr, globals::str_goody_tech, none, 0, flags, 0});
-		const uint32_t icon = rc::rd32(c.mem, globals::tech_icons) + u32(extra) * tech_icon_size;
-		Popup(c, form).unknown_13d8() = static_cast<int32_t>(Field<uint32_t>(c.mem, form + Popup::no_image_at) == 0 ? icon : 0);
-		method_at(c, depth, civ3_popup_picture_set, form + Popup::image_at, {icon, 0, u32(extra)});
-		if (mine()) method_at(c, depth, civ3_popup_show, form, {0, 0});
+		const int32_t link = direct_at<civilopedia_find>(c, depth, civ3::the_civilopedia(c), value, pedia_tech);
+		direct_at<engine::text_param_link>(c, depth, 0, gaddr<const char>(value), link);
+		const Popup form(c, direct_at<get_popup_form>(c, depth).addr);
+		const uint32_t flags = static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) ? network_text : 0;
+		form.set_script_text_at(c, depth, gaddr<const char>(script_path(c).addr),
+		                        ::source_literals::str_goody_tech.ptr(), none, 0, flags, 0);
+		const Sprite icon = tech_icons(c)[u32(extra)];
+		form.unknown_13d8() = static_cast<int32_t>(form.picture_grid().pictures().count() == 0 ? icon.addr : 0);
+		direct_at<popup_picture_set>(c, depth, form.picture_grid(), gaddr<Sprite>(icon.addr), gaddr<const char>(0), extra);
+		if (mine()) direct_at<popup_show>(c, depth, form, 0, 0);
 		return;
 	}
 	case barbarians:
 		tribe_name();
 		param(1, value);
-		return tell(globals::str_goody_barbarians);
+		return tell(::source_literals::str_goody_barbarians.ptr().addr);
 	}
 }
 

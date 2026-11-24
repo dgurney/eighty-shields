@@ -21,6 +21,8 @@
 
 namespace civ3 {
 
+CIV3_GLOBAL(tile_record_version, tile_record_version, int32_t);
+
 struct Player;
 struct Unit;
 
@@ -29,15 +31,22 @@ struct Unit;
 struct MapBuildingLayout {
 	static constexpr bool partial = true;
 
-	uint8_t pad0[0x1c];                // its record's DataIO [likely]
+	embed<DataIO> io;                  // 0x00, its record
 	uint32_t item_vtable;              // 0x1c, the list-item base's, whose address its list holds
 	int32_t id;                        // 0x20, its slot in its list
-	int16_t x;                         // 0x24
-	uint8_t pad1[0x28 - 0x26];
-	int16_t y;                         // 0x28
-	uint8_t pad2[0x2c - 0x2a];
-	uint8_t owner;                     // 0x2c, a player
-	uint8_t pad3[0x30 - 0x2d];
+	union {
+		int16_t x;                     // 0x24
+		int32_t x_word;
+	};
+	union {
+		int16_t y;                     // 0x28
+		int32_t y_word;
+	};
+	union {
+		uint8_t owner;                 // 0x2c, a player
+		int16_t holder;                // a victory location's holder (0x00538668 reads its low word, 0x0053866c sign-extends it)
+		int32_t owner_word;
+	};
 	uint8_t airlifted;                 // 0x30, an airbase's: it has airlifted a unit this turn; its owner's turn clears it
 };
 static_assert(offsetof(MapBuildingLayout, item_vtable) == 0x1c);
@@ -49,7 +58,12 @@ static_assert(offsetof(MapBuildingLayout, airlifted) == 0x30);
 
 struct MapBuilding : View<MapBuilding, MapBuildingLayout> {
 	using View::View;
-	CIV3_FIELDS(item_vtable, id, x, y, owner, airlifted)
+	CIV3_FIELDS(io, item_vtable, id, x, y, owner, holder, airlifted)
+
+	// Placement writes the full dwords of these saved fields.
+	CIV3_FIELD(x_word)
+	CIV3_FIELD(y_word)
+	CIV3_FIELD(owner_word)
 };
 
 // The record's block of a colony, an outpost, a radar tower and a victory
@@ -58,6 +72,12 @@ struct MapBuilding : View<MapBuilding, MapBuildingLayout> {
 // `airlifted`.
 inline constexpr SavedRange<MapBuilding> map_building_block = CIV3_SAVED_TO(MapBuilding, id, owner, 4);
 inline constexpr SavedRange<MapBuilding> airbase_block = CIV3_SAVED_TO(MapBuilding, id, airlifted, 4);
+
+CIV3_GLOBAL(airbases, airbase_list, IdList);
+CIV3_GLOBAL(colonies, colony_list, IdList);
+CIV3_GLOBAL(radar_towers, radar_tower_list, IdList);
+CIV3_GLOBAL(victory_locations, victory_location_list, IdList);
+CIV3_GLOBAL(outposts, outpost_list, IdList);
 
 namespace tile {
 
@@ -256,6 +276,8 @@ bool has_road_for(rc::Cpu& c, Tile t, uint8_t player);
 
 namespace civ3::buildings {
 
+void reset_airlift(rc::Cpu& c, MapBuilding building);
+
 // The removals of the colonies, airbases, radar towers and outposts
 // (civ3/game/map_buildings.cpp): the tile's building and the building's
 // overlay bit off its tile, the game's and the owner's counts one less, its
@@ -348,6 +370,7 @@ CIV3_NATIVE(thiscall, civ3::tile::start_effect, tile_start_effect);
 CIV3_NATIVE(thiscall, civ3::tile::stop_effect, tile_stop_effect);
 CIV3_NATIVE(thiscall, civ3::tile::is_volcano, tile_is_volcano);
 CIV3_NATIVE(thiscall, civ3::tile::volcano_offset, volcano_offset);
+CIV3_NATIVE(thiscall, civ3::buildings::reset_airlift, airbase_reset_airlift);
 CIV3_NATIVE(thiscall, civ3::buildings::remove_colony, colony_remove);
 CIV3_NATIVE(thiscall, civ3::buildings::add_colony, player_add_colony);
 CIV3_NATIVE(thiscall, civ3::buildings::place_colony, colony_place);

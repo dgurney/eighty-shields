@@ -2,11 +2,18 @@
 #pragma once
 
 #include "civ3/ui/controls.h"
+#include "civ3/ui/check_box.h"
+#include "civ3/ui/picker.h"
 #include "civ3/ui/scroll_bar.h"
+#include "civ3/engine/audio.h"
 #include "civ3/engine/drawing.h"
+#include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 
 namespace civ3 {
+
+CIV3_GLOBAL(map_music, map_music, gaddr<SoundProxy>);
+
 struct MusicTrackLayout {
 	char name[24];
 	int32_t introduction_count;
@@ -29,80 +36,42 @@ struct AudioEvent : View<AudioEvent, AudioEventLayout> {
 	using View::View;
 	CIV3_FIELDS(sound, enabled)
 };
-struct PreferenceVbTableLayout {
-	int32_t self;
-	int32_t window;
-	int32_t button;
-};
-static_assert(sizeof(PreferenceVbTableLayout) == 12);
-struct PreferenceVbTable : View<PreferenceVbTable, PreferenceVbTableLayout> {
-	using View::View;
-	CIV3_FIELDS(self, window, button)
-};
-struct PreferenceCheckPartLayout {
-	uint32_t vtable;
-	uint8_t pad0[0xec];
-	int32_t checked;
-};
-static_assert(offsetof(PreferenceCheckPartLayout, checked) == 0xf0);
-struct PreferenceCheckPart : View<PreferenceCheckPart, PreferenceCheckPartLayout> {
-	using View::View;
-	CIV3_FIELDS(vtable, checked)
-};
-struct PreferenceCheckBoxLayout { uint32_t vbtable; };
-struct PreferenceCheckBox : View<PreferenceCheckBox, PreferenceCheckBoxLayout> {
-	using View::View;
-	CIV3_FIELDS(vbtable)
-	Window window() const {
-		const int32_t offset = PreferenceVbTable(mem, vbtable()).window();
-		return Window(mem, addr + static_cast<uint32_t>(offset));
-	}
-	bool checked() const {
-		return button().checked().get() != 0;
-	}
-	PreferenceCheckPart button() const {
-		const int32_t offset = PreferenceVbTable(mem, vbtable()).button();
-		return PreferenceCheckPart(mem, addr + static_cast<uint32_t>(offset));
-	}
-};
-struct AudioPickerBaseLayout { uint32_t vbtable; };
-struct AudioPickerBase : View<AudioPickerBase, AudioPickerBaseLayout> {
-	using View::View;
-	CIV3_FIELDS(vbtable)
-	Window window() const {
-		return Window(mem, addr + static_cast<uint32_t>(PreferenceVbTable(mem, vbtable()).button().get()));
-	}
-};
+struct AudioPreferences;
+
 struct AudioPickerLayout {
-	static constexpr bool partial = true;
-	uint32_t vtable;
-	uint8_t pad0[0x23cc];
-	embed<Surface> surface;
-	uint8_t pad1[0x2dbc - 0x2688];
-	embed<AudioPickerBase> base;
-	uint8_t pad2[0x34bc - 0x2dc0];
-	uint32_t owner;
-	uint32_t count;
+	embed<Picker> control;             // 0x0000
+	gaddr<AudioPreferences> owner;    // 0x34bc
+	uint32_t count;                    // 0x34c0
 	uint32_t unused_34c4;
 	int32_t x, y, width, height;
 };
-static_assert(offsetof(AudioPickerLayout, surface) == 0x23d0);
-static_assert(offsetof(AudioPickerLayout, base) == 0x2dbc);
 static_assert(offsetof(AudioPickerLayout, owner) == 0x34bc);
 static_assert(offsetof(AudioPickerLayout, x) == 0x34c8);
+static_assert(sizeof(AudioPickerLayout) == 0x34d8);
+
 struct AudioPicker : View<AudioPicker, AudioPickerLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, surface, base, owner, count, x, y, width, height)
+	CIV3_FIELDS(control, owner, count, x, y, width, height)
+	Surface surface() const { return control().field().form().surface(); }
 };
+
 struct AudioPreferencesLayout {
-	uint8_t pad0[0xec5c];
+	embed<Form> form;                  // 0x0000
+	embed<Sprite> background;          // 0x0574
+	embed<Button> ok_button;           // 0x05a0
+	embed<Button> cancel_button;       // 0x0c74
+	embed<CheckBox> boxes[33];         // 0x1348
 	uint8_t all;
 	uint8_t effects;
 	uint8_t music;
 	uint8_t old_effects;
 	uint8_t old_music;
 	uint8_t accepted;
-	uint8_t pad1[0x15c7c - 0xec62];
+	uint8_t pad1[2];
+	embed<AudioPicker> speed_picker;   // 0xec64
+	embed<ScrollBar> effects_slider;   // 0x1213c
+	embed<ScrollBar> music_slider;     // 0x134fc
+	embed<ScrollBar> main_slider;      // 0x148bc
 	int32_t saved_effects_volume;
 	int32_t saved_music_volume;
 	int32_t saved_main_volume;
@@ -113,25 +82,43 @@ struct AudioPreferencesLayout {
 	double sound_volume;
 	double music_volume;
 };
+static_assert(offsetof(AudioPreferencesLayout, background) == 0x574);
+static_assert(offsetof(AudioPreferencesLayout, ok_button) == 0x5a0);
+static_assert(offsetof(AudioPreferencesLayout, cancel_button) == 0xc74);
+static_assert(offsetof(AudioPreferencesLayout, boxes) == 0x1348);
+static_assert(offsetof(AudioPreferencesLayout, boxes) + 30 * sizeof(CheckBoxLayout) == 0xd8a0);
+static_assert(offsetof(AudioPreferencesLayout, boxes) + 31 * sizeof(CheckBoxLayout) == 0xdf34);
+static_assert(offsetof(AudioPreferencesLayout, boxes) + 32 * sizeof(CheckBoxLayout) == 0xe5c8);
 static_assert(offsetof(AudioPreferencesLayout, accepted) == 0xec61);
+static_assert(offsetof(AudioPreferencesLayout, speed_picker) == 0xec64);
+static_assert(offsetof(AudioPreferencesLayout, effects_slider) == 0x1213c);
+static_assert(offsetof(AudioPreferencesLayout, music_slider) == 0x134fc);
+static_assert(offsetof(AudioPreferencesLayout, main_slider) == 0x148bc);
+static_assert(offsetof(AudioPreferencesLayout, saved_effects_volume) == 0x15c7c);
 static_assert(offsetof(AudioPreferencesLayout, main_fraction) == 0x15c90);
 static_assert(sizeof(AudioPreferencesLayout) == 0x15cb0);
+
 struct AudioPreferences : View<AudioPreferences, AudioPreferencesLayout> {
 	using View::View;
-	CIV3_FIELDS(all, effects, music, old_effects, old_music, accepted, saved_effects_volume,
-	            saved_music_volume, saved_main_volume, animation_speed, main_fraction, main_volume, sound_volume, music_volume)
-	PreferenceCheckBox all_box() const { return PreferenceCheckBox(mem, addr + 0xd8a0); }
-	PreferenceCheckBox effects_box() const { return PreferenceCheckBox(mem, addr + 0xe5c8); }
-	PreferenceCheckBox music_box() const { return PreferenceCheckBox(mem, addr + 0xdf34); }
-	PreferenceCheckBox box(uint32_t i) const { return PreferenceCheckBox(mem, addr + 0x1348 + i * 0x694); }
-	Window window() const { return Window(mem, addr); }
-	Form form() const { return Form(mem, addr); }
-	Sprite background() const { return Sprite(mem, addr + 0x574); }
-	Button ok_button() const { return Button(mem, addr + 0x5a0); }
-	Button cancel_button() const { return Button(mem, addr + 0xc74); }
-	ScrollBar main_slider() const { return ScrollBar(mem, addr + 0x148bc); }
-	ScrollBar effects_slider() const { return ScrollBar(mem, addr + 0x1213c); }
-	ScrollBar music_slider() const { return ScrollBar(mem, addr + 0x134fc); }
-	AudioPicker speed_picker() const { return AudioPicker(mem, addr + 0xec64); }
+	CIV3_FIELDS(form, background, ok_button, cancel_button, boxes,
+	            all, effects, music, old_effects, old_music, accepted, speed_picker, effects_slider,
+	            music_slider, main_slider, saved_effects_volume, saved_music_volume, saved_main_volume,
+	            animation_speed, main_fraction, main_volume, sound_volume, music_volume)
+	Window window() const { return form().window(); }
+	CheckBox box(uint32_t i) const { return boxes()[i]; }
+	CheckBox all_box() const { return box(30); }
+	CheckBox music_box() const { return box(31); }
+	CheckBox effects_box() const { return box(32); }
+
+	// The vtable thunk receives the preferences form's surface.
+	static AudioPreferences from_surface(rc::Cpu& c, Surface surface) {
+		return {c, surface.addr - uint32_t{offsetof(FormLayout, surface)}};
+	}
 };
+namespace game {
+uint32_t play_sound_effect(rc::Cpu& c, uint32_t effect);
+} // namespace game
+
 } // namespace civ3
+
+CIV3_NATIVE(cdecl, civ3::game::play_sound_effect, play_sound_effect);

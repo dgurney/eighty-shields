@@ -3,6 +3,7 @@
 // by a path of the file's folder and name.
 #pragma once
 
+#include "civ3/engine/files.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 
@@ -11,20 +12,25 @@ namespace civ3 {
 struct IniFileLayout {
 	static constexpr bool partial = true;
 
-	uint32_t unknown_00;               // 0x000
+	vptr vtable;                       // 0x000
 	gaddr<char> folder;                // 0x004, the file's folder, or null till the path is first asked for
 	gaddr<char> name;                  // 0x008, the file's name, or null
 	char path[0x200];                  // 0x00c, the folder, '\' and the name, as path() made it last
-	char section[0x41];                // 0x20c, the section read, of up to 0x40 characters
+	// set_section at 0x00427660 writes a 64-character name's NUL into
+	// the reader's first byte, so its copy uses Bytes.
+	char section[0x40];                // 0x20c
+	embed<TextReader> reader;          // 0x24c
 };
 static_assert(offsetof(IniFileLayout, folder) == 0x004);
 static_assert(offsetof(IniFileLayout, name) == 0x008);
 static_assert(offsetof(IniFileLayout, path) == 0x00c);
 static_assert(offsetof(IniFileLayout, section) == 0x20c);
+static_assert(offsetof(IniFileLayout, reader) == 0x24c);
+static_assert(sizeof(IniFileLayout) == 0x468);
 
 struct IniFile : View<IniFile, IniFileLayout> {
 	using View::View;
-	CIV3_FIELDS(folder, name, path, section)
+	CIV3_FIELDS(vtable, folder, name, path, section, reader)
 };
 
 namespace ini_file {
@@ -49,6 +55,16 @@ void destruct(rc::Cpu& c, IniFile file);
 // Its deleting destructor (0x004279e0, its vtable's slot 0).
 IniFile scalar_deleting_destructor(rc::Cpu& c, IniFile file, uint32_t flags);
 
+IniFile construct(rc::Cpu&, IniFile, gaddr<char> path);
+void set_section(rc::Cpu&, IniFile, gaddr<const char> name);
+int32_t profile_int(rc::Cpu&, IniFile, gaddr<const char> section, gaddr<const char> key,
+                    int32_t fallback, gaddr<const char> path);
+uint32_t profile_string(rc::Cpu&, IniFile, gaddr<const char> section, gaddr<const char> key,
+                        gaddr<const char> fallback, gaddr<char> output, uint32_t unused_size, gaddr<const char> path);
+uint32_t read_int(rc::Cpu&, IniFile, gaddr<const char> key, gaddr<int32_t> output, int32_t fallback);
+uint32_t read_float(rc::Cpu&, IniFile, gaddr<const char> key, gaddr<float> output, uint32_t fallback_bits);
+uint32_t read_string(rc::Cpu&, IniFile, gaddr<const char> key, gaddr<char> output, gaddr<const char> fallback);
+
 } // namespace ini_file
 
 } // namespace civ3
@@ -57,3 +73,10 @@ CIV3_NATIVE(thiscall, civ3::ini_file::path, ini_file_path);
 CIV3_NATIVE(thiscall, civ3::ini_file::destruct, ini_file_destruct);
 CIV3_NATIVE(thiscall, civ3::ini_file::scalar_deleting_destructor, ini_file_delete);
 CIV3_NATIVE(thiscall, civ3::ini_file::set_path, ini_file_set_path);
+CIV3_NATIVE(thiscall, civ3::ini_file::construct, ini_file_construct);
+CIV3_NATIVE(thiscall, civ3::ini_file::set_section, ini_file_set_section);
+CIV3_NATIVE(thiscall, civ3::ini_file::profile_int, ini_file_profile_int);
+CIV3_NATIVE(thiscall, civ3::ini_file::profile_string, ini_file_profile_string);
+CIV3_NATIVE(thiscall, civ3::ini_file::read_int, ini_file_read_int);
+CIV3_NATIVE(thiscall, civ3::ini_file::read_float, ini_file_read_float);
+CIV3_NATIVE(thiscall, civ3::ini_file::read_string, ini_file_read_string);

@@ -5,9 +5,12 @@
 // setters but the text's setter.
 #pragma once
 
+#include "civ3/guest/virtual.h"
+
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/timer.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/scroll_bar.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 
@@ -21,8 +24,8 @@ namespace civ3 {
 struct TextFieldLayout {
 	static constexpr bool partial = true;
 
-	uint32_t vtable;                   // 0x0000, slot 0x124 redraws it
-	uint8_t pad0[0x1934 - 0x4];
+	embed<Form> form;                  // 0x0000
+	embed<ScrollBar> scroll_bar;       // 0x0574
 	gaddr<int8_t> text;                // 0x1934, or null for a field without one
 	// Whether its text or caret changed since it was painted, which its
 	// paint clears: it scrolls the caret's line into view only then.
@@ -46,6 +49,7 @@ struct TextFieldLayout {
 	int32_t blink;                     // 0x1970, whether the blinking caret is shown
 	embed<EngineTimer> blink_timer;    // 0x1974, which blinks the caret
 };
+static_assert(offsetof(TextFieldLayout, scroll_bar) == 0x574);
 static_assert(offsetof(TextFieldLayout, text) == 0x1934);
 static_assert(offsetof(TextFieldLayout, changed) == 0x1938);
 static_assert(offsetof(TextFieldLayout, length) == 0x193c);
@@ -59,10 +63,13 @@ static_assert(offsetof(TextFieldLayout, blink_timer) == 0x1974);
 
 struct TextField : View<TextField, TextFieldLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, text, changed, length, first_shown, background, selected_text, selected_background,
+	CIV3_FIELDS(form, scroll_bar, text, changed, length, first_shown, background, selected_text, selected_background,
 	            frame_light, frame_dark, frame_width, padding, modifiers, flags, selection, caret, blink, blink_timer)
 
+	Field<uint32_t> vtable() const { return form().window().vtable(); }
 	static constexpr uint32_t redraw = 0x124;
+	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
+	CIV3_VIRTUAL(redraw_field, redraw, uint32_t())
 	// Its form's surface, and its scroll bar (a ScrollBar).
 	static constexpr uint32_t surface_at = 0x274, scroll_at = 0x574;
 	static constexpr uint32_t size = 0x19a4;

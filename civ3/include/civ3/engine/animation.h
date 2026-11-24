@@ -5,6 +5,8 @@
 // the state of its step, and the sounds of its kinds.
 #pragma once
 
+#include "civ3/engine/flc.h"
+#include "civ3/guest/virtual.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 
@@ -34,8 +36,8 @@ struct AnimationLayout {
 	uint32_t list_capacity;            // 0x04c
 	uint32_t list_count;               // 0x050
 	uint32_t unknown_54;               // 0x054
-	uint8_t player[0x44];              // 0x058, an FlcPlayer, which plays its kind's FLC
-	uint8_t player2[0x44];             // 0x09c, another
+	embed<FlcPlayer> player;              // 0x058, an FlcPlayer, which plays its kind's FLC
+	embed<FlcPlayer> player2;             // 0x09c, another
 	uint32_t unknown_e0;               // 0x0e0, 0 where its art is given
 	gaddr<void> info;                  // 0x0e4, the unit's art (C3X's Animation_Info, AnimationInfoLayout), or null
 	int32_t sound_id;                  // 0x0e8, -1, or what the art's sound gave as it played [guess]
@@ -124,6 +126,7 @@ static_assert(sizeof(DwordListLayout) == 0x10);
 struct DwordList : View<DwordList, DwordListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, array, capacity, count)
+	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
 };
 
 // The animations' info (0x006654e8, C3X's Animation_Info's first part): what
@@ -211,13 +214,45 @@ struct UnitTypeArt : View<UnitTypeArt, UnitTypeArtLayout> {
 	CIV3_FIELDS(vtable, path, palette, unknown_0c, width, height, trimmed_width, trimmed_height, unknown_20, unknown_24, palette_path, normal_speed, fast_speed, version, flcs,
 	            flcs2, loaded, loaded2, sounds, sound_paths, frame_lengths, frame_counts, unknown_1f4, users, release_countdown, show_launch,
 	            show_drop, show_attack_once)
+	AnimationInfo info() const { return {mem, addr}; }
+	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
+	CIV3_VIRTUAL(read_ini, 8, uint32_t(gaddr<const char>, uint32_t))
+	CIV3_VIRTUAL(ini_path, 0x18, gaddr<const char>())
+};
+
+// The receiver of animation_complete (0x00403c70) and animation_arrive
+// (0x00403ca0), at the second vtable word of an Animation.
+struct AnimationSummaryLayout {
+	vptr vtable;
+	int32_t direction;
+	int32_t queued_kind;
+	int32_t tile_x;
+	int32_t tile_y;
+	int32_t x;
+	int32_t y;
+	int32_t playing_direction;
+	int32_t kind;
+	int32_t to_x;
+	int32_t to_y;
+	float unknown_2c;
+};
+static_assert(offsetof(AnimationSummaryLayout, x) ==
+              offsetof(AnimationLayout, x) - offsetof(AnimationLayout, summary_vtable));
+static_assert(offsetof(AnimationSummaryLayout, to_y) ==
+              offsetof(AnimationLayout, to_y) - offsetof(AnimationLayout, summary_vtable));
+
+static_assert(offsetof(AnimationSummaryLayout, unknown_2c) == 0x2c);
+
+struct AnimationSummary : View<AnimationSummary, AnimationSummaryLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, direction, queued_kind, tile_x, tile_y, x, y, playing_direction, kind, to_x, to_y, unknown_2c)
 };
 
 struct Animation : View<Animation, AnimationLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, summary_vtable, direction, queued_kind, tile_x, tile_y, x, y, unknown_20, kind, to_x, to_y,
 	            summary_unknown_2c, base_unknown_34, base_unknown_38, base_unknown_3c, base_unknown_40, list_vtable,
-	            list_array, list_capacity, list_count, unknown_54, unknown_e0, info, sound_id, pending, frame_time,
+	            list_array, list_capacity, list_count, unknown_54, player, player2, unknown_e0, info, sound_id, pending, frame_time,
 	            move_x, move_y, frame, frame_length, speed, rest_kind, unknown_10c, holds_last_frame, holds_art,
 	            last_kind, next_kind, last_direction, next_direction, unknown_124, restarted, started, race,
 	            unknown_12c, idle_countdown, object, sounds, unknown_184, moving, unknown_186)
@@ -235,7 +270,21 @@ struct Animation : View<Animation, AnimationLayout> {
 	static constexpr uint32_t flc2_at = offsetof(AnimationLayout, player2);
 	// Its summary (animation_arrive's and animation_complete's `this`).
 	static constexpr uint32_t summary_at = offsetof(AnimationLayout, summary_vtable);
+	AnimationSummary summary() const { return {mem, summary_vtable().addr}; }
+	UnitTypeArt art() const { return {mem, info().get()}; }
+	Field<uint32_t> pending_bits() const { return {mem, pending().addr}; }
+	CIV3_VIRTUAL(update, 4, uint32_t(uint32_t))
 };
+
+namespace engine {
+
+void animation_set_position(rc::Cpu& c, Animation animation, int32_t x, int32_t y);
+bool animation_complete(rc::Cpu& c, AnimationSummary summary);
+void animation_arrive(rc::Cpu& c, AnimationSummary summary);
+uint32_t unit_type_art_has(rc::Cpu& c, UnitTypeArt art, uint32_t kind);
+uint32_t unit_type_art_stop_sound(rc::Cpu& c, UnitTypeArt art, uint32_t kind, Animation animation);
+
+} // namespace engine
 
 namespace animations {
 
@@ -246,7 +295,7 @@ void set_target(rc::Cpu& c, Animation self, int32_t x, int32_t y);
 // Its art's value of `kind` (0x004058b0): the element of the art's array at
 // 0x1e4, unchecked: the kind's FLC header's frames_per_direction, or 1, as
 // the INI's reader adds them (0x00404ff3, 0x00404db6).
-int32_t art_frame_count(rc::Cpu& c, uint32_t info, int32_t kind);
+int32_t art_frame_count(rc::Cpu& c, gaddr<UnitTypeArt> info, int32_t kind);
 
 // Its art's frame length of `kind` (0x004058c0): the float element of
 // frame_lengths, returned as double in ST(0).
@@ -267,3 +316,9 @@ CIV3_NATIVE(thiscall, civ3::animations::set_target, animation_set_target);
 CIV3_NATIVE(thiscall, civ3::animations::art_frame_count, unit_type_art_frame_count);
 CIV3_NATIVE(thiscall, civ3::animations::art_frame_length, unit_type_art_frame_length);
 CIV3_NATIVE(thiscall, civ3::animations::load_effect, effect_animation_load);
+
+CIV3_NATIVE(thiscall, civ3::engine::animation_set_position, animation_set_position);
+CIV3_NATIVE(thiscall, civ3::engine::animation_complete, animation_complete);
+CIV3_NATIVE(thiscall, civ3::engine::animation_arrive, animation_arrive);
+CIV3_NATIVE(thiscall, civ3::engine::unit_type_art_has, unit_type_art_has);
+CIV3_NATIVE(thiscall, civ3::engine::unit_type_art_stop_sound, unit_type_art_stop_sound);

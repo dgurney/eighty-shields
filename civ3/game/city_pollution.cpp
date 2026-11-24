@@ -6,6 +6,11 @@
 // tiles' index as tile_at's; neighbor_offset's offsets are locals whose
 // addresses it passes, which stay where its frame has them.
 
+#include "civ3/guest/frame.h"
+#include "civ3/engine/native/snippets.h"
+#include "civ3/game/scenario.h"
+#include "civ3/ui/main_screen.h"
+#include "civ3/guest/override.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
@@ -13,10 +18,14 @@
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
 #include "civ3/game/tile.h"
-#include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(text_param_string);
-CIV3_HAND_WRITTEN(main_screen_map_message);
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_pollution, "POLLUTION");
+
+} // namespace source_literals
+} // namespace
 
 namespace {
 
@@ -37,14 +46,14 @@ int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)
 int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) - u32(b)); }
 int32_t at_least_0(int32_t v) { return v < 0 ? 0 : v; }
 
-int32_t building_count(const Cpu& c) { return civ3::Field<int32_t>(c.mem, civ3::globals::scenario_building_count); }
+int32_t building_count(const Cpu& c) { return civ3::the_scenario(c).building_count(); }
 Building building(const Cpu& c, int32_t b) {
-	return civ3::Ptr<Building>(c.mem, civ3::globals::scenario_buildings)[u32(b)];
+	return civ3::the_scenario(c).buildings()[u32(b)];
 }
 // The city's largest size (RULE city_level_max_size[1]), above which its
 // citizens pollute.
 int32_t city_max_size(const Cpu& c) {
-	return civ3::Field<int32_t>(c.mem, civ3::globals::scenario_city_level_max_size + 4);
+	return civ3::the_scenario(c).rules().city_level_max_size()[1];
 }
 
 // Whether one of its improvements that is not obsolete for its owner has the
@@ -102,22 +111,22 @@ void spawn_pollution(rc::Cpu& c, City city) {
 	const Random random = the_game(c).random();
 	if ((direct<random::draw>(c, random, percent) & 0xFFFF) >= total) return;
 	const int32_t start = direct<random::draw>(c, random, area_tiles) & 0xFFFF;
-	const gaddr<int32_t> dx(c.esp - 0xc), dy(c.esp - 8);
+	const gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(0xc).ptr(), dy = civ3::Frame(c).local<int32_t>(8).ptr();
 	for (int32_t i = 1; i <= area_tiles; ++i) {
 		direct_at<map::neighbor_offset>(c, depth, plus(i, start) % area_tiles + 1, dx, dy);
 		const Map map = the_map(c);
-		const int32_t x = direct_at<map::wrap_x>(c, depth, map, plus(city.x(), Field<int32_t>(c.mem, dx.addr)));
-		const int32_t y = direct_at<map::wrap_y>(c, depth, map, plus(city.y(), Field<int32_t>(c.mem, dy.addr)));
+		const int32_t x = direct_at<map::wrap_x>(c, depth, map, plus(city.x(), deref(c, dx)));
+		const int32_t y = direct_at<map::wrap_y>(c, depth, map, plus(city.y(), deref(c, dy)));
 		if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
 		const int32_t index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF);
 		const auto tile = [&] { return direct_at<map::tile>(c, depth, map, index); };
 		if (tile().city_area() != city.id()) continue;
-		if (static_cast<uint8_t>(tile().call_virtual(c, Tile::is_water_slot))) continue;
-		tile().call_virtual(c, Tile::set_flags_slot, {Tile::overlays, Tile::pollution, u32(x), u32(y)});
-		if (int32_t{city.owner()} != Field<int32_t>(c.mem, globals::screen_player)) return;
-		call(c, civ3_text_param_string, {0, city.name().addr, ~0u, ~0u});
-		call_method(c, civ3_main_screen_map_message, globals::main_screen,
-		            {u32(city.x()), u32(city.y()), globals::str_pollution, message_pause});
+		if (static_cast<uint8_t>(::civ3::Tile(c, tile().addr).is_water(c))) continue;
+		::civ3::Tile(c, tile().addr).set_flags(c, static_cast<int32_t>(Tile::overlays), Tile::pollution, x, y);
+		if (int32_t{city.owner()} != civ3::the_main_screen(c).screen_player()) return;
+		civ3::direct<civ3::engine::text_param_string>(c, 0, city.name().addr, -1, -1);
+		civ3::direct<civ3::ui::main_screen_map_message>(c, civ3::the_main_screen(c), city.x(),
+			city.y(), ::source_literals::str_pollution.ptr().addr, static_cast<int32_t>(message_pause));
 		return;
 	}
 }

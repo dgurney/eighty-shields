@@ -4,28 +4,70 @@
 
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
+#include "civ3/ui/advisor_base.h"
+#include "civ3/ui/scroll_bar.h"
 
-namespace civ3::ui {
+namespace civ3 {
 
-// The screen, as far as the code reads it, after the form's 0x574 bytes.
-struct TradeFields {
-	static constexpr uint32_t heading = 0x5b8, line_list = 0x6bc;      // labels, read when it opens
-	static constexpr uint32_t received = 0x7c0, spare = 0x8c4, unused = 0x9c8;
-	static constexpr uint32_t connected = 0xacc, unconnected = 0xdd8;
-	static constexpr uint32_t trading = 0x10e4, no_route_heading = 0x11e8, no_partners = 0x12ec;
-	// How far each list is scrolled: cities off the network, on it, and the
-	// civilizations, then who each of the eight boxes is (-1 for none).
-	static constexpr uint32_t offset_unconnected = 0x222c, offset_connected = 0x2230, offset_civs = 0x2234;
-	static constexpr uint32_t civ_ids = 0x2238;
-	static constexpr uint32_t hover = 0x22c4;     // what the pointer last explained: 7 dwords
-	static constexpr uint32_t cursor_set = 0x22e4, busy = 0x22e5;
-	static constexpr uint32_t close = 0x22e8, scroll_connected = 0x2b8c, scroll_civs = 0x3f4c, scroll_cities = 0x530c;
-	// Its rectangles, 0x10 bytes each: the three of resources, seven
-	// cities' and eight civilizations'.
-	static constexpr uint32_t received_box = 0x29ec, spare_box = 0x29fc, unused_box = 0x2a0c;
-	static constexpr uint32_t city_boxes = 0x2a1c, civ_boxes = 0x2a9c;
-	static constexpr uint32_t regions = 0x2b2c;   // the boxes' tips (RegionMap)
+// The members used by the trade advisor's reset, drawing and input methods.
+struct TradeAdvisorLayout {
+	static constexpr bool partial = true;
+
+	embed<Advisor> advisor;
+	char labels[23][0x104];             // 0x05b8
+	char button_text[4][0x104];        // 0x1d14, TRADE_ADVISOR_BUTTONS
+	char tip_text[0x104];              // 0x2124
+	uint32_t label_font;               // 0x2228
+	int32_t offset_unconnected;        // 0x222c
+	int32_t offset_connected;          // 0x2230
+	int32_t offset_civs;               // 0x2234
+	int32_t civ_ids[35];               // 0x2238
+	int32_t hover[7];                  // 0x22c4, rows and boxes last explained
+	int32_t unknown_22e0;              // 0x22e0, cleared by trade_reset
+	uint8_t cursor_set;                // 0x22e4
+	uint8_t busy;                      // 0x22e5, opening diplomacy
+	uint8_t pad1[2];
+	embed<Button> close;               // 0x22e8
+	uint8_t pad2[0x29ec - 0x29bc];
+	embed<UiRect> received_box;        // 0x29ec
+	embed<UiRect> spare_box;           // 0x29fc
+	embed<UiRect> unused_box;          // 0x2a0c
+	embed<UiRect> city_boxes[8];       // 0x2a1c
+	embed<UiRect> civ_boxes[8];        // 0x2a9c
+	embed<UiRect> tip_rect;            // 0x2b1c
+	embed<RegionMap> regions;          // 0x2b2c
+	embed<ScrollBar> scroll_connected; // 0x2b8c
+	embed<ScrollBar> scroll_civs;     // 0x3f4c
+	embed<ScrollBar> scroll_cities;    // 0x530c
 };
+static_assert(offsetof(TradeAdvisorLayout, labels) == 0x05b8);
+static_assert(offsetof(TradeAdvisorLayout, tip_text) == 0x2124);
+static_assert(offsetof(TradeAdvisorLayout, tip_rect) == 0x2b1c);
+static_assert(offsetof(TradeAdvisorLayout, label_font) == 0x2228);
+static_assert(offsetof(TradeAdvisorLayout, offset_unconnected) == 0x222c);
+static_assert(offsetof(TradeAdvisorLayout, civ_ids) == 0x2238);
+static_assert(offsetof(TradeAdvisorLayout, hover) == 0x22c4);
+static_assert(offsetof(TradeAdvisorLayout, cursor_set) == 0x22e4);
+static_assert(offsetof(TradeAdvisorLayout, close) == 0x22e8);
+static_assert(offsetof(TradeAdvisorLayout, received_box) == 0x29ec);
+static_assert(offsetof(TradeAdvisorLayout, city_boxes) == 0x2a1c);
+static_assert(offsetof(TradeAdvisorLayout, civ_boxes) == 0x2a9c);
+static_assert(offsetof(TradeAdvisorLayout, regions) == 0x2b2c);
+static_assert(offsetof(TradeAdvisorLayout, scroll_connected) == 0x2b8c);
+static_assert(offsetof(TradeAdvisorLayout, scroll_civs) == 0x3f4c);
+static_assert(offsetof(TradeAdvisorLayout, scroll_cities) == 0x530c);
+
+struct TradeAdvisor : View<TradeAdvisor, TradeAdvisorLayout> {
+	using View::View;
+	CIV3_FIELDS(advisor, labels, button_text, tip_text, label_font, offset_unconnected, offset_connected, offset_civs, civ_ids, hover, unknown_22e0,
+	            cursor_set, busy, close, received_box, spare_box, unused_box, city_boxes, civ_boxes, tip_rect, regions,
+	            scroll_connected, scroll_civs, scroll_cities)
+
+};
+
+CIV3_GLOBAL(the_trade_advisor, trade_advisor, TradeAdvisor);
+
+namespace ui {
 
 // Slot 0x184: its rectangles, regions, scroll bars and button made anew.
 void trade_reset(rc::Cpu& c, uint32_t self);
@@ -134,7 +176,8 @@ void trade_destruct(rc::Cpu& c, uint32_t self);
 uint32_t trade_delete(rc::Cpu& c, uint32_t self, uint32_t flags);
 uint32_t trade_delete_from_surface(rc::Cpu& c, uint32_t surface, uint32_t flags);
 
-} // namespace civ3::ui
+} // namespace ui
+} // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::ui::trade_reset, trade_reset);
 CIV3_NATIVE(thiscall, civ3::ui::trade_button, trade_button);

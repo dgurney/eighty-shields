@@ -6,6 +6,22 @@
 
 namespace civ3::scenario {
 
+struct RulesHeaderLayout {
+	uint8_t kind;
+	uint8_t default_kind;
+	uint8_t loaded;
+	char file[0x104];
+};
+static_assert(offsetof(RulesHeaderLayout, file) == 3);
+struct RulesHeader : View<RulesHeader, RulesHeaderLayout> {
+	using View::View;
+	CIV3_FIELDS(kind, default_kind, loaded, file)
+};
+
+void set_all_sections(rc::Cpu& c, gaddr<uint32_t> mask);
+gaddr<const char> rules_file_name(rc::Cpu& c, RulesHeader header, bool own);
+
+
 // The BIQ data emptied (0x005940f0): no folder, every section's array and
 // count none, FLAV's object made anew, GAME and RULE reset, VER# 12.8
 // without a description or title, no section loaded, and no default rules.
@@ -58,3 +74,5 @@ CIV3_NATIVE(cdecl, civ3::scenario::set_script_path, scenario_set_script_path);
 CIV3_NATIVE(cdecl, civ3::scenario::read_calendar, prefs_read_fdt);
 CIV3_NATIVE(thiscall, civ3::scenario::swap_players, scenario_swap_players);
 CIV3_NATIVE(thiscall, civ3::scenario::set_up_leaders, scenario_set_up_leaders);
+CIV3_NATIVE(thiscall, civ3::scenario::set_all_sections, section_mask_set_all);
+CIV3_NATIVE(thiscall, civ3::scenario::rules_file_name, scenario_rules_file_name);

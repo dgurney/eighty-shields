@@ -1,9 +1,29 @@
+#include "civ3/game/native/remarks.h"
 // The network layer's own state that the game reads (civ3/include/civ3/net/
 // layer.h): the queue of received messages that the poll takes from, the
 // hosts that a search found, which the lobby lists, the setup's slots of
 // players gone, the sends' addressing, the static initialisers and their
 // exit destructors, the layer's debug remarks and voice, which is never
 // ready.
+
+#include "civ3/guest/bytes.h"
+#include "civ3/net/multiplayer.h"
+#include "civ3/net/mp_setup.h"
+#include "civ3/net/layer_globals.h"
+#include "civ3/source_literals.h"
+#include "civ3/guest/diagnostics.h"
+#include "civ3/guest/override.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_mp_enum_host, "NetGetEnumHost[%d] @ %p");
+CIV3_STRING(str_mp_queue_size, "MessageQ.size() = %d");
+CIV3_STRING(str_mp_received, "NetMsg[%d] from %d(%.4s), size %d");
+CIV3_STRING(str_remark_too_many_groups, "Remark Group List *** FULL ***");
+
+} // namespace source_literals
+} // namespace
 
 #include "civ3/crt/runtime.h"
 #include "civ3/net/layer.h"
@@ -15,12 +35,6 @@
 
 #include <cstring>
 
-CIV3_HAND_WRITTEN(remark);
-CIV3_HAND_WRITTEN(remark_print);
-CIV3_HAND_WRITTEN(remark_parse_command_line);
-CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_HAND_WRITTEN(is_multiplayer_host);
-CIV3_HAND_WRITTEN(atexit);
 
 namespace civ3::net {
 
@@ -34,8 +48,6 @@ void free_block(rc::Cpu& c, uint32_t block) { direct<crt::operator_delete>(c, ga
 // The setup's slots: a name of 0x104 bytes each, and two words each, the
 // id and the word after it (globals::mp_slot_words).
 constexpr uint32_t slots = 8;
-constexpr uint32_t slot_name_size = 0x104;
-constexpr uint32_t slot_second_words = 4 * slots;
 
 } // namespace
 
@@ -48,41 +60,41 @@ constexpr uint32_t slot_second_words = 4 * slots;
 // original keeps its return address in a static of its own while the
 // printer runs, which nothing else reads.
 bool remark_on(rc::Cpu& c, uint32_t level) {
-	if (!rc::rd32(c.mem, globals::remarks_on)) return false;
-	if (level && !rc::rdT<uint64_t>(c.mem, globals::remark_groups_enabled)) return false;
-	return static_cast<uint8_t>(call(c, civ3_remark_print, {rc::rd32(c.mem, globals::mp_remark_group), level, 0}));
+	if (!game::remarks_on(c).get()) return false;
+	if (level && !game::remark_levels(c).get()) return false;
+	return direct<game::remark_print>(c, net_globals::mp_remark_group(c).get(), static_cast<int32_t>(level), 0u) != 0;
 }
 
 void remark(rc::Cpu& c, uint32_t level, uint32_t format, std::initializer_list<uint32_t> args, uint32_t depth) {
-	if (!rc::rd32(c.mem, globals::remarks_on)) return;
-	if (level && !rc::rdT<uint64_t>(c.mem, globals::remark_groups_enabled)) return;
-	const uint32_t group = rc::rd32(c.mem, globals::mp_remark_group);
+	if (!game::remarks_on(c).get()) return;
+	if (level && !game::remark_levels(c).get()) return;
+	const gaddr<const char> group = net_globals::mp_remark_group(c).get();
 	const uint32_t* a = args.begin();
 	switch (args.size()) {
-	case 0: call_at(c, depth, civ3_remark_print, {group, level, format}); break;
-	case 1: call_at(c, depth, civ3_remark_print, {group, level, format, a[0]}); break;
-	case 2: call_at(c, depth, civ3_remark_print, {group, level, format, a[0], a[1]}); break;
-	case 4: call_at(c, depth, civ3_remark_print, {group, level, format, a[0], a[1], a[2], a[3]}); break;
-	case 6: call_at(c, depth, civ3_remark_print, {group, level, format, a[0], a[1], a[2], a[3], a[4], a[5]}); break;
-	default: rc::trap(c, 0x00499900, "the layer's remark: no call of that many arguments");
+	case 0: game::print_remark_at(c, depth, group, static_cast<int32_t>(level), format); break;
+	case 1: game::print_remark_at(c, depth, group, static_cast<int32_t>(level), format, a[0]); break;
+	case 2: game::print_remark_at(c, depth, group, static_cast<int32_t>(level), format, a[0], a[1]); break;
+	case 4: game::print_remark_at(c, depth, group, static_cast<int32_t>(level), format, a[0], a[1], a[2], a[3]); break;
+	case 6: game::print_remark_at(c, depth, group, static_cast<int32_t>(level), format, a[0], a[1], a[2], a[3], a[4], a[5]); break;
+	default: trap_at(c, DiagnosticSite::network_remark, "the layer's remark: no call of that many arguments");
 	}
 }
 
 uint32_t remark_group_add(rc::Cpu& c, gaddr<const char> name) {
-	const uint32_t count = rc::rd32(c.mem, globals::remark_group_count);
+	const uint32_t count = game::remark_group_count(c).get();
 	uint32_t k = 0;
-	while (k < count && rc::rd32(c.mem, globals::remark_group_names + 4 * k) != name.addr) ++k;
+	while (k < count && game::remark_group_names(c)[k].get() != name.addr) ++k;
 	if (k < count) {
 		if (k > 0) return 0;
 	} else if (count >= 0x20) {
-		call(c, civ3_remark, {0, globals::str_remark_too_many_groups});
+		game::print_main_remark_at(c, 0, 0, ::source_literals::str_remark_too_many_groups.ptr());
 	} else {
-		rc::wr32(c.mem, globals::remark_group_names + 4 * count, name.addr);
-		rc::wr32(c.mem, globals::remark_group_count, count + 1);
+		game::remark_group_names(c)[count].set(name.addr);
+		game::remark_group_count(c) = count + 1;
 	}
-	rc::wrT<uint64_t>(c.mem, globals::remark_groups_enabled, 0);
-	call(c, civ3_remark_parse_command_line, {platform::process::command_line(c)});
-	call(c, civ3_remark, {1, globals::str_adding_remark_group, k, name.addr});
+	game::remark_levels(c) = 0;
+	direct<game::remark_parse_command_line>(c, platform::process::command_line(c));
+	game::print_main_remark_at(c, 0, 1, ::civ3::source_literals::str_adding_remark_group.ptr(), k, name);
 	return 0;
 }
 
@@ -90,10 +102,10 @@ uint32_t remark_group_add(rc::Cpu& c, gaddr<const char> name) {
 
 void slot_add(rc::Cpu& c, gaddr<const char> name, PlayerId id, uint32_t word) {
 	for (uint32_t k = 0; k < slots; ++k) {
-		if (rc::rd32(c.mem, globals::mp_slot_words + 4 * k)) continue;
-		copy_str(c, globals::mp_slot_names + k * slot_name_size, name.addr);
-		rc::wr32(c.mem, globals::mp_slot_words + 4 * k, id);
-		rc::wr32(c.mem, globals::mp_slot_words + slot_second_words + 4 * k, word);
+		if (mp_setup::slot_words(c)[0][k].get()) continue;
+		Bytes(c, mp_setup::slot_names(c)[k].addr).strcpy(Bytes(c, name.addr));
+		mp_setup::slot_words(c)[0][k] = id;
+		mp_setup::slot_words(c)[1][k] = word;
 		return;
 	}
 }
@@ -102,10 +114,10 @@ void slot_add(rc::Cpu& c, gaddr<const char> name, PlayerId id, uint32_t word) {
 // record (0x00495ad1), which only reads it.
 int32_t local_player_slot(rc::Cpu& c) { return mp_player::local_slot(c); }
 
-PlayerId layer_local_id(rc::Cpu& c) { return rc::rd32(c.mem, globals::mp_local_id); }
+PlayerId layer_local_id(rc::Cpu& c) { return net_globals::mp_local_id(c).get(); }
 
-uint8_t layer_is_multiplayer(rc::Cpu& c) { return static_cast<uint8_t>(call(c, civ3_is_multiplayer)); }
-uint8_t layer_is_host(rc::Cpu& c) { return static_cast<uint8_t>(call(c, civ3_is_multiplayer_host)); }
+uint8_t layer_is_multiplayer(rc::Cpu& c) { return static_cast<uint8_t>(civ3::direct<civ3::net::is_multiplayer>(c)); }
+uint8_t layer_is_host(rc::Cpu& c) { return static_cast<uint8_t>(civ3::direct<civ3::net::is_multiplayer_host>(c)); }
 
 // ---------------------------------------------------------------- the sends
 
@@ -115,8 +127,8 @@ uint32_t message_send(rc::Cpu& c, int32_t to, MessageHead message, uint32_t flag
 	message.send_flags() = flags;
 	switch (to) {
 	case to_all: message.to_id() = 0; break;
-	case to_host: message.to_id() = rc::rd32(c.mem, globals::mp_host_id); break;
-	case to_self: message.to_id() = rc::rd32(c.mem, globals::mp_local_id); break;
+	case to_host: message.to_id() = net_globals::mp_host_id(c).get(); break;
+	case to_self: message.to_id() = net_globals::mp_local_id(c).get(); break;
 	default: message.to_id() = mp_player::id_of(c, to);
 	}
 	return direct<layer_send>(c, message);
@@ -128,6 +140,13 @@ uint32_t message_send(rc::Cpu& c, int32_t to, MessageHead message, uint32_t flag
 // where the last is full, and the map of the blocks made, or grown to twice
 // the blocks it holds where the last block's place is its last
 // (0x0049c990).
+namespace {
+
+using MessagePointer = gaddr<MessageHead>;
+using MessageBlock = gaddr<MessagePointer>;
+
+} // namespace
+
 void received_push(rc::Cpu& c, uint32_t message) {
 	const MessageDeque q = the_received(c);
 	const DequeIterator begin = q.begin(), end = q.end();
@@ -138,7 +157,7 @@ void received_push(rc::Cpu& c, uint32_t message) {
 		const uint32_t map = new_block(c, u32(bytes < 0 ? 0 : bytes));
 		const uint32_t at = map + 4 * (count >> 2);
 		uint32_t to = at;
-		for (uint32_t from = begin.node(); from != end.node() + 4; from += 4, to += 4) rc::wr32(c.mem, to, rc::rd32(c.mem, from));
+		for (uint32_t from = begin.node(); from != end.node() + 4; from += 4, to += 4) deref(c, gaddr<MessageBlock>(to)).set(deref(c, gaddr<MessageBlock>(from)).get());
 		free_block(c, q.map());
 		q.map() = map;
 		q.map_size() = count;
@@ -149,14 +168,14 @@ void received_push(rc::Cpu& c, uint32_t message) {
 	const auto place = [&](uint32_t block) {
 		if (end.node() < q.map() + 4 * q.map_size() - 4) {
 			end.node() += 4;
-			rc::wr32(c.mem, end.node(), block);
+			deref(c, gaddr<MessageBlock>(end.node())).set(block);
 			end.set(block, end.node());
 			return;
 		}
 		const uint32_t blocks = ((end.node() - begin.node()) >> 2) + 1;
 		const uint32_t at = grow_map(2 * blocks);
 		const uint32_t last = at + 4 * blocks;
-		rc::wr32(c.mem, last, block);
+		deref(c, gaddr<MessageBlock>(last)).set(block);
 		begin.set(begin.next(), at);
 		end.set(block, last);
 	};
@@ -164,12 +183,12 @@ void received_push(rc::Cpu& c, uint32_t message) {
 		const uint32_t slot = end.next();
 		end.next().set(slot + 4);
 		if (slot + 4 != end.last()) {
-			if (slot) rc::wr32(c.mem, slot, message);
+			if (slot) deref(c, gaddr<MessagePointer>(slot)).set(message);
 			q.size() += 1;
 			return;
 		}
 		// The block filled: the next one made at once.
-		if (slot) rc::wr32(c.mem, slot, message);
+		if (slot) deref(c, gaddr<MessagePointer>(slot)).set(message);
 		const uint32_t block = new_block(c, DequeIterator::block_bytes);
 		place(block);
 		q.size() += 1;
@@ -181,7 +200,7 @@ void received_push(rc::Cpu& c, uint32_t message) {
 		q.map() = new_block(c, 8);
 		// The block in the map's second place, its middle the first element's.
 		const uint32_t place = q.map() + sizeof(uint32_t);
-		rc::wr32(c.mem, place, block);
+		deref(c, gaddr<MessageBlock>(place)).set(block);
 		begin.set(block + DequeIterator::block_bytes / 2, place);
 		end.set(block + DequeIterator::block_bytes / 2, place);
 	} else {
@@ -189,7 +208,7 @@ void received_push(rc::Cpu& c, uint32_t message) {
 	}
 	const uint32_t slot = end.next();
 	end.next().set(slot + 4);
-	if (slot) rc::wr32(c.mem, slot, message);
+	if (slot) deref(c, gaddr<MessagePointer>(slot)).set(message);
 	q.size() += 1;
 }
 
@@ -205,30 +224,30 @@ void received_drop_front(rc::Cpu& c) {
 	if (q.size() && begin.next() != begin.last()) return;
 	const uint32_t node = begin.node();
 	begin.node() = node + 4;
-	free_block(c, rc::rd32(c.mem, node));
+	free_block(c, deref(c, gaddr<MessageBlock>(node)).get());
 	if (!q.size()) {
 		begin.clear();
 		end.clear();
 		free_block(c, q.map());
 	} else {
-		begin.set(rc::rd32(c.mem, begin.node()), begin.node());
+		begin.set(deref(c, gaddr<MessageBlock>(begin.node())).get(), begin.node());
 	}
 }
 
 gaddr<MessageHead> message_next(rc::Cpu& c, uint8_t peek) {
 	const MessageDeque q = the_received(c);
 	if (!q.size()) return 0;
-	if (static_cast<int32_t>(q.size()) > static_cast<int32_t>(rc::rd32(c.mem, globals::mp_received_most))) {
-		rc::wr32(c.mem, globals::mp_received_most, q.size());
-		remark(c, 1, globals::str_mp_queue_size, {q.size()});
+	if (static_cast<int32_t>(q.size()) > static_cast<int32_t>(net_globals::mp_received_most(c).get())) {
+		net_globals::mp_received_most(c) = q.size();
+		remark(c, 1, ::source_literals::str_mp_queue_size.ptr().addr, {q.size()});
 	}
-	platform::sync::enter(c, globals::mp_received_lock);
-	const MessageHead m(c.mem, rc::rd32(c.mem, q.begin().next()));
+	platform::sync::enter(c, net_globals::received_lock(c).addr);
+	const MessageHead m(c, deref(c, gaddr<MessagePointer>(q.begin().next())).get());
 	if (!peek) received_drop_front(c);
-	platform::sync::leave(c, globals::mp_received_lock);
-	rc::wr32(c.mem, globals::mp_messages_received, rc::rd32(c.mem, globals::mp_messages_received) + 1);
-	rc::wr32(c.mem, globals::mp_bytes_received, rc::rd32(c.mem, globals::mp_bytes_received) + m.size());
-	remark(c, 3, globals::str_mp_received, {u32(static_cast<int32_t>(m.kind().get())), u32(m.from()), m.addr + static_cast<uint32_t>(offsetof(MessageHeadLayout, label)),
+	platform::sync::leave(c, net_globals::received_lock(c).addr);
+	net_globals::mp_messages_received(c) = net_globals::mp_messages_received(c).get() + 1;
+	net_globals::mp_bytes_received(c) = net_globals::mp_bytes_received(c).get() + m.size();
+	remark(c, 3, ::source_literals::str_mp_received.ptr().addr, {u32(static_cast<int32_t>(m.kind().get())), u32(m.from()), m.addr + static_cast<uint32_t>(offsetof(MessageHeadLayout, label)),
 	                                        m.size()});
 	return m.addr;
 }
@@ -245,7 +264,7 @@ uint32_t received_initialize(rc::Cpu& c) {
 	q.map() = 0;
 	q.map_size() = 0;
 	q.size() = 0;
-	return call(c, civ3_atexit, {entries::mp_received_destroy});
+	return direct<crt::atexit>(c, code_of<&received_destroy>());
 }
 
 // The deque's destructor (0x0049b060): every element dropped as the take
@@ -260,44 +279,44 @@ void received_destroy(rc::Cpu& c) {
 // (0x0049b580's walk, which 0x0049b5f0 and 0x0049ae60 share): under the
 // list's lock, and the layer's remark of it.
 HostEntry host_at(rc::Cpu& c, int32_t index) {
-	platform::sync::enter(c, globals::mp_hosts_lock);
+	platform::sync::enter(c, net_globals::hosts_lock(c).addr);
 	const HostList hosts = the_hosts(c);
 	uint32_t entry = 0;
 	int32_t left = index;
-	for (HostNode n(c.mem, hosts.head()->next().get()); n.addr != hosts.head().get(); n = HostNode(c.mem, n.next().get())) {
+	for (HostNode n(c, hosts.head()->next().get()); n.addr != hosts.head().get(); n = HostNode(c, n.next().get())) {
 		if (left-- == 0) {
 			entry = n.entry().get();
 			break;
 		}
 	}
-	platform::sync::leave(c, globals::mp_hosts_lock);
-	remark(c, 1, globals::str_mp_enum_host, {u32(index), entry});
-	return {c.mem, entry};
+	platform::sync::leave(c, net_globals::hosts_lock(c).addr);
+	remark(c, 1, ::source_literals::str_mp_enum_host.ptr().addr, {u32(index), entry});
+	return {c, entry};
 }
 
 void hosts_clear(rc::Cpu& c) {
 	const HostList hosts = the_hosts(c);
 	const uint32_t head = hosts.head().get();
-	for (HostNode n(c.mem, hosts.head()->next().get()); n.addr != hosts.head().get(); n = HostNode(c.mem, n.next().get())) {
+	for (HostNode n(c, hosts.head()->next().get()); n.addr != hosts.head().get(); n = HostNode(c, n.next().get())) {
 		if (const HostEntry e = *n.entry(); e.addr) free_block(c, e.addr);
 	}
-	for (uint32_t n = HostNode(c.mem, head).next().get(); n != head;) {
-		const HostNode node(c.mem, n);
+	for (uint32_t n = HostNode(c, head).next().get(); n != head;) {
+		const HostNode node(c, n);
 		n = node.next().get();
-		HostNode(c.mem, node.prev().get()).next().set(node.next().get());
-		HostNode(c.mem, node.next().get()).prev().set(node.prev().get());
+		HostNode(c, node.prev().get()).next().set(node.next().get());
+		HostNode(c, node.next().get()).prev().set(node.prev().get());
 		free_block(c, node.addr);
 		hosts.size() -= 1;
 	}
 }
 
 void hosts_expire(rc::Cpu& c) {
-	const int32_t kept = static_cast<int32_t>(host_kept_intervals * rc::rd32(c.mem, globals::mp_enum_interval));
-	platform::sync::enter(c, globals::mp_hosts_lock);
+	const int32_t kept = static_cast<int32_t>(host_kept_intervals * net_globals::mp_enum_interval(c).get());
+	platform::sync::enter(c, net_globals::hosts_lock(c).addr);
 	const HostList hosts = the_hosts(c);
 	uint32_t n = hosts.head()->next().get();
 	while (n != hosts.head().get()) {
-		const HostNode node(c.mem, n);
+		const HostNode node(c, n);
 		const HostEntry e = *node.entry();
 		if (static_cast<int32_t>(platform::timer::ticks(c) - e.found_at()) > kept) {
 			if (e.addr) {
@@ -305,15 +324,15 @@ void hosts_expire(rc::Cpu& c) {
 				free_block(c, e.addr);
 			}
 			n = node.next().get();
-			HostNode(c.mem, node.prev().get()).next().set(node.next().get());
-			HostNode(c.mem, node.next().get()).prev().set(node.prev().get());
+			HostNode(c, node.prev().get()).next().set(node.next().get());
+			HostNode(c, node.next().get()).prev().set(node.prev().get());
 			free_block(c, node.addr);
 			hosts.size() -= 1;
 		} else {
 			n = node.next().get();
 		}
 	}
-	platform::sync::leave(c, globals::mp_hosts_lock);
+	platform::sync::leave(c, net_globals::hosts_lock(c).addr);
 }
 
 gaddr<const void> host_reply(rc::Cpu& c, int32_t index) {
@@ -327,8 +346,8 @@ uint32_t host_round_trip(rc::Cpu& c, int32_t index) {
 }
 
 void set_search_reply(rc::Cpu& c, gaddr<const void> reply, uint32_t size) {
-	rc::wr32(c.mem, globals::mp_search_reply, reply.addr);
-	rc::wr32(c.mem, globals::mp_search_reply_size, size);
+	net_globals::mp_search_reply(c).set(reply.addr);
+	net_globals::mp_search_reply_size(c) = size;
 }
 
 // The static initialiser (0x0049b440): the list's sentinel, a node of its
@@ -339,12 +358,12 @@ uint32_t hosts_initialize(rc::Cpu& c) {
 	const HostList hosts = the_hosts(c);
 	hosts.allocator() = 0;
 	dead_stack_copied(c, hosts.allocator().addr, 1);
-	const HostNode head(c.mem, new_block(c, sizeof(HostNodeLayout)));
+	const HostNode head(c, new_block(c, sizeof(HostNodeLayout)));
 	head.next().set(head.addr);
 	head.prev().set(head.addr);
 	hosts.head().set(head.addr);
 	hosts.size() = 0;
-	return call(c, civ3_atexit, {entries::mp_hosts_destroy});
+	return direct<crt::atexit>(c, code_of<&hosts_destroy>());
 }
 
 // The list's destructor (0x0049b480): its nodes freed, not their entries,
@@ -352,11 +371,11 @@ uint32_t hosts_initialize(rc::Cpu& c) {
 void hosts_destroy(rc::Cpu& c) {
 	const HostList hosts = the_hosts(c);
 	const uint32_t head = hosts.head().get();
-	for (uint32_t n = HostNode(c.mem, head).next().get(); n != head;) {
-		const HostNode node(c.mem, n);
+	for (uint32_t n = HostNode(c, head).next().get(); n != head;) {
+		const HostNode node(c, n);
 		n = node.next().get();
-		HostNode(c.mem, node.prev().get()).next().set(node.next().get());
-		HostNode(c.mem, node.next().get()).prev().set(node.prev().get());
+		HostNode(c, node.prev().get()).next().set(node.next().get());
+		HostNode(c, node.next().get()).prev().set(node.prev().get());
 		free_block(c, node.addr);
 		hosts.size() -= 1;
 	}
@@ -372,24 +391,24 @@ void hosts_destroy(rc::Cpu& c) {
 // and no answer to searches. The original also clears its statics of
 // DirectPlay's objects and buffers, which the rewrite has none of.
 void layer_initialize(rc::Cpu& c) {
-	rc::wr32(c.mem, globals::multiplayer_state, layer_none);
-	rc::wr32(c.mem, globals::mp_host_id, 0);
-	rc::wr32(c.mem, globals::mp_local_id, 0);
-	rc::wr32(c.mem, globals::mp_messages_received, 0);
-	rc::wr32(c.mem, globals::mp_bytes_received, 0);
-	rc::wr32(c.mem, globals::mp_messages_sent, 0);
-	rc::wr32(c.mem, globals::mp_bytes_sent, 0);
+	net_globals::multiplayer_state(c) = layer_none;
+	net_globals::mp_host_id(c) = 0;
+	net_globals::mp_local_id(c) = 0;
+	net_globals::mp_messages_received(c) = 0;
+	net_globals::mp_bytes_received(c) = 0;
+	net_globals::mp_messages_sent(c) = 0;
+	net_globals::mp_bytes_sent(c) = 0;
 	const uint32_t now = platform::timer::milliseconds(c);
-	rc::wr32(c.mem, globals::mp_search_reply, 0);
-	rc::wr32(c.mem, globals::mp_search_reply_size, 0);
-	rc::wr32(c.mem, globals::mp_layer_started, now);
+	net_globals::mp_search_reply(c).set(0);
+	net_globals::mp_search_reply_size(c) = 0;
+	net_globals::mp_layer_started(c) = now;
 }
 
 // The layer's group of debug remarks, NetWork (0x00499810), added; its
 // result lands where the layer's remark keeps its return address.
 uint32_t layer_log_initialize(rc::Cpu& c) {
-	const uint32_t r = direct<remark_group_add>(c, gaddr<const char>(rc::rd32(c.mem, globals::mp_remark_group)));
-	rc::wr32(c.mem, globals::mp_remark_return_address, r);
+	const uint32_t r = direct<remark_group_add>(c, gaddr<const char>(net_globals::mp_remark_group(c).get()));
+	net_globals::mp_remark_return_address(c) = r;
 	return r;
 }
 

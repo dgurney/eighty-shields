@@ -1,19 +1,18 @@
 // The advisors' map view's tint of its land (0x00578c30), which its refresh
 // (map_view_refresh) asks for each tile of a colour.
 
+#include "civ3/engine/pcx.h"
+#include "civ3/engine/native/drawing_helpers.h"
 #include "civ3/game/map.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/virtual.h"
+#include "civ3/ui/map_view.h"
+#include "civ3/engine/native/drawing_helpers.h"
 #include "civ3/guest/override.h"
-
-CIV3_HAND_WRITTEN(map_tile);
 
 namespace {
 
-// The view's picture (its 0x1c) and the target's (its 0x4): images whose slot
-// 0x1c gives the address of the pixel at (x, y), 16 bits each.
-constexpr uint32_t source_at = 0x1c, target_at = 0x4, pixel_slot = 0x1c;
-// A tile's record of the view: its x and y (16 bits each) and its points, a
-// vector of pointers to (x, y) pairs of 16 bits.
-constexpr uint32_t points_first = 0x8, points_last = 0xc;
+using namespace civ3;
 
 } // namespace
 
@@ -23,24 +22,22 @@ constexpr uint32_t points_first = 0x8, points_last = 0xc;
 // IsRGB565 (slot 0xb4) for each, five times a point, which answers 0
 // (jgl/include/jgl/surface.h, SurfaceFormat). An image that is null gives a
 // null pixel, as the original's.
-CIV3_THISCALL(map_view_tint_land, 3) {
-	const uint32_t self = c.ecx, target = A(0), tile = A(1);
-	const int32_t colour = static_cast<int32_t>(A(2));
+uint32_t civ3::ui::map_view_tint_land(rc::Cpu& c, MapView self, Surface target, MapViewTile tile, int32_t colour) {
 	constexpr uint32_t depth = 0x30;
-	const auto pixel = [&](uint32_t image, uint32_t point) {
-		if (!image) return 0u;
-		return civ3::virtual_at(c, depth, image, pixel_slot, {rc::rd16(c.mem, point), rc::rd16(c.mem, point + 2)});
+	const Surface source(c, self.terrain().addr);
+	const auto pixel = [&](Surface surface, Point16 point) {
+		const JglSurface image = drawing_surface(c, surface);
+		return gaddr<uint16_t>(image ? image.pixel16_at(c, depth, point.x().get(), point.y().get()) : 0);
 	};
-	for (uint32_t at = rc::rd32(c.mem, tile + points_first); at != rc::rd32(c.mem, tile + points_last); at += 4) {
-		const uint32_t point = rc::rd32(c.mem, at);
-		const uint32_t from = pixel(rc::rd32(c.mem, self + source_at), point);
-		const uint32_t to = pixel(rc::rd32(c.mem, target + target_at), point);
-		const civ3::Map map = civ3::the_map(c);
-		const uint32_t index =
-			(static_cast<uint32_t>(map.width() >> 1) * rc::rd16(c.mem, tile + 2) + (rc::rd16(c.mem, tile) >> 1u)) & 0xffff;
+	for (uint32_t at = tile.first().get(); at != tile.last().get(); at += sizeof(uint32_t)) {
+		const Point16 point(c, deref(c, gaddr<uint32_t>(at)));
+		const gaddr<uint16_t> from = pixel(source, point);
+		const gaddr<uint16_t> to = pixel(target, point);
+		const Map map = the_map(c);
+		const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * tile.y() + (tile.x() >> 1u)) & 0xffff;
 		const civ3::Tile t = civ3::direct_at<civ3::map::tile>(c, depth, map, static_cast<int32_t>(index));
-		if (static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, civ3::Tile::is_water_slot))) continue;
-		const int32_t src = rc::rd16(c.mem, from);
+		if (static_cast<uint8_t>(t.is_water_at(c, depth))) continue;
+		const int32_t src = deref(c, from).get();
 		const int32_t green_src = (src >> 2) & 0xf8;
 		const int32_t green = (colour >> 2) & 0xf8;
 		const uint8_t red_src = static_cast<uint8_t>(src >> 7);
@@ -50,9 +47,9 @@ CIV3_THISCALL(map_view_tint_land, 3) {
 		const uint32_t r = ((red & 0xff) >> 3) << 5;
 		const uint32_t blue_colour = static_cast<uint8_t>(colour << 3), blue_src = static_cast<uint8_t>(src << 3);
 		const uint32_t blue = (((blue_colour * 3 + blue_src) >> 2) & 0xff) >> 3;
-		rc::wr16(c.mem, to, static_cast<uint16_t>(((r | g) << 5) | blue));
+		deref(c, to) = static_cast<uint16_t>(((r | g) << 5) | blue);
 	}
-	return c.eax;
+	return civ3::previous_result(c);
 }
 
 namespace {
@@ -84,41 +81,40 @@ CIV3_HAND_WRITTEN(color_from_rgb);
 // one after another; a point off the map writes none. The remainder of x goes
 // in the image's argument slot and that of y, the tile and the point's count
 // in the original's locals (0x34, 0x30, 0x2c below the entry esp).
-CIV3_CDECL(minimap_draw) {
+uint32_t civ3::ui::minimap_draw(rc::Cpu& c, Surface surface, int32_t width, int32_t height) {
 	constexpr uint32_t depth = 0x44;
-	const int32_t width = static_cast<int32_t>(A(1)), height = static_cast<int32_t>(A(2));
-	const uint32_t rem_x = c.esp + 4, rem_y = c.esp - 0x34, tx = c.esp - 0x30, ty = c.esp - 0x2c;
+	const Frame frame(c);
+	Local<uint32_t> rem_x = frame.arg<uint32_t>(0), rem_y = frame.local<uint32_t>(0x34);
+	Local<uint32_t> tx = frame.local<uint32_t>(0x30), ty = frame.local<uint32_t>(0x2c);
 	const uint32_t d = static_cast<uint32_t>(width) * static_cast<uint32_t>(height) * 2;
-	const uint32_t image = rc::rd32(c.mem, A(0) + 4);
-	uint32_t pixel = image ? civ3::virtual_at(c, depth - 4, image, pixel_slot, {0, 0}) : 0;
-	const civ3::Map map = civ3::the_map(c);
-	const auto rd = [&](uint32_t at) { return rc::rd32(c.mem, at); };
-	const auto wr = [&](uint32_t at, uint32_t v) { rc::wr32(c.mem, at, v); };
+	const JglSurface image = drawing_surface(c, surface);
+	gaddr<uint16_t> pixel(image ? image.pixel16_at(c, depth - 4, 0, 0) : 0);
+	const Map map = the_map(c);
 	for (int32_t y = 0; y < height; ++y) {
 		for (int32_t x = 0; x < width; ++x) {
-			if (civ3::call_at(c, depth, civ3_map_minimap_tile, {static_cast<uint32_t>(x), static_cast<uint32_t>(y), tx, ty,
-			                                                   static_cast<uint32_t>(width), static_cast<uint32_t>(height), rem_x, rem_y}))
+			if (static_cast<uint32_t>(civ3::direct_at<civ3::map::minimap_tile>(c, depth, x, y, tx.ptr().as<int32_t>(), ty.ptr().as<int32_t>(),
+			                                                          width, height, rem_x.ptr().as<int32_t>(), rem_y.ptr().as<int32_t>())))
 				continue;
 			const uint32_t half = d >> 1;
-			if (rd(rem_x) < half) {
-				wr(tx, rd(tx) - 1);
-				wr(ty, rd(ty) + 1);
-				wr(rem_x, rd(rem_x) + half);
+			if (rem_x.get() < half) {
+				tx -= 1;
+				ty += 1;
+				rem_x += half;
 			} else {
-				wr(rem_x, rd(rem_x) - half);
+				rem_x -= half;
 			}
-			if (rd(rem_y) < half) {
-				wr(tx, rd(tx) - 1);
-				wr(ty, rd(ty) - 1);
-				wr(rem_y, rd(rem_y) + half);
+			if (rem_y.get() < half) {
+				tx -= 1;
+				ty -= 1;
+				rem_y += half;
 			} else {
-				wr(rem_y, rd(rem_y) - half);
+				rem_y -= half;
 			}
 			uint32_t red = 0, green = 0, blue = 0;
 			for (uint32_t k = 0; k < 4; ++k) {
-				const int32_t mx = civ3::direct_at<civ3::map::wrap_x>(c, depth, map, static_cast<int32_t>(((k + 1) >> 1) + rd(tx)));
+				const int32_t mx = civ3::direct_at<civ3::map::wrap_x>(c, depth, map, static_cast<int32_t>(((k + 1) >> 1) + tx.get()));
 				const uint32_t right = k & 1, below = k >> 1;
-				const int32_t my = civ3::direct_at<civ3::map::wrap_y>(c, depth, map, static_cast<int32_t>(below - right + rd(ty)));
+				const int32_t my = civ3::direct_at<civ3::map::wrap_y>(c, depth, map, static_cast<int32_t>(below - right + ty.get()));
 				uint32_t color;
 				if (mx < 0 || mx >= map.width() || my < 0 || my >= map.height()) {
 					color = (map.wrap_flags() & 3) == 0 ? 0x80000000 : 0x80007fff;
@@ -126,23 +122,27 @@ CIV3_CDECL(minimap_draw) {
 					const uint32_t index =
 						(static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(my) + ((static_cast<uint32_t>(mx) >> 1) & 0x7fff)) & 0xffff;
 					const civ3::Tile t = civ3::direct_at<civ3::map::tile>(c, depth, map, static_cast<int32_t>(index));
-					const uint32_t terrain = civ3::virtual_at(c, depth, t.addr, civ3::Tile::terrain_type_slot);
+					const uint32_t terrain = static_cast<uint32_t>(t.terrain_type_at(c, depth));
 					if (terrain < 14) color = terrain_colors[terrain];
-					else color = civ3::call_at(c, depth, civ3_color_from_rgb, {0, 0, 0});
+					else color = civ3::direct_at<civ3::engine::color_from_rgb>(c, depth, 0, 0, 0);
 				}
 				const auto share = [&](uint32_t v) {
-					const uint32_t wx = right ? rd(rem_x) : d - rd(rem_x), wy = below ? rd(rem_y) : d - rd(rem_y);
+					const uint32_t wx = right ? rem_x.get() : d - rem_x.get(), wy = below ? rem_y.get() : d - rem_y.get();
 					return v * wx / d * wy / d;
 				};
-				red += share(civ3::call_at(c, depth, civ3_color_red_byte, {color}) & 0xff);
-				green += share(civ3::call_at(c, depth, civ3_color_green_byte, {color}) & 0xff);
+				red += share(civ3::direct_at<civ3::engine::color_red_byte>(c, depth, static_cast<int32_t>(color)) & 0xff);
+				green += share(civ3::direct_at<civ3::engine::color_green_byte>(c, depth, static_cast<int32_t>(color)) & 0xff);
 				blue += share(static_cast<uint8_t>(color << 3));
 			}
 			const auto clamp = [](uint32_t v) { return v > 0xff ? 0xffu : v; };
-			const uint32_t packed = civ3::call_at(c, depth, civ3_color_from_rgb, {clamp(red), clamp(green), clamp(blue)});
-			rc::wr16(c.mem, pixel, static_cast<uint16_t>(packed));
-			pixel += 2;
+			const uint32_t packed = civ3::direct_at<civ3::engine::color_from_rgb>(c, depth, clamp(red),
+				clamp(green), clamp(blue));
+			deref(c, pixel) = static_cast<uint16_t>(packed);
+			pixel.addr += sizeof(uint16_t);
 		}
 	}
-	return c.eax;
+	return civ3::previous_result(c);
 }
+
+CIV3_ADAPTER(map_view_tint_land, civ3::ui::map_view_tint_land);
+CIV3_ADAPTER(minimap_draw, civ3::ui::minimap_draw);

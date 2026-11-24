@@ -8,15 +8,12 @@
 // map_view_tint_land does (civ3/ui/advisors_map_view.cpp).
 
 #include "civ3/engine/pcx.h"
+#include "civ3/engine/native/surface_drawing.h"
+#include "civ3/guest/bytes.h"
 #include "civ3/game/map.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/ui/replay_screen.h"
-
-CIV3_HAND_WRITTEN(map_tile);
-CIV3_HAND_WRITTEN(map_wrap_x);
-CIV3_HAND_WRITTEN(map_wrap_y);
-CIV3_HAND_WRITTEN(surface_copy_same_area);
 
 namespace civ3::ui {
 
@@ -24,9 +21,6 @@ namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-// A surface's jgl surface's slots: the address of its pixel at (x, y), and
-// its width and height.
-constexpr uint32_t jgl_pixel_at = 0x1c, jgl_width = 0xd8, jgl_height = 0xdc;
 // The grey a tile of no one's goes halfway to: RGB555's, as the originals
 // pick it for IsRGB565's 0 (0x800039e7 for RGB565).
 constexpr uint32_t grey = 0x80001ce7u;
@@ -36,14 +30,14 @@ uint32_t jgl_of(rc::Cpu& c, uint32_t surface) { return Surface(c, surface).jgl_s
 // The record of the view's tile (tx, ty), as the originals index the
 // records: by the map's width, unchecked.
 MapViewTile record(rc::Cpu& c, MapView self, int32_t tx, int32_t ty) {
-	return MapViewTile(c, self.tiles().get() + 0x18 * (u32(the_map(c).width()) * u32(ty) + u32(tx)));
+	return self.tiles()[u32(the_map(c).width()) * u32(ty) + u32(tx)];
 }
 
 // The address of the pixel at (x, y) of a surface's jgl surface, 0 where it
 // has none.
 uint32_t pixel_at(rc::Cpu& c, uint32_t surface, uint32_t x, uint32_t y) {
 	const uint32_t jgl = jgl_of(c, surface);
-	return jgl ? call_virtual(c, jgl, jgl_pixel_at, {x, y}) : 0;
+	return jgl ? JglSurface(c, jgl).pixel16(c, x, y) : 0;
 }
 
 // A pixel's channels as the originals take them apart, each the top bits
@@ -61,10 +55,10 @@ uint16_t pixel_of(uint32_t red, uint32_t green, uint32_t blue) {
 // The terrain's pixel blended toward `colour` into the territory's pixel:
 // three parts the colour to one the terrain's, or half each.
 void blend(rc::Cpu& c, uint32_t from, uint32_t to, uint32_t colour, bool three_to_one) {
-	const Channels s = channels(rc::rd16(c.mem, from));
+	const Channels s = channels(deref(c, gaddr<uint16_t>(from)));
 	const Channels k = channels(colour & 0xffff);
 	const auto mix = [&](uint32_t a, uint32_t b) { return three_to_one ? (a * 3 + b) >> 2 : (a + b) >> 1; };
-	rc::wr16(c.mem, to, pixel_of(mix(k.red, s.red), mix(k.green, s.green), mix(k.blue, s.blue)));
+	deref(c, gaddr<uint16_t>(to)) = pixel_of(mix(k.red, s.red), mix(k.green, s.green), mix(k.blue, s.blue));
 }
 
 // Each of the tile record's pixels whose map tile is land, blended from the
@@ -73,14 +67,15 @@ void blend_tile(rc::Cpu& c, MapView self, int32_t tx, int32_t ty, uint32_t colou
 	const MapViewTile t = record(c, self, tx, ty);
 	for (uint32_t at = t.first().get(); at != t.last().get(); at += 4) {
 		// A point is its pixel's x and y, a word each.
-		const uint32_t xy = rc::rd32(c.mem, rc::rd32(c.mem, at));
+		const uint32_t point = deref(c, gaddr<gaddr<uint32_t>>(at)).get();
+		const uint32_t xy = deref(c, gaddr<uint32_t>(point));
 		const uint32_t x = xy & 0xffff, y = xy >> 16;
 		const uint32_t from = pixel_at(c, self.terrain().addr, x, y);
 		const uint32_t to = pixel_at(c, self.territory().addr, x, y);
 		const Map map = the_map(c);
 		const uint32_t index = (u32(map.width() >> 1) * t.y() + (t.x() >> 1u)) & 0xffff;
 		const Tile tile = direct<map::tile>(c, map, static_cast<int32_t>(index));
-		if (static_cast<uint8_t>(tile.call_virtual(c, Tile::is_water_slot))) continue;
+		if (tile.is_water(c)) continue;
 		blend(c, from, to, colour, three_to_one);
 	}
 }
@@ -114,9 +109,13 @@ void replay_mark_razed_city(rc::Cpu& c, MapView self, int32_t tx, int32_t ty, ui
 	const int32_t px = x * width / map.width(), py = y * height / (map.height() - 1);
 	const int32_t left = (self.tile_pixels() >> 2) - r + px, top = (self.tile_pixels() >> 4) - r + py;
 	const uint32_t territory = self.territory().addr;
-	const auto size = [&](uint32_t slot) {
-		const uint32_t jgl = jgl_of(c, territory);
-		return jgl ? static_cast<int32_t>(call_virtual(c, jgl, slot)) : 0;
+	const auto surface_width = [&] {
+		const JglSurface jgl(c, jgl_of(c, territory));
+		return jgl ? static_cast<int32_t>(jgl.width(c)) : 0;
+	};
+	const auto surface_height = [&] {
+		const JglSurface jgl(c, jgl_of(c, territory));
+		return jgl ? static_cast<int32_t>(jgl.height(c)) : 0;
 	};
 	// The original's loops count up its arguments, the tile's place, to
 	// the square's right and bottom, and blend only the square's top left
@@ -125,14 +124,14 @@ void replay_mark_razed_city(rc::Cpu& c, MapView self, int32_t tx, int32_t ty, ui
 	for (; ty <= (self.tile_pixels() >> 4) + py + r; ++ty)
 		for (; tx <= (self.tile_pixels() >> 2) + px + r; ++tx) {
 			if (left <= 0 || top <= 0) continue;
-			if (left >= size(jgl_width) || top >= size(jgl_height)) continue;
+			if (left >= surface_width() || top >= surface_height()) continue;
 			const uint32_t from = pixel_at(c, self.terrain().addr, u32(left), u32(top));
 			const uint32_t to = pixel_at(c, territory, u32(left), u32(top));
 			blend(c, from, to, grey, false);
 		}
 	if (self.shown() != territory) return;
 	const int32_t side = 2 * r + 1;
-	call_method(c, civ3_surface_copy_same_area, territory, {self.drawn().addr, u32(left), u32(top), u32(side), u32(side)});
+	direct<engine::surface_copy_same_area>(c, self.territory(), self.drawn(), u32(left), u32(top), u32(side), u32(side));
 }
 
 } // namespace civ3::ui

@@ -1,20 +1,14 @@
+#include "civ3/engine/window_state.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/engine/native/timer.h"
+#include "civ3/engine/native/window_tooltip.h"
+#include "civ3/ui/controls.h"
+#include "civ3/guest/code.h"
+#include "civ3/guest/frame.h"
+#include "civ3/guest/override.h"
 #include "civ3/ui/regions.h"
 #include "civ3/crt/runtime.h"
 
-#include <cstring>
-
-CIV3_HAND_WRITTEN(timer_construct);
-CIV3_HAND_WRITTEN(timer_destruct);
-CIV3_HAND_WRITTEN(timer_reset);
-CIV3_HAND_WRITTEN(table_construct);
-CIV3_HAND_WRITTEN(table_destruct);
-CIV3_HAND_WRITTEN(timer_stop);
-CIV3_HAND_WRITTEN(timer_configure_method);
-CIV3_HAND_WRITTEN(timer_start_window);
-CIV3_HAND_WRITTEN(window_to_screen);
-CIV3_HAND_WRITTEN(window_show_tip);
-CIV3_HAND_WRITTEN(tooltip_hide);
-CIV3_HAND_WRITTEN(region_map_show_tip);
 
 namespace civ3::ui {
 
@@ -24,14 +18,17 @@ bool rect_contains(rc::Cpu&, int32_t x, int32_t y, UiRect rect) {
 
 namespace {
 
+CIV3_GLOBAL(region_entries_moving, region_entries_moving, uint32_t);
+CIV3_GLOBAL(text_back_color, text_back_color, uint32_t);
+
 int32_t hit(rc::Cpu& c, RegionMap map, int32_t x, int32_t y,
 	        gaddr<uint32_t> id, gaddr<uint32_t> detail, UiRect rect) {
 	// Later regions cover earlier ones, including for tooltip hit testing.
 	for (int32_t i = map.count(); i > 0;) {
 		const RegionEntry entry = map.entries()[--i];
 		if (!rect_contains(c, x, y, entry.rect())) continue;
-		if (id.addr) rc::wr32(c.mem, id.addr, entry.id());
-		if (detail.addr) rc::wr32(c.mem, detail.addr, entry.detail());
+		if (id.addr) deref(c, id) = static_cast<uint32_t>(entry.id().get());
+		if (detail.addr) deref(c, detail) = static_cast<uint32_t>(entry.detail().get());
 		if (rect) {
 			rect.left() = entry.rect().left();
 			rect.top() = entry.rect().top();
@@ -57,30 +54,30 @@ int32_t region_map_at_rect(rc::Cpu& c, RegionMap map, int32_t x, int32_t y,
 
 
 RegionEntry region_entry_construct(rc::Cpu&, RegionEntry entry) {
-	entry.vtable() = globals::region_entry_vtable;
+	entry.vtable() = CIV3_VTABLE(region_entry_vtable);
 	entry.tooltip() = 0;
 	return entry;
 }
 
 void region_entry_clear(rc::Cpu& c, RegionEntry entry) {
-	if (!rc::rd32(c.mem, globals::region_entries_moving) && entry.tooltip()) {
+	if (!region_entries_moving(c) && entry.tooltip()) {
 		direct<crt::free>(c, gaddr<void>{entry.tooltip().get()});
 		entry.tooltip() = 0;
 	}
 }
 
 void region_entry_destruct(rc::Cpu& c, RegionEntry entry) {
-	entry.vtable() = globals::region_entry_vtable;
+	entry.vtable() = CIV3_VTABLE(region_entry_vtable);
 	direct<region_entry_clear>(c, entry);
 }
 
 uint32_t region_entry_delete(rc::Cpu& c, RegionEntry entry, uint8_t flags) {
 	uint32_t block = entry.addr;
 	if (flags & 2) {
-		block -= 4;
-		const int32_t count = static_cast<int32_t>(rc::rd32(c.mem, block));
-		direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>{entry.addr}, 0x20, count,
-		                                          entries::region_entry_destruct);
+		block -= sizeof(int32_t);
+		const int32_t count = Bytes(c, block).at<int32_t>(0).get();
+		direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>{entry.addr}, elem_size<RegionEntry>, count,
+		                                          code_of<&region_entry_destruct>().addr);
 	} else direct<region_entry_destruct>(c, entry);
 	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>{block});
 	return block;
@@ -97,49 +94,50 @@ void region_map_initialize(rc::Cpu& c, RegionMap map) {
 	map.background() = 0;
 	map.hover_id() = -1;
 	map.hover_detail() = -1;
-	call_method(c, civ3_timer_reset, map.timer().addr);
+	civ3::direct<civ3::engine::timer_reset>(c, map.timer());
 }
 
 void region_map_clear(rc::Cpu& c, RegionMap map) {
 	if (map.entries()) {
-		call_virtual(c, map.entries().get(), 0, {3});
+		map.entries()[0].delete_with(c, 3u);
 		map.entries() = 0;
 	}
 	direct<region_map_initialize>(c, map);
 }
 
 RegionMap table_construct(rc::Cpu& c, RegionMap map) {
-	call_method(c, civ3_timer_construct, map.timer().addr);
-	map.vtable() = globals::region_map_vtable;
+	civ3::direct<civ3::engine::timer_construct>(c, map.timer());
+	map.vtable() = CIV3_VTABLE(region_map_vtable);
 	map.hover_delay() = 1000;
 	direct<region_map_initialize>(c, map);
 	return map;
 }
 
 void table_destruct(rc::Cpu& c, RegionMap map) {
-	map.vtable() = globals::region_map_vtable;
+	map.vtable() = CIV3_VTABLE(region_map_vtable);
 	direct<region_map_clear>(c, map);
-	call_method(c, civ3_timer_destruct, map.timer().addr);
+	civ3::direct<civ3::engine::timer_destruct>(c, map.timer());
 }
 
 namespace {
 gaddr<RegionEntry> allocate(rc::Cpu& c, uint32_t count) {
-	const gaddr<void> block = direct<crt::operator_new>(c, count * 0x20 + 4);
+	const gaddr<void> block = direct<crt::operator_new>(c, count * elem_size<RegionEntry> + sizeof(int32_t));
 	if (!block.addr) return {0};
-	rc::wr32(c.mem, block.addr, count);
-	const gaddr<RegionEntry> result{block.addr + 4};
-	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>{result.addr}, 0x20,
+	Bytes(c, block).at<int32_t>(0) = static_cast<int32_t>(count);
+	const gaddr<RegionEntry> result = (Bytes(c, block) + sizeof(int32_t)).ptr<RegionEntry>();
+	direct<crt::eh_vector_constructor_iterator>(c, result.as<void>(), elem_size<RegionEntry>,
 	                                          static_cast<int32_t>(count),
-	                                          entries::region_entry_construct,
-	                                          entries::region_entry_destruct);
+	                                          code_of<&region_entry_construct>().addr,
+	                                          code_of<&region_entry_destruct>().addr);
 	// The constructor sets the vtable and the tooltip: the rectangle, the
 	// detail and the id keep what the block held, which may be pointers into
 	// frames that are gone (a freed block's). Nothing reads an entry past the
 	// map's count (hit and region_map_grow stop at it, and show_tip's index
 	// is hit's) before region_map_add writes them all.
+	const Array<RegionEntry, 0> entries(Bytes(c, result).mem, result.addr);
 	for (uint32_t i = 0; i < count; ++i)
-		for (uint32_t at = offsetof(RegionEntryLayout, rect); at < offsetof(RegionEntryLayout, tooltip); at += 4)
-			frame_pointer_left(c, result.addr + 0x20 * i + at);
+		for (uint32_t at = offsetof(RegionEntryLayout, rect); at < offsetof(RegionEntryLayout, tooltip); at += sizeof(uint32_t))
+			frame_pointer_left(c, entries[i].addr + at);
 	return result;
 }
 }
@@ -157,8 +155,9 @@ void region_map_reset(rc::Cpu& c, RegionMap map, uint32_t capacity) {
 void region_map_grow(rc::Cpu& c, RegionMap map) {
 	map.capacity() += 10;
 	const gaddr<RegionEntry> array = allocate(c, map.capacity());
+	const Array<RegionEntry, 0> entries(map.mem, array.addr);
 	for (int32_t i = 0; i < map.count(); ++i) {
-		const RegionEntry old = map.entries()[i], next(c, array.addr + 0x20 * i);
+		const RegionEntry old = map.entries()[i], next = entries[i];
 		next.rect().left() = old.rect().left();
 		next.rect().top() = old.rect().top();
 		next.rect().right() = old.rect().right();
@@ -169,9 +168,9 @@ void region_map_grow(rc::Cpu& c, RegionMap map) {
 	}
 	// Ownership follows the copied records; old-array destruction keeps
 	// their strings alive until the new records are cleared.
-	rc::wr32(c.mem, globals::region_entries_moving, 1);
-	if (map.entries()) call_virtual(c, map.entries().get(), 0, {3});
-	rc::wr32(c.mem, globals::region_entries_moving, 0);
+	region_entries_moving(c) = 1;
+	if (map.entries()) map.entries()[0].delete_with(c, 3u);
+	region_entries_moving(c) = 0;
 	map.entries().set(array.addr);
 }
 
@@ -189,12 +188,12 @@ int32_t region_map_add(rc::Cpu& c, RegionMap map, int32_t id, int32_t detail,
 	entry.id() = id;
 	entry.detail() = detail;
 	if (tooltip.addr) {
-		const char* source = reinterpret_cast<const char*>(c.mem + tooltip.addr);
-		const uint32_t bytes = std::strlen(source) + 1;
+		const Bytes source(c, tooltip);
+		const uint32_t bytes = static_cast<uint32_t>(source.str().size()) + 1;
 		const gaddr<void> copy = direct<crt::malloc>(c, bytes);
 		entry.tooltip().set(copy.addr);
 		if (!copy.addr) return 4;
-		civ3::guest_copy(c.mem, copy.addr, source, bytes);
+		Bytes(c, copy).copy(source, bytes);
 	}
 	return index;
 }
@@ -205,31 +204,34 @@ int32_t region_map_add(rc::Cpu& c, RegionMap map, int32_t id, int32_t detail,
 // without an owner or a tooltip. The rectangle and the point the owner
 // turns into screen coordinates are locals whose addresses it passes on.
 void region_map_show_tip(rc::Cpu& c, RegionMap map, int32_t index) {
-	call_method(c, civ3_timer_stop, map.timer().addr);
+	civ3::direct<civ3::engine::timer_stop>(c, map.timer());
 	if (!map.owner()) return;
 	const RegionEntry entry = map.entries()[index];
 	if (!entry.tooltip()) return;
-	const UiRect rect(c, c.esp - 0x10);
-	const uint32_t x = c.esp - 0x18, y = c.esp - 0x14;
+	const UiRect rect = civ3::Frame(c).local<UiRect>(0x10);
+	const Local<int32_t> x = Frame(c).local<int32_t>(0x18);
+	const Local<int32_t> y = Frame(c).local<int32_t>(0x14);
 	rect.left() = entry.rect().left();
 	rect.top() = entry.rect().top();
 	rect.right() = entry.rect().right();
 	rect.bottom() = entry.rect().bottom();
-	rc::wr32(c.mem, x, 0);
-	rc::wr32(c.mem, y, 0);
-	method_at(c, 0x20, civ3_window_to_screen, map.owner(), {x, y});
-	const int32_t dx = static_cast<int32_t>(rc::rd32(c.mem, x)), dy = static_cast<int32_t>(rc::rd32(c.mem, y));
+	x.set(0);
+	y.set(0);
+	civ3::direct_at<civ3::engine::window_to_screen>(c, 0x20, civ3::Window(c, map.owner()), x.ptr().addr,
+		y.ptr().addr);
+	const int32_t dx = x.get(), dy = y.get();
 	rect.left() += dx;
 	rect.top() += dy;
 	rect.right() += dx;
 	rect.bottom() += dy;
 	uint32_t font = map.font();
-	if (!font) font = rc::rd32(c.mem, globals::region_tip_font);
-	if (!font) font = rc::rd32(c.mem, globals::default_font);
-	rc::wr32(c.mem, globals::ui_defaults, font);
-	rc::wr32(c.mem, globals::ui_defaults + 0x10, static_cast<uint32_t>(map.color().get()));
-	rc::wr32(c.mem, globals::text_back_color, map.background());
-	method_at(c, 0x20, civ3_window_show_tip, map.owner(), {static_cast<uint32_t>(entry.tooltip().get()), rect.addr});
+	if (!font) font = region_tip_font(c).get();
+	if (!font) font = default_font_ptr(c).get();
+	engine::window_system(c).tooltip_font().set(font);
+	engine::window_system(c).tooltip_background() = static_cast<uint32_t>(map.color().get());
+	text_back_color(c) = map.background().get();
+	civ3::direct_at<civ3::engine::window_show_tip>(c, 0x20, civ3::Window(c, map.owner()),
+		static_cast<uint32_t>(entry.tooltip().get()), civ3::UiRect(c, rect.addr));
 }
 
 // hover(id, detail, owner): the pointer over the entry of `id` and
@@ -241,9 +243,10 @@ void region_map_hover(rc::Cpu& c, RegionMap map, int32_t id, int32_t detail, uin
 		const RegionEntry entry = map.entries()[i];
 		if (entry.id() != id || entry.detail() != detail) continue;
 		if (entry.tooltip()) {
-			call_method(c, civ3_timer_configure_method, map.timer().addr,
-			            {entries::region_map_timer, static_cast<uint32_t>(i), map.addr, map.hover_delay(), 5});
-			call_method(c, civ3_timer_start_window, map.timer().addr);
+			civ3::direct<civ3::engine::timer_configure_method>(c, map.timer(),
+				civ3::TimerMethod(code_of<&region_map_timer>().addr), static_cast<uint32_t>(i), map.addr,
+				map.hover_delay(), 5);
+			civ3::direct<civ3::engine::timer_start_window>(c, map.timer());
 		}
 		map.hover_id() = id;
 		map.hover_detail() = detail;
@@ -255,8 +258,8 @@ void region_map_hover(rc::Cpu& c, RegionMap map, int32_t id, int32_t detail, uin
 // entry is hovered.
 void region_map_hide_tip(rc::Cpu& c, RegionMap map) {
 	if (map.hover_id() == -1 && map.hover_detail() == -1) return;
-	call_method(c, civ3_timer_stop, map.timer().addr);
-	call(c, civ3_tooltip_hide);
+	civ3::direct<civ3::engine::timer_stop>(c, map.timer());
+	civ3::direct<civ3::engine::tooltip_hide>(c);
 	map.hover_id() = -1;
 	map.hover_detail() = -1;
 }
@@ -267,14 +270,14 @@ uint32_t table_delete(rc::Cpu& c, RegionMap map, uint8_t flags) {
 	return map.addr;
 }
 
-} // namespace civ3::ui
-
 // The hover timer's callback (index, map).
-CIV3_CDECL(region_map_timer) {
-	if (A(1)) civ3::call_method(c, civ3_region_map_show_tip, A(1), {A(0)});
-	return c.eax;
+void region_map_timer(rc::Cpu& c, int32_t index, RegionMap map) {
+	if (map) direct<region_map_show_tip>(c, map, index);
 }
 
+} // namespace civ3::ui
+
+CIV3_ADAPTER(region_map_timer, civ3::ui::region_map_timer);
 CIV3_ADAPTER(region_map_show_tip, civ3::ui::region_map_show_tip);
 CIV3_ADAPTER(region_map_hover, civ3::ui::region_map_hover);
 CIV3_ADAPTER(region_map_hide_tip, civ3::ui::region_map_hide_tip);

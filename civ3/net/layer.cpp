@@ -18,6 +18,32 @@
 // (remark_parse_command_line, 0x0058a981), and the remaster's command line
 // is the exe's path alone (platform/src/process.cpp).
 
+#include "civ3/net/layer_globals.h"
+#include "civ3/engine/debug_trace.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/frame.h"
+#include "civ3/source_literals.h"
+#include "civ3/guest/override.h"
+
+namespace {
+namespace source_literals {
+
+CIV3_LITERAL(str_mp_default_session, char16_t[19], u"Mission Impossible");
+CIV3_STRING(str_mp_description, "%S - %d/%d flags:%X");
+CIV3_STRING(str_mp_join_data, "Firaxis");
+CIV3_STRING(str_mp_join_refusal, "You are so uncool, get outa here");
+CIV3_STRING(str_mp_join_welcome, "You are a hipster, come on in");
+CIV3_STRING(str_mp_port, "Port = %d");
+CIV3_STRING(str_mp_receive_bytes, "RecvBytes = %u");
+CIV3_STRING(str_mp_receive_calls, "RecvCalls = %u");
+CIV3_STRING(str_mp_send_bytes, "SendBytes = %u");
+CIV3_STRING(str_mp_send_calls, "SendCalls = %u");
+CIV3_STRING(str_mp_sent, "[%4d] %4d.%03d NetMsg[%d] to %d, size %d");
+CIV3_STRING(str_mp_time_alive, "TimeAlive = %u");
+
+} // namespace source_literals
+} // namespace
+
 #include "civ3/game/prefs.h"
 #include "civ3/net/layer.h"
 #include "civ3/net/mp_object.h"
@@ -35,7 +61,6 @@
 #include <string>
 #include <vector>
 
-CIV3_HAND_WRITTEN(debug_trace);
 
 namespace civ3::net {
 
@@ -46,8 +71,8 @@ namespace pn = platform::net;
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 bool failed(uint32_t hr) { return static_cast<int32_t>(hr) < 0; }
 
-int32_t state(const rc::Cpu& c) { return static_cast<int32_t>(rc::rd32(c.mem, globals::multiplayer_state)); }
-void set_state(rc::Cpu& c, LayerState s) { rc::wr32(c.mem, globals::multiplayer_state, u32(s)); }
+int32_t state(const rc::Cpu& c) { return static_cast<int32_t>(net_globals::multiplayer_state(c).get()); }
+void set_state(rc::Cpu& c, LayerState s) { net_globals::multiplayer_state(c) = s; }
 
 // The HRESULT that the adapter's methods make of the session's results
 // (hle/src/dplay8.cpp, hresult).
@@ -77,8 +102,9 @@ constexpr uint32_t max_text = 0x104;
 std::u16string widen(const rc::Cpu& c, uint32_t text) {
 	std::u16string s;
 	if (!text) return s;
+	const Bytes bytes(c, text);
 	for (uint32_t k = 0; k < max_text; ++k) {
-		const int8_t b = static_cast<int8_t>(rc::rd8(c.mem, text + k));
+		const int8_t b = bytes.at<int8_t>(k);
 		if (!b) break;
 		s.push_back(static_cast<char16_t>(static_cast<int16_t>(b)));
 	}
@@ -96,14 +122,16 @@ std::string narrow(const std::u16string& s) {
 }
 
 std::vector<uint8_t> guest_bytes(const rc::Cpu& c, uint32_t at, uint32_t n) {
+	const Bytes bytes(c, at);
 	std::vector<uint8_t> v(n);
-	for (uint32_t k = 0; k < n; ++k) v[k] = rc::rd8(c.mem, at + k);
+	for (uint32_t k = 0; k < n; ++k) v[k] = bytes.at<uint8_t>(k);
 	return v;
 }
 std::vector<uint8_t> guest_text(const rc::Cpu& c, uint32_t text) {
+	const Bytes bytes(c, text);
 	std::vector<uint8_t> v;
 	for (uint32_t k = 0;; ++k) {
-		v.push_back(rc::rd8(c.mem, text + k));
+		v.push_back(bytes.at<uint8_t>(k));
 		if (!v.back()) return v;
 	}
 }
@@ -112,21 +140,10 @@ std::vector<uint8_t> guest_text(const rc::Cpu& c, uint32_t text) {
 // frame holds it (0x0049b92e): its callees take its address.
 constexpr uint32_t name_depth = 0x108;
 uint32_t place_name(rc::Cpu& c, const std::string& name) {
-	const uint32_t at = c.esp - name_depth;
-	for (size_t k = 0; k < name.size(); ++k) rc::wr8(c.mem, at + static_cast<uint32_t>(k), static_cast<uint8_t>(name[k]));
-	rc::wr8(c.mem, at + static_cast<uint32_t>(name.size()), 0);
+	const uint32_t at = Frame(c).local<uint8_t>(name_depth).addr;
+	Bytes(c, at).copy(name.c_str(), name.size() + 1);
 	return at;
 }
-
-// The callee-saved registers of the code that the platform's dispatch
-// interrupts, kept across the handler as rc::guest_call keeps them across
-// the adapter's call of the original's.
-struct Interrupted {
-	rc::Cpu& c;
-	const uint32_t esp = c.esp, ebx = c.ebx, esi = c.esi, edi = c.edi, ebp = c.ebp;
-	explicit Interrupted(rc::Cpu& cpu) : c(cpu) {}
-	~Interrupted() { c.esp = esp, c.ebx = ebx, c.esi = esi, c.edi = edi, c.ebp = ebp; }
-};
 
 class Session final : public pn::Listener {
 public:
@@ -186,10 +203,9 @@ uint32_t description_read(rc::Cpu& c) {
 		// the frame holds it.
 		const std::u16string& name = d->name;
 		const uint32_t depth = (2 * static_cast<uint32_t>(name.size()) + 2 + 3) & ~3u;
-		const uint32_t at = c.esp - depth;
-		for (size_t k = 0; k < name.size(); ++k) rc::wr16(c.mem, at + 2 * static_cast<uint32_t>(k), name[k]);
-		rc::wr16(c.mem, at + 2 * static_cast<uint32_t>(name.size()), 0);
-		remark(c, 1, globals::str_mp_description, {at, d->players, d->max_players, d->flags}, depth);
+		const uint32_t at = Frame(c).local<uint8_t>(depth).addr;
+		Bytes(c, at).copy(name.c_str(), (name.size() + 1) * sizeof(char16_t));
+		remark(c, 1, ::source_literals::str_mp_description.ptr().addr, {at, d->players, d->max_players, d->flags}, depth);
 	}
 	return hr::ok;
 }
@@ -200,10 +216,10 @@ uint32_t description_read(rc::Cpu& c) {
 // test (0x0049bf80) fails at its CoCreateInstance as the class is not
 // registered. Every caller ignores the result.
 uint32_t voice_start(rc::Cpu& c) {
-	for (uint32_t k = 0; k < 8; ++k) rc::wr32(c.mem, globals::voice_players + 4 * k, 0);
-	rc::wr8(c.mem, globals::voice_ready, 0);
-	rc::wr32(c.mem, globals::voice_player_count, 0);
-	const int32_t quality = direct<prefs::read_and_write_int>(c, gaddr<const char>(globals::str_voice_quality), 0);
+	for (uint32_t k = 0; k < 8; ++k) net_globals::voice_players(c)[k] = 0;
+	net_globals::voice_ready(c) = 0;
+	net_globals::voice_player_count(c) = 0;
+	const int32_t quality = direct<prefs::read_and_write_int>(c, gaddr<const char>(::civ3::source_literals::str_voice_quality.ptr().addr), 0);
 	if (quality == 0 || static_cast<uint32_t>(quality) > 7) return hr::voice_not_initialized;
 	return hr::class_not_registered;
 }
@@ -226,9 +242,9 @@ uint32_t join(rc::Cpu& c, gaddr<const char> name, uint8_t wait) {
 	s.local.name = widen(c, name.addr);
 	if (const auto r = pn::set_local_info(s.local); r != pn::Result::ok) return hresult(r);
 	set_state(c, layer_joining);
-	const std::vector<uint8_t> data = guest_bytes(c, globals::str_mp_join_data, 8);
+	const std::vector<uint8_t> data = guest_bytes(c, ::source_literals::str_mp_join_data.ptr().addr, 8);
 	const uint32_t result = hresult(pn::join(*s.host_address, s.local, data, wait != 0));
-	rc::wr32(c.mem, globals::mp_join_result, result);
+	net_globals::mp_join_result(c) = result;
 	set_state(c, failed(result) ? layer_started : layer_joined);
 	if (!failed(result) && wait) session_begun(c);
 	return result;
@@ -238,7 +254,7 @@ uint32_t join(rc::Cpu& c, gaddr<const char> name, uint8_t wait) {
 // (0x0049a5d0), as the adapter makes the platform's of DirectPlay's.
 void set_host_address(rc::Cpu& c, uint32_t host, uint32_t port) {
 	session().host_address = pn::Address{narrow(widen(c, host)), static_cast<uint16_t>(port)};
-	remark(c, 2, globals::str_mp_port, {port});
+	remark(c, 2, ::source_literals::str_mp_port.ptr().addr, {port});
 }
 
 uint32_t port_of(int32_t attempt) { return 0x8fe + (attempt % 2 != 0 ? 1 : 0); }
@@ -246,8 +262,9 @@ uint32_t port_of(int32_t attempt) { return 0x8fe + (attempt % 2 != 0 ? 1 : 0); }
 // ---------------------------------------------------------------- the handler
 
 void Session::event(const pn::Event& e) {
+	const Code<uint32_t(uint32_t)> trace_value(code_of<&engine::debug_trace>().addr);
 	rc::Cpu& c = *cpu;
-	const Interrupted kept(c);
+	const CallbackRegisters kept(c);
 	switch (e.kind) {
 	case pn::Event::Kind::player_created: created(c, e.player); break;
 	case pn::Event::Kind::player_destroyed: destroyed(c, e.player, e.reason); break;
@@ -259,14 +276,14 @@ void Session::event(const pn::Event& e) {
 		const uint32_t result = e.result == pn::Result::ok ? hr::ok
 		                        : e.result == pn::Result::not_allowed ? hr::host_rejected
 		                                                              : hresult(e.result);
-		rc::wr32(c.mem, globals::mp_join_result, result);
-		call(c, civ3_debug_trace, {result});
+		net_globals::mp_join_result(c) = result;
+		trace_value(c, result);
 		break;
 	}
 	case pn::Event::Kind::host_migrated:
-		call(c, civ3_debug_trace, {e.player});
-		rc::wr32(c.mem, globals::mp_host_id, e.player);
-		if (e.player == rc::rd32(c.mem, globals::mp_local_id)) set_state(c, layer_host);
+		trace_value(c, e.player);
+		net_globals::mp_host_id(c) = e.player;
+		if (e.player == net_globals::mp_local_id(c).get()) set_state(c, layer_host);
 		break;
 	case pn::Event::Kind::session_ended:
 		// DPNMSG_TERMINATE_SESSION, which the original's handler ignores: the
@@ -283,13 +300,13 @@ void Session::created(rc::Cpu& c, pn::Player p) {
 		contexts[p] = 0;
 		return;
 	}
-	if (info->host) rc::wr32(c.mem, globals::mp_host_id, p);
-	if (info->local) rc::wr32(c.mem, globals::mp_local_id, p);
+	if (info->host) net_globals::mp_host_id(c) = p;
+	if (info->local) net_globals::mp_local_id(c) = p;
 	const std::string name = narrow(info->name);
 	const uint32_t at = place_name(c, name);
-	platform::sync::enter(c, globals::mp_players_lock);
-	direct_at<session_add_player>(c, name_depth, MpSession(c.mem, globals::mp_session), gaddr<const char>(at), p);
-	platform::sync::leave(c, globals::mp_players_lock);
+	platform::sync::enter(c, net_globals::players_lock(c).addr);
+	direct_at<session_add_player>(c, name_depth, the_mp_session(c), gaddr<const char>(at), p);
+	platform::sync::leave(c, net_globals::players_lock(c).addr);
 	// The name's first four bytes, zeros after its end: the original copies
 	// the name with its NUL into its frame (0x0049b934..0x0049b948), so only
 	// a name of fewer than three characters leaves bytes of what the frame
@@ -306,9 +323,9 @@ void Session::created(rc::Cpu& c, pn::Player p) {
 void Session::destroyed(rc::Cpu& c, pn::Player p, uint32_t reason) {
 	if (const auto info = pn::player_info(p)) {
 		const uint32_t at = place_name(c, narrow(info->name));
-		platform::sync::enter(c, globals::mp_players_lock);
+		platform::sync::enter(c, net_globals::players_lock(c).addr);
 		direct_at<slot_add>(c, name_depth, gaddr<const char>(at), p, reason);
-		platform::sync::leave(c, globals::mp_players_lock);
+		platform::sync::leave(c, net_globals::players_lock(c).addr);
 	}
 	contexts.erase(p);
 }
@@ -320,16 +337,16 @@ void Session::received(rc::Cpu& c, pn::Player p, const std::vector<uint8_t>& dat
 	if (!heap) heap = platform::heap::create();
 	const uint32_t size = std::max<uint32_t>(static_cast<uint32_t>(data.size()), head_size);
 	const uint32_t block = platform::heap::allocate(c, heap, size, true);
-	for (size_t k = 0; k < data.size(); ++k) rc::wr8(c.mem, block + static_cast<uint32_t>(k), data[k]);
+	if (!data.empty()) Bytes(c, block).copy(data.data(), data.size());
 	const uint32_t handle = next_buffer++;
 	buffers[handle] = block;
-	const MessageHead m(c.mem, block);
+	const MessageHead m(c, block);
 	m.to_id() = p;
 	m.buffer() = handle;
 	m.label() = contexts[p];
-	platform::sync::enter(c, globals::mp_received_lock);
+	platform::sync::enter(c, net_globals::received_lock(c).addr);
 	received_push(c, block);
-	platform::sync::leave(c, globals::mp_received_lock);
+	platform::sync::leave(c, net_globals::received_lock(c).addr);
 }
 
 // DPNMSG_ENUM_HOSTS_RESPONSE (0x0049b680): the host's entry, by its
@@ -357,40 +374,40 @@ void Session::host_found(rc::Cpu& c, const pn::Event& e) {
 		copy.application_reserved_size() = static_cast<uint32_t>(d.application_reserved.size());
 		// lstrcpynA's of 0x40.
 		const size_t n = std::min<size_t>(name.size(), 0x3f);
-		for (size_t k = 0; k < n; ++k) rc::wr8(c.mem, entry.name().addr + static_cast<uint32_t>(k), static_cast<uint8_t>(name[k]));
-		rc::wr8(c.mem, entry.name().addr + static_cast<uint32_t>(n), 0);
-		for (uint32_t k = 0; k < size; ++k) rc::wr8(c.mem, entry.reply().get() + k, e.data[k]);
+		for (size_t k = 0; k < n; ++k) entry.name().bytes()[static_cast<uint32_t>(k)].set(static_cast<uint8_t>(name[k]));
+		entry.name().bytes()[static_cast<uint32_t>(n)].set(0);
+		if (size) Bytes(entry.reply()).copy(e.data.data(), size);
 	};
-	platform::sync::enter(c, globals::mp_hosts_lock);
+	platform::sync::enter(c, net_globals::hosts_lock(c).addr);
 	const HostList hosts = the_hosts(c);
-	for (HostNode n(c.mem, hosts.head()->next().get()); n.addr != hosts.head().get(); n = HostNode(c.mem, n.next().get())) {
+	for (HostNode n(c, hosts.head()->next().get()); n.addr != hosts.head().get(); n = HostNode(c, n.next().get())) {
 		const HostEntry entry = *n.entry();
 		bool same = true;
 		for (uint32_t k = 0; k < 16 && same; ++k) same = entry.description().instance()[k] == d.instance[k];
 		if (!same) continue;
 		if (entry.reply_size() == size) {
 			describe(entry);
-			platform::sync::leave(c, globals::mp_hosts_lock);
+			platform::sync::leave(c, net_globals::hosts_lock(c).addr);
 			return;
 		}
 		entry.found_at() = 0;
 		break;
 	}
-	const HostEntry entry(c.mem, direct<crt::operator_new>(c, size + sizeof(HostEntryLayout)).addr);
+	const HostEntry entry(c, direct<crt::operator_new>(c, size + sizeof(HostEntryLayout)).addr);
 	entry.address() = 0;
 	entry.reply().set(entry.addr + static_cast<uint32_t>(sizeof(HostEntryLayout)));
 	entry.reply_size() = size;
 	describe(entry);
 	found[entry.addr] = e.found.host;
 	const HostNode head = *hosts.head();
-	const HostNode node(c.mem, direct<crt::operator_new>(c, sizeof(HostNodeLayout)).addr);
+	const HostNode node(c, direct<crt::operator_new>(c, sizeof(HostNodeLayout)).addr);
 	node.next().set(head.addr);
 	node.prev().set(head.prev().get() ? head.prev().get() : node.addr);
 	head.prev().set(node.addr);
-	HostNode(c.mem, node.prev().get()).next().set(node.addr);
+	HostNode(c, node.prev().get()).next().set(node.addr);
 	node.entry().set(entry.addr);
 	hosts.size() += 1;
-	platform::sync::leave(c, globals::mp_hosts_lock);
+	platform::sync::leave(c, net_globals::hosts_lock(c).addr);
 }
 
 // DPNMSG_INDICATE_CONNECT (0x0049ba4e): a machine may join where the network
@@ -400,11 +417,11 @@ void Session::host_found(rc::Cpu& c, const pn::Event& e) {
 // "A join's connect data shorter than the game's").
 pn::Listener::Answer Session::join_query(std::span<const uint8_t> data) {
 	rc::Cpu& c = *cpu;
-	const Interrupted kept(c);
+	const CallbackRegisters kept(c);
 	if (!the_mp_object(c).unknown_1c()) return {};
-	const std::vector<uint8_t> ours = guest_bytes(c, globals::str_mp_join_data, 8);
+	const std::vector<uint8_t> ours = guest_bytes(c, ::source_literals::str_mp_join_data.ptr().addr, 8);
 	const bool game = data.size() >= ours.size() && std::equal(ours.begin(), ours.end(), data.begin());
-	return {game, guest_text(c, game ? globals::str_mp_join_welcome : globals::str_mp_join_refusal)};
+	return {game, guest_text(c, game ? ::source_literals::str_mp_join_welcome.ptr().addr : ::source_literals::str_mp_join_refusal.ptr().addr)};
 }
 
 // DPNMSG_ENUM_HOSTS_QUERY (0x0049b9e1): a search answered with the session's
@@ -412,10 +429,10 @@ pn::Listener::Answer Session::join_query(std::span<const uint8_t> data) {
 // machines' players.
 pn::Listener::Answer Session::find_query(std::span<const uint8_t>) {
 	rc::Cpu& c = *cpu;
-	const Interrupted kept(c);
+	const CallbackRegisters kept(c);
 	if (!the_mp_object(c).unknown_1c()) return {};
-	const uint32_t reply = rc::rd32(c.mem, globals::mp_search_reply);
-	return {true, reply ? guest_bytes(c, reply, rc::rd32(c.mem, globals::mp_search_reply_size)) : std::vector<uint8_t>{}};
+	const uint32_t reply = net_globals::mp_search_reply(c).get();
+	return {true, reply ? guest_bytes(c, reply, net_globals::mp_search_reply_size(c).get()) : std::vector<uint8_t>{}};
 }
 
 } // namespace
@@ -429,33 +446,32 @@ uint32_t host_begin(rc::Cpu& c, gaddr<const uint8_t> guid, uint32_t) {
 	// The start-up (0x00499d00): the locks, the network started for the
 	// handler, the description of a session that keeps going when its host
 	// leaves, of eight players at most.
-	platform::sync::initialize(c, globals::mp_hosts_lock);
-	platform::sync::initialize(c, globals::mp_received_lock);
-	platform::sync::initialize(c, globals::mp_players_lock);
+	platform::sync::initialize(c, net_globals::hosts_lock(c).addr);
+	platform::sync::initialize(c, net_globals::received_lock(c).addr);
+	platform::sync::initialize(c, net_globals::players_lock(c).addr);
 	s.cpu = &c;
 	if (const auto r = pn::start(&s); r != pn::Result::ok) return hresult(r);
 	s.started = true;
 	s.description = {};
 	s.description.flags = pn::Description::migrate_host;
 	if (guid.addr)
-		for (uint32_t k = 0; k < 16; ++k) s.description.application[k] = rc::rd8(c.mem, guid.addr + k);
+		for (uint32_t k = 0; k < 16; ++k) s.description.application[k] = Bytes(c, guid).at<uint8_t>(k);
 	s.description.max_players = 8;
-	for (uint32_t at = globals::str_mp_default_session; rc::rd16(c.mem, at); at += 2)
-		s.description.name.push_back(static_cast<char16_t>(rc::rd16(c.mem, at)));
+	s.description.name = ::source_literals::str_mp_default_session.get();
 	set_state(c, layer_started);
 	// The voice's test where the preferences ask for voice, which fails as
 	// voice_start's does.
-	direct<prefs::read_and_write_int>(c, gaddr<const char>(globals::str_voice_quality), 0);
+	direct<prefs::read_and_write_int>(c, gaddr<const char>(::civ3::source_literals::str_voice_quality.ptr().addr), 0);
 	// The device's address and its service provider's capabilities
 	// (0x0049a460): of TCP/IP's, the enumeration interval that keeps hosts
 	// found.
-	rc::wr32(c.mem, globals::mp_enum_interval, enum_interval_ms);
+	net_globals::mp_enum_interval(c) = enum_interval_ms;
 	// The search for the application's sessions on the local network,
 	// without end (0x0049a6e0).
-	platform::sync::enter(c, globals::mp_hosts_lock);
+	platform::sync::enter(c, net_globals::hosts_lock(c).addr);
 	hosts_clear(c);
 	s.found.clear();
-	platform::sync::leave(c, globals::mp_hosts_lock);
+	platform::sync::leave(c, net_globals::hosts_lock(c).addr);
 	s.host_address.reset();
 	const uint32_t result = hresult(pn::find_hosts(s.description.application, std::nullopt, {}));
 	return failed(result) ? result : 0;
@@ -465,12 +481,12 @@ uint32_t close(rc::Cpu& c) {
 	Session& s = session();
 	if (state(c) == layer_none) return hr::not_started;
 	if (!s.started) return hr::no_interface;
-	const uint32_t alive = platform::timer::milliseconds(c) - rc::rd32(c.mem, globals::mp_layer_started);
-	remark(c, 1, globals::str_mp_time_alive, {alive});
-	remark(c, 1, globals::str_mp_receive_calls, {rc::rd32(c.mem, globals::mp_messages_received)});
-	remark(c, 1, globals::str_mp_receive_bytes, {rc::rd32(c.mem, globals::mp_bytes_received)});
-	remark(c, 1, globals::str_mp_send_calls, {rc::rd32(c.mem, globals::mp_messages_sent)});
-	remark(c, 1, globals::str_mp_send_bytes, {rc::rd32(c.mem, globals::mp_bytes_sent)});
+	const uint32_t alive = platform::timer::milliseconds(c) - net_globals::mp_layer_started(c).get();
+	remark(c, 1, ::source_literals::str_mp_time_alive.ptr().addr, {alive});
+	remark(c, 1, ::source_literals::str_mp_receive_calls.ptr().addr, {net_globals::mp_messages_received(c).get()});
+	remark(c, 1, ::source_literals::str_mp_receive_bytes.ptr().addr, {net_globals::mp_bytes_received(c).get()});
+	remark(c, 1, ::source_literals::str_mp_send_calls.ptr().addr, {net_globals::mp_messages_sent(c).get()});
+	remark(c, 1, ::source_literals::str_mp_send_bytes.ptr().addr, {net_globals::mp_bytes_sent(c).get()});
 	set_state(c, layer_closing);
 	// The voice's stop (0x0049c580), which has nothing to stop. The peer's
 	// Close: the session left, every player's departure handled before it
@@ -480,31 +496,31 @@ uint32_t close(rc::Cpu& c) {
 	s.started = false;
 	s.contexts.clear();
 	platform::timer::sleep(c, 100);
-	platform::sync::enter(c, globals::mp_hosts_lock);
+	platform::sync::enter(c, net_globals::hosts_lock(c).addr);
 	hosts_clear(c);
 	s.found.clear();
-	platform::sync::leave(c, globals::mp_hosts_lock);
-	platform::sync::enter(c, globals::mp_received_lock);
+	platform::sync::leave(c, net_globals::hosts_lock(c).addr);
+	platform::sync::enter(c, net_globals::received_lock(c).addr);
 	while (the_received(c).size()) received_drop_front(c);
-	platform::sync::leave(c, globals::mp_received_lock);
+	platform::sync::leave(c, net_globals::received_lock(c).addr);
 	// The peer's release, with the buffers of the messages that came.
 	s.host_address.reset();
 	for (const auto& [handle, block] : s.buffers) platform::heap::release(s.heap, block);
 	s.buffers.clear();
-	platform::sync::destroy(c, globals::mp_hosts_lock);
-	platform::sync::destroy(c, globals::mp_received_lock);
-	platform::sync::destroy(c, globals::mp_players_lock);
+	platform::sync::destroy(c, net_globals::hosts_lock(c).addr);
+	platform::sync::destroy(c, net_globals::received_lock(c).addr);
+	platform::sync::destroy(c, net_globals::players_lock(c).addr);
 	set_state(c, layer_none);
-	rc::wr32(c.mem, globals::mp_host_id, 0);
-	rc::wr32(c.mem, globals::mp_local_id, 0);
+	net_globals::mp_host_id(c) = 0;
+	net_globals::mp_local_id(c) = 0;
 	s.description = {};
-	rc::wr32(c.mem, globals::mp_messages_received, 0);
-	rc::wr32(c.mem, globals::mp_bytes_received, 0);
-	rc::wr32(c.mem, globals::mp_messages_sent, 0);
-	rc::wr32(c.mem, globals::mp_bytes_sent, 0);
-	rc::wr32(c.mem, globals::mp_layer_started, platform::timer::milliseconds(c));
-	rc::wr32(c.mem, globals::mp_search_reply, 0);
-	rc::wr32(c.mem, globals::mp_search_reply_size, 0);
+	net_globals::mp_messages_received(c) = 0;
+	net_globals::mp_bytes_received(c) = 0;
+	net_globals::mp_messages_sent(c) = 0;
+	net_globals::mp_bytes_sent(c) = 0;
+	net_globals::mp_layer_started(c) = platform::timer::milliseconds(c);
+	net_globals::mp_search_reply(c).set(0);
+	net_globals::mp_search_reply_size(c) = 0;
 	return 0;
 }
 
@@ -536,7 +552,7 @@ uint32_t join_found_host(rc::Cpu& c, gaddr<const char> name, int32_t index, uint
 	Session& s = session();
 	const HostEntry entry = host_at(c, index);
 	if (!entry.addr) return hr::invalid_address;
-	const int32_t kept = static_cast<int32_t>(host_kept_intervals * rc::rd32(c.mem, globals::mp_enum_interval));
+	const int32_t kept = static_cast<int32_t>(host_kept_intervals * net_globals::mp_enum_interval(c).get());
 	if (static_cast<int32_t>(platform::timer::ticks(c) - entry.found_at()) > kept) return hr::invalid_address;
 	const auto it = s.found.find(entry.addr);
 	if (it == s.found.end()) return hr::invalid_address;
@@ -554,13 +570,13 @@ uint32_t connect_ip(rc::Cpu& c, gaddr<const char> name, uint32_t ip, uint8_t wai
 	const std::string text = std::to_string(ip & 0xff) + '.' + std::to_string(ip >> 8 & 0xff) + '.' +
 	                         std::to_string(ip >> 16 & 0xff) + '.' + std::to_string(ip >> 24);
 	session().host_address = pn::Address{text, static_cast<uint16_t>(port_of(attempt))};
-	remark(c, 2, globals::str_mp_port, {port_of(attempt)});
+	remark(c, 2, ::source_literals::str_mp_port.ptr().addr, {port_of(attempt)});
 	return join(c, name, wait);
 }
 
 uint32_t join_complete(rc::Cpu& c) {
-	if (rc::rd32(c.mem, globals::mp_join_result) == 0) session_begun(c);
-	return rc::rd32(c.mem, globals::mp_join_result);
+	if (net_globals::mp_join_result(c).get() == 0) session_begun(c);
+	return net_globals::mp_join_result(c).get();
 }
 
 uint32_t cancel_connect(rc::Cpu&) {
@@ -573,11 +589,11 @@ uint32_t cancel_connect(rc::Cpu&) {
 
 uint32_t layer_send(rc::Cpu& c, MessageHead message) {
 	const uint32_t size = message.size();
-	const uint32_t sent = rc::rd32(c.mem, globals::mp_messages_sent) + 1;
-	rc::wr32(c.mem, globals::mp_messages_sent, sent);
-	rc::wr32(c.mem, globals::mp_bytes_sent, rc::rd32(c.mem, globals::mp_bytes_sent) + message.size());
+	const uint32_t sent = net_globals::mp_messages_sent(c).get() + 1;
+	net_globals::mp_messages_sent(c) = sent;
+	net_globals::mp_bytes_sent(c) = net_globals::mp_bytes_sent(c).get() + message.size();
 	message.sequence() = sent;
-	message.sent_at() = platform::timer::milliseconds(c) - rc::rd32(c.mem, globals::mp_layer_started);
+	message.sent_at() = platform::timer::milliseconds(c) - net_globals::mp_layer_started(c).get();
 	// DPNSEND_SYNC and DPNSEND_NOLOOPBACK of the head's flags.
 	constexpr uint32_t sync = 0x80000000, no_loopback = 0x20;
 	const uint32_t flags = message.send_flags();
@@ -592,7 +608,7 @@ uint32_t layer_send(rc::Cpu& c, MessageHead message) {
 		// (GetSendQueueInfo, GetConnectionInfo).
 		remark_on(c, 3);
 		const uint32_t at = message.sent_at();
-		remark(c, 3, globals::str_mp_sent, {message.sequence(), at / 1000, at % 1000, u32(static_cast<int32_t>(message.kind().get())),
+		remark(c, 3, ::source_literals::str_mp_sent.ptr().addr, {message.sequence(), at / 1000, at % 1000, u32(static_cast<int32_t>(message.kind().get())),
 		                                    u32(message.to()), message.size()});
 	}
 	return result;
@@ -601,7 +617,7 @@ uint32_t layer_send(rc::Cpu& c, MessageHead message) {
 uint32_t message_return(rc::Cpu& c, gaddr<MessageHead> message) {
 	Session& s = session();
 	if (!s.started) return hr::uninitialized;
-	const auto it = s.buffers.find(MessageHead(c.mem, message.addr).buffer());
+	const auto it = s.buffers.find(MessageHead(c, message.addr).buffer());
 	if (it == s.buffers.end()) return hr::invalid_handle;
 	platform::heap::release(s.heap, it->second);
 	s.buffers.erase(it);
