@@ -80,7 +80,7 @@ back as the flags. The API supports only the exe's one call sequence:
 
 ## Decoding
 
-FFmpeg is always built from a pinned release (`cmake/FFmpeg.cmake`, n9.0.2), reduced to the
+FFmpeg is always built from a pinned release (`cmake/FFmpeg.cmake`, n9.1), reduced to the
 `bink` demuxer and the `bink`, `binkaudio_dct` and `binkaudio_rdft` decoders. A system FFmpeg
 might lack those codecs or predate the API used here.
 
