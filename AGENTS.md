@@ -142,6 +142,12 @@ Required before pushing committed code:
 | Other changes (platform input, display, debug overlay, etc.) | Appropriate build and tests for what changed |
 | Any change | Compiles with both GCC and Clang ("Build and run"); `all` builds with one compiler |
 
+- **Gate with committed expectations:** run `tools/tests/tool.sh golden gate`
+  alongside the differential gate. It builds with GCC and Clang, runs ctest
+  without the `original_reference` checks, verifies the recorded session
+  hashes, and round-trips the saves (`docs/testing.md`, "The gate with
+  committed expectations"). Until #445 the pre-push hook still requires the
+  differential gate's receipts.
 - **Receipts:** passing row 1 writes a receipt keyed by tree content without Markdown
   files (so commits, checkouts, and copies with identical inputs share one).
   `tools/hooks/pre-push` refuses pushes to `main` touching `civ3/`, `jgl/`, `hle/`,

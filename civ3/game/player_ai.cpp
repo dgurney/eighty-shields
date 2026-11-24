@@ -68,7 +68,7 @@ constexpr int32_t government_wait = 16, revolution_chance = 0x40;
 constexpr uint32_t tech_flag_mobilize = 0x20;
 constexpr int32_t mobilize_above = 0x20;
 // The TECH flags that the value reads, by what they add.
-constexpr uint32_t tech_flag_no_era = 0x20000, tech_flag_bonus = 0x80000;
+constexpr uint32_t tech_flag_no_era = 0x20000, tech_flag_untradeable = 0x80000;
 // The game's flag of the spaceship's victory [guess], under which the
 // spaceship's parts count.
 constexpr uint32_t game_flag_spaceship = 2;
@@ -397,7 +397,7 @@ int32_t tech_value(Cpu& c, Player p, int32_t tech, bool ai, bool noise) {
 	result = civ3::ftol((static_cast<double>(tech_base_portion(c).get()) + factor) *
 	                    static_cast<double>(result));
 	if (a >= affinity_high) no_era = false;
-	if (result > 0 && (techs[u32(tech)].flags() & tech_flag_bonus))
+	if (result > 0 && (techs[u32(tech)].flags() & tech_flag_untradeable))
 		result = civ3::ftol(static_cast<double>(result) * static_cast<double>(::source_literals::float_1_5_b.get()));
 	if (no_era) result = times(result, 2) / 3;
 	return result < least_value ? least_value : result;

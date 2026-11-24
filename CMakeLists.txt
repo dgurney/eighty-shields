@@ -695,6 +695,7 @@ if(IOS)
 	return()
 endif()
 enable_testing()
+set(CIV3_CXX_COMPILER_ID "${CMAKE_CXX_COMPILER_ID}" CACHE INTERNAL "Compiler family for the golden gate")
 # The build with overrides compiles no recompiled function of either module,
 # the dropped libraries' functions that data holds are waived, and the
 # hand-written code's declarations, needed_by and proven waits bear out
@@ -720,6 +721,14 @@ add_test(NAME names_unique COMMAND "${RECOMP}" names "${CIV3_EXE}")
 add_test(NAME sealed COMMAND "${RECOMP}" sealed)
 if(NOT WIN32)
 	add_test(NAME merge_drivers COMMAND bash "${CMAKE_SOURCE_DIR}/tools/tests/merge_test.sh" "${RECOMP}" "${CIV3_EXE}")
+	set_tests_properties(merge_drivers PROPERTIES LABELS original_reference)
+endif()
+# The second gate runs independently of these checks on the original images
+# and recompiler metadata. Keep them in the differential gate until #445.
+set_tests_properties(report_check report_check_jgl evidence names_unique sealed
+	PROPERTIES LABELS original_reference)
+if(CIV3_OVERRIDES)
+	set_tests_properties(source_literals PROPERTIES LABELS original_reference)
 endif()
 # Hand-written code writes guest memory with the host's functions only through
 # the helpers that tell the audits (#368).
@@ -772,6 +781,9 @@ if(CIV3_OVERRIDES)
 	set(CIV3_RULE_TEST_SOURCES
 		civ3/test/rules/combat_pilot_test.cpp
 		civ3/test/rules/combat_test.cpp
+		civ3/test/rules/city_test.cpp
+		civ3/test/rules/trade_test.cpp
+		civ3/test/rules/ai_test.cpp
 	)
 	add_executable(rule_tests
 		civ3/test/rules/guest_runner.cpp
@@ -794,6 +806,8 @@ if(CIV3_OVERRIDES)
 	endif()
 	target_compile_options(rule_tests PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
 	add_test(NAME rule_tests COMMAND rule_tests --repo "${CMAKE_SOURCE_DIR}" --game-dir "${CIV3_DIR}")
+	# Rules may enter a modal loop if a fixture accidentally invokes the UI.
+	set_tests_properties(rule_tests PROPERTIES TIMEOUT 180)
 
 	# Reference recording build (deleted in step 5): compiles the same test
 	# sources against generated_originals with no hand-written game code.

@@ -61,6 +61,33 @@ When a completed run can be reused for a commit, and how to freeze its inputs
 while editing goes on, is `AGENTS.md`, "Checkpoints"; a verified checkpoint
 (below) is a run whose reuse a receipt proves.
 
+### The gate with committed expectations
+
+```sh
+tools/tests/tool.sh golden gate [--no-build] [<GCC build> <Clang build>]
+```
+
+The command builds with GCC and Clang, runs ctest excluding the
+`original_reference` label, checks the committed hashes of the single-player
+and multiplayer sessions, and round-trips every save. It takes the heavy lock
+once and prints the time for each phase and a final `PASS in` or `FAIL in`.
+The default build directories are `build` and `build-clang`. The command
+configures either one if absent and checks the compiler family for both.
+
+This gate compares results with committed expectations. Paths that no test
+exercises and effects that none of the checks observes can escape it.
+It runs alongside the differential gate until #445. The existing pre-push
+hook continues to require the differential receipts. `golden gate` writes
+no receipt.
+
+On the guest build, configuration still uses the recompiler for the generated
+interfaces and module tables. The game and the rule-test runner still map data
+from the installed game. `--no-build` uses the existing hand-written builds.
+The run does not invoke the x86 differential tester or use
+`Civ3RemasterWithout`. The `original_reference` tests are `report_check`,
+`report_check_jgl`, `source_literals`, `evidence`, `names_unique`, `sealed`,
+and `merge_drivers`.
+
 ### Receipts
 
 A passing run of the gate leaves a receipt for the inputs it ran on, which the

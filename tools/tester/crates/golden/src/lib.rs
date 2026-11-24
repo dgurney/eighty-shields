@@ -4,6 +4,8 @@
 pub mod audit;
 pub mod check;
 #[cfg(unix)]
+mod gate;
+#[cfg(unix)]
 pub mod control;
 pub mod heavy;
 pub mod key;
@@ -33,6 +35,7 @@ pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessi
            golden record [--no-build] [--no-scribble] [build dir]
            golden verify [--sp-only | --mp-only] [--sessions=<session>,...] [--no-build] [build dir]
            golden roundtrip [--saves=<save>,...] [--no-build] [--keep=<dir>] [-v] [build dir]
+           golden gate [--no-build] [<GCC build dir> <Clang build dir>]
            golden lock [--writes <dir>]... <what> -- <command>...
            golden lock --status
            golden stop [--now]
@@ -688,6 +691,8 @@ fn golden(argv: &[String]) -> i32 {
         #[cfg(unix)]
         Some("verify") => verify_cmd(&argv[1..]),
         Some("roundtrip") => roundtrip_cmd(&argv[1..]),
+        #[cfg(unix)]
+        Some("gate") => gate::command(&argv[1..]),
         Some("lock") => lock_cmd(&argv[1..]),
         Some("stop") => stop_cmd(&argv[1..]),
         Some("resume") if argv.len() == 1 => heavy::resume(),

@@ -1,0 +1,142 @@
+# Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
+# Format: <group> <function> <orig_addr> <case> | <key=value ...>
+trade player_war_weariness 0x005007b0 democracy_at_war | weariness=1000 rng=0x2468ace1
+trade player_attitude_toward 0x00440100 player_4 | attitude=6 relative_attitude=6 rng=0x2468ace1
+trade player_attitude_toward 0x00440100 player_8 | attitude=-6 relative_attitude=-6 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_0 | allowed=false cost=57 full_cost=57 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_1 | allowed=false cost=76 full_cost=76 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_2 | allowed=false cost=96 full_cost=96 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_3 | allowed=false cost=38 full_cost=38 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_4 | allowed=false cost=76 full_cost=76 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_5 | allowed=false cost=57 full_cost=57 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_6 | allowed=false cost=38 full_cost=38 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_7 | allowed=false cost=115 full_cost=115 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_8 | allowed=false cost=153 full_cost=153 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_9 | allowed=false cost=76 full_cost=76 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_10 | allowed=false cost=153 full_cost=153 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_11 | allowed=false cost=115 full_cost=115 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_12 | allowed=false cost=192 full_cost=192 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_13 | allowed=false cost=192 full_cost=192 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_14 | allowed=false cost=230 full_cost=230 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_15 | allowed=false cost=96 full_cost=96 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_16 | allowed=false cost=230 full_cost=230 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_17 | allowed=false cost=307 full_cost=307 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_18 | allowed=false cost=537 full_cost=537 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_19 | allowed=false cost=460 full_cost=460 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_20 | allowed=false cost=384 full_cost=384 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_21 | allowed=false cost=777 full_cost=777 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_22 | allowed=false cost=614 full_cost=614 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_23 | allowed=false cost=691 full_cost=691 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_24 | allowed=false cost=960 full_cost=960 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_25 | allowed=false cost=691 full_cost=691 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_26 | allowed=false cost=950 full_cost=950 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_27 | allowed=false cost=864 full_cost=864 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_28 | allowed=true cost=960 full_cost=960 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_29 | allowed=false cost=1056 full_cost=1056 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_30 | allowed=false cost=1152 full_cost=1152 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_31 | allowed=false cost=1248 full_cost=1248 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_32 | allowed=false cost=1344 full_cost=1344 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_33 | allowed=false cost=1440 full_cost=1440 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_34 | allowed=true cost=1632 full_cost=1632 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_35 | allowed=true cost=1344 full_cost=1344 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_36 | allowed=true cost=1344 full_cost=1344 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_37 | allowed=false cost=1536 full_cost=1536 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_38 | allowed=false cost=1536 full_cost=1536 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_39 | allowed=false cost=1248 full_cost=1248 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_40 | allowed=false cost=1632 full_cost=1632 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_41 | allowed=true cost=1632 full_cost=1632 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_42 | allowed=true cost=1536 full_cost=1536 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_43 | allowed=false cost=2880 full_cost=2880 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_44 | allowed=false cost=2880 full_cost=2880 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_45 | allowed=false cost=2400 full_cost=2400 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_46 | allowed=false cost=2880 full_cost=2880 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_47 | allowed=false cost=2880 full_cost=2880 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_48 | allowed=false cost=3360 full_cost=3360 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_49 | allowed=false cost=2400 full_cost=2400 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_50 | allowed=false cost=2160 full_cost=2160 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_51 | allowed=false cost=2160 full_cost=2160 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_52 | allowed=false cost=2400 full_cost=2400 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_53 | allowed=false cost=3840 full_cost=3840 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_54 | allowed=false cost=3360 full_cost=3360 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_55 | allowed=false cost=4800 full_cost=4800 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_56 | allowed=false cost=3840 full_cost=3840 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_57 | allowed=false cost=3360 full_cost=3360 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_58 | allowed=false cost=4320 full_cost=4320 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_59 | allowed=false cost=2880 full_cost=2880 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_60 | allowed=false cost=3360 full_cost=3360 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_61 | allowed=false cost=4320 full_cost=4320 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_62 | allowed=false cost=3360 full_cost=3360 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_63 | allowed=false cost=4320 full_cost=4320 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_64 | allowed=false cost=5760 full_cost=5760 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_65 | allowed=false cost=6720 full_cost=6720 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_66 | allowed=false cost=6240 full_cost=6240 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_67 | allowed=false cost=5760 full_cost=5760 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_68 | allowed=false cost=7200 full_cost=7200 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_69 | allowed=false cost=6720 full_cost=6720 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_70 | allowed=false cost=7200 full_cost=7200 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_71 | allowed=false cost=7680 full_cost=7680 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_72 | allowed=false cost=6240 full_cost=6240 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_73 | allowed=false cost=6720 full_cost=6720 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_74 | allowed=false cost=6240 full_cost=6240 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_75 | allowed=false cost=6720 full_cost=6720 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_76 | allowed=false cost=7680 full_cost=7680 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_77 | allowed=false cost=7200 full_cost=7200 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_78 | allowed=false cost=6720 full_cost=6720 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_79 | allowed=false cost=7680 full_cost=7680 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_80 | allowed=false cost=8640 full_cost=8640 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_81 | allowed=false cost=2400 full_cost=2400 rng=0x2468ace1
+trade player_tech_cost 0x00569c10 tech_82 | allowed=false cost=3120 full_cost=3120 rng=0x2468ace1
+trade player_research_turns 0x00566140 current_technology | remaining=1 total=82 rng=0x2468ace1
+trade player_trade_route_to 0x0055e9b0 player_2 | peace_route=true route=true rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_2_resource_0 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_2_resource_1 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_2_resource_2 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_2_resource_3 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_2_resource_4 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_2_resource_5 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_2_resource_6 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_2_resource_7 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_2_resource_8 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_2_resource_9 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_2_resource_10 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_2_resource_11 | available=true spare=true rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_2_resource_12 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_2_resource_13 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_2_resource_14 | available=true spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_2_resource_15 | available=false spare=false rng=0x2468ace1
+trade player_trade_route_to 0x0055e9b0 player_4 | peace_route=false route=false rng=0x2468ace1
+trade player_trade_route_to 0x0055e9b0 player_6 | peace_route=true route=true rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_6_resource_0 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_6_resource_1 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_6_resource_2 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_6_resource_3 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_6_resource_4 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_6_resource_5 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_6_resource_6 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_6_resource_7 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_6_resource_8 | available=true spare=true rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_6_resource_9 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_6_resource_10 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_6_resource_11 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_6_resource_12 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_6_resource_13 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_6_resource_14 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_6_resource_15 | available=false spare=false rng=0x2468ace1
+trade player_trade_route_to 0x0055e9b0 player_7 | peace_route=true route=true rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_7_resource_0 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_7_resource_1 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_7_resource_2 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_7_resource_3 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_7_resource_4 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_7_resource_5 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_7_resource_6 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_7_resource_7 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_7_resource_8 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_7_resource_9 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_7_resource_10 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_7_resource_11 | available=true spare=true rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_7_resource_12 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_7_resource_13 | available=false spare=false rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_7_resource_14 | available=true spare=true rng=0x2468ace1
+trade player_can_import_from 0x0055ec40 player_7_resource_15 | available=false spare=false rng=0x2468ace1
+trade player_trade_route_to 0x0055e9b0 player_8 | peace_route=false route=false rng=0x2468ace1

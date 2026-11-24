@@ -1,0 +1,98 @@
+# Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
+# Format: <group> <function> <orig_addr> <case> | <key=value ...>
+city city_grow 0x004b2030 aqueduct_required | initial_size=6 initial_food=20 needed=8 size=6 food=20 rng=0x13579bdf
+city city_grow 0x004b2030 aqueduct_built | size=7 food=10 rng=0x1b45802c
+city city_pollution_from_population 0x004b1a50 city_0 | size=1 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_0 | owner=1 order_type=2 order_id=16 citizens=4 rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_0 | culture_income=1 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_1 | size=1 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_1 | owner=7 order_type=2 order_id=6 citizens=1 rng=0x13579bdf
+city city_can_hurry 0x004b5290 city_1 | can_hurry=false rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_1 | culture_income=1 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_2 | size=3 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_2 | owner=6 order_type=2 order_id=6 citizens=1 rng=0x13579bdf
+city city_can_hurry 0x004b5290 city_2 | can_hurry=true rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_2 | culture_income=10 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_3 | size=1 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_3 | owner=5 order_type=2 order_id=121 citizens=6 rng=0x13579bdf
+city city_can_hurry 0x004b5290 city_3 | can_hurry=false rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_3 | culture_income=13 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_4 | size=1 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_4 | owner=4 order_type=2 order_id=6 citizens=1 rng=0x13579bdf
+city city_can_hurry 0x004b5290 city_4 | can_hurry=false rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_4 | culture_income=1 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_5 | size=3 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_5 | owner=3 order_type=2 order_id=0 citizens=3 rng=0x13579bdf
+city city_can_hurry 0x004b5290 city_5 | can_hurry=false rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_5 | culture_income=4 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_6 | size=1 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_6 | owner=2 order_type=2 order_id=7 citizens=2 rng=0x13579bdf
+city city_can_hurry 0x004b5290 city_6 | can_hurry=false rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_6 | culture_income=1 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_7 | size=10 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_7 | owner=1 order_type=2 order_id=16 citizens=4 rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_7 | culture_income=18 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_8 | size=10 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_8 | owner=2 order_type=2 order_id=7 citizens=4 rng=0x13579bdf
+city city_can_hurry 0x004b5290 city_8 | can_hurry=true rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_8 | culture_income=0 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_9 | size=10 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_9 | owner=2 order_type=2 order_id=6 citizens=2 rng=0x13579bdf
+city city_can_hurry 0x004b5290 city_9 | can_hurry=true rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_9 | culture_income=0 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_10 | size=1 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_10 | owner=1 order_type=2 order_id=16 citizens=8 rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_10 | culture_income=0 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_11 | size=1 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_11 | owner=1 order_type=2 order_id=16 citizens=8 rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_11 | culture_income=2 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_12 | size=2 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_12 | owner=1 order_type=2 order_id=16 citizens=8 rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_12 | culture_income=0 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_13 | size=1 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_13 | owner=1 order_type=1 order_id=56 citizens=6 rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_13 | culture_income=0 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_14 | size=1 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_14 | owner=1 order_type=2 order_id=16 citizens=8 rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_14 | culture_income=0 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_15 | size=1 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_15 | owner=1 order_type=2 order_id=16 citizens=8 rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_15 | culture_income=0 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_16 | size=1 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_16 | owner=1 order_type=2 order_id=16 citizens=8 rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_16 | culture_income=0 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_17 | size=1 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_17 | owner=1 order_type=2 order_id=16 citizens=8 rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_17 | culture_income=0 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_18 | size=1 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_18 | owner=1 order_type=2 order_id=16 citizens=8 rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_18 | culture_income=0 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_19 | size=10 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_19 | owner=1 order_type=2 order_id=16 citizens=8 rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_19 | culture_income=6 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_20 | size=1 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_20 | owner=1 order_type=2 order_id=16 citizens=8 rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_20 | culture_income=0 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_21 | size=10 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_21 | owner=1 order_type=2 order_id=16 citizens=8 rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_21 | culture_income=0 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_22 | size=10 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_22 | owner=2 order_type=2 order_id=7 citizens=4 rng=0x13579bdf
+city city_can_hurry 0x004b5290 city_22 | can_hurry=true rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_22 | culture_income=0 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_23 | size=3 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_23 | owner=1 order_type=2 order_id=16 citizens=8 rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_23 | culture_income=2 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_24 | size=3 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_24 | owner=1 order_type=2 order_id=16 citizens=8 rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_24 | culture_income=2 rng=0x13579bdf
+city city_pollution_from_population 0x004b1a50 city_25 | size=1 population_pollution=0 building_pollution=0 rng=0x13579bdf
+city city_hurry_citizens 0x004b5190 city_25 | owner=1 order_type=2 order_id=16 citizens=8 rng=0x13579bdf
+city city_recompute_culture_income 0x004b0b70 city_25 | culture_income=0 rng=0x13579bdf
+city culture_opinion 0x004f8c50 both_zero | opinion=5 rng=0x13579bdf
+city culture_opinion 0x004f8c50 no_rival_culture | opinion=5 rng=0x13579bdf
+city culture_opinion 0x004f8c50 no_own_culture | opinion=5 rng=0x13579bdf
+city culture_opinion 0x004f8c50 equal | opinion=2 rng=0x13579bdf
+city culture_opinion 0x004f8c50 less | opinion=5 rng=0x13579bdf
+city culture_opinion 0x004f8c50 more | opinion=1 rng=0x13579bdf
+city culture_opinion 0x004f8c50 fraction | opinion=2 rng=0x13579bdf
