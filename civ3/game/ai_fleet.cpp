@@ -1928,8 +1928,8 @@ void ai_naval_transport(Cpu& c, Unit u) {
 			}
 		}
 		if (count_with(0xb, 0xd, u.id(), -1) > 0) {
-			const int32_t settlers = count_with(0xb, 1, u.id(), -1);
-			if (plus(settlers, count_with(0xb, 0, u.id(), -1)) > 0) {
+			const int32_t defenders = count_with(0xb, 1, u.id(), -1);
+			if (plus(defenders, count_with(0xb, 0, u.id(), -1)) > 0) {
 				// The passes keep what the earlier ones found.
 				int32_t most = 0, fewest = 0, site_x = -1, site_y = -1, tx = -1, ty = -1;
 				for (int32_t pass = 0; pass < 3; ++pass) {
