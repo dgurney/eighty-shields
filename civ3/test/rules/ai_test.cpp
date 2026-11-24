@@ -144,6 +144,34 @@ void test_pact_offer(Harness& h) {
 	attempt("wartime_rival", player(ctx, 4), 1);
 }
 
+void test_peace_offer(Harness& h) {
+	Context& ctx = h.ctx();
+	const auto offer = [&](const char* name, const Player& from) {
+		const OfferList ask(ctx), give(ctx);
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		// The single-player AI turn (0x00446840) asks the wartime offer
+		// to insist, so compensation can be added to the peace treaty.
+		const bool offered = direct<players::ai_offer_peace>(ctx, from, ask.view(), give.view(), 1, true);
+		h.check(name, Record().add("proposer", from.id().get()).add("war", from.at_war()[1].get() != 0)
+		        .add("offered", offered).add("ask", ask.terms()).add("give", give.terms())
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	};
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	offer("already_at_peace", player(ctx, 2));
+	h.load_save("saves/doomstacked_gog.SAV");
+	offer("advancing_rival", player(ctx, 4));
+	h.load_save("saves/trade_freeze.SAV");
+	const IdList cities = the_city_list(ctx);
+	for (int32_t id = 0; id <= cities.last(); ++id) {
+		const City city = find_city(cities, id);
+		if (!city || city.name().get() != "Vitoria") continue;
+		offer("rival_down_to_one_city", player(ctx, city.owner()));
+		return;
+	}
+	h.require(false, "The rival's last city, Vitoria, is present");
+}
+
 void test_trade_markup(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/benchmark_civ3complete.SAV");
@@ -745,6 +773,7 @@ CIV3_RULE_TEST("ai", "player_ai_tech_value", "0x00448bf0", test_technology_choic
 CIV3_RULE_TEST("ai", "player_ai_adjust_value", "0x00438470", test_trade_markup);
 CIV3_RULE_TEST("ai", "player_ai_add_gold", "0x0043a5d0", test_trade_gold_balance);
 CIV3_RULE_TEST("ai", "player_ai_offer_pact", "0x0043d8c0", test_pact_offer);
+CIV3_RULE_TEST("ai", "player_ai_offer_peace", "0x0043d160", test_peace_offer);
 CIV3_RULE_TEST("ai", "player_balance_rates", "0x00444cc0", test_budget_rates);
 CIV3_RULE_TEST("ai", "unit_ai_air_danger_at", "0x0044b2a0", test_air_risk);
 CIV3_RULE_TEST("ai", "player_ai_tech_value_untradeable", "0x00448bf0", test_untradeable_technology);
