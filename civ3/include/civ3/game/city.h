@@ -433,6 +433,7 @@ struct City : View<City, CityLayout> {
 // it.
 CIV3_GLOBAL(the_city_list, city_list, IdList);
 inline City find_city(const IdList& cities, int32_t id) { return {cities.mem, cities.object(id)}; }
+inline Citizen find_citizen(const IdList& citizens, int32_t id) { return {citizens.mem, citizens.object(id)}; }
 
 // A bitmap's bits (civ3/game/city_queries.cpp): bit i, of the byte at i >> 3
 // (arithmetic, unchecked), whether it is set, and setting it or clearing it.

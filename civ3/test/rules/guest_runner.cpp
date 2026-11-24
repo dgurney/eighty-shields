@@ -31,6 +31,8 @@
 #include "civ3/game/win_main.h"
 #include "civ3/guest/inspect.h"
 #include "civ3/guest/override.h"
+#include "civ3/net/screen_views.h"
+#include "civ3/ui/map_view.h"
 #include "platform/host/autotest.h"
 #include "platform/host/config.h"
 #include "platform/host/guest.h"
@@ -49,16 +51,13 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <random>
 #include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
-
-#ifndef _WIN32
-#include <unistd.h>
-#endif
 
 namespace fs = std::filesystem;
 
@@ -86,7 +85,12 @@ void set_env_var(const char* name, const char* value) {
 
 struct TempOverlay {
 	fs::path dir;
-	explicit TempOverlay(const fs::path& d) : dir(d) {
+	TempOverlay() {
+		const fs::path temp = fs::temp_directory_path();
+		std::random_device random;
+		do {
+			dir = temp / ("civ3-rule-tests-" + std::to_string(random()));
+		} while (!fs::create_directory(dir));
 		fs::create_directories(dir / "Conquests" / "Saves" / "RuleTest");
 		// Disable sound, force feedback, and AI patrol to keep startup minimal
 		// and deterministic.
@@ -248,6 +252,10 @@ public:
 			                         " (code " + std::to_string(r) + ")");
 		}
 		civ3::loading_game(cpu_) = 0;
+		// Allocate MapView tile records and surfaces just as load_game_dialog
+		// does after loading, so rules that refresh territory borders (city
+		// capture, culture expansion, founding, razing) have valid map views.
+		civ3::direct<civ3::ui::map_view_lay_out>(cpu_, civ3::net::screens::map_view(cpu_), 160, 120, uint8_t{0});
 	}
 
 	void set_game_rng(uint32_t seed) override { civ3::the_game(cpu_).random().state() = seed; }
@@ -467,12 +475,7 @@ int main(int argc, char** argv) {
 		return 1;
 	}
 
-#ifdef _WIN32
-	const unsigned long pid = 0;
-#else
-	const unsigned long pid = static_cast<unsigned long>(getpid());
-#endif
-	TempOverlay overlay(fs::temp_directory_path() / ("civ3-rule-tests-" + std::to_string(pid)));
+	TempOverlay overlay;
 
 	platform::host::load_config((overlay.dir / "civ3remaster.ini").string());
 	platform::host::autotest::init();

@@ -1,0 +1,57 @@
+# Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
+# Format: <group> <function> <orig_addr> <case> | <key=value ...>
+combat city_capture_and_raze 0x00563410 do_capture_city_and_citizens | cap_ret=false new_owner=1 old_owner=6 pop_before=3 pop_after=3 resisting=0 calm_bit=false citizen_owner=1 rng=0xc766b6bb
+combat city_capture_and_raze 0x00563410 capture_city_barbarian_raid | raid_ret=true owner_still=1 gold_delta=-71 pop_delta=0 rng=0x13579bdf
+combat city_capture_and_raze 0x00563410 raze_captured_city_and_slaves | city_gone=true tile_has_city=false rome_cities_delta=-1 slaves_spawned=0 rng=0xe35cc3ad
+combat city_capture_and_raze 0x00563410 choose_capital_and_lose_spaceship | parts_before=9 parts_after=0 old_cap=0 new_cap=30 cap_changed=true rng=0x13579bdf
+combat city_capture_and_raze 0x00563410 city_losses_and_despawn | shields_clamped=400 shields_set=7 still_has_sold=false gold_gain=75 destroyed_b=true pop_before=3 removed=1 pop_after=2 air_before=5 air_after=0 rng=0x8ec416fb
+combat fighter_air_combat 0x004a4520 air_combat_seed_0 | fighter_alive=true fighter_hp=2 bomber_alive=false bomber_hp=0 rng=0xc94bdf32
+combat fighter_air_combat 0x004a4520 air_combat_seed_1 | fighter_alive=true fighter_hp=3 bomber_alive=false bomber_hp=0 rng=0xd2721a4e
+combat fighter_air_combat 0x004a4520 air_combat_seed_2 | fighter_alive=false fighter_hp=0 bomber_alive=true bomber_hp=1 rng=0xd078995f
+combat fighter_air_combat 0x004a4520 air_combat_seed_3 | fighter_alive=true fighter_hp=1 bomber_alive=false bomber_hp=0 rng=0xce7f1870
+combat fighter_air_combat 0x004a4520 sam_try_flying_over_seed_0 | stopped=false alive=true moves_used=0 rng=0x4e6d3039
+combat fighter_air_combat 0x004a4520 sam_try_flying_over_seed_1 | stopped=true alive=false moves_used=-1 rng=0xf3dc167e
+combat fighter_air_combat 0x004a4520 sam_try_flying_over_seed_2 | stopped=true alive=false moves_used=-1 rng=0xa3dc167e
+combat fighter_air_combat 0x004a4520 sam_try_flying_over_seed_3 | stopped=true alive=false moves_used=-1 rng=0xc3dc167e
+combat fighter_air_combat 0x004a4520 air_recon_and_precision_strike | can_ps_rome=true recon_set=true vis_during=true vis_after=false recon_cleared_xy=true pop_before=1 pop_after=1 attacked_bit=true rng=0x3c445a06
+combat fighter_apply_zone_of_control 0x004a76b0 zoc_land_seed_0 | hp_before=3 hp_after=2 rng=0xfb9da276
+combat fighter_apply_zone_of_control 0x004a76b0 zoc_land_seed_1 | hp_before=3 hp_after=3 rng=0xf73b14b3
+combat fighter_apply_zone_of_control 0x004a76b0 zoc_land_seed_2 | hp_before=3 hp_after=3 rng=0xf2d886f0
+combat fighter_apply_zone_of_control 0x004a76b0 zoc_early_exits | land_hp=1 rng=0x13579bdf
+combat fighter_begin_and_opponent 0x004a47c0 fighter_begin_fast_vs_city | att_id=20 def_id=94 att_retreat=1 def_retreat=0 dir=5 opp_dir=1 rng=0x13579bdf
+combat fighter_begin_and_opponent 0x004a47c0 fighter_begin_against_explicit | att_id=20 def_id=94 att_retreat=1 def_retreat=0 rng=0x13579bdf
+combat fighter_begin_and_opponent 0x004a47c0 unit_opponent_set_and_get | set_ret=94 got_matches=true clear_ret=0 cleared_none=true rng=0x13579bdf
+combat fighter_bombardment 0x004a2460 bombard_roll_and_queries | roll_null=false roll_zero=false roll_cat1=false roll_cat2=false target_ok=true bdir=1 invalid_kind=false rng=0x17ad2af5
+combat fighter_bombardment 0x004a2460 bombard_city_and_tile | pop_before=1 pop_res=true pop_after=1 bld_res=true collat=true prep=true def_hp_before=3 def_hp_after=2 cat_attacked=true rng=0xb48c891f
+combat fighter_bombardment 0x004a2460 unit_auto_bombard_war_and_peace | war_attacked=true peace_state=0 rng_war=0x81649836 rng_end=0x81649836
+combat fighter_bombardment 0x004a2460 cruise_missile_and_missile_bombard | cm_despawned=true pop_before=1 pop_after=1 def_before=9 def_after=8 rng=0x4650208a
+combat fighter_bombardment 0x004a2460 special_bombard_and_city_queries | takes_spec=false stops_stealth=false rng_city=0x13579bdf field_flag=1 rng_field=0x5a03652e
+combat fighter_defender_selection 0x004a1590 can_defend_cases | land_on_land=true land_on_water=false sea_on_water=true sea_on_city=false air_in_city=false land_dead=false rng=0x13579bdf
+combat fighter_defender_selection 0x004a1590 choose_defender_and_weakest | rome_best_type=126 rome_weak_type=15 rome_distinct=true offmap_best=false offmap_weak=false sea_best_type=37 sea_weak_type=37 rng=0x13579bdf
+combat fighter_defender_selection 0x004a1590 bombard_defender_and_air_targets | bd_normal_type=46 bd_lethal_type=46 bd_sea_type=37 air_targets_rome=10 air_targets_sea=1 rng=0x13579bdf
+combat fighter_defender_selection 0x004a1590 shows_battle_cases | own_all_on=true own_always=true own_all_off=false own_off_always=false rng=0x13579bdf
+combat fighter_defensive_bombard 0x004a1ae0 defensive_bombarder_selection | picked_ok=true skipped_used=false skipped_1hp=false rng=0x13579bdf
+combat fighter_defensive_bombard 0x004a1ae0 defensive_bombard_damage_seed_0 | att_hp=1 bombarded_bit=true rng=0x4e6d3039
+combat fighter_defensive_bombard 0x004a1ae0 defensive_bombard_damage_seed_1 | att_hp=1 bombarded_bit=true rng=0xd0003039
+combat fighter_defensive_bombard 0x004a1ae0 defensive_bombard_damage_seed_2 | att_hp=1 bombarded_bit=true rng=0x40003039
+combat fighter_defensive_bombard 0x004a1ae0 defensive_bombard_damage_seed_3 | att_hp=1 bombarded_bit=true rng=0xb0003039
+combat fighter_eval_tile_vulnerability 0x004a7280 eval_tile_vulnerability_cases | v_full=303 v_1hp=58 v_with_dbomb=163 v_empty=1024 rng=0x13579bdf
+combat fighter_eval_tile_vulnerability 0x004a7280 eval_tile_vulnerability_over_16hp | army_hp=20 v_army_atk=1024 v_army_def=6 rng=0x13579bdf
+combat fighter_fight 0x004a53a0 fight_marauder_vs_arbela_seed_0 | won=false att_alive=true att_hp=1 att_exp=1 after_win=-1 rng=0x2781e494
+combat fighter_fight 0x004a53a0 fight_marauder_vs_arbela_seed_1 | won=false att_alive=true att_hp=1 att_exp=1 after_win=-1 rng=0x99946224
+combat fighter_fight 0x004a53a0 fight_marauder_vs_arbela_seed_2 | won=false att_alive=true att_hp=1 att_exp=1 after_win=-1 rng=0x15302276
+combat fighter_fight 0x004a53a0 fight_marauder_vs_arbela_seed_3 | won=true att_alive=true att_hp=2 att_exp=2 after_win=2 rng=0x29749aa6
+combat fighter_fight 0x004a53a0 fight_marauder_vs_arbela_seed_4 | won=false att_alive=false att_hp=0 att_exp=-1 after_win=-1 rng=0xeadc10e8
+combat fighter_fight 0x004a53a0 fight_empty_tile | won=true rng=0x13579bdf
+combat fighter_prefer_comparators 0x004a11f0 prefer_defender_matrix | vs_none_pos=true vs_none_zero_pos=false vs_none_zero_any=true stronger=true weaker=false tie_a_vs_b=true tie_b_vs_a=false king_vs_norm=0 norm_vs_king=1 rng=0x13579bdf
+combat fighter_prefer_comparators 0x004a11f0 prefer_attacker_matrix | vs_none_pos=true vs_none_zero_pos=false vs_none_zero_any=true stronger=true weaker=false tie_a_vs_b=true tie_b_vs_a=false rng=0x13579bdf
+combat fighter_prefer_comparators 0x004a11f0 prefer_weaker_defender_matrix | vs_none_pos=false vs_none_zero_pos=false vs_none_zero_any=true weaker=true stronger=false tie_a_vs_b=false tie_b_vs_a=true king_vs_norm=1 norm_vs_king=0 rng=0x13579bdf
+combat unit_army_fighter 0x005bce60 army_fighter_non_army | is_self=true rng=0x13579bdf
+combat unit_army_fighter 0x005bce60 army_fighter_damage_shares | max_hp=6 atk_0=41 def_0=120 atk_3=120 def_3=41 atk_5=120 def_5=41 rng=0x13579bdf
+combat unit_nuke 0x005b3d10 nuke_blast_direct | prep_ok=true icbm_gone=true events_delta=1 pop_before=1 pop_after=1 nuked_by=1 rng=0x17ad2af5
+combat unit_nuke 0x005b3d10 nuke_sdi_seed_0 | icbm_gone=true events_delta=0 nuked_by=1 rng=0x4e6d3039
+combat unit_nuke 0x005b3d10 nuke_sdi_seed_1 | icbm_gone=true events_delta=0 nuked_by=1 rng=0xd0003039
+combat unit_nuke 0x005b3d10 nuke_sdi_seed_2 | icbm_gone=true events_delta=0 nuked_by=1 rng=0x70003039
+combat unit_retreat 0x005bfb60 unit_retreat_open_land | retreated=true moved=true dx=2 dy=0 rng=0x13579bdf
+combat unit_score_kill 0x005bef00 score_kill_promotions_and_mgl | exp_after_roll=2 st2_after_roll=false rng_roll=0x1b45802c exp_guaranteed=3 rng_guar=0x2468ace1 leaders_made=1 rng_mgl=0x8703a713
+combat unit_score_kill 0x005bef00 score_kill_golden_age | ga_before=-1 ga_after=25 exp_after=2 rng=0x1b45802c

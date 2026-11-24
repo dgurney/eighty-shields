@@ -771,6 +771,7 @@ target_compile_definitions(view_test_arm64_paths PRIVATE RC_HOST_FLIPS_NAN_SIGN=
 if(CIV3_OVERRIDES)
 	set(CIV3_RULE_TEST_SOURCES
 		civ3/test/rules/combat_pilot_test.cpp
+		civ3/test/rules/combat_test.cpp
 	)
 	add_executable(rule_tests
 		civ3/test/rules/guest_runner.cpp

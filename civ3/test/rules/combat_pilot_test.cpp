@@ -54,7 +54,7 @@ void record_odds(Harness& h, std::string_view name, Unit attacker, Unit defender
 void test_fighter_odds_pilot(Harness& h) {
 	auto& ctx = h.ctx();
 
-	// 1. Ground combat, bombardment, fortification, city walls, radar cover,
+	// 1. Ground combat, bombardment, fortification, city walls,
 	//    river crossing, and ignore_bonuses on huns_fall_of_rome_battles.SAV.
 	h.load_save("saves/huns_fall_of_rome_battles.SAV");
 	const Scenario s = the_scenario(ctx);
@@ -93,13 +93,6 @@ void test_fighter_odds_pilot(Harness& h) {
 	record_odds(h, "unfortified_in_city", marauder, city_defender, false, false);
 	city_defender.state() = saved_state;
 	city_defender.moves_used() = saved_moves;
-
-	// Radar tower attack bonus (+25% when radar_cover bit for attacker's owner is set).
-	const Tile def_tile = direct<map::tile_at>(ctx, city_defender.x(), city_defender.y());
-	const uint32_t saved_radar = def_tile.radar_cover();
-	def_tile.radar_cover() = saved_radar | (1u << static_cast<uint32_t>(marauder.owner().get()));
-	record_odds(h, "attacker_radar_cover", marauder, city_defender, false, false);
-	def_tile.radar_cover() = saved_radar;
 
 	// River crossing defence bonus: find a land defender tile (rx2, ry2) that has
 	// one adjacent land tile (rx1, ry1) strictly across a river
@@ -276,6 +269,48 @@ void test_fighter_odds_pilot(Harness& h) {
 	record_odds(h, "in_army_fortified_defence", enemy_u, strongest, false, false);
 }
 
+void test_radar_odds(Harness& h) {
+	Context& ctx = h.ctx();
+	// Rome's worker built the tower in Veii's territory in this save. The
+	// tower's placement populated the radar footprint (radar_tower_place,
+	// civ3/game/map_buildings.cpp), which fighter_odds reads on the target.
+	h.load_save("saves/rome_borders_buildings.SAV");
+	const Scenario scenario = the_scenario(ctx);
+	int32_t warrior = -1;
+	for (int32_t i = 0; i < scenario.unit_type_count(); ++i) {
+		if (scenario.unit_types()[static_cast<uint32_t>(i)].name().get() == "Warrior") {
+			warrior = i;
+			break;
+		}
+	}
+	h.require(warrior >= 0, "Scenario has Warriors");
+	const Map map = the_map(ctx);
+	Scratch<int32_t> dx(ctx), dy(ctx);
+	for (int32_t y = 0; y < map.height(); ++y) {
+		for (int32_t x = y & 1; x < map.width(); x += 2) {
+			const Tile target = direct<map::tile_at>(ctx, x, y);
+			if (!(target.radar_cover() & (1u << 1)) || target.is_water(ctx) ||
+			    direct<tile::has_city>(ctx, target) || target.unit() != -1) continue;
+			for (int32_t d = 1; d <= 8; ++d) {
+				direct<map::neighbor_offset>(ctx, d, dx.ptr(), dy.ptr());
+				const int32_t nx = x + dx.get(), ny = y + dy.get();
+				if (!direct<map::in_bounds>(ctx, map, nx, ny)) continue;
+				const Tile origin = direct<map::tile_at>(ctx, nx, ny);
+				if (origin.is_water(ctx) || origin.unit() != -1 || direct<tile::has_city>(ctx, origin)) continue;
+				const Unit attacker = direct<players::spawn_unit>(ctx, player(ctx, 1), warrior, nx, ny,
+				                                                  -1, -1, 1, 0, -1);
+				const Unit defender = direct<players::spawn_unit>(ctx, player(ctx, 5), warrior, x, y,
+				                                                  -1, -1, 1, 0, -1);
+				h.require(attacker && defender, "Warriors placed in two adjacent field positions");
+				record_odds(h, "attacker_radar_cover", attacker, defender, false, false);
+				return;
+			}
+		}
+	}
+	h.require(false, "Radar footprint contains two open land battle positions");
+}
+
 CIV3_RULE_TEST("combat_pilot", "fighter_odds", "0x004a0ed0", test_fighter_odds_pilot);
+CIV3_RULE_TEST("combat_pilot", "fighter_odds_radar", "0x004a0ed0", test_radar_odds);
 
 } // namespace
