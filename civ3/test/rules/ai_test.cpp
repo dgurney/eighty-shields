@@ -19,6 +19,44 @@ using namespace civ3::rule_test;
 
 constexpr uint32_t seed = 0x7fedcba9;
 
+void test_budget_rates(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Case {
+		const char* name;
+		const char* save;
+		uint32_t ruler;
+		bool depleted;
+	};
+	for (const Case& example : {
+	         Case{"peaceful_research", "saves/benchmark_civ3complete.SAV", 2, false},
+	         Case{"empty_treasury", "saves/benchmark_civ3complete.SAV", 2, true},
+	         Case{"wartime_research", "saves/iroquois_democracy_war_weary.SAV", 4, false},
+	         Case{"technologies_gifted", "saves/rome_borders_buildings.SAV", 5, false}}) {
+		h.load_save(example.save);
+		const Player ruler = player(ctx, example.ruler);
+		h.require(ruler.city_count() > 0, "The AI ruler has at least one city");
+		// A lump-sum trade can spend the last gold (diplomacy_deals.cpp,
+		// apply_deal_item's item_gold). Keep the save's rates and cities.
+		if (example.depleted) direct<players::set_treasury>(ctx, ruler, 0);
+		h.set_game_rng(seed);
+		const int32_t wars = direct<players::war_count>(ctx, ruler, true);
+		const int32_t expenses = direct<players::expenses>(ctx, ruler);
+		const auto rates = [&] {
+			return std::to_string(ruler.tax_rate().get()) + "," + std::to_string(ruler.science_rate().get())
+			       + "," + std::to_string(ruler.luxury_rate().get());
+		};
+		const std::string before = rates();
+		const int32_t income_before = direct<players::compute_income>(ctx, ruler);
+		// player_balance_rates at 0x00444cc0 transfers tenths between
+		// the three rates, recomputing the AI city's yields after each move.
+		direct<players::balance_rates>(ctx, ruler);
+		h.check(example.name, Record().add("wars", wars).add("expenses", expenses)
+		        .add("research_complete", ruler.research() == the_scenario(ctx).tech_count()).add("rates_before", before)
+		        .add("rates_after", rates()).add("income_before", income_before)
+		        .add("income_after", direct<players::compute_income>(ctx, ruler)).hex("rng", h.game_rng()));
+	}
+}
+
 class OfferList {
 public:
 	explicit OfferList(Context& ctx) : ctx_(ctx), storage_(ctx) {
@@ -662,6 +700,7 @@ CIV3_RULE_TEST("ai", "player_ai_tech_value", "0x00448bf0", test_technology_choic
 CIV3_RULE_TEST("ai", "player_ai_adjust_value", "0x00438470", test_trade_markup);
 CIV3_RULE_TEST("ai", "player_ai_add_gold", "0x0043a5d0", test_trade_gold_balance);
 CIV3_RULE_TEST("ai", "player_ai_offer_pact", "0x0043d8c0", test_pact_offer);
+CIV3_RULE_TEST("ai", "player_balance_rates", "0x00444cc0", test_budget_rates);
 CIV3_RULE_TEST("ai", "player_ai_tech_value_untradeable", "0x00448bf0", test_untradeable_technology);
 CIV3_RULE_TEST("ai", "city_best_worker_tile", "0x004362d0", test_worker_choices);
 

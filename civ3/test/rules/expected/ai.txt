@@ -50,6 +50,10 @@ ai player_ai_offer_pact 0x0043d8c0 wartime_rival | offered=false ours=none their
 ai player_ai_tech_value 0x00448bf0 tech_24 | research=144 trade=1748 noisy=222 rng=0x4bda48cf crt_rng=0x7fedcba9
 ai player_ai_tech_value 0x00448bf0 tech_30 | research=223 trade=826 noisy=301 rng=0x4bda48cf crt_rng=0x7fedcba9
 ai player_ai_tech_value_untradeable 0x00448bf0 untradeable_philosophy | value=180 rng=0x4bda48cf crt_rng=0x7fedcba9
+ai player_balance_rates 0x00444cc0 peaceful_research | wars=0 expenses=497 research_complete=false rates_before=6,4,0 rates_after=6,4,0 income_before=1297 income_after=1297 rng=0x7fedcba9
+ai player_balance_rates 0x00444cc0 empty_treasury | wars=0 expenses=497 research_complete=false rates_before=6,4,0 rates_after=6,4,0 income_before=1290 income_after=1290 rng=0x7fedcba9
+ai player_balance_rates 0x00444cc0 wartime_research | wars=1 expenses=165 research_complete=false rates_before=6,4,0 rates_after=7,3,0 income_before=-6 income_after=18 rng=0x7fedcba9
+ai player_balance_rates 0x00444cc0 technologies_gifted | wars=0 expenses=11 research_complete=true rates_before=0,1,9 rates_after=9,1,0 income_before=-11 income_after=-7 rng=0x7fedcba9
 ai player_ai_government_value 0x004446c0 rival_2_gov_1 | value=-130 rng=0x7fedcba9
 ai player_ai_government_value 0x004446c0 rival_2_gov_2 | value=409 rng=0x7fedcba9
 ai player_ai_government_value 0x004446c0 rival_2_gov_3 | value=515 rng=0x7fedcba9
