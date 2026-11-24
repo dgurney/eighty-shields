@@ -377,6 +377,11 @@ void test_pollution_placement(Harness& h) {
 			h.check(attempt.name, Record().add("population", city.population().size().get())
 			        .add("chance", chance).add("polluted_tiles", after.polluted)
 			        .add("x", after.polluted_x).add("y", after.polluted_y).hex("rng", h.game_rng()));
+			// The automated worker checks this city slot before looking
+			// for a tile to clean (city_ai_has_polluted_tile, 0x00435340).
+			const bool needs_cleanup = city.has_polluted_tile(ctx) != 0;
+			h.check("city_ai_has_polluted_tile", "0x00435340", attempt.name,
+			        Record().add("needs_cleanup", needs_cleanup).hex("rng", h.game_rng()));
 		}
 		return;
 	}
