@@ -147,7 +147,7 @@ void recompute_cultural_level(rc::Cpu& c, City city, bool force, bool quiet, boo
 		direct_at<territory::recompute_borders>(c, depth, the_map(c));
 		method_at(c, depth, civ3_map_view_refresh, globals::map_view, {x, y, static_cast<uint32_t>(level)});
 	}
-	if (old <= 2 && level <= 2) virtual_at(c, depth, city.addr, City::assign_citizens, {1});
+	if (old <= 2 && level <= 2) virtual_at(c, depth, city.addr, City::assign_citizens_slot, {1});
 	const int32_t screen = Field<int32_t>(c.mem, globals::screen_player);
 	const auto message = [&](uint32_t key) {
 		method_at(c, depth, civ3_main_screen_map_message, globals::main_screen, {x, y, key, 1});

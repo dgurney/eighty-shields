@@ -6,6 +6,7 @@
 // civ3/game/unit.cpp.
 #pragma once
 
+#include "civ3/guest/virtual.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/biq/unit_type.h"
@@ -16,6 +17,8 @@
 #include "civ3/guest/view.h"
 
 namespace civ3 {
+
+struct City;
 
 // The ids of the units that escort a unit, a record of its own (IDLS) inside
 // the unit: a std::vector<int> that the constructor and a read reset to ten
@@ -258,35 +261,54 @@ struct Unit : View<Unit, UnitLayout> {
 		write = 0x08,                      // (bytes) -> bytes written
 		read = 0x0c,                       // (bytes) -> bytes read
 		record_size = 0x10,                // () -> bytes
-		escorts_needed = 0x14,             // () -> how many escorters it wants
+		escorts_needed_slot = 0x14,             // () -> how many escorters it wants
 		escort_worth = 0x18,               // () -> its worth to escort: cost and passengers over defence
 		escort_strength = 0x1c,            // () -> its strength as an escort: defence and air defence
-		has_enough_escorts = 0x20,         // () -> bool, against escorts_needed
-		escorts_with_it = 0x24,            // (any*, moving*): whether an escorter is with it, and one may move
+		has_enough_escorts_slot = 0x20,         // () -> bool, against escorts_needed
+		escorts_with_it_slot = 0x24,            // (any*, moving*): whether an escorter is with it, and one may move
 		ai_pillage_at = 0x28,              // (x, y): an AI's pillage of a tile of a player at war
-		ai_site_value = 0x2c,              // (x, y, City* or 0) -> its AI's value of a telepad's site
-		ai_tile_value = 0x30,              // (x, y) -> its AI's value of a tile, from ai_site_value
-		adjacent_sea = 0x34,               // () -> the landmass of its city's sea or its tile's water, or -1
-		takes_aboard = 0x38,               // (unit) -> bool, whether the transport takes the unit
-		is_enemy_of_player = 0x3c,         // (player, by_contact) -> bool
-		is_enemy_of_unit = 0x40,           // (Unit*, by_contact) -> bool, through is_enemy_of_player
-		ai_upgrade = 0x44,                 // (): its AI's upgrade where it may
-		has_strong_escorts = 0x48,         // (Unit* other) -> bool, units::has_strong_escorts
-		step = 0x4c,                       // (direction, fast): units::escorted_step, moves to the neighbouring tile; the go-to's
-		teleport = 0x50,                   // (x, y, Unit* telepad): units::escorted_teleport
-		take_turn = 0x54,                  // (): the unit's turn, its orders carried out
-		standing_orders = 0x58,            // (pass, 0 to 14): take_turn if the type's AI strategy has the pass's bit
-		carry_out_orders = 0x5c,           // (): what `state` asks, auto-bombardment among it
+		ai_site_value_slot = 0x2c,              // (x, y, City* or 0) -> its AI's value of a telepad's site
+		ai_tile_value_slot = 0x30,              // (x, y) -> its AI's value of a tile, from ai_site_value
+		adjacent_sea_slot = 0x34,               // () -> the landmass of its city's sea or its tile's water, or -1
+		takes_aboard_slot = 0x38,               // (unit) -> bool, whether the transport takes the unit
+		is_enemy_of_player_slot = 0x3c,         // (player, by_contact) -> bool
+		is_enemy_of_unit_slot = 0x40,           // (Unit*, by_contact) -> bool, through is_enemy_of_player
+		ai_upgrade_slot = 0x44,                 // (): its AI's upgrade where it may
+		has_strong_escorts_slot = 0x48,         // (Unit* other) -> bool, units::has_strong_escorts
+		step_slot = 0x4c,                       // (direction, fast): units::escorted_step, moves to the neighbouring tile; the go-to's
+		teleport_slot = 0x50,                   // (x, y, Unit* telepad): units::escorted_teleport
+		take_turn_slot = 0x54,                  // (): the unit's turn, its orders carried out
+		standing_orders_slot = 0x58,            // (pass, 0 to 14): take_turn if the type's AI strategy has the pass's bit
+		carry_out_orders_slot = 0x5c,           // (): what `state` asks, auto-bombardment among it
 		set_target = 0x60,                 // (x, y): target_x and target_y, for types with a flag
-		escorter_here = 0x64,              // () -> bool, an escorter of its on its tile
-		clear_orders = 0x68,               // (): no orders, not automated, not escorting
-		ai_target_value = 0x6c,            // (Unit*) -> its AI's value of a target unit
+		escorter_here_slot = 0x64,              // () -> bool, an escorter of its on its tile
+		clear_orders_slot = 0x68,               // (): no orders, not automated, not escorting
+		ai_target_value_slot = 0x6c,            // (Unit*) -> its AI's value of a target unit
 	};
 	static constexpr uint32_t slot_count = 0x70 / 4;
 
 	// The unit's turn (#63), and the standing orders' pass `pass`.
-	uint32_t take_turn_now(rc::Cpu& c) const { return call_virtual(c, take_turn); }
-	uint32_t run_standing_orders(rc::Cpu& c, uint32_t pass) const { return call_virtual(c, standing_orders, {pass}); }
+	uint32_t take_turn_now(rc::Cpu& c) const { return call_virtual(c, take_turn_slot); }
+	uint32_t run_standing_orders(rc::Cpu& c, uint32_t pass) const { return call_virtual(c, standing_orders_slot, {pass}); }
+	CIV3_VIRTUAL(adjacent_sea, adjacent_sea_slot, int32_t())
+	CIV3_VIRTUAL(ai_site_value, ai_site_value_slot, int32_t(int32_t, int32_t, gaddr<City>))
+	CIV3_VIRTUAL(ai_target_value, ai_target_value_slot, int32_t(gaddr<Unit>))
+	CIV3_VIRTUAL(ai_tile_value, ai_tile_value_slot, int32_t(int32_t, int32_t))
+	CIV3_VIRTUAL(ai_upgrade, ai_upgrade_slot, void())
+	CIV3_VIRTUAL(carry_out_orders, carry_out_orders_slot, uint8_t())
+	CIV3_VIRTUAL(clear_orders, clear_orders_slot, void())
+	CIV3_VIRTUAL(escorter_here, escorter_here_slot, uint8_t())
+	CIV3_VIRTUAL(escorts_needed, escorts_needed_slot, int32_t())
+	CIV3_VIRTUAL(escorts_with_it, escorts_with_it_slot, void(gaddr<uint8_t>, gaddr<uint8_t>))
+	CIV3_VIRTUAL(has_enough_escorts, has_enough_escorts_slot, uint8_t())
+	CIV3_VIRTUAL(has_strong_escorts, has_strong_escorts_slot, uint8_t(gaddr<Unit>))
+	CIV3_VIRTUAL(is_enemy_of_player, is_enemy_of_player_slot, uint8_t(int32_t, bool))
+	CIV3_VIRTUAL(is_enemy_of_unit, is_enemy_of_unit_slot, uint8_t(gaddr<Unit>, bool))
+	CIV3_VIRTUAL(standing_orders, standing_orders_slot, void(int32_t))
+	CIV3_VIRTUAL(step, step_slot, int32_t(int32_t, bool))
+	CIV3_VIRTUAL(take_turn, take_turn_slot, void())
+	CIV3_VIRTUAL(takes_aboard, takes_aboard_slot, uint8_t(gaddr<Unit>))
+	CIV3_VIRTUAL(teleport, teleport_slot, int32_t(int32_t, int32_t, gaddr<Unit>))
 };
 
 // The unit list, a static object (`Game+0x828`),
@@ -1147,7 +1169,7 @@ struct Stack {
 	uint32_t next;
 
 	int32_t first(const Tile& t, uint32_t depth) const {
-		const auto slot = static_cast<int32_t>(virtual_at(c, depth, t.addr, Tile::get_unit));
+		const auto slot = static_cast<int32_t>(::civ3::Tile(c, t.addr).get_unit_at(c, depth));
 		return direct_at<tile_units::get>(c, depth, the_tile_units(c), slot, gaddr<int32_t>(next));
 	}
 	int32_t after() const {

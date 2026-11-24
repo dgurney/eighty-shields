@@ -338,7 +338,7 @@ void add_civilization(const Draw& d, int32_t civ) {
 			if (l.civ() == civ && l.human() == 0) d.append(d.label(0xd80));
 		}
 	}
-	d.append(virtual_at(c, d.depth, civilization(c, civ), biq::Civilization::get_name));
+	d.append(virtual_at(c, d.depth, civilization(c, civ), biq::Civilization::get_name_slot));
 }
 
 // A row's blinking mark of a player not yet joined: label 0x10 for 3 s,
@@ -748,7 +748,7 @@ void mp_session_draw_messages(rc::Cpu& c, MpSession self) {
 	const Draw d{c, self, depth};
 	const Surface surface = self.form().surface();
 	if (const uint32_t jgl = surface.jgl_surface()) virtual_at(c, depth, jgl, jgl_surface::get_clip, {saved.addr});
-	virtual_at(c, depth, self.chat_field().addr, Window::refresh);
+	virtual_at(c, depth, self.chat_field().addr, Window::refresh_slot);
 	const uint32_t f2 = call_at(c, depth, civ3_font_get, {0x10, 2, 0});
 	const uint32_t f1 = call_at(c, depth, civ3_font_get, {0x10, 1, 0});
 	const uint32_t f0 = call_at(c, depth, civ3_font_get, {0x10, 0, 0});

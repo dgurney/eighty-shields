@@ -69,7 +69,7 @@ Button button_construct(rc::Cpu& c, Button self) {
 
 int32_t button_create(rc::Cpu& c, Button self, gaddr<const char> text, int32_t id, int32_t x, int32_t y,
                       int32_t width, int32_t height, gaddr<void> parent, uint32_t toggle) {
-	call_virtual(c, self.addr, Window::reset);
+	call_virtual(c, self.addr, Window::reset_slot);
 	if (!parent.addr) return Button::no_parent;
 	const Control control = self.control();
 	if (text.addr) {
@@ -86,7 +86,7 @@ int32_t button_create(rc::Cpu& c, Button self, gaddr<const char> text, int32_t i
 	call_method(c, civ3_surface_set_font, surface.addr,
 	            {rc::rd32(c.mem, globals::button_fonts), rc::rd32(c.mem, globals::button_fonts + 4),
 	             rc::rd32(c.mem, globals::button_fonts + 8), 0});
-	call_virtual(c, self.addr, Window::open, {0});
+	call_virtual(c, self.addr, Window::open_slot, {0});
 	return Button::ok;
 }
 

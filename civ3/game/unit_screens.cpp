@@ -79,14 +79,14 @@ void select(rc::Cpu& c, Unit u) {
 	if (u.group_move()) direct_at<leave_group>(c, depth, u);
 	const bool ship = type_of(c, u.type()).unit_class() == UnitType::sea;
 	const bool watching = ship && (u.state() == Unit::fortified || u.state() == Unit::sentry);
-	virtual_at(c, depth, u.addr, Unit::clear_orders);
+	virtual_at(c, depth, u.addr, Unit::clear_orders_slot);
 	if (watching) direct_at<update_sight>(c, depth, u, false, false, true);
 	if (u.container() != -1) {
 		const Map map = the_map(c);
 		const auto index = static_cast<int32_t>((u32(map.width() >> 1) * u32(u.y()) + ((u32(u.x()) & 0xFFFF) >> 1)) & 0xFFFF);
 		const Tile here = direct_at<map::tile>(c, depth, map, index);
 		const bool sea = type_of(c, u.type()).unit_class() == UnitType::sea;
-		if (static_cast<uint8_t>(virtual_at(c, depth, here.addr, Tile::is_water)) == (sea ? 1 : 0))
+		if (static_cast<uint8_t>(virtual_at(c, depth, here.addr, Tile::is_water_slot)) == (sea ? 1 : 0))
 			direct_at<disembark>(c, depth, u, -1, -1);
 	}
 	const int32_t left = static_cast<int32_t>(u32(direct_at<max_move_points>(c, depth, u)) - u32(u.moves_used()));
@@ -112,14 +112,14 @@ void activate(rc::Cpu& c, Unit u) {
 	if (u.group_move()) direct_at<leave_group>(c, depth, u);
 	const bool ship = type_of(c, u.type()).unit_class() == UnitType::sea;
 	const bool watching = ship && (u.state() == Unit::fortified || u.state() == Unit::sentry);
-	virtual_at(c, depth + 4, u.addr, Unit::clear_orders);
+	virtual_at(c, depth + 4, u.addr, Unit::clear_orders_slot);
 	if (watching) direct_at<update_sight>(c, depth, u, false, false, true);
 	if (u.container() != -1) {
 		const Map map = the_map(c);
 		const auto index = static_cast<int32_t>((u32(map.width() >> 1) * u32(u.y()) + ((u32(u.x()) & 0xFFFF) >> 1)) & 0xFFFF);
 		const Tile here = direct_at<map::tile>(c, depth, map, index);
 		const bool sea = type_of(c, u.type()).unit_class() == UnitType::sea;
-		if (static_cast<uint8_t>(virtual_at(c, depth, here.addr, Tile::is_water)) == (sea ? 1 : 0))
+		if (static_cast<uint8_t>(virtual_at(c, depth, here.addr, Tile::is_water_slot)) == (sea ? 1 : 0))
 			direct_at<disembark>(c, depth, u, -1, -1);
 	}
 	if (u.owner() != Field<int32_t>(c.mem, globals::screen_player)) return;

@@ -185,7 +185,7 @@ void receive_found_city(rc::Cpu& c, MpObject self, FoundCityMessage message) {
 	call_method(c, civ3_city_set_governor, city.addr, {message.governor()});
 	call_method(c, civ3_city_set_build_never, city.addr, {message.build_never()});
 	call_method(c, civ3_city_set_build_often, city.addr, {message.build_often()});
-	city.call_virtual(c, City::ai_set_production, {1});
+	city.call_virtual(c, City::ai_set_production_slot, {1});
 	direct<trade_net::road_changed>(c, TradeNet(c, globals::trade_net), int32_t{city.x()}, int32_t{city.y()});
 	if (city.owner() == Field<int32_t>(c.mem, globals::screen_player))
 		direct<ui::main_screen_city_founded>(c, the_main_screen(c), city, false);

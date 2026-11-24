@@ -159,7 +159,7 @@ void key_down(rc::Cpu& c, MpObject self, int32_t ch, int32_t key) {
 		if (method_at(c, depth, civ3_window_shown, globals::notice_popup)) {
 			method_at(c, depth, civ3_timer_stop, globals::notice_popup + NoticePopup::timer_at);
 			direct_at<ui::window_close>(c, depth, Window(c, globals::notice_popup));
-			if (const uint32_t w = Window(c, globals::notice_popup).companion()) virtual_at(c, depth, w, Window::close);
+			if (const uint32_t w = Window(c, globals::notice_popup).companion()) virtual_at(c, depth, w, Window::close_slot);
 			Field<uint8_t>(c.mem, globals::notice_popup + NoticePopup::flags_at) |= 1;
 		} else if (method_at(c, depth, civ3_window_shown, direct_at<ui::get_popup_form>(c, depth).addr)) {
 			direct_at<ui::popup_reset>(c, depth, Popup(c, direct_at<ui::get_popup_form>(c, depth).addr));
@@ -181,10 +181,10 @@ void key_down(rc::Cpu& c, MpObject self, int32_t ch, int32_t key) {
 			method_at(c, depth, civ3_main_gui_close, gui.addr, {0});
 		} else {
 			for (const uint32_t panel : {globals::turn_panel_1, globals::turn_panel_2, globals::turn_panel_3})
-				virtual_at(c, depth, panel, Window::open, {0});
+				virtual_at(c, depth, panel, Window::open_slot, {0});
 			if (!screen.main_gui_open()) {
 				screen.main_gui_open() = 1;
-				virtual_at(c, depth, gui.addr, Window::refresh);
+				virtual_at(c, depth, gui.addr, Window::refresh_slot);
 			} else {
 				direct_at<ui::window_open>(c, depth, Window(c, gui.addr), 0u);
 			}
@@ -266,12 +266,12 @@ void key_down(rc::Cpu& c, MpObject self, int32_t ch, int32_t key) {
 		}
 		if (!current_unit(c)) break;
 		const Tile tile = tile_of(c, depth, current_unit(c));
-		if (static_cast<uint8_t>(virtual_at(c, depth, tile.addr, Tile::has_pollution_or_craters, {0}))) {
+		if (static_cast<uint8_t>(virtual_at(c, depth, tile.addr, Tile::has_pollution_or_craters_slot, {0}))) {
 			send_command(0x20000400);
-		} else if (virtual_at(c, depth, tile.addr, Tile::terrain_type) == 7) {
+		} else if (virtual_at(c, depth, tile.addr, Tile::terrain_type_slot) == 7) {
 			send_command(0x20000080);
-		} else if (virtual_at(c, depth, tile.addr, Tile::terrain_type) == 8 ||
-		           virtual_at(c, depth, tile.addr, Tile::terrain_type) == 9) {
+		} else if (virtual_at(c, depth, tile.addr, Tile::terrain_type_slot) == 8 ||
+		           virtual_at(c, depth, tile.addr, Tile::terrain_type_slot) == 9) {
 			send_command(0x20000100);
 		}
 		break;
@@ -376,7 +376,7 @@ void key_down(rc::Cpu& c, MpObject self, int32_t ch, int32_t key) {
 		break;
 	case 'g':
 		if (ctrl) {
-			virtual_at(c, depth, globals::map_renderer, MapRenderer::toggle_grid);
+			virtual_at(c, depth, globals::map_renderer, MapRenderer::toggle_grid_slot);
 			direct_at<ui::window_refresh>(c, depth, screen_form);
 		} else if (current_unit(c)) {
 			issue(0x10);
@@ -435,7 +435,7 @@ void key_down(rc::Cpu& c, MpObject self, int32_t ch, int32_t key) {
 			issue(0x30000002);
 			break;
 		}
-		send_command(static_cast<uint8_t>(virtual_at(c, depth, tile_of(c, depth, current_unit(c)).addr, Tile::has_road, {0}))
+		send_command(static_cast<uint8_t>(virtual_at(c, depth, tile_of(c, depth, current_unit(c)).addr, Tile::has_road_slot, {0}))
 		                 ? 0x20000008
 		                 : 0x20000004);
 		break;

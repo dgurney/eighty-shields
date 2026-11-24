@@ -98,7 +98,7 @@ void hold_location(Cpu& c, Game game, const MapBuilding& place) {
 	const civ3::Map map = civ3::the_map(c);
 	const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF;
 	const Tile tile = civ3::direct<civ3::map::tile>(c, map, static_cast<int32_t>(index));
-	const bool water = static_cast<uint8_t>(tile.call_virtual(c, Tile::is_water)) != 0;
+	const bool water = static_cast<uint8_t>(tile.call_virtual(c, Tile::is_water_slot)) != 0;
 	const int32_t holder = holder_of(place);
 	if (civ3::direct<civ3::map::count_units_at>(c, x, y, 6, -1, water ? 1 : 0, -1) <= 0) {
 		if (holder == -1) return;
@@ -145,9 +145,9 @@ int32_t turn_score(Cpu& c, int32_t player, gaddr<int32_t> happy, gaddr<int32_t> 
 	const Map map = the_map(c);
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
 		const Tile t = direct<map::tile>(c, map, i);
-		if (static_cast<uint8_t>(t.call_virtual(c, Tile::is_water)) && static_cast<int32_t>(t.call_virtual(c, Tile::terrain_type)) != lake)
+		if (static_cast<uint8_t>(t.call_virtual(c, Tile::is_water_slot)) && static_cast<int32_t>(t.call_virtual(c, Tile::terrain_type_slot)) != lake)
 			continue;
-		if ((t.call_virtual(c, Tile::get_territory) & 0xFF) != u32(player)) continue;
+		if ((t.call_virtual(c, Tile::get_territory_slot) & 0xFF) != u32(player)) continue;
 		++score;
 		if (territory.addr) Field<int32_t>(c.mem, territory.addr) += 1;
 	}

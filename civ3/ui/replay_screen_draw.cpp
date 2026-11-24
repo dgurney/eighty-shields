@@ -162,7 +162,7 @@ void draw_progress(rc::Cpu& c, uint32_t depth, B self, UiRect rest) {
 	const int32_t turn = ReplayTurn(c, self.turn().get()).turn();
 	direct_at<histograph_draw_graph>(c, depth, status, 0, turn > 0 ? turn : 0, gaddr<Surface>(surface), graph_x, graph_y,
 	                                 graph_width, graph_height, true);
-	virtual_at(c, depth, self.events().window().addr, Window::refresh);
+	virtual_at(c, depth, self.events().window().addr, Window::refresh_slot);
 	const Replay log = the_replay(c);
 	int32_t last = 1;
 	if (direct_at<replay::last_turn_number>(c, depth, log) >= 1) last = direct_at<replay::last_turn_number>(c, depth, log);
@@ -210,7 +210,7 @@ void replay_screen_popup_tick(rc::Cpu& c, B self) {
 	if (!self.popup_open()) return;
 	if (platform_at<platform::timer::milliseconds>(c, depth) - self.popup_at() <= popup_ms) return;
 	call_at(c, depth, civ3_tooltip_hide);
-	virtual_at(c, depth, self.popup_form(), Window::close);
+	virtual_at(c, depth, self.popup_form(), Window::close_slot);
 	self.popup_open() = 0;
 	draw_texts(c, depth, self, title);
 	// The buttons plain, but play's on while it plays; the map before the
@@ -257,7 +257,7 @@ void replay_screen_show_entry(rc::Cpu& c, B self, ReplayEntry entry, int32_t tur
 	if (!method_at(c, depth, civ3_window_shown, self.addr)) return;
 	const uint8_t kind = entry.kind();
 	if (kind == Replay::scenario_placed) {
-		virtual_at(c, depth, self.addr, Window::refresh);
+		virtual_at(c, depth, self.addr, Window::refresh_slot);
 	} else if (kind != Replay::territory && kind != Replay::city_founded_0) {
 		direct_at<replay_screen_list_entry>(c, depth, self, entry, turn, remove);
 		if (self.locate().base().selected()) {
@@ -291,9 +291,9 @@ void replay_screen_show_entry(rc::Cpu& c, B self, ReplayEntry entry, int32_t tur
 			direct_at<popup_show>(c, depth, popup, 0, 0);
 			self.popup_at() = platform_at<platform::timer::milliseconds>(c, depth);
 			self.popup_open() = 1;
-			virtual_at(c, depth, popup.addr, Window::open, {0});
+			virtual_at(c, depth, popup.addr, Window::open_slot, {0});
 			call_at(c, depth, civ3_tooltip_hide);
-			virtual_at(c, depth, self.addr, Window::present);
+			virtual_at(c, depth, self.addr, Window::present_slot);
 		}
 		if (!self.popup_open()) {
 			draw_map(c, depth, self);
@@ -415,7 +415,7 @@ void replay_screen_list_entry(rc::Cpu& c, B self, ReplayEntry entry, int32_t tur
 	}
 	direct_at<list_box_select_row>(c, depth, events, self.rows() - 2, 1);
 	method_at(c, depth, civ3_window_scroll_v_to, events.window().addr, {u32(self.rows() - 2)});
-	virtual_at(c, depth, events.window().addr, Window::refresh);
+	virtual_at(c, depth, events.window().addr, Window::refresh_slot);
 	param(0, globals::temp_str);
 	method_at(c, depth, civ3_dataio_destruct, date.addr);
 }

@@ -6,6 +6,7 @@
 // keeps copies of the label file's lines; text_buffer is the game's one.
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/arena.h"
+#include "civ3/engine/native/text_fields.h"
 #include "civ3/engine/files.h"
 #include "civ3/crt/strings.h"
 #include "civ3/guest/override.h"
@@ -346,12 +347,13 @@ CIV3_THISCALL(string_pool_add, 1) {
 
 // check_ptr(p): p if it is in the pool's buffer, past its start, the start
 // for an address up to it, and 0 past its end.
-CIV3_THISCALL(text_buffer_check_ptr, 1) {
-	const civ3::Arena arena(c, c.ecx);
-	const uint32_t p = A(0), start = arena.buffer().get();
-	if (p <= start) return start;
-	return start + static_cast<uint32_t>(arena.size()) >= p ? p : 0;
+civ3::gaddr<char> civ3::engine::text_buffer_check_ptr(rc::Cpu& c, StringPool pool, gaddr<const char> text) {
+	const Arena arena(c, pool.addr);
+	const uint32_t start = arena.buffer().get();
+	if (text.addr <= start) return gaddr<char>(start);
+	return start + static_cast<uint32_t>(arena.size()) >= text.addr ? text.as<char>() : gaddr<char>{};
 }
+CIV3_ADAPTER(text_buffer_check_ptr, civ3::engine::text_buffer_check_ptr);
 
 // The labels' array, which the label file's load allocates, freed.
 CIV3_CDECL(text_labels_free) {

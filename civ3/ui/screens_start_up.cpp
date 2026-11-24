@@ -74,14 +74,14 @@ void main_screen_init(rc::Cpu& c, MainScreen self) {
 	call(c, civ3_window_show, {self.addr});
 	rc::wr32(c.mem, globals::popup_parent, self.addr);
 	call(c, civ3_popup_set_owner, {self.addr, 0, 0, u32(the_screen_width(c)), u32(the_screen_height(c))});
-	call_virtual(c, self.addr, Window::open, {Window::no_paint});
+	call_virtual(c, self.addr, Window::open_slot, {Window::no_paint});
 	call_method(c, civ3_opengl_init, globals::opengl_renderer, {self.addr + Form::surface_at});
 	const Form child = self.turn_window();
 	call_method(c, civ3_window_create, child.addr,
 	            {0, 0, u32(the_screen_width(c)), u32(the_screen_height(c)), 0, main_child_flags, self.addr, 0, 0});
 	const uint32_t jgl_surface = child.surface().jgl_surface();
 	call_method(c, civ3_form_clear, child.addr, {jgl_surface ? call_virtual(c, jgl_surface, jgl_clear_color) : no_clear_color});
-	call_virtual(c, child.addr, Window::open, {0});
+	call_virtual(c, child.addr, Window::open_slot, {0});
 	call_method(c, civ3_surface_set_style0, child.surface().addr, {0x80007fff, 0x80000000, 2, 2});
 	direct<animator_init>(c, Animator(c, self.addr + MainScreen::animator_at));
 }
@@ -194,7 +194,7 @@ void city_form_init(rc::Cpu& c, CityForm self) {
 	const int32_t left = left_margin(c), top = top_margin(c);
 	method_at(c, depth, civ3_window_create, self.addr,
 	          {0, 0, u32(the_screen_width(c)), u32(the_screen_height(c)), 0, child_flags, globals::main_screen, 0, 0});
-	virtual_at(c, depth, self.addr, Window::close);
+	virtual_at(c, depth, self.addr, Window::close_slot);
 	self.hover_unit_row() = -1;
 	self.cursor_set() = 0;
 	call_at(c, depth, civ3_scroll_bar_defaults_small);
@@ -202,7 +202,7 @@ void city_form_init(rc::Cpu& c, CityForm self) {
 	method_at(c, depth, civ3_scroll_bar_create, units.addr, {u32(left + 0x176), u32(top + 0x2ce), 0x184, 10, self.addr, 0, 0});
 	// Its 0x5dc, which the scroll bar's layout counts among its colours.
 	units.colors()[1] = globals::list_bar_sprite;
-	virtual_at(c, depth, units.addr, Window::close);
+	virtual_at(c, depth, units.addr, Window::close_slot);
 	self.first_unit_row() = 0;
 	self.culture_group() = -1;
 	self.art_culture_group() = -1;
@@ -311,7 +311,7 @@ void diplomacy_form_init(rc::Cpu& c, DiplomacyForm self) {
 	chat.frame_light() = static_cast<int32_t>(0x800056b2);
 	chat.selected_text() = static_cast<int32_t>(0x80000000);
 	chat.selected_background() = static_cast<int32_t>(0x80005b36);
-	call_virtual(c, chat.addr, Window::set_focus, {1});
+	call_virtual(c, chat.addr, Window::set_focus_slot, {1});
 	chat.padding() = 4;
 	call_method(c, civ3_surface_set_font, chat_surface, {call(c, civ3_font_get, {0x10, 0, 0}), 0, 0, 0});
 	// The tables of the cities' and the units' items, made anew; the

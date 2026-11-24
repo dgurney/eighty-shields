@@ -97,7 +97,7 @@ void underscore_spaces(rc::Cpu& c, uint32_t nick) {
 // A popup's text from script.txt's entry `key` (its slot 0x170), and the
 // popup shown.
 int32_t show_popup(rc::Cpu& c, uint32_t depth, uint32_t popup, uint32_t key, int32_t a, uint32_t b, uint32_t flags) {
-	virtual_at(c, depth, popup, Window::reset, {globals::script_path, key, u32(a), b, flags, 0});
+	virtual_at(c, depth, popup, Window::reset_slot, {globals::script_path, key, u32(a), b, flags, 0});
 	return direct_at<popup_show>(c, depth, Popup(c, popup), 0, 0);
 }
 
@@ -130,8 +130,8 @@ void copy_line(rc::Cpu& c, uint32_t to, uint32_t from, uint32_t n) {
 }
 
 void end(rc::Cpu& c, MpLobby self) {
-	call_virtual(c, self.addr, Window::close);
-	call_virtual(c, self.addr, Window::end_modal);
+	call_virtual(c, self.addr, Window::close_slot);
+	call_virtual(c, self.addr, Window::end_modal_slot);
 }
 
 // GameSpy's peer shut down where the dropped SDK says it is connected, which
@@ -394,16 +394,16 @@ void mp_lobby_setup(rc::Cpu& c, MpLobby self) {
 	field.frame_light() = static_cast<int32_t>(0x800056b2u);
 	field.selected_text() = static_cast<int32_t>(0x80000000u);
 	field.selected_background() = static_cast<int32_t>(0x80005b36u);
-	virtual_at(c, depth, field.addr, Window::set_focus, {1});
+	virtual_at(c, depth, field.addr, Window::set_focus_slot, {1});
 	field.padding() = 4;
 	method_at(c, depth, civ3_surface_set_font, field.addr + TextField::surface_at,
 	          {call_at(c, depth, civ3_font_get, {0x10, 0, 0}), 0, 0, 0});
-	virtual_at(c, depth, field.addr, Window::open, {0});
-	virtual_at(c, depth, field.addr, Window::refresh);
+	virtual_at(c, depth, field.addr, Window::open_slot, {0});
+	virtual_at(c, depth, field.addr, Window::refresh_slot);
 	method_at(c, depth, civ3_scroll_bar_create, self.chat_bar().addr, {0x3d9, 0x25c, 0x18, 0x60, self.addr, 0, 0});
-	virtual_at(c, depth, self.chat_bar().addr, Window::close);
+	virtual_at(c, depth, self.chat_bar().addr, Window::close_slot);
 	method_at(c, depth, civ3_scroll_bar_create, self.games_bar().addr, {0x3d9, 0x7c, 0x18, 0x1ba, self.addr, 1, 0});
-	virtual_at(c, depth, self.games_bar().addr, Window::close);
+	virtual_at(c, depth, self.games_bar().addr, Window::close_slot);
 	self.result() = 0;
 	self.refreshing() = 0;
 	// The spots' places (MpLobby::Spot): left, top, right, bottom.
@@ -446,7 +446,7 @@ void mp_lobby_setup(rc::Cpu& c, MpLobby self) {
 	append(c, globals::temp_str, label(c, depth, labels::exit_word));
 	direct_at<button_set_tooltip>(c, depth, exit, gaddr<const char>(globals::temp_str));
 	exit.unknown_630() = 0;
-	virtual_at(c, depth, exit.addr, Window::close);
+	virtual_at(c, depth, exit.addr, Window::close_slot);
 	// The Direct IP button (0), its images from the Civilopedia's
 	// description box.
 	method_at(c, depth, civ3_surface_construct, surface);
@@ -464,9 +464,9 @@ void mp_lobby_setup(rc::Cpu& c, MpLobby self) {
 	for (uint32_t k = 0; k < 3; ++k) direct_ip.images()[k] = self.direct_ip_sprites()[k].addr;
 	method_at(c, depth, civ3_surface_set_font, direct_ip.control().form().surface().addr,
 	          {call_at(c, depth, civ3_font_get, {0xe, 0, 0}), 0, 0, 0});
-	virtual_at(c, depth, direct_ip.addr, Window::refresh);
-	virtual_at(c, depth, direct_ip.addr, Window::close);
-	virtual_at(c, depth, direct_ip.addr, Window::open, {0});
+	virtual_at(c, depth, direct_ip.addr, Window::refresh_slot);
+	virtual_at(c, depth, direct_ip.addr, Window::close_slot);
+	virtual_at(c, depth, direct_ip.addr, Window::open_slot, {0});
 	method_at(c, depth, civ3_surface_destruct, surface);
 }
 
@@ -552,10 +552,10 @@ int32_t mp_lobby_run(rc::Cpu& c, MpLobby self) {
 	direct<mp_lobby_fill>(c, self);
 	if (rc::rd32(c.mem, globals::quit_game)) return 0;
 	direct<window_open>(c, Window(c, self.addr), 0u);
-	call_virtual(c, self.addr, Window::open, {0});
-	call_virtual(c, self.exit_button().addr, Window::open, {0});
+	call_virtual(c, self.addr, Window::open_slot, {0});
+	call_virtual(c, self.exit_button().addr, Window::open_slot, {0});
 	call(c, civ3_close_popups, {0});
-	call_virtual(c, self.addr, Window::run, {0, 0, 0});
+	call_virtual(c, self.addr, Window::run_slot, {0, 0, 0});
 	call_method(c, civ3_sprite_release, self.background().addr);
 	return self.result();
 }
@@ -564,7 +564,7 @@ int32_t mp_lobby_poll(rc::Cpu& c, MpLobby self) {
 	call_method(c, civ3_surface_reset_links, self.addr + Form::surface_at);
 	if (self.chat_overflowed()) {
 		self.chat_overflowed() = 0;
-		call_virtual(c, self.addr, Window::refresh);
+		call_virtual(c, self.addr, Window::refresh_slot);
 	}
 	if (const uint32_t peer = rc::rd32(c.mem, globals::gamespy_peer))
 		if (call(c, civ3_gamespy_peer_is_connected, {peer})) call(c, civ3_gamespy_peer_think, {peer});
@@ -603,7 +603,7 @@ void mp_lobby_on_left_click(rc::Cpu& c, MpLobby self, int32_t x, int32_t y) {
 	if (spot(MpLobby::refresh)) {
 		click();
 		direct<mp_lobby_fill>(c, self);
-		call_virtual(c, self.addr, Window::refresh);
+		call_virtual(c, self.addr, Window::refresh_slot);
 		return;
 	}
 	if (spot(MpLobby::join)) {
@@ -625,19 +625,19 @@ void mp_lobby_on_left_click(rc::Cpu& c, MpLobby self, int32_t x, int32_t y) {
 			direct<prefs::write_int>(c, gaddr<const char>(globals::str_location), 0u, 0);
 		}
 		direct<mp_lobby_fill>(c, self);
-		call_virtual(c, self.addr, Window::refresh);
+		call_virtual(c, self.addr, Window::refresh_slot);
 		return;
 	}
 	if (spot(MpLobby::filters)) {
 		click();
 		direct<mp_filters_run>(c, MpFilters(c, globals::mp_filters));
 		direct<mp_lobby_fill>(c, self);
-		call_virtual(c, self.addr, Window::refresh);
+		call_virtual(c, self.addr, Window::refresh_slot);
 		return;
 	}
 	if (spot(MpLobby::nick_spot)) {
 		direct<mp_lobby_change_nick>(c, self, 0, 0);
-		call_virtual(c, self.addr, Window::refresh);
+		call_virtual(c, self.addr, Window::refresh_slot);
 		return;
 	}
 	// A column's heading sorts by it, again the other way where it already
@@ -650,7 +650,7 @@ void mp_lobby_on_left_click(rc::Cpu& c, MpLobby self, int32_t x, int32_t y) {
 		self.sort_column() = column;
 		direct<mp_lobby_sort>(c, self);
 		self.selected() = -1;
-		call_virtual(c, self.addr, Window::refresh);
+		call_virtual(c, self.addr, Window::refresh_slot);
 		return;
 	}
 	if (spot(MpLobby::password_spot)) {
@@ -666,7 +666,7 @@ void mp_lobby_on_left_click(rc::Cpu& c, MpLobby self, int32_t x, int32_t y) {
 	const int32_t game = game_at(c, self, y);
 	self.selected() = game;
 	if (empty(c, self.games()[u32(game)].addr)) self.selected() = -1;
-	if (self.selected() != was) call_virtual(c, self.addr, Window::refresh);
+	if (self.selected() != was) call_virtual(c, self.addr, Window::refresh_slot);
 }
 
 void mp_lobby_host(rc::Cpu& c, MpLobby self) {
@@ -701,8 +701,8 @@ void mp_lobby_host(rc::Cpu& c, MpLobby self) {
 		call_at(c, depth, civ3_gamespy_peer_is_connected, {peer});
 	}
 	(void)popup;
-	virtual_at(c, depth, self.addr, Window::close);
-	virtual_at(c, depth, self.addr, Window::end_modal);
+	virtual_at(c, depth, self.addr, Window::close_slot);
+	virtual_at(c, depth, self.addr, Window::end_modal_slot);
 }
 
 void mp_lobby_fill(rc::Cpu& c, MpLobby self) {
@@ -747,7 +747,7 @@ void mp_lobby_fill(rc::Cpu& c, MpLobby self) {
 		// connected, which it never is (civ3/libs/gamespy.cpp).
 		call(c, civ3_gamespy_peer_is_connected, {peer});
 	}
-	call_virtual(c, self.addr, Window::refresh);
+	call_virtual(c, self.addr, Window::refresh_slot);
 	self.refreshed_at() = platform::timer::milliseconds(c);
 	if (self.location()) self.refreshing() = self.refreshing() == 0;
 }
@@ -780,8 +780,8 @@ void mp_lobby_join(rc::Cpu& c, MpLobby self) {
 		// connected, which it never is (civ3/libs/gamespy.cpp).
 		if (call_at(c, depth, civ3_gamespy_peer_is_connected, {peer})) return;
 	}
-	virtual_at(c, depth, self.addr, Window::close);
-	virtual_at(c, depth, self.addr, Window::end_modal);
+	virtual_at(c, depth, self.addr, Window::close_slot);
+	virtual_at(c, depth, self.addr, Window::end_modal_slot);
 }
 
 void mp_lobby_send_chat(rc::Cpu& c, MpLobby self) {
@@ -810,7 +810,7 @@ void mp_lobby_on_scroll(rc::Cpu& c, MpLobby self, int32_t bar, int32_t place) {
 		self.games_scrolled() = place;
 		direct<scroll_bar_set_position>(c, self.games_bar(), place);
 	}
-	call_virtual(c, self.addr, Window::refresh);
+	call_virtual(c, self.addr, Window::refresh_slot);
 }
 
 void mp_lobby_on_wheel(rc::Cpu& c, MpLobby self, int32_t delta, int32_t x, int32_t y) {
@@ -938,9 +938,9 @@ uint8_t mp_lobby_filtered(rc::Cpu& c, MpLobby self, by_value<MpGame> in) {
 
 void mp_lobby_on_button(rc::Cpu& c, MpLobby self, int32_t id) {
 	if (id == 4) {
-		call_virtual(c, self.addr, Window::close);
+		call_virtual(c, self.addr, Window::close_slot);
 		call(c, civ3_play_sound_effect, {1});
-		call_virtual(c, self.addr, Window::end_modal);
+		call_virtual(c, self.addr, Window::end_modal_slot);
 		if (const uint32_t peer = rc::rd32(c.mem, globals::gamespy_peer)) {
 			call(c, civ3_gamespy_peer_shutdown, {peer});
 			self.gamespy_tried() = 0;
@@ -989,8 +989,8 @@ void mp_lobby_on_button(rc::Cpu& c, MpLobby self, int32_t id) {
 			rc::wr32(c.mem, globals::gamespy_peer, 0);
 		}
 	}
-	virtual_at(c, depth, self.addr, Window::close);
-	virtual_at(c, depth, self.addr, Window::end_modal);
+	virtual_at(c, depth, self.addr, Window::close_slot);
+	virtual_at(c, depth, self.addr, Window::end_modal_slot);
 	constexpr GamePopupInlines inlines{Inline::once, Inline::once, Inline::once, Inline::once, Inline::once};
 	destruct_game_popup<inlines>(c, depth, popup);
 }

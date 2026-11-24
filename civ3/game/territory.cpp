@@ -72,10 +72,10 @@ int32_t culture_total(const Cpu& c, uint32_t player) { return civ3::player(c, pl
 
 // Asked from `depth` below the entry esp, below the caller's kept locals.
 uint8_t territory_of(Cpu& c, uint32_t depth, const Tile& t) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_territory));
+	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_territory_slot));
 }
 uint32_t features_of(Cpu& c, uint32_t depth, const Tile& t) {
-	return civ3::virtual_at(c, depth, t.addr, Tile::get_features);
+	return civ3::virtual_at(c, depth, t.addr, Tile::get_features_slot);
 }
 
 // The tile `n` around (x, y) by neighbor_offset, whose offsets go to dx and
@@ -216,13 +216,13 @@ Tile tile_there(Cpu& c, uint32_t depth, const Map& map, int32_t x, int32_t y) {
 	return civ3::direct_at<civ3::map::tile>(c, depth, map, tile_index(map, x, y));
 }
 int16_t landmass_there(Cpu& c, uint32_t depth, const Map& map, int32_t x, int32_t y) {
-	return static_cast<int16_t>(civ3::virtual_at(c, depth, tile_there(c, depth, map, x, y).addr, Tile::get_landmass));
+	return static_cast<int16_t>(civ3::virtual_at(c, depth, tile_there(c, depth, map, x, y).addr, Tile::get_landmass_slot));
 }
 int32_t terrain_there(Cpu& c, uint32_t depth, const Map& map, int32_t x, int32_t y) {
-	return static_cast<int32_t>(civ3::virtual_at(c, depth, tile_there(c, depth, map, x, y).addr, Tile::terrain_type));
+	return static_cast<int32_t>(civ3::virtual_at(c, depth, tile_there(c, depth, map, x, y).addr, Tile::terrain_type_slot));
 }
 bool water_there(Cpu& c, uint32_t depth, const Map& map, int32_t x, int32_t y) {
-	return (civ3::virtual_at(c, depth, tile_there(c, depth, map, x, y).addr, Tile::is_water) & 0xFF) != 0;
+	return (civ3::virtual_at(c, depth, tile_there(c, depth, map, x, y).addr, Tile::is_water_slot) & 0xFF) != 0;
 }
 int32_t tile_total(const Map& map) { return map.tile_count() & 0xFFFF; }
 
@@ -297,7 +297,7 @@ void give_tile(Cpu& c, Map map, int32_t x, int32_t y, int32_t player) {
 	const gaddr<int32_t> dx(c.esp - 0x10), dy(c.esp - 0xc);
 	const uint8_t old = territory_of(c, depth, direct_at<map::tile_xy>(c, depth, map, x, y));
 	if (old == u32(player)) return;
-	direct_at<map::tile_xy>(c, depth, map, x, y).call_virtual(c, Tile::set_territory, {u32(player)});
+	direct_at<map::tile_xy>(c, depth, map, x, y).call_virtual(c, Tile::set_territory_slot, {u32(player)});
 	method_at(c, depth, civ3_replay_add, globals::replay, {replay_territory, u32(player), u32(x), u32(y), 0, old});
 	if (static_cast<int32_t>(old) > 0) {
 		for (int32_t n = 0; n < around; ++n) {
@@ -319,17 +319,17 @@ void give_tile(Cpu& c, Map map, int32_t x, int32_t y, int32_t player) {
 	const Player owner = player_of(c, u32(player));
 	const auto here = [&] { return direct_at<map::tile_xy>(c, depth, map, x, y); };
 	const auto building_in = [&](uint32_t list) {
-		const int16_t id = static_cast<int16_t>(here().call_virtual(c, Tile::get_building));
+		const int16_t id = static_cast<int16_t>(here().call_virtual(c, Tile::get_building_slot));
 		return IdList(c, list).object(id);
 	};
 	if (direct_at<tile::has_colony>(c, depth, here())) {
 		if (const uint32_t colony = building_in(globals::colony_list)) method_at(c, depth, civ3_colony_remove, colony, {1});
 	}
-	if (here().overlay(c, Tile::has_camp, 0)) method_at(c, depth, civ3_player_capture_camp, owner.addr, {u32(x), u32(y)});
-	if (here().overlay(c, Tile::has_goody_hut, 0))
+	if (here().overlay(c, Tile::has_camp_slot, 0)) method_at(c, depth, civ3_player_capture_camp, owner.addr, {u32(x), u32(y)});
+	if (here().overlay(c, Tile::has_goody_hut_slot, 0))
 		method_at(c, depth, civ3_player_take_goody_hut, owner.addr, {u32(x), u32(y), 0});
-	const auto other_owner = [&] { return static_cast<int32_t>(tile_there(c, depth, map, x, y).call_virtual(c, Tile::building_owner)); };
-	if (here().overlay(c, Tile::has_airfield, 0) && other_owner() != player) {
+	const auto other_owner = [&] { return static_cast<int32_t>(tile_there(c, depth, map, x, y).call_virtual(c, Tile::building_owner_slot)); };
+	if (here().overlay(c, Tile::has_airfield_slot, 0) && other_owner() != player) {
 		const uint32_t was = u32(other_owner());
 		const City nearest{c, call_at(c, depth, civ3_find_nearest_city, {u32(x), u32(y), was, M32, M32, M32, 0})};
 		const IdList units = the_unit_list(c);
@@ -355,15 +355,15 @@ void give_tile(Cpu& c, Map map, int32_t x, int32_t y, int32_t player) {
 				method_at(c, depth, civ3_airfield_remove, airfield, {1});
 		}
 	}
-	if (here().overlay(c, Tile::has_radar, 0) && other_owner() != player &&
-	    tile_there(c, depth, map, x, y).overlay(c, Tile::has_radar, 0)) {
-		const int16_t id = static_cast<int16_t>(tile_there(c, depth, map, x, y).call_virtual(c, Tile::get_building));
+	if (here().overlay(c, Tile::has_radar_slot, 0) && other_owner() != player &&
+	    tile_there(c, depth, map, x, y).overlay(c, Tile::has_radar_slot, 0)) {
+		const int16_t id = static_cast<int16_t>(tile_there(c, depth, map, x, y).call_virtual(c, Tile::get_building_slot));
 		if (const uint32_t tower = IdList(c, globals::radar_tower_list).object(id))
 			method_at(c, depth, civ3_radar_tower_remove, tower);
 	}
 	if (here().overlay(c, Tile::has_outpost, 0) && other_owner() != player &&
 	    tile_there(c, depth, map, x, y).overlay(c, Tile::has_outpost, 0)) {
-		const int16_t id = static_cast<int16_t>(tile_there(c, depth, map, x, y).call_virtual(c, Tile::get_building));
+		const int16_t id = static_cast<int16_t>(tile_there(c, depth, map, x, y).call_virtual(c, Tile::get_building_slot));
 		if (const uint32_t outpost = IdList(c, globals::outpost_list).object(id))
 			method_at(c, depth, civ3_outpost_remove, outpost);
 	}
@@ -389,19 +389,19 @@ void recompute_borders(Cpu& c, Map map) {
 	// (0x005d53de to 0x005d5457, where the claims' pass does at 0x005d4d2d).
 	const auto changed_hands = [&](int32_t x, int32_t y, uint32_t old, uint32_t now, bool claims) {
 		if (old == 0) {
-			if (tile_there(c, depth, map, x, y).overlay(c, Tile::has_road, 0)) {
+			if (tile_there(c, depth, map, x, y).overlay(c, Tile::has_road_slot, 0)) {
 				if (counts_for_resources(c, depth, map, x, y, {now})) resources = true;
 				roads |= at_war_with(c, now);
-			} else if (tile_there(c, depth, map, x, y).call_virtual(c, Tile::is_water) & 0xFF) {
+			} else if (tile_there(c, depth, map, x, y).call_virtual(c, Tile::is_water_slot) & 0xFF) {
 				waters |= at_war_with(c, now);
 			}
 			return;
 		}
 		lost |= 1u << (old & 31);
-		if (tile_there(c, depth, map, x, y).overlay(c, Tile::has_road, 0)) {
+		if (tile_there(c, depth, map, x, y).overlay(c, Tile::has_road_slot, 0)) {
 			if (counts_for_resources(c, depth, map, x, y, {old, now}, claims)) resources = true;
 			roads |= war_differs(c, old, now);
-		} else if (tile_there(c, depth, map, x, y).call_virtual(c, Tile::is_water) & 0xFF) {
+		} else if (tile_there(c, depth, map, x, y).call_virtual(c, Tile::is_water_slot) & 0xFF) {
 			waters |= war_differs(c, old, now);
 		}
 	};
@@ -435,7 +435,7 @@ void recompute_borders(Cpu& c, Map map) {
 		}
 		if (!best) {
 			if (territory_there(c, depth, map, s.x, s.y))
-				tile_there(c, depth, map, s.x, s.y).call_virtual(c, Tile::set_flags, {2, unclaimed, M32, M32});
+				tile_there(c, depth, map, s.x, s.y).call_virtual(c, Tile::set_flags_slot, {2, unclaimed, M32, M32});
 			continue;
 		}
 		const uint8_t old = territory_there(c, depth, map, s.x, s.y);
@@ -455,7 +455,7 @@ void recompute_borders(Cpu& c, Map map) {
 			const int32_t x = s.x & 0xFFFF, y = s.y & 0xFFFF;
 			const int32_t now = direct_at<hole_owner>(c, depth, map, x, y, 0, 0);
 			if (!now) continue;
-			tile_there(c, depth, map, s.x, s.y).call_virtual(c, Tile::clear_flags, {2, unclaimed, M32, M32});
+			tile_there(c, depth, map, s.x, s.y).call_virtual(c, Tile::clear_flags_slot, {2, unclaimed, M32, M32});
 			if (now != old) {
 				direct_at<give_tile>(c, depth, map, x, y, now);
 				changed_hands(s.x, s.y, old, u32(now), false);
@@ -469,12 +469,12 @@ void recompute_borders(Cpu& c, Map map) {
 		const Spot s = spot_of(c, map, k, "recompute_borders");
 		if (!(features_of(c, depth, tile_there(c, depth, map, s.x, s.y)) & unclaimed)) continue;
 		const uint8_t old = territory_there(c, depth, map, s.x, s.y);
-		tile_there(c, depth, map, s.x, s.y).call_virtual(c, Tile::clear_flags, {2, unclaimed, M32, M32});
+		tile_there(c, depth, map, s.x, s.y).call_virtual(c, Tile::clear_flags_slot, {2, unclaimed, M32, M32});
 		direct_at<give_tile>(c, depth, map, s.x & 0xFFFF, s.y & 0xFFFF, 0);
-		if (tile_there(c, depth, map, s.x, s.y).overlay(c, Tile::has_road, 0)) {
+		if (tile_there(c, depth, map, s.x, s.y).overlay(c, Tile::has_road_slot, 0)) {
 			if (counts_for_resources(c, depth, map, s.x, s.y, {old})) resources = true;
 			roads |= at_war_with(c, old);
-		} else if (tile_there(c, depth, map, s.x, s.y).call_virtual(c, Tile::is_water) & 0xFF) {
+		} else if (tile_there(c, depth, map, s.x, s.y).call_virtual(c, Tile::is_water_slot) & 0xFF) {
 			waters |= at_war_with(c, old);
 		}
 	}

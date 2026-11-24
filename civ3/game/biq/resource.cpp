@@ -3,29 +3,34 @@
 // write. The loader reads the GOOD section itself, with this reader for each
 // record, and the writer writes it with the write.
 
+#include "civ3/guest/override.h"
 #include "civ3/game/biq/writer.h"
 #include "records.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(resource_construct);
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_good_name, "Good Name");
+
+} // namespace source_literals
+} // namespace
+
 
 namespace {
 
 using civ3::biq::Resource;
 
-constexpr uint32_t record_size = sizeof(Resource::Layout);
 
 } // namespace
 
 // The constructor: the default name and an empty entry, no tech, the rest 0.
 // Returns what the original leaves in eax, the yields' address.
-CIV3_THISCALL(resource_construct, 0) {
-	const Resource r(c, c.ecx);
+uint32_t civ3::biq::resource::construct(rc::Cpu&, Resource r) {
 	r.unread() = 0;
-	r.name() = civ3::ptr(c, civ3::globals::str_good_name);
-	r.civilopedia_entry() = civ3::ptr(c, civ3::globals::ansi_empty);
+	r.name() = ::source_literals::str_good_name.get();
+	r.civilopedia_entry() = "";
 	r.type() = 0;
 	r.appearance_ratio() = 0;
 	r.disappearance_probability() = 0;
@@ -42,17 +47,16 @@ CIV3_THISCALL(resource_construct, 0) {
 // allocation fails). The count is set whatever happens. Returns what the
 // original leaves in eax: the last constructor's, or what the allocation or
 // the free left.
-CIV3_THISCALL(resources_resize, 1) {
-	const civ3::Scenario s(c, c.ecx);
-	return civ3::biq::resize_records(c, s.resources().addr, s.resource_count().addr, static_cast<int32_t>(A(0)),
-	                                 record_size, civ3_resource_construct);
+uint32_t civ3::biq::resources_resize(rc::Cpu& c, Scenario s, int32_t count) {
+	return civ3::biq::resize_records<resource::construct>(c, s.resources(), s.resource_count(), count);
 }
+
+CIV3_ADAPTER(resources_resize, civ3::biq::resources_resize);
 
 // read(stream): the record from its length on. Returns
 // fseek's result.
-CIV3_THISCALL(resource_read, 1) {
-	const Resource r(c, c.ecx);
-	civ3::biq::RecordReader in(c, A(0), r.unread().addr);
+int32_t civ3::biq::resource::read(rc::Cpu& c, Resource r, gaddr<CrtFile> file) {
+	civ3::biq::RecordReader in(c, file, r.unread().addr);
 	in.read_length();
 	in.field(r.name().addr, sizeof(Resource::Layout::name));
 	in.field(r.civilopedia_entry().addr, sizeof(Resource::Layout::civilopedia_entry));
@@ -87,3 +91,6 @@ CIV3_ADAPTER(resource_write, civ3::biq::resource::write);
 CIV3_ADAPTER(resource_is_tradable, civ3::biq::resource::is_tradable);
 CIV3_ADAPTER(resource_is_luxury, civ3::biq::resource::is_luxury);
 CIV3_ADAPTER(resource_is_strategic, civ3::biq::resource::is_strategic);
+
+CIV3_ADAPTER(resource_construct, civ3::biq::resource::construct);
+CIV3_ADAPTER(resource_read, civ3::biq::resource::read);

@@ -96,7 +96,7 @@ bool on_map(rc::Cpu& c, int32_t x, int32_t y) {
 
 // The background's terrain for the city's tile's base terrain (Tile's).
 int32_t terrain_for(rc::Cpu& c, Tile t) {
-	switch (s32(t.call_virtual(c, Tile::base_terrain))) {
+	switch (s32(t.call_virtual(c, Tile::base_terrain_slot))) {
 	case Tile::desert: return AerialView::desert;
 	case Tile::plains: return AerialView::plains;
 	case Tile::tundra: return AerialView::tundra;
@@ -263,9 +263,9 @@ void aerial_view_open(rc::Cpu& c, AerialView self, gaddr<City> city) {
 	call_method(c, civ3_window_create, self.addr,
 	            {u32((width - 0x400) / 2), u32((height - 0x300) / 2), 0x400, 0x300, globals::str_none, 0x4020,
 	             globals::main_screen, 0, 0});
-	self.call_virtual(c, Window::open, {0});
+	self.call_virtual(c, Window::open_slot, {0});
 	call(c, civ3_close_popups, {0});
-	self.call_virtual(c, Window::run, {0, 0, 0});
+	self.call_virtual(c, Window::run_slot, {0, 0, 0});
 }
 
 void aerial_view_set_city(rc::Cpu& c, AerialView self, gaddr<City> city) {
@@ -298,7 +298,7 @@ uint8_t aerial_view_read_site(rc::Cpu& c, AerialView self, gaddr<City> city, uin
 	for (int32_t n = 0; n < 9; ++n) {
 		int32_t x, y;
 		neighbour(n, x, y);
-		if (on_map(c, x, y) && s32(tile_at(c, x, y).call_virtual(c, Tile::terrain_type)) >= Tile::coast) ++water_tiles;
+		if (on_map(c, x, y) && s32(tile_at(c, x, y).call_virtual(c, Tile::terrain_type_slot)) >= Tile::coast) ++water_tiles;
 	}
 	// A river in the city's 21 tiles, one through a flood plain where the
 	// city's own tile is desert or flood plain, and the sea within them
@@ -308,17 +308,17 @@ uint8_t aerial_view_read_site(rc::Cpu& c, AerialView self, gaddr<City> city, uin
 		int32_t x, y;
 		neighbour(n, x, y);
 		if (!on_map(c, x, y)) continue;
-		if (static_cast<uint8_t>(tile_at(c, x, y).call_virtual(c, Tile::has_river))) {
+		if (static_cast<uint8_t>(tile_at(c, x, y).call_virtual(c, Tile::has_river_slot))) {
 			river = true;
 			self.near_river() = 1;
-			if (s32(tile_at(c, x, y).call_virtual(c, Tile::terrain_type)) == Tile::flood_plain) {
-				const int32_t own = s32(tile_at(c, target.x(), target.y()).call_virtual(c, Tile::terrain_type));
+			if (s32(tile_at(c, x, y).call_virtual(c, Tile::terrain_type_slot)) == Tile::flood_plain) {
+				const int32_t own = s32(tile_at(c, target.x(), target.y()).call_virtual(c, Tile::terrain_type_slot));
 				if (own == Tile::desert ||
-				    s32(tile_at(c, target.x(), target.y()).call_virtual(c, Tile::terrain_type)) == Tile::flood_plain)
+				    s32(tile_at(c, target.x(), target.y()).call_virtual(c, Tile::terrain_type_slot)) == Tile::flood_plain)
 					flood_plain = true;
 			}
 		}
-		if (water_tiles == 0 && s32(tile_at(c, x, y).call_virtual(c, Tile::terrain_type)) >= Tile::coast) far_sea = true;
+		if (water_tiles == 0 && s32(tile_at(c, x, y).call_virtual(c, Tile::terrain_type_slot)) >= Tile::coast) far_sea = true;
 	}
 	uint8_t changed = 0;
 	if (self.terrain() != terrain_for(c, tile_at(c, target.x(), target.y()))) {
@@ -365,7 +365,7 @@ void aerial_view_paint(rc::Cpu& c, AerialView self) {
 	direct<button_create>(c, close, gaddr<const char>(globals::str_none), 2, left, top, self.close_box()[2] - left,
 	                      self.close_box()[3] - top, gaddr<void>(self.addr), 0u);
 	for (uint32_t k = 0; k < 3; ++k) close.images()[k] = globals::exit_x_sprites + Sprite::size * k;
-	close.call_virtual(c, Window::refresh);
+	close.call_virtual(c, Window::refresh_slot);
 	direct<aerial_view_plan_roads>(c, self);
 	direct<aerial_view_draw_roads>(c, self);
 	direct<aerial_view_draw_water>(c, self);
@@ -445,17 +445,17 @@ void aerial_view_command(rc::Cpu& c, AerialView self, int32_t id) {
 	if (id != 2) return;
 	call(c, civ3_play_sound_effect, {7});
 	direct<aerial_view_release>(c, self);
-	self.call_virtual(c, Window::close);
+	self.call_virtual(c, Window::close_slot);
 }
 
 uint32_t aerial_view_key(rc::Cpu& c, AerialView self, int32_t, int32_t key) {
 	if (key != key_escape && key != key_return) {
-		self.call_virtual(c, Window::refresh);
+		self.call_virtual(c, Window::refresh_slot);
 		return 1;
 	}
 	for (int32_t k = 0; k < AerialView::rows * AerialView::columns; ++k) self.lot_override()[u32(k)] = AerialView::empty;
 	direct<aerial_view_release>(c, self);
-	self.call_virtual(c, Window::close);
+	self.call_virtual(c, Window::close_slot);
 	return 1;
 }
 

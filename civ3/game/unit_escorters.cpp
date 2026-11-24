@@ -215,7 +215,7 @@ bool add_escorter(rc::Cpu& c, Unit u, int32_t id) {
 			farthest = static_cast<int32_t>(i);
 		}
 	}
-	if (escorters >= static_cast<int32_t>(u.call_virtual(c, Unit::escorts_needed))) {
+	if (escorters >= static_cast<int32_t>(u.call_virtual(c, Unit::escorts_needed_slot))) {
 		if (farthest == -1) return false;
 		const Unit dropped = unit(c, id_at(c, e, u32(farthest)));
 		direct<set_escortee>(c, dropped, -1);

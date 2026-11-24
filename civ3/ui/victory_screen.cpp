@@ -279,11 +279,11 @@ void victory_screen_show(rc::Cpu& c, VictoryScreen self, int32_t kind, int32_t w
 	self.next_change() = first;
 	self.last_change() = first;
 	direct_at<window_open>(c, depth, Window(c, self.addr), 0u);
-	virtual_at(c, depth, self.addr, Window::present);
+	virtual_at(c, depth, self.addr, Window::present_slot);
 	// Until a click or a key ends it.
 	while (!self.done()) {
-		virtual_at(c, depth, self.addr, Window::refresh);
-		virtual_at(c, depth, self.addr, Window::present);
+		virtual_at(c, depth, self.addr, Window::refresh_slot);
+		virtual_at(c, depth, self.addr, Window::present_slot);
 		call_at(c, depth, civ3_pump_mouse);
 		call_at(c, depth, civ3_pump_keyboard);
 		// The only change from the original, which goes round again at once

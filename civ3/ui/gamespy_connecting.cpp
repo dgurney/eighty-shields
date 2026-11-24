@@ -56,8 +56,8 @@ int32_t seconds_since(rc::Cpu& c, GamespyConnecting self) {
 
 // The popup ended: closed, and its modal loop left.
 void end(rc::Cpu& c, GamespyConnecting self) {
-	call_virtual(c, self.addr, Window::close);
-	call_virtual(c, self.addr, Window::end_modal);
+	call_virtual(c, self.addr, Window::close_slot);
+	call_virtual(c, self.addr, Window::end_modal_slot);
 }
 
 } // namespace
@@ -113,9 +113,9 @@ void gamespy_connecting_setup(rc::Cpu& c, GamespyConnecting self) {
 	for (uint32_t k = 0; k < 3; ++k) button.images()[k] = self.cancel_sprites()[k].addr;
 	const uint32_t font = call_at(c, depth, civ3_font_get, {0xe, 0, 0});
 	method_at(c, depth, civ3_surface_set_font, button.control().form().surface().addr, {font, 0, 0, 0});
-	virtual_at(c, depth, button.addr, Window::refresh);
-	virtual_at(c, depth, button.addr, Window::close);
-	virtual_at(c, depth, button.addr, Window::open, {0});
+	virtual_at(c, depth, button.addr, Window::refresh_slot);
+	virtual_at(c, depth, button.addr, Window::close_slot);
+	virtual_at(c, depth, button.addr, Window::open_slot, {0});
 	self.seconds() = 0;
 	self.started() = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 	self.connected() = 1;
@@ -133,7 +133,7 @@ uint8_t gamespy_connecting_run(rc::Cpu& c, GamespyConnecting self, gaddr<const c
 	     {rc::rd32(c.mem, globals::gamespy_peer), nick.addr, 0, 0, entries::gamespy_connecting_answer, 0, 0});
 	if (!self.answered()) {
 		direct<window_open>(c, Window(c, self.addr), 0u);
-		call_virtual(c, self.addr, Window::run, {0, 0, 0});
+		call_virtual(c, self.addr, Window::run_slot, {0, 0, 0});
 	}
 	return self.connected();
 }
@@ -196,7 +196,7 @@ int32_t gamespy_connecting_poll(rc::Cpu& c, GamespyConnecting self) {
 	if (peer) call(c, civ3_gamespy_peer_think, {peer});
 	if (seconds_since(c, self) != self.seconds()) {
 		self.seconds() = seconds_since(c, self);
-		call_virtual(c, self.addr, Window::refresh);
+		call_virtual(c, self.addr, Window::refresh_slot);
 	}
 	const uint32_t connecting = rc::rd32(c.mem, globals::gamespy_peer);
 	if (connecting && call(c, civ3_gamespy_peer_is_connected, {connecting})) {

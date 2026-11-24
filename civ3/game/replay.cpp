@@ -100,7 +100,7 @@ int32_t each(Cpu& c, Field<uint32_t> cursor, uint32_t head, DataIO::Slot slot, u
 	for (cursor = ListNode{c.mem, head}.next().get(); cursor != head; cursor = ListNode{c.mem, cursor}.next().get()) {
 		const uint32_t item = ListNode{c.mem, cursor}.value();
 		const int32_t n = static_cast<int32_t>(
-			slot == DataIO::record_size ? civ3::call_virtual(c, item, slot) : civ3::call_virtual(c, item, slot, {bytes}));
+			slot == DataIO::record_size_slot ? civ3::call_virtual(c, item, slot) : civ3::call_virtual(c, item, slot, {bytes}));
 		if (n <= 0) return 0;
 		total += n;
 		bytes += u32(n);
@@ -336,7 +336,7 @@ void add(Cpu& c, Replay r, uint8_t kind, uint8_t player, int16_t x, int16_t y, g
 int32_t write(Cpu& c, Replay r, gaddr<uint8_t> bytes) {
 	Field<uint32_t>(c.mem, bytes.addr) = r.io().fourcc();
 	Field<int32_t>(c.mem, bytes.addr + 4) = r.turn_count();
-	return each(c, r.cursor(), r.turns(), DataIO::write, bytes.addr + 8, 8);
+	return each(c, r.cursor(), r.turns(), DataIO::write_slot, bytes.addr + 8, 8);
 }
 
 // Another FOURCC reads nothing. The log is cleared (which adds its first
@@ -351,7 +351,7 @@ int32_t read(Cpu& c, Replay r, gaddr<const uint8_t> bytes) {
 	direct<clear>(c, r);
 	for (int32_t i = 0; i < count; ++i) {
 		const ReplayTurn t = new_turn(c, static_cast<uint8_t>(at));
-		const int32_t n = static_cast<int32_t>(call_virtual(c, t.addr, DataIO::read, {at}));
+		const int32_t n = static_cast<int32_t>(call_virtual(c, t.addr, DataIO::read_slot, {at}));
 		push_back(c, r.turns(), t.addr);
 		r.turn_count() += 1;
 		if (n <= 0) return 0;
@@ -362,7 +362,7 @@ int32_t read(Cpu& c, Replay r, gaddr<const uint8_t> bytes) {
 	return total;
 }
 
-int32_t size(Cpu& c, Replay r) { return each(c, r.cursor(), r.turns(), DataIO::record_size, 0, 8); }
+int32_t size(Cpu& c, Replay r) { return each(c, r.cursor(), r.turns(), DataIO::record_size_slot, 0, 8); }
 
 // The turn's block (its turn and unknown_20), its count of entries, then
 // the entries.
@@ -370,7 +370,7 @@ int32_t write_turn(Cpu& c, ReplayTurn t, gaddr<uint8_t> bytes) {
 	t.io().set_block(c, t, turn_block);
 	const int32_t n = static_cast<int32_t>(call_method(c, civ3_dataio_write, t.addr, {bytes.addr}));
 	Field<int32_t>(c.mem, bytes.addr + u32(n)) = t.entry_count();
-	return each(c, t.cursor(), t.entries(), DataIO::write, bytes.addr + u32(n) + 4, n + 4);
+	return each(c, t.cursor(), t.entries(), DataIO::write_slot, bytes.addr + u32(n) + 4, n + 4);
 }
 
 // As the log's read, each entry added (the count up) before its read's
@@ -383,7 +383,7 @@ int32_t read_turn(Cpu& c, ReplayTurn t, gaddr<const uint8_t> bytes) {
 	int32_t total = n + 4;
 	for (int32_t i = 0; i < count; ++i) {
 		const ReplayEntry e = new_entry(c);
-		const int32_t m = static_cast<int32_t>(call_virtual(c, e.addr, DataIO::read, {at}));
+		const int32_t m = static_cast<int32_t>(call_virtual(c, e.addr, DataIO::read_slot, {at}));
 		push_back(c, t.entries(), e.addr);
 		t.entry_count() += 1;
 		if (m <= 0) return 0;
@@ -398,7 +398,7 @@ int32_t turn_size(Cpu& c, ReplayTurn t) {
 	t.io().set_block(c, t, turn_block);
 	const int32_t n = static_cast<int32_t>(call_method(c, civ3_dataio_record_size, t.addr));
 	if (n <= 0) return 0;
-	return each(c, t.cursor(), t.entries(), DataIO::record_size, 0, n + 4);
+	return each(c, t.cursor(), t.entries(), DataIO::record_size_slot, 0, n + 4);
 }
 
 // The entry's block, from its kind to its other player's dword (with the

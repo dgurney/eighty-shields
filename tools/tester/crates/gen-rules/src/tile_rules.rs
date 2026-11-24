@@ -11,7 +11,7 @@
 //!   civ3/game/biq/terrain.cpp), and their count;
 //! - rule-map: the map that the tiles' terrain rules ask for a terrain's TERR record (a
 //!   global, tile_map): random bytes but for its vtable, whose slot 0x8c
-//!   (Map::scenario_record) writes the record of the terrain asked for, of the map's
+//!   (Map::scenario_record_slot) writes the record of the terrain asked for, of the map's
 //!   TERRAINS (rule_terrain_record), and the terrain each worker job makes (map.h's 0x54,
 //!   0x14 apart), one of the 14 or any (14); each record's worker job (0x70) none or one of
 //!   the JOBS, and its pollution effect (0x74) none, a terrain or any.

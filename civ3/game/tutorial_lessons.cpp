@@ -114,7 +114,7 @@ uint32_t tile_of(rc::Cpu& c, uint32_t depth, Unit u) { return method_at(c, depth
 // Here all seven are passed, which puts the same values in the same slots.
 uint32_t nearest_city(rc::Cpu& c, uint32_t depth, Unit u) {
 	const uint32_t tile = tile_of(c, depth, u);
-	const auto landmass = static_cast<int16_t>(virtual_at(c, depth, tile, Tile::get_landmass, {none, none, 0}));
+	const auto landmass = static_cast<int16_t>(virtual_at(c, depth, tile, Tile::get_landmass_slot, {none, none, 0}));
 	return call_at(c, depth, civ3_find_nearest_city,
 	               {u32(u.x()), u32(u.y()), u32(u.owner()), u32(int32_t{landmass}), none, none, 0});
 }
@@ -160,7 +160,7 @@ int32_t resource_near(rc::Cpu& c, Unit u, bool luxury) {
 		if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
 		const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
 		const uint32_t tile = method_at(c, depth, civ3_map_tile, globals::map, {index});
-		const auto r = static_cast<int32_t>(virtual_at(c, depth, tile, Tile::get_resource));
+		const auto r = static_cast<int32_t>(virtual_at(c, depth, tile, Tile::get_resource_slot));
 		if (r == -1) continue;
 		if ((static_cast<uint8_t>(method_at(c, depth, civ3_resource_is_luxury, good(c, r))) != 0) != luxury) continue;
 		if (!static_cast<uint8_t>(method_at(c, depth, civ3_resource_is_tradable, good(c, r)))) continue;
@@ -342,7 +342,7 @@ bool mine_lesson(rc::Cpu& c, Tutorial self, Unit u) {
 	constexpr uint32_t depth = 0xc;
 	if (self.given()[Tutorial::mine]) return false;
 	if (!can_do(c, depth, u, job_mine)) return false;
-	const auto terrain = [&] { return static_cast<int32_t>(virtual_at(c, depth, tile_of(c, depth, u), Tile::terrain_type)); };
+	const auto terrain = [&] { return static_cast<int32_t>(virtual_at(c, depth, tile_of(c, depth, u), Tile::terrain_type_slot)); };
 	uint32_t text;
 	if (terrain() == Tile::mountains) text = self.texts()[3];
 	else if (terrain() == Tile::hills) text = self.texts()[2];

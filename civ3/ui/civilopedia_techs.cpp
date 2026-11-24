@@ -78,8 +78,8 @@ void civilopedia_tech_page(rc::Cpu& c, CivilopediaEntry self) {
 	page.head(self, 0x80002108);
 	page.read_texts(self, reader, key);
 	if (Page::describes(self)) {
-		virtual_at(c, depth, rows_bar, Window::close);
-		virtual_at(c, depth, columns_bar, Window::close);
+		virtual_at(c, depth, rows_bar, Window::close_slot);
+		virtual_at(c, depth, columns_bar, Window::close_slot);
 		pedia.page_scrolled() = 0;
 		page.paragraphs(self.more_lines(), self.more_count());
 		return;
@@ -147,13 +147,13 @@ void civilopedia_tech_page(rc::Cpu& c, CivilopediaEntry self) {
 		if (rows > 3) {
 			call_at(c, depth, civ3_scroll_bar_defaults_large);
 			direct_at<scroll_bar_set_range>(c, depth, ScrollBar(c, rows_bar), 0, rows - 3);
-			virtual_at(c, depth, rows_bar, Window::open, {0});
+			virtual_at(c, depth, rows_bar, Window::open_slot, {0});
 			pedia.row() = 0;
 		}
 		if (widest > 4) {
 			call_at(c, depth, civ3_scroll_bar_defaults_large);
 			direct_at<scroll_bar_set_range>(c, depth, ScrollBar(c, columns_bar), 0, widest - 4);
-			virtual_at(c, depth, columns_bar, Window::open, {0});
+			virtual_at(c, depth, columns_bar, Window::open_slot, {0});
 			pedia.column() = 0;
 		}
 		pedia.page_scrolled() = 1;
@@ -271,9 +271,9 @@ void civilopedia_tech_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t
 
 void civilopedia_tech_leave(rc::Cpu& c, CivilopediaEntry) {
 	const Civilopedia pedia(c, globals::civilopedia);
-	pedia.row_scroll().call_virtual(c, Window::close);
+	pedia.row_scroll().call_virtual(c, Window::close_slot);
 	pedia.row() = 0;
-	pedia.column_scroll().call_virtual(c, Window::close);
+	pedia.column_scroll().call_virtual(c, Window::close_slot);
 	pedia.column() = 0;
 	pedia.page_scrolled() = 0;
 }

@@ -150,12 +150,12 @@ void city_form_button(rc::Cpu& c, CityForm self, int32_t id) {
 	    (multiplayer(c) || !yes(call_method(c, civ3_game_has_debug_bit, globals::game, {4}))) &&
 	    id != CityForm::close_id && id != CityForm::city_view_id)
 		return;
-	const auto redraw = [&] { call_virtual(c, self.addr, Window::refresh); };
+	const auto redraw = [&] { call_virtual(c, self.addr, Window::refresh_slot); };
 	switch (id) {
 	case CityForm::production_id:
 		if (self.list_shown()) {
 			call(c, civ3_play_sound_effect, {8});
-			call_virtual(c, self.queue_window().addr, Window::close);
+			call_virtual(c, self.queue_window().addr, Window::close_slot);
 			direct<city_form_close_production>(c, self);
 			direct<city_form_close_queue>(c, self);
 		} else {
@@ -409,7 +409,7 @@ void city_form_production_open(rc::Cpu& c, CityForm self, uint32_t) {
 	virtual_at(c, depth, part.addr, ListBoxBase::attach, {self.queue_window().addr, 5, u32(top), 0x20});
 	direct_at<list_box_select_row>(c, depth, list.box(), -1, 1);
 	list_form(list).window().flags() |= list_flag_80000;
-	virtual_at(c, depth, list_form(list).addr, Window::open, {0});
+	virtual_at(c, depth, list_form(list).addr, Window::open_slot, {0});
 	self.list_shown() = 1;
 }
 
@@ -481,8 +481,8 @@ void city_form_queue_fill(rc::Cpu& c, CityForm self) {
 	box.on_select() = entries::city_form_queue_choose;
 	list_form(list).window().flags() |= list_flag_80000;
 	self.queue_shown() = 1;
-	virtual_at(c, depth, list_form(list).addr, Window::open, {0});
-	virtual_at(c, depth, self.addr, Window::refresh);
+	virtual_at(c, depth, list_form(list).addr, Window::open_slot, {0});
+	virtual_at(c, depth, self.addr, Window::refresh_slot);
 }
 
 void city_form_queue_open(rc::Cpu& c, CityForm self) {
@@ -490,11 +490,11 @@ void city_form_queue_open(rc::Cpu& c, CityForm self) {
 	call_method(c, civ3_sprite_draw, self.queue_box().addr, {queue_surface(self), 0, 0, 0});
 	const uint32_t font = call(c, civ3_font_get, {0xa, 1, 0});
 	draw_queue_title(c, self, font, self.queue_texts()[0]);
-	call_virtual(c, window.addr, Window::open, {0});
+	call_virtual(c, window.addr, Window::open_slot, {0});
 	if (!self.queue_shown()) direct<city_form_queue_fill>(c, self);
 	direct<city_form_production_open>(c, self, 1u);
 	draw_queue_bar(c, self);
-	call_virtual(c, window.addr, Window::present);
+	call_virtual(c, window.addr, Window::present_slot);
 }
 
 void city_list_relabel(rc::Cpu& c, TaggedListBox self, uint32_t alternate) {
@@ -526,15 +526,15 @@ uint32_t city_form_key_up_down(rc::Cpu& c, CityForm self, uint32_t key, uint32_t
 			shift = held;
 			direct<city_list_relabel>(c, self.production_list(), alternate);
 			direct<city_form_list_refresh>(c, self.production_list());
-			call_virtual(c, list_form(self.production_list()).addr, Window::close);
-			call_virtual(c, list_form(self.queue_list()).addr, Window::close);
+			call_virtual(c, list_form(self.production_list()).addr, Window::close_slot);
+			call_virtual(c, list_form(self.queue_list()).addr, Window::close_slot);
 			call_method(c, civ3_sprite_draw, self.queue_box().addr, {queue_surface(self), 0, 0, 0});
 			const uint32_t font = call(c, civ3_font_get, {0xa, 1, 0});
 			const uint32_t color = color_held ? 0x80007c00u : 0x80000000u;
 			call_method(c, civ3_surface_set_style0, queue_surface(self), {color, ~0u, 2, 2});
 			draw_queue_title(c, self, font, title);
-			call_virtual(c, list_form(self.production_list()).addr, Window::open, {0});
-			call_virtual(c, list_form(self.queue_list()).addr, Window::open, {0});
+			call_virtual(c, list_form(self.production_list()).addr, Window::open_slot, {0});
+			call_virtual(c, list_form(self.queue_list()).addr, Window::open_slot, {0});
 			draw_queue_bar(c, self);
 		};
 		if ((key & shift_key) && call_method(c, civ3_window_shown, window.addr) && !shift) {
@@ -559,12 +559,12 @@ void city_form_wheel(rc::Cpu& c, CityForm self, int32_t delta, int32_t x, int32_
 		if (self.first_unit_row() >= self.units_rows()) return;
 		++self.first_unit_row();
 	}
-	call_virtual(c, self.addr, Window::refresh);
+	call_virtual(c, self.addr, Window::refresh_slot);
 }
 
 void city_form_units_scroll(rc::Cpu& c, CityForm self, int32_t, int32_t position) {
 	self.first_unit_row() = position;
-	call_virtual(c, self.addr, Window::refresh);
+	call_virtual(c, self.addr, Window::refresh_slot);
 }
 
 uint32_t city_form_order_text(rc::Cpu& c, CityForm self, int32_t id, int32_t use_stored, int32_t type) {

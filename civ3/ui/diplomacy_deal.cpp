@@ -284,8 +284,8 @@ bool player_capitals_share_landmass(rc::Cpu& c, Player p, int32_t q) {
 	};
 	const Tile here = tile(mine);
 	const Tile there = tile(theirs);
-	const int16_t theirs_landmass = static_cast<int16_t>(call_virtual(c, there.addr, Tile::get_landmass));
-	return static_cast<int16_t>(call_virtual(c, here.addr, Tile::get_landmass)) == theirs_landmass;
+	const int16_t theirs_landmass = static_cast<int16_t>(call_virtual(c, there.addr, Tile::get_landmass_slot));
+	return static_cast<int16_t>(call_virtual(c, here.addr, Tile::get_landmass_slot)) == theirs_landmass;
 }
 
 void mp_send_alliance_peace(rc::Cpu& c, uint32_t self, int32_t from, int32_t to) {

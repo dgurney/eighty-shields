@@ -39,6 +39,8 @@ struct WorldSize : View<WorldSize, WorldSizeLayout> {
 
 namespace world_size {
 
+int32_t read(rc::Cpu& c, WorldSize r, gaddr<CrtFile> file);
+
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
 int32_t write(rc::Cpu& c, WorldSize r, gaddr<CrtFile> file);
@@ -48,3 +50,4 @@ int32_t write(rc::Cpu& c, WorldSize r, gaddr<CrtFile> file);
 } // namespace civ3::biq
 
 CIV3_NATIVE(thiscall, civ3::biq::world_size::write, biq_world_size_write);
+CIV3_NATIVE(thiscall, civ3::biq::world_size::read, biq_world_size_read);

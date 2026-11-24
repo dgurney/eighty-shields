@@ -147,7 +147,7 @@ void resize(Cpu& c, uint32_t depth, CampaignRecord record, int32_t target, Campa
 // The record's size in bytes, through its vtable, as the file's: 1.1 times
 // it, truncated.
 uint32_t file_size(Cpu& c, uint32_t depth, CampaignRecord record) {
-	const int32_t size = static_cast<int32_t>(civ3::virtual_at(c, depth, record.addr, DataIO::record_size));
+	const int32_t size = static_cast<int32_t>(civ3::virtual_at(c, depth, record.addr, DataIO::record_size_slot));
 	return static_cast<uint32_t>(
 		civ3::ftol(static_cast<double>(size) * static_cast<double>(civ3::load<float>(c.mem, globals::float_1_1))));
 }
@@ -160,7 +160,7 @@ void read_or_create(Cpu& c, uint32_t depth, CampaignRecord record, MappedFile ma
 		civ3::direct_at<civ3::hall_of_fame::record_create>(c, depth, record);
 		return;
 	}
-	civ3::virtual_at(c, depth, record.addr, DataIO::read, {view});
+	civ3::virtual_at(c, depth, record.addr, DataIO::read_slot, {view});
 	civ3::direct_at<engine::mapped_file_close>(c, depth, mapped);
 }
 
@@ -170,7 +170,7 @@ void write(Cpu& c, uint32_t depth, CampaignRecord record, MappedFile mapped) {
 	const uint32_t size = file_size(c, depth, record);
 	const uint32_t view =
 		civ3::direct_at<engine::mapped_file_create>(c, depth, mapped, record_file(c), size, 1u).addr;
-	civ3::virtual_at(c, depth, record.addr, DataIO::write, {view});
+	civ3::virtual_at(c, depth, record.addr, DataIO::write_slot, {view});
 	civ3::direct_at<engine::mapped_file_close>(c, depth, mapped);
 	civ3::direct_at<engine::mapped_file_destruct>(c, depth, mapped);
 }
@@ -201,7 +201,7 @@ uint32_t difficulty_name(const Cpu& c, int32_t i) {
 }
 uint32_t civilization_noun(Cpu& c, uint32_t depth, int32_t i) {
 	const uint32_t civ = civ3::the_scenario(c).civilizations()[static_cast<uint32_t>(i)].addr;
-	return civ3::virtual_at(c, depth, civ, civ3::biq::Civilization::get_noun);
+	return civ3::virtual_at(c, depth, civ, civ3::biq::Civilization::get_noun_slot);
 }
 
 // The Campaigns screen's pieces: jgl's image's vtable slots of its height
@@ -663,7 +663,7 @@ CIV3_THISCALL(campaign_entry_delete, 1) {
 	return self;
 }
 
-// An entry's read (DataIO::read, slot 0xc) from `bytes`: its version's
+// An entry's read (DataIO::read_slot, slot 0xc) from `bytes`: its version's
 // record, then the one of its fields from its name to its race, then, from
 // version 1, its names'. The bytes read.
 CIV3_THISCALL(campaign_entry_read, 1) {

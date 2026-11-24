@@ -86,7 +86,7 @@ Tile tile_there(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
 	return civ3::direct_at<civ3::map::tile>(c, depth, map, tile_index(map, x, y));
 }
 bool is_water(Cpu& c, uint32_t depth, const Tile& t) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::is_water)) != 0;
+	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::is_water_slot)) != 0;
 }
 
 // The bonus of a player's difficulty against barbarians, and the Great

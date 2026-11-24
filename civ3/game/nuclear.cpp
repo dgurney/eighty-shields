@@ -91,7 +91,7 @@ void flags(Cpu& c, Tile t, uint32_t slot, uint32_t mask, int32_t x = -1, int32_t
 	civ3::call_virtual(c, t.addr, slot, {0, mask, u32(x), u32(y)});
 }
 int32_t building(Cpu& c, Tile t) {
-	return static_cast<int16_t>(civ3::call_virtual(c, t.addr, Tile::get_building));
+	return static_cast<int16_t>(civ3::call_virtual(c, t.addr, Tile::get_building_slot));
 }
 // Both callers pass addresses of these offsets; the rest of their local
 // frames is dead. Calls under the two live slots cannot overwrite them.
@@ -115,7 +115,7 @@ bool prepare_nuke(Cpu& c, Unit u, int32_t x, int32_t y) {
 	for (uint32_t p = 0; p < 32; ++p) Field<uint8_t>(c.mem, globals::nuke_victims + p) = 0;
 	blast_area(c, x, y, [&](int32_t nx, int32_t ny) {
 		const Tile t = direct<map::tile_at>(c, nx, ny);
-		const uint32_t territory = static_cast<uint8_t>(call_virtual(c, t.addr, Tile::get_territory));
+		const uint32_t territory = static_cast<uint8_t>(call_virtual(c, t.addr, Tile::get_territory_slot));
 		if (territory != 0 && territory != u32(u.owner())) Field<uint8_t>(c.mem, globals::nuke_victims + territory) = 1;
 		const int32_t holder = direct<map::holder_at>(c, nx, ny, u.owner(), false);
 		if (holder > 0 && holder != u.owner()) Field<uint8_t>(c.mem, globals::nuke_victims + u32(holder)) = 1;
@@ -222,7 +222,7 @@ void nuke_blast(Cpu& c, Unit u, int32_t x, int32_t y, gaddr<uint8_t> victims) {
 			const uint32_t colony = IdList(c, globals::colony_list).object(building(c, t));
 			if (colony) call_method(c, civ3_colony_remove, colony, {1});
 		}
-		if (has(c, t, Tile::has_airfield)) {
+		if (has(c, t, Tile::has_airfield_slot)) {
 			for (int32_t id = 0; id <= the_unit_list(c).last(); ++id) {
 				const Unit aircraft = find_unit(the_unit_list(c), id);
 				if (aircraft && aircraft.x() == nx && aircraft.y() == ny && type_of(c, aircraft).unit_class() == UnitType::air)
@@ -231,17 +231,17 @@ void nuke_blast(Cpu& c, Unit u, int32_t x, int32_t y, gaddr<uint8_t> victims) {
 			const uint32_t base = IdList(c, globals::airbase_list).object(building(c, t));
 			if (base) call_method(c, civ3_airfield_remove, base, {1});
 		}
-		if (has(c, t, Tile::has_radar)) call_method(c, civ3_map_remove_radar_tower, globals::map, {u32(nx), u32(ny)});
+		if (has(c, t, Tile::has_radar_slot)) call_method(c, civ3_map_remove_radar_tower, globals::map, {u32(nx), u32(ny)});
 		if (has(c, t, Tile::has_outpost)) call_method(c, civ3_map_remove_outpost, globals::map, {u32(nx), u32(ny)});
-		if (has(c, t, Tile::has_camp)) {
-			flags(c, t, Tile::clear_flags, 0x80);
-			const int16_t tribe = static_cast<int16_t>(call_virtual(c, t.addr, Tile::get_barbarian_tribe));
+		if (has(c, t, Tile::has_camp_slot)) {
+			flags(c, t, Tile::clear_flags_slot, 0x80);
+			const int16_t tribe = static_cast<int16_t>(call_virtual(c, t.addr, Tile::get_barbarian_tribe_slot));
 			the_game(c).unknown_070()[u32(tribe)] = 0;
-			call_virtual(c, t.addr, Tile::set_barbarian_tribe, {~0u});
+			call_virtual(c, t.addr, Tile::set_barbarian_tribe_slot, {~0u});
 		}
-		if (!direct<tile::has_city>(c, t)) flags(c, t, Tile::clear_flags, 3, nx, ny);
-		flags(c, t, Tile::clear_flags, 0x3c);
-		if (!direct<tile::has_city>(c, t) && !direct<tile::is_water>(c, t)) flags(c, t, Tile::set_flags, 0x40, nx, ny);
+		if (!direct<tile::has_city>(c, t)) flags(c, t, Tile::clear_flags_slot, 3, nx, ny);
+		flags(c, t, Tile::clear_flags_slot, 0x3c);
+		if (!direct<tile::has_city>(c, t) && !direct<tile::is_water>(c, t)) flags(c, t, Tile::set_flags_slot, 0x40, nx, ny);
 		for (int32_t id = 0; id <= the_unit_list(c).last(); ++id) {
 			const Unit target = find_unit(the_unit_list(c), id);
 			if (!target || target.x() != nx || target.y() != ny || direct<has_ability>(c, target, 0x10)) continue;
@@ -257,7 +257,7 @@ void nuke_blast(Cpu& c, Unit u, int32_t x, int32_t y, gaddr<uint8_t> victims) {
 				remove_unit(c, target);
 			}
 		}
-		const int32_t terrain = static_cast<int32_t>(call_virtual(c, t.addr, Tile::terrain_rule_74));
+		const int32_t terrain = static_cast<int32_t>(call_virtual(c, t.addr, Tile::terrain_rule_74_slot));
 		if (terrain != -1 && terrain < 4)
 			call_method(c, civ3_map_change_tile_terrain, globals::map, {u32(terrain), u32(nx), u32(ny)});
 		call_method(c, civ3_sight_reveal_tile, player(c, u32(u.owner())).addr, {u32(nx), u32(ny)});

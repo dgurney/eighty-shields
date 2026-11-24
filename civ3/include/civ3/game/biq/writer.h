@@ -12,7 +12,7 @@
 #pragma once
 
 #include "civ3/crt/runtime.h"
-#include "civ3/guest/override.h"
+#include "civ3/guest/bytes.h"
 
 namespace civ3::biq {
 
@@ -21,11 +21,11 @@ public:
 	// The start noted and the length written as 0, from the file's slot of a
 	// thiscall `(file)`, or from `length_at`; calls are made `depth` bytes
 	// below the writer's entry esp.
-	RecordWriter(rc::Cpu& c, gaddr<CrtFile> f) : RecordWriter(c, f, c.esp + 4) {}
-	RecordWriter(rc::Cpu& c, gaddr<CrtFile> f, uint32_t length_at, uint32_t depth = 0)
+	RecordWriter(rc::Cpu& c, gaddr<CrtFile> f) : RecordWriter(c, f, Frame(c).arg<uint32_t>(0).ptr()) {}
+	RecordWriter(rc::Cpu& c, gaddr<CrtFile> f, gaddr<uint32_t> length_at, uint32_t depth = 0)
 		: c_(c), f_(f), length_at_(length_at), depth_(depth), start_(direct_at<crt::ftell>(c, depth, f)) {
-		rc::wr32(c.mem, length_at, 0);
-		direct_at<crt::fwrite>(c, depth, length_at, 4u, 1u, f);
+		deref(c, length_at) = 0;
+		direct_at<crt::fwrite>(c, depth, length_at.as<const void>(), 4u, 1u, f);
 	}
 
 	// `size` bytes at `at`: fields that the original writes as one.
@@ -43,8 +43,8 @@ public:
 	int32_t finish() {
 		const int32_t end = direct_at<crt::ftell>(c_, depth_, f_);
 		direct_at<crt::fseek>(c_, depth_, f_, start_, seek_set);
-		rc::wr32(c_.mem, length_at_, written_);
-		direct_at<crt::fwrite>(c_, depth_, length_at_, 4u, 1u, f_);
+		deref(c_, length_at_) = written_;
+		direct_at<crt::fwrite>(c_, depth_, length_at_.as<const void>(), 4u, 1u, f_);
 		return direct_at<crt::fseek>(c_, depth_, f_, end, seek_set);
 	}
 
@@ -53,7 +53,8 @@ private:
 
 	rc::Cpu& c_;
 	gaddr<CrtFile> f_;
-	uint32_t length_at_, depth_;
+	gaddr<uint32_t> length_at_;
+	uint32_t depth_;
 	int32_t start_;
 	uint32_t written_ = 0;
 };

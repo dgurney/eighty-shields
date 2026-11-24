@@ -301,8 +301,8 @@ bool can_see_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	const UnitType type = type_of(c, u.type());
 	if (type.unit_class() == UnitType::sea && (u.state() == fortified || u.state() == state_0f) && d <= 3) {
 		const auto tile = [&](int32_t tx, int32_t ty) { return direct<map::tile>(c, map, tile_index(map, tx, ty)); };
-		const auto landmass = [&](const Tile& t) { return static_cast<int16_t>(call_virtual(c, t.addr, Tile::get_landmass)); };
-		if (static_cast<uint8_t>(call_virtual(c, tile(x, y).addr, Tile::is_water))) {
+		const auto landmass = [&](const Tile& t) { return static_cast<int16_t>(call_virtual(c, t.addr, Tile::get_landmass_slot)); };
+		if (static_cast<uint8_t>(call_virtual(c, tile(x, y).addr, Tile::is_water_slot))) {
 			if (landmass(tile(x, y)) == landmass(tile(ux, uy))) return true;
 		}
 	}
@@ -375,7 +375,7 @@ int32_t fortification_bonus(rc::Cpu& c, Unit u) {
 	if (type_of(c, outer.type()).unit_class() != UnitType::land) return 0;
 	const Map map = the_map(c);
 	const Tile t = direct<map::tile>(c, map, tile_index(map, outer.x(), outer.y()));
-	if (static_cast<uint8_t>(call_virtual(c, t.addr, Tile::is_water))) return 0;
+	if (static_cast<uint8_t>(call_virtual(c, t.addr, Tile::is_water_slot))) return 0;
 	if (outer.state() != Unit::fortified) return 0;
 	if (direct<moves_left>(c, outer) <= 0) return 0;
 	return Field<int32_t>(c.mem, globals::scenario_fortification_defence_bonus);
@@ -467,7 +467,7 @@ int32_t max_move_points(rc::Cpu& c, UnitType t, int32_t owner) {
 			moves += 2 * static_cast<uint32_t>(road_rate(c));
 		const Civilization civ =
 			Ptr<Civilization>(c.mem, globals::scenario_civilizations)[static_cast<uint32_t>(race_of(c, owner))];
-		if (static_cast<uint8_t>(call_virtual(c, civ.addr, Civilization::has_trait, {Civilization::seafaring})))
+		if (static_cast<uint8_t>(call_virtual(c, civ.addr, Civilization::has_trait_slot, {Civilization::seafaring})))
 			moves += static_cast<uint32_t>(road_rate(c));
 	}
 	return static_cast<int32_t>(moves);

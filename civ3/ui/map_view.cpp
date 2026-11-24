@@ -137,7 +137,7 @@ uint32_t main_screen_unit_at(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, 
 			} else if (type.unit_class() == biq::UnitType::land) {
 				const Map m = the_map(c);
 				const auto i = static_cast<int32_t>((u32(m.width() >> 1) * u32(u.y()) + ((u32(u.x()) & 0xffff) >> 1)) & 0xffff);
-				if (!static_cast<uint8_t>(virtual_at(c, depth, direct_at<map::tile>(c, depth, m, i).addr, Tile::is_water)) &&
+				if (!static_cast<uint8_t>(virtual_at(c, depth, direct_at<map::tile>(c, depth, m, i).addr, Tile::is_water_slot)) &&
 				    u.state() == Unit::fortified) {
 					const int32_t used = u.moves_used();
 					const int32_t left = direct_at<units::max_move_points>(c, depth, u) - used;
@@ -157,7 +157,7 @@ uint32_t main_screen_unit_at(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, 
 		}
 	}
 	const uint32_t land = best[0], sea = best[1], air = best[2];
-	if (static_cast<uint8_t>(virtual_at(c, depth, direct_at<map::tile>(c, depth, map, index()).addr, Tile::is_water)))
+	if (static_cast<uint8_t>(virtual_at(c, depth, direct_at<map::tile>(c, depth, map, index()).addr, Tile::is_water_slot)))
 		return sea ? sea : air ? air : land;
 	return land ? land : sea ? sea : air;
 }

@@ -90,7 +90,7 @@ civ3::biq::Civilization civilization(const Cpu& c, int32_t race) {
 	return civ3::Ptr<civ3::biq::Civilization>(c.mem, civ3::globals::scenario_civilizations)[u32(race)];
 }
 int32_t aggression(Cpu& c, int32_t race) {
-	return static_cast<int32_t>(civ3::call_virtual(c, civilization(c, race).addr, civ3::biq::Civilization::effective_aggression));
+	return static_cast<int32_t>(civ3::call_virtual(c, civilization(c, race).addr, civ3::biq::Civilization::effective_aggression_slot));
 }
 int32_t count_bits(Cpu& c, uint32_t bits) { return static_cast<int32_t>(civ3::call(c, civ3_count_bits, {bits})); }
 int32_t draw(Cpu& c, int32_t limit) {
@@ -108,7 +108,7 @@ int32_t half_map(const Cpu& c) {
 }
 // A slot of the player's that answers a value of two arguments.
 int32_t mood(Cpu& c, Player p, int32_t other) {
-	return static_cast<int32_t>(civ3::call_virtual(c, p.addr, Player::mood_toward, {u32(other), 0}));
+	return static_cast<int32_t>(civ3::call_virtual(c, p.addr, Player::mood_toward_slot, {u32(other), 0}));
 }
 
 } // namespace
@@ -214,7 +214,7 @@ int32_t attitude_toward(Cpu& c, Player p, int32_t other, bool alone) {
 		}
 	}
 	int32_t total = direct<diplomacy::by_affinity>(
-		c, static_cast<int32_t>(call_virtual(c, p.addr, Player::compare_races, {u32(other)})), s, false);
+		c, static_cast<int32_t>(call_virtual(c, p.addr, Player::compare_races_slot, {u32(other)})), s, false);
 	// What the players it has contact with think of the other, by its
 	// affinity with each.
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
@@ -227,7 +227,7 @@ int32_t attitude_toward(Cpu& c, Player p, int32_t other, bool alone) {
 		v = plus(v, at_most(their_relation(c, q, other, r_sneak_attacks), 1));
 		v = plus(v, at_most(their_relation(c, q, other, 16), 8));
 		v = plus(at_most(their_relation(c, q, other, r_units_lost), 1), v);
-		const auto affinity = static_cast<int32_t>(call_virtual(c, p.addr, Player::compare_races, {u32(q)}));
+		const auto affinity = static_cast<int32_t>(call_virtual(c, p.addr, Player::compare_races_slot, {u32(q)}));
 		total = plus(total, direct<diplomacy::by_affinity>(c, affinity, v, false));
 	}
 	if (total < 0 && p.at_war()[u32(other)]) total = 0;
@@ -238,7 +238,7 @@ int32_t attitude_toward(Cpu& c, Player p, int32_t other, bool alone) {
 }
 
 int32_t mood_toward(Cpu& c, Player p, int32_t other, int32_t alone) {
-	const auto attitude = static_cast<int32_t>(call_virtual(c, p.addr, Player::attitude_toward, {u32(other), u32(alone)}));
+	const auto attitude = static_cast<int32_t>(call_virtual(c, p.addr, Player::attitude_toward_slot, {u32(other), u32(alone)}));
 	const int32_t half = half_map(c);
 	if (attitude < -half / 10) return 0;
 	if (attitude > half / 10) return mood_hostile;
@@ -324,7 +324,7 @@ int32_t war_target_value(Cpu& c, Player p, int32_t other) {
 		const int32_t index = static_cast<int32_t>(
 			(u32(times(map.width() >> 1, int32_t{capital.y()}))
 		     + (u32(static_cast<uint16_t>(capital.x())) >> 1)) & 0xFFFF);
-		const auto landmass = static_cast<int16_t>(call_virtual(c, direct<map::tile>(c, map, index).addr, Tile::get_landmass));
+		const auto landmass = static_cast<int16_t>(call_virtual(c, direct<map::tile>(c, map, index).addr, Tile::get_landmass_slot));
 		call(c, civ3_find_nearest_city,
 		     {u32(int32_t{capital.x()}), u32(int32_t{capital.y()}), u32(other), u32(int32_t{landmass}), 0xFFFFFFFFu,
 		      0xFFFFFFFFu, 0});
@@ -380,7 +380,7 @@ void choose_war(Cpu& c, Player p) {
 	}
 	if (target == -1) return;
 	p.contact()[u32(target)] |= contact_war_plotted;
-	call_virtual(c, p.addr, Player::recompute_landmasses, {war_plotted_arg});
+	call_virtual(c, p.addr, Player::recompute_landmasses_slot, {war_plotted_arg});
 }
 
 } // namespace civ3::players

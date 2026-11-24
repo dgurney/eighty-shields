@@ -181,7 +181,7 @@ void player_setup_draw_civilizations(rc::Cpu& c, PlayerSetup self) {
 		}
 		const State state = style_choice(c, self, self.civilization() == k, self.hovered() == k);
 		draw(c, self, sprite_of(globals::round_button_sprites, state), x - 0x14, y);
-		const uint32_t name = k == count ? label(c, 0x884) : call_virtual(c, record(c, k), biq::Civilization::get_name);
+		const uint32_t name = k == count ? label(c, 0x884) : call_virtual(c, record(c, k), biq::Civilization::get_name_slot);
 		call_method(c, civ3_surface_draw_wrapped_right, surface_of(self), {name, u32(x - 0x19), u32(text_y(c, self, y)), 0x88});
 		++n;
 	}
@@ -200,7 +200,7 @@ void player_setup_draw_leader_title(rc::Cpu& c, PlayerSetup self, int32_t limit)
 	const auto own = [&](const auto& field) { return ptr(c, field.addr)[0] != 0; };
 	if (civ > 0 && civ < limit) {
 		const auto of_civ = [&](uint32_t slot) { return call_virtual(c, record(c, self.civilization()), slot); };
-		const uint32_t noun = own(custom.noun()) ? custom.noun().addr : of_civ(biq::Civilization::get_noun);
+		const uint32_t noun = own(custom.noun()) ? custom.noun().addr : of_civ(biq::Civilization::get_noun_slot);
 		const uint32_t name = own(custom.leader_name()) ? custom.leader_name().addr : of_civ(biq::Civilization::get_leader_name);
 		const uint32_t title =
 		    own(custom.leader_title()) ? custom.leader_title().addr : of_civ(biq::Civilization::get_leader_title);
@@ -212,7 +212,7 @@ void player_setup_draw_leader_title(rc::Cpu& c, PlayerSetup self, int32_t limit)
 		// Its traits in brackets after it.
 		bool any = false;
 		for (int32_t k = 0; k < 8; ++k) {
-			if ((call_virtual(c, record(c, self.civilization()), biq::Civilization::has_trait, {u32(k)}) & 0xff) == 0) continue;
+			if ((call_virtual(c, record(c, self.civilization()), biq::Civilization::has_trait_slot, {u32(k)}) & 0xff) == 0) continue;
 			if (any) {
 				append(c, globals::str_comma_space);
 			} else {

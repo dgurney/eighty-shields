@@ -130,7 +130,7 @@ void set_capital(rc::Cpu& c, Player p, City city) {
 void cities_rush_unit(rc::Cpu& c, Player p) {
 	for (int32_t i = 0; i <= the_city_list(c).last(); ++i)
 		if (const City city = find_city(the_city_list(c), i); city && int32_t{city.owner()} == p.id())
-			call_virtual(c, city.addr, City::rush_unit);
+			call_virtual(c, city.addr, City::rush_unit_slot);
 }
 
 // The land unit type it can build and has a unit of with the best of three
@@ -178,7 +178,7 @@ int32_t best_tech_from(rc::Cpu& c, Player p, int32_t other) {
 	for (int32_t t = 0; t < tech_count(c); ++t) {
 		if (!direct<can_research>(c, p, t)) continue;
 		if (!direct<has_tech>(c, player(c, u32(other)), t)) continue;
-		const int32_t v = static_cast<int32_t>(p.call_virtual(c, Player::tech_value, {u32(t), 0, 0}));
+		const int32_t v = static_cast<int32_t>(p.call_virtual(c, Player::tech_value_slot, {u32(t), 0, 0}));
 		if (v > best) {
 			best = v;
 			best_tech = t;
@@ -201,13 +201,13 @@ City city_for_message(rc::Cpu& c, Player p, int32_t landmass, gaddr<int32_t> tri
 		const int32_t y = quotient(c, static_cast<int32_t>(i), half, "player_city_for_message");
 		const int32_t x = static_cast<int32_t>(u32(y & 1) + u32(static_cast<int32_t>(i) % half) * 2);
 		if (landmass != -1 && tile_at(c, x, y).landmass_of(c) != landmass) continue;
-		if (!tile_at(c, x, y).overlay(c, Tile::has_camp, 0)) continue;
+		if (!tile_at(c, x, y).overlay(c, Tile::has_camp_slot, 0)) continue;
 		const int32_t on = tile_at(c, x, y).landmass_of(c);
 		const City city{c.mem, call(c, civ3_find_nearest_city, {u32(x) & 0xFFFF, u32(y) & 0xFFFF, u32(p.id()), u32(on), none, none, 0})};
 		if (!city || nearest_distance(c) >= camp_near || nearest_distance(c) >= best) continue;
 		if (tribe.addr)
 			Field<int32_t>(c.mem, tribe.addr) =
-			    static_cast<int16_t>(tile_at(c, x, y).call_virtual(c, Tile::get_barbarian_tribe));
+			    static_cast<int16_t>(tile_at(c, x, y).call_virtual(c, Tile::get_barbarian_tribe_slot));
 		best = nearest_distance(c);
 		found = city;
 	}

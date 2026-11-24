@@ -1129,7 +1129,7 @@ pub(crate) fn screen_over_units(cx: &mut Cx, a: i64, units: &[i64], ids: &[i64],
 }
 
 /// The screen of a person's turn (main_screen_end_human_turn, civ3/ui/main_screen.cpp): the keys' screen over the
-/// command unit's world, the unit selected or none, whose turn the screen plays (Unit::take_turn, its vtable's 0x54).
+/// command unit's world, the unit selected or none, whose turn the screen plays (Unit::take_turn_slot, its vtable's 0x54).
 /// The cycle's list stays empty, as the stub of its append adds no unit (main_screen_assemble_units'
 /// unit_id_list_append), and the selection stays, whose stub selects none (main_screen_select_unit): the cycle's going
 /// round (0x004dfc70) and the turn's end without a unit after one moved (0x004dfd2f) are the golden sessions'. Its caller clears the screen's
@@ -1583,7 +1583,7 @@ pub(crate) fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let shown = cx.rng.randrange_to(2) as u8;
         cx.st.write(a + 0x2E1AC, &[shown]);
     }
-    // A group's go-to has its leader take its turn (Unit::take_turn, the unit's vtable's 0x54).
+    // A group's go-to has its leader take its turn (Unit::take_turn_slot, the unit's vtable's 0x54).
     if cx.ctx.function == "main_screen_join" && unit != 0 {
         write_table(cx, unit, &[(0x2C, "unit_count_2c"), (0x50, "thiscall3"), (0x54, "thiscall0")])?;
     }

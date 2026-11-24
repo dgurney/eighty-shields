@@ -175,7 +175,7 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 		case 0x10000002:
 			if (!can(command)) return 1;
 			direct<units::disembark_passengers>(c, u, u.x(), u.y());
-			if (mine_screen()) virtual_at(c, 0, self.addr + MainScreen::main_gui_at, Window::refresh);
+			if (mine_screen()) virtual_at(c, 0, self.addr + MainScreen::main_gui_at, Window::refresh_slot);
 			return 1;
 		case 0x10000004:
 			if (can(command)) set_mode(airlift_mode);
@@ -183,9 +183,9 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 		case 0x10000008: {
 			if (!can(command)) return 1;
 			const int32_t x = u.x(), y = u.y();
-			call_virtual(c, direct<map::tile_at>(c, x, y).addr, Tile::is_water);
+			call_virtual(c, direct<map::tile_at>(c, x, y).addr, Tile::is_water_slot);
 			if (direct<tile::has_city>(c, direct<map::tile_at>(c, x, y))) return 1;
-			if (call_virtual(c, direct<map::tile_at>(c, x, y).addr, Tile::get_overlays, {0}) & 0x1000001fu)
+			if (call_virtual(c, direct<map::tile_at>(c, x, y).addr, Tile::get_overlays_slot, {0}) & 0x1000001fu)
 				call_method(c, civ3_unit_attack_tile, u.addr, {u32(u.x()), u32(u.y()), 0});
 			return 1;
 		}
@@ -248,7 +248,7 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 			if (can(command) && !direct<map::city_site_blocked>(c, the_map(c), u.x(), u.y(), u.owner(), true) &&
 			    (multiplayer(c) ||
 			     direct<units::confirm_war>(
-			         c, u, static_cast<uint8_t>(call_virtual(c, direct<map::tile_at>(c, u.x(), u.y()).addr, Tile::get_territory)),
+			         c, u, static_cast<uint8_t>(call_virtual(c, direct<map::tile_at>(c, u.x(), u.y()).addr, Tile::get_territory_slot)),
 			         true))) {
 				if (mine_screen()) call(c, civ3_advisor_close);
 				call_method(c, civ3_main_screen_found_city, self.addr);

@@ -114,7 +114,7 @@ void tell(rc::Cpu& c, const ScrollBar& self, bool dragging) {
 	if (hook) civ3::call_virtual(c, hook, 0x1c);
 }
 
-void refresh(rc::Cpu& c, const ScrollBar& self) { civ3::call_virtual(c, self.addr, Window::refresh); }
+void refresh(rc::Cpu& c, const ScrollBar& self) { civ3::call_virtual(c, self.addr, Window::refresh_slot); }
 
 // The settings, delay and pictures that an arrow button takes from the bar.
 void set_arrow(rc::Cpu& c, const ScrollBar& self, uint32_t at, uint32_t images) {
@@ -217,10 +217,10 @@ CIV3_THISCALL(scroll_bar_create, 7) {
 	}
 	self.drag() = -1;
 	self.position() = self.minimum();
-	civ3::call_virtual(c, self.addr, Window::open, {0});
+	civ3::call_virtual(c, self.addr, Window::open_slot, {0});
 	if (!(self.background() & 2)) {
-		civ3::call_virtual(c, self.addr + first_at, Window::open, {0});
-		civ3::call_virtual(c, self.addr + last_at, Window::open, {0});
+		civ3::call_virtual(c, self.addr + first_at, Window::open_slot, {0});
+		civ3::call_virtual(c, self.addr + last_at, Window::open_slot, {0});
 	}
 	rc::wr32(c.mem, civ3::globals::scroll_bar_child, 0);
 	return 0;
@@ -319,8 +319,8 @@ CIV3_THISCALL(scroll_bar_thumb_rect, 1) {
 CIV3_THISCALL(scroll_bar_draw, 0) {
 	const ScrollBar self(c, c.ecx);
 	if (const uint32_t jgl = rc::rd32(c.mem, civ3::globals::jgl)) civ3::call_virtual(c, jgl, 0x9c, {1, 1, 1});
-	civ3::call_virtual(c, self.addr + first_at, Window::refresh);
-	civ3::call_virtual(c, self.addr + last_at, Window::refresh);
+	civ3::call_virtual(c, self.addr + first_at, Window::refresh_slot);
+	civ3::call_virtual(c, self.addr + last_at, Window::refresh_slot);
 	civ3::method_at(c, 0x1c, civ3_form_clear, self.addr, {self.settings()[0]});
 	const uint32_t surface = self.form().surface().addr;
 	if (self.border() != -1) {

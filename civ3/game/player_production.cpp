@@ -144,7 +144,7 @@ Tile camp_tile(Cpu& c, int32_t y, uint32_t half_x) {
 // A barbarian unit of the type at (x, y), of the camp's tribe, made a
 // conscript.
 void spawn(Cpu& c, const Player& p, int32_t type, int32_t x, int32_t y, const Tile& camp) {
-	const auto tribe = static_cast<int16_t>(civ3::virtual_at(c, depth, camp.addr, Tile::get_barbarian_tribe));
+	const auto tribe = static_cast<int16_t>(civ3::virtual_at(c, depth, camp.addr, Tile::get_barbarian_tribe_slot));
 	const civ3::Unit u{c.mem, civ3::method_at(c, depth, civ3_player_spawn_unit, p.addr,
 	                                          {u32(type), u32(x), u32(y), u32(int32_t{tribe}), none, 0, 0, none})};
 	if (u) u.experience() = 0;
@@ -167,7 +167,7 @@ void barbarians(Cpu& c, const Player& p) {
 		const int32_t y = quotient(c, i & 0xFFFF, half);
 		const int32_t x = plus(y & 1, times(remainder(c, i & 0xFFFF, half), 2));
 		const uint32_t half_x = (u32(x) & 0xFFFF) >> 1;
-		if (!static_cast<uint8_t>(civ3::virtual_at(c, depth, camp_tile(c, y, half_x).addr, Tile::has_camp, {0})))
+		if (!static_cast<uint8_t>(civ3::virtual_at(c, depth, camp_tile(c, y, half_x).addr, Tile::has_camp_slot, {0})))
 			continue;
 		++camps;
 		const int32_t activity = map.world().barbarian_activity();
@@ -193,7 +193,7 @@ void barbarians(Cpu& c, const Player& p) {
 		const int32_t nx = civ3::direct_at<civ3::map::wrap_x>(c, depth, map, plus(cx, dx));
 		const int32_t ny = civ3::direct_at<civ3::map::wrap_y>(c, depth, map, plus(cy, dy));
 		const Tile there = civ3::direct_at<civ3::map::tile_at>(c, depth, nx, ny);
-		const int16_t landmass = static_cast<int16_t>(civ3::virtual_at(c, depth, there.addr, Tile::get_landmass));
+		const int16_t landmass = static_cast<int16_t>(civ3::virtual_at(c, depth, there.addr, Tile::get_landmass_slot));
 		const civ3::Ptr<civ3::Continent> continents{c.mem, civ3::globals::map_continents};
 		if (continents[u32(int32_t{landmass})].tile_count() <= lake_tiles) continue;
 		const Tile camp = camp_tile(c, y, half_x);
@@ -309,7 +309,7 @@ void do_production_phase(rc::Cpu& c, Player p) {
 		if (q != p.id() && (game.player_bits() & bit(nth<int32_t>(c, globals::players_id, q))) &&
 		    !(p.contact()[u32(q)] & Player::has_contact))
 			direct_at<check_contact>(c, depth, p, q);
-	if (!human(c, p.id())) virtual_at(c, depth, p.addr, Player::balance_rates);
+	if (!human(c, p.id())) virtual_at(c, depth, p.addr, Player::balance_rates_slot);
 
 	// The wonders' interest, then the deals' gold.
 	const int32_t wonders = direct_at<count_wonders_with_small_flag>(c, depth, p, biq::Building::treasury_interest, City{c, 0});
@@ -364,10 +364,10 @@ void do_production_phase(rc::Cpu& c, Player p) {
 		Field<uint8_t> d90 = p.unknown_d90()[u32(q)];
 		if (d90 != 0 && (direct_at<random::draw>(c, depth, game.random(), 3) & 0xFFFF) == 0) d90 = 0;
 	}
-	if (!human(c, p.id())) virtual_at(c, depth, p.addr, Player::plan_espionage);
+	if (!human(c, p.id())) virtual_at(c, depth, p.addr, Player::plan_espionage_slot);
 	if (!human(c, p.id())) {
-		virtual_at(c, depth, p.addr, Player::consider_revolution);
-		virtual_at(c, depth, p.addr, Player::consider_mobilization);
+		virtual_at(c, depth, p.addr, Player::consider_revolution_slot);
+		virtual_at(c, depth, p.addr, Player::consider_mobilization_slot);
 	}
 	direct_at<limit_rates>(c, depth, p);
 	direct_at<palaces::add_levels>(c, depth, Palace(c, globals::palaces + u32(p.id()) * palace_size), p.id());

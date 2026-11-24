@@ -81,7 +81,7 @@ void pump(rc::Cpu& c, MpObject) {
 		direct<ui::diplomacy_form_leave>(c, DiplomacyForm(c, globals::diplomacy_form), uint8_t{0});
 	if (shown(c, globals::advisors) && shown(c, globals::advisors) &&
 	    direct<ui::advisors_can_close>(c, AdvisorsForm(c, globals::advisors))) {
-		call_virtual(c, globals::advisors, Window::end_modal);
+		call_virtual(c, globals::advisors, Window::end_modal_slot);
 		direct<ui::window_close>(c, Window(c, globals::advisors));
 	}
 	for (const uint32_t screen : closed_screens)

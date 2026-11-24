@@ -84,7 +84,7 @@ constexpr uint32_t none = 0xFFFFFFFFu;
 constexpr uint32_t player_size = sizeof(Player::Layout);
 // The classes (UnitType::unit_class).
 constexpr int32_t land = 0, sea = 1, air = 2;
-// The terrains (Tile::terrain_type) of sea, ocean and jungle.
+// The terrains (Tile::terrain_type_slot) of sea, ocean and jungle.
 constexpr int32_t sea_terrain = 0xc, ocean = 0xd, jungle = 8;
 // The orders (Unit::State): fortified, air superiority.
 constexpr int32_t fortified = 1, air_superiority = 0xf;
@@ -156,7 +156,7 @@ Tile tile_there(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
 uint32_t tile_call(Cpu& c, uint32_t depth, const Tile& t, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
 	return civ3::virtual_at(c, depth, t.addr, slot, args);
 }
-bool is_water(Cpu& c, uint32_t depth, const Tile& t) { return static_cast<uint8_t>(tile_call(c, depth, t, Tile::is_water)) != 0; }
+bool is_water(Cpu& c, uint32_t depth, const Tile& t) { return static_cast<uint8_t>(tile_call(c, depth, t, Tile::is_water_slot)) != 0; }
 bool has(Cpu& c, uint32_t depth, const Unit& u, int32_t ability) {
 	return civ3::direct_at<civ3::units::has_ability>(c, depth, u, ability);
 }
@@ -474,7 +474,7 @@ bool can_heal_at(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	if (type_of(c, u.type()).unit_class() == sea && is_water(c, depth, tile_there(c, depth, x, y))) return false;
 	const int32_t holder = direct_at<map::holder_at>(c, depth, x, y, -1, true);
 	if (holder != -1 && holder != u.owner()) return false;
-	const int32_t territory = static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_territory));
+	const int32_t territory = static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_territory_slot));
 	if (territory == 0 || territory == u.owner()) return true;
 	if (type_has(c, depth, u.type(), UnitType::army)) return true;
 	if (const Unit holding{c.mem, the_unit_list(c).object(u.container())}; holding && has(c, depth, holding, UnitType::army))
@@ -517,7 +517,7 @@ void heal(rc::Cpu& c, Unit u) {
 		return;
 	}
 	const int32_t territory =
-		static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, u.x(), u.y()), Tile::get_territory));
+		static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, u.x(), u.y()), Tile::get_territory_slot));
 	if (territory != 0 && territory != u.owner() && !(player_of(c, u.owner()).treaties()[u32(territory)] & 2))
 		healed(bonus ? hp / 3 : hp / 4);
 	else
@@ -529,7 +529,7 @@ void heal(rc::Cpu& c, Unit u) {
 void wake(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 8;
 	const bool sight = type_of(c, u.type()).unit_class() == sea && (u.state() == fortified || u.state() == air_superiority);
-	virtual_at(c, depth, u.addr, Unit::clear_orders);
+	virtual_at(c, depth, u.addr, Unit::clear_orders_slot);
 	if (sight) method_at(c, depth, civ3_unit_update_sight, u.addr, {0, 0, 1});
 }
 
@@ -555,7 +555,7 @@ void start_turn(rc::Cpu& c, Unit u) {
 		if (!multiplayer(c, depth)) despawn_unit(c, depth, u, {0, 1, 0, 0, 0, 0, 0});
 	};
 	const auto terrain = [&] {
-		return static_cast<int32_t>(tile_call(c, depth, tile_there(c, depth, u.x(), u.y()), Tile::terrain_type));
+		return static_cast<int32_t>(tile_call(c, depth, tile_there(c, depth, u.x(), u.y()), Tile::terrain_type_slot));
 	};
 	if (u.container() == -1) {
 		const auto at_risk = [&] {
@@ -610,7 +610,7 @@ void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_airc
 	    static_cast<uint8_t>(direct_at<net::holds_unit>(c, depth, the_mp_object(c), u)))
 		direct_at<net::forget_unit>(c, depth, the_mp_object(c), u.id());
 	const auto landmass = static_cast<int16_t>(
-		tile_call(c, depth, direct_at<map::tile_at>(c, depth, u.x(), u.y()), Tile::get_landmass));
+		tile_call(c, depth, direct_at<map::tile_at>(c, depth, u.x(), u.y()), Tile::get_landmass_slot));
 	const int32_t id = u.id(), owner = u.owner(), type = u.type();
 	const bool is_king = has(c, depth, u, UnitType::king);
 	has(c, depth, u, UnitType::flag_unit);

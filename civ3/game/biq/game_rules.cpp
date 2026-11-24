@@ -6,18 +6,26 @@
 // The resets clamp constants to the fields' ranges, as the editor's setters
 // do [guess], so the results are constants; they still make the calls.
 
+#include "civ3/game/biq/native/game_rules.h"
+#include "civ3/guest/override.h"
+#include "civ3/game/clamp.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/writer.h"
-#include "civ3/guest/override.h"
+#include "civ3/guest/frame.h"
 #include "version.h"
 
-#include <cstring>
 
-CIV3_HAND_WRITTEN(clamp_int);
-CIV3_HAND_WRITTEN(biq_game_setup_reset);
-CIV3_HAND_WRITTEN(biq_game_setup_set_playable_civ_count);
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_black_death, "Black Death");
+CIV3_STRING(str_unknown, "Unknown");
+
+} // namespace source_literals
+} // namespace
+
 
 namespace {
 
@@ -25,8 +33,7 @@ using civ3::biq::GameSetup;
 using civ3::biq::Rules;
 
 int32_t clamp(rc::Cpu& c, int32_t v, int32_t lo, int32_t hi) {
-	return static_cast<int32_t>(
-		civ3::call(c, civ3_clamp_int, {static_cast<uint32_t>(v), static_cast<uint32_t>(lo), static_cast<uint32_t>(hi)}));
+	return civ3::direct<civ3::clamp_int>(c, v, lo, hi);
 }
 
 // The GAME object's timescale, as reset sets it: the turns of each of its
@@ -36,21 +43,19 @@ constexpr int32_t timescale_units[7] = {50, 40, 25, 20, 10, 5, 2};
 
 } // namespace
 
-CIV3_THISCALL(biq_game_setup_construct, 0) {
-	const GameSetup g(c, c.ecx);
+civ3::biq::GameSetup civ3::game::biq_game_setup_construct(rc::Cpu& c, const civ3::biq::GameSetup g) {
 	g.playable_civs() = nullptr;
 	g.civ_alliances() = nullptr;
 	g.unknown_b0() = 0;
-	civ3::call_method(c, civ3_biq_game_setup_reset, g.addr);
-	return g.addr;
+	civ3::direct<civ3::biq::game_setup::reset>(c, civ3::biq::GameSetup(c, g.addr));
+	return g;
 }
+CIV3_ADAPTER(biq_game_setup_construct, civ3::game::biq_game_setup_construct);
 
 // set_playable_civ_count(n): both arrays freed, and n of each allocated, the
 // civilizations -1 and the alliances 0. Returns what the original leaves:
 // n for a positive n, else 0.
-CIV3_THISCALL(biq_game_setup_set_playable_civ_count, 1) {
-	const GameSetup g(c, c.ecx);
-	const uint32_t n = A(0);
+uint32_t civ3::biq::game_setup::set_playable_civ_count(rc::Cpu& c, GameSetup g, uint32_t n) {
 	if (const uint32_t civs = g.playable_civs().get()) civ3::direct<civ3::crt::operator_delete>(c, civs);
 	if (const uint32_t alliances = g.civ_alliances().get()) civ3::direct<civ3::crt::operator_delete>(c, alliances);
 	g.playable_civs() = nullptr;
@@ -69,19 +74,18 @@ CIV3_THISCALL(biq_game_setup_set_playable_civ_count, 1) {
 	return static_cast<uint32_t>(i);
 }
 
-CIV3_THISCALL(biq_game_setup_destruct, 0) {
-	return civ3::call_method(c, civ3_biq_game_setup_set_playable_civ_count, c.ecx, {0});
+uint32_t civ3::biq::game_setup::destruct(rc::Cpu& c, GameSetup g) {
+	return direct<set_playable_civ_count>(c, g, 0u);
 }
 
 // reset(): the defaults of a new scenario, as the editor's [guess]: every
 // civilization's alliances and arrays gone, the standard timescale from 4000
 // BC, the victory points, no folders, alliances or plague but its name, and
 // the multiplayer times. Leaves unknown_b0 and search_path. Returns nothing.
-CIV3_THISCALL(biq_game_setup_reset, 0) {
-	const GameSetup g(c, c.ecx);
+uint32_t civ3::biq::game_setup::reset(rc::Cpu& c, GameSetup g) {
 	g.use_default_rules() = 1;
 	g.default_victory_conditions() = 1;
-	civ3::call_method(c, civ3_biq_game_setup_set_playable_civ_count, g.addr, {0});
+	direct<set_playable_civ_count>(c, g, 0u);
 	g.rules() = 0;
 	g.place_captured_units() = 1;
 	g.auto_place_kings() = 1;
@@ -111,7 +115,7 @@ CIV3_THISCALL(biq_game_setup_reset, 0) {
 	g.capture_special_unit_vp() = 1000;
 	g.unknown_1a72() = 0;
 	g.gold_for_capture() = 0;
-	g.search_folders() = civ3::ptr(c, civ3::globals::ansi_empty);
+	g.search_folders() = "";
 	for (uint32_t k = 0; k < 5; ++k)
 		for (uint32_t b = 0; b < 256; ++b) g.alliance_names()[k].bytes()[b] = 0;
 	for (uint32_t k = 0; k < 5; ++k)
@@ -125,14 +129,13 @@ CIV3_THISCALL(biq_game_setup_reset, 0) {
 	g.plague_variation() = 0;
 	g.plague_duration() = 0;
 	g.plague_strength() = 0;
-	g.plague_name().strncpy<0x103>(civ3::ptr(c, civ3::globals::str_black_death));
+	g.plague_name().strncpy<0x103>(::source_literals::str_black_death.get());
 	g.plague_grace_period() = 1;
 	g.plague_max_occurrences() = 1;
 	g.unknown_1b90() = -1;
 	g.unknown_1b94() = 0;
 	// An inlined strcpy: the string and its NUL, and nothing after them.
-	civ3::copy_forward(c, g.unknown_name().addr, civ3::globals::str_unknown,
-	                   static_cast<uint32_t>(std::strlen(civ3::ptr(c, civ3::globals::str_unknown))) + 1);
+	Bytes(c, g.unknown_name().addr).strcpy(::source_literals::str_unknown.get());
 	g.retain_culture() = 0;
 	g.eruption_period() = 5000;
 	g.mp_base_time() = 24;
@@ -143,8 +146,7 @@ CIV3_THISCALL(biq_game_setup_reset, 0) {
 
 // reset(): the defaults of the rules, nothing allocated. Leaves unknown_90,
 // unknown_94 and unknown_cc. Returns shield_cost_in_gold, the last clamp's.
-CIV3_THISCALL(biq_rules_reset, 0) {
-	const Rules r(c, c.ecx);
+uint32_t civ3::game::biq_rules_reset(rc::Cpu& c, const civ3::biq::Rules r) {
 	r.unread() = 0;
 	r.default_difficulty() = 0;
 	r.air_intercept_chance() = clamp(c, 0, 0, 100);
@@ -181,7 +183,7 @@ CIV3_THISCALL(biq_rules_reset, 0) {
 	for (uint32_t k = 0; k < 3; ++k) {
 		r.city_level_defence_bonus()[k] = clamp(c, 0, 0, 1000);
 		r.city_level_max_size()[k] = clamp(c, 0, 0, 1000);
-		r.city_level_names()[k] = civ3::ptr(c, civ3::globals::ansi_empty);
+		r.city_level_names()[k] = "";
 	}
 	r.default_money_resource() = -1;
 	r.shield_value_in_gold() = clamp(c, 1, 1, 1000);
@@ -201,32 +203,31 @@ CIV3_THISCALL(biq_rules_reset, 0) {
 	r.golden_age_turns() = 0;
 	return static_cast<uint32_t>(cost);
 }
+CIV3_ADAPTER(biq_rules_reset, civ3::game::biq_rules_reset);
 
 // The destructor: both arrays freed, the vtable the class's own. Returns
 // what the original leaves: the last delete's result, or 0 without the
 // spaceship parts.
-CIV3_THISCALL(biq_rules_destruct, 0) {
-	const Rules r(c, c.ecx);
-	r.vtable() = civ3::globals::rules_vtable;
+uint32_t civ3::game::biq_rules_destruct(rc::Cpu& c, const civ3::biq::Rules r) {
+	r.vtable() = CIV3_VTABLE(rules_vtable);
 	if (const uint32_t names = r.culture_level_names().get()) civ3::direct<civ3::crt::operator_delete>(c, names);
 	r.culture_level_names() = nullptr;
 	r.culture_level_count() = 0;
 	uint32_t result = r.spaceship_parts().get();
 	if (result) {
 		civ3::direct<civ3::crt::operator_delete>(c, result);
-		result = c.eax;
+		result = civ3::previous_result(c);
 	}
 	r.spaceship_parts() = nullptr;
 	r.spaceship_part_count() = 0;
 	return result;
 }
+CIV3_ADAPTER(biq_rules_destruct, civ3::game::biq_rules_destruct);
 
 // The vtable's scalar deleting destructor(flags): the destructor's work, and
 // the object deleted if bit 0 is set. Returns the object.
-CIV3_THISCALL(biq_rules_scalar_deleting_destructor, 1) {
-	const Rules r(c, c.ecx);
-	const uint32_t flags = A(0);
-	r.vtable() = civ3::globals::rules_vtable;
+civ3::biq::Rules civ3::game::biq_rules_scalar_deleting_destructor(rc::Cpu& c, const civ3::biq::Rules r, const uint32_t flags) {
+	r.vtable() = CIV3_VTABLE(rules_vtable);
 	if (const uint32_t names = r.culture_level_names().get()) civ3::direct<civ3::crt::operator_delete>(c, names);
 	r.culture_level_names() = nullptr;
 	r.culture_level_count() = 0;
@@ -234,8 +235,9 @@ CIV3_THISCALL(biq_rules_scalar_deleting_destructor, 1) {
 	r.spaceship_parts() = nullptr;
 	r.spaceship_part_count() = 0;
 	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, r.addr);
-	return r.addr;
+	return r;
 }
+CIV3_ADAPTER(biq_rules_scalar_deleting_destructor, civ3::game::biq_rules_scalar_deleting_destructor);
 
 // The GAME record's reader (civ3/include/civ3/game/biq/reader.h), given the
 // version as a float: the playable civilizations reallocated by the setter
@@ -245,15 +247,13 @@ CIV3_THISCALL(biq_rules_scalar_deleting_destructor, 1) {
 // the record ends before it, eruption_period 5000 where it or unknown_1b90 is
 // missing. What is left of the length is kept in the file's argument slot,
 // which the length is read into. Returns fseek's result.
-CIV3_THISCALL(biq_game_setup_read, 2) {
-	const GameSetup g(c, c.ecx);
-	const uint32_t f = A(0);
-	civ3::biq::RecordReader in(c, f);
-	in.read_length(c.esp + 4);
+int32_t civ3::biq::game_setup::read(rc::Cpu& c, GameSetup g, gaddr<CrtFile> file, uint32_t version_bits) {
+	const Frame frame(c);
+	RecordReader in(c, file);
+	in.read_length(frame.arg<uint32_t>(0).addr);
 	if (in.group({{g.use_default_rules().addr, 4}, {g.default_victory_conditions().addr, 4}}) && in.left() >= 4) {
 		in.field(g.playable_civ_count().addr, 4);
-		civ3::call_method(c, civ3_biq_game_setup_set_playable_civ_count, g.addr,
-		                  {static_cast<uint32_t>(g.playable_civ_count().get())});
+		direct<set_playable_civ_count>(c, g, static_cast<uint32_t>(g.playable_civ_count().get()));
 	}
 	if (const uint32_t n = static_cast<uint32_t>(g.playable_civ_count().get()); n && g.playable_civs())
 		in.field(g.playable_civs().get(), n << 2);
@@ -264,10 +264,11 @@ CIV3_THISCALL(biq_game_setup_read, 2) {
 	in.group({{g.turns_per_timescale_part().addr, 0x1c}, {g.time_units_per_turn().addr, 0x1c}});
 	in.field(g.search_folders().addr, 0x1450);
 	// The newer format for a greater version, and for a NaN too.
-	if (civ3::biq::Version(c, c.esp + 8).at_most(11.19f)) {
+	if (Version(std::bit_cast<float>(version_bits)).at_most(11.19f)) {
 		if (in.left() >= 4) {
-			in.field(c.esp + 8, 4);
-			g.map_visible() = rc::rd32(c.mem, c.esp + 8) != 0;
+			const Local<uint32_t> visible = frame.arg<uint32_t>(1);
+			in.field(visible.addr, 4);
+			g.map_visible() = visible.get() != 0;
 		}
 		g.unknown_1a72() = 0;
 		g.eruption_period() = 5000;
@@ -305,9 +306,7 @@ CIV3_THISCALL(biq_game_setup_read, 2) {
 // levels' names reallocated from their counts in the file (the parts' clamped
 // to 0 to 100), the rest in groups in the file's order. Returns fseek's
 // result.
-CIV3_THISCALL(biq_rules_read, 1) {
-	const Rules r(c, c.ecx);
-	const uint32_t f = A(0);
+int32_t civ3::biq::rules::read(rc::Cpu& c, Rules r, gaddr<CrtFile> f) {
 	civ3::biq::RecordReader in(c, f, r.unread().addr);
 	in.read_length(r.unread().addr);
 	in.field(r.city_level_names().addr, 0x60);
@@ -458,3 +457,10 @@ bool is_playable(rc::Cpu&, GameSetup g, int32_t civ) {
 CIV3_ADAPTER(game_setup_is_playable, civ3::biq::game_setup::is_playable);
 CIV3_ADAPTER(biq_game_setup_civ_alliance, civ3::biq::game_setup::civ_alliance);
 CIV3_ADAPTER(game_setup_has_alliances, civ3::biq::game_setup::has_alliances);
+
+CIV3_ADAPTER(biq_game_setup_set_playable_civ_count, civ3::biq::game_setup::set_playable_civ_count);
+CIV3_ADAPTER(biq_game_setup_destruct, civ3::biq::game_setup::destruct);
+CIV3_ADAPTER(biq_game_setup_reset, civ3::biq::game_setup::reset);
+CIV3_ADAPTER(biq_game_setup_read, civ3::biq::game_setup::read);
+
+CIV3_ADAPTER(biq_rules_read, civ3::biq::rules::read);

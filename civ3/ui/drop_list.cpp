@@ -151,7 +151,7 @@ CIV3_THISCALL(drop_list_mouse_move, 2) {
 }
 CIV3_THISCALL(drop_list_chosen, 2) {
 	const uint32_t form = c.ecx, self = form - form_at;
-	civ3::call_virtual(c, self + 4 + rc::rd32(c.mem, rc::rd32(c.mem, self + 4) + 4), Window::close);
+	civ3::call_virtual(c, self + 4 + rc::rd32(c.mem, rc::rd32(c.mem, self + 4) + 4), Window::close_slot);
 	civ3::call_method(c, civ3_list_box_chosen, form - 4, {A(0), A(1)});
 	return c.eax;
 }

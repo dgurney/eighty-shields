@@ -95,7 +95,7 @@ void generate_map(rc::Cpu& c) {
 		if (r.kind() == mp_player::open || r.kind() == mp_player::closed || civ == 0 || civ == -1 || civ >= civ_count(c))
 			continue;
 		const uint32_t record = Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[u32(civ)].addr;
-		if (static_cast<uint8_t>(call_virtual(c, record, biq::Civilization::has_trait, {biq::Civilization::seafaring})))
+		if (static_cast<uint8_t>(call_virtual(c, record, biq::Civilization::has_trait_slot, {biq::Civilization::seafaring})))
 			++seafaring;
 	}
 	const mp_setup::MpSetup s = mp_setup::the_mp_setup(c);

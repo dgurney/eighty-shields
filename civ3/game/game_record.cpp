@@ -211,8 +211,8 @@ int32_t write(Cpu& c, Game g, gaddr<uint8_t> bytes) {
 	if (g.unit_type_kinds()) put(c, bytes.addr, at, g.unit_type_kinds().get(), units);
 	if (g.unit_type_kinds_often()) put(c, bytes.addr, at, g.unit_type_kinds_often().get(), units);
 	if (g.tech_kinds()) put(c, bytes.addr, at, g.tech_kinds().get(), techs);
-	at += g.date().call_virtual(c, DataIO::write, {bytes.addr + at});
-	at += g.plague().call_virtual(c, DataIO::write, {bytes.addr + at});
+	at += g.date().call_virtual(c, DataIO::write_slot, {bytes.addr + at});
+	at += g.plague().call_virtual(c, DataIO::write_slot, {bytes.addr + at});
 	Field<int32_t>(c.mem, bytes.addr + at) = g.gold_for_capture();
 	at += 4;
 	Field<int32_t>(c.mem, bytes.addr + at) = g.aggression();
@@ -284,8 +284,8 @@ int32_t read(Cpu& c, Game g, gaddr<const uint8_t> bytes) {
 
 	const int32_t version = g.record_version();
 	if (version == 1) at += g.date().call_virtual(c, Date::read_version_1, {bytes.addr + at});
-	else if (version >= version_with_date_read) at += g.date().call_virtual(c, DataIO::read, {bytes.addr + at});
-	if (g.record_version() >= version_with_plague) at += g.plague().call_virtual(c, DataIO::read, {bytes.addr + at});
+	else if (version >= version_with_date_read) at += g.date().call_virtual(c, DataIO::read_slot, {bytes.addr + at});
+	if (g.record_version() >= version_with_plague) at += g.plague().call_virtual(c, DataIO::read_slot, {bytes.addr + at});
 	const int32_t last = g.record_version();
 	if (last >= version_with_gold_for_capture) {
 		g.gold_for_capture() = Field<int32_t>(c.mem, bytes.addr + at);
@@ -319,7 +319,7 @@ int32_t record_size(Cpu& c, Game g) {
 	}
 	if (techs && g.tech_kinds()) n += techs * 4;
 	n += call_method(c, civ3_dataio_record_size, g.date().addr);
-	n += g.plague().call_virtual(c, DataIO::record_size);
+	n += g.plague().call_virtual(c, DataIO::record_size_slot);
 	return static_cast<int32_t>(n + 8);
 }
 
@@ -348,8 +348,8 @@ uint32_t plague_move(Cpu& c, const Plague& p, rc::HostFn move, uint32_t slot, ui
 
 } // namespace
 
-CIV3_THISCALL(plague_read, 1) { return plague_move(c, Plague(c, c.ecx), civ3_dataio_read, DataIO::read, A(0)); }
-CIV3_THISCALL(plague_write, 1) { return plague_move(c, Plague(c, c.ecx), civ3_dataio_write, DataIO::write, A(0)); }
+CIV3_THISCALL(plague_read, 1) { return plague_move(c, Plague(c, c.ecx), civ3_dataio_read, DataIO::read_slot, A(0)); }
+CIV3_THISCALL(plague_write, 1) { return plague_move(c, Plague(c, c.ecx), civ3_dataio_write, DataIO::write_slot, A(0)); }
 CIV3_THISCALL(plague_record_size, 0) {
 	const Plague p(c, c.ecx);
 	first_block(c, p);

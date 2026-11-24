@@ -7,17 +7,17 @@
 #include "civ3/guest/override.h"
 
 // The texts alone, then the numbers as one group. Returns fseek's result.
-CIV3_THISCALL(biq_espionage_read, 1) {
-	const civ3::biq::Espionage r(c, c.ecx);
-	const uint32_t f = A(0);
-	civ3::biq::RecordReader in(c, f, r.unread().addr);
-	in.read_length(r.unread().addr);
-	in.field(r.description().addr, 0x80);
-	in.field(r.name().addr, 0x40);
-	in.field(r.civilopedia_entry().addr, 0x20);
-	in.group({{r.performed_by().addr, 4}, {r.base_cost().addr, 4}});
+int32_t civ3::biq::espionage::read(rc::Cpu& c, Espionage r, gaddr<CrtFile> file) {
+	RecordReader in(c, file, r.unread().addr);
+	in.read_length();
+	in.field(r.description());
+	in.field(r.name());
+	in.field(r.civilopedia_entry());
+	in.fields(r.performed_by(), r.base_cost());
 	return in.finish();
 }
+
+CIV3_ADAPTER(biq_espionage_read, civ3::biq::espionage::read);
 
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
 // in the reader's order. Returns fseek's result.

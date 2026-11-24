@@ -50,8 +50,8 @@ void drop(rc::Cpu& c, MpWaiting self) {
 }
 
 void end(rc::Cpu& c, MpWaiting self) {
-	call_virtual(c, self.addr, Window::close);
-	call_virtual(c, self.addr, Window::end_modal);
+	call_virtual(c, self.addr, Window::close_slot);
+	call_virtual(c, self.addr, Window::end_modal_slot);
 }
 
 } // namespace
@@ -133,11 +133,11 @@ int32_t mp_waiting_poll(rc::Cpu& c, MpWaiting self) {
 	direct<net::poll>(c);
 	if (seconds_since(c, self) != self.seconds()) {
 		self.seconds() = seconds_since(c, self);
-		call_virtual(c, self.addr, Window::refresh);
+		call_virtual(c, self.addr, Window::refresh_slot);
 	}
 	if (self.seconds() == MpWaiting::offer && self.player() != -1) {
 		const Button button = self.drop_button();
-		if (!call_method(c, civ3_window_shown, button.addr)) call_virtual(c, button.addr, Window::open, {0});
+		if (!call_method(c, civ3_window_shown, button.addr)) call_virtual(c, button.addr, Window::open_slot, {0});
 	}
 	if (self.seconds() == MpWaiting::timeout) {
 		drop(c, self);

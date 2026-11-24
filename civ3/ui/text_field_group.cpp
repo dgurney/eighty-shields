@@ -292,7 +292,7 @@ CIV3_THISCALL(text_field_make, 4) {
 			t.selection() = 0;
 			t.caret() = static_cast<int32_t>(std::strlen(civ3::ptr(c, t.text().get())));
 			civ3::call_virtual(c, f, civ3::TextField::redraw);
-			civ3::call_virtual(c, f, civ3::Window::open, {0});
+			civ3::call_virtual(c, f, civ3::Window::open_slot, {0});
 			top += w(0x6c);
 			bottom += w(0x6c);
 		}

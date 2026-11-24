@@ -1,3 +1,7 @@
+#include "civ3/guest/code.h"
+#include "civ3/engine/biq_record_destruct.h"
+#include "civ3/game/biq/native/leader.h"
+#include "civ3/game/biq/native/map_objects.h"
 // The scenario's resize functions of the other sections: each frees its
 // section's array and allocates `count` records again, constructing them, and
 // stores the count as given, even when it is not positive or the allocation
@@ -12,8 +16,6 @@
 #include "civ3/game/scenario.h"
 #include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(biq_era_clear_researchers);
-CIV3_HAND_WRITTEN(biq_worker_job_construct);
 
 namespace {
 
@@ -26,16 +28,15 @@ namespace biq = civ3::biq;
 uint32_t free_array(Cpu& c, uint32_t array) {
 	if (!array) return 0;
 	civ3::direct<civ3::crt::operator_delete>(c, array);
-	return c.eax;
+	return civ3::previous_result(c);
 }
 
 } // namespace
 
 // CULT: each record nameless, a ratio of 1 to 1, 100 percent. Returns the
 // array, or 0, or the old one's delete's result if it allocates none.
-CIV3_THISCALL(scenario_resize_cultures, 1) {
-	const Scenario s(c, c.ecx);
-	const uint32_t n = A(0);
+uint32_t civ3::biq::resize_cultures(rc::Cpu& c, Scenario s, int32_t count) {
+	const uint32_t n = static_cast<uint32_t>(count);
 	uint32_t result = free_array(c, s.cultures().get());
 	s.cultures() = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
@@ -45,7 +46,7 @@ CIV3_THISCALL(scenario_resize_cultures, 1) {
 			for (uint32_t i = 0; i < n; ++i) {
 				const biq::Culture r(c, array + i * civ3::elem_size<biq::Culture>);
 				r.unread() = 0;
-				r.name() = civ3::ptr(c, civ3::globals::ansi_empty);
+				r.name() = "";
 				r.propaganda_chance() = 0;
 				r.ratio_numerator() = 1;
 				r.ratio_denominator() = 1;
@@ -60,11 +61,12 @@ CIV3_THISCALL(scenario_resize_cultures, 1) {
 	return result;
 }
 
+CIV3_ADAPTER(scenario_resize_cultures, civ3::biq::resize_cultures);
+
 // DIFF: each record nameless and of no effect but a cost factor, quelled
 // citizens of 1 and the percentages 100. Returns as CULT's.
-CIV3_THISCALL(scenario_resize_difficulties, 1) {
-	const Scenario s(c, c.ecx);
-	const uint32_t n = A(0);
+uint32_t civ3::biq::resize_difficulties(rc::Cpu& c, Scenario s, int32_t count) {
+	const uint32_t n = static_cast<uint32_t>(count);
 	uint32_t result = free_array(c, s.difficulties().get());
 	s.difficulties() = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
@@ -75,7 +77,7 @@ CIV3_THISCALL(scenario_resize_difficulties, 1) {
 			for (uint32_t i = 0; i < n; ++i) {
 				const biq::Difficulty r(c, array + i * civ3::elem_size<biq::Difficulty>);
 				r.unread() = 0;
-				r.name() = civ3::ptr(c, civ3::globals::ansi_empty);
+				r.name() = "";
 				r.content_citizens() = 0;
 				r.max_government_transition() = 0;
 				r.ai_defensive_start_units() = 0;
@@ -98,11 +100,12 @@ CIV3_THISCALL(scenario_resize_difficulties, 1) {
 	return result;
 }
 
+CIV3_ADAPTER(scenario_resize_difficulties, civ3::biq::resize_difficulties);
+
 // ERAS: each record nameless, its researchers cleared, and unknown_108 1.
 // Returns as CULT's.
-CIV3_THISCALL(scenario_resize_eras, 1) {
-	const Scenario s(c, c.ecx);
-	const uint32_t n = A(0);
+uint32_t civ3::biq::resize_eras(rc::Cpu& c, Scenario s, int32_t count) {
+	const uint32_t n = static_cast<uint32_t>(count);
 	uint32_t result = free_array(c, s.eras().get());
 	s.eras() = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
@@ -113,9 +116,9 @@ CIV3_THISCALL(scenario_resize_eras, 1) {
 				const biq::Era r(c, array + i * civ3::elem_size<biq::Era>);
 				r.unread() = 0;
 				r.unknown_108() = 1;
-				r.name() = civ3::ptr(c, civ3::globals::ansi_empty);
-				r.civilopedia_entry() = civ3::ptr(c, civ3::globals::ansi_empty);
-				civ3::call_method(c, civ3_biq_era_clear_researchers, r.addr);
+				r.name() = "";
+				r.civilopedia_entry() = "";
+				civ3::direct<biq::era::clear_researchers>(c, r);
 			}
 		}
 		s.eras().set(array);
@@ -124,12 +127,13 @@ CIV3_THISCALL(scenario_resize_eras, 1) {
 	return result;
 }
 
+CIV3_ADAPTER(scenario_resize_eras, civ3::biq::resize_eras);
+
 // ESPN: each record without text, performed by none and free. Returns the
 // last record's civilopedia entry, as its strncpy leaves it, or as CULT's
 // without records.
-CIV3_THISCALL(scenario_resize_espionage, 1) {
-	const Scenario s(c, c.ecx);
-	const uint32_t n = A(0);
+uint32_t civ3::biq::resize_espionage(rc::Cpu& c, Scenario s, int32_t count) {
+	const uint32_t n = static_cast<uint32_t>(count);
 	uint32_t result = free_array(c, s.espionage().get());
 	s.espionage() = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
@@ -140,9 +144,9 @@ CIV3_THISCALL(scenario_resize_espionage, 1) {
 			for (uint32_t i = 0; i < n; ++i) {
 				const biq::Espionage r(c, array + i * civ3::elem_size<biq::Espionage>);
 				r.unread() = 0;
-				r.description() = civ3::ptr(c, civ3::globals::ansi_empty);
-				r.name() = civ3::ptr(c, civ3::globals::ansi_empty);
-				r.civilopedia_entry() = civ3::ptr(c, civ3::globals::ansi_empty);
+				r.description() = "";
+				r.name() = "";
+				r.civilopedia_entry() = "";
 				result = r.civilopedia_entry().addr;
 				r.performed_by() = 0;
 				r.base_cost() = 0;
@@ -154,11 +158,12 @@ CIV3_THISCALL(scenario_resize_espionage, 1) {
 	return result;
 }
 
+CIV3_ADAPTER(scenario_resize_espionage, civ3::biq::resize_espionage);
+
 // EXPR: each record nameless, of 1 hit point and no retreat bonus. Returns
 // as ESPN's, the last record's name.
-CIV3_THISCALL(scenario_resize_experience, 1) {
-	const Scenario s(c, c.ecx);
-	const uint32_t n = A(0);
+uint32_t civ3::biq::resize_experience(rc::Cpu& c, Scenario s, int32_t count) {
+	const uint32_t n = static_cast<uint32_t>(count);
 	uint32_t result = free_array(c, s.experience().get());
 	s.experience() = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
@@ -169,7 +174,7 @@ CIV3_THISCALL(scenario_resize_experience, 1) {
 			for (uint32_t i = 0; i < n; ++i) {
 				const biq::Experience r(c, array + i * civ3::elem_size<biq::Experience>);
 				r.unread() = 0;
-				r.name() = civ3::ptr(c, civ3::globals::ansi_empty);
+				r.name() = "";
 				result = r.name().addr;
 				r.base_hit_points() = 1;
 				r.retreat_bonus() = 0;
@@ -181,11 +186,12 @@ CIV3_THISCALL(scenario_resize_experience, 1) {
 	return result;
 }
 
+CIV3_ADAPTER(scenario_resize_experience, civ3::biq::resize_experience);
+
 // TFRM: each record by its constructor. Returns the last record, as the
 // constructor leaves it, or as CULT's without records.
-CIV3_THISCALL(scenario_resize_worker_jobs, 1) {
-	const Scenario s(c, c.ecx);
-	const uint32_t n = A(0);
+uint32_t civ3::biq::resize_worker_jobs(rc::Cpu& c, Scenario s, int32_t count) {
+	const uint32_t n = static_cast<uint32_t>(count);
 	uint32_t result = free_array(c, s.worker_jobs().get());
 	s.worker_jobs() = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
@@ -194,8 +200,8 @@ CIV3_THISCALL(scenario_resize_worker_jobs, 1) {
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
-				const uint32_t r = array + i * civ3::elem_size<biq::WorkerJob>;
-				result = civ3::call_method(c, civ3_biq_worker_job_construct, r);
+				const biq::WorkerJob r(c, array + i * civ3::elem_size<biq::WorkerJob>);
+				result = civ3::direct<biq::worker_job::construct>(c, r).addr;
 			}
 		}
 		s.worker_jobs().set(array);
@@ -204,11 +210,12 @@ CIV3_THISCALL(scenario_resize_worker_jobs, 1) {
 	return result;
 }
 
+CIV3_ADAPTER(scenario_resize_worker_jobs, civ3::biq::resize_worker_jobs);
+
 // WSIZ: each record nameless, 100 by 100 for 8 civilizations 1 apart, 16
 // cities and a tech rate of 1000. Returns as CULT's.
-CIV3_THISCALL(scenario_resize_world_sizes, 1) {
-	const Scenario s(c, c.ecx);
-	const uint32_t n = A(0);
+uint32_t civ3::biq::resize_world_sizes(rc::Cpu& c, Scenario s, int32_t count) {
+	const uint32_t n = static_cast<uint32_t>(count);
 	uint32_t result = free_array(c, s.world_sizes().get());
 	s.world_sizes() = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
@@ -221,7 +228,7 @@ CIV3_THISCALL(scenario_resize_world_sizes, 1) {
 				r.unread() = 0;
 				r.optimal_cities() = 16;
 				r.tech_rate() = 1000;
-				r.name() = civ3::ptr(c, civ3::globals::ansi_empty);
+				r.name() = "";
 				r.height() = 100;
 				r.civ_distance() = 1;
 				r.civ_count() = 8;
@@ -234,40 +241,42 @@ CIV3_THISCALL(scenario_resize_world_sizes, 1) {
 	return result;
 }
 
+CIV3_ADAPTER(scenario_resize_world_sizes, civ3::biq::resize_world_sizes);
+
 // CITY, CLNY, LEAD, SLOC and UNIT: the records destroyed and constructed by
 // the array iterators (biq::resize_array); CLNY's, SLOC's and UNIT's
 // destructor is an empty function.
-CIV3_THISCALL(scenario_resize_cities, 1) {
-	const Scenario s(c, c.ecx);
-	return biq::resize_array(c, s.cities().addr, s.city_count().addr, static_cast<int32_t>(A(0)),
-	                         civ3::elem_size<biq::City>, civ3::entries::biq_city_construct,
-	                         civ3::entries::biq_city_destruct);
+uint32_t civ3::biq::resize_cities(rc::Cpu& c, Scenario s, int32_t count) {
+	return biq::resize_array(c, s.cities(), s.city_count(), count, civ3::code_of<&civ3::game::biq_city_construct>().addr,
+	                         civ3::code_of<&civ3::game::biq_city_destruct>().addr);
 }
 
-CIV3_THISCALL(scenario_resize_colonies, 1) {
-	const Scenario s(c, c.ecx);
-	return biq::resize_array(c, s.colonies().addr, s.colony_count().addr, static_cast<int32_t>(A(0)),
-	                         civ3::elem_size<biq::Colony>, civ3::entries::biq_colony_construct,
-	                         civ3::entries::biq_record_destruct);
+CIV3_ADAPTER(scenario_resize_cities, civ3::biq::resize_cities);
+
+uint32_t civ3::biq::resize_colonies(rc::Cpu& c, Scenario s, int32_t count) {
+	return biq::resize_array(c, s.colonies(), s.colony_count(), count, civ3::code_of<&civ3::game::biq_colony_construct>().addr,
+	                         civ3::code_of<&civ3::engine::biq_record_destruct>().addr);
 }
 
-CIV3_THISCALL(scenario_resize_leaders, 1) {
-	const Scenario s(c, c.ecx);
-	return biq::resize_array(c, s.leaders().addr, s.leader_count().addr, static_cast<int32_t>(A(0)),
-	                         civ3::elem_size<biq::Leader>, civ3::entries::biq_leader_construct,
-	                         civ3::entries::biq_leader_destruct);
+CIV3_ADAPTER(scenario_resize_colonies, civ3::biq::resize_colonies);
+
+uint32_t civ3::biq::resize_leaders(rc::Cpu& c, Scenario s, int32_t count) {
+	return biq::resize_array(c, s.leaders(), s.leader_count(), count, civ3::code_of<&civ3::game::biq_leader_construct>().addr,
+	                         civ3::code_of<&civ3::game::biq_leader_destruct>().addr);
 }
 
-CIV3_THISCALL(scenario_resize_start_locations, 1) {
-	const Scenario s(c, c.ecx);
-	return biq::resize_array(c, s.start_locations().addr, s.start_location_count().addr,
-	                         static_cast<int32_t>(A(0)), civ3::elem_size<biq::StartLocation>,
-	                         civ3::entries::biq_start_location_construct, civ3::entries::biq_record_destruct);
+CIV3_ADAPTER(scenario_resize_leaders, civ3::biq::resize_leaders);
+
+uint32_t civ3::biq::resize_start_locations(rc::Cpu& c, Scenario s, int32_t count) {
+	return biq::resize_array(c, s.start_locations(), s.start_location_count(), count,
+	                         civ3::code_of<&civ3::game::biq_start_location_construct>().addr, civ3::code_of<&civ3::engine::biq_record_destruct>().addr);
 }
 
-CIV3_THISCALL(scenario_resize_units, 1) {
-	const Scenario s(c, c.ecx);
-	return biq::resize_array(c, s.units().addr, s.unit_count().addr, static_cast<int32_t>(A(0)),
-	                         civ3::elem_size<biq::Unit>, civ3::entries::biq_unit_construct,
-	                         civ3::entries::biq_record_destruct);
+CIV3_ADAPTER(scenario_resize_start_locations, civ3::biq::resize_start_locations);
+
+uint32_t civ3::biq::resize_units(rc::Cpu& c, Scenario s, int32_t count) {
+	return biq::resize_array(c, s.units(), s.unit_count(), count, civ3::code_of<&civ3::game::biq_unit_construct>().addr,
+	                         civ3::code_of<&civ3::engine::biq_record_destruct>().addr);
 }
+
+CIV3_ADAPTER(scenario_resize_units, civ3::biq::resize_units);

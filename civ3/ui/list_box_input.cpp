@@ -363,7 +363,7 @@ CIV3_THISCALL(list_box_key_down, 1) {
 		if (const uint32_t holder = rc::rd32(c.mem, parent + 0x94)) civ3::call_virtual(c, holder, 0x1c);
 	if (b.top() != old_top) {
 		p.unknown_f4() = -1;
-		civ3::call_virtual(c, form.addr, civ3::Window::refresh);
+		civ3::call_virtual(c, form.addr, civ3::Window::refresh_slot);
 		return 1;
 	}
 	if (old != p.selected()) {

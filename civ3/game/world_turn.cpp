@@ -405,16 +405,16 @@ void resource_upkeep(rc::Cpu& c) {
 	for (int32_t t = 0; t < int32_t{map.tile_count()}; ++t) {
 		int32_t x, y;
 		place_of(c, map, t, x, y, "world_resource_upkeep");
-		const int32_t g = static_cast<int32_t>(virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::get_resource));
+		const int32_t g = static_cast<int32_t>(virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::get_resource_slot));
 		if (g == -1) continue;
 		const biq::Resource r = good(c, g);
 		if (r.type() != good_luxury && r.type() != good_strategic) continue;
 		int32_t owner;
 		if (direct_at<tile::has_colony>(c, depth, tile_at(c, depth, x, y))) {
-			owner = static_cast<int32_t>(virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::building_owner));
+			owner = static_cast<int32_t>(virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::building_owner_slot));
 			if (owner == -1) continue;
 		} else {
-			owner = static_cast<int32_t>(virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::get_territory) & 0xFF);
+			owner = static_cast<int32_t>(virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::get_territory_slot) & 0xFF);
 			if (owner == 0) continue;
 		}
 		if (!direct_at<players::has_tech>(c, depth, Player{c.mem, player_at(owner)}, r.required_tech())) continue;
@@ -436,21 +436,21 @@ void volcano_lava(rc::Cpu& c, int32_t x, int32_t y) {
 	const Map map = the_map(c);
 	const auto tile = [&] { return tile_at(c, depth, x, y); };
 	const auto has = [&](Tile::Slot slot) { return static_cast<uint8_t>(virtual_at(c, depth, tile().addr, slot, {0})) != 0; };
-	const auto clear = [&](uint32_t bits) { virtual_at(c, depth, tile().addr, Tile::clear_flags, {Tile::overlays, bits, u32(x), u32(y)}); };
-	if (has(Tile::has_railroad)) clear(Tile::railroad);
-	if (virtual_at(c, depth, tile().addr, Tile::get_overlays, {0}) & (Tile::road | Tile::railroad | Tile::mine | Tile::irrigation))
+	const auto clear = [&](uint32_t bits) { virtual_at(c, depth, tile().addr, Tile::clear_flags_slot, {Tile::overlays, bits, u32(x), u32(y)}); };
+	if (has(Tile::has_railroad_slot)) clear(Tile::railroad);
+	if (virtual_at(c, depth, tile().addr, Tile::get_overlays_slot, {0}) & (Tile::road | Tile::railroad | Tile::mine | Tile::irrigation))
 		clear(Tile::road | Tile::railroad | Tile::mine | Tile::irrigation);
-	if (has(Tile::has_airfield)) {
-		const int16_t id = static_cast<int16_t>(virtual_at(c, depth, tile().addr, Tile::get_building));
+	if (has(Tile::has_airfield_slot)) {
+		const int16_t id = static_cast<int16_t>(virtual_at(c, depth, tile().addr, Tile::get_building_slot));
 		if (const uint32_t b = IdList(c, globals::airbase_list).object(id))
 			direct_at<buildings::remove_airbase>(c, depth, MapBuilding(c.mem, b), true);
 	}
 	if (has(Tile::has_outpost)) direct_at<map::remove_outpost>(c, depth, map, x, y);
-	if (has(Tile::has_radar)) direct_at<map::remove_radar_tower>(c, depth, map, x, y);
+	if (has(Tile::has_radar_slot)) direct_at<map::remove_radar_tower>(c, depth, map, x, y);
 	clear(Tile::road | Tile::railroad | Tile::mine | Tile::irrigation | Tile::fortress | Tile::barricade | Tile::airfield |
 	      Tile::radar | Tile::outpost);
-	if (static_cast<uint8_t>(virtual_at(c, depth, tile().addr, Tile::is_water))) return;
-	virtual_at(c, depth, tile().addr, Tile::set_flags, {Tile::overlays, Tile::pollution, u32(x), u32(y)});
+	if (static_cast<uint8_t>(virtual_at(c, depth, tile().addr, Tile::is_water_slot))) return;
+	virtual_at(c, depth, tile().addr, Tile::set_flags_slot, {Tile::overlays, Tile::pollution, u32(x), u32(y)});
 	if (const City city = direct_at<map::city_at>(c, depth, x, y)) {
 		const int32_t id = Field<int32_t>(c.mem, globals::players_id + u32(screen_player(c)) * player_size);
 		if (tile().explored() & bit(id)) {
@@ -467,7 +467,7 @@ void volcano_lava(rc::Cpu& c, int32_t x, int32_t y) {
 	// The units on it, by tile_units_get, then the walk inlined.
 	const TileUnits list = the_tile_units(c);
 	const IdList units = the_unit_list(c);
-	const int32_t first = static_cast<int32_t>(virtual_at(c, depth, tile().addr, Tile::get_unit));
+	const int32_t first = static_cast<int32_t>(virtual_at(c, depth, tile().addr, Tile::get_unit_slot));
 	for (int32_t id = direct_at<tile_units::get>(c, depth, list, first, gaddr<int32_t>(next)); id != -1;) {
 		if (const Unit u = find_unit(units, id)) {
 			if (!told && u.owner() == screen_player(c)) {
@@ -534,24 +534,24 @@ void climate(rc::Cpu& c) {
 				x = static_cast<int32_t>(u32(x) & 0xFFFF);
 				y = static_cast<int32_t>(u32(y) & 0xFFFF);
 				const Tile tile = tile_at(c, depth, x, y);
-				if (static_cast<int32_t>(virtual_at(c, depth, tile.addr, Tile::terrain_type)) != volcano) continue;
-				const int32_t stage = static_cast<int32_t>(virtual_at(c, depth, tile.addr, Tile::get_unknown_34));
+				if (static_cast<int32_t>(virtual_at(c, depth, tile.addr, Tile::terrain_type_slot)) != volcano) continue;
+				const int32_t stage = static_cast<int32_t>(virtual_at(c, depth, tile.addr, Tile::get_unknown_34_slot));
 				if (stage <= 0 || stage > erupting) {
 					const int32_t r = draw(c, depth, u32(Field<int32_t>(c.mem, globals::game_setup_eruption_period)));
 					if (r >= years) {
-						virtual_at(c, depth, tile.addr, Tile::set_unknown_34, {0});
+						virtual_at(c, depth, tile.addr, Tile::set_unknown_34_slot, {0});
 						direct_at<tile::stop_effect>(c, depth, tile);
 						continue;
 					}
 					const int32_t s = draw(c, depth, stage_draw);
-					virtual_at(c, depth, tile.addr, Tile::set_unknown_34, {u32(s + 1)});
+					virtual_at(c, depth, tile.addr, Tile::set_unknown_34_slot, {u32(s + 1)});
 					if (s >= 3) continue;
 					direct_at<tile::start_effect>(c, depth, tile, smoke_effect, x, y, effect_random_start, effect_unread);
 					if (seen(x, y)) map_message(c, depth, x, y, globals::str_vlc_active);
 				} else if (stage < erupting) {
 					if (tile.effect() == 0)
 						direct_at<tile::start_effect>(c, depth, tile, smoke_effect, x, y, effect_random_start, effect_unread);
-					virtual_at(c, depth, tile.addr, Tile::set_unknown_34, {u32(stage + 1)});
+					virtual_at(c, depth, tile.addr, Tile::set_unknown_34_slot, {u32(stage + 1)});
 				} else {
 					const uint32_t lava = globals::lava;
 					method_at(c, depth, civ3_lava_resize, lava, {lava_tiles, fill});
@@ -561,7 +561,7 @@ void climate(rc::Cpu& c) {
 						Field<int32_t>(c.mem, method_at(c, depth, civ3_lava_at, lava, {i})) = -1;
 					}
 					if (seen(x, y)) map_message(c, depth, x, y, globals::str_vlc_erupts);
-					virtual_at(c, depth, tile.addr, Tile::set_unknown_34, {0});
+					virtual_at(c, depth, tile.addr, Tile::set_unknown_34_slot, {0});
 					direct_at<tile::start_effect>(c, depth, tile, lava_effect, x, y, effect_random_start, effect_unread);
 					uint32_t flows = 0;
 					for (int32_t k = 1; k < neighbours && flows < 8 * lava_tiles; ++k) {
@@ -628,14 +628,14 @@ void climate(rc::Cpu& c) {
 		place_of(c, map, draw(c, depth, all_tiles()), x, y, "world_climate");
 		x = static_cast<int32_t>(u32(x) & 0xFFFF);
 		y = static_cast<int32_t>(u32(y) & 0xFFFF);
-		if (static_cast<uint8_t>(virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::is_water))) continue;
-		const int32_t to = static_cast<int32_t>(virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::terrain_rule_74));
+		if (static_cast<uint8_t>(virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::is_water_slot))) continue;
+		const int32_t to = static_cast<int32_t>(virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::terrain_rule_74_slot));
 		if (to == -1) continue;
-		const int32_t from = static_cast<int32_t>(virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::terrain_type));
+		const int32_t from = static_cast<int32_t>(virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::terrain_type_slot));
 		if (to >= terrain_count) continue;
 		direct_at<map::change_tile_terrain>(c, depth, map, to, x, y);
-		if (static_cast<int32_t>(virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::terrain_type)) != to) continue;
-		virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::clear_flags, {0, warming_flags, none, none});
+		if (static_cast<int32_t>(virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::terrain_type_slot)) != to) continue;
+		virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::clear_flags_slot, {0, warming_flags, none, none});
 		uint32_t sees = tile_at(c, depth, x, y).visible()[0];
 		sees = sees | tile_at(c, depth, x, y).visible()[1];
 		sees = sees | tile_at(c, depth, x, y).visible()[2];
@@ -672,19 +672,19 @@ void resource_runs_out(rc::Cpu& c, Map map, int32_t x, int32_t y, bool tell) {
 	const gaddr<void> block = direct_at<crt::operator_new>(c, depth, uint32_t{map.tile_count()} * 4);
 	const uint32_t order = block.addr;
 	const auto here = [&] { return Tile{c.mem, virtual_at(c, depth, map.addr, Map::tile_xy_slot, {u32(x), u32(y)})}; };
-	const int32_t g = static_cast<int32_t>(virtual_at(c, depth, here().addr, Tile::get_resource));
+	const int32_t g = static_cast<int32_t>(virtual_at(c, depth, here().addr, Tile::get_resource_slot));
 	if (g == -1) {
 		direct_at<crt::operator_delete>(c, depth, block);
 		return;
 	}
-	virtual_at(c, depth, here().addr, Tile::set_resource, {none});
+	virtual_at(c, depth, here().addr, Tile::set_resource_slot, {none});
 	const auto count = [&](int32_t k) {
 		const int32_t n = static_cast<int32_t>(method_at(c, depth, civ3_map_resource_count, map.addr, {u32(g)}));
 		method_at(c, depth, civ3_map_set_resource_count, map.addr, {u32(g), u32(plus(n, k))});
 	};
 	count(-1);
 	if (direct_at<tile::has_colony>(c, depth, here())) {
-		const int32_t id = static_cast<int16_t>(virtual_at(c, depth, here().addr, Tile::get_building));
+		const int32_t id = static_cast<int16_t>(virtual_at(c, depth, here().addr, Tile::get_building_slot));
 		if (const uint32_t colony = IdList(c, globals::colony_list).object(id))
 			method_at(c, depth, civ3_colony_remove, colony, {1});
 	}
@@ -716,7 +716,7 @@ void resource_runs_out(rc::Cpu& c, Map map, int32_t x, int32_t y, bool tell) {
 		};
 		const auto put = [&](int32_t tx, int32_t ty) {
 			virtual_at(c, depth, Tile{c.mem, virtual_at(c, depth, map.addr, Map::tile_xy_slot, {u32(tx), u32(ty)})}.addr,
-			           Tile::set_resource, {u32(g)});
+			           Tile::set_resource_slot, {u32(g)});
 			count(1);
 		};
 		for (int32_t pass = 0; pass < 2; ++pass)
@@ -725,7 +725,7 @@ void resource_runs_out(rc::Cpu& c, Map map, int32_t x, int32_t y, bool tell) {
 				const int32_t t = static_cast<uint16_t>(Field<int32_t>(c.mem, order + 4 * u32(k)).get());
 				place_of(c, map, t, tx, ty, "map_resource_runs_out");
 				const Tile at{c.mem, virtual_at(c, depth, map.addr, Map::tile_xy_slot, {u32(tx), u32(ty)})};
-				if (static_cast<int32_t>(virtual_at(c, depth, at.addr, Tile::get_territory) & 0xFF) != drawn) continue;
+				if (static_cast<int32_t>(virtual_at(c, depth, at.addr, Tile::get_territory_slot) & 0xFF) != drawn) continue;
 				if (pass == 0 && static_cast<uint16_t>(tile_inline(c, tx, ty).city_area().get()) == 0xFFFF) continue;
 				const int32_t sx = static_cast<int32_t>(u32(tx) & 0xFFFF), sy = static_cast<int32_t>(u32(ty) & 0xFFFF);
 				if (!static_cast<uint8_t>(virtual_at(c, depth, map.addr, map_slot_resource_site, {u32(sx), u32(sy), u32(g), 1})))
@@ -744,7 +744,7 @@ void resource_runs_out(rc::Cpu& c, Map map, int32_t x, int32_t y, bool tell) {
 			put(tx, ty);
 			found = true;
 			const Tile at{c.mem, virtual_at(c, depth, map.addr, Map::tile_xy_slot, {u32(tx), u32(ty)})};
-			tell_found(static_cast<int32_t>(virtual_at(c, depth, at.addr, Tile::get_territory) & 0xFF), sx, sy);
+			tell_found(static_cast<int32_t>(virtual_at(c, depth, at.addr, Tile::get_territory_slot) & 0xFF), sx, sy);
 		}
 	}
 	method_at(c, depth, civ3_trade_net_recompute_resources, globals::trade_net, {0});
@@ -787,10 +787,10 @@ void place_barbarian_camp(rc::Cpu& c, Player p) {
 			if (direct_at<map::combat_occupier_at>(c, depth, nx, ny, -1, true) > 0) clear = false;
 		}
 		if (!clear) continue;
-		const int32_t landmass = static_cast<int16_t>(virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::get_landmass));
+		const int32_t landmass = static_cast<int16_t>(virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::get_landmass_slot));
 		const City city{c.mem, call_at(c, depth, civ3_find_nearest_city, {u32(x), u32(y), none, u32(landmass), none, none, 0})};
 		if (!city) continue;
-		virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::set_flags, {0, camp_overlay, none, none});
+		virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::set_flags_slot, {0, camp_overlay, none, none});
 		const int32_t owner = city.owner();
 		const int32_t from = draw(c, depth, tribes_per_group);
 		const int32_t race = Field<int32_t>(c.mem, globals::players_race + u32(owner) * player_size);
@@ -804,7 +804,7 @@ void place_barbarian_camp(rc::Cpu& c, Player p) {
 				break;
 			}
 		}
-		virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::set_barbarian_tribe, {u32(tribe)});
+		virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::set_barbarian_tribe_slot, {u32(tribe)});
 		Field<uint8_t>(c.mem, globals::game + tribes_used + u32(tribe)) = 1;
 		for (int32_t n = 0; n < camp_units; ++n) {
 			const uint32_t u = method_at(c, depth, civ3_player_spawn_unit, p.addr,

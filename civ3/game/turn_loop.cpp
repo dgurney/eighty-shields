@@ -508,7 +508,7 @@ void people_turns(rc::Cpu& c) {
 		Field<uint8_t> log_shown{c.mem, globals::main_gui_open};
 		if (!log_shown) {
 			log_shown = 1;
-			virtual_at(c, depth, globals::main_gui, Window::refresh);
+			virtual_at(c, depth, globals::main_gui, Window::refresh_slot);
 		} else {
 			method_at(c, depth, civ3_window_open, globals::main_gui, {0});
 		}
@@ -688,7 +688,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 				if (!u) continue;
 				if (Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(u.type())].unit_class() == biq::UnitType::sea) continue;
 				const Tile t{c.mem, direct_at<map::tile_at>(c, depth, u.x(), u.y()).addr};
-				if (!static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::is_water))) continue;
+				if (!static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::is_water_slot))) continue;
 				const Unit transport = direct_at<units::select_transport>(c, depth, u, u.x(), u.y(), false);
 				if (transport) direct_at<units::load>(c, depth, u, transport);
 			}

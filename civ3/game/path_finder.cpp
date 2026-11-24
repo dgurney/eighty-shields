@@ -160,7 +160,7 @@ bool in_range(rc::Cpu& c, PathFinder, int32_t from_x, int32_t from_y, int32_t x,
 int32_t find_unit(rc::Cpu& c, PathFinder f) {
 	constexpr uint32_t depth = 0x3c;
 	const uint32_t next = c.esp - 0x28, first_next = c.esp - 0x1c, dx = c.esp - 0x14, dy = c.esp - 0x10;
-	virtual_at(c, depth, tile_there(c, depth, f.x(), f.y()).addr, Tile::is_water);
+	virtual_at(c, depth, tile_there(c, depth, f.x(), f.y()).addr, Tile::is_water_slot);
 	const IdList units = the_unit_list(c);
 	const Unit u = civ3::find_unit(units, f.unit());
 	if (!u) return -1;
@@ -245,10 +245,10 @@ int32_t find_tile(rc::Cpu& c, PathFinder f, uint32_t overlays, bool known_only) 
 	const uint32_t dx = c.esp - 8, dy = c.esp - 4;
 	return walk(c, depth, f, dx, dy, [&](int32_t x, int32_t y) {
 		if (!explored(c, f, tile_there(c, depth, x, y))) return -1;
-		bool has = tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_overlays, {0}) & overlays;
-		if (!known_only && !has) has = tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_features) & overlays;
+		bool has = tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_overlays_slot, {0}) & overlays;
+		if (!known_only && !has) has = tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_features_slot) & overlays;
 		if (!has) return -1;
-		const int32_t territory = static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_territory));
+		const int32_t territory = static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_territory_slot));
 		if (left_out_as_ally(c, f, territory)) return -1;
 		if ((f.kinds() & PathFinder::no_city) && direct_at<tile::has_city>(c, depth, tile_there(c, depth, x, y))) return -1;
 		return territory;

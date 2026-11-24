@@ -93,7 +93,7 @@ bool asks(Cpu& c, const Tile& t, Tile::Slot slot, uint32_t player) {
 	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, slot, {player})) != 0;
 }
 int32_t landmass_of(Cpu& c, const Tile& t) {
-	return static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_landmass));
+	return static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_landmass_slot));
 }
 
 // The game's map's tile at (x, y) by tile_at's index, unchecked: through
@@ -127,7 +127,7 @@ int32_t octant_of(int32_t dx, int32_t dy2, int32_t steep, int32_t flat, int32_t 
 }
 
 // The territory's owner of a tile, in al.
-uint8_t territory_of(Cpu& c, const Tile& t) { return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_territory)); }
+uint8_t territory_of(Cpu& c, const Tile& t) { return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_territory_slot)); }
 
 } // namespace
 
@@ -167,11 +167,11 @@ bool sea_direction(Cpu& c, Map map, int32_t x, int32_t y, int32_t player, gaddr<
                    gaddr<int32_t> out_landmass) {
 	if (out_direction.addr) rc::wr32(c.mem, out_direction.addr, 0);
 	if (out_landmass.addr) rc::wr32(c.mem, out_landmass.addr, 0xffffffffu);
-	if (asks(c, tile_xy(c, map, x, y), Tile::is_water)) return false;
+	if (asks(c, tile_xy(c, map, x, y), Tile::is_water_slot)) return false;
 	bool found = false;
 	for (int32_t n = 1; n < 9; ++n) {
 		Place q;
-		if (!neighbor(map, x, y, offset_of(c, n), q) || !asks(c, tile_xy(c, map, q.x, q.y), Tile::is_water)) continue;
+		if (!neighbor(map, x, y, offset_of(c, n), q) || !asks(c, tile_xy(c, map, q.x, q.y), Tile::is_water_slot)) continue;
 		found = true;
 		if (player != -1) {
 			const int32_t holder = direct_at<occupier_at>(c, depth, q.x, q.y, -1, true);
@@ -211,7 +211,7 @@ int32_t largest_adjacent_sea(Cpu& c, Map map, int32_t x, int32_t y) {
 	int32_t best = -1;
 	for (int32_t n = 1; n < 9; ++n) {
 		Place q;
-		if (!neighbor(map, x, y, offset_of(c, n), q) || !asks(c, tile_xy(c, map, q.x, q.y), Tile::is_water)) continue;
+		if (!neighbor(map, x, y, offset_of(c, n), q) || !asks(c, tile_xy(c, map, q.x, q.y), Tile::is_water_slot)) continue;
 		const int32_t sea = landmass_of(c, tile_xy(c, map, q.x, q.y));
 		if (sea == best) continue;
 		if (best == -1) {
@@ -226,22 +226,22 @@ int32_t largest_adjacent_sea(Cpu& c, Map map, int32_t x, int32_t y) {
 
 bool has_fresh_water(Cpu& c, Map map, int32_t x, int32_t y) {
 	if (static_cast<uint8_t>(map.call_virtual(c, Map::lake_within_slot, {u32(x), u32(y), 9}))) return true;
-	return asks(c, tile_xy(c, map, x, y), Tile::has_river);
+	return asks(c, tile_xy(c, map, x, y), Tile::has_river_slot);
 }
 
 bool river_within(Cpu& c, Map map, int32_t x, int32_t y, int32_t count) {
-	return any_within(c, map, x, y, count, [&](const Tile& t) { return asks(c, t, Tile::has_river); });
+	return any_within(c, map, x, y, count, [&](const Tile& t) { return asks(c, t, Tile::has_river_slot); });
 }
 
 bool water_within(Cpu& c, Map map, int32_t x, int32_t y, int32_t count) {
-	return any_within(c, map, x, y, count, [&](const Tile& t) { return asks(c, t, Tile::is_water); });
+	return any_within(c, map, x, y, count, [&](const Tile& t) { return asks(c, t, Tile::is_water_slot); });
 }
 
 // A lake: water of a landmass of 20 tiles or fewer.
 bool lake_within(Cpu& c, Map map, int32_t x, int32_t y, int32_t count) {
 	for (int32_t n = 0; n < count; ++n) {
 		Place q;
-		if (!neighbor(map, x, y, offset_of(c, n), q) || !asks(c, tile_xy(c, map, q.x, q.y), Tile::is_water)) continue;
+		if (!neighbor(map, x, y, offset_of(c, n), q) || !asks(c, tile_xy(c, map, q.x, q.y), Tile::is_water_slot)) continue;
 		if (continent(c, map, landmass_of(c, tile_xy(c, map, q.x, q.y))).tile_count() <= lake_tiles) return true;
 	}
 	return false;
@@ -254,7 +254,7 @@ bool near_fresh_water(Cpu& c, Map map, int32_t x, int32_t y, bool through_cities
 	for (int32_t n = 1; n < 9; ++n) {
 		Place q;
 		if (!neighbor(map, x, y, offset_of(c, n), q)) continue;
-		if (asks(c, tile_xy(c, map, q.x, q.y), Tile::has_irrigation, 0)) return true;
+		if (asks(c, tile_xy(c, map, q.x, q.y), Tile::has_irrigation_slot, 0)) return true;
 		if (through_cities && direct_at<tile::has_city>(c, depth, tile_xy(c, map, q.x, q.y)) &&
 		    direct_at<near_fresh_water>(c, depth, map, q.x, q.y, false))
 			return true;
@@ -287,17 +287,17 @@ int32_t colony_block_at(Cpu& c, Map map, int32_t x, int32_t y, int32_t player, u
 int32_t colony_block(Cpu& c, Map map, Tile t, int32_t, bool colonies) {
 	const uint32_t good_at = c.esp + 4, terrain_at = c.esp - 4;
 	constexpr uint32_t below = 8;
-	const int32_t resource = static_cast<int32_t>(virtual_at(c, below, t.addr, Tile::get_resource));
-	virtual_at(c, below, map.addr, Map::scenario_record, {biq::Resource::tag, u32(resource), good_at});
+	const int32_t resource = static_cast<int32_t>(virtual_at(c, below, t.addr, Tile::get_resource_slot));
+	virtual_at(c, below, map.addr, Map::scenario_record_slot, {biq::Resource::tag, u32(resource), good_at});
 	const uint32_t good = rc::rd32(c.mem, good_at);
 	if (!good || !static_cast<uint8_t>(method_at(c, below, civ3_resource_is_tradable, good))) return colony_no_resource;
 	if (direct_at<tile::has_city>(c, below, t)) return colony_taken;
 	if (colonies && direct_at<tile::has_colony>(c, below, t)) return colony_taken;
-	if (static_cast<uint8_t>(virtual_at(c, below, t.addr, Tile::has_camp, {0}))) return colony_taken;
-	const int32_t type = static_cast<int32_t>(virtual_at(c, below, t.addr, Tile::terrain_type));
-	virtual_at(c, below, map.addr, Map::scenario_record, {biq::Terrain::tag, u32(type), terrain_at});
+	if (static_cast<uint8_t>(virtual_at(c, below, t.addr, Tile::has_camp_slot, {0}))) return colony_taken;
+	const int32_t type = static_cast<int32_t>(virtual_at(c, below, t.addr, Tile::terrain_type_slot));
+	virtual_at(c, below, map.addr, Map::scenario_record_slot, {biq::Terrain::tag, u32(type), terrain_at});
 	if (biq::Terrain(c, rc::rd32(c.mem, terrain_at)).allow_colonies()) return colony_ok;
-	return static_cast<uint8_t>(virtual_at(c, below, t.addr, Tile::is_water)) ? colony_water : colony_terrain;
+	return static_cast<uint8_t>(virtual_at(c, below, t.addr, Tile::is_water_slot)) ? colony_water : colony_terrain;
 }
 
 // What colony_block_at says, but for a site it allows: none for a resource
@@ -384,7 +384,7 @@ City nearest_city(Cpu& c, int32_t x, int32_t y, int32_t owner, int32_t landmass,
 template <class Visit> void walk_units(Cpu& c, int32_t x, int32_t y, uint32_t next_at, Visit visit) {
 	const TileUnits list = the_tile_units(c);
 	const Tile t = game_tile(c, x, y);
-	auto id = direct_at<tile_units::get>(c, depth, list, static_cast<int32_t>(t.call_virtual(c, Tile::get_unit)),
+	auto id = direct_at<tile_units::get>(c, depth, list, static_cast<int32_t>(t.call_virtual(c, Tile::get_unit_slot)),
 	                                     gaddr<int32_t>(next_at));
 	while (id != -1) {
 		if (const Unit u = find_unit(the_unit_list(c), id); u && visit(u)) return;
@@ -448,7 +448,7 @@ bool tile_defended(Cpu& c, int32_t x, int32_t y, bool weak_land, bool weak_sea) 
 	// Of more than 1 hit point left (the original's test above 9999 too
 	// changes nothing).
 	const auto strong = [&](const Unit& u) { return minus(direct_at<units::max_hit_points>(c, depth, u), u.damage()) > 1; };
-	for (int32_t id = first(static_cast<int32_t>(t.call_virtual(c, Tile::get_unit))); id != -1; id = first(next)) {
+	for (int32_t id = first(static_cast<int32_t>(t.call_virtual(c, Tile::get_unit_slot))); id != -1; id = first(next)) {
 		const Unit u = find_unit(the_unit_list(c), id);
 		if (!u || direct_at<units::defence_strength>(c, depth, u) <= 0) continue;
 		if (type_of(c, u).unit_class() == biq::UnitType::land && !weak_land && !strong(u)) continue;
@@ -482,7 +482,7 @@ int32_t river_defence_bonus(Cpu& c, int32_t from_x, int32_t from_y, int32_t x, i
 		side = static_cast<int32_t>(call_at(c, depth, civ3_direction_of_offset, {u32(dx), u32(dy)}));
 	}
 	if (side == 8) side = 0;
-	const auto rivers = static_cast<uint8_t>(game_tile(c, x, y).call_virtual(c, Tile::get_rivers));
+	const auto rivers = static_cast<uint8_t>(game_tile(c, x, y).call_virtual(c, Tile::get_rivers_slot));
 	// The original's shl takes the count modulo 32, and its test the low byte.
 	if (!(static_cast<uint8_t>(1u << (u32(side) & 31)) & rivers)) return bonus;
 	return plus(bonus, Field<int32_t>(c.mem, globals::scenario_river_defence_bonus));

@@ -48,7 +48,7 @@ constexpr uint32_t map_job_terrains = 0x54, map_job_stride = 0x14;
 constexpr uint32_t map_tile_changed_slot = 0x3c;
 // The city's method that the tile's set_terrain_at calls after recomputing
 // its tile yields.
-constexpr uint32_t assign_citizens = civ3::City::assign_citizens;
+constexpr uint32_t assign_citizens = civ3::City::assign_citizens_slot;
 // The tiles around (x, y) that the tile's set_terrain_at redraws: the tile
 // and its first two rings.
 constexpr int32_t redrawn_tiles = 25;
@@ -64,20 +64,20 @@ uint32_t flags_at(const Tile& t, int32_t kind) {
 
 // A has_ method of the overlays: a bit of get_overlays(player).
 bool overlay_bit(Cpu& c, const Tile& t, uint32_t player, uint32_t bit) {
-	return (t.call_virtual(c, Tile::get_overlays, {player}) & bit) != 0;
+	return (t.call_virtual(c, Tile::get_overlays_slot, {player}) & bit) != 0;
 }
 bool feature_bit(Cpu& c, const Tile& t, uint32_t bit) {
-	return (t.call_virtual(c, Tile::get_features) & bit) != 0;
+	return (t.call_virtual(c, Tile::get_features_slot) & bit) != 0;
 }
-int32_t terrain_type_of(Cpu& c, const Tile& t) { return static_cast<int32_t>(t.call_virtual(c, Tile::terrain_type)); }
-int32_t base_terrain_of(Cpu& c, const Tile& t) { return static_cast<int32_t>(t.call_virtual(c, Tile::base_terrain)); }
+int32_t terrain_type_of(Cpu& c, const Tile& t) { return static_cast<int32_t>(t.call_virtual(c, Tile::terrain_type_slot)); }
+int32_t base_terrain_of(Cpu& c, const Tile& t) { return static_cast<int32_t>(t.call_virtual(c, Tile::base_terrain_slot)); }
 int16_t word_of(Cpu& c, const Tile& t, uint32_t slot) { return static_cast<int16_t>(t.call_virtual(c, slot)); }
 
 void put_flags(Cpu& c, const Tile& t, Tile::Flags kind, uint32_t mask) {
-	t.call_virtual(c, Tile::set_flags, {kind, mask, nowhere, nowhere});
+	t.call_virtual(c, Tile::set_flags_slot, {kind, mask, nowhere, nowhere});
 }
 void drop_flags(Cpu& c, const Tile& t, Tile::Flags kind, uint32_t mask) {
-	t.call_virtual(c, Tile::clear_flags, {kind, mask, nowhere, nowhere});
+	t.call_virtual(c, Tile::clear_flags_slot, {kind, mask, nowhere, nowhere});
 }
 
 bool on_map(const Cpu& c, int32_t x, int32_t y) {
@@ -119,9 +119,9 @@ bool owners_way(Cpu& c, const Tile& t, uint32_t player, civ3::biq::WorkerJob::Jo
 	int32_t owner = -1;
 	bool owned = true;
 	if (civ3::direct<civ3::tile::has_city>(c, t))
-		owner = static_cast<int32_t>(t.call_virtual(c, Tile::city_owner));
+		owner = static_cast<int32_t>(t.call_virtual(c, Tile::city_owner_slot));
 	else if (civ3::direct<civ3::tile::has_colony>(c, t))
-		owner = static_cast<int32_t>(t.call_virtual(c, Tile::building_owner));
+		owner = static_cast<int32_t>(t.call_virtual(c, Tile::building_owner_slot));
 	else
 		owned = false;
 	if (owned && owner != -1) {
@@ -136,7 +136,7 @@ bool owners_way(Cpu& c, const Tile& t, uint32_t player, civ3::biq::WorkerJob::Jo
 // its landmark's at `landmark`; the original reads the landmark's through
 // the record's getter.
 template <size_t plain, size_t landmark> int32_t terrain_value(Cpu& c, const Tile& t) {
-	const bool is_landmark = static_cast<uint8_t>(t.call_virtual(c, Tile::is_landmark)) != 0;
+	const bool is_landmark = static_cast<uint8_t>(t.call_virtual(c, Tile::is_landmark_slot)) != 0;
 	const civ3::biq::Terrain rec = terrains(c)[static_cast<uint32_t>(terrain_type_of(c, t))];
 	return civ3::Field<int32_t>(c.mem, rec.addr + static_cast<uint32_t>(is_landmark ? landmark : plain));
 }
@@ -151,7 +151,7 @@ civ3::biq::Terrain terrain_record(Cpu& c, const Tile& t) {
 	rc::wr32(c.mem, local, t.addr);
 	const uint32_t map = rc::rd32(c.mem, civ3::globals::tile_map);
 	const uint32_t lookup = rc::rd32(c.mem, rc::rd32(c.mem, map) + map_record_slot);
-	const int32_t type = static_cast<int32_t>(civ3::virtual_at(c, 4, t.addr, Tile::terrain_type));
+	const int32_t type = static_cast<int32_t>(civ3::virtual_at(c, 4, t.addr, Tile::terrain_type_slot));
 	c.ecx = rc::rd32(c.mem, civ3::globals::tile_map);
 	civ3::call_indirect_at(c, 4, lookup, {civ3::biq::Terrain::tag, static_cast<uint32_t>(type), local});
 	return {c, rc::rd32(c.mem, local)};
@@ -194,16 +194,16 @@ void upgrade(Cpu& c, Tile t, bool old_format) {
 		if (old_format) {
 			t.flags()[Tile::features] = old & 0x5FFF0000;
 			if (terrain_type_of(c, t) == Tile::coast) {
-				t.call_virtual(c, Tile::set_water_base, {Tile::ocean});
-				t.call_virtual(c, Tile::set_terrain, {Tile::ocean});
+				t.call_virtual(c, Tile::set_water_base_slot, {Tile::ocean});
+				t.call_virtual(c, Tile::set_terrain_slot, {Tile::ocean});
 			}
 			if (terrain_type_of(c, t) == Tile::volcano) {
-				t.call_virtual(c, Tile::set_water_base, {Tile::sea});
-				t.call_virtual(c, Tile::set_terrain, {Tile::sea});
+				t.call_virtual(c, Tile::set_water_base_slot, {Tile::sea});
+				t.call_virtual(c, Tile::set_terrain_slot, {Tile::sea});
 			}
 			if (terrain_type_of(c, t) == Tile::marsh) {
-				t.call_virtual(c, Tile::set_water_base, {Tile::grassland});
-				t.call_virtual(c, Tile::set_terrain, {Tile::coast});
+				t.call_virtual(c, Tile::set_water_base_slot, {Tile::grassland});
+				t.call_virtual(c, Tile::set_terrain_slot, {Tile::coast});
 			}
 		} else {
 			t.flags()[Tile::features] = old & 0x5FFF8000;
@@ -238,8 +238,8 @@ bool has_craters(Cpu& c, Tile t, uint32_t player) { return overlay_bit(c, t, pla
 bool has_pollution_or_craters(Cpu& c, Tile t, uint32_t player) {
 	return t.overlay(c, Tile::has_pollution, player) || t.overlay(c, Tile::has_craters, player);
 }
-bool has_river(Cpu& c, Tile t) { return static_cast<uint8_t>(t.call_virtual(c, Tile::get_rivers)) != 0; }
-bool has_building(Cpu& c, Tile t) { return word_of(c, t, Tile::get_building) != -1; }
+bool has_river(Cpu& c, Tile t) { return static_cast<uint8_t>(t.call_virtual(c, Tile::get_rivers_slot)) != 0; }
+bool has_building(Cpu& c, Tile t) { return word_of(c, t, Tile::get_building_slot) != -1; }
 bool has_feature_16(Cpu& c, Tile t) { return feature_bit(c, t, 1u << 16); }
 bool has_feature_15(Cpu& c, Tile t) { return feature_bit(c, t, 1u << 15); }
 bool is_snowcapped(Cpu& c, Tile t) {
@@ -254,7 +254,7 @@ void set_landmark(Cpu&, Tile t, bool on) {
 
 bool has_feature_19(Cpu& c, Tile t) { return feature_bit(c, t, feature_19_bit); }
 bool has_radar(Cpu& c, Tile t, uint32_t player) { return overlay_bit(c, t, player, Tile::radar); }
-bool has_victory_location(Cpu& c, Tile t) { return word_of(c, t, Tile::get_victory_location) != -1; }
+bool has_victory_location(Cpu& c, Tile t) { return word_of(c, t, Tile::get_victory_location_slot) != -1; }
 bool is_water(Cpu& c, Tile t) { return terrain_type_of(c, t) >= Tile::coast && terrain_type_of(c, t) < Tile::any; }
 int32_t get_unknown_24(Cpu&, Tile t) { return t.unknown_24(); }
 uint8_t get_rivers(Cpu&, Tile t) { return t.rivers(); }
@@ -267,21 +267,21 @@ int16_t get_landmass(Cpu&, Tile t) { return t.landmass(); }
 int16_t get_building(Cpu&, Tile t) { return t.building(); }
 int16_t get_victory_location(Cpu&, Tile t) { return t.victory_location(); }
 int32_t base_terrain(Cpu& c, Tile t) {
-	return static_cast<int32_t>(t.call_virtual(c, Tile::terrain_flags) >> base_shift & 0xF);
+	return static_cast<int32_t>(t.call_virtual(c, Tile::terrain_flags_slot) >> base_shift & 0xF);
 }
 int32_t terrain_type(Cpu& c, Tile t) {
-	return static_cast<int32_t>(t.call_virtual(c, Tile::terrain_flags) >> type_shift & 0xF);
+	return static_cast<int32_t>(t.call_virtual(c, Tile::terrain_flags_slot) >> type_shift & 0xF);
 }
 
 void clear_rivers(Cpu& c, Tile t, uint8_t mask) {
 	t.rivers() = static_cast<uint8_t>(t.rivers() & ~mask);
-	if (!t.rivers()) t.call_virtual(c, Tile::remove_river);
+	if (!t.rivers()) t.call_virtual(c, Tile::remove_river_slot);
 }
 
 void remove_river(Cpu& c, Tile t) {
 	t.rivers() = 0;
 	drop_flags(c, t, Tile::features, river_features);
-	if (terrain_type_of(c, t) == Tile::flood_plain) t.call_virtual(c, Tile::set_terrain, {Tile::desert});
+	if (terrain_type_of(c, t) == Tile::flood_plain) t.call_virtual(c, Tile::set_terrain_slot, {Tile::desert});
 }
 
 void set_art(Cpu&, Tile t, int32_t v) { t.art() = v; }
@@ -297,7 +297,7 @@ void set_unknown_24(Cpu&, Tile t, int32_t v) { t.unknown_24() = v; }
 
 void add_rivers(Cpu& c, Tile t, uint8_t mask) {
 	t.rivers() = static_cast<uint8_t>(t.rivers() | mask);
-	if (terrain_type_of(c, t) == Tile::desert) t.call_virtual(c, Tile::set_terrain, {Tile::flood_plain});
+	if (terrain_type_of(c, t) == Tile::desert) t.call_virtual(c, Tile::set_terrain_slot, {Tile::flood_plain});
 }
 
 void set_building(Cpu&, Tile t, int16_t id) {
@@ -319,26 +319,26 @@ uint8_t has_improvement(Cpu& c, Tile t, uint32_t which) {
 	};
 	switch (which) {
 	case river:
-		return static_cast<uint8_t>(t.call_virtual(c, Tile::has_river)) != 0 ||
-		       (t.call_virtual(c, Tile::get_features) & river_features) != 0;
-	case goody_hut: return al(Tile::has_goody_hut, {0});
-	case camp: return al(Tile::has_camp, {0});
-	case fortress: return al(Tile::has_fortress, {0});
-	case irrigation: return al(Tile::has_irrigation, {0});
-	case mine: return al(Tile::has_mine, {0});
-	case railroad: return al(Tile::has_railroad, {0});
-	case road: return al(Tile::has_road, {0});
+		return static_cast<uint8_t>(t.call_virtual(c, Tile::has_river_slot)) != 0 ||
+		       (t.call_virtual(c, Tile::get_features_slot) & river_features) != 0;
+	case goody_hut: return al(Tile::has_goody_hut_slot, {0});
+	case camp: return al(Tile::has_camp_slot, {0});
+	case fortress: return al(Tile::has_fortress_slot, {0});
+	case irrigation: return al(Tile::has_irrigation_slot, {0});
+	case mine: return al(Tile::has_mine_slot, {0});
+	case railroad: return al(Tile::has_railroad_slot, {0});
+	case road: return al(Tile::has_road_slot, {0});
 	case pollution: return al(Tile::has_pollution, {0});
-	case feature_19: return al(Tile::has_feature_19, {});
+	case feature_19: return al(Tile::has_feature_19_slot, {});
 	case colony:
-		return word_of(c, t, Tile::get_building) != -1 && !t.overlay(c, Tile::has_airfield, 0) &&
-		       !t.overlay(c, Tile::has_radar, 0) && !t.overlay(c, Tile::has_outpost, 0);
-	case airfield: return al(Tile::has_airfield, {0});
-	case radar: return al(Tile::has_radar, {0});
+		return word_of(c, t, Tile::get_building_slot) != -1 && !t.overlay(c, Tile::has_airfield_slot, 0) &&
+		       !t.overlay(c, Tile::has_radar_slot, 0) && !t.overlay(c, Tile::has_outpost, 0);
+	case airfield: return al(Tile::has_airfield_slot, {0});
+	case radar: return al(Tile::has_radar_slot, {0});
 	case outpost: return al(Tile::has_outpost, {0});
 	case barricade: return al(Tile::has_barricade, {0});
-	case victory_location: return al(Tile::has_victory_location, {});
-	case unknown_24: return t.call_virtual(c, Tile::get_unknown_24) != 0;
+	case victory_location: return al(Tile::has_victory_location_slot, {});
+	case unknown_24: return t.call_virtual(c, Tile::get_unknown_24_slot) != 0;
 	case craters: return al(Tile::has_craters, {0});
 	default: return 0;
 	}
@@ -358,7 +358,7 @@ void add_improvement(Cpu& c, Tile t, uint32_t which) {
 	case goody_hut: put_flags(c, t, Tile::overlays, Tile::goody_hut); break;
 	case camp:
 		put_flags(c, t, Tile::overlays, Tile::camp);
-		t.call_virtual(c, Tile::set_barbarian_tribe, {static_cast<uint32_t>(camp_tribe)});
+		t.call_virtual(c, Tile::set_barbarian_tribe_slot, {static_cast<uint32_t>(camp_tribe)});
 		break;
 	case fortress: put_flags(c, t, Tile::overlays, Tile::fortress); break;
 	case irrigation: put_flags(c, t, Tile::overlays, Tile::irrigation); break;
@@ -368,7 +368,7 @@ void add_improvement(Cpu& c, Tile t, uint32_t which) {
 	case pollution: put_flags(c, t, Tile::overlays, Tile::pollution); break;
 	case feature_19: put_flags(c, t, Tile::features, feature_19_bit); break;
 	case barricade: put_flags(c, t, Tile::overlays, Tile::barricade); break;
-	case unknown_24: t.call_virtual(c, Tile::set_unknown_24, {1}); break;
+	case unknown_24: t.call_virtual(c, Tile::set_unknown_24_slot, {1}); break;
 	case craters: put_flags(c, t, Tile::overlays, Tile::craters); break;
 	default: break;
 	}
@@ -376,11 +376,11 @@ void add_improvement(Cpu& c, Tile t, uint32_t which) {
 
 void remove_improvement(Cpu& c, Tile t, uint32_t which) {
 	switch (which) {
-	case river: t.call_virtual(c, Tile::remove_river); break;
+	case river: t.call_virtual(c, Tile::remove_river_slot); break;
 	case goody_hut: drop_flags(c, t, Tile::overlays, Tile::goody_hut); break;
 	case camp:
 		drop_flags(c, t, Tile::overlays, Tile::camp);
-		t.call_virtual(c, Tile::set_barbarian_tribe, {0xFFFFFFFFu});
+		t.call_virtual(c, Tile::set_barbarian_tribe_slot, {0xFFFFFFFFu});
 		break;
 	case fortress: drop_flags(c, t, Tile::overlays, Tile::fortress); break;
 	case irrigation: drop_flags(c, t, Tile::overlays, Tile::irrigation); break;
@@ -389,22 +389,22 @@ void remove_improvement(Cpu& c, Tile t, uint32_t which) {
 	case road: drop_flags(c, t, Tile::overlays, Tile::road); break;
 	case pollution: drop_flags(c, t, Tile::overlays, Tile::pollution); break;
 	case feature_19: drop_flags(c, t, Tile::features, feature_19_bit); break;
-	case colony: t.call_virtual(c, Tile::set_building, {0xFFFFFFFFu}); break;
+	case colony: t.call_virtual(c, Tile::set_building_slot, {0xFFFFFFFFu}); break;
 	case airfield:
-		t.call_virtual(c, Tile::set_building, {0xFFFFFFFFu});
+		t.call_virtual(c, Tile::set_building_slot, {0xFFFFFFFFu});
 		drop_flags(c, t, Tile::overlays, Tile::airfield);
 		break;
 	case radar:
-		t.call_virtual(c, Tile::set_building, {0xFFFFFFFFu});
+		t.call_virtual(c, Tile::set_building_slot, {0xFFFFFFFFu});
 		drop_flags(c, t, Tile::overlays, Tile::radar);
 		break;
 	case outpost:
-		t.call_virtual(c, Tile::set_building, {0xFFFFFFFFu});
+		t.call_virtual(c, Tile::set_building_slot, {0xFFFFFFFFu});
 		drop_flags(c, t, Tile::overlays, Tile::outpost);
 		break;
 	case barricade: drop_flags(c, t, Tile::overlays, Tile::barricade); break;
-	case victory_location: t.call_virtual(c, Tile::set_victory_location, {0xFFFFFFFFu}); break;
-	case unknown_24: t.call_virtual(c, Tile::set_unknown_24, {0}); break;
+	case victory_location: t.call_virtual(c, Tile::set_victory_location_slot, {0xFFFFFFFFu}); break;
+	case unknown_24: t.call_virtual(c, Tile::set_unknown_24_slot, {0}); break;
 	case craters: drop_flags(c, t, Tile::overlays, Tile::craters); break;
 	default: break;
 	}
@@ -437,22 +437,22 @@ uint32_t get_overlays(Cpu& c, Tile t, uint32_t player) {
 
 // get_city twice, and the city list's lookup inlined.
 int32_t city_owner(Cpu& c, Tile t) {
-	if (word_of(c, t, Tile::get_city) == -1) return -1;
-	const City city = find_city(the_city_list(c), word_of(c, t, Tile::get_city));
+	if (word_of(c, t, Tile::get_city_slot) == -1) return -1;
+	const City city = find_city(the_city_list(c), word_of(c, t, Tile::get_city_slot));
 	return city ? city.owner() : -1;
 }
 
 // The list of the building's kind, by the first of its has_ methods that is
 // true; has_colony asks them again.
 int32_t building_owner(Cpu& c, Tile t) {
-	if (!(static_cast<uint8_t>(t.call_virtual(c, Tile::has_building)) != 0)) return -1;
+	if (!(static_cast<uint8_t>(t.call_virtual(c, Tile::has_building_slot)) != 0)) return -1;
 	uint32_t list;
-	if (t.overlay(c, Tile::has_airfield, 0)) list = globals::airbase_list;
-	else if (t.overlay(c, Tile::has_radar, 0)) list = globals::radar_tower_list;
+	if (t.overlay(c, Tile::has_airfield_slot, 0)) list = globals::airbase_list;
+	else if (t.overlay(c, Tile::has_radar_slot, 0)) list = globals::radar_tower_list;
 	else if (t.overlay(c, Tile::has_outpost, 0)) list = globals::outpost_list;
 	else if (direct<has_colony>(c, t)) list = globals::colony_list;
 	else return -1;
-	return building_owner_in(c, list, word_of(c, t, Tile::get_building));
+	return building_owner_in(c, list, word_of(c, t, Tile::get_building_slot));
 }
 
 // The tiles around (x, y) are those of neighbor_offset, wrapped once where
@@ -496,7 +496,7 @@ void set_terrain_at(Cpu& c, Tile t, int32_t type, int32_t x, int32_t y) {
 // cleaned.
 void set_flags(Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t y) {
 	const bool road_added = kind == static_cast<int32_t>(Tile::overlays) && (mask & road_bits) &&
-	                        !(t.call_virtual(c, Tile::get_overlays, {0}) & Tile::road);
+	                        !(t.call_virtual(c, Tile::get_overlays_slot, {0}) & Tile::road);
 	direct<base::set_flags>(c, t, kind, mask, x, y);
 	if (road_added && on_map(c, x, y)) road_changed(c, x, y);
 	if (mask & yield_overlays) recompute_area(c, t);
@@ -516,7 +516,7 @@ void set_flags(Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t y
 void clear_flags(Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 4;
 	const bool road_removed = kind == static_cast<int32_t>(Tile::overlays) && (mask & road_bits) &&
-	                          (t.call_virtual(c, Tile::get_overlays, {0}) & Tile::road);
+	                          (t.call_virtual(c, Tile::get_overlays_slot, {0}) & Tile::road);
 	direct<base::clear_flags>(c, t, kind, mask, x, y);
 	if (road_removed && on_map(c, x, y)) road_changed(c, x, y);
 	if (mask & yield_overlays) recompute_area(c, t);
@@ -590,12 +590,12 @@ void set_flags(Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t, int32_t) {
 void set_resource(Cpu&, Tile t, int32_t v) { t.resource() = v; }
 
 int32_t city_owner(Cpu& c, Tile t) {
-	t.call_virtual(c, Tile::get_city);
+	t.call_virtual(c, Tile::get_city_slot);
 	return -1;
 }
 
 int32_t building_owner(Cpu& c, Tile t) {
-	t.call_virtual(c, Tile::get_building);
+	t.call_virtual(c, Tile::get_building_slot);
 	return -1;
 }
 
@@ -604,23 +604,23 @@ int32_t building_owner(Cpu& c, Tile t) {
 // a land base other than desert and the others are on grassland; water is
 // on its own base.
 void set_terrain_at(Cpu& c, Tile t, int32_t type, int32_t x, int32_t y) {
-	if (type == Tile::desert && static_cast<uint8_t>(t.call_virtual(c, Tile::has_river)) != 0) {
-		t.call_virtual(c, Tile::set_terrain, {Tile::flood_plain});
-		t.call_virtual(c, Tile::set_land_base, {static_cast<uint32_t>(type)});
+	if (type == Tile::desert && static_cast<uint8_t>(t.call_virtual(c, Tile::has_river_slot)) != 0) {
+		t.call_virtual(c, Tile::set_terrain_slot, {Tile::flood_plain});
+		t.call_virtual(c, Tile::set_land_base_slot, {static_cast<uint32_t>(type)});
 	} else {
-		t.call_virtual(c, Tile::set_terrain, {static_cast<uint32_t>(type)});
+		t.call_virtual(c, Tile::set_terrain_slot, {static_cast<uint32_t>(type)});
 		if (type < Tile::flood_plain) {
-			t.call_virtual(c, Tile::set_land_base, {static_cast<uint32_t>(type)});
+			t.call_virtual(c, Tile::set_land_base_slot, {static_cast<uint32_t>(type)});
 		} else if (type < Tile::coast) {
 			if (type == Tile::forest) {
 				if (base_terrain_of(c, t) >= Tile::coast || base_terrain_of(c, t) == Tile::desert)
-					t.call_virtual(c, Tile::set_land_base, {Tile::grassland});
+					t.call_virtual(c, Tile::set_land_base_slot, {Tile::grassland});
 			} else {
 				const uint32_t base = type == Tile::flood_plain ? Tile::desert : Tile::grassland;
-				t.call_virtual(c, Tile::set_land_base, {base});
+				t.call_virtual(c, Tile::set_land_base_slot, {base});
 			}
 		} else {
-			t.call_virtual(c, Tile::set_water_base, {static_cast<uint32_t>(type)});
+			t.call_virtual(c, Tile::set_water_base_slot, {static_cast<uint32_t>(type)});
 		}
 	}
 	const uint32_t map = rc::rd32(c.mem, globals::tile_map);
@@ -630,13 +630,13 @@ void set_terrain_at(Cpu& c, Tile t, int32_t type, int32_t x, int32_t y) {
 
 } // namespace base
 
-bool has_city(Cpu& c, Tile t) { return word_of(c, t, Tile::get_city) != -1; }
+bool has_city(Cpu& c, Tile t) { return word_of(c, t, Tile::get_city_slot) != -1; }
 
-bool has_units(Cpu& c, Tile t) { return static_cast<int32_t>(t.call_virtual(c, Tile::get_unit)) != -1; }
+bool has_units(Cpu& c, Tile t) { return static_cast<int32_t>(t.call_virtual(c, Tile::get_unit_slot)) != -1; }
 
 bool has_colony(Cpu& c, Tile t) {
-	return word_of(c, t, Tile::get_building) != -1 && !t.overlay(c, Tile::has_airfield, 0) &&
-	       !t.overlay(c, Tile::has_radar, 0) && !t.overlay(c, Tile::has_outpost, 0);
+	return word_of(c, t, Tile::get_building_slot) != -1 && !t.overlay(c, Tile::has_airfield_slot, 0) &&
+	       !t.overlay(c, Tile::has_radar_slot, 0) && !t.overlay(c, Tile::has_outpost, 0);
 }
 
 int32_t irrigation_bonus(Cpu& c, Tile t) {
@@ -681,18 +681,18 @@ int32_t base_commerce(Cpu& c, Tile t) {
 // unchecked, and asks for the landmass before the city.
 bool is_landmass_city(Cpu& c, Tile t, int32_t player) {
 	if (!direct<has_city>(c, t)) return false;
-	const int32_t land = word_of(c, t, Tile::get_landmass);
+	const int32_t land = word_of(c, t, Tile::get_landmass_slot);
 	const uint32_t cities = Field<uint32_t>(
 		c.mem, globals::players_unknown_1608 + static_cast<uint32_t>(player) * static_cast<uint32_t>(sizeof(Player::Layout)));
 	const int32_t held = Field<int32_t>(c.mem, cities + 4 * static_cast<uint32_t>(land));
-	return word_of(c, t, Tile::get_city) == held;
+	return word_of(c, t, Tile::get_city_slot) == held;
 }
 
 bool has_road_for(Cpu& c, Tile t, uint8_t player) {
-	if (!t.overlay(c, Tile::has_road, 0)) return false;
+	if (!t.overlay(c, Tile::has_road_slot, 0)) return false;
 	if (!player) return true;
-	if (!static_cast<uint8_t>(t.call_virtual(c, Tile::get_territory))) return true;
-	const uint8_t owner = static_cast<uint8_t>(t.call_virtual(c, Tile::get_territory));
+	if (!static_cast<uint8_t>(t.call_virtual(c, Tile::get_territory_slot))) return true;
+	const uint8_t owner = static_cast<uint8_t>(t.call_virtual(c, Tile::get_territory_slot));
 	// The original indexes the players' at_war from the first player's.
 	const uint32_t at_war = globals::players_at_war + player * static_cast<uint32_t>(sizeof(Player::Layout));
 	return !rc::rd8(c.mem, at_war + owner);

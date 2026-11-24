@@ -75,7 +75,7 @@ uint32_t nearest_own_city(rc::Cpu& c, Unit u) {
 	direct<get_popup_form>(c);
 	if (!(type_of(c, u).ai_strategies() >> 12 & 1)) return 0;
 	const Tile tile = direct<map::tile_at>(c, u.x(), u.y());
-	const int32_t landmass = static_cast<int16_t>(call_virtual(c, tile.addr, Tile::get_landmass));
+	const int32_t landmass = static_cast<int16_t>(call_virtual(c, tile.addr, Tile::get_landmass_slot));
 	return direct<map::nearest_city>(c, u.x(), u.y(), u.owner(), landmass, -1, -1, City(c, 0)).addr;
 }
 
@@ -126,7 +126,7 @@ void enter_mode_range(rc::Cpu& c, MainScreen self, int32_t mode, int32_t range, 
 	Field<int32_t>(c.mem, globals::map_range) = range;
 	Field<int32_t>(c.mem, globals::map_range_x) = x;
 	Field<int32_t>(c.mem, globals::map_range_y) = y;
-	call_virtual(c, self.addr, Window::refresh);
+	call_virtual(c, self.addr, Window::refresh_slot);
 }
 
 } // namespace
@@ -161,7 +161,7 @@ void main_screen_mode_reset(rc::Cpu& c, MainScreen self) {
 		if (self.mode() && self.mode() != MainScreen::mode_7f00) method_at(c, depth, civ3_main_screen_mode_path, self.addr);
 	}
 	Field<int32_t>(c.mem, globals::map_range_shown) = 0;
-	if (range_shown) call_virtual(c, self.addr, Window::refresh);
+	if (range_shown) call_virtual(c, self.addr, Window::refresh_slot);
 }
 
 uint8_t main_screen_mode_target(rc::Cpu& c, MainScreen self, int32_t x, int32_t y) {
@@ -419,7 +419,7 @@ void main_screen_go_to_city(rc::Cpu& c, MainScreen self, Unit u) {
 void main_screen_rename_unit(rc::Cpu& c, MainScreen self, Unit u) {
 	if (!direct<units::can_perform_command>(c, u, 0x40010000)) return;
 	call_method(c, civ3_main_screen_name_unit, self.addr, {u.addr, 0});
-	call_virtual(c, self.addr + MainScreen::main_gui_at, Window::refresh);
+	call_virtual(c, self.addr + MainScreen::main_gui_at, Window::refresh_slot);
 }
 
 } // namespace civ3::ui

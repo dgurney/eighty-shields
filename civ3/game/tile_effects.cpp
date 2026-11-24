@@ -92,7 +92,7 @@ void start_effect(rc::Cpu& c, Tile t, int32_t kind, int32_t x, int32_t y, uint8_
 
 void stop_effect(rc::Cpu& c, Tile t) { remove(c, 0x4, t); }
 
-bool is_volcano(rc::Cpu& c, Tile t) { return t.call_virtual(c, Tile::terrain_type) == Tile::volcano; }
+bool is_volcano(rc::Cpu& c, Tile t) { return t.call_virtual(c, Tile::terrain_type_slot) == Tile::volcano; }
 
 void volcano_offset(rc::Cpu& c, Tile t, gaddr<int32_t> x, gaddr<int32_t>) {
 	// The effects' arts of the volcano's smoke and lava (effect_animation_load's kinds).
@@ -101,7 +101,7 @@ void volcano_offset(rc::Cpu& c, Tile t, gaddr<int32_t> x, gaddr<int32_t>) {
 	if (!effect) return;
 	const int32_t kind = TileEffect(c, effect).kind();
 	if (kind != smoke && kind != lava) return;
-	if (t.call_virtual(c, Tile::terrain_type) != Tile::volcano) return;
+	if (t.call_virtual(c, Tile::terrain_type_slot) != Tile::volcano) return;
 	const int32_t shake = static_cast<int32_t>(rc::rd32(c.mem, globals::volcano_shake + 4 * u32(t.shake())));
 	rc::wr32(c.mem, x.addr, rc::rd32(c.mem, x.addr) + u32(shake));
 }

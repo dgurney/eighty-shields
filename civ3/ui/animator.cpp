@@ -181,7 +181,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 			views[2] = cx;
 			views[3] = back_y();
 		}
-		virtual_at(c, depth, renderer.addr, MapRenderer::draw_screen, {u32(player), screen_surface, 0});
+		virtual_at(c, depth, renderer.addr, MapRenderer::draw_screen_slot, {u32(player), screen_surface, 0});
 		method_at(c, depth, civ3_map_renderer_draw_fog, renderer.addr, {u32(player), screen_surface, 0});
 		flush();
 		self.map_redraw() = 0;
@@ -239,7 +239,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 		rc::wr32(c.mem, at_y, rc::rd32(c.mem, place_y));
 		// On a volcano (0x005da570, inlined), moved with its
 		// eruption.
-		if (virtual_at(c, depth, t.addr, Tile::terrain_type) == Tile::volcano)
+		if (virtual_at(c, depth, t.addr, Tile::terrain_type_slot) == Tile::volcano)
 			method_at(c, depth, civ3_volcano_offset, t.addr, {at_x, at_y});
 		method_at(c, depth, civ3_animator_draw_animation, self.addr, {a, one, rc::rd32(c.mem, at_x), rc::rd32(c.mem, at_y)});
 		if (rc::rd32(c.mem, a + 0x24) != 1 && rc::rd8(c.mem, a + 0x184))
@@ -549,7 +549,7 @@ void animator_draw_units(rc::Cpu& c, Animator self, uint32_t changed, uint8_t x_
 			int32_t id = -1;
 			if (static_cast<uint8_t>(method_at(c, depth, civ3_map_in_bounds, globals::map, {u32(x), u32(y)}))) {
 				const uint32_t tile = call_at(c, depth, civ3_tile_at, {u32(x), u32(y)});
-				const uint32_t first = virtual_at(c, depth + 4, tile, Tile::get_unit);
+				const uint32_t first = virtual_at(c, depth + 4, tile, Tile::get_unit_slot);
 				id = static_cast<int32_t>(method_at(c, depth, civ3_tile_units_get, globals::tile_units, {first, cursor}));
 			}
 			while (id != -1) {

@@ -436,7 +436,7 @@ CIV3_THISCALL(tagged_list_box_key_down, 1) {
 	const bool arrow = key >= 0x25 && key <= 0x28;
 	const bool keypad = key == 0x62 || key == 0x64 || key == 0x66 || key == 0x68;
 	if (!parent || !(arrow || keypad)) return 0;
-	return civ3::call_virtual(c, parent, civ3::Window::key_down, {0, key});
+	return civ3::call_virtual(c, parent, civ3::Window::key_down_slot, {0, key});
 }
 
 // The improvements list's slots of its own: its 0x74 the vector's no-op

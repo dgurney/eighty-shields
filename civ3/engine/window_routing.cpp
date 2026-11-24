@@ -31,7 +31,7 @@ constexpr uint32_t no_double_click = 0x200;
 // kept as the one that holds the pointer (the alternate's if `alternate`).
 void press(rc::Cpu& c, Window window, uint32_t alternate) {
 	civ3::call_method(c, civ3_window_register, window.addr);
-	if (const uint32_t parent = window.parent()) civ3::call_virtual(c, parent, Window::focus, {window.addr});
+	if (const uint32_t parent = window.parent()) civ3::call_virtual(c, parent, Window::focus_slot, {window.addr});
 	rc::wr32(c.mem, alternate ? civ3::globals::hovered_window2 : civ3::globals::hovered_window, window.addr);
 	rc::wr32(c.mem, alternate ? civ3::globals::hovered_window : civ3::globals::hovered_window2, 0);
 }

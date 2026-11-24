@@ -73,7 +73,7 @@ void tell_parent(rc::Cpu& c, const Control& self, uint32_t slot, std::initialize
 	civ3::call_virtual(c, parent_of(self), slot, args);
 }
 
-void refresh(rc::Cpu& c, const Control& self) { civ3::call_virtual(c, self.addr, Window::refresh); }
+void refresh(rc::Cpu& c, const Control& self) { civ3::call_virtual(c, self.addr, Window::refresh_slot); }
 
 // The control's area in its own coordinates, from its jgl surface's
 // rectangle (whose origin it moves to 0, 0), in the local at `rect`.
@@ -155,7 +155,7 @@ CIV3_THISCALL(control_construct, 0) {
 	return self.addr;
 }
 
-// The reset (Window::reset): the cursor refreshed, the defaults again and
+// The reset (Window::reset_slot): the cursor refreshed, the defaults again and
 // the text and tooltip freed.
 CIV3_THISCALL(control_reset, 0) {
 	const Control self(c, c.ecx);
@@ -458,7 +458,7 @@ CIV3_THISCALL(button_click, 2) {
 }
 
 // The refresh (slot 0x124), of one argument.
-CIV3_THISCALL(control_refresh1, 1) { return civ3::call_virtual(c, c.ecx, Window::refresh); }
+CIV3_THISCALL(control_refresh1, 1) { return civ3::call_virtual(c, c.ecx, Window::refresh_slot); }
 
 // The timers' callback (event, control).
 CIV3_CDECL(button_timer) {

@@ -84,7 +84,7 @@ constexpr int32_t record_version = Player::current_record_version;
 // The trait of the civilizations that start with a scout (C3X's bit 2,
 // expansionist).
 constexpr uint32_t expansionist = 2;
-// The free techs of a civilization (Civilization::get_free_tech).
+// The free techs of a civilization (Civilization::get_free_tech_slot).
 constexpr uint32_t free_tech_count = 4;
 // The deal every player starts with toward each other: its header for no
 // more turns than the present, then one item of kind 0 [guess: peace].
@@ -363,7 +363,7 @@ void start(Cpu& c, Player p, int32_t race) {
 	} else {
 		for (uint32_t k = 0; k < free_tech_count; ++k) {
 			const int32_t t =
-				static_cast<int32_t>(call_virtual(c, civ_of(c, p.race()).addr, Civilization::get_free_tech, {k}));
+				static_cast<int32_t>(call_virtual(c, civ_of(c, p.race()).addr, Civilization::get_free_tech_slot, {k}));
 			if (t > -1) era_tech(t);
 		}
 	}
@@ -398,7 +398,7 @@ void start(Cpu& c, Player p, int32_t race) {
 		spawn(c, p, Field<int32_t>(c.mem, globals::scenario_flag_unit), x, y);
 	if ((game.flags() & victory_point_games) && Field<int32_t>(c.mem, globals::game_setup_auto_place_victory_locations))
 		method_at(c, 0, civ3_map_add_victory_location, globals::map, {x, y, none});
-	if (static_cast<uint8_t>(call_virtual(c, civ_of(c, p.race()).addr, Civilization::has_trait, {expansionist}))) {
+	if (static_cast<uint8_t>(call_virtual(c, civ_of(c, p.race()).addr, Civilization::has_trait_slot, {expansionist}))) {
 		const int32_t scout = scenario(c).rules().scout_unit();
 		if (scout >= 0) spawn(c, p, best_upgrade(c, p, scout), x, y);
 	}

@@ -131,8 +131,8 @@ int32_t row_at(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 }
 
 void close_screen(rc::Cpu& c, uint32_t self) {
-	call_virtual(c, self, Window::end_modal);
-	call_virtual(c, self, Window::close);
+	call_virtual(c, self, Window::end_modal_slot);
+	call_virtual(c, self, Window::close_slot);
 	call_method(c, civ3_form_reset, self);
 }
 
@@ -215,9 +215,9 @@ void wonders_screen_draw(rc::Cpu& c, Form self) {
 	if (count > 6) {
 		direct_at<scroll_bar_set_range>(c, depth, ScrollBar(c, bar), 0, last_page(count));
 		direct_at<scroll_bar_set_position>(c, depth, ScrollBar(c, bar), i32(c, f + Screen::top));
-		virtual_at(c, depth, bar, Window::open, {0});
+		virtual_at(c, depth, bar, Window::open_slot, {0});
 	} else {
-		virtual_at(c, depth, bar, Window::close);
+		virtual_at(c, depth, bar, Window::close_slot);
 	}
 }
 
@@ -379,7 +379,7 @@ void wonders_screen_click(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 
 void wonders_screen_scrolled(rc::Cpu& c, Form self, uint32_t, int32_t position) {
 	rc::wr32(c.mem, self.addr + Screen::top, u32(position));
-	call_virtual(c, self.addr, Window::refresh);
+	call_virtual(c, self.addr, Window::refresh_slot);
 }
 
 void wonders_screen_button(rc::Cpu& c, Form self, int32_t id) {
@@ -396,7 +396,7 @@ void wonders_screen_wheel(rc::Cpu& c, Form self, int32_t delta, uint32_t, uint32
 		if (top >= last_page(i32(c, f + Screen::count))) return;
 		rc::wr32(c.mem, f + Screen::top, u32(top + 1));
 	}
-	call_virtual(c, f, Window::refresh);
+	call_virtual(c, f, Window::refresh_slot);
 }
 
 void wonders_screen_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y) {
@@ -458,7 +458,7 @@ uint32_t wonders_screen_set_up(rc::Cpu& c, Form self) {
 	method_at(c, depth, civ3_text_reader_close, reader);
 	for (uint32_t k = 0; k < 6; ++k) rc::wr32(c.mem, a + Screen::shown + 4 * k, 0xffffffff);
 	method_at(c, depth, civ3_scroll_bar_create, a + Screen::scroll, {0x38c, 100, 0x14, 0x25c, a, 0, 0});
-	virtual_at(c, depth, a + Screen::scroll, Window::close);
+	virtual_at(c, depth, a + Screen::scroll, Window::close_slot);
 	rc::wr32(c.mem, a + Screen::top, 0);
 	for (int32_t k = 0; k < 6; ++k) {
 		const int32_t column = k % 2, row = k / 2;
@@ -477,7 +477,7 @@ uint32_t wonders_screen_set_up(rc::Cpu& c, Form self) {
 	const auto text = reinterpret_cast<const char*>(c.mem + exit);
 	civ3::guest_copy(c.mem, globals::temp_str, text, std::strlen(text) + 1);
 	method_at(c, depth, civ3_button_set_tooltip, button, {globals::temp_str});
-	virtual_at(c, depth, button, Window::close);
+	virtual_at(c, depth, button, Window::close_slot);
 	Field<uint32_t>(c.mem, reader) = globals::text_reader_vtable;
 	method_at(c, depth, civ3_text_reader_base_destruct, reader);
 	method_at(c, depth, civ3_surface_destruct, surface);
@@ -496,9 +496,9 @@ void wonders_screen_show(rc::Cpu& c, Form self) {
 	rc::wr32(c.mem, a + Screen::kept_key, 0);
 	direct_at<wonders_screen_set_up>(c, depth, self);
 	direct_at<window_open>(c, depth, Window(c, a), 0u);
-	virtual_at(c, depth, a + wonder_button_at, Window::open, {0});
+	virtual_at(c, depth, a + wonder_button_at, Window::open_slot, {0});
 	call_at(c, depth, civ3_close_popups, {0});
-	virtual_at(c, depth, a, Window::run, {0, 0, 0});
+	virtual_at(c, depth, a, Window::run_slot, {0, 0, 0});
 	if (const uint32_t key = rc::rd32(c.mem, a + Screen::kept_key)) {
 		const uint32_t window = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::window);
 		civ3::platform_at<platform::timer::post>(c, depth, window, 0x100, key, 0);

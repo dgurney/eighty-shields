@@ -2,18 +2,15 @@
 // destructor, relations, reader and write, the array's resize and the
 // section's reader.
 
+#include "civ3/guest/code.h"
+#include "civ3/game/biq/native/government.h"
 #include "civ3/crt/runtime.h"
+#include "civ3/game/biq/government.h"
 #include "civ3/game/scenario.h"
 #include "records.h"
 #include "civ3/game/biq/section_readers.h"
 #include "civ3/game/biq/writer.h"
 
-CIV3_HAND_WRITTEN(biq_government_construct);
-CIV3_HAND_WRITTEN(biq_government_destruct);
-CIV3_HAND_WRITTEN(biq_government_delete);
-CIV3_HAND_WRITTEN(biq_government_set_relations);
-CIV3_HAND_WRITTEN(biq_government_read);
-CIV3_HAND_WRITTEN(scenario_resize_governments);
 
 namespace {
 
@@ -22,16 +19,15 @@ using civ3::biq::Government;
 using civ3::biq::GovernmentRelation;
 
 constexpr uint32_t relation_size = sizeof(civ3::biq::GovernmentRelationLayout);
-constexpr uint32_t record_size = sizeof(civ3::biq::GovernmentLayout);
+constexpr uint32_t government_record_size = sizeof(civ3::biq::GovernmentLayout);
 
 } // namespace
 
 // The constructor: no flags or names, the levels and rates of a new
 // government, no tech, and no relations. unknown_18 and unknown_1c4 are left
 // as they are.
-CIV3_THISCALL(biq_government_construct, 0) {
-	const Government g(c, c.ecx);
-	g.vtable() = civ3::globals::government_vtable;
+civ3::biq::Government civ3::game::biq_government_construct(rc::Cpu& c, const civ3::biq::Government g) {
+	g.vtable() = CIV3_VTABLE(government_vtable);
 	g.relations_borrowed() = 0;
 	g.unread() = 0;
 	g.is_default() = 0;
@@ -41,8 +37,8 @@ CIV3_THISCALL(biq_government_construct, 0) {
 	g.trade_bonus() = 0;
 	g.xenophobic() = 0;
 	g.force_resettlement() = 0;
-	g.name() = civ3::ptr(c, civ3::globals::ansi_empty);
-	g.civilopedia() = civ3::ptr(c, civ3::globals::ansi_empty);
+	g.name() = "";
+	g.civilopedia() = "";
 	g.ruler_title_pairs() = 0;
 	for (uint32_t k = 0; k < 4; ++k) {
 		g.ruler_titles()[k][0].bytes()[0] = 0;
@@ -57,7 +53,7 @@ CIV3_THISCALL(biq_government_construct, 0) {
 	g.war_weariness() = 0;
 	g.assimilation() = 0;
 	g.draft_limit() = 0;
-	civ3::call_method(c, civ3_biq_government_set_relations, g.addr, {0, 1});
+	civ3::direct<civ3::game::biq_government_set_relations>(c, civ3::biq::Government(c, g.addr), 0, 1);
 	g.military_police_limit() = 0;
 	g.required_tech() = -1;
 	g.rate_cap() = 5;
@@ -67,45 +63,44 @@ CIV3_THISCALL(biq_government_construct, 0) {
 	g.free_units_per_town() = 0;
 	g.free_units_per_city() = 0;
 	g.free_units_per_metropolis() = 0;
-	return g.addr;
+	return g;
 }
+CIV3_ADAPTER(biq_government_construct, civ3::game::biq_government_construct);
 
 // The destructor: the vtable, and the relations freed.
-CIV3_THISCALL(biq_government_destruct, 0) {
-	const Government g(c, c.ecx);
-	g.vtable() = civ3::globals::government_vtable;
-	return civ3::call_method(c, civ3_biq_government_set_relations, g.addr, {0, 1});
+uint32_t civ3::game::biq_government_destruct(rc::Cpu& c, const civ3::biq::Government g) {
+	g.vtable() = CIV3_VTABLE(government_vtable);
+	return civ3::direct<civ3::game::biq_government_set_relations>(c, civ3::biq::Government(c, g.addr), 0, 1);
 }
+CIV3_ADAPTER(biq_government_destruct, civ3::game::biq_government_destruct);
 
 // The deleting destructor (0x00403460, the vtable's slot 0): with flag 2 the
 // array whose count is before `this`, each record destructed, last first;
 // else this record's destructor, inlined. With flag 1 the block freed too.
 // Returns the block.
-CIV3_THISCALL(biq_government_delete, 1) {
-	const uint32_t self = c.ecx, flags = A(0);
+uint32_t civ3::game::biq_government_delete(rc::Cpu& c, civ3::biq::Government g, uint32_t flags) {
+	const uint32_t self = g.addr;
 	uint32_t block = self;
 	if (flags & 2) {
 		block = self - 4;
-		civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>(self), record_size,
-		                                                     static_cast<int32_t>(rc::rd32(c.mem, block)),
-		                                                     civ3::entries::biq_government_destruct);
+		civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>(self), government_record_size,
+		                                                     static_cast<int32_t>(civ3::Bytes(c, block).at<uint32_t>(0).get()),
+		                                                     civ3::code_of<&civ3::game::biq_government_destruct>().addr);
 	} else {
-		const Government g(c, self);
-		g.vtable() = civ3::globals::government_vtable;
-		civ3::call_method(c, civ3_biq_government_set_relations, g.addr, {0, 1});
+		g.vtable() = CIV3_VTABLE(government_vtable);
+		civ3::direct<civ3::game::biq_government_set_relations>(c, civ3::biq::Government(c, g.addr), 0, 1);
 	}
 	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(block));
 	return block;
 }
+CIV3_ADAPTER(biq_government_delete, civ3::game::biq_government_delete);
 
 // set_relations(count, allocate): the relations freed (unless borrowed) and
 // `count` of them, allocated with their modifiers 0; without `allocate`
 // none, and the record borrows them. Returns the count, or for allocated
 // ones (a positive count) their bytes, which the original's loop leaves.
-CIV3_THISCALL(biq_government_set_relations, 2) {
-	const Government g(c, c.ecx);
-	const uint32_t count = A(0);
-	const bool allocate = static_cast<uint8_t>(A(1)) != 0;
+uint32_t civ3::game::biq_government_set_relations(rc::Cpu& c, civ3::biq::Government g, uint32_t count, uint32_t allocate_flag) {
+	const bool allocate = static_cast<uint8_t>(allocate_flag) != 0;
 	g.relation_count() = static_cast<int32_t>(count);
 	if (const uint32_t old = g.relations().get(); old && !g.relations_borrowed())
 		civ3::direct<civ3::crt::operator_delete>(c, old);
@@ -130,14 +125,13 @@ CIV3_THISCALL(biq_government_set_relations, 2) {
 	}
 	return result;
 }
+CIV3_ADAPTER(biq_government_set_relations, civ3::game::biq_government_set_relations);
 
 // read(file): the record, whose relations, one per government, it allocates
 // when it reads their count. They are read only if all of them fit; what is
 // left otherwise is read as the fields after them, as in the original.
 // Returns fseek's result.
-CIV3_THISCALL(biq_government_read, 1) {
-	const Government g(c, c.ecx);
-	const uint32_t file = A(0);
+int32_t civ3::biq::government::read(rc::Cpu& c, Government g, gaddr<CrtFile> file) {
 	civ3::biq::RecordReader r(c, file, g.unread().addr);
 	r.read_length();
 	r.field(g.is_default().addr, 4) && r.field(g.is_transition().addr, 4) &&
@@ -149,8 +143,8 @@ CIV3_THISCALL(biq_government_read, 1) {
 	if (r.field(g.corruption().addr, 4) && r.field(g.immune_to().addr, 4) && r.field(g.diplomat_level().addr, 4) &&
 	    r.field(g.spy_level().addr, 4) && r.left() >= 4) {
 		r.read(g.relation_count().addr, 4);
-		civ3::call_method(c, civ3_biq_government_set_relations, g.addr,
-		                  {static_cast<uint32_t>(g.relation_count().get()), 1});
+		civ3::direct<civ3::game::biq_government_set_relations>(c, civ3::biq::Government(c, g.addr),
+			static_cast<uint32_t>(g.relation_count().get()), 1);
 	}
 	const uint32_t bytes = static_cast<uint32_t>(g.relation_count().get()) * relation_size;
 	if (g.relation_count() && g.relations() && r.left() >= bytes) r.read(g.relations().get(), bytes);
@@ -168,34 +162,33 @@ CIV3_THISCALL(biq_government_read, 1) {
 // `count` constructed records, after their count; none for a count of 0 or
 // less, or if the allocation fails. The count is stored anyway. Returns what
 // the original's path leaves in eax.
-CIV3_THISCALL(scenario_resize_governments, 1) {
-	const Scenario s(c, c.ecx);
-	const int32_t count = static_cast<int32_t>(A(0));
+uint32_t civ3::biq::resize_governments(rc::Cpu& c, Scenario s, int32_t count) {
 	// The original's eax from its first instruction, fs:[0].
-	uint32_t result = rc::rd32(c.mem, c.fs_base);
+	uint32_t result = exception_chain_head(c).get();
 	if (s.governments())
-		result = civ3::call_virtual(c, s.governments().get(), Government::deleting_destructor,
-		                            {Government::delete_array});
+		result = (*s.governments()).delete_records(c, Government::delete_array);
 	s.governments() = nullptr;
 	if (count > 0) {
 		const uint32_t n = static_cast<uint32_t>(count);
-		const uint32_t block = civ3::direct<civ3::crt::operator_new>(c, n * record_size + 4).addr;
+		const uint32_t block = civ3::direct<civ3::crt::operator_new>(c, n * government_record_size + 4).addr;
 		// The original keeps the block in its argument's slot, for its unwind.
-		rc::wr32(c.mem, c.esp + 4, block);
+		Frame(c).arg<uint32_t>(0) = block;
 		result = block;
 		uint32_t array = 0;
 		if (block) {
-			rc::wr32(c.mem, block, n);
+			Bytes(c, block).at<uint32_t>(0) = n;
 			array = block + 4;
-			result = civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, array, record_size, n,
-			                                                                 civ3::entries::biq_government_construct,
-			                                                                 civ3::entries::biq_government_destruct);
+			result = civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, array, government_record_size, n,
+			                                                                 civ3::code_of<&civ3::game::biq_government_construct>().addr,
+			                                                                 civ3::code_of<&civ3::game::biq_government_destruct>().addr);
 		}
 		s.governments().set(array);
 	}
 	s.government_count() = count;
 	return result;
 }
+
+CIV3_ADAPTER(scenario_resize_governments, civ3::biq::resize_governments);
 
 // The section's reader: the tag and count, the array resized, each record
 // read, and the last default and transition governments noted (-1 for no
@@ -204,15 +197,18 @@ void civ3::biq::read_governments(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	// The tag is read into the frame, and the calls are below it; the count
 	// goes to the argument's slot.
 	constexpr uint32_t depth = 4;
-	const uint32_t tag = c.esp - depth, count = c.esp + 4;
-	direct_at<crt::fread>(c, depth, tag, 4u, 1u, file);
-	direct_at<crt::fread>(c, depth, count, 4u, 1u, file);
-	method_at(c, depth, civ3_scenario_resize_governments, s.addr, {rc::rd32(c.mem, count)});
+	const civ3::Frame frame(c);
+	const civ3::Local<uint32_t> tag = frame.local<uint32_t>(depth);
+	const civ3::Local<int32_t> count = frame.arg<int32_t>(0);
+	direct_at<crt::fread>(c, depth, tag.ptr().as<void>(), 4u, 1u, file);
+	direct_at<crt::fread>(c, depth, count.ptr().as<void>(), 4u, 1u, file);
+	civ3::direct_at<civ3::biq::resize_governments>(c, depth, s,
+		count.get());
 	s.default_government() = 0;
 	s.transition_government() = -1;
 	for (int32_t k = 0; k < s.government_count(); ++k) {
 		const Government g = s.governments()[static_cast<uint32_t>(k)];
-		method_at(c, depth, civ3_biq_government_read, g.addr, {file.addr});
+		civ3::direct_at<civ3::biq::government::read>(c, depth, civ3::biq::Government(c, g.addr), file.addr);
 		if (g.is_default()) s.default_government() = k;
 		if (g.is_transition()) s.transition_government() = k;
 	}
@@ -240,3 +236,5 @@ int32_t civ3::biq::government::write(rc::Cpu& c, Government g, gaddr<CrtFile> fi
 }
 
 CIV3_ADAPTER(biq_government_write, civ3::biq::government::write);
+
+CIV3_ADAPTER(biq_government_read, civ3::biq::government::read);

@@ -568,7 +568,7 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t ico
 	records(governments, globals::scenario_governments, 0x1e8, 0x6c, at(0x2c),
 	        inline_entry(globals::civilopedia_government_vtable, 4, 0x2c, 0x6c));
 	// The civilizations but the barbarians, their names asked of the
-	// records (Civilization::get_name, slot 0xc) once each is made.
+	// records (Civilization::get_name_slot, slot 0xc) once each is made.
 	for (int32_t i = 1; i < civs; ++i) {
 		const uint32_t rec = rc::rd32(c.mem, globals::scenario_civilizations) + 0x974 * u32(i);
 		const bool missing = !rc::rd8(c.mem, rec + 0x54);

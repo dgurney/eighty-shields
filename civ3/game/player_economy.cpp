@@ -309,7 +309,7 @@ void pay_unit_maintenance(rc::Cpu& c, Player p) {
 	if (owed > gold(p)) {
 		owed = gold(p);
 		if (p.difficulty() >= 1) {
-			const Unit u{c.mem, call_virtual(c, p.addr, Player::unit_to_disband)};
+			const Unit u{c.mem, call_virtual(c, p.addr, Player::unit_to_disband_slot)};
 			if (u) {
 				if (screen_player(c) == p.id()) {
 					const uint32_t name =

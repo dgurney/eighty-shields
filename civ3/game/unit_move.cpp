@@ -197,13 +197,13 @@ bool overlay(Cpu& c, uint32_t depth, const Tile& t, uint32_t slot) {
 	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, slot, {0})) != 0;
 }
 bool is_water(Cpu& c, uint32_t depth, const Tile& t) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::is_water)) != 0;
+	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::is_water_slot)) != 0;
 }
 int32_t building_owner(Cpu& c, uint32_t depth, const Tile& t) {
-	return static_cast<int32_t>(civ3::virtual_at(c, depth, t.addr, Tile::building_owner));
+	return static_cast<int32_t>(civ3::virtual_at(c, depth, t.addr, Tile::building_owner_slot));
 }
 int16_t building_id(Cpu& c, uint32_t depth, const Tile& t) {
-	return static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_building));
+	return static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_building_slot));
 }
 
 // Whether a player sees (x, y) now, by the tile's bits of its units', its
@@ -287,7 +287,7 @@ void flag_home(Cpu& c, const Unit& u) {
 void leave_tile(Cpu& c, const Unit& u, const Tile& t) {
 	const TileUnits list = civ3::the_tile_units(c);
 	const int32_t id = u.id();
-	const auto first = static_cast<int32_t>(t.call_virtual(c, Tile::get_unit));
+	const auto first = static_cast<int32_t>(t.call_virtual(c, Tile::get_unit_slot));
 	if (!list.slots().get() || first == -1 || first > list.last()) {
 		t.unit() = -1;
 		return;
@@ -536,7 +536,7 @@ int32_t attack(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player, int32_t
 	constexpr uint32_t depth = 0x14;
 	const uint32_t target = c.esp - 8;
 	const Tile t = tile_there(c, depth, x, y);
-	const auto territory = static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::get_territory));
+	const auto territory = static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::get_territory_slot));
 	method_at(c, depth, civ3_unit_may_declare_war, u.addr, {u32(player), int32_t{territory} == player});
 	if (u.owner() == 0 && player == screen_player(c)) {
 		const auto reported =
@@ -647,7 +647,7 @@ void move(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 			            {colony.owner(), aggression_taken});
 			if (colony.owner() == u32(screen_player(c))) {
 				const uint32_t form = call(c, civ3_get_popup_form);
-				const auto resource = static_cast<int32_t>(virtual_at(c, 0, to.addr, Tile::get_resource));
+				const auto resource = static_cast<int32_t>(virtual_at(c, 0, to.addr, Tile::get_resource_slot));
 				text_param(c, 0, 0, Field<uint32_t>(c.mem, globals::scenario_goods) + u32(resource) * 0x5c + 4);
 				uint32_t key;
 				if (of_player<int32_t>(c, globals::players_id, u.owner()) == 0) {
@@ -655,7 +655,7 @@ void move(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 					key = globals::str_colony_barbs;
 				} else {
 					const Tile here = direct<map::tile_at>(c, u.x(), u.y());
-					const auto landmass = static_cast<int16_t>(virtual_at(c, 0, here.addr, Tile::get_landmass));
+					const auto landmass = static_cast<int16_t>(virtual_at(c, 0, here.addr, Tile::get_landmass_slot));
 					const City near{c.mem, call(c, civ3_find_nearest_city,
 					                            {u32(u.x()), u32(u.y()), colony.owner(), u32(int32_t{landmass}), none, none, 0})};
 					const uint32_t name = near ? near.name().addr
@@ -675,7 +675,7 @@ void move(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	// The airfield, the radar tower and the outpost of the tile at the
 	// arguments' place.
 	const Tile at = tile_there(c, 0, x, y);
-	if (overlay(c, 0, at, Tile::has_airfield)) {
+	if (overlay(c, 0, at, Tile::has_airfield_slot)) {
 		const int32_t owner = building_owner(c, 0, at);
 		if (owner != u.owner()) {
 			call_method(c, civ3_player_count_aggression, player_of(c, u.owner()).addr, {u32(owner), aggression_taken});
@@ -689,7 +689,7 @@ void move(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 			}
 		}
 	}
-	if (overlay(c, 0, at, Tile::has_radar)) {
+	if (overlay(c, 0, at, Tile::has_radar_slot)) {
 		const int32_t owner = building_owner(c, 0, at);
 		if (owner != u.owner()) {
 			call_method(c, civ3_player_count_aggression, player_of(c, u.owner()).addr, {u32(owner), aggression_taken});
@@ -703,7 +703,7 @@ void move(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 			call_method(c, civ3_map_remove_outpost, the_map(c).addr, {u32(x), u32(y)});
 		}
 	}
-	if (overlay(c, 0, tile_there(c, 0, u.x(), u.y()), Tile::has_camp) && u.owner() != 0) {
+	if (overlay(c, 0, tile_there(c, 0, u.x(), u.y()), Tile::has_camp_slot) && u.owner() != 0) {
 		call_method(c, civ3_player_capture_camp, player_of(c, u.owner()).addr, {u32(u.x()), u32(u.y())});
 		if (of_player<int32_t>(c, globals::players_difficulty, u.owner()) <= camp_upgrade_difficulty)
 			call_method(c, civ3_palace_earn_upgrade, globals::palaces + u32(u.owner()) * 0xb0, {palace_camp});
@@ -712,7 +712,7 @@ void move(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 			a.direction() = a.unknown_20();
 		}
 	}
-	if (overlay(c, 0, tile_there(c, 0, u.x(), u.y()), Tile::has_goody_hut) && u.owner() != 0)
+	if (overlay(c, 0, tile_there(c, 0, u.x(), u.y()), Tile::has_goody_hut_slot) && u.owner() != 0)
 		call_method(c, civ3_player_take_goody_hut, player_of(c, u.owner()).addr, {u32(u.x()), u32(u.y()), u.addr});
 	// A flag brought to its owner's capital.
 	const uint32_t flags = the_game(c).flags();
@@ -790,7 +790,7 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 	bool moved = false;
 	if (!in_bounds(c, depth, nx, ny)) return 1;
 	const Tile to = tile_there(c, depth, nx, ny);
-	virtual_at(c, depth, to.addr, Tile::get_landmass);
+	virtual_at(c, depth, to.addr, Tile::get_landmass_slot);
 	const int32_t occupier = direct_at<map::occupier_at>(c, depth, nx, ny, u.owner(), false);
 	const int32_t holder = direct_at<map::holder_at>(c, depth, nx, ny, u.owner(), false);
 	const City city = direct_at<map::city_at>(c, depth, nx, ny);
@@ -833,7 +833,7 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 		}
 	} else if (holder != -1 && holder != u.owner()) {
 		if (allied(holder)) return 10;
-		const auto territory = static_cast<uint8_t>(virtual_at(c, depth, to.addr, Tile::get_territory));
+		const auto territory = static_cast<uint8_t>(virtual_at(c, depth, to.addr, Tile::get_territory_slot));
 		method_at(c, depth, civ3_unit_may_declare_war, u.addr, {u32(holder), int32_t{territory} == holder});
 	}
 	if (walk) {
@@ -1081,7 +1081,7 @@ int32_t teleport(rc::Cpu& c, Unit u, int32_t x, int32_t y, Unit telepad) {
 	if (telepad ? !direct_at<can_carry_by_telepad>(c, depth, telepad, u)
 	            : !to_city || !direct_at<cities::can_teleport>(c, depth, to_city, u))
 		return 1;
-	virtual_at(c, depth, tile_there(c, depth, x, y).addr, Tile::get_landmass);
+	virtual_at(c, depth, tile_there(c, depth, x, y).addr, Tile::get_landmass_slot);
 	const int32_t occupier = direct_at<map::occupier_at>(c, depth, x, y, u.owner(), false);
 	const int32_t holder = direct_at<map::holder_at>(c, depth, x, y, u.owner(), false);
 	const City city = direct_at<map::city_at>(c, depth, x, y);
@@ -1094,7 +1094,7 @@ int32_t teleport(rc::Cpu& c, Unit u, int32_t x, int32_t y, Unit telepad) {
 		u.status() |= has_attacked;
 		multiplayer(c, inner);
 	} else if (holder != -1 && holder != u.owner()) {
-		const auto territory = static_cast<uint8_t>(virtual_at(c, inner, tile_there(c, inner, x, y).addr, Tile::get_territory));
+		const auto territory = static_cast<uint8_t>(virtual_at(c, inner, tile_there(c, inner, x, y).addr, Tile::get_territory_slot));
 		method_at(c, inner, civ3_unit_may_declare_war, u.addr, {u32(holder), int32_t{territory} == holder});
 	}
 	if (!from_water) direct_at<fighter::apply_zone_of_control>(c, inner, the_fighter(c), u, from_x, from_y, x, y);

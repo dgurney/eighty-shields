@@ -2,12 +2,19 @@
 // and the array's resize. The section's reader is inline in the scenario's
 // loader.
 
+#include "civ3/guest/override.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/biq/writer.h"
 #include "records.h"
 
-CIV3_HAND_WRITTEN(biq_tech_init);
-CIV3_HAND_WRITTEN(biq_tech_read);
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_tech_name, "Tech Name");
+
+} // namespace source_literals
+} // namespace
+
 
 namespace {
 
@@ -20,11 +27,10 @@ using civ3::biq::Tech;
 // "Tech Name", no key, no era and no prerequisites. The icon, flavours and
 // format are left as they are. Returns the address of the prerequisites,
 // which the original's stores leave in eax.
-CIV3_THISCALL(biq_tech_init, 0) {
-	const Tech t(c, c.ecx);
+uint32_t civ3::biq::tech::init(rc::Cpu&, Tech t) {
 	t.unread() = 0;
-	t.name() = civ3::ptr(c, civ3::globals::str_tech_name);
-	t.civilopedia() = civ3::ptr(c, civ3::globals::ansi_empty);
+	t.name() = ::source_literals::str_tech_name.get();
+	t.civilopedia() = "";
 	t.cost() = 0;
 	t.era() = -1;
 	t.x() = 0;
@@ -37,9 +43,7 @@ CIV3_THISCALL(biq_tech_init, 0) {
 // read(file): the record, a format of 0 converted (its flavours were in bits
 // 10 to 16), and the rest skipped. Flavours that are not read are 0, and so
 // is a format. Returns fseek's result.
-CIV3_THISCALL(biq_tech_read, 1) {
-	const Tech t(c, c.ecx);
-	const uint32_t file = A(0);
+int32_t civ3::biq::tech::read(rc::Cpu& c, Tech t, gaddr<CrtFile> file) {
 	civ3::biq::RecordReader r(c, file, t.unread().addr);
 	r.read_length();
 	r.field(t.name().addr, 0x20) && r.field(t.civilopedia().addr, 0x20);
@@ -51,7 +55,7 @@ CIV3_THISCALL(biq_tech_read, 1) {
 	if (t.format() == 0) {
 		const uint32_t old = t.flavours();
 		// The original keeps them in its argument's slot.
-		rc::wr32(c.mem, c.esp + 4, old);
+		Frame(c).arg<uint32_t>(0) = old;
 		if (old & Tech::old_flavours) {
 			t.flavours() = 0;
 			for (uint32_t bit = 10; bit <= 16; ++bit)
@@ -66,11 +70,11 @@ CIV3_THISCALL(biq_tech_read, 1) {
 // init'ed; none for a count of 0 or less, or if the allocation fails. The
 // count is stored anyway. Returns the last init's result, or what the
 // original's path leaves in eax.
-CIV3_THISCALL(scenario_resize_techs, 1) {
-	const Scenario s(c, c.ecx);
-	return civ3::biq::resize_records(c, s.techs().addr, s.tech_count().addr, static_cast<int32_t>(A(0)),
-	                                 civ3::elem_size<Tech>, civ3_biq_tech_init);
+uint32_t civ3::biq::resize_techs(rc::Cpu& c, Scenario s, int32_t count) {
+	return civ3::biq::resize_records<tech::init>(c, s.techs(), s.tech_count(), count);
 }
+
+CIV3_ADAPTER(scenario_resize_techs, civ3::biq::resize_techs);
 
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
 // in the reader's order. Returns fseek's result.
@@ -82,3 +86,6 @@ int32_t civ3::biq::tech::write(rc::Cpu& c, Tech t, gaddr<CrtFile> file) {
 }
 
 CIV3_ADAPTER(biq_tech_write, civ3::biq::tech::write);
+
+CIV3_ADAPTER(biq_tech_init, civ3::biq::tech::init);
+CIV3_ADAPTER(biq_tech_read, civ3::biq::tech::read);

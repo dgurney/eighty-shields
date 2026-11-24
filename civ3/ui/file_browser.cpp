@@ -138,7 +138,7 @@ gaddr<char> run(Cpu& c, FileBrowser self, FileBrowser::State state) {
 			if (state == FileBrowser::loading) file::find_close(c, f.search);
 			if (row >= 0) {
 				direct_at<list_box_select_row>(c, depth, box, row, 1);
-				if (state == FileBrowser::saving) virtual_at(c, depth, box.window().addr, Window::refresh);
+				if (state == FileBrowser::saving) virtual_at(c, depth, box.window().addr, Window::refresh_slot);
 			}
 			if (state == FileBrowser::saving) file::find_close(c, f.search);
 		}
@@ -146,9 +146,9 @@ gaddr<char> run(Cpu& c, FileBrowser self, FileBrowser::State state) {
 	rc::wr32(c.mem, globals::file_browser_running, self.addr);
 	const std::optional<uint64_t> outer = g_run_writes;
 	g_run_writes = focus_lost_writes();
-	virtual_at(c, depth, self.window(), Window::run, {1, 0, 0});
+	virtual_at(c, depth, self.window(), Window::run_slot, {1, 0, 0});
 	g_run_writes = outer;
-	virtual_at(c, depth, self.window(), Window::close);
+	virtual_at(c, depth, self.window(), Window::close_slot);
 	if (self.state() != FileBrowser::cancelled) {
 		put(c, self.folder().addr, file::current_directory(c));
 		direct_at<file_browser_set_start_folder>(c, depth, self, gaddr<const char>(self.folder().addr));
@@ -247,7 +247,7 @@ int32_t file_browser_list(Cpu& c, FileBrowser self, gaddr<const char> to) {
 		error = direct_at<list_box_refresh>(c, depth, box);
 	}
 	if (error) return done(1);
-	virtual_at(c, depth, box.window().addr, Window::open, {0});
+	virtual_at(c, depth, box.window().addr, Window::open_slot, {0});
 	return done(result);
 }
 
@@ -354,7 +354,7 @@ void file_browser_accept(Cpu& c, FileBrowser self) {
 		const auto param = [&] { call_at(c, depth, civ3_text_param_string, {0, checked, ~0u, ~0u}); };
 		if (self.state() == FileBrowser::loading) {
 			if (exists) {
-				virtual_at(c, depth, window.addr, Window::end_modal);
+				virtual_at(c, depth, window.addr, Window::end_modal_slot);
 			} else {
 				param();
 				say(globals::str_filewin_load, text_flags);
@@ -363,9 +363,9 @@ void file_browser_accept(Cpu& c, FileBrowser self) {
 			const std::string alone_name = text(c, alone);
 			if (exists) {
 				param();
-				if (!say(globals::str_filewin_saveexists, ask_flags)) virtual_at(c, depth, window.addr, Window::end_modal);
+				if (!say(globals::str_filewin_saveexists, ask_flags)) virtual_at(c, depth, window.addr, Window::end_modal_slot);
 			} else if (std::strcspn(alone_name.c_str(), illegal_characters) == alone_name.size()) {
-				virtual_at(c, depth, window.addr, Window::end_modal);
+				virtual_at(c, depth, window.addr, Window::end_modal_slot);
 			} else {
 				say(globals::str_filewin_illegalchar, illegal_flags);
 			}
@@ -390,7 +390,7 @@ void file_browser_accept(Cpu& c, FileBrowser self) {
 	default:
 		break;
 	}
-	virtual_at(c, depth, window.addr, Window::focus, {typed ? field.addr : box.window().addr});
+	virtual_at(c, depth, window.addr, Window::focus_slot, {typed ? field.addr : box.window().addr});
 	// The popup's destructor as the original inlines it at each end: here
 	// the choices' list, its members and the name lists whole, the buttons
 	// a level (0x0062a817); above, the choices' list a level alone
@@ -403,7 +403,7 @@ void file_browser_clicked(Cpu& c, FileBrowser self, int32_t id) {
 	switch (id) {
 	case FileBrowser::cancel:
 		self.state() = FileBrowser::cancelled;
-		call_virtual(c, self.window(), Window::end_modal);
+		call_virtual(c, self.window(), Window::end_modal_slot);
 		break;
 	case FileBrowser::ok:
 		// The focus taken back by the text field, where it lost it while the

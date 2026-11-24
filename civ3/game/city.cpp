@@ -241,17 +241,17 @@ CIV3_THISCALL(city_record_size, 0) {
 		set_head_block(c, depth, city, k);
 		total += civ3::method_at(c, depth, civ3_dataio_record_size, city.addr);
 	}
-	total += civ3::virtual_at(c, depth, city.population().addr, DataIO::record_size);
+	total += civ3::virtual_at(c, depth, city.population().addr, DataIO::record_size_slot);
 	const IdList citizens = city.citizens();
 	for (int32_t k = 0; k <= citizens.last(); ++k) {
 		if (!citizens.slots().get() || k > citizens.last()) continue;
 		const uint32_t item = citizens.slots()[static_cast<uint32_t>(k)].item();
 		if (!item || item == IdList::item_base) continue;
-		total += civ3::virtual_at(c, depth, item - IdList::item_base, DataIO::record_size);
+		total += civ3::virtual_at(c, depth, item - IdList::item_base, DataIO::record_size_slot);
 	}
-	total += civ3::virtual_at(c, depth, city.buildings().addr, DataIO::record_size);
-	total += civ3::virtual_at(c, depth, city.improvements().addr, DataIO::record_size);
-	total += civ3::virtual_at(c, depth, city.founded().addr, DataIO::record_size);
+	total += civ3::virtual_at(c, depth, city.buildings().addr, DataIO::record_size_slot);
+	total += civ3::virtual_at(c, depth, city.improvements().addr, DataIO::record_size_slot);
+	total += civ3::virtual_at(c, depth, city.founded().addr, DataIO::record_size_slot);
 	set_block(c, depth, city, version_block);
 	total += civ3::method_at(c, depth, civ3_dataio_record_size, city.addr);
 	set_block(c, depth, city, timer_count_block);
@@ -260,7 +260,7 @@ CIV3_THISCALL(city_record_size, 0) {
 		set_timer_block(c, depth, city, timer);
 		total += civ3::method_at(c, depth, civ3_dataio_record_size, city.addr);
 	}
-	total += civ3::virtual_at(c, depth, city.ctpg().addr, DataIO::record_size);
+	total += civ3::virtual_at(c, depth, city.ctpg().addr, DataIO::record_size_slot);
 	set_block(c, depth, city, extra_shields_block);
 	return total + civ3::method_at(c, depth, civ3_dataio_record_size, city.addr);
 }
@@ -280,7 +280,7 @@ CIV3_THISCALL(city_write, 1) {
 		written += n;
 	}
 	auto part = [&](uint32_t object) {
-		const uint32_t n = civ3::virtual_at(c, depth, object, DataIO::write, {bytes + written});
+		const uint32_t n = civ3::virtual_at(c, depth, object, DataIO::write_slot, {bytes + written});
 		written += n;
 		return n;
 	};
@@ -344,7 +344,7 @@ bool read_citizens(Cpu& c, const City& city, uint32_t bytes, uint32_t& read) {
 		const Citizen citizen(c, civ3::direct<civ3::crt::operator_new>(c, citizen_size).addr);
 		// Without memory, the original reads through the null object's
 		// vtable, which faults.
-		if (!citizen) civ3::call_virtual(c, 0, DataIO::read, {bytes + read});
+		if (!citizen) civ3::call_virtual(c, 0, DataIO::read_slot, {bytes + read});
 		civ3::call_method(c, civ3_dataio_construct, citizen.addr);
 		citizen.item_vtable() = civ3::globals::list_item_vtable;
 		citizen.unknown_12c() = 0;
@@ -364,7 +364,7 @@ bool read_citizens(Cpu& c, const City& city, uint32_t bytes, uint32_t& read) {
 		citizen.io().fourcc() =
 			civ3::record_code(c.mem + civ3::globals::str_ctzn, true);
 		citizen.io().set_block(c, citizen, CIV3_SAVED(civ3::Citizen, status, owner_turn));
-		const uint32_t n = civ3::call_virtual(c, citizen.addr, DataIO::read, {bytes + read});
+		const uint32_t n = civ3::call_virtual(c, citizen.addr, DataIO::read_slot, {bytes + read});
 		if (!n) return false;
 		const int32_t index = citizen.index();
 		read += n;
@@ -440,15 +440,15 @@ CIV3_THISCALL(city_read, 1) {
 		if (!n) return 0;
 		read += n;
 	}
-	uint32_t n = civ3::virtual_at(c, depth, city.population().addr, DataIO::read, {bytes + read});
+	uint32_t n = civ3::virtual_at(c, depth, city.population().addr, DataIO::read_slot, {bytes + read});
 	if (!n) return 0;
 	read += n;
 	if (!read_citizens(c, city, bytes, read)) return 0;
-	n = civ3::virtual_at(c, depth, city.buildings().addr, DataIO::read, {bytes + read});
+	n = civ3::virtual_at(c, depth, city.buildings().addr, DataIO::read_slot, {bytes + read});
 	if (!n) return 0;
 	read += n;
 	const Bitmap improvements = city.improvements(), too = city.improvements_too();
-	n = civ3::virtual_at(c, depth, improvements.addr, DataIO::read, {bytes + read});
+	n = civ3::virtual_at(c, depth, improvements.addr, DataIO::read_slot, {bytes + read});
 	if (!n) return 0;
 	read += n;
 	// The bitmap's assignment: all but the vtable, the bits a byte at a time.
@@ -462,7 +462,7 @@ CIV3_THISCALL(city_read, 1) {
 	too.bit_count() = improvements.bit_count();
 	too.byte_count() = improvements.byte_count();
 	if (civ3::save_minor(c) >= first_minor_with_date) {
-		n = civ3::virtual_at(c, depth, city.founded().addr, DataIO::read, {bytes + read});
+		n = civ3::virtual_at(c, depth, city.founded().addr, DataIO::read_slot, {bytes + read});
 		if (!n) return 0;
 		read += n;
 	} else {
@@ -510,7 +510,7 @@ CIV3_THISCALL(city_read, 1) {
 	}
 	const civ3::CityCtpg ctpg = city.ctpg();
 	if (city.record_version() >= 3) {
-		read += civ3::virtual_at(c, depth, ctpg.addr, DataIO::read, {bytes + read});
+		read += civ3::virtual_at(c, depth, ctpg.addr, DataIO::read_slot, {bytes + read});
 	} else {
 		// CTPG as its set-up makes it, with a new DATE's year.
 		ctpg.io().fourcc() = civ3::record_code(c.mem + civ3::globals::str_ctpg, true);

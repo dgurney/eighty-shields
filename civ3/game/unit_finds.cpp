@@ -274,15 +274,15 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 		call_at(c, depth, civ3_main_screen_hut_message, args);
 		rc::wr8(c.mem, done.addr, 1);
 	};
-	const int32_t landmass = static_cast<int16_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_landmass));
-	tile_call(c, depth, tile_there(c, depth, x, y), Tile::is_water);
+	const int32_t landmass = static_cast<int16_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_landmass_slot));
+	tile_call(c, depth, tile_there(c, depth, x, y), Tile::is_water_slot);
 	call_at(c, depth, civ3_find_nearest_city, {u32(x), u32(y), u32(p.id()), u32(landmass), none, none, 0});
 	if (the_game(c).flags() & no_hut_cities && kind == city) again();
 	const uint32_t at = u32(x), up = u32(y);
 	while (!rc::rd8(c.mem, done.addr)) {
 		switch (kind) {
 		case gold: {
-			if (static_cast<int32_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_resource)) != -1) {
+			if (static_cast<int32_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_resource_slot)) != -1) {
 				again();
 				break;
 			}
@@ -290,7 +290,7 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 			set_gold(c, depth, p, plus(plus(p.gold_rest(), amount), p.gold_key()));
 			const int32_t resource = Field<int32_t>(c.mem, globals::scenario_default_money_resource);
 			if (resource != -1) {
-				tile_call(c, depth, tile_there(c, depth, x, y), Tile::set_resource, {u32(resource)});
+				tile_call(c, depth, tile_there(c, depth, x, y), Tile::set_resource_slot, {u32(resource)});
 				const int32_t r = Field<int32_t>(c.mem, globals::scenario_default_money_resource);
 				const uint32_t count = method_at(c, depth, civ3_map_resource_count, map.addr, {u32(r)});
 				method_at(c, depth, civ3_map_set_resource_count, map.addr, {u32(r), count + 1});
@@ -305,8 +305,8 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 				const int32_t nx = direct_at<map::wrap_x>(c, depth, map, plus(static_cast<int32_t>(rc::rd32(c.mem, dx)), x));
 				const int32_t ny = direct_at<map::wrap_y>(c, depth, map, plus(static_cast<int32_t>(rc::rd32(c.mem, dy)), y));
 				if (!on_map(map, nx, ny)) continue;
-				if (static_cast<int16_t>(tile_call(c, depth, tile_there(c, depth, nx, ny), Tile::get_landmass)) != landmass &&
-				    static_cast<int32_t>(tile_call(c, depth, tile_there(c, depth, nx, ny), Tile::terrain_type)) != coast)
+				if (static_cast<int16_t>(tile_call(c, depth, tile_there(c, depth, nx, ny), Tile::get_landmass_slot)) != landmass &&
+				    static_cast<int32_t>(tile_call(c, depth, tile_there(c, depth, nx, ny), Tile::terrain_type_slot)) != coast)
 					continue;
 				if (draw(c, depth, map_draw)) direct_at<reveal_tile>(c, depth, p, nx, ny);
 			}
@@ -446,7 +446,7 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 				const int32_t nx = direct_at<map::wrap_x>(c, depth, map, plus(x, static_cast<int32_t>(rc::rd32(c.mem, dx))));
 				const int32_t ny = direct_at<map::wrap_y>(c, depth, map, plus(y, static_cast<int32_t>(rc::rd32(c.mem, dy))));
 				if (!on_map(map, nx, ny)) continue;
-				if (static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, nx, ny), Tile::is_water))) continue;
+				if (static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, nx, ny), Tile::is_water_slot))) continue;
 				if (direct_at<map::holder_at>(c, depth, nx, ny, -1, true) != -1) continue;
 				if (!draw(c, depth, u32(left < 1 ? 1 : left))) continue;
 				type = Field<int32_t>(c.mem, globals::scenario_basic_barbarian);
@@ -477,7 +477,7 @@ void take_goody_hut(rc::Cpu& c, Player p, int32_t x, int32_t y, Unit u) {
 	constexpr uint32_t depth = 0x14;
 	const uint32_t done = c.esp + 4;
 	if (p.id() == 0) return;
-	tile_call(c, depth, tile_there(c, depth, x, y), Tile::clear_flags, {0, hut_bit, none, none});
+	tile_call(c, depth, tile_there(c, depth, x, y), Tile::clear_flags_slot, {0, hut_bit, none, none});
 	if (on_screen(c, depth, x, y) && screen_explored(c, depth, x, y))
 		method_at(c, depth, civ3_main_screen_redraw_explored_tile, globals::main_screen, {u32(x), u32(y)});
 	rc::wr8(c.mem, done, 0);
@@ -490,17 +490,17 @@ void capture_camp(rc::Cpu& c, Player p, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0xc;
 	set_gold(c, depth, p, plus(plus(p.gold_key(), p.gold_rest()), camp_gold));
 	if (screen_player(c) == p.id()) {
-		const int16_t tribe = static_cast<int16_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_barbarian_tribe));
+		const int16_t tribe = static_cast<int16_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_barbarian_tribe_slot));
 		const uint32_t names = rc::rd32(c.mem, Field<uint32_t>(c.mem, globals::scenario_civilizations) + 0x14);
 		text_param(c, depth, 0, names + u32(int32_t{tribe}) * 0x18);
 		method_at(c, depth, civ3_main_screen_map_message, globals::main_screen,
 		          {u32(x), u32(y), globals::str_capture_barbarian, 0});
 		call_at(c, depth, civ3_play_sound_effect, {sound_gold});
 	}
-	tile_call(c, depth, tile_there(c, depth, x, y), Tile::clear_flags, {0, camp_bit, none, none});
-	const int16_t tribe = static_cast<int16_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_barbarian_tribe));
+	tile_call(c, depth, tile_there(c, depth, x, y), Tile::clear_flags_slot, {0, camp_bit, none, none});
+	const int16_t tribe = static_cast<int16_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_barbarian_tribe_slot));
 	Field<uint8_t>(c.mem, globals::game + tribes_used + u32(int32_t{tribe})) = 0;
-	tile_call(c, depth, tile_there(c, depth, x, y), Tile::set_barbarian_tribe, {none});
+	tile_call(c, depth, tile_there(c, depth, x, y), Tile::set_barbarian_tribe_slot, {none});
 	if (on_screen(c, depth, x, y) && screen_explored(c, depth, x, y)) Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 }
 
@@ -525,7 +525,7 @@ void spawn_at_capital(rc::Cpu& c, Player p, int32_t type) {
 int32_t hut_unit_type(rc::Cpu& c, Player p, int32_t x, int32_t y) {
 	const Map map = the_map(c);
 	const int32_t cls = static_cast<uint8_t>(direct<map::tile>(c, map, static_cast<int32_t>(
-		(u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF)).call_virtual(c, Tile::is_water)) ? 1 : 0;
+		(u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF)).call_virtual(c, Tile::is_water_slot)) ? 1 : 0;
 	const auto count = [&] { return Field<int32_t>(c.mem, globals::scenario_unit_type_count).get(); };
 	const int32_t step = count() % 3 != 0 ? 3 : 1;
 	int32_t t = direct<random::draw>(c, the_game(c).random(), u32(count())) & 0xffff;
@@ -575,7 +575,7 @@ bool can_pillage(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	if (direct<tile::has_city>(c, tile_there(c, 0, x, y))) return false;
 	if (direct<tile::has_colony>(c, tile_there(c, 0, x, y))) return false;
 	// The buildings alone (airfield, radar tower, outpost) leave nothing to pillage.
-	return (tile_call(c, 0, tile_there(c, 0, x, y), Tile::get_overlays, {0}) & pillageable) != 0;
+	return (tile_call(c, 0, tile_there(c, 0, x, y), Tile::get_overlays_slot, {0}) & pillageable) != 0;
 }
 
 void destroy_tile_improvements(rc::Cpu& c, Unit u, bool bombard, int32_t x, int32_t y, int32_t player) {
@@ -595,27 +595,27 @@ void destroy_tile_improvements(rc::Cpu& c, Unit u, bool bombard, int32_t x, int3
 	}
 	method_at(c, depth, civ3_player_count_aggression, player_of(c, u.owner()).addr, {u32(player), aggression_pillage});
 	const Tile t = tile_there(c, depth, x, y);
-	const auto overlays = [&] { return tile_call(c, depth, t, Tile::get_overlays, {0}); };
+	const auto overlays = [&] { return tile_call(c, depth, t, Tile::get_overlays_slot, {0}); };
 	if (static_cast<uint8_t>(tile_call(c, depth, t, Tile::has_barricade, {0}))) {
 		// A barricade falls back to a fortress; the rest stays.
 		const uint32_t kept = overlays();
-		tile_call(c, depth, t, Tile::clear_flags, {0, pillaged, u32(x), u32(y)});
-		tile_call(c, depth, t, Tile::set_flags, {0, (kept & ~barricade_bit) | fortress_bit, u32(x), u32(y)});
-	} else if (static_cast<uint8_t>(tile_call(c, depth, t, Tile::has_railroad, {0}))) {
-		tile_call(c, depth, t, Tile::clear_flags, {0, railroad_bit, u32(x), u32(y)});
+		tile_call(c, depth, t, Tile::clear_flags_slot, {0, pillaged, u32(x), u32(y)});
+		tile_call(c, depth, t, Tile::set_flags_slot, {0, (kept & ~barricade_bit) | fortress_bit, u32(x), u32(y)});
+	} else if (static_cast<uint8_t>(tile_call(c, depth, t, Tile::has_railroad_slot, {0}))) {
+		tile_call(c, depth, t, Tile::clear_flags_slot, {0, railroad_bit, u32(x), u32(y)});
 	} else if (overlays() & land_improvements) {
-		tile_call(c, depth, t, Tile::clear_flags, {0, land_improvements, u32(x), u32(y)});
+		tile_call(c, depth, t, Tile::clear_flags_slot, {0, land_improvements, u32(x), u32(y)});
 	} else {
-		if (static_cast<uint8_t>(tile_call(c, depth, t, Tile::has_airfield, {0}))) {
-			const auto id = static_cast<int16_t>(tile_call(c, depth, t, Tile::get_building));
+		if (static_cast<uint8_t>(tile_call(c, depth, t, Tile::has_airfield_slot, {0}))) {
+			const auto id = static_cast<int16_t>(tile_call(c, depth, t, Tile::get_building_slot));
 			if (const uint32_t base = IdList(c, globals::airbase_list).object(id))
 				method_at(c, depth, civ3_airfield_remove, base, {1});
 		}
 		if (static_cast<uint8_t>(tile_call(c, depth, t, Tile::has_outpost, {0})))
 			method_at(c, depth, civ3_map_remove_outpost, the_map(c).addr, {u32(x), u32(y)});
-		if (static_cast<uint8_t>(tile_call(c, depth, t, Tile::has_radar, {0})))
+		if (static_cast<uint8_t>(tile_call(c, depth, t, Tile::has_radar_slot, {0})))
 			method_at(c, depth, civ3_map_remove_radar_tower, the_map(c).addr, {u32(x), u32(y)});
-		tile_call(c, depth, t, Tile::clear_flags, {0, pillaged, u32(x), u32(y)});
+		tile_call(c, depth, t, Tile::clear_flags_slot, {0, pillaged, u32(x), u32(y)});
 	}
 	const int32_t owner_id = of_player<int32_t>(c, globals::players_id, u.owner());
 	if (tile_there(c, depth, x, y).explored() & bit(owner_id))
@@ -640,7 +640,7 @@ void destroy_tile_improvements(rc::Cpu& c, Unit u, bool bombard, int32_t x, int3
 	}
 	if (on_screen(c, depth, x, y) && screen_explored(c, depth, x, y)) Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 	if (bombard && type_of(c, u.type()).creates_craters() && !(overlays() & pillaged))
-		tile_call(c, depth, t, Tile::set_flags, {0, overlays() | craters_bit, u32(x), u32(y)});
+		tile_call(c, depth, t, Tile::set_flags_slot, {0, overlays() | craters_bit, u32(x), u32(y)});
 }
 
 
@@ -649,7 +649,7 @@ void attack_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool bombard) {
 	constexpr uint32_t depth = 0x14;
 	const Tile t = tile_there(c, depth, x, y);
 	if (direct_at<tile::has_city>(c, depth, t) || direct_at<tile::has_colony>(c, depth, t)) return;
-	const int32_t territory = static_cast<uint8_t>(tile_call(c, depth, t, Tile::get_territory));
+	const int32_t territory = static_cast<uint8_t>(tile_call(c, depth, t, Tile::get_territory_slot));
 	if (territory > 0) {
 		if (!multiplayer(c, depth) && !direct_at<confirm_war>(c, depth, u, territory, true)) return;
 		if (multiplayer(c, depth) && (the_game(c).human_players() & bit(of_player<int32_t>(c, globals::players_id, u.owner()))))
@@ -693,7 +693,7 @@ void attack_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool bombard) {
 		else
 			u.moves_used() = plus(u.moves_used(), Field<int32_t>(c.mem, globals::scenario_road_movement_rate));
 	}
-	if (!(tile_call(c, depth, t, Tile::get_overlays, {0}) & pillaged)) {
+	if (!(tile_call(c, depth, t, Tile::get_overlays_slot, {0}) & pillaged)) {
 		direct_at<bombard_animation>(c, depth, u, x, y, false);
 		return;
 	}
@@ -770,7 +770,7 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 		walk([&](int32_t id) {
 			const Unit v = unit_by_id(c, id);
 			if (!v || v.owner() != player || v.captive_race() == -1) return;
-			if (static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::is_water))) {
+			if (static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::is_water_slot))) {
 				const int32_t ux = u.x(), uy = u.y();
 				method_at(c, depth, civ3_replay_add, globals::replay, {replay_flag, u32(captive_player(v)), u32(ux), u32(uy), 0, 0});
 				const int16_t type = v.captive_type();
@@ -806,7 +806,7 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 		};
 		[&] {
 			if (u.owner() == 0) return;
-			const bool water = static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::is_water));
+			const bool water = static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::is_water_slot));
 			if (water && type_of(c, v.type()).unit_class() != UnitType::sea) {
 				if (!(game.flags() & flag_games) || !flag(v)) return;
 				replay(race_player(v.race()));

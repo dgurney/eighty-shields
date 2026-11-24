@@ -250,7 +250,7 @@ City found_city(rc::Cpu& c, Unit u, gaddr<const char> name, int32_t id) {
 			Field<uint8_t>(c.mem, globals::animating) = 0;
 		}
 	}
-	const auto territory = static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, u.x(), u.y()), Tile::get_territory));
+	const auto territory = static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, u.x(), u.y()), Tile::get_territory_slot));
 	direct_at<may_declare_war>(c, depth, u, int32_t{territory}, true);
 	const City city = direct_at<players::create_city>(c, depth, player_of(c, u.owner()), u.x(), u.y(), u.race(), id,
 	                                                  name, true);
@@ -268,7 +268,7 @@ City found_city(rc::Cpu& c, Unit u, gaddr<const char> name, int32_t id) {
 	    (of_player<uint32_t>(c, globals::players_contact + 4 * u32(u.owner()), now) & Player::military_map))
 		Field<uint8_t>(c.mem, u.addr + unit_byte_400) = 0;
 	direct_at<despawn>(c, depth, u, 0, true, false, false, false, false, false);
-	if (!multiplayer(c, depth)) virtual_at(c, depth, city.addr, City::ai_set_production, {1});
+	if (!multiplayer(c, depth)) virtual_at(c, depth, city.addr, City::ai_set_production_slot, {1});
 	return city;
 }
 
@@ -286,7 +286,7 @@ City create_city(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t race, int32
 	const auto here = [&] { return direct_at<map::tile>(c, depth, map, index); };
 	if (direct_at<tile::has_city>(c, depth, here())) return {c.mem, 0};
 	const auto landmass =
-		static_cast<int16_t>(tile_call(c, depth, direct_at<map::tile_at>(c, depth, x, y), Tile::get_landmass));
+		static_cast<int16_t>(tile_call(c, depth, direct_at<map::tile_at>(c, depth, x, y), Tile::get_landmass_slot));
 
 	// At an id the original inlines the city's constructor: the base's and
 	// the vptrs.
@@ -321,12 +321,12 @@ City create_city(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t race, int32
 
 	// The terrain that a worker's job would clear goes but for a landmark's,
 	// and the improvements a city does not keep.
-	if (!static_cast<uint8_t>(tile_call(c, depth, here(), Tile::is_landmark)) &&
-	    static_cast<int32_t>(tile_call(c, depth, here(), Tile::terrain_rule_70)) != -1) {
-		const auto base = static_cast<int32_t>(tile_call(c, depth, here(), Tile::base_terrain));
+	if (!static_cast<uint8_t>(tile_call(c, depth, here(), Tile::is_landmark_slot)) &&
+	    static_cast<int32_t>(tile_call(c, depth, here(), Tile::terrain_rule_70_slot)) != -1) {
+		const auto base = static_cast<int32_t>(tile_call(c, depth, here(), Tile::base_terrain_slot));
 		direct_at<map::change_tile_terrain>(c, depth, map, base, x, y);
 	}
-	tile_call(c, depth, here(), Tile::clear_flags, {overlays, cleared_overlays, u32(x), u32(y)});
+	tile_call(c, depth, here(), Tile::clear_flags_slot, {overlays, cleared_overlays, u32(x), u32(y)});
 	const Game game = the_game(c);
 	game.city_count() += 1;
 	game.per_continent()[u32(int32_t{landmass})] += 1;
@@ -341,9 +341,9 @@ City create_city(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t race, int32
 		                             {u32(int32_t{area.x()}), u32(int32_t{area.y()}), u32(x), u32(y), area_tiles});
 		method_at(c, depth, civ3_city_stop_working_tile, area.addr, {n});
 	}
-	tile_call(c, depth, here(), Tile::set_city, {u32(id)});
+	tile_call(c, depth, here(), Tile::set_city_slot, {u32(id)});
 	here().city_area() = static_cast<int16_t>(id);
-	if (area) virtual_at(c, depth, area.addr, City::assign_citizens, {0});
+	if (area) virtual_at(c, depth, area.addr, City::assign_citizens_slot, {0});
 
 	direct_at<cities::set_up>(c, depth, city, id, x, y, p.id(), race, name, recompute_borders);
 	const int32_t viewer = screen_player(c);
@@ -478,7 +478,7 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 	for (int32_t k = 0; k < area_tiles; ++k) {
 		const auto [nx, ny] = around(c, depth, dx, dy, k, city.x(), city.y());
 		if (!direct_at<map::in_bounds>(c, depth, map, nx, ny)) continue;
-		tile_call(c, depth, tile_there(c, depth, nx, ny), Tile::set_flags, {features, area_feature, none, none});
+		tile_call(c, depth, tile_there(c, depth, nx, ny), Tile::set_flags_slot, {features, area_feature, none, none});
 	}
 
 	// A player's first city is its capital, with the first building that is
@@ -505,7 +505,7 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 		const int32_t own = city.owner();
 		const auto jobs = Ptr<WorkerJob>(c.mem, globals::scenario_worker_jobs);
 		const bool railroad = direct_at<players::has_tech>(c, depth, player_of(c, own), jobs[railroad_job].required_tech());
-		tile_call(c, depth, tile_there(c, depth, x, y), Tile::set_flags,
+		tile_call(c, depth, tile_there(c, depth, x, y), Tile::set_flags_slot,
 		          {overlays, railroad ? road_and_railroad : road, u32(x), u32(y)});
 	}
 	method_at(c, depth, civ3_trade_net_add_city, globals::trade_net, {city.addr});
@@ -548,7 +548,7 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 			const int32_t more = plus(city.population().size(), 1);
 			city.population().size() = more >= INT32_MAX ? INT32_MAX : more;
 			direct_at<recompute_yields_and_happiness>(c, depth, city);
-			virtual_at(c, depth, city.addr, City::assign_citizens, {0});
+			virtual_at(c, depth, city.addr, City::assign_citizens_slot, {0});
 		}
 	}
 
@@ -558,11 +558,11 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 	const auto difficulty = [&] {
 		return Ptr<Difficulty>(c.mem, globals::scenario_difficulties)[u32(game.difficulty())];
 	};
-	const auto defender = [&] { return virtual_at(c, depth, city.addr, City::best_defender, {defensive_0, defensive_1}); };
+	const auto defender = [&] { return virtual_at(c, depth, city.addr, City::best_defender_slot, {defensive_0, defensive_1}); };
 	if (of_player<int32_t>(c, globals::players_city_count, owner) == 1 && !human(c, owner)) {
 		for (int32_t i = 0; i < difficulty().ai_defensive_start_units(); ++i) spawn(c, depth, p, defender(), x, y);
 		for (int32_t i = 0; i < difficulty().ai_offensive_start_units(); ++i)
-			spawn(c, depth, p, virtual_at(c, depth, city.addr, City::best_attacker), x, y);
+			spawn(c, depth, p, virtual_at(c, depth, city.addr, City::best_attacker_slot), x, y);
 		for (int32_t i = 0; i < difficulty().extra_start_unit_1(); ++i)
 			spawn(c, depth, p, Field<uint32_t>(c.mem, globals::scenario_start_unit_1), x, y);
 		for (int32_t i = 0; i < difficulty().extra_start_unit_2(); ++i)
@@ -570,21 +570,21 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 	}
 	if (!human(c, owner) && (game.flags() & defended_games) && game.difficulty() > defended_difficulty)
 		spawn(c, depth, p, defender(), x, y);
-	virtual_at(c, depth, city.addr, City::ai_set_production, {1});
-	virtual_at(c, depth, city.addr, City::assign_citizens, {1});
+	virtual_at(c, depth, city.addr, City::ai_set_production_slot, {1});
+	virtual_at(c, depth, city.addr, City::assign_citizens_slot, {1});
 
 	// The colony, airbase, radar tower or outpost that was there goes.
 	if (direct_at<tile::has_colony>(c, depth, tile_there(c, depth, x, y))) {
-		const auto at = static_cast<int16_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_building));
+		const auto at = static_cast<int16_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_building_slot));
 		const MapBuilding colony{c.mem, IdList(c, globals::colony_list).object(at)};
 		if (colony) direct_at<buildings::remove_colony>(c, depth, colony, true);
 	}
-	if (static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::has_airfield, {0}))) {
-		const auto at = static_cast<int16_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_building));
+	if (static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::has_airfield_slot, {0}))) {
+		const auto at = static_cast<int16_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::get_building_slot));
 		const MapBuilding airbase{c.mem, IdList(c, globals::airbase_list).object(at)};
 		if (airbase) direct_at<buildings::remove_airbase>(c, depth, airbase, true);
 	}
-	if (static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::has_radar, {0})))
+	if (static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::has_radar_slot, {0})))
 		direct_at<map::remove_radar_tower>(c, depth, map, x, y);
 	if (static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::has_outpost, {0})))
 		direct_at<map::remove_outpost>(c, depth, map, x, y);

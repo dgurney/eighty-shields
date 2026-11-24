@@ -277,7 +277,7 @@ void reveal_map(Cpu& c, Player p, int32_t to, bool territory) {
 			const int32_t index = static_cast<int32_t>((u32(m.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF);
 			return direct<map::tile>(c, m, index);
 		};
-		if (territory && int32_t{static_cast<uint8_t>(call_virtual(c, tile().addr, Tile::get_territory))} != p.id()) continue;
+		if (territory && int32_t{static_cast<uint8_t>(call_virtual(c, tile().addr, Tile::get_territory_slot))} != p.id()) continue;
 		if (!(tile().explored() & bit(p.id()))) continue;
 		direct<reveal_tile>(c, player_at(c, to), static_cast<int32_t>(u32(x) & 0xFFFF), static_cast<int32_t>(u32(y) & 0xFFFF));
 	}

@@ -88,7 +88,7 @@ void grow(rc::Cpu& c, City city) {
 					Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 			}
 			const Tile t = direct_at<map::tile>(c, depth, map, tile_index(map, city.x(), city.y()));
-			const auto landmass = static_cast<int16_t>(t.call_virtual(c, Tile::get_landmass));
+			const auto landmass = static_cast<int16_t>(t.call_virtual(c, Tile::get_landmass_slot));
 			direct_at<players::check_elimination>(c, depth, owner, int32_t{landmass}, 0, false);
 			return;
 		}
@@ -145,7 +145,7 @@ void grow(rc::Cpu& c, City city) {
 			direct_at<add_or_remove_tile_yield>(c, depth, city, n, true);
 		}
 		direct_at<recompute_food_and_yields>(c, depth, city);
-		virtual_at(c, depth, city.addr, City::assign_citizens, {0});
+		virtual_at(c, depth, city.addr, City::assign_citizens_slot, {0});
 	}
 	if (direct_at<players::count_wonders_with_flag>(c, depth, player(c, city.owner()), grows_cities, City(c, 0)) > 0 &&
 	    direct_at<requires_improvement_to_grow>(c, depth, city) == -1) {
@@ -168,7 +168,7 @@ void grow(rc::Cpu& c, City city) {
 			direct_at<recompute_production>(c, depth, city);
 			direct_at<recompute_commerce>(c, depth, city);
 			direct_at<recompute_happiness>(c, depth, city);
-			virtual_at(c, depth, city.addr, City::assign_citizens, {0});
+			virtual_at(c, depth, city.addr, City::assign_citizens_slot, {0});
 		}
 	}
 	method_at(c, depth, civ3_main_screen_redraw_explored_tile, globals::main_screen, {x, y});

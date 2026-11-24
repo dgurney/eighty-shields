@@ -282,7 +282,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 		if (researched && game.turn() > 0 && (game.flags() & science_leaders)) {
 			const int32_t type = rules(c).battle_created_unit();
 			const int32_t chance = static_cast<uint8_t>(virtual_at(c, inner, civ_of(c, p.race()).addr,
-			                                                       biq::Civilization::has_trait, {trait_scientific}))
+			                                                       biq::Civilization::has_trait_slot, {trait_scientific}))
 			                           ? scientific_leader_chance
 			                           : leader_chance;
 			const City capital = find_city(the_city_list(c), p.capital());
@@ -322,7 +322,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 	} else {
 		for (int32_t g = 0; g < the_scenario(c).government_count(); ++g) {
 			if (government(c, g).required_tech() == t) {
-				virtual_at(c, inner, p.addr, Player::update_government);
+				virtual_at(c, inner, p.addr, Player::update_government_slot);
 				break;
 			}
 		}
@@ -366,7 +366,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 	}
 	if (free_tech) {
 		int32_t next = p.research();
-		if (next == -1) next = static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::choose_research, {1}));
+		if (next == -1) next = static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::choose_research_slot, {1}));
 		if (next != -1) give(c, depth, p, next, 1, 1, 1, false);
 	}
 	finish();
@@ -384,7 +384,7 @@ void after_new_tech(rc::Cpu& c, Player p) {
 		if (!owns(p, city)) continue;
 		if (knows) {
 			const int32_t x = city.x(), y = city.y();
-			virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::set_flags, {tile_flags_kind, tile_flags_mask, u32(x), u32(y)});
+			virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::set_flags_slot, {tile_flags_kind, tile_flags_mask, u32(x), u32(y)});
 		}
 		if (city.order().type() != order_unit) continue;
 		const int32_t upgrade = static_cast<int32_t>(method_at(c, depth, civ3_city_upgrade_type, city.addr, {u32(city.order().id())}));
@@ -459,11 +459,11 @@ void enter_new_era(rc::Cpu& c, Player p, uint32_t silent, uint32_t local_arg) {
 			era_tech(the_scenario(c).leaders()[u32(lead)].start_techs()[u32(i)]);
 	} else {
 		for (uint32_t k = 0; k < 4; ++k) {
-			const int32_t t = static_cast<int32_t>(call_virtual(c, civ_of(c, p.race()).addr, biq::Civilization::get_free_tech, {k}));
+			const int32_t t = static_cast<int32_t>(call_virtual(c, civ_of(c, p.race()).addr, biq::Civilization::get_free_tech_slot, {k}));
 			if (t > -1) era_tech(t);
 		}
 	}
-	if (static_cast<uint8_t>(call_virtual(c, civ_of(c, p.race()).addr, biq::Civilization::has_trait, {trait_scientific}))) {
+	if (static_cast<uint8_t>(call_virtual(c, civ_of(c, p.race()).addr, biq::Civilization::has_trait_slot, {trait_scientific}))) {
 		const int32_t t = direct_at<era_free_tech>(c, depth, p, true);
 		if (t != -1) give(c, depth, p, t, 0, silent, 0, local);
 	}
@@ -525,13 +525,13 @@ void barbarian_uprising(rc::Cpu& c, Player p) {
 	if (p.id() != 0 || map.world().barbarian_activity() <= 0) return;
 	int32_t camps = 0;
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i)
-		if (static_cast<uint8_t>(virtual_at(c, depth, direct_at<map::tile>(c, depth, map, i).addr, Tile::has_camp, {0})))
+		if (static_cast<uint8_t>(virtual_at(c, depth, direct_at<map::tile>(c, depth, map, i).addr, Tile::has_camp_slot, {0})))
 			++camps;
 	const auto players = [&] { return std::popcount(uint32_t{the_game(c).player_bits()}); };
 	for (int32_t k = 0; k < players() - camps - 1; ++k) direct_at<place_barbarian_camp>(c, depth, p);
 	int32_t erupted = 0;
 	const auto spawn = [&](int32_t type, int32_t x, int32_t y, const Tile& camp) {
-		const auto tribe = static_cast<int16_t>(virtual_at(c, inner, camp.addr, Tile::get_barbarian_tribe));
+		const auto tribe = static_cast<int16_t>(virtual_at(c, inner, camp.addr, Tile::get_barbarian_tribe_slot));
 		const Unit u{c.mem, method_at(c, inner, civ3_player_spawn_unit, p.addr,
 		                              {u32(type), u32(x), u32(y), u32(int32_t{tribe}), none, 0, 0, none})};
 		if (u) u.experience() = 0;
@@ -540,7 +540,7 @@ void barbarian_uprising(rc::Cpu& c, Player p) {
 		const int32_t half = map.width() >> 1;
 		const int32_t y = quotient(c, i & 0xFFFF, half, "player_barbarian_uprising");
 		const int32_t x = plus(y & 1, times(remainder(c, i & 0xFFFF, half, "player_barbarian_uprising"), 2));
-		if (!static_cast<uint8_t>(virtual_at(c, inner, tile_at(c, inner, x, y).addr, Tile::has_camp, {0}))) continue;
+		if (!static_cast<uint8_t>(virtual_at(c, inner, tile_at(c, inner, x, y).addr, Tile::has_camp_slot, {0}))) continue;
 		++erupted;
 		const int32_t cx = x & 0xFFFF, cy = y & 0xFFFF;
 		for (int32_t k = 0; k < times(map.world().barbarian_activity(), 8); ++k)
@@ -554,7 +554,7 @@ void barbarian_uprising(rc::Cpu& c, Player p) {
 		direct_at<map::neighbor_offset>(c, inner, direction, gaddr<int32_t>(dx.addr), gaddr<int32_t>(dy.addr));
 		const int32_t nx = wrap(map.wrap_flags() & Map::wraps_x, map.width(), plus(cx, dx));
 		const int32_t ny = wrap(map.wrap_flags() & Map::wraps_y, map.height(), plus(cy, dy));
-		const int16_t landmass = static_cast<int16_t>(virtual_at(c, inner, tile_at(c, inner, nx, ny).addr, Tile::get_landmass));
+		const int16_t landmass = static_cast<int16_t>(virtual_at(c, inner, tile_at(c, inner, nx, ny).addr, Tile::get_landmass_slot));
 		if (Ptr<Continent>(c.mem, globals::map_continents)[u32(int32_t{landmass})].tile_count() <= lake_tiles) continue;
 		spawn(rules(c).barbarian_sea_unit(), nx, ny, tile_at(c, inner, x, y));
 	}

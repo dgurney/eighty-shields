@@ -68,4 +68,10 @@ private:
 	uint32_t entry_;
 };
 
+// The MSVC exception registration chain head (FS:[0]). The vector range
+// error leaves its registration in the chain when it throws.
+inline Field<uint32_t> exception_chain_head(const rc::Cpu& c) {
+	return Field<uint32_t>(c.mem, c.fs_base);
+}
+
 } // namespace civ3

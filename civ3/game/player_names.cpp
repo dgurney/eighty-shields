@@ -59,17 +59,17 @@ namespace civ3::players {
 
 gaddr<char> civ_adjective(Cpu& c, Player p) {
 	if (set(p.custom_adjective())) return p.custom_adjective().addr;
-	return from_race(c, p, Civilization::get_adjective);
+	return from_race(c, p, Civilization::get_adjective_slot);
 }
 
 gaddr<char> civ_noun(Cpu& c, Player p) {
 	if (set(p.custom_noun())) return p.custom_noun().addr;
-	return from_race(c, p, Civilization::get_noun);
+	return from_race(c, p, Civilization::get_noun_slot);
 }
 
 gaddr<char> civ_formal_name(Cpu& c, Player p) {
 	if (set(p.custom_formal_name())) return p.custom_formal_name().addr;
-	return from_race(c, p, Civilization::get_name);
+	return from_race(c, p, Civilization::get_name_slot);
 }
 
 gaddr<char> leader_name_text(Cpu& c, Player p) {

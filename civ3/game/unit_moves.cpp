@@ -62,10 +62,10 @@ Tile tile_there(Cpu& c, uint32_t depth, const Map& map, int32_t x, int32_t y) {
 bool on_map(const Map& map, int32_t x, int32_t y) { return x >= 0 && x < map.width() && y >= 0 && y < map.height(); }
 
 bool is_water(Cpu& c, uint32_t depth, const Tile& t) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::is_water));
+	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::is_water_slot));
 }
 int32_t terrain_type(Cpu& c, uint32_t depth, const Tile& t) {
-	return static_cast<int32_t>(civ3::virtual_at(c, depth, t.addr, Tile::terrain_type));
+	return static_cast<int32_t>(civ3::virtual_at(c, depth, t.addr, Tile::terrain_type_slot));
 }
 
 bool type_has(Cpu& c, uint32_t depth, int32_t type, uint32_t ability) {
@@ -167,10 +167,10 @@ int32_t holders_at(rc::Cpu& c, Unit u, gaddr<TileHolders> out, int32_t x, int32_
 	h.occupier() = direct<map::occupier_at>(c, x, y, u.owner(), false);
 	if (direct<tile::has_city>(c, tile_there(c, 0, map, h.x(), h.y()))) {
 		h.owner() = direct<map::city_owner_at>(c, h.x(), h.y());
-	} else if (static_cast<uint8_t>(call_virtual(c, tile_there(c, 0, map, h.x(), h.y()).addr, Tile::has_building))) {
+	} else if (static_cast<uint8_t>(call_virtual(c, tile_there(c, 0, map, h.x(), h.y()).addr, Tile::has_building_slot))) {
 		h.owner() = direct<map::building_owner_at>(c, h.x(), h.y());
 	} else {
-		const bool camp = static_cast<uint8_t>(call_virtual(c, tile_there(c, 0, map, h.x(), h.y()).addr, Tile::has_camp, {0}));
+		const bool camp = static_cast<uint8_t>(call_virtual(c, tile_there(c, 0, map, h.x(), h.y()).addr, Tile::has_camp_slot, {0}));
 		h.owner() = camp ? 0 : -1;
 	}
 	h.holder() = h.owner() != -1 ? h.owner() : h.occupier();
@@ -260,7 +260,7 @@ int32_t can_pass_between(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t to_x,
 		if (!type_or_army_has(c, depth, u, of_army, UnitType::wheeled) || !t.impassable_by_wheeled()) return 0;
 	}
 	const auto road = [&](int32_t tx, int32_t ty) {
-		return static_cast<uint8_t>(virtual_at(c, depth, tile_there(c, depth, map, tx, ty).addr, Tile::has_road, {0}));
+		return static_cast<uint8_t>(virtual_at(c, depth, tile_there(c, depth, map, tx, ty).addr, Tile::has_road_slot, {0}));
 	};
 	if (road(to_x, to_y) && road(x, y)) return 0;
 	return 1;
@@ -283,7 +283,7 @@ int32_t can_move_to_adjacent_tile(rc::Cpu& c, Unit u, int32_t direction, bool am
 		return 0x10;
 	const auto at = [&](uint32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, found + 4 * k)); };
 	const auto water = static_cast<uint8_t>(virtual_at(c, depth, direct_at<map::tile_at>(c, depth, u.x(), u.y()).addr,
-	                                                   Tile::is_water));
+	                                                   Tile::is_water_slot));
 	if (inlined_moves_left(c, depth, u, u.moves_used()) == 0) return 2;
 	const auto has = [&](uint32_t ability) { return ability_of(c, depth, u, ability); };
 	const auto attack = [&] { return attack_of(c, depth, u); };

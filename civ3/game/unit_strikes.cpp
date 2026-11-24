@@ -58,7 +58,7 @@ int32_t target_player(Cpu& c, Unit u, int32_t x, int32_t y) {
 }
 int32_t territory(Cpu& c, int32_t x, int32_t y) {
 	return static_cast<uint8_t>(civ3::call_virtual(c, civ3::direct<civ3::map::tile_at>(c, x, y).addr,
-	                                              Tile::get_territory));
+	                                              Tile::get_territory_slot));
 }
 
 } // namespace

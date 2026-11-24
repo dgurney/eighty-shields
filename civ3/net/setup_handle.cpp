@@ -35,7 +35,7 @@ void reset_mp(rc::Cpu& c) { direct<reset>(c, the_mp_object(c)); }
 // The game's popup closed where it is shown.
 void close_popup(rc::Cpu& c) {
 	if (direct<ui::get_popup_form>(c).addr && shown(c, direct<ui::get_popup_form>(c).addr))
-		call_virtual(c, direct<ui::get_popup_form>(c).addr, Window::close);
+		call_virtual(c, direct<ui::get_popup_form>(c).addr, Window::close_slot);
 }
 
 // The machines of the records that have one not ready again.
@@ -159,8 +159,8 @@ void take_game(rc::Cpu& c, MpSession self, SetupGameMessage m) {
 	const uint32_t name = mp_player::record(c, direct<civ3::net::local_player_slot>(c)).name().addr;
 	direct<session_player_left>(c, self, gaddr<const char>(name), id);
 	self.result() = bad_version;
-	self.call_virtual(c, Window::close);
-	self.call_virtual(c, Window::end_modal);
+	self.call_virtual(c, Window::close_slot);
+	self.call_virtual(c, Window::end_modal_slot);
 }
 
 // The countdown started by the host, on a machine that is shown and does not
@@ -264,7 +264,7 @@ void session_handle(rc::Cpu& c, MpSession self, MessageHead message) {
 	case MessageKind::setup_save: take_save(c, self, SetupSaveMessage(c, message.addr)); return;
 	case MessageKind::setup_full:
 		self.result() = full;
-		self.call_virtual(c, Window::end_modal);
+		self.call_virtual(c, Window::end_modal_slot);
 		return;
 	case MessageKind::rules_file: {
 		if (hosting(c)) return;

@@ -197,6 +197,8 @@ struct UnitType : View<UnitType, UnitTypeLayout> {
 
 namespace unit_type {
 
+int32_t read(rc::Cpu& c, UnitType t, gaddr<CrtFile> stream, uint32_t version_bits);
+
 // Whether it has an ability: bit `ability` of `abilities`, from 32 on of
 // `more_abilities`, the shift's count taken modulo 32.
 bool has_ability(rc::Cpu& c, UnitType t, int32_t ability);
@@ -212,6 +214,8 @@ bool has_action(rc::Cpu& c, UnitType t, uint32_t action);
 
 namespace int_list {
 
+uint32_t read(rc::Cpu& c, IntList list, gaddr<CrtFile> stream, gaddr<uint32_t> unread);
+
 // Whether one of the list's ints is `v` (civ3/game/unit_commands.cpp).
 bool contains(rc::Cpu& c, IntList l, int32_t v);
 
@@ -223,3 +227,5 @@ CIV3_NATIVE(thiscall, civ3::biq::unit_type::has_ability, unit_type_has_ability);
 CIV3_NATIVE(thiscall, civ3::biq::unit_type::write, unit_type_write);
 CIV3_NATIVE(thiscall, civ3::biq::unit_type::has_action, unit_type_has_action);
 CIV3_NATIVE(thiscall, civ3::biq::int_list::contains, int_list_contains);
+CIV3_NATIVE(thiscall, civ3::biq::unit_type::read, unit_type_read);
+CIV3_NATIVE(thiscall, civ3::biq::int_list::read, int_list_read);

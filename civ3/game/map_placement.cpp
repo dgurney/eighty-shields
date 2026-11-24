@@ -56,17 +56,17 @@ bool asks(Cpu& c, uint32_t depth, Tile t, Tile::Slot slot, uint32_t player) {
 	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, slot, {player})) != 0;
 }
 int32_t landmass_of(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_landmass));
+	return static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_landmass_slot));
 }
 int32_t resource_of(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<int32_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_resource));
+	return static_cast<int32_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_resource_slot));
 }
 // tile_has_units: a unit's id on it.
 bool has_units(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<int32_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_unit)) != -1;
+	return static_cast<int32_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_unit_slot)) != -1;
 }
 void give_resource(Cpu& c, uint32_t depth, Tile t, int32_t good) {
-	civ3::virtual_at(c, depth, t.addr, Tile::set_resource, {u32(good)});
+	civ3::virtual_at(c, depth, t.addr, Tile::set_resource_slot, {u32(good)});
 }
 Tile tile_at_xy(Cpu& c, uint32_t depth, Map map, int32_t x, int32_t y) {
 	return civ3::direct_at<map::tile_xy>(c, depth, map, x, y);
@@ -80,11 +80,11 @@ Continent continent(Map map, int32_t index) { return map.continents()[u32(index)
 // The map's lookup of the scenario's records (slot 0x8c): the record of an
 // index, written to `out`, or for -1 the section's count.
 uint32_t record(Cpu& c, uint32_t depth, Map map, uint32_t tag, int32_t index, uint32_t out) {
-	civ3::virtual_at(c, depth, map.addr, Map::scenario_record, {tag, u32(index), out});
+	civ3::virtual_at(c, depth, map.addr, Map::scenario_record_slot, {tag, u32(index), out});
 	return rc::rd32(c.mem, out);
 }
 int32_t record_count(Cpu& c, uint32_t depth, Map map, uint32_t tag) {
-	return static_cast<int32_t>(civ3::virtual_at(c, depth, map.addr, Map::scenario_record, {tag, ~0u, 0}));
+	return static_cast<int32_t>(civ3::virtual_at(c, depth, map.addr, Map::scenario_record_slot, {tag, ~0u, 0}));
 }
 
 int32_t draw(Cpu& c, uint32_t depth, Random rng, uint32_t limit) {
@@ -181,13 +181,13 @@ int32_t city_site_blocked(Cpu& c, Map map, int32_t x, int32_t y, int32_t player,
 	const gaddr<int32_t> dx(c.esp + 4), dy(c.esp - 4);
 	const Tile here = tile_at_xy(c, depth, map, x, y);
 	if (check_city && direct_at<tile::has_city>(c, depth, here)) return site_taken;
-	if (asks(c, depth, here, Tile::has_building) &&
-	    static_cast<int32_t>(virtual_at(c, depth, here.addr, Tile::building_owner)) != player)
+	if (asks(c, depth, here, Tile::has_building_slot) &&
+	    static_cast<int32_t>(virtual_at(c, depth, here.addr, Tile::building_owner_slot)) != player)
 		return site_taken;
-	if (asks(c, depth, here, Tile::has_camp, 0)) return site_taken;
-	const int32_t terrain = static_cast<int32_t>(virtual_at(c, depth, here.addr, Tile::terrain_type));
+	if (asks(c, depth, here, Tile::has_camp_slot, 0)) return site_taken;
+	const int32_t terrain = static_cast<int32_t>(virtual_at(c, depth, here.addr, Tile::terrain_type_slot));
 	const biq::Terrain rule(c, record(c, depth, map, terrain_tag, terrain, terrain_at));
-	if (!rule.allow_cities()) return asks(c, depth, here, Tile::is_water) ? site_water : site_terrain;
+	if (!rule.allow_cities()) return asks(c, depth, here, Tile::is_water_slot) ? site_water : site_terrain;
 	for (int32_t n = 1; n < 9; ++n) {
 		const Place d = offset_of(c, depth, n, dx, dy);
 		Place q;
@@ -204,8 +204,8 @@ bool camp_site_ok(Cpu& c, Map map, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0xc;
 	const gaddr<int32_t> dx(c.esp - 0xc), dy(c.esp - 8);
 	const Tile here = tile_at_xy(c, depth, map, x, y);
-	if (asks(c, depth, here, Tile::is_water) || asks(c, depth, here, Tile::has_goody_hut, 0) ||
-	    asks(c, depth, here, Tile::has_feature_19) || direct_at<tile::has_city>(c, depth, here) ||
+	if (asks(c, depth, here, Tile::is_water_slot) || asks(c, depth, here, Tile::has_goody_hut_slot, 0) ||
+	    asks(c, depth, here, Tile::has_feature_19_slot) || direct_at<tile::has_city>(c, depth, here) ||
 	    direct_at<tile::has_colony>(c, depth, here) || has_units(c, depth, here))
 		return false;
 	if (continent(map, landmass_of(c, depth, here)).tile_count() < camp_landmass) return false;
@@ -217,9 +217,9 @@ bool camp_site_ok(Cpu& c, Map map, int32_t x, int32_t y) {
 		Place q;
 		if (!neighbor(map, x, y, d.x, d.y, q)) continue;
 		if (n < territory_reach &&
-		    static_cast<uint8_t>(virtual_at(c, depth, tile_at_xy(c, depth, map, q.x, q.y).addr, Tile::get_territory)))
+		    static_cast<uint8_t>(virtual_at(c, depth, tile_at_xy(c, depth, map, q.x, q.y).addr, Tile::get_territory_slot)))
 			return false;
-		if (asks(c, depth, tile_at_xy(c, depth, map, q.x, q.y), Tile::has_camp, 0)) return false;
+		if (asks(c, depth, tile_at_xy(c, depth, map, q.x, q.y), Tile::has_camp_slot, 0)) return false;
 	}
 	return true;
 }
@@ -230,14 +230,14 @@ bool hut_site_ok(Cpu& c, Map map, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 4;
 	const gaddr<int32_t> dx(c.esp + 4), dy(c.esp - 4);
 	const Tile here = tile_at_xy(c, depth, map, x, y);
-	if (asks(c, depth, here, Tile::is_water) || asks(c, depth, here, Tile::has_feature_19) ||
-	    asks(c, depth, here, Tile::has_camp, 0) || direct_at<tile::has_city>(c, depth, here) ||
+	if (asks(c, depth, here, Tile::is_water_slot) || asks(c, depth, here, Tile::has_feature_19_slot) ||
+	    asks(c, depth, here, Tile::has_camp_slot, 0) || direct_at<tile::has_city>(c, depth, here) ||
 	    direct_at<tile::has_colony>(c, depth, here) || has_units(c, depth, here) || resource_of(c, depth, here) != -1)
 		return false;
 	for (int32_t n = 0; n < 49; ++n) {
 		const Place d = offset_of(c, depth, n, dx, dy);
 		Place q;
-		if (neighbor(map, x, y, d.x, d.y, q) && asks(c, depth, tile_at_xy(c, depth, map, q.x, q.y), Tile::has_goody_hut, 0))
+		if (neighbor(map, x, y, d.x, d.y, q) && asks(c, depth, tile_at_xy(c, depth, map, q.x, q.y), Tile::has_goody_hut_slot, 0))
 			return false;
 	}
 	return true;
@@ -263,13 +263,13 @@ bool resource_site_ok(Cpu& c, Map map, int32_t x, int32_t y, int32_t good, uint8
 		if (land.tile_count() < (early ? start_landmass : small_start_landmass)) return false;
 	}
 	result = 0;
-	const int32_t terrain = static_cast<int32_t>(virtual_at(c, depth, tile_at_xy(c, depth, map, x, y).addr, Tile::terrain_type));
+	const int32_t terrain = static_cast<int32_t>(virtual_at(c, depth, tile_at_xy(c, depth, map, x, y).addr, Tile::terrain_type_slot));
 	const biq::Terrain ground(c, record(c, depth, map, terrain_tag, terrain, terrain_at));
 	if (!direct_at<biq::terrain::has_resource_bits>(c, depth, ground))
 		method_at(c, depth, civ3_terrain_set_resource_count, ground.addr, {u32(record_count(c, depth + 4, map, good_tag)), 1});
 	if (!(rc::rd8(c.mem, ground.resource_bits().get() + u32(good >> 3)) & (1u << (good & 7)))) return result;
 	if (resource_of(c, depth, tile_at_xy(c, depth, map, x, y)) != -1) return result;
-	if (asks(c, depth, tile_at_xy(c, depth, map, x, y), Tile::has_feature_16)) return result;
+	if (asks(c, depth, tile_at_xy(c, depth, map, x, y), Tile::has_feature_16_slot)) return result;
 	if (is(depth, civ3_resource_is_tradable, rule)) {
 		const int32_t k = std::min(half_of(plus(map.width(), map.height())) / 50, 4) * 2 + 5;
 		reach = times(k, k);
@@ -295,13 +295,13 @@ bool resource_site_ok(Cpu& c, Map map, int32_t x, int32_t y, int32_t good, uint8
 		if (ruled_out) return result;
 	}
 	result = 1;
-	if (!asks(c, depth, tile_at_xy(c, depth, map, x, y), Tile::is_water)) return result;
+	if (!asks(c, depth, tile_at_xy(c, depth, map, x, y), Tile::is_water_slot)) return result;
 	// On water, land among the 20 tiles around.
 	bool all_water = true;
 	for (int32_t n = 1; n < 21 && all_water; ++n) {
 		const Place d = offset_of(c, depth, n, dx, dy);
 		Place q;
-		if (neighbor(map, x, y, d.x, d.y, q) && !asks(c, depth, tile_at_xy(c, depth, map, q.x, q.y), Tile::is_water))
+		if (neighbor(map, x, y, d.x, d.y, q) && !asks(c, depth, tile_at_xy(c, depth, map, q.x, q.y), Tile::is_water_slot))
 			all_water = false;
 	}
 	result = all_water ? 0 : 1;
@@ -517,7 +517,7 @@ void place_huts(Cpu& c, Map map, int32_t multiplier) {
 		if (!static_cast<uint8_t>(
 		        virtual_at(c, depth, map.addr, hut_site_ok_slot, {u32(p.x) & 0xffff, u32(p.y) & 0xffff})))
 			continue;
-		virtual_at(c, depth, tile_by_index(c, depth, map, static_cast<int32_t>(index)).addr, Tile::set_flags,
+		virtual_at(c, depth, tile_by_index(c, depth, map, static_cast<int32_t>(index)).addr, Tile::set_flags_slot,
 		           {Tile::overlays, Tile::goody_hut, ~0u, ~0u});
 	}
 }
@@ -618,10 +618,10 @@ void place_start_locations(Cpu& c, Map map, bool reset, int32_t seed_offset, int
 			const int32_t row = static_cast<int32_t>(u32(p.y) & 0xffff);
 			if (row == 0 || row >= map.height() - 1) continue;
 			const auto tile = [&] { return tile_by_index(c, depth, map, static_cast<int32_t>(index)); };
-			if (asks(c, depth, tile(), Tile::has_feature_19) || asks(c, depth, tile(), Tile::is_water) ||
-			    asks(c, depth, tile(), Tile::has_goody_hut, 0) || direct_at<tile::has_city>(c, depth, tile()) ||
+			if (asks(c, depth, tile(), Tile::has_feature_19_slot) || asks(c, depth, tile(), Tile::is_water_slot) ||
+			    asks(c, depth, tile(), Tile::has_goody_hut_slot, 0) || direct_at<tile::has_city>(c, depth, tile()) ||
 			    direct_at<tile::has_colony>(c, depth, tile()) || has_units(c, depth, tile()) ||
-			    asks(c, depth, tile(), Tile::has_camp, 0))
+			    asks(c, depth, tile(), Tile::has_camp_slot, 0))
 				continue;
 			const int32_t landmass = landmass_of(c, depth, tile_at_xy(c, depth, map, p.x, p.y));
 			if (pass < 1 && next <= luxury_kinds && words(luxuries, landmass) <= words(starts, landmass)) continue;
@@ -643,7 +643,7 @@ void place_start_locations(Cpu& c, Map map, bool reset, int32_t seed_offset, int
 			}
 			if (pass < 6 && !apart) continue;
 			start_location(map, slot) = static_cast<int32_t>(index);
-			virtual_at(c, depth, tile().addr, Tile::set_flags, {Tile::features, feature_start, ~0u, ~0u});
+			virtual_at(c, depth, tile().addr, Tile::set_flags_slot, {Tile::features, feature_start, ~0u, ~0u});
 			++words(starts, landmass);
 			++next;
 			++placed;

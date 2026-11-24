@@ -102,21 +102,21 @@ Tile at_index(Cpu& c, uint32_t depth, Map map, uint32_t index) {
 	return civ3::direct_at<civ3::map::tile_unchecked>(c, depth, map, static_cast<int32_t>(index));
 }
 uint32_t ask(Cpu& c, uint32_t depth, Tile t, uint32_t slot) { return civ3::virtual_at(c, depth, t.addr, slot); }
-bool is_water(Cpu& c, uint32_t depth, Tile t) { return static_cast<uint8_t>(ask(c, depth, t, Tile::is_water)) != 0; }
+bool is_water(Cpu& c, uint32_t depth, Tile t) { return static_cast<uint8_t>(ask(c, depth, t, Tile::is_water_slot)) != 0; }
 uint16_t landmass_of(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<uint16_t>(ask(c, depth, t, Tile::get_landmass));
+	return static_cast<uint16_t>(ask(c, depth, t, Tile::get_landmass_slot));
 }
 int32_t terrain_of(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<int32_t>(ask(c, depth, t, Tile::terrain_type));
+	return static_cast<int32_t>(ask(c, depth, t, Tile::terrain_type_slot));
 }
-int32_t base_of(Cpu& c, uint32_t depth, Tile t) { return static_cast<int32_t>(ask(c, depth, t, Tile::base_terrain)); }
+int32_t base_of(Cpu& c, uint32_t depth, Tile t) { return static_cast<int32_t>(ask(c, depth, t, Tile::base_terrain_slot)); }
 // The terrain set at the tile, the map's display told at (x, y), or nothing
 // for -1.
 void set_terrain(Cpu& c, uint32_t depth, Tile t, int32_t terrain, int32_t x = -1, int32_t y = -1) {
-	civ3::virtual_at(c, depth, t.addr, Tile::set_terrain_at, {u32(terrain), u32(x), u32(y)});
+	civ3::virtual_at(c, depth, t.addr, Tile::set_terrain_at_slot, {u32(terrain), u32(x), u32(y)});
 }
 void set_feature(Cpu& c, uint32_t depth, Tile t, uint32_t bits) {
-	civ3::virtual_at(c, depth, t.addr, Tile::set_flags, {Tile::features, bits, 0xffffffff, 0xffffffff});
+	civ3::virtual_at(c, depth, t.addr, Tile::set_flags_slot, {Tile::features, bits, 0xffffffff, 0xffffffff});
 }
 bool hilly(int32_t terrain) { return terrain == Tile::hills || terrain == Tile::mountains || terrain == Tile::volcano; }
 
@@ -556,7 +556,7 @@ void make_climate(Cpu& c, Map map) {
 			if (ring == 9 || ring == 0x19) chance >>= 1;
 			if (base_of(c, depth, at_xy(c, depth, map, q.x, q.y)) != Tile::tundra) {
 				if (ring >= 0x19) continue;
-				if (!static_cast<uint8_t>(ask(c, depth, at_xy(c, depth, map, q.x, q.y), Tile::is_snowcapped))) continue;
+				if (!static_cast<uint8_t>(ask(c, depth, at_xy(c, depth, map, q.x, q.y), Tile::is_snowcapped_slot))) continue;
 			}
 			if (draw(c, depth, rng, 100) < chance) {
 				set_feature(c, depth, at_index(c, depth, map, index), snowcap);
@@ -618,7 +618,7 @@ void add_bonus_grassland(Cpu& c, Map map, int32_t factor) {
 	for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map.tile_count()}; ++i) {
 		const uint32_t index = rc::rd32(c.mem, order + i * 4);
 		if (base_of(c, 0, at_index(c, 0, map, index)) != Tile::grassland) continue;
-		if (static_cast<int32_t>(ask(c, 0, at_index(c, 0, map, index), Tile::get_resource)) != -1) continue;
+		if (static_cast<int32_t>(ask(c, 0, at_index(c, 0, map, index), Tile::get_resource_slot)) != -1) continue;
 		if (draw(c, 0, rng, 3)) continue;
 		set_feature(c, 0, at_index(c, 0, map, index), bonus_shield);
 	}
@@ -671,7 +671,7 @@ void fix_tundra_and_coasts(Cpu& c, Map map) {
 	constexpr const char* fn = "map_fix_tundra_and_coasts";
 	for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map.tile_count()}; ++i) {
 		const auto tile = [&] { return at_index(c, depth, map, i); };
-		const auto marked = [&] { return (ask(c, depth, tile(), Tile::get_features) & kept) != 0; };
+		const auto marked = [&] { return (ask(c, depth, tile(), Tile::get_features_slot) & kept) != 0; };
 		const bool tundra = base_of(c, depth, tile()) == Tile::tundra;
 		if (!tundra && base_of(c, depth, tile()) != Tile::ocean && base_of(c, depth, tile()) != Tile::sea) continue;
 		const Place p = place_of(c, map, i, fn);

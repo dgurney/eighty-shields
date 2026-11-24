@@ -148,7 +148,7 @@ int32_t screen_show(Cpu& c, CampaignScreen self, uint8_t show_next) {
 	if (direct_at<screen_init>(c, depth, self, show_next)) {
 		method_at(c, depth, civ3_window_open, self.addr, {0});
 		call_at(c, depth, civ3_close_popups, {0});
-		virtual_at(c, depth, self.addr, Window::run, {0, 0, 0});
+		virtual_at(c, depth, self.addr, Window::run_slot, {0, 0, 0});
 	}
 	return self.result();
 }
@@ -215,7 +215,7 @@ void screen_draw_table(Cpu& c, CampaignScreen self) {
 			draw_text(c, depth, surface, rows, digits, left + score_column, y);
 			if (!rc::rd8(c.mem, e.civilization_name().addr)) {
 				const biq::Civilization civ = Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[u32(e.civilization())];
-				copy(c, e.civilization_name().addr, virtual_at(c, depth, civ.addr, biq::Civilization::get_noun));
+				copy(c, e.civilization_name().addr, virtual_at(c, depth, civ.addr, biq::Civilization::get_noun_slot));
 			}
 			draw_text(c, depth, surface, rows, e.civilization_name().addr, left + civilization_column, y);
 			if (!rc::rd8(c.mem, e.difficulty_name().addr)) {
@@ -227,7 +227,7 @@ void screen_draw_table(Cpu& c, CampaignScreen self) {
 			if (!next_shown && direct_at<screen_find_next>(c, depth, self, gaddr<const char>(e.name().addr))) {
 				const Button next(c, self.next_button().addr);
 				method_at(c, depth, civ3_window_move, next.addr, {u32(left + difficulty_column), u32(y - 0xb)});
-				virtual_at(c, depth, next.addr, Window::open, {0});
+				virtual_at(c, depth, next.addr, Window::open_slot, {0});
 				next_shown = true;
 			}
 			draw_text(c, depth, surface, rows, e.name().addr, left, y);
@@ -257,7 +257,7 @@ void screen_button(Cpu& c, CampaignScreen self, int32_t id) {
 	constexpr uint32_t depth = 4;
 	if (id != exit_id && id != hall_of_fame_id && id != next_id) return;
 	call_at(c, depth, civ3_play_sound_effect, {0});
-	virtual_at(c, depth, self.addr, Window::close);
+	virtual_at(c, depth, self.addr, Window::close_slot);
 	if (id == hall_of_fame_id) direct_at<hall_show>(c, depth, HallOfFame(c, globals::hall_of_fame));
 	else if (id == next_id) self.result() = 1;
 }
@@ -267,8 +267,8 @@ uint32_t screen_key_down(Cpu& c, Form self, int32_t, int32_t key) {
 	if (key == key_escape) call_at(c, depth, civ3_play_sound_effect, {1});
 	else if (key == key_return) call_at(c, depth, civ3_play_sound_effect, {0});
 	else return 1;
-	virtual_at(c, depth, self.addr, Window::end_modal);
-	virtual_at(c, depth, self.addr, Window::close);
+	virtual_at(c, depth, self.addr, Window::end_modal_slot);
+	virtual_at(c, depth, self.addr, Window::close_slot);
 	method_at(c, depth, civ3_form_reset, self.addr);
 	return 1;
 }

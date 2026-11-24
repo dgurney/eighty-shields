@@ -20,6 +20,9 @@
 
 namespace civ3::biq {
 
+CIV3_GLOBAL(bic_input_path, bic_in_tmp_name, gaddr<const char>);
+CIV3_GLOBAL(bic_output_path, bic_out_tmp_name, gaddr<const char>);
+
 // The load sequence (path, mask): the words of sections_loaded that the mask
 // has cleared, and with word 2 the players and the GAME section reset, with
 // word 1 the map's records; the file exploded, as a BIQ file is, and loaded;

@@ -419,7 +419,7 @@ void spaceship_screen_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 		rc::wr32(c.mem, f + Ship::state + 4 * u32(now), 1);
 		rc::wr32(c.mem, f + Ship::started + 4 * u32(now), u32(tick));
 	}
-	call_virtual(c, f, Window::refresh);
+	call_virtual(c, f, Window::refresh_slot);
 }
 
 int32_t spaceship_screen_key(rc::Cpu& c, Form self, uint32_t, int32_t key) {
@@ -516,7 +516,7 @@ void spaceship_screen_click(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 	const uint32_t queue_text = label(c, city.queue_count() == 1 ? 0x708 : 0x704);
 	call(c, civ3_text_param_string, {3, queue_text, u32(-1), u32(-1)});
 	call_method(c, civ3_surface_reset_links, popup + Form::surface_at);
-	call_virtual(c, popup, Window::reset, {globals::script_path, globals::str_ssview_switch_prod, u32(-1), 0, 0x40, 0});
+	call_virtual(c, popup, Window::reset_slot, {globals::script_path, globals::str_ssview_switch_prod, u32(-1), 0, 0x40, 0});
 	const int32_t answer = static_cast<int32_t>(call_method(c, civ3_popup_show, popup, {0, 0}));
 	if (static_cast<uint8_t>(call(c, civ3_is_multiplayer))) {
 		direct<mp_send_spaceship_choice>(c, globals::mp_object, city.id(), held_by(),
@@ -548,7 +548,7 @@ void spaceship_screen_click(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 		break;
 	}
 	call_method(c, civ3_spaceship_screen_fill, f);
-	call_virtual(c, f, Window::refresh);
+	call_virtual(c, f, Window::refresh_slot);
 }
 
 namespace {
@@ -593,7 +593,7 @@ void spaceship_screen_update(rc::Cpu& c, Form self, bool locked) {
 	do {
 		if (ticks() > rc::rd32(c.mem, f + Ship::tick)) {
 			rc::wr32(c.mem, f + Ship::tick, ticks());
-			virtual_at(c, depth, f, Window::refresh);
+			virtual_at(c, depth, f, Window::refresh_slot);
 		}
 		civ3::direct_at<civ3::net::poll>(c, depth);
 		call_at(c, depth, civ3_pump_mouse);

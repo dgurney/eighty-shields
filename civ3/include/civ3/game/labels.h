@@ -9,6 +9,10 @@
 
 #include <cstdint>
 
+namespace civ3 {
+CIV3_GLOBAL(text_labels, text_labels, gaddr<gaddr<const char>>);
+} // namespace civ3
+
 namespace civ3::labels {
 
 // The network game's staging screen (civ3/net/): the rules' arrival, the

@@ -91,7 +91,7 @@ void refresh_tile(Cpu& c, Map map, int32_t x, int32_t y) {
 				const Place a = step(c, map, centre, d);
 				if (!on_map(map, a)) continue;
 				const Tile t = map.tile_xy(c, a.x, a.y);
-				if (static_cast<uint8_t>(t.call_virtual(c, Tile::is_water)) && beyond(a, d)) return true;
+				if (static_cast<uint8_t>(t.call_virtual(c, Tile::is_water_slot)) && beyond(a, d)) return true;
 			}
 			if (terrain(c, map, centre) == T::mountains || terrain(c, map, centre) == T::volcano) {
 				for (int32_t d = 1; d < first_ring_end; ++d) {

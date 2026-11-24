@@ -10,7 +10,7 @@ void scroll_bar_set_range(rc::Cpu& c, ScrollBar self, int32_t minimum, int32_t m
 	self.minimum() = minimum;
 	self.maximum() = maximum;
 	self.position() = minimum;
-	call_virtual(c, self.addr, Window::refresh);
+	call_virtual(c, self.addr, Window::refresh_slot);
 }
 
 void scroll_bar_set_position(rc::Cpu& c, ScrollBar self, int32_t position) {
@@ -22,7 +22,7 @@ void scroll_bar_set_position(rc::Cpu& c, ScrollBar self, int32_t position) {
 		position = static_cast<int32_t>(static_cast<uint32_t>(high) - static_cast<uint32_t>(position) +
 		                                static_cast<uint32_t>(low));
 	self.position() = position;
-	call_virtual(c, self.addr, Window::refresh);
+	call_virtual(c, self.addr, Window::refresh_slot);
 }
 
 void scroll_bar_reset_thumb(rc::Cpu&, ScrollBar self) {

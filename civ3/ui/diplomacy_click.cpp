@@ -1303,7 +1303,7 @@ void diplomacy_form_handle_left_click(rc::Cpu& c, DiplomacyForm self, int32_t x,
 }
 
 uint32_t diplomacy_form_run(rc::Cpu& c, DiplomacyForm self, uint32_t flags, uint32_t a) {
-	return call_virtual(c, self.addr, Window::run, {flags, 0, a});
+	return call_virtual(c, self.addr, Window::run_slot, {flags, 0, a});
 }
 
 bool diplomacy_form_other_is_person(rc::Cpu& c, DiplomacyForm self) {

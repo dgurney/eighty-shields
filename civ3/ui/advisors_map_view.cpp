@@ -39,7 +39,7 @@ CIV3_THISCALL(map_view_tint_land, 3) {
 		const uint32_t index =
 			(static_cast<uint32_t>(map.width() >> 1) * rc::rd16(c.mem, tile + 2) + (rc::rd16(c.mem, tile) >> 1u)) & 0xffff;
 		const civ3::Tile t = civ3::direct_at<civ3::map::tile>(c, depth, map, static_cast<int32_t>(index));
-		if (static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, civ3::Tile::is_water))) continue;
+		if (static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, civ3::Tile::is_water_slot))) continue;
 		const int32_t src = rc::rd16(c.mem, from);
 		const int32_t green_src = (src >> 2) & 0xf8;
 		const int32_t green = (colour >> 2) & 0xf8;
@@ -57,7 +57,7 @@ CIV3_THISCALL(map_view_tint_land, 3) {
 
 namespace {
 
-// The minimap's colours of the 14 terrains (Tile::terrain_type), in RGB555,
+// The minimap's colours of the 14 terrains (Tile::terrain_type_slot), in RGB555,
 // the top bit set. The original asks jgl's IsRGB565 (slot 0xb4) for each
 // pixel's, and for the edge's white and black, which answers 0
 // (jgl/include/jgl/surface.h, SurfaceFormat).
@@ -126,7 +126,7 @@ CIV3_CDECL(minimap_draw) {
 					const uint32_t index =
 						(static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(my) + ((static_cast<uint32_t>(mx) >> 1) & 0x7fff)) & 0xffff;
 					const civ3::Tile t = civ3::direct_at<civ3::map::tile>(c, depth, map, static_cast<int32_t>(index));
-					const uint32_t terrain = civ3::virtual_at(c, depth, t.addr, civ3::Tile::terrain_type);
+					const uint32_t terrain = civ3::virtual_at(c, depth, t.addr, civ3::Tile::terrain_type_slot);
 					if (terrain < 14) color = terrain_colors[terrain];
 					else color = civ3::call_at(c, depth, civ3_color_from_rgb, {0, 0, 0});
 				}

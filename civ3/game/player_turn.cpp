@@ -224,7 +224,7 @@ void review_units(Cpu& c, Player p) {
 	}
 	p.flags() = site ? p.flags() | flag_city_site : p.flags() & ~flag_city_site;
 	const bool chance = (direct_at<random::draw>(c, depth, the_game(c).random(), landmass_targets_draw) & 0xFFFF) == 0;
-	virtual_at(c, depth, p.addr, Player::recompute_landmasses, {chance});
+	virtual_at(c, depth, p.addr, Player::recompute_landmasses_slot, {chance});
 	if (human(c, p.id())) return;
 
 	const int32_t gold = treasury(p);
@@ -233,7 +233,7 @@ void review_units(Cpu& c, Player p) {
 	    p.research() != Field<int32_t>(c.mem, globals::scenario_tech_count) && p.tax_rate() > p.science_rate() &&
 	    direct_at<research_turns>(c, depth, p, p.research(), false) > the_scenario(c).rules().min_research_turns() &&
 	    direct_at<war_count>(c, depth, p, wars_with_plotted) == 0) {
-		if (const Unit u{c.mem, virtual_at(c, depth, p.addr, Player::unit_to_disband)}) direct_at<units::disband>(c, depth, u);
+		if (const Unit u{c.mem, virtual_at(c, depth, p.addr, Player::unit_to_disband_slot)}) direct_at<units::disband>(c, depth, u);
 	}
 
 	if (direct_at<war_count>(c, depth, p, wars_with_plotted) == 0) {
@@ -248,8 +248,8 @@ void review_units(Cpu& c, Player p) {
 				const City city = direct_at<map::city_at>(c, depth, u.x(), u.y());
 				if (!city) continue;
 				const int32_t defenders = direct_at<map::count_units_at>(c, depth, city.x(), city.y(), 3, 1, -1, -1);
-				if (defenders < static_cast<int32_t>(virtual_at(c, depth, city.addr, City::defenders_wanted))) continue;
-				const int32_t best = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_attacker));
+				if (defenders < static_cast<int32_t>(virtual_at(c, depth, city.addr, City::defenders_wanted_slot))) continue;
+				const int32_t best = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_attacker_slot));
 				if (best == -1) continue;
 				const int32_t attack = static_cast<int32_t>(u32(direct_at<units::attack_strength>(c, depth, u)) * 2);
 				bool obsolete = attack < type_of(c, best).attack();
@@ -271,7 +271,7 @@ void review_units(Cpu& c, Player p) {
 				const civ3::Ptr<civ3::Continent> continents{c.mem, globals::map_continents};
 				if (sea == -1 || continents[u32(sea)].tile_count() <= lake_tiles) continue;
 				if (!static_cast<uint8_t>(method_at(c, depth, civ3_city_reaches_capital, city.addr))) continue;
-				best = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_warship));
+				best = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_warship_slot));
 				if (best == -1) goto upgrades;
 				break;
 			}
@@ -303,7 +303,7 @@ upgrades:
 		for (int32_t i = 0; i <= the_unit_list(c).last(); ++i) {
 			const Unit u = unit_at(c, i);
 			if (u && u.owner() == p.id() && (type_of(c, u.type()).ai_strategies() & strategies))
-				virtual_at(c, depth, u.addr, Unit::ai_upgrade);
+				virtual_at(c, depth, u.addr, Unit::ai_upgrade_slot);
 		}
 	}
 	for (int32_t i = 0; i <= the_unit_list(c).last(); ++i) {
@@ -312,7 +312,7 @@ upgrades:
 		int32_t needed = static_cast<int32_t>(u32(p.city_count()) * upgrade_gold_by_city);
 		if (const int32_t n = direct_at<count_wonders_with_small_flag>(c, depth, p, small_wonder_upgrades, City{c, 0}); n > 0)
 			needed = static_cast<int32_t>(u32(needed) + u32(upgrade_gold_share / n));
-		if (treasury(p) > needed) virtual_at(c, depth, u.addr, Unit::ai_upgrade);
+		if (treasury(p) > needed) virtual_at(c, depth, u.addr, Unit::ai_upgrade_slot);
 	}
 }
 
@@ -368,7 +368,7 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 			if (kind == meeting_slot_74) p.unknown_b30()[u32(q)] = contact_wait;
 			continue;
 		}
-		if (kind == meeting_slot_74) virtual_at(c, depth, p.addr, Player::hold_meeting, {u32(q), 1});
+		if (kind == meeting_slot_74) virtual_at(c, depth, p.addr, Player::hold_meeting_slot, {u32(q), 1});
 		else if (kind == meeting_threat) direct_at<threaten_intruder>(c, depth, p, q);
 		else direct_at<warn_intruder>(c, depth, p, q);
 		acted |= bit(q);
@@ -382,7 +382,7 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 		if (!draw(u32(rank_top - p.unknown_24()))) return;
 		if (the_game(c).difficulty() <= 0 && !draw(0x20)) return;
 		const auto civ = civ3::Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[u32(p.race())];
-		const int32_t aggression = static_cast<int32_t>(virtual_at(c, depth, civ.addr, biq::Civilization::effective_aggression));
+		const int32_t aggression = static_cast<int32_t>(virtual_at(c, depth, civ.addr, biq::Civilization::effective_aggression_slot));
 		if (!draw(u32(12 - aggression * 2))) return;
 		if (direct_at<war_count>(c, depth, p, wars_with_plotted) != 0 && !draw(0x10)) return;
 		if (p.government() == the_scenario(c).transition_government() && !draw(8)) return;
@@ -391,7 +391,7 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 		const Map map = the_map(c);
 		const int32_t home = static_cast<int16_t>(virtual_at(
 			c, depth, direct_at<map::tile>(c, depth, map, static_cast<int32_t>(tile_index(map, capital.x(), capital.y()))).addr,
-			Tile::get_landmass));
+			Tile::get_landmass_slot));
 		if (p.city_count() < static_cast<int32_t>(u32(direct_at<optimal_city_count>(c, depth, p)) * 2)) {
 			for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
 				const int32_t half = map.width() >> 1;
@@ -399,7 +399,7 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 				const int32_t t = i & 0xFFFF, y = t / half, x = (y & 1) + t % half * 2;
 				const Tile tile = direct_at<map::tile_at>(c, depth, static_cast<int32_t>(u32(x) & 0xFFFF),
 				                                          static_cast<int32_t>(u32(y) & 0xFFFF));
-				if (static_cast<int16_t>(virtual_at(c, depth, tile.addr, Tile::get_landmass)) != home) continue;
+				if (static_cast<int16_t>(virtual_at(c, depth, tile.addr, Tile::get_landmass_slot)) != home) continue;
 				if (static_cast<int32_t>(method_at(c, depth, civ3_game_city_site_value, globals::game,
 				                                   {u32(x) & 0xFFFF, u32(y) & 0xFFFF, u32(id), 0, 0})) <= 0)
 					continue;
@@ -423,7 +423,7 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 	choose_war();
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		if (q == id || !in_game(c, q) || human(c, player_id(c, q))) continue;
-		if ((p.contact()[u32(q)] & Player::has_contact) && draw(4)) virtual_at(c, depth, p.addr, Player::propose_treaties, {u32(q)});
+		if ((p.contact()[u32(q)] & Player::has_contact) && draw(4)) virtual_at(c, depth, p.addr, Player::propose_treaties_slot, {u32(q)});
 	}
 	if (!draw(8)) return;
 
@@ -481,11 +481,11 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 			if (rank_top - p.unknown_24() <= static_cast<int32_t>(u32(rank_top - their_rank) * 2) &&
 			    draw(u32(rank_top - p.unknown_24())) &&
 			    p.relations()[u32(q)][relation_rank] <= others<int32_t>(c, (globals::players_relations + 4 * 13), q, u32(id) * 19 * 4)) {
-				const auto mood = [&] { return static_cast<int32_t>(0u - virtual_at(c, depth, p.addr, Player::attitude_toward, {u32(q), 0})); };
+				const auto mood = [&] { return static_cast<int32_t>(0u - virtual_at(c, depth, p.addr, Player::attitude_toward_slot, {u32(q), 0})); };
 				const int32_t limit = mood() < 1 ? 1 : mood();
 				if (draw(u32(limit))) {
 					const auto civ = civ3::Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[u32(p.race())];
-					if (draw(u32(2 - static_cast<int32_t>(virtual_at(c, depth, civ.addr, biq::Civilization::effective_aggression))))) {
+					if (draw(u32(2 - static_cast<int32_t>(virtual_at(c, depth, civ.addr, biq::Civilization::effective_aggression_slot))))) {
 						offer(offer_tribute, 0, 1);
 						continue;
 					}
@@ -564,7 +564,7 @@ void begin_turn(Cpu& c, Player p) {
 			if (!human_id(p.id()) && !human_id(player_id(c, owner))) continue;
 			if (p.at_war()[u32(owner)] || !(p.contact()[u32(owner)] & Player::has_contact)) continue;
 			const auto tile = [&] { return direct_at<map::tile>(c, depth, map, static_cast<int32_t>(tile_index(map, u.x(), u.y()))); };
-			if ((virtual_at(c, depth, tile().addr, Tile::get_territory) & 0xFF) != u32(p.id())) continue;
+			if ((virtual_at(c, depth, tile().addr, Tile::get_territory_slot) & 0xFF) != u32(p.id())) continue;
 			const auto military = [&] {
 				if (direct_at<units::attack_strength>(c, depth, u) > 0 || direct_at<units::defence_strength>(c, depth, u) > 0)
 					return true;
@@ -573,11 +573,11 @@ void begin_turn(Cpu& c, Player p) {
 				return static_cast<uint8_t>(method_at(c, depth, civ3_unit_has_military_ability, u.addr)) != 0;
 			};
 			int32_t add;
-			if (static_cast<uint8_t>(virtual_at(c, depth, tile().addr, Tile::is_water))) {
+			if (static_cast<uint8_t>(virtual_at(c, depth, tile().addr, Tile::is_water_slot))) {
 				add = military() ? threat_water_military : threat_water;
 			} else {
 				const auto landmass = static_cast<int16_t>(
-					virtual_at(c, depth, direct_at<map::tile_at>(c, depth, u.x(), u.y()).addr, Tile::get_landmass));
+					virtual_at(c, depth, direct_at<map::tile_at>(c, depth, u.x(), u.y()).addr, Tile::get_landmass_slot));
 				call_at(c, depth, civ3_find_nearest_city,
 				        {u32(u.x()), u32(u.y()), u32(p.id()), u32(int32_t{landmass}), 0xFFFFFFFFu, 0xFFFFFFFFu, 0});
 				if (Field<int32_t>(c.mem, globals::nearest_city_steps) == 1)
@@ -618,7 +618,7 @@ void begin_turn(Cpu& c, Player p) {
 			}
 		}
 		if (!human_id(p.id())) ai_begin_turn(c, p, depth, deal_a, deal_b, draw, multiplayer, clear);
-		virtual_at(c, depth, p.addr, Player::expire_deals);
+		virtual_at(c, depth, p.addr, Player::expire_deals_slot);
 	}
 	for (const TripleList& deal : {deal_a, deal_b}) {
 		deal.vtable() = globals::triple_list_vtable;

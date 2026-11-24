@@ -136,7 +136,7 @@ void unit_draw_health_bar(rc::Cpu& c, Unit self, uint32_t surface, int32_t x, in
 			bonus = direct_at<units::fortification_bonus>(c, depth, a);
 		} else if (type.unit_class() == biq::UnitType::land) {
 			const Tile t = direct_at<map::tile_at>(c, depth, self.x(), self.y());
-			if (!static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::is_water)) && self.state() == Unit::fortified &&
+			if (!static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::is_water_slot)) && self.state() == Unit::fortified &&
 			    direct_at<units::moves_left>(c, depth, self) > 0)
 				bonus = static_cast<int32_t>(rc::rd32(c.mem, globals::scenario_fortification_defence_bonus));
 		}
@@ -156,7 +156,7 @@ void unit_draw_health_bar(rc::Cpu& c, Unit self, uint32_t surface, int32_t x, in
 	if (direct_at<map::in_bounds>(c, depth, map, ux, uy)) {
 		const uint32_t index = (u32(map.width() >> 1) * u32(uy) + ((u32(ux) & 0xffff) >> 1)) & 0xffff;
 		const Tile t = direct_at<map::tile>(c, depth, map, index);
-		id = direct_at<tile_units::get>(c, depth, the_tile_units(c), static_cast<int32_t>(virtual_at(c, depth, t.addr, Tile::get_unit)),
+		id = direct_at<tile_units::get>(c, depth, the_tile_units(c), static_cast<int32_t>(virtual_at(c, depth, t.addr, Tile::get_unit_slot)),
 		                               gaddr<int32_t>{next});
 	}
 	if (id == -1) return;

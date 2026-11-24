@@ -56,7 +56,7 @@ void message_log_add(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t x
 	self.next_message() += 1;
 	if (self.next_message() >= messages_kept) self.next_message() = 0;
 	self.jump_at() = 0;
-	virtual_at(c, depth, self.addr, Window::refresh);
+	virtual_at(c, depth, self.addr, Window::refresh_slot);
 }
 
 void message_log_add_chat(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t player) {
@@ -70,7 +70,7 @@ void message_log_add_chat(rc::Cpu& c, MainGui self, gaddr<const char> text, int3
 	self.message_time()[u32(self.next_message())] = platform::timer::milliseconds(c);
 	self.next_message() += 1;
 	if (self.next_message() >= messages_kept) self.next_message() = 0;
-	virtual_at(c, 0, self.addr, Window::refresh);
+	virtual_at(c, 0, self.addr, Window::refresh_slot);
 }
 
 // (0x005541f0) The main screen centred on the place of the message the jump

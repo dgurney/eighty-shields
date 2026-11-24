@@ -537,5 +537,5 @@ CIV3_THISCALL(radio_list_mouse_move, 2) {
 			p.unknown_f8() = row;
 		}
 	}
-	return civ3::call_virtual(c, l.form.addr, civ3::Window::refresh);
+	return civ3::call_virtual(c, l.form.addr, civ3::Window::refresh_slot);
 }

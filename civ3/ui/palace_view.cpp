@@ -257,7 +257,7 @@ int32_t palace_view_load(rc::Cpu& c, PalaceView self) {
 void palace_view_unload(rc::Cpu& c, PalaceView self) {
 	constexpr uint32_t depth = 0x18;
 	method_at(c, depth, civ3_surface_release, self.surface().addr);
-	virtual_at(c, depth, self.close_button().addr, Window::reset);
+	virtual_at(c, depth, self.close_button().addr, Window::reset_slot);
 	method_at(c, depth, civ3_sprite_release, self.picture().addr);
 	for (uint32_t k = 0; k < PalaceView::styles; ++k) {
 		for (int32_t i = 0; i < self.part_counts()[k]; ++i)
@@ -282,7 +282,7 @@ void palace_view_paint(rc::Cpu& c, PalaceView self) {
 	constexpr uint32_t depth = 0x26e0, popup_at = 0x26c0;
 	const int32_t ox = left_of(c, self), oy = top_of(c, self);
 	if (!self.loaded()) {
-		virtual_at(c, depth, self.addr, Window::close);
+		virtual_at(c, depth, self.addr, Window::close_slot);
 		return;
 	}
 	const uint32_t surface = self.addr + Form::surface_at;
@@ -308,10 +308,10 @@ void palace_view_paint(rc::Cpu& c, PalaceView self) {
 	method_at(c, depth, civ3_button_create, self.close_button().addr,
 	          {0, u32(PalaceView::close_id), u32(box(0)), u32(box(1)), u32(box(2) - box(0)), u32(box(3) - box(1)), self.addr, 0});
 	for (uint32_t k = 0; k < 3; ++k) self.close_button().images()[k] = globals::exit_x_sprites + Sprite::size * k;
-	virtual_at(c, depth, self.close_button().addr, Window::refresh);
+	virtual_at(c, depth, self.close_button().addr, Window::refresh_slot);
 	const Palace palace = palace_of(c, self);
 	if (!palace.levels_to_build() || palace.levels_built() >= self.most_parts()) {
-		for (uint32_t k = 0; k < PalaceView::styles; ++k) virtual_at(c, depth, self.style_buttons()[k].addr, Window::close);
+		for (uint32_t k = 0; k < PalaceView::styles; ++k) virtual_at(c, depth, self.style_buttons()[k].addr, Window::close_slot);
 		return;
 	}
 	for (uint32_t k = 0; k < PalaceView::styles; ++k) {
@@ -330,7 +330,7 @@ void palace_view_paint(rc::Cpu& c, PalaceView self) {
 			button.images()[1] = picture(1);
 			button.images()[2] = picture(1);
 		}
-		virtual_at(c, depth, button.addr, Window::refresh);
+		virtual_at(c, depth, button.addr, Window::refresh_slot);
 	}
 	const Player viewer = player(c, Field<uint32_t>(c.mem, globals::screen_player));
 	if (rc::rd8(c.mem, viewer.flags().addr) & instructions_shown) return;
@@ -360,7 +360,7 @@ void palace_view_hover(rc::Cpu& c, PalaceView self, int32_t x, int32_t y) {
 		if (may_build(c, self, palace.built(), self.hover()) && palace.levels_to_build())
 			call_at(c, depth, civ3_play_sound_effect, {sound_hover});
 	}
-	virtual_at(c, depth, self.addr, Window::refresh);
+	virtual_at(c, depth, self.addr, Window::refresh_slot);
 }
 
 void palace_view_click(rc::Cpu& c, PalaceView self, int32_t x, int32_t y) {
@@ -382,7 +382,7 @@ void palace_view_click(rc::Cpu& c, PalaceView self, int32_t x, int32_t y) {
 		                          palace.levels_built().get(), palace.built().get());
 	direct_at<palaces::draw_choices>(c, depth, self);
 	self.hover() = static_cast<int32_t>(method_at(c, depth, civ3_surface_get_pixel, surface, {u32(x), u32(y)}));
-	virtual_at(c, depth, self.addr, Window::refresh);
+	virtual_at(c, depth, self.addr, Window::refresh_slot);
 }
 
 uint32_t palace_view_key(rc::Cpu& c, PalaceView self, int32_t, int32_t key) {
@@ -390,7 +390,7 @@ uint32_t palace_view_key(rc::Cpu& c, PalaceView self, int32_t, int32_t key) {
 	const bool kept = (key >= key_f1 && key <= key_f8) || key == key_f10 || key == key_f11;
 	if (key == key_return || key == key_escape || kept) {
 		direct_at<palace_view_unload>(c, depth, self);
-		virtual_at(c, depth, self.addr, Window::close);
+		virtual_at(c, depth, self.addr, Window::close_slot);
 		if (kept) self.pending_key() = key;
 	}
 	return 1;
@@ -401,7 +401,7 @@ void palace_view_command(rc::Cpu& c, PalaceView self, int32_t id) {
 	if (id == PalaceView::close_id) {
 		call_at(c, depth, civ3_play_sound_effect, {sound_close});
 		direct_at<palace_view_unload>(c, depth, self);
-		virtual_at(c, depth, self.addr, Window::close);
+		virtual_at(c, depth, self.addr, Window::close_slot);
 		return;
 	}
 	if (id < 0 || id >= static_cast<int32_t>(PalaceView::styles)) return;
@@ -409,7 +409,7 @@ void palace_view_command(rc::Cpu& c, PalaceView self, int32_t id) {
 	self.style() = id;
 	if (!palace_of(c, self).levels_to_build()) return;
 	direct_at<palaces::draw_choices>(c, depth, self);
-	virtual_at(c, depth, self.addr, Window::refresh);
+	virtual_at(c, depth, self.addr, Window::refresh_slot);
 }
 
 void palace_view_show(rc::Cpu& c, PalaceView self, Palace palace) {
@@ -426,7 +426,7 @@ void palace_view_show(rc::Cpu& c, PalaceView self, Palace palace) {
 		direct_at<palaces::draw_choices>(c, depth, self);
 		direct_at<window_open>(c, depth, Window(c, self.addr), 0u);
 		call_at(c, depth, civ3_close_popups, {0});
-		virtual_at(c, depth, self.addr, Window::run, {0, 0, 0});
+		virtual_at(c, depth, self.addr, Window::run_slot, {0, 0, 0});
 	}
 	if (const int32_t key = self.pending_key()) {
 		const uint32_t window = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::window);

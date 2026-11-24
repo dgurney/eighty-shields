@@ -97,7 +97,7 @@ void send_due(rc::Cpu& c, MpSession self) {
 void start(rc::Cpu& c, MpSession self) {
 	self.result() = started;
 	if (direct<ui::get_popup_form>(c).addr && shown(c, direct<ui::get_popup_form>(c).addr))
-		call_virtual(c, direct<ui::get_popup_form>(c).addr, Window::close);
+		call_virtual(c, direct<ui::get_popup_form>(c).addr, Window::close_slot);
 	const mp_setup::MpSetup s = mp_setup::the_mp_setup(c);
 	const Game game = the_game(c);
 	game.ai_patrol() = static_cast<uint8_t>(s.ai_patrol());
@@ -106,7 +106,7 @@ void start(rc::Cpu& c, MpSession self) {
 		game.is_pbem() = 0;
 	}
 	if (s.game_kind() == mp_setup::tournament) s.ocean_coverage() = 4;
-	self.call_virtual(c, Window::end_modal);
+	self.call_virtual(c, Window::end_modal_slot);
 }
 
 // The countdown: cancelled by a person at a machine who is not ready, else
@@ -159,8 +159,8 @@ int32_t session_poll(rc::Cpu& c, MpSession self) {
 	for (uint32_t k = 2; k <= mp_player::machines; ++k) {
 		const uint32_t widget = self.slot_widget(k);
 		if (!mp_player::record(c, k).id() || shown(c, widget) || !hosting(c)) continue;
-		call_virtual(c, widget, Window::open, {0});
-		call_virtual(c, widget, Window::refresh);
+		call_virtual(c, widget, Window::open_slot, {0});
+		call_virtual(c, widget, Window::refresh_slot);
 	}
 	// The screen drawn as the clock passes each half of six seconds.
 	if ((now(c) % redraw_period_ms < redraw_half_ms && last_check % redraw_period_ms >= redraw_half_ms) ||
@@ -169,7 +169,7 @@ int32_t session_poll(rc::Cpu& c, MpSession self) {
 	last_check = now(c);
 	if (self.redraw() && shown(c, self.addr)) {
 		self.redraw() = 0;
-		self.call_virtual(c, Window::refresh);
+		self.call_virtual(c, Window::refresh_slot);
 	}
 	if (now(c) - self.last_send() > send_ms) send_due(c, self);
 	if (mp_player::local_slot(c) > 0) {

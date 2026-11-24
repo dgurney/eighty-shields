@@ -25,13 +25,13 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 void show_arrows(rc::Cpu& c, S self) {
 	const auto show = [&](uint32_t arrow, bool shown) {
 		if (shown)
-			call_virtual(c, arrow, Window::open, {0});
+			call_virtual(c, arrow, Window::open_slot, {0});
 		else
-			call_virtual(c, arrow, Window::close);
+			call_virtual(c, arrow, Window::close_slot);
 	};
 	show(self.addr + S::back_arrow, self.first() != 0);
 	show(self.addr + S::next_arrow, self.first() + 8 < self.count());
-	call_virtual(c, self.addr, Window::refresh);
+	call_virtual(c, self.addr, Window::refresh_slot);
 }
 
 } // namespace
@@ -82,7 +82,7 @@ void science_advisor_reset(rc::Cpu& c, S self) {
 		direct<button_create>(c, arrow, gaddr<const char>(text), static_cast<int32_t>(k), self.arrow_places()[2 * k].get(),
 		                      self.arrow_places()[2 * k + 1].get(), 0xf, 0x14, gaddr<void>(self.addr), 0u);
 		call_method(c, civ3_surface_set_font, arrow.addr + Form::surface_at, {self.font().get(), 0, 0, 0});
-		call_virtual(c, arrow.addr, Window::refresh);
+		call_virtual(c, arrow.addr, Window::refresh_slot);
 		direct<button_set_tooltip>(c, arrow, gaddr<const char>(text + 0x104));
 	}
 }

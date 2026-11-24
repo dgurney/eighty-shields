@@ -126,11 +126,11 @@ void draw_temp_with(Cpu& c, uint32_t depth, uint32_t surface, uint32_t with, int
 	method_at(c, depth, civ3_surface_draw_text_at, surface, {with, globals::temp_str, u32(x), u32(y), temp_length(c)});
 }
 
-void refresh(Cpu& c, uint32_t depth, const HallOfFame& self) { virtual_at(c, depth, self.addr, Window::refresh); }
+void refresh(Cpu& c, uint32_t depth, const HallOfFame& self) { virtual_at(c, depth, self.addr, Window::refresh_slot); }
 // The form closed as its button, its key and its corner close it.
 void close(Cpu& c, uint32_t depth, const HallOfFame& self) {
-	virtual_at(c, depth, self.addr, Window::end_modal);
-	virtual_at(c, depth, self.addr, Window::close);
+	virtual_at(c, depth, self.addr, Window::end_modal_slot);
+	virtual_at(c, depth, self.addr, Window::close_slot);
 }
 
 // The nodes of a list from its first, counted with its cursor, which ends
@@ -182,7 +182,7 @@ int32_t order(Cpu& c, Column column, gaddr<uint32_t> a_at, gaddr<uint32_t> b_at)
 		return sign(b().score(), a.score());
 	case Column::civilization:
 		if (const int32_t r = by_text([&](const HighScore& s) {
-			    return virtual_at(c, depth, civilization(c, s.race()), biq::Civilization::get_name);
+			    return virtual_at(c, depth, civilization(c, s.race()), biq::Civilization::get_name_slot);
 		    }))
 			return r;
 		return sign(b().score(), a.score());
@@ -241,7 +241,7 @@ bool hall_set_up(Cpu& c, HallOfFame self) {
 	for (int32_t k = 0; k < civilization_count(c) - 1; ++k) {
 		const HallRect box = self.civilizations()[u32(k)];
 		box.left() = civilization_x(k);
-		const uint32_t name = virtual_at(c, depth, civilization(c, k + 1), biq::Civilization::get_noun);
+		const uint32_t name = virtual_at(c, depth, civilization(c, k + 1), biq::Civilization::get_noun_slot);
 		box.right() = static_cast<int32_t>(method_at(c, depth, civ3_surface_text_width, part, {name})) + box.left();
 		box.top() = civilization_y(k);
 		box.bottom() = civilization_y(k) + civilizations_row;
@@ -277,7 +277,7 @@ void hall_show(Cpu& c, HallOfFame self) {
 	direct_at<hall_set_up>(c, depth, self);
 	direct_at<ui::window_open>(c, depth, Window(c, self.addr), 0u);
 	call_at(c, depth, civ3_close_popups, {0});
-	virtual_at(c, depth, self.addr, Window::run, {0, 0, 0});
+	virtual_at(c, depth, self.addr, Window::run_slot, {0, 0, 0});
 }
 
 void hall_draw(Cpu& c, HallOfFame self) {
@@ -290,7 +290,7 @@ void hall_draw(Cpu& c, HallOfFame self) {
 	direct_at<hall_draw_civilizations>(c, depth, self);
 	direct_at<hall_draw_table>(c, depth, self);
 	// The original's tail jump to the button's draw.
-	virtual_at(c, depth, self.button().addr, Window::refresh);
+	virtual_at(c, depth, self.button().addr, Window::refresh_slot);
 }
 
 void hall_draw_title(Cpu& c, HallOfFame self) {
@@ -326,7 +326,7 @@ void hall_draw_civilizations(Cpu& c, HallOfFame self) {
 		                                                                 : black;
 		style(c, depth, surface, color);
 		rc::wr8(c.mem, globals::temp_str, 0);
-		append(c, virtual_at(c, depth, civilization(c, k + 1), biq::Civilization::get_noun));
+		append(c, virtual_at(c, depth, civilization(c, k + 1), biq::Civilization::get_noun_slot));
 		draw_temp(c, depth, surface, civilization_x(k), civilization_y(k));
 	}
 }
@@ -363,7 +363,7 @@ void hall_draw_table(Cpu& c, HallOfFame self) {
 		to_temp(c, s.name().addr);
 		method_at(c, depth, civ3_surface_draw_wrapped_at, surface, {globals::temp_str, u32(head_x[1]), u32(text_y), u32(name_width)});
 		rc::wr8(c.mem, globals::temp_str, 0);
-		append(c, virtual_at(c, depth, civ.addr, biq::Civilization::get_noun));
+		append(c, virtual_at(c, depth, civ.addr, biq::Civilization::get_noun_slot));
 		draw_temp_with(c, depth, surface, rows_font, head_x[2], text_y);
 		to_temp(c, Ptr<biq::Difficulty>(c.mem, globals::scenario_difficulties)[u32(s.difficulty())].name().addr);
 		draw_temp_with(c, depth, surface, rows_font, head_x[3], text_y);

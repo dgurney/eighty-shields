@@ -189,7 +189,7 @@ int32_t tile_yield_at(rc::Cpu& c, City city, int32_t kind, int32_t x, int32_t y)
 	default: return 0;
 	}
 	const uint8_t player = city.owner();
-	const uint32_t terrain = tile_there(c, 0, x, y).call_virtual(c, Tile::terrain_type);
+	const uint32_t terrain = tile_there(c, 0, x, y).call_virtual(c, Tile::terrain_type_slot);
 	return static_cast<int32_t>(
 		method_at(c, 0, fn, globals::map, {u32(x), u32(y), terrain, player, 0, city.addr}));
 }
@@ -595,7 +595,7 @@ int32_t optimal_city_count(rc::Cpu& c, Player p) {
 	const int32_t wonders = direct<count_wonders_with_small_flag>(c, p, reduces_corruption, City{c, 0});
 	int32_t n = plus(world, times(times(wonders, world), 3) / (kind != communal ? 8 : 1));
 	const biq::Civilization civ = Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[u32(p.race())];
-	if (static_cast<uint8_t>(civ.call_virtual(c, biq::Civilization::has_trait, {optimal_cities_trait})))
+	if (static_cast<uint8_t>(civ.call_virtual(c, biq::Civilization::has_trait_slot, {optimal_cities_trait})))
 		n = plus(n, world / 4);
 	switch (government(c, p.government()).corruption()) {
 	case minimal:

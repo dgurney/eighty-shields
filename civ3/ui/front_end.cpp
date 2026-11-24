@@ -413,7 +413,7 @@ int32_t world_setup_run(rc::Cpu& c, WorldSetup self, WorldCharacteristics world,
 	constexpr uint32_t depth = 0x8;
 	direct_at<world_setup_load_art>(c, depth, self, world, new_game);
 	method_at(c, depth, civ3_window_open, self.addr, {0});
-	for (const Button b : {self.ok_button(), self.back_button()}) virtual_at(c, depth, b.addr, Window::open, {0});
+	for (const Button b : {self.ok_button(), self.back_button()}) virtual_at(c, depth, b.addr, Window::open_slot, {0});
 	call_at(c, depth, civ3_close_popups, {0});
 	virtual_at(c, depth, self.addr, 0x110, {0, 0, 0});
 	const NewGame settings = the_new_game(c);
@@ -457,11 +457,11 @@ constexpr int32_t key_return = 0xd, key_escape = 0x1b;
 uint32_t spot_at(rc::Cpu& c, uint32_t depth, WorldSetup self, int32_t x, int32_t y) {
 	return method_at(c, depth, civ3_surface_get_pixel, self.hit_map().addr, {u32(x), u32(y)});
 }
-void refresh(rc::Cpu& c, uint32_t depth, WorldSetup self) { virtual_at(c, depth, self.addr, Window::refresh); }
+void refresh(rc::Cpu& c, uint32_t depth, WorldSetup self) { virtual_at(c, depth, self.addr, Window::refresh_slot); }
 void finish(rc::Cpu& c, uint32_t depth, WorldSetup self, int32_t result, uint32_t sound) {
 	self.result() = result;
 	call_at(c, depth, civ3_play_sound_effect, {sound});
-	virtual_at(c, depth, self.addr, Window::close);
+	virtual_at(c, depth, self.addr, Window::close_slot);
 }
 
 } // namespace

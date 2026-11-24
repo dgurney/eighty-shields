@@ -24,10 +24,10 @@ Tile tile(Cpu& c, const civ3::Map& map, uint32_t x, uint32_t y) {
 	return civ3::direct<civ3::map::tile>(c, map, static_cast<int32_t>(index));
 }
 
-int16_t landmass(Cpu& c, const Tile& t) { return static_cast<int16_t>(civ3::call_virtual(c, t.addr, Tile::get_landmass)); }
+int16_t landmass(Cpu& c, const Tile& t) { return static_cast<int16_t>(civ3::call_virtual(c, t.addr, Tile::get_landmass_slot)); }
 
 bool has_camp(Cpu& c, const Tile& t, uint32_t player) {
-	return static_cast<uint8_t>(civ3::call_virtual(c, t.addr, Tile::has_camp, {player})) != 0;
+	return static_cast<uint8_t>(civ3::call_virtual(c, t.addr, Tile::has_camp_slot, {player})) != 0;
 }
 
 } // namespace

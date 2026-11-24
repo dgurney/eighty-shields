@@ -24,10 +24,10 @@ CIV3_THISCALL(window_focus_next, 0) {
 		if (civ3::call_method(c, civ3_window_shown, selected(c, controls))) break;
 	}
 	if (selected(c, controls) != rc::rd32(c.mem, civ3::globals::focus_lost)) {
-		civ3::call_virtual(c, window.addr, civ3::Window::set_focus, {0});
+		civ3::call_virtual(c, window.addr, civ3::Window::set_focus_slot, {0});
 		const civ3::ControlList after = civ3::Window(c, window.parent()).controls();
 		const uint32_t focused = selected(c, after);
-		if (after.first() && focused) civ3::call_virtual(c, focused, civ3::Window::set_focus, {1});
+		if (after.first() && focused) civ3::call_virtual(c, focused, civ3::Window::set_focus_slot, {1});
 	}
 	return 0;
 }

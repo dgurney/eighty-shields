@@ -97,7 +97,7 @@ int32_t diplomacy_form_poll(rc::Cpu& c, DiplomacyForm self) {
 			// The original reads the other party at the global form's.
 			call_method(c, civ3_advisor_say, globals::advisor_words, {rc::rd32(c.mem, globals::diplomacy_form_other)});
 			call(c, civ3_play_sound_effect, {0x13});
-			call_virtual(c, self.addr, Window::paint);
+			call_virtual(c, self.addr, Window::paint_slot);
 			self.advice_time() = now();
 		}
 		self.drawn_advice() = 1;
@@ -139,7 +139,7 @@ void diplomacy_form_open(rc::Cpu& c, DiplomacyForm self, uint32_t how) {
 
 void diplomacy_form_leave(rc::Cpu& c, DiplomacyForm self, uint8_t keep_art) {
 	self.open() = 0;
-	call_virtual(c, self.addr, Window::end_modal);
+	call_virtual(c, self.addr, Window::end_modal_slot);
 	direct<window_close>(c, Window(c, self.addr));
 	if (const uint32_t music = rc::rd32(c.mem, globals::map_music)) call_virtual(c, music, sound_fade_slot, {~0u, 0, 2000});
 	call_method(c, civ3_sound_fade_out, globals::diplomacy_music, {2000});
@@ -432,7 +432,7 @@ int32_t diplomacy_form_show_drawn(rc::Cpu& c, DiplomacyForm self) {
 		return chat ? static_cast<int32_t>(0x193 - u32(Sprite(c, globals::radio_button_sprites).height()) * 4) : 0x182;
 	};
 	if (self.drawn()) {
-		call_virtual(c, self.addr, Window::present);
+		call_virtual(c, self.addr, Window::present_slot);
 	} else {
 		if (self.drawn_choices()) {
 			const int32_t trading = self.mode() == 2 || self.mode() == 3 ? 0x8a : 0;

@@ -143,7 +143,7 @@ int32_t wrapped(int32_t v, int32_t size, bool wraps) {
 // The value scaled by the AI's attitude toward q for an AI (the compared
 // races' difference from 100), as the treaties' values do it.
 int32_t by_attitude(Cpu& c, Player p, int32_t q, int32_t v) {
-	const int32_t r = static_cast<int32_t>(civ3::call_virtual(c, p.addr, Player::compare_races, {u32(q)}));
+	const int32_t r = static_cast<int32_t>(civ3::call_virtual(c, p.addr, Player::compare_races_slot, {u32(q)}));
 	return civ3::direct<civ3::diplomacy::by_affinity>(c, minus(100, r), v, true);
 }
 // The value multiplied by the regard of the third player j that a person's
@@ -221,7 +221,7 @@ int32_t peace_value(Cpu& c, Player p, int32_t q) {
 			const int32_t y = wrapped(plus(city.y(), Field<int32_t>(c.mem, dy)), map.height(), map.wrap_flags() & Map::wraps_y);
 			if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
 			const Tile tile = direct_at<map::tile>(c, depth, map, static_cast<int32_t>(tile_index(map, x, y)));
-			if (static_cast<int16_t>(virtual_at(c, depth, tile.addr, Tile::get_landmass)) != landmass) continue;
+			if (static_cast<int16_t>(virtual_at(c, depth, tile.addr, Tile::get_landmass_slot)) != landmass) continue;
 			if (direct_at<map::combat_occupier_at>(c, depth, x, y, p.id(), true) != q) continue;
 			if (k < near_tiles) near = true;
 			seen = true;
@@ -304,12 +304,12 @@ int32_t alliance_value(Cpu& c, Player p, int32_t q, int32_t e) {
 	if (const City capital = find_city(the_city_list(c), p.capital())) {
 		const Map map = the_map(c);
 		const Tile tile = direct<map::tile>(c, map, static_cast<int32_t>(tile_index(map, capital.x(), capital.y())));
-		const int32_t landmass = static_cast<int16_t>(call_virtual(c, tile.addr, Tile::get_landmass));
+		const int32_t landmass = static_cast<int16_t>(call_virtual(c, tile.addr, Tile::get_landmass_slot));
 		call(c, civ3_find_nearest_city,
 		     {u32(int32_t{capital.x()}), u32(int32_t{capital.y()}), u32(e), u32(landmass), none, none, 0});
 		v = plus(v, quotient(c, 0x40, Field<int32_t>(c.mem, globals::nearest_city_distance), "alliance_value"));
 	}
-	switch (static_cast<int32_t>(call_virtual(c, p.addr, Player::mood_toward, {u32(e), 0}))) {
+	switch (static_cast<int32_t>(call_virtual(c, p.addr, Player::mood_toward_slot, {u32(e), 0}))) {
 	case 1: v = plus(v, 1); break;
 	case 2: v = plus(v, 2); break;
 	case 3: v = plus(v, 4); break;
@@ -506,7 +506,7 @@ int32_t city_value(Cpu& c, Player p, int32_t id) {
 		const int32_t y = wrapped(plus(city.y(), Field<int32_t>(c.mem, dy)), map.height(), map.wrap_flags() & Map::wraps_y);
 		if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
 		const Tile tile = direct_at<map::tile>(c, depth, map, static_cast<int32_t>(tile_index(map, x, y)));
-		const int32_t resource = static_cast<int32_t>(virtual_at(c, depth, tile.addr, Tile::get_resource));
+		const int32_t resource = static_cast<int32_t>(virtual_at(c, depth, tile.addr, Tile::get_resource_slot));
 		if (resource == -1) continue;
 		const uint32_t record = Field<uint32_t>(c.mem, globals::scenario_goods) + u32(resource) * sizeof(biq::Resource::Layout);
 		if (static_cast<uint8_t>(method_at(c, depth, civ3_resource_is_tradable, record))) v = plus(v, city_resource);
@@ -555,8 +555,8 @@ void tech_to_make_up(Cpu& c, Player p, int32_t q, gaddr<int32_t> tech, gaddr<int
 	const Player other = player_at(c, q);
 	for (int32_t t = 0; t < Field<int32_t>(c.mem, globals::scenario_tech_count); ++t) {
 		if (!direct<has_tech>(c, other, t) || !call_method(c, civ3_player_can_research, p.addr, {u32(t)})) continue;
-		const int32_t v = static_cast<int32_t>(call_virtual(c, p.addr, Player::tech_value, {u32(t), 0, 0}));
-		if (!static_cast<uint8_t>(call_virtual(c, p.addr, Player::would_trade_tech, {u32(t), u32(q)}))) continue;
+		const int32_t v = static_cast<int32_t>(call_virtual(c, p.addr, Player::tech_value_slot, {u32(t), 0, 0}));
+		if (!static_cast<uint8_t>(call_virtual(c, p.addr, Player::would_trade_tech_slot, {u32(t), u32(q)}))) continue;
 		if (v > minus(Field<int32_t>(c.mem, want.addr), Field<int32_t>(c.mem, have.addr))) {
 			if (!over || (v >= best && found != -1)) continue;
 		} else if (v <= best) {
@@ -638,11 +638,11 @@ int32_t consider_trade(Cpu& c, Player p, gaddr<TripleList> theirs, gaddr<TripleL
 		case item_map:
 			if (sub == map_world) {
 				world_map = true;
-				const int32_t without = territory_map ? static_cast<int32_t>(call_virtual(c, p.addr, Player::map_value, {u32(q), 1})) : 0;
-				v = minus(static_cast<int32_t>(call_virtual(c, p.addr, Player::map_value, {u32(q), 0})), without);
+				const int32_t without = territory_map ? static_cast<int32_t>(call_virtual(c, p.addr, Player::map_value_slot, {u32(q), 1})) : 0;
+				v = minus(static_cast<int32_t>(call_virtual(c, p.addr, Player::map_value_slot, {u32(q), 0})), without);
 			} else if (sub == map_territory) {
 				territory_map = true;
-				if (!world_map) v = static_cast<int32_t>(call_virtual(c, p.addr, Player::map_value, {u32(q), 1}));
+				if (!world_map) v = static_cast<int32_t>(call_virtual(c, p.addr, Player::map_value_slot, {u32(q), 1}));
 			}
 			break;
 		case item_communications: v = direct<communications_value>(c, p, sub); break;
@@ -659,8 +659,8 @@ int32_t consider_trade(Cpu& c, Player p, gaddr<TripleList> theirs, gaddr<TripleL
 			}
 			break;
 		case item_tech:
-			if (static_cast<uint8_t>(call_virtual(c, p.addr, Player::would_trade_tech, {u32(sub), u32(q)})))
-				v = static_cast<int32_t>(call_virtual(c, p.addr, Player::tech_value, {u32(sub), 0, 0}));
+			if (static_cast<uint8_t>(call_virtual(c, p.addr, Player::would_trade_tech_slot, {u32(sub), u32(q)})))
+				v = static_cast<int32_t>(call_virtual(c, p.addr, Player::tech_value_slot, {u32(sub), 0, 0}));
 			break;
 		case item_city:
 			city = true;

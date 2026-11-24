@@ -45,7 +45,7 @@ Tile tile_there(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
 	return civ3::direct_at<civ3::map::tile>(c, depth, map, tile_index(map, x, y));
 }
 int32_t territory(Cpu& c, uint32_t depth, const Tile& t) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_territory));
+	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_territory_slot));
 }
 // The owner's war with another, as the original indexes it from the first
 // player's.
@@ -76,8 +76,8 @@ int32_t adjacent_sea(rc::Cpu& c, Unit u) {
 	if (const City city = direct<map::city_at>(c, u.x(), u.y()))
 		return static_cast<int32_t>(call_method(c, civ3_city_largest_adjacent_sea, city.addr));
 	const Tile t = tile_there(c, 0, u.x(), u.y());
-	if (!static_cast<uint8_t>(t.call_virtual(c, Tile::is_water))) return -1;
-	return static_cast<int16_t>(tile_there(c, 0, u.x(), u.y()).call_virtual(c, Tile::get_landmass));
+	if (!static_cast<uint8_t>(t.call_virtual(c, Tile::is_water_slot))) return -1;
+	return static_cast<int16_t>(tile_there(c, 0, u.x(), u.y()).call_virtual(c, Tile::get_landmass_slot));
 }
 
 // With `by_contact`, the owner's war or its contact's bit 5 with the player;
@@ -100,7 +100,7 @@ bool is_enemy_of_unit(rc::Cpu& c, Unit u, Unit other, bool by_contact) {
 	const int32_t owner = u.owner();
 	const bool hidden = direct<has_ability>(c, other, UnitType::hidden_nationality);
 	const int32_t player = hidden && owner != -1 && owner != 0 && owner != other.owner() ? 0 : other.owner().get();
-	return static_cast<uint8_t>(u.call_virtual(c, Unit::is_enemy_of_player, {u32(player), by_contact ? 1u : 0u}));
+	return static_cast<uint8_t>(u.call_virtual(c, Unit::is_enemy_of_player_slot, {u32(player), by_contact ? 1u : 0u}));
 }
 
 // A unit that starts a golden age upgrades only of the strategy that lets
@@ -177,7 +177,7 @@ int32_t ai_target_value(rc::Cpu& c, Unit u, Unit target) {
 int32_t ai_site_value(rc::Cpu& c, Unit u, int32_t x, int32_t y, uint32_t) {
 	constexpr uint32_t depth = 8;
 	const uint32_t dx = c.esp + 4, dy = c.esp - depth;
-	virtual_at(c, depth, direct_at<map::tile_at>(c, depth, x, y).addr, Tile::get_landmass);
+	virtual_at(c, depth, direct_at<map::tile_at>(c, depth, x, y).addr, Tile::get_landmass_slot);
 	const bool land = type_of(c, u.type()).unit_class() == UnitType::land;
 	if (!static_cast<uint8_t>(method_at(c, depth, civ3_unit_ai_can_drop_at, u.addr, {u32(x), u32(y), land ? 1u : 0u})))
 		return 0;
@@ -210,7 +210,7 @@ int32_t ai_site_value(rc::Cpu& c, Unit u, int32_t x, int32_t y, uint32_t) {
 int32_t ai_tile_value(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0x10;
 	const uint32_t next = c.esp - 0x10, dx = c.esp - 8, dy = c.esp - 4;
-	auto value = static_cast<int32_t>(u.call_virtual(c, Unit::ai_site_value, {u32(x), u32(y), 0}));
+	auto value = static_cast<int32_t>(u.call_virtual(c, Unit::ai_site_value_slot, {u32(x), u32(y), 0}));
 	const Map map = the_map(c);
 	const Tile here = tile_there(c, depth, x, y);
 	if (territory(c, depth, here) != u.owner() && !at_war(c, u.owner(), territory(c, depth, here))) return 0;

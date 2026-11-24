@@ -5,6 +5,7 @@
 // CITY record's functions are in civ3/game/city.cpp.
 #pragma once
 
+#include "civ3/guest/virtual.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/game.h"
@@ -13,6 +14,8 @@
 #include "civ3/guest/view.h"
 
 namespace civ3 {
+
+struct Unit;
 
 namespace biq {
 struct UnitType;
@@ -345,35 +348,35 @@ struct City : View<City, CityLayout> {
 		write = 0x08,                      // (bytes) -> bytes written, 0 on a failure
 		read = 0x0c,                       // (bytes) -> bytes read, 0 on a failure
 		record_size = 0x10,                // () -> the records' bytes
-		sell_replaced = 0x14,              // (): sells the improvements that a better one replaces
-		ai_manage = 0x18,                  // (): the AI's defence, drafts, rushes and upgrades
-		best_attacker = 0x1c,              // () -> the cheapest of the best attackers (strategy 0) it can build, or -1
-		best_defender = 0x20,              // (draftable, offence) -> the cheapest of the best defenders, or -1
-		best_warship = 0x24,               // () -> the cheapest of the best of strategy 8, or -1
+		sell_replaced_slot = 0x14,              // (): sells the improvements that a better one replaces
+		ai_manage_slot = 0x18,                  // (): the AI's defence, drafts, rushes and upgrades
+		best_attacker_slot = 0x1c,              // () -> the cheapest of the best attackers (strategy 0) it can build, or -1
+		best_defender_slot = 0x20,              // (draftable, offence) -> the cheapest of the best defenders, or -1
+		best_warship_slot = 0x24,               // () -> the cheapest of the best of strategy 8, or -1
 		ai_keeps = 0x28,                   // (unit type) -> bool, whether a defender of the type stays in it [guess]
-		enough_defenders = 0x2c,           // () -> bool: as many defenders as it wants, fewer with no enemy near (ai_city_slots.cpp)
-		has_polluted_tile = 0x30,          // () -> bool: a tile of its area it controls has pollution or craters
+		enough_defenders_slot = 0x2c,           // () -> bool: as many defenders as it wants, fewer with no enemy near (ai_city_slots.cpp)
+		has_polluted_tile_slot = 0x30,          // () -> bool: a tile of its area it controls has pollution or craters
 		// () -> the tile of its area that it works (1 to 20) that
 		// 0x0042b670 values least of its yield there, or 0: the one it
 		// gives up first.
-		worst_worked_tile = 0x34,
+		worst_worked_tile_slot = 0x34,
 		// (a): its citizens put to work anew: its specialists reset, its
 		// tiles' work started and stopped (city_reset_specialists,
 		// city_start_working_tile, city_stop_working_tile).
-		assign_citizens = 0x38,
-		instruct_worker = 0x3c,            // (x, y, exact, unit) -> a worker's state for its job on (x, y), or 0
-		best_worker_tile = 0x40,           // (unit, exact) -> the tile of its area a worker should work, 1 to 20, or 0
-		tiles_without_jobs = 0x44,         // (exact) -> the tiles of its area, landmass and territory with no worker's job
-		supported_units = 0x48,            // () -> the units of its owner of its id's ai_city [likely: whose home it is]
-		rush_unit = 0x4c,                  // (): its production chosen anew if need be, a unit of offence or defence rushed
-		build_costliest = 0x50,            // (): sets its production to the costliest it can build
-		take_wonder = 0x54,                // (): another city's wonder taken over, or its production chosen anew
-		ai_set_production = 0x58,          // (ask): the AI's choice of its production
-		defenders_wanted = 0x5c,           // () -> the defenders the AI wants in it
-		is_metropolis = 0x60,              // () -> bool: size above Rules::city_level_max_size[1] [likely]
-		is_city_or_larger = 0x64,          // () -> bool: above city_level_max_size[0] [likely]
-		flag_needs = 0x68,                 // (flags, holds, ships) -> bool: in a capture-the-flag game, its flags and ships
-		counts_unit = 0x6c,                // (unit, type) -> bool: a land defender, or a ship or aircraft with room
+		assign_citizens_slot = 0x38,
+		instruct_worker_slot = 0x3c,            // (x, y, exact, unit) -> a worker's state for its job on (x, y), or 0
+		best_worker_tile_slot = 0x40,           // (unit, exact) -> the tile of its area a worker should work, 1 to 20, or 0
+		tiles_without_jobs_slot = 0x44,         // (exact) -> the tiles of its area, landmass and territory with no worker's job
+		supported_units_slot = 0x48,            // () -> the units of its owner of its id's ai_city [likely: whose home it is]
+		rush_unit_slot = 0x4c,                  // (): its production chosen anew if need be, a unit of offence or defence rushed
+		build_costliest_slot = 0x50,            // (): sets its production to the costliest it can build
+		take_wonder_slot = 0x54,                // (): another city's wonder taken over, or its production chosen anew
+		ai_set_production_slot = 0x58,          // (ask): the AI's choice of its production
+		defenders_wanted_slot = 0x5c,           // () -> the defenders the AI wants in it
+		is_metropolis_slot = 0x60,              // () -> bool: size above Rules::city_level_max_size[1] [likely]
+		is_city_or_larger_slot = 0x64,          // () -> bool: above city_level_max_size[0] [likely]
+		flag_needs_slot = 0x68,                 // (flags, holds, ships) -> bool: in a capture-the-flag game, its flags and ships
+		counts_unit_slot = 0x6c,                // (unit, type) -> bool: a land defender, or a ship or aircraft with room
 	};
 	static constexpr uint32_t slot_count = 0x70 / 4;
 
@@ -393,9 +396,32 @@ struct City : View<City, CityLayout> {
 	};
 	static constexpr uint32_t unhappy_causes = 9;
 
-	int32_t supported_unit_count(rc::Cpu& c) const { return static_cast<int32_t>(call_virtual(c, supported_units)); }
-	bool metropolis(rc::Cpu& c) const { return call_virtual(c, is_metropolis) != 0; }
-	bool city_or_larger(rc::Cpu& c) const { return call_virtual(c, is_city_or_larger) != 0; }
+	int32_t supported_unit_count(rc::Cpu& c) const { return static_cast<int32_t>(call_virtual(c, supported_units_slot)); }
+	bool metropolis(rc::Cpu& c) const { return call_virtual(c, is_metropolis_slot) != 0; }
+	bool city_or_larger(rc::Cpu& c) const { return call_virtual(c, is_city_or_larger_slot) != 0; }
+	CIV3_VIRTUAL(ai_manage, ai_manage_slot, void())
+	CIV3_VIRTUAL(ai_set_production, ai_set_production_slot, void(uint32_t))
+	CIV3_VIRTUAL(assign_citizens, assign_citizens_slot, void(uint32_t))
+	CIV3_VIRTUAL(best_attacker, best_attacker_slot, int32_t())
+	CIV3_VIRTUAL(best_defender, best_defender_slot, int32_t(uint32_t, uint32_t))
+	CIV3_VIRTUAL(best_warship, best_warship_slot, int32_t())
+	CIV3_VIRTUAL(best_worker_tile, best_worker_tile_slot, int32_t(gaddr<Unit>, uint32_t))
+	CIV3_VIRTUAL(build_costliest, build_costliest_slot, void())
+	// The AI tests the whole result (city_ai_counts_unit, 0x0042c210).
+	CIV3_VIRTUAL(counts_unit, counts_unit_slot, uint32_t(gaddr<void>, int32_t))
+	CIV3_VIRTUAL(defenders_wanted, defenders_wanted_slot, int32_t())
+	CIV3_VIRTUAL(enough_defenders, enough_defenders_slot, uint8_t())
+	CIV3_VIRTUAL(flag_needs, flag_needs_slot, uint8_t(gaddr<int32_t>, gaddr<uint8_t>, gaddr<uint8_t>))
+	CIV3_VIRTUAL(has_polluted_tile, has_polluted_tile_slot, uint8_t())
+	CIV3_VIRTUAL(instruct_worker, instruct_worker_slot, int32_t(int32_t, int32_t, uint32_t, gaddr<Unit>))
+	CIV3_VIRTUAL(is_city_or_larger, is_city_or_larger_slot, uint32_t())
+	CIV3_VIRTUAL(is_metropolis, is_metropolis_slot, uint32_t())
+	CIV3_VIRTUAL(rush_unit, rush_unit_slot, void())
+	CIV3_VIRTUAL(sell_replaced, sell_replaced_slot, void())
+	CIV3_VIRTUAL(supported_units, supported_units_slot, int32_t())
+	CIV3_VIRTUAL(take_wonder, take_wonder_slot, void())
+	CIV3_VIRTUAL(tiles_without_jobs, tiles_without_jobs_slot, int32_t(uint32_t))
+	CIV3_VIRTUAL(worst_worked_tile, worst_worked_tile_slot, int32_t())
 };
 
 // The game's cities by id (a static object, not the game's), and a city in

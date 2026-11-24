@@ -61,7 +61,7 @@ void changed(rc::Cpu& c, CheckBox box) {
 	if (const uint32_t callback = box.unknown_08()) civ3::call_indirect(c, callback, {u32(box.base().selected())});
 }
 
-uint32_t refresh(rc::Cpu& c, CheckBox box) { return civ3::call_virtual(c, box.window().addr, Window::refresh); }
+uint32_t refresh(rc::Cpu& c, CheckBox box) { return civ3::call_virtual(c, box.window().addr, Window::refresh_slot); }
 
 void set_dispatch(rc::Cpu& c, CheckBox box) {
 	rc::wr32(c.mem, civ3::globals::window_handling, box.window().window().parent());

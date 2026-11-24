@@ -87,7 +87,7 @@ uint8_t main_screen_move_unit(rc::Cpu& c, MainScreen self, Unit u, int32_t direc
 		// Its last argument as the caller gave it.
 		result = static_cast<int32_t>(method_at(c, depth, civ3_unit_step, u.addr, {u32(direction), 0, 0, no_ask}));
 		if (u.x() == x && u.y() == y && moves_left(c, u, depth) > 0)
-			virtual_at(c, depth, self.addr + MainScreen::main_gui_at, Window::refresh);
+			virtual_at(c, depth, self.addr + MainScreen::main_gui_at, Window::refresh_slot);
 	}
 	if (u.owner() == Field<int32_t>(c.mem, globals::screen_player))
 		if (const uint32_t key = step_message(result))
@@ -124,8 +124,8 @@ void main_screen_unit_target(rc::Cpu& c, MainScreen, Unit u, int32_t x, int32_t 
 	// landmass, its go-to there.
 	const Tile there = direct<map::tile_at>(c, x, y);
 	const Tile here = direct<map::tile_at>(c, u.x(), u.y());
-	const int32_t landmass = static_cast<int16_t>(call_virtual(c, here.addr, Tile::get_landmass));
-	if (static_cast<int16_t>(call_virtual(c, there.addr, Tile::get_landmass)) != landmass) return;
+	const int32_t landmass = static_cast<int16_t>(call_virtual(c, here.addr, Tile::get_landmass_slot));
+	if (static_cast<int16_t>(call_virtual(c, there.addr, Tile::get_landmass_slot)) != landmass) return;
 	if (mode != 0x11 && mode != 0x12 && mode != 0x13) return;
 	direct<units::set_state>(c, u, mode);
 	u.goto_x() = x;
@@ -194,7 +194,7 @@ void main_screen_join(rc::Cpu& c, MainScreen self, Unit u, int32_t x, int32_t y,
 	}
 	if (direction == -1) {
 		u.group_move() = 1;
-		virtual_at(c, depth, u.addr, Unit::take_turn);
+		virtual_at(c, depth, u.addr, Unit::take_turn_slot);
 	}
 	method_at(c, depth, civ3_main_gui_reset_group_buttons, self.addr + MainScreen::main_gui_at);
 }

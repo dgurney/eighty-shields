@@ -76,8 +76,8 @@ Tile game_tile(Cpu& c, int32_t x, int32_t y) {
 // A field of the tile's TERR record, or of its landmark's: is_landmark asked
 // first, then the terrain's type.
 template <size_t plain, size_t landmark> int32_t terrain_value(Cpu& c, const Tile& t) {
-	const bool is_landmark = asks(c, t, Tile::is_landmark);
-	const auto type = static_cast<int32_t>(t.call_virtual(c, Tile::terrain_type));
+	const bool is_landmark = asks(c, t, Tile::is_landmark_slot);
+	const auto type = static_cast<int32_t>(t.call_virtual(c, Tile::terrain_type_slot));
 	const biq::Terrain rec = Ptr<biq::Terrain>(c.mem, civ3::globals::scenario_terrains)[u32(type)];
 	return civ3::Field<int32_t>(c.mem, rec.addr + static_cast<uint32_t>(is_landmark ? landmark : plain));
 }
@@ -98,7 +98,7 @@ int32_t resource_seen(Cpu& c, const Tile& t, int32_t player) {
 bool trait(Cpu& c, int32_t player, uint32_t which) {
 	const int32_t race = civ3::player(c, u32(player)).race();
 	const biq::Civilization civ = Ptr<biq::Civilization>(c.mem, civ3::globals::scenario_civilizations)[u32(race)];
-	return static_cast<uint8_t>(civ.call_virtual(c, biq::Civilization::has_trait, {which})) != 0;
+	return static_cast<uint8_t>(civ.call_virtual(c, biq::Civilization::has_trait_slot, {which})) != 0;
 }
 
 biq::Government government_of(Cpu& c, int32_t player) {
@@ -113,13 +113,13 @@ int32_t railroad_tech(const Cpu& c) {
 
 // A sea tile's landmass, of the game's map's tile there, is a large sea.
 bool large_sea(Cpu& c, const Map& map, int32_t x, int32_t y) {
-	const auto landmass = static_cast<int16_t>(game_tile(c, x, y).call_virtual(c, Tile::get_landmass));
+	const auto landmass = static_cast<int16_t>(game_tile(c, x, y).call_virtual(c, Tile::get_landmass_slot));
 	return civ3::Continent(c, map.call_virtual(c, Map::continent_slot, {u32(landmass)})).tile_count() > lake_tiles;
 }
 
 // The city on the tile at (x, y), by the city list.
 City city_there(Cpu& c, const Map& map, int32_t x, int32_t y) {
-	return civ3::find_city(civ3::the_city_list(c), static_cast<int16_t>(tile_xy(c, map, x, y).call_virtual(c, Tile::get_city)));
+	return civ3::find_city(civ3::the_city_list(c), static_cast<int16_t>(tile_xy(c, map, x, y).call_virtual(c, Tile::get_city_slot)));
 }
 
 // The city's level by its size: 0 a town, 1 a city, 2 a metropolis.
@@ -143,28 +143,28 @@ int32_t food_yield_at(Cpu& c, Map map, int32_t x, int32_t y, int32_t, int32_t pl
 	const int32_t resource = resource_seen(c, t, player);
 	int32_t food = terrain_value<offsetof(biq::TerrainLayout, food), offsetof(biq::TerrainLayout, landmark_food)>(c, t);
 	if (food > 0 && asks(c, tile_xy(c, map, x, y), Tile::has_craters, 0)) --food;
-	if (asks(c, tile_xy(c, map, x, y), Tile::has_irrigation, 0) || assume_improved) {
+	if (asks(c, tile_xy(c, map, x, y), Tile::has_irrigation_slot, 0) || assume_improved) {
 		const int32_t bonus = terrain_value<offsetof(biq::TerrainLayout, irrigation_bonus),
 		                                    offsetof(biq::TerrainLayout, landmark_irrigation_bonus)>(c, t);
 		food = plus(food, bonus);
-		if (bonus > 0 && (asks(c, tile_xy(c, map, x, y), Tile::has_railroad, 0) || assume_improved) &&
+		if (bonus > 0 && (asks(c, tile_xy(c, map, x, y), Tile::has_railroad_slot, 0) || assume_improved) &&
 		    has_tech(c, player, railroad_tech(c)))
 			++food;
-		if (static_cast<int32_t>(tile_xy(c, map, x, y).call_virtual(c, Tile::terrain_type)) == Tile::desert &&
+		if (static_cast<int32_t>(tile_xy(c, map, x, y).call_virtual(c, Tile::terrain_type_slot)) == Tile::desert &&
 		    trait(c, player, agricultural))
 			++food;
 	}
 	if (resource != -1) food = plus(food, good(c, resource).food());
-	if (asks(c, tile_xy(c, map, x, y), Tile::is_water)) {
+	if (asks(c, tile_xy(c, map, x, y), Tile::is_water_slot)) {
 		if (!large_sea(c, map, x, y)) ++food;
 		else if (city) food = plus(food, direct<cities::count_improvements_with_flag>(c, city, sea_food));
 	}
 	if (direct<tile::has_city>(c, tile_xy(c, map, x, y))) {
 		// A city's tile gives the food a citizen eats, whatever it had.
 		food = Field<int32_t>(c.mem, globals::scenario_food_per_citizen);
-		const auto owner = static_cast<int32_t>(tile_xy(c, map, x, y).call_virtual(c, Tile::city_owner));
+		const auto owner = static_cast<int32_t>(tile_xy(c, map, x, y).call_virtual(c, Tile::city_owner_slot));
 		if (trait(c, owner, agricultural)) ++food;
-		tile_xy(c, map, x, y).call_virtual(c, Tile::get_city);
+		tile_xy(c, map, x, y).call_virtual(c, Tile::get_city_slot);
 	}
 	if (government_of(c, player).tile_penalty()) {
 		// An agricultural civilization's city with fresh water keeps its food.
@@ -182,19 +182,19 @@ int32_t shield_yield_at(Cpu& c, Map map, int32_t x, int32_t y, int32_t terrain, 
 	int32_t shields =
 		terrain_value<offsetof(biq::TerrainLayout, shields), offsetof(biq::TerrainLayout, landmark_shields)>(c, game_tile(c, x, y));
 	if (shields > 0 && asks(c, tile_xy(c, map, x, y), Tile::has_craters, 0)) --shields;
-	if (asks(c, tile_xy(c, map, x, y), Tile::has_mine, 0) || assume_improved) {
+	if (asks(c, tile_xy(c, map, x, y), Tile::has_mine_slot, 0) || assume_improved) {
 		const int32_t bonus = terrain_value<offsetof(biq::TerrainLayout, mining_bonus),
 		                                    offsetof(biq::TerrainLayout, landmark_mining_bonus)>(c, game_tile(c, x, y));
 		shields = plus(shields, bonus);
-		if (bonus > 0 && (asks(c, tile_xy(c, map, x, y), Tile::has_railroad, 0) || assume_improved) &&
+		if (bonus > 0 && (asks(c, tile_xy(c, map, x, y), Tile::has_railroad_slot, 0) || assume_improved) &&
 		    has_tech(c, player, railroad_tech(c)))
 			++shields;
 	}
 	if (resource != -1) shields = plus(shields, good(c, resource).shields());
 	// Grassland's shield: the terrain the caller gives, and the tile's
 	// feature 16.
-	if (terrain == Tile::grassland && asks(c, tile_xy(c, map, x, y), Tile::has_feature_16)) ++shields;
-	if (asks(c, tile_xy(c, map, x, y), Tile::is_water) && large_sea(c, map, x, y) && city)
+	if (terrain == Tile::grassland && asks(c, tile_xy(c, map, x, y), Tile::has_feature_16_slot)) ++shields;
+	if (asks(c, tile_xy(c, map, x, y), Tile::is_water_slot) && large_sea(c, map, x, y) && city)
 		shields = plus(shields, direct<cities::count_improvements_with_flag>(c, city, sea_shields));
 	if (const City here = city_there(c, map, x, y)) {
 		switch (level_of(c, here)) {
@@ -223,12 +223,12 @@ int32_t commerce_yield_at(Cpu& c, Map map, int32_t x, int32_t y, int32_t, int32_
 	int32_t commerce = terrain_value<offsetof(biq::TerrainLayout, commerce), offsetof(biq::TerrainLayout, landmark_commerce)>(
 		c, game_tile(c, x, y));
 	if (commerce > 0 && asks(c, tile_xy(c, map, x, y), Tile::has_craters, 0)) --commerce;
-	if (asks(c, tile_xy(c, map, x, y), Tile::has_road, 0) || assume_improved)
+	if (asks(c, tile_xy(c, map, x, y), Tile::has_road_slot, 0) || assume_improved)
 		commerce = plus(commerce, terrain_value<offsetof(biq::TerrainLayout, road_bonus),
 		                                       offsetof(biq::TerrainLayout, landmark_road_bonus)>(c, game_tile(c, x, y)));
 	if (resource != -1) commerce = plus(commerce, good(c, resource).commerce());
-	if (asks(c, tile_xy(c, map, x, y), Tile::has_river)) ++commerce;
-	if (asks(c, tile_xy(c, map, x, y), Tile::is_water) && large_sea(c, map, x, y) && city)
+	if (asks(c, tile_xy(c, map, x, y), Tile::has_river_slot)) ++commerce;
+	if (asks(c, tile_xy(c, map, x, y), Tile::is_water_slot) && large_sea(c, map, x, y) && city)
 		commerce = plus(commerce, direct<cities::count_improvements_with_flag>(c, city, sea_commerce));
 	if (const City here = city_there(c, map, x, y)) {
 		switch (level_of(c, here)) {
@@ -241,7 +241,7 @@ int32_t commerce_yield_at(Cpu& c, Map map, int32_t x, int32_t y, int32_t, int32_
 		if (commerce < least) commerce = least;
 		const int32_t sea = direct<cities::largest_adjacent_sea>(c, here);
 		if (sea != -1 && the_map(c).continents()[u32(sea)].tile_count() > lake_tiles) {
-			const auto owner = static_cast<int32_t>(tile_xy(c, map, x, y).call_virtual(c, Tile::city_owner));
+			const auto owner = static_cast<int32_t>(tile_xy(c, map, x, y).call_virtual(c, Tile::city_owner_slot));
 			if (trait(c, owner, seafaring)) ++commerce;
 		}
 	}
@@ -277,7 +277,7 @@ void draw_tile_yields(rc::Cpu& c, Map map, Surface surface, int32_t x, int32_t y
 	const auto yield = [&]<Yield fn>() {
 		const City city = worker();
 		const uint32_t t = map.call_virtual(c, Map::tile_xy_slot, {static_cast<uint32_t>(x), static_cast<uint32_t>(y)});
-		const auto terrain = static_cast<int32_t>(call_virtual(c, t, Tile::terrain_type));
+		const auto terrain = static_cast<int32_t>(call_virtual(c, t, Tile::terrain_type_slot));
 		return direct<fn>(c, map, x, y, terrain, player, 0, city);
 	};
 	const int32_t food = yield.operator()<food_yield_at>();

@@ -113,7 +113,7 @@ void main_screen_draw_city_site(rc::Cpu& c, MainScreen self) {
 					if (n < near_tiles) return claimant == unit().owner() || claimant == 0;
 					if (n >= site_tiles) return false;
 					const Tile t = direct_at<map::tile>(c, sides_depth, map, static_cast<int32_t>(index_of(map, tx, ty)));
-					if ((virtual_at(c, sides_depth, t.addr, Tile::get_territory) & 0xff) == u32(unit().owner())) return true;
+					if ((virtual_at(c, sides_depth, t.addr, Tile::get_territory_slot) & 0xff) == u32(unit().owner())) return true;
 					const int32_t owner = unit().owner();
 					const auto hole = static_cast<int32_t>(
 					    call_at(c, sides_depth + 4, civ3_neighbor_index_of_offset, {u32(away(rd(dx_at))), u32(away(rd(dy_at))), 9}));

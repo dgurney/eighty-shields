@@ -445,7 +445,7 @@ void demographics_draw_headings(rc::Cpu& c, D self) {
 	copy_str(c, temp, call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer,
 	                              {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + label_exit)}));
 	direct<button_set_tooltip>(c, exit, gaddr<const char>(temp));
-	call_virtual(c, exit.addr, Window::refresh);
+	call_virtual(c, exit.addr, Window::refresh_slot);
 }
 
 void demographics_draw_cities(rc::Cpu& c, D self) {
@@ -550,8 +550,8 @@ int32_t demographics_key(rc::Cpu& c, D self, int32_t, int32_t key) {
 	if (!leave && (key < 0x70 || key > 0x79)) return 1;
 	if (leave) call(c, civ3_play_sound_effect, {0x15});
 	if (self.background()) call_virtual(c, self.background(), 0, {1});
-	call_virtual(c, self.addr, Window::end_modal);
-	call_virtual(c, self.addr, Window::close);
+	call_virtual(c, self.addr, Window::end_modal_slot);
+	call_virtual(c, self.addr, Window::close_slot);
 	call_method(c, civ3_form_reset, self.addr);
 	if (!leave) self.key_after() = key;
 	return 1;
@@ -559,8 +559,8 @@ int32_t demographics_key(rc::Cpu& c, D self, int32_t, int32_t key) {
 
 void demographics_button(rc::Cpu& c, D self, int32_t id) {
 	if (id) return;
-	call_virtual(c, self.addr, Window::end_modal);
-	call_virtual(c, self.addr, Window::close);
+	call_virtual(c, self.addr, Window::end_modal_slot);
+	call_virtual(c, self.addr, Window::close_slot);
 	call_method(c, civ3_form_reset, self.addr);
 	if (self.background()) call_virtual(c, self.background(), 0, {1});
 }
@@ -625,7 +625,7 @@ void demographics_show(rc::Cpu& c, Demographics self) {
 	direct_at<demographics_rank_cities>(c, depth, self);
 	direct_at<window_open>(c, depth, Window(c, self.addr), 0u);
 	call_at(c, depth, civ3_close_popups, {0});
-	virtual_at(c, depth, self.addr, Window::run, {0, 0, 0});
+	virtual_at(c, depth, self.addr, Window::run_slot, {0, 0, 0});
 	if (const int32_t key = self.key_after()) {
 		const uint32_t window = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::window);
 		civ3::platform_at<platform::timer::post>(c, depth, window, 0x100, u32(key), 0);

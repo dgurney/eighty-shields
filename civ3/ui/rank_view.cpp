@@ -270,8 +270,8 @@ void rank_view_show(rc::Cpu& c, RankView self) {
 			self.phase_done() = 0;
 			self.phase_started() = platform_at<platform::timer::milliseconds>(c, 0);
 			while (!self.phase_done() && !self.closed()) {
-				call_virtual(c, self.addr, Window::refresh);
-				call_virtual(c, self.addr, Window::present);
+				call_virtual(c, self.addr, Window::refresh_slot);
+				call_virtual(c, self.addr, Window::present_slot);
 				call(c, civ3_pump_mouse);
 				call(c, civ3_pump_keyboard);
 				// The only change from the original, which goes round again at

@@ -273,7 +273,7 @@ CIV3_THISCALL(player_record_size, 0) {
 		if (p.cities_on_landmass()) total += 4 * n;
 	}
 	for (const uint32_t io : {p.culture().addr, p.espionage()[0].addr, p.espionage()[1].addr})
-		total += civ3::call_virtual(c, io, DataIO::record_size);
+		total += civ3::call_virtual(c, io, DataIO::record_size_slot);
 	const int32_t ring_count = p.research_goals().count();
 	total += 4;
 	if (ring_count > 0) total += 4 * static_cast<uint32_t>(ring_count);
@@ -333,7 +333,7 @@ CIV3_THISCALL(player_write, 1) {
 		copy_landmass(p.cities_on_landmass().get());
 	}
 	for (const uint32_t io : {p.culture().addr, p.espionage()[0].addr, p.espionage()[1].addr}) {
-		const uint32_t n = civ3::call_virtual(c, io, DataIO::write, {bytes + offset});
+		const uint32_t n = civ3::call_virtual(c, io, DataIO::write_slot, {bytes + offset});
 		if (!n) return 0;
 		offset += n;
 	}
@@ -464,7 +464,7 @@ CIV3_THISCALL(player_read, 1) {
 		read_array(p.cities_on_landmass().get());
 	}
 	for (const uint32_t io : {p.culture().addr, p.espionage()[0].addr, p.espionage()[1].addr}) {
-		const uint32_t n = civ3::call_virtual(c, io, DataIO::read, {bytes + offset});
+		const uint32_t n = civ3::call_virtual(c, io, DataIO::read_slot, {bytes + offset});
 		if (!n) return 0;
 		offset += n;
 	}

@@ -106,8 +106,8 @@ Tile tile_there(Cpu& c, const Map& map, int32_t x, int32_t y) {
 	return civ3::direct<civ3::map::tile>(c, map, tile_index(map, x, y));
 }
 
-bool is_water(Cpu& c, const Tile& t) { return static_cast<uint8_t>(t.call_virtual(c, Tile::is_water)) != 0; }
-uint8_t territory(Cpu& c, const Tile& t) { return static_cast<uint8_t>(t.call_virtual(c, Tile::get_territory)); }
+bool is_water(Cpu& c, const Tile& t) { return static_cast<uint8_t>(t.call_virtual(c, Tile::is_water_slot)) != 0; }
+uint8_t territory(Cpu& c, const Tile& t) { return static_cast<uint8_t>(t.call_virtual(c, Tile::get_territory_slot)); }
 bool has(Cpu& c, const Tile& t, Tile::Slot slot) { return t.overlay(c, slot, 0); }
 
 // Whether the player has explored (x, y), and whether it sees it now.
@@ -131,7 +131,7 @@ bool safe_at_sea(Cpu& c, int32_t player) {
 // Whether the unit may enter the territory of a player it meets there (the
 // unit's virtual is_enemy_of_player).
 bool enemy_of(Cpu& c, const Unit& u, int32_t other, bool entering) {
-	return static_cast<uint8_t>(u.call_virtual(c, Unit::is_enemy_of_player, {static_cast<uint32_t>(other), static_cast<uint32_t>(entering)})) != 0;
+	return static_cast<uint8_t>(u.call_virtual(c, Unit::is_enemy_of_player_slot, {static_cast<uint32_t>(other), static_cast<uint32_t>(entering)})) != 0;
 }
 
 // Its moves left this turn, as clamp_int(max_move_points - moves_used, 0,
@@ -234,7 +234,7 @@ int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 				if (city >= 0 && city != player) return -1;
 				const int32_t building = direct<map::building_owner_at>(c, x, y);
 				if (building >= 0 && building != player) return -1;
-				if (here.overlay(c, Tile::has_camp, static_cast<uint32_t>(player))) return -1;
+				if (here.overlay(c, Tile::has_camp_slot, static_cast<uint32_t>(player))) return -1;
 			}
 			// A unit that cannot sink at sea steps onto a tile the player
 			// has not explored for a move at most (or the moves it has
@@ -294,7 +294,7 @@ int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 			} else if (explored(c, map, player, to_x, to_y)) {
 				h = direct<map::city_owner_at>(c, to_x, to_y);
 				if (h == -1) h = direct<map::building_owner_at>(c, to_x, to_y);
-				if (h == -1 && there.overlay(c, Tile::has_camp, static_cast<uint32_t>(player))) h = 0;
+				if (h == -1 && there.overlay(c, Tile::has_camp_slot, static_cast<uint32_t>(player))) h = 0;
 			}
 		} else {
 			h = direct<map::holder_at>(c, to_x, to_y, player, true);
@@ -347,7 +347,7 @@ int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 	// for one that takes all terrain as roads.
 	const auto along = [&](Tile::Slot road) {
 		if (!has(c, here, road) || !has(c, there, road)) return false;
-		if ((1u << direction) & here.call_virtual(c, Tile::get_rivers) & 0xFF) {
+		if ((1u << direction) & here.call_virtual(c, Tile::get_rivers_slot) & 0xFF) {
 			if (!knows(c, player, bridges)) return false;
 		}
 		return !foreign(held_here) && !foreign(held_there);
@@ -364,8 +364,8 @@ int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 	};
 	int32_t cost;
 	if (is_water(c, tile_there(c, map, to_x, to_y)) || is_water(c, tile_there(c, map, x, y))) cost = unit_cost(true);
-	else if (along(Tile::has_railroad)) cost = 0;
-	else if (along(Tile::has_road)) cost = 1;
+	else if (along(Tile::has_railroad_slot)) cost = 0;
+	else if (along(Tile::has_road_slot)) cost = 1;
 	else cost = unit_cost(false);
 	// Into a barricade of a player it has no right of passage from, all its
 	// moves left.
@@ -536,7 +536,7 @@ int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 				int32_t river = 0;
 				if (there == to) {
 					const int32_t bit = direction != 8 ? direction : 0;
-					if ((1u << bit) & tile(static_cast<int32_t>(here)).call_virtual(c, Tile::get_rivers) & 0xFF)
+					if ((1u << bit) & tile(static_cast<int32_t>(here)).call_virtual(c, Tile::get_rivers_slot) & 0xFF)
 						river = static_cast<int32_t>(rc::rd32(c.mem, globals::scenario_river_defence_bonus));
 				}
 				const int32_t buildings = direct_at<map::building_defence_bonus_at>(c, depth, nx, ny, player);
@@ -555,7 +555,7 @@ int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 			const uint32_t left = static_cast<uint32_t>(
 				plus(span(nx, to_x, map.width(), wraps_x), static_cast<uint32_t>(span(ny, to_y, map.height(), wraps_y))) / 2);
 			const auto railroad = [&] {
-				return t.overlay(c, Tile::has_railroad, 0) && !(held > 0 && held != player && !has_passage(c, player, held));
+				return t.overlay(c, Tile::has_railroad_slot, 0) && !(held > 0 && held != player && !has_passage(c, player, held));
 			};
 			next.estimate() = at_sea ? (left * static_cast<uint32_t>(rate) << 16) + total : railroad() ? left + total
 			                                                                                           : (left << 16) + total;

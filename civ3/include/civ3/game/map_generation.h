@@ -86,7 +86,7 @@ int32_t threshold(rc::Cpu& c, NoiseMap n, uint8_t percent);
 // the map's vtable's slots 0x78 and 0x7c.
 namespace map {
 
-// Slot 0x78: every tile reset to the terrain (Tile::reset), where 14 to 23
+// Slot 0x78: every tile reset to the terrain (Tile::reset_slot), where 14 to 23
 // stand for a base terrain with a feature or a landmark (`landmark_terrain`
 // below); the map's unknown_164 and seed cleared. With `renumber` the
 // landmasses are found again (slot 0x7c) and the terrain fixed (slot 0x80).

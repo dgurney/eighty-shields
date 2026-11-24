@@ -126,7 +126,7 @@ void ai_manage(Cpu& c, City city) {
 	const auto at = [&](uint32_t filter, int32_t a, int32_t b, int32_t d) {
 		return direct_at<map::count_units_at>(c, depth, int32_t{city.x()}, int32_t{city.y()}, filter, a, b, d);
 	};
-	const auto wanted = [&] { return static_cast<int32_t>(virtual_at(c, depth, city.addr, City::defenders_wanted)); };
+	const auto wanted = [&] { return static_cast<int32_t>(virtual_at(c, depth, city.addr, City::defenders_wanted_slot)); };
 	const auto turns = [&] {
 		return static_cast<int32_t>(method_at(c, depth, civ3_city_order_turns, city.addr, {order_id.addr, 1}));
 	};
@@ -155,7 +155,7 @@ void ai_manage(Cpu& c, City city) {
 		for (int32_t id = walk.first(direct_at<map::tile>(c, depth, map, index_of(map, city.x(), city.y())), depth); id != -1;
 		     id = walk.after()) {
 			const Unit u{c.mem, units.object(id)};
-			if (u && u.x() == city.x() && u.y() == city.y() && strategy(c, u.type(), s)) virtual_at(c, depth, u.addr, Unit::ai_upgrade);
+			if (u && u.x() == city.x() && u.y() == city.y() && strategy(c, u.type(), s)) virtual_at(c, depth, u.addr, Unit::ai_upgrade_slot);
 		}
 	};
 
@@ -181,7 +181,7 @@ void ai_manage(Cpu& c, City city) {
 			if (!static_cast<uint8_t>(method_at(c, depth, civ3_city_can_draft, city.addr, {0}))) break;
 			if (!static_cast<uint8_t>(method_at(c, depth, civ3_city_draft, city.addr))) break;
 		}
-		int32_t best = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_defender, {0, 1}));
+		int32_t best = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_defender_slot, {0, 1}));
 		if (best != -1) {
 			const int32_t defenders = strategy(c, best, 1) ? at(3, 1, -1, -1) : at(6, -1, 0, -1);
 			bool build = defenders < wanted();
@@ -190,7 +190,7 @@ void ai_manage(Cpu& c, City city) {
 				const int32_t attackers = static_cast<int32_t>(
 				    method_at(c, depth, civ3_player_strategy_units_on, player_at(own, c).addr, {0, u32(int32_t{land})}));
 				if (attackers < plus(times(cities, 2), 1)) {
-					best = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_attacker));
+					best = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_attacker_slot));
 					build = true;
 				} else {
 					build = defenders < plus(wanted(), 1);
@@ -220,9 +220,9 @@ void ai_manage(Cpu& c, City city) {
 		Field<int32_t>(c.mem, ask_count.addr) = 0;
 		Field<uint8_t>(c.mem, ask_a.addr) = 0;
 		Field<uint8_t>(c.mem, ask_b.addr) = 0;
-		if (static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::flag_needs, {ask_count.addr, ask_a.addr, ask_b.addr})) &&
+		if (static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::flag_needs_slot, {ask_count.addr, ask_a.addr, ask_b.addr})) &&
 		    turns() > 1 &&
-		    virtual_at(c, depth, city.addr, City::counts_unit, {0, u32(Field<int32_t>(c.mem, order_id.addr).get())}) != 0)
+		    virtual_at(c, depth, city.addr, City::counts_unit_slot, {0, u32(Field<int32_t>(c.mem, order_id.addr).get())}) != 0)
 			hurry(2);
 		const int32_t id = Field<int32_t>(c.mem, order_id.addr);
 		if (!direct_at<biq::unit_type::has_ability>(c, depth, type_of(c, id), 0xf) ||
@@ -266,7 +266,7 @@ void ai_manage(Cpu& c, City city) {
 	}
 	if (type != City::unit) return;
 	if (strategy(c, id, 0) || strategy(c, id, 1)) {
-		const int32_t best = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_defender, {0, 0}));
+		const int32_t best = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_defender_slot, {0, 0}));
 		if (best != Field<int32_t>(c.mem, order_id.addr) && best != -1) return;
 		const int32_t defenders = at(3, 1, -1, -1);
 		if (defenders >= wanted()) return;
@@ -282,7 +282,7 @@ void ai_manage(Cpu& c, City city) {
 				const Unit u{c.mem, units.object(i)};
 				if (!u || u.owner() != own || !strategy(c, u.type(), 10)) continue;
 				const int32_t there = map.largest_sea();
-				if (static_cast<int32_t>(virtual_at(c, depth, u.addr, Unit::adjacent_sea)) == there) ++ships;
+				if (static_cast<int32_t>(virtual_at(c, depth, u.addr, Unit::adjacent_sea_slot)) == there) ++ships;
 			}
 			if (ships != 0) return;
 		}

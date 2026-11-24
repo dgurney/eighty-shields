@@ -118,7 +118,7 @@ int32_t main_screen_end_mode(rc::Cpu& c, MainScreen self) {
 		if (self.mode() && self.mode() != MainScreen::mode_7f00) method_at(c, depth, civ3_main_screen_mode_path, self.addr);
 	}
 	Field<int32_t>(c.mem, globals::map_range_shown) = 0;
-	if (range_shown) call_virtual(c, self.addr, Window::refresh);
+	if (range_shown) call_virtual(c, self.addr, Window::refresh_slot);
 	return mode;
 }
 
@@ -183,7 +183,7 @@ void right_click_menu_wheel(rc::Cpu& c, uint32_t self, int32_t delta, int32_t, i
 	if (!hook) return;
 	const int32_t direction = Field<int32_t>(c.mem, self + scroll_direction_at);
 	if (!((delta < 0 && direction > 0) || (delta > 0 && direction < 0))) return;
-	if (call_indirect(c, hook, {0xfffffffe, self})) call_virtual(c, self, Window::refresh);
+	if (call_indirect(c, hook, {0xfffffffe, self})) call_virtual(c, self, Window::refresh_slot);
 }
 
 // The right-click menu's scroll by pages (right_click_menu_scroll): the

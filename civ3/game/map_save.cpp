@@ -62,13 +62,13 @@ uint32_t world_write(Cpu& c, DataIO io, uint32_t bytes) {
 		n += k;
 	}
 	for (uint16_t i = 0; i < m.tile_count(); ++i) {
-		const uint32_t k = tile_of(c, m, i).io().call_virtual(c, DataIO::write, {bytes + n});
+		const uint32_t k = tile_of(c, m, i).io().call_virtual(c, DataIO::write_slot, {bytes + n});
 		if (!k) return 0;
 		n += k;
 	}
 	for (int32_t k = 0; k < static_cast<int32_t>(m.call_virtual(c, Map::continent_count_slot)); k = (k + 1) & 0xffff) {
 		const Continent landmass(c, m.call_virtual(c, Map::continent_slot, {u32(k)}));
-		const uint32_t r = landmass.io().call_virtual(c, DataIO::write, {bytes + n});
+		const uint32_t r = landmass.io().call_virtual(c, DataIO::write_slot, {bytes + n});
 		if (!r) return 0;
 		n += r;
 	}
@@ -100,14 +100,14 @@ uint32_t world_read(Cpu& c, DataIO io, uint32_t bytes) {
 	m.wrap_flags() = wraps;
 	Field<int32_t>(c.mem, globals::tile_record_version) = -1;
 	for (uint16_t i = 0; i < m.tile_count(); ++i) {
-		const uint32_t r = tile_of(c, m, i).io().call_virtual(c, DataIO::read, {bytes + n});
+		const uint32_t r = tile_of(c, m, i).io().call_virtual(c, DataIO::read_slot, {bytes + n});
 		if (!r) return 0;
 		n += r;
 	}
 	direct<make_continents>(c, m, static_cast<int32_t>(m.call_virtual(c, Map::continent_count_slot)));
 	for (int32_t k2 = 0; k2 < static_cast<int32_t>(m.call_virtual(c, Map::continent_count_slot)); k2 = (k2 + 1) & 0xffff) {
 		const Continent landmass(c, m.call_virtual(c, Map::continent_slot, {u32(k2)}));
-		const uint32_t r = landmass.io().call_virtual(c, DataIO::read, {bytes + n});
+		const uint32_t r = landmass.io().call_virtual(c, DataIO::read_slot, {bytes + n});
 		if (!r) return 0;
 		n += r;
 	}
@@ -148,7 +148,7 @@ uint32_t world_record_size(Cpu& c, DataIO io) {
 	}
 	for (int32_t k = 0; k < static_cast<int32_t>(m.call_virtual(c, Map::continent_count_slot)); ++k) {
 		const Continent landmass(c, m.call_virtual(c, Map::continent_slot, {u32(k)}));
-		n += landmass.io().call_virtual(c, DataIO::record_size);
+		n += landmass.io().call_virtual(c, DataIO::record_size_slot);
 	}
 	if (m.resource_counts()) n += good_count(c) * 4;
 	// The tile's destructor, inlined as the original's.

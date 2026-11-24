@@ -118,7 +118,7 @@ uint32_t check_box_marked(rc::Cpu&, CheckBox self, uint32_t row) {
 
 void check_box_set_checked(rc::Cpu& c, CheckBox self, uint32_t mask) {
 	self.base().selected() = static_cast<int32_t>(mask);
-	call_virtual(c, self.window().addr, Window::refresh);
+	call_virtual(c, self.window().addr, Window::refresh_slot);
 }
 
 } // namespace civ3::ui

@@ -410,7 +410,7 @@ void wait_dialog_build(rc::Cpu& c, MpWaitDialog self) {
 		drop.images()[2] = self.drop_images()[2].addr;
 		const uint32_t font = call_at(c, depth, civ3_font_get, {0xe, 0, 0});
 		method_at(c, depth, civ3_surface_set_font, drop.control().form().surface().addr, {font, 0, 0, 0});
-		virtual_at(c, depth, drop.addr, Window::refresh);
+		virtual_at(c, depth, drop.addr, Window::refresh_slot);
 		virtual_at(c, depth, drop.addr, 0x08);
 	}
 	self.unknown_ce4() = 0;

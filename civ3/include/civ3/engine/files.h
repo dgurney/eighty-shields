@@ -77,6 +77,9 @@ struct StringPool : View<StringPool, StringPoolLayout> {
 	CIV3_FIELDS(vtable, filled)
 };
 
+CIV3_GLOBAL(the_text_buffer, text_buffer, StringPool);
+CIV3_GLOBAL(temp_str, temp_str, char[0x1000]);
+
 // The engine's mapped file (0x0062ae90), 0x14 bytes: a file mapped
 // into memory whole, read-only.
 struct MappedFileLayout {

@@ -143,14 +143,14 @@ CIV3_THISCALL(radio_list_chosen, 2) {
 }
 
 CIV3_THISCALL(radio_list_refresh, 1) {
-	return civ3::call_virtual(c, vbase(c, c.ecx - radio_form, 4), civ3::Window::refresh);
+	return civ3::call_virtual(c, vbase(c, c.ecx - radio_form, 4), civ3::Window::refresh_slot);
 }
 
 CIV3_THISCALL(radio_list_forget_hover, 2) {
 	const uint32_t self = c.ecx - radio_form, base = vbase(c, self, 8);
 	rc::wr32(c.mem, base + 0xf4, u32(-1));
 	rc::wr32(c.mem, base + 0xf8, u32(-1));
-	return civ3::call_virtual(c, vbase(c, self, 4), civ3::Window::refresh);
+	return civ3::call_virtual(c, vbase(c, self, 4), civ3::Window::refresh_slot);
 }
 
 void civ3::ui::radio_list_destruct(rc::Cpu& c, Form form) { destruct_radio_list(c, 0, form); }

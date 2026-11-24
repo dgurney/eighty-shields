@@ -323,7 +323,7 @@ bool controls_tile(rc::Cpu& c, City city, int32_t n, bool consider_enemies) {
 	const int32_t x = direct_at<map::wrap_x>(c, depth, map, plus(city.x(), Field<int32_t>(c.mem, dx)));
 	const int32_t y = wrapped(plus(city.y(), Field<int32_t>(c.mem, dy)), map.height(), map.wrap_flags() & Map::wraps_y);
 	if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) return false;
-	if (static_cast<uint8_t>(tile_there(c, depth, x, y).call_virtual(c, Tile::get_territory)) != city.owner())
+	if (static_cast<uint8_t>(tile_there(c, depth, x, y).call_virtual(c, Tile::get_territory_slot)) != city.owner())
 		return false;
 	if (!consider_enemies || !direct_at<map::in_bounds>(c, depth, map, x, y)) return true;
 	const units::Stack s{c, c.esp + 4};
@@ -423,7 +423,7 @@ bool can_build_improvement(rc::Cpu& c, City city, int32_t b, uint32_t strict) {
 				const int32_t y = wrapped(plus(city.y(), Field<int32_t>(c.mem, dy)), map.height(),
 				                          map.wrap_flags() & Map::wraps_y);
 				if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
-				if (static_cast<uint8_t>(tile_there(c, depth, x, y).call_virtual(c, Tile::get_territory)) != city.owner())
+				if (static_cast<uint8_t>(tile_there(c, depth, x, y).call_virtual(c, Tile::get_territory_slot)) != city.owner())
 					continue;
 				const Tile t = tile_there(c, depth, x, y);
 				const uint32_t seen = method_at(c, depth, civ3_tile_resource_visible_to, t.addr, {u32(city.owner())});
@@ -812,8 +812,8 @@ bool on_sea(rc::Cpu& c, City city, int32_t sea) {
 	for (int32_t n = 1; n < 9; ++n) {
 		const auto [x, y] = around(c, depth, dx, dy, n, city);
 		if (!on_map(c, x, y)) continue;
-		if (!static_cast<uint8_t>(tile_there(c, depth, x, y).call_virtual(c, Tile::is_water))) continue;
-		if (static_cast<int16_t>(tile_there(c, depth, x, y).call_virtual(c, Tile::get_landmass)) == sea) return true;
+		if (!static_cast<uint8_t>(tile_there(c, depth, x, y).call_virtual(c, Tile::is_water_slot))) continue;
+		if (static_cast<int16_t>(tile_there(c, depth, x, y).call_virtual(c, Tile::get_landmass_slot)) == sea) return true;
 	}
 	return false;
 }
@@ -882,7 +882,7 @@ int32_t building_defence_bonus_at(rc::Cpu& c, int32_t x, int32_t y, int32_t play
 	int32_t bonus = 0;
 	bool of_tile = true;
 	if (direct<in_bounds>(c, the_map(c), x, y)) {
-		const auto id = static_cast<int16_t>(tile_there(c, 0, x, y).call_virtual(c, Tile::get_city));
+		const auto id = static_cast<int16_t>(tile_there(c, 0, x, y).call_virtual(c, Tile::get_city_slot));
 		const City city{c, direct<id_list::object>(c, the_city_list(c), int32_t{id})};
 		if (city) {
 			of_tile = false;
@@ -897,7 +897,7 @@ int32_t building_defence_bonus_at(rc::Cpu& c, int32_t x, int32_t y, int32_t play
 	}
 	if (of_tile) {
 		const int32_t fortress = Field<int32_t>(c.mem, globals::scenario_fortress_defence_bonus);
-		if (tile_there(c, 0, x, y).overlay(c, Tile::has_fortress, 0)) bonus = fortress;
+		if (tile_there(c, 0, x, y).overlay(c, Tile::has_fortress_slot, 0)) bonus = fortress;
 		else if (tile_there(c, 0, x, y).overlay(c, Tile::has_barricade, 0)) bonus = plus(fortress, fortress);
 	}
 	if (player == -1) return bonus;

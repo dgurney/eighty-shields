@@ -163,7 +163,7 @@ void credits_set_up(rc::Cpu& c, Credits self) {
 	rc::wr8(c.mem, globals::temp_str, 0);
 	copy_str(c, globals::temp_str, label_text(c, 0, labels::exit_word));
 	direct<button_set_tooltip>(c, button, gaddr<const char>(globals::temp_str));
-	call_virtual(c, button.addr, Window::close);
+	call_virtual(c, button.addr, Window::close_slot);
 	call_method(c, civ3_surface_set_font, self.form().surface().addr, {self.scroll_font().get(), 0, 0, 0});
 }
 
@@ -436,7 +436,7 @@ void credits_draw(rc::Cpu& c, Credits self) {
 	// to none), which they would draw.
 	while (platform_at<platform::input::show_cursor>(c, depth, false) >= 0) {
 	}
-	if (method_at(c, depth, civ3_window_shown, self.button_59c().addr)) virtual_at(c, depth, self.button_59c().addr, Window::close);
+	if (method_at(c, depth, civ3_window_shown, self.button_59c().addr)) virtual_at(c, depth, self.button_59c().addr, Window::close_slot);
 	if (self.stage() == scroll) {
 		self.stage() = background_fade;
 		self.step_time() = now();
@@ -494,7 +494,7 @@ void credits_run(rc::Cpu& c, Credits self) {
 	self.stage() = 0;
 	self.alpha() = 1.0f;
 	direct<window_open>(c, self.form().window(), 0u);
-	virtual_at(c, 0, self.button_59c().addr, Window::open, {0});
+	virtual_at(c, 0, self.button_59c().addr, Window::open_slot, {0});
 	self.stage() = pictures;
 	self.entry_shown() = 0;
 	drain();
@@ -505,7 +505,7 @@ void credits_run(rc::Cpu& c, Credits self) {
 		// The original's own test, after every wait too.
 		if (now() - self.ticked() > tick_ms) {
 			self.ticked() = now();
-			virtual_at(c, 0, self.addr, Window::refresh);
+			virtual_at(c, 0, self.addr, Window::refresh_slot);
 			drain();
 		} else {
 			// The only change from the original, which spins on the clock
@@ -514,7 +514,7 @@ void credits_run(rc::Cpu& c, Credits self) {
 		}
 	}
 	call(c, civ3_play_sound_effect, {whoosh});
-	virtual_at(c, 0, self.addr, Window::close);
+	virtual_at(c, 0, self.addr, Window::close_slot);
 	method_at(c, 0, civ3_form_reset, self.addr);
 	call(c, civ3_window_show, {globals::main_screen});
 	while (platform_at<platform::input::show_cursor>(c, 0, true) < 0) {

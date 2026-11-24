@@ -122,9 +122,9 @@ void show_cities_bar(rc::Cpu& c, uint32_t depth, uint32_t self) {
 	if (i32(c, self + S::city_count) > 0xd) {
 		rc::wr32(c.mem, self + S::first_city, 0);
 		direct_at<scroll_bar_set_range>(c, depth, bar, 0, i32(c, self + S::city_count) - 0xd);
-		virtual_at(c, depth, bar.addr, Window::open, {0});
+		virtual_at(c, depth, bar.addr, Window::open_slot, {0});
 	} else {
-		virtual_at(c, depth, bar.addr, Window::close);
+		virtual_at(c, depth, bar.addr, Window::close_slot);
 	}
 }
 
@@ -137,8 +137,8 @@ void reopen(rc::Cpu& c, uint32_t depth, uint32_t self, int32_t row) {
 	}
 	direct_at<espionage_screen_setup>(c, depth, self, row);
 	direct_at<window_open>(c, depth, Window(c, self), 0u);
-	virtual_at(c, depth, self + S::ok_button, Window::open, {0});
-	virtual_at(c, depth, self + S::close_button, Window::open, {0});
+	virtual_at(c, depth, self + S::ok_button, Window::open_slot, {0});
+	virtual_at(c, depth, self + S::close_button, Window::open_slot, {0});
 	call_at(c, depth, civ3_close_popups, {0});
 	virtual_at(c, depth, self, 0x110, {0, 0, 0});
 }
@@ -217,7 +217,7 @@ void espionage_screen_setup(rc::Cpu& c, uint32_t self, int32_t row) {
 		for (uint32_t k = 0; k < 3; ++k) button.images()[k] = sprites + 0x2c * k;
 		direct_at<button_set_tooltip>(c, depth, button, gaddr<const char>(label(c, depth, tooltip)));
 		rc::wr32(c.mem, button.addr + 0x630, 0);
-		virtual_at(c, depth, button.addr, Window::close);
+		virtual_at(c, depth, button.addr, Window::close_slot);
 	};
 	make_button(S::ok_button, 0, x0 + 0x3c0, globals::ok_button_sprites, 0x374);
 	make_button(S::close_button, -1, x0 + 0x3de, globals::close_button_sprites, 0x378);
@@ -279,14 +279,14 @@ void espionage_screen_draw(rc::Cpu& c, uint32_t self) {
 	const auto field = [&](uint32_t at) { return i32(c, self + at); };
 	const int32_t chosen = field(S::chosen);
 	if (chosen > 0 && !in_game(c, chosen)) {
-		call_virtual(c, self, Window::close);
+		call_virtual(c, self, Window::close_slot);
 		reopen(c, 0, self, -1);
 		return;
 	}
 	const int32_t mine = me(c);
 	if (!in_game(c, mine)) {
 		rc::wr8(c.mem, self + S::open, 0);
-		call_virtual(c, self, Window::close);
+		call_virtual(c, self, Window::close_slot);
 		return;
 	}
 	const Player player_me = player(c, u32(mine));
@@ -532,9 +532,9 @@ void espionage_screen_draw(rc::Cpu& c, uint32_t self) {
 void espionage_screen_close(rc::Cpu& c, uint32_t self) {
 	const bool shown = call_method(c, civ3_window_shown, self) != 0;
 	direct<window_close>(c, Window(c, self));
-	call_virtual(c, self + S::rows_bar, Window::close);
+	call_virtual(c, self + S::rows_bar, Window::close_slot);
 	rc::wr32(c.mem, self + S::first_row, 0);
-	call_virtual(c, self + S::cities_bar, Window::close);
+	call_virtual(c, self + S::cities_bar, Window::close_slot);
 	rc::wr32(c.mem, self + S::first_city, 0);
 	if (!shown) return;
 	call(c, civ3_play_sound_effect, {0});
@@ -555,20 +555,20 @@ void espionage_screen_close(rc::Cpu& c, uint32_t self) {
 void espionage_screen_on_button(rc::Cpu& c, uint32_t self, int32_t id) {
 	if (id != -1 && id != 0) return;
 	rc::wr8(c.mem, self + S::open, 0);
-	call_virtual(c, self, Window::close);
+	call_virtual(c, self, Window::close_slot);
 }
 
 int32_t espionage_screen_on_key(rc::Cpu& c, uint32_t self, int32_t, int32_t key) {
 	if (key == 0xd || key == 0x1b) {
 		rc::wr8(c.mem, self + S::open, 0);
-		call_virtual(c, self, Window::close);
+		call_virtual(c, self, Window::close_slot);
 	}
 	return 1;
 }
 
 void espionage_screen_scrolled(rc::Cpu& c, uint32_t self, int32_t bar, int32_t position) {
 	rc::wr32(c.mem, self + S::first_row + 4 * u32(bar), u32(position));
-	call_virtual(c, self, Window::refresh);
+	call_virtual(c, self, Window::refresh_slot);
 }
 
 void espionage_screen_on_wheel(rc::Cpu& c, uint32_t self, int32_t delta, int32_t x, int32_t y) {
@@ -595,7 +595,7 @@ void espionage_screen_on_wheel(rc::Cpu& c, uint32_t self, int32_t delta, int32_t
 	}
 	rc::wr32(c.mem, first, u32(position));
 	direct<scroll_bar_set_position>(c, ScrollBar(c, self + S::rows_bar + 0x13c0 * bar), position);
-	call_virtual(c, self, Window::refresh);
+	call_virtual(c, self, Window::refresh_slot);
 }
 
 void espionage_screen_on_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
@@ -614,7 +614,7 @@ void espionage_screen_on_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 		call_method(c, civ3_window_set_cursor, self, {0x7f00});
 		rc::wr8(c.mem, self + S::cursor_set, 0);
 	}
-	if (before != now) call_virtual(c, self, Window::refresh);
+	if (before != now) call_virtual(c, self, Window::refresh_slot);
 }
 
 void espionage_screen_on_right(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
@@ -674,10 +674,10 @@ void espionage_screen_on_left(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 	}
 	if (hit >= 0x38 && hit < 0x3b) set(S::level, hit - 0x38);
 	if (hit < 0x3b || hit >= 0x3d) {
-		virtual_at(c, depth, self, Window::refresh);
+		virtual_at(c, depth, self, Window::refresh_slot);
 		return;
 	}
-	virtual_at(c, depth, self, Window::close);
+	virtual_at(c, depth, self, Window::close_slot);
 	if (hit == 0x3b) {
 		const int32_t target = field(S::target), chosen = field(S::chosen);
 		const uint32_t city = the_city_list(c).object(target);

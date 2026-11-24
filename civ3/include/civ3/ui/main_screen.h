@@ -11,6 +11,7 @@
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/popup.h"
 #include "civ3/guest/view.h"
 
 namespace civ3 {
@@ -127,7 +128,9 @@ struct MainScreenLayout {
 	static constexpr bool partial = true;
 
 	uint32_t vtable;                   // 0x0000
-	uint8_t pad0[0x574 - 0x4];
+	uint8_t pad0a[0x274 - 0x4];
+	embed<Surface> surface;            // 0x0274, the Form base's drawing surface
+	uint8_t pad0b[0x574 - 0x52c];
 	embed<DataIO> cnsl;                // 0x0574, the record "CNSL" that a save holds
 	embed<MapMessage> map_messages[50]; // 0x0590
 	uint8_t pad1[0x4d74 - 0x4d70];
@@ -224,7 +227,8 @@ struct MainScreenLayout {
 	uint32_t map_view;                 // 0x15b70, the map view's object (its vtable)
 	uint8_t pad9h[0x16688 - 0x15b74];
 	uint32_t map_view_flags;           // 0x16688
-	uint8_t pad9i[0x18d40 - 0x1668c];
+	embed<Popup> game_popup;           // 0x1668c, used for a civilization's destruction summary
+	uint8_t pad9i[0x18d40 - 0x1668c - sizeof(PopupLayout)];
 	uint32_t cursor_object;            // 0x18d40
 	uint8_t pad9j[0x19448 - 0x18d44];
 	int32_t main_gui_map_box[4];       // 0x19448, the interface's boxes[0], its map's
@@ -279,13 +283,13 @@ static_assert(offsetof(MainScreenLayout, mouse_x) == 0x2e1b0);
 
 struct MainScreen : View<MainScreen, MainScreenLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, cnsl, map_messages, current_unit, double_clicked, clicked_city, clicked_box_part, clicked_unit,
+	CIV3_FIELDS(vtable, surface, cnsl, map_messages, current_unit, double_clicked, clicked_city, clicked_box_part, clicked_unit,
 	            click_timer, scroll_speed, screen_player, site_unit, site_x, site_y, site_sides, units_listed, left_held, hold_timer,
 	            dirty_area, screen_tile_left, screen_tile_right, screen_tile_top, screen_tile_bottom, dragging,
 	            drag, unknown_4e94, joining, joining_ctrl, scroll_x, scroll_y, debug_player, debug_type,
 	            debug_experience, mode_city, city_font, city_font_size, map_font, map_font_size, completed_unit_cycle, ambient_sound, blink, mode, mode_5,
 	            unknown_4ed4, turn_window, main_gui, cursor_busy_flag, main_gui_open, main_gui_units_control, turn_panel_3,
-	            turn_panel_2, turn_panel_1, cursor_handle, map_view, map_view_flags, cursor_object, selectable,
+	            turn_panel_2, turn_panel_1, cursor_handle, map_view, map_view_flags, game_popup, cursor_object, selectable,
 	            cycle_cursor, turn_timer, main_menu_line, turn_waiting, loading, map_list, goto_shown,
 	            city_site_drawn, mouse_x, mouse_y, animator)
 
@@ -298,8 +302,9 @@ struct MainScreen : View<MainScreen, MainScreenLayout> {
 	static constexpr int32_t mode_7f00 = 0x7f00;
 };
 
-// The main screen (globals::main_screen).
-inline MainScreen the_main_screen(const rc::Cpu& c) { return {c, globals::main_screen}; }
+static_assert(offsetof(MainScreenLayout, surface) == Form::surface_at);
+static_assert(offsetof(MainScreenLayout, game_popup) == MainScreen::popup_at);
+CIV3_GLOBAL(the_main_screen, main_screen, MainScreen);
 
 // A unit command's button on the main screen's interface (C3X's
 // Command_Button), 0x6dc bytes: a button, the command it issues and the
@@ -533,6 +538,8 @@ struct MainGui : View<MainGui, MainGuiLayout> {
 	// command buttons' (C3X's Main_GUI_Buttons), from the map's.
 	static constexpr int32_t first_button = 0x2a;
 };
+
+CIV3_GLOBAL(the_main_gui, main_gui, MainGui);
 
 namespace ui {
 

@@ -471,7 +471,7 @@ fn form_at(cx: &mut Cx, edge: Option<usize>, place_at: Option<i64>) -> R<i64> {
         cx.rng.choice(&listed)
     };
     data.put(CITY, &d(city));
-    // The city's vtable, whose put to work of its citizens (slot 0x38, City::assign_citizens) a citizen added
+    // The city's vtable, whose put to work of its citizens (slot 0x38, City::assign_citizens_slot) a citizen added
     // by the debug mode's 'A' calls (city_add_population): a callback, as that slot's own tests check it.
     // And its owner's race, a civilization past the barbarians', which the new citizen is of; and the count of
     // the queue's rows kept as its fill makes them (marks::list_rows), which Shift+Delete reads again.

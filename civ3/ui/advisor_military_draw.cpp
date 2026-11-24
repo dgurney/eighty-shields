@@ -268,7 +268,7 @@ void military_advisor_scrolled(rc::Cpu& c, uint32_t self, int32_t id) {
 		default: break;
 		}
 	}
-	call_virtual(c, self, Window::refresh);
+	call_virtual(c, self, Window::refresh_slot);
 }
 
 void military_advisor_draw_map(rc::Cpu& c, uint32_t self, bool redraw, int32_t x, int32_t y) {

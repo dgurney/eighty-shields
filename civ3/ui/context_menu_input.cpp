@@ -288,7 +288,7 @@ CIV3_THISCALL(context_menu_mouse_move, 2) {
 	}
 	if (self.chosen() != -1) {
 		self.chosen() = -1;
-		civ3::call_virtual(c, self.addr, civ3::Window::refresh);
+		civ3::call_virtual(c, self.addr, civ3::Window::refresh_slot);
 	}
 	if (self.owner()) {
 		const uint32_t x = c.esp + 4, y = c.esp + 8;
@@ -308,7 +308,7 @@ CIV3_THISCALL(context_menu_mouse_down, 2) {
 	surface_rect(c, self, rect);
 	uint32_t result = civ3::platform_at<platform::rect::contains>(c, rect_depth, rect.addr, u32(x), u32(y));
 	if (result) return result;
-	civ3::virtual_at(c, rect_depth, self.addr, civ3::Window::close);
+	civ3::virtual_at(c, rect_depth, self.addr, civ3::Window::close_slot);
 	result = civ3::call_at(c, rect_depth, civ3_game_prepare_screens);
 	self.chosen() = -1;
 	if (const uint32_t owner = self.owner()) {
@@ -336,14 +336,14 @@ CIV3_THISCALL(context_menu_mouse_up, 2) {
 	self.chosen() = row;
 	self.chosen() = item_at_row(self, row);
 	const int32_t k = self.chosen();
-	if (k == -1) return civ3::virtual_at(c, rect_depth, self.addr, civ3::Window::refresh);
+	if (k == -1) return civ3::virtual_at(c, rect_depth, self.addr, civ3::Window::refresh_slot);
 	if (k < ContextMenu::capacity && k >= 0 && self.items()[u32(k)].id() == -2) {
 		if (const uint32_t hook = self.hook()) {
 			if (civ3::call_indirect_at(c, rect_depth, hook, {u32(-2), self.addr}))
-				return civ3::virtual_at(c, rect_depth, self.addr, civ3::Window::refresh);
+				return civ3::virtual_at(c, rect_depth, self.addr, civ3::Window::refresh_slot);
 		}
 	}
-	return civ3::virtual_at(c, rect_depth, self.addr, civ3::Window::close);
+	return civ3::virtual_at(c, rect_depth, self.addr, civ3::Window::close_slot);
 }
 
 // The right button's press and release (slots 0x84 and 0x88), the left's.
@@ -369,11 +369,11 @@ CIV3_THISCALL(context_menu_key_down, 2) {
 	};
 	switch (key) {
 	case 0x0d:
-		civ3::call_virtual(c, self.addr, civ3::Window::end_modal);
+		civ3::call_virtual(c, self.addr, civ3::Window::end_modal_slot);
 		return 1;
 	case 0x1b:
 		self.chosen() = -1;
-		civ3::call_virtual(c, self.addr, civ3::Window::end_modal);
+		civ3::call_virtual(c, self.addr, civ3::Window::end_modal_slot);
 		return 1;
 	case 0x26:
 	case 0x68: {
@@ -410,8 +410,8 @@ CIV3_THISCALL(context_menu_key_down, 2) {
 		const int32_t letter = static_cast<int8_t>(rc::rd8(c.mem, item.key().get()));
 		if (letter == upper || letter == lower) {
 			self.chosen() = k;
-			civ3::call_virtual(c, self.addr, civ3::Window::refresh);
-			civ3::call_virtual(c, self.addr, civ3::Window::end_modal);
+			civ3::call_virtual(c, self.addr, civ3::Window::refresh_slot);
+			civ3::call_virtual(c, self.addr, civ3::Window::end_modal_slot);
 			return 1;
 		}
 	}

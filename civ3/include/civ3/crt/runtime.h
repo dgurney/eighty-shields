@@ -8,7 +8,7 @@
 // crt).
 #pragma once
 
-#include "civ3/guest/native.h"
+#include "civ3/guest/code.h"
 #include "civ3/guest/view.h"
 
 #include <string_view>
@@ -68,6 +68,7 @@ struct FindData : View<FindData, FindDataLayout> {
 };
 
 namespace crt {
+gaddr<char> strncpy(rc::Cpu& c, gaddr<char> dst, gaddr<const char> src, uint32_t count); // raw: typed CRT entry
 
 // The heap (civ3/crt/heap.cpp). free and operator delete return nothing:
 // eax is what its path leaves there, which callers pass on.
@@ -113,6 +114,11 @@ int32_t _findclose(rc::Cpu& c, int32_t search);
 // rand's state of the calling thread (civ3/crt/rand.cpp), which srand sets,
 // for the state hash.
 uint32_t rand_state();
+uint32_t rand(rc::Cpu& c);
+void srand(rc::Cpu& c, uint32_t seed);
+
+using SortCompare = Code<int32_t(gaddr<const void>, gaddr<const void>)>;
+void qsort(rc::Cpu& c, gaddr<void> array, uint32_t count, uint32_t width, SortCompare compare);
 
 // The compiler's helpers (civ3/crt/helpers.cpp). The iterators
 // call the thiscall constructor or destructor at a guest address on each
@@ -155,3 +161,9 @@ CIV3_NATIVE(cdecl, civ3::crt::_findclose, _findclose);
 CIV3_NATIVE(stdcall, civ3::crt::eh_vector_constructor_iterator, eh_vector_constructor_iterator);
 CIV3_NATIVE(stdcall, civ3::crt::eh_vector_vb_constructor_iterator, eh_vector_vb_constructor_iterator);
 CIV3_NATIVE(stdcall, civ3::crt::eh_vector_destructor_iterator, eh_vector_destructor_iterator);
+
+CIV3_NATIVE(cdecl, civ3::crt::rand, rand);
+CIV3_NATIVE(cdecl, civ3::crt::srand, srand);
+CIV3_NATIVE(cdecl, civ3::crt::qsort, qsort);
+
+CIV3_NATIVE(cdecl, civ3::crt::strncpy, strncpy);

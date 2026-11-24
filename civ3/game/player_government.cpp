@@ -133,7 +133,7 @@ Tile tile_at(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
 	return civ3::direct_at<civ3::map::tile>(c, depth, map, index);
 }
 int32_t territory(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
-	return static_cast<int32_t>(civ3::virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::get_territory) & 0xFF);
+	return static_cast<int32_t>(civ3::virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::get_territory_slot) & 0xFF);
 }
 
 // The popup's destructor as the revolution's confirmation inlines it: its
@@ -161,7 +161,7 @@ namespace civ3::players {
 // most 3 and reads the city count again for the second.
 int32_t anarchy_length(rc::Cpu& c, int32_t id) {
 	if (static_cast<uint8_t>(virtual_at(c, 4, civ_of(c, nth<int32_t>(c, globals::players_race, id)).addr,
-	                                    biq::Civilization::has_trait, {trait_short_anarchy})))
+	                                    biq::Civilization::has_trait_slot, {trait_short_anarchy})))
 		return least_anarchy;
 	constexpr uint32_t depth = 0x10;
 	const Game game = the_game(c);

@@ -43,7 +43,7 @@ void set_position(rc::Cpu& c, uint32_t self, int32_t id, uint32_t v) {
 	} else {
 		rc::wr32(c.mem, self + 0x3d38 + 4 * u32(id - 20), v);
 	}
-	call_virtual(c, self, Window::refresh);
+	call_virtual(c, self, Window::refresh_slot);
 }
 
 } // namespace

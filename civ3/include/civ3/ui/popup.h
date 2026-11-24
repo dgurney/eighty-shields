@@ -5,10 +5,15 @@
 // game's code constructs on its stack are the same class.
 #pragma once
 
+#include "civ3/guest/virtual.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/list_box.h"
 
 namespace civ3 {
+
+// script_set_path (0x00613760) accepts fewer than 0x50 characters.
+CIV3_GLOBAL(script_path, script_path, char[0x50]);
+CIV3_GLOBAL(entered_text, entered_text, char[0xa000]);
 
 // The popup (constructor popup_construct, vtable popup_base_vtable, its
 // surface's popup_part_base_vtable; C3X's PopupForm), 0x2134 bytes. The
@@ -232,6 +237,7 @@ struct Popup : View<Popup, PopupLayout> {
 
 	// The game's popup form, which derives from the popup.
 	static constexpr uint32_t game_popup_size = 0x26b4;
+	CIV3_VIRTUAL(set_script_text, text_slot, int32_t(gaddr<const char>, gaddr<const char>, int32_t, uint32_t, uint32_t, uint32_t))
 };
 
 // The game's popup form (popup_form; C3X's Popup_Form), a popup with an

@@ -87,7 +87,7 @@ constexpr uint32_t regions_at = 0x5bd4;
 constexpr uint32_t arrow_at = 0x5c34, meter_at = 0x5c38, view_icons_at = 0x5c3c, map_at = 0x5c40;
 constexpr uint32_t rows_bar_at = 0x5c44, buildings_bar_at = 0x7004;
 // The window's slots.
-constexpr uint32_t slot_show = 0x4, slot_hide = 0x8, slot_refresh = Window::refresh, slot_command = 0xd4;
+constexpr uint32_t slot_show = 0x4, slot_hide = 0x8, slot_refresh = Window::refresh_slot, slot_command = 0xd4;
 constexpr uint32_t player_size = 0x20e4;
 constexpr uint32_t building_size = 0x110;
 constexpr uint32_t rows = 8, building_rows = 7;

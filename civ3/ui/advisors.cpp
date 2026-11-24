@@ -257,7 +257,7 @@ void advisor_say_skipping(rc::Cpu& c, uint32_t depth, uint32_t self, uint32_t na
 
 namespace {
 
-// A civilization's name (Civilization::get_name) or leader's title.
+// A civilization's name (Civilization::get_name_slot) or leader's title.
 uint32_t race_text(rc::Cpu& c, uint32_t depth, int32_t p, uint32_t slot) {
 	const uint32_t race = rc::rd32(c.mem, globals::scenario_civilizations) +
 	                      u32(player(c, p).race()) * sizeof(biq::Civilization::Layout);
@@ -455,8 +455,8 @@ bool advisor_quip(rc::Cpu& c, AdvisorWords self, int32_t advisor) {
 			for (int32_t p = (rand() % 32) & 0xffff, k = 0; !said && k < 32; ++k) {
 				p = (p + 1) % 32;
 				if (!in_game(p) || p == me() || p == 0 || !met(p)) continue;
-				call_at(c, depth, civ3_text_param_string, {0, race_text(c, depth, me(), biq::Civilization::get_name), ~0u, ~0u});
-				call_at(c, depth, civ3_text_param_string, {1, race_text(c, depth, p, biq::Civilization::get_name), ~0u, ~0u});
+				call_at(c, depth, civ3_text_param_string, {0, race_text(c, depth, me(), biq::Civilization::get_name_slot), ~0u, ~0u});
+				call_at(c, depth, civ3_text_param_string, {1, race_text(c, depth, p, biq::Civilization::get_name_slot), ~0u, ~0u});
 				advisor_say_skipping(c, depth, self.addr, globals::str_quip_goodevil, words(3));
 				said = true;
 			}

@@ -209,7 +209,7 @@ void military_advisor_city_row_hit(rc::Cpu& c, uint32_t self, int32_t p, int32_t
 		const uint32_t tile = method_at(c, depth, civ3_map_tile, globals::map, {index});
 		const TileUnits list = the_tile_units(c);
 		const IdList units = the_unit_list(c);
-		const int32_t first = i32(virtual_at(c, depth + 4, tile, Tile::get_unit));
+		const int32_t first = i32(virtual_at(c, depth + 4, tile, Tile::get_unit_slot));
 		for (int32_t id = i32(method_at(c, depth, civ3_tile_units_get, list.addr, {u32(first), next})); id != -1;) {
 			if (const uint32_t u = units.object(id)) {
 				const bool leader = static_cast<uint8_t>(method_at(c, depth, civ3_unit_is_leader, u)) != 0;

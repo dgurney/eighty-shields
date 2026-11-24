@@ -281,7 +281,7 @@ int32_t context_menu_chosen(rc::Cpu&, ContextMenu self) {
 }
 
 void window_dismiss(rc::Cpu& c, Window self) {
-	call_virtual(c, self.addr, Window::end_modal);
+	call_virtual(c, self.addr, Window::end_modal_slot);
 	call_method(c, civ3_window_close, self.addr);
 }
 

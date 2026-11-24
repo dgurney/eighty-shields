@@ -17,6 +17,7 @@
 #include "civ3/guest/frame.h"
 #include "civ3/guest/view.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -56,6 +57,13 @@ struct Bytes {
 	// memset, as the audits are told of them.
 	void copy(const void* src, size_t n) const { guest_copy(mem, addr, src, n); }
 	void copy(const Bytes& src, size_t n) const { guest_copy(mem, addr, src.mem + src.addr, n); }
+	// Exchange two elements of a byte array, as the CRT's sort swaps them.
+	void swap(const Bytes& other, uint32_t size) const {
+		if (mem == other.mem && addr == other.addr) return;
+		std::swap_ranges(mem + addr, mem + addr + size, other.mem + other.addr);
+		RC_AUDIT_WRITE(addr, size);
+		RC_AUDIT_WRITE(other.addr, size);
+	}
 	void fill(int byte, size_t n) const { guest_fill(mem, addr, byte, n); }
 	// strcpy and strcat of a host string or of a guest one (guest_strcpy's
 	// and guest_strcat's).

@@ -200,7 +200,7 @@ void map_view_refresh(rc::Cpu& c, MapView self, int32_t x, int32_t y, int32_t le
 			if (map.wrap_flags() & Map::wraps_x) tx = col < 0 ? w + col : col >= w ? col - w : col;
 			if (tx < 0 || tx >= w) continue;
 			const Tile tile = direct_at<map::tile>(c, depth, map, static_cast<int32_t>(index_of(map, tx, row)));
-			const uint8_t owner = static_cast<uint8_t>(tile.call_virtual(c, Tile::get_territory));
+			const uint8_t owner = static_cast<uint8_t>(tile.call_virtual(c, Tile::get_territory_slot));
 			const MapViewTile t = record(c, self, tx, row);
 			if (owner > 0 && owner < 0x20) {
 				const uint32_t colour = method_at(c, depth, civ3_player_civ_color, civ3::player(c, owner).addr);
@@ -483,7 +483,7 @@ void map_view_draw_territory(rc::Cpu& c, MapView self) {
 		for (int32_t x = 0; x < map.width(); ++x) {
 			if ((x + y) & 1) continue;
 			const Tile tile = direct_at<map::tile>(c, depth, map, static_cast<int32_t>(index_of(map, x, y)));
-			const uint8_t owner = static_cast<uint8_t>(tile.call_virtual(c, Tile::get_territory));
+			const uint8_t owner = static_cast<uint8_t>(tile.call_virtual(c, Tile::get_territory_slot));
 			if (owner == 0 || owner >= 0x20) continue;
 			const uint32_t colour = method_at(c, depth, civ3_player_civ_color, civ3::player(c, owner).addr);
 			method_at(c, depth, civ3_map_view_tint_land, self.addr, {self.territory().addr, record(c, self, x, y).addr, colour});

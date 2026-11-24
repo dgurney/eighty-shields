@@ -1,5 +1,6 @@
 // Shared folded methods and the static playlist proxy's lifetime.
 #include "civ3/engine/audio.h"
+#include "civ3/engine/biq_record_destruct.h"
 #include "civ3/guest/override.h"
 
 CIV3_HAND_WRITTEN(sound_wave_construct);
@@ -12,7 +13,8 @@ CIV3_STDCALL(engine_zero_argument, 1) { (void)c; return 0; }
 CIV3_CDECL(engine_zero) { (void)c; return 0; }
 CIV3_CDECL(engine_method_zero) { (void)c; return 0; }
 CIV3_CDECL(debug_trace) { (void)c; return 0; }
-CIV3_CDECL(biq_record_destruct) { (void)c; return 0; }
+uint32_t civ3::engine::biq_record_destruct(rc::Cpu&) { return 0; }
+CIV3_ADAPTER(biq_record_destruct, civ3::engine::biq_record_destruct);
 
 CIV3_THISCALL(sound_fade_parameters, 3) {
 	const uint32_t inner = civ3::SoundProxy(c, c.ecx).inner();

@@ -76,7 +76,7 @@ const RECORD_SIZE: i64 = 0x63c;
 const RECORD_PLAYER: i64 = 0x62c;
 const RECORD_ID_BEFORE: i64 = 4;
 /// A player's targets by landmass (player.h's unknown_1608), and the window's slot that ends its
-/// modal loop (civ3/include/civ3/ui/controls.h's Window::end_modal).
+/// modal loop (civ3/include/civ3/ui/controls.h's Window::end_modal_slot).
 const PLAYER_TARGETS: i64 = 0x1608;
 /// A player's contacts by other and its count of cities (player.h).
 const PLAYER_CONTACT: i64 = 0xEB0;
@@ -351,7 +351,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 cx.st.write32(players + k * PLAYER_SIZE + PLAYER_CITY_COUNT, cities);
             }
             // The advisors' form, which the game constructs at its start (its vtable), whose end of
-            // its modal loop the step calls where it closes them (Window::end_modal, 0x004698c9).
+            // its modal loop the step calls where it closes them (Window::end_modal_slot, 0x004698c9).
             let advisors_vtable = table(cx, &[(ADVISORS_END_MODAL, "thiscall0")])?;
             cx.st.write32(cx.places["advisors"], advisors_vtable);
             int(at)
@@ -448,7 +448,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 }
             }
             // The notice popup's companion (Window::companion), none or a window whose close its
-            // Enter calls (Window::close, 0x0046a670).
+            // Enter calls (Window::close_slot, 0x0046a670).
             let companion = if cx.rng.random() < 0.5 {
                 0
             } else {

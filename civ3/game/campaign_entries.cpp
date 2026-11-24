@@ -312,7 +312,7 @@ CIV3_THISCALL(campaign_record_read, 1) {
 	if (have < target) insert(c, v, v.last().get(), target - have, fill.addr);
 	else if (v.first() && target < have) erase(c, v, v.first().get() + target * size, v.last().get());
 	temporary_end(c, fill);
-	for (int32_t i = 0; i < r.count(); ++i) n += r.entry(i).call_virtual(c, DataIO::read, {bytes + n});
+	for (int32_t i = 0; i < r.count(); ++i) n += r.entry(i).call_virtual(c, DataIO::read_slot, {bytes + n});
 	return n;
 }
 CIV3_THISCALL(campaign_record_write, 1) {
@@ -322,7 +322,7 @@ CIV3_THISCALL(campaign_record_write, 1) {
 	uint32_t n = civ3::call_method(c, civ3_dataio_write, r.addr, {bytes});
 	r.io().set_block(c, r, civ3::campaign_record_count);
 	n += civ3::call_method(c, civ3_dataio_write, r.addr, {bytes + n});
-	for (int32_t i = 0; i < r.count(); ++i) n += r.entry(i).call_virtual(c, DataIO::write, {bytes + n});
+	for (int32_t i = 0; i < r.count(); ++i) n += r.entry(i).call_virtual(c, DataIO::write_slot, {bytes + n});
 	return n;
 }
 CIV3_THISCALL(campaign_record_record_size, 0) {
@@ -331,7 +331,7 @@ CIV3_THISCALL(campaign_record_record_size, 0) {
 	uint32_t n = civ3::call_method(c, civ3_dataio_record_size, r.addr);
 	r.io().set_block(c, r, civ3::campaign_record_count);
 	n += civ3::call_method(c, civ3_dataio_record_size, r.addr);
-	for (int32_t i = 0; i < r.count(); ++i) n += r.entry(i).call_virtual(c, DataIO::record_size);
+	for (int32_t i = 0; i < r.count(); ++i) n += r.entry(i).call_virtual(c, DataIO::record_size_slot);
 	return n;
 }
 

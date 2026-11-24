@@ -44,7 +44,7 @@ bool allocate_tiles(Cpu& c, Map map, uint32_t count) {
 	const uint16_t n = static_cast<uint16_t>(count);
 	if (n == map.tile_count()) {
 		for (uint32_t i = 0; i < map.tile_count(); ++i)
-			civ3::call_virtual(c, map.call_virtual(c, Map::tile_unchecked_slot, {i}), Tile::reset, {ocean});
+			civ3::call_virtual(c, map.call_virtual(c, Map::tile_unchecked_slot, {i}), Tile::reset_slot, {ocean});
 		return true;
 	}
 	map.call_virtual(c, Map::free_tiles_slot);
@@ -74,7 +74,7 @@ void free_tiles(Cpu& c, Map map) {
 	if (map.tiles()) {
 		for (uint32_t i = 0; i < map.tile_count(); ++i) {
 			if (const uint32_t t = rc::rd32(c.mem, map.tiles().get() + 4 * i)) {
-				civ3::call_virtual(c, t, Tile::scalar_deleting_destructor, {1});
+				civ3::call_virtual(c, t, Tile::scalar_deleting_destructor_slot, {1});
 				rc::wr32(c.mem, map.tiles().get() + 4 * i, 0);
 			}
 		}
@@ -133,7 +133,7 @@ uint32_t base_make_tiles(Cpu& c, Map map, gaddr<uint32_t> tiles) {
 // made for the map's size (slot 0x4) and its wraps set to 5 (both ways,
 // and bit 2 [what: not known]). True where the tiles' allocation failed.
 uint8_t base_prepare_generation(Cpu& c, Map map) {
-	const uint32_t goods = map.call_virtual(c, Map::scenario_record, {good_tag, 0xffffffffu, 0});
+	const uint32_t goods = map.call_virtual(c, Map::scenario_record_slot, {good_tag, 0xffffffffu, 0});
 	if (map.resource_counts()) {
 		direct<crt::operator_delete>(c, gaddr<void>(map.resource_counts().get()));
 		map.resource_counts().set(0);
@@ -162,7 +162,7 @@ void set_resource_count(Cpu&, Map map, int32_t resource, int32_t count) {
 // The counts made anew, one per GOOD record, of the tiles' resources that
 // are below the count; the original clears the new array twice.
 void alloc_resource_counts(Cpu& c, Map map) {
-	const uint32_t goods = map.call_virtual(c, Map::scenario_record, {good_tag, 0xffffffffu, 0});
+	const uint32_t goods = map.call_virtual(c, Map::scenario_record_slot, {good_tag, 0xffffffffu, 0});
 	if (map.resource_counts()) {
 		direct<crt::operator_delete>(c, gaddr<void>(map.resource_counts().get()));
 		map.resource_counts().set(0);
@@ -171,7 +171,7 @@ void alloc_resource_counts(Cpu& c, Map map) {
 	for (uint32_t k = 0; k < goods; ++k) map.resource_counts()[k] = 0;
 	for (uint32_t i = 0; i < map.tile_count(); ++i) {
 		const Tile t(c, map.call_virtual(c, Map::tile_unchecked_slot, {i}));
-		const int32_t r = static_cast<int32_t>(t.call_virtual(c, Tile::get_resource));
+		const int32_t r = static_cast<int32_t>(t.call_virtual(c, Tile::get_resource_slot));
 		if (r != -1 && r < static_cast<int32_t>(goods)) ++map.resource_counts()[u32(r)];
 	}
 }

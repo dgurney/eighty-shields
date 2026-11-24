@@ -122,7 +122,7 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 // A game's slots of the form that says which advisor it is, and its
 // surface's jgl surface, whose slots give its sizes and colours.
 constexpr uint32_t advisor_slot = 0x170, jgl_surface = Form::surface_at + 4;
-constexpr uint32_t popup_text_slot = 0x170, width_slot = 0xd8, clear_colour_slot = 0xc0, refresh_slot = Window::refresh;
+constexpr uint32_t popup_text_slot = 0x170, width_slot = 0xd8, clear_colour_slot = 0xc0, refresh_slot = Window::refresh_slot;
 // The global advisors' window's surface and two strings of its own: the
 // leader's name and the country's, set when it opens [guess].
 constexpr uint32_t advisors_surface = Form::surface_at;
@@ -377,7 +377,7 @@ void tech_tree_make_buttons(rc::Cpu& c, uint32_t self) {
 		call_method(c, civ3_surface_set_font, button + Form::surface_at, {rd(c, self + F::title_font), 0, 0, 0});
 		call_virtual(c, button, refresh_slot);
 		call_method(c, civ3_button_set_tooltip, button, {self + 0x6bd + k * 0x208});
-		call_virtual(c, button, Window::close);
+		call_virtual(c, button, Window::close_slot);
 	}
 	const uint32_t close = self + F::close;
 	call_method(c, civ3_button_create, close, {0, 0x17, 0x3b8, 0x2ce, 0x48, 0x30, self, 0});
@@ -386,7 +386,7 @@ void tech_tree_make_buttons(rc::Cpu& c, uint32_t self) {
 	rc::wr8(c.mem, globals::temp_str, 0);
 	append_guest(c, globals::temp_str, call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer, {label}));
 	call_method(c, civ3_button_set_tooltip, close, {globals::temp_str});
-	call_virtual(c, close, Window::close);
+	call_virtual(c, close, Window::close_slot);
 }
 
 bool tech_tree_can_close(rc::Cpu& c, uint32_t self) {
@@ -547,9 +547,9 @@ void tech_tree_paint(rc::Cpu& c, uint32_t self) {
 	method_at(c, depth, civ3_surface_draw_text_centered, surface, {era_name, 0, 0x2d8, 0x400, length(c, era_name)});
 	const auto show = [&](uint32_t button, bool on) {
 		if (on)
-			virtual_at(c, depth, button, Window::open, {0});
+			virtual_at(c, depth, button, Window::open_slot, {0});
 		else
-			virtual_at(c, depth, button, Window::close);
+			virtual_at(c, depth, button, Window::close_slot);
 	};
 	show(self + F::next, rdi(c, self + F::era) < 3);
 	show(self + F::back, rdi(c, self + F::era) > 0);
@@ -665,7 +665,7 @@ void tech_tree_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 		rc::wr8(c.mem, self + F::stole, 1);
 		if (method_at(c, depth, civ3_window_shown, globals::advisors) &&
 		    static_cast<uint8_t>(method_at(c, depth, civ3_advisors_can_close, globals::advisors))) {
-			virtual_at(c, depth, globals::advisors, Window::end_modal);
+			virtual_at(c, depth, globals::advisors, Window::end_modal_slot);
 			method_at(c, depth, civ3_window_close, globals::advisors);
 		}
 		const Player thief = player(c, index);

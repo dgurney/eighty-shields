@@ -90,7 +90,7 @@ int32_t resisting(Cpu& c, const City& city) {
 }
 
 int32_t best_draftee(Cpu& c, uint32_t depth, const City& city) {
-	return static_cast<int32_t>(civ3::virtual_at(c, depth, city.addr, City::best_defender, {1, 0}));
+	return static_cast<int32_t>(civ3::virtual_at(c, depth, city.addr, City::best_defender_slot, {1, 0}));
 }
 
 // The order's name as the hurry's messages' first text parameter: an

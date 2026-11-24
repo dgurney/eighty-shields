@@ -234,7 +234,7 @@ int32_t first_unit_at(rc::Cpu& c, int32_t x, int32_t y, gaddr<int32_t> next) {
 	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
 	const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
 	const Tile t = civ3::direct<tile>(c, map, static_cast<int32_t>(index));
-	const auto unit = static_cast<int32_t>(t.call_virtual(c, Tile::get_unit));
+	const auto unit = static_cast<int32_t>(t.call_virtual(c, Tile::get_unit_slot));
 	return civ3::direct<tile_units::get>(c, the_tile_units(c), unit, next);
 }
 
@@ -246,7 +246,7 @@ City city_at(rc::Cpu& c, int32_t x, int32_t y) {
 	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
 	const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
 	const Tile t = civ3::direct<tile>(c, map, static_cast<int32_t>(index));
-	const int16_t id = static_cast<int16_t>(t.call_virtual(c, Tile::get_city));
+	const int16_t id = static_cast<int16_t>(t.call_virtual(c, Tile::get_city_slot));
 	return find_city(the_city_list(c), id);
 }
 

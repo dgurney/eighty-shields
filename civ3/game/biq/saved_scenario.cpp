@@ -27,7 +27,9 @@
 // debug output (a file that cannot be written, opened, sized or mapped) is
 // to the empty logger (0x005f9920), which is not called.
 
-#include "civ3/engine/dataio.h"
+#include "civ3/engine/native/dataio.h"
+#include "civ3/game/scenario_load.h"
+#include "civ3/guest/bytes.h"
 #include "civ3/game/biq/scenario_file.h"
 #include "civ3/guest/override.h"
 #include "platform/file.h"
@@ -41,10 +43,6 @@
 #include <strings.h>
 #endif
 
-CIV3_HAND_WRITTEN(dataio_write);
-CIV3_HAND_WRITTEN(dataio_read);
-CIV3_HAND_WRITTEN(dataio_record_size);
-CIV3_HAND_WRITTEN(scenario_load);
 
 namespace {
 
@@ -53,8 +51,6 @@ namespace file = platform::file;
 using civ3::gaddr;
 using civ3::Scenario;
 using rc::Cpu;
-
-void wr32(Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
 
 constexpr uint32_t none = 0xffffffff;
 
@@ -69,43 +65,42 @@ bool default_rules_loaded(const Scenario& s) {
 // The request mask, five words where the original's frame has them, 0x14
 // below the entry in the save and the load: the rules' (`rules`), none of
 // the map's, GAME's and LEAD's, and the two above.
-uint32_t mask_of(Cpu& c, uint32_t rules) {
-	const uint32_t mask = c.esp - 0x14;
+gaddr<uint32_t> mask_of(Cpu& c, uint32_t rules) {
+	const civ3::Array<civ3::Field<uint32_t>, 5> mask = civ3::Frame(c).local<uint32_t[5]>(0x14);
 	const uint32_t words[] = {rules, 0, none, none, none};
-	for (uint32_t k = 0; k < 5; ++k) wr32(c, mask + 4 * k, words[k]);
-	return mask;
+	for (uint32_t k = 0; k < 5; ++k) mask[k] = words[k];
+	return gaddr<uint32_t>(mask.addr);
 }
-
-gaddr<const char> name_at(const Cpu& c, uint32_t global) { return rc::rd32(c.mem, global); }
 
 } // namespace
 
 uint32_t civ3::biq::write_bic_record(Cpu& c, Scenario s, gaddr<uint8_t> bytes) {
 	constexpr uint32_t depth = 0x10;
 	set_block(c, depth, s);
-	const uint32_t n = method_at(c, depth, civ3_dataio_write, s.addr, {bytes.addr});
+	const uint32_t n = direct_at<engine::dataio_write>(c, depth, s.io(), bytes.as<void>());
 	if (!n) return 0;
 	const uint32_t data = direct_at<save_to_stream>(c, depth, s, gaddr<uint8_t>(bytes.addr + n));
 	// Again, with the data's biq_size.
 	set_block(c, depth, s);
-	method_at(c, depth, civ3_dataio_write, s.addr, {bytes.addr});
+	direct_at<engine::dataio_write>(c, depth, s.io(), bytes.as<void>());
 	return data + n;
 }
 
 uint32_t civ3::biq::read_bic_record(Cpu& c, Scenario s, gaddr<const uint8_t> bytes) {
 	constexpr uint32_t depth = 0x118;
-	const std::string folder = ptr(c, s.path().addr);
+	const Bytes path_bytes(c, s.path().addr);
+	const std::string folder(path_bytes.str());
 	set_block(c, depth, s);
-	const uint32_t n = method_at(c, depth, civ3_dataio_read, s.addr, {bytes.addr});
+	const uint32_t n = direct_at<engine::dataio_read>(c, depth, s.io(), bytes.addr);
 	// The kind stays only for a whole record.
 	uint8_t kind = s.rules_kind();
 	bool keep = kind != 0;
-	if (n != method_at(c, depth, civ3_dataio_record_size, s.addr)) {
+	if (n != direct_at<engine::dataio_record_size>(c, depth, s.io())) {
 		keep = false;
 		kind = 0;
 	}
 	s.rules_kind() = kind;
-	s.path_changed() = strcasecmp(ptr(c, s.path().addr), folder.c_str()) != 0;
+	s.path_changed() = strcasecmp(path_bytes.str().data(), folder.c_str()) != 0;
 	s.from_saved_game() = 1;
 	const uint32_t data = direct_at<load_from_stream>(c, depth, s, gaddr<const uint8_t>(bytes.addr + n));
 	s.from_saved_game() = 0;
@@ -119,15 +114,15 @@ uint32_t civ3::biq::read_bic_record(Cpu& c, Scenario s, gaddr<const uint8_t> byt
 
 uint32_t civ3::biq::save_to_stream(Cpu& c, Scenario s, gaddr<uint8_t> to) {
 	constexpr uint32_t depth = 0x28;
-	const uint32_t mask = mask_of(c, default_rules_loaded(s) ? 0 : none);
-	const gaddr<const char> path = name_at(c, globals::bic_out_tmp_name);
-	if (direct_at<write_file>(c, depth, s, path, gaddr<uint32_t>(mask)) != 0) return 0;
+	const gaddr<uint32_t> mask = mask_of(c, default_rules_loaded(s) ? 0 : none);
+	const gaddr<const char> path = gaddr<const char>(bic_output_path(c).get());
+	if (direct_at<write_file>(c, depth, s, path, mask) != 0) return 0;
 	const file::Opened f = file::open(c, path.addr, file::reading, file::Disposition::open_existing);
 	if (f.error != file::Error::none) return 0;
 	uint32_t r = 0;
 	if (const file::View v = file::map(c, f.handle, false); v.error == file::Error::none) {
 		r = s.biq_size();
-		copy_forward(c, to.addr, v.address, r);
+		Bytes(c, to).copy_forward(c, Bytes(c, v.address), r);
 		file::unmap(c, v.address);
 	}
 	file::close(c, f.handle);
@@ -136,7 +131,7 @@ uint32_t civ3::biq::save_to_stream(Cpu& c, Scenario s, gaddr<uint8_t> to) {
 
 uint32_t civ3::biq::load_from_stream(Cpu& c, Scenario s, gaddr<const uint8_t> from) {
 	constexpr uint32_t depth = 0x28;
-	const gaddr<const char> path = name_at(c, globals::bic_in_tmp_name);
+	const gaddr<const char> path = gaddr<const char>(bic_input_path(c).get());
 	const file::Opened f =
 		file::open(c, path.addr, file::reading | file::writing, file::Disposition::create_always);
 	if (f.error != file::Error::none) return 0;
@@ -147,7 +142,7 @@ uint32_t civ3::biq::load_from_stream(Cpu& c, Scenario s, gaddr<const uint8_t> fr
 	        file::Error::none &&
 	    file::truncate(c, f.handle) == file::Error::none) {
 		if (const file::View v = file::map(c, f.handle, true); v.error == file::Error::none) {
-			copy_forward(c, v.address, from.addr, s.biq_size());
+			Bytes(c, v.address).copy_forward(c, Bytes(c, from), s.biq_size());
 			file::unmap(c, v.address);
 			copied = true;
 		}
@@ -156,15 +151,15 @@ uint32_t civ3::biq::load_from_stream(Cpu& c, Scenario s, gaddr<const uint8_t> fr
 	if (!copied) return 0;
 	const uint32_t size = s.biq_size();
 	s.unknown_331() = 1;
-	const uint32_t mask = mask_of(c, none);
-	if (method_at(c, depth, civ3_scenario_load, s.addr, {name_at(c, globals::bic_in_tmp_name).addr, 0, mask, 0}))
+	const gaddr<uint32_t> mask = mask_of(c, none);
+	if (direct_at<scenario::load>(c, depth, s, gaddr<const char>(bic_input_path(c).get()), gaddr<const char>{}, mask.as<const uint32_t>(), 0u))
 		return 0;
 	return size;
 }
 
 void civ3::biq::remove_temp_files(Cpu& c) {
-	file::remove(c, name_at(c, globals::bic_in_tmp_name).addr);
-	file::remove(c, name_at(c, globals::bic_out_tmp_name).addr);
+	file::remove(c, bic_input_path(c).get());
+	file::remove(c, bic_output_path(c).get());
 }
 
 CIV3_ADAPTER(scenario_record_write, civ3::biq::write_bic_record);

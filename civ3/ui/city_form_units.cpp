@@ -169,7 +169,7 @@ bool city_form_click_tile(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	}
 	call_at(c, depth, civ3_play_sound_effect, {0xa});
 	direct_at<city_toggle_tile>(c, depth, city(), k);
-	virtual_at(c, depth, self.addr, Window::refresh);
+	virtual_at(c, depth, self.addr, Window::refresh_slot);
 	return true;
 }
 
@@ -179,13 +179,13 @@ void city_form_left_up(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0x18;
 	const uint32_t screen_x = c.esp - 4, screen_y = c.esp - 8;
 	if (!controls(c, City(c, self.city()))) return;
-	const auto redraw = [&] { virtual_at(c, depth, self.addr, Window::refresh); };
+	const auto redraw = [&] { virtual_at(c, depth, self.addr, Window::refresh_slot); };
 	const auto close_queue = [&] {
-		virtual_at(c, depth, list_form(self.queue_list()).addr, Window::close);
+		virtual_at(c, depth, list_form(self.queue_list()).addr, Window::close_slot);
 		self.queue_shown() = 0;
 		redraw();
 	};
-	virtual_at(c, depth, self.queue_window().addr, Window::close);
+	virtual_at(c, depth, self.queue_window().addr, Window::close_slot);
 	if (self.list_shown()) {
 		const TaggedListBox list = self.production_list();
 		if (const uint32_t values = list.values()) direct_at<crt::operator_delete>(c, depth, gaddr<void>(values));
@@ -295,7 +295,7 @@ void city_form_unit_menu(rc::Cpu& c, CityForm self, int32_t x, int32_t y, int32_
 	if (direct_at<map::in_bounds>(c, depth, map, cx, cy)) {
 		const int32_t index = static_cast<int32_t>((u32(map.width() >> 1) * u32(cy) + ((u32(cx) & 0xffff) >> 1)) & 0xffff);
 		const Tile tile = direct_at<map::tile>(c, depth, map, index);
-		const uint32_t first = virtual_at(c, depth, tile.addr, Tile::get_unit);
+		const uint32_t first = virtual_at(c, depth, tile.addr, Tile::get_unit_slot);
 		int32_t id = direct_at<tile_units::get>(c, depth, the_tile_units(c), s32(first), gaddr<int32_t>(slot));
 		int32_t k = 0;
 		while (id != -1) {
@@ -386,7 +386,7 @@ void city_form_unit_menu(rc::Cpu& c, CityForm self, int32_t x, int32_t y, int32_
 						issue(disband_command);
 						// Its rows back to the first, as the scroll bar's change
 						// to 0 would.
-						virtual_at(c, depth, self.addr, CityForm::scroll_units, {0, 0});
+						virtual_at(c, depth, self.addr, CityForm::scroll_units_slot, {0, 0});
 					}
 					break;
 				case upgrade:
@@ -403,7 +403,7 @@ void city_form_unit_menu(rc::Cpu& c, CityForm self, int32_t x, int32_t y, int32_
 			}
 		}
 	}
-	virtual_at(c, depth, self.addr, Window::paint);
+	virtual_at(c, depth, self.addr, Window::paint_slot);
 	direct_at<context_menu_destruct>(c, depth, menu);
 }
 
@@ -470,7 +470,7 @@ void city_form_improvement_popup(rc::Cpu& c, CityForm self, int32_t building) {
 					direct_at<mp_send_sell_improvement>(c, depth, the_mp_object(c), City(c, self.city()).id(), building, 1u);
 				else
 					direct_at<cities::sell_improvement>(c, depth, City(c, self.city()), building, 1u);
-				virtual_at(c, depth, self.addr, Window::refresh);
+				virtual_at(c, depth, self.addr, Window::refresh_slot);
 			}
 			constexpr GamePopupInlines inlines{Inline::once, Inline::all, Inline::all, Inline::once, Inline::once};
 			destruct_game_popup<inlines>(c, depth, popup);

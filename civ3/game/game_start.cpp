@@ -143,14 +143,14 @@ Field<int32_t> civ_of(const Cpu& c, gaddr<int32_t> civs, int32_t i, int32_t scre
 }
 
 bool seafaring(Cpu& c, int32_t civ) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, civilization(c, civ), biq::Civilization::has_trait,
+	return static_cast<uint8_t>(civ3::virtual_at(c, depth, civilization(c, civ), biq::Civilization::has_trait_slot,
 	                                             {biq::Civilization::seafaring})) != 0;
 }
 bool playable(Cpu& c, int32_t civ) {
 	return civ3::method_at(c, depth, civ3_game_setup_is_playable, globals::game_setup, {u32(civ)}) != 0;
 }
 bool in_play(Cpu& c, int32_t civ) { return civ3::method_at(c, depth, civ3_race_in_play, civilization(c, civ)) != 0; }
-int16_t landmass_at(Cpu& c, Tile t) { return static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_landmass)); }
+int16_t landmass_at(Cpu& c, Tile t) { return static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_landmass_slot)); }
 
 // The progress dialog's step with the text of a label (cleared, then the
 // label appended, as the original's strcat).
@@ -676,7 +676,7 @@ CIV3_CDECL(game_start_single) {
 	}
 	param(c, depth, param_researcher, civ3::method_at(c, depth + 8, civ3_scenario_researcher_name, globals::scenario, {u32(p.era())}));
 	const biq::Civilization civ = race(c, p.race());
-	const auto has_trait = [&](int32_t t) { return static_cast<uint8_t>(civ3::virtual_at(c, depth, civ.addr, biq::Civilization::has_trait, {u32(t)})) != 0; };
+	const auto has_trait = [&](int32_t t) { return static_cast<uint8_t>(civ3::virtual_at(c, depth, civ.addr, biq::Civilization::has_trait_slot, {u32(t)})) != 0; };
 	int32_t traits = 0;
 	for (int32_t t = 0; t < 8; ++t)
 		if (has_trait(t)) ++traits;
@@ -702,7 +702,7 @@ CIV3_CDECL(game_start_single) {
 	const int32_t free_techs = own_techs() ? int32_t{s.leaders()[u32(slot)].start_tech_count()} : default_free_techs;
 	const auto free_tech = [&](int32_t k) -> int32_t {
 		if (own_techs()) return Field<int32_t>(c.mem, s.leaders()[u32(slot)].start_techs().get() + 4 * u32(k));
-		return static_cast<int32_t>(civ3::virtual_at(c, depth, civ.addr, biq::Civilization::get_free_tech, {u32(k)}));
+		return static_cast<int32_t>(civ3::virtual_at(c, depth, civ.addr, biq::Civilization::get_free_tech_slot, {u32(k)}));
 	};
 	int32_t listed = 0;
 	for (int32_t k = 0; k < free_techs; ++k)
@@ -750,8 +750,8 @@ CIV3_CDECL(game_start_single) {
 	const bool scenario_intro = rc::rd8(c.mem, globals::game_setup_unknown_1a72) != 0;
 	uint32_t key;
 	if (scenario_intro) {
-		param(c, depth, param_adjective, civ3::virtual_at(c, depth + 8, civ.addr, biq::Civilization::get_adjective));
-		param(c, depth, param_researcher, civ3::virtual_at(c, depth + 8, civ.addr, biq::Civilization::get_noun));
+		param(c, depth, param_adjective, civ3::virtual_at(c, depth + 8, civ.addr, biq::Civilization::get_adjective_slot));
+		param(c, depth, param_researcher, civ3::virtual_at(c, depth + 8, civ.addr, biq::Civilization::get_noun_slot));
 		key = globals::str_dawn_of_scenario;
 	} else if (!any_tech) {
 		key = any_trait ? globals::str_dawn_of_man_no_techs : globals::str_dawn_of_man_bare;

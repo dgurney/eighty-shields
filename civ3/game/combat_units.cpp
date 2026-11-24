@@ -57,7 +57,7 @@ int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<uin
 int32_t times(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<uint32_t>(a) * static_cast<uint32_t>(b)); }
 
 bool multiplayer(Cpu& c) { return static_cast<uint8_t>(civ3::call(c, civ3_is_multiplayer)) != 0; }
-bool is_water(Cpu& c, const civ3::Tile& t) { return static_cast<uint8_t>(t.call_virtual(c, civ3::Tile::is_water)) != 0; }
+bool is_water(Cpu& c, const civ3::Tile& t) { return static_cast<uint8_t>(t.call_virtual(c, civ3::Tile::is_water_slot)) != 0; }
 
 // A unit's hit points left, from 0 to 9999, and without the clamp.
 int32_t hit_points_left(Cpu& c, uint32_t depth, const Unit& u) {
@@ -217,7 +217,7 @@ bool retreat(rc::Cpu& c, Unit u, int32_t direction) {
 		x = direct<map::wrap_x>(c, the_map(c), plus(u.x(), step_x));
 		y = direct<map::wrap_y>(c, the_map(c), plus(u.y(), step_y));
 		if (!is_water(c, tile_there(c, x, y)) &&
-		    !static_cast<uint8_t>(tile_there(c, x, y).call_virtual(c, Tile::has_goody_hut, {0})) &&
+		    !static_cast<uint8_t>(tile_there(c, x, y).call_virtual(c, Tile::has_goody_hut_slot, {0})) &&
 		    direct<can_pass_between>(c, u, u.x(), u.y(), x, y, false) == 0) {
 			const int32_t holder = direct<map::holder_at>(c, x, y, -1, true);
 			if (holder == -1 || holder == u.owner()) {

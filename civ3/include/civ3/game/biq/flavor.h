@@ -51,7 +51,7 @@ struct FlavorVector : View<FlavorVector, FlavorVectorLayout> {
 // its scalar deleting destructor), the section's group version and count,
 // and the flavours.
 struct FlavorsLayout {
-	uint32_t vtable;                   // 0x00
+	vptr vtable;                   // 0x00
 	int32_t version;                   // 0x04, 1: the reader throws on another
 	int32_t count;                     // 0x08, 7 from the reset; the reader and the reset make `flavors` as many
 	embed<FlavorVector> flavors;       // 0x0c
@@ -70,6 +70,8 @@ struct Flavors : View<Flavors, FlavorsLayout> {
 };
 
 namespace flavor {
+uint32_t set_defaults(rc::Cpu& c, Flavor f);
+uint32_t destruct(rc::Cpu& c, Flavor f);
 
 // A flavour's record read from `file` (FLAV's reader's, for each flavour):
 // the defaults first (version 1, no name, seven relations of 0), then the
@@ -79,6 +81,7 @@ void read(rc::Cpu& c, Flavor f, gaddr<CrtFile> file);
 } // namespace flavor
 
 namespace flavors {
+uint32_t size(rc::Cpu& c, FlavorVector v);
 
 // write(file): the version, the count and each flavour, after the vector is
 // made as many as the count.
@@ -113,3 +116,6 @@ CIV3_NATIVE(thiscall, civ3::biq::flavors::read, flavors_read);
 CIV3_NATIVE(thiscall, civ3::biq::flavors::affinity, flavors_affinity);
 CIV3_NATIVE(thiscall, civ3::biq::flavors::vector_insert, flavor_vector_insert);
 CIV3_NATIVE(thiscall, civ3::biq::flavors::vector_erase, flavor_vector_erase);
+CIV3_NATIVE(thiscall, civ3::biq::flavor::set_defaults, flavor_set_defaults);
+CIV3_NATIVE(thiscall, civ3::biq::flavor::destruct, flavor_destruct);
+CIV3_NATIVE(thiscall, civ3::biq::flavors::size, flavor_vector_size);

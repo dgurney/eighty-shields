@@ -169,8 +169,8 @@ void victory_status_draw_domination(rc::Cpu& c, VictoryStatus self, gaddr<int32_
 	const Map map = the_map(c);
 	for (int32_t t = 0; t < map.tile_count(); ++t) {
 		const auto ask = [&](uint32_t slot) { return virtual_at(c, depth, direct_at<map::tile>(c, depth, map, t).addr, slot); };
-		if (static_cast<uint8_t>(ask(Tile::is_water)) && s32(ask(Tile::terrain_type)) != lake) continue;
-		const uint32_t owner = ask(Tile::get_territory) & 0xff;
+		if (static_cast<uint8_t>(ask(Tile::is_water_slot)) && s32(ask(Tile::terrain_type_slot)) != lake) continue;
+		const uint32_t owner = ask(Tile::get_territory_slot) & 0xff;
 		++land[owner];
 		++all_land;
 	}
@@ -518,11 +518,11 @@ void victory_status_draw(rc::Cpu& c, VictoryStatus self) {
 	const ScrollBar bar = self.scroll_bar();
 	const bool scrolls = Field<uint8_t>(c.mem, globals::victory_status_scrolls) != 0;
 	if (self.page() == VictoryStatus::status) {
-		if (scrolls) virtual_at(c, depth, bar.addr, Window::close);
+		if (scrolls) virtual_at(c, depth, bar.addr, Window::close_slot);
 		draw_conditions(c, self);
 		return;
 	}
-	if (scrolls) virtual_at(c, depth, bar.addr, Window::open, {0});
+	if (scrolls) virtual_at(c, depth, bar.addr, Window::open_slot, {0});
 	const Writer w{c, depth, self.form().surface().addr, 0};
 	const int32_t left = centred(Field<int32_t>(c.mem, globals::screen_width), self.histograph_art().width());
 	const int32_t top = centred(Field<int32_t>(c.mem, globals::screen_height), self.histograph_art().height());
@@ -575,7 +575,7 @@ void victory_status_draw(rc::Cpu& c, VictoryStatus self) {
 	if (self.page() == VictoryStatus::victory_points) direct_at<histograph_draw_points_side>(c, depth, self);
 	else direct_at<histograph_draw_side>(c, depth, self);
 	w.label_plain(label::show, left + 0x96, top + 0x2a2);
-	if (call_method(c, civ3_window_shown, bar.addr)) virtual_at(c, 0, bar.addr, Window::refresh);
+	if (call_method(c, civ3_window_shown, bar.addr)) virtual_at(c, 0, bar.addr, Window::refresh_slot);
 }
 
 } // namespace civ3::ui

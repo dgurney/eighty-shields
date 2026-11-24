@@ -82,7 +82,7 @@ int32_t wrapped(int32_t v, bool wraps, int32_t size) {
 }
 
 bool owns_building(Cpu& c, const Player& p, const Tile& t) {
-	return static_cast<int32_t>(t.call_virtual(c, Tile::building_owner)) == p.id();
+	return static_cast<int32_t>(t.call_virtual(c, Tile::building_owner_slot)) == p.id();
 }
 
 } // namespace
@@ -95,7 +95,7 @@ void reveal_tile(Cpu& c, Player p, int32_t x, int32_t y) {
 	if (on_screen(c, p)) {
 		const auto marks = [&] {
 			if (direct<tile::has_city>(c, tile_there(c, x, y))) return true;
-			for (const Tile::Slot has : {Tile::has_goody_hut, Tile::has_camp, Tile::has_road, Tile::has_railroad})
+			for (const Tile::Slot has : {Tile::has_goody_hut_slot, Tile::has_camp_slot, Tile::has_road_slot, Tile::has_railroad_slot})
 				if (tile_there(c, x, y).overlay(c, has, 0)) return true;
 			return false;
 		};
@@ -140,9 +140,9 @@ bool building_sees_tile(Cpu& c, Player p, int32_t x, int32_t y, bool radar_only)
 		const int32_t ny = wrapped(plus(Field<int32_t>(c.mem, dy.addr), y), wraps & Map::wraps_y, map.height());
 		if (nx < 0 || nx >= map.width() || ny < 0 || ny >= map.height()) continue;
 		const Tile t = tile_there(c, nx, ny);
-		if (n < within_2 && t.overlay(c, Tile::has_radar, 0) && owns_building(c, p, t)) return true;
+		if (n < within_2 && t.overlay(c, Tile::has_radar_slot, 0) && owns_building(c, p, t)) return true;
 		if (radar_only) continue;
-		if (n < within_1 && (direct<tile::has_colony>(c, t) || t.overlay(c, Tile::has_airfield, 0)) &&
+		if (n < within_1 && (direct<tile::has_colony>(c, t) || t.overlay(c, Tile::has_airfield_slot, 0)) &&
 		    owns_building(c, p, t))
 			return true;
 		if (t.overlay(c, Tile::has_outpost, 0) && owns_building(c, p, t)) {

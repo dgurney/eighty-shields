@@ -86,7 +86,7 @@ void score_kill(Cpu& c, Unit u, Unit loser, bool advancing) {
 		if (loser.owner() == 0) chance *= 2;
 		const int32_t owner_race = Field<int32_t>(c.mem, globals::players_race + u32(u.owner()) * sizeof(PlayerLayout));
 		const biq::Civilization civ = Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[u32(owner_race)];
-		if (static_cast<uint8_t>(call_virtual(c, civ.addr, biq::Civilization::has_trait, {0}))) chance /= 2;
+		if (static_cast<uint8_t>(call_virtual(c, civ.addr, biq::Civilization::has_trait_slot, {0}))) chance /= 2;
 		if ((u.status() & 2) || draw(c, u32(chance)) == 0) {
 			if (!multiplayer(c)) {
 				u.experience() += 1;

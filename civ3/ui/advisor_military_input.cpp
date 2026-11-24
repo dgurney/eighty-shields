@@ -151,7 +151,7 @@ void military_advisor_wheel(rc::Cpu& c, uint32_t self, int32_t delta, int32_t x,
 	method_at(c, depth, civ3_tooltip_hide, self);
 	const uint32_t key = civ3::platform_at<platform::input::asynchronous_key_state>(c, depth, 0x10);
 	const auto shown = [&](uint32_t bar) { return method_at(c, depth, civ3_window_shown, self + bar) != 0; };
-	const auto refresh = [&] { virtual_at(c, depth, self, Window::refresh); };
+	const auto refresh = [&] { virtual_at(c, depth, self, Window::refresh_slot); };
 	const bool left = x < 0x200;
 	// Without shift, the list's page, where its bars show it has one.
 	if (!((key >> 8) & 0xff)) {
@@ -196,7 +196,7 @@ void military_advisor_mouse_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y
 	constexpr uint32_t depth = 0x1c;
 	const uint32_t unit_at = c.esp - 0xc, city_at = c.esp - 8, region_at = c.esp - 4;
 	Field<int32_t> pointed(c.mem, self + 0x35f4), lit(c.mem, self + 0x35f8), area(c.mem, self + 0x5b4);
-	const auto refresh = [&] { virtual_at(c, depth, self, Window::refresh); };
+	const auto refresh = [&] { virtual_at(c, depth, self, Window::refresh_slot); };
 	const auto sound = [&](uint32_t name) {
 		if (call_at(c, depth, civ3_feedback_on)) call_at(c, depth, civ3_feedback_play, {name});
 	};
@@ -295,7 +295,7 @@ void military_advisor_choose_player(rc::Cpu& c, uint32_t self) {
 	const int32_t across = (i32(c, globals::screen_width) - 0x400) / 2, down = (i32(c, globals::screen_height) - 0x300) / 2;
 	method_at(c, depth, civ3_context_menu_construct, menu);
 	rc::wr32(c.mem, self + 0x28d38, 4);
-	virtual_at(c, depth, self, Window::refresh);
+	virtual_at(c, depth, self, Window::refresh_slot);
 	method_at(c, depth, civ3_context_menu_make_window, menu, {0});
 	int32_t count = 0;
 	for (int32_t p = 1; p < 32; ++p) {
@@ -398,7 +398,7 @@ void military_advisor_unit_menu(rc::Cpu& c, uint32_t self, int32_t x, int32_t y,
 		const uint32_t with = upgraded ? allocator : 0;
 		reset_table(c, depth, self + 0x5b8, row, false, with);
 		reset_table(c, depth, self + 0x5d4, row, clear_second, with);
-		if (refresh) virtual_at(c, depth, self, Window::refresh);
+		if (refresh) virtual_at(c, depth, self, Window::refresh_slot);
 	};
 	const int32_t chosen = static_cast<int32_t>(method_at(c, depth, civ3_context_menu_chosen, menu));
 	const int32_t action = chosen >= 0 && chosen < 0x100 ? i32(c, menu + 0x580 + 0x1c * u32(chosen)) : -1;
@@ -421,7 +421,7 @@ void military_advisor_unit_menu(rc::Cpu& c, uint32_t self, int32_t x, int32_t y,
 			send(4);
 		} else {
 			method_at(c, depth, civ3_unit_set_state, unit, {1});
-			virtual_at(c, depth, self, Window::refresh);
+			virtual_at(c, depth, self, Window::refresh_slot);
 		}
 		break;
 	case 2:
@@ -487,7 +487,7 @@ void military_advisor_left_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y
 	rc::wr32(c.mem, unit_at, 0);
 	rc::wr32(c.mem, city_at, 0);
 	method_at(c, depth, civ3_advisor_click, self, {u32(x), u32(y)});
-	const auto refresh = [&] { virtual_at(c, depth, self, Window::refresh); };
+	const auto refresh = [&] { virtual_at(c, depth, self, Window::refresh_slot); };
 	const auto field = [&](uint32_t at) { return i32(c, self + at); };
 	// The leaders' panel: the map centred on each of the player's leaders.
 	if (x >= field(0x10018) && x <= field(0x10020) && y <= field(0x10024) && y >= field(0x1001c)) {

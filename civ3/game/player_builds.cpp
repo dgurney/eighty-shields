@@ -149,7 +149,7 @@ int32_t improvement_cost(rc::Cpu& c, Player p, int32_t b, bool full) {
 	int32_t cost = times(factor(c, p, full), building(c, b).cost());
 	if (!(building(c, b).characteristics() & (Building::wonder | Building::small_wonder))) {
 		for (const Halving h : halvings) {
-			if (static_cast<uint8_t>(call_virtual(c, civilization(c, p).addr, biq::Civilization::has_trait, {h.trait})) &&
+			if (static_cast<uint8_t>(call_virtual(c, civilization(c, p).addr, biq::Civilization::has_trait_slot, {h.trait})) &&
 			    (building(c, b).characteristics() & h.characteristic) == h.characteristic) {
 				cost /= 2;
 				break;

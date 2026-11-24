@@ -105,7 +105,7 @@ uint32_t tile_index(const Map& map, int32_t x, int32_t y) {
 int32_t territory_of(Cpu& c, const Unit& u) {
 	const Map map = civ3::the_map(c);
 	const Tile t = civ3::direct<civ3::map::tile>(c, map, static_cast<int32_t>(tile_index(map, u.x(), u.y())));
-	return static_cast<int32_t>(civ3::call_virtual(c, t.addr, Tile::get_territory) & 0xFF);
+	return static_cast<int32_t>(civ3::call_virtual(c, t.addr, Tile::get_territory_slot) & 0xFF);
 }
 // A unit's owner as `viewer` sees it: none (0) for one of hidden nationality
 // of another (the war's own test leaves out the barbarians' check).
@@ -215,7 +215,7 @@ void check_contact(Cpu& c, Player p, int32_t q) {
 			}
 			if (x < 0 || x >= map.width() || y < 0 || y >= height) continue;
 			const Tile t = direct_at<map::tile>(c, depth, map, static_cast<int32_t>(tile_index(map, x, y)));
-			if (static_cast<int32_t>(virtual_at(c, depth, t.addr, Tile::get_territory) & 0xFF) == q) met = true;
+			if (static_cast<int32_t>(virtual_at(c, depth, t.addr, Tile::get_territory_slot) & 0xFF) == q) met = true;
 		}
 	}
 	if (met) direct_at<make_contact>(c, depth, p, q, false);
@@ -293,7 +293,7 @@ void declare_war(Cpu& c, Player p, int32_t q, int32_t reason) {
 	others<int32_t>(c, globals::players_unknown_db0, q, u32(p.id()) * 4) = 0;
 	p.unknown_db0()[u32(q)] = 0;
 	if (reason == 0 && p.relations()[u32(q)][relation_provoked] == 0) {
-		const int32_t mood = static_cast<int32_t>(call_virtual(c, p.addr, Player::mood_toward, {u32(q), 0}));
+		const int32_t mood = static_cast<int32_t>(call_virtual(c, p.addr, Player::mood_toward_slot, {u32(q), 0}));
 		if (mood == 0) p.unknown_cb0()[u32(q)] = p.unknown_cb0()[u32(q)] + weariness_mood_0;
 		else if (mood == 1) p.unknown_cb0()[u32(q)] = p.unknown_cb0()[u32(q)] + weariness_mood_1;
 		others<int32_t>(c, globals::players_unknown_cb0, q, u32(p.id()) * 4) -= weariness_victim;
@@ -306,7 +306,7 @@ void declare_war(Cpu& c, Player p, int32_t q, int32_t reason) {
 		const int32_t mean = static_cast<int32_t>(u32(theirs) + u32(ours) + 1) / 2;
 		others<int32_t>(c, globals::players_unknown_bb0, q, u32(p.id()) * 4) = static_cast<int32_t>(u32(mean) * 8);
 	}
-	if (!human(c, p.id())) p.unknown_bb0()[u32(q)] = static_cast<int32_t>(call_virtual(c, p.addr, Player::relation_score, {u32(q)}));
+	if (!human(c, p.id())) p.unknown_bb0()[u32(q)] = static_cast<int32_t>(call_virtual(c, p.addr, Player::relation_score_slot, {u32(q)}));
 	direct<cancel_deals>(c, p, q, true);
 	recompute_trade(c, q, p.id());
 
@@ -358,9 +358,9 @@ void declare_war(Cpu& c, Player p, int32_t q, int32_t reason) {
 	}
 	const Player victim = player_at(c, q);
 	call_method(c, civ3_player_recompute_landmasses, victim.addr, {1});
-	call_virtual(c, p.addr, Player::recompute_landmasses, {1});
+	call_virtual(c, p.addr, Player::recompute_landmasses_slot, {1});
 	if (!human(c, player_id(c, q))) call_method(c, civ3_player_cities_rush_unit, victim.addr);
-	if (!human(c, p.id())) call_virtual(c, p.addr, Player::cities_rush_unit);
+	if (!human(c, p.id())) call_virtual(c, p.addr, Player::cities_rush_unit_slot);
 }
 
 // Ends the deals between it and q: each of q's deals with it and its deals
@@ -425,7 +425,7 @@ void make_peace(Cpu& c, Player p, int32_t q) {
 	}
 	const uint32_t humans = the_game(c).human_players();
 	if (!(humans & bit(player_id(c, q)))) others<int32_t>(c, globals::players_unknown_bb0, q, u32(p.id()) * 4) = peace_grudge;
-	if (!(humans & bit(p.id()))) p.unknown_bb0()[u32(q)] = static_cast<int32_t>(call_virtual(c, p.addr, Player::eight));
+	if (!(humans & bit(p.id()))) p.unknown_bb0()[u32(q)] = static_cast<int32_t>(call_virtual(c, p.addr, Player::eight_slot));
 	recompute_trade(c, q, p.id());
 	const int32_t screen = screen_player(c);
 	if (p.id() != screen && q != screen && (screen_knows(c, screen, p.id()) || screen_knows(c, screen, q))) {
@@ -470,9 +470,9 @@ void make_peace(Cpu& c, Player p, int32_t q) {
 	}
 	const Player other = player_at(c, q);
 	call_method(c, civ3_player_recompute_landmasses, other.addr, {1});
-	call_virtual(c, p.addr, Player::recompute_landmasses, {1});
+	call_virtual(c, p.addr, Player::recompute_landmasses_slot, {1});
 	if (!human(c, player_id(c, q))) direct<expire_deals>(c, other);
-	if (!human(c, p.id())) call_virtual(c, p.addr, Player::expire_deals);
+	if (!human(c, p.id())) call_virtual(c, p.addr, Player::expire_deals_slot);
 }
 
 } // namespace civ3::players

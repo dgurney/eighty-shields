@@ -117,8 +117,8 @@ uint32_t bits(MpFilters self, uint32_t first, uint32_t count) {
 }
 
 void end(rc::Cpu& c, MpFilters self) {
-	call_virtual(c, self.addr, Window::close);
-	call_virtual(c, self.addr, Window::end_modal);
+	call_virtual(c, self.addr, Window::close_slot);
+	call_virtual(c, self.addr, Window::end_modal_slot);
 }
 
 } // namespace
@@ -226,8 +226,8 @@ void mp_filters_setup(rc::Cpu& c, MpFilters self) {
 		rc::wr8(c.mem, tip, 0);
 		copy_str(c, tip + length(c, tip), label(c, 0, text));
 		direct<button_set_tooltip>(c, b, gaddr<const char>(tip));
-		call_virtual(c, b.addr, Window::open, {0});
-		call_virtual(c, b.addr, Window::refresh);
+		call_virtual(c, b.addr, Window::open_slot, {0});
+		call_virtual(c, b.addr, Window::refresh_slot);
 	};
 	button(self.ok_button(), 0, 0x3c0, globals::ok_button_sprites, self.ok_tip().addr, labels::ok);
 	button(self.cancel_button(), 1, 0x3de, globals::close_button_sprites, self.cancel_tip().addr, labels::cancel);
@@ -236,10 +236,10 @@ void mp_filters_setup(rc::Cpu& c, MpFilters self) {
 void mp_filters_run(rc::Cpu& c, MpFilters self) {
 	direct<mp_filters_load_background>(c, self);
 	direct<mp_filters_setup>(c, self);
-	call_virtual(c, self.addr, Window::open, {0});
+	call_virtual(c, self.addr, Window::open_slot, {0});
 	call_method(c, civ3_picker_select, self.ping_picker().addr, {u32(self.ping())});
 	call(c, civ3_close_popups, {0});
-	call_virtual(c, self.addr, Window::run, {0, 0, 0});
+	call_virtual(c, self.addr, Window::run_slot, {0, 0, 0});
 	call_method(c, civ3_sprite_release, self.background().addr);
 }
 
@@ -271,8 +271,8 @@ void mp_filters_draw_headings(rc::Cpu& c, MpFilters self) {
 	const uint32_t surface = self.addr + Form::surface_at;
 	call_method(c, civ3_surface_set_style0, surface, {0x80000000, u32(-1), 2, 2});
 	call_method(c, civ3_surface_set_font, surface, {call(c, civ3_font_get, {0x18, 0, 0}), 0, 0, 0});
-	call_virtual(c, self.ok_button().addr, Window::refresh);
-	call_virtual(c, self.cancel_button().addr, Window::refresh);
+	call_virtual(c, self.ok_button().addr, Window::refresh_slot);
+	call_virtual(c, self.cancel_button().addr, Window::refresh_slot);
 	// "FILTERS", spread out and centred across the top.
 	const uint32_t temp = set_temp(c, 0, 0xd8);
 	call(c, civ3_text_spread, {temp, 0x104, 0x20, 2});
@@ -312,7 +312,7 @@ void mp_filters_on_mouse_move(rc::Cpu& c, MpFilters self, int32_t x, int32_t y) 
 	if (self.hovered() == box) return;
 	self.hovered() = box;
 	if (box != -1 && call(c, civ3_feedback_on)) call(c, civ3_feedback_play, {globals::str_mouseoverleft});
-	call_virtual(c, self.addr, Window::refresh);
+	call_virtual(c, self.addr, Window::refresh_slot);
 }
 
 void mp_filters_on_left_click(rc::Cpu& c, MpFilters self, int32_t x, int32_t y) {
@@ -323,7 +323,7 @@ void mp_filters_on_left_click(rc::Cpu& c, MpFilters self, int32_t x, int32_t y) 
 		checked = checked.get() == 0;
 	}
 	call(c, civ3_play_sound_effect, {0xd});
-	call_virtual(c, self.addr, Window::refresh);
+	call_virtual(c, self.addr, Window::refresh_slot);
 }
 
 int32_t mp_filters_on_key(rc::Cpu& c, MpFilters self, int32_t unused, int32_t key) {
@@ -338,9 +338,9 @@ int32_t mp_filters_on_key(rc::Cpu& c, MpFilters self, int32_t unused, int32_t ke
 void mp_filters_on_button(rc::Cpu& c, MpFilters self, int32_t id) {
 	if (id != 0 && id != 1) return;
 	if (id == 0) direct<mp_filters_apply>(c, self);
-	call_virtual(c, self.addr, Window::close);
+	call_virtual(c, self.addr, Window::close_slot);
 	call(c, civ3_play_sound_effect, {u32(id)});
-	call_virtual(c, self.addr, Window::end_modal);
+	call_virtual(c, self.addr, Window::end_modal_slot);
 }
 
 int32_t mp_filters_ping_chosen(rc::Cpu& c, Picker self) {

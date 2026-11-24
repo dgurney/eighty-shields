@@ -27,4 +27,14 @@ struct CxxString : View<CxxString, CxxStringLayout> {
 	CIV3_FIELDS(allocator, text, size, capacity)
 };
 
+namespace cxx_string {
+uint32_t assign(rc::Cpu& c, CxxString s, CxxString from, uint32_t at, uint32_t size);
+uint32_t tidy(rc::Cpu& c, CxxString s, uint32_t built);
+uint32_t grow(rc::Cpu& c, CxxString s, uint32_t size, uint32_t trim);
+}
+
 } // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::cxx_string::assign, string_assign);
+CIV3_NATIVE(thiscall, civ3::cxx_string::tidy, string_tidy);
+CIV3_NATIVE(thiscall, civ3::cxx_string::grow, string_grow);

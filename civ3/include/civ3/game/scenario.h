@@ -275,15 +275,60 @@ inline constexpr SavedRange<Scenario> scenario_block = CIV3_SAVED(Scenario, biq_
 
 CIV3_GLOBAL(the_scenario, scenario, Scenario);
 
+namespace biq {
+gaddr<char> researcher_name(rc::Cpu& c, Scenario s, uint32_t index);
+uint32_t resources_resize(rc::Cpu& c, Scenario s, int32_t count);
+uint32_t terrains_resize(rc::Cpu& c, Scenario s, int32_t count);
+uint32_t unit_types_resize(rc::Cpu& c, Scenario s, int32_t count);
+uint32_t resize_buildings(rc::Cpu& c, Scenario s, int32_t count);
+uint32_t resize_cities(rc::Cpu& c, Scenario s, int32_t count);
+uint32_t resize_citizens(rc::Cpu& c, Scenario s, int32_t count);
+uint32_t resize_civilizations(rc::Cpu& c, Scenario s, int32_t count);
+uint32_t resize_colonies(rc::Cpu& c, Scenario s, int32_t count);
+uint32_t resize_cultures(rc::Cpu& c, Scenario s, int32_t count);
+uint32_t resize_difficulties(rc::Cpu& c, Scenario s, int32_t count);
+uint32_t resize_eras(rc::Cpu& c, Scenario s, int32_t count);
+uint32_t resize_espionage(rc::Cpu& c, Scenario s, int32_t count);
+uint32_t resize_experience(rc::Cpu& c, Scenario s, int32_t count);
+uint32_t resize_governments(rc::Cpu& c, Scenario s, int32_t count);
+uint32_t resize_leaders(rc::Cpu& c, Scenario s, int32_t count);
+uint32_t resize_start_locations(rc::Cpu& c, Scenario s, int32_t count);
+uint32_t resize_techs(rc::Cpu& c, Scenario s, int32_t count);
+uint32_t resize_units(rc::Cpu& c, Scenario s, int32_t count);
+uint32_t resize_worker_jobs(rc::Cpu& c, Scenario s, int32_t count);
+uint32_t resize_world_sizes(rc::Cpu& c, Scenario s, int32_t count);
+void find_lowest_culture_ratio(rc::Cpu& c, Scenario s);
+}
+
 // Also in the tester, which keeps every address of the image at its
 // distance from the others.
-static_assert(globals::map == globals::scenario + offsetof(ScenarioLayout, map),
-              "the game's map is its scenario's");
-static_assert(globals::fighter == globals::scenario + offsetof(ScenarioLayout, fighter),
-              "the battle is the scenario's");
-static_assert(globals::screen_width == globals::scenario + offsetof(ScenarioLayout, screen_width),
-              "the screen's size is the scenario's");
-static_assert(globals::map_zoomed == globals::scenario + offsetof(ScenarioLayout, map_zoomed),
-              "the map's zoom is the scenario's");
+CIV3_GLOBAL_MEMBER(scenario, ScenarioLayout, map);
+CIV3_GLOBAL_MEMBER(scenario, ScenarioLayout, fighter);
+CIV3_GLOBAL_MEMBER(scenario, ScenarioLayout, screen_width);
+CIV3_GLOBAL_MEMBER(scenario, ScenarioLayout, map_zoomed);
 
 } // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::biq::find_lowest_culture_ratio, scenario_find_lowest_culture_ratio);
+
+CIV3_NATIVE(thiscall, civ3::biq::resize_buildings, scenario_resize_buildings);
+CIV3_NATIVE(thiscall, civ3::biq::resize_cities, scenario_resize_cities);
+CIV3_NATIVE(thiscall, civ3::biq::resize_citizens, scenario_resize_citizens);
+CIV3_NATIVE(thiscall, civ3::biq::resize_civilizations, scenario_resize_civilizations);
+CIV3_NATIVE(thiscall, civ3::biq::resize_colonies, scenario_resize_colonies);
+CIV3_NATIVE(thiscall, civ3::biq::resize_cultures, scenario_resize_cultures);
+CIV3_NATIVE(thiscall, civ3::biq::resize_difficulties, scenario_resize_difficulties);
+CIV3_NATIVE(thiscall, civ3::biq::resize_eras, scenario_resize_eras);
+CIV3_NATIVE(thiscall, civ3::biq::resize_espionage, scenario_resize_espionage);
+CIV3_NATIVE(thiscall, civ3::biq::resize_experience, scenario_resize_experience);
+CIV3_NATIVE(thiscall, civ3::biq::resize_governments, scenario_resize_governments);
+CIV3_NATIVE(thiscall, civ3::biq::resize_leaders, scenario_resize_leaders);
+CIV3_NATIVE(thiscall, civ3::biq::resize_start_locations, scenario_resize_start_locations);
+CIV3_NATIVE(thiscall, civ3::biq::resize_techs, scenario_resize_techs);
+CIV3_NATIVE(thiscall, civ3::biq::resize_units, scenario_resize_units);
+CIV3_NATIVE(thiscall, civ3::biq::resize_worker_jobs, scenario_resize_worker_jobs);
+CIV3_NATIVE(thiscall, civ3::biq::resize_world_sizes, scenario_resize_world_sizes);
+CIV3_NATIVE(thiscall, civ3::biq::unit_types_resize, unit_types_resize);
+CIV3_NATIVE(thiscall, civ3::biq::terrains_resize, terrains_resize);
+CIV3_NATIVE(thiscall, civ3::biq::resources_resize, resources_resize);
+CIV3_NATIVE(thiscall, civ3::biq::researcher_name, scenario_researcher_name);

@@ -382,7 +382,7 @@ void place_scenario_things(Cpu& c, Map map) {
 	log_step(c, depth);
 	const IdList cities = the_city_list(c);
 	for (int32_t i = 0; i <= cities.last(); ++i)
-		if (const uint32_t city = cities.object(i)) virtual_at(c, depth, city, City::ai_set_production, {1});
+		if (const uint32_t city = cities.object(i)) virtual_at(c, depth, city, City::ai_set_production_slot, {1});
 	log_step(c, depth);
 	cursor.end();
 	map.unknown_210() = 0;
@@ -398,22 +398,22 @@ void place_scenario_camps(Cpu& c, Map map) {
 	debug(c, depth, globals::str_setting_up_tile_objects);
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
 		const Tile t = direct_at<tile_unchecked>(c, depth, map, i);
-		if (static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::has_camp, {0}))) {
-			if (static_cast<int16_t>(virtual_at(c, depth, t.addr, Tile::get_barbarian_tribe)) == -1)
-				virtual_at(c, depth, t.addr, Tile::set_barbarian_tribe, {u32(no_tribe)});
+		if (static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::has_camp_slot, {0}))) {
+			if (static_cast<int16_t>(virtual_at(c, depth, t.addr, Tile::get_barbarian_tribe_slot)) == -1)
+				virtual_at(c, depth, t.addr, Tile::set_barbarian_tribe_slot, {u32(no_tribe)});
 			const Place p = place_of(c, map, i, "map_place_scenario_camps");
-			const int32_t tribe = static_cast<int16_t>(virtual_at(c, depth, t.addr, Tile::get_barbarian_tribe));
+			const int32_t tribe = static_cast<int16_t>(virtual_at(c, depth, t.addr, Tile::get_barbarian_tribe_slot));
 			direct_at<players::place_camp_units>(c, depth, player_at(c, 0), tribe, static_cast<int32_t>(word(p.x)),
 			                                     static_cast<int32_t>(word(p.y)));
 		}
-		if (!static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::has_victory_location))) continue;
+		if (!static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::has_victory_location_slot))) continue;
 		const Place p = place_of(c, map, i, "map_place_scenario_camps");
-		const int32_t id = static_cast<int16_t>(virtual_at(c, depth, t.addr, Tile::get_victory_location));
+		const int32_t id = static_cast<int16_t>(virtual_at(c, depth, t.addr, Tile::get_victory_location_slot));
 		const MapBuilding there(c, IdList(c, globals::victory_location_list).object(id));
 		if (there && static_cast<int16_t>(there.x()) == static_cast<int32_t>(word(p.x)) &&
 		    static_cast<int16_t>(there.y()) == static_cast<int32_t>(word(p.y)))
 			continue;
-		virtual_at(c, depth, t.addr, Tile::set_victory_location, {~0u});
+		virtual_at(c, depth, t.addr, Tile::set_victory_location_slot, {~0u});
 		method_at(c, depth, civ3_map_add_victory_location, globals::map, {word(p.x), word(p.y), ~0u});
 		debug(c, depth, globals::str_place_victory_point);
 	}
@@ -443,7 +443,7 @@ void place_scenario_colony(Cpu& c, Map map, int32_t player, biq::Colony record) 
 	constexpr uint32_t depth = 0;
 	const Tile t =
 		direct_at<tile_xy>(c, depth, map, static_cast<int32_t>(word(record.x())), static_cast<int32_t>(word(record.y())));
-	virtual_at(c, depth, t.addr, Tile::clear_flags, {Tile::overlays, colony_overlays, ~0u, ~0u});
+	virtual_at(c, depth, t.addr, Tile::clear_flags_slot, {Tile::overlays, colony_overlays, ~0u, ~0u});
 	const Player p = player_at(c, player);
 	const int32_t x = record.x(), y = record.y();
 	switch (u32(record.improvement())) {
@@ -524,7 +524,7 @@ void place_scenario_cities(Cpu& c, Map map) {
 	for (int32_t k = 0; k < count; ++k) {
 		const City city = direct_at<city_at>(c, depth, record(k).x(), record(k).y());
 		if (!city) continue;
-		virtual_at(c, depth, city.addr, City::assign_citizens, {1});
+		virtual_at(c, depth, city.addr, City::assign_citizens_slot, {1});
 		method_at(c, depth, civ3_map_view_refresh, globals::map_view,
 		          {u32(int32_t{city.x()}), u32(int32_t{city.y()}), u32(city.culture_level())});
 	}
@@ -562,7 +562,7 @@ void place_scenario_city(Cpu& c, Map, int32_t player, int32_t civ, biq::City rec
 		if (flags & given_as_production) direct_at<cities::set_production>(c, depth, city, 1, b, 0);
 		else direct_at<cities::add_or_remove_improvement>(c, depth, city, b, 1, 1);
 	}
-	virtual_at(c, depth, city.addr, City::ai_set_production, {1});
+	virtual_at(c, depth, city.addr, City::ai_set_production_slot, {1});
 }
 
 void place_scenario_units(Cpu& c, Map map) {
@@ -649,7 +649,7 @@ void reveal(Cpu& c, Map map, bool all) {
 	constexpr uint32_t depth = 0;
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
 		const Tile t = direct_at<tile>(c, depth, map, i);
-		if (!all && !static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::has_feature_15))) continue;
+		if (!all && !static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::has_feature_15_slot))) continue;
 		const Place p = place_of(c, map, i, "map_reveal");
 		for (int32_t k = 0; k < player_count_max; ++k)
 			if (live(c, k))
@@ -681,7 +681,7 @@ void start_locations_from_tiles(Cpu& c, Scenario s) {
 	const Map map = the_map(c);
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
 		const Tile t = *map.tiles()[u32(i)];
-		if (!static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::has_feature_19))) continue;
+		if (!static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::has_feature_19_slot))) continue;
 		r.owner_type() = 0;
 		r.owner() = 0;
 		const Place p = place_of(c, map, i, "scenario_start_locations_from_tiles");

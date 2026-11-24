@@ -416,7 +416,7 @@ void wonder_movie_play(rc::Cpu& c, uint32_t self, int32_t building, City city) {
 		method_at(c, depth, civ3_button_create, at, {0, id, x, y, u32(size.width()), u32(size.height()), self, 0});
 		const Button b(c, at);
 		for (uint32_t k = 0; k < 3; ++k) b.images()[k] = first + k * sprite_size;
-		virtual_at(c, depth, at, Window::close);
+		virtual_at(c, depth, at, Window::close_slot);
 	};
 	button(self + splash_eye_button, 0, 0x288, 0x21a, globals::wonder_splash_eye_sprite, self + splash_eye);
 	button(self + splash_close_button, 1, 0x2a6, 0x26c, globals::close_button_sprites, globals::close_button_sprites);
@@ -424,13 +424,13 @@ void wonder_movie_play(rc::Cpu& c, uint32_t self, int32_t building, City city) {
 	call_at(c, depth, civ3_play_sound_effect, {splash_sound});
 	method_at(c, depth, civ3_window_open, self, {0});
 	if (rc::rd8(c.mem, globals::game_setup_unknown_1a72)) {
-		virtual_at(c, depth, self + splash_eye_button, Window::close);
+		virtual_at(c, depth, self + splash_eye_button, Window::close_slot);
 	} else {
-		virtual_at(c, depth, self + splash_eye_button, Window::open, {0});
+		virtual_at(c, depth, self + splash_eye_button, Window::open_slot, {0});
 	}
-	virtual_at(c, depth, self + splash_close_button, Window::open, {0});
+	virtual_at(c, depth, self + splash_close_button, Window::open_slot, {0});
 	call_at(c, depth, civ3_close_popups, {0});
-	virtual_at(c, depth, self, Window::run, {0, 0, 0});
+	virtual_at(c, depth, self, Window::run_slot, {0, 0, 0});
 	rc::wr32(c.mem, reader, globals::text_reader_vtable);
 	method_at(c, depth, civ3_text_reader_base_destruct, reader);
 	method_at(c, depth, civ3_surface_destruct, surface);
@@ -451,7 +451,7 @@ void close_splash(Cpu& c, uint32_t depth, uint32_t self) {
 			rc::wr32(c.mem, self + at, 0);
 		}
 	}
-	virtual_at(c, depth, self, Window::close);
+	virtual_at(c, depth, self, Window::close_slot);
 	virtual_at(c, depth, self, 0x114);
 	method_at(c, depth, civ3_form_reset, self);
 }
@@ -499,7 +499,7 @@ int32_t wonder_movie_idle(Cpu& c, uint32_t self) {
 	    civ3::platform_at<platform::timer::milliseconds>(c, depth) - rc::rd32(c.mem, self + splash_started) > 0x50) {
 		Field<float> fade(c.mem, self + splash_fade);
 		fade = static_cast<float>(static_cast<double>(fade.get()) + 0.0625);
-		virtual_at(c, depth, self, Window::refresh);
+		virtual_at(c, depth, self, Window::refresh_slot);
 		rc::wr32(c.mem, self + splash_started, civ3::platform_at<platform::timer::milliseconds>(c, depth));
 	}
 	return 1;

@@ -23,13 +23,21 @@
 // reads them field by field instead (#443).
 #pragma once
 
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/virtual.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
 
 #include <string_view>
 #include <type_traits>
 
-CIV3_HAND_WRITTEN(dataio_set_block);
+namespace civ3 {
+struct DataIO;
+namespace engine {
+uint32_t dataio_set_block(rc::Cpu& c, DataIO io, gaddr<void> begin, gaddr<void> last, uint32_t last_size);
+}
+}
+CIV3_NATIVE(thiscall, civ3::engine::dataio_set_block, dataio_set_block);
 
 namespace civ3 {
 
@@ -64,12 +72,12 @@ template <class V> struct saved_kind<embed<V>> {
 	using view = V;
 };
 
-template <class V> consteval void check_saved(uint32_t begin, uint32_t end, std::string_view addresses = {});
+template <class V> constexpr void check_saved(uint32_t begin, uint32_t end, std::string_view addresses = {});
 
 // The bytes [from, to) of a field of layout type T: an integer, an enum, a
 // float or a double, a structure in place (checked by its own fields) or an
 // array of them, never a pointer.
-template <class T> consteval void check_saved_bytes(uint32_t from, uint32_t to) {
+template <class T> constexpr void check_saved_bytes(uint32_t from, uint32_t to) {
 	if constexpr (std::is_array_v<T>) {
 		using E = std::remove_extent_t<T>;
 		constexpr uint32_t size = sizeof(E);
@@ -89,7 +97,7 @@ template <class T> consteval void check_saved_bytes(uint32_t from, uint32_t to) 
 // The bytes [begin, end) of a V: each view field they reach but `addresses`,
 // which must be one of them where it is named. Bytes that no field covers
 // are the layout's padding, saved as they are.
-template <class V> consteval void check_saved(uint32_t begin, uint32_t end, std::string_view addresses) {
+template <class V> constexpr void check_saved(uint32_t begin, uint32_t end, std::string_view addresses) {
 	if (end > sizeof(typename V::Layout)) saved_range_runs_past_its_layout();
 	bool named = addresses.empty();
 	V::for_each_layout_field([&]<class T>(std::type_identity<T>, std::string_view name, uint32_t at) {
@@ -167,9 +175,9 @@ struct DataIO : View<DataIO, DataIOLayout> {
 	enum Slot : uint32_t {
 		scalar_deleting_destructor = 0x00,
 		serialize = 0x04, // (write, bytes): write ? write(bytes) : read(bytes)
-		write = 0x08,     // (bytes)
-		read = 0x0c,      // (bytes)
-		record_size = 0x10,
+		write_slot = 0x08,     // (bytes)
+		read_slot = 0x0c,      // (bytes)
+		record_size_slot = 0x10,
 	};
 
 	// The bytes of a record's FOURCC and size, before its block's.
@@ -181,31 +189,37 @@ struct DataIO : View<DataIO, DataIOLayout> {
 	// `object`, which the DataIO is part of (or the DataIO's call from
 	// `depth` below the caller's entry).
 	template <class V> void set_block(rc::Cpu& c, const V& object, const SavedRange<V>& r) const {
-		call_method(c, civ3_dataio_set_block, addr, {object.addr + r.first, object.addr + r.last, r.last_size});
+		set_block_at(c, 0, object, r);
 	}
 	template <class V> void set_block_at(rc::Cpu& c, uint32_t depth, const V& object, const SavedRange<V>& r) const {
-		method_at(c, depth, civ3_dataio_set_block, addr, {object.addr + r.first, object.addr + r.last, r.last_size});
+		const Bytes range(c, object.addr);
+		direct_at<engine::dataio_set_block>(c, depth, *this, (range + r.first).ptr(), (range + r.last).ptr(), r.last_size);
 	}
 	// The block of `count` values of `width` bytes each in a local of the
 	// caller's frame at `local`, which the original saves and loads through
 	// it: a record of those values, little-endian (from `depth` below the
 	// caller's entry).
-	void set_local_block_at(rc::Cpu& c, uint32_t depth, uint32_t local, uint32_t count, uint32_t width) const {
-		method_at(c, depth, civ3_dataio_set_block, addr, {local, local + (count - 1) * width, width});
+	void set_local_block_at(rc::Cpu& c, uint32_t depth, gaddr<void> local, uint32_t count, uint32_t width) const {
+		const Bytes start(c, local);
+		direct_at<engine::dataio_set_block>(c, depth, *this, local, (start + (count - 1) * width).ptr(), width);
 	}
 
+	CIV3_VIRTUAL(serialize_record, serialize, uint32_t(bool, gaddr<void>))
 	// Writes the object's record at `bytes`, or reads it from there.
-	uint32_t serialize_at(rc::Cpu& c, bool to_bytes, uint32_t bytes) const {
-		return call_virtual(c, serialize, {to_bytes ? 1u : 0u, bytes});
+	uint32_t serialize_at(rc::Cpu& c, bool to_bytes, gaddr<void> bytes) const {
+		return serialize_record(c, to_bytes, bytes);
 	}
+	CIV3_VIRTUAL(read, read_slot, uint32_t(gaddr<void>))
+	CIV3_VIRTUAL(record_size, record_size_slot, uint32_t())
+	CIV3_VIRTUAL(write, write_slot, uint32_t(gaddr<void>))
 };
 
 // The bytes of the saved range `r` of `object` read from `from`, without a
 // header: the first `n` of them, which the original copies by the size of
 // the block it has just set to `r`, as the oldest saves hold some ranges
 // after a record.
-template <class V> void copy_saved(rc::Cpu& c, const V& object, const SavedRange<V>& r, uint32_t from, uint32_t n) {
-	copy_forward(c, object.addr + r.first, from, n);
+template <class V> void copy_saved(rc::Cpu& c, const V& object, const SavedRange<V>& r, gaddr<void> from, uint32_t n) {
+	(Bytes(c, object.addr) + r.first).copy_forward(c, Bytes(c, from), n);
 }
 
 } // namespace civ3

@@ -37,13 +37,12 @@ thread_local uint32_t holdrand = 1;
 
 uint32_t civ3::crt::rand_state() { return holdrand; }
 
-CIV3_CDECL(srand) {
-	holdrand = A(0);
-	return c.eax;
-}
+void civ3::crt::srand(rc::Cpu&, uint32_t seed) { holdrand = seed; }
 
-CIV3_CDECL(rand) {
-	static_cast<void>(c);
+uint32_t civ3::crt::rand(rc::Cpu&) {
 	holdrand = holdrand * 214013u + 2531011u;
 	return holdrand >> 16 & 0x7FFF;
 }
+
+CIV3_ADAPTER(srand, civ3::crt::srand);
+CIV3_ADAPTER(rand, civ3::crt::rand);

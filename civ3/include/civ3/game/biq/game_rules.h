@@ -159,6 +159,11 @@ struct GameSetup : View<GameSetup, GameSetupLayout> {
 
 namespace game_setup {
 
+uint32_t set_playable_civ_count(rc::Cpu& c, GameSetup g, uint32_t count);
+uint32_t destruct(rc::Cpu& c, GameSetup g);
+uint32_t reset(rc::Cpu& c, GameSetup g);
+int32_t read(rc::Cpu& c, GameSetup g, gaddr<CrtFile> file, uint32_t version_bits);
+
 // The alliance of a playable civilization (a RACE record's index): its
 // entry in civ_alliances, 0 for one that is not playable.
 int32_t civ_alliance(rc::Cpu& c, GameSetup g, int32_t civ);
@@ -195,7 +200,7 @@ struct CultureLevelName : View<CultureLevelName, CultureLevelNameLayout> {
 // Reset clamps most counts and percentages to ranges, which the editor's
 // setters use [guess]; the reader does not.
 struct RulesLayout {
-	uint32_t vtable;                   // 0x000
+	vptr vtable;                   // 0x000
 	uint32_t unread;                   // 0x004, of the record's length, the bytes not read
 	char city_level_names[3][32];      // 0x008, town, city and metropolis
 	gaddr<int32_t> spaceship_parts;    // 0x068, the parts needed of each kind: new int[spaceship_part_count]
@@ -324,6 +329,8 @@ struct Rules : View<Rules, RulesLayout> {
 
 namespace rules {
 
+int32_t read(rc::Cpu& c, Rules r, gaddr<CrtFile> f);
+
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
 int32_t write(rc::Cpu& c, Rules r, gaddr<CrtFile> file);
@@ -342,3 +349,8 @@ CIV3_NATIVE(thiscall, civ3::biq::game_setup::is_playable, game_setup_is_playable
 CIV3_NATIVE(thiscall, civ3::biq::game_setup::write, biq_game_setup_write);
 CIV3_NATIVE(thiscall, civ3::biq::rules::write, biq_rules_write);
 CIV3_NATIVE(thiscall, civ3::biq::rules::culture_level, rules_culture_level);
+CIV3_NATIVE(thiscall, civ3::biq::game_setup::set_playable_civ_count, biq_game_setup_set_playable_civ_count);
+CIV3_NATIVE(thiscall, civ3::biq::game_setup::destruct, biq_game_setup_destruct);
+CIV3_NATIVE(thiscall, civ3::biq::game_setup::reset, biq_game_setup_reset);
+CIV3_NATIVE(thiscall, civ3::biq::game_setup::read, biq_game_setup_read);
+CIV3_NATIVE(thiscall, civ3::biq::rules::read, biq_rules_read);

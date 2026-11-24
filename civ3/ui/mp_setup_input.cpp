@@ -221,7 +221,7 @@ void mp_session_scrolled(rc::Cpu& c, MpSession self, int32_t bar, int32_t positi
 
 void mp_session_wheel(rc::Cpu& c, MpSession self, int32_t delta, int32_t x, int32_t y) {
 	const auto scroll = [&](int32_t bar, int32_t position) {
-		call_virtual(c, self.addr, MpSession::scrolled, {u32(bar), u32(position)});
+		call_virtual(c, self.addr, MpSession::scrolled_slot, {u32(bar), u32(position)});
 	};
 	if (inside(self.unknown_rects()[2], x, y)) {
 		const int32_t at = self.rules_bar().position();
@@ -252,7 +252,7 @@ uint32_t mp_session_key_down(rc::Cpu& c, MpSession self, int32_t, int32_t key) {
 		method_at(c, depth, civ3_mp_session_player_left, self.addr,
 		          {mp_player::record(c, local_slot(c, depth)).name().addr, id});
 		self.result() = 0;
-		virtual_at(c, depth, self.addr, Window::end_modal);
+		virtual_at(c, depth, self.addr, Window::end_modal_slot);
 	}
 	return 1;
 }
@@ -420,8 +420,8 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 			self.result() = 1;
 			if (direct_at<get_popup_form>(c, depth).addr &&
 			    method_at(c, depth, civ3_window_shown, direct_at<get_popup_form>(c, depth).addr))
-				virtual_at(c, depth, direct_at<get_popup_form>(c, depth).addr, Window::close);
-			virtual_at(c, depth, self.addr, Window::end_modal);
+				virtual_at(c, depth, direct_at<get_popup_form>(c, depth).addr, Window::close_slot);
+			virtual_at(c, depth, self.addr, Window::end_modal_slot);
 		}
 	}
 	if (!own().ready() && inside(self.unknown_rects()[2], x, y)) direct_at<mp_session_rules_hit>(c, depth, self, x, y, 0);
@@ -681,7 +681,7 @@ void mp_session_command(rc::Cpu& c, MpSession self, int32_t id) {
 		drop(local(), own_id);
 		self.result() = 0;
 		call_at(c, depth, civ3_play_sound_effect, {1});
-		virtual_at(c, depth, self.addr, Window::end_modal);
+		virtual_at(c, depth, self.addr, Window::end_modal_slot);
 	} else if (id >= 0) {
 		// The host's kick of the player in row id: where the player has
 		// unknown_73f6c and every other machine unknown_73f9c (or neither

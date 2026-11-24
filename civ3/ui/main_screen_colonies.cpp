@@ -110,7 +110,7 @@ void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, uint32_t surfac
 		method_at(c, depth, civ3_surface_set_font, surface, {self.city_font(), 0, 0, 0});
 		if (!static_cast<uint8_t>(method_at(c, depth, civ3_tile_has_colony, tile(i).addr))) continue;
 		const Tile here = tile(i);
-		const int32_t id = static_cast<int16_t>(virtual_at(c, depth, here.addr, Tile::get_building));
+		const int32_t id = static_cast<int16_t>(virtual_at(c, depth, here.addr, Tile::get_building_slot));
 		const MapBuilding colony(c, buildings.object(id));
 		if (!colony) continue;
 		// "Colony, " and its owner's name.
@@ -126,7 +126,7 @@ void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, uint32_t surfac
 		const auto resource = [&] {
 			const uint32_t i = (static_cast<uint32_t>(static_cast<int32_t>(map.width()) >> 1) * static_cast<uint16_t>(colony.y()) +
 			                    static_cast<uint32_t>(static_cast<uint16_t>(colony.x()) >> 1)) & 0xffff;
-			return static_cast<int32_t>(virtual_at(c, depth, tile(static_cast<int32_t>(i)).addr, Tile::get_resource));
+			return static_cast<int32_t>(virtual_at(c, depth, tile(static_cast<int32_t>(i)).addr, Tile::get_resource_slot));
 		};
 		if (resource() > -1) {
 			has_good = true;

@@ -105,10 +105,10 @@ Tile at_index(Cpu& c, uint32_t depth, const Map& map, uint32_t index) {
 	return civ3::direct_at<map::tile_unchecked>(c, depth, map, static_cast<int32_t>(index));
 }
 int16_t landmass_of(Cpu& c, uint32_t depth, const Tile& t) {
-	return static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_landmass));
+	return static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_landmass_slot));
 }
 bool is_water(Cpu& c, uint32_t depth, const Tile& t) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::is_water)) != 0;
+	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::is_water_slot)) != 0;
 }
 void progress(Cpu& c, uint32_t depth, const Map& map) { civ3::virtual_at(c, depth, map.addr, map::progress_slot); }
 
@@ -207,7 +207,7 @@ void mark_chokepoints(Cpu& c, Map map) {
 			const int32_t lm = landmass_of(c, depth, at_index(c, depth, map, i));
 			const Continent whole(c, virtual_at(c, depth, map.addr, continent_slot, {u32(lm)}));
 			if (size < minus(whole.tile_count(), part_min)) {
-				virtual_at(c, depth, at_index(c, depth, map, i).addr, Tile::set_flags,
+				virtual_at(c, depth, at_index(c, depth, map, i).addr, Tile::set_flags_slot,
 				           {Tile::features, chokepoint, 0xffffffff, 0xffffffff});
 				break;
 			}
@@ -260,17 +260,17 @@ void generate(Cpu& c, Map map, int32_t seed, bool several_people, int32_t seafar
 	progress(c, depth, map);
 	// Deserts with a river become flood plains.
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
-		if (!static_cast<uint8_t>(virtual_at(c, depth, direct_at<tile_unchecked>(c, depth, map, i).addr, Tile::has_river)))
+		if (!static_cast<uint8_t>(virtual_at(c, depth, direct_at<tile_unchecked>(c, depth, map, i).addr, Tile::has_river_slot)))
 			continue;
-		if (virtual_at(c, depth, direct_at<tile_unchecked>(c, depth, map, i).addr, Tile::terrain_type) != Tile::desert)
+		if (virtual_at(c, depth, direct_at<tile_unchecked>(c, depth, map, i).addr, Tile::terrain_type_slot) != Tile::desert)
 			continue;
-		virtual_at(c, depth, direct_at<tile_unchecked>(c, depth, map, i).addr, Tile::set_terrain_at,
+		virtual_at(c, depth, direct_at<tile_unchecked>(c, depth, map, i).addr, Tile::set_terrain_at_slot,
 		           {u32(Tile::flood_plain), 0xffffffff, 0xffffffff});
 	}
 	progress(c, depth, map);
 	virtual_at(c, depth, map.addr, Map::fix_terrain_slot);
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i)
-		virtual_at(c, depth, direct_at<tile_unchecked>(c, depth, map, i).addr, Tile::clear_flags,
+		virtual_at(c, depth, direct_at<tile_unchecked>(c, depth, map, i).addr, Tile::clear_flags_slot,
 		           {Tile::features, kept, 0xffffffff, 0xffffffff});
 	progress(c, depth, map);
 	direct_at<place_resources>(c, depth, map, 1);

@@ -250,7 +250,7 @@ const UNIT_STATE: i64 = 0x64;
 const UNIT_AUTOMATED: i64 = 0x68;
 const UNIT_OWNER: i64 = 0x34;
 const UNIT_GROUP_MOVE: i64 = 0x1E8;
-/// The game's human players (game.h), the city screen's refresh (controls.h's Window::refresh)
+/// The game's human players (game.h), the city screen's refresh (controls.h's Window::refresh_slot)
 /// and the main interface's flag of being open.
 const GAME_HUMANS: i64 = 0x64;
 /// A player's government and luxury rate, its science's and tax's after it (player.h).

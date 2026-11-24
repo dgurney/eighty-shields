@@ -133,7 +133,7 @@ int32_t defence_of(Cpu& c, uint32_t depth, const civ3::units::Stack& walk, Playe
 	}
 	int32_t bonus = static_cast<int32_t>(call_at(c, depth, civ3_map_river_defence_bonus, {~0u, ~0u, u32(x), u32(y)}));
 	const Tile t = direct_at<map::tile>(c, depth, map, index_of(map, x, y));
-	if (static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::has_river)))
+	if (static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::has_river_slot)))
 		bonus = plus(bonus, the_scenario(c).rules().river_defence_bonus() / 2);
 	const int32_t buildings = direct_at<map::building_defence_bonus_at>(c, depth, x, y, int32_t{city.owner()});
 	return static_cast<int32_t>(u32(plus(plus(buildings, bonus), 100)) * u32(strength)) / 100;
@@ -185,7 +185,7 @@ bool razes_captured_city(Cpu& c, Player p, City city) {
 			const int32_t y = direct_at<map::wrap_y>(c, depth, map, plus(int32_t{city.y()}, Field<int32_t>(c.mem, dy.addr)));
 			if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
 			const Tile t = direct_at<map::tile>(c, depth, map, index_of(map, x, y));
-			const int32_t good = static_cast<int32_t>(virtual_at(c, depth, t.addr, Tile::get_resource));
+			const int32_t good = static_cast<int32_t>(virtual_at(c, depth, t.addr, Tile::get_resource_slot));
 			if (good == -1) continue;
 			const uint32_t record = Ptr<biq::Resource>(c.mem, globals::scenario_goods)[u32(good)].addr;
 			if (!static_cast<uint8_t>(method_at(c, depth, civ3_resource_is_tradable, record))) continue;
@@ -446,10 +446,10 @@ uint32_t unit_to_disband(Cpu& c, Player p) {
 		if (type.ai_strategies() & 2) {
 			if (const City city = direct_at<map::city_at>(c, depth, u.x(), u.y())) {
 				if (city.id() == others<int32_t>(c, globals::players_capital, city.owner())) v /= 2;
-				const int32_t defender = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_defender, {0, 0}));
+				const int32_t defender = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_defender_slot, {0, 0}));
 				if (u.type() == defender) {
 					const int32_t have = direct_at<map::count_units_at>(c, depth, int32_t{city.x()}, int32_t{city.y()}, 1u, defender, -1, -1);
-					if (have <= static_cast<int32_t>(virtual_at(c, depth, city.addr, City::defenders_wanted))) v /= 8;
+					if (have <= static_cast<int32_t>(virtual_at(c, depth, city.addr, City::defenders_wanted_slot))) v /= 8;
 				}
 				const int32_t guards = static_cast<int32_t>(call_at(c, depth, civ3_count_units_at_unit, {u.addr, 3, 1, ~0u, ~0u}));
 				if (guards <= 1) v /= 256;
@@ -508,7 +508,7 @@ uint32_t unit_to_disband(Cpu& c, Player p) {
 		if (!u.name().get().empty()) worth /= 16;
 		call_at(c, depth, civ3_find_nearest_city, {u32(u.x()), u32(u.y()), u32(p.id()), ~0u, ~0u, ~0u, 0});
 		int32_t score = Field<int32_t>(c.mem, globals::nearest_city_distance);
-		const auto at_sea = [&] { return static_cast<uint8_t>(virtual_at(c, depth, tile().addr, Tile::is_water)) != 0; };
+		const auto at_sea = [&] { return static_cast<uint8_t>(virtual_at(c, depth, tile().addr, Tile::is_water_slot)) != 0; };
 		if (fighter() && (at_sea() || (landmass_bits() & 2))) score /= 4;
 		score = plus(plus(score, worth), 1);
 		if (u.type() != the_scenario(c).rules().battle_created_unit())
@@ -544,8 +544,8 @@ int32_t weakest_target_city(Cpu& c, Player p, int32_t landmass) {
 
 // Its slot 0x60 (#63): its units' standing orders, those with moves left
 // that a network game is not busy with. The first pass carries out the
-// workers' jobs (states first_job to last_job, Unit::take_turn); the other
-// runs passes 0 to 14 of the others' orders (Unit::standing_orders), but
+// workers' jobs (states first_job to last_job, Unit::take_turn_slot); the other
+// runs passes 0 to 14 of the others' orders (Unit::standing_orders_slot), but
 // for a person's units not automated that are without orders, fortified or
 // of state 0x0f.
 void run_unit_orders(Cpu& c, Player p, bool first) {
@@ -567,7 +567,7 @@ void run_unit_orders(Cpu& c, Player p, bool first) {
 			if (!u || u.owner() != p.id()) continue;
 			if (static_cast<int32_t>(call_at(c, depth, civ3_clamp_int, {u32(moves_left(depth, u)), 0, 9999})) <= 0) continue;
 			if (busy(depth, u)) continue;
-			if (job(u.state())) virtual_at(c, depth, u.addr, Unit::take_turn);
+			if (job(u.state())) virtual_at(c, depth, u.addr, Unit::take_turn_slot);
 		}
 		return;
 	}
@@ -582,7 +582,7 @@ void run_unit_orders(Cpu& c, Player p, bool first) {
 				const int32_t state = u.state();
 				if (state == Unit::no_orders || state == Unit::fortified || state == state_0f) continue;
 			}
-			virtual_at(c, depth, u.addr, Unit::standing_orders, {u32(pass)});
+			virtual_at(c, depth, u.addr, Unit::standing_orders_slot, {u32(pass)});
 		}
 	}
 }
@@ -638,7 +638,7 @@ int32_t best_target_city(Cpu& c, Player p, int32_t landmass) {
 			const int32_t y = direct_at<map::wrap_y>(c, depth, map, plus(cy, Field<int32_t>(c.mem, dy.addr)));
 			if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
 			const Tile t = direct_at<map::tile>(c, depth, map, index_of(map, x, y));
-			const int32_t good = static_cast<int32_t>(virtual_at(c, depth, t.addr, Tile::get_resource));
+			const int32_t good = static_cast<int32_t>(virtual_at(c, depth, t.addr, Tile::get_resource_slot));
 			if (good == -1) continue;
 			const uint32_t record = Ptr<biq::Resource>(c.mem, globals::scenario_goods)[u32(good)].addr;
 			if (static_cast<uint8_t>(method_at(c, depth, civ3_resource_is_tradable, record)))
@@ -663,7 +663,7 @@ int32_t best_target_city(Cpu& c, Player p, int32_t landmass) {
 			if (n > 0) value = static_cast<int32_t>(u32(std::min(n, 4) + 4) * u32(value)) / 4;
 		}
 		if ((the_game(c).flags() & game_flags_22000) &&
-		    static_cast<uint8_t>(virtual_at(c, depth, direct_at<map::tile>(c, depth, map, index_of(map, cx, cy)).addr, Tile::has_victory_location)))
+		    static_cast<uint8_t>(virtual_at(c, depth, direct_at<map::tile>(c, depth, map, index_of(map, cx, cy)).addr, Tile::has_victory_location_slot)))
 			value = plus(value, value);
 		if ((the_game(c).flags() & game_flags_24000) && here(0x13) > 0) value = plus(value, value);
 
@@ -702,7 +702,7 @@ void recompute_landmasses(Cpu& c, Player p, bool targets) {
 				if (direct_at<map::tile>(c, depth, map, at).landmass_of(c) != land || (bits(land) & landmass_threatened)) continue;
 				const int32_t own = p.id();
 				const Tile t = direct_at<map::tile>(c, depth, map, at);
-				if ((virtual_at(c, depth, t.addr, Tile::get_territory) & 0xFF) != u32(own)) continue;
+				if ((virtual_at(c, depth, t.addr, Tile::get_territory_slot) & 0xFF) != u32(own)) continue;
 				const int32_t holder = static_cast<int32_t>(
 				    call_at(c, depth, civ3_map_military_owner_at, {u32(x) & 0xFFFF, u32(y) & 0xFFFF, u32(p.id()), 1}));
 				if (holder != -1 && holder != p.id() && p.at_war()[u32(holder)]) bits(land) = bits(land) | landmass_threatened;
@@ -726,13 +726,13 @@ void recompute_landmasses(Cpu& c, Player p, bool targets) {
 				bits(land) = bits(land) | landmass_target;
 			}
 		} else {
-			const int32_t target = static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::weakest_target_city, {u32(land)}));
+			const int32_t target = static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::weakest_target_city_slot, {u32(land)}));
 			if (target != -1) {
 				p.unknown_1608()[u32(land)] = target;
 				bits(land) = bits(land) | landmass_weakest;
 			}
 		}
-		const int32_t weakest = static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::weakest_target_city, {u32(land)}));
+		const int32_t weakest = static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::weakest_target_city_slot, {u32(land)}));
 		if (weakest != -1) p.unknown_160c()[u32(land)] = weakest;
 	}
 }

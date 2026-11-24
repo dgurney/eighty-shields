@@ -129,7 +129,7 @@ CIV3_THISCALL(unit_record_size, 0) {
 	const Unit u(c, c.ecx);
 	set_block(c, u, record);
 	const uint32_t n = civ3::call_method(c, civ3_dataio_record_size, u.addr);
-	return n + civ3::call_virtual(c, u.escorters().addr, DataIO::record_size);
+	return n + civ3::call_virtual(c, u.escorters().addr, DataIO::record_size_slot);
 }
 
 // write(bytes): the UNIT record, of today's version, then the escorters'
@@ -140,7 +140,7 @@ CIV3_THISCALL(unit_write, 1) {
 	u.record_version() = Unit::current_record_version;
 	set_block(c, u, record);
 	const uint32_t n = civ3::call_method(c, civ3_dataio_write, u.addr, {bytes});
-	return n + civ3::call_virtual(c, u.escorters().addr, DataIO::write, {bytes + n});
+	return n + civ3::call_virtual(c, u.escorters().addr, DataIO::write_slot, {bytes + n});
 }
 
 // read(bytes): the units it was escorted by are let go and its escorters
@@ -178,7 +178,7 @@ CIV3_THISCALL(unit_read, 1) {
 			u.escortee() = -1;
 			return n;
 		}
-		return n + civ3::call_virtual(c, e.addr, DataIO::read, {bytes + n});
+		return n + civ3::call_virtual(c, e.addr, DataIO::read_slot, {bytes + n});
 	}
 	if (major >= first_major_as_one_record) {
 		set_block(c, u, major >= first_major_with_unknown_1ed ? record_to_unknown_1ed : record_to_captive_race);
@@ -227,7 +227,7 @@ void enter(rc::Cpu& c, Unit u, Tile t) {
 	const auto u32 = [](int32_t v) { return static_cast<uint32_t>(v); };
 	const TileUnits list = the_tile_units(c);
 	const int32_t id = u.id();
-	const auto first = static_cast<int32_t>(t.call_virtual(c, Tile::get_unit));
+	const auto first = static_cast<int32_t>(t.call_virtual(c, Tile::get_unit_slot));
 	if (!list.slots().get()) {
 		t.unit() = -1;
 		return;

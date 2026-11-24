@@ -502,7 +502,7 @@ void auto_bombard(rc::Cpu& c, Unit u) {
 	// test of -1 after it never passes.
 	int32_t holder = direct<map::holder_at>(c, u.bombard_x(), u.bombard_y(), -1, true);
 	if (holder == -1)
-		holder = static_cast<uint8_t>(tile_there(c, u.bombard_x(), u.bombard_y()).call_virtual(c, Tile::get_territory));
+		holder = static_cast<uint8_t>(tile_there(c, u.bombard_x(), u.bombard_y()).call_virtual(c, Tile::get_territory_slot));
 	const int32_t x = u.bombard_x(), y = u.bombard_y();
 	if (direct<units::check_bombard_target>(c, u, x, y) &&
 	    rc::rd8(c.mem, globals::players_at_war + static_cast<uint32_t>(u.owner().get()) * player_size +

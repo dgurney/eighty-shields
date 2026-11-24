@@ -6,8 +6,6 @@
 #include "civ3/game/biq/writer.h"
 #include "records.h"
 
-CIV3_HAND_WRITTEN(biq_citizen_construct);
-CIV3_HAND_WRITTEN(biq_citizen_read);
 
 namespace {
 
@@ -17,13 +15,12 @@ using civ3::biq::Citizen;
 } // namespace
 
 // The constructor: not the default, no names, no tech, no effects.
-CIV3_THISCALL(biq_citizen_construct, 0) {
-	const Citizen z(c, c.ecx);
+uint32_t civ3::biq::citizen::construct(rc::Cpu&, Citizen z) {
 	z.unread() = 0;
 	z.is_default() = 0;
-	z.name() = civ3::ptr(c, civ3::globals::ansi_empty);
-	z.civilopedia() = civ3::ptr(c, civ3::globals::ansi_empty);
-	z.plural() = civ3::ptr(c, civ3::globals::ansi_empty);
+	z.name() = "";
+	z.civilopedia() = "";
+	z.plural() = "";
 	z.luxury() = 0;
 	z.research() = 0;
 	z.tax() = 0;
@@ -34,9 +31,7 @@ CIV3_THISCALL(biq_citizen_construct, 0) {
 }
 
 // read(file): the record, and the rest skipped. Returns fseek's result.
-CIV3_THISCALL(biq_citizen_read, 1) {
-	const Citizen z(c, c.ecx);
-	const uint32_t file = A(0);
+int32_t civ3::biq::citizen::read(rc::Cpu& c, Citizen z, gaddr<CrtFile> file) {
 	civ3::biq::RecordReader r(c, file, z.unread().addr);
 	r.read_length();
 	r.field(z.is_default().addr, 4);
@@ -51,11 +46,11 @@ CIV3_THISCALL(biq_citizen_read, 1) {
 // constructed; none for a count of 0 or less, or if the allocation fails. The
 // count is stored anyway. Returns the last record, or what the original's
 // path leaves in eax.
-CIV3_THISCALL(scenario_resize_citizens, 1) {
-	const Scenario s(c, c.ecx);
-	return civ3::biq::resize_records(c, s.citizens().addr, s.citizen_count().addr, static_cast<int32_t>(A(0)),
-	                                 civ3::elem_size<Citizen>, civ3_biq_citizen_construct);
+uint32_t civ3::biq::resize_citizens(rc::Cpu& c, Scenario s, int32_t count) {
+	return civ3::biq::resize_records<citizen::construct>(c, s.citizens(), s.citizen_count(), count);
 }
+
+CIV3_ADAPTER(scenario_resize_citizens, civ3::biq::resize_citizens);
 
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
 // in the reader's order, the rates as one as it reads them. Returns fseek's
@@ -69,3 +64,6 @@ int32_t civ3::biq::citizen::write(rc::Cpu& c, Citizen z, gaddr<CrtFile> file) {
 }
 
 CIV3_ADAPTER(biq_citizen_write, civ3::biq::citizen::write);
+
+CIV3_ADAPTER(biq_citizen_construct, civ3::biq::citizen::construct);
+CIV3_ADAPTER(biq_citizen_read, civ3::biq::citizen::read);

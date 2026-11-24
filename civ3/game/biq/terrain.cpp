@@ -1,3 +1,4 @@
+#include "civ3/ui/native/error_message.h"
 // The terrains' records: their
 // constructor and destructor, the bits of the resources they can have, the
 // methods of their flags that the TERR section's reader calls, the
@@ -5,6 +6,11 @@
 // TERR section's reader, which converts a file of 12 terrains to 14 and sets up
 // what files of older versions lack.
 
+#include "civ3/engine/native/snippets.h"
+#include "civ3/guest/code.h"
+#include "civ3/game/biq/native/terrain.h"
+#include "civ3/guest/override.h"
+#include "civ3/game/biq/terrain.h"
 #include "platform/process.h"
 #include "records.h"
 #include "version.h"
@@ -12,23 +18,23 @@
 #include "civ3/game/biq/section_readers.h"
 #include "civ3/game/biq/writer.h"
 #include "civ3/game/scenario.h"
-#include "civ3/guest/override.h"
 
 #include <cstring>
 
-CIV3_HAND_WRITTEN(terrain_construct);
-CIV3_HAND_WRITTEN(terrain_destruct);
-CIV3_HAND_WRITTEN(terrain_set_resource_count);
-CIV3_HAND_WRITTEN(terrain_share_resource_count);
-CIV3_HAND_WRITTEN(terrain_default_landmark);
-CIV3_HAND_WRITTEN(terrain_set_causes_disease);
-CIV3_HAND_WRITTEN(terrain_set_disease_strength);
-CIV3_HAND_WRITTEN(terrain_set_disease_cured);
-CIV3_HAND_WRITTEN(terrain_read);
-CIV3_HAND_WRITTEN(terrains_resize);
-CIV3_HAND_WRITTEN(text_param_int);
-CIV3_HAND_WRITTEN(text_param_string);
-CIV3_HAND_WRITTEN(error_message);
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_bic_error_terr, "BIC_ERROR_TERR");
+CIV3_STRING(str_marsh, "Marsh");
+CIV3_STRING(str_terr_v11_10, "[Scenario::loadTERR()]: Setting up data added in v11.10\n");
+CIV3_STRING(str_terr_v11_12, "[Scenario::loadTERR()]: Setting up data added in v11.12\n");
+CIV3_STRING(str_terr_v3_09, "[Scenario::loadTERR()]: Setting up data added in v3.09\n");
+CIV3_STRING(str_terr_v3_13, "[Scenario::loadTERR()]: Setting up data added in v3.13\n");
+CIV3_STRING(str_volcano, "Volcano");
+
+} // namespace source_literals
+} // namespace
+
 
 namespace {
 
@@ -36,7 +42,6 @@ using civ3::biq::clamped;
 using civ3::biq::Terrain;
 using rc::Cpu;
 
-constexpr uint32_t record_size = sizeof(Terrain::Layout);
 constexpr uint32_t name_size = sizeof(Terrain::Layout::name);
 
 // The bytes of `count` bits, as the original rounds them (`sar`).
@@ -49,7 +54,7 @@ void new_bits(Cpu& c, const Terrain& t, int32_t count) {
 	const uint32_t bits = civ3::direct<civ3::crt::operator_new>(c, bit_bytes(count)).addr;
 	t.resource_bits_borrowed() = 0;
 	t.resource_bits().set(bits);
-	civ3::guest_fill(c, bits, 0, bit_bytes(count));
+	civ3::Bytes(c, bits).fill(0, bit_bytes(count));
 }
 
 // The bits a terrain owns are freed; borrowed ones are not.
@@ -71,13 +76,12 @@ constexpr bool has_landmark(uint32_t index) {
 // pollution, every building allowed but no impassability, the default
 // disease strength and the low four flags cleared, and 3 in unknown_80. The
 // landmark's fields and the other flags it leaves as they are.
-CIV3_THISCALL(terrain_construct, 0) {
-	const Terrain t(c, c.ecx);
+civ3::biq::Terrain civ3::game::terrain_construct(rc::Cpu& c, const civ3::biq::Terrain t) {
 	t.resource_bits_borrowed() = 0;
 	t.unread() = 0;
 	t.resource_bits().set(0);
-	t.name() = civ3::ptr(c, civ3::globals::ansi_empty);
-	t.civilopedia_entry() = civ3::ptr(c, civ3::globals::ansi_empty);
+	t.name() = "";
+	t.civilopedia_entry() = "";
 	t.irrigation_bonus() = clamped(c, 0, 0, 25);
 	t.mining_bonus() = clamped(c, 0, 0, 25);
 	t.road_bonus() = clamped(c, 0, 0, 25);
@@ -86,8 +90,8 @@ CIV3_THISCALL(terrain_construct, 0) {
 	free_bits(c, t);
 	t.resource_bits().set(0);
 	t.resource_count() = 0;
-	for (const uint32_t yield : {t.food().addr, t.shields().addr, t.commerce().addr})
-		rc::wr32(c.mem, yield, static_cast<uint32_t>(clamped(c, 0, 0, 25)));
+	for (const civ3::Field<int32_t>& yield : {t.food(), t.shields(), t.commerce()})
+		yield.set(clamped(c, 0, 0, 25));
 	t.impassable() = 0;
 	t.worker_job() = -1;
 	t.pollution_effect() = -1;
@@ -101,17 +105,16 @@ CIV3_THISCALL(terrain_construct, 0) {
 	t.disease_strength() = Terrain::default_disease_strength;
 	t.flags() &= ~0xFu;
 	t.unknown_80() = 3;
-	return t.addr;
+	return t;
 }
+CIV3_ADAPTER(terrain_construct, civ3::game::terrain_construct);
 
 // set_resource_count(count, allocate): the bits freed if they are the
 // terrain's own, and the count set; for a count other than 0, new zeroed
 // bits if `allocate`, else none, borrowed. Returns what the original leaves
 // in eax: 0, or the count when it does not allocate.
-CIV3_THISCALL(terrain_set_resource_count, 2) {
-	const Terrain t(c, c.ecx);
-	const int32_t count = static_cast<int32_t>(A(0));
-	const bool allocate = A(1) & 0xFF;
+uint32_t civ3::game::terrain_set_resource_count(rc::Cpu& c, civ3::biq::Terrain t, int32_t count, uint32_t allocate_flag) {
+	const bool allocate = allocate_flag & 0xFF;
 	free_bits(c, t);
 	t.resource_bits().set(0);
 	t.resource_count() = count;
@@ -123,13 +126,12 @@ CIV3_THISCALL(terrain_set_resource_count, 2) {
 	new_bits(c, t, count);
 	return 0;
 }
+CIV3_ADAPTER(terrain_set_resource_count, civ3::game::terrain_set_resource_count);
 
 // share_resource_count(other): for a terrain without bits, the count of
 // `other`'s and zeroed bits of its own. Returns what the original leaves in
 // eax: the bits it had, or 0.
-CIV3_THISCALL(terrain_share_resource_count, 1) {
-	const Terrain t(c, c.ecx);
-	const Terrain other(c, A(0));
+uint32_t civ3::game::terrain_share_resource_count(rc::Cpu& c, const civ3::biq::Terrain t, const civ3::biq::Terrain other) {
 	if (t.resource_bits()) return t.resource_bits().get();
 	const int32_t count = other.resource_count();
 	t.resource_bits().set(0);
@@ -138,19 +140,19 @@ CIV3_THISCALL(terrain_share_resource_count, 1) {
 	new_bits(c, t, count);
 	return 0;
 }
+CIV3_ADAPTER(terrain_share_resource_count, civ3::game::terrain_share_resource_count);
 
 // The destructor: no bits.
-CIV3_THISCALL(terrain_destruct, 0) {
-	return civ3::call_method(c, civ3_terrain_set_resource_count, c.ecx, {0, 1});
+uint32_t civ3::game::terrain_destruct(rc::Cpu& c, civ3::biq::Terrain t) {
+	return civ3::direct<terrain_set_resource_count>(c, t, 0, 1u);
 }
+CIV3_ADAPTER(terrain_destruct, civ3::game::terrain_destruct);
 
 // default_landmark(index): the landmark's yields, bonuses, movement cost and
 // names those of the terrain itself, the names copied as a plain strncpy
 // would, without their last byte; and whether the terrain at `index` has
 // one. Returns the index.
-CIV3_THISCALL(terrain_default_landmark, 1) {
-	const Terrain t(c, c.ecx);
-	const uint32_t index = A(0);
+uint32_t civ3::game::terrain_default_landmark(rc::Cpu&, const civ3::biq::Terrain t, const uint32_t index) {
 	t.landmark_food() = t.food();
 	t.landmark_shields() = t.shields();
 	t.landmark_commerce() = t.commerce();
@@ -164,28 +166,29 @@ CIV3_THISCALL(terrain_default_landmark, 1) {
 	t.landmark_enabled() = index < Terrain::ocean && has_landmark(index);
 	return index;
 }
+CIV3_ADAPTER(terrain_default_landmark, civ3::game::terrain_default_landmark);
 
 // The flags' setters: whether it causes disease and whether the building
 // that cures it does, and its strength. They return the value they set.
-CIV3_THISCALL(terrain_set_causes_disease, 1) {
-	const Terrain t(c, c.ecx);
-	if (A(0) & 0xFF) t.flags() |= Terrain::causes_disease;
+uint32_t civ3::game::terrain_set_causes_disease(rc::Cpu&, civ3::biq::Terrain t, uint32_t enabled) {
+	if (enabled & 0xFF) t.flags() |= Terrain::causes_disease;
 	else t.flags() &= ~Terrain::causes_disease;
 	return t.flags();
 }
+CIV3_ADAPTER(terrain_set_causes_disease, civ3::game::terrain_set_causes_disease);
 
-CIV3_THISCALL(terrain_set_disease_cured, 1) {
-	const Terrain t(c, c.ecx);
-	if (A(0) & 0xFF) t.flags() |= Terrain::disease_cured;
+uint32_t civ3::game::terrain_set_disease_cured(rc::Cpu&, civ3::biq::Terrain t, uint32_t enabled) {
+	if (enabled & 0xFF) t.flags() |= Terrain::disease_cured;
 	else t.flags() &= ~Terrain::disease_cured;
 	return t.flags();
 }
+CIV3_ADAPTER(terrain_set_disease_cured, civ3::game::terrain_set_disease_cured);
 
-CIV3_THISCALL(terrain_set_disease_strength, 1) {
-	const Terrain t(c, c.ecx);
-	t.disease_strength() = static_cast<int32_t>(A(0));
-	return A(0);
+uint32_t civ3::game::terrain_set_disease_strength(rc::Cpu&, civ3::biq::Terrain t, uint32_t strength) {
+	t.disease_strength() = static_cast<int32_t>(strength);
+	return strength;
 }
+CIV3_ADAPTER(terrain_set_disease_strength, civ3::game::terrain_set_disease_strength);
 
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
 // in the reader's order: the resources' count, then their bits where the
@@ -195,8 +198,9 @@ CIV3_THISCALL(terrain_set_disease_strength, 1) {
 // Returns fseek's result.
 int32_t civ3::biq::terrain::write(rc::Cpu& c, Terrain t, gaddr<CrtFile> file) {
 	// The local, below the length in the file's slot; the calls are below it.
-	const uint32_t again = c.esp - 4;
-	RecordWriter w(c, file, c.esp + 4, 4);
+	const Frame frame(c);
+	Local<int32_t> again = frame.local<int32_t>(4);
+	RecordWriter w(c, file, frame.arg<uint32_t>(0).ptr(), 4);
 	w.fields(t.resource_count());
 	if (const int32_t n = t.resource_count(); n && t.resource_bits()) w.field(t.resource_bits().get(), bit_bytes(n));
 	w.fields(t.name(), t.civilopedia_entry(), t.irrigation_bonus(), t.mining_bonus(), t.road_bonus(),
@@ -210,8 +214,8 @@ int32_t civ3::biq::terrain::write(rc::Cpu& c, Terrain t, gaddr<CrtFile> file) {
 	         t.landmark_irrigation_bonus(), t.landmark_mining_bonus(), t.landmark_road_bonus(),
 	         t.landmark_movement_cost(), t.landmark_defence_bonus(), t.landmark_name(),
 	         t.landmark_civilopedia_entry());
-	rc::wr32(c.mem, again, static_cast<uint32_t>(t.landmark_mining_bonus().get()));
-	w.field(again, 4);
+	again = t.landmark_mining_bonus().get();
+	w.field(again.addr, 4);
 	w.fields(t.flags(), t.disease_strength());
 	return w.finish();
 }
@@ -237,18 +241,16 @@ CIV3_ADAPTER(terrain_landmark_name, civ3::biq::terrain::landmark_name);
 // bits for the resources when the record has their count; the flags of a
 // record that lacks them made from its impassability, and the default
 // disease strength. Returns fseek's result.
-CIV3_THISCALL(terrain_read, 1) {
-	const Terrain t(c, c.ecx);
-	const uint32_t stream = A(0);
+int32_t civ3::biq::terrain::read(rc::Cpu& c, Terrain t, gaddr<CrtFile> stream) {
 	// The argument's slot, where the original keeps the count of resources
 	// and reads the dword the record has before its flags.
-	const uint32_t slot = c.esp + 4;
+	Local<uint32_t> slot = Frame(c).arg<uint32_t>(0);
 	civ3::biq::RecordReader in(c, stream, t.unread().addr);
 	in.read_length();
 	if (in.left() >= 4) {
 		in.field(t.resource_count().addr, 4);
 		const int32_t count = t.resource_count();
-		rc::wr32(c.mem, slot, static_cast<uint32_t>(count));
+		slot = static_cast<uint32_t>(count);
 		free_bits(c, t);
 		t.resource_bits().set(0);
 		t.resource_count() = count;
@@ -285,7 +287,7 @@ CIV3_THISCALL(terrain_read, 1) {
 	        {t.landmark_defence_bonus().addr, 4}});
 	if (in.field(t.landmark_name().addr, name_size)) in.field(t.landmark_civilopedia_entry().addr, name_size);
 	// A dword that nothing keeps, then the flags.
-	if (!in.group({{slot, 4}, {t.flags().addr, 4}})) {
+	if (!in.group({{slot.addr, 4}, {t.flags().addr, 4}})) {
 		uint32_t flags = t.flags();
 		flags = t.impassable() ? flags | Terrain::impassable_flag : flags & ~Terrain::impassable_flag;
 		flags = t.impassable_by_wheeled() ? flags | Terrain::impassable_by_wheeled_flag
@@ -299,11 +301,11 @@ CIV3_THISCALL(terrain_read, 1) {
 
 // resize(count), the scenario's (records.h); the TERR section's reader
 // always makes 14.
-CIV3_THISCALL(terrains_resize, 1) {
-	const civ3::Scenario s(c, c.ecx);
-	return civ3::biq::resize_array(c, s.terrains().addr, s.terrain_count().addr, static_cast<int32_t>(A(0)),
-	                               record_size, civ3::entries::terrain_construct, civ3::entries::terrain_destruct);
+uint32_t civ3::biq::terrains_resize(rc::Cpu& c, Scenario s, int32_t count) {
+	return civ3::biq::resize_array(c, s.terrains(), s.terrain_count(), count, civ3::code_of<&civ3::game::terrain_construct>().addr, civ3::code_of<&civ3::game::terrain_destruct>().addr);
 }
+
+CIV3_ADAPTER(terrains_resize, civ3::biq::terrains_resize);
 
 // The TERR section's reader: its tag again and count, the array of 14 made,
 // and the records read. A file of 12 lacks the marsh and the volcano, whose
@@ -315,36 +317,43 @@ void civ3::biq::read_terrains(Cpu& c, Scenario s, gaddr<CrtFile> stream) {
 	// The tag and the count, which fread fills, are in the frame, and the
 	// calls below them.
 	constexpr uint32_t depth = 0x10;
-	const uint32_t tag = c.esp - 0xc, count_at = c.esp - depth;
-	direct_at<crt::fread>(c, depth, tag, 4u, 1u, stream);
+	const civ3::Frame frame(c);
+	const civ3::Local<uint32_t> tag = frame.local<uint32_t>(0xc);
+	const civ3::Local<int32_t> count_at = frame.local<int32_t>(depth);
+	direct_at<crt::fread>(c, depth, tag.ptr().as<void>(), 4u, 1u, stream);
 	s.old_format() = 0;
-	direct_at<crt::fread>(c, depth, count_at, 4u, 1u, stream);
-	const int32_t count = static_cast<int32_t>(rc::rd32(c.mem, count_at));
+	direct_at<crt::fread>(c, depth, count_at.ptr().as<void>(), 4u, 1u, stream);
+	const int32_t count = count_at.get();
 	const auto terrain = [&](uint32_t index) -> civ3::biq::Terrain { return s.terrains()[index]; };
 	const auto read = [&](uint32_t index) {
-		method_at(c, depth, civ3_terrain_read, terrain(index).addr, {stream.addr});
+		civ3::direct_at<civ3::biq::terrain::read>(c, depth, civ3::biq::Terrain(c, terrain(index).addr), stream.addr);
 	};
 	if (count == 12) {
-		method_at(c, depth, civ3_terrains_resize, s.addr, {Terrain::count});
+		civ3::direct_at<civ3::biq::terrains_resize>(c, depth, s,
+			static_cast<int32_t>(Terrain::count));
 		s.old_format() = 1;
 		for (uint32_t i = 0; i < 12; ++i) read(i < Terrain::marsh ? i : i + 2);
 	} else {
 		if (count != Terrain::count) {
-			call_at(c, depth, civ3_text_param_int, {0, Terrain::count});
-			call_at(c, depth, civ3_text_param_string, {0, s.load_path().addr, 0xFFFFFFFFu, 0xFFFFFFFFu});
-			call_at(c, depth, civ3_error_message, {globals::str_bic_error_terr, 1});
+			civ3::direct_at<civ3::engine::text_param_int>(c, depth, 0u, static_cast<int32_t>(Terrain::count));
+			civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0u, civ3::gaddr<const char>(s.load_path().addr), -1, -1);
+			direct_at<ui::error_message>(c, depth, ::source_literals::str_bic_error_terr.ptr(), 1);
 		}
-		method_at(c, depth, civ3_terrains_resize, s.addr, {Terrain::count});
+		civ3::direct_at<civ3::biq::terrains_resize>(c, depth, s,
+			static_cast<int32_t>(Terrain::count));
 		// A count above 14 runs past the array, as the original's does.
 		for (int32_t i = 0; i < count; ++i) read(static_cast<uint32_t>(i));
 	}
 	const Version version(s);
 	if (version.unrounded_at_most(12.03f)) {
 		const auto disease = [&](uint32_t index, bool cured) {
-			method_at(c, depth, civ3_terrain_set_causes_disease, terrain(index).addr, {1});
-			method_at(c, depth, civ3_terrain_set_disease_strength, terrain(index).addr,
-			          {static_cast<uint32_t>(Terrain::default_disease_strength)});
-			method_at(c, depth, civ3_terrain_set_disease_cured, terrain(index).addr, {cured});
+			civ3::direct_at<civ3::game::terrain_set_causes_disease>(c, depth,
+				civ3::biq::Terrain(c, terrain(index).addr), 1);
+			civ3::direct_at<civ3::game::terrain_set_disease_strength>(c, depth,
+				civ3::biq::Terrain(c, terrain(index).addr),
+				static_cast<uint32_t>(Terrain::default_disease_strength));
+			civ3::direct_at<civ3::game::terrain_set_disease_cured>(c, depth,
+				civ3::biq::Terrain(c, terrain(index).addr), cured);
 		};
 		disease(Terrain::marsh, false);
 		disease(Terrain::jungle, false);
@@ -352,8 +361,10 @@ void civ3::biq::read_terrains(Cpu& c, Scenario s, gaddr<CrtFile> stream) {
 	}
 	if (version.below(12.0f)) {
 		const Terrain first = terrain(0);
-		method_at(c, depth, civ3_terrain_share_resource_count, terrain(Terrain::marsh).addr, {first.addr});
-		method_at(c, depth, civ3_terrain_share_resource_count, terrain(Terrain::volcano).addr, {first.addr});
+		civ3::direct_at<civ3::game::terrain_share_resource_count>(c, depth,
+			civ3::biq::Terrain(c, terrain(Terrain::marsh).addr), civ3::biq::Terrain(c, first.addr));
+		civ3::direct_at<civ3::game::terrain_share_resource_count>(c, depth,
+			civ3::biq::Terrain(c, terrain(Terrain::volcano).addr), civ3::biq::Terrain(c, first.addr));
 		const Terrain marsh = terrain(Terrain::marsh), volcano = terrain(Terrain::volcano);
 		volcano.allow_cities() = 0;
 		volcano.allow_colonies() = 0;
@@ -373,30 +384,31 @@ void civ3::biq::read_terrains(Cpu& c, Scenario s, gaddr<CrtFile> stream) {
 		marsh.allow_radar_towers() = 0;
 		volcano.movement_cost() = 9;
 		marsh.movement_cost() = 2;
-		volcano.name() = ptr(c, globals::str_volcano);
-		marsh.name() = ptr(c, globals::str_marsh);
+		volcano.name() = ::source_literals::str_volcano.get();
+		marsh.name() = ::source_literals::str_marsh.get();
 	}
 	if (version.below(12.02f)) {
 		for (uint32_t i = 0; i < Terrain::count; ++i)
-			method_at(c, depth, civ3_terrain_default_landmark, terrain(i).addr, {i});
+			civ3::direct_at<civ3::game::terrain_default_landmark>(c, depth, civ3::biq::Terrain(c, terrain(i).addr),
+				i);
 	}
 	const auto note = [&](uint32_t text) { civ3::platform_at<platform::process::debug_output>(c, depth, text); };
 	if (version.below(3.09f)) {
-		note(globals::str_terr_v3_09);
+		note(::source_literals::str_terr_v3_09.ptr().addr);
 		for (const uint32_t i : {Terrain::mountains, Terrain::coast, Terrain::sea, Terrain::ocean})
 			terrain(i).allow_cities() = 0;
 	}
 	if (version.below(3.13f)) {
-		note(globals::str_terr_v3_13);
+		note(::source_literals::str_terr_v3_13.ptr().addr);
 		for (const uint32_t i : {Terrain::coast, Terrain::sea, Terrain::ocean}) terrain(i).allow_colonies() = 0;
 	}
 	if (version.below(11.10f)) {
-		note(globals::str_terr_v11_10);
+		note(::source_literals::str_terr_v11_10.ptr().addr);
 		terrain(Terrain::mountains).impassable_by_wheeled() = 1;
 		terrain(Terrain::jungle).impassable_by_wheeled() = 1;
 	}
 	if (version.below(11.12f)) {
-		note(globals::str_terr_v11_12);
+		note(::source_literals::str_terr_v11_12.ptr().addr);
 		for (const uint32_t i : {Terrain::coast, Terrain::sea, Terrain::ocean}) {
 			const Terrain t = terrain(i);
 			t.allow_airfields() = 0;
@@ -408,3 +420,5 @@ void civ3::biq::read_terrains(Cpu& c, Scenario s, gaddr<CrtFile> stream) {
 }
 
 CIV3_ADAPTER(terrains_read, civ3::biq::read_terrains);
+
+CIV3_ADAPTER(terrain_read, civ3::biq::terrain::read);

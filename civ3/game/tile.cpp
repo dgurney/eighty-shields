@@ -84,11 +84,11 @@ namespace civ3::tile {
 // through the vtable as the original calls it.
 void base::reset(Cpu& c, Tile t, int32_t type) {
 	// 6, which set_stage stores as 0, as it does any value but 2 to 4.
-	civ3::call_virtual(c, t.addr, Tile::set_stage, {6});
+	civ3::call_virtual(c, t.addr, Tile::set_stage_slot, {6});
 	t.rivers() = 0;
-	civ3::call_virtual(c, t.addr, Tile::clear_flags, {Tile::features, river_features, nowhere, nowhere});
-	if (civ3::call_virtual(c, t.addr, Tile::terrain_type) == Tile::flood_plain)
-		civ3::call_virtual(c, t.addr, Tile::set_terrain, {Tile::desert});
+	civ3::call_virtual(c, t.addr, Tile::clear_flags_slot, {Tile::features, river_features, nowhere, nowhere});
+	if (civ3::call_virtual(c, t.addr, Tile::terrain_type_slot) == Tile::flood_plain)
+		civ3::call_virtual(c, t.addr, Tile::set_terrain_slot, {Tile::desert});
 	t.territory() = 0;
 	t.resource() = -1;
 	t.unit() = -1;
@@ -103,7 +103,7 @@ void base::reset(Cpu& c, Tile t, int32_t type) {
 	t.unknown_24() = 0;
 	t.version() = Tile::current_version;
 	civ3::direct<base::set_terrain_at>(c, t, type, -1, -1);
-	civ3::call_virtual(c, t.addr, Tile::set_unknown_34, {0});
+	civ3::call_virtual(c, t.addr, Tile::set_unknown_34_slot, {0});
 	t.shake() = 0;
 }
 

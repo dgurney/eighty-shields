@@ -4,7 +4,6 @@
 #pragma once
 
 #include "civ3/game/scenario.h"
-#include "civ3/guest/override.h"
 
 #include <bit>
 
@@ -18,11 +17,8 @@ public:
 	                 static_cast<double>(static_cast<int32_t>(s.version().major().get()))),
 	      rounded_(static_cast<float>(unrounded_)) {}
 
-	// The version a caller computed, as a float at `slot` (GAME's reader's
-	// argument).
-	Version(const rc::Cpu& c, uint32_t slot)
-	    : unrounded_(static_cast<double>(civ3::load<float>(c.mem, slot))),
-	      rounded_(civ3::load<float>(c.mem, slot)) {}
+	// The version a caller computed, as a float (the GAME reader's argument).
+	explicit Version(float version) : unrounded_(version), rounded_(version) {}
 
 	// The float's bits, as the readers pass them on.
 	uint32_t bits() const { return std::bit_cast<uint32_t>(rounded_); }

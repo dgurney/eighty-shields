@@ -111,8 +111,8 @@ FileBrowser file_browser_construct(Cpu& c, FileBrowser self) {
 }
 
 void file_browser_close(Cpu& c, FileBrowser self) {
-	call_virtual(c, self.addr + FileBrowser::ok_at, Window::reset);
-	call_virtual(c, self.addr + FileBrowser::cancel_at, Window::reset);
+	call_virtual(c, self.addr + FileBrowser::ok_at, Window::reset_slot);
+	call_virtual(c, self.addr + FileBrowser::cancel_at, Window::reset_slot);
 	call_method(c, civ3_text_field_destroy, self.field().addr);
 	direct<list_box_clear>(c, self.list());
 	clear_strings(c, self);
@@ -212,7 +212,7 @@ bool file_browser_hides(Cpu& c, FileBrowser self, gaddr<const char> name) {
 
 uint32_t file_browser_cancel(Cpu& c, FileBrowser self) {
 	self.state() = FileBrowser::cancelled;
-	return call_virtual(c, self.window(), Window::end_modal);
+	return call_virtual(c, self.window(), Window::end_modal_slot);
 }
 
 void file_browser_ok(Cpu& c, FileBrowser self, uint32_t) { direct<file_browser_accept>(c, self); }

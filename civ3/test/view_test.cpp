@@ -385,9 +385,9 @@ void game_views() {
 	CHECK_EQ(rc::rd8(m, 0x20100 + 0xaf), 9u);
 	CHECK_EQ(t.io().fourcc().addr, 0x20100u + 0x3c + 8);
 	CHECK_EQ(t.effect().addr, 0x20100u + 0xd8);
-	CHECK_EQ(Tile::get_landmass, 0xb8u);
-	CHECK_EQ(Tile::has_camp, 0x1cu);
-	CHECK_EQ(Tile::reset, 0x12cu);
+	CHECK_EQ(Tile::get_landmass_slot, 0xb8u);
+	CHECK_EQ(Tile::has_camp_slot, 0x1cu);
+	CHECK_EQ(Tile::reset_slot, 0x12cu);
 	CHECK_EQ(Tile::slot_count, 77u);
 
 	// A player: the fields the path search reads, the arrays of structures
@@ -416,7 +416,7 @@ void game_views() {
 	CHECK_EQ(players[1].addr, kPlayers + 0x20e4);
 	CHECK_EQ(rc::rd32(m, kPlayers + 0x20e4 + 0x1c), 1u);
 	CHECK_EQ(Player::run_unit_orders, 0x60u);
-	CHECK_EQ(Player::compare_races, 0xa8u);
+	CHECK_EQ(Player::compare_races_slot, 0xa8u);
 	CHECK_EQ(Player::slot_count, 43u);
 	CHECK_EQ(Player::base_slot_count, 41u);
 
@@ -460,8 +460,8 @@ void game_views() {
 	CHECK_EQ(rc::rd32(m, kUnit + 0x288), 1u);
 	CHECK_EQ(rc::rd32(m, kUnit + 0x360), 0x30000u);
 	CHECK_EQ(rc::rd8(m, kUnit + 0x38d), 1u);
-	CHECK_EQ(Unit::take_turn, 0x54u);
-	CHECK_EQ(Unit::standing_orders, 0x58u);
+	CHECK_EQ(Unit::take_turn_slot, 0x54u);
+	CHECK_EQ(Unit::standing_orders_slot, 0x58u);
 	CHECK_EQ(Unit::slot_count, 28u);
 	IdList units(m, kUnits);
 	units.slots().set(kEntries);
@@ -520,7 +520,7 @@ void game_views() {
 	citizen.index() = 4;
 	CHECK_EQ(rc::rd32(m, 0x3e000 + 0x138), 4u);
 	CHECK_EQ(City::read, 0x0cu);
-	CHECK_EQ(City::is_metropolis, 0x60u);
+	CHECK_EQ(City::is_metropolis_slot, 0x60u);
 	CHECK_EQ(City::slot_count, 28u);
 	// The rules' records of group 2: fields through the scenario's arrays,
 	// arrays in place, a government's relations and a civilization's lists
@@ -573,8 +573,8 @@ void game_views() {
 	CHECK_EQ(rc::rd32(m, kCivilization + 0x93c), 1u);
 	CHECK_EQ(rc::rd32(m, kCivilization + 0x964), 3u);
 	CHECK_EQ(s.civilizations()[1].addr, kCivilization + 0x974);
-	CHECK_EQ(biq::Civilization::get_free_tech, 0x1cu);
-	CHECK_EQ(biq::Civilization::effective_aggression, 0x20u);
+	CHECK_EQ(biq::Civilization::get_free_tech_slot, 0x1cu);
+	CHECK_EQ(biq::Civilization::effective_aggression_slot, 0x20u);
 	// The rules' records, as the scenario's arrays hold them, with values of
 	// conquests.biq: the second unit type, the hills and the first resource.
 	s.unit_types().set(0x28000);

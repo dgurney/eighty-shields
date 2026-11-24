@@ -71,7 +71,7 @@ void set_landmass_rally(rc::Cpu& c, City city, int32_t x, int32_t y) {
 	const Map map = the_map(c);
 	const auto landmass = [&](const City& k) {
 		const uint32_t index = (u32(map.width() >> 1) * u32(int32_t{k.y()}) + ((u32(int32_t{k.x()}) & 0xFFFF) >> 1)) & 0xFFFF;
-		return static_cast<int16_t>(call_virtual(c, direct<map::tile>(c, map, static_cast<int32_t>(index)).addr, Tile::get_landmass));
+		return static_cast<int16_t>(call_virtual(c, direct<map::tile>(c, map, static_cast<int32_t>(index)).addr, Tile::get_landmass_slot));
 	};
 	const int16_t land = landmass(city);
 	const IdList cities = the_city_list(c);

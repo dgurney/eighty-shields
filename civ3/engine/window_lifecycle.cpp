@@ -136,13 +136,13 @@ CIV3_THISCALL(window_reset, 0) {
 	constexpr uint32_t input2 = civ3::globals::ui_defaults + civ3::ui::window_state::input2;
 	if (rc::rd32(c.mem, input) == window.addr) {
 		rc::wr32(c.mem, input, 0);
-		civ3::call_virtual(c, window.addr, civ3::Window::released);
+		civ3::call_virtual(c, window.addr, civ3::Window::released_slot);
 	}
 	if (rc::rd32(c.mem, input2) == window.addr) rc::wr32(c.mem, input2, 0);
 	if (rc::rd32(c.mem, civ3::globals::tooltip_owner) == window.addr) civ3::call(c, civ3_tooltip_hide);
 	if (rc::rd32(c.mem, civ3::globals::ui_defaults + 0x28) == window.addr)
 		rc::wr32(c.mem, civ3::globals::ui_defaults + 0x28, 0);
-	civ3::call_virtual(c, window.addr, civ3::Window::close);
+	civ3::call_virtual(c, window.addr, civ3::Window::close_slot);
 	for (civ3::Field<uint32_t> bar : {window.scroll_v(), window.scroll_h()}) {
 		if (!bar) continue;
 		if (window.flags() & 0x40) bar = civ3::call_virtual(c, window.addr, 0x1c, {bar.get()});

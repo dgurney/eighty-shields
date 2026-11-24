@@ -233,7 +233,7 @@ void spy_caught(rc::Cpu& c, Player victim, int32_t spy, bool by_spy) {
 	victim.relations()[u32(spy)][relation_spies_caught] += 1;
 	if (by_spy) of<uint8_t>(c, globals::players_spy, spy, u32(victim.id())) = 0;
 	if (the_game(c).human_players() & bit(victim.id())) return;
-	if (static_cast<uint8_t>(virtual_at(c, depth, victim.addr, Player::roll_to_declare_war, {u32(spy)})))
+	if (static_cast<uint8_t>(virtual_at(c, depth, victim.addr, Player::roll_to_declare_war_slot, {u32(spy)})))
 		direct_at<declare_war>(c, depth, victim, spy, 0);
 }
 

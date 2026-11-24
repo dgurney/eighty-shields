@@ -6,6 +6,7 @@
 // record's write, read and size are in civ3/game/player.cpp.
 #pragma once
 
+#include "civ3/guest/virtual.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/city.h"
 #include "civ3/guest/override.h"
@@ -13,6 +14,10 @@
 #include "civ3/guest/view.h"
 
 namespace civ3 {
+
+struct Unit;
+struct City;
+struct TripleList;
 
 struct TripleNode;
 
@@ -462,44 +467,44 @@ struct Player : View<Player, PlayerLayout> {
 		write = 0x08,                      // (bytes) -> the bytes written, or 0
 		read = 0x0c,                       // (bytes) -> the bytes read, or 0
 		record_size = 0x10,                // () -> the record's bytes
-		accepts_converted_city = 0x14,     // (city) -> bool (players::accepts_converted_city)
-		razes_captured_city = 0x18,        // (city) -> bool (players::razes_captured_city)
-		best_government = 0x1c,            // () -> the GOVT the AI would pick, of those it has the tech for
-		update_government = 0x20,          // (): picks one through best_government when government_timer is out
-		consider_revolution = 0x24,        // (): counts government_timer down, or a draw calls update_government
-		consider_mobilization = 0x28,      // (): mobilized where its foes on its capital's landmass are aggressive
-		balance_rates = 0x2c,              // (): the AI's rates, a tenth at a time (players::balance_rates)
-		plan_espionage = 0x30,             // (): its embassies, spies and missions (players::plan_espionage)
-		unit_to_disband = 0x34,            // () -> the unit it would disband first, or none (players::unit_to_disband)
-		deal_ends = 0x38,                  // (theirs, mine, other) -> bool: a deal's headers (players::deal_ends)
+		accepts_converted_city_slot = 0x14,     // (city) -> bool (players::accepts_converted_city)
+		razes_captured_city_slot = 0x18,        // (city) -> bool (players::razes_captured_city)
+		best_government_slot = 0x1c,            // () -> the GOVT the AI would pick, of those it has the tech for
+		update_government_slot = 0x20,          // (): picks one through best_government when government_timer is out
+		consider_revolution_slot = 0x24,        // (): counts government_timer down, or a draw calls update_government
+		consider_mobilization_slot = 0x28,      // (): mobilized where its foes on its capital's landmass are aggressive
+		balance_rates_slot = 0x2c,              // (): the AI's rates, a tenth at a time (players::balance_rates)
+		plan_espionage_slot = 0x30,             // (): its embassies, spies and missions (players::plan_espionage)
+		unit_to_disband_slot = 0x34,            // () -> the unit it would disband first, or none (players::unit_to_disband)
+		deal_ends_slot = 0x38,                  // (theirs, mine, other) -> bool: a deal's headers (players::deal_ends)
 		review_units = 0x3c,               // (): its units woken, disbanded and upgraded (players::review_units)
 		begin_turn = 0x40,                 // (): players::begin_turn
-		recompute_landmasses = 0x44,       // (targets): its landmasses' threats and targets (players::recompute_landmasses)
-		cities_rush_unit = 0x48,           // (): each of its cities' rush_unit (players::cities_rush_unit)
-		weakest_target_city = 0x4c,        // (landmass) -> the id of its foes' weakest city on it, or -1 (players::weakest_target_city)
+		recompute_landmasses_slot = 0x44,       // (targets): its landmasses' threats and targets (players::recompute_landmasses)
+		cities_rush_unit_slot = 0x48,           // (): each of its cities' rush_unit (players::cities_rush_unit)
+		weakest_target_city_slot = 0x4c,        // (landmass) -> the id of its foes' weakest city on it, or -1 (players::weakest_target_city)
 		slot_50 = 0x50,                    // ()
-		tech_value = 0x54,                 // (tech, ai, noise) -> the AI's value of the tech (players::tech_value)
-		choose_research = 0x58,            // (a) -> the tech of the highest tech_value(tech, 1, a) it can research
-		map_value = 0x5c,                  // (other, own_territory) -> the value of other's map to it
+		tech_value_slot = 0x54,                 // (tech, ai, noise) -> the AI's value of the tech (players::tech_value)
+		choose_research_slot = 0x58,            // (a) -> the tech of the highest tech_value(tech, 1, a) it can research
+		map_value_slot = 0x5c,                  // (other, own_territory) -> the value of other's map to it
 		run_unit_orders = 0x60,            // (first): its units' standing orders (players::run_unit_orders)
 		best_tech_from = 0x64,             // (other) -> the tech of other's it values most and can research
 		slot_68 = 0x68,                    // (a)
 		slot_6c = 0x6c,                    // (a)
-		expire_deals = 0x70,               // (): the items of its deals whose turn has come end, and are offered again
-		hold_meeting = 0x74,               // (other, propose): the meeting its contact's bit 2 asks for
-		propose_treaties = 0x78,           // (other): its treaties with other
-		negotiate_with = 0x7c,             // (other)
+		expire_deals_slot = 0x70,               // (): the items of its deals whose turn has come end, and are offered again
+		hold_meeting_slot = 0x74,               // (other, propose): the meeting its contact's bit 2 asks for
+		propose_treaties_slot = 0x78,           // (other): its treaties with other
+		negotiate_with_slot = 0x7c,             // (other)
 		negotiate_all = 0x80,              // (): negotiate_with each AI in contact
-		attitude_toward = 0x84,            // (other, alone) -> its hostility toward other (players::attitude_toward)
-		mood_toward = 0x88,                // (other, alone) -> 0 to 4, from attitude_toward and the map's size
-		roll_to_declare_war = 0x8c,        // (other) -> whether other's provocation brings war
+		attitude_toward_slot = 0x84,            // (other, alone) -> its hostility toward other (players::attitude_toward)
+		mood_toward_slot = 0x88,                // (other, alone) -> 0 to 4, from attitude_toward and the map's size
+		roll_to_declare_war_slot = 0x8c,        // (other) -> whether other's provocation brings war
 		would_yield_to_demand = 0x90,      // (other, amount) -> bool: unknown_c30[other] += amount if it stays above 0
-		consider_trade = 0x94,             // (10 arguments) -> the AI's answer to a deal (players::consider_trade)
-		relation_score = 0x98,             // (other) -> 8 * the mean of relations' first fields both ways
-		eight = 0x9c,                      // () -> 8
-		make_alliance_peace = 0xa0,        // (other): in a scenario of alliances, peace between alliances at war
-		would_trade_tech = 0xa4,           // (tech, other) -> bool: player_would_trade_tech (0x00437f80)
-		compare_races = 0xa8,              // (other): compares the RACE records' 0x960
+		consider_trade_slot = 0x94,             // (10 arguments) -> the AI's answer to a deal (players::consider_trade)
+		relation_score_slot = 0x98,             // (other) -> 8 * the mean of relations' first fields both ways
+		eight_slot = 0x9c,                      // () -> 8
+		make_alliance_peace_slot = 0xa0,        // (other): in a scenario of alliances, peace between alliances at war
+		would_trade_tech_slot = 0xa4,           // (tech, other) -> bool: player_would_trade_tech (0x00437f80)
+		compare_races_slot = 0xa8,              // (other): compares the RACE records' 0x960
 	};
 	static constexpr uint32_t slot_count = 0xac / 4;
 	static constexpr uint32_t base_slot_count = 0xa4 / 4;
@@ -509,13 +514,42 @@ struct Player : View<Player, PlayerLayout> {
 	// Its units' standing orders (#63), the government and the research the
 	// AI would pick, and its mood toward another player.
 	uint32_t run_units_standing_orders(rc::Cpu& c, uint32_t a) const { return call_virtual(c, run_unit_orders, {a}); }
-	int32_t preferred_government(rc::Cpu& c) const { return static_cast<int32_t>(call_virtual(c, best_government)); }
+	int32_t preferred_government(rc::Cpu& c) const { return static_cast<int32_t>(call_virtual(c, best_government_slot)); }
 	int32_t research_choice(rc::Cpu& c, uint32_t a) const {
-		return static_cast<int32_t>(call_virtual(c, choose_research, {a}));
+		return static_cast<int32_t>(call_virtual(c, choose_research_slot, {a}));
 	}
 	int32_t mood(rc::Cpu& c, uint32_t other, uint32_t a) const {
-		return static_cast<int32_t>(call_virtual(c, mood_toward, {other, a}));
+		return static_cast<int32_t>(call_virtual(c, mood_toward_slot, {other, a}));
 	}
+	CIV3_VIRTUAL(accepts_converted_city, accepts_converted_city_slot, uint8_t(gaddr<City>))
+	CIV3_VIRTUAL(attitude_toward, attitude_toward_slot, int32_t(int32_t, bool))
+	CIV3_VIRTUAL(balance_rates, balance_rates_slot, void())
+	CIV3_VIRTUAL(best_government, best_government_slot, int32_t())
+	CIV3_VIRTUAL(choose_research, choose_research_slot, int32_t(uint32_t))
+	CIV3_VIRTUAL(cities_rush_unit, cities_rush_unit_slot, void())
+	CIV3_VIRTUAL(compare_races, compare_races_slot, int32_t(int32_t))
+	CIV3_VIRTUAL(consider_mobilization, consider_mobilization_slot, void())
+	CIV3_VIRTUAL(consider_revolution, consider_revolution_slot, void())
+	CIV3_VIRTUAL(consider_trade, consider_trade_slot, int32_t(gaddr<TripleList>, gaddr<TripleList>, int32_t, uint32_t, uint32_t, bool, bool, gaddr<int32_t>, gaddr<int32_t>, gaddr<int32_t>))
+	CIV3_VIRTUAL(deal_ends, deal_ends_slot, uint8_t(gaddr<TripleNode>, gaddr<TripleNode>, int32_t))
+	CIV3_VIRTUAL(eight, eight_slot, int32_t())
+	CIV3_VIRTUAL(expire_deals, expire_deals_slot, void())
+	CIV3_VIRTUAL(hold_meeting, hold_meeting_slot, void(int32_t, bool))
+	CIV3_VIRTUAL(make_alliance_peace, make_alliance_peace_slot, void(int32_t))
+	CIV3_VIRTUAL(map_value, map_value_slot, int32_t(int32_t, bool))
+	CIV3_VIRTUAL(mood_toward, mood_toward_slot, int32_t(int32_t, int32_t))
+	CIV3_VIRTUAL(negotiate_with, negotiate_with_slot, void(int32_t))
+	CIV3_VIRTUAL(plan_espionage, plan_espionage_slot, void())
+	CIV3_VIRTUAL(propose_treaties, propose_treaties_slot, void(int32_t))
+	CIV3_VIRTUAL(razes_captured_city, razes_captured_city_slot, uint8_t(gaddr<City>))
+	CIV3_VIRTUAL(recompute_landmasses, recompute_landmasses_slot, void(bool))
+	CIV3_VIRTUAL(relation_score, relation_score_slot, int32_t(int32_t))
+	CIV3_VIRTUAL(roll_to_declare_war, roll_to_declare_war_slot, uint8_t(int32_t))
+	CIV3_VIRTUAL(tech_value, tech_value_slot, int32_t(int32_t, bool, bool))
+	CIV3_VIRTUAL(unit_to_disband, unit_to_disband_slot, gaddr<Unit>())
+	CIV3_VIRTUAL(update_government, update_government_slot, void())
+	CIV3_VIRTUAL(weakest_target_city, weakest_target_city_slot, int32_t(int32_t))
+	CIV3_VIRTUAL(would_trade_tech, would_trade_tech_slot, uint8_t(int32_t, int32_t))
 };
 
 // The 32 players, constructed in place by a static initialiser.
@@ -523,7 +557,6 @@ CIV3_GLOBAL(the_players, players, embed<Player>[Player::count]);
 inline Player player(const rc::Cpu& c, uint32_t i) { return the_players(c)[i]; }
 
 // The player's queries (civ3/game/player_queries.cpp).
-struct Unit;
 
 namespace culture {
 

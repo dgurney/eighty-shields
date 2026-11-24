@@ -177,7 +177,7 @@ void update_strike_sight(Cpu& c, Unit u, int32_t x, int32_t y) {
 			const int32_t my = direct_at<map::wrap_y>(c, depth, map, plus(ty, Field<int32_t>(c.mem, dy)));
 			if (!on_map(mx, my) || !direct_at<map::in_bounds>(c, depth, map, mx, my)) continue;
 			const Tile t = direct_at<map::tile>(c, depth, map, index(mx, my));
-			int32_t id = direct_at<tile_units::get>(c, depth, list, static_cast<int32_t>(virtual_at(c, depth, t.addr, Tile::get_unit)),
+			int32_t id = direct_at<tile_units::get>(c, depth, list, static_cast<int32_t>(virtual_at(c, depth, t.addr, Tile::get_unit_slot)),
 			                                        gaddr<int32_t>{next});
 			while (id != -1) {
 				const Unit other(c, units.object(id));
@@ -699,7 +699,7 @@ void bombard_animation(Cpu& c, Unit u, int32_t x, int32_t y, bool hit) {
 	constexpr int32_t hits[4] = {6, 4, 3, 5};
 	constexpr int32_t miss = 7, miss_on_water = 8;
 	const int32_t kind = hit ? hits[which]
-	                     : static_cast<uint8_t>(virtual_at(c, depth, direct_at<map::tile>(c, depth, map, index()).addr, Tile::is_water))
+	                     : static_cast<uint8_t>(virtual_at(c, depth, direct_at<map::tile>(c, depth, map, index()).addr, Tile::is_water_slot))
 	                         ? miss_on_water
 	                         : miss;
 	e.kind() = kind;

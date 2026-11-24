@@ -120,7 +120,7 @@ bool culture_flip(rc::Cpu& c, City city) {
 			if (!direct_at<map::in_bounds>(c, depth, map, x, y)) continue;
 			const int32_t index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff);
 			const Tile t = direct_at<map::tile>(c, depth, map, index);
-			if (static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::get_territory)) == u32(k)) ++territory;
+			if (static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::get_territory_slot)) == u32(k)) ++territory;
 		}
 		const int32_t beyond = minus(territory, free_tiles);
 		int32_t claim = plus(beyond < 0 ? 0 : beyond, plus(resisting, nationals));

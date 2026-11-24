@@ -146,7 +146,7 @@ bool overlay(Cpu& c, uint32_t depth, const Tile& t, uint32_t slot) {
 	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, slot, {0})) != 0;
 }
 bool is_water(Cpu& c, uint32_t depth, const Tile& t) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::is_water)) != 0;
+	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::is_water_slot)) != 0;
 }
 
 bool has(Cpu& c, uint32_t depth, const Unit& u, uint32_t ability) {
@@ -176,7 +176,7 @@ int32_t improvements_with_flag(Cpu& c, uint32_t depth, const City& city, uint32_
 // The airbase of a tile with an airfield, by the tile's building id, as the
 // original looks it up in the airbases' list; 0 for none.
 uint32_t airbase_at(Cpu& c, uint32_t depth, const Tile& t) {
-	const auto id = static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_building));
+	const auto id = static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_building_slot));
 	return IdList(c, civ3::globals::airbase_list).object(id);
 }
 
@@ -199,7 +199,7 @@ bool can_do_job(Cpu& c, uint32_t depth, const Unit& u, Job j) {
 // The city nearest a unit on its landmass, of its owner (find_nearest_city).
 uint32_t nearest_city(Cpu& c, uint32_t depth, const Unit& u) {
 	const auto landmass = static_cast<int16_t>(
-		civ3::virtual_at(c, depth, tile_there(c, depth, u.x(), u.y()).addr, Tile::get_landmass));
+		civ3::virtual_at(c, depth, tile_there(c, depth, u.x(), u.y()).addr, Tile::get_landmass_slot));
 	return civ3::call_at(c, depth, civ3_find_nearest_city,
 	                     {u32(u.x()), u32(u.y()), u32(u.owner()), u32(int32_t{landmass}), M32, M32, 0});
 }
@@ -225,8 +225,8 @@ bool search(Cpu& c, uint32_t kind, int32_t x, int32_t y, const Unit& u, uint32_t
 // Whether the player owns the airbase or other building on (x, y).
 bool owns_building_at(Cpu& c, const Unit& u, int32_t x, int32_t y) {
 	const Tile t = tile_there(c, 0, x, y);
-	if (!overlay(c, 0, t, Tile::has_airfield)) return false;
-	return static_cast<int32_t>(civ3::call_virtual(c, t.addr, Tile::building_owner)) == u.owner();
+	if (!overlay(c, 0, t, Tile::has_airfield_slot)) return false;
+	return static_cast<int32_t>(civ3::call_virtual(c, t.addr, Tile::building_owner_slot)) == u.owner();
 }
 
 } // namespace
@@ -302,7 +302,7 @@ bool can_perform_command(rc::Cpu& c, Unit u, uint32_t command) {
 			const Tile here = direct<map::tile_at>(c, x, y);
 			if (direct<tile::has_city>(c, here)) return false;
 			if (direct<tile::has_colony>(c, here)) return false;
-			return (call_virtual(c, here.addr, Tile::get_overlays, {0}) & 0x1000001fu) != 0;
+			return (call_virtual(c, here.addr, Tile::get_overlays_slot, {0}) & 0x1000001fu) != 0;
 		}
 		case 0x10000010:
 			// Bombard: from land, or a ship, or a tactical missile.
@@ -611,7 +611,7 @@ bool can_airlift(rc::Cpu& c, Unit u) {
 	const City city = city_at(c, 0, u.x(), u.y());
 	if (city && improvements_with_flag(c, 0, city, airport) > 0 && !(city.status() & airlifted)) return true;
 	const Tile t = tile_there(c, 0, u.x(), u.y());
-	if (!overlay(c, 0, t, Tile::has_airfield)) return false;
+	if (!overlay(c, 0, t, Tile::has_airfield_slot)) return false;
 	const uint32_t airbase = airbase_at(c, 0, t);
 	return airbase && civ3::MapBuilding(c.mem, airbase).airlifted() == 0;
 }
@@ -637,7 +637,7 @@ bool can_airdrop(rc::Cpu& c, Unit u) {
 	const City city = city_at(c, depth, u.x(), u.y());
 	if (city && u.moves_used() == 0 && improvements_with_flag(c, depth, city, airport) > 0) return true;
 	const Tile t = tile_there(c, depth, u.x(), u.y());
-	if (!overlay(c, depth, t, Tile::has_airfield)) return false;
+	if (!overlay(c, depth, t, Tile::has_airfield_slot)) return false;
 	return airbase_at(c, depth, t) && u.moves_used() == 0;
 }
 
@@ -777,7 +777,7 @@ bool find_teleport_target(rc::Cpu& c, Unit u, gaddr<int32_t> out_x, gaddr<int32_
 	for (int32_t id = 0; id <= units.last(); ++id) {
 		const Unit v = find_unit(units, id);
 		if (!v || v.owner() != u.owner() || !direct<can_carry_by_telepad>(c, v, u)) continue;
-		const auto score = static_cast<int32_t>(call_virtual(c, u.addr, Unit::ai_site_value, {u32(v.x()), u32(v.y()), 0}));
+		const auto score = static_cast<int32_t>(call_virtual(c, u.addr, Unit::ai_site_value_slot, {u32(v.x()), u32(v.y()), 0}));
 		if (score <= best) continue;
 		best = score;
 		rc::wr32(c.mem, out_x.addr, u32(v.x()));
@@ -790,7 +790,7 @@ bool find_teleport_target(rc::Cpu& c, Unit u, gaddr<int32_t> out_x, gaddr<int32_
 		    !direct<cities::can_teleport>(c, city, u))
 			continue;
 		const int32_t cx = city.x(), cy = city.y();
-		const auto score = static_cast<int32_t>(call_virtual(c, u.addr, Unit::ai_site_value, {u32(cx), u32(cy), city.addr}));
+		const auto score = static_cast<int32_t>(call_virtual(c, u.addr, Unit::ai_site_value_slot, {u32(cx), u32(cy), city.addr}));
 		if (score <= best) continue;
 		best = score;
 		rc::wr32(c.mem, out_x.addr, u32(cx));
@@ -885,7 +885,7 @@ bool choose_stealth_target(rc::Cpu& c, Unit u, int32_t player, int32_t x, int32_
 	int32_t best = -1;
 	for (int32_t i = 0; i < count; ++i) {
 		const Unit v = find_unit(units, static_cast<int32_t>(rc::rd32(c.mem, first() + 4 * u32(i))));
-		const auto value = static_cast<int32_t>(virtual_at(c, depth, u.addr, Unit::ai_target_value, {v.addr}));
+		const auto value = static_cast<int32_t>(virtual_at(c, depth, u.addr, Unit::ai_target_value_slot, {v.addr}));
 		if (value <= best && !type_or_army_has(c, depth, v, UnitType::king)) continue;
 		best = value;
 		rc::wr32(c.mem, out.addr, v.addr);
@@ -923,7 +923,7 @@ void teleport_by(rc::Cpu& c, Unit u, Unit telepad, int32_t x, int32_t y) {
 		const int32_t d = plus(magnitude(minus(u.y(), telepad.y())), magnitude(minus(u.x(), telepad.x())));
 		if (d > type_of(c, telepad.type()).telepad_range()) return;
 	}
-	u.call_virtual(c, Unit::teleport, {u32(x), u32(y), telepad.addr});
+	u.call_virtual(c, Unit::teleport_slot, {u32(x), u32(y), telepad.addr});
 }
 
 } // namespace civ3::units

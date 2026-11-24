@@ -112,8 +112,8 @@ void spawn_pollution(rc::Cpu& c, City city) {
 		const int32_t index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF);
 		const auto tile = [&] { return direct_at<map::tile>(c, depth, map, index); };
 		if (tile().city_area() != city.id()) continue;
-		if (static_cast<uint8_t>(tile().call_virtual(c, Tile::is_water))) continue;
-		tile().call_virtual(c, Tile::set_flags, {Tile::overlays, Tile::pollution, u32(x), u32(y)});
+		if (static_cast<uint8_t>(tile().call_virtual(c, Tile::is_water_slot))) continue;
+		tile().call_virtual(c, Tile::set_flags_slot, {Tile::overlays, Tile::pollution, u32(x), u32(y)});
 		if (int32_t{city.owner()} != Field<int32_t>(c.mem, globals::screen_player)) return;
 		call(c, civ3_text_param_string, {0, city.name().addr, ~0u, ~0u});
 		call_method(c, civ3_main_screen_map_message, globals::main_screen,

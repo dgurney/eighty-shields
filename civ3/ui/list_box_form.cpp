@@ -31,7 +31,7 @@ uint32_t parent_of(ListBox box) { return box.window().window().parent(); }
 
 void forget_hover(ListBox box) { box.base().unknown_f4() = -1; }
 
-uint32_t refresh(rc::Cpu& c, ListBox box) { return call_virtual(c, form_of(box).addr, Window::refresh); }
+uint32_t refresh(rc::Cpu& c, ListBox box) { return call_virtual(c, form_of(box).addr, Window::refresh_slot); }
 
 } // namespace
 

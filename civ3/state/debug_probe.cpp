@@ -5,15 +5,14 @@
 #include "civ3/game/game.h"
 #include "platform/host/autotest.h"
 #include "platform/host/overlay.h"
-#include "rc/runtime.h"
+#include "civ3/guest/inspect.h"
 
 namespace civ3::state {
 
 namespace {
 
 void read(platform::host::overlay::GameInfo& out) {
-	uint8_t* mem = rc::mem();
-	const Game game(mem, globals::game);
+	const Game game = the_game(inspect::memory());
 	out.turn = game.turn();
 	out.debug_bits = game.debug_bits();
 	out.random = game.random().state();
@@ -23,19 +22,16 @@ void read(platform::host::overlay::GameInfo& out) {
 	if (const platform::host::autotest::RandState state = platform::host::autotest::rand_state()) {
 		out.has_holdrand = true;
 		out.holdrand = state();
-	} else if (const rc::GuestThread* t = rc::current_thread()) {
-		const uint32_t tls = t->teb + 0xE10 + 4 * rc::rd32(mem, globals::__tlsindex);
-		if (const uint32_t ptd = rc::rd32(mem, tls)) {
-			out.has_holdrand = true;
-			out.holdrand = rc::rd32(mem, ptd + 0x14);
-		}
+	} else if (const auto field = inspect::original_holdrand()) {
+		out.has_holdrand = true;
+		out.holdrand = field->get();
 	}
 }
 
 // The toggle sets or clears 4 (debug mode) and 8 (see
 // everything) together; multiplayer clears them at its next test.
 void set_debug_mode(bool on) {
-	const Game game(rc::mem(), globals::game);
+	const Game game = the_game(inspect::memory());
 	const uint32_t bits = game.debug_bits();
 	game.debug_bits() = on ? bits | 0xCu : bits & ~0xCu;
 }

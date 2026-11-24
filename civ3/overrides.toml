@@ -4246,7 +4246,7 @@ needed_by = [
 	"biq_version_reset", "remark_print", "scenario_load_sequence",
 	"scenario_set_up", "tech_tree_draw_box", "tech_tree_read_labels",
 ]
-level = "readable"
+level = "native"
 
 # rand and srand (civ3/crt/rand.cpp), whose state is the host thread's: the
 # tester runs the originals, which keep it in the thread's data block, and
@@ -4269,13 +4269,13 @@ needed_by = [
 	"world_setup_run",
 ]
 platform = true
-level = "readable"
+level = "native"
 
 [srand]
 address = 0x0064a201
 needed_by = ["win_main"]
 platform = true
-level = "readable"
+level = "native"
 
 # qsort and its helpers.
 
@@ -4286,7 +4286,7 @@ returns = "none"
 dead_args = true
 needed_by = ["civilopedia_read", "high_scores_sort", "history_book_rank_cities", "history_book_rank_happiness",
              "history_book_rank_power", "history_book_rank_techs", "history_book_rank_wealth", "map_sort_continents"]
-level = "readable"
+level = "native"
 
 # Helpers the compiler calls on its own (civ3/crt/helpers.cpp): the
 # iterators over arrays of objects.
@@ -4577,7 +4577,7 @@ level = "readable"
 [clamp_int]
 address = 0x00426710
 args = ["span:-4000,800", "only-of:0xffffd8f0,0xffffff9c,0xfffffffe,0,1,16", "span:2,1000000"]
-level = "readable"
+level = "native"
 
 # The network layer's predicates. Most callers reach
 # is_multiplayer and is_multiplayer_host through a function of the game's
@@ -4587,19 +4587,19 @@ level = "readable"
 address = 0x00499fe0
 globals = { multiplayer_state = "enum:7" }
 keeps.registers = ["ecx[16:31]"]
-level = "readable"
+level = "native"
 
 [is_multiplayer_host]
 address = 0x00499fc0
 globals = { multiplayer_state = "enum:7" }
-level = "readable"
+level = "native"
 
 # Calls is_multiplayer.
 [is_single_player]
 address = 0x0047b540
 globals = { multiplayer_state = "enum:7" }
 keeps.registers = ["ecx[16:31]"]
-level = "readable"
+level = "native"
 
 # The game's own random number generator, compiled with
 # optimisation; the compiler inlined the constructor.
@@ -8890,29 +8890,29 @@ level = "readable"
 [civilization_get_name]
 address = 0x0059c680
 args = ["ecx=biq-civilization"]
-level = "readable"
+level = "native"
 
 [civilization_get_leader_name]
 address = 0x0059c6a0
 args = ["ecx=biq-civilization"]
-level = "readable"
+level = "native"
 
 [civilization_get_leader_title]
 address = 0x0059c6c0
 args = ["ecx=biq-civilization"]
-level = "readable"
+level = "native"
 
 [civilization_get_noun]
 address = 0x0059c6e0
 args = ["ecx=biq-civilization"]
-level = "readable"
+level = "native"
 
 # A slot of the civilization's vtable, whose callers cannot be told apart
 # to bound its index (limits.toml): any int, the shift's count taken mod 32.
 [civilization_has_trait]
 address = 0x0053a080
 args = ["ecx=biq-civilization", "int32"]
-level = "readable"
+level = "native"
 
 # Its callers' indexes are below the free techs' count (player_start's, the
 # four of default_free_techs in civ3/game/game_start.cpp).
@@ -8924,19 +8924,19 @@ level = "readable"
 address = 0x0053a0b0
 args = ["ecx=biq-civilization"]
 globals = { "game+0x2c" = "span:0,5", scenario_difficulty_count = "only-of:6,7,8", "game+0x4e8" = "span:-1,5" }
-level = "readable"
+level = "native"
 
 [civilization_get_free_tech]
 address = 0x0053a0a0
 args = ["ecx=biq-civilization", "span:0,3"]
-level = "readable"
+level = "native"
 
 # The traits' bits, slot 1 of both civilizations' vtables (mov eax,
 # [ecx+0x948]).
 [civilization_get_traits]
 address = 0x00403620
 args = ["ecx=biq-civilization"]
-level = "readable"
+level = "native"
 
 # The base class's slots (civ3/game/biq/civilization.cpp): any int for the
 # trait, as civilization_has_trait's, and the free techs' indexes that
@@ -8944,33 +8944,33 @@ level = "readable"
 [civilization_base_has_trait]
 address = 0x00403600
 args = ["ecx=biq-civilization", "int32"]
-level = "readable"
+level = "native"
 
 [civilization_base_get_name]
 address = 0x00403640
 args = ["ecx=biq-civilization"]
-level = "readable"
+level = "native"
 
 [civilization_base_get_leader_name]
 address = 0x00403650
 args = ["ecx=biq-civilization"]
-level = "readable"
+level = "native"
 
 [civilization_base_get_leader_title]
 address = 0x00403660
 args = ["ecx=biq-civilization"]
-level = "readable"
+level = "native"
 
 [civilization_base_get_noun]
 address = 0x00403670
 args = ["ecx=biq-civilization"]
-level = "readable"
+level = "native"
 
 [civilization_base_get_free_tech]
 address = 0x00403680
 args = ["ecx=biq-civilization", "span:0,3"]
 evidence = { s0 = [0x00567c80] }
-level = "readable"
+level = "native"
 
 [government_leader_title]
 address = 0x0053aa50
@@ -9625,14 +9625,14 @@ level = "native"
 address = 0x00576960
 args = ["ecx=vector-ints", "vector-count"]
 globals = { str_invalid_vector_subscript = "image", str_none = "image", out_of_range_vtable = "image", out_of_range_throw_info = "image" }
-level = "readable"
+level = "native"
 
 [vector_out_of_range]
 address = 0x00576cd0
 args = ["ecx=vector-ints"]
 globals = { str_invalid_vector_subscript = "image", str_none = "image", out_of_range_vtable = "image", out_of_range_throw_info = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [mp_send_unit_action]
 address = 0x00473f80
@@ -10054,7 +10054,7 @@ level = "native"
 [dataio_assign]
 address = 0x004f4c80
 args = ["ecx=pointer:0x1c", "pointer:0x1c"]
-level = "readable"
+level = "native"
 
 # The town's and the city's most citizens, a scenario's (RULE, which the
 # editor and the reset keep to 0..1000), around the turn world's cities'
@@ -11960,7 +11960,7 @@ level = "native"
 address = 0x004c9860
 args = ["building-index"]
 globals = { scenario_buildings = "image", scenario_building_count = "image" }
-level = "readable"
+level = "native"
 
 # the Civilopedia's link to an entry [guess].
 [civilopedia_link]
@@ -13483,7 +13483,7 @@ level = "native"
 [scenario_researcher_name]
 address = 0x005995a0
 args = ["ecx=scenario-eras", "only-of:0,1,2,3"]
-level = "readable"
+level = "native"
 
 [context_menu_construct]
 address = 0x00619c10
@@ -16505,7 +16505,7 @@ address = 0x004f72e0
 args = ["ecx=vector-pairs"]
 globals = { str_invalid_vector_subscript = "image", str_none = "image", out_of_range_vtable = "image", out_of_range_throw_info = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 # Its callers ask for 3 (world_climate, civ3/game/world_turn.cpp) and for
 # the size and 10 more (0x0058b900, at 0x0058b9c6 and 0x0058ba80).
@@ -16513,12 +16513,12 @@ level = "readable"
 address = 0x0058bf70
 args = ["ecx=vector-pairs", "span:3,40", "vector-value"]
 returns = "none"
-level = "readable"
+level = "native"
 
 [lava_size]
 address = 0x004f7290
 args = ["ecx=vector-pairs"]
-level = "readable"
+level = "native"
 
 # Its index is below 3: its one call, the climate's (world_turn.cpp; the
 # original's 0x004f4525), walks the eruption's three lava tiles.
@@ -17069,37 +17069,37 @@ level = "native"
 [unit_type_read]
 address = 0x005e54b0
 args = ["ecx=unit-type", "unit-type-stream", "only-of:0x41411eb8,0x414147ae"]
-level = "readable"
+level = "native"
 
 [int_list_read]
 address = 0x005e4b70
 args = ["ecx=int-list", "int-list-stream", "biq-unread"]
-level = "readable"
+level = "native"
 
 [int_list_reset]
 address = 0x005e4b20
 args = ["ecx=int-list"]
-level = "readable"
+level = "native"
 
 [unit_types_resize]
 address = 0x0059bfb0
 args = ["ecx=rules-scenario", "record-count"]
-level = "readable"
+level = "native"
 
 [unit_type_construct]
 address = 0x0059c070
 args = ["ecx=pointer:0x138"]
-level = "readable"
+level = "native"
 
 [unit_type_reset]
 address = 0x005e4d00
 args = ["ecx=unit-type"]
-level = "readable"
+level = "native"
 
 [unit_type_destruct]
 address = 0x00403590
 args = ["ecx=unit-type"]
-level = "readable"
+level = "native"
 
 [unit_type_has_ability]
 address = 0x005e4ef0
@@ -17110,7 +17110,7 @@ level = "native"
 [unit_type_upgrade_actions]
 address = 0x005e5ab0
 args = ["ecx=unit-type"]
-level = "readable"
+level = "native"
 
 [terrains_read]
 address = 0x00596490
@@ -17121,71 +17121,71 @@ level = "native"
 [terrain_read]
 address = 0x005e9300
 args = ["ecx=terrain", "terrain-stream"]
-level = "readable"
+level = "native"
 
 # 14 or 0: the TERR reader's two calls push 14 (0x00596500, and 0x005964d2
 # before its jump for a file's 12), and the scenario's reset 0.
 [terrains_resize]
 address = 0x0059c420
 args = ["ecx=rules-scenario", "only-of:0,14"]
-level = "readable"
+level = "native"
 
 [terrain_construct]
 address = 0x005e8af0
 args = ["ecx=pointer:0xf0"]
-level = "readable"
+level = "native"
 
 [terrain_destruct]
 address = 0x00403690
 args = ["ecx=terrain"]
-level = "readable"
+level = "native"
 
 [terrain_set_resource_count]
 address = 0x005e8db0
 # Every caller allocates: the destructor (0x00403690), the Civilopedia's
 # terrain entry's (0x004d2d50) and the resource site check (0x005f33f4).
 args = ["ecx=terrain", "resource-count", "only-of:1"]
-level = "readable"
+level = "native"
 
 [terrain_share_resource_count]
 address = 0x005e8c10
 args = ["ecx=terrain", "terrain"]
-level = "readable"
+level = "native"
 
 [terrain_default_landmark]
 address = 0x005e8e30
 args = ["ecx=terrain", "enum:0x10"]
-level = "readable"
+level = "native"
 
 [terrain_set_causes_disease]
 address = 0x005e8d20
 args = ["ecx=terrain", "int32"]
-level = "readable"
+level = "native"
 
 [terrain_set_disease_strength]
 address = 0x005e8d60
 args = ["ecx=pointer:0xf0", "int32"]
-level = "readable"
+level = "native"
 
 [terrain_set_disease_cured]
 address = 0x005e8d80
 args = ["ecx=terrain", "int32"]
-level = "readable"
+level = "native"
 
 [resource_read]
 address = 0x005e3860
 args = ["ecx=pointer:0x5c", "resource-stream"]
-level = "readable"
+level = "native"
 
 [resources_resize]
 address = 0x0059bd90
 args = ["ecx=rules-scenario", "record-count"]
-level = "readable"
+level = "native"
 
 [resource_construct]
 address = 0x005e36a0
 args = ["ecx=pointer:0x5c"]
-level = "readable"
+level = "native"
 
 # What they call: MSVC 6's vector<int> methods of the unit types' lists
 # (insert(where, n, &value), destroy(first, last), resize(n, &value),
@@ -17197,41 +17197,41 @@ level = "readable"
 address = 0x0057aff0
 args = ["ecx=vector-ints", "vector-place", "vector-count", "vector-value"]
 returns = "none"
-level = "readable"
+level = "native"
 
 
 [int_copy]
 address = 0x0052dd80
 args = ["int-elements", "elements-end", "int-room"]
-level = "readable"
+level = "native"
 
 [int_vector_resize]
 address = 0x00576770
 args = ["ecx=vector-ints", "vector-count", "vector-value"]
 returns = "none"
-level = "readable"
+level = "native"
 
 [int_vector_erase]
 address = 0x004c1e50
 args = ["ecx=vector-ints", "vector-place", "vector-place-after"]
-level = "readable"
+level = "native"
 
 [int_vector_size]
 address = 0x004f0cb0
 args = ["ecx=vector-ints"]
-level = "readable"
+level = "native"
 
 [text_param_int]
 address = 0x0061c570
 args = ["snippet-number-slot", "snippet-integer"]
 globals = { text_param_numbers = "image" }
-level = "readable"
+level = "native"
 
 [text_param_string]
 address = 0x0061c5a0
 args = ["snippet-slot", "snippet-text", "snippet-gender", "snippet-plural"]
 globals = { entered_text = "image", text_param_colors = "image", text_param_plurals = "image", text_param_default_gender = "image", text_param_default_plural = "image" }
-level = "readable"
+level = "native"
 
 # The fatal error: its callers' keys are the script's (install.cpp,
 # city_wonders.cpp, game_start.cpp), their codes 1 or an error's.
@@ -17240,7 +17240,7 @@ address = 0x005cdac0
 args = ["only-of:0x0072c348,0x0072a500,0x0072e608", "int32"]
 globals = { map = "map-world", multiplayer_state = "one-of:0,0,4,5", text_labels = "label-table", text_buffer = "text-buffer", script_path = "image", "popup_vtable+0x170" = "callback:thiscall6", mp_slot_words = "table:16:one-of:0,7,7", mp_slot_names = "image", mp_player_records = "image" }
 noreturn = true
-level = "readable"
+level = "native"
 
 
 # The scenario's rules of group 2 (civ3/game/biq/). The records' readers get
@@ -17253,17 +17253,17 @@ level = "readable"
 [biq_building_init]
 address = 0x005df920
 args = ["ecx=pointer:0x110"]
-level = "readable"
+level = "native"
 
 [biq_building_read]
 address = 0x005dff40
 args = ["ecx=biq-record:BLDG", "biq-stream:BLDG"]
-level = "readable"
+level = "native"
 
 [scenario_resize_buildings]
 address = 0x0059b6a0
 args = ["ecx=biq-scenario:BLDG", "only-of:0,1,2,3,20,27"]
-level = "readable"
+level = "native"
 
 [scenario_read_buildings]
 address = 0x00594ff0
@@ -17274,44 +17274,44 @@ level = "native"
 [biq_tech_init]
 address = 0x005e83e0
 args = ["ecx=pointer:0x74"]
-level = "readable"
+level = "native"
 
 [biq_tech_read]
 address = 0x005e85b0
 # A file cut inside flavours keeps the heap's remaining bytes: init does
 # not set that field. Those bytes belong to the state.
 args = ["ecx=biq-tech", "biq-stream:TECH"]
-level = "readable"
+level = "native"
 
 [scenario_resize_techs]
 address = 0x0059c2c0
 args = ["ecx=biq-scenario:TECH", "only-of:0,1,2,3,30"]
-level = "readable"
+level = "native"
 
 [biq_citizen_construct]
 address = 0x005e0540
 args = ["ecx=pointer:0x80"]
-level = "readable"
+level = "native"
 
 [biq_citizen_read]
 address = 0x005e06d0
 args = ["ecx=pointer:0x80", "biq-stream:CTZN"]
-level = "readable"
+level = "native"
 
 [scenario_resize_citizens]
 address = 0x0059b820
 args = ["ecx=biq-scenario:CTZN", "only-of:0,1,2,3,4,6"]
-level = "readable"
+level = "native"
 
 [biq_government_construct]
 address = 0x005e3a20
 args = ["ecx=biq-government"]
-level = "readable"
+level = "native"
 
 [biq_government_destruct]
 address = 0x004034d0
 args = ["ecx=biq-government"]
-level = "readable"
+level = "native"
 
 # The deleting destructor, the vtable's slot 0, whose one caller is the
 # array's resize (0x0059be6a), with 3 (0x0059be68): the governments are
@@ -17323,17 +17323,17 @@ level = "readable"
 address = 0x00403460
 args = ["ecx=biq-governments", "only-of:3"]
 evidence = { s0 = [0x0059be68] }
-level = "readable"
+level = "native"
 
 [biq_government_set_relations]
 address = 0x005e3980
 args = ["ecx=biq-government", "only-of:0,1,2,3,6,8", "only-of:1"]
-level = "readable"
+level = "native"
 
 [biq_government_read]
 address = 0x005e3e80
 args = ["ecx=biq-government", "biq-stream:GOVT"]
-level = "readable"
+level = "native"
 
 # Neither caller reads what it leaves in eax, which a path takes from the
 # exception list's head (fs:0).
@@ -17341,7 +17341,7 @@ level = "readable"
 address = 0x0059be40
 args = ["ecx=biq-scenario:GOVT", "only-of:0,1,2,3,6,8"]
 returns = "none"
-level = "readable"
+level = "native"
 
 [scenario_read_governments]
 address = 0x00595ae0
@@ -17352,48 +17352,48 @@ level = "native"
 [biq_civilization_base_construct]
 address = 0x005e5bc0
 args = ["ecx=biq-civilization"]
-level = "readable"
+level = "native"
 
 [biq_civilization_construct]
 address = 0x0059c660
 args = ["ecx=biq-civilization"]
-level = "readable"
+level = "native"
 
 [biq_civilization_destruct]
 address = 0x0059b500
 args = ["ecx=biq-civilization"]
-level = "readable"
+level = "native"
 
 [biq_civilization_set_city_names]
 address = 0x005e5db0
 args = ["ecx=biq-civilization", "only-of:0", "only-of:1"]
-level = "readable"
+level = "native"
 
 [biq_civilization_set_military_leaders]
 address = 0x005e5e10
 args = ["ecx=biq-civilization", "only-of:0", "only-of:1"]
-level = "readable"
+level = "native"
 
 [biq_civilization_set_scientific_leaders]
 address = 0x005e5e70
 args = ["ecx=biq-civilization", "only-of:0", "only-of:1"]
-level = "readable"
+level = "native"
 
 [biq_civilization_read]
 address = 0x005e6300
 args = ["ecx=biq-civilization", "biq-stream:RACE"]
-level = "readable"
+level = "native"
 
 [biq_civilization_assign]
 address = 0x005e6900
 args = ["ecx=biq-civilization", "biq-civilization-source"]
 globals = { scenario_tech_count = "only-of:83,30,71" }
-level = "readable"
+level = "native"
 
 [scenario_resize_civilizations]
 address = 0x0059c150
 args = ["ecx=biq-scenario:RACE", "only-of:0"]
-level = "readable"
+level = "native"
 
 [scenario_read_civilizations]
 address = 0x005961f0
@@ -17414,276 +17414,276 @@ heap = 0x4000
 [biq_city_reset]
 address = 0x005e07f0
 args = ["ecx=section-object:city"]
-level = "readable"
+level = "native"
 
 [biq_city_set_building_count]
 address = 0x005e0c60
 args = ["ecx=section-object:city", "only-of:0"]
-level = "readable"
+level = "native"
 
 [biq_city_construct]
 address = 0x0059b800
 args = ["ecx=pointer:0x48"]
-level = "readable"
+level = "native"
 
 [biq_city_destruct]
 address = 0x00403560
 args = ["ecx=section-object:city"]
-level = "readable"
+level = "native"
 
 [biq_colony_reset]
 address = 0x005e0cf0
 args = ["ecx=pointer:0x14"]
-level = "readable"
+level = "native"
 
 [biq_colony_construct]
 address = 0x0059b980
 args = ["ecx=pointer:0x14"]
-level = "readable"
+level = "native"
 
 [biq_start_location_reset]
 address = 0x005e8270
 args = ["ecx=pointer:0x10"]
-level = "readable"
+level = "native"
 
 [biq_start_location_construct]
 address = 0x0059b530
 args = ["ecx=pointer:0x10"]
-level = "readable"
+level = "native"
 
 [biq_unit_reset]
 address = 0x005ead40
 args = ["ecx=pointer:0x7c"]
-level = "readable"
+level = "native"
 
 [biq_unit_construct]
 address = 0x0059c580
 args = ["ecx=pointer:0x7c"]
-level = "readable"
+level = "native"
 
 [biq_leader_reset]
 address = 0x005e4400
 args = ["ecx=section-object:leader", "only-of:0"]
-level = "readable"
+level = "native"
 
 [biq_leader_set_start_tech_count]
 address = 0x005e49e0
 args = ["ecx=section-object:leader", "only-of:0"]
-level = "readable"
+level = "native"
 
 [biq_leader_set_start_unit_count]
 address = 0x005e4ac0
 args = ["ecx=section-object:leader", "only-of:0"]
-level = "readable"
+level = "native"
 
 [biq_leader_construct]
 address = 0x0059bf90
 args = ["ecx=pointer:0x6c"]
-level = "readable"
+level = "native"
 
 [biq_leader_destruct]
 address = 0x00403570
 args = ["ecx=section-object:leader"]
-level = "readable"
+level = "native"
 
 [biq_worker_job_construct]
 address = 0x005e8790
 args = ["ecx=pointer:0x74"]
-level = "readable"
+level = "native"
 
 [biq_era_clear_researchers]
 address = 0x005e1680
 args = ["ecx=pointer:0x10c"]
-level = "readable"
+level = "native"
 
 [biq_rules_reset]
 address = 0x005e7020
 args = ["ecx=section-object:rules"]
-level = "readable"
+level = "native"
 
 [biq_rules_destruct]
 address = 0x004c9400
 args = ["ecx=section-object:rules"]
-level = "readable"
+level = "native"
 
 [biq_rules_scalar_deleting_destructor]
 address = 0x004c9450
 args = ["ecx=section-object:rules", "enum:2"]
-level = "readable"
+level = "native"
 
 [biq_game_setup_construct]
 address = 0x005e2360
 args = ["ecx=section-object:game"]
 globals = { str_unknown = "image", str_black_death = "image" }
-level = "readable"
+level = "native"
 
 [biq_game_setup_reset]
 address = 0x005e2450
 args = ["ecx=section-object:game"]
 globals = { str_unknown = "image", str_black_death = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [biq_game_setup_set_playable_civ_count]
 address = 0x005e3610
 args = ["ecx=section-object:game", "biq-length"]
-level = "readable"
+level = "native"
 
 [biq_game_setup_destruct]
 address = 0x004c94b0
 args = ["ecx=section-object:game"]
-level = "readable"
+level = "native"
 
 [biq_culture_read]
 address = 0x005e1180
 args = ["ecx=pointer:0x5c", "section-file:culture"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [biq_difficulty_read]
 address = 0x005e1460
 args = ["ecx=pointer:0x7c", "section-file:difficulty"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [biq_era_read]
 address = 0x005e1790
 args = ["ecx=biq-record:ERAS", "section-file:era"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [biq_espionage_read]
 address = 0x005e1950
 args = ["ecx=pointer:0xec", "section-file:espionage"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [biq_experience_read]
 address = 0x005e1ad0
 args = ["ecx=pointer:0x2c", "section-file:experience"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [biq_worker_job_read]
 address = 0x005e88f0
 args = ["ecx=pointer:0x74", "section-file:worker_job"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [biq_world_size_read]
 address = 0x005f7390
 args = ["ecx=pointer:0x54", "section-file:world_size"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [biq_city_read]
 address = 0x005e0870
 args = ["ecx=section-object:city", "section-file:city"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [biq_colony_read]
 address = 0x005e0d10
 args = ["ecx=biq-reset:CLNY", "section-file:colony"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [biq_start_location_read]
 address = 0x005e8290
 args = ["ecx=biq-reset:SLOC", "section-file:start_location"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [biq_unit_read]
 address = 0x005eada0
 args = ["ecx=biq-reset:UNIT", "section-file:unit"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [biq_leader_read]
 address = 0x005e4490
 args = ["ecx=section-object:leader", "section-file:leader"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [biq_rules_read]
 address = 0x005e78e0
 args = ["ecx=section-object:rules", "section-file:rules"]
 thread = { 8 = "int32", 0xc = "int32" }
 heap = 0x8000
-level = "readable"
+level = "native"
 
 [biq_game_setup_read]
 address = 0x005e26e0
 args = ["ecx=section-object:game", "section-file:game", "section-version"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [scenario_find_lowest_culture_ratio]
 address = 0x00599550
 args = ["ecx=section-scenario"]
 returns = "none"
-level = "readable"
+level = "native"
 
 [scenario_resize_cultures]
 address = 0x0059b990
 args = ["ecx=section-scenario", "only-of:0,1,2,3,6"]
-level = "readable"
+level = "native"
 
 [scenario_resize_difficulties]
 address = 0x0059ba50
 args = ["ecx=section-scenario", "only-of:0,1,2,3,8"]
-level = "readable"
+level = "native"
 
 [scenario_resize_eras]
 address = 0x0059bb20
 args = ["ecx=section-scenario", "only-of:0,1,2,3,4"]
-level = "readable"
+level = "native"
 
 [scenario_resize_espionage]
 address = 0x0059bc10
 args = ["ecx=section-scenario", "only-of:0,1,2,3,9"]
-level = "readable"
+level = "native"
 
 [scenario_resize_experience]
 address = 0x0059bcf0
 args = ["ecx=section-scenario", "only-of:0,1,2,3,4"]
-level = "readable"
+level = "native"
 
 [scenario_resize_worker_jobs]
 address = 0x0059c370
 args = ["ecx=section-scenario", "only-of:0,1,2,3,13"]
-level = "readable"
+level = "native"
 
 [scenario_resize_world_sizes]
 address = 0x0059c590
 args = ["ecx=section-scenario", "only-of:0,1,2,3,5"]
-level = "readable"
+level = "native"
 
 [scenario_resize_cities]
 address = 0x0059b750
 args = ["ecx=section-scenario", "only-of:0,1,2,3"]
-level = "readable"
+level = "native"
 
 [scenario_resize_colonies]
 address = 0x0059b8d0
 args = ["ecx=section-scenario", "only-of:0,1,2,3,9"]
-level = "readable"
+level = "native"
 
 [scenario_resize_leaders]
 address = 0x0059bee0
 args = ["ecx=section-scenario", "only-of:0,1,2,3,5,7,10"]
-level = "readable"
+level = "native"
 
 [scenario_resize_start_locations]
 address = 0x0059c210
 args = ["ecx=section-scenario", "only-of:0,1,2,3,5,7,8"]
-level = "readable"
+level = "native"
 
 [scenario_resize_units]
 address = 0x0059c4d0
 args = ["ecx=section-scenario", "only-of:0,1,2,3"]
-level = "readable"
+level = "native"
 
 [scenario_read_difficulties]
 address = 0x005952c0
@@ -17741,13 +17741,13 @@ level = "native"
 [biq_record_destruct]
 address = 0x005f9920
 returns = "none"
-level = "readable"
+level = "native"
 
 
 [text_buffer_check_ptr]
 address = 0x0060f6a0
 args = ["ecx=text-string-pool-filled", "text-pool-pointer"]
-level = "readable"
+level = "native"
 
 # The engine's memory helpers; the compiler inlined the
 # wrappers. The arena kind is
@@ -17773,47 +17773,47 @@ level = "readable"
 [dataio_construct]
 address = 0x004fcb20
 args = ["ecx=pointer"]
-level = "readable"
+level = "native"
 
 [dataio_destruct]
 address = 0x004fcb50
 args = ["ecx=pointer"]
-level = "readable"
+level = "native"
 
 [dataio_set_block]
 address = 0x004fcad0
 args = ["ecx=pointer", "pointer", "pointer", "only-of:1,2,4,8,12,32,36,88,128,260"]
-level = "readable"
+level = "native"
 
 [dataio_serialize]
 address = 0x004fcab0
 args = ["ecx=object:dataio_write@8,dataio_read@12", "bool", "pointer"]
-level = "readable"
+level = "native"
 
 [dataio_write]
 address = 0x004fcb60
 args = ["ecx=dataio", "dataio-record"]
-level = "readable"
+level = "native"
 
 [dataio_read]
 address = 0x004fcbb0
 args = ["ecx=dataio", "dataio-record"]
-level = "readable"
+level = "native"
 
 [dataio_fail]
 address = 0x004fcc10
 args = ["ecx=dataio", "int32", "enum:6"]
-level = "readable"
+level = "native"
 
 [dataio_record_size]
 address = 0x004fcb10
 args = ["ecx=dataio"]
-level = "readable"
+level = "native"
 
 [dataio_size]
 address = 0x005eaa90
 args = ["ecx=dataio"]
-level = "readable"
+level = "native"
 
 # Compatibility formatting (civ3/crt/output.cpp) for the formats the game
 # does not fix: the battle log's templates read from script.txt
@@ -28556,7 +28556,7 @@ address = 0x005771d0
 args = ["ecx=vector-ints"]
 globals = { str_invalid_vector_subscript = "image", str_none = "image", out_of_range_vtable = "image", out_of_range_throw_info = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 
 # The units' static objects (civ3/game/unit_statics.cpp): the flak list's
@@ -32345,7 +32345,7 @@ level = "readable"
 address = 0x00403aa0
 args = ["ecx=dword-list", "only-of:0,1"]
 globals = { unit_art_sheets_vtable = "image" }
-level = "readable"
+level = "native"
 
 [engine_cursor_metrics]
 address = 0x006340d0
@@ -42387,14 +42387,14 @@ level = "native"
 [biq_leader_assign]
 address = 0x005e4270
 args = ["ecx=section-object:leader", "section-object:leader"]
-level = "readable"
+level = "native"
 
 # One of its start units set (biq_leader_assign's, its only caller: each of
 # its new array's, one of no type, 0x005e42dd to 0x005e42e4).
 [biq_leader_set_start_unit]
 address = 0x005e4a40
 args = ["ecx=section-object:leader", "only-of:0", "only-of:0xffffffff", "only-of:1"]
-level = "readable"
+level = "native"
 
 # The tutorial's popup's destructor and deleting destructor, its vtable's
 # slot 0 (civ3/ui/screen_statics.cpp).
@@ -42520,7 +42520,7 @@ level = "readable"
 address = 0x004c1e80
 args = ["int32", "int32"]
 returns = "none"
-level = "readable"
+level = "native"
 
 [method_noop_3]
 address = 0x00535b00
@@ -42628,32 +42628,32 @@ level = "readable"
 [int_uninitialized_copy]
 address = 0x004c1e90
 args = ["int-elements", "elements-end", "int-dest"]
-level = "readable"
+level = "native"
 
 [int_uninitialized_fill]
 address = 0x004c1ec0
 args = ["int-dest", "vector-count", "vector-value"]
-level = "readable"
+level = "native"
 
 [lava_uninitialized_copy]
 address = 0x0058c330
 args = ["pair-elements", "elements-end", "pair-dest"]
-level = "readable"
+level = "native"
 
 [lava_uninitialized_fill]
 address = 0x0058c360
 args = ["pair-dest", "vector-count", "vector-value"]
-level = "readable"
+level = "native"
 
 [int_construct]
 address = 0x0052e060
 args = ["int-dest", "vector-value"]
-level = "readable"
+level = "native"
 
 [int_vector_assign]
 address = 0x0052e080
 args = ["ecx=vector-ints", "vector-ints-other"]
-level = "readable"
+level = "native"
 
 # The C++ string's methods that the vectors' range errors call
 # (civ3/game/cxx_string.cpp). Every caller is a range error
@@ -42666,36 +42666,36 @@ level = "readable"
 [string_assign]
 address = 0x00426380
 args = ["ecx=range-error-message", "range-error-text", "only-of:0", "only-of:0xffffffff"]
-level = "readable"
+level = "native"
 
 [string_tidy]
 address = 0x00426580
 args = ["ecx=range-error-message-unset", "only-of:0"]
 returns = "none"
-level = "readable"
+level = "native"
 
 [string_grow]
 address = 0x004265f0
 args = ["ecx=range-error-text-empty", "only-of:27", "only-of:1"]
 returns = "al"
-level = "readable"
+level = "native"
 
 # A flavour's reset, destructor and the flavours' count (civ3/game/biq/flavor.cpp).
 [flavor_set_defaults]
 address = 0x0052cac0
 args = ["ecx=biq-flavor"]
 returns = "none"
-level = "readable"
+level = "native"
 
 [flavor_destruct]
 address = 0x0052d290
 args = ["ecx=biq-flavor"]
-level = "readable"
+level = "native"
 
 [flavor_vector_size]
 address = 0x0052d8d0
 args = ["ecx=flavor-vector"]
-level = "readable"
+level = "native"
 
 # The two timers' callbacks, whose context is always a message: map_message_show
 # sets the first with itself (0x004d7a01), and the first the second with its
@@ -42955,7 +42955,7 @@ level = "readable"
 address = 0x0056c540
 args = []
 globals = { instance_mutex = "one-of:0,0x1234" }
-level = "readable"
+level = "native"
 
 # Its callers' pixels are color_red_byte's callers' (0x00578620 to
 # 0x0057ac3b).

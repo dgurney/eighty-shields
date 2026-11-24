@@ -202,7 +202,7 @@ bool can_add_specialist(rc::Cpu& c, City city, bool any) {
 		}
 		if (idle) return true;
 	}
-	const int32_t worst = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::worst_worked_tile));
+	const int32_t worst = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::worst_worked_tile_slot));
 	if (!worst) return false;
 	const uint32_t dx = c.esp - 4, dy = c.esp - 8;
 	direct_at<map::neighbor_offset>(c, depth, worst, gaddr<int32_t>(dx), gaddr<int32_t>(dy));
@@ -237,7 +237,7 @@ int32_t add_specialists(rc::Cpu& c, City city, int32_t count, bool any, int32_t 
 			if (const Citizen w = worker(i); w && !w.tile()) z = w;
 		if (!z) {
 			if (any) break;
-			const uint32_t worst = virtual_at(c, depth, city.addr, City::worst_worked_tile);
+			const uint32_t worst = virtual_at(c, depth, city.addr, City::worst_worked_tile_slot);
 			for (int32_t i = 0; i <= zs.last() && !z; ++i)
 				if (const Citizen w = worker(i); w && w.tile() == worst) z = w;
 			if (!z) break;

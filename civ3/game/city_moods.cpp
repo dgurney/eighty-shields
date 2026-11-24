@@ -214,8 +214,8 @@ int32_t count_on_continent(rc::Cpu& c, City city, int32_t b) {
 		const City other(c, cities.object(i));
 		if (!other || other.owner() != city.owner() || other.id() == city.id()) continue;
 		const Tile there = city_tile(c, other);
-		const auto mine = static_cast<int16_t>(city_tile(c, city).call_virtual(c, Tile::get_landmass));
-		if (static_cast<int16_t>(there.call_virtual(c, Tile::get_landmass)) != mine) continue;
+		const auto mine = static_cast<int16_t>(city_tile(c, city).call_virtual(c, Tile::get_landmass_slot));
+		if (static_cast<int16_t>(there.call_virtual(c, Tile::get_landmass_slot)) != mine) continue;
 		if (direct<has_improvement>(c, other, b, true)) ++count;
 	}
 	return count;

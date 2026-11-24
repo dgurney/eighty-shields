@@ -26,6 +26,14 @@
 
 namespace civ3 {
 
+// A host observer of the running game can name the same globals as a
+// hand-written call, which supplies its own (possibly tester-owned) memory.
+struct GlobalMemory {
+	uint8_t* mem;
+	explicit GlobalMemory(uint8_t* m) : mem(m) {}
+	GlobalMemory(const rc::Cpu& c) : mem(c.mem) {}
+};
+
 namespace detail {
 
 template <class T> struct global_proxy {
@@ -46,6 +54,8 @@ template <class T> using global_t = typename detail::global_proxy<T>::type;
 // CIV3_GLOBAL and jgl_override.h's JGL_GLOBAL). The static_assert takes the
 // semicolon after the macro, which would be an empty declaration after the
 // function.
-#define CIV3_GLOBAL_IN(ns, accessor, name, ...)                                                             \
-	inline ::civ3::global_t<__VA_ARGS__> accessor(const rc::Cpu& c) { return {c.mem, ::ns::globals::name}; } \
+#define CIV3_GLOBAL_IN(ns, accessor, name, ...)                               \
+	inline ::civ3::global_t<__VA_ARGS__> accessor(::civ3::GlobalMemory m) {  \
+		return {m.mem, ::ns::globals::name};                                \
+	}                                                                       \
 	static_assert(true)

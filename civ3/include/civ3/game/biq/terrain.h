@@ -121,6 +121,8 @@ struct Terrain : View<Terrain, TerrainLayout> {
 
 namespace terrain {
 
+int32_t read(rc::Cpu& c, Terrain t, gaddr<CrtFile> stream);
+
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
 int32_t write(rc::Cpu& c, Terrain t, gaddr<CrtFile> file);
@@ -146,3 +148,4 @@ CIV3_NATIVE(thiscall, civ3::biq::terrain::disease_strength, terrain_disease_stre
 CIV3_NATIVE(thiscall, civ3::biq::terrain::disease_cured, terrain_disease_cured);
 CIV3_NATIVE(thiscall, civ3::biq::terrain::name, terrain_name);
 CIV3_NATIVE(thiscall, civ3::biq::terrain::landmark_name, terrain_landmark_name);
+CIV3_NATIVE(thiscall, civ3::biq::terrain::read, terrain_read);

@@ -258,7 +258,7 @@ void world_setup_draw(rc::Cpu& c, WorldSetup self) {
 		call_method(c, civ3_surface_draw_text_at, surface_of(self),
 		            {self.heading_font().get(), text, 0x262, 0x1d, length(c, text)});
 	});
-	call_virtual(c, self.seed().addr, Window::refresh);
+	call_virtual(c, self.seed().addr, Window::refresh_slot);
 }
 
 void world_setup_draw_sizes(rc::Cpu& c, WorldSetup self) {

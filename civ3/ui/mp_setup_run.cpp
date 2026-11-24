@@ -178,7 +178,7 @@ void make_ready_buttons(rc::Cpu& c, MpSession self) {
 		direct<button_create>(c, button, gaddr<const char>(0), k, 0x3a7, 0x9c + MpSession::row_height * (k - 1), 0x18, 0x17,
 		                      gaddr<void>(self.addr), 0u);
 		for (uint32_t s = 0; s < 3; ++s) button.images()[s] = self.ready_sprites()[s].addr;
-		call_virtual(c, button.addr, Window::close);
+		call_virtual(c, button.addr, Window::close_slot);
 	}
 }
 
@@ -379,19 +379,19 @@ uint8_t mp_session_set_up(rc::Cpu& c, MpSession self) {
 	field.frame_light() = static_cast<int32_t>(0x800056b2u);
 	field.selected_text() = static_cast<int32_t>(0x80000000u);
 	field.selected_background() = static_cast<int32_t>(0x80005b36u);
-	virtual_at(c, depth, field.addr, Window::set_focus, {1});
+	virtual_at(c, depth, field.addr, Window::set_focus_slot, {1});
 	field.padding() = 4;
 	method_at(c, depth, civ3_surface_set_font, field_surface, {font(c, depth, 0x10), 0, 0, 0});
-	virtual_at(c, depth, field.addr, Window::open, {0});
-	virtual_at(c, depth, field.addr, Window::refresh);
+	virtual_at(c, depth, field.addr, Window::open_slot, {0});
+	virtual_at(c, depth, field.addr, Window::refresh_slot);
 	// The messages' and the rules' scroll bars.
 	method_at(c, depth, civ3_scroll_bar_create, self.messages_bar().addr, {0x3d0, 0x260, 0x16, 0x5e, self.addr, 0, 0});
-	virtual_at(c, depth, self.messages_bar().addr, Window::close);
+	virtual_at(c, depth, self.messages_bar().addr, Window::close_slot);
 	self.rules_scroll() = 0;
 	method_at(c, depth, civ3_scroll_bar_create, self.rules_bar().addr, {0x3d0, 0x1c6, 0x16, 0x82, self.addr, 1, 0});
 	direct_at<scroll_bar_set_range>(c, depth, self.rules_bar(), 0, 4);
 	direct_at<scroll_bar_set_position>(c, depth, self.rules_bar(), self.rules_scroll().get());
-	virtual_at(c, depth, self.rules_bar().addr, Window::open, {0});
+	virtual_at(c, depth, self.rules_bar().addr, Window::open_slot, {0});
 	for (int32_t k = 1; k <= static_cast<int32_t>(mp_player::machines); ++k) {
 		self.unknown_62104()[u32(k)] = 0;
 		mp_player::record(c, k).player() = k;
@@ -413,9 +413,9 @@ uint8_t mp_session_set_up(rc::Cpu& c, MpSession self) {
 	                         gaddr<void>(self.addr), 0u);
 	for (uint32_t k = 0; k < 3; ++k) limits.images()[k] = self.limits_sprites()[k].addr;
 	method_at(c, depth, civ3_surface_set_font, limits.control().form().surface().addr, {font(c, depth, 0xe), 0, 0, 0});
-	virtual_at(c, depth, limits.addr, Window::refresh);
-	virtual_at(c, depth, limits.addr, Window::close);
-	virtual_at(c, depth, limits.addr, Window::open, {0});
+	virtual_at(c, depth, limits.addr, Window::refresh_slot);
+	virtual_at(c, depth, limits.addr, Window::close_slot);
+	virtual_at(c, depth, limits.addr, Window::open_slot, {0});
 	// The host's rules: the new game's, or the scenario's where it has rules
 	// or victory conditions of its own, the victory's bits apart.
 	if (hosts(c, depth)) {
@@ -478,7 +478,7 @@ uint8_t mp_session_set_up(rc::Cpu& c, MpSession self) {
 	for (uint32_t k = 0; k < 3; ++k) close.images()[k] = globals::advisor_close_sprites + Sprite::size * k;
 	set_text(c, self, label(c, depth, 0x6f0));
 	direct_at<button_set_tooltip>(c, depth, close, gaddr<const char>(self.text().addr));
-	virtual_at(c, depth, close.addr, Window::close);
+	virtual_at(c, depth, close.addr, Window::close_slot);
 	return 1;
 }
 
@@ -520,15 +520,15 @@ int32_t mp_session_run(rc::Cpu& c, MpSession self) {
 	if (mode >= 1 && mode <= 3) {
 		const MpSetupSlot slot = self.settings()[MpSetupSlot::game_mode];
 		method_at(c, 0, civ3_picker_select, slot.addr, {u32(mode)});
-		call_virtual(c, slot.addr, Window::close);
-		if (mode == 2) call_virtual(c, self.players()[2].addr, Window::close);
+		call_virtual(c, slot.addr, Window::close_slot);
+		if (mode == 2) call_virtual(c, self.players()[2].addr, Window::close_slot);
 	}
 	direct<window_open>(c, self.form().window(), 0u);
-	call_virtual(c, self.addr, Window::open, {0});
-	call_virtual(c, self.close_button().addr, Window::open, {0});
+	call_virtual(c, self.addr, Window::open_slot, {0});
+	call_virtual(c, self.close_button().addr, Window::open_slot, {0});
 	call(c, civ3_close_popups, {0});
-	call_virtual(c, self.addr, Window::run, {0, 0, 0});
-	call_virtual(c, self.addr, Window::close);
+	call_virtual(c, self.addr, Window::run_slot, {0, 0, 0});
+	call_virtual(c, self.addr, Window::close_slot);
 	call_method(c, civ3_sprite_release, self.background().addr);
 	the_new_game(c).rules() = mp_setup::the_mp_setup(c).rules() & ~0x20000u;
 	const biq::GameSetup setup(c, globals::game_setup);

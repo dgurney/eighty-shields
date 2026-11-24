@@ -209,7 +209,7 @@ void mp_lobby_draw_chat(rc::Cpu& c, MpLobby self) {
 	const UiRect box(c, c.esp - 0x20);
 	const uint32_t surface = self.addr + Form::surface_at;
 	if (const uint32_t jgl = Surface(c, surface).jgl_surface()) virtual_at(c, depth, jgl, jgl_surface::get_clip, {kept});
-	virtual_at(c, depth, self.chat_text().addr, Window::refresh);
+	virtual_at(c, depth, self.chat_text().addr, Window::refresh_slot);
 	const uint32_t f2 = call_at(c, depth, civ3_font_get, {0x10, 2, 0});
 	const uint32_t f1 = call_at(c, depth, civ3_font_get, {0x10, 1, 0});
 	const uint32_t f0 = call_at(c, depth, civ3_font_get, {0x10, 0, 0});
@@ -277,10 +277,10 @@ void mp_lobby_draw_games(rc::Cpu& c, MpLobby self) {
 	if (shown > MpLobby::rows) {
 		direct<scroll_bar_set_range>(c, bar, 0, shown - MpLobby::rows);
 		direct<scroll_bar_set_position>(c, bar, self.games_scrolled());
-		call_virtual(c, bar.addr, Window::open, {0});
+		call_virtual(c, bar.addr, Window::open_slot, {0});
 		return;
 	}
-	call_virtual(c, bar.addr, Window::close);
+	call_virtual(c, bar.addr, Window::close_slot);
 }
 
 void mp_lobby_draw_game(rc::Cpu& c, MpLobby self, int32_t game, int32_t row, int32_t shown) {
@@ -391,7 +391,7 @@ void mp_lobby_on_mouse_move(rc::Cpu& c, MpLobby self, int32_t x, int32_t y) {
 		call(c, civ3_tooltip_hide);
 	}
 	if (self.hovered() != -1 && call(c, civ3_feedback_on)) call(c, civ3_feedback_play, {sound});
-	call_virtual(c, self.addr, Window::refresh);
+	call_virtual(c, self.addr, Window::refresh_slot);
 }
 
 } // namespace civ3::ui

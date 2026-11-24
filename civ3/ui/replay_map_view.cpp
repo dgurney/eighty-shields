@@ -80,7 +80,7 @@ void blend_tile(rc::Cpu& c, MapView self, int32_t tx, int32_t ty, uint32_t colou
 		const Map map = the_map(c);
 		const uint32_t index = (u32(map.width() >> 1) * t.y() + (t.x() >> 1u)) & 0xffff;
 		const Tile tile = direct<map::tile>(c, map, static_cast<int32_t>(index));
-		if (static_cast<uint8_t>(tile.call_virtual(c, Tile::is_water))) continue;
+		if (static_cast<uint8_t>(tile.call_virtual(c, Tile::is_water_slot))) continue;
 		blend(c, from, to, colour, three_to_one);
 	}
 }

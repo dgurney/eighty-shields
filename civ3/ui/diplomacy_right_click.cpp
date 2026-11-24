@@ -38,7 +38,7 @@ void diplomacy_form_right_click(rc::Cpu& c, DiplomacyForm self, int32_t x, int32
 	const uint32_t id_at = c.esp - 0x54, digits = c.esp - 0x50;
 	const Popup popup(c, call_at(c, depth, civ3_get_popup_form));
 	const Civilopedia pedia(c, globals::civilopedia);
-	const auto paint = [&] { virtual_at(c, depth, self.addr, Window::paint); };
+	const auto paint = [&] { virtual_at(c, depth, self.addr, Window::paint_slot); };
 	const auto multiplayer = [&] { return static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) != 0; };
 	const auto person = [&] { return (the_game(c).human_players() & (1u << (player(c, self.other()).id() & 31))) != 0; };
 	const auto trading = [&] { return self.mode() == 2 && self.trade_state() == 1; };

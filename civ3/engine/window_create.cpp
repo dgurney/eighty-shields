@@ -178,7 +178,7 @@ CIV3_THISCALL(window_create_base, 9) {
 			                                       : u(w.area_right()) - u(w.area_left());
 			civ3::call_method(c, civ3_scroll_bar_create_child_horizontal, scroll,
 			                  {0, u(w.area_bottom()) - bar, span, w.addr, 0xfffffffe});
-			civ3::call_virtual(c, w.scroll_h(), Window::open, {0});
+			civ3::call_virtual(c, w.scroll_h(), Window::open_slot, {0});
 		}
 	}
 	if (w.flags() & 8) {
@@ -191,7 +191,7 @@ CIV3_THISCALL(window_create_base, 9) {
 			                                       : u(w.area_bottom()) - u(w.area_top());
 			civ3::call_method(c, civ3_scroll_bar_create_child_vertical, scroll,
 			                  {u(w.area_right()) - bar, 0, span, w.addr, 0xffffffff});
-			civ3::call_virtual(c, w.scroll_v(), Window::open, {0});
+			civ3::call_virtual(c, w.scroll_v(), Window::open_slot, {0});
 		}
 	}
 	civ3::call_method(c, civ3_window_clear_caption_buttons, w.addr);

@@ -5,7 +5,6 @@ civ3/crt/output.cpp 6
 civ3/dcl/dcl.cpp 31
 civ3/engine/animation.cpp 5
 civ3/engine/audio.cpp 8
-civ3/engine/dataio.cpp 3
 civ3/engine/drawing.cpp 4
 civ3/engine/engine_start.cpp 1
 civ3/engine/engine_statics.cpp 3
@@ -37,14 +36,6 @@ civ3/engine/window_routing.cpp 3
 civ3/engine/window_tooltip.cpp 2
 civ3/game/ai_offers.cpp 3
 civ3/game/audio_policy.cpp 6
-civ3/game/biq/civilization.cpp 1
-civ3/game/biq/game_rules.cpp 1
-civ3/game/biq/government.cpp 1
-civ3/game/biq/leader.cpp 1
-civ3/game/biq/records.h 3
-civ3/game/biq/scenario_writer.cpp 2
-civ3/game/biq/sections.cpp 5
-civ3/game/biq/tech.cpp 1
 civ3/game/campaign_entries.cpp 4
 civ3/game/city.cpp 1
 civ3/game/city_capture.cpp 2
@@ -60,7 +51,6 @@ civ3/game/folded_methods.cpp 1
 civ3/game/game_statics.cpp 11
 civ3/game/hall_of_fame.cpp 4
 civ3/game/install.cpp 9
-civ3/game/int_vector.cpp 16
 civ3/game/map_buildings.cpp 3
 civ3/game/map_object_constructs.cpp 1
 civ3/game/map_placement.cpp 1

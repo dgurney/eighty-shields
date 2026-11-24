@@ -286,7 +286,7 @@ uint32_t list_records(rc::Cpu& c, uint32_t list) {
 	const civ3::IdList l(c, list);
 	uint32_t n = 0;
 	for (int32_t id = 0; id <= l.last(); ++id)
-		if (const uint32_t object = l.object(id)) n += civ3::call_virtual(c, object, DataIO::record_size);
+		if (const uint32_t object = l.object(id)) n += civ3::call_virtual(c, object, DataIO::record_size_slot);
 	return n;
 }
 
@@ -320,7 +320,7 @@ uint32_t civ3::save::save_size(rc::Cpu& c) {
 	n += record_size(c, globals::tutorial);
 	n += record_size(c, globals::faxx);
 	n += call_method(c, civ3_replay_record_size, globals::replay);
-	n += call_virtual(c, globals::mp_object + mp_queue, DataIO::record_size);
+	n += call_virtual(c, globals::mp_object + mp_queue, DataIO::record_size_slot);
 	n += record_size(c, globals::mp_object);
 	n += list_records(c, globals::airbase_list);
 	n += list_records(c, globals::victory_location_list);

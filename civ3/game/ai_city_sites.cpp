@@ -162,7 +162,7 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 	const Map map = the_map(c);
 	if (direct_at<map::city_site_blocked>(c, depth, map, x, y, player, true) != 0) return 0;
 	if (player != -1) {
-		const uint32_t owner = static_cast<uint8_t>(direct_at<map::tile>(c, depth, map, index_of(map, x, y)).call_virtual(c, Tile::get_territory));
+		const uint32_t owner = static_cast<uint8_t>(direct_at<map::tile>(c, depth, map, index_of(map, x, y)).call_virtual(c, Tile::get_territory_slot));
 		if (owner != 0 && owner != u32(player)) return 0;
 	}
 	const auto around = [&](int32_t n, int32_t& ax, int32_t& ay) {
@@ -179,16 +179,16 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 		if (direct_at<tile::has_city>(c, depth, tile(tx, ty)) && i < ring_2) return 0;
 		if (i >= area) continue;
 		if (i >= ring_1) {
-			const uint32_t owner = static_cast<uint8_t>(tile(tx, ty).call_virtual(c, Tile::get_territory));
+			const uint32_t owner = static_cast<uint8_t>(tile(tx, ty).call_virtual(c, Tile::get_territory_slot));
 			if (owner != 0 && owner != u32(player)) ++foreign;
 		}
-		if (tile(tx, ty).call_virtual(c, Tile::get_features) & feature_city_area) ++in_areas;
+		if (tile(tx, ty).call_virtual(c, Tile::get_features_slot) & feature_city_area) ++in_areas;
 	}
 	if (foreign >= most_foreign || in_areas >= most_in_areas) return 0;
 
 	int32_t chokepoint = 0, sea = 0, fresh_water = 0, rivers = 0, resources = 0, luxuries = 0;
 	int32_t food_shields = 0, food_commerce = 0, rich = 0, some = 0, barren = 0, taken = 0, occupied = 0;
-	if (static_cast<uint8_t>(tile(x, y).call_virtual(c, Tile::is_chokepoint)) && !fussy) chokepoint = site_chokepoint;
+	if (static_cast<uint8_t>(tile(x, y).call_virtual(c, Tile::is_chokepoint_slot)) && !fussy) chokepoint = site_chokepoint;
 	if (static_cast<uint8_t>(method_at(c, depth, civ3_map_sea_direction, globals::map, {u32(x), u32(y), ~0u, 0, 0})) && !fussy)
 		sea = site_sea;
 	if (static_cast<uint8_t>(method_at(c, depth, civ3_map_has_fresh_water, globals::map, {u32(x), u32(y)})))
@@ -201,11 +201,11 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 			const int32_t holder = direct_at<map::combat_occupier_at>(c, depth, tx, ty, player, true);
 			if (holder != -1 && holder != player) ++occupied;
 		}
-		if (tile(tx, ty).call_virtual(c, Tile::get_features) & feature_city_area) {
+		if (tile(tx, ty).call_virtual(c, Tile::get_features_slot) & feature_city_area) {
 			++taken;
 			continue;
 		}
-		const int32_t resource = static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::get_resource));
+		const int32_t resource = static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::get_resource_slot));
 		if (resource != -1) {
 			const uint32_t record = good(c, resource).addr;
 			if (!static_cast<uint8_t>(method_at(c, depth, civ3_resource_is_tradable, record))) {
@@ -221,12 +221,12 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 				if (static_cast<uint8_t>(method_at(c, depth, civ3_resource_is_luxury, good(c, resource).addr))) ++luxuries;
 			}
 		}
-		if (static_cast<uint8_t>(tile(tx, ty).call_virtual(c, Tile::has_river))) ++rivers;
+		if (static_cast<uint8_t>(tile(tx, ty).call_virtual(c, Tile::has_river_slot))) ++rivers;
 		int32_t kind;
-		if (i == 0 && static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::terrain_rule_70)) != -1)
-			kind = static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::base_terrain));
+		if (i == 0 && static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::terrain_rule_70_slot)) != -1)
+			kind = static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::base_terrain_slot));
 		else
-			kind = static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::terrain_type));
+			kind = static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::terrain_type_slot));
 		tile(tx, ty);
 		const biq::Terrain t = terrain(c, kind);
 		if (i < 1) {
@@ -235,16 +235,16 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 			food = t.food();
 			if (resource != -1) food = plus(food, good(c, resource).food());
 			food = plus(food, t.irrigation_bonus());
-			if (static_cast<uint8_t>(tile(tx, ty).call_virtual(c, Tile::is_water))) ++food;
+			if (static_cast<uint8_t>(tile(tx, ty).call_virtual(c, Tile::is_water_slot))) ++food;
 		}
 		shields = t.shields();
 		if (resource != -1) shields = plus(shields, good(c, resource).shields());
 		shields = plus(shields, t.mining_bonus());
-		if (static_cast<uint8_t>(tile(tx, ty).call_virtual(c, Tile::is_water)) &&
+		if (static_cast<uint8_t>(tile(tx, ty).call_virtual(c, Tile::is_water_slot)) &&
 		    landmass_tiles(map, tile(tx, ty).landmass_of(c)) > lake_most)
 			++shields;
-		if (static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::terrain_type)) == terrain_plains &&
-		    static_cast<uint8_t>(tile(tx, ty).call_virtual(c, Tile::has_feature_16)))
+		if (static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::terrain_type_slot)) == terrain_plains &&
+		    static_cast<uint8_t>(tile(tx, ty).call_virtual(c, Tile::has_feature_16_slot)))
 			++shields;
 		commerce = t.commerce();
 		if (resource != -1) commerce = plus(commerce, good(c, resource).commerce());
@@ -279,7 +279,7 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 		for (int32_t i = 1; i < ring_1; ++i) {
 			int32_t tx, ty;
 			near(i, tx, ty);
-			if (in_map(map, tx, ty) && !static_cast<uint8_t>(tile(tx, ty).call_virtual(c, Tile::is_water))) ++land;
+			if (in_map(map, tx, ty) && !static_cast<uint8_t>(tile(tx, ty).call_virtual(c, Tile::is_water_slot))) ++land;
 		}
 		int32_t f = v / (ring_1 - land);
 		bool luxury = false;
@@ -287,7 +287,7 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 			int32_t tx, ty;
 			near(i, tx, ty);
 			if (!in_map(map, tx, ty)) continue;
-			const int32_t resource = static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::get_resource));
+			const int32_t resource = static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::get_resource_slot));
 			if (resource != -1 && static_cast<uint8_t>(method_at(c, depth, civ3_resource_is_luxury, good(c, resource).addr)))
 				luxury = true;
 		}
@@ -296,7 +296,7 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 		for (int32_t i = 1; i < area; ++i) {
 			int32_t tx, ty;
 			near(i, tx, ty);
-			if (in_map(map, tx, ty) && static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::terrain_type)) == terrain_coast)
+			if (in_map(map, tx, ty) && static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::terrain_type_slot)) == terrain_coast)
 				++coasts;
 		}
 		v = f / plus(times(coasts, 32) / 20, 1);
@@ -305,18 +305,18 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 			int32_t tx, ty;
 			near(i, tx, ty);
 			if (!in_map(map, tx, ty)) continue;
-			int32_t yield = terrain(c, static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::terrain_type))).food();
-			if (static_cast<uint8_t>(tile(tx, ty).call_virtual(c, Tile::is_water)) &&
+			int32_t yield = terrain(c, static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::terrain_type_slot))).food();
+			if (static_cast<uint8_t>(tile(tx, ty).call_virtual(c, Tile::is_water_slot)) &&
 			    landmass_tiles(map, tile(tx, ty).landmass_of(c)) <= lake_most)
 				++yield;
-			const int32_t resource = static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::get_resource));
+			const int32_t resource = static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::get_resource_slot));
 			const bool free_resource = resource != -1 && good(c, resource).required_tech() == -1;
 			if (free_resource) yield = plus(yield, good(c, resource).food());
 			if (yield <= 1) continue;
 			++good_tiles;
 			if (civ3::direct_at<civ3::tile::base_shields>(c, depth, tile(tx, ty)) > 0 ||
-			    (static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::terrain_type)) == terrain_plains &&
-			     static_cast<uint8_t>(tile(tx, ty).call_virtual(c, Tile::has_feature_16))) ||
+			    (static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::terrain_type_slot)) == terrain_plains &&
+			     static_cast<uint8_t>(tile(tx, ty).call_virtual(c, Tile::has_feature_16_slot))) ||
 			    (free_resource && good(c, resource).shields() > 0))
 				++strong;
 		}
@@ -330,9 +330,9 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 			else
 				v /= 512;
 		}
-		if (static_cast<int32_t>(tile(x, y).call_virtual(c, Tile::terrain_type)) == terrain_coast) v /= 1024;
-		if (static_cast<int32_t>(tile(x, y).call_virtual(c, Tile::terrain_type)) == terrain_desert) v /= 2048;
-		if (static_cast<int32_t>(tile(x, y).call_virtual(c, Tile::terrain_type)) == terrain_tundra) v /= 4096;
+		if (static_cast<int32_t>(tile(x, y).call_virtual(c, Tile::terrain_type_slot)) == terrain_coast) v /= 1024;
+		if (static_cast<int32_t>(tile(x, y).call_virtual(c, Tile::terrain_type_slot)) == terrain_desert) v /= 2048;
+		if (static_cast<int32_t>(tile(x, y).call_virtual(c, Tile::terrain_type_slot)) == terrain_tundra) v /= 4096;
 	}
 	if (details.addr) {
 		const int32_t values[detail_count] = {food, shields, commerce, fresh_water, sea, luxuries, food_shields,
@@ -442,13 +442,13 @@ void ai_move_settler(Cpu& c, Unit u) {
 	};
 	const auto step = [&](int32_t d) {
 		escortee_none();
-		virtual_at(c, depth, u.addr, Unit::step, {u32(d), 0});
+		virtual_at(c, depth, u.addr, Unit::step_slot, {u32(d), 0});
 	};
 	// No move: it waits, and where that leaves it idle it fortifies.
 	const auto wait = [&](int32_t state) {
 		escortee_none();
 		direct_at<set_state>(c, depth, u, state);
-		if (static_cast<uint8_t>(virtual_at(c, depth, u.addr, Unit::carry_out_orders)) || u.state() != 0) {
+		if (static_cast<uint8_t>(virtual_at(c, depth, u.addr, Unit::carry_out_orders_slot)) || u.state() != 0) {
 			none();
 			return;
 		}
@@ -476,7 +476,7 @@ void ai_move_settler(Cpu& c, Unit u) {
 		}
 		escortee_none();
 		direct_at<set_state>(c, depth, u, state_wait);
-		if (static_cast<uint8_t>(virtual_at(c, depth, u.addr, Unit::carry_out_orders)) || u.state() != 0) {
+		if (static_cast<uint8_t>(virtual_at(c, depth, u.addr, Unit::carry_out_orders_slot)) || u.state() != 0) {
 			none();
 			return;
 		}
@@ -487,7 +487,7 @@ void ai_move_settler(Cpu& c, Unit u) {
 
 	// The best site in reach, by its value.
 	int32_t best_x = -1, best_y = -1, best = 0;
-	const uint32_t territory = static_cast<uint8_t>(direct_at<map::tile>(c, depth, map, index_of(map, u.x(), u.y())).call_virtual(c, Tile::get_territory));
+	const uint32_t territory = static_cast<uint8_t>(direct_at<map::tile>(c, depth, map, index_of(map, u.x(), u.y())).call_virtual(c, Tile::get_territory_slot));
 	const int32_t reach = territory != u32(u.owner()) ? 3 : 4;
 	const int32_t tiles = (2 * reach + 1) * (2 * reach + 1);
 	for (int32_t k = 0; k < tiles; ++k) {
@@ -522,7 +522,7 @@ void ai_move_settler(Cpu& c, Unit u) {
 	}
 
 	if (enemy_near(1, 1, scan_settler)) {
-		virtual_at(c, depth, u.addr, Unit::escorts_with_it, {hold.addr, proceed.addr});
+		virtual_at(c, depth, u.addr, Unit::escorts_with_it_slot, {hold.addr, proceed.addr});
 		if (!Field<uint8_t>(c.mem, proceed.addr)) {
 			if (!Field<uint8_t>(c.mem, hold.addr) && enemy_near(1, 1, scan_escort)) {
 				wait(state_wait_escort);
@@ -536,7 +536,7 @@ void ai_move_settler(Cpu& c, Unit u) {
 	}
 	const int32_t next = static_cast<int8_t>(direct_at<pop_next_move>(c, depth, u));
 	if (next > 0) {
-		virtual_at(c, depth, u.addr, Unit::step, {u32(next), 0});
+		virtual_at(c, depth, u.addr, Unit::step_slot, {u32(next), 0});
 		return;
 	}
 	if (next < 0) {

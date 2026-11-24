@@ -54,14 +54,14 @@ int32_t seconds_since(rc::Cpu& c, MpJoining self) {
 
 // The popup ended: closed, and its modal loop left.
 void end(rc::Cpu& c, MpJoining self) {
-	call_virtual(c, self.addr, Window::close);
-	call_virtual(c, self.addr, Window::end_modal);
+	call_virtual(c, self.addr, Window::close_slot);
+	call_virtual(c, self.addr, Window::end_modal_slot);
 }
 
 // The popup opened and run to its end. Whether it connected.
 void open_and_run(rc::Cpu& c, uint32_t depth, MpJoining self) {
 	direct_at<window_open>(c, depth, Window(c, self.addr), 0u);
-	virtual_at(c, depth, self.addr, Window::run, {0, 0, 0});
+	virtual_at(c, depth, self.addr, Window::run_slot, {0, 0, 0});
 }
 
 // A join by address after its run: called off where the player cancelled
@@ -132,9 +132,9 @@ void mp_joining_setup(rc::Cpu& c, MpJoining self) {
 	for (uint32_t k = 0; k < 3; ++k) button.images()[k] = self.cancel_sprites()[k].addr;
 	const uint32_t font = call_at(c, depth, civ3_font_get, {0xe, 0, 0});
 	method_at(c, depth, civ3_surface_set_font, button.control().form().surface().addr, {font, 0, 0, 0});
-	virtual_at(c, depth, button.addr, Window::refresh);
-	virtual_at(c, depth, button.addr, Window::close);
-	virtual_at(c, depth, button.addr, Window::open, {0});
+	virtual_at(c, depth, button.addr, Window::refresh_slot);
+	virtual_at(c, depth, button.addr, Window::close_slot);
+	virtual_at(c, depth, button.addr, Window::open_slot, {0});
 	self.seconds() = 0;
 	self.started() = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 	self.connected() = 1;
@@ -204,7 +204,7 @@ void mp_joining_on_button(rc::Cpu& c, MpJoining self, int32_t id) {
 int32_t mp_joining_poll(rc::Cpu& c, MpJoining self) {
 	if (seconds_since(c, self) != self.seconds()) {
 		self.seconds() = seconds_since(c, self);
-		call_virtual(c, self.addr, Window::refresh);
+		call_virtual(c, self.addr, Window::refresh_slot);
 	}
 	// The time up or the connect failed ends it unconnected, a connect
 	// that succeeded connected; one that goes on is asked after.

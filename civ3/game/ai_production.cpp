@@ -163,7 +163,7 @@ struct Choice {
 	// 0x68's answers (slot_68_a, slot_68_b) stay in the frame from count to
 	// the last unit_value.
 	uint32_t tile_call(const Tile& t, uint32_t slot) const { return civ3::virtual_at(c, depth, t.addr, slot); }
-	int16_t landmass_of(const Tile& t) const { return static_cast<int16_t>(tile_call(t, Tile::get_landmass)); }
+	int16_t landmass_of(const Tile& t) const { return static_cast<int16_t>(tile_call(t, Tile::get_landmass_slot)); }
 	int32_t count_flag(uint32_t flag) const {
 		return static_cast<int32_t>(civ3::method_at(c, depth, civ3_city_count_improvements_with_flag, city.addr, {flag}));
 	}
@@ -195,9 +195,9 @@ void Choice::count() {
 	{
 		const int32_t id = others<int32_t>(c, globals::players_id, own);
 		const uint32_t exact = (u32(id) & 0xFFFFFF00u) | (human_id(c, id) ? 0u : 1u);
-		worker_tile = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_worker_tile, {0, exact}));
+		worker_tile = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_worker_tile_slot, {0, exact}));
 	}
-	slot_20 = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_defender, {0, 0}));
+	slot_20 = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_defender_slot, {0, 0}));
 	raiders = direct_at<players::raiders_in_range>(c, depth, owner);
 	land_13 = direct_at<players::units_of_strategy_on>(c, depth, owner, 13, int32_t{land});
 	sea_10 = direct_at<players::units_of_strategy_on>(c, depth, owner, 10, sea);
@@ -206,7 +206,7 @@ void Choice::count() {
 	navy_1 = direct_at<players::rivals_navy>(c, depth, owner, true);
 	state_1a = direct_at<players::units_in_state_on>(c, depth, owner, 0x1a, int32_t{land});
 	defenders_short = direct_at<cities::defenders_short>(c, depth, city, slot_20);
-	defenders_wanted = virtual_of(city, City::defenders_wanted);
+	defenders_wanted = virtual_of(city, City::defenders_wanted_slot);
 	optimal_twice = times(direct_at<players::optimal_city_count>(c, depth, owner), 2);
 	site = direct_at<players::landmass_has_site>(c, depth, owner, int32_t{land});
 	direct_at<players::capital_landmass>(c, depth, owner);
@@ -221,7 +221,7 @@ void Choice::count() {
 	Field<int32_t>(c.mem, slot_68_count().addr) = 0;
 	Field<uint8_t>(c.mem, slot_68_a().addr) = 0;
 	Field<uint8_t>(c.mem, slot_68_b().addr) = 0;
-	slot_68 = static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::flag_needs,
+	slot_68 = static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::flag_needs_slot,
 	                                          {slot_68_count().addr, slot_68_a().addr, slot_68_b().addr})) != 0;
 
 	const IdList units = the_unit_list(c);
@@ -255,18 +255,18 @@ void Choice::count() {
 	};
 	for (int32_t n = 1; n < 21; ++n)
 		around(n, [&](int32_t x, int32_t y) {
-			const uint32_t t = static_cast<uint8_t>(tile_call(tile(x, y), Tile::get_territory));
+			const uint32_t t = static_cast<uint8_t>(tile_call(tile(x, y), Tile::get_territory_slot));
 			if (t != 0 && t != u32(own)) ++foreign_tiles;
 		});
 	for (int32_t n = 25; n < 81; ++n)
 		around(n, [&](int32_t x, int32_t y) {
 			if (landmass_of(tile_at(x, y)) != land) return;
-			if (static_cast<uint8_t>(tile_call(tile_at(x, y), Tile::is_water))) return;
-			if (!(tile_call(tile(x, y), Tile::get_features) & (1u << 17))) ++land_ring;
+			if (static_cast<uint8_t>(tile_call(tile_at(x, y), Tile::is_water_slot))) return;
+			if (!(tile_call(tile(x, y), Tile::get_features_slot) & (1u << 17))) ++land_ring;
 		});
 	for (int32_t n = 1; n < 21; ++n)
 		around(n, [&](int32_t x, int32_t y) {
-			if (static_cast<uint8_t>(tile_call(tile(x, y), Tile::is_water))) ++water_tiles;
+			if (static_cast<uint8_t>(tile_call(tile(x, y), Tile::is_water_slot))) ++water_tiles;
 		});
 	rivals_on_land = direct_at<players::rivals_on_landmass>(c, depth, owner, int32_t{land});
 	foreign_on_sea = direct_at<players::foreign_cities_on>(c, depth, owner, sea);
@@ -339,10 +339,10 @@ void Choice::count() {
 			return plus(v, direct_at<map::count_units_at>(c, depth, int32_t{o.x()}, int32_t{o.y()}, 2u, k, -1, -1));
 		};
 		if (where == land) {
-			strays_1 = plus(strays_1, lacking(1, City::defenders_wanted) < 0 ? 0 : lacking(1, City::defenders_wanted));
-			strays_2 = plus(strays_2, lacking(2, City::is_metropolis) < 0 ? 0 : lacking(2, City::is_metropolis));
+			strays_1 = plus(strays_1, lacking(1, City::defenders_wanted_slot) < 0 ? 0 : lacking(1, City::defenders_wanted_slot));
+			strays_2 = plus(strays_2, lacking(2, City::is_metropolis_slot) < 0 ? 0 : lacking(2, City::is_metropolis_slot));
 		}
-		strays_7 = plus(strays_7, lacking(7, City::is_city_or_larger) < 0 ? 0 : lacking(7, City::is_city_or_larger));
+		strays_7 = plus(strays_7, lacking(7, City::is_city_or_larger_slot) < 0 ? 0 : lacking(7, City::is_city_or_larger_slot));
 		if (!on_sea_of()) continue;
 		const auto at = [&](int32_t k) { return direct_at<map::count_units_at>(c, depth, int32_t{o.x()}, int32_t{o.y()}, 2u, k, -1, -1); };
 		on_sea[8] = plus(on_sea[8], at(8));
@@ -424,9 +424,9 @@ void Choice::want() {
 		const auto third_rivals = [&] { return rivals_on_land > 0 ? on_landmass(land) / 3 : 0; };
 		{
 			const int32_t rivals = third_rivals(), mine = third_2();
-			const int32_t a = minus(virtual_of(city, City::is_metropolis), here[2]);
+			const int32_t a = minus(virtual_of(city, City::is_metropolis_slot), here[2]);
 			if (a > plus(minus(mine, strays_2), rivals)) {
-				wanted[2] = minus(virtual_of(city, City::is_metropolis), here[2]);
+				wanted[2] = minus(virtual_of(city, City::is_metropolis_slot), here[2]);
 			} else {
 				const int32_t r = third_rivals();
 				wanted[2] = plus(minus(third_2(), strays_2), r);
@@ -451,8 +451,8 @@ void Choice::want() {
 		}
 		{
 			const int32_t b = plus(minus(count_flag(0x40000) > 0 ? 1 : 0, strays_7), raiders);
-			if (minus(virtual_of(city, City::is_city_or_larger), here[7]) > b)
-				wanted[7] = minus(virtual_of(city, City::is_city_or_larger), here[7]);
+			if (minus(virtual_of(city, City::is_city_or_larger_slot), here[7]) > b)
+				wanted[7] = minus(virtual_of(city, City::is_city_or_larger_slot), here[7]);
 			else
 				wanted[7] = plus(minus(count_flag(0x40000) > 0 ? 1 : 0, strays_7), raiders);
 		}
@@ -811,7 +811,7 @@ std::optional<int32_t> Choice::improvement_value(int32_t b) {
 			if (owner.golden_age_end() == -1 && owner.city_count() > 2 && here[1] > 1) {
 				for (int32_t t = 0; t < 8; ++t) {
 					const biq::Civilization civ = Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[u32(owner.race())];
-					if (!static_cast<uint8_t>(virtual_at(c, depth, civ.addr, biq::Civilization::has_trait, {u32(t)}))) continue;
+					if (!static_cast<uint8_t>(virtual_at(c, depth, civ.addr, biq::Civilization::has_trait_slot, {u32(t)}))) continue;
 					const uint32_t m = trait_flavours(t);
 					if ((r.characteristics() & m) == m) v = times(v, 3) / 2;
 				}
@@ -1172,7 +1172,7 @@ int32_t Choice::unit_value(int32_t t) {
 	}
 	if (slot_68) {
 		const uint8_t asked = r.unit_class() != 0 ? Field<uint8_t>(c.mem, slot_68_b().addr) : Field<uint8_t>(c.mem, slot_68_a().addr);
-		if (asked && virtual_at(c, depth, city.addr, City::counts_unit, {0, u32(t)}) != 0)
+		if (asked && virtual_at(c, depth, city.addr, City::counts_unit_slot, {0, u32(t)}) != 0)
 			v = civ3::ftol(static_cast<double>(v) * static_cast<double>(civ3::load<float>(c.mem, globals::float_4_b)));
 	}
 	return v;
@@ -1335,8 +1335,8 @@ int32_t defenders_short(Cpu& c, City city, int32_t type) {
 			if (type == -1 || type_of(c, type).defence() <= direct<units::defence_strength>(c, u)) ++n;
 		}
 	}
-	if (minus(static_cast<int32_t>(city.call_virtual(c, City::defenders_wanted)), n) < 0) return 0;
-	return minus(static_cast<int32_t>(city.call_virtual(c, City::defenders_wanted)), n);
+	if (minus(static_cast<int32_t>(city.call_virtual(c, City::defenders_wanted_slot)), n) < 0) return 0;
+	return minus(static_cast<int32_t>(city.call_virtual(c, City::defenders_wanted_slot)), n);
 }
 
 // What a unit type is worth to the city (0x0042c030): its strengths and
@@ -1459,7 +1459,7 @@ int32_t defenders_wanted(Cpu& c, City city) {
 			const int32_t x = direct_at<map::wrap_x>(c, depth, map, plus(int32_t{city.x()}, Field<int32_t>(c.mem, dx.addr)));
 			const int32_t y = direct_at<map::wrap_y>(c, depth, map, plus(int32_t{city.y()}, Field<int32_t>(c.mem, dy.addr)));
 			if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
-			const uint8_t t = static_cast<uint8_t>(direct_at<map::tile>(c, depth, map, index_of(map, x, y)).call_virtual(c, Tile::get_territory));
+			const uint8_t t = static_cast<uint8_t>(direct_at<map::tile>(c, depth, map, index_of(map, x, y)).call_virtual(c, Tile::get_territory_slot));
 			if (t != city.owner() && t != 0) ++foreign;
 		}
 		if (n <= foreign) n = foreign;
@@ -1476,7 +1476,7 @@ int32_t defenders_wanted(Cpu& c, City city) {
 	}
 	if (rules & 0x2000) {
 		const Map map = the_map(c);
-		if (static_cast<uint8_t>(direct_at<map::tile>(c, rules_depth, map, index_of(map, city.x(), city.y())).call_virtual(c, Tile::has_victory_location)))
+		if (static_cast<uint8_t>(direct_at<map::tile>(c, rules_depth, map, index_of(map, city.x(), city.y())).call_virtual(c, Tile::has_victory_location_slot)))
 			n = times(n, 2);
 	}
 	if ((rules & 0x24000) && at(0x13) > 0) return times(n, 2);

@@ -467,7 +467,7 @@ void main_screen_select_unit(rc::Cpu& c, MainScreen self, uint32_t unit, uint32_
 		}
 		Animator(c, self.addr + MainScreen::animator_at).map_redraw() = 1;
 	}
-	if (!self.loading()) call_virtual(c, self.addr + MainScreen::main_gui_at, Window::refresh);
+	if (!self.loading()) call_virtual(c, self.addr + MainScreen::main_gui_at, Window::refresh_slot);
 	if (self.unknown_4e94()) self.unknown_4e94() = 0;
 	const Unit cur(c, self.current_unit());
 	if (!cur.addr) return;
@@ -530,7 +530,7 @@ void main_screen_select_unit(rc::Cpu& c, MainScreen self, uint32_t unit, uint32_
 // wait at its end and a unit was selected in an earlier round, or where
 // turns are still to end so (turns_ended_unmoved, one fewer). With one,
 // while it can move, the turn waits and the game does not quit: a frame of
-// the message pump, the unit's turn (Unit::take_turn) and the moves waited
+// the message pump, the unit's turn (Unit::take_turn_slot) and the moves waited
 // out, until none is selected. A frame of the pump ends the round. At the
 // end no unit is selected and, unless the game quits or a load resumes the
 // turn, the units' standing orders carried out, then the workers' jobs.
@@ -569,7 +569,7 @@ void main_screen_end_human_turn(rc::Cpu& c, MainScreen self) {
 			do {
 				if (!direct<units::can_move>(c, Unit(c, self.current_unit())) || !self.turn_waiting() || quitting()) break;
 				call(c, civ3_pump_frame);
-				if (const uint32_t u = self.current_unit()) call_virtual(c, u, Unit::take_turn);
+				if (const uint32_t u = self.current_unit()) call_virtual(c, u, Unit::take_turn_slot);
 				while (animator.moving_count() > 0) direct<animator_run>(c, animator);
 			} while (self.current_unit());
 		}
@@ -768,7 +768,7 @@ void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32
 			done = false;
 		}
 		if (done) {
-			virtual_at(c, 0, self.addr + MainScreen::main_gui_at, Window::refresh);
+			virtual_at(c, 0, self.addr + MainScreen::main_gui_at, Window::refresh_slot);
 			return;
 		}
 	}
@@ -807,7 +807,7 @@ void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32
 		return;
 	}
 	rc::wr8(c.mem, globals::keep_cursor, 1);
-	virtual_at(c, 0, self.addr + MainScreen::main_gui_at, Window::refresh);
+	virtual_at(c, 0, self.addr + MainScreen::main_gui_at, Window::refresh_slot);
 }
 
 void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t sx, int32_t sy) {
@@ -1246,7 +1246,7 @@ void open_tile_info(rc::Cpu& c, uint32_t self, int32_t sx, int32_t sy, int32_t p
 	direct_at<button_create>(c, depth, Button(c, button), gaddr<const char>(0), 0xa, minus(0xf6, static_cast<int32_t>(bw)),
 	                         0xa, static_cast<int32_t>(bw), static_cast<int32_t>(bh), gaddr<void>(self), 0);
 	for (uint32_t k = 0; k < 3; ++k) rc::wr32(c.mem, button + 0x654 + 4 * k, globals::close_button_sprites + 0x2c * k);
-	virtual_at(c, depth, button, Window::close);
+	virtual_at(c, depth, button, Window::close_slot);
 	const Map map = the_map(c);
 	const auto tile = [&] {
 		const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
@@ -1297,7 +1297,7 @@ void open_tile_info(rc::Cpu& c, uint32_t self, int32_t sx, int32_t sy, int32_t p
 		method_at(c, depth, civ3_sprite_draw, sprite, {self ? box : 0, 0, 0, 0});
 		const auto yield = [&](void (*fn)(rc::Cpu&)) {
 			const uint32_t p = rc::rd32(c.mem, globals::screen_player);
-			const uint32_t terrain = virtual_at(c, depth, tile(), Tile::terrain_type);
+			const uint32_t terrain = virtual_at(c, depth, tile(), Tile::terrain_type_slot);
 			return method_at(c, depth, fn, globals::map, {u32(x), u32(y), terrain, p, 0, 0});
 		};
 		rc::wr32(c.mem, food_at, yield(civ3_map_food_yield_at));
@@ -1321,12 +1321,12 @@ void open_tile_info(rc::Cpu& c, uint32_t self, int32_t sx, int32_t sy, int32_t p
 		draw(0x6e, 0x8a);
 		const uint32_t t = tile();
 		rc::wr8(c.mem, globals::temp_str, 0);
-		const bool landmark = static_cast<uint8_t>(virtual_at(c, depth, t, Tile::is_landmark)) != 0;
-		const uint32_t record = rc::rd32(c.mem, globals::scenario_terrains) + 0xf0 * virtual_at(c, depth, t, Tile::terrain_type);
+		const bool landmark = static_cast<uint8_t>(virtual_at(c, depth, t, Tile::is_landmark_slot)) != 0;
+		const uint32_t record = rc::rd32(c.mem, globals::scenario_terrains) + 0xf0 * virtual_at(c, depth, t, Tile::terrain_type_slot);
 		append(method_at(c, depth, landmark ? civ3_terrain_landmark_name : civ3_terrain_name, record));
 		draw(0x1e, 0x6e);
 		const int32_t resource = static_cast<int32_t>(
-			debug(8) ? virtual_at(c, depth, t, Tile::get_resource)
+			debug(8) ? virtual_at(c, depth, t, Tile::get_resource_slot)
 			         : method_at(c, depth, civ3_tile_resource_visible_to, t, {u32(player)}));
 		if (resource != -1) {
 			rc::wr8(c.mem, globals::temp_str, 0);
@@ -1348,9 +1348,9 @@ void open_tile_info(rc::Cpu& c, uint32_t self, int32_t sx, int32_t sy, int32_t p
 		method_at(c, depth, civ3_surface_draw_text_in, box, {globals::temp_str, w, 0, 0x1e, 0xf, n});
 	}
 	call_at(c, depth, civ3_close_popups, {0});
-	virtual_at(c, depth, self, Window::open, {0});
-	virtual_at(c, depth, button, Window::open, {0});
-	virtual_at(c, depth, self, Window::run, {0, 0, 0});
+	virtual_at(c, depth, self, Window::open_slot, {0});
+	virtual_at(c, depth, button, Window::open_slot, {0});
+	virtual_at(c, depth, self, Window::run_slot, {0, 0, 0});
 	method_at(c, depth, civ3_surface_destruct, surface);
 }
 
@@ -1369,7 +1369,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	const auto issue = [&](uint32_t command, uint32_t unit = 0) {
 		return direct_at<main_screen_issue_command>(c, depth, self, command, Unit(c, unit));
 	};
-	const auto refresh = [&](uint32_t form) { virtual_at(c, depth, form, Window::refresh); };
+	const auto refresh = [&](uint32_t form) { virtual_at(c, depth, form, Window::refresh_slot); };
 	const auto strategy = [&](uint32_t unit, uint32_t bit) { return (type_of(c, Unit(c, unit)).ai_strategies() >> bit) & 1; };
 	const auto unit_class = [&](uint32_t unit) { return type_of(c, Unit(c, unit)).unit_class().get(); };
 	// The tile of a unit, by map_tile's index.
@@ -1484,7 +1484,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		if (method_at(c, depth, civ3_window_shown, globals::notice_popup)) {
 			method_at(c, depth, civ3_timer_stop, globals::notice_popup + 0x26b4);
 			method_at(c, depth, civ3_window_close, globals::notice_popup);
-			if (const uint32_t w = rc::rd32(c.mem, globals::notice_popup + 0x12c)) virtual_at(c, depth, w, Window::close);
+			if (const uint32_t w = rc::rd32(c.mem, globals::notice_popup + 0x12c)) virtual_at(c, depth, w, Window::close_slot);
 			rc::wr8(c.mem, globals::notice_popup + 0x26e4, rc::rd8(c.mem, globals::notice_popup + 0x26e4) | 1);
 		}
 		if (debug(2) || shift) return select_none();
@@ -1537,7 +1537,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		if (self.main_gui_open()) {
 			method_at(c, depth, civ3_main_gui_close, control, {0});
 		} else {
-			for (const uint32_t part : {0x98d8u, 0x8b30u, 0x845cu}) virtual_at(c, depth, control + part, Window::open, {0});
+			for (const uint32_t part : {0x98d8u, 0x8b30u, 0x845cu}) virtual_at(c, depth, control + part, Window::open_slot, {0});
 			if (!self.main_gui_open()) {
 				self.main_gui_open() = 1;
 				refresh(control);
@@ -1633,11 +1633,11 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		if (ctrl) return civilopedia();
 		if (!cur) return 1;
 		const uint32_t tile = tile_of(cur);
-		if (static_cast<uint8_t>(virtual_at(c, depth, tile, Tile::has_pollution_or_craters, {0}))) {
+		if (static_cast<uint8_t>(virtual_at(c, depth, tile, Tile::has_pollution_or_craters_slot, {0}))) {
 			issue(0x20000400);
-		} else if (virtual_at(c, depth, tile, Tile::terrain_type, {}) == 7) {
+		} else if (virtual_at(c, depth, tile, Tile::terrain_type_slot, {}) == 7) {
 			issue(0x20000080);
-		} else if (virtual_at(c, depth, tile, Tile::terrain_type, {}) == 8 || virtual_at(c, depth, tile, Tile::terrain_type, {}) == 9) {
+		} else if (virtual_at(c, depth, tile, Tile::terrain_type_slot, {}) == 8 || virtual_at(c, depth, tile, Tile::terrain_type_slot, {}) == 9) {
 			issue(0x20000100);
 		}
 		return 1;
@@ -1672,7 +1672,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		return 1;
 	case 'g':
 		if (ctrl) {
-			virtual_at(c, depth, globals::map_renderer, MapRenderer::toggle_grid);
+			virtual_at(c, depth, globals::map_renderer, MapRenderer::toggle_grid_slot);
 			refresh(self.addr);
 		} else if (cur) {
 			issue(0x10);
@@ -1780,7 +1780,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		if (!cur) return 1;
 		if (ctrl) issue(0x40000008);
 		else if (unit_class(cur) == 2) issue(0x30000002);
-		else issue(static_cast<uint8_t>(virtual_at(c, depth, tile_of(cur), Tile::has_road, {0})) ? 0x20000008 : 0x20000004);
+		else issue(static_cast<uint8_t>(virtual_at(c, depth, tile_of(cur), Tile::has_road_slot, {0})) ? 0x20000008 : 0x20000004);
 		return 1;
 	case 'R':
 		if (!cur) return 1;
@@ -2160,8 +2160,8 @@ void main_screen_go_to_city_popup(rc::Cpu& c, MainScreen self, Unit u) {
 		const uint32_t index = (u32(static_cast<int32_t>(map.width()) >> 1) * u32(y) + (static_cast<uint16_t>(x) >> 1)) & 0xffff;
 		return Tile(c, method_at(c, inner, civ3_map_tile, globals::map, {index}));
 	};
-	const auto landmass = [&](const Tile& t) { return static_cast<int32_t>(static_cast<int16_t>(virtual_at(c, inner, t.addr, Tile::get_landmass))); };
-	const auto water = [&](const Tile& t) { return static_cast<uint8_t>(virtual_at(c, inner, t.addr, Tile::is_water)) != 0; };
+	const auto landmass = [&](const Tile& t) { return static_cast<int32_t>(static_cast<int16_t>(virtual_at(c, inner, t.addr, Tile::get_landmass_slot))); };
+	const auto water = [&](const Tile& t) { return static_cast<uint8_t>(virtual_at(c, inner, t.addr, Tile::is_water_slot)) != 0; };
 	const auto neighbor = [&](int32_t k, int32_t x, int32_t y, int32_t& nx, int32_t& ny) {
 		call_at(c, inner, civ3_neighbor_offset, {u32(k), c.esp - dx, c.esp - dy});
 		nx = static_cast<int32_t>(method_at(c, inner, civ3_map_wrap_x, globals::map, {u32(x + static_cast<int32_t>(rc::rd32(c.mem, c.esp - dx)))}));
@@ -2327,7 +2327,7 @@ void player_change_password(rc::Cpu& c, Player self) {
 		const Player p = me();
 		if (rc::rd8(c.mem, p.custom_formal_name().addr)) return p.custom_formal_name().addr;
 		const uint32_t civ = rc::rd32(c.mem, globals::scenario_civilizations) + 0x974 * u32(p.race());
-		return virtual_at(c, depth, civ, biq::Civilization::get_name);
+		return virtual_at(c, depth, civ, biq::Civilization::get_name_slot);
 	};
 	const auto text = [&](uint32_t at) { return reinterpret_cast<const char*>(c.mem + at); };
 	if (std::strcmp(text(self.password().addr), text(globals::str_none)) != 0) {

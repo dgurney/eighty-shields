@@ -233,7 +233,7 @@ void main_screen_reset_units(rc::Cpu& c, MainScreen self) {
 
 void main_screen_preferences(rc::Cpu& c, MainScreen self) {
 	call_method(c, civ3_preferences_run, globals::preferences_screen);
-	if (self.main_gui_open()) call_virtual(c, self.addr + MainScreen::main_gui_at, Window::refresh);
+	if (self.main_gui_open()) call_virtual(c, self.addr + MainScreen::main_gui_at, Window::refresh_slot);
 }
 
 // The map scrolled where the pointer is within 16 pixels of the map's edge
@@ -285,7 +285,7 @@ void blink_tick(rc::Cpu& c, uint32_t depth, uint32_t frequency, uint32_t main_gu
 	const double half = static_cast<double>(civ3::load<float>(c.mem, globals::float_half));
 	// fcom sets C0 for < or unordered (NaN), so !(sw & 0x0100) is >=.
 	if (elapsed >= half) {
-		virtual_at(c, depth, main_gui, Window::refresh);
+		virtual_at(c, depth, main_gui, Window::refresh_slot);
 		const MainScreen screen = the_main_screen(c);
 		screen.blink() = screen.blink() == 0;
 		civ3::platform_at<platform::timer::counter>(c, depth, globals::input_blink_since);

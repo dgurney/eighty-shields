@@ -5,6 +5,8 @@
 // their own. Its functions are in civ3/game/biq/government.cpp.
 #pragma once
 
+#include "civ3/guest/virtual.h"
+
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
@@ -28,7 +30,7 @@ struct GovernmentRelation : View<GovernmentRelation, GovernmentRelationLayout> {
 };
 
 struct GovernmentLayout {
-	uint32_t vtable;                   // 0x000, globals::government_vtable
+	vptr vtable;                   // 0x000, globals::government_vtable
 	uint32_t relations_borrowed;       // 0x004, `relations` is not this record's to free
 	uint32_t unread;                   // 0x008, the record's length, then what is left of it
 	int32_t is_default;                // 0x00c, the scenario's default government is the last with it set
@@ -120,9 +122,12 @@ struct Government : View<Government, GovernmentLayout> {
 	static constexpr uint32_t slot_count = 1;
 	// The deleting destructor's flags for an array that is freed.
 	static constexpr uint32_t delete_array = 3;
+	CIV3_VIRTUAL(delete_records, deleting_destructor, uint32_t(uint32_t))
 };
 
 namespace government {
+
+int32_t read(rc::Cpu& c, Government g, gaddr<CrtFile> file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
@@ -138,3 +143,4 @@ gaddr<char> leader_title(rc::Cpu& c, uint32_t unread, int32_t gov, int32_t gende
 
 CIV3_NATIVE(thiscall, civ3::biq::government::write, biq_government_write);
 CIV3_NATIVE(thiscall, civ3::biq::government::leader_title, government_leader_title);
+CIV3_NATIVE(thiscall, civ3::biq::government::read, biq_government_read);

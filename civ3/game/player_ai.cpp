@@ -106,7 +106,7 @@ biq::Civilization civilization(const Cpu& c, int32_t race) {
 	return Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[u32(race)];
 }
 bool has_trait(Cpu& c, Player p, uint32_t trait) {
-	return static_cast<uint8_t>(civilization(c, p.race()).call_virtual(c, biq::Civilization::has_trait, {trait})) != 0;
+	return static_cast<uint8_t>(civilization(c, p.race()).call_virtual(c, biq::Civilization::has_trait_slot, {trait})) != 0;
 }
 int32_t affinity(Cpu& c, uint32_t ours, uint32_t theirs) {
 	return static_cast<int32_t>(civ3::call_method(c, civ3_flavors_affinity, civ3::the_scenario(c).flavors().get(), {ours, theirs}));
@@ -181,7 +181,7 @@ int32_t best_government(Cpu& c, Player p) {
 // said no, so its 8 turns never apply.
 void update_government(Cpu& c, Player p) {
 	if (p.government_timer() >= 1 || p.government() == the_scenario(c).transition_government()) return;
-	const int32_t best = static_cast<int32_t>(p.call_virtual(c, Player::best_government));
+	const int32_t best = static_cast<int32_t>(p.call_virtual(c, Player::best_government_slot));
 	if (best == -1 || best == p.government()) return;
 	direct<start_revolution>(c, p);
 	if (has_trait(c, p, trait_short_anarchy)) return;
@@ -213,7 +213,7 @@ void consider_revolution(Cpu& c, Player p) {
 	}
 	if (chance < 1) chance = 1;
 	if ((direct<random::draw>(c, the_game(c).random(), u32(chance)) & 0xFFFF) == 0)
-		p.call_virtual(c, Player::update_government);
+		p.call_virtual(c, Player::update_government_slot);
 }
 
 // Mobilizes where it knows the tech for it, outside anarchy, and the
@@ -227,7 +227,7 @@ void consider_mobilization(Cpu& c, Player p) {
 	const Map map = the_map(c);
 	const int32_t index = static_cast<int32_t>(
 		(u32(times(map.width() >> 1, int32_t{capital.y()})) + (u32(static_cast<uint16_t>(capital.x())) >> 1)) & 0xFFFF);
-	const int32_t landmass = static_cast<int16_t>(direct<map::tile>(c, map, index).call_virtual(c, Tile::get_landmass));
+	const int32_t landmass = static_cast<int16_t>(direct<map::tile>(c, map, index).call_virtual(c, Tile::get_landmass_slot));
 	int32_t lead = 0;
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		if (!in_game(c, player_id(c, q)) || !p.at_war()[u32(q)]) continue;
@@ -415,7 +415,7 @@ int32_t suggest_research(Cpu& c, Player p, uint32_t noise) {
 		// The original tests all of eax, which the real function leaves 0 or 1.
 		direct<can_research>(c, p, t);
 		if (c.eax == 0) continue;
-		const int32_t v = static_cast<int32_t>(p.call_virtual(c, Player::tech_value, {u32(t), 1, noise}));
+		const int32_t v = static_cast<int32_t>(p.call_virtual(c, Player::tech_value_slot, {u32(t), 1, noise}));
 		if (v > best) best = v, choice = t;
 	}
 	return choice != -1 ? choice : count_of(c, globals::scenario_tech_count);
@@ -442,11 +442,11 @@ int32_t map_value(Cpu& c, Player p, int32_t other, bool own_territory) {
 		};
 		if (own_territory) {
 			const Tile t = direct<map::tile>(c, map, static_cast<int32_t>((u32(times(half, y)) + ((u32(x) >> 1) & 0x7FFF)) & 0xFFFF));
-			if (static_cast<uint8_t>(t.call_virtual(c, Tile::get_territory)) != u32(other)) continue;
+			if (static_cast<uint8_t>(t.call_virtual(c, Tile::get_territory_slot)) != u32(other)) continue;
 		}
 		if (!(at().explored() & bit(player_id(c, other)))) continue;
 		if (!(at().explored() & bit(p.id()))) {
-			if (static_cast<uint8_t>(direct<map::tile>(c, map, i).call_virtual(c, Tile::is_water))) {
+			if (static_cast<uint8_t>(direct<map::tile>(c, map, i).call_virtual(c, Tile::is_water_slot))) {
 				v = plus(v, 1);
 				continue;
 			}
@@ -459,9 +459,9 @@ int32_t map_value(Cpu& c, Player p, int32_t other, bool own_territory) {
 			v = plus(v, 4);
 			continue;
 		}
-		const int32_t truth = static_cast<int32_t>(at().call_virtual(c, Tile::get_overlays, {0}));
-		if (static_cast<int32_t>(at().call_virtual(c, Tile::get_overlays, {u32(other)})) != truth) continue;
-		if (static_cast<int32_t>(at().call_virtual(c, Tile::get_overlays, {u32(p.id())})) != truth) v = plus(v, 2);
+		const int32_t truth = static_cast<int32_t>(at().call_virtual(c, Tile::get_overlays_slot, {0}));
+		if (static_cast<int32_t>(at().call_virtual(c, Tile::get_overlays_slot, {u32(other)})) != truth) continue;
+		if (static_cast<int32_t>(at().call_virtual(c, Tile::get_overlays_slot, {u32(p.id())})) != truth) v = plus(v, 2);
 	}
 	if (v <= 0) return v;
 	v /= 16;

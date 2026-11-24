@@ -156,7 +156,7 @@ struct Records {
 		const IdList l(c, list);
 		for (int32_t id = 0; id <= l.last(); ++id)
 			if (const uint32_t object = l.object(id))
-				if (!add(civ3::call_virtual(c, object, DataIO::write, {here()}))) return false;
+				if (!add(civ3::call_virtual(c, object, DataIO::write_slot, {here()}))) return false;
 		return true;
 	}
 	// `count` objects read into a list (emptied before): each one allocated
@@ -168,7 +168,7 @@ struct Records {
 		for (int32_t i = 0; i < count; ++i) {
 			const uint32_t block = civ3::direct<civ3::crt::operator_new>(c, size).addr;
 			const uint32_t object = block ? make(block) : 0;
-			if (!add(civ3::call_virtual(c, object, DataIO::read, {here()}))) return false;
+			if (!add(civ3::call_virtual(c, object, DataIO::read_slot, {here()}))) return false;
 			civ3::id_list::put(c, 0, IdList(c, list), civ3::Field<int32_t>(c.mem, object + id_at), object);
 			each(object);
 		}

@@ -2,29 +2,24 @@
 // constructor, reset, destructor, reader, write and the setters of their
 // starting units and techs.
 
+#include "civ3/game/biq/native/leader.h"
 #include "civ3/crt/runtime.h"
+#include "civ3/game/clamp.h"
 #include "civ3/game/biq/leader.h"
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/writer.h"
 #include "civ3/guest/override.h"
 
-CIV3_HAND_WRITTEN(biq_leader_reset);
-CIV3_HAND_WRITTEN(biq_leader_set_start_tech_count);
-CIV3_HAND_WRITTEN(biq_leader_set_start_unit_count);
-CIV3_HAND_WRITTEN(biq_leader_set_start_unit);
-CIV3_HAND_WRITTEN(clamp_int);
 
 using civ3::biq::Leader;
 
 // reset(human): nothing set up but whether it is human, the arrays freed.
 // Returns what the original leaves: the start units' delete's result, or 0
 // without them.
-CIV3_THISCALL(biq_leader_reset, 1) {
-	const Leader r(c, c.ecx);
-	const uint32_t human = A(0);
+uint32_t civ3::game::biq_leader_reset(rc::Cpu& c, const civ3::biq::Leader r, const uint32_t human) {
 	r.custom_civ_data() = 0;
 	r.human() = static_cast<int32_t>(human);
-	r.name() = civ3::ptr(c, civ3::globals::ansi_empty);
+	r.name() = "";
 	r.gender() = 0;
 	r.difficulty() = Leader::default_difficulty;
 	r.initial_era() = 0;
@@ -36,7 +31,7 @@ CIV3_THISCALL(biq_leader_reset, 1) {
 	uint32_t result = r.start_units().get();
 	if (result) {
 		civ3::direct<civ3::crt::operator_delete>(c, result);
-		result = c.eax;
+		result = civ3::previous_result(c);
 	}
 	r.start_units() = nullptr;
 	r.start_unit_count() = 0;
@@ -47,12 +42,11 @@ CIV3_THISCALL(biq_leader_reset, 1) {
 	r.unknown_64() = 1;
 	return result;
 }
+CIV3_ADAPTER(biq_leader_reset, civ3::game::biq_leader_reset);
 
 // set_start_tech_count(n): the techs freed, and n allocated, each -1.
 // Returns what the original leaves: n for a positive n, else 0.
-CIV3_THISCALL(biq_leader_set_start_tech_count, 1) {
-	const Leader r(c, c.ecx);
-	const uint32_t n = A(0);
+uint32_t civ3::game::biq_leader_set_start_tech_count(rc::Cpu& c, const civ3::biq::Leader r, const uint32_t n) {
 	if (const uint32_t techs = r.start_techs().get()) civ3::direct<civ3::crt::operator_delete>(c, techs);
 	r.start_techs() = nullptr;
 	r.start_tech_count() = static_cast<int32_t>(n);
@@ -62,13 +56,12 @@ CIV3_THISCALL(biq_leader_set_start_tech_count, 1) {
 	while (i < r.start_tech_count()) r.start_techs()[static_cast<uint32_t>(i++)] = -1;
 	return static_cast<uint32_t>(i);
 }
+CIV3_ADAPTER(biq_leader_set_start_tech_count, civ3::game::biq_leader_set_start_tech_count);
 
 // set_start_unit_count(n): the units freed, and n kinds allocated, each one
 // unit of no type. Returns what the original leaves: n for a positive n,
 // else 0.
-CIV3_THISCALL(biq_leader_set_start_unit_count, 1) {
-	const Leader r(c, c.ecx);
-	const uint32_t n = A(0);
+uint32_t civ3::game::biq_leader_set_start_unit_count(rc::Cpu& c, const civ3::biq::Leader r, const uint32_t n) {
 	if (const uint32_t units = r.start_units().get()) civ3::direct<civ3::crt::operator_delete>(c, units);
 	r.start_units() = nullptr;
 	r.start_unit_count() = static_cast<int32_t>(n);
@@ -82,26 +75,25 @@ CIV3_THISCALL(biq_leader_set_start_unit_count, 1) {
 	}
 	return static_cast<uint32_t>(i);
 }
+CIV3_ADAPTER(biq_leader_set_start_unit_count, civ3::game::biq_leader_set_start_unit_count);
 
 // set_start_unit(i, type, count): its i-th kind of start unit, `count`
 // (1 to 25) of `type`. Returns what the original leaves: the array.
-CIV3_THISCALL(biq_leader_set_start_unit, 3) {
-	const Leader r(c, c.ecx);
-	const auto count = static_cast<int32_t>(A(2));
-	const civ3::biq::StartUnit u = r.start_units()[A(0)];
+uint32_t civ3::game::biq_leader_set_start_unit(rc::Cpu&, civ3::biq::Leader r, uint32_t index, int32_t type, int32_t count) {
+	const civ3::biq::StartUnit u = r.start_units()[index];
 	u.count() = count < 1 ? 1 : count > 25 ? 25 : count;
-	u.unit_type() = static_cast<int32_t>(A(1));
+	u.unit_type() = type;
 	return r.start_units().get();
 }
+CIV3_ADAPTER(biq_leader_set_start_unit, civ3::game::biq_leader_set_start_unit);
 
 // assign(other): its fields copied from other's but unknown_64 (the name at
 // most 39 characters, NUL-ended; the start cash clamped to 0 to 1000000
 // and the colour to 0 to 32, as clamp_int and the setters do) and its
 // arrays made anew of other's counts: the units' counts clamped to 1 to 25.
 // Returns this.
-CIV3_THISCALL(biq_leader_assign, 1) {
+uint32_t civ3::game::biq_leader_assign(rc::Cpu& c, civ3::biq::Leader r, civ3::biq::Leader o) {
 	constexpr uint32_t depth = 0xc;
-	const Leader r(c, c.ecx), o(c, A(0));
 	r.unread() = o.unread().get();
 	r.custom_civ_data() = o.custom_civ_data().get();
 	r.human() = o.human().get();
@@ -113,12 +105,13 @@ CIV3_THISCALL(biq_leader_assign, 1) {
 	if (units) {
 		r.start_units().set(civ3::direct_at<civ3::crt::operator_new>(c, depth, static_cast<uint32_t>(units) * 8).addr);
 		for (int32_t i = 0; i < r.start_unit_count(); ++i)
-			civ3::method_at(c, depth, civ3_biq_leader_set_start_unit, r.addr, {static_cast<uint32_t>(i), 0xffffffff, 1});
+			civ3::direct_at<civ3::game::biq_leader_set_start_unit>(c, depth, civ3::biq::Leader(c, r.addr),
+				static_cast<uint32_t>(i), static_cast<int32_t>(0xffffffff), 1);
 	}
 	for (int32_t i = 0; i < r.start_unit_count(); ++i) {
 		const civ3::biq::StartUnit from = o.start_units()[static_cast<uint32_t>(i)];
 		const int32_t type = from.unit_type();
-		const auto count = civ3::call_at(c, depth + 4, civ3_clamp_int, {static_cast<uint32_t>(from.count().get()), 1, 25});
+		const auto count = static_cast<uint32_t>(civ3::direct_at<civ3::clamp_int>(c, depth + 4, from.count().get(), 1, 25));
 		r.start_units()[static_cast<uint32_t>(i)].count() = static_cast<int32_t>(count);
 		r.start_units()[static_cast<uint32_t>(i)].unit_type() = type;
 	}
@@ -135,7 +128,8 @@ CIV3_THISCALL(biq_leader_assign, 1) {
 		r.start_techs()[static_cast<uint32_t>(i)] = o.start_techs()[static_cast<uint32_t>(i)].get();
 	r.difficulty() = o.difficulty().get();
 	r.initial_era() = o.initial_era().get();
-	r.start_cash() = static_cast<int32_t>(civ3::call_at(c, depth, civ3_clamp_int, {static_cast<uint32_t>(o.start_cash().get()), 0, 1000000}));
+	r.start_cash() = civ3::direct_at<civ3::clamp_int>(c, depth, o.start_cash().get(), 0,
+		1000000);
 	r.government() = o.government().get();
 	r.civ() = o.civ().get();
 	const int32_t color = o.color();
@@ -144,22 +138,23 @@ CIV3_THISCALL(biq_leader_assign, 1) {
 	r.start_embassies() = o.start_embassies().get();
 	return r.addr;
 }
+CIV3_ADAPTER(biq_leader_assign, civ3::game::biq_leader_assign);
 
-CIV3_THISCALL(biq_leader_construct, 0) {
-	const Leader r(c, c.ecx);
+civ3::biq::Leader civ3::game::biq_leader_construct(rc::Cpu& c, const civ3::biq::Leader r) {
 	r.start_units() = nullptr;
 	r.start_techs() = nullptr;
-	civ3::call_method(c, civ3_biq_leader_reset, r.addr, {0});
-	return r.addr;
+	civ3::direct<civ3::game::biq_leader_reset>(c, civ3::biq::Leader(c, r.addr), 0);
+	return r;
 }
+CIV3_ADAPTER(biq_leader_construct, civ3::game::biq_leader_construct);
 
 // The destructor, which the arrays' destructor iterator calls: both arrays
 // freed. Returns what the last setter leaves.
-CIV3_THISCALL(biq_leader_destruct, 0) {
-	const uint32_t r = c.ecx;
-	civ3::call_method(c, civ3_biq_leader_set_start_tech_count, r, {0});
-	return civ3::call_method(c, civ3_biq_leader_set_start_unit_count, r, {0});
+uint32_t civ3::game::biq_leader_destruct(rc::Cpu& c, const uint32_t r) {
+	civ3::direct<civ3::game::biq_leader_set_start_tech_count>(c, civ3::biq::Leader(c, r), 0);
+	return civ3::direct<civ3::game::biq_leader_set_start_unit_count>(c, civ3::biq::Leader(c, r), 0);
 }
+CIV3_ADAPTER(biq_leader_destruct, civ3::game::biq_leader_destruct);
 
 // The reader (civ3/include/civ3/game/biq/reader.h): the arrays of starting
 // units and techs reallocated from their counts in the file as the setters
@@ -168,9 +163,7 @@ CIV3_THISCALL(biq_leader_destruct, 0) {
 // ends before it. A record whose unknown_64 is below 1, as the reader clears
 // it before reading, gets the default difficulty for 6. Returns fseek's
 // result.
-CIV3_THISCALL(biq_leader_read, 1) {
-	const Leader r(c, c.ecx);
-	const uint32_t f = A(0);
+int32_t civ3::biq::leader::read(rc::Cpu& c, Leader r, gaddr<CrtFile> f) {
 	r.unknown_64() = 0;
 	civ3::biq::RecordReader in(c, f, r.unread().addr);
 	in.read_length(r.unread().addr);
@@ -179,27 +172,26 @@ CIV3_THISCALL(biq_leader_read, 1) {
 	{
 		// A count read, and its array reallocated as the setter does, with
 		// `init` for each element.
-		auto counted = [&](uint32_t count_at, uint32_t array_at, uint32_t shift, auto init) {
-			in.field(count_at, 4);
-			const uint32_t n = rc::rd32(c.mem, count_at);
-			if (const uint32_t old = rc::rd32(c.mem, array_at)) civ3::direct<civ3::crt::operator_delete>(c, old);
-			rc::wr32(c.mem, array_at, 0);
-			rc::wr32(c.mem, count_at, n);
+		auto counted = [&]<class T, class Init>(Field<int32_t> count, Ptr<T> array, uint32_t shift, Init init) {
+			in.field(count);
+			const uint32_t n = static_cast<uint32_t>(count.get());
+			if (const uint32_t old = array.get()) direct<crt::operator_delete>(c, old);
+			array = nullptr;
+			count = static_cast<int32_t>(n);
 			if (!n) return;
-			rc::wr32(c.mem, array_at, civ3::direct<civ3::crt::operator_new>(c, n << shift).addr);
-			for (int32_t i = 0; i < static_cast<int32_t>(rc::rd32(c.mem, count_at)); ++i)
-				init(rc::rd32(c.mem, array_at), static_cast<uint32_t>(i));
+			array.set(direct<crt::operator_new>(c, n << shift).addr);
+			for (int32_t i = 0; i < count; ++i)
+				init(array[static_cast<uint32_t>(i)]);
 		};
 		if (in.left() >= 4)
-			counted(r.start_unit_count().addr, r.start_units().addr, 3, [&](uint32_t a, uint32_t i) {
-				rc::wr32(c.mem, a + 8 * i, 1);
-				rc::wr32(c.mem, a + 8 * i + 4, 0xFFFFFFFFu);
+			counted(r.start_unit_count(), r.start_units(), 3, [](StartUnit unit) {
+				unit.count() = 1;
+				unit.unit_type() = -1;
 			});
 		if (const uint32_t n = static_cast<uint32_t>(r.start_unit_count().get()); n && r.start_units())
 			in.field(r.start_units().get(), n << 3);
 		if (in.field(r.gender().addr, 4) && in.left() >= 4)
-			counted(r.start_tech_count().addr, r.start_techs().addr, 2,
-			        [&](uint32_t a, uint32_t i) { rc::wr32(c.mem, a + 4 * i, 0xFFFFFFFFu); });
+			counted(r.start_tech_count(), r.start_techs(), 2, [](Field<int32_t> tech) { tech = -1; });
 	}
 	if (const uint32_t n = static_cast<uint32_t>(r.start_tech_count().get()); n && r.start_techs())
 		in.field(r.start_techs().get(), n << 2);
@@ -232,3 +224,5 @@ int32_t civ3::biq::leader::write(rc::Cpu& c, Leader r, gaddr<CrtFile> file) {
 }
 
 CIV3_ADAPTER(biq_leader_write, civ3::biq::leader::write);
+
+CIV3_ADAPTER(biq_leader_read, civ3::biq::leader::read);

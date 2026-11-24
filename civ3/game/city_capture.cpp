@@ -211,11 +211,11 @@ uint32_t ruler_title(Cpu& c, uint32_t depth, const Player& p) {
 }
 uint32_t noun(Cpu& c, uint32_t depth, const Player& p) {
 	if (rc::rd8(c.mem, p.custom_noun().addr)) return p.custom_noun().addr;
-	return civ3::virtual_at(c, depth, civ_of(c, p.race()).addr, Civilization::get_noun);
+	return civ3::virtual_at(c, depth, civ_of(c, p.race()).addr, Civilization::get_noun_slot);
 }
 uint32_t adjective(Cpu& c, uint32_t depth, const Player& p) {
 	if (rc::rd8(c.mem, p.custom_adjective().addr)) return p.custom_adjective().addr;
-	return civ3::virtual_at(c, depth, civ_of(c, p.race()).addr, Civilization::get_adjective);
+	return civ3::virtual_at(c, depth, civ_of(c, p.race()).addr, Civilization::get_adjective_slot);
 }
 // A raiding barbarian's tribe: the first RACE record's city names, 0x18
 // bytes each.
@@ -290,7 +290,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 	bool wonders = false;
 	const int32_t owner = city.owner();
 	const Tile here = direct_at<map::tile_at>(c, depth, city.x(), city.y());
-	const int32_t landmass = static_cast<int16_t>(virtual_at(c, depth, here.addr, Tile::get_landmass));
+	const int32_t landmass = static_cast<int16_t>(virtual_at(c, depth, here.addr, Tile::get_landmass_slot));
 	const int32_t level = city.culture_level();
 	const Player loser = player_of(c, owner);
 
@@ -399,7 +399,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 			}
 			return direct_at<do_capture_city>(c, depth, p, city, involuntary, converted);
 		}
-		if (!human(c, p.id()) && !static_cast<uint8_t>(virtual_at(c, depth, p.addr, Player::accepts_converted_city, {city.addr}))) {
+		if (!human(c, p.id()) && !static_cast<uint8_t>(virtual_at(c, depth, p.addr, Player::accepts_converted_city_slot, {city.addr}))) {
 			if (owner == screen_player(c)) {
 				text_param(c, depth, 0, ruler_title(c, depth, loser));
 				text_param(c, depth, 1, city.name().addr);
@@ -500,7 +500,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 		count_loss(c, depth, loser, landmass, p.id());
 		return false;
 	}
-	if (!human(c, p.id()) && static_cast<uint8_t>(virtual_at(c, depth, p.addr, Player::razes_captured_city, {city.addr}))) {
+	if (!human(c, p.id()) && static_cast<uint8_t>(virtual_at(c, depth, p.addr, Player::razes_captured_city_slot, {city.addr}))) {
 		if (owner == screen_player(c)) {
 			text_param(c, depth, 0, ruler_title(c, depth, loser));
 			text_param(c, depth, 1, city.name().addr);
@@ -542,7 +542,7 @@ bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool con
 	const int32_t owner = city.owner();
 	const int32_t level = city.culture_level();
 	const Tile here = direct_at<map::tile_at>(c, depth, city.x(), city.y());
-	const int32_t landmass = static_cast<int16_t>(virtual_at(c, depth, here.addr, Tile::get_landmass));
+	const int32_t landmass = static_cast<int16_t>(virtual_at(c, depth, here.addr, Tile::get_landmass_slot));
 	const Player loser = player_of(c, owner);
 	const auto has = [&](int32_t b) { return direct_at<cities::has_improvement>(c, depth, city, b, false); };
 	const auto remove = [&](int32_t b) { direct_at<cities::add_or_remove_improvement>(c, depth, city, b, 0u, 0u); };
@@ -611,7 +611,7 @@ bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool con
 	if (method_at(c, depth, civ3_tile_road_bonus, direct_at<map::tile>(c, depth, map, index).addr)) {
 		const auto jobs = Ptr<WorkerJob>(c.mem, globals::scenario_worker_jobs);
 		const bool railroad = direct_at<has_tech>(c, depth, p, jobs[railroad_job].required_tech());
-		virtual_at(c, depth, direct_at<map::tile>(c, depth, map, index).addr, Tile::set_flags,
+		virtual_at(c, depth, direct_at<map::tile>(c, depth, map, index).addr, Tile::set_flags_slot,
 		           {0, railroad ? road_and_railroad : road, u32(x), u32(y)});
 	}
 
@@ -706,15 +706,15 @@ bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool con
 	direct_at<cities::recompute_yields_and_happiness>(c, depth, city);
 	direct_at<players::recompute_maintenance>(c, depth, p);
 	direct_at<players::recompute_maintenance>(c, depth, loser);
-	virtual_at(c, depth, city.addr, City::assign_citizens, {0});
-	virtual_at(c, depth, city.addr, City::ai_set_production, {0});
+	virtual_at(c, depth, city.addr, City::assign_citizens_slot, {0});
+	virtual_at(c, depth, city.addr, City::ai_set_production_slot, {0});
 	method_at(c, depth, civ3_replay_add, globals::replay,
 	          {replay_taken, u32(p.id()), u32(int32_t{city.x()}), u32(int32_t{city.y()}), city.name().addr, 0});
 
 	// A defender for a converted city, or one that changed hands between
 	// AIs; the taker on the screen sees a city taken by force.
 	if (converted || (!involuntary && !human(c, p.id()) && !human(c, of_player<int32_t>(c, globals::players_id, owner)))) {
-		const uint32_t type = virtual_at(c, depth, city.addr, City::best_defender, {0, 1});
+		const uint32_t type = virtual_at(c, depth, city.addr, City::best_defender_slot, {0, 1});
 		method_at(c, depth, civ3_player_spawn_unit, p.addr,
 		          {type, u32(int32_t{city.x()}), u32(int32_t{city.y()}), none, none, 0, 0, none});
 	}
@@ -890,14 +890,14 @@ void set_resisting(rc::Cpu& c, Citizen z, bool resisting) {
 	const City city = find_city(the_city_list(c), z.city_id());
 	if (!city) return;
 	z.status() = static_cast<uint8_t>(resisting);
-	virtual_at(c, depth, city.addr, City::assign_citizens, {0});
+	virtual_at(c, depth, city.addr, City::assign_citizens_slot, {0});
 	const int32_t worker = the_scenario(c).default_citizen();
 	if (z.status()) {
 		if (z.worker_type() != worker)
 			method_at(c, depth, civ3_city_reset_specialists, city.addr, {1, u32(z.index())});
 		else
 			method_at(c, depth, civ3_city_stop_working_tile, city.addr, {u32(z.tile().get())});
-		virtual_at(c, depth, city.addr, City::assign_citizens, {0});
+		virtual_at(c, depth, city.addr, City::assign_citizens_slot, {0});
 		z.mood() = Citizen::resisting;
 		return;
 	}

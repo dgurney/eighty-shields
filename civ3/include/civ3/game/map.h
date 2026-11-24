@@ -19,7 +19,7 @@ namespace civ3 {
 // (0x04 to 0x3b) are the tile's terrain and what is on it, the DataIO at
 // 0x3c saves them with the tile's own (0x58 to 0xd7), which are the players'
 // view of it. The base's constructor writes the base's fields, and reset
-// (Tile::reset) the tile's; the tile's constructor only its vtables, FOURCC
+// (Tile::reset_slot) the tile's; the tile's constructor only its vtables, FOURCC
 // and `effect`.
 struct TileLayout {
 	uint32_t vtable;                   // 0x00, Tile's, or TileBase's while the base's constructor runs
@@ -130,82 +130,82 @@ struct Tile : View<Tile, TileLayout> {
 	// player who looks (0 for what is there), whose seen_overlays the tile's
 	// overlays() answers with where it is out of that player's sight.
 	enum Slot : uint32_t {
-		terrain_flags = 0x000,           // () -> flags[terrain]
-		set_land_base = 0x004,           // (type): the base, a land type below flood_plain, else grassland
-		set_water_base = 0x008,          // (type): the base, a water type, else coast below it, ocean above
-		set_terrain = 0x00c,             // (type), or `any` for the base
-		scalar_deleting_destructor = 0x010, // (flags)
-		upgrade = 0x014,                 // (old_format): after reading a record of an older version
-		has_airfield = 0x018,            // (player) -> bool
-		has_camp = 0x01c,                // (player) -> bool
-		is_chokepoint = 0x020,           // () -> bool, bit 23 of the features: map::mark_chokepoints
+		terrain_flags_slot = 0x000,           // () -> flags[terrain]
+		set_land_base_slot = 0x004,           // (type): the base, a land type below flood_plain, else grassland
+		set_water_base_slot = 0x008,          // (type): the base, a water type, else coast below it, ocean above
+		set_terrain_slot = 0x00c,             // (type), or `any` for the base
+		scalar_deleting_destructor_slot = 0x010, // (flags)
+		upgrade_slot = 0x014,                 // (old_format): after reading a record of an older version
+		has_airfield_slot = 0x018,            // (player) -> bool
+		has_camp_slot = 0x01c,                // (player) -> bool
+		is_chokepoint_slot = 0x020,           // () -> bool, bit 23 of the features: map::mark_chokepoints
 		stage = 0x024,                   // () -> `version` where it is 2 to 4, else 0 [what for: not known]
 		in_stage = 0x028,                // () -> bool, `version` is 2 to 4
-		set_stage = 0x02c,               // (v): `version` = v where it is 2 to 4, else 0
-		is_pine_forest = 0x030,          // () -> 0 or 1, forest with bit 21 of the features
-		has_fortress = 0x034,            // (player) -> bool
+		set_stage_slot = 0x02c,               // (v): `version` = v where it is 2 to 4, else 0
+		is_pine_forest_slot = 0x030,          // () -> 0 or 1, forest with bit 21 of the features
+		has_fortress_slot = 0x034,            // (player) -> bool
 		has_barricade = 0x038,           // (player) -> bool
-		has_goody_hut = 0x03c,           // (player) -> bool
+		has_goody_hut_slot = 0x03c,           // (player) -> bool
 		is_hills_or_mountains = 0x040,   // () -> 0 or 1
-		has_irrigation = 0x044,          // (player) -> bool
-		has_mine = 0x048,                // (player) -> bool
+		has_irrigation_slot = 0x044,          // (player) -> bool
+		has_mine_slot = 0x048,                // (player) -> bool
 		has_outpost = 0x04c,             // (player) -> bool
 		has_pollution = 0x050,           // (player) -> bool
 		has_craters = 0x054,             // (player) -> bool
-		has_pollution_or_craters = 0x058, // (player) -> 0 or 1
-		has_railroad = 0x05c,            // (player) -> bool; a tile's own: none on a city's or colony's whose owner lacks the tech
-		has_river = 0x060,               // () -> 0 or 1
-		has_road = 0x064,                // (player) -> bool; as has_railroad
-		has_building = 0x068,            // () -> bool
-		has_feature_16 = 0x06c,          // () -> bool
-		has_feature_15 = 0x070,          // () -> bool
-		is_snowcapped = 0x074,           // () -> 0 or 1, mountains with bit 20 of the features
-		is_landmark = 0x078,             // () -> 0 or 1, bit 29 of the features
-		set_landmark = 0x07c,            // (bool)
-		has_feature_19 = 0x080,          // () -> bool
-		has_radar = 0x084,               // (player) -> bool
-		has_victory_location = 0x088,    // () -> bool, victory_location is not -1
-		is_water = 0x08c,                // () -> 0 or 1, coast, sea or ocean
-		get_unknown_24 = 0x090,          // () -> unknown_24
-		get_rivers = 0x094,              // () -> rivers, in al
-		get_territory = 0x098,           // () -> territory, in al
-		get_resource = 0x09c,            // () -> resource
-		get_unit = 0x0a0,                // () -> unit
-		get_art = 0x0a4,                 // () -> art
-		get_overlays = 0x0a8,            // (player) -> the overlays as the player knows them (a byte if out of sight)
-		get_features = 0x0ac,            // () -> flags[features]
-		get_barbarian_tribe = 0x0b0,     // () -> barbarian_tribe, in ax
-		get_city = 0x0b4,                // () -> city, in ax
-		get_landmass = 0x0b8,            // () -> landmass, in ax
-		get_building = 0x0bc,            // () -> building, in ax
-		get_victory_location = 0x0c0,    // () -> victory_location, in ax
-		base_terrain = 0x0c4,            // () -> bits 8 to 11 of the terrain
-		terrain_type = 0x0c8,            // () -> bits 12 to 15 of the terrain
-		clear_flags = 0x0cc,             // (kind, mask, x, y); a tile's own updates the map's display at (x, y)
+		has_pollution_or_craters_slot = 0x058, // (player) -> 0 or 1
+		has_railroad_slot = 0x05c,            // (player) -> bool; a tile's own: none on a city's or colony's whose owner lacks the tech
+		has_river_slot = 0x060,               // () -> 0 or 1
+		has_road_slot = 0x064,                // (player) -> bool; as has_railroad
+		has_building_slot = 0x068,            // () -> bool
+		has_feature_16_slot = 0x06c,          // () -> bool
+		has_feature_15_slot = 0x070,          // () -> bool
+		is_snowcapped_slot = 0x074,           // () -> 0 or 1, mountains with bit 20 of the features
+		is_landmark_slot = 0x078,             // () -> 0 or 1, bit 29 of the features
+		set_landmark_slot = 0x07c,            // (bool)
+		has_feature_19_slot = 0x080,          // () -> bool
+		has_radar_slot = 0x084,               // (player) -> bool
+		has_victory_location_slot = 0x088,    // () -> bool, victory_location is not -1
+		is_water_slot = 0x08c,                // () -> 0 or 1, coast, sea or ocean
+		get_unknown_24_slot = 0x090,          // () -> unknown_24
+		get_rivers_slot = 0x094,              // () -> rivers, in al
+		get_territory_slot = 0x098,           // () -> territory, in al
+		get_resource_slot = 0x09c,            // () -> resource
+		get_unit_slot = 0x0a0,                // () -> unit
+		get_art_slot = 0x0a4,                 // () -> art
+		get_overlays_slot = 0x0a8,            // (player) -> the overlays as the player knows them (a byte if out of sight)
+		get_features_slot = 0x0ac,            // () -> flags[features]
+		get_barbarian_tribe_slot = 0x0b0,     // () -> barbarian_tribe, in ax
+		get_city_slot = 0x0b4,                // () -> city, in ax
+		get_landmass_slot = 0x0b8,            // () -> landmass, in ax
+		get_building_slot = 0x0bc,            // () -> building, in ax
+		get_victory_location_slot = 0x0c0,    // () -> victory_location, in ax
+		base_terrain_slot = 0x0c4,            // () -> bits 8 to 11 of the terrain
+		terrain_type_slot = 0x0c8,            // () -> bits 12 to 15 of the terrain
+		clear_flags_slot = 0x0cc,             // (kind, mask, x, y); a tile's own updates the map's display at (x, y)
 		clear_rivers = 0x0d0,            // (mask): remove_river once none is left
-		remove_river = 0x0d4,            // (): rivers and their features, and a flood plain becomes desert
+		remove_river_slot = 0x0d4,            // (): rivers and their features, and a flood plain becomes desert
 		set_art = 0x0d8,                 // (v)
-		set_barbarian_tribe = 0x0dc,     // (v)
-		set_flags = 0x0e0,               // (kind, mask, x, y); as clear_flags
-		set_city = 0x0e4,                // (id): unknown_24 = 0 for one that is not -1
-		set_landmass = 0x0e8,            // (v)
-		set_resource = 0x0ec,            // (v); a tile's own updates the city whose area it is in
-		set_unknown_24 = 0x0f0,          // (v)
-		add_rivers = 0x0f4,              // (mask): a desert becomes a flood plain
-		set_building = 0x0f8,            // (id): as set_city
-		get_unknown_34 = 0x0fc,          // () -> unknown_34
-		set_unknown_34 = 0x100,          // (v)
-		set_unit = 0x104,                // (id)
-		set_territory = 0x108,           // (player)
-		set_victory_location = 0x10c,    // (v)
+		set_barbarian_tribe_slot = 0x0dc,     // (v)
+		set_flags_slot = 0x0e0,               // (kind, mask, x, y); as clear_flags
+		set_city_slot = 0x0e4,                // (id): unknown_24 = 0 for one that is not -1
+		set_landmass_slot = 0x0e8,            // (v)
+		set_resource_slot = 0x0ec,            // (v); a tile's own updates the city whose area it is in
+		set_unknown_24_slot = 0x0f0,          // (v)
+		add_rivers_slot = 0x0f4,              // (mask): a desert becomes a flood plain
+		set_building_slot = 0x0f8,            // (id): as set_city
+		get_unknown_34_slot = 0x0fc,          // () -> unknown_34
+		set_unknown_34_slot = 0x100,          // (v)
+		set_unit_slot = 0x104,                // (id)
+		set_territory_slot = 0x108,           // (player)
+		set_victory_location_slot = 0x10c,    // (v)
 		has_improvement = 0x110,         // (which, 0 to 0x11) -> bool, through the has_ methods for player 0
-		city_owner = 0x114,              // () -> the owner of the city on it, or -1; the base's -1
-		building_owner = 0x118,          // () -> the owner of the building on it, or -1; the base's -1
-		terrain_rule_70 = 0x11c,         // () -> from the TERR record's 0x70 [what: not known]
-		terrain_rule_74 = 0x120,         // () -> from the TERR record's 0x74 [what: not known]
+		city_owner_slot = 0x114,              // () -> the owner of the city on it, or -1; the base's -1
+		building_owner_slot = 0x118,          // () -> the owner of the building on it, or -1; the base's -1
+		terrain_rule_70_slot = 0x11c,         // () -> from the TERR record's 0x70 [what: not known]
+		terrain_rule_74_slot = 0x120,         // () -> from the TERR record's 0x74 [what: not known]
 		add_improvement = 0x124,         // (which, 1 to 0x11)
-		set_terrain_at = 0x128,          // (type, x, y): set_*_base and set_terrain, and the map told
-		reset = 0x12c,                   // (type): the tile's fields, then the base's (tile_base_reset)
+		set_terrain_at_slot = 0x128,          // (type, x, y): set_*_base and set_terrain, and the map told
+		reset_slot = 0x12c,                   // (type): the tile's fields, then the base's (tile_base_reset)
 		remove_improvement = 0x130,      // (which, 0 to 0x11)
 	};
 	static constexpr uint32_t slot_count = 0x134 / 4;
@@ -214,9 +214,76 @@ struct Tile : View<Tile, TileLayout> {
 	bool overlay(rc::Cpu& c, Slot has, uint32_t player) const {
 		return static_cast<uint8_t>(call_virtual(c, has, {player})) != 0;
 	}
-	int16_t landmass_of(rc::Cpu& c) const { return static_cast<int16_t>(call_virtual(c, get_landmass)); }
-	int32_t terrain_of(rc::Cpu& c) const { return static_cast<int32_t>(call_virtual(c, terrain_type)); }
-	uint32_t overlays_seen_by(rc::Cpu& c, uint32_t player) const { return call_virtual(c, get_overlays, {player}); }
+	int16_t landmass_of(rc::Cpu& c) const { return static_cast<int16_t>(call_virtual(c, get_landmass_slot)); }
+	int32_t terrain_of(rc::Cpu& c) const { return static_cast<int32_t>(call_virtual(c, terrain_type_slot)); }
+	uint32_t overlays_seen_by(rc::Cpu& c, uint32_t player) const { return call_virtual(c, get_overlays_slot, {player}); }
+	CIV3_VIRTUAL(add_rivers, add_rivers_slot, void(uint8_t))
+	CIV3_VIRTUAL(base_terrain, base_terrain_slot, int32_t())
+	CIV3_VIRTUAL(building_owner, building_owner_slot, int32_t())
+	CIV3_VIRTUAL(city_owner, city_owner_slot, int32_t())
+	CIV3_VIRTUAL(clear_flags, clear_flags_slot, void(int32_t, uint32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(get_art, get_art_slot, int32_t())
+	// The renderer forwards the whole result to the camp slot (map_renderer_draw_buildings).
+	CIV3_VIRTUAL(get_barbarian_tribe, get_barbarian_tribe_slot, uint32_t())
+	CIV3_VIRTUAL(get_building, get_building_slot, int16_t())
+	// city_dword forwards the upper bytes with its answer in al (ai_units.cpp).
+	CIV3_VIRTUAL(get_city, get_city_slot, uint32_t())
+	CIV3_VIRTUAL(get_features, get_features_slot, uint32_t())
+	CIV3_VIRTUAL(get_landmass, get_landmass_slot, int16_t())
+	CIV3_VIRTUAL(get_overlays, get_overlays_slot, uint32_t(uint32_t))
+	CIV3_VIRTUAL(get_resource, get_resource_slot, int32_t())
+	CIV3_VIRTUAL(get_rivers, get_rivers_slot, uint8_t())
+	CIV3_VIRTUAL(get_territory, get_territory_slot, uint8_t())
+	CIV3_VIRTUAL(get_unit, get_unit_slot, int32_t())
+	CIV3_VIRTUAL(get_unknown_24, get_unknown_24_slot, int32_t())
+	CIV3_VIRTUAL(get_unknown_34, get_unknown_34_slot, int32_t())
+	CIV3_VIRTUAL(get_victory_location, get_victory_location_slot, int16_t())
+	CIV3_VIRTUAL(has_airfield, has_airfield_slot, uint8_t(uint32_t))
+	CIV3_VIRTUAL(has_building, has_building_slot, uint8_t())
+	CIV3_VIRTUAL(has_camp, has_camp_slot, uint8_t(uint32_t))
+	CIV3_VIRTUAL(has_feature_15, has_feature_15_slot, uint8_t())
+	CIV3_VIRTUAL(has_feature_16, has_feature_16_slot, uint8_t())
+	CIV3_VIRTUAL(has_feature_19, has_feature_19_slot, uint8_t())
+	CIV3_VIRTUAL(has_fortress, has_fortress_slot, uint8_t(uint32_t))
+	CIV3_VIRTUAL(has_goody_hut, has_goody_hut_slot, uint8_t(uint32_t))
+	CIV3_VIRTUAL(has_irrigation, has_irrigation_slot, uint8_t(uint32_t))
+	CIV3_VIRTUAL(has_mine, has_mine_slot, uint8_t(uint32_t))
+	CIV3_VIRTUAL(has_pollution_or_craters, has_pollution_or_craters_slot, uint8_t(uint32_t))
+	CIV3_VIRTUAL(has_radar, has_radar_slot, uint8_t(uint32_t))
+	CIV3_VIRTUAL(has_railroad, has_railroad_slot, uint8_t(uint32_t))
+	CIV3_VIRTUAL(has_river, has_river_slot, uint8_t())
+	CIV3_VIRTUAL(has_road, has_road_slot, uint8_t(uint32_t))
+	CIV3_VIRTUAL(has_victory_location, has_victory_location_slot, uint8_t())
+	CIV3_VIRTUAL(is_chokepoint, is_chokepoint_slot, uint8_t())
+	CIV3_VIRTUAL(is_landmark, is_landmark_slot, uint32_t())
+	CIV3_VIRTUAL(is_pine_forest, is_pine_forest_slot, uint8_t())
+	CIV3_VIRTUAL(is_snowcapped, is_snowcapped_slot, uint8_t())
+	CIV3_VIRTUAL(is_water, is_water_slot, uint8_t())
+	CIV3_VIRTUAL(remove_river, remove_river_slot, void())
+	CIV3_VIRTUAL(reset, reset_slot, void(int32_t))
+	CIV3_VIRTUAL(scalar_deleting_destructor, scalar_deleting_destructor_slot, Tile(uint32_t))
+	CIV3_VIRTUAL(set_barbarian_tribe, set_barbarian_tribe_slot, void(int16_t))
+	CIV3_VIRTUAL(set_building, set_building_slot, void(int16_t))
+	CIV3_VIRTUAL(set_city, set_city_slot, void(int16_t))
+	CIV3_VIRTUAL(set_flags, set_flags_slot, void(int32_t, uint32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(set_land_base, set_land_base_slot, void(int32_t))
+	CIV3_VIRTUAL(set_landmark, set_landmark_slot, void(bool))
+	CIV3_VIRTUAL(set_landmass, set_landmass_slot, void(int16_t))
+	CIV3_VIRTUAL(set_resource, set_resource_slot, void(int32_t))
+	CIV3_VIRTUAL(set_stage, set_stage_slot, void(int32_t))
+	CIV3_VIRTUAL(set_terrain, set_terrain_slot, void(int32_t))
+	CIV3_VIRTUAL(set_terrain_at, set_terrain_at_slot, void(int32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(set_territory, set_territory_slot, void(uint8_t))
+	CIV3_VIRTUAL(set_unit, set_unit_slot, void(int32_t))
+	CIV3_VIRTUAL(set_unknown_24, set_unknown_24_slot, void(int32_t))
+	CIV3_VIRTUAL(set_unknown_34, set_unknown_34_slot, void(int32_t))
+	CIV3_VIRTUAL(set_victory_location, set_victory_location_slot, void(int16_t))
+	CIV3_VIRTUAL(set_water_base, set_water_base_slot, void(int32_t))
+	CIV3_VIRTUAL(terrain_flags, terrain_flags_slot, uint32_t())
+	CIV3_VIRTUAL(terrain_rule_70, terrain_rule_70_slot, int32_t())
+	CIV3_VIRTUAL(terrain_rule_74, terrain_rule_74_slot, int32_t())
+	CIV3_VIRTUAL(terrain_type, terrain_type_slot, int32_t())
+	CIV3_VIRTUAL(upgrade, upgrade_slot, void(bool))
 };
 
 // A landmass, of land or water (a CONT record): what the queries of the
@@ -457,7 +524,7 @@ struct Map : View<Map, MapLayout> {
 		// (tag, index, void** out): the game's scenario's record accessor,
 		// whatever map it is called on; for an index of -1, the section's
 		// count, out left alone.
-		scenario_record = 0x08c,
+		scenario_record_slot = 0x08c,
 	};
 
 	// The slots as methods (civ3/guest/virtual.h).
@@ -467,6 +534,21 @@ struct Map : View<Map, MapLayout> {
 	CIV3_VIRTUAL(tile_unchecked, tile_unchecked_slot, Tile(int32_t))
 	CIV3_VIRTUAL(continent, continent_slot, Continent(int32_t))
 	CIV3_VIRTUAL(continent_count, continent_count_slot, int32_t())
+	CIV3_VIRTUAL(add_continent, add_continent_slot, Continent(gaddr<Continent>))
+	CIV3_VIRTUAL(allocate_tiles_for_size, allocate_tiles_for_size_slot, uint32_t())
+	// map_allocate_tiles_for_size forwards the whole result (0x005dc190).
+	CIV3_VIRTUAL(allocate_tiles, allocate_tiles_slot, uint32_t(uint32_t))
+	CIV3_VIRTUAL(clear_continents, clear_continents_slot, void())
+	CIV3_VIRTUAL(colony_block, colony_block_slot, int32_t(gaddr<Tile>, int32_t, bool))
+	CIV3_VIRTUAL(find_landmasses, find_landmasses_slot, void())
+	CIV3_VIRTUAL(finish_sorted_continents, finish_sorted_continents_slot, void())
+	CIV3_VIRTUAL(fix_terrain, fix_terrain_slot, void())
+	CIV3_VIRTUAL(free_tiles, free_tiles_slot, void())
+	CIV3_VIRTUAL(has_fresh_water, has_fresh_water_slot, uint8_t(int32_t, int32_t))
+	CIV3_VIRTUAL(lake_within, lake_within_slot, uint8_t(int32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(neighbor_index, neighbor_index_slot, int32_t(int32_t, int32_t, int32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(prepare_generation, prepare_generation_slot, uint8_t())
+	CIV3_VIRTUAL(scenario_record, scenario_record_slot, uint32_t(uint32_t, int32_t, gaddr<uint32_t>))
 };
 
 // The game's map, and the tile that the lookups return for an index outside

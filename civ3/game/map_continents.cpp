@@ -75,10 +75,10 @@ void sort_continents(rc::Cpu& c, Map map) {
 	for (int32_t t = 0; t < int32_t{map.tile_count()}; ++t) {
 		for (int32_t j = 0; j < count(); ++j) {
 			const Tile tile = map.tile_unchecked_at(c, depth, t);
-			const auto landmass = static_cast<int16_t>(virtual_at(c, depth, tile.addr, Tile::get_landmass));
+			const auto landmass = static_cast<int16_t>(virtual_at(c, depth, tile.addr, Tile::get_landmass_slot));
 			if (int32_t{landmass} != order.at<int32_t>(4 * u32(j))) continue;
 			const Tile again = map.tile_unchecked_at(c, depth, t);
-			virtual_at(c, depth, again.addr, Tile::set_landmass, {u32(j)});
+			virtual_at(c, depth, again.addr, Tile::set_landmass_slot, {u32(j)});
 			break;
 		}
 	}

@@ -139,7 +139,7 @@ void style_button(rc::Cpu& c, Popup self, Button b, const int32_t* pictures) {
 	}
 	call_method(c, civ3_surface_set_font, b.addr + Form::surface_at,
 	            {self.button_fonts()[0], self.button_fonts()[1], self.button_fonts()[2], 0});
-	call_virtual(c, b.addr, Window::refresh);
+	call_virtual(c, b.addr, Window::refresh_slot);
 	const rc::HostFn styles[3] = {civ3_button_set_text_style0, civ3_button_set_text_style1,
 	                              civ3_button_set_text_style2};
 	for (uint32_t k = 0; k < 3; ++k)
@@ -452,7 +452,7 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 		method_at(c, depth, civ3_popup_choices_set_kind, choices,
 		          {rd32(c, kind_at), self.frame(), u32(left), u32(top), 0x80000});
 		const uint32_t first_base = choices + 4 + rd32(c, rd32(c, choices + 4) + 4);
-		virtual_at(c, depth, first_base, Window::open, {0});
+		virtual_at(c, depth, first_base, Window::open_slot, {0});
 	}
 
 	// The buttons, along their row from the left, or from the right where x
@@ -496,7 +496,7 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 			                     : self.ok_text()  ? self.ok_text().get()
 			                                       : rd32(c, globals::popup_ok_label);
 			direct_at<button_set_tooltip>(c, depth, ok, gaddr<const char>(tip));
-			virtual_at(c, depth, ok.addr, Window::close);
+			virtual_at(c, depth, ok.addr, Window::close_slot);
 		}
 		int32_t bx = first_x;
 		if (first_x < 0) bx = first_x - (self.unknown_1f88() - 1) * step;
@@ -511,7 +511,7 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 			direct_at<button_create>(c, depth, b, gaddr<const char>(text), k + 1, bx, y, self.button_width(),
 			                         self.button_height(), gaddr<void>(self.addr), toggled);
 			style_button(c, self, b, nullptr);
-			virtual_at(c, depth, b.addr, Window::close);
+			virtual_at(c, depth, b.addr, Window::close_slot);
 			bx += step;
 		}
 		if (self.flags() & Popup::cancel) {
@@ -534,7 +534,7 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 			                     : self.cancel_text()  ? self.cancel_text().get()
 			                                           : rd32(c, globals::popup_cancel_label);
 			direct_at<button_set_tooltip>(c, depth, cancel, gaddr<const char>(tip));
-			virtual_at(c, depth, cancel.addr, Window::close);
+			virtual_at(c, depth, cancel.addr, Window::close_slot);
 		}
 	}
 
@@ -544,14 +544,14 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 			call_indirect_at(c, depth, self.choices_hook(), {states, shown});
 	};
 	hook(self.addr + offsetof(PopupLayout, choices_shown), 1);
-	virtual_at(c, depth, self.addr, Window::open, {3});
+	virtual_at(c, depth, self.addr, Window::open_slot, {3});
 	if (!(self.flags() & Popup::buttons_hidden)) {
-		if (!(self.flags() & Popup::no_ok)) virtual_at(c, depth, self.ok_button().addr, Window::open, {0});
+		if (!(self.flags() & Popup::no_ok)) virtual_at(c, depth, self.ok_button().addr, Window::open_slot, {0});
 		const uint32_t names = self.addr + Popup::name_list_13e8_at;
 		list_seek_last(c, depth, names);
 		for (int32_t k = 0; k < static_cast<int32_t>(rd32(c, names + list_count)); ++k)
-			virtual_at(c, depth, self.choice_buttons()[u32(k)].get(), Window::open, {0});
-		if (self.flags() & Popup::cancel) virtual_at(c, depth, self.cancel_button().addr, Window::open, {0});
+			virtual_at(c, depth, self.choice_buttons()[u32(k)].get(), Window::open_slot, {0});
+		if (self.flags() & Popup::cancel) virtual_at(c, depth, self.cancel_button().addr, Window::open_slot, {0});
 	}
 	int32_t ran = 0;
 	const uint32_t running = rd32(c, globals::popup_running);
@@ -560,19 +560,19 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 		wr32(c, globals::popup_depth, rd32(c, globals::popup_depth) + 1);
 		wr32(c, globals::popup_running, self.addr);
 		ran = static_cast<int32_t>(
-			virtual_at(c, depth, self.owner() ? self.owner().get() : self.addr, Window::run, {run_flag, u32(a), 0}));
+			virtual_at(c, depth, self.owner() ? self.owner().get() : self.addr, Window::run_slot, {run_flag, u32(a), 0}));
 		wr32(c, globals::popup_running, running);
 		wr32(c, globals::popup_last_place, u32(window.left()));
 		wr32(c, globals::popup_last_place + 4, u32(window.top()));
 	}
 	if ((self.flags() & Popup::not_now) && rd32(c, globals::ui_defaults + window_state::modal_window) && !rd32(c, globals::popup_running))
-		virtual_at(c, depth, self.addr, Window::run, {run_flag | 2, u32(a), 0});
+		virtual_at(c, depth, self.addr, Window::run_slot, {run_flag | 2, u32(a), 0});
 	if (!(self.flags() & (Popup::hidden | Popup::not_now | Popup::stays_open)) && own_frame) {
 		const uint32_t d = rd32(c, globals::popup_depth) - 1;
 		wr32(c, globals::popup_depth, d);
 		if (!d) wr32(c, globals::popup_depth_reset, 0);
 		virtual_at(c, depth, self.addr, closed);
-		virtual_at(c, depth, self.addr, Window::close);
+		virtual_at(c, depth, self.addr, Window::close_slot);
 		hook(self.addr + offsetof(PopupLayout, choices_hidden), 0);
 	}
 	// A list of names [guess]: its values as the texts' parameters.
@@ -623,7 +623,7 @@ int32_t popup_begin_showing(rc::Cpu& c, GamePopup self) {
 			rd32(c, globals::players_era + static_cast<uint32_t>(sizeof(PlayerLayout)) * rd32(c, globals::screen_player)));
 		const uint32_t head = self.addr + GamePopup::head_at;
 		const uint32_t sprite = globals::advisor_sprites + 0x2c * u32((era + self.advisor() * 4) * 4 + self.mood());
-		call_virtual(c, head, Window::open, {0});
+		call_virtual(c, head, Window::open_slot, {0});
 		call_method(c, civ3_sprite_draw, sprite, {self.addr + GamePopup::head_surface_at, 0, 0, 0});
 		call_virtual(c, head, 0x128);
 		return 1;

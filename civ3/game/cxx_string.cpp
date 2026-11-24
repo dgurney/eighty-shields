@@ -144,11 +144,9 @@ void erase(rc::Cpu& c, const CxxString s, uint32_t at, uint32_t n) {
 // (as many as it has). Where they are all of `from`'s and its block can
 // take another sharer, the string shares it; from itself, it is cut to
 // them.
-CIV3_THISCALL(string_assign, 3) {
-	const CxxString s(c, c.ecx), from(c, A(0));
-	const uint32_t at = A(1);
+uint32_t civ3::cxx_string::assign(rc::Cpu& c, CxxString s, CxxString from, uint32_t at, uint32_t size) {
 	if (from.size() < at) throw_length(c);
-	const uint32_t n = std::min(A(2), from.size().get() - at);
+	const uint32_t n = std::min(size, from.size().get() - at);
 	if (s.addr == from.addr) {
 		if (s.size() < at + n) throw_length(c);
 		split(c, s);
@@ -174,11 +172,16 @@ CIV3_THISCALL(string_assign, 3) {
 
 // _Tidy(built): the string emptied, letting go of its block where `built`
 // (else its fields are taken for unset).
-CIV3_THISCALL(string_tidy, 1) {
-	const CxxString s(c, c.ecx);
-	if (A(0) & 0xff) release(c, s);
+uint32_t civ3::cxx_string::tidy(rc::Cpu& c, CxxString s, uint32_t built) {
+	if (built & 0xff) release(c, s);
 	clear(s);
-	return c.eax;
+	return civ3::previous_result(c);
 }
 
-CIV3_THISCALL(string_grow, 2) { return grow(c, CxxString(c, c.ecx), A(0), A(1) & 0xff); }
+uint32_t civ3::cxx_string::grow(rc::Cpu& c, CxxString s, uint32_t size, uint32_t trim) {
+	return ::grow(c, s, size, trim & 0xff);
+}
+
+CIV3_ADAPTER(string_assign, civ3::cxx_string::assign);
+CIV3_ADAPTER(string_tidy, civ3::cxx_string::tidy);
+CIV3_ADAPTER(string_grow, civ3::cxx_string::grow);

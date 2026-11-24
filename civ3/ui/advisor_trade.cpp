@@ -222,7 +222,7 @@ void show_scroll(rc::Cpu& c, uint32_t self, uint32_t bar, int32_t over, uint32_t
 	const uint32_t at = self + bar;
 	call_method(c, civ3_scroll_bar_set_range, at, {0, u32(over)});
 	call_method(c, civ3_scroll_bar_set_position, at, {rd(c, self + position)});
-	call_virtual(c, at, Window::open, {0});
+	call_virtual(c, at, Window::open_slot, {0});
 }
 
 } // namespace
@@ -265,14 +265,14 @@ void trade_reset(rc::Cpu& c, uint32_t self) {
 	    {F::scroll_civs, 0x3c0, 0}, {F::scroll_cities, 0x216, 1}, {F::scroll_connected, 0xf4, 2}};
 	for (const auto& b : bars) {
 		call_method(c, civ3_scroll_bar_create, self + b.at, {b.x, 0x157, 10, 0x142, self, b.id, 0});
-		call_virtual(c, self + b.at, Window::close);
+		call_virtual(c, self + b.at, Window::close_slot);
 	}
 	const uint32_t close = self + F::close;
 	call_method(c, civ3_button_create, close, {0, 10, 0x3b8, 0x2ce, 0x48, 0x30, self, 0});
 	rc::wr32(c.mem, close + 0x654, globals::advisor_close_sprites);
 	rc::wr32(c.mem, close + 0x658, globals::advisor_close_sprites + 0x2c);
 	rc::wr32(c.mem, close + 0x65c, globals::advisor_close_sprites + 0x58);
-	call_virtual(c, close, Window::close);
+	call_virtual(c, close, Window::close_slot);
 }
 
 void trade_button(rc::Cpu& c, uint32_t self, int32_t id) {
@@ -288,17 +288,17 @@ void trade_arrange(rc::Cpu& c, uint32_t self) {
 	const auto none = static_cast<int32_t>(direct<trade_count_no_route>(c, self));
 	const int32_t lines = (routes > 0 ? 1 : routes) + partners + none + routes;
 	if (lines < 8)
-		call_virtual(c, self + F::scroll_civs, Window::close);
+		call_virtual(c, self + F::scroll_civs, Window::close_slot);
 	else
 		show_scroll(c, self, F::scroll_civs, lines - 7, F::offset_civs);
 	if (const int32_t n = count_cities(c, false); n > 7)
 		show_scroll(c, self, F::scroll_cities, n - 7, F::offset_unconnected);
 	else
-		call_virtual(c, self + F::scroll_cities, Window::close);
+		call_virtual(c, self + F::scroll_cities, Window::close_slot);
 	if (const int32_t n = count_cities(c, true); n > 0x13)
 		show_scroll(c, self, F::scroll_connected, n - 0x13, F::offset_connected);
 	else
-		call_virtual(c, self + F::scroll_connected, Window::close);
+		call_virtual(c, self + F::scroll_connected, Window::close_slot);
 }
 
 void trade_paint(rc::Cpu& c, uint32_t self) {
@@ -573,8 +573,8 @@ bool trade_explain_received(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, boo
 		// those it offers away is a row of the city nearest it.
 		for (uint32_t i = 0; i < map.tile_count(); ++i) {
 			const Tile t = map::tile(c, map, static_cast<int32_t>(i));
-			const uint32_t owner = tile::has_colony(c, t) ? call_virtual(c, t.addr, Tile::building_owner)
-			                                              : call_virtual(c, t.addr, Tile::get_territory) & 0xff;
+			const uint32_t owner = tile::has_colony(c, t) ? call_virtual(c, t.addr, Tile::building_owner_slot)
+			                                              : call_virtual(c, t.addr, Tile::get_territory_slot) & 0xff;
 			if (!owner || owner != rd(c, globals::screen_player) || t.connected_city()[owner] == -1) continue;
 			const auto good = static_cast<int32_t>(call_method(c, civ3_tile_resource_visible_to, t.addr, {owner}));
 			if (good == -1 || good >= rdi(c, globals::scenario_good_count) ||
@@ -772,7 +772,7 @@ bool trade_explain_city(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pr
 			return map::tile(c, map, static_cast<int32_t>((u32(map.width() >> 1) * ty + (tx >> 1)) & 0xffff));
 		};
 		const Tile capital = tile_of(city_at(c, me(c).capital())), here = tile_of(city);
-		const auto landmass = [&](Tile t) { return static_cast<int16_t>(call_virtual(c, t.addr, Tile::get_landmass)); };
+		const auto landmass = [&](Tile t) { return static_cast<int16_t>(call_virtual(c, t.addr, Tile::get_landmass_slot)); };
 		const int16_t its = landmass(here);
 		const bool shared = landmass(capital) == its;
 		if (pressed) {
@@ -846,7 +846,7 @@ bool trade_explain_civ(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pre
 				return map::tile(c, map, static_cast<int32_t>((u32(map.width() >> 1) * ty + (tx >> 1)) & 0xffff));
 			};
 			const Tile ours = tile_of(capital), there = tile_of(theirs);
-			const auto landmass = [&](Tile t) { return static_cast<int16_t>(call_virtual(c, t.addr, Tile::get_landmass)); };
+			const auto landmass = [&](Tile t) { return static_cast<int16_t>(call_virtual(c, t.addr, Tile::get_landmass_slot)); };
 			const int16_t our_landmass = landmass(ours);
 			const bool shared = our_landmass == landmass(there);
 			if (pressed) {
@@ -1050,7 +1050,7 @@ void trade_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 void trade_scrolled(rc::Cpu& c, uint32_t self, int32_t which, int32_t position) {
 	static constexpr uint32_t offsets[3] = {F::offset_civs, F::offset_unconnected, F::offset_connected};
 	if (which >= 0 && which < 3) rc::wr32(c.mem, self + offsets[which], u32(position));
-	call_virtual(c, self, Window::refresh);
+	call_virtual(c, self, Window::refresh_slot);
 }
 
 void trade_double_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
@@ -1067,7 +1067,7 @@ void trade_double_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 		if (!inside(k)) continue;
 		if (first() == -1 || rc::rd8(c.mem, globals::diplomacy_form_is_open)) continue;
 		rc::wr8(c.mem, self + F::busy, 1);
-		call_virtual(c, rd(c, self + offsetof(WindowLayout, parent)), Window::close);
+		call_virtual(c, rd(c, self + offsetof(WindowLayout, parent)), Window::close_slot);
 		call_method(c, civ3_diplomacy_form_do_diplomacy, globals::diplomacy_form, {~0u, 0, u32(first()), 1, 0, 0, 0, 0});
 		rc::wr8(c.mem, self + F::busy, 0);
 	}
@@ -1081,14 +1081,14 @@ void trade_wheel(rc::Cpu& c, uint32_t self, int32_t delta, int32_t x, int32_t y)
 		const int32_t count = count_cities(c, true), to = rdi(c, self + F::offset_connected) + d;
 		if (to < 0 || to > count - 0x13) return;
 		rc::wr32(c.mem, self + F::offset_connected, u32(to));
-		call_virtual(c, self, Window::refresh);
+		call_virtual(c, self, Window::refresh_slot);
 	} else if (x >= 0x100 && x <= 0x216) {
 		// The count is of the cities on the network here too, and the limit
 		// tests where the list was.
 		const int32_t count = count_cities(c, true), now = rdi(c, self + F::offset_unconnected);
 		if (now + d < 0 || now > count - 7) return;
 		rc::wr32(c.mem, self + F::offset_unconnected, u32(now + d));
-		call_virtual(c, self, Window::refresh);
+		call_virtual(c, self, Window::refresh_slot);
 	} else if (x >= 0x22c && x <= 0x3c0) {
 		if (rdi(c, self + F::offset_civs) + d < 0) return;
 		const auto routes = [&] { return static_cast<int32_t>(direct<trade_count_routed>(c, self)); };
@@ -1101,7 +1101,7 @@ void trade_wheel(rc::Cpu& c, uint32_t self, int32_t delta, int32_t x, int32_t y)
 		const int32_t r = routes();
 		if (to > b + a + n + partners + r - 7) return;
 		rc::wr32(c.mem, self + F::offset_civs, u32(to));
-		call_virtual(c, self, Window::refresh);
+		call_virtual(c, self, Window::refresh_slot);
 	}
 }
 

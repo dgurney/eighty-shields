@@ -149,7 +149,7 @@ void city_toggle_tile(rc::Cpu& c, City city, int32_t index) {
 		city.governor() &= ~governs_citizens;
 	}
 	if (index == 0) {
-		virtual_at(c, depth, city.addr, City::assign_citizens, {1});
+		virtual_at(c, depth, city.addr, City::assign_citizens_slot, {1});
 		return;
 	}
 	const Tile tile = direct_at<map::tile>(c, depth, m, index_of(m, x, y));
@@ -161,7 +161,7 @@ void city_toggle_tile(rc::Cpu& c, City city, int32_t index) {
 	if (direct_at<map::tile>(c, depth, m, index_of(m, x, y)).city_area() != -1) return;
 	if (!direct_at<cities::controls_tile>(c, depth, city, index, true)) return;
 	if (city.population().specialists() == 0) {
-		const int32_t spare = s32(virtual_at(c, depth, city.addr, City::worst_worked_tile));
+		const int32_t spare = s32(virtual_at(c, depth, city.addr, City::worst_worked_tile_slot));
 		if (spare == 0) return;
 		let_go(c, depth, city, spare, [&] { method_at(c, depth, civ3_city_recompute_food_and_yields, city.addr); });
 	} else {
@@ -204,7 +204,7 @@ bool city_cycle_specialist_type(rc::Cpu& c, City city, int32_t, int32_t, Citizen
 			}
 			return resisting;
 		});
-		virtual_at(c, depth, form, Window::refresh);
+		virtual_at(c, depth, form, Window::refresh_slot);
 		return true;
 	}
 	return false;
@@ -271,7 +271,7 @@ void city_citizen_menu(rc::Cpu& c, City city, int32_t x, int32_t y, Citizen citi
 		                     [&] { return s32(method_at(c, depth, civ3_city_resisting_citizens, city.addr, {~0u})); });
 		return done();
 	}
-	const int32_t spare = s32(virtual_at(c, depth, city.addr, City::worst_worked_tile));
+	const int32_t spare = s32(virtual_at(c, depth, city.addr, City::worst_worked_tile_slot));
 	const Citizen worker = worker_of(c, depth, city, spare);
 	if (!worker) return done();
 	const bool network = multiplayer(c, depth);

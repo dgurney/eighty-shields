@@ -2,15 +2,15 @@
 // often), percentages and counts. Some ranges start below zero (-100 to 100,
 // -10000 to 10000), so the compares are signed.
 
+#include "civ3/game/clamp.h"
 #include "civ3/guest/override.h"
 
 // clamp_int(value, low, high). Where high is below low, low wins: the
 // original tests that first.
-CIV3_CDECL(clamp_int) {
-	const auto value = static_cast<int32_t>(A(0)), low = static_cast<int32_t>(A(1)),
-	           high = static_cast<int32_t>(A(2));
-	if (high < low) return static_cast<uint32_t>(low);
-	if (value < low) return static_cast<uint32_t>(low);
-	if (value > high) return static_cast<uint32_t>(high);
-	return static_cast<uint32_t>(value);
+int32_t civ3::clamp_int(rc::Cpu&, int32_t value, int32_t low, int32_t high) {
+	if (high < low || value < low) return low;
+	if (value > high) return high;
+	return value;
 }
+
+CIV3_ADAPTER(clamp_int, civ3::clamp_int);

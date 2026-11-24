@@ -86,7 +86,7 @@ bool exerts(Cpu& c, const Unit& u) {
 	if (attack(c, u) > 0 || bombard(c, u) > 0) {
 		if (civ3::direct_at<civ3::units::containing_army>(c, depth, u)) return true;
 		const Tile t = tile_there(c, u.x(), u.y());
-		if (static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::has_fortress, {0}))) return true;
+		if (static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::has_fortress_slot, {0}))) return true;
 		const City city = civ3::direct_at<civ3::map::city_at>(c, depth, u.x(), u.y());
 		if (city && class_of(c, u) == UnitType::land &&
 		    static_cast<uint8_t>(civ3::method_at(c, depth, civ3_city_is_walled_town, city.addr)))
@@ -186,7 +186,7 @@ void apply_zone_of_control(rc::Cpu& c, Fighter f, Unit u, int32_t from_x, int32_
 		const int32_t mover = class_of(c, u);
 		if (mover == biq::UnitType::sea) {
 			const Tile t = tile_there(c, x, y);
-			if (!static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::is_water)) &&
+			if (!static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::is_water_slot)) &&
 			    !direct_at<tile::has_city>(c, depth, t))
 				continue;
 			if (const City city = direct_at<map::city_at>(c, depth, x, y)) {
@@ -202,7 +202,7 @@ void apply_zone_of_control(rc::Cpu& c, Fighter f, Unit u, int32_t from_x, int32_
 				}
 			}
 		} else if (mover != biq::UnitType::land ||
-		           static_cast<uint8_t>(virtual_at(c, depth, tile_there(c, x, y).addr, Tile::is_water))) {
+		           static_cast<uint8_t>(virtual_at(c, depth, tile_there(c, x, y).addr, Tile::is_water_slot))) {
 			continue;
 		}
 		if (!direct_at<map::in_bounds>(c, depth, map, x, y)) continue;

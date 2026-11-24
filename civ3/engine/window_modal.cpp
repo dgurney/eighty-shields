@@ -31,22 +31,22 @@ CIV3_THISCALL(window_run_modal, 3) {
 	set_state(c, hovered_window, 0);
 	set_state(c, hovered_window2, 0);
 	if (const uint32_t previous = state(c, input); previous && previous != self) {
-		civ3::call_virtual(c, previous, civ3::Window::released);
+		civ3::call_virtual(c, previous, civ3::Window::released_slot);
 		set_state(c, input, 0);
 	}
 	set_state(c, 0x70, 0);
 	if (other) {
 		set_state(c, modal_other, other);
-		civ3::call_virtual(c, other, civ3::Window::open, {0});
+		civ3::call_virtual(c, other, civ3::Window::open_slot, {0});
 	}
-	if (!(flags & 2)) civ3::call_virtual(c, self, civ3::Window::open, {0});
+	if (!(flags & 2)) civ3::call_virtual(c, self, civ3::Window::open_slot, {0});
 	civ3::call(c, civ3_game_prepare_screens);
 	platform::input::set_cursor(c, platform::input::load_cursor(c, 0, 0x7f00));
 	if (flags & 2) return 0;
 	while (state(c, modal_window) == self && civ3::call_virtual(c, self, 0x118)) {
 		if (poll && !civ3::call_indirect(c, poll)) {
 			if (const uint32_t current = state(c, modal_window))
-				civ3::call_virtual(c, current, civ3::Window::end_modal);
+				civ3::call_virtual(c, current, civ3::Window::end_modal_slot);
 			return 1;
 		}
 		civ3::call(c, civ3_pump_frame);

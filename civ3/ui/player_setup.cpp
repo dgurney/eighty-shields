@@ -136,9 +136,9 @@ int32_t player_setup_screen_run(rc::Cpu& c, PlayerSetup self, gaddr<int32_t> civ
 	direct<player_setup_load_art>(c, self.addr, new_game);
 	direct<window_open>(c, Window(c, self.addr), 0u);
 	for (const Button b : {self.back_button(), self.ok_button(), self.description_button(), self.limits_button()})
-		call_virtual(c, b.addr, Window::open, {0});
+		call_virtual(c, b.addr, Window::open_slot, {0});
 	call(c, civ3_close_popups, {0});
-	call_virtual(c, self.addr, Window::run, {0, entries::player_setup_animate, 0});
+	call_virtual(c, self.addr, Window::run_slot, {0, entries::player_setup_animate, 0});
 	direct<player_setup_place_players>(c, self);
 	// The choices kept: the difficulty and the aggression, the limits (a
 	// turn limit of 1 to 1000, 540 for none) and the victory conditions,
@@ -189,7 +189,7 @@ uint32_t player_setup_animate(rc::Cpu& c) {
 	if (self.civilization() != civ_count(c))
 		call_method(c, civ3_surface_copy_at, self.leader_surface().addr, {self.addr + Form::surface_at, 0x19e, 0x19});
 	call(c, civ3_pump_messages_idle);
-	call_virtual(c, self.addr, Window::present);
+	call_virtual(c, self.addr, Window::present_slot);
 	return 1;
 }
 

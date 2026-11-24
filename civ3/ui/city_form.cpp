@@ -138,7 +138,7 @@ void city_form_draw_citizens(rc::Cpu& c, CityForm self) {
 void city_form_refresh(rc::Cpu& c, CityForm self) {
 	direct<city_form_list_refresh>(c, self.production_list());
 	if (City(c, self.city()).order().type() == City::unit) load_unit_animation(c, self);
-	call_virtual(c, self.addr, Window::refresh);
+	call_virtual(c, self.addr, Window::refresh_slot);
 }
 
 void city_form_draw_yields(rc::Cpu& c, CityForm self) {
@@ -167,7 +167,7 @@ void city_form_draw_yields(rc::Cpu& c, CityForm self) {
 		const auto tile = [&] { return direct_at<map::tile>(c, depth, map, index()); };
 		const uint32_t owner = city().owner();
 		if (!(tile().explored() & (1u << (player(c, owner).id() & 31)))) continue;
-		if (static_cast<uint8_t>(virtual_at(c, depth, tile().addr, Tile::get_territory)) != city().owner()) continue;
+		if (static_cast<uint8_t>(virtual_at(c, depth, tile().addr, Tile::get_territory_slot)) != city().owner()) continue;
 		direct_at<map::neighbor_offset>(c, depth, k, gaddr<int32_t>(dx_at), gaddr<int32_t>(dy_at));
 		const int32_t px = w() / 2 * dx.get() + sx.get();
 		const int32_t py = h() / 2 * dy.get() + sy.get();
@@ -206,7 +206,7 @@ void city_form_draw_border(rc::Cpu& c, CityForm self) {
 		if (!on_map(x, y)) continue;
 		const int32_t index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff);
 		const Tile t = direct_at<map::tile>(c, depth, map, index);
-		if (static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::get_territory)) != city().owner()) continue;
+		if (static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::get_territory_slot)) != city().owner()) continue;
 		// A line toward each diagonal neighbour that the city does not
 		// control (off its 21 tiles or not its own), which outlines its area.
 		for (uint32_t j = 0; j < 4; ++j) {
@@ -386,7 +386,7 @@ void city_form_show(rc::Cpu& c, CityForm self, uint32_t city_addr, int32_t opene
 	const uint32_t jgl = self.form().surface().jgl_surface();
 	call_method(c, civ3_form_clear, self.addr, {jgl ? call_virtual(c, jgl, jgl_surface::clear_colour) : 0xff});
 	if (shown(globals::advisors) && direct<advisors_can_close>(c, AdvisorsForm(c, globals::advisors))) {
-		call_virtual(c, globals::advisors, Window::end_modal);
+		call_virtual(c, globals::advisors, Window::end_modal_slot);
 		direct<window_close>(c, Window(c, globals::advisors));
 	}
 	call_method(c, civ3_main_gui_close, globals::main_gui, {0});
@@ -396,7 +396,7 @@ void city_form_show(rc::Cpu& c, CityForm self, uint32_t city_addr, int32_t opene
 	self.open() = 1;
 	call_method(c, civ3_main_screen_center_on, globals::main_screen,
 	            {u32(city.x()), u32(city.y() + 2), 0, 1, 0});
-	call_virtual(c, self.addr, Window::open, {0});
+	call_virtual(c, self.addr, Window::open_slot, {0});
 	// The player's city, or another's for anyone outside a network game
 	// with the debug bits' 4.
 	const auto controls = [&] {
@@ -411,7 +411,7 @@ void city_form_show(rc::Cpu& c, CityForm self, uint32_t city_addr, int32_t opene
 		call_virtual(c, draft, 8);
 	call_method(c, civ3_animator_run, globals::animator);
 	direct<city_draw_citizens>(c, city, surface_of(self), UiRect(c, self.citizens_box().addr), uint8_t{0});
-	call_virtual(c, self.addr, Window::present);
+	call_virtual(c, self.addr, Window::present_slot);
 	if (!static_cast<uint8_t>(call(c, civ3_is_multiplayer)) && Field<uint8_t>(c.mem, globals::tutorial_on))
 		call_method(c, civ3_tutorial_city_screen_lessons, globals::tutorial);
 	// The buttons of the controls: their pictures under the mouse and
@@ -432,7 +432,7 @@ void city_form_show(rc::Cpu& c, CityForm self, uint32_t city_addr, int32_t opene
 	for (uint32_t k = 0; k < 3; ++k) resources.images()[k] = self.resources_pictures()[k].addr;
 	resources.sound().set(own ? globals::str_mouseoverleft : 0);
 	call(c, civ3_close_popups, {0});
-	call_virtual(c, self.addr, Window::run, {0, 0, 0});
+	call_virtual(c, self.addr, Window::run_slot, {0, 0, 0});
 }
 
 // The original folds the character's case, or the key's for a letter, and
@@ -444,7 +444,7 @@ uint32_t city_form_key_down(rc::Cpu& c, CityForm self, uint32_t, uint32_t key) {
 	const auto k = static_cast<int32_t>(key);
 	const auto city = [&] { return City(c, self.city()); };
 	const auto multiplayer = [&] { return static_cast<uint8_t>(call(c, civ3_is_multiplayer)) != 0; };
-	const auto redraw = [&] { call_virtual(c, self.addr, Window::refresh); };
+	const auto redraw = [&] { call_virtual(c, self.addr, Window::refresh_slot); };
 	const auto queue_set = [&](uint32_t type, uint32_t id, uint32_t at, uint32_t add) {
 		direct<city_form_queue_set>(c, self, s32(type), s32(id), s32(at), add);
 	};
@@ -496,7 +496,7 @@ uint32_t city_form_key_down(rc::Cpu& c, CityForm self, uint32_t, uint32_t key) {
 		break;
 	case 'G':
 		if (ctrl) {
-			virtual_at(c, 0, globals::map_renderer, MapRenderer::toggle_grid);
+			virtual_at(c, 0, globals::map_renderer, MapRenderer::toggle_grid_slot);
 			Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 			call_method(c, civ3_animator_run, globals::animator);
 			direct<city_draw_citizens>(c, City(c, self.city()), surface_of(self), UiRect(c, self.citizens_box().addr), uint8_t{0});
@@ -732,7 +732,7 @@ void city_form_mouse_move(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 			if (static_cast<int32_t>(direct_at<city_citizen_at>(c, depth, city(), x, y, UiRect(c, box))) !=
 			    self.hover_citizen()) {
 				direct_at<city_form_draw_yields>(c, depth, self);
-				virtual_at(c, depth, form, Window::present);
+				virtual_at(c, depth, form, Window::present_slot);
 				self.yields_dirty() = 0;
 			}
 			// The citizens' regions follow the screen's 0x17.
@@ -768,7 +768,7 @@ void city_form_mouse_move(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 			self.tip_shown() = 0;
 			self.hover_citizen() = -1;
 		}
-		virtual_at(c, depth, form, Window::present);
+		virtual_at(c, depth, form, Window::present_slot);
 		return;
 	}
 	// The units' rows of the production list: the unit's name as a tip.
@@ -819,7 +819,7 @@ void city_form_mouse_move(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	}
 	if (self.yields_dirty()) {
 		direct_at<city_form_draw_yields>(c, depth, self);
-		virtual_at(c, depth, form, Window::present);
+		virtual_at(c, depth, form, Window::present_slot);
 		self.yields_dirty() = 0;
 		self.hover_tile() = 0;
 	}
@@ -832,7 +832,7 @@ void city_form_mouse_move(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	if (self.citizens_due()) {
 		method_at(c, depth, civ3_form_fill_area, form, {box, state()});
 		direct_at<city_draw_citizens>(c, depth, city(), surface_of(self), UiRect(c, box), uint8_t{0});
-		virtual_at(c, depth, form, Window::present);
+		virtual_at(c, depth, form, Window::present_slot);
 		self.citizens_due() = 0;
 	}
 	self.hover_region() = -1;
@@ -1145,7 +1145,7 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 	const auto stock = [&](uint32_t kind, uint32_t box, int32_t per, int32_t a, int32_t b, int32_t c_) {
 		direct_at<city_form_draw_stock>(c, depth, self, s32(kind), UiRect(c, box), per, a, b, c_);
 	};
-	const auto redraw = [&](Button b) { virtual_at(c, depth, b.addr, Window::refresh); };
+	const auto redraw = [&](Button b) { virtual_at(c, depth, b.addr, Window::refresh_slot); };
 	// n icons of width w in `room`: each its width apart, or squeezed
 	// together to fit, at least 1 apart.
 	const auto step_of = [](int32_t n, int32_t w, int32_t room) {
@@ -1390,7 +1390,7 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 	const bool more = held > 8;
 	const Button more_button = self.resources_button();
 	if (more) {
-		virtual_at(c, depth, more_button.addr, Window::open, {0});
+		virtual_at(c, depth, more_button.addr, Window::open_slot, {0});
 	} else {
 		int32_t x = left + 6;
 		const auto icon = [&](int32_t g) {
@@ -1407,7 +1407,7 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 			          {temp, u32(x), u32(h + top + 0x15), 0x31, u32(std::strlen(ptr(c, temp)))});
 			x += 0x24;
 		}
-		virtual_at(c, depth, more_button.addr, Window::close);
+		virtual_at(c, depth, more_button.addr, Window::close_slot);
 	}
 
 	// The units in the city, with the scroll bar where they overflow.
@@ -1431,9 +1431,9 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 			direct_at<scroll_bar_set_range>(c, depth, units, 0, rows.get());
 			self.units_rows() = rows.get();
 			direct_at<scroll_bar_set_position>(c, depth, units, self.first_unit_row().get());
-			if (!method_at(c, depth, civ3_window_shown, scroll)) virtual_at(c, depth, scroll, Window::open, {0});
+			if (!method_at(c, depth, civ3_window_shown, scroll)) virtual_at(c, depth, scroll, Window::open_slot, {0});
 		} else {
-			virtual_at(c, depth, scroll, Window::close);
+			virtual_at(c, depth, scroll, Window::close_slot);
 		}
 	}
 
@@ -1471,15 +1471,15 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 	// The City View button, shown but where game_setup_unknown_1a72 is set.
 	const Button city_view = self.city_view_button();
 	if (!Field<uint8_t>(c.mem, globals::game_setup_unknown_1a72)) {
-		virtual_at(c, depth, city_view.addr, Window::open, {0});
+		virtual_at(c, depth, city_view.addr, Window::open_slot, {0});
 		redraw(city_view);
 	} else {
-		virtual_at(c, depth, city_view.addr, Window::close);
+		virtual_at(c, depth, city_view.addr, Window::close_slot);
 	}
 	for (const Button b : {self.close_button(), self.next_button(), self.previous_button()}) redraw(b);
 	// The production list and the queue, virtual bases.
-	if (self.list_shown()) virtual_at(c, depth, self.production_list().box().window().addr, Window::refresh);
-	if (self.queue_shown()) virtual_at(c, depth, self.queue_list().box().window().addr, Window::refresh);
+	if (self.list_shown()) virtual_at(c, depth, self.production_list().box().window().addr, Window::refresh_slot);
+	if (self.queue_shown()) virtual_at(c, depth, self.queue_list().box().window().addr, Window::refresh_slot);
 	int32_t cost = 0;
 	if (type == City::improvement) {
 		cost = static_cast<int32_t>(method_at(c, depth, civ3_player_improvement_cost, owner().addr, {u32(id), 0}));

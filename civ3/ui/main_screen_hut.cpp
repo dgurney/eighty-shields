@@ -82,7 +82,7 @@ void main_screen_hut_message(rc::Cpu& c, MainScreen self, int32_t player, int32_
 		call_at(c, depth, civ3_text_param_link, {0, value, u32(link)});
 		const uint32_t form = call_at(c, depth, civ3_get_popup_form);
 		const uint32_t flags = static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) ? network_text : 0;
-		virtual_at(c, depth, form, Popup::text_slot, {script_path, globals::str_goody_tech, none, 0, flags, 0});
+		virtual_at(c, depth, form, Popup::text_slot, {civ3::script_path(c).addr, globals::str_goody_tech, none, 0, flags, 0});
 		const uint32_t icon = rc::rd32(c.mem, globals::tech_icons) + u32(extra) * tech_icon_size;
 		Popup(c, form).unknown_13d8() = static_cast<int32_t>(Field<uint32_t>(c.mem, form + Popup::no_image_at) == 0 ? icon : 0);
 		method_at(c, depth, civ3_popup_picture_set, form + Popup::image_at, {icon, 0, u32(extra)});

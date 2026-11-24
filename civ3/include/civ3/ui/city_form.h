@@ -2,6 +2,7 @@
 // that shows a city, its tiles, citizens, production and improvements.
 #pragma once
 
+#include "civ3/guest/virtual.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/flc.h"
 #include "civ3/game/city.h"
@@ -401,10 +402,11 @@ struct CityForm : View<CityForm, CityFormLayout> {
 	// window's are Window::Slot): the change of the units' scroll bar
 	// (city_form_units_scroll, with its id and position).
 	enum Slot : uint32_t {
-		scroll_units = 0xe8,
+		scroll_units_slot = 0xe8,
 	};
 
 	Window window() const { return form().window(); }
+	CIV3_VIRTUAL(scroll_units, scroll_units_slot, void(int32_t, int32_t))
 };
 
 // The network's messages that the screen sends (mp_message_make's head,

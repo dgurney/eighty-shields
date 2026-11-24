@@ -1,5 +1,6 @@
 // The engine's script parameters and substitutions.
 #include "civ3/engine/snippets.h"
+#include "civ3/engine/native/snippets.h"
 #include "civ3/guest/override.h"
 
 #include <charconv>
@@ -89,24 +90,25 @@ CIV3_CDECL(append_newline) {
 	return 0;
 }
 
-CIV3_CDECL(text_param_int) {
-	const uint32_t index = A(0);
+uint32_t civ3::engine::text_param_int(rc::Cpu& c, uint32_t index, int32_t value) {
 	if (index >= 20) return 3;
-	wr32(c, g::text_param_numbers + index * 4, A(1));
+	wr32(c, g::text_param_numbers + index * 4, static_cast<uint32_t>(value));
 	return 0;
 }
 
-CIV3_CDECL(text_param_string) {
-	const uint32_t index = A(0), source = A(1);
-	if (index >= 10 || !source) return 3;
-	const int32_t gender = static_cast<int32_t>(A(2)), plural = static_cast<int32_t>(A(3));
-	wr32(c, g::text_param_colors + index * 4, gender < 0 ? rd32(c, g::text_param_default_gender) : A(2));
-	wr32(c, g::text_param_plurals + index * 4, plural < 0 ? rd32(c, g::text_param_default_plural) : A(3));
+CIV3_ADAPTER(text_param_int, civ3::engine::text_param_int);
+
+uint32_t civ3::engine::text_param_string(rc::Cpu& c, uint32_t index, gaddr<const char> source, int32_t gender, int32_t plural) {
+	if (index >= 10 || !source.addr) return 3;
+	wr32(c, g::text_param_colors + index * 4, gender < 0 ? rd32(c, g::text_param_default_gender) : static_cast<uint32_t>(gender));
+	wr32(c, g::text_param_plurals + index * 4, plural < 0 ? rd32(c, g::text_param_default_plural) : static_cast<uint32_t>(plural));
 	const uint32_t dest = text_parameter(static_cast<int32_t>(index));
 	rc::wr8(c.mem, dest, 0);
-	copy_text(c, dest, source);
+	copy_text(c, dest, source.addr);
 	return 0;
 }
+
+CIV3_ADAPTER(text_param_string, civ3::engine::text_param_string);
 
 CIV3_CDECL(text_param_link) {
 	const uint32_t index = A(0), source = A(1);

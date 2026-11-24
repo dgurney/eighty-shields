@@ -631,7 +631,7 @@ namespace civ3::players {
 
 void choose_espionage(rc::Cpu& c, Player p, Espionage e, int32_t q) {
 	constexpr uint32_t depth = 0xc;
-	const int32_t mood = static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::mood_toward, {u32(q), 0}));
+	const int32_t mood = static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::mood_toward_slot, {u32(q), 0}));
 	uint32_t n = u32(mood) < 5 ? mood_draws[mood] : 0;
 	if (p.at_war()[u32(q)] || p.relations()[u32(q)][relation_spies_caught] > 0) n = u32(static_cast<int32_t>(n) / 2);
 	const int32_t draw = direct_at<random::draw>(c, depth, the_game(c).random(), n) & 0xFFFF;
@@ -644,7 +644,7 @@ void choose_espionage(rc::Cpu& c, Player p, Espionage e, int32_t q) {
 			direct_at<start>(c, depth, e, mission::steal_tech, q, gaddr<EspionageChoice>{0});
 		break;
 	case 2:
-		if (may(mission::steal_world_map) && static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::map_value, {u32(q), 0})) > 0)
+		if (may(mission::steal_world_map) && static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::map_value_slot, {u32(q), 0})) > 0)
 			direct_at<start>(c, depth, e, mission::steal_world_map, q, gaddr<EspionageChoice>{0});
 		break;
 	case 3:

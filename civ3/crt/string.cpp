@@ -6,14 +6,13 @@
 // crt); hand-written callers use the host's, which give the same results
 // where the copies do not overlap.
 
+#include "civ3/crt/runtime.h"
+#include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 
 namespace {
 
-uint8_t rd8(const rc::Cpu& c, uint32_t a) { return rc::rd8(c.mem, a); }
-uint32_t rd32(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
-void wr8(rc::Cpu& c, uint32_t a, uint8_t v) { rc::wr8(c.mem, a, v); }
-void wr32(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
+using civ3::Bytes;
 
 // The index of the first zero byte of a dword, or 4 if it has none.
 uint32_t zero_byte(uint32_t x) {
@@ -24,9 +23,9 @@ uint32_t zero_byte(uint32_t x) {
 
 // `n` zero bytes from `d` as strncpy pads: dwords, aligned or not, then
 // bytes.
-void pad(rc::Cpu& c, uint32_t d, uint32_t n) {
-	for (; n >= 4; n -= 4, d += 4) wr32(c, d, 0);
-	for (; n; --n) wr8(c, d++, 0);
+void pad(const Bytes& out, uint32_t d, uint32_t n) {
+	for (; n >= 4; n -= 4, d += 4) out.at<uint32_t>(d) = 0;
+	for (; n; --n) out.at<uint8_t>(d++) = 0;
 }
 
 } // namespace
@@ -38,39 +37,41 @@ void pad(rc::Cpu& c, uint32_t d, uint32_t n) {
 // copied as a byte, bytes come first until the destination is aligned.
 // Forwards, so a destination below an overlapping source gets the same
 // bytes, and one above it reads what it wrote, as the original does.
-CIV3_CDECL(strncpy) {
-	const uint32_t dst = A(0);
-	uint32_t s = A(1), d = dst, n = A(2);
+civ3::gaddr<char> civ3::crt::strncpy(rc::Cpu& c, gaddr<char> dst, gaddr<const char> src, uint32_t n) { // raw: Bytes audits its writes
+	const Bytes in(c, src), out(c, dst);
+	uint32_t s = 0, d = 0;
 	if (!n) return dst;
-	for (; s & 3; ++s) {
-		const uint8_t b = rd8(c, s);
-		wr8(c, d++, b);
+	for (; (src.addr + s) & 3; ++s) {
+		const uint8_t b = in.at<uint8_t>(s);
+		out.at<uint8_t>(d++) = b;
 		if (!--n) return dst;
 		if (!b) {
-			for (; d & 3; --n) {
-				wr8(c, d++, 0);
+			for (; (dst.addr + d) & 3; --n) {
+				out.at<uint8_t>(d++) = 0;
 				if (n == 1) return dst;
 			}
-			pad(c, d, n);
+			pad(out, d, n);
 			return dst;
 		}
 	}
 	for (; n >= 4; n -= 4, s += 4, d += 4) {
-		const uint32_t x = rd32(c, s);
+		const uint32_t x = in.at<uint32_t>(s);
 		if (const uint32_t k = zero_byte(x); k < 4) {
-			wr32(c, d, k ? x & 0xFFFFFFFFu >> 8 * (4 - k) : 0);
-			pad(c, d + 4, n - 4);
+			out.at<uint32_t>(d) = k ? x & 0xFFFFFFFFu >> 8 * (4 - k) : 0;
+			pad(out, d + 4, n - 4);
 			return dst;
 		}
-		wr32(c, d, x);
+		out.at<uint32_t>(d) = x;
 	}
 	for (; n; --n) {
-		const uint8_t b = rd8(c, s++);
-		wr8(c, d++, b);
+		const uint8_t b = in.at<uint8_t>(s++);
+		out.at<uint8_t>(d++) = b;
 		if (!b) {
-			pad(c, d, n - 1);
+			pad(out, d, n - 1);
 			return dst;
 		}
 	}
 	return dst;
 }
+
+CIV3_ADAPTER(strncpy, civ3::crt::strncpy);

@@ -1570,14 +1570,14 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, shown: bool) -> R<i64> {
     for (slot, guest) in CITY_METHODS {
         words[(slot / 4) as usize] = cx.guests[guest].entry();
     }
-    // The upkeep calls an AI city's sales of replaced buildings and its management (City::sell_replaced, ai_manage), in
+    // The upkeep calls an AI city's sales of replaced buildings and its management (City::sell_replaced_slot, ai_manage), in
     // its callers' tests too (the production phase's).
     if UPKEEP_FUNCTIONS.contains(&cx.ctx.function.as_str()) || cx.guests.contains_key(civ3_gen_stubs::marks::unit_move::UPKEEP_COPY) {
         for slot in [0x14, 0x18] {
             words[slot / 4] = cx.guests["thiscall0"].entry();
         }
     }
-    // The specialists' functions ask for the tile the city gives up first (City::worst_worked_tile).
+    // The specialists' functions ask for the tile the city gives up first (City::worst_worked_tile_slot).
     if SPECIALIST_FUNCTIONS.contains(&cx.ctx.function.as_str()) {
         words[0x34 / 4] = cx.guests["city_worst_worked_tile_slot"].entry();
     }

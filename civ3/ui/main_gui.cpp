@@ -209,7 +209,7 @@ constexpr uint32_t advisors_key_at = 0x251c;
 
 void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button) {
 	const MainScreen screen = the_screen(c);
-	const auto refresh = [&](const Button& b) { virtual_at(c, 0, b.addr, Window::refresh); };
+	const auto refresh = [&](const Button& b) { virtual_at(c, 0, b.addr, Window::refresh_slot); };
 	if (button < MainGui::first_button) {
 		call(c, civ3_tooltip_hide);
 		call_method(c, civ3_timer_reset, self.addr + offsetof(MainGuiLayout, timer));
@@ -277,7 +277,7 @@ void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button) {
 		direct<window_open>(c, Window(c, advisors), 0u);
 		call_method(c, civ3_advisors_refresh, advisors);
 		call(c, civ3_close_popups, {0});
-		virtual_at(c, 0, advisors, Window::run, {0, 0, 0});
+		virtual_at(c, 0, advisors, Window::run_slot, {0, 0, 0});
 		if (const uint32_t k = key) {
 			const uint32_t window = call_virtual(c, rc::rd32(c.mem, globals::jgl), jgl_object::window);
 			platform::timer::post(c, window, 0x100, k, 0);
@@ -346,10 +346,10 @@ void main_gui_reset_group_buttons(rc::Cpu& c, MainGui self) {
 	const Button group = self.navigator_buttons()[6], same = self.navigator_buttons()[7];
 	for (uint32_t k = 0; k < 3; ++k) same.images()[k] = self.image(19 + k);
 	same.alpha() = self.image(22);
-	virtual_at(c, 4, same.addr, Window::refresh);
+	virtual_at(c, 4, same.addr, Window::refresh_slot);
 	for (uint32_t k = 0; k < 3; ++k) group.images()[k] = self.image(15 + k);
 	group.alpha() = self.image(18);
-	virtual_at(c, 0, group.addr, Window::refresh);
+	virtual_at(c, 0, group.addr, Window::refresh_slot);
 }
 
 // (0x00550930) The command of word `w` (its top four bits) and of bit
@@ -406,7 +406,7 @@ uint32_t main_gui_command_tooltip(rc::Cpu& c, MainGui self, int32_t slot) {
 }
 
 void main_gui_set_up_command_buttons(rc::Cpu& c, MainGui self) {
-	for (uint32_t k = 0; k < 42; ++k) virtual_at(c, 0, self.command_buttons()[k].button().addr, Window::close);
+	for (uint32_t k = 0; k < 42; ++k) virtual_at(c, 0, self.command_buttons()[k].button().addr, Window::close_slot);
 	const Unit unit = screen_unit(c);
 	if (!unit) return;
 	const biq::UnitType type = Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(unit.type())];
@@ -437,7 +437,7 @@ void main_gui_set_up_command_buttons(rc::Cpu& c, MainGui self) {
 		const uint32_t tip = direct<main_gui_command_tooltip>(c, self, slot);
 		direct<button_set_tooltip>(c, b, gaddr<const char>(tip));
 		b.unknown_630() = 0;
-		virtual_at(c, 0, b.addr, Window::open, {0});
+		virtual_at(c, 0, b.addr, Window::open_slot, {0});
 	};
 	const auto start = [](int32_t n, int32_t row) {
 		const int32_t at = (0xe - n) / 2 + row;
@@ -588,7 +588,7 @@ void main_gui_click_status_panel(rc::Cpu& c, MainGui self, int32_t x, int32_t y)
 			direct_at<units::wake>(c, depth, v);
 			direct_at<main_screen_select_unit>(c, depth, screen, v.addr, 0u);
 		}
-		virtual_at(c, depth, self.addr, Window::refresh);
+		virtual_at(c, depth, self.addr, Window::refresh_slot);
 		return;
 	}
 }
@@ -1055,9 +1055,9 @@ void main_gui_draw_unit_box(rc::Cpu& c, MainGui self) {
 				} else {
 					const uint32_t index = (u32((the_map(c).width() >> 1) * cur.y()) + ((u32(cur.x()) & 0xffff) >> 1)) & 0xffff;
 					const uint32_t tile = method_at(c, depth, civ3_map_tile, globals::map, {index});
-					const bool landmark = virtual_at(c, depth, tile, Tile::is_landmark) & 0xff;
+					const bool landmark = virtual_at(c, depth, tile, Tile::is_landmark_slot) & 0xff;
 					const uint32_t terrain = Field<uint32_t>(c.mem, globals::scenario_terrains) +
-					                         virtual_at(c, depth, tile, Tile::terrain_type) * terrain_size;
+					                         virtual_at(c, depth, tile, Tile::terrain_type_slot) * terrain_size;
 					append(method_at(c, depth, landmark ? civ3_terrain_landmark_name : civ3_terrain_name, terrain));
 				}
 				right_in(height * lines + y - 0xa);
@@ -1193,7 +1193,7 @@ void main_gui_draw_unit_box(rc::Cpu& c, MainGui self) {
 void main_gui_open_buttons(rc::Cpu& c, MainGui self) {
 	constexpr uint32_t depth = 0x14;
 	const auto shown = [&](uint32_t button) { return method_at(c, depth, civ3_window_shown, button) != 0; };
-	const auto open = [&](uint32_t button) { virtual_at(c, depth, button, Window::open, {0}); };
+	const auto open = [&](uint32_t button) { virtual_at(c, depth, button, Window::open_slot, {0}); };
 	const Game game = the_game(c);
 	const auto in_game = [&](const Player p) { return (game.player_bits() & (1u << (u32(p.id()) & 0x1f))) != 0; };
 	const uint32_t diplomacy = self.screen_buttons()[0].addr, espionage = self.screen_buttons()[1].addr;
@@ -1246,7 +1246,7 @@ uint32_t main_gui_job_icon(rc::Cpu&, MainGui self, int32_t job) {
 }
 
 void main_gui_reset_commands(rc::Cpu& c, MainGui self) {
-	for (uint32_t k = 0; k < 42; ++k) call_virtual(c, self.command_buttons()[k].addr, Window::reset);
+	for (uint32_t k = 0; k < 42; ++k) call_virtual(c, self.command_buttons()[k].addr, Window::reset_slot);
 }
 
 void units_control_toggle(rc::Cpu& c, MainGui self, int32_t mode) {
@@ -1293,7 +1293,7 @@ void main_gui_create_command_buttons(rc::Cpu& c, MainGui self) {
 		}
 		method_at(c, depth, civ3_button_create, button, {0, u32(i), u32(x), u32(y), u32(w), u32(h), self.addr, 0});
 		Window(c, Window(c, button).parent()).event_hooks()[27] = globals::interface_sounds + 4 * sizeof(SoundProxyLayout);
-		virtual_at(c, depth, button, Window::close);
+		virtual_at(c, depth, button, Window::close_slot);
 	}
 	const int32_t left = box(1, 0) + 1, top = box(1, 1) + 0x19;
 	self.unknown_13f58()[0] = left;
@@ -1356,7 +1356,7 @@ void main_gui_open_progress(rc::Cpu& c, MainGui self, int32_t steps, uint32_t re
 	window.frame_dark() = 0x800056b2;
 	window.frame_light() = 0x800056b2;
 	rc::wr32(c.mem, progress + frame, globals::interface_frame);
-	virtual_at(c, depth, progress, Window::open, {0});
+	virtual_at(c, depth, progress, Window::open_slot, {0});
 	call_at(c, depth, civ3_flush_paint_messages);
 	self.progress_open() = 1;
 }
@@ -1514,14 +1514,14 @@ CIV3_THISCALL(main_gui_close, 1) {
 	const civ3::MainGui gui(c, self);
 	gui.open() = 0;
 	quiet(c, depth, self);
-	const auto close = [&](uint32_t button) { civ3::virtual_at(c, depth, button, civ3::Window::close); };
+	const auto close = [&](uint32_t button) { civ3::virtual_at(c, depth, button, civ3::Window::close_slot); };
 	for (uint32_t k = 0; k < 42; ++k) close(gui.command_buttons()[k].addr);
 	for (uint32_t k = 0; k < 8; ++k) close(gui.navigator_buttons()[k].addr);
 	for (uint32_t k = 0; k < 6; ++k) close(gui.screen_buttons()[k].addr);
 	close(gui.button_ff44().addr);
 	for (const uint32_t b : {gui.map_button().addr, gui.civilopedia_button().addr, gui.menu_button().addr, gui.advisors_button().addr})
 		close(b);
-	civ3::virtual_at(c, depth, self, civ3::Window::refresh);
+	civ3::virtual_at(c, depth, self, civ3::Window::refresh_slot);
 	return c.eax;
 }
 
@@ -1748,16 +1748,16 @@ CIV3_THISCALL(main_gui_start, 0) {
 	for (uint32_t k = 0; k < 3; ++k) rc::wr32(c.mem, map + 0x654 + 4 * k, gui.image(4 + k));
 	civ3::method_at(c, depth, civ3_button_set_tooltip, map, {gui.labels()[8].addr});
 	rc::wr32(c.mem, map + 0x630, 0);
-	civ3::virtual_at(c, depth, map, civ3::Window::close);
+	civ3::virtual_at(c, depth, map, civ3::Window::close_slot);
 	civ3::method_at(c, depth, civ3_main_gui_make_navigator_buttons, self);
 	civ3::method_at(c, depth, civ3_main_gui_lay_out_players_panel, self);
 	civ3::method_at(c, depth, civ3_map_view_lay_out, gui.navigator().addr, {0xffffffff, 0xffffffff, 1});
 	const auto open = [&] {
 		for (const uint32_t b : {gui.civilopedia_button().addr, gui.menu_button().addr, gui.advisors_button().addr})
-			civ3::virtual_at(c, depth, b, civ3::Window::open, {0});
+			civ3::virtual_at(c, depth, b, civ3::Window::open_slot, {0});
 		if (!gui.open()) {
 			gui.open() = 1;
-			civ3::virtual_at(c, depth, self, civ3::Window::refresh);
+			civ3::virtual_at(c, depth, self, civ3::Window::refresh_slot);
 		} else {
 			civ3::method_at(c, depth, civ3_window_open, self, {0});
 		}
@@ -1794,7 +1794,7 @@ CIV3_THISCALL(main_gui_make_menu_buttons, 0) {
 		copy(buffer, civ3::globals::temp_str);
 		civ3::method_at(c, depth, civ3_button_set_tooltip, button, {buffer});
 		rc::wr32(c.mem, button + 0x630, 0);
-		civ3::virtual_at(c, depth, button, civ3::Window::close);
+		civ3::virtual_at(c, depth, button, civ3::Window::close_slot);
 	};
 	make(gui.menu_button().addr, 0x31, 0x15, 0x24, 48, 45, gui.addr + 0x2cfc, 0x7cc);
 	make(gui.civilopedia_button().addr, 0x32, 0x39, 0x24, 51, 46, gui.addr + 0x2e00, 0x514);
@@ -1833,7 +1833,7 @@ CIV3_THISCALL(main_gui_make_navigator_buttons, 0) {
 		}
 		civ3::method_at(c, depth, civ3_button_set_tooltip, button, {tooltip});
 		rc::wr32(c.mem, button + 0x630, 0);
-		civ3::virtual_at(c, depth, button, civ3::Window::close);
+		civ3::virtual_at(c, depth, button, civ3::Window::close_slot);
 	};
 	const auto images = [&](uint32_t first) {
 		return std::array<uint32_t, 4>{gui.image(first), gui.image(first + 1), gui.image(first + 2), gui.image(first + 3)};
@@ -1928,20 +1928,20 @@ CIV3_THISCALL(main_gui_click_players_panel, 2) {
 	const auto toggle = [&](uint32_t at) { rc::wr8(c.mem, at, rc::rd8(c.mem, at) == 0); };
 	if (within(c, gui.players_toggle().addr, x, y)) {
 		gui.players_expanded() = gui.players_expanded() == 0;
-		civ3::virtual_at(c, depth, self, civ3::Window::refresh);
+		civ3::virtual_at(c, depth, self, civ3::Window::refresh_slot);
 		return c.eax;
 	}
 	if (!gui.players_expanded()) {
 		if (within(c, gui.players_marks()[0].addr, x, y)) {
 			toggle(civ3::globals::mp_player_marks + u32(civ3::Field<int32_t>(c.mem, civ3::globals::screen_player)));
-			civ3::virtual_at(c, depth, self, civ3::Window::refresh);
+			civ3::virtual_at(c, depth, self, civ3::Window::refresh_slot);
 		}
 		return c.eax;
 	}
 	for (uint32_t k = 0; k < 8; ++k)
 		if (within(c, gui.players_marks()[k].addr, x, y)) {
 			toggle(civ3::globals::mp_player_marks + 1 + k);
-			civ3::virtual_at(c, depth, self, civ3::Window::refresh);
+			civ3::virtual_at(c, depth, self, civ3::Window::refresh_slot);
 			return c.eax;
 		}
 	return c.eax;
@@ -2037,11 +2037,11 @@ CIV3_THISCALL(main_gui_mouse_move, 2) {
 		if (!gui.toggle_hovered()) {
 			if (sounds(depth)) sound(depth + 4);
 			gui.toggle_hovered() = 1;
-			civ3::virtual_at(c, depth, self, civ3::Window::refresh);
+			civ3::virtual_at(c, depth, self, civ3::Window::refresh_slot);
 		}
 	} else if (gui.toggle_hovered()) {
 		gui.toggle_hovered() = 0;
-		civ3::virtual_at(c, depth, self, civ3::Window::refresh);
+		civ3::virtual_at(c, depth, self, civ3::Window::refresh_slot);
 	}
 	if (sounds(depth)) {
 		if (!gui.players_expanded()) {
@@ -2120,7 +2120,7 @@ CIV3_THISCALL(main_gui_draw_navigator, 5) {
 	const bool asks = civ3::direct_at<civ3::ui::map_view_draw>(c, depth, view, surface, civ3::UiRect(c, frame), A(3));
 	civ3::method_at(c, depth, civ3_sprite_draw_for_hud, gui.image(56),
 	                {gui.image(57), civ3::globals::main_screen + civ3::Form::surface_at, own, u32(x), u32(y), 0});
-	civ3::virtual_at(c, depth, gui.map_button().addr, civ3::Window::open, {0});
+	civ3::virtual_at(c, depth, gui.map_button().addr, civ3::Window::open_slot, {0});
 	if (asks) rc::wr8(c.mem, civ3::globals::sight_redraw, 1);
 	civ3::method_at(c, 0x14, civ3_main_gui_draw_players_panel, self);
 	return c.eax;
@@ -2167,9 +2167,9 @@ CIV3_THISCALL(main_gui_open_menu_buttons, 0) {
 	if (!gui.open()) return c.eax;
 	for (const uint32_t button : {gui.menu_button().addr, gui.civilopedia_button().addr, gui.advisors_button().addr}) {
 		if (!civ3::method_at(c, 0xc, civ3_window_shown, button))
-			civ3::virtual_at(c, 0xc, button, civ3::Window::open, {0});
+			civ3::virtual_at(c, 0xc, button, civ3::Window::open_slot, {0});
 		else
-			civ3::virtual_at(c, 0xc, button, civ3::Window::refresh);
+			civ3::virtual_at(c, 0xc, button, civ3::Window::refresh_slot);
 	}
 	return c.eax;
 }

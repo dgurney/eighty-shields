@@ -139,7 +139,7 @@ uint32_t noun(Cpu& c, int32_t q) {
 	if (rc::rd8(c.mem, own)) return own;
 	const int32_t race = nth<int32_t>(c, civ3::globals::players + uint32_t{offsetof(Player::Layout, race)}, q);
 	const uint32_t civ = civ3::Field<uint32_t>(c.mem, civ3::globals::scenario_civilizations) + u32(race) * 0x974;
-	return civ3::call_virtual(c, civ, civ3::biq::Civilization::get_noun);
+	return civ3::call_virtual(c, civ, civ3::biq::Civilization::get_noun_slot);
 }
 void copy_string(Cpu& c, uint32_t to, uint32_t from) {
 	uint32_t n = 0;
@@ -322,7 +322,7 @@ void advance_research(rc::Cpu& c, Player p) {
 		p.research_turns() = p.research_turns() + 1;
 		if (bulbs >= direct<research_cost>(c, p, p.research(), false)) {
 			int32_t t = p.research();
-			if (t == -1) t = static_cast<int32_t>(call_virtual(c, p.addr, Player::choose_research, {1}));
+			if (t == -1) t = static_cast<int32_t>(call_virtual(c, p.addr, Player::choose_research_slot, {1}));
 			if (t != -1) {
 				if (multiplayer(c))
 					direct<net::unlock_technology>(c, the_mp_object(c), p.id(), t, 1, 1, 1);
@@ -537,7 +537,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 	} else {
 		drop_spent_goals(c, depth, p);
 		if (p.research_goals().count() == 0)
-			push_back(c, p, static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::choose_research, {1})));
+			push_back(c, p, static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::choose_research_slot, {1})));
 	}
 	const int32_t next = front(c, p);
 	method_at(c, depth, civ3_picker_destruct, list);

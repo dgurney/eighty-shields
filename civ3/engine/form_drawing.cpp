@@ -184,7 +184,7 @@ CIV3_THISCALL(form_resize_surface, 3) {
 	const UiRect second = clip(c, surface);
 	civ3::call_method(c, civ3_window_fit, form.addr,
 	                  {u(second.right()) - u(second.left()), u(first.bottom()) - u(first.top())});
-	if (shown(c, form.addr)) civ3::call_virtual(c, form.addr, Window::refresh);
+	if (shown(c, form.addr)) civ3::call_virtual(c, form.addr, Window::refresh_slot);
 	return c.eax;
 }
 

@@ -3,6 +3,7 @@
 // of 73 slots.
 #pragma once
 
+#include "civ3/guest/virtual.h"
 #include "civ3/game/map.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
@@ -71,7 +72,7 @@ struct MapRenderer : View<MapRenderer, MapRendererLayout> {
 	// tile's place on it; the pictures' slots the surface, the place and
 	// what to draw.
 	enum Slot : uint32_t {
-		clean_map = 0x014,             // 5 () -> bool in al: the clean map is shown (map_renderer_clean_map)
+		clean_map_slot = 0x014,             // 5 () -> bool in al: the clean map is shown (map_renderer_clean_map)
 		terrain = 0x018,               // 6 (x, y, surface, px, py, neighbours)
 		city_and_victory = 0x01c,      // 7 (player, x, y, surface, px, py)
 		forests = 0x020,               // 8 (x, y, surface, px, py)
@@ -86,10 +87,10 @@ struct MapRenderer : View<MapRenderer, MapRendererLayout> {
 		territory = 0x044,             // 17 (x, y, surface, px, py)
 		tnt = 0x048,                   // 18 (x, y, surface, px, py)
 		tile = 0x04c,                  // 19 (player, px, py, surface, neighbours, x, y, layers)
-		draw_area = 0x050,             // 20 (player, px, py, surface, rect, x, y): the layers' passes, the player cleared where the debug bits show everything
-		tiles = 0x054,                 // 21 (player, px, py, surface, rect, x, y, layers)
+		draw_area_slot = 0x050,             // 20 (player, px, py, surface, rect, x, y): the layers' passes, the player cleared where the debug bits show everything
+		tiles_slot = 0x054,                 // 21 (player, px, py, surface, rect, x, y, layers)
 		terrain_images = 0x060,        // 24 (art's high bits, art's low byte, surface, px, py, neighbours, landmark)
-		flood_plains = 0x06c,          // 27 (sides, surface, px, py)
+		flood_plains_slot = 0x06c,          // 27 (sides, surface, px, py)
 		forests_large = 0x070,         // 28 (kind, picture, surface, px, py, landmark)
 		forests_pines = 0x074,         // 29
 		forests_small = 0x078,         // 30
@@ -102,31 +103,31 @@ struct MapRenderer : View<MapRenderer, MapRendererLayout> {
 		mountains_picture = 0x0a8,     // 42 (kind, corners, surface, px, py, landmark)
 		marsh_large = 0x0ac,           // 43 (kind, picture, surface, px, py)
 		marsh_small = 0x0b0,           // 44
-		volcano = 0x0b4,               // 45 (kind, corners, surface, px, py)
+		volcano_slot = 0x0b4,               // 45 (kind, corners, surface, px, py)
 		polar_icecaps = 0x0bc,         // 47 (picture, surface, px, py)
-		rivers_picture = 0x0cc,        // 51 (sides, picture, surface, px, py)
+		rivers_picture_slot = 0x0cc,        // 51 (sides, picture, surface, px, py)
 		units = 0x0d8,                 // 54 (player, surface, x, y, px, py)
 		fog = 0x0e0,                   // 56 (player, surface, x, y, px, py)
 		landmark_terrain = 0x0e8,      // 58 (terrain, surface, px, py)
 		layer_10000 = 0x104,           // 65 (player, x, y, surface, px, py)
-		toggle_grid = 0x110,           // 68 (): the grid flipped (0x004c39a0) and its preference written
+		toggle_grid_slot = 0x110,           // 68 (): the grid flipped (0x004c39a0) and its preference written
 		set_map = 0x114,               // 69 (map): the grid's and the range's colours by jgl's pixels, and the map
 		airfield = 0x058,              // 22 (player, x, y, surface, px, py)
-		camp = 0x05c,                  // 23 (tribe, surface, px, py)
+		camp_slot = 0x05c,                  // 23 (tribe, surface, px, py)
 		city_image = 0x064,            // 25 (player, x, y, surface, px, py)
 		colony = 0x068,                // 26 (player, x, y, surface, px, py)
 		fortress = 0x07c,              // 31 (player, x, y, surface, px, py)
 		barricade = 0x080,             // 32 (player, x, y, surface, px, py)
 		resource_icon = 0x084,         // 33 (icon, player, x, y, surface, px, py)
 		goody_hut = 0x088,             // 34 (picture, surface, px, py)
-		mine = 0x0a4,                  // 41 (surface, px, py)
+		mine_slot = 0x0a4,                  // 41 (surface, px, py)
 		outpost = 0x0b8,               // 46 (player, x, y, surface, px, py)
 		pollution_picture = 0x0c0,     // 48 (picture, surface, px, py)
 		craters = 0x0c4,               // 49 (picture, surface, px, py)
-		railroads_picture = 0x0c8,     // 50 (picture, surface, px, py)
-		roads_picture = 0x0d0,         // 52 (picture, surface, px, py)
+		railroads_picture_slot = 0x0c8,     // 50 (picture, surface, px, py)
+		roads_picture_slot = 0x0d0,         // 52 (picture, surface, px, py)
 		ruins = 0x0d4,                 // 53 (picture, surface, px, py)
-		border = 0x0dc,                // 55 (player, side, outer, x, y, surface, px, py)
+		border_slot = 0x0dc,                // 55 (player, side, outer, x, y, surface, px, py)
 		radar = 0x0e4,                 // 57 (player, x, y, surface, px, py)
 		yields_desert = 0x0ec,         // 59 (picture, surface, px, py, landmark)
 		yields_flood_plain = 0x0f0,    // 60 (picture, surface, px, py)
@@ -135,7 +136,7 @@ struct MapRenderer : View<MapRenderer, MapRendererLayout> {
 		yields_plains = 0x0fc,         // 63
 		yields_tundra = 0x100,         // 64 (picture, surface, px, py)
 		victory_point = 0x108,         // 66 (player, x, y, surface, px, py)
-		draw_screen = 0x11c,           // 71 (player, surface, 0): the tiles the screen shows (C3X's Draw_Tiles)
+		draw_screen_slot = 0x11c,           // 71 (player, surface, 0): the tiles the screen shows (C3X's Draw_Tiles)
 	};
 	// Where the renderer's own surface (it derives from one) keeps its jgl
 	// surface, and its area's rectangle.
@@ -144,6 +145,19 @@ struct MapRenderer : View<MapRenderer, MapRendererLayout> {
 	// an odd x + y take the first four and those of an even one the rest
 	// [guess: the two halves of a tile's diamond].
 	static constexpr uint32_t odd_layers = 0xfffe000f, even_layers = 0xfffffff0;
+	CIV3_VIRTUAL(border, border_slot, void(int32_t, int32_t, bool, int32_t, int32_t, uint32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(camp, camp_slot, void(int32_t, uint32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(clean_map, clean_map_slot, uint8_t())
+	CIV3_VIRTUAL(draw_area, draw_area_slot, void(int32_t, int32_t, int32_t, uint32_t, int32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(draw_screen, draw_screen_slot, void(int32_t, uint32_t, int32_t))
+	CIV3_VIRTUAL(flood_plains, flood_plains_slot, void(int32_t, uint32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(mine, mine_slot, void(uint32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(railroads_picture, railroads_picture_slot, void(int32_t, uint32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(rivers_picture, rivers_picture_slot, void(int32_t, int32_t, uint32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(roads_picture, roads_picture_slot, void(int32_t, uint32_t, int32_t, int32_t))
+	CIV3_VIRTUAL(tiles, tiles_slot, void(int32_t, int32_t, int32_t, uint32_t, gaddr<int32_t>, int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(toggle_grid, toggle_grid_slot, void())
+	CIV3_VIRTUAL(volcano, volcano_slot, void(int32_t, int32_t, uint32_t, int32_t, int32_t))
 };
 
 namespace ui {

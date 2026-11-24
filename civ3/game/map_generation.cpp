@@ -106,18 +106,18 @@ Tile tile_by_index(Cpu& c, uint32_t depth, Map map, int32_t index) {
 	return civ3::direct_at<civ3::map::tile_unchecked>(c, depth, map, index);
 }
 bool is_water(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::is_water)) != 0;
+	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::is_water_slot)) != 0;
 }
 int16_t landmass_of(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_landmass));
+	return static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_landmass_slot));
 }
 int32_t terrain_of(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<int32_t>(civ3::virtual_at(c, depth, t.addr, Tile::terrain_type));
+	return static_cast<int32_t>(civ3::virtual_at(c, depth, t.addr, Tile::terrain_type_slot));
 }
 // The terrain set at the tile, which tells the map's display nothing (x and
 // y -1).
 void set_terrain(Cpu& c, uint32_t depth, Tile t, int32_t terrain) {
-	civ3::virtual_at(c, depth, t.addr, Tile::set_terrain_at, {u32(terrain), 0xffffffff, 0xffffffff});
+	civ3::virtual_at(c, depth, t.addr, Tile::set_terrain_at_slot, {u32(terrain), 0xffffffff, 0xffffffff});
 }
 
 // The terrain types that the generation's steps set.
@@ -291,9 +291,9 @@ void reset_terrain(Cpu& c, Map map, int32_t terrain, bool renumber) {
 	map.seed() = 0;
 	for (uint32_t i = 0; i < map.tile_count(); ++i) {
 		const Tile t = direct<tile_unchecked>(c, map, static_cast<int32_t>(i));
-		t.call_virtual(c, Tile::reset, {u32(terrain)});
-		if (landmark) t.call_virtual(c, Tile::set_landmark, {1});
-		if (features) t.call_virtual(c, Tile::set_flags, {Tile::features, features, 0xffffffff, 0xffffffff});
+		t.call_virtual(c, Tile::reset_slot, {u32(terrain)});
+		if (landmark) t.call_virtual(c, Tile::set_landmark_slot, {1});
+		if (features) t.call_virtual(c, Tile::set_flags_slot, {Tile::features, features, 0xffffffff, 0xffffffff});
 	}
 	if (renumber) {
 		map.call_virtual(c, Map::find_landmasses_slot);
@@ -496,7 +496,7 @@ void make_coasts(Cpu& c, Map map) {
 		if (terrain_of(c, depth, tile_by_index(c, depth, map, index)) != ocean) continue;
 		if (!any_neighbor(index, [&](Tile t) { return terrain_of(c, depth, t) == coast; })) continue;
 		const Tile t = tile_by_index(c, depth, map, index);
-		if (!(virtual_at(c, depth, t.addr, Tile::get_features) & feature_deep)) set_terrain(c, depth, t, sea);
+		if (!(virtual_at(c, depth, t.addr, Tile::get_features_slot) & feature_deep)) set_terrain(c, depth, t, sea);
 	}
 }
 
@@ -518,17 +518,17 @@ void find_landmasses(Cpu& c, Map map) {
 	const uint32_t queue = direct_at<crt::operator_new>(c, depth, u32(map.tile_count()) * 2).addr;
 	virtual_at(c, depth, map.addr, Map::clear_continents_slot);
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i)
-		virtual_at(c, depth, tile_by_index(c, depth, map, static_cast<int32_t>(i & 0xffff)).addr, Tile::set_landmass,
+		virtual_at(c, depth, tile_by_index(c, depth, map, static_cast<int32_t>(i & 0xffff)).addr, Tile::set_landmass_slot,
 		           {0xffffffff});
 
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
 		const int32_t start = static_cast<int32_t>(i & 0xffff);
 		if (landmass_of(c, depth, tile_by_index(c, depth, map, start)) != -1) continue;
 		const uint32_t water = static_cast<uint8_t>(
-			virtual_at(c, depth, tile_by_index(c, depth, map, start).addr, Tile::is_water));
+			virtual_at(c, depth, tile_by_index(c, depth, map, start).addr, Tile::is_water_slot));
 		const int32_t id = continent_count(map);
 		method_at(c, depth, civ3_continent_reset, local.addr, {water});
-		virtual_at(c, depth, tile_by_index(c, depth, map, start).addr, Tile::set_landmass, {u32(id)});
+		virtual_at(c, depth, tile_by_index(c, depth, map, start).addr, Tile::set_landmass_slot, {u32(id)});
 		++local.tile_count();
 		uint32_t head = 0, tail = 1;
 		rc::wr16(c.mem, queue, static_cast<uint16_t>(i));
@@ -537,7 +537,7 @@ void find_landmasses(Cpu& c, Map map) {
 			if (is_water(c, depth, t) != (water != 0) || landmass_of(c, depth, t) == static_cast<int16_t>(id)) return;
 			const uint32_t index = (u32(map.width() >> 1) * u32(q.y) + ((u32(q.x) & 0xffff) >> 1)) & 0xffff;
 			rc::wr16(c.mem, queue + (tail & 0xffff) * 2, static_cast<uint16_t>(index));
-			virtual_at(c, depth, tile_by_index(c, depth, map, static_cast<int32_t>(index)).addr, Tile::set_landmass,
+			virtual_at(c, depth, tile_by_index(c, depth, map, static_cast<int32_t>(index)).addr, Tile::set_landmass_slot,
 			           {u32(id)});
 			++local.tile_count();
 			++tail;

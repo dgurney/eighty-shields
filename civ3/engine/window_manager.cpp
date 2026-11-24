@@ -92,7 +92,7 @@ CIV3_CDECL(window_unregister_root) {
 	while (i < root_count(c) && root(c, i) != window) ++i;
 	if (i >= root_count(c)) return c.eax;
 	set_root_count(c, root_count(c) - 1);
-	civ3::call_virtual(c, window, Window::close);
+	civ3::call_virtual(c, window, Window::close_slot);
 	for (; i < root_count(c); ++i) set_root(c, i, root(c, i + 1));
 	return c.eax;
 }

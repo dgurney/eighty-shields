@@ -673,12 +673,12 @@ template <class M> void set_governor(rc::Cpu& c, uint32_t depth, M message) {
 	}
 }
 
-// The territory of the unit's tile (Tile::get_territory, in al), called
+// The territory of the unit's tile (Tile::get_territory_slot, in al), called
 // with `depth` bytes of the frame kept.
 int32_t territory_under(rc::Cpu& c, uint32_t depth, Unit unit) {
 	const Map map = the_map(c);
 	const int32_t index = static_cast<int32_t>((u32((map.width() >> 1) * unit.y()) + ((u32(unit.x()) & 0xffff) >> 1)) & 0xffff);
-	return static_cast<uint8_t>(virtual_at(c, depth, direct_at<map::tile>(c, depth, map, index).addr, Tile::get_territory));
+	return static_cast<uint8_t>(virtual_at(c, depth, direct_at<map::tile>(c, depth, map, index).addr, Tile::get_territory_slot));
 }
 
 } // namespace
@@ -730,10 +730,10 @@ void un_election(rc::Cpu& c, MpObject self) {
 	const Map map = the_map(c);
 	for (uint32_t i = 0; i < map.tile_count(); ++i) {
 		const Tile t = direct_at<map::tile>(c, depth, map, static_cast<int32_t>(i));
-		if (static_cast<uint8_t>(t.call_virtual(c, Tile::is_water)) &&
-		    static_cast<int32_t>(t.call_virtual(c, Tile::terrain_type)) != lake)
+		if (static_cast<uint8_t>(t.call_virtual(c, Tile::is_water_slot)) &&
+		    static_cast<int32_t>(t.call_virtual(c, Tile::terrain_type_slot)) != lake)
 			continue;
-		++land[t.call_virtual(c, Tile::get_territory) & 0xff];
+		++land[t.call_virtual(c, Tile::get_territory_slot) & 0xff];
 		++total_land;
 	}
 	const IdList cities = the_city_list(c);

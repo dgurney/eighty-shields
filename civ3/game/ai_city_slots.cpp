@@ -87,7 +87,7 @@ int32_t wrapped(int32_t v, int32_t size, bool wraps) {
 }
 bool on_map(const Map& m, int32_t x, int32_t y) { return x >= 0 && x < m.width() && y >= 0 && y < m.height(); }
 int32_t defenders_wanted(Cpu& c, uint32_t depth, const City& city) {
-	return static_cast<int32_t>(civ3::virtual_at(c, depth, city.addr, City::defenders_wanted));
+	return static_cast<int32_t>(civ3::virtual_at(c, depth, city.addr, City::defenders_wanted_slot));
 }
 int32_t defenders_here(Cpu& c, uint32_t depth, const City& city) {
 	return civ3::direct_at<civ3::map::count_units_at>(c, depth, int32_t{city.x()}, int32_t{city.y()}, defenders_filter, 1, -1, -1);
@@ -172,7 +172,7 @@ bool ai_keeps(rc::Cpu& c, City city, int32_t type) {
 	constexpr uint32_t depth = 0x18;
 	const units::Stack walk{c, c.esp - 8};
 	if (defenders_here(c, depth, city) <= defenders_wanted(c, depth, city)) return true;
-	const int32_t best = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_defender, {0, 0}));
+	const int32_t best = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_defender_slot, {0, 0}));
 	if (best == -1) return true;
 	if (unit_type(c, type).defence() < unit_type(c, best).defence()) return false;
 	int32_t strong = 0;
@@ -216,7 +216,7 @@ bool ai_has_polluted_tile(rc::Cpu& c, City city) {
 		around.at(city, k, x, y);
 		if (!on_map(map, x, y)) continue;
 		if (!direct_at<controls_tile>(c, depth, city, k, true)) continue;
-		if (static_cast<uint8_t>(virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::has_pollution_or_craters, {0}))) return true;
+		if (static_cast<uint8_t>(virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::has_pollution_or_craters_slot, {0}))) return true;
 	}
 	return false;
 }
@@ -318,7 +318,7 @@ void assign_citizens(rc::Cpu& c, City city, uint32_t keep) {
 		}
 		for (int32_t swaps = 0;;) {
 			++swaps;
-			const auto worst = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::worst_worked_tile));
+			const auto worst = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::worst_worked_tile_slot));
 			if (worst == 0) break;
 			const int32_t better = best_free(inlined, false);
 			if (better == 0) break;
@@ -366,9 +366,9 @@ int32_t ai_tiles_without_jobs(rc::Cpu& c, City city, uint32_t exact) {
 		around.at(city, k, x, y);
 		if (!on_map(map, x, y)) continue;
 		if (tile_at(c, depth, x, y).landmass_of(c) != land) continue;
-		const auto territory = static_cast<uint8_t>(virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::get_territory));
+		const auto territory = static_cast<uint8_t>(virtual_at(c, depth, tile_at(c, depth, x, y).addr, Tile::get_territory_slot));
 		if (territory != city.owner()) continue;
-		if (!virtual_at(c, depth, city.addr, City::instruct_worker, {u32(x), u32(y), exact, 0})) ++count;
+		if (!virtual_at(c, depth, city.addr, City::instruct_worker_slot, {u32(x), u32(y), exact, 0})) ++count;
 	}
 	return count;
 }
@@ -400,7 +400,7 @@ void ai_rush_unit(rc::Cpu& c, City city) {
 		    return (kinds & biq::Building::wonder) != biq::Building::wonder &&
 		           (kinds & biq::Building::small_wonder) != biq::Building::small_wonder && b.spaceship_part() == -1;
 	    }())
-		virtual_at(c, depth, city.addr, City::ai_set_production, {0});
+		virtual_at(c, depth, city.addr, City::ai_set_production_slot, {0});
 	if (direct_at<shields_toward_order>(c, depth, city) <= 0) return;
 	Field<int32_t>(c.mem, type.addr) = city.order().type();
 	Field<int32_t>(c.mem, id.addr) = city.order().id();
@@ -471,15 +471,15 @@ void ai_take_wonder(rc::Cpu& c, City city) {
 		Field<int32_t>(c.mem, type.addr) = chosen.order().type();
 		Field<int32_t>(c.mem, id.addr) = chosen.order().id();
 		direct_at<set_production>(c, depth, city, chosen.order().type().get(), chosen.order().id().get(), 0u);
-		virtual_at(c, depth, chosen.addr, City::take_wonder);
+		virtual_at(c, depth, chosen.addr, City::take_wonder_slot);
 		return;
 	}
 	const int32_t net = city.yields()[City::shields_net];
 	const int32_t turns_of = net < 1 ? 1 : net;
 	if (direct_at<shields_toward_order>(c, depth, city) >= times(turns_of, 8)) {
-		virtual_at(c, depth, city.addr, City::build_costliest);
+		virtual_at(c, depth, city.addr, City::build_costliest_slot);
 	} else {
-		virtual_at(c, depth, city.addr, City::ai_set_production, {0});
+		virtual_at(c, depth, city.addr, City::ai_set_production_slot, {0});
 	}
 }
 
@@ -531,7 +531,7 @@ bool ai_flags(rc::Cpu& c, City city, gaddr<int32_t> flags, gaddr<uint8_t> holds,
 	const bool away = direct_at<players::capital_landmass>(c, depth, player(c, city.owner())) != land;
 	const IdList units = the_unit_list(c);
 	const auto counts = [&](const Unit& u) {
-		return virtual_at(c, depth, city.addr, City::counts_unit, {u.addr, none}) != 0;
+		return virtual_at(c, depth, city.addr, City::counts_unit_slot, {u.addr, none}) != 0;
 	};
 	if (direct_at<map::in_bounds>(c, depth, map, int32_t{city.x()}, int32_t{city.y()})) {
 		for (int32_t id = walk.first(tile_at(c, depth, city.x(), city.y()), depth); id != -1; id = walk.after()) {

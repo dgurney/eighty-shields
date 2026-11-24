@@ -83,7 +83,7 @@ constexpr uint32_t player_size = sizeof(Player::Layout);
 constexpr uint32_t fast_workers = 5, double_work = 0x40000;
 // The last arguments of the worker's check for enemies near.
 constexpr int32_t enemies_kind = 0x31;
-// The terrains (Tile::terrain_type, base_terrain) the jobs treat apart.
+// The terrains (Tile::terrain_type_slot, base_terrain) the jobs treat apart.
 constexpr int32_t tundra = 3, forest = 7, coast = 0xb;
 // The overlay bits (Tile::overlays): an airfield, a radar tower, an outpost,
 // a pine forest, the craters, and the forest harvested once (features); the
@@ -261,7 +261,7 @@ void work_simple_job(rc::Cpu& c, Unit u, int32_t job) {
 	const Tile t = tile_there(c, depth, x, y);
 	const int32_t movement = direct_at<tile::movement_cost>(c, depth, t);
 	const int32_t cost = times(job_of(c, map_job(c, job).worker_job()).turns(), movement);
-	tile_call(c, depth, t, Tile::terrain_type);
+	tile_call(c, depth, t, Tile::terrain_type_slot);
 	const int32_t progress = u.job_progress();
 	u.job_progress() = plus(direct_at<units::job_rate>(c, depth, u, job), progress);
 	u.job() = job;
@@ -287,49 +287,49 @@ void work_simple_job(rc::Cpu& c, Unit u, int32_t job) {
 		if (v.state() == plus(job, job_states)) stop(v);
 	});
 
-	const bool was_forest = static_cast<int32_t>(tile_call(c, depth, t, Tile::terrain_type)) == forest;
+	const bool was_forest = static_cast<int32_t>(tile_call(c, depth, t, Tile::terrain_type_slot)) == forest;
 	uint32_t removes = map_job(c, job).removes();
 	const uint32_t adds = map_job(c, job).adds();
-	if (terrain_of(c, tile_call(c, depth, t, Tile::terrain_type)).worker_job() == job) {
-		if (job == Job::plant_forest && static_cast<int32_t>(tile_call(c, depth, t, Tile::base_terrain)) == tundra)
-			tile_call(c, depth, t, Tile::set_flags, {features, pine_bit, none, none});
-		const uint32_t to = tile_call(c, depth, t, Tile::terrain_rule_70);
+	if (terrain_of(c, tile_call(c, depth, t, Tile::terrain_type_slot)).worker_job() == job) {
+		if (job == Job::plant_forest && static_cast<int32_t>(tile_call(c, depth, t, Tile::base_terrain_slot)) == tundra)
+			tile_call(c, depth, t, Tile::set_flags_slot, {features, pine_bit, none, none});
+		const uint32_t to = tile_call(c, depth, t, Tile::terrain_rule_70_slot);
 		direct_at<map::change_tile_terrain>(c, depth, the_map(c), static_cast<int32_t>(to), x, y);
 	}
 	// A fortress or barricade takes the place of an airfield, radar tower
 	// or outpost.
 	if ((job == Job::fortress || job == Job::barricade) &&
-	    static_cast<uint8_t>(tile_call(c, depth, t, Tile::has_building))) {
-		if (tile_has(c, depth, t, Tile::has_airfield)) {
-			const auto id = static_cast<int16_t>(tile_call(c, depth, t, Tile::get_building));
+	    static_cast<uint8_t>(tile_call(c, depth, t, Tile::has_building_slot))) {
+		if (tile_has(c, depth, t, Tile::has_airfield_slot)) {
+			const auto id = static_cast<int16_t>(tile_call(c, depth, t, Tile::get_building_slot));
 			if (const uint32_t b = IdList(c, globals::airbase_list).object(id))
 				method_at(c, depth, civ3_airfield_remove, b, {1});
 		}
-		if (tile_has(c, depth, t, Tile::has_radar))
+		if (tile_has(c, depth, t, Tile::has_radar_slot))
 			method_at(c, depth, civ3_map_remove_radar_tower, globals::map, {u32(x), u32(y)});
 		if (tile_has(c, depth, t, Tile::has_outpost))
 			method_at(c, depth, civ3_map_remove_outpost, globals::map, {u32(x), u32(y)});
 	}
 	if (job >= Job::plant_forest && job <= Job::clear_wetlands &&
-	    static_cast<uint8_t>(tile_call(c, depth, t, Tile::is_landmark)))
-		tile_call(c, depth, t, Tile::set_landmark, {0});
+	    static_cast<uint8_t>(tile_call(c, depth, t, Tile::is_landmark_slot)))
+		tile_call(c, depth, t, Tile::set_landmark_slot, {0});
 	switch (job) {
 	case Job::mine: case Job::irrigation: case Job::fortress: case Job::barricade: case Job::road:
 	case Job::railroad: case Job::plant_forest: case Job::airfield: case Job::radar_tower: case Job::outpost:
-		tile_call(c, depth, t, Tile::set_unknown_24, {0});
+		tile_call(c, depth, t, Tile::set_unknown_24_slot, {0});
 		break;
 	default:
 		break;
 	}
 	if (job == Job::clear_damage && !tile_has(c, depth, t, Tile::has_pollution) && tile_has(c, depth, t, Tile::has_craters))
 		removes |= craters_bit;
-	tile_call(c, depth, t, Tile::clear_flags, {0, removes, u32(x), u32(y)});
+	tile_call(c, depth, t, Tile::clear_flags_slot, {0, removes, u32(x), u32(y)});
 	direct_at<tile::set_flags_by>(c, depth, tile_there(c, depth, x, y), 0, adds, x, y, u);
 
 	// A forest's first harvest gives its shields to a city of the owner's
 	// near that takes them.
-	if (was_forest && static_cast<int32_t>(tile_call(c, depth, t, Tile::terrain_type)) != forest &&
-	    !(tile_call(c, depth, t, Tile::get_features) & harvested_bit)) {
+	if (was_forest && static_cast<int32_t>(tile_call(c, depth, t, Tile::terrain_type_slot)) != forest &&
+	    !(tile_call(c, depth, t, Tile::get_features_slot) & harvested_bit)) {
 		const Map map = the_map(c);
 		City city{c.mem, 0};
 		for (int32_t k = 1; k < harvest_tiles; ++k) {
@@ -359,7 +359,7 @@ void work_simple_job(rc::Cpu& c, Unit u, int32_t job) {
 				          {u32(x), u32(y), globals::str_harvest_forest, 1});
 			}
 		}
-		tile_call(c, depth, t, Tile::set_flags, {features, harvested_bit, none, none});
+		tile_call(c, depth, t, Tile::set_flags_slot, {features, harvested_bit, none, none});
 	}
 	redraw_if_seen(c, depth, depth, u, x, y);
 	method_at(c, depth, civ3_unit_clear_worker_animation, globals::unit_art, {u.addr});
@@ -412,8 +412,8 @@ bool can_do_worker_job(rc::Cpu& c, Player p, int32_t job, int32_t x, int32_t y, 
 	constexpr uint32_t depth = 0x18;
 	const uint32_t form = call_at(c, depth, civ3_get_popup_form);
 	const auto tile = [&] { return tile_there(c, depth, x, y); };
-	const auto territory = [&] { return static_cast<uint8_t>(tile_call(c, depth, tile(), Tile::get_territory)); };
-	const auto terrain = [&] { return terrain_of(c, tile_call(c, depth, tile(), Tile::terrain_type)); };
+	const auto territory = [&] { return static_cast<uint8_t>(tile_call(c, depth, tile(), Tile::get_territory_slot)); };
+	const auto terrain = [&] { return terrain_of(c, tile_call(c, depth, tile(), Tile::terrain_type_slot)); };
 	switch (job) {
 	case Job::airfield:
 	case Job::outpost:
@@ -444,13 +444,13 @@ bool can_do_worker_job(rc::Cpu& c, Player p, int32_t job, int32_t x, int32_t y, 
 		if (!method_at(c, depth, civ3_tile_road_bonus, tile().addr)) return false;
 		break;
 	case Job::clear_damage:
-		if (!tile_has(c, depth, tile(), Tile::has_pollution_or_craters)) return false;
+		if (!tile_has(c, depth, tile(), Tile::has_pollution_or_craters_slot)) return false;
 		break;
 	case Job::fortress:
 		if (!terrain().allow_forts()) return false;
 		break;
 	case Job::barricade:
-		if (!terrain().allow_forts() || !tile_has(c, depth, tile(), Tile::has_fortress) ||
+		if (!terrain().allow_forts() || !tile_has(c, depth, tile(), Tile::has_fortress_slot) ||
 		    tile_has(c, depth, tile(), Tile::has_barricade))
 			return false;
 		break;
@@ -464,7 +464,7 @@ bool can_do_worker_job(rc::Cpu& c, Player p, int32_t job, int32_t x, int32_t y, 
 	if (tech != -1 && (tech == Field<int32_t>(c.mem, globals::scenario_tech_count) ||
 	                   !(the_game(c).per_tech_1()[u32(tech)] & bit(p.id()))))
 		return false;
-	const auto overlays = [&] { return tile_call(c, depth, tile(), Tile::get_overlays, {0}); };
+	const auto overlays = [&] { return tile_call(c, depth, tile(), Tile::get_overlays_slot, {0}); };
 	if (overlays() & map_job(c, job).adds()) return false;
 	const uint32_t needs = map_job(c, job).needs();
 	if ((overlays() & needs) != needs) return false;
@@ -510,7 +510,7 @@ void set_flags_by(rc::Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t x, in
 		if (mask & outpost_bit) direct_at<units::build_outpost>(c, depth, u);
 		if (mask & radar_bit) direct_at<units::build_radar_tower>(c, depth, u);
 	}
-	tile_call(c, depth, t, Tile::set_flags, {u32(kind), mask, u32(x), u32(y)});
+	tile_call(c, depth, t, Tile::set_flags_slot, {u32(kind), mask, u32(x), u32(y)});
 }
 
 } // namespace civ3::tile
@@ -528,7 +528,7 @@ int32_t corner_base_terrains(rc::Cpu& c, Map m, int32_t x, int32_t y) {
 		int32_t base = coast;
 		if (on_map(m, cx, cy)) {
 			const Tile t{c.mem, virtual_at(c, depth, m.addr, Map::tile_xy_slot, {u32(cx), u32(cy)})};
-			base = static_cast<int32_t>(tile_call(c, depth, t, Tile::base_terrain));
+			base = static_cast<int32_t>(tile_call(c, depth, t, Tile::base_terrain_slot));
 		}
 		counts[u32(base) & 15] += 1;
 	}
@@ -545,15 +545,15 @@ int32_t corner_base_terrains(rc::Cpu& c, Map m, int32_t x, int32_t y) {
 void change_tile_terrain(rc::Cpu& c, Map m, int32_t terrain, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0x1c;
 	const uint32_t dx = c.esp - 0xc, dy = c.esp - 8;
-	const uint32_t old_base = tile_call(c, depth, tile_inline(c, x, y), Tile::base_terrain);
-	const uint32_t old_terrain = tile_call(c, depth, tile_there(c, depth, x, y), Tile::terrain_type);
-	tile_call(c, depth, tile_inline(c, x, y), Tile::set_terrain_at, {u32(terrain), u32(x), u32(y)});
-	if (tile_call(c, depth, tile_there(c, depth, x, y), Tile::base_terrain) == old_base) return;
+	const uint32_t old_base = tile_call(c, depth, tile_inline(c, x, y), Tile::base_terrain_slot);
+	const uint32_t old_terrain = tile_call(c, depth, tile_there(c, depth, x, y), Tile::terrain_type_slot);
+	tile_call(c, depth, tile_inline(c, x, y), Tile::set_terrain_at_slot, {u32(terrain), u32(x), u32(y)});
+	if (tile_call(c, depth, tile_there(c, depth, x, y), Tile::base_terrain_slot) == old_base) return;
 	bool kept = true;
 	for (int32_t k = 0; kept && k < 4; ++k)
 		kept = direct_at<corner_base_terrains>(c, depth, m, plus(x, k / 2 - (k & 1)), plus(y, (k + 1) / 2 - 1)) >= 4;
 	if (!kept) {
-		tile_call(c, depth, tile_there(c, depth, x, y), Tile::set_terrain_at, {old_terrain, u32(x), u32(y)});
+		tile_call(c, depth, tile_there(c, depth, x, y), Tile::set_terrain_at_slot, {old_terrain, u32(x), u32(y)});
 		return;
 	}
 	const auto neighbours = [&](uint32_t slot) {
@@ -566,9 +566,9 @@ void change_tile_terrain(rc::Cpu& c, Map m, int32_t terrain, int32_t x, int32_t 
 			if (on_map(m, nx, ny)) tile_call(c, depth, tile_there(c, depth, nx, ny), slot, {features, redraw_bit, none, none});
 		}
 	};
-	neighbours(Tile::set_flags);
+	neighbours(Tile::set_flags_slot);
 	virtual_at(c, depth, m.addr, map_redraw_slot);
-	neighbours(Tile::clear_flags);
+	neighbours(Tile::clear_flags_slot);
 }
 
 } // namespace civ3::map

@@ -61,11 +61,7 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "platform/host/autotest.h"
-#include "rc/log.h"
-#include "rc/runtime.h"
-#ifdef RC_STACK_AUDIT
-#include "rc/audit.h"
-#endif
+#include "civ3/guest/inspect.h"
 
 #include <algorithm>
 #include <cinttypes>
@@ -87,32 +83,6 @@ namespace civ3::state {
 namespace {
 
 class Hasher;
-
-// Whether v is in the exe's image, which is no loaded module: below its
-// SizeOfImage from its base.
-bool in_exe(uint32_t v) {
-	constexpr uint32_t exe = 0x400000;
-	static const uint32_t exe_size = rc::rd32(rc::mem(), exe + rc::rd32(rc::mem(), exe + 0x3C) + 0x50);
-	return v - exe < exe_size;
-}
-
-// Whether v is an address of guest memory or of an image: a pointer, for
-// the ranges record (below).
-bool is_address(uint32_t v) {
-	if (v < 0x10000) return false;
-	// The exe's image, and the modules' places, looked up again now and then,
-	// for those loaded later.
-	if (in_exe(v)) return true;
-	static std::vector<std::pair<uint32_t, uint32_t>> modules;
-	static uint32_t lookups = 0;
-	if (lookups++ % 0x100000 == 0) {
-		modules.clear();
-		for (const rc::LoadedModule* m : rc::loaded_modules()) modules.emplace_back(m->base, m->size);
-	}
-	for (const auto& [base, size] : modules)
-		if (v - base < size) return true;
-	return rc::vm_is_committed(v, 1);
-}
 
 // What the ranges record (CIV3R_RANGES, below) learns of the walk's values:
 // for each base (a static object, an element of an array in one, or an
@@ -220,10 +190,9 @@ template <class V> concept walked = requires(Hasher& h, const V& v) { visit(h, v
 
 class Hasher {
 public:
-	Hasher(uint8_t* mem, std::FILE* dump, std::vector<std::pair<uint32_t, uint32_t>>* covered)
-	    : mem_(mem), dump_(dump), covered_(covered) {}
+	Hasher(std::FILE* dump, std::vector<std::pair<uint32_t, uint32_t>>* covered)
+	    : dump_(dump), covered_(covered) {}
 
-	uint8_t* mem() const { return mem_; }
 	uint64_t value() const { return h_; }
 	// The walk's values go to `r` too (the ranges record), by base and field.
 	void record(Ranges* r) { ranges_ = r; }
@@ -320,7 +289,7 @@ public:
 		cover(p.addr, 4);
 		const uint64_t bytes = count > 0 ? static_cast<uint64_t>(count) * elem_size<P> : 0;
 		leaf_addr_ = p.addr;
-		if (!bytes || bytes > 0xFFFFFFFFu - p.get() || !rc::vm_is_committed(p.get(), static_cast<uint32_t>(bytes))) {
+		if (!bytes || bytes > 0xFFFFFFFFu - p.get() || !inspect::readable(p.get(), static_cast<uint32_t>(bytes))) {
 			pointer(p.get());
 			return;
 		}
@@ -339,14 +308,13 @@ public:
 		const Path path(*this, name);
 		cover(f.addr, 4);
 		const uint32_t a = f.get();
-		if (!a || !rc::vm_is_committed(a, 1)) {
+		if (!a || !inspect::readable(a, 1)) {
 			leaf_addr_ = f.addr;
 			pointer(a);
 			return;
 		}
-		uint32_t n = 0;
-		while (rc::vm_is_committed(a + n, 1) && mem_[a + n]) ++n;
-		const std::string_view s(reinterpret_cast<const char*>(mem_ + a), n);
+		const std::string_view s = inspect::string(a);
+		const uint32_t n = static_cast<uint32_t>(s.size());
 		mix(s.data(), s.size());
 		cover(a, n + 1);
 		mark_ = marked(a, n + 1);
@@ -370,21 +338,21 @@ public:
 	// diff.
 	void bytes(int64_t index, uint32_t a, uint32_t n) {
 		const Path path(*this, index);
-		mix(mem_ + a, n);
+		mix(inspect::bytes(a), n);
 		cover(a, n);
 		mark_ = marked(a, n);
 		char text[24] = {};
-		if (dump_) std::snprintf(text, sizeof text, "%016" PRIx64, rc::fnv1a64(mem_ + a, n, rc::kFnvBasis));
+		if (dump_) std::snprintf(text, sizeof text, "%016" PRIx64, inspect::fnv1a64(inspect::bytes(a), n, inspect::kFnvBasis));
 		leaf('b', n, text);
 	}
 
 	// A pointer field that the walk goes through otherwise (a map's tiles),
 	// for the ranges alone: it changes no hash.
-	void note(const char* name, uint32_t field_addr) {
+	template<class P> void note(const char* name, const Ptr<P>& field) {
 		if (!ranges_) return;
 		const Path path(*this, name);
-		leaf_addr_ = field_addr;
-		record_pointer(rc::rd32(mem_, field_addr));
+		leaf_addr_ = field.addr;
+		record_pointer(field.get());
 	}
 
 	// A guest address that a uint32_t field holds.
@@ -450,8 +418,8 @@ private:
 	// A heap object's liveness check (Instance): its own vtable, else the
 	// heap object `parent` is reached through, which owns it.
 	std::pair<uint32_t, uint32_t> heap_check(uint32_t addr, const Base* parent) const {
-		if (rc::vm_is_committed(addr, 4))
-			if (const uint32_t v = rc::rd32(mem_, addr); in_exe(v)) return {addr, v};
+		if (inspect::readable(addr, 4))
+			if (const uint32_t v = inspect::object<Field<uint32_t>>(addr).get(); inspect::in_exe(v)) return {addr, v};
 		return parent ? std::pair{parent->check_addr, parent->check} : std::pair{0u, 0u};
 	}
 	struct Index {
@@ -570,7 +538,7 @@ private:
 			ValueStat* v = stat(addr, std::is_signed_v<I> ? (number_ ? 'I' : 'i') : (number_ ? 'U' : 'u'), sizeof(T));
 			if (!v) return;
 			if constexpr (sizeof(T) == 4) {
-				if (!number_ && is_address(static_cast<uint32_t>(value))) {
+				if (!number_ && inspect::is_address(static_cast<uint32_t>(value))) {
 					++v->addresses;
 					return;
 				}
@@ -590,7 +558,7 @@ private:
 	// bits.
 	template <class T> void any(const Field<T>& f) {
 		if (ranges_) record_value(f.addr, f.get());
-		mix(mem_ + f.addr, sizeof(T));
+		mix(inspect::bytes(f.addr), sizeof(T));
 		cover(f.addr, sizeof(T));
 		mark_ = marked(f.addr, sizeof(T));
 		char text[48] = {};
@@ -643,13 +611,12 @@ private:
 			leaf('p', 0, "null");
 			return;
 		}
-		for (const rc::LoadedModule* m : rc::loaded_modules())
-			if (a - m->base < m->size) {
-				mix(&a, 4);
-				if (dump_) std::snprintf(text, sizeof text, "%s+%#x", m->name.c_str(), a - m->base);
-				leaf('p', 1, text);
-				return;
-			}
+		if (const auto module = inspect::module_offset(a)) {
+			mix(&a, 4);
+			if (dump_) std::snprintf(text, sizeof text, "%.*s+%#x", static_cast<int>(module->name.size()), module->name.data(), module->offset);
+			leaf('p', 1, text);
+			return;
+		}
 		const auto it = objects_.upper_bound(a);
 		if (it != objects_.begin() && a < std::prev(it)->second.end) {
 			const auto& [base, o] = *std::prev(it);
@@ -669,7 +636,7 @@ private:
 		leaf('p', 3, "elsewhere");
 	}
 
-	void mix(const void* p, size_t n) { h_ = rc::fnv1a64(p, n, h_); }
+	void mix(const void* p, size_t n) { h_ = inspect::fnv1a64(p, n, h_); }
 	// The guest bytes the walk hashed, for CIV3R_VALUE_COVERAGE.
 	void cover(uint32_t a, uint32_t n) {
 		if (covered_ && n) covered_->emplace_back(a, n);
@@ -685,16 +652,7 @@ private:
 	}
 	// What the heap audit knows of the bytes, for the dump.
 	const char* marked(uint32_t a, uint32_t n) const {
-#ifdef RC_STACK_AUDIT
-		if (dump_ && rc::audit::heap_shadow && rc::audit::heap_marked(a, n)) {
-			for (uint32_t k = 0; k < n; ++k)
-				if (rc::audit::heap_shadow[a + k] & rc::audit::heap_unset) return " (unset)";
-			return " (freed)";
-		}
-#else
-		(void)a, (void)n;
-#endif
-		return "";
+		return dump_ ? inspect::heap_mark(a, n) : "";
 	}
 	static std::string quoted(std::string_view s) {
 		std::string out = "\"";
@@ -711,10 +669,9 @@ private:
 		return out + "\"";
 	}
 
-	uint8_t* mem_;
 	std::FILE* dump_;
 	std::vector<std::pair<uint32_t, uint32_t>>* covered_;
-	uint64_t h_ = rc::kFnvBasis;
+	uint64_t h_ = inspect::kFnvBasis;
 	uint64_t elsewhere_ = 0;
 	const char* mark_ = "";
 	std::string path_;
@@ -848,11 +805,11 @@ void visit(Hasher& h, const Tile& t) {
 void visit(Hasher& h, const MapJob& j) { h.fields(j, {}, {"adds"}); }
 void visit(Hasher& h, const Map& m) {
 	h.fields(m, {"tiles"});
-	h.note("tiles", m.tiles().addr);
+	h.note("tiles", m.tiles());
 	h.group("tiles", [&] {
 		for (uint32_t i = 0; i < m.tile_count(); ++i) {
 			const Ptr<Tile> t = m.tiles()[i];
-			if (t.get() && rc::vm_is_committed(t.get(), sizeof(TileLayout))) h.at(i, *t);
+			if (t.get() && inspect::readable(t.get(), sizeof(TileLayout))) h.at(i, *t);
 			else h.at(i, t);
 		}
 	});
@@ -911,7 +868,7 @@ void visit(Hasher& h, const City& c) {
 	const IdList citizens = c.citizens();
 	h.group("citizen_objects", [&] {
 		for (int32_t id = 0; id <= citizens.last(); ++id)
-			if (const uint32_t a = citizens.object(id)) h.at(id, Citizen(h.mem(), a));
+			if (const uint32_t a = citizens.object(id)) h.at(id, inspect::object<Citizen>(a));
 	});
 }
 
@@ -921,8 +878,8 @@ void visit(Hasher& h, const TripleList& l) {
 	h.fields(l, {"head", "tail"});
 	h.group("nodes", [&] {
 		uint32_t a = l.head().get();
-		for (int32_t i = 0; i < l.count() && a && rc::vm_is_committed(a, sizeof(TripleNodeLayout)); ++i) {
-			const TripleNode n(h.mem(), a);
+		for (int32_t i = 0; i < l.count() && a && inspect::readable(a, sizeof(TripleNodeLayout)); ++i) {
+			const TripleNode n = inspect::object<TripleNode>(a);
 			h.at(i, n.item());
 			a = n.next().get();
 		}
@@ -986,13 +943,14 @@ void visit(Hasher& h, const TradeNet& t) {
 // constructors copy from their frames or arguments are left out.
 template <class V> void std_list(Hasher& h, const char* name, uint32_t head, int32_t count) {
 	h.group(name, [&] {
-		if (!head || !rc::vm_is_committed(head, sizeof(ListNodeLayout))) return;
-		uint32_t a = ListNode(h.mem(), head).next();
-		for (int32_t i = 0; i < count && a != head && rc::vm_is_committed(a, sizeof(ListNodeLayout)); ++i) {
-			const uint32_t item = ListNode(h.mem(), a).value();
-			if (item && rc::vm_is_committed(item, sizeof(typename V::Layout))) h.at(i, V(h.mem(), item));
-			else h.at(i, Field<uint32_t>(h.mem(), a + offsetof(ListNodeLayout, value)));
-			a = ListNode(h.mem(), a).next();
+		if (!head || !inspect::readable(head, sizeof(ListNodeLayout))) return;
+		uint32_t a = inspect::object<ListNode>(head).next();
+		for (int32_t i = 0; i < count && a != head && inspect::readable(a, sizeof(ListNodeLayout)); ++i) {
+			const ListNode node = inspect::object<ListNode>(a);
+			const uint32_t item = node.value();
+			if (item && inspect::readable(item, sizeof(typename V::Layout))) h.at(i, inspect::object<V>(item));
+			else h.at(i, node.value());
+			a = node.next();
 		}
 	});
 }
@@ -1027,7 +985,7 @@ void write_coverage(const char* dir, int n, std::vector<std::pair<uint32_t, uint
 	std::FILE* f = std::fopen((base + "_covered.txt").c_str(), "w");
 	if (!f) {
 		RC_ERROR("CIV3R_VALUE_COVERAGE: cannot write %s_covered.txt", base.c_str());
-		rc::process_exit(1);
+		inspect::process_exit(1);
 	}
 	uint64_t from = 0, to = 0;
 	for (const auto& [a, size] : covered) {
@@ -1041,17 +999,17 @@ void write_coverage(const char* dir, int n, std::vector<std::pair<uint32_t, uint
 	std::fclose(f);
 	if (!(f = std::fopen((base + "_hle.txt").c_str(), "w"))) {
 		RC_ERROR("CIV3R_VALUE_COVERAGE: cannot write %s_hle.txt", base.c_str());
-		rc::process_exit(1);
+		inspect::process_exit(1);
 	}
 	platform::host::autotest::write_allocations(f);
 	std::fclose(f);
 #ifdef RC_STACK_AUDIT
-	if (rc::audit::heap_shadow) {
+	if (inspect::has_heap_audit()) {
 		if (!(f = std::fopen((base + "_blocks.txt").c_str(), "w"))) {
 			RC_ERROR("CIV3R_VALUE_COVERAGE: cannot write %s_blocks.txt", base.c_str());
-			rc::process_exit(1);
+			inspect::process_exit(1);
 		}
-		rc::audit::write_heap_blocks(f);
+		inspect::write_heap_blocks(f);
 		std::fclose(f);
 	}
 #endif
@@ -1059,10 +1017,10 @@ void write_coverage(const char* dir, int n, std::vector<std::pair<uint32_t, uint
 
 // The walk of the game's state, from its static objects.
 void walk(Hasher& h) {
-	uint8_t* const mem = h.mem();
-	const Scenario scenario(mem, globals::scenario);
+	const GlobalMemory memory = inspect::memory();
+	const Scenario scenario = the_scenario(memory);
 	const Map map = scenario.map();
-	const IdList units(mem, globals::unit_list), cities(mem, globals::city_list);
+	const IdList units = the_unit_list(memory), cities = the_city_list(memory);
 
 	h.building_count = scenario.building_count();
 	h.unit_type_count = scenario.unit_type_count();
@@ -1079,7 +1037,7 @@ void walk(Hasher& h) {
 		const uint32_t a = cities.object(id);
 		h.object("city", -1, id, a, sizeof(CityLayout));
 		if (!a) continue;
-		const IdList citizens = City(mem, a).citizens();
+		const IdList citizens = inspect::object<City>(a).citizens();
 		for (int32_t k = 0; k <= citizens.last(); ++k)
 			h.object("citizen", id, k, citizens.object(k), sizeof(CitizenLayout));
 	}
@@ -1104,29 +1062,28 @@ void walk(Hasher& h) {
 	sections(h, "UNIT", scenario.units(), scenario.unit_count());
 	sections(h, "WSIZ", scenario.world_sizes(), scenario.world_size_count());
 
-	h("game", Game(mem, globals::game));
+	h("game", the_game(memory));
 	h("scenario", scenario);
-	h("players", Array<Player, Player::count>(mem, globals::players));
+	h("players", the_players(memory));
 	h("unit_list", units);
 	h.group("units", [&] {
 		for (int32_t id = 0; id <= units.last(); ++id)
-			if (const uint32_t a = units.object(id)) h.at(id, Unit(mem, a));
+			if (const uint32_t a = units.object(id)) h.at(id, inspect::object<Unit>(a));
 	});
 	h("city_list", cities);
 	h.group("cities", [&] {
 		for (int32_t id = 0; id <= cities.last(); ++id)
-			if (const uint32_t a = cities.object(id)) h.at(id, City(mem, a));
+			if (const uint32_t a = cities.object(id)) h.at(id, inspect::object<City>(a));
 	});
-	h("tile_units", TileUnits(mem, globals::tile_units));
-	h("trade_net", TradeNet(mem, globals::trade_net));
-	h("replay", Replay(mem, globals::replay));
+	h("tile_units", the_tile_units(memory));
+	h("trade_net", the_trade_net(memory));
+	h("replay", the_replay(memory));
 	// The C runtime's rand: the hand-written one's state, or the original's
 	// in the main thread's data block.
 	if (const platform::host::autotest::RandState state = platform::host::autotest::rand_state()) {
 		h.as_numbers([&] { h.host_dword("holdrand", state()); });
-	} else {
-		const uint32_t tls = rc::current_thread()->teb + 0xE10 + 4 * rc::rd32(mem, globals::__tlsindex);
-		if (const uint32_t ptd = rc::rd32(mem, tls)) h.as_numbers([&] { h("holdrand", Field<uint32_t>(mem, ptd + 0x14)); });
+	} else if (const auto field = inspect::original_holdrand()) {
+		h.as_numbers([&] { h("holdrand", *field); });
 	}
 }
 
@@ -1137,7 +1094,7 @@ uint64_t value_hash(std::FILE* dump, uint64_t& elsewhere) {
 	const int n = n_hash++;
 	const char* coverage_dir = std::getenv("CIV3R_VALUE_COVERAGE");
 	std::vector<std::pair<uint32_t, uint32_t>> covered;
-	Hasher h(rc::mem(), dump, coverage_dir ? &covered : nullptr);
+	Hasher h(dump, coverage_dir ? &covered : nullptr);
 	walk(h);
 	elsewhere = h.elsewhere();
 	if (coverage_dir) write_coverage(coverage_dir, n, covered);
@@ -1317,7 +1274,7 @@ void setup_record() {
 		std::FILE* f = std::fopen(path, "r");
 		if (!f) {
 			RC_ERROR("CIV3R_RANGES_PROBES: cannot read %s", path);
-			rc::process_exit(1);
+			inspect::process_exit(1);
 		}
 		char fn[256], name[256];
 		unsigned addr = 0, size = 0;
@@ -1325,13 +1282,13 @@ void setup_record() {
 			r.probes[fn].push_back({std::string("g:") + name, addr, size});
 		std::fclose(f);
 	}
-	rc::at_process_exit(write_record);
+	inspect::at_process_exit(write_record);
 }
 
 void walk_ranges() {
 	Record& r = record();
 	r.ranges.instances.clear();
-	Hasher h(rc::mem(), nullptr, nullptr);
+	Hasher h(nullptr, nullptr);
 	h.record(&r.ranges);
 	walk(h);
 	++r.ranges.walks;
@@ -1347,7 +1304,7 @@ bool still_there(const Instance& instance, bool check_allocation = true) {
 	} else if (!instance.fixed) {
 		return false;
 	}
-	return !instance.check_addr || (rc::vm_is_committed(instance.check_addr, 4) && rc::rd32(rc::mem(), instance.check_addr) == instance.check);
+	return !instance.check_addr || inspect::probe(instance.check_addr, 4) == instance.check;
 }
 
 // The innermost object of the last walk that `a` is in, as its base and
@@ -1393,9 +1350,8 @@ void ranges_call(const char* name, const rc::Cpu& c) {
 	}
 	FunctionStat& fs = *at;
 	++fs.calls;
-	uint8_t* const mem = rc::mem();
 	const auto add = [&](InputStat& in, uint32_t v, uint32_t size) {
-		const bool pointer = size == 4 && is_address(v);
+		const bool pointer = size == 4 && inspect::is_address(v);
 		in.add(v, size, pointer);
 		if (!pointer) return;
 		const uint64_t allocation_revision = platform::host::autotest::allocation_revision();
@@ -1409,20 +1365,10 @@ void ranges_call(const char* name, const rc::Cpu& c) {
 		in.last_allocation_revision = allocation_revision;
 		if (in.last_pointee.first) ++in.pointees[in.last_pointee];
 	};
-	add(fs.fixed[0], c.eax, 4);
-	add(fs.fixed[1], c.ecx, 4);
-	add(fs.fixed[2], c.edx, 4);
-	const bool whole = rc::vm_is_committed(c.esp + 4, 4 * stack_args);
-	for (int k = 0; k < stack_args; ++k) {
-		const uint32_t a = c.esp + 4 + 4 * static_cast<uint32_t>(k);
-		if (!whole && !rc::vm_is_committed(a, 4)) break;
-		add(fs.fixed[3 + k], rc::rd32(mem, a), 4);
-	}
+	inspect::call_inputs(c, stack_args, [&](size_t k, uint32_t v) { add(fs.fixed[k], v, 4); });
 	for (size_t k = 0; k < fs.probes.size(); ++k) {
 		const Probe& p = fs.probes[k];
-		if (!rc::vm_is_committed(p.addr, p.size)) continue;
-		const uint32_t v = p.size == 1 ? rc::rd8(mem, p.addr) : p.size == 2 ? rc::rd16(mem, p.addr) : rc::rd32(mem, p.addr);
-		add(fs.probed[k], v, p.size);
+		if (const auto v = inspect::probe(p.addr, p.size)) add(fs.probed[k], *v, p.size);
 	}
 	if (r.every && r.calls % r.every == 0 && r.walks_left) {
 		--r.walks_left;

@@ -218,7 +218,7 @@ civ3::Scenario civ3::scenario::construct_base(Cpu& c, Scenario s) {
 	direct<set_title>(c, version, gaddr<const char>(globals::ansi_empty));
 	civ3::call_method(c, civ3_biq_game_setup_construct, s.game_setup().addr);
 	const biq::Rules rules = s.rules();
-	rules.vtable() = globals::rules_vtable;
+	rules.vtable() = CIV3_VTABLE(rules_vtable);
 	rules.spaceship_parts() = nullptr;
 	rules.culture_level_names() = nullptr;
 	civ3::call_method(c, civ3_biq_rules_reset, rules.addr);

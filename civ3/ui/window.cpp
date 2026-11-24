@@ -53,7 +53,7 @@ void window_open(rc::Cpu& c, Window self, uint32_t how) {
 	if (self.style() & Window::open_style) return;
 	if (!(self.style() & Window::made)) return;
 	const uint32_t depth = rect_depth;
-	virtual_at(c, depth, self.addr, Window::opening);
+	virtual_at(c, depth, self.addr, Window::opening_slot);
 	self.state() |= Window::opened;
 	if (!(self.flags() & Window::keeps_hover)) {
 		set_state(c, window_state::hovered_window, 0);
@@ -65,11 +65,11 @@ void window_open(rc::Cpu& c, Window self, uint32_t how) {
 	if (!(how & Window::no_fit))
 		method_at(c, depth, civ3_window_fit, self.addr,
 		          {u32(self.area_right() - self.area_left()), u32(self.area_bottom() - self.area_top())});
-	if (!(how & Window::no_paint)) virtual_at(c, depth, self.addr, Window::paint);
-	if (self.refreshed_with()) virtual_at(c, depth, self.refreshed_with(), Window::refresh);
+	if (!(how & Window::no_paint)) virtual_at(c, depth, self.addr, Window::paint_slot);
+	if (self.refreshed_with()) virtual_at(c, depth, self.refreshed_with(), Window::refresh_slot);
 	const ControlList controls = self.controls();
 	if (controls.count()) {
-		if (const uint32_t control = focused(c, controls)) virtual_at(c, depth, control, Window::set_focus, {1});
+		if (const uint32_t control = focused(c, controls)) virtual_at(c, depth, control, Window::set_focus_slot, {1});
 	}
 	// The rectangle it covers, from its own corner: on the screen for a
 	// child, else the one it is made with.
@@ -89,7 +89,7 @@ void window_open(rc::Cpu& c, Window self, uint32_t how) {
 }
 
 void window_close(rc::Cpu& c, Window self) {
-	call_virtual(c, self.addr, Window::closing);
+	call_virtual(c, self.addr, Window::closing_slot);
 	if (rc::rd32(c.mem, globals::window_captured) == self.addr) call_method(c, civ3_window_release_capture, self.addr);
 	if (rc::rd32(c.mem, globals::tooltip_owner) == self.addr) call(c, civ3_tooltip_hide);
 	// The hover is forgotten where it is on this window or one it holds.
@@ -103,12 +103,12 @@ void window_close(rc::Cpu& c, Window self) {
 	}
 	if (state(c, window_state::input) == self.addr) {
 		set_state(c, window_state::input, 0);
-		call_virtual(c, self.addr, Window::released);
+		call_virtual(c, self.addr, Window::released_slot);
 	}
 	if (state(c, window_state::input2) == self.addr) set_state(c, window_state::input2, 0);
 	if (!(self.style() & Window::open_style)) return;
 	self.style() &= ~Window::open_style;
-	if (state(c, window_state::modal_window) == self.addr) call_virtual(c, self.addr, Window::end_modal);
+	if (state(c, window_state::modal_window) == self.addr) call_virtual(c, self.addr, Window::end_modal_slot);
 	call(c, civ3_windows_update);
 	if (const uint32_t jgl = rc::rd32(c.mem, globals::jgl)) call_virtual(c, jgl, jgl_changed, {0});
 	tell(c, 0, self.closed_hook());
@@ -154,7 +154,7 @@ void window_refresh(rc::Cpu& c, Form self) {
 	// The original leaves in ecx what window_shown left there: the hook
 	// takes no `this`.
 	if (const uint32_t hook = self.draw_hook()) civ3::call_indirect(c, hook);
-	call_virtual(c, self.addr, Window::paint);
+	call_virtual(c, self.addr, Window::paint_slot);
 	w.state() &= ~Window::painting;
 	call_method(c, civ3_window_blit, self.addr);
 }
@@ -177,8 +177,8 @@ void window_focus(rc::Cpu& c, Window self, uint32_t control) {
 	if (control == old) return;
 	set_focus_lost(c, old);
 	if (!control_list_has(c, controls, control)) return;
-	if (old && controls.count() > 1) call_virtual(c, old, Window::set_focus, {0});
-	if (const uint32_t now = focused(c, controls)) call_virtual(c, now, Window::set_focus, {1});
+	if (old && controls.count() > 1) call_virtual(c, old, Window::set_focus_slot, {0});
+	if (const uint32_t now = focused(c, controls)) call_virtual(c, now, Window::set_focus_slot, {1});
 }
 
 } // namespace civ3::ui

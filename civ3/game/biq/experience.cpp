@@ -7,15 +7,15 @@
 #include "civ3/guest/override.h"
 
 // The name, then the numbers as one group. Returns fseek's result.
-CIV3_THISCALL(biq_experience_read, 1) {
-	const civ3::biq::Experience r(c, c.ecx);
-	const uint32_t f = A(0);
-	civ3::biq::RecordReader in(c, f, r.unread().addr);
-	in.read_length(r.unread().addr);
-	in.field(r.name().addr, 0x20);
-	in.group({{r.base_hit_points().addr, 4}, {r.retreat_bonus().addr, 4}});
+int32_t civ3::biq::experience::read(rc::Cpu& c, Experience r, gaddr<CrtFile> file) {
+	RecordReader in(c, file, r.unread().addr);
+	in.read_length();
+	in.field(r.name());
+	in.fields(r.base_hit_points(), r.retreat_bonus());
 	return in.finish();
 }
+
+CIV3_ADAPTER(biq_experience_read, civ3::biq::experience::read);
 
 // write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
 // in the reader's order. Returns fseek's result.

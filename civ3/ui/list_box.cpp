@@ -162,7 +162,7 @@ void list_box_select_row(rc::Cpu& c, ListBox self, int32_t row, int32_t notify) 
 			update_holder(c, w.window().parent());
 		}
 	}
-	call_virtual(c, w.addr, Window::refresh);
+	call_virtual(c, w.addr, Window::refresh_slot);
 }
 
 int32_t list_box_refresh(rc::Cpu& c, ListBox self) {
@@ -188,7 +188,7 @@ int32_t list_box_refresh(rc::Cpu& c, ListBox self) {
 	if (const uint32_t parent = w.window().parent())
 		call_virtual(c, parent, parent_selected, {u32(direct<list_box_selected_id>(c, b))});
 	if (const uint32_t parent = w.window().parent()) update_holder(c, parent);
-	if (shown) call_virtual(c, w.addr, Window::refresh);
+	if (shown) call_virtual(c, w.addr, Window::refresh_slot);
 	return 0;
 }
 

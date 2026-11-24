@@ -84,11 +84,11 @@ constexpr int32_t key_return = 0xd, key_escape = 0x1b;
 constexpr int32_t pedia_civilization = 0xc, pedia_civilizations = 0xd;
 
 void sound(rc::Cpu& c, uint32_t depth, uint32_t s) { call_at(c, depth, civ3_play_sound_effect, {s}); }
-void refresh(rc::Cpu& c, uint32_t depth, PlayerSetup self) { virtual_at(c, depth, self.addr, Window::refresh); }
+void refresh(rc::Cpu& c, uint32_t depth, PlayerSetup self) { virtual_at(c, depth, self.addr, Window::refresh_slot); }
 void finish(rc::Cpu& c, uint32_t depth, PlayerSetup self, int32_t result, uint32_t s) {
 	self.result() = result;
 	sound(c, depth, s);
-	virtual_at(c, depth, self.addr, Window::close);
+	virtual_at(c, depth, self.addr, Window::close_slot);
 }
 
 int32_t spot_at(rc::Cpu& c, uint32_t depth, PlayerSetup self, int32_t x, int32_t y) {
@@ -367,10 +367,10 @@ void player_setup_name_leader(rc::Cpu& c, PlayerSetup self) {
 			const auto name = [&](uint32_t into, uint32_t own, uint32_t slot) {
 				copy_str(c, into, !empty(c, own) ? own : virtual_at(c, depth, record(c, self.civilization()), slot));
 			};
-			name(adjective_at, l.adjective().addr, biq::Civilization::get_adjective);
-			name(formal_at, l.formal_name().addr, biq::Civilization::get_name);
+			name(adjective_at, l.adjective().addr, biq::Civilization::get_adjective_slot);
+			name(formal_at, l.formal_name().addr, biq::Civilization::get_name_slot);
 			name(name_at, l.leader_name().addr, biq::Civilization::get_leader_name);
-			name(noun_at, l.noun().addr, biq::Civilization::get_noun);
+			name(noun_at, l.noun().addr, biq::Civilization::get_noun_slot);
 			name(title_at, l.leader_title().addr, biq::Civilization::get_leader_title);
 			gender = !empty(c, l.leader_name().addr) ? l.gender().get()
 			                                         : biq::Civilization(c, record(c, self.civilization())).leader_gender().get();
@@ -431,7 +431,7 @@ void player_setup_picker_open(rc::Cpu& c, PlayerSetupPicker self) {
 	drop.lines() = 0;
 	const auto own = [&] { return int32_t{screen.civs()[u32(self.player().get())]}; };
 	const auto add = [&](uint32_t text, int32_t id) { method_at(c, depth, civ3_picker_add, self.addr, {text, u32(id)}); };
-	const auto civ_name = [&](int32_t civ) { return call_virtual(c, record(c, civ), biq::Civilization::get_name); };
+	const auto civ_name = [&](int32_t civ) { return call_virtual(c, record(c, civ), biq::Civilization::get_name_slot); };
 	// Its own first (none, random or a civilization), then none, random and
 	// each civilization that no one has and is playable, but its own.
 	{

@@ -60,6 +60,10 @@
 // it as a T (civ3/guest/global.h).
 #define CIV3_GLOBAL(accessor, name, ...) CIV3_GLOBAL_IN(civ3, accessor, name, __VA_ARGS__)
 
+// The image names this member of a global object in its own right.
+#define CIV3_GLOBAL_MEMBER(object, layout, field) \
+	static_assert(::civ3::globals::field == ::civ3::globals::object + offsetof(layout, field))
+
 // A string or constant of the exe's, in source (civ3/guest/literal.h):
 // `name`, of civ3/overrides.toml's [globals], a T of the value given.
 // CIV3_STRING takes its type from the string, NUL included.

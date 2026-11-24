@@ -176,7 +176,7 @@ void disease(rc::Cpu& c, City city) {
 		const int32_t index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + (u32(x) >> 1)) & 0xffff);
 		const Tile t = direct_at<map::tile>(c, depth, map, index);
 		if (int32_t{direct_at<map::tile>(c, depth, map, index).city_area()} != city.id()) continue;
-		const auto kind = [&] { return static_cast<int32_t>(virtual_at(c, depth, t.addr, Tile::terrain_type)); };
+		const auto kind = [&] { return static_cast<int32_t>(virtual_at(c, depth, t.addr, Tile::terrain_type_slot)); };
 		// The original's bound passes one past the last terrain, whose
 		// record it reads past the scenario's 14; where that counts, the
 		// original's count lands on its return address (docs/re/departures.md,
@@ -263,8 +263,8 @@ void meltdown(rc::Cpu& c, City city) {
 			const int32_t y = direct_at<map::wrap_y>(c, loop, map, static_cast<int32_t>(u32(city.y()) + u32(Field<int32_t>(c.mem, dy.addr))));
 			if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
 			const int32_t index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + (u32(x) >> 1)) & 0xffff);
-			if (static_cast<uint8_t>(virtual_at(c, loop, direct_at<map::tile>(c, loop, map, index).addr, Tile::is_water))) continue;
-			virtual_at(c, loop, direct_at<map::tile>(c, loop, map, index).addr, Tile::set_flags,
+			if (static_cast<uint8_t>(virtual_at(c, loop, direct_at<map::tile>(c, loop, map, index).addr, Tile::is_water_slot))) continue;
+			virtual_at(c, loop, direct_at<map::tile>(c, loop, map, index).addr, Tile::set_flags_slot,
 			           {0, Tile::pollution, u32(x), u32(y)});
 		}
 	}

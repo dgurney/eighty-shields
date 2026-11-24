@@ -62,9 +62,9 @@ constexpr int32_t key_return = 0xd, key_escape = 0x1b, key_f1 = 0x70, key_f8 = 0
 
 bool function_key(int32_t key) { return key >= key_f1 && key <= key_f11 && key != key_f8; }
 
-void close(rc::Cpu& c, VictoryStatus self) { call_virtual(c, self.addr, Window::close); }
+void close(rc::Cpu& c, VictoryStatus self) { call_virtual(c, self.addr, Window::close_slot); }
 void reset(rc::Cpu& c, VictoryStatus self) { call_method(c, civ3_victory_status_reset, self.addr); }
-void refresh(rc::Cpu& c, VictoryStatus self) { call_virtual(c, self.addr, Window::refresh); }
+void refresh(rc::Cpu& c, VictoryStatus self) { call_virtual(c, self.addr, Window::refresh_slot); }
 
 // The range of the graph converted to the axis it now has, through the
 // history's turns from the first: each end the last turn's whose other
@@ -329,7 +329,7 @@ void victory_status_set_up(rc::Cpu& c, VictoryStatus self, bool small) {
 	rc::wr8(c.mem, globals::temp_str, 0);
 	append(c, globals::temp_str, label_text(c, depth, label::exit));
 	direct_at<button_set_tooltip>(c, depth, close_button, gaddr<const char>(globals::temp_str));
-	virtual_at(c, depth, close_button.addr, Window::close);
+	virtual_at(c, depth, close_button.addr, Window::close_slot);
 
 	// The scroll bar, where the ranking lists more than its rows.
 	self.scroll() = 0;
@@ -341,9 +341,9 @@ void victory_status_set_up(rc::Cpu& c, VictoryStatus self, bool small) {
 		method_at(c, depth, civ3_scroll_bar_create, bar.addr, {u32(left + 0x3b0), u32(top + 0x74), 0x14, 0xec, self.addr, 0, 0});
 		direct_at<scroll_bar_set_range>(c, depth, bar, 0, listed - VictoryStatus::ranking_rows);
 		direct_at<scroll_bar_set_position>(c, depth, bar, self.scroll().get());
-		virtual_at(c, depth, bar.addr, Window::open, {0});
+		virtual_at(c, depth, bar.addr, Window::open_slot, {0});
 		Field<uint8_t>(c.mem, globals::victory_status_scrolls) = 1;
-		virtual_at(c, depth, bar.addr, Window::close);
+		virtual_at(c, depth, bar.addr, Window::close_slot);
 	} else {
 		Field<uint8_t>(c.mem, globals::victory_status_scrolls) = 0;
 	}
@@ -367,9 +367,9 @@ void victory_status_show(rc::Cpu& c, VictoryStatus self) {
 		self.range_to() = h.last()->year();
 	}
 	direct<window_open>(c, self.form().window(), 0u);
-	virtual_at(c, 0, self.close_button().addr, Window::open, {0});
+	virtual_at(c, 0, self.close_button().addr, Window::open_slot, {0});
 	call(c, civ3_close_popups, {0});
-	virtual_at(c, 0, self.addr, Window::run, {0, 0, 0});
+	virtual_at(c, 0, self.addr, Window::run_slot, {0, 0, 0});
 	if (const uint32_t key = self.key_after()) {
 		const uint32_t window = virtual_at(c, 0, rc::rd32(c.mem, globals::jgl), jgl_object::window);
 		civ3::platform_at<platform::timer::post>(c, 0, window, 0x100, key, 0);

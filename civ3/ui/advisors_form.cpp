@@ -68,7 +68,7 @@ int32_t tab_at(int32_t x, int32_t y) {
 bool leave_screen(rc::Cpu& c, F self) {
 	if (const uint32_t s = screen(c, self)) {
 		if (!static_cast<uint8_t>(call_virtual(c, s, F::can_close))) return false;
-		call_virtual(c, screen(c, self), Window::close);
+		call_virtual(c, screen(c, self), Window::close_slot);
 		rc::wr8(c.mem, globals::map_redraw, 1);
 	}
 	return true;
@@ -78,10 +78,10 @@ void refresh_screen(rc::Cpu& c, F self) {
 	if (!screen(c, self)) return;
 	direct<window_refresh>(c, self.form());
 	if (static_cast<uint8_t>(call_virtual(c, screen(c, self), F::shows_itself)))
-		call_virtual(c, screen(c, self), Window::open, {0});
+		call_virtual(c, screen(c, self), Window::open_slot, {0});
 	if (self.current() != 5) return;
 	direct<window_refresh>(c, self.form());
-	call_virtual(c, screen(c, self), Window::refresh);
+	call_virtual(c, screen(c, self), Window::refresh_slot);
 }
 
 // The screen chosen, where it is another and the one shown may close.
@@ -89,7 +89,7 @@ void choose(rc::Cpu& c, F self, int32_t which) {
 	if (which >= 8 || which == self.current() || !leave_screen(c, self)) return;
 	self.current() = which;
 	if (!shown(c, self.addr)) return;
-	call_virtual(c, self.addr, Window::refresh);
+	call_virtual(c, self.addr, Window::refresh_slot);
 	refresh_screen(c, self);
 }
 
@@ -134,12 +134,12 @@ int32_t advisors_key(rc::Cpu& c, F self, int32_t character, int32_t key) {
 	constexpr int32_t f1 = 0x70, f6 = 0x75, f7 = 0x76, f11 = 0x7a;
 	if (key == 0xd || key == 0x1b) {
 		call(c, civ3_play_sound_effect, {0x15});
-		call_virtual(c, self.addr, Window::close);
+		call_virtual(c, self.addr, Window::close_slot);
 		direct<window_refresh>(c, Form(c, globals::main_gui));
 		return 1;
 	}
 	if (key >= f7 && key <= f11) {
-		call_virtual(c, self.addr, Window::close);
+		call_virtual(c, self.addr, Window::close_slot);
 		self.key_after() = key;
 		return 1;
 	}
@@ -151,7 +151,7 @@ int32_t advisors_key(rc::Cpu& c, F self, int32_t character, int32_t key) {
 	if (!may) return 1;
 	self.current() = tab;
 	if (shown(c, self.addr)) {
-		call_virtual(c, self.addr, Window::refresh);
+		call_virtual(c, self.addr, Window::refresh_slot);
 		direct<advisors_refresh>(c, self);
 	}
 	return 1;
@@ -232,13 +232,13 @@ void advisors_draw(rc::Cpu& c, F self) {
 		call_method(c, civ3_sprite_draw, tab_sprite(self, tab, self.current() == tab ? 2 : 0),
 		            {surface, u32(tab_x), u32(tab_y(tab)), 0});
 	const uint32_t s = screen(c, self);
-	if (s && shown(c, s)) call_virtual(c, screen(c, self), Window::refresh);
+	if (s && shown(c, s)) call_virtual(c, screen(c, self), Window::refresh_slot);
 }
 
 void advisors_button(rc::Cpu& c, F self, int32_t id) {
 	if (id) return;
 	call_method(c, civ3_sound_play, globals::advisors_close_sound);
-	call_virtual(c, self.addr, Window::close);
+	call_virtual(c, self.addr, Window::close_slot);
 	direct<window_refresh>(c, Form(c, globals::main_gui));
 }
 
@@ -249,7 +249,7 @@ void advisors_pass_on(rc::Cpu& c, F self, uint32_t a, uint32_t b, uint32_t d) {
 
 void advisors_close(rc::Cpu& c, F self) {
 	if (!shown(c, self.addr) || !leave_screen(c, self)) return;
-	call_virtual(c, self.addr, Window::end_modal);
+	call_virtual(c, self.addr, Window::end_modal_slot);
 	direct<window_close>(c, Window(c, self.addr));
 }
 
@@ -262,7 +262,7 @@ void advisors_open(rc::Cpu& c, F self, int32_t which) {
 	direct<window_open>(c, Window(c, self.addr), 0u);
 	refresh_screen(c, self);
 	call(c, civ3_close_popups, {0});
-	call_virtual(c, self.addr, Window::run, {0, 0, 0});
+	call_virtual(c, self.addr, Window::run_slot, {0, 0, 0});
 	if (const int32_t key = self.key_after()) {
 		const uint32_t window = call_virtual(c, rc::rd32(c.mem, globals::jgl), jgl_object::window);
 		platform::timer::post(c, window, 0x100, u32(key), 0);

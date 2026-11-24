@@ -192,12 +192,12 @@ int32_t context_menu_open(rc::Cpu& c, ContextMenu self, int32_t x, int32_t y, in
 		wr32(c, input_capture + 4, 0);
 	}
 	wr32(c, globals::menu_open, self.addr);
-	call_virtual(c, self.addr, Window::run, {1, u32(flag), 0});
+	call_virtual(c, self.addr, Window::run_slot, {1, u32(flag), 0});
 	wr32(c, globals::menu_open, 0);
 	if (own) {
 		if (rd32(c, input_capture) == self.addr) {
 			wr32(c, input_capture, 0);
-			call_virtual(c, self.addr, Window::released);
+			call_virtual(c, self.addr, Window::released_slot);
 		}
 		if (rd32(c, input_capture + 4) == self.addr) wr32(c, input_capture + 4, 0);
 	}

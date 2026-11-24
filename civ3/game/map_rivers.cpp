@@ -103,24 +103,24 @@ Tile tile_by_index(Cpu& c, uint32_t depth, Map map, uint32_t index) {
 	return civ3::direct_at<civ3::map::tile_unchecked>(c, depth, map, static_cast<int32_t>(index));
 }
 bool is_water(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::is_water)) != 0;
+	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::is_water_slot)) != 0;
 }
 bool has_river(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::has_river)) != 0;
+	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::has_river_slot)) != 0;
 }
 uint8_t rivers_of(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_rivers));
+	return static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_rivers_slot));
 }
 int16_t landmass_of(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_landmass));
+	return static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, Tile::get_landmass_slot));
 }
 int32_t terrain_of(Cpu& c, uint32_t depth, Tile t) {
-	return static_cast<int32_t>(civ3::virtual_at(c, depth, t.addr, Tile::terrain_type));
+	return static_cast<int32_t>(civ3::virtual_at(c, depth, t.addr, Tile::terrain_type_slot));
 }
 // The terrain set at the tile, which tells the map's display nothing (x and
 // y -1).
 void set_terrain(Cpu& c, uint32_t depth, Tile t, int32_t terrain) {
-	civ3::virtual_at(c, depth, t.addr, Tile::set_terrain_at, {u32(terrain), 0xffffffff, 0xffffffff});
+	civ3::virtual_at(c, depth, t.addr, Tile::set_terrain_at_slot, {u32(terrain), 0xffffffff, 0xffffffff});
 }
 int32_t draw(Cpu& c, uint32_t depth, Random rng, uint32_t limit) {
 	return civ3::direct_at<civ3::random::draw>(c, depth, rng, limit) & 0xffff;
@@ -163,10 +163,10 @@ Place around_corner(Map map, int32_t x, int32_t y, uint32_t k) {
 // tests looks the terrain up itself.
 void look_up_terrain(Cpu& c, uint32_t depth, Map map, Place p, uint32_t record_at) {
 	const bool by_base =
-		static_cast<int32_t>(civ3::virtual_at(c, depth, tile_xy_of(c, depth, map, p).addr, Tile::terrain_rule_70)) != -1;
+		static_cast<int32_t>(civ3::virtual_at(c, depth, tile_xy_of(c, depth, map, p).addr, Tile::terrain_rule_70_slot)) != -1;
 	const uint32_t terrain =
-		civ3::virtual_at(c, depth, tile_xy_of(c, depth, map, p).addr, by_base ? Tile::base_terrain : Tile::terrain_type);
-	civ3::virtual_at(c, depth, map.addr, Map::scenario_record, {0x52524554, terrain, record_at});
+		civ3::virtual_at(c, depth, tile_xy_of(c, depth, map, p).addr, by_base ? Tile::base_terrain_slot : Tile::terrain_type_slot);
+	civ3::virtual_at(c, depth, map.addr, Map::scenario_record_slot, {0x52524554, terrain, record_at});
 }
 
 int32_t irrigation_bonus(Cpu& c, uint32_t depth, Tile t) {
@@ -414,7 +414,7 @@ void make_rivers(Cpu& c, Map map) {
 			const Place q = wrapped(map, plus(x, d.x), plus(y, d.y));
 			if (!low_words_on_map(map, q)) continue;
 			if (direct_at<river_crosses>(c, depth, map, x, y, q.x & 0xffff, q.y & 0xffff))
-				virtual_at(c, depth, tile_by_index(c, depth, map, i & 0xffff).addr, Tile::add_rivers,
+				virtual_at(c, depth, tile_by_index(c, depth, map, i & 0xffff).addr, Tile::add_rivers_slot,
 				           {1u << corner});
 		}
 	}
@@ -562,8 +562,8 @@ int32_t river_tile_appeal(Cpu& c, Map map, int32_t x, int32_t y, int32_t length,
 void add_river_edge(Cpu& c, Map map, int32_t x, int32_t y, bool ne_sw) {
 	const int32_t side = ne_sw;
 	const Place a = beside(x, y, side), b = beside(x, y, side + 2);
-	if (on_map(map, a)) virtual_at(c, 0, tile_xy_of(c, 0, map, a).addr, Tile::add_rivers, {ne_sw ? 0x80u : 0x20u});
-	if (on_map(map, b)) virtual_at(c, 0, tile_xy_of(c, 0, map, b).addr, Tile::add_rivers, {ne_sw ? 0x08u : 0x02u});
+	if (on_map(map, a)) virtual_at(c, 0, tile_xy_of(c, 0, map, a).addr, Tile::add_rivers_slot, {ne_sw ? 0x80u : 0x20u});
+	if (on_map(map, b)) virtual_at(c, 0, tile_xy_of(c, 0, map, b).addr, Tile::add_rivers_slot, {ne_sw ? 0x08u : 0x02u});
 }
 
 void clear_river_edge(Cpu& c, Map map, int32_t x, int32_t y, bool ne_sw) {

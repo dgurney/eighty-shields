@@ -5,6 +5,7 @@
 // the one it derives from.
 #pragma once
 
+#include "civ3/guest/virtual.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/timer.h"
 #include "civ3/ui/regions.h"
@@ -201,21 +202,21 @@ struct Window : View<Window, WindowLayout> {
 
 	// The vtable's slots that the hand-written code calls, all thiscall.
 	enum Slot : uint32_t {
-		open = 0x04,                   // (how): window_open
-		close = 0x08,                  // (): window_close
-		resize = 0x0c,                 // (width, height, a, b): window_resize, to the size
-		released = 0x10,               // (): the input it held let go
-		paint = 0x58,                  // (): its own drawing
-		key_down = 0x8c,               // (character, key): a key pressed, as the city screen's (city_form_key_down)
-		set_focus = 0xf0,              // (has): a control's, as it takes or loses the focus
-		closing = 0xf8,                // (): before it closes
-		opening = 0xfc,                // (): before it opens
-		run = 0x110,                   // (flags, a, 0): the modal loop, until the window closes; its result
-		end_modal = 0x114,             // (): window_end_modal
-		refresh = 0x124,               // (): window_refresh
-		present = 0x128,               // (): window_present with 0, its surface put on the screen
-		focus = 0x130,                 // (control): window_focus
-		reset = 0x170,                 // (): before it is made anew
+		open_slot = 0x04,                   // (how): window_open
+		close_slot = 0x08,                  // (): window_close
+		resize_slot = 0x0c,                 // (width, height, a, b): window_resize, to the size
+		released_slot = 0x10,               // (): the input it held let go
+		paint_slot = 0x58,                  // (): its own drawing
+		key_down_slot = 0x8c,               // (character, key): a key pressed, as the city screen's (city_form_key_down)
+		set_focus_slot = 0xf0,              // (has): a control's, as it takes or loses the focus
+		closing_slot = 0xf8,                // (): before it closes
+		opening_slot = 0xfc,                // (): before it opens
+		run_slot = 0x110,                   // (flags, a, 0): the modal loop, until the window closes; its result
+		end_modal_slot = 0x114,             // (): window_end_modal
+		refresh_slot = 0x124,               // (): window_refresh
+		present_slot = 0x128,               // (): window_present with 0, its surface put on the screen
+		focus_slot = 0x130,                 // (control): window_focus
+		reset_slot = 0x170,                 // (): before it is made anew
 	};
 	// window_open's `how`: without its paint, its fit to its area's size,
 	// or its register [guess].
@@ -224,6 +225,24 @@ struct Window : View<Window, WindowLayout> {
 		no_fit = 0x2,
 		no_register = 0x4,
 	};
+	// picker_field_close forwards the result (0x006214d0).
+	CIV3_VIRTUAL(close, close_slot, uint32_t())
+	CIV3_VIRTUAL(closing, closing_slot, void())
+	// file_browser_cancel forwards the result (0x0062abc0).
+	CIV3_VIRTUAL(end_modal, end_modal_slot, uint32_t())
+	CIV3_VIRTUAL(focus, focus_slot, void(gaddr<Window>))
+	CIV3_VIRTUAL(key_down, key_down_slot, uint32_t(uint32_t, int32_t))
+	// picker_open replaces only the low byte of the result (0x00621550).
+	CIV3_VIRTUAL(open, open_slot, uint32_t(uint32_t))
+	CIV3_VIRTUAL(opening, opening_slot, void())
+	CIV3_VIRTUAL(paint, paint_slot, void())
+	CIV3_VIRTUAL(present, present_slot, void())
+	CIV3_VIRTUAL(refresh, refresh_slot, void())
+	CIV3_VIRTUAL(released, released_slot, void())
+	CIV3_VIRTUAL(reset, reset_slot, void())
+	CIV3_VIRTUAL(resize, resize_slot, void(int32_t, int32_t, uint32_t, uint32_t))
+	CIV3_VIRTUAL(run, run_slot, int32_t(uint32_t, uint32_t, uint32_t))
+	CIV3_VIRTUAL(set_focus, set_focus_slot, void(uint32_t))
 };
 
 // The form (constructor `form_construct`, 0x00601e20;

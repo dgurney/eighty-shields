@@ -116,7 +116,7 @@ constexpr int32_t steps_generated = 5, steps_scenario = 0xe;
 int32_t rand_(Cpu& c, uint32_t depth) { return static_cast<int32_t>(civ3::call_at(c, depth, civ3_rand)); }
 bool seafaring_civ(Cpu& c, uint32_t depth, int32_t civ) {
 	const uint32_t record = civ3::the_scenario(c).civilizations().get() + u32(civ) * civ3::elem_size<civ3::biq::Civilization>;
-	return static_cast<uint8_t>(civ3::virtual_at(c, depth, record, civ3::biq::Civilization::has_trait,
+	return static_cast<uint8_t>(civ3::virtual_at(c, depth, record, civ3::biq::Civilization::has_trait_slot,
 	                                             {civ3::biq::Civilization::seafaring})) != 0;
 }
 bool playable(Cpu& c, uint32_t depth, int32_t civ) {
@@ -310,7 +310,7 @@ int32_t set_up(Cpu& c, int32_t mode) {
 	}
 	if (direct_at<prefs::read_int>(c, depth, gaddr<const char>(globals::str_grid_on), 0, 0) != 0 &&
 	    Field<int32_t>(c.mem, globals::map_grid_shown) == 0)
-		virtual_at(c, depth, globals::map_renderer, MapRenderer::toggle_grid);
+		virtual_at(c, depth, globals::map_renderer, MapRenderer::toggle_grid_slot);
 	const uint32_t steps = u32(count + (Field<uint32_t>(c.mem, globals::scenario_map_sections_loaded) != 0 ? steps_scenario : steps_generated));
 	method_at(c, depth, civ3_message_log_begin_progress, globals::main_gui, {steps, 1, 0});
 	direct_at<start_players>(c, depth, count, gaddr<int32_t>(civs), screen_civ, by_value<CustomLeader>{CustomLeader(c, leader)},

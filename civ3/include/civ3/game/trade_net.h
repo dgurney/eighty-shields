@@ -83,6 +83,8 @@ struct TradeNet : View<TradeNet, TradeNetLayout> {
 	            kept_frontier, kept_count, steps, frontier, count, connections)
 };
 
+CIV3_GLOBAL(the_trade_net, trade_net, TradeNet);
+
 namespace trade_net {
 
 // Whether two cities are connected for a player, or for -1 for either city's

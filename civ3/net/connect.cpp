@@ -43,7 +43,7 @@ uint8_t connect_direct(rc::Cpu& c, MpConnecting self, gaddr<const char> name, ga
 		direct_at<crt::fclose>(c, line_at, log);
 	}
 	direct_at<ui::window_open>(c, line_at, Window(c.mem, self.addr), 0u);
-	self.call_virtual(c, Window::run, {0, 0, 0});
+	self.call_virtual(c, Window::run_slot, {0, 0, 0});
 	if (!self.connected() && !self.cancelled()) {
 		direct<cancel_connect>(c);
 		const uint8_t r = direct<connect_direct>(c, MpConnecting(c.mem, globals::mp_connecting), name, address);

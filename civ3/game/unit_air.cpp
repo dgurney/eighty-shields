@@ -227,7 +227,7 @@ void disembark(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	const auto moves_on = [&] {
 		if (!direct_at<map::in_bounds>(c, depth, the_map(c), x, y)) return true;
 		if (u.x() == x && u.y() == y) return true;
-		const uint32_t terrain = tile_call(c, depth, tile_there(c, depth, x, y), Tile::terrain_type);
+		const uint32_t terrain = tile_call(c, depth, tile_there(c, depth, x, y), Tile::terrain_type_slot);
 		if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_terrain_impassable, u.addr, {terrain}))) return false;
 		if (static_cast<int32_t>(method_at(c, depth, civ3_unit_moves_left, u.addr)) <= 0) return false;
 		const int32_t holder = direct_at<map::holder_at>(c, depth, x, y, -1, true);
@@ -239,7 +239,7 @@ void disembark(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 		if (on_map(map, x, y) && !(u.x() == x && u.y() == y)) {
 			const uint32_t direction = method_at(c, depth, civ3_map_neighbor_index, globals::map,
 			                                     {u32(u.x()), u32(u.y()), u32(x), u32(y), 9});
-			virtual_at(c, depth, u.addr, Unit::step, {direction, 0});
+			virtual_at(c, depth, u.addr, Unit::step_slot, {direction, 0});
 		} else {
 			u.container() = -1;
 			method_at(c, depth, civ3_unit_set_state, u.addr, {0});
@@ -288,7 +288,7 @@ int32_t disembark_passengers(rc::Cpu& c, Unit t, int32_t x, int32_t y) {
 		if (v && v.container() == t.id()) [&] {
 			if (direct_at<map::in_bounds>(c, depth, the_map(c), x, y) &&
 			    !static_cast<uint8_t>(method_at(c, depth, civ3_unit_is_at, v.addr, {u32(x), u32(y)}))) {
-				const uint32_t terrain = tile_call(c, depth, direct_at<map::tile_at>(c, depth, x, y), Tile::terrain_type);
+				const uint32_t terrain = tile_call(c, depth, direct_at<map::tile_at>(c, depth, x, y), Tile::terrain_type_slot);
 				if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_terrain_impassable, v.addr, {terrain}))) return;
 				if (static_cast<int32_t>(method_at(c, depth, civ3_unit_moves_left, v.addr)) <= 0) return;
 				const int32_t holder = direct_at<map::holder_at>(c, depth, x, y, -1, true);
@@ -399,7 +399,7 @@ void land_airdrop(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 		else
 			method_at(c, depth, civ3_unit_despawn, u.addr, {0, 1, 0, 0, 0, 0, 0});
 	};
-	if (static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::is_water))) {
+	if (static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::is_water_slot))) {
 		fail();
 		return;
 	}
@@ -423,8 +423,8 @@ void airlift(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 4;
 	if (const City city = direct_at<map::city_at>(c, depth, u.x(), u.y())) {
 		city.status() |= airlifted;
-	} else if (static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, u.x(), u.y()), Tile::has_airfield, {0}))) {
-		const auto id = static_cast<int16_t>(tile_call(c, depth, tile_there(c, depth, u.x(), u.y()), Tile::get_building));
+	} else if (static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, u.x(), u.y()), Tile::has_airfield_slot, {0}))) {
+		const auto id = static_cast<int16_t>(tile_call(c, depth, tile_there(c, depth, u.x(), u.y()), Tile::get_building_slot));
 		if (const uint32_t base = IdList(c, globals::airbase_list).object(id)) Field<uint8_t>(c.mem, base + 0x30) = 1;
 	}
 	method_at(c, depth, civ3_unit_move, u.addr, {u32(x), u32(y)});
@@ -440,8 +440,8 @@ void rebase(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	method_at(c, depth, civ3_unit_move, u.addr, {u32(x), u32(y)});
 	u.moves_used() = plus(u.moves_used(), road_rate(c));
 	if (direct_at<tile::has_city>(c, depth, tile_there(c, depth, x, y))) return;
-	if (static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::has_airfield, {0})) &&
-	    static_cast<int32_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::building_owner)) == u.owner())
+	if (static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::has_airfield_slot, {0})) &&
+	    static_cast<int32_t>(tile_call(c, depth, tile_there(c, depth, x, y), Tile::building_owner_slot)) == u.owner())
 		return;
 	const Unit carrier = direct_at<select_transport>(c, depth, u, x, y, true);
 	if (!carrier) return;

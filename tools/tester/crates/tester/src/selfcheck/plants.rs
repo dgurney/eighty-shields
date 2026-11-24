@@ -114,8 +114,8 @@ CIV3_CDECL(is_single_player) {
 	return s != 4 && s != 5 && s != 2;
 }"#), fails: true },
     // A virtual call's, which the call log catches.
-    Plant { name: "tile_is_volcano", bug: r#"calls the method twice"#, code: File("game/tile_effects.cpp", &[(r#"bool is_volcano(rc::Cpu& c, Tile t) { return t.call_virtual(c, Tile::terrain_type) == Tile::volcano; }"#, r#"bool is_volcano(rc::Cpu& c, Tile t) { t.call_virtual(c, Tile::terrain_type); return t.call_virtual(c, Tile::terrain_type) == Tile::volcano; }"#, 1)]), fails: true },
-    Plant { name: "tile_is_volcano", bug: r#"passes the vtable as this"#, code: File("game/tile_effects.cpp", &[(r#"bool is_volcano(rc::Cpu& c, Tile t) { return t.call_virtual(c, Tile::terrain_type) == Tile::volcano; }"#, r#"bool is_volcano(rc::Cpu& c, Tile t) { const uint32_t vtable = rc::rd32(c.mem, t.addr); return civ3::call_thiscall(c, rc::rd32(c.mem, vtable + Tile::terrain_type), vtable) == Tile::volcano; }"#, 1)]), fails: true },
+    Plant { name: "tile_is_volcano", bug: r#"calls the method twice"#, code: File("game/tile_effects.cpp", &[(r#"bool is_volcano(rc::Cpu& c, Tile t) { return t.call_virtual(c, Tile::terrain_type_slot) == Tile::volcano; }"#, r#"bool is_volcano(rc::Cpu& c, Tile t) { t.call_virtual(c, Tile::terrain_type_slot); return t.call_virtual(c, Tile::terrain_type_slot) == Tile::volcano; }"#, 1)]), fails: true },
+    Plant { name: "tile_is_volcano", bug: r#"passes the vtable as this"#, code: File("game/tile_effects.cpp", &[(r#"bool is_volcano(rc::Cpu& c, Tile t) { return t.call_virtual(c, Tile::terrain_type_slot) == Tile::volcano; }"#, r#"bool is_volcano(rc::Cpu& c, Tile t) { const uint32_t vtable = rc::rd32(c.mem, t.addr); return civ3::call_thiscall(c, rc::rd32(c.mem, vtable + Tile::terrain_type_slot), vtable) == Tile::volcano; }"#, 1)]), fails: true },
     // The network layer's, which the call log catches.
     Plant { name: "mp_message_next", bug: r#"takes the message on a peek"#, code: File("net/layer_state.cpp", &[(r#"	if (!peek) received_drop_front(c);"#, r#"	received_drop_front(c);"#, 1)]), fails: true },
     Plant { name: "mp_message_send", bug: r#"addresses a message to the host by this machine's id"#, code: File("net/layer_state.cpp", &[(r#"	case to_host: message.to_id() = rc::rd32(c.mem, globals::mp_host_id); break;"#, r#"	case to_host: message.to_id() = rc::rd32(c.mem, globals::mp_local_id); break;"#, 1)]), fails: true },
@@ -342,7 +342,7 @@ CIV3_HAND_WRITTEN(strcmp);
 	if (flags & 1)"#, r#"	call_method(c, civ3_form_destruct, box.addr);
 	if (flags & 1)"#, 1)]), fails: true },
     Plant { name: "temp_file_destruct", bug: r#"deletes the file only where it is not there"#, code: File("game/save.cpp", &[(r#"direct<crt::_access>(c, temp.addr, 0) == 0"#, r#"direct<crt::_access>(c, temp.addr, 0) != 0"#, 1)]), fails: true },
-    Plant { name: "save_size", bug: r#"leaves the network game's queue out"#, code: File("game/save.cpp", &[(r#"	n += call_virtual(c, globals::mp_object + mp_queue, DataIO::record_size);
+    Plant { name: "save_size", bug: r#"leaves the network game's queue out"#, code: File("game/save.cpp", &[(r#"	n += call_virtual(c, globals::mp_object + mp_queue, DataIO::record_size_slot);
 "#, r#""#, 1)]), fails: true },
     Plant { name: "save_game", bug: r#"adds the ticks since the last save whether the clock moved past them or not"#, code: File("game/save.cpp", &[(r#"now > last ? now - last : now - last - 1"#, r#"now - last"#, 1)]), fails: true },
     Plant { name: "load_game", bug: r#"takes the minor version 1"#, code: File("game/save.cpp", &[(r#"if (minor == 1) return refused;"#, r#"if (minor == 2) return refused;"#, 1)]), fails: true },
@@ -365,7 +365,7 @@ CIV3_HAND_WRITTEN(strcmp);
     Plant { name: "biq_version_reset", bug: r#"gives the minor version 7"#, code: File("game/biq/scenario_file.cpp", &[(r#"version.minor() = 8;"#, r#"version.minor() = 7;"#, 1)]), fails: true },
     // The readers of the map's sections.
     Plant { name: "scenario_read_world_characteristics", bug: r#"resets the world size to 1"#, code: File("game/biq/map_sections.cpp", &[(r#"w.world_size() = 2;"#, r#"w.world_size() = 1;"#, 1)]), fails: true },
-    Plant { name: "scenario_read_tiles", bug: r#"gives the tiles' units 0"#, code: File("game/biq/map_sections.cpp", &[(r#"Tile::set_unit, {0xffffffff}"#, r#"Tile::set_unit, {0}"#, 1)]), fails: true },
+    Plant { name: "scenario_read_tiles", bug: r#"gives the tiles' units 0"#, code: File("game/biq/map_sections.cpp", &[(r#"Tile::set_unit_slot, {0xffffffff}"#, r#"Tile::set_unit_slot, {0}"#, 1)]), fails: true },
     Plant { name: "scenario_read_continents", bug: r#"leaves the clear's -1 in largest_sea"#, code: File("game/biq/map_sections.cpp", &[(r#"	map.largest_sea() = kept;
 "#, r#""#, 1)]), fails: true },
     // The writer, VER#'s writer and the section writers.
@@ -589,7 +589,7 @@ CIV3_ADAPTER(tile_at, planted_tile_at::tile_at);"#), fails: false },
     Plant { name: "credits_run", bug: r#"waits a millisecond short of the tick's time"#, code: File("ui/credits.cpp", &[(r#"self.ticked() + tick_ms + 1);"#, r#"self.ticked() + tick_ms);"#, 1)]), fails: true },
     Plant { name: "credits_run", bug: r#"ticks after the wait without the original's test"#, code: File("ui/credits.cpp", &[(r#"platform_at<platform::timer::wait_until>(c, 0, spins::Proven::credits_run_tick, self.ticked() + tick_ms + 1);"#, r#"platform_at<platform::timer::wait_until>(c, 0, spins::Proven::credits_run_tick, self.ticked() + tick_ms + 1);
 			self.ticked() = now();
-			virtual_at(c, 0, self.addr, Window::refresh);
+			virtual_at(c, 0, self.addr, Window::refresh_slot);
 			drain();"#, 1)]), fails: true },
     Plant { name: "credits_run", bug: r#"spins as the original does, without the wait"#, code: File("ui/credits.cpp", &[(r#"platform_at<platform::timer::wait_until>(c, 0, spins::Proven::credits_run_tick, self.ticked() + tick_ms + 1);"#, r#""#, 1)]), fails: false },
     // The victory screen's and the ranking's runs, which wait out their rounds where they repeat

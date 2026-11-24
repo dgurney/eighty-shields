@@ -175,7 +175,7 @@ int32_t next_row(int32_t row) { return (row + 1) % 9; }
 // screen refreshed. The next city's walk clears the units' first row after
 // centring the map, the previous city's before.
 void go_to(rc::Cpu& c, CityForm self, uint32_t other, bool rows_first) {
-	call_virtual(c, self.queue_window().addr, Window::close);
+	call_virtual(c, self.queue_window().addr, Window::close_slot);
 	direct<city_form_close_production>(c, self);
 	direct<city_form_close_queue>(c, self);
 	self.city() = other;
@@ -191,10 +191,10 @@ void go_to(rc::Cpu& c, CityForm self, uint32_t other, bool rows_first) {
 	direct<city_draw_citizens>(c, City(c, self.city()), self.form().surface().addr, UiRect(c, self.citizens_box().addr), uint8_t{0});
 	const Button draft = self.draft_button();
 	if (yes(call_method(c, civ3_city_can_draft, self.city(), {0})) && controls_inline(c, city()))
-		call_virtual(c, draft.addr, Window::open, {0});
+		call_virtual(c, draft.addr, Window::open_slot, {0});
 	else
-		call_virtual(c, draft.addr, Window::close);
-	call_virtual(c, self.addr, Window::refresh);
+		call_virtual(c, draft.addr, Window::close_slot);
+	call_virtual(c, self.addr, Window::refresh_slot);
 }
 
 // Whether the city list holds another city than `self`'s one: its count
@@ -229,9 +229,9 @@ void city_form_center(rc::Cpu& c, CityForm self) {
 
 void city_form_close_queue(rc::Cpu& c, CityForm self) {
 	if (!self.queue_shown()) return;
-	call_virtual(c, queue_list_form(self).addr, Window::close);
+	call_virtual(c, queue_list_form(self).addr, Window::close_slot);
 	self.queue_shown() = 0;
-	call_virtual(c, self.addr, Window::refresh);
+	call_virtual(c, self.addr, Window::refresh_slot);
 }
 
 void city_form_close_production(rc::Cpu& c, CityForm self) {
@@ -240,16 +240,16 @@ void city_form_close_production(rc::Cpu& c, CityForm self) {
 	direct<list_box_clear>(c, self.production_list().box());
 	self.list_shown() = 0;
 	if (call_method(c, civ3_window_shown, queue_list_form(self).addr) && self.queue_shown()) {
-		call_virtual(c, queue_list_form(self).addr, Window::close);
+		call_virtual(c, queue_list_form(self).addr, Window::close_slot);
 		self.queue_shown() = 0;
-		call_virtual(c, self.addr, Window::refresh);
+		call_virtual(c, self.addr, Window::refresh_slot);
 	}
 }
 
 void city_form_close(rc::Cpu& c, CityForm self) {
 	if (!self.open()) return;
 	self.open() = 0;
-	call_virtual(c, self.addr, Window::close);
+	call_virtual(c, self.addr, Window::close_slot);
 	// The main screen as the screen found it.
 	Field<uint8_t>(c.mem, globals::map_zoomed) = Field<uint8_t>(c.mem, globals::city_form_kept_zoom).get();
 	if (self.city()) {
@@ -258,7 +258,7 @@ void city_form_close(rc::Cpu& c, CityForm self) {
 		            {u32(int32_t{city.x()}), u32(int32_t{city.y()}), 0, 1, 0});
 	}
 	call_method(c, civ3_animator_run, globals::animator);
-	call_virtual(c, self.queue_window().addr, Window::close);
+	call_virtual(c, self.queue_window().addr, Window::close_slot);
 	if (self.list_shown()) {
 		direct<tagged_list_box_clear_values>(c, self.production_list());
 		direct<list_box_clear>(c, self.production_list().box());
@@ -277,10 +277,10 @@ void city_form_close(rc::Cpu& c, CityForm self) {
 	call_method(c, civ3_window_present, globals::main_screen, {0});
 	if (Field<uint8_t>(c.mem, globals::city_form_kept_log)) {
 		for (const uint32_t panel : {globals::turn_panel_1, globals::turn_panel_2, globals::turn_panel_3})
-			call_virtual(c, panel, Window::open, {0});
+			call_virtual(c, panel, Window::open_slot, {0});
 		if (!Field<uint8_t>(c.mem, globals::main_gui_open)) {
 			Field<uint8_t>(c.mem, globals::main_gui_open) = 1;
-			call_virtual(c, globals::main_gui, Window::refresh);
+			call_virtual(c, globals::main_gui, Window::refresh_slot);
 		} else {
 			direct<window_open>(c, Window(c, globals::main_gui), 0u);
 		}
@@ -334,7 +334,7 @@ void city_form_queue_set(rc::Cpu& c, CityForm self, int32_t type, int32_t id, in
 		direct<net::send_queue_set>(c, the_mp_object(c), city, type, id, row, add, selected);
 		return;
 	}
-	call_virtual(c, queue_list_form(self).addr, Window::close);
+	call_virtual(c, queue_list_form(self).addr, Window::close_slot);
 	call_method(c, civ3_sprite_draw, self.queue_box().addr, {queue_surface(self), 0, 0, 0});
 	// An improvement that the city has queued or builds is not queued again.
 	if (type == City::improvement) {
@@ -354,7 +354,7 @@ void city_form_queue_set(rc::Cpu& c, CityForm self, int32_t type, int32_t id, in
 
 void city_form_queue_changed(rc::Cpu& c, CityForm self, int32_t type, int32_t id, uint32_t add, int32_t row) {
 	if (multiplayer(c) && !call_method(c, civ3_window_shown, self.addr)) return;
-	call_virtual(c, queue_list_form(self).addr, Window::close);
+	call_virtual(c, queue_list_form(self).addr, Window::close_slot);
 	call_method(c, civ3_sprite_draw, self.queue_box().addr, {queue_surface(self), 0, 0, 0});
 	if (type == City::improvement) {
 		if (multiplayer(c)) City(c, self.city()).queue_row() = next_row(row);
@@ -378,7 +378,7 @@ void city_form_lay_out_production(rc::Cpu& c, CityForm self) {
 	// What the queue leaves of the window's height, which the list takes.
 	const int32_t room = height - queue_list_form(self).window().area_bottom() - 0x1e;
 	const Form list = list_form(self.production_list());
-	call_virtual(c, list.addr, Window::close);
+	call_virtual(c, list.addr, Window::close_slot);
 	const uint32_t font = call(c, civ3_font_get, {0xa, 1, 0});
 	call_method(c, civ3_sprite_draw, self.queue_box().addr, {queue_surface(self), 0, 0, 0});
 	// The queue's title, red with Shift held (its orders then go into the
@@ -398,7 +398,7 @@ void city_form_lay_out_production(rc::Cpu& c, CityForm self) {
 	// The list laid out below the queue, as wide as its window was.
 	const uint32_t list_jgl = list.surface().jgl_surface();
 	const int32_t width = list_jgl ? static_cast<int32_t>(call_virtual(c, list_jgl, jgl_surface::width)) : 0;
-	call_virtual(c, list.addr, Window::resize, {u32(width), u32(room), 0, 0});
+	call_virtual(c, list.addr, Window::resize_slot, {u32(width), u32(room), 0, 0});
 	const ListBoxBase part = list_part(self.production_list());
 	part.height() = list.window().area_bottom() - list.window().area_top();
 	const ListBox box = self.production_list().box();
@@ -407,11 +407,11 @@ void city_form_lay_out_production(rc::Cpu& c, CityForm self) {
 	call_virtual(c, part.addr, ListBoxBase::attach, {window.addr, 5, u32(top), 0x20});
 	list.window().flags() |= production_list_flag;
 	box.on_select() = entries::city_form_production_choose;
-	call_virtual(c, list.addr, Window::open, {0});
-	call_virtual(c, window.addr, Window::refresh);
+	call_virtual(c, list.addr, Window::open_slot, {0});
+	call_virtual(c, window.addr, Window::refresh_slot);
 	const int32_t bottom = queue_list_form(self).window().area_bottom();
 	call_method(c, civ3_sprite_draw, self.queue_bar().addr, {queue_surface(self), 3, u32(bottom + 0xa), 0});
-	call_virtual(c, window.addr, Window::present);
+	call_virtual(c, window.addr, Window::present_slot);
 }
 
 void city_form_choose_order(rc::Cpu& c, CityForm self, int32_t id) {
@@ -440,8 +440,8 @@ void city_form_choose_order(rc::Cpu& c, CityForm self, int32_t id) {
 
 void city_form_after_draft(rc::Cpu& c, CityForm self) {
 	if (!yes(call_method(c, civ3_city_can_draft, self.city(), {0})))
-		call_virtual(c, self.draft_button().addr, Window::close);
-	call_virtual(c, self.addr, Window::refresh);
+		call_virtual(c, self.draft_button().addr, Window::close_slot);
+	call_virtual(c, self.addr, Window::refresh_slot);
 }
 
 int32_t city_form_citizen_place(rc::Cpu& c, CityForm self, Citizen citizen) {
@@ -590,7 +590,7 @@ bool city_form_draw_highlighted_yields(rc::Cpu& c, CityForm self, int32_t x, int
 	if (tile().city_area() != City(c, self.city()).id()) return false;
 	method_at(c, depth, civ3_map_draw_tile_yields, globals::map,
 	          {surface, u32(x), u32(y), u32(px), u32(py), City(c, self.city()).owner(), 1});
-	call_virtual(c, self.addr, Window::present);
+	call_virtual(c, self.addr, Window::present_slot);
 	return true;
 }
 
@@ -679,7 +679,7 @@ int32_t city_form_unit_row_at(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 		next = -1;
 		return slots.no_unit().get();
 	};
-	for (int32_t id = get(static_cast<int32_t>(virtual_at(c, depth, t.addr, Tile::get_unit))); id != -1; id = get(next)) {
+	for (int32_t id = get(static_cast<int32_t>(virtual_at(c, depth, t.addr, Tile::get_unit_slot))); id != -1; id = get(next)) {
 		if (!the_unit_list(c).object(id)) continue;
 		if (civ3::platform_at<platform::rect::contains>(c, depth, rect.addr, u32(x), u32(y))) return row;
 		civ3::platform_at<platform::rect::offset>(c, depth, rect.addr, 0x20, 0);
@@ -709,7 +709,7 @@ void city_form_list_refresh(rc::Cpu& c, TaggedListBox self) {
 		}
 		rows.advance();
 	}
-	call_virtual(c, list_form(self).addr, Window::refresh);
+	call_virtual(c, list_form(self).addr, Window::refresh_slot);
 }
 
 void tagged_list_box_set_rect(rc::Cpu& c, TaggedListBox self, gaddr<void> rect, uint32_t flag) {
@@ -894,7 +894,7 @@ void city_form_fill_improvements(rc::Cpu& c, CityForm self) {
 	                           part.y().get(), 0x20u);
 	direct_at<list_box_select_row>(c, depth, box, -1, 1);
 	list_form(list).window().flags() |= production_list_flag;
-	virtual_at(c, depth, list_form(list).addr, Window::open, {0});
+	virtual_at(c, depth, list_form(list).addr, Window::open_slot, {0});
 }
 
 void city_form_draw_stock(rc::Cpu& c, CityForm self, int32_t kind, UiRect box, int32_t cols, int32_t rows, int32_t amount,

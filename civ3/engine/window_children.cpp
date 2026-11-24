@@ -66,7 +66,7 @@ CIV3_THISCALL(window_remove_child, 1) {
 	const int32_t index = find(window, child);
 	if (index < window.descendant_count()) {
 		window.descendant_count() -= 1;
-		civ3::call_virtual(c, child, civ3::Window::close);
+		civ3::call_virtual(c, child, civ3::Window::close_slot);
 		for (int32_t i = index; i < window.descendant_count(); ++i)
 			window.descendants()[i] = window.descendants()[i + 1];
 		// The slot past the count keeps the last child, which may have been

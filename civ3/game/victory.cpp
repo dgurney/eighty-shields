@@ -1132,9 +1132,9 @@ bool check(Cpu& c, bool from_network) {
 	const Map map = the_map(c);
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
 		const Tile t = direct_at<map::tile>(c, depth, map, i);
-		if (static_cast<uint8_t>(t.call_virtual(c, Tile::is_water)) && static_cast<int32_t>(t.call_virtual(c, Tile::terrain_type)) != lake)
+		if (static_cast<uint8_t>(t.call_virtual(c, Tile::is_water_slot)) && static_cast<int32_t>(t.call_virtual(c, Tile::terrain_type_slot)) != lake)
 			continue;
-		++land[t.call_virtual(c, Tile::get_territory) & 0xFF];
+		++land[t.call_virtual(c, Tile::get_territory_slot) & 0xFF];
 		++total_land;
 	}
 	const IdList cities = the_city_list(c);
@@ -1256,7 +1256,7 @@ void vote(Cpu& c, Player p, gaddr<uint8_t> candidates, gaddr<int32_t> votes) {
 			Field<int32_t>(c.mem, votes.addr + 4 * u32(p.id())) = q;
 			return;
 		}
-		const int32_t attitude = static_cast<int32_t>(p.call_virtual(c, Player::attitude_toward, {u32(q), 1}));
+		const int32_t attitude = static_cast<int32_t>(p.call_virtual(c, Player::attitude_toward_slot, {u32(q), 1}));
 		if (attitude < lowest) {
 			lowest = attitude;
 			choice = q;

@@ -304,7 +304,7 @@ void diplomacy_form_reset_our_message_choices(rc::Cpu& c, DiplomacyForm self) {
 						const int32_t index =
 						    static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff);
 						const Tile tile = direct_at<map::tile>(c, depth, map, index);
-						if (static_cast<int16_t>(virtual_at(c, depth, tile.addr, Tile::get_landmass)) != g) continue;
+						if (static_cast<int16_t>(virtual_at(c, depth, tile.addr, Tile::get_landmass_slot)) != g) continue;
 						const int32_t mine = static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player));
 						if (direct_at<map::combat_occupier_at>(c, depth, x, y, other(), true) != mine) continue;
 						if (found != -1) {

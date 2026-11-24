@@ -92,7 +92,7 @@ void main_screen_debug_start(rc::Cpu& c, MainScreen self) {
 		game.debug_bits() &= ~8u;
 	call(c, civ3_request_redraw);
 	Animator(c, self.addr + MainScreen::animator_at).map_redraw() = 1;
-	call_virtual(c, self.addr + MainScreen::main_gui_at, Window::refresh);
+	call_virtual(c, self.addr + MainScreen::main_gui_at, Window::refresh_slot);
 	// The screen player's score and its civilization's names marked.
 	const int32_t p = Field<int32_t>(c.mem, globals::screen_player);
 	rc::wr32(c.mem, player(c, u32(p)).addr + offsetof(PlayerLayout, score), 0);

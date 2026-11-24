@@ -379,7 +379,7 @@ void set_production(rc::Cpu& c, City city, int32_t type, int32_t id, uint32_t as
 				if (static_cast<uint8_t>(method_at(c, depth, civ3_city_tile_in_area, city.addr, {u32(n)})))
 					method_at(c, depth, civ3_city_add_or_remove_tile_yield, city.addr, {u32(n), 1});
 			method_at(c, depth, civ3_city_recompute_food_and_yields, city.addr);
-			virtual_at(c, depth, city.addr, City::assign_citizens, {0});
+			virtual_at(c, depth, city.addr, City::assign_citizens_slot, {0});
 		}
 		if ((type == improvement && capitalization(c, id)) || (old_type == improvement && capitalization(c, old_id))) {
 			method_at(c, depth, civ3_city_update_food_consumption, city.addr);
@@ -439,7 +439,7 @@ void spawn_unit_if_done(rc::Cpu& c, City city) {
 				return;
 			}
 		} else if (!human(c, city)) {
-			virtual_at(c, depth, city.addr, City::ai_set_production, {0});
+			virtual_at(c, depth, city.addr, City::ai_set_production_slot, {0});
 			return;
 		}
 	}
@@ -485,7 +485,7 @@ void spawn_unit_if_done(rc::Cpu& c, City city) {
 					seen |= direct_at<map::tile_at>(c, depth, x, y).visible_by_recon();
 					if (screen_player_sees(c, seen)) Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 				}
-				const auto landmass = static_cast<int16_t>(tile_there(c, depth, city.x(), city.y()).call_virtual(c, Tile::get_landmass));
+				const auto landmass = static_cast<int16_t>(tile_there(c, depth, city.x(), city.y()).call_virtual(c, Tile::get_landmass_slot));
 				direct_at<players::check_elimination>(c, depth, player(c, was), int32_t{landmass}, 0, false);
 				return;
 			}
@@ -508,13 +508,13 @@ void spawn_unit_if_done(rc::Cpu& c, City city) {
 				send = multiplayer(c, depth);
 			}
 			if (send) {
-				virtual_at(c, depth, u.addr, Unit::take_turn, {});
+				virtual_at(c, depth, u.addr, Unit::take_turn_slot, {});
 				direct_at<net::send_unit>(c, depth, the_mp_object(c), u, 0);
 			}
 		}
 	}
 	if (!static_cast<uint8_t>(method_at(c, depth, civ3_city_next_in_queue, city.addr)))
-		virtual_at(c, depth, city.addr, City::ai_set_production, {1});
+		virtual_at(c, depth, city.addr, City::ai_set_production_slot, {1});
 	if (!on_screen_player(c, city)) return;
 	call_at(c, depth, civ3_advisor_close);
 	if ((city.governor() & governor_10) == governor_10 || !(the_game(c).preferences() & preference_advisor) || multiplayer(c, depth))
@@ -552,7 +552,7 @@ void do_production(rc::Cpu& c, City city) {
 		city.shields() = shields_left(c, depth, city);
 		if (static_cast<uint8_t>(method_at(c, depth, civ3_city_next_in_queue, city.addr))) return;
 		if (human(c, city) && (city.governor() & governor_10) != governor_10) return;
-		virtual_at(c, depth, city.addr, City::ai_set_production, {1});
+		virtual_at(c, depth, city.addr, City::ai_set_production_slot, {1});
 		return;
 	}
 	if (const int32_t net = city.yields()[City::shields_net]; net > 0) {
@@ -576,7 +576,7 @@ void do_production(rc::Cpu& c, City city) {
 	switch (city.order().type()) {
 	case City::nothing:
 		city.extra_shields() = 0;
-		virtual_at(c, depth, city.addr, City::ai_set_production, {0});
+		virtual_at(c, depth, city.addr, City::ai_set_production_slot, {0});
 		return;
 	case improvement: {
 		int32_t construction = 0;
@@ -601,13 +601,13 @@ void add_building_if_done(rc::Cpu& c, City city) {
 	if ((building(c, b).characteristics() & Building::wonder) &&
 	    static_cast<uint8_t>(method_at(c, depth, civ3_game_wonder_built, globals::game, {u32(b)}))) {
 		if (!human(c, city)) {
-			virtual_at(c, depth, city.addr, City::take_wonder, {});
+			virtual_at(c, depth, city.addr, City::take_wonder_slot, {});
 			read_order(c, depth, city, entry - 0x26cc, entry - 0x26d0);
 			if (Field<int32_t>(c.mem, entry - 0x26cc) != improvement || Field<int32_t>(c.mem, entry - 0x26d0) != b)
 				direct_at<do_production>(c, depth, city);
 			return;
 		}
-		virtual_at(c, depth, city.addr, City::build_costliest, {});
+		virtual_at(c, depth, city.addr, City::build_costliest_slot, {});
 		if (!on_screen_player(c, city)) return;
 		if (multiplayer(c, depth)) {
 			read_order(c, depth, city, entry - 0x26d4, entry - 0x26d8);
@@ -645,7 +645,7 @@ void add_building_if_done(rc::Cpu& c, City city) {
 	if (!((!direct_at<has_improvement>(c, depth, city, b, true) && can_build()) ||
 	      (human(c, city) && (city.governor() & governor_10) != governor_10 && can_build()) ||
 	      static_cast<uint8_t>(method_at(c, depth, civ3_city_next_in_queue, city.addr)))) {
-		virtual_at(c, depth, city.addr, City::ai_set_production, {0});
+		virtual_at(c, depth, city.addr, City::ai_set_production_slot, {0});
 		return;
 	}
 	const int32_t shields = city.shields();
@@ -659,7 +659,7 @@ void add_building_if_done(rc::Cpu& c, City city) {
 	if (human(c, city)) owner_array<int16_t>(c, city, globals::players_improvement_weights)[u32(b)] += done_weight;
 	direct_at<add_or_remove_improvement>(c, depth, city, b, 1u, 0u);
 	if (!static_cast<uint8_t>(method_at(c, depth, civ3_city_next_in_queue, city.addr)))
-		virtual_at(c, depth, city.addr, City::ai_set_production, {1});
+		virtual_at(c, depth, city.addr, City::ai_set_production_slot, {1});
 	const uint8_t own = city.owner();
 	if (int32_t{own} == Field<int32_t>(c.mem, globals::screen_player)) {
 		call_at(c, depth, civ3_advisor_close);
@@ -892,7 +892,7 @@ void add_population(rc::Cpu& c, City city, int32_t count, int32_t race) {
 		static constexpr uint32_t at[3][2] = {{0x1c, 0x18}, {0x14, 0x10}, {0xc, 8}};
 		sum_tiles(c, depth, city, entry, at, false);
 		recompute_food(c, depth, city, false);
-		virtual_at(c, depth, city.addr, City::assign_citizens, {0});
+		virtual_at(c, depth, city.addr, City::assign_citizens_slot, {0});
 	}
 }
 

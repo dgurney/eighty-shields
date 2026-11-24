@@ -468,7 +468,7 @@ struct Legend {
 
 void refresh_box(rc::Cpu& c, uint32_t box) { call_virtual(c, box_base(c, box), 0x124); }
 void show_box(rc::Cpu& c, uint32_t box) {
-	call_virtual(c, box_base(c, box), Window::open, {0});
+	call_virtual(c, box_base(c, box), Window::open_slot, {0});
 	refresh_box(c, box);
 }
 
@@ -529,7 +529,7 @@ void foreign_advisor_draw_relations_panel(rc::Cpu& c, uint32_t self) {
 		legend.show(self + S::text_pact, 400, 0x80000210);
 		show_box(c, self + S::box_pact);
 	} else {
-		call_virtual(c, box_base(c, self + S::box_pact), Window::close);
+		call_virtual(c, box_base(c, self + S::box_pact), Window::close_slot);
 	}
 	any = false;
 	for (int32_t a = 0; a < 32; ++a) {
@@ -543,7 +543,7 @@ void foreign_advisor_draw_relations_panel(rc::Cpu& c, uint32_t self) {
 		legend.show(self + S::text_passage, 0x1b1, 0x80000200);
 		show_box(c, self + S::box_passage);
 	} else {
-		call_virtual(c, box_base(c, self + S::box_passage), Window::close);
+		call_virtual(c, box_base(c, self + S::box_passage), Window::close_slot);
 	}
 	any = false;
 	for (int32_t a = 0; a < 32; ++a) {
@@ -563,7 +563,7 @@ void foreign_advisor_draw_relations_panel(rc::Cpu& c, uint32_t self) {
 		legend.words(0x1dc);
 		show_box(c, self + S::box_alliance);
 	} else {
-		call_virtual(c, box_base(c, self + S::box_alliance), Window::close);
+		call_virtual(c, box_base(c, self + S::box_alliance), Window::close_slot);
 	}
 	legend.show(self + S::text_mpp, 499, 0x80004210);
 	show_box(c, self + S::box_mpp);
@@ -605,7 +605,7 @@ void foreign_advisor_draw_trade_panel(rc::Cpu& c, uint32_t self) {
 		}
 	}
 	if (!any) {
-		call_virtual(c, box_base(c, self + S::box_embargo), Window::close);
+		call_virtual(c, box_base(c, self + S::box_embargo), Window::close_slot);
 		c.esp = saved_esp;
 		return;
 	}
@@ -703,7 +703,7 @@ void foreign_advisor_draw_deals_panel(rc::Cpu& c, uint32_t self) {
 		const ScrollBar bar(c, self + S::scroll_bar);
 		direct<scroll_bar_set_range>(c, bar, 0, y - top - 0xb2);
 		direct<scroll_bar_set_position>(c, bar, i32(c, self + S::deals_scroll));
-		call_virtual(c, bar.addr, Window::open, {0});
+		call_virtual(c, bar.addr, Window::open_slot, {0});
 	}
 	if (deals(c, other, m)) {
 		call_method(c, civ3_surface_set_style0, surface, {0x8000001f, ~0u, 2, 2});
@@ -841,7 +841,7 @@ int32_t foreign_advisor_poll(rc::Cpu& c, uint32_t self) {
 		const bool differs = direct<check_box_marked_id>(c, one, 0) != 0 ? !was : (direct<check_box_marked_id>(c, one, 0) == 0 && was);
 		if (differs) {
 			call(c, civ3_play_sound_effect, {0xd});
-			call_virtual(c, self, Window::refresh);
+			call_virtual(c, self, Window::refresh_slot);
 			call_virtual(c, self, 0x128);
 		}
 	};
@@ -859,7 +859,7 @@ bool foreign_advisor_can_close(rc::Cpu& c, uint32_t self) {
 				rc::wr32(c.mem, self + at, 0);
 			}
 		}
-		call_virtual(c, self + S::scroll_bar, Window::close);
+		call_virtual(c, self + S::scroll_bar, Window::close_slot);
 	}
 	return true;
 }
@@ -877,7 +877,7 @@ void foreign_advisor_on_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 	call_method(c, civ3_advisor_mouse_move, self, {u32(x), u32(y)});
 	bool over_tab = false, over_leader = false;
 	const bool cursors = (the_game(c).preferences() & 0x80000) != 0;
-	const auto refresh = [&] { call_virtual(c, self, Window::refresh); };
+	const auto refresh = [&] { call_virtual(c, self, Window::refresh_slot); };
 	const bool tab_row = y >= 0x122 && y < 0x136;
 	if (x >= 0x2df && x < 0x327 && tab_row) {
 		if (cursors) {
@@ -1003,7 +1003,7 @@ void foreign_advisor_reset(rc::Cpu& c, uint32_t self) {
 	for (uint32_t k = 0; k < 3; ++k) button.images()[k] = globals::advisor_close_sprites + 0x2c * k;
 	set(c, globals::temp_str, label(c, 0, 0x6f0));
 	direct<button_set_tooltip>(c, button, gaddr<const char>(globals::temp_str));
-	call_virtual(c, button.addr, Window::close);
+	call_virtual(c, button.addr, Window::close_slot);
 }
 
 void foreign_advisor_on_left(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
@@ -1011,26 +1011,26 @@ void foreign_advisor_on_left(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 	const auto hide = [&](uint32_t first, uint32_t n) {
 		for (uint32_t k = 0; k < n; ++k) {
 			const uint32_t base = box_base(c, self + first + 0x694 * k);
-			if (call_method(c, civ3_window_shown, base)) call_virtual(c, base, Window::close);
+			if (call_method(c, civ3_window_shown, base)) call_virtual(c, base, Window::close_slot);
 		}
 	};
 	const auto show = [&](uint32_t first, uint32_t n, bool refresh) {
 		for (uint32_t k = 0; k < n; ++k) {
 			const uint32_t base = box_base(c, self + first + 0x694 * k);
 			if (call_method(c, civ3_window_shown, base)) continue;
-			call_virtual(c, base, Window::open, {0});
+			call_virtual(c, base, Window::open_slot, {0});
 			if (refresh) call_virtual(c, box_base(c, self + first + 0x694 * k), 0x124);
 		}
 	};
 	if (in_box(c, self + S::tab_boxes + 0x10, x, y)) {
-		call_virtual(c, self + S::scroll_bar, Window::close);
+		call_virtual(c, self + S::scroll_bar, Window::close_slot);
 		call(c, civ3_play_sound_effect, {0x15});
 		hide(S::box_war, 6);
 		show(S::box_trading, 3, true);
 		rc::wr32(c.mem, self + S::mode, 1);
 	}
 	if (in_box(c, self + S::tab_boxes, x, y)) {
-		call_virtual(c, self + S::scroll_bar, Window::close);
+		call_virtual(c, self + S::scroll_bar, Window::close_slot);
 		call(c, civ3_play_sound_effect, {0x15});
 		hide(S::box_trading, 3);
 		show(S::box_war, 6, false);
@@ -1048,7 +1048,7 @@ void foreign_advisor_on_left(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 		if (!in_box(c, self + S::leader_boxes + 0x10 * u32(k), x, y)) continue;
 		const int32_t p = i32(c, self + S::compared + 4 * u32(k));
 		if (p == -1 || (p != me(c) && !met(c, me(c), p))) continue;
-		call_virtual(c, self + S::scroll_bar, Window::close);
+		call_virtual(c, self + S::scroll_bar, Window::close_slot);
 		call(c, civ3_play_sound_effect, {0x19});
 		rc::wr32(c.mem, self + S::deals_scroll, 0);
 		const uint32_t flag = self + S::flags + u32(k);
@@ -1080,7 +1080,7 @@ void foreign_advisor_on_left(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 	mark(S::box_all, 1);
 	mark(S::box_none, 0);
 	call_method(c, civ3_advisor_click, self, {u32(x), u32(y)});
-	call_virtual(c, self, Window::refresh);
+	call_virtual(c, self, Window::refresh_slot);
 	call_virtual(c, self, 0x128);
 }
 
@@ -1153,7 +1153,7 @@ void foreign_advisor_on_button(rc::Cpu& c, uint32_t self, int32_t id) {
 							return false;
 						}
 						rc::wr32(c.mem, self + S::compared + 4 * u32(alone), u32(p));
-						virtual_at(c, depth, self, Window::refresh);
+						virtual_at(c, depth, self, Window::refresh_slot);
 						return true;
 					});
 				}
@@ -1165,7 +1165,7 @@ void foreign_advisor_on_button(rc::Cpu& c, uint32_t self, int32_t id) {
 			}
 		}
 	}
-	virtual_at(c, depth, self, Window::refresh);
+	virtual_at(c, depth, self, Window::refresh_slot);
 	virtual_at(c, depth, self, 0x128);
 	method_at(c, depth, civ3_context_menu_destruct, menu);
 }
@@ -1176,7 +1176,7 @@ void foreign_advisor_on_double(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) 
 		const auto p = [&] { return i32(c, self + S::compared + 4 * u32(k)); };
 		if (p() == -1 || !met(c, me(c), p())) continue;
 		if (rc::rd8(c.mem, globals::diplomacy_form_is_open)) {
-			if (p() == i32(c, globals::diplomacy_form_other)) call_virtual(c, rc::rd32(c.mem, self + 0x130), Window::close);
+			if (p() == i32(c, globals::diplomacy_form_other)) call_virtual(c, rc::rd32(c.mem, self + 0x130), Window::close_slot);
 			continue;
 		}
 		if (!direct<players::would_meet_with>(c, player(c, u32(p())), me(c))) {
@@ -1188,8 +1188,8 @@ void foreign_advisor_on_double(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) 
 			continue;
 		}
 		rc::wr8(c.mem, self + S::in_diplomacy, 1);
-		call_virtual(c, rc::rd32(c.mem, self + 0x130), Window::close);
-		call_virtual(c, self, Window::close);
+		call_virtual(c, rc::rd32(c.mem, self + 0x130), Window::close_slot);
+		call_virtual(c, self, Window::close_slot);
 		direct<diplomacy_form_do_diplomacy>(c, DiplomacyForm(c, globals::diplomacy_form), ~0u, 0u, p(), 1u, 0u, 0u, 0u, 0u);
 		call_virtual(c, globals::advisors, 0x110, {2, 0, 0});
 		direct<window_open>(c, Window(c, globals::advisors), 0u);
@@ -1234,7 +1234,7 @@ void foreign_advisor_on_right(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 							return false;
 						}
 						rc::wr32(c.mem, self + S::compared + 4 * u32(k), u32(p));
-						virtual_at(c, depth, self, Window::refresh);
+						virtual_at(c, depth, self, Window::refresh_slot);
 						return true;
 					});
 				}
@@ -1379,7 +1379,7 @@ bool foreign_advice_text(rc::Cpu& c, uint32_t self, int32_t which, int32_t kind)
 }
 
 void foreign_advisor_arrange(rc::Cpu& c, uint32_t self) {
-	call_virtual(c, self + ForeignScreen::close_button, Window::open, {0});
+	call_virtual(c, self + ForeignScreen::close_button, Window::open_slot, {0});
 	const int32_t sp = me(c);
 	const uint32_t bits = the_game(c).player_bits();
 	int32_t met = 0;
@@ -1387,7 +1387,7 @@ void foreign_advisor_arrange(rc::Cpu& c, uint32_t self) {
 		const int32_t id = player(c, u32(p)).id();
 		if ((bits & (1u << (id & 31))) && id != 0 && p != sp && (player(c, u32(sp)).contact()[u32(p)] & 1)) ++met;
 	}
-	if (met > 7) call_virtual(c, self + ForeignScreen::more_civs_button, Window::open, {0});
+	if (met > 7) call_virtual(c, self + ForeignScreen::more_civs_button, Window::open_slot, {0});
 }
 
 } // namespace civ3::ui

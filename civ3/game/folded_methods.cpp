@@ -6,6 +6,7 @@
 #include "civ3/net/poll.h"
 #include "civ3/engine/animation.h"
 #include "civ3/guest/override.h"
+#include "civ3/game/native/folded_methods.h"
 
 CIV3_HAND_WRITTEN(surface_init);
 CIV3_HAND_WRITTEN(surface_create);
@@ -14,7 +15,8 @@ CIV3_HAND_WRITTEN(window_present);
 
 // The empty bodies leave eax as they find it.
 CIV3_STDCALL(method_noop_1, 1) { return c.eax; }
-CIV3_STDCALL(method_noop_2, 2) { return c.eax; }
+void civ3::game::method_noop_2(rc::Cpu&, uint32_t, uint32_t) {}
+CIV3_ADAPTER(method_noop_2, civ3::game::method_noop_2);
 CIV3_STDCALL(method_noop_3, 3) { return c.eax; }
 
 CIV3_STDCALL(method_zero_1, 1) { (void)c; return 0; }

@@ -53,7 +53,7 @@ void advisor_click(rc::Cpu& c, Advisor self, int32_t x, int32_t y) {
 	c.edx = self.form().window().vtable();
 	say_next(c, self);
 	self.fading() = 0;
-	call_virtual(c, self.addr, Window::refresh);
+	call_virtual(c, self.addr, Window::refresh_slot);
 	direct<window_refresh>(c, Form(c, globals::advisors));
 }
 
@@ -113,10 +113,10 @@ int32_t advisor_poll(rc::Cpu& c, Advisor self) {
 			say_next(c, self);
 			self.said_at() = now(c);
 			call(c, civ3_play_sound_effect, {0x13});
-			call_virtual(c, self.addr, Window::refresh);
+			call_virtual(c, self.addr, Window::refresh_slot);
 			direct<window_refresh>(c, Form(c, globals::advisors));
 		} else {
-			call_virtual(c, self.addr, Window::refresh);
+			call_virtual(c, self.addr, Window::refresh_slot);
 		}
 		self.faded_at() = now(c);
 	}

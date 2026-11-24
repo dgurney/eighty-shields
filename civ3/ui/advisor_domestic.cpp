@@ -112,7 +112,7 @@ constexpr uint32_t button_art_at = 0x459c, pressed_art_at = 0x45a4;
 constexpr uint32_t science_track_at = 0x59a8, luxury_track_at = 0x59b8, plus_art_at = 0x59cc, minus_art_at = 0x59c8;
 constexpr uint32_t panel_shown_at = 0x7bf4, panel_at = 0x7bf8, hover_row_at = 0x7bfc, heard_row_at = 0x7c00, keeps_art_at = 0x7c04;
 // The window's slots.
-constexpr uint32_t slot_hide = 0x8, slot_refresh = Window::refresh, slot_command = 0xd4;
+constexpr uint32_t slot_hide = 0x8, slot_refresh = Window::refresh_slot, slot_command = 0xd4;
 constexpr uint32_t rows = 9;
 constexpr uint32_t player_size = 0x20e4;
 

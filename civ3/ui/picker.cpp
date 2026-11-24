@@ -72,7 +72,7 @@ CIV3_THISCALL(picker_set_parent, 1) {
 
 // Its field closed (the field's slot 8); the close's result.
 CIV3_THISCALL(picker_field_close, 0) {
-	return civ3::call_virtual(c, Picker(c, c.ecx).field().addr, Window::close);
+	return civ3::call_virtual(c, Picker(c, c.ecx).field().addr, Window::close_slot);
 }
 
 // Its field's cursor refreshed; the refresh's result.
@@ -89,8 +89,8 @@ CIV3_THISCALL(picker_field_width, 0) {
 // Its choices closed: its popup or its drop list's form.
 CIV3_THISCALL(picker_close, 0) {
 	const Picker p(c, c.ecx);
-	if (p.flags() & Picker::with_popup) civ3::call_virtual(c, p.addr + Picker::popup_at, Window::close);
-	else civ3::call_virtual(c, vbase(c, p.addr + Picker::drop_list_vbptr, 4), Window::close);
+	if (p.flags() & Picker::with_popup) civ3::call_virtual(c, p.addr + Picker::popup_at, Window::close_slot);
+	else civ3::call_virtual(c, vbase(c, p.addr + Picker::drop_list_vbptr, 4), Window::close_slot);
 	const uint8_t flags = p.flags() & static_cast<uint8_t>(~Picker::open);
 	p.flags() = flags;
 	// The original leaves the new flags in al.
@@ -153,10 +153,10 @@ CIV3_THISCALL(picker_enable, 1) {
 	const Window button = p.button().control().form().window();
 	if (on) {
 		button.style() &= ~0x8u;
-		civ3::call_virtual(c, button.addr, Window::open, {0});
+		civ3::call_virtual(c, button.addr, Window::open_slot, {0});
 	} else {
 		button.style() |= 0x8u;
-		civ3::call_virtual(c, button.addr, Window::close);
+		civ3::call_virtual(c, button.addr, Window::close_slot);
 	}
 	p.enabled() = on;
 	return c.eax;
@@ -442,8 +442,8 @@ CIV3_THISCALL(picker_draw, 0) {
 CIV3_THISCALL(picker_reset, 0) {
 	const Picker p(c, c.ecx);
 	civ3::call_method(c, civ3_picker_draw, p.addr);
-	civ3::call_virtual(c, p.field().addr, Window::open, {0});
-	if (p.enabled()) civ3::call_virtual(c, p.button().addr, Window::open, {0});
+	civ3::call_virtual(c, p.field().addr, Window::open_slot, {0});
+	if (p.enabled()) civ3::call_virtual(c, p.button().addr, Window::open_slot, {0});
 	return c.eax;
 }
 
@@ -572,7 +572,7 @@ CIV3_THISCALL(picker_open, 0) {
 	}
 	const uint32_t form = drop_form(c, p);
 	civ3::call_virtual(c, rc::rd32(c.mem, form + 0x130), 0x130, {form});
-	const uint32_t result = civ3::call_virtual(c, form, Window::open, {0});
+	const uint32_t result = civ3::call_virtual(c, form, Window::open_slot, {0});
 	const uint8_t flags = p.flags() | Picker::open;
 	p.flags() = flags;
 	return (result & ~0xffu) | flags;
@@ -688,7 +688,7 @@ CIV3_THISCALL(picker_create, 6) {
 		copy_sprites(c, button.addr + button_images_at, civ3::globals::picker_button_defaults);
 		civ3::call_method(c, civ3_picker_set_button_sprites, p.addr, {civ3::globals::picker_button_defaults});
 	}
-	civ3::call_virtual(c, button.addr, Window::close);
+	civ3::call_virtual(c, button.addr, Window::close_slot);
 	p.unknown_08()[0] = x;
 	p.unknown_08()[1] = y;
 	p.unknown_18() = bh;

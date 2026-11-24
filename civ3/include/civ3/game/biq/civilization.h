@@ -6,6 +6,7 @@
 // and assigns it. Its functions are in civ3/game/biq/civilization.cpp.
 #pragma once
 
+#include "civ3/guest/virtual.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
@@ -35,7 +36,7 @@ struct LeaderName : View<LeaderName, LeaderNameLayout> {
 };
 
 struct CivilizationLayout {
-	uint32_t vtable;                   // 0x000
+	vptr vtable;                   // 0x000
 	uint32_t city_names_borrowed;      // 0x004, `city_names` is not this record's to free
 	uint32_t military_leaders_borrowed; // 0x008, as for `military_leaders`
 	uint32_t scientific_leaders_borrowed; // 0x00c, as for `scientific_leaders`
@@ -62,7 +63,7 @@ struct CivilizationLayout {
 	int32_t default_colour;            // 0x930
 	int32_t unique_colour;             // 0x934
 	int32_t free_techs[4];             // 0x938, or -1; read as one field
-	uint32_t traits;                   // 0x948, a bit per trait, as Civilization::has_trait takes them
+	uint32_t traits;                   // 0x948, a bit per trait, as Civilization::has_trait_slot takes them
 	uint32_t governor_settings;        // 0x94c
 	uint32_t build_never;              // 0x950
 	uint32_t build_often;              // 0x954
@@ -127,15 +128,15 @@ struct Civilization : View<Civilization, CivilizationLayout> {
 	// scenario's class all nine; its name getters also set the grammar's
 	// gender and plurality for the text that follows [guess].
 	enum Slot : uint32_t {
-		has_trait = 0x00,               // (trait) -> 0 or 1, its bit of traits
+		has_trait_slot = 0x00,               // (trait) -> 0 or 1, its bit of traits
 		get_traits = 0x04,              // () -> traits
-		get_adjective = 0x08,           // () -> &adjective
-		get_name = 0x0c,                // () -> &name
+		get_adjective_slot = 0x08,           // () -> &adjective
+		get_name_slot = 0x0c,                // () -> &name
 		get_leader_name = 0x10,         // () -> &leader_name
 		get_leader_title = 0x14,        // () -> &leader_title
-		get_noun = 0x18,                // () -> &noun
-		get_free_tech = 0x1c,           // (i) -> free_techs[i]
-		effective_aggression = 0x20,    // () -> aggression adjusted by the game's difficulty and aggression setting, -2 to 2
+		get_noun_slot = 0x18,                // () -> &noun
+		get_free_tech_slot = 0x1c,           // (i) -> free_techs[i]
+		effective_aggression_slot = 0x20,    // () -> aggression adjusted by the game's difficulty and aggression setting, -2 to 2
 	};
 	static constexpr uint32_t base_slot_count = 8;
 	static constexpr uint32_t slot_count = 9;
@@ -149,9 +150,19 @@ struct Civilization : View<Civilization, CivilizationLayout> {
 	static constexpr uint32_t old_flavours = 0x7f00;
 	// The most records the section's reader keeps.
 	static constexpr int32_t most = 32;
+	CIV3_VIRTUAL(effective_aggression, effective_aggression_slot, int32_t())
+	CIV3_VIRTUAL(get_adjective, get_adjective_slot, gaddr<const char>())
+	CIV3_VIRTUAL(get_free_tech, get_free_tech_slot, int32_t(int32_t))
+	CIV3_VIRTUAL(get_leader_name_text, get_leader_name, gaddr<const char>())
+	CIV3_VIRTUAL(get_leader_title_text, get_leader_title, gaddr<const char>())
+	CIV3_VIRTUAL(get_name, get_name_slot, gaddr<const char>())
+	CIV3_VIRTUAL(get_noun, get_noun_slot, gaddr<const char>())
+	CIV3_VIRTUAL(has_trait, has_trait_slot, uint32_t(int32_t))
 };
 
 namespace civilization {
+
+int32_t read(rc::Cpu& c, Civilization r, gaddr<CrtFile> file);
 
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
@@ -179,3 +190,4 @@ CIV3_NATIVE(thiscall, civ3::biq::civilization::color, civilization_color);
 CIV3_NATIVE(thiscall, civ3::biq::civilization::text_color, civilization_text_color);
 CIV3_NATIVE(thiscall, civ3::biq::civilization::player, race_player);
 CIV3_NATIVE(thiscall, civ3::biq::civilization::in_play, race_in_play);
+CIV3_NATIVE(thiscall, civ3::biq::civilization::read, biq_civilization_read);

@@ -204,7 +204,7 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 				const int32_t row = quotient(c, i & 0xffff, half, "player_check_elimination");
 				const int32_t x = (row & 1) + ((i & 0xffff) - row * half) * 2;
 				const Tile t = direct_at<map::tile>(c, depth, map, tile_index(map, x, row));
-				if (static_cast<int16_t>(virtual_at(c, depth, t.addr, Tile::get_landmass)) != landmass) continue;
+				if (static_cast<int16_t>(virtual_at(c, depth, t.addr, Tile::get_landmass_slot)) != landmass) continue;
 				const int32_t sx = x & 0xffff, sy = row & 0xffff;
 				if (direct_at<map::holder_at>(c, depth, sx, sy, -1, true) != -1) continue;
 				bool free = true;
@@ -213,7 +213,7 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 					const int32_t ax = direct_at<map::wrap_x>(c, depth, map, plus(sx, Field<int32_t>(c.mem, dx)));
 					const int32_t ay = direct_at<map::wrap_y>(c, depth, map, plus(sy, Field<int32_t>(c.mem, dy)));
 					if (!on_map(map, ax, ay)) continue;
-					if (virtual_at(c, depth, tile_there(c, depth, ax, ay).addr, Tile::get_territory) & 0xff) {
+					if (virtual_at(c, depth, tile_there(c, depth, ax, ay).addr, Tile::get_territory_slot) & 0xff) {
 						free = false;
 						continue;
 					}
@@ -236,8 +236,8 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 						method_at(c, depth, civ3_player_spawn_unit, p.addr,
 						          {type, u32(best_x), u32(best_y), none, none, 0, 0, none});
 					};
-					for (int32_t k = 0; k < 3; ++k) spawn(virtual_at(c, depth, city.addr, City::best_defender, {0, 1}));
-					spawn(virtual_at(c, depth, city.addr, City::best_attacker));
+					for (int32_t k = 0; k < 3; ++k) spawn(virtual_at(c, depth, city.addr, City::best_defender_slot, {0, 1}));
+					spawn(virtual_at(c, depth, city.addr, City::best_attacker_slot));
 					spawn(Field<uint32_t>(c.mem, globals::scenario_start_unit_1));
 					spawn(Field<uint32_t>(c.mem, globals::scenario_start_unit_2));
 					if ((game.flags() & regicide_games) && Field<int32_t>(c.mem, globals::game_setup_auto_place_kings)) {

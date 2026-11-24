@@ -1,6 +1,8 @@
 // The scenario's buildings, its BLDG section: a record's init, reader and
 // write, the array's resize and the section's reader.
 
+#include "civ3/guest/override.h"
+#include "civ3/game/biq/building.h"
 #include "platform/process.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
@@ -9,9 +11,16 @@
 #include "civ3/game/biq/section_readers.h"
 #include "civ3/game/biq/writer.h"
 
-CIV3_HAND_WRITTEN(biq_building_init);
-CIV3_HAND_WRITTEN(biq_building_read);
-CIV3_HAND_WRITTEN(scenario_resize_buildings);
+namespace {
+namespace source_literals {
+
+CIV3_STRING(str_buildings_added_2_08, "[Scenario::loadBLDG()]: Setting up data added in v2.08\n");
+CIV3_STRING(str_buildings_removed_11_18, "[Scenario::loadBLDG()]: Setting up data removed in v11.18\n");
+CIV3_STRING(str_new_building, "New Building");
+
+} // namespace source_literals
+} // namespace
+
 
 namespace {
 
@@ -40,11 +49,10 @@ constexpr float added_in = 2.08f, removed_in = 11.18f;
 // editor's least values, which its limits give through clamp_int, and the
 // current format's defaults. The description and flavours are left as they
 // are. Returns the last limit's value, 0.
-CIV3_THISCALL(biq_building_init, 0) {
-	const Building b(c, c.ecx);
+uint32_t civ3::biq::building::init(rc::Cpu& c, Building b) {
 	b.unread() = 0;
-	b.name() = civ3::ptr(c, civ3::globals::str_new_building);
-	b.civilopedia() = civ3::ptr(c, civ3::globals::ansi_empty);
+	b.name() = ::source_literals::str_new_building.get();
+	b.civilopedia() = "";
 	b.required_resources()[0] = -1;
 	b.required_resources()[1] = -1;
 	b.required_building() = -1;
@@ -81,9 +89,7 @@ CIV3_THISCALL(biq_building_init, 0) {
 // of 0 kept the flavours in the characteristics; one below 3 a flag in the
 // wonders', below 4 one in the small wonders'), and the rest skipped.
 // Returns fseek's result.
-CIV3_THISCALL(biq_building_read, 1) {
-	const Building b(c, c.ecx);
-	const uint32_t file = A(0);
+int32_t civ3::biq::building::read(rc::Cpu& c, Building b, gaddr<CrtFile> file) {
 	civ3::biq::RecordReader r(c, file, b.unread().addr);
 	r.read_length();
 	r.field(b.description().addr, 0x40);
@@ -121,11 +127,11 @@ CIV3_THISCALL(biq_building_read, 1) {
 // init'ed; none for a count of 0 or less, or if the allocation fails. The
 // count is stored anyway. Returns the last init's result, or what the
 // original's path leaves in eax.
-CIV3_THISCALL(scenario_resize_buildings, 1) {
-	const Scenario s(c, c.ecx);
-	return civ3::biq::resize_records(c, s.buildings().addr, s.building_count().addr, static_cast<int32_t>(A(0)),
-	                                 civ3::elem_size<Building>, civ3_biq_building_init);
+uint32_t civ3::biq::resize_buildings(rc::Cpu& c, Scenario s, int32_t count) {
+	return civ3::biq::resize_records<building::init>(c, s.buildings(), s.building_count(), count);
 }
+
+CIV3_ADAPTER(scenario_resize_buildings, civ3::biq::resize_buildings);
 
 // The section's reader: the tag and count, the array resized, each record
 // read; only the first building keeps center_of_empire, and a spaceship part
@@ -137,14 +143,17 @@ void civ3::biq::read_buildings(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	// The tag and the count are read into the frame, and the calls are below
 	// them; the version's float goes to the argument's slot.
 	constexpr uint32_t depth = 0x10;
-	const uint32_t tag = c.esp - 0xc, count = c.esp - depth;
-	direct_at<crt::fread>(c, depth, tag, 4u, 1u, file);
-	direct_at<crt::fread>(c, depth, count, 4u, 1u, file);
-	method_at(c, depth, civ3_scenario_resize_buildings, s.addr, {rc::rd32(c.mem, count)});
+	const civ3::Frame frame(c);
+	const civ3::Local<uint32_t> tag = frame.local<uint32_t>(0xc);
+	const civ3::Local<int32_t> count = frame.local<int32_t>(depth);
+	direct_at<crt::fread>(c, depth, tag.ptr().as<void>(), 4u, 1u, file);
+	direct_at<crt::fread>(c, depth, count.ptr().as<void>(), 4u, 1u, file);
+	civ3::direct_at<civ3::biq::resize_buildings>(c, depth, s,
+		count.get());
 	bool center_kept = false;
 	for (int32_t k = 0; k < s.building_count(); ++k) {
 		const Building b = s.buildings()[static_cast<uint32_t>(k)];
-		method_at(c, depth, civ3_biq_building_read, b.addr, {file.addr});
+		civ3::direct_at<civ3::biq::building::read>(c, depth, civ3::biq::Building(c, b.addr), file.addr);
 		if (b.flags() & Building::center_of_empire) {
 			if (center_kept) b.flags() &= ~Building::center_of_empire;
 			center_kept = true;
@@ -153,7 +162,7 @@ void civ3::biq::read_buildings(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	}
 	const Version version(s);
 	if (version.unrounded_below(added_in)) {
-		civ3::platform_at<platform::process::debug_output>(c, depth, globals::str_buildings_added_2_08);
+		civ3::platform_at<platform::process::debug_output>(c, depth, ::source_literals::str_buildings_added_2_08.ptr().addr);
 		for (int32_t k = 0; k < s.building_count(); ++k) {
 			const Building b = s.buildings()[static_cast<uint32_t>(k)];
 			if (b.small_wonder_flags() & 1) b.small_wonder_flags() |= Building::requires_victorious_army;
@@ -162,7 +171,7 @@ void civ3::biq::read_buildings(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) {
 		}
 	}
 	if (version.below(removed_in)) {
-		civ3::platform_at<platform::process::debug_output>(c, depth, globals::str_buildings_removed_11_18);
+		civ3::platform_at<platform::process::debug_output>(c, depth, ::source_literals::str_buildings_removed_11_18.ptr().addr);
 		for (int32_t k = 0; k < s.building_count(); ++k)
 			s.buildings()[static_cast<uint32_t>(k)].flags() &= ~Building::takes_special_bombard;
 	}
@@ -191,8 +200,13 @@ CIV3_ADAPTER(biq_building_write, civ3::biq::building::write);
 // building_civilopedia_kind(b): the kind of b's Civilopedia entry
 // (Civilopedia::Kind), which its links name: a great wonder's, a small
 // wonder's, or an improvement's.
-CIV3_CDECL(building_civilopedia_kind) {
-	const uint32_t traits = civ3::Ptr<Building>(c.mem, civ3::globals::scenario_buildings)[A(0)].characteristics();
+uint32_t civ3::biq::building::civilopedia_kind(rc::Cpu& c, uint32_t index) {
+	const uint32_t traits = civ3::the_scenario(c).buildings()[index].characteristics();
 	if (traits & Building::wonder) return 0xa;
 	return (traits & Building::small_wonder) ? 0xb : 5;
 }
+
+CIV3_ADAPTER(biq_building_init, civ3::biq::building::init);
+CIV3_ADAPTER(biq_building_read, civ3::biq::building::read);
+
+CIV3_ADAPTER(building_civilopedia_kind, civ3::biq::building::civilopedia_kind);

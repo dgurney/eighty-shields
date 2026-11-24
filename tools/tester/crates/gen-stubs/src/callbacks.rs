@@ -326,7 +326,7 @@ fn callbacks_1(t: &mut Tables) {
 
 fn callbacks_2(t: &mut Tables) {
     // The map's lookup of the game's scenario's records (map.h's
-    // Map::scenario_record), which the WMAP record's write asks for the GOOD
+    // Map::scenario_record_slot), which the WMAP record's write asks for the GOOD
     // count (map-tiles): a count of at most 7, as the map's resources'
     // counts hold, or with the sign bit, whose count * 4 wraps.
     t.callback("map_record", g(3, rl(&["and eax, 0x80000007", "ret 12"])).this());
@@ -429,7 +429,7 @@ fn callbacks_2(t: &mut Tables) {
         "ret"])).this());
     // The map's TERR record of a terrain (tile_rules.rs's rule-map).
     t.callback("rule_terrain_record", g(3, tile_rules::RECORD.clone()).this());
-    // The tile's terrain's TERR record's 0x70 (Tile::terrain_rule_70), a
+    // The tile's terrain's TERR record's 0x70 (Tile::terrain_rule_70_slot), a
     // terrain to turn it into, which the workers' AI indexes the terrains
     // with: one of the 14, or none (-1), by the result.
     t.callback("tile_terrain_rule", g(0, rl(&["push edx", "push ecx", "xor edx, edx", "mov ecx, 15", "div ecx",

@@ -164,8 +164,8 @@ void finish(rc::Cpu& c, Governor self, bool apply) {
 	} else if (apply) {
 		direct<governor_apply>(c, self, self.city().get(), player, gaddr<int32_t>(general), gaddr<int32_t>(production));
 	}
-	call_virtual(c, self.addr, Window::end_modal);
-	call_virtual(c, self.addr, Window::close);
+	call_virtual(c, self.addr, Window::end_modal_slot);
+	call_virtual(c, self.addr, Window::close_slot);
 	call_method(c, civ3_form_reset, self.addr);
 	Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 }
@@ -249,7 +249,7 @@ void governor_open(rc::Cpu& c, Governor self) {
 	direct<governor_setup>(c, self);
 	direct<window_open>(c, Window(c, self.addr), 0u);
 	call(c, civ3_close_popups, {0});
-	call_virtual(c, self.addr, Window::run, {0, 0, 0});
+	call_virtual(c, self.addr, Window::run_slot, {0, 0, 0});
 }
 
 void governor_setup(rc::Cpu& c, Governor self) {
@@ -341,8 +341,8 @@ void governor_setup(rc::Cpu& c, Governor self) {
 	direct_at<window_set_bounds>(c, depth, box.base(), 0x1e, 0x23a, 0x10, 0x10, 0);
 	direct_at<check_box_set_text>(c, depth, box, gaddr<const char>(globals::str_none), 0, 0u);
 	virtual_at(c, depth, box.base().addr, ListBoxBase::attach, {self.addr, 0x1e, 0x23a, 0x1000120});
-	virtual_at(c, depth, box.window().addr, Window::open, {0});
-	virtual_at(c, depth, box.window().addr, Window::refresh);
+	virtual_at(c, depth, box.window().addr, Window::open_slot, {0});
+	virtual_at(c, depth, box.window().addr, Window::refresh_slot);
 	rc::wr32(c.mem, reader, globals::text_reader_vtable);
 	method_at(c, depth, civ3_text_reader_base_destruct, reader);
 	method_at(c, depth, civ3_surface_destruct, surface);
@@ -417,7 +417,7 @@ void governor_apply(rc::Cpu& c, Governor self, int32_t city_id, int32_t player, 
 	const IdList cities = the_city_list(c);
 	for (int32_t id = 0; id <= cities.last(); ++id) {
 		const City other = find_city(cities, id);
-		if (other && other.owner() == player) call_virtual(c, other.addr, City::assign_citizens, {0});
+		if (other && other.owner() == player) call_virtual(c, other.addr, City::assign_citizens_slot, {0});
 	}
 	if (self.defaults_box().base().selected() == 1 && player == static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player))) {
 		const NewGame defaults = the_new_game(c);
@@ -494,7 +494,7 @@ void governor_draw_labels(rc::Cpu& c, Governor self) {
 		const uint32_t in = temp_text(c, text_of(self, Governor::in_text));
 		call_method(c, civ3_surface_draw_text, surface, {in, 0x195, y, length(c, in)});
 	}
-	virtual_at(c, 0, self.defaults_box().window().addr, Window::refresh);
+	virtual_at(c, 0, self.defaults_box().window().addr, Window::refresh_slot);
 	const uint32_t text = temp_text(c, label(c, 0, labels::default_setting_for_new_cities));
 	call_method(c, civ3_surface_draw_text, surface, {text, 0x30, 0x23d, length(c, text)});
 }
@@ -524,7 +524,7 @@ void governor_on_move(rc::Cpu& c, Governor self, int32_t x, int32_t y) {
 	const auto hover_tab = [&](int32_t tab) {
 		self.hover_tab() = tab;
 		if (self.hover_tab_shown() == tab) return;
-		call_virtual(c, self.addr, Window::refresh);
+		call_virtual(c, self.addr, Window::refresh_slot);
 		self.hover_tab_shown() = self.hover_tab().get();
 	};
 	if (inside(self.general_tab_rect(), x, y))
@@ -540,24 +540,24 @@ void governor_on_move(rc::Cpu& c, Governor self, int32_t x, int32_t y) {
 	self.close_sprite() = button == Governor::close_button;
 	if (self.hover_button() == button) return;
 	self.hover_button() = button;
-	call_virtual(c, self.addr, Window::refresh);
+	call_virtual(c, self.addr, Window::refresh_slot);
 }
 
 void governor_on_left(rc::Cpu& c, Governor self, int32_t x, int32_t y) {
 	if (self.open_picker() != -1) direct<governor_close_picker>(c, self);
 	if (inside(self.general_tab_rect(), x, y)) {
 		self.tab() = 0;
-		call_virtual(c, self.addr, Window::refresh);
+		call_virtual(c, self.addr, Window::refresh_slot);
 	}
 	if (inside(self.production_tab_rect(), x, y)) {
 		self.tab() = 1;
-		call_virtual(c, self.addr, Window::refresh);
+		call_virtual(c, self.addr, Window::refresh_slot);
 	}
 	if (inside(self.ok_rect(), x, y)) finish(c, self, true);
 	if (inside(self.close_rect(), x, y)) {
 		each_field(c, self, civ3_picker_field_refresh);
-		call_virtual(c, self.addr, Window::end_modal);
-		call_virtual(c, self.addr, Window::close);
+		call_virtual(c, self.addr, Window::end_modal_slot);
+		call_virtual(c, self.addr, Window::close_slot);
 		call_method(c, civ3_form_reset, self.addr);
 		Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 	}
@@ -588,7 +588,7 @@ void governor_picker_chosen(rc::Cpu& c, GovernorPicker self) {
 		governor.general()[u32(id)] = chosen;
 	else
 		governor.production()[u32(id - 2 * Governor::general_rows)] = chosen;
-	call_virtual(c, governor.addr, Window::refresh);
+	call_virtual(c, governor.addr, Window::refresh_slot);
 	governor.open_picker() = -1;
 }
 

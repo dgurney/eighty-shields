@@ -112,7 +112,7 @@ void select_tile(rc::Cpu& c, uint32_t depth, MainScreen self, int32_t x, int32_t
 	if (static_cast<uint8_t>(method_at(c, depth, civ3_map_in_bounds, globals::map, {u32(x), u32(y)}))) {
 		const uint32_t tile = tile_at_index(c, depth, x, y);
 		// The list's second argument, none, pushed before the tile is asked.
-		const uint32_t first = virtual_at(c, depth + 4, tile, Tile::get_unit);
+		const uint32_t first = virtual_at(c, depth + 4, tile, Tile::get_unit_slot);
 		id = static_cast<int32_t>(method_at(c, depth, civ3_tile_units_get, globals::tile_units, {first, 0}));
 	}
 	const Unit top(c, find_unit(the_unit_list(c), id).addr);
@@ -154,7 +154,7 @@ void end_mode(rc::Cpu& c, uint32_t set_depth, uint32_t depth, MainScreen self) {
 	const int32_t shown = rd(c, globals::map_range_shown);
 	method_at(c, set_depth, civ3_main_screen_set_mode, self.addr, {0, 0xffffffff});
 	Field<int32_t>(c.mem, globals::map_range_shown) = 0;
-	if (shown) virtual_at(c, depth, self.addr, Window::refresh);
+	if (shown) virtual_at(c, depth, self.addr, Window::refresh_slot);
 }
 
 } // namespace
@@ -302,7 +302,7 @@ void main_screen_right_up(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy) {
 			if (self.mode() && self.mode() != no_cursor) method_at(c, depth, civ3_main_screen_mode_path, self.addr);
 		}
 		Field<int32_t>(c.mem, globals::map_range_shown) = 0;
-		if (shown) virtual_at(c, depth, self.addr, Window::refresh);
+		if (shown) virtual_at(c, depth, self.addr, Window::refresh_slot);
 		return;
 	}
 	// A city's box's icons open their Civilopedia pages; elsewhere the tile's

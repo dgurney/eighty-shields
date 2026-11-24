@@ -220,7 +220,7 @@ void do_upkeep(rc::Cpu& c, City city) {
 	constexpr uint32_t status_4 = 4;
 	constexpr int32_t plague_animation = 0xb;
 	Field<uint8_t>(c.mem, globals::zoom_to_city) = 0;
-	virtual_at(c, depth - 4, city.addr, City::assign_citizens, {0});
+	virtual_at(c, depth - 4, city.addr, City::assign_citizens_slot, {0});
 	if (direct_at<culture_flip>(c, depth - 4, city)) return;
 	city.status() &= ~status_4;
 	city.teleports() = 0;
@@ -267,8 +267,8 @@ void do_upkeep(rc::Cpu& c, City city) {
 	if (city.population().size() == 0) return;
 	const int32_t id = of<int32_t>(c, globals::players_id, city.owner());
 	if (!(civ3::the_game(c).human_players() & 1u << (u32(id) & 31))) {
-		virtual_at(c, depth - 4, city.addr, City::sell_replaced, {});
-		virtual_at(c, depth - 4, city.addr, City::ai_manage, {});
+		virtual_at(c, depth - 4, city.addr, City::sell_replaced_slot, {});
+		virtual_at(c, depth - 4, city.addr, City::ai_manage_slot, {});
 	}
 	direct_at<do_production>(c, depth - 4, city);
 	if (city.population().size() == 0) return;

@@ -48,6 +48,9 @@ struct Tech : View<Tech, TechLayout> {
 
 namespace tech {
 
+uint32_t init(rc::Cpu& c, Tech t);
+int32_t read(rc::Cpu& c, Tech t, gaddr<CrtFile> file);
+
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
 int32_t write(rc::Cpu& c, Tech t, gaddr<CrtFile> file);
@@ -57,3 +60,5 @@ int32_t write(rc::Cpu& c, Tech t, gaddr<CrtFile> file);
 } // namespace civ3::biq
 
 CIV3_NATIVE(thiscall, civ3::biq::tech::write, biq_tech_write);
+CIV3_NATIVE(thiscall, civ3::biq::tech::init, biq_tech_init);
+CIV3_NATIVE(thiscall, civ3::biq::tech::read, biq_tech_read);

@@ -308,7 +308,7 @@ void road_changed(Cpu& c, TradeNet net, int32_t x, int32_t y) {
 		const auto recompute = [&](int32_t city) {
 			direct<recompute_player_connections>(c, net, static_cast<int32_t>(p), true, false, city);
 		};
-		if (!static_cast<uint8_t>(tile_at(c, map, x, y).call_virtual(c, Tile::has_road, {0}))) {
+		if (!static_cast<uint8_t>(tile_at(c, map, x, y).call_virtual(c, Tile::has_road_slot, {0}))) {
 			const int32_t city = reached(tile_at(c, map, x, y));
 			if (city == -1) continue;
 			bool same[9] = {};
@@ -512,8 +512,8 @@ void recompute_resources(Cpu& c, TradeNet net, bool quiet) {
 	for (uint32_t i = 0; i < map.tile_count(); ++i) {
 		const auto tile = [&] { return direct<map::tile>(c, map, static_cast<int32_t>(i)); };
 		const uint8_t owner = direct<tile::has_colony>(c, tile())
-		                          ? static_cast<uint8_t>(tile().call_virtual(c, Tile::building_owner))
-		                          : static_cast<uint8_t>(tile().call_virtual(c, Tile::get_territory));
+		                          ? static_cast<uint8_t>(tile().call_virtual(c, Tile::building_owner_slot))
+		                          : static_cast<uint8_t>(tile().call_virtual(c, Tile::get_territory_slot));
 		if (!owner) continue;
 		const int32_t city = tile().connected_city()[owner];
 		if (city == -1) continue;

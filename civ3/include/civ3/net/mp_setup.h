@@ -13,6 +13,7 @@
 // (globals::mp_slot_names, 0x104 bytes each) and two words.
 #pragma once
 
+#include "civ3/guest/virtual.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/guest/override.h"
@@ -246,8 +247,9 @@ struct MpSession : View<MpSession, MpSessionLayout> {
 		right_up = 0x80,
 		key_down = 0x8c,
 		command = 0xd4,
-		scrolled = 0xe8,
+		scrolled_slot = 0xe8,
 	};
+	CIV3_VIRTUAL(scrolled, scrolled_slot, void(int32_t, int32_t))
 };
 
 inline MpSession the_mp_session(const rc::Cpu& c) { return {c.mem, globals::mp_session}; }

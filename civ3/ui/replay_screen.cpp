@@ -98,7 +98,7 @@ constexpr uint32_t step_ms = 500;
 // The keys that close it.
 constexpr int32_t key_escape = 0x1b, key_return = 0xd;
 // The list box's part's slot that attaches it (ListBoxBase::attach) and a
-// form's slot that opens it (Window::open).
+// form's slot that opens it (Window::open_slot).
 constexpr uint32_t attach_slot = ListBoxBase::attach;
 // The sound proxy its check box's window plays (event_hooks[3]): the
 // interface's 13th, as the preferences' check boxes have it
@@ -141,7 +141,7 @@ bool inside(B self, uint32_t rect, int32_t x, int32_t y) {
 	return x >= r.left() && x <= r.right() && y <= r.bottom() && y >= r.top();
 }
 
-void refresh(rc::Cpu& c, uint32_t depth, B self) { virtual_at(c, depth, self.addr, Window::refresh); }
+void refresh(rc::Cpu& c, uint32_t depth, B self) { virtual_at(c, depth, self.addr, Window::refresh_slot); }
 void sound(rc::Cpu& c, uint32_t depth, uint32_t id) { call_at(c, depth, civ3_play_sound_effect, {id}); }
 
 int32_t turn_number(B self) { return ReplayTurn(self.mem, self.turn().get()).turn(); }
@@ -205,9 +205,9 @@ void replay_screen_show(rc::Cpu& c, B self) {
 	rect(B::map_rect, 0x127, 0x8e, 0x2d1, 0x158);
 	sound(c, depth, sound_open);
 	direct_at<window_open>(c, depth, Window(c, self.addr), 0u);
-	virtual_at(c, depth, self.exit().addr, Window::open, {0});
+	virtual_at(c, depth, self.exit().addr, Window::open_slot, {0});
 	call_at(c, depth, civ3_close_popups, {0});
-	virtual_at(c, depth, self.addr, Window::run, {0, 0, 0});
+	virtual_at(c, depth, self.addr, Window::run_slot, {0, 0, 0});
 }
 
 void replay_screen_set_up(rc::Cpu& c, B self) {
@@ -309,9 +309,9 @@ void replay_screen_set_up(rc::Cpu& c, B self) {
 	method_at(c, depth, civ3_window_set_bounds, box.base().addr, {0x217, 0x1b6, 0x10, 0x10, 0});
 	method_at(c, depth, civ3_check_box_set_text, box.addr, {globals::str_none, 0, 1});
 	virtual_at(c, depth, box.base().addr, attach_slot, {self.addr, 0x217, 0x1b6, 0x1000120});
-	virtual_at(c, depth, box.window().addr, Window::open, {0});
+	virtual_at(c, depth, box.window().addr, Window::open_slot, {0});
 	method_at(c, depth, civ3_check_box_set_checked, box.addr, {1});
-	virtual_at(c, depth, box.window().addr, Window::refresh);
+	virtual_at(c, depth, box.window().addr, Window::refresh_slot);
 	box.window().window().event_hooks()[3] = globals::interface_sounds + check_box_sound * sizeof(SoundProxyLayout);
 	// The event list: rows of 0x14, black, the chosen row's fill a light
 	// yellow (RGB555's: the original asks jgl's IsRGB565, slot 0xb4, before
@@ -335,7 +335,7 @@ void replay_screen_set_up(rc::Cpu& c, B self) {
 	events.window().window().flags() |= 0x80008;
 	events.unknown_44() = 0;
 	virtual_at(c, depth, events.base().addr, attach_slot, {self.addr, 0x212, 0x1d4, 0x20});
-	virtual_at(c, depth, events.window().addr, Window::open, {0});
+	virtual_at(c, depth, events.window().addr, Window::open_slot, {0});
 	// The histograph's lines: opaque, a dark yellow (RGB555's, as above),
 	// three pixels wide.
 	method_at(c, depth, civ3_opengl_init, globals::opengl_renderer, {self.form().surface().addr});
@@ -348,7 +348,7 @@ void replay_screen_set_up(rc::Cpu& c, B self) {
 	for (uint32_t k = 0; k < 3; ++k) exit.images()[k] = globals::advisor_close_sprites + k * Sprite::size;
 	set_temp(c, depth, labels::exit_word);
 	method_at(c, depth, civ3_button_set_tooltip, exit.addr, {globals::temp_str});
-	virtual_at(c, depth, exit.addr, Window::close);
+	virtual_at(c, depth, exit.addr, Window::close_slot);
 	method_at(c, depth, civ3_surface_destruct, surface);
 }
 
@@ -475,8 +475,8 @@ uint32_t replay_screen_tick(rc::Cpu& c, B self) {
 	const auto close = [&] {
 		self.playing() = 0;
 		restart(c, depth, self, true);
-		virtual_at(c, depth, self.addr, Window::end_modal);
-		virtual_at(c, depth, self.addr, Window::close);
+		virtual_at(c, depth, self.addr, Window::end_modal_slot);
+		virtual_at(c, depth, self.addr, Window::close_slot);
 	};
 	if (self.playing() && !self.popup_open()) {
 		if (self.closing()) {

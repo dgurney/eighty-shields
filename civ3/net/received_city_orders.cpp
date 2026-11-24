@@ -121,7 +121,7 @@ void receive_spaceship_choice(rc::Cpu& c, MpObject, SpaceshipChoiceMessage messa
 		if (entry != 0) {
 			direct<cities::queue_set>(c, other, City::improvement, part, entry - 1, 0);
 		} else if (!direct<cities::next_in_queue>(c, other)) {
-			other.call_virtual(c, City::ai_set_production, {0});
+			other.call_virtual(c, City::ai_set_production_slot, {0});
 			if (choice != SpaceshipChoiceMessage::build_last) {
 				build();
 				return;

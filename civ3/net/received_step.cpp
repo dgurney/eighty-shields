@@ -52,7 +52,7 @@ uint32_t bit_of(const Player& p) { return 1u << (u32(p.id()) & 31); }
 // The unit's turn (its vtable's take_turn) and, where it is still on the
 // map, its turn's start.
 void unit_turn(rc::Cpu& c, uint32_t depth, Unit u) {
-	virtual_at(c, depth, u.addr, Unit::take_turn);
+	virtual_at(c, depth, u.addr, Unit::take_turn_slot);
 	if (on_map(c, u.x(), u.y())) direct_at<units::start_turn>(c, depth, u);
 }
 
@@ -203,7 +203,7 @@ void take_occupied_cities(rc::Cpu& c, MpObject) {
 		if (!direct_at<map::in_bounds>(c, depth, map, x, y)) continue;
 		const int32_t index = static_cast<int32_t>((u32(map.width().get() >> 1) * u32(y) + (static_cast<uint16_t>(x) >> 1)) & 0xffff);
 		const Tile t = direct_at<map::tile>(c, depth, map, index);
-		const int32_t first = static_cast<int32_t>(t.call_virtual(c, Tile::get_unit));
+		const int32_t first = static_cast<int32_t>(t.call_virtual(c, Tile::get_unit_slot));
 		int32_t id = direct_at<tile_units::get>(c, depth, list, first, gaddr<int32_t>(next_at));
 		if (id == -1) continue;
 		// Of the units there, whether one is the city owner's, and the last

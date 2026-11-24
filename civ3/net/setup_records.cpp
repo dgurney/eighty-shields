@@ -128,11 +128,11 @@ void session_remove_player(rc::Cpu& c, MpSession self, int32_t slot) {
 	if (slot == mp_player::local_slot(c) && slot != 1) {
 		self.leaving() = 1;
 		self.result() = kicked;
-		self.call_virtual(c, Window::end_modal);
+		self.call_virtual(c, Window::end_modal_slot);
 	}
 	mp_setup::the_mp_setup(c).machine_count() -= 1;
 	mp_player::record(c, k).reset();
-	call_virtual(c, self.slot_widget(k), Window::close);
+	call_virtual(c, self.slot_widget(k), Window::close_slot);
 	if (slot == 1) {
 		// The host gone: every record emptied, the setup's type reset.
 		self.leaving() = 1;
@@ -141,7 +141,7 @@ void session_remove_player(rc::Cpu& c, MpSession self, int32_t slot) {
 		for (uint32_t r = 0; r < mp_player::records; ++r) mp_player::record(c, r).reset();
 		direct<game_type_reset>(c, mp_setup::the_mp_setup(c), true);
 		self.result() = host_left;
-		self.call_virtual(c, Window::end_modal);
+		self.call_virtual(c, Window::end_modal_slot);
 		return;
 	}
 	self.send_setup() = 1;
@@ -161,14 +161,14 @@ void session_add_line(rc::Cpu& c, MpSession self, gaddr<const char> text, uint32
 	const int32_t shown = wrap(self.log_next() - self.log_first() + 0x100);
 	const ScrollBar bar = self.log_scroll();
 	if (shown < 5) {
-		bar.call_virtual(c, Window::close);
+		bar.call_virtual(c, Window::close_slot);
 		return;
 	}
 	// The original goes on to drop the first line shown where 0x100 or more
 	// are (0x0049151f), which a count modulo 0x100 never is.
 	direct<ui::scroll_bar_set_range>(c, bar, 0, shown);
 	direct<ui::scroll_bar_set_position>(c, bar, self.log_count());
-	bar.call_virtual(c, Window::open, {0});
+	bar.call_virtual(c, Window::open_slot, {0});
 	self.redraw() = 1;
 }
 

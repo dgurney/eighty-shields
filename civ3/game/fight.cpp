@@ -162,7 +162,7 @@ struct Battle {
 			(static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(u.y().get()) +
 			 ((static_cast<uint32_t>(u.x().get()) & 0xFFFF) >> 1)) & 0xFFFF);
 		const civ3::Tile t = civ3::direct_at<civ3::map::tile>(c, depth, map, index);
-		const auto landmass = static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, civ3::Tile::get_landmass));
+		const auto landmass = static_cast<int16_t>(civ3::virtual_at(c, depth, t.addr, civ3::Tile::get_landmass_slot));
 		const uint32_t city = civ3::call_at(c, depth, civ3_find_nearest_city,
 		                                    {static_cast<uint32_t>(u.x().get()), static_cast<uint32_t>(u.y().get()),
 		                                     static_cast<uint32_t>(u.owner().get()),
@@ -215,7 +215,7 @@ struct Battle {
 			const auto index = static_cast<int32_t>((static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) +
 			                                         ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF);
 			const civ3::Tile t = civ3::direct_at<civ3::map::tile>(c, depth, map, index);
-			const bool water = static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, civ3::Tile::is_water)) != 0;
+			const bool water = static_cast<uint8_t>(civ3::virtual_at(c, depth, t.addr, civ3::Tile::is_water_slot)) != 0;
 			// The count's last argument is the -1 the original pushes before
 			// is_water, which it leaves on the stack.
 			if (civ3::direct_at<civ3::map::count_units_at>(c, depth, f.defender_x(), f.defender_y(), 6u, -1,

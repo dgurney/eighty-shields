@@ -69,7 +69,7 @@ int16_t landmass_at(Cpu& c, int32_t x, int32_t y) {
 	const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) +
 	                        ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
 	const civ3::Tile t = civ3::direct<civ3::map::tile>(c, map, static_cast<int32_t>(index));
-	return static_cast<int16_t>(t.call_virtual(c, civ3::Tile::get_landmass));
+	return static_cast<int16_t>(t.call_virtual(c, civ3::Tile::get_landmass_slot));
 }
 
 // The player's colonies, airbases or radar towers on a landmass: their

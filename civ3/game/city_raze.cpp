@@ -188,15 +188,15 @@ void raze(rc::Cpu& c, City city, int32_t player, bool ending) {
 	const int32_t id = city.id();
 	const int32_t x = city.x(), y = city.y();
 	const int32_t landmass =
-		static_cast<int16_t>(virtual_at(c, depth, direct_at<map::tile_at>(c, depth, x, y).addr, Tile::get_landmass));
+		static_cast<int16_t>(virtual_at(c, depth, direct_at<map::tile_at>(c, depth, x, y).addr, Tile::get_landmass_slot));
 	const int32_t owner = city.owner();
 	const Map map = the_map(c);
 	const Game game = the_game(c);
 	const auto here = [&] { return tile_there(c, depth, x, y); };
 	{
 		const Tile t = here();
-		virtual_at(c, depth, t.addr, Tile::has_railroad, {0});
-		virtual_at(c, depth, t.addr, Tile::has_road, {0});
+		virtual_at(c, depth, t.addr, Tile::has_railroad_slot, {0});
+		virtual_at(c, depth, t.addr, Tile::has_road_slot, {0});
 	}
 	// Its unhappiness of the draft, of rushing and of propaganda, which the
 	// nearest of its owner's cities takes where the owner razes it.
@@ -236,7 +236,7 @@ void raze(rc::Cpu& c, City city, int32_t player, bool ending) {
 	for (int32_t b = 0; b < building_count(c); ++b)
 		if (direct_at<has_improvement>(c, depth, city, b, false))
 			direct_at<add_or_remove_improvement>(c, depth, city, b, 0u, 0u);
-	virtual_at(c, depth, here().addr, Tile::set_city, {none});
+	virtual_at(c, depth, here().addr, Tile::set_city_slot, {none});
 
 	// The tiles of its area: out of a city's area where no other city is
 	// around them, and no longer its.
@@ -248,7 +248,7 @@ void raze(rc::Cpu& c, City city, int32_t player, bool ending) {
 			const auto [bx, by] = around(c, depth, dx, dy, j, ax, ay);
 			if (on_map(map, bx, by) && direct_at<tile::has_city>(c, depth, tile_there(c, depth, bx, by))) alone = false;
 		}
-		if (alone) virtual_at(c, depth, tile_there(c, depth, ax, ay).addr, Tile::clear_flags, {features, area_feature, none, none});
+		if (alone) virtual_at(c, depth, tile_there(c, depth, ax, ay).addr, Tile::clear_flags_slot, {features, area_feature, none, none});
 		if (tile_there(c, depth, ax, ay).city_area() == id) tile_there(c, depth, ax, ay).city_area() = -1;
 	}
 
@@ -257,7 +257,7 @@ void raze(rc::Cpu& c, City city, int32_t player, bool ending) {
 	player_of(c, owner).cities_on_landmass()[u32(landmass)] -= 1;
 	game.city_count() -= 1;
 	game.per_continent()[u32(landmass)] -= 1;
-	virtual_at(c, depth, here().addr, Tile::set_unknown_24, {1});
+	virtual_at(c, depth, here().addr, Tile::set_unknown_24_slot, {1});
 	free_slot(c, depth, the_city_list(c), id);
 	direct_at<trade_net::remove_city>(c, depth, TradeNet(c, globals::trade_net), id, owner);
 
@@ -265,14 +265,14 @@ void raze(rc::Cpu& c, City city, int32_t player, bool ending) {
 	const Player p = player_of(c, owner);
 	const auto jobs = Ptr<WorkerJob>(c.mem, globals::scenario_worker_jobs);
 	if (!direct_at<players::has_tech>(c, depth, p, jobs[road_job].required_tech()))
-		virtual_at(c, depth, here().addr, Tile::clear_flags, {overlays, road, u32(x), u32(y)});
+		virtual_at(c, depth, here().addr, Tile::clear_flags_slot, {overlays, road, u32(x), u32(y)});
 	if (!direct_at<players::has_tech>(c, depth, p, jobs[railroad_job].required_tech()))
-		virtual_at(c, depth, here().addr, Tile::clear_flags, {overlays, railroad, u32(x), u32(y)});
+		virtual_at(c, depth, here().addr, Tile::clear_flags_slot, {overlays, railroad, u32(x), u32(y)});
 
 	direct_at<territory::recompute_borders>(c, depth, map);
 	method_at(c, depth, civ3_map_view_refresh, globals::map_view,
 	          {u32(int32_t{city.x()}), u32(int32_t{city.y()}), u32(plus(level, 1))});
-	const uint32_t territory = virtual_at(c, depth, tile_there(c, depth, city.x(), city.y()).addr, Tile::get_territory) & 0xff;
+	const uint32_t territory = virtual_at(c, depth, tile_there(c, depth, city.x(), city.y()).addr, Tile::get_territory_slot) & 0xff;
 	method_at(c, depth, civ3_replay_add, globals::replay,
 	          {static_cast<int32_t>(territory) == owner ? replay_razed_own : replay_razed, u32(int32_t{city.owner()}),
 	           u32(int32_t{city.x()}), u32(int32_t{city.y()}), city.name().addr, 0});
@@ -285,7 +285,7 @@ void raze(rc::Cpu& c, City city, int32_t player, bool ending) {
 		for (int32_t k = 0; k < area_tiles; ++k) {
 			const auto [ax, ay] = around(c, depth, other_dx, other_dy, k, other.x(), other.y());
 			if (on_map(map, ax, ay))
-				virtual_at(c, depth, tile_there(c, depth, ax, ay).addr, Tile::set_flags, {features, area_feature, none, none});
+				virtual_at(c, depth, tile_there(c, depth, ax, ay).addr, Tile::set_flags_slot, {features, area_feature, none, none});
 		}
 	}
 
@@ -300,9 +300,9 @@ void raze(rc::Cpu& c, City city, int32_t player, bool ending) {
 	}
 	{
 		const Tile t = here();
-		virtual_at(c, depth, t.addr, Tile::clear_flags, {overlays, city_overlays, u32(x), u32(y)});
-		virtual_at(c, depth, t.addr, Tile::has_railroad, {0});
-		virtual_at(c, depth, t.addr, Tile::has_road, {0});
+		virtual_at(c, depth, t.addr, Tile::clear_flags_slot, {overlays, city_overlays, u32(x), u32(y)});
+		virtual_at(c, depth, t.addr, Tile::has_railroad_slot, {0});
+		virtual_at(c, depth, t.addr, Tile::has_road_slot, {0});
 	}
 	if (!ending) direct_at<players::check_elimination>(c, depth, p, landmass, player, false);
 	for (uint32_t k = 1; k < Player::count; ++k) {
@@ -424,7 +424,7 @@ int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bo
 		direct_at<recompute_production>(c, depth, city);
 		direct_at<recompute_commerce>(c, depth, city);
 		direct_at<recompute_happiness>(c, depth, city);
-		virtual_at(c, depth, city.addr, City::assign_citizens, {1});
+		virtual_at(c, depth, city.addr, City::assign_citizens_slot, {1});
 	}
 	return removed;
 }
