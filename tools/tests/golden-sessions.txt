@@ -6,7 +6,7 @@
 #   for v in a b c: line     the line for each word, with $v
 #   def name p q = text      a text with parameters, used as $(name 1 2)
 #   session <name> <hashes> [save=<save>] [autosaves=<n>] [saved=<n>]
-#           [seed=<save> seeded=<years>] [removes=<autosave>] [ini=<lines>]
+#           [seed=<save> seeded=<years>] [removes=<autosave>] [ini=<lines>] [display=game]
 #           script=<text>
 #
 # In a text, $name and $(name args) are what they name so far, n*{text} is the
@@ -21,7 +21,9 @@
 # overlay that starts with copies of `seed` as the autosaves of the years AD
 # `seeded`, and fails where the autosave `removes` is still there at the end; its
 # overlay's conquests.ini has the `ini` lines (space-separated Key=Value) after
-# Latest Save. The sessions are reported in this order.
+# Latest Save. Use semicolons between INI entries when a key contains spaces.
+# `display=game` lets the game's preferences choose its display mode. The
+# sessions are reported in this order.
 #
 # A session's arguments, expanded, are all of this file that its results
 # depend on: the stack audit keeps each session's logs by them, the files they
@@ -848,6 +850,10 @@ flagturn = ;key shift+RETURN;wait idle
 aiflag = $load;hash$flagturn$flagturn;hash$flagturn$flagturn$flagturn$flagturn;hash;quit
 
 session benchmark 5 save=saves/benchmark_civ3complete.SAV script=$benchmark
+# WinMain dispatches Refresh to Graphsy slot 0x5c and KeepRes with Video
+# Mode to slot 0x60 (win_main.cpp, jgl/graphsy.cpp).
+session mode_refresh 1 autosaves=0 save=saves/benchmark_civ3complete.SAV display=game ini=Refresh=60 script=$load;hash;quit
+session mode_keep 1 autosaves=0 save=saves/benchmark_civ3complete.SAV display=game ini=KeepRes=1;Video Mode=1024 script=$load;hash;quit
 session doomstacked 2 save=saves/doomstacked_gog.SAV script=$doomstacked
 session newgame 2 autosaves=6 seed=saves/idle_workers_gog.SAV seeded=$seeded script=$newgame
 session idleworkers 2 save=saves/idle_workers_gog.SAV script=$idleworkers

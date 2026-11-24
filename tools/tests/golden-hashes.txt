@@ -16,6 +16,14 @@ benchmark: value hash e7cfa9f55c86598b
 benchmark: save e30f8657b21052883a429f27caf0a9e7ad946e74a52e6ade55487d2092aa29ad Conquests Autosave 2051 AD.SAV
 benchmark: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
 
+sp mode_refresh key d4ab7c0c511dc994d20d991fe0af87fd54ab98b8103f20788171aabe71507721
+mode_refresh: value hash 713ac9897fabe9a9
+mode_refresh: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp mode_keep key 846981c4963d726c8a681cadc5d13114cf3c3acc95a41270cbb39396b0b0b85c
+mode_keep: value hash 713ac9897fabe9a9
+mode_keep: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
 sp doomstacked key 91d97e5f6f8282cc8eadc288b36aa3f47e896192d9841e98c03416d89e024fe0
 doomstacked: value hash 85cebac8b1adc6c2
 doomstacked: value hash 10944904b82764c4

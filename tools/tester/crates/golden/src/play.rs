@@ -190,12 +190,20 @@ fn launch(exe: &Path, s: &Session, o: &Options, dir: &Path, prefix: Option<&Path
         .stderr(log);
     if let Some(plan) = prefix { cmd.env("CIV3R_PREFIX_PLAN", plan); }
     else { cmd.env_remove("CIV3R_PREFIX_PLAN"); }
-    if o.watch {
+    if o.watch || s.game_display {
         // The scripts click where the game's screen is 1024x768, as on the offscreen
         // display, whatever the window.
         let settings = dir.join("civ3remaster.ini");
-        io(&settings, std::fs::write(&settings, "[Display]\nGameWidth=1024\nGameHeight=768\n"))?;
-        cmd.env("CIV3R_WATCH", "1").env("CIV3R_SETTINGS", settings);
+        let mut display = String::from("[Display]\nGameWidth=1024\nGameHeight=768\n");
+        if s.game_display {
+            // Refresh and Video Mode must reach the game's startup logic.
+            display.push_str("ForceKeepRes=0\n");
+        }
+        io(&settings, std::fs::write(&settings, display))?;
+        cmd.env("CIV3R_SETTINGS", settings);
+    }
+    if o.watch {
+        cmd.env("CIV3R_WATCH", "1");
     } else {
         cmd.env("SDL_VIDEO_DRIVER", "offscreen").env("SDL_AUDIO_DRIVER", "dummy").env("CIV3R_HEADLESS", "1");
         // SDL initializes D-Bus even with offscreen video. Headless playback has
@@ -332,6 +340,7 @@ fn same_fixture(a: &Job, b: &Job) -> bool {
     a.exe == b.exe && std::ptr::eq(a.options, b.options)
         && a.session.save == b.session.save && a.session.seed == b.session.seed
         && a.session.seeded == b.session.seeded && a.session.ini == b.session.ini
+        && a.session.game_display == b.session.game_display
         && steps(a.session).first() == steps(b.session).first()
 }
 
@@ -625,13 +634,14 @@ mod tests {
         let a = Job { exe: Path::new("on"), session: &s, options: &o, tag: String::new() };
         let b = Job { exe: Path::new("off"), session: &s, options: &o, tag: String::new() };
         assert!(!same_fixture(&a, &b));
-        for field in 0..5 {
+        for field in 0..6 {
             let mut changed = s.clone();
             match field {
                 0 => changed.save = Some("other.SAV".into()),
                 1 => changed.seed = Some("other.SAV".into()),
                 2 => changed.seeded.push("1001".into()),
                 3 => changed.ini.push("AutoSave=0".into()),
+                4 => changed.game_display = true,
                 _ => changed.script = "wait 1;hash;quit".into(),
             }
             let b = Job { exe: a.exe, session: &changed, options: &o, tag: String::new() };

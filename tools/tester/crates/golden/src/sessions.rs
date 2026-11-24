@@ -17,6 +17,8 @@ pub struct Session {
     pub removes: Option<String>,
     /// Lines its overlay's conquests.ini has after Latest Save, as `Key=Value`.
     pub ini: Vec<String>,
+    /// Let the game read its own display preferences instead of the remaster's overrides.
+    pub game_display: bool,
     pub script: String,
     /// Its arguments as written, expanded: `--list` prints them.
     pub args: Vec<(String, String)>,
@@ -152,7 +154,7 @@ fn repeats(text: &str) -> Result<String, String> {
     Ok(out)
 }
 
-const KEYS: [&str; 8] = ["save", "autosaves", "saved", "seed", "seeded", "removes", "ini", "script"];
+const KEYS: [&str; 9] = ["save", "autosaves", "saved", "seed", "seeded", "removes", "ini", "display", "script"];
 
 /// The arguments of a session's line: ` key=` starts one, so a value may have spaces.
 fn session_args(text: &str) -> Vec<(&str, &str)> {
@@ -255,7 +257,10 @@ fn session(names: &Expander, line: &str) -> Result<Session, String> {
             "seed" => s.seed = Some(value.clone()),
             "seeded" => s.seeded = value.split_whitespace().map(str::to_owned).collect(),
             "removes" => s.removes = Some(value.clone()),
+            "ini" if value.contains(';') => s.ini = value.split(';').map(|line| line.trim().to_owned()).collect(),
             "ini" => s.ini = value.split_whitespace().map(str::to_owned).collect(),
+            "display" if value == "game" => s.game_display = true,
+            "display" => return Err("display takes game".into()),
             _ => s.script = value.clone(),
         }
         s.args.push((key.to_owned(), value));
@@ -374,5 +379,12 @@ mod tests {
         assert!(s.starts_with("wait idle;click 287 341;wait idle;click 287 341;wait idle;click 230 158;wait idle;click 762 158;wait idle;click 511 315;wait idle"), "{s}");
         assert!(s.contains(";click 203 625;wait idle;click 509 625;wait idle;click 814 625;wait idle;click 760 34"), "{s}");
         assert!(s.contains(";key 2;key 2;wait idle;click 968 740"), "{s}");
+    }
+
+    #[test]
+    fn parses_display_preferences_with_a_space_in_the_key() {
+        let sessions = parse("session keep 1 display=game ini=KeepRes=1;Video Mode=1024 script=hash;quit").unwrap();
+        assert!(sessions[0].game_display);
+        assert_eq!(sessions[0].ini, ["KeepRes=1", "Video Mode=1024"]);
     }
 }
