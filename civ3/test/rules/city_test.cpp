@@ -20,6 +20,58 @@ using namespace civ3::rule_test;
 
 constexpr uint32_t seed = 0x13579bdf;
 
+void test_celebration(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	const IdList cities = the_city_list(ctx);
+	const City niagara = find_city(cities, 9), chondote = find_city(cities, 171);
+	h.require(niagara && niagara.name().get() == "Niagara Falls" && chondote && chondote.name().get() == "New Chondote",
+	          "Both saved Iroquois cities exist");
+	const auto celebrate = [&](const char* name, City city) {
+		const bool before = city.status().get() & City::celebrating;
+		const int32_t unhappy = direct<cities::citizens_in_mood>(ctx, city, int32_t{Citizen::unhappy});
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		direct<cities::celebration>(ctx, city);
+		h.check(name, Record().add("population", city.population().size().get()).add("unhappy", unhappy)
+		        .add("before", before).add("after", (city.status().get() & City::celebrating) != 0)
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	};
+	celebrate("starts", chondote);
+	celebrate("continues", niagara);
+	// Negative happiness can turn a content citizen unhappy before the
+	// celebration check (city_yields.cpp, recompute_happiness, spread).
+	h.require(direct<cities::change_moods>(ctx, niagara, 1, int32_t{Citizen::content}, int32_t{Citizen::unhappy}) == 1,
+	          "One content citizen becomes unhappy");
+	celebrate("ends_with_an_unhappy_citizen", niagara);
+}
+
+void test_civil_disorder(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/iroquois_democracy_war_weary.SAV");
+	const City city = find_city(the_city_list(ctx), 3);
+	h.require(city && city.name().get() == "Tenochtitlan", "The unrest fixture has Tenochtitlan");
+	const int32_t unhappy = direct<cities::citizens_in_mood>(ctx, city, int32_t{Citizen::unhappy});
+	const auto disorder = [&](const char* name, uint32_t draw_seed) {
+		const bool before = city.status().get() & City::civil_disorder;
+		h.set_game_rng(draw_seed);
+		h.set_crt_rng(seed);
+		direct<cities::disorder>(ctx, city);
+		h.check(name, Record().add("before", before).add("after", (city.status().get() & City::civil_disorder) != 0)
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	};
+	disorder("unhappy_outnumber_happy", seed);
+	// 0x004bdff0 draws for damage only in ongoing disorder. This seed's
+	// first draw in 100 is 61 (random_int), above this scenario's chance.
+	h.require(the_scenario(ctx).rules().riot_chance() <= 61, "The ongoing disorder roll spares buildings");
+	disorder("ongoing_disorder", 0x10000);
+	// Positive content faces move unhappy citizens to content before the
+	// upkeep checks disorder again (city_yields.cpp, recompute_happiness).
+	h.require(direct<cities::change_moods>(ctx, city, unhappy, int32_t{Citizen::unhappy}, int32_t{Citizen::content}) == unhappy,
+	          "The unhappy citizens become content");
+	disorder("moods_recover", seed);
+}
+
 void test_border_claims(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_borders_buildings.SAV");
@@ -486,6 +538,8 @@ void test_production_completion(Harness& h) {
 
 CIV3_RULE_TEST("city", "city_do_production", "0x004b9950", test_production_completion);
 CIV3_RULE_TEST("city", "territory_stronger_claim", "0x005d3850", test_border_claims);
+CIV3_RULE_TEST("city", "city_celebration", "0x004be440", test_celebration);
+CIV3_RULE_TEST("city", "city_disorder", "0x004bdff0", test_civil_disorder);
 CIV3_RULE_TEST("city", "city_culture_flip", "0x004b28d0", test_culture_flip);
 CIV3_RULE_TEST("city", "city_can_draft", "0x004b4dd0", test_draft);
 CIV3_RULE_TEST("city", "city_hurry_price", "0x004b50a0", test_hurry_price);
