@@ -66,6 +66,11 @@ ai player_ai_adjust_value 0x00438470 base | asked=137 rng=0x7fedcba9
 ai player_ai_adjust_value 0x00438470 haggle | asked=137 rng=0x5a03652e
 ai player_ai_adjust_value 0x00438470 attitude | asked=137 rng=0x7fedcba9
 ai player_ai_adjust_value 0x00438470 both | asked=137 rng=0x5a03652e
+ai player_ai_demand_tribute 0x0043b880 map_with_capped_gold | ruler=5 partner_gold=5000 made=true ask=3,1,0/7,1,100 give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_demand_tribute 0x0043b880 technology | ruler=4 partner_gold=3894 made=true ask=8,1,0 give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_demand_tribute 0x0043b880 strategic_resource | ruler=2 partner_gold=2976 made=true ask=5,5,0 give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_demand_tribute 0x0043b880 luxury | ruler=6 partner_gold=3298 made=true ask=6,15,0 give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_demand_tribute 0x0043b880 map_with_empty_treasury | ruler=5 partner_gold=0 made=true ask=3,0,0 give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_ai_offer_pact 0x0043d8c0 peaceful_rival | offered=true ours=0,1,0 theirs=0,1,0 rng=0x5a03652e
 ai player_ai_offer_pact 0x0043d8c0 wartime_rival | offered=false ours=none theirs=none rng=0x7fedcba9
 ai player_ai_offer_peace 0x0043d160 already_at_peace | proposer=2 war=false offered=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9

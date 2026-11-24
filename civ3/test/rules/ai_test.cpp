@@ -2,6 +2,7 @@
 
 #include "civ3/game/ai.h"
 #include "civ3/game/ai_diplomacy.h"
+#include "civ3/game/attitude.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
@@ -217,6 +218,40 @@ void test_peace_offer(Harness& h) {
 		return;
 	}
 	h.require(false, "The rival's last city, Vitoria, is present");
+}
+
+void test_tribute_demands(Harness& h) {
+	Context& ctx = h.ctx();
+	constexpr uint32_t human_id = 1;
+	struct Case {
+		const char* name;
+		const char* save;
+		uint32_t ruler;
+	};
+	// The peaceful meeting branch at 0x00446840 asks 0x0043b880
+	// for terms before deciding whether to present the demand.
+	constexpr Case cases[] = {
+		{"map_with_capped_gold", "saves/rome_multiplayer.SAV", 5},
+		{"technology", "saves/persia_cultures_ancient.SAV", 4},
+		{"strategic_resource", "saves/benchmark_civ3complete.SAV", 2},
+		{"luxury", "saves/iroquois_growth_limit.SAV", 6},
+		{"map_with_empty_treasury", "saves/rome_golden_ages.SAV", 5},
+	};
+	for (const Case& sample : cases) {
+		h.load_save(sample.save);
+		const Player ruler = player(ctx, sample.ruler), human = player(ctx, human_id);
+		const uint32_t humans = the_game(ctx).human_players();
+		h.require((humans & (1u << human_id)) && !(humans & (1u << sample.ruler)) &&
+		          (ruler.contact()[human_id] & Player::has_contact) && !ruler.at_war()[human_id] &&
+		          direct<players::would_meet_with>(ctx, ruler, human_id), "The saved AI will meet its human partner in peace");
+		const OfferList ask(ctx), give(ctx);
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		const bool made = direct<players::demand_tribute>(ctx, ruler, ask.view(), give.view(), human_id);
+		h.check(sample.name, Record().add("ruler", sample.ruler).add("partner_gold", human.gold_key() + human.gold_rest())
+		        .add("made", made).add("ask", ask.terms()).add("give", give.terms())
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
 }
 
 void test_proposals(Harness& h) {
@@ -1199,6 +1234,7 @@ CIV3_RULE_TEST("ai", "player_ai_adjust_value", "0x00438470", test_trade_markup);
 CIV3_RULE_TEST("ai", "player_ai_add_gold", "0x0043a5d0", test_trade_gold_balance);
 CIV3_RULE_TEST("ai", "player_ai_offer_pact", "0x0043d8c0", test_pact_offer);
 CIV3_RULE_TEST("ai", "player_ai_offer_peace", "0x0043d160", test_peace_offer);
+CIV3_RULE_TEST("ai", "player_ai_demand_tribute", "0x0043b880", test_tribute_demands);
 CIV3_RULE_TEST("ai", "player_ai_propose_luxury", "0x0043c700", test_proposals);
 CIV3_RULE_TEST("ai", "player_balance_rates", "0x00444cc0", test_budget_rates);
 CIV3_RULE_TEST("ai", "player_pay_unit_maintenance", "0x0055dfd0", test_unit_maintenance);
