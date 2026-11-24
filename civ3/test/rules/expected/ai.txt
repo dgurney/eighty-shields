@@ -52,6 +52,12 @@ ai city_best_worker_tile 0x004362d0 city_9_exact_1 | slot=1 rng=0x7fedcba9 crt_r
 ai game_city_site_value 0x00442480 open_land | x=43 y=11 value=999905 rng=0x7fedcba9
 ai game_city_site_value 0x00442480 foreign_territory | x=21 y=31 value=0 rng=0x7fedcba9
 ai game_city_site_value 0x00442480 occupied_city | x=48 y=36 value=0 rng=0x7fedcba9
+ai game_city_site_value 0x00442480 city_in_radius | x=48 y=52 owner=5 value=0 rng=0x7fedcba9
+ai game_city_site_value 0x00442480 three_foreign_tiles | x=46 y=60 owner=5 value=999993 rng=0x7fedcba9
+ai game_city_site_value 0x00442480 four_foreign_tiles | x=48 y=62 owner=5 value=0 rng=0x7fedcba9
+ai game_city_site_value 0x00442480 nine_city_area_tiles | x=98 y=36 owner=1 value=1000003 rng=0x7fedcba9
+ai game_city_site_value 0x00442480 ten_city_area_tiles | x=117 y=29 owner=1 value=0 rng=0x7fedcba9
+ai game_city_site_value 0x00442480 tutorial_settler_details | x=84 y=62 value=1000032 food=1 shields=2 commerce=1 fresh_water=4 sea=8 luxuries=0 food_shields=1 food_commerce=2 rich=11 some=7 barren=0 rng=0x7fedcba9
 ai map_city_site_value 0x005d3830 fresh_water | x=24 y=80 value=1000036 rng=0x7fedcba9
 ai map_city_site_value 0x005d3830 near_water | x=26 y=68 value=3906 rng=0x7fedcba9
 ai map_city_site_value 0x005d3830 distant_water | x=38 y=62 value=1953 rng=0x7fedcba9

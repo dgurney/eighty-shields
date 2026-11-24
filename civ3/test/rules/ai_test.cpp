@@ -666,6 +666,64 @@ void test_city_sites(Harness& h) {
 	h.require(own_city && foreign && open, "Saved map has all three site types");
 }
 
+void test_site_radius(Harness& h) {
+	Context& ctx = h.ctx();
+	const auto score = [&](const char* name, int32_t x, int32_t y, int32_t owner) {
+		h.set_game_rng(seed);
+		const int32_t value = direct<ai::city_site_value>(ctx, the_game(ctx), x, y, owner, false, gaddr<int32_t>{});
+		h.check(name, Record().add("x", x).add("y", y).add("owner", owner).add("value", value)
+		        .hex("rng", h.game_rng()));
+	};
+	// 0x0044258c excludes sites with a city in the first 25 tiles.
+	// 0x0044262d excludes four foreign tiles outside the first ring.
+	h.load_save("saves/rome_borders_buildings.SAV");
+	score("city_in_radius", 48, 52, 5);
+	score("three_foreign_tiles", 46, 60, 5);
+	score("four_foreign_tiles", 48, 62, 5);
+	// 0x00442640 excludes sites that overlap ten or more tiles of
+	// other cities' workable areas, even without a city in the radius.
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	score("nine_city_area_tiles", 98, 36, 1);
+	score("ten_city_area_tiles", 117, 29, 1);
+}
+
+struct SiteDetailsLayout {
+	int32_t values[11];
+};
+static_assert(sizeof(SiteDetailsLayout) == 44);
+struct SiteDetails : View<SiteDetails, SiteDetailsLayout> {
+	using View::View;
+	CIV3_FIELDS(values)
+};
+
+void test_site_advice_details(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/persia_before_first_city.SAV");
+	const IdList units = the_unit_list(ctx);
+	for (int32_t id = 0; id <= units.last(); ++id) {
+		const Unit settler = find_unit(units, id);
+		if (!settler || settler.owner() != 1) continue;
+		const biq::UnitType type = the_scenario(ctx).unit_types()[settler.type().get()];
+		if (type.name().get() != "Settler") continue;
+		// The tutorial asks for the score and details at the settler's
+		// own position using a zeroed eleven-word buffer (0x005b1050).
+		const ScratchView<SiteDetails> details(ctx);
+		h.set_game_rng(seed);
+		const int32_t value = direct<ai::city_site_value>(ctx, the_game(ctx), settler.x(), settler.y(),
+		                                                   settler.owner(), false, details.ptr().as<int32_t>());
+		h.require(value > 0, "The settler's starting tile is a valid city site");
+		const Array<Field<int32_t>, 11> values = details->values();
+		h.check("tutorial_settler_details", Record().add("x", settler.x().get()).add("y", settler.y().get())
+		        .add("value", value).add("food", values[0].get()).add("shields", values[1].get())
+		        .add("commerce", values[2].get()).add("fresh_water", values[3].get()).add("sea", values[4].get())
+		        .add("luxuries", values[5].get()).add("food_shields", values[6].get()).add("food_commerce", values[7].get())
+		        .add("rich", values[8].get()).add("some", values[9].get()).add("barren", values[10].get())
+		        .hex("rng", h.game_rng()));
+		return;
+	}
+	h.require(false, "Persia has a settler before its first city");
+}
+
 void test_start_sites(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_borders_buildings.SAV");
@@ -1239,6 +1297,8 @@ CIV3_RULE_TEST("ai", "city_ai_choose_production", "0x0042c8a0", test_production_
 CIV3_RULE_TEST("ai", "city_ai_unit_value", "0x0042c030", test_unit_treasury_value);
 CIV3_RULE_TEST("ai", "city_ai_take_wonder", "0x00436d10", test_production_wonder);
 CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_city_sites);
+CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_site_radius);
+CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_site_advice_details);
 CIV3_RULE_TEST("ai", "map_city_site_value", "0x005d3830", test_start_sites);
 CIV3_RULE_TEST("ai", "player_landmass_has_site", "0x00449cf0", test_island_without_site);
 CIV3_RULE_TEST("ai", "unit_ai_move_settler", "0x0045f630", test_first_settler);
