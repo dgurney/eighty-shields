@@ -2,6 +2,9 @@
 # Format: <group> <function> <orig_addr> <case> | <key=value ...>
 city city_grow 0x004b2030 aqueduct_required | initial_size=6 initial_food=20 needed=8 size=6 food=20 rng=0x13579bdf
 city city_grow 0x004b2030 aqueduct_built | size=7 food=10 rng=0x1b45802c
+city city_nationals_share 0x004bb340 all_nationals | population=1 share_bits=4607182418800017408 rng=0x13579bdf
+city city_nationals_share 0x004bb340 all_foreign | population=10 share_bits=0 rng=0x13579bdf
+city city_nationals_share 0x004bb340 grow_one_national | population=11 share_bits=4591215111030249286 rng=0x13579bdf
 city city_pollution_from_population 0x004b1a50 city_0 | size=1 population_pollution=0 building_pollution=0 rng=0x13579bdf
 city city_hurry_citizens 0x004b5190 city_0 | owner=1 order_type=2 order_id=16 citizens=4 rng=0x13579bdf
 city city_recompute_culture_income 0x004b0b70 city_0 | culture_income=1 rng=0x13579bdf
@@ -195,6 +198,8 @@ city city_recompute_yields_and_happiness 0x004b0e80 city_90 | food=0 shields=3 t
 city city_compute_corrupted_yield 0x004b1190 city_90 | gross=10 normal=7 reduced=7 rng=0x13579bdf
 city city_spawn_pollution 0x004b2f80 roll_misses | population=17 chance=7 polluted_tiles=0 x=-1 y=-1 rng=0x4e6d3039
 city city_spawn_pollution 0x004b2f80 roll_hits | population=17 chance=7 polluted_tiles=1 x=25 y=123 rng=0xd3dc167e
+city city_turns_to_build 0x004bfd40 unit_with_stored_shields | rate=2 stored=12 full=40 remaining=34 rng=0x13579bdf
+city city_turns_to_build 0x004bfd40 improvement_with_stored_shields | rate=1 stored=80 full=200 remaining=120 rng=0x13579bdf
 city culture_opinion 0x004f8c50 both_zero | opinion=5 rng=0x13579bdf
 city culture_opinion 0x004f8c50 no_rival_culture | opinion=5 rng=0x13579bdf
 city culture_opinion 0x004f8c50 no_own_culture | opinion=5 rng=0x13579bdf

@@ -1,7 +1,17 @@
 # Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
 # Format: <group> <function> <orig_addr> <case> | <key=value ...>
+trade espionage_cost 0x00523e40 japan_mission_0 | cost=101 diplomat_can=false spy_can=false rng=0x2468ace1
+trade espionage_cost 0x00523e40 japan_mission_1 | cost=243 diplomat_can=false spy_can=false rng=0x2468ace1
+trade espionage_cost 0x00523e40 japan_mission_2 | cost=1719 diplomat_can=false spy_can=false rng=0x2468ace1
+trade espionage_cost 0x00523e40 japan_mission_3 | cost=163 diplomat_can=false spy_can=false rng=0x2468ace1
+trade espionage_cost 0x00523e40 japan_mission_4 | cost=123 diplomat_can=false spy_can=false rng=0x2468ace1
+trade espionage_cost 0x00523e40 japan_mission_5 | cost=1083 diplomat_can=false spy_can=false rng=0x2468ace1
+trade espionage_cost 0x00523e40 japan_mission_6 | cost=2632 diplomat_can=false spy_can=false rng=0x2468ace1
+trade espionage_cost 0x00523e40 japan_mission_7 | cost=503 diplomat_can=false spy_can=false rng=0x2468ace1
+trade espionage_cost 0x00523e40 japan_mission_8 | cost=143 diplomat_can=false spy_can=false rng=0x2468ace1
 trade player_apply_deal_item 0x00502d90 lump_sum | received=10 paid=10 rng=0x2468ace1
 trade player_apply_deal_item 0x00502d90 gold_per_turn | treasury=10 scheduled=2 rng=0x2468ace1
+trade player_end_deal_item 0x005035b0 gold_per_turn_expired | treasury=10 scheduled=0 rng=0x2468ace1
 trade player_war_weariness 0x005007b0 democracy_at_war | weariness=1000 rng=0x2468ace1
 trade player_attitude_toward 0x00440100 player_4 | attitude=6 relative_attitude=6 rng=0x2468ace1
 trade player_attitude_toward 0x00440100 player_8 | attitude=-6 relative_attitude=-6 rng=0x2468ace1

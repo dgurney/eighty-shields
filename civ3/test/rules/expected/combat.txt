@@ -49,6 +49,7 @@ combat fighter_prefer_comparators 0x004a11f0 prefer_weaker_defender_matrix | vs_
 combat unit_army_fighter 0x005bce60 army_fighter_non_army | is_self=true rng=0x13579bdf
 combat unit_army_fighter 0x005bce60 army_fighter_damage_shares | max_hp=6 atk_0=41 def_0=120 atk_3=120 def_3=41 atk_5=120 def_5=41 rng=0x13579bdf
 combat unit_nuke 0x005b3d10 nuke_blast_direct | prep_ok=true icbm_gone=true events_delta=1 pop_before=1 pop_after=1 nuked_by=1 rng=0x17ad2af5
+combat unit_nuke 0x005b3d10 odd_population_at_blast_center | remaining=3 center_polluted=false rng=0x8ec416fb
 combat unit_nuke 0x005b3d10 nuke_sdi_seed_0 | icbm_gone=true events_delta=0 nuked_by=1 rng=0x4e6d3039
 combat unit_nuke 0x005b3d10 nuke_sdi_seed_1 | icbm_gone=true events_delta=0 nuked_by=1 rng=0xd0003039
 combat unit_nuke 0x005b3d10 nuke_sdi_seed_2 | icbm_gone=true events_delta=1 nuked_by=1 rng=0x3ead62fb

@@ -116,6 +116,10 @@ void test_gold_deals(Harness& h) {
 	direct<players::apply_deal_item>(ctx, p, giver, 7, 0, 2);
 	h.check("gold_per_turn", Record().add("treasury", treasury(p) - mine)
 	        .add("scheduled", direct<players::gold_paid>(ctx, rival) - tribute).hex("rng", h.game_rng()));
+	direct<players::end_deal_item>(ctx, p, giver, 7, 0, 2);
+	h.check("player_end_deal_item", "0x005035b0", "gold_per_turn_expired",
+	        Record().add("treasury", treasury(p) - mine)
+	        .add("scheduled", direct<players::gold_paid>(ctx, rival) - tribute).hex("rng", h.game_rng()));
 }
 
 void test_peace(Harness& h) {
@@ -182,6 +186,28 @@ void test_treaty_values(Harness& h) {
 	h.require(rivals > 1, "Several known rivals are at peace with Persia");
 }
 
+void test_espionage_prices(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/xerxes_espionage.SAV");
+	const Player persia = player(ctx, 1), japan = player(ctx, 8);
+	const City target = find_city(the_city_list(ctx), japan.capital());
+	h.require(target && persia.city_count() > 0 && persia.culture().total() > 0 && treasury(persia) > 0,
+	          "Both countries can take part in espionage");
+	const Espionage diplomat = persia.espionage()[0], spy = persia.espionage()[1];
+	// Each ESPN mission has a separate base price and uses the target
+	// city's distance, size, and nationality discounts (00523e40).
+	for (int32_t mission = espionage::mission::establish_embassy;
+	     mission <= espionage::mission::expose_spy; ++mission) {
+		h.set_game_rng(seed);
+		const int32_t cost = direct<espionage::cost>(ctx, diplomat, mission, target.id());
+		const bool diplomat_can = direct<espionage::can_run>(ctx, diplomat, mission, japan.id());
+		const bool spy_can = direct<espionage::can_run>(ctx, spy, mission, japan.id());
+		h.check("japan_mission_" + std::to_string(mission), Record().add("cost", cost)
+		        .add("diplomat_can", diplomat_can).add("spy_can", spy_can).hex("rng", h.game_rng()));
+	}
+}
+
+CIV3_RULE_TEST("trade", "espionage_cost", "0x00523e40", test_espionage_prices);
 CIV3_RULE_TEST("trade", "player_pact_value", "0x00438650", test_treaty_values);
 CIV3_RULE_TEST("trade", "player_apply_deal_item", "0x00502d90", test_gold_deals);
 CIV3_RULE_TEST("trade", "player_make_peace", "0x005025b0", test_peace);

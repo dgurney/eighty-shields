@@ -238,6 +238,121 @@ void test_government_choices(Harness& h) {
 	h.require(rivals > 1, "Several AI rivals have cities");
 }
 
+void test_settler_claims(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_multiplayer.SAV");
+	const Player america = player(ctx, 5);
+	const Map map = the_map(ctx);
+	const IdList units = the_unit_list(ctx);
+	Unit settler = Unit::none(ctx);
+	for (int32_t id = 0; id <= units.last(); ++id) {
+		const Unit unit = find_unit(units, id);
+		if (!unit || unit.owner() != america.id()) continue;
+		const biq::UnitType type = the_scenario(ctx).unit_types()[static_cast<uint32_t>(unit.type().get())];
+		if (type.name().get() != "Settler") continue;
+		settler = unit;
+		break;
+	}
+	h.require(static_cast<bool>(settler), "America has a settler near Washington");
+	const int32_t home = direct<map::tile_at>(ctx, settler.x(), settler.y()).get_landmass(ctx);
+	h.set_game_rng(seed);
+	const bool home_available = direct<players::landmass_has_site>(ctx, america, home);
+	h.check("player_landmass_has_site", "0x00449cf0", "settler_home", Record()
+	        .add("landmass", home).add("available", home_available).hex("rng", h.game_rng()));
+	h.require(home_available, "The settler's landmass has a buildable site");
+	// The settler searches within three tiles outside its territory. This
+	// site's claim therefore also lies inside the second settler's search.
+	Scratch<int32_t> dx(ctx), dy(ctx);
+	for (int32_t n = 1; n < 49; ++n) {
+		direct<map::neighbor_offset>(ctx, n, dx.ptr(), dy.ptr());
+		const int32_t x = direct<map::wrap_x>(ctx, map, settler.x() + dx.get());
+		const int32_t y = direct<map::wrap_y>(ctx, map, settler.y() + dy.get());
+		if (!direct<map::in_bounds>(ctx, map, x, y)) continue;
+		const Tile tile = direct<map::tile_at>(ctx, x, y);
+		if (tile.get_landmass(ctx) != home || tile.unit() != -1 ||
+		    direct<ai::city_site_value>(ctx, the_game(ctx), x, y, america.id(), false, gaddr<int32_t>{}) <= 0 ||
+		    !direct<units::site_unclaimed>(ctx, settler, x, y)) continue;
+		// The normal setter checks that the site is free before marking
+		// the target (unit_slots.cpp, unit_set_target).
+		direct<units::set_target>(ctx, settler, x, y);
+		h.require(settler.target_x() == x && settler.target_y() == y, "The first settler takes the site");
+		const Unit second = direct<players::spawn_unit>(ctx, america, settler.type(), settler.x(), settler.y(),
+		                                                -1, -1, 1, 0, -1);
+		h.require(static_cast<bool>(second), "Another settler shares its tile");
+		h.set_game_rng(seed);
+		const bool own_claim = direct<units::site_unclaimed>(ctx, settler, x, y);
+		const bool other_claim = direct<units::site_unclaimed>(ctx, second, x, y);
+		direct<units::set_target>(ctx, second, x, y);
+		h.check("claimed_by_another_settler", Record().add("own_claim_is_ignored", own_claim)
+		        .add("other_claim_is_ignored", other_claim).add("second_x", second.target_x().get())
+		        .add("second_y", second.target_y().get()).hex("rng", h.game_rng()));
+
+		// Dispatch the second settler from the same position. The
+		// move's search must account for the first settler's claim.
+		const int32_t second_id = second.id(), old_city_count = america.city_count();
+		the_game(ctx).preferences() = 0u;
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		direct<units::ai_move_settler>(ctx, second);
+		const Unit after = find_unit(the_unit_list(ctx), second_id);
+		h.check("unit_ai_move_settler", "0x0045f630", "move_with_claimed_site", Record()
+		        .add("still_a_unit", static_cast<bool>(after)).add("state", after ? after.state().get() : -1)
+		        .add("x", after ? after.x().get() : -1).add("y", after ? after.y().get() : -1)
+		        .add("target_x", after ? after.target_x().get() : -1)
+		        .add("target_y", after ? after.target_y().get() : -1)
+		        .add("cities_changed", america.city_count() - old_city_count)
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+		return;
+	}
+	h.require(false, "A vacant, unclaimed city site exists");
+}
+
+void test_escort_scores(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_unit_actions.SAV");
+	const IdList list = the_unit_list(ctx);
+	const Scenario scenario = the_scenario(ctx);
+	const auto check = [&](const Unit& unit, const biq::UnitType& type, std::string_view name) {
+		// Both methods floor weak defences. Worth also counts transport
+		// capacity and passengers (ai_units.cpp, slots 0x18 and 0x1c).
+		h.set_game_rng(seed);
+		const int32_t worth = direct<units::escort_worth>(ctx, unit);
+		const int32_t strength = direct<units::escort_strength>(ctx, unit);
+		h.check(name, Record().add("defence", type.defence().get())
+		        .add("air_defence", type.air_defence().get()).add("capacity", type.capacity().get())
+		        .add("worth", worth).add("strength", strength).hex("rng", h.game_rng()));
+	};
+	uint32_t recorded = 0;
+	for (int32_t id = 0; id <= list.last(); ++id) {
+		const Unit unit = find_unit(list, id);
+		if (!unit) continue;
+		const biq::UnitType type = scenario.unit_types()[static_cast<uint32_t>(unit.type().get())];
+		const uint32_t kind = type.capacity() > 0 ? 0u : type.defence() == 0 ? 1u : type.air_defence() >= 2 ? 2u : 3u;
+		if (recorded & (1u << kind)) continue;
+		recorded |= 1u << kind;
+		check(unit, type, "unit_" + std::to_string(id));
+	}
+	if (!(recorded & (1u << 2))) {
+		const Player rome = player(ctx, 1);
+		const City capital = find_city(the_city_list(ctx), rome.capital());
+		h.require(static_cast<bool>(capital), "Rome has a capital");
+		for (int32_t id = 0; id < scenario.unit_type_count(); ++id) {
+			const biq::UnitType type = scenario.unit_types()[static_cast<uint32_t>(id)];
+			if (type.name().get() != "Flak") continue;
+			// Rome knows Flight in the save. The debug unit creator
+			// (Shift+F1) can place the stock Flak at its capital.
+			const Unit flak = direct<players::spawn_unit>(ctx, rome, id, capital.x(), capital.y(), -1, -1, 1, 0, -1);
+			h.require(flak && type.air_defence() >= 2, "The standard Flak has air defence");
+			check(flak, type, "flak");
+			recorded |= 1u << 2;
+			break;
+		}
+	}
+	h.require(recorded == 0xf, "The cases exercise transports, unarmed units, ordinary defenders and air defence");
+}
+
+CIV3_RULE_TEST("ai", "unit_site_unclaimed", "0x0044d450", test_settler_claims);
+CIV3_RULE_TEST("ai", "unit_escort_worth", "0x0044ad50", test_escort_scores);
 CIV3_RULE_TEST("ai", "player_best_government", "0x004448f0", test_government_choices);
 CIV3_RULE_TEST("ai", "city_ai_choose_production", "0x0042c8a0", test_production_choice);
 CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_city_sites);

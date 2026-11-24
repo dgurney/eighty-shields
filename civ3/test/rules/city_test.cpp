@@ -6,6 +6,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 
+#include <bit>
 #include <string>
 
 namespace {
@@ -205,6 +206,80 @@ void test_pollution_placement(Harness& h) {
 	h.require(false, "A saved rival city can spawn its first pollution tile");
 }
 
+void test_citizen_nationality(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_city_fate.SAV");
+	const IdList cities = the_city_list(ctx);
+	bool all_nationals = false, all_foreign = false;
+	for (int32_t id = 0; id <= cities.last(); ++id) {
+		const City city = find_city(cities, id);
+		if (!city) continue;
+		const int32_t race = player(ctx, city.owner()).race();
+		const int32_t nationals = direct<cities::count_citizens_of_race>(ctx, city, race);
+		const int32_t population = city.population().size();
+		const bool only_nationals = nationals == population && !all_nationals;
+		const bool only_foreign = nationals == 0 && !all_foreign;
+		if (population < 1 || (!only_nationals && !only_foreign)) continue;
+		h.set_game_rng(seed);
+		// The original uses the actual citizen list and compares its
+		// citizens' races to the current owner's race (citizens.cpp).
+		const double share = direct<cities::nationals_share>(ctx, city);
+		h.check(only_nationals ? "all_nationals" : "all_foreign", Record()
+		        .add("population", population).add("share_bits", std::bit_cast<uint64_t>(share))
+		        .hex("rng", h.game_rng()));
+		if (only_foreign) {
+			// A captured city's next natural growth adds a citizen of
+			// its current owner (city_growth.cpp, city_grow).
+			direct<cities::add_population>(ctx, city, 1, -1);
+			h.set_game_rng(seed);
+			const double mixed = direct<cities::nationals_share>(ctx, city);
+			h.check("grow_one_national", Record().add("population", city.population().size().get())
+			        .add("share_bits", std::bit_cast<uint64_t>(mixed)).hex("rng", h.game_rng()));
+		}
+		all_nationals |= only_nationals;
+		all_foreign |= only_foreign;
+		if (all_nationals && all_foreign) break;
+	}
+	h.require(all_nationals && all_foreign, "The save contains both native and transferred cities");
+}
+
+void test_production_estimates(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_city_fate.SAV");
+	const IdList cities = the_city_list(ctx);
+	bool improvement = false, unit = false, no_output = false;
+	for (int32_t id = 0; id <= cities.last(); ++id) {
+		const City city = find_city(cities, id);
+		if (!city) continue;
+		const int32_t type = city.order().type(), order = city.order().id();
+		if (type != City::improvement && type != City::unit) continue;
+		const int32_t shields = city.yields()[City::shields_net];
+		const char* name;
+		if (shields <= 0 && !no_output) {
+			name = "no_shield_income";
+			no_output = true;
+		} else if (shields > 0 && city.shields() > 0 && type == City::improvement && !improvement) {
+			name = "improvement_with_stored_shields";
+			improvement = true;
+		} else if (shields > 0 && city.shields() > 0 && type == City::unit && !unit) {
+			name = "unit_with_stored_shields";
+			unit = true;
+		} else {
+			continue;
+		}
+		// The production picker asks for dates out of the same order
+		// both with and without saved progress (city_production.cpp).
+		h.set_game_rng(seed);
+		const int32_t full = direct<cities::turns_to_build>(ctx, city, type, order, false);
+		const int32_t remaining = direct<cities::turns_to_build>(ctx, city, type, order, true);
+		h.check(name, Record().add("rate", shields).add("stored", city.shields().get())
+		        .add("full", full).add("remaining", remaining).hex("rng", h.game_rng()));
+	}
+	h.require(improvement && unit, "Saved cities have started improvements and units");
+}
+
+CIV3_RULE_TEST("city", "city_nationals_share", "0x004bb340", test_citizen_nationality);
+CIV3_RULE_TEST("city", "city_turns_to_build", "0x004bfd40", test_production_estimates);
 CIV3_RULE_TEST("city", "city_spawn_pollution", "0x004b2f80", test_pollution_placement);
 CIV3_RULE_TEST("city", "city_recompute_yields_and_happiness", "0x004b0e80", test_yields_and_moods);
 CIV3_RULE_TEST("city", "culture_opinion", "0x004f8c50", test_culture_opinion);

@@ -1277,6 +1277,34 @@ void test_nuclear(Harness& h) {
 		h.check("nuke_blast_direct", r);
 	}
 
+	{
+		h.load_save("saves/rome_nuclear_strikes.SAV");
+		disable_animations(ctx);
+		const City city = find_city_if(ctx, [&](City c) { return c.owner() > 1; });
+		const Unit missile = find_unit_if(ctx, [&](Unit u) {
+			return u.owner() == 1 && direct<units::has_ability>(ctx, u, 0x10);
+		});
+		h.require(city && missile, "The game has a foreign city and a Roman ICBM");
+		// Use the same citizen creation as the debug city screen's A
+		// command. The center of the blast loses half its population
+		// rounded down (nuclear.cpp, unit_nuke_blast).
+		const int32_t added = 5 - city.population().size();
+		h.require(added > 0, "The target can grow to size five");
+		direct<cities::add_population>(ctx, city, added, -1);
+		const uint32_t owner = city.owner();
+		player(ctx, 1).at_war()[owner] = 1;
+		player(ctx, owner).at_war()[1] = 1;
+		h.set_game_rng(kSeedA);
+		const bool prepared = direct<units::prepare_nuke>(ctx, missile, city.x(), city.y());
+		h.require(prepared, "The two countries are already at war");
+		direct<units::nuke>(ctx, missile, city.x(), city.y());
+		const Tile center = direct<map::tile_at>(ctx, city.x(), city.y());
+		h.check("odd_population_at_blast_center", Record()
+		        .add("remaining", city.population().size().get())
+		        .add("center_polluted", direct<tile::has_pollution>(ctx, center, 0u))
+		        .hex("rng", h.game_rng()));
+	}
+
 	// 12b. SDI interception on rome_nuclear_sdi.SAV (target a city whose owner actually holds SDI Defense).
 	// SDI intercepts unless the first draw is zero (nuclear.cpp, unit_nuke).
 	const uint32_t sdi_seeds[] = {0x00010000u, 0x10000000u, 0u};
