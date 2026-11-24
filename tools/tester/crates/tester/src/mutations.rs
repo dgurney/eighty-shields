@@ -3,13 +3,13 @@
 
 use crate::selfcheck::plants::{Code, PLANTS, Plant};
 use civ3_golden::{heavy, mp, sessions, usage};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-const USAGE: &str = "usage: civ3-tester mutations <new scratch directory> [<function> ...]";
+const USAGE: &str = "usage: civ3-tester mutations <new scratch directory> [--from=PLANT] [<function> ...]";
 
 struct Replay {
     name: String,
@@ -142,14 +142,13 @@ impl Run {
         Ok(log_run(ninja, log, None)? == 0)
     }
 
-    fn rules(&self, group: Option<&str>, log: &Path, counts: Option<&Path>) -> Result<bool, String> {
+    fn rules(&self, args: &[&str], log: &Path, counts: Option<&Path>) -> Result<bool, String> {
         let mut cmd = Command::new(self.build.join("rule_tests"));
-        cmd.arg("--repo").arg(&self.src).arg("--game-dir").arg(&self.game);
-        if let Some(group) = group {
-            cmd.arg("--group").arg(group);
-        }
+        cmd.arg("--repo").arg(&self.src).arg("--game-dir").arg(&self.game).args(args);
         if let Some(counts) = counts {
             cmd.env("CIV3R_COVERAGE", counts);
+        } else {
+            cmd.env_remove("CIV3R_COVERAGE");
         }
         let status = log_run(cmd, log, Some(Duration::from_secs(180)))?;
         if status == 0 {
@@ -162,13 +161,19 @@ impl Run {
         Err(format!("rule tests exited {status} before reporting a verdict, see {}", log.display()))
     }
 
-    fn rule_groups(&self) -> Result<BTreeSet<String>, String> {
+    fn rule_groups(&self) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
         let output = Command::new(self.build.join("rule_tests")).arg("--list").output().map_err(|e| e.to_string())?;
         if !output.status.success() || output.stdout.is_empty() {
             return Err("could not list rule test groups".into());
         }
-        Ok(String::from_utf8_lossy(&output.stdout).lines().filter_map(|l| l.split_whitespace().next())
-            .map(str::to_owned).collect())
+        let mut groups = BTreeMap::<_, BTreeSet<_>>::new();
+        for line in String::from_utf8_lossy(&output.stdout).lines() {
+            let mut fields = line.split_whitespace();
+            if let (Some(group), Some(function)) = (fields.next(), fields.next()) {
+                groups.entry(group.to_owned()).or_default().insert(function.to_owned());
+            }
+        }
+        Ok(groups)
     }
 
     fn golden(&self, kind: &str, filters: &[String], log: &Path, counts: Option<&Path>) -> Result<bool, String> {
@@ -213,18 +218,43 @@ impl Run {
             return Err(format!("mutation build failed, see {}", log.display()));
         }
         if !plant.fails {
-            if !self.rules(None, &log.join("rules.log"), None)? {
+            if !self.rules(&[], &log.join("rules.log"), None)? {
                 return Ok("rule test".into());
             }
             if let Some(session) = self.check_sessions(&[], &log.join("sessions.log"))? {
                 return Ok(session);
             }
         } else {
-            let groups: BTreeSet<_> = affected.iter().flat_map(|name| selected.rules.get(*name).into_iter().flatten()).collect();
-            for group in groups {
-                heavy::stop_if_draining("mutation rule tests");
-                if !self.rules(Some(group), &log.join(format!("rules-{group}.log")), None)? {
+            // Check cases registered for the named function before loading
+            // every other fixture in its group. The complete groups below
+            // still cover calls reached through other case registrations.
+            let filter = format!("/{}/", plant.name);
+            for (group, functions) in &selected.registrations {
+                if !functions.contains(plant.name) {
+                    continue;
+                }
+                heavy::stop_if_draining("mutation named rule tests");
+                let args = ["--group", group, "--filter", &filter];
+                if !self.rules(&args, &log.join(format!("named-{group}.log")), None)? {
                     return Ok(format!("rule/{group}"));
+                }
+            }
+
+            let groups: BTreeSet<_> = affected.iter().flat_map(|name| selected.rules.get(*name).into_iter().flatten()).collect();
+            let groups: Vec<_> = groups.into_iter().collect();
+            for batch in groups.chunks(heavy::jobs()) {
+                heavy::stop_if_draining("mutation rule tests");
+                let results = std::thread::scope(|scope| {
+                    let workers: Vec<_> = batch.iter().map(|&group| scope.spawn(move || {
+                        let result = self.rules(&["--group", group], &log.join(format!("rules-{group}.log")), None);
+                        (group, result)
+                    })).collect();
+                    workers.into_iter().map(|worker| worker.join().expect("rule test runner panicked")).collect::<Vec<_>>()
+                });
+                for (group, result) in results {
+                    if !result? {
+                        return Ok(format!("rule/{group}"));
+                    }
                 }
             }
 
@@ -253,6 +283,7 @@ impl Run {
 }
 
 struct Targets {
+    registrations: BTreeMap<String, BTreeSet<String>>,
     rules: HashMap<String, Vec<String>>,
     sessions: HashMap<String, Vec<Replay>>,
     interrupted: Vec<Replay>,
@@ -267,13 +298,13 @@ fn rule_cases_failed(trace: &str) -> bool {
         }))
 }
 
-fn measure(repo: &Path, work: &Path, functions: &[String]) -> Result<bool, String> {
+fn measure(repo: &Path, work: &Path, first: usize, functions: &[String]) -> Result<bool, String> {
     for name in functions {
         if !PLANTS.iter().any(|plant| plant.name == name) {
             return Err(format!("no plant for {name}"));
         }
     }
-    let selected = PLANTS.iter().enumerate().filter(|(_, plant)| {
+    let selected = PLANTS.iter().enumerate().skip(first - 1).filter(|(_, plant)| {
         functions.is_empty() || functions.iter().any(|name| plant.name == name)
     });
     fs::create_dir(work).map_err(|e| format!("{}: {e}", work.display()))?;
@@ -296,7 +327,7 @@ fn measure(repo: &Path, work: &Path, functions: &[String]) -> Result<bool, Strin
             "-DCIV3_COVERAGE=ON", "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG", "-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG"])
         .arg(format!("-DCIV3_DIR={}", run.game.display()));
     if log_run(cmake, &work.join("configure.log"), None)? != 0 ||
-        !run.build(&work.join("baseline-build.log"))? || !run.rules(None, &work.join("baseline-rules.log"), None)? ||
+        !run.build(&work.join("baseline-build.log"))? || !run.rules(&[], &work.join("baseline-rules.log"), None)? ||
         !run.golden("verify", &["--sp-only".into()], &work.join("baseline-sp.log"), Some(&sp))? ||
         !run.golden("verify", &["--mp-only".into()], &work.join("baseline-mp.log"), Some(&mp))? ||
         !run.golden("roundtrip", &[], &work.join("baseline-roundtrip.log"), None)?
@@ -306,9 +337,10 @@ fn measure(repo: &Path, work: &Path, functions: &[String]) -> Result<bool, Strin
 
     let (sessions, interrupted) = coverage(&run.src, &counts)?;
     let mut rules: HashMap<String, Vec<String>> = HashMap::new();
-    for group in run.rule_groups()? {
+    let registrations = run.rule_groups()?;
+    for group in registrations.keys() {
         let trace = counts.join(format!("rules-{group}.tsv"));
-        if !run.rules(Some(&group), &work.join(format!("baseline-rules-{group}.log")), Some(&trace))? {
+        if !run.rules(&["--group", group], &work.join(format!("baseline-rules-{group}.log")), Some(&trace))? {
             return Err(format!("baseline rule group {group} failed"));
         }
         // Native calls can bypass the adapter counters. A case whose recorded
@@ -322,7 +354,7 @@ fn measure(repo: &Path, work: &Path, functions: &[String]) -> Result<bool, Strin
             rules.entry(function).or_default().push(group.clone());
         }
     }
-    let targets = Targets { rules, sessions, interrupted };
+    let targets = Targets { registrations, rules, sessions, interrupted };
     println!("# commit {head}");
     println!("plant\tfunction\tchange\texpected failure\tfirst check");
     let mut missed = 0;
@@ -360,9 +392,19 @@ pub fn main(argv: &[String], repo: &Path) -> i32 {
         eprintln!("{USAGE}");
         return 2;
     };
+    let (first, functions) = match functions.first().and_then(|arg| arg.strip_prefix("--from=")) {
+        Some(value) => match value.parse::<usize>() {
+            Ok(first) if (1..=PLANTS.len()).contains(&first) => (first, &functions[1..]),
+            _ => {
+                eprintln!("--from must name a plant from 1 to {}", PLANTS.len());
+                return 2;
+            }
+        },
+        None => (1, functions),
+    };
     let work = std::path::absolute(work).unwrap();
     let lock = heavy::acquire("mutation checks", &[&work]);
-    let result = measure(repo, &work, functions);
+    let result = measure(repo, &work, first, functions);
     heavy::release(lock);
     match result {
         Ok(all) => i32::from(!all),

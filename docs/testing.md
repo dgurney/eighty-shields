@@ -95,17 +95,19 @@ and `merge_drivers`.
 ### Measuring the recorded checks with planted bugs
 
 ```sh
-civ3-tester mutations <new scratch directory> [<function> ...]
+civ3-tester mutations <new scratch directory> [--from=PLANT] [<function> ...]
 ```
 
 This experiment uses the selfcheck's plants (`#466`). It archives `HEAD` into
 the new directory, builds with coverage, and checks the baseline against the
 recorded expectations. It builds the game and rule tests with one change at
-a time. For a bug it runs the rule groups and sessions that reached entries
-in the changed source file in the baseline, then the save round trips. It
-stops starting checks for that bug after a failure. A multiplayer session that kills a
-client can lose its coverage log and is always considered. Harmless
-changes go through all the checks.
+a time. For a bug it tries rule cases registered under the plant's function
+first. It then runs the rule groups and sessions that reached entries in the
+changed source file in the baseline, followed by the save round trips. Rule
+groups for a plant run in batches of up to `CIV3R_JOBS`, each with its own
+overlay. The first failing group in the batch's sorted order is the verdict.
+A multiplayer session that kills a client can lose its coverage log and is
+always considered. Harmless changes go through all the checks.
 
 The command takes the heavy lock and prints a TSV with the commit, each
 change, and the first check that fails, `none` if every selected check passes,
@@ -113,6 +115,10 @@ or `unmeasured` for a build or repeat playback failure. It continues
 with the remaining plants and exits with status 2 if any could not be
 measured. Logs stay in the scratch directory. Use the matching checkout's
 tester binary and set `CIV3_DIR` to the install when it is outside `game_gog/`.
+After an interruption, pass `--from=PLANT` with the first unfinished plant's
+number and a new scratch directory. Use the same source revision and build
+settings so the results can be combined. The command checks the baseline again
+and keeps the original plant numbers in its output.
 
 ### Receipts
 

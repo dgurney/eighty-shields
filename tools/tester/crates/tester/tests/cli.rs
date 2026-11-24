@@ -60,6 +60,15 @@ fn help_needs_no_compiler() {
 }
 
 #[test]
+fn mutation_resume_requires_a_valid_plant() {
+    for start in ["--from=0", "--from=10000", "--from=wrong"] {
+        refused(&["mutations", "unused-mutation-scratch", start], &[], "--from must name a plant");
+    }
+    let _held = hold_lock();
+    reaches_the_lock(&["mutations", "unused-mutation-scratch", "--from=2"], &[]);
+}
+
+#[test]
 fn tracing_needs_long_before_the_lock() {
     let _held = hold_lock();
     const TRACE: &str = "instruction tracing (DIFFTEST_TRACE) requires --long";
