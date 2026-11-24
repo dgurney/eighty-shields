@@ -14,6 +14,7 @@
 #include "civ3/ui/city_citizens.h"
 
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace {
@@ -913,6 +914,46 @@ void test_nearby_opponents(Harness& h) {
 	check(veii, true, "peaceful_neighbor_excluded");
 }
 
+Unit spawn_port_unit(Context& ctx, City port, std::string_view name) {
+	const Scenario scenario = the_scenario(ctx);
+	const Player owner = player(ctx, port.owner());
+	for (int32_t id = 0; id < scenario.unit_type_count(); ++id) {
+		const biq::UnitType type = scenario.unit_types()[static_cast<uint32_t>(id)];
+		if (type.name().get() != name) continue;
+		return direct<players::spawn_unit>(ctx, owner, id, port.x(), port.y(), -1, -1, 1, 0, -1);
+	}
+	return Unit::none(ctx);
+}
+
+void test_settler_boarding(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_multiplayer.SAV");
+	const City port = direct<map::city_at>(ctx, 29, 55);
+	h.require(port && port.name().get() == "Madrid" && !(the_game(ctx).human_players() & (1u << port.owner())),
+	          "Madrid belongs to a saved AI rival");
+	// The debug creator can place the stock units in Madrid. The first
+	// three escorted settlers leave under their own orders and claim the
+	// sites within reach. With those claims, 0x0045f630 looks for a ship.
+	const Unit ship = spawn_port_unit(ctx, port, "Transport");
+	h.require(static_cast<bool>(ship), "Madrid has an empty transport");
+	for (const char* name : {"first_claim", "second_claim", "third_claim", "boards_after_local_claims"}) {
+		const Unit settler = spawn_port_unit(ctx, port, "Settler");
+		const Unit guard = spawn_port_unit(ctx, port, "Rifleman");
+		h.require(settler && guard && direct<units::seek_escortee>(ctx, guard, 13, 0u, 0u, 0u) &&
+		          guard.escortee() == settler.id(), "A rifleman joins the settler as escort");
+		const int32_t id = settler.id();
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		direct<units::ai_move_settler>(ctx, settler);
+		const Unit after = find_unit(the_unit_list(ctx), id);
+		h.require(static_cast<bool>(after), "The settler survives choosing where to go");
+		h.check(name, Record().add("x", after.x().get()).add("y", after.y().get())
+		        .add("target_x", after.target_x().get()).add("target_y", after.target_y().get())
+		        .add("aboard", after.container() == ship.id()).add("state", after.state().get())
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
 void test_settler_transport(Harness& h) {
 	Context& ctx = h.ctx();
 	for (const bool escorted : {false, true}) {
@@ -924,26 +965,16 @@ void test_settler_transport(Harness& h) {
 		Scratch<int32_t> direction(ctx), sea(ctx);
 		h.require(direct<map::sea_direction>(ctx, map, port.x(), port.y(), port.owner(), direction.ptr(), sea.ptr()) &&
 		          direction.get() > 0, "Madrid is a port");
-		const Player owner = player(ctx, port.owner());
-		const Scenario scenario = the_scenario(ctx);
-		const auto spawn = [&](const char* name) {
-			for (int32_t id = 0; id < scenario.unit_type_count(); ++id) {
-				const biq::UnitType type = scenario.unit_types()[static_cast<uint32_t>(id)];
-				if (type.name().get() != name) continue;
-				return direct<players::spawn_unit>(ctx, owner, id, port.x(), port.y(), -1, -1, 1, 0, -1);
-			}
-			return Unit::none(ctx);
-		};
 		// Shift+F1 can place the stock transport and passengers in a
 		// coastal city. The game's load order keeps them on the ship.
-		const Unit ship = spawn("Transport"), settler = spawn("Settler");
+		const Unit ship = spawn_port_unit(ctx, port, "Transport"), settler = spawn_port_unit(ctx, port, "Settler");
 		h.require(ship && settler && direct<units::can_load>(ctx, ship, settler), "The transport can take its settler");
 		direct<units::load>(ctx, settler, ship);
-		const Unit rifleman = spawn("Rifleman");
+		const Unit rifleman = spawn_port_unit(ctx, port, "Rifleman");
 		h.require(rifleman && direct<units::can_load>(ctx, ship, rifleman), "The transport has room for a defender");
 		direct<units::load>(ctx, rifleman, ship);
 		if (escorted) {
-			const Unit destroyer = spawn("Destroyer");
+			const Unit destroyer = spawn_port_unit(ctx, port, "Destroyer");
 			// The naval combat AI's last escort search allows a
 			// transport that is still at its port (ai_naval_power).
 			h.require(destroyer && direct<units::seek_escortee>(ctx, destroyer, 10, 0u, 0u, 0u) &&
@@ -967,7 +998,7 @@ void test_settler_transport(Harness& h) {
 		if (escorted) {
 			const int32_t x = after.target_x(), y = after.target_y();
 			h.require(direct<map::in_bounds>(ctx, map, x, y), "The escorted ship sets a landing target");
-			const Unit next = spawn("Settler");
+			const Unit next = spawn_port_unit(ctx, port, "Settler");
 			h.require(static_cast<bool>(next), "The next settler can start at the port");
 			// 0x0044d450 counts founding passengers when another
 			// unit checks the claimed coast.
@@ -1036,6 +1067,7 @@ CIV3_RULE_TEST("ai", "map_city_site_value", "0x005d3830", test_start_sites);
 CIV3_RULE_TEST("ai", "player_landmass_has_site", "0x00449cf0", test_island_without_site);
 CIV3_RULE_TEST("ai", "unit_ai_move_settler", "0x0045f630", test_first_settler);
 CIV3_RULE_TEST("ai", "unit_ai_move_settler", "0x0045f630", test_settler_in_full_empire);
+CIV3_RULE_TEST("ai", "unit_ai_move_settler", "0x0045f630", test_settler_boarding);
 CIV3_RULE_TEST("ai", "unit_ai_naval_transport", "0x0045a170", test_settler_transport);
 CIV3_RULE_TEST("ai", "unit_ai_can_form_army", "0x005bc980", test_leader_choices);
 CIV3_RULE_TEST("ai", "player_ai_tech_value", "0x00448bf0", test_technology_choices);
