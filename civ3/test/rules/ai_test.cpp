@@ -19,6 +19,48 @@ using namespace civ3::rule_test;
 
 constexpr uint32_t seed = 0x7fedcba9;
 
+class OfferList {
+public:
+	explicit OfferList(Context& ctx) : ctx_(ctx), storage_(ctx) {
+		direct<triple_list::construct>(ctx_, storage_.view());
+	}
+	~OfferList() { direct<triple_list::destruct>(ctx_, storage_.view()); }
+
+	TripleList view() const { return storage_.view(); }
+	std::string terms() const {
+		std::string result;
+		for (TripleNode item = *view().head(); item; item = *item.next()) {
+			if (!result.empty()) result += '/';
+			for (uint32_t word = 0; word < 3; ++word) {
+				if (word) result += ',';
+				result += std::to_string(item.item()[word].get());
+			}
+		}
+		return result.empty() ? "none" : result;
+	}
+
+private:
+	Context& ctx_;
+	ScratchView<TripleList> storage_;
+};
+
+void test_pact_offer(Harness& h) {
+	Context& ctx = h.ctx();
+	const auto attempt = [&](const char* name, const Player& from, int32_t to) {
+		const OfferList theirs(ctx), ours(ctx);
+		h.set_game_rng(seed);
+		// 0x0043d8c0 adds pact terms to both lists after the eligibility
+		// and price checks, then may add passage or gold per turn.
+		const bool offered = direct<players::ai_offer_pact>(ctx, from, theirs.view(), ours.view(), to, 1u, 0u);
+		h.check(name, Record().add("offered", offered).add("ours", ours.terms())
+		        .add("theirs", theirs.terms()).hex("rng", h.game_rng()));
+	};
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	attempt("peaceful_rival", player(ctx, 2), 1);
+	h.load_save("saves/iroquois_democracy_war_weary.SAV");
+	attempt("wartime_rival", player(ctx, 4), 1);
+}
+
 void test_trade_markup(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/benchmark_civ3complete.SAV");
@@ -619,6 +661,7 @@ CIV3_RULE_TEST("ai", "unit_ai_can_form_army", "0x005bc980", test_leader_choices)
 CIV3_RULE_TEST("ai", "player_ai_tech_value", "0x00448bf0", test_technology_choices);
 CIV3_RULE_TEST("ai", "player_ai_adjust_value", "0x00438470", test_trade_markup);
 CIV3_RULE_TEST("ai", "player_ai_add_gold", "0x0043a5d0", test_trade_gold_balance);
+CIV3_RULE_TEST("ai", "player_ai_offer_pact", "0x0043d8c0", test_pact_offer);
 CIV3_RULE_TEST("ai", "player_ai_tech_value_untradeable", "0x00448bf0", test_untradeable_technology);
 CIV3_RULE_TEST("ai", "city_best_worker_tile", "0x004362d0", test_worker_choices);
 
