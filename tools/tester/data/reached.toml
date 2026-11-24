@@ -43,6 +43,11 @@
 
 # The inputs' marks, which make_args applies to each state (gen-core's reached.rs).
 
+["graphsy_set_mode_refresh:s4"]
+except = [0]
+evidence = [0x00585b00, 0x0056c25b, 0x0056c416, 0x0056c423, 0x1003b900]
+why = "WinMain stores the integer read from the Refresh preference in EBX and forwards the dword unchanged to graphsy slot 0x5c. The test of EBX at 0x0056c416 sends zero to slot 0x58 instead."
+
 ["fighter_animate_turn:s1"]
 lo = 0
 hi = 0xffffffff

@@ -7055,6 +7055,16 @@ hi = 8192
 evidence = [0x0056bf90]
 why = "WinMain's height of the screen (0x0056bf90): 768, a Video Mode's, or with KeepRes the desktop's clamped to 768..0x2000, as kind:jgl-mode-width"
 
+["kind:jgl-classic-width"]
+values = [1024, 1152, 1280, 1600]
+evidence = [0x0056c2e7, 0x0056c33e, 0x0056c358, 0x0056c36a, 0x0056c3f9]
+why = "With KeepRes and a nonzero Video Mode, WinMain chooses exactly one of these four widths before passing it to graphsy slot 0x60 (0x0056c3f9)."
+
+["kind:jgl-classic-height"]
+values = [768, 864, 1024, 1200]
+evidence = [0x0056c2ef, 0x0056c346, 0x0056c360, 0x0056c372, 0x0056c3f9]
+why = "With KeepRes and a nonzero Video Mode, WinMain pairs those widths with exactly 768, 864, 1024 or 1200 respectively before calling graphsy slot 0x60 (0x0056c3f9)."
+
 ["graphsy_on_key:s3"]
 lo = -32768
 hi = 32767
