@@ -1197,30 +1197,35 @@ Unit spawn_port_unit(Context& ctx, City port, std::string_view name) {
 
 void test_settler_boarding(Harness& h) {
 	Context& ctx = h.ctx();
-	h.load_save("saves/rome_multiplayer.SAV");
-	const City port = direct<map::city_at>(ctx, 29, 55);
-	h.require(port && port.name().get() == "Madrid" && !(the_game(ctx).human_players() & (1u << port.owner())),
-	          "Madrid belongs to a saved AI rival");
-	// The debug creator can place the stock units in Madrid. The first
-	// three escorted settlers leave under their own orders and claim the
-	// sites within reach. With those claims, 0x0045f630 looks for a ship.
-	const Unit ship = spawn_port_unit(ctx, port, "Transport");
-	h.require(static_cast<bool>(ship), "Madrid has an empty transport");
-	for (const char* name : {"first_claim", "second_claim", "third_claim", "boards_after_local_claims"}) {
-		const Unit settler = spawn_port_unit(ctx, port, "Settler");
-		const Unit guard = spawn_port_unit(ctx, port, "Rifleman");
-		h.require(settler && guard && direct<units::seek_escortee>(ctx, guard, 13, 0u, 0u, 0u) &&
-		          guard.escortee() == settler.id(), "A rifleman joins the settler as escort");
-		const int32_t id = settler.id();
-		h.set_game_rng(seed);
-		h.set_crt_rng(seed);
-		direct<units::ai_move_settler>(ctx, settler);
-		const Unit after = find_unit(the_unit_list(ctx), id);
-		h.require(static_cast<bool>(after), "The settler survives choosing where to go");
-		h.check(name, Record().add("x", after.x().get()).add("y", after.y().get())
-		        .add("target_x", after.target_x().get()).add("target_y", after.target_y().get())
-		        .add("aboard", after.container() == ship.id()).add("state", after.state().get())
-		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	for (const bool with_ship : {true, false}) {
+		h.load_save("saves/rome_multiplayer.SAV");
+		const City port = direct<map::city_at>(ctx, 29, 55);
+		h.require(port && port.name().get() == "Madrid" && !(the_game(ctx).human_players() & (1u << port.owner())),
+		          "Madrid belongs to a saved AI rival");
+		// The debug creator can place the stock units in Madrid. The first
+		// three escorted settlers claim the sites within reach. The next
+		// searches for a ship before looking over the whole landmass (0x0045f630).
+		const Unit ship = with_ship ? spawn_port_unit(ctx, port, "Transport") : Unit::none(ctx);
+		h.require(!with_ship || static_cast<bool>(ship), "Madrid has an empty transport");
+		const char* last = with_ship ? "boards_after_local_claims" : "searches_landmass_without_transport";
+		const char* cases[] = {"first_claim", "second_claim", "third_claim", last};
+		for (uint32_t i = 0; i < 4; ++i) {
+			const Unit settler = spawn_port_unit(ctx, port, "Settler");
+			const Unit guard = spawn_port_unit(ctx, port, "Rifleman");
+			h.require(settler && guard && direct<units::seek_escortee>(ctx, guard, 13, 0u, 0u, 0u) &&
+			          guard.escortee() == settler.id(), "A rifleman joins the settler as escort");
+			const int32_t id = settler.id();
+			h.set_game_rng(seed);
+			h.set_crt_rng(seed);
+			direct<units::ai_move_settler>(ctx, settler);
+			const Unit after = find_unit(the_unit_list(ctx), id);
+			h.require(static_cast<bool>(after), "The settler survives choosing where to go");
+			if (!with_ship && i < 3) continue;
+			h.check(cases[i], Record().add("x", after.x().get()).add("y", after.y().get())
+			        .add("target_x", after.target_x().get()).add("target_y", after.target_y().get())
+			        .add("aboard", ship && after.container() == ship.id()).add("state", after.state().get())
+			        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+		}
 	}
 }
 
