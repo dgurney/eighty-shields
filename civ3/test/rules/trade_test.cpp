@@ -156,6 +156,33 @@ void test_embassy(Harness& h) {
 	h.require(false, "A known rival is eligible for an embassy");
 }
 
+void test_treaty_values(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	const Player persia = player(ctx, 1);
+	int32_t rivals = 0;
+	for (uint32_t id = 2; id < Player::count; ++id) {
+		if (!(the_game(ctx).player_bits() & (1u << id)) ||
+		    !(persia.contact()[id] & Player::has_contact) || persia.at_war()[id]) continue;
+		const Player rival = player(ctx, id);
+		// The original pact and passage valuations use a third party's
+		// regard for a human and attitude toward the partner for an AI
+		// (diplomacy_value.cpp, player_pact_value and player_passage_value).
+		h.set_game_rng(seed);
+		const int32_t human_pact = direct<players::pact_value>(ctx, persia, rival.id());
+		const int32_t ai_pact = direct<players::pact_value>(ctx, rival, persia.id());
+		const int32_t human_passage = direct<players::passage_value>(ctx, persia, rival.id());
+		const int32_t ai_passage = direct<players::passage_value>(ctx, rival, persia.id());
+		h.check("rival_" + std::to_string(id), Record()
+		        .add("human_pact", human_pact).add("ai_pact", ai_pact)
+		        .add("human_passage", human_passage).add("ai_passage", ai_passage)
+		        .hex("rng", h.game_rng()));
+		++rivals;
+	}
+	h.require(rivals > 1, "Several known rivals are at peace with Persia");
+}
+
+CIV3_RULE_TEST("trade", "player_pact_value", "0x00438650", test_treaty_values);
 CIV3_RULE_TEST("trade", "player_apply_deal_item", "0x00502d90", test_gold_deals);
 CIV3_RULE_TEST("trade", "player_make_peace", "0x005025b0", test_peace);
 CIV3_RULE_TEST("trade", "player_establish_embassy", "0x0056b7d0", test_embassy);

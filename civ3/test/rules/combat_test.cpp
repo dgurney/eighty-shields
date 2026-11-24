@@ -1605,6 +1605,54 @@ void test_city_capture_and_raze(Harness& h) {
 	}
 }
 
+void test_naval_enslavement(Harness& h) {
+	Context& ctx = h.ctx();
+	constexpr uint32_t elite_naval_victory = 0x100;
+	for (const uint32_t seed : {0u, 0x10000u}) {
+		h.load_save("saves/rome_unit_actions.SAV");
+		const int32_t privateer = find_unit_type_if(ctx, [&](biq::UnitType t) {
+			return t.name().get() == "Privateer" && t.enslave_results_in() != -1;
+		});
+		const Unit victim = find_unit_if(ctx, [&](Unit unit) {
+			return unit.owner() == 1 && the_scenario(ctx).unit_types()[static_cast<uint32_t>(unit.type().get())]
+			       .unit_class() == biq::UnitType::sea && direct<map::tile_at>(ctx, unit.x(), unit.y()).is_water(ctx);
+		});
+		h.require(privateer >= 0 && victim, "Standard rules include Privateers and Rome has a sea unit");
+		const biq::UnitType type = the_scenario(ctx).unit_types()[static_cast<uint32_t>(privateer)];
+		const int32_t result_type = type.enslave_results_in();
+		const int32_t owner = 5;
+		h.require(!(player(ctx, owner).flags() & elite_naval_victory), "America has yet to score an elite naval victory");
+		const Map map = the_map(ctx);
+		Scratch<int32_t> dx(ctx), dy(ctx);
+		Unit winner = Unit::none(ctx);
+		for (int32_t dir = 1; dir <= 8; ++dir) {
+			direct<map::neighbor_offset>(ctx, dir, dx.ptr(), dy.ptr());
+			const int32_t x = direct<map::wrap_x>(ctx, map, victim.x() + dx.get());
+			const int32_t y = direct<map::wrap_y>(ctx, map, victim.y() + dy.get());
+			if (!direct<map::in_bounds>(ctx, map, x, y)) continue;
+			const Tile tile = direct<map::tile_at>(ctx, x, y);
+			if (!tile.is_water(ctx) || tile.unit() != -1) continue;
+			winner = direct<players::spawn_unit>(ctx, player(ctx, owner), privateer, x, y, -1, -1, 3, 0, -1);
+			break;
+		}
+		h.require(static_cast<bool>(winner), "Privateer on a water tile");
+		winner.experience() = 3;
+		const auto count = [&] {
+			return count_units_if(ctx, [&](Unit unit) { return unit.owner() == owner && unit.type() == result_type; });
+		};
+		const int32_t before = count();
+		h.set_game_rng(seed);
+		// The original scores an elite naval victory and checks one draw
+		// against 33 for a Privateer's captured ship (combat_credit.cpp,
+		// unit_score_kill).
+		direct<units::score_kill>(ctx, winner, victim, true);
+		h.check("unit_score_kill", "0x005bef00", seed == 0 ? "naval_capture" : "naval_no_capture",
+		        Record().add("new_units", count() - before)
+		        .add("elite_sea", (player(ctx, owner).flags() & elite_naval_victory) != 0).hex("rng", h.game_rng()));
+	}
+}
+
+CIV3_RULE_TEST("combat", "unit_score_kill_privateer", "0x005bef00", test_naval_enslavement);
 CIV3_RULE_TEST("combat", "fighter_prefer_comparators", "0x004a11f0", test_prefer_comparators);
 CIV3_RULE_TEST("combat", "fighter_defender_selection", "0x004a1590", test_defender_selection);
 CIV3_RULE_TEST("combat", "fighter_defensive_bombarder", "0x004a1ae0", test_defensive_bombard);

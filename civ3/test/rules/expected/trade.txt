@@ -7,6 +7,12 @@ trade player_attitude_toward 0x00440100 player_4 | attitude=6 relative_attitude=
 trade player_attitude_toward 0x00440100 player_8 | attitude=-6 relative_attitude=-6 rng=0x2468ace1
 trade player_establish_embassy 0x0056b7d0 known_rival | rival=8 established=true embassy=1 explored_capital=true rng=0x2468ace1
 trade player_make_peace 0x005025b0 war_to_peace | price=80 our_war=0 their_war=0 aggression=0 rng=0x2468ace1
+trade player_pact_value 0x00438650 rival_2 | human_pact=120 ai_pact=140 human_passage=120 ai_passage=140 rng=0x2468ace1
+trade player_pact_value 0x00438650 rival_3 | human_pact=60 ai_pact=140 human_passage=40 ai_passage=100 rng=0x2468ace1
+trade player_pact_value 0x00438650 rival_5 | human_pact=40 ai_pact=140 human_passage=40 ai_passage=120 rng=0x2468ace1
+trade player_pact_value 0x00438650 rival_6 | human_pact=160 ai_pact=140 human_passage=120 ai_passage=140 rng=0x2468ace1
+trade player_pact_value 0x00438650 rival_7 | human_pact=100 ai_pact=280 human_passage=60 ai_passage=80 rng=0x2468ace1
+trade player_pact_value 0x00438650 rival_8 | human_pact=80 ai_pact=280 human_passage=40 ai_passage=100 rng=0x2468ace1
 trade player_tech_cost 0x00569c10 tech_0 | allowed=false cost=57 full_cost=57 rng=0x2468ace1
 trade player_tech_cost 0x00569c10 tech_1 | allowed=false cost=76 full_cost=76 rng=0x2468ace1
 trade player_tech_cost 0x00569c10 tech_2 | allowed=false cost=96 full_cost=96 rng=0x2468ace1

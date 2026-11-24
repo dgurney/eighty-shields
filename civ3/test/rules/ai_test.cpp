@@ -207,6 +207,38 @@ void test_leader_choices(Harness& h) {
 	h.require(leaders == 3, "Saved military, scientific, and kindless leaders present");
 }
 
+void test_government_choices(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	const Scenario scenario = the_scenario(ctx);
+	const Game game = the_game(ctx);
+	int32_t rivals = 0;
+	for (uint32_t id = 1; id < Player::count; ++id) {
+		if (!(game.player_bits() & (1u << id)) || (game.human_players() & (1u << id))) continue;
+		const Player rival = player(ctx, id);
+		if (rival.city_count() == 0) continue;
+		// player_best_government skips anarchy and types the rival has
+		// yet to research. Compare each eligible type's score as well as
+		// the final choice (player_ai.cpp).
+		h.set_game_rng(seed);
+		const std::string name = "rival_" + std::to_string(id);
+		for (int32_t i = 0; i < scenario.government_count(); ++i) {
+			const biq::Government type = scenario.governments()[static_cast<uint32_t>(i)];
+			if (i == scenario.transition_government() ||
+			    !direct<players::has_tech>(ctx, rival, type.required_tech())) continue;
+			const int32_t value = direct<players::government_value>(ctx, rival, i);
+			h.check("player_ai_government_value", "0x004446c0", name + "_gov_" + std::to_string(i),
+			        Record().add("value", value).hex("rng", h.game_rng()));
+		}
+		const int32_t selected = direct<players::best_government>(ctx, rival);
+		h.check(name, Record().add("government", rival.government().get()).add("selected", selected)
+		        .hex("rng", h.game_rng()));
+		++rivals;
+	}
+	h.require(rivals > 1, "Several AI rivals have cities");
+}
+
+CIV3_RULE_TEST("ai", "player_best_government", "0x004448f0", test_government_choices);
 CIV3_RULE_TEST("ai", "city_ai_choose_production", "0x0042c8a0", test_production_choice);
 CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_city_sites);
 CIV3_RULE_TEST("ai", "unit_ai_can_form_army", "0x005bc980", test_leader_choices);

@@ -2,7 +2,9 @@
 
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
+#include "civ3/game/map.h"
 #include "civ3/game/player.h"
+#include "civ3/game/tile.h"
 
 #include <string>
 
@@ -144,6 +146,66 @@ void test_yields_and_moods(Harness& h) {
 	h.require(checked > 1, "The fixture contains several Iroquois cities");
 }
 
+void test_pollution_placement(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	const IdList cities = the_city_list(ctx);
+	const Map map = the_map(ctx);
+	struct Area {
+		int32_t land = 0, polluted = 0;
+		int32_t polluted_x = -1, polluted_y = -1;
+	};
+	const auto worked_area = [&](City city) {
+		Area result;
+		Scratch<int32_t> dx(ctx), dy(ctx);
+		for (int32_t n = 1; n <= 20; ++n) {
+			direct<map::neighbor_offset>(ctx, n, dx.ptr(), dy.ptr());
+			const int32_t x = direct<map::wrap_x>(ctx, map, city.x() + dx.get());
+			const int32_t y = direct<map::wrap_y>(ctx, map, city.y() + dy.get());
+			if (!direct<map::in_bounds>(ctx, map, x, y)) continue;
+			const Tile tile = direct<map::tile_at>(ctx, x, y);
+			if (tile.is_water(ctx)) continue;
+			if (tile.city_area() == city.id()) ++result.land;
+			// Setting pollution stops the citizen from working this tile
+			// and reassigns citizens (tile_methods.cpp, tile_set_flags).
+			if (direct<tile::has_pollution>(ctx, tile, 0u)) {
+				++result.polluted;
+				result.polluted_x = x;
+				result.polluted_y = y;
+			}
+		}
+		return result;
+	};
+	for (int32_t id = 0; id <= cities.last(); ++id) {
+		const City city = find_city(cities, id);
+		if (!city || city.owner() <= 1) continue;
+		const int32_t chance = direct<cities::total_pollution>(ctx, city);
+		// city_spawn_pollution uses one draw in 100 and only draws a tile
+		// on a hit. random_int gives 61 from 0x10000 and 0 from zero.
+		if (chance <= 0 || chance > 61) continue;
+		// City upkeep assigns citizens before rolling pollution. This
+		// gives its worked tiles the city ID that the original checks.
+		city.assign_citizens(ctx, 0);
+		const Area before = worked_area(city);
+		if (before.land == 0 || before.polluted != 0) continue;
+		struct Attempt {
+			const char* name;
+			uint32_t seed;
+		};
+		for (const Attempt& attempt : {Attempt{"roll_misses", 0x10000}, Attempt{"roll_hits", 0}}) {
+			h.set_game_rng(attempt.seed);
+			direct<cities::spawn_pollution>(ctx, city);
+			const Area after = worked_area(city);
+			h.check(attempt.name, Record().add("population", city.population().size().get())
+			        .add("chance", chance).add("polluted_tiles", after.polluted)
+			        .add("x", after.polluted_x).add("y", after.polluted_y).hex("rng", h.game_rng()));
+		}
+		return;
+	}
+	h.require(false, "A saved rival city can spawn its first pollution tile");
+}
+
+CIV3_RULE_TEST("city", "city_spawn_pollution", "0x004b2f80", test_pollution_placement);
 CIV3_RULE_TEST("city", "city_recompute_yields_and_happiness", "0x004b0e80", test_yields_and_moods);
 CIV3_RULE_TEST("city", "culture_opinion", "0x004f8c50", test_culture_opinion);
 CIV3_RULE_TEST("city", "city_grow", "0x004b2030", test_growth_limit);

@@ -32,6 +32,52 @@ ai game_city_site_value 0x00442480 occupied_city | x=48 y=36 value=0 fussy=0 rng
 ai player_ai_tech_value 0x00448bf0 tech_24 | research=144 trade=1748 noisy=222 rng=0x4bda48cf crt_rng=0x7fedcba9
 ai player_ai_tech_value 0x00448bf0 tech_30 | research=223 trade=826 noisy=301 rng=0x4bda48cf crt_rng=0x7fedcba9
 ai player_ai_tech_value_untradeable 0x00448bf0 untradeable_philosophy | value=180 rng=0x4bda48cf crt_rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_2_gov_1 | value=-130 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_2_gov_2 | value=409 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_2_gov_3 | value=515 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_2_gov_4 | value=663 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_2_gov_5 | value=877 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_2_gov_6 | value=654 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_2_gov_7 | value=322 rng=0x7fedcba9
+ai player_best_government 0x004448f0 rival_2 | government=5 selected=5 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_3_gov_1 | value=-84 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_3_gov_2 | value=281 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_3_gov_3 | value=336 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_3_gov_4 | value=506 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_3_gov_5 | value=560 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_3_gov_6 | value=476 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_3_gov_7 | value=338 rng=0x7fedcba9
+ai player_best_government 0x004448f0 rival_3 | government=5 selected=5 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_5_gov_1 | value=-12 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_5_gov_2 | value=175 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_5_gov_3 | value=214 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_5_gov_4 | value=252 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_5_gov_7 | value=195 rng=0x7fedcba9
+ai player_best_government 0x004448f0 rival_5 | government=4 selected=4 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_6_gov_1 | value=-378 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_6_gov_2 | value=180 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_6_gov_3 | value=289 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_6_gov_4 | value=419 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_6_gov_5 | value=582 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_6_gov_6 | value=449 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_6_gov_7 | value=-208 rng=0x7fedcba9
+ai player_best_government 0x004448f0 rival_6 | government=5 selected=5 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_7_gov_1 | value=-124 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_7_gov_2 | value=316 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_7_gov_3 | value=311 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_7_gov_4 | value=560 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_7_gov_5 | value=767 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_7_gov_6 | value=516 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_7_gov_7 | value=211 rng=0x7fedcba9
+ai player_best_government 0x004448f0 rival_7 | government=5 selected=5 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_8_gov_1 | value=-107 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_8_gov_2 | value=197 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_8_gov_3 | value=259 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_8_gov_4 | value=369 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_8_gov_5 | value=554 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_8_gov_6 | value=331 rng=0x7fedcba9
+ai player_ai_government_value 0x004446c0 rival_8_gov_7 | value=163 rng=0x7fedcba9
+ai player_best_government 0x004448f0 rival_8 | government=5 selected=5 rng=0x7fedcba9
 ai unit_ai_can_form_army 0x005bc980 leader_107 | kind=0 form_army=true start_science_age=false rng=0x7fedcba9
 ai unit_ai_can_form_army 0x005bc980 leader_108 | kind=1 form_army=true start_science_age=false rng=0x7fedcba9
 ai unit_ai_can_form_army 0x005bc980 leader_109 | kind=2 form_army=false start_science_age=true rng=0x7fedcba9

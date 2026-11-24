@@ -55,3 +55,5 @@ combat unit_nuke 0x005b3d10 nuke_sdi_seed_2 | icbm_gone=true events_delta=1 nuke
 combat unit_retreat 0x005bfb60 unit_retreat_open_land | retreated=true moved=true dx=2 dy=0 rng=0x13579bdf
 combat unit_score_kill 0x005bef00 score_kill_promotions_and_mgl | exp_after_roll=2 st2_after_roll=false rng_roll=0x1b45802c exp_guaranteed=3 rng_guar=0x2468ace1 leaders_made=1 rng_mgl=0x8703a713
 combat unit_score_kill 0x005bef00 score_kill_golden_age | ga_before=-1 ga_after=25 exp_after=2 rng=0x1b45802c
+combat unit_score_kill 0x005bef00 naval_capture | new_units=1 elite_sea=true rng=0x00003039
+combat unit_score_kill 0x005bef00 naval_no_capture | new_units=0 elite_sea=true rng=0x4e6d3039
