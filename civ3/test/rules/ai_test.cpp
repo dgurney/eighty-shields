@@ -654,7 +654,7 @@ void test_first_settler(Harness& h) {
 		const Player owner = player(ctx, owner_id);
 		const biq::UnitType type = scenario.unit_types()[static_cast<uint32_t>(settler.type().get())];
 		if (owner.city_count() != 0 || type.name().get() != "Settler") continue;
-		const int32_t x = settler.x(), y = settler.y();
+		const int32_t x = settler.x(), y = settler.y(), settler_type = settler.type();
 		// The AI's first-city branch at 0x0045f630 checks that its
 		// starting tile permits founding before the site search.
 		h.require(!direct<map::city_site_blocked>(ctx, map, x, y, owner_id, true),
@@ -667,6 +667,23 @@ void test_first_settler(Harness& h) {
 		        .add("cities", owner.city_count().get()).add("capital", city && owner.capital() == city.id())
 		        .add("settler_survives", static_cast<bool>(find_unit(units, id)))
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+		h.require(city && (owner.flags() & 4u), "The rival founds its capital and can expand");
+		// A built settler starts at its own city. The debug unit creator
+		// can supply it without taking more turns in the saved world.
+		const Unit second = direct<players::spawn_unit>(ctx, owner, settler_type, x, y, -1, -1, 1, 0, -1);
+		h.require(static_cast<bool>(second), "The next settler starts in the capital");
+		const int32_t second_id = second.id();
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		// 0x0045f630 scores nearby land that a path reaches in time,
+		// then takes one step towards the chosen site.
+		direct<units::ai_move_settler>(ctx, second);
+		const Unit after = find_unit(units, second_id);
+		h.require(after && (after.x() != x || after.y() != y), "The second settler leaves the capital");
+		h.check("leaves_for_next_city", Record().add("owner", owner_id).add("capital_x", x).add("capital_y", y)
+		        .add("step_x", after.x().get()).add("step_y", after.y().get())
+		        .add("target_x", after.target_x().get()).add("target_y", after.target_y().get())
+		        .add("cities", owner.city_count().get()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 		return;
 	}
 	h.require(false, "Save has a rival's first settler before the first AI turn");

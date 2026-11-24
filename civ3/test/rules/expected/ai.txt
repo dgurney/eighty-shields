@@ -192,6 +192,7 @@ ai unit_ai_can_form_army 0x005bc980 leader_107 | kind=0 form_army=true start_sci
 ai unit_ai_can_form_army 0x005bc980 leader_108 | kind=1 form_army=true start_science_age=false rng=0x7fedcba9
 ai unit_ai_can_form_army 0x005bc980 leader_109 | kind=2 form_army=false start_science_age=true rng=0x7fedcba9
 ai unit_ai_move_settler 0x0045f630 first_city | owner=2 x=86 y=80 cities=1 capital=true settler_survives=false rng=0x5a03652e crt_rng=0x6de7f511
+ai unit_ai_move_settler 0x0045f630 leaves_for_next_city | owner=2 capital_x=86 capital_y=80 step_x=84 step_y=80 target_x=79 target_y=81 cities=1 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_ai_move_settler 0x0045f630 disband_in_city | city=1 population_added=0 settler_survives=false rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_ai_move_settler 0x0045f630 join_city | city=2 population_added=2 settler_survives=false rng=0x4bda48cf crt_rng=0x7fedcba9
 ai unit_escort_worth 0x0044ad50 unit_0 | defence=0 air_defence=0 capacity=0 worth=10 strength=2 rng=0x7fedcba9
