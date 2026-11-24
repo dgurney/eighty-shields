@@ -70,7 +70,9 @@ static_assert(sizeof(SpriteLayout) == 0x50);
 
 // The slots of a sprite's vtable, all thiscall.
 namespace sprite_slot {
+inline constexpr uint32_t create = 0x04;   // (pixels, width, height, bits, flag, palette)
 inline constexpr uint32_t free = 0x08;        // (): its pixels freed
+inline constexpr uint32_t copy = 0x0c;     // (sprite): copies its pixels and metadata
 inline constexpr uint32_t set_palette = 0x10; // (palette or null)
 inline constexpr uint32_t pixels = 0x20; // (): its pixels
 inline constexpr uint32_t written = 0x24; // (1): after its pixels were used, which does nothing
@@ -93,7 +95,9 @@ struct Sprite : civ3::View<Sprite, SpriteLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, unknown_04, unknown_08, holder, palette, pixels, flags, runs, bits, bytes, key, pitch, width,
 	            height, lock)
+	CIV3_VIRTUAL(create, sprite_slot::create, uint32_t(civ3::gaddr<const uint8_t>, uint32_t, uint32_t, uint32_t, uint32_t, Palette))
 	CIV3_VIRTUAL(release_pixels, sprite_slot::free, uint32_t())
+	CIV3_VIRTUAL(copy_from, sprite_slot::copy, Sprite(Sprite))
 	CIV3_VIRTUAL(set_palette, sprite_slot::set_palette, uint32_t(Palette))
 	CIV3_VIRTUAL(pixel_data, sprite_slot::pixels, uint32_t())
 	CIV3_VIRTUAL(written, sprite_slot::written, void(uint32_t))

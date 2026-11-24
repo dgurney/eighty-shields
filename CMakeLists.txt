@@ -784,6 +784,7 @@ if(CIV3_OVERRIDES)
 		civ3/test/rules/city_test.cpp
 		civ3/test/rules/trade_test.cpp
 		civ3/test/rules/ai_test.cpp
+		civ3/test/rules/jgl_test.cpp
 	)
 	add_executable(rule_tests
 		civ3/test/rules/guest_runner.cpp
@@ -794,6 +795,7 @@ if(CIV3_OVERRIDES)
 		${CMAKE_SOURCE_DIR}
 		src
 		civ3/include
+		jgl/include
 		${RECOMP_OUT}/civ3
 		${RECOMP_OUT}/jgl
 	)
@@ -822,6 +824,7 @@ if(CIV3_OVERRIDES)
 		target_include_directories(rule_tests_reference PRIVATE
 			${CMAKE_SOURCE_DIR}
 			civ3/include
+			jgl/include
 			${RECOMP_OUT}/civ3
 			${RECOMP_OUT}/jgl
 		)

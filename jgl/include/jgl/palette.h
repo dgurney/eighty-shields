@@ -90,6 +90,7 @@ struct Palette : civ3::View<Palette, PaletteLayout> {
 	            counter_low, counter_high)
 	CIV3_VIRTUAL(invalidate, palette_slot::invalidate, uint32_t())
 	CIV3_VIRTUAL(rgb555_table, palette_slot::rgb555, civ3::gaddr<uint16_t>())
+	CIV3_VIRTUAL(rgb565_table, palette_slot::rgb565, civ3::gaddr<uint16_t>())
 	CIV3_VIRTUAL(entry_colour, palette_slot::entry_rgb, civ3::gaddr<uint8_t>(uint32_t))
 };
 

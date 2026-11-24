@@ -67,6 +67,8 @@ inline constexpr uint32_t hold_dc = 0x28;    // (): its DC, held once more
 inline constexpr uint32_t release_dc = 0x2c; // (count): as many holds undone
 inline constexpr uint32_t set_clip = 0x34;   // (RECT): the clip that RECT within its bounds
 inline constexpr uint32_t fill = 0x44;       // (RECT or null, colour)
+inline constexpr uint32_t remap = 0x5c;      // (RECT, 256 palette indices)
+inline constexpr uint32_t line = 0x64;       // (x0, y0, x1, y1, colour, unused)
 inline constexpr uint32_t get_clip = 0xc8;   // (RECT): its clip copied out
 inline constexpr uint32_t clip = 0xcc;       // (): its clip RECT
 inline constexpr uint32_t bounds = 0xd4;     // (): its bounds RECT
@@ -194,6 +196,8 @@ struct Surface : civ3::View<Surface, SurfaceLayout> {
 	CIV3_VIRTUAL(release_dc, surface_slot::release_dc, uint32_t(uint32_t))
 	CIV3_VIRTUAL(set_clip, surface_slot::set_clip, uint32_t(Rect))
 	CIV3_VIRTUAL(fill, surface_slot::fill, uint32_t(Rect, int32_t))
+	CIV3_VIRTUAL(remap, surface_slot::remap, uint32_t(Rect, civ3::gaddr<const uint8_t>))
+	CIV3_VIRTUAL(line, surface_slot::line, uint32_t(int32_t, int32_t, int32_t, int32_t, int32_t, uint32_t))
 	CIV3_VIRTUAL(get_clip, surface_slot::get_clip, uint32_t(Rect))
 	CIV3_VIRTUAL(clip_rect, surface_slot::clip, Rect())
 	CIV3_VIRTUAL(bounds_rect, surface_slot::bounds, Rect())

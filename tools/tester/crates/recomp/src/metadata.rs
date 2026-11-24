@@ -279,6 +279,27 @@ pub fn trim_ghidra(export: &str, binary_md5: &str) -> Res<Metadata> {
             kind => bail!("{kind} is not a record of a Ghidra export"),
         }
     }
+    if meta.program == "jgl.dll" {
+        // Indexed draw-behind selects a row entry by width & 3 at 0x10007554.
+        // Each LEA at 0x10007562, 0x1000756a, 0x10007579 and 0x10007588
+        // sets EDX, which survives the row and is reused at 0x10007597.
+        // Ghidra found only the width-divisible-by-four entry, 0x100075c6.
+        const ROW_JUMP: u32 = 0x10007597;
+        let index = match meta.computed.binary_search_by_key(&ROW_JUMP, |c| c.at) {
+            Ok(index) => index,
+            Err(index) => {
+                meta.computed.insert(
+                    index,
+                    Computed { at: ROW_JUMP, targets: Vec::new() },
+                );
+                index
+            }
+        };
+        let targets = &mut meta.computed[index].targets;
+        targets.extend([0x100075c6, 0x100075cc, 0x100075d2, 0x100075d8]);
+        targets.sort_unstable();
+        targets.dedup();
+    }
     Ok(meta)
 }
 
