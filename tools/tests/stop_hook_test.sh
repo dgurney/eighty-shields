@@ -54,9 +54,26 @@ expect() {
 	fi
 }
 
+# Whether `exec -a` names a process as `ps` shows it. Under qemu-user's binfmt
+# handler without its preserve-argv[0] flag (tools/tests/container.sh's arm64)
+# `ps` shows `qemu-aarch64-static /usr/bin/sleep 60` instead, and a multi-call
+# coreutils won't run as another name: the cases of a made-up ninja can't run.
+named=
+bash -c 'exec -a civ3r-probe sleep 5' >/dev/null 2>&1 &
+probe=$!
+# Until it is neither this script's fork nor the bash before its exec.
+self=$(ps -o args= -p $$)
+while args=$(ps -o args= -p "$probe") && [[ $args == "$self" || $args == *"exec -a"* ]]; do
+	sleep 0.05
+done
+[[ $args == civ3r-probe* ]] && named=1
+kill "$probe" 2>/dev/null || true
+wait "$probe" 2>/dev/null || true
+[[ -n $named ]] || echo "skip: \`exec -a\` doesn't name a process here (${args:-it ended}), so the cases of a made-up ninja don't run"
+
 expect 0 "" "no run" claude s1
 
-if [[ -d /proc/self ]]; then
+if [[ -n $named && -d /proc/self ]]; then
 	start ninja CLAUDE_CODE_SESSION_ID=s1 bash -c 'exec -a ninja sleep 60'
 	ninja=$last
 	expect 2 "pid $ninja, running" "the session's ninja" claude s1
@@ -73,21 +90,26 @@ fi
 
 # The agent's process starts a script of tools/tests, which starts ninja: only
 # the script is named.
-mkdir -p "$tmp/tools/tests"
-printf 'exec -a ninja sleep 60 &\nwait\n' >"$tmp/tools/tests/fake.sh"
-start "wait" bash -c "bash $tmp/tools/tests/fake.sh & wait"
-agent=$last
-until ps -eo args= | grep -q '^ninja 60'; do
-	sleep 0.05
-done
-expect 2 "tools/tests/fake.sh" "a script the agent's process started" claude s1 "$agent"
-out=$(echo '{"session_id": "s1"}' | CLAUDE_PID=$agent "$hook" claude 2>&1 || true)
-if [[ $out == *"ninja 60"* ]]; then
-	echo "FAIL: a run under another is named: $out"
-	failures=$((failures + 1))
+if [[ -n $named ]]; then
+	mkdir -p "$tmp/tools/tests"
+	printf 'exec -a ninja sleep 60 &\nwait\n' >"$tmp/tools/tests/fake.sh"
+	start "wait" bash -c "bash $tmp/tools/tests/fake.sh & wait"
+	agent=$last
+	# Not `grep -q`: it exits at the match while `ps` still writes, and under
+	# pipefail the SIGPIPE that ends `ps` fails the pipeline (macOS's `ps` writes
+	# more than a pipe holds).
+	until ps -eo args= | grep '^ninja 60' >/dev/null; do
+		sleep 0.05
+	done
+	expect 2 "tools/tests/fake.sh" "a script the agent's process started" claude s1 "$agent"
+	out=$(echo '{"session_id": "s1"}' | CLAUDE_PID=$agent "$hook" claude 2>&1 || true)
+	if [[ $out == *"ninja 60"* ]]; then
+		echo "FAIL: a run under another is named: $out"
+		failures=$((failures + 1))
+	fi
+	expect 0 "" "another agent's script" claude s1 1
+	stop_all
 fi
-expect 0 "" "another agent's script" claude s1 1
-stop_all
 
 start sleep bash -c 'exec sleep 60'
 printf 'state waiting\nwhat golden check build\ncwd /x\nsince 0\nsession s3\n' >"$STOP_HOOK_REGISTER/$last"
