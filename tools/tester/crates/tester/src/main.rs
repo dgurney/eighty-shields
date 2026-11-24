@@ -51,7 +51,7 @@ const USAGE: &str = "usage: civ3-tester [--game DIR] [--build-dir DIR] [--suites
                    [--fill-traces N] [--long] [--keep-specs [REGEX]] [--again] [-v]
                    [--profile=DIR] [--profile-every=N]
        civ3-tester selfcheck [--game DIR] [--build-dir DIR] [-j N] [--long] [-v]
-       civ3-tester mutations <new scratch directory> [<function>]
+       civ3-tester mutations <new scratch directory> [<function> ...]
        civ3-tester assumptions [--game DIR] [--limit N]
        civ3-tester stubs [REASON]... [--body] [--recompiled]
        civ3-tester draws [--game DIR] [--all] [--paths] [--tree] [--why] [--without NAME,...]

@@ -95,7 +95,7 @@ and `merge_drivers`.
 ### Measuring the recorded checks with planted bugs
 
 ```sh
-civ3-tester mutations <new scratch directory> [<function>]
+civ3-tester mutations <new scratch directory> [<function> ...]
 ```
 
 This experiment uses the selfcheck's plants (`#466`). It archives `HEAD` into
@@ -108,10 +108,11 @@ client can lose its coverage log and is always considered. Harmless
 changes go through all the checks.
 
 The command takes the heavy lock and prints a TSV with the commit, each
-change, and the first check that fails, or `none`. It retries playback errors
-once and reports repeated errors separately from hash mismatches. Logs stay
-in the scratch directory. Use the matching checkout's tester binary and
-set `CIV3_DIR` to the install when it is outside `game_gog/`.
+change, and the first check that fails, `none` if every selected check passes,
+or `unmeasured` for a build or repeat playback failure. It continues
+with the remaining plants and exits with status 2 if any could not be
+measured. Logs stay in the scratch directory. Use the matching checkout's
+tester binary and set `CIV3_DIR` to the install when it is outside `game_gog/`.
 
 ### Receipts
 

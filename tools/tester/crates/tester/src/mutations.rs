@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-const USAGE: &str = "usage: civ3-tester mutations <new scratch directory> [<function>]";
+const USAGE: &str = "usage: civ3-tester mutations <new scratch directory> [<function> ...]";
 
 struct Replay {
     name: String,
@@ -196,7 +196,7 @@ impl Run {
         if self.golden("verify", filters, &retry, None)? {
             return Ok(None);
         }
-        Ok(Some(failure(&retry)?.unwrap_or_else(|| format!("playback failed ({})", retry.file_name().unwrap().to_string_lossy()))))
+        failure(&retry)?.map(Some).ok_or_else(|| format!("playback failed, see {}", retry.display()))
     }
 
     fn check(&self, log: &Path, plant: &Plant, affected: &BTreeSet<&str>, selected: &Targets) -> Result<String, String> {
@@ -250,11 +250,15 @@ struct Targets {
     interrupted: Vec<Replay>,
 }
 
-fn measure(repo: &Path, work: &Path, function: Option<&str>) -> Result<bool, String> {
-    let selected: Vec<_> = PLANTS.iter().enumerate().filter(|(_, p)| function.is_none_or(|n| n == p.name)).collect();
-    if selected.is_empty() {
-        return Err("no matching plant".into());
+fn measure(repo: &Path, work: &Path, functions: &[String]) -> Result<bool, String> {
+    for name in functions {
+        if !PLANTS.iter().any(|plant| plant.name == name) {
+            return Err(format!("no plant for {name}"));
+        }
     }
+    let selected = PLANTS.iter().enumerate().filter(|(_, plant)| {
+        functions.is_empty() || functions.iter().any(|name| plant.name == name)
+    });
     fs::create_dir(work).map_err(|e| format!("{}: {e}", work.display()))?;
     let src = work.join("src");
     let head = snapshot(repo, &src)?;
@@ -299,33 +303,42 @@ fn measure(repo: &Path, work: &Path, function: Option<&str>) -> Result<bool, Str
     println!("plant\tfunction\tchange\texpected failure\tfirst check");
     let mut missed = 0;
     let mut rejected_harmless = 0;
+    let mut unmeasured = 0;
     for (index, plant) in selected {
         heavy::stop_if_draining("mutation checks");
         let log = work.join(format!("plant-{}", index + 1));
         let patch = Patch::apply(&run.src, plant)?;
         let checked = run.check(&log, plant, &patch.affected(plant), &targets);
         patch.restore()?;
-        let caught = checked?;
-        println!("{}\t{}\t{}\t{}\t{}", index + 1, plant.name, plant.bug, plant.fails, caught);
-        missed += usize::from(plant.fails && caught == "none");
-        rejected_harmless += usize::from(!plant.fails && caught != "none");
+        let outcome = match checked {
+            Ok(caught) => {
+                missed += usize::from(plant.fails && caught == "none");
+                rejected_harmless += usize::from(!plant.fails && caught != "none");
+                caught
+            }
+            Err(error) => {
+                eprintln!("plant {} ({}): {error}", index + 1, plant.name);
+                unmeasured += 1;
+                "unmeasured".into()
+            }
+        };
+        println!("{}\t{}\t{}\t{}\t{}", index + 1, plant.name, plant.bug, plant.fails, outcome);
     }
     eprintln!("missed bugs: {missed}, rejected harmless changes: {rejected_harmless}");
+    if unmeasured != 0 {
+        return Err(format!("{unmeasured} plants could not be measured"));
+    }
     Ok(rejected_harmless == 0)
 }
 
 pub fn main(argv: &[String], repo: &Path) -> i32 {
-    let (work, function) = match argv {
-        [work] => (work, None),
-        [work, function] => (work, Some(function.as_str())),
-        _ => {
-            eprintln!("{USAGE}");
-            return 2;
-        }
+    let Some((work, functions)) = argv.split_first() else {
+        eprintln!("{USAGE}");
+        return 2;
     };
     let work = std::path::absolute(work).unwrap();
     let lock = heavy::acquire("mutation checks", &[&work]);
-    let result = measure(repo, &work, function);
+    let result = measure(repo, &work, functions);
     heavy::release(lock);
     match result {
         Ok(all) => i32::from(!all),
