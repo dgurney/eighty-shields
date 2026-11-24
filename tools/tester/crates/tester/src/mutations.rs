@@ -1,0 +1,337 @@
+//! Measures the recorded-expectation gate on the differential self-check's
+//! planted changes. Only a disposable git archive receives the edits.
+
+use crate::selfcheck::plants::{Code, PLANTS, Plant};
+use civ3_golden::{heavy, mp, sessions, usage};
+use std::collections::{BTreeSet, HashMap};
+use std::fs::{self, File};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::Duration;
+
+const USAGE: &str = "usage: civ3-tester mutations <new scratch directory> [<function>]";
+
+struct Replay {
+    name: String,
+    multiplayer: bool,
+    length: usize,
+}
+
+fn covered_functions(path: &Path) -> Result<Vec<String>, String> {
+    let data = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(data.lines().filter_map(|line| {
+        let mut f = line.split('\t');
+        if f.next()? != "function" {
+            return None;
+        }
+        f.nth(3).map(str::to_owned)
+    }).collect())
+}
+
+fn coverage(repo: &Path, dir: &Path) -> Result<(HashMap<String, Vec<Replay>>, Vec<Replay>), String> {
+    let mut interrupted = Vec::new();
+    let mut by_function: HashMap<String, Vec<Replay>> = HashMap::new();
+    let mut add = |name: String, multiplayer, length, functions: BTreeSet<String>| {
+        for function in functions {
+            by_function.entry(function).or_default().push(Replay { name: name.clone(), multiplayer, length });
+        }
+    };
+    for session in sessions::load(repo)? {
+        let path = dir.join("sp").join(format!("{}.tsv", session.name));
+        let functions = covered_functions(&path)?.into_iter().collect();
+        add(session.name, false, session.script.len(), functions);
+    }
+    for session in mp::load(repo)? {
+        let killed: BTreeSet<_> = mp::steps(&session.script, session.games)?.into_iter().filter_map(|step| {
+            if let mp::Step::Kill(game) = step { Some(game) } else { None }
+        }).collect();
+        let mut functions = BTreeSet::new();
+        for game in 0..session.games {
+            let letter = char::from(b'a' + game as u8);
+            let path = dir.join("mp").join(format!("{}-{letter}.tsv", session.name));
+            if !path.is_file() && killed.contains(&game) {
+                // A killed game cannot write coverage. Its session remains
+                // a candidate for every plant.
+                interrupted.push(Replay { name: session.name.clone(), multiplayer: true, length: session.script.len() });
+                continue;
+            }
+            functions.extend(covered_functions(&path)?);
+        }
+        add(session.name, true, session.script.len(), functions);
+    }
+    interrupted.dedup_by(|a, b| a.name == b.name);
+    Ok((by_function, interrupted))
+}
+
+fn snapshot(repo: &Path, src: &Path) -> Result<String, String> {
+    let head = Command::new("git").current_dir(repo).args(["rev-parse", "--verify", "HEAD"]).output()
+        .map_err(|e| e.to_string())?;
+    if !head.status.success() {
+        return Err("could not resolve HEAD in the source checkout".into());
+    }
+    let head = String::from_utf8_lossy(&head.stdout);
+    let head = head.trim();
+    fs::create_dir(src).map_err(|e| format!("{}: {e}", src.display()))?;
+    let mut archive = Command::new("git").current_dir(repo).args(["archive", head])
+        .stdout(Stdio::piped()).spawn().map_err(|e| e.to_string())?;
+    let status = Command::new("tar").args(["-x", "-C"]).arg(src)
+        .stdin(archive.stdout.take().unwrap()).status().map_err(|e| e.to_string())?;
+    if !archive.wait().map_err(|e| e.to_string())?.success() || !status.success() {
+        return Err("could not archive HEAD into the scratch tree".into());
+    }
+    Ok(head.to_owned())
+}
+
+fn log_run(mut cmd: Command, log: &Path, limit: Option<Duration>) -> Result<i32, String> {
+    let file = File::create(log).map_err(|e| format!("{}: {e}", log.display()))?;
+    let stderr = file.try_clone().map_err(|e| e.to_string())?;
+    cmd.stdout(file).stderr(stderr);
+    let (status, timed_out) = usage::status(&mut cmd, "mutation", limit).map_err(|e| format!("{cmd:?}: {e}"))?;
+    if timed_out {
+        return Ok(124);
+    }
+    Ok(status.code().unwrap_or(128))
+}
+
+struct Patch {
+    path: PathBuf,
+    original: String,
+}
+
+impl Patch {
+    fn apply(src: &Path, plant: &Plant) -> Result<Self, String> {
+        let Code::File(file, edits) = plant.code;
+        let path = if file.starts_with("jgl/") { src.join(file) } else { src.join("civ3").join(file) };
+        let original = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let mut changed = original.clone();
+        for &(old, new, count) in edits {
+            if changed.matches(old).count() != count {
+                return Err(format!("{}: patch no longer matches {:?}", path.display(), old));
+            }
+            changed = changed.replace(old, new);
+        }
+        fs::write(&path, changed).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(Self { path, original })
+    }
+
+    fn restore(&self) -> Result<(), String> {
+        fs::write(&self.path, &self.original).map_err(|e| format!("{}: {e}", self.path.display()))
+    }
+
+    fn affected<'a>(&'a self, plant: &'a Plant) -> BTreeSet<&'a str> {
+        // A changed helper can affect multiple entries in the same source,
+        // as the PCX run-length check affects both 8- and 16-bit decoders.
+        let adapters = regex::Regex::new(r"(?m)^\s*(?:CIV3|JGL)_[A-Z_]+\(\s*(\w+)").unwrap();
+        adapters.captures_iter(&self.original).map(|m| m.get(1).unwrap().as_str())
+            .chain([plant.name]).collect()
+    }
+}
+
+struct Run {
+    src: PathBuf,
+    build: PathBuf,
+    game: PathBuf,
+    exe: PathBuf,
+}
+
+impl Run {
+    fn build(&self, log: &Path) -> Result<bool, String> {
+        let mut ninja = Command::new("cmake");
+        ninja.arg("--build").arg(&self.build).arg("--parallel").arg(heavy::jobs().to_string())
+            .args(["--target", "Civ3Remaster", "rule_tests"]);
+        Ok(log_run(ninja, log, None)? == 0)
+    }
+
+    fn rules(&self, group: Option<&str>, log: &Path, counts: Option<&Path>) -> Result<bool, String> {
+        let mut cmd = Command::new(self.build.join("rule_tests"));
+        cmd.arg("--repo").arg(&self.src).arg("--game-dir").arg(&self.game);
+        if let Some(group) = group {
+            cmd.arg("--group").arg(group);
+        }
+        if let Some(counts) = counts {
+            cmd.env("CIV3R_COVERAGE", counts);
+        }
+        Ok(log_run(cmd, log, Some(Duration::from_secs(180)))? == 0)
+    }
+
+    fn rule_groups(&self) -> Result<BTreeSet<String>, String> {
+        let output = Command::new(self.build.join("rule_tests")).arg("--list").output().map_err(|e| e.to_string())?;
+        if !output.status.success() || output.stdout.is_empty() {
+            return Err("could not list rule test groups".into());
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).lines().filter_map(|l| l.split_whitespace().next())
+            .map(str::to_owned).collect())
+    }
+
+    fn golden(&self, kind: &str, filters: &[String], log: &Path, counts: Option<&Path>) -> Result<bool, String> {
+        let mut cmd = Command::new(&self.exe);
+        cmd.env("CIV3_REPO", &self.src).env("CIV3_DIR", &self.game)
+            .args(["golden", kind, "--no-build"]).args(filters).arg(&self.build);
+        if let Some(counts) = counts {
+            cmd.env("COVERAGE_DIR", counts);
+        }
+        match log_run(cmd, log, None)? {
+            0 => Ok(true),
+            1 => Ok(false),
+            rc => Err(format!("golden {kind} exited {rc}, see {}", log.display())),
+        }
+    }
+
+    fn check_sessions(&self, filters: &[String], log: &Path) -> Result<Option<String>, String> {
+        if self.golden("verify", filters, log, None)? {
+            return Ok(None);
+        }
+        let failure = |path: &Path| -> Result<Option<String>, String> {
+            let trace = fs::read_to_string(path).map_err(|e| e.to_string())?;
+            Ok(trace.lines().filter_map(|l| l.strip_prefix("FAIL ")).find(|l| l.contains(" hash line(s), got "))
+                .and_then(|l| l.split_once(':').map(|(session, _)| session.to_owned())))
+        };
+        if let Some(session) = failure(log)? {
+            return Ok(Some(session));
+        }
+        // A runner failure is different from a completed game whose hashes
+        // changed. Retry so a transient socket or scheduling error does not
+        // appear as a detected bug.
+        let retry = log.with_extension("retry.log");
+        if self.golden("verify", filters, &retry, None)? {
+            return Ok(None);
+        }
+        Ok(Some(failure(&retry)?.unwrap_or_else(|| format!("playback failed ({})", retry.file_name().unwrap().to_string_lossy()))))
+    }
+
+    fn check(&self, log: &Path, plant: &Plant, affected: &BTreeSet<&str>, selected: &Targets) -> Result<String, String> {
+        fs::create_dir(log).map_err(|e| format!("{}: {e}", log.display()))?;
+        if !self.build(&log.join("build.log"))? {
+            return Err(format!("mutation build failed, see {}", log.display()));
+        }
+        if !plant.fails {
+            if !self.rules(None, &log.join("rules.log"), None)? {
+                return Ok("rule test".into());
+            }
+            if let Some(session) = self.check_sessions(&[], &log.join("sessions.log"))? {
+                return Ok(session);
+            }
+        } else {
+            let groups: BTreeSet<_> = affected.iter().flat_map(|name| selected.rules.get(*name).into_iter().flatten()).collect();
+            for group in groups {
+                heavy::stop_if_draining("mutation rule tests");
+                if !self.rules(Some(group), &log.join(format!("rules-{group}.log")), None)? {
+                    return Ok(format!("rule/{group}"));
+                }
+            }
+
+            let mut ordered: Vec<_> = affected.iter().flat_map(|name| selected.sessions.get(*name).into_iter().flatten())
+                .chain(&selected.interrupted).collect();
+            ordered.sort_by(|a, b| (a.length, &a.name).cmp(&(b.length, &b.name)));
+            for (multiplayer, kind) in [(false, "sp"), (true, "mp")] {
+                let mut seen = BTreeSet::new();
+                let names: Vec<_> = ordered.iter().filter(|s| s.multiplayer == multiplayer && seen.insert(&s.name))
+                    .map(|s| s.name.as_str()).collect();
+                // A running batch finishes before further sessions start.
+                for (batch, names) in names.chunks(heavy::jobs()).enumerate() {
+                    heavy::stop_if_draining("mutation sessions");
+                    let filters = [format!("--{kind}-only"), format!("--sessions={}", names.join(","))];
+                    if let Some(session) = self.check_sessions(&filters, &log.join(format!("{kind}-{batch}.log")))? {
+                        return Ok(session);
+                    }
+                }
+            }
+        }
+        if !self.golden("roundtrip", &[], &log.join("roundtrip.log"), None)? {
+            return Ok("save round trip".into());
+        }
+        Ok("none".into())
+    }
+}
+
+struct Targets {
+    rules: HashMap<String, Vec<String>>,
+    sessions: HashMap<String, Vec<Replay>>,
+    interrupted: Vec<Replay>,
+}
+
+fn measure(repo: &Path, work: &Path, function: Option<&str>) -> Result<bool, String> {
+    let selected: Vec<_> = PLANTS.iter().enumerate().filter(|(_, p)| function.is_none_or(|n| n == p.name)).collect();
+    if selected.is_empty() {
+        return Err("no matching plant".into());
+    }
+    fs::create_dir(work).map_err(|e| format!("{}: {e}", work.display()))?;
+    let src = work.join("src");
+    let head = snapshot(repo, &src)?;
+    let game = std::env::var_os("CIV3_DIR").map_or_else(|| repo.join("game_gog"), Into::into);
+    let game = game.canonicalize().map_err(|e| format!("{}: {e}", game.display()))?;
+    let run = Run {
+        src, build: work.join("build"), game, exe: std::env::current_exe().map_err(|e| e.to_string())?,
+    };
+    let counts = work.join("coverage");
+    let sp = counts.join("sp");
+    let mp = counts.join("mp");
+    for dir in [&sp, &mp] {
+        fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    }
+    let mut cmake = Command::new("cmake");
+    cmake.arg("-S").arg(&run.src).arg("-B").arg(&run.build)
+        .args(["-G", "Ninja", "-DCMAKE_BUILD_TYPE=RelWithDebInfo", "-DCIV3_WERROR=OFF",
+            "-DCIV3_COVERAGE=ON", "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG", "-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG"])
+        .arg(format!("-DCIV3_DIR={}", run.game.display()));
+    if log_run(cmake, &work.join("configure.log"), None)? != 0 ||
+        !run.build(&work.join("baseline-build.log"))? || !run.rules(None, &work.join("baseline-rules.log"), None)? ||
+        !run.golden("verify", &["--sp-only".into()], &work.join("baseline-sp.log"), Some(&sp))? ||
+        !run.golden("verify", &["--mp-only".into()], &work.join("baseline-mp.log"), Some(&mp))? ||
+        !run.golden("roundtrip", &[], &work.join("baseline-roundtrip.log"), None)?
+    {
+        return Err(format!("baseline failed, see {}", work.display()));
+    }
+
+    let (sessions, interrupted) = coverage(&run.src, &counts)?;
+    let mut rules: HashMap<String, Vec<String>> = HashMap::new();
+    for group in run.rule_groups()? {
+        let trace = counts.join(format!("rules-{group}.tsv"));
+        if !run.rules(Some(&group), &work.join(format!("baseline-rules-{group}.log")), Some(&trace))? {
+            return Err(format!("baseline rule group {group} failed"));
+        }
+        for function in covered_functions(&trace)? {
+            rules.entry(function).or_default().push(group.clone());
+        }
+    }
+    let targets = Targets { rules, sessions, interrupted };
+    println!("# commit {head}");
+    println!("plant\tfunction\tchange\texpected failure\tfirst check");
+    let mut missed = 0;
+    let mut rejected_harmless = 0;
+    for (index, plant) in selected {
+        heavy::stop_if_draining("mutation checks");
+        let log = work.join(format!("plant-{}", index + 1));
+        let patch = Patch::apply(&run.src, plant)?;
+        let checked = run.check(&log, plant, &patch.affected(plant), &targets);
+        patch.restore()?;
+        let caught = checked?;
+        println!("{}\t{}\t{}\t{}\t{}", index + 1, plant.name, plant.bug, plant.fails, caught);
+        missed += usize::from(plant.fails && caught == "none");
+        rejected_harmless += usize::from(!plant.fails && caught != "none");
+    }
+    eprintln!("missed bugs: {missed}, rejected harmless changes: {rejected_harmless}");
+    Ok(rejected_harmless == 0)
+}
+
+pub fn main(argv: &[String], repo: &Path) -> i32 {
+    let (work, function) = match argv {
+        [work] => (work, None),
+        [work, function] => (work, Some(function.as_str())),
+        _ => {
+            eprintln!("{USAGE}");
+            return 2;
+        }
+    };
+    let work = std::path::absolute(work).unwrap();
+    let lock = heavy::acquire("mutation checks", &[&work]);
+    let result = measure(repo, &work, function);
+    heavy::release(lock);
+    match result {
+        Ok(all) => i32::from(!all),
+        Err(e) => {
+            eprintln!("{e}");
+            2
+        }
+    }
+}

@@ -10,6 +10,7 @@ mod receipt;
 mod coverage;
 mod cxx;
 mod draws;
+mod mutations;
 mod report;
 mod selfcheck;
 mod stubs;
@@ -50,6 +51,7 @@ const USAGE: &str = "usage: civ3-tester [--game DIR] [--build-dir DIR] [--suites
                    [--fill-traces N] [--long] [--keep-specs [REGEX]] [--again] [-v]
                    [--profile=DIR] [--profile-every=N]
        civ3-tester selfcheck [--game DIR] [--build-dir DIR] [-j N] [--long] [-v]
+       civ3-tester mutations <new scratch directory> [<function>]
        civ3-tester assumptions [--game DIR] [--limit N]
        civ3-tester stubs [REASON]... [--body] [--recompiled]
        civ3-tester draws [--game DIR] [--all] [--paths] [--tree] [--why] [--without NAME,...]
@@ -283,6 +285,7 @@ fn main() {
     match argv.first().map(String::as_str) {
         Some("replay") => std::process::exit(replay(&argv[1..])),
         Some("selfcheck") => std::process::exit(run(&argv[1..], true)),
+        Some("mutations") => std::process::exit(mutations::main(&argv[1..], &repo_root())),
         Some("assumptions") => std::process::exit(assumptions::main(&argv[1..], &repo_root())),
         Some("all") => std::process::exit(all::main(&argv[1..], &repo_root())),
         Some("waivers") => std::process::exit(waivers::main(&argv[1..], &repo_root())),

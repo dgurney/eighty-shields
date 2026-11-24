@@ -88,6 +88,27 @@ The run does not invoke the x86 differential tester or use
 `report_check_jgl`, `source_literals`, `evidence`, `names_unique`, `sealed`,
 and `merge_drivers`.
 
+### Measuring the recorded checks with planted bugs
+
+```sh
+civ3-tester mutations <new scratch directory> [<function>]
+```
+
+This experiment uses the selfcheck's plants (`#466`). It archives `HEAD` into
+the new directory, builds with coverage, and checks the baseline against the
+recorded expectations. It builds the game and rule tests with one change at
+a time. For a bug it runs the rule groups and sessions that reached entries
+in the changed source file in the baseline, then the save round trips. It
+stops starting checks for that bug after a failure. A multiplayer session that kills a
+client can lose its coverage log and is always considered. Harmless
+changes go through all the checks.
+
+The command takes the heavy lock and prints a TSV with the commit, each
+change, and the first check that fails, or `none`. It retries playback errors
+once and reports repeated errors separately from hash mismatches. Logs stay
+in the scratch directory. Use the matching checkout's tester binary and
+set `CIV3_DIR` to the install when it is outside `game_gog/`.
+
 ### Receipts
 
 A passing run of the gate leaves a receipt for the inputs it ran on, which the

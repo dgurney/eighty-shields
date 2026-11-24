@@ -6,14 +6,12 @@
 use std::path::Path;
 
 pub enum Code {
-    /// Definitions that take the place of civ3/'s.
-    Text(&'static str),
     /// A copy of the file under civ3/ (under jgl/ for a path that starts with `jgl/`),
     /// with each `old` changed to `new` in all of its `count` places, so that the bug is
     /// the planted function's only difference.
     File(&'static str, &'static [(&'static str, &'static str, usize)]),
 }
-use Code::{File, Text};
+use Code::File;
 
 pub struct Plant {
     pub name: &'static str,
@@ -50,7 +48,6 @@ impl Plant {
     /// Its code in a round's source.
     pub fn source(&self, root: &Path) -> String {
         match &self.code {
-            Text(text) => (*text).to_owned(),
             File(path, changes) => {
                 let full = if path.starts_with("jgl/") { root.join(path) } else { root.join("civ3").join(path) };
                 let here = full.parent().unwrap();
@@ -101,132 +98,34 @@ pub const PLANTS: &[Plant] = &[
 	if (value > high) return high;"#, r#"if (static_cast<uint32_t>(high) < static_cast<uint32_t>(low) ||
 	    static_cast<uint32_t>(value) < static_cast<uint32_t>(low)) return low;
 	if (static_cast<uint32_t>(value) > static_cast<uint32_t>(high)) return high;"#, 1)]), fails: true },
-    Plant { name: "is_multiplayer", bug: r#"is true while closing"#, code: Text(r#"CIV3_CDECL(is_multiplayer) {
-	const uint32_t s = rc::rd32(c.mem, civ3::globals::multiplayer_state);
-	return s == 4 || s == 5 || s == 6;
-}"#), fails: true },
-    Plant { name: "is_multiplayer_host", bug: r#"is true while joining"#, code: Text(r#"CIV3_CDECL(is_multiplayer_host) {
-	const uint32_t s = rc::rd32(c.mem, civ3::globals::multiplayer_state);
-	return s == 4 || s == 2 || s == 3;
-}"#), fails: true },
-    Plant { name: "is_single_player", bug: r#"is false while hosting"#, code: Text(r#"CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_CDECL(is_single_player) {
-	const uint32_t s = rc::rd32(c.mem, civ3::globals::multiplayer_state);
-	civ3::call(c, civ3_is_multiplayer, {});
-	return s != 4 && s != 5 && s != 2;
-}"#), fails: true },
+    Plant { name: "is_multiplayer", bug: r#"is true while closing"#, code: File("net/multiplayer.cpp", &[(r#"return state == civ3::net::layer_host || state == civ3::net::layer_joined;"#, r#"return state == civ3::net::layer_host || state == civ3::net::layer_joined || state == civ3::net::layer_closing;"#, 1)]), fails: true },
+    Plant { name: "is_multiplayer_host", bug: r#"is true while joining"#, code: File("net/multiplayer.cpp", &[(r#"return state == civ3::net::layer_host || state == civ3::net::layer_hosting;"#, r#"return state == civ3::net::layer_host || state == civ3::net::layer_hosting || state == civ3::net::layer_joining;"#, 1)]), fails: true },
+    Plant { name: "is_single_player", bug: r#"is false while hosting"#, code: File("net/multiplayer.cpp", &[(r#"return !civ3::direct<is_multiplayer>(c);"#, r#"const civ3::net::LayerState state = session_state(c); civ3::direct<is_multiplayer>(c); return state != layer_host && state != layer_joined && state != layer_hosting;"#, 1)]), fails: true },
     // A virtual call's, which the call log catches.
     Plant { name: "tile_is_volcano", bug: r#"calls the method twice"#, code: File("game/tile_effects.cpp", &[(r#"bool is_volcano(rc::Cpu& c, Tile t) { return static_cast<uint32_t>(t.terrain_type(c)) == Tile::volcano; }"#, r#"bool is_volcano(rc::Cpu& c, Tile t) { t.terrain_type(c); return static_cast<uint32_t>(t.terrain_type(c)) == Tile::volcano; }"#, 1)]), fails: true },
     Plant { name: "tile_is_volcano", bug: r#"passes the vtable as this"#, code: File("game/tile_effects.cpp", &[(r#"bool is_volcano(rc::Cpu& c, Tile t) { return static_cast<uint32_t>(t.terrain_type(c)) == Tile::volcano; }"#, r#"bool is_volcano(rc::Cpu& c, Tile t) { const uint32_t vtable = rc::rd32(c.mem, t.addr); return civ3::call_thiscall(c, rc::rd32(c.mem, vtable + Tile::terrain_type_slot), vtable) == Tile::volcano; }"#, 1)]), fails: true },
     // The network layer's, which the call log catches.
     Plant { name: "mp_message_next", bug: r#"takes the message on a peek"#, code: File("net/layer_state.cpp", &[(r#"	if (!peek) received_drop_front(c);"#, r#"	received_drop_front(c);"#, 1)]), fails: true },
     Plant { name: "mp_message_send", bug: r#"addresses a message to the host by this machine's id"#, code: File("net/layer_state.cpp", &[(r#"	case to_host: message.to_id() = net_globals::mp_host_id(c).get(); break;"#, r#"	case to_host: message.to_id() = net_globals::mp_local_id(c).get(); break;"#, 1)]), fails: true },
-    Plant { name: "random_step", bug: r#"takes the bits from the state before the step"#, code: Text(r#"#include "civ3/game/random.h"
-namespace planted_random_step {
-double step(rc::Cpu&, civ3::Random rng) {
-	const uint32_t old = rng.state();
-	rng.state() = old * 0x41C64E6Du + 0x3039u;
-	return (old >> 16 & 0x7FFF) * 0x1p-15;
-}
-}
-CIV3_NATIVE(thiscall, planted_random_step::step, random_step);
-CIV3_ADAPTER(random_step, planted_random_step::step);"#), fails: true },
-    Plant { name: "random_int", bug: r#"multiplies in single precision instead of double"#, code: Text(r#"#include "civ3/game/random.h"
-namespace planted_random_int {
-int32_t draw(rc::Cpu& c, civ3::Random rng, uint32_t limit) {
-	limit &= 0xFFFF;
-	return civ3::ftol(static_cast<float>(civ3::direct<civ3::random::step>(c, rng) * static_cast<double>(limit)));
-}
-}
-CIV3_NATIVE(thiscall, planted_random_int::draw, random_int);
-CIV3_ADAPTER(random_int, planted_random_int::draw);"#), fails: true },
-    Plant { name: "random_int", bug: r#"uses the limit's high word too"#, code: Text(r#"#include "civ3/game/random.h"
-namespace planted_random_int {
-int32_t draw(rc::Cpu& c, civ3::Random rng, uint32_t limit) {
-	return civ3::ftol(civ3::direct<civ3::random::step>(c, rng) * static_cast<double>(limit));
-}
-}
-CIV3_NATIVE(thiscall, planted_random_int::draw, random_int);
-CIV3_ADAPTER(random_int, planted_random_int::draw);"#), fails: true },
-    Plant { name: "map_tile", bug: r#"reads the tile count as a dword"#, code: Text(r#"#include "civ3/game/map.h"
-namespace planted_map_tile {
-civ3::Tile tile(rc::Cpu& c, civ3::Map map, int32_t index) {
-	if (!map.tiles() || index < 0) return civ3::dummy_tile(c);
-	if (index >= static_cast<int32_t>(rc::rd32(c.mem, map.addr + 0x40))) return civ3::dummy_tile(c);
-	return *map.tiles()[static_cast<uint32_t>(index)];
-}
-}
-CIV3_NATIVE(thiscall, planted_map_tile::tile, map_tile);
-CIV3_ADAPTER(map_tile, planted_map_tile::tile);"#), fails: true },
+    Plant { name: "random_step", bug: r#"takes the bits from the state before the step"#, code: File("game/random.cpp", &[(r#"return fraction(advance(rng));"#, r#"const uint32_t old = rng.state(); advance(rng); return fraction(old >> 16 & 0x7fff);"#, 1)]), fails: true },
+    Plant { name: "random_int", bug: r#"multiplies in single precision instead of double"#, code: File("game/random.cpp", &[(r#"return civ3::ftol(civ3::direct<step>(c, rng) * static_cast<double>(limit));"#, r#"return civ3::ftol(static_cast<float>(civ3::direct<step>(c, rng) * static_cast<double>(limit)));"#, 1)]), fails: true },
+    Plant { name: "random_int", bug: r#"uses the limit's high word too"#, code: File("game/random.cpp", &[(r#"	limit &= 0xFFFF;
+"#, r#""#, 1)]), fails: true },
+    Plant { name: "map_tile", bug: r#"reads the tile count as a dword"#, code: File("game/map.cpp", &[(r#"if (index >= map.tile_count()) return dummy_tile(c);"#, r#"if (index >= static_cast<int32_t>(rc::rd32(c.mem, map.addr + 0x40))) return dummy_tile(c);"#, 1)]), fails: true },
     // The reachable indices are nonnegative and below 65522 (limits.toml),
     // so dropping their sign check or high-word mask changes nothing.
-    Plant { name: "map_tile", bug: r#"rejects tile zero"#, code: Text(r#"#include "civ3/game/map.h"
-namespace planted_map_tile {
-civ3::Tile tile(rc::Cpu& c, civ3::Map map, int32_t index) {
-	if (!map.tiles() || index <= 0) return civ3::dummy_tile(c);
-	if (index >= static_cast<int32_t>(map.tile_count())) return civ3::dummy_tile(c);
-	return *map.tiles()[static_cast<uint32_t>(index)];
-}
-}
-CIV3_NATIVE(thiscall, planted_map_tile::tile, map_tile);
-CIV3_ADAPTER(map_tile, planted_map_tile::tile);"#), fails: true },
-    Plant { name: "tile_at", bug: r#"does not halve x"#, code: Text(r#"#include "civ3/game/map.h"
-namespace planted_tile_at {
-civ3::Tile tile_at(rc::Cpu& c, int32_t x_, int32_t y_) {
-	const auto x = static_cast<uint32_t>(x_), y = static_cast<uint32_t>(y_);
-	const civ3::Map map = civ3::the_map(c);
-	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
-	const uint32_t index = (half_width * y + (x & 0xFFFF)) & 0xFFFF;
-	return civ3::direct<civ3::map::tile>(c, map, static_cast<int32_t>(index));
-}
-}
-CIV3_NATIVE(cdecl, planted_tile_at::tile_at, tile_at);
-CIV3_ADAPTER(tile_at, planted_tile_at::tile_at);"#), fails: true },
-    Plant { name: "tile_at", bug: r#"uses the full width as its row stride"#, code: Text(r#"#include "civ3/game/map.h"
-namespace planted_tile_at {
-civ3::Tile tile_at(rc::Cpu& c, int32_t x_, int32_t y_) {
-	const auto x = static_cast<uint32_t>(x_), y = static_cast<uint32_t>(y_);
-	const civ3::Map map = civ3::the_map(c);
-	const uint32_t half_width = static_cast<uint32_t>(map.width());
-	const uint32_t index = (half_width * y + ((x & 0xFFFF) >> 1)) & 0xFFFF;
-	return civ3::direct<civ3::map::tile>(c, map, static_cast<int32_t>(index));
-}
-}
-CIV3_NATIVE(cdecl, planted_tile_at::tile_at, tile_at);
-CIV3_ADAPTER(tile_at, planted_tile_at::tile_at);"#), fails: true },
+    Plant { name: "map_tile", bug: r#"rejects tile zero"#, code: File("game/map.cpp", &[(r#"if (!map.tiles() || index < 0) return dummy_tile(c);"#, r#"if (!map.tiles() || index <= 0) return dummy_tile(c);"#, 1)]), fails: true },
+    Plant { name: "tile_at", bug: r#"does not halve x"#, code: File("game/map.cpp", &[(r#"const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
+	return civ3::direct<tile>"#, r#"const uint32_t index = (half_width * static_cast<uint32_t>(y) + (static_cast<uint32_t>(x) & 0xFFFF)) & 0xFFFF;
+	return civ3::direct<tile>"#, 1)]), fails: true },
+    Plant { name: "tile_at", bug: r#"uses the full width as its row stride"#, code: File("game/map.cpp", &[(r#"const Map map = the_map(c);
+	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);"#, r#"const Map map = the_map(c);
+	const uint32_t half_width = static_cast<uint32_t>(map.width());"#, 1)]), fails: true },
     // Neighbours cross an edge by a few tiles, never by a whole map's width
     // again: modulo agrees there, but missing x == width does not.
-    Plant { name: "map_wrap_x", bug: r#"does not wrap the far edge"#, code: Text(r#"#include "civ3/game/map.h"
-namespace planted_map_wrap_x {
-int32_t wrap_x(rc::Cpu&, civ3::Map map, int32_t x) {
-	const int32_t w = map.width();
-	if (!(map.wrap_flags() & 1)) return x;
-	return x < 0 ? w + x : x > w ? x - w : x;
-}
-}
-CIV3_NATIVE(thiscall, planted_map_wrap_x::wrap_x, map_wrap_x);
-CIV3_ADAPTER(map_wrap_x, planted_map_wrap_x::wrap_x);"#), fails: true },
-    Plant { name: "map_wrap_y", bug: r#"tests the flag for wrapping x"#, code: Text(r#"#include "civ3/game/map.h"
-namespace planted_map_wrap_y {
-int32_t wrap_y(rc::Cpu& c, civ3::Map map, int32_t y) {
-	const int32_t h = map.height();
-	if (!(map.wrap_flags() & 1)) return y;
-	c.edx = static_cast<uint32_t>(y);
-	if (y < 0) return h + y;
-	c.ecx = static_cast<uint32_t>(h);
-	return y >= h ? y - h : y;
-}
-}
-CIV3_NATIVE(thiscall, planted_map_wrap_y::wrap_y, map_wrap_y);
-CIV3_ADAPTER(map_wrap_y, planted_map_wrap_y::wrap_y);"#), fails: true },
-    Plant { name: "map_in_bounds", bug: r#"takes a coordinate on the far edge as in"#, code: Text(r#"#include "civ3/game/map.h"
-namespace planted_map_in_bounds {
-bool in_bounds(rc::Cpu&, civ3::Map map, int32_t x, int32_t y) {
-	return x >= 0 && x <= map.width() && y >= 0 && y < map.height();
-}
-}
-CIV3_NATIVE(thiscall, planted_map_in_bounds::in_bounds, map_in_bounds);
-CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"#), fails: true },
+    Plant { name: "map_wrap_x", bug: r#"does not wrap the far edge"#, code: File("game/map.cpp", &[(r#"return wrap(map.wrap_flags() & Map::wraps_x, map.width(), x);"#, r#"return x == map.width() ? x : wrap(map.wrap_flags() & Map::wraps_x, map.width(), x);"#, 1)]), fails: true },
+    Plant { name: "map_wrap_y", bug: r#"tests the flag for wrapping x"#, code: File("game/map.cpp", &[(r#"const bool wraps = map.wrap_flags() & Map::wraps_y;"#, r#"const bool wraps = map.wrap_flags() & Map::wraps_x;"#, 1)]), fails: true },
+    Plant { name: "map_in_bounds", bug: r#"takes a coordinate on the far edge as in"#, code: File("game/map.cpp", &[(r#"return x >= 0 && x < map.width() && y >= 0 && y < map.height();"#, r#"return x >= 0 && x <= map.width() && y >= 0 && y < map.height();"#, 1)]), fails: true },
     Plant { name: "arena_alloc", bug: r#"compares the sizes unsigned"#, code: File("engine/memory.cpp", &[(r#"while (arena.free() < size) {"#, r#"while (static_cast<uint32_t>(arena.free().get()) < static_cast<uint32_t>(size)) {"#, 1)]), fails: true },
     Plant { name: "arena_alloc", bug: r#"grows a fixed arena"#, code: File("engine/memory.cpp", &[(r#"if (arena.flags() & civ3::Arena::fixed) return 0;"#, r#"if (arena.flags() & 0x80) return 0;"#, 1)]), fails: true },
     Plant { name: "arena_alloc", bug: r#"shows the size asked for as the free bytes"#, code: File("engine/memory.cpp", &[(r#"label_bytes, static_cast<uint32_t>(arena.free().get()));"#, r#"label_bytes, size);"#, 1)]), fails: true },
@@ -546,18 +445,9 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"#), fails: true }
     // On-map x has no high word, so halving it before truncating agrees.
     // This must pass even in a run that plants a bug in map_tile, which
     // tile_at calls through civ3::map::tile rather than civ3_map_tile.
-    Plant { name: "tile_at", bug: r#"halves on-map x before taking its low word"#, code: Text(r#"#include "civ3/game/map.h"
-namespace planted_tile_at {
-civ3::Tile tile_at(rc::Cpu& c, int32_t x_, int32_t y_) {
-	const auto x = static_cast<uint32_t>(x_), y = static_cast<uint32_t>(y_);
-	const civ3::Map map = civ3::the_map(c);
-	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
-	const uint32_t index = (half_width * y + (x >> 1 & 0xFFFF)) & 0xFFFF;
-	return civ3::direct<civ3::map::tile>(c, map, static_cast<int32_t>(index));
-}
-}
-CIV3_NATIVE(cdecl, planted_tile_at::tile_at, tile_at);
-CIV3_ADAPTER(tile_at, planted_tile_at::tile_at);"#), fails: false },
+    Plant { name: "tile_at", bug: r#"halves on-map x before taking its low word"#, code: File("game/map.cpp", &[(r#"const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
+	return civ3::direct<tile>"#, r#"const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) >> 1) & 0xffff)) & 0xFFFF;
+	return civ3::direct<tile>"#, 1)]), fails: false },
     // What the original's run never wrote below the stack is what earlier
     // code left there, which no read that matters reads: a call made lower
     // passes.
