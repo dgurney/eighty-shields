@@ -1,8 +1,12 @@
 # Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
 # Format: <group> <function> <orig_addr> <case> | <key=value ...>
+trade player_apply_deal_item 0x00502d90 lump_sum | received=10 paid=10 rng=0x2468ace1
+trade player_apply_deal_item 0x00502d90 gold_per_turn | treasury=10 scheduled=2 rng=0x2468ace1
 trade player_war_weariness 0x005007b0 democracy_at_war | weariness=1000 rng=0x2468ace1
 trade player_attitude_toward 0x00440100 player_4 | attitude=6 relative_attitude=6 rng=0x2468ace1
 trade player_attitude_toward 0x00440100 player_8 | attitude=-6 relative_attitude=-6 rng=0x2468ace1
+trade player_establish_embassy 0x0056b7d0 known_rival | rival=8 established=true embassy=1 explored_capital=true rng=0x2468ace1
+trade player_make_peace 0x005025b0 war_to_peace | price=80 our_war=0 their_war=0 aggression=0 rng=0x2468ace1
 trade player_tech_cost 0x00569c10 tech_0 | allowed=false cost=57 full_cost=57 rng=0x2468ace1
 trade player_tech_cost 0x00569c10 tech_1 | allowed=false cost=76 full_cost=76 rng=0x2468ace1
 trade player_tech_cost 0x00569c10 tech_2 | allowed=false cost=96 full_cost=96 rng=0x2468ace1

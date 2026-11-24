@@ -1,6 +1,9 @@
 #include "civ3/test/rules/harness.h"
 
 #include "civ3/game/attitude.h"
+#include "civ3/game/city.h"
+#include "civ3/game/espionage.h"
+#include "civ3/game/map.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
@@ -83,6 +86,79 @@ void test_research_costs(Harness& h) {
 	        Record().add("remaining", remaining).add("total", total).hex("rng", h.game_rng()));
 }
 
+int32_t treasury(Player p) {
+	return p.gold_key().get() + p.gold_rest().get();
+}
+
+void test_gold_deals(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/xerxes_rich_rivals_tribute.SAV");
+	const Player p = player(ctx, 1);
+	int32_t giver = -1;
+	for (int32_t i = 2; i < static_cast<int32_t>(Player::count); ++i) {
+		if (!(the_game(ctx).player_bits() & (1u << i)) ||
+		    !(p.contact()[static_cast<uint32_t>(i)] & Player::has_contact) ||
+		    p.at_war()[static_cast<uint32_t>(i)] || treasury(player(ctx, i)) < 10) continue;
+		giver = i;
+		break;
+	}
+	h.require(giver >= 0, "A known, solvent rival is at peace");
+	const Player rival = player(ctx, giver);
+	const int32_t mine = treasury(p), theirs = treasury(rival);
+	const int32_t tribute = direct<players::gold_paid>(ctx, rival);
+	h.set_game_rng(seed);
+	// Trade's item_gold value is 7, with 1 for a lump sum and 0 for
+	// gold per turn (diplomacy_deals.cpp, player_apply_deal_item).
+	direct<players::apply_deal_item>(ctx, p, giver, 7, 1, 10);
+	h.check("lump_sum", Record().add("received", treasury(p) - mine)
+	        .add("paid", theirs - treasury(rival)).hex("rng", h.game_rng()));
+	h.set_game_rng(seed);
+	direct<players::apply_deal_item>(ctx, p, giver, 7, 0, 2);
+	h.check("gold_per_turn", Record().add("treasury", treasury(p) - mine)
+	        .add("scheduled", direct<players::gold_paid>(ctx, rival) - tribute).hex("rng", h.game_rng()));
+}
+
+void test_peace(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/iroquois_democracy_war_weary.SAV");
+	const Player p = player(ctx, 1), egypt = player(ctx, 4);
+	h.require(p.at_war()[4] && egypt.at_war()[1], "Egypt and the Iroquois are at war");
+	h.set_game_rng(seed);
+	const int32_t price = direct<players::peace_value>(ctx, p, 4);
+	direct<players::make_peace>(ctx, p, 4);
+	// Peace clears the war in both directions and adjusts aggression
+	// (diplomacy_war.cpp, player_make_peace).
+	h.check("war_to_peace", Record().add("price", price)
+	        .add("our_war", p.at_war()[4].get()).add("their_war", egypt.at_war()[1].get())
+	        .add("aggression", p.relations()[4][Player::aggression].get()).hex("rng", h.game_rng()));
+}
+
+void test_embassy(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/xerxes_espionage.SAV");
+	const Player p = player(ctx, 1);
+	const IdList cities = the_city_list(ctx);
+	for (int32_t i = 2; i < static_cast<int32_t>(Player::count); ++i) {
+		if (!(the_game(ctx).player_bits() & (1u << i)) ||
+		    !(p.contact()[static_cast<uint32_t>(i)] & Player::has_contact) ||
+		    p.embassy()[static_cast<uint32_t>(i)] || p.at_war()[static_cast<uint32_t>(i)]) continue;
+		const City capital = find_city(cities, player(ctx, i).capital());
+		if (!capital) continue;
+		const Tile tile = direct<map::tile_at>(ctx, capital.x(), capital.y());
+		h.set_game_rng(seed);
+		const bool established = direct<players::establish_embassy>(ctx, p, i);
+		// The embassy reveals the rival capital (espionage_outcomes.cpp).
+		h.check("known_rival", Record().add("rival", i).add("established", established)
+		        .add("embassy", p.embassy()[static_cast<uint32_t>(i)].get())
+		        .add("explored_capital", (tile.explored() & (1u << 1)) != 0).hex("rng", h.game_rng()));
+		return;
+	}
+	h.require(false, "A known rival is eligible for an embassy");
+}
+
+CIV3_RULE_TEST("trade", "player_apply_deal_item", "0x00502d90", test_gold_deals);
+CIV3_RULE_TEST("trade", "player_make_peace", "0x005025b0", test_peace);
+CIV3_RULE_TEST("trade", "player_establish_embassy", "0x0056b7d0", test_embassy);
 CIV3_RULE_TEST("trade", "player_trade_route_to", "0x0055e9b0", test_trade_routes);
 CIV3_RULE_TEST("trade", "player_attitude_toward", "0x00440100", test_diplomatic_attitude);
 CIV3_RULE_TEST("trade", "player_tech_cost", "0x00569c10", test_research_costs);

@@ -110,6 +110,41 @@ void test_city_costs(Harness& h) {
 	h.require(count > 0, "Saved cities present");
 }
 
+void test_yields_and_moods(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/iroquois_growth_limit.SAV");
+	const IdList cities = the_city_list(ctx);
+	int32_t checked = 0;
+	for (int32_t id = 0; id <= cities.last(); ++id) {
+		const City city = find_city(cities, id);
+		if (!city || city.owner() != 1) continue;
+		h.set_game_rng(seed);
+		direct<cities::recompute_yields_and_happiness>(ctx, city);
+		// Both yields and citizen moods decide the city's next turn
+		// (city_yields.cpp, city_recompute_yields_and_happiness).
+		const int32_t happy = direct<cities::citizens_in_mood>(ctx, city, int32_t{Citizen::happy});
+		const int32_t content = direct<cities::citizens_in_mood>(ctx, city, int32_t{Citizen::content});
+		const int32_t unhappy = direct<cities::citizens_in_mood>(ctx, city, int32_t{Citizen::unhappy});
+		const std::string name = "city_" + std::to_string(id);
+		h.check(name, Record().add("food", city.yields()[City::food_surplus].get())
+		        .add("shields", city.yields()[City::shields_net].get())
+		        .add("tax", city.yields()[City::tax].get()).add("science", city.yields()[City::science].get())
+		        .add("luxury", city.yields()[City::luxury].get())
+		        .add("happy", happy).add("content", content).add("unhappy", unhappy).hex("rng", h.game_rng()));
+		// The shield and commerce routines hand the gross tile yield
+		// to city_compute_corrupted_yield with their own reduction flags.
+		h.set_game_rng(seed);
+		const int32_t commerce = city.tile_yields()[2];
+		const int32_t normal = direct<cities::corrupted_yield>(ctx, city, commerce, false);
+		const int32_t reduced = direct<cities::corrupted_yield>(ctx, city, commerce, true);
+		h.check("city_compute_corrupted_yield", "0x004b1190", name, Record()
+		        .add("gross", commerce).add("normal", normal).add("reduced", reduced).hex("rng", h.game_rng()));
+		++checked;
+	}
+	h.require(checked > 1, "The fixture contains several Iroquois cities");
+}
+
+CIV3_RULE_TEST("city", "city_recompute_yields_and_happiness", "0x004b0e80", test_yields_and_moods);
 CIV3_RULE_TEST("city", "culture_opinion", "0x004f8c50", test_culture_opinion);
 CIV3_RULE_TEST("city", "city_grow", "0x004b2030", test_growth_limit);
 CIV3_RULE_TEST("city", "city_pollution_from_population", "0x004b1a50", test_city_costs);

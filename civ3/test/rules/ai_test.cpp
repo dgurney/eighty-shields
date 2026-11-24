@@ -3,6 +3,9 @@
 #include "civ3/game/ai.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
+#include "civ3/game/map.h"
+#include "civ3/game/map_placement.h"
+#include "civ3/game/map_queries.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
@@ -114,6 +117,99 @@ void test_worker_choices(Harness& h) {
 	h.require(choices > 0, "Worker can improve at least one city tile");
 }
 
+void test_production_choice(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_city_wonders.SAV");
+	const IdList cities = the_city_list(ctx);
+	int32_t choices = 0;
+	for (int32_t id = 0; id <= cities.last(); ++id) {
+		const City city = find_city(cities, id);
+		if (!city || city.owner() <= 1) continue;
+		// Each rival uses the city's actual improvements, strategic resources,
+		// and buildable types (ai_production.cpp, city_ai_choose_production).
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		ScratchView<CityOrder> order(ctx);
+		direct<cities::choose_production>(ctx, city, order.ptr());
+		const int32_t type = order->type();
+		const int32_t choice = type == City::nothing ? -1 : order->id().get();
+		h.check("rival_city_" + std::to_string(id), Record().add("owner", city.owner().get())
+		        .add("type", type).add("choice", choice).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+
+		h.set_game_rng(seed);
+		const int32_t attacker = direct<cities::best_attacker>(ctx, city);
+		const int32_t defender = direct<cities::best_defender>(ctx, city, 0u, 0u);
+		const int32_t ship = direct<cities::best_warship>(ctx, city);
+		const int32_t shortfall = direct<cities::defenders_short>(ctx, city, -1);
+		h.check("city_best_defender", "0x00434d50", "rival_city_" + std::to_string(id),
+		        Record().add("attacker", attacker).add("defender", defender).add("warship", ship)
+		        .add("defenders_short", shortfall).hex("rng", h.game_rng()));
+		++choices;
+	}
+	h.require(choices > 0, "Saved rival cities present");
+}
+
+void test_city_sites(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_borders_buildings.SAV");
+	const Map map = the_map(ctx);
+	const Game game = the_game(ctx);
+	bool own_city = false, foreign = false, open = false;
+	for (int32_t y = 0; y < map.height() && !(own_city && foreign && open); ++y) {
+		for (int32_t x = y & 1; x < map.width() && !(own_city && foreign && open); x += 2) {
+			const Tile tile = direct<map::tile_at>(ctx, x, y);
+			if (tile.is_water(ctx)) continue;
+			const int32_t owner = tile.get_territory(ctx);
+			const bool has_city = direct<tile::has_city>(ctx, tile);
+			const char* name;
+			if (!own_city && owner == 1 && has_city) {
+				name = "occupied_city";
+				own_city = true;
+			} else if (!foreign && owner > 1 && !has_city) {
+				name = "foreign_territory";
+				foreign = true;
+			} else if (!open && owner == 0 && !has_city && tile.unit() == -1 &&
+			           !direct<map::city_site_blocked>(ctx, map, x, y, 1, true)) {
+				name = "open_land";
+				open = true;
+			} else {
+				continue;
+			}
+			// The caller may ask for an ordinary value or the stricter
+			// start-site value (ai_city_sites.cpp, game_city_site_value).
+			h.set_game_rng(seed);
+			const int32_t value = direct<ai::city_site_value>(ctx, game, x, y, 1, false, gaddr<int32_t>{});
+			const int32_t fussy = direct<ai::city_site_value>(ctx, game, x, y, 1, true, gaddr<int32_t>{});
+			h.check(name, Record().add("x", x).add("y", y).add("value", value)
+			        .add("fussy", fussy).hex("rng", h.game_rng()));
+		}
+	}
+	h.require(own_city && foreign && open, "Saved map has all three site types");
+}
+
+void test_leader_choices(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_unit_actions.SAV");
+	const IdList list = the_unit_list(ctx);
+	int32_t leaders = 0;
+	for (int32_t id = 0; id <= list.last(); ++id) {
+		const Unit unit = find_unit(list, id);
+		if (!unit || unit.owner() != 1 || !direct<units::has_ability>(ctx, unit, biq::UnitType::great_leader)) continue;
+		// This fixture has a leader of each original kind, in a city
+		// with enough cities in its empire to support an army.
+		h.set_game_rng(seed);
+		const bool army = direct<units::ai_can_form_army>(ctx, unit);
+		const bool science = direct<units::ai_can_start_science_age>(ctx, unit);
+		h.check("leader_" + std::to_string(id), Record().add("kind", unit.leader_kind().get())
+		        .add("form_army", army).add("start_science_age", science).hex("rng", h.game_rng()));
+		++leaders;
+	}
+	h.require(leaders == 3, "Saved military, scientific, and kindless leaders present");
+}
+
+CIV3_RULE_TEST("ai", "city_ai_choose_production", "0x0042c8a0", test_production_choice);
+CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_city_sites);
+CIV3_RULE_TEST("ai", "unit_ai_can_form_army", "0x005bc980", test_leader_choices);
 CIV3_RULE_TEST("ai", "player_ai_tech_value", "0x00448bf0", test_technology_choices);
 CIV3_RULE_TEST("ai", "player_ai_tech_value_untradeable", "0x00448bf0", test_untradeable_technology);
 CIV3_RULE_TEST("ai", "city_best_worker_tile", "0x004362d0", test_worker_choices);

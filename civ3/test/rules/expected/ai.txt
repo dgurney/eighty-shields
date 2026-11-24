@@ -1,5 +1,23 @@
 # Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
 # Format: <group> <function> <orig_addr> <case> | <key=value ...>
+ai city_ai_choose_production 0x0042c8a0 rival_city_1 | owner=7 type=2 choice=0 rng=0xf56082c7 crt_rng=0x7fedcba9
+ai city_best_defender 0x00434d50 rival_city_1 | attacker=6 defender=-1 warship=-1 defenders_short=2 rng=0x7fedcba9
+ai city_ai_choose_production 0x0042c8a0 rival_city_2 | owner=6 type=2 choice=0 rng=0xe766ec06 crt_rng=0x7fedcba9
+ai city_best_defender 0x00434d50 rival_city_2 | attacker=6 defender=-1 warship=119 defenders_short=3 rng=0x7fedcba9
+ai city_ai_choose_production 0x0042c8a0 rival_city_3 | owner=5 type=2 choice=140 rng=0xff501cdb crt_rng=0x7fedcba9
+ai city_best_defender 0x00434d50 rival_city_3 | attacker=121 defender=140 warship=-1 defenders_short=9 rng=0x7fedcba9
+ai city_ai_choose_production 0x0042c8a0 rival_city_4 | owner=4 type=2 choice=0 rng=0xf56082c7 crt_rng=0x7fedcba9
+ai city_best_defender 0x00434d50 rival_city_4 | attacker=6 defender=-1 warship=-1 defenders_short=2 rng=0x7fedcba9
+ai city_ai_choose_production 0x0042c8a0 rival_city_5 | owner=3 type=2 choice=0 rng=0x170b701d crt_rng=0x7fedcba9
+ai city_best_defender 0x00434d50 rival_city_5 | attacker=6 defender=-1 warship=-1 defenders_short=2 rng=0x7fedcba9
+ai city_ai_choose_production 0x0042c8a0 rival_city_6 | owner=2 type=2 choice=7 rng=0x170b701d crt_rng=0x7fedcba9
+ai city_best_defender 0x00434d50 rival_city_6 | attacker=7 defender=-1 warship=-1 defenders_short=3 rng=0x7fedcba9
+ai city_ai_choose_production 0x0042c8a0 rival_city_8 | owner=2 type=2 choice=49 rng=0xf56082c7 crt_rng=0x7fedcba9
+ai city_best_defender 0x00434d50 rival_city_8 | attacker=7 defender=-1 warship=-1 defenders_short=3 rng=0x7fedcba9
+ai city_ai_choose_production 0x0042c8a0 rival_city_9 | owner=2 type=2 choice=49 rng=0xf56082c7 crt_rng=0x7fedcba9
+ai city_best_defender 0x00434d50 rival_city_9 | attacker=7 defender=-1 warship=-1 defenders_short=3 rng=0x7fedcba9
+ai city_ai_choose_production 0x0042c8a0 rival_city_22 | owner=2 type=2 choice=49 rng=0xf56082c7 crt_rng=0x7fedcba9
+ai city_best_defender 0x00434d50 rival_city_22 | attacker=7 defender=-1 warship=-1 defenders_short=4 rng=0x7fedcba9
 ai city_best_worker_tile 0x004362d0 city_0_exact_0 | slot=3 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai city_best_worker_tile 0x004362d0 city_0_exact_1 | slot=3 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai city_best_worker_tile 0x004362d0 city_7_exact_0 | slot=7 rng=0x5a03652e crt_rng=0x7fedcba9
@@ -8,6 +26,12 @@ ai city_best_worker_tile 0x004362d0 city_8_exact_0 | slot=5 rng=0x7fedcba9 crt_r
 ai city_best_worker_tile 0x004362d0 city_8_exact_1 | slot=5 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai city_best_worker_tile 0x004362d0 city_9_exact_0 | slot=1 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai city_best_worker_tile 0x004362d0 city_9_exact_1 | slot=1 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai game_city_site_value 0x00442480 open_land | x=43 y=11 value=999905 fussy=0 rng=0x7fedcba9
+ai game_city_site_value 0x00442480 foreign_territory | x=21 y=31 value=0 fussy=0 rng=0x7fedcba9
+ai game_city_site_value 0x00442480 occupied_city | x=48 y=36 value=0 fussy=0 rng=0x7fedcba9
 ai player_ai_tech_value 0x00448bf0 tech_24 | research=144 trade=1748 noisy=222 rng=0x4bda48cf crt_rng=0x7fedcba9
 ai player_ai_tech_value 0x00448bf0 tech_30 | research=223 trade=826 noisy=301 rng=0x4bda48cf crt_rng=0x7fedcba9
 ai player_ai_tech_value_untradeable 0x00448bf0 untradeable_philosophy | value=180 rng=0x4bda48cf crt_rng=0x7fedcba9
+ai unit_ai_can_form_army 0x005bc980 leader_107 | kind=0 form_army=true start_science_age=false rng=0x7fedcba9
+ai unit_ai_can_form_army 0x005bc980 leader_108 | kind=1 form_army=true start_science_age=false rng=0x7fedcba9
+ai unit_ai_can_form_army 0x005bc980 leader_109 | kind=2 form_army=false start_science_age=true rng=0x7fedcba9
