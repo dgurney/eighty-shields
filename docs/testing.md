@@ -183,11 +183,19 @@ so take the machine's lock.
   `tools/tester`, which `all`'s unit phase runs.
 - **The golden master's hashes:** `civ3-tester golden [build dir [save dir]]`
   plays the sessions (`tools/tests/golden-sessions.txt`; `golden list` prints
-  them) and prints their hashes, to compare against a baseline from the same
-  machine: the screen's text and the memory hashes are of one machine and its
-  library versions. It hashes each session's autosave; the second argument keeps
-  the saves, which `civ3-tester savediff` compares (`docs/ARCHITECTURE.md`,
-  "Testing aids").
+  them) and prints their hashes. The value hashes, the saves hashed without
+  their unset bytes (`--unset`), and the Hall of Fame and campaign record files
+  (`HighScores.cv3`, `CampaignRecord.hof`) are the same across machines and
+  compilers — verified across all 123 single-player and 10 multiplayer sessions
+  on x86-64 Linux (GCC and Clang), arm64 Linux, and macOS on Apple silicon
+  (#457). Memory hashes (`--memory`) remain machine- and build-specific. Screen
+  hashes also matched across those four setups (FreeType 2.14.3 on Linux and
+  2.15.0 on macOS, using the fixed-point TrueType v35 interpreter), though they
+  still depend on FreeType's rasterizer and build options (and host `libm`
+  `std::sin` during the Historical Ranking animation in
+  `civ3/ui/rank_view.cpp`), so they are not guaranteed across arbitrary library
+  versions. The second argument keeps the saves, which `civ3-tester savediff`
+  compares (`docs/ARCHITECTURE.md`, "Testing aids").
 - **The golden check on its own:** `civ3-tester golden check` plays a build
   tree's `Civ3Remaster` and `Civ3RemasterWithout` (or a `build` and a
   `-DCIV3_OVERRIDES=OFF` `build-off`) side by side and compares them, as the
