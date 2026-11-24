@@ -667,7 +667,46 @@ void test_colony_orders(Harness& h) {
 	}
 }
 
+void test_recycling_sale(Harness& h) {
+	Context& ctx = h.ctx();
+	for (const bool nearly_complete : {false, true}) {
+		h.load_save("saves/rome_multiplayer.SAV");
+		const City city = direct<map::city_at>(ctx, 50, 58);
+		h.require(city && city.name().get() == "Veii" && city.order().type() == City::unit,
+		          "Veii is producing a unit");
+		const Scenario scenario = the_scenario(ctx);
+		int32_t temple = -1;
+		for (int32_t id = 0; id < scenario.building_count(); ++id) {
+			if (scenario.buildings()[id].name().get() == "Temple") {
+				temple = id;
+				break;
+			}
+		}
+		h.require(temple >= 0 && direct<cities::has_unprotected_improvement>(ctx, city, temple),
+		          "Veii's Temple can be sold");
+		const int32_t order_cost = direct<cities::order_cost>(ctx, city);
+		const int32_t sale_shields = direct<cities::improvement_shields>(ctx, city, temple);
+		h.require(sale_shields > 1 && order_cost > sale_shields, "The sale adds shields to this order");
+		const Player owner = player(ctx, city.owner());
+		const int32_t before_gold = owner.gold_key() + owner.gold_rest();
+		const uint32_t before_status = city.status();
+		// The original sale adds production up to the current order's
+		// cost and marks the sale when it adds shields (0x004b3400).
+		const int32_t before_shields = nearly_complete ? order_cost - 1 : 0;
+		direct<cities::set_shields>(ctx, city, before_shields);
+		h.set_game_rng(seed);
+		direct<cities::sell_improvement>(ctx, city, temple, 1u);
+		h.check(nearly_complete ? "caps_sale_at_order_cost" : "recycles_into_current_order", Record()
+		        .add("order_cost", order_cost).add("sale_shields", sale_shields)
+		        .add("before_shields", before_shields).add("after_shields", city.shields().get())
+		        .add("gold_gain", owner.gold_key() + owner.gold_rest() - before_gold)
+		        .hex("before_status", before_status).hex("after_status", city.status().get())
+		        .add("temple_remaining", direct<cities::has_improvement>(ctx, city, temple, false)).hex("rng", h.game_rng()));
+	}
+}
+
 CIV3_RULE_TEST("city", "unit_colony_turn", "0x004620d0", test_colony_orders);
+CIV3_RULE_TEST("city", "city_sell_improvement", "0x004b3400", test_recycling_sale);
 CIV3_RULE_TEST("city", "city_do_production", "0x004b9950", test_production_completion);
 CIV3_RULE_TEST("city", "territory_stronger_claim", "0x005d3850", test_border_claims);
 CIV3_RULE_TEST("city", "city_celebration", "0x004be440", test_celebration);

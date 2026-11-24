@@ -217,6 +217,8 @@ city city_recompute_yields_and_happiness 0x004b0e80 city_88 | food=2 shields=6 t
 city city_compute_corrupted_yield 0x004b1190 city_88 | gross=23 normal=12 reduced=12 rng=0x13579bdf
 city city_recompute_yields_and_happiness 0x004b0e80 city_90 | food=0 shields=3 tax=1 science=1 luxury=1 happy=3 content=1 unhappy=0 rng=0x13579bdf
 city city_compute_corrupted_yield 0x004b1190 city_90 | gross=10 normal=7 reduced=7 rng=0x13579bdf
+city city_sell_improvement 0x004b3400 recycles_into_current_order | order_cost=80 sale_shields=15 before_shields=0 after_shields=15 gold_gain=15 before_status=0x00000008 after_status=0x00000018 temple_remaining=false rng=0x13579bdf
+city city_sell_improvement 0x004b3400 caps_sale_at_order_cost | order_cost=80 sale_shields=15 before_shields=79 after_shields=80 gold_gain=15 before_status=0x00000008 after_status=0x00000018 temple_remaining=false rng=0x13579bdf
 city city_spawn_pollution 0x004b2f80 roll_misses | population=17 chance=7 polluted_tiles=0 x=-1 y=-1 rng=0x4e6d3039
 city city_ai_has_polluted_tile 0x00435340 roll_misses | needs_cleanup=false rng=0x4e6d3039
 city city_spawn_pollution 0x004b2f80 roll_hits | population=17 chance=7 polluted_tiles=1 x=25 y=123 rng=0xd3dc167e
