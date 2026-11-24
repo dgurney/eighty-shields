@@ -5,7 +5,6 @@
 civ3/crt/fileops.cpp 1
 civ3/crt/heap.cpp 8
 civ3/crt/helpers.cpp 7
-civ3/crt/host.cpp 8
 civ3/crt/output.cpp 44
 civ3/crt/streams.cpp 24
 civ3/dcl/dcl.cpp 9
@@ -13,9 +12,6 @@ civ3/engine/animation.cpp 112
 civ3/engine/animation_ends.cpp 79
 civ3/engine/animation_step.cpp 111
 civ3/engine/arena_lifecycle.cpp 5
-civ3/engine/audio.cpp 395
-civ3/engine/audio_boot.cpp 42
-civ3/engine/audio_helpers.cpp 39
 civ3/engine/button_reset.cpp 12
 civ3/engine/debug_window.cpp 47
 civ3/engine/drawing.cpp 183
@@ -27,7 +23,7 @@ civ3/engine/event_sink.cpp 164
 civ3/engine/feedback.cpp 20
 civ3/engine/file_dialog.cpp 31
 civ3/engine/files.cpp 91
-civ3/engine/flc.cpp 180
+civ3/engine/flc.cpp 11
 civ3/engine/fonts.cpp 141
 civ3/engine/form.cpp 28
 civ3/engine/form_drawing.cpp 102
@@ -41,7 +37,7 @@ civ3/engine/memory.cpp 35
 civ3/engine/message_pump.cpp 57
 civ3/engine/movies.cpp 28
 civ3/engine/palette_list.cpp 143
-civ3/engine/pcx.cpp 107
+civ3/engine/pcx.cpp 7
 civ3/engine/pixel_bytes.cpp 4
 civ3/engine/progress_window.cpp 106
 civ3/engine/radio_sprites.cpp 5
@@ -51,9 +47,9 @@ civ3/engine/snippets.cpp 82
 civ3/engine/sprite_capture.cpp 35
 civ3/engine/sprites.cpp 331
 civ3/engine/startup.cpp 46
-civ3/engine/surface.cpp 88
-civ3/engine/surface_drawing.cpp 161
-civ3/engine/surface_tiles.cpp 42
+civ3/engine/surface.cpp 4
+civ3/engine/surface_drawing.cpp 8
+civ3/engine/surface_tiles.cpp 3
 civ3/engine/text_alignment.cpp 137
 civ3/engine/text_field_thunks.cpp 59
 civ3/engine/text_fields.cpp 222

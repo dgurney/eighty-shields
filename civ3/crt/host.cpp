@@ -1,5 +1,6 @@
 // Bridges for remaining guest callers; the host library owns the locks
 // and static lifetimes. There is no guest lock or onexit table to start up.
+#include "civ3/crt/host.h"
 #include "civ3/guest/override.h"
 #include "platform/lifetime.h"
 
@@ -14,16 +15,23 @@ std::array<std::recursive_mutex, 48> locks;
 
 } // namespace
 
-CIV3_CDECL(_lock) {
-	locks[A(0)].lock();
+uint32_t civ3::crt::_lock(rc::Cpu&, uint32_t index) {
+	locks[index].lock();
 	return 0;
 }
 
-CIV3_CDECL(_unlock) {
-	locks[A(0)].unlock();
+uint32_t civ3::crt::_unlock(rc::Cpu&, uint32_t index) {
+	locks[index].unlock();
 	return 0;
 }
 
-CIV3_CDECL(atexit) { return static_cast<uint32_t>(platform::lifetime::on_exit(A(0))); }
+int32_t civ3::crt::atexit(rc::Cpu&, Code<void()> callback) {
+	return platform::lifetime::on_exit(callback.addr);
+}
 
-CIV3_CDECL(exit) { platform::lifetime::exit(A(0)); }
+void civ3::crt::exit(rc::Cpu&, uint32_t status) { platform::lifetime::exit(status); }
+
+CIV3_ADAPTER(atexit, civ3::crt::atexit);
+CIV3_ADAPTER(exit, civ3::crt::exit);
+CIV3_ADAPTER(_lock, civ3::crt::_lock);
+CIV3_ADAPTER(_unlock, civ3::crt::_unlock);

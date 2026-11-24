@@ -3,6 +3,8 @@
 // mapped into memory whole.
 #pragma once
 
+#include "civ3/guest/virtual.h"
+
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/arena.h"
 #include "civ3/guest/override.h"
@@ -98,6 +100,7 @@ static_assert(sizeof(MappedFileLayout) == 0x14);
 struct MappedFile : View<MappedFile, MappedFileLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, view, handle, mapping, file_size)
+	CIV3_VIRTUAL(delete_file, 0, uint32_t(uint32_t))
 
 	// open(path, sequential): non-zero for a file read from start to end,
 	// FILE_FLAG_SEQUENTIAL_SCAN, rather than FILE_FLAG_RANDOM_ACCESS, a hint

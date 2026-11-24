@@ -3,6 +3,9 @@
 // files into, which holds one of jgl's surfaces.
 #pragma once
 
+#include "civ3/guest/virtual.h"
+#include "civ3/guest/override.h"
+
 #include "civ3/engine/flc.h"
 #include "civ3/guest/view.h"
 
@@ -183,6 +186,8 @@ struct Surface : View<Surface, SurfaceLayout> {
 	// through one, and surface_create has it make the jgl surface, through
 	// its slot 3 (width, height, 1, bits).
 	static constexpr uint32_t delegate = 0x10, delegate_create = 0x0c;
+	CIV3_VIRTUAL(delegated_surface, delegate, Surface())
+	CIV3_VIRTUAL(create_delegated, delegate_create, uint32_t(uint32_t, uint32_t, uint32_t, uint32_t))
 	// The reader's flags: the palette is the surface's own (`own_palette`;
 	// it must be given none), or a new one of the engine's palette list;
 	// otherwise the palette it is given, or none. With either, the jgl
@@ -273,11 +278,65 @@ struct PixelFormat : View<PixelFormat, PixelFormatLayout> {
 	CIV3_FIELDS(bits, rgb565)
 };
 
+// The drawing interfaces owned by jgl. Civ3 uses their vtables so the
+// same paths work with either implementation of jgl.
+struct JglObjectLayout { vptr vtable; };
+struct JglObject : View<JglObject, JglObjectLayout> {
+	using View::View;
+	CIV3_VIRTUAL(make_surface, jgl_object::new_surface, uint32_t(Surface, uint32_t))
+	CIV3_VIRTUAL(destroy_surface, jgl_object::destroy_surface, uint32_t(uint32_t))
+	CIV3_VIRTUAL(set_sprite_scale, 0x9c, uint32_t(uint32_t, uint32_t, uint32_t))
+};
+CIV3_GLOBAL(jgl_object_ptr, jgl, gaddr<JglObject>);
+
+struct JglSurface : View<JglSurface, JglObjectLayout> {
+	using View::View;
+	CIV3_VIRTUAL(create, jgl_surface::create, uint32_t(uint32_t, uint32_t, uint32_t, uint32_t))
+	CIV3_VIRTUAL(lock, jgl_surface::lock, uint32_t())
+	CIV3_VIRTUAL(pixel8, jgl_surface::pixel8, uint32_t(uint32_t, uint32_t))
+	CIV3_VIRTUAL(pixel16, jgl_surface::pixel16, uint32_t(uint32_t, uint32_t))
+	CIV3_VIRTUAL(bits8, jgl_surface::bits8, uint32_t())
+	CIV3_VIRTUAL(bits16, jgl_surface::bits16, uint32_t())
+	CIV3_VIRTUAL(unlock, jgl_surface::unlock, uint32_t(uint32_t))
+	CIV3_VIRTUAL(copy_masked_area, 0x38, uint32_t(JglSurface, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t))
+	CIV3_VIRTUAL(copy_rects, 0x40, uint32_t(JglSurface, Clip, Clip))
+	CIV3_VIRTUAL(replace_colour, 0x58, uint32_t(Clip, uint32_t, uint32_t))
+	CIV3_VIRTUAL(outline, 0x5c, uint32_t(Clip, uint32_t))
+	CIV3_VIRTUAL(copy_at, 0x84, uint32_t(JglSurface, uint32_t, uint32_t))
+	CIV3_VIRTUAL(copy_keyed, 0x88, uint32_t(JglSurface, uint32_t, uint32_t, uint32_t))
+	CIV3_VIRTUAL(copy_blended, 0x90, uint32_t(JglSurface, uint32_t, uint32_t, uint32_t))
+	CIV3_VIRTUAL(copy_shaded, 0xa0, uint32_t(JglSurface, uint32_t, uint32_t, uint32_t))
+	CIV3_VIRTUAL(copy_filtered, 0xa4, uint32_t(JglSurface, uint32_t, uint32_t, uint32_t))
+	CIV3_VIRTUAL(get_clip, jgl_surface::get_clip, uint32_t(Clip))
+	CIV3_VIRTUAL(clip, jgl_surface::clip, Clip())
+	CIV3_VIRTUAL(width, jgl_surface::width, uint32_t())
+	CIV3_VIRTUAL(height, jgl_surface::height, uint32_t())
+	CIV3_VIRTUAL(pitch, jgl_surface::pitch, uint32_t())
+	CIV3_VIRTUAL(format, jgl_surface::format, PixelFormat())
+	CIV3_VIRTUAL(set_palette, jgl_surface::set_palette, uint32_t(uint32_t))
+};
+
+inline JglSurface drawing_surface(const rc::Cpu& c, Surface surface) { return {c, surface.jgl_surface()}; }
+CIV3_GLOBAL(default_palette_ptr, default_palette, gaddr<Palette>);
+CIV3_GLOBAL(default_font_ptr, default_font, gaddr<struct DrawingFont>);
+CIV3_GLOBAL(surface_markup, surface_markup, uint32_t);
+CIV3_GLOBAL(surface_creating, surface_creating, uint32_t);
+CIV3_GLOBAL(pcx_list_palette_ptr, pcx_list_palette, gaddr<Palette>);
+
 // jgl's palette's lookup tables of 256 pixels, which
 // the 16-bit decoder and lines convert palette indices through.
 namespace jgl_palette {
 inline constexpr uint32_t lut555 = 0x18;      // ()
 inline constexpr uint32_t lut565 = 0x1c;      // (): RGB565's, which no surface takes
 } // namespace jgl_palette
+
+struct JglPalette : View<JglPalette, JglObjectLayout> {
+	using View::View;
+	CIV3_VIRTUAL(get_entries, Palette::jgl_get, uint32_t(uint32_t, uint32_t, uint32_t))
+	CIV3_VIRTUAL(set_entries, Palette::jgl_set, uint32_t(uint32_t, uint32_t, uint32_t))
+	CIV3_VIRTUAL(lut555, jgl_palette::lut555, uint32_t())
+};
+
+inline JglPalette drawing_palette(const rc::Cpu& c, Palette palette) { return {c, palette.jgl_palette()}; }
 
 } // namespace civ3

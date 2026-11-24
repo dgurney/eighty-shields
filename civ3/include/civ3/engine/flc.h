@@ -5,6 +5,9 @@
 // the frames are in rows of `directions`, each `frames_per_direction` long.
 #pragma once
 
+#include "civ3/guest/override.h"
+#include "civ3/guest/virtual.h"
+
 #include "civ3/engine/files.h"
 #include "civ3/guest/view.h"
 #include "civ3/guest/virtual.h"
@@ -161,6 +164,24 @@ inline constexpr uint32_t width = 0x30;    // ()
 inline constexpr uint32_t height = 0x34;   // ()
 } // namespace jgl_sprite
 
+struct FlcMediaObjectLayout { vptr vtable; };
+
+struct JglSprite : View<JglSprite, FlcMediaObjectLayout> {
+	using View::View;
+	CIV3_VIRTUAL(pixels, jgl_sprite::pixels, uint32_t())
+	CIV3_VIRTUAL(written, jgl_sprite::written, uint32_t(uint32_t))
+	CIV3_VIRTUAL(width, jgl_sprite::width, uint32_t())
+	CIV3_VIRTUAL(height, jgl_sprite::height, uint32_t())
+};
+
+inline JglSprite drawing_sprite(const rc::Cpu& c, Sprite sprite) { return {c, sprite.jgl_sprite()}; }
+
+struct FlcAttachment : View<FlcAttachment, FlcMediaObjectLayout> {
+	using View::View;
+	CIV3_VIRTUAL(delete_owned_object, 0, uint32_t(uint32_t))
+	CIV3_VIRTUAL(delete_drawable_attachment, 0x0c, uint32_t(uint32_t))
+};
+
 struct Flc;
 
 // The player of an FLC, 0x44 bytes: the FLC it
@@ -231,6 +252,7 @@ struct Palette : View<Palette, PaletteLayout> {
 	// (buffer, first, count), with three bytes an entry.
 	static constexpr uint32_t make = 0x00;
 	static constexpr uint32_t jgl_get = 0x10, jgl_set = 0x14;
+	CIV3_VIRTUAL(make_palette, make, uint32_t())
 	static constexpr uint32_t entries = 0x100;
 };
 
@@ -336,6 +358,7 @@ static_assert(sizeof(PaletteListLayout) == 0x20);
 struct PaletteList : View<PaletteList, PaletteListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, vbtable, head, current, count, last, arena, made)
+	CIV3_VIRTUAL(make_item_palette, 0, uint32_t(uint32_t))
 
 	// The list's virtual base, at the offset from the vbptr that the
 	// vbtable's second entry gives, and its arena, which nodes and items are
@@ -369,5 +392,9 @@ struct PaletteListNode : View<PaletteListNode, PaletteListNodeLayout> {
 	// An item's size.
 	static constexpr uint32_t item_size = 0x10;
 };
+
+CIV3_GLOBAL(flc_object_arena, object_arena, uint32_t);
+CIV3_GLOBAL(the_palette_list, palette_list, PaletteList);
+CIV3_GLOBAL(flc_list_palette_ptr, flc_list_palette, gaddr<Palette>);
 
 } // namespace civ3

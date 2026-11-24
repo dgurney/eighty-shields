@@ -10278,7 +10278,7 @@ level = "readable"
 address = 0x005fa6e0
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [date_units_at_turn]
 address = 0x005df030
@@ -17961,85 +17961,85 @@ level = "native"
 [flc_construct]
 address = 0x00600cd0
 test = "flc"
-level = "readable"
+level = "native"
 
 [flc_close]
 address = 0x00600d20
 test = "flc"
-level = "readable"
+level = "native"
 
 # Its destructor and deleting destructor (an FLC's owners' ends), which the
 # flc test's scripts run on open and closed FLCs.
 [flc_destruct]
 address = 0x004c8c80
 test = "flc"
-level = "readable"
+level = "native"
 
 [flc_delete]
 address = 0x004c8cf0
 test = "flc"
-level = "readable"
+level = "native"
 
 [flc_load]
 address = 0x00600e20
 test = "flc"
 keeps.registers = ["ecx", "edx"]
-level = "readable"
+level = "native"
 
 [flc_index]
 address = 0x00600fc0
 test = "flc"
-level = "readable"
+level = "native"
 
 [flc_open]
 address = 0x006010c0
 test = "flc"
-level = "readable"
+level = "native"
 
 [flc_next_frame]
 address = 0x00601540
 test = "flc"
-level = "readable"
+level = "native"
 
 [flc_decode_frame]
 address = 0x006015b0
 test = "flc"
-level = "readable"
+level = "native"
 
 [flc_chunk]
 address = 0x00601690
 test = "flc"
-level = "readable"
+level = "native"
 
 [flc_color]
 address = 0x00601870
 test = "flc"
-level = "readable"
+level = "native"
 
 [flc_delta_flc]
 address = 0x006019b0
 test = "flc"
-level = "readable"
+level = "native"
 
 [flc_black]
 address = 0x00601b10
 test = "flc"
-level = "readable"
+level = "native"
 
 [flc_byte_run]
 address = 0x00601b60
 test = "flc"
-level = "readable"
+level = "native"
 
 [flc_fli_copy]
 address = 0x00601c50
 test = "flc"
-level = "readable"
+level = "native"
 
 [flc_delta_fli]
 address = 0x005f9870
 test = "flc"
-level = "readable"
+level = "native"
 
 # Guest-pointer adapters on the platform's TLSF heap (civ3/crt/heap.cpp).
 # The C runtime's own allocation, retry and set-up are not in the
@@ -18201,37 +18201,37 @@ level = "readable"
 [pcx_decode]
 address = 0x00600220
 test = "pcx"
-level = "readable"
+level = "native"
 
 [pcx_decode16]
 address = 0x0062fda0
 test = "pcx"
-level = "readable"
+level = "native"
 
 [pcx_decode8]
 address = 0x0062fa80
 test = "pcx"
-level = "readable"
+level = "native"
 
 [dotted_hline16]
 address = 0x0062f6c0
 test = "pcx"
-level = "readable"
+level = "native"
 
 [dotted_vline16]
 address = 0x0062f890
 test = "pcx"
-level = "readable"
+level = "native"
 
 [dotted_hline8]
 address = 0x0062f410
 test = "pcx"
-level = "readable"
+level = "native"
 
 [dotted_vline8]
 address = 0x0062f550
 test = "pcx"
-level = "readable"
+level = "native"
 
 # The engine's surface (civ3/engine/surface.cpp): its
 # constructor, destructors and release, the making of its jgl surface
@@ -18242,42 +18242,42 @@ level = "readable"
 [surface_construct]
 address = 0x005fc420
 test = "pcx"
-level = "readable"
+level = "native"
 
 [surface_delete]
 address = 0x005fc560
 test = "pcx"
-level = "readable"
+level = "native"
 
 [surface_destruct]
 address = 0x005fc580
 test = "pcx"
-level = "readable"
+level = "native"
 
 [surface_release]
 address = 0x005fc5f0
 test = "pcx"
-level = "readable"
+level = "native"
 
 [surface_init]
 address = 0x005fc710
 test = "pcx"
-level = "readable"
+level = "native"
 
 [surface_width]
 address = 0x00421680
 args = ["ecx=drawing-surface"]
-level = "readable"
+level = "native"
 
 [surface_create]
 address = 0x005fc7b0
 test = "pcx"
-level = "readable"
+level = "native"
 
 [pcx_read]
 address = 0x005fc820
 test = "pcx"
-level = "readable"
+level = "native"
 
 [pcx_image_size]
 address = 0x006003f0
@@ -18608,7 +18608,7 @@ level = "readable"
 [debug_trace]
 address = 0x005f98b0
 returns = "none"
-level = "readable"
+level = "native"
 
 
 [palette_assign]
@@ -18655,14 +18655,14 @@ returns = "none"
 [surface_reset_links]
 address = 0x005fff40
 args = ["ecx=drawing-surface"]
-level = "readable"
+level = "native"
 returns = "none"
 globals = { jgl = "drawing-jgl" }
 
 [surface_reset_dropdowns]
 address = 0x005fff90
 args = ["ecx=drawing-surface"]
-level = "readable"
+level = "native"
 returns = "none"
 globals = { jgl = "drawing-jgl" }
 
@@ -19242,14 +19242,14 @@ level = "native"
 address = 0x005fa8d0
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_fade_out]
 address = 0x005fa500
 args = ["ecx=audio-proxy", "audio-time"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [map_music_stop]
 address = 0x00535fb0
@@ -25475,7 +25475,7 @@ globals = { default_font = "engine-font", jgl = "drawing-jgl", text_flow_used = 
 [surface_draw_frame]
 address = 0x006009f0
 args = ["ecx=drawing-surface", "span:1,8", "span:1,8", "span:1,8", "span:1,8", "only-of:0x80000000,0x80007bff", "only-of:0x80000000,0x80007bff"]
-level = "readable"
+level = "native"
 returns = "none"
 globals = { jgl = "drawing-jgl" }
 
@@ -31101,14 +31101,14 @@ level = "native"
 address = 0x005f9300
 args = ["ecx=audio-device", "audio-channel-index", "audio-volume"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 # the sound device opened [guess].
 [sound_open_device]
 address = 0x005f9c50
 args = ["only-of:0x10010", "only-of:2"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_set_up]
 address = 0x00537540
@@ -31709,104 +31709,104 @@ level = "readable"
 [surface_copy_at]
 address = 0x005fcb10
 args = ["ecx=drawing-surface", "drawing-surface", "span:1,8", "span:1,8"]
-level = "readable"
+level = "native"
 globals = { jgl = "drawing-jgl" }
 
 [surface_copy_keyed]
 address = 0x005fcb50
 args = ["ecx=drawing-surface", "drawing-surface", "span:1,8", "span:1,8", "span:1,8"]
-level = "readable"
+level = "native"
 globals = { jgl = "drawing-jgl" }
 
 [surface_copy_blended]
 address = 0x005fcb90
 args = ["ecx=drawing-surface", "drawing-surface", "span:1,8", "span:1,8", "span:1,8"]
-level = "readable"
+level = "native"
 globals = { jgl = "drawing-jgl" }
 
 [surface_copy_filtered]
 address = 0x005fcbd0
 args = ["ecx=drawing-surface", "drawing-surface", "span:1,8", "span:1,8", "span:1,8"]
-level = "readable"
+level = "native"
 globals = { jgl = "drawing-jgl" }
 
 [surface_copy_shaded]
 address = 0x005fcc10
 args = ["ecx=drawing-surface", "drawing-surface", "span:1,8", "span:1,8", "span:1,8"]
-level = "readable"
+level = "native"
 globals = { jgl = "drawing-jgl" }
 
 [surface_copy_area]
 address = 0x005fcc50
 args = ["ecx=drawing-surface", "drawing-surface", "span:1,8", "span:1,8", "span:1,8", "span:1,8", "only-of:8", "only-of:8"]
-level = "readable"
+level = "native"
 globals = { jgl = "drawing-jgl" }
 
 [surface_copy_same_area]
 address = 0x005fcc80
 args = ["ecx=drawing-surface", "drawing-surface", "span:1,8", "span:1,8", "only-of:8", "only-of:8"]
-level = "readable"
+level = "native"
 globals = { jgl = "drawing-jgl" }
 
 [surface_copy_scaled]
 address = 0x005fcd30
 args = ["ecx=drawing-surface", "drawing-surface", "span:1,8", "span:1,8", "only-of:8", "only-of:8", "span:1,8", "span:1,8", "only-of:8", "only-of:8"]
-level = "readable"
+level = "native"
 globals = { jgl = "drawing-jgl" }
 
 [surface_copy_same_rect]
 address = 0x005fccf0
 args = ["ecx=drawing-surface", "drawing-surface", "drawing-rect"]
-level = "readable"
+level = "native"
 globals = { jgl = "drawing-jgl" }
 
 [surface_copy_rects]
 address = 0x005fcdd0
 args = ["ecx=drawing-surface", "drawing-surface", "drawing-rect", "drawing-rect"]
-level = "readable"
+level = "native"
 globals = { jgl = "drawing-jgl" }
 
 [surface_outline]
 address = 0x005fce10
 args = ["ecx=drawing-surface", "span:1,8", "span:1,8", "span:1,8", "span:1,8", "span:1,8"]
-level = "readable"
+level = "native"
 globals = { jgl = "drawing-jgl" }
 
 [surface_replace_colour]
 address = 0x005ffe70
 args = ["ecx=drawing-surface", "only-of:0,4", "only-of:0,1", "only-of:16,64", "only-of:17,19", "only-of:0x80000000", "only-of:0x80005b37"]
-level = "readable"
+level = "native"
 globals = { jgl = "drawing-jgl" }
 
 [surface_draw_frame_rect]
 address = 0x00600a60
 args = ["ecx=drawing-surface", "drawing-frame-area", "only-of:0x80000000,0x80007bff", "only-of:0x80000000,0x80007bff"]
-level = "readable"
+level = "native"
 globals = { jgl = "drawing-jgl" }
 
 [surface_draw_dotted_frame]
 address = 0x00600aa0
 args = ["ecx=drawing-surface-live", "drawing-line-start", "drawing-line-start", "drawing-line-end", "drawing-line-end", "span:1,8"]
-level = "readable"
+level = "native"
 returns = "none"
 globals = { jgl = "drawing-jgl" }
 
 [surface_draw_dotted_frame_rect]
 address = 0x00600b00
 args = ["ecx=drawing-surface-live", "drawing-frame-rect", "span:1,8"]
-level = "readable"
+level = "native"
 globals = { jgl = "drawing-jgl" }
 
 [surface_pixel_address]
 address = 0x00600b30
 args = ["ecx=drawing-surface-pixels-live", "drawing-line-across", "drawing-line-across"]
-level = "readable"
+level = "native"
 globals = { jgl = "drawing-jgl" }
 
 [surface_get_pixel]
 address = 0x00600340
 args = ["ecx=drawing-surface-pixels", "span:0,10", "span:0,10"]
-level = "readable"
+level = "native"
 globals = { jgl = "drawing-jgl" }
 
 [text_first_digit]
@@ -33200,19 +33200,19 @@ globals = { jgl = "drawing-jgl" }
 [surface_tile_masked]
 address = 0x005fce60
 args = ["ecx=drawing-surface", "drawing-surface", "span:0,8", "span:0,8", "span:0,8", "span:0,8", "span:0,8", "span:0,8", "span:0,8"]
-level = "readable"
+level = "native"
 globals = { jgl = "drawing-jgl" }
 
 [surface_tile]
 address = 0x005fd000
 args = ["ecx=drawing-surface", "drawing-surface", "span:0,8", "span:0,8", "span:0,8", "span:0,8", "span:0,8", "span:0,8"]
-level = "readable"
+level = "native"
 globals = { jgl = "drawing-jgl" }
 
 [surface_tile_sprite]
 address = 0x005fd190
 args = ["ecx=drawing-surface", "drawing-sprite", "only-of:0", "only-of:0", "span:-8,8", "span:-8,8", "span:0,24", "span:0,24"]
-level = "readable"
+level = "native"
 globals = { jgl = "drawing-jgl" }
 
 [palette_list_construct]
@@ -33389,558 +33389,558 @@ globals = { jgl = "drawing-jgl", object_arena = "only-of:0", palette_list_vbtabl
 address = 0x005f9380
 args = ["ecx=audio-device", "audio-channel-index"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_mixer_pause]
 address = 0x005f93f0
 args = ["ecx=audio-device", "only-of:1"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_mixer_unpause]
 address = 0x005f9450
 args = ["ecx=audio-device", "only-of:1"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_mixer_disable]
 address = 0x005f9480
 args = ["ecx=audio-device", "audio-channel-index"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_mixer_disabled]
 address = 0x005f9500
 args = ["ecx=audio-device", "audio-channel-index"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_mixer_paused]
 address = 0x005f9530
 args = ["ecx=audio-device", "audio-channel-index"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_unlink_owned]
 address = 0x005fa160
 args = ["audio-linked-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_unlink]
 address = 0x005fa280
 keeps.registers = ["ecx"]
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_next]
 address = 0x005fa250
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_previous]
 address = 0x005fa260
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_set_type]
 address = 0x005fa000
 args = ["ecx=audio-proxy", "audio-type"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_proxy_is_playing]
 address = 0x005fa370
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_proxy_stop]
 address = 0x005fa380
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_set_fade_time]
 address = 0x005fa480
 args = ["ecx=audio-proxy", "audio-time"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_fade_in]
 address = 0x005fa550
 args = ["ecx=audio-proxy", "audio-time"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_set_pan]
 address = 0x005fa590
 args = ["ecx=audio-proxy", "audio-pan"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_set_pitch]
 address = 0x005facc0
 args = ["ecx=audio-proxy", "audio-pitch"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_set_frequency]
 address = 0x005fae60
 args = ["ecx=audio-proxy", "audio-frequency"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_set_filename]
 address = 0x005fa910
 args = ["ecx=audio-proxy", "audio-filename"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_set_stream_position]
 address = 0x005fb2e0
 args = ["ecx=audio-amb", "audio-time"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_set_stream_loop]
 address = 0x005fb690
 args = ["ecx=audio-proxy", "audio-loop"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_playlist_set_volume]
 address = 0x005fb030
 args = ["ecx=audio-playlist", "audio-volume"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_stream_set_volume]
 address = 0x005fb250
 args = ["ecx=audio-proxy", "audio-volume"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_stream_play]
 address = 0x005fb220
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_flags]
 address = 0x005fad70
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_mark_live]
 address = 0x005fa1f0
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_loaded]
 address = 0x005fa1e0
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_set_volume]
 address = 0x005fa3c0
 args = ["ecx=audio-proxy", "audio-volume"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_set_loop]
 address = 0x005fa440
 args = ["ecx=audio-proxy", "only-of:1"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_set_property34]
 address = 0x005fa460
 args = ["ecx=audio-proxy", "audio-loop"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_set_fade_up_time]
 address = 0x005fa4b0
 args = ["ecx=audio-proxy", "audio-time"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_start_fade]
 address = 0x005fa4e0
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_set_flags]
 address = 0x005fad00
 args = ["ecx=audio-proxy", "audio-flags"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_device_construct]
 address = 0x005f8d30
 args = ["ecx=audio-device-memory"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_wave_manager_construct]
 address = 0x005f8da0
 args = ["ecx=audio-device-memory"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_midi_manager_construct]
 address = 0x005f97a0
 args = ["ecx=audio-device-memory"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_input_manager_construct]
 address = 0x005f9900
 args = ["ecx=audio-device-memory"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_channel_construct]
 address = 0x005f9560
 args = ["ecx=audio-channel-memory"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_base_construct]
 address = 0x005fba00
 args = ["ecx=audio-proxy-memory"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_proxy_construct]
 address = 0x005f9ef0
 args = ["ecx=audio-proxy-memory"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_wave_construct]
 address = 0x005fa5c0
 args = ["ecx=audio-proxy-memory"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_stream_construct]
 address = 0x005fb140
 args = ["ecx=audio-proxy-memory"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_amb_construct]
 address = 0x005fba60
 args = ["ecx=audio-proxy-memory"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_wave_device_create]
 address = 0x005f8f10
 args = ["ecx=audio-device", "only-of:2"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_wave_device_delete]
 address = 0x005f8f50
 args = ["ecx=audio-device"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_midi_device_create]
 address = 0x005f9730
 args = ["ecx=audio-midi-device", "only-of:0"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_midi_device_delete]
 address = 0x005f9770
 args = ["ecx=audio-midi-device"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_wave_device_initialize]
 address = 0x005f8f80
 args = ["ecx=audio-device", "only-of:0x10010", "only-of:2"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_midi_device_initialize]
 address = 0x005f97f0
 args = ["ecx=audio-midi-device", "only-of:0x10010", "only-of:0"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_wave_device_shutdown]
 address = 0x005f8fc0
 args = ["ecx=audio-device"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_midi_device_shutdown]
 address = 0x005f9840
 args = ["ecx=audio-midi-device"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_wave_device_direct_sound]
 address = 0x005f9170
 args = ["ecx=audio-device"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_member_add]
 address = 0x005f9aa0
 args = ["ecx=audio-list", "audio-add-member"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_mixer_add]
 address = 0x005f9200
 args = ["ecx=audio-device", "audio-channel-index", "audio-add-member"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_mixer_remove]
 address = 0x005f9260
 args = ["ecx=audio-device", "audio-member"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_library_load]
 address = 0x005f9d80
 args = []
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_library_unload]
 address = 0x005f9e20
 args = []
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_exports_clear]
 address = 0x005f9ed0
 args = []
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_timer_initialize]
 address = 0x005f9e50
 args = ["only-of:0", "only-of:0"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_version]
 address = 0x005f9e70
 args = []
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_object_create]
 address = 0x005f9e90
 args = ["audio-object-out", "audio-create-name", "audio-create-type"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_object_delete]
 address = 0x005f9eb0
 args = ["audio-inner"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_shutdown]
 address = 0x005f9cd0
 args = []
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_proxy_load]
 address = 0x005fa090
 args = ["ecx=audio-proxy", "audio-filename"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_proxy_unload]
 address = 0x005fa2f0
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_wave_unload]
 address = 0x005fac80
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_wave_load]
 address = 0x005faa00
 args = ["ecx=audio-proxy", "audio-filename"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_wave_deferred_load]
 address = 0x005faae0
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_wave_configure]
 address = 0x005fa7e0
 args = ["ecx=audio-proxy", "audio-filename", "audio-flags"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_wave_open]
 address = 0x005fabb0
 args = ["ecx=audio-proxy", "audio-filename", "audio-flags"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_channel_destroy]
 address = 0x005f8e30
 args = ["ecx=audio-channel"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_device_destroy]
 address = 0x005f8d80
 args = ["ecx=audio-device"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_wave_manager_destroy]
 address = 0x005f8eb0
 args = ["ecx=audio-device"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_midi_manager_destroy]
 address = 0x005f97e0
 args = ["ecx=audio-midi-device"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_input_manager_destroy]
 address = 0x005f9960
 args = ["ecx=audio-input-device"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_base_destroy]
 address = 0x005fba50
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_proxy_destroy]
 address = 0x005f9f80
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_wave_destroy]
 address = 0x005fa640
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_stream_destroy]
 address = 0x005fb1a0
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_amb_destroy]
 address = 0x005fbaa0
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_device_delete]
 address = 0x005f8d60
 args = ["ecx=audio-device", "audio-delete"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_wave_manager_delete]
 address = 0x005f8e10
 args = ["ecx=audio-device", "audio-delete"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_midi_manager_delete]
 address = 0x005f97c0
 args = ["ecx=audio-midi-device", "audio-delete"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_input_manager_delete]
 address = 0x005f9940
 args = ["ecx=audio-input-device", "audio-delete"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_proxy_delete]
 address = 0x005f9f60
 args = ["ecx=audio-proxy", "audio-delete"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_wave_delete]
 address = 0x005fa620
 args = ["ecx=audio-proxy", "audio-delete"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_stream_delete]
 address = 0x005fb180
 args = ["ecx=audio-proxy", "audio-delete"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_amb_delete]
 address = 0x005fba80
 args = ["ecx=audio-amb", "only-of:1"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_base_delete]
 address = 0x005fba30
 args = ["ecx=audio-proxy", "audio-delete"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [engine_ui_init]
 address = 0x006069c0
@@ -34127,67 +34127,67 @@ level = "readable"
 address = 0x005fa270
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_proxy_play]
 address = 0x005fa330
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_proxy_is_loaded]
 address = 0x005fa610
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_loop]
 address = 0x005fa570
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_length]
 address = 0x005fa8c0
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_wave_create]
 address = 0x005fa9a0
 args = ["ecx=audio-proxy", "audio-filename"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_wave_preload]
 address = 0x005fabf0
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_playlist_add]
 address = 0x005fb0a0
 args = ["ecx=audio-playlist", "audio-filename"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_playlist_clear]
 address = 0x005fb100
 args = ["ecx=audio-playlist"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_stream_unload]
 address = 0x005fb830
 args = ["ecx=audio-proxy"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [sound_amb_load]
 address = 0x005fbad0
 args = ["ecx=audio-amb", "audio-filename"]
 globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
-level = "readable"
+level = "native"
 
 [window_raw_key_down]
 address = 0x00606000
@@ -35008,12 +35008,12 @@ level = "readable"
 address = 0x005f9890
 args = ["int32"]
 returns = "none"
-level = "readable"
+level = "native"
 
 
 [engine_zero]
 address = 0x005f98a0
-level = "readable"
+level = "native"
 
 
 [sound_fade_parameters]
@@ -35021,14 +35021,14 @@ address = 0x005fa540
 args = ["ecx=audio-proxy", "audio-fade-target", "audio-fade-start", "audio-fade-duration"]
 globals = { sound_exports = "image", sound_initialized = "audio-state", sound_wave_manager = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 
 [sound_playlist_proxy_construct]
 address = 0x005faf60
 args = ["ecx=audio-playlist-proxy-memory"]
 globals = { sound_exports = "image", sound_initialized = "audio-state", sound_wave_manager = "image", sound_base_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_playlist_proxy_vtable = "image" }
-level = "readable"
+level = "native"
 
 
 [sound_playlist_proxy_destroy]
@@ -35036,38 +35036,38 @@ address = 0x005fafb0
 args = ["ecx=audio-playlist-proxy"]
 globals = { sound_exports = "image", sound_initialized = "audio-state", sound_wave_manager = "image", sound_first = "image", sound_last = "image", sound_base_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_playlist_proxy_vtable = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [engine_zero_argument]
 address = 0x005f9880
 args = ["int32"]
-level = "readable"
+level = "native"
 
 
 [engine_method_zero]
 address = 0x005f9930
-level = "readable"
+level = "native"
 
 
 [sound_input_device_shutdown]
 address = 0x005f9a20
 args = ["ecx=audio-input-device"]
 globals = { sound_initialized = "audio-state", sound_input_manager = "image", sound_input_manager_vtable = "image", sound_exports = "image" }
-level = "readable"
+level = "native"
 
 
 [sound_amb_open]
 address = 0x005fbab0
 args = ["ecx=audio-amb", "audio-filename", "only-of:1"]
 globals = { sound_exports = "image", sound_initialized = "audio-state", sound_wave_manager = "image" }
-level = "readable"
+level = "native"
 
 
 [sound_amb_release]
 address = 0x005fbb80
 args = ["ecx=audio-amb"]
 globals = { sound_exports = "image", sound_initialized = "audio-state", sound_wave_manager = "image", sound_first = "image", sound_last = "image" }
-level = "readable"
+level = "native"
 
 
 [sound_stream_set_external_position]
@@ -35075,27 +35075,27 @@ address = 0x005fb2c0
 args = ["ecx=audio-amb", "audio-external-position"]
 globals = { sound_exports = "image", sound_initialized = "audio-state", sound_wave_manager = "image" }
 returns = "none"
-level = "readable"
+level = "native"
 
 [sound_wave_static_initialize]
 address = 0x005f9b90
 args = []
 globals = { sound_exports = "image", "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_member_vtable" = "image", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-level = "readable"
+level = "native"
 
 
 [sound_wave_static_construct]
 address = 0x005f9ba0
 args = []
 globals = { sound_exports = "image", "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_member_vtable" = "image" }
-level = "readable"
+level = "native"
 
 
 [sound_wave_register_exit]
 address = 0x005f9bb0
 args = []
 globals = { sound_exports = "image", "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_member_vtable" = "image", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-level = "readable"
+level = "native"
 
 
 [sound_wave_static_destroy]
@@ -35103,28 +35103,28 @@ address = 0x005f9bc0
 args = []
 globals = { sound_exports = "image", "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_member_vtable" = "image", "sound_initialized" = "audio-static-state" }
 returns = "none"
-level = "readable"
+level = "native"
 
 
 [sound_midi_static_initialize]
 address = 0x005f9bd0
 args = []
 globals = { sound_exports = "image", "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_member_vtable" = "image", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-level = "readable"
+level = "native"
 
 
 [sound_midi_static_construct]
 address = 0x005f9be0
 args = []
 globals = { sound_exports = "image", "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_member_vtable" = "image" }
-level = "readable"
+level = "native"
 
 
 [sound_midi_register_exit]
 address = 0x005f9bf0
 args = []
 globals = { sound_exports = "image", "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_member_vtable" = "image", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-level = "readable"
+level = "native"
 
 
 [sound_midi_static_destroy]
@@ -35132,28 +35132,28 @@ address = 0x005f9c00
 args = []
 globals = { sound_exports = "image", "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_member_vtable" = "image", "sound_initialized" = "audio-static-state" }
 returns = "none"
-level = "readable"
+level = "native"
 
 
 [sound_input_static_initialize]
 address = 0x005f9c10
 args = []
 globals = { sound_exports = "image", "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_member_vtable" = "image", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-level = "readable"
+level = "native"
 
 
 [sound_input_static_construct]
 address = 0x005f9c20
 args = []
 globals = { sound_exports = "image", "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_member_vtable" = "image" }
-level = "readable"
+level = "native"
 
 
 [sound_input_register_exit]
 address = 0x005f9c30
 args = []
 globals = { sound_exports = "image", "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_member_vtable" = "image", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-level = "readable"
+level = "native"
 
 
 [sound_input_static_destroy]
@@ -35161,7 +35161,7 @@ address = 0x005f9c40
 args = []
 globals = { sound_exports = "image", "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_member_vtable" = "image", "sound_initialized" = "audio-static-state" }
 returns = "none"
-level = "readable"
+level = "native"
 
 
 [text_sprite_first_initialize]
@@ -42968,7 +42968,7 @@ level = "readable"
 [surface_bits16]
 address = 0x0057b230
 args = ["ecx=bits-surface"]
-level = "readable"
+level = "native"
 
 [ptr_list_begin]
 address = 0x00406c90

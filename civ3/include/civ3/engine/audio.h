@@ -1,17 +1,19 @@
 // Guest headers shared by the exe's sound proxies and the platform mixer.
 #pragma once
 
-#include "civ3/guest/view.h"
+#include "civ3/guest/code.h"
+#include "civ3/guest/override.h"
+#include "civ3/guest/virtual.h"
 
 namespace civ3 {
 
 struct SoundProxyLayout {
-	uint32_t vtable;
+	vptr vtable;
 	int32_t volume;
 	int32_t pan;
 	uint32_t properties[9];
 	uint32_t loop;
-	uint32_t reserved34;
+	uint32_t delay;
 	uint32_t fade_time;
 	uint32_t channel;
 	uint32_t inner;
@@ -32,8 +34,37 @@ static_assert(offsetof(SoundProxyLayout, filename) == 0x50);
 static_assert(sizeof(SoundProxyLayout) == 0x6c);
 struct SoundProxy : View<SoundProxy, SoundProxyLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, volume, pan, properties, loop, reserved34, fade_time, channel, inner,
+	CIV3_FIELDS(vtable, volume, pan, properties, loop, delay, fade_time, channel, inner,
 	            flags, previous, next, filename, type, wave_flags, pitch, frequency, length, played_at)
+	Field<uint8_t> wave_flags_byte() const { return {mem, wave_flags().addr}; }
+	CIV3_VIRTUAL(set_fade_duration, 0x04, uint32_t(uint32_t))
+	CIV3_VIRTUAL(load, 0x10, uint32_t(uint32_t))
+	CIV3_VIRTUAL(unload, 0x14, uint32_t())
+	CIV3_VIRTUAL(play, 0x1c, uint32_t())
+	CIV3_VIRTUAL(stop, 0x20, uint32_t())
+	CIV3_VIRTUAL(start_fade, 0x28, uint32_t())
+	CIV3_VIRTUAL(set_fade_parameters, 0x34, uint32_t(uint32_t, uint32_t, uint32_t))
+	CIV3_VIRTUAL(set_volume, 0x40, uint32_t(uint32_t))
+	CIV3_VIRTUAL(set_pan, 0x44, uint32_t(uint32_t))
+	CIV3_VIRTUAL(set_loop, 0x48, uint32_t(uint32_t))
+	CIV3_VIRTUAL(set_delay, 0x4c, uint32_t(uint32_t))
+	CIV3_VIRTUAL(set_fade_up_duration, 0x54, uint32_t(uint32_t))
+	CIV3_VIRTUAL(is_looping, 0x58, uint32_t())
+	CIV3_VIRTUAL(is_playing, 0x5c, uint32_t())
+	CIV3_VIRTUAL(is_loaded, 0x60, uint32_t())
+	CIV3_VIRTUAL(set_playback_flags, 0x6c, uint32_t(uint32_t))
+	CIV3_VIRTUAL(playback_flags, 0x70, uint32_t())
+	CIV3_VIRTUAL(sound_type, 0x78, uint32_t())
+	CIV3_VIRTUAL(link_loaded_sound, 0x7c, uint32_t())
+	CIV3_VIRTUAL(unlink_loaded_sound, 0x80, uint32_t())
+	CIV3_VIRTUAL(load_from_stream, 0x84, uint32_t())
+	CIV3_VIRTUAL(prepare_open, 0x88, uint32_t(uint32_t, uint32_t))
+	CIV3_VIRTUAL(set_music_volume, 0x8c, uint32_t(uint32_t))
+	CIV3_VIRTUAL(set_pitch, 0x9c, uint32_t(uint32_t))
+	CIV3_VIRTUAL(length_ms, 0xc8, uint32_t())
+	CIV3_VIRTUAL(set_frequency, 0xec, uint32_t(uint32_t))
+	CIV3_VIRTUAL(set_external_position, 0x130, uint32_t(uint32_t))
+	CIV3_VIRTUAL(finish_open, 0x8c, uint32_t())
 };
 
 struct SoundMemberLayout {
@@ -52,7 +83,7 @@ struct SoundChannelLayout {
 	uint8_t paused;
 	uint16_t reserved;
 	uint32_t volume;
-	uint32_t vtable;
+	vptr vtable;
 	uint32_t first;
 	uint32_t last;
 	uint32_t cursor;
@@ -66,7 +97,7 @@ struct SoundChannel : View<SoundChannel, SoundChannelLayout> {
 };
 
 struct SoundDeviceLayout {
-	uint32_t vtable;
+	vptr vtable;
 	uint32_t device_id;
 	uint32_t volume;
 	uint32_t reserved_c;
@@ -84,6 +115,11 @@ struct SoundDevice : View<SoundDevice, SoundDeviceLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, device_id, volume, reserved_c, reserved_10, inner, reserved_18, reserved_1c, reserved_20, channels)
 	SoundChannel channel(uint32_t i) const { return SoundChannel(mem, addr + 0x24 + i * 0x1c); }
+	CIV3_VIRTUAL(create_device, 0x04, uint32_t(uint32_t))
+	CIV3_VIRTUAL(delete_device, 0x08, uint32_t())
+	CIV3_VIRTUAL(initialize_device, 0x10, uint32_t(uint32_t, uint32_t))
+	CIV3_VIRTUAL(shutdown_device, 0x14, uint32_t())
+	CIV3_VIRTUAL(direct_sound, 0x74, uint32_t())
 };
 
 } // namespace civ3
@@ -113,4 +149,19 @@ struct SoundPlaylistProxy : View<SoundPlaylistProxy, SoundPlaylistProxyLayout> {
 	using View::View;
 	CIV3_FIELDS(wave, tracks, count)
 };
+CIV3_GLOBAL(the_sound_wave_manager, sound_wave_manager, SoundDevice);
+CIV3_GLOBAL(the_sound_midi_manager, sound_midi_manager, SoundDevice);
+CIV3_GLOBAL(the_sound_input_manager, sound_input_manager, SoundDevice);
+CIV3_GLOBAL(sound_first, sound_first, gaddr<SoundProxy>);
+CIV3_GLOBAL(sound_last, sound_last, gaddr<SoundProxy>);
+CIV3_GLOBAL(sound_exports, sound_exports, uint32_t[11]);
+CIV3_GLOBAL(sound_initialized, sound_initialized, uint32_t);
+CIV3_GLOBAL(sound_module, sound_module, uint32_t);
+
+// sound.dll exposes these handlers by ordinal. The game resolves every
+// ordinal before using one and the HLE installs the same entries.
+template <class Signature> Code<Signature> sound_ordinal(rc::Cpu& c, uint32_t ordinal) {
+	return Code<Signature>(sound_exports(c)[ordinal - 1]);
+}
+
 } // namespace civ3

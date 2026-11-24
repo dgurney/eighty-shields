@@ -3,22 +3,18 @@
 # views (guest_offsets_test <repository> --write); never raise one.
 civ3/crt/output.cpp 6
 civ3/engine/animation.cpp 5
-civ3/engine/audio.cpp 8
 civ3/engine/drawing.cpp 4
 civ3/engine/engine_start.cpp 1
 civ3/engine/engine_statics.cpp 3
 civ3/engine/event_sink.cpp 7
 civ3/engine/file_dialog.cpp 1
 civ3/engine/files.cpp 2
-civ3/engine/flc.cpp 4
 civ3/engine/fonts.cpp 1
 civ3/engine/lines.cpp 3
-civ3/engine/pcx.cpp 12
 civ3/engine/progress_window.cpp 9
 civ3/engine/shade_tables.cpp 3
 civ3/engine/snippets.cpp 10
 civ3/engine/sprite_capture.cpp 1
-civ3/engine/surface.cpp 1
 civ3/engine/text_field_thunks.cpp 9
 civ3/engine/text_markup.cpp 2
 civ3/engine/window_create.cpp 5
