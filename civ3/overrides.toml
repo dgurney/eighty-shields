@@ -23754,10 +23754,13 @@ args = ["control-heap-text-set"]
 globals = { popup_cancel_label = "control-popup-label" }
 level = "native"
 
-[popup_add_line]
+[popup_add_script_button]
 address = 0x00610bc0
 args = ["ecx=control-popup", "control-heap-text"]
 globals = { name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_node_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0" }
+# The script uses its ordinary heap-backed lists. NameList::add installs
+# its own allocation arena before it reads the staged value.
+evidence = { "g:object_arena" = [0x00610ead, 0x00610be6, 0x004011c8] }
 level = "native"
 
 [popup_set_title]

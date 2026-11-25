@@ -524,8 +524,8 @@ fn popup_full(cx: &mut Cx, edge: Option<usize>, slots: Slots) -> R<i64> {
     let arena = engine_list_controls::arena(cx, Some(0))?;
     let bytes = read(cx, arena, 0x18);
     cx.st.write(obj + 0x5A4, &bytes);
-    // Its lists of lines (popup_add_line's), in the heap: their arena is the constructor's none, and
-    // the start of a filling's only where it is given bytes, which no caller gives (0x00610ead).
+    // The script button labels and text lines are in the heap. The constructor
+    // gives their lists no arena, as does popup_read_script at 0x00610ead.
     for at in [0x13E8, 0x1418] {
         let count = if edge == Some(0) { 0 } else { cx.rng.choice(&[0, 1, 3]) };
         let (head, count) = name_rows(cx, count, &[0])?;

@@ -3021,7 +3021,6 @@ civ3/overrides.toml	player_war_target_value:g:nearest_city_distance	only-of:1,2,
 civ3/overrides.toml	player_weakest_target_city:s0	one-of:0,1,2,3
 civ3/overrides.toml	player_would_yield_to_demand:s1	only-of:0xfffffff6,0xffffff9c,0xffffa0a2
 civ3/overrides.toml	popup_add_choice:s1	span:0,476
-civ3/overrides.toml	popup_add_line:g:object_arena	only-of:0
 civ3/overrides.toml	popup_add_text:s1	only-of:0
 civ3/overrides.toml	popup_answer:s0	one-of:-2,-1,0,1,5
 civ3/overrides.toml	popup_begin_showing:g:game+0x20	one-of:0,0x20000000
@@ -5653,7 +5652,6 @@ tools/tester/data/unrecorded.toml	player_ring_of	unreached
 tools/tester/data/unrecorded.toml	player_setup_delete	unreached
 tools/tester/data/unrecorded.toml	player_setup_delete_from_surface	unreached
 tools/tester/data/unrecorded.toml	player_spawn_at_capital	unreached
-tools/tester/data/unrecorded.toml	popup_add_line	unreached
 tools/tester/data/unrecorded.toml	popup_choices_attach	unreached
 tools/tester/data/unrecorded.toml	popup_choices_delete	unreached
 tools/tester/data/unrecorded.toml	popup_choices_parent_slot_20	unreached

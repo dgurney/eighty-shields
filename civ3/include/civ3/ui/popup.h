@@ -196,13 +196,13 @@ struct PopupLayout {
 	uint8_t pad1[0x5dc - 0x5cc];
 	embed<Button> ok_button;           // 0x05dc
 	embed<Button> cancel_button;       // 0x0cb0
-	int32_t unknown_1384;              // 0x1384, the rows of buttons before the choices [guess]
+	int32_t script_button_count;       // 0x1384, incremented for each #BUTTON at 0x00610bff
 	gaddr<Button> choice_buttons[8];   // 0x1388, made by popup_show, of operator new
 	embed<Sprite> picture_sprite;      // 0x13a8, the popup's owned picture
 	uint32_t picture;                    // 0x13d4, the member's, the picture beside the text, or null [guess]
 	int32_t unknown_13d8;              // 0x13d8, the member's
 	int32_t unknown_13dc[3];           // 0x13dc, the member's
-	embed<NameList> name_list_13e8;      // 0x13e8, a name list (name_list_construct)
+	embed<NameList> script_button_labels; // 0x13e8, labels supplied by #BUTTON (0x00610bdd)
 	embed<NameList> texts;               // 0x1418, the text's lines, a name list (name_list_construct)
 	int32_t text_margins[4];           // 0x1448, from popup_text_margins
 	uint32_t text_flags[2];            // 0x1458, from popup_text_flags
@@ -278,12 +278,12 @@ static_assert(offsetof(PopupLayout, frame) == 0x5bc);
 static_assert(offsetof(PopupLayout, title) == 0x5c8);
 static_assert(offsetof(PopupLayout, ok_button) == 0x5dc);
 static_assert(offsetof(PopupLayout, cancel_button) == 0xcb0);
-static_assert(offsetof(PopupLayout, unknown_1384) == 0x1384);
+static_assert(offsetof(PopupLayout, script_button_count) == 0x1384);
 static_assert(offsetof(PopupLayout, choice_buttons) == 0x1388);
 static_assert(offsetof(PopupLayout, picture_sprite) == 0x13a8);
 static_assert(offsetof(PopupLayout, picture) == 0x13d4);
 static_assert(offsetof(PopupLayout, unknown_13dc) == 0x13dc);
-static_assert(offsetof(PopupLayout, name_list_13e8) == 0x13e8);
+static_assert(offsetof(PopupLayout, script_button_labels) == 0x13e8);
 static_assert(offsetof(PopupLayout, texts) == 0x1418);
 static_assert(offsetof(PopupLayout, text_margins) == 0x1448);
 static_assert(offsetof(PopupLayout, text_flags) == 0x1458);
@@ -328,7 +328,8 @@ static_assert(sizeof(PopupLayout) == 0x2134);
 struct Popup : View<Popup, PopupLayout> {
 	using View::View;
 	CIV3_FIELDS(form, unknown_574, script_text, script_path, script_key, script_choice, script_flags, script_frame, owner, owner_x, owner_y, owner_width, owner_height, choices_arena, frame, result, preset,
-	            title, ok_button, cancel_button, unknown_1384, choice_buttons, picture_sprite, picture, unknown_13d8, unknown_13dc, name_list_13e8, texts,
+	            title, ok_button, cancel_button, script_button_count, choice_buttons, picture_sprite, picture,
+	            unknown_13d8, unknown_13dc, script_button_labels, texts,
 	            text_margins, text_flags, unknown_1460, text_style, choices_storage, choices_hook, choices_shown, choices_hidden, table, style, flags, unknown_1f84,
 	            unknown_1f88, x, y, width, height, unknown_1f9c, button_width, button_height, unknown_1fac,
 	            button_bottom, button_gap, unknown_1fc0, unknown_1fc4, unknown_1fc8, want_x, want_y, unknown_1fd8,
@@ -338,7 +339,7 @@ struct Popup : View<Popup, PopupLayout> {
 	            ok_tooltip, default_parent)
 
 	static constexpr uint32_t size = 0x2134;
-	static constexpr uint32_t unknown_5a4_at = 0x5a4, unknown_13a8_at = 0x13a8, name_list_13e8_at = 0x13e8,
+	static constexpr uint32_t unknown_5a4_at = 0x5a4, unknown_13a8_at = 0x13a8, script_button_labels_at = 0x13e8,
 	                          texts_at = 0x1418, choices_at = 0x1468, table_at = 0x1f1c;
 	// The choices' list's vbtable, and in its virtual base the kind's list
 	// (Popup's choices' kinds) and the flags that a popup's text in it is

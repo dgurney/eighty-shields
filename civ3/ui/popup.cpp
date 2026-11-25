@@ -221,7 +221,7 @@ Popup popup_construct(rc::Cpu& c, Popup self) {
 	direct<button_construct>(c, self.ok_button());
 	direct<button_construct>(c, self.cancel_button());
 	civ3::direct<civ3::engine::sprite_construct>(c, self.picture_sprite());
-	direct<name_list_construct>(c, self.name_list_13e8(), 1);
+	direct<name_list_construct>(c, self.script_button_labels(), 1);
 	direct<name_list_construct>(c, self.texts(), 1);
 	direct<popup_choices_construct>(c, self.choices_storage(), 1);
 	civ3::direct<civ3::ui::table_construct>(c, self.table());
@@ -243,7 +243,7 @@ Popup popup_construct(rc::Cpu& c, Popup self) {
 	self.ok_tooltip() = nullptr;
 	self.cancel_tooltip() = nullptr;
 	self.frame().set(self.addr);
-	self.unknown_1384() = 0;
+	self.script_button_count() = 0;
 	self.result() = 0;
 	self.flags() = 0;
 	self.unknown_1f84() = 0;
@@ -467,7 +467,7 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 		if (!(self.flags() & Popup::no_ok)) {
 			int32_t bx = x();
 			if (bx < 0) bx -= step;
-			else if (!self.ok_pictures()[0]) bx += self.unknown_1384() * step;
+			else if (!self.ok_pictures()[0]) bx += self.script_button_count() * step;
 			at_x = bx;
 			button_text(c, self, self.ok_text(), popup_ok_label(c).get(), ::civ3::source_literals::str_ok.ptr().addr);
 			int32_t bw = self.button_width(), bh = self.button_height();
@@ -488,7 +488,7 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 		}
 		int32_t bx = first_x;
 		if (first_x < 0) bx = first_x - (self.unknown_1f88() - 1) * step;
-		const NameList names = self.name_list_13e8();
+		const NameList names = self.script_button_labels();
 		list_seek_last(c, depth, names);
 		for (int32_t k = 0; k < names.count().get(); ++k) {
 			const uint32_t block = direct_at<crt::operator_new>(c, depth, Button::size).addr;
@@ -537,7 +537,7 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 	::civ3::Window(c, self.addr).open_at(c, depth, 3);
 	if (!(self.flags() & Popup::buttons_hidden)) {
 		if (!(self.flags() & Popup::no_ok)) ::civ3::Window(c, self.ok_button().addr).open_at(c, depth, 0);
-		const NameList names = self.name_list_13e8();
+		const NameList names = self.script_button_labels();
 		list_seek_last(c, depth, names);
 		for (int32_t k = 0; k < names.count().get(); ++k)
 			::civ3::Window(c, self.choice_buttons()[u32(k)].get()).open_at(c, depth, 0);

@@ -99,19 +99,19 @@ uint32_t civ3::ui::popup_set_title(rc::Cpu& c, Popup p, gaddr<const char> text) 
 }
 CIV3_ADAPTER(popup_set_title, civ3::ui::popup_set_title);
 
-// A line of the list at +0x13e8, its id 0: 3 for no text, 1 if the list
-// cannot add it, else 0 with the count of rows before the choices one more.
-uint32_t civ3::ui::popup_add_line(rc::Cpu& c, Popup p, gaddr<const char> text) {
+// The #BUTTON directive calls this at 0x0061119f. The list holds labels
+// so popup_show can create and place their buttons with OK and Cancel.
+uint32_t civ3::ui::popup_add_script_button(rc::Cpu& c, Popup p, gaddr<const char> text) {
 	if (!text.addr) return 3;
-	const NameList list = p.name_list_13e8();
+	const NameList list = p.script_button_labels();
 	list.name().set(text.addr);
 	list.unknown_20() = 0;
 	list.tag() = 0;
 	if (civ3::direct<name_list_add>(c, list, 0)) return 1;
-	++p.unknown_1384();
+	++p.script_button_count();
 	return 0;
 }
-CIV3_ADAPTER(popup_add_line, civ3::ui::popup_add_line);
+CIV3_ADAPTER(popup_add_script_button, civ3::ui::popup_add_script_button);
 
 // The choices' row spacing (their list part's height) and row height (its
 // width), scaled.

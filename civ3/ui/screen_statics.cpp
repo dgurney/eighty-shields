@@ -1134,7 +1134,7 @@ uint32_t civ3::ui::tutorial_popup_destruct(rc::Cpu& c, const GamePopup self) {
 	civ3::direct_at<civ3::ui::popup_choices_destruct_members>(c, depth, choices_form);
 	civ3::direct_at<civ3::ui::list_part_destruct>(c, depth, choices.part());
 	civ3::direct_at<civ3::engine::form_destruct>(c, depth, choices_form);
-	for (const NameList list : {popup.texts(), popup.name_list_13e8()}) {
+	for (const NameList list : {popup.texts(), popup.script_button_labels()}) {
 		list.vtable() = CIV3_VTABLE(name_list_vtable).addr;
 		Bytes(c, list.vbtable().addr).at<vptr>(0).virtual_base<VptrField>(1) = CIV3_VTABLE(name_list_vbase_vtable);
 		civ3::direct_at<civ3::ui::name_list_clear>(c, depth, list);

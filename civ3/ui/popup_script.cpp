@@ -165,7 +165,7 @@ uint32_t popup_read_script(rc::Cpu& c, Popup self, gaddr<const char> path, gaddr
 			next_id = number(argument);
 			break;
 		case Word::button:
-			direct_at<popup_add_line>(c, depth, self, argument.as<const char>());
+			direct_at<popup_add_script_button>(c, depth, self, argument.as<const char>());
 			break;
 		case Word::extra:
 			self.unknown_1f84() = static_cast<uint32_t>(number(argument));

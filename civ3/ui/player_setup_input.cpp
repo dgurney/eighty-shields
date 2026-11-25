@@ -264,7 +264,7 @@ void destruct_limit_popup(rc::Cpu& c, uint32_t depth, GamePopup p) {
 	direct_at<list_part_destruct>(c, depth, choices.part());
 	direct_at<engine::form_destruct>(c, depth, choices.form());
 	destruct_popup_list<Inline::all>(c, depth, popup.texts());
-	destruct_popup_list<Inline::all>(c, depth, popup.name_list_13e8());
+	destruct_popup_list<Inline::all>(c, depth, popup.script_button_labels());
 	destruct_game_popup_end<Inline::once, Inline::once>(c, depth, p);
 }
 

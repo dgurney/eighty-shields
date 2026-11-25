@@ -95,7 +95,7 @@ uint32_t popup_prepare(rc::Cpu& c, Popup self) {
 	set_styles(c, self);
 	const uint32_t flags = self.flags();
 	// The rows of buttons: those before the choices, Cancel's and OK's.
-	self.unknown_1f88() = self.unknown_1384();
+	self.unknown_1f88() = self.script_button_count();
 	if (flags & Popup::cancel) self.unknown_1f88() = add(self.unknown_1f88(), 1);
 	if (!(flags & (Popup::no_ok | Popup::hidden))) self.unknown_1f88() = add(self.unknown_1f88(), 1);
 

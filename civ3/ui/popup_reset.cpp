@@ -109,7 +109,7 @@ void popup_reset(rc::Cpu& c, Popup self) {
 	civ3::direct<civ3::ui::choice_grid_reset>(c, self.picture_grid());
 	civ3::direct<civ3::ui::text_field_group_reset>(c, choices.text_fields());
 	direct<engine::form_reset>(c, self.form());
-	self.unknown_1384() = 0;
+	self.script_button_count() = 0;
 	const bool keep_look = self.unknown_574() != 0;
 	if (!keep_look) {
 		direct<engine::sprite_release>(c, self.picture_sprite());
@@ -126,7 +126,7 @@ void popup_reset(rc::Cpu& c, Popup self) {
 	self.text_style() = -1;
 	self.ok_button().control().form().window().reset(c);
 	self.cancel_button().control().form().window().reset(c);
-	for (const NameList list : {self.texts(), self.name_list_13e8()}) name_list_clear_inline(c, list);
+	for (const NameList list : {self.texts(), self.script_button_labels()}) name_list_clear_inline(c, list);
 	for (uint32_t k = 0; k < 8; ++k) {
 		if (const Ptr<Button> button = self.choice_buttons()[k]) {
 			button->control().form().window().delete_instance(c, 1);
@@ -185,14 +185,14 @@ uint32_t popup_clear_choices(rc::Cpu& c, Popup self, uint32_t flags, int32_t byt
 	const Arena arena = self.choices_arena();
 	if (bytes && direct<engine::arena_resize>(c, arena, static_cast<uint32_t>(bytes))) return 4;
 	if (bytes && !(flags & 0x40000)) {
-		for (const NameList list : {self.texts(), self.name_list_13e8()}) {
+		for (const NameList list : {self.texts(), self.script_button_labels()}) {
 			direct<name_list_clear>(c, list);
 			list.index() = 0;
 			list.arena() = arena.addr;
 		}
 		direct<popup_choices_set_arena>(c, choices, gaddr<Arena>(arena.addr));
 	} else {
-		for (const NameList list : {self.texts(), self.name_list_13e8()}) {
+		for (const NameList list : {self.texts(), self.script_button_labels()}) {
 			name_list_clear_inline(c, list);
 			list.arena() = 0;
 		}

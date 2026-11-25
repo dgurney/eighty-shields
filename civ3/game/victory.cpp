@@ -318,7 +318,7 @@ void destruct_end_popup(Cpu& c, uint32_t depth, uint32_t popup, bool calls_clear
 	civ3::direct_at<civ3::ui::list_part_destruct>(c, depth, choices.part());
 	civ3::direct_at<civ3::engine::form_destruct>(c, depth, choices.form());
 	destruct_list(c, depth, base.texts(), calls_clear, false);
-	destruct_list(c, depth, base.name_list_13e8(), false, calls_clear);
+	destruct_list(c, depth, base.script_button_labels(), false, calls_clear);
 	civ3::ui::destruct_game_popup_end<Inline::once, Inline::once>(c, depth, p);
 }
 

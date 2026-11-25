@@ -715,6 +715,10 @@ evidence = [0x00468c35, 0x00499fe0]
 why = "the popup a network game defers until the screens are free: only the game poll calls it (0x00468c58), in a network game. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00468c58, 0x00499fe0]
 
+[popup_add_script_button]
+why = "the script reader's #BUTTON branch is the sole caller (0x0061119f). The debug unit creator supplies its button-bearing script at 0x004e3719 under the debug gate at 0x004e0a70. The ranges sessions do not open that editor."
+evidence = [0x0061119f, 0x004e3719, 0x004e0a70]
+
 [mp_send_latency]
 why = "the host's answer to a go reply: only the game poll's case of kind 10 calls it (0x00468f68), on the host (is_multiplayer_host, 0x00499fc0). The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00468f68, 0x00499fc0]

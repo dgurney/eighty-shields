@@ -350,7 +350,7 @@ uint32_t destruct_picker_popup(rc::Cpu& c, PickerPopup self) {
 	direct<engine::form_destruct>(c, choices_form);
 	constexpr auto how = whole ? Inline::whole : Inline::once;
 	destruct_popup_list<how>(c, 0, popup.texts());
-	destruct_popup_list<how>(c, 0, popup.name_list_13e8());
+	destruct_popup_list<how>(c, 0, popup.script_button_labels());
 	const Sprite sprite = popup.picture_sprite();
 	sprite.vtable() = CIV3_VTABLE(sprite_vtable);
 	direct<engine::sprite_release>(c, sprite);

@@ -28,7 +28,7 @@ uint32_t popup_set_cancel_tooltip(rc::Cpu& c, Popup p, gaddr<const char> text);
 
 uint32_t popup_set_title(rc::Cpu& c, Popup p, gaddr<const char> text);
 
-uint32_t popup_add_line(rc::Cpu& c, Popup p, gaddr<const char> text);
+uint32_t popup_add_script_button(rc::Cpu& c, Popup p, gaddr<const char> text);
 
 uint32_t popup_set_choice_spacing(rc::Cpu& c, Popup p, int32_t value);
 
@@ -96,7 +96,7 @@ CIV3_NATIVE(thiscall, civ3::ui::popup_set_cancel_button_text, popup_set_cancel_b
 CIV3_NATIVE(thiscall, civ3::ui::popup_set_ok_tooltip, popup_set_ok_tooltip);
 CIV3_NATIVE(thiscall, civ3::ui::popup_set_cancel_tooltip, popup_set_cancel_tooltip);
 CIV3_NATIVE(thiscall, civ3::ui::popup_set_title, popup_set_title);
-CIV3_NATIVE(thiscall, civ3::ui::popup_add_line, popup_add_line);
+CIV3_NATIVE(thiscall, civ3::ui::popup_add_script_button, popup_add_script_button);
 CIV3_NATIVE(thiscall, civ3::ui::popup_set_choice_spacing, popup_set_choice_spacing);
 CIV3_NATIVE(thiscall, civ3::ui::popup_set_choice_height, popup_set_choice_height);
 CIV3_NATIVE(thiscall, civ3::ui::popup_set_position, popup_set_position);

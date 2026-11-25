@@ -329,7 +329,7 @@ void destruct_waiting_popup(rc::Cpu& c, GamePopup p) {
 	name_list_clear(c, texts);
 	texts.index() = 0;
 	list_end(texts);
-	const NameList other = p.popup().name_list_13e8();
+	const NameList other = p.popup().script_button_labels();
 	set_vtables(other, CIV3_VTABLE(name_list_vtable).addr, CIV3_VTABLE(name_list_vbase_vtable).addr);
 	name_list_clear(c, other);
 	other.index() = 0;

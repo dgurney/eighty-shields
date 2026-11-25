@@ -148,7 +148,7 @@ void destruct_popup(rc::Cpu& c, uint32_t depth, GamePopup self) {
 		direct_at<engine::form_destruct>(c, depth, choices.form());
 	}
 	destruct_popup_list<inlines.texts>(c, depth, popup.texts());
-	destruct_popup_list<inlines.name_list>(c, depth, popup.name_list_13e8());
+	destruct_popup_list<inlines.name_list>(c, depth, popup.script_button_labels());
 	destruct_game_popup_end<inlines.cancel_button, inlines.ok_button>(c, depth, self);
 }
 
