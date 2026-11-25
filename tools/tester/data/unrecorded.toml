@@ -1104,7 +1104,7 @@ why = "sends the upgrade of a type's units to the other players of a network gam
 evidence = [0x0056ad27, 0x00499fe0]
 
 [mp_send_mobilization]
-why = "sends a mobilization to the other players of a network game: its callers (main_screen_m_key) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a mobilization from the main screen in a network game (0x004dee98, 0x00499fe0). The multiplayer city_rally_and_mobilization replay chooses War-Time. The range recorder plays the single-player list."
 evidence = [0x004dee98, 0x00499fe0]
 
 [mp_send_leave_group]
@@ -1148,7 +1148,7 @@ why = "sends a tile's units woken to the other players of a network game: its ca
 evidence = [0x004e9a60, 0x00499fe0]
 
 [mp_send_city_rally]
-why = "sends a city's rally point to the other players of a network game: its callers (main_screen_open_right_click_menu, main_screen_perform_action) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a city's rally point from the tile menu or a map click in a network game (0x004e73ca, 0x004e9e44, 0x00499fe0). The multiplayer city_rally_and_mobilization replay sets Rome's rally point. The range recorder plays the single-player list."
 evidence = [0x004e73ca, 0x004e9e44, 0x00499fe0]
 
 [mp_send_defensive_bombard]

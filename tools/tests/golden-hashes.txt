@@ -2242,3 +2242,11 @@ research_goals/a: value hash 071079ca45b9245a
 research_goals/a: value hash 075a5f6850162942
 research_goals/b: value hash 34c5675c897ced6d
 research_goals/b: value hash cb954d69e8955997
+
+mp city_rally_and_mobilization key 59e886c8a271551226067cd3136149ef7966fc296ec10970108f2b4d7e49a183
+city_rally_and_mobilization/a: value hash e9a7a1433d3b34cf
+city_rally_and_mobilization/a: value hash 09009ea1cc779b26
+city_rally_and_mobilization/a: value hash f542c9192f2315a7
+city_rally_and_mobilization/b: value hash 493f44b1aa3bc99e
+city_rally_and_mobilization/b: value hash 09f782884cfb7e72
+city_rally_and_mobilization/b: value hash 564834684194e66f

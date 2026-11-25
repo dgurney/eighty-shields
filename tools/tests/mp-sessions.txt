@@ -253,3 +253,10 @@ session domestic_draft games=2 hashes=a:2 b:2 save=a:saves/xerxes_war_few_turns_
 # Bob queues Alphabet and Masonry in the ancient Science Advisor. Closing
 # the tree commits the changed research goals to both peers (0x005a7588).
 session research_goals games=2 hashes=a:2 b:2 save=a:saves/persia_cultures_ancient.SAV script=$lobby$hostload;$joinlist;$launch;b: key F6;wait idle;move 132 312;wait idle;click 132 312;wait idle;keydown shift;move 132 207;wait idle;click 132 207;wait idle;keyup shift;click 990 742;wait idle;$(both 6 300)ab: hash
+
+# Set Rome's rally point through its tile menu, then choose War-Time
+# mobilization. Both changes go through the original multiplayer senders.
+rally_and_mobilization = a: key h;wait idle;click 500 398 right;wait idle;move 600 538;wait 100;click 600 538;wait idle;
+rally_and_mobilization += move 640 462;wait 100;click 640 462;wait idle;$(both 4 300)ab: hash;
+rally_and_mobilization += a: key shift+m;wait idle;key DOWN;key RETURN;wait idle;$(both 5 300)ab: hash
+session city_rally_and_mobilization games=2 hashes=a:3 b:3 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch$rally_and_mobilization
