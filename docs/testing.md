@@ -76,9 +76,9 @@ configures either one if absent and checks the compiler family for both.
 
 This gate compares results with committed expectations. Paths that no test
 exercises and effects that none of the checks observes can escape it.
-For example, omitting the pause when the attacker changes passed the combat
-rule tests, the sessions that reached the fight, and the save round trips.
-Changing the pause between rounds changed step 2 of `goldenbattle`.
+The `army_attacker_switch` combat case catches an omitted pause when the
+attacker changes. A one-millisecond change to the pause between rounds
+changes step 2 of `goldenbattle`.
 The full measurement is tracked in #466.
 It runs alongside the differential gate until #445. The existing pre-push
 hook continues to require the differential receipts. `golden gate` writes
