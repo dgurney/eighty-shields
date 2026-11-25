@@ -7,6 +7,7 @@
 #include "civ3/game/map_generation.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/scenario_load.h"
+#include "civ3/ui/civilopedia_records.h"
 
 #include <string>
 #include <vector>
@@ -146,5 +147,39 @@ void test_continent_order(Harness& h) {
 }
 
 CIV3_RULE_TEST("scenario", "map_find_landmasses", "0x005eb7d0", test_continent_order);
+
+void test_civilopedia_terrain_defence(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_multiplayer.SAV");
+	const Scenario scenario = the_scenario(ctx);
+	const biq::Terrain grassland = scenario.terrains()[biq::Terrain::grassland];
+	struct Case {
+		const char* name;
+		int32_t defence;
+	};
+	constexpr Case cases[] = {
+		{"below_minus_one_hundred", -101},
+		{"negative_defence", -25},
+		{"ordinary_defence", 10},
+		{"above_one_thousand", 1001},
+	};
+	for (const Case& sample : cases) {
+		// TERR's reader (0x005e9300) accepts the signed defence
+		// bonus. The original shield-grassland Civilopedia entry
+		// clamps it to -100..1000 at 0x004d2b31.
+		grassland.defence_bonus() = sample.defence;
+		const ScratchView<CivilopediaMadeEntry> storage(ctx);
+		const CivilopediaMadeEntry entry = direct<ui::civilopedia_terrain_construct>(
+		    ctx, storage.view(), scenario.terrain_count() + 1, 1);
+		const biq::Terrain shown(ctx, entry.record_at());
+		h.require(shown && entry.entry().key().get() == "TERR_Grassland_with_Shield",
+		          "The original constructed the shield-grassland description");
+		h.check(sample.name, Record().add("defence", shown.defence_bonus().get())
+		        .add("shields", shown.shields().get()).add("movement", shown.movement_cost().get()));
+		direct<ui::civilopedia_terrain_destruct>(ctx, entry);
+	}
+}
+
+CIV3_RULE_TEST("scenario", "civilopedia_terrain_construct", "0x004d2800", test_civilopedia_terrain_defence);
 
 } // namespace

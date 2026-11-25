@@ -17,3 +17,7 @@ scenario terrains_read 0x00596490 ptw_11 | major=11 minor=18 resources=22 has_re
 scenario terrains_read 0x00596490 ptw_13 | major=11 minor=18 resources=22 has_resource_mask=true causes_disease=0 disease_strength=50 disease_cured=0 impassable=0 wheeled_impassable=0 landmark=0 landmark_matches_name=true landmark_food=0 landmark_movement=1 landmark_defence=10
 scenario map_find_landmasses 0x005eb7d0 iroquois | count=18 largest_sea=8 first_tiles=431,1606,3425,3484,1819,615,1253,2676,0,2442,1891,1536,3463,1436,3554,3762,3878,2609 rng=0x13579bdf crt_rng=0x13579bdf
 scenario map_find_landmasses 0x005eb7d0 pacific | count=87 largest_sea=80 first_tiles=0,5866,62,4981,4362,1177,4489,633,7584,4774,3412,5446,4230,4989,3178,2800,22,2768,6628,6294,5810,3955,6290,2284,5658,5184,5196,3694,4024,4106,3908,2973,2822,3287,3958,4843,5588,5537,6309,2666,4370,5675,5791,2464,6773,6091,4864,5959,2698,4386,2537,2333,4311,4660,4235,5193,4172,5250,1986,5458,3083,4987,5593,5654,4115,4181,5741,5046,3774,5137,4176,6016,4901,6164,6172,6233,4319,4639,6570,6630,21,7768,7363,7498,2320,1566,697 rng=0x13579bdf crt_rng=0x13579bdf
+scenario civilopedia_terrain_construct 0x004d2800 below_minus_one_hundred | defence=-100 shields=1 movement=1
+scenario civilopedia_terrain_construct 0x004d2800 negative_defence | defence=-25 shields=1 movement=1
+scenario civilopedia_terrain_construct 0x004d2800 ordinary_defence | defence=10 shields=1 movement=1
+scenario civilopedia_terrain_construct 0x004d2800 above_one_thousand | defence=1000 shields=1 movement=1
