@@ -260,3 +260,12 @@ ai unit_rescue_captive 0x005c0b70 take_captured_princess_in_custom_rules | defau
 ai unit_ai_go_to_capital 0x0044f040 head_for_beijing_with_the_princess | routed=true x=30 y=32 moves_used=9 state=1 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai city_sell_replaced 0x00433d40 keeps_plant_without_wonder | paid=0 owns_coal=true has_hydro=false net_shields=4 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai city_sell_replaced 0x00433d40 wonder_replaces_owned_plant | paid=80 owns_coal=false has_hydro=true net_shields=4 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_propose_communications 0x0043ceb0 technology_required | made=false third=-1 ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_propose_communications 0x0043ceb0 no_new_contacts | made=false third=-1 ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_propose_communications 0x0043ceb0 contact_for_technology | made=true third=3 ask=8,0,0 give=4,3,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_propose_communications 0x0043ceb0 reciprocal_contacts | made=true third=3 ask=4,4,0 give=4,3,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_propose_loan 0x0043c9b0 below_city_reserve | fixture=saves/iroquois_growth_limit.SAV lender=8 lender_cities=2 made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_propose_loan 0x0043c9b0 one_short_of_quarter | fixture=saves/iroquois_growth_limit.SAV lender=8 lender_cities=2 made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_propose_loan 0x0043c9b0 minimum_loan | fixture=saves/iroquois_growth_limit.SAV lender=8 lender_cities=2 made=true ask=7,0,2 give=7,1,25 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_propose_loan 0x0043c9b0 round_payment_up | fixture=saves/iroquois_growth_limit.SAV lender=8 lender_cities=2 made=true ask=7,0,2 give=7,1,27 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_propose_loan 0x0043c9b0 cannot_pay | fixture=saves/iroquois_growth_limit.SAV lender=8 lender_cities=2 made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9

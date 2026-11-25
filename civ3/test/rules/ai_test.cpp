@@ -334,6 +334,95 @@ void test_proposals(Harness& h) {
 	}
 }
 
+void test_loan_offers(Harness& h) {
+	Context& ctx = h.ctx();
+	constexpr const char* fixture = "saves/iroquois_growth_limit.SAV";
+	h.load_save(fixture);
+	const Player partner = player(ctx, 1), lender = player(ctx, 8);
+	h.require((lender.contact()[1] & Player::has_contact) && !lender.at_war()[1] &&
+	          lender.city_count() == 2 && direct<players::compute_income>(ctx, partner) >= 4 &&
+	          direct<players::count_wonders_with_small_flag>(ctx, lender, 8u, City::none(ctx)) == 0 &&
+	          direct<players::third_of_relation_1>(ctx, partner, lender.id()) == -1,
+	          "The saved lender can take repayments and has a reserve of 32");
+	struct Case {
+		const char* name;
+		int32_t gold;
+	};
+	for (const Case& sample : {Case{"below_city_reserve", 31}, Case{"one_short_of_quarter", 99}, Case{"minimum_loan", 100},
+	                            Case{"round_payment_up", 108}, Case{"cannot_pay", 100000}}) {
+		// The diplomacy screen asks 0x0043c9b0 for a requested
+		// offer's terms with the flags at 0x005080e1 and 0x005080e3.
+		// The game's treasury setter is 0x004c2350.
+		direct<players::set_treasury>(ctx, lender, sample.gold);
+		const OfferList ask(ctx), give(ctx);
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		const bool made = direct<players::propose_loan>(ctx, lender, ask.view(), give.view(), partner.id(), false, true);
+		h.check(sample.name, Record().add("fixture", fixture).add("lender", lender.id().get()).add("lender_cities", lender.city_count().get())
+		        .add("made", made).add("ask", ask.terms()).add("give", give.terms())
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
+void test_contact_offers(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/persia_before_first_city.SAV");
+	const Game game = the_game(ctx);
+	const Player partner = player(ctx, 1), proposer = player(ctx, 2);
+	h.require((game.player_bits() & (1u << proposer.id())) &&
+	          !(game.human_players() & (1u << proposer.id())), "The rival is present and AI controlled");
+	const uint32_t players = game.player_bits();
+	int32_t offered = -1, requested = -1;
+	for (int32_t id = 3; id < static_cast<int32_t>(Player::count); ++id) {
+		if (!(players & (1u << id)) || (proposer.contact()[id] & Player::has_contact) ||
+		    (partner.contact()[id] & Player::has_contact)) continue;
+		if (offered == -1) offered = id;
+		else {
+			requested = id;
+			break;
+		}
+	}
+	h.require(offered >= 3 && requested > offered, "Two other civilizations have yet to be met by either side");
+	// The explorer's first meeting uses player_make_contact (0x00501cd0)
+	// for both sides. Set up the contact graph before checking any deal.
+	direct<players::make_contact>(ctx, proposer, partner.id(), false);
+	const auto offer = [&](const char* name) {
+		const OfferList ask(ctx), give(ctx);
+		Scratch<int32_t> third(ctx, -1);
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		// Negotiation calls this proposal at 0x0043a215. The same deal
+		// lists carry either traded contact and any additional gold.
+		const bool made = direct<players::propose_communications>(ctx, proposer, ask.view(), give.view(),
+		                                                          partner.id(), false, true, third.ptr());
+		h.check(name, Record().add("made", made).add("third", third.get())
+		        .add("ask", ask.terms()).add("give", give.terms())
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	};
+	h.require(!direct<players::can_trade_communications>(ctx, proposer, partner.id()), "The stock early advances cannot trade contacts");
+	offer("technology_required");
+	// TECH loads the communications flag from a scenario (0x005e85b0).
+	// Let an advance already known by Persia permit contact trades.
+	const Scenario scenario = the_scenario(ctx);
+	constexpr uint32_t trade_communications = 0x10000;
+	bool enabled = false;
+	for (int32_t id = 0; id < scenario.tech_count(); ++id) {
+		if (!direct<players::has_tech>(ctx, partner, id)) continue;
+		scenario.techs()[id].flags() |= trade_communications;
+		enabled = true;
+		break;
+	}
+	h.require(enabled && direct<players::can_trade_communications>(ctx, proposer, partner.id()),
+	          "The variant's advance allows the trade");
+	offer("no_new_contacts");
+	// The rival has a new contact to offer. Once both sides meet a
+	// third civilization, they can exchange the two contacts.
+	direct<players::make_contact>(ctx, proposer, offered, false);
+	offer("contact_for_technology");
+	direct<players::make_contact>(ctx, partner, requested, false);
+	offer("reciprocal_contacts");
+}
+
 void test_trade_markup(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/benchmark_civ3complete.SAV");
@@ -1595,6 +1684,8 @@ CIV3_RULE_TEST("ai", "player_ai_add_gold", "0x0043a5d0", test_trade_gold_balance
 CIV3_RULE_TEST("ai", "player_ai_offer_pact", "0x0043d8c0", test_pact_offer);
 CIV3_RULE_TEST("ai", "player_ai_offer_peace", "0x0043d160", test_peace_offer);
 CIV3_RULE_TEST("ai", "player_ai_demand_tribute", "0x0043b880", test_tribute_demands);
+CIV3_RULE_TEST("ai", "player_ai_propose_loan", "0x0043c9b0", test_loan_offers);
+CIV3_RULE_TEST("ai", "player_ai_propose_communications", "0x0043ceb0", test_contact_offers);
 CIV3_RULE_TEST("ai", "player_ai_propose_luxury", "0x0043c700", test_proposals);
 CIV3_RULE_TEST("ai", "player_balance_rates", "0x00444cc0", test_budget_rates);
 CIV3_RULE_TEST("ai", "player_pay_unit_maintenance", "0x0055dfd0", test_unit_maintenance);
