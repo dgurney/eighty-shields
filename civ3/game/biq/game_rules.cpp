@@ -135,7 +135,7 @@ uint32_t civ3::biq::game_setup::reset(rc::Cpu& c, GameSetup g) {
 	g.unknown_1b90() = -1;
 	g.unknown_1b94() = 0;
 	// An inlined strcpy: the string and its NUL, and nothing after them.
-	Bytes(c, g.unknown_name().addr).strcpy(::source_literals::str_unknown.get());
+	Bytes(c, g.scenario_name().addr).strcpy(::source_literals::str_unknown.get());
 	g.retain_culture() = 0;
 	g.eruption_period() = 5000;
 	g.mp_base_time() = 24;
@@ -291,7 +291,7 @@ int32_t civ3::biq::game_setup::read(rc::Cpu& c, GameSetup g, gaddr<CrtFile> file
 	in.group({{g.plague_earliest_start().addr, 4}, {g.plague_variation().addr, 4}, {g.plague_duration().addr, 4},
 	          {g.plague_strength().addr, 4}, {g.plague_grace_period().addr, 4},
 	          {g.plague_max_occurrences().addr, 4}, {g.unknown_1b94().addr, 4}});
-	in.field(g.unknown_name().addr, 0x104);
+	in.field(g.scenario_name().addr, 0x104);
 	in.field(g.respawn_flag_units().addr, 4);
 	in.field(g.capture_any_flag().addr, 1);
 	in.field(g.gold_for_capture().addr, 4);
@@ -417,7 +417,7 @@ int32_t civ3::biq::game_setup::write(rc::Cpu& c, GameSetup g, gaddr<CrtFile> fil
 	         g.capture_special_unit_vp(), g.fantasy_mode(), g.unknown_1a72(), g.alliance_names(), g.alliance_wars(),
 	         g.alliance_victory_type(), g.plague_name(), g.permit_plagues(), g.plague_earliest_start(),
 	         g.plague_variation(), g.plague_duration(), g.plague_strength(), g.plague_grace_period(),
-	         g.plague_max_occurrences(), g.unknown_1b94(), g.unknown_name(), g.respawn_flag_units(),
+	         g.plague_max_occurrences(), g.unknown_1b94(), g.scenario_name(), g.respawn_flag_units(),
 	         g.capture_any_flag(), g.gold_for_capture(), g.map_visible(), g.retain_culture(), g.unknown_1b90(),
 	         g.eruption_period(), g.mp_base_time(), g.mp_city_time(), g.mp_unit_time());
 	return w.finish();

@@ -656,7 +656,7 @@ int32_t civ3::biq::load_sequence(Cpu& c, Scenario s, gaddr<const char> path, gad
 			Bytes(c, name_copy).fill(0, max_path);
 			direct_at<crt::strncpy_msvc>(c, depth, gaddr<char>(name_copy), gaddr<const char>(path_copy + base),
 			                       static_cast<uint32_t>(dot) - base);
-			put(c, s.game_setup().unknown_name().addr, text(c, name_copy));
+			put(c, s.game_setup().scenario_name().addr, text(c, name_copy));
 		}
 	}
 	direct_at<save::temp_file_destruct>(c, depth, temp);

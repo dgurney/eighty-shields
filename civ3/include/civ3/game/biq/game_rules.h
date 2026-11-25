@@ -68,7 +68,7 @@ struct GameSetupLayout {
 	int32_t plague_max_occurrences;    // 0x1b8c, 1 from reset
 	int32_t unknown_1b90;              // 0x1b90, -1 from reset
 	int32_t unknown_1b94;              // 0x1b94
-	char unknown_name[260];            // 0x1b98, the scenario's name: "Unknown" from reset, its file's from the load sequence
+	char scenario_name[260];           // 0x1b98, its file's stem from the load sequence at 0x0059afa2
 	uint8_t retain_culture;            // 0x1c9c
 	uint8_t pad0[0x1ca0 - 0x1c9d];
 	int32_t eruption_period;           // 0x1ca0, 5000 for the older format and where the record ends before it
@@ -127,7 +127,7 @@ static_assert(offsetof(GameSetupLayout, plague_grace_period) == 0x1b88);
 static_assert(offsetof(GameSetupLayout, plague_max_occurrences) == 0x1b8c);
 static_assert(offsetof(GameSetupLayout, unknown_1b90) == 0x1b90);
 static_assert(offsetof(GameSetupLayout, unknown_1b94) == 0x1b94);
-static_assert(offsetof(GameSetupLayout, unknown_name) == 0x1b98);
+static_assert(offsetof(GameSetupLayout, scenario_name) == 0x1b98);
 static_assert(offsetof(GameSetupLayout, retain_culture) == 0x1c9c);
 static_assert(offsetof(GameSetupLayout, eruption_period) == 0x1ca0);
 static_assert(offsetof(GameSetupLayout, search_path) == 0x1ca4);
@@ -149,7 +149,7 @@ struct GameSetup : View<GameSetup, GameSetupLayout> {
 	            alliance_names, alliance_wars, alliance_victory_type, respawn_flag_units, capture_any_flag,
 	            map_visible, unknown_1a72, plague_name, permit_plagues, plague_earliest_start, plague_variation,
 	            plague_duration, plague_strength, plague_grace_period, plague_max_occurrences, unknown_1b90,
-	            unknown_1b94, unknown_name, retain_culture, eruption_period, search_path, mp_base_time,
+	            unknown_1b94, scenario_name, retain_culture, eruption_period, search_path, mp_base_time,
 	            mp_city_time, mp_unit_time)
 
 	// The bit of `rules` that the loader sets for a scenario before 12.08
