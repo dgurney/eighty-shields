@@ -7366,6 +7366,12 @@ hi = 127
 evidence = [0x00608a15, 0x00608a1c, 0x006060a2, 0x00605fb6]
 why = "the character that the key slot (window_key_down's call, 0x00605fb6) passes with its key: a typed character's byte sign-extended (window_character, 0x00608a15, its call 0x00608a1c), or 0 for a key without one (window_raw_key_down, 0x006060a2)"
 
+["victory_status_scroll_dragged:s1"]
+lo = 0
+hi = 15
+evidence = [0x00542d4a, 0x00542dc8, 0x00542dfe, 0x00542e06, 0x0060d541, 0x0060d6fd, 0x0060dec1, 0x0066d468]
+why = "the ranking's vertical scrollbar passes a position within its range to slot 0xe8 (0x0066d468), clamped when dragged (0x0060d541) and forwarded as is (0x0060d6fd, 0x0060dec1). The ranking counts slots 1 through 31 (0x00542d4a, 0x00542dc8) and sets the range from zero to the listed count minus 16 (0x00542dfe, 0x00542e06)"
+
 ["victory_status_wheel:s0"]
 lo = -32768
 hi = 32767

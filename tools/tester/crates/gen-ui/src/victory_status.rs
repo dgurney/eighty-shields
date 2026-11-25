@@ -154,7 +154,8 @@ fn players_in_game(cx: &mut Cx) -> (i64, Vec<i64>) {
     // block limit (engine's MAX_BLOCKS) before it draws 571 rows of each of 31 civilizations' two turns. The
     // drawing's tests, which have the graph too, reach all 31.
     let most = if cx.ctx.function == "histograph_draw_graph" { 25 } else { 32 };
-    let many = cx.rng.random() < 0.3;
+    // 0x00542dcd only creates the scrollbar with more than 16 listed players.
+    let many = cx.rng.random() < 0.3 || cx.ctx.function == "victory_status_scroll_dragged";
     let n = if many { cx.rng.randrange(17, most) } else { cx.rng.randrange(2, 9) };
     let mut ids: Vec<i64> = (1..32).collect();
     // A random choice of n of the 31.
@@ -395,6 +396,8 @@ fn screen(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     // its M key turns to years (in a game counted in years).
     let pages = if point_games { 5 } else { 4 };
     let page = edge.map_or_else(|| cx.rng.randrange_to(pages), |e| (e as i64) % pages);
+    // 0x0054597f closes the scrollbar on the status page.
+    let page = if cx.ctx.function == "victory_status_scroll_dragged" { page.max(1) } else { page };
     data.put(PAGE, &d(page));
     let years = cx.rng.random() < 0.25;
     if years {
@@ -586,7 +589,10 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "victory-status-position" => {
             let a = screen(cx, None)?;
             let most = read32(cx.st, a + (SCROLL_BAR + BAR_RANGE + 4) as i64);
-            int(cx.rng.randrange_to(most + 1))
+            let before = read32(cx.st, a + SCROLL as i64);
+            // 0x0060d6d9 only notifies the parent when the position changed.
+            let next = cx.rng.randrange_to(most);
+            int(next + i64::from(next >= before))
         }
         // The wheel message carries ticks of 120. The JGL procedure
         // sign-extends its delta at 0x1003ca74 before forwarding it.
