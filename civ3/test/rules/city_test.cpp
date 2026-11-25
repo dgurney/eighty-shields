@@ -88,7 +88,8 @@ void test_disorder_damage(Harness& h) {
 	const Scenario scenario = the_scenario(ctx);
 	// A custom RULE record can set a 100 percent riot chance, the upper
 	// bound set by biq_rules_reset (0x005e7020).
-	scenario.rules().riot_chance() = 100;
+	RuleEdits<int32_t> rules;
+	rules.set(scenario.rules().riot_chance(), 100);
 	for (const City city : {niagara, capital}) {
 		// Unhappiness can move happy citizens straight to unhappy
 		// (city_yields.cpp, recompute_happiness, spread).

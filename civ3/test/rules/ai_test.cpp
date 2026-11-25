@@ -1504,7 +1504,8 @@ void test_captive_capital(Harness& h) {
 	// The original capture at 0x005b6ce0 creates the same separate
 	// Princess for China with either setting, since its race is Roman.
 	const bool default_allows = direct<units::can_rescue_captive>(ctx, horse);
-	setup.capture_any_flag() = 1;
+	RuleEdits<uint8_t> rules;
+	rules.set(setup.capture_any_flag(), 1);
 	const bool custom_allows = direct<units::can_rescue_captive>(ctx, horse);
 	h.require(custom_allows, "The custom BIQ setting allows the Horseman to carry this flag");
 	const int32_t race = flag.race(), type = flag.type();
