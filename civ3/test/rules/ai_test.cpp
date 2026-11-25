@@ -1424,6 +1424,63 @@ Unit spawn_port_unit(Context& ctx, City port, std::string_view name) {
 	return Unit::none(ctx);
 }
 
+void test_army_boarding(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_multiplayer.SAV");
+	const City port = direct<map::city_at>(ctx, 29, 55);
+	h.require(port && port.name().get() == "Madrid", "Madrid is the saved Spanish port");
+	// The debug creator can place an Army and stock units in the same city
+	// (0x004e6cb0). The ground AI tries to board an army before it looks
+	// for a ship (0x00450af1, 0x00452941).
+	const auto spawn = [&](std::string_view type) {
+		const Unit unit = spawn_port_unit(ctx, port, type);
+		h.require(static_cast<bool>(unit), "The port has the requested stock unit");
+		return int32_t{unit.id()};
+	};
+	const auto current = [&](int32_t id) { return find_unit(the_unit_list(ctx), id); };
+	const int32_t attacker = spawn("Modern Armor");
+	spawn("Carrier");
+	h.set_game_rng(seed);
+	h.set_crt_rng(seed);
+	// The original ground AI can ask for a carrier at its port
+	// (0x00450e20, 0x00452b41). The stock aircraft-only ship has room but
+	// cannot accept land units under the original Load rules (0x005c5bd0).
+	const Unit carrier = direct<units::ai_find_carrier>(ctx, current(attacker), port.x(), port.y());
+	h.check("unit_ai_find_carrier", "0x0044d1d0", "aircraft_carrier_refuses_ground_unit",
+	        Record().add("found", static_cast<bool>(carrier)).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	const auto board = [&](const char* name, int32_t unit_id, int32_t first, int32_t second) {
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		const Unit unit = current(unit_id);
+		const bool boarded = direct<units::ai_board_here>(ctx, unit);
+		const int32_t transport = unit.container();
+		h.check(name, Record().add("boarded", boarded)
+		        .add("first", transport >= 0 && transport == first).add("second", transport >= 0 && transport == second)
+		        .add("cargo", boarded ? direct<units::carried_count>(ctx, current(transport)) : 0)
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	};
+	board("no_army_in_city", attacker, -1, -1);
+	const int32_t first = spawn("Army"), second = spawn("Army");
+	const int32_t capacity = direct<units::capacity>(ctx, current(second));
+	h.require(capacity > 2, "The stock Army can take at least three units");
+	const auto load_member = [&](std::string_view name) {
+		const int32_t id = spawn(name);
+		const Unit army = current(second), member = current(id);
+		h.require(direct<units::can_load>(ctx, army, member), "The army has room for the member");
+		direct<units::load>(ctx, member, army);
+	};
+	// An army's movement is its slowest member's plus a move
+	// (0x005be470). The AI rejects a unit slower than the loaded army
+	// (0x00466b30), so a Rifleman must join before the faster tanks.
+	load_member("Rifleman");
+	h.require(direct<units::max_move_points>(ctx, current(attacker)) >= direct<units::max_move_points>(ctx, current(second)),
+	          "The tank can keep pace with the loaded army");
+	board("prefers_army_with_one_member", attacker, first, second);
+	for (int32_t count = direct<units::carried_count>(ctx, current(second)); count < capacity; ++count) load_member("Modern Armor");
+	h.require(direct<units::carried_count>(ctx, current(second)) == capacity, "The second army is full");
+	board("full_army_is_skipped", spawn("Modern Armor"), first, second);
+}
+
 void test_army_routes(Harness& h) {
 	Context& ctx = h.ctx();
 	for (const bool fill_army : {false, true}) {
@@ -1742,6 +1799,7 @@ void test_escort_scores(Harness& h) {
 }
 
 CIV3_RULE_TEST("ai", "city_sell_replaced", "0x00433d40", test_power_plant_replacement);
+CIV3_RULE_TEST("ai", "unit_ai_board_here", "0x0044d310", test_army_boarding);
 CIV3_RULE_TEST("ai", "unit_ai_army", "0x004557d0", test_army_routes);
 CIV3_RULE_TEST("ai", "unit_rescue_captive", "0x005c0b70", test_captive_capital);
 CIV3_RULE_TEST("ai", "player_ai_propaganda_target", "0x0044a630", test_espionage_targets);

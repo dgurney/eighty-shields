@@ -273,3 +273,7 @@ ai player_ai_propose_loan 0x0043c9b0 round_payment_up | fixture=saves/iroquois_g
 ai player_ai_propose_loan 0x0043c9b0 cannot_pay | fixture=saves/iroquois_growth_limit.SAV lender=8 lender_cities=2 made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_site_unclaimed 0x0044d450 across_wrapped_edge | west=0 east=98 y=50 free_before=true free_after=false rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_site_unclaimed 0x0044d450 across_flat_map | west=0 east=98 y=50 free_before=true free_after=true rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_find_carrier 0x0044d1d0 aircraft_carrier_refuses_ground_unit | found=false rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_board_here 0x0044d310 no_army_in_city | boarded=false first=false second=false cargo=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_board_here 0x0044d310 prefers_army_with_one_member | boarded=true first=false second=true cargo=2 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_board_here 0x0044d310 full_army_is_skipped | boarded=true first=true second=false cargo=1 rng=0x7fedcba9 crt_rng=0x7fedcba9
