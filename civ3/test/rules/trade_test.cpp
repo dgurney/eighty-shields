@@ -123,6 +123,42 @@ void test_gold_deals(Harness& h) {
 	        .add("scheduled", direct<players::gold_paid>(ctx, rival) - tribute).hex("rng", h.game_rng()));
 }
 
+void test_trade_embargo(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	constexpr int32_t first = 5, partner = 7, enemy = 2;
+	const Player importer = player(ctx, first), ally = player(ctx, partner), target = player(ctx, enemy);
+	const Game game = the_game(ctx);
+	constexpr uint32_t players = (1u << first) | (1u << partner) | (1u << enemy);
+	h.require((game.player_bits() & players) == players && !(game.human_players() & players),
+	          "The three saved civilizations are AI players");
+	h.require(!importer.at_war()[partner] && (ally.contact()[enemy] & Player::has_contact) &&
+	          !ally.embargoes()[enemy] && direct<players::can_sign_embargo>(ctx, importer, partner, enemy, false),
+	          "The original permits the two partners to agree an embargo");
+	h.require(direct<players::trade_route_to>(ctx, importer, enemy, true) &&
+	          direct<players::trade_route_to>(ctx, target, first, true), "The saved route is open in both directions");
+	// The original applies one Trade Embargo item for each partner
+	// (0x00502d90) and clears it at expiry (0x005035b0).
+	constexpr int32_t embargo = 2;
+	const auto record = [&](const char* name) {
+		h.check(name, Record().add("importer", first).add("partner", partner).add("target", enemy)
+		        .add("importer_signed", (importer.embargoes()[enemy] & (1u << partner)) != 0)
+		        .add("partner_signed", (ally.embargoes()[enemy] & (1u << first)) != 0)
+		        .add("route_out", direct<players::trade_route_to>(ctx, importer, enemy, true))
+		        .add("route_in", direct<players::trade_route_to>(ctx, target, first, true))
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	};
+	h.set_game_rng(seed);
+	h.set_crt_rng(seed);
+	record("open_trade_route");
+	direct<players::apply_deal_item>(ctx, importer, partner, embargo, enemy, 0);
+	direct<players::apply_deal_item>(ctx, ally, first, embargo, enemy, 0);
+	record("embargo_closes_both_routes");
+	direct<players::end_deal_item>(ctx, importer, partner, embargo, enemy, 0);
+	direct<players::end_deal_item>(ctx, ally, first, embargo, enemy, 0);
+	record("expiry_restores_both_routes");
+}
+
 void test_peace(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/iroquois_democracy_war_weary.SAV");
@@ -367,6 +403,7 @@ CIV3_RULE_TEST("trade", "player_apply_deal_item", "0x00502d90", test_gold_deals)
 CIV3_RULE_TEST("trade", "player_make_peace", "0x005025b0", test_peace);
 CIV3_RULE_TEST("trade", "player_establish_embassy", "0x0056b7d0", test_embassy);
 CIV3_RULE_TEST("trade", "player_trade_route_to", "0x0055e9b0", test_trade_routes);
+CIV3_RULE_TEST("trade", "player_trade_route_to", "0x0055e9b0", test_trade_embargo);
 CIV3_RULE_TEST("trade", "player_attitude_toward", "0x00440100", test_diplomatic_attitude);
 CIV3_RULE_TEST("trade", "player_tech_cost", "0x00569c10", test_research_costs);
 
