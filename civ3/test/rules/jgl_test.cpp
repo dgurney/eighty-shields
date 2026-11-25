@@ -2,6 +2,8 @@
 
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/native/drawing.h"
+#include "civ3/engine/native/engine_statics.h"
+#include "civ3/engine/native/sprites.h"
 #include "civ3/engine/native/surface.h"
 #include "civ3/engine/native/surface_drawing.h"
 #include "jgl/graphsy.h"
@@ -46,6 +48,27 @@ private:
 	Context& ctx_;
 	ScratchView<jgl::Sprite> storage_;
 };
+
+void test_file_icon_fallback(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_multiplayer.SAV");
+	// The file browser asks for blank 16-by-16 icons if jackal.pcx
+	// cannot be read (0x00629126, 0x0062913e, 0x00629152). The original
+	// passes the screen format's zero to JGL (0x005f8c1d).
+	const ScratchView<Sprite> storage(ctx);
+	const Sprite icon = direct<engine::sprite_construct>(ctx, storage.view());
+	const uint32_t status = direct<engine::sprite_create_screen>(ctx, icon, 16u, 16u);
+	const JglSprite drawable = drawing_sprite(ctx, icon);
+	h.require(static_cast<bool>(drawable), "The fallback creates a JGL sprite");
+	const gaddr<const uint32_t> format = direct<engine::screen_pixel_format>(ctx);
+	h.check("screen_pixel_format", "0x0062f2d0", "icon_format", Record().add("format", deref(ctx, format).get()));
+	h.check("blank_file_icon", Record().add("status", status).add("outer_width", icon.width().get())
+	        .add("outer_height", icon.height().get()).add("width", drawable.width(ctx))
+	        .add("height", drawable.height(ctx)).add("pitch", drawable.pitch(ctx)));
+	direct<engine::sprite_destruct>(ctx, icon);
+}
+
+CIV3_RULE_TEST("jgl", "sprite_create_screen", "0x005f8be0", test_file_icon_fallback);
 
 std::string pixels(Context& ctx, jgl::Surface surface) {
 	const Array<Field<uint8_t>, 0> indices = elements(ctx, gaddr<uint8_t>(surface.pixels().get()));
