@@ -3,6 +3,7 @@
 #include "civ3/game/ai.h"
 #include "civ3/game/ai_diplomacy.h"
 #include "civ3/game/attitude.h"
+#include "civ3/game/biq/building.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
@@ -597,6 +598,49 @@ void test_governor_assignment(Harness& h) {
 		h.check(setting.name, Record().add("specialists", city.population().specialists().get())
 		        .hex("worked", worked).add("food", city.yields()[City::food_surplus].get())
 		        .add("shields", city.yields()[City::shields_net].get()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
+void test_power_plant_replacement(Harness& h) {
+	Context& ctx = h.ctx();
+	for (const bool grant_hydro : {false, true}) {
+		h.load_save("saves/rome_multiplayer.SAV");
+		const City city = direct<map::city_at>(ctx, 29, 55);
+		const Game game = the_game(ctx);
+		h.require(city && city.name().get() == "Madrid" && !(game.human_players() & (1u << city.owner())),
+		          "Madrid is an AI city");
+		const Player owner = player(ctx, city.owner());
+		const Scenario scenario = the_scenario(ctx);
+		const auto building = [&](std::string_view name) {
+			for (int32_t i = 0; i < scenario.building_count(); ++i)
+				if (scenario.buildings()[static_cast<uint32_t>(i)].name().get() == name) return i;
+			return -1;
+		};
+		const int32_t factory = building("Factory"), coal = building("Coal Plant");
+		const int32_t hydro = building("Hydro Plant"), hoover = building("Hoover Dam");
+		h.require(factory >= 0 && coal >= 0 && hydro >= 0 && hoover >= 0 &&
+		          direct<game::wonder_city>(ctx, game, hoover) == -1,
+		          "The game has the stock power plants and the dam is unbuilt");
+		// City Form's debug B command adds these buildings through the same
+		// quiet call (0x0041f6d0). Hoover Dam grants Hydro Plants in its area.
+		direct<cities::add_or_remove_improvement>(ctx, city, factory, 1u, 1u);
+		direct<cities::add_or_remove_improvement>(ctx, city, coal, 1u, 1u);
+		if (grant_hydro) direct<cities::add_or_remove_improvement>(ctx, city, hoover, 1u, 1u);
+		const bool free_hydro = direct<cities::has_improvement>(ctx, city, hydro, true);
+		h.require(free_hydro == grant_hydro &&
+		          !direct<cities::has_improvement>(ctx, city, hydro, false) &&
+		          direct<cities::has_improvement>(ctx, city, coal, false), "Coal is owned and the grant supplies Hydro");
+		const auto treasury = [&] { return int64_t{owner.gold_key().get()} + owner.gold_rest().get(); };
+		const int64_t before = treasury();
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		// The AI's city upkeep calls the replacement-sale slot (0x00433d40).
+		city.sell_replaced(ctx);
+		h.check(grant_hydro ? "wonder_replaces_owned_plant" : "keeps_plant_without_wonder", Record()
+		        .add("paid", treasury() - before).add("owns_coal", direct<cities::has_improvement>(ctx, city, coal, false))
+		        .add("has_hydro", direct<cities::has_improvement>(ctx, city, hydro, true))
+		        .add("net_shields", city.yields()[City::shields_net].get())
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	}
 }
 
@@ -1519,6 +1563,7 @@ void test_escort_scores(Harness& h) {
 	h.require(recorded == 0xf, "The cases exercise transports, unarmed units, ordinary defenders and air defence");
 }
 
+CIV3_RULE_TEST("ai", "city_sell_replaced", "0x00433d40", test_power_plant_replacement);
 CIV3_RULE_TEST("ai", "unit_ai_army", "0x004557d0", test_army_routes);
 CIV3_RULE_TEST("ai", "unit_rescue_captive", "0x005c0b70", test_captive_capital);
 CIV3_RULE_TEST("ai", "player_ai_propaganda_target", "0x0044a630", test_espionage_targets);
