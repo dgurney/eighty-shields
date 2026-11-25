@@ -1530,7 +1530,18 @@ void test_captive_capital(Harness& h) {
 
 void test_settler_boarding(Harness& h) {
 	Context& ctx = h.ctx();
-	for (const bool with_ship : {true, false}) {
+	struct Case {
+		const char* name;
+		bool with_ship;
+		bool outside_port;
+	};
+	constexpr Case samples[] = {
+		{"boards_after_local_claims", true, false},
+		{"searches_landmass_without_transport", false, false},
+		{"walks_to_transport_in_madrid", true, true},
+		{"walks_to_site_without_transport", false, true},
+	};
+	for (const Case& sample : samples) {
 		h.load_save("saves/rome_multiplayer.SAV");
 		const City port = direct<map::city_at>(ctx, 29, 55);
 		h.require(port && port.name().get() == "Madrid" && !(the_game(ctx).human_players() & (1u << port.owner())),
@@ -1538,13 +1549,28 @@ void test_settler_boarding(Harness& h) {
 		// The debug creator can place the stock units in Madrid. The first
 		// three escorted settlers claim the sites within reach. The next
 		// searches for a ship before looking over the whole landmass (0x0045f630).
-		const Unit ship = with_ship ? spawn_port_unit(ctx, port, "Transport") : Unit::none(ctx);
-		h.require(!with_ship || static_cast<bool>(ship), "Madrid has an empty transport");
-		const char* last = with_ship ? "boards_after_local_claims" : "searches_landmass_without_transport";
-		const char* cases[] = {"first_claim", "second_claim", "third_claim", last};
+		const Unit ship = sample.with_ship ? spawn_port_unit(ctx, port, "Transport") : Unit::none(ctx);
+		h.require(!sample.with_ship || static_cast<bool>(ship), "Madrid has an empty transport");
+		const char* cases[] = {"first_claim", "second_claim", "third_claim", sample.name};
 		for (uint32_t i = 0; i < 4; ++i) {
-			const Unit settler = spawn_port_unit(ctx, port, "Settler");
-			const Unit guard = spawn_port_unit(ctx, port, "Rifleman");
+			const bool starts_outside = sample.outside_port && i == 3;
+			const int32_t x = starts_outside ? 30 : port.x().get(), y = starts_outside ? 54 : port.y().get();
+			const auto spawn = [&](const char* name, int32_t type) -> Unit {
+				if (!starts_outside) return spawn_port_unit(ctx, port, name);
+				const Scenario rules = the_scenario(ctx);
+				h.require(rules.unit_types()[type].name().get() == name, "The scenario has the stock settler and rifleman");
+				return direct<players::spawn_unit>(ctx, player(ctx, port.owner()), type, x, y, -1, -1, 1, 0, -1);
+			};
+			if (starts_outside) {
+				// The adjacent empty land can hold the last pair. The ship
+				// search can then find Madrid as another tile (0x0045fbc0).
+				const Tile here = direct<map::tile_at>(ctx, x, y);
+				const Tile harbour = direct<map::tile_at>(ctx, port.x(), port.y());
+				h.require(!here.is_water(ctx) && here.unit() == -1 && here.get_landmass(ctx) == harbour.get_landmass(ctx),
+				          "The settler starts on open land beside Madrid");
+			}
+			const Unit settler = spawn("Settler", 0);
+			const Unit guard = spawn("Rifleman", 124);
 			h.require(settler && guard && direct<units::seek_escortee>(ctx, guard, 13, 0u, 0u, 0u) &&
 			          guard.escortee() == settler.id(), "A rifleman joins the settler as escort");
 			const int32_t id = settler.id();
@@ -1553,8 +1579,13 @@ void test_settler_boarding(Harness& h) {
 			direct<units::ai_move_settler>(ctx, settler);
 			const Unit after = find_unit(the_unit_list(ctx), id);
 			h.require(static_cast<bool>(after), "The settler survives choosing where to go");
-			if (!with_ship && i < 3) continue;
-			h.check(cases[i], Record().add("x", after.x().get()).add("y", after.y().get())
+			if (i < 3 && (!sample.with_ship || sample.outside_port)) continue;
+			Record record;
+			if (starts_outside) {
+				record.add("start_x", x).add("start_y", y)
+				      .add("at_port", after.x() == port.x().get() && after.y() == port.y().get());
+			}
+			h.check(cases[i], record.add("x", after.x().get()).add("y", after.y().get())
 			        .add("target_x", after.target_x().get()).add("target_y", after.target_y().get())
 			        .add("aboard", ship && after.container() == ship.id()).add("state", after.state().get())
 			        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
