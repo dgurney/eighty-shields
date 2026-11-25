@@ -1719,6 +1719,81 @@ void test_naval_enslavement(Harness& h) {
 	}
 }
 
+void test_naval_flag_capture(Harness& h) {
+	Context& ctx = h.ctx();
+	for (const bool capture_any : {true, false}) {
+		h.load_save("saves/middle_ages_flags.SAV");
+		const Scenario scenario = the_scenario(ctx);
+		const Map map = the_map(ctx);
+		const IdList units = the_unit_list(ctx);
+		const Unit victim = find_unit(units, 183), captive = find_unit(units, 184);
+		constexpr uint32_t winner_id = 3;
+		const Player winner = player(ctx, winner_id);
+		h.require(victim && captive && captive.container() == victim.id() && captive.captive_race() != -1 &&
+		          direct<map::tile_at>(ctx, victim.x(), victim.y()).is_water(ctx) && victim.owner() != winner_id,
+		          "The saved Galley carries a captured flag at sea");
+		h.require((the_game(ctx).flags() & 0x24000) && scenario.game_setup().capture_any_flag(),
+		          "The original Middle Ages game enables naval flag capture");
+		direct<players::declare_war>(ctx, winner, victim.owner(), 0);
+		const int32_t ship_type = victim.type(), captive_type = captive.type(), captive_race = captive.captive_race();
+		const biq::UnitType type = scenario.unit_types()[ship_type];
+		h.require(type.unit_class() == biq::UnitType::sea, "The Galley is a sea unit");
+		// PRTO reads the unit actions and enslavement result (0x005e54b0).
+		// Give these Galleys a naval capture action, and vary the original
+		// GAME option for capturing any flag (0x005e26e0).
+		RuleEdits<uint32_t> actions;
+		const Field<uint32_t> special = type.actions()[biq::UnitType::special_actions];
+		actions.set(special, special.get() | 0x10040000u);
+		RuleEdits<int32_t> result;
+		result.set(type.enslave_results_in(), ship_type);
+		RuleEdits<uint8_t> options;
+		options.set(scenario.game_setup().capture_any_flag(), uint8_t{capture_any});
+
+		Scratch<int32_t> dx(ctx), dy(ctx);
+		Unit attacker = Unit::none(ctx);
+		for (int32_t n = 1; n <= 8; ++n) {
+			direct<map::neighbor_offset>(ctx, n, dx.ptr(), dy.ptr());
+			const int32_t x = direct<map::wrap_x>(ctx, map, victim.x() + dx.get());
+			const int32_t y = direct<map::wrap_y>(ctx, map, victim.y() + dy.get());
+			if (!direct<map::in_bounds>(ctx, map, x, y)) continue;
+			const Tile tile = direct<map::tile_at>(ctx, x, y);
+			if (!tile.is_water(ctx) || tile.unit() != -1) continue;
+			attacker = direct<players::spawn_unit>(ctx, winner, ship_type, x, y, -1, -1, 0, 0, -1);
+			break;
+		}
+		h.require(static_cast<bool>(attacker), "The rival Galley can attack from adjacent water");
+		// A veteran ship can reach Elite through the original victory
+		// promotion at 0x005bef00. Start from that experience level.
+		attacker.experience() = 3;
+		struct Counts { int32_t ships = 0, flags = 0, aboard = 0; };
+		const auto count = [&] {
+			Counts totals;
+			for (int32_t id = 0; id <= units.last(); ++id) {
+				const Unit unit = find_unit(units, id);
+				if (!unit || unit.owner() != winner_id) continue;
+				if (unit.type() == ship_type) ++totals.ships;
+				if (unit.type() != captive_type || unit.captive_race() != captive_race) continue;
+				++totals.flags;
+				const Unit carrier = find_unit(units, unit.container());
+				if (carrier && carrier.owner() == winner_id && carrier.type() == ship_type) ++totals.aboard;
+			}
+			return totals;
+		};
+		const Counts before = count();
+		h.set_game_rng(0x10000);
+		h.set_crt_rng(kSeedA);
+		// 0x005bef00 awards the ship and its flag before considering the
+		// ordinary capture roll. This seed misses the ordinary roll.
+		direct<units::score_kill>(ctx, attacker, victim, true);
+		const Counts after = count();
+		h.check(capture_any ? "captures_ship_and_carried_flag" : "ordinary_naval_capture_misses",
+		        Record().add("victim", victim.id().get()).add("flag", captive.id().get()).add("winner_owner", winner_id)
+		        .add("new_ships", after.ships - before.ships).add("new_flags", after.flags - before.flags)
+		        .add("aboard", after.aboard - before.aboard).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
+CIV3_RULE_TEST("combat", "unit_score_kill", "0x005bef00", test_naval_flag_capture);
 CIV3_RULE_TEST("combat", "fighter_fight", "0x004a53a0", test_army_attacker_switch);
 CIV3_RULE_TEST("combat", "unit_score_kill_privateer", "0x005bef00", test_naval_enslavement);
 CIV3_RULE_TEST("combat", "fighter_prefer_comparators", "0x004a11f0", test_prefer_comparators);

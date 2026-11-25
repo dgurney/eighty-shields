@@ -59,3 +59,5 @@ combat unit_score_kill 0x005bef00 score_kill_promotions_and_mgl | exp_after_roll
 combat unit_score_kill 0x005bef00 score_kill_golden_age | ga_before=-1 ga_after=25 exp_after=2 rng=0x1b45802c
 combat unit_score_kill 0x005bef00 naval_capture | new_units=1 elite_sea=true rng=0x00003039
 combat unit_score_kill 0x005bef00 naval_no_capture | new_units=0 elite_sea=true rng=0x4e6d3039
+combat unit_score_kill 0x005bef00 captures_ship_and_carried_flag | victim=183 flag=184 winner_owner=3 new_ships=1 new_flags=1 aboard=1 rng=0x00010000 crt_rng=0x0a12a151
+combat unit_score_kill 0x005bef00 ordinary_naval_capture_misses | victim=183 flag=184 winner_owner=3 new_ships=0 new_flags=0 aboard=0 rng=0x4e6d3039 crt_rng=0x13579bdf
