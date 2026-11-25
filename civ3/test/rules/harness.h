@@ -97,6 +97,13 @@ public:
 	virtual void set_crt_rng(uint32_t seed) = 0;
 	virtual uint32_t crt_rng() = 0;
 
+	// Queues input steps (platform/src/autotest.cpp's syntax, untimed, e.g.
+	// "key RETURN" or "click 512 400; wait idle; key ESCAPE") that the game's
+	// message pump runs in order once the game next waits for input. A case queues what the player would do before
+	// calling a function that runs a modal loop, which returns once the
+	// input ends it, as it would in play.
+	virtual void queue_input(std::string_view steps) = 0;
+
 	// Fails the current test immediately if `condition` is false.
 	virtual void require(bool condition, std::string_view detail) = 0;
 

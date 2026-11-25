@@ -262,6 +262,13 @@ public:
 	void set_game_rng(uint32_t seed) override { civ3::the_game(cpu_).random().state() = seed; }
 	uint32_t game_rng() override { return civ3::the_game(cpu_).random().state().get(); }
 
+	// Every modal loop starts with game_prepare_screens (0x00626a20, from
+	// window_run_modal at 0x00605400), whose pump_discard_keys drops input
+	// already pending: the steps wait until the loop waits for input.
+	void queue_input(std::string_view steps) override {
+		platform::host::autotest::load_script("wait idle; " + std::string(steps), "rule case input");
+	}
+
 	void set_crt_rng(uint32_t seed) override { civ3::direct<civ3::crt::srand>(cpu_, seed); }
 	uint32_t crt_rng() override {
 #ifdef CIV3_RULE_TEST_REFERENCE
@@ -545,6 +552,12 @@ int main(int argc, char** argv) {
 		} catch (const std::exception& e) {
 			harness.add_failure();
 			std::fprintf(stderr, "FAIL exception in %s/%s: %s\n", t->group, t->fn_name, e.what());
+		}
+		// Input a case queued that no modal loop took would reach a later
+		// case's screens.
+		if (platform::host::autotest::discard_steps()) {
+			harness.add_failure();
+			std::fprintf(stderr, "FAIL %s/%s: queued input left untaken\n", t->group, t->fn_name);
 		}
 		if (first_failure && harness.failures() > 0) break;
 	}

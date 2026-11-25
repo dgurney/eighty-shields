@@ -13,6 +13,14 @@ struct Cpu;
 namespace platform::host::autotest {
 
 void init(); // parses CIV3R_SCRIPT, opens CIV3R_CONTROL; exits with an error if either fails
+// Queues ';'-separated steps after those already queued, as CIV3R_SCRIPT's are;
+// exits with an error naming `where` if one is malformed. The rule runner's
+// cases queue the input a modal loop they start waits for.
+void load_script(const std::string& text, const std::string& where);
+// Drops the steps not yet done, and the one running; whether there were any.
+// The rule runner calls it after each case, which fails where its input was
+// not all taken.
+bool discard_steps();
 void tick(); // runs due steps; main thread. Blocks for the controller's next step in deterministic mode.
 uint64_t next_due_us(); // when the running or next step may be done, UINT64_MAX if none
 // The main thread looked for input and found none (`c` at the call): it

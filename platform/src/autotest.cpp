@@ -947,6 +947,13 @@ void load_script(const std::string& text, const std::string& where) {
 	RC_INFO("autotest: %zu scripted steps", g_steps.size());
 }
 
+bool discard_steps() {
+	const bool any = !g_steps.empty() || g_active;
+	g_steps.clear();
+	g_active.reset();
+	return any;
+}
+
 void init() {
 	profile::interval(profile::Phase::Startup, 1);
 	if (std::getenv("CIV3R_NATIVE_PROFILE")) rc::at_process_exit(profile::write);
