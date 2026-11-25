@@ -468,4 +468,22 @@ void test_map_coordinates(Harness& h) {
 
 CIV3_RULE_TEST("scenario", "map_tile", "0x005d16a0", test_map_coordinates);
 
+void test_legacy_date_wrong_record(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	const Date date = the_game(ctx).date();
+	h.require(date.io().size() > 0, "The loaded game has a date with a saved block");
+	const int32_t year = date.year();
+	// The version-one GAME reader calls the DATE slot at 0x00538cb4.
+	// A corrupt save can put another record
+	// there. The original passes this failure to DataIO at 0x005df7cf.
+	constexpr char wrong_record[] = {'T', 'U', 'R', 'N', 4, 0, 0, 0, 0, 0, 0, 0};
+	const ScratchString record(ctx, std::string_view(wrong_record, sizeof(wrong_record)));
+	const uint32_t consumed = date.read_old_record(ctx, gaddr<const void>(record.ptr().addr));
+	h.check("wrong_tag_keeps_date", Record().add("consumed", consumed)
+	        .add("error", date.io().last_error().get()).add("year_unchanged", date.year() == year));
+}
+
+CIV3_RULE_TEST("scenario", "date_copy_record", "0x005df7a0", test_legacy_date_wrong_record);
+
 } // namespace

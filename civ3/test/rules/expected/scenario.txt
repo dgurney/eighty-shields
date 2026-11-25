@@ -1,5 +1,6 @@
 # Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
 # Format: <group> <function> <orig_addr> <case> | <key=value ...>
+scenario date_copy_record 0x005df7a0 wrong_tag_keeps_date | consumed=0 error=4 year_unchanged=true
 scenario scenario_set_up 0x005940f0 writes-cleared-title-and-description | major=12 minor=8 title_nonzero=0 description_nonzero=0
 scenario terrains_read 0x00596490 civ3_0 | major=4 minor=1 resources=22 has_resource_mask=true causes_disease=0 disease_strength=50 disease_cured=0 impassable=0 wheeled_impassable=0 landmark=1 landmark_matches_name=true landmark_food=0 landmark_movement=1 landmark_defence=10
 scenario terrains_read 0x00596490 civ3_4 | major=4 minor=1 resources=22 has_resource_mask=true causes_disease=1 disease_strength=50 disease_cured=1 impassable=0 wheeled_impassable=0 landmark=0 landmark_matches_name=true landmark_food=3 landmark_movement=1 landmark_defence=10

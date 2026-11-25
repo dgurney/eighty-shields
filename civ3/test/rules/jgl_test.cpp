@@ -3,6 +3,7 @@
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/native/drawing.h"
 #include "civ3/engine/native/engine_statics.h"
+#include "civ3/engine/native/pcx.h"
 #include "civ3/engine/native/sprites.h"
 #include "civ3/engine/native/surface.h"
 #include "civ3/engine/native/surface_drawing.h"
@@ -432,5 +433,30 @@ void test_engine_keyed_copy(Harness& h) {
 CIV3_RULE_TEST("jgl", "surface_draw_dotted_frame_rect", "0x00600b00", test_dotted_frames);
 CIV3_RULE_TEST("jgl", "surface_set_clip_size", "0x005fcad0", test_engine_clip);
 CIV3_RULE_TEST("jgl", "surface_copy_keyed", "0x005fcb50", test_engine_keyed_copy);
+
+void test_popup_picture_size(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_multiplayer.SAV");
+	struct Case {
+		const char* name;
+		const char* file;
+	};
+	// 0x0061134d reads the popup script's picture path. With no
+	// extension the original tries the language's default. A script may
+	// also name missing files or files without a PCX header.
+	for (const Case example : {
+	         Case{"explicit_extension", "Art\\file.pcx"},
+	         Case{"default_extension", "Art\\file"},
+	         Case{"malformed_picture", "Text\\labels.txt"},
+	         Case{"missing_picture", "Art\\rule-test-missing-picture.pcx"},
+	     }) {
+		const ScratchString path(ctx, example.file);
+		Scratch<uint32_t> width(ctx, 1111u), height(ctx, 2222u);
+		const uint32_t status = direct<engine::pcx_image_size>(ctx, path.ptr(), width.ptr(), height.ptr());
+		h.check(example.name, Record().add("status", status).add("width", width.get()).add("height", height.get()));
+	}
+}
+
+CIV3_RULE_TEST("jgl", "pcx_image_size", "0x006003f0", test_popup_picture_size);
 
 } // namespace
