@@ -1783,12 +1783,27 @@ void test_leader_rolls(Harness& h) {
 
 CIV3_RULE_TEST("combat", "unit_score_kill", "0x005bef00", test_leader_rolls);
 
+Unit spawn_galley_near(Context& ctx, Player owner, Unit target) {
+	const Map map = the_map(ctx);
+	Scratch<int32_t> dx(ctx), dy(ctx);
+	for (int32_t direction = 1; direction <= 8; ++direction) {
+		direct<map::neighbor_offset>(ctx, direction, dx.ptr(), dy.ptr());
+		const int32_t x = direct<map::wrap_x>(ctx, map, target.x() + dx.get());
+		const int32_t y = direct<map::wrap_y>(ctx, map, target.y() + dy.get());
+		if (!direct<map::in_bounds>(ctx, map, x, y)) continue;
+		const Tile tile = direct<map::tile_at>(ctx, x, y);
+		if (!tile.is_water(ctx) || tile.unit() != -1) continue;
+		// The debug unit creator calls this spawn at 0x004e6cb0.
+		return direct<players::spawn_unit>(ctx, owner, target.type(), x, y, -1, -1, 0, 0, -1);
+	}
+	return Unit::none(ctx);
+}
+
 void test_naval_flag_capture(Harness& h) {
 	Context& ctx = h.ctx();
 	for (const bool capture_any : {true, false}) {
 		h.load_save("saves/middle_ages_flags.SAV");
 		const Scenario scenario = the_scenario(ctx);
-		const Map map = the_map(ctx);
 		const IdList units = the_unit_list(ctx);
 		const Unit victim = find_unit(units, 183), captive = find_unit(units, 184);
 		constexpr uint32_t winner_id = 3;
@@ -1813,18 +1828,7 @@ void test_naval_flag_capture(Harness& h) {
 		RuleEdits<uint8_t> options;
 		options.set(scenario.game_setup().capture_any_flag(), uint8_t{capture_any});
 
-		Scratch<int32_t> dx(ctx), dy(ctx);
-		Unit attacker = Unit::none(ctx);
-		for (int32_t n = 1; n <= 8; ++n) {
-			direct<map::neighbor_offset>(ctx, n, dx.ptr(), dy.ptr());
-			const int32_t x = direct<map::wrap_x>(ctx, map, victim.x() + dx.get());
-			const int32_t y = direct<map::wrap_y>(ctx, map, victim.y() + dy.get());
-			if (!direct<map::in_bounds>(ctx, map, x, y)) continue;
-			const Tile tile = direct<map::tile_at>(ctx, x, y);
-			if (!tile.is_water(ctx) || tile.unit() != -1) continue;
-			attacker = direct<players::spawn_unit>(ctx, winner, ship_type, x, y, -1, -1, 0, 0, -1);
-			break;
-		}
+		const Unit attacker = spawn_galley_near(ctx, winner, victim);
 		h.require(static_cast<bool>(attacker), "The rival Galley can attack from adjacent water");
 		// A veteran ship can reach Elite through the original victory
 		// promotion at 0x005bef00. Start from that experience level.
@@ -1857,6 +1861,60 @@ void test_naval_flag_capture(Harness& h) {
 	}
 }
 
+void test_return_flag_from_sunk_transport(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/middle_ages_flags.SAV");
+	const IdList units = the_unit_list(ctx);
+	const Unit galley = find_unit(units, 183), carrier = find_unit(units, 184);
+	const Scenario scenario = the_scenario(ctx);
+	const biq::GameSetup setup = scenario.game_setup();
+	h.require(galley && carrier && carrier.container() == galley.id() && carrier.captive_race() != -1 &&
+	          direct<map::tile_at>(ctx, galley.x(), galley.y()).is_water(ctx) && setup.capture_any_flag(),
+	          "The saved Galley carries a relic bearer at sea");
+	const int32_t flag_type = carrier.captive_type();
+	const biq::Civilization flag_civ = scenario.civilizations()[carrier.captive_race()];
+	const int32_t flag_owner = static_cast<int8_t>(direct<biq::civilization::player>(ctx, flag_civ));
+	h.require(flag_owner > 0, "The relic belongs to an active civilization");
+	const City capital = find_city(the_city_list(ctx), player(ctx, flag_owner).capital());
+	h.require(static_cast<bool>(capital), "The relic's civilization has its capital");
+	const auto count_home_flags = [&] {
+		return count_units_if(ctx, [&](Unit flag) {
+			return flag.owner() == flag_owner && flag.type() == flag_type &&
+			       flag.x() == capital.x().get() && flag.y() == capital.y().get();
+		});
+	};
+
+	const Player franks = player(ctx, 3);
+	h.require(galley.owner() != franks.id(), "The Frankish ship can attack the German transport");
+	direct<players::declare_war>(ctx, franks, galley.owner(), 0);
+	h.require(franks.at_war()[galley.owner()], "The original declaration puts the ships at war");
+	const Unit attacker = spawn_galley_near(ctx, franks, galley);
+	h.require(static_cast<bool>(attacker), "A Frankish Galley can approach over clear water");
+	const int32_t direction = neighbor_dir(ctx, attacker.x(), attacker.y(), galley.x(), galley.y());
+	h.require(direction > 0 && direction <= 8, "The Galleys are adjacent");
+
+	// With the GAME option to capture any flag off (0x005e26e0),
+	// the passenger's death at sea returns the flag through 0x005bbdb7.
+	RuleEdits<uint8_t> options;
+	options.set(setup.capture_any_flag(), 0);
+	// Earlier combat can leave a transport at its last hit point.
+	galley.damage() = direct<units::max_hit_points>(ctx, galley) - 1;
+	// PRTO permits a custom ship attack (0x005e54b0). High attack
+	// against normal defence makes the sinking reproducible.
+	RuleEdits<int32_t> stats;
+	stats.set(scenario.unit_types()[attacker.type()].attack(), 99);
+	disable_animations(ctx);
+	h.set_game_rng(1u);
+	h.set_crt_rng(kSeedA);
+	const int32_t initial = count_home_flags();
+	const bool won = direct<fighter::fight>(ctx, the_fighter(ctx), attacker, direction, Unit::none(ctx));
+	h.check("flag_returned_from_sunken_transport", Record().add("won", won)
+	        .add("transport_lost", !find_unit(units, 183)).add("carrier_lost", !find_unit(units, 184))
+	        .add("flag_owner", flag_owner).add("capital", capital.name().get())
+	        .add("returned", count_home_flags() - initial).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+}
+
+CIV3_RULE_TEST("combat", "player_spawn_at_capital", "0x0056afb0", test_return_flag_from_sunk_transport);
 CIV3_RULE_TEST("combat", "unit_score_kill", "0x005bef00", test_naval_flag_capture);
 CIV3_RULE_TEST("combat", "fighter_fight", "0x004a53a0", test_army_attacker_switch);
 CIV3_RULE_TEST("combat", "unit_score_kill_privateer", "0x005bef00", test_naval_enslavement);

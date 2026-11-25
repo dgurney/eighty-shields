@@ -47,6 +47,7 @@ combat fighter_fight 0x004a53a0 fight_empty_tile | won=true rng=0x13579bdf
 combat fighter_prefer_comparators 0x004a11f0 prefer_defender_matrix | vs_none_pos=true vs_none_zero_pos=false vs_none_zero_any=true stronger=true weaker=false tie_a_vs_b=true tie_b_vs_a=false king_vs_norm=0 norm_vs_king=1 rng=0x13579bdf
 combat fighter_prefer_comparators 0x004a11f0 prefer_attacker_matrix | vs_none_pos=true vs_none_zero_pos=false vs_none_zero_any=true stronger=true weaker=false tie_a_vs_b=true tie_b_vs_a=false rng=0x13579bdf
 combat fighter_prefer_comparators 0x004a11f0 prefer_weaker_defender_matrix | vs_none_pos=false vs_none_zero_pos=false vs_none_zero_any=true weaker=true stronger=false tie_a_vs_b=false tie_b_vs_a=true king_vs_norm=1 norm_vs_king=0 rng=0x13579bdf
+combat player_spawn_at_capital 0x0056afb0 flag_returned_from_sunken_transport | won=true transport_lost=true carrier_lost=true flag_owner=2 capital=Regensburg returned=1 rng=0x967eb0e7 crt_rng=0xdf240726
 combat unit_army_fighter 0x005bce60 army_fighter_non_army | is_self=true rng=0x13579bdf
 combat unit_army_fighter 0x005bce60 army_fighter_damage_shares | max_hp=6 atk_0=41 def_0=120 atk_3=120 def_3=41 atk_5=120 def_5=41 rng=0x13579bdf
 combat unit_nuke 0x005b3d10 nuke_blast_direct | prep_ok=true icbm_gone=true events_delta=1 pop_before=1 pop_after=1 nuked_by=1 rng=0x17ad2af5
