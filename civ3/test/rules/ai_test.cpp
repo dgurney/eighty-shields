@@ -33,6 +33,62 @@ using namespace civ3::rule_test;
 
 constexpr uint32_t seed = 0x7fedcba9;
 
+void test_garrison(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_city_wonders.SAV");
+	const City washington = direct<map::city_at>(ctx, 48, 56);
+	h.require(washington && washington.name().get() == "Washington" && washington.owner() == 5,
+	          "Washington belongs to the saved AI");
+	const Player america = player(ctx, washington.owner()), rome = player(ctx, 1);
+	h.require(!america.at_war()[1], "The two capitals' rulers are at peace");
+	const auto count = [&] {
+		return direct<map::count_units_at>(ctx, washington.x(), washington.y(), 3, 1, -1, -1);
+	};
+	int32_t defender_type = -1;
+	for (int32_t i = 0; i < the_scenario(ctx).unit_type_count(); ++i) {
+		const biq::UnitType type = the_scenario(ctx).unit_types()[static_cast<uint32_t>(i)];
+		if (type.name().get() == "Infantry" && (type.ai_strategies() & 2u)) {
+			defender_type = i;
+			break;
+		}
+	}
+	h.require(defender_type >= 0, "The saved rules contain defensive Infantry");
+	const int32_t wanted = washington.defenders_wanted(ctx);
+	h.require(wanted > 2 && count() < wanted - 1,
+	          "Washington has room to build to the peacetime garrison threshold");
+
+	// City production reads the shortfall at 0x0042bd50. The fleet
+	// uses 0x00435260 to decide whether to leave its harbour guarded.
+	const auto check = [&](const char* name) {
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		const int32_t any = direct<cities::defenders_short>(ctx, washington, -1);
+		const int32_t strong = direct<cities::defenders_short>(ctx, washington, defender_type);
+		const bool enough = direct<cities::ai_enough_defenders>(ctx, washington);
+		h.check(name, Record().add("at_war", america.at_war()[1].get()).add("present", count())
+		        .add("wanted", washington.defenders_wanted(ctx)).add("short_any", any)
+		        .add("short_inf", strong).add("enough", enough)
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	};
+	const auto add = [&](Player owner, int32_t x, int32_t y) {
+		const Unit unit = direct<players::spawn_unit>(ctx, owner, defender_type, x, y, -1, -1, 1, 0, -1);
+		h.require(static_cast<bool>(unit), "The debug creator at 0x004e6cb0 can add Infantry in the saved world");
+	};
+	check("peacetime_short");
+	for (int32_t i = count(); i < wanted - 1; ++i) add(america, washington.x(), washington.y());
+	h.require(count() == wanted - 1, "The garrison has one less than the requested wartime number");
+	check("peacetime_one_fewer");
+	direct<players::declare_war>(ctx, rome, 5, 0);
+	add(rome, 46, 54);
+	h.require(america.at_war()[1] && direct<players::find_enemy_near>(ctx, america,
+	          washington.x(), washington.y(), true, true, false, false, false, 0x31, gaddr<int32_t>(0u)),
+	          "A visible enemy is in range of the wartime garrison check");
+	check("war_with_same_garrison");
+	add(america, washington.x(), washington.y());
+	h.require(count() == wanted, "The added Infantry brings the garrison to its threshold");
+	check("war_at_threshold");
+}
+
 void test_air_risk(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_sam_interception.SAV");
@@ -2300,6 +2356,7 @@ CIV3_RULE_TEST("ai", "player_best_government", "0x004448f0", test_government_cho
 CIV3_RULE_TEST("ai", "player_consider_revolution", "0x00444a10", test_revolution_choices);
 CIV3_RULE_TEST("ai", "player_consider_mobilization", "0x00444b80", test_mobilization_choices);
 CIV3_RULE_TEST("ai", "player_best_target_city", "0x00443f80", test_city_targets);
+CIV3_RULE_TEST("ai", "city_ai_enough_defenders", "0x00435260", test_garrison);
 CIV3_RULE_TEST("ai", "city_ai_choose_production", "0x0042c8a0", test_production_choice);
 CIV3_RULE_TEST("ai", "city_ai_unit_value", "0x0042c030", test_unit_treasury_value);
 CIV3_RULE_TEST("ai", "city_ai_rush_unit", "0x00436a10", test_ai_rush_unit);
