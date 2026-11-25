@@ -119,7 +119,7 @@ void send_step_to_all(rc::Cpu& c) {
 // The steps' interval of the rules' times (biq::GameSetup's mp_base_time,
 // mp_unit_time and mp_city_time) for the most idle units and cities of a
 // player: doubled where the setup's timer is 0 and three quarters where it
-// is 2, then doubled again, and halved in a PBEM game (kind 2).
+// is 2, then doubled again, and halved in a Turnless game (type 2).
 int32_t interval_of(const rc::Cpu& c, MpObject mp) {
 	const biq::GameSetup rules = the_scenario(c).game_setup();
 	int32_t v = rules.mp_base_time() + rules.mp_unit_time() * mp.most_idle_units() +

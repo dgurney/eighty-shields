@@ -724,7 +724,7 @@ why = "a network game's steps' interval: the host's go (0x00468039) and the held
 evidence = [0x00468039, 0x0047003b]
 
 [mp_send_world]
-why = "a PBEM game's resend of the units and cities at a go: the host's go (0x00467fae) and a client's (0x00468e3a) call it where the game is of kind 2 (globals::mp_game_type, 0x00467f97); no session plays a network game"
+why = "the host and client resend units and cities only in a Turnless game, type 2 (0x00467f97 and 0x00468e25). The staging picker skips Turnless at 0x0048ace5, mp_object_read changes a saved type 2 to 0 at 0x004695e3, and mp_session_run overwrites the command-line type from the network object at 0x00486724. Connected peers receive the host's setup."
 evidence = [0x00467fae, 0x00468e3a, 0x00467f97]
 
 [mp_game_poll]

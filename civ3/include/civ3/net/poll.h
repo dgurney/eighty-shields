@@ -194,9 +194,9 @@ void weigh_players(rc::Cpu& c, MpObject self);
 // (0x0046f7b0, mp_step_interval) The steps' interval, or -1 where the
 // setup's timer (globals::mp_turn_timer) is -1. Its argument is unread.
 int32_t step_interval(rc::Cpu& c, MpObject self, int32_t unused);
-// (0x0046f4d0, mp_send_world) The host's go of a PBEM game (kind 2): the
-// step sent unless the queue holds one, then every human player's units and
-// cities.
+// (0x0046f4d0, mp_send_world) When the host or client begins a Turnless
+// game (type 2), send the step unless the queue holds one, then every
+// human player's units and cities.
 void send_world(rc::Cpu& c, MpObject self);
 
 } // namespace net

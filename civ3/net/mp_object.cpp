@@ -111,8 +111,7 @@ MpObject delete_object(rc::Cpu& c, MpObject self, uint32_t flags) {
 }
 
 int32_t read(rc::Cpu& c, MpObject self, gaddr<CrtFile> file) {
-	// The game type that a load does not keep: 2 [guess: a game played
-	// live], which it reads as 0.
+	// Reading a Turnless game (type 2) restores it as Simultaneous (type 0).
 	constexpr int32_t unkept_type = 2;
 	const int32_t result = static_cast<int32_t>(civ3::direct<civ3::engine::dataio_read>(c,
 		civ3::DataIO(c, self.addr), file.addr));
