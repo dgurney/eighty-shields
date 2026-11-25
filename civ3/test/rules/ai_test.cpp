@@ -1386,6 +1386,110 @@ void test_wrapped_site_claim(Harness& h) {
 
 CIV3_RULE_TEST("ai", "unit_site_unclaimed", "0x0044d450", test_wrapped_site_claim);
 
+void test_site_occupancy(Harness& h) {
+	Context& ctx = h.ctx();
+	constexpr int32_t x = 46, y = 60, america = 5, rome = 1, rifleman = 124;
+	struct Sample {
+		const char* name;
+		int32_t occupant;
+	};
+	for (const Sample& sample : {Sample{"unoccupied_neighbour", -1}, Sample{"friendly_neighbour", america},
+	                            Sample{"foreign_neighbour", rome}}) {
+		h.load_save("saves/rome_borders_buildings.SAV");
+		const Map map = the_map(ctx);
+		const biq::UnitType type = the_scenario(ctx).unit_types()[rifleman];
+		h.require(type.name().get() == "Rifleman", "Rome and America have the stock Rifleman type");
+		// This is the existing American city-site case with three
+		// foreign-owned tiles. Choose an empty neutral adjacent land
+		// tile whose occupant can change without adding foreign land.
+		Scratch<int32_t> dx(ctx), dy(ctx);
+		int32_t nx = -1, ny = -1;
+		for (int32_t i = 1; i < 9; ++i) {
+			direct<map::neighbor_offset>(ctx, i, dx.ptr(), dy.ptr());
+			const int32_t tx = x + dx.get(), ty = y + dy.get();
+			h.require(direct<map::in_bounds>(ctx, map, tx, ty), "The site is away from the map edge");
+			const Tile tile = direct<map::tile_at>(ctx, tx, ty);
+			if (tile.is_water(ctx) || tile.get_territory(ctx) != 0 || tile.unit() != -1 || tile.city_area() != -1) continue;
+			nx = tx;
+			ny = ty;
+			break;
+		}
+		h.require(nx >= 0, "An unoccupied neutral land tile adjoins the site");
+		if (sample.occupant >= 0) {
+			// The game's debug creator can place a Rifleman on neutral
+			// land for either owner (0x004e6cb0).
+			const Unit unit = direct<players::spawn_unit>(ctx, player(ctx, sample.occupant), rifleman, nx, ny, -1, -1, 0, 0, -1);
+			h.require(static_cast<bool>(unit), "The Rifleman occupies the neutral tile");
+		}
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		// The original site scorer asks 0x0056d340 for visible combat
+		// occupants in the city area and subtracts foreign occupiers.
+		const int32_t occupant = direct<map::combat_occupier_at>(ctx, nx, ny, america, true);
+		const int32_t value = direct<ai::city_site_value>(ctx, the_game(ctx), x, y, america, false, gaddr<int32_t>{});
+		h.check(sample.name, Record().add("neighbor_x", nx).add("neighbor_y", ny).add("occupant", occupant)
+		        .add("value", value).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
+CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_site_occupancy);
+
+void test_vertical_site_claim(Harness& h) {
+	Context& ctx = h.ctx();
+	for (const bool wraps : {true, false}) {
+		h.load_save("saves/persia_before_first_city.SAV");
+		const Map map = the_map(ctx);
+		const Player persia = player(ctx, 1);
+		const Unit saved = find_unit(the_unit_list(ctx), 0);
+		h.require(saved && saved.owner() == persia.id(), "The saved start has Persia's settler");
+		// WMAP allows north-south wrapping independently of east-west
+		// wrapping (0x005d9580). Add legal grassland at both ends via
+		// the terrain setter and then renumber the landmasses (0x005eb7d0).
+		const uint32_t flat = map.wrap_flags() & ~Map::wraps_y;
+		RuleEdits<uint32_t> flags;
+		flags.set(map.wrap_flags(), wraps ? flat | Map::wraps_y : flat);
+		const int32_t center = (map.width() / 2) & ~1;
+		const int32_t south = map.height() - 1, south_x = center + (south & 1);
+		for (int32_t y = 0; y <= south; ++y) {
+			if (y > 5 && y < south - 5) continue;
+			for (int32_t x = center - 8 + (y & 1); x <= center + 8; x += 2) {
+				const Tile tile = direct<map::tile_at>(ctx, x, y);
+				h.require(tile.unit() == -1, "The custom terrain alters no saved unit's tile");
+				tile.set_resource(ctx, -1);
+				tile.set_terrain_at(ctx, Tile::grassland, -1, -1);
+			}
+		}
+		direct<map::find_landmasses>(ctx, map);
+		for (const int32_t y : {0, south}) {
+			const int32_t x = center + (y & 1);
+			h.require(direct<ai::city_site_value>(ctx, the_game(ctx), x, y, persia.id(), false, gaddr<int32_t>{}) > 0,
+			          "Both ends of the map offer a legal site");
+		}
+		// The original debug creator at 0x004e6cb0 puts each settler on
+		// its site. The target setter gives the northern one its claim.
+		const int32_t type = saved.type();
+		const Unit north = direct<players::spawn_unit>(ctx, persia, type, center, 0, -1, -1, 1, 0, -1);
+		const Unit other = direct<players::spawn_unit>(ctx, persia, type, south_x, south, -1, -1, 1, 0, -1);
+		h.require(north && other, "Both settlers start on their city sites");
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		const bool before = direct<units::site_unclaimed>(ctx, other, south_x, south);
+		direct<units::set_target>(ctx, north, center, 0);
+		h.require(north.target_x() == center && north.target_y() == 0, "The northern settler claims its site");
+		const bool after = direct<units::site_unclaimed>(ctx, other, south_x, south);
+		// The original's diagonal distance at 0x0044d450 puts these
+		// two nearby sites on opposite sides of the five-tile cutoff.
+		const bool four = direct<units::site_unclaimed>(ctx, other, center + 6, 0);
+		const bool five = direct<units::site_unclaimed>(ctx, other, center + 7, 1);
+		h.check(wraps ? "across_wrapped_poles" : "across_flat_poles", Record().add("north_x", center)
+		        .add("south_x", south_x).add("south_y", south).add("free_before", before).add("free_after", after)
+		        .add("four_away_free", four).add("five_away_free", five)
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
+CIV3_RULE_TEST("ai", "unit_site_unclaimed", "0x0044d450", test_vertical_site_claim);
+
 void test_nearby_opponents(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_borders_buildings.SAV");

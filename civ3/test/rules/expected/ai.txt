@@ -277,3 +277,8 @@ ai unit_ai_find_carrier 0x0044d1d0 aircraft_carrier_refuses_ground_unit | found=
 ai unit_ai_board_here 0x0044d310 no_army_in_city | boarded=false first=false second=false cargo=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_ai_board_here 0x0044d310 prefers_army_with_one_member | boarded=true first=false second=true cargo=2 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_ai_board_here 0x0044d310 full_army_is_skipped | boarded=true first=true second=false cargo=1 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai game_city_site_value 0x00442480 unoccupied_neighbour | neighbor_x=47 neighbor_y=61 occupant=-1 value=999993 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai game_city_site_value 0x00442480 friendly_neighbour | neighbor_x=47 neighbor_y=61 occupant=5 value=999993 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai game_city_site_value 0x00442480 foreign_neighbour | neighbor_x=47 neighbor_y=61 occupant=1 value=999992 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_site_unclaimed 0x0044d450 across_wrapped_poles | north_x=50 south_x=51 south_y=99 free_before=true free_after=false four_away_free=false five_away_free=true rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_site_unclaimed 0x0044d450 across_flat_poles | north_x=50 south_x=51 south_y=99 free_before=true free_after=true four_away_free=false five_away_free=true rng=0x7fedcba9 crt_rng=0x7fedcba9
