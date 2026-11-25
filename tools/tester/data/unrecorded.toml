@@ -71,16 +71,16 @@ why = "the setup's saved game sent to a machine that lacks it: the setup's handl
 evidence = [0x0049132b]
 
 [mp_send_rules_file]
-why = "the rules sent to a machine that joined a network game's session: the records' send calls it (0x0048f8f5); no session plays a network game"
-evidence = [0x0048f8f5]
+why = "the only call is in mp_send_records (0x0048f8f5). Its sole original caller passes mode 1 at 0x0048ba2c. That mode returns if the pending byte is clear. Only mode 2 sets the byte, so this call is unreachable in a session"
+evidence = [0x0048ba2c, 0x0048ba36, 0x0048f7fe, 0x0048f80f, 0x0048f816, 0x0048f8f5]
 
 [mp_send_scenario_file]
 why = "the scenario sent to a machine of a network game's session: the staging screen's poll, the records' send and the setup screen call it. The scenario multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0048b955, 0x0048f91e, 0x00493bb4]
 
 [mp_receive_rules_file]
-why = "the host's rules received: the setup's handler calls it (0x00490cff) for kind 0x4c; no session plays a network game"
-evidence = [0x00490cff]
+why = "the setup handler calls it at 0x00490cff for kind 0x4c. The sole producer, mp_send_rules_file, is called only by mp_send_records. Its only caller uses mode 1, which returns before sending because only mode 2 sets the pending byte"
+evidence = [0x00490cff, 0x0048f8f5, 0x0048ba2c, 0x0048f7fe, 0x0048f816]
 
 [mp_receive_scenario_file]
 why = "the host's scenario received: the setup's handler calls it (0x00490eda) for kind 0x4d. The scenario multiplayer replay reaches it. The ranges recorder uses the single-player session list."
@@ -384,8 +384,8 @@ why = "handles a received network message of an air unit's bombardment (kind 0x4
 evidence = [0x004702d0, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_unit]
-why = "handles a received network message of a unit's state (kind 0x11): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
-evidence = [0x0046f9bb, 0x00468cf2, 0x00495229, 0x00495a9b]
+why = "the held-message switch calls it at 0x0046f9bb for kind 0x11. Its producer, mp_send_unit, sends only in Turnless mode (type 2). The staging picker skips that mode and loading that game type changes it to Simultaneous"
+evidence = [0x0046f9bb, 0x004708d1, 0x0048ace5, 0x004695e3]
 
 [mp_receive_unit_command]
 why = "handles a received network message of a unit's command (kind 0x10): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
@@ -1330,8 +1330,8 @@ why = "adds a network game's machine to the setup's slots: its caller (player_ch
 evidence = [0x0056944a, 0x00499fe0, 0x00569424]
 
 [net_queue_remove]
-why = "removes a network game's held message: its caller (mp_forget_city) is the network game's mp_forget_city, which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
-evidence = [0x0046f843, 0x00499fe0]
+why = "mp_forget_city calls it at 0x0046f843 only for a queued kind 0x2e whose city and due step match. The type 2 guard in mp_send_city prevents that message in supported network games. The staging picker skips Turnless and loading changes it to Simultaneous"
+evidence = [0x0046f817, 0x0046f83d, 0x0046f843, 0x00470bf7, 0x0048ace5, 0x004695e3]
 
 [mp_forget_city]
 why = "forgets a city's held messages and abandonment in a network game: its callers (player_capture_city), which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
