@@ -1803,7 +1803,17 @@ void test_settler_on_site(Harness& h) {
 
 void test_settler_transport(Harness& h) {
 	Context& ctx = h.ctx();
-	for (const bool escorted : {false, true}) {
+	enum class Escort { absent, ready, spent };
+	struct Case {
+		std::string_view name;
+		Escort escort;
+	};
+	constexpr Case cases[] = {
+		{"without_naval_escort", Escort::absent},
+		{"with_naval_escort", Escort::ready},
+		{"waits_for_spent_naval_escort", Escort::spent},
+	};
+	for (const Case& sample : cases) {
 		h.load_save("saves/rome_multiplayer.SAV");
 		const Map map = the_map(ctx);
 		const City port = direct<map::city_at>(ctx, 29, 55);
@@ -1820,12 +1830,19 @@ void test_settler_transport(Harness& h) {
 		const Unit rifleman = spawn_port_unit(ctx, port, "Rifleman");
 		h.require(rifleman && direct<units::can_load>(ctx, ship, rifleman), "The transport has room for a defender");
 		direct<units::load>(ctx, rifleman, ship);
-		if (escorted) {
+		if (sample.escort != Escort::absent) {
 			const Unit destroyer = spawn_port_unit(ctx, port, "Destroyer");
 			// The naval combat AI's last escort search allows a
 			// transport that is still at its port (ai_naval_power).
 			h.require(destroyer && direct<units::seek_escortee>(ctx, destroyer, 10, 0u, 0u, 0u) &&
 			          destroyer.escortee() == ship.id(), "A destroyer joins the transport as escort");
+			if (sample.escort == Escort::spent) {
+				// Skip Turn uses the escort's movement (0x005beae0).
+				// The transport checks that allowance at 0x0044e520.
+				direct<units::skip_turn>(ctx, destroyer);
+				h.require(direct<units::moves_left>(ctx, destroyer) == 0 && destroyer.escortee() == ship.id(),
+				          "The destroyer remains assigned after using its movement");
+			}
 		}
 		const int32_t ship_id = ship.id(), settler_id = settler.id();
 		h.set_game_rng(seed);
@@ -1836,13 +1853,13 @@ void test_settler_transport(Harness& h) {
 		const IdList units = the_unit_list(ctx);
 		const Unit after = find_unit(units, ship_id), passenger = find_unit(units, settler_id);
 		h.require(after && passenger, "The transport and settler survive the port move");
-		h.check(escorted ? "with_naval_escort" : "without_naval_escort", Record()
+		h.check(sample.name, Record()
 		        .add("port", port.name().get()).add("x", after.x().get()).add("y", after.y().get())
 		        .add("target_x", after.target_x().get()).add("target_y", after.target_y().get()).add("state", after.state().get())
 		        .add("carried", direct<units::carried_count>(ctx, after)).add("settler_aboard", passenger.container() == ship_id)
 		        .add("requires_escort", direct<units::has_ability>(ctx, after, 0x1e))
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
-		if (escorted) {
+		if (sample.escort == Escort::ready) {
 			const int32_t x = after.target_x(), y = after.target_y();
 			h.require(direct<map::in_bounds>(ctx, map, x, y), "The escorted ship sets a landing target");
 			const Unit next = spawn_port_unit(ctx, port, "Settler");
