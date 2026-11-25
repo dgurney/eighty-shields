@@ -240,6 +240,7 @@ ai unit_ai_move_settler 0x0045f630 boards_after_local_claims | x=29 y=55 target_
 ai unit_ai_move_settler 0x0045f630 searches_landmass_without_transport | x=29 y=53 target_x=22 target_y=50 aboard=false state=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_ai_move_settler 0x0045f630 walks_to_transport_in_madrid | start_x=30 start_y=54 at_port=true x=29 y=55 target_x=-1 target_y=-1 aboard=false state=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_ai_move_settler 0x0045f630 walks_to_site_without_transport | start_x=30 start_y=54 at_port=false x=28 y=54 target_x=22 target_y=50 aboard=false state=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_move_settler 0x0045f630 follows_stored_site_path | from_x=28 from_y=54 goal_x=22 goal_y=50 x=26 y=54 same_target=true path_before=5 path_after=4 rng=0x54572848 crt_rng=0xdceaec82
 ai unit_ai_move_settler 0x0045f630 founds_at_best_local_site | cities_added=1 founds_here=true settler_survives=false x=-1 y=-1 state=-1 rng=0x5f75c292 crt_rng=0x6de7f511
 ai unit_ai_move_settler 0x0045f630 seeks_escort_at_best_site | cities_added=0 founds_here=false settler_survives=true x=25 y=57 state=28 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_ai_move_settler 0x0045f630 fortifies_without_escort | cities_added=0 founds_here=false settler_survives=true x=30 y=48 state=1 rng=0x7fedcba9 crt_rng=0x7fedcba9

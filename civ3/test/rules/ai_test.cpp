@@ -1753,15 +1753,28 @@ void test_settler_boarding(Harness& h) {
 		const char* name;
 		bool with_ship;
 		bool outside_port;
+		bool follow_path = false;
 	};
 	constexpr Case samples[] = {
 		{"boards_after_local_claims", true, false},
 		{"searches_landmass_without_transport", false, false},
 		{"walks_to_transport_in_madrid", true, true},
 		{"walks_to_site_without_transport", false, true},
+		{"follows_stored_site_path", false, true, true},
 	};
 	for (const Case& sample : samples) {
 		h.load_save("saves/rome_multiplayer.SAV");
+		RuleEdits<int32_t> edits;
+		if (sample.follow_path) {
+			const biq::UnitType settler = the_scenario(ctx).unit_types()[0];
+			h.require(settler.name().get() == "Settler", "The rules have the stock Settler");
+			// BIQ PRTO records can give both units four moves (0x005e54b0).
+			// The settler can use its stored path while its escort keeps pace.
+			edits.set(settler.movement(), 4);
+			const biq::UnitType rifleman = the_scenario(ctx).unit_types()[124];
+			h.require(rifleman.name().get() == "Rifleman", "The rules have the stock Rifleman");
+			edits.set(rifleman.movement(), 4);
+		}
 		const City port = direct<map::city_at>(ctx, 29, 55);
 		h.require(port && port.name().get() == "Madrid" && !(the_game(ctx).human_players() & (1u << port.owner())),
 		          "Madrid belongs to a saved AI rival");
@@ -1799,6 +1812,30 @@ void test_settler_boarding(Harness& h) {
 			const Unit after = find_unit(the_unit_list(ctx), id);
 			h.require(static_cast<bool>(after), "The settler survives choosing where to go");
 			if (i < 3 && (!sample.with_ship || sample.outside_port)) continue;
+			if (sample.follow_path) {
+				// Between dispatches the unit turn runs each escort (0x00467130).
+				guard.take_turn(ctx);
+				h.require(guard.x() == after.x().get() && guard.y() == after.y().get(),
+				          "The assigned rifleman follows the settler's first step");
+				h.require(direct<units::moves_left>(ctx, guard) > 0,
+				          "The escort can still move after following the first step");
+				const int32_t from_x = after.x(), from_y = after.y();
+				const int32_t goal_x = after.target_x(), goal_y = after.target_y();
+				const int32_t path = after.path_length();
+				h.require(path > 0 && direct<units::moves_left>(ctx, after) > 0,
+				          "The first step leaves a stored route and movement");
+				// 0x0045f630 uses the direction from 0x005b3290 before
+				// choosing any new route. A normal turn dispatches again.
+				direct<units::ai_move_settler>(ctx, after);
+				h.require(after.path_length() == path - 1 && (after.x() != from_x || after.y() != from_y),
+				          "The next original pass uses one stored step");
+				h.check(sample.name, Record().add("from_x", from_x).add("from_y", from_y)
+				        .add("goal_x", goal_x).add("goal_y", goal_y).add("x", after.x().get()).add("y", after.y().get())
+				        .add("same_target", after.target_x() == goal_x && after.target_y() == goal_y)
+				        .add("path_before", path).add("path_after", after.path_length().get())
+				        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+				continue;
+			}
 			Record record;
 			if (starts_outside) {
 				record.add("start_x", x).add("start_y", y)
