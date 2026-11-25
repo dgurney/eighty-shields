@@ -254,3 +254,7 @@ ai player_ai_sabotage_target 0x0044a800 rival_1 | city=0 shields=290 order_type=
 ai player_ai_propaganda_target 0x0044a630 rival_1 | city=113 population=14 capital=false rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_ai_sabotage_target 0x0044a800 rival_4 | city=19 shields=182 order_type=1 order=63 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_ai_propaganda_target 0x0044a630 rival_4 | city=37 population=9 capital=false rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_army 0x004557d0 army_waits_for_one_more_unit | capacity=3 carried=2 x_before=29 y_before=55 path_before=0 x=29 y=55 at_goal=false state=1 path_left=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_army 0x004557d0 full_army_follows_its_path | capacity=3 carried=3 x_before=29 y_before=53 path_before=1 x=30 y=52 at_goal=true state=0 path_left=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_rescue_captive 0x005c0b70 take_captured_princess_in_custom_rules | default_allows=false custom_allows=true flag_removed=true carrying_original=true rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_go_to_capital 0x0044f040 head_for_beijing_with_the_princess | routed=true x=30 y=32 moves_used=9 state=1 rng=0x7fedcba9 crt_rng=0x7fedcba9

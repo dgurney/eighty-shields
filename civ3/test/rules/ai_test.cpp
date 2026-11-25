@@ -11,6 +11,7 @@
 #include "civ3/game/native/city_governor_settings.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
+#include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "civ3/ui/city_citizens.h"
 
@@ -1233,6 +1234,109 @@ Unit spawn_port_unit(Context& ctx, City port, std::string_view name) {
 	return Unit::none(ctx);
 }
 
+void test_army_routes(Harness& h) {
+	Context& ctx = h.ctx();
+	for (const bool fill_army : {false, true}) {
+		h.load_save("saves/rome_multiplayer.SAV");
+		const City port = direct<map::city_at>(ctx, 29, 55);
+		h.require(port && port.name().get() == "Madrid" && !(the_game(ctx).human_players() & (1u << port.owner())),
+		          "Madrid belongs to a saved AI rival");
+		// The scenario's stock army and riflemen can be placed in the
+		// port using the debug creator. Load each member through 0x005c5110.
+		const Unit army = spawn_port_unit(ctx, port, "Army");
+		h.require(static_cast<bool>(army), "The allowed Army type exists");
+		const int32_t capacity = direct<units::capacity>(ctx, army);
+		h.require(capacity > 1, "An army has room for multiple land units");
+		for (int32_t k = 0, count = fill_army ? capacity : capacity - 1; k < count; ++k) {
+			const Unit member = spawn_port_unit(ctx, port, "Rifleman");
+			h.require(member && direct<units::can_load>(ctx, army, member), "A Rifleman can join the army");
+			direct<units::load>(ctx, member, army);
+		}
+		int32_t goal_x = -1, goal_y = -1;
+		if (fill_army) {
+			const Map map = the_map(ctx);
+			const TradeNet network = the_trade_net(ctx);
+			Scratch<int32_t> dx(ctx), dy(ctx);
+			int32_t step = 0;
+			for (int32_t i = 9; i < 25; ++i) {
+				direct<map::neighbor_offset>(ctx, i, dx.ptr(), dy.ptr());
+				const int32_t x = direct<map::wrap_x>(ctx, map, army.x() + dx.get());
+				const int32_t y = direct<map::wrap_y>(ctx, map, army.y() + dy.get());
+				if (!direct<map::in_bounds>(ctx, map, x, y)) continue;
+				constexpr uint32_t flags = trade_net::keep_arrays | trade_net::may_attack | trade_net::new_path;
+				step = direct<trade_net::set_unit_path>(ctx, network, army.x(), army.y(), x, y,
+				                                       army, army.owner(), flags, gaddr<int32_t>{});
+				if (step <= 0 || army.path_length() == 0) continue;
+				goal_x = x;
+				goal_y = y;
+				break;
+			}
+			h.require(goal_x >= 0, "The original path search (0x00580540) found a multi-step route");
+			// The search returns the first step and stores the rest. The
+			// army takes that step before it can resume the stored route.
+			army.step(ctx, step, false);
+			h.require((army.x() != port.x().get() || army.y() != port.y().get()) && army.path_length() > 0,
+			          "The full army took a step and has a route to resume");
+			direct<units::start_turn>(ctx, army);
+		}
+		const int32_t x_before = army.x(), y_before = army.y(), path_before = army.path_length();
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		// The original army move (0x004557d0) waits for a spare slot
+		// to fill. A full army can consume the stored step.
+		direct<units::ai_army>(ctx, army);
+		h.check(fill_army ? "full_army_follows_its_path" : "army_waits_for_one_more_unit",
+		        Record().add("capacity", capacity).add("carried", direct<units::carried_count>(ctx, army))
+		        .add("x_before", x_before).add("y_before", y_before).add("path_before", path_before)
+		        .add("x", army.x().get()).add("y", army.y().get()).add("at_goal", army.x() == goal_x && army.y() == goal_y)
+		        .add("state", army.state().get()).add("path_left", army.path_length().get())
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
+void test_captive_capital(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_princess_captured.SAV");
+	const IdList units = the_unit_list(ctx);
+	const Unit horse = find_unit(units, 0);
+	const Unit flag = find_unit(units, 14);
+	h.require(horse && flag && horse.owner() == 3 && flag.owner() == 3 &&
+	          horse.x() == flag.x().get() && horse.y() == flag.y().get() &&
+	          direct<units::has_ability>(ctx, flag, biq::UnitType::flag_unit),
+	          "The Chinese Horseman shares the tile with the captured Roman Princess");
+	h.require(horse.captive_race() == -1, "The Horseman is not already carrying a captive");
+	const City capital = find_city(the_city_list(ctx), player(ctx, horse.owner()).capital());
+	h.require(capital && capital.name().get() == "Beijing", "The Chinese capital is available");
+
+	const biq::GameSetup setup = the_scenario(ctx).game_setup();
+	h.require(setup.capture_any_flag() == 0, "The original saved rules forbid carrying any flag");
+	// The game's BIQ reader accepts capture_any_flag (0x005e26e0).
+	// The original capture at 0x005b6ce0 creates the same separate
+	// Princess for China with either setting, since its race is Roman.
+	const bool default_allows = direct<units::can_rescue_captive>(ctx, horse);
+	setup.capture_any_flag() = 1;
+	const bool custom_allows = direct<units::can_rescue_captive>(ctx, horse);
+	h.require(custom_allows, "The custom BIQ setting allows the Horseman to carry this flag");
+	const int32_t race = flag.race(), type = flag.type();
+
+	direct<units::start_turn>(ctx, horse);
+	h.set_game_rng(seed);
+	h.set_crt_rng(seed);
+	direct<units::rescue_captive>(ctx, horse);
+	h.check("take_captured_princess_in_custom_rules", Record()
+	        .add("default_allows", default_allows).add("custom_allows", custom_allows)
+	        .add("flag_removed", !find_unit(units, 14))
+	        .add("carrying_original", horse.captive_race() == race && horse.captive_type() == type)
+	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	// The original Capture the Princess path (0x0044f040) seeks the
+	// captor's capital. Reverse Capture the Flag dispatches elsewhere.
+	const bool routed = direct<units::ai_go_to_capital>(ctx, horse);
+	h.check("unit_ai_go_to_capital", "0x0044f040", "head_for_beijing_with_the_princess",
+	        Record().add("routed", routed).add("x", horse.x().get()).add("y", horse.y().get())
+	        .add("moves_used", horse.moves_used().get())
+	        .add("state", horse.state().get()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+}
+
 void test_settler_boarding(Harness& h) {
 	Context& ctx = h.ctx();
 	for (const bool with_ship : {true, false}) {
@@ -1415,6 +1519,8 @@ void test_escort_scores(Harness& h) {
 	h.require(recorded == 0xf, "The cases exercise transports, unarmed units, ordinary defenders and air defence");
 }
 
+CIV3_RULE_TEST("ai", "unit_ai_army", "0x004557d0", test_army_routes);
+CIV3_RULE_TEST("ai", "unit_rescue_captive", "0x005c0b70", test_captive_capital);
 CIV3_RULE_TEST("ai", "player_ai_propaganda_target", "0x0044a630", test_espionage_targets);
 CIV3_RULE_TEST("ai", "unit_site_unclaimed", "0x0044d450", test_settler_claims);
 CIV3_RULE_TEST("ai", "unit_escort_worth", "0x0044ad50", test_escort_scores);
