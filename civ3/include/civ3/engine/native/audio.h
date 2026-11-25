@@ -52,7 +52,7 @@ uint32_t sound_stream_set_volume(rc::Cpu& c, civ3::SoundProxy sound, uint32_t re
 uint32_t sound_loaded(rc::Cpu& c, uint32_t self);
 uint32_t sound_set_volume(rc::Cpu& c, civ3::SoundProxy sound, uint32_t requested_volume);
 uint32_t sound_set_loop(rc::Cpu& c, uint32_t self, uint32_t loop);
-uint32_t sound_set_property34(rc::Cpu& c, uint32_t self, uint32_t value);
+uint32_t sound_set_start_delay(rc::Cpu& c, uint32_t self, uint32_t delay);
 uint32_t sound_set_fade_up_time(rc::Cpu& c, uint32_t self, uint32_t duration);
 uint32_t sound_device_construct(rc::Cpu& c, uint32_t self);
 uint32_t sound_midi_manager_construct(rc::Cpu& c, uint32_t self);
@@ -159,7 +159,7 @@ CIV3_NATIVE(thiscall, civ3::engine::sound_stream_set_volume, sound_stream_set_vo
 CIV3_NATIVE(thiscall, civ3::engine::sound_loaded, sound_loaded);
 CIV3_NATIVE(thiscall, civ3::engine::sound_set_volume, sound_set_volume);
 CIV3_NATIVE(thiscall, civ3::engine::sound_set_loop, sound_set_loop);
-CIV3_NATIVE(thiscall, civ3::engine::sound_set_property34, sound_set_property34);
+CIV3_NATIVE(thiscall, civ3::engine::sound_set_start_delay, sound_set_start_delay);
 CIV3_NATIVE(thiscall, civ3::engine::sound_set_fade_up_time, sound_set_fade_up_time);
 CIV3_NATIVE(thiscall, civ3::engine::sound_device_construct, sound_device_construct);
 CIV3_NATIVE(thiscall, civ3::engine::sound_midi_manager_construct, sound_midi_manager_construct);

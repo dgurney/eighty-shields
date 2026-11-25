@@ -273,11 +273,12 @@ uint32_t civ3::engine::sound_set_loop(rc::Cpu& c, uint32_t self, uint32_t loop) 
 	return forward<&SoundProxy::set_loop<uint32_t>>(c, SoundProxy(c, self), 0, loop);
 }
 CIV3_ADAPTER(sound_set_loop, civ3::engine::sound_set_loop);
-uint32_t civ3::engine::sound_set_property34(rc::Cpu& c, uint32_t self, uint32_t value) {
-	SoundProxy(c, self).delay() = value;
-	return forward<&SoundProxy::set_delay<uint32_t>>(c, SoundProxy(c, self), 0, value);
+uint32_t civ3::engine::sound_set_start_delay(rc::Cpu& c, uint32_t self, uint32_t delay) {
+	// Original sound.dll slot 19 (0x1005b84c) reaches the wave delay store at 0x1003c374.
+	SoundProxy(c, self).delay() = delay;
+	return forward<&SoundProxy::set_delay<uint32_t>>(c, SoundProxy(c, self), 0, delay);
 }
-CIV3_ADAPTER(sound_set_property34, civ3::engine::sound_set_property34);
+CIV3_ADAPTER(sound_set_start_delay, civ3::engine::sound_set_start_delay);
 uint32_t civ3::engine::sound_set_fade_up_time(rc::Cpu& c, uint32_t self, uint32_t duration) {
 	if (!duration) return 10;
 	SoundProxy(c, self).fade_time() = duration;

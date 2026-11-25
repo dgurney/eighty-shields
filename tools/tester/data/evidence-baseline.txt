@@ -5766,7 +5766,6 @@ tools/tester/data/unrecorded.toml	sound_proxy_unload	unreached
 tools/tester/data/unrecorded.toml	sound_set_fade_up_time	unreached
 tools/tester/data/unrecorded.toml	sound_set_filename	unreached
 tools/tester/data/unrecorded.toml	sound_set_flags	unreached
-tools/tester/data/unrecorded.toml	sound_set_property34	unreached
 tools/tester/data/unrecorded.toml	sound_set_stream_loop	unreached
 tools/tester/data/unrecorded.toml	sound_set_type	unreached
 tools/tester/data/unrecorded.toml	sound_set_volume	unreached
