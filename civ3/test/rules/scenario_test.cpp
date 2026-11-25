@@ -5,14 +5,19 @@
 #include "civ3/game/biq/scenario_file.h"
 #include "civ3/game/biq/terrain.h"
 #include "civ3/game/biq/unit_type.h"
+#include "civ3/game/biq/worker_job.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/map_generation.h"
+#include "civ3/game/map_queries.h"
+#include "civ3/game/player.h"
 #include "civ3/game/random.h"
 #include "civ3/game/save.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/scenario_load.h"
 #include "civ3/game/score.h"
+#include "civ3/game/tile.h"
+#include "civ3/game/unit.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/ui/civilopedia_records.h"
 #include "civ3/ui/controls.h"
@@ -485,5 +490,57 @@ void test_legacy_date_wrong_record(Harness& h) {
 }
 
 CIV3_RULE_TEST("scenario", "date_copy_record", "0x005df7a0", test_legacy_date_wrong_record);
+
+void test_plant_forest_clears_landmark(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_borders_buildings.SAV");
+	const Scenario scenario = the_scenario(ctx);
+	const IdList units = the_unit_list(ctx);
+	const Player romans = player(ctx, 1);
+	constexpr uint32_t plant_forest_command = 0x20000200;
+	constexpr int32_t job = biq::WorkerJob::plant_forest;
+	Unit worker = Unit::none(ctx);
+	for (int32_t id = 0; id <= units.last(); ++id) {
+		const Unit unit = find_unit(units, id);
+		if (!unit || unit.owner() != romans.id() ||
+		    scenario.unit_types()[unit.type()].name().get() != "Worker") continue;
+		const Tile ground = direct<map::tile_at>(ctx, unit.x(), unit.y());
+		if (ground.terrain_type(ctx) == Tile::grassland &&
+		    direct<units::can_perform_command>(ctx, unit, plant_forest_command) &&
+		    direct<players::can_do_worker_job>(ctx, romans, job, unit.x(), unit.y(), false)) {
+			worker = unit;
+			break;
+		}
+	}
+	h.require(static_cast<bool>(worker), "A saved Roman Worker can plant forest on its tile");
+	const Tile tile = direct<map::tile_at>(ctx, worker.x(), worker.y());
+	h.require(tile.terrain_type(ctx) == Tile::grassland && !tile.is_landmark(ctx),
+	          "The Worker starts on ordinary grassland");
+	// The current TILE record reads the feature word at 0x005ea1f0,
+	// so a scenario can mark this same grassland as landmark terrain.
+	tile.flags()[Tile::features] |= 1u << 29;
+	h.require(tile.is_landmark(ctx), "The scenario's tile is landmark grassland");
+	h.set_game_rng(0x13579bdf);
+	h.set_crt_rng(0x13579bdf);
+	// The Plant Forest command sets the job state. The state's turn
+	// dispatch at 0x004677e0 calls unit_work_simple_job (0x00461470).
+	direct<units::set_state>(ctx, worker, Unit::first_job + job);
+	int32_t worked = 0;
+	while (worker.state() != Unit::no_orders && worked < 12) {
+		direct<units::start_turn>(ctx, worker);
+		direct<units::carry_out_orders>(ctx, worker);
+		++worked;
+	}
+	// The finished job clears the landmark at the original 0x00461907.
+	h.require(worker.state() == Unit::no_orders && tile.terrain_type(ctx) == Tile::forest,
+	          "The legal worker order finishes and creates a forest");
+	h.require(!tile.is_landmark(ctx), "The completed order clears the landmark");
+	h.check("planting_forest_clears_landmark", Record().add("turns", worked)
+	        .add("job_complete", worker.job() == -1 && worker.state() == Unit::no_orders)
+	        .add("forest", tile.terrain_type(ctx) == Tile::forest).add("landmark", tile.is_landmark(ctx) != 0)
+	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+}
+
+CIV3_RULE_TEST("scenario", "tile_set_landmark", "0x005ea990", test_plant_forest_clears_landmark);
 
 } // namespace

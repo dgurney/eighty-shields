@@ -48,3 +48,4 @@ scenario victory_status_wheel 0x005432d0 wheel_stops_at_bottom | rows=18 top=2 t
 scenario victory_status_wheel 0x005432d0 wheel_up_one_row | rows=18 top=1 thumb=1 maximum=2
 scenario victory_status_wheel 0x005432d0 zero_delta_keeps_position | rows=18 top=1 thumb=1 maximum=2
 scenario victory_status_wheel 0x005432d0 wheel_stops_at_top | rows=18 top=0 thumb=0 maximum=2
+scenario tile_set_landmark 0x005ea990 planting_forest_clears_landmark | turns=5 job_complete=true forest=true landmark=false rng=0x13579bdf crt_rng=0xdf240726
