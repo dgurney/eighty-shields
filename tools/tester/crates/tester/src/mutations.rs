@@ -211,6 +211,7 @@ impl Run {
     }
 
     fn check_replays(&self, log: &Path, prefix: &str, replays: &[&Replay]) -> Result<Option<String>, String> {
+        let mut incomplete = None;
         for (multiplayer, kind) in [(false, "sp"), (true, "mp")] {
             let names: Vec<_> = replays.iter().filter(|s| s.multiplayer == multiplayer)
                 .map(|s| s.name.as_str()).collect();
@@ -223,12 +224,13 @@ impl Run {
                 if !multiplayer {
                     filters.push("--first-failure".into());
                 }
-                if let Some(session) = self.check_sessions(&filters, &log.join(format!("{prefix}{kind}-{batch}.log")))? {
+                let result = self.check_sessions(&filters, &log.join(format!("{prefix}{kind}-{batch}.log")));
+                if let Some(session) = observe_check(result, &mut incomplete) {
                     return Ok(Some(session));
                 }
             }
         }
-        Ok(None)
+        incomplete.map_or(Ok(None), Err)
     }
 
     fn check(&self, log: &Path, plant: &Plant, affected: &BTreeSet<&str>, selected: &Targets) -> Result<String, String> {
@@ -236,11 +238,15 @@ impl Run {
         if !self.build(&log.join("build.log"))? {
             return Err(format!("mutation build failed, see {}", log.display()));
         }
+        let mut incomplete = None;
         if !plant.fails {
-            if !self.rules(&[], &log.join("rules.log"), None)? {
-                return Ok("rule test".into());
+            let result = self.rules(&[], &log.join("rules.log"), None)
+                .map(|passed| (!passed).then(|| "rule test".into()));
+            if let Some(verdict) = observe_check(result, &mut incomplete) {
+                return Ok(verdict);
             }
-            if let Some(session) = self.check_sessions(&[], &log.join("sessions.log"))? {
+            let result = self.check_sessions(&[], &log.join("sessions.log"));
+            if let Some(session) = observe_check(result, &mut incomplete) {
                 return Ok(session);
             }
         } else {
@@ -254,8 +260,10 @@ impl Run {
                 }
                 heavy::stop_if_draining("mutation named rule tests");
                 let args = ["--group", group, "--filter", &filter];
-                if !self.rules(&args, &log.join(format!("named-{group}.log")), None)? {
-                    return Ok(format!("rule/{group}"));
+                let result = self.rules(&args, &log.join(format!("named-{group}.log")), None)
+                    .map(|passed| (!passed).then(|| format!("rule/{group}")));
+                if let Some(verdict) = observe_check(result, &mut incomplete) {
+                    return Ok(verdict);
                 }
             }
 
@@ -285,8 +293,9 @@ impl Run {
                     workers.into_iter().map(|worker| worker.join().expect("rule test runner panicked")).collect::<Vec<_>>()
                 });
                 for (group, result) in results {
-                    if !result? {
-                        return Ok(format!("rule/{group}"));
+                    let result = result.map(|passed| (!passed).then(|| format!("rule/{group}")));
+                    if let Some(verdict) = observe_check(result, &mut incomplete) {
+                        return Ok(verdict);
                     }
                 }
             }
@@ -296,14 +305,25 @@ impl Run {
             ordered.sort_by(|a, b| (a.length, &a.name).cmp(&(b.length, &b.name)));
             let mut seen: BTreeSet<_> = entry_replays.iter().map(|s| (s.multiplayer, &s.name)).collect();
             ordered.retain(|s| seen.insert((s.multiplayer, &s.name)));
-            if let Some(session) = self.check_replays(log, "", &ordered)? {
+            if let Some(session) = observe_check(self.check_replays(log, "", &ordered), &mut incomplete) {
                 return Ok(session);
             }
         }
         if !self.golden("roundtrip", &[], &log.join("roundtrip.log"), None)? {
             return Ok("save round trip".into());
         }
-        Ok("none".into())
+        incomplete.map_or_else(|| Ok("none".into()), Err)
+    }
+}
+
+fn observe_check(result: Result<Option<String>, String>, incomplete: &mut Option<String>) -> Option<String> {
+    match result {
+        Ok(verdict) => verdict,
+        Err(error) => {
+            eprintln!("{error}");
+            incomplete.get_or_insert(error);
+            None
+        }
     }
 }
 
@@ -461,7 +481,17 @@ pub fn main(argv: &[String], repo: &Path) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{replay_failure, rule_cases_failed};
+    use super::{observe_check, replay_failure, rule_cases_failed};
+
+    #[test]
+    fn incomplete_checks_leave_other_verdicts_available() {
+        let mut incomplete = None;
+        assert_eq!(observe_check(Err("rule_tests timed out".into()), &mut incomplete), None);
+        assert_eq!(observe_check(Ok(None), &mut incomplete), None);
+        let verdict = observe_check(Ok(Some("mp/domestic_draft".into())), &mut incomplete);
+        assert_eq!(verdict.as_deref(), Some("mp/domestic_draft"));
+        assert_eq!(incomplete.as_deref(), Some("rule_tests timed out"));
+    }
 
     #[test]
     fn distinguishes_repeatable_guest_faults_from_playback_failures() {
