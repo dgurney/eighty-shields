@@ -1256,6 +1256,41 @@ void test_island_without_site(Harness& h) {
 	        .add("available", available).hex("rng", h.game_rng()));
 }
 
+void test_chokepoint_score(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/persia_before_first_city.SAV");
+	const Map map = the_map(ctx);
+	constexpr int32_t cx = 62, cy = 8, x_radius = 14, y_radius = 8;
+	for (int32_t y = cy - y_radius; y <= cy + y_radius; ++y) {
+		for (int32_t x = cx - x_radius + (y & 1); x <= cx + x_radius; x += 2) {
+			const Tile tile = direct<map::tile_at>(ctx, x, y);
+			h.require(tile.is_water(ctx) && tile.get_resource(ctx) == -1 &&
+			          direct<map::count_units_at>(ctx, x, y, 0, -1, -1, -1) == 0,
+			          "The saved water around the custom island is clear");
+		}
+	}
+	// The tile's terrain slot (0x128) also paints the custom world's
+	// terrain, then the original finds and marks its landmasses.
+	for (int32_t y = cy - 5; y <= cy + 5; ++y) {
+		for (int32_t x = cx - 12 + (y & 1); x <= cx + 12; x += 2) {
+			if (x > cx - 2 && x < cx + 2 && (x != cx || y != cy)) continue;
+			direct<map::tile_at>(ctx, x, y).set_terrain_at(ctx, Tile::grassland, x, y);
+		}
+	}
+	direct<map::find_landmasses>(ctx, map);
+	direct<map::mark_chokepoints>(ctx, map);
+	const Tile bridge = direct<map::tile_at>(ctx, cx, cy);
+	h.require(!bridge.is_water(ctx) && bridge.is_chokepoint(ctx), "The original marks the one-tile land bridge");
+	h.set_game_rng(seed);
+	h.set_crt_rng(seed);
+	// The settler's site scorer adds four for this path (0x004426c0).
+	const int32_t value = direct<ai::city_site_value>(
+	    ctx, the_game(ctx), cx, cy, 1, false, gaddr<int32_t>(0u));
+	h.require(value > 0, "The bridge remains a legal city site");
+	h.check("land_chokepoint", Record().add("x", cx).add("y", cy).add("value", value)
+	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+}
+
 void test_first_settler(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/persia_before_first_city.SAV");
@@ -2273,6 +2308,7 @@ CIV3_RULE_TEST("ai", "city_ai_take_wonder", "0x00436d10", test_production_wonder
 CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_city_sites);
 CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_site_radius);
 CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_site_advice_details);
+CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_chokepoint_score);
 CIV3_RULE_TEST("ai", "unit_ai_seek_best_tile", "0x0044eb10", test_telepad_positions);
 CIV3_RULE_TEST("ai", "map_city_site_value", "0x005d3830", test_start_sites);
 CIV3_RULE_TEST("ai", "map_city_site_value", "0x005d3830", test_irrigable_starting_terrain);

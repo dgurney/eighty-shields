@@ -303,3 +303,4 @@ ai player_ai_propose_passage 0x0043dab0 terms_value_too_low | withholding=-1 off
 ai player_ai_propose_passage 0x0043dab0 third_party_withholds_passage | withholding=7 offered=false ours=none theirs=none rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_consider_mobilization 0x00444b80 over_threshold_during_anarchy | ruler=4 rival=5 enabled=true aggression=33 rival_cities_on_landmass=18 mobilized=0 rng=0xd3dc167e crt_rng=0x7fedcba9
 ai player_queue_ai_deal 0x0056b4a0 technology_purchase_queued | waiting=1 message=1 argument=0 from=3 no_audience=1 meeting=0 their_proposal=0 ours=8,3,0 theirs=7,1,130 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai game_city_site_value 0x00442480 land_chokepoint | x=62 y=8 value=1000035 rng=0x7fedcba9 crt_rng=0x7fedcba9
