@@ -19,7 +19,7 @@
 
 use crate::control::{Lines, Read1, connect};
 use crate::heavy;
-use crate::play::{Options, Report};
+use crate::play::{Options, Report, guest_fault};
 use crate::save;
 use crate::sessions;
 use std::os::unix::net::SocketAddr;
@@ -375,6 +375,9 @@ fn hashes(log: &str) -> Vec<(&'static str, String)> {
 fn game_report(s: &Session, o: &Options, g: usize, game: &Game) -> Result<Report, String> {
     let n = format!("{}/{}", s.name, letter(g));
     let log = String::from_utf8_lossy(&io(&game.log, std::fs::read(&game.log))?).into_owned();
+    if let Some(fault) = guest_fault(&log) {
+        return Err(format!("game fault: {fault}\n{n}: the game failed"));
+    }
     let mut r = Report::default();
     let found = hashes(&log);
     for (kind, h) in &found {
@@ -497,7 +500,16 @@ pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
         unsafe { libc::kill(-(game.child.id() as i32), libc::SIGKILL) };
     }
     let _ = std::fs::remove_dir_all(&socks);
-    result?;
+    if let Err(error) = result {
+        for game in &games {
+            if let Ok(log) = std::fs::read(&game.log) {
+                if let Some(fault) = guest_fault(&String::from_utf8_lossy(&log)) {
+                    return Err(format!("game fault: {fault}\n{error}"));
+                }
+            }
+        }
+        return Err(error);
+    }
     let mut reports = Vec::new();
     for (g, game) in games.iter().enumerate() {
         reports.push(game_report(s, o, g, game)?);

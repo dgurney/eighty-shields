@@ -150,6 +150,21 @@ fn tail(log: &str) -> String {
     lines[lines.len().saturating_sub(20)..].join("\n")
 }
 
+/// The runtime prints the guest fault before the backtrace and host log tail.
+pub(crate) fn guest_fault(log: &str) -> Option<&str> {
+    log.lines().rev()
+        .filter_map(|line| line.split_once("] error").map(|(_, message)| message.trim_start()))
+        .find(|message| message.starts_with("guest trap at ") ||
+            message.starts_with("guest access violation at guest address "))
+}
+
+fn with_guest_fault(log: &str, report: String) -> String {
+    match guest_fault(log) {
+        Some(fault) => format!("game fault: {fault}\n{report}"),
+        None => report,
+    }
+}
+
 /// The saved games that a session left in a folder of its overlay, by name.
 fn saves_in(dir: &Path) -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
@@ -257,7 +272,8 @@ fn launch(exe: &Path, s: &Session, o: &Options, dir: &Path, prefix: Option<&Path
 pub fn session(exe: &Path, s: &Session, o: &Options, dir: &Path) -> Result<Report, String> {
     let (status, text, overlay) = launch(exe, s, o, dir, None, 1)?;
     if !status.success() {
-        return Ok(Report { lines: Vec::new(), error: Some(format!("{}\n{}: the game failed", tail(&text), s.name)) });
+        let report = format!("{}\n{}: the game failed", tail(&text), s.name);
+        return Ok(Report { lines: Vec::new(), error: Some(with_guest_fault(&text, report)) });
     }
     report(s, o, &overlay, &text)
 }
@@ -495,7 +511,10 @@ fn prefix_group(jobs: &[Job], unit: &Unit) -> Result<Option<Vec<Report>>, String
         let code = std::fs::read_to_string(dir.join("branch.log.status")).unwrap_or_default();
         let mut r = if code.split_whitespace().next() == Some("0") {
             report(j.session, j.options, &dir.join("overlay"), &format!("{prefix}{log}"))?
-        } else { Report { lines: Vec::new(), error: Some(format!("{}\n{}\nprefix branch {} failed", tail(&prefix), tail(&log), j.session.name)) } };
+        } else {
+            let report = format!("{}\n{}\nprefix branch {} failed", tail(&prefix), tail(&log), j.session.name);
+            Report { lines: Vec::new(), error: Some(with_guest_fault(&log, report)) }
+        };
         if crosscheck {
             let fresh = dir.join("fresh");
             std::fs::create_dir(&fresh).map_err(|e| e.to_string())?;
@@ -507,7 +526,8 @@ fn prefix_group(jobs: &[Job], unit: &Unit) -> Result<Option<Vec<Report>>, String
         out.push(r);
     }
     if !status.success() && out.iter().all(|r| r.error.is_none()) {
-        out[0].error = Some(format!("prefix root failed: {status}\n{}", tail(&prefix)));
+        let report = format!("prefix root failed: {status}\n{}", tail(&prefix));
+        out[0].error = Some(with_guest_fault(&prefix, report));
     }
     eprintln!("prefix replay: {}{} shared {cut} steps for {} sessions{}", first.tag, first.session.name, group.len(), if crosscheck { "; fresh crosscheck" } else { "" });
     let _ = std::fs::remove_dir_all(root);
@@ -596,6 +616,16 @@ fn schedule<U: Sync>(units: &[U], threads: usize, draining: impl Fn() -> bool + 
 mod tests {
     use super::*;
     use std::sync::atomic::AtomicBool;
+
+    #[test]
+    fn reports_the_guest_fault_before_its_backtrace() {
+        let log = concat!(
+            "[    0.615] error guest trap at 005ea440 (thread 1): bad call\n",
+            "[    0.615] error   host #20 Civ3Remaster\n",
+        );
+        assert_eq!(guest_fault(log), Some("guest trap at 005ea440 (thread 1): bad call"));
+        assert_eq!(guest_fault("[    0.615] error host crash (signal 11) at 0x0\n"), None);
+    }
 
     /// What `schedule` did with units that take the given milliseconds, the drain
     /// starting as the unit `drain_at` starts: the units started, those finished,

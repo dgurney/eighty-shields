@@ -195,22 +195,19 @@ impl Run {
         if self.golden("verify", filters, log, None)? {
             return Ok(None);
         }
-        let failure = |path: &Path| -> Result<Option<String>, String> {
-            let trace = fs::read_to_string(path).map_err(|e| e.to_string())?;
-            Ok(trace.lines().filter_map(|l| l.strip_prefix("FAIL ")).find(|l| l.contains(" hash line(s), got "))
-                .and_then(|l| l.split_once(':').map(|(session, _)| session.to_owned())))
-        };
-        if let Some(session) = failure(log)? {
-            return Ok(Some(session));
+        let initial = fs::read_to_string(log).map_err(|e| e.to_string())?;
+        if let Some(session) = replay_failure(&initial, None) {
+            return Ok(Some(session.to_owned()));
         }
-        // A runner failure is different from a completed game whose hashes
-        // changed. Retry so a transient socket or scheduling error does not
-        // appear as a detected bug.
+        // Count a guest fault only when the same replay reports it twice.
         let retry = log.with_extension("retry.log");
         if self.golden("verify", filters, &retry, None)? {
             return Ok(None);
         }
-        failure(&retry)?.map(Some).ok_or_else(|| format!("playback failed, see {}", retry.display()))
+        let repeated = fs::read_to_string(&retry).map_err(|e| e.to_string())?;
+        let session = replay_failure(&repeated, Some(&initial))
+            .ok_or_else(|| format!("playback failed, see {}", retry.display()))?;
+        Ok(Some(session.to_owned()))
     }
 
     fn check_replays(&self, log: &Path, prefix: &str, replays: &[&Replay]) -> Result<Option<String>, String> {
@@ -315,6 +312,25 @@ struct Targets {
     rules: HashMap<String, Vec<String>>,
     sessions: HashMap<String, Vec<Replay>>,
     interrupted: Vec<Replay>,
+}
+
+fn replay_failures(trace: &str) -> impl Iterator<Item = (&str, &str)> {
+    trace.lines().filter_map(|line| line.strip_prefix("FAIL "))
+        .filter_map(|line| line.split_once(": "))
+        .filter(|(session, _)| session.starts_with("sp/") || session.starts_with("mp/"))
+}
+
+fn replay_failure<'a>(trace: &'a str, previous: Option<&str>) -> Option<&'a str> {
+    for (session, detail) in replay_failures(trace) {
+        if detail.starts_with("expected ") && detail.contains(" hash line(s), got ") {
+            return Some(session);
+        }
+        if detail.starts_with("game fault: ") &&
+            previous.is_some_and(|log| replay_failures(log).any(|failure| failure == (session, detail))) {
+            return Some(session);
+        }
+    }
+    None
 }
 
 fn rule_cases_failed(trace: &str) -> bool {
@@ -445,7 +461,20 @@ pub fn main(argv: &[String], repo: &Path) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use super::rule_cases_failed;
+    use super::{replay_failure, rule_cases_failed};
+
+    #[test]
+    fn distinguishes_repeatable_guest_faults_from_playback_failures() {
+        let fault = "FAIL sp/doomstacked: game fault: guest access violation at guest address 00000004\n";
+        let other_replay = "FAIL sp/pacific: game fault: guest access violation at guest address 00000004\n";
+        let timeout = "FAIL sp/doomstacked: no answer before the session's limit\n";
+        assert_eq!(replay_failure(fault, None), None);
+        assert_eq!(replay_failure(fault, Some(timeout)), None);
+        assert_eq!(replay_failure(fault, Some(other_replay)), None);
+        assert_eq!(replay_failure(timeout, Some(timeout)), None);
+        assert_eq!(replay_failure(fault, Some(fault)), Some("sp/doomstacked"));
+        assert_eq!(replay_failure("FAIL mp/wide: expected 4 hash line(s), got 4:\n", None), Some("mp/wide"));
+    }
 
     #[test]
     fn distinguishes_rule_failures_from_runner_failures() {

@@ -112,6 +112,9 @@ is the verdict.
 Single-player verification shares fixture prefixes across the selected
 sessions and stops starting replay work on the first hash mismatch. Started
 replays finish. Multiplayer verification stops between batches.
+A replay that reports the same guest trap or guest access violation on both
+attempts also catches the mutation. Timeouts and other playback errors
+remain unmeasured.
 A multiplayer session that kills a client can lose its coverage log and is
 always considered. Harmless changes go through all the checks.
 
