@@ -1719,6 +1719,70 @@ void test_naval_enslavement(Harness& h) {
 	}
 }
 
+void test_leader_rolls(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Case {
+		const char* name;
+		bool advances;
+		bool heroic_epic;
+		uint32_t rng;
+	};
+	// The original's draw (0x005bf59d) uses 16 or 32 without the
+	// small wonder, and 12 or 24 with it. These seeds give different
+	// outcomes on opposite sides of each threshold.
+	constexpr Case cases[] = {
+		{"advance_can_make_leader", true, false, 0x4043a683},
+		{"defend_needs_better_roll", false, false, 0x4043a683},
+		{"advance_without_epic_misses", true, false, 0xdbe3a683},
+		{"advance_with_epic_hits", true, true, 0xdbe3a683},
+		{"defend_without_epic_misses", false, false, 0x65e7a683},
+		{"defend_with_epic_hits", false, true, 0x65e7a683},
+	};
+	for (const Case& sample : cases) {
+		h.load_save("saves/rome_multiplayer.SAV");
+		const Scenario rules = the_scenario(ctx);
+		constexpr int32_t spain = 6, america = 5;
+		const Player victor = player(ctx, spain), rival = player(ctx, america);
+		const City madrid = find_city(the_city_list(ctx), victor.capital());
+		h.require(madrid && madrid.name().get() == "Madrid" &&
+		          !(the_game(ctx).human_players() & ((1u << spain) | (1u << america))), "The saved cities belong to two AI civilizations");
+		const int32_t warrior_type = find_unit_type_if(ctx, [](biq::UnitType type) { return type.name().get() == "Warrior"; });
+		const int32_t rifleman_type = find_unit_type_if(ctx, [](biq::UnitType type) { return type.name().get() == "Rifleman"; });
+		h.require(warrior_type >= 0 && rifleman_type >= 0, "The fixture has the stock land units");
+		const Tile approach = direct<map::tile_at>(ctx, 30, 54);
+		h.require(!approach.is_water(ctx) && approach.unit() == -1 && !direct<tile::has_city>(ctx, approach),
+		          "The tile outside Madrid is clear land");
+		// The debug creator at 0x004e6cb0 places both land units in
+		// their combat positions. Both rivals remain computer players.
+		const Unit warrior = direct<players::spawn_unit>(ctx, victor, warrior_type, madrid.x(), madrid.y(), -1, -1, 0, 0, -1);
+		const Unit opponent = direct<players::spawn_unit>(ctx, rival, rifleman_type, 30, 54, -1, -1, 0, 0, -1);
+		h.require(warrior && opponent && !(warrior.status() & Unit::made_leader), "The fighters are adjacent");
+		direct<players::declare_war>(ctx, victor, america, 0);
+		const int32_t leader = rules.rules().battle_created_unit();
+		h.require(leader >= 0 && victor.unit_type_counts()[leader] == 0, "Spain has room for its first leader");
+		if (sample.heroic_epic) {
+			int32_t epic = -1;
+			for (int32_t id = 0; id < rules.building_count(); ++id)
+				if (rules.buildings()[id].name().get() == "Heroic Epic") epic = id;
+			h.require(epic >= 0, "The stock Heroic Epic is available");
+			// The City Form's B command (0x0041f6d0) adds a building
+			// a scenario could place in the city before play.
+			direct<cities::add_or_remove_improvement>(ctx, madrid, epic, 1u, 1u);
+		}
+		const bool has_epic = direct<players::count_wonders_with_small_flag>(ctx, victor, 1, City::none(ctx)) > 0;
+		h.require(has_epic == sample.heroic_epic, "Only the cases with the Epic get its bonus");
+		warrior.experience() = 3;
+		h.set_game_rng(sample.rng);
+		h.set_crt_rng(kSeedA);
+		direct<units::score_kill>(ctx, warrior, opponent, sample.advances);
+		h.check(sample.name, Record().add("unit", warrior.id().get()).add("victim", opponent.id().get())
+		        .add("leaders", victor.unit_type_counts()[leader].get()).add("marked", (warrior.status() & Unit::made_leader) != 0)
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
+CIV3_RULE_TEST("combat", "unit_score_kill", "0x005bef00", test_leader_rolls);
+
 void test_naval_flag_capture(Harness& h) {
 	Context& ctx = h.ctx();
 	for (const bool capture_any : {true, false}) {

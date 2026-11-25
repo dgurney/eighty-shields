@@ -61,3 +61,9 @@ combat unit_score_kill 0x005bef00 naval_capture | new_units=1 elite_sea=true rng
 combat unit_score_kill 0x005bef00 naval_no_capture | new_units=0 elite_sea=true rng=0x4e6d3039
 combat unit_score_kill 0x005bef00 captures_ship_and_carried_flag | victim=183 flag=184 winner_owner=3 new_ships=1 new_flags=1 aboard=1 rng=0x00010000 crt_rng=0x0a12a151
 combat unit_score_kill 0x005bef00 ordinary_naval_capture_misses | victim=183 flag=184 winner_owner=3 new_ships=0 new_flags=0 aboard=0 rng=0x4e6d3039 crt_rng=0x13579bdf
+combat unit_score_kill 0x005bef00 advance_can_make_leader | unit=128 victim=129 leaders=1 marked=true rng=0x05dc0000 crt_rng=0xdf240726
+combat unit_score_kill 0x005bef00 defend_needs_better_roll | unit=128 victim=129 leaders=0 marked=false rng=0x05dc0000 crt_rng=0x13579bdf
+combat unit_score_kill 0x005bef00 advance_without_epic_misses | unit=128 victim=129 leaders=0 marked=false rng=0x08fc0000 crt_rng=0x13579bdf
+combat unit_score_kill 0x005bef00 advance_with_epic_hits | unit=128 victim=129 leaders=1 marked=true rng=0x08fc0000 crt_rng=0xdf240726
+combat unit_score_kill 0x005bef00 defend_without_epic_misses | unit=128 victim=129 leaders=0 marked=false rng=0x04b00000 crt_rng=0x13579bdf
+combat unit_score_kill 0x005bef00 defend_with_epic_hits | unit=128 victim=129 leaders=1 marked=true rng=0x04b00000 crt_rng=0xdf240726
