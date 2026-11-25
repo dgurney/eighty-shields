@@ -55,11 +55,11 @@ why = "the staging screen's picker of the game's speed: the setup screen (0x0048
 evidence = [0x004856f0, 0x0048fcbc, 0x0049080d]
 
 [mp_session_remove_player]
-why = "a slot emptied as its machine leaves a network game's session: the setup's handler (0x00490ccd) and the network layer's handler of a player's destruction (0x00495e64) call it; no session plays a network game"
+why = "a slot emptied as its machine leaves a network game's session: the setup's handler (0x00490ccd) and the network layer's handler of a player's destruction (0x00495e64) call it; the multiplayer staging_departure session reaches it on the host; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x00490ccd, 0x00495e64]
 
 [mp_session_player_left]
-why = "a machine leaving a network game's session: the staging screen's code and the setup's handler call it; no session plays a network game"
+why = "a machine leaving a network game's session: the staging screen's code and the setup's handler call it; the multiplayer staging_departure session reaches it on the departing client; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x0048b797, 0x0049087b, 0x00492a3b, 0x00492b1e]
 
 [mp_session_send_chat]
@@ -1064,7 +1064,7 @@ why = "sends a specialist's type to the other players of a network game: city_cy
 evidence = [0x004bf06b, 0x00499fe0]
 
 [mp_send_end_audience]
-why = "sends the end of an audience to the other players of a network game: its callers (diplomacy_form_handle_left_click, diplomacy_form_key) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends the end of an audience to the other players of a network game: diplomacy_form_handle_left_click and diplomacy_form_key call it on the network branch decided by is_multiplayer (0x00499fe0); the multiplayer end_audience session reaches it when the initiating player closes diplomacy; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x0050738a, 0x0050b6f6, 0x00499fe0]
 
 [mp_send_espionage]

@@ -275,3 +275,14 @@ continental_rally_and_abandonment += a: key h;wait idle;click 500 398 right;wait
 continental_rally_and_abandonment += a: key h;wait idle;click 500 398 right;wait idle;move 600 588;wait 100;click 600 588;wait idle;
 continental_rally_and_abandonment += key UP;wait idle;key RETURN;wait idle;$(both 6 300)ab: hash
 session continental_rally_and_abandonment games=2 hashes=a:4 b:4 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch$continental_rally_and_abandonment
+
+# Alice opens an audience after settling Antium. Bob accepts the envoy.
+# Escape sends the original audience-end message at 0x0050738a.
+end_audience = a: key F4;wait idle;$(both 2 300)a: move 242 230;wait 100;click 242 230;click 242 230;wait idle;$(both 6 300)
+end_audience += $(hover b 386 185)$(both 8 300)ab: hash;
+end_audience += a: key ESCAPE;wait idle;$(both 10 300)ab: hash
+session end_audience games=2 hashes=a:3 b:3 save=a:saves/rome_golden_ages.SAV script=$lobby$hostload;$joinlist;$launch$found$end_audience
+
+# Bob leaves the staging screen before the saved game launches. He sends
+# the original departure at 0x0048b797 and Alice frees his joined slot.
+session staging_departure games=2 hashes=a:2 b:2 save=a:saves/rome_golden_ages.SAV script=$lobby$hostload;$joinlist;ab: hash;b: key ESCAPE;wait idle;$(both 8 300)ab: hash
