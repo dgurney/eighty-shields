@@ -3,10 +3,13 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/scenario_file.h"
 #include "civ3/game/biq/terrain.h"
+#include "civ3/game/map.h"
+#include "civ3/game/map_generation.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/scenario_load.h"
 
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -103,5 +106,45 @@ void test_legacy_terrains(Harness& h) {
 }
 
 CIV3_RULE_TEST("scenario", "terrains_read", "0x00596490", test_legacy_terrains);
+
+void test_continent_order(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Fixture {
+		const char* name;
+		const char* file;
+	};
+	for (const Fixture& fixture : {
+		Fixture{"iroquois", "saves/iroquois_growth_limit.SAV"},
+		Fixture{"pacific", "saves/pacific_victory_points.SAV"},
+	}) {
+		h.load_save(fixture.file);
+		const Map map = the_map(ctx);
+		// The original map generator (0x005eb7d0) discovers landmasses
+		// from terrain, then 0x005d8ea0 and 0x005ebc40 sort their IDs.
+		// Each landmass's first tile identifies it even when two records
+		// have the same kind and size and compare equal at 0x005ebd20.
+		h.set_game_rng(0x13579bdf);
+		h.set_crt_rng(0x13579bdf);
+		direct<map::find_landmasses>(ctx, map);
+		const int32_t count = map.continent_count(ctx);
+		h.require(count > 0 && count <= map.tile_count(), "The discovered landmasses have valid IDs");
+		std::vector<int32_t> first_tile(static_cast<size_t>(count), -1);
+		for (int32_t index = 0; index < map.tile_count(); ++index) {
+			const Tile tile = map.tile_unchecked(ctx, index);
+			const int32_t number = tile.get_landmass(ctx);
+			h.require(number >= 0 && number < count, "The tile belongs to a discovered landmass");
+			if (first_tile[number] == -1) first_tile[number] = index;
+		}
+		std::string first;
+		for (const int32_t index : first_tile) {
+			if (!first.empty()) first += ',';
+			first += std::to_string(index);
+		}
+		h.check(fixture.name, Record().add("count", count).add("largest_sea", map.largest_sea().get())
+		        .add("first_tiles", first).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
+CIV3_RULE_TEST("scenario", "map_find_landmasses", "0x005eb7d0", test_continent_order);
 
 } // namespace
