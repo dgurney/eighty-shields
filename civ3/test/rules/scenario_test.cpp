@@ -4,15 +4,18 @@
 #include "civ3/engine/file_dialog.h"
 #include "civ3/game/biq/scenario_file.h"
 #include "civ3/game/biq/terrain.h"
+#include "civ3/game/biq/unit_type.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/map_generation.h"
 #include "civ3/game/random.h"
+#include "civ3/game/save.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/scenario_load.h"
 #include "civ3/ui/civilopedia_records.h"
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -111,6 +114,33 @@ void test_legacy_terrains(Harness& h) {
 
 CIV3_RULE_TEST("scenario", "terrains_read", "0x00596490", test_legacy_terrains);
 
+void test_legacy_unit_actions(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_multiplayer.SAV");
+	const Scenario scenario = the_scenario(ctx);
+	const Scratch<uint32_t> sections(ctx, UINT32_MAX);
+	const ScratchString file(ctx, R"(C:\Civ3\civ3mod.bic)");
+	// The PRTO reader calls the original action translation at
+	// 0x00595d2b for the orders and air missions of formats before 10.0.
+	h.require(direct<scenario::reload>(ctx, scenario, file.ptr(), sections.ptr().as<const uint32_t>()) == 0,
+	          "The installed Civ3 rules load");
+	h.require(scenario.version().major() < 10, "The rules use the old action words");
+	for (const std::string_view name : {"Settler", "Worker", "Fighter"}) {
+		int32_t index = 0;
+		while (index < scenario.unit_type_count() && scenario.unit_types()[index].name().get() != name) ++index;
+		h.require(index < scenario.unit_type_count(), "The original rule table has the required unit");
+		const biq::UnitType type = scenario.unit_types()[index];
+		h.check(name, Record().hex("orders", type.actions()[biq::UnitType::orders])
+		        .hex("special", type.actions()[biq::UnitType::special_actions])
+		        .hex("worker", type.actions()[biq::UnitType::worker_actions])
+		        .hex("air", type.actions()[biq::UnitType::air_missions])
+		        .hex("mixed", type.actions()[biq::UnitType::actions_mix])
+		        .hex("old_orders", type.old_orders()).hex("old_air", type.old_air_missions()));
+	}
+}
+
+CIV3_RULE_TEST("scenario", "unit_type_upgrade_actions", "0x005e5ab0", test_legacy_unit_actions);
+
 void test_weekly_calendar(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_multiplayer.SAV");
@@ -147,6 +177,48 @@ void test_weekly_calendar(Harness& h) {
 }
 
 CIV3_RULE_TEST("scenario", "date_set_turn_weeks", "0x005df080", test_weekly_calendar);
+
+void test_failed_load(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Sample {
+		const char* name;
+		const char* path;
+		save::Load outcome;
+	};
+	for (const Sample& sample : {
+	         Sample{"missing_file", R"(Saves\RuleTest\rule-test-missing.SAV)", save::cannot_open},
+	         Sample{"wrong_magic", R"(Saves\RuleTest\rule-test-bad-magic.SAV)", save::bad_magic},
+	     }) {
+		h.load_save("saves/rome_multiplayer.SAV");
+		const Scenario scenario = the_scenario(ctx);
+		const int32_t tiles = the_map(ctx).tile_count();
+		h.require(scenario.loaded() && tiles > 0, "Rome begins with its loaded scenario and map");
+		const ScratchString path(ctx, sample.path);
+		if (sample.outcome == save::bad_magic) {
+			// A non-save selected with a .SAV extension reaches
+			// the original magic check at 0x005921b9.
+			constexpr std::string_view contents = "This file has a save extension and contains no game data.\n";
+			const ScratchString body(ctx, contents), mode(ctx, "wb");
+			const gaddr<CrtFile> file = direct<crt::fopen>(ctx, path.ptr(), mode.ptr());
+			h.require(file.addr != 0, "The test overlay accepts the non-save fixture");
+			const uint32_t written = direct<crt::fwrite>(ctx, body.ptr().as<const void>(), 1u,
+			                                           static_cast<uint32_t>(contents.size()), file);
+			const int32_t closed = direct<crt::fclose>(ctx, file);
+			h.require(written == contents.size() && closed == 0, "The non-save fixture was written");
+		}
+		const int32_t result = direct<save::load_game>(ctx, path.ptr());
+		h.require(result == sample.outcome, "The original loader reaches the intended failure");
+		const bool loaded_after_read = scenario.loaded() != 0;
+		// The original dialog clears the loaded flag at 0x005932d9
+		// when the read fails, before showing the error.
+		direct<save::scenario_clear_loaded>(ctx, scenario);
+		h.check(sample.name, Record().add("load_result", result)
+		        .add("loaded_before_recovery", loaded_after_read).add("loaded_after_recovery", scenario.loaded() != 0)
+		        .add("map_unchanged", the_map(ctx).tile_count() == tiles));
+	}
+}
+
+CIV3_RULE_TEST("scenario", "scenario_clear_loaded", "0x0059a260", test_failed_load);
 
 void test_file_dialog_cancel(Harness& h) {
 	Context& ctx = h.ctx();

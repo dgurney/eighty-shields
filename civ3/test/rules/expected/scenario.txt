@@ -35,3 +35,8 @@ scenario date_set_turn_weeks 0x005df080 end_of_schedule | turn=8 year=1940 week=
 scenario date_set_turn_weeks 0x005df080 after_schedule | turn=9 year=1940 week=17 week_number=18
 scenario file_dialog_save 0x0062e250 cancelled | cancelled=true same_title=true same_extension=true same_filter=true
 scenario file_dialog_open 0x0062e360 cancelled | cancelled=true same_title=true same_extension=true same_filter=true
+scenario scenario_clear_loaded 0x0059a260 missing_file | load_result=1 loaded_before_recovery=true loaded_after_recovery=false map_unchanged=true
+scenario scenario_clear_loaded 0x0059a260 wrong_magic | load_result=2 loaded_before_recovery=true loaded_after_recovery=false map_unchanged=true
+scenario unit_type_upgrade_actions 0x005e5ab0 Fighter | orders=0x0000004f special=0x00000101 worker=0x00000000 air=0x0000000f mixed=0x00019001 old_orders=0x00000000 old_air=0x00000000
+scenario unit_type_upgrade_actions 0x005e5ab0 Settler | orders=0x0000007f special=0x00000001 worker=0x00001002 air=0x00000000 mixed=0x00018001 old_orders=0x00000000 old_air=0x00000000
+scenario unit_type_upgrade_actions 0x005e5ab0 Worker | orders=0x0000007f special=0x00000001 worker=0x0000fffd air=0x00000000 mixed=0x0001cffd old_orders=0x00000000 old_air=0x00000000
