@@ -2191,3 +2191,23 @@ status_end_turn/b: value hash 493f44b1aa3bc99e
 status_end_turn/b: value hash c66f6ce0df59b0c7
 status_end_turn/b: value hash 3ea44fcd0dc0eec3
 status_end_turn/b: save 88f3d37ea769b7b0c27baaba065edf68810c1b09346ab9dde3163b85f6a3c69f Conquests/Saves/Auto/Conquests Autosave 3700 BC.SAV
+
+mp mouse_found_city key 159d19d0a9890c25d31829fa73d53c2cccaca0ea9490421cdd9670e7251f3364
+mouse_found_city/a: value hash e9a7a1433d3b34cf
+mouse_found_city/a: value hash 8bf7744c79b13e78
+mouse_found_city/a: value hash f7a0ebf7af8ac69c
+mouse_found_city/a: value hash efe3fd3b2506ad61
+mouse_found_city/a: save 09a1b3da7328cc340f5bed69d4e1d779f3632c43a863c34afc75b1b3b8465534 Conquests/Saves/Auto/Conquests Autosave 3700 BC.SAV
+mouse_found_city/b: value hash 493f44b1aa3bc99e
+mouse_found_city/b: value hash c66f6ce0df59b0c7
+mouse_found_city/b: value hash 3ea44fcd0dc0eec3
+mouse_found_city/b: value hash ab7e35670e11cb82
+mouse_found_city/b: save 88f3d37ea769b7b0c27baaba065edf68810c1b09346ab9dde3163b85f6a3c69f Conquests/Saves/Auto/Conquests Autosave 3700 BC.SAV
+
+mp clear_city_queue key 1bf13bedd9678954d48155e326f0b1c10783cd0813f096029d8b4dcccc08c197
+clear_city_queue/a: value hash e9a7a1433d3b34cf
+clear_city_queue/a: value hash 9365370bce127376
+clear_city_queue/a: value hash 73d0a16291306dc8
+clear_city_queue/b: value hash 493f44b1aa3bc99e
+clear_city_queue/b: value hash d82b8c55ddc4427a
+clear_city_queue/b: value hash f3d925465968721e

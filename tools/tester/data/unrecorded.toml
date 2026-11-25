@@ -448,7 +448,7 @@ why = "sends the player's move to the other players of a network game: diplomacy
 evidence = [0x00499fe0, 0x005085e0, 0x00508985]
 
 [mp_send_clear_queue]
-why = "sends the player's move to the other players of a network game: city_form_key_down calls it only where is_multiplayer (0x00499fe0) says the game is one, on Shift+Delete in the city's queue; no session plays a network game"
+why = "sends the player's move to the other players of a network game: city_form_key_down calls it only where is_multiplayer (0x00499fe0) says the game is one, on Shift+Delete in the city's queue. The clear_city_queue multiplayer replay calls it when Alice clears Veii’s Worker from the queue. The range recorder runs the single-player sessions, which use local queue operations."
 evidence = [0x0041f7b9, 0x00499fe0]
 
 [mp_send_goals]
@@ -1291,7 +1291,7 @@ why = "sends a city's founding to the other players of a network game: its one c
 evidence = [0x0046c470, 0x0046bf10, 0x00499fe0]
 
 [mp_queue_build_city]
-why = "queues the current unit's founding of a city in a network game: its one caller, main_gui_button_press (0x0055793e), calls it only in the branch for a network game, as is_multiplayer (0x00499fe0) decides; no session plays a network game"
+why = "queues the current unit's founding of a city in a network game: its one caller, main_gui_button_press (0x0055793e), calls it only in the branch for a network game, as is_multiplayer (0x00499fe0) decides. The mouse_found_city multiplayer replay reaches it when Bob clicks Build City in 3700 BC. The range recorder runs the single-player sessions, which found cities directly."
 evidence = [0x0055793e, 0x00499fe0]
 
 [mp_send_city_owner]
@@ -1511,7 +1511,7 @@ why = "handles a received network message of an airdrop's end (kind 0x4b): only 
 evidence = [0x004702e5, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_clear_queue]
-why = "handles a received network message of a city's queue emptied (kind 0x50): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a city's queue emptied (kind 0x50): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The clear_city_queue multiplayer replay reaches it on both peers. The range recorder runs the single-player sessions, which have no incoming clear-queue message."
 evidence = [0x00470324, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_un_election]

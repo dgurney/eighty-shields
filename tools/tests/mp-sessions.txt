@@ -227,3 +227,15 @@ session change_specialist games=2 hashes=a:3 b:3 save=a:saves/rome_multiplayer.S
 status_end = a: click 743 642;wait idle;$(both 6 300)ab: hash;
 status_end += b: click 743 642;wait idle;$(both 12 300)ab: hash
 session status_end_turn games=2 hashes=a:3 b:3 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch$status_end
+
+# Bob's Settler is active after the first turn and the upkeep notice. Click
+# Build City to queue the founding (0x00470c90), which both peers apply.
+mouse_found = b: key RETURN;wait idle;click 500 703;wait idle;click 448 386;wait idle;$(both 6 300)ab: hash
+session mouse_found_city games=2 hashes=a:4 b:4 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch$status_end;$mouse_found
+
+# Open Veii's production list, queue a Worker, then clear the queue through
+# the city screen's Shift+Delete command (0x0041f6d0).
+clear_veii_queue = a: key F1;wait idle;click 125 458;click 125 458;wait idle;click 960 555;wait idle;
+clear_veii_queue += keydown shift;click 880 255;wait idle;keyup shift;$(both 3 300)ab: hash;
+clear_veii_queue += a: keydown shift;wait 100;key DELETE;wait 100;keyup shift;wait idle;$(both 4 300)ab: hash
+session clear_city_queue games=2 hashes=a:3 b:3 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch$clear_veii_queue
