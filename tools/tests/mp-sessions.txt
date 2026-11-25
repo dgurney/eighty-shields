@@ -203,3 +203,15 @@ session improvement_sale games=2 hashes=a:2 b:2 save=a:saves/rome_multiplayer.SA
 # path (0x004e05c6) in the loaded game.
 cancel_pending = b: click 118 514;$(both 6 300)b: type 127;key .;type 0;key .;type 0;key .;type 1;move 646 212;wait 100;click 646 212;wait 100;key ESCAPE;wait idle;$(both 10 300)
 session cancel_direct_join games=2 hashes=a:2 b:2 save=a:saves/rome_multiplayer.SAV script=$lobby$cancel_pending$hostload;$joinlist;$launch;a: keydown TAB;wait 100;keyup TAB;wait idle;$(both 3 300)ab: hash
+
+# The lobby's Filters button (0x00481756). Apply by Return, reopen to confirm,
+# then cancel a different choice. Launch the saved Rome game.
+lobby_filters = a: click 110 321;wait idle;hash;move 256 186;wait idle;click 256 186;wait idle;click 256 318;wait idle;click 256 516;wait idle
+lobby_filters += ;click 325 119;wait idle;click 275 138;wait idle;hash;key RETURN;wait idle
+lobby_filters += ;click 110 321;wait idle;hash;click 256 186;wait idle;click 995 740;wait idle
+lobby_filters += ;click 110 321;wait idle;hash;key ESCAPE;wait idle;
+session lobby_filters games=2 hashes=a:5 b:1 save=a:saves/rome_multiplayer.SAV script=$lobby$lobby_filters$hostload;$joinlist;$launch
+
+# Bob gives his active Destroyer a Go To across water. His sender
+# (0x00471b10) and both receivers (0x00477260) take the route.
+session naval_go_to games=2 hashes=a:2 b:2 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch;b: key g;wait idle;move 320 380;wait idle;click 320 380;wait idle;$(both 12 300)ab: hash

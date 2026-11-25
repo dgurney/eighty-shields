@@ -61,6 +61,7 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/ui/mp_filters.h"
 #include "civ3/ui/replay_screen.h"
 #include "platform/host/autotest.h"
 #include "civ3/guest/inspect.h"
@@ -1123,6 +1124,14 @@ uint64_t value_hash(std::FILE* dump, uint64_t& elsewhere) {
 	const ReplayScreen replay = the_replay_screen(inspect::memory());
 	if (replay.form().window().style() & Window::open_style)
 		h("summary_replay_event_count", replay.events().base().rows().count());
+
+	// Reopening the lobby's Filters screen loads the checked boxes and
+	// ping cap that Apply kept (0x0047d580, 0x0047b850).
+	const MpFilters filters = the_mp_filters(inspect::memory());
+	if (filters.form().window().style() & Window::open_style) {
+		h("mp_filter_boxes", filters.checked());
+		h("mp_filter_ping", filters.ping());
+	}
 	elsewhere = h.elsewhere();
 	if (coverage_dir) write_coverage(coverage_dir, n, covered);
 	record_ranges();

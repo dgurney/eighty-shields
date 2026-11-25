@@ -364,7 +364,7 @@ why = "handles a received network message of a unit's orders (kind 0x1b): only t
 evidence = [0x0046fac7, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_go_to]
-why = "handles a received network message of a unit's go-to (kind 0x17): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a unit's go-to (kind 0x17): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; the multiplayer naval_go_to session reaches it; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x0046fa34, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_unit_target]
@@ -827,7 +827,7 @@ evidence = [0x006676cc]
 
 
 [mp_filters_apply]
-why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); the multiplayer lobby_filters session reaches it; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x0047bf71, 0x0047d78b]
 
 [mp_filters_delete]
@@ -839,51 +839,51 @@ why = "the deleting destructor's thunk of a global's only object's surface (its 
 evidence = [0x00666cd4]
 
 [mp_filters_draw]
-why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); the multiplayer lobby_filters session reaches it; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x00666d38]
 
 [mp_filters_draw_boxes]
-why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); the multiplayer lobby_filters session reaches it; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x0047bf2d]
 
 [mp_filters_draw_headings]
-why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); the multiplayer lobby_filters session reaches it; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x0047bf25]
 
 [mp_filters_load_background]
-why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); the multiplayer lobby_filters session reaches it; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x0047beb3]
 
 [mp_filters_on_button]
-why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); the multiplayer lobby_filters session reaches it; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x00666db4]
 
 [mp_filters_on_key]
-why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); the multiplayer lobby_filters session reaches it; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x00666d6c]
 
 [mp_filters_on_left_click]
-why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); the multiplayer lobby_filters session reaches it; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x00666d54]
 
 [mp_filters_on_mouse_move]
-why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); the multiplayer lobby_filters session reaches it; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x00666d4c]
 
 [mp_filters_ping_chosen]
-why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); the multiplayer lobby_filters session reaches it; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x00666e58]
 
 [mp_filters_poll]
-why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); the multiplayer lobby_filters session reaches it; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x00666df8]
 
 [mp_filters_run]
-why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); the multiplayer lobby_filters session reaches it; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x0048175b]
 
 [mp_filters_setup]
-why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); no session opens the multiplayer menu's Internet or LAN game"
+why = "the lobby's filters, which only its Filters button opens (mp_filters_run at 0x0048175b in the lobby's click, 0x004815c0), and their draw, input and slots of their vtable (0x00666ce0); the lobby runs only for the main menu's Internet or LAN game (0x00550145); the multiplayer lobby_filters session reaches it; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x0047beba]
 
 [mp_joining_delete]
@@ -1064,7 +1064,7 @@ why = "sends a unit woken to the other players of a network game: its callers (c
 evidence = [0x00422784, 0x004460e9, 0x00571883, 0x005c640d, 0x00499fe0]
 
 [mp_send_goto]
-why = "sends a unit sent to a tile to the other players of a network game: its callers (main_screen_go_to_city_popup, main_screen_perform_action) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a unit sent to a tile to the other players of a network game: its callers (main_screen_go_to_city_popup, main_screen_perform_action) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; the multiplayer naval_go_to session reaches it; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x004e6e19, 0x004ec19c, 0x00499fe0]
 
 [mp_send_teleport]
