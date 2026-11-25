@@ -1,0 +1,94 @@
+# Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
+# Format: <group> <function> <orig_addr> <case> | <key=value ...>
+ui_lists campaign_chosen 0x004aaa40 mesopotamia | chosen=true path=Conquests\1 Mesopotamia.biq
+ui_lists campaign_chosen 0x004aaa40 wwii_in_the_pacific | chosen=true path=Conquests\9 WWII in the Pacific.biq
+ui_lists context_menu_right_down 0x0061a930 press_on_item | rows=2 chosen=-1 shown=1
+ui_lists context_menu_right_down 0x0061a930 press_outside | rows=2 chosen=-1 shown=0
+ui_lists context_menu_right_up 0x0061aa80 release_on_first_item | rows=2 chosen=0 shown=0
+ui_lists context_menu_right_up 0x0061aa80 release_on_second_item | rows=2 chosen=1 shown=0
+ui_lists context_menu_right_up 0x0061aa80 release_outside | rows=2 chosen=-1 shown=1
+ui_lists context_menu_right_up 0x0061aa80 release_below_items | rows=2 chosen=-1 shown=1
+ui_lists diplomacy_form_clear_deal 0x0051c6b0 without_meeting | me=2 other=1 theirs_count=0 theirs=- ours_count=0 ours=- counts_0=0/0 counts_1=0/0 counts_2=0/0 counts_3=0/0 counts_4=0/0 counts_5=0/0 counts_6=0/0 counts_7=2/2 counts_8=1/0 counts_9=0/0 counts_10=0/0 meeting=0 their_proposal=0 first_their_offer=0 drawn=1 rng=0x13579bdf crt_rng=0x13579bdf
+ui_lists diplomacy_form_clear_deal 0x0051c6b0 in_meeting | me=2 other=1 theirs_count=0 theirs=- ours_count=0 ours=- counts_0=0/0 counts_1=0/0 counts_2=0/0 counts_3=0/0 counts_4=0/0 counts_5=0/0 counts_6=0/0 counts_7=2/2 counts_8=1/0 counts_9=0/0 counts_10=0/0 meeting=0 their_proposal=0 first_their_offer=0 drawn=1 rng=0x13579bdf crt_rng=0x13579bdf
+ui_lists diplomacy_form_receive_put 0x0051bb60 peace_put | me=2 other=1 theirs_count=1 theirs=0:0:0 ours_count=1 ours=0:0:0 counts_0=0/0 counts_1=0/0 counts_2=0/0 counts_3=0/0 counts_4=0/0 counts_5=0/0 counts_6=0/0 counts_7=2/2 counts_8=1/0 counts_9=0/0 counts_10=0/0
+ui_lists diplomacy_form_receive_withdraw 0x0051c060 other_withdraws_peace | me=2 other=1 theirs_count=1 theirs=0:0:0 ours_count=1 ours=0:0:0 counts_0=1/1 counts_1=0/0 counts_2=0/0 counts_3=0/0 counts_4=0/0 counts_5=0/0 counts_6=0/0 counts_7=2/2 counts_8=1/0 counts_9=0/0 counts_10=0/0 rng=0x13579bdf crt_rng=0x13579bdf
+ui_lists diplomacy_form_withdraw_mutual 0x0051b930 other_withdraws_peace | me=2 other=1 theirs_count=1 theirs=0:0:0 ours_count=1 ours=0:0:0 counts_0=1/1 counts_1=0/0 counts_2=0/0 counts_3=0/0 counts_4=0/0 counts_5=0/0 counts_6=0/0 counts_7=2/2 counts_8=1/0 counts_9=0/0 counts_10=0/0 rng=0x13579bdf crt_rng=0x13579bdf
+ui_lists diplomacy_form_receive_put 0x0051bb60 at_peace_table | me=2 other=1 theirs_count=2 theirs=7:0:10,8:5:0 ours_count=1 ours=7:0:5 counts_0=0/0 counts_1=0/0 counts_2=0/0 counts_3=0/0 counts_4=0/0 counts_5=0/0 counts_6=0/0 counts_7=1/1 counts_8=1/-1 counts_9=0/0 counts_10=0/0
+ui_lists diplomacy_form_receive_withdraw 0x0051c060 screen_player_withdraws_tech | me=2 other=1 theirs_count=1 theirs=7:0:10 ours_count=1 ours=7:0:5 counts_0=0/0 counts_1=0/0 counts_2=0/0 counts_3=0/0 counts_4=0/0 counts_5=0/0 counts_6=0/0 counts_7=1/1 counts_8=1/0 counts_9=0/0 counts_10=0/0
+ui_lists diplomacy_form_receive_withdraw 0x0051c060 other_withdraws_gold | me=2 other=1 theirs_count=2 theirs=7:0:10,8:5:0 ours_count=0 ours=- counts_0=0/0 counts_1=0/0 counts_2=0/0 counts_3=0/0 counts_4=0/0 counts_5=0/0 counts_6=0/0 counts_7=2/1 counts_8=1/-1 counts_9=0/0 counts_10=0/0
+ui_lists diplomacy_form_receive_withdraw 0x0051c060 index_past_the_offers | me=2 other=1 theirs_count=2 theirs=7:0:10,8:5:0 ours_count=1 ours=7:0:5 counts_0=0/0 counts_1=0/0 counts_2=0/0 counts_3=0/0 counts_4=0/0 counts_5=0/0 counts_6=0/0 counts_7=1/1 counts_8=1/-1 counts_9=0/0 counts_10=0/0
+ui_lists diplomacy_form_receive_clear 0x0051bc80 screen_player_clears | me=2 other=1 theirs_count=0 theirs=- ours_count=1 ours=7:0:5 counts_0=0/0 counts_1=0/0 counts_2=0/0 counts_3=0/0 counts_4=0/0 counts_5=0/0 counts_6=0/0 counts_7=1/2 counts_8=1/0 counts_9=0/0 counts_10=0/0 first_their_offer=0 rng=0x13579bdf crt_rng=0x13579bdf
+ui_lists diplomacy_form_receive_clear 0x0051bc80 other_clears | me=2 other=1 theirs_count=1 theirs=7:0:10 ours_count=0 ours=- counts_0=0/0 counts_1=0/0 counts_2=0/0 counts_3=0/0 counts_4=0/0 counts_5=0/0 counts_6=0/0 counts_7=2/1 counts_8=1/0 counts_9=0/0 counts_10=0/0 first_our_offer=0 rng=0x13579bdf crt_rng=0x13579bdf
+ui_lists drop_list_slot_64 0x00622280 opened | rows=4 top=0 selected=0 hovered=-1 open=true chosen=0 page=0 drop_shown=1
+ui_lists drop_list_slot_64 0x00622280 wheel_down_without_scroll_bar | rows=4 top=0 selected=0 hovered=-1 open=true chosen=0 page=0 drop_shown=1
+ui_lists drop_list_slot_64 0x00622280 wheel_up_without_scroll_bar | rows=4 top=0 selected=0 hovered=-1 open=true chosen=0 page=0 drop_shown=1
+ui_lists drop_list_slot_84 0x006222d0 right_press_row_2 | rows=4 top=0 selected=2 hovered=-1 open=true chosen=0 page=0 drop_shown=1
+ui_lists drop_list_slot_84 0x006222d0 right_press_above_rows | rows=4 top=0 selected=2 hovered=-1 open=true chosen=0 page=0 drop_shown=1
+ui_lists drop_list_slot_98 0x006222f0 double_click_row_3 | rows=4 top=0 selected=3 hovered=-1 open=true chosen=0 page=0 drop_shown=0
+ui_lists drop_list_chosen 0x00621ea0 double_click_row_3 | rows=4 top=0 selected=3 hovered=-1 open=true chosen=0 page=0 drop_shown=0
+ui_lists drop_list_slot_9c 0x00622300 right_double_click_row_1 | rows=4 top=0 selected=1 hovered=-1 open=true chosen=0 page=0 drop_shown=0
+ui_lists gamespy_connecting_on_key 0x0053a730 escape | connected=0 shown=0 result=1
+ui_lists gamespy_connecting_on_key 0x0053a730 return | connected=1 shown=1 result=1
+ui_lists gamespy_connecting_on_key 0x0053a730 letter_a | connected=1 shown=1 result=1
+ui_lists gamespy_connecting_on_button 0x0053a760 cancel_button | connected=0 shown=0
+ui_lists list_box_slot_64 0x00619040 opened | rows=105 top=0 selected=0 hovered=-1 notice=0 path=Scenarios\1 MP Mesopotamia.biq previewed=2 shown=1
+ui_lists list_box_slot_64 0x00619040 wheel_up_at_top | rows=105 top=0 selected=0 hovered=-1 notice=0 path=Scenarios\1 MP Mesopotamia.biq previewed=2 shown=1
+ui_lists list_box_slot_64 0x00619040 wheel_down | rows=105 top=1 selected=0 hovered=-1 notice=0 path=Scenarios\1 MP Mesopotamia.biq previewed=2 shown=1
+ui_lists list_box_slot_64 0x00619040 wheel_down_to_end | rows=105 top=104 selected=0 hovered=-1 notice=0 path=Scenarios\1 MP Mesopotamia.biq previewed=2 shown=1
+ui_lists list_box_slot_64 0x00619040 wheel_up | rows=105 top=103 selected=0 hovered=-1 notice=0 path=Scenarios\1 MP Mesopotamia.biq previewed=2 shown=1
+ui_lists list_box_slot_64 0x00619040 wheel_up_to_top | rows=105 top=0 selected=0 hovered=-1 notice=0 path=Scenarios\1 MP Mesopotamia.biq previewed=2 shown=1
+ui_lists list_box_slot_84 0x00619090 right_press_row_2 | rows=105 top=0 selected=2 hovered=-1 notice=0 path=Scenarios\3 MP Fall of Rome.biq previewed=2 shown=0
+ui_lists list_box_slot_84 0x00619090 right_press_above_rows | rows=105 top=0 selected=0 hovered=-1 notice=0 path=Scenarios\1 MP Mesopotamia.biq previewed=2 shown=1
+ui_lists list_box_slot_9c 0x006190c0 right_double_click_row_1 | rows=105 top=0 selected=0 hovered=-1 notice=0 path=Scenarios\1 MP Mesopotamia.biq previewed=2 shown=0
+ui_lists list_box_notice_98 0x006187a0 list_box_right_double_click | rows=105 top=0 selected=0 hovered=-1 notice=0 path=Scenarios\1 MP Mesopotamia.biq previewed=2 shown=0
+ui_lists player_capitals_share_landmass 0x00501390 iroquois_growth_limit_player_2 | shared=false
+ui_lists player_capitals_share_landmass 0x00501390 iroquois_growth_limit_player_4 | shared=false
+ui_lists player_capitals_share_landmass 0x00501390 iroquois_growth_limit_player_6 | shared=false
+ui_lists player_capitals_share_landmass 0x00501390 iroquois_growth_limit_player_7 | shared=false
+ui_lists player_capitals_share_landmass 0x00501390 iroquois_growth_limit_player_8 | shared=false
+ui_lists player_capitals_share_landmass 0x00501390 persia_before_first_city_player_2 | shared=false
+ui_lists player_capitals_share_landmass 0x00501390 persia_before_first_city_player_3 | shared=false
+ui_lists player_capitals_share_landmass 0x00501390 persia_before_first_city_player_4 | shared=false
+ui_lists player_capitals_share_landmass 0x00501390 persia_before_first_city_player_5 | shared=false
+ui_lists player_capitals_share_landmass 0x00501390 persia_before_first_city_player_6 | shared=false
+ui_lists player_capitals_share_landmass 0x00501390 persia_before_first_city_player_7 | shared=false
+ui_lists player_capitals_share_landmass 0x00501390 persia_before_first_city_player_8 | shared=false
+ui_lists player_capitals_share_landmass 0x00501390 rome_conquest_player_3 | shared=false
+ui_lists player_capitals_share_landmass 0x00501390 rome_conquest_player_6 | shared=true
+ui_lists player_capitals_share_landmass 0x00501390 middle_ages_flags_player_2 | shared=true
+ui_lists player_capitals_share_landmass 0x00501390 middle_ages_flags_player_3 | shared=true
+ui_lists player_capitals_share_landmass 0x00501390 middle_ages_flags_player_4 | shared=true
+ui_lists player_capitals_share_landmass 0x00501390 middle_ages_flags_player_5 | shared=true
+ui_lists player_capitals_share_landmass 0x00501390 middle_ages_flags_player_6 | shared=false
+ui_lists player_capitals_share_landmass 0x00501390 middle_ages_flags_player_7 | shared=true
+ui_lists player_capitals_share_landmass 0x00501390 middle_ages_flags_player_8 | shared=true
+ui_lists resource_pedia_section 0x004c9820 resource_0 | section=3
+ui_lists resource_pedia_section 0x004c9820 resource_1 | section=3
+ui_lists resource_pedia_section 0x004c9820 resource_2 | section=3
+ui_lists resource_pedia_section 0x004c9820 resource_3 | section=3
+ui_lists resource_pedia_section 0x004c9820 resource_4 | section=3
+ui_lists resource_pedia_section 0x004c9820 resource_5 | section=3
+ui_lists resource_pedia_section 0x004c9820 resource_6 | section=3
+ui_lists resource_pedia_section 0x004c9820 resource_7 | section=3
+ui_lists resource_pedia_section 0x004c9820 resource_8 | section=2
+ui_lists resource_pedia_section 0x004c9820 resource_9 | section=2
+ui_lists resource_pedia_section 0x004c9820 resource_10 | section=2
+ui_lists resource_pedia_section 0x004c9820 resource_11 | section=2
+ui_lists resource_pedia_section 0x004c9820 resource_12 | section=2
+ui_lists resource_pedia_section 0x004c9820 resource_13 | section=2
+ui_lists resource_pedia_section 0x004c9820 resource_14 | section=2
+ui_lists resource_pedia_section 0x004c9820 resource_15 | section=2
+ui_lists resource_pedia_section 0x004c9820 resource_16 | section=1
+ui_lists resource_pedia_section 0x004c9820 resource_17 | section=1
+ui_lists resource_pedia_section 0x004c9820 resource_18 | section=1
+ui_lists resource_pedia_section 0x004c9820 resource_19 | section=1
+ui_lists resource_pedia_section 0x004c9820 resource_20 | section=1
+ui_lists resource_pedia_section 0x004c9820 resource_21 | section=1
+ui_lists resource_pedia_section 0x004c9820 resource_22 | section=1
+ui_lists resource_pedia_section 0x004c9820 resource_23 | section=1
+ui_lists resource_pedia_section 0x004c9820 resource_24 | section=1
+ui_lists resource_pedia_section 0x004c9820 resource_25 | section=1
+ui_lists tagged_list_box_slot_98 0x00427010 filled | rows=10 top=0 selected=-1 hovered=-1 notice=0 shown=1
+ui_lists improvements_list_slot_74 0x00427090 left_release_on_row_1 | rows=10 top=0 selected=-1 hovered=-1 notice=0 shown=1
+ui_lists tagged_list_box_slot_98 0x00427010 left_double_click_row_1 | rows=10 top=0 selected=1 hovered=-1 notice=0 shown=1
+ui_lists tagged_list_box_slot_9c 0x00427020 right_double_click_row_0 | rows=10 top=0 selected=1 hovered=-1 notice=0 shown=1

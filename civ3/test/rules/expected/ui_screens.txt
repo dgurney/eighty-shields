@@ -1,0 +1,100 @@
+# Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
+# Format: <group> <function> <orig_addr> <case> | <key=value ...>
+ui_screens button_delete 0x00416060 script_buttons_deleted_by_next_popup | result=-1 made=1,2,3,-,-,-,-,-, popup_shown=false after_reset=-,-,-,-,-,-,-,-, labels=0
+ui_screens button_drag 0x0060b630 pressed | pressed=1 hovered=0 holds_input=true form_shown=true
+ui_screens button_drag 0x0060b630 dragged_out | pressed=0 hovered=0 holds_input=true form_shown=true
+ui_screens button_drag 0x0060b630 still_out | pressed=0 hovered=0 holds_input=true form_shown=true
+ui_screens button_drag 0x0060b630 dragged_back | pressed=1 hovered=0 holds_input=true form_shown=true
+ui_screens button_drag 0x0060b630 moved_within | pressed=1 hovered=0 holds_input=true form_shown=true
+ui_screens button_drag 0x0060b630 released_elsewhere | pressed=1 hovered=0 holds_input=true form_shown=true
+ui_screens choice_grid_layout 0x00614e20 city_resources | result=5 pictures=5 selected=0 cell=48x49 caption_width=86 line_height=19 regions=5@0,3,48,58;4@0,58,48,113;2@0,113,48,168;1@0,168,48,223;0@0,223,48,278; shown=false
+ui_screens choice_grid_paint 0x006157c0 city_resources | result=5 pictures=5 selected=0 cell=48x49 caption_width=86 line_height=19 regions=5@0,3,48,58;4@0,58,48,113;2@0,113,48,168;1@0,168,48,223;0@0,223,48,278; shown=false pixels=0xb9497461
+ui_screens choice_grid_refresh 0x00615a80 focused_as_opened | result=5 pictures=5 selected=0 cell=48x49 caption_width=86 line_height=19 regions=5@0,3,48,58;4@0,58,48,113;2@0,113,48,168;1@0,168,48,223;0@0,223,48,278; shown=false
+ui_screens choice_grid_draw_item 0x00615150 second_picture_on_screen | at=376 185
+ui_screens choice_grid_select_at 0x00615560 click_second_picture | result=4 pictures=5 selected=1 cell=48x49 caption_width=86 line_height=19 regions=5@0,3,48,58;4@0,58,48,113;2@0,113,48,168;1@0,168,48,223;0@0,223,48,278; shown=false
+ui_screens choice_grid_press_80 0x00615680 right_click_second_picture | result=5 pictures=5 selected=0 cell=48x49 caption_width=86 line_height=19 regions=5@0,3,48,58;4@0,58,48,113;2@0,113,48,168;1@0,168,48,223;0@0,223,48,278; shown=false
+ui_screens choice_grid_select_at 0x00615560 click_between_pictures | result=4 pictures=5 selected=1 cell=48x49 caption_width=86 line_height=19 regions=5@0,3,48,58;4@0,58,48,113;2@0,113,48,168;1@0,168,48,223;0@0,223,48,278; shown=false
+ui_screens choice_grid_key 0x00615890 down_down_up | result=4 pictures=5 selected=1 cell=48x49 caption_width=86 line_height=19 regions=5@0,3,48,58;4@0,58,48,113;2@0,113,48,168;1@0,168,48,223;0@0,223,48,278; shown=false
+ui_screens choice_grid_key 0x00615890 up_at_first | result=5 pictures=5 selected=0 cell=48x49 caption_width=86 line_height=19 regions=5@0,3,48,58;4@0,58,48,113;2@0,113,48,168;1@0,168,48,223;0@0,223,48,278; shown=false
+ui_screens choice_grid_key 0x00615890 sideways_in_one_column | result=2 pictures=5 selected=2 cell=48x49 caption_width=86 line_height=19 regions=5@0,3,48,58;4@0,58,48,113;2@0,113,48,168;1@0,168,48,223;0@0,223,48,278; shown=false
+ui_screens choice_grid_key 0x00615890 down_past_last | result=0 pictures=5 selected=4 cell=48x49 caption_width=86 line_height=19 regions=5@0,3,48,58;4@0,58,48,113;2@0,113,48,168;1@0,168,48,223;0@0,223,48,278; shown=false
+ui_screens culture_advisor_select_city 0x004fb2f0 domestic_row_2 | page=4 domestic_shown=false culture_shown=true culture_listed=59 selected_row=2 selected_city=17 first_city=0 clicked_city=17
+ui_screens culture_advisor_right_up 0x004fb860 city_row_to_domestic | page=0 domestic_shown=true culture_shown=false culture_listed=59 selected_row=2 selected_city=17 first_city=0
+ui_screens culture_advisor_select_city 0x004fb2f0 domestic_row_5 | page=4 domestic_shown=false culture_shown=true culture_listed=59 selected_row=5 selected_city=243 first_city=0 clicked_city=243
+ui_screens advisors_right_up 0x0049d850 passed_to_culture_page | page=0 domestic_shown=true culture_shown=false culture_listed=59 selected_row=5 selected_city=243 first_city=0
+ui_screens advisors_refresh 0x0049d240 f5_culture_page | page=4 domestic_shown=false culture_shown=true culture_listed=59 selected_row=5 selected_city=243 first_city=0
+ui_screens culture_advisor_right_up 0x004fb860 outside_regions | page=4 domestic_shown=false culture_shown=true culture_listed=59 selected_row=5 selected_city=243 first_city=0
+ui_screens culture_advisor_right_up 0x004fb860 culture_help | page=4 domestic_shown=false culture_shown=true culture_listed=59 selected_row=5 selected_city=243 first_city=0 pedia_entry=105 pedia_shown=false
+ui_screens culture_advisor_right_up 0x004fb860 building_page | page=4 domestic_shown=false culture_shown=true culture_listed=59 selected_row=5 selected_city=243 first_city=0 pedia_entry=243 pedia_shown=false building=5
+ui_screens culture_advisor_wheel 0x004fbc50 cities_up_at_top | page=4 domestic_shown=false culture_shown=true culture_listed=59 selected_row=5 selected_city=243 first_city=0 first_building=0 last_first_city=51 last_first_building=0
+ui_screens culture_advisor_wheel 0x004fbc50 cities_down | page=4 domestic_shown=false culture_shown=true culture_listed=59 selected_row=5 selected_city=243 first_city=1 first_building=0 last_first_city=51 last_first_building=0
+ui_screens culture_advisor_wheel 0x004fbc50 cities_down_again | page=4 domestic_shown=false culture_shown=true culture_listed=59 selected_row=5 selected_city=243 first_city=2 first_building=0 last_first_city=51 last_first_building=0
+ui_screens culture_advisor_wheel 0x004fbc50 cities_up | page=4 domestic_shown=false culture_shown=true culture_listed=59 selected_row=5 selected_city=243 first_city=1 first_building=0 last_first_city=51 last_first_building=0
+ui_screens culture_advisor_wheel 0x004fbc50 buildings_down_at_end | page=4 domestic_shown=false culture_shown=true culture_listed=59 selected_row=5 selected_city=243 first_city=1 first_building=0 last_first_city=51 last_first_building=0
+ui_screens culture_advisor_wheel 0x004fbc50 buildings_up_at_top | page=4 domestic_shown=false culture_shown=true culture_listed=59 selected_row=5 selected_city=243 first_city=1 first_building=0 last_first_city=51 last_first_building=0
+ui_screens culture_advisor_double_click 0x004fbcf0 outside_rows | page=4 domestic_shown=false culture_shown=true culture_listed=59 selected_row=5 selected_city=243 first_city=1
+ui_screens culture_advisor_double_click 0x004fbcf0 city_row_opens_city_screen | page=4 domestic_shown=false culture_shown=false culture_listed=59 selected_row=5 selected_city=243 first_city=1 row_city=68 form_shown=false city_screen_open=0 city_screen_shown=false
+ui_screens culture_advisor_double_click 0x004fbcf0 row_without_city | page=4 domestic_shown=false culture_shown=true culture_listed=4 selected_row=0 selected_city=8 first_city=0
+ui_screens espionage_screen_on_wheel 0x0052b230 cities_down | civs=6 cities=49 first_civ=0 first_city=1 bar=1 left_bar_shown=false
+ui_screens espionage_screen_on_wheel 0x0052b230 cities_down_again | civs=6 cities=49 first_civ=0 first_city=2 bar=2 left_bar_shown=false
+ui_screens espionage_screen_on_wheel 0x0052b230 cities_up | civs=6 cities=49 first_civ=0 first_city=1 bar=1 left_bar_shown=false
+ui_screens espionage_screen_on_wheel 0x0052b230 zero_delta | civs=6 cities=49 first_civ=0 first_city=1 bar=1 left_bar_shown=false
+ui_screens espionage_screen_on_wheel 0x0052b230 civs_without_bar | civs=6 cities=49 first_civ=0 first_city=1 bar=1 left_bar_shown=false
+ui_screens espionage_screen_on_wheel 0x0052b230 outside_lists | civs=6 cities=49 first_civ=0 first_city=1 bar=1 left_bar_shown=false
+ui_screens espionage_screen_scrolled 0x0052b210 arrow_down | civs=6 cities=49 first_civ=0 first_city=2 bar=2 left_bar_shown=false
+ui_screens espionage_screen_scrolled 0x0052b210 arrow_down_at_end | civs=6 cities=49 first_civ=0 first_city=36 bar=36 left_bar_shown=false
+ui_screens espionage_screen_on_wheel 0x0052b230 cities_down_at_end | civs=6 cities=49 first_civ=0 first_city=36 bar=36 left_bar_shown=false
+ui_screens espionage_screen_on_wheel 0x0052b230 cities_up_from_end | civs=6 cities=49 first_civ=0 first_city=35 bar=35 left_bar_shown=false
+ui_screens foreign_advisor_knows_triple 0x005345a0 alliance_triple | a=4 b=5 d=1 compared=1/0,-1/0,4/1,5/0,-1/0,7/0,8/0,-1/0, knows=true mode=0
+ui_screens check_box_toggle 0x0061e1d0 alliance_space_ticks | before=false after=true cursor_row=0
+ui_screens foreign_advisor_draw_triangle 0x0052ed60 alliance_lines | a=4 b=5 d=1 compared=1/0,-1/0,4/1,5/0,-1/0,7/0,8/0,-1/0, knows=true mode=0 lines=0>2:1,2>0:1,2>3:1,2>5:1,3>2:1,5>2:1, unticked=0xdebb0996 pixels=0x5070f0f1
+ui_screens check_box_slot_98 0x0061f3f0 alliance_double_click | marked=true cursor_row=0
+ui_screens foreign_advisor_knows_triple 0x005345a0 celts_alliance_triple | a=5 b=6 d=7 compared=1/0,-1/0,-1/0,-1/0,5/1,6/0,7/0,8/0, knows=true mode=0
+ui_screens check_box_toggle 0x0061e1d0 celts_alliance_space_ticks | before=false after=true cursor_row=0
+ui_screens foreign_advisor_draw_triangle 0x0052ed60 celts_alliance_lines | a=5 b=6 d=7 compared=1/0,-1/0,-1/0,-1/0,5/1,6/0,7/0,8/0, knows=true mode=0 lines=0>4:1,4>0:1,4>5:1,4>6:1,4>7:1,5>4:1,6>4:1,7>4:1, unticked=0xa6599b08 pixels=0x356c0576
+ui_screens check_box_slot_98 0x0061f3f0 celts_alliance_double_click | marked=true cursor_row=0
+ui_screens foreign_advisor_knows_triple 0x005345a0 embargo_triple | a=5 b=6 d=1 compared=1/0,2/0,3/0,4/0,5/1,6/0,8/0,-1/0, knows=true mode=1
+ui_screens check_box_toggle 0x0061e1d0 embargo_space_ticks | before=false after=true cursor_row=0
+ui_screens foreign_advisor_draw_triangle 0x0052ed60 embargo_lines | a=5 b=6 d=1 compared=1/0,2/0,3/0,4/0,5/1,6/0,8/0,-1/0, knows=true mode=1 lines=1>4:1,2>4:1,2>5:1,4>1:1,4>2:1,4>5:1,5>2:1,5>4:1, unticked=0xd3ed2fbf pixels=0xdb5762f0
+ui_screens check_box_slot_98 0x0061f3f0 embargo_double_click | marked=true cursor_row=0
+ui_screens foreign_advisor_knows_triple 0x005345a0 trade_freeze_embargo_triple | a=4 b=8 d=1 compared=1/0,2/0,-1/0,4/1,-1/0,6/0,8/0,7/0, knows=true mode=1
+ui_screens check_box_toggle 0x0061e1d0 trade_freeze_embargo_space_ticks | before=false after=true cursor_row=0
+ui_screens foreign_advisor_draw_triangle 0x0052ed60 trade_freeze_embargo_lines | a=4 b=8 d=1 compared=1/0,2/0,-1/0,4/1,-1/0,6/0,8/0,7/0, knows=true mode=1 lines=1>6:1,6>1:1, unticked=0xee86cf0b pixels=0xbb28f67e
+ui_screens check_box_slot_98 0x0061f3f0 trade_freeze_embargo_double_click | marked=true cursor_row=0
+ui_screens foreign_advisor_scrolled 0x00535aa0 arrow_down | mode=2 deals_of=6 bar_shown=true maximum=35 position=1 scroll=1
+ui_screens foreign_advisor_scrolled 0x00535aa0 arrow_down_again | mode=2 deals_of=6 bar_shown=true maximum=35 position=2 scroll=2
+ui_screens foreign_advisor_scrolled 0x00535aa0 arrow_up | mode=2 deals_of=6 bar_shown=true maximum=35 position=1 scroll=1
+ui_screens military_advisor_choose_player 0x00570e20 nobody_met | shown_player=-1 menu_state=2 first_type0=0 first_city0=0 first_type1=0 first_city1=0 columns=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+ui_screens military_advisor_choose_player 0x00570e20 menu_left | shown_player=2 menu_state=2 first_type0=0 first_city0=0 first_type1=0 first_city1=0 columns=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+ui_screens military_advisor_choose_player 0x00570e20 third_chosen | shown_player=5 menu_state=2 first_type0=0 first_city0=0 first_type1=0 first_city1=0 columns=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+ui_screens military_advisor_choose_player 0x00570e20 last_chosen_round_the_top | shown_player=8 menu_state=2 first_type0=0 first_city0=0 first_type1=0 first_city1=0 columns=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+ui_screens military_advisor_wheel 0x00575fa0 left_down | shown_player=8 menu_state=2 first_type0=0 first_city0=1 first_type1=0 first_city1=0 columns=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+ui_screens military_advisor_wheel 0x00575fa0 left_down_again | shown_player=8 menu_state=2 first_type0=0 first_city0=2 first_type1=0 first_city1=0 columns=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+ui_screens military_advisor_wheel 0x00575fa0 left_up | shown_player=8 menu_state=2 first_type0=0 first_city0=1 first_type1=0 first_city1=0 columns=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+ui_screens military_advisor_wheel 0x00575fa0 right_list | shown_player=8 menu_state=2 first_type0=0 first_city0=1 first_type1=0 first_city1=0 columns=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+ui_screens military_advisor_wheel 0x00575fa0 our_first_row | shown_player=8 menu_state=2 first_type0=0 first_city0=2 first_type1=0 first_city1=0 columns=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+ui_screens military_advisor_wheel 0x00575fa0 left_panel | shown_player=8 menu_state=2 first_type0=0 first_city0=3 first_type1=0 first_city1=0 columns=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+ui_screens military_advisor_scrolled 0x0056f970 close_button | form_shown=false
+ui_screens ring_remove_at 0x005aa060 known_goal_dropped_on_close | goals=34,28, count=2 changed=0 research=34 page=0 tree_shown=false known=0 first=34 last=28
+ui_screens spaceship_screen_right_click 0x005a5300 away_from_spots | pedia_shown=false pedia_entry_kept=true screen_shown=true
+ui_screens trade_draw_city_goods 0x005ad320 first_unconnected_rows | row0=0x7a78858d row1=0xdfa1da11 row2=0x87304c06 row3=0xfa3c425c row4=0xb939db98 row5=0xb80197ad row6=0x7a709e92 skipped=0
+ui_screens trade_wheel 0x005afd40 unconnected_list_kept_by_connected_count | skipped=0 connected_skipped=0
+ui_screens trade_draw_city_goods 0x005ad320 scrolled_unconnected_rows | row0=0x64e97457 row1=0x989ddbb2 row2=0xa9c83124 row3=0x0452c258 row4=0xea8c7e47 row5=0x2d48f114 row6=0xa5d439eb skipped=3
+ui_screens trade_button 0x005ab660 close_button | form_shown=false page_shown=false
+ui_screens trade_wheel 0x005afd40 connected_up_at_top | connected=0 unconnected=0 civs=0
+ui_screens trade_wheel 0x005afd40 connected_down | connected=1 unconnected=0 civs=0
+ui_screens trade_wheel 0x005afd40 connected_down_again | connected=2 unconnected=0 civs=0
+ui_screens trade_wheel 0x005afd40 connected_up | connected=1 unconnected=0 civs=0
+ui_screens trade_wheel 0x005afd40 above_lists | connected=1 unconnected=0 civs=0
+ui_screens trade_wheel 0x005afd40 civs_down | connected=1 unconnected=0 civs=0
+ui_screens trade_wheel 0x005afd40 civs_up | connected=1 unconnected=0 civs=0
+ui_screens trade_wheel 0x005afd40 civs_up_at_top | connected=1 unconnected=0 civs=0
+ui_screens trade_wheel 0x005afd40 zero_delta | connected=1 unconnected=0 civs=0
+ui_screens trade_right_click 0x005ac7f0 partner_box_left_edge | hover0=6 hover1=-1 hover2=-1 hover3=-1 hover4=-1 hover5=-1 hover6=-1 cursor_set=0 civ=6
+ui_screens trade_right_click 0x005ac7f0 outside_boxes | hover0=6 hover1=-1 hover2=-1 hover3=-1 hover4=-1 hover5=-1 hover6=-1 cursor_set=0
+ui_screens trade_right_click 0x005ac7f0 partner_good_page | hover0=6 hover1=-1 hover2=-1 hover3=-1 hover4=-1 hover5=-1 hover6=-1 cursor_set=0 box=1 good=9 goods=1 pedia_entry=157 pedia_shown=false
+ui_screens trade_double_click 0x005afbd0 outside_boxes | busy=0 form_shown=true
+ui_screens trade_double_click 0x005afbd0 box_without_civ | busy=0 civ=-1 form_shown=true
+ui_screens trade_double_click 0x005afbd0 partner_box_diplomacy | busy=0 civ=6 other=6 diplomacy_shown=false form_shown=false
+ui_screens trade_button 0x005ab660 other_id | form_shown=true
+ui_screens wonders_screen_wheel 0x005d1560 pages | first=0x37d11d0e up_at_top=true down=0x42c6618b down_again=0x6e2db06f up_is_down=true steps_to_end=9 end=0xfde3617c

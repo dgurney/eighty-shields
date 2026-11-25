@@ -787,6 +787,10 @@ if(CIV3_OVERRIDES)
 		civ3/test/rules/jgl_test.cpp
 		civ3/test/rules/network_test.cpp
 		civ3/test/rules/scenario_test.cpp
+		civ3/test/rules/engine_test.cpp
+		civ3/test/rules/ui_screens_test.cpp
+		civ3/test/rules/ui_lists_test.cpp
+		civ3/test/rules/ui_misc_test.cpp
 	)
 	add_executable(rule_tests
 		civ3/test/rules/guest_runner.cpp

@@ -1,0 +1,20 @@
+# Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
+# Format: <group> <function> <orig_addr> <case> | <key=value ...>
+engine button_press 0x0060b400 arrow_held | pressed=1 delay=50 interval=-1 timer_event=1 timer_interval=50 thumb=0 top=0
+engine timer_set_method 0x00620600 first_tick_restarts_repeat | pressed=1 delay=50 interval=-1 timer_event=2 timer_interval=50 thumb=0 top=0
+engine button_timer_event 0x0060b900 repeat_tick_presses_again | pressed=1 delay=50 interval=-1 timer_event=1 timer_interval=50 thumb=1 top=1
+engine button_release 0x0060b530 arrow_released | pressed=0 delay=50 interval=-1 timer_event=1 timer_interval=50 thumb=1 top=1
+engine year_to_turn 0x005df710 start_year | year=-4000 read_all=true date_year=-4000 month=0 week=0 unit=0 text=4000 BC
+engine year_to_turn 0x005df710 first_part | year=-2766 read_all=true date_year=-2800 month=0 week=0 unit=0 text=4000 BC
+engine year_to_turn 0x005df710 later_part | year=1500 read_all=true date_year=-1750 month=0 week=0 unit=0 text=4000 BC
+engine year_to_turn 0x005df710 before_start | year=-4050 read_all=true date_year=1509 month=0 week=0 unit=0 text=4000 BC
+engine flavor_destruct 0x0052d290 read_six_destroys_seventh | count=6 size=6 name0=Rule Flavor 0 rel0=100,10,20,30,40,50 name1=Rule Flavor 1 rel1=10,100,30,40,50,60 name2=Rule Flavor 2 rel2=20,30,100,50,60,70 name3=Rule Flavor 3 rel3=30,40,50,100,70,80 name4=Rule Flavor 4 rel4=40,50,60,70,100,0 name5=Rule Flavor 5 rel5=50,60,70,80,0,100
+engine flavor_vector_erase 0x0052dcc0 read_fewer_than_seven | count=3 size=3 name0=Rule Flavor 0 rel0=100,10,20 name1=Rule Flavor 1 rel1=10,100,30 name2=Rule Flavor 2 rel2=20,30,100
+engine flavor_vector_insert 0x0052d900 read_more_than_seven | count=9 size=9 name0=Rule Flavor 0 rel0=100,10,20,30,40,50,60,70,80 name1=Rule Flavor 1 rel1=10,100,30,40,50,60,70,80,0 name2=Rule Flavor 2 rel2=20,30,100,50,60,70,80,0,10 name3=Rule Flavor 3 rel3=30,40,50,100,70,80,0,10,20 name4=Rule Flavor 4 rel4=40,50,60,70,100,0,10,20,30 name5=Rule Flavor 5 rel5=50,60,70,80,0,100,20,30,40 name6=Rule Flavor 6 rel6=60,70,80,0,10,20,100,40,50 name7=Rule Flavor 7 rel7=70,80,0,10,20,30,40,100,60 name8=Rule Flavor 8 rel8=80,0,10,20,30,40,50,60,100
+engine flavor_vector_erase 0x0052dcc0 reset_after_nine | count=7 size=7 name0=Flavor1 rel0=100,50,50,50,50,50,50 name1=Flavor2 rel1=50,100,50,50,50,50,50 name2=Flavor3 rel2=50,50,100,50,50,50,50 name3=Flavor4 rel3=50,50,50,100,50,50,50 name4=Flavor5 rel4=50,50,50,50,100,50,50 name5=Flavor6 rel5=50,50,50,50,50,100,50 name6=Flavor7 rel6=50,50,50,50,50,50,100
+engine flavors_read 0x0052d2c0 restored | count=7 size=7 name0=Flavor1 rel0=100,50,50,50,50,50,50 name1=Flavor2 rel1=50,100,50,50,50,50,50 name2=Flavor3 rel2=50,50,100,50,50,50,50 name3=Flavor4 rel3=50,50,50,100,50,50,50 name4=Flavor5 rel4=50,50,50,50,100,50,50 name5=Flavor6 rel5=50,50,50,50,50,100,50 name6=Flavor7 rel6=50,50,50,50,50,50,100
+engine main_gui_show_notice 0x005565b0 travelers_report_notice | rival=2 wonder=30 notice=true notice_shown=1 advisor=6 has_action=true text0=Inca text1=The Pyramids textlink=The Pyramids texttarget=338
+engine main_gui_click_players_panel 0x00555cc0 no_advisor_keeps_parameters | notice=true notice_shown=1 text0=Intervening text1=Intervening textlink=The Pyramids texttarget=338 advisor=6
+engine sound_mixer_disable 0x005f9480 effects_channel_disabled | disabled_at_load=0 disabled_ticked=0 members=63 result=0 disabled_after=1 members_after=63
+engine unit_take_order 0x00466a60 captive_outside_city_waits | ai=2 dead=false exists=true state=29 x=49 y=101 rng=0x2468ace1 crt_rng=0x2468ace1
+engine window_drag 0x006094b0 popup_frame_dragged | result=-1 left=280 top=299 right=996 bottom=440 shown=false

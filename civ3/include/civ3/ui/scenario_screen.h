@@ -40,7 +40,6 @@ CIV3_NATIVE(thiscall, civ3::ui::scenario_screen_make_buttons, scenario_screen_ma
 CIV3_NATIVE(thiscall, civ3::ui::scenario_screen_run, scenario_screen_run);
 CIV3_NATIVE(thiscall, civ3::ui::scenario_screen_describe, scenario_screen_describe);
 CIV3_NATIVE(thiscall, civ3::ui::scenario_screen_paint, scenario_screen_paint);
-CIV3_NATIVE(thiscall, civ3::ui::scenario_screen_draw_description, scenario_screen_draw_description);
 CIV3_NATIVE(cdecl, civ3::ui::scenario_row_draw, scenario_row_draw);
 CIV3_NATIVE(thiscall, civ3::ui::scenario_screen_button, scenario_screen_button);
 CIV3_NATIVE(thiscall, civ3::ui::scenario_screen_select, scenario_screen_select);
