@@ -99,13 +99,13 @@ void civ3::ui::ui_styles_init(rc::Cpu& c) {
 	// The list parts'.
 	const ListPartImageDefaults image = list_image_defaults(c);
 	const ListPartLiveDefaults live = list_live_defaults(c);
-	image.unknown_70() = 0x80007fdb;
+	image.background() = 0x80007fdb;
 	civ3::direct<civ3::ui::list_set_default_text_style>(c, static_cast<int32_t>(key), static_cast<int32_t>(none), 0,
 		1, 0);
-	live.unknown_b0() = 0x80006e31;
+	live.frame_colors()[0] = 0x80006e31;
 	live.unknown_b8() = 0;
-	live.unknown_bc() = none;
-	live.unknown_b4() = 0x80006e31;
+	live.focus_color() = none;
+	live.frame_colors()[1] = 0x80006e31;
 	civ3::direct<civ3::ui::popup_set_text_style3>(c, 0x8000001f, none, 1, 1);
 
 	// More of the popups'.

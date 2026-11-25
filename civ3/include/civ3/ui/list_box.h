@@ -157,8 +157,8 @@ struct ListBoxLayout {
 	int32_t unknown_44;                // 0x44, the sound of the mouse onto a row (a text)
 	uint32_t frame;                    // 0x48, nine sprites, the frame's pieces
 	uint32_t row_draw;                 // 0x4c, cdecl (form, id, row shown, left, top, height), which draws on a row
-	uint32_t unknown_50;               // 0x50, 0 from the clear; cdecl (form, id, row, rect, text), which draws the whole row where it answers nonzero
-	uint32_t unknown_54;               // 0x54, 0 from the clear; cdecl, which draws the background instead where it answers nonzero: (form, 0, 0, 0) from the paint, (form, id, row shown, rect) from the row's draw
+	uint32_t draw_entire_row;          // 0x50, cdecl (form, id, row, rect, text), handles the row when it returns nonzero
+	uint32_t draw_row_background;      // 0x54, cdecl (form, id, row shown, rect), handles the background when it returns nonzero
 	uint32_t on_select;                // 0x58, cdecl, called with the selected row's id, or null
 	Code<void(int32_t)> on_chosen;     // 0x5c, chosen row's id (0x006187e0), or null
 	// Fixed bases of a complete ListBox, used during teardown. Derived
@@ -183,6 +183,8 @@ static_assert(offsetof(ListBoxLayout, lines) == 0x34);
 static_assert(offsetof(ListBoxLayout, unknown_44) == 0x44);
 static_assert(offsetof(ListBoxLayout, frame) == 0x48);
 static_assert(offsetof(ListBoxLayout, row_draw) == 0x4c);
+static_assert(offsetof(ListBoxLayout, draw_entire_row) == 0x50);
+static_assert(offsetof(ListBoxLayout, draw_row_background) == 0x54);
 static_assert(offsetof(ListBoxLayout, on_select) == 0x58);
 static_assert(offsetof(ListBoxLayout, on_chosen) == 0x5c);
 static_assert(offsetof(ListBoxLayout, standalone_form) == 0x64);
@@ -194,8 +196,8 @@ struct ListBox : View<ListBox, ListBoxLayout> {
 	// Slot zero reaches list_box_draw_row (0x00617540) on ListBox and DropList.
 	CIV3_VIRTUAL(draw_row, 0x00, void(int32_t))
 	CIV3_FIELDS(vtable, vbtable, look, unknown_0c, selecting, layout, unknown_18, row_color, unknown_20, mouse_x, mouse_y,
-	            top, shown, lines, unknown_38, unknown_3c, unknown_40, unknown_44, frame, row_draw, unknown_50,
-	            unknown_54, on_select, on_chosen, standalone_form, standalone_part)
+	            top, shown, lines, unknown_38, unknown_3c, unknown_40, unknown_44, frame, row_draw, draw_entire_row,
+	            draw_row_background, on_select, on_chosen, standalone_form, standalone_part)
 
 
 	// Where the form and the list's part are in a list box's own class: the

@@ -1,6 +1,5 @@
-// The list part's defaults: those of the image, which no code changes, and
-// those the setters change at startup (control_set_default_fonts,
-// list_set_default_text_style).
+// The list part's defaults. The image provides the initial values for one
+// block, and startup initializes the other.
 #pragma once
 
 #include "civ3/guest/native.h"
@@ -12,11 +11,11 @@ namespace civ3 {
 // list_part_image_defaults, 0x48 bytes of the image's data.
 struct ListPartImageDefaultsLayout {
 	int32_t width;                     // 0x00
-	uint32_t unknown_48, unknown_50, unknown_54, unknown_70;
+	uint32_t gap, column_count, most_column_rows, background;
 	int32_t colors[3], shadows[3], dx[3], dy[3];
 	uint32_t flags;                    // 0x44
 };
-static_assert(offsetof(ListPartImageDefaultsLayout, unknown_70) == 0x10);
+static_assert(offsetof(ListPartImageDefaultsLayout, background) == 0x10);
 static_assert(offsetof(ListPartImageDefaultsLayout, colors) == 0x14);
 static_assert(offsetof(ListPartImageDefaultsLayout, dy) == 0x38);
 static_assert(offsetof(ListPartImageDefaultsLayout, flags) == 0x44);
@@ -24,24 +23,24 @@ static_assert(sizeof(ListPartImageDefaultsLayout) == 0x48);
 
 struct ListPartImageDefaults : View<ListPartImageDefaults, ListPartImageDefaultsLayout> {
 	using View::View;
-	CIV3_FIELDS(width, unknown_48, unknown_50, unknown_54, unknown_70, colors, shadows, dx, dy, flags)
+	CIV3_FIELDS(width, gap, column_count, most_column_rows, background, colors, shadows, dx, dy, flags)
 };
 
 // list_part_live_defaults, 0x28 bytes of the uninitialised data: the fonts
 // among them are list_font_defaults.
 struct ListPartLiveDefaultsLayout {
 	int32_t height, text_indent;       // 0x00
-	uint32_t unknown_44;               // 0x08
+	uint32_t margin;                   // 0x08
 	uint32_t fonts[3];                 // 0x0c
-	uint32_t unknown_b0, unknown_b4, unknown_b8, unknown_bc;
+	uint32_t frame_colors[2], unknown_b8, focus_color;
 };
 static_assert(offsetof(ListPartLiveDefaultsLayout, fonts) == 0x0c);
-static_assert(offsetof(ListPartLiveDefaultsLayout, unknown_b0) == 0x18);
+static_assert(offsetof(ListPartLiveDefaultsLayout, frame_colors) == 0x18);
 static_assert(sizeof(ListPartLiveDefaultsLayout) == 0x28);
 
 struct ListPartLiveDefaults : View<ListPartLiveDefaults, ListPartLiveDefaultsLayout> {
 	using View::View;
-	CIV3_FIELDS(height, text_indent, unknown_44, fonts, unknown_b0, unknown_b4, unknown_b8, unknown_bc)
+	CIV3_FIELDS(height, text_indent, margin, fonts, frame_colors, unknown_b8, focus_color)
 };
 
 CIV3_GLOBAL(list_image_defaults, list_part_image_defaults, ListPartImageDefaults);

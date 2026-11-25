@@ -230,7 +230,7 @@ uint32_t civ3::ui::city_list_draw_row(rc::Cpu& c, TaggedListBox list, int32_t ro
 		const int32_t shown = drawing_list_row(c);
 		draw.at(c, depth, form, id, add(b.top(), shown), rect.left(), rect.top(), sub(rect.bottom(), rect.top()));
 	}
-	if (const Code<uint32_t(Form, int32_t, int32_t, UiRect, gaddr<const char>)> whole(b.unknown_50().get()); whole) {
+	if (const Code<uint32_t(Form, int32_t, int32_t, UiRect, gaddr<const char>)> whole(b.draw_entire_row().get()); whole) {
 		const gaddr<const char> name(cursor_name(rows));
 		const int32_t at = civ3::direct_at<civ3::ui::list_box_id_at>(c, depth, p, row);
 		if (whole.at(c, depth, form, at, row, rect, name)) return 0;

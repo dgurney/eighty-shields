@@ -380,7 +380,7 @@ void city_form_production_open(rc::Cpu& c, CityForm self, uint32_t) {
 	const ListBox box = list.box();
 	box.selecting() = 1;
 	box.row_draw() = ::civ3::code_of<&civ3::ui::city_form_draw_production_row>().addr;
-	box.unknown_50() = ::civ3::code_of<&civ3::ui::city_form_draw_production_text>().addr;
+	box.draw_entire_row() = ::civ3::code_of<&civ3::ui::city_form_draw_production_text>().addr;
 	const ListBoxBase part = list_part(list);
 	part.unknown_4c() = 0x2a;
 	set_list_fonts(c, depth, part);

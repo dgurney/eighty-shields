@@ -913,7 +913,7 @@ void city_form_fill_improvements(rc::Cpu& c, CityForm self) {
 	direct_at<tagged_list_box_set_rect>(c, depth, list, gaddr<void>(rect.addr), 0u);
 	const ListBox box = list.box();
 	box.row_draw() = ::civ3::code_of<&civ3::ui::city_form_draw_improvement_icons>().addr;
-	box.unknown_50() = ::civ3::code_of<&civ3::ui::city_form_draw_improvement_text>().addr;
+	box.draw_entire_row() = ::civ3::code_of<&civ3::ui::city_form_draw_improvement_text>().addr;
 	const ListBoxBase part = list_part(list);
 	part.unknown_4c() = 0x20;
 	const uint32_t a = civ3::ui::font_get_at(c, depth, 0xa, 0, 0).addr;

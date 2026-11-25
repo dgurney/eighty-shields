@@ -310,7 +310,7 @@ void civ3::ui::list_box_draw_row(rc::Cpu& c, ListBox b, int32_t row) {
 	const auto shown = [&] { return civ3::list_box_shown_row(c).get(); };
 	set_clip(c, surface, rect);
 	uint32_t drawn = 0;
-	if (const civ3::Code<uint32_t(Form, int32_t, int32_t, UiRect)> hook(b.unknown_54()); hook) {
+	if (const civ3::Code<uint32_t(Form, int32_t, int32_t, UiRect)> hook(b.draw_row_background()); hook) {
 		const uint32_t id = static_cast<uint32_t>(civ3::direct_at<civ3::ui::list_box_id_at>(c, depth, civ3::ListBoxBase(c, p.addr), row));
 		drawn = hook.at(c, depth, form, s32(id), add(b.top(), shown()), rect);
 	}
@@ -362,7 +362,7 @@ void civ3::ui::list_box_draw_row(rc::Cpu& c, ListBox b, int32_t row) {
 		}
 	}
 	seek(rows, row);
-	if (const civ3::Code<uint32_t(Form, int32_t, int32_t, UiRect, civ3::gaddr<const char>)> whole(b.unknown_50()); whole) {
+	if (const civ3::Code<uint32_t(Form, int32_t, int32_t, UiRect, civ3::gaddr<const char>)> whole(b.draw_entire_row()); whole) {
 		const uint32_t name = rows.first() ? cursor_name(rows) : 0;
 		const uint32_t at = static_cast<uint32_t>(civ3::direct_at<civ3::ui::list_box_id_at>(c, depth, civ3::ListBoxBase(c, p.addr), row));
 		if (whole.at(c, depth, form, s32(at), row, rect, civ3::gaddr<const char>{name})) return;

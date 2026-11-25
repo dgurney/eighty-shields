@@ -50,8 +50,8 @@ civ3::ListBox civ3::ui::list_box_construct(rc::Cpu& c, ListBox self, uint32_t mo
 	self.unknown_3c() = settings.frame_dark().get();
 	self.row_draw() = 0;
 	self.unknown_40() = look.frame_width().get();
-	self.unknown_50() = 0;
-	self.unknown_54() = 0;
+	self.draw_entire_row() = 0;
+	self.draw_row_background() = 0;
 	self.on_select() = 0;
 	self.on_chosen() = nullptr;
 	self.base().unknown_b8() = 1;

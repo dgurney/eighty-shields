@@ -223,7 +223,7 @@ uint32_t civ3::ui::list_box_paint(rc::Cpu& c, Form self) {
 	}
 	const uint32_t surface = surface_of(b);
 	if (const civ3::JglSurface jgl(c, form.surface().jgl_surface()); jgl) jgl.reset_clip(c);
-	const civ3::Code<uint32_t(Form, int32_t, int32_t, civ3::UiRect)> draw_background(b.unknown_54());
+	const civ3::Code<uint32_t(Form, int32_t, int32_t, civ3::UiRect)> draw_background(b.draw_row_background());
 	if (!(draw_background && draw_background(c, form, 0, 0, civ3::UiRect(c, 0))) &&
 		!civ3::Window(c, parent).draw_control_background(c, civ3::gaddr<civ3::Window>{form.addr})) {
 		const civ3::JglSurface jgl(c, form.surface().jgl_surface());

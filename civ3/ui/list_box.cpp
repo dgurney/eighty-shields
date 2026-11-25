@@ -114,8 +114,8 @@ void list_box_clear(rc::Cpu& c, ListBox self) {
 	self.unknown_44() = static_cast<int32_t>(settings.hover_sound().get());
 	b.unknown_b8() = 1;
 	self.row_draw() = 0;
-	self.unknown_50() = 0;
-	self.unknown_54() = 0;
+	self.draw_entire_row() = 0;
+	self.draw_row_background() = 0;
 	self.on_select() = 0;
 	self.on_chosen() = nullptr;
 	self.layout() = 0;
