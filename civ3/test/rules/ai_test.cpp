@@ -4,6 +4,7 @@
 #include "civ3/game/ai_diplomacy.h"
 #include "civ3/game/attitude.h"
 #include "civ3/game/biq/building.h"
+#include "civ3/game/biq/worker_job.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
@@ -570,6 +571,63 @@ void test_worker_choices(Harness& h) {
 		}
 	}
 	h.require(choices > 0, "Worker can improve at least one city tile");
+}
+
+void test_worker_pollution(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	const Map map = the_map(ctx);
+	const Scenario scenario = the_scenario(ctx);
+	constexpr int32_t x = 25, y = 123;
+	const Tile target = direct<map::tile_at>(ctx, x, y);
+	const City city = direct<map::city_at>(ctx, 26, 120);
+	h.require(city && city.name().get() == "Washington" && city.owner() > 1,
+	          "The pollution fixture contains Washington");
+	// City upkeep assigns workers before its pollution roll (0x004b2f80).
+	// Washington's roll at seed zero picks the worked tile at (25,123).
+	city.assign_citizens(ctx, 0u);
+	h.require(target.city_area() == city.id() && direct<cities::total_pollution>(ctx, city) == 7,
+	          "Washington works the pollution target and can pollute");
+	h.require(!direct<tile::has_pollution>(ctx, target, 0u), "The target starts clean");
+	h.set_game_rng(0);
+	direct<cities::spawn_pollution>(ctx, city);
+	h.require(direct<tile::has_pollution>(ctx, target, 0u), "The normal pollution roll hits the worked tile");
+
+	const Player ruler = player(ctx, city.owner());
+	int32_t worker_type = 0;
+	while (worker_type < scenario.unit_type_count() &&
+	       scenario.unit_types()[worker_type].name().get() != "Worker")
+		++worker_type;
+	h.require(worker_type < scenario.unit_type_count(), "The stock rules include Worker");
+	// The debug creator (0x004e6cb0) can stack workers in friendly territory.
+	const auto spawn = [&](int32_t at_x, int32_t at_y) {
+		return direct<players::spawn_unit>(ctx, ruler, worker_type, at_x, at_y, -1, -1, 1, 0, -1);
+	};
+	const Unit worker = spawn(city.x(), city.y());
+	h.require(static_cast<bool>(worker), "The debug creator can place a worker in Washington");
+	h.require(direct<players::workers_at>(ctx, ruler, x, y) == 0, "No worker starts on the affected tile");
+	const int32_t pollution_slot = direct<map::neighbor_index>(ctx, map, city.x(), city.y(), x, y, 21);
+	h.require(direct<cities::instruct_worker>(ctx, city, x, y, 1u, worker) == biq::WorkerJob::clear_damage + 2,
+	          "The tile's original worker order is Clean Up Pollution");
+	const auto check = [&](const char* name, Unit candidate, int32_t expected_here) {
+		const int32_t present = direct<players::workers_at>(ctx, ruler, x, y);
+		h.require(present == expected_here, "The original worker count includes those on the tile");
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		const int32_t selected = direct<cities::best_worker_tile>(ctx, city, candidate, 1u);
+		h.check(name, Record().add("city", city.name().get()).add("x", city.x().get()).add("y", city.y().get())
+		        .add("workers_here", present).add("pollution_slot", pollution_slot).add("selected", selected)
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	};
+	// The original skips a tile claimed by two workers unless the calling
+	// worker is already there or bound for it (0x004362d0, 0x0044a1c0).
+	check("pollution_unclaimed", worker, 0);
+	const Unit already_here = spawn(x, y);
+	h.require(static_cast<bool>(already_here), "A worker can move to the polluted tile");
+	check("pollution_one_worker", worker, 1);
+	h.require(static_cast<bool>(spawn(x, y)), "Two workers can share the same tile");
+	check("pollution_two_workers", worker, 2);
+	check("pollution_worker_already_there", already_here, 2);
 }
 
 void test_worker_terrain(Harness& h) {
@@ -1960,6 +2018,7 @@ CIV3_RULE_TEST("ai", "player_pay_unit_maintenance", "0x0055dfd0", test_unit_main
 CIV3_RULE_TEST("ai", "unit_ai_air_danger_at", "0x0044b2a0", test_air_risk);
 CIV3_RULE_TEST("ai", "player_ai_tech_value_untradeable", "0x00448bf0", test_untradeable_technology);
 CIV3_RULE_TEST("ai", "city_best_worker_tile", "0x004362d0", test_worker_choices);
+CIV3_RULE_TEST("ai", "city_best_worker_tile", "0x004362d0", test_worker_pollution);
 CIV3_RULE_TEST("ai", "city_ai_prefers_irrigation", "0x0042b820", test_worker_terrain);
 CIV3_RULE_TEST("ai", "city_assign_citizens", "0x00435520", test_governor_assignment);
 
