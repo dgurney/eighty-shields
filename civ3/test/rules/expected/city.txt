@@ -250,3 +250,7 @@ city city_meltdown 0x004b4970 in_order | population_lost=0 events=0 new_pollutio
 city city_meltdown 0x004b4970 no_plant | population_lost=0 events=0 new_pollution=0x00000000 rng=0x00000000 crt_rng=0x13579bdf
 city city_meltdown 0x004b4970 roll_misses | population_lost=0 events=0 new_pollution=0x00000000 rng=0x4e6d3039 crt_rng=0x13579bdf
 city city_meltdown 0x004b4970 meltdown | population_lost=8 events=1 new_pollution=0x000001fe rng=0xaf5aad71 crt_rng=0x13579bdf
+city city_produce_units 0x004be730 waiting_then_regular | training=1 first_timer=1 last_timer=0 produced=1 experience=1 first_rng=0x13579bdf rng=0x13579bdf crt_rng=0xdf240726
+city city_produce_units 0x004be730 waiting_then_veteran | training=2 first_timer=1 last_timer=0 produced=1 experience=2 first_rng=0x13579bdf rng=0x13579bdf crt_rng=0xdf240726
+city city_produce_units 0x004be730 ready_without_resource | training=2 first_timer=1 last_timer=1 produced=0 experience=-1 first_rng=0x13579bdf rng=0x13579bdf crt_rng=0x13579bdf
+city city_produce_units 0x004be730 obsolete_manufacturer | training=2 first_timer=0 last_timer=0 produced=0 experience=-1 first_rng=0x13579bdf rng=0x13579bdf crt_rng=0x13579bdf

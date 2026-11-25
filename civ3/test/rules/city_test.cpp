@@ -231,6 +231,95 @@ void test_city_meltdown(Harness& h) {
 	attempt("meltdown", true, true, 0);
 }
 
+void test_unit_buildings(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Case {
+		const char* name;
+		bool blocked;
+		bool veteran;
+		bool obsolete;
+	};
+	constexpr Case cases[] = {
+		{"waiting_then_regular", false, false, false},
+		{"waiting_then_veteran", false, true, false},
+		{"ready_without_resource", true, true, false},
+		{"obsolete_manufacturer", false, true, true},
+	};
+	for (const Case& sample : cases) {
+		h.load_save("saves/rome_multiplayer.SAV");
+		const City city = direct<map::city_at>(ctx, 29, 55);
+		h.require(city && city.name().get() == "Madrid" && city.owner() != 1, "Madrid is controlled by a rival");
+		const Player owner = player(ctx, city.owner());
+		const Scenario scenario = the_scenario(ctx);
+		int32_t factory = -1, barracks = -1, rifle = -1;
+		for (int32_t id = 0; id < scenario.building_count(); ++id) {
+			const biq::Building building = scenario.buildings()[id];
+			if (building.name().get() == "Factory") factory = id;
+			if (building.name().get() == "Barracks") barracks = id;
+		}
+		for (int32_t id = 0; id < scenario.unit_type_count(); ++id) {
+			if (scenario.unit_types()[id].name().get() == "Rifleman") rifle = id;
+		}
+		h.require(factory >= 0 && barracks >= 0 && rifle >= 0, "The stock buildings and unit exist");
+		// The BIQ's BLDG record (0x005dff40) accepts a unit type,
+		// production frequency, required resources, and obsolete advance.
+		const biq::Building maker = scenario.buildings()[factory];
+		maker.flags() |= biq::Building::produces_unit;
+		maker.unit_produced() = rifle;
+		maker.unit_frequency() = 2;
+		maker.required_resources()[0] = -1;
+		maker.required_resources()[1] = -1;
+		maker.obsolete_by() = -1;
+		if (sample.blocked) {
+			for (int32_t id = 0; id < scenario.resource_count(); ++id) {
+				if (direct<cities::has_resource>(ctx, city, id)) continue;
+				maker.required_resources()[0] = id;
+				break;
+			}
+			h.require(maker.required_resources()[0] >= 0, "Madrid lacks one of the scenario's resources");
+		}
+		if (sample.obsolete) {
+			for (int32_t id = 0; id < scenario.tech_count(); ++id) {
+				if (!direct<players::has_tech>(ctx, owner, id)) continue;
+				maker.obsolete_by() = id;
+				break;
+			}
+			h.require(maker.obsolete_by() >= 0, "Madrid's owner has the obsoleting advance");
+		}
+		// The City Form's original B command calls 0x0041f6d0 so a
+		// scenario can start with these improvements already present.
+		direct<cities::add_or_remove_improvement>(ctx, city, factory, 1u, 1u);
+		direct<cities::add_or_remove_improvement>(ctx, city, barracks, uint32_t{sample.veteran}, 1u);
+		h.require(city.timers()[factory] == 0, "The new improving building's timer is zero");
+		const gaddr<biq::UnitType> type(scenario.unit_types()[rifle].addr);
+		const int32_t training = direct<cities::unit_experience>(ctx, city, type);
+		const IdList units = the_unit_list(ctx);
+		std::vector<bool> existing(static_cast<size_t>(units.last() + 1));
+		for (int32_t id = 0; id <= units.last(); ++id) existing[id] = units.object(id) != 0;
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		// Upkeep produces a unit on the second call only when the
+		// building is current and Madrid has any needed resources.
+		direct<cities::produce_units>(ctx, city);
+		const int32_t first_timer = city.timers()[factory];
+		const uint32_t first_rng = h.game_rng();
+		direct<cities::produce_units>(ctx, city);
+		int32_t produced = 0, experience = -1;
+		for (int32_t id = 0; id <= units.last(); ++id) {
+			if (static_cast<size_t>(id) < existing.size() && existing[id]) continue;
+			const Unit unit = find_unit(units, id);
+			if (!unit || unit.owner() != owner.id() || unit.type() != rifle ||
+			    unit.x() != city.x() || unit.y() != city.y()) continue;
+			++produced;
+			experience = unit.experience();
+		}
+		h.check(sample.name, Record().add("training", training).add("first_timer", first_timer)
+		        .add("last_timer", city.timers()[factory].get()).add("produced", produced)
+		        .add("experience", experience).hex("first_rng", first_rng)
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
 void test_border_claims(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_borders_buildings.SAV");
@@ -838,5 +927,6 @@ CIV3_RULE_TEST("city", "city_pollution_from_population", "0x004b1a50", test_city
 
 CIV3_RULE_TEST("city", "city_disease", "0x004b45a0", test_city_disease);
 CIV3_RULE_TEST("city", "city_meltdown", "0x004b4970", test_city_meltdown);
+CIV3_RULE_TEST("city", "city_produce_units", "0x004be730", test_unit_buildings);
 
 } // namespace
