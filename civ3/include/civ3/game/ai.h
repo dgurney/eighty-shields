@@ -38,10 +38,11 @@ int32_t best_worker_tile(rc::Cpu& c, City city, Unit unit, uint32_t exact);
 // sets it (the cheapest defender first where `ask`'s low byte is set and it
 // has none); the defenders of a unit type's kind it lacks (-1 for any); a
 // unit type's worth; its slots 0x1c, 0x20 and 0x24, the cheapest of the
-// best attackers, defenders (aircraft of ability 9 by `aircraft`'s low
-// byte, attackers too by `offence`'s) and ships of strategy 8 it can build,
-// or -1; slot 0x50, which sets its production to the costliest it can
-// build; and slot 0x5c, the defenders it wants.
+// best attackers, defenders and ships of strategy 8 it can build, or -1.
+// The defender query limits its candidates to draftable units when that
+// argument's low byte is set (0x00434d80) and includes offensive units
+// when `offence`'s low byte is set. Slot 0x50 sets production to the
+// costliest it can build. Slot 0x5c gives the defenders it wants.
 void choose_production(rc::Cpu& c, City city, gaddr<CityOrder> out);
 // The cheapest defender it can build (else attacker) as an order into
 // `out`, which takes no order without one; and the faces its luxuries make
@@ -52,7 +53,7 @@ void ai_set_production(rc::Cpu& c, City city, uint32_t ask);
 int32_t defenders_short(rc::Cpu& c, City city, int32_t type);
 int32_t unit_value(rc::Cpu& c, City city, int32_t type);
 int32_t best_attacker(rc::Cpu& c, City city);
-int32_t best_defender(rc::Cpu& c, City city, uint32_t aircraft, uint32_t offence);
+int32_t best_defender(rc::Cpu& c, City city, uint32_t draftable, uint32_t offence);
 int32_t best_warship(rc::Cpu& c, City city);
 void build_costliest(rc::Cpu& c, City city);
 int32_t defenders_wanted(rc::Cpu& c, City city);
