@@ -1,5 +1,6 @@
 #include "civ3/test/rules/harness.h"
 
+#include "civ3/game/biq/building.h"
 #include "civ3/game/biq/government.h"
 #include "civ3/game/biq/terrain.h"
 #include "civ3/game/city.h"
@@ -8,6 +9,7 @@
 #include "civ3/game/map_queries.h"
 #include "civ3/game/native/city_governor_settings.h"
 #include "civ3/game/player.h"
+#include "civ3/game/replay.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/territory.h"
 #include "civ3/game/tile.h"
@@ -17,6 +19,7 @@
 
 #include <bit>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -1002,5 +1005,64 @@ CIV3_RULE_TEST("city", "city_pollution_from_population", "0x004b1a50", test_city
 CIV3_RULE_TEST("city", "city_disease", "0x004b45a0", test_city_disease);
 CIV3_RULE_TEST("city", "city_meltdown", "0x004b4970", test_city_meltdown);
 CIV3_RULE_TEST("city", "city_produce_units", "0x004be730", test_unit_buildings);
+
+void test_wonder_golden_age(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_golden_ages.SAV");
+	const Game game = the_game(ctx);
+	const Scenario scenario = the_scenario(ctx);
+	const IdList cities = the_city_list(ctx);
+	const Player romans = player(ctx, the_main_screen(ctx).screen_player());
+	const City rome = find_city(cities, romans.capital());
+	const Player americans = player(ctx, 5);
+	const City washington = find_city(cities, americans.capital());
+	h.require(rome && rome.name().get() == "Rome" &&
+	          washington && washington.name().get() == "Washington" && americans.golden_age_end() == -1,
+	          "The saved Americans have never had a golden age");
+
+	const auto wonder_id = [&](std::string_view name) {
+		for (int32_t b = 0; b < scenario.building_count(); ++b) {
+			const biq::Building building = scenario.buildings()[b];
+			if ((building.characteristics() & biq::Building::wonder) && building.name().get() == name) return b;
+		}
+		return -1;
+	};
+	const int32_t colossus = wonder_id("The Colossus");
+	const int32_t pyramids = wonder_id("The Pyramids");
+	const int32_t lighthouse = wonder_id("The Great Lighthouse");
+	h.require(colossus >= 0 && pyramids >= 0 && lighthouse >= 0 &&
+	          direct<game::wonder_city>(ctx, game, colossus) == rome.id() &&
+	          direct<game::wonder_city>(ctx, game, pyramids) == -1 &&
+	          direct<game::wonder_city>(ctx, game, lighthouse) == -1,
+	          "Rome owns the Colossus, and both American wonders are unbuilt");
+
+	h.set_game_rng(0x13579bdf);
+	h.set_crt_rng(0x13579bdf);
+	// The debug city screen adds a wonder quietly at 0x0041fd06.
+	// The add checks the builder's age at 0x004ad607.
+	// 0x0055c9a0 checks ownership before counting a wonder's traits.
+	direct<cities::add_or_remove_improvement>(ctx, washington, pyramids, 1u, 1u);
+	h.check("rival_wonder_does_not_complete_traits", Record()
+	        .add("american_wonder", scenario.buildings()[pyramids].name().get())
+	        .add("age_ends", americans.golden_age_end().get()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+
+	direct<cities::add_or_remove_improvement>(ctx, washington, lighthouse, 1u, 1u);
+	h.check("owned_wonders_complete_traits", Record()
+	        .add("american_wonder", scenario.buildings()[lighthouse].name().get())
+	        .add("turn", game.turn().get()).add("age_ends", americans.golden_age_end().get())
+	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+
+	// 0x0055c9a0 returns before appending another golden-age replay event
+	// if the player has already begun an age.
+	const Replay replay = the_replay(ctx);
+	const int32_t replay_size = direct<replay::size>(ctx, replay);
+	direct<players::wonder_golden_age>(ctx, americans);
+	h.check("active_age_keeps_its_end", Record()
+	        .add("age_ends", americans.golden_age_end().get())
+	        .add("replay_unchanged", direct<replay::size>(ctx, replay) == replay_size)
+	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+}
+
+CIV3_RULE_TEST("city", "player_wonder_golden_age", "0x0055c9a0", test_wonder_golden_age);
 
 } // namespace

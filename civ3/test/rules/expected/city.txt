@@ -232,6 +232,9 @@ city culture_opinion 0x004f8c50 equal | opinion=2 rng=0x13579bdf
 city culture_opinion 0x004f8c50 less | opinion=5 rng=0x13579bdf
 city culture_opinion 0x004f8c50 more | opinion=1 rng=0x13579bdf
 city culture_opinion 0x004f8c50 fraction | opinion=2 rng=0x13579bdf
+city player_wonder_golden_age 0x0055c9a0 rival_wonder_does_not_complete_traits | american_wonder=The Pyramids age_ends=-1 rng=0x13579bdf crt_rng=0x13579bdf
+city player_wonder_golden_age 0x0055c9a0 owned_wonders_complete_traits | american_wonder=The Great Lighthouse turn=5 age_ends=25 rng=0x13579bdf crt_rng=0x13579bdf
+city player_wonder_golden_age 0x0055c9a0 active_age_keeps_its_end | age_ends=25 replay_unchanged=true rng=0x13579bdf crt_rng=0x13579bdf
 city territory_stronger_claim 0x005d3850 rival_cities | veii_culture=56 washington_culture=2 winner=Veii reversed=Veii rng=0x13579bdf
 city territory_claimant_at 0x005d4290 veii_center | x=50 y=58 owner=1 rng=0x13579bdf
 city territory_claimant_at 0x005d4290 washington_center | x=48 y=56 owner=5 rng=0x13579bdf
