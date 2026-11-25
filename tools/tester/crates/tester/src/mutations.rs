@@ -150,7 +150,8 @@ impl Run {
         } else {
             cmd.env_remove("CIV3R_COVERAGE");
         }
-        let status = log_run(cmd, log, Some(Duration::from_secs(180)))?;
+        // The full recorded suite uses the same five-minute limit in CTest.
+        let status = log_run(cmd, log, Some(Duration::from_secs(300)))?;
         if status == 0 {
             return Ok(true);
         }
