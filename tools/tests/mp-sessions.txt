@@ -260,3 +260,18 @@ rally_and_mobilization = a: key h;wait idle;click 500 398 right;wait idle;move 6
 rally_and_mobilization += move 640 462;wait 100;click 640 462;wait idle;$(both 4 300)ab: hash;
 rally_and_mobilization += a: key shift+m;wait idle;key DOWN;key RETURN;wait idle;$(both 5 300)ab: hash
 session city_rally_and_mobilization games=2 hashes=a:3 b:3 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch$rally_and_mobilization
+
+# Rome's bomber targets the American Destroyer. Confirm the war and wait
+# for both peers to apply the air action and the resulting bombardment.
+air_bombardment = a: key h;wait idle;key b;wait idle;move 115 563;wait 100;click 115 563;wait idle;
+air_bombardment += key UP;wait idle;key RETURN;wait idle;$(both 6 300)ab: hash
+session air_bombardment games=2 hashes=a:2 b:2 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch$air_bombardment
+
+# Set and clear the continental rally, then confirm Rome's abandonment.
+# Both peers receive the new rally and the countdown to abandoning Rome.
+continental_rally_and_abandonment = a: key h;wait idle;click 500 398 right;wait idle;move 600 554;wait 100;click 600 554;wait idle;
+continental_rally_and_abandonment += move 640 462;wait 100;click 640 462;wait idle;$(both 4 300)ab: hash;
+continental_rally_and_abandonment += a: key h;wait idle;click 500 398 right;wait idle;move 600 570;wait 100;click 600 570;wait idle;$(both 4 300)ab: hash;
+continental_rally_and_abandonment += a: key h;wait idle;click 500 398 right;wait idle;move 600 588;wait 100;click 600 588;wait idle;
+continental_rally_and_abandonment += key UP;wait idle;key RETURN;wait idle;$(both 6 300)ab: hash
+session continental_rally_and_abandonment games=2 hashes=a:4 b:4 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch$continental_rally_and_abandonment

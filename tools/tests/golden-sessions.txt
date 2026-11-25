@@ -1999,3 +1999,12 @@ campaign_keyboard += ;click 628 407;wait idle
 campaign_keyboard += 3*{;click 988 742;wait idle;wait 10000}
 campaign_keyboard += ;key ESCAPE;wait idle;wait 5000;key RETURN;wait idle;hash;quit
 session campaign_keyboard 2 autosaves=0 save=saves/huns_victory_point_limit.SAV script=$campaign_keyboard
+
+# The real Middle Ages start lists 18 civilizations after retirement.
+# Drag the ranking scrollbar (0x005432b0), then wheel back (0x005432d0).
+ranking_scroll = wait idle;click 287 425;wait idle;click 287 425;wait idle;click 622 557;wait idle;click 726 232;wait idle
+ranking_scroll += ;key ctrl+q;wait idle;click 370 224;wait idle;key RETURN;wait idle;key RETURN;wait idle
+ranking_scroll += ;click 1010 18;wait idle;wait 10000;key ESCAPE;wait idle;click 988 742;wait idle;key s;wait idle;hash
+ranking_scroll += ;mouse down 954 146;wait 100;move 954 318;wait 100;mouse up 954 318;wait idle;hash
+ranking_scroll += ;move 700 250;wait idle;wheel 1;wait idle;hash;quit
+session victory_status_ranking_scroll 3 autosaves=0 save=saves/middle_ages_histograph.SAV script=$ranking_scroll

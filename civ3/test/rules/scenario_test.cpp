@@ -12,8 +12,14 @@
 #include "civ3/game/save.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/scenario_load.h"
+#include "civ3/game/score.h"
+#include "civ3/net/screen_views.h"
 #include "civ3/ui/civilopedia_records.h"
+#include "civ3/ui/controls.h"
+#include "civ3/ui/scroll_bar.h"
+#include "civ3/ui/victory_status.h"
 
+#include <bit>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -219,6 +225,60 @@ void test_failed_load(Harness& h) {
 }
 
 CIV3_RULE_TEST("scenario", "scenario_clear_loaded", "0x0059a260", test_failed_load);
+
+void test_ranking_scroll(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/middle_ages_histograph.SAV");
+	const VictoryStatus screen = net::screens::victory_status(ctx);
+	const History history = the_history(ctx);
+	const int32_t listed = std::popcount(history.players().get() & ~1u);
+	h.require(listed == 18, "The saved game has eighteen ranked civilizations");
+	// The original show sets this on retirement before it lays out all
+	// ranked civilizations (0x00545eb0 and 0x005426c0).
+	screen.game_over() = 1;
+	direct<ui::victory_status_set_up>(ctx, screen, false);
+	h.require(history.first() && history.last(), "The saved game has a history range");
+	screen.range_from() = history.first()->turn();
+	screen.range_to() = history.last()->turn();
+	direct<ui::window_open>(ctx, screen.form().window(), 0u);
+	const ScrollBar bar = screen.scroll_bar();
+	const Window window(ctx, bar.addr);
+	h.require(bar.minimum() == 0 && bar.maximum() == listed - VictoryStatus::ranking_rows,
+	          "The scroll range fits the rows beyond the first screen");
+	const auto wheel = [&](int32_t ticks) {
+		direct<ui::victory_status_wheel>(ctx, screen, ticks, 700, 250);
+	};
+	const auto record = [&] {
+		return Record().add("rows", listed).add("top", screen.scroll().get())
+		       .add("thumb", bar.position().get()).add("maximum", bar.maximum().get());
+	};
+	h.require(!direct<engine::window_shown>(ctx, window), "The default status page hides the scrollbar");
+	wheel(-120);
+	h.check("victory_status_wheel", "0x005432d0", "hidden_bar_ignores_wheel", record());
+
+	// On the ranking page the original draw opens the bar (0x00545950).
+	direct<ui::victory_status_key_down>(ctx, screen, 's', 0x53);
+	direct<ui::victory_status_draw>(ctx, screen);
+	h.require(direct<engine::window_shown>(ctx, window), "The ranking scrollbar is shown");
+	// The original mouse drag moves the thumb before notifying the screen.
+	direct<ui::scroll_bar_set_position>(ctx, bar, 1);
+	direct<ui::victory_status_scroll_dragged>(ctx, screen, 0, 1);
+	h.check("drag_sets_first_visible_row", record());
+	wheel(-120);
+	h.check("victory_status_wheel", "0x005432d0", "wheel_down_one_row", record());
+	wheel(-120);
+	h.check("victory_status_wheel", "0x005432d0", "wheel_stops_at_bottom", record());
+	wheel(120);
+	h.check("victory_status_wheel", "0x005432d0", "wheel_up_one_row", record());
+	wheel(0);
+	h.check("victory_status_wheel", "0x005432d0", "zero_delta_keeps_position", record());
+	wheel(120);
+	wheel(120);
+	h.check("victory_status_wheel", "0x005432d0", "wheel_stops_at_top", record());
+	screen.form().window().close(ctx);
+}
+
+CIV3_RULE_TEST("scenario", "victory_status_scroll_dragged", "0x005432b0", test_ranking_scroll);
 
 void test_file_dialog_cancel(Harness& h) {
 	Context& ctx = h.ctx();

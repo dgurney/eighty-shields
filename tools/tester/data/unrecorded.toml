@@ -635,10 +635,6 @@ evidence = [0x0066e0f8, 0x0057d7d6, 0x0057b295, 0x0057b29a, 0x0057b2b5, 0x0057b3
 why = "the palace view's deleting destructor from its surface part, slot 0xc of palace_view_part_vtable (0x0066e0f0): the palace view is the static object at 0x00b6de38, made at start-up (0x0057b295) and ended at exit by palace_view_destroy (0x0057b2b5), and only its constructor and destructor set the part's vtable (0x0057b360, 0x0057b3c7), so nothing deletes it"
 evidence = [0x0066e0f0, 0x0057b295, 0x0057b2b5, 0x0057b360, 0x0057b3c7]
 
-[player_count_kings]
-why = "the regicide row of the victory status's first page: victory_status_draw counts each player's kings (0x005456f2) only where the game's victory flags have regicide or mass regicide (0x1800, tested at 0x005456b5), which a scenario or a new game's rules set; no session opens the victory status in a regicide game"
-evidence = [0x005456f2, 0x005456b5]
-
 [rank_view_delete]
 why = "the Historical Ranking's deleting destructor, slot 0 of rank_view_vtable (0x0066b700), and its surface part's thunk's jump (0x004f73c6): the one view is a local of game_end, which sets its vtables (0x004f15bd, 0x004f15c8) and ends its members itself after rank_view_show (civ3/game/victory.cpp), so nothing deletes it"
 evidence = [0x0066b700, 0x004f73c6, 0x004f15bd, 0x004f15c8]
@@ -670,10 +666,6 @@ evidence = [0x0066d380, 0x00548646, 0x00541a95, 0x00541a9a, 0x00541ab5, 0x00541c
 [victory_status_delete_from_surface]
 why = "the victory status's deleting destructor from its surface part, slot 0xc of victory_status_part_vtable (0x0066d378): the victory status is the static object at 0x00b30248, made at start-up (0x00541a95) and ended at exit by victory_status_destroy (0x00541ab5), and only its constructor sets the part's vtable (0x00541cb1), so nothing deletes it"
 evidence = [0x0066d378, 0x00541a95, 0x00541ab5, 0x00541cb1]
-
-[victory_status_scroll_dragged]
-why = "the victory status's scroll bar moved by its thumb or a held arrow: slot 0xe8 of victory_status_vtable (0x0066d468), which a scroll bar calls on its parent window as its thumb is dragged (scroll_bar_mouse_move, 0x0060d6fd, 0x0060d72d) and as a held arrow repeats (scroll_bar_arrow_repeat, 0x0060dec1, 0x0060def1); the sessions never drag the bar nor hold its arrows"
-evidence = [0x0066d468, 0x0060d6fd, 0x0060d72d, 0x0060dec1, 0x0060def1]
 
 # The network game's poll (civ3/net/poll.cpp) and its queue of held
 # messages (civ3/net/net_queue.cpp): mp_poll returns at once outside a

@@ -2086,6 +2086,12 @@ campaign_keyboard: value hash ab411e08b035921d
 campaign_keyboard: value hash eaee8f878c2a01b0
 campaign_keyboard: file 4d660e7baacce4917d87b26977226cc6301fe1e32c9eaf58d5ebd0f0ec3344c7 CampaignRecord.hof
 
+sp victory_status_ranking_scroll key 16a564b050722d67ee18127e35e9efc631d1ef70e449acd3941a430a6e06e21f
+victory_status_ranking_scroll: value hash ae14d85dac74cfa3
+victory_status_ranking_scroll: value hash ae14d85dac74cfa3
+victory_status_ranking_scroll: value hash ae14d85dac74cfa3
+victory_status_ranking_scroll: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
 mp lan key 0c008a4c8d0e9ef41f55de9cc56bcc5e162e3498ad888b1fa297832bed5b2658
 lan/a: value hash c36499cc0e6122f0
 lan/a: value hash d227000dca573701
@@ -2262,3 +2268,19 @@ city_rally_and_mobilization/a: value hash f542c9192f2315a7
 city_rally_and_mobilization/b: value hash 493f44b1aa3bc99e
 city_rally_and_mobilization/b: value hash 09f782884cfb7e72
 city_rally_and_mobilization/b: value hash 564834684194e66f
+
+mp air_bombardment key d4806fe44f91fcbce2304e7819d1fb1bd23a34e3d14c68424625a4fc532f1127
+air_bombardment/a: value hash e9a7a1433d3b34cf
+air_bombardment/a: value hash f8869ced07fb17e4
+air_bombardment/b: value hash 493f44b1aa3bc99e
+air_bombardment/b: value hash ada4c43489f2abb5
+
+mp continental_rally_and_abandonment key 959891d113b2aeffcf277ee3271b56d976a79e1b9246abfaafcfcdb29d10b8e3
+continental_rally_and_abandonment/a: value hash e9a7a1433d3b34cf
+continental_rally_and_abandonment/a: value hash 3faa7f7b4483f50e
+continental_rally_and_abandonment/a: value hash 56473078000773ac
+continental_rally_and_abandonment/a: value hash 641083862ea480ad
+continental_rally_and_abandonment/b: value hash 493f44b1aa3bc99e
+continental_rally_and_abandonment/b: value hash 76827e6e30009f82
+continental_rally_and_abandonment/b: value hash 36d5729e04ef2295
+continental_rally_and_abandonment/b: value hash 6008903206294c40
