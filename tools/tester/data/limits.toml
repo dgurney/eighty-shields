@@ -7401,6 +7401,11 @@ hi = 2147483647
 evidence = [0x005897c2, 0x005897d4, 0x005897e5, 0x005897ef, 0x005897f9, 0x00589610]
 why = "the milliseconds since the ranking's phase began: the drawing passes timeGetTime's (0x005897c2) less the phase's start (0x005897d4) to the phase's draw (0x005897e5, 0x005897ef, 0x005897f9); rank_view_show's loops (0x00589610) draw until the phase ends, which the result's waits for the player, and a frame can come any time after the phase's end, so it is any difference of the timer's 32 bits"
 
+["rank_view_key_down:s1"]
+mask = 0x700ff
+evidence = [0x00605fb6, 0x00630280, 0x0066b78c]
+why = "the Historical Ranking key slot (0x0066b78c) receives the virtual-key byte with Shift, Ctrl and Alt bits through window_key_down (0x00605fb6) and the event sink (0x00630280)"
+
 ["kind:rank-x"]
 lo = -32768
 hi = 32767

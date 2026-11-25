@@ -603,10 +603,6 @@ evidence = [0x006654fc]
 # input that the sessions do not press, and the deleting destructors of
 # static objects and of a frame's (#279).
 
-[campaign_screen_key_down]
-why = "a key on the Conquests screen or the hall of fame: slot 0x8c of campaign_screen_vtable and of hall_of_fame_vtable (0x00668e64, 0x0066d27c), which the window's key dispatch calls for a key pressed while one is open (window_key_down, 0x00605fb6); Escape or Return closes it; the sessions never press a key on either screen"
-evidence = [0x00668e64, 0x0066d27c, 0x00605fb6]
-
 [credits_delete]
 why = "the credits' deleting destructor, slot 0 of credits_vtable (0x0066ba10), and its surface part's thunk's jump (0x004f8b16): the credits are the static object at 0x00a283f0, made at start-up (credits_initialize, 0x004f7475) and ended at exit by credits_destroy (0x004f7495, registered at 0x004f747a), and only their constructor and destructor set the vtables (0x004f7532, 0x004f7538, 0x004f8b40, 0x004f8b46), so nothing deletes them"
 evidence = [0x0066ba10, 0x004f8b16, 0x004f7475, 0x004f747a, 0x004f7495, 0x004f7532, 0x004f8b40]
@@ -654,10 +650,6 @@ evidence = [0x0066b6f8, 0x004f15bd, 0x004f15c8]
 [rank_view_destruct]
 why = "the Historical Ranking's destructor: the one view is a local of game_end (its vtables set at 0x004f15bd), which ends its members itself after rank_view_show (civ3/game/victory.cpp), so only the view's deleting destructor (0x004f1b43), which nothing calls on it, and game_end's unwind handler (0x0065cb0f), which runs where an exception leaves game_end while the view lives, call it; the sessions never unwind game_end through an exception"
 evidence = [0x004f1b43, 0x0065cb0f, 0x004f15bd]
-
-[rank_view_key_down]
-why = "a key on the Historical Ranking: slot 0x8c of rank_view_vtable (0x0066b78c), which the window's key dispatch calls for a key pressed while rank_view_show runs (window_key_down, 0x00605fb6); Return ends the phase shown and Escape the ranking; the sessions never press a key on the ranking"
-evidence = [0x0066b78c, 0x00605fb6]
 
 [replay_picker_choose]
 why = "a measure chosen in the histograph's picker of a replay screen: slot 8 of replay_picker_vtable (0x0066e9b0), which a picker's drop list and its popup call when a choice is made (0x00621f24, 0x00621f5a); the sessions never choose a measure on that screen"

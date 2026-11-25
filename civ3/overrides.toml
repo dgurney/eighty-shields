@@ -10803,8 +10803,8 @@ level = "native"
 
 [rank_view_key_down]
 address = 0x0058a7f0
-args = ["ecx=rank-view", "span:-128,127", "one-of:0xd,0x1b,0x20,0x41,0x1000d"]
-evidence = { s0 = [0x00605f10], s1 = [0x00605f10, 0x0058a7f9, 0x0058a7fe] }
+args = ["ecx=rank-view", "screen-key-char", "one-of:0xd,0x1b,0x20,0x41,0x1000d"]
+evidence = { s1 = [0x00605f10, 0x0058a7f9, 0x0058a7fe] }
 returns = "eax"
 level = "native"
 
@@ -20310,7 +20310,7 @@ level = "native"
 # which hold the same code): Escape and Return, and any other key.
 [campaign_screen_key_down]
 address = 0x004aa350
-args = ["ecx=campaign-form", "int32", "key-code"]
+args = ["ecx=campaign-form", "screen-key-char", "key-code"]
 level = "native"
 
 [campaign_screen_init]

@@ -1981,3 +1981,21 @@ replay_keyboard = $golden_battle;key shift+RETURN;wait idle$(returns 6)
 replay_keyboard += ;key ctrl+q;wait idle;click 370 224;wait idle$(returns 2);click 1010 18;wait idle;wait 10000
 replay_keyboard += ;key ESCAPE;wait idle;hash;quit
 session replay_keyboard 2 save=saves/rome_golden_ages.SAV script=$replay_keyboard
+
+# The Rome retirement replay advances Historical Ranking by Return
+# and exits it by Escape, through rank_view_key_down (0x0058a7f0).
+ranking_keyboard = $golden_battle;key shift+RETURN;wait idle$(returns 6)
+ranking_keyboard += ;key ctrl+q;wait idle;click 370 224;wait idle$(returns 2);click 1010 18;wait idle;wait 10000
+ranking_keyboard += ;key ESCAPE;wait idle;click 988 742;wait idle;key ESCAPE;wait 700
+ranking_keyboard += ;key RETURN;wait 700;key ESCAPE;wait idle;hash;quit
+session ranking_keyboard 2 save=saves/rome_golden_ages.SAV script=$ranking_keyboard
+
+# Close the Campaigns screen of the Fall of Rome victory through
+# campaign_screen_key_down (0x004aa350), then return to the title.
+campaign_keyboard = $load;hash;click 510 373 right;wait idle;click 600 450;wait idle;key g;wait idle
+campaign_keyboard += ;move 575 405;wait idle;click 575 405;wait idle;click 660 244;wait idle$(returns 2);key ESCAPE;wait idle
+campaign_keyboard += ;key shift+RETURN;wait idle;key shift+RETURN;wait idle$(returns 2);click 988 32;wait idle;wait 10000
+campaign_keyboard += ;click 628 407;wait idle
+campaign_keyboard += 3*{;click 988 742;wait idle;wait 10000}
+campaign_keyboard += ;key ESCAPE;wait idle;wait 5000;key RETURN;wait idle;hash;quit
+session campaign_keyboard 2 autosaves=0 save=saves/huns_victory_point_limit.SAV script=$campaign_keyboard
