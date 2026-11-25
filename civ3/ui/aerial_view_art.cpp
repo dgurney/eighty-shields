@@ -251,9 +251,9 @@ constexpr std::string_view culture_names[5] = {"AMR", "EUR", "ROM", "MEA", "FEA"
 
 } // namespace
 
-int32_t aerial_view_pcx_read(rc::Cpu& c, Surface surface, gaddr<const char> path, int32_t mode, int32_t flags,
-                             int32_t palette) {
-	return s32(civ3::direct<civ3::engine::pcx_read>(c, surface, path.addr, 0, u32(mode), u32(flags), u32(palette)));
+int32_t aerial_view_pcx_read(rc::Cpu& c, Surface surface, gaddr<const char> path, int32_t first, int32_t count,
+                             int32_t flags) {
+	return s32(civ3::direct<civ3::engine::pcx_read>(c, surface, path.addr, 0, u32(first), u32(count), u32(flags)));
 }
 
 gaddr<char> aerial_view_resolve(rc::Cpu& c, Scenario scenario, gaddr<const char> name, uint32_t fatal) {

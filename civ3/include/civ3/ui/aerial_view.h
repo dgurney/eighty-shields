@@ -303,8 +303,8 @@ void aerial_view_load_harbor_towers(rc::Cpu& c, AerialView self);
 void aerial_view_load_walls(rc::Cpu& c, AerialView self);
 void aerial_view_load_wonders(rc::Cpu& c, AerialView self);
 void aerial_view_load_cultures(rc::Cpu& c, AerialView self);
-int32_t aerial_view_pcx_read(rc::Cpu& c, Surface surface, gaddr<const char> path, int32_t mode, int32_t flags,
-                             int32_t palette);
+int32_t aerial_view_pcx_read(rc::Cpu& c, Surface surface, gaddr<const char> path, int32_t first, int32_t count,
+                             int32_t flags);
 gaddr<char> aerial_view_resolve(rc::Cpu& c, Scenario scenario, gaddr<const char> name, uint32_t fatal);
 
 // The drawing (civ3/ui/aerial_view_draw.cpp): the terrain's pieces; the
