@@ -28,3 +28,8 @@ scenario tile_at 0x00437a70 adjacent_tiles_and_next_row | second_tile=true next_
 scenario map_in_bounds 0x00426bd0 near_each_edge | first=true last=true past_east=false past_south=false past_west=false past_north=false
 scenario map_wrap_x 0x00426c00 east_west_seam | west=98 east=0 south_stays=100
 scenario map_wrap_y 0x00426c40 north_south_seam | north=98 south=0 east_stays=100
+scenario date_set_turn_weeks 0x005df080 last_week_of_year | turn=0 year=1939 week=51 week_number=52
+scenario date_set_turn_weeks 0x005df080 rollover | turn=1 year=1940 week=0 week_number=1
+scenario date_set_turn_weeks 0x005df080 within_second_interval | turn=2 year=1940 week=3 week_number=4
+scenario date_set_turn_weeks 0x005df080 end_of_schedule | turn=8 year=1940 week=16 week_number=17
+scenario date_set_turn_weeks 0x005df080 after_schedule | turn=9 year=1940 week=17 week_number=18

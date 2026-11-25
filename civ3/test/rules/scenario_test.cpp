@@ -110,6 +110,43 @@ void test_legacy_terrains(Harness& h) {
 
 CIV3_RULE_TEST("scenario", "terrains_read", "0x00596490", test_legacy_terrains);
 
+void test_weekly_calendar(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_multiplayer.SAV");
+	const biq::GameSetup setup = the_scenario(ctx).game_setup();
+	// The original GAME reader accepts a time unit, starting date and
+	// seven pairs of turn counts and intervals (0x005e26e0). Use the
+	// Weeks unit and start in the last week of 1939.
+	RuleEdits<int32_t> rules;
+	rules.set(setup.base_time_unit(), Date::weeks);
+	rules.set(setup.start_year(), 1939);
+	rules.set(setup.start_week(), 52);
+	constexpr int32_t turns[] = {1, 2, 1, 1, 1, 1, 1};
+	constexpr int32_t weeks[] = {1, 3, 2, 2, 2, 2, 2};
+	for (uint32_t part = 0; part < setup.turns_per_timescale_part().count; ++part) {
+		rules.set(setup.turns_per_timescale_part()[part], turns[part]);
+		rules.set(setup.time_units_per_turn()[part], weeks[part]);
+	}
+	struct Sample {
+		const char* name;
+		uint32_t turn;
+	};
+	// The current-date formatter calls 0x005df080 at 0x005df67b.
+	// At the end of the seventh interval, 0x005df030 continues at
+	// one week per turn.
+	for (const Sample& sample : {Sample{"last_week_of_year", 0}, Sample{"rollover", 1},
+	                             Sample{"within_second_interval", 2}, Sample{"end_of_schedule", 8},
+	                             Sample{"after_schedule", 9}}) {
+		const ScratchView<Date> date(ctx);
+		direct<civ3::date::construct>(ctx, date.view());
+		const uint32_t week_number = direct<civ3::date::set_turn_weeks>(ctx, date.view(), sample.turn);
+		h.check(sample.name, Record().add("turn", sample.turn).add("year", date->year().get())
+		        .add("week", date->week().get()).add("week_number", week_number));
+	}
+}
+
+CIV3_RULE_TEST("scenario", "date_set_turn_weeks", "0x005df080", test_weekly_calendar);
+
 void test_continent_order(Harness& h) {
 	Context& ctx = h.ctx();
 	struct Fixture {
