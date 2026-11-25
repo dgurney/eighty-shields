@@ -37,3 +37,5 @@ jgl surface_draw_dotted_frame_rect 0x00600b00 bits_16 | status=0 pixels=00000000
 jgl surface_set_clip_size 0x005fcad0 interior_clip | clip_status=0 fill_status=0 pixels=01010101010101/01020202020101/01020202020101/01010101010101/01010101010101
 jgl screen_pixel_format 0x0062f2d0 icon_format | format=0
 jgl sprite_create_screen 0x005f8be0 blank_file_icon | status=0 outer_width=16 outer_height=16 width=0 height=0 pitch=0
+jgl flc_delta_fli 0x005f9870 fli_delta_keeps_frame | status=0 pixels=0102030405060708
+jgl flc_black 0x00601b10 black_chunk_clears_frame | status=0 pixels=0000000000000000

@@ -2,6 +2,7 @@
 
 #include "civ3/engine/pcx.h"
 #include "civ3/engine/native/drawing.h"
+#include "civ3/engine/native/flc.h"
 #include "civ3/engine/native/engine_statics.h"
 #include "civ3/engine/native/pcx.h"
 #include "civ3/engine/native/sprites.h"
@@ -458,5 +459,73 @@ void test_popup_picture_size(Harness& h) {
 }
 
 CIV3_RULE_TEST("jgl", "pcx_image_size", "0x006003f0", test_popup_picture_size);
+
+// The LC chunk's packet describes four copies of one palette index.
+struct FliLineLayout {
+	embed<FlcChunk> header;
+	uint16_t lines;
+	uint8_t packets;
+	uint8_t skip_pixels;
+	int8_t run;
+	uint8_t colour;
+};
+static_assert(sizeof(FliLineLayout) == 14);
+
+struct FliLine : View<FliLine, FliLineLayout> {
+	using View::View;
+	CIV3_FIELDS(header, lines, packets, skip_pixels, run, colour)
+};
+
+void test_fli_and_black_chunks(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_multiplayer.SAV");
+	const ScratchView<Flc> storage(ctx);
+	const Flc flc = direct<engine::flc_construct>(ctx, storage.view());
+	const FlcPlayer player{ctx, flc.addr};
+	const Sprite sprite = player.sprite();
+	constexpr uint32_t width = 4, height = 2;
+	h.require(direct<engine::sprite_create8>(ctx, sprite, width, height) == 0,
+	          "The animation has an indexed sprite");
+	const JglSprite drawable = drawing_sprite(ctx, sprite);
+	h.require(drawable && drawable.width(ctx) == width && drawable.height(ctx) == height &&
+	          drawable.pitch(ctx) == width, "The four-pixel rows are contiguous");
+	const Array<Field<uint8_t>, 0> pixels = elements(ctx, gaddr<uint8_t>{drawable.pixels(ctx)});
+	for (uint32_t i = 0; i < width * height; ++i) pixels[i] = static_cast<uint8_t>(i + 1);
+	const auto indices = [&] {
+		constexpr char digits[] = "0123456789abcdef";
+		std::string result;
+		for (uint32_t i = 0; i < width * height; ++i) {
+			const uint8_t p = pixels[i];
+			result += digits[p >> 4];
+			result += digits[p & 15];
+		}
+		return result;
+	};
+	const ScratchView<FliLine> line(ctx);
+	const FlcChunk chunk = line->header();
+	chunk.size() = sizeof(FliLineLayout);
+	chunk.type() = FlcChunk::delta_fli;
+	chunk.count() = 0;
+	line->lines() = 1;
+	line->packets() = 1;
+	line->skip_pixels() = 0;
+	line->run() = -4;
+	line->colour() = 9;
+	// The original animation dispatcher (0x00601690) calls the
+	// FLI delta entry at 0x00601705 for this line packet.
+	const uint32_t delta = direct<engine::flc_chunk>(ctx, flc.addr, chunk.addr, player, 0u);
+	h.check("fli_delta_keeps_frame", Record().add("status", delta).add("pixels", indices()));
+
+	// A black chunk has only its header. The original BLACK handler
+	// clears the sprite that the animation would otherwise keep.
+	chunk.size() = FlcChunk::data;
+	chunk.type() = FlcChunk::black;
+	const uint32_t black = direct<engine::flc_chunk>(ctx, flc.addr, chunk.addr, player, 0u);
+	h.check("flc_black", "0x00601b10", "black_chunk_clears_frame",
+	        Record().add("status", black).add("pixels", indices()));
+	direct<engine::flc_destruct>(ctx, player);
+}
+
+CIV3_RULE_TEST("jgl", "flc_delta_fli", "0x005f9870", test_fli_and_black_chunks);
 
 } // namespace
