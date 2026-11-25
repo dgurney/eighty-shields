@@ -205,9 +205,11 @@ public:
 	~OfferList() { direct<triple_list::destruct>(ctx_, storage_.view()); }
 
 	TripleList view() const { return storage_.view(); }
-	std::string terms() const {
+	std::string terms() const { return terms(view()); }
+
+	static std::string terms(TripleList offer) {
 		std::string result;
-		for (TripleNode item = *view().head(); item; item = *item.next()) {
+		for (TripleNode item = *offer.head(); item; item = *item.next()) {
 			if (!result.empty()) result += '/';
 			for (uint32_t word = 0; word < 3; ++word) {
 				if (word) result += ',';
@@ -2337,5 +2339,54 @@ void test_hotseat_ai_first_meeting(Harness& h) {
 }
 
 CIV3_RULE_TEST("ai", "player_queue_ai_contact", "0x0056b450", test_hotseat_ai_first_meeting);
+
+void test_hotseat_ai_offer(Harness& h) {
+	Context& ctx = h.ctx();
+	constexpr uint32_t rival_id = 3;
+	h.load_save("saves/hotseat_ai_meeting.SAV");
+	const Game game = the_game(ctx);
+	const int32_t human_id = the_main_screen(ctx).screen_player();
+	const Player human = player(ctx, human_id), rival = player(ctx, rival_id);
+	h.require(game.is_offline_mp() && (game.human_players() & 6u) == 6u &&
+	          (game.player_bits() & 8u) && !(game.human_players() & 8u) &&
+	          rival.city_count() > 0 && human.city_count() > 0 && !human.deal_waiting()[rival_id],
+	          "Two hotseat players and the AI have capitals and no pending trade");
+	// In the offline turn, a first meeting queued at 0x004470e7
+	// calls 0x0043dfd0 using 0x0056b5e0. Spain can learn Pottery
+	// without a prerequisite (0x0056160c) and the debug treasury
+	// command can give India enough cash to buy it.
+	direct<players::make_contact>(ctx, rival, human_id, false);
+	const Scenario scenario = the_scenario(ctx);
+	int32_t pottery = 0;
+	while (pottery < scenario.tech_count() && scenario.techs()[pottery].name().get() != "Pottery") ++pottery;
+	h.require(pottery < scenario.tech_count() && direct<players::can_research>(ctx, human, pottery),
+	          "India can learn Pottery");
+	if (!direct<players::has_tech>(ctx, rival, pottery)) {
+		h.require(direct<players::can_research>(ctx, rival, pottery), "Spain can learn Pottery first");
+		direct<players::unlock_technology>(ctx, rival, pottery, 0u, 1u, 1u);
+	}
+	const int32_t money = human.gold_key() + human.gold_rest();
+	direct<players::set_treasury>(ctx, human, money + 1000);
+	h.require(!rival.at_war()[human_id] && (rival.contact()[human_id] & 2u),
+	          "The AI wants to meet and is at peace with the funded player");
+	h.set_game_rng(seed);
+	h.set_crt_rng(seed);
+
+	// A prompted meeting calls the proposal chooser at 0x0043e056.
+	// 0x00439cc9 delivers the proposal to the offline receiver's queue.
+	direct<players::hold_meeting>(ctx, rival, human_id, true);
+	const TripleList ours = human.lists_1ed0()[rival_id], theirs = human.hotseat_offers()[rival_id];
+	h.require(human.deal_waiting()[rival_id] && ours.count() && theirs.count(),
+	          "The AI queues a trade with terms on both sides");
+	h.check("technology_purchase_queued", Record()
+	        .add("waiting", human.deal_waiting()[rival_id].get()).add("message", human.deal_message()[rival_id].get())
+	        .add("argument", human.deal_arg()[rival_id].get()).add("from", human.deal_from()[rival_id].get())
+	        .add("no_audience", human.deal_no_audience()[rival_id].get()).add("meeting", human.deal_meeting()[rival_id].get())
+	        .add("their_proposal", human.deal_their_proposal()[rival_id].get())
+	        .add("ours", OfferList::terms(ours)).add("theirs", OfferList::terms(theirs))
+	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+}
+
+CIV3_RULE_TEST("ai", "player_queue_ai_deal", "0x0056b4a0", test_hotseat_ai_offer);
 
 } // namespace
