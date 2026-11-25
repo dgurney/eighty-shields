@@ -55,7 +55,9 @@ struct WindowLayout {
 	uint32_t event_hooks[34];          // 0x014, optional notification objects
 	uint32_t flags;                    // 0x09c, window_create's (a list box's, ListBox::Flag)
 	uint32_t style;                    // 0x0a0, Window::Style
-	uint32_t routing_args[3];          // 0x0a4
+	uint32_t blit_alpha;               // 0x0a4, also read by the pointer hit test
+	uint32_t blit_filter;              // 0x0a8, form_draw_to_screen at 0x0060297b
+	uint32_t blit_shade;               // 0x0ac, form_draw_to_screen at 0x0060298c
 	uint32_t routing_root;             // 0x0b0, the owner of the drawing coordinates
 	uint32_t routing_related[2];       // 0x0b4
 	embed<RegionMap> regions;           // 0x0bc, hit targets for pointer events
@@ -149,7 +151,9 @@ static_assert(offsetof(WindowLayout, descendant_capacity) == 0x228);
 static_assert(offsetof(WindowLayout, descendant_count) == 0x22c);
 static_assert(offsetof(WindowLayout, scroll_v) == 0x26c);
 static_assert(offsetof(WindowLayout, scroll_h) == 0x270);
-static_assert(offsetof(WindowLayout, routing_args) == 0x0a4);
+static_assert(offsetof(WindowLayout, blit_alpha) == 0x0a4);
+static_assert(offsetof(WindowLayout, blit_filter) == 0x0a8);
+static_assert(offsetof(WindowLayout, blit_shade) == 0x0ac);
 static_assert(offsetof(WindowLayout, routing_root) == 0x0b0);
 static_assert(offsetof(WindowLayout, routing_related) == 0x0b4);
 static_assert(offsetof(WindowLayout, frame_surfaces) == 0x11c);
@@ -189,7 +193,11 @@ struct Window : View<Window, WindowLayout> {
 	CIV3_FIELDS(vtable, opened_hook, closed_hook, event_hooks, flags, style, regions, parent, controls, title, refreshed_with, frame_width,
 	            frame_top, frame_bottom, frame_margin, minimum_frame_width, minimum_frame_height, area_left, area_top, area_right, area_bottom, left, top, right,
 	            bottom, state, descendants, descendant_capacity, descendant_count, input_callbacks, scroll_v, scroll_h,
-	            routing_args, routing_root, routing_related, frame_surfaces, companion, caption_buttons, unknown_160, title_font, background_sprite, background_color, title_colors, frame_light, frame_dark, title_indent, unknown_19c, unknown_1a0, initial_area, clip_area, caption_hit_height, resize_hit_width, resize_parameters, cursor_flags, cursor_image, cursor_x, cursor_y, cursor_214, system_cursor, layout_state, resize_callback, unknown_234, unknown_238, unknown_268)
+	            blit_alpha, blit_filter, blit_shade, routing_root, routing_related, frame_surfaces, companion, caption_buttons,
+	            unknown_160, title_font, background_sprite, background_color, title_colors, frame_light, frame_dark, title_indent,
+	            unknown_19c, unknown_1a0, initial_area, clip_area, caption_hit_height, resize_hit_width, resize_parameters,
+	            cursor_flags, cursor_image, cursor_x, cursor_y, cursor_214, system_cursor, layout_state, resize_callback,
+	            unknown_234, unknown_238, unknown_268)
 
 	// `style`'s bits: open, drawn in its parent [guess] and made.
 	enum Style : uint32_t {

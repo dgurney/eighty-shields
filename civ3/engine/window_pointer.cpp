@@ -236,7 +236,7 @@ Window window_hit_test(rc::Cpu& c, Window w, gaddr<int32_t> px, gaddr<int32_t> p
 	if (!w.has_drawing_surface(c) || !(w.flags() & 0x1000000) || (w.flags() & 0x100)) return w;
 	const uint32_t p = pixel(c, Form(c, w.addr).surface(), x(), y());
 	if (p == key(c)) return restore();
-	if (!w.routing_args()[0] || p) return w;
+	if (!w.blit_alpha() || p) return w;
 	return restore();
 }
 

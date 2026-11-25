@@ -112,7 +112,7 @@ void form_blit_rect(rc::Cpu& c, Form form, UiRect rectangle) {
 }
 
 // A form's slot 0x13c: its surface copied into the screen at its place,
-// within its clip, blended, shaded or filtered where its routing arguments
+// within its clip, blended, shaded or filtered where its blit fields
 // say so (flag 0x1000000), else its area's size from its corner. The
 // rectangle it is given is unused. The original would draw into the
 // surface at ui_defaults+0x14 instead where one is set, which nothing sets.
@@ -132,8 +132,8 @@ void form_draw_to_screen(rc::Cpu& c, Form form, UiRect) {
 	const uint32_t x = u(px), y = u(py);
 	const Surface surface = form.surface();
 	if (w.flags() & 0x1000000) {
-		const uint32_t blend = w.routing_args()[0], filter = w.routing_args()[1], shade = w.routing_args()[2];
-		if (blend) direct_at<surface_copy_blended>(c, depth, surface, screen, x, y, blend);
+		const uint32_t alpha = w.blit_alpha(), filter = w.blit_filter(), shade = w.blit_shade();
+		if (alpha) direct_at<surface_copy_blended>(c, depth, surface, screen, x, y, alpha);
 		else if (shade) direct_at<surface_copy_shaded>(c, depth, surface, screen, x, y, shade);
 		else if (filter) direct_at<surface_copy_filtered>(c, depth, surface, screen, x, y, filter);
 		else direct_at<surface_copy_at>(c, depth, surface, screen, x, y);

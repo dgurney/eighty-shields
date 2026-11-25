@@ -75,7 +75,9 @@ void clear_input(civ3::Window window) {
 void clear_fields(rc::Cpu& c, civ3::Window window) {
 	window.flags() = 0;
 	window.style() = 0;
-	for (uint32_t i = 0; i < 3; ++i) window.routing_args()[i] = 0;
+	window.blit_alpha() = 0;
+	window.blit_filter() = 0;
+	window.blit_shade() = 0;
 	window.routing_root() = window.addr;
 	for (uint32_t i = 0; i < 2; ++i) window.routing_related()[i] = 0;
 	window.parent() = 0;
@@ -180,7 +182,9 @@ uint32_t civ3::engine::window_reset(rc::Cpu& c, const civ3::Window window) {
 	clear_input(window);
 	window.state() = 2;
 	window.style() = 0;
-	for (uint32_t i = 0; i < 3; ++i) window.routing_args()[i] = 0;
+	window.blit_alpha() = 0;
+	window.blit_filter() = 0;
+	window.blit_shade() = 0;
 	window.descendant_count() = 0;
 	for (uint32_t i = 0; i < 4; ++i) {
 		if (const uint32_t surface = window.frame_surfaces()[i]) {
