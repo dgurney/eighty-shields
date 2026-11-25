@@ -1,5 +1,6 @@
 #include "civ3/test/rules/harness.h"
 
+#include "civ3/game/biq/terrain.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
@@ -117,6 +118,117 @@ void test_disorder_damage(Harness& h) {
 		        Record().add("city", city.name().get()).add("improvements_before", before.size())
 		        .add("lost", lost.empty() ? "none" : lost).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	}
+}
+
+void test_city_disease(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/benchmark_civ3complete.SAV");
+	const City city = find_city(the_city_list(ctx), 9);
+	h.require(city && city.name().get() == "Niagara Falls" && city.owner() != 1 &&
+	          city.population().size() >= 4 && !city.diseased(), "The saved rival city can lose three citizens");
+	city.assign_citizens(ctx, 0);
+	const Map map = the_map(ctx);
+	const Scenario scenario = the_scenario(ctx);
+	Scratch<int32_t> dx(ctx), dy(ctx);
+	int32_t exposed = -1;
+	for (int32_t index = 0; index <= 20 && exposed == -1; ++index) {
+		direct<map::neighbor_offset>(ctx, index, dx.ptr(), dy.ptr());
+		const int32_t x = direct<map::wrap_x>(ctx, map, city.x() + dx.get());
+		const int32_t y = direct<map::wrap_y>(ctx, map, city.y() + dy.get());
+		if (!direct<map::in_bounds>(ctx, map, x, y)) continue;
+		const Tile tile = direct<map::tile_at>(ctx, x, y);
+		if (!tile.is_water(ctx) && tile.city_area() == city.id()) exposed = tile.terrain_type(ctx);
+	}
+	h.require(exposed >= 0 && exposed < scenario.terrain_count(), "The city is working a land tile with a terrain record");
+	// A scenario's TERR record supplies the flag and strength
+	// (0x005e9300). Start with disease disabled on the whole map.
+	for (int32_t id = 0; id < scenario.terrain_count(); ++id) {
+		const biq::Terrain terrain = scenario.terrains()[id];
+		terrain.flags() &= ~(biq::Terrain::causes_disease | biq::Terrain::disease_cured);
+	}
+	const biq::Terrain terrain = scenario.terrains()[exposed];
+	const auto turn = [&](const char* name, uint32_t rng) {
+		const int32_t before = city.population().size();
+		h.set_game_rng(rng);
+		h.set_crt_rng(seed);
+		direct<cities::disease>(ctx, city);
+		h.check(name, Record().add("population_lost", before - city.population().size())
+		        .add("diseased", city.diseased().get()).add("kind", city.disease_kind().get())
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	};
+	turn("no_disease_terrain", 0);
+	terrain.flags() |= biq::Terrain::causes_disease | biq::Terrain::disease_cured;
+	terrain.disease_strength() = biq::Terrain::default_disease_strength;
+	h.require(direct<players::has_tech>(ctx, player(ctx, city.owner()), 8), "The city has the cure read by 0x004b45a0");
+	turn("technology_cures_terrain", 0);
+	terrain.flags() &= ~biq::Terrain::disease_cured;
+	terrain.disease_strength() = 0;
+	turn("zero_strength", 0);
+	terrain.disease_strength() = biq::Terrain::default_disease_strength;
+	turn("exposed_roll_misses", 0x10000);
+	// Zero hits the first exposure. On later turns population removal
+	// takes the first draw (0x004ba230). The next draw in 128 is 1
+	// from seed 66 and 83 from zero (0x0060bab0).
+	turn("onset_loses_citizen", 0);
+	turn("outbreak_persists", 66);
+	turn("outbreak_clears", 0);
+}
+
+void test_city_meltdown(Harness& h) {
+	Context& ctx = h.ctx();
+	const auto attempt = [&](const char* name, bool disorder, bool has_plant, uint32_t rng) {
+		h.load_save("saves/benchmark_civ3complete.SAV");
+		const City city = find_city(the_city_list(ctx), 9);
+		h.require(city && city.name().get() == "Niagara Falls" && city.owner() != 1 &&
+		          city.population().size() > 3 && !(city.status() & City::civil_disorder),
+		          "The rival city starts out of disorder");
+		const Game game = the_game(ctx);
+		const Scenario scenario = the_scenario(ctx);
+		const Map map = the_map(ctx);
+		int32_t plant = -1;
+		for (int32_t index = 0; index < scenario.building_count(); ++index) {
+			const biq::Building building = scenario.buildings()[index];
+			if (building.name().get() == "Nuclear Plant") plant = index;
+		}
+		h.require(plant >= 0, "The stock nuclear plant is available");
+		// The City Form's debug B command adds improvements via
+		// 0x0041f6d0. A negative happiness effect can change happy
+		// citizens to unhappy before the civil disorder check.
+		if (has_plant) direct<cities::add_or_remove_improvement>(ctx, city, plant, 1u, 1u);
+		if (disorder) {
+			direct<cities::change_moods>(ctx, city, city.population().size().get(),
+			                             int32_t{Citizen::happy}, int32_t{Citizen::unhappy});
+			direct<cities::disorder>(ctx, city);
+			h.require((city.status() & City::civil_disorder) != 0, "The rival city enters civil disorder");
+		}
+		const auto pollution = [&] {
+			uint32_t mask = 0;
+			Scratch<int32_t> dx(ctx), dy(ctx);
+			for (int32_t index = 1; index <= 8; ++index) {
+				direct<map::neighbor_offset>(ctx, index, dx.ptr(), dy.ptr());
+				const int32_t x = direct<map::wrap_x>(ctx, map, city.x() + dx.get());
+				const int32_t y = direct<map::wrap_y>(ctx, map, city.y() + dy.get());
+				if (!direct<map::in_bounds>(ctx, map, x, y)) continue;
+				const Tile tile = direct<map::tile_at>(ctx, x, y);
+				if (direct<tile::has_pollution>(ctx, tile, 0u)) mask |= 1u << index;
+			}
+			return mask;
+		};
+		const int32_t population = city.population().size(), events = game.nuclear_events();
+		const uint32_t polluted = pollution();
+		h.set_game_rng(rng);
+		h.set_crt_rng(seed);
+		// The city upkeep routine reaches 0x004b4970 after considering
+		// civil disorder. Its roll of 0 melts a plant and 61 spares it.
+		direct<cities::meltdown>(ctx, city);
+		h.check(name, Record().add("population_lost", population - city.population().size())
+		        .add("events", game.nuclear_events() - events).hex("new_pollution", pollution() & ~polluted)
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	};
+	attempt("in_order", false, true, 0);
+	attempt("no_plant", true, false, 0);
+	attempt("roll_misses", true, true, 0x10000);
+	attempt("meltdown", true, true, 0);
 }
 
 void test_border_claims(Harness& h) {
@@ -723,5 +835,8 @@ CIV3_RULE_TEST("city", "culture_opinion", "0x004f8c50", test_culture_opinion);
 CIV3_RULE_TEST("city", "city_grow", "0x004b2030", test_growth_limit);
 CIV3_RULE_TEST("city", "city_grow", "0x004b2030", test_starvation);
 CIV3_RULE_TEST("city", "city_pollution_from_population", "0x004b1a50", test_city_costs);
+
+CIV3_RULE_TEST("city", "city_disease", "0x004b45a0", test_city_disease);
+CIV3_RULE_TEST("city", "city_meltdown", "0x004b4970", test_city_meltdown);
 
 } // namespace

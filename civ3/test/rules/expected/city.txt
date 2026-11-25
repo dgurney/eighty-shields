@@ -239,3 +239,14 @@ city territory_claimant_at 0x005d4290 shared_neighbor | x=48 y=58 owner=1 rng=0x
 city territory_claimant_at 0x005d4290 no_nearby_city | x=0 y=0 owner=0 rng=0x13579bdf
 city unit_colony_turn 0x004620d0 route_to_open_site | from_x=51 from_y=51 to_x=50 to_y=50 x=51 y=51 state=19 job=3 colony=false rng=0x13579bdf crt_rng=0xdf240726
 city unit_colony_turn 0x004620d0 target_colonized_first | from_x=51 from_y=51 to_x=50 to_y=50 x=51 y=51 state=0 job=-1 colony=true rng=0x13579bdf crt_rng=0x13579bdf
+city city_disease 0x004b45a0 no_disease_terrain | population_lost=0 diseased=0 kind=0 rng=0x00000000 crt_rng=0x13579bdf
+city city_disease 0x004b45a0 technology_cures_terrain | population_lost=0 diseased=0 kind=0 rng=0x00000000 crt_rng=0x13579bdf
+city city_disease 0x004b45a0 zero_strength | population_lost=0 diseased=0 kind=0 rng=0x00000000 crt_rng=0x13579bdf
+city city_disease 0x004b45a0 exposed_roll_misses | population_lost=0 diseased=0 kind=0 rng=0x6437b2e2 crt_rng=0x13579bdf
+city city_disease 0x004b45a0 onset_loses_citizen | population_lost=1 diseased=1 kind=3 rng=0xd3dc167e crt_rng=0x13579bdf
+city city_disease 0x004b45a0 outbreak_persists | population_lost=1 diseased=1 kind=3 rng=0x01c7e590 crt_rng=0x13579bdf
+city city_disease 0x004b45a0 outbreak_clears | population_lost=1 diseased=0 kind=0 rng=0xd3dc167e crt_rng=0x13579bdf
+city city_meltdown 0x004b4970 in_order | population_lost=0 events=0 new_pollution=0x00000000 rng=0x00000000 crt_rng=0x13579bdf
+city city_meltdown 0x004b4970 no_plant | population_lost=0 events=0 new_pollution=0x00000000 rng=0x00000000 crt_rng=0x13579bdf
+city city_meltdown 0x004b4970 roll_misses | population_lost=0 events=0 new_pollution=0x00000000 rng=0x4e6d3039 crt_rng=0x13579bdf
+city city_meltdown 0x004b4970 meltdown | population_lost=8 events=1 new_pollution=0x000001fe rng=0xaf5aad71 crt_rng=0x13579bdf
