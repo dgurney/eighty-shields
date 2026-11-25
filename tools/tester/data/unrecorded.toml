@@ -719,6 +719,10 @@ evidence = [0x00468c58, 0x00499fe0]
 why = "the script reader's #BUTTON branch is the sole caller (0x0061119f). The debug unit creator supplies its button-bearing script at 0x004e3719 under the debug gate at 0x004e0a70. The ranges sessions do not open that editor."
 evidence = [0x0061119f, 0x004e3719, 0x004e0a70]
 
+[sound_set_start_delay]
+why = "the proxy exposes start delay in virtual slot 0x4c (0x00670c6c, 0x00670cf4). The wave configuration instead makes the sound at 0x005fa834, applies flags at 0x005fa843 and sets looping through slot 0x48 at 0x005fa86b. The recorded playback sessions do not dispatch the start-delay setter."
+evidence = [0x00670c6c, 0x00670cf4, 0x00670dec, 0x00670ee4, 0x0067102c, 0x00671164, 0x00672714, 0x005fa834, 0x005fa843, 0x005fa86b]
+
 [mp_send_latency]
 why = "the host's answer to a go reply: only the game poll's case of kind 10 calls it (0x00468f68), on the host (is_multiplayer_host, 0x00499fc0). The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00468f68, 0x00499fc0]

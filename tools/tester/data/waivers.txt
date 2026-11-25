@@ -44,7 +44,7 @@ data/limits.toml 1387
 data/reached.toml 581
 data/reads.toml 3
 data/stack-reads.toml 8
-data/unrecorded.toml 382
+data/unrecorded.toml 383
 gen-stubs:hand-written:answer 182
 gen-stubs:hand-written:exit 6
 gen-stubs:hand-written:heap 9
