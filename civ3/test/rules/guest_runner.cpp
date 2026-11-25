@@ -535,6 +535,8 @@ int main(int argc, char** argv) {
 	}
 
 	GuestHarness harness(c, opt.repo, overlay.dir, opt.record);
+	const char* stop_on_failure = std::getenv("CIV3R_RULE_FIRST_FAILURE");
+	const bool first_failure = !opt.record && stop_on_failure && std::string_view(stop_on_failure) == "1";
 	for (const auto* t : selected) {
 		const ExpectedFile* exp = opt.record ? nullptr : &expected_by_group.at(t->group);
 		harness.begin_test(*t, exp);
@@ -544,6 +546,7 @@ int main(int argc, char** argv) {
 			harness.add_failure();
 			std::fprintf(stderr, "FAIL exception in %s/%s: %s\n", t->group, t->fn_name, e.what());
 		}
+		if (first_failure && harness.failures() > 0) break;
 	}
 
 	if (opt.record) {
@@ -565,9 +568,8 @@ int main(int argc, char** argv) {
 		return finish(0);
 	}
 
-	// When running full groups (no --filter), ensure no committed expected case
-	// was silently skipped or dropped.
-	if (opt.filter.empty()) {
+	// Verify that a completed full group visited every committed case.
+	if (opt.filter.empty() && (!first_failure || harness.failures() == 0)) {
 		for (const auto& [g, exp] : expected_by_group) {
 			for (const auto& [k, _] : exp.entries) {
 				if (!harness.seen().contains(k)) {

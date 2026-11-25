@@ -144,7 +144,8 @@ impl Run {
 
     fn rules(&self, args: &[&str], log: &Path, counts: Option<&Path>) -> Result<bool, String> {
         let mut cmd = Command::new(self.build.join("rule_tests"));
-        cmd.arg("--repo").arg(&self.src).arg("--game-dir").arg(&self.game).args(args);
+        cmd.arg("--repo").arg(&self.src).arg("--game-dir").arg(&self.game).args(args)
+            .env("CIV3R_RULE_FIRST_FAILURE", "1");
         if let Some(counts) = counts {
             cmd.env("CIV3R_COVERAGE", counts);
         } else {
