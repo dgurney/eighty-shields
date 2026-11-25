@@ -81,5 +81,7 @@ case ${1:-} in
 	git read-tree "$commit"
 	;;
 esac
-git rm -r -q --cached --ignore-unmatch -- "${not_inputs[@]}"
+# A commit being pushed can have older Markdown than the checkout. Drop the
+# excluded files from the temporary index regardless of either version.
+git rm -r -q -f --cached --ignore-unmatch -- "${not_inputs[@]}"
 git write-tree

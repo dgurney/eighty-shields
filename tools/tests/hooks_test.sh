@@ -78,6 +78,10 @@ check "a copy's own build directory is no input" [ "$($key --worktree "$tmp/arch
 echo 'more notes' >>docs/notes.md
 echo 'more' >>README.md
 check "a change to Markdown keeps the key" [ "$($key --worktree)" = "$dirty" ]
+tested_revision=$(git rev-parse HEAD)
+git add docs/notes.md README.md
+git commit -q -m 'update Markdown after testing'
+check "the tested commit keeps its key after Markdown changes" [ "$($key "$tested_revision")" = "$dirty" ]
 echo 'changed' >>docs/table.txt
 check "a change to docs/ outside Markdown changes it" [ "$($key --worktree)" != "$dirty" ]
 git checkout -q -- docs/table.txt
