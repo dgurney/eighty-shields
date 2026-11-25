@@ -287,7 +287,7 @@ const LOAD_HANDED_OVER: &str = "wait idle;click 287 425;wait idle;click 287 425;
 
 /// The saves of saves/ that are hot seat games, which load-<save> plays with
 /// LOAD_HANDED_OVER.
-const HOT_SEAT_SAVES: &[&str] = &["hotseat_vikings_3400bc.SAV"];
+const HOT_SEAT_SAVES: &[&str] = &["hotseat_vikings_3400bc.SAV", "hotseat_ai_meeting.SAV"];
 
 /// The prefix of the sessions that the stack audit adds to the golden master's.
 pub const LOAD: &str = "load-";

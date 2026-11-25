@@ -90,6 +90,7 @@ ai player_ai_demand_tribute 0x0043b880 technology | ruler=4 partner_gold=3894 ma
 ai player_ai_demand_tribute 0x0043b880 strategic_resource | ruler=2 partner_gold=2976 made=true ask=5,5,0 give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_ai_demand_tribute 0x0043b880 luxury | ruler=6 partner_gold=3298 made=true ask=6,15,0 give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_ai_demand_tribute 0x0043b880 map_with_empty_treasury | ruler=5 partner_gold=0 made=true ask=3,0,0 give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_greet 0x0056b5e0 queued_contact_consumed | waiting=0 kind=-1 offer_pending=0 message=-1 their_terms=0 our_terms=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_ai_offer_pact 0x0043d8c0 peaceful_rival | offered=true ours=0,1,0 theirs=0,1,0 rng=0x5a03652e
 ai player_ai_offer_pact 0x0043d8c0 wartime_rival | offered=false ours=none theirs=none rng=0x7fedcba9
 ai player_ai_offer_peace 0x0043d160 already_at_peace | proposer=2 war=false offered=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
@@ -211,6 +212,7 @@ ai player_find_enemy_near 0x00449810 peaceful_neighbor | city=7 found=true offse
 ai player_find_enemy_near 0x00449810 peaceful_neighbor_excluded | city=7 found=false offset=0 rng=0x7fedcba9
 ai player_landmass_has_site 0x00449cf0 occupied_island | owner=5 landmass=39 available=false rng=0x7fedcba9
 ai player_pay_unit_maintenance 0x0055dfd0 late_funded | player=2 cost=169 gold=0 units_lost=0 chosen_removed=false rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_queue_ai_contact 0x0056b450 ai_first_meeting_queued | waiting=1 kind=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_unit_to_disband 0x00445730 late | player=2 unit=641 type=24 x=120 y=80 rng=0x7fedcba9
 ai player_pay_unit_maintenance 0x0055dfd0 late_short | player=2 cost=169 gold=0 units_lost=1 chosen_removed=true rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_pay_unit_maintenance 0x0055dfd0 war_funded | player=2 cost=143 gold=0 units_lost=0 chosen_removed=false rng=0x7fedcba9 crt_rng=0x7fedcba9

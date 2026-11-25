@@ -2302,4 +2302,40 @@ CIV3_RULE_TEST("ai", "unit_auto_trade_routes", "0x00462670", test_automated_rout
 CIV3_RULE_TEST("ai", "city_ai_prefers_irrigation", "0x0042b820", test_worker_terrain);
 CIV3_RULE_TEST("ai", "city_assign_citizens", "0x00435520", test_governor_assignment);
 
+void test_hotseat_ai_first_meeting(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/hotseat_ai_meeting.SAV");
+	const Game game = the_game(ctx);
+	const int32_t human_id = the_main_screen(ctx).screen_player();
+	const Player human = player(ctx, human_id), rival = player(ctx, 3);
+	h.require(game.is_offline_mp() && (game.human_players() & 6u) == 6u &&
+	          (game.player_bits() & 8u) && !(game.human_players() & 8u) &&
+	          rival.city_count() > 0 && human.city_count() > 0,
+	          "Two hotseat players and the AI have founded capitals");
+	h.require(!rival.at_war()[human_id] && !human.contact_waiting()[3],
+	          "The AI can queue its first greeting at peace");
+
+	// 0x00501cd0 makes contact and sets the AI's meeting bit.
+	// The offline AI turn queues this kind at 0x004470e7.
+	direct<players::make_contact>(ctx, rival, human_id, false);
+	h.require(rival.contact()[human_id] & 2u, "The AI wants to meet the person it knows");
+	h.set_game_rng(0x7fedcba9);
+	h.set_crt_rng(0x7fedcba9);
+	direct<players::queue_ai_contact>(ctx, human, 3, 0);
+	h.check("ai_first_meeting_queued", Record()
+	        .add("waiting", human.contact_waiting()[3].get()).add("kind", human.contact_kind()[3].get())
+	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+
+	// The original hotseat turn handles the live greeting at 0x004f5b7b.
+	direct<players::ai_greet>(ctx, human, 3);
+	const TripleList their_terms = human.hotseat_offers()[3], our_terms = human.lists_1ed0()[3];
+	h.check("player_ai_greet", "0x0056b5e0", "queued_contact_consumed", Record()
+	        .add("waiting", human.contact_waiting()[3].get()).add("kind", human.contact_kind()[3].get())
+	        .add("offer_pending", human.deal_waiting()[3].get()).add("message", human.deal_message()[3].get())
+	        .add("their_terms", their_terms.count().get()).add("our_terms", our_terms.count().get())
+	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+}
+
+CIV3_RULE_TEST("ai", "player_queue_ai_contact", "0x0056b450", test_hotseat_ai_first_meeting);
+
 } // namespace
