@@ -375,8 +375,8 @@ struct SellImprovementMessage : View<SellImprovementMessage, SellImprovementMess
 	static constexpr MessageKind kind = MessageKind::sell_improvement;
 };
 
-// (0x00478e80, mp_receive_preferences) The player's unknown_130c set to
-// the message's flag.
+// (0x00478e80, mp_receive_preferences) Sets whether the sending player's
+// cities build the previous unit again.
 void receive_preferences(rc::Cpu& c, MpObject self, PreferencesMessage message);
 // (0x00479c40, mp_receive_research) The player's research_bulbs set.
 void receive_research(rc::Cpu& c, MpObject self, ResearchMessage message);

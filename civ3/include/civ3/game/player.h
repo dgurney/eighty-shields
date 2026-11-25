@@ -275,7 +275,7 @@ struct PlayerLayout {
 	uint8_t hotseat_accepted[32];      // 0x11e4, by other: it has accepted their deal in a hotseat game
 	char password[0x104];              // 0x1204, a multiplayer game's [guess: its length]
 	int32_t next_city_name;            // 0x1308, the index in its civilization's list of city names the next name starts from
-	uint8_t unknown_130c;              // 0x130c
+	uint8_t repeat_unit_production;    // 0x130c
 	// What an AI has for a person of a hotseat game, by the AI's id, which
 	// the person meets at the start of their turn (civ3/game/ai_offers.cpp):
 	// a deal to open the diplomacy screen with (its message, argument and
@@ -396,7 +396,7 @@ static_assert(offsetof(PlayerLayout, outpost_count) == 0x11e0);
 static_assert(offsetof(PlayerLayout, hotseat_accepted) == 0x11e4);
 static_assert(offsetof(PlayerLayout, password) == 0x1204);
 static_assert(offsetof(PlayerLayout, next_city_name) == 0x1308);
-static_assert(offsetof(PlayerLayout, unknown_130c) == 0x130c);
+static_assert(offsetof(PlayerLayout, repeat_unit_production) == 0x130c);
 static_assert(offsetof(PlayerLayout, deal_waiting) == 0x130d);
 static_assert(offsetof(PlayerLayout, deal_message) == 0x1330);
 static_assert(offsetof(PlayerLayout, deal_arg) == 0x13b0);
@@ -455,7 +455,7 @@ struct Player : View<Player, PlayerLayout> {
 	            embargoes, kept_queue, colour, custom_leader_name, custom_leader_title,
 	            custom_formal_name, custom_noun, custom_adjective, custom_gender, custom_198, arrays_allocated, destroyed_by,
 	            score_parts, airbase_count, victory_points, radar_tower_count, outpost_count, hotseat_accepted, password,
-	            next_city_name, unknown_130c, deal_waiting, deal_message, deal_arg, deal_from, deal_no_audience, deal_meeting,
+	            next_city_name, repeat_unit_production, deal_waiting, deal_message, deal_arg, deal_from, deal_no_audience, deal_meeting,
 	            deal_their_proposal, contact_waiting, contact_kind,
 	            record_version, cities_lost, unknown_15b8, capital_loss_turns, capital_taker, age_flags, science_age_end,
 	            next_scientific_leader, building_counts, improvements_ordered, improvement_weights, small_wonder_cities, small_wonders_announced,

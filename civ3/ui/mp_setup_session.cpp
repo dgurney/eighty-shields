@@ -151,7 +151,7 @@ mp_player::Record mp_player_record_construct(rc::Cpu&, mp_player::Record self) {
 	self.civ() = -1;
 	self.kind() = mp_player::open;
 	self.player() = 1;
-	self.unknown_638() = 0;
+	self.repeat_unit_production() = 0;
 	return self;
 }
 

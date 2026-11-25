@@ -26,7 +26,7 @@ bool in_game(const rc::Cpu& c, Player p) { return (the_game(c).player_bits() >> 
 } // namespace
 
 void receive_preferences(rc::Cpu& c, MpObject, PreferencesMessage message) {
-	player(c, u32(message.player())).unknown_130c() = message.set().get();
+	player(c, u32(message.player())).repeat_unit_production() = message.set().get();
 }
 
 void receive_research(rc::Cpu& c, MpObject, ResearchMessage message) {

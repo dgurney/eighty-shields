@@ -3044,9 +3044,9 @@ evidence = [0x005a116d, 0x005a2429]
 why = "a game of all 32 players, whose last the players' start sets (game_start_players, 0x005a116d; 0x005a2429)"
 
 ["placed:network-builds-on"]
-about = ["players[]|unknown_130c"]
+about = ["players[]|repeat_unit_production"]
 evidence = [0x00478e99]
-why = "a network game's person whose cities build on, which its message's handler sets (0x00478e99; the city's slot 0x58 reads it)"
+why = "a network player whose cities repeat their previous unit orders: the message handler sets the preference at 0x00478e99 and city_ai_set_production reads it at 0x00436fe0"
 
 ["placed:places-built"]
 about = ["game|colony_count", "game|airbase_count", "game|radar_tower_count", "game|outpost_count"]

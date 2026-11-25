@@ -63,11 +63,11 @@ void unready(rc::Cpu& c, MpSession self) {
 		if (mp_player::record(c, k).id()) self.ready()[k] = 0;
 }
 
-// This machine's record takes its preference bit 17 and is due, where its
-// own record has not come since it joined.
+// Send this machine's repeat-production preference if its own record
+// has not arrived since it joined.
 void own_record_due(rc::Cpu& c, MpSession self) {
-	const uint32_t preferences = the_game(c).preferences();
-	mp_player::record(c, u32(mp_player::local_slot(c))).unknown_638() = static_cast<uint8_t>(preferences >> 17 & 1);
+	const bool repeat = (the_game(c).preferences() & Game::repeat_unit_production) != 0;
+	mp_player::record(c, u32(mp_player::local_slot(c))).repeat_unit_production() = repeat;
 	self.owes_record()[u32(mp_player::local_slot(c))] = 1;
 }
 

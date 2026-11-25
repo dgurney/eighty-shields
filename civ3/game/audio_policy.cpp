@@ -510,7 +510,7 @@ uint32_t civ3::game::preferences_close(rc::Cpu& c, const civ3::AudioPreferences 
 				const bool checked = prefs.box(i).any_checked();
 				if (checked) game.preferences() |= flag;
 				else game.preferences() &= ~flag;
-				if (civ3::direct<civ3::net::is_multiplayer>(c) && flag == 0x20000 &&
+				if (civ3::direct<civ3::net::is_multiplayer>(c) && flag == Game::repeat_unit_production &&
 				    preferences_mp_running(c))
 					civ3::direct<civ3::net::send_preferences>(c, civ3::the_mp_object(c), static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get()),
 					                                          checked);

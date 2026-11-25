@@ -1394,9 +1394,9 @@ int32_t unit_value(Cpu& c, City city, int32_t type) {
 namespace civ3::cities {
 
 // The AI's choice of the city's production, its slot 0x58: its queue
-// cleared, the unit it builds kept where its owner on screen builds on
-// with the preference 0x20000 (in a network game, a person's who has
-// unknown_130c) and the governor lets it, the cheapest defender where
+// cleared, the unit it builds kept where the screen's player has chosen to
+// repeat it (in a network game, from the owner's received preference) and
+// the governor lets it, the cheapest defender where
 // `ask` and no unit of filter 6 defends it (or one does a young city of a
 // small peaceful empire) and the governor does not forbid it, else
 // choose_production's. The orders stay in the original's frame: the
@@ -1439,10 +1439,10 @@ void ai_set_production(Cpu& c, City city, uint32_t ask) {
 	bool done;
 	if (!networked)
 		done = (city.owner() == civ3::the_main_screen(c).screen_player() && (city.governor() & 0x10) != 0x10 &&
-		        (the_game(c).preferences() & 0x20000) && keep()) ||
+		        (the_game(c).preferences() & Game::repeat_unit_production) && keep()) ||
 		       cheapest();
 	else
-		done = (player_at(city.owner(), c).unknown_130c() != 0 && (city.governor() & 0x10) != 0x10 && keep()) || cheapest();
+		done = (player_at(city.owner(), c).repeat_unit_production() != 0 && (city.governor() & 0x10) != 0x10 && keep()) || cheapest();
 	if (!done) direct_at<choose_production>(c, depth, city, chosen);
 	direct_at<set_production>(c, depth, city, order.type(), order.id(), 0u);
 }

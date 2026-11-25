@@ -72,7 +72,7 @@ struct RecordLayout {
 	int32_t kind;                      // 0x634, a Kind
 	// The game's preference bit 17 that this machine had as its record came
 	// (0x00490933) [what: which preference].
-	uint8_t unknown_638;               // 0x638
+	uint8_t repeat_unit_production;    // 0x638
 	uint8_t pad1[size - 0x639];
 };
 static_assert(offsetof(RecordLayout, name) == 0x004);
@@ -85,14 +85,14 @@ static_assert(offsetof(RecordLayout, unknown_628) == 0x628);
 static_assert(offsetof(RecordLayout, civ) == 0x62c);
 static_assert(offsetof(RecordLayout, player) == 0x630);
 static_assert(offsetof(RecordLayout, kind) == 0x634);
-static_assert(offsetof(RecordLayout, unknown_638) == 0x638);
+static_assert(offsetof(RecordLayout, repeat_unit_production) == 0x638);
 static_assert(sizeof(RecordLayout) == size);
 static_assert(offsetof(RecordLayout, player) - offsetof(RecordLayout, name) == player_at);
 
 struct Record : View<Record, RecordLayout> {
 	using View::View;
 	CIV3_FIELDS(id, name, formal_name, noun, adjective, title, gender, unknown_51c, slot, ready, unknown_628, civ,
-	            player, kind, unknown_638)
+	            player, kind, repeat_unit_production)
 
 	// The constructor's fields (0x00484830), which a record emptied takes too
 	// (0x004916c1, 0x0049170b).
@@ -111,7 +111,7 @@ struct Record : View<Record, RecordLayout> {
 		civ() = -1;
 		kind() = open;
 		player() = 1;
-		unknown_638() = 0;
+		repeat_unit_production() = 0;
 	}
 	// A person plays it, at a machine of the session or at the host's.
 	bool human() const { return kind() == remote || kind() == person; }

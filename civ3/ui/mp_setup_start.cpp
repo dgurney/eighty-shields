@@ -202,7 +202,7 @@ void start_new_game(rc::Cpu& c, int32_t host_count) {
 	civ3::direct_at<civ3::game::initialize_map_music>(c, depth, u32(screen), u32(player(c, u32(screen)).era()), 1);
 	for (int32_t k = 1; k <= static_cast<int32_t>(mp_player::machines); ++k) {
 		const mp_player::Record r = mp_player::record(c, k);
-		if (r.id() != 0) player(c, u32(k)).unknown_130c() = r.unknown_638();
+		if (r.id() != 0) player(c, u32(k)).repeat_unit_production() = r.repeat_unit_production();
 	}
 	const Map map = civ3::the_map(c);
 	for (int32_t p = 1; p < host_count + 1; ++p) {

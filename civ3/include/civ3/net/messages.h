@@ -666,10 +666,9 @@ struct ExpressionMessage : View<ExpressionMessage, ExpressionMessageLayout> {
 	static constexpr MessageKind kind = MessageKind::expression;
 };
 
-// A player's preference of 0x20000 changed (mp_send_preferences, from the
-// preferences' close, civ3/game/audio_policy.cpp): the player and whether it
-// is set, which the handler keeps in the player's unknown_130c, read by the
-// AI's choice of a person's city's production (civ3/game/ai_production.cpp).
+// A change to "Always Build Previously Built Unit" sent when preferences
+// close (0x00588397). The player's city production reads the received flag
+// at 0x00436fe0.
 struct PreferencesMessageLayout {
 	embed<MessageHead> head;           // 0x00
 	int32_t player;                    // 0x30

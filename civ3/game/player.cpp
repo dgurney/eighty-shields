@@ -217,7 +217,7 @@ civ3::Player civ3::game::player_base_construct(rc::Cpu& c, const civ3::Player p)
 	p.arrays_allocated() = 0;
 	p.destroyed_by() = -1;
 	for (uint32_t k = 0; k < 4; ++k) p.score_parts()[k] = 0.0f;
-	p.unknown_130c() = 0;
+	p.repeat_unit_production() = 0;
 	p.password().bytes()[0] = 0;
 	p.capital_loss_turns() = 0;
 	p.capital_taker() = -1;
