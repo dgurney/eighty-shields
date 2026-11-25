@@ -47,11 +47,11 @@ why = "the handler of a received resynchronisation's saved game (kind 0x54), whi
 evidence = [0x0046909b]
 
 [mp_connect_direct]
-why = "a Direct IP session's join: the lobby (0x00483960) and the staging screen's run (0x00485d30) call it for a join by address, and it calls itself to try again; no session plays a network game"
+why = "a Direct IP session's join: the lobby (0x00483960) and the staging screen's run (0x00485d30) call it for a join by address, and it calls itself to try again. The cancel_direct_join multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0047af67, 0x00483b1a, 0x00486277]
 
 [mp_session_make_speed_picker]
-why = "the staging screen's picker of the game's speed: the setup screen (0x00484dc0, 0x0048fc80) and the setup's handler (0x00490400) call it; no session plays a network game"
+why = "the staging screen's picker of the game's speed: the setup screen (0x00484dc0, 0x0048fc80) and the setup's handler (0x00490400) call it. The scenario multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x004856f0, 0x0048fcbc, 0x0049080d]
 
 [mp_session_remove_player]
@@ -63,11 +63,11 @@ why = "a machine leaving a network game's session: the staging screen's code and
 evidence = [0x0048b797, 0x0049087b, 0x00492a3b, 0x00492b1e]
 
 [mp_session_send_chat]
-why = "the staging screen's chat: its input handler calls it (0x0048b7c3); no session plays a network game"
+why = "the staging screen's chat: its input handler calls it (0x0048b7c3). The newgame multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0048b7c3]
 
 [mp_send_save_file]
-why = "the setup's saved game sent to a machine that lacks it: the setup's handler calls it (0x0049132b) for a machine's answer (kind 0x70); no session plays a network game"
+why = "the setup's saved game sent to a machine that lacks it: the setup's handler calls it (0x0049132b) for a machine's answer (kind 0x70). The change_specialist multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0049132b]
 
 [mp_send_rules_file]
@@ -75,7 +75,7 @@ why = "the rules sent to a machine that joined a network game's session: the rec
 evidence = [0x0048f8f5]
 
 [mp_send_scenario_file]
-why = "the scenario sent to a machine of a network game's session: the staging screen's poll, the records' send and the setup screen call it; no session plays a network game"
+why = "the scenario sent to a machine of a network game's session: the staging screen's poll, the records' send and the setup screen call it. The scenario multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0048b955, 0x0048f91e, 0x00493bb4]
 
 [mp_receive_rules_file]
@@ -83,11 +83,11 @@ why = "the host's rules received: the setup's handler calls it (0x00490cff) for 
 evidence = [0x00490cff]
 
 [mp_receive_scenario_file]
-why = "the host's scenario received: the setup's handler calls it (0x00490eda) for kind 0x4d; no session plays a network game"
+why = "the host's scenario received: the setup's handler calls it (0x00490eda) for kind 0x4d. The scenario multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00490eda]
 
 [mp_receive_save_file]
-why = "the host's saved game received: the setup's handler calls it (0x00490fcb) for kind 6; no session plays a network game"
+why = "the host's saved game received: the setup's handler calls it (0x00490fcb) for kind 6. The change_specialist multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00490fcb]
 
 [mp_records_take_leaders]
@@ -99,11 +99,11 @@ why = "the leaders' civilizations taken into a network game's slots: the setup s
 evidence = [0x00484f11, 0x00485055, 0x0048515c, 0x0048521f, 0x004857a6, 0x00490d30, 0x00490f04]
 
 [mp_setup_take_game_rules]
-why = "the GAME record's limits taken into a network game's setup: the setup screen and the setup's handler call it; no session plays a network game"
+why = "the GAME record's limits taken into a network game's setup: the setup screen and the setup's handler call it. The scenario multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00484f25, 0x00485069, 0x00485170, 0x00485233, 0x004857cf, 0x00490d3e, 0x00490f2a]
 
 [mp_setup_take_rules_flags]
-why = "the GAME record's rules taken into a network game's setup: the setup screen and the setup's handler call it; no session plays a network game"
+why = "the GAME record's rules taken into a network game's setup: the setup screen and the setup's handler call it. The scenario multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00484f2f, 0x00485073, 0x0048517a, 0x0048523d, 0x004857d9, 0x00490d45, 0x00490f31]
 
 [mp_setup_take_difficulty]
@@ -111,11 +111,11 @@ why = "the human leader's difficulty taken into a network game's setup: the setu
 evidence = [0x00484f1b, 0x0048505f, 0x00485166, 0x00485229, 0x00490d37]
 
 [mp_records_take_save_players]
-why = "a saved game's players taken into a network game's records: the setup screen and the setup's handler call it; no session plays a network game"
+why = "a saved game's players taken into a network game's records: the setup screen and the setup's handler call it. The cancel_direct_join multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x004853fb, 0x00490fd9, 0x0049121b]
 
 [setup_records_copy]
-why = "a record copied out of a network game's message of records: the setup's handler calls it (0x004910eb) for kind 0x6a; no session plays a network game"
+why = "a record copied out of a network game's message of records: the setup's handler calls it (0x004910eb) for kind 0x6a. The change_specialist multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x004910eb]
 
 [scenario_file_is_tournament]
@@ -267,7 +267,7 @@ why = "a found host's round trip: the LAN lobby's refresh (0x00481e30) calls it 
 evidence = [0x00481f62]
 
 [voice_transmit_start]
-why = "the voice chat to every other player, which main_screen_route_key starts while Tab is held in a network game (0x004e05c6); no session plays a network game"
+why = "the voice chat to every other player, which main_screen_route_key starts while Tab is held in a network game (0x004e05c6). The cancel_direct_join multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x004e05c6]
 
 [mp_cancel_connect]
@@ -284,7 +284,7 @@ evidence = [0x00478f8b]
 
 
 [unit_set_network_ready]
-why = "the unit's readiness in a network game: fighter_fight calls it only in a network game's battle (is_multiplayer, 0x00499fe0: its battles of a player's own units, its rounds and its deaths, fight.cpp), unit_attack only in one (unit_move.cpp's attack, 0x005b62ef), and the rest are the network layer's handlers of the other players' messages (0x00469b70, 0x00478ac0, 0x0047a440); no session plays a network game"
+why = "the unit's readiness in a network game: fighter_fight calls it only in a network game's battle (is_multiplayer, 0x00499fe0: its battles of a player's own units, its rounds and its deaths, fight.cpp), unit_attack only in one (unit_move.cpp's attack, 0x005b62ef), and the rest are the network layer's handlers of the other players' messages (0x00469b70, 0x00478ac0, 0x0047a440). The lan multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00469f32, 0x00469f51, 0x0046a072, 0x0046a083, 0x0046a0b6, 0x0046a0f1, 0x00478b1e, 0x0047a49e, 0x004a566e, 0x004a5921, 0x004a592b, 0x004a5f54, 0x004a5f5e, 0x004a6676, 0x004a6680, 0x004a69eb, 0x004a69f5, 0x004a716a, 0x004a7174, 0x005b62ef, 0x00499fe0]
 
 [civilization_get_traits]
@@ -296,15 +296,15 @@ why = "sends the request to end a network game: game_check_victory calls it (0x0
 evidence = [0x004f3142, 0x00499fe0]
 
 [mp_send_hurry]
-why = "sends a city's rush to the other players of a network game: city_hurry calls it (0x004b6035) only where is_multiplayer (0x00499fe0, through 0x004b6022) says the game is one (civ3/game/city_hurry.cpp); no session plays a network game"
+why = "sends a city's rush to the other players of a network game: city_hurry calls it (0x004b6035) only where is_multiplayer (0x00499fe0, through 0x004b6022) says the game is one (civ3/game/city_hurry.cpp). The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x004b6035, 0x004b6022, 0x00499fe0]
 
 [mp_send_unit_name]
-why = "sends a unit's new name to the other players of a network game: main_screen_name_unit calls it (0x004da891) only where is_multiplayer (0x00499fe0) says the game is one (civ3/ui/main_screen_reports.cpp); no session plays a network game"
+why = "sends a unit's new name to the other players of a network game: main_screen_name_unit calls it (0x004da891) only where is_multiplayer (0x00499fe0) says the game is one (civ3/ui/main_screen_reports.cpp). The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x004da891, 0x00499fe0]
 
 [mp_send_clear_deal]
-why = "sends the clearing of the diplomacy screen's deal in a network game: 0x0051c300 calls it (0x0051c3cf), which only the handler of a received deal's acceptance calls (0x00477c70, kind 0x23 of 0x0046f8b0), a network game's message; no session plays a network game"
+why = "sends the clearing of the diplomacy screen's deal in a network game: 0x0051c300 calls it (0x0051c3cf), which only the handler of a received deal's acceptance calls (0x00477c70, kind 0x23 of 0x0046f8b0), a network game's message. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0051c3cf, 0x00477ccb, 0x00477d37, 0x00477c70]
 
 [mp_receive_preferences]
@@ -312,11 +312,11 @@ why = "handles a received network message of a player's preference of 0x20000 (k
 evidence = [0x00470339, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_research]
-why = "handles a received network message of a player's research bulbs (kind 0x5b): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a player's research bulbs (kind 0x5b): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The newgame multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x004703cd, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_diplomacy]
-why = "handles a received network message of a change of a player's contact bits (kind 0x60): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a change of a player's contact bits (kind 0x60): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00470436, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_palace]
@@ -324,11 +324,11 @@ why = "handles a received network message of a player's palace (kind 0x62): only
 evidence = [0x00470460, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_unit_status]
-why = "handles a received network message of a unit's status bits (kind 0x64): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a unit's status bits (kind 0x64): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0047048a, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_contacts]
-why = "handles a received network message of the players' contacts (kind 0x6d): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of the players' contacts (kind 0x6d): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The lan multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00470508, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_abandon_city]
@@ -340,7 +340,7 @@ why = "handles a received network message of a request to end the game (kind 0x6
 evidence = [0x004704de, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_run_game]
-why = "handles a received network message of a player's run of its units' orders (kind 0x58): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a player's run of its units' orders (kind 0x58): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0047038d, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_wake_transported]
@@ -348,7 +348,7 @@ why = "handles a received network message of the waking of a transport's units (
 evidence = [0x00470378, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_check_elimination]
-why = "handles a received network message of a check of a player's elimination (kind 0x5f): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a check of a player's elimination (kind 0x5f): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00470421, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_queue_add]
@@ -388,11 +388,11 @@ why = "handles a received network message of a unit's state (kind 0x11): only th
 evidence = [0x0046f9bb, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_unit_command]
-why = "handles a received network message of a unit's command (kind 0x10): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a unit's command (kind 0x10): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046f9a6, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_unit_wake]
-why = "handles a received network message of a unit woken (kind 0x16): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a unit woken (kind 0x16): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046fa1f, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_unit_order]
@@ -404,11 +404,11 @@ why = "handles a received network message of a unit loaded into a carrier (kind 
 evidence = [0x00470547, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_attack]
-why = "handles a received network message of a unit's attack (kind 0x66): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a unit's attack (kind 0x66): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The lan multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x004704b4, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_rate_change]
-why = "handles a received network message of a player's rate moved (kind 0x18): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a player's rate moved (kind 0x18): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046fa5e, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_city_owner]
@@ -420,11 +420,11 @@ why = "handles a received network message of a citizen's worker type (kind 0x1e)
 evidence = [0x0046fb26, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_expression]
-why = "handles a received network message of an expression on the diplomacy screen (kind 0x4f): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of an expression on the diplomacy screen (kind 0x4f): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0047030f, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [diplomacy_form_set_expression]
-why = "shows a received network message's expression on the diplomacy screen: only the handler of kind 0x4f (0x00478bd0) calls it, which only the held messages' switch (0x0046f8b0) calls, from the network game's poll of its messages (0x00468b70); no session plays a network game"
+why = "shows a received network message's expression on the diplomacy screen: only the handler of kind 0x4f (0x00478bd0) calls it, which only the held messages' switch (0x0046f8b0) calls, from the network game's poll of its messages (0x00468b70). The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00478bee, 0x0047030f, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_pillage]
@@ -436,7 +436,7 @@ why = "sets the debug mode's units' player, type and experience on the main scre
 evidence = [0x0046ff74, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_send_accept_deal]
-why = "sends the player's move to the other players of a network game: diplomacy_form_handle_left_click calls it only where is_multiplayer (0x00499fe0) says the game is one, for an accepted deal with a human player (diplomacy_form_other_is_person, 0x0051cad0) in a game that is not hot-seat (game_is_offline_mp, 0x0051c7f0); no session plays a network game"
+why = "sends the player's move to the other players of a network game: diplomacy_form_handle_left_click calls it only where is_multiplayer (0x00499fe0) says the game is one, for an accepted deal with a human player (diplomacy_form_other_is_person, 0x0051cad0) in a game that is not hot-seat (game_is_offline_mp, 0x0051c7f0). The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0050b6ab, 0x0051c7f0, 0x0051cad0]
 
 [mp_send_alliance_peace]
@@ -456,7 +456,7 @@ why = "sends a player's research goals when the science tree closes with changes
 evidence = [0x00499fe0, 0x005a7588]
 
 [mp_send_offer]
-why = "sends the player's move to the other players of a network game: diplomacy_form_handle_left_click calls it only where is_multiplayer (0x00499fe0) says the game is one, for an offer to a human player (diplomacy_form_other_is_person, 0x0051cad0); no session plays a network game"
+why = "sends the player's move to the other players of a network game: diplomacy_form_handle_left_click calls it only where is_multiplayer (0x00499fe0) says the game is one, for an offer to a human player (diplomacy_form_other_is_person, 0x0051cad0). The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00499fe0, 0x0050988f, 0x00509aa3, 0x0050a687, 0x0051cad0]
 
 [mp_send_sell_improvement]
@@ -468,7 +468,7 @@ why = "sends the player's move to the other players of a network game: spaceship
 evidence = [0x00499fe0, 0x005a5106]
 
 [mp_send_work_tile]
-why = "sends the player's move to the other players of a network game: city_form_click_tile calls it only where is_multiplayer (0x00499fe0) says the game is one; no session plays a network game"
+why = "sends the player's move to the other players of a network game: city_form_click_tile calls it only where is_multiplayer (0x00499fe0) says the game is one. The change_specialist multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00420577, 0x00499fe0]
 
 # Offline multiplayer games: the diplomacy of two human players.
@@ -672,27 +672,27 @@ evidence = [0x0066d378, 0x00541a95, 0x00541ab5, 0x00541cb1]
 # network game (is_multiplayer, 0x00499fe0), and the rest runs under it.
 
 [mp_host_poll]
-why = "the host's part of a network game's step: mp_poll calls it only where is_multiplayer (0x00499fe0) and is_multiplayer_host (0x00499fc0) say this machine hosts one, and mp_setup_screen (0x0049521f) only in its network game's start; no session plays a network game"
+why = "the host's part of a network game's step: mp_poll calls it only where is_multiplayer (0x00499fe0) and is_multiplayer_host (0x00499fc0) say this machine hosts one, and mp_setup_screen (0x0049521f) only in its network game's start. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0049521f, 0x00495a91, 0x00499fc0]
 
 [mp_host_go]
-why = "a go received by a network game's host: only the game poll's case of kind 9 calls it (0x00468d57), on the host (is_multiplayer_host, 0x00499fc0); no session plays a network game"
+why = "a go received by a network game's host: only the game poll's case of kind 9 calls it (0x00468d57), on the host (is_multiplayer_host, 0x00499fc0). The change_specialist multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00468d57, 0x00499fc0]
 
 [mp_turn_end_received]
-why = "a turn's end received in a network game: the game poll's case of kind 0x12 (0x00468bf0) and the layer's receive (0x00495c7f) call it, on another machine's message; no session plays a network game"
+why = "a turn's end received in a network game: the game poll's case of kind 0x12 (0x00468bf0) and the layer's receive (0x00495c7f) call it, on another machine's message. The lan multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00468bf0, 0x00495c7f]
 
 [mp_send_to_all]
-why = "a network game's message sent to every player: its callers are the poll's and the handlers' (the host's go, mp_fight, the animations, the cities' events, 0x004714c0, 0x00476330), each of which runs only in a network game; no session plays a network game"
+why = "a network game's message sent to every player: its callers are the poll's and the handlers' (the host's go, mp_fight, the animations, the cities' events, 0x004714c0, 0x00476330), each of which runs only in a network game. The lan multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00467f6d, 0x00469ed8, 0x0046a1dc, 0x0046c3df, 0x0046c4ec, 0x0046c61a, 0x0046c6cb, 0x0046c7f1, 0x0046c89a, 0x0046d106, 0x0046d5ec, 0x0046d7e9, 0x0046d9de, 0x0046da3d, 0x004715e5, 0x004763a5, 0x00499fe0]
 
 [mp_weigh_players]
-why = "the steps' interval's factors of a network game: the gos (0x00467fd3, 0x00468e5e), mp_reset (0x004684a1) and the step's handler (0x0047684a) call it, each in a network game's session; no session plays a network game"
+why = "the steps' interval's factors of a network game: the gos (0x00467fd3, 0x00468e5e), mp_reset (0x004684a1) and the step's handler (0x0047684a) call it, each in a network game's session. The lan multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00467fd3, 0x004684a1, 0x00468e5e, 0x0047684a, 0x00499fe0]
 
 [mp_step_interval]
-why = "a network game's steps' interval: the host's go (0x00468039) and the held messages' handler (0x0047003b) call it, on a network game's messages; no session plays a network game"
+why = "a network game's steps' interval: the host's go (0x00468039) and the held messages' handler (0x0047003b) call it, on a network game's messages. The cancel_direct_join multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00468039, 0x0047003b]
 
 [mp_send_world]
@@ -700,71 +700,71 @@ why = "the host and client resend units and cities only in a Turnless game, type
 evidence = [0x00467fae, 0x00468e3a, 0x00467f97]
 
 [mp_game_poll]
-why = "the network object's poll: mp_poll calls it only in a network game (is_multiplayer, 0x00499fe0), and mp_setup_screen (0x00495229) only in a network game's start; no session plays a network game"
+why = "the network object's poll: mp_poll calls it only in a network game (is_multiplayer, 0x00499fe0), and mp_setup_screen (0x00495229) only in a network game's start. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00495229, 0x00495a9b, 0x00499fe0]
 
 [mp_fight]
-why = "the network game's waiting attacks fought: the game poll calls it in a network game (0x0046914d), unit_attack only in its network branch for a person's attack (0x005b6388, behind is_multiplayer), and the step's handler of kind 0x0c (0x00476343, 0x00476359) only on a held message of a network game; no session plays a network game"
+why = "the network game's waiting attacks fought: the game poll calls it in a network game (0x0046914d), unit_attack only in its network branch for a person's attack (0x005b6388, behind is_multiplayer), and the step's handler of kind 0x0c (0x00476343, 0x00476359) only on a held message of a network game. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046914d, 0x005b6388, 0x00476343, 0x00476359, 0x00499fe0]
 
 [mp_play_animations]
-why = "the network game's queued animations and moves played: only the game poll calls it (0x00468c35), in a network game; no session plays a network game"
+why = "the network game's queued animations and moves played: only the game poll calls it (0x00468c35), in a network game. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00468c35, 0x00499fe0]
 
 [mp_show_deferred_popup]
-why = "the popup a network game defers until the screens are free: only the game poll calls it (0x00468c58), in a network game; no session plays a network game"
+why = "the popup a network game defers until the screens are free: only the game poll calls it (0x00468c58), in a network game. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00468c58, 0x00499fe0]
 
 [mp_send_latency]
-why = "the host's answer to a go reply: only the game poll's case of kind 10 calls it (0x00468f68), on the host (is_multiplayer_host, 0x00499fc0); no session plays a network game"
+why = "the host's answer to a go reply: only the game poll's case of kind 10 calls it (0x00468f68), on the host (is_multiplayer_host, 0x00499fc0). The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00468f68, 0x00499fc0]
 
 [mp_check_replies]
-why = "whether a network game's step's go replies have come: only the game poll calls it (0x00468cac, 0x00469185), in a network game; no session plays a network game"
+why = "whether a network game's step's go replies have come: only the game poll calls it (0x00468cac, 0x00469185), in a network game. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00468cac, 0x00469185, 0x00499fe0]
 
 [mp_wait_dialog_open]
-why = "the dialog that waits for a network game's machine: only mp_check_replies opens it (0x0046eaff), for a machine whose reply has not come; no session plays a network game"
+why = "the dialog that waits for a network game's machine: only mp_check_replies opens it (0x0046eaff), for a machine whose reply has not come. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046eaff]
 
 [mp_wait_dialog_close]
-why = "the network game's wait dialog closed: the game poll (0x00468bc7, 0x0046900d) and mp_check_replies (0x0046eab5) close it where it is shown, in a network game; no session plays a network game"
+why = "the network game's wait dialog closed: the game poll (0x00468bc7, 0x0046900d) and mp_check_replies (0x0046eab5) close it where it is shown, in a network game. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00468bc7, 0x0046900d, 0x0046eab5]
 
 [mp_hold_meetings]
-why = "an AI's meeting asked of a network game's person: only the game poll calls it (0x00468c7d), in a network game that is no PBEM one; no session plays a network game"
+why = "an AI's meeting asked of a network game's person: only the game poll calls it (0x00468c7d), in a network game that is no PBEM one. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00468c7d, 0x00499fe0]
 
 [mp_open_pending_diplomacy]
-why = "an AI's pending deal of a network game: the game poll (0x00468c84) and mp_show_deferred_popup (0x0046db40) call it, in a network game; no session plays a network game"
+why = "an AI's pending deal of a network game: the game poll (0x00468c84) and mp_show_deferred_popup (0x0046db40) call it, in a network game. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00468c84, 0x0046db40, 0x00499fe0]
 
 [mp_check_draws]
-why = "a go reply's draw checked against the step's: only the game poll's case of kind 10 calls it (0x00468f4e), in a network game; no session plays a network game"
+why = "a go reply's draw checked against the step's: only the game poll's case of kind 10 calls it (0x00468f4e), in a network game. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00468f4e, 0x00499fe0]
 
 [mp_wait_dialog_build]
-why = "the network game's wait dialog built: only mp_wait_dialog_open calls it (0x0047db0d); no session plays a network game"
+why = "the network game's wait dialog built: only mp_wait_dialog_open calls it (0x0047db0d). The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0047db0d]
 
 [mp_audience_received]
-why = "an audience asked of a network game's person: only the game poll's case of kind 0x20 calls it (0x00469074); no session plays a network game"
+why = "an audience asked of a network game's person: only the game poll's case of kind 0x20 calls it (0x00469074). The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00469074, 0x00499fe0]
 
 [mp_audience_reply_received]
-why = "an audience's answer in a network game: only the game poll's case of kind 0x21 calls it (0x00469081); no session plays a network game"
+why = "an audience's answer in a network game: only the game poll's case of kind 0x21 calls it (0x00469081). The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00469081, 0x00499fe0]
 
 [mp_pause_received]
-why = "a network game's pause: only the game poll's case of kind 0x52 calls it (0x0046908e); no session plays a network game"
+why = "a network game's pause: only the game poll's case of kind 0x52 calls it (0x0046908e). The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046908e, 0x00499fe0]
 
 [message_log_add_chat]
-why = "a network game's chat logged: only the game poll's case of kind 0x1f calls it (0x00469067); no session plays a network game"
+why = "a network game's chat logged: only the game poll's case of kind 0x1f calls it (0x00469067). The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00469067, 0x00499fe0]
 
 [main_screen_mp_tick]
-why = "a network game's tick of the main screen: only mp_play_animations calls it (0x0046bf45), which only the game poll calls; no session plays a network game"
+why = "a network game's tick of the main screen: only mp_play_animations calls it (0x0046bf45), which only the game poll calls. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046bf45, 0x00499fe0]
 
 [player_upgrade_all]
@@ -772,19 +772,19 @@ why = "a player's units of a type upgraded in a network game: the held messages'
 evidence = [0x0046fd69, 0x0056ad30, 0x00499fe0]
 
 [net_queue_add]
-why = "a network game's message held until its step: only the game poll's default case calls it (0x00469112), on a received message; no session plays a network game"
+why = "a network game's message held until its step: only the game poll's default case calls it (0x00469112), on a received message. The lan multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00469112]
 
 [net_queue_take]
-why = "a network game's held message of the step: only the game poll calls it (0x00468cd3, 0x0046912a), in a network game; no session plays a network game"
+why = "a network game's held message of the step: only the game poll calls it (0x00468cd3, 0x0046912a), in a network game. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00468cd3, 0x0046912a]
 
 [net_queue_next_of_kind]
-why = "the walk of a network game's held messages: mp_send_world (0x0046f50a), mp_forget_city (0x0046f807) and mp_send_step (0x00470b2b) call it, each in a network game's session; no session plays a network game"
+why = "the walk of a network game's held messages: mp_send_world (0x0046f50a), mp_forget_city (0x0046f807) and mp_send_step (0x00470b2b) call it, each in a network game's session. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046f50a, 0x0046f807, 0x00470b2b]
 
 [net_queue_current]
-why = "the walk of a network game's held messages: mp_send_world (0x0046f4ea, 0x0046f511), mp_forget_city (0x0046f7f6, 0x0046f80e) and mp_send_step (0x00470b0e, 0x00470b32) call it, each in a network game's session; no session plays a network game"
+why = "the walk of a network game's held messages: mp_send_world (0x0046f4ea, 0x0046f511), mp_forget_city (0x0046f7f6, 0x0046f80e) and mp_send_step (0x00470b0e, 0x00470b32) call it, each in a network game's session. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046f4ea, 0x0046f511, 0x0046f7f6, 0x0046f80e, 0x00470b0e, 0x00470b32]
 
 # The network game's lobby, its popups and filters (#283).
@@ -867,19 +867,19 @@ why = "the deleting destructor's thunk of a global's only object's surface (its 
 evidence = [0x00666b48]
 
 [mp_joining_draw]
-why = "the join's popup, which only a join of a network game opens: the lobby's join of a listed game (0x00482240) and its Direct IP (0x00483b1a), and the setup screen's joins (0x00486277, 0x00486291), with its draw, input and slots of its vtable (0x00666b50); no session plays a network game"
+why = "the join's popup, which only a join of a network game opens: the lobby's join of a listed game (0x00482240) and its Direct IP (0x00483b1a), and the setup screen's joins (0x00486277, 0x00486291), with its draw, input and slots of its vtable (0x00666b50). The cancel_direct_join multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00666ba8]
 
 [mp_joining_on_button]
-why = "the join's popup, which only a join of a network game opens: the lobby's join of a listed game (0x00482240) and its Direct IP (0x00483b1a), and the setup screen's joins (0x00486277, 0x00486291), with its draw, input and slots of its vtable (0x00666b50); no session plays a network game"
+why = "the join's popup, which only a join of a network game opens: the lobby's join of a listed game (0x00482240) and its Direct IP (0x00483b1a), and the setup screen's joins (0x00486277, 0x00486291), with its draw, input and slots of its vtable (0x00666b50). The cancel_direct_join multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00666c24]
 
 [mp_joining_on_key]
-why = "the join's popup, which only a join of a network game opens: the lobby's join of a listed game (0x00482240) and its Direct IP (0x00483b1a), and the setup screen's joins (0x00486277, 0x00486291), with its draw, input and slots of its vtable (0x00666b50); no session plays a network game"
+why = "the join's popup, which only a join of a network game opens: the lobby's join of a listed game (0x00482240) and its Direct IP (0x00483b1a), and the setup screen's joins (0x00486277, 0x00486291), with its draw, input and slots of its vtable (0x00666b50). The cancel_direct_join multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00666bdc]
 
 [mp_joining_poll]
-why = "the join's popup, which only a join of a network game opens: the lobby's join of a listed game (0x00482240) and its Direct IP (0x00483b1a), and the setup screen's joins (0x00486277, 0x00486291), with its draw, input and slots of its vtable (0x00666b50); no session plays a network game"
+why = "the join's popup, which only a join of a network game opens: the lobby's join of a listed game (0x00482240) and its Direct IP (0x00483b1a), and the setup screen's joins (0x00486277, 0x00486291), with its draw, input and slots of its vtable (0x00666b50). The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00666c68]
 
 [mp_joining_run_address]
@@ -888,11 +888,11 @@ evidence = [0x00486291]
 
 
 [mp_joining_run_listed]
-why = "the join's popup, which only a join of a network game opens: the lobby's join of a listed game (0x00482240) and its Direct IP (0x00483b1a), and the setup screen's joins (0x00486277, 0x00486291), with its draw, input and slots of its vtable (0x00666b50); no session plays a network game"
+why = "the join's popup, which only a join of a network game opens: the lobby's join of a listed game (0x00482240) and its Direct IP (0x00483b1a), and the setup screen's joins (0x00486277, 0x00486291), with its draw, input and slots of its vtable (0x00666b50). The change_specialist multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00482240]
 
 [mp_joining_setup]
-why = "the join's popup, which only a join of a network game opens: the lobby's join of a listed game (0x00482240) and its Direct IP (0x00483b1a), and the setup screen's joins (0x00486277, 0x00486291), with its draw, input and slots of its vtable (0x00666b50); no session plays a network game"
+why = "the join's popup, which only a join of a network game opens: the lobby's join of a listed game (0x00482240) and its Direct IP (0x00483b1a), and the setup screen's joins (0x00486277, 0x00486291), with its draw, input and slots of its vtable (0x00666b50). The cancel_direct_join multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0047ae69, 0x0047aeec, 0x0047afdf]
 
 [mp_lobby_change_nick]
@@ -1000,12 +1000,12 @@ why = "a part of the network game's lobby, which only the main menu's multiplaye
 evidence = [0x00481981, 0x00482eda, 0x00483071, 0x004832da]
 
 [mp_player_record_reset]
-why = "a player's record's reset, of the network game's setup's message of a record (0x0048fb69 in 0x0048fb30) and GameSpy's staging room's join (0x004976dc, unreachable: areas.toml's [libraries.gamespy_staging]); no session plays a network game"
+why = "a player's record's reset, of the network game's setup's message of a record (0x0048fb69 in 0x0048fb30) and GameSpy's staging room's join (0x004976dc, unreachable: areas.toml's [libraries.gamespy_staging]). The three multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0048fb69, 0x004976dc]
 
 
 [mp_session_game_destroy]
-why = "the destructor of the network game's description of itself, which mp_session_describe gives atexit once it is made (0x0048f97e); no session plays a network game"
+why = "the destructor of the network game's description of itself, which mp_session_describe gives atexit once it is made (0x0048f97e). The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0048f97e]
 
 [mp_waiting_delete]
@@ -1017,7 +1017,7 @@ why = "the deleting destructor's thunk of a global's only object's surface (its 
 evidence = [0x00666e6c]
 
 [mp_waiting_draw]
-why = "the network game's wait for its players' popup, whose draw, input and poll are slots of its vtable (0x00666e78), opened only by the network poll's wait for a player (0x0046eaff); no session plays a network game"
+why = "the network game's wait for its players' popup, whose draw, input and poll are slots of its vtable (0x00666e78), opened only by the network poll's wait for a player (0x0046eaff). The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00666ed0]
 
 [mp_waiting_on_button]
@@ -1025,14 +1025,14 @@ why = "the network game's wait for its players' popup, whose draw, input and pol
 evidence = [0x00666f4c]
 
 [mp_waiting_on_key]
-why = "the network game's wait for its players' popup, whose draw, input and poll are slots of its vtable (0x00666e78), opened only by the network poll's wait for a player (0x0046eaff); no session plays a network game"
+why = "the network game's wait for its players' popup, whose draw, input and poll are slots of its vtable (0x00666e78), opened only by the network poll's wait for a player (0x0046eaff). The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00666f04]
 
 [mp_waiting_poll]
-why = "the network game's wait for its players' popup, whose draw, input and poll are slots of its vtable (0x00666e78), opened only by the network poll's wait for a player (0x0046eaff); no session plays a network game"
+why = "the network game's wait for its players' popup, whose draw, input and poll are slots of its vtable (0x00666e78), opened only by the network poll's wait for a player (0x0046eaff). The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00666f90]
 [mp_unit_wake]
-why = "sends a unit woken to the other players of a network game: its callers (city_form_unit_menu, military_advisor_unit_menu, player_review_units, unit_select) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a unit woken to the other players of a network game: its callers (city_form_unit_menu, military_advisor_unit_menu, player_review_units, unit_select) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00422784, 0x004460e9, 0x00571883, 0x005c640d, 0x00499fe0]
 
 [mp_send_goto]
@@ -1044,15 +1044,15 @@ why = "sends a unit teleported to the other players of a network game: its calle
 evidence = [0x004e730d, 0x00499fe0]
 
 [mp_send_rate_change]
-why = "sends a change of a rate to the other players of a network game: its callers (domestic_advisor_set_luxury, domestic_advisor_set_science) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a change of a rate to the other players of a network game: its callers (domestic_advisor_set_luxury, domestic_advisor_set_science) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x005220e7, 0x005221d3, 0x005222c7, 0x005223b3, 0x00499fe0]
 
 [mp_send_queue_set]
-why = "sends a change of a city's queue to the other players of a network game: its callers (city_form_queue_set) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a change of a city's queue to the other players of a network game: its callers (city_form_queue_set) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The clear_city_queue multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0041c1b0, 0x00499fe0]
 
 [mp_send_city_name]
-why = "sends a city's new name to the other players of a network game: its callers (main_screen_open_right_click_menu, player_hut_outcome) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a city's new name to the other players of a network game: its callers (main_screen_open_right_click_menu, player_hut_outcome) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x004e9c6c, 0x0055bac0, 0x00499fe0]
 
 [mp_unit_set_state]
@@ -1068,7 +1068,7 @@ why = "sends the end of an audience to the other players of a network game: dipl
 evidence = [0x0050738a, 0x0050b6f6, 0x00499fe0]
 
 [mp_send_espionage]
-why = "sends a spy's mission to the other players of a network game: its callers (espionage_start_embassy, espionage_start_exposure, espionage_start_investigation, espionage_start_map_theft, espionage_start_plans_theft, espionage_start_planting, espionage_start_propaganda, espionage_start_sabotage, espionage_start_tech_theft) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a spy's mission to the other players of a network game: its callers (espionage_start_embassy, espionage_start_exposure, espionage_start_investigation, espionage_start_map_theft, espionage_start_plans_theft, espionage_start_planting, espionage_start_propaganda, espionage_start_sabotage, espionage_start_tech_theft) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0052495f, 0x00524f83, 0x00525117, 0x005252b7, 0x0052573c, 0x005258e7, 0x00525e5d, 0x00526353, 0x00526648, 0x00499fe0]
 
 [mp_send_unit_target]
@@ -1076,7 +1076,7 @@ why = "sends a unit's target to the other players of a network game: its callers
 evidence = [0x004e6edf, 0x004e6f2a, 0x004e6f75, 0x00499fe0]
 
 [mp_start_revolution]
-why = "sends a revolution to the other players of a network game: its callers (main_screen_confirm_revolution) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a revolution to the other players of a network game: its callers (main_screen_confirm_revolution) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x004dc768, 0x00499fe0]
 
 [mp_send_city_citizens]
@@ -1096,7 +1096,7 @@ why = "sends a unit leaving its group to the other players of a network game: it
 evidence = [0x005b3187, 0x00499fe0]
 
 [mp_send_governor]
-why = "sends a city's governor to the other players of a network game: its callers (governor_on_key, governor_on_left) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a city's governor to the other players of a network game: its callers (governor_on_key, governor_on_left) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0053b55c, 0x0053be46, 0x00499fe0]
 
 [mp_send_relation]
@@ -1108,7 +1108,7 @@ why = "sends the end of two players' deals to the other players of a network gam
 evidence = [0x00505eac, 0x0050add5, 0x0050d866, 0x0050db2b, 0x0051717a, 0x0051752f, 0x0051b984, 0x0051c74e, 0x00499fe0]
 
 [mp_send_war]
-why = "sends a declaration of war to the other players of a network game: its callers (diplomacy_form_close, diplomacy_form_handle_left_click, unit_confirm_war) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a declaration of war to the other players of a network game: its callers (diplomacy_form_close, diplomacy_form_handle_left_click, unit_confirm_war) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x005085b4, 0x00508815, 0x00508b69, 0x0050d8fd, 0x0050da05, 0x005b5ad0, 0x00499fe0]
 
 [mp_send_create_unit]
@@ -1120,15 +1120,15 @@ why = "sends a unit's action to the other players of a network game: its callers
 evidence = [0x004a4646, 0x005c19e2, 0x005c1aaa, 0x005c6a26, 0x005c6ee5, 0x00499fe0]
 
 [mp_send_step_delay]
-why = "sends the host's delay of the steps to the other players of a network game: its callers (mp_host_poll) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends the host's delay of the steps to the other players of a network game: its callers (mp_host_poll) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The lan multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00467e4f, 0x004680bc, 0x00499fe0]
 
 [mp_send_fortify_all]
-why = "sends a tile's units fortified to the other players of a network game: its callers (main_screen_open_right_click_menu) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a tile's units fortified to the other players of a network game: its callers (main_screen_open_right_click_menu) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x004e9acc, 0x00499fe0]
 
 [mp_send_wake_all]
-why = "sends a tile's units woken to the other players of a network game: its callers (main_screen_open_right_click_menu) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a tile's units woken to the other players of a network game: its callers (main_screen_open_right_click_menu) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x004e9a60, 0x00499fe0]
 
 [mp_send_city_rally]
@@ -1160,7 +1160,7 @@ why = "sends an air bombard to the other players of a network game: its callers 
 evidence = [0x005c12d6, 0x00499fe0]
 
 [mp_send_expression]
-why = "sends a leader's expression in an audience to the other players of a network game: its callers (diplomacy_form_handle_left_click, diplomacy_form_key) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a leader's expression in an audience to the other players of a network game: its callers (diplomacy_form_handle_left_click, diplomacy_form_key) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x005073d6, 0x005073f4, 0x00507412, 0x005091f6, 0x00499fe0]
 
 [mp_send_preferences]
@@ -1172,15 +1172,15 @@ why = "sends a unit's cargo woken to the other players of a network game: its ca
 evidence = [0x004e9a96, 0x00499fe0]
 
 [mp_send_research]
-why = "sends a player's research to the other players of a network game: its callers (player_advance_research, player_unlock_technology) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a player's research to the other players of a network game: its callers (player_advance_research, player_unlock_technology) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The newgame multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00561dd3, 0x0056236f, 0x00499fe0]
 
 [mp_send_check_elimination]
-why = "sends a check of a player's elimination to the other players of a network game: its callers (mp_departures_handle) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a check of a player's elimination to the other players of a network game: its callers (mp_departures_handle) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00495cc5, 0x00499fe0]
 
 [mp_send_diplomacy]
-why = "sends a change of contact to the other players of a network game: its callers (diplomacy_form_do_diplomacy, espionage_steal_plans, player_ai_threaten_intruder, player_ai_warn_intruder, player_apply_deal_item, player_declare_war, player_hold_meeting, player_make_contact) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a change of contact to the other players of a network game: its callers (diplomacy_form_do_diplomacy, espionage_steal_plans, player_ai_threaten_intruder, player_ai_warn_intruder, player_apply_deal_item, player_declare_war, player_hold_meeting, player_make_contact) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0043833a, 0x00438443, 0x0043e0f4, 0x0043e107, 0x00501d5e, 0x00501d71, 0x00501e0f, 0x00501e92, 0x005020f7, 0x0050210a, 0x00502f2b, 0x005065c3, 0x00527df1, 0x00499fe0]
 
 [mp_send_pillage]
@@ -1188,15 +1188,15 @@ why = "sends a pillage to the other players of a network game: its callers (unit
 evidence = [0x005b55d0, 0x00499fe0]
 
 [mp_send_unit_experience]
-why = "sends a unit's experience to the other players of a network game: its callers (unit_score_kill) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a unit's experience to the other players of a network game: its callers (unit_score_kill) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x005bf104, 0x00499fe0]
 
 [mp_send_unit_status]
-why = "sends a unit's status to the other players of a network game: its callers (unit_score_kill) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a unit's status to the other players of a network game: its callers (unit_score_kill) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x005bf0c7, 0x005bf7a7, 0x00499fe0]
 
 [mp_send_attack]
-why = "sends an attack to the other players of a network game: its callers (unit_attack) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends an attack to the other players of a network game: its callers (unit_attack) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The lan multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x005b6343, 0x00499fe0]
 
 [mp_send_end_deal_item]
@@ -1204,7 +1204,7 @@ why = "sends the end of a deal's item to the other players of a network game: it
 evidence = [0x0043a9ec, 0x0043ab07, 0x0043ae8f, 0x0043af55, 0x0050af3e, 0x0050b0de, 0x00499fe0]
 
 [mp_send_drop_player]
-why = "sends a slot joined to the other players of a network game: its callers (mp_waiting_on_button, mp_waiting_poll) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a slot joined to the other players of a network game: its callers (mp_waiting_on_button, mp_waiting_poll) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0047dd91, 0x0047de4f, 0x00499fe0]
 
 [mp_send_landmass_rally]
@@ -1227,7 +1227,7 @@ why = "fills the message of a unit's action for mp_send_unit_command, which only
 evidence = [0x004715db, 0x00499fe0]
 
 [mp_make_despawn]
-why = "fills the message of a despawn for the network object's queue of animations, whose player (0x0046bf10) only the network game's poll calls; no session plays a network game"
+why = "fills the message of a despawn for the network object's queue of animations, whose player (0x0046bf10) only the network game's poll calls. The lan multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046c3d7, 0x0046c7e9, 0x0046c892, 0x00499fe0]
 
 [mp_make_capture]
@@ -1235,11 +1235,11 @@ why = "fills the message of a capture for mp_fight, the network game's battle, w
 evidence = [0x00469ece, 0x00499fe0]
 
 [mp_despawn]
-why = "sends a unit despawned to the other players of a network game: its callers (city_despawn_sea_and_air_units, fighter_bombard_tile, fighter_can_defend, fighter_choose_defender, fighter_choose_weakest_defender, fighter_fight, fighter_finish_air_combat, fighter_missile_bombard, player_apply_deal_item, player_create_city, player_pay_unit_maintenance, territory_bounce_trespassers, unit_land_airdrop, unit_nuke_blast, unit_nuke_intercepted, unit_try_flying_over_tile) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a unit despawned to the other players of a network game: its callers (city_despawn_sea_and_air_units, fighter_bombard_tile, fighter_can_defend, fighter_choose_defender, fighter_choose_weakest_defender, fighter_fight, fighter_finish_air_combat, fighter_missile_bombard, player_apply_deal_item, player_create_city, player_pay_unit_maintenance, territory_bounce_trespassers, unit_land_airdrop, unit_nuke_blast, unit_nuke_intercepted, unit_try_flying_over_tile) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The lan multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x004a1729, 0x004a18a0, 0x004a1a70, 0x004a2e84, 0x004a3251, 0x004a440c, 0x004a4715, 0x004a4792, 0x004a63dd, 0x004a6ee0, 0x004bcdb0, 0x0050355b, 0x0055e117, 0x005659d0, 0x0056675c, 0x005b40e7, 0x005b4367, 0x005b4832, 0x005b4a27, 0x005c1761, 0x005c17c3, 0x005c6b53, 0x005c700e, 0x00499fe0]
 
 [mp_unlock_technology]
-why = "sends a tech unlocked to the other players of a network game: its callers (city_add_or_remove_improvement, espionage_steal_tech, player_advance_research, player_enter_new_era, player_hut_outcome, player_negotiate_with, player_unlock_technology, player_update_great_library, tech_tree_click) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a tech unlocked to the other players of a network game: its callers (city_add_or_remove_improvement, espionage_steal_tech, player_advance_research, player_enter_new_era, player_hut_outcome, player_negotiate_with, player_unlock_technology, player_update_great_library, tech_tree_click) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0043fc08, 0x0043fc5a, 0x004ad735, 0x00527014, 0x0055c5f7, 0x0055e290, 0x0055e332, 0x0055e3b1, 0x005621c0, 0x005622fa, 0x00562597, 0x005a9788, 0x00499fe0]
 
 [mp_send_abandon_city]
@@ -1247,7 +1247,7 @@ why = "sends a city abandoned to the other players of a network game: its caller
 evidence = [0x004e9f9c, 0x00499fe0]
 
 [mp_send_pause]
-why = "sends a pause of the game to the other players of a network game: its callers (mp_key_down) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a pause of the game to the other players of a network game: its callers (mp_key_down) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046a7f0, 0x00499fe0]
 
 [mp_un_election]
@@ -1255,11 +1255,11 @@ why = "sends the United Nations' election's candidates to the other players of a
 evidence = [0x004f29df, 0x0046da7f, 0x00499fe0]
 
 [mp_save_game]
-why = "saves a network game for every player: its callers, game_menu_show's Save (its tail jump at 0x0056c945) and mp_key_down (0x0046b34a), reach it only in a network game, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "saves a network game for every player: its callers, game_menu_show's Save (its tail jump at 0x0056c945) and mp_key_down (0x0046b34a), reach it only in a network game, as is_multiplayer (0x00499fe0) or the network object's state decides. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0056c945, 0x0046b34a, 0x00499fe0]
 
 [mp_send_build_city]
-why = "sends a city's founding to the other players of a network game: its one caller, the network object's queue of animations (0x0046bf10, at 0x0046c470), runs only in a network game, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a city's founding to the other players of a network game: its one caller, the network object's queue of animations (0x0046bf10, at 0x0046c470), runs only in a network game, as is_multiplayer (0x00499fe0) or the network object's state decides. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046c470, 0x0046bf10, 0x00499fe0]
 
 [mp_queue_build_city]
@@ -1275,18 +1275,18 @@ why = "sends the end of a player's turn to the host of a network game: main_gui_
 evidence = [0x005560fa, 0x005561ab, 0x00556261, 0x00499fe0]
 
 [mp_send_production]
-why = "sends a city's production to the other players of a network game: its callers (city_form_choose_order, main_screen_production_menu) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a city's production to the other players of a network game: its callers (city_form_choose_order, main_screen_production_menu) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0041bfbb, 0x004e7aaa, 0x00499fe0]
 
 [mp_send_battle]
-why = "sends an attack to the other players of a network game: its callers (fighter_fight, main_screen_perform_action, mp_key_down) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends an attack to the other players of a network game: its callers (fighter_fight, main_screen_perform_action, mp_key_down) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046b771, 0x004a5664, 0x004e6e54, 0x00499fe0]
 
 [mp_send_capture]
-why = "sends a capture to the other players of a network game: its callers (unit_capture_units) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a capture to the other players of a network game: its callers (unit_capture_units) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x005b8771, 0x00499fe0]
 [mp_send_unit_moved]
-why = "sends a unit's move to the other players of a network game: its callers (main_screen_fortify_all, main_screen_wake_all, mp_fight, mp_send_world, mp_handle_message, mp_receive_step, mp_receive_battle, mp_receive_capture, mp_receive_unit_command, mp_receive_unit, mp_receive_unit_order, unit_disembark_passengers, unit_group_turn) are the network game's own code or the branches for a network game, which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a unit's move to the other players of a network game: its callers (main_screen_fortify_all, main_screen_wake_all, mp_fight, mp_send_world, mp_handle_message, mp_receive_step, mp_receive_battle, mp_receive_capture, mp_receive_unit_command, mp_receive_unit, mp_receive_unit_order, unit_disembark_passengers, unit_group_turn) are the network game's own code or the branches for a network game, which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides. The lan multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00461e9c, 0x0046a0a5, 0x0046a0dc, 0x0046f59f, 0x0046f97c, 0x004766f6, 0x00476a26, 0x00476d24, 0x00476f45, 0x0047703f, 0x0047830c, 0x004ea6a6, 0x004ea854, 0x005c593a, 0x00499fe0]
 
 [mp_send_unit]
@@ -1298,35 +1298,35 @@ why = "sends a city's state to the other players of a network game: its callers 
 evidence = [0x0046f618, 0x0046fd3a, 0x00476323, 0x0055ba91, 0x00564f08, 0x005d2bb2, 0x00499fe0]
 
 [mp_send_step]
-why = "sends the host's step in a network game: its callers (mp_host_go, mp_game_poll, mp_send_world, mp_receive_step) are the network game's poll and its handlers, which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends the host's step in a network game: its callers (mp_host_go, mp_game_poll, mp_send_world, mp_receive_step) are the network game's poll and its handlers, which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides. The lan multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00467f92, 0x00468e20, 0x0046f522, 0x004763af, 0x00499fe0]
 
 [mp_due_step]
-why = "the step a network game's message is due at: its callers (mp_message_make, net_queue_write, net_queue_record_size) are the network game's queue of messages, which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "the step a network game's message is due at: its callers (mp_message_make, net_queue_write, net_queue_record_size) are the network game's queue of messages, which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0047b44e, 0x00484441, 0x00484499, 0x00484542, 0x00499fe0]
 
 [mp_step_time]
-why = "the time since a network game's step began: mp_message_make inlines it and nothing calls it (mp_message_make), which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "the time since a network game's step began: mp_message_make inlines it and nothing calls it (mp_message_make), which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0047b45b, 0x00499fe0]
 
 [mp_moves_held]
-why = "whether a network game's unit has its moves held: its callers (mp_send_unit, mp_send_unit_moved, mp_send_world, mp_receive_step) are the network game's senders and handlers, which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "whether a network game's unit has its moves held: its callers (mp_send_unit, mp_send_unit_moved, mp_send_world, mp_receive_step) are the network game's senders and handlers, which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides. The lan multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046f583, 0x004707ba, 0x00470970, 0x004766cf, 0x00499fe0]
 
 [mp_holds_unit]
-why = "whether a network game's queue of animations holds a unit: its callers (mp_key_down, unit_despawn), which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "whether a network game's queue of animations holds a unit: its callers (mp_key_down, unit_despawn), which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046a990, 0x005bbbd8, 0x00499fe0]
 
 [mp_unit_busy]
-why = "whether a unit is ready for a network game's actions: its callers (player_run_unit_orders, unit_disembark_passengers, unit_heal) ask it in a network game, which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "whether a unit is ready for a network game's actions: its callers (player_run_unit_orders, unit_disembark_passengers, unit_heal) ask it in a network game, which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides. The lan multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00449bab, 0x00449c74, 0x005becf8, 0x005c5909, 0x00499fe0]
 
 [mp_slot_of_player]
-why = "the record of a network game's machine that plays a player: its callers (diplomacy_form_send_chat, mp_host_poll, mp_audience_reply_received, mp_departures_handle), which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "the record of a network game's machine that plays a player: its callers (diplomacy_form_send_chat, mp_host_poll, mp_audience_reply_received, mp_departures_handle), which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00467dd4, 0x00467e3b, 0x00477b28, 0x00495dfb, 0x0051c646, 0x0051c697, 0x00499fe0]
 
 [mp_drop_player]
-why = "adds a network game's machine to the setup's slots: its caller (player_check_elimination) does so only in a network game (is_multiplayer, through 0x0047b530 at 0x00569424); no session plays a network game"
+why = "adds a network game's machine to the setup's slots: its caller (player_check_elimination) does so only in a network game (is_multiplayer, through 0x0047b530 at 0x00569424). The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0056944a, 0x00499fe0, 0x00569424]
 
 [net_queue_remove]
@@ -1334,14 +1334,14 @@ why = "removes a network game's held message: its caller (mp_forget_city) is the
 evidence = [0x0046f843, 0x00499fe0]
 
 [mp_forget_city]
-why = "forgets a city's held messages and abandonment in a network game: its callers (player_capture_city), which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "forgets a city's held messages and abandonment in a network game: its callers (player_capture_city), which only a network game's code and the rules' and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00563911, 0x00499fe0]
 [unit_needs_war]
-why = "whether a unit's move starts a war, which only the network game's senders ask: its callers (mp_send_air_action, mp_send_bombard, mp_send_build_city, mp_send_unit_command), which only a network game's code and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "whether a unit's move starts a war, which only the network game's senders ask: its callers (mp_send_air_action, mp_send_bombard, mp_send_build_city, mp_send_unit_command), which only a network game's code and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00470f87, 0x00471574, 0x00472f3d, 0x004739a3, 0x00473a00, 0x00499fe0]
 
 [mp_send_unit_command]
-why = "sends a unit's command to the other players of a network game: its callers (city_form_unit_menu, main_gui_button_press, military_advisor_unit_menu, mp_key_down), which only a network game's code and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a unit's command to the other players of a network game: its callers (city_form_unit_menu, main_gui_button_press, military_advisor_unit_menu, mp_key_down), which only a network game's code and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides. The relocated multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x004227ae, 0x004227e0, 0x00422824, 0x0046a848, 0x0046a8ac, 0x0046a8c1, 0x0046aa37, 0x0046aa53, 0x0046aba6, 0x0046abd9, 0x0046ac1f, 0x0046ac5d, 0x0046acec, 0x0046ad06, 0x0046ad4c, 0x0046ade6, 0x0046ae83, 0x0046aea0, 0x0046aeca, 0x0046aee7, 0x0046af85, 0x0046afe8, 0x0046b057, 0x0046b079, 0x0046b0cf, 0x0046b139, 0x0046b17e, 0x0046b1b2, 0x0046b29d, 0x0046b2b8, 0x0046b336, 0x0046b38b, 0x0046b3ad, 0x0046b3db, 0x0046b4d3, 0x0046b55b, 0x0046b5ab, 0x0046b5cd, 0x0046b61a, 0x00557926, 0x00557968, 0x005718d9, 0x00571a48, 0x00571a86, 0x00499fe0]
 
 [mp_send_bombard]
@@ -1356,32 +1356,32 @@ evidence = [0x004e7242, 0x004e729b, 0x00499fe0]
 why = "sends an air unit's action to the other players of a network game: its callers (main_screen_go_to_city_popup, main_screen_perform_action), which only a network game's code and the interface's branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
 evidence = [0x004e6e97, 0x004e6fed, 0x004e7035, 0x004e707d, 0x004e70c5, 0x004e710d, 0x004e71a2, 0x004e71ef, 0x004ec168, 0x00499fe0]
 [mp_pump]
-why = "closes the screens for a network game's step: its callers (diplomacy_form_do_diplomacy, mp_check_draws, mp_apply_resynch), which only a network game's code and the branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "closes the screens for a network game's step: its callers (diplomacy_form_do_diplomacy, mp_check_draws, mp_apply_resynch), which only a network game's code and the branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046f145, 0x00478f46, 0x005066d3, 0x00499fe0]
 
 [mp_unit_wait]
-why = "moves a network game's selection on: its callers (main_gui_button_press, mp_key_down, mp_run_game, mp_receive_found_city, mp_receive_battle, mp_receive_capture, mp_receive_unit_command, mp_receive_unit, mp_receive_go_to, mp_receive_unit_set_state, mp_receive_unit_target, mp_receive_unit_order, mp_receive_join, mp_receive_air_action, mp_receive_rebase), which only a network game's code and the branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "moves a network game's selection on: its callers (main_gui_button_press, mp_key_down, mp_run_game, mp_receive_found_city, mp_receive_battle, mp_receive_capture, mp_receive_unit_command, mp_receive_unit, mp_receive_go_to, mp_receive_unit_set_state, mp_receive_unit_target, mp_receive_unit_order, mp_receive_join, mp_receive_air_action, mp_receive_rebase), which only a network game's code and the branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00469649, 0x0046b515, 0x00476278, 0x00476a72, 0x00476d70, 0x00476f97, 0x00477083, 0x00477317, 0x00477612, 0x00478240, 0x0047833b, 0x004785ac, 0x004786e0, 0x0047a708, 0x00557953, 0x00499fe0]
 
 [mp_run_game]
-why = "runs a network game's loop: its callers (game_loop), which only a network game's code and the branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "runs a network game's loop: its callers (game_loop), which only a network game's code and the branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides. The cancel_direct_join multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x004f6718, 0x00499fe0]
 
 [mp_check_current_combat]
-why = "tests a network game's battles shown: its callers (fighter_bombard_tile, main_screen_fortify_all, main_screen_issue_command, main_screen_wake_all, mp_unit_wait, mp_receive_battle, mp_receive_capture, mp_receive_join), which only a network game's code and the branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "tests a network game's battles shown: its callers (fighter_bombard_tile, main_screen_fortify_all, main_screen_issue_command, main_screen_wake_all, mp_unit_wait, mp_receive_battle, mp_receive_capture, mp_receive_join), which only a network game's code and the branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00468a7e, 0x0047693e, 0x00476955, 0x00476b0e, 0x00476b25, 0x00476c14, 0x00478541, 0x00478554, 0x004a3aaf, 0x004daab3, 0x004ea687, 0x004ea811, 0x00499fe0]
 [mp_send_deal]
-why = "sends a trade agreed to the other players of a network game: its callers (diplomacy_form_accept_deal, 0x0051c300) are the diplomacy screen's branches for a network game, which is_multiplayer (0x00499fe0) decides; no session plays a network game"
+why = "sends a trade agreed to the other players of a network game: its callers (diplomacy_form_accept_deal, 0x0051c300) are the diplomacy screen's branches for a network game, which is_multiplayer (0x00499fe0) decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00517397, 0x0051c3be, 0x00499fe0]
 [mp_queue_animation]
-why = "queues a unit's animation for a network game's other players: its callers (fighter_apply_zone_of_control, main_screen_fortify_all, mp_key_down, mp_handle_message), which only a network game's code and the branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "queues a unit's animation for a network game's other players: its callers (fighter_apply_zone_of_control, main_screen_fortify_all, mp_key_down, mp_handle_message), which only a network game's code and the branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046a9d8, 0x00470007, 0x004a81cd, 0x004ea837, 0x00499fe0]
 
 [mp_send_audience]
-why = "sends an audience asked to another player of a network game: its callers (diplomacy_form_do_diplomacy), which only a network game's code and the branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends an audience asked to another player of a network game: its callers (diplomacy_form_do_diplomacy), which only a network game's code and the branches for a network game reach, as is_multiplayer (0x00499fe0) or the network object's state decides. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x005063c8, 0x00499fe0]
 [main_screen_ask_city_name]
-why = "asks the name of a new city for the network game's founding of it (mp_send_build_city, 0x00470ee0), its one caller, which only the network object's queue of animations (0x0046bf10) calls in a network game; no session plays a network game"
+why = "asks the name of a new city for the network game's founding of it (mp_send_build_city, 0x00470ee0), its one caller, which only the network object's queue of animations (0x0046bf10) calls in a network game. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00470fee, 0x0046bf10]
 
 # Network games: the main screen's keys.
@@ -1403,23 +1403,23 @@ evidence = [0x00666b18]
 
 
 [mp_receive_found_city]
-why = "handles a received network message of a city founded by a unit (kind 0x0b): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a city founded by a unit (kind 0x0b): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The newgame multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046f8dc, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_step]
-why = "handles a received network message of the host's step of the turn (kind 0x0c): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of the host's step of the turn (kind 0x0c): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The lan multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046f8f1, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_battle]
-why = "handles a received network message of a unit's step that may fight (kind 0x0d): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a unit's step that may fight (kind 0x0d): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046f906, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_capture]
-why = "handles a received network message of a unit's step that may capture (kind 0x5c): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a unit's step that may capture (kind 0x5c): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The lan multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x004703e2, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_production]
-why = "handles a received network message of a city's production (kind 0x0f): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a city's production (kind 0x0f): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046f991, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_goals]
@@ -1427,27 +1427,27 @@ why = "applies the research-goals message (kind 0x14) from the network message s
 evidence = [0x0046f9d0, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_queue_set]
-why = "handles a received network message of a change of a city's queue (kind 0x19): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a change of a city's queue (kind 0x19): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The clear_city_queue multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046fa73, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_accept_deal]
-why = "handles a received network message of a deal's acceptance (kind 0x23): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a deal's acceptance (kind 0x23): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046fb75, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_offer]
-why = "handles a received network message of a change of the diplomacy screen's table (kind 0x24): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a change of the diplomacy screen's table (kind 0x24): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046fb8a, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_deal]
-why = "handles a received network message of an agreed deal (kind 0x25): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of an agreed deal (kind 0x25): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046fb9f, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_clear_deal]
-why = "handles a received network message of the clearing of the diplomacy screen's table (kind 0x5e): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of the clearing of the diplomacy screen's table (kind 0x5e): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0047040c, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_espionage]
-why = "handles a received network message of a spy's mission (kind 0x26): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a spy's mission (kind 0x26): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0046fbb4, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_city_citizens]
@@ -1495,11 +1495,11 @@ why = "handles a received network message of a vote in the United Nations' elect
 evidence = [0x00470363, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_unlock_technology]
-why = "handles a received network message of a tech learned (kind 0x5d): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a tech learned (kind 0x5d): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x004703f7, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_unit_experience]
-why = "handles a received network message of a unit's promotion (kind 0x63): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a unit's promotion (kind 0x63): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00470475, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_spaceship_choice]
@@ -1519,15 +1519,15 @@ why = "handles a received network message of a peace with an alliance (kind 0x72
 evidence = [0x00470532, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_handle_message]
-why = "hands each held network message to its kind's handler: only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls it; no session plays a network game"
+why = "hands each held network message to its kind's handler: only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls it. The lan multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_step_interval_of]
-why = "weighs the steps' interval at the host's step: only the handler of the step's message (0x00476330, kind 0x0c of 0x0046f8b0) calls it, a network game's; no session plays a network game"
+why = "weighs the steps' interval at the host's step: only the handler of the step's message (0x00476330, kind 0x0c of 0x0046f8b0) calls it, a network game's. The lan multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00476382, 0x0046f8f1, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_take_occupied_cities]
-why = "takes the cities that foreign units occupy at the host's step: only the handler of the step's message (0x00476330, kind 0x0c of 0x0046f8b0) calls it, a network game's; no session plays a network game"
+why = "takes the cities that foreign units occupy at the host's step: only the handler of the step's message (0x00476330, kind 0x0c of 0x0046f8b0) calls it, a network game's. The lan multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00476364, 0x0046f8f1, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_world_turn]
@@ -1535,23 +1535,23 @@ why = "runs the world's part of a network game's turn: only the handler of the s
 evidence = [0x00476683, 0x0046f8f1, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [main_screen_city_founded]
-why = "notices a city founded on another machine: only the handler of the founding's message (0x004761e0, kind 0x0b of 0x0046f8b0) calls it, a network game's; no session plays a network game"
+why = "notices a city founded on another machine: only the handler of the founding's message (0x004761e0, kind 0x0b of 0x0046f8b0) calls it, a network game's. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0047630d, 0x0046f8dc, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_goals_message_ring]
-why = "copies a goals message's ring: only the handler of the goals' message (0x00477090, kind 0x14 of 0x0046f8b0) calls it, a network game's; no session plays a network game"
+why = "copies a goals message's ring: only the handler of the goals' message (0x00477090, kind 0x14 of 0x0046f8b0) calls it, a network game's. The research_goals multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x004770cf, 0x004770f9, 0x0046f9d0, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [player_carry_out_espionage]
-why = "carries out a spy's mission that another machine sent: only the handler of the espionage message (0x00478110, kind 0x26 of 0x0046f8b0) calls it, a network game's; no session plays a network game"
+why = "carries out a spy's mission that another machine sent: only the handler of the espionage message (0x00478110, kind 0x26 of 0x0046f8b0) calls it, a network game's. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00478148, 0x0046fbb4, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [diplomacy_form_offer_mutual]
-why = "puts a received mutual offer on the diplomacy screen's table: only 0x0051bb60 calls it, which only the handler of a received offer (0x00477df0, kind 0x24 of 0x0046f8b0) calls, a network game's; no session plays a network game"
+why = "puts a received mutual offer on the diplomacy screen's table: only 0x0051bb60 calls it, which only the handler of a received offer (0x00477df0, kind 0x24 of 0x0046f8b0) calls, a network game's. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0051bc41, 0x00477e2d, 0x0046fb8a, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [diplomacy_form_offer_one]
-why = "puts a received offer on its side of the diplomacy screen's table: only 0x0051bb60 calls it, which only the handler of a received offer (0x00477df0, kind 0x24 of 0x0046f8b0) calls, a network game's; no session plays a network game"
+why = "puts a received offer on its side of the diplomacy screen's table: only 0x0051bb60 calls it, which only the handler of a received offer (0x00477df0, kind 0x24 of 0x0046f8b0) calls, a network game's. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x0051bbcc, 0x00477e2d, 0x0046fb8a, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [diplomacy_form_withdraw_mutual]
@@ -1559,7 +1559,7 @@ why = "takes a received mutual offer off the diplomacy screen's table: only 0x00
 evidence = [0x0051c16e, 0x00477e6e, 0x0046fb8a, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [diplomacy_form_receive_put]
-why = "puts a received offer on the diplomacy screen's table: only the handler of a received offer (0x00477df0, kind 0x24 of 0x0046f8b0) calls it, a network game's; no session plays a network game"
+why = "puts a received offer on the diplomacy screen's table: only the handler of a received offer (0x00477df0, kind 0x24 of 0x0046f8b0) calls it, a network game's. The directip multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00477e2d, 0x0046fb8a, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [diplomacy_form_receive_clear]
@@ -1571,7 +1571,7 @@ why = "takes a received offer off the diplomacy screen's table: only the handler
 evidence = [0x00477e6e, 0x0046fb8a, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [diplomacy_form_send_deal]
-why = "sends the agreed deal of the diplomacy screen's table: only the handler of a deal's acceptance (0x00477c70, kind 0x23 of 0x0046f8b0) calls it, a network game's; no session plays a network game"
+why = "sends the agreed deal of the diplomacy screen's table: only the handler of a deal's acceptance (0x00477c70, kind 0x23 of 0x0046f8b0) calls it, a network game's. The wide multiplayer replay reaches it. The ranges recorder uses the single-player session list."
 evidence = [0x00477ccb, 0x00477d37, 0x0046fb75, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [diplomacy_form_clear_deal]
