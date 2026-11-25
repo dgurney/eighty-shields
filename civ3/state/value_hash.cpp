@@ -61,6 +61,7 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/ui/replay_screen.h"
 #include "platform/host/autotest.h"
 #include "civ3/guest/inspect.h"
 
@@ -1117,6 +1118,11 @@ uint64_t value_hash(std::FILE* dump, uint64_t& elsewhere) {
 			}
 		});
 	}
+	// Back removes the golden-age row from the event list (0x0058f950).
+	// Track the list contents' count while Summary Replay is open.
+	const ReplayScreen replay = the_replay_screen(inspect::memory());
+	if (replay.form().window().style() & Window::open_style)
+		h("summary_replay_event_count", replay.events().base().rows().count());
 	elsewhere = h.elsewhere();
 	if (coverage_dir) write_coverage(coverage_dir, n, covered);
 	record_ranges();

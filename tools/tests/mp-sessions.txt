@@ -196,3 +196,10 @@ session relocated games=2 hashes=a:2 b:2 save=a:saves/rome_golden_ages.SAV scrip
 # receiver. Recycling turns the sale into 15 shields and marks the order
 # as containing recycled shields (0x004b3400). Hash the change on both peers.
 session improvement_sale games=2 hashes=a:2 b:2 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch;a: key F1;wait idle;click 125 458;click 125 458;wait idle;click 55 538 right;wait idle;click 82 548;wait idle;key RETURN;wait idle;$(both 3 300)ab: hash
+
+# Bob cancels Direct IP before Alice has started hosting. The original
+# direct join cancels the pending connection (0x0047af83). Then Alice
+# hosts the saved game and Bob joins it. Tab uses the original voice-key
+# path (0x004e05c6) in the loaded game.
+cancel_pending = b: click 118 514;$(both 6 300)b: type 127;key .;type 0;key .;type 0;key .;type 1;move 646 212;wait 100;click 646 212;wait 100;key ESCAPE;wait idle;$(both 10 300)
+session cancel_direct_join games=2 hashes=a:2 b:2 save=a:saves/rome_multiplayer.SAV script=$lobby$cancel_pending$hostload;$joinlist;$launch;a: keydown TAB;wait 100;keyup TAB;wait idle;$(both 3 300)ab: hash

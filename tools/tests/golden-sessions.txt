@@ -752,9 +752,9 @@ goldenwonder = $load;hash;key shift+RETURN;wait idle$(returns 7);hash;quit
 # Legionary south-east of it attacks the American Warrior next to it (declaring war: "I said DO
 # IT", Return) and wins, which starts a golden age; the turn ends as in
 # goldenwonder, whose wonder then starts none.
-goldenbattle = $load;hash;key z;wait idle;click 141 688;wait idle;key z;wait idle;click 704 471;wait idle;key g;wait idle
-goldenbattle += ;move 448 343;wait idle;click 448 343;wait idle;click 660 226;wait idle;key RETURN;wait idle
-goldenbattle += ;key RETURN;wait idle;hash;key shift+RETURN;wait idle$(returns 6);hash;quit
+golden_battle = $load;hash;key z;wait idle;click 141 688;wait idle;key z;wait idle;click 704 471;wait idle;key g;wait idle
+golden_battle += ;move 448 343;wait idle;click 448 343;wait idle;click 660 226;wait idle;key RETURN;wait idle;key RETURN;wait idle
+goldenbattle = $golden_battle;hash;key shift+RETURN;wait idle$(returns 6);hash;quit
 
 # The table's clicks: Diplomacy (the advisors' bar), the leader from its
 # list, then the screen's lines and the items of its two lists (ours left,
@@ -1961,3 +1961,13 @@ title_controls = $campaigned;hash;click 275 677;wait idle;click 275 677;wait 150
 title_controls += ;click 275 677;wait idle;click 275 677;wait 1500;click 991 741;wait idle
 title_controls += ;$load;hash;key ctrl+s;wait idle;key RETURN;wait idle;quit
 session title_controls 3 autosaves=0 saved=1 save=saves/huns_victory_point_limit.SAV script=$title_controls
+
+# Finish the Legionary's Golden Age battle and retire. In Summary Replay,
+# turn off the event-location bubbles, play forward to 3700 BC, then Back
+# twice across 3750 BC. Back passes quiet=0 at 0x0058d2b9, reaching the
+# golden-age row removal at 0x0058f950.
+replay_golden_age = $golden_battle;key shift+RETURN;wait idle$(returns 6)
+replay_golden_age += ;key ctrl+q;wait idle;click 370 224;wait idle$(returns 2);click 1010 18;wait idle;wait 10000
+replay_golden_age += ;click 542 448;wait idle;12*{click 628 407;wait idle;wait 100;}hash
+replay_golden_age += ;2*{click 410 407;wait idle;wait 100;}hash;quit
+session replay_golden_age 3 save=saves/rome_golden_ages.SAV script=$replay_golden_age

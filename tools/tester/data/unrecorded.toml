@@ -623,10 +623,6 @@ evidence = [0x0066d500, 0x00541a65, 0x00541a6a, 0x00541a85, 0x00541f61, 0x00541f
 why = "sends the palace's new part to the other players of a network game: palace_view_click calls it (0x0057ca4c) only where is_multiplayer (0x00499fe0, through 0x0057ca1b) says the game is one; no session plays a network game"
 evidence = [0x0057ca4c, 0x0057ca1b, 0x00499fe0]
 
-[name_list_remove_cursor]
-why = "a golden age's row taken off the events of a replay screen: replay_screen_list_entry calls it (0x0058f950) only for a golden age's entry with its remove flag set, which only replay_undraw_turn passes (0x0058bde4, its call 0x0058bdf6), on the screen's Back and Rewind buttons (replay_screen_left_up, 0x0058d2b9, 0x0058d556); the other kinds' rows it takes off inline; the sessions never press Back or Rewind over a golden age"
-evidence = [0x0058f950, 0x0058bde4, 0x0058bdf6, 0x0058d2b9, 0x0058d556]
-
 [navigator_toggle]
 why = "the map navigator's own button on the main interface: main_gui_button_press calls it (0x005579d1) only for that button, the first after the units' commands (civ3/ui/main_gui.cpp); the sessions never press it"
 evidence = [0x005579d1]

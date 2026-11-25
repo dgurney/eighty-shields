@@ -1990,8 +1990,8 @@ sp hallreplay key a36a55c63313dc742c95c607d9ccfa1c3641880c19bbc7d1c27c64f71dc979
 hallreplay: value hash bf871cccd59fbb0c
 hallreplay: value hash d33b6799ce47bde8
 hallreplay: value hash 8c08cea8cba2f1c3
-hallreplay: value hash aeb9783652cca600
-hallreplay: value hash aeb9783652cca600
+hallreplay: value hash 60f0693b671de6df
+hallreplay: value hash 60f0693b671de6df
 hallreplay: value hash 37aba9fdafc4f0bf
 hallreplay: value hash 37aba9fdafc4f0bf
 hallreplay: value hash 37aba9fdafc4f0bf
@@ -2055,6 +2055,13 @@ title_controls: value hash 78e42864506a8d60
 title_controls: value hash 85fdeac674bbd663
 title_controls: save d3a0279f8d81692a48bd204cd281b8996069da96e67195695a41fda0a84bf9eb Attila of the Huns, 324 AD.SAV
 title_controls: file 4d660e7baacce4917d87b26977226cc6301fe1e32c9eaf58d5ebd0f0ec3344c7 CampaignRecord.hof
+
+sp replay_golden_age key 5205475f3615af16a9ac126bb166d9d7b39afa55cd6bd82e0f2f8d0d07d1fd51
+replay_golden_age: value hash 9c9a5c7d12bc7862
+replay_golden_age: value hash 4d994e0ac00d5fd5
+replay_golden_age: value hash a0d1325830d394fc
+replay_golden_age: save 6be42cecdc7d8cae7acbd7a73f9c0a25321b057b962457909cfc3a94d8dc7554 Conquests Autosave 3700 BC.SAV
+replay_golden_age: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
 
 mp lan key 0c008a4c8d0e9ef41f55de9cc56bcc5e162e3498ad888b1fa297832bed5b2658
 lan/a: value hash c36499cc0e6122f0
@@ -2146,3 +2153,9 @@ improvement_sale/a: value hash e9a7a1433d3b34cf
 improvement_sale/a: value hash eb66a39a41e923d5
 improvement_sale/b: value hash 493f44b1aa3bc99e
 improvement_sale/b: value hash 5de593dda4d98a06
+
+mp cancel_direct_join key 8dd7bd1176525703eb075a7250e784d17a471e9a0c4fbd2cd621ca056c4fd17d
+cancel_direct_join/a: value hash f9f78b7ef4e01970
+cancel_direct_join/a: value hash 72984f76572fd06c
+cancel_direct_join/b: value hash 1fc592e4c1db2702
+cancel_direct_join/b: value hash 1fc592e4c1db2702
