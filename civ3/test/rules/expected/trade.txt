@@ -172,3 +172,5 @@ trade espionage_spread_propaganda 0x00527fc0 high_chance | city=37 before_popula
 trade player_trade_route_to 0x0055e9b0 open_trade_route | importer=5 partner=7 target=2 importer_signed=false partner_signed=false route_out=true route_in=true rng=0x2468ace1 crt_rng=0x2468ace1
 trade player_trade_route_to 0x0055e9b0 embargo_closes_both_routes | importer=5 partner=7 target=2 importer_signed=true partner_signed=true route_out=false route_in=false rng=0x2468ace1 crt_rng=0x2468ace1
 trade player_trade_route_to 0x0055e9b0 expiry_restores_both_routes | importer=5 partner=7 target=2 importer_signed=false partner_signed=false route_out=true route_in=true rng=0x2468ace1 crt_rng=0x2468ace1
+trade player_hotseat_offer_first 0x0056b2b0 passage_precedes_cash_on_the_table | mine=2 theirs=1 starts_with_passage=true ends_with_cash=true reciprocal_passage=true acceptance_cleared=true
+trade player_hotseat_withdraw 0x0056b390 withdrawing_passage_keeps_cash | mine=1 theirs=0 cash_only=true other_empty=true acceptance_cleared=true

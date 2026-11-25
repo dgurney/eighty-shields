@@ -2,12 +2,15 @@
 
 #include "civ3/game/attitude.h"
 #include "civ3/game/biq/culture.h"
+#include "civ3/game/biq/tech.h"
 #include "civ3/game/city.h"
 #include "civ3/game/espionage.h"
 #include "civ3/game/map.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
+#include "civ3/ui/diplomacy_click.h"
+#include "civ3/ui/main_screen.h"
 
 #include <string>
 
@@ -157,6 +160,67 @@ void test_trade_embargo(Harness& h) {
 	direct<players::end_deal_item>(ctx, importer, partner, embargo, enemy, 0);
 	direct<players::end_deal_item>(ctx, ally, first, embargo, enemy, 0);
 	record("expiry_restores_both_routes");
+}
+
+void test_hotseat_trade_table(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/hotseat_vikings_3400bc.SAV");
+	const Game game = the_game(ctx);
+	const int32_t me = the_main_screen(ctx).screen_player();
+	h.require(game.is_offline_mp() && (me == 1 || me == 2) && (game.human_players() & 6u) == 6u,
+	          "India and the Vikings are the two hotseat players");
+	const int32_t other = 3 - me;
+	const Player mine = player(ctx, me), theirs = player(ctx, other);
+	h.require((mine.contact()[other] & Player::has_contact) && mine.gold_key() + mine.gold_rest() > 0,
+	          "The current player knows the other and can offer a gold piece");
+	if (mine.at_war()[other]) direct<players::make_peace>(ctx, mine, other);
+	// The science advisor's debug command can grant the advance
+	// (0x00561860). The embassy operation establishes both sides (0x00526870).
+	const Scenario scenario = the_scenario(ctx);
+	constexpr uint32_t passage_flag = 0x200;
+	int32_t technology = 0;
+	while (technology < scenario.tech_count() && !(scenario.techs()[technology].flags() & passage_flag)) ++technology;
+	h.require(technology < scenario.tech_count(), "The stock rules include a technology for passage");
+	if (!direct<players::has_tech>(ctx, mine, technology))
+		direct<players::unlock_technology>(ctx, mine, technology, 0u, 1u, 1u);
+	if (!mine.embassy()[other])
+		h.require(direct<players::establish_embassy>(ctx, mine, other), "The rival capital exists");
+	if (!theirs.embassy()[me])
+		h.require(direct<players::establish_embassy>(ctx, theirs, me), "The active capital exists");
+	h.require(direct<players::can_sign_passage>(ctx, mine, other, 0), "Right of passage is available at the table");
+
+	const TripleList ours = mine.hotseat_offers()[other], opponent = theirs.hotseat_offers()[me];
+	h.require(ours.count() == 0 && opponent.count() == 0 && !mine.hotseat_accepted()[other] &&
+	          !theirs.hotseat_accepted()[me], "The previously accepted deal has cleared both tables");
+	constexpr int32_t gold = 7, lump_sum = 1, treaty = 0, passage = 2;
+	// 0x005098ff appends the gold. At 0x0050901a and 0x0050904f
+	// the right of passage goes first on both sides and clears acceptance.
+	direct<players::hotseat_offer>(ctx, mine, gold, lump_sum, 1, other);
+	direct<players::toggle_hotseat_accepted>(ctx, mine, other);
+	h.require(mine.hotseat_accepted()[other] && !theirs.hotseat_accepted()[me], "Only the active player has accepted");
+	direct<players::hotseat_offer_first>(ctx, mine, treaty, passage, 0, other);
+	direct<players::hotseat_offer_first>(ctx, theirs, treaty, passage, 0, me);
+	const auto item_is = [](TripleNode node, int32_t kind, int32_t sub, int32_t amount) {
+		return node && node.item()[0] == kind && node.item()[1] == sub && node.item()[2] == amount;
+	};
+	h.check("passage_precedes_cash_on_the_table", Record().add("mine", ours.count().get())
+	        .add("theirs", opponent.count().get()).add("starts_with_passage", item_is(*ours.head(), treaty, passage, 0))
+	        .add("ends_with_cash", item_is(*ours.tail(), gold, lump_sum, 1))
+	        .add("reciprocal_passage", item_is(*opponent.head(), treaty, passage, 0))
+	        .add("acceptance_cleared", !mine.hotseat_accepted()[other] && !theirs.hotseat_accepted()[me]));
+
+	// The original click withdraws both treaty items at 0x0050a95c
+	// and 0x0050a999. The gold stays in the offer.
+	direct<players::toggle_hotseat_accepted>(ctx, mine, other);
+	direct<players::hotseat_withdraw>(ctx, mine, treaty, passage, 0, other);
+	direct<players::hotseat_withdraw>(ctx, theirs, treaty, passage, 0, me);
+	const TripleNode remaining = *ours.head();
+	h.check("player_hotseat_withdraw", "0x0056b390", "withdrawing_passage_keeps_cash", Record()
+	        .add("mine", ours.count().get()).add("theirs", opponent.count().get())
+	        .add("cash_only", item_is(remaining, gold, lump_sum, 1) && remaining.addr == ours.tail().get() &&
+	             !remaining.next().get() && !remaining.prev().get())
+	        .add("other_empty", !opponent.head().get() && !opponent.tail().get())
+	        .add("acceptance_cleared", !mine.hotseat_accepted()[other] && !theirs.hotseat_accepted()[me]));
 }
 
 void test_peace(Harness& h) {
@@ -404,6 +468,7 @@ CIV3_RULE_TEST("trade", "player_make_peace", "0x005025b0", test_peace);
 CIV3_RULE_TEST("trade", "player_establish_embassy", "0x0056b7d0", test_embassy);
 CIV3_RULE_TEST("trade", "player_trade_route_to", "0x0055e9b0", test_trade_routes);
 CIV3_RULE_TEST("trade", "player_trade_route_to", "0x0055e9b0", test_trade_embargo);
+CIV3_RULE_TEST("trade", "player_hotseat_offer_first", "0x0056b2b0", test_hotseat_trade_table);
 CIV3_RULE_TEST("trade", "player_attitude_toward", "0x00440100", test_diplomatic_attitude);
 CIV3_RULE_TEST("trade", "player_tech_cost", "0x00569c10", test_research_costs);
 
