@@ -1088,6 +1088,44 @@ void test_mobilization_choices(Harness& h) {
 	}
 }
 
+void test_espionage_targets(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/xerxes_rich_rivals_spies_propaganda.SAV");
+	constexpr uint32_t greece = 7, persia = 1, rival = 4;
+	const Player actor = player(ctx, greece);
+	const Game game = the_game(ctx);
+	h.require(actor.city_count() > 0 && !(game.human_players() & (1u << greece)),
+	          "Greece is a surviving rival AI");
+
+	for (const uint32_t id : {persia, rival}) {
+		const Player target = player(ctx, id);
+		h.require(target.city_count() > 1 && (actor.contact()[id] & Player::has_contact),
+		          "The known target has several cities");
+		const std::string name = "rival_" + std::to_string(id);
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+
+		// The AI mission picks the city without asking for a choice
+		// (espionage_start_sabotage, 0x00525ea0). Store the choice with
+		// the current order, which controls the value of saved shields.
+		const int32_t sabotage = direct<players::ai_sabotage_target>(ctx, actor, id);
+		const City factory = find_city(the_city_list(ctx), sabotage);
+		h.require(factory && factory.owner() == id, "A rival city has production to sabotage");
+		h.check("player_ai_sabotage_target", "0x0044a800", name,
+		        Record().add("city", sabotage).add("shields", factory.shields().get())
+		            .add("order_type", factory.order().type().get()).add("order", factory.order().id().get())
+		            .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+
+		// The other choice uses population, distance and garrison
+		// (player_ai_propaganda_target, 0x0044a630).
+		const int32_t propaganda = direct<players::ai_propaganda_target>(ctx, actor, id);
+		const City audience = find_city(the_city_list(ctx), propaganda);
+		h.require(audience && audience.owner() == id, "Propaganda targets a rival city");
+		h.check(name, Record().add("city", propaganda).add("population", audience.population().size())
+		        .add("capital", target.capital() == propaganda).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
 void test_settler_claims(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_multiplayer.SAV");
@@ -1377,6 +1415,7 @@ void test_escort_scores(Harness& h) {
 	h.require(recorded == 0xf, "The cases exercise transports, unarmed units, ordinary defenders and air defence");
 }
 
+CIV3_RULE_TEST("ai", "player_ai_propaganda_target", "0x0044a630", test_espionage_targets);
 CIV3_RULE_TEST("ai", "unit_site_unclaimed", "0x0044d450", test_settler_claims);
 CIV3_RULE_TEST("ai", "unit_escort_worth", "0x0044ad50", test_escort_scores);
 CIV3_RULE_TEST("ai", "player_find_enemy_near", "0x00449810", test_nearby_opponents);

@@ -250,3 +250,7 @@ ai unit_escort_worth 0x0044ad50 flak | defence=6 air_defence=2 capacity=0 worth=
 ai player_landmass_has_site 0x00449cf0 settler_home | landmass=0 available=true rng=0x7fedcba9
 ai unit_site_unclaimed 0x0044d450 claimed_by_another_settler | own_claim_is_ignored=true other_claim_is_ignored=false second_x=-1 second_y=-1 rng=0x7fedcba9
 ai unit_ai_move_settler 0x0045f630 move_with_claimed_site | still_a_unit=true state=28 x=42 y=60 target_x=-1 target_y=-1 cities_changed=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_sabotage_target 0x0044a800 rival_1 | city=0 shields=290 order_type=2 order=28 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_propaganda_target 0x0044a630 rival_1 | city=113 population=14 capital=false rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_sabotage_target 0x0044a800 rival_4 | city=19 shields=182 order_type=1 order=63 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_propaganda_target 0x0044a630 rival_4 | city=37 population=9 capital=false rng=0x7fedcba9 crt_rng=0x7fedcba9
