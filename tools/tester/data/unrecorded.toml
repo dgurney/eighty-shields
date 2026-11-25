@@ -566,6 +566,14 @@ evidence = [0x0066550c, 0x00405d15, 0x00405d1a]
 why = "its callers, unit_art_destruct, unit_art_refresh's and unit_art_load_animation's (0x00405e68, 0x00405e94, 0x00405f07, 0x00405f54, 0x00406402), are hand-written and unlink their nodes themselves (civ3/engine/unit_art.cpp, erase), so nothing calls it"
 evidence = [0x00405e68, 0x00405e94, 0x00405f07, 0x00405f54, 0x00406402]
 
+[method_dword_at_0x48]
+why = "reads the sound list's previous link through slot 0x68 (for example 0x00670c88) and the unit type's bombard strength from the direct calls in city_ai_choose_production (for example 0x00431735). The hand-written sound list and city production read their typed fields directly (civ3/engine/audio.cpp, civ3/game/ai_production.cpp)"
+evidence = [0x0043106b, 0x00431283, 0x004313f4, 0x004315c6, 0x00431735, 0x004318e4, 0x00431a44, 0x00431b90, 0x00431dde, 0x00431f4f, 0x004320ca, 0x004322c7, 0x0043243c, 0x00432658, 0x004327d5, 0x004329cd, 0x004331e0, 0x00670c88, 0x00670d10, 0x00670e08, 0x00670f00, 0x00671048, 0x00671180, 0x00672730]
+
+[method_dword_at_0x4c]
+why = "reads the sound list's next link through slot 0x64 (for example 0x00670c84) and the unit type's bombard range from the direct calls in city_ai_choose_production (for example 0x004317dd). The hand-written sound list and city production read their typed fields directly (civ3/engine/audio.cpp, civ3/game/ai_production.cpp)"
+evidence = [0x004317dd, 0x00431fee, 0x004324ce, 0x0043282e, 0x00432a27, 0x00433004, 0x00433240, 0x00670c84, 0x00670d0c, 0x00670e04, 0x00670efc, 0x00671044, 0x0067117c, 0x0067272c]
+
 [ptr_list_next]
 why = "its callers, unit_art_destruct, unit_art_refresh and unit_art_load_animation (0x00405ef8, 0x00405f45, 0x00406186, 0x004063f3), are hand-written and step their lists' nodes themselves (civ3/engine/unit_art.cpp), so nothing calls it"
 evidence = [0x00405ef8, 0x00405f45, 0x00406186, 0x004063f3]

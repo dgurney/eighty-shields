@@ -46,15 +46,20 @@ struct FoldedWordsLayout {
 	uint32_t first_word;
 	uint32_t second_word;
 	uint32_t third_word;
+	uint8_t unused[0x3c];
+	uint32_t word_48;
+	uint32_t word_4c;
 };
 static_assert(offsetof(FoldedWordsLayout, second_word) == 4);
 static_assert(offsetof(FoldedWordsLayout, third_word) == 8);
+static_assert(offsetof(FoldedWordsLayout, word_48) == 0x48);
+static_assert(offsetof(FoldedWordsLayout, word_4c) == 0x4c);
 
 // These bodies are shared across unrelated receivers, including animation INI
 // paths and tiles, so their argument guarantees only the named word position.
 struct FoldedWords : View<FoldedWords, FoldedWordsLayout> {
 	using View::View;
-	CIV3_FIELDS(second_word, third_word)
+	CIV3_FIELDS(second_word, third_word, word_48, word_4c)
 };
 
 } // namespace
@@ -67,6 +72,10 @@ Form method_this_from_surface(rc::Cpu&, Surface self) { return Form::from_surfac
 
 uint32_t method_dword_at_4(rc::Cpu& c, gaddr<void> self) { return FoldedWords(c, self.addr).second_word(); }
 uint32_t method_dword_at_8(rc::Cpu& c, gaddr<void> self) { return FoldedWords(c, self.addr).third_word(); }
+// These entries serve sound-list slots and direct calls for bombard
+// strength and range in city production (0x00431735 and 0x004317dd).
+uint32_t method_dword_at_0x48(rc::Cpu& c, gaddr<void> self) { return FoldedWords(c, self.addr).word_48(); }
+uint32_t method_dword_at_0x4c(rc::Cpu& c, gaddr<void> self) { return FoldedWords(c, self.addr).word_4c(); }
 gaddr<const char> method_address_of_0x74(rc::Cpu&, biq::Civilization self) { return self.adjective().addr; }
 
 uint32_t method_dword_at_0x20_1(rc::Cpu&, AnimationInfo self, uint32_t) { return self.unknown_20(); }
@@ -99,6 +108,8 @@ CIV3_ADAPTER(method_this, civ3::game::method_this);
 CIV3_ADAPTER(method_this_from_surface, civ3::game::method_this_from_surface);
 CIV3_ADAPTER(method_dword_at_4, civ3::game::method_dword_at_4);
 CIV3_ADAPTER(method_dword_at_8, civ3::game::method_dword_at_8);
+CIV3_ADAPTER(method_dword_at_0x48, civ3::game::method_dword_at_0x48);
+CIV3_ADAPTER(method_dword_at_0x4c, civ3::game::method_dword_at_0x4c);
 CIV3_ADAPTER(method_address_of_0x74, civ3::game::method_address_of_0x74);
 CIV3_ADAPTER(method_dword_at_0x20_1, civ3::game::method_dword_at_0x20_1);
 CIV3_ADAPTER(method_dword_at_0x24_1, civ3::game::method_dword_at_0x24_1);

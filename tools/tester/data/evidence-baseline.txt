@@ -5762,9 +5762,7 @@ tools/tester/data/unrecorded.toml	sound_midi_manager_delete	unreached
 tools/tester/data/unrecorded.toml	sound_midi_register_exit	unreached
 tools/tester/data/unrecorded.toml	sound_midi_static_construct	unreached
 tools/tester/data/unrecorded.toml	sound_mixer_paused	unreached
-tools/tester/data/unrecorded.toml	sound_next	unreached
 tools/tester/data/unrecorded.toml	sound_playlist_set_volume	unreached
-tools/tester/data/unrecorded.toml	sound_previous	unreached
 tools/tester/data/unrecorded.toml	sound_proxy_construct	unreached
 tools/tester/data/unrecorded.toml	sound_proxy_delete	unreached
 tools/tester/data/unrecorded.toml	sound_proxy_destroy	unreached

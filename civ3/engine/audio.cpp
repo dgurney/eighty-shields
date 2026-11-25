@@ -130,10 +130,6 @@ uint32_t civ3::engine::sound_unlink(rc::Cpu& c, civ3::SoundProxy sound) {
 	return 0;
 }
 CIV3_ADAPTER(sound_unlink, civ3::engine::sound_unlink);
-uint32_t civ3::engine::sound_next(rc::Cpu& c, uint32_t self) { return SoundProxy(c, self).next(); }
-CIV3_ADAPTER(sound_next, civ3::engine::sound_next);
-uint32_t civ3::engine::sound_previous(rc::Cpu& c, uint32_t self) { return SoundProxy(c, self).previous(); }
-CIV3_ADAPTER(sound_previous, civ3::engine::sound_previous);
 uint32_t civ3::engine::sound_set_type(rc::Cpu&, civ3::SoundProxy sound, uint32_t type) {
 	sound.type() = type;
 	uint32_t bits = 0;

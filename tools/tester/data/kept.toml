@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "0d55524fa67361518deffc797eb6986fc28838723ecf03381570c9abc0d4a451" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "40dfc9a4436847a13e0a1a658ef81b90cb08be8bd4ebf94c046125d49020377f" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -2641,6 +2641,8 @@ method_0x18_4 = { frame = [], registers = [] }
 method_address_of_0x74 = { frame = [], registers = [] }
 method_dword_at_0x20_1 = { frame = [], registers = [] }
 method_dword_at_0x24_1 = { frame = [], registers = [] }
+method_dword_at_0x48 = { frame = [], registers = [] }
+method_dword_at_0x4c = { frame = [], registers = [] }
 method_dword_at_4 = { frame = [], registers = [] }
 method_dword_at_8 = { frame = [], registers = [] }
 method_first_argument = { frame = [], registers = [] }
@@ -4325,7 +4327,6 @@ sound_mixer_paused = { frame = [], registers = [] }
 sound_mixer_remove = { frame = [], registers = [] }
 sound_mixer_set_volume = { frame = [], registers = [] }
 sound_mixer_unpause = { frame = [], registers = [] }
-sound_next = { frame = [], registers = [] }
 sound_object_create = { frame = [], registers = [] }
 sound_object_delete = { frame = [], registers = [] }
 sound_open_device = { frame = [], registers = [] }
@@ -4335,7 +4336,6 @@ sound_playlist_clear = { frame = [], registers = [] }
 sound_playlist_proxy_construct = { frame = [], registers = [] }
 sound_playlist_proxy_destroy = { frame = [], registers = [] }
 sound_playlist_set_volume = { frame = [], registers = [] }
-sound_previous = { frame = [], registers = [] }
 sound_proxy_construct = { frame = [], registers = [] }
 sound_proxy_delete = { frame = [], registers = [] }
 sound_proxy_destroy = { frame = [], registers = [] }
