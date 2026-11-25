@@ -141,7 +141,7 @@ void window_route_move(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32
 // `twice` and the window takes them). A form (slot 0x120, which the plain
 // window's answers 0) gives a press on a hypertext link of the text drawn
 // last on its surface to its handler of a link to a name (slot 0x164) or a
-// number (0x160), and to its own method only where that declines.
+// number (0x160). A zero response consumes the press (0x00608b07).
 void window_route_left_down(rc::Cpu& c, Window window, uint32_t twice, uint32_t x, uint32_t y, uint32_t alternate) {
 	press(c, window, alternate);
 	window_system(c).left_pressed() = 1;
@@ -155,10 +155,10 @@ void window_route_left_down(rc::Cpu& c, Window window, uint32_t twice, uint32_t 
 		                                             index.ptr(), civ3::gaddr<uint32_t>(0)) >= 0) {
 			const uint32_t i = index.get();
 			const int32_t target = surface.link_targets()[i];
-			const uint32_t handled =
+			const uint32_t continue_click =
 				target == -1 ? window.follow_name_link_at(c, 4, i, gaddr<const char>(surface.link_names()[i]))
 				             : window.follow_number_link_at(c, 4, i, target);
-			if (!handled) return;
+			if (!continue_click) return;
 		}
 	}
 	direct<window_left_down>(c, window, x, y, alternate);
