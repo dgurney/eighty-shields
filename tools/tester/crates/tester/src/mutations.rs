@@ -213,6 +213,27 @@ impl Run {
         failure(&retry)?.map(Some).ok_or_else(|| format!("playback failed, see {}", retry.display()))
     }
 
+    fn check_replays(&self, log: &Path, prefix: &str, replays: &[&Replay]) -> Result<Option<String>, String> {
+        for (multiplayer, kind) in [(false, "sp"), (true, "mp")] {
+            let names: Vec<_> = replays.iter().filter(|s| s.multiplayer == multiplayer)
+                .map(|s| s.name.as_str()).collect();
+            // Single-player verification shares fixture prefixes across the selection and
+            // stops starting work after a hash mismatch. In MP a running batch finishes.
+            let batch_size = if multiplayer { heavy::jobs() } else { names.len().max(1) };
+            for (batch, names) in names.chunks(batch_size).enumerate() {
+                heavy::stop_if_draining("mutation sessions");
+                let mut filters = vec![format!("--{kind}-only"), format!("--sessions={}", names.join(","))];
+                if !multiplayer {
+                    filters.push("--first-failure".into());
+                }
+                if let Some(session) = self.check_sessions(&filters, &log.join(format!("{prefix}{kind}-{batch}.log")))? {
+                    return Ok(Some(session));
+                }
+            }
+        }
+        Ok(None)
+    }
+
     fn check(&self, log: &Path, plant: &Plant, affected: &BTreeSet<&str>, selected: &Targets) -> Result<String, String> {
         fs::create_dir(log).map_err(|e| format!("{}: {e}", log.display()))?;
         if !self.build(&log.join("build.log"))? {
@@ -241,6 +262,20 @@ impl Run {
                 }
             }
 
+            // A short replay that reached the exact entry can give a verdict before
+            // loading every rule fixture and replay that uses the changed file.
+            let mut entry_replays: Vec<_> = selected.sessions.get(plant.name).into_iter().flatten().collect();
+            entry_replays.sort_by(|a, b| (a.length, &a.name).cmp(&(b.length, &b.name)));
+            entry_replays.truncate(heavy::jobs());
+            match self.check_replays(log, "entry-", &entry_replays) {
+                Ok(Some(session)) => return Ok(session),
+                Ok(None) => {}
+                Err(error) => {
+                    eprintln!("{}: initial replay could not finish: {error}", plant.name);
+                    entry_replays.clear();
+                }
+            }
+
             let groups: BTreeSet<_> = affected.iter().flat_map(|name| selected.rules.get(*name).into_iter().flatten()).collect();
             let groups: Vec<_> = groups.into_iter().collect();
             for batch in groups.chunks(heavy::jobs()) {
@@ -262,24 +297,10 @@ impl Run {
             let mut ordered: Vec<_> = affected.iter().flat_map(|name| selected.sessions.get(*name).into_iter().flatten())
                 .chain(&selected.interrupted).collect();
             ordered.sort_by(|a, b| (a.length, &a.name).cmp(&(b.length, &b.name)));
-            for (multiplayer, kind) in [(false, "sp"), (true, "mp")] {
-                let mut seen = BTreeSet::new();
-                let names: Vec<_> = ordered.iter().filter(|s| s.multiplayer == multiplayer && seen.insert(&s.name))
-                    .map(|s| s.name.as_str()).collect();
-                // The SP scheduler shares fixture prefixes across the whole
-                // selection and stops starting work after a hash mismatch.
-                // In MP a running batch finishes before the next starts.
-                let batch_size = if multiplayer { heavy::jobs() } else { names.len().max(1) };
-                for (batch, names) in names.chunks(batch_size).enumerate() {
-                    heavy::stop_if_draining("mutation sessions");
-                    let mut filters = vec![format!("--{kind}-only"), format!("--sessions={}", names.join(","))];
-                    if !multiplayer {
-                        filters.push("--first-failure".into());
-                    }
-                    if let Some(session) = self.check_sessions(&filters, &log.join(format!("{kind}-{batch}.log")))? {
-                        return Ok(session);
-                    }
-                }
+            let mut seen: BTreeSet<_> = entry_replays.iter().map(|s| (s.multiplayer, &s.name)).collect();
+            ordered.retain(|s| seen.insert((s.multiplayer, &s.name)));
+            if let Some(session) = self.check_replays(log, "", &ordered)? {
+                return Ok(session);
             }
         }
         if !self.golden("roundtrip", &[], &log.join("roundtrip.log"), None)? {

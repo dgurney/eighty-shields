@@ -102,10 +102,13 @@ This experiment uses the selfcheck's plants (`#466`). It archives `HEAD` into
 the new directory, builds with coverage, and checks the baseline against the
 recorded expectations. It builds the game and rule tests with one change at
 a time. For a bug it tries rule cases registered under the plant's function
-first. It then runs the rule groups and sessions that reached entries in the
-changed source file in the baseline, followed by the save round trips. Rule
-groups for a plant run in batches of up to `CIV3R_JOBS`, each with its own
-overlay. The first failing group in the batch's sorted order is the verdict.
+first, then up to `CIV3R_JOBS` of the shortest replays that reached that exact
+entry in the baseline. If those pass, it runs rule groups and remaining
+sessions that reached entries in the changed source file, followed by the save
+round trips. A replay that could not finish during the first check is still
+eligible for the later run. Rule groups run in batches of up to `CIV3R_JOBS`,
+each with its own overlay. The first failing group in the batch's sorted order
+is the verdict.
 Single-player verification shares fixture prefixes across the selected
 sessions and stops starting replay work on the first hash mismatch. Started
 replays finish. Multiplayer verification stops between batches.
