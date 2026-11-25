@@ -416,7 +416,7 @@ why = "handles a received network message of a city's governor's settings (kind 
 evidence = [0x004703a2, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_specialist_type]
-why = "handles a received network message of a citizen's worker type (kind 0x1e): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "handles a received network message of a citizen's worker type (kind 0x1e): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; the multiplayer change_specialist session reaches it; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x0046fb26, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_expression]
@@ -1088,7 +1088,7 @@ why = "sends a unit's state to the other players of a network game: its callers 
 evidence = [0x00445fc3, 0x0044600f, 0x00499fe0]
 
 [mp_send_specialist_type]
-why = "sends a specialist's type to the other players of a network game: its callers (city_cycle_specialist_type) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a specialist's type to the other players of a network game: city_cycle_specialist_type calls it on the network branch decided by is_multiplayer (0x00499fe0); the multiplayer change_specialist session reaches it; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x004bf06b, 0x00499fe0]
 
 [mp_send_end_audience]
@@ -1299,7 +1299,7 @@ why = "sends a city's new owner to the other players of a network game: its call
 evidence = [0x0055baae, 0x005650eb, 0x00499fe0]
 
 [mp_send_end_turn]
-why = "sends the end of a player's turn to the host of a network game: its callers (main_gui_click_status_panel) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends the end of a player's turn to the host of a network game: main_gui_click_status_panel calls it for the status-panel end-turn click through branches decided by is_multiplayer (0x00499fe0); the multiplayer status_end_turn session reaches it; tools/tests/ranges.sh records only the single-player session list"
 evidence = [0x005560fa, 0x005561ab, 0x00556261, 0x00499fe0]
 
 [mp_send_production]

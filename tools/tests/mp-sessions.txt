@@ -215,3 +215,15 @@ session lobby_filters games=2 hashes=a:5 b:1 save=a:saves/rome_multiplayer.SAV s
 # Bob gives his active Destroyer a Go To across water. His sender
 # (0x00471b10) and both receivers (0x00477260) take the route.
 session naval_go_to games=2 hashes=a:2 b:2 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch;b: key g;wait idle;move 320 380;wait idle;click 320 380;wait idle;$(both 12 300)ab: hash
+
+# In Veii, stop working a tile to make an Entertainer, then click the
+# specialist to cycle its type (0x004bed80). Both machines apply the message.
+veii_specialist = a: key F1;wait idle;click 125 458;click 125 458;wait idle;click 448 417;wait idle;$(both 4 300)ab: hash;
+veii_specialist += a: click 542 461;wait idle;$(both 4 300)ab: hash
+session change_specialist games=2 hashes=a:3 b:3 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch$veii_specialist
+
+# Click the status panel's end-turn box on both machines (0x00555f80).
+# The host receives both requests and the peers advance to 3700 BC.
+status_end = a: click 743 642;wait idle;$(both 6 300)ab: hash;
+status_end += b: click 743 642;wait idle;$(both 12 300)ab: hash
+session status_end_turn games=2 hashes=a:3 b:3 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch$status_end
