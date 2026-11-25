@@ -72,6 +72,8 @@ as GitHub issues (`gh issue list`), not notes in docs.
   of scope.
 - **Decisions.** When an item needs a decision these rules don't cover, record it on its
   issue and keep working on the rest.
+- **Issue comments.** Report a task's results on its issue in one summary comment, edited
+  as results change, not a comment per finding.
 
 ## Build and run
 
@@ -167,6 +169,10 @@ Required before pushing committed code:
 - To keep editing during a final run, freeze inputs first (`git worktree add` or
   `git archive` into a scratch dir with its own build dir), test that snapshot, and commit
   the same inputs: its receipt counts for the commit without rerunning.
+- Reuse one frozen copy and its build for later runs rather than making a new one each
+  time, and delete it, its build, and its caches as soon as its runs end.
+- Prefer one warm build per compiler over new build trees: each tree compiles about
+  100 MB of generated code from scratch, and several at once exhaust memory.
 
 ### What tests must hold to
 
