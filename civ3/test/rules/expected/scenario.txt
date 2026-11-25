@@ -23,3 +23,8 @@ scenario civilopedia_terrain_construct 0x004d2800 ordinary_defence | defence=10 
 scenario civilopedia_terrain_construct 0x004d2800 above_one_thousand | defence=1000 shields=1 movement=1
 scenario random_int 0x0060bab0 map_shuffle_precision | limit=5000 draw=4430 rng=0x716f0002
 scenario random_int 0x0060bab0 resource_upkeep_low_word | limit=65537 draw=0 rng=0x30390000
+scenario map_tile 0x005d16a0 first_and_last_indices | first_matches=true last_matches=true next_is_dummy=true
+scenario tile_at 0x00437a70 adjacent_tiles_and_next_row | second_tile=true next_row=true last_tile=true
+scenario map_in_bounds 0x00426bd0 near_each_edge | first=true last=true past_east=false past_south=false past_west=false past_north=false
+scenario map_wrap_x 0x00426c00 east_west_seam | west=98 east=0 south_stays=100
+scenario map_wrap_y 0x00426c40 north_south_seam | north=98 south=0 east_stays=100

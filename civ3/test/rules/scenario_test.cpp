@@ -214,4 +214,54 @@ void test_random_draw(Harness& h) {
 
 CIV3_RULE_TEST("scenario", "random_int", "0x0060bab0", test_random_draw);
 
+void test_map_coordinates(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/persia_before_first_city.SAV");
+	const Map map = the_map(ctx);
+	const int32_t width = map.width(), height = map.height(), count = map.tile_count();
+	h.require(width == 100 && height == 100 && count == 5000, "The saved map has a hundred rows of fifty tiles");
+	const Tile first = *map.tiles()[0], last = *map.tiles()[count - 1];
+	h.require(first && last && first != last, "The saved first and last tiles are distinct");
+	// A legal tile index starts at zero. The original accessor
+	// (0x005d16a0) returns the shared dummy for an out-of-range index.
+	const Tile dummy = dummy_tile(ctx);
+	h.check("first_and_last_indices", Record()
+	        .add("first_matches", direct<map::tile>(ctx, map, 0) == first)
+	        .add("last_matches", direct<map::tile>(ctx, map, count - 1) == last)
+	        .add("next_is_dummy", direct<map::tile>(ctx, map, count) == dummy));
+	// The original steps by half the screen x and half the map's
+	// width for each row (0x00437a70). Choose coordinates whose
+	// corresponding array slots differ if either halving is skipped.
+	h.check("tile_at", "0x00437a70", "adjacent_tiles_and_next_row", Record()
+	        .add("second_tile", direct<map::tile_at>(ctx, 2, 0) == *map.tiles()[1])
+	        .add("next_row", direct<map::tile_at>(ctx, 1, 1) == *map.tiles()[width / 2])
+	        .add("last_tile", direct<map::tile_at>(ctx, width - 1, height - 1) == last));
+	// Neighbour searches such as 0x00442480 check the first off-map
+	// coordinate when a regular search crosses a flat edge.
+	h.check("map_in_bounds", "0x00426bd0", "near_each_edge", Record()
+	        .add("first", direct<map::in_bounds>(ctx, map, 0, 0))
+	        .add("last", direct<map::in_bounds>(ctx, map, width - 1, height - 1))
+	        .add("past_east", direct<map::in_bounds>(ctx, map, width, 0))
+	        .add("past_south", direct<map::in_bounds>(ctx, map, 0, height))
+	        .add("past_west", direct<map::in_bounds>(ctx, map, -2, 0))
+	        .add("past_north", direct<map::in_bounds>(ctx, map, 0, -2)));
+	// The WMAP reader (0x005d9580) accepts independent east-west and
+	// north-south wrap flags. Rule searches wrap a coordinate one
+	// tile beyond either end before checking bounds (0x00442480).
+	const uint32_t flags_without_wrap = map.wrap_flags() & ~(Map::wraps_x | Map::wraps_y);
+	RuleEdits<uint32_t> wrap;
+	wrap.set(map.wrap_flags(), flags_without_wrap | Map::wraps_x);
+	h.check("map_wrap_x", "0x00426c00", "east_west_seam", Record()
+	        .add("west", direct<map::wrap_x>(ctx, map, -2))
+	        .add("east", direct<map::wrap_x>(ctx, map, width))
+	        .add("south_stays", direct<map::wrap_y>(ctx, map, height)));
+	map.wrap_flags() = flags_without_wrap | Map::wraps_y;
+	h.check("map_wrap_y", "0x00426c40", "north_south_seam", Record()
+	        .add("north", direct<map::wrap_y>(ctx, map, -2))
+	        .add("south", direct<map::wrap_y>(ctx, map, height))
+	        .add("east_stays", direct<map::wrap_x>(ctx, map, width)));
+}
+
+CIV3_RULE_TEST("scenario", "map_tile", "0x005d16a0", test_map_coordinates);
+
 } // namespace
