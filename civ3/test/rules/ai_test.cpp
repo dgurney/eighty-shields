@@ -19,6 +19,7 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "civ3/ui/city_citizens.h"
+#include "civ3/ui/main_screen.h"
 
 #include <string>
 #include <string_view>
@@ -678,6 +679,49 @@ void test_resource_roads(Harness& h) {
 	h.check("worker_already_assigned", Record().add("ordered", duplicate)
 	        .add("x", at_resource.goto_x().get()).add("y", at_resource.goto_y().get())
 	        .add("state", at_resource.state().get()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+}
+
+void test_automated_route_fallback(Harness& h) {
+	Context& ctx = h.ctx();
+	constexpr const char* save = "saves/rome_multiplayer.SAV";
+	h.load_save(save);
+	const MainScreen screen = the_main_screen(ctx);
+	const Player ruler = player(ctx, 1);
+	const City capital = find_city(the_city_list(ctx), ruler.capital());
+	h.require(capital && capital.name().get() == "Rome" && (the_game(ctx).human_players() & 2),
+	          "The saved player controls Rome and its workers");
+	const Scenario scenario = the_scenario(ctx);
+	int32_t type = 0;
+	while (type < scenario.unit_type_count() && scenario.unit_types()[type].name().get() != "Worker") ++type;
+	h.require(type < scenario.unit_type_count(), "The scenario has a Worker type");
+
+	// The original debug unit creator can place a Worker in a city
+	// (0x004e6cb0). Issue the original trade route order (0x004d9810)
+	// and let the worker choose a destination as in its turn (0x00462670).
+	const auto assign_worker = [&] {
+		const Unit worker = direct<players::spawn_unit>(ctx, ruler, type, capital.x(), capital.y(), -1, -1, 1, 0, -1);
+		h.require(static_cast<bool>(worker), "The capital can hold a worker");
+		direct<ui::main_screen_auto_trade_routes>(ctx, screen, worker);
+		h.require(worker.state() == Unit::trade_routes, "The Worker accepted the trade route order");
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		direct<units::auto_trade_routes>(ctx, worker);
+		return worker;
+	};
+	constexpr int32_t first_worker = 1, new_worker = 5;
+	const Unit first = assign_worker();
+	for (int32_t ordinal = first_worker + 1; ordinal < new_worker; ++ordinal) assign_worker();
+	const Unit last = assign_worker();
+	const int32_t x = last.goto_x(), y = last.goto_y();
+	// With the four routes assigned, the original searches again without
+	// rejecting assigned targets (0x00462e5f and 0x004630a6).
+	h.require(direct<map::in_bounds>(ctx, the_map(ctx), x, y) && x == first.goto_x() && y == first.goto_y(),
+	          "The fifth worker follows the first worker's assigned route");
+	const int32_t workers = direct<players::route_workers_to>(ctx, ruler, x, y);
+	h.check("falls_back_to_assigned_route", Record().add("save", save).add("capital", capital.name().get())
+	        .add("first_worker", first_worker).add("new_worker", new_worker).add("workers", workers)
+	        .add("x", last.x().get()).add("y", last.y().get()).add("target_x", x).add("target_y", y)
+	        .add("state", last.state().get()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 }
 
 void test_worker_terrain(Harness& h) {
@@ -2138,6 +2182,7 @@ CIV3_RULE_TEST("ai", "player_ai_tech_value_untradeable", "0x00448bf0", test_untr
 CIV3_RULE_TEST("ai", "city_best_worker_tile", "0x004362d0", test_worker_choices);
 CIV3_RULE_TEST("ai", "city_best_worker_tile", "0x004362d0", test_worker_pollution);
 CIV3_RULE_TEST("ai", "unit_ai_work_resource_route", "0x00454700", test_resource_roads);
+CIV3_RULE_TEST("ai", "unit_auto_trade_routes", "0x00462670", test_automated_route_fallback);
 CIV3_RULE_TEST("ai", "city_ai_prefers_irrigation", "0x0042b820", test_worker_terrain);
 CIV3_RULE_TEST("ai", "city_assign_citizens", "0x00435520", test_governor_assignment);
 

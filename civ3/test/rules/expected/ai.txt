@@ -291,3 +291,4 @@ ai unit_site_unclaimed 0x0044d450 across_flat_poles | north_x=50 south_x=51 sout
 ai city_ai_rush_unit 0x00436a10 paid_rush_unit | save=saves/xerxes_espionage.SAV city=Tsingtao id=39 owner=4 cities=8 unit_type=135 before=22 shields=90 gold_spent=163 rng=0x54572848 crt_rng=0x7fedcba9
 ai unit_ai_work_resource_route 0x00454700 roads_from_the_city | save=saves/rome_multiplayer.SAV city=Washington cx=48 cy=56 resource=12 x=47 y=57 state=17 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_ai_work_resource_route 0x00454700 worker_already_assigned | ordered=false x=-1 y=-1 state=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_auto_trade_routes 0x00462670 falls_back_to_assigned_route | save=saves/rome_multiplayer.SAV capital=Rome first_worker=1 new_worker=5 workers=2 x=48 y=38 target_x=51 target_y=59 state=21 rng=0x7fedcba9 crt_rng=0x7fedcba9
