@@ -247,10 +247,6 @@ public:
 		const fs::path dst = overlay_ / "Conquests" / "Saves" / "RuleTest" / "test.SAV";
 		fs::copy_file(src, dst, fs::copy_options::overwrite_existing);
 		civ3::ScratchString guest_path(cpu_, "Saves\\RuleTest\\test.SAV");
-		// The scenario loader can reuse the default rules already in memory
-		// (scenario_load_sequence, 0x0059ab50). Cases can edit those rules for a
-		// custom scenario, so clear the cache before loading each fixture.
-		civ3::direct<civ3::save::scenario_clear_loaded>(cpu_, civ3::the_scenario(cpu_));
 		const int32_t r = civ3::direct<civ3::save::load_game>(cpu_, guest_path.ptr());
 		if (r != civ3::save::loaded) {
 			throw std::runtime_error("load_game failed for " + std::string(repo_relative_path) +

@@ -14,6 +14,8 @@
 #include <cstdio>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace civ3::rule_test {
 
@@ -21,6 +23,27 @@ namespace civ3::rule_test {
 // Defined by civ3/include/civ3/guest/scratch.h so this header stays unchanged
 // on the native branch (#443).
 using Context = civ3::Context;
+
+// Scenario loads can reuse the previous default rules (0x0059ab50).
+// Restore temporary BIQ changes before the next fixture loads.
+template <class T> class RuleEdits {
+public:
+	RuleEdits() = default;
+	RuleEdits(const RuleEdits&) = delete;
+	RuleEdits& operator=(const RuleEdits&) = delete;
+
+	~RuleEdits() {
+		for (auto edit = saved_.rbegin(); edit != saved_.rend(); ++edit)
+			edit->first.set(edit->second);
+	}
+	void set(Field<T> field, T value) {
+		saved_.emplace_back(field, field.get());
+		field.set(value);
+	}
+
+private:
+	std::vector<std::pair<Field<T>, T>> saved_;
+};
 
 // Plain-text key=value output builder for a single test case.
 class Record {

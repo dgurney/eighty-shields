@@ -155,6 +155,7 @@ void test_civilopedia_terrain_defence(Harness& h) {
 	h.load_save("saves/rome_multiplayer.SAV");
 	const Scenario scenario = the_scenario(ctx);
 	const biq::Terrain grassland = scenario.terrains()[biq::Terrain::grassland];
+	RuleEdits<int32_t> rules;
 	struct Case {
 		const char* name;
 		int32_t defence;
@@ -169,7 +170,7 @@ void test_civilopedia_terrain_defence(Harness& h) {
 		// TERR's reader (0x005e9300) accepts the signed defence
 		// bonus. The original shield-grassland Civilopedia entry
 		// clamps it to -100..1000 at 0x004d2b31.
-		grassland.defence_bonus() = sample.defence;
+		rules.set(grassland.defence_bonus(), sample.defence);
 		const ScratchView<CivilopediaMadeEntry> storage(ctx);
 		const CivilopediaMadeEntry entry = direct<ui::civilopedia_terrain_construct>(
 		    ctx, storage.view(), scenario.terrain_count() + 1, 1);

@@ -142,9 +142,10 @@ void test_city_disease(Harness& h) {
 	h.require(exposed >= 0 && exposed < scenario.terrain_count(), "The city is working a land tile with a terrain record");
 	// A scenario's TERR record supplies the flag and strength
 	// (0x005e9300). Start with disease disabled on the whole map.
+	RuleEdits<uint32_t> flags;
 	for (int32_t id = 0; id < scenario.terrain_count(); ++id) {
 		const biq::Terrain terrain = scenario.terrains()[id];
-		terrain.flags() &= ~(biq::Terrain::causes_disease | biq::Terrain::disease_cured);
+		flags.set(terrain.flags(), terrain.flags() & ~(biq::Terrain::causes_disease | biq::Terrain::disease_cured));
 	}
 	const biq::Terrain terrain = scenario.terrains()[exposed];
 	const auto turn = [&](const char* name, uint32_t rng) {
@@ -158,7 +159,8 @@ void test_city_disease(Harness& h) {
 	};
 	turn("no_disease_terrain", 0);
 	terrain.flags() |= biq::Terrain::causes_disease | biq::Terrain::disease_cured;
-	terrain.disease_strength() = biq::Terrain::default_disease_strength;
+	RuleEdits<int32_t> strengths;
+	strengths.set(terrain.disease_strength(), biq::Terrain::default_disease_strength);
 	h.require(direct<players::has_tech>(ctx, player(ctx, city.owner()), 8), "The city has the cure read by 0x004b45a0");
 	turn("technology_cures_terrain", 0);
 	terrain.flags() &= ~biq::Terrain::disease_cured;
@@ -264,28 +266,32 @@ void test_unit_buildings(Harness& h) {
 		// The BIQ's BLDG record (0x005dff40) accepts a unit type,
 		// production frequency, required resources, and obsolete advance.
 		const biq::Building maker = scenario.buildings()[factory];
-		maker.flags() |= biq::Building::produces_unit;
-		maker.unit_produced() = rifle;
-		maker.unit_frequency() = 2;
-		maker.required_resources()[0] = -1;
-		maker.required_resources()[1] = -1;
-		maker.obsolete_by() = -1;
+		int32_t needed_resource = -1;
 		if (sample.blocked) {
 			for (int32_t id = 0; id < scenario.resource_count(); ++id) {
 				if (direct<cities::has_resource>(ctx, city, id)) continue;
-				maker.required_resources()[0] = id;
+				needed_resource = id;
 				break;
 			}
-			h.require(maker.required_resources()[0] >= 0, "Madrid lacks one of the scenario's resources");
+			h.require(needed_resource >= 0, "Madrid lacks one of the scenario's resources");
 		}
+		int32_t obsolete_by = -1;
 		if (sample.obsolete) {
 			for (int32_t id = 0; id < scenario.tech_count(); ++id) {
 				if (!direct<players::has_tech>(ctx, owner, id)) continue;
-				maker.obsolete_by() = id;
+				obsolete_by = id;
 				break;
 			}
-			h.require(maker.obsolete_by() >= 0, "Madrid's owner has the obsoleting advance");
+			h.require(obsolete_by >= 0, "Madrid's owner has the obsoleting advance");
 		}
+		RuleEdits<uint32_t> flags;
+		flags.set(maker.flags(), maker.flags() | biq::Building::produces_unit);
+		RuleEdits<int32_t> rules;
+		rules.set(maker.unit_produced(), rifle);
+		rules.set(maker.unit_frequency(), 2);
+		rules.set(maker.required_resources()[0], needed_resource);
+		rules.set(maker.required_resources()[1], -1);
+		rules.set(maker.obsolete_by(), obsolete_by);
 		// The City Form's original B command calls 0x0041f6d0 so a
 		// scenario can start with these improvements already present.
 		direct<cities::add_or_remove_improvement>(ctx, city, factory, 1u, 1u);

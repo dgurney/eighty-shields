@@ -318,7 +318,8 @@ void test_propaganda_outcomes(Harness& h) {
 		// This variant leaves the rival's government vulnerable to spies.
 		// GOVT reads the selected immune mission at 0x005e3e80, including
 		// the default -1 that disables immunity.
-		scenario.governments()[victim.government()].immune_to() = -1;
+		RuleEdits<int32_t> rules;
+		rules.set(scenario.governments()[victim.government()].immune_to(), -1);
 		h.require(!(game.human_players() & ((1u << greece) | (1u << rival))) &&
 		          direct<espionage::spy_can_act>(ctx, spy),
 		          "The AI spy can use propaganda against this rival");
@@ -335,7 +336,7 @@ void test_propaganda_outcomes(Harness& h) {
 		// BIQ CULT loads a propaganda percentage for each culture opinion
 		// (0x005e1180), which the original mission reads at 0x00525920.
 		for (int32_t i = 0; i < scenario.culture_count(); ++i)
-			scenario.cultures()[static_cast<uint32_t>(i)].propaganda_chance() = advertised_chance;
+			rules.set(scenario.cultures()[static_cast<uint32_t>(i)].propaganda_chance(), advertised_chance);
 
 		const auto gold = [&] { return int64_t{actor.gold_key().get()} + actor.gold_rest().get(); };
 		const int64_t before = gold();

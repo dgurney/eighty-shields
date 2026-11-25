@@ -406,10 +406,12 @@ void test_contact_offers(Harness& h) {
 	// Let an advance already known by Persia permit contact trades.
 	const Scenario scenario = the_scenario(ctx);
 	constexpr uint32_t trade_communications = 0x10000;
+	RuleEdits<uint32_t> rules;
 	bool enabled = false;
 	for (int32_t id = 0; id < scenario.tech_count(); ++id) {
 		if (!direct<players::has_tech>(ctx, partner, id)) continue;
-		scenario.techs()[id].flags() |= trade_communications;
+		const biq::Tech tech = scenario.techs()[id];
+		rules.set(tech.flags(), tech.flags() | trade_communications);
 		enabled = true;
 		break;
 	}
