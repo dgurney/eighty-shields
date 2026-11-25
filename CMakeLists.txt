@@ -785,6 +785,7 @@ if(CIV3_OVERRIDES)
 		civ3/test/rules/trade_test.cpp
 		civ3/test/rules/ai_test.cpp
 		civ3/test/rules/jgl_test.cpp
+		civ3/test/rules/network_test.cpp
 		civ3/test/rules/scenario_test.cpp
 	)
 	add_executable(rule_tests
