@@ -48,7 +48,7 @@ trap 'rm -rf "$work"' EXIT
 
 cached() { sed -n "s/^$2:[A-Z]*=//p" "$1/CMakeCache.txt"; }
 
-ninja -C "$build"
+ninja -C "$build" -j "$civ3r_jobs"
 game=$(cached "$build" CIV3_DIR)
 if ! CIV3_DIR=$game "$repo/tools/tests/tool.sh" golden audit "$build" "$work/logs" >"$work/audit.txt" 2>&1; then
 	cat "$work/audit.txt" >&2

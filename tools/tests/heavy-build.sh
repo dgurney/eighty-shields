@@ -20,5 +20,8 @@ heavy_ninja() {
 	if [[ $(ninja -C "$dir" -n "$@" 2>/dev/null) == *"ninja: no work to do."* ]]; then
 		return 0
 	fi
+	if [[ -n ${CIV3R_JOBS:-} ]]; then
+		set -- -j "$CIV3R_JOBS" "$@"
+	fi
 	"$repo/tools/tests/tool.sh" golden lock --writes "$dir" "$(basename "$0"): ninja -C $dir${*:+ $*}" -- ninja -C "$dir" "$@"
 }
