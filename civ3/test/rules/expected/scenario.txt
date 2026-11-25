@@ -21,3 +21,5 @@ scenario civilopedia_terrain_construct 0x004d2800 below_minus_one_hundred | defe
 scenario civilopedia_terrain_construct 0x004d2800 negative_defence | defence=-25 shields=1 movement=1
 scenario civilopedia_terrain_construct 0x004d2800 ordinary_defence | defence=10 shields=1 movement=1
 scenario civilopedia_terrain_construct 0x004d2800 above_one_thousand | defence=1000 shields=1 movement=1
+scenario random_int 0x0060bab0 map_shuffle_precision | limit=5000 draw=4430 rng=0x716f0002
+scenario random_int 0x0060bab0 resource_upkeep_low_word | limit=65537 draw=0 rng=0x30390000

@@ -3,8 +3,10 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/scenario_file.h"
 #include "civ3/game/biq/terrain.h"
+#include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/map_generation.h"
+#include "civ3/game/random.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/scenario_load.h"
 #include "civ3/ui/civilopedia_records.h"
@@ -181,5 +183,34 @@ void test_civilopedia_terrain_defence(Harness& h) {
 }
 
 CIV3_RULE_TEST("scenario", "civilopedia_terrain_construct", "0x004d2800", test_civilopedia_terrain_defence);
+
+void test_random_draw(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/persia_before_first_city.SAV");
+	const uint32_t tiles = the_map(ctx).tile_count();
+	h.require(tiles == 5000, "Persia's map has 5000 tiles");
+	// Grassland placement seeds its local generator from the map seed
+	// (0x005f2095) and draws against the tile count on the first shuffle
+	// step (0x005f20e8). The map seed 0x7fadadd5 gives a product just
+	// below 4431, which a float would round up before truncation.
+	const ScratchView<Random> map_rng(ctx);
+	map_rng->state() = 0x7fadadd5u + 0x8cf78;
+	const int32_t shuffle = direct<random::draw>(ctx, map_rng.view(), tiles);
+	h.check("map_shuffle_precision", Record().add("limit", tiles).add("draw", shuffle)
+	        .hex("rng", map_rng->state().get()));
+
+	// The GOOD reader (0x005e3860) accepts a four-byte disappearance
+	// probability. Resource upkeep passes the whole field when nonzero
+	// (0x004f4e31), but the draw masks it to one word (0x0060bab9).
+	constexpr uint32_t limit = 0x10001;
+	// WinMain starts the game generator from an unrestricted tick count
+	// (0x0056c1f2). This state advances to one with nonzero draw bits.
+	h.set_game_rng(0x55f4a683);
+	const int32_t upkeep = direct<random::draw>(ctx, the_game(ctx).random(), limit);
+	h.check("resource_upkeep_low_word", Record().add("limit", limit).add("draw", upkeep)
+	        .hex("rng", h.game_rng()));
+}
+
+CIV3_RULE_TEST("scenario", "random_int", "0x0060bab0", test_random_draw);
 
 } // namespace
