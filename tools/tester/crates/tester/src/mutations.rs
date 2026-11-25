@@ -199,7 +199,7 @@ impl Run {
         if let Some(session) = replay_failure(&initial, None) {
             return Ok(Some(session.to_owned()));
         }
-        // Count a guest fault only when the same replay reports it twice.
+        // Count other game failures only when the same replay reports them twice.
         let retry = log.with_extension("retry.log");
         if self.golden("verify", filters, &retry, None)? {
             return Ok(None);
@@ -325,7 +325,7 @@ fn replay_failure<'a>(trace: &'a str, previous: Option<&str>) -> Option<&'a str>
         if detail.starts_with("expected ") && detail.contains(" hash line(s), got ") {
             return Some(session);
         }
-        if detail.starts_with("game fault: ") &&
+        if (detail.starts_with("game fault: ") || detail.starts_with("game output differs: ")) &&
             previous.is_some_and(|log| replay_failures(log).any(|failure| failure == (session, detail))) {
             return Some(session);
         }
@@ -474,6 +474,13 @@ mod tests {
         assert_eq!(replay_failure(timeout, Some(timeout)), None);
         assert_eq!(replay_failure(fault, Some(fault)), Some("sp/doomstacked"));
         assert_eq!(replay_failure("FAIL mp/wide: expected 4 hash line(s), got 4:\n", None), Some("mp/wide"));
+    }
+
+    #[test]
+    fn counts_missing_autosaves_from_a_completed_replay() {
+        let missing = "FAIL sp/doomstacked: game output differs: doomstacked: expected 1 autosaves, found 0\n";
+        assert_eq!(replay_failure(missing, None), None);
+        assert_eq!(replay_failure(missing, Some(missing)), Some("sp/doomstacked"));
     }
 
     #[test]

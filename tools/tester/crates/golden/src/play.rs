@@ -293,19 +293,22 @@ fn report(s: &Session, o: &Options, overlay: &Path, log: &str) -> Result<Report,
     let count = |kind: &str| found.iter().filter(|(k, _)| *k == kind).count();
     let memory_expected = if o.memory { s.hashes } else { 0 };
     if count("state") != memory_expected || count("value") != s.hashes || count("screen") != s.hashes {
-        r.error = Some(format!("{}\n{n}: expected {} value and screen hashes", tail(log), s.hashes));
+        r.error = Some(format!(
+            "game output differs: {n}: expected {} value, {} screen and {memory_expected} state hashes, found {}, {} and {}\n{}",
+            s.hashes, s.hashes, count("value"), count("screen"), count("state"), tail(log),
+        ));
         return Ok(r);
     }
     let saves = autosaves(overlay);
     if saves.len() != s.autosaves {
-        r.error = Some(format!("{n}: expected {} autosaves, found {}", s.autosaves, saves.len()));
+        r.error = Some(format!("game output differs: {n}: expected {} autosaves, found {}", s.autosaves, saves.len()));
         return Ok(r);
     }
     // And those it made through the Save dialog, in the Saves folder, kept as
     // <session>-saved.SAV or <session>-saved-<k>.SAV.
     let saved = saves_in(&overlay.join("Conquests/Saves"));
     if saved.len() != s.saved {
-        r.error = Some(format!("{n}: expected {} saves in Saves, found {}", s.saved, saved.len()));
+        r.error = Some(format!("game output differs: {n}: expected {} saves in Saves, found {}", s.saved, saved.len()));
         return Ok(r);
     }
     for (k, path) in saves.iter().chain(&saved).enumerate() {
@@ -334,7 +337,7 @@ fn report(s: &Session, o: &Options, overlay: &Path, log: &str) -> Result<Report,
     if let Some(removes) = &s.removes
         && overlay.join("Conquests/Saves/Auto").join(removes).exists()
     {
-        r.error = Some(format!("{n}: {removes} is still there"));
+        r.error = Some(format!("game output differs: {n}: {removes} is still there"));
     }
     Ok(r)
 }

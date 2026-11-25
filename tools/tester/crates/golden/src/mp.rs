@@ -385,7 +385,8 @@ fn game_report(s: &Session, o: &Options, g: usize, game: &Game) -> Result<Report
     }
     let count = |kind: &str| found.iter().filter(|(k, _)| *k == kind).count();
     if count("value") != s.hashes[g] || count("screen") != s.hashes[g] {
-        r.error = Some(format!("{n}: expected {} value and screen hashes, found {}", s.hashes[g], count("value")));
+        r.error = Some(format!("game output differs: {n}: expected {} value and screen hashes, found {} and {}",
+            s.hashes[g], count("value"), count("screen")));
     }
     let mut saves: Vec<PathBuf> = Vec::new();
     for folder in ["Conquests/Saves/Auto", "Conquests/Saves"] {
@@ -396,7 +397,7 @@ fn game_report(s: &Session, o: &Options, g: usize, game: &Game) -> Result<Report
         // Not the saves it started with.
         found.retain(|p| !s.saves.iter().any(|(sg, path)| *sg == g && Path::new(path).file_name() == p.file_name()));
         if folder == "Conquests/Saves" && found.len() != s.saved[g] && r.error.is_none() {
-            r.error = Some(format!("{n}: expected {} saves in Saves, found {}", s.saved[g], found.len()));
+            r.error = Some(format!("game output differs: {n}: expected {} saves in Saves, found {}", s.saved[g], found.len()));
         }
         saves.extend(found);
     }
@@ -407,7 +408,7 @@ fn game_report(s: &Session, o: &Options, g: usize, game: &Game) -> Result<Report
     }
     for (sg, text) in &s.says {
         if *sg == g && !log.contains(text.as_str()) && r.error.is_none() {
-            r.error = Some(format!("{n}: its log does not say \"{text}\""));
+            r.error = Some(format!("game output differs: {n}: its log does not say \"{text}\""));
         }
     }
     let _ = o;
