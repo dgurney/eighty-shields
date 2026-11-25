@@ -6,6 +6,7 @@
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/government.h"
 #include "civ3/game/biq/resource.h"
+#include "civ3/game/biq/terrain.h"
 #include "civ3/game/biq/worker_job.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
@@ -236,6 +237,34 @@ void test_pact_offer(Harness& h) {
 	attempt("peaceful_rival", player(ctx, 2), 1);
 	h.load_save("saves/iroquois_democracy_war_weary.SAV");
 	attempt("wartime_rival", player(ctx, 4), 1);
+}
+
+void test_passage_offer(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Offer {
+		const char* name;
+		const char* save;
+		uint32_t rival;
+	};
+	for (const Offer& sample : {
+	         Offer{"accepts_passage", "saves/benchmark_civ3complete.SAV", 3},
+	         Offer{"third_party_withholds_passage", "saves/doomstacked_gog.SAV", 3},
+	         Offer{"terms_value_too_low", "saves/persia_cultures_industrial.SAV", 5},
+	     }) {
+		h.load_save(sample.save);
+		const Player human = player(ctx, 1), rival = player(ctx, sample.rival);
+		h.require((human.contact()[sample.rival] & Player::has_contact) && !rival.at_war()[1] &&
+		          direct<players::would_meet_with>(ctx, rival, 1) &&
+		          direct<players::can_sign_passage>(ctx, rival, 1, 0), "The known rival can discuss passage");
+		const OfferList ours(ctx), theirs(ctx);
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		const int32_t withholding = direct<players::third_of_relation_3>(ctx, human, sample.rival);
+		// The original diplomacy choice asks the rival with these flags at 0x00508357.
+		const bool offered = direct<players::propose_passage>(ctx, rival, ours.view(), theirs.view(), 1, false, true);
+		h.check(sample.name, Record().add("withholding", withholding).add("offered", offered)
+		        .add("ours", ours.terms()).add("theirs", theirs.terms()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
 }
 
 void test_peace_offer(Harness& h) {
@@ -945,6 +974,46 @@ void test_ai_rush_unit(Harness& h) {
 	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 }
 
+void test_rush_interest_reserve(Harness& h) {
+	Context& ctx = h.ctx();
+	for (const int32_t extra_gold : {0, 1}) {
+		h.load_save("saves/xerxes_espionage.SAV");
+		const IdList cities = the_city_list(ctx);
+		const City city = find_city(cities, 39);
+		h.require(city && city.name().get() == "Tsingtao" && city.shields() > 0 && city.order().type() == City::unit,
+		          "Tsingtao starts producing a unit");
+		const Player ruler = player(ctx, city.owner());
+		const City capital = find_city(cities, ruler.capital());
+		const Scenario scenario = the_scenario(ctx);
+		const int32_t government = ruler.government();
+		h.require(capital && scenario.governments()[government].hurrying() == biq::Government::paid,
+		          "The ruler has a capital and pays gold to hurry");
+		int32_t building = 0;
+		while (building < scenario.building_count() && scenario.buildings()[building].name().get() != "Wall Street")
+			++building;
+		h.require(building < scenario.building_count(), "The standard rules contain Wall Street");
+		const auto interest_wonders = [&] {
+			return direct<players::count_wonders_with_small_flag>(ctx, ruler, biq::Building::treasury_interest, City::none(ctx));
+		};
+		// The debug City Form's B command adds the improvement at 0x0041fd06.
+		if (!interest_wonders()) direct<cities::add_or_remove_improvement>(ctx, capital, building, 1u, 1u);
+		h.require(interest_wonders() == 1, "Wall Street is the ruler's only interest wonder");
+
+		// For one interest wonder, 0x00436b86 requires more than 16 gold per city plus 1000.
+		const int32_t reserve = ruler.city_count() * 16 + 1000;
+		const int32_t balance = reserve + extra_gold;
+		direct<players::set_treasury>(ctx, ruler, balance);
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		city.rush_unit(ctx);
+		const int32_t spent = balance - (ruler.gold_key() + ruler.gold_rest());
+		h.check(extra_gold ? "one_gold_above_interest_reserve" : "exact_interest_reserve",
+		        Record().add("reserve", reserve).add("balance", balance).add("gold_spent", spent)
+		        .add("shields", city.shields().get()).add("unit_type", city.order().id().get())
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
 void test_production_wonder(Harness& h) {
 	Context& ctx = h.ctx();
 	struct Case {
@@ -1132,6 +1201,41 @@ void test_start_sites(Harness& h) {
 		const int32_t value = first_map.city_site_value(ctx, site.x, site.y);
 		h.check(site.name, Record().add("x", site.x).add("y", site.y).add("value", value)
 		        .add("terrain", tile.terrain_type(ctx)).hex("rng", h.game_rng()));
+	}
+}
+
+void test_irrigable_starting_terrain(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/persia_before_first_city.SAV");
+	const Map map = the_map(ctx);
+	struct Site {
+		const char* name;
+		uint32_t terrain;
+		int32_t x;
+		int32_t y;
+	};
+	constexpr Site sites[] = {
+		{"irrigable_jungle", biq::Terrain::jungle, 20, 42},
+		{"irrigable_tundra", biq::Terrain::tundra, 75, 85},
+	};
+	for (const Site& site : sites) {
+		const Tile tile = direct<map::tile_at>(ctx, site.x, site.y);
+		const biq::Terrain terrain = the_scenario(ctx).terrains()[site.terrain];
+		h.require(static_cast<uint32_t>(tile.terrain_type(ctx)) == site.terrain, "The saved tile has the expected terrain");
+		// The TERR reader accepts these yields at 0x00596490. Irrigation
+		// passes 0x00442c7c, so the original scores Jungle and Tundra
+		// with their reductions at 0x00443212 and 0x00443287.
+		RuleEdits<int32_t> rules;
+		rules.set(terrain.irrigation_bonus(), 1);
+		rules.set(terrain.food(), 2);
+		rules.set(terrain.shields(), 1);
+		h.require(direct<tile::irrigation_bonus>(ctx, tile) == 1, "The scenario permits irrigation here");
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		const int32_t score = map.city_site_value(ctx, site.x, site.y);
+		h.require(score > 1, "The site reaches the terrain reductions above the score floor");
+		h.check(site.name, Record().add("x", site.x).add("y", site.y).add("terrain", site.terrain)
+		        .add("score", score).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	}
 }
 
@@ -1373,6 +1477,7 @@ void test_mobilization_choices(Harness& h) {
 		uint32_t ruler;
 		uint32_t rival;
 		int32_t bombardments;
+		bool revolution = false;
 	};
 	// 0x00444b80 counts aggression by wartime rivals with cities on
 	// the capital's landmass. In the Pacific save the relevant lead
@@ -1382,6 +1487,7 @@ void test_mobilization_choices(Harness& h) {
 		{"aggression_across_sea", "saves/pacific_stealth_attack.SAV", 3, 5, 0},
 		{"at_aggression_threshold", "saves/pacific_stealth_attack.SAV", 4, 5, 21},
 		{"over_aggression_threshold", "saves/pacific_stealth_attack.SAV", 4, 5, 22},
+		{"over_threshold_during_anarchy", "saves/pacific_stealth_attack.SAV", 4, 5, 22, true},
 	};
 	for (const Case& sample : cases) {
 		h.load_save(sample.save);
@@ -1397,8 +1503,15 @@ void test_mobilization_choices(Harness& h) {
 		const int32_t aggression = ruler.relations()[sample.rival][Player::aggression] -
 		                           rival.relations()[sample.ruler][Player::aggression];
 		const bool knows_mobilization = direct<players::knows_tech_with_flags>(ctx, ruler, 0x20u);
-		h.set_game_rng(seed);
+		h.set_game_rng(sample.revolution ? 0u : seed);
 		h.set_crt_rng(seed);
+		if (sample.revolution) {
+			// The original AI enters its transition government at
+			// 0x0055ce50 before the mobilization check excludes it.
+			direct<players::start_revolution>(ctx, ruler);
+			h.require(ruler.government() == the_scenario(ctx).transition_government() && ruler.anarchy_turns() > 1,
+			          "The original starts a lasting AI revolution");
+		}
 		direct<players::consider_mobilization>(ctx, ruler);
 		h.check(sample.name, Record().add("ruler", sample.ruler).add("rival", sample.rival)
 		        .add("enabled", knows_mobilization).add("aggression", aggression)
@@ -2153,12 +2266,14 @@ CIV3_RULE_TEST("ai", "player_best_target_city", "0x00443f80", test_city_targets)
 CIV3_RULE_TEST("ai", "city_ai_choose_production", "0x0042c8a0", test_production_choice);
 CIV3_RULE_TEST("ai", "city_ai_unit_value", "0x0042c030", test_unit_treasury_value);
 CIV3_RULE_TEST("ai", "city_ai_rush_unit", "0x00436a10", test_ai_rush_unit);
+CIV3_RULE_TEST("ai", "city_ai_rush_unit", "0x00436a10", test_rush_interest_reserve);
 CIV3_RULE_TEST("ai", "city_ai_take_wonder", "0x00436d10", test_production_wonder);
 CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_city_sites);
 CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_site_radius);
 CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_site_advice_details);
 CIV3_RULE_TEST("ai", "unit_ai_seek_best_tile", "0x0044eb10", test_telepad_positions);
 CIV3_RULE_TEST("ai", "map_city_site_value", "0x005d3830", test_start_sites);
+CIV3_RULE_TEST("ai", "map_city_site_value", "0x005d3830", test_irrigable_starting_terrain);
 CIV3_RULE_TEST("ai", "player_landmass_has_site", "0x00449cf0", test_island_without_site);
 CIV3_RULE_TEST("ai", "unit_ai_move_settler", "0x0045f630", test_first_settler);
 CIV3_RULE_TEST("ai", "unit_ai_move_settler", "0x0045f630", test_settler_in_full_empire);
@@ -2170,6 +2285,7 @@ CIV3_RULE_TEST("ai", "player_ai_tech_value", "0x00448bf0", test_technology_choic
 CIV3_RULE_TEST("ai", "player_ai_adjust_value", "0x00438470", test_trade_markup);
 CIV3_RULE_TEST("ai", "player_ai_add_gold", "0x0043a5d0", test_trade_gold_balance);
 CIV3_RULE_TEST("ai", "player_ai_offer_pact", "0x0043d8c0", test_pact_offer);
+CIV3_RULE_TEST("ai", "player_ai_propose_passage", "0x0043dab0", test_passage_offer);
 CIV3_RULE_TEST("ai", "player_ai_offer_peace", "0x0043d160", test_peace_offer);
 CIV3_RULE_TEST("ai", "player_ai_demand_tribute", "0x0043b880", test_tribute_demands);
 CIV3_RULE_TEST("ai", "player_ai_propose_loan", "0x0043c9b0", test_loan_offers);

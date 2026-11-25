@@ -292,3 +292,11 @@ ai city_ai_rush_unit 0x00436a10 paid_rush_unit | save=saves/xerxes_espionage.SAV
 ai unit_ai_work_resource_route 0x00454700 roads_from_the_city | save=saves/rome_multiplayer.SAV city=Washington cx=48 cy=56 resource=12 x=47 y=57 state=17 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_ai_work_resource_route 0x00454700 worker_already_assigned | ordered=false x=-1 y=-1 state=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_auto_trade_routes 0x00462670 falls_back_to_assigned_route | save=saves/rome_multiplayer.SAV capital=Rome first_worker=1 new_worker=5 workers=2 x=48 y=38 target_x=51 target_y=59 state=21 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai city_ai_rush_unit 0x00436a10 exact_interest_reserve | reserve=1128 balance=1128 gold_spent=0 shields=22 unit_type=135 rng=0x54572848 crt_rng=0x7fedcba9
+ai city_ai_rush_unit 0x00436a10 one_gold_above_interest_reserve | reserve=1128 balance=1129 gold_spent=163 shields=90 unit_type=135 rng=0x54572848 crt_rng=0x7fedcba9
+ai map_city_site_value 0x005d3830 irrigable_jungle | x=20 y=42 terrain=8 score=65 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai map_city_site_value 0x005d3830 irrigable_tundra | x=75 y=85 terrain=3 score=15 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_propose_passage 0x0043dab0 accepts_passage | withholding=-1 offered=true ours=0,2,0 theirs=0,2,0 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_propose_passage 0x0043dab0 terms_value_too_low | withholding=-1 offered=false ours=none theirs=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_ai_propose_passage 0x0043dab0 third_party_withholds_passage | withholding=7 offered=false ours=none theirs=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai player_consider_mobilization 0x00444b80 over_threshold_during_anarchy | ruler=4 rival=5 enabled=true aggression=33 rival_cities_on_landmass=18 mobilized=0 rng=0xd3dc167e crt_rng=0x7fedcba9
