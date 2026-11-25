@@ -310,8 +310,13 @@ impl Run {
                 return Ok(session);
             }
         }
-        if !self.golden("roundtrip", &[], &log.join("roundtrip.log"), None)? {
-            return Ok("save round trip".into());
+        let roundtrip = log.join("roundtrip.log");
+        if !self.golden("roundtrip", &[], &roundtrip, None)? {
+            let trace = fs::read_to_string(&roundtrip).map_err(|e| e.to_string())?;
+            if saves_differ(&trace) {
+                return Ok("save round trip".into());
+            }
+            return Err(format!("save round trips could not finish, see {}", roundtrip.display()));
         }
         incomplete.map_or_else(|| Ok("none".into()), Err)
     }
@@ -361,6 +366,10 @@ fn rule_cases_failed(trace: &str) -> bool {
         .is_some_and(|(failed, checked)| {
             failed.parse::<usize>().is_ok_and(|n| n > 0) && checked.parse::<usize>().is_ok()
         }))
+}
+
+fn saves_differ(trace: &str) -> bool {
+    trace.lines().any(|line| line.starts_with("FAIL ") && line.ends_with(": saved data differs"))
 }
 
 fn measure(repo: &Path, work: &Path, first: usize, functions: &[String]) -> Result<bool, String> {
@@ -482,7 +491,7 @@ pub fn main(argv: &[String], repo: &Path) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{observe_check, replay_failure, rule_cases_failed};
+    use super::{observe_check, replay_failure, rule_cases_failed, saves_differ};
 
     #[test]
     fn incomplete_checks_leave_other_verdicts_available() {
@@ -520,5 +529,11 @@ mod tests {
         assert!(rule_cases_failed("rule_tests: 1 of 0 cases failed\n"));
         assert!(!rule_cases_failed("error: startup failed: missing scenario\n"));
         assert!(!rule_cases_failed("rule_tests: 142 cases passed across 1 group(s)\n"));
+    }
+
+    #[test]
+    fn counts_save_differences_without_counting_playback_errors() {
+        assert!(saves_differ("FAIL coastal_game: saved data differs\nSave record CITY changed\n"));
+        assert!(!saves_differ("FAIL coastal_game: playback timed out\nroundtrip: 1 of 67 saves failed\n"));
     }
 }

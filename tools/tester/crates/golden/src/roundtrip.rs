@@ -666,7 +666,7 @@ pub fn run(build: &Path, only: &Option<Vec<String>>, keep: Option<&Path>, verbos
         match compare(&orig, &resaved, &defaults, verbose) {
             Ok(None) => {}
             Ok(Some(diff)) => {
-                eprintln!("FAIL {stem}:\n{diff}");
+                eprintln!("FAIL {stem}: saved data differs\n{diff}");
                 failed += 1;
             }
             Err(e) => {

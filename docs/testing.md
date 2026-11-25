@@ -116,7 +116,8 @@ A replay also catches the mutation if both attempts report the same guest
 fault or the same unexpected outputs from a completed game. An incomplete
 rule group or replay batch leaves the other checks eligible to catch the
 mutation. A timeout or other runner error leaves the plant unmeasured if no
-check catches it.
+check catches it. A save round trip counts when the comparison reports a
+difference in the saved data.
 A multiplayer session that kills a client can lose its coverage log and is
 always considered. Harmless changes go through all the checks.
 
