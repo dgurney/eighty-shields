@@ -233,7 +233,7 @@ void receive_attack(rc::Cpu& c, MpObject, AttackMessage message) {
 	const Unit u = unit_of(c, message.unit());
 	if (!u) return;
 	move_to(c, u, message.x(), message.y());
-	u.unknown_230() = message.unknown_230().get();
+	u.attack_direction() = message.attack_direction().get();
 	direct<units::set_network_ready>(c, u, false);
 	direct<ui::unit_id_list_append>(c, pending_attacks(c), u.id());
 }

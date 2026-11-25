@@ -179,7 +179,7 @@ bool check_current_combat(rc::Cpu& c, MpObject self, int32_t x, int32_t y) {
 		const Unit u = listed_unit(c, node.id());
 		if (!u) continue;
 		const TileHolders holders = Frame(c).local<TileHolders>(depth);
-		direct_at<units::holders_toward>(c, depth, u, u.unknown_230(), gaddr<TileHolders>(holders.addr));
+		direct_at<units::holders_toward>(c, depth, u, u.attack_direction(), gaddr<TileHolders>(holders.addr));
 		if (u.x() == x && u.y() == y) {
 			shown_here = true;
 			continue;

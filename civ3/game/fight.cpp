@@ -267,7 +267,8 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 	if (b.multiplayer() && b.def()) {
 		const Unit a = b.att(), d = b.def();
 		const bool own = a.owner() == d.owner();
-		if (own || (a.unknown_254() != d.owner() && !b.has(d, UnitType::hidden_nationality) && !b.has(a, UnitType::hidden_nationality))) {
+		if (own || (a.attack_target_holder() != d.owner() &&
+		            !b.has(d, UnitType::hidden_nationality) && !b.has(a, UnitType::hidden_nationality))) {
 			const int32_t owner = b.att().owner();
 			const uint32_t id = civ3::player(c, static_cast<uint32_t>(owner)).id();
 			if (!(civ3::the_game(c).human_players() & 1u << (id & 31)) &&

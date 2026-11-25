@@ -81,11 +81,11 @@ civ3::Unit civ3::units::construct_base(rc::Cpu& c, Unit u) {
 	e.unknown_1c() = 1;
 	u.unknown_22c() = 0;
 	u.unknown_240() = 0;
-	u.unknown_230() = -1;
+	u.attack_direction() = -1;
 	u.unknown_23c() = 0;
 	u.opponent() = -1;
-	u.unknown_234() = 0;
-	u.unknown_238() = 0;
+	u.attack_target_x() = 0;
+	u.attack_target_y() = 0;
 	u.unknown_244() = 0;
 	civ3::direct<civ3::engine::animation_construct>(c, civ3::Animation(c, u.animation().addr));
 	u.io().vtable() = CIV3_VTABLE(unit_base_vtable).addr;
@@ -104,7 +104,7 @@ civ3::Unit civ3::units::construct_base(rc::Cpu& c, Unit u) {
 	u.group_move() = 0;
 	u.captive_type() = -1;
 	u.captive_race() = -1;
-	u.unknown_254() = -1;
+	u.attack_target_holder() = -1;
 	u.bombard_x() = -1;
 	u.bombard_y() = -1;
 	u.network_ready() = 1;

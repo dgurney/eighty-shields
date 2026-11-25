@@ -719,8 +719,8 @@ fn message(cx: &mut Cx, kind: i64, edge: Option<usize>) -> Result<i64, GenError>
             m.put_u32(0x34, a_unit_id(cx) & M32);
             command_state(cx, kind, unit);
         }
-        // The move's attack (civ3/game/unit_move.cpp): the unit, its tile and its unknown_230,
-        // -1 as constructed or another unit's id.
+        // unit_step passes the direction of its adjacent attack at 0x005b92ef.
+        // unit_attack queues it at 0x005b62d3, and mp_send_attack writes it at 0x00475c53.
         0x66 => {
             let id = a_unit_id(cx);
             let unit = held_unit(cx, id);
@@ -728,8 +728,7 @@ fn message(cx: &mut Cx, kind: i64, edge: Option<usize>) -> Result<i64, GenError>
             let (x, y) = sender_place(cx, unit);
             m.put_u32(0x34, x & M32);
             m.put_u32(0x38, y & M32);
-            let other = if cx.rng.random() < 0.5 { -1 } else { a_unit_id(cx) };
-            m.put_u32(0x3C, other & M32);
+            m.put_u32(0x3C, cx.rng.randrange(1, 9));
         }
         // mp_send_rate_change: the player, a slider's step or more (-10 to 10) and which rate;
         // the player's government and rates as the sliders leave them (ten in all, luxury and

@@ -495,12 +495,12 @@ void send_unit_status(rc::Cpu& c, MpObject self, int32_t unit, int32_t flag) {
 	send(c, self, message);
 }
 
-void send_attack(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y, int32_t unknown_230) {
+void send_attack(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y, int32_t attack_direction) {
 	const AttackMessage message = make_in_frame<AttackMessage>(c);
 	message.unit() = unit;
 	message.x() = x;
 	message.y() = y;
-	message.unknown_230() = unknown_230;
+	message.attack_direction() = attack_direction;
 	send(c, self, message);
 }
 

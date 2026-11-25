@@ -120,7 +120,7 @@ bool fight_one(rc::Cpu& c, MpObject self, Unit u) {
 	}
 	self.fighting() = 1;
 	const TileHolders target = Frame(c).local<TileHolders>(holders_at);
-	direct_at<units::holders_toward>(c, depth, u, u.unknown_230().get(), gaddr<TileHolders>(target.addr));
+	direct_at<units::holders_toward>(c, depth, u, u.attack_direction().get(), gaddr<TileHolders>(target.addr));
 	const MainScreen screen = the_main_screen(c);
 	if (u.addr == civ3::the_main_screen(c).current_unit().get()) direct_at<ui::main_screen_select_unit>(c, depth, screen, 0u, 0u);
 	const uint32_t current = civ3::the_main_screen(c).current_unit().get();
@@ -131,7 +131,7 @@ bool fight_one(rc::Cpu& c, MpObject self, Unit u) {
 	if (Bytes(self.battle_tiles()).at<uint8_t>(battle_tile(c, target.x(), target.y())).get()) return false;
 	self.battle_tiles()[at].set(1);
 	Bytes(self.battle_tiles()).at<uint8_t>(battle_tile(c, target.x(), target.y())) = 1;
-	if (!direct_at<fighter::fight>(c, depth, the_fighter(c), u, u.unknown_230().get(), Unit{c, 0})) return true;
+	if (!direct_at<fighter::fight>(c, depth, the_fighter(c), u, u.attack_direction().get(), Unit{c, 0})) return true;
 	set_kind(u, battle_over);
 	if (opponent(c, u)) set_kind(opponent(c, u), battle_over);
 	const int32_t won = direct_at<units::after_win>(c, depth, u, target.x().get(), target.y().get(), target.holder().get());
@@ -143,7 +143,7 @@ bool fight_one(rc::Cpu& c, MpObject self, Unit u) {
 			const City city = direct_at<map::city_at>(c, depth, target.x().get(), target.y().get());
 			if (city) self.city_flags()[u32(city.id())] = 0;
 			if (host(c, depth)) {
-				const int32_t direction = u.unknown_230();
+				const int32_t direction = u.attack_direction();
 				const int32_t used = u.moves_used();
 				if (clamped(c, depth, minus(direct_at<units::max_move_points>(c, depth, u), used)) != 0) {
 					bool go = true;

@@ -457,7 +457,7 @@ void receive_unit_order(rc::Cpu& c, MpObject self, BombardTileMessage message);
 // screen player's.
 void receive_rebase(rc::Cpu& c, MpObject self, RebaseMessage message);
 // (0x0047a440, mp_receive_attack) The unit moved where the sender had it,
-// its unknown_230 set, its network flag cleared and its id added to the
+// its attack_direction set, its network flag cleared and its id added to the
 // network object's attacks.
 void receive_attack(rc::Cpu& c, MpObject self, AttackMessage message);
 // (0x00477330, mp_receive_rate_change) The player's luxury or science rate

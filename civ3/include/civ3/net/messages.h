@@ -802,19 +802,19 @@ struct UnitStatusMessage : View<UnitStatusMessage, UnitStatusMessageLayout> {
 };
 
 // A unit's attack of a person's (mp_send_attack, 0x00475c20, from the move's
-// attack, civ3/game/unit_move.cpp): the unit, its tile and its unknown_230.
+// attack, civ3/game/unit_move.cpp): the unit, its tile and the direction of its attack.
 struct AttackMessageLayout {
 	embed<MessageHead> head;           // 0x00
 	int32_t unit;                      // 0x30
 	int32_t x;                         // 0x34
 	int32_t y;                         // 0x38
-	int32_t unknown_230;               // 0x3c
+	int32_t attack_direction;          // 0x3c
 };
 static_assert(sizeof(AttackMessageLayout) == 0x40);
 
 struct AttackMessage : View<AttackMessage, AttackMessageLayout> {
 	using View::View;
-	CIV3_FIELDS(head, unit, x, y, unknown_230)
+	CIV3_FIELDS(head, unit, x, y, attack_direction)
 	static constexpr MessageKind kind = MessageKind::attack;
 };
 

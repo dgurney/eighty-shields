@@ -533,15 +533,15 @@ int32_t attack(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player, int32_t
 		}
 	}
 	if (multiplayer(c, depth)) {
-		u.unknown_230() = direction;
-		u.unknown_234() = x;
-		u.unknown_238() = y;
-		u.unknown_254() = player;
+		u.attack_direction() = direction;
+		u.attack_target_x() = x;
+		u.attack_target_y() = y;
+		u.attack_target_holder() = player;
 		direct_at<set_network_ready>(c, depth, u, false);
 		if (human(c, u.owner()))
 			civ3::direct_at<civ3::ui::unit_id_list_append>(c, depth, the_mp_object(c).attacks(), u.id());
 		else if (civ3::direct_at<civ3::net::is_multiplayer_host>(c, depth))
-			direct_at<net::send_attack>(c, depth, the_mp_object(c), u.id(), u.x(), u.y(), u.unknown_230());
+			direct_at<net::send_attack>(c, depth, the_mp_object(c), u.id(), u.x(), u.y(), u.attack_direction());
 		if (human(c, u.owner())) direct_at<net::fight_attacks>(c, depth, the_mp_object(c), false);
 		return 1;
 	}

@@ -188,7 +188,7 @@ void send_unit_experience(rc::Cpu& c, MpObject self, int32_t unit, int32_t exper
 // (0x00475a60, mp_send_unit_status)
 void send_unit_status(rc::Cpu& c, MpObject self, int32_t unit, int32_t flag);
 // (0x00475c20, mp_send_attack)
-void send_attack(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y, int32_t unknown_230);
+void send_attack(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y, int32_t attack_direction);
 // (0x00475d00, mp_send_end_deal_item)
 void send_end_deal_item(rc::Cpu& c, MpObject self, int32_t player, int32_t other, int32_t item_kind, int32_t id,
                         int32_t amount);

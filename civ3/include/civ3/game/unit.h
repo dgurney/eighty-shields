@@ -106,9 +106,9 @@ struct UnitLayout {
 	int32_t leader_kind;               // 0x1f4, a great leader's kind: Unit::LeaderKind, 0 for none
 	embed<UnitEscorters> escorters;    // 0x1f8, "IDLS"
 	int32_t unknown_22c;               // 0x22c, 0 from the constructor; not saved
-	int32_t unknown_230;               // 0x230, -1 from the constructor
-	int32_t unknown_234;               // 0x234, 0
-	int32_t unknown_238;               // 0x238, 0
+	int32_t attack_direction;          // 0x230, set when an attack is queued (0x005b62d3, 0x0047a498)
+	int32_t attack_target_x;           // 0x234, the queued attack's target (0x005b62df)
+	int32_t attack_target_y;           // 0x238, the queued attack's target (0x005b62d9)
 	int32_t unknown_23c;               // 0x23c, 0
 	int32_t unknown_240;               // 0x240, 0
 	uint8_t unknown_244;               // 0x244, 0
@@ -120,7 +120,7 @@ struct UnitLayout {
 	uint8_t unknown_24f;               // 0x24f, 0
 	uint8_t unknown_250;               // 0x250, 0
 	uint8_t pad6[0x254 - 0x251];
-	int32_t unknown_254;               // 0x254, -1
+	int32_t attack_target_holder;      // 0x254, the target tile's holder (0x005b92e5, 0x004a55eb)
 	uint8_t network_ready;             // 0x258, a network game's: it may act (unit_orders.cpp) and its attack is animated (animator_draw_units); 1 from init, cleared as its air strike is sent to the others (unit_strikes.cpp), set by unit_set_network_ready (0x005cd490)
 	uint8_t spent;                     // 0x259, a cruise missile whose death has played (strike_animations.cpp, 0x005c928e), which the animator no longer gathers (animator_collect_units); 0 from init and spawn
 	uint8_t pad7[0x25c - 0x25a];
@@ -175,9 +175,9 @@ static_assert(offsetof(UnitLayout, record_version) == 0x1f0);
 static_assert(offsetof(UnitLayout, leader_kind) == 0x1f4);
 static_assert(offsetof(UnitLayout, escorters) == 0x1f8);
 static_assert(offsetof(UnitLayout, unknown_22c) == 0x22c);
-static_assert(offsetof(UnitLayout, unknown_230) == 0x230);
-static_assert(offsetof(UnitLayout, unknown_234) == 0x234);
-static_assert(offsetof(UnitLayout, unknown_238) == 0x238);
+static_assert(offsetof(UnitLayout, attack_direction) == 0x230);
+static_assert(offsetof(UnitLayout, attack_target_x) == 0x234);
+static_assert(offsetof(UnitLayout, attack_target_y) == 0x238);
 static_assert(offsetof(UnitLayout, unknown_23c) == 0x23c);
 static_assert(offsetof(UnitLayout, unknown_240) == 0x240);
 static_assert(offsetof(UnitLayout, unknown_244) == 0x244);
@@ -187,7 +187,7 @@ static_assert(offsetof(UnitLayout, unknown_24d) == 0x24d);
 static_assert(offsetof(UnitLayout, unknown_24e) == 0x24e);
 static_assert(offsetof(UnitLayout, unknown_24f) == 0x24f);
 static_assert(offsetof(UnitLayout, unknown_250) == 0x250);
-static_assert(offsetof(UnitLayout, unknown_254) == 0x254);
+static_assert(offsetof(UnitLayout, attack_target_holder) == 0x254);
 static_assert(offsetof(UnitLayout, network_ready) == 0x258);
 static_assert(offsetof(UnitLayout, spent) == 0x259);
 static_assert(offsetof(UnitLayout, screen_rect) == 0x25c);
@@ -216,8 +216,8 @@ struct Unit : View<Unit, UnitLayout> {
 	            recon_x, recon_y, name, goto_x, goto_y, target_x, target_y, path, path_length, escortee, ai_city,
 	            unknown_1cc, army_top_defender, army_size, old_escorter, unknown_1dc, bombard_x, bombard_y,
 	            group_move, captive_type, captive_race, unknown_1ed, record_version, leader_kind, escorters,
-	            unknown_22c, unknown_230, unknown_234, unknown_238, unknown_23c, unknown_240, unknown_244,
-	            opponent, unknown_24c, unknown_24d, unknown_24e, unknown_24f, unknown_250, unknown_254,
+	            unknown_22c, attack_direction, attack_target_x, attack_target_y, unknown_23c, unknown_240, unknown_244,
+	            opponent, unknown_24c, unknown_24d, unknown_24e, unknown_24f, unknown_250, attack_target_holder,
 	            network_ready, spent, screen_rect, unknown_26c, animation)
 
 	UnitBattle battle() const { return {mem, unknown_22c().addr}; }
