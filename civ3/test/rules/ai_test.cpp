@@ -2483,4 +2483,893 @@ void test_hotseat_ai_offer(Harness& h) {
 
 CIV3_RULE_TEST("ai", "player_queue_ai_deal", "0x0056b4a0", test_hotseat_ai_offer);
 
+
+// A digest of what the AI's turns change: every unit's place, orders and
+// health, every city's order and stores, and every player's treasury and
+// research. The sweeps below record it after each choice.
+uint32_t world_digest(Context& ctx) {
+	uint32_t hash = 2166136261u;
+	const auto mix = [&](int32_t value) {
+		for (uint32_t i = 0; i < 4; ++i) {
+			hash ^= (static_cast<uint32_t>(value) >> (i * 8)) & 0xffu;
+			hash *= 16777619u;
+		}
+	};
+	const IdList units = the_unit_list(ctx);
+	for (int32_t id = 0; id <= units.last(); ++id) {
+		const Unit u = find_unit(units, id);
+		if (!u) continue;
+		mix(id);
+		mix(u.owner());
+		mix(u.type());
+		mix(u.x());
+		mix(u.y());
+		mix(u.state());
+		mix(u.damage());
+		mix(u.moves_used());
+		mix(u.container());
+		mix(u.goto_x());
+		mix(u.goto_y());
+		mix(u.target_x());
+		mix(u.target_y());
+		mix(u.escortee());
+		mix(u.job());
+	}
+	const IdList cities = the_city_list(ctx);
+	for (int32_t id = 0; id <= cities.last(); ++id) {
+		const City city = find_city(cities, id);
+		if (!city) continue;
+		mix(id);
+		mix(city.owner());
+		mix(city.order().type());
+		mix(city.order().id());
+		mix(city.shields());
+		mix(city.food());
+		mix(city.population().size());
+		mix(city.population().specialists());
+	}
+	const Game game = the_game(ctx);
+	for (uint32_t id = 0; id < Player::count; ++id) {
+		if (!(game.player_bits() & (1u << id))) continue;
+		const Player p = player(ctx, id);
+		mix(p.gold_key() + p.gold_rest());
+		mix(p.research());
+		mix(p.government());
+		mix(p.tax_rate());
+		mix(p.science_rate());
+		mix(p.luxury_rate());
+		for (uint32_t q = 0; q < Player::count; ++q) {
+			mix(p.at_war()[q]);
+			mix(p.treaties()[q]);
+		}
+	}
+	return hash;
+}
+
+bool is_ai(Context& ctx, int32_t id) {
+	const Game game = the_game(ctx);
+	return id > 0 && (game.player_bits() & (1u << id)) && !(game.human_players() & (1u << id));
+}
+
+// The first strategy bit of a unit's type, which the dispatcher follows
+// (0x004611f0), or 20 for none.
+int32_t first_strategy(Context& ctx, Unit u) {
+	const uint32_t s = the_scenario(ctx).unit_types()[static_cast<uint32_t>(u.type().get())].ai_strategies();
+	int32_t k = 0;
+	while (k < 20 && !(s & (1u << k))) ++k;
+	return k;
+}
+
+// Each AI strategy's first free-standing unit in a real game takes its
+// turn: the AI's start of turn gives the moves (0x005b8f40's caller), and
+// the unit's turn (0x00467130) asks the dispatcher at 0x004611f0 for every
+// move. One unit of each strategy per save, and the barbarians' first unit.
+void test_unit_turns(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Fixture {
+		const char* name;
+		const char* save;
+	};
+	for (const Fixture& fixture : {
+	         Fixture{"late", "saves/benchmark_civ3complete.SAV"},
+	         Fixture{"war", "saves/doomstacked_gog.SAV"},
+	         Fixture{"pacific", "saves/pacific_stealth_attack.SAV"},
+	         Fixture{"kamikaze", "saves/pacific_kamikaze.SAV"},
+	         Fixture{"nuclear", "saves/rome_nuclear_strikes.SAV"},
+	         Fixture{"missiles", "saves/rome_air_missile_strikes.SAV"},
+	         Fixture{"marauder", "saves/huns_amphibious_marauder.SAV"},
+	         Fixture{"war_plan", "saves/idle_workers_war_plan.SAV"},
+	         Fixture{"ancient", "saves/persia_cultures_ancient.SAV"},
+	         Fixture{"middle_ages", "saves/middle_ages_flags.SAV"},
+	         Fixture{"regicide", "saves/rome_regicide.SAV"},
+	     }) {
+		h.load_save(fixture.save);
+		const IdList units = the_unit_list(ctx);
+		uint32_t seen = 0;
+		bool barbarian = false;
+		int32_t turns = 0;
+		for (int32_t id = 0; id <= units.last(); ++id) {
+			const Unit u = find_unit(units, id);
+			if (!u || u.container() != -1) continue;
+			const int32_t owner = u.owner();
+			int32_t k;
+			if (owner == 0) {
+				if (barbarian) continue;
+				barbarian = true;
+				k = -1;
+			} else {
+				if (!is_ai(ctx, owner)) continue;
+				k = first_strategy(ctx, u);
+				if (seen & (1u << k)) continue;
+				seen |= 1u << k;
+			}
+			const int32_t type = u.type(), x = u.x(), y = u.y(), state = u.state();
+			direct<units::start_turn>(ctx, u);
+			h.set_game_rng(seed);
+			h.set_crt_rng(seed);
+			u.take_turn(ctx);
+			const Unit after = find_unit(units, id);
+			const std::string name = std::string(fixture.name) + (k < 0 ? std::string("_barbarian") : "_strategy_" + std::to_string(k));
+			h.check(name, Record().add("unit", id).add("owner", owner).add("type", type).add("x", x).add("y", y)
+			        .add("state", state).add("alive", static_cast<bool>(after))
+			        .add("x_after", after ? after.x().get() : -1).add("y_after", after ? after.y().get() : -1)
+			        .add("state_after", after ? after.state().get() : -1)
+			        .add("container_after", after ? after.container().get() : -1)
+			        .add("escortee_after", after ? after.escortee().get() : -1)
+			        .add("goto", after ? std::to_string(after.goto_x().get()) + "," + std::to_string(after.goto_y().get()) : "-")
+			        .hex("world", world_digest(ctx)).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+			++turns;
+		}
+		h.require(turns > 0, "The save has AI units");
+	}
+}
+
+// The AI's own units' standing orders, both passes (0x00449b20): the
+// workers' jobs first, then every other unit's orders by strategy pass.
+void test_player_unit_orders(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Fixture {
+		const char* name;
+		const char* save;
+		uint32_t ruler;
+	};
+	for (const Fixture& fixture : {
+	         Fixture{"late_rival", "saves/benchmark_civ3complete.SAV", 2},
+	         Fixture{"war_rival", "saves/doomstacked_gog.SAV", 4},
+	         Fixture{"workers_rival", "saves/idle_workers_gog.SAV", 4},
+	         Fixture{"pacific_rival", "saves/pacific_stealth_attack.SAV", 5},
+	     }) {
+		h.load_save(fixture.save);
+		const Player ruler = player(ctx, fixture.ruler);
+		h.require(is_ai(ctx, fixture.ruler) && ruler.unit_count() > 0, "The saved AI has units");
+		const IdList units = the_unit_list(ctx);
+		for (int32_t id = 0; id <= units.last(); ++id) {
+			const Unit u = find_unit(units, id);
+			if (u && u.owner() == static_cast<int32_t>(fixture.ruler)) direct<units::start_turn>(ctx, u);
+		}
+		for (const bool first : {true, false}) {
+			h.set_game_rng(seed);
+			h.set_crt_rng(seed);
+			const int32_t before = ruler.unit_count();
+			direct<players::run_unit_orders>(ctx, ruler, first);
+			h.check(std::string(fixture.name) + (first ? "_jobs" : "_orders"), Record().add("ruler", fixture.ruler)
+			        .add("units_before", before).add("units_after", ruler.unit_count().get())
+			        .hex("world", world_digest(ctx)).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+		}
+	}
+}
+
+std::string order_text(City city) {
+	return std::to_string(city.order().type().get()) + ":" + std::to_string(city.order().id().get());
+}
+
+// Up to six cities of each AI in a real game: what its slots tell the
+// production, worker and defence choices (ai_city_slots.cpp), then what its
+// production choice (0x0042c8a0) picks, then its AI turn (0x00433ee0: the
+// threat's drafts and defenders, flag rushes, upgrades and the reasons it
+// hurries), then the set-production slot (0x00436fe0) with the defender
+// request and the costliest build (0x00436bb0).
+void test_city_turns(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Fixture {
+		const char* name;
+		const char* save;
+		int32_t gold;
+	};
+	for (const Fixture& fixture : {
+	         Fixture{"late", "saves/benchmark_civ3complete.SAV", -1},
+	         Fixture{"late_rich", "saves/benchmark_civ3complete.SAV", 5000},
+	         Fixture{"war", "saves/doomstacked_gog.SAV", -1},
+	         Fixture{"war_rich", "saves/doomstacked_gog.SAV", 5000},
+	         Fixture{"espionage", "saves/xerxes_espionage.SAV", 3000},
+	         Fixture{"ancient", "saves/persia_cultures_ancient.SAV", 400},
+	         Fixture{"pacific", "saves/pacific_stealth_attack.SAV", 3000},
+	         Fixture{"flags", "saves/middle_ages_flags.SAV", 1000},
+	         Fixture{"weary", "saves/iroquois_democracy_war_weary.SAV", 2000},
+	     }) {
+		h.load_save(fixture.save);
+		const IdList cities = the_city_list(ctx);
+		int32_t taken[Player::count] = {};
+		int32_t checked = 0;
+		if (fixture.gold >= 0) {
+			// A lump-sum trade can leave the AI this much (0x004c2350).
+			for (uint32_t id = 1; id < Player::count; ++id)
+				if (is_ai(ctx, static_cast<int32_t>(id))) direct<players::set_treasury>(ctx, player(ctx, id), fixture.gold);
+		}
+		for (int32_t id = 0; id <= cities.last(); ++id) {
+			const City city = find_city(cities, id);
+			if (!city || !is_ai(ctx, city.owner()) || taken[city.owner()] >= 6) continue;
+			++taken[city.owner()];
+			const Player owner = player(ctx, city.owner());
+			const std::string name = std::string(fixture.name) + "_city_" + std::to_string(id);
+			h.set_game_rng(seed);
+			h.set_crt_rng(seed);
+			if (fixture.gold < 0) {
+				Scratch<int32_t> flags(ctx);
+				Scratch<uint8_t> holds(ctx), ships(ctx);
+				const bool flagged = direct<cities::ai_flags>(ctx, city, flags.ptr(), holds.ptr(), ships.ptr());
+				const int32_t defender = direct<cities::best_defender>(ctx, city, 0u, 0u);
+				const int32_t draftable = direct<cities::best_defender>(ctx, city, 1u, 0u);
+				const int32_t with_offence = direct<cities::best_defender>(ctx, city, 0u, 1u);
+				const bool order_counts = city.order().type() == City::unit &&
+				                          direct<cities::ai_counts_unit>(ctx, city, gaddr<void>(0u), city.order().id());
+				h.check("city_ai_flags", "0x0042c3a0", name, Record().add("owner", city.owner().get())
+				        .add("wanted", direct<cities::defenders_wanted>(ctx, city))
+				        .add("supported", direct<cities::supported_units>(ctx, city))
+				        .add("faces", direct<cities::luxury_faces>(ctx, city, false))
+				        .add("faces_market", direct<cities::luxury_faces>(ctx, city, true))
+				        .add("polluted", direct<cities::ai_has_polluted_tile>(ctx, city))
+				        .add("idle_tiles", direct<cities::ai_tiles_without_jobs>(ctx, city, 0u))
+				        .add("idle_tiles_exact", direct<cities::ai_tiles_without_jobs>(ctx, city, 1u))
+				        .add("worst_tile", direct<cities::worst_worked_tile>(ctx, city))
+				        .add("defender", defender).add("draftable", draftable).add("with_offence", with_offence)
+				        .add("keeps_defender", defender >= 0 && direct<cities::ai_keeps>(ctx, city, defender))
+				        .add("enough", direct<cities::ai_enough_defenders>(ctx, city))
+				        .add("order_counts", order_counts).add("flagged", flagged).add("flags", flags.get())
+				        .add("holds", holds.get()).add("ships", ships.get())
+				        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+			}
+			const std::string before = order_text(city);
+			ScratchView<CityOrder> choice(ctx);
+			h.set_game_rng(seed);
+			h.set_crt_rng(seed);
+			direct<cities::choose_production>(ctx, city, choice.ptr());
+			const std::string chosen = std::to_string(choice->type().get()) + ":" + std::to_string(choice->id().get());
+			const int32_t gold = owner.gold_key() + owner.gold_rest(), shields = city.shields(), units = owner.unit_count();
+			direct<cities::ai_manage>(ctx, city);
+			const std::string managed = order_text(city);
+			const int32_t spent = gold - (owner.gold_key() + owner.gold_rest());
+			const int32_t shields_after = city.shields(), drafted = owner.unit_count() - units;
+			direct<cities::ai_set_production>(ctx, city, 1u);
+			const std::string asked = order_text(city);
+			direct<cities::build_costliest>(ctx, city);
+			h.check(name, Record().add("owner", city.owner().get()).add("before", before).add("chosen", chosen)
+			        .add("managed", managed).add("gold_spent", spent).add("shields", shields).add("shields_after", shields_after)
+			        .add("drafted", drafted).add("defender_asked", asked).add("costliest", order_text(city))
+			        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+			++checked;
+		}
+		h.require(checked > 0, "The save has AI cities");
+	}
+}
+
+// The player-level choices of each AI with cities: its research and the
+// noise of it (0x00449530), the techs it would get from the human and the
+// maps' values (0x0044a5b0, 0x00449590), its best unit (0x00448b00), its
+// units by strategy where its capital stands (0x00449ea0, 0x00449f60), the
+// raiders and rival navies it fears (0x00449db0, 0x0044a0c0), whether it
+// keeps each other player's city that would go over to it or razes it once
+// captured (0x00443a60, 0x00443b60), the other players' units it sees as
+// enemies (0x00558f70) and as military (0x0044a950), and whether its research target is reachable
+// (0x005614e0).
+void test_player_choices(Harness& h) {
+	Context& ctx = h.ctx();
+	for (const char* save : {"saves/benchmark_civ3complete.SAV", "saves/doomstacked_gog.SAV",
+	                         "saves/persia_cultures_ancient.SAV", "saves/pacific_stealth_attack.SAV",
+	                         "saves/xerxes_rich_rivals_war_plan.SAV"}) {
+		h.load_save(save);
+		const std::string fixture = std::string(save).substr(6, std::string(save).size() - 10);
+		const IdList units = the_unit_list(ctx);
+		for (uint32_t id = 2; id < Player::count; ++id) {
+			if (!is_ai(ctx, static_cast<int32_t>(id))) continue;
+			const Player ai = player(ctx, id);
+			const City capital = find_city(the_city_list(ctx), ai.capital());
+			if (!capital) continue;
+			const int32_t land = direct<map::tile_at>(ctx, capital.x(), capital.y()).get_landmass(ctx);
+			h.set_game_rng(seed);
+			h.set_crt_rng(seed);
+			const int32_t research = direct<players::suggest_research>(ctx, ai, 0u);
+			const int32_t noisy = direct<players::suggest_research>(ctx, ai, 1u);
+			const int32_t from_human = direct<players::best_tech_from>(ctx, ai, 1);
+			const int32_t map_all = direct<players::map_value>(ctx, ai, 1, false);
+			const int32_t map_territory = direct<players::map_value>(ctx, ai, 1, true);
+			const int32_t best = direct<players::best_unit>(ctx, ai);
+			std::string strategies;
+			for (const int32_t s : {0, 1, 2, 8, 10, 12, 13}) {
+				if (!strategies.empty()) strategies += ',';
+				strategies += std::to_string(direct<players::strategy_units_on>(ctx, ai, s, land)) + "/" +
+				              std::to_string(direct<players::units_of_strategy_on>(ctx, ai, s, land));
+			}
+			// Each other player's city as one that would go over to it, and
+			// as one it captured: a digit each, by city id.
+			std::string keeps, razes;
+			const IdList cities = the_city_list(ctx);
+			for (int32_t c = 0; c <= cities.last(); ++c) {
+				const City city = find_city(cities, c);
+				if (!city || city.owner() == static_cast<int32_t>(id)) continue;
+				keeps += direct<players::accepts_converted_city>(ctx, ai, city) ? '1' : '0';
+				razes += direct<players::razes_captured_city>(ctx, ai, city) ? '1' : '0';
+			}
+			// The other players' units it counts as enemies and as military.
+			int32_t enemies = 0, military = 0;
+			for (int32_t u = 0; u <= units.last(); ++u) {
+				const Unit unit = find_unit(units, u);
+				if (!unit || unit.owner() == static_cast<int32_t>(id)) continue;
+				if (direct<players::is_enemy_unit>(ctx, ai, unit) != 0) ++enemies;
+				if (direct<units::has_military_ability>(ctx, unit)) ++military;
+			}
+			const bool reachable = research >= 0 && direct<players::tech_reachable>(ctx, ai, research);
+			h.check(fixture + "_" + std::to_string(id), Record().add("research", research).add("noisy", noisy)
+			        .add("current", ai.research().get()).add("reachable", reachable)
+			        .add("tech_from_human", from_human).add("map_all", map_all).add("map_territory", map_territory)
+			        .add("best_unit", best).add("landmass", land).add("strategies", strategies)
+			        .add("raiders", direct<players::raiders_in_range>(ctx, ai))
+			        .add("navy", direct<players::rivals_navy>(ctx, ai, 0u)).add("armed_navy", direct<players::rivals_navy>(ctx, ai, 1u))
+			        .add("keeps_converted", keeps).add("razes_captured", razes)
+			        .add("enemy_units", enemies).add("military_units", military)
+			        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+		}
+	}
+}
+
+// The player turn's choices that change the game, one AI at a time in the
+// order the turn makes them: its landmasses' bits and targets (0x004484c0),
+// its government (0x00444970), its spies' plans (0x00445490), its research
+// (0x00561830, as the turn sets the suggestion) and the rushes of its cities
+// when it goes to war (0x00448790).
+void test_player_turn_choices(Harness& h) {
+	Context& ctx = h.ctx();
+	for (const char* save : {"saves/benchmark_civ3complete.SAV", "saves/doomstacked_gog.SAV",
+	                         "saves/xerxes_espionage.SAV", "saves/xerxes_rich_rivals_war_plan.SAV"}) {
+		h.load_save(save);
+		const std::string fixture = std::string(save).substr(6, std::string(save).size() - 10);
+		for (uint32_t id = 2; id < Player::count; ++id) {
+			if (!is_ai(ctx, static_cast<int32_t>(id))) continue;
+			const Player ai = player(ctx, id);
+			if (ai.city_count() == 0) continue;
+			// The AI gains this much from a lump-sum trade (0x004c2350), so
+			// the rushes can spend.
+			direct<players::set_treasury>(ctx, ai, 2500);
+			h.set_game_rng(seed);
+			h.set_crt_rng(seed);
+			const int32_t landmasses = ai.landmass_count();
+			direct<players::recompute_landmasses>(ctx, ai, true);
+			const int32_t government = ai.government();
+			direct<players::update_government>(ctx, ai);
+			const int32_t government_after = ai.government();
+			direct<players::plan_espionage>(ctx, ai);
+			const int32_t suggestion = direct<players::suggest_research>(ctx, ai, 1u);
+			const int32_t set = suggestion >= 0 ? direct<players::set_research>(ctx, ai, suggestion) : -2;
+			const int32_t gold = ai.gold_key() + ai.gold_rest();
+			direct<players::cities_rush_unit>(ctx, ai);
+			h.check(fixture + "_" + std::to_string(id), Record().add("landmasses", landmasses)
+			        .add("landmasses_after", ai.landmass_count().get()).add("government", government)
+			        .add("government_after", government_after).add("anarchy", ai.anarchy_turns().get())
+			        .add("suggestion", suggestion).add("set", set).add("research", ai.research().get())
+			        .add("rush_spent", gold - (ai.gold_key() + ai.gold_rest()))
+			        .hex("world", world_digest(ctx)).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+		}
+	}
+}
+
+// The trades between two AIs (0x0043f3f0 for each pair through
+// 0x0043f370, at the turn's start) and their treaties (0x0043e470), which
+// need no person; then the expiry of each AI's deals (0x0043a790).
+void test_ai_trades(Harness& h) {
+	Context& ctx = h.ctx();
+	for (const char* save : {"saves/benchmark_civ3complete.SAV", "saves/doomstacked_gog.SAV",
+	                         "saves/persia_cultures_ancient.SAV", "saves/persia_cultures_industrial.SAV",
+	                         "saves/xerxes_rich_rivals_war_plan.SAV", "saves/iroquois_growth_limit.SAV"}) {
+		h.load_save(save);
+		const std::string fixture = std::string(save).substr(6, std::string(save).size() - 10);
+		for (uint32_t id = 2; id < Player::count; ++id) {
+			if (!is_ai(ctx, static_cast<int32_t>(id))) continue;
+			const Player ai = player(ctx, id);
+			for (uint32_t q = 2; q < Player::count; ++q) {
+				if (q == id || !is_ai(ctx, static_cast<int32_t>(q)) || !(ai.contact()[q] & Player::has_contact)) continue;
+				h.set_game_rng(seed);
+				h.set_crt_rng(seed);
+				direct<players::propose_treaties>(ctx, ai, static_cast<int32_t>(q));
+				h.check("player_propose_treaties", "0x0043e470", fixture + "_" + std::to_string(id) + "_" + std::to_string(q),
+				        Record().add("war", ai.at_war()[q].get() != 0).add("treaties", ai.treaties()[q].get())
+				        .add("alliances", ai.alliances()[q].get()).add("embargoes", ai.embargoes()[q].get())
+				        .hex("world", world_digest(ctx)).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+			}
+			h.set_game_rng(seed);
+			h.set_crt_rng(seed);
+			direct<players::negotiate_all>(ctx, ai);
+			h.check(fixture + "_" + std::to_string(id), Record().add("techs", ai.tech_count().get())
+			        .hex("world", world_digest(ctx)).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+			h.set_game_rng(seed);
+			h.set_crt_rng(seed);
+			direct<players::expire_deals>(ctx, ai);
+			h.check("player_expire_deals", "0x0043a790", fixture + "_" + std::to_string(id),
+			        Record().hex("world", world_digest(ctx)).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+		}
+	}
+}
+
+// Each AI that knows the human and the offers its turn's meeting makes
+// (player_begin_turn, 0x00446840): an alliance or embargo against a third
+// player (0x0043dbc0, 0x0043de10) with the meeting's flags, its terms for
+// peace at war (0x0043d610, as the diplomacy screen asks), whether the
+// human's units crowd it (0x00440cc0), and the counter-offers the
+// diplomacy screen asks for (0x0043bcd0): what the human must add for a
+// tech of the AI's, and what the AI would give for one of the human's.
+void test_offers_to_human(Harness& h) {
+	Context& ctx = h.ctx();
+	for (const char* save : {"saves/benchmark_civ3complete.SAV", "saves/doomstacked_gog.SAV",
+	                         "saves/iroquois_democracy_war_weary.SAV", "saves/persia_cultures_industrial.SAV",
+	                         "saves/xerxes_rich_rivals_tribute.SAV", "saves/xerxes_rich_rivals_war_plan.SAV",
+	                         "saves/persia_cultures_ancient.SAV"}) {
+		h.load_save(save);
+		const std::string fixture = std::string(save).substr(6, std::string(save).size() - 10);
+		const Player human = player(ctx, 1);
+		const Scenario scenario = the_scenario(ctx);
+		for (uint32_t id = 2; id < Player::count; ++id) {
+			if (!is_ai(ctx, static_cast<int32_t>(id))) continue;
+			const Player ai = player(ctx, id);
+			if (!(ai.contact()[1] & Player::has_contact) || ai.city_count() == 0) continue;
+			const std::string name = fixture + "_" + std::to_string(id);
+			Record result;
+			result.add("war", ai.at_war()[1].get() != 0);
+			h.set_game_rng(seed);
+			h.set_crt_rng(seed);
+			{
+				const OfferList theirs(ctx), ours(ctx);
+				Scratch<int32_t> third(ctx, -1);
+				const bool made = direct<players::ai_offer_alliance>(ctx, ai, theirs.view(), ours.view(), 1, 1u, 1u, third.ptr());
+				result.add("alliance", made).add("alliance_against", third.get()).add("alliance_terms", theirs.terms() + "|" + ours.terms());
+			}
+			{
+				const OfferList theirs(ctx), ours(ctx);
+				Scratch<int32_t> third(ctx, -1);
+				const bool made = direct<players::ai_offer_embargo>(ctx, ai, theirs.view(), ours.view(), 1, 1u, 1u, third.ptr());
+				result.add("embargo", made).add("embargo_against", third.get()).add("embargo_terms", theirs.terms() + "|" + ours.terms());
+			}
+			{
+				const OfferList first(ctx), second(ctx);
+				const bool made = direct<players::peace_terms>(ctx, ai, first.view(), second.view(), 1);
+				result.add("peace_terms", made).add("peace_asks", first.terms()).add("peace_gives", second.terms());
+			}
+			result.add("crowded", direct<players::crowded_by>(ctx, ai, 1));
+			h.check("player_ai_offer_alliance", "0x0043dbc0", name, result.hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+
+			int32_t theirs_tech = -1, ours_tech = -1;
+			for (int32_t t = 0; t < scenario.tech_count(); ++t) {
+				if (theirs_tech < 0 && direct<players::has_tech>(ctx, ai, t) && direct<players::can_research>(ctx, human, t)) theirs_tech = t;
+				if (ours_tech < 0 && direct<players::has_tech>(ctx, human, t) && direct<players::can_research>(ctx, ai, t)) ours_tech = t;
+			}
+			constexpr int32_t item_tech = 8;
+			Record counter;
+			counter.add("ai_tech", theirs_tech).add("human_tech", ours_tech);
+			h.set_game_rng(seed);
+			h.set_crt_rng(seed);
+			if (theirs_tech >= 0) {
+				// The human asks for the AI's tech and asks what it wants
+				// for it (diplomacy_click.cpp, say_ask_for_counter).
+				const OfferList offered(ctx), asked(ctx);
+				direct<triple_list::append>(ctx, asked.view(), item_tech, theirs_tech, 0);
+				const bool made = direct<players::make_up_deal>(ctx, ai, offered.view(), asked.view(), 1, 0u, 1u, true);
+				counter.add("wants", made).add("wanted", offered.terms());
+			}
+			if (ours_tech >= 0) {
+				// The human offers its tech and asks what the AI gives for it
+				// (say_ask_for_exchange).
+				const OfferList given(ctx), offered(ctx);
+				direct<triple_list::append>(ctx, offered.view(), item_tech, ours_tech, 0);
+				const bool made = direct<players::make_up_deal>(ctx, human, given.view(), offered.view(), static_cast<int32_t>(id), 0u, 1u, false);
+				counter.add("gives", made).add("given", given.terms());
+			}
+			h.check("player_ai_make_up_deal", "0x0043bcd0", name, counter.hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+		}
+	}
+}
+
+// Whether the AI's forced proposal (0x00439a10's `forced`) finds one, by
+// the makers it tries in order. Without haggling they draw nothing.
+bool has_forced_proposal(Context& ctx, Player ai, int32_t q) {
+	const auto made = [&]<auto Propose>() {
+		const OfferList first(ctx), second(ctx);
+		return direct<Propose>(ctx, ai, first.view(), second.view(), q, false, true);
+	};
+	if (made.operator()<players::propose_luxury>() || made.operator()<players::propose_tech>() ||
+	    made.operator()<players::propose_map_1>() || made.operator()<players::propose_map_0>())
+		return true;
+	const OfferList first(ctx), second(ctx);
+	Scratch<int32_t> third(ctx, -1);
+	return direct<players::propose_communications>(ctx, ai, first.view(), second.view(), q, false, true, third.ptr());
+}
+
+// The human's units the AI sees in its territory, which its warning names
+// the nearest city for (0x004380f0's search).
+int32_t visible_intruders(Context& ctx, Player ai) {
+	const IdList units = the_unit_list(ctx);
+	int32_t count = 0;
+	for (int32_t id = 0; id <= units.last(); ++id) {
+		const Unit u = find_unit(units, id);
+		if (!u || u.owner() != 1 || !direct<units::is_visible_to>(ctx, u, ai.id(), 0u)) continue;
+		if ((direct<map::tile_at>(ctx, u.x(), u.y()).get_territory(ctx) & 0xff) == ai.id()) ++count;
+	}
+	return count;
+}
+
+// The AI's meetings with the human of a single-player game, which open the
+// diplomacy screen; the human leaves each with Escape (the threat after its first answer). The turn's start
+// holds the meeting its contact asks for (0x0043dfd0): the greeting, or
+// with `propose` a forced proposal (0x00439a10) else the warning; it warns
+// (0x004380f0) and threatens (0x00438370) intruders.
+void test_human_meetings(Harness& h) {
+	Context& ctx = h.ctx();
+	constexpr uint32_t contact_new = 0x40;
+	struct Fixture {
+		const char* save;
+		uint32_t ai;
+	};
+	for (const Fixture& fixture : {Fixture{"saves/persia_cultures_industrial.SAV", 2},
+	                               Fixture{"saves/benchmark_civ3complete.SAV", 3},
+	                               Fixture{"saves/iroquois_growth_limit.SAV", 6}}) {
+		const std::string name = std::string(fixture.save).substr(6, std::string(fixture.save).size() - 10) + "_" +
+		                         std::to_string(fixture.ai);
+		const auto record = [&](Player ai) {
+			const Player human = player(ctx, 1);
+			return Record().add("contact", ai.contact()[1].get()).add("wait", ai.unknown_b30()[1].get())
+			    .add("threats", human.relations()[fixture.ai][Player::threats].get())
+			    .add("war", ai.at_war()[1].get() != 0).add("treaties", ai.treaties()[1].get())
+			    .add("ai_gold", ai.gold_key() + ai.gold_rest()).add("human_gold", human.gold_key() + human.gold_rest())
+			    .hex("world", world_digest(ctx)).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng());
+		};
+		const auto fresh = [&] {
+			h.load_save(fixture.save);
+			const Player ai = player(ctx, fixture.ai);
+			h.require(is_ai(ctx, static_cast<int32_t>(fixture.ai)) && (ai.contact()[1] & Player::has_contact) &&
+			          the_main_screen(ctx).screen_player() == 1 && !the_game(ctx).is_offline_mp(),
+			          "The AI knows the single player");
+			h.set_game_rng(seed);
+			h.set_crt_rng(seed);
+			return ai;
+		};
+		{
+			const Player ai = fresh();
+			h.queue_input("key ESCAPE");
+			direct<players::hold_meeting>(ctx, ai, 1, false);
+			h.check("player_hold_meeting", "0x0043dfd0", name + "_greeting", record(ai));
+		}
+		{
+			const Player ai = fresh();
+			// The start of the turn's intruder count sets the contact's
+			// new-units bit (0x00446840) before it warns.
+			ai.contact()[1] |= contact_new;
+			const bool proposal = has_forced_proposal(ctx, ai, 1);
+			const int32_t intruders = visible_intruders(ctx, ai);
+			if (proposal || intruders > 0) h.queue_input("key ESCAPE");
+			direct<players::hold_meeting>(ctx, ai, 1, true);
+			h.check("player_hold_meeting", "0x0043dfd0", name + "_proposal_or_warning",
+			        record(ai).add("proposal", proposal).add("intruders", intruders));
+		}
+		{
+			const Player ai = fresh();
+			const int32_t intruders = visible_intruders(ctx, ai);
+			if (intruders > 0) h.queue_input("key ESCAPE");
+			direct<players::warn_intruder>(ctx, ai, 1);
+			h.check("player_ai_warn_intruder", "0x004380f0", name, record(ai).add("intruders", intruders));
+		}
+		{
+			const Player ai = fresh();
+			// The threat's first answer, "Our mistake", sends the troops
+			// home; Escape then leaves.
+			h.queue_input("click 480 492; wait idle; key ESCAPE");
+			direct<players::threaten_intruder>(ctx, ai, 1);
+			h.check("player_ai_threaten_intruder", "0x00438370", name, record(ai));
+		}
+	}
+}
+
+// The hotseat AI's unforced proposals (0x00439a10, its turn's meeting
+// at 0x0044740f): the makers it tries and the draws that let each one go
+// to the receiver's queue (0x0056b4a0); then the receiver's turn opens the
+// screen with the queued deal (0x0056b680), which the person leaves.
+void test_hotseat_proposals(Harness& h) {
+	Context& ctx = h.ctx();
+	constexpr uint32_t rival_id = 3;
+	// The chances of each proposal come from rand() (0x0043a00c on).
+	for (const uint32_t crt_seed : {0u, 1u, 2u, 3u, 4u, 5u, seed}) {
+		h.load_save("saves/hotseat_ai_meeting.SAV");
+		const int32_t human_id = the_main_screen(ctx).screen_player();
+		const Player human = player(ctx, human_id), rival = player(ctx, rival_id);
+		h.require(the_game(ctx).is_offline_mp() && !rival.at_war()[human_id] && !human.deal_waiting()[rival_id],
+		          "The hotseat AI is at peace with no pending trade");
+		// First contact (0x00501cd0), the debug treasury and Spain's
+		// Pottery give the two something to trade, as in
+		// test_hotseat_ai_offer.
+		direct<players::make_contact>(ctx, rival, human_id, false);
+		direct<players::set_treasury>(ctx, human, human.gold_key() + human.gold_rest() + 1000);
+		const Scenario scenario = the_scenario(ctx);
+		int32_t pottery = 0;
+		while (pottery < scenario.tech_count() && scenario.techs()[pottery].name().get() != "Pottery") ++pottery;
+		h.require(pottery < scenario.tech_count() && direct<players::can_research>(ctx, human, pottery),
+		          "India can learn Pottery");
+		if (!direct<players::has_tech>(ctx, rival, pottery)) direct<players::unlock_technology>(ctx, rival, pottery, 0u, 1u, 1u);
+		h.set_game_rng(seed);
+		h.set_crt_rng(crt_seed);
+		const bool made = direct<players::propose>(ctx, rival, human_id, 0u);
+		const TripleList ours = human.lists_1ed0()[rival_id], theirs = human.hotseat_offers()[rival_id];
+		const bool waiting = human.deal_waiting()[rival_id] != 0;
+		const std::string name = "crt_seed_" + std::to_string(crt_seed);
+		h.check(name, Record().add("made", made).add("waiting", waiting)
+		        .add("message", human.deal_message()[rival_id].get()).add("argument", human.deal_arg()[rival_id].get())
+		        .add("ours", OfferList::terms(ours)).add("theirs", OfferList::terms(theirs))
+		        .add("wait", rival.unknown_b30()[human_id].get())
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+		if (!waiting) continue;
+		// The audience the receiver is asked for; the person declines.
+		h.queue_input("click 730 252");
+		direct<players::ai_propose>(ctx, human, rival_id);
+		h.check("player_ai_propose", "0x0056b680", name, Record()
+		        .add("waiting", human.deal_waiting()[rival_id].get()).add("message", human.deal_message()[rival_id].get())
+		        .add("ours", OfferList::terms(human.lists_1ed0()[rival_id]))
+		        .add("theirs", OfferList::terms(human.hotseat_offers()[rival_id]))
+		        .add("treaties", rival.treaties()[human_id].get())
+		        .add("human_gold", human.gold_key() + human.gold_rest())
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
+int32_t type_named(Context& ctx, std::string_view name) {
+	const Scenario scenario = the_scenario(ctx);
+	for (int32_t id = 0; id < scenario.unit_type_count(); ++id)
+		if (scenario.unit_types()[static_cast<uint32_t>(id)].name().get() == name) return id;
+	return -1;
+}
+
+// The strategies no saved AI unit stands for: the explorers (3), cruise
+// missiles (5), air transports (9), leaders (14), naval missile carriers
+// (17) and flag units (18). The game's debug unit creator (0x004e6cb0, the
+// main screen's Shift+F1) puts each in a coastal city of the AI at war,
+// where its turn (0x00467130) dispatches it (0x004611f0).
+void test_spawned_unit_turns(Harness& h) {
+	Context& ctx = h.ctx();
+	struct Fixture {
+		const char* name;
+		const char* save;
+		uint32_t ai;
+	};
+	for (const Fixture& fixture : {Fixture{"war", "saves/doomstacked_gog.SAV", 4},
+	                               Fixture{"peace", "saves/benchmark_civ3complete.SAV", 2}}) {
+		for (const char* type_name : {"Explorer", "Cruise Missile", "Helicopter", "Leader", "Nuclear Submarine", "Princess"}) {
+			h.load_save(fixture.save);
+			const Player ai = player(ctx, fixture.ai);
+			h.require(is_ai(ctx, static_cast<int32_t>(fixture.ai)), "The saved rival is an AI");
+			const Map map = the_map(ctx);
+			const IdList cities = the_city_list(ctx);
+			City port = City::none(ctx);
+			for (int32_t id = 0; id <= cities.last() && !port; ++id) {
+				const City city = find_city(cities, id);
+				Scratch<int32_t> direction(ctx), sea(ctx);
+				if (city && city.owner() == static_cast<int32_t>(fixture.ai) &&
+				    direct<map::sea_direction>(ctx, map, city.x(), city.y(), city.owner(), direction.ptr(), sea.ptr()) &&
+				    direction.get() > 0)
+					port = city;
+			}
+			h.require(static_cast<bool>(port), "The AI has a port");
+			// The scenario has two Nuclear Submarines; the second is the
+			// missile carrier (strategy 17).
+			int32_t type = type_named(ctx, type_name);
+			if (std::string_view(type_name) == "Nuclear Submarine") {
+				const Scenario scenario = the_scenario(ctx);
+				for (int32_t id = type + 1; id < scenario.unit_type_count(); ++id)
+					if (scenario.unit_types()[static_cast<uint32_t>(id)].name().get() == type_name) type = id;
+			}
+			h.require(type >= 0, "The stock rules have the unit");
+			const Unit u = direct<players::spawn_unit>(ctx, ai, type, port.x(), port.y(), -1, -1, 1, 0, -1);
+			h.require(static_cast<bool>(u), "The debug creator places the unit in the port");
+			const int32_t id = u.id();
+			direct<units::start_turn>(ctx, u);
+			h.set_game_rng(seed);
+			h.set_crt_rng(seed);
+			u.take_turn(ctx);
+			const Unit after = find_unit(the_unit_list(ctx), id);
+			h.check(std::string(fixture.name) + "_strategy_" + std::to_string(first_strategy(ctx, u)),
+			        Record().add("type", type).add("port", port.id().get()).add("x", port.x().get()).add("y", port.y().get())
+			        .add("alive", static_cast<bool>(after))
+			        .add("x_after", after ? after.x().get() : -1).add("y_after", after ? after.y().get() : -1)
+			        .add("state_after", after ? after.state().get() : -1)
+			        .add("container_after", after ? after.container().get() : -1)
+			        .hex("world", world_digest(ctx)).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+		}
+	}
+}
+
+// A settler's escort list in Madrid: riflemen join it by the defender's
+// escort search (0x0044ec70, unit_set_escortee 0x005b2f10 and
+// unit_add_escorter 0x005b2cd0), the settler's wants and checks (slots
+// 0x14, 0x20, 0x24), the list's walk (0x005b21e0) and membership
+// (0x005b21b0, 0x005b2ed0), the escorts' release where the settler's tile
+// is a city (0x0044e730), the escort's own turn (0x0044e8e0), and the
+// settler's release of all of them (0x005b2bc0).
+void test_escort_lists(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_multiplayer.SAV");
+	const City port = direct<map::city_at>(ctx, 29, 55);
+	h.require(port && port.name().get() == "Madrid" && is_ai(ctx, port.owner()), "Madrid belongs to a saved AI");
+	const Unit settler = spawn_port_unit(ctx, port, "Settler");
+	h.require(static_cast<bool>(settler), "The settler starts in Madrid");
+	const auto list = [&] {
+		std::string ids;
+		Scratch<int32_t> cursor(ctx);
+		for (int32_t id = direct<units::escorters_next>(ctx, settler.escorters(), cursor.ptr(), true); id != -1;
+		     id = direct<units::escorters_next>(ctx, settler.escorters(), cursor.ptr(), false))
+			ids += (ids.empty() ? "" : ",") + std::to_string(id);
+		return ids.empty() ? std::string("none") : ids;
+	};
+	const auto state = [&](const char* name) {
+		Scratch<uint8_t> any(ctx), moving(ctx);
+		direct<units::escorts_with_it>(ctx, settler, any.ptr(), moving.ptr());
+		h.check("unit_escorters_next", "0x005b21e0", name, Record().add("escorters", list())
+		        .add("any", direct<units::escorters_any>(ctx, settler.escorters()))
+		        .add("has", direct<units::has_escorters>(ctx, settler)).add("needed", direct<units::escorts_needed>(ctx, settler))
+		        .add("enough", direct<units::has_enough_escorts>(ctx, settler)).add("with_it", any.get()).add("moving", moving.get())
+		        .add("released_in_city", direct<units::escort_released>(ctx, settler, settler.x(), settler.y()))
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	};
+	h.set_game_rng(seed);
+	h.set_crt_rng(seed);
+	state("unescorted");
+	Unit guards[4] = {Unit::none(ctx), Unit::none(ctx), Unit::none(ctx), Unit::none(ctx)};
+	for (int32_t i = 0; i < 4; ++i) {
+		guards[i] = spawn_port_unit(ctx, port, "Rifleman");
+		h.require(static_cast<bool>(guards[i]), "A rifleman starts in Madrid");
+		const bool joined = direct<units::seek_escortee>(ctx, guards[i], 13, 0u, 0u, 0u);
+		h.check("unit_ai_seek_escortee", "0x0044ec70", "rifleman_" + std::to_string(i + 1),
+		        Record().add("joined", joined).add("escortee", guards[i].escortee().get()).add("escorters", list())
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+	state("escorted");
+	// The escort's turn in the city where its settler stands.
+	const bool escorted = direct<units::ai_escort>(ctx, guards[0]);
+	h.check("unit_ai_escort", "0x0044e8e0", "in_city", Record().add("had_turn", escorted)
+	        .add("escortee", guards[0].escortee().get()).add("state", guards[0].state().get()).add("escorters", list())
+	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	direct<units::set_escortee>(ctx, guards[1], -1);
+	state("one_left");
+	direct<units::release_escorters>(ctx, settler);
+	state("released");
+	h.check("unit_release_escorters", "0x005b2bc0", "guards_after_release", Record()
+	        .add("escortees", std::to_string(guards[0].escortee().get()) + "," + std::to_string(guards[1].escortee().get()) + "," +
+	                          std::to_string(guards[2].escortee().get()) + "," + std::to_string(guards[3].escortee().get()))
+	        .add("states", std::to_string(guards[0].state().get()) + "," + std::to_string(guards[2].state().get()))
+	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+}
+
+// The searches the AI's move functions choose targets and routes by, for
+// the first units of each strategy of every AI in two real games: a city
+// and a colony to go to (0x0044d610, 0x0044d980), an airbase and a radar
+// tower (0x0044e0a0, 0x0044e2e0), a transport on its tile (0x0044ce50), the
+// values of pillaging, bombarding, striking and dropping on the tiles
+// around it (0x0044c130, 0x0044c340, 0x0044cd40, 0x0044b870), and whether
+// its owner holds land near its nearest city (0x0044b570).
+void test_unit_searches(Harness& h) {
+	Context& ctx = h.ctx();
+	for (const char* save : {"saves/doomstacked_gog.SAV", "saves/pacific_stealth_attack.SAV"}) {
+		h.load_save(save);
+		const std::string fixture = std::string(save).substr(6, std::string(save).size() - 10);
+		const Map map = the_map(ctx);
+		const IdList units = the_unit_list(ctx);
+		uint32_t seen[Player::count] = {};
+		for (int32_t id = 0; id <= units.last(); ++id) {
+			const Unit u = find_unit(units, id);
+			if (!u || !is_ai(ctx, u.owner()) || u.container() != -1) continue;
+			const int32_t k = first_strategy(ctx, u);
+			if (seen[u.owner()] & (1u << k)) continue;
+			seen[u.owner()] |= 1u << k;
+			h.set_game_rng(seed);
+			h.set_crt_rng(seed);
+			Record r;
+			r.add("owner", u.owner().get()).add("type", u.type().get()).add("strategy", k)
+			 .add("city", direct<units::ai_seek_city>(ctx, u, 0u, 3)).add("own_city", direct<units::ai_seek_city>(ctx, u, 1u, 3))
+			 .add("colony", direct<units::seek_colony>(ctx, u, 0u, 3))
+			 .add("airbase", direct<units::ai_seek_airbase>(ctx, u, 3)).add("radar", direct<units::ai_seek_radar_tower>(ctx, u, 3))
+			 .add("transport", direct<units::find_transport>(ctx, u, u.x(), u.y()) ? 1 : 0);
+			const City nearest = direct<map::city_at>(ctx, u.x(), u.y());
+			if (nearest) r.add("holds_near_city", direct<units::ai_holds_near_city>(ctx, u, nearest));
+			std::string values;
+			Scratch<int32_t> dx(ctx), dy(ctx);
+			for (int32_t n = 1; n < 9; ++n) {
+				direct<map::neighbor_offset>(ctx, n, dx.ptr(), dy.ptr());
+				const int32_t x = direct<map::wrap_x>(ctx, map, u.x() + dx.get());
+				const int32_t y = direct<map::wrap_y>(ctx, map, u.y() + dy.get());
+				if (!direct<map::in_bounds>(ctx, map, x, y)) continue;
+				values += std::to_string(direct<units::ai_pillage_value>(ctx, u, x, y)) + "/" +
+				          std::to_string(direct<units::ai_bombard_value>(ctx, u, x, y, 0u)) + "/" +
+				          std::to_string(direct<units::ai_strike_value>(ctx, u, x, y)) + "/" +
+				          std::to_string(direct<units::ai_airdrop_value>(ctx, u, x, y)) + ";";
+			}
+			h.check("unit_ai_seek_city", "0x0044d610", fixture + "_unit_" + std::to_string(id),
+			        r.add("around", values).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+		}
+	}
+}
+
+// Whether each lasting deal between two AIs ends once its turn has
+// passed (0x004398b0, which the expiry at 0x0043a790 asks of every deal
+// record pair whose turn is not after the game's), and an AI's capital set
+// to its largest other city (0x0055cb20), as a Palace built there sets it.
+void test_deals_and_capital(Harness& h) {
+	Context& ctx = h.ctx();
+	for (const char* save : {"saves/benchmark_civ3complete.SAV", "saves/doomstacked_gog.SAV",
+	                         "saves/xerxes_rich_rivals_war_plan.SAV", "saves/persia_cultures_industrial.SAV"}) {
+		h.load_save(save);
+		const std::string fixture = std::string(save).substr(6, std::string(save).size() - 10);
+		h.set_game_rng(seed);
+		h.set_crt_rng(seed);
+		std::string ends;
+		int32_t deals = 0;
+		for (uint32_t id = 2; id < Player::count; ++id) {
+			if (!is_ai(ctx, static_cast<int32_t>(id))) continue;
+			const Player ai = player(ctx, id);
+			for (uint32_t k = 2; k < Player::count; ++k) {
+				if (k == id || !is_ai(ctx, static_cast<int32_t>(k))) continue;
+				TripleNode theirs = *player(ctx, k).lists()[id].head(), mine = *ai.lists()[k].head();
+				while (theirs.addr && mine.addr) {
+					const int32_t their_count = theirs.item()[1], mine_count = mine.item()[1];
+					if (mine.item()[2] <= the_game(ctx).turn()) {
+						ends += std::to_string(id) + ">" + std::to_string(k) + ":" +
+						        (direct<players::deal_ends>(ctx, ai, theirs, mine, static_cast<int32_t>(k)) ? "1" : "0") + " ";
+						++deals;
+					}
+					for (int32_t n = 0; n <= their_count && theirs.addr; ++n) theirs = *theirs.next();
+					for (int32_t n = 0; n <= mine_count && mine.addr; ++n) mine = *mine.next();
+				}
+			}
+		}
+		h.check("player_deal_ends", "0x004398b0", fixture, Record().add("deals", deals).add("ends", ends.empty() ? "none" : ends)
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+
+		for (uint32_t id = 2; id < Player::count; ++id) {
+			if (!is_ai(ctx, static_cast<int32_t>(id))) continue;
+			const Player ai = player(ctx, id);
+			const IdList cities = the_city_list(ctx);
+			City largest = City::none(ctx);
+			for (int32_t c = 0; c <= cities.last(); ++c) {
+				const City city = find_city(cities, c);
+				if (!city || city.owner() != static_cast<int32_t>(id) || city.id() == ai.capital()) continue;
+				if (!largest || city.population().size() > largest.population().size()) largest = city;
+			}
+			if (!largest) continue;
+			const int32_t before = ai.capital();
+			h.set_game_rng(seed);
+			h.set_crt_rng(seed);
+			direct<players::set_capital>(ctx, ai, largest);
+			h.check("player_set_capital", "0x0055cb20", fixture + "_" + std::to_string(id), Record()
+			        .add("before", before).add("capital", ai.capital().get())
+			        .hex("world", world_digest(ctx)).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+			break;
+		}
+	}
+}
+
+CIV3_RULE_TEST("ai", "unit_ai_dispatch", "0x004611f0", test_unit_turns);
+CIV3_RULE_TEST("ai", "player_run_unit_orders", "0x00449b20", test_player_unit_orders);
+CIV3_RULE_TEST("ai", "city_ai_manage", "0x00433ee0", test_city_turns);
+CIV3_RULE_TEST("ai", "player_suggest_research", "0x00449530", test_player_choices);
+CIV3_RULE_TEST("ai", "player_update_government", "0x00444970", test_player_turn_choices);
+CIV3_RULE_TEST("ai", "player_negotiate_all", "0x0043f370", test_ai_trades);
+CIV3_RULE_TEST("ai", "player_ai_offer_embargo", "0x0043de10", test_offers_to_human);
+CIV3_RULE_TEST("ai", "player_ai_propose_trade", "0x00439a10", test_human_meetings);
+CIV3_RULE_TEST("ai", "player_ai_propose_trade", "0x00439a10", test_hotseat_proposals);
+CIV3_RULE_TEST("ai", "unit_ai_dispatch", "0x004611f0", test_spawned_unit_turns);
+CIV3_RULE_TEST("ai", "unit_add_escorter", "0x005b2cd0", test_escort_lists);
+CIV3_RULE_TEST("ai", "unit_ai_seek_city", "0x0044d610", test_unit_searches);
+CIV3_RULE_TEST("ai", "player_deal_ends", "0x004398b0", test_deals_and_capital);
+
 } // namespace
