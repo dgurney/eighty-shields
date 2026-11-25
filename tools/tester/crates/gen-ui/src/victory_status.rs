@@ -52,6 +52,7 @@ const SCROLL: usize = 0x5F4;
 const SCROLL_BAR: usize = 0x5F8;
 // The scroll bar's range (scroll_bar.h's minimum and maximum).
 const BAR_RANGE: usize = 0x580;
+const BAR_POSITION: usize = 0x58C;
 const CLOSE_BUTTON: usize = 0x19B8;
 const TURN_SCORES: usize = 0x208C;
 const GAME_OVER: usize = 0x208D;
@@ -236,7 +237,10 @@ fn game_values(cx: &mut Cx) -> R<i64> {
     // network's own clear).
     cx.st.write32(game + GAME_DEBUG_BITS, cx.rng.choice(&[0, 0, 0, 1, 4, 5, 0xC]));
     cx.st.write32(game + GAME_TURN, cx.rng.randrange_to(541));
-    cx.st.write32(game + GAME_END_KIND, cx.rng.choice(&[-1, -1, -1, 0, 5]));
+    let end = cx.rng.choice(&[-1, -1, -1, 0, 5]);
+    // MainScreen's retire command sets end_retirement (0x004e0292).
+    let end = if cx.ctx.function == "victory_status_scroll_dragged" { 6 } else { end };
+    cx.st.write32(game + GAME_END_KIND, end);
     cx.st.write32(game + GAME_VICTORY_POINT_LIMIT, cx.rng.choice(&[50000, 1000, 10000]));
     cx.st.write32(game + GAME_TURN_LIMIT, cx.rng.choice(&[540, 200]));
     for k in 0..11 {
@@ -423,7 +427,10 @@ fn screen(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let button = table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0")])?;
     data.put(CLOSE_BUTTON, &d(button));
     data.put(TURN_SCORES, &[u8::from(cx.rng.random() < 0.3)]);
-    data.put(GAME_OVER, &[u8::from(cx.rng.random() < 0.2)]);
+    // After retirement the setup counts every civilization in the history
+    // even when the screen's player has not met it (0x00542d97).
+    let game_over = cx.rng.random() < 0.2 || cx.ctx.function == "victory_status_scroll_dragged";
+    data.put(GAME_OVER, &[u8::from(game_over)]);
     // Its pickers, each as the constructor made it (its drop list's vbtable placing the list's form and part),
     // the first as the set-up made it.
     let vbtable = place_bytes(cx, &words(&[-4, DROP_FORM - DROP_VBPTR, DROP_PART - DROP_VBPTR]))?;
@@ -592,7 +599,10 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let before = read32(cx.st, a + SCROLL as i64);
             // 0x0060d6d9 only notifies the parent when the position changed.
             let next = cx.rng.randrange_to(most);
-            int(next + i64::from(next >= before))
+            let next = next + i64::from(next >= before);
+            // The thumb's position is already clamped and stored at 0x0060d541.
+            cx.st.write32(a + (SCROLL_BAR + BAR_POSITION) as i64, next);
+            int(next)
         }
         // The wheel message carries ticks of 120. The JGL procedure
         // sign-extends its delta at 0x1003ca74 before forwarding it.
