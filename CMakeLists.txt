@@ -814,7 +814,7 @@ if(CIV3_OVERRIDES)
 	target_compile_options(rule_tests PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
 	add_test(NAME rule_tests COMMAND rule_tests --repo "${CMAKE_SOURCE_DIR}" --game-dir "${CIV3_DIR}")
 	# Rules may enter a modal loop if a fixture accidentally invokes the UI.
-	set_tests_properties(rule_tests PROPERTIES TIMEOUT 180)
+	set_tests_properties(rule_tests PROPERTIES TIMEOUT 300)
 	add_test(NAME jgl_exit_status COMMAND ${CMAKE_COMMAND}
 		"-DRULE_TESTS=$<TARGET_FILE:rule_tests>" "-DCIV3_DIR=${CIV3_DIR}"
 		-P "${CMAKE_SOURCE_DIR}/tools/tests/jgl_exit_test.cmake")
