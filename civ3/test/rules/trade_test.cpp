@@ -1,6 +1,7 @@
 #include "civ3/test/rules/harness.h"
 
 #include "civ3/game/attitude.h"
+#include "civ3/game/biq/culture.h"
 #include "civ3/game/city.h"
 #include "civ3/game/espionage.h"
 #include "civ3/game/map.h"
@@ -303,6 +304,59 @@ void test_sabotage_production(Harness& h) {
 		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 	}
 }
+
+void test_propaganda_outcomes(Harness& h) {
+	Context& ctx = h.ctx();
+	constexpr int32_t mission = espionage::mission::propaganda;
+	constexpr uint32_t greece = 7, rival = 4;
+	for (const int32_t advertised_chance : {0, 100}) {
+		h.load_save("saves/xerxes_rich_rivals_spies.SAV");
+		const Player actor = player(ctx, greece), victim = player(ctx, rival);
+		const Game game = the_game(ctx);
+		const Scenario scenario = the_scenario(ctx);
+		const Espionage spy = actor.espionage()[1];
+		// This variant leaves the rival's government vulnerable to spies.
+		// GOVT reads the selected immune mission at 0x005e3e80, including
+		// the default -1 that disables immunity.
+		scenario.governments()[victim.government()].immune_to() = -1;
+		h.require(!(game.human_players() & ((1u << greece) | (1u << rival))) &&
+		          direct<espionage::spy_can_act>(ctx, spy),
+		          "The AI spy can use propaganda against this rival");
+		if (!actor.spy()[rival]) {
+			h.require(!actor.unknown_d90()[rival],
+			          "Greece can plant a spy in the rival's capital");
+			h.set_game_rng(0);
+			direct<espionage::start_planting>(ctx, spy, rival, gaddr<EspionageChoice>{});
+		}
+		h.require(direct<espionage::can_run>(ctx, spy, mission, rival), "Greece has planted its spy");
+		const int32_t selected = direct<players::ai_propaganda_target>(ctx, actor, rival);
+		const City city = find_city(the_city_list(ctx), selected);
+		h.require(city && city.owner() == rival, "The original target scorer chooses a rival city");
+		// BIQ CULT loads a propaganda percentage for each culture opinion
+		// (0x005e1180), which the original mission reads at 0x00525920.
+		for (int32_t i = 0; i < scenario.culture_count(); ++i)
+			scenario.cultures()[static_cast<uint32_t>(i)].propaganda_chance() = advertised_chance;
+
+		const auto gold = [&] { return int64_t{actor.gold_key().get()} + actor.gold_rest().get(); };
+		const int64_t before = gold();
+		const int32_t x = city.x(), y = city.y();
+		const int32_t population = city.population().size();
+		const int32_t unhappiness = city.propaganda_unhappy();
+		h.set_game_rng(0);
+		h.set_crt_rng(0x7fedcba9);
+		const bool started = direct<espionage::start_propaganda>(ctx, spy, rival, gaddr<EspionageChoice>{});
+		h.require(started && gold() < before, "The original mission started and charged the treasury");
+		const City result = direct<map::city_at>(ctx, x, y);
+		h.require(static_cast<bool>(result), "The mission leaves a city at the chosen site");
+		h.check(advertised_chance == 0 ? "low_chance" : "high_chance", Record()
+		        .add("city", selected).add("before_population", population).add("paid", before - gold())
+		        .add("chance", spy.chance().get()).add("owner", result.owner().get())
+		        .add("unhappiness_added", result.propaganda_unhappy() - unhappiness)
+		        .add("has_spy", actor.spy()[rival].get()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
+CIV3_RULE_TEST("trade", "espionage_spread_propaganda", "0x00527fc0", test_propaganda_outcomes);
 
 CIV3_RULE_TEST("trade", "espionage_sabotage_production", "0x005283e0", test_sabotage_production);
 CIV3_RULE_TEST("trade", "espionage_plant_spy", "0x00527870", test_planting_spies);

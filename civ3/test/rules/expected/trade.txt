@@ -167,3 +167,5 @@ trade player_can_import_from 0x0055ec40 player_7_resource_13 | available=false s
 trade player_can_import_from 0x0055ec40 player_7_resource_14 | available=true spare=true rng=0x2468ace1
 trade player_can_import_from 0x0055ec40 player_7_resource_15 | available=false spare=false rng=0x2468ace1
 trade player_trade_route_to 0x0055e9b0 player_8 | peace_route=false route=false rng=0x2468ace1
+trade espionage_spread_propaganda 0x00527fc0 low_chance | city=37 before_population=9 paid=1280 chance=0 owner=4 unhappiness_added=0 has_spy=1 rng=0xaf5aad71 crt_rng=0x7fedcba9
+trade espionage_spread_propaganda 0x00527fc0 high_chance | city=37 before_population=9 paid=1280 chance=100 owner=7 unhappiness_added=0 has_spy=1 rng=0x9010ea53 crt_rng=0x0d711fc8
