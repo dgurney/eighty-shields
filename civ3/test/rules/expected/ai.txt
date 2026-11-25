@@ -269,3 +269,5 @@ ai player_ai_propose_loan 0x0043c9b0 one_short_of_quarter | fixture=saves/iroquo
 ai player_ai_propose_loan 0x0043c9b0 minimum_loan | fixture=saves/iroquois_growth_limit.SAV lender=8 lender_cities=2 made=true ask=7,0,2 give=7,1,25 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_ai_propose_loan 0x0043c9b0 round_payment_up | fixture=saves/iroquois_growth_limit.SAV lender=8 lender_cities=2 made=true ask=7,0,2 give=7,1,27 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai player_ai_propose_loan 0x0043c9b0 cannot_pay | fixture=saves/iroquois_growth_limit.SAV lender=8 lender_cities=2 made=false ask=none give=none rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_site_unclaimed 0x0044d450 across_wrapped_edge | west=0 east=98 y=50 free_before=true free_after=false rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_site_unclaimed 0x0044d450 across_flat_map | west=0 east=98 y=50 free_before=true free_after=true rng=0x7fedcba9 crt_rng=0x7fedcba9

@@ -7,6 +7,7 @@
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
+#include "civ3/game/map_generation.h"
 #include "civ3/game/map_placement.h"
 #include "civ3/game/map_queries.h"
 #include "civ3/game/native/city_governor_settings.h"
@@ -1328,6 +1329,60 @@ void test_settler_claims(Harness& h) {
 	}
 	h.require(false, "A vacant, unclaimed city site exists");
 }
+
+void test_wrapped_site_claim(Harness& h) {
+	Context& ctx = h.ctx();
+	for (const bool wraps : {true, false}) {
+		h.load_save("saves/persia_before_first_city.SAV");
+		const Map map = the_map(ctx);
+		const Player persia = player(ctx, 1);
+		const Unit saved = find_unit(the_unit_list(ctx), 0);
+		h.require(saved && saved.owner() == persia.id(), "The saved start has Persia's settler");
+		// The WMAP reader accepts the scenario's wrap flags (0x005d9580).
+		if (wraps) map.wrap_flags() |= Map::wraps_x;
+		else map.wrap_flags() &= ~Map::wraps_x;
+		const int32_t y = map.height() / 2;
+		const int32_t west = y & 1, east = map.width() - 2 + west;
+		// A custom map can have grassland on its east and west edges.
+		// Use the generator's terrain setter before numbering the
+		// landmasses (0x005eb7d0), keeping the saved units and starts.
+		for (int32_t row = y - 4; row <= y + 4; ++row) {
+			for (int32_t x = row & 1; x < map.width(); x += 2) {
+				if (x >= 8 && x < map.width() - 8) continue;
+				const Tile tile = direct<map::tile_at>(ctx, x, row);
+				if (!tile.is_water(ctx)) continue;
+				h.require(tile.unit() == -1, "The scenario's new grassland has no ship");
+				tile.set_resource(ctx, -1);
+				tile.set_terrain_at(ctx, Tile::grassland, -1, -1);
+			}
+		}
+		direct<map::find_landmasses>(ctx, map);
+		if (wraps)
+			h.require(direct<map::tile_at>(ctx, west, y).get_landmass(ctx) ==
+			          direct<map::tile_at>(ctx, east, y).get_landmass(ctx), "The west and east sites share land when wrapped");
+		for (const int32_t x : {west, east}) {
+			h.require(direct<map::tile_at>(ctx, x, y).unit() == -1 &&
+			          direct<ai::city_site_value>(ctx, the_game(ctx), x, y, persia.id(), false, gaddr<int32_t>{}) > 0,
+			          "Both ends of the map offer a legal site");
+		}
+		// The original debug creator (0x004e6cb0) supplies both
+		// settlers. The normal target setter records the west claim.
+		const Unit claimant = direct<players::spawn_unit>(ctx, persia, saved.type(), west, y, -1, -1, 1, 0, -1);
+		const Unit other = direct<players::spawn_unit>(ctx, persia, saved.type(), east, y, -1, -1, 1, 0, -1);
+		h.require(claimant && other, "Both settlers are on their city sites");
+		h.set_game_rng(0x7fedcba9);
+		h.set_crt_rng(0x7fedcba9);
+		const bool before = direct<units::site_unclaimed>(ctx, other, east, y);
+		direct<units::set_target>(ctx, claimant, west, y);
+		h.require(claimant.target_x() == west && claimant.target_y() == y, "The west settler claimed the site");
+		const bool east_free = direct<units::site_unclaimed>(ctx, other, east, y);
+		h.check(wraps ? "across_wrapped_edge" : "across_flat_map", Record().add("west", west).add("east", east)
+		        .add("y", y).add("free_before", before).add("free_after", east_free)
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
+CIV3_RULE_TEST("ai", "unit_site_unclaimed", "0x0044d450", test_wrapped_site_claim);
 
 void test_nearby_opponents(Harness& h) {
 	Context& ctx = h.ctx();
