@@ -13,6 +13,8 @@
 
 namespace civ3 {
 
+struct Window;
+
 // ZSoft's PCX header, 128 bytes, as far as the decoders read it.
 #pragma pack(push, 1)
 struct PcxHeaderLayout {
@@ -184,13 +186,11 @@ struct Surface : View<Surface, SurfaceLayout> {
 	// The vtable's slots: 0 (width, height, bits, flags), which is
 	// surface_init's with a kind of 0; 1 surface_create (width, height,
 	// bits); 2 release (); 3 the scalar deleting destructor (flags); and 4
-	// (): another surface that this one stands for, or null (none for the
-	// engine's surface itself). The decoders decode into 16 bits only
-	// through one, and surface_create has it make the jgl surface, through
-	// its slot 3 (width, height, 1, bits).
-	static constexpr uint32_t delegate = 0x10, delegate_create = 0x0c;
-	CIV3_VIRTUAL(delegated_surface, delegate, Surface())
-	CIV3_VIRTUAL(create_delegated, delegate_create, uint32_t(uint32_t, uint32_t, uint32_t, uint32_t))
+	// (): the window containing this surface. The standalone Surface
+	// returns null (0x005f9930), and Form's thunk subtracts the member's
+	// offset (0x00416080). surface_create delegates to the window's resize.
+	static constexpr uint32_t delegate_slot = 0x10;
+	CIV3_VIRTUAL(delegate_window, delegate_slot, gaddr<Window>())
 	// The reader's flags: the palette is the surface's own (`own_palette`;
 	// it must be given none), or a new one of the engine's palette list;
 	// otherwise the palette it is given, or none. With either, the jgl
@@ -207,7 +207,6 @@ struct Surface : View<Surface, SurfaceLayout> {
 	};
 	// The scalar deleting destructor used for a form's owned background.
 	CIV3_VIRTUAL(delete_owned, 0x0c, void(uint32_t))
-	CIV3_VIRTUAL(delegate_window, delegate, gaddr<void>())
 };
 
 // The vtable slots of jgl's object, which the global

@@ -308,7 +308,8 @@ struct Window : View<Window, WindowLayout> {
 	CIV3_VIRTUAL(refresh, refresh_slot, uint32_t())
 	CIV3_VIRTUAL(released, released_slot, void())
 	CIV3_VIRTUAL(reset, reset_slot, void())
-	CIV3_VIRTUAL(resize, resize_slot, void(int32_t, int32_t, uint32_t, uint32_t))
+	// surface_create (0x005fc7e2) returns the result of this slot.
+	CIV3_VIRTUAL(resize, resize_slot, uint32_t(int32_t, int32_t, uint32_t, uint32_t))
 	CIV3_VIRTUAL(run, run_slot, int32_t(uint32_t, uint32_t, uint32_t))
 	CIV3_VIRTUAL(set_focus, set_focus_slot, void(uint32_t))
 };

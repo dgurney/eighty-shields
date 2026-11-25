@@ -177,9 +177,9 @@ PcxHeader copy_header(rc::Cpu& c, uint32_t to, uint32_t data) {
 
 // decode(data, size, palette, first, count): the PCX file in `data` decoded
 // into the surface, which it makes of the image's size: into 16 bits when the
-// surface has a delegate and the screen is not 8 bits deep, else into 8 bits
-// (the decoders below). Returns 3 without data, 0x17 for a file not of 8 bits
-// a pixel, or the decoder's result. At its only caller (0x005fca32),
+// surface is part of a window and the screen is not 8 bits deep, else into
+// 8 bits. Returns 3 without data, 0x17 for a file not of 8 bits a pixel, or
+// the decoder's result. At its only caller (0x005fca32),
 // 0x005fca37 uses the decoder result and 0x005fca8f restores EDI from
 // the caller's own frame.
 uint32_t civ3::engine::pcx_decode(rc::Cpu& c, uint32_t surface, uint32_t data, uint32_t size, uint32_t palette, uint32_t first, uint32_t count) {
@@ -189,7 +189,7 @@ uint32_t civ3::engine::pcx_decode(rc::Cpu& c, uint32_t surface, uint32_t data, u
 	data = past;
 	if (PcxHeader(c, data).bits_per_pixel() != 8) return 0x17;
 	const bool sixteen =
-		Surface(c, surface).delegated_surface(c) && civ3::direct<civ3::engine::screen_depth>(c) != 8;
+		Surface(c, surface).delegate_window(c) && civ3::direct<civ3::engine::screen_depth>(c) != 8;
 	return sixteen ? civ3::direct<civ3::engine::pcx_decode16>(c, surface, data, size, palette, first, count)
 	               : civ3::direct<civ3::engine::pcx_decode8>(c, surface, data, size, palette, first, count);
 }

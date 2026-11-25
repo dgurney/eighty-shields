@@ -20,6 +20,7 @@
 #include "civ3/engine/native/pcx.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/native/surface_drawing.h"
+#include "civ3/ui/controls.h"
 #include "civ3/ui/regions.h"
 #include "civ3/source_literals.h"
 #include "civ3/crt/runtime.h"
@@ -203,8 +204,9 @@ CIV3_ADAPTER(surface_init, civ3::engine::surface_init);
 uint32_t civ3::engine::surface_create(rc::Cpu& c, civ3::Surface s, uint32_t width, uint32_t height, uint32_t bits) {
 	civ3::surface_creating(c) = 1;
 	uint32_t r;
-	if (s.delegated_surface(c)) {
-		r = s.delegated_surface(c).create_delegated(c, width, height, 1, bits);
+	if (s.delegate_window(c)) {
+		const civ3::Window window(c, s.delegate_window(c).addr);
+		r = window.resize(c, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, bits);
 	} else {
 		r = civ3::direct<civ3::engine::surface_init>(c, civ3::Surface(c, s.addr), width, height, bits, 0, s.kind(),
 			0);

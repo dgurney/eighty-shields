@@ -337,7 +337,7 @@ uint32_t civ3::engine::surface_render_text_run(rc::Cpu& c, Surface surface, gadd
 				const uint32_t name = civ3::direct<ui::picker_selected_text>(c, picker);
 				const int32_t width =
 					std::max<int32_t>(static_cast<int32_t>(civ3::direct<surface_text_width>(c, surface, name)) + 30, 200);
-				const gaddr<void> parent = surface.delegate_window(c);
+				const gaddr<Window> parent = surface.delegate_window(c);
 				civ3::direct<ui::picker_create>(c, picker, x, y, width, 0x138, Window(c, parent.addr), 7);
 				const DrawingFont none(c, 0);
 				civ3::direct<surface_set_font>(c, picker.field().form().surface(),
