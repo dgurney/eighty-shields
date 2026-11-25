@@ -4,6 +4,8 @@
 #include "civ3/game/ai_diplomacy.h"
 #include "civ3/game/attitude.h"
 #include "civ3/game/biq/building.h"
+#include "civ3/game/biq/government.h"
+#include "civ3/game/biq/resource.h"
 #include "civ3/game/biq/worker_job.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
@@ -630,6 +632,54 @@ void test_worker_pollution(Harness& h) {
 	check("pollution_worker_already_there", already_here, 2);
 }
 
+void test_resource_roads(Harness& h) {
+	Context& ctx = h.ctx();
+	constexpr const char* save = "saves/rome_multiplayer.SAV";
+	h.load_save(save);
+	const City city = direct<map::city_at>(ctx, 48, 56);
+	h.require(city && city.name().get() == "Washington", "The saved map contains Washington");
+	const Player owner = player(ctx, city.owner());
+	constexpr int32_t x = 47, y = 57;
+	const Tile target = direct<map::tile_at>(ctx, x, y);
+	const int32_t resource = direct<tile::resource_visible_to>(ctx, target, owner.id());
+	const Scenario rules = the_scenario(ctx);
+	h.require(resource >= 0 && direct<biq::resource::is_tradable>(ctx, rules.resources()[resource]) &&
+	          !direct<cities::has_resource>(ctx, city, resource) &&
+	          !direct<trade_net::tile_connected>(ctx, the_trade_net(ctx), city, x, y),
+	          "The American resource is visible, tradable and unconnected");
+	int32_t worker_type = 0;
+	while (worker_type < rules.unit_type_count() && rules.unit_types()[worker_type].name().get() != "Worker")
+		++worker_type;
+	h.require(worker_type < rules.unit_type_count(), "The scenario has a Worker type");
+	// The debug unit creator (0x004e6cb0) can place a Worker in
+	// friendly territory. The worker-order caller supplies the city
+	// (0x00454270) and the route picker excludes resources with an
+	// assigned worker (0x00454700).
+	const auto spawn = [&](int32_t at_x, int32_t at_y) {
+		const Unit worker = direct<players::spawn_unit>(ctx, owner, worker_type, at_x, at_y, -1, -1, 1, 0, -1);
+		h.require(static_cast<bool>(worker), "A Worker can be placed on American territory");
+		return worker;
+	};
+	const Unit worker = spawn(city.x(), city.y());
+	const Scratch<uint32_t> work(ctx, city.addr);
+	h.set_game_rng(seed);
+	h.set_crt_rng(seed);
+	h.require(direct<units::ai_work_resource_route>(ctx, worker, work.ptr()), "The city worker finds the road job");
+	h.require(worker.goto_x() == x && worker.goto_y() == y, "The road order leads to the unconnected resource");
+	h.check("roads_from_the_city", Record().add("save", save).add("city", city.name().get())
+	        .add("cx", city.x().get()).add("cy", city.y().get()).add("resource", resource)
+	        .add("x", worker.goto_x().get()).add("y", worker.goto_y().get()).add("state", worker.state().get())
+	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+
+	const Unit at_resource = spawn(x, y);
+	h.set_game_rng(seed);
+	h.set_crt_rng(seed);
+	const bool duplicate = direct<units::ai_work_resource_route>(ctx, at_resource, work.ptr());
+	h.check("worker_already_assigned", Record().add("ordered", duplicate)
+	        .add("x", at_resource.goto_x().get()).add("y", at_resource.goto_y().get())
+	        .add("state", at_resource.state().get()).hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+}
+
 void test_worker_terrain(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_worker_jobs.SAV");
@@ -819,6 +869,36 @@ void test_unit_treasury_value(Harness& h) {
 		h.check("gold_" + std::to_string(gold), Record().add("unit", choice).add("gold", gold)
 		        .add("value", value).hex("rng", h.game_rng()));
 	}
+}
+
+void test_ai_rush_unit(Harness& h) {
+	Context& ctx = h.ctx();
+	constexpr const char* save = "saves/xerxes_espionage.SAV";
+	h.load_save(save);
+	constexpr int32_t id = 39;
+	const City city = find_city(the_city_list(ctx), id);
+	h.require(city && city.name().get() == "Tsingtao" &&
+	          !(the_game(ctx).human_players() & (1u << city.owner())), "The saved AI controls Tsingtao");
+	const Player ruler = player(ctx, city.owner());
+	const int32_t government = ruler.government();
+	h.require(the_scenario(ctx).governments()[government].hurrying() == biq::Government::paid,
+	          "The government hurries with gold");
+	const int32_t before = city.shields();
+	h.require(before > 0 && city.order().type() == City::unit, "Tsingtao already has shields toward a unit");
+	// The trade transfer (0x004c2350) can fund the AI's treasury.
+	// When an AI declares war (0x00448790), its cities use the
+	// production-and-hurry slot (0x00436a10).
+	constexpr int32_t standing_gold = 3000;
+	direct<players::set_treasury>(ctx, ruler, standing_gold);
+	h.set_game_rng(seed);
+	h.set_crt_rng(seed);
+	city.rush_unit(ctx);
+	const int32_t spent = standing_gold - (ruler.gold_key() + ruler.gold_rest());
+	h.check("paid_rush_unit", Record().add("save", save).add("city", city.name().get())
+	        .add("id", id).add("owner", ruler.id().get()).add("cities", ruler.city_count().get())
+	        .add("unit_type", city.order().id().get()).add("before", before)
+	        .add("shields", city.shields().get()).add("gold_spent", spent)
+	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
 }
 
 void test_production_wonder(Harness& h) {
@@ -2028,6 +2108,7 @@ CIV3_RULE_TEST("ai", "player_consider_mobilization", "0x00444b80", test_mobiliza
 CIV3_RULE_TEST("ai", "player_best_target_city", "0x00443f80", test_city_targets);
 CIV3_RULE_TEST("ai", "city_ai_choose_production", "0x0042c8a0", test_production_choice);
 CIV3_RULE_TEST("ai", "city_ai_unit_value", "0x0042c030", test_unit_treasury_value);
+CIV3_RULE_TEST("ai", "city_ai_rush_unit", "0x00436a10", test_ai_rush_unit);
 CIV3_RULE_TEST("ai", "city_ai_take_wonder", "0x00436d10", test_production_wonder);
 CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_city_sites);
 CIV3_RULE_TEST("ai", "game_city_site_value", "0x00442480", test_site_radius);
@@ -2056,6 +2137,7 @@ CIV3_RULE_TEST("ai", "unit_ai_air_danger_at", "0x0044b2a0", test_air_risk);
 CIV3_RULE_TEST("ai", "player_ai_tech_value_untradeable", "0x00448bf0", test_untradeable_technology);
 CIV3_RULE_TEST("ai", "city_best_worker_tile", "0x004362d0", test_worker_choices);
 CIV3_RULE_TEST("ai", "city_best_worker_tile", "0x004362d0", test_worker_pollution);
+CIV3_RULE_TEST("ai", "unit_ai_work_resource_route", "0x00454700", test_resource_roads);
 CIV3_RULE_TEST("ai", "city_ai_prefers_irrigation", "0x0042b820", test_worker_terrain);
 CIV3_RULE_TEST("ai", "city_assign_citizens", "0x00435520", test_governor_assignment);
 

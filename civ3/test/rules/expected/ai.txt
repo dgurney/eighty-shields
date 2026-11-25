@@ -288,3 +288,6 @@ ai game_city_site_value 0x00442480 friendly_neighbour | neighbor_x=47 neighbor_y
 ai game_city_site_value 0x00442480 foreign_neighbour | neighbor_x=47 neighbor_y=61 occupant=1 value=999992 rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_site_unclaimed 0x0044d450 across_wrapped_poles | north_x=50 south_x=51 south_y=99 free_before=true free_after=false four_away_free=false five_away_free=true rng=0x7fedcba9 crt_rng=0x7fedcba9
 ai unit_site_unclaimed 0x0044d450 across_flat_poles | north_x=50 south_x=51 south_y=99 free_before=true free_after=true four_away_free=false five_away_free=true rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai city_ai_rush_unit 0x00436a10 paid_rush_unit | save=saves/xerxes_espionage.SAV city=Tsingtao id=39 owner=4 cities=8 unit_type=135 before=22 shields=90 gold_spent=163 rng=0x54572848 crt_rng=0x7fedcba9
+ai unit_ai_work_resource_route 0x00454700 roads_from_the_city | save=saves/rome_multiplayer.SAV city=Washington cx=48 cy=56 resource=12 x=47 y=57 state=17 rng=0x7fedcba9 crt_rng=0x7fedcba9
+ai unit_ai_work_resource_route 0x00454700 worker_already_assigned | ordered=false x=-1 y=-1 state=0 rng=0x7fedcba9 crt_rng=0x7fedcba9
