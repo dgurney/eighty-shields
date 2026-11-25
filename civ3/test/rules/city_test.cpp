@@ -1,5 +1,6 @@
 #include "civ3/test/rules/harness.h"
 
+#include "civ3/game/biq/government.h"
 #include "civ3/game/biq/terrain.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
@@ -741,6 +742,71 @@ void test_hurry_price(Harness& h) {
 	h.require(human && rival, "Saved cities have both human and AI owners");
 }
 
+void test_hurry_payments(Harness& h) {
+	Context& ctx = h.ctx();
+	using biq::Government;
+	struct Case {
+		const char* name;
+		Government::Hurrying method;
+		int32_t treasury;
+		bool disorder;
+	};
+	constexpr Case cases[] = {
+		{"government_forbids_hurry", Government::no_hurrying, 1000, false},
+		{"paid_hurry_treasury_empty", Government::paid, 0, false},
+		{"paid_hurry_spends_gold", Government::paid, 1000, false},
+		{"forced_labor_spends_population", Government::forced_labor, 1000, false},
+		{"disordered_city_cannot_hurry", Government::forced_labor, 1000, true},
+	};
+	for (const Case& sample : cases) {
+		h.load_save("saves/benchmark_civ3complete.SAV");
+		const City city = find_city(the_city_list(ctx), 9);
+		h.require(city && city.name().get() == "Niagara Falls" && city.population().size() >= 4 &&
+		          !(the_game(ctx).human_players() & (1u << city.owner())) && !(city.status() & City::civil_disorder),
+		          "The saved AI city is large enough and starts out of disorder");
+		const Player owner = player(ctx, city.owner());
+		const Scenario scenario = the_scenario(ctx);
+		const Government government = scenario.governments()[static_cast<uint32_t>(owner.government().get())];
+		// The GOVT record allows all three settings (0x005e3e80).
+		RuleEdits<int32_t> rules;
+		rules.set(government.hurrying(), sample.method);
+		int32_t order = -1;
+		for (int32_t id = 0; id < scenario.unit_type_count(); ++id) {
+			const biq::UnitType type = scenario.unit_types()[static_cast<uint32_t>(id)];
+			if (type.population_cost() || type.defence() < 1 || type.unit_class() != biq::UnitType::land) continue;
+			if (!direct<cities::can_build_unit>(ctx, city, id, true, 0, false)) continue;
+			if (direct<players::unit_cost>(ctx, owner, id, false) < 2) continue;
+			order = id;
+			break;
+		}
+		h.require(order >= 0, "The city has a buildable ordinary defender");
+		direct<cities::set_production>(ctx, city, City::unit, order, 0u);
+		const int32_t cost = direct<cities::order_cost>(ctx, city);
+		// A city's stored production can reach one shield short of the
+		// order. A deal can spend the owner's last gold (0x004c2350).
+		direct<cities::set_shields>(ctx, city, cost - 1);
+		direct<players::set_treasury>(ctx, owner, sample.treasury);
+		if (sample.disorder) {
+			direct<cities::change_moods>(ctx, city, city.population().size().get(),
+			                             int32_t{Citizen::happy}, int32_t{Citizen::unhappy});
+			direct<cities::disorder>(ctx, city);
+			h.require((city.status() & City::civil_disorder) != 0, "The city enters civil disorder");
+		}
+		const int32_t population = city.population().size(), penalty = city.rush_unhappy_turns();
+		h.set_game_rng(0x7fedcba9);
+		h.set_crt_rng(0x7fedcba9);
+		// The AI city-turn path uses the same check and payment as
+		// city_hurry (0x004b6010), with no screen-player confirmation.
+		const bool allowed = direct<cities::can_hurry>(ctx, city, 0);
+		direct<cities::hurry>(ctx, city, 0);
+		h.check(sample.name, Record().add("eligible", allowed).add("shields_left", cost - city.shields())
+		        .add("gold_spent", sample.treasury - (owner.gold_key() + owner.gold_rest()))
+		        .add("citizens_spent", population - city.population().size())
+		        .add("unhappy_turns", city.rush_unhappy_turns() - penalty)
+		        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+	}
+}
+
 void test_culture_flip(Harness& h) {
 	Context& ctx = h.ctx();
 	struct Attempt {
@@ -923,6 +989,7 @@ CIV3_RULE_TEST("city", "city_disorder", "0x004bdff0", test_disorder_damage);
 CIV3_RULE_TEST("city", "city_culture_flip", "0x004b28d0", test_culture_flip);
 CIV3_RULE_TEST("city", "city_can_draft", "0x004b4dd0", test_draft);
 CIV3_RULE_TEST("city", "city_hurry_price", "0x004b50a0", test_hurry_price);
+CIV3_RULE_TEST("city", "city_hurry", "0x004b6010", test_hurry_payments);
 CIV3_RULE_TEST("city", "city_nationals_share", "0x004bb340", test_citizen_nationality);
 CIV3_RULE_TEST("city", "city_turns_to_build", "0x004bfd40", test_production_estimates);
 CIV3_RULE_TEST("city", "city_spawn_pollution", "0x004b2f80", test_pollution_placement);
