@@ -15,7 +15,7 @@ use crate::sessions::Session;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 /// What a run asks of each session, beyond playing it.
 #[derive(Clone, Default)]
@@ -539,19 +539,38 @@ pub fn all(jobs: &[Job], max: usize) -> Vec<Report> {
 /// The same, with `done` called with each job's place and report as soon as it has
 /// one: what it keeps of a job stays kept if a later one never ends.
 pub fn all_then(jobs: &[Job], max: usize, done: impl Fn(usize, &Report) + Sync) -> Vec<Report> {
+    all_until(jobs, max, |i, report| {
+        done(i, report);
+        false
+    }).into_iter().map(|r| r.expect("every job was played")).collect()
+}
+
+/// Stops taking replay units once a report satisfies `stop`. Started units
+/// finish, including any suffixes sharing the same prefix.
+pub fn all_until(jobs: &[Job], max: usize, stop: impl Fn(usize, &Report) -> bool + Sync) -> Vec<Option<Report>> {
     let units = units(jobs, groups(jobs), max);
     let results: Mutex<Vec<Option<Report>>> = Mutex::new(jobs.iter().map(|_| None).collect());
-    let drained = schedule(&units, max.clamp(1, jobs.len().max(1)), || crate::heavy::draining().is_some(), |unit| {
+    let found = AtomicBool::new(false);
+    let drained = AtomicBool::new(false);
+    schedule(&units, max.clamp(1, jobs.len().max(1)), || {
+        if crate::heavy::draining().is_some() {
+            drained.store(true, Ordering::Relaxed);
+            return true;
+        }
+        found.load(Ordering::Relaxed)
+    }, |unit| {
         play_unit(jobs, unit, &|id, r| {
-            done(id, &r);
+            if stop(id, &r) {
+                found.store(true, Ordering::Relaxed);
+            }
             results.lock().unwrap()[id] = Some(r);
         })
     });
     let results = results.into_inner().unwrap();
-    if drained {
+    if drained.into_inner() && results.iter().any(Option::is_none) {
         crate::heavy::exit_drained(&format!("playing {} of {} sessions", results.iter().flatten().count(), jobs.len()));
     }
-    results.into_iter().map(|r| r.expect("every job was played")).collect()
+    results
 }
 
 /// Plays the units on `threads` threads, each taking the next one as soon as it is
@@ -730,6 +749,22 @@ done
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
         path
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_matching_report_stops_later_replays() {
+        let dir = std::env::temp_dir().join(format!("civ3-golden-first-failure-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = fake_game(&dir, false);
+        let options = Options { work: dir.join("work"), fresh: true, ..Options::default() };
+        let sessions = ["before", "mismatch", "after"].map(|name| session_of(name, 1, "hash;quit"));
+        let jobs: Vec<Job> = sessions.iter().map(|s| Job { exe: &exe, session: s, options: &options, tag: String::new() }).collect();
+        let reports = all_until(&jobs, 1, |i, r| i == 1 && r.error.is_none());
+        assert!(reports[0].as_ref().is_some_and(|r| r.error.is_none()));
+        assert!(reports[1].as_ref().is_some_and(|r| r.error.is_none()));
+        assert!(reports[2].is_none());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     /// Plays a group from a shared prefix with the stand-in, and each session fresh.

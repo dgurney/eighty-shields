@@ -250,7 +250,7 @@ pub fn preflight(repo: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<St
 /// Plays the selected sessions on one build (`Civ3Remaster`) and checks every
 /// machine-independent hash against `tools/tests/golden-hashes.txt`.
 #[cfg(unix)]
-pub fn verify(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<String>>, base: &Options) -> Result<bool, String> {
+pub fn verify(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<String>>, base: &Options, first_failure: bool) -> Result<bool, String> {
     let recorded = load(&base.repo)?;
     let sp_all = sessions::load(&base.repo)?;
     let mp_all = mp::load(&base.repo)?;
@@ -264,12 +264,17 @@ pub fn verify(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<Stri
     let exe = build.join(check::ON);
     let mut failed = 0usize;
     let mut total_lines = 0usize;
+    let mut total_sessions = 0usize;
 
     if !sp_chosen.is_empty() {
         let o = Options { unset: true, memory: false, ..base.clone() };
         let jobs: Vec<Job> = sp_chosen.iter().map(|s| Job { exe: &exe, session: s, options: &o, tag: String::new() }).collect();
-        let reports = play::all(&jobs, o.jobs);
+        let reports = play::all_until(&jobs, o.jobs, |i, r| {
+            first_failure && r.error.is_none() && portable_lines(&r.lines) != recorded.sp[&sp_chosen[i].name].lines
+        });
         for (s, r) in sp_chosen.iter().zip(&reports) {
+            let Some(r) = r else { continue };
+            total_sessions += 1;
             if let Some(e) = &r.error {
                 eprintln!("FAIL sp/{}: {e}", s.name);
                 failed += 1;
@@ -286,6 +291,7 @@ pub fn verify(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<Stri
     }
 
     if !mp_chosen.is_empty() {
+        total_sessions += mp_chosen.len();
         let plays: Vec<mp::Play> = mp_chosen
             .iter()
             .enumerate()
@@ -320,7 +326,6 @@ pub fn verify(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<Stri
         }
     }
 
-    let total_sessions = sp_chosen.len() + mp_chosen.len();
     if failed == 0 {
         println!(
             "verify: {total_sessions} sessions matched ({} SP, {} MP, {total_lines} lines)",

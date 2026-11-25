@@ -265,10 +265,16 @@ impl Run {
                 let mut seen = BTreeSet::new();
                 let names: Vec<_> = ordered.iter().filter(|s| s.multiplayer == multiplayer && seen.insert(&s.name))
                     .map(|s| s.name.as_str()).collect();
-                // A running batch finishes before further sessions start.
-                for (batch, names) in names.chunks(heavy::jobs()).enumerate() {
+                // The SP scheduler shares fixture prefixes across the whole
+                // selection and stops starting work after a hash mismatch.
+                // In MP a running batch finishes before the next starts.
+                let batch_size = if multiplayer { heavy::jobs() } else { names.len().max(1) };
+                for (batch, names) in names.chunks(batch_size).enumerate() {
                     heavy::stop_if_draining("mutation sessions");
-                    let filters = [format!("--{kind}-only"), format!("--sessions={}", names.join(","))];
+                    let mut filters = vec![format!("--{kind}-only"), format!("--sessions={}", names.join(","))];
+                    if !multiplayer {
+                        filters.push("--first-failure".into());
+                    }
                     if let Some(session) = self.check_sessions(&filters, &log.join(format!("{kind}-{batch}.log")))? {
                         return Ok(session);
                     }

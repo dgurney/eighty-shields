@@ -33,7 +33,7 @@ pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessi
            golden mp check [--sessions=<session>,...] [--no-build] [--no-scribble] [build dir]
            golden mp list
            golden record [--no-build] [--no-scribble] [build dir]
-           golden verify [--sp-only | --mp-only] [--sessions=<session>,...] [--no-build] [build dir]
+           golden verify [--sp-only [--first-failure] | --mp-only] [--sessions=<session>,...] [--no-build] [build dir]
            golden roundtrip [--saves=<save>,...] [--no-build] [--keep=<dir>] [-v] [build dir]
            golden gate [--no-build] [<GCC build dir> <Clang build dir>]
            golden lock [--writes <dir>]... <what> -- <command>...
@@ -517,17 +517,23 @@ fn stop_cmd(argv: &[String]) -> i32 {
 /// `golden verify`, by a library call for the reference-free gate.
 #[cfg(unix)]
 pub fn verify_build(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<String>>, repo: &Path) -> Result<bool, String> {
+    verify_selected(build, sp_only, mp_only, only, repo, false)
+}
+
+#[cfg(unix)]
+fn verify_selected(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<String>>, repo: &Path, first_failure: bool) -> Result<bool, String> {
     let work = Work::new();
     let mut o = base_options(repo, &work.0);
     if let Some(g) = check::cached(build, "CIV3_DIR") {
         o.game = g.into();
     }
-    verify::verify(build, sp_only, mp_only, only, &o)
+    verify::verify(build, sp_only, mp_only, only, &o, first_failure)
 }
 
 #[cfg(unix)]
 fn verify_cmd(argv: &[String]) -> i32 {
     let (mut build_first, mut sp_only, mut mp_only) = (true, false, false);
+    let mut first_failure = false;
     let mut only = None;
     let mut positional = Vec::new();
     for a in argv {
@@ -535,6 +541,7 @@ fn verify_cmd(argv: &[String]) -> i32 {
             "--no-build" => build_first = false,
             "--sp-only" => sp_only = true,
             "--mp-only" => mp_only = true,
+            "--first-failure" => first_failure = true,
             _ => {
                 if let Some(v) = a.strip_prefix("--sessions=") {
                     only = Some(names_of(v));
@@ -549,6 +556,9 @@ fn verify_cmd(argv: &[String]) -> i32 {
     if sp_only && mp_only {
         die("--sp-only and --mp-only cannot be used together");
     }
+    if first_failure && !sp_only {
+        die("--first-failure requires --sp-only");
+    }
     let repo = repo_root();
     if let Err(e) = verify::preflight(&repo, sp_only, mp_only, &only) {
         die(&e);
@@ -561,7 +571,7 @@ fn verify_cmd(argv: &[String]) -> i32 {
     } else {
         Ok(())
     })
-    .and_then(|()| verify_build(&build, sp_only, mp_only, &only, &repo));
+    .and_then(|()| verify_selected(&build, sp_only, mp_only, &only, &repo, first_failure));
     heavy::release(lock);
     eprintln!("ran in {:.1}s", start.elapsed().as_secs_f64());
     match result {

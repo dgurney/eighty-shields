@@ -106,6 +106,9 @@ first. It then runs the rule groups and sessions that reached entries in the
 changed source file in the baseline, followed by the save round trips. Rule
 groups for a plant run in batches of up to `CIV3R_JOBS`, each with its own
 overlay. The first failing group in the batch's sorted order is the verdict.
+Single-player verification shares fixture prefixes across the selected
+sessions and stops starting replay work on the first hash mismatch. Started
+replays finish. Multiplayer verification stops between batches.
 A multiplayer session that kills a client can lose its coverage log and is
 always considered. Harmless changes go through all the checks.
 
