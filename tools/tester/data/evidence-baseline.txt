@@ -1448,8 +1448,6 @@ civ3/overrides.toml	flavors_reset:g:text_buffer+0x18	one-of:0,1
 civ3/overrides.toml	flavors_scalar_deleting_destructor:g:text_buffer+0x18	one-of:0,1
 civ3/overrides.toml	flavors_scalar_deleting_destructor:s0	only-of:1
 civ3/overrides.toml	flc_player_attach:s1	only-of:0
-civ3/overrides.toml	flc_player_decode:s0	only-of:0,7
-civ3/overrides.toml	flc_player_decode:s1	only-of:-1,0
 civ3/overrides.toml	flush_paint_messages:g:engine_pump_mask	only-of:0
 civ3/overrides.toml	font_create:s1	only-of:12
 civ3/overrides.toml	font_create:s2	only-of:0

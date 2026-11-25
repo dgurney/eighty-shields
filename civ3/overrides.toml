@@ -33418,7 +33418,12 @@ globals = { jgl = "drawing-jgl" }
 
 [flc_player_decode]
 address = 0x005f7dd0
-args = ["ecx=drawing-player", "only-of:0,7", "only-of:-1,0", "drawing-decode-target"]
+# The animation call at 0x00402694 reads the direction initialized at
+# 0x00406da9–0x00406de0. The leader animation computes its frame from the
+# file's counts before the decode at 0x004c83cf. Unit art also asks for
+# frame 1 at 0x005cca37.
+args = ["ecx=drawing-player", "span:0,7", "int32", "drawing-decode-target"]
+evidence = { s0 = [0x00402694, 0x00406da9, 0x00406de0, 0x005cca37] }
 level = "native"
 globals = { jgl = "drawing-jgl" }
 
