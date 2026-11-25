@@ -247,7 +247,7 @@ void make_continents(Cpu& c, Map map, int32_t count) {
 		map.continents()->delete_vector(c, delete_array);
 		map.continents().set(0);
 	}
-	map.unknown_230() = static_cast<uint16_t>(count);
+	map.stored_continent_count() = static_cast<uint16_t>(count);
 	if (!static_cast<uint32_t>(map.continent_count(c))) return;
 	const uint32_t n = static_cast<uint32_t>(map.continent_count(c));
 	map.continents() = new_continents(c, n);

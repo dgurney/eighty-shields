@@ -421,12 +421,11 @@ struct MapLayout {
 	uint8_t pad6[0x214 - 0x211];
 	gaddr<Continent> continents;       // 0x214, one per landmass, by a tile's `landmass`
 	// The landmasses, by id (vtable 0x0066a668, whose one slot is the list's
-	// scalar deleting destructor). Their count is unknown_230 where it is
-	// not 0, else last - free_count + 1 (continent_count, which the original
-	// inlines at some 40 places). The clear of the landmasses sets free_count
-	// to 0 and last to -1.
+	// scalar deleting destructor). The original count at 0x005dc360 uses
+	// stored_continent_count when positive and last - free_count + 1 while
+	// the list is being built. Clearing the list sets free_count to 0 and last to -1.
 	embed<IdList> landmasses;          // 0x218
-	uint16_t unknown_230;              // 0x230
+	uint16_t stored_continent_count;   // 0x230, set before allocating the array at 0x005d8bd9
 	uint8_t pad5[0x234 - 0x232];
 	uint32_t renderer;                 // 0x234, where the map's renderer starts (civ3/ui/map_renderer.h): its vtable
 };
@@ -451,7 +450,7 @@ static_assert(offsetof(MapLayout, world_record) == 0x1f4);
 static_assert(offsetof(MapLayout, unknown_210) == 0x210);
 static_assert(offsetof(MapLayout, continents) == 0x214);
 static_assert(offsetof(MapLayout, landmasses) == 0x218);
-static_assert(offsetof(MapLayout, unknown_230) == 0x230);
+static_assert(offsetof(MapLayout, stored_continent_count) == 0x230);
 static_assert(offsetof(MapLayout, renderer) == 0x234);
 static_assert(sizeof(MapLayout) <= 0x21104);
 
@@ -459,7 +458,7 @@ struct Map : View<Map, MapLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, world, landmass_regions, tile_regions, tile_count, jobs, tiles, resource_counts, largest_sea,
 	            height, civ_distance, civ_count, unknown_160, unknown_164, width, start_locations, seed, wrap_flags,
-	            world_record, unknown_210, continents, landmasses, unknown_230, renderer)
+	            world_record, unknown_210, continents, landmasses, stored_continent_count, renderer)
 
 	// wrap_flags: the map wraps around east to west, and north to south. The
 	// constructor sets 5, so bit 2 is set too; what it means is not known.
@@ -578,10 +577,9 @@ CIV3_GLOBAL(the_map, map, Map);
 CIV3_GLOBAL(dummy_tile, dummy_tile, Tile);
 CIV3_GLOBAL(tile_rules_map, tile_map, gaddr<Map>);
 
-// The count of the map's landmasses (MapLayout::unknown_230), compared
-// signed by the original's callers.
+// The count of the map's landmasses, compared signed by the original's callers.
 inline int32_t continent_count(const Map& map) {
-	if (const uint16_t n = map.unknown_230()) return n;
+	if (const uint16_t n = map.stored_continent_count()) return n;
 	const uint32_t free = static_cast<uint32_t>(map.landmasses().free_count().get());
 	const uint32_t last = static_cast<uint32_t>(map.landmasses().last().get());
 	return static_cast<int32_t>(last - free + 1);

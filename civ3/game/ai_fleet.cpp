@@ -573,7 +573,7 @@ void ai_air_transport(Cpu& c, Unit u) {
 	const IdList cities = the_city_list(c);
 	const civ3::Bytes homes(civ3::player(c, u32(u.owner())).unknown_1608());
 	const auto landmasses = [&] {
-		const uint16_t n = civ3::the_map(c).unknown_230();
+		const uint16_t n = civ3::the_map(c).stored_continent_count();
 		return n ? int32_t{n}
 		         : static_cast<int32_t>(u32(civ3::the_map(c).landmasses().last()) -
 		                                u32(civ3::the_map(c).landmasses().free_count()) + 1);
@@ -860,7 +860,7 @@ void ai_air_bombard(Cpu& c, Unit u) {
 	const IdList units = the_unit_list(c);
 	const IdList bases = civ3::airbases(c);
 	const auto landmasses = [&] {
-		const uint16_t n = civ3::the_map(c).unknown_230();
+		const uint16_t n = civ3::the_map(c).stored_continent_count();
 		return n ? int32_t{n}
 		         : static_cast<int32_t>(u32(civ3::the_map(c).landmasses().last()) -
 		                                u32(civ3::the_map(c).landmasses().free_count()) + 1);
@@ -1078,7 +1078,7 @@ void ai_carrier(Cpu& c, Unit u) {
 	if (bombers()) {
 		const IdList cities = the_city_list(c);
 		const auto landmasses = [&] {
-			const uint16_t n = civ3::the_map(c).unknown_230();
+			const uint16_t n = civ3::the_map(c).stored_continent_count();
 			return n ? int32_t{n}
 			         : static_cast<int32_t>(u32(civ3::the_map(c).landmasses().last()) -
 			                                u32(civ3::the_map(c).landmasses().free_count()) + 1);
@@ -1244,7 +1244,7 @@ void ai_naval_missile(Cpu& c, Unit u) {
 		int32_t best = 9999;
 		City found{c, 0};
 		const auto landmasses = [&] {
-			const uint16_t n = civ3::the_map(c).unknown_230();
+			const uint16_t n = civ3::the_map(c).stored_continent_count();
 			return n ? int32_t{n}
 			         : static_cast<int32_t>(u32(civ3::the_map(c).landmasses().last()) -
 			                                u32(civ3::the_map(c).landmasses().free_count()) + 1);
@@ -1421,7 +1421,7 @@ void ai_naval_power(Cpu& c, Unit u) {
 		return direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), x, y, u, u.owner(), flags, len);
 	};
 	const auto landmasses = [&] {
-		const uint16_t n = civ3::the_map(c).unknown_230();
+		const uint16_t n = civ3::the_map(c).stored_continent_count();
 		return n ? int32_t{n}
 		         : static_cast<int32_t>(u32(civ3::the_map(c).landmasses().last()) -
 		                                u32(civ3::the_map(c).landmasses().free_count()) + 1);
@@ -1979,7 +1979,7 @@ void ai_naval_transport(Cpu& c, Unit u) {
 		const bool attackers = count_with(0xd, u.id(), -1, -1) > 0;
 		int32_t fewest = 9999, site_x = -1, site_y = -1, tx = -1, ty = -1;
 		const auto landmasses = [&] {
-			const uint16_t n = civ3::the_map(c).unknown_230();
+			const uint16_t n = civ3::the_map(c).stored_continent_count();
 			return n ? int32_t{n}
 			         : static_cast<int32_t>(u32(civ3::the_map(c).landmasses().last()) -
 			                                u32(civ3::the_map(c).landmasses().free_count()) + 1);
@@ -2066,7 +2066,7 @@ void ai_naval_transport(Cpu& c, Unit u) {
 		captives = k && k.owner() == u.owner() && k.captive_race() != -1 && direct_at<map::city_at>(c, depth, k.x(), k.y());
 	}
 	const auto landmasses = [&] {
-		const uint16_t n = civ3::the_map(c).unknown_230();
+		const uint16_t n = civ3::the_map(c).stored_continent_count();
 		return n ? int32_t{n}
 		         : static_cast<int32_t>(u32(civ3::the_map(c).landmasses().last()) -
 		                                u32(civ3::the_map(c).landmasses().free_count()) + 1);

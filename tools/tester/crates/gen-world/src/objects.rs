@@ -203,7 +203,7 @@ pub const WORLD_MAP_EDGES: [(i64, i64, i64); 7] = [(16, 16, 0), (16, 16, 1), (16
 /// A map of tiles with a vtable of callbacks (map-tiles): its tile counts.
 pub const MAP_TILES_EDGES: [(i64, i64); 4] = [(16, 16), (18, 16), (16, 20), (24, 18)];
 /// Its bytes, on to the fields of its landmasses' count (map.h's landmasses.free_count,
-/// landmasses.last and unknown_230).
+/// landmasses.last and stored_continent_count).
 pub const MAP_TILES_SIZE: i64 = 0x234;
 pub const MAP_LANDMASS_LOW: i64 = 0x224;
 pub const MAP_LANDMASS_HIGH: i64 = 0x228;
@@ -1087,8 +1087,8 @@ pub fn trade_city_object(rng: &mut Random, lay: &mut Layout, st: &mut State) -> 
 /// A map whose tiles' vtable holds the callbacks of `k` (map-tiles), as map_object's: of
 /// MAP_TILES_EDGES[edge]'s size or a small one, with as many tiles as its size gives, each one
 /// of a pool of world::method_tile's, and random bytes but for its tile count and tiles, its
-/// landmasses' count: none or a few, by unknown_230, or where that is 0 by landmasses.last -
-/// landmasses.free_count + 1, and its landmasses (MAP_CONTINENTS_MAX of random bytes); its
+/// landmasses' count: none or a few, by stored_continent_count, or where that is 0 by
+/// landmasses.last - landmasses.free_count + 1, and its landmasses (MAP_CONTINENTS_MAX of random bytes); its
 /// WRLD record and its landmasses' list as the constructor makes them; its own vtable has
 /// map_record at 0x8c, and its resources' counts are MAP_RESOURCES random ints or now and then
 /// null.

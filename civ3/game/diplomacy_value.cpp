@@ -126,7 +126,7 @@ int32_t players_in_game(Cpu& c) {
 }
 // The map's count of landmasses, as map::continent_count gives it.
 int32_t landmass_count(const Cpu& c) {
-	const uint16_t n = civ3::the_map(c).unknown_230();
+	const uint16_t n = civ3::the_map(c).stored_continent_count();
 	return n ? int32_t{n}
 	         : static_cast<int32_t>(u32(civ3::the_map(c).landmasses().last()) -
 	                                u32(civ3::the_map(c).landmasses().free_count()) + 1);

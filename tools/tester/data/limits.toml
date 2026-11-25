@@ -5488,7 +5488,7 @@ why = "a place's y, as map_minimap_place:s0's (0x0058e63d's word)"
 lo = 0
 hi = 65535
 evidence = [0x00538750, 0x005eb580, 0x005eb7d0]
-why = "a count of the map's landmasses, which game_resize_continents's callers (map_generate.cpp, map_scenario.cpp) take from continent_count: the landmasses map_find_landmasses found, or the CONT section's records, unknown_230 a word"
+why = "a count of the map's landmasses, which game_resize_continents's callers (map_generate.cpp, map_scenario.cpp) take from continent_count: the landmasses map_find_landmasses found, or the CONT section's records, stored_continent_count a word"
 
 ["main_screen_civ_destroyed:s0"]
 lo = 1

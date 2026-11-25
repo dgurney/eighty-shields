@@ -32,7 +32,7 @@ Map map_of(Cpu& c, const DataIO& io) { return {c, io.addr - static_cast<uint32_t
 // The map's parts as the record has them: the landmasses' count, the WMAP
 // fields from largest_sea to wrap_flags, and the map's own, its WCHR
 // record's fields.
-constexpr civ3::SavedRange<Map> count_part = CIV3_SAVED(Map, unknown_230, unknown_230);
+constexpr civ3::SavedRange<Map> count_part = CIV3_SAVED(Map, stored_continent_count, stored_continent_count);
 constexpr civ3::SavedRange<Map> wmap_part = CIV3_SAVED(Map, largest_sea, wrap_flags);
 constexpr civ3::SavedRange<Map> own_part = CIV3_SAVED(Map, world.value.aridity, world.value.world_size);
 

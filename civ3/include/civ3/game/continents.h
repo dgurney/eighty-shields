@@ -47,7 +47,7 @@ namespace civ3::map {
 // not null. Returns it, or none where its allocation failed.
 Continent landmass_list_add(rc::Cpu& c, IdList list, gaddr<int32_t> id_out);
 // The array by a tile's `landmass` made anew for the landmasses the map
-// counts, `count` kept as their count (unknown_230).
+// counts, `count` kept as their count (stored_continent_count).
 void make_continents(rc::Cpu& c, Map map, int32_t count);
 // Slot 0x1c: no array of landmasses, none counted, and largest_sea -1.
 void clear_continents(rc::Cpu& c, Map map);

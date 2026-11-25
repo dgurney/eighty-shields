@@ -12,11 +12,11 @@
 //!   record lookup (0x8c); its resources' counts are one per GOOD record, or none. Its
 //!   landmasses are in one of the two phases a game leaves them in (`phase`, or either):
 //!   `building`, between the clear and the completion of the CONT section's reader or the
-//!   landmasses' search, with none counted (unknown_230 0), no array and a few in the list by
-//!   id, whose capacity its additions double from 1; or `finished`, after the completion,
-//!   their count in unknown_230 and their array of as many (new[], with its count before it),
-//!   the list emptied (its slots kept, or none from the constructor). No slot of the list is
-//!   ever free (scenario_life.rs's landmasses).
+//!   landmasses' search, with stored_continent_count zero, no array and a few in the list
+//!   by id, whose capacity its additions double from 1; or `finished`, after the completion,
+//!   with the stored count and the same number of records in the array. The list is emptied,
+//!   with its slots kept or none from the constructor. No slot of the list is ever free
+//!   (scenario_life.rs's landmasses).
 //! - landmass-list[:phase]: such a map's list by id.
 //! - slot-count: the count of tiles that the allocation (slot 0x00) is asked for: the map's
 //!   own (slot 0x04's half its width times its height), or a TILE section's count, which its
@@ -161,8 +161,7 @@ const WORLD_RECORD_GUESTS: &[(&str, Option<i64>)] = &[
 ];
 // The map's WRLD FOURCC, which its constructor gives its world_record and a save's records have.
 const WRLD: i64 = 0x444C5257;
-// The map's landmasses' array (MapLayout::continents) and count (unknown_230), largest_sea,
-// and the tiles' territory.
+// The map's continents array, stored_continent_count and largest_sea, and the tiles' territory.
 const MAP_LARGEST_SEA: i64 = 0x150;
 const MAP_RENDERER: i64 = 0x234;
 const MAP_WORLD_RECORD: i64 = 0x1F4;

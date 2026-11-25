@@ -548,7 +548,7 @@ battle_shown = { address = 0x00a281cc }
 nearest_city_steps = { address = 0x009c34e8 }
 map = { address = 0x009c736c, size = 0x1f4, container = { type = "civ3::MapLayout", header = "civ3/game/map.h", prefix = "map_" } }
 # The map's landmass count's fields (map.h's landmasses.free_count,
-# landmasses.last and unknown_230), which the diplomacy's shared landmass
+# landmasses.last and stored_continent_count), which the diplomacy's shared landmass
 # reads at their addresses (the tester's map-world map is shorter than they
 # are).
 map_landmass_free_count = { address = 0x009c7590 }

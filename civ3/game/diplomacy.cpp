@@ -112,7 +112,7 @@ bool can_trade_communications(Cpu& c, Player p, int32_t q) { return either_knows
 // Whether both have cities on one of the map's landmasses (as many as
 // map::continent_count gives).
 bool shares_landmass(Cpu& c, Player p, int32_t q) {
-	const uint16_t n = civ3::the_map(c).unknown_230();
+	const uint16_t n = civ3::the_map(c).stored_continent_count();
 	const int32_t count = n ? int32_t{n}
 	                        : static_cast<int32_t>(u32(civ3::the_map(c).landmasses().last()) -
 	                                               u32(civ3::the_map(c).landmasses().free_count()) + 1);
