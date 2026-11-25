@@ -46,7 +46,7 @@ constexpr int32_t timescale_units[7] = {50, 40, 25, 20, 10, 5, 2};
 civ3::biq::GameSetup civ3::game::biq_game_setup_construct(rc::Cpu& c, const civ3::biq::GameSetup g) {
 	g.playable_civs() = nullptr;
 	g.civ_alliances() = nullptr;
-	g.unknown_b0() = 0;
+	g.fantasy_mode() = 0;
 	civ3::direct<civ3::biq::game_setup::reset>(c, civ3::biq::GameSetup(c, g.addr));
 	return g;
 }
@@ -81,7 +81,7 @@ uint32_t civ3::biq::game_setup::destruct(rc::Cpu& c, GameSetup g) {
 // reset(): the defaults of a new scenario, as the editor's [guess]: every
 // civilization's alliances and arrays gone, the standard timescale from 4000
 // BC, the victory points, no folders, alliances or plague but its name, and
-// the multiplayer times. Leaves unknown_b0 and search_path. Returns nothing.
+// the multiplayer times. Leaves fantasy_mode and search_path. Returns nothing.
 uint32_t civ3::biq::game_setup::reset(rc::Cpu& c, GameSetup g) {
 	g.use_default_rules() = 1;
 	g.default_victory_conditions() = 1;
@@ -281,7 +281,7 @@ int32_t civ3::biq::game_setup::read(rc::Cpu& c, GameSetup g, gaddr<CrtFile> file
 	          {g.domination_terrain_percent().addr, 4}, {g.domination_population_percent().addr, 4},
 	          {g.wonder_vp().addr, 4}, {g.defeating_unit_vp().addr, 4}, {g.advancement_vp().addr, 4},
 	          {g.city_conquest_vp().addr, 4}, {g.victory_location_vp().addr, 4},
-	          {g.capture_special_unit_vp().addr, 4}, {g.unknown_b0().addr, 4}});
+	          {g.capture_special_unit_vp().addr, 4}, {g.fantasy_mode().addr, 4}});
 	if (!in.field(g.unknown_1a72().addr, 1)) g.unknown_1a72() = 0;
 	in.field(g.alliance_names().addr, 0x500);
 	in.field(g.alliance_wars().addr, 0x64);
@@ -414,7 +414,7 @@ int32_t civ3::biq::game_setup::write(rc::Cpu& c, GameSetup g, gaddr<CrtFile> fil
 	w.fields(g.victory_point_limit(), g.city_elimination_count(), g.one_city_culture_win_limit(),
 	         g.all_cities_culture_win_limit(), g.domination_terrain_percent(), g.domination_population_percent(),
 	         g.wonder_vp(), g.defeating_unit_vp(), g.advancement_vp(), g.city_conquest_vp(), g.victory_location_vp(),
-	         g.capture_special_unit_vp(), g.unknown_b0(), g.unknown_1a72(), g.alliance_names(), g.alliance_wars(),
+	         g.capture_special_unit_vp(), g.fantasy_mode(), g.unknown_1a72(), g.alliance_names(), g.alliance_wars(),
 	         g.alliance_victory_type(), g.plague_name(), g.permit_plagues(), g.plague_earliest_start(),
 	         g.plague_variation(), g.plague_duration(), g.plague_strength(), g.plague_grace_period(),
 	         g.plague_max_occurrences(), g.unknown_1b94(), g.unknown_name(), g.respawn_flag_units(),

@@ -19,7 +19,8 @@
 //!   each folder;
 //! - paths-folders (a global): the scenario's search folders, separated by ';' (none,
 //!   one, two, empty ones between, before and after them, one that ends in '\');
-//! - paths-fantasy (a global): the flag of a fantasy scenario, 0 or 1;
+//! - paths-fantasy (a global): an unchecked GAME dword at 0x005e2be6.
+//!   Only 1 selects the Fantasy search folder (0x005987b4);
 //! - paths-fantasy-folder (a global): the resolver's fantasy folder, which it clears:
 //!   random bytes;
 //! - paths-name: a file's name for the resolver, whose candidates are the names of most
@@ -62,7 +63,7 @@ pub const PTW_ROOTS: [&[u8]; 3] = [b"p\\", b"p", b"..\\Civ3PTW\\"];
 /// relative ones of the same folders.
 pub const DEFAULT_ROOTS: [&[u8]; 4] = [b"..\\", b"..\\Civ3PTW\\", b"C:\\Civ3\\", b"C:\\Civ3\\civ3PTW\\"];
 pub const SEARCH_FOLDERS: [&[u8]; 6] = [b"", b"a", b"a;b", b"b\\;a", b"a;;b", b";a;"];
-pub const FANTASY: [i64; 2] = [0, 1];
+pub const FANTASY: [i64; 6] = [i32::MIN as i64, -1, 0, 1, 2, i32::MAX as i64];
 pub const NAMES: [&[u8]; 3] = [b"f", b"x\\f", b""];
 pub const SCENARIO_FILES: [&[u8]; 12] = [
     b"s.biq", b"S.BIQ", b"d\\s.biq", b"s", b"s\\", b"", b"a.b\\c", b"..\\x",
@@ -295,7 +296,11 @@ pub fn value(rng: &mut Random, lay: &mut Layout, st: &mut State, w: Option<&mut 
         }
         "paths-fantasy" => Val::Int(match edge {
             Some(e) => FANTASY[e],
-            None => rng.choice(&[0, 1, 1]),
+            None => match rng.getrandbits(2) {
+                0 => i64::from(rng.getrandbits(32) as i32),
+                1 => 0,
+                _ => 1,
+            },
         }),
         // Random bytes, which the resolver clears: the driver's fill.
         "paths-fantasy-folder" => Val::Bytes(Sparse::new(FOLDERS_SIZE as usize)),

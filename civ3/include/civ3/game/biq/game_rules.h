@@ -49,7 +49,7 @@ struct GameSetupLayout {
 	int32_t victory_location_vp;       // 0x00a4
 	int32_t capture_special_unit_vp;   // 0x00a8
 	int32_t gold_for_capture;          // 0x00ac
-	int32_t unknown_b0;                // 0x00b0, the constructor's 0, not reset's; 1 makes "Fantasy" a search folder
+	int32_t fantasy_mode;             // 0x00b0, 1 selects Fantasy assets and music (0x005987b4, 0x00536268)
 	char search_folders[0x1450];       // 0x00b4, the scenario's folders, separated by ';'
 	char alliance_names[5][256];       // 0x1504
 	int32_t alliance_wars[5][5];       // 0x1a04, 1 where the alliances are at war
@@ -108,7 +108,7 @@ static_assert(offsetof(GameSetupLayout, city_conquest_vp) == 0x00a0);
 static_assert(offsetof(GameSetupLayout, victory_location_vp) == 0x00a4);
 static_assert(offsetof(GameSetupLayout, capture_special_unit_vp) == 0x00a8);
 static_assert(offsetof(GameSetupLayout, gold_for_capture) == 0x00ac);
-static_assert(offsetof(GameSetupLayout, unknown_b0) == 0x00b0);
+static_assert(offsetof(GameSetupLayout, fantasy_mode) == 0x00b0);
 static_assert(offsetof(GameSetupLayout, search_folders) == 0x00b4);
 static_assert(offsetof(GameSetupLayout, alliance_names) == 0x1504);
 static_assert(offsetof(GameSetupLayout, alliance_wars) == 0x1a04);
@@ -145,7 +145,7 @@ struct GameSetup : View<GameSetup, GameSetupLayout> {
 	            turns_per_timescale_part, time_units_per_turn, victory_point_limit, city_elimination_count,
 	            one_city_culture_win_limit, all_cities_culture_win_limit, domination_terrain_percent,
 	            domination_population_percent, wonder_vp, defeating_unit_vp, advancement_vp, city_conquest_vp,
-	            victory_location_vp, capture_special_unit_vp, gold_for_capture, unknown_b0, search_folders,
+	            victory_location_vp, capture_special_unit_vp, gold_for_capture, fantasy_mode, search_folders,
 	            alliance_names, alliance_wars, alliance_victory_type, respawn_flag_units, capture_any_flag,
 	            map_visible, unknown_1a72, plague_name, permit_plagues, plague_earliest_start, plague_variation,
 	            plague_duration, plague_strength, plague_grace_period, plague_max_occurrences, unknown_1b90,

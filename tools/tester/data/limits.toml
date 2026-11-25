@@ -2406,14 +2406,16 @@ hi = 361
 why = "a tile around another, as the rivers' code passes it on the map (a map is 16..362 tiles high)"
 
 ["g:scenario_fantasy"]
-values = [0, 1]
-evidence = [0x00598580]
-why = "the GAME record's unknown_b0, a flag the scenario's file holds: 1 makes the resolver (scenario_resolve, 0x00598580) search \"Fantasy\" too; a scenario made in the editor has it either way (the install's files, a sample, have it 0)"
+lo = -2147483648
+hi = 2147483647
+evidence = [0x005e2be6, 0x005987b4, 0x00536268]
+why = "the GAME reader takes the dword at +0xb0 without checking it. Only 1 enables the Fantasy search folder and music"
 
-["scenario|game_setup.unknown_b0"]
-values = [0, 1]
-evidence = [0x00598580]
-why = "the GAME record's unknown_b0, a flag the scenario's file holds: 1 makes the resolver (scenario_resolve, 0x00598580) search \"Fantasy\" too; a scenario made in the editor has it either way (the install's files, a sample, have it 0)"
+["scenario|game_setup.fantasy_mode"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x005e2be6, 0x005987b4, 0x00536268]
+why = "the GAME reader takes the dword at +0xb0 without checking it. Only 1 enables the Fantasy search folder and music"
 
 ["kind:bombard-direction"]
 lo = 1

@@ -184,7 +184,7 @@ uint32_t civ3::game::initialize_map_music(rc::Cpu& c, uint32_t player, uint32_t 
 	else {
 		const int32_t race = civ3::player(c, player).race();
 		const int32_t culture = scenario.civilizations()[static_cast<uint32_t>(race)].culture_group();
-		const bool fantasy = scenario.game_setup().unknown_b0() == 1;
+		const bool fantasy = scenario.game_setup().fantasy_mode() == 1;
 		const auto track_at = [&](uint32_t i) { return fantasy ? fantasy_music_names(c)[i] : music_names(c)[era][i]; };
 		const MusicTrack own = track_at(static_cast<uint32_t>(culture));
 		const int32_t introductions = introduction && !fantasy ? own.introduction_count().get() : 0;

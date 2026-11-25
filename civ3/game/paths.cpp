@@ -229,7 +229,7 @@ civ3::gaddr<char> civ3::paths::scenario_resolve(rc::Cpu& c, Scenario scenario, g
 	const Text<sizeof(biq::GameSetupLayout::search_path)> search_path = the_scenario(c).game_setup().search_path();
 	const Bytes fantasy(c, search_path.addr);
 	fantasy.fill(0, search_path.count);
-	if (static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario(c).game_setup().unknown_b0().get())) == 1) {
+	if (civ3::the_scenario(c).game_setup().fantasy_mode() == 1) {
 		put(fantasy, "Fantasy");
 		if (in("Fantasy")) return found.ptr<char>();
 	}
