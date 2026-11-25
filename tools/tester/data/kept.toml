@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "40dfc9a4436847a13e0a1a658ef81b90cb08be8bd4ebf94c046125d49020377f" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "c9924aa9a55e6e2b9039bca0a1031827bdf840d25eb9f69b657e90b7bb30df01" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -5142,8 +5142,8 @@ unit_ai_take_captive_home = { frame = [], registers = [] }
 unit_ai_target_value = { frame = [], registers = [] }
 unit_ai_tile_value = { frame = [], registers = [] }
 unit_ai_upgrade = { frame = [], registers = [] }
-unit_ai_wait_for_aircraft = { frame = [], registers = [] }
 unit_ai_wait_for_escorts = { frame = [], registers = [] }
+unit_ai_wait_for_ready_escorts = { frame = [], registers = [] }
 unit_ai_work = { frame = [], registers = [] }
 unit_ai_work_city_tile = { frame = [], registers = [] }
 unit_ai_work_fortress = { frame = [], registers = [] }

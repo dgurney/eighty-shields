@@ -120,7 +120,7 @@ bool ai_board_here(rc::Cpu& c, Unit u);
 // elsewhere (or, of ability 0x1e, for none at all); and, by pillaging its
 // tile where that pays, for its wounded escorters there that can heal, as
 // many as the unhurt.
-bool ai_wait_for_aircraft(rc::Cpu& c, Unit u);
+bool ai_wait_for_ready_escorts(rc::Cpu& c, Unit u);
 bool ai_wait_for_escorts(rc::Cpu& c, Unit u);
 // Its go-to to the tile within 4 that it reaches and its slot 0x30 values
 // most, more than its own: whether it set one.
@@ -273,7 +273,7 @@ CIV3_NATIVE(thiscall, civ3::units::ai_seek_airbase, unit_ai_seek_airbase);
 CIV3_NATIVE(thiscall, civ3::units::ai_seek_radar_tower, unit_ai_seek_radar_tower);
 CIV3_NATIVE(thiscall, civ3::units::ai_find_carrier, unit_ai_find_carrier);
 CIV3_NATIVE(thiscall, civ3::units::ai_board_here, unit_ai_board_here);
-CIV3_NATIVE(thiscall, civ3::units::ai_wait_for_aircraft, unit_ai_wait_for_aircraft);
+CIV3_NATIVE(thiscall, civ3::units::ai_wait_for_ready_escorts, unit_ai_wait_for_ready_escorts);
 CIV3_NATIVE(thiscall, civ3::units::ai_wait_for_escorts, unit_ai_wait_for_escorts);
 CIV3_NATIVE(thiscall, civ3::units::ai_seek_best_tile, unit_ai_seek_best_tile);
 CIV3_NATIVE(thiscall, civ3::units::ai_can_form_army, unit_ai_can_form_army);

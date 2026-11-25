@@ -15108,7 +15108,7 @@ returns = "none"
 level = "native"
 states = 1024
 
-[unit_ai_wait_for_aircraft]
+[unit_ai_wait_for_ready_escorts]
 address = 0x0044e520
 args = ["ecx=found-unit"]
 globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }

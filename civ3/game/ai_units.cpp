@@ -2578,7 +2578,7 @@ bool ai_board_here(Cpu& c, Unit u) {
 // esp. One with no moves left (clamped to 0 to 9999) or elsewhere keeps it
 // waiting, fortified; so does none for one of ability 0x1e. The original
 // asks a ready one's moves and place again before it counts it.
-bool ai_wait_for_aircraft(Cpu& c, Unit u) {
+bool ai_wait_for_ready_escorts(Cpu& c, Unit u) {
 	constexpr uint32_t depth = 4;
 	const gaddr<int32_t> walk = civ3::Frame(c).local<int32_t>(4).ptr();
 	const IdList units = the_unit_list(c);
@@ -2693,7 +2693,7 @@ CIV3_ADAPTER(unit_ai_seek_airbase, civ3::units::ai_seek_airbase);
 CIV3_ADAPTER(unit_ai_seek_radar_tower, civ3::units::ai_seek_radar_tower);
 CIV3_ADAPTER(unit_ai_find_carrier, civ3::units::ai_find_carrier);
 CIV3_ADAPTER(unit_ai_board_here, civ3::units::ai_board_here);
-CIV3_ADAPTER(unit_ai_wait_for_aircraft, civ3::units::ai_wait_for_aircraft);
+CIV3_ADAPTER(unit_ai_wait_for_ready_escorts, civ3::units::ai_wait_for_ready_escorts);
 CIV3_ADAPTER(unit_ai_wait_for_escorts, civ3::units::ai_wait_for_escorts);
 CIV3_ADAPTER(unit_ai_seek_best_tile, civ3::units::ai_seek_best_tile);
 CIV3_ADAPTER(unit_ai_can_form_army, civ3::units::ai_can_form_army);

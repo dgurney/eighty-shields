@@ -1037,7 +1037,7 @@ void ai_carrier(Cpu& c, Unit u) {
 		civ3::direct_at<civ3::units::set_escortee>(c, depth, u, -1);
 		u.step_at(c, depth, direction, false);
 	};
-	if (direct_at<ai_wait_for_aircraft>(c, depth, u)) return;
+	if (direct_at<ai_wait_for_ready_escorts>(c, depth, u)) return;
 	const int32_t next = static_cast<int8_t>(direct_at<pop_next_move>(c, depth, u));
 	if (next > 0) {
 		u.step_at(c, depth, next, false);
@@ -1221,7 +1221,7 @@ void ai_naval_missile(Cpu& c, Unit u) {
 		civ3::direct_at<civ3::units::set_escortee>(c, depth, u, -1);
 		u.step_at(c, depth, d, false);
 	};
-	if (direct_at<ai_wait_for_aircraft>(c, depth, u)) return;
+	if (direct_at<ai_wait_for_ready_escorts>(c, depth, u)) return;
 	const int32_t next = static_cast<int8_t>(direct_at<pop_next_move>(c, depth, u));
 	if (next > 0) {
 		u.step_at(c, depth, next, false);
@@ -1822,7 +1822,7 @@ void ai_naval_transport(Cpu& c, Unit u) {
 		clear_target();
 		return fortify();
 	}
-	if (direct_at<ai_wait_for_aircraft>(c, depth, u)) return;
+	if (direct_at<ai_wait_for_ready_escorts>(c, depth, u)) return;
 	civ3::Frame(c).local<int32_t>(0x2c) = static_cast<int8_t>(direct_at<pop_next_move>(c, depth, u));
 	int32_t direction = civ3::Frame(c).local<int32_t>(0x2c);
 	const auto alive_after = [&] {
