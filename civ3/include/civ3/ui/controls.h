@@ -69,7 +69,7 @@ struct WindowLayout {
 	gaddr<int8_t> title;               // 0x14c, a block of the heap, or null
 	uint32_t caption_buttons[3];       // 0x150, owned window buttons or null
 	uint32_t refreshed_with;           // 0x15c, a window refreshed as it opens, or null [guess]
-	uint32_t unknown_160;              // 0x160
+	uint32_t client_background_color;  // 0x160, the fill at 0x0060822f
 	uint32_t title_font;               // 0x164
 	uint32_t background_sprite;        // 0x168
 	uint32_t background_color;         // 0x16c
@@ -84,8 +84,8 @@ struct WindowLayout {
 	uint32_t frame_dark;               // 0x190
 	int32_t frame_margin;              // 0x194
 	int32_t title_indent;              // 0x198
-	uint32_t unknown_19c;              // 0x19c
-	uint32_t unknown_1a0;              // 0x1a0
+	gaddr<Surface> client_background_surface; // 0x19c, the source at 0x006081cf
+	uint32_t center_client_background; // 0x1a0, nonzero selects one image at 0x00608309
 	int32_t minimum_frame_width;       // 0x1a4, combined corner sprite widths
 	int32_t minimum_frame_height;      // 0x1a8, combined corner sprite heights
 	// The rectangle it is made with, whose size it opens at, and the one it
@@ -159,7 +159,7 @@ static_assert(offsetof(WindowLayout, routing_related) == 0x0b4);
 static_assert(offsetof(WindowLayout, frame_surfaces) == 0x11c);
 static_assert(offsetof(WindowLayout, companion) == 0x12c);
 static_assert(offsetof(WindowLayout, caption_buttons) == 0x150);
-static_assert(offsetof(WindowLayout, unknown_160) == 0x160);
+static_assert(offsetof(WindowLayout, client_background_color) == 0x160);
 static_assert(offsetof(WindowLayout, title_font) == 0x164);
 static_assert(offsetof(WindowLayout, background_sprite) == 0x168);
 static_assert(offsetof(WindowLayout, background_color) == 0x16c);
@@ -167,8 +167,8 @@ static_assert(offsetof(WindowLayout, title_colors) == 0x170);
 static_assert(offsetof(WindowLayout, frame_light) == 0x18c);
 static_assert(offsetof(WindowLayout, frame_dark) == 0x190);
 static_assert(offsetof(WindowLayout, title_indent) == 0x198);
-static_assert(offsetof(WindowLayout, unknown_19c) == 0x19c);
-static_assert(offsetof(WindowLayout, unknown_1a0) == 0x1a0);
+static_assert(offsetof(WindowLayout, client_background_surface) == 0x19c);
+static_assert(offsetof(WindowLayout, center_client_background) == 0x1a0);
 static_assert(offsetof(WindowLayout, initial_area) == 0x1cc);
 static_assert(offsetof(WindowLayout, clip_area) == 0x1dc);
 static_assert(offsetof(WindowLayout, caption_hit_height) == 0x1ec);
@@ -194,8 +194,9 @@ struct Window : View<Window, WindowLayout> {
 	            frame_top, frame_bottom, frame_margin, minimum_frame_width, minimum_frame_height, area_left, area_top, area_right, area_bottom, left, top, right,
 	            bottom, state, descendants, descendant_capacity, descendant_count, input_callbacks, scroll_v, scroll_h,
 	            blit_alpha, blit_filter, blit_shade, routing_root, routing_related, frame_surfaces, companion, caption_buttons,
-	            unknown_160, title_font, background_sprite, background_color, title_colors, frame_light, frame_dark, title_indent,
-	            unknown_19c, unknown_1a0, initial_area, clip_area, caption_hit_height, resize_hit_width, resize_parameters,
+	            client_background_color, title_font, background_sprite, background_color, title_colors, frame_light, frame_dark, title_indent,
+	            client_background_surface, center_client_background, initial_area, clip_area, caption_hit_height, resize_hit_width,
+	            resize_parameters,
 	            cursor_flags, cursor_image, cursor_x, cursor_y, cursor_214, system_cursor, layout_state, resize_callback,
 	            unknown_234, unknown_238, unknown_268)
 

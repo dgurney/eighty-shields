@@ -181,7 +181,7 @@ void window_draw_frame_parts(rc::Cpu& c, Window w, int32_t which) {
 // corner; the rewrite keeps them.
 void window_draw_background(rc::Cpu& c, Window w, UiRect rect) {
 	constexpr uint32_t depth = 0x48;
-	const Surface screen = screen_surface(c), image(c, w.unknown_19c());
+	const Surface screen = screen_surface(c), image = *w.client_background_surface();
 	const Frame frame(c);
 	const UiRect area = frame.local<UiRect>(0x30), cut = frame.local<UiRect>(0x20), saved_clip = frame.local<UiRect>(0x10);
 	const platform::Rect a{add(w.area_left(), w.left()), add(w.area_top(), w.top()), add(w.area_right(), w.left()),
@@ -189,7 +189,7 @@ void window_draw_background(rc::Cpu& c, Window w, UiRect rect) {
 	write(area, a);
 	if (!image) {
 		if (rect) write(area, a.intersect(read(rect)));
-		direct_at<surface_fill_rect>(c, depth, screen, Clip(c, area.addr), w.unknown_160());
+		direct_at<surface_fill_rect>(c, depth, screen, Clip(c, area.addr), w.client_background_color());
 		return;
 	}
 	if (const WindowSurface jgl = surface_bounds(c, screen)) jgl.get_clip_at(c, depth, saved_clip);
@@ -209,7 +209,7 @@ void window_draw_background(rc::Cpu& c, Window w, UiRect rect) {
 	auto half = [](int32_t v) { return v / 2; };
 	int32_t x = add(half(sub(aw, iw)), a.left);
 	int32_t y = add(half(sub(ah, ih)), a.top);
-	if (!w.unknown_1a0()) {
+	if (!w.center_client_background()) {
 		// The tiling's offset, so that a tile lies at the centred place.
 		auto offset = [&](int32_t at, int32_t size) {
 			if (at <= 0) return sub(0, at);
@@ -221,7 +221,7 @@ void window_draw_background(rc::Cpu& c, Window w, UiRect rect) {
 		y = offset(y, ih);
 		direct_at<surface_tile>(c, depth, screen.addr, image.addr, u(x), u(y), u(a.left), u(a.top), u(aw), u(ah));
 	} else {
-		const uint32_t color = w.unknown_160();
+		const uint32_t color = w.client_background_color();
 		direct_at<surface_fill>(c, depth, screen, u(a.left), u(a.top), u(aw), u(y), color);
 		direct_at<surface_fill>(c, depth, screen, u(a.left), u(add(a.top, y)), u(x), u(ih), color);
 		direct_at<surface_fill>(c, depth, screen, u(add(add(a.left, x), iw)), u(add(a.top, y)), u(sub(sub(aw, x), iw)), u(ih), color);

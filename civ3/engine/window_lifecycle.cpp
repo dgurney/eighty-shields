@@ -82,9 +82,9 @@ void clear_fields(rc::Cpu& c, civ3::Window window) {
 	for (uint32_t i = 0; i < 2; ++i) window.routing_related()[i] = 0;
 	window.parent() = 0;
 	window.refreshed_with() = 0;
-	window.unknown_160() = 0;
-	window.unknown_19c() = 0;
-	window.unknown_1a0() = 1;
+	window.client_background_color() = 0;
+	window.client_background_surface() = nullptr;
+	window.center_client_background() = 1;
 	window.minimum_frame_width() = 0;
 	window.minimum_frame_height() = 0;
 	clear_geometry(window);
@@ -163,8 +163,8 @@ uint32_t civ3::engine::window_reset(rc::Cpu& c, const civ3::Window window) {
 	clear_cursor(window);
 	window.refreshed_with() = 0;
 	civ3::ui::clear_control_list(c, window.controls());
-	window.unknown_19c() = 0;
-	window.unknown_1a0() = 1;
+	window.client_background_surface() = nullptr;
+	window.center_client_background() = 1;
 	defaults(c, window);
 	if (const uint32_t title = window.title().get()) {
 		civ3::direct<civ3::crt::free>(c, title);
@@ -176,7 +176,7 @@ uint32_t civ3::engine::window_reset(rc::Cpu& c, const civ3::Window window) {
 			window.caption_buttons()[i] = 0;
 		}
 	}
-	window.unknown_160() = 0;
+	window.client_background_color() = 0;
 	window.flags() = 0;
 	clear_geometry(window);
 	clear_input(window);
