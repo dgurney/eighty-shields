@@ -1,6 +1,7 @@
 #include "civ3/test/rules/harness.h"
 
 #include "civ3/crt/runtime.h"
+#include "civ3/engine/file_dialog.h"
 #include "civ3/game/biq/scenario_file.h"
 #include "civ3/game/biq/terrain.h"
 #include "civ3/game/game.h"
@@ -146,6 +147,40 @@ void test_weekly_calendar(Harness& h) {
 }
 
 CIV3_RULE_TEST("scenario", "date_set_turn_weeks", "0x005df080", test_weekly_calendar);
+
+void test_file_dialog_cancel(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/xerxes_espionage.SAV");
+	const ScratchString path(ctx, R"(saves\Rule Dialog.SAV)");
+	const ScratchString pattern(ctx, "*.SAV");
+	const ScratchString extension(ctx, "SAV");
+	const ScratchString description(ctx, "Save Files");
+	// The original save and load callers construct a local before
+	// setting the name, extension and filter (0x005923a9, 0x00592dba).
+	// Both callers leave their output unchanged on cancellation.
+	const auto check = [&](const char* function, const char* address, auto choose) {
+		const ScratchView<FileDialog> storage(ctx);
+		const FileDialog dialog = direct<file_dialog::construct>(ctx, storage.view());
+		h.require(direct<file_dialog::set_title>(ctx, dialog, path.ptr()) == 0 &&
+		          direct<file_dialog::set_extension>(ctx, dialog, extension.ptr()) == 0 &&
+		          direct<file_dialog::add_filter>(ctx, dialog, pattern.ptr(), description.ptr()) == 0,
+		          "The game prepares the SAV file filter and starting name");
+		const gaddr<char> result = choose(dialog);
+		h.check(function, address, "cancelled", Record().add("cancelled", result.addr == 0)
+		        .add("same_title", dialog.title().get() == path.str())
+		        .add("same_extension", dialog.extension().get() == "SAV")
+		        .add("same_filter", dialog.filter().get() == "Save Files"));
+		direct<file_dialog::destruct>(ctx, dialog);
+	};
+	check("file_dialog_save", "0x0062e250", [&](FileDialog dialog) {
+		return direct<file_dialog::save>(ctx, dialog, false, 1u);
+	});
+	check("file_dialog_open", "0x0062e360", [&](FileDialog dialog) {
+		return direct<file_dialog::open>(ctx, dialog, false, 1u);
+	});
+}
+
+CIV3_RULE_TEST("scenario", "file_dialog_save", "0x0062e250", test_file_dialog_cancel);
 
 void test_continent_order(Harness& h) {
 	Context& ctx = h.ctx();

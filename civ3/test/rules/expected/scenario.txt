@@ -33,3 +33,5 @@ scenario date_set_turn_weeks 0x005df080 rollover | turn=1 year=1940 week=0 week_
 scenario date_set_turn_weeks 0x005df080 within_second_interval | turn=2 year=1940 week=3 week_number=4
 scenario date_set_turn_weeks 0x005df080 end_of_schedule | turn=8 year=1940 week=16 week_number=17
 scenario date_set_turn_weeks 0x005df080 after_schedule | turn=9 year=1940 week=17 week_number=18
+scenario file_dialog_save 0x0062e250 cancelled | cancelled=true same_title=true same_extension=true same_filter=true
+scenario file_dialog_open 0x0062e360 cancelled | cancelled=true same_title=true same_extension=true same_filter=true
