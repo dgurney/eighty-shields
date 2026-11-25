@@ -1971,3 +1971,13 @@ replay_golden_age += ;key ctrl+q;wait idle;click 370 224;wait idle$(returns 2);c
 replay_golden_age += ;click 542 448;wait idle;12*{click 628 407;wait idle;wait 100;}hash
 replay_golden_age += ;2*{click 410 407;wait idle;wait 100;}hash;quit
 session replay_golden_age 3 save=saves/rome_golden_ages.SAV script=$replay_golden_age
+
+# Toggle the map navigator and wheel through the Victory Status window.
+map_screen_controls = $load;click 18 701;wait idle;hash;key F8;wait idle;move 470 415;wait idle;wheel -1;wait idle;hash;key ESCAPE;wait idle;quit
+session map_screen_controls 2 autosaves=0 save=saves/pacific_turn_limit.SAV script=$map_screen_controls
+
+# Win the Legionary battle, retire, and close Summary Replay by Escape.
+replay_keyboard = $golden_battle;key shift+RETURN;wait idle$(returns 6)
+replay_keyboard += ;key ctrl+q;wait idle;click 370 224;wait idle$(returns 2);click 1010 18;wait idle;wait 10000
+replay_keyboard += ;key ESCAPE;wait idle;hash;quit
+session replay_keyboard 2 save=saves/rome_golden_ages.SAV script=$replay_keyboard

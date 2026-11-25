@@ -239,3 +239,17 @@ clear_veii_queue = a: key F1;wait idle;click 125 458;click 125 458;wait idle;cli
 clear_veii_queue += keydown shift;click 880 255;wait idle;keyup shift;$(both 3 300)ab: hash;
 clear_veii_queue += a: keydown shift;wait 100;key DELETE;wait 100;keyup shift;wait idle;$(both 4 300)ab: hash
 session clear_city_queue games=2 hashes=a:3 b:3 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch$clear_veii_queue
+
+# Scroll Rome's garrison, then change Veii from Rifleman to Worker while its
+# city form is open. The host reloads the Worker animation (0x00476e31).
+city_production = a: key h;wait idle;click 500 398;click 500 398;wait idle;move 704 744;wait idle;wheel -1;wait idle;ab: hash;
+city_production += a: click 975 40;wait idle;key F1;wait idle;click 125 458;click 125 458;wait idle;click 960 555;wait idle;click 880 255;wait idle;$(both 6 300)ab: hash
+session city_production_and_garrison games=2 hashes=a:3 b:3 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch$city_production
+
+# From the saved Persian game's Domestic Advisor, draft a citizen in Arbela.
+# The original message at 0x004732a0 is applied by both peers (0x00478350).
+session domestic_draft games=2 hashes=a:2 b:2 save=a:saves/xerxes_war_few_turns_from_score_win.SAV script=$lobby$hostload;$joinlist;$launch;a: key F1;wait idle;click 790 412 right;wait idle;move 840 422;wait idle;click 840 422;wait idle;$(both 5 300)ab: hash
+
+# Bob queues Alphabet and Masonry in the ancient Science Advisor. Closing
+# the tree commits the changed research goals to both peers (0x005a7588).
+session research_goals games=2 hashes=a:2 b:2 save=a:saves/persia_cultures_ancient.SAV script=$lobby$hostload;$joinlist;$launch;b: key F6;wait idle;move 132 312;wait idle;click 132 312;wait idle;keydown shift;move 132 207;wait idle;click 132 207;wait idle;keyup shift;click 990 742;wait idle;$(both 6 300)ab: hash

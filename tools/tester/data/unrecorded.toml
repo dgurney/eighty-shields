@@ -452,7 +452,7 @@ why = "sends the player's move to the other players of a network game: city_form
 evidence = [0x0041f7b9, 0x00499fe0]
 
 [mp_send_goals]
-why = "sends the player's move to the other players of a network game: tech_tree_can_close calls it only where is_multiplayer (0x00499fe0) says the game is one, when the science advisor's goals changed; no session plays a network game"
+why = "sends a player's research goals when the science tree closes with changes in a network game (0x005a7588 and is_multiplayer 0x00499fe0). The multiplayer research_goals session reaches the sender. The range recorder plays the single-player list."
 evidence = [0x00499fe0, 0x005a7588]
 
 [mp_send_offer]
@@ -631,10 +631,6 @@ evidence = [0x0066d500, 0x00541a65, 0x00541a6a, 0x00541a85, 0x00541f61, 0x00541f
 why = "sends the palace's new part to the other players of a network game: palace_view_click calls it (0x0057ca4c) only where is_multiplayer (0x00499fe0, through 0x0057ca1b) says the game is one; no session plays a network game"
 evidence = [0x0057ca4c, 0x0057ca1b, 0x00499fe0]
 
-[navigator_toggle]
-why = "the map navigator's own button on the main interface: main_gui_button_press calls it (0x005579d1) only for that button, the first after the units' commands (civ3/ui/main_gui.cpp); the sessions never press it"
-evidence = [0x005579d1]
-
 [palace_view_delete]
 why = "the palace view's deleting destructor, slot 0 of palace_view_vtable (0x0066e0f8), and its surface part's thunk's jump (0x0057d7d6): the palace view is the static object at 0x00b6de38, made at start-up (palace_view_initialize, 0x0057b295) and ended at exit by palace_view_destroy (0x0057b2b5, registered at 0x0057b29a), and only its constructor and destructor set the vtables (0x0057b35a, 0x0057b360, 0x0057b3c1, 0x0057b3c7), so nothing deletes it"
 evidence = [0x0066e0f8, 0x0057d7d6, 0x0057b295, 0x0057b29a, 0x0057b2b5, 0x0057b35a, 0x0057b3c1]
@@ -675,10 +671,6 @@ evidence = [0x0066e838, 0x0058ff46, 0x0058c465, 0x0058c46a, 0x0058c485, 0x0058c5
 why = "a replay screen's deleting destructor from its surface part, slot 0xc of replay_screen_part_vtable (0x0066e82c): the screen is the static object at 0x00c885c8, made at start-up (0x0058c465) and ended at exit by replay_screen_destroy (0x0058c485), and only its constructor and destructor set the part's vtable (0x0058c5d8, 0x0058c656), so nothing deletes it"
 evidence = [0x0066e82c, 0x0058c465, 0x0058c485, 0x0058c5d8, 0x0058c656]
 
-[replay_screen_key]
-why = "a key on a replay screen: slot 0x8c of replay_screen_vtable (0x0066e8c4), which the window's key dispatch calls for a key pressed while the screen is open (window_key_down, 0x00605fb6); Escape or Return closes it; the sessions never press a key on that screen"
-evidence = [0x0066e8c4, 0x00605fb6]
-
 [victory_status_delete]
 why = "the victory status's deleting destructor, slot 0 of victory_status_vtable (0x0066d380), and its surface part's thunk's jump (0x00548646): the victory status is the static object at 0x00b30248, made at start-up (victory_status_initialize, 0x00541a95) and ended at exit by victory_status_destroy (0x00541ab5, registered at 0x00541a9a), and only its constructor sets the vtables (0x00541cab, 0x00541cb1), so nothing deletes it"
 evidence = [0x0066d380, 0x00548646, 0x00541a95, 0x00541a9a, 0x00541ab5, 0x00541cab]
@@ -690,10 +682,6 @@ evidence = [0x0066d378, 0x00541a95, 0x00541ab5, 0x00541cb1]
 [victory_status_scroll_dragged]
 why = "the victory status's scroll bar moved by its thumb or a held arrow: slot 0xe8 of victory_status_vtable (0x0066d468), which a scroll bar calls on its parent window as its thumb is dragged (scroll_bar_mouse_move, 0x0060d6fd, 0x0060d72d) and as a held arrow repeats (scroll_bar_arrow_repeat, 0x0060dec1, 0x0060def1); the sessions never drag the bar nor hold its arrows"
 evidence = [0x0066d468, 0x0060d6fd, 0x0060d72d, 0x0060dec1, 0x0060def1]
-
-[victory_status_wheel]
-why = "the mouse wheel on the victory status: slot 0x64 of victory_status_vtable (0x0066d3e4), which the engine's wheel sink calls on the window under the mouse (engine_sink_wheel, 0x00630401); it scrolls the page where its scroll bar is shown; the sessions never turn the wheel on the victory status"
-evidence = [0x0066d3e4, 0x00630401]
 
 # The network game's poll (civ3/net/poll.cpp) and its queue of held
 # messages (civ3/net/net_queue.cpp): mp_poll returns at once outside a
@@ -1108,7 +1096,7 @@ why = "sends a revolution to the other players of a network game: its callers (m
 evidence = [0x004dc768, 0x00499fe0]
 
 [mp_send_city_citizens]
-why = "sends a change of a city's citizens to the other players of a network game: its callers (city_citizen_menu, city_form_button, main_screen_open_right_click_menu) are the network game's own code or the rules' and the interface's branches for a network game, which is_multiplayer (0x00499fe0) or the network object's state decides; no session plays a network game"
+why = "sends a change to a city's citizens from its menu, buttons or city screen, only in a network game (0x00499fe0). The multiplayer domestic_draft session reaches the sender. The range recorder plays the single-player list."
 evidence = [0x0041b881, 0x004bf1ba, 0x004bf2da, 0x004bf415, 0x004e9d36, 0x00499fe0]
 
 [mp_send_upgrade_all]
@@ -1451,7 +1439,7 @@ why = "handles a received network message of a city's production (kind 0x0f): on
 evidence = [0x0046f991, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_goals]
-why = "handles a received network message of a player's research goals (kind 0x14): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "applies the research-goals message (kind 0x14) from the network message switch (0x0046f9d0). Both peers in research_goals reach it. The range recorder plays the single-player list."
 evidence = [0x0046f9d0, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_queue_set]
@@ -1479,7 +1467,7 @@ why = "handles a received network message of a spy's mission (kind 0x26): only t
 evidence = [0x0046fbb4, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_city_citizens]
-why = "handles a received network message of a change of a city's citizens (kind 0x2d): only the held messages' switch (0x0046f8b0) calls it, which only the network game's poll of its messages (0x00468b70, from mp_poll and the setup screen) calls; no session plays a network game"
+why = "applies the city-citizens message (kind 0x2d) from the network message switch (0x0046fcf7). Both peers in domestic_draft reach it. The range recorder plays the single-player list."
 evidence = [0x0046fcf7, 0x00468cf2, 0x00495229, 0x00495a9b]
 
 [mp_receive_air_action]

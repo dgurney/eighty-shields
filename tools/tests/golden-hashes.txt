@@ -2063,6 +2063,17 @@ replay_golden_age: value hash a0d1325830d394fc
 replay_golden_age: save 6be42cecdc7d8cae7acbd7a73f9c0a25321b057b962457909cfc3a94d8dc7554 Conquests Autosave 3700 BC.SAV
 replay_golden_age: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
 
+sp map_screen_controls key 74727d37014d1f65d6b38c448b036c201ef252fe5cb9771b55976665e1f5ef62
+map_screen_controls: value hash b289e5d9684642a7
+map_screen_controls: value hash a9622104097416fe
+map_screen_controls: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
+sp replay_keyboard key c7220829f639b1e0fd580e26234f522923b6a74c551c7771d89118cdf78bd648
+replay_keyboard: value hash 9c9a5c7d12bc7862
+replay_keyboard: value hash c093e4bfc4e575e5
+replay_keyboard: save 6be42cecdc7d8cae7acbd7a73f9c0a25321b057b962457909cfc3a94d8dc7554 Conquests Autosave 3700 BC.SAV
+replay_keyboard: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
+
 mp lan key 0c008a4c8d0e9ef41f55de9cc56bcc5e162e3498ad888b1fa297832bed5b2658
 lan/a: value hash c36499cc0e6122f0
 lan/a: value hash d227000dca573701
@@ -2211,3 +2222,23 @@ clear_city_queue/a: value hash 73d0a16291306dc8
 clear_city_queue/b: value hash 493f44b1aa3bc99e
 clear_city_queue/b: value hash d82b8c55ddc4427a
 clear_city_queue/b: value hash f3d925465968721e
+
+mp city_production_and_garrison key ed12baf45f1ac755c3cad827133f2760fe4936f646c91a08a63f753bb8cf86d9
+city_production_and_garrison/a: value hash e9a7a1433d3b34cf
+city_production_and_garrison/a: value hash 30df2d2b6d18bc0e
+city_production_and_garrison/a: value hash 341070c1c9974330
+city_production_and_garrison/b: value hash 493f44b1aa3bc99e
+city_production_and_garrison/b: value hash 493f44b1aa3bc99e
+city_production_and_garrison/b: value hash 626d0a508619a8b0
+
+mp domestic_draft key 4162512fc439e7c07a39fd2a913e8f07bd7378acc5ec37e38156bb914b163984
+domestic_draft/a: value hash fff7c4863070af0c
+domestic_draft/a: value hash b68d884109ef4fa8
+domestic_draft/b: value hash 09286406ad87459a
+domestic_draft/b: value hash 58dde32acd893a6f
+
+mp research_goals key 64bea5b0600f8d3e3c4dade7015fe7345ce951b59a3f59b9d5a7607a7750eb41
+research_goals/a: value hash 071079ca45b9245a
+research_goals/a: value hash 075a5f6850162942
+research_goals/b: value hash 34c5675c897ced6d
+research_goals/b: value hash cb954d69e8955997
