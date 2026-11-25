@@ -13231,7 +13231,7 @@ level = "native"
 
 [replay_screen_key]
 address = 0x0058d1a0
-args = ["ecx=replay-screen", "int32", "key-code"]
+args = ["ecx=replay-screen", "screen-key-char", "key-code"]
 level = "native"
 
 # Its Exit button's id (0), its events' list box's -1 and the key

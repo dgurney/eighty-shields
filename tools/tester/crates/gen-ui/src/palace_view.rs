@@ -24,7 +24,7 @@
 //! - palace-view-x, palace-view-y: the pointer's place on the screen, over the surface of the parts to choose mostly.
 //! - palace-view-button: the id of one of its buttons (the close button's, 5, and the styles', 0 to 4).
 //! - palace-view-places: the most parts of a style that the global view's load left, 0 before any load.
-//! - screen-key-char: the character of a key a screen's slot 0x8c is called with, 0 to 255.
+//! - screen-key-char: the sign-extended character of a key a screen's slot 0x8c is called with.
 //! - palace-network and its arguments: the network object at its global (mp_object) as a network game's
 //!   connection leaves it (its state at 0x2060, 0 to 4), and the screen player's palace that the view's click sends.
 

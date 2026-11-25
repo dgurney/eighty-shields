@@ -588,7 +588,9 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let most = read32(cx.st, a + (SCROLL_BAR + BAR_RANGE + 4) as i64);
             int(cx.rng.randrange_to(most + 1))
         }
-        "victory-status-wheel" => int(edge_or_choice(cx, edge, &[1, -1, 0, 3, -2])),
+        // The wheel message carries ticks of 120. The JGL procedure
+        // sign-extends its delta at 0x1003ca74 before forwarding it.
+        "victory-status-wheel" => int(edge_or_choice(cx, edge, &[120, -120, 0, 360, -240])),
         "victory-status-x" | "victory-status-y" => int(cx.rng.randrange_to(768)),
         // The first page's row (a dword of its frame, from below the header, 0x0054459e), the text font's
         // height (surface_line_height's, 0x00544393) and the background's place (the screen's middle less

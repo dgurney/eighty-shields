@@ -7366,11 +7366,29 @@ hi = 127
 evidence = [0x00608a15, 0x00608a1c, 0x006060a2, 0x00605fb6]
 why = "the character that the key slot (window_key_down's call, 0x00605fb6) passes with its key: a typed character's byte sign-extended (window_character, 0x00608a15, its call 0x00608a1c), or 0 for a key without one (window_raw_key_down, 0x006060a2)"
 
+["victory_status_wheel:s0"]
+lo = -32768
+hi = 32767
+evidence = [0x00630401, 0x0066d3e4]
+why = "the engine forwards WM_MOUSEWHEEL's signed high word unchanged at 0x00630401 (slot 0x64 at 0x0066d3e4); the original JGL procedure sign-extends it at 0x1003ca74 before the forwarder at 0x1003ce00"
+
+["victory_status_wheel:s1"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x006303cb, 0x00630401, 0x00604bb9, 0x0066d3e4]
+why = "window_at_pointer's x (0x006303cb): screen x less the window's origin, with unchecked signed dword arithmetic at 0x00604bb9, also returned when the modal window holds the pointer beyond its client rectangle; the wheel handler only reads the delta"
+
+["victory_status_wheel:s2"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x006303cb, 0x00630401, 0x00604bd1, 0x0066d3e4]
+why = "window_at_pointer's y (0x006303cb): screen y less the window's origin, with unchecked signed dword arithmetic at 0x00604bd1, also returned when the modal window holds the pointer beyond its client rectangle; the wheel handler only reads the delta"
+
 ["kind:screen-key-char"]
 lo = -128
 hi = 127
-evidence = [0x00608a15, 0x00608a1c, 0x006060a2, 0x00605fb6]
-why = "the character that the key slot (window_key_down's call, 0x00605fb6) passes with its key: a typed character's byte sign-extended (window_character, 0x00608a15, its call 0x00608a1c), or 0 for a key without one (window_raw_key_down, 0x006060a2)"
+evidence = [0x00608a01, 0x00608a15, 0x00608a1c, 0x006060a2, 0x00605fb6]
+why = "a window's slot 0x8c takes a sign-extended typed byte (window_character 0x00608a01 and 0x00608a15, directly or through window_key_down at 0x00605fb6), or 0 for a key without a character (window_raw_key_down, 0x006060a2)"
 
 ["credits_key:s1"]
 mask = 0x700ff
