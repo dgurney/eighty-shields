@@ -72,7 +72,7 @@ struct ListBoxBaseLayout {
 	// the row's, and whose tag is its height in lines.
 	embed<NameList> rows;              // 0xc0
 	int32_t selected;                  // 0xf0, the selected row, or -1
-	int32_t unknown_f4;                // 0xf4, -1 from the reset; the radio list's row under the mouse
+	int32_t hovered_row;               // 0xf4, written by mouse move (0x00618e3b), -1 for none
 	int32_t unknown_f8;                // 0xf8, the radio list's row the mouse was last over
 };
 static_assert(offsetof(ListBoxBaseLayout, x) == 0x28);
@@ -103,7 +103,7 @@ static_assert(offsetof(ListBoxBaseLayout, shadow_dy) == 0xa4);
 static_assert(offsetof(ListBoxBaseLayout, unknown_b8) == 0xb8);
 static_assert(offsetof(ListBoxBaseLayout, rows) == 0xc0);
 static_assert(offsetof(ListBoxBaseLayout, selected) == 0xf0);
-static_assert(offsetof(ListBoxBaseLayout, unknown_f4) == 0xf4);
+static_assert(offsetof(ListBoxBaseLayout, hovered_row) == 0xf4);
 static_assert(sizeof(ListBoxBaseLayout) == 0xfc);
 
 struct ListBoxBase : View<ListBoxBase, ListBoxBaseLayout> {
@@ -112,7 +112,7 @@ struct ListBoxBase : View<ListBoxBase, ListBoxBaseLayout> {
 	CIV3_FIELDS(vtable, arena, external_arena, allocation_bytes, flags, x, y, width, height, text_indent, top_margin,
 	            unknown_40, margin, gap, unknown_4c, column_count, most_column_rows, columns, column_rows,
 	            window_width, window_height, column_width, row_height, background, fonts, text_colors, shadow_colors,
-	            shadow_dx, shadow_dy, frame_colors, unknown_b8, focus_color, rows, selected, unknown_f4,
+	            shadow_dx, shadow_dy, frame_colors, unknown_b8, focus_color, rows, selected, hovered_row,
 	            unknown_f8)
 	CIV3_VIRTUAL(attach_to_window, attach, uint32_t(uint32_t, int32_t, int32_t, uint32_t))
 

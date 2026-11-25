@@ -117,7 +117,7 @@ uint32_t radio_list_refresh(rc::Cpu& c, Form form, uint32_t) {
 uint32_t radio_list_forget_hover(rc::Cpu& c, Form form, int32_t, int32_t) {
 	const RadioList self = RadioList::from_form(form);
 	const ListBoxBase part = self.base();
-	part.unknown_f4() = -1;
+	part.hovered_row() = -1;
 	part.unknown_f8() = -1;
 	return self.window().window().refresh(c);
 }

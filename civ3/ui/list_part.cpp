@@ -55,7 +55,7 @@ void set_defaults(rc::Cpu& c, ListBoxBase self) {
 	self.width() = image.width();
 	self.height() = live.height();
 	self.selected() = 0;
-	self.unknown_f4() = -1;
+	self.hovered_row() = -1;
 	self.top_margin() = 0;
 	self.unknown_40() = 0;
 	self.margin() = live.margin();

@@ -326,7 +326,7 @@ void civ3::ui::list_box_draw_row(rc::Cpu& c, ListBox b, int32_t row) {
 	const uint32_t id = static_cast<uint32_t>(civ3::direct_at<civ3::ui::list_box_id_at>(c, depth, civ3::ListBoxBase(c, p.addr), row));
 	if (!drawn) {
 		if (const uint32_t parent = form.window().parent()) {
-			const uint32_t how = chosen ? 2 : p.unknown_f4() == row ? 1 : 0;
+			const uint32_t how = chosen ? 2 : p.hovered_row() == row ? 1 : 0;
 			drawn = civ3::Window(c, parent).draw_control_row_at(c, depth, form.window(),
 				s32(id), how, rect);
 			if (!drawn) {
@@ -378,7 +378,7 @@ void civ3::ui::list_box_draw_row(rc::Cpu& c, ListBox b, int32_t row) {
 				civ3::direct_at<civ3::engine::form_fill_area>(c, depth, civ3::Form(c, form.addr),
 					civ3::UiRect(c, rect.addr), b.row_color());
 			}
-			p.unknown_f4() = -1;
+			p.hovered_row() = -1;
 		}
 	}
 	if (const civ3::Code<void(Form, int32_t, int32_t, int32_t, int32_t, int32_t)> draw(b.row_draw()); draw) {

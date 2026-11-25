@@ -199,10 +199,10 @@ uint32_t civ3::ui::check_box_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_
 	if (u32(now.selected()) & (1u << (u32(row) & 31))) {
 		// The original leaves base + 0x20 in eax on this early return
 		// (0x0061f1a9 and 0x0061f1bb).
-		if (now.unknown_f4() == -1) return now.allocation_bytes().addr;
-		now.unknown_f4() = -1;
+		if (now.hovered_row() == -1) return now.allocation_bytes().addr;
+		now.hovered_row() = -1;
 	} else {
-		now.unknown_f4() = row;
+		now.hovered_row() = row;
 	}
 	return refresh(c, box);
 }
@@ -212,7 +212,7 @@ CIV3_ADAPTER(check_box_mouse_move, civ3::ui::check_box_mouse_move);
 uint32_t civ3::ui::check_box_forget_hover(rc::Cpu& c, Form self, int32_t, int32_t) {
 	const CheckBox box = box_of(self);
 	box.base().unknown_f8() = 0;
-	box.base().unknown_f4() = -1;
+	box.base().hovered_row() = -1;
 	return refresh(c, box);
 }
 CIV3_ADAPTER(check_box_forget_hover, civ3::ui::check_box_forget_hover);

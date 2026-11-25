@@ -26,7 +26,7 @@ ListBox box_of(Form form) { return ListBox::from_form(form); }
 
 Window parent_of(rc::Cpu& c, ListBox box) { return Window(c, box.window().window().parent()); }
 
-void forget_hover(ListBox box) { box.base().unknown_f4() = -1; }
+void forget_hover(ListBox box) { box.base().hovered_row() = -1; }
 
 // list_box_chosen (0x006187e0) notifies the parent's hook at 0x98,
 // entry 33 of its event_hooks array beginning at 0x14.

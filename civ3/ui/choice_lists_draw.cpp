@@ -368,12 +368,12 @@ void civ3::ui::radio_list_draw_row(rc::Cpu& c, RadioList r, int32_t row, uint32_
 	RowPlace at{};
 	if (!place_row(c, l, row, at)) return;
 	const UiRect rect = civ3::Frame(c).local<UiRect>(rect_depth);
-	const uint32_t how = chosen ? 2 : l.part.unknown_f4() == row ? 1 : 0;
+	const uint32_t how = chosen ? 2 : l.part.hovered_row() == row ? 1 : 0;
 	if (parent_declines(c, l, row, at, how, rect) && r.images()[1] && r.images()[0]) {
 		if (chosen) {
 			draw_picture(c, l, r.images()[1], at, rect);
 			set_style0(c, l, r.chosen_color());
-		} else if (l.part.unknown_f4() != row) {
+		} else if (l.part.hovered_row() != row) {
 			draw_picture(c, l, r.images()[0], at, rect);
 		} else {
 			draw_picture(c, l, r.images()[2], at, rect);
@@ -401,9 +401,9 @@ uint32_t civ3::ui::check_box_draw_row(rc::Cpu& c, CheckBox b, int32_t row, uint3
 	RowPlace at{};
 	if (!place_row(c, l, row, at)) return 0;
 	const UiRect rect = civ3::Frame(c).local<UiRect>(rect_depth);
-	const uint32_t how = checked ? 2 : l.part.unknown_f4() == row ? 1 : 0;
+	const uint32_t how = checked ? 2 : l.part.hovered_row() == row ? 1 : 0;
 	if (parent_declines(c, l, row, at, how, rect) && b.images()[2] && b.images()[0] && b.images()[1]) {
-		const uint32_t sprite = l.part.unknown_f4() == row ? b.images()[1] : checked ? b.images()[2] : b.images()[0];
+		const uint32_t sprite = l.part.hovered_row() == row ? b.images()[1] : checked ? b.images()[2] : b.images()[0];
 		draw_picture(c, l, sprite, at, rect);
 	}
 	const DrawingFont font(c, l.surface().fonts()[0]);
@@ -458,7 +458,7 @@ uint32_t civ3::ui::radio_list_mouse_down(rc::Cpu& c, Form self, int32_t x, int32
 	p.selected() = row;
 	radio_on_row(c, r, l);
 	radio_draw_row(c, l, row, 1);
-	p.unknown_f4() = -1;
+	p.hovered_row() = -1;
 	p.unknown_f8() = -1;
 	direct<engine::window_blit>(c, l.form);
 	radio_tell_parent(c, l);
@@ -476,7 +476,7 @@ uint32_t civ3::ui::radio_list_key_down(rc::Cpu& c, Form self, uint32_t key) {
 	const Choices l = of(r);
 	dispatch_to_parent(c, l);
 	const ListBoxBase p = l.part;
-	const int32_t hover = p.unknown_f4(), old = p.selected();
+	const int32_t hover = p.hovered_row(), old = p.selected();
 	switch (key) {
 	case 0x25: // VK_LEFT
 	case 0x64: // VK_NUMPAD4
@@ -498,7 +498,7 @@ uint32_t civ3::ui::radio_list_key_down(rc::Cpu& c, Form self, uint32_t key) {
 		break;
 	default: return 0;
 	}
-	p.unknown_f4() = -1;
+	p.hovered_row() = -1;
 	p.unknown_f8() = -1;
 	if (hover != -1) radio_draw_row(c, l, hover, 0);
 	radio_draw_row(c, l, old, 0);
@@ -520,12 +520,12 @@ uint32_t civ3::ui::radio_list_mouse_move(rc::Cpu& c, Form self, int32_t x, int32
 	const ListBoxBase p = l.part;
 	const int32_t row = radio_row_under(l, x);
 	if (row == p.selected()) {
-		if (p.unknown_f4() == -1) return 0;
-		p.unknown_f4() = -1;
+		if (p.hovered_row() == -1) return 0;
+		p.hovered_row() = -1;
 		p.unknown_f8() = row;
 		play(c, r.sound().get());
 	} else {
-		p.unknown_f4() = row;
+		p.hovered_row() = row;
 		if (row != p.unknown_f8()) {
 			if (const WindowEventHook hook(c, l.form.window().event_hooks()[14]); hook) hook.notify(c);
 			play(c, r.sound().get());

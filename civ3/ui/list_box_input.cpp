@@ -127,7 +127,7 @@ uint32_t civ3::ui::list_box_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t
 	const ListBox b = box_of(c, self);
 	const ListBoxBase p = b.base();
 	if (p.rows().count() == 0) return 0;
-	const int32_t old = p.unknown_f4();
+	const int32_t old = p.hovered_row();
 	b.mouse_x() = x;
 	b.mouse_y() = y;
 	int32_t k;
@@ -135,15 +135,15 @@ uint32_t civ3::ui::list_box_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t
 	const int32_t row = b.top() + k;
 	if (row >= p.rows().count()) return 0;
 	if (row == p.selected()) {
-		if (p.unknown_f4() == -1) return 0;
-		p.unknown_f4() = -1;
+		if (p.hovered_row() == -1) return 0;
+		p.hovered_row() = -1;
 		draw_row(c, b, old);
 	} else {
-		p.unknown_f4() = row;
+		p.hovered_row() = row;
 		if (b.look() & 1) civ3::direct<civ3::ui::list_box_select_row>(c, civ3::ListBox(c, b.addr), row, 1);
-		if (p.unknown_f4() == old) return 0;
+		if (p.hovered_row() == old) return 0;
 		if (old != -1) draw_row(c, b, old);
-		draw_row(c, b, p.unknown_f4());
+		draw_row(c, b, p.hovered_row());
 		if (civ3::direct<civ3::engine::feedback_on>(c)) civ3::direct<civ3::engine::feedback_play>(c, u32(b.unknown_44()));
 	}
 	blit(c, b);
@@ -365,7 +365,7 @@ uint32_t civ3::ui::list_box_key_down(rc::Cpu& c, Form self, uint32_t key) {
 	if (const uint32_t parent = parent_of(b))
 		if (const civ3::WindowEventHook hook(c, civ3::Window(c, parent).event_hooks()[32]); hook) hook.notify(c);
 	if (b.top() != old_top) {
-		p.unknown_f4() = -1;
+		p.hovered_row() = -1;
 		::civ3::Window(c, form.addr).refresh(c);
 		return 1;
 	}
