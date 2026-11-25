@@ -297,7 +297,7 @@ void victory_status_set_up(rc::Cpu& c, VictoryStatus self, bool small) {
 	self.pickers()[0].screen() = self.addr;
 	direct_at<picker_create>(c, depth, picker, picker_x, top + 0x29c, most + 0x19,
 		self.histograph_art().height() - 0x29f, self.form().window(), 0);
-	civ3::direct_at<civ3::ui::window_set_font>(c, depth, civ3::ListBoxBase(c, drop_list.base().addr),
+	civ3::direct_at<civ3::ui::list_part_set_fonts>(c, depth, civ3::ListBoxBase(c, drop_list.base().addr),
 		civ3::DrawingFont(c, self.graph_font().get()), 0, 0);
 	direct_at<engine::surface_set_font>(c, depth, picker.field().form().surface(),
 		*self.graph_font(), default_font, default_font, default_font);

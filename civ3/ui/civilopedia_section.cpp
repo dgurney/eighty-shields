@@ -234,12 +234,12 @@ void civilopedia_section_page(rc::Cpu& c, CivilopediaSection self) {
 		direct_at<tagged_list_box_set_up>(c, depth, self.list(), gaddr<void>(rect), form.count().get(), gaddr<void>(form.addr));
 		list.row_draw() = ::civ3::code_of<&::civ3::ui::civilopedia_section_draw_row>().addr;
 		const uint32_t part = list.base().addr;
-		civ3::direct_at<civ3::ui::window_set_font>(c, depth, civ3::ListBoxBase(c, part),
+		civ3::direct_at<civ3::ui::list_part_set_fonts>(c, depth, civ3::ListBoxBase(c, part),
 			civ3::DrawingFont(c, form.fonts()[2]), 0, 0);
 		// The colours are RGB555's: the original asks jgl's IsRGB565 (slot
 		// 0xb4) for each, even for black, which answers 0
 		// (jgl/include/jgl/surface.h, SurfaceFormat).
-		civ3::direct_at<civ3::ui::window_set_text_color>(c, depth, civ3::ListBoxBase(c, part),
+		civ3::direct_at<civ3::ui::list_set_normal_text_style>(c, depth, civ3::ListBoxBase(c, part),
 			static_cast<int32_t>(0x80000000), -1, 1, 1);
 		civ3::direct_at<civ3::ui::list_set_selected_text_style>(c, depth, civ3::ListBoxBase(c, part),
 			static_cast<int32_t>(0x80000000), -1, 1, 1);

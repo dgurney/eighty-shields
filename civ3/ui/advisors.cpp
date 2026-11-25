@@ -153,7 +153,7 @@ CIV3_HAND_WRITTEN(unit_rows_resize);
 CIV3_HAND_WRITTEN(int_vector_destruct);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(surface_set_font);
-CIV3_HAND_WRITTEN(window_set_bounds);
+CIV3_HAND_WRITTEN(list_part_set_bounds);
 CIV3_HAND_WRITTEN(check_box_reset);
 CIV3_HAND_WRITTEN(check_box_set_text);
 CIV3_HAND_WRITTEN(check_box_set_checked);
@@ -1037,7 +1037,7 @@ bool foreign_advisor_show(rc::Cpu& c, uint32_t self) {
 		for (int32_t y = 0x149; y < g.end; y += 0x21, ++index) {
 			const CheckBox checkbox = screen.check_boxes()[g.first + index];
 			civ3::direct_at<civ3::ui::check_box_reset>(c, depth, checkbox);
-			civ3::direct_at<civ3::ui::window_set_bounds>(c, depth, checkbox.base(), 0x2e9, y, 0x1c,
+			civ3::direct_at<civ3::ui::list_part_set_bounds>(c, depth, checkbox.base(), 0x2e9, y, 0x1c,
 				0x23, 0);
 			civ3::direct_at<civ3::ui::check_box_set_text>(c, depth, checkbox,
 				::civ3::source_literals::str_none.ptr().addr, 0, 1);

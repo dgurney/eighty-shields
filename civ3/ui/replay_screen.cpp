@@ -284,7 +284,7 @@ void replay_screen_set_up(rc::Cpu& c, B self) {
 	// is drawn beside it (replay_screen_draw).
 	const CheckBox box = self.locate();
 	civ3::direct_at<civ3::ui::check_box_reset>(c, depth, civ3::CheckBox(c, box.addr));
-	civ3::direct_at<civ3::ui::window_set_bounds>(c, depth, civ3::ListBoxBase(c, box.base().addr), 0x217, 0x1b6,
+	civ3::direct_at<civ3::ui::list_part_set_bounds>(c, depth, civ3::ListBoxBase(c, box.base().addr), 0x217, 0x1b6,
 		0x10, 0x10, 0);
 	civ3::direct_at<civ3::ui::check_box_set_text>(c, depth, civ3::CheckBox(c, box.addr),
 		::civ3::source_literals::str_none.ptr().addr, 0, 1);
@@ -298,14 +298,14 @@ void replay_screen_set_up(rc::Cpu& c, B self) {
 	// each colour, which answers 0, jgl/include/jgl/surface.h).
 	const ListBox events = self.events();
 	civ3::direct_at<civ3::ui::list_box_clear>(c, depth, civ3::ListBox(c, events.addr));
-	civ3::direct_at<civ3::ui::window_set_bounds>(c, depth, civ3::ListBoxBase(c, events.base().addr), 0x212, 0x1d4,
+	civ3::direct_at<civ3::ui::list_part_set_bounds>(c, depth, civ3::ListBoxBase(c, events.base().addr), 0x212, 0x1d4,
 		0x140, 0xd0, 0);
 	events.selecting() = 1;
 	events.base().unknown_4c() = 0x14;
 	const uint32_t f1 = font(0xe), f2 = font(0xe), f3 = font(0xe);
-	civ3::direct_at<civ3::ui::window_set_font>(c, depth, civ3::ListBoxBase(c, events.base().addr),
+	civ3::direct_at<civ3::ui::list_part_set_fonts>(c, depth, civ3::ListBoxBase(c, events.base().addr),
 		civ3::DrawingFont(c, f3), f2, f1);
-	civ3::direct_at<civ3::ui::window_set_text_color>(c, depth, civ3::ListBoxBase(c, events.base().addr),
+	civ3::direct_at<civ3::ui::list_set_normal_text_style>(c, depth, civ3::ListBoxBase(c, events.base().addr),
 		static_cast<int32_t>(0x80000000), static_cast<int32_t>(0xffffffff), 1, 1);
 	civ3::direct_at<civ3::ui::list_set_selected_text_style>(c, depth, civ3::ListBoxBase(c, events.base().addr),
 		static_cast<int32_t>(0x80000000), static_cast<int32_t>(0xffffffff), 1, 1);

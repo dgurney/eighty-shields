@@ -502,7 +502,7 @@ uint32_t civ3::ui::picker_place(rc::Cpu& c, Picker p, uint32_t width, uint32_t h
 	window.frame_light() = 0x80000200;
 	part.attach_to_window(c, p.window(), p.origin_x(), field.area_bottom(), 0);
 	if (const DrawingFont font(c, p.list_font().get()); font)
-		direct<window_set_font>(c, part, font, 0, 0);
+		direct<list_part_set_fonts>(c, part, font, 0, 0);
 	direct<list_box_refresh>(c, drop);
 	direct<picker_draw>(c, p);
 	return 0;

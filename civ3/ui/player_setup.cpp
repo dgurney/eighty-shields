@@ -359,7 +359,7 @@ void player_setup_fill_lists(rc::Cpu& c, PlayerSetup self) {
 			// The drop list's row area, by its vbtable's third entry.
 			const ListBoxBase font_list = p.picker().drop().box().base();
 			const DrawingFont list_font = civ3::ui::font_get_at(c, 0, 0xe, 0, 0);
-			direct<ui::window_set_font>(c, font_list, list_font, 0, 0);
+			direct<ui::list_part_set_fonts>(c, font_list, list_font, 0, 0);
 			const Surface font_surface = p.picker().field().form().surface();
 			const DrawingFont main_font = civ3::ui::font_get_at(c, 0, 0xe, 0, 0);
 			direct<engine::surface_set_font>(c, font_surface, main_font, DrawingFont(c, 0), DrawingFont(c, 0), DrawingFont(c, 0));

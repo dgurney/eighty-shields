@@ -18,7 +18,7 @@ namespace civ3 {
 
 // The list's part (ListBox::base), 0xfc bytes, the second virtual base: its
 // place, size and look, which the box's owner sets before it attaches the
-// box (window_set_bounds, window_set_font and window_set_text_color take
+// box (list_part_set_bounds, list_part_set_fonts and list_set_normal_text_style take
 // it), and its rows. Its reset (list_part_reset) empties the rows and
 // sets the rest from its defaults.
 struct ListBoxBaseLayout {
@@ -412,8 +412,8 @@ gaddr<char> name_list_next_name(rc::Cpu& c, NameList self);
 // the last where none has it.
 int32_t name_list_find_id(rc::Cpu& c, NameList self, int32_t id);
 
-uint32_t window_set_font(rc::Cpu& c, ListBoxBase self, DrawingFont main, uint32_t selected, uint32_t alternate);
-void window_set_text_color(rc::Cpu& c, ListBoxBase self, int32_t color, int32_t shadow, int32_t dx, int32_t dy);
+uint32_t list_part_set_fonts(rc::Cpu& c, ListBoxBase self, DrawingFont main, uint32_t selected, uint32_t alternate);
+void list_set_normal_text_style(rc::Cpu& c, ListBoxBase self, int32_t color, int32_t shadow, int32_t dx, int32_t dy);
 void list_set_selected_text_style(rc::Cpu& c, ListBoxBase self, int32_t color, int32_t shadow, int32_t dx, int32_t dy);
 void list_set_alternate_text_style(rc::Cpu& c, ListBoxBase self, int32_t color, int32_t shadow, int32_t dx, int32_t dy);
 uint32_t control_set_default_fonts(rc::Cpu& c, DrawingFont main, uint32_t selected, uint32_t alternate);
@@ -453,8 +453,8 @@ CIV3_NATIVE(thiscall, civ3::ui::list_box_scroll, list_box_scroll);
 CIV3_NATIVE(thiscall, civ3::ui::list_box_chosen, list_box_chosen);
 CIV3_NATIVE(thiscall, civ3::ui::list_box_wheel, list_box_wheel);
 
-CIV3_NATIVE(thiscall, civ3::ui::window_set_font, window_set_font);
-CIV3_NATIVE(thiscall, civ3::ui::window_set_text_color, window_set_text_color);
+CIV3_NATIVE(thiscall, civ3::ui::list_part_set_fonts, list_part_set_fonts);
+CIV3_NATIVE(thiscall, civ3::ui::list_set_normal_text_style, list_set_normal_text_style);
 CIV3_NATIVE(thiscall, civ3::ui::list_set_selected_text_style, list_set_selected_text_style);
 CIV3_NATIVE(thiscall, civ3::ui::list_set_alternate_text_style, list_set_alternate_text_style);
 CIV3_NATIVE(cdecl, civ3::ui::control_set_default_fonts, control_set_default_fonts);

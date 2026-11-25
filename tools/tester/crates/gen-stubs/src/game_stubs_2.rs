@@ -175,9 +175,9 @@ fn game_stubs_2_0(t: &mut Tables) {
 
 fn game_stubs_2_1(t: &mut Tables) {
     t.game("list_box_select", g(1, rl(&["ret 4"])).this().game());
-    t.game("window_set_bounds", g(5, rl(&["ret 20"])).this().game());
-    t.game("window_set_font", g(3, rl(&["ret 12"])).this().game());
-    t.game("window_set_text_color", g(4, rl(&["ret 16"])).this().game());
+    t.game("list_part_set_bounds", g(5, rl(&["ret 20"])).this().game());
+    t.game("list_part_set_fonts", g(3, rl(&["ret 12"])).this().game());
+    t.game("list_set_normal_text_style", g(4, rl(&["ret 16"])).this().game());
     // A font of the table (ui.rs's font): one the stub writes at FONT, its
     // jgl font itself, as the surface's set_font takes it. extra_height (+8)
     // is -1 by default (font_release) or non-negative when set; vary between

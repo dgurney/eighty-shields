@@ -120,8 +120,8 @@ CIV3_HAND_WRITTEN(city_worker_of_tile);
 CIV3_HAND_WRITTEN(map_draw_tile_yields);
 CIV3_HAND_WRITTEN(scroll_bar_defaults_small);
 CIV3_HAND_WRITTEN(method_dword_at_4);
-CIV3_HAND_WRITTEN(window_set_font);
-CIV3_HAND_WRITTEN(window_set_text_color);
+CIV3_HAND_WRITTEN(list_part_set_fonts);
+CIV3_HAND_WRITTEN(list_set_normal_text_style);
 CIV3_HAND_WRITTEN(list_set_selected_text_style);
 CIV3_HAND_WRITTEN(list_set_alternate_text_style);
 CIV3_HAND_WRITTEN(list_part_set_bounds_rect);
@@ -919,9 +919,9 @@ void city_form_fill_improvements(rc::Cpu& c, CityForm self) {
 	const uint32_t a = civ3::ui::font_get_at(c, depth, 0xa, 0, 0).addr;
 	const uint32_t b = civ3::ui::font_get_at(c, depth, 0xa, 0, 0).addr;
 	const uint32_t f = civ3::ui::font_get_at(c, depth, 0xa, 0, 0).addr;
-	civ3::direct_at<civ3::ui::window_set_font>(c, depth, civ3::ListBoxBase(c, part.addr), civ3::DrawingFont(c, f),
+	civ3::direct_at<civ3::ui::list_part_set_fonts>(c, depth, civ3::ListBoxBase(c, part.addr), civ3::DrawingFont(c, f),
 		b, a);
-	civ3::direct_at<civ3::ui::window_set_text_color>(c, depth, civ3::ListBoxBase(c, part.addr),
+	civ3::direct_at<civ3::ui::list_set_normal_text_style>(c, depth, civ3::ListBoxBase(c, part.addr),
 		static_cast<int32_t>(0x80000000u), -1, 1, 1);
 	civ3::direct_at<civ3::ui::list_set_selected_text_style>(c, depth, civ3::ListBoxBase(c, part.addr),
 		static_cast<int32_t>(0x80000000u), -1, 1, 1);

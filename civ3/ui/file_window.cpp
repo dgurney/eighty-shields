@@ -175,7 +175,7 @@ void file_window_create(Cpu& c, FileWindow self) {
 		civ3::Sprite(c, i.sprite), surface, static_cast<int32_t>(i.x), 1, 0x10, 0xe, 1, 1);
 	browser.list().base().text_indent() = Sprite(c, file_browser_folder_icon_art(c).addr).width() * 3 / 2;
 	// The palette values use RGB555 as reported by this JGL surface.
-	direct_at<ui::window_set_text_color>(c, depth, browser.list().base(), static_cast<int32_t>(0x80000000u), -1, 1, 1);
+	direct_at<ui::list_set_normal_text_style>(c, depth, browser.list().base(), static_cast<int32_t>(0x80000000u), -1, 1, 1);
 	box.unknown_18() = static_cast<int32_t>(0x80007c00u);
 	browser.list().base().unknown_4c() = 0x18;
 	browser.list().base().column_count() = 1;

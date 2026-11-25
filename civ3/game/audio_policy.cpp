@@ -630,7 +630,7 @@ void civ3::game::preferences_run(rc::Cpu& c, const civ3::AudioPreferences prefs)
 			const int32_t bx = x + static_cast<int32_t>(preference_box_x(c)[i].get());
 			const int32_t by = y + static_cast<int32_t>(preference_box_y(c)[i].get());
 			civ3::direct_at<civ3::ui::check_box_reset>(c, depth, box);
-			civ3::direct_at<civ3::ui::window_set_bounds>(c, depth, box.base(), bx - 2, by - 3,
+			civ3::direct_at<civ3::ui::list_part_set_bounds>(c, depth, box.base(), bx - 2, by - 3,
 				checkbox_image.width().get(), checkbox_image.height().get(), 0);
 			const uint32_t bit = preference_flags(c)[i];
 			civ3::direct_at<civ3::ui::check_box_set_text>(c, depth, box, ::civ3::source_literals::str_none.ptr(),
@@ -689,7 +689,7 @@ void civ3::game::preferences_run(rc::Cpu& c, const civ3::AudioPreferences prefs)
 		picker.height() = 100;
 		direct_at<ui::picker_create>(c, depth, control, picker.x(), picker.y(), 0x96, 100, prefs.window(), 0);
 		const DrawingFont window_font = ui::font_get_at(c, depth, 14, 0, 0);
-		civ3::direct_at<civ3::ui::window_set_font>(c, depth, control.drop().box().base(),
+		civ3::direct_at<civ3::ui::list_part_set_fonts>(c, depth, control.drop().box().base(),
 			window_font, 0, 0);
 		const DrawingFont surface_font = ui::font_get_at(c, depth, 14, 0, 0);
 		civ3::direct_at<civ3::engine::surface_set_font>(c, depth, civ3::Surface(c, picker.surface().addr),
@@ -770,7 +770,7 @@ uint32_t civ3::game::preferences_speed_open(rc::Cpu& c, const civ3::AudioPicker 
 	const int32_t height = picture_height() + (low < high ? 0x39 : 0x156);
 	direct<ui::picker_create>(c, control, picker.x(), picker.y(), picker.width(), static_cast<uint32_t>(height),
 		picker.owner()->window(), 0);
-	direct<ui::window_set_font>(c, list, ui::font_get_at(c, 0, 14, 0, 0), 0, 0);
+	direct<ui::list_part_set_fonts>(c, list, ui::font_get_at(c, 0, 14, 0, 0), 0, 0);
 	const DrawingFont absent(c, 0);
 	direct<engine::surface_set_font>(c, surface, ui::font_get_at(c, 0, 14, 0, 0), absent, absent, absent);
 	civ3::direct<civ3::ui::picker_open>(c, picker.control());

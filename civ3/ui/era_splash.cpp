@@ -232,7 +232,7 @@ void era_splash_show(rc::Cpu& c, EraSplash self, int32_t era) {
 	// The choices: the science advisor's label and the other's.
 	const RadioList list = self.choices();
 	direct_at<ui::radio_list_reset>(c, depth, list);
-	direct_at<ui::window_set_bounds>(c, depth, list.base(), 0xf, 0x22b,
+	direct_at<ui::list_part_set_bounds>(c, depth, list.base(), 0xf, 0x22b,
 		0x118, 0x50, 0);
 	const auto label = [&](uint32_t at) {
 		civ3::temp_str(c).bytes()[0] = 0;

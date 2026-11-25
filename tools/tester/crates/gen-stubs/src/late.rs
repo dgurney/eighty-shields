@@ -1472,7 +1472,7 @@ fn late_0(t: &mut Tables) {
         (0x006021e0, "window_set_rect", Output), (0x00609d90, "window_set_host", Output), (0x00607260, "window_show", Output),
         (0x0060b050, "button_create", Output), (0x0060b370, "button_set_tooltip", Output), (0x0055a270, "player_leader_name", Answer),
         (0x00615e80, "list_box_clear", Output), (0x00618a10, "list_box_add", Output), (0x00615f20, "list_box_select", Output),
-        (0x0060c4b0, "window_set_bounds", Output), (0x0060ca60, "window_set_font", Output), (0x0060ca90, "window_set_text_color", Output),
+        (0x0060c4b0, "list_part_set_bounds", Output), (0x0060ca60, "list_part_set_fonts", Output), (0x0060ca90, "list_set_normal_text_style", Output),
         (0x004256f0, "city_form_building_icon", Output), (0x0054cad0, "font_get", Output), (0x0059b480, "scenario_reload", Host), (0x0059ed20, "scenario_screen_describe", Output),
         (0x0060e6b0, "text_open", Host), (0x0060e6d0, "text_read_line", Host), (0x0060e6a0, "text_close", Host),
         (0x00628af0, "language_set", StartUp), (0x005506a0, "labels_load", Host), (0x00610aa0, "popup_set_cancel_text", StartUp),

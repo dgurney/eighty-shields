@@ -3744,7 +3744,7 @@ why = "a button's timer event: its timer callback (0x0060b8e0, given to the engi
 lo = 0
 hi = 2147483647
 evidence = [0x0052372d, 0x0058ce23, 0x0058ced2, 0x004256dc, 0x00649fa7, 0x0060c4b0, 0x0060c620]
-why = "an arena's size, which the arenas pass to malloc as they get it: window_set_bounds' callers' (0 at 0x0052372d and four more, computed at 0x0058ce23, 0x0058ced2 and two more), and list_part_set_bounds_rect's (0x004256dc), unbounded"
+why = "an arena's size, which the arenas pass to malloc as they get it: list_part_set_bounds' callers' (0 at 0x0052372d and four more, computed at 0x0058ce23, 0x0058ced2 and two more), and list_part_set_bounds_rect's (0x004256dc), unbounded"
 
 ["button_set_text_style0:s0"]
 values = [-1, 0, -2147483648]
@@ -3817,29 +3817,30 @@ values = [0]
 evidence = [0x0054cc30, 0x0054d3e0]
 why = "a font that the startup's styles and fonts (ui_styles_init, fonts_init) or the screens compute and pass unchecked (its two calls)"
 
-["window_set_font:s0"]
+["list_part_set_fonts:s0"]
 values = [0]
-why = "a font that the startup's styles and fonts (ui_styles_init, fonts_init) or the screens compute and pass unchecked (its 14 calls)"
+evidence = [0x0041cec6, 0x0041cedf, 0x0054cad0]
+why = "the production list passes the result of font_get unchecked (0x0041cec6 and 0x0041cedf), which can return null"
 
-["window_set_bounds:s0"]
+["list_part_set_bounds:s0"]
 lo = 0
 hi = 1024
 evidence = [0x005887f2, 0x0058ce23]
 why = "a list box's place and size: its callers' constants and the preferences' computed layout (0x005887f2) and others (0x0058ce23..), which nothing checks"
 
-["window_set_bounds:s1"]
+["list_part_set_bounds:s1"]
 lo = 0
 hi = 768
 evidence = [0x005887f2, 0x0058ce23]
 why = "a list box's place and size: its callers' constants and the preferences' computed layout (0x005887f2) and others (0x0058ce23..), which nothing checks"
 
-["window_set_bounds:s2"]
+["list_part_set_bounds:s2"]
 lo = 0
 hi = 1024
 evidence = [0x005887f2, 0x0058ce23]
 why = "a list box's place and size: its callers' constants and the preferences' computed layout (0x005887f2) and others (0x0058ce23..), which nothing checks"
 
-["window_set_bounds:s3"]
+["list_part_set_bounds:s3"]
 lo = 0
 hi = 768
 evidence = [0x005887f2, 0x0058ce23]

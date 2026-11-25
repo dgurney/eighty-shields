@@ -68,7 +68,7 @@ void set_list_fonts(Cpu& c, uint32_t depth, GameMenu menu, Popup popup) {
 	constexpr int32_t styles[] = {0, 4, 2};
 	for (uint32_t k = 0; k < 3; ++k)
 		menu.fonts()[k] = civ3::ui::font_get_at(c, depth + 0xc * (k + 1), size, styles[k], 0);
-	civ3::direct_at<civ3::ui::window_set_font>(c, depth, popup.choices_part(), *menu.fonts()[0],
+	civ3::direct_at<civ3::ui::list_part_set_fonts>(c, depth, popup.choices_part(), *menu.fonts()[0],
 	                                         menu.fonts()[1].get(), menu.fonts()[2].get());
 }
 

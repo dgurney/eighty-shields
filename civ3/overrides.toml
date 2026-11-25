@@ -20813,14 +20813,17 @@ globals = { scenario_list_biq = "slist-filled", scenario_list_bix = "slist-fille
 returns = "none"
 level = "native"
 
-[window_set_font]
+[list_part_set_fonts]
 address = 0x60ca60
 args = ["ecx=list-box-base", "drawing-font-or-null", "drawing-font-or-null", "drawing-font-or-null"]
 level = "native"
 
-[window_set_text_color]
+[list_set_normal_text_style]
 address = 0x60ca90
+# The six ordinary callers use black. The scenario list computes its tint
+# at 0x0059d384. All seven pass the same shadow and offsets.
 args = ["ecx=list-box-base", "one-of:0x80000000,0x80007fd9", "only-of:-1", "only-of:1", "only-of:1"]
+evidence = { s0 = [0x0041cf0d, 0x0059d384, 0x0059d39a], s1 = [0x0041cf0d, 0x0059d39a], s2 = [0x0041cf0d, 0x0059d39a], s3 = [0x0041cf0d, 0x0059d39a] }
 level = "native"
 returns = "none"
 
@@ -35192,7 +35195,7 @@ args = ["ecx=control-list-part-full"]
 globals = { object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0" }
 level = "native"
 
-[window_set_bounds]
+[list_part_set_bounds]
 address = 0x0060c4b0
 args = ["ecx=control-list-part-full", "span:0,1024", "span:0,768", "span:0,1024", "span:0,768", "control-arena-size"]
 globals = { object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0" }

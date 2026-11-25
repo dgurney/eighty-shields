@@ -462,7 +462,7 @@ void player_setup_picker_open(rc::Cpu& c, PlayerSetupPicker self) {
 		self.width().get(), u32(height), civ3::Window(c, screen.addr), 0);
 	const ListBoxBase font_list = Bytes(c, self.addr + Picker::drop_list_vbptr).at<vptr>(0).virtual_base<ListBoxBase>(2);
 	const DrawingFont list_font = civ3::ui::font_get_at(c, depth, 0xe, 0, 0);
-	direct_at<ui::window_set_font>(c, depth, font_list, list_font, 0, 0);
+	direct_at<ui::list_part_set_fonts>(c, depth, font_list, list_font, 0, 0);
 	const Surface font_surface(c, self.picker().field().form().surface().addr);
 	const DrawingFont main_font = civ3::ui::font_get_at(c, depth, 0xe, 0, 0);
 	direct_at<engine::surface_set_font>(c, depth, font_surface, main_font, DrawingFont(c, 0), DrawingFont(c, 0), DrawingFont(c, 0));

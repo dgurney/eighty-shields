@@ -301,7 +301,7 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     // The interface's making and drawing: an error.
     d.insert("button_create", status("0, 3 for no parent, 4 for no heap, or window_create's error"));
     d.insert("window_create", status("0 or its steps' errors (the window's base and its surface's)"));
-    d.insert("window_set_bounds", status("0 or 4"));
+    d.insert("list_part_set_bounds", status("0 or 4"));
     d.insert("window_set_rect", status("window_create's result, or 0x10"));
     d.insert("font_table_create", status("0, 3, 4 or a font's error"));
     d.insert("text_field_create", status("0, 3 or window_create's error"));
@@ -566,7 +566,7 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("text_param_int", one_of(&[0, 3], "0, or 3 (an interface error)"));
     d.insert("text_param_string", one_of(&[0, 3], "0, or 3 (an interface error)"));
     d.insert("window_set_cursor", one_of(&[0, 3], "0, or 3 (an interface error)"));
-    d.insert("window_set_font", one_of(&[0, 3], "0, or 3 (an interface error)"));
+    d.insert("list_part_set_fonts", one_of(&[0, 3], "0, or 3 (an interface error)"));
     d.insert("button_set_tooltip", one_of(&[0, 4], "0, or 4 (no heap)"));
     // What popup_add_choice, popup_choices_set_kind and the scroll bar's makers return of them.
     d.insert("list_box_add", one_of(&[0, 3, 4], "3 for no text, or name_list_add's 0 or 4 (no heap)"));

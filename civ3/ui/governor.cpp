@@ -327,7 +327,7 @@ void governor_setup(rc::Cpu& c, Governor self) {
 	// The check box of the new game's defaults.
 	const CheckBox box = self.defaults_box();
 	direct_at<check_box_reset>(c, depth, box);
-	direct_at<window_set_bounds>(c, depth, box.base(), 0x1e, 0x23a, 0x10, 0x10, 0);
+	direct_at<list_part_set_bounds>(c, depth, box.base(), 0x1e, 0x23a, 0x10, 0x10, 0);
 	direct_at<check_box_set_text>(c, depth, box, gaddr<const char>(::civ3::source_literals::str_none.ptr().addr), 0, 0u);
 	box.base().attach_to_at(c, depth, self.form().window(), 0x1e, 0x23a, 0x1000120);
 	::civ3::Window(c, box.window().addr).open_at(c, depth, 0);

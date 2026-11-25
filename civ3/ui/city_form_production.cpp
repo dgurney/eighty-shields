@@ -81,8 +81,8 @@ CIV3_HAND_WRITTEN(popup_picture_set);
 CIV3_HAND_WRITTEN(unit_icon_index);
 CIV3_HAND_WRITTEN(sprite_draw);
 CIV3_HAND_WRITTEN(scroll_bar_defaults_small);
-CIV3_HAND_WRITTEN(window_set_font);
-CIV3_HAND_WRITTEN(window_set_text_color);
+CIV3_HAND_WRITTEN(list_part_set_fonts);
+CIV3_HAND_WRITTEN(list_set_normal_text_style);
 CIV3_HAND_WRITTEN(list_set_selected_text_style);
 CIV3_HAND_WRITTEN(list_set_alternate_text_style);
 CIV3_HAND_WRITTEN(surface_draw_text_centered_in);
@@ -143,7 +143,7 @@ void set_list_fonts(rc::Cpu& c, uint32_t depth, ListBoxBase part) {
 	const uint32_t a = civ3::ui::font_get_at(c, depth, 0xa, 0, 0).addr;
 	const uint32_t b = civ3::ui::font_get_at(c, depth, 0xa, 0, 0).addr;
 	const uint32_t f = civ3::ui::font_get_at(c, depth, 0xa, 0, 0).addr;
-	civ3::direct_at<civ3::ui::window_set_font>(c, depth, civ3::ListBoxBase(c, part.addr), civ3::DrawingFont(c, f),
+	civ3::direct_at<civ3::ui::list_part_set_fonts>(c, depth, civ3::ListBoxBase(c, part.addr), civ3::DrawingFont(c, f),
 		b, a);
 }
 
@@ -384,7 +384,7 @@ void city_form_production_open(rc::Cpu& c, CityForm self, uint32_t) {
 	const ListBoxBase part = list_part(list);
 	part.unknown_4c() = 0x2a;
 	set_list_fonts(c, depth, part);
-	civ3::direct_at<civ3::ui::window_set_text_color>(c, depth, civ3::ListBoxBase(c, part.addr),
+	civ3::direct_at<civ3::ui::list_set_normal_text_style>(c, depth, civ3::ListBoxBase(c, part.addr),
 		static_cast<int32_t>(0x80000000u), -1, 1, 1);
 	const uint32_t chosen = 0x80004210u;
 	civ3::direct_at<civ3::ui::list_set_selected_text_style>(c, depth, civ3::ListBoxBase(c, part.addr),
@@ -490,7 +490,7 @@ void city_form_queue_fill(rc::Cpu& c, CityForm self) {
 	const ListBoxBase part = list_part(list);
 	part.unknown_4c() = queue_row_height;
 	set_list_fonts(c, depth, part);
-	civ3::direct_at<civ3::ui::window_set_text_color>(c, depth, civ3::ListBoxBase(c, part.addr),
+	civ3::direct_at<civ3::ui::list_set_normal_text_style>(c, depth, civ3::ListBoxBase(c, part.addr),
 		static_cast<int32_t>(0x80000000u), -1, 1, 1);
 	civ3::direct_at<civ3::ui::list_set_selected_text_style>(c, depth, civ3::ListBoxBase(c, part.addr),
 		static_cast<int32_t>(0x80000000u), -1, 1, 1);

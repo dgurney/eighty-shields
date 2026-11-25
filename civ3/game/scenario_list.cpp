@@ -60,9 +60,9 @@ CIV3_HAND_WRITTEN(atexit);
 CIV3_HAND_WRITTEN(name_list_construct);
 CIV3_HAND_WRITTEN(name_list_add);
 CIV3_HAND_WRITTEN(name_list_sort);
-CIV3_HAND_WRITTEN(window_set_bounds);
-CIV3_HAND_WRITTEN(window_set_font);
-CIV3_HAND_WRITTEN(window_set_text_color);
+CIV3_HAND_WRITTEN(list_part_set_bounds);
+CIV3_HAND_WRITTEN(list_part_set_fonts);
+CIV3_HAND_WRITTEN(list_set_normal_text_style);
 CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(scenario_reload);
 CIV3_HAND_WRITTEN(scenario_screen_describe);
@@ -252,7 +252,7 @@ void civ3::scenario_list::show(Cpu& c, ScenarioScreen screen) {
 	screen.unknown_598() = 7;
 	direct<civ3::ui::list_box_clear>(c, box);
 	const ListBoxBase base = box.base();
-	civ3::direct<civ3::ui::window_set_bounds>(c, civ3::ListBoxBase(c, base.addr), 0x49, 0x73, 0x190, 0x21c, 0);
+	civ3::direct<civ3::ui::list_part_set_bounds>(c, civ3::ListBoxBase(c, base.addr), 0x49, 0x73, 0x190, 0x21c, 0);
 	box.row_draw() = code_of<&ui::scenario_row_draw>().addr;
 	// The rows 1.5 times as high as the wider of the BIC and BIX icons is
 	// wide, truncated.
@@ -268,8 +268,8 @@ void civ3::scenario_list::show(Cpu& c, ScenarioScreen screen) {
 	box.row_color() = 0x80002507;
 	box.unknown_20() = 0x24;
 	const DrawingFont font = ui::font_get_at(c, 0, 0x12, 0, 0);
-	civ3::direct<civ3::ui::window_set_font>(c, civ3::ListBoxBase(c, base.addr), font, 0, 0);
-	civ3::direct<civ3::ui::window_set_text_color>(c, civ3::ListBoxBase(c, base.addr),
+	civ3::direct<civ3::ui::list_part_set_fonts>(c, civ3::ListBoxBase(c, base.addr), font, 0, 0);
+	civ3::direct<civ3::ui::list_set_normal_text_style>(c, civ3::ListBoxBase(c, base.addr),
 		static_cast<int32_t>(0x80007fd9), static_cast<int32_t>(0xffffffff), 1, 1);
 	for (const NameList list : lists(c)) {
 		list.rewind();

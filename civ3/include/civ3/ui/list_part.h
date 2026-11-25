@@ -55,7 +55,7 @@ void list_part_destruct(rc::Cpu& c, ListBoxBase self);
 uint32_t list_part_delete(rc::Cpu& c, ListBoxBase self, uint8_t flags);
 void list_part_reset(rc::Cpu& c, ListBoxBase self);
 uint32_t list_part_prepare(rc::Cpu& c, ListBoxBase self);
-uint32_t window_set_bounds(rc::Cpu& c, ListBoxBase self, int32_t x, int32_t y, int32_t width, int32_t height,
+uint32_t list_part_set_bounds(rc::Cpu& c, ListBoxBase self, int32_t x, int32_t y, int32_t width, int32_t height,
                            int32_t bytes);
 uint32_t list_part_set_bounds_rect(rc::Cpu& c, ListBoxBase self, UiRect rect, int32_t bytes);
 uint32_t list_part_set_allocation(rc::Cpu& c, ListBoxBase self, int32_t bytes);
@@ -69,7 +69,7 @@ CIV3_NATIVE(thiscall, civ3::ui::list_part_destruct, list_part_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::list_part_delete, list_part_delete);
 CIV3_NATIVE(thiscall, civ3::ui::list_part_reset, list_part_reset);
 CIV3_NATIVE(thiscall, civ3::ui::list_part_prepare, list_part_prepare);
-CIV3_NATIVE(thiscall, civ3::ui::window_set_bounds, window_set_bounds);
+CIV3_NATIVE(thiscall, civ3::ui::list_part_set_bounds, list_part_set_bounds);
 CIV3_NATIVE(thiscall, civ3::ui::list_part_set_bounds_rect, list_part_set_bounds_rect);
 CIV3_NATIVE(thiscall, civ3::ui::list_part_set_allocation, list_part_set_allocation);
 CIV3_NATIVE(thiscall, civ3::ui::list_part_set_arena, list_part_set_arena);

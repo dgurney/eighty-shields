@@ -39,7 +39,7 @@ pub const NAMES: [&[u8]; 5] = [b"Mute music", b"Show animations|F2", b"Always re
 
 // What a radio list's measure and draws read that the game never changes from the list part's
 // defaults. Its lists are the popups' choices' (kind 16, the script's default: 0x00610e9f), the
-// domestic advisor's (0x00522ed2, whose part only window_set_bounds sets, 0x0052372d) and
+// domestic advisor's (0x00522ed2, whose part only list_part_set_bounds sets, 0x0052372d) and
 // 0x005cf5b1's, and the reset (list_part_reset) gives each its defaults: list_part_image_defaults'
 // gap 6 (0x00730098) and most rows 18 (0x007300a0), which no instruction writes, and
 // list_part_live_defaults' margin and text indent (0x00cad4c0, 0x00cad4bc), only read, so 0. Of the

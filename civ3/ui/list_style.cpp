@@ -9,7 +9,7 @@ CIV3_GLOBAL(default_fonts, list_font_defaults, uint32_t[3]);
 CIV3_GLOBAL(default_style_values, list_color_defaults, int32_t[13]);
 }
 
-uint32_t window_set_font(rc::Cpu&, ListBoxBase self, DrawingFont main, uint32_t selected, uint32_t alternate) {
+uint32_t list_part_set_fonts(rc::Cpu&, ListBoxBase self, DrawingFont main, uint32_t selected, uint32_t alternate) {
 	if (!main) return 3;
 	if (main.jgl_font()) self.fonts()[0] = main.addr;
 	self.fonts()[1] = selected;
@@ -17,7 +17,7 @@ uint32_t window_set_font(rc::Cpu&, ListBoxBase self, DrawingFont main, uint32_t 
 	return 0;
 }
 
-void window_set_text_color(rc::Cpu&, ListBoxBase self, int32_t color, int32_t shadow, int32_t dx, int32_t dy) {
+void list_set_normal_text_style(rc::Cpu&, ListBoxBase self, int32_t color, int32_t shadow, int32_t dx, int32_t dy) {
 	self.text_colors()[0] = color;
 	self.shadow_colors()[0] = shadow;
 	self.shadow_dx()[0] = dx;
@@ -61,8 +61,8 @@ void list_set_default_text_style(rc::Cpu& c, int32_t color, int32_t shadow, int3
 } // namespace civ3::ui
 
 
-CIV3_ADAPTER(window_set_font, civ3::ui::window_set_font);
-CIV3_ADAPTER(window_set_text_color, civ3::ui::window_set_text_color);
+CIV3_ADAPTER(list_part_set_fonts, civ3::ui::list_part_set_fonts);
+CIV3_ADAPTER(list_set_normal_text_style, civ3::ui::list_set_normal_text_style);
 CIV3_ADAPTER(list_set_selected_text_style, civ3::ui::list_set_selected_text_style);
 CIV3_ADAPTER(list_set_alternate_text_style, civ3::ui::list_set_alternate_text_style);
 CIV3_ADAPTER(control_set_default_fonts, civ3::ui::control_set_default_fonts);

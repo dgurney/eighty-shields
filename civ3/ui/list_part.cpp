@@ -176,7 +176,7 @@ uint32_t list_part_prepare(rc::Cpu& c, ListBoxBase self) {
 
 // The bounds in the parent and the rows' arena's size, after a reset: 0, or
 // 4 if the arena cannot have them.
-uint32_t window_set_bounds(rc::Cpu& c, ListBoxBase self, int32_t x, int32_t y, int32_t width, int32_t height,
+uint32_t list_part_set_bounds(rc::Cpu& c, ListBoxBase self, int32_t x, int32_t y, int32_t width, int32_t height,
                            int32_t bytes) {
 	direct<list_part_reset>(c, self);
 	self.x() = x;
@@ -195,7 +195,7 @@ uint32_t window_set_bounds(rc::Cpu& c, ListBoxBase self, int32_t x, int32_t y, i
 uint32_t list_part_set_bounds_rect(rc::Cpu& c, ListBoxBase self, UiRect rect, int32_t bytes) {
 	if (!rect) return 3;
 	const auto u = [](int32_t v) { return static_cast<uint32_t>(v); };
-	return direct<window_set_bounds>(c, self, rect.left(), rect.top(),
+	return direct<list_part_set_bounds>(c, self, rect.left(), rect.top(),
 	                                 static_cast<int32_t>(u(rect.right()) - u(rect.left())),
 	                                 static_cast<int32_t>(u(rect.bottom()) - u(rect.top())), bytes);
 }
@@ -237,7 +237,7 @@ CIV3_ADAPTER(list_part_destruct, civ3::ui::list_part_destruct);
 CIV3_ADAPTER(list_part_delete, civ3::ui::list_part_delete);
 CIV3_ADAPTER(list_part_reset, civ3::ui::list_part_reset);
 CIV3_ADAPTER(list_part_prepare, civ3::ui::list_part_prepare);
-CIV3_ADAPTER(window_set_bounds, civ3::ui::window_set_bounds);
+CIV3_ADAPTER(list_part_set_bounds, civ3::ui::list_part_set_bounds);
 CIV3_ADAPTER(list_part_set_bounds_rect, civ3::ui::list_part_set_bounds_rect);
 CIV3_ADAPTER(list_part_set_allocation, civ3::ui::list_part_set_allocation);
 CIV3_ADAPTER(list_part_set_arena, civ3::ui::list_part_set_arena);

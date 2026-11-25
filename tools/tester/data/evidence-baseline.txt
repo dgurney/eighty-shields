@@ -1810,6 +1810,11 @@ civ3/overrides.toml	list_part_reset:g:object_arena	only-of:0
 civ3/overrides.toml	list_part_set_allocation:g:object_arena	only-of:0
 civ3/overrides.toml	list_part_set_allocation:s0	only-of:0
 civ3/overrides.toml	list_part_set_arena:g:object_arena	only-of:0
+civ3/overrides.toml	list_part_set_bounds:g:object_arena	only-of:0
+civ3/overrides.toml	list_part_set_bounds:s0	span:0,1024
+civ3/overrides.toml	list_part_set_bounds:s1	span:0,768
+civ3/overrides.toml	list_part_set_bounds:s2	span:0,1024
+civ3/overrides.toml	list_part_set_bounds:s3	span:0,768
 civ3/overrides.toml	list_part_set_bounds_rect:g:object_arena	only-of:0
 civ3/overrides.toml	list_set_alternate_text_style:s0	only-of:0x80000000
 civ3/overrides.toml	list_set_alternate_text_style:s1	only-of:-1
@@ -4523,11 +4528,6 @@ civ3/overrides.toml	window_scroll_tracked:s1	span:0,40
 civ3/overrides.toml	window_scroll_v_range:s0	only-of:0
 civ3/overrides.toml	window_set_border:s0	only-of:0,1
 civ3/overrides.toml	window_set_bottom_border:s0	only-of:0
-civ3/overrides.toml	window_set_bounds:g:object_arena	only-of:0
-civ3/overrides.toml	window_set_bounds:s0	span:0,1024
-civ3/overrides.toml	window_set_bounds:s1	span:0,768
-civ3/overrides.toml	window_set_bounds:s2	span:0,1024
-civ3/overrides.toml	window_set_bounds:s3	span:0,768
 civ3/overrides.toml	window_set_cursor:s0	only-of:0x7f00,0x7f01,0x7f02,0x7f89
 civ3/overrides.toml	window_set_cursor_image:s1	span:0,31
 civ3/overrides.toml	window_set_cursor_image:s2	span:0,31
@@ -4536,10 +4536,6 @@ civ3/overrides.toml	window_set_margin:s0	only-of:0,1
 civ3/overrides.toml	window_set_rect:s1	only-of:0
 civ3/overrides.toml	window_set_rect:s4	only-of:0
 civ3/overrides.toml	window_set_rect:s5	only-of:0
-civ3/overrides.toml	window_set_text_color:s0	one-of:0x80000000,0x80007fd9
-civ3/overrides.toml	window_set_text_color:s1	only-of:-1
-civ3/overrides.toml	window_set_text_color:s2	only-of:1
-civ3/overrides.toml	window_set_text_color:s3	only-of:1
 civ3/overrides.toml	window_show_tip:g:window_present_hook	only-of:0
 civ3/overrides.toml	window_unregister_root:g:ui_defaults+0x18	only-of:0
 civ3/overrides.toml	windows_append_drawing_order:g:ui_defaults+0x18	only-of:0
@@ -5238,7 +5234,6 @@ tools/tester/data/limits.toml	victory_screen_mouse_move:s1	lo=0 hi=32767
 tools/tester/data/limits.toml	window_character:s0	lo=0 hi=255
 tools/tester/data/limits.toml	window_set_cursor_image:s1	lo=0 hi=31
 tools/tester/data/limits.toml	window_set_cursor_image:s2	lo=0 hi=31
-tools/tester/data/limits.toml	window_set_font:s0	values=0
 tools/tester/data/limits.toml	world_setup_command:s0	values=-1,0
 tools/tester/data/limits.toml	world_setup_key:s0	lo=0 hi=255
 tools/tester/data/limits.toml	world_setup_key:s1	mask=0x700ff
