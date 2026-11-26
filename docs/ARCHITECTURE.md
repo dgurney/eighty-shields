@@ -899,7 +899,7 @@ holds an integer on some paths and a pointer on others, as the original's eax an
 variadic arguments do, is a `Word` (`civ3/guest/word.h`), and the few places where the
 original passes on a pointer's bits as an integer (an alignment test, a register's upper
 half) say so with `civ3::pointer_bits`. The platform's interface (`platform/`) still
-takes and gives addresses as integers, until #487 moves it to host pointers:
+takes and gives addresses as integers, until #443 moves it to host pointers:
 `civ3::to_platform(p)` and `civ3::from_platform<P>(a)` (`civ3/guest/platform.h`) are the
 only conversion between the two. The saved address fields stay as #453 left them
 (`CIV3_SAVED_ADDRESSES`).
@@ -915,7 +915,7 @@ only conversion between the two. The saved address fields stay as #453 left them
 | `literal.h` | The images' strings and constants in source: `CIV3_STRING(str_x, "text")`, `CIV3_LITERAL(days_per_year, float, 365.25f)` and their `JGL_` forms define a `Literal` of the `[globals]` entry, whose `get()` is the value and `ptr()` the image's copy, the address the original passes on. `Civ3Remaster --check-literals` (ctest's `source_literals`) maps both images, compares each literal, global initial value and vtable/vbtable with them, and fails on any declared mutable global whose non-zero image bytes have no initial value in source |
 | `vtable.h` | The images' vtables and vbtables in source (`civ3/engine/vtables.cpp`, `jgl/vtables.cpp`, #483): `CIV3_VTABLE_DEF` / `JGL_VTABLE_DEF` list each slot as a hand-written function (`CIV3_VSLOT` / `JGL_VSLOT`), pure virtual trap (`CIV3_VPURE` / `JGL_VPURE`) or dropped trap (`CIV3_VDROPPED` / `JGL_VDROPPED`), and `CIV3_VBTABLE_DEF` lists virtual-base offsets; `--check-literals` checks completeness, slot counts and every entry against both images |
 | `word.h` | `Word`, a dword of either kind, its field proxy, `pointer_bits` and `above_signed` (the original's signed comparison of two addresses) |
-| `platform.h` | `civ3::to_platform` and `civ3::from_platform`, the conversion between typed pointers and the integer addresses that the platform's interface takes and gives until #487 |
+| `platform.h` | `civ3::to_platform` and `civ3::from_platform`, the conversion between typed pointers and the integer addresses that the platform's interface takes and gives until #443 |
 | `bytes.h` | Bytes that no view describes: a buffer, a record's byte format or a C string behind a guest pointer (`Bytes(c, p)`, `Bytes(ptr_field)`), with `at<T>(offset)`, `str()`, `ptr<V>()`, the audited copies (`copy`, `fill`, `strcpy`, `strcat`, `copy_forward`), and `deref(c, p)` for `*p` |
 | `hand_written.h`, `override.h`, `jgl_override.h`, `call_guard.h`, `shadow_run.h` | The guest ABI's definitions and calls (`CIV3_CDECL` and the others, `civ3::call` and the others, `A(i)`), the call guard and the shadow check's entry |
 
