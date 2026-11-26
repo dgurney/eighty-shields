@@ -64,7 +64,8 @@ In a git checkout, configure also enables the repository's git hooks
 
 For playing, the release build is a faster game, at the cost of a longer build
 (about 2 minutes on 24 CPUs, against 25 to 40 seconds) that a change to the code
-makes again in full: `-O3` with link-time and profile-guided optimisation. The
+makes again in full: `-O3` with link-time and profile-guided optimisation, with
+the debug overlay off by default (`-DCIV3_DEBUG_OVERLAY=ON` keeps it). The
 build makes an instrumented game that plays some of the golden master's sessions,
 and compiles the release with the profile they leave. The measured sessions, a
 save's load and its AI turns and a huge map's generation, take 10 to 25% less

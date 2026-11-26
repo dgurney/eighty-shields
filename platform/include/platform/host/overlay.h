@@ -11,7 +11,8 @@
 // Screenshots (`shot`, F12) read the game's screen and `pshot` draws without
 // it, so neither shows it.
 //
-// Built with CIV3_DEBUG_OVERLAY (on by default); without it these are no-ops.
+// Built with CIV3_DEBUG_OVERLAY (on by default, off in CIV3_RELEASE builds);
+// without it these are no-ops.
 #pragma once
 
 #include <cstdint>

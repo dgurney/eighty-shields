@@ -1479,7 +1479,7 @@ calls: none decides game state.
   `./run.sh` builds and runs against the checkout's `game_gog/` (in `build/`).
 - `CIV3R_LOG=debug|trace` for more logging.
 - The debug overlay (`platform/include/platform/host/overlay.h`, Dear ImGui; the build option
-  `CIV3_DEBUG_OVERLAY`, on by default) opens with the key left of 1 (` or §):
+  `CIV3_DEBUG_OVERLAY`, on by default and off in `CIV3_RELEASE` builds) opens with the key left of 1 (` or §):
   presentation and runtime figures, the guest heaps, the random generators'
   draws, the state hashes, the game's own debug mode, the value walk as a tree
   to browse and search, the log, and with `CIV3_COVERAGE` the calls per second.

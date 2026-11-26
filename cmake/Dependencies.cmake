@@ -86,8 +86,14 @@ endif()
 
 # Dear ImGui: the debug overlay (platform/include/platform/host/overlay.h), with its SDL3
 # platform backend and the SDL_GPU and SDL_Renderer backends the presenters
-# draw it with.
-option(CIV3_DEBUG_OVERLAY "Build the debug overlay (Dear ImGui), opened with the key left of 1" ON)
+# draw it with. Off by default in CIV3_RELEASE builds; pass
+# -DCIV3_DEBUG_OVERLAY=ON to include it there.
+if(civ3_release_build)
+	set(civ3_debug_overlay_default OFF)
+else()
+	set(civ3_debug_overlay_default ON)
+endif()
+option(CIV3_DEBUG_OVERLAY "Build the debug overlay (Dear ImGui), opened with the key left of 1" ${civ3_debug_overlay_default})
 if(CIV3_DEBUG_OVERLAY)
 	FetchContent_Declare(imgui
 		GIT_REPOSITORY https://github.com/ocornut/imgui.git
