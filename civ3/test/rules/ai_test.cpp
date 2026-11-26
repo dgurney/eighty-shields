@@ -3358,18 +3358,18 @@ void test_deals_and_capital(Harness& h) {
 	}
 }
 
-CIV3_RULE_TEST("ai", "unit_ai_dispatch", "0x004611f0", test_unit_turns);
-CIV3_RULE_TEST("ai", "player_run_unit_orders", "0x00449b20", test_player_unit_orders);
-CIV3_RULE_TEST("ai", "city_ai_manage", "0x00433ee0", test_city_turns);
-CIV3_RULE_TEST("ai", "player_suggest_research", "0x00449530", test_player_choices);
-CIV3_RULE_TEST("ai", "player_update_government", "0x00444970", test_player_turn_choices);
-CIV3_RULE_TEST("ai", "player_negotiate_all", "0x0043f370", test_ai_trades);
-CIV3_RULE_TEST("ai", "player_ai_offer_embargo", "0x0043de10", test_offers_to_human);
-CIV3_RULE_TEST("ai", "player_ai_propose_trade", "0x00439a10", test_human_meetings);
-CIV3_RULE_TEST("ai", "player_ai_propose_trade", "0x00439a10", test_hotseat_proposals);
-CIV3_RULE_TEST("ai", "unit_ai_dispatch", "0x004611f0", test_spawned_unit_turns);
-CIV3_RULE_TEST("ai", "unit_add_escorter", "0x005b2cd0", test_escort_lists);
-CIV3_RULE_TEST("ai", "unit_ai_seek_city", "0x0044d610", test_unit_searches);
-CIV3_RULE_TEST("ai", "player_deal_ends", "0x004398b0", test_deals_and_capital);
+CIV3_RULE_TEST("ai_units", "unit_ai_dispatch", "0x004611f0", test_unit_turns);
+CIV3_RULE_TEST("ai_units", "player_run_unit_orders", "0x00449b20", test_player_unit_orders);
+CIV3_RULE_TEST("ai_players", "city_ai_manage", "0x00433ee0", test_city_turns);
+CIV3_RULE_TEST("ai_players", "player_suggest_research", "0x00449530", test_player_choices);
+CIV3_RULE_TEST("ai_players", "player_update_government", "0x00444970", test_player_turn_choices);
+CIV3_RULE_TEST("ai_players", "player_negotiate_all", "0x0043f370", test_ai_trades);
+CIV3_RULE_TEST("ai_players", "player_ai_offer_embargo", "0x0043de10", test_offers_to_human);
+CIV3_RULE_TEST("ai_players", "player_ai_propose_trade", "0x00439a10", test_human_meetings);
+CIV3_RULE_TEST("ai_players", "player_ai_propose_trade", "0x00439a10", test_hotseat_proposals);
+CIV3_RULE_TEST("ai_units", "unit_ai_dispatch", "0x004611f0", test_spawned_unit_turns);
+CIV3_RULE_TEST("ai_units", "unit_add_escorter", "0x005b2cd0", test_escort_lists);
+CIV3_RULE_TEST("ai_units", "unit_ai_seek_city", "0x0044d610", test_unit_searches);
+CIV3_RULE_TEST("ai_players", "player_deal_ends", "0x004398b0", test_deals_and_capital);
 
 } // namespace

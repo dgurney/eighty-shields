@@ -823,7 +823,7 @@ if(CIV3_OVERRIDES)
 	# One test per group, so that ctest runs the groups side by side; each run
 	# has its own temporary overlay. rule_tests_groups fails when the binary
 	# registers a group this list lacks.
-	set(CIV3_RULE_TEST_GROUPS ai city combat combat_pilot engine files jgl network remaining scenario trade
+	set(CIV3_RULE_TEST_GROUPS ai ai_players ai_units city combat combat_pilot engine files jgl network remaining scenario trade
 		ui_lists ui_misc ui_screens)
 	foreach(group IN LISTS CIV3_RULE_TEST_GROUPS)
 		add_test(NAME rule_tests_${group}
