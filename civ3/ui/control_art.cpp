@@ -115,7 +115,7 @@ void popup_load_art(rc::Cpu& c) {
 			direct_at<engine::sprite_draw>(c, depth, picture, background, 0, 0, Palette(c, 0));
 			const JglSprite frame_corner(c, piece(top_left).jgl_sprite());
 			const gaddr<JglPalette> palette = frame_corner.palette_at(c, depth);
-			JglSurface(c, background.jgl_surface()).set_palette_at(c, depth, palette.addr);
+			JglSurface(c, background.jgl_surface()).set_palette_at(c, depth, palette);
 			const SurfaceFrame table = control_styles(c)[k];
 			for (uint32_t p = 0; p < 4; ++p) table.corners()[p] = piece(static_cast<Piece>(p));
 			for (uint32_t p = 0; p < 2; ++p) table.horizontal()[p] = piece(static_cast<Piece>(top + p));
@@ -254,17 +254,17 @@ void animator_load_cursor(rc::Cpu& c, Animator self) {
 }
 
 void popup_paint_background(rc::Cpu& c, Window window, gaddr<const char> text, Surface surface) {
-	if (!text.addr) return;
+	if (!text) return;
 	// The original passes the bounds along from its frame.
 	constexpr uint32_t depth = 0x20;
 	const UiRect bounds = Frame(c).local<UiRect>(0x10);
 	const auto jgl = [&] { return JglSurface(c, surface.jgl_surface()); };
-	if (jgl()) engine::WindowSurface(c, jgl().addr).get_bounds_at(c, depth, bounds);
+	if (jgl()) jgl().as<engine::WindowSurface>().get_bounds_at(c, depth, bounds);
 	direct_at<engine::surface_set_style0>(c, depth, surface, u32(window.title_colors()[0]), u32(window.title_colors()[1]),
 		u32(window.title_colors()[2]), u32(window.title_colors()[3]));
 	const DrawingFont none(c, 0);
 	direct_at<engine::surface_set_font>(c, depth, surface, DrawingFont(c, window.title_font()), none, none, none);
-	const Clip clip(c, bounds.addr);
+	const Clip clip = bounds.as<Clip>();
 	direct_at<engine::surface_set_clip>(c, depth, surface, clip);
 	clip.left() = clip.left() + window.title_indent();
 	const int32_t length = static_cast<int32_t>(Bytes(c, text).str().size());

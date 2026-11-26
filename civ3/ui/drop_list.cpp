@@ -29,8 +29,8 @@ void drop_list_form_destruct(rc::Cpu& c, Form form) {
 	virtual_form.window().vfptr() = CIV3_VTABLE(drop_list_form_vtable);
 	virtual_form.surface().vfptr() = CIV3_VTABLE(drop_list_surface_vtable);
 	part.vfptr() = CIV3_VTABLE(drop_list_part_vtable);
-	virtual_form.vtordisp() = static_cast<int32_t>(virtual_form.addr - self.fixed_form().addr);
-	part.vtordisp() = static_cast<int32_t>(part.addr - self.fixed_part().addr);
+	virtual_form.vtordisp() = static_cast<int32_t>(civ3::bytes_of(virtual_form) - civ3::bytes_of(self.fixed_form()));
+	part.vtordisp() = static_cast<int32_t>(civ3::bytes_of(part) - civ3::bytes_of(self.fixed_part()));
 	self.picker() = nullptr;
 	direct<list_box_destruct>(c, list_box_form(form));
 }
@@ -47,7 +47,7 @@ namespace {
 DropList delete_drop_list(rc::Cpu& c, Form form, uint32_t flags) {
 	const DropList self = drop_list_of(form);
 	drop_list_destruct(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
 	return self;
 }
 
@@ -56,8 +56,8 @@ DropList delete_drop_list(rc::Cpu& c, Form form, uint32_t flags) {
 uint32_t drop_list_mouse_move(rc::Cpu& c, Form form, int32_t x, int32_t y) {
 	const DropList self = drop_list_of(form);
 	const Window window = self.window().window();
-	const Window parent(c, window.parent());
-	parent.focus(c, gaddr<Window>(self ? window.addr : 0));
+	const Window parent = (*window.parent()).as<Window>();
+	parent.focus(c, self ? window : Window::none(c));
 	return direct<list_box_mouse_move>(c, list_box_form(form), x, y);
 }
 
@@ -147,7 +147,7 @@ uint32_t drop_list_slot_f0(rc::Cpu& c, Form, uint32_t state) {
 }
 
 int32_t drop_list_part_attach(rc::Cpu& c, ListBoxBase part, Window parent, int32_t x, int32_t y, uint32_t flags) {
-	return direct<list_box_attach>(c, DropList::from_part(part.adjusted_this()).box().standalone_part(), parent.addr, x, y, flags);
+	return direct<list_box_attach>(c, DropList::from_part(part.adjusted_this()).box().standalone_part(), parent, x, y, flags);
 }
 
 uint32_t drop_list_part_paint(rc::Cpu& c, ListBoxBase part) {

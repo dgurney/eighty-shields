@@ -80,7 +80,7 @@ void diplomacy_form_load_art(rc::Cpu& c, DiplomacyForm self);
 // The deleting destructors of the form (0x00504670, slot 0x0) and of its
 // surface's part (0x0051c990, the form's 0x274).
 DiplomacyForm diplomacy_form_delete(rc::Cpu& c, DiplomacyForm self, uint32_t flags);
-DiplomacyForm diplomacy_form_surface_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
+DiplomacyForm diplomacy_form_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags);
 
 // The deleting destructors of the screen's own copy of the TripleList's
 // class, the player's choices: a node's (0x0051c8d0), and the list's

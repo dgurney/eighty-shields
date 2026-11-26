@@ -6,10 +6,10 @@ namespace civ3::ui {
 
 gaddr<ScrollBar> popup_choices_parent_slot_20(rc::Cpu& c, Form entry);
 uint32_t popup_choices_parent_slot_24(rc::Cpu& c, Form entry, uint32_t value);
-uint32_t popup_choices_paint(rc::Cpu& c, Form entry);
+Word popup_choices_paint(rc::Cpu& c, Form entry);
 uint32_t popup_choices_wheel(rc::Cpu& c, Form entry, int32_t delta, int32_t x, int32_t y);
 uint32_t popup_choices_scroll(rc::Cpu& c, Form entry, int32_t how, int32_t value);
-uint32_t popup_choices_mouse_move(rc::Cpu& c, Form entry, int32_t x, int32_t y);
+Word popup_choices_mouse_move(rc::Cpu& c, Form entry, int32_t x, int32_t y);
 uint32_t popup_choices_forget_hover(rc::Cpu& c, Form entry, int32_t x, int32_t y);
 uint32_t popup_choices_parent_slot_74(rc::Cpu& c, Form entry, int32_t x, int32_t y);
 uint32_t popup_choices_mouse_down(rc::Cpu& c, Form entry, int32_t x, int32_t y);
@@ -25,9 +25,9 @@ uint32_t popup_choices_focus_next(rc::Cpu& c, Form entry);
 uint32_t popup_choices_attach(rc::Cpu& c, ListBoxBase entry, Window parent, int32_t x, int32_t y, uint32_t flags);
 gaddr<ScrollBar> popup_choices_slot_18(rc::Cpu& c, Form entry);
 uint32_t popup_choices_slot_1c(rc::Cpu& c, Form entry, uint32_t value);
-uint32_t popup_choices_slot_58(rc::Cpu& c, Form entry);
+Word popup_choices_slot_58(rc::Cpu& c, Form entry);
 uint32_t popup_choices_slot_64(rc::Cpu& c, Form entry, int32_t delta, int32_t x, int32_t y);
-uint32_t popup_choices_slot_6c(rc::Cpu& c, Form entry, int32_t x, int32_t y);
+Word popup_choices_slot_6c(rc::Cpu& c, Form entry, int32_t x, int32_t y);
 uint32_t popup_choices_slot_70(rc::Cpu& c, Form entry, int32_t x, int32_t y);
 uint32_t popup_choices_slot_74(rc::Cpu& c, Form entry, int32_t x, int32_t y);
 uint32_t popup_choices_slot_78(rc::Cpu& c, Form entry, int32_t x, int32_t y);
@@ -41,7 +41,7 @@ uint32_t popup_choices_slot_9c(rc::Cpu& c, Form entry, int32_t x, int32_t y);
 uint32_t popup_choices_slot_e4(rc::Cpu& c, Form entry, int32_t how, int32_t value);
 uint32_t popup_choices_slot_f0(rc::Cpu& c, Form entry, uint32_t state);
 uint32_t popup_choices_slot_12c(rc::Cpu& c, Form entry);
-uint32_t popup_choices_part_paint(rc::Cpu& c, ListBoxBase part);
+Word popup_choices_part_paint(rc::Cpu& c, ListBoxBase part);
 uint32_t popup_choices_part_attach(rc::Cpu& c, ListBoxBase part, Window parent, int32_t x, int32_t y, uint32_t flags);
 
 } // namespace civ3::ui

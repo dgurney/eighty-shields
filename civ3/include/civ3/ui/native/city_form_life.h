@@ -8,9 +8,9 @@ namespace civ3::ui {
 uint32_t city_form_static_initialize(rc::Cpu& c);
 void city_form_static_destroy(rc::Cpu& c);
 uint32_t city_form_poll(rc::Cpu& c, civ3::CityForm self);
-uint32_t tagged_list_box_slot_18(rc::Cpu& c, uint32_t unused_self);
-uint32_t tagged_list_box_slot_58(rc::Cpu& c, uint32_t unused_self);
-uint32_t tagged_list_box_part_paint(rc::Cpu& c, uint32_t unused_self);
+gaddr<ScrollBar> tagged_list_box_slot_18(rc::Cpu& c, Form base);
+uint32_t tagged_list_box_slot_58(rc::Cpu& c, Form base);
+uint32_t tagged_list_box_part_paint(rc::Cpu& c, ListBoxBase base);
 
 } // namespace civ3::ui
 

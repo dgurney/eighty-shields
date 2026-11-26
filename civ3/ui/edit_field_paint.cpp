@@ -4,6 +4,7 @@
 // the rectangle and the count of lines) stay where the original's frames
 // have them, and they call from below them.
 #include "civ3/guest/override.h"
+#include "civ3/guest/word.h"
 #include "civ3/engine/native/drawing.h"
 #include "civ3/engine/native/form_fill.h"
 #include "civ3/engine/native/surface_drawing.h"
@@ -20,10 +21,17 @@
 namespace {
 
 using civ3::TextField;
+using civ3::gaddr;
+using civ3::Surface;
 namespace ef = civ3::edit_field;
 
 uint32_t u(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
+
+// Whether `a` is below `b` as the original compares two of the text's
+// places, as signed dwords (jl). A masked field's line starts point into its
+// wrap's local on the stack.
+bool signed_below(gaddr<const char> a, gaddr<const char> b) { return civ3::above_signed(b, a); }
 
 // The method's frame below its entry esp, and its locals in it.
 struct Frame {
@@ -31,30 +39,29 @@ struct Frame {
 	TextField f;
 	uint32_t depth;
 
-	uint32_t surface() const { return ef::surface(f); }
+	Surface surface() const { return ef::surface(f); }
 	civ3::ScrollBar scroll() const { return f.scroll_bar(); }
 	int32_t line_height() const { return ef::line_height(c, f, depth); }
 	int32_t baseline_height() const {
-		return s32(civ3::direct_at<civ3::engine::surface_baseline_height>(c, depth, civ3::Surface(c, surface())));
+		return s32(civ3::direct_at<civ3::engine::surface_baseline_height>(c, depth, surface()));
 	}
-	int32_t width(uint32_t text, int32_t n) const {
-		return s32(civ3::direct_at<civ3::engine::surface_text_width_n>(c, depth, civ3::Surface(c, surface()), text,
+	int32_t width(gaddr<const char> text, int32_t n) const {
+		return s32(civ3::direct_at<civ3::engine::surface_text_width_n>(c, depth, surface(), text,
 			u(n)));
 	}
 	bool shown() const { return civ3::direct_at<civ3::engine::window_shown>(c, depth,
-		civ3::Window(c, scroll().addr)) != 0; }
-	int32_t scroll_width() const { return ef::surface_width(c, scroll().form().surface().addr, depth); }
-	void wrap(uint32_t text, int32_t width, uint32_t lines, uint32_t count) const {
-		civ3::direct_at<civ3::engine::surface_wrap>(c, depth, civ3::Surface(c, surface()), text,
+		scroll().as<civ3::Window>()) != 0; }
+	int32_t scroll_width() const { return ef::surface_width(c, scroll().form().surface(), depth); }
+	void wrap(gaddr<const char> text, int32_t width, gaddr<gaddr<const char>> lines, gaddr<uint32_t> count) const {
+		civ3::direct_at<civ3::engine::surface_wrap>(c, depth, surface(), text,
 			static_cast<int32_t>(u(width)), lines, count);
 	}
 	void replace_colour(int32_t x, int32_t y, int32_t w, int32_t h, int32_t from, int32_t to) const {
-		civ3::direct_at<civ3::engine::surface_replace_colour>(c, depth, civ3::Surface(c, surface()), u(x), u(y),
+		civ3::direct_at<civ3::engine::surface_replace_colour>(c, depth, surface(), u(x), u(y),
 			u(w), u(h), u(from), u(to));
 	}
-	int32_t line_at(int32_t offset, uint32_t lines, int32_t count) const {
-		return civ3::direct_at<civ3::ui::text_field_line_at>(c, depth, f, offset,
-			civ3::gaddr<civ3::gaddr<const char>>(lines), count);
+	int32_t line_at(int32_t offset, gaddr<gaddr<const char>> lines, int32_t count) const {
+		return civ3::direct_at<civ3::ui::text_field_line_at>(c, depth, f, offset, lines, count);
 	}
 	int32_t first_line() const { return scroll().position(); }
 };
@@ -68,18 +75,19 @@ struct Frame {
 void civ3::ui::edit_field_wrap(rc::Cpu& c, TextField f, gaddr<gaddr<const char>> lines, gaddr<int32_t> count) {
 	const ::Frame fr{c, f, 0x124};
 	const civ3::Frame frame(c);
-	const uint32_t buffer = frame.local<char[ef::mask_size]>(0x100).addr;
+	const gaddr<char> buffer = frame.local<char[ef::mask_size]>(0x100).ptr();
 	const UiRect rect = frame.local<UiRect>(0x114);
 	const int32_t rows = ef::rows(c, f, fr.depth, "edit_field_wrap");
-	if (ef::masked(f)) ef::mask(c, f, buffer);
+	if (ef::masked(f)) ef::mask(c, f, buffer.as<char>());
 	if (const JglSurface jgl = drawing_surface(c, f.form().surface()); jgl)
-		jgl.copy_bounds_at(c, fr.depth, Clip(c, rect.addr));
+		jgl.copy_bounds_at(c, fr.depth, rect.as<Clip>());
 	rect.left() += f.padding();
 	rect.right() -= f.padding();
 	deref(c, count) = 1;
 	if (rows <= 1) return;
 	if (fr.shown()) rect.right() -= fr.scroll_width();
-	fr.wrap(ef::masked(f) ? buffer : f.text().get(), rect.right() - rect.left(), lines.addr, count.addr);
+	fr.wrap(ef::masked(f) ? buffer.as<const char>() : f.text().get().as<const char>(), rect.right() - rect.left(), lines,
+	        count.as<uint32_t>());
 }
 CIV3_ADAPTER(edit_field_wrap, civ3::ui::edit_field_wrap);
 
@@ -89,9 +97,9 @@ CIV3_ADAPTER(edit_field_wrap, civ3::ui::edit_field_wrap);
 void civ3::ui::edit_field_caret_point(rc::Cpu& c, TextField f, gaddr<gaddr<const char>> lines, int32_t count,
 	int32_t offset, gaddr<int32_t> x, gaddr<int32_t> y) {
 	const ::Frame fr{c, f, 0};
-	const int32_t line = fr.line_at(offset, lines.addr, count);
-	const uint32_t start = Bytes(c, lines).at<gaddr<const char>>(4 * u(fr.first_line() + line)).get();
-	deref(c, x) = fr.width(start, s32(f.text().get() - start) + offset) + f.padding();
+	const int32_t line = fr.line_at(offset, lines, count);
+	const gaddr<const char> start = Bytes(c, lines).at<gaddr<const char>>(4 * u(fr.first_line() + line)).get();
+	deref(c, x) = fr.width(start, f.text().get().as<const char>() - start + offset) + f.padding();
 	const int32_t top = fr.line_height() * line;
 	deref(c, y) = top;
 }
@@ -103,14 +111,15 @@ void civ3::ui::edit_field_paint(rc::Cpu& c, TextField f) {
 	const civ3::Frame entry(c);
 	const Local<int32_t> line_count = entry.local<int32_t>(0x1124);
 	const UiRect rect = entry.local<UiRect>(0x1114);
-	const uint32_t rect_at = rect.addr, buffer = entry.local<char[ef::mask_size]>(0x1100).addr;
+	const civ3::Clip rect_at = rect.as<civ3::Clip>();
+	const gaddr<char> buffer = entry.local<char[ef::mask_size]>(0x1100).ptr();
 	const Array<Ptr<Field<const char>>, ef::line_capacity> lines_data = entry.local<gaddr<const char>[ef::line_capacity]>(0x1000);
-	const uint32_t lines = lines_data.addr;
+	const gaddr<gaddr<const char>> lines = lines_data.ptr();
 	const engine::WindowSystemState input_state = engine::window_system(c);
-	const uint32_t input = input_state.input_holder().get(), input2 = input_state.secondary_input_holder().get();
+	const gaddr<civ3::Window> input = input_state.input_holder().get(), input2 = input_state.secondary_input_holder().get();
 	// The caret is drawn while it blinks on and while the field holds the
 	// mouse.
-	const bool caret_drawn = f.blink() || input == f.addr || (input2 == f.addr && input);
+	const bool caret_drawn = f.blink() || civ3::same_place(input, f) || (civ3::same_place(input2, f) && input);
 	const int32_t line_height = fr.line_height();
 	const int32_t descent = line_height - fr.baseline_height();
 	const int32_t rows = ef::rows(c, f, fr.depth, "edit_field_paint");
@@ -118,10 +127,10 @@ void civ3::ui::edit_field_paint(rc::Cpu& c, TextField f) {
 	if (masked) ef::mask(c, f, buffer);
 	const Surface surface = f.form().surface();
 	if (const JglSurface jgl = drawing_surface(c, surface); jgl) jgl.reset_clip_at(c, fr.depth);
-	civ3::direct_at<civ3::engine::form_clear>(c, fr.depth, civ3::Form(c, f.addr), u(f.background()));
-	if (const JglSurface jgl = drawing_surface(c, surface); jgl) jgl.copy_bounds_at(c, fr.depth, Clip(c, rect_at));
+	civ3::direct_at<civ3::engine::form_clear>(c, fr.depth, f.as<civ3::Form>(), u(f.background()));
+	if (const JglSurface jgl = drawing_surface(c, surface); jgl) jgl.copy_bounds_at(c, fr.depth, rect_at);
 	for (int32_t k = 0; k < f.frame_width(); ++k) {
-		civ3::direct_at<civ3::engine::surface_draw_frame_rect>(c, fr.depth, surface, civ3::Clip(c, rect_at),
+		civ3::direct_at<civ3::engine::surface_draw_frame_rect>(c, fr.depth, surface, rect_at,
 			u(f.frame_light()), u(f.frame_dark()));
 		rect.left() += 1;
 		rect.top() += 1;
@@ -135,8 +144,8 @@ void civ3::ui::edit_field_paint(rc::Cpu& c, TextField f) {
 	rect.top() -= frame;
 	rect.bottom() += frame;
 	line_count.set(1);
-	const auto shown_text = [&] { return masked ? buffer : f.text().get(); };
-	const auto wrap = [&] { fr.wrap(shown_text(), rect.right() - rect.left(), lines, line_count.ptr().addr); };
+	const auto shown_text = [&] { return masked ? buffer.as<const char>() : f.text().get().as<const char>(); };
+	const auto wrap = [&] { fr.wrap(shown_text(), rect.right() - rect.left(), lines, line_count.ptr().as<uint32_t>()); };
 	const auto count = [&] { return line_count.get(); };
 	const civ3::ScrollBar scroll = fr.scroll();
 
@@ -167,38 +176,38 @@ void civ3::ui::edit_field_paint(rc::Cpu& c, TextField f) {
 	}
 
 	// A change scrolls the caret's line into view.
-	const auto line = [&](int32_t k) { return s32(lines_data[u(k)].get()); };
-	const auto caret_at = [&] { return s32(f.text().get() + u(f.caret())); };
+	const auto line = [&](int32_t k) { return lines_data[u(k)].get(); };
+	const auto caret_at = [&] { return f.text().get().as<const char>() + f.caret().get(); };
 	const auto set_first = [&](int32_t k) { civ3::direct_at<civ3::ui::scroll_bar_set_position>(c, fr.depth, scroll, k); };
 	if (rows > 1 && f.changed() && count() > rows) {
-		while (caret_at() < line(fr.first_line())) set_first(fr.first_line() - 1);
-		if ((fr.first_line() + 1) * rows < count() && caret_at() > line(fr.first_line() + rows - 1)) {
+		while (signed_below(caret_at(), line(fr.first_line()))) set_first(fr.first_line() - 1);
+		if ((fr.first_line() + 1) * rows < count() && signed_below(line(fr.first_line() + rows - 1), caret_at())) {
 			for (;;) {
 				if (fr.first_line() + rows - 1 >= count()) break;
 				set_first(fr.first_line() + 1);
 				if (fr.first_line() == scroll.maximum()) break;
-				if (caret_at() <= line(fr.first_line() + rows - 1)) break;
+				if (!signed_below(line(fr.first_line() + rows - 1), caret_at())) break;
 			}
 		}
 	}
 
 	// Its text, and its caret.
-	civ3::direct_at<civ3::engine::surface_set_clip>(c, fr.depth, civ3::Surface(c, fr.surface()),
-		civ3::Clip(c, rect_at));
-	const auto text_width = [&](uint32_t text) { return static_cast<uint32_t>(Bytes(c, text).str().size()); };
+	civ3::direct_at<civ3::engine::surface_set_clip>(c, fr.depth, fr.surface(),
+		rect_at);
+	const auto text_width = [&](gaddr<const char> text) { return static_cast<uint32_t>(civ3::Bytes(c, text).str().size()); };
 	if (rows == 1) {
 		if (masked) {
 			civ3::direct_at<civ3::engine::surface_draw_text_left_in_rect>(c, fr.depth,
-				civ3::Surface(c, fr.surface()), buffer, civ3::Clip(c, rect_at),
+				fr.surface(), buffer, rect_at,
 				static_cast<int32_t>(text_width(buffer)));
-		} else if (const uint32_t from = f.text().get() + u(f.first_shown())) {
+		} else if (const gaddr<int8_t> from = f.text().get() + u(f.first_shown())) {
 			civ3::direct_at<civ3::engine::surface_draw_text_left_in_rect>(c, fr.depth,
-				civ3::Surface(c, fr.surface()), from, civ3::Clip(c, rect_at),
-				static_cast<int32_t>(text_width(from)));
+				fr.surface(), from.as<const char>(), rect_at,
+				static_cast<int32_t>(text_width(from.as<const char>())));
 		}
 	} else {
-		civ3::direct_at<civ3::engine::surface_draw_wrapped_text>(c, fr.depth, civ3::Surface(c, fr.surface()),
-			u(line(fr.first_line())), civ3::Clip(c, rect_at), 0, 0);
+		civ3::direct_at<civ3::engine::surface_draw_wrapped_text>(c, fr.depth, fr.surface(),
+			line(fr.first_line()), rect_at, nullptr, nullptr);
 	}
 	const int32_t half = descent / 2;
 	// The caret's top, which a field of several lines has only where its
@@ -210,21 +219,21 @@ void civ3::ui::edit_field_paint(rc::Cpu& c, TextField f) {
 		const int32_t height = ef::surface_height(c, fr.surface(), fr.depth);
 		caret_top = (height - fr.line_height()) >> 1;
 		caret_x = masked ? fr.width(buffer, f.caret() - f.first_shown())
-		                 : fr.width(f.text().get() + u(f.first_shown()), f.caret() - f.first_shown());
+		                 : fr.width((f.text().get() + f.first_shown().get()).as<const char>(), f.caret() - f.first_shown());
 		caret_x += f.padding();
 	} else {
 		const int32_t caret_line = fr.line_at(f.caret(), lines, count());
 		caret_shown = caret_line >= 0 && fr.first_line() + caret_line < count();
 		if (caret_shown) {
 			caret_top = fr.line_height() * caret_line - half;
-			const uint32_t start = u(line(fr.first_line() + caret_line));
-			caret_x = fr.width(start, s32(f.text().get() - start) + f.caret()) + f.padding();
+			const gaddr<const char> start = line(fr.first_line() + caret_line);
+			caret_x = fr.width(start, f.text().get().as<const char>() - start + f.caret()) + f.padding();
 		}
 	}
 	if (caret_shown && caret_drawn) {
 		const int32_t color = f.form().surface().text_colors()[0];
 		const int32_t bottom = fr.line_height() + caret_top;
-		civ3::direct_at<civ3::engine::surface_vline>(c, fr.depth, civ3::Surface(c, fr.surface()), u(caret_x),
+		civ3::direct_at<civ3::engine::surface_vline>(c, fr.depth, fr.surface(), u(caret_x),
 			u(caret_top), u(bottom), u(color));
 	}
 
@@ -246,31 +255,31 @@ void civ3::ui::edit_field_paint(rc::Cpu& c, TextField f) {
 		fr.replace_colour(x, y, w, height(), marked + 1, marked);
 	};
 	const int32_t anchor = f.selection(), caret = f.caret();
-	const uint32_t text = f.text().get();
+	const gaddr<const char> text = f.text().get().as<const char>();
 	if (rows <= 1) {
 		int32_t x = 0, w = 0;
 		if (anchor > caret) {
-			x = fr.width(masked ? buffer : text + u(f.first_shown()), caret - f.first_shown()) + f.padding();
-			w = fr.width(masked ? buffer : text + u(caret), anchor - caret);
+			x = fr.width(masked ? buffer.as<const char>() : text + static_cast<int32_t>(f.first_shown()), caret - f.first_shown()) + f.padding();
+			w = fr.width(masked ? buffer.as<const char>() : text + static_cast<int32_t>(caret), anchor - caret);
 		} else {
 			const int32_t start = anchor > f.first_shown() ? anchor : f.first_shown();
-			x = fr.width(masked ? buffer : text + u(f.first_shown()), start - f.first_shown()) + f.padding();
-			w = fr.width(masked ? buffer : text + u(start), caret - anchor);
+			x = fr.width(masked ? buffer.as<const char>() : text + static_cast<int32_t>(f.first_shown()), start - f.first_shown()) + f.padding();
+			w = fr.width(masked ? buffer.as<const char>() : text + static_cast<int32_t>(start), caret - anchor);
 		}
 		swap(x, caret_top, w, [&] { return fr.line_height(); });
 		return finish();
 	}
 	const int32_t caret_line = fr.line_at(caret, lines, count());
 	const int32_t anchor_line = fr.line_at(anchor, lines, count());
-	const auto start_of = [&](int32_t k) { return u(line(fr.first_line() + k)); };
+	const auto start_of = [&](int32_t k) { return line(fr.first_line() + k); };
 	if (caret_line == anchor_line) {
 		// The original reads the caret's top from a local that it sets only
 		// where the caret's line is shown (docs/re/departures.md).
 		const int32_t top = caret_shown ? caret_top : line_height * caret_line - half;
 		const int32_t from = anchor > caret ? caret : anchor, to = anchor > caret ? anchor : caret;
-		const uint32_t start = start_of(caret_line);
-		const int32_t x = fr.width(start, s32(text + u(from) - start)) + f.padding();
-		const int32_t w = fr.width(text + u(from), to - from);
+		const gaddr<const char> start = start_of(caret_line);
+		const int32_t x = fr.width(start, text + from - start) + f.padding();
+		const int32_t w = fr.width(text + from, to - from);
 		swap(x, top, w, [&] { return fr.baseline_height() + descent; });
 		return finish();
 	}
@@ -279,8 +288,8 @@ void civ3::ui::edit_field_paint(rc::Cpu& c, TextField f) {
 	const int32_t first = caret_line < anchor_line ? caret_line : anchor_line;
 	const int32_t last = caret_line < anchor_line ? anchor_line : caret_line;
 	const int32_t from = caret_line < anchor_line ? caret : anchor, to = caret_line < anchor_line ? anchor : caret;
-	const uint32_t start = start_of(first);
-	const int32_t x = fr.width(start, s32(text + u(from) - start)) + f.padding();
+	const gaddr<const char> start = start_of(first);
+	const int32_t x = fr.width(start, text + from - start) + f.padding();
 	const int32_t w = rect.right() - rect.left() - f.padding() - x;
 	int32_t y = fr.line_height() * first - half;
 	swap(x, y, w, [&] { return fr.line_height(); });
@@ -295,8 +304,8 @@ void civ3::ui::edit_field_paint(rc::Cpu& c, TextField f) {
 		swap(f.padding(), y, full, [&] { return height; });
 		y += height;
 	}
-	const uint32_t end = start_of(last);
-	const int32_t end_width = fr.width(end, s32(text + u(to) - end));
+	const gaddr<const char> end = start_of(last);
+	const int32_t end_width = fr.width(end, text + to - end);
 	const int32_t below = fr.line_height() * last - y;
 	const int32_t height = fr.baseline_height() + half + below;
 	swap(f.padding(), y, end_width, [&] { return height; });

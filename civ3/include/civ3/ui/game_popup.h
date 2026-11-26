@@ -29,7 +29,7 @@ static_assert(offsetof(NoticePopupLayout, flags) == 0x26e4);
 struct NoticePopup : View<NoticePopup, NoticePopupLayout> {
 	using View::View;
 	CIV3_FIELDS(popup, timer, flags)
-	static NoticePopup from_surface(Surface surface) { return {surface.mem, surface.addr - Form::surface_at}; }
+	static NoticePopup from_surface(Surface surface) { return civ3::containing<NoticePopup>(surface, Form::surface_at); }
 	static constexpr uint32_t timer_at = offsetof(NoticePopupLayout, timer), flags_at = offsetof(NoticePopupLayout, flags);
 };
 
@@ -81,14 +81,14 @@ void destruct_popup_list(rc::Cpu& c, uint32_t depth, NameList list) {
 		direct_at<name_list_destruct_base>(c, depth, list);
 	} else {
 		if constexpr (how == Inline::whole || how == Inline::all) {
-			const ArenaVirtualBase arena = VptrField{list.mem, list.vbtable().addr}.virtual_base<ArenaVirtualBase>(1);
-			list.vtable() = CIV3_VTABLE(name_list_vtable).addr;
+			const ArenaVirtualBase arena = list.vbtable().virtual_base<ArenaVirtualBase>(1);
+			list.vtable() = CIV3_VTABLE(name_list_vtable);
 			arena.vtable() = CIV3_VTABLE(name_list_vbase_vtable);
 			direct_at<name_list_clear>(c, depth, list);
 			list.index() = 0;
 			if constexpr (how == Inline::all) {
-				const ArenaVirtualBase base = VptrField{list.mem, list.vbtable().addr}.virtual_base<ArenaVirtualBase>(1);
-				list.vtable() = CIV3_VTABLE(name_list_base_vtable).addr;
+				const ArenaVirtualBase base = list.vbtable().virtual_base<ArenaVirtualBase>(1);
+				list.vtable() = CIV3_VTABLE(name_list_base_vtable);
 				base.vtable() = CIV3_VTABLE(name_list_base_vbase_vtable);
 				direct_at<name_list_clear>(c, depth, list);
 				list.index() = 0;
@@ -96,10 +96,10 @@ void destruct_popup_list(rc::Cpu& c, uint32_t depth, NameList list) {
 				direct_at<name_list_virtual_base_destruct>(c, depth, list.base_entry());
 			}
 		} else {
-			direct_at<arena_list_destruct>(c, depth, gaddr<void>(list.base_vtable().addr));
+			direct_at<arena_list_destruct>(c, depth, list.base_vtable().ptr());
 		}
 		object_arena(c).set(list.base_arena().get());
-		list.base_vtable() = CIV3_VTABLE(arena_object_vtable).addr;
+		list.base_vtable() = CIV3_VTABLE(arena_object_vtable);
 	}
 }
 
@@ -113,8 +113,8 @@ void destruct_popup_button(rc::Cpu& c, uint32_t depth, Button button) {
 		direct_at<button_destruct>(c, depth, button);
 	} else {
 		const Form form = button.control().form();
-		form.window().vtable() = CIV3_VTABLE(button_vtable).addr;
-		form.surface().vtable() = CIV3_VTABLE(button_part_vtable).addr;
+		form.window().vtable() = CIV3_VTABLE(button_vtable);
+		form.surface().vtable() = CIV3_VTABLE(button_part_vtable);
 		direct_at<engine::button_destruct_members>(c, depth, button);
 		direct_at<button_base_destruct>(c, depth, button.control());
 	}

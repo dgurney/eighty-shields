@@ -1,5 +1,6 @@
 #pragma once
 
+#include "civ3/guest/word.h"
 #include "civ3/ui/check_box.h"
 
 namespace civ3::ui {
@@ -7,24 +8,26 @@ namespace civ3::ui {
 uint32_t check_box_press(rc::Cpu& c, Form self, int32_t x, int32_t y);
 uint32_t check_box_key_down(rc::Cpu& c, Form self, uint32_t key);
 uint32_t check_box_chosen(rc::Cpu& c, Form self, int32_t, int32_t);
-uint32_t check_box_paint(rc::Cpu& c, Form self);
+// Both leave what their originals' paths leave in eax: a vbtable or a count,
+// a vbtable or a place in the box.
+Word check_box_paint(rc::Cpu& c, Form self);
 uint32_t check_box_refresh(rc::Cpu& c, Form self, uint32_t);
-uint32_t check_box_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y);
+Word check_box_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y);
 uint32_t check_box_forget_hover(rc::Cpu& c, Form self, int32_t, int32_t);
 uint32_t check_box_draw_row(rc::Cpu& c, CheckBox box, int32_t row, uint32_t checked, uint32_t);
 
 CheckBox check_box_delete(rc::Cpu& c, Form form, uint32_t flags);
 CheckBox check_box_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags);
 CheckBox check_box_part_delete(rc::Cpu& c, ListBoxBase part, uint32_t flags);
-uint32_t check_box_slot_58(rc::Cpu& c, Form form);
-uint32_t check_box_slot_6c(rc::Cpu& c, Form form, int32_t x, int32_t y);
+Word check_box_slot_58(rc::Cpu& c, Form form);
+Word check_box_slot_6c(rc::Cpu& c, Form form, int32_t x, int32_t y);
 uint32_t check_box_slot_70(rc::Cpu& c, Form form, int32_t x, int32_t y);
 uint32_t check_box_slot_78(rc::Cpu& c, Form form, int32_t x, int32_t y);
 uint32_t check_box_slot_90(rc::Cpu& c, Form form, uint32_t key);
 uint32_t check_box_slot_98(rc::Cpu& c, Form form, int32_t x, int32_t y);
 uint32_t check_box_slot_f0(rc::Cpu& c, Form form, uint32_t state);
 uint32_t check_box_part_attach(rc::Cpu& c, ListBoxBase part, Window parent, int32_t x, int32_t y, uint32_t flags);
-uint32_t check_box_part_paint(rc::Cpu& c, ListBoxBase part);
+Word check_box_part_paint(rc::Cpu& c, ListBoxBase part);
 
 } // namespace civ3::ui
 

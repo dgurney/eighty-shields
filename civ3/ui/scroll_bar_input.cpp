@@ -53,7 +53,8 @@ int32_t size(rc::Cpu& c, ScrollBar self, Dimension dimension, uint32_t depth = 0
 	return s32(dimension == Dimension::width ? surface.width_at(c, depth) : surface.height_at(c, depth));
 }
 
-uint32_t parent_of(const ScrollBar& self) { return self.form().window().parent(); }
+// Its window's parent, a form, as a window (the form's first part).
+civ3::Window parent_of(const ScrollBar& self) { return self.form().window().parent()->window(); }
 
 // The scroll bar's defaults, which its constructor and its reset set.
 void set_defaults(rc::Cpu& c, const ScrollBar& self) {
@@ -99,16 +100,16 @@ uint32_t value(const ScrollBar& self) {
 // The parent and the callback told of the value (slot 0xe4 with the change
 // callback and hook 28, or 0xe8 with the drag callback and hook 29).
 void tell(rc::Cpu& c, const ScrollBar& self, bool dragging) {
-	const Window parent(c, parent_of(self));
+	const Window parent = parent_of(self);
 	if (dragging) parent.scroll(c, self.id().get(), s32(value(self)));
 	else parent.scroll_tracked(c, self.id().get(), s32(value(self)));
 	const civ3::Code<void(uint32_t, uint32_t)> callback = dragging ? self.on_drag().get() : self.on_change().get();
 	if (callback) callback(c, u32(self.id()), value(self));
-	const civ3::WindowEventHook hook(c, Window(c, parent_of(self)).event_hooks()[dragging ? 29 : 28]);
+	const civ3::WindowEventHook hook = *parent_of(self).event_hooks()[dragging ? 29 : 28];
 	if (hook) hook.notify(c);
 }
 
-void refresh(rc::Cpu& c, const ScrollBar& self) { ::civ3::Window(c, self.addr).refresh(c); }
+void refresh(rc::Cpu& c, const ScrollBar& self) { self.as<::civ3::Window>().refresh(c); }
 
 // The settings, delay and pictures that an arrow button takes from the bar.
 void set_arrow(rc::Cpu& c, ScrollBar self, civ3::Button arrow, uint32_t first_image) {
@@ -136,8 +137,8 @@ civ3::ScrollBar civ3::ui::scroll_bar_construct(rc::Cpu& c, const civ3::ScrollBar
 	civ3::direct<eng::form_construct>(c, self.form());
 	civ3::direct<civ3::ui::button_construct>(c, self.first());
 	civ3::direct<civ3::ui::button_construct>(c, self.last());
-	self.form().window().vtable() = CIV3_VTABLE(scroll_bar_vtable).addr;
-	self.form().surface().vtable() = CIV3_VTABLE(scroll_bar_part_vtable).addr;
+	self.form().window().vtable() = CIV3_VTABLE(scroll_bar_vtable);
+	self.form().surface().vtable() = CIV3_VTABLE(scroll_bar_part_vtable);
 	set_defaults(c, self);
 	self.pointer_entered() = 0;
 	return self;
@@ -157,7 +158,7 @@ CIV3_ADAPTER(scroll_bar_reset, civ3::ui::scroll_bar_reset);
 // The destructor: its vtables, its reset, its two arrows' destructors
 // inlined, the last's first, and its form's.
 void civ3::ui::scroll_bar_destruct(rc::Cpu& c, ScrollBar self) {
-	civ3::ui::destruct_scroll_bar<true>(c, self.addr);
+	civ3::ui::destruct_scroll_bar<true>(c, self);
 }
 CIV3_ADAPTER(scroll_bar_destruct, civ3::ui::scroll_bar_destruct);
 
@@ -168,7 +169,7 @@ CIV3_ADAPTER(scroll_bar_destruct, civ3::ui::scroll_bar_destruct);
 // or the error of a window or button that is not made.
 uint32_t civ3::ui::scroll_bar_create(rc::Cpu& c, ScrollBar self, int32_t x, int32_t y, int32_t width, int32_t height,
                                      gaddr<Window> parent, int32_t id, uint32_t flags) {
-	if (!parent.addr || !width || !height) return 3;
+	if (!parent || !width || !height) return 3;
 	civ3::direct<civ3::ui::scroll_bar_reset>(c, self);
 	self.background() |= flags;
 	self.id() = id;
@@ -180,8 +181,8 @@ uint32_t civ3::ui::scroll_bar_create(rc::Cpu& c, ScrollBar self, int32_t x, int3
 	uint32_t style = self.background() & 1 ? 0x80000 : 0;
 	style |= civ3::scroll_bar_child(c) ? 0x9020 : 0x1020;
 	if (const uint32_t error = civ3::direct<eng::window_create>(
-	        c, self.form(), x, y, width, height, civ3::gaddr<const char>(0), style,
-	        Window(c, parent.addr), Window(c, 0), eng::WindowFrameMetrics(c, 0)))
+	        c, self.form(), x, y, width, height, civ3::gaddr<const char>(nullptr), style,
+	        Window(c, parent), Window::none(c), eng::WindowFrameMetrics::none(c)))
 		return error;
 	if (!(self.background() & 2)) {
 		const bool inset = self.border() != -1;
@@ -189,7 +190,7 @@ uint32_t civ3::ui::scroll_bar_create(rc::Cpu& c, ScrollBar self, int32_t x, int3
 		const int32_t side = inset ? bs - 2 : bs;
 		const uint32_t at = inset ? 1 : 0;
 		if (const uint32_t error = static_cast<uint32_t>(civ3::direct<civ3::ui::button_create>(c, self.first(),
-			0, 1, static_cast<int32_t>(at), static_cast<int32_t>(at), side, side, self.addr, 0)))
+			nullptr, 1, static_cast<int32_t>(at), static_cast<int32_t>(at), side, side, self.ptr(), 0)))
 			return error;
 		set_arrow(c, self, self.first(), first_images);
 		int32_t lx, ly;
@@ -201,14 +202,14 @@ uint32_t civ3::ui::scroll_bar_create(rc::Cpu& c, ScrollBar self, int32_t x, int3
 			lx = across ? size(c, self, width_slot) - self.button_size() + 1 : 1;
 		}
 		const int32_t lside = inset ? self.button_size() - 2 : self.button_size();
-		if (const uint32_t error = static_cast<uint32_t>(civ3::direct<civ3::ui::button_create>(c, self.last(), 0,
-			2, lx, ly, lside, lside, self.addr, 0)))
+		if (const uint32_t error = static_cast<uint32_t>(civ3::direct<civ3::ui::button_create>(c, self.last(), nullptr,
+			2, lx, ly, lside, lside, self.ptr(), 0)))
 			return error;
 		set_arrow(c, self, self.last(), last_images);
 	}
 	self.drag() = -1;
 	self.position() = self.minimum();
-	::civ3::Window(c, self.addr).open(c, 0);
+	self.as<::civ3::Window>().open(c, 0);
 	if (!(self.background() & 2)) {
 		self.first().control().form().window().open(c, 0);
 		self.last().control().form().window().open(c, 0);
@@ -221,14 +222,14 @@ CIV3_ADAPTER(scroll_bar_create, civ3::ui::scroll_bar_create);
 // A bar of the system's thickness, up and down or across.
 uint32_t civ3::ui::scroll_bar_create_vertical(rc::Cpu& c, ScrollBar self, int32_t x, int32_t y, int32_t height,
                                               gaddr<Window> parent, int32_t id) {
-	if (!parent.addr || !height) return 3;
+	if (!parent || !height) return 3;
 	return direct<scroll_bar_create>(c, self, x, y, scroll_bar_width(c).get(), height, parent, id, 0);
 }
 CIV3_ADAPTER(scroll_bar_create_vertical, civ3::ui::scroll_bar_create_vertical);
 
 uint32_t civ3::ui::scroll_bar_create_horizontal(rc::Cpu& c, ScrollBar self, int32_t x, int32_t y, int32_t width,
                                                 gaddr<Window> parent, int32_t id) {
-	if (!parent.addr || !width) return 3;
+	if (!parent || !width) return 3;
 	return direct<scroll_bar_create>(c, self, x, y, width, scroll_bar_width(c).get(), parent, id, 0);
 }
 CIV3_ADAPTER(scroll_bar_create_horizontal, civ3::ui::scroll_bar_create_horizontal);
@@ -329,18 +330,18 @@ void civ3::ui::scroll_bar_draw(rc::Cpu& c, ScrollBar self) {
 	const civ3::UiRect rect = civ3::Frame(c).local<civ3::UiRect>(0x10);
 	civ3::direct_at<civ3::ui::scroll_bar_thumb_rect>(c, 0x1c, self, rect);
 	civ3::direct_at<eng::form_fill_area>(c, 0x1c, self.form(), rect, self.settings()[0].get());
-	if (const uint32_t track = self.colors()[1]) {
+	if (const civ3::gaddr<civ3::Sprite> track = self.colors()[1]) {
 		const int32_t h = size(c, self, height_slot, 0x1c);
 		const int32_t w = size(c, self, width_slot, 0x1c);
-		civ3::direct_at<eng::surface_tile_sprite>(c, 0x1c, surface.addr, track, 0u, 0u, 0u, 0u, u32(w), u32(h));
+		civ3::direct_at<eng::surface_tile_sprite>(c, 0x1c, surface, civ3::Sprite(c, track), 0u, 0u, 0u, 0u, u32(w), u32(h));
 	}
 	if (const civ3::Sprite picture(c, self.colors()[0]); picture) {
 		const int32_t py = rect.top() + (rect.bottom() - picture.height() - rect.top()) / 2;
 		const int32_t px = rect.left() + (rect.right() - picture.width() - rect.left()) / 2;
-		civ3::direct_at<eng::sprite_draw>(c, 0x1c, picture, surface, u32(px), u32(py), civ3::Palette(c, 0));
+		civ3::direct_at<eng::sprite_draw>(c, 0x1c, picture, surface, u32(px), u32(py), civ3::Palette::none(c));
 	}
 	for (int32_t k = 0; k < s32(self.settings()[1]); ++k) {
-		civ3::direct_at<eng::surface_draw_frame_rect>(c, 0x1c, surface, civ3::Clip(c, rect.addr),
+		civ3::direct_at<eng::surface_draw_frame_rect>(c, 0x1c, surface, rect.as<civ3::Clip>(),
 		                                             self.settings()[2].get(), self.settings()[3].get());
 		rect.left() += 1;
 		rect.top() += 1;
@@ -376,9 +377,9 @@ void civ3::ui::scroll_bar_mouse_move(rc::Cpu& c, ScrollBar self, int32_t, int32_
 		self.pointer_entered() = 1;
 		if (civ3::direct<eng::feedback_on>(c)) civ3::direct<eng::feedback_play>(c, civ3::source_literals::str_mouseoverleft.ptr());
 	}
-	uint32_t holder = window_system(c).hovered_window().get();
+	gaddr<civ3::Window> holder = window_system(c).hovered_window().get();
 	if (!holder) holder = window_system(c).secondary_hovered_window().get();
-	if (holder != self.addr || !window_system(c).left_pressed().get()) return;
+	if (holder != self.ptr().as<civ3::Window>() || !window_system(c).left_pressed().get()) return;
 	civ3::scroll_bar_keyed(c) = 0;
 	const int32_t before = self.position();
 	// The pointer's place, in the argument slots, which the drag changes
@@ -467,11 +468,11 @@ void civ3::ui::scroll_bar_release(rc::Cpu& c, const civ3::ScrollBar self, uint32
 	refresh(c, self);
 	if (civ3::direct<eng::feedback_on>(c)) civ3::direct<eng::feedback_stop>(c, civ3::source_literals::str_mousescroll.ptr());
 	const auto state = window_system(c);
-	if (state.input_holder().get() == self.addr) {
+	if (state.input_holder().get() == self.ptr().as<civ3::Window>()) {
 		state.input_holder() = nullptr;
 		self.form().window().released(c);
 	}
-	if (state.secondary_input_holder().get() == self.addr) state.secondary_input_holder() = nullptr;
+	if (state.secondary_input_holder().get() == self.ptr().as<civ3::Window>()) state.secondary_input_holder() = nullptr;
 	return;
 }
 CIV3_ADAPTER(scroll_bar_release, civ3::ui::scroll_bar_release);

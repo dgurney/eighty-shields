@@ -35,10 +35,10 @@ constexpr int32_t messages_kept = 12;
 void message_log_add(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0xc;
 	const int32_t last = self.next_message() - 1 < 0 ? 12 : self.next_message() - 1;
-	const uint32_t previous = self.messages()[u32(last)].addr;
+	const gaddr<char> previous = self.messages()[u32(last)].ptr();
 	for (uint32_t k = 0;; ++k) {
-		const uint8_t a = deref(c, gaddr<uint8_t>(previous + k)).get();
-		if (a != deref(c, gaddr<uint8_t>(text.addr + k)).get()) break;
+		const uint8_t a = deref(c, (previous + k).as<uint8_t>()).get();
+		if (a != deref(c, (text + k).as<uint8_t>()).get()) break;
 		if (!a) return;
 	}
 	for (uint32_t k = messages_kept - 1; k > 0; --k) {
@@ -48,27 +48,27 @@ void message_log_add(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t x
 	self.message_x()[0] = x;
 	const uint32_t slot = u32(self.next_message());
 	self.message_y()[0] = y;
-	civ3::platform_at<platform::cp1252::copy_bounded>(c, depth, self.messages()[slot].addr, text.addr, 0x100);
+	civ3::platform_at<platform::cp1252::copy_bounded>(c, depth, self.messages()[slot].ptr(), text, 0x100);
 	self.message_from()[u32(self.next_message())] = static_cast<int32_t>(0x80007fffu);
 	self.message_time()[u32(self.next_message())] = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 	self.next_message() += 1;
 	if (self.next_message() >= messages_kept) self.next_message() = 0;
 	self.jump_at() = 0;
-	::civ3::Window(c, self.addr).refresh_at(c, depth);
+	self.as<::civ3::Window>().refresh_at(c, depth);
 }
 
 void message_log_add_chat(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t player) {
-	const uint32_t to = self.messages()[u32(self.next_message())].addr;
+	const gaddr<char> to = self.messages()[u32(self.next_message())].ptr();
 	for (uint32_t k = 0;; ++k) {
-		const uint8_t b = deref(c, gaddr<uint8_t>(text.addr + k)).get();
-		deref(c, gaddr<uint8_t>(to + k)) = b;
+		const uint8_t b = deref(c, (text + k).as<uint8_t>()).get();
+		deref(c, (to + k).as<uint8_t>()) = b;
 		if (!b) break;
 	}
 	self.message_from()[u32(self.next_message())] = player;
 	self.message_time()[u32(self.next_message())] = platform::timer::milliseconds(c);
 	self.next_message() += 1;
 	if (self.next_message() >= messages_kept) self.next_message() = 0;
-	::civ3::Window(c, self.addr).refresh_at(c, 0);
+	self.as<::civ3::Window>().refresh_at(c, 0);
 }
 
 // (0x005541f0) The main screen centred on the place of the message the jump
@@ -91,14 +91,15 @@ void message_log_jump(rc::Cpu& c, MainGui self) {
 
 // (0x00558700) Its progress window stepped (progress_window_step) where it
 // shows.
-void message_log_progress(rc::Cpu& c, MainGui self, uint32_t step, uint32_t text) {
+void message_log_progress(rc::Cpu& c, MainGui self, uint32_t step, gaddr<const char> text) {
 	if (self.progress_open()) civ3::direct_at<civ3::engine::progress_window_step>(c, 0, self.progress(), step, text);
 }
 
 // (0x00558650) Its progress window opened (main_gui_open_progress) for
 // `steps`: over the second of its `boxes` where `where` is 0, else (as all
-// its callers pass 1) in the screen's middle, 200 by 24 pixels.
-void message_log_begin_progress(rc::Cpu& c, MainGui self, uint32_t steps, int32_t where, uint32_t flags) {
+// its callers pass 1) in the screen's middle, 200 by 24 pixels, its text
+// in `font` (every caller passes none).
+void message_log_begin_progress(rc::Cpu& c, MainGui self, uint32_t steps, int32_t where, DrawingFont font) {
 	constexpr uint32_t depth = 0x18;
 	const UiRect box = Frame(c).local<UiRect>(0x10);
 	const auto at = [&](uint32_t k) { return int32_t{self.boxes()[1][k]}; };
@@ -118,8 +119,8 @@ void message_log_begin_progress(rc::Cpu& c, MainGui self, uint32_t steps, int32_
 		const int32_t left = width / 2 - 0x64;
 		put(left, top, left + 0xc8, top + 0x18);
 	}
-	civ3::direct_at<civ3::ui::main_gui_open_progress>(c, depth, civ3::MainGui(c, self.addr),
-		static_cast<int32_t>(steps), box, DrawingFont(c, flags));
+	civ3::direct_at<civ3::ui::main_gui_open_progress>(c, depth, self,
+		static_cast<int32_t>(steps), box, font);
 }
 
 } // namespace civ3::ui

@@ -51,7 +51,7 @@ bool player_capitals_share_landmass(rc::Cpu& c, Player p, int32_t q);
 
 // A network game's message of peace between two players' alliances
 // (0x00476040, kind 0x72), on the network object.
-void mp_send_alliance_peace(rc::Cpu& c, uint32_t self, int32_t from, int32_t to);
+void mp_send_alliance_peace(rc::Cpu& c, MpObject self, int32_t from, int32_t to);
 
 } // namespace civ3::ui
 

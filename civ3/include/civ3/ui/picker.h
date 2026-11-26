@@ -18,7 +18,7 @@ namespace civ3 {
 // 0x00672328 and 0x00672310): a form that knows its picker.
 struct PickerFieldLayout {
 	embed<Form> form;                  // 0x000
-	uint32_t picker;                   // 0x574, the picker it shows, 0 from the constructor
+	gaddr<struct Picker> picker;       // 0x574, the picker it shows, 0 from the constructor
 	embed<UiRect> text_area;            // 0x578, the field less the button
 };
 static_assert(offsetof(PickerFieldLayout, picker) == 0x574);
@@ -33,7 +33,7 @@ struct PickerField : View<PickerField, PickerFieldLayout> {
 
 struct PickerPopupLayout {
 	embed<Popup> popup;
-	uint32_t picker;                   // 0x2134, owner notified on a choice
+	gaddr<Picker> picker;                   // 0x2134, owner notified on a choice
 };
 static_assert(offsetof(PickerPopupLayout, picker) == Popup::size);
 static_assert(sizeof(PickerPopupLayout) == 0x2138);
@@ -46,7 +46,7 @@ struct PickerPopup : View<PickerPopup, PickerPopupLayout> {
 struct PickerDropListLayout {
 	static constexpr bool partial = true;
 	uint8_t box[0x60];                 // the ListBox's own fields
-	uint32_t picker;                   // 0x60, owner notified on a choice
+	gaddr<Picker> picker;              // 0x60, owner notified on a choice
 };
 static_assert(offsetof(PickerDropListLayout, picker) == 0x60);
 
@@ -54,10 +54,10 @@ struct PickerDropList : View<PickerDropList, PickerDropListLayout> {
 	using View::View;
 	CIV3_FIELDS(picker)
 	static constexpr uint32_t form_at = 0x68, part_at = 0x5e0;
-	Form fixed_form() const { return {mem, addr + form_at}; }
-	ListBoxBase fixed_part() const { return {mem, addr + part_at}; }
-	static PickerDropList from_form(Form form) { return {form.mem, form.addr - form_at}; }
-	ListBox box() const { return {mem, addr}; }
+	Form fixed_form() const { return member_at<Form>(form_at); }
+	ListBoxBase fixed_part() const { return member_at<ListBoxBase>(part_at); }
+	static PickerDropList from_form(Form form) { return civ3::containing<PickerDropList>(form, form_at); }
+	ListBox box() const { return as<ListBox>(); }
 };
 
 // The picker, as far as its methods read it.
@@ -80,10 +80,10 @@ struct PickerLayout {
 	uint8_t drop_list[0x3494 - 0x2db8]; // 0x2db8, its own list box (Picker::drop_list_at)
 	// Its field's sprites: the left end, the middle tiled between and the
 	// right end [guess], picker_topbar's where none is given.
-	uint32_t field_sprites[3];         // 0x3494
-	uint32_t button_sprites[3];        // 0x34a0, the button's three states'
-	uint32_t window;                   // 0x34ac, the window it is made in (picker_create's), 0 from the constructor
-	uint32_t parent;                   // 0x34b0, the window its popup opens over, from picker_set_parent
+	gaddr<Sprite> field_sprites[3];     // 0x3494
+	gaddr<Sprite> button_sprites[3];   // 0x34a0, the button's three states'
+	gaddr<Window> window;              // 0x34ac, the window it is made in (picker_create's), 0 from the constructor
+	gaddr<Window> parent;               // 0x34b0, the window its popup opens over, from picker_set_parent
 	gaddr<DrawingFont> list_font;       // 0x34b4, assigned to the drop list when present
 	int32_t unknown_34b8;              // 0x34b8, 0 from the constructor
 };
@@ -113,7 +113,7 @@ struct Picker : View<Picker, PickerLayout> {
 	CIV3_VIRTUAL(choice_changed, 8, void())
 
 	static constexpr uint32_t popup_at = 0x24, drop_list_at = 0x2db8;
-	PickerDropList drop() const { return {mem, addr + drop_list_at}; }
+	PickerDropList drop() const { return member_at<PickerDropList>(drop_list_at); }
 
 	enum Flag : uint8_t {
 		draws_background = 0x1,        // its field's background filled and styled before its text [guess]

@@ -66,7 +66,7 @@ struct TextField : View<TextField, TextFieldLayout> {
 	CIV3_FIELDS(form, scroll_bar, text, changed, length, first_shown, background, selected_text, selected_background,
 	            frame_light, frame_dark, frame_width, padding, modifiers, flags, selection, caret, blink, blink_timer)
 
-	Field<uint32_t> vtable() const { return form().window().vtable(); }
+	VptrField vtable() const { return form().window().vtable(); }
 	static constexpr uint32_t redraw = 0x124;
 	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
 	CIV3_VIRTUAL(redraw_field, redraw, uint32_t())
@@ -102,11 +102,11 @@ gaddr<int8_t> text_field_text(rc::Cpu& c, TextField self);
 
 // The control the list's cursor is on, or none for an
 // empty list.
-uint32_t control_list_current(rc::Cpu& c, ControlList self);
+gaddr<Window> control_list_current(rc::Cpu& c, ControlList self);
 
 // Whether `control` is in the list, the cursor on it
 // (past the end without it).
-int32_t control_list_has(rc::Cpu& c, ControlList self, uint32_t control);
+int32_t control_list_has(rc::Cpu& c, ControlList self, TextField control);
 
 // The surface's markup: whether its text is read with
 // it.

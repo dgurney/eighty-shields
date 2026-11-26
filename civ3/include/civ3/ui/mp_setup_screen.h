@@ -20,8 +20,8 @@ namespace civ3::ui {
 // (0x00496200), and a player's record's constructor (0x00495fa0).
 MpSession mp_session_construct(rc::Cpu& c, MpSession self);
 void mp_session_destruct(rc::Cpu& c, MpSession self);
-uint32_t mp_session_delete(rc::Cpu& c, MpSession self, int32_t flags);
-uint32_t mp_session_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t flags);
+MpSession mp_session_delete(rc::Cpu& c, MpSession self, int32_t flags);
+MpSession mp_session_delete_from_surface(rc::Cpu& c, Surface surface, int32_t flags);
 MpSetupSlot mp_setup_slot_construct(rc::Cpu& c, MpSetupSlot self);
 void mp_setup_slot_destruct(rc::Cpu& c, MpSetupSlot self);
 mp_player::Record mp_player_record_construct(rc::Cpu& c, mp_player::Record self);
@@ -65,8 +65,8 @@ void mp_start_players(rc::Cpu& c);
 void mp_waiting_popup_destruct(rc::Cpu& c, GamePopup self);
 // Its deleting destructor (0x00495a50), and its surface part's thunk
 // (0x00495f70, Form::surface_at into it), which its vtables hold.
-uint32_t mp_waiting_popup_delete(rc::Cpu& c, GamePopup self, int32_t flags);
-uint32_t mp_waiting_popup_surface_delete(rc::Cpu& c, uint32_t surface, int32_t flags);
+GamePopup mp_waiting_popup_delete(rc::Cpu& c, GamePopup self, int32_t flags);
+GamePopup mp_waiting_popup_surface_delete(rc::Cpu& c, Surface surface, int32_t flags);
 
 // Its reset and run from the main menu (civ3/ui/mp_setup_run.cpp): the
 // reset (0x004858f0) makes and fills the screen; the run (0x00486710)
@@ -186,7 +186,7 @@ void mp_session_settings_changed(rc::Cpu& c, MpSession self, int32_t id);
 void mp_session_take_loaded_players(rc::Cpu& c, MpSession self);
 // (0x00493b40) The scenario at `path` loaded for the session, and sent to
 // the other machines' people: whether it loaded.
-uint8_t mp_session_load_scenario(rc::Cpu& c, MpSession self, uint32_t path);
+uint8_t mp_session_load_scenario(rc::Cpu& c, MpSession self, gaddr<const char> path);
 void mp_session_take_leader(rc::Cpu& c, MpSession self, int32_t slot);
 // The names of a record's leader (0x0048e6a0, "Customize Your Tribe"),
 // asked until they are not empty and no other machine's player has the

@@ -30,8 +30,8 @@ constexpr const char* name = "diplomacy_form_mouse_move";
 
 // The force feedback's effects.
 bool feedback_on(rc::Cpu& c) { return civ3::direct<civ3::engine::feedback_on>(c) != 0; }
-void play(rc::Cpu& c, uint32_t effect) { civ3::direct<civ3::engine::feedback_play>(c, effect); }
-void play_left(rc::Cpu& c) { play(c, ::civ3::source_literals::str_mouseoverleft.ptr().addr); }
+void play(rc::Cpu& c, gaddr<const char> effect) { civ3::direct<civ3::engine::feedback_play>(c, effect); }
+void play_left(rc::Cpu& c) { play(c, ::civ3::source_literals::str_mouseoverleft.ptr()); }
 
 int32_t radio_height(rc::Cpu& c) { return radio_button_sprites(c)[0].height(); }
 
@@ -41,7 +41,7 @@ int32_t list_bottom(rc::Cpu& c, DiplomacyForm self) {
 	return multiplayer(c) && with_person(c, self) ? static_cast<int32_t>(0x277 - u32(radio_height(c)) * 4) : 0x266;
 }
 
-int32_t table_rows(rc::Cpu& c, uint32_t surface) { return divide(c, 0x50, line_height(c, surface), name); }
+int32_t table_rows(rc::Cpu& c, Surface surface) { return divide(c, 0x50, line_height(c, surface), name); }
 
 // What the mouse is over in a list of what can be traded.
 struct ListHover {
@@ -101,27 +101,27 @@ void play_list_effect(rc::Cpu& c, DiplomacyForm self, const ListHover& hover) {
 	if (hover.item == -1) {
 		tradeable = (hover.ours ? self.our_counts() : self.their_counts())[category] != 0;
 	} else {
-		const Ptr<TradableItem> items = self.items()[category];
+		const civ3::gaddr<TradableItem> items = self.items()[category].get();
 		uint32_t j = ~0u;
 		int32_t shown = -1;
 		do {
 			++j;
-			const TradableItem item = items[j];
+			const TradableItem item = TradableItem(c, items.plus(static_cast<int32_t>(j)));
 			if (hover.ours ? item.ours() && !(item.offered() & 2) : item.theirs() && !(item.offered() & 1)) ++shown;
 		} while (shown < hover.item);
-		tradeable = hover.ours ? items[j].ours_tradable() != 0 : items[j].theirs_tradable() != 0;
+		tradeable = hover.ours ? TradableItem(c, items.plus(static_cast<int32_t>(j))).ours_tradable() != 0 : TradableItem(c, items.plus(static_cast<int32_t>(j))).theirs_tradable() != 0;
 	}
 	if (tradeable)
-		play(c, hover.has_entry ? ::civ3::source_literals::str_mouseoverleftright.ptr().addr : ::civ3::source_literals::str_mouseoverleft.ptr().addr);
+		play(c, hover.has_entry ? ::civ3::source_literals::str_mouseoverleftright.ptr() : ::civ3::source_literals::str_mouseoverleft.ptr());
 	else if (hover.has_entry)
-		play(c, ::civ3::source_literals::str_mouseoverright.ptr().addr);
+		play(c, ::civ3::source_literals::str_mouseoverright.ptr());
 }
 
 // The row of the player's choices that the choice under the mouse starts
 // at, or -1. The choices fill nine rows from the bottom, from the fourth
 // line under the other's words.
 int32_t find_choice(rc::Cpu& c, DiplomacyForm self, int32_t x, int32_t y) {
-	const uint32_t surface = surface_of(self);
+	const Surface surface = surface_of(self);
 	if (x < 0x130 || x > 0x2d8) return -1;
 	const uint32_t shift = u32(table_shift(self));
 	const uint32_t top = u32(line_height(c, surface)) * 3 + shift + 0x15e;
@@ -149,7 +149,7 @@ int32_t find_choice(rc::Cpu& c, DiplomacyForm self, int32_t x, int32_t y) {
 // sides, so its row counts for the other side too where the mouse is over
 // none there.
 bool hover_offers(rc::Cpu& c, DiplomacyForm self, int32_t x, int32_t y) {
-	const uint32_t surface = surface_of(self);
+	const Surface surface = surface_of(self);
 	const auto row_at = [&](int32_t left, int32_t right) {
 		if (x < left || x > right || y < 0x1cc || y > 0x21c) return -1;
 		return divide(c, y - 0x1cc, line_height(c, surface), name);
@@ -184,7 +184,7 @@ bool hover_offers(rc::Cpu& c, DiplomacyForm self, int32_t x, int32_t y) {
 // leaves a deal's items at the effect without stepping past the rest, and
 // goes on from there as if at the next deal's head.
 bool hover_deals(rc::Cpu& c, DiplomacyForm self, int32_t x, int32_t y) {
-	const uint32_t surface = surface_of(self);
+	const Surface surface = surface_of(self);
 	int32_t row = -1;
 	if (x >= 0x13c && x <= 0x2ce && y >= 0x1cc && y <= 0x21c) row = divide(c, y - 0x1cc, line_height(c, surface), name);
 	if (row == self.hovered_our_offer()) return false;
@@ -227,7 +227,7 @@ bool hover_deals(rc::Cpu& c, DiplomacyForm self, int32_t x, int32_t y) {
 // second button once it was remembered.
 int32_t box_effect(rc::Cpu& c, DiplomacyForm self, int32_t box) {
 	using F = DiplomacyForm;
-	const uint32_t surface = surface_of(self);
+	const Surface surface = surface_of(self);
 	const uint32_t other = u32(self.other());
 	const TripleList theirs = self.their_offers()[other], ours = self.our_offers()[other];
 	const bool came = self.hovered_box() != box;
@@ -316,11 +316,11 @@ int32_t box_effect(rc::Cpu& c, DiplomacyForm self, int32_t box) {
 // The Civilopedia's cursor over an item that has an entry.
 void set_cursor(rc::Cpu& c, DiplomacyForm self, bool has_entry) {
 	if (self.book_cursor() && !has_entry) {
-		civ3::direct<civ3::engine::window_set_cursor>(c, civ3::Window(c, self.addr), 0x7f00);
+		civ3::direct<civ3::engine::window_set_cursor>(c, self.as<civ3::Window>(), 0x7f00);
 		self.book_cursor() = 0;
 	} else if (!self.book_cursor() && has_entry) {
-		civ3::direct<civ3::engine::window_set_cursor_image>(c, civ3::Window(c, self.addr),
-			screen_cursor_sprites(c)[city_cursor_index].addr, cursor_hot_x(c)[city_cursor_index].get(),
+		civ3::direct<civ3::engine::window_set_cursor_image>(c, self.as<civ3::Window>(),
+			screen_cursor_sprites(c)[city_cursor_index].ptr(), cursor_hot_x(c)[city_cursor_index].get(),
 			cursor_hot_y(c)[city_cursor_index].get());
 		self.book_cursor() = 1;
 	}
@@ -344,7 +344,7 @@ void hover_expressions(rc::Cpu& c, DiplomacyForm self, int32_t x, int32_t y) {
 } // namespace
 
 void diplomacy_form_mouse_move(rc::Cpu& c, DiplomacyForm self, int32_t x, int32_t y) {
-	const uint32_t surface = surface_of(self);
+	const Surface surface = surface_of(self);
 	const bool book_cursor = (the_game(c).preferences() & 0x80000) != 0;
 	bool redraw_choices = false, redraw_ours = false, redraw_theirs = false, redraw_table = false;
 
@@ -387,7 +387,7 @@ void diplomacy_form_mouse_move(rc::Cpu& c, DiplomacyForm self, int32_t x, int32_
 		// The box's id, where the original's frame has it for the search to
 		// fill; the search's call goes below it.
 		civ3::Local<int32_t> found = civ3::Frame(c).local<int32_t>(0x18);
-		if (direct_at<region_map_at>(c, 0x40, self.boxes(), x, y, gaddr<uint32_t>(found.addr), gaddr<uint32_t>(0)) != -1)
+		if (direct_at<region_map_at>(c, 0x40, self.boxes(), x, y, found.ptr().as<uint32_t>(), gaddr<uint32_t>(nullptr)) != -1)
 			box = box_effect(c, self, found.get());
 	}
 

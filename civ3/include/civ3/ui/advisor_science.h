@@ -17,9 +17,9 @@ struct ScienceAdvisorLayout {
 	char player_texts[14][0x104];      // 0x05b8
 	char arrow_texts[4][0x104];        // 0x13f0, each arrow's text and tooltip
 	embed<Button> arrows[2];           // 0x1800, next and back
-	uint32_t font;                     // 0x25a8
-	uint32_t small_font;               // 0x25ac
-	uint32_t bold_font;                // 0x25b0
+	gaddr<DrawingFont> font;           // 0x25a8
+	gaddr<DrawingFont> small_font;     // 0x25ac
+	gaddr<DrawingFont> bold_font;      // 0x25b0
 	uint32_t colors[6];                // 0x25b4
 	int32_t arrow_places[4];           // 0x25cc, each arrow's x and y
 	int16_t first;                     // 0x25dc, the first player shown
@@ -66,7 +66,7 @@ ScienceAdvisor science_advisor_construct(rc::Cpu& c, ScienceAdvisor self);
 void science_advisor_destruct(rc::Cpu& c, ScienceAdvisor self);
 // The deleting destructor (slot 0) and its thunk for the form's surface.
 ScienceAdvisor science_advisor_delete(rc::Cpu& c, ScienceAdvisor self, uint32_t flags);
-ScienceAdvisor science_advisor_surface_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
+ScienceAdvisor science_advisor_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags);
 
 // Drawn (slot 0x58): the form cleared, the columns' lines, and the word box.
 void science_advisor_draw(rc::Cpu& c, ScienceAdvisor self);

@@ -59,7 +59,7 @@ struct MenuItemLayout {
 	int32_t id;                        // 0x08, -1 for none
 	uint32_t flags;                    // 0x0c, MenuItem's
 	gaddr<int8_t> key;                 // 0x10, the letter after the '&' in `text`, or null
-	uint32_t icon;                     // 0x14, a sprite drawn before the text (MenuItem::has_icon), or null
+	gaddr<Sprite> icon;                // 0x14, a sprite drawn before the text (MenuItem::has_icon), or null
 	int32_t marked;                    // 0x18, 1 for its text in menu_item_colors, 0 from add_item
 };
 static_assert(offsetof(MenuItemLayout, id) == 0x08);
@@ -106,13 +106,13 @@ struct ContextMenuLayout {
 	embed<MenuItem> items[0x100];      // 0x0578
 	int32_t unknown_2178;              // 0x2178, 0 from the constructor and the clears
 	int32_t run_flag;                  // 0x217c, the modal loop's second argument, as open was given it
-	uint32_t hook;                     // 0x2180, 0 from the constructor; the main screen's menus set a callback [guess]
+	Code<uint32_t(int32_t, gaddr<void>)> hook; // 0x2180, cdecl (item, menu), 0 from the constructor; the main screen's menus set a callback [guess]
 	int32_t count;                     // 0x2184, the slots in use, separators among them
 	int32_t text_width;                // 0x2188, of the widest item
 	int32_t row_height;                // 0x218c, at least the font's
 	int32_t chosen;                    // 0x2190, the item chosen, or -1
 	int32_t rows;                      // 0x2194
-	uint32_t owner;                      // 0x2198, told of the choice, or null [guess: the menu bar it drops from]
+	gaddr<Window> owner;               // 0x2198, told of the choice, or null [guess: the menu bar it drops from]
 	uint8_t dirty;                     // 0x219c, its size to be laid out anew
 	uint8_t pad3[0x21a0 - 0x219d];
 	// The scale of the items' icons: their widths by icon_scale_x and their
@@ -166,10 +166,11 @@ namespace ui {
 
 // An item of `id` and `text` ("text|after" with '&' before its key letter;
 // the caller's string is cut at the '|' and the '&' while it is copied, and
-// left cut where the heap fails), then checked (checked) and given `state`
-// [guess: enabled] unless 0. 0, or ContextMenu's error.
+// left cut where the heap fails), then checked (checked) and given the
+// icon `icon` (context_menu_set_state) unless none. 0, or ContextMenu's
+// error.
 int32_t context_menu_add_item(rc::Cpu& c, ContextMenu self, int32_t id, gaddr<int8_t> text, bool checked,
-                              int32_t state);
+                              Sprite icon);
 
 // A separator of `id` in the next slot. Its count goes up first: past the
 // capacity it comes down again and 1 is returned, but an id of -1 keeps it
@@ -199,7 +200,7 @@ ContextMenu context_menu_surface_delete(rc::Cpu& c, Surface surface, uint32_t fl
 
 // The menu's window made for `owner` (0x00619db0), without the surface's
 // markup and with no items; window_create's result.
-int32_t context_menu_create(rc::Cpu& c, ContextMenu self, uint32_t owner);
+int32_t context_menu_create(rc::Cpu& c, ContextMenu self, gaddr<Window> owner);
 
 // The menu emptied (0x00619e10): its items, its cursor and its fields but
 // the style and the scale of its icons, its hooks menu_hooks'.
@@ -226,12 +227,12 @@ int32_t context_menu_show(rc::Cpu& c, ContextMenu self, int32_t index);
 // bad_argument for no icon.
 int32_t context_menu_disable_item(rc::Cpu& c, ContextMenu self, int32_t id);
 int32_t context_menu_check(rc::Cpu& c, ContextMenu self, int32_t id);
-int32_t context_menu_set_state(rc::Cpu& c, ContextMenu self, int32_t id, uint32_t icon);
+int32_t context_menu_set_state(rc::Cpu& c, ContextMenu self, int32_t id, Sprite icon);
 // A long menu split into pages (the right-click menu's, whose class's
 // fields after the menu's are its scroll), and its More item's hook (cdecl
 // (item, menu)), civ3/ui/main_screen_slots.cpp.
 void context_menu_split(rc::Cpu& c, ContextMenu self, int32_t first, int32_t last, int32_t count);
-uint32_t context_menu_more(rc::Cpu& c, int32_t item, uint32_t menu);
+uint32_t context_menu_more(rc::Cpu& c, int32_t item, ContextMenu menu);
 
 // The slot of the item of `id` (0x0061af00), searched up to the first free
 // one, or -1.

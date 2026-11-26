@@ -4,8 +4,9 @@
 
 namespace civ3::ui {
 
-uint32_t foreign_advisor_construct(rc::Cpu& c, uint32_t a);
-void foreign_advisor_destruct(rc::Cpu& c, uint32_t a);
+struct ForeignAdvisor;
+ForeignAdvisor foreign_advisor_construct(rc::Cpu& c, ForeignAdvisor a);
+void foreign_advisor_destruct(rc::Cpu& c, ForeignAdvisor a);
 
 } // namespace civ3::ui
 

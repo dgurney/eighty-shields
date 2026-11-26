@@ -36,8 +36,8 @@ int32_t quotient(rc::Cpu& c, int32_t a, int32_t b, const char* fn) {
 
 constexpr uint32_t form_at = 0x64, rect_depth = 0x10;
 
-ListBox box_of(const rc::Cpu& c, Form form) { return ListBox(c, form.addr - form_at); }
-uint32_t surface_of(ListBox b) { return b.window().surface().addr; }
+ListBox box_of(const rc::Cpu&, Form form) { return civ3::containing<ListBox>(form, form_at); }
+civ3::Surface surface_of(ListBox b) { return b.window().surface(); }
 
 // The rows' cursor on row `at` (from the last for a negative one), as the
 // original's inlined seek: false, the cursor perhaps on the first, where
@@ -63,7 +63,7 @@ int32_t cursor_lines(NameList rows) { return rows.first() ? s32(rows.current().t
 
 // The cursor's item, which a list with nodes has (none where it has no
 // first node; the original writes through it either way).
-civ3::NameItem cursor_item(NameList rows) { return {rows.mem, rows.first() ? rows.current().addr : 0}; }
+civ3::NameItem cursor_item(rc::Cpu& c, NameList rows) { return rows.first() ? rows.current() : civ3::NameItem::none(c); }
 
 // The row under the mouse at (`x`, `y`) among those shown: below the
 // part's top margin, by the column and row sizes where the box has columns,
@@ -99,22 +99,22 @@ void draw_row(rc::Cpu& c, ListBox b, int32_t row) {
 	b.draw_row(c, row);
 }
 
-void blit(rc::Cpu& c, ListBox b) { civ3::direct<civ3::engine::window_blit>(c, civ3::Form(c, b.window().addr)); }
+void blit(rc::Cpu& c, ListBox b) { civ3::direct<civ3::engine::window_blit>(c, b.window()); }
 
-uint32_t parent_of(ListBox b) { return b.window().window().parent(); }
+civ3::Form parent_of(ListBox b) { return *b.window().window().parent(); }
 
 void dispatch_to_parent(rc::Cpu& c, ListBox b) {
-	civ3::ui::window_handling(c) = parent_of(b);
+	civ3::ui::window_handling(c) = parent_of(b).as<civ3::Window>().ptr();
 }
 
 uint32_t selected_id(rc::Cpu& c, ListBox b) { return static_cast<uint32_t>(civ3::direct<civ3::ui::list_box_selected_id>(c,
-	civ3::ListBoxBase(c, b.base().addr))); }
+	b.base())); }
 
 // Each mark of the rows from the cursor's next on, `n` of them, set to `on`.
-void mark_next(NameList rows, int32_t n, uint32_t on) {
+void mark_next(rc::Cpu& c, NameList rows, int32_t n, uint32_t on) {
 	for (; n; --n) {
 		rows.advance();
-		cursor_item(rows).unknown_8() = on;
+		cursor_item(c, rows).unknown_8() = on;
 	}
 }
 
@@ -140,11 +140,11 @@ uint32_t civ3::ui::list_box_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t
 		draw_row(c, b, old);
 	} else {
 		p.hovered_row() = row;
-		if (b.look() & 1) civ3::direct<civ3::ui::list_box_select_row>(c, civ3::ListBox(c, b.addr), row, 1);
+		if (b.look() & 1) civ3::direct<civ3::ui::list_box_select_row>(c, b, row, 1);
 		if (p.hovered_row() == old) return 0;
 		if (old != -1) draw_row(c, b, old);
 		draw_row(c, b, p.hovered_row());
-		if (civ3::direct<civ3::engine::feedback_on>(c)) civ3::direct<civ3::engine::feedback_play>(c, u32(b.unknown_44()));
+		if (civ3::direct<civ3::engine::feedback_on>(c)) civ3::direct<civ3::engine::feedback_play>(c, b.unknown_44().get());
 	}
 	blit(c, b);
 	return 0;
@@ -172,25 +172,25 @@ uint32_t civ3::ui::list_box_mouse_down(rc::Cpu& c, Form self, int32_t x, int32_t
 	if (b.unknown_0c() && row != p.selected()) {
 		if (!(platform::input::asynchronous_key_state(c, 0x11) & 0x8000)) { // VK_CONTROL
 			seek(rows, -1);
-			mark_next(rows, rows.count() > 0 ? rows.count() : 0, 0);
+			mark_next(c, rows, rows.count() > 0 ? rows.count() : 0, 0);
 		}
 		if (platform::input::asynchronous_key_state(c, 0x10) & 0x8000) { // VK_SHIFT
 			const int32_t selected = p.selected();
 			if (row > selected) {
 				seek(rows, selected - 1);
-				mark_next(rows, row - selected + 1, 1);
+				mark_next(c, rows, row - selected + 1, 1);
 			} else {
 				seek(rows, row - 1);
-				for (int32_t at = row; at <= p.selected(); ++at) mark_next(rows, 1, 1);
+				for (int32_t at = row; at <= p.selected(); ++at) mark_next(c, rows, 1, 1);
 			}
 		} else {
 			seek(rows, row);
-			cursor_item(rows).unknown_8() = cursor_item(rows).unknown_8() ? 0 : 1;
+			cursor_item(c, rows).unknown_8() = cursor_item(c, rows).unknown_8() ? 0 : 1;
 		}
 	}
-	civ3::direct<civ3::ui::list_box_select_row>(c, civ3::ListBox(c, b.addr), row, 1);
+	civ3::direct<civ3::ui::list_box_select_row>(c, b, row, 1);
 	if (p.flags() & ListBoxBase::tells_parent)
-		if (const uint32_t parent = parent_of(b)) civ3::Window(c, parent).invoke_button(c, -1);
+		if (const civ3::Window parent = parent_of(b).as<Window>()) parent.invoke_button(c, -1);
 	return 0;
 }
 CIV3_ADAPTER(list_box_mouse_down, civ3::ui::list_box_mouse_down);
@@ -204,7 +204,7 @@ uint32_t civ3::ui::list_box_paint(rc::Cpu& c, Form self) {
 	const ListBox b = box_of(c, self);
 	const ListBoxBase p = b.base();
 	const Form form = b.window();
-	const uint32_t parent = parent_of(b);
+	const civ3::Window parent = parent_of(b).as<Window>();
 	if (!parent) return 0;
 	civ3::ui::window_handling(c) = parent;
 	const NameList rows = p.rows();
@@ -221,30 +221,30 @@ uint32_t civ3::ui::list_box_paint(rc::Cpu& c, Form self) {
 				if (lines >= p.column_rows()) break;
 			}
 	}
-	const uint32_t surface = surface_of(b);
+	const civ3::Surface surface = surface_of(b);
 	if (const civ3::JglSurface jgl(c, form.surface().jgl_surface()); jgl) jgl.reset_clip(c);
-	const civ3::Code<uint32_t(Form, int32_t, int32_t, civ3::UiRect)> draw_background(b.draw_row_background());
+	const civ3::ListRowBackground draw_background = b.draw_row_background();
 	if (!(draw_background && draw_background(c, form, 0, 0, civ3::UiRect(c, 0))) &&
-		!civ3::Window(c, parent).draw_control_background(c, civ3::gaddr<civ3::Window>{form.addr})) {
+		!parent.draw_control_background(c, form.window())) {
 		const civ3::JglSurface jgl(c, form.surface().jgl_surface());
 		if (b.frame()) {
 			const civ3::Clip area = jgl ? jgl.bounds(c) : civ3::Clip(c, 0);
-			civ3::direct<civ3::engine::surface_draw_sprite_frame>(c, civ3::Surface(c, surface), area,
+			civ3::direct<civ3::engine::surface_draw_sprite_frame>(c, surface, area,
 				civ3::SurfaceFrame(c, b.frame()));
 		} else if ((form.window().flags() & 0x80000) && form.window().parent()) {
 			const uint32_t height = jgl ? u32(jgl.height(c)) : 0;
 			const uint32_t width = form.surface().jgl_surface() ? ::civ3::JglSurface(c, form.surface().jgl_surface()).width(c) : 0;
-			civ3::direct<civ3::engine::surface_copy_area>(c, Form(c, form.window().parent()).surface(), civ3::Surface(c, surface),
+			civ3::direct<civ3::engine::surface_copy_area>(c, Form(c, form.window().parent()).surface(), surface,
 				u32(p.x()), u32(p.y()), 0, 0, width, height);
 		} else {
-			civ3::direct<civ3::engine::form_clear>(c, civ3::Form(c, form.addr), p.background());
+			civ3::direct<civ3::engine::form_clear>(c, form, p.background());
 		}
 	}
 	const civ3::UiRect rect = civ3::Frame(c).local<civ3::UiRect>(rect_depth);
 	if (const civ3::JglSurface jgl(c, form.surface().jgl_surface()); jgl)
-		jgl.copy_bounds_at(c, rect_depth, civ3::Clip(c, rect.addr));
+		jgl.copy_bounds_at(c, rect_depth, rect.as<civ3::Clip>());
 	for (int32_t k = 0; k < p.unknown_b8(); ++k) {
-		civ3::direct_at<civ3::engine::surface_draw_frame_rect>(c, rect_depth, civ3::Surface(c, surface), civ3::Clip(c, rect.addr),
+		civ3::direct_at<civ3::engine::surface_draw_frame_rect>(c, rect_depth, surface, rect.as<civ3::Clip>(),
 			p.frame_colors()[0], p.frame_colors()[1]);
 		rect.left() = rect.left() + 1;
 		rect.right() = rect.right() - 1;
@@ -344,10 +344,10 @@ uint32_t civ3::ui::list_box_key_down(rc::Cpu& c, Form self, uint32_t key) {
 		const int32_t lower = letter >= 'A' && letter <= 'Z' ? letter + 0x20 : letter;
 		for (int32_t k = 0; k < rows.count(); ++k) {
 			rows.advance();
-			const uint32_t name = rows.cursor() ? rows.current().name().get() : 0;
+			const gaddr<int8_t> name = rows.cursor() ? rows.current().name().get() : 0;
 			const int32_t first = civ3::Bytes(c, name).at<int8_t>(0).get();
 			if (first == letter || first == lower) {
-				civ3::direct<civ3::ui::list_box_select_row>(c, civ3::ListBox(c, b.addr), rows.index(), 1);
+				civ3::direct<civ3::ui::list_box_select_row>(c, b, rows.index(), 1);
 				return 1;
 			}
 		}
@@ -357,16 +357,16 @@ uint32_t civ3::ui::list_box_key_down(rc::Cpu& c, Form self, uint32_t key) {
 	const int32_t selected = p.selected();
 	if (selected < b.top() || selected >= b.shown() + b.top()) b.top() = selected;
 	const Form form = b.window();
-	civ3::direct<civ3::engine::window_scroll_v_to>(c, civ3::Window(c, form.addr), b.top());
+	civ3::direct<civ3::engine::window_scroll_v_to>(c, form.as<civ3::Window>(), b.top());
 	civ3::direct<civ3::engine::window_scroll_h_to>(c, form.window(),
 		quotient(c, b.top(), p.columns(), "list_box_key_down"));
 	if (const civ3::Code<void(int32_t)> on_select(b.on_select()); on_select) on_select(c, s32(selected_id(c, b)));
-	if (const uint32_t parent = parent_of(b)) civ3::Window(c, parent).list_selection(c, s32(selected_id(c, b)));
-	if (const uint32_t parent = parent_of(b))
-		if (const civ3::WindowEventHook hook(c, civ3::Window(c, parent).event_hooks()[32]); hook) hook.notify(c);
+	if (const civ3::Window parent = parent_of(b).as<Window>()) parent.list_selection(c, s32(selected_id(c, b)));
+	if (const civ3::Window parent = parent_of(b).as<Window>())
+		if (const civ3::WindowEventHook hook = *parent.event_hooks()[32]; hook) hook.notify(c);
 	if (b.top() != old_top) {
 		p.hovered_row() = -1;
-		::civ3::Window(c, form.addr).refresh(c);
+		form.as<::civ3::Window>().refresh(c);
 		return 1;
 	}
 	if (old != p.selected()) {

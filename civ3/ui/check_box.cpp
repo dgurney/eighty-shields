@@ -9,7 +9,7 @@
 #include "civ3/engine/native/form.h"
 
 namespace {
-CIV3_GLOBAL(check_box_images, check_box_images, uint32_t[3]);
+CIV3_GLOBAL(check_box_images, check_box_images, civ3::gaddr<civ3::Sprite>[3]);
 }
 
 namespace civ3::ui {
@@ -22,10 +22,10 @@ void set_vtables(CheckBox self) {
 	const Form form = self.window();
 	const ListBoxBase base = self.base();
 	form.window().vfptr() = CIV3_VTABLE(check_box_vtable);
-	form.surface().vtable() = CIV3_VTABLE(check_box_surface_vtable).addr;
-	base.vtable() = CIV3_VTABLE(check_box_part_vtable).addr;
-	form.vtordisp() = static_cast<int32_t>(form.addr - self.fixed_form().addr);
-	base.vtordisp() = static_cast<int32_t>(base.addr - self.fixed_part().addr);
+	form.surface().vtable() = CIV3_VTABLE(check_box_surface_vtable);
+	base.vtable() = CIV3_VTABLE(check_box_part_vtable);
+	form.vtordisp() = static_cast<int32_t>(bytes_of(form) - bytes_of(self.fixed_form()));
+	base.vtordisp() = static_cast<int32_t>(bytes_of(base) - bytes_of(self.fixed_part()));
 }
 
 void reset_fields(rc::Cpu& c, CheckBox self) {
@@ -45,9 +45,9 @@ uint32_t seek(CheckBox self, int32_t id) {
 		rows.index() = 0;
 		rows.cursor() = rows.first();
 		for (int32_t k = 0; k < rows.count(); ++k) {
-			if (NameNode(self.mem, rows.cursor()).id() == id) break;
+			if (rows.cursor()->id() == id) break;
 			rows.index() += 1;
-			rows.cursor() = NameNode(self.mem, rows.cursor()).next();
+			rows.cursor() = rows.cursor()->next();
 		}
 	}
 	return static_cast<uint32_t>(rows.index());
@@ -75,16 +75,16 @@ void check_box_destruct(rc::Cpu& c, Form form) {
 
 void check_box_reset(rc::Cpu& c, CheckBox self) {
 	reset_fields(c, self);
-	civ3::direct<civ3::ui::list_part_reset>(c, civ3::ListBoxBase(c, self.base().addr));
+	civ3::direct<civ3::ui::list_part_reset>(c, self.base());
 	direct<engine::form_reset>(c, self.window());
 }
 
 int32_t check_box_set_text(rc::Cpu& c, CheckBox self, gaddr<const char> text, int32_t id, uint32_t checked) {
-	if (!text.addr) return 3;
+	if (!text) return 3;
 	const ListBoxBase base = self.base();
 	direct<check_box_mark>(c, self, static_cast<uint32_t>(base.rows().count()), checked);
 	const NameList rows = base.rows();
-	rows.name().set(text.addr);
+	rows.name().set(text.as<int8_t>());
 	rows.unknown_20() = 0;
 	rows.tag() = 0;
 	return direct<name_list_add>(c, rows, id) ? 4 : 0;
@@ -118,7 +118,7 @@ uint32_t check_box_marked(rc::Cpu&, CheckBox self, uint32_t row) {
 
 void check_box_set_checked(rc::Cpu& c, CheckBox self, uint32_t mask) {
 	self.base().selected() = static_cast<int32_t>(mask);
-	::civ3::Window(c, self.window().addr).refresh(c);
+	self.window().as<::civ3::Window>().refresh(c);
 }
 
 } // namespace civ3::ui

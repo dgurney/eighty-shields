@@ -13,10 +13,10 @@ namespace civ3::game {
 // What the income panel asks of a player. A palace-like small wonder's gold,
 // at most 50 [guess]; what the others pay it; what its cities' luxury costs
 // [guess]; and all it pays a turn.
-int32_t player_small_wonder_income(rc::Cpu& c, uint32_t player);
-int32_t player_tribute_income(rc::Cpu& c, uint32_t player);
-int32_t player_cities_luxury_upkeep(rc::Cpu& c, uint32_t player);
-int32_t player_total_costs(rc::Cpu& c, uint32_t player);
+int32_t player_small_wonder_income(rc::Cpu& c, Player player);
+int32_t player_tribute_income(rc::Cpu& c, Player player);
+int32_t player_cities_luxury_upkeep(rc::Cpu& c, Player player);
+int32_t player_total_costs(rc::Cpu& c, Player player);
 
 } // namespace civ3::game
 
@@ -39,7 +39,7 @@ struct DomesticAdvisorLayout {
 	char labels[55][0x104];
 	embed<UiRect> row_boxes[9];
 	embed<UiRect> order_boxes[9];
-	uint32_t row_font;
+	gaddr<DrawingFont> row_font;
 	embed<DrawingFont> fonts[2];
 	int32_t tip_row;
 	embed<UiRect> tip_box;
@@ -162,7 +162,7 @@ void domestic_advisor_wheel(rc::Cpu& c, Form self, int32_t delta, int32_t x, int
 // The button with this id pressed (slot 0xd4): 0 to 3 the sliders' arrows, 4 closes through the parent's slot.
 void domestic_advisor_command(rc::Cpu& c, Form self, int32_t id);
 // What a city builds, its icon drawn: a unit's or an improvement's.
-void city_draw_order_icon(rc::Cpu& c, uint32_t city, uint32_t surface, int32_t x, int32_t y);
+void city_draw_order_icon(rc::Cpu& c, City city, Surface surface, int32_t x, int32_t y);
 // The parameters of the domestic advisor's words on a city's growth and
 // on its mood (DOMESTICADVICECITYSIZE, DOMESTICADVICEHAPPINESS). Whether
 // the list has a city to speak of.
@@ -172,8 +172,8 @@ uint8_t domestic_advisor_keeps_art(rc::Cpu& c, Form self);
 // Its constructor and destructor.
 Form domestic_advisor_construct(rc::Cpu& c, Form self);
 void domestic_advisor_destruct(rc::Cpu& c, Form self);
-uint32_t domestic_advisor_delete(rc::Cpu& c, Form self, int32_t flags);
-uint32_t domestic_advisor_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t flags);
+Form domestic_advisor_delete(rc::Cpu& c, Form self, int32_t flags);
+Form domestic_advisor_delete_from_surface(rc::Cpu& c, Surface surface, int32_t flags);
 
 } // namespace civ3::ui
 

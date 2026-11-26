@@ -27,7 +27,7 @@ CIV3_GLOBAL(player_setup_leader_mood, player_setup_leader_mood, int32_t);
 // player it is and where the screen made it.
 struct PlayerSetupPickerLayout {
 	embed<Picker> picker;              // 0x0000
-	uint32_t screen;                   // 0x34bc, the screen it is on
+	gaddr<struct PlayerSetup> screen;  // 0x34bc, the screen it is on
 	int32_t player;                    // 0x34c0, the other player's index, from 0 (the second player)
 	int32_t unknown_34c4;              // 0x34c4
 	int32_t x;                         // 0x34c8
@@ -127,8 +127,8 @@ namespace ui {
 // surface's vtable's slot 3), and its pickers' constructor.
 PlayerSetup player_setup_screen_construct(rc::Cpu& c, PlayerSetup self);
 void player_setup_screen_destruct(rc::Cpu& c, PlayerSetup self);
-uint32_t player_setup_delete(rc::Cpu& c, PlayerSetup self, int32_t flags);
-uint32_t player_setup_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t flags);
+PlayerSetup player_setup_delete(rc::Cpu& c, PlayerSetup self, int32_t flags);
+PlayerSetup player_setup_delete_from_surface(rc::Cpu& c, Surface surface, int32_t flags);
 PlayerSetupPicker player_setup_picker_construct(rc::Cpu& c, PlayerSetupPicker self);
 
 // The screen run (0x005816d0) for the players' civilizations `civs` (the

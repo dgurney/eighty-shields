@@ -112,8 +112,8 @@ inline int32_t alliance_of(rc::Cpu& c, uint32_t depth, int32_t race) {
 	return direct_at<biq::game_setup::civ_alliance>(c, depth, game_setup(c), race);
 }
 // An alliance's name (the scenario's GAME record's).
-inline uint32_t alliance_name(const rc::Cpu& c, int32_t alliance) {
-	return game_setup(c).alliance_names()[u32(alliance)].addr;
+inline gaddr<char> alliance_name(const rc::Cpu& c, int32_t alliance) {
+	return game_setup(c).alliance_names()[u32(alliance)].ptr();
 }
 
 // Whether the screen shows the player: all of them where the debug bit is
@@ -128,11 +128,11 @@ inline bool shown(rc::Cpu& c, uint32_t depth, VictoryStatus self, int32_t p) {
 
 // A label's text, as text_buffer_check_ptr gives it (the buffer's own, its
 // start, or none).
-inline uint32_t label_text(rc::Cpu& c, uint32_t depth, uint32_t offset) {
+inline gaddr<char> label_text(rc::Cpu& c, uint32_t depth, uint32_t offset) {
 	const gaddr<const char> line = text_labels(c)[offset / sizeof(gaddr<const char>)].get();
-	return direct_at<engine::text_buffer_check_ptr>(c, depth, the_text_buffer(c), line).addr;
+	return direct_at<engine::text_buffer_check_ptr>(c, depth, the_text_buffer(c), line);
 }
-inline uint32_t length(const rc::Cpu& c, uint32_t text) { return static_cast<uint32_t>(Bytes(c, text).str().size()); }
-inline void append(const rc::Cpu& c, uint32_t to, uint32_t text) { Bytes(c, to).strcat(Bytes(c, text)); }
+inline uint32_t length(const rc::Cpu& c, gaddr<const char> text) { return static_cast<uint32_t>(Bytes(c, text).str().size()); }
+inline void append(const rc::Cpu& c, gaddr<char> to, gaddr<const char> text) { Bytes(c, to).strcat(Bytes(c, text)); }
 
 } // namespace civ3::ui::victory_text

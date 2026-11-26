@@ -66,8 +66,8 @@ constexpr uint32_t rows = 8, building_rows = 7;
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 
-int32_t slot(const rc::Cpu& c, Form self, int32_t k) { return CultureAdvisor(c, self.addr).city_ids()[u32(k)].get(); }
-uint32_t surface_of(Form self) { return self.surface().addr; }
+int32_t slot(const rc::Cpu&, Form self, int32_t k) { return self.as<CultureAdvisor>().city_ids()[u32(k)].get(); }
+Surface surface_of(Form self) { return self.surface(); }
 void refresh(rc::Cpu& c, Form self) { self.window().refresh(c); }
 
 Culture screen_culture(const rc::Cpu& c) { return player(c, the_main_screen(c).screen_player().get()).culture(); }
@@ -86,31 +86,31 @@ int32_t region_id_at(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 	// The id, which the map fills through a pointer to it; the call goes below it.
 	constexpr uint32_t depth = 4;
 	const Local<uint32_t> id = Frame(c).local<uint32_t>(depth);
-	const int32_t found = direct_at<region_map_at>(c, depth, CultureAdvisor(c, self.addr).regions(), x, y, id.ptr(), gaddr<uint32_t>(0u));
+	const int32_t found = direct_at<region_map_at>(c, depth, self.as<CultureAdvisor>().regions(), x, y, id.ptr(), gaddr<uint32_t>(nullptr));
 	return found == -1 ? -1 : s32(id.get());
 }
 
 void set_city_cursor(rc::Cpu& c, Form self) {
-	if ((the_game(c).preferences() & 0x80000) && !CultureAdvisor(c, self.addr).cursor_set()) {
-		civ3::direct<civ3::engine::window_set_cursor_image>(c, civ3::Window(c, self.addr),
-			screen_cursor_sprites(c)[city_cursor_index].addr, cursor_hot_x(c)[city_cursor_index].get(),
+	if ((the_game(c).preferences() & 0x80000) && !self.as<CultureAdvisor>().cursor_set()) {
+		civ3::direct<civ3::engine::window_set_cursor_image>(c, self.as<civ3::Window>(),
+			screen_cursor_sprites(c)[city_cursor_index].ptr(), cursor_hot_x(c)[city_cursor_index].get(),
 			cursor_hot_y(c)[city_cursor_index].get());
-		CultureAdvisor(c, self.addr).cursor_set() = 1;
+		self.as<CultureAdvisor>().cursor_set() = 1;
 	}
 }
 
-void sound_if_on(rc::Cpu& c, uint32_t name) {
+void sound_if_on(rc::Cpu& c, gaddr<const char> name) {
 	if (civ3::direct<civ3::engine::feedback_on>(c)) civ3::direct<civ3::engine::feedback_play>(c, name);
 }
 
 // A column's header chosen: it sorts by it, or its order turns over if it already does.
 void choose_column(rc::Cpu& c, Form self, int32_t column) {
-	if (CultureAdvisor(c, self.addr).column().get() == column) {
-		auto ascending = CultureAdvisor(c, self.addr).ascending();
+	if (self.as<CultureAdvisor>().column().get() == column) {
+		auto ascending = self.as<CultureAdvisor>().ascending();
 		ascending[column] = ascending[column] == 0;
 		return;
 	}
-	CultureAdvisor(c, self.addr).column() = column;
+	self.as<CultureAdvisor>().column() = column;
 	civ3::direct<civ3::game::play_sound_effect>(c, 0x1a);
 }
 
@@ -145,9 +145,9 @@ bool date_before(rc::Cpu&, Date self, Date other) {
 
 void culture_city_points(rc::Cpu& c, Culture self, City city, gaddr<int32_t> wonders, gaddr<int32_t> buildings,
                          gaddr<int32_t> rest) {
-	if (buildings.addr) deref(c, buildings).set(0);
-	if (wonders.addr) deref(c, wonders).set(0);
-	if (rest.addr) deref(c, rest).set(0);
+	if (buildings) deref(c, buildings).set(0);
+	if (wonders) deref(c, wonders).set(0);
+	if (rest) deref(c, rest).set(0);
 	const Scenario scenario = the_scenario(c);
 	for (int32_t i = 0; i < scenario.building_count(); ++i) {
 		if (!direct<cities::has_improvement>(c, city, i, false)) continue;
@@ -155,22 +155,21 @@ void culture_city_points(rc::Cpu& c, Culture self, City city, gaddr<int32_t> won
 		const bool wonder = (scenario.buildings()[i].characteristics() & biq::Building::wonder) != 0;
 		if (obsolete && !wonder) continue;
 		const gaddr<int32_t> output = wonder ? wonders : buildings;
-		if (output.addr) {
+		if (output) {
 			const int32_t points = direct<culture::building_points>(c, self, i, city);
 			const auto total = deref(c, output);
 			total.set(total.get() + points);
 		}
 	}
-	if (rest.addr) deref(c, rest).set(city.culture_income() - deref(c, wonders).get() - deref(c, buildings).get());
+	if (rest) deref(c, rest).set(city.culture_income() - deref(c, wonders).get() - deref(c, buildings).get());
 }
 
 void culture_advisor_init(rc::Cpu& c, Form self) {
-	const uint32_t a = self.addr;
-	const CultureAdvisor screen(c, a);
+	const CultureAdvisor screen = self.as<CultureAdvisor>();
 	screen.unknown_2840() = 0;
 	screen.cursor_set() = 0;
 	screen.keeps_art() = 0;
-	const Advisor base(c, a);
+	const Advisor base = self.as<Advisor>();
 	base.said_at() = 0;
 	base.faded_at() = 0;
 	base.fade() = 0;
@@ -204,7 +203,7 @@ void culture_advisor_init(rc::Cpu& c, Form self) {
 		box.right() = 0x29e;
 		box.bottom() = static_cast<int32_t>(y + 0x2d);
 		civ3::direct<civ3::ui::region_map_add>(c, screen.regions(), static_cast<int32_t>(k), 0,
-			0x72, static_cast<int32_t>(y), 0x22c, 0x2d, 0);
+			0x72, static_cast<int32_t>(y), 0x22c, 0x2d, nullptr);
 	}
 	for (uint32_t k = 0, y = 0x136; k < building_rows; ++k, y += 0x37) {
 		const UiRect box = screen.building_boxes()[k];
@@ -213,120 +212,120 @@ void culture_advisor_init(rc::Cpu& c, Form self) {
 		box.right() = 0x3f1;
 		box.bottom() = static_cast<int32_t>(y + 0x37);
 		civ3::direct<civ3::ui::region_map_add>(c, screen.regions(),
-			static_cast<int32_t>(rows + k), 0, 0x2d4, static_cast<int32_t>(y), 0x11d, 0x37, 0);
+			static_cast<int32_t>(rows + k), 0, 0x2d4, static_cast<int32_t>(y), 0x11d, 0x37, nullptr);
 	}
-	const uint32_t f = font(c, 0xc);
+	const DrawingFont f = font(c, 0xc);
 	const Button close = screen.close_button();
 	screen.row_font() = f;
 	screen.first_city() = 0;
 	screen.selected_row() = -1;
-	direct<button_create>(c, close, gaddr<const char>(0), 0x17, 0x3b8, 0x2ce, 0x48, 0x30, gaddr<void>(a), 0u);
-	for (uint32_t k = 0; k < 3; ++k) close.images()[k] = advisor_close_sprites(c)[k].addr;
+	direct<button_create>(c, close, gaddr<const char>(nullptr), 0x17, 0x3b8, 0x2ce, 0x48, 0x30, self.ptr(), 0u);
+	for (uint32_t k = 0; k < 3; ++k) close.images()[k] = advisor_close_sprites(c)[k];
 	temp_clear(c);
 	temp_append_at(c, civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
-		civ3::StringPool(c, civ3::the_text_buffer(c).addr), text_labels(c)[labels::exit_word / sizeof(uint32_t)].get()).addr);
-	civ3::direct<civ3::ui::button_set_tooltip>(c, civ3::Button(c, close.addr), civ3::temp_str(c).addr);
-	Window(c, close.addr).close(c);
+		civ3::the_text_buffer(c), text_labels(c)[labels::exit_word / sizeof(uint32_t)].get()));
+	civ3::direct<civ3::ui::button_set_tooltip>(c, close, civ3::temp_str(c).ptr());
+	close.as<Window>().close(c);
 	// The map's frame (left, top, right, bottom, twice).
 	static constexpr std::array<uint32_t, 8> frame = {0x5e, 0x140, 0x5e, 0x2c7, 0x3d5, 0x140, 0x3d5, 0x2c7};
 	for (uint32_t k = 0; k < frame.size(); ++k) screen.map_frame()[k] = static_cast<int32_t>(frame[k]);
-	screen.map() = advisor_map(c).addr;
+	screen.map() = advisor_map(c);
 	civ3::direct<civ3::ui::scroll_bar_defaults_small>(c);
-	civ3::direct<civ3::ui::scroll_bar_create>(c, screen.rows_bar(), 0x5e, 0x142, 0xa, 0x160, a, 0,
+	civ3::direct<civ3::ui::scroll_bar_create>(c, screen.rows_bar(), 0x5e, 0x142, 0xa, 0x160, self.window().ptr(), 0,
 		0);
 	civ3::direct<civ3::ui::scroll_bar_create>(c, screen.buildings_bar(), 0x3c5, 0x131, 0xa, 0x18d,
-		a, 1, 0);
-	Window(c, screen.rows_bar().addr).close(c);
-	Window(c, screen.buildings_bar().addr).close(c);
+		self.window().ptr(), 1, 0);
+	screen.rows_bar().as<Window>().close(c);
+	screen.buildings_bar().as<Window>().close(c);
 }
 
 void culture_advisor_command(rc::Cpu& c, Form self, int32_t id) {
 	if (id == 0x17) {
-		Window(c, self.window().parent()).invoke_button(c, 0);
+		self.window().parent()->window().invoke_button(c, 0);
 		return;
 	}
 	if (id != 0) return;
-	const int32_t selected = CultureAdvisor(c, self.addr).selected_row().get();
+	const int32_t selected = self.as<CultureAdvisor>().selected_row().get();
 	if (selected < 0 || civ3::the_scenario(c).game_setup().unknown_1a72().get()) return;
-	const uint32_t city = city_at(c, slot(c, self, selected));
+	const City city = city_at(c, slot(c, self, selected));
 	self.window().close(c);
 	civ3::direct<civ3::game::play_sound_effect>(c, 7);
-	direct<aerial_view_open>(c, the_aerial_view(c), gaddr<City>(city));
+	direct<aerial_view_open>(c, the_aerial_view(c), city.ptr());
 	civ3::direct<civ3::ui::window_open>(c, civ3::the_advisors(c).form().window(), 0);
-	civ3::direct<civ3::ui::window_open>(c, civ3::Window(c, self.addr), 0);
+	civ3::direct<civ3::ui::window_open>(c, self.as<civ3::Window>(), 0);
 }
 
 void culture_advisor_paint(rc::Cpu& c, Form self) {
-	const uint32_t surface = surface_of(self);
+	const Surface surface = surface_of(self);
 	direct<culture_advisor_list_cities>(c, self);
 	// The aerial view's button, where there is a city and the scenario lets it.
 	if (slot(c, self, 0) != -1 && !civ3::the_scenario(c).game_setup().unknown_1a72().get())
-		Window(c, CultureAdvisor(c, self.addr).view_button().addr).open(c, 0);
+		self.as<CultureAdvisor>().view_button().as<Window>().open(c, 0);
 	else
-		Window(c, CultureAdvisor(c, self.addr).view_button().addr).close(c);
+		self.as<CultureAdvisor>().view_button().as<Window>().close(c);
 	civ3::direct<civ3::engine::opengl_init>(c, the_line_renderer(c),
-		civ3::Surface(c, surface));
-	const uint32_t own = Surface(c, surface).jgl_surface().get();
-	civ3::direct<civ3::engine::form_clear>(c, civ3::Form(c, self.addr),
-		own ? civ3::engine::WindowSurface(c, own).clear_colour(c) : 0xff);
+		surface);
+	const engine::WindowSurface own = civ3::cast<engine::WindowSurface>(c, surface.jgl_surface().get());
+	civ3::direct<civ3::engine::form_clear>(c, self,
+		own ? own.clear_colour(c) : 0xff);
 	// The advisors' common background, but its leftmost part.
 	const Surface back = advisor_background(c);
-	const uint32_t height = back.jgl_surface().get() ? civ3::engine::WindowSurface(c, back.jgl_surface().get()).height(c) : 0;
-	const uint32_t width = back.jgl_surface().get() ? civ3::engine::WindowSurface(c, back.jgl_surface().get()).width(c) : 0;
-	civ3::direct<civ3::engine::surface_copy_same_area>(c, back, civ3::Surface(c, surface), 0x42,
+	const uint32_t height = back.jgl_surface().get() ? civ3::cast<civ3::engine::WindowSurface>(c, back.jgl_surface().get()).height(c) : 0;
+	const uint32_t width = back.jgl_surface().get() ? civ3::cast<civ3::engine::WindowSurface>(c, back.jgl_surface().get()).width(c) : 0;
+	civ3::direct<civ3::engine::surface_copy_same_area>(c, back, surface, 0x42,
 		0, width - 0x42, height);
 	direct<culture_advisor_sort>(c, self);
 	int32_t x = -1, y = -1;
-	const int32_t selected = CultureAdvisor(c, self.addr).selected_row().get();
+	const int32_t selected = self.as<CultureAdvisor>().selected_row().get();
 	if (selected >= 0) {
-		if (const uint32_t city = city_at(c, slot(c, self, selected))) {
-			x = City(c, city).x().get();
-			y = City(c, city).y().get();
+		if (const City city = city_at(c, slot(c, self, selected))) {
+			x = city.x().get();
+			y = city.y().get();
 		}
 	}
 	direct<culture_advisor_draw_map>(c, self, true, x, y);
 	// The selection kept among the rows shown, and its arrow.
-	const int32_t top = CultureAdvisor(c, self.addr).first_city().get();
-	int32_t row = CultureAdvisor(c, self.addr).selected_row().get() - top;
+	const int32_t top = self.as<CultureAdvisor>().first_city().get();
+	int32_t row = self.as<CultureAdvisor>().selected_row().get() - top;
 	if (row < 0) {
 		row = 0;
-		CultureAdvisor(c, self.addr).selected_row() = top;
+		self.as<CultureAdvisor>().selected_row() = top;
 	} else if (row >= static_cast<int32_t>(rows)) {
 		row = rows - 1;
-		CultureAdvisor(c, self.addr).selected_row() = top + row;
+		self.as<CultureAdvisor>().selected_row() = top + row;
 	}
-	const UiRect box = CultureAdvisor(c, self.addr).row_boxes()[row];
-	civ3::direct<civ3::engine::sprite_draw>(c, civ3::Sprite(c, CultureAdvisor(c, self.addr).arrow().get()),
-		civ3::Surface(c, surface), u32(box.right().get()), u32(box.top().get()) + 0xd, civ3::Palette(c, 0));
+	const UiRect box = self.as<CultureAdvisor>().row_boxes()[row];
+	civ3::direct<civ3::engine::sprite_draw>(c, *self.as<CultureAdvisor>().arrow(),
+		surface, u32(box.right().get()), u32(box.top().get()) + 0xd, civ3::Palette::none(c));
 	direct<culture_advisor_draw_titles>(c, self);
 	direct<culture_advisor_draw_total>(c, self);
 	direct<culture_advisor_draw_cities>(c, self);
 	direct<culture_advisor_draw_buildings>(c, self);
-	civ3::direct<civ3::ui::advisor_draw>(c, civ3::Advisor(c, self.addr));
+	civ3::direct<civ3::ui::advisor_draw>(c, self.as<civ3::Advisor>());
 }
 
 void culture_advisor_draw_titles(rc::Cpu& c, Form self) {
-	const uint32_t surface = surface_of(self);
-	const auto label = [&](uint32_t index, uint32_t f, int32_t x, int32_t y) {
+	const Surface surface = surface_of(self);
+	const auto label = [&](uint32_t index, DrawingFont f, int32_t x, int32_t y) {
 		temp_clear(c);
-		temp_append_at(c, CultureAdvisor(c, self.addr).labels()[index].addr);
+		temp_append_at(c, self.as<CultureAdvisor>().labels()[index].ptr());
 		draw_temp_at(c, surface, f, x, y);
 	};
 	set_font(c, surface, font(c, 0xe));
 	style_black(c, surface);
 	temp_clear(c);
-	temp_append_at(c, CultureAdvisor(c, self.addr).labels()[20].addr);
+	temp_append_at(c, self.as<CultureAdvisor>().labels()[20].ptr());
 	draw_temp_at(c, surface, font(c, 0xe), 0x7c, 0x107);
 	temp_clear(c);
-	const uint32_t f = font(c, 0xc);
-	temp_append_at(c, CultureAdvisor(c, self.addr).labels()[0].addr);
+	const DrawingFont f = font(c, 0xc);
+	temp_append_at(c, self.as<CultureAdvisor>().labels()[0].ptr());
 	draw_temp_at(c, surface, f, 0xed, 0x107);
 	label(7, f, 0x12d, 0x107);
 	style(c, surface, 0x800014d2);
 	label(0, f, 0x180, 0x100);
-	int32_t y = DrawingFont(c, f).baseline_height().get() + 0x107;
+	int32_t y = f.baseline_height().get() + 0x107;
 	label(1, f, 0x180, y);
-	y -= DrawingFont(c, f).baseline_height().get();
+	y -= f.baseline_height().get();
 	style(c, surface, 0x800041e0);
 	label(3, f, 0x1cb, y);
 	style(c, surface, 0x80007984);
@@ -336,11 +335,11 @@ void culture_advisor_draw_titles(rc::Cpu& c, Form self) {
 	style_black(c, surface);
 	// The title, its letters spread out, over the background's strip of it.
 	temp_clear(c);
-	temp_append_at(c, CultureAdvisor(c, self.addr).labels()[25].addr);
-	civ3::direct<civ3::engine::text_spread>(c, civ3::temp_str(c).addr, 0x104, 0x20, 2);
+	temp_append_at(c, self.as<CultureAdvisor>().labels()[25].ptr());
+	civ3::direct<civ3::engine::text_spread>(c, civ3::temp_str(c).ptr(), 0x104, 0x20, 2);
 	const Surface back = advisor_background(c);
-	const uint32_t width = back.jgl_surface().get() ? civ3::engine::WindowSurface(c, back.jgl_surface().get()).width(c) : 0;
-	civ3::direct<civ3::engine::surface_copy_same_area>(c, back, civ3::Surface(c, surface), 0,
+	const uint32_t width = back.jgl_surface().get() ? civ3::cast<civ3::engine::WindowSurface>(c, back.jgl_surface().get()).width(c) : 0;
+	civ3::direct<civ3::engine::surface_copy_same_area>(c, back, surface, 0,
 		0x15, width, 0x1a);
 	// Its rectangle, which the text's drawing gets a pointer to; the call goes below it.
 	constexpr uint32_t depth = 0x10;
@@ -349,11 +348,11 @@ void culture_advisor_draw_titles(rc::Cpu& c, Form self) {
 	rect.top() = 0x15;
 	rect.right() = 0x309;
 	rect.bottom() = 0x2f;
-	civ3::direct_at<civ3::engine::surface_draw_text_in_rect>(c, depth, civ3::Surface(c, surface),
-		civ3::temp_str(c).addr, civ3::Clip(c, rect.addr), static_cast<int32_t>(temp_length(c)));
+	civ3::direct_at<civ3::engine::surface_draw_text_in_rect>(c, depth, surface,
+		civ3::temp_str(c).ptr(), rect.as<civ3::Clip>(), static_cast<int32_t>(temp_length(c)));
 	// The date.
 	temp_clear(c);
-	temp_append_at(c, CultureAdvisor(c, self.addr).labels()[27].addr);
+	temp_append_at(c, self.as<CultureAdvisor>().labels()[27].ptr());
 	temp_append(c, " ");
 	civ3::direct<civ3::game::date_append_text>(c);
 	draw_temp_at(c, surface, font(c, 0x10), 0x1ed, 0xc8);
@@ -361,25 +360,25 @@ void culture_advisor_draw_titles(rc::Cpu& c, Form self) {
 }
 
 void culture_advisor_draw_cities(rc::Cpu& c, Form self) {
-	const uint32_t surface = surface_of(self);
-	int32_t k = CultureAdvisor(c, self.addr).first_city().get();
+	const Surface surface = surface_of(self);
+	int32_t k = self.as<CultureAdvisor>().first_city().get();
 	const bool scrolled = k > 0;
 	for (uint32_t row = 0; slot(c, self, k) != -1 && row < rows; ++row, ++k) {
-		const UiRect box = CultureAdvisor(c, self.addr).row_boxes()[row];
+		const UiRect box = self.as<CultureAdvisor>().row_boxes()[row];
 		style_black(c, surface);
-		if (CultureAdvisor(c, self.addr).hovered_row().get() == s32(row)) style(c, surface, 0x80005960);
-		if (CultureAdvisor(c, self.addr).selected_row().get() == k) style(c, surface, 0x800001d7);
-		const uint32_t f = font(c, 0xe);
-		const uint32_t city = city_at(c, slot(c, self, k));
+		if (self.as<CultureAdvisor>().hovered_row().get() == s32(row)) style(c, surface, 0x80005960);
+		if (self.as<CultureAdvisor>().selected_row().get() == k) style(c, surface, 0x800001d7);
+		const DrawingFont f = font(c, 0xe);
+		const City city = city_at(c, slot(c, self, k));
 		temp_clear(c);
-		temp_append_at(c, City(c, city).name().addr);
+		temp_append_at(c, city.name().ptr());
 		fit_by_font(c, f, 0x64);
 		const int32_t x = box.left().get() + 0xa, y = box.top().get();
 		draw_temp_at(c, surface, f, x, y + 7);
-		civ3::direct<civ3::engine::sprite_draw>(c, civ3::Sprite(c, CultureAdvisor(c, self.addr).meter().get()),
-			civ3::Surface(c, surface), u32(x), u32(y + 0x19), civ3::Palette(c, 0));
+		civ3::direct<civ3::engine::sprite_draw>(c, *self.as<CultureAdvisor>().meter(),
+			surface, u32(x), u32(y + 0x19), civ3::Palette::none(c));
 		// The bar: the player's culture in the city, against the next power of the border factor.
-		const int32_t culture = City(c, city).culture()[City(c, city).owner().get()].get();
+		const int32_t culture = city.culture()[city.owner().get()].get();
 		const int32_t factor = the_scenario(c).rules().border_factor().get();
 		uint32_t next = u32(factor);
 		if (factor > 1) {
@@ -389,41 +388,41 @@ void culture_advisor_draw_cities(rc::Cpu& c, Form self) {
 		if (culture > 0) {
 			const uint32_t rgb = 0x80006f0a;
 			const auto width = static_cast<uint32_t>(civ3::ftol(static_cast<double>(fraction) * 69.0));
-			civ3::direct<civ3::engine::window_fill_rect>(c, civ3::Form(c, self.addr), u32(x), u32(y + 0x1a), width,
+			civ3::direct<civ3::engine::window_fill_rect>(c, self, u32(x), u32(y + 0x1a), width,
 				0xb, rgb);
 		}
 		direct<culture_advisor_draw_row>(c, self, city, s32(row));
 	}
-	const ScrollBar bar = CultureAdvisor(c, self.addr).rows_bar();
-	if (CultureAdvisor(c, self.addr).city_count().get() > k || scrolled) {
-		direct<scroll_bar_set_range>(c, bar, 0, CultureAdvisor(c, self.addr).city_count().get() - s32(rows));
-		const int32_t last = CultureAdvisor(c, self.addr).city_count().get() - s32(rows), top = CultureAdvisor(c, self.addr).first_city().get();
-		CultureAdvisor(c, self.addr).previous_first_city() = last;
+	const ScrollBar bar = self.as<CultureAdvisor>().rows_bar();
+	if (self.as<CultureAdvisor>().city_count().get() > k || scrolled) {
+		direct<scroll_bar_set_range>(c, bar, 0, self.as<CultureAdvisor>().city_count().get() - s32(rows));
+		const int32_t last = self.as<CultureAdvisor>().city_count().get() - s32(rows), top = self.as<CultureAdvisor>().first_city().get();
+		self.as<CultureAdvisor>().previous_first_city() = last;
 		direct<scroll_bar_set_position>(c, bar, top);
-		if (!civ3::direct<civ3::engine::window_shown>(c, civ3::Window(c, bar.addr))) Window(c, bar.addr).open(c, 0);
+		if (!civ3::direct<civ3::engine::window_shown>(c, bar.as<civ3::Window>())) bar.as<Window>().open(c, 0);
 	} else {
-		Window(c, bar.addr).close(c);
+		bar.as<Window>().close(c);
 	}
 }
 
-void culture_advisor_draw_row(rc::Cpu& c, Form self, uint32_t city, int32_t row) {
-	const uint32_t surface = surface_of(self);
+void culture_advisor_draw_row(rc::Cpu& c, Form self, City city, int32_t row) {
+	const Surface surface = surface_of(self);
 	const int32_t y = row * 0x2d + 0x14b;
-	const uint32_t f = font(c, 0xc);
+	const DrawingFont f = font(c, 0xc);
 	temp_clear(c);
 	style_black(c, surface);
-	temp_append_int(c, City(c, city).culture()[City(c, city).owner().get()].get());
+	temp_append_int(c, city.culture()[city.owner().get()].get());
 	draw_temp_centered(c, surface, f, 0xf2, y, 0x1e);
 	temp_clear(c);
-	temp_append_int(c, City(c, city).culture_level().get());
+	temp_append_int(c, city.culture_level().get());
 	draw_temp_centered(c, surface, f, 0x147, y, 0xa);
 	temp_clear(c);
 	style(c, surface, 0x800014d2);
-	temp_append_int(c, City(c, city).culture_income().get());
+	temp_append_int(c, city.culture_income().get());
 	draw_temp_centered(c, surface, f, 0x191, y, 0xa);
 	temp_clear(c);
 	style_black(c, surface);
-	temp_append_at(c, CultureAdvisor(c, self.addr).labels()[2].addr);
+	temp_append_at(c, self.as<CultureAdvisor>().labels()[2].ptr());
 	draw_temp_centered(c, surface, f, 0x1be, y, 0xa);
 	// What the city's wonders and other buildings earn, which the function fills through pointers to them; the
 	// calls go below them.
@@ -431,7 +430,7 @@ void culture_advisor_draw_row(rc::Cpu& c, Form self, uint32_t city, int32_t row)
 	const Frame frame(c);
 	const auto wonders = frame.local<int32_t>(4), others = frame.local<int32_t>(8);
 	const auto rest = frame.local<int32_t>(12);
-	direct_at<culture_city_points>(c, depth, screen_culture(c), City(c, city), wonders.ptr(), others.ptr(), rest.ptr());
+	direct_at<culture_city_points>(c, depth, screen_culture(c), city, wonders.ptr(), others.ptr(), rest.ptr());
 	const int32_t earned_by_others = others.get(), earned_by_wonders = wonders.get();
 	temp_clear(c);
 	style(c, surface, 0x800041e0);
@@ -439,7 +438,7 @@ void culture_advisor_draw_row(rc::Cpu& c, Form self, uint32_t city, int32_t row)
 	draw_temp_centered(c, surface, f, 0x1eb, y, 0xa);
 	temp_clear(c);
 	style_black(c, surface);
-	temp_append_at(c, CultureAdvisor(c, self.addr).labels()[4].addr);
+	temp_append_at(c, self.as<CultureAdvisor>().labels()[4].ptr());
 	draw_temp_centered(c, surface, f, 0x21d, y, 0xa);
 	temp_clear(c);
 	style(c, surface, 0x80007984);
@@ -449,31 +448,31 @@ void culture_advisor_draw_row(rc::Cpu& c, Form self, uint32_t city, int32_t row)
 }
 
 void culture_advisor_draw_total(rc::Cpu& c, Form self) {
-	const uint32_t surface = surface_of(self);
-	const uint32_t f = font(c, 0xc);
+	const Surface surface = surface_of(self);
+	const DrawingFont f = font(c, 0xc);
 	style(c, surface, 0x80000de5);
 	temp_clear(c);
-	temp_append_at(c, CultureAdvisor(c, self.addr).labels()[22].addr);
+	temp_append_at(c, self.as<CultureAdvisor>().labels()[22].ptr());
 	draw_temp_centered(c, surface, f, 0x1ed, 0x74, 0xb0);
 	temp_clear(c);
-	const uint32_t total = font(c, 0xe);
+	const DrawingFont total = font(c, 0xe);
 	temp_append_int(c, screen_culture(c).total());
 	draw_temp_centered(c, surface, total, 0x1ed, 0x85, 0xb0);
 	temp_clear(c);
 }
 
 void culture_advisor_draw_buildings(rc::Cpu& c, Form self) {
-	const uint32_t surface = surface_of(self);
-	CultureAdvisor(c, self.addr).building_count() = 0;
-	const uint32_t title = font(c, 0x12);
-	const int32_t selected = CultureAdvisor(c, self.addr).selected_row().get();
+	const Surface surface = surface_of(self);
+	self.as<CultureAdvisor>().building_count() = 0;
+	const DrawingFont title = font(c, 0x12);
+	const int32_t selected = self.as<CultureAdvisor>().selected_row().get();
 	if (selected < 0) return;
-	const uint32_t city = city_at(c, slot(c, self, selected));
+	const City city = city_at(c, slot(c, self, selected));
 	if (!city) return;
 	temp_clear(c);
 	style_black(c, surface);
 	set_font(c, surface, title);
-	temp_append_at(c, City(c, city).name().addr);
+	temp_append_at(c, city.name().ptr());
 	fit_by_surface(c, surface, 0x69);
 	// The rectangle of the city's name, which the text's drawing gets a pointer to; the call goes below it.
 	constexpr uint32_t depth = 0x10;
@@ -482,12 +481,12 @@ void culture_advisor_draw_buildings(rc::Cpu& c, Form self) {
 	rect.top() = 0xff;
 	rect.right() = 0x389;
 	rect.bottom() = 0x113;
-	civ3::direct_at<civ3::engine::surface_draw_text_in_rect>(c, depth, civ3::Surface(c, surface),
-		civ3::temp_str(c).addr, civ3::Clip(c, rect.addr), static_cast<int32_t>(temp_length(c)));
-	for (uint32_t k = 0; k < building_rows; ++k) CultureAdvisor(c, self.addr).shown_buildings()[k] = -1;
-	const uint32_t f = font(c, 0xa);
+	civ3::direct_at<civ3::engine::surface_draw_text_in_rect>(c, depth, surface,
+		civ3::temp_str(c).ptr(), rect.as<civ3::Clip>(), static_cast<int32_t>(temp_length(c)));
+	for (uint32_t k = 0; k < building_rows; ++k) self.as<CultureAdvisor>().shown_buildings()[k] = -1;
+	const DrawingFont f = font(c, 0xa);
 	set_font(c, surface, f);
-	const Array<Text<0x104>, 30> labels = CultureAdvisor(c, self.addr).labels();
+	const Array<Text<0x104>, 30> labels = self.as<CultureAdvisor>().labels();
 	bool more = false;
 	// A wonder (or great wonder) in one colour, others in another.
 	const auto kind_colour = [&](uint32_t b) {
@@ -496,85 +495,85 @@ void culture_advisor_draw_buildings(rc::Cpu& c, Form self) {
 	};
 	for (int32_t i = 0; i < the_scenario(c).building_count().get(); ++i) {
 		const auto b = u32(i);
-		if (!civ3::direct<civ3::cities::has_improvement>(c, civ3::City(c, city),
+		if (!civ3::direct<civ3::cities::has_improvement>(c, city,
 			static_cast<int32_t>(b), false)) continue;
 		const bool obsolete = static_cast<uint8_t>(civ3::direct<civ3::cities::improvement_obsolete>(c,
-			civ3::City(c, city), static_cast<int32_t>(b)));
+			city, static_cast<int32_t>(b)));
 		const biq::Building record = the_scenario(c).buildings()[b];
 		if (obsolete && !(record.characteristics() & 4)) continue;
 		if (record.culture() <= 0) continue;
-		const int32_t row = CultureAdvisor(c, self.addr).building_count().get() - CultureAdvisor(c, self.addr).first_building().get();
+		const int32_t row = self.as<CultureAdvisor>().building_count().get() - self.as<CultureAdvisor>().first_building().get();
 		if (row < 0 || row >= static_cast<int32_t>(building_rows)) {
 			more = true;
 		} else {
-			CultureAdvisor(c, self.addr).shown_buildings()[u32(row)] = i;
-			const UiRect box = CultureAdvisor(c, self.addr).building_boxes()[row];
+			self.as<CultureAdvisor>().shown_buildings()[u32(row)] = i;
+			const UiRect box = self.as<CultureAdvisor>().building_boxes()[row];
 			const int32_t left = box.left().get() + 0xa, top = box.top().get();
 			const Sprite icon = direct<city_form_building_icon>(c, the_city_form(c), i, false);
-			direct<engine::sprite_draw>(c, icon, Surface(c, surface), u32(left), u32(top), Palette(c, 0));
+			direct<engine::sprite_draw>(c, icon, surface, u32(left), u32(top), Palette::none(c));
 			kind_colour(b);
 			int32_t x = left + 0x37, y = top + 5;
 			temp_clear(c);
-			temp_append_at(c, the_scenario(c).buildings()[b].name().addr);
+			temp_append_at(c, the_scenario(c).buildings()[b].name().ptr());
 			temp_append(c, " ");
-			temp_append_at(c, labels[11].addr);
+			temp_append_at(c, labels[11].ptr());
 			temp_append(c, " ");
-			temp_append_at(c, City(c, city).name().addr);
+			temp_append_at(c, city.name().ptr());
 			fit_by_font(c, f, 0x8f);
 			draw_temp_at(c, surface, f, x, y);
 			temp_clear(c);
 			y += 0xf;
 			style_black(c, surface);
-			temp_append_at(c, labels[12].addr);
+			temp_append_at(c, labels[12].ptr());
 			temp_append(c, " ");
-			const BuildingEntry entry = City(c, city).buildings().entries()[b];
+			const BuildingEntry entry = city.buildings().entries()[b];
 			// Its year, BC where it is below 0.
 			const int32_t year = entry.year().get();
 			temp_append_int(c, year < 0 ? s32(0 - u32(year)) : year);
 			temp_append(c, " ");
 			temp_append_at(c, civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
-				civ3::StringPool(c, civ3::the_text_buffer(c).addr),
-				text_labels(c)[(year < 0 ? 0x4a8 : 0x4ac) / sizeof(uint32_t)].get()).addr);
+				civ3::the_text_buffer(c),
+				text_labels(c)[(year < 0 ? 0x4a8 : 0x4ac) / sizeof(uint32_t)].get()));
 			draw_temp_at(c, surface, f, x, y);
 			temp_clear(c);
 			y += 0xf;
-			temp_append_at(c, labels[26].addr);
+			temp_append_at(c, labels[26].ptr());
 			draw_temp_at(c, surface, f, x, y);
-			x += s32(civ3::direct<civ3::engine::font_text_width>(c, civ3::DrawingFont(c, f), civ3::temp_str(c).addr));
+			x += s32(civ3::direct<civ3::engine::font_text_width>(c, f, civ3::temp_str(c).ptr()));
 			temp_clear(c);
 			temp_append(c, " ");
 			kind_colour(b);
-			temp_append_int(c, City(c, city).buildings().entries()[b].culture().get());
+			temp_append_int(c, city.buildings().entries()[b].culture().get());
 			draw_temp_at(c, surface, f, x, y);
 			style_black(c, surface);
 		}
-		CultureAdvisor(c, self.addr).building_count() = CultureAdvisor(c, self.addr).building_count().get() + 1;
+		self.as<CultureAdvisor>().building_count() = self.as<CultureAdvisor>().building_count().get() + 1;
 	}
-	const ScrollBar bar = CultureAdvisor(c, self.addr).buildings_bar();
+	const ScrollBar bar = self.as<CultureAdvisor>().buildings_bar();
 	if (more) {
-		direct<scroll_bar_set_range>(c, bar, 0, CultureAdvisor(c, self.addr).building_count().get() - s32(building_rows));
-		const int32_t last = CultureAdvisor(c, self.addr).building_count().get() - s32(building_rows), top = CultureAdvisor(c, self.addr).first_building().get();
-		CultureAdvisor(c, self.addr).previous_first_building() = last;
+		direct<scroll_bar_set_range>(c, bar, 0, self.as<CultureAdvisor>().building_count().get() - s32(building_rows));
+		const int32_t last = self.as<CultureAdvisor>().building_count().get() - s32(building_rows), top = self.as<CultureAdvisor>().first_building().get();
+		self.as<CultureAdvisor>().previous_first_building() = last;
 		direct<scroll_bar_set_position>(c, bar, top);
-		if (!civ3::direct<civ3::engine::window_shown>(c, civ3::Window(c, bar.addr))) Window(c, bar.addr).open(c, 0);
+		if (!civ3::direct<civ3::engine::window_shown>(c, bar.as<civ3::Window>())) bar.as<Window>().open(c, 0);
 	} else {
-		Window(c, bar.addr).close(c);
+		bar.as<Window>().close(c);
 	}
 }
 
 void culture_advisor_draw_map(rc::Cpu& c, Form self, bool redraw, int32_t x, int32_t y) {
-	const uint32_t surface = surface_of(self);
-	const MapView view(c, CultureAdvisor(c, self.addr).map().get());
+	const Surface surface = surface_of(self);
+	const MapView view(c, self.as<CultureAdvisor>().map().get());
 	int32_t left = 0x50, top = 0x5a;
 	// The map centred in its box along its shorter side.
 	const int32_t fit = view.aspect().get();
 	if (fit > 1) top += (view.box_height().get() - view.height().get()) / 2;
 	else if (fit < 1) left += (view.box_width().get() - view.width().get()) / 2;
 	const int32_t width = view.width().get(), height = view.height().get();
-	const uint32_t own = Surface(c, surface).jgl_surface().get();
+	const engine::WindowSurface own = civ3::cast<engine::WindowSurface>(c, surface.jgl_surface().get());
 	direct<engine::window_fill_rect>(c, self, u32(left), u32(top), u32(width), u32(height),
-	                                 own ? civ3::engine::WindowSurface(c, own).clear_colour(c) : 0xff);
-	direct<engine::surface_copy_area>(c, view.drawn(), Surface(c, surface), 0, 0, u32(left), u32(top),
+	                                 own ? own.clear_colour(c) : 0xff);
+	direct<engine::surface_copy_area>(c, view.drawn(), surface, 0, 0, u32(left), u32(top),
 		u32(view.width().get()), u32(view.height().get()));
 	if (x >= 0 || y >= 0) {
 		// The city's place in the map's pixels, which the function fills through pointers; the call goes below them.
@@ -602,42 +601,42 @@ void culture_advisor_draw_map(rc::Cpu& c, Form self, bool redraw, int32_t x, int
 		rect.top() = u32(top);
 		rect.right() = u32(left + width);
 		rect.bottom() = u32(top + height);
-		civ3::direct_at<civ3::engine::window_redraw_rect>(c, depth, civ3::Form(c, self.addr),
-			civ3::UiRect(c, rect.addr), 0);
+		civ3::direct_at<civ3::engine::window_redraw_rect>(c, depth, self,
+			rect, 0);
 	}
 }
 
 void culture_advisor_left_up(rc::Cpu& c, Form self, int32_t x, int32_t y) {
-	civ3::direct<civ3::ui::advisor_click>(c, civ3::Advisor(c, self.addr), x, y);
+	civ3::direct<civ3::ui::advisor_click>(c, self.as<civ3::Advisor>(), x, y);
 	const bool shift = (platform::input::asynchronous_key_state(c, 0x10) >> 8 & 0xff) != 0;
 	direct<culture_advisor_header_click>(c, self, x, y, shift);
 	const int32_t id = region_id_at(c, self, x, y);
 	if (id != -1 && id < static_cast<int32_t>(rows)) {
-		const int32_t k = CultureAdvisor(c, self.addr).first_city().get() + id;
+		const int32_t k = self.as<CultureAdvisor>().first_city().get() + id;
 		if (city_at(c, slot(c, self, k))) {
-			CultureAdvisor(c, self.addr).selected_row() = k;
-			CultureAdvisor(c, self.addr).first_building() = 0;
+			self.as<CultureAdvisor>().selected_row() = k;
+			self.as<CultureAdvisor>().first_building() = 0;
 		}
 	}
 	refresh(c, self);
 }
 
 void culture_advisor_scrolled(rc::Cpu& c, Form self, int32_t which, int32_t position) {
-	const CultureAdvisor advisor(c, self.addr);
+	const CultureAdvisor advisor = self.as<CultureAdvisor>();
 	(which == 0 ? advisor.first_city() : advisor.first_building()) = position;
 	refresh(c, self);
 }
 
-void culture_advisor_select_city(rc::Cpu& c, Form self, uint32_t city) {
-	const int32_t count = CultureAdvisor(c, self.addr).city_count().get();
+void culture_advisor_select_city(rc::Cpu& c, Form self, City city) {
+	const int32_t count = self.as<CultureAdvisor>().city_count().get();
 	for (int32_t k = 0; k < count; ++k)
-		if (slot(c, self, k) == City(c, city).id().get()) CultureAdvisor(c, self.addr).selected_row() = k;
+		if (slot(c, self, k) == city.id().get()) self.as<CultureAdvisor>().selected_row() = k;
 }
 
 void culture_advisor_right_up(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 	if (over_culture_help(x, y)) {
 		civ3::direct<civ3::ui::civilopedia_open>(c, civ3::the_civilopedia(c),
-			::civ3::source_literals::str_gcon_culture.ptr().addr, 1);
+			::civ3::source_literals::str_gcon_culture.ptr(), 1);
 		return;
 	}
 	const int32_t id = region_id_at(c, self, x, y);
@@ -648,14 +647,14 @@ void culture_advisor_right_up(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 		if (slot(c, self, id) == -1 || !advisors.current()) return;
 		if (!direct<advisors_can_close>(c, advisors)) return;
 		advisors.current() = 0;
-		if (!civ3::direct<civ3::engine::window_shown>(c, civ3::Window(c, advisors.addr))) return;
-		Window(c, advisors.addr).refresh(c);
+		if (!civ3::direct<civ3::engine::window_shown>(c, advisors.as<civ3::Window>())) return;
+		advisors.as<Window>().refresh(c);
 		direct<advisors_refresh>(c, advisors);
 		return;
 	}
 	const uint32_t n = u32(id) - rows;
 	if (s32(n) >= static_cast<int32_t>(building_rows)) return;
-	const int32_t building = CultureAdvisor(c, self.addr).shown_buildings()[n].get();
+	const int32_t building = self.as<CultureAdvisor>().shown_buildings()[n].get();
 	if (building == -1) return;
 	const uint32_t kind = civ3::direct<civ3::biq::building::civilopedia_kind>(c, u32(building));
 	const uint32_t link = static_cast<uint32_t>(civ3::direct<civ3::ui::civilopedia_link>(c, civ3::the_civilopedia(c),
@@ -665,13 +664,13 @@ void culture_advisor_right_up(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 }
 
 bool culture_advisor_release(rc::Cpu& c, Form self) {
-	const CultureAdvisor advisor(c, self.addr);
+	const CultureAdvisor advisor = self.as<CultureAdvisor>();
 	if (!advisor.keeps_art()) {
-		const auto release = [&](Field<uint32_t> owned, uint32_t count) {
-			const uint32_t art = owned;
+		const auto release = [&](Ptr<Sprite> owned, uint32_t count) {
+			const Sprite art = *owned;
 			if (!art) return;
-			Sprite(c, art).delete_vector(c, count);
-			owned = 0;
+			art.delete_vector(c, count);
+			owned = nullptr;
 		};
 		release(advisor.view_icons(), 3);
 		release(advisor.meter(), 1);
@@ -681,46 +680,46 @@ bool culture_advisor_release(rc::Cpu& c, Form self) {
 }
 
 void culture_advisor_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y) {
-	const CultureAdvisor advisor(c, self.addr);
+	const CultureAdvisor advisor = self.as<CultureAdvisor>();
 	const int32_t before = advisor.hovered_region();
 	bool over_row = false;
-	civ3::direct<civ3::ui::advisor_mouse_move>(c, civ3::Advisor(c, self.addr), x, y);
+	civ3::direct<civ3::ui::advisor_mouse_move>(c, self.as<civ3::Advisor>(), x, y);
 	int32_t hovered;
 	if (over_culture_help(x, y)) {
 		set_city_cursor(c, self);
-		if (before != 8) sound_if_on(c, ::civ3::source_literals::str_mouseoverright.ptr().addr);
+		if (before != 8) sound_if_on(c, ::civ3::source_literals::str_mouseoverright.ptr());
 		hovered = 8;
 	} else {
 		const int32_t id = region_id_at(c, self, x, y);
 		hovered = id != -1 ? id : (advisor.hovered_region().get() ? -1 : 0);
 		if (id != -1 && hovered >= static_cast<int32_t>(rows) && advisor.shown_buildings()[u32(hovered) - rows].get() != -1) {
 			set_city_cursor(c, self);
-			if (hovered != advisor.hovered_region().get()) sound_if_on(c, ::civ3::source_literals::str_mouseoverright.ptr().addr);
-		} else if (CultureAdvisor(c, self.addr).cursor_set()) {
-			civ3::direct<civ3::engine::window_set_cursor>(c, civ3::Window(c, self.addr), 0x7f00);
+			if (hovered != advisor.hovered_region().get()) sound_if_on(c, ::civ3::source_literals::str_mouseoverright.ptr());
+		} else if (self.as<CultureAdvisor>().cursor_set()) {
+			civ3::direct<civ3::engine::window_set_cursor>(c, self.as<civ3::Window>(), 0x7f00);
 			advisor.cursor_set() = 0;
 		}
 	}
 	advisor.hovered_region() = hovered;
 	for (uint32_t row = 0; row < rows; ++row) {
-		const UiRect box = CultureAdvisor(c, self.addr).row_boxes()[row];
+		const UiRect box = self.as<CultureAdvisor>().row_boxes()[row];
 		if (x < box.left().get() || x > box.right().get() || y > box.bottom().get() || y < box.top().get()) continue;
-		const uint32_t sounded = CultureAdvisor(c, self.addr).sounded_row().get();
-		CultureAdvisor(c, self.addr).hovered_row() = row;
+		const uint32_t sounded = self.as<CultureAdvisor>().sounded_row().get();
+		self.as<CultureAdvisor>().hovered_row() = row;
 		over_row = true;
 		if (row == sounded) continue;
-		CultureAdvisor(c, self.addr).sounded_row() = row;
+		self.as<CultureAdvisor>().sounded_row() = row;
 		if (slot(c, self, s32(row)) != -1) {
-			sound_if_on(c, ::civ3::source_literals::str_mouseoverleftright.ptr().addr);
+			sound_if_on(c, ::civ3::source_literals::str_mouseoverleftright.ptr());
 			civ3::direct<civ3::game::play_sound_effect>(c, 0xf);
 		}
 		refresh(c, self);
 	}
 	if (!over_row) {
-		const int32_t sounded = CultureAdvisor(c, self.addr).sounded_row().get();
-		CultureAdvisor(c, self.addr).hovered_row() = -1;
+		const int32_t sounded = self.as<CultureAdvisor>().sounded_row().get();
+		self.as<CultureAdvisor>().hovered_row() = -1;
 		if (sounded != -1) {
-			CultureAdvisor(c, self.addr).sounded_row() = -1;
+			self.as<CultureAdvisor>().sounded_row() = -1;
 			refresh(c, self);
 		}
 	}
@@ -729,7 +728,7 @@ void culture_advisor_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 void culture_advisor_wheel(rc::Cpu& c, Form self, int32_t delta, int32_t x, int32_t) {
 	direct<engine::tooltip_hide>(c);
 	const bool over_rows = x < 0x2d2;
-	const CultureAdvisor advisor(c, self.addr);
+	const CultureAdvisor advisor = self.as<CultureAdvisor>();
 	Field<int32_t> first = over_rows ? advisor.first_city() : advisor.first_building();
 	const int32_t top = first;
 	if (delta > 0) {
@@ -746,28 +745,28 @@ void culture_advisor_wheel(rc::Cpu& c, Form self, int32_t delta, int32_t x, int3
 void culture_advisor_double_click(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 	const int32_t id = region_id_at(c, self, x, y);
 	if (id == -1 || id >= static_cast<int32_t>(rows)) return;
-	if (!city_at(c, slot(c, self, CultureAdvisor(c, self.addr).first_city().get() + id))) return;
+	if (!city_at(c, slot(c, self, self.as<CultureAdvisor>().first_city().get() + id))) return;
 	self.window().close(c);
-	const uint32_t city = city_at(c, slot(c, self, CultureAdvisor(c, self.addr).first_city().get() + id));
-	civ3::direct<civ3::cities::zoom_to>(c, civ3::City(c, city), 0x74);
+	const City city = city_at(c, slot(c, self, self.as<CultureAdvisor>().first_city().get() + id));
+	civ3::direct<civ3::cities::zoom_to>(c, city, 0x74);
 }
 
 void culture_advisor_list_cities(rc::Cpu& c, Form self) {
-	CultureAdvisor(c, self.addr).city_count() = 0;
-	for (uint32_t k = 0; k < 0x200; ++k) CultureAdvisor(c, self.addr).city_ids()[k] = -1;
+	self.as<CultureAdvisor>().city_count() = 0;
+	for (uint32_t k = 0; k < 0x200; ++k) self.as<CultureAdvisor>().city_ids()[k] = -1;
 	for (int32_t id = 0; id <= the_city_list(c).last().get(); ++id) {
-		const uint32_t city = city_at(c, id);
-		if (!city || City(c, city).owner().get() != static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get())) continue;
-		const int32_t count = CultureAdvisor(c, self.addr).city_count().get();
-		CultureAdvisor(c, self.addr).city_ids()[u32(count)] = id;
-		CultureAdvisor(c, self.addr).city_count() = count + 1;
+		const City city = city_at(c, id);
+		if (!city || city.owner().get() != static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get())) continue;
+		const int32_t count = self.as<CultureAdvisor>().city_count().get();
+		self.as<CultureAdvisor>().city_ids()[u32(count)] = id;
+		self.as<CultureAdvisor>().city_count() = count + 1;
 	}
-	const int32_t count = CultureAdvisor(c, self.addr).city_count().get();
-	if (CultureAdvisor(c, self.addr).first_city().get() != 0) {
-		if (count < static_cast<int32_t>(rows)) CultureAdvisor(c, self.addr).first_city() = 0;
-		if (CultureAdvisor(c, self.addr).first_city().get() + s32(rows) > count) CultureAdvisor(c, self.addr).first_city() = count - s32(rows);
+	const int32_t count = self.as<CultureAdvisor>().city_count().get();
+	if (self.as<CultureAdvisor>().first_city().get() != 0) {
+		if (count < static_cast<int32_t>(rows)) self.as<CultureAdvisor>().first_city() = 0;
+		if (self.as<CultureAdvisor>().first_city().get() + s32(rows) > count) self.as<CultureAdvisor>().first_city() = count - s32(rows);
 	}
-	if (CultureAdvisor(c, self.addr).selected_row().get() < 0 && CultureAdvisor(c, self.addr).city_count().get() > 0) CultureAdvisor(c, self.addr).selected_row() = 0;
+	if (self.as<CultureAdvisor>().selected_row().get() < 0 && self.as<CultureAdvisor>().city_count().get() > 0) self.as<CultureAdvisor>().selected_row() = 0;
 }
 
 void culture_advisor_header_click(rc::Cpu& c, Form self, int32_t x, int32_t y, bool shift) {
@@ -782,10 +781,10 @@ void culture_advisor_header_click(rc::Cpu& c, Form self, int32_t x, int32_t y, b
 }
 
 void culture_advisor_sort(rc::Cpu& c, Form self) {
-	if (CultureAdvisor(c, self.addr).city_count().get() < 2) return;
-	const int32_t sorted = CultureAdvisor(c, self.addr).column().get();
-	CultureAdvisor(c, self.addr).sorted_column() = sorted;
-	CultureAdvisor(c, self.addr).sorted_ascending()[u32(sorted)] = CultureAdvisor(c, self.addr).ascending()[u32(sorted)].get();
+	if (self.as<CultureAdvisor>().city_count().get() < 2) return;
+	const int32_t sorted = self.as<CultureAdvisor>().column().get();
+	self.as<CultureAdvisor>().sorted_column() = sorted;
+	self.as<CultureAdvisor>().sorted_ascending()[u32(sorted)] = self.as<CultureAdvisor>().ascending()[u32(sorted)].get();
 	// The earned culture's parts, which the function fills through pointers to them; the calls go below them.
 	constexpr uint32_t depth = 8;
 	const Frame frame(c);
@@ -794,41 +793,41 @@ void culture_advisor_sort(rc::Cpu& c, Form self) {
 	// Selection by the column; `chosen` stays the last where no city's value reaches the bound, and starts at the
 	// first row where none does at all (docs/re/departures.md, "The advisors' sorts past their bounds").
 	int32_t chosen = 0;
-	for (int32_t out = 0; out < CultureAdvisor(c, self.addr).city_count().get(); ++out) {
-		const CultureAdvisor advisor(c, self.addr);
+	for (int32_t out = 0; out < self.as<CultureAdvisor>().city_count().get(); ++out) {
+		const CultureAdvisor advisor = self.as<CultureAdvisor>();
 		const auto dir = [&] { return advisor.ascending()[advisor.column().get()].get(); };
 		int32_t best = dir() == 1 ? -99999999 : 99999999;
 		int32_t best_id = -1;
-		for (int32_t k = 0; k < CultureAdvisor(c, self.addr).city_count().get(); ++k) {
+		for (int32_t k = 0; k < self.as<CultureAdvisor>().city_count().get(); ++k) {
 			const int32_t id = slot(c, self, k);
 			if (id == -1) continue;
-			const uint32_t city = city_at(c, id);
+			const City city = city_at(c, id);
 			if (!city) continue;
-			const int32_t column = CultureAdvisor(c, self.addr).column().get();
+			const int32_t column = self.as<CultureAdvisor>().column().get();
 			const bool ascending = dir() == 1;
 			const auto take = [&] {
-				best_id = City(c, city).id().get();
+				best_id = city.id().get();
 				chosen = k;
 			};
 			if (column == 0 || column == 1) {
 				if (best_id == -1) {
 					take();
 				} else if (column == 0) {
-					const Date a = City(c, city).founded(), b = City(c, city_at(c, best_id)).founded();
+					const Date a = city.founded(), b = city_at(c, best_id).founded();
 					const bool after = ascending ? date_before(c, a, b) : culture_date_after(c, a, b);
 					if (!after) take();
 				} else {
-					const int32_t compared = crt::compare_ignoring_case(c, City(c, city).name().addr, City(c, city_at(c, best_id)).name().addr);
+					const int32_t compared = crt::compare_ignoring_case(c, city.name().ptr(), city_at(c, best_id).name().ptr());
 					if (ascending ? compared >= 0 : compared <= 0) take();
 				}
 				continue;
 			}
 			int32_t value;
-			if (column == 2) value = City(c, city).culture()[City(c, city).owner().get()].get();
-			else if (column == 3) value = City(c, city).culture_level().get();
-			else if (column == 4) value = City(c, city).culture_income().get();
+			if (column == 2) value = city.culture()[city.owner().get()].get();
+			else if (column == 3) value = city.culture_level().get();
+			else if (column == 4) value = city.culture_income().get();
 			else if (column == 5 || column == 6) {
-				direct_at<culture_city_points>(c, depth, screen_culture(c), City(c, city), wonders.ptr(), others.ptr(), gaddr<int32_t>(0u));
+				direct_at<culture_city_points>(c, depth, screen_culture(c), city, wonders.ptr(), others.ptr(), gaddr<int32_t>(nullptr));
 				value = (column == 5 ? others : wonders).get();
 			} else {
 				continue;
@@ -839,24 +838,24 @@ void culture_advisor_sort(rc::Cpu& c, Form self) {
 			}
 		}
 		order[static_cast<size_t>(out)] = static_cast<int16_t>(best_id);
-		CultureAdvisor(c, self.addr).city_ids()[u32(chosen)] = -1;
+		self.as<CultureAdvisor>().city_ids()[u32(chosen)] = -1;
 	}
-	for (int32_t k = 0; k < CultureAdvisor(c, self.addr).city_count().get(); ++k) CultureAdvisor(c, self.addr).city_ids()[u32(k)] = order[static_cast<size_t>(k)];
+	for (int32_t k = 0; k < self.as<CultureAdvisor>().city_count().get(); ++k) self.as<CultureAdvisor>().city_ids()[u32(k)] = order[static_cast<size_t>(k)];
 }
 
 // The text of how a culture compares with another's (0x004f8dc0): the
 // CULT record culture::opinion picks, and advice_value 0 where the first is
 // over four thirds of the second (0x004f8dd4), else 2 where it is over three
 // quarters of it (0x004f8dee), else left. Its `this` is unread.
-uint32_t culture_compare_text(rc::Cpu& c, uint32_t receiver, int32_t mine, int32_t theirs) {
+gaddr<char> culture_compare_text(rc::Cpu& c, gaddr<void> receiver, int32_t mine, int32_t theirs) {
 	Field<int32_t> value = civ3::the_advisors(c).mood();
 	// The products wrap, as the original's lea and shl do.
 	const auto times = [](int32_t v, uint32_t k) { return s32(u32(v) * k); };
 	if (times(theirs, 4) < times(mine, 3)) value = 0;
 	else if (s32(u32(times(mine, 4)) - u32(times(theirs, 3))) != 0 && times(theirs, 3) <= times(mine, 4)) value = 2;
 	// The call at 0x004f8dfe keeps the receiver and two saved registers.
-	const int32_t k = direct_at<culture::opinion>(c, 8, gaddr<void>(receiver), mine, theirs);
-	return civ3::the_scenario(c).cultures().get() + 4 + u32(k) * 0x5c;
+	const int32_t k = direct_at<culture::opinion>(c, 8, receiver, mine, theirs);
+	return civ3::the_scenario(c).cultures()[u32(k)].name().ptr();
 }
 
 // The cultural advisor's words' parameters (culture_advisor_advice); each
@@ -867,7 +866,7 @@ uint32_t pick(rc::Cpu& c, uint32_t count) {
 	const uint32_t n = count & 0xffff;
 	return n ? u32(static_cast<int32_t>(civ3::direct<civ3::crt::rand>(c)) % static_cast<int32_t>(n)) & 0xffff : 0;
 }
-void param_text(rc::Cpu& c, uint32_t index, uint32_t text) { civ3::direct<civ3::engine::text_param_string>(c, index,
+void param_text(rc::Cpu& c, uint32_t index, gaddr<char> text) { civ3::direct<civ3::engine::text_param_string>(c, index,
 	text, -1, -1); }
 int32_t screen_player_id(const rc::Cpu& c) { return civ3::the_main_screen(c).screen_player().get(); }
 // Players 1 to 32 as the original's loop walks them: past the last of the
@@ -900,9 +899,9 @@ bool each_buildable(rc::Cpu& c, Want want, On on) {
 void building_param(rc::Cpu& c, int32_t b) {
 	const biq::Building r = civ3::the_scenario(c).buildings()[u32(b)];
 	const std::string_view name = r.name();
-	Bytes(c, temp_str(c).addr).copy(name.data(), name.size());
+	civ3::bytes_of(temp_str(c)).copy(name.data(), name.size());
 	civ3::temp_str(c).bytes()[u32(name.size())] = 0;
-	param_text(c, 0, civ3::temp_str(c).addr);
+	param_text(c, 0, civ3::temp_str(c).ptr());
 }
 template <class Want>
 bool building_advice(rc::Cpu& c, Want want) {
@@ -929,7 +928,7 @@ bool building_advice(rc::Cpu& c, Want want) {
 // the screen player has met, its formal name, how its culture compares with
 // the player's (culture_compare_text) and its adjective. Whether there is
 // one.
-bool culture_advisor_opinion_advice(rc::Cpu& c, uint32_t) {
+bool culture_advisor_opinion_advice(rc::Cpu& c, CultureAdvisor) {
 	uint32_t count = 0;
 	for (uint32_t p = 1; p <= 32; ++p)
 		if (met_in_game(c, p)) ++count;
@@ -939,10 +938,10 @@ bool culture_advisor_opinion_advice(rc::Cpu& c, uint32_t) {
 		if (!met_in_game(c, p)) continue;
 		if (!k) {
 			const Player them = player(c, p);
-			param_text(c, 0, direct<players::civ_formal_name>(c, them).addr);
+			param_text(c, 0, direct<players::civ_formal_name>(c, them));
 			const int32_t mine = player(c, u32(screen_player_id(c))).culture().total();
-			param_text(c, 1, direct<culture_compare_text>(c, culture_text_formatter(c).addr, mine, them.culture().total()));
-			param_text(c, 2, direct<players::civ_adjective>(c, them).addr);
+			param_text(c, 1, direct<culture_compare_text>(c, culture_text_formatter(c).ptr(), mine, them.culture().total()));
+			param_text(c, 2, direct<players::civ_adjective>(c, them));
 			return true;
 		}
 		--k;
@@ -952,14 +951,14 @@ bool culture_advisor_opinion_advice(rc::Cpu& c, uint32_t) {
 
 // CULTURALADVICEWONDER's wonder (0x004fb4a0): one a city of the screen
 // player's can build. Whether there is one.
-bool culture_advisor_wonder_advice(rc::Cpu& c, uint32_t) {
+bool culture_advisor_wonder_advice(rc::Cpu& c, CultureAdvisor) {
 	return building_advice(c, [](biq::Building r) { return (r.characteristics() & biq::Building::wonder) != 0; });
 }
 
 // CULTURALADVICEIMPROVEMENT's improvement (0x004fb660): one a city of the
 // screen player's can build that is neither a wonder nor a small wonder,
 // has none of the flags' bit 0 and gives culture. Whether there is one.
-bool culture_advisor_improvement_advice(rc::Cpu& c, uint32_t) {
+bool culture_advisor_improvement_advice(rc::Cpu& c, CultureAdvisor) {
 	return building_advice(c, [](biq::Building r) {
 		const uint32_t kinds = r.characteristics();
 		return !(kinds & biq::Building::wonder) && !(kinds & biq::Building::small_wonder) && !(r.flags() & 1) &&
@@ -969,19 +968,19 @@ bool culture_advisor_improvement_advice(rc::Cpu& c, uint32_t) {
 
 int32_t culture_advisor_kind(rc::Cpu&, Form) { return 4; }
 
-uint8_t culture_advisor_keeps_art(rc::Cpu& c, Form self) { return CultureAdvisor(c, self.addr).keeps_art(); }
+uint8_t culture_advisor_keeps_art(rc::Cpu&, Form self) { return self.as<CultureAdvisor>().keeps_art(); }
 
 // Its buttons, its regions' table and its two scroll bars.
 
 Form culture_advisor_construct(rc::Cpu& c, Form self) {
-	construct_advisor_base(c, self.addr);
-	const CultureAdvisor advisor(c, self.addr);
-	for (uint32_t i = 0; i < advisor.unused_buttons().count; ++i) construct_button(c, advisor.unused_buttons()[i].addr);
-	construct_button(c, advisor.view_button().addr);
-	construct_button(c, advisor.close_button().addr);
-	construct_table(c, advisor.regions().addr);
-	construct_scroll_bar(c, advisor.rows_bar().addr);
-	construct_scroll_bar(c, advisor.buildings_bar().addr);
+	construct_advisor_base(c, self.as<Advisor>());
+	const CultureAdvisor advisor = self.as<CultureAdvisor>();
+	for (uint32_t i = 0; i < advisor.unused_buttons().count; ++i) construct_button(c, advisor.unused_buttons()[i]);
+	construct_button(c, advisor.view_button());
+	construct_button(c, advisor.close_button());
+	construct_table(c, advisor.regions());
+	construct_scroll_bar(c, advisor.rows_bar());
+	construct_scroll_bar(c, advisor.buildings_bar());
 	set_form_vtables(self, CIV3_VTABLE(culture_advisor_vtable), CIV3_VTABLE(culture_advisor_part_vtable));
 	return self;
 }
@@ -989,24 +988,24 @@ Form culture_advisor_construct(rc::Cpu& c, Form self) {
 // The members' destructors, the last first, the buttons' inlined.
 void culture_advisor_destruct(rc::Cpu& c, Form self) {
 	set_form_vtables(self, CIV3_VTABLE(culture_advisor_vtable), CIV3_VTABLE(culture_advisor_part_vtable));
-	const CultureAdvisor advisor(c, self.addr);
-	destruct_scroll_bar(c, advisor.buildings_bar().addr);
-	destruct_scroll_bar(c, advisor.rows_bar().addr);
-	destruct_table(c, advisor.regions().addr);
-	destruct_button_inline(c, advisor.close_button().addr);
-	destruct_button_inline(c, advisor.view_button().addr);
-	for (size_t i = advisor.unused_buttons().count; i-- > 0;) destruct_button_inline(c, advisor.unused_buttons()[i].addr);
-	destruct_advisor_base(c, self.addr);
+	const CultureAdvisor advisor = self.as<CultureAdvisor>();
+	destruct_scroll_bar(c, advisor.buildings_bar().form());
+	destruct_scroll_bar(c, advisor.rows_bar().form());
+	destruct_table(c, advisor.regions());
+	destruct_button_inline(c, advisor.close_button());
+	destruct_button_inline(c, advisor.view_button());
+	for (size_t i = advisor.unused_buttons().count; i-- > 0;) destruct_button_inline(c, advisor.unused_buttons()[i]);
+	destruct_advisor_base(c, self.as<Advisor>());
 }
 
-uint32_t culture_advisor_delete(rc::Cpu& c, Form self, int32_t flags) {
+Form culture_advisor_delete(rc::Cpu& c, Form self, int32_t flags) {
 	direct<culture_advisor_destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
-	return self.addr;
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
+	return self;
 }
 
-uint32_t culture_advisor_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t flags) {
-	return direct<culture_advisor_delete>(c, Form::from_surface(Surface(c, surface)), flags);
+Form culture_advisor_delete_from_surface(rc::Cpu& c, Surface surface, int32_t flags) {
+	return direct<culture_advisor_delete>(c, Form::from_surface(surface), flags);
 }
 
 } // namespace civ3::ui

@@ -35,7 +35,7 @@ uint32_t attach_popup_choices(rc::Cpu& c, Choices self, Window parent, int32_t x
                               uint32_t no_choice) {
 	switch (self.kind().get()) {
 	case Choices::check_kind: return direct<check_box_attach>(c, self.check_part_entry(), parent, x, y, flags);
-	case Choices::list_kind: return direct<list_box_attach>(c, self.list_part_entry(), parent.addr, x, y, flags);
+	case Choices::list_kind: return direct<list_box_attach>(c, self.list_part_entry(), parent, x, y, flags);
 	case Choices::text_kind: return direct<text_field_group_make>(c, self.text_part_entry(), parent, x, y, flags);
 	case Choices::grid_kind: return direct<choice_grid_attach>(c, self.grid_part_entry(), parent, x, y, flags);
 	case Choices::radio_kind: return direct<radio_list_attach>(c, self.radio_part_entry(), parent, x, y, flags);

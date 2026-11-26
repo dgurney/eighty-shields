@@ -69,19 +69,19 @@ void diplomacy_form_print_section(rc::Cpu& c, DiplomacyForm self) {
 	// the other's civilization's text, by the two players' power [guess]
 	// and by the other's mood toward the player, each group of `count`
 	// (#random) lines; its messages so far, not rand, pick one in it.
-	const uint32_t script = direct_at<paths::scenario_resolve>(c, depth, civ3::the_scenario(c),
-	                                                          gaddr<const char>(::civ3::source_literals::str_diplomacy_file.ptr().addr), true)
-	                            .addr;
-	if (civ3::direct_at<civ3::engine::text_open>(c, depth, script, section.addr)) return;
+	const gaddr<char> script = direct_at<paths::scenario_resolve>(c, depth, civ3::the_scenario(c),
+	                                                          ::civ3::source_literals::str_diplomacy_file.ptr().as<const char>(), true)
+	                            ;
+	if (civ3::direct_at<civ3::engine::text_open>(c, depth, script, section.ptr())) return;
 	bool by_civ = false, by_power = false, by_mood = false;
 	uint32_t count = 1;
 	for (;;) {
-		const uint32_t line = civ3::direct_at<civ3::engine::text_read_line>(c, depth).addr;
+		const gaddr<char> line = civ3::direct_at<civ3::engine::text_read_line>(c, depth);
 		line_at.set(line);
 		if (Bytes(c, line).at<uint8_t>(0).get() != '#') break;
 		line_at.set(line + 1);
 		const auto value = [&] { return crt::read_decimal(c, line_at.get()); };
-		switch (civ3::direct_at<civ3::ui::script_line_condition>(c, depth, gaddr<gaddr<char>>(line_at.addr))) {
+		switch (civ3::direct_at<civ3::ui::script_line_condition>(c, depth, line_at.ptr().as<gaddr<char>>())) {
 		case 1: by_civ = value() == 1; break;
 		case 2: by_power = value() == 1; break;
 		case 3: by_mood = value() == 1; break;
@@ -121,14 +121,14 @@ void diplomacy_form_print_section(rc::Cpu& c, DiplomacyForm self) {
 	for (auto n = static_cast<int32_t>(skip); n >= 1; --n) civ3::direct_at<civ3::engine::text_read_line>(c, depth);
 	civ3::temp_str(c).bytes()[0] = 0;
 	civ3::direct_at<civ3::engine::process_text_snippet>(c, depth, prefs::value(c).get(),
-		civ3::temp_str(c).addr);
+		civ3::temp_str(c).ptr());
 	if (civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) return;
 	// The debugging flag that shows the section's name [guess], which a
 	// network game clears.
 	if (civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) the_game(c).debug_bits() = the_game(c).debug_bits() & ~0xcu;
 	if (the_game(c).debug_bits() & 4) {
-		Bytes(c, civ3::temp_str(c).addr).strcat(Bytes(c, ::civ3::source_literals::str_space.ptr().addr));
-		Bytes(c, civ3::temp_str(c).addr).strcat(Bytes(c, section.addr));
+		civ3::bytes_of(civ3::temp_str(c)).strcat(Bytes(c, ::civ3::source_literals::str_space.ptr()));
+		civ3::bytes_of(civ3::temp_str(c)).strcat(civ3::bytes_of(section));
 	}
 }
 
@@ -139,15 +139,15 @@ void diplomacy_form_print_message(rc::Cpu& c, DiplomacyForm self, int32_t messag
 	const auto section = Frame(c).local<char[0x100]>(0x100);
 	section.bytes()[0] = 0;
 	const uint32_t none = ~0u;
-	const auto name = [&](const char* text) { Bytes(c, section.addr).strcpy(text); };
-	const auto param = [&](uint32_t text) { civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, text,
+	const auto name = [&](const char* text) { civ3::bytes_of(section).strcpy(text); };
+	const auto param = [&](gaddr<char> text) { civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, text,
 		static_cast<int32_t>(none), static_cast<int32_t>(none)); };
 	// The words' parameter: the name of the other's leader, or the offers
 	// of the other's list to the player (theirs) or the player's to it.
 	const auto leader = [&] { param(civ3::direct_at<civ3::players::leader_name>(c, depth,
-		civ3::Player(c, player(c, self.other()).addr)).addr); };
+		player(c, self.other()))); };
 	const auto offers = [&](TripleList list) { civ3::direct_at<civ3::ui::diplomacy_form_param_offers>(c, depth,
-		civ3::DiplomacyForm(c, self.addr), 0, civ3::TripleList(c, list.addr), 0); };
+		self, 0, list, 0); };
 	const auto theirs = [&] () -> civ3::TripleList { return self.their_offers()[u32(self.other())]; };
 	const auto ours = [&] () -> civ3::TripleList { return self.our_offers()[u32(self.other())]; };
 	switch (message) {
@@ -171,7 +171,7 @@ void diplomacy_form_print_message(rc::Cpu& c, DiplomacyForm self, int32_t messag
 		if (arg == -1) {
 			name("USERPEACETREATYTHREAT");
 		} else {
-			param(find_city(the_city_list(c), arg).name().addr);
+			param(find_city(the_city_list(c), arg).name().ptr());
 			name("USERPEACETREATYTHREATCITY");
 		}
 		break;
@@ -200,16 +200,16 @@ void diplomacy_form_ai_answer(rc::Cpu& c, DiplomacyForm self) {
 	const AdvisorWords words = the_advisor_words(c);
 	words.trade_word().bytes()[0] = 0;
 	const auto me = civ3::the_main_screen(c).screen_player().get();
-	const gaddr<TripleList> ours(self.our_offers()[u32(self.other())].addr), theirs(self.their_offers()[u32(self.other())].addr);
+	const TripleList ours = self.our_offers()[u32(self.other())], theirs = self.their_offers()[u32(self.other())];
 	const int32_t answer = direct_at<players::consider_trade>(c, depth, player(c, self.other()), ours, theirs, me, 0u, 1u, false,
-	                                                         false, gaddr<int32_t>(0), gaddr<int32_t>(0), gaddr<int32_t>(0));
-	const uint32_t into = words.trade_word().addr;
+	                                                         false, gaddr<int32_t>(nullptr), gaddr<int32_t>(nullptr), gaddr<int32_t>(nullptr));
+	const gaddr<char> into = words.trade_word().ptr();
 	switch (answer) {
-	case 0x24: advisor_say_script(c, depth, ::source_literals::str_advice_deal_accept.ptr().addr, into, line_at.addr, other_at.addr, value_at.addr); break;
-	case 0x25: advisor_say_script(c, depth, ::source_literals::str_advice_deal_weak_reject.ptr().addr, into, line_at.addr, other_at.addr, value_at.addr); break;
-	case 0x26: advisor_say_script(c, depth, ::source_literals::str_advice_deal_neutral_reject.ptr().addr, into, line_at.addr, other_at.addr, value_at.addr); break;
-	case 0x27: advisor_say_script(c, depth, ::source_literals::str_advice_deal_strong_reject.ptr().addr, into, line_at.addr, other_at.addr, value_at.addr); break;
-	default: advisor_say_skipping(c, depth, self.addr, ::source_literals::str_advice_deal_total_reject.ptr().addr, into); break;
+	case 0x24: advisor_say_script(c, depth, ::source_literals::str_advice_deal_accept.ptr(), into, line_at.ptr(), other_at.ptr(), value_at.ptr()); break;
+	case 0x25: advisor_say_script(c, depth, ::source_literals::str_advice_deal_weak_reject.ptr(), into, line_at.ptr(), other_at.ptr(), value_at.ptr()); break;
+	case 0x26: advisor_say_script(c, depth, ::source_literals::str_advice_deal_neutral_reject.ptr(), into, line_at.ptr(), other_at.ptr(), value_at.ptr()); break;
+	case 0x27: advisor_say_script(c, depth, ::source_literals::str_advice_deal_strong_reject.ptr(), into, line_at.ptr(), other_at.ptr(), value_at.ptr()); break;
+	default: advisor_say_skipping(c, depth, self.ptr(), ::source_literals::str_advice_deal_total_reject.ptr(), into); break;
 	}
 	self.advice_stays() = 1;
 	self.advice_time() = civ3::platform_at<platform::timer::milliseconds>(c, depth);
@@ -219,11 +219,11 @@ void diplomacy_form_ai_mood(rc::Cpu& c, DiplomacyForm self) {
 	const auto me = civ3::the_main_screen(c).screen_player().get();
 	int32_t mood = 0x32 - 3 * direct<players::attitude_toward>(c, player(c, self.other()), me, false);
 	mood = mood < 0x14 ? 0x14 : mood > 0x50 ? 0x50 : mood;
-	const gaddr<TripleList> ours(self.our_offers()[u32(self.other())].addr), theirs(self.their_offers()[u32(self.other())].addr);
+	const TripleList ours = self.our_offers()[u32(self.other())], theirs = self.their_offers()[u32(self.other())];
 	// The AI's answer to the trade, as a message: its acceptance, or one of
 	// its four rejections.
 	switch (direct<players::consider_trade>(c, player(c, self.other()), ours, theirs, me, 0u, 1u, false, false,
-	                                        gaddr<int32_t>(0), gaddr<int32_t>(0), gaddr<int32_t>(0))) {
+	                                        gaddr<int32_t>(nullptr), gaddr<int32_t>(nullptr), gaddr<int32_t>(nullptr))) {
 	case 0x24: mood += 0x14; break;
 	case 0x25: break;
 	case 0x27: mood -= 0x14; break;

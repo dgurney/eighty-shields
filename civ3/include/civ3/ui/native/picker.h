@@ -8,7 +8,7 @@ namespace civ3 { struct Popup; }
 namespace civ3::ui {
 
 uint32_t picker_close(rc::Cpu& c, civ3::Picker p);
-uint32_t picker_selected_text(rc::Cpu& c, civ3::Picker p);
+gaddr<const char> picker_selected_text(rc::Cpu& c, civ3::Picker p);
 uint32_t picker_enable(rc::Cpu& c, civ3::Picker p, uint8_t on);
 uint32_t combo_free_topbar(rc::Cpu& c);
 uint32_t combo_free_buttons(rc::Cpu& c);
@@ -19,10 +19,10 @@ uint32_t picker_draw(rc::Cpu& c, civ3::Picker p);
 void picker_reset(rc::Cpu& c, civ3::Picker p);
 uint32_t picker_draw_field(rc::Cpu& c, civ3::Picker p);
 uint32_t picker_open(rc::Cpu& c, civ3::Picker p);
-uint32_t picker_open_with_sound(rc::Cpu& c, uint32_t self);
+uint32_t picker_open_with_sound(rc::Cpu& c, civ3::Picker self);
 uint32_t picker_select(rc::Cpu& c, civ3::Picker p, int32_t id);
 uint32_t picker_field_toggle(rc::Cpu& c, civ3::PickerField f, uint32_t unused_arg_0);
-uint32_t picker_field_mouse_move(rc::Cpu& c, civ3::PickerField f, uint32_t unused_arg_0, uint32_t unused_arg_1, uint32_t unused_arg_2);
+civ3::Word picker_field_mouse_move(rc::Cpu& c, civ3::PickerField f, uint32_t unused_arg_0, uint32_t unused_arg_1, uint32_t unused_arg_2);
 uint32_t picker_destruct(rc::Cpu& c, civ3::Picker p);
 void picker_click_sound(rc::Cpu& c, uint32_t unused_self);
 
@@ -42,8 +42,8 @@ uint32_t picker_set_field_sprites(rc::Cpu& c, Picker p, gaddr<const uint32_t> sp
 uint32_t picker_set_button_sprites(rc::Cpu& c, Picker p, gaddr<const uint32_t> sprites);
 uint32_t picker_place(rc::Cpu& c, Picker p, uint32_t width, uint32_t height);
 uint32_t picker_field_press(rc::Cpu& c, PickerField f, int32_t x, int32_t y);
-uint32_t picker_popup_delete(rc::Cpu& c, Popup self, uint32_t flags);
-uint32_t picker_popup_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags);
+Popup picker_popup_delete(rc::Cpu& c, Popup self, uint32_t flags);
+Popup picker_popup_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags);
 uint32_t picker_show_civilopedia(rc::Cpu& c, Picker, int32_t id);
 uint32_t picker_popup_chosen(rc::Cpu& c, Popup popup, int32_t, int32_t);
 uint32_t drop_list_form_chosen(rc::Cpu& c, Form form, int32_t, int32_t);

@@ -43,43 +43,43 @@ CIV3_GLOBAL(the_interface_sounds, interface_sounds, embed<SoundProxy>[63]);
 CIV3_GLOBAL(unused_popup_a, unused_game_popup_a, GamePopup);
 CIV3_GLOBAL(unused_popup_b, unused_game_popup_b, GamePopup);
 
-RightClickScroll menu_scroll(const rc::Cpu& c, ContextMenu menu) {
-	return {c, menu.addr + static_cast<uint32_t>(sizeof(ContextMenuLayout))};
+RightClickScroll menu_scroll(const rc::Cpu&, ContextMenu menu) {
+	return menu.member_at<RightClickScroll>(static_cast<uint32_t>(sizeof(ContextMenuLayout)));
 }
 
 } // namespace
 
-uint32_t main_screen_delete(rc::Cpu& c, MainScreen self, uint32_t flags) {
-	civ3::direct<civ3::ui::main_screen_destruct>(c, self.addr);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
-	return self.addr;
+MainScreen main_screen_delete(rc::Cpu& c, MainScreen self, uint32_t flags) {
+	civ3::direct<civ3::ui::main_screen_destruct>(c, self);
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
+	return self;
 }
 
-uint32_t right_click_menu_delete(rc::Cpu& c, uint32_t self, uint32_t flags) {
-	direct<civ3::ui::right_click_menu_destruct>(c, civ3::ContextMenu(c, self));
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self));
+ContextMenu right_click_menu_delete(rc::Cpu& c, ContextMenu self, uint32_t flags) {
+	direct<civ3::ui::right_click_menu_destruct>(c, self);
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
 	return self;
 }
 
 // The deleting destructors of the parts' vtables, which take their part
 // back to the object: the right-click menu's and the main screen's surface
 // part (0x274) and the main screen's DataIO part (0x574).
-uint32_t right_click_menu_part_delete(rc::Cpu& c, uint32_t part, uint32_t flags) {
-	return direct<right_click_menu_delete>(c, Form::from_surface(Surface(c, part)).addr, flags);
+ContextMenu right_click_menu_part_delete(rc::Cpu& c, Surface part, uint32_t flags) {
+	return direct<right_click_menu_delete>(c, Form::from_surface(part).as<ContextMenu>(), flags);
 }
-uint32_t main_screen_part_delete(rc::Cpu& c, uint32_t part, uint32_t flags) {
-	return direct<main_screen_delete>(c, MainScreen(c, Form::from_surface(Surface(c, part)).addr), flags);
+MainScreen main_screen_part_delete(rc::Cpu& c, Surface part, uint32_t flags) {
+	return direct<main_screen_delete>(c, Form::from_surface(part).as<MainScreen>(), flags);
 }
-uint32_t main_screen_dataio_delete(rc::Cpu& c, uint32_t part, uint32_t flags) {
-	return direct<main_screen_delete>(c, MainScreen::from_cnsl(DataIO(c, part)), flags);
+MainScreen main_screen_dataio_delete(rc::Cpu& c, DataIO part, uint32_t flags) {
+	return direct<main_screen_delete>(c, MainScreen::from_cnsl(part), flags);
 }
 
-uint32_t main_screen_record_size(rc::Cpu& c, uint32_t dataio) { return civ3::direct_at<civ3::engine::dataio_record_size>(c,
-	0, civ3::DataIO(c, dataio)); }
+uint32_t main_screen_record_size(rc::Cpu& c, DataIO dataio) { return civ3::direct_at<civ3::engine::dataio_record_size>(c,
+	0, dataio); }
 
 void main_screen_paint(rc::Cpu& c, MainScreen self) {
 	// Its drawing is the animator's: the map drawn anew, but as the game quits.
-	if (!civ3::quit_game(c).get()) Animator(c, self.animator().addr).map_redraw() = 1;
+	if (!civ3::quit_game(c).get()) civ3::cast<Animator>(c, self.animator()).map_redraw() = 1;
 }
 
 void main_screen_wheel(rc::Cpu& c, MainScreen self, int32_t delta, int32_t, int32_t) {
@@ -106,7 +106,7 @@ int32_t main_screen_end_mode(rc::Cpu& c, MainScreen self) {
 	if (self.mode()) {
 		self.mode() = 0;
 		self.mode_5() = 0;
-		civ3::direct<civ3::engine::window_set_cursor>(c, civ3::Window(c, self.addr), MainScreen::mode_7f00);
+		civ3::direct<civ3::engine::window_set_cursor>(c, self.as<civ3::Window>(), MainScreen::mode_7f00);
 		civ3::direct<civ3::engine::cursor_update>(c);
 	}
 	self.unknown_4ed4() = -1;
@@ -116,15 +116,15 @@ int32_t main_screen_end_mode(rc::Cpu& c, MainScreen self) {
 	constexpr uint32_t depth = 0x14;
 	const Frame frame(c);
 	const Local<int32_t> tile_x = frame.local<int32_t>(4), tile_y = frame.local<int32_t>(8);
-	if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::main_screen_tile_from_point>(c, depth, civ3::MainScreen(c, self.addr),
+	if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::main_screen_tile_from_point>(c, depth, self,
 		self.mouse_x(), self.mouse_y(), tile_x.ptr(), tile_y.ptr()))) {
-		civ3::direct_at<civ3::ui::main_screen_mode_target>(c, depth, civ3::MainScreen(c, self.addr),
+		civ3::direct_at<civ3::ui::main_screen_mode_target>(c, depth, self,
 			tile_x.get(), tile_y.get());
 		if (self.mode() && self.mode() != MainScreen::mode_7f00) civ3::direct_at<civ3::ui::main_screen_mode_path>(c,
-			depth, civ3::MainScreen(c, self.addr));
+			depth, self);
 	}
 	map_range_shown(c) = 0;
-	if (range_shown) ::civ3::Window(c, self.addr).refresh(c);
+	if (range_shown) self.as<::civ3::Window>().refresh(c);
 	return mode;
 }
 
@@ -139,7 +139,7 @@ void main_screen_toggle_zoom(rc::Cpu& c, MainScreen self) {
 	}
 	Field<uint8_t> zoomed = civ3::the_scenario(c).map_zoomed();
 	zoomed = !zoomed;
-	direct<prefs::write_int>(c, gaddr<const char>(::civ3::source_literals::str_map_zoom.ptr().addr), zoomed ? 1 : 0, 0);
+	direct<prefs::write_int>(c, ::civ3::source_literals::str_map_zoom.ptr().as<const char>(), zoomed ? 1 : 0, 0);
 	direct<main_screen_center_on>(c, self, x - 1, y - 1, 0, 1, uint8_t{0});
 }
 
@@ -151,7 +151,7 @@ void main_screen_route_key(rc::Cpu& c, MainScreen self, int32_t key, int32_t dow
 		else
 			direct<civ3::net::voice_transmit_stop>(c);
 	}
-	civ3::direct<civ3::engine::window_route_key>(c, civ3::Window(c, self.addr), u32(key), u32(down));
+	civ3::direct<civ3::engine::window_route_key>(c, self.as<civ3::Window>(), u32(key), u32(down));
 }
 
 void main_screen_ambient_sound(rc::Cpu& c, MainScreen self) {
@@ -167,30 +167,30 @@ void main_screen_ambient_sound(rc::Cpu& c, MainScreen self) {
 	civ3::direct<civ3::engine::sound_play>(c, sound());
 	const uint32_t wait = (u32(static_cast<int32_t>(civ3::direct<civ3::crt::rand>(c)) % 0x7530) & 0xffff) + 0x7530;
 	civ3::direct<civ3::engine::timer_set>(c, self.turn_timer(),
-		civ3::TimerCallback(civ3::code_of<&main_screen_timer_tick>().addr), self.addr, wait, 5);
+		civ3::timer_callback<&main_screen_timer_tick>(), self, wait, 5);
 }
 
-void main_screen_timer_tick(rc::Cpu& c, uint32_t screen) {
-	if (screen) direct<main_screen_ambient_sound>(c, MainScreen(c, screen));
+void main_screen_timer_tick(rc::Cpu& c, MainScreen screen) {
+	if (screen) direct<main_screen_ambient_sound>(c, screen);
 }
 
-void right_click_menu_flip_scroll(rc::Cpu& c, uint32_t self) {
-	Field<int32_t> direction = menu_scroll(c, ContextMenu(c, self)).direction();
+void right_click_menu_flip_scroll(rc::Cpu& c, ContextMenu self) {
+	Field<int32_t> direction = menu_scroll(c, self).direction();
 	direction = direction < 0 ? 1 : -1;
-	const uint32_t state = menu_scroll_icons(c)[direction > 0 ? 1 : 0].addr;
-	direct<context_menu_set_state>(c, ContextMenu(c, self), -2, state);
-	const int32_t item = direct<context_menu_find>(c, ContextMenu(c, self), -2);
-	direct<context_menu_draw_item>(c, ContextMenu(c, self), item, 0);
+	const Sprite state = menu_scroll_icons(c)[direction > 0 ? 1 : 0];
+	direct<context_menu_set_state>(c, self, -2, state);
+	const int32_t item = direct<context_menu_find>(c, self, -2);
+	direct<context_menu_draw_item>(c, self, item, 0);
 }
 
-void right_click_menu_wheel(rc::Cpu& c, uint32_t self, int32_t delta, int32_t, int32_t) {
+void right_click_menu_wheel(rc::Cpu& c, ContextMenu self, int32_t delta, int32_t, int32_t) {
 	// The menu's hook, for its More item, where `delta` goes against the
 	// scroll's direction; the menu refreshed where it answers.
-	const Code<uint32_t(int32_t, uint32_t)> hook(ContextMenu(c, self).hook().get());
+	const Code<uint32_t(int32_t, gaddr<void>)> hook = self.hook();
 	if (!hook) return;
-	const int32_t direction = menu_scroll(c, ContextMenu(c, self)).direction().get();
+	const int32_t direction = menu_scroll(c, self).direction().get();
 	if (!((delta < 0 && direction > 0) || (delta > 0 && direction < 0))) return;
-	if (hook(c, -2, self)) ::civ3::Window(c, self).refresh(c);
+	if (hook(c, -2, self.ptr())) self.as<::civ3::Window>().refresh(c);
 }
 
 // A long menu split into pages of `count` from `first` to `last`: the items
@@ -205,26 +205,26 @@ void context_menu_split(rc::Cpu& c, ContextMenu self, int32_t first, int32_t las
 	scroll.direction() = 1;
 	scroll.page() = count;
 	scroll.split() = 1;
-	self.hook() = code_of<&context_menu_more>().addr;
+	self.hook() = code_of<&context_menu_more>();
 	scroll.arrow_shown() = 1;
 	for (int32_t i = self.count() - 1; i >= scroll.first() + scroll.page(); --i) direct_at<context_menu_hide>(c, depth, self, i);
 	const gaddr<const char> label = text_labels(c)[0xb98 / sizeof(uint32_t)].get();
-	const uint32_t text = civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
-		civ3::StringPool(c, civ3::the_text_buffer(c).addr), label).addr;
-	direct_at<context_menu_add_item>(c, depth, self, -2, gaddr<int8_t>(text), false, 0);
-	direct_at<context_menu_set_state>(c, depth, self, -2, menu_scroll_icons(c)[1].addr);
+	const gaddr<char> text = civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
+		civ3::the_text_buffer(c), label);
+	direct_at<context_menu_add_item>(c, depth, self, -2, text.as<int8_t>(), false, civ3::Sprite::none(c));
+	direct_at<context_menu_set_state>(c, depth, self, -2, menu_scroll_icons(c)[1]);
 }
 
 // The More item's hook (cdecl (item, menu)): a page on in the scroll's
 // direction, the first item's page shown again before the last's; at the
 // end the direction turned and the item's arrow with it. 0 for no menu.
-uint32_t context_menu_more(rc::Cpu& c, int32_t item, uint32_t menu) {
+uint32_t context_menu_more(rc::Cpu& c, int32_t item, ContextMenu menu) {
 	constexpr uint32_t depth = 8;
 	if (!menu) return 0;
-	const ContextMenu self(c, menu);
+	const ContextMenu self = menu;
 	const RightClickScroll scroll = menu_scroll(c, self);
 	const int32_t count = scroll.page();
-	uint32_t arrow;
+	Sprite arrow = Sprite::none(c);
 	if (scroll.direction() < 1) {
 		if (scroll.top() != scroll.first()) {
 			scroll.top() = scroll.top() + scroll.direction();
@@ -234,7 +234,7 @@ uint32_t context_menu_more(rc::Cpu& c, int32_t item, uint32_t menu) {
 		}
 		if (scroll.top() != scroll.first()) return 1;
 		scroll.direction() = 1;
-		arrow = menu_scroll_icons(c)[1].addr;
+		arrow = menu_scroll_icons(c)[1];
 	} else {
 		if (u32(scroll.top() + count) <= u32(scroll.last())) {
 			direct_at<context_menu_hide>(c, depth, self, scroll.top().get());
@@ -243,7 +243,7 @@ uint32_t context_menu_more(rc::Cpu& c, int32_t item, uint32_t menu) {
 		}
 		if (u32(scroll.page() + scroll.top()) <= u32(scroll.last())) return 1;
 		scroll.direction() = -1;
-		arrow = menu_scroll_icons(c)[0].addr;
+		arrow = menu_scroll_icons(c)[0];
 	}
 	scroll.arrow_shown() = 1;
 	direct_at<context_menu_set_state>(c, depth + 4, self, item, arrow);

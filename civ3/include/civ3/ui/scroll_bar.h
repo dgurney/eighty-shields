@@ -29,7 +29,7 @@ struct ScrollBarLayout {
 	uint32_t settings[4];              // 0x5c4
 	uint8_t pointer_entered;
 	uint8_t pad0[3];
-	uint32_t colors[14];               // 0x5d8
+	gaddr<Sprite> colors[14];          // 0x5d8
 	embed<Button> first;              // 0x610
 	embed<Button> last;                // 0xce4
 	Code<void(uint32_t, uint32_t)> on_change;                // 0x13b8, cdecl (id, value), or null

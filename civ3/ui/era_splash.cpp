@@ -124,8 +124,8 @@ bool advisor_chosen(rc::Cpu& c, uint32_t depth, EraSplash self) {
 // `at`; whether it was read.
 bool picture(rc::Cpu& c, uint32_t depth, Surface surface, gaddr<const char> name, Ptr<Sprite> at) {
 	const gaddr<char> path = direct_at<paths::scenario_resolve>(c, depth, the_scenario(c), name, true);
-	if (direct_at<engine::pcx_read>(c, depth, surface, path.addr, 0, 0, 0x100, 1)) return false;
-	const Sprite sprite(c, direct_at<crt::operator_new>(c, depth, sizeof(SpriteLayout)).addr);
+	if (direct_at<engine::pcx_read>(c, depth, surface, path, civ3::Palette::none(c), 0, 0x100, 1)) return false;
+	const Sprite sprite = Sprite(c, direct_at<crt::operator_new>(c, depth, sizeof(SpriteLayout)).as<Sprite>());
 	at = sprite ? direct_at<engine::sprite_construct>(c, depth, sprite) : sprite;
 	int32_t w = 0, h = 0;
 	if (const JglSurface drawing(c, surface.jgl_surface()); drawing) {
@@ -143,9 +143,9 @@ void era_splash_show(rc::Cpu& c, EraSplash self, int32_t era) {
 	const Frame frame(c);
 	const TextReader reader = frame.local<TextReader>(0x32c);
 	const Surface surface = frame.local<Surface>(0x5e4);
-	const Bytes name(c, frame.local<char[0x104]>(0x738).addr);
-	const Bytes first_path(c, frame.local<char[0x104]>(0x110).addr);
-	const Bytes number(c, frame.local<char[16]>(0x634).addr);
+	const Bytes name = civ3::bytes_of(frame.local<char[0x104]>(0x738));
+	const Bytes first_path = civ3::bytes_of(frame.local<char[0x104]>(0x110));
+	const Bytes number = civ3::bytes_of(frame.local<char[16]>(0x634));
 	direct_at<engine::text_reader_construct>(c, depth, reader);
 	direct_at<engine::surface_construct>(c, depth, surface);
 	self.era() = era - 1;
@@ -153,7 +153,7 @@ void era_splash_show(rc::Cpu& c, EraSplash self, int32_t era) {
 	self.alpha() = 1.0f;
 	const int32_t sw = civ3::the_scenario(c).screen_width(), sh = civ3::the_scenario(c).screen_height();
 	civ3::direct_at<civ3::engine::window_create>(c, depth, self.form(), (sw - 0x29e) / 2,
-		(sh - 0x280) / 2, 0x29e, 0x280, 0, 0x1000020, civ3::Window(c, civ3::the_main_screen(c).addr),
+		(sh - 0x280) / 2, 0x29e, 0x280, nullptr, 0x1000020, civ3::the_main_screen(c).as<civ3::Window>(),
 		civ3::Window(c, 0), civ3::engine::WindowFrameMetrics(c, 0));
 	const Surface canvas = self.form().surface();
 	const JglSurface drawing(c, canvas.jgl_surface());
@@ -165,7 +165,7 @@ void era_splash_show(rc::Cpu& c, EraSplash self, int32_t era) {
 	const auto key_of = [&](int32_t k) {
 		name.at<uint8_t>(0) = 0;
 		name.strcpy(Bytes(c, ::source_literals::str_era_splash_prefix.ptr()));
-		name.strcat(Bytes(c, scenario.eras()[u32(k)].civilopedia_entry().addr));
+		name.strcat(civ3::bytes_of(scenario.eras()[u32(k)].civilopedia_entry()));
 	};
 	const auto icons = [&] {
 		return direct_at<paths::scenario_resolve>(c, depth, scenario, civ3::source_literals::str_pedia_icons.ptr(), true).as<const char>();
@@ -208,16 +208,16 @@ void era_splash_show(rc::Cpu& c, EraSplash self, int32_t era) {
 	const Player p = player(c, u32(s));
 	const int32_t gov = p.government();
 	const int32_t gender = direct_at<players::leader_gender>(c, depth + 8, p);
-	const gaddr<char> title = direct_at<biq::government::leader_title>(c, depth + 8, leader_titles(c).addr, gov, gender);
+	const gaddr<char> title = direct_at<biq::government::leader_title>(c, depth + 8, leader_titles(c).ptr(), gov, gender);
 	direct_at<engine::text_param_string>(c, depth, 0u, title.as<const char>(), -1, -1);
 	const int32_t own_era = player(c, u32(the_main_screen(c).screen_player())).era();
 	const gaddr<char> era_name = direct_at<biq::researcher_name>(c, depth + 8, scenario, u32(own_era));
 	direct_at<engine::text_param_string>(c, depth, 1u, era_name.as<const char>(), -1, -1);
-	const Bytes text(c, temp_str(c).addr);
+	const Bytes text = civ3::bytes_of(temp_str(c));
 	text.at<uint8_t>(0) = 0;
 	text.strcpy(Bytes(c, ::source_literals::str_tech_new_era.ptr()));
 	const int32_t r = static_cast<int32_t>(direct_at<crt::rand>(c, depth)) % 2;
-	crt::write_decimal(c, number.addr, (r & 0xffff) + 1);
+	crt::write_decimal(c, number.ptr().as<char>(), (r & 0xffff) + 1);
 	text.strcat(number);
 	const gaddr<const char> script = direct_at<paths::scenario_resolve>(c, depth, scenario,
 		civ3::image_strings::script_file(c).get(), true).as<const char>();
@@ -227,7 +227,7 @@ void era_splash_show(rc::Cpu& c, EraSplash self, int32_t era) {
 	}
 	direct_at<engine::process_text_snippet>(c, depth, name.ptr<const char>(), text.ptr<char>());
 	self.text().bytes()[0].set(0);
-	Bytes(c, self.text().addr).strcpy(text);
+	civ3::bytes_of(self.text()).strcpy(text);
 
 	// The choices: the science advisor's label and the other's.
 	const RadioList list = self.choices();
@@ -236,31 +236,31 @@ void era_splash_show(rc::Cpu& c, EraSplash self, int32_t era) {
 		0x118, 0x50, 0);
 	const auto label = [&](uint32_t at) {
 		civ3::temp_str(c).bytes()[0] = 0;
-		const uint32_t text = civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
-			civ3::StringPool(c, civ3::the_text_buffer(c).addr), gaddr<const char>(text_labels(c)[at / 4].get())).addr;
-		Bytes(c, temp_str(c).addr).strcpy(Bytes(c, text));
+		const gaddr<char> text = civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
+			civ3::the_text_buffer(c), gaddr<const char>(text_labels(c)[at / 4].get()));
+		civ3::bytes_of(temp_str(c)).strcpy(Bytes(c, text));
 	};
 	label(0x2c0);
 	civ3::direct_at<civ3::ui::choice_list_add>(c, depth, list.base(),
-		civ3::temp_str(c).addr, 0);
+		civ3::temp_str(c).ptr(), 0);
 	label(0x2bc);
 	civ3::direct_at<civ3::ui::choice_list_add>(c, depth, list.base(),
-		civ3::temp_str(c).addr, 1);
+		civ3::temp_str(c).ptr(), 1);
 	const Array<Sprite, 3> radio_sprites = radio_button_sprites_art(c);
-	list.images()[0] = radio_sprites[0].addr;
-	list.images()[1] = radio_sprites[2].addr;
-	list.images()[2] = radio_sprites[1].addr;
+	list.images()[0] = radio_sprites[0];
+	list.images()[1] = radio_sprites[2];
+	list.images()[2] = radio_sprites[1];
 	civ3::direct_at<civ3::ui::list_part_select_id>(c, depth, list.base(), 1);
-	list.on_choice() = civ3::code_of<&era_splash_answer>().addr;
+	list.on_choice() = civ3::code_of<&era_splash_answer>();
 	list.base().attach_to_at(c, depth, self.form().window(), 0xf, 0x22b, 0x20);
 	list.window().window().close_at(c, depth);
 
 	// The buttons, OK (0) and close (1), with their sprites.
 	const auto button = [&](Button control, int32_t id, int32_t x, const Array<Sprite, 3>& sprites) {
 		const Sprite normal = sprites[0];
-		direct_at<ui::button_create>(c, depth, control, gaddr<const char>(0), id, x, 0x262, normal.width(), normal.height(),
-			gaddr<void>(self.addr), 0);
-		for (uint32_t i = 0; i < 3; ++i) control.images()[i] = sprites[i].addr;
+		direct_at<ui::button_create>(c, depth, control, gaddr<const char>(nullptr), id, x, 0x262, normal.width(), normal.height(),
+			self.ptr(), 0);
+		for (uint32_t i = 0; i < 3; ++i) control.images()[i] = sprites[i];
 		control.control().form().window().close_at(c, depth);
 	};
 	button(self.ok(), 0, 0x26c, ok_button_sprites_art(c));
@@ -306,10 +306,10 @@ void era_splash_draw(rc::Cpu& c, EraSplash self) {
 		civ3::direct_at<civ3::engine::sprite_draw_direct>(c, depth, *self.next_picture(),
 			surface, 0xf, 0xf, civ3::Palette(c, 0));
 	}
-	const uint32_t font = civ3::ui::font_get_at(c, depth, 0x10, 0, 0).addr;
-	civ3::direct_at<civ3::engine::surface_set_font>(c, depth, surface, civ3::DrawingFont(c, font),
+	const DrawingFont font = civ3::ui::font_get_at(c, depth, 0x10, 0, 0);
+	civ3::direct_at<civ3::engine::surface_set_font>(c, depth, surface, font,
 		civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0));
-	direct_at<engine::surface_draw_wrapped_at>(c, depth, surface, gaddr<const char>(self.text().addr), 0xf, 0x1fe, 0x280);
+	direct_at<engine::surface_draw_wrapped_at>(c, depth, surface, self.text().ptr().as<const char>(), 0xf, 0x1fe, 0x280);
 }
 
 uint32_t era_splash_key(rc::Cpu& c, EraSplash self, int32_t, int32_t key) {
@@ -373,8 +373,8 @@ civ3::EraSplash civ3::ui::era_splash_construct(rc::Cpu& c, const civ3::EraSplash
 	civ3::direct<civ3::ui::radio_list_construct>(c, self.choices(), 1);
 	civ3::direct<civ3::ui::button_construct>(c, self.ok());
 	civ3::direct<civ3::ui::button_construct>(c, self.close());
-	self.form().window().vtable() = CIV3_VTABLE(era_splash_vtable).addr;
-	self.form().surface().vtable() = CIV3_VTABLE(era_splash_part_vtable).addr;
+	self.form().window().vtable() = CIV3_VTABLE(era_splash_vtable);
+	self.form().surface().vtable() = CIV3_VTABLE(era_splash_part_vtable);
 	self.picture() = nullptr;
 	self.next_picture() = nullptr;
 	return self;
@@ -384,8 +384,8 @@ CIV3_ADAPTER(era_splash_construct, civ3::ui::era_splash_construct);
 // inlined, the last first), then its choices' (the radio list's own, its
 // list part's and its form's) and its form.
 uint32_t civ3::ui::era_splash_destruct(rc::Cpu& c, const civ3::EraSplash self) {
-	self.form().window().vtable() = CIV3_VTABLE(era_splash_vtable).addr;
-	self.form().surface().vtable() = CIV3_VTABLE(era_splash_part_vtable).addr;
+	self.form().window().vtable() = CIV3_VTABLE(era_splash_vtable);
+	self.form().surface().vtable() = CIV3_VTABLE(era_splash_part_vtable);
 	for (const Button button : {self.close(), self.ok()})
 		civ3::ui::destruct_popup_button<civ3::ui::Inline::once>(c, 0, button);
 	const RadioList choices = self.choices();
@@ -399,11 +399,11 @@ CIV3_ADAPTER(era_splash_destruct, civ3::ui::era_splash_destruct);
 // its surface's (slot 0xc), which `this` 0x274 into the form is.
 civ3::EraSplash civ3::ui::era_splash_delete(rc::Cpu& c, EraSplash self, uint32_t flags) {
 	civ3::direct<era_splash_destruct>(c, self);
-	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, gaddr<void>(self.addr));
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, self.ptr());
 	return self;
 }
 civ3::EraSplash civ3::ui::era_splash_delete_from_surface(rc::Cpu& c, Surface surface, uint32_t flags) {
-	return civ3::direct<era_splash_delete>(c, EraSplash(c, Form::from_surface(surface).addr), flags);
+	return civ3::direct<era_splash_delete>(c, Form::from_surface(surface).as<EraSplash>(), flags);
 }
 
 CIV3_ADAPTER(era_splash_delete, civ3::ui::era_splash_delete);

@@ -36,28 +36,28 @@ uint32_t length(const rc::Cpu& c, gaddr<const char> text) {
 // operator new, and a null tooltip clears the existing one.
 template <class Cell>
 uint32_t set_copy(rc::Cpu& c, Cell cell, gaddr<const char> text, uint32_t full) {
-	if (!text.addr) return 3;
-	if (const uint32_t old = cell.get()) {
-		civ3::direct<crt::free>(c, gaddr<void>(old));
-		cell.set(0);
+	if (!text) return 3;
+	if (const gaddr<int8_t> old = cell.get()) {
+		civ3::direct<crt::free>(c, old);
+		cell.set(nullptr);
 	}
 	const uint32_t size = length(c, text);
-	const uint32_t copy = civ3::direct<crt::malloc>(c, size).addr;
-	cell.set(copy);
+	const civ3::gaddr<void> copy = civ3::direct<crt::malloc>(c, size);
+	cell.set(copy.as<int8_t>());
 	if (!copy) return full;
 	Bytes(c, copy).copy(Bytes(c, text), size);
 	return 0;
 }
 
 uint32_t set_new_copy(rc::Cpu& c, civ3::Ptr<civ3::Field<int8_t>> cell, gaddr<const char> text) {
-	if (const uint32_t old = cell.get()) {
-		civ3::direct<crt::operator_delete>(c, gaddr<void>(old));
+	if (const gaddr<int8_t> old = cell.get()) {
+		civ3::direct<crt::operator_delete>(c, old);
 		cell = nullptr;
 	}
-	if (!text.addr) return 0;
+	if (!text) return 0;
 	const uint32_t size = length(c, text);
-	const uint32_t copy = civ3::direct<crt::operator_new>(c, size).addr;
-	cell.set(copy);
+	const civ3::gaddr<void> copy = civ3::direct<crt::operator_new>(c, size);
+	cell.set(copy.as<int8_t>());
 	if (!copy) return 4;
 	Bytes(c, copy).copy(Bytes(c, text), size);
 	return 0;
@@ -102,9 +102,9 @@ CIV3_ADAPTER(popup_set_title, civ3::ui::popup_set_title);
 // The #BUTTON directive calls this at 0x0061119f. The list holds labels
 // so popup_show can create and place their buttons with OK and Cancel.
 uint32_t civ3::ui::popup_add_script_button(rc::Cpu& c, Popup p, gaddr<const char> text) {
-	if (!text.addr) return 3;
+	if (!text) return 3;
 	const NameList list = p.script_button_labels();
-	list.name().set(text.addr);
+	list.name().set(text.as<int8_t>());
 	list.unknown_20() = 0;
 	list.tag() = 0;
 	if (civ3::direct<name_list_add>(c, list, 0)) return 1;
@@ -154,19 +154,19 @@ CIV3_ADAPTER(popup_checked, civ3::ui::popup_checked);
 uint32_t civ3::ui::popup_set_default_fonts(rc::Cpu& c, DrawingFont main, gaddr<DrawingFont> second, gaddr<DrawingFont> third, gaddr<DrawingFont> fourth) {
 	if (!main) return 3;
 	const Array<Ptr<DrawingFont>, 4> fonts = popup_fonts(c);
-	if (main.jgl_font()) fonts[0].set(main.addr);
-	fonts[1].set(second.addr);
-	fonts[2].set(third.addr);
-	fonts[3].set(fourth.addr);
+	if (main.jgl_font()) fonts[0].set(main);
+	fonts[1].set(second);
+	fonts[2].set(third);
+	fonts[3].set(fourth);
 	return 0;
 }
 CIV3_ADAPTER(popup_set_default_fonts, civ3::ui::popup_set_default_fonts);
 uint32_t civ3::ui::popup_set_heading_fonts(rc::Cpu& c, DrawingFont main, gaddr<DrawingFont> second, gaddr<DrawingFont> third) {
 	if (!main) return 3;
 	const Array<Ptr<DrawingFont>, 3> fonts = popup_button_fonts(c);
-	if (main.jgl_font()) fonts[0].set(main.addr);
-	fonts[1].set(second.addr);
-	fonts[2].set(third.addr);
+	if (main.jgl_font()) fonts[0].set(main);
+	fonts[1].set(second);
+	fonts[2].set(third);
 	return 0;
 }
 CIV3_ADAPTER(popup_set_heading_fonts, civ3::ui::popup_set_heading_fonts);
@@ -223,7 +223,7 @@ CIV3_ADAPTER(popup_none_shown, civ3::ui::popup_none_shown);
 // The popups' defaults as the startup gives them: the engine's font, then
 // "Cancel" and "OK"; and their release.
 uint32_t civ3::ui::popup_defaults_init(rc::Cpu& c) {
-	const uint32_t font = default_font_ptr(c).get();
+	const gaddr<civ3::DrawingFont> font = default_font_ptr(c).get();
 	popup_fonts(c)[0].set(font);
 	popup_button_fonts(c)[0].set(font);
 	direct<popup_set_cancel_text>(c, ::civ3::source_literals::str_cancel.ptr());
@@ -247,10 +247,10 @@ CIV3_ADAPTER(popup_defaults_release, civ3::ui::popup_defaults_release);
 // The popup scripts' folder, of up to 0x4f bytes: 0, or 3 for none or a
 // longer one.
 uint32_t civ3::ui::script_set_path(rc::Cpu& c, gaddr<const char> path) {
-	if (!path.addr) return 3;
+	if (!path) return 3;
 	const uint32_t size = length(c, path);
 	if (size - 1 > 0x4f) return 3;
-	Bytes(c, civ3::script_path(c).addr).copy(Bytes(c, path), size);
+	civ3::bytes_of(civ3::script_path(c)).copy(Bytes(c, path), size);
 	return 0;
 }
 CIV3_ADAPTER(script_set_path, civ3::ui::script_set_path);
@@ -277,8 +277,8 @@ CIV3_ADAPTER(popup_hit_test, civ3::ui::popup_hit_test);
 
 // Three words of its choices' (+0x14cc), and two more (+0x14e0, +0x14e4),
 // which the game popup's form passes on.
-uint32_t civ3::ui::popup_set_choices_words(rc::Cpu&, Popup p, uint32_t first, uint32_t second, uint32_t third) {
-	const Array<Field<uint32_t>, 3> words = p.choices_storage().words();
+civ3::Sprite civ3::ui::popup_set_choices_words(rc::Cpu&, Popup p, Sprite first, Sprite second, Sprite third) {
+	const Array<Ptr<Sprite>, 3> words = p.choices_storage().words();
 	words[0] = first;
 	words[1] = second;
 	words[2] = third;
@@ -317,10 +317,10 @@ CIV3_ADAPTER(list_part_set_flag2, civ3::ui::list_part_set_flag2);
 
 // The window the popups are shown over, its place and its size.
 uint32_t civ3::ui::popup_set_owner(rc::Cpu& c, gaddr<Window> window, int32_t x, int32_t y, int32_t width, int32_t height) {
-	const Array<Field<uint32_t>, 3> owner = popup_owner(c);
-	owner[0] = window.addr;
-	owner[1] = static_cast<uint32_t>(x);
-	owner[2] = static_cast<uint32_t>(y);
+	const PopupOwner owner = popup_owner(c);
+	owner.window() = window;
+	owner.x() = static_cast<uint32_t>(x);
+	owner.y() = static_cast<uint32_t>(y);
 	popup_owner_size(c)[0] = static_cast<uint32_t>(width);
 	popup_owner_size(c)[1] = static_cast<uint32_t>(height);
 	return static_cast<uint32_t>(width);
@@ -328,10 +328,10 @@ uint32_t civ3::ui::popup_set_owner(rc::Cpu& c, gaddr<Window> window, int32_t x, 
 CIV3_ADAPTER(popup_set_owner, civ3::ui::popup_set_owner);
 
 // A new popup of operator new, constructed, or null without room.
-uint32_t civ3::ui::popup_new(rc::Cpu& c) {
-	const uint32_t popup = civ3::direct<crt::operator_new>(c, Popup::size).addr;
-	if (!popup) return 0;
-	return civ3::direct<civ3::ui::popup_construct>(c, civ3::Popup(c, popup)).addr;
+civ3::Popup civ3::ui::popup_new(rc::Cpu& c) {
+	const civ3::Popup popup = civ3::Popup(c, civ3::direct<crt::operator_new>(c, Popup::size).as<civ3::Popup>());
+	if (!popup) return popup;
+	return civ3::direct<civ3::ui::popup_construct>(c, popup);
 }
 CIV3_ADAPTER(popup_new, civ3::ui::popup_new);
 
@@ -365,8 +365,8 @@ int32_t chosen(rc::Cpu& c, Popup popup) {
 
 void finish(rc::Cpu& c, Popup popup, bool redraw) {
 	if (!(popup.flags() & hidden_flag)) {
-		if (const uint32_t owner = popup.owner()) {
-			civ3::Window(c, owner).end_modal(c);
+		if (const civ3::Window owner = *popup.owner()) {
+			owner.end_modal(c);
 		} else {
 			popup.form().window().end_modal(c);
 			if (redraw) popup.refresh_answer(c);
@@ -412,7 +412,7 @@ CIV3_ADAPTER(popup_take_answer, civ3::ui::popup_take_answer);
 // The running popup's answer from outside it (a key's): its result, the
 // answer 0, and its end; not for a check box's.
 uint32_t civ3::ui::popup_answer_running(rc::Cpu& c) {
-	const Popup popup(c, net::net_globals::popup_running(c).get());
+	const Popup popup(c, net::net_globals::popup_running(c).get().as<Popup>());
 	if (!popup) return previous_result(c);
 	const uint32_t kind = popup.choices_storage().kind();
 	const uint32_t flags = popup.flags();
@@ -435,18 +435,18 @@ uint32_t civ3::ui::popup_draw_picture(rc::Cpu& c, Popup popup, int32_t part) {
 	const Form form = popup.form();
 	direct<engine::form_draw_frame_parts>(c, form, part);
 	const Window window = form.window();
-	const uint32_t surface_address = window.frame_surfaces()[0];
+	const Surface surface_address = *window.frame_surfaces()[0];
 	if (!surface_address || (part != -1 && part != 0)) return previous_result(c);
 	if (!popup.picture()) return previous_result(c);
-	const Surface surface(c, surface_address);
+	const Surface surface = surface_address;
 	const UiRect rect = Frame(c).local<UiRect>(0x10);
-	if (const uint32_t jsurface = surface.jgl_surface()) engine::WindowSurface(c, jsurface).get_bounds_at(c, 0x18, rect);
+	if (const engine::WindowSurface jsurface = surface.jgl_surface()->as<engine::WindowSurface>()) jsurface.get_bounds_at(c, 0x18, rect);
 	const int32_t border = window.frame_margin();
 	rect.left() += border;
 	rect.top() += border;
 	rect.right() -= border;
 	rect.bottom() -= border;
 	return direct_at<engine::sprite_draw>(c, 0x18, Sprite(c, popup.picture()), surface,
-		static_cast<uint32_t>(rect.left().get()), static_cast<uint32_t>(rect.top().get()), Palette(c, 0));
+		static_cast<uint32_t>(rect.left().get()), static_cast<uint32_t>(rect.top().get()), Palette::none(c));
 }
 CIV3_ADAPTER(popup_draw_picture, civ3::ui::popup_draw_picture);

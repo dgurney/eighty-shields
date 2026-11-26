@@ -11,18 +11,22 @@
 #include "civ3/ui/main_screen.h"
 
 namespace civ3 {
+struct MpObject;
+}
+
+namespace civ3 {
 
 // A node taken out of its list's chain, as the original's code does it
 // inline wherever it removes one: its neighbours joined, or the list's ends
 // moved.
 inline void unlink(TripleList list, TripleNode node) {
-	const uint32_t next = node.next().get(), prev = node.prev().get();
+	const gaddr<TripleNode> next = node.next().get(), prev = node.prev().get();
 	if (prev) {
-		TripleNode(node.mem, prev).next().set(next);
-		if (next) TripleNode(node.mem, next).prev().set(prev);
+		node.at_address<TripleNode>(prev).next().set(next);
+		if (next) node.at_address<TripleNode>(next).prev().set(prev);
 		else list.tail().set(prev);
 	} else if (next) {
-		TripleNode(node.mem, next).prev().set(0);
+		node.at_address<TripleNode>(next).prev().set(nullptr);
 		list.head().set(next);
 	} else {
 		list.head().set(0);
@@ -73,15 +77,15 @@ int32_t main_screen_player(rc::Cpu& c, MainScreen self);
 // and then to all (-2) [guess], but the last, which goes out to the host
 // where the game has more than two connections.
 // The deal with `other` accepted (0x00472940, message 0x23) [guess].
-void mp_send_accept_deal(rc::Cpu& c, uint32_t self, int32_t other);
+void mp_send_accept_deal(rc::Cpu& c, MpObject self, int32_t other);
 // A change of the player's offers to `other` (0x004729c0, message 0x24):
 // an offer put on the table (0, index -1), taken off (1, its index
 // there), or the table cleared (2).
-void mp_send_offer(rc::Cpu& c, uint32_t self, int32_t other, int32_t kind, int32_t id, int32_t amount, int32_t change,
+void mp_send_offer(rc::Cpu& c, MpObject self, int32_t other, int32_t kind, int32_t id, int32_t amount, int32_t change,
                    int32_t index);
 // `whose` units sent out of `from`'s territory (0x00473dd0, message 0x39),
 // as territory's bounce_trespassers does it in a game of one machine.
-void mp_send_bounce_trespassers(rc::Cpu& c, uint32_t self, int32_t whose, int32_t from);
+void mp_send_bounce_trespassers(rc::Cpu& c, MpObject self, int32_t whose, int32_t from);
 
 } // namespace ui
 

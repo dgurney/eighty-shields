@@ -117,10 +117,10 @@ int32_t terrain_for(rc::Cpu& c, Tile t) {
 }
 
 // A sprite of the heap deleted (its vtable's slot 0), and its slot cleared.
-void delete_sprite(rc::Cpu& c, Field<uint32_t> slot) {
+void delete_sprite(rc::Cpu& c, Ptr<Sprite> slot) {
 	if (!slot) return;
-	Sprite(c, slot).delete_vector(c, 1);
-	slot = 0;
+	slot->delete_vector(c, 1);
+	slot = nullptr;
 }
 
 // A sprite in place destroyed, as the original inlines its destructor.
@@ -131,7 +131,7 @@ void destroy_sprite(rc::Cpu& c, Sprite sprite) {
 
 // The sprite constructed in place at the walls' fifth place, whose first
 // dword is the fifth piece's slot.
-Sprite fifth_piece(rc::Cpu& c, AerialView self) { return Sprite(c, self.pieces()[4].addr); }
+Sprite fifth_piece(rc::Cpu& c, AerialView self) { return civ3::cast<Sprite>(c, self.pieces()[4]); }
 
 // Whether the plan's table has a lot of building `b`: of its 13 rows of 17
 // lots, or, as the original reads 14 rows of 18 at the table's stride, also
@@ -154,19 +154,19 @@ AerialView aerial_view_construct(rc::Cpu& c, AerialView self) {
 	civ3::direct<civ3::engine::sprite_construct>(c, self.background());
 	civ3::direct<civ3::engine::sprite_construct>(c, fifth_piece(c, self));
 	civ3::direct<civ3::engine::sprite_construct>(c, self.spare_sprite());
-	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(self.terrain_sprites().addr), Sprite::size, 4 * 7,
-	                                            code_of<&engine::sprite_construct>().addr, code_of<&engine::sprite_destruct>().addr);
-	self.form().window().vtable() = CIV3_VTABLE(aerial_view_vtable).addr;
-	self.form().surface().vtable() = CIV3_VTABLE(aerial_view_surface_vtable).addr;
+	direct<crt::eh_vector_constructor_iterator>(c, self.terrain_sprites().ptr(), Sprite::size, 4 * 7,
+	                                            code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
+	self.form().window().vtable() = CIV3_VTABLE(aerial_view_vtable);
+	self.form().surface().vtable() = CIV3_VTABLE(aerial_view_surface_vtable);
 	return self;
 }
 
 void aerial_view_destruct(rc::Cpu& c, AerialView self) {
-	self.form().window().vtable() = CIV3_VTABLE(aerial_view_vtable).addr;
-	self.form().surface().vtable() = CIV3_VTABLE(aerial_view_surface_vtable).addr;
+	self.form().window().vtable() = CIV3_VTABLE(aerial_view_vtable);
+	self.form().surface().vtable() = CIV3_VTABLE(aerial_view_surface_vtable);
 	direct<aerial_view_free_art>(c, self);
-	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(self.terrain_sprites().addr), Sprite::size, 4 * 7,
-	                                           code_of<&engine::sprite_destruct>().addr);
+	direct<crt::eh_vector_destructor_iterator>(c, self.terrain_sprites().ptr(), Sprite::size, 4 * 7,
+	                                           code_of<&engine::sprite_destruct>());
 	destroy_sprite(c, self.spare_sprite());
 	destroy_sprite(c, fifth_piece(c, self));
 	destroy_sprite(c, self.background());
@@ -245,42 +245,42 @@ void aerial_view_choose_layout(rc::Cpu& c, AerialView self) {
 	self.layout() = layout;
 }
 
-uint32_t aerial_view_delete(rc::Cpu& c, AerialView self, int32_t flags) {
+AerialView aerial_view_delete(rc::Cpu& c, AerialView self, int32_t flags) {
 	direct<aerial_view_destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
-	return self.addr;
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
+	return self;
 }
 
-uint32_t aerial_view_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t flags) {
-	return direct<aerial_view_delete>(c, AerialView(c, Form::from_surface(Surface(c, surface)).addr), flags);
+AerialView aerial_view_delete_from_surface(rc::Cpu& c, Surface surface, int32_t flags) {
+	return direct<aerial_view_delete>(c, Form::from_surface(surface).as<AerialView>(), flags);
 }
 
 void aerial_view_open(rc::Cpu& c, AerialView self, gaddr<City> city) {
-	if (!city.addr || civ3::the_scenario(c).game_setup().unknown_1a72().get()) return;
-	const City target(c, city.addr);
+	if (!city || civ3::the_scenario(c).game_setup().unknown_1a72().get()) return;
+	const City target = City(c, city);
 	self.cursor_set() = 0;
 	self.era() = player(c, target.owner()).era();
 	self.river_mouth() = 0;
 	direct<aerial_view_set_city>(c, self, city);
 	direct<aerial_view_load_terrain>(c, self);
-	const uint32_t hit_map = self.hit_map().addr;
-	civ3::direct<civ3::engine::surface_init>(c, civ3::Surface(c, hit_map), 0x400, 0x300, 8, 1, 0, 0);
+	const Surface hit_map = self.hit_map();
+	civ3::direct<civ3::engine::surface_init>(c, hit_map, 0x400, 0x300, 8, 1, 0, 0);
 	const int32_t width = civ3::the_scenario(c).screen_width().get(),
 	              height = civ3::the_scenario(c).screen_height().get();
-	civ3::direct<civ3::engine::surface_fill>(c, civ3::Surface(c, hit_map), 0, 0, u32(width), u32(height), 0xff);
+	civ3::direct<civ3::engine::surface_fill>(c, hit_map, 0, 0, u32(width), u32(height), 0xff);
 	self.hovered() = -1;
 	self.last_hovered() = -1;
 	for (int32_t k = 0; k < AerialView::rows * AerialView::columns; ++k) self.lot_override()[u32(k)] = AerialView::empty;
 	for (uint32_t k = 0; k < 0xff; ++k) self.landmark_twice()[k] = -1;
-	civ3::direct<civ3::engine::window_create>(c, self.form(), u32((width - 0x400) / 2), u32((height - 0x300) / 2), 0x400, 0x300, ::civ3::source_literals::str_none.ptr().addr, 0x4020, civ3::Window(c, civ3::the_main_screen(c).addr), civ3::Window(c, 0), engine::WindowFrameMetrics(c, 0));
+	civ3::direct<civ3::engine::window_create>(c, self.form(), u32((width - 0x400) / 2), u32((height - 0x300) / 2), 0x400, 0x300, ::civ3::source_literals::str_none.ptr(), 0x4020, civ3::the_main_screen(c).as<civ3::Window>(), civ3::Window::none(c), engine::WindowFrameMetrics::none(c));
 	self.form().window().open(c, 0);
 	civ3::direct<civ3::ui::close_popups>(c, 0);
 	self.form().window().run(c, 0, 0, 0);
 }
 
 void aerial_view_set_city(rc::Cpu& c, AerialView self, gaddr<City> city) {
-	self.city().set(city.addr);
-	if (!city.addr) return;
+	self.city().set(city);
+	if (!city) return;
 	direct<aerial_view_choose_layout>(c, self);
 	const int32_t race = player(c, self.city()->owner()).race();
 	const int32_t culture = civ3::the_scenario(c).civilizations()[u32(race)].culture_group();
@@ -292,7 +292,7 @@ void aerial_view_set_city(rc::Cpu& c, AerialView self, gaddr<City> city) {
 }
 
 uint8_t aerial_view_read_site(rc::Cpu& c, AerialView self, gaddr<City> city, uint8_t initial) {
-	const City target(c, city.addr);
+	const City target = City(c, city);
 	// neighbor_offset's outputs, where the original's frame has them: the
 	// first in the city's argument slot.
 	constexpr uint32_t depth = 0x24;
@@ -308,7 +308,7 @@ uint8_t aerial_view_read_site(rc::Cpu& c, AerialView self, gaddr<City> city, uin
 	for (int32_t n = 0; n < 9; ++n) {
 		int32_t x, y;
 		neighbour(n, x, y);
-		if (on_map(c, x, y) && s32(static_cast<uint32_t>(::civ3::Tile(c, tile_at(c, x, y).addr).terrain_type(c))) >= Tile::coast) ++water_tiles;
+		if (on_map(c, x, y) && s32(static_cast<uint32_t>(tile_at(c, x, y).terrain_type(c))) >= Tile::coast) ++water_tiles;
 	}
 	// A river in the city's 21 tiles, one through a flood plain where the
 	// city's own tile is desert or flood plain, and the sea within them
@@ -318,17 +318,17 @@ uint8_t aerial_view_read_site(rc::Cpu& c, AerialView self, gaddr<City> city, uin
 		int32_t x, y;
 		neighbour(n, x, y);
 		if (!on_map(c, x, y)) continue;
-		if (static_cast<uint8_t>(::civ3::Tile(c, tile_at(c, x, y).addr).has_river(c))) {
+		if (static_cast<uint8_t>(tile_at(c, x, y).has_river(c))) {
 			river = true;
 			self.near_river() = 1;
-			if (s32(static_cast<uint32_t>(::civ3::Tile(c, tile_at(c, x, y).addr).terrain_type(c))) == Tile::flood_plain) {
-				const int32_t own = s32(static_cast<uint32_t>(::civ3::Tile(c, tile_at(c, target.x(), target.y()).addr).terrain_type(c)));
+			if (s32(static_cast<uint32_t>(tile_at(c, x, y).terrain_type(c))) == Tile::flood_plain) {
+				const int32_t own = s32(static_cast<uint32_t>(tile_at(c, target.x(), target.y()).terrain_type(c)));
 				if (own == Tile::desert ||
-				    s32(static_cast<uint32_t>(::civ3::Tile(c, tile_at(c, target.x(), target.y()).addr).terrain_type(c))) == Tile::flood_plain)
+				    s32(static_cast<uint32_t>(tile_at(c, target.x(), target.y()).terrain_type(c))) == Tile::flood_plain)
 					flood_plain = true;
 			}
 		}
-		if (water_tiles == 0 && s32(static_cast<uint32_t>(::civ3::Tile(c, tile_at(c, x, y).addr).terrain_type(c))) >= Tile::coast) far_sea = true;
+		if (water_tiles == 0 && s32(static_cast<uint32_t>(tile_at(c, x, y).terrain_type(c))) >= Tile::coast) far_sea = true;
 	}
 	uint8_t changed = 0;
 	if (self.terrain() != terrain_for(c, tile_at(c, target.x(), target.y()))) {
@@ -367,15 +367,15 @@ void aerial_view_paint(rc::Cpu& c, AerialView self) {
 	// use the answer.
 	civ3::direct<civ3::engine::form_clear>(c, self.form(), 0x80000000);
 	direct<aerial_view_load_background>(c, self, owner_era(c, self), uint8_t{0});
-	const uint32_t surface = self.form().surface().addr;
-	civ3::direct<civ3::engine::sprite_draw_direct>(c, self.background(), civ3::Surface(c, surface), 0, 0, civ3::Palette(c, 0));
+	const Surface surface = self.form().surface();
+	civ3::direct<civ3::engine::sprite_draw_direct>(c, self.background(), surface, 0, 0, civ3::Palette::none(c));
 	direct<aerial_view_draw_terrain>(c, self, self.terrain(), self.water());
 	const Button close = self.close_button();
 	const int32_t left = self.close_box()[0], top = self.close_box()[1];
-	direct<button_create>(c, close, gaddr<const char>(::civ3::source_literals::str_none.ptr().addr), 2, left, top, self.close_box()[2] - left,
-	                      self.close_box()[3] - top, gaddr<void>(self.addr), 0u);
-	for (uint32_t k = 0; k < 3; ++k) close.images()[k] = art_assets::exit_x_sprites(c)[k].addr;
-	::civ3::Window(c, close.addr).refresh(c);
+	direct<button_create>(c, close, ::civ3::source_literals::str_none.ptr().as<const char>(), 2, left, top, self.close_box()[2] - left,
+	                      self.close_box()[3] - top, self.ptr(), 0u);
+	for (uint32_t k = 0; k < 3; ++k) close.images()[k] = art_assets::exit_x_sprites(c)[k];
+	close.as<::civ3::Window>().refresh(c);
 	direct<aerial_view_plan_roads>(c, self);
 	direct<aerial_view_draw_roads>(c, self);
 	direct<aerial_view_draw_water>(c, self);
@@ -400,26 +400,26 @@ void aerial_view_mouse_move(rc::Cpu& c, AerialView self, int32_t x, int32_t y) {
 	}
 	const int32_t now = self.hovered();
 	if (now == self.last_hovered() || now == -1) return;
-	const uint32_t surface = self.form().surface().addr;
-	civ3::direct_at<civ3::engine::surface_set_font>(c, depth, civ3::Surface(c, surface), civ3::DrawingFont(c, civ3::ui::font_get_at(c, depth, 0xc, 0, 0).addr), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0));
+	const Surface surface = self.form().surface();
+	civ3::direct_at<civ3::engine::surface_set_font>(c, depth, surface, civ3::ui::font_get_at(c, depth, 0xc, 0, 0), civ3::DrawingFont::none(c), civ3::DrawingFont::none(c), civ3::DrawingFont::none(c));
 	civ3::direct_at<civ3::engine::tooltip_hide>(c, depth);
-	const int32_t width = s32(civ3::direct_at<civ3::engine::surface_text_width>(c, depth, civ3::Surface(c, surface), civ3::temp_str(c).addr));
+	const int32_t width = s32(civ3::direct_at<civ3::engine::surface_text_width>(c, depth, surface, civ3::temp_str(c).ptr()));
 	rect.left() = x;
 	rect.top() = y;
 	rect.right() = width + x;
 	rect.bottom() = y + 0xc;
 	civ3::direct_at<civ3::engine::window_invalidate>(c, depth, self.form().window(), rect);
 	if (now >= 0 && now < building_count(c)) {
-		civ3::direct_at<civ3::engine::window_show_tip>(c, depth, self.form().window(), building(c, now).name().addr, rect);
+		civ3::direct_at<civ3::engine::window_show_tip>(c, depth, self.form().window(), building(c, now).name().ptr(), rect);
 		if ((the_game(c).preferences().get() & 0x80000) && !self.cursor_set()) {
-			civ3::direct_at<civ3::engine::window_set_cursor_image>(c, depth, self.form().window(), gaddr<Sprite>(city_cursor(c).addr), city_cursor_x(c).get(), city_cursor_y(c).get());
+			civ3::direct_at<civ3::engine::window_set_cursor_image>(c, depth, self.form().window(), city_cursor(c).ptr().as<Sprite>(), city_cursor_x(c).get(), city_cursor_y(c).get());
 			self.cursor_set() = 1;
 		}
 		if (civ3::direct_at<civ3::engine::feedback_on>(c, depth)) {
 			// (The original asks twice whether the sounds are on.)
 			const bool wonder = is_wonder(c, now);
 			if (civ3::direct_at<civ3::engine::feedback_on>(c, depth))
-				civ3::direct_at<civ3::engine::feedback_play>(c, depth, wonder ? ::source_literals::str_mouseoverwonder.ptr().addr : ::source_literals::str_mouseoverbuilding.ptr().addr);
+				civ3::direct_at<civ3::engine::feedback_play>(c, depth, wonder ? ::source_literals::str_mouseoverwonder.ptr() : ::source_literals::str_mouseoverbuilding.ptr());
 		}
 	}
 	self.last_hovered() = self.hovered();
@@ -430,11 +430,11 @@ void aerial_view_left_up(rc::Cpu& c, AerialView self, int32_t x, int32_t y) {
 	const int32_t b = s32(pixel_under(c, self, x, y));
 	if (b == 0xff) return;
 	if (b < 0 || b >= building_count(c)) {
-		direct<engine::feedback_stop>(c, ::source_literals::str_mouseoverbuilding.ptr().addr);
+		direct<engine::feedback_stop>(c, ::source_literals::str_mouseoverbuilding.ptr());
 		return;
 	}
 	if (civ3::direct<civ3::engine::feedback_on>(c))
-		direct<engine::feedback_stop>(c, is_wonder(c, b) ? ::source_literals::str_mouseoverwonder.ptr().addr : ::source_literals::str_mouseoverbuilding.ptr().addr);
+		direct<engine::feedback_stop>(c, is_wonder(c, b) ? ::source_literals::str_mouseoverwonder.ptr() : ::source_literals::str_mouseoverbuilding.ptr());
 	open_page(c, b);
 }
 
@@ -446,7 +446,7 @@ void aerial_view_right_up(rc::Cpu& c, AerialView self, int32_t x, int32_t y) {
 	const bool on = civ3::direct<civ3::engine::feedback_on>(c) != 0;
 	const uint32_t kind = building(c, b).characteristics();
 	const bool wonder = (on && (kind & biq::Building::wonder)) || (kind & biq::Building::small_wonder);
-	direct<engine::feedback_stop>(c, wonder ? ::source_literals::str_mouseoverwonder.ptr().addr : ::source_literals::str_mouseoverbuilding.ptr().addr);
+	direct<engine::feedback_stop>(c, wonder ? ::source_literals::str_mouseoverwonder.ptr() : ::source_literals::str_mouseoverbuilding.ptr());
 	open_page(c, b);
 }
 

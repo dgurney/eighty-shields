@@ -69,73 +69,73 @@ CIV3_GLOBAL(military_lines, opengl_renderer, LineRenderer);
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // A government's name.
-uint32_t government_name(rc::Cpu& c, int32_t p) {
-	return civ3::the_scenario(c).governments()[u32(player(c, p).government().get())].name().addr;
+gaddr<char> government_name(rc::Cpu& c, int32_t p) {
+	return civ3::the_scenario(c).governments()[u32(player(c, p).government().get())].name().ptr();
 }
 
 // "<label> <civilization> - <government>" of a player.
-void text_of_player(rc::Cpu& c, uint32_t depth, uint32_t self, int32_t p) {
-	text_add(c, MilitaryAdvisor(c, self).labels()[0].addr);
-	text_add(c, ::civ3::source_literals::str_space.ptr().addr);
-	text_add(c, civ3::direct_at<civ3::players::civ_formal_name>(c, depth, civ3::Player(c, player(c, p).addr)).addr);
-	text_add(c, ::civ3::source_literals::str_space.ptr().addr);
-	text_add(c, ::civ3::source_literals::str_hyphen.ptr().addr);
-	text_add(c, ::civ3::source_literals::str_space.ptr().addr);
+void text_of_player(rc::Cpu& c, uint32_t depth, MilitaryAdvisor self, int32_t p) {
+	text_add(c, self.labels()[0].ptr());
+	text_add(c, ::civ3::source_literals::str_space.ptr());
+	text_add(c, civ3::direct_at<civ3::players::civ_formal_name>(c, depth, player(c, p)));
+	text_add(c, ::civ3::source_literals::str_space.ptr());
+	text_add(c, ::civ3::source_literals::str_hyphen.ptr());
+	text_add(c, ::civ3::source_literals::str_space.ptr());
 	text_add(c, government_name(c, p));
 }
 
 } // namespace
 
-void military_advisor_draw_maintenance(rc::Cpu& c, uint32_t self) {
+void military_advisor_draw_maintenance(rc::Cpu& c, MilitaryAdvisor self) {
 	constexpr uint32_t depth = 0x64;
-	const Surface surface = MilitaryAdvisor(c, self).form().surface();
-	const uint32_t font = get_font(c, depth, 0xe);
+	const Surface surface = self.form().surface();
+	const DrawingFont font = get_font(c, depth, 0xe);
 	const auto at = [&](uint32_t x, uint32_t y) { draw_text_at(c, depth, surface, font, x, y); };
 	const auto centered = [&](uint32_t x, uint32_t y, uint32_t w) {
 		civ3::direct_at<civ3::engine::surface_draw_text_centered_in>(c, depth, surface,
-			civ3::DrawingFont(c, font), civ3::temp_str(c).addr, x, y, w,
-			static_cast<int32_t>(text_length(c, civ3::temp_str(c).addr)));
+			font, civ3::temp_str(c).ptr(), x, y, w,
+			static_cast<int32_t>(text_length(c, civ3::temp_str(c).ptr())));
 	};
 	const auto you = [&] { return player(c, me(c)); };
 	style_gold(c, depth, surface);
 	text_clear(c);
-	text_add(c, MilitaryAdvisor(c, self).labels()[21].addr);
+	text_add(c, self.labels()[21].ptr());
 	at(0x1ab, 0x60);
 	text_clear(c);
 	const int32_t units = you().unit_count();
 	text_add_number(c, units - civ3::direct_at<civ3::players::maintenance_free_units>(c, depth,
-		civ3::Player(c, you().addr)));
+		you()));
 	centered(0x1ab, 0x73, 0x44);
 	text_clear(c);
-	text_add(c, MilitaryAdvisor(c, self).labels()[22].addr);
+	text_add(c, self.labels()[22].ptr());
 	style_green(c, depth, surface);
 	at(0x1a0, 0x92);
 	text_clear(c);
 	text_add_number(c, civ3::direct_at<civ3::players::free_unit_count>(c, depth,
-		civ3::Player(c, you().addr), you().government()));
+		you(), you().government()));
 	centered(0x191, 0xa6, 0x78);
 	text_clear(c);
 	style_red(c, depth, surface);
-	text_add(c, MilitaryAdvisor(c, self).labels()[23].addr);
+	text_add(c, self.labels()[23].ptr());
 	at(0x190, 0xc4);
 	text_clear(c);
 	text_add_number(c, civ3::direct_at<civ3::players::units_maintenance>(c, depth,
-		civ3::Player(c, you().addr), you().government()));
-	text_add(c, ::civ3::source_literals::str_space.ptr().addr);
-	text_add(c, MilitaryAdvisor(c, self).labels()[14].addr);
+		you(), you().government()));
+	text_add(c, ::civ3::source_literals::str_space.ptr());
+	text_add(c, self.labels()[14].ptr());
 	centered(0x18c, 0xd7, 0x82);
 	text_clear(c);
 }
 
-void military_advisor_draw_tabs(rc::Cpu& c, uint32_t self) {
+void military_advisor_draw_tabs(rc::Cpu& c, MilitaryAdvisor self) {
 	constexpr uint32_t depth = 0x14;
-	const Surface surface = MilitaryAdvisor(c, self).form().surface();
-	const uint32_t font = get_font(c, depth, 0xc);
-	const MilitaryAdvisor screen(c, self);
-	const auto by_city = [&] { return MilitaryAdvisor(c, self).our_cities().get() != 0; };
-	const auto theirs_by_city = [&] { return MilitaryAdvisor(c, self).shown_cities().get() != 0; };
+	const Surface surface = self.form().surface();
+	const DrawingFont font = get_font(c, depth, 0xc);
+	const MilitaryAdvisor screen = self;
+	const auto by_city = [&] { return self.our_cities().get() != 0; };
+	const auto theirs_by_city = [&] { return self.shown_cities().get() != 0; };
 	const auto at = [&](uint32_t x, uint32_t y) { draw_text_at(c, depth, surface, font, x, y); };
-	const auto in_rect = [&](uint32_t tab) { draw_text_rect(c, depth, surface, font, screen.tabs()[tab].addr); };
+	const auto in_rect = [&](uint32_t tab) { draw_text_rect(c, depth, surface, font, screen.tabs()[tab]); };
 	// A tab's colour: the one chosen, the one the pointer is on, or black.
 	const auto tab = [&](bool chosen, int32_t which) {
 		if (chosen)
@@ -147,149 +147,147 @@ void military_advisor_draw_tabs(rc::Cpu& c, uint32_t self) {
 	};
 	text_clear(c);
 	style_black(c, depth, surface);
-	text_add(c, MilitaryAdvisor(c, self).labels()[5].addr);
+	text_add(c, self.labels()[5].ptr());
 	at(u32(screen.tabs()[0].left().get()) - 0x32, u32(screen.tabs()[0].top().get()) + 2);
 	at(u32(screen.tabs()[2].left().get()) - 0x32, u32(screen.tabs()[2].top().get()) + 2);
 	text_clear(c);
 	tab(by_city(), 0);
-	text_add(c, MilitaryAdvisor(c, self).labels()[6].addr);
+	text_add(c, self.labels()[6].ptr());
 	in_rect(0);
 	tab(theirs_by_city(), 2);
 	in_rect(2);
 	text_clear(c);
 	style_black(c, depth, surface);
-	text_add(c, MilitaryAdvisor(c, self).labels()[8].addr);
+	text_add(c, self.labels()[8].ptr());
 	at(u32(screen.tabs()[2].right().get()) + 2, u32(screen.tabs()[2].top().get()) + 2);
 	at(u32(screen.tabs()[0].right().get()) + 2, u32(screen.tabs()[0].top().get()) + 2);
 	text_clear(c);
 	tab(!by_city(), 1);
-	text_add(c, MilitaryAdvisor(c, self).labels()[7].addr);
+	text_add(c, self.labels()[7].ptr());
 	in_rect(1);
 	tab(!theirs_by_city(), 3);
-	direct_at<military_draw_text_in>(c, depth, surface.addr, font, civ3::temp_str(c).addr, screen.tabs()[3].addr);
+	direct_at<military_draw_text_in>(c, depth, surface, font, civ3::temp_str(c).ptr(), screen.tabs()[3].as<civ3::Clip>());
 	set_style(c, depth, surface, civ3::direct_at<civ3::engine::color_from_rgb>(c, depth, 0, 0, 0));
 }
 
-void military_advisor_draw_titles(rc::Cpu& c, uint32_t self) {
+void military_advisor_draw_titles(rc::Cpu& c, MilitaryAdvisor self) {
 	// The title's rectangle, where the original's frame has it.
 	constexpr uint32_t depth = 0x28;
 	const UiRect rect = Frame(c).local<UiRect>(0x10);
-	const Surface surface = MilitaryAdvisor(c, self).form().surface();
+	const Surface surface = self.form().surface();
 	civ3::direct_at<civ3::engine::surface_set_font>(c, depth, surface,
-		civ3::DrawingFont(c, get_font(c, depth, 0x18)), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0),
-		civ3::DrawingFont(c, 0));
+		get_font(c, depth, 0x18), civ3::DrawingFont::none(c), civ3::DrawingFont::none(c),
+		civ3::DrawingFont::none(c));
 	style_black(c, depth, surface);
 	text_clear(c);
-	text_add(c, MilitaryAdvisor(c, self).labels()[24].addr);
+	text_add(c, self.labels()[24].ptr());
 	rect.left() = 0xf7;
 	rect.top() = 0x15;
 	rect.right() = 0x309;
 	rect.bottom() = 0x2f;
-	civ3::direct_at<civ3::engine::text_spread>(c, depth, civ3::temp_str(c).addr, 0x104, 0x20, 2);
+	civ3::direct_at<civ3::engine::text_spread>(c, depth, civ3::temp_str(c).ptr(), 0x104, 0x20, 2);
 	const uint32_t width = civ3::direct_at<civ3::engine::surface_width>(c, depth,
 		military_background(c));
 	civ3::direct_at<civ3::engine::surface_copy_same_area>(c, depth, military_background(c),
-		self ? surface : Surface(c, 0), 0, 0x15, width, 0x2f - 0x15);
+		self ? surface : Surface::none(c), 0, 0x15, width, 0x2f - 0x15);
 	civ3::direct_at<civ3::engine::surface_draw_text_in_rect>(c, depth, surface,
-		civ3::temp_str(c).addr, civ3::Clip(c, rect.addr),
-		static_cast<int32_t>(text_length(c, civ3::temp_str(c).addr)));
-	uint32_t font = get_font(c, depth, 0x10);
+		civ3::temp_str(c).ptr(), rect.as<civ3::Clip>(),
+		static_cast<int32_t>(text_length(c, civ3::temp_str(c).ptr())));
+	DrawingFont font = get_font(c, depth, 0x10);
 	text_clear(c);
 	text_of_player(c, depth, self, me(c));
-	draw_text_rect(c, depth, surface, font, MilitaryAdvisor(c, self).our_heading().addr);
+	draw_text_rect(c, depth, surface, font, self.our_heading());
 	get_font(c, depth, 0x10);
 	style_black(c, depth, surface);
 	text_clear(c);
-	if (MilitaryAdvisor(c, self).chooser_pointed_at().get()) style_lit(c, depth, surface);
+	if (self.chooser_pointed_at().get()) style_lit(c, depth, surface);
 	font = get_font(c, depth, 0x10);
 	text_clear(c);
-	const int32_t shown = MilitaryAdvisor(c, self).shown_player().get();
+	const int32_t shown = self.shown_player().get();
 	if (shown <= 0) {
-		text_add(c, MilitaryAdvisor(c, self).labels()[9].addr);
-		draw_text_rect(c, depth, surface, font, MilitaryAdvisor(c, self).shown_heading().addr);
+		text_add(c, self.labels()[9].ptr());
+		draw_text_rect(c, depth, surface, font, self.shown_heading());
 	} else {
 		text_of_player(c, depth, self, shown);
-		draw_text_rect(c, depth, surface, font, MilitaryAdvisor(c, self).shown_heading().addr);
+		draw_text_rect(c, depth, surface, font, self.shown_heading());
 		text_clear(c);
-		const uint32_t small = get_font(c, depth, 0xc);
+		const DrawingFont small = get_font(c, depth, 0xc);
 		const bool war = player(c, me(c)).at_war()[u32(shown)] != 0;
 		if (war)
 			style_red(c, depth, surface);
 		else
 			style_green(c, depth, surface);
-		text_add(c, MilitaryAdvisor(c, self).labels()[war ? 3 : 4].addr);
+		text_add(c, self.labels()[war ? 3 : 4].ptr());
 		draw_text_at(c, depth, surface, small, 0x356, 0x12a);
 		text_clear(c);
 	}
 	style_black(c, depth, surface);
 }
 
-void military_advisor_draw_leaders(rc::Cpu& c, uint32_t self) {
+void military_advisor_draw_leaders(rc::Cpu& c, MilitaryAdvisor self) {
 	// The palette and the name's rectangle, where the original's frame has
 	// them.
 	constexpr uint32_t depth = 0x328;
 	const Frame frame(c);
 	const auto palette = frame.local<uint8_t[0x300]>(0x300);
 	const UiRect rect = frame.local<UiRect>(0x310);
-	const Surface surface = MilitaryAdvisor(c, self).form().surface();
-	const uint32_t font = get_font(c, depth, 0xe);
+	const Surface surface = self.form().surface();
+	const DrawingFont font = get_font(c, depth, 0xe);
 	text_clear(c);
-	text_add(c, MilitaryAdvisor(c, self).labels()[25].addr);
+	text_add(c, self.labels()[25].ptr());
 	draw_text_at(c, depth, surface, font, 0x268, 0x72);
-	Field<uint32_t> leader = MilitaryAdvisor(c, self).first_leader();
-	Field<int32_t> count = MilitaryAdvisor(c, self).leader_count();
-	const auto leading = [&](uint32_t u) {
-		return static_cast<uint8_t>(civ3::direct_at<civ3::units::is_leader>(c, depth, civ3::Unit(c, u))) && Unit(c, u).owner() == me(c);
+	const auto leading = [&](Unit u) {
+		return static_cast<uint8_t>(civ3::direct_at<civ3::units::is_leader>(c, depth, u)) && u.owner() == me(c);
 	};
 	int32_t n = 0;
-	if (leader.get() && leading(leader.get())) {
-		n = count.get();
+	if (self.first_leader() && leading(*self.first_leader())) {
+		n = self.leader_count();
 	} else {
-		count = 0;
-		leader = 0;
+		self.leader_count() = 0;
+		self.first_leader() = nullptr;
 		const IdList units = the_unit_list(c);
 		for (int32_t id = 0; id <= units.last(); ++id) {
-			const uint32_t u = units.object(id);
+			const Unit u = units.at_address<Unit>(units.object(id));
 			if (!u || !leading(u)) continue;
-			if (!leader.get()) leader = u;
+			if (!self.first_leader()) self.first_leader() = u;
 			++n;
 		}
-		count = n;
+		self.leader_count() = n;
 	}
-	const int32_t room = MilitaryAdvisor(c, self).leaders_panel().right() - MilitaryAdvisor(c, self).leaders_panel().left();
+	const int32_t room = self.leaders_panel().right() - self.leaders_panel().left();
 	if (n > 1 && n * 0x20 > room) civ3::direct_at<civ3::clamp_int>(c, depth, (room - 0x20) / (n - 1), 1, 0x20);
-	if (!leader.get()) return;
-	const Unit u(c, leader.get());
+	if (!self.first_leader()) return;
+	const Unit u = *self.first_leader();
 	if (u.owner() != me(c)) return;
-	const uint32_t icon = unit_icon(c, depth, u.type(), u.owner());
-	give_owner_palette(c, depth, me(c), icon, palette.addr);
-	if (icon) civ3::direct_at<civ3::engine::sprite_draw>(c, depth, civ3::Sprite(c, icon), surface,
-		0x290, 0x91, civ3::Palette(c, 0));
+	const Sprite icon = unit_icon(c, depth, u.type(), u.owner());
+	give_owner_palette(c, depth, me(c), icon, palette.ptr());
+	if (icon) civ3::direct_at<civ3::engine::sprite_draw>(c, depth, icon, surface,
+		0x290, 0x91, civ3::Palette::none(c));
 	civ3::direct_at<civ3::engine::surface_set_font>(c, depth, surface,
-		civ3::DrawingFont(c, get_font(c, depth, 0xc)), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0),
-		civ3::DrawingFont(c, 0));
+		get_font(c, depth, 0xc), civ3::DrawingFont::none(c), civ3::DrawingFont::none(c),
+		civ3::DrawingFont::none(c));
 	text_clear(c);
-	const uint32_t name = u.name().bytes()[0] ? u.name().addr : the_scenario(c).unit_types()[u32(u.type())].name().addr;
+	const gaddr<char> name = u.name().bytes()[0] ? u.name().ptr() : the_scenario(c).unit_types()[u32(u.type())].name().ptr();
 	text_add(c, name);
 	rect.left() = 0x24b;
 	rect.top() = 0xba;
 	rect.right() = 0x2f1;
 	rect.bottom() = 0xce;
 	civ3::direct_at<civ3::engine::surface_draw_text_in_rect>(c, depth, surface,
-		civ3::temp_str(c).addr, civ3::Clip(c, rect.addr),
-		static_cast<int32_t>(text_length(c, civ3::temp_str(c).addr)));
+		civ3::temp_str(c).ptr(), rect.as<civ3::Clip>(),
+		static_cast<int32_t>(text_length(c, civ3::temp_str(c).ptr())));
 }
 
-void military_advisor_scrolled(rc::Cpu& c, uint32_t self, int32_t id) {
+void military_advisor_scrolled(rc::Cpu& c, MilitaryAdvisor self, int32_t id) {
 	// The last bar is its window's business.
 	if (id == 0x17) {
-		Window(c, Window(c, self).parent()).invoke_button(c, 0);
+		self.as<Window>().parent()->window().invoke_button(c, 0);
 		return;
 	}
 	const auto up = [](Field<int32_t> column) { column = static_cast<int32_t>(u32(column.get()) + 1); };
 	const auto down = [](Field<int32_t> column) { if (column > 0) column = column.get() - 1; };
-	const MilitaryAdvisor screen(c, self);
-	const bool mine = MilitaryAdvisor(c, self).our_cities().get() != 0, theirs = MilitaryAdvisor(c, self).shown_cities().get() != 0;
+	const MilitaryAdvisor screen = self;
+	const bool mine = self.our_cities().get() != 0, theirs = self.shown_cities().get() != 0;
 	if (id < 0x18) {
 		const uint32_t row = u32(id / 6);
 		switch (id % 4) {
@@ -308,18 +306,18 @@ void military_advisor_scrolled(rc::Cpu& c, uint32_t self, int32_t id) {
 		default: break;
 		}
 	}
-	::civ3::Window(c, self).refresh(c);
+	self.as<::civ3::Window>().refresh(c);
 }
 
-void military_advisor_draw_map(rc::Cpu& c, uint32_t self, bool redraw, int32_t x, int32_t y) {
+void military_advisor_draw_map(rc::Cpu& c, Form self, bool redraw, int32_t x, int32_t y) {
 	// The rectangle and the tile's place on the map, where the original's
 	// frame has them.
 	constexpr uint32_t depth = 0x2c;
 	const Frame frame(c);
 	const UiRect rect = frame.local<UiRect>(0x10);
 	const auto map_x = frame.local<int32_t>(0x14), map_y = frame.local<int32_t>(0x18);
-	const MapView map = *MilitaryAdvisor(c, self).map_view();
-	const Surface surface = MilitaryAdvisor(c, self).form().surface();
+	const MapView map = *self.as<MilitaryAdvisor>().map_view();
+	const Surface surface = self.as<MilitaryAdvisor>().form().surface();
 	int32_t left = 0x50, top = 0x5a;
 	const int32_t fit = map.aspect().get();
 	if (fit > 1)
@@ -333,9 +331,9 @@ void military_advisor_draw_map(rc::Cpu& c, uint32_t self, bool redraw, int32_t x
 	rect.top() = t;
 	rect.right() = w() + l;
 	rect.bottom() = h() + t;
-	const uint32_t image = surface.jgl_surface().get();
-	const uint32_t back = image ? civ3::engine::WindowSurface(c, image).clear_colour_at(c, depth) : 0xff;
-	civ3::direct_at<civ3::engine::window_fill_rect>(c, depth, civ3::Form(c, self), l, t, w(), h(), back);
+	const engine::WindowSurface image = civ3::cast<civ3::engine::WindowSurface>(c, surface.jgl_surface().get());
+	const uint32_t back = image ? image.clear_colour_at(c, depth) : 0xff;
+	civ3::direct_at<civ3::engine::window_fill_rect>(c, depth, self, l, t, w(), h(), back);
 	civ3::direct_at<civ3::engine::surface_copy_area>(c, depth, map.drawn(), surface, 0, 0, l, t, w(), h());
 	if (x >= 0 || y >= 0) {
 		civ3::direct_at<civ3::map::minimap_place>(c, depth, x, y, map_x.ptr(), map_y.ptr(), static_cast<int32_t>(w()),
@@ -355,11 +353,11 @@ void military_advisor_draw_map(rc::Cpu& c, uint32_t self, bool redraw, int32_t x
 			static_cast<int32_t>(along), static_cast<int32_t>(t), static_cast<int32_t>(along),
 			static_cast<int32_t>(h() + t));
 	}
-	if (redraw) civ3::direct_at<civ3::engine::window_redraw_rect>(c, depth, civ3::Form(c, self),
-		civ3::UiRect(c, rect.addr), 0);
+	if (redraw) civ3::direct_at<civ3::engine::window_redraw_rect>(c, depth, self,
+		rect, 0);
 }
 
-void military_advisor_draw_city_row(rc::Cpu& c, uint32_t self, City city, int32_t row, bool, uint32_t) {
+void military_advisor_draw_city_row(rc::Cpu& c, MilitaryAdvisor self, City city, int32_t row, bool, uint32_t) {
 	// What city_draw_units and city_order_turns are given, and the palette,
 	// where the original's frame has them.
 	constexpr uint32_t depth = 0x38c;
@@ -367,24 +365,24 @@ void military_advisor_draw_city_row(rc::Cpu& c, uint32_t self, City city, int32_
 	const auto more_count = frame.local<int32_t>(depth - 0x1c), drawn_width = frame.local<int32_t>(depth - 0x2c);
 	const CityOrder order = frame.local<CityOrder>(depth - 0x34);
 	const auto palette = frame.local<uint8_t[0x300]>(depth - 0x8c);
-	const Surface surface = MilitaryAdvisor(c, self).form().surface();
+	const Surface surface = self.form().surface();
 	const uint32_t k = u32(row);
-	const uint32_t font12 = get_font(c, depth, 0xc);
+	const DrawingFont font12 = get_font(c, depth, 0xc);
 	get_font(c, depth, 0x14);
-	const uint32_t font8 = get_font(c, depth, 8);
+	const DrawingFont font8 = get_font(c, depth, 8);
 	more_count.set(0);
 	civ3::direct_at<civ3::engine::surface_set_font>(c, depth, surface,
-		civ3::DrawingFont(c, get_font(c, depth, 0xc)), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0),
-		civ3::DrawingFont(c, 0));
+		get_font(c, depth, 0xc), civ3::DrawingFont::none(c), civ3::DrawingFont::none(c),
+		civ3::DrawingFont::none(c));
 	const auto owner = [&] { return static_cast<int32_t>(city.owner()); };
 	const auto mine = [&] { return owner() == me(c); };
-	const MilitaryAdvisor screen(c, self);
+	const MilitaryAdvisor screen = self;
 	const int32_t scroll = screen.row_columns()[mine() ? 0 : 1][k].get();
 	const UiRect name_rect = mine() ? screen.our_city_names()[k] : screen.shown_city_names()[k];
 	const UiRect rest = mine() ? screen.our_unit_rows()[k] : screen.shown_unit_rows()[k];
 	text_clear(c);
 	style_black(c, depth, surface);
-	text_add(c, city.name().addr);
+	text_add(c, city.name().ptr());
 	fit_text(c, depth, surface);
 	const int32_t name_y = (name_rect.bottom().get() - name_rect.top().get()) / 2 + name_rect.top().get() - 3;
 	draw_text_at(c, depth, surface, font12, u32(name_rect.left().get() + 0xa), u32(name_y));
@@ -399,7 +397,7 @@ void military_advisor_draw_city_row(rc::Cpu& c, uint32_t self, City city, int32_
 	bool more = scroll > 0;
 	const auto seen = [&] { return mine() || debug_bit(c, depth, 8) || (player(c, me(c)).contact()[u32(owner())] & Player::military_map); };
 	if (seen())
-		more = direct_at<city_draw_units>(c, depth, city, surface.addr, rest, scroll, drawn_width.ptr(), 1, more_count.ptr());
+		more = direct_at<city_draw_units>(c, depth, city, surface, rest, scroll, drawn_width.ptr(), 1, more_count.ptr());
 	const auto sees_orders = [&] {
 		return mine() || static_cast<uint8_t>(civ3::direct_at<civ3::game::has_debug_bit>(c, depth,
 			the_game(c), 8)) ||
@@ -414,20 +412,20 @@ void military_advisor_draw_city_row(rc::Cpu& c, uint32_t self, City city, int32_
 		order.id() = static_cast<int32_t>(type);
 		order.type() = 2;
 		const int32_t y = rest.top().get() + 5;
-		const uint32_t icon = unit_icon(c, depth, static_cast<int32_t>(type), owner());
+		const Sprite icon = unit_icon(c, depth, static_cast<int32_t>(type), owner());
 		const int32_t right = rest.right().get();
 		if (drawn_width.get() + 0x20 > right - rest.left().get()) {
 			more_count.set(more_count.get() + 1);
 			over = true;
 		} else {
-			give_owner_palette(c, depth, owner(), icon, palette.addr);
-			if (icon) civ3::direct_at<civ3::engine::sprite_draw>(c, depth, civ3::Sprite(c, icon),
-				surface, u32(right - 0x20), u32(y), civ3::Palette(c, 0));
+			give_owner_palette(c, depth, owner(), icon, palette.ptr());
+			if (icon) civ3::direct_at<civ3::engine::sprite_draw>(c, depth, icon,
+				surface, u32(right - 0x20), u32(y), civ3::Palette::none(c));
 			text_clear(c);
 			text_add_number(c, civ3::direct_at<civ3::cities::order_turns>(c, depth,
-				city, gaddr<CityOrder>(order.addr), true));
-			text_add(c, ::civ3::source_literals::str_space.ptr().addr);
-			text_add(c, MilitaryAdvisor(c, self).labels()[12].addr);
+				city, order.ptr().as<CityOrder>(), true));
+			text_add(c, ::civ3::source_literals::str_space.ptr());
+			text_add(c, self.labels()[12].ptr());
 			style_gold(c, depth, surface);
 			draw_text_at(c, depth, surface, font8, u32(rest.right().get() - 0x20), u32(rest.top().get()));
 		}
@@ -439,22 +437,22 @@ void military_advisor_draw_city_row(rc::Cpu& c, uint32_t self, City city, int32_
 			more_count.get());
 		range = more_count.get();
 		civ3::direct_at<civ3::ui::scroll_bar_set_position>(c, depth, bar, scroll);
-		if (!civ3::direct_at<civ3::engine::window_shown>(c, depth, Window(c, bar.addr))) Window(c, bar.addr).open_at(c, depth, 0);
+		if (!civ3::direct_at<civ3::engine::window_shown>(c, depth, bar.as<Window>())) bar.as<Window>().open_at(c, depth, 0);
 	} else {
-		Window(c, bar.addr).close_at(c, depth);
+		bar.as<Window>().close_at(c, depth);
 		range = 0;
 	}
 }
 
-void military_advisor_draw_cities(rc::Cpu& c, uint32_t self, int32_t p) {
+void military_advisor_draw_cities(rc::Cpu& c, MilitaryAdvisor self, int32_t p) {
 	constexpr uint32_t depth = 0x1c;
-	const int32_t first = MilitaryAdvisor(c, self).first_city_row()[p != me(c)];
+	const int32_t first = self.first_city_row()[p != me(c)];
 	const IdList cities = the_city_list(c);
 	int32_t row = 0;
 	bool stopped = false;
 	for (int32_t id = 0; id <= cities.last(); ++id) {
-		const uint32_t city = cities.object(id);
-		if (!city || City(c, city).owner().get() != p) continue;
+		const City city = cities.at_address<City>(cities.object(id));
+		if (!city || city.owner().get() != p) continue;
 		if (p != me(c) && !debug_bit(c, depth, 8) && !(player(c, me(c)).contact()[u32(p)] & Player::military_map)) continue;
 		if (row < first) {
 			++row;
@@ -464,11 +462,11 @@ void military_advisor_draw_cities(rc::Cpu& c, uint32_t self, int32_t p) {
 			stopped = true;
 			break;
 		}
-		direct_at<military_advisor_draw_city_row>(c, depth, self, City(c, city), row - first, true, 0u);
+		direct_at<military_advisor_draw_city_row>(c, depth, self, city, row - first, true, 0u);
 		++row;
 	}
 	const int32_t total = stopped ? player(c, p).city_count().get() : row;
-	MilitaryAdvisor(c, self).city_row_count()[p != me(c)] = total;
+	self.city_row_count()[p != me(c)] = total;
 }
 
 } // namespace civ3::ui

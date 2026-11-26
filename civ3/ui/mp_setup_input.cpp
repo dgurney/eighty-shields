@@ -257,15 +257,15 @@ uint32_t mp_session_key_down(rc::Cpu& c, MpSession self, int32_t, int32_t key) {
 	// The original's frame: a local and four registers saved.
 	constexpr uint32_t depth = 0x14;
 	if (key == 0xd) {
-		civ3::direct_at<civ3::net::session_send_chat>(c, depth, civ3::net::MpSession(c, self.addr));
+		civ3::direct_at<civ3::net::session_send_chat>(c, depth, self.as<civ3::net::MpSession>());
 	} else if (key == 0x1b && self.unknown_73f6c()[u32(local_slot(c, depth))]) {
 		// Escape: this machine's player dropped from the session, and the
 		// screen left.
 		const uint32_t id = mp_player::record(c, local_slot(c, depth)).id();
-		civ3::direct_at<civ3::net::session_player_left>(c, depth, civ3::net::MpSession(c, self.addr),
-			mp_player::record(c, local_slot(c, depth)).name().addr, id);
+		civ3::direct_at<civ3::net::session_player_left>(c, depth, self.as<civ3::net::MpSession>(),
+			mp_player::record(c, local_slot(c, depth)).name().ptr(), id);
 		self.result() = 0;
-		::civ3::Window(c, self.addr).end_modal_at(c, depth);
+		self.as<::civ3::Window>().end_modal_at(c, depth);
 	}
 	return 1;
 }
@@ -280,19 +280,19 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 	const auto own = [&] { return mp_player::record(c, local()); };
 	const auto label = [&](uint32_t offset) {
 		return civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
-			civ3::StringPool(c, civ3::the_text_buffer(c).addr), civ3::text_labels(c)[(offset) / 4].get()).addr;
+			civ3::the_text_buffer(c), civ3::text_labels(c)[(offset) / 4].get());
 	};
 	const auto select = [&](const MpSetupSlot& slot, int32_t id) {
-		civ3::direct_at<civ3::ui::picker_select>(c, depth, civ3::Picker(c, slot.addr), id);
+		civ3::direct_at<civ3::ui::picker_select>(c, depth, slot.as<civ3::Picker>(), id);
 	};
 	const mp_setup::MpSetup game = mp_setup::the_mp_setup(c);
 	const uint32_t in_game = the_game(c).player_bits();
 	self.unknown_73f3c() = -1;
 	for (uint32_t k = 0; k < 11; ++k) civ3::direct_at<civ3::ui::picker_close>(c, depth,
-		civ3::Picker(c, self.settings()[k].addr));
+		self.settings()[k].as<civ3::Picker>());
 	for (uint32_t k = 0; k < 8; ++k) {
-		civ3::direct_at<civ3::ui::picker_close>(c, depth, civ3::Picker(c, self.players()[k].addr));
-		civ3::direct_at<civ3::ui::picker_close>(c, depth, civ3::Picker(c, self.civs()[k].addr));
+		civ3::direct_at<civ3::ui::picker_close>(c, depth, self.players()[k].as<civ3::Picker>());
+		civ3::direct_at<civ3::ui::picker_close>(c, depth, self.civs()[k].as<civ3::Picker>());
 	}
 	// The second button (0x7f0's): the names of this machine's player's
 	// leader, who hosts it.
@@ -309,7 +309,7 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 		const uint8_t ready = own().ready();
 		own().ready() = ready == 0;
 		civ3::direct_at<civ3::game::play_sound_effect>(c, depth, 0xd);
-		civ3::direct_at<civ3::net::send_player>(c, depth, civ3::net::MpSession(c, self.addr), local(), 1);
+		civ3::direct_at<civ3::net::send_player>(c, depth, self.as<civ3::net::MpSession>(), local(), 1);
 	}
 	// The local player's number: the next of a loaded game's players, or of
 	// a scenario's leaders with its civilization.
@@ -331,8 +331,7 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 		} else {
 			if (own().player() >= player_limit(c)) own().player() = 0;
 			own().player() = own().player() + 1;
-			const biq::Leader leader(c, civ3::the_scenario(c).leaders().get() +
-			                                uint32_t{sizeof(biq::LeaderLayout)} * u32(own().player() - 1));
+			const biq::Leader leader = civ3::the_scenario(c).leaders()[u32(own().player() - 1)];
 			own().civ() = leader.civ();
 			select(self.civs()[u32(local() - 1)], own().civ());
 			if (own().civ() == -2 || own().civ() == -3) {
@@ -346,12 +345,12 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 	if (!civ3::direct_at<civ3::net::is_multiplayer_host>(c, depth)) return;
 	// The game's name, from a popup, its spaces made underscores.
 	if (inside(self.unknown_rects()[4], x, y)) {
-		const Popup popup(c, direct_at<get_popup_form>(c, depth).addr);
+		const Popup popup = Popup(c, direct_at<get_popup_form>(c, depth));
 		bool entered = true;
 		for (;;) {
-			direct_at<popup_set_text_key>(c, depth, popup, gaddr<const char>(civ3::script_path(c).addr),
-			                              gaddr<const char>(::source_literals::str_mp_change_session_name.ptr().addr), 0x16,
-			                              static_cast<int32_t>(game.session_address().addr), 0x44u);
+			direct_at<popup_set_text_key>(c, depth, popup, civ3::script_path(c).ptr().as<const char>(),
+			                              ::source_literals::str_mp_change_session_name.ptr().as<const char>(), 0x16,
+			                              game.session_address().ptr(), 0x44u);
 			if (direct_at<popup_show>(c, depth, popup, 0, 0) != 0) {
 				entered = false;
 				break;
@@ -361,7 +360,7 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 		if (entered) {
 			for (uint32_t k = 0; k < civ3::entered_text(c).get().size(); ++k)
 				if (civ3::entered_text(c).bytes()[k] == ' ') civ3::entered_text(c).bytes()[k] = '_';
-			::civ3::Bytes(c, game.session_address().addr).strcpy(::civ3::Bytes(c, civ3::entered_text(c).addr));
+			civ3::bytes_of(game.session_address()).strcpy(civ3::bytes_of(civ3::entered_text(c)));
 			self.hosting() = 1;
 		}
 	}
@@ -382,9 +381,9 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 			// players told.
 			for (uint32_t k = 2; k <= 8; ++k) {
 				if (self.unknown_62113()[k] || (self.unknown_ccf() && self.unknown_73f6c()[k] && !self.unknown_73f9c()[k])) {
-					const Popup popup(c, direct_at<get_popup_form>(c, depth).addr);
-					direct_at<popup_form_set_text>(c, depth, popup, gaddr<const char>(civ3::script_path(c).addr),
-					                               gaddr<const char>(::civ3::source_literals::str_mp_no_load_while_loading.ptr().addr), -1, 0, 0u, 0);
+					const Popup popup = Popup(c, direct_at<get_popup_form>(c, depth));
+					direct_at<popup_form_set_text>(c, depth, popup, civ3::script_path(c).ptr().as<const char>(),
+					                               ::civ3::source_literals::str_mp_no_load_while_loading.ptr().as<const char>(), -1, nullptr, 0u, nullptr);
 					direct_at<popup_show>(c, depth, popup, 0, 0);
 					return;
 				}
@@ -394,38 +393,38 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 				if (mp_player::record(c, k).kind() == mp_player::remote) ++hosts;
 			game.machine_count() = hosts;
 			direct_at<mp_session_fit_world_size>(c, depth, self);
-			civ3::direct_at<civ3::net::send_game_setup>(c, depth, civ3::net::MpSession(c, self.addr), 0);
+			civ3::direct_at<civ3::net::send_game_setup>(c, depth, self.as<civ3::net::MpSession>(), 0);
 			if (self.unknown_ccf() && human_leader(c)) {
 				// The leaders' civilizations, the original's taking the
 				// leader before the one it tests (kept).
-				const uint32_t leaders = civ3::the_scenario(c).leaders().get();
+				const gaddr<biq::Leader> leaders = civ3::the_scenario(c).leaders().get();
 				for (int32_t k = 1; k <= 8; ++k) {
 					const mp_player::Record r = mp_player::record(c, k);
-					const uint32_t at = leaders + uint32_t{sizeof(biq::LeaderLayout)} * u32(r.player());
-					if (biq::Leader(c, at).civ() > 0) r.civ() = biq::Leader(c, at - uint32_t{sizeof(biq::LeaderLayout)}).civ();
+					const biq::Leader at(c, leaders.plus(r.player()));
+					if (at.civ() > 0) r.civ() = biq::Leader(c, leaders.plus(r.player() - 1)).civ();
 				}
 			}
 			for (int32_t k = 1; k <= 8; ++k) {
 				if (mp_player::record(c, k).id() == 0) continue;
 				direct_at<net::message_make>(c, depth, state.head(), net::MessageKind::setup_records,
 				                             uint32_t{sizeof(net::SetupRecordsMessageLayout)}, 0u, 0);
-				direct_at<crt::eh_vector_constructor_iterator>(c, depth, gaddr<void>(state.records()[0].addr), mp_player::size, 9,
-				                                               ::civ3::code_of<&::civ3::ui::mp_player_record_construct>().addr, ::civ3::code_of<&::civ3::engine::biq_record_destruct>().addr);
-				::civ3::Bytes(c, state.records()[0].addr).copy(::civ3::Bytes(c, mp_player::record(c, 0).addr), mp_player::size * 9);
-				civ3::direct_at<civ3::net::message_send>(c, depth, k, civ3::net::MessageHead(c, state.addr),
+				direct_at<crt::eh_vector_constructor_iterator>(c, depth, state.records()[0].ptr(), mp_player::size, 9,
+				                                               ::civ3::code_of<&::civ3::ui::mp_player_record_construct>(), ::civ3::code_of<&::civ3::engine::biq_record_destruct>().as<void(gaddr<void>), Convention::thiscall>());
+				civ3::bytes_of(state.records()[0]).copy(civ3::bytes_of(mp_player::record(c, 0)), mp_player::size * 9);
+				civ3::direct_at<civ3::net::message_send>(c, depth, k, state.as<civ3::net::MessageHead>(),
 					net::guaranteed);
-				direct_at<crt::eh_vector_destructor_iterator>(c, depth, gaddr<void>(state.records()[0].addr), mp_player::size, 9,
-				                                              ::civ3::code_of<&::civ3::engine::biq_record_destruct>().addr);
+				direct_at<crt::eh_vector_destructor_iterator>(c, depth, state.records()[0].ptr(), mp_player::size, 9,
+				                                              ::civ3::code_of<&::civ3::engine::biq_record_destruct>().as<void(gaddr<void>), Convention::thiscall>());
 			}
 			direct_at<net::message_make>(c, depth, closing, net::MessageKind::setup_countdown, net::head_size, 0u, 0);
 			civ3::direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(net::to_all),
-				civ3::net::MessageHead(c, closing.addr), net::guaranteed);
+				closing, net::guaranteed);
 			for (const uint32_t offset : {0xb4u, 0xb8u}) {
 				civ3::temp_str(c).bytes()[0] = 0;
-				::civ3::Bytes(c, civ3::temp_str(c).addr).strcpy(::civ3::Bytes(c, label(offset)));
+				civ3::bytes_of(civ3::temp_str(c)).strcpy(::civ3::Bytes(c, label(offset)));
 				const uint32_t black = civ3::direct_at<civ3::engine::color_from_rgb>(c, depth, 0, 0, 0);
-				civ3::direct_at<civ3::net::session_add_line>(c, depth, civ3::net::MpSession(c, self.addr),
-					civ3::temp_str(c).addr, black);
+				civ3::direct_at<civ3::net::session_add_line>(c, depth, self.as<civ3::net::MpSession>(),
+					civ3::temp_str(c).ptr(), black);
 				self.redraw() = 1;
 			}
 			self.unknown_6210d() = 1;
@@ -433,14 +432,14 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 		} else {
 			// A hotseat or e-mail game starts at once.
 			if (game.game_kind() == 3) game.ocean_coverage() = 4;
-			civ3::direct_at<civ3::net::setup_start_game>(c, depth, civ3::net::MpSession(c, self.addr));
+			civ3::direct_at<civ3::net::setup_start_game>(c, depth, self.as<civ3::net::MpSession>());
 			self.result() = 1;
-			if (direct_at<get_popup_form>(c, depth).addr) {
-				const Window window(c, direct_at<get_popup_form>(c, depth).addr);
+			if (direct_at<get_popup_form>(c, depth)) {
+				const Window window = Window(c, direct_at<get_popup_form>(c, depth).as<Window>());
 				if (direct_at<engine::window_shown>(c, depth, window))
-					Window(c, direct_at<get_popup_form>(c, depth).addr).close_at(c, depth);
+					Window(c, direct_at<get_popup_form>(c, depth).as<Window>()).close_at(c, depth);
 			}
-			::civ3::Window(c, self.addr).end_modal_at(c, depth);
+			self.as<::civ3::Window>().end_modal_at(c, depth);
 		}
 	}
 	if (!own().ready() && inside(self.unknown_rects()[2], x, y)) direct_at<mp_session_rules_hit>(c, depth, self, x, y, 0);
@@ -474,8 +473,7 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 			}
 		}
 		const int32_t civ = self.unknown_ccc() ? player(c, u32(r.player())).race().get()
-		                                       : biq::Leader(c, civ3::the_scenario(c).leaders().get() +
-		                                                            uint32_t{sizeof(biq::LeaderLayout)} * u32(r.player() - 1))
+		                                       : civ3::the_scenario(c).leaders()[u32(r.player() - 1)]
 		                                             .civ()
 		                                             .get();
 		r.civ() = civ;
@@ -493,7 +491,7 @@ void mp_session_right_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 	const auto local = [&] { return local_slot(c); };
 	const auto own = [&] { return mp_player::record(c, local()); };
 	const auto select = [&](const MpSetupSlot& slot, int32_t id) { civ3::direct<civ3::ui::picker_select>(c,
-		civ3::Picker(c, slot.addr), id); };
+		slot.as<civ3::Picker>(), id); };
 	const uint32_t in_game = the_game(c).player_bits();
 	// The local player's number back by one: the previous of a loaded
 	// game's players, or of a scenario's leaders with its civilization.
@@ -519,8 +517,7 @@ void mp_session_right_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 				if (own().player() == 0) own().player() = 31;
 			}
 		} else {
-			const biq::Leader leader(c, civ3::the_scenario(c).leaders().get() +
-			                                uint32_t{sizeof(biq::LeaderLayout)} * u32(own().player() - 1));
+			const biq::Leader leader = civ3::the_scenario(c).leaders()[u32(own().player() - 1)];
 			own().civ() = leader.civ();
 			select(self.civs()[u32(local() - 1)], own().civ());
 			if (own().civ() == -2 || own().civ() == -3) {
@@ -546,8 +543,7 @@ void mp_session_right_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 		if (r.player() <= 1) r.player() = direct<mp_session_player_limit>(c) + 1;
 		r.player() -= 1;
 		const int32_t civ = self.unknown_ccc() ? player(c, u32(r.player())).race().get()
-		                                       : biq::Leader(c, civ3::the_scenario(c).leaders().get() +
-		                                                            uint32_t{sizeof(biq::LeaderLayout)} * u32(r.player() - 1))
+		                                       : civ3::the_scenario(c).leaders()[u32(r.player() - 1)]
 		                                             .civ()
 		                                             .get();
 		r.civ() = civ;
@@ -572,7 +568,7 @@ constexpr uint32_t limit_popup_at = 0x26c0, limit_key_at = 0x2834, limit_label_a
 // A victory condition's limit: its key in the script, its entry's label,
 // and the least and most it takes.
 struct Limit {
-	uint32_t key;
+	gaddr<const char> key;
 	uint32_t label;
 	int32_t least, most;
 };
@@ -589,22 +585,23 @@ void command_limits(rc::Cpu& c, MpSession self) {
 	constexpr uint32_t depth = command_depth;
 	if (mp_player::record(c, local_slot(c, depth)).ready()) return;
 	const GamePopup entry = Frame(c).local<GamePopup>(limit_popup_at);
-	const uint32_t key_at = Frame(c).local<uint8_t>(limit_key_at).ptr().addr, label_at = Frame(c).local<uint8_t>(limit_label_at).ptr().addr;
+	const gaddr<char> key_at = Frame(c).local<uint8_t>(limit_key_at).ptr().as<char>(),
+	                  label_at = Frame(c).local<uint8_t>(limit_label_at).ptr().as<char>();
 	construct_game_popup(c, depth, entry);
-	const uint32_t form = civ3::direct_at<civ3::ui::get_popup_form>(c, depth).addr;
+	const Popup form = Popup(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
 	const mp_setup::MpSetup game = mp_setup::the_mp_setup(c);
 	const biq::GameSetup setup = civ3::the_scenario(c).game_setup();
 	const auto hosts = [&] { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer_host>(c, depth)) != 0; };
 	const auto label = [&](uint32_t offset) {
 		return civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
-			civ3::StringPool(c, civ3::the_text_buffer(c).addr), civ3::text_labels(c)[(offset) / 4].get()).addr;
+			civ3::the_text_buffer(c), civ3::text_labels(c)[(offset) / 4].get());
 	};
-	const auto show = [&](uint32_t popup) {
-		return direct_at<popup_show>(c, depth, Popup(c, popup), 0, 0);
+	const auto show = [&](Popup popup) {
+		return direct_at<popup_show>(c, depth, popup, 0, 0);
 	};
 	// An entered number, where it is one: 0 only as "0", none below 0.
 	const auto entered = [&](int32_t& n) {
-		n = crt::read_decimal(c, civ3::entered_text(c).addr);
+		n = crt::read_decimal(c, civ3::entered_text(c).ptr());
 		return n == 0 ? civ3::entered_text(c).get() == Bytes(c, ::civ3::source_literals::str_zero.ptr()).str() : n > 0;
 	};
 	// The victory conditions, the popup's choices 3 to 14.
@@ -615,24 +612,24 @@ void command_limits(rc::Cpu& c, MpSession self) {
 	                                  game.victory()[8],  game.victory()[9],
 	                                  game.victory()[10],       game.gold_for_capture()};
 	static const Limit limits[] = {
-	    {::civ3::source_literals::str_limit_elim.ptr().addr, 0xca0, 1, 10},           {::civ3::source_literals::str_limit_city.ptr().addr, 0xca4, 2000, 50000},
-	    {::civ3::source_literals::str_limit_civ.ptr().addr, 0xca8, 5000, 500000},     {::civ3::source_literals::str_limit_domt.ptr().addr, 0xcac, 15, 100},
-	    {::civ3::source_literals::str_limit_domp.ptr().addr, 0xcb0, 15, 100},         {::civ3::source_literals::str_limit_wonder.ptr().addr, 0xcb4, 0, 100},
-	    {::civ3::source_literals::str_limit_kills.ptr().addr, 0xcb8, 0, 100},         {::civ3::source_literals::str_limit_advance.ptr().addr, 0xcbc, 0, 100},
-	    {::civ3::source_literals::str_limit_conquest.ptr().addr, 0xcc0, 0, 1000},     {::civ3::source_literals::str_limit_vploc.ptr().addr, 0xcc4, 0, 100},
-	    {::civ3::source_literals::str_limit_vpcap.ptr().addr, 0xcc8, 0, 10000},       {::civ3::source_literals::str_limit_goldcap.ptr().addr, 0xccc, 0, 10000},
+	    {::civ3::source_literals::str_limit_elim.ptr(), 0xca0, 1, 10},           {::civ3::source_literals::str_limit_city.ptr(), 0xca4, 2000, 50000},
+	    {::civ3::source_literals::str_limit_civ.ptr(), 0xca8, 5000, 500000},     {::civ3::source_literals::str_limit_domt.ptr(), 0xcac, 15, 100},
+	    {::civ3::source_literals::str_limit_domp.ptr(), 0xcb0, 15, 100},         {::civ3::source_literals::str_limit_wonder.ptr(), 0xcb4, 0, 100},
+	    {::civ3::source_literals::str_limit_kills.ptr(), 0xcb8, 0, 100},         {::civ3::source_literals::str_limit_advance.ptr(), 0xcbc, 0, 100},
+	    {::civ3::source_literals::str_limit_conquest.ptr(), 0xcc0, 0, 1000},     {::civ3::source_literals::str_limit_vploc.ptr(), 0xcc4, 0, 100},
+	    {::civ3::source_literals::str_limit_vpcap.ptr(), 0xcc8, 0, 10000},       {::civ3::source_literals::str_limit_goldcap.ptr(), 0xccc, 0, 10000},
 	};
 	// The turn limit, the time and the points: the entry's key set by the
 	// popup's own function or its virtual slot, the value in the screen's
 	// text.
-	const auto ask = [&](uint32_t key, bool virtual_text, uint32_t label_offset, Field<int32_t> value, int32_t most) {
-		if (virtual_text) entry.popup().set_script_text_at(c, depth, script_path(c).addr, key, -1, 0, Popup::cancel | 0x4, 0);
-		else direct_at<popup_form_set_text>(c, depth, entry.popup(), script_path(c).addr, key, -1, 0, Popup::cancel | 0x4, 0);
+	const auto ask = [&](gaddr<const char> key, bool virtual_text, uint32_t label_offset, Field<int32_t> value, int32_t most) {
+		if (virtual_text) entry.popup().set_script_text_at(c, depth, script_path(c).ptr(), key, -1, 0, Popup::cancel | 0x4, 0);
+		else direct_at<popup_form_set_text>(c, depth, entry.popup(), script_path(c).ptr(), key, -1, nullptr, Popup::cancel | 0x4, nullptr);
 		self.text().bytes()[0] = 0;
-		crt::write_decimal(c, self.text().addr, value);
+		crt::write_decimal(c, self.text().ptr().as<char>(), value);
 		civ3::direct_at<civ3::ui::text_field_group_add>(c, depth,
-			entry.popup().choices_storage().text_fields(), label(label_offset), self.text().addr, 0x14);
-		if (show(entry.addr) != 0) return;
+			entry.popup().choices_storage().text_fields(), label(label_offset), self.text().ptr(), 0x14);
+		if (show(entry.popup()) != 0) return;
 		int32_t n;
 		if (entered(n) && n <= most) value = n;
 	};
@@ -644,33 +641,33 @@ void command_limits(rc::Cpu& c, MpSession self) {
 		}
 		const bool own = hosts() && ((setup.default_victory_conditions() && setup.use_default_rules()) ||
 		                             game.game_kind() == 3);
-		civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, civ3::Popup(c, form), civ3::script_path(c).addr,
-			own ? ::source_literals::str_mp_end_game_limits_server.ptr().addr : ::source_literals::str_mp_end_game_limits.ptr().addr,
-			-1, 0, Popup::cancel, 0);
+		civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, form, civ3::script_path(c).ptr(),
+			own ? ::source_literals::str_mp_end_game_limits_server.ptr() : ::source_literals::str_mp_end_game_limits.ptr(),
+			-1, nullptr, Popup::cancel, nullptr);
 		const int32_t preset = own ? 0 : -1;
-		Popup(c, form).preset() = preset;
+		form.preset() = preset;
 		const bool host = hosts();
 		int32_t picked = show(form);
 		if (!host || preset == -1) picked = -1;
 		if (!hosts()) break;
 		if (picked == 0) {
-			ask(::civ3::source_literals::str_limit_turn.ptr().addr, false, 0x758, game.turn_limit(), 1000);
+			ask(::civ3::source_literals::str_limit_turn.ptr(), false, 0x758, game.turn_limit(), 1000);
 		} else if (picked == 1) {
-			ask(::source_literals::str_limit_time.ptr().addr, false, 0x90, game.time_limit(), INT32_MAX);
+			ask(::source_literals::str_limit_time.ptr(), false, 0x90, game.time_limit(), INT32_MAX);
 		} else if (picked == 2) {
-			ask(::civ3::source_literals::str_limit_vp.ptr().addr, true, 0x74c, game.victory_points(), INT32_MAX);
+			ask(::civ3::source_literals::str_limit_vp.ptr(), true, 0x74c, game.victory_points(), INT32_MAX);
 		} else if (picked >= 3 && picked <= 14) {
 			const Limit& limit = limits[picked - 3];
 			::civ3::Bytes(c, key_at).strcpy(::civ3::Bytes(c, limit.key));
 			::civ3::Bytes(c, label_at).strcpy(::civ3::Bytes(c, label(limit.label)));
 			Field<int32_t> value = victory[picked - 3];
 			if (value == -1) break;
-			Popup(c, entry.addr).set_script_text_at(c, depth, civ3::script_path(c).addr, key_at, -1, 0, Popup::cancel | 0x4, 0);
+			entry.as<Popup>().set_script_text_at(c, depth, civ3::script_path(c).ptr(), key_at, -1, 0, Popup::cancel | 0x4, 0);
 			civ3::temp_str(c).bytes()[0] = 0;
-			crt::write_decimal(c, civ3::temp_str(c).addr, value);
+			crt::write_decimal(c, civ3::temp_str(c).ptr().as<char>(), value);
 			civ3::direct_at<civ3::ui::text_field_group_add>(c, depth,
-				entry.popup().choices_storage().text_fields(), label_at, civ3::temp_str(c).addr, 0x14);
-			if (show(entry.addr) != 0) continue;
+				entry.popup().choices_storage().text_fields(), label_at, civ3::temp_str(c).ptr(), 0x14);
+			if (show(entry.popup()) != 0) continue;
 			int32_t n;
 			if (!entered(n)) continue;
 			value = n < limit.least ? limit.least : n > limit.most ? limit.most : n;
@@ -688,8 +685,8 @@ void mp_session_command(rc::Cpu& c, MpSession self, int32_t id) {
 	constexpr uint32_t depth = command_depth;
 	const auto local = [&] { return local_slot(c, depth); };
 	const auto drop = [&](int32_t k, uint32_t id_of) {
-		civ3::direct_at<civ3::net::session_player_left>(c, depth, civ3::net::MpSession(c, self.addr),
-			mp_player::record(c, k).name().addr, id_of);
+		civ3::direct_at<civ3::net::session_player_left>(c, depth, self.as<civ3::net::MpSession>(),
+			mp_player::record(c, k).name().ptr(), id_of);
 	};
 	if (id == 0x10) {
 		command_limits(c, self);
@@ -702,7 +699,7 @@ void mp_session_command(rc::Cpu& c, MpSession self, int32_t id) {
 		drop(local(), own_id);
 		self.result() = 0;
 		civ3::direct_at<civ3::game::play_sound_effect>(c, depth, 1);
-		::civ3::Window(c, self.addr).end_modal_at(c, depth);
+		self.as<::civ3::Window>().end_modal_at(c, depth);
 	} else if (id >= 0) {
 		// The host's kick of the player in row id: where the player has
 		// unknown_73f6c and every other machine unknown_73f9c (or neither
@@ -724,9 +721,9 @@ void mp_session_command(rc::Cpu& c, MpSession self, int32_t id) {
 			civ3::direct_at<civ3::game::play_sound_effect>(c, depth, 0x25);
 			return;
 		}
-		const uint32_t popup = civ3::direct_at<civ3::ui::get_popup_form>(c, depth).addr;
-		Popup(c, popup).set_script_text_at(c, depth, civ3::script_path(c).addr, self.unknown_73f6c()[u32(k)] ? ::source_literals::str_mp_no_kick_while_loading.ptr().addr : ::source_literals::str_mp_no_kick_while_joining.ptr().addr, -1, 0, 0, 0);
-		direct_at<popup_show>(c, depth, Popup(c, popup), 0, 0);
+		const Popup popup = Popup(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
+		popup.set_script_text_at(c, depth, civ3::script_path(c).ptr(), self.unknown_73f6c()[u32(k)] ? ::source_literals::str_mp_no_kick_while_loading.ptr() : ::source_literals::str_mp_no_kick_while_joining.ptr(), -1, 0, 0, 0);
+		direct_at<popup_show>(c, depth, popup, 0, 0);
 	}
 }
 

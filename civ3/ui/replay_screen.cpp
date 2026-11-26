@@ -83,15 +83,15 @@ CIV3_GLOBAL(interface_sounds, interface_sounds, embed<SoundProxy>[63]);
 
 // A label of the text labels' table (civ3/include/civ3/game/labels.h), as
 // the text buffer checks it.
-uint32_t label(rc::Cpu& c, uint32_t depth, uint32_t offset) {
+gaddr<char> label(rc::Cpu& c, uint32_t depth, uint32_t offset) {
 	return direct_at<engine::text_buffer_check_ptr>(c, depth, the_text_buffer(c),
-		text_labels(c)[offset / sizeof(gaddr<const char>)].get()).addr;
+		text_labels(c)[offset / sizeof(gaddr<const char>)].get());
 }
 // The text buffer (temp_str) made a label's text.
 void set_temp(rc::Cpu& c, uint32_t depth, uint32_t offset) {
 	civ3::temp_str(c).bytes()[0] = 0;
-	const uint32_t text = label(c, depth, offset);
-	Bytes(c, temp_str(c).addr).strcat(Bytes(c, text));
+	const gaddr<char> text = label(c, depth, offset);
+	civ3::bytes_of(temp_str(c)).strcat(Bytes(c, text));
 }
 
 // The event list's rows emptied, as the originals inline the name list's
@@ -103,7 +103,7 @@ void clear_rows_inline(rc::Cpu& c, NameList rows) { name_list_clear(c, rows); }
 // The log's first turn shown again, its events emptied, inlined or by the
 // clear's call, and the list's selection, top row and lines none.
 void restart(rc::Cpu& c, uint32_t depth, B self, bool inline_clear) {
-	self.turn().set(direct_at<replay::first_turn_caught_up>(c, depth, the_replay(c), self.view().addr));
+	self.turn().set(direct_at<replay::first_turn_caught_up>(c, depth, the_replay(c), self.view().ptr()));
 	const NameList rows = self.events().base().rows();
 	if (inline_clear) clear_rows_inline(c, rows);
 	else direct_at<name_list_clear>(c, depth, rows);
@@ -117,10 +117,10 @@ bool inside(B self, uint32_t rect, int32_t x, int32_t y) {
 	return x >= r.left() && x <= r.right() && y <= r.bottom() && y >= r.top();
 }
 
-void refresh(rc::Cpu& c, uint32_t depth, B self) { ::civ3::Window(c, self.addr).refresh_at(c, depth); }
+void refresh(rc::Cpu& c, uint32_t depth, B self) { self.as<::civ3::Window>().refresh_at(c, depth); }
 void sound(rc::Cpu& c, uint32_t depth, uint32_t id) { direct_at<game::play_sound_effect>(c, depth, id); }
 
-int32_t turn_number(B self) { return ReplayTurn(self.mem, self.turn().get()).turn(); }
+int32_t turn_number(B self) { return self.turn()->turn(); }
 
 // The log's last turn's number, which the original asks before it reads the
 // turn shown's (0x0058d46a, 0x0058d4a7, 0x0058dcd8, 0x0058dd15): its catch-up
@@ -130,37 +130,37 @@ int32_t last_turn(rc::Cpu& c, uint32_t depth) { return direct_at<replay::last_tu
 } // namespace
 
 void replay_screen_destruct(rc::Cpu& c, B self) {
-	self.form().window().vtable() = CIV3_VTABLE(replay_screen_vtable).addr;
-	self.form().surface().vtable() = CIV3_VTABLE(replay_screen_part_vtable).addr;
-	direct<map_view_destruct>(c, self.view().addr);
+	self.form().window().vtable() = CIV3_VTABLE(replay_screen_vtable);
+	self.form().surface().vtable() = CIV3_VTABLE(replay_screen_part_vtable);
+	direct<map_view_destruct>(c, self.view());
 	// The check box's and the list box's destructors, inlined: their own
 	// part's, then their list part's and their form's.
 	const CheckBox box = self.locate();
 	civ3::direct<civ3::ui::check_box_destruct>(c, box.complete_form());
 	civ3::direct<civ3::ui::list_part_destruct>(c, box.complete_list());
 	direct<engine::form_destruct>(c, box.complete_form());
-	destruct_button_inline(c, self.exit().addr);
+	destruct_button_inline(c, self.exit());
 	const ListBox events = self.events();
 	direct<list_box_destruct>(c, events.standalone_form());
 	civ3::direct<civ3::ui::list_part_destruct>(c, events.standalone_part());
 	direct<engine::form_destruct>(c, events.standalone_form());
-	civ3::direct<civ3::ui::picker_destruct>(c, civ3::Picker(c, self.picker().addr));
-	destruct_sprite(c, self.progress().addr);
+	civ3::direct<civ3::ui::picker_destruct>(c, civ3::cast<civ3::Picker>(c, self.picker()));
+	destruct_sprite(c, self.progress());
 	for (uint32_t k = 5; k-- > 0;)
-		direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(self.buttons()[3 * k].addr), Sprite::size, 3,
-		                                           code_of<&engine::sprite_destruct>().addr);
-	destruct_sprite(c, self.background().addr);
+		direct<crt::eh_vector_destructor_iterator>(c, self.buttons()[3 * k].ptr(), Sprite::size, 3,
+		                                           code_of<&engine::sprite_destruct>());
+	destruct_sprite(c, self.background());
 	direct<engine::form_destruct>(c, self.form());
 }
 
 B replay_screen_delete(rc::Cpu& c, B self, uint32_t flags) {
 	direct<replay_screen_destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
 	return self;
 }
 
-B replay_screen_surface_delete(rc::Cpu& c, uint32_t surface, uint32_t flags) {
-	return direct<replay_screen_delete>(c, B(c, Form::from_surface(Surface(c, surface)).addr), flags);
+B replay_screen_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags) {
+	return direct<replay_screen_delete>(c, Form::from_surface(surface).as<B>(), flags);
 }
 
 void replay_screen_show(rc::Cpu& c, B self) {
@@ -180,10 +180,10 @@ void replay_screen_show(rc::Cpu& c, B self) {
 	rect(B::rewind_rect, 0x127, 0x188, 0x164, 0x1a5);
 	rect(B::map_rect, 0x127, 0x8e, 0x2d1, 0x158);
 	sound(c, depth, sound_open);
-	direct_at<window_open>(c, depth, Window(c, self.addr), 0u);
-	::civ3::Window(c, self.exit().addr).open_at(c, depth, 0);
+	direct_at<window_open>(c, depth, self.as<Window>(), 0u);
+	self.exit().as<::civ3::Window>().open_at(c, depth, 0);
 	direct_at<close_popups>(c, depth, false);
-	::civ3::Window(c, self.addr).run_at(c, depth, 0, 0, 0);
+	self.as<::civ3::Window>().run_at(c, depth, 0, 0, 0);
 }
 
 void replay_screen_set_up(rc::Cpu& c, B self) {
@@ -200,22 +200,22 @@ void replay_screen_set_up(rc::Cpu& c, B self) {
 	self.tipped() = B::none;
 	self.drawn() = 0;
 	self.closing() = 0;
-	direct_at<engine::window_create>(c, depth, self.form(), left, top, 0x400, 0x300, 0, 0x20,
-		Window(c, the_main_screen(c).addr), Window(c, 0), engine::WindowFrameMetrics(c, 0));
-	const auto read = [&](uint32_t name) {
-		const uint32_t path =
-		    direct_at<paths::scenario_resolve>(c, depth, civ3::the_scenario(c), gaddr<const char>(name), true).addr;
-		direct_at<engine::pcx_read>(c, depth, surface, path, 0, 0, 0x100, 2);
+	direct_at<engine::window_create>(c, depth, self.form(), left, top, 0x400, 0x300, nullptr, 0x20,
+		the_main_screen(c).as<Window>(), Window::none(c), engine::WindowFrameMetrics::none(c));
+	const auto read = [&](gaddr<const char> name) {
+		const gaddr<char> path =
+		    direct_at<paths::scenario_resolve>(c, depth, civ3::the_scenario(c), gaddr<const char>(name), true);
+		direct_at<engine::pcx_read>(c, depth, surface, path, civ3::Palette::none(c), 0, 0x100, 2);
 	};
 	const auto cut = [&](Sprite sprite, int32_t x, int32_t y, int32_t width, int32_t height) {
 		direct_at<engine::sprite_from_surface>(c, depth, sprite, surface, x, y, width, height, 1, 1);
 	};
-	read(::source_literals::str_replay_background.ptr().addr);
+	read(::source_literals::str_replay_background.ptr());
 	cut(self.background(), 0, 0, 0x400, 0x300);
 	direct_at<engine::surface_release>(c, depth, surface);
 	// The buttons' pictures: each button's column of the file, its states
 	// a row each, 0x1e apart.
-	read(::source_literals::str_replay_nav.ptr().addr);
+	read(::source_literals::str_replay_nav.ptr());
 	for (int32_t y = 1, row = 0; y < 0x5b; y += 0x1e, ++row) {
 		cut(self.buttons()[B::back_pictures + u32(row)], 1, y, 0x34, 0x1d);
 		cut(self.buttons()[B::play_pictures + u32(row)], 0x36, y, 0x2c, 0x1d);
@@ -224,7 +224,7 @@ void replay_screen_set_up(rc::Cpu& c, B self) {
 		cut(self.buttons()[B::rewind_pictures + u32(row)], 0xc6, y, 0x3d, 0x1d);
 	}
 	// The progress bar's, the whole of its file.
-	read(::source_literals::str_replay_progressbar.ptr().addr);
+	read(::source_literals::str_replay_progressbar.ptr());
 	int32_t width = 0, height = 0;
 	if (const JglSurface image = drawing_surface(c, surface)) {
 		height = image.height_at(c, depth);
@@ -250,11 +250,11 @@ void replay_screen_set_up(rc::Cpu& c, B self) {
 	direct_at<map_view_lay_out>(c, depth, self.view(), 0x1aa, 0xca, uint8_t{0});
 	self.playing() = 0;
 	self.stepped_at() = 0;
-	self.turn().set(direct_at<replay::first_turn_caught_up>(c, depth, the_replay(c), self.view().addr));
+	self.turn().set(direct_at<replay::first_turn_caught_up>(c, depth, the_replay(c), self.view().ptr()));
 	direct_at<victory_status_set_up>(c, depth, net::screens::victory_status(c), true);
 	// The picker's drop list emptied, its selection, top row and lines none.
 	const Picker picker = self.the_picker();
-	const ListBox drop(c, picker.drop().addr);
+	const ListBox drop = picker.drop().as<ListBox>();
 	direct_at<name_list_clear>(c, depth, drop.base().rows());
 	drop.base().selected() = 0;
 	drop.top() = 0;
@@ -263,53 +263,53 @@ void replay_screen_set_up(rc::Cpu& c, B self) {
 	// under the rules that count them.
 	const auto measure = [&](uint32_t offset, int32_t id) {
 		set_temp(c, depth, offset);
-		direct_at<picker_add>(c, depth, picker, temp_str(c).addr, id);
+		direct_at<picker_add>(c, depth, picker, temp_str(c).ptr(), id);
 	};
 	measure(labels::power, 1);
 	measure(labels::score, 2);
 	measure(labels::culture, 3);
 	if (the_game(c).flags() & victory_point_rules) measure(labels::victory_points, 4);
 	direct_at<picker_create>(c, depth, picker, 0x182, 0x1b6, 0x64, 0x5a, self.form().window(), 0);
-	civ3::direct_at<civ3::ui::picker_select>(c, depth, civ3::Picker(c, picker.addr),
+	civ3::direct_at<civ3::ui::picker_select>(c, depth, picker,
 		net::screens::victory_status(c).page());
-	const auto font = [&](uint32_t size) { return civ3::ui::font_get_at(c, depth, static_cast<int32_t>(size), 0, 0).addr; };
+	const auto font = [&](uint32_t size) { return civ3::ui::font_get_at(c, depth, static_cast<int32_t>(size), 0, 0); };
 	const DrawingFont no_font{c, 0};
-	direct_at<engine::surface_set_font>(c, depth, picker.field().form().surface(), DrawingFont(c, font(0xc)),
+	direct_at<engine::surface_set_font>(c, depth, picker.field().form().surface(), font(0xc),
 		no_font, no_font, no_font);
-	civ3::direct_at<civ3::ui::picker_reset>(c, depth, civ3::Picker(c, picker.addr));
+	civ3::direct_at<civ3::ui::picker_reset>(c, depth, picker);
 	self.rows() = 0;
 	direct_at<engine::tooltip_hide>(c, depth);
-	direct_at<engine::sprite_draw>(c, depth, self.background(), self.form().surface(), 0, 0, Palette(c, 0));
+	direct_at<engine::sprite_draw>(c, depth, self.background(), self.form().surface(), 0, 0, Palette::none(c));
 	// The location check box, checked, of no text: "Show event location"
 	// is drawn beside it (replay_screen_draw).
 	const CheckBox box = self.locate();
-	civ3::direct_at<civ3::ui::check_box_reset>(c, depth, civ3::CheckBox(c, box.addr));
-	civ3::direct_at<civ3::ui::list_part_set_bounds>(c, depth, civ3::ListBoxBase(c, box.base().addr), 0x217, 0x1b6,
+	civ3::direct_at<civ3::ui::check_box_reset>(c, depth, box);
+	civ3::direct_at<civ3::ui::list_part_set_bounds>(c, depth, box.base(), 0x217, 0x1b6,
 		0x10, 0x10, 0);
-	civ3::direct_at<civ3::ui::check_box_set_text>(c, depth, civ3::CheckBox(c, box.addr),
-		::civ3::source_literals::str_none.ptr().addr, 0, 1);
+	civ3::direct_at<civ3::ui::check_box_set_text>(c, depth, box,
+		::civ3::source_literals::str_none.ptr(), 0, 1);
 	box.base().attach_to_at(c, depth, self.form().window(), 0x217, 0x1b6, 0x1000120);
-	::civ3::Window(c, box.window().addr).open_at(c, depth, 0);
-	civ3::direct_at<civ3::ui::check_box_set_checked>(c, depth, civ3::CheckBox(c, box.addr), 1);
-	::civ3::Window(c, box.window().addr).refresh_at(c, depth);
-	box.window().window().event_hooks()[3] = interface_sounds(c)[check_box_sound].addr;
+	box.window().as<::civ3::Window>().open_at(c, depth, 0);
+	civ3::direct_at<civ3::ui::check_box_set_checked>(c, depth, box, 1);
+	box.window().as<::civ3::Window>().refresh_at(c, depth);
+	box.window().window().event_hooks()[3] = interface_sounds(c)[check_box_sound].ptr().as<WindowEventHook>();
 	// The event list: rows of 0x14, black, the chosen row's fill a light
 	// yellow (RGB555's: the original asks jgl's IsRGB565, slot 0xb4, before
 	// each colour, which answers 0, jgl/include/jgl/surface.h).
 	const ListBox events = self.events();
-	civ3::direct_at<civ3::ui::list_box_clear>(c, depth, civ3::ListBox(c, events.addr));
-	civ3::direct_at<civ3::ui::list_part_set_bounds>(c, depth, civ3::ListBoxBase(c, events.base().addr), 0x212, 0x1d4,
+	civ3::direct_at<civ3::ui::list_box_clear>(c, depth, events);
+	civ3::direct_at<civ3::ui::list_part_set_bounds>(c, depth, events.base(), 0x212, 0x1d4,
 		0x140, 0xd0, 0);
 	events.selecting() = 1;
 	events.base().unknown_4c() = 0x14;
-	const uint32_t f1 = font(0xe), f2 = font(0xe), f3 = font(0xe);
-	civ3::direct_at<civ3::ui::list_part_set_fonts>(c, depth, civ3::ListBoxBase(c, events.base().addr),
-		civ3::DrawingFont(c, f3), f2, f1);
-	civ3::direct_at<civ3::ui::list_set_normal_text_style>(c, depth, civ3::ListBoxBase(c, events.base().addr),
+	const DrawingFont f1 = font(0xe), f2 = font(0xe), f3 = font(0xe);
+	civ3::direct_at<civ3::ui::list_part_set_fonts>(c, depth, events.base(),
+		f3, f2, f1);
+	civ3::direct_at<civ3::ui::list_set_normal_text_style>(c, depth, events.base(),
 		static_cast<int32_t>(0x80000000), static_cast<int32_t>(0xffffffff), 1, 1);
-	civ3::direct_at<civ3::ui::list_set_selected_text_style>(c, depth, civ3::ListBoxBase(c, events.base().addr),
+	civ3::direct_at<civ3::ui::list_set_selected_text_style>(c, depth, events.base(),
 		static_cast<int32_t>(0x80000000), static_cast<int32_t>(0xffffffff), 1, 1);
-	civ3::direct_at<civ3::ui::list_set_alternate_text_style>(c, depth, civ3::ListBoxBase(c, events.base().addr),
+	civ3::direct_at<civ3::ui::list_set_alternate_text_style>(c, depth, events.base(),
 		static_cast<int32_t>(0x80000000), static_cast<int32_t>(0xffffffff), 1, 1);
 	events.unknown_18() = static_cast<int32_t>(0x80000000u);
 	events.row_color() = 0x80007fdbu;
@@ -320,7 +320,7 @@ void replay_screen_set_up(rc::Cpu& c, B self) {
 	events.window().window().flags() |= 0x80008;
 	events.unknown_44() = 0;
 	events.base().attach_to_at(c, depth, self.form().window(), 0x212, 0x1d4, 0x20);
-	::civ3::Window(c, events.window().addr).open_at(c, depth, 0);
+	events.window().as<::civ3::Window>().open_at(c, depth, 0);
 	// The histograph's lines: opaque, a dark yellow (RGB555's, as above),
 	// three pixels wide.
 	direct_at<engine::opengl_init>(c, depth, the_line_renderer(c), self.form().surface());
@@ -329,12 +329,12 @@ void replay_screen_set_up(rc::Cpu& c, B self) {
 	direct_at<engine::opengl_set_line_width>(c, depth, the_line_renderer(c), 3);
 	// The Exit button, the advisors' close button's pictures.
 	const Button exit = self.exit();
-	civ3::direct_at<civ3::ui::button_create>(c, depth, civ3::Button(c, exit.addr), 0, 0, 0x3b8, 0x2ce, 0x48, 0x30,
-		self.addr, 0);
-	for (uint32_t k = 0; k < 3; ++k) exit.images()[k] = advisor_close_sprites(c)[k].addr;
+	civ3::direct_at<civ3::ui::button_create>(c, depth, exit, nullptr, 0, 0x3b8, 0x2ce, 0x48, 0x30,
+		self.ptr(), 0);
+	for (uint32_t k = 0; k < 3; ++k) exit.images()[k] = advisor_close_sprites(c)[k];
 	set_temp(c, depth, labels::exit_word);
-	civ3::direct_at<civ3::ui::button_set_tooltip>(c, depth, civ3::Button(c, exit.addr), civ3::temp_str(c).addr);
-	::civ3::Window(c, exit.addr).close_at(c, depth);
+	civ3::direct_at<civ3::ui::button_set_tooltip>(c, depth, exit, civ3::temp_str(c).ptr());
+	exit.as<::civ3::Window>().close_at(c, depth);
 	direct_at<engine::surface_destruct>(c, depth, surface);
 }
 
@@ -371,8 +371,8 @@ void replay_screen_mouse_move(rc::Cpu& c, B self, int32_t x, int32_t y) {
 		tip.right() = x + 0x14;
 		tip.bottom() = y - 0xa;
 		direct_at<engine::window_invalidate>(c, depth, self.form().window(), tip);
-		Bytes(c, temp_str(c).addr).strcpy(Bytes(c, label(c, depth, t.label)));
-		direct_at<engine::window_show_tip>(c, depth, self.form().window(), temp_str(c).addr, tip);
+		civ3::bytes_of(temp_str(c)).strcpy(Bytes(c, label(c, depth, t.label)));
+		direct_at<engine::window_show_tip>(c, depth, self.form().window(), temp_str(c).ptr(), tip);
 		return;
 	}
 	const int32_t was = self.tipped();
@@ -386,7 +386,7 @@ void replay_screen_mouse_move(rc::Cpu& c, B self, int32_t x, int32_t y) {
 void replay_screen_left_up(rc::Cpu& c, B self, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0x10;
 	direct_at<engine::tooltip_hide>(c, depth);
-	civ3::direct_at<civ3::ui::picker_close>(c, depth, civ3::Picker(c, self.picker().addr));
+	civ3::direct_at<civ3::ui::picker_close>(c, depth, civ3::cast<civ3::Picker>(c, self.picker()));
 	const Replay log = the_replay(c);
 	const MapView view = self.view();
 	if (inside(self, B::back_rect, x, y)) {
@@ -462,8 +462,8 @@ uint32_t replay_screen_tick(rc::Cpu& c, B self) {
 	const auto close = [&] {
 		self.playing() = 0;
 		restart(c, depth, self, true);
-		::civ3::Window(c, self.addr).end_modal_at(c, depth);
-		::civ3::Window(c, self.addr).close_at(c, depth);
+		self.as<::civ3::Window>().end_modal_at(c, depth);
+		self.as<::civ3::Window>().close_at(c, depth);
 	};
 	if (self.playing() && !self.popup_open()) {
 		if (self.closing()) {

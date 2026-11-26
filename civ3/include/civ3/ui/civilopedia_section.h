@@ -52,7 +52,7 @@ void civilopedia_section_destruct(rc::Cpu& c, CivilopediaSection self);
 // entry opened; else the head's letter becomes the entry's name's first
 // (without a leading "THE "), which the history's step keeps, and the
 // alphabet is redrawn.
-void civilopedia_section_draw_row(rc::Cpu& c, uint32_t form, int32_t id, int32_t row, int32_t left, int32_t top);
+void civilopedia_section_draw_row(rc::Cpu& c, Form form, int32_t id, int32_t row, int32_t left, int32_t top);
 void civilopedia_section_choose(rc::Cpu& c, int32_t id);
 
 // Its page (0x004d5fc0): the head as an entry's; the history's step's
@@ -65,7 +65,7 @@ void civilopedia_section_page(rc::Cpu& c, CivilopediaSection self);
 // Its pictures (0x004d68b0, 0x004d6ac0): its section's, of
 // art\Civilopedia\Icons.
 void civilopedia_section_picture(rc::Cpu& c, CivilopediaSection self, int32_t x, int32_t y);
-void civilopedia_section_icon(rc::Cpu& c, CivilopediaSection self, int32_t x, int32_t y, uint32_t form);
+void civilopedia_section_icon(rc::Cpu& c, CivilopediaSection self, int32_t x, int32_t y, Form form);
 
 // Its page left (0x004d6d20): nothing chosen, its list's window closed.
 void civilopedia_section_leave(rc::Cpu& c, CivilopediaSection self);

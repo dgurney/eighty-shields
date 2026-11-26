@@ -99,9 +99,9 @@ int32_t main_screen_draw_goto_path(rc::Cpu& c, MainScreen self, int32_t to_x, in
 			the_trade_net(c), x, y, 1);
 		if (step <= 0) {
 			// Only the second point's x is kept in its slot.
-			civ3::direct_at<civ3::ui::main_screen_tile_to_point>(c, depth, civ3::MainScreen(c, self.addr),
+			civ3::direct_at<civ3::ui::main_screen_tile_to_point>(c, depth, self,
 				self.drag()[0], self.drag()[1], px2.ptr(), prev_x.ptr());
-			civ3::direct_at<civ3::ui::main_screen_tile_to_point>(c, depth, civ3::MainScreen(c, self.addr), x, y,
+			civ3::direct_at<civ3::ui::main_screen_tile_to_point>(c, depth, self, x, y,
 				next_x.ptr(), next_y.ptr());
 			const int32_t x1 = px2.get() + half_width(c, depth), y1 = prev_x.get() + half_height(c, depth);
 			next_x = next_x.get() + half_width(c, depth);
@@ -128,13 +128,13 @@ int32_t main_screen_draw_goto_path(rc::Cpu& c, MainScreen self, int32_t to_x, in
 		}
 		next_y = ny;
 		if (civ3::direct_at<civ3::ui::main_screen_tile_on_screen>(c, depth,
-			civ3::MainScreen(c, self.addr), x, prev_y.get(), 0, 0) ||
+			self, x, prev_y.get(), 0, 0) ||
 		    civ3::direct_at<civ3::ui::main_screen_tile_on_screen>(c, depth,
-		    civ3::MainScreen(c, self.addr), nx, ny, 0, 0)) {
-			civ3::direct_at<civ3::ui::main_screen_tile_to_point>(c, depth, civ3::MainScreen(c, self.addr),
+		    self, nx, ny, 0, 0)) {
+			civ3::direct_at<civ3::ui::main_screen_tile_to_point>(c, depth, self,
 				prev_x.get(), prev_y.get(), px1.ptr(),
 				py1.ptr());
-			civ3::direct_at<civ3::ui::main_screen_tile_to_point>(c, depth, civ3::MainScreen(c, self.addr), nx, ny,
+			civ3::direct_at<civ3::ui::main_screen_tile_to_point>(c, depth, self, nx, ny,
 				px2.ptr(), py2.ptr());
 			draw_step(c, depth, self, px1, py1, px2, py2);
 		}
@@ -154,16 +154,16 @@ void main_screen_draw_goto_marker(rc::Cpu& c, MainScreen, int32_t x, int32_t y) 
 	const Palette palette = direct_at<engine::animation_player_palette>(c, depth, animation, self.screen_player().get());
 	direct_at<engine::animation_decode_frame>(c, depth, animation, 5, 1);
 	const Surface screen = self.surface(), turn = self.turn_window().surface();
-	const uint32_t shades = civ3::the_scenario(c).explosion_palette().get();
-	const auto sprite = [&] { return Sprite(c, civ3::direct_at<civ3::engine::flc_player_sprite>(c, depth,
+	const gaddr<uint8_t> shades = civ3::the_scenario(c).explosion_palette().get();
+	const auto sprite = [&] { return (civ3::direct_at<civ3::engine::flc_player_sprite>(c, depth,
 		animation.player())); };
 	const int32_t height = sprite().height(), width = sprite().width();
 	if (!civ3::the_scenario(c).map_zoomed().get()) {
-		civ3::direct_at<civ3::engine::sprite_draw_blended>(c, depth, civ3::Sprite(c, sprite().addr),
+		civ3::direct_at<civ3::engine::sprite_draw_blended>(c, depth, sprite(),
 			screen, turn, u32(x - (width >> 1)), u32(y - (height >> 1)), shades,
 			palette);
 	} else {
-		civ3::direct_at<civ3::engine::sprite_draw_blended_scaled>(c, depth, civ3::Sprite(c, sprite().addr),
+		civ3::direct_at<civ3::engine::sprite_draw_blended_scaled>(c, depth, sprite(),
 			screen, turn, u32(x - (width >> 2)), u32(y - (height >> 2)), 1, 1,
 			2, shades, palette);
 	}
@@ -175,10 +175,10 @@ void main_screen_goto_path(rc::Cpu& c, MainScreen self) {
 	constexpr uint32_t depth = 0x68;
 	const Frame frame(c);
 	const Local<int32_t> px = frame.local<int32_t>(0x54), py = frame.local<int32_t>(0x58);
-	const uint32_t digits = frame.local<char[4]>(0x50).addr;
+	const gaddr<char> digits = frame.local<char[4]>(0x50).ptr();
 	const int32_t to_x = self.drag()[2], to_y = self.drag()[3];
 	int32_t cost = direct_at<main_screen_draw_goto_path>(c, depth, self, to_x, to_y);
-	civ3::direct_at<civ3::ui::main_screen_tile_to_point>(c, depth, civ3::MainScreen(c, self.addr), to_x, to_y, px.ptr(),
+	civ3::direct_at<civ3::ui::main_screen_tile_to_point>(c, depth, self, to_x, to_y, px.ptr(),
 		py.ptr());
 	const int32_t hw = half_width(c, depth), hh = half_height(c, depth);
 	civ3::direct_at<civ3::ui::main_screen_draw_goto_marker>(c, depth, civ3::the_main_screen(c),
@@ -190,7 +190,7 @@ void main_screen_goto_path(rc::Cpu& c, MainScreen self) {
 	    civ3::Unit(c, self.current_unit()), can_redraw))) {
 		last_goto_x(c) = self.drag()[2];
 		last_goto_y(c) = self.drag()[3];
-		Animator(c, self.animator().addr).map_redraw() = 1;
+		civ3::cast<Animator>(c, self.animator()).map_redraw() = 1;
 	}
 	civ3::temp_str(c).bytes()[0] = 0;
 	// The turns: the cost less the moves left this turn, in whole turns of
@@ -200,18 +200,18 @@ void main_screen_goto_path(rc::Cpu& c, MainScreen self) {
 	if (cost > 0) {
 		const int32_t used = u.moves_used();
 		const int32_t left = civ3::direct_at<civ3::units::max_move_points>(c, depth,
-			civ3::Unit(c, u.addr)) - used;
+			u) - used;
 		const int32_t now = left < 0 ? 0 : left > 9999 ? 9999 : left;
-		cost = civ3::direct_at<civ3::units::max_move_points>(c, depth, civ3::Unit(c, u.addr)) + (cost - now) - 1;
+		cost = civ3::direct_at<civ3::units::max_move_points>(c, depth, u) + (cost - now) - 1;
 		const auto moves = civ3::direct_at<civ3::units::max_move_points>(c, depth,
-			civ3::Unit(c, u.addr));
+			u);
 		// An army without units under a road rate of 1 has none
 		// (units::max_move_points), which the original divides by.
 		if (moves == 0 || (cost == INT32_MIN && moves == -1)) civ3::divide_error(c, "main_screen_goto_path");
 		turns = cost / moves + 1;
 	}
-	crt::write_decimal(c, digits, turns);
-	const Bytes turns_text(c, temp_str(c).addr);
+	crt::write_decimal(c, digits.as<char>(), turns);
+	const Bytes turns_text = civ3::bytes_of(temp_str(c));
 	turns_text.strcat(Bytes(c, digits));
 	if (self.mode() == like_go_to) turns_text.strcat(::source_literals::str_plus.get());
 	const int32_t width = zoomed(c, depth) ? 0x40 : 0x80, height = zoomed(c, depth) ? 0x20 : 0x40;

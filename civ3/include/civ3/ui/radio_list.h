@@ -15,9 +15,9 @@ struct RadioListLayout {
 	vptr vbtable;                      // 0x00, radio_list_vbtable: the form at 0x28, the list's part at 0x5a0
 	// Its pictures, radio_list_defaults' first three words: a row not
 	// chosen, the chosen row and the row under the mouse.
-	uint32_t images[3];                // 0x04
-	uint32_t on_row;                   // 0x10, cdecl, called with the chosen row's index, or null
-	uint32_t on_choice;                // 0x14, cdecl, called with the chosen row's id, or null
+	gaddr<Sprite> images[3];           // 0x04
+	Code<void(int32_t), Convention::cdecl> on_row; // 0x10, cdecl, called with the chosen row's index, or null
+	Code<void(int32_t), Convention::cdecl> on_choice; // 0x14, cdecl, called with the chosen row's id, or null
 	// The text colours of the row under the mouse and of the chosen row:
 	// the list part's first colour, from the constructor.
 	int32_t hover_color;               // 0x18
@@ -43,10 +43,10 @@ struct RadioList : View<RadioList, RadioListLayout> {
 	CIV3_FIELDS(vbtable, images, on_row, on_choice, hover_color, chosen_color, sound, complete_form, complete_list)
 
 	static constexpr uint32_t form_at = 0x28, base_at = 0x5a0;
-	Form fixed_form() const { return {mem, addr + form_at}; }
-	ListBoxBase fixed_part() const { return {mem, addr + base_at}; }
-	static RadioList from_form(Form form) { return {form.mem, form.addr - form_at}; }
-	static RadioList from_part(ListBoxBase part) { return {part.mem, part.addr - base_at}; }
+	Form fixed_form() const { return member_at<Form>(form_at); }
+	ListBoxBase fixed_part() const { return member_at<ListBoxBase>(base_at); }
+	static RadioList from_form(Form form) { return civ3::containing<RadioList>(form, form_at); }
+	static RadioList from_part(ListBoxBase part) { return civ3::containing<RadioList>(part, base_at); }
 
 	// The virtual bases, which the vbtable's entries place.
 	Form window() const { return vbtable().virtual_base<Form>(1); }
@@ -54,7 +54,7 @@ struct RadioList : View<RadioList, RadioListLayout> {
 };
 
 struct RadioListDefaultsLayout {
-	uint32_t images[3];
+	gaddr<Sprite> images[3];
 	gaddr<const char> sound;
 };
 static_assert(offsetof(RadioListDefaultsLayout, sound) == 0xc);

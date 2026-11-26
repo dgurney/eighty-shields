@@ -34,7 +34,7 @@ namespace {
 
 PopupChoicesStorage delete_choices(rc::Cpu& c, PopupChoicesStorage self, uint32_t flags) {
 	popup_choices_destruct(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
 	return self;
 }
 

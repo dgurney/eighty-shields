@@ -7,6 +7,10 @@
 #include "civ3/engine/timer.h"
 
 namespace civ3 {
+struct Window;
+}
+
+namespace civ3 {
 
 struct DrawingFont;
 CIV3_GLOBAL(region_tip_font, region_tip_font, gaddr<DrawingFont>);
@@ -47,8 +51,8 @@ struct RegionEntry : View<RegionEntry, RegionEntryLayout> {
 struct RegionMapLayout {
 	vptr vtable;                       // 0x00
 	int32_t hover_id, hover_detail;    // 0x04
-	uint32_t owner;                    // 0x0c, the window whose tooltips it shows, set by hover
-	uint32_t font;                     // 0x10, the tooltips', or 0 for the default
+	gaddr<struct Window> owner;        // 0x0c, the window whose tooltips it shows, set by hover
+	gaddr<DrawingFont> font;           // 0x10, the tooltips', or 0 for the default
 	uint32_t unused_14;                // 0x14
 	int32_t color;                     // 0x18
 	uint32_t background;               // 0x1c
@@ -85,7 +89,7 @@ int32_t region_map_at_rect(rc::Cpu& c, RegionMap map, int32_t x, int32_t y,
 RegionEntry region_entry_construct(rc::Cpu& c, RegionEntry entry);
 void region_entry_clear(rc::Cpu& c, RegionEntry entry);
 void region_entry_destruct(rc::Cpu& c, RegionEntry entry);
-uint32_t region_entry_delete(rc::Cpu& c, RegionEntry entry, uint8_t flags);
+gaddr<void> region_entry_delete(rc::Cpu& c, RegionEntry entry, uint8_t flags);
 void region_map_initialize(rc::Cpu& c, RegionMap map);
 void region_map_clear(rc::Cpu& c, RegionMap map);
 RegionMap table_construct(rc::Cpu& c, RegionMap map);
@@ -96,10 +100,10 @@ int32_t region_map_add(rc::Cpu& c, RegionMap map, int32_t id, int32_t detail,
 	                  int32_t x, int32_t y, int32_t width, int32_t height, gaddr<const char> tooltip);
 
 void region_map_show_tip(rc::Cpu& c, RegionMap map, int32_t index);
-void region_map_hover(rc::Cpu& c, RegionMap map, int32_t id, int32_t detail, uint32_t owner);
+void region_map_hover(rc::Cpu& c, RegionMap map, int32_t id, int32_t detail, Window owner);
 void region_map_hide_tip(rc::Cpu& c, RegionMap map);
 void region_map_timer(rc::Cpu& c, int32_t index, RegionMap map);
-uint32_t table_delete(rc::Cpu& c, RegionMap map, uint8_t flags);
+RegionMap table_delete(rc::Cpu& c, RegionMap map, uint8_t flags);
 } // namespace ui
 } // namespace civ3
 

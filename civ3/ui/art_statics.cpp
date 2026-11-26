@@ -21,7 +21,7 @@ namespace {
 using namespace civ3;
 
 uint32_t at_exit(rc::Cpu& c, Code<uint32_t()> destroy) {
-	return direct<crt::atexit>(c, Code<void()>(destroy.addr));
+	return direct<crt::atexit>(c, Code<void()>(destroy));
 }
 
 uint32_t surface(rc::Cpu& c, Surface object, Code<uint32_t()> destroy) {
@@ -35,14 +35,14 @@ uint32_t surface_destroy(rc::Cpu& c, Surface object) {
 
 template <size_t N>
 uint32_t surfaces(rc::Cpu& c, Array<Surface, N> array, Code<uint32_t()> destroy) {
-	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(array.addr), Surface::size, N,
-		code_of<&engine::surface_construct>().addr, code_of<&engine::surface_destruct>().addr);
+	direct<crt::eh_vector_constructor_iterator>(c, array.ptr(), Surface::size, N,
+		code_of<&engine::surface_construct>(), code_of<&engine::surface_destruct>());
 	return at_exit(c, destroy);
 }
 template <size_t N>
 uint32_t surfaces_destroy(rc::Cpu& c, Array<Surface, N> array) {
-	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(array.addr), Surface::size, N,
-		code_of<&engine::surface_destruct>().addr);
+	direct<crt::eh_vector_destructor_iterator>(c, array.ptr(), Surface::size, N,
+		code_of<&engine::surface_destruct>());
 	return 0;
 }
 
@@ -59,14 +59,14 @@ uint32_t sprite_destroy(rc::Cpu& c, Sprite object) {
 
 template <size_t N>
 uint32_t sprites(rc::Cpu& c, Array<Sprite, N> array, Code<uint32_t()> destroy) {
-	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(array.addr), Sprite::size, N,
-		code_of<&engine::sprite_construct>().addr, code_of<&engine::sprite_destruct>().addr);
+	direct<crt::eh_vector_constructor_iterator>(c, array.ptr(), Sprite::size, N,
+		code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
 	return at_exit(c, destroy);
 }
 template <size_t N>
 uint32_t sprites_destroy(rc::Cpu& c, Array<Sprite, N> array) {
-	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(array.addr), Sprite::size, N,
-		code_of<&engine::sprite_destruct>().addr);
+	direct<crt::eh_vector_destructor_iterator>(c, array.ptr(), Sprite::size, N,
+		code_of<&engine::sprite_destruct>());
 	return 0;
 }
 

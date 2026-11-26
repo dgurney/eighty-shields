@@ -57,8 +57,8 @@ struct CityFormLayout {
 	int32_t opener;                    // 0x19e4, the opener's second argument [guess: what opened it]
 	// The tile of the city's area the mouse is over (city_form_hover_tile,
 	// 0x004205b0), whose worker's head it highlights; cleared as it opens.
-	uint32_t hover_tile;               // 0x19e8
-	uint32_t city;                     // 0x19ec, the city it shows
+	gaddr<Tile> hover_tile;            // 0x19e8
+	gaddr<City> city;                  // 0x19ec, the city it shows
 	// Its buttons, whose ids (Control::id) the button handler tells apart
 	// (CityForm::ButtonId): the production's of a class of its own
 	// (city_production_button_vtable), which draws the production's picture.
@@ -189,12 +189,12 @@ struct CityFormLayout {
 	// Text\labels.txt's lines (blocks of the heap): the screen's labels, the
 	// city's name's, the culture's, the queue's and the garrison's sections,
 	// and a copy of a line.
-	uint32_t section_labels[19];       // 0x9850, CityForm::Label
-	uint32_t city_name_texts[3];       // 0x989c
-	uint32_t culture_texts[2];         // 0x98a8
-	uint32_t queue_texts[3];           // 0x98b0, its title, its title with Shift, and its empty row
-	uint32_t garrison_texts[5];        // 0x98bc, the units' heading, then their menu's commands
-	uint32_t line_copy;                // 0x98d0
+	gaddr<char> section_labels[19];    // 0x9850, CityForm::Label
+	gaddr<char> city_name_texts[3];    // 0x989c
+	gaddr<char> culture_texts[2];      // 0x98a8
+	gaddr<char> queue_texts[3];        // 0x98b0, its title, its title with Shift, and its empty row
+	gaddr<char> garrison_texts[5];     // 0x98bc, the units' heading, then their menu's commands
+	gaddr<void> line_copy;             // 0x98d0
 	uint8_t pad5[0x99d8 - 0x98d4];
 	int32_t unknown_99d8;              // 0x99d8, -1 as the mouse's cursor is put back; no code of the exe reads it
 	embed<Sprite> queue_base;          // 0x99dc, City Screen\queuebase.pcx
@@ -491,7 +491,7 @@ struct LuxuryList : View<LuxuryList, LuxuryListLayout> {
 	CIV3_FIELDS(allocator, first, last, end)
 
 	// Its size, as the vector's inlines it: none without storage.
-	int32_t size() const { return first().get() ? static_cast<int32_t>(last().get() - first().get()) >> 3 : 0; }
+	int32_t size() const { return first().get() ? last().get().elements_since(first().get()) : 0; }
 };
 
 CIV3_GLOBAL(the_city_form, city_form, CityForm);
@@ -513,34 +513,36 @@ uint32_t city_form_production_choose(rc::Cpu& c, int32_t id);
 biq::IntVector luxury_list_construct(rc::Cpu& c, biq::IntVector v);
 uint32_t luxury_list_reset(rc::Cpu& c, biq::IntVector v, uint32_t count);
 
-uint32_t city_form_surface_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
-uint32_t city_production_button_delete(rc::Cpu& c, Button self, uint32_t flags);
-uint32_t city_production_button_part_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
-uint32_t scroll_bar_delete(rc::Cpu& c, ScrollBar self, uint32_t flags);
-uint32_t scroll_bar_part_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
-uint32_t city_list_delete(rc::Cpu& c, uint32_t base, uint32_t flags);
-uint32_t city_list_surface_delete(rc::Cpu& c, uint32_t base, uint32_t flags);
-uint32_t city_list_part_delete(rc::Cpu& c, uint32_t base, uint32_t flags);
-uint32_t tagged_list_box_slot_1c(rc::Cpu& c, uint32_t base, uint32_t attach);
-uint32_t tagged_list_box_slot_64(rc::Cpu& c, uint32_t base, int32_t delta, uint32_t keys, uint32_t position);
-uint32_t tagged_list_box_slot_6c(rc::Cpu& c, uint32_t base, uint32_t x, uint32_t y);
-uint32_t tagged_list_box_slot_70(rc::Cpu& c, uint32_t base, uint32_t x, uint32_t y);
-uint32_t tagged_list_box_slot_74(rc::Cpu& c, uint32_t base, uint32_t x, uint32_t y);
-uint32_t tagged_list_box_slot_78(rc::Cpu& c, uint32_t base, uint32_t x, uint32_t y);
-uint32_t tagged_list_box_slot_98(rc::Cpu& c, uint32_t base, uint32_t row, uint32_t value);
-uint32_t tagged_list_box_slot_9c(rc::Cpu& c, uint32_t base, uint32_t first, uint32_t second);
-uint32_t tagged_list_box_slot_e4(rc::Cpu& c, uint32_t base, uint32_t first, uint32_t second);
-uint32_t tagged_list_box_slot_e8(rc::Cpu& c, uint32_t base, int32_t direction, int32_t count);
-uint32_t tagged_list_box_slot_f0(rc::Cpu& c, uint32_t, uint32_t focused);
-uint32_t tagged_list_box_part_attach(rc::Cpu& c, uint32_t base, uint32_t parent, int32_t x, int32_t y, uint32_t flags);
-uint32_t tagged_list_box_key_down(rc::Cpu& c, uint32_t base, uint32_t key);
-uint32_t improvements_list_slot_74(rc::Cpu& c, uint32_t base, uint32_t x, uint32_t y);
-uint32_t improvements_list_slot_80(rc::Cpu& c, uint32_t base, uint32_t x, uint32_t y);
-uint32_t improvements_list_slot_84(rc::Cpu& c, uint32_t base, uint32_t x, uint32_t y);
+CityForm city_form_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags);
+Button city_production_button_delete(rc::Cpu& c, Button self, uint32_t flags);
+Button city_production_button_part_delete(rc::Cpu& c, Surface surface, uint32_t flags);
+ScrollBar scroll_bar_delete(rc::Cpu& c, ScrollBar self, uint32_t flags);
+ScrollBar scroll_bar_part_delete(rc::Cpu& c, Surface surface, uint32_t flags);
+// The lists' methods: `base` is a list's form past its vtordisp, or its
+// list part past its own.
+TaggedListBox city_list_delete(rc::Cpu& c, Form base, uint32_t flags);
+TaggedListBox city_list_surface_delete(rc::Cpu& c, Surface base, uint32_t flags);
+TaggedListBox city_list_part_delete(rc::Cpu& c, ListBoxBase base, uint32_t flags);
+uint32_t tagged_list_box_slot_1c(rc::Cpu& c, Form base, uint32_t attach);
+uint32_t tagged_list_box_slot_64(rc::Cpu& c, Form base, int32_t delta, uint32_t keys, uint32_t position);
+uint32_t tagged_list_box_slot_6c(rc::Cpu& c, Form base, uint32_t x, uint32_t y);
+uint32_t tagged_list_box_slot_70(rc::Cpu& c, Form base, uint32_t x, uint32_t y);
+uint32_t tagged_list_box_slot_74(rc::Cpu& c, Form base, uint32_t x, uint32_t y);
+uint32_t tagged_list_box_slot_78(rc::Cpu& c, Form base, uint32_t x, uint32_t y);
+uint32_t tagged_list_box_slot_98(rc::Cpu& c, Form base, uint32_t row, uint32_t value);
+uint32_t tagged_list_box_slot_9c(rc::Cpu& c, Form base, uint32_t first, uint32_t second);
+uint32_t tagged_list_box_slot_e4(rc::Cpu& c, Form base, uint32_t first, uint32_t second);
+uint32_t tagged_list_box_slot_e8(rc::Cpu& c, Form base, int32_t direction, int32_t count);
+uint32_t tagged_list_box_slot_f0(rc::Cpu& c, Form, uint32_t focused);
+uint32_t tagged_list_box_part_attach(rc::Cpu& c, ListBoxBase base, Window parent, int32_t x, int32_t y, uint32_t flags);
+uint32_t tagged_list_box_key_down(rc::Cpu& c, Form base, uint32_t key);
+uint32_t improvements_list_slot_74(rc::Cpu& c, Form base, uint32_t x, uint32_t y);
+uint32_t improvements_list_slot_80(rc::Cpu& c, Form base, uint32_t x, uint32_t y);
+uint32_t improvements_list_slot_84(rc::Cpu& c, Form base, uint32_t x, uint32_t y);
 
 uint32_t city_list_draw_row(rc::Cpu& c, TaggedListBox list, int32_t row);
 uint32_t city_production_button_draw(rc::Cpu& c, Button self);
-uint32_t city_list_right_press(rc::Cpu& c, uint32_t form_base, int32_t x, int32_t y);
+uint32_t city_list_right_press(rc::Cpu& c, Form form_base, int32_t x, int32_t y);
 
 // The city cursor is entry 13 of the art and hotspot arrays
 // (the city_cursor symbols in overrides.toml).
@@ -556,13 +558,13 @@ inline Palette player_palette(const rc::Cpu& c, int32_t scheme) {
 // copied into `colours` (a buffer of the caller's frame, three bytes a
 // colour) where it has a jgl palette, then into the icon's palette where
 // there is an icon with a jgl sprite. The calls go `depth` below c.esp.
-inline void recolour_icon(rc::Cpu& c, uint32_t depth, Palette palette, Sprite icon, uint32_t colours) {
+inline void recolour_icon(rc::Cpu& c, uint32_t depth, Palette palette, Sprite icon, gaddr<uint8_t> colours) {
 	constexpr uint32_t first = 0, count = 0x40;
 	if (const JglPalette source = drawing_palette(c, palette)) source.get_entries_at(c, depth, colours, first, count);
 	if (!icon) return;
 	if (const JglSprite sprite = drawing_sprite(c, icon)) {
-		const JglPalette target(c, sprite.palette_at(c, depth).addr);
-		target.set_entries_at(c, depth, gaddr<const uint8_t>(colours), first, count);
+		const JglPalette target(c, sprite.palette_at(c, depth));
+		target.set_entries_at(c, depth, colours, first, count);
 	}
 }
 
@@ -704,7 +706,7 @@ void city_form_load_improvement_art(rc::Cpu& c, CityForm self);
 // The improvements' list's text of a row (0x00421190, ListBox::unknown_50,
 // cdecl): its text in the upper half of the row's box, right of the
 // improvement's icon (the icons read first). 1.
-uint32_t city_form_draw_improvement_text(rc::Cpu& c, uint32_t form, int32_t id, int32_t row, UiRect box,
+uint32_t city_form_draw_improvement_text(rc::Cpu& c, Form form, int32_t id, int32_t row, UiRect box,
                                          gaddr<const char> text);
 
 // The improvements' list filled and shown (0x00421cb0) in its box below its
@@ -748,7 +750,7 @@ void city_form_draw_luxuries(rc::Cpu& c, CityForm self);
 // advanced; the six planes (types 41 to 46) as their sprites with their
 // shadows in the owner's colours, but in a game of the setup's kind 2; else
 // the animation's frame in the owner's colours, centred.
-void city_form_draw_unit_art(rc::Cpu& c, CityForm self, uint32_t unused, uint32_t unused2, uint32_t surface, int32_t type);
+void city_form_draw_unit_art(rc::Cpu& c, CityForm self, uint32_t unused, uint32_t unused2, Surface surface, int32_t type);
 
 // An order's row text (0x00424c50), which the production list's fill and
 // refresh add (`type` City::OrderType, `id` its record's index): a unit's
@@ -758,12 +760,12 @@ void city_form_draw_unit_art(rc::Cpu& c, CityForm self, uint32_t unused, uint32_
 // build it in fewer turns than `turns_never`, a bar, the turns and the
 // screen's "turn" or "turns". A copy of it on the heap (malloc), or 0 where
 // it is empty; temp_str holds it.
-uint32_t city_form_order_text(rc::Cpu& c, CityForm self, int32_t id, int32_t use_stored, int32_t type);
+gaddr<char> city_form_order_text(rc::Cpu& c, CityForm self, int32_t id, int32_t use_stored, int32_t type);
 
 // The production's picture on `form` (0x004228a0, the production button):
 // an improvement's large icon centred (the improvements' art read first),
 // or the unit's art.
-void city_form_draw_production_art(rc::Cpu& c, CityForm self, int32_t type, int32_t id, uint32_t form);
+void city_form_draw_production_art(rc::Cpu& c, CityForm self, int32_t type, int32_t id, Form form);
 
 // The screen redrawn (0x0041c0b0): its production list filled
 // anew and, where the city builds a unit, the unit's animation of its
@@ -800,7 +802,7 @@ void city_form_draw_food(rc::Cpu& c, CityForm self);
 // (from where the first group ended), the culture it earns its owner, and,
 // for a building of characteristic 4 that its owner's government allows
 // and that is not obsolete, its happy faces, doubled by a wonder.
-void city_form_draw_improvement_icons(rc::Cpu& c, uint32_t list, int32_t building, uint32_t unused, int32_t x,
+void city_form_draw_improvement_icons(rc::Cpu& c, Form list, int32_t building, uint32_t unused, int32_t x,
                                       int32_t y);
 
 struct CityProductionTextLayout {
@@ -832,7 +834,7 @@ void city_form_print_production(rc::Cpu& c, CityForm self, CityProductionText ou
 // controls' buttons set up for the player's city, or showing only for
 // another's; then the popups closed and the screen's modal loop run, which
 // returns as it closes.
-void city_form_show(rc::Cpu& c, CityForm self, uint32_t city, int32_t opener);
+void city_form_show(rc::Cpu& c, CityForm self, City city, int32_t opener);
 
 // The screen's keys (0x0041f6d0): with Shift and Ctrl stripped
 // from `key` (the character only lowered or raised, as the window's keys
@@ -911,8 +913,8 @@ void city_form_button(rc::Cpu& c, CityForm self, int32_t id);
 // improvement's, at (x, y) on `form`; and a row's text (0x004237c0,
 // ListBox::unknown_50), the order's name and its turns apart at their `|`,
 // in the row's two halves: 1, or 0 for a text without one.
-void city_form_draw_production_row(rc::Cpu& c, uint32_t form, int32_t id, int32_t row, int32_t x, int32_t y);
-uint32_t city_form_draw_production_text(rc::Cpu& c, uint32_t form, int32_t id, int32_t row, UiRect box,
+void city_form_draw_production_row(rc::Cpu& c, Form form, int32_t id, int32_t row, int32_t x, int32_t y);
+uint32_t city_form_draw_production_text(rc::Cpu& c, Form form, int32_t id, int32_t row, UiRect box,
                                         gaddr<const char> text);
 
 // The production list made and shown in the queue's window (0x0041cd80;
@@ -953,7 +955,7 @@ void city_form_units_scroll(rc::Cpu& c, CityForm self, int32_t id, int32_t posit
 // tile of the city's worked or not (0x00471940, with the tile's index
 // among its 21), an improvement sold (0x004747f0) and the queue emptied
 // (0x00474e60), each sent where the connection is up.
-void mp_send_work_tile(rc::Cpu& c, MpObject self, uint32_t city, int32_t index);
+void mp_send_work_tile(rc::Cpu& c, MpObject self, City city, int32_t index);
 void mp_send_sell_improvement(rc::Cpu& c, MpObject self, int32_t city, int32_t building, uint32_t flag);
 void mp_send_clear_queue(rc::Cpu& c, MpObject self, int32_t city);
 

@@ -169,9 +169,9 @@ struct Click {
 	TripleList their_offers() const { return self.their_offers()[u32(other())]; }
 	TripleList our_offers() const { return self.our_offers()[u32(other())]; }
 
-	uint32_t surface() const { return self.form().surface().addr; }
+	Surface surface() const { return self.form().surface(); }
 	int32_t line_height() const { return i32(civ3::direct_at<civ3::engine::surface_line_height>(c, depth,
-		civ3::Surface(c, surface()))); }
+		surface())); }
 	void sound(uint32_t effect) const { civ3::direct_at<civ3::game::play_sound_effect>(c, depth, effect); }
 
 	// The screen's parts.
@@ -207,13 +207,13 @@ struct Click {
 	// The same for words the screen prints itself and counts the lines of.
 	void say_counted(int32_t message) const {
 		self.messages_said() += 1;
-		civ3::direct_at<civ3::engine::surface_set_font>(c, depth, civ3::Surface(c, surface()),
+		civ3::direct_at<civ3::engine::surface_set_font>(c, depth, surface(),
 			civ3::ui::font_get_at(c, depth, 0xe, 0, 0), civ3::DrawingFont(c, 0),
 			civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0));
-		civ3::direct_at<civ3::ui::diplomacy_form_print_any_message>(c, depth, civ3::DiplomacyForm(c, self.addr),
+		civ3::direct_at<civ3::ui::diplomacy_form_print_any_message>(c, depth, self,
 			message, 0);
 		int32_t lines = 0;
-		for (uint32_t text = civ3::temp_str(c).addr; text; ++lines)
+		for (gaddr<const char> text = civ3::temp_str(c).ptr(); text; ++lines)
 			text = civ3::direct_at<civ3::ui::surface_wrap_line>(c, depth, surface(), text, 0x1a8);
 		set_their_message(message, 0, lines);
 	}
@@ -229,9 +229,9 @@ struct Click {
 	// inline.
 	void clear(TripleList list) const { direct_at<triple_list::clear>(c, depth, list); }
 	void empty(TripleList list) const {
-		for (uint32_t at = list.head().get(); at;) {
-			const uint32_t next = TripleNode(c, at).next().get();
-			TripleNode(c, at).delete_with_at(c, depth, 1);
+		for (TripleNode at = *list.head(); at;) {
+			const TripleNode next = *at.next();
+			at.delete_with_at(c, depth, 1);
 			at = next;
 		}
 		list.head().set(0);
@@ -247,65 +247,65 @@ struct Click {
 		theirs_by == By::method ? clear(their_offers()) : empty(their_offers());
 		ours_by == By::method ? clear(our_offers()) : empty(our_offers());
 		if (self.meeting()) civ3::direct_at<civ3::ui::diplomacy_form_end_meeting>(c, depth,
-			civ3::DiplomacyForm(c, self.addr));
+			self);
 		self.first_their_offer() = 0;
 		self.first_our_offer() = 0;
 	}
 
 	// An offer made, and put first or last on a list.
 	TripleNode new_offer(int32_t kind, int32_t id, int32_t amount) const {
-		const TripleNode node(c, direct_at<crt::operator_new>(c, depth, 0x18u).addr);
+		const TripleNode node = TripleNode(c, direct_at<crt::operator_new>(c, depth, 0x18u).as<TripleNode>());
 		if (node) {
 			node.vtable() = CIV3_VTABLE(triple_node_vtable);
 			node.item()[0] = kind;
 			node.item()[1] = id;
 			node.item()[2] = amount;
-			node.next().set(0);
-			node.prev().set(0);
+			node.next().set(nullptr);
+			node.prev().set(nullptr);
 		}
 		return node;
 	}
 	void put_first(TripleList list, TripleNode node) const {
-		if (const uint32_t head = list.head().get()) {
-			TripleNode(c, head).prev().set(node.addr);
+		if (const TripleNode head = *list.head()) {
+			head.prev().set(node);
 			node.next().set(list.head().get());
 		} else {
-			list.tail().set(node.addr);
+			list.tail().set(node);
 		}
-		list.head().set(node.addr);
+		list.head().set(node);
 		list.count() += 1;
 	}
 	void put_last(TripleList list, TripleNode node) const {
-		if (const uint32_t tail = list.tail().get()) {
-			TripleNode(c, tail).next().set(node.addr);
+		if (const TripleNode tail = TripleNode(c, list.tail().get())) {
+			tail.next().set(node);
 			node.prev().set(list.tail().get());
 		} else {
-			list.head().set(node.addr);
+			list.head().set(node);
 		}
-		list.tail().set(node.addr);
+		list.tail().set(node);
 		list.count() += 1;
 	}
 	// An offer taken off its list and deleted.
 	void take(TripleList list, TripleNode node) const {
 		unlink(list, node);
-		TripleNode(c, node.addr).delete_with_at(c, depth, 1);
+		node.delete_with_at(c, depth, 1);
 		list.count() -= 1;
 	}
 	// Every offer of a kind and item taken off a list.
 	void take_all(TripleList list, int32_t kind, int32_t id) const {
-		for (uint32_t at = list.head().get(); at;) {
-			const TripleNode node(c, at);
-			at = node.next().get();
+		for (TripleNode at = *list.head(); at;) {
+			const TripleNode node = at;
+			at = *node.next();
 			if (node.item()[0] == kind && node.item()[1] == id) take(list, node);
 		}
 	}
 	// The offer of a row of a list: the row's node, or the last where the
 	// list ends before it.
 	TripleNode offer_at(TripleList list, int32_t row) const {
-		uint32_t at = list.head().get();
+		TripleNode at = *list.head();
 		for (; row > 0; --row)
-			if (at) at = TripleNode(c, at).next().get();
-		return {c, at};
+			if (at) at = *at.next();
+		return at;
 	}
 
 	// One of the other's counts about the player raised, through the network
@@ -333,7 +333,7 @@ struct Click {
 	// machine rather than through the network.
 	bool bounce(int32_t whose, int32_t from) const {
 		if (multiplayer()) {
-			direct_at<mp_send_bounce_trespassers>(c, depth, civ3::the_mp_object(c).addr, whose, from);
+			direct_at<mp_send_bounce_trespassers>(c, depth, civ3::the_mp_object(c), whose, from);
 			return false;
 		}
 		direct_at<players::bounce_trespassers>(c, depth, player(c, u32(whose)), from);
@@ -345,17 +345,17 @@ struct Click {
 	// does.
 	bool bound_by_treaty() const { return (mine().treaties()[u32(other())] & 4) != 0; }
 	bool has_treaty() const {
-		return civ3::direct_at<civ3::players::has_treaty>(c, depth, civ3::Player(c, mine().addr), other(), 4) != 0;
+		return civ3::direct_at<civ3::players::has_treaty>(c, depth, mine(), other(), 4) != 0;
 	}
 
 	// The question before a war on a popup: where a treaty forbids it, that
 	// it cannot be; else whether to go to war.
 	enum class War : uint8_t { forbidden, refused, confirmed };
 	War ask_war(GamePopup on, bool forbidden) const {
-		const uint32_t key = forbidden ? ::civ3::source_literals::str_cant_confirm_war.ptr().addr : ::civ3::source_literals::str_confirm_war.ptr().addr;
-		civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, civ3::Popup(c, on.addr), civ3::script_path(c).addr, key,
-			-1, 0, 0, 0);
-		const uint32_t answer = static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, depth, civ3::Popup(c, on.addr), 0, 0));
+		const gaddr<const char> key = forbidden ? ::civ3::source_literals::str_cant_confirm_war.ptr() : ::civ3::source_literals::str_confirm_war.ptr();
+		civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, on.as<civ3::Popup>(), civ3::script_path(c).ptr(), key,
+			-1, nullptr, 0, nullptr);
+		const uint32_t answer = static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, depth, on.as<civ3::Popup>(), 0, 0));
 		if (forbidden) return War::forbidden;
 		return answer == 1 ? War::refused : War::confirmed;
 	}
@@ -367,7 +367,7 @@ struct Click {
 	void leave_meeting(By popup_by, By forbidden_end) const {
 		bool forbidden;
 		if (popup_by == By::method) {
-			civ3::direct_at<civ3::ui::game_popup_construct>(c, depth, popup.addr);
+			civ3::direct_at<civ3::ui::game_popup_construct>(c, depth, popup);
 			forbidden = bound_by_treaty();
 		} else {
 			construct_game_popup(c, depth, popup);
@@ -378,7 +378,7 @@ struct Click {
 			destroy_game_popup(c, depth, popup);
 			return;
 		}
-		civ3::direct_at<civ3::ui::game_popup_destruct>(c, depth, civ3::GamePopup(c, popup.addr));
+		civ3::direct_at<civ3::ui::game_popup_destruct>(c, depth, popup);
 		if (answer == War::confirmed) close();
 	}
 
@@ -446,8 +446,8 @@ struct Click {
 	void say_ask_about_deal() const {
 		noise(1);
 		const int32_t answer = direct_at<players::consider_trade>(
-		    c, depth, theirs(), gaddr<TripleList>(our_offers().addr), gaddr<TripleList>(their_offers().addr), me(), 0u, 1u,
-		    false, false, gaddr<int32_t>(0), gaddr<int32_t>(0), gaddr<int32_t>(0));
+		    c, depth, theirs(), our_offers(), their_offers(), me(), 0u, 1u,
+		    false, false, gaddr<int32_t>(nullptr), gaddr<int32_t>(nullptr), gaddr<int32_t>(nullptr));
 		if (answer == 0x24) {
 			say(would_accept, 0);
 			brighten();
@@ -662,7 +662,7 @@ struct Click {
 	void say_declare_war() const {
 		construct_game_popup(c, depth, popup);
 		const War answer = ask_war(popup, has_treaty());
-		civ3::direct_at<civ3::ui::game_popup_destruct>(c, depth, civ3::GamePopup(c, popup.addr));
+		civ3::direct_at<civ3::ui::game_popup_destruct>(c, depth, popup);
 		if (answer != War::confirmed || (theirs().treaties()[u32(me())] & 4)) return;
 		if (multiplayer())
 			direct_at<net::send_war>(c, depth, the_mp_object(c), me(), other());
@@ -698,8 +698,8 @@ struct Click {
 		if (self.mode() == 2 && self.trade_state() != DiplomacyForm::new_deal) return;
 		const TripleList choices = self.our_choices();
 		int32_t lines = 0;
-		for (uint32_t at = choices.head().get(); at; at = TripleNode(c, at).next().get())
-			lines += TripleNode(c, at).item()[2];
+		for (TripleNode at = *choices.head(); at; at = *at.next())
+			lines += at.item()[2];
 		const uint32_t above = 3 * u32(line_height()) + u32(choices_top()) + 0x15e;
 		const int32_t row = divide(c, i32(u32(y) - above), line_height());
 		// The choices end at the ninth row.
@@ -707,8 +707,8 @@ struct Click {
 		const uint32_t two = three - u32(line_height());
 		const uint32_t room = 3 * (two + u32(line_height()));
 		int32_t end = divide(c, i32(room), line_height()) - lines;
-		for (uint32_t at = choices.head().get(); at; at = TripleNode(c, at).next().get()) {
-			const TripleNode choice(c, at);
+		for (TripleNode at = *choices.head(); at; at = *at.next()) {
+			const TripleNode choice = at;
 			const int32_t start = end;
 			end += choice.item()[2];
 			if (row < start || row >= end) continue;
@@ -815,32 +815,32 @@ struct Click {
 	std::optional<int32_t> ask_gold(Player side, int32_t item) const {
 		constexpr int32_t per_turn = 0, sum = 1;
 		const auto digits = Frame(c).local<char[16]>(digits_at);
-		const uint32_t text = civ3::temp_str(c).addr, entered = civ3::entered_text(c).addr;
+		const gaddr<char> text = civ3::temp_str(c).ptr(), entered = civ3::entered_text(c).ptr();
 		construct_game_popup(c, depth, popup);
 		civ3::temp_str(c).bytes()[0] = 0;
-		crt::write_decimal(c, digits.addr, 0);
-		Bytes(c, text).strcat(Bytes(c, digits.addr));
-		Popup(c, popup.addr).set_script_text_at(c, depth, civ3::script_path(c).addr, ::civ3::source_literals::str_askgold.ptr().addr, 6, text, 0x44, 0);
-		const Popup p(c, popup.addr);
-		civ3::direct_at<civ3::ui::popup_prepare>(c, depth, civ3::Popup(c, popup.addr));
+		crt::write_decimal(c, digits.ptr().as<char>(), 0);
+		Bytes(c, text).strcat(civ3::bytes_of(digits));
+		popup.as<Popup>().set_script_text_at(c, depth, civ3::script_path(c).ptr(), ::civ3::source_literals::str_askgold.ptr(), 6, text, 0x44, 0);
+		const Popup p = popup.as<Popup>();
+		civ3::direct_at<civ3::ui::popup_prepare>(c, depth, popup.as<civ3::Popup>());
 		// In the middle of the 1024 by 768 screen.
 		const int32_t top = i32(0x300 - u32(p.height())) / 2, left = i32(0x400 - u32(p.width())) / 2;
-		civ3::direct_at<civ3::ui::popup_set_position>(c, depth, civ3::Popup(c, popup.addr), left, top);
+		civ3::direct_at<civ3::ui::popup_set_position>(c, depth, popup.as<civ3::Popup>(), left, top);
 		std::optional<int32_t> amount;
-		if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, depth, civ3::Popup(c, popup.addr), 0, 0)) == 0 && crt::read_decimal(c, entered) >= 1) {
+		if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, depth, popup.as<civ3::Popup>(), 0, 0)) == 0 && crt::read_decimal(c, entered) >= 1) {
 			amount = crt::read_decimal(c, entered);
 			if (item == sum) {
 				if (*amount > i32(u32(side.gold_rest()) + u32(side.gold_key()))) {
 					const uint32_t flags = multiplayer() ? 0x4000 : 0;
-					Popup(c, popup.addr).set_script_text_at(c, depth, civ3::script_path(c).addr, ::civ3::source_literals::str_notenoughgold.ptr().addr, -1, 0, flags, 0);
-					civ3::direct_at<civ3::ui::popup_show>(c, depth, civ3::Popup(c, popup.addr), 0, 0);
+					popup.as<Popup>().set_script_text_at(c, depth, civ3::script_path(c).ptr(), ::civ3::source_literals::str_notenoughgold.ptr(), -1, 0, flags, 0);
+					civ3::direct_at<civ3::ui::popup_show>(c, depth, popup.as<civ3::Popup>(), 0, 0);
 					amount.reset();
 				}
 			} else if (item == per_turn) {
 				const int32_t income = i32(static_cast<uint32_t>(civ3::direct_at<civ3::players::total_income>(c, depth,
-					civ3::Player(c, side.addr))));
+					side)));
 				if (*amount > income) amount = i32(static_cast<uint32_t>(civ3::direct_at<civ3::players::total_income>(c, depth,
-					civ3::Player(c, side.addr))));
+					side)));
 			}
 		}
 		destroy_game_popup(c, depth, popup);
@@ -850,17 +850,17 @@ struct Click {
 	// An item of a list offered: the row's, of those the side has and has
 	// not offered.
 	void click_item(bool ours, int32_t k, int32_t row) const {
-		const Ptr<TradableItem> items = self.items()[u32(k)];
+		const civ3::gaddr<TradableItem> items = self.items()[u32(k)].get();
 		uint32_t j = 0;
 		for (int32_t shown = 0;; ++j) {
-			const TradableItem item = items[j];
+			const TradableItem item = TradableItem(c, items.plus(static_cast<int32_t>(j)));
 			const bool listed = ours ? item.ours() && !(item.offered() & DiplomacyForm::by_us)
 			                         : item.theirs() && !(item.offered() & DiplomacyForm::by_them);
 			if (!listed) continue;
 			if (shown == row - 1) break;
 			++shown;
 		}
-		const TradableItem item = items[j];
+		const TradableItem item = TradableItem(c, items.plus(static_cast<int32_t>(j)));
 		if (!(ours ? item.ours_tradable() : item.theirs_tradable())) {
 			// Why a resource cannot be traded.
 			if (k == DiplomacyForm::strategic_resources || k == DiplomacyForm::luxuries)
@@ -880,7 +880,7 @@ struct Click {
 	void offer_both(TradableItem item, int32_t k, int32_t id) const {
 		if (person()) {
 			if (multiplayer()) {
-				direct_at<mp_send_offer>(c, depth, civ3::the_mp_object(c).addr, other(), k, id, 0, 0, -1);
+				direct_at<mp_send_offer>(c, depth, civ3::the_mp_object(c), other(), k, id, 0, 0, -1);
 				return table_changed();
 			}
 			direct_at<players::hotseat_offer_first>(c, depth, mine(), k, id, 0, other());
@@ -919,7 +919,7 @@ struct Click {
 		}
 		if (person()) {
 			if (multiplayer()) {
-				direct_at<mp_send_offer>(c, depth, civ3::the_mp_object(c).addr, other(), k, id, amount, 0, -1);
+				direct_at<mp_send_offer>(c, depth, civ3::the_mp_object(c), other(), k, id, amount, 0, -1);
 				return table_changed();
 			}
 			direct_at<players::hotseat_offer>(c, depth, mine(), k, id, amount, other());
@@ -970,7 +970,7 @@ struct Click {
 		const int32_t kind = offer.item()[0], id = offer.item()[1];
 		const TradableItem item = self.items()[u32(kind)][u32(id)];
 		if (person() && !the_game(c).is_offline_mp()) {
-			direct_at<mp_send_offer>(c, depth, civ3::the_mp_object(c).addr, other(), kind, id, offer.item()[2].get(), 1, row);
+			direct_at<mp_send_offer>(c, depth, civ3::the_mp_object(c), other(), kind, id, offer.item()[2].get(), 1, row);
 			return;
 		}
 		const bool peace = kind == DiplomacyForm::treaties && id == 0;
@@ -1040,17 +1040,17 @@ struct Click {
 		if (self.meeting()) {
 			construct_game_popup(c, depth, war_popup);
 			const War answer = ask_war(war_popup, bound_by_treaty());
-			civ3::direct_at<civ3::ui::game_popup_destruct>(c, depth, civ3::GamePopup(c, war_popup.addr));
+			civ3::direct_at<civ3::ui::game_popup_destruct>(c, depth, war_popup);
 			if (answer == War::confirmed) close();
 			return;
 		}
-		uint32_t at = theirs_head.addr;
+		TripleNode at = theirs_head;
 		for (int32_t k = 0; k < theirs_items; ++k) {
-			if (at) at = TripleNode(c, at).next().get();
-			const TripleNode item(c, at);
+			if (at) at = *at.next();
+			const TripleNode item = at;
 			if (item.item()[0] != DiplomacyForm::treaties || item.item()[1] != 0) continue;
-			Popup(c, deals_popup.addr).set_script_text_at(c, depth, civ3::script_path(c).addr, ::source_literals::str_confirm_renegotiate_peace.ptr().addr, -1, 0, 0, 0);
-			if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, depth, civ3::Popup(c, deals_popup.addr), 0, 0)) != 0) return;
+			deals_popup.as<Popup>().set_script_text_at(c, depth, civ3::script_path(c).ptr(), ::source_literals::str_confirm_renegotiate_peace.ptr(), -1, 0, 0, 0);
+			if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, depth, deals_popup.as<civ3::Popup>(), 0, 0)) != 0) return;
 			break;
 		}
 		if (multiplayer()) {
@@ -1075,7 +1075,7 @@ struct Click {
 		for (int32_t k = ours_items; k > 0; --k) {
 			end_item(ours_item, other(), me());
 			const uint32_t kind = u32(ours_item.item()[0]), id = u32(ours_item.item()[1]), amount = u32(ours_item.item()[2]);
-			TripleNode offer(c, direct_at<crt::operator_new>(c, depth, 0x18u).addr);
+			TripleNode offer = TripleNode(c, direct_at<crt::operator_new>(c, depth, 0x18u).as<TripleNode>());
 			if (offer) offer = direct_at<triple_list::construct_node>(c, depth, offer, i32(kind), i32(id), i32(amount));
 			put_last(our_offers(), offer);
 			ours_item = direct_at<players::remove_deal_node>(c, depth, player(c, u32(screen_player())), other(), ours_item);
@@ -1107,7 +1107,7 @@ struct Click {
 			for (int32_t k = i32(u32(ours_items) + 1); k > 0; --k)
 				ours_head = direct_at<players::next_deal_node>(c, depth, player(c, u32(screen_player())), other(), ours_head);
 		}
-		civ3::direct_at<civ3::ui::game_popup_destruct>(c, depth, civ3::GamePopup(c, deals_popup.addr));
+		civ3::direct_at<civ3::ui::game_popup_destruct>(c, depth, deals_popup);
 	}
 
 	// The rows of all the deals in force.
@@ -1133,7 +1133,7 @@ struct Click {
 		if (self.mode() != 2 || self.trade_state() != DiplomacyForm::new_deal) return;
 		if (person()) {
 			if (multiplayer()) {
-				direct_at<mp_send_offer>(c, depth, civ3::the_mp_object(c).addr, other(), 0, 0, 0, 2, -1);
+				direct_at<mp_send_offer>(c, depth, civ3::the_mp_object(c), other(), 0, 0, 0, 2, -1);
 				return;
 			}
 			empty(mine().hotseat_offers()[u32(other())]);
@@ -1167,7 +1167,7 @@ struct Click {
 		const int32_t now = first;
 		const int32_t shown = divide(c, 0x50, line_height());
 		const int32_t below = i32(static_cast<uint32_t>(civ3::direct_at<civ3::triple_list::count>(c, depth,
-			civ3::TripleList(c, offers.addr)))) - shown;
+			offers))) - shown;
 		if (now < below) first = now + 1;
 	}
 
@@ -1197,7 +1197,7 @@ struct Click {
 		civ3::direct_at<civ3::ui::advisors_open>(c, depth, civ3::the_advisors(c), 3);
 		direct_at<diplomacy_form_run>(c, depth, the_diplomacy_form(c), 2u, 0u);
 		civ3::direct_at<civ3::ui::window_open>(c, depth, the_diplomacy_form(c).form().window(), 0);
-		civ3::direct_at<civ3::ui::window_open>(c, depth, civ3::Window(c, self.addr), 0);
+		civ3::direct_at<civ3::ui::window_open>(c, depth, self.as<civ3::Window>(), 0);
 	}
 
 	// A person accepts the deal: sent in a network game; in a hotseat game
@@ -1206,13 +1206,13 @@ struct Click {
 	void box_accept() const {
 		if (!direct_at<diplomacy_form_other_is_person>(c, depth, self)) return;
 		if (!direct_at<game_is_offline_mp>(c, depth, the_game(c))) {
-			direct_at<mp_send_accept_deal>(c, depth, civ3::the_mp_object(c).addr, other());
+			direct_at<mp_send_accept_deal>(c, depth, civ3::the_mp_object(c), other());
 			sound(0xb);
 			return;
 		}
 		const auto screen = [&] { return player(c, u32(screen_player())); };
 		const auto in_game = [&](Player p) { return static_cast<uint8_t>(civ3::direct_at<civ3::players::in_game>(c,
-			depth, civ3::Player(c, p.addr))) != 0; };
+			depth, p)) != 0; };
 		direct_at<players::toggle_hotseat_accepted>(c, depth, screen(), other());
 		if (direct_at<players::hotseat_accepted>(c, depth, screen(), other()) &&
 		    direct_at<players::hotseat_accepted>(c, depth, theirs(), screen_player()) && in_game(screen()) && in_game(theirs())) {
@@ -1238,7 +1238,7 @@ struct Click {
 	// A click on one of the screen's boxes; false where the screen was left.
 	bool click_box() const {
 		const auto box = Frame(c).local<uint32_t>(box_at);
-		if (direct_at<region_map_at>(c, depth, self.boxes(), x, y, box.ptr(), gaddr<uint32_t>(0)) == -1) return true;
+		if (direct_at<region_map_at>(c, depth, self.boxes(), x, y, box.ptr(), gaddr<uint32_t>(nullptr)) == -1) return true;
 		sound(0x1b);
 		switch (box.get()) {
 		case DiplomacyForm::clear_table_box: box_clear(); break;
@@ -1341,7 +1341,7 @@ void diplomacy_form_handle_left_click(rc::Cpu& c, DiplomacyForm self, int32_t x,
 }
 
 uint32_t diplomacy_form_run(rc::Cpu& c, DiplomacyForm self, uint32_t flags, uint32_t a) {
-	return static_cast<uint32_t>(::civ3::Window(c, self.addr).run(c, flags, 0, a));
+	return static_cast<uint32_t>(self.as<::civ3::Window>().run(c, flags, 0, a));
 }
 
 bool diplomacy_form_other_is_person(rc::Cpu& c, DiplomacyForm self) {

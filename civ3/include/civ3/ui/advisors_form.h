@@ -13,7 +13,7 @@ struct AdvisorsFormLayout {
 	static constexpr bool partial = true;
 
 	embed<Form> form;                  // 0x0000
-	uint32_t screens[8];               // 0x0574, by index, six and two empty places
+	gaddr<struct Advisor> screens[8];  // 0x0574, by index, six and two empty places
 	char tab_names[7][0x104];          // 0x0594, the tabs' names, and the word after them
 	char mood_names[4][0x104];         // 0x0cb0, the advisors' moods (#ADVISOR_MOODS), which a script line's condition may name
 	char tip[0x104];                   // 0x10c0, the hovered tab's tooltip
@@ -26,8 +26,8 @@ struct AdvisorsFormLayout {
 	int32_t hovered;                   // 0x2514, the tab under the mouse, or -1
 	int32_t mood;                      // 0x2518, of the advisor's picture [guess]
 	int32_t key_after;                 // 0x251c, a key to send on after it closes
-	uint32_t plain_font;               // 0x2520, of size 10, from its start-up
-	uint32_t bold_font;                // 0x2524
+	gaddr<DrawingFont> plain_font;     // 0x2520, of size 10, from its start-up
+	gaddr<DrawingFont> bold_font;      // 0x2524
 	// Its place on the screen, 1024 by 768 in the screen's middle, which its
 	// screens take as theirs.
 	int32_t area_left;                 // 0x2528
@@ -153,7 +153,7 @@ void advisors_open(rc::Cpu& c, AdvisorsForm self, int32_t which);
 AdvisorsForm advisors_construct(rc::Cpu& c, AdvisorsForm self);
 void advisors_destruct(rc::Cpu& c, AdvisorsForm self);
 AdvisorsForm advisors_delete(rc::Cpu& c, AdvisorsForm self, uint32_t flags);
-AdvisorsForm advisors_surface_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
+AdvisorsForm advisors_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags);
 
 } // namespace ui
 } // namespace civ3

@@ -38,8 +38,8 @@ void say_next(rc::Cpu& c, Advisor self) { direct<advisor_advice>(c, civ3::the_ad
 
 } // namespace
 
-uint32_t advisor_word(rc::Cpu&, AdvisorWords self, int32_t advisor) {
-	return advisor == 6 ? 0 : self.words()[static_cast<uint32_t>(advisor)].addr;
+gaddr<char> advisor_word(rc::Cpu&, AdvisorWords self, int32_t advisor) {
+	return advisor == 6 ? 0 : self.words()[static_cast<uint32_t>(advisor)].ptr();
 }
 
 void advisor_click(rc::Cpu& c, Advisor self, int32_t x, int32_t y) {
@@ -52,7 +52,7 @@ void advisor_click(rc::Cpu& c, Advisor self, int32_t x, int32_t y) {
 	advisor_abi::clicked_vtable(c, self.form().window().vtable());
 	say_next(c, self);
 	self.fading() = 0;
-	::civ3::Window(c, self.addr).refresh(c);
+	self.as<::civ3::Window>().refresh(c);
 	direct<window_refresh>(c, civ3::the_advisors(c).form());
 }
 
@@ -71,20 +71,20 @@ void advisor_mouse_move(rc::Cpu& c, Advisor self, int32_t x, int32_t y) {
 void advisor_draw(rc::Cpu& c, Advisor self) {
 	if (self.kind(c) == 6) return;
 	const Surface surface = self.form().surface();
-	const Bytes temp(c, civ3::temp_str(c).addr);
+	const Bytes temp = civ3::bytes_of(civ3::temp_str(c));
 	const gaddr<const char> text = temp.ptr<const char>();
-	const auto font = [&](uint32_t style) { return civ3::ui::font_get_at(c, 0, 0xc, style, 0).addr; };
+	const auto font = [&](uint32_t style) { return civ3::ui::font_get_at(c, 0, 0xc, style, 0); };
 	const auto style = [&](uint32_t color) { civ3::direct<civ3::engine::surface_set_style0>(c,
 		surface, color, ~0u, 2, 2); };
-	const auto append_to_temp = [&](uint32_t text) {
+	const auto append_to_temp = [&](gaddr<char> text) {
 		temp.fill(0, 1);
 		temp.strcpy(Bytes(c, text));
 	};
 	civ3::direct<civ3::engine::sprite_draw>(c, the_advisors(c).background_sprites()[9],
-		surface, 0x324, 0x6c, civ3::Palette(c, 0));
-	const uint32_t bold = font(2), italic = font(1), plain = font(0);
-	civ3::direct<civ3::engine::surface_set_font>(c, surface, civ3::DrawingFont(c, plain),
-		civ3::DrawingFont(c, italic), civ3::DrawingFont(c, bold), civ3::DrawingFont(c, 0));
+		surface, 0x324, 0x6c, civ3::Palette::none(c));
+	const DrawingFont bold = font(2), italic = font(1), plain = font(0);
+	civ3::direct<civ3::engine::surface_set_font>(c, surface, plain,
+		italic, bold, civ3::DrawingFont::none(c));
 	if (!self.fading()) self.fade() = 0;
 	// The fade's grey, RGB555's, with a solid colour's top bit: the original
 	// asks jgl's IsRGB565 (slot 0xb4) for it and for each colour after, even
@@ -96,16 +96,16 @@ void advisor_draw(rc::Cpu& c, Advisor self) {
 
 	// "More" in bold red, against the box's right.
 	style(0x80007c00u);
-	civ3::direct<civ3::engine::surface_set_font>(c, surface, civ3::DrawingFont(c, font(2)),
-		civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0));
+	civ3::direct<civ3::engine::surface_set_font>(c, surface, font(2),
+		civ3::DrawingFont::none(c), civ3::DrawingFont::none(c), civ3::DrawingFont::none(c));
 	append_to_temp(civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
 		civ3::the_text_buffer(c),
-		civ3::text_labels(c)[label_more / sizeof(uint32_t)].get()).addr);
+		civ3::text_labels(c)[label_more / sizeof(uint32_t)].get()));
 	const uint32_t width = civ3::direct<civ3::engine::surface_text_width>(c, surface, text);
 	civ3::direct<civ3::engine::surface_draw_text>(c, surface, text, 0x3e6 - width, 0xdf,
 		static_cast<int32_t>(temp.str().size()));
-	civ3::direct<civ3::engine::surface_set_font>(c, surface, civ3::DrawingFont(c, font(0)),
-		civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0));
+	civ3::direct<civ3::engine::surface_set_font>(c, surface, font(0),
+		civ3::DrawingFont::none(c), civ3::DrawingFont::none(c), civ3::DrawingFont::none(c));
 	style(0x80000000u);
 }
 
@@ -120,10 +120,10 @@ int32_t advisor_poll(rc::Cpu& c, Advisor self) {
 			say_next(c, self);
 			self.said_at() = now(c);
 			civ3::direct<civ3::game::play_sound_effect>(c, 0x13);
-			::civ3::Window(c, self.addr).refresh(c);
+			self.as<::civ3::Window>().refresh(c);
 			direct<window_refresh>(c, civ3::the_advisors(c).form());
 		} else {
-			::civ3::Window(c, self.addr).refresh(c);
+			self.as<::civ3::Window>().refresh(c);
 		}
 		self.faded_at() = now(c);
 	}
@@ -153,16 +153,16 @@ void advisor_reset(rc::Cpu&, Advisor self) {
 	self.fading() = 0;
 }
 
-void advisor_destruct(rc::Cpu& c, Advisor self) { destruct_advisor_base(c, self.addr); }
+void advisor_destruct(rc::Cpu& c, Advisor self) { destruct_advisor_base(c, self.as<Advisor>()); }
 
 Advisor advisor_delete(rc::Cpu& c, Advisor self, uint32_t flags) {
 	direct<advisor_destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
 	return self;
 }
 
-Advisor advisor_surface_delete(rc::Cpu& c, uint32_t surface, uint32_t flags) {
-	return direct<advisor_delete>(c, Advisor(c, Form::from_surface(Surface(c, surface)).addr), flags);
+Advisor advisor_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags) {
+	return direct<advisor_delete>(c, Form::from_surface(surface).as<Advisor>(), flags);
 }
 
 bool advisor_may_close(rc::Cpu&, uint32_t) { return true; }

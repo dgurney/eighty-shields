@@ -72,10 +72,10 @@ int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 // below them.
 constexpr uint32_t depth = 0xc;
 // A section said, its lines' conditions walked; whether it opened.
-bool say(rc::Cpu& c, const Frame& frame, uint32_t name, uint32_t text) {
-	const Local<int32_t> line = frame.local<int32_t>(0xc);
+bool say(rc::Cpu& c, const Frame& frame, gaddr<const char> name, gaddr<char> text) {
+	const Ptr<Field<char>> line = frame.local<gaddr<char>>(0xc);
 	const Local<int32_t> value = frame.local<int32_t>(8), other = frame.local<int32_t>(4);
-	return advisor_say_script(c, depth, name, text, line.addr, other.addr, value.addr);
+	return advisor_say_script(c, depth, name, text, line.ptr(), other.ptr(), value.ptr());
 }
 
 } // namespace
@@ -86,29 +86,29 @@ bool say(rc::Cpu& c, const Frame& frame, uint32_t name, uint32_t text) {
 // city's mood (DOMESTICADVICEHAPPINESS, its lines skipped as
 // script_line_skip says); 3 the anarchy's turns left (DOMESTICADVICEANARCHY).
 // Whether a word was said: the rank's where the section is missing too.
-bool domestic_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
+bool domestic_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text) {
 	const Frame f(c);
 	const Form domestic = civ3::net::screens::domestic_advisor(c);
 	switch (self.said()[0]) {
 	case 0:
 		if (direct_at<domestic_advisor_city_advice>(c, depth, domestic)) return false;
-		say(c, f, ::source_literals::str_domesticadvicerank.ptr().addr, text);
+		say(c, f, ::source_literals::str_domesticadvicerank.ptr(), text);
 		return true;
 	case 1: {
 		const bool city = direct_at<domestic_advisor_city_advice>(c, depth, domestic);
-		if (city) say(c, f, ::source_literals::str_domesticadvicecitysize.ptr().addr, text);
+		if (city) say(c, f, ::source_literals::str_domesticadvicecitysize.ptr(), text);
 		return city;
 	}
 	case 2: {
 		const bool city = direct_at<domestic_advisor_happiness_advice>(c, depth, domestic);
-		if (city) advisor_say_skipping(c, depth, self.addr, ::source_literals::str_domesticadvicehappiness.ptr().addr, text);
+		if (city) advisor_say_skipping(c, depth, self.ptr(), ::source_literals::str_domesticadvicehappiness.ptr(), text);
 		return city;
 	}
 	case 3: {
 		const int32_t turns = player(c, static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get())).anarchy_turns();
 		if (turns < 1) return false;
 		civ3::direct_at<civ3::engine::text_param_int>(c, depth, 0, turns);
-		say(c, f, ::source_literals::str_domesticadviceanarchy.ptr().addr, text);
+		say(c, f, ::source_literals::str_domesticadviceanarchy.ptr(), text);
 		return true;
 	}
 	default: return false;
@@ -122,20 +122,20 @@ bool domestic_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
 // (TRADEADVICEWEHAVENOTHING), each where its helper finds one; 5 always
 // TRADEADVICEACQUIREMORE, its lines skipped as script_line_skip says.
 // Whether a word was said.
-bool trade_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
+bool trade_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text) {
 	const Frame f(c);
-	const uint32_t trade = the_trade_advisor(c).addr;
-	const auto word = [&](bool found, uint32_t name) {
+	const TradeAdvisor trade = the_trade_advisor(c);
+	const auto word = [&](bool found, gaddr<const char> name) {
 		if (found) say(c, f, name, text);
 		return found;
 	};
 	switch (self.said()[1]) {
-	case 1: return word(direct_at<trade_advisor_more_advice>(c, depth, trade), ::source_literals::str_tradeadvicemore.ptr().addr);
-	case 2: return word(direct_at<trade_advisor_route_advice>(c, depth, trade), ::source_literals::str_tradeadviceroute.ptr().addr);
-	case 3: return word(direct_at<trade_advisor_embargo_advice>(c, depth, trade), ::source_literals::str_tradeadviceembargo.ptr().addr);
-	case 4: return word(direct_at<trade_advisor_has_nothing>(c, depth, trade), ::source_literals::str_tradeadvicewehavenothing.ptr().addr);
+	case 1: return word(direct_at<trade_advisor_more_advice>(c, depth, trade), ::source_literals::str_tradeadvicemore.ptr());
+	case 2: return word(direct_at<trade_advisor_route_advice>(c, depth, trade), ::source_literals::str_tradeadviceroute.ptr());
+	case 3: return word(direct_at<trade_advisor_embargo_advice>(c, depth, trade), ::source_literals::str_tradeadviceembargo.ptr());
+	case 4: return word(direct_at<trade_advisor_has_nothing>(c, depth, trade), ::source_literals::str_tradeadvicewehavenothing.ptr());
 	case 5:
-		advisor_say_skipping(c, depth, self.addr, ::source_literals::str_tradeadviceacquiremore.ptr().addr, text);
+		advisor_say_skipping(c, depth, self.ptr(), ::source_literals::str_tradeadviceacquiremore.ptr(), text);
 		return true;
 	default: return false;
 	}
@@ -146,19 +146,19 @@ bool trade_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
 // civilization's culture compares (CULTURALADVICEOPINION), 4 a wonder
 // (CULTURALADVICEWONDER), each where its helper finds one; 5 always the
 // arts (CULTURALADVICEARTS). Whether a word was said.
-bool culture_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
+bool culture_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text) {
 	const Frame f(c);
-	const uint32_t culture = the_culture_advisor(c).addr;
-	const auto word = [&](bool found, uint32_t name) {
+	const CultureAdvisor culture = the_culture_advisor(c);
+	const auto word = [&](bool found, gaddr<const char> name) {
 		if (found) say(c, f, name, text);
 		return found;
 	};
 	switch (self.said()[4]) {
-	case 2: return word(direct_at<culture_advisor_improvement_advice>(c, depth, culture), ::source_literals::str_culturaladviceimprovement.ptr().addr);
-	case 3: return word(direct_at<culture_advisor_opinion_advice>(c, depth, culture), ::source_literals::str_culturaladviceopinion.ptr().addr);
-	case 4: return word(direct_at<culture_advisor_wonder_advice>(c, depth, culture), ::source_literals::str_culturaladvicewonder.ptr().addr);
+	case 2: return word(direct_at<culture_advisor_improvement_advice>(c, depth, culture), ::source_literals::str_culturaladviceimprovement.ptr());
+	case 3: return word(direct_at<culture_advisor_opinion_advice>(c, depth, culture), ::source_literals::str_culturaladviceopinion.ptr());
+	case 4: return word(direct_at<culture_advisor_wonder_advice>(c, depth, culture), ::source_literals::str_culturaladvicewonder.ptr());
 	case 5:
-		say(c, f, ::source_literals::str_culturaladvicearts.ptr().addr, text);
+		say(c, f, ::source_literals::str_culturaladvicearts.ptr(), text);
 		return true;
 	default: return false;
 	}
@@ -173,11 +173,11 @@ bool culture_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
 // 2 where it researches nothing, the tech it would choose
 // (SCIENCEADVICETECHRECOMMEND), where that is a tech. Whether a word was
 // said: the ranks' where their section is missing too.
-bool science_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
+bool science_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text) {
 	const Frame f(c);
 	const auto me = [&] { return player(c, static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get())); };
-	const auto skipping = [&](uint32_t name) {
-		advisor_say_skipping(c, depth, self.addr, name, text);
+	const auto skipping = [&](gaddr<const char> name) {
+		advisor_say_skipping(c, depth, self.ptr(), name, text);
 		return true;
 	};
 	switch (self.said()[5]) {
@@ -190,23 +190,23 @@ bool science_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
 			if (me().tech_count() < them.tech_count()) ++ahead;
 			else ++behind;
 		}
-		return skipping(behind < ahead    ? ::source_literals::str_scienceadvicerank_weak.ptr().addr
-		                : ahead == behind ? ::source_literals::str_scienceadvicerank_average.ptr().addr
-		                                  : ::source_literals::str_scienceadvicerank_strong.ptr().addr);
+		return skipping(behind < ahead    ? ::source_literals::str_scienceadvicerank_weak.ptr()
+		                : ahead == behind ? ::source_literals::str_scienceadvicerank_average.ptr()
+		                                  : ::source_literals::str_scienceadvicerank_strong.ptr());
 	}
 	case 1: {
 		const int32_t rate = me().science_rate();
-		return skipping(rate < 3   ? ::source_literals::str_scienceadvicerank_weak_funding.ptr().addr
-		                : rate < 7 ? ::source_literals::str_scienceadvicerank_average_funding.ptr().addr
-		                           : ::source_literals::str_scienceadvicerank_strong_funding.ptr().addr);
+		return skipping(rate < 3   ? ::source_literals::str_scienceadvicerank_weak_funding.ptr()
+		                : rate < 7 ? ::source_literals::str_scienceadvicerank_average_funding.ptr()
+		                           : ::source_literals::str_scienceadvicerank_strong_funding.ptr());
 	}
 	case 2: {
 		if (me().research() != -1) return false;
 		const int32_t tech = direct_at<players::suggest_research>(c, depth, me(), 0u);
 		if (tech == -1 || tech == static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario(c).tech_count().get()))) return false;
 		civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0,
-			civ3::the_scenario(c).techs().get() + 4 + u32(tech) * 0x74, -1, -1);
-		say(c, f, ::source_literals::str_scienceadvicetechrecommend.ptr().addr, text);
+			civ3::the_scenario(c).techs()[u32(tech)].name().ptr(), -1, -1);
+		say(c, f, ::source_literals::str_scienceadvicetechrecommend.ptr(), text);
 		return true;
 	}
 	default: return false;
@@ -246,12 +246,12 @@ int32_t military_weight(rc::Cpu& c, Unit u) {
 //   and a civilization in the game it has met has a capital and none of
 //   its spies (MILITARYADVICEMOLE).
 // Whether a word was said: where its section is missing too.
-bool military_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
+bool military_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text) {
 	const auto me = [&] { return player(c, static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get())); };
-	const uint32_t military = the_military_advisor(c).addr;
+	const MilitaryAdvisor military = the_military_advisor(c);
 	const auto shown = [&] { return direct_at<military_advisor_shown_player>(c, depth, military); };
-	const auto skipping = [&](uint32_t name) {
-		advisor_say_skipping(c, depth, self.addr, name, text);
+	const auto skipping = [&](gaddr<const char> name) {
+		advisor_say_skipping(c, depth, self.ptr(), name, text);
 		return true;
 	};
 	switch (self.said()[2]) {
@@ -268,20 +268,20 @@ bool military_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
 				mine = s32(u32(mine) + u32(military_weight(c, u)));
 		}
 		const auto four_fifths = [](int32_t v) { return s32(u32(v) * 4u) / 5; };
-		return skipping(mine < four_fifths(theirs)   ? ::source_literals::str_militaryadvicerank_weak.ptr().addr
-		                : theirs < four_fifths(mine) ? ::source_literals::str_militaryadvicerank_strong.ptr().addr
-		                                             : ::source_literals::str_militaryadvicerank_average.ptr().addr);
+		return skipping(mine < four_fifths(theirs)   ? ::source_literals::str_militaryadvicerank_weak.ptr()
+		                : theirs < four_fifths(mine) ? ::source_literals::str_militaryadvicerank_strong.ptr()
+		                                             : ::source_literals::str_militaryadvicerank_average.ptr());
 	}
 	case 1: {
 		const int32_t cities = me().city_count();
 		if (direct_at<players::compute_income>(c, depth, me()) <= cities &&
 		    direct_at<players::units_maintenance>(c, depth, me(), me().government()) > 0)
-			return skipping(::source_literals::str_militaryadvicesupport_too_costly.ptr().addr);
+			return skipping(::source_literals::str_militaryadvicesupport_too_costly.ptr());
 		const int32_t best = direct_at<players::best_unit>(c, depth, me());
-		if (best == -1) return skipping(::source_literals::str_militaryadvicesupport_notenoughunits.ptr().addr);
+		if (best == -1) return skipping(::source_literals::str_militaryadvicesupport_notenoughunits.ptr());
 		civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0,
-			the_scenario(c).unit_types()[u32(best)].name().addr, -1, -1);
-		return skipping(::source_literals::str_militaryadvicesupport_notenoughunits_bestunit.ptr().addr);
+			the_scenario(c).unit_types()[u32(best)].name().ptr(), -1, -1);
+		return skipping(::source_literals::str_militaryadvicesupport_notenoughunits_bestunit.ptr());
 	}
 	case 2: {
 		// The tribe, which the city's search writes 4 below the entry esp.
@@ -289,11 +289,11 @@ bool military_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
 		const City city = direct_at<players::city_for_message>(c, 0x18, me(), -1, tribe_index.ptr());
 		if (!city) return false;
 		// A tribe's name is a city name of the barbarians' civilization.
-		const uint32_t tribe = the_scenario(c).civilizations()[0].city_names()[u32(tribe_index.get())].addr;
-		civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, tribe, -1, -1);
-		civ3::direct_at<civ3::engine::text_param_string>(c, depth, 1, city.name().addr,
+		const biq::CityName tribe = the_scenario(c).civilizations()[0].city_names()[u32(tribe_index.get())];
+		civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, tribe.text().ptr(), -1, -1);
+		civ3::direct_at<civ3::engine::text_param_string>(c, depth, 1, city.name().ptr(),
 			-1, -1);
-		return skipping(::source_literals::str_militaryadvicebarbarians.ptr().addr);
+		return skipping(::source_literals::str_militaryadvicebarbarians.ptr());
 	}
 	case 3: {
 		const Espionage spy = me().espionage()[1];
@@ -311,9 +311,9 @@ bool military_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
 		if (p == 32) return false;
 		// The line's parse position and advisors_evaluate's results, deeper
 		// in this frame than the other words'.
-		advisor_say_script(c, 0x28, ::source_literals::str_militaryadvicemole.ptr().addr, text,
-		                   Frame(c).local<int32_t>(8).addr, Frame(c).local<int32_t>(0x10).addr,
-		                   Frame(c).local<int32_t>(0xc).addr);
+		advisor_say_script(c, 0x28, ::source_literals::str_militaryadvicemole.ptr(), text,
+		                   Frame(c).local<gaddr<char>>(8).ptr(), Frame(c).local<int32_t>(0x10).ptr(),
+		                   Frame(c).local<int32_t>(0xc).ptr());
 		return true;
 	}
 	default: return false;

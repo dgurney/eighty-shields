@@ -72,12 +72,12 @@ biq::Civilization record(const rc::Cpu& c, int32_t civ) {
 }
 
 // From `depth` below the entry esp.
-uint32_t label(rc::Cpu& c, uint32_t depth, uint32_t offset) {
+gaddr<char> label(rc::Cpu& c, uint32_t depth, uint32_t offset) {
 	return civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
-		civ3::StringPool(c, civ3::the_text_buffer(c).addr), civ3::text_labels(c)[(offset) / 4].get()).addr;
+		civ3::the_text_buffer(c), civ3::text_labels(c)[(offset) / 4].get());
 }
 
-bool empty(const rc::Cpu& c, uint32_t text) { return Bytes(c, text).at<uint8_t>(0) == 0; }
+bool empty(const rc::Cpu& c, gaddr<char> text) { return Bytes(c, text).at<uint8_t>(0) == 0; }
 
 // The sounds of a choice, of a rule's check box, of the Civilopedia and the
 // custom leader, of a picker opened, and of the screen's acceptance and
@@ -90,27 +90,27 @@ constexpr int32_t key_return = 0xd, key_escape = 0x1b;
 constexpr int32_t pedia_civilization = 0xc, pedia_civilizations = 0xd;
 
 void sound(rc::Cpu& c, uint32_t depth, uint32_t s) { civ3::direct_at<civ3::game::play_sound_effect>(c, depth, s); }
-void refresh(rc::Cpu& c, uint32_t depth, PlayerSetup self) { ::civ3::Window(c, self.addr).refresh_at(c, depth); }
+void refresh(rc::Cpu& c, uint32_t depth, PlayerSetup self) { self.as<::civ3::Window>().refresh_at(c, depth); }
 void finish(rc::Cpu& c, uint32_t depth, PlayerSetup self, int32_t result, uint32_t s) {
 	self.result() = result;
 	sound(c, depth, s);
-	::civ3::Window(c, self.addr).close_at(c, depth);
+	self.as<::civ3::Window>().close_at(c, depth);
 }
 
 int32_t spot_at(rc::Cpu& c, uint32_t depth, PlayerSetup self, int32_t x, int32_t y) {
 	return static_cast<int32_t>(civ3::direct_at<civ3::engine::surface_get_pixel>(c, depth,
-		civ3::Surface(c, self.hit_map().addr), u32(x), u32(y)));
+		self.hit_map(), u32(x), u32(y)));
 }
 
 // The open picker closed and set back to its player's civilization.
 void close_open_picker(rc::Cpu& c, uint32_t depth, PlayerSetup screen) {
 	const int32_t open = screen.open_picker();
 	if (open == -1) return;
-	civ3::direct_at<civ3::ui::picker_close>(c, depth, civ3::Picker(c, screen.pickers()[u32(open)].addr));
+	civ3::direct_at<civ3::ui::picker_close>(c, depth, screen.pickers()[u32(open)].as<civ3::Picker>());
 	civ3::direct_at<civ3::ui::picker_reset>(c, depth,
-		civ3::Picker(c, screen.pickers()[u32(screen.open_picker())].addr));
+		screen.pickers()[u32(screen.open_picker())].as<civ3::Picker>());
 	const int32_t k = screen.open_picker();
-	civ3::direct_at<civ3::ui::picker_select>(c, depth, civ3::Picker(c, screen.pickers()[u32(k)].addr),
+	civ3::direct_at<civ3::ui::picker_select>(c, depth, screen.pickers()[u32(k)].as<civ3::Picker>(),
 		screen.civs()[u32(k)].get());
 	screen.open_picker() = -1;
 }
@@ -137,7 +137,7 @@ void clear_custom_leader(PlayerSetup self) {
 }
 
 void select(rc::Cpu& c, uint32_t depth, PlayerSetup self, int32_t k, int32_t civ) {
-	civ3::direct_at<civ3::ui::picker_select>(c, depth, civ3::Picker(c, self.pickers()[u32(k)].addr), civ);
+	civ3::direct_at<civ3::ui::picker_select>(c, depth, self.pickers()[u32(k)].as<civ3::Picker>(), civ);
 }
 
 } // namespace
@@ -166,8 +166,7 @@ void player_setup_left_up(rc::Cpu& c, PlayerSetup self, int32_t x, int32_t y) {
 		if (spot == self.civilization()) return refresh(c, depth, self);
 		sound(c, depth, sound_choice);
 		if (!has_human_leader(c) ||
-		    !biq::Leader(c, civ3::the_scenario(c).leaders().get() + sizeof(biq::LeaderLayout) * u32(human_leader(c)))
-		         .custom_civ_data())
+		    !civ3::the_scenario(c).leaders()[u32(human_leader(c))].custom_civ_data())
 			clear_custom_leader(self);
 		const int32_t before = self.civilization();
 		self.civilization() = self.hovered();
@@ -248,7 +247,7 @@ constexpr uint32_t limit_label_at = limits_depth - 0x64, limit_key_at = limits_d
 // A limit of the popup's: its key in the script, its entry's label, and the
 // least and most it takes.
 struct Limit {
-	uint32_t key;
+	gaddr<const char> key;
 	uint32_t label;
 	int32_t least, most;
 };
@@ -275,17 +274,17 @@ void destruct_limit_popup(rc::Cpu& c, uint32_t depth, GamePopup p) {
 void limits(rc::Cpu& c, PlayerSetup self) {
 	const GamePopup entry = Frame(c).local<GamePopup>(limit_popup_at);
 	construct_game_popup(c, command_depth, entry);
-	const uint32_t form = civ3::direct_at<civ3::ui::get_popup_form>(c, command_depth).addr;
+	const Popup form = Popup(c, civ3::direct_at<civ3::ui::get_popup_form>(c, command_depth));
 	int32_t choice = civ3::the_scenario(c).game_setup().use_time_limit() != 0;
 	const biq::GameSetup setup = civ3::the_scenario(c).game_setup();
 	const Limit table[] = {
-	    {::civ3::source_literals::str_limit_turn.ptr().addr, 0x758, 1, 1000},          {::civ3::source_literals::str_limit_vp.ptr().addr, 0x74c, 1000, 1000000},
-	    {::civ3::source_literals::str_limit_elim.ptr().addr, 0xca0, 1, 10},            {::civ3::source_literals::str_limit_city.ptr().addr, 0xca4, 2000, 50000},
-	    {::civ3::source_literals::str_limit_civ.ptr().addr, 0xca8, 5000, 500000},      {::civ3::source_literals::str_limit_domt.ptr().addr, 0xcac, 15, 100},
-	    {::civ3::source_literals::str_limit_domp.ptr().addr, 0xcb0, 15, 100},          {::civ3::source_literals::str_limit_wonder.ptr().addr, 0xcb4, 0, 100},
-	    {::civ3::source_literals::str_limit_kills.ptr().addr, 0xcb8, 0, 100},          {::civ3::source_literals::str_limit_advance.ptr().addr, 0xcbc, 0, 100},
-	    {::civ3::source_literals::str_limit_conquest.ptr().addr, 0xcc0, 0, 1000},      {::civ3::source_literals::str_limit_vploc.ptr().addr, 0xcc4, 0, 100},
-	    {::civ3::source_literals::str_limit_vpcap.ptr().addr, 0xcc8, 0, 10000},        {::civ3::source_literals::str_limit_goldcap.ptr().addr, 0xccc, 0, 10000},
+	    {::civ3::source_literals::str_limit_turn.ptr(), 0x758, 1, 1000},          {::civ3::source_literals::str_limit_vp.ptr(), 0x74c, 1000, 1000000},
+	    {::civ3::source_literals::str_limit_elim.ptr(), 0xca0, 1, 10},            {::civ3::source_literals::str_limit_city.ptr(), 0xca4, 2000, 50000},
+	    {::civ3::source_literals::str_limit_civ.ptr(), 0xca8, 5000, 500000},      {::civ3::source_literals::str_limit_domt.ptr(), 0xcac, 15, 100},
+	    {::civ3::source_literals::str_limit_domp.ptr(), 0xcb0, 15, 100},          {::civ3::source_literals::str_limit_wonder.ptr(), 0xcb4, 0, 100},
+	    {::civ3::source_literals::str_limit_kills.ptr(), 0xcb8, 0, 100},          {::civ3::source_literals::str_limit_advance.ptr(), 0xcbc, 0, 100},
+	    {::civ3::source_literals::str_limit_conquest.ptr(), 0xcc0, 0, 1000},      {::civ3::source_literals::str_limit_vploc.ptr(), 0xcc4, 0, 100},
+	    {::civ3::source_literals::str_limit_vpcap.ptr(), 0xcc8, 0, 10000},        {::civ3::source_literals::str_limit_goldcap.ptr(), 0xccc, 0, 10000},
 	};
 	// The turn limit and the victory conditions, in the order of the
 	// popup's parameters and choices.
@@ -294,25 +293,25 @@ void limits(rc::Cpu& c, PlayerSetup self) {
 	for (;;) {
 		for (int32_t k = 0; k < 14; ++k) civ3::direct_at<civ3::engine::text_param_int>(c, limits_depth, u32(k),
 			value(k).get());
-		const uint32_t key = defaults() ? ::source_literals::str_end_game_limits.ptr().addr : ::source_literals::str_end_game_limits_scenario.ptr().addr;
-		Popup(c, form).set_script_text_at(c, limits_depth, civ3::script_path(c).addr, key, -1, 0, Popup::cancel, 0);
-		Popup(c, form).preset() = choice;
+		const gaddr<const char> key = defaults() ? ::source_literals::str_end_game_limits.ptr() : ::source_literals::str_end_game_limits_scenario.ptr();
+		form.set_script_text_at(c, limits_depth, civ3::script_path(c).ptr(), key, -1, 0, Popup::cancel, 0);
+		form.preset() = choice;
 		const int32_t picked = civ3::direct_at<civ3::ui::popup_show>(c, limits_depth,
-			civ3::Popup(c, form), 0, 0);
+			form, 0, 0);
 		if (!defaults() || u32(picked) > 0xd) break;
 		const Limit& limit = table[picked];
-		::civ3::Bytes(c, Frame(c).local<uint8_t>(limit_key_at).ptr().addr).strcpy(::civ3::Bytes(c, limit.key));
-		::civ3::Bytes(c, Frame(c).local<uint8_t>(limit_label_at).ptr().addr).strcpy(::civ3::Bytes(c, label(c, limits_depth, limit.label)));
+		::civ3::Bytes(c, Frame(c).local<uint8_t>(limit_key_at).ptr()).strcpy(::civ3::Bytes(c, limit.key));
+		::civ3::Bytes(c, Frame(c).local<uint8_t>(limit_label_at).ptr()).strcpy(::civ3::Bytes(c, label(c, limits_depth, limit.label)));
 		Field<int32_t> v = value(picked);
-		Popup(c, entry.addr).set_script_text_at(c, limits_depth, civ3::script_path(c).addr, Frame(c).local<uint8_t>(limit_key_at).ptr().addr, -1, 0, Popup::cancel | 0x4, 0);
+		entry.as<Popup>().set_script_text_at(c, limits_depth, civ3::script_path(c).ptr(), Frame(c).local<uint8_t>(limit_key_at).ptr().as<const char>(), -1, 0, Popup::cancel | 0x4, 0);
 		choice = picked;
 		civ3::temp_str(c).bytes()[0] = 0;
-		crt::write_decimal(c, civ3::temp_str(c).addr, v);
+		crt::write_decimal(c, civ3::temp_str(c).ptr().as<char>(), v);
 		civ3::direct_at<civ3::ui::text_field_group_add>(c, limits_depth,
 			entry.popup().choices_storage().text_fields(),
-			Frame(c).local<uint8_t>(limit_label_at).ptr().addr, civ3::temp_str(c).addr, 0x14);
-		if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, limits_depth, civ3::Popup(c, entry.addr), 0, 0)) != 0) continue;
-		const int32_t n = crt::read_decimal(c, civ3::entered_text(c).addr);
+			Frame(c).local<uint8_t>(limit_label_at).ptr().as<const char>(), civ3::temp_str(c).ptr(), 0x14);
+		if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, limits_depth, entry.as<civ3::Popup>(), 0, 0)) != 0) continue;
+		const int32_t n = crt::read_decimal(c, civ3::entered_text(c).ptr());
 		if (n == 0 ? civ3::entered_text(c).get() != Bytes(c, ::civ3::source_literals::str_zero.ptr()).str() : n < 0) continue;
 		v = n;
 		if (n < limit.least) v = limit.least;
@@ -348,72 +347,72 @@ void player_setup_name_leader(rc::Cpu& c, PlayerSetup self) {
 	// The five names' texts where the original's frame has them, which the
 	// popup's fields start from; the calls go below it.
 	constexpr uint32_t depth = 0xcc;
-	const uint32_t name_at = Frame(c).local<uint8_t>(0xb8).ptr().addr, title_at = Frame(c).local<uint8_t>(0x98).ptr().addr, formal_at = Frame(c).local<uint8_t>(0x80).ptr().addr, noun_at = Frame(c).local<uint8_t>(0x58).ptr().addr,
-	               adjective_at = Frame(c).local<uint8_t>(0x30).ptr().addr;
-	const uint32_t popup = civ3::direct_at<civ3::ui::get_popup_form>(c, depth).addr;
+	const gaddr<uint8_t> name_at = Frame(c).local<uint8_t>(0xb8).ptr(), title_at = Frame(c).local<uint8_t>(0x98).ptr(), formal_at = Frame(c).local<uint8_t>(0x80).ptr(), noun_at = Frame(c).local<uint8_t>(0x58).ptr(),
+	               adjective_at = Frame(c).local<uint8_t>(0x30).ptr();
+	const Popup popup = Popup(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
 	const int32_t count = civ_count(c);
-	civ3::direct_at<civ3::engine::sprite_draw>(c, depth, civ3::Sprite(c, self.custom_leader_buttons()[2].addr),
-		self.form().surface(), 0x1a0, 0x11b, civ3::Palette(c, 0));
+	civ3::direct_at<civ3::engine::sprite_draw>(c, depth, self.custom_leader_buttons()[2],
+		self.form().surface(), 0x1a0, 0x11b, civ3::Palette::none(c));
 	direct_at<player_setup_draw_leader_title>(c, depth, self, count);
 	sound(c, depth, sound_pedia);
 	const CustomLeader l = self.custom_leader();
 	int32_t gender;
 	for (;;) {
-		Popup(c, popup).set_script_text_at(c, depth, civ3::script_path(c).addr, ::civ3::source_literals::str_customnames.ptr().addr, -1, 0, Popup::cancel | 0x4, 0);
+		popup.set_script_text_at(c, depth, civ3::script_path(c).ptr(), ::civ3::source_literals::str_customnames.ptr(), -1, 0, Popup::cancel | 0x4, 0);
 		// Each name the custom leader's, else (but for random) the civilization's.
 		if (self.civilization() != civ_count(c)) {
-			const auto name = [&](uint32_t into, uint32_t own, auto default_name) {
-				const uint32_t text = empty(c, own) ? default_name(record(c, self.civilization())).addr : own;
+			const auto name = [&](gaddr<uint8_t> into, gaddr<char> own, auto default_name) {
+				const gaddr<const char> text = empty(c, own) ? default_name(record(c, self.civilization())) : own;
 				Bytes(c, into).strcpy(Bytes(c, text));
 			};
-			name(adjective_at, l.adjective().addr, [&](biq::Civilization civ) { return civ.get_adjective_at(c, depth); });
-			name(formal_at, l.formal_name().addr, [&](biq::Civilization civ) { return civ.get_name_at(c, depth); });
-			name(name_at, l.leader_name().addr, [&](biq::Civilization civ) { return civ.get_leader_name_text_at(c, depth); });
-			name(noun_at, l.noun().addr, [&](biq::Civilization civ) { return civ.get_noun_at(c, depth); });
-			name(title_at, l.leader_title().addr, [&](biq::Civilization civ) { return civ.get_leader_title_text_at(c, depth); });
-			gender = !empty(c, l.leader_name().addr) ? l.gender().get()
+			name(adjective_at, l.adjective().ptr(), [&](biq::Civilization civ) { return civ.get_adjective_at(c, depth); });
+			name(formal_at, l.formal_name().ptr(), [&](biq::Civilization civ) { return civ.get_name_at(c, depth); });
+			name(name_at, l.leader_name().ptr(), [&](biq::Civilization civ) { return civ.get_leader_name_text_at(c, depth); });
+			name(noun_at, l.noun().ptr(), [&](biq::Civilization civ) { return civ.get_noun_at(c, depth); });
+			name(title_at, l.leader_title().ptr(), [&](biq::Civilization civ) { return civ.get_leader_title_text_at(c, depth); });
+			gender = !empty(c, l.leader_name().ptr()) ? l.gender().get()
 			                                         : record(c, self.civilization()).leader_gender().get();
 		} else {
-			::civ3::Bytes(c, adjective_at).strcpy(::civ3::Bytes(c, l.adjective().addr));
-			::civ3::Bytes(c, formal_at).strcpy(::civ3::Bytes(c, l.formal_name().addr));
-			::civ3::Bytes(c, name_at).strcpy(::civ3::Bytes(c, l.leader_name().addr));
-			::civ3::Bytes(c, noun_at).strcpy(::civ3::Bytes(c, l.noun().addr));
-			::civ3::Bytes(c, title_at).strcpy(::civ3::Bytes(c, l.leader_title().addr));
+			::civ3::Bytes(c, adjective_at).strcpy(civ3::bytes_of(l.adjective()));
+			::civ3::Bytes(c, formal_at).strcpy(civ3::bytes_of(l.formal_name()));
+			::civ3::Bytes(c, name_at).strcpy(civ3::bytes_of(l.leader_name()));
+			::civ3::Bytes(c, noun_at).strcpy(civ3::bytes_of(l.noun()));
+			::civ3::Bytes(c, title_at).strcpy(civ3::bytes_of(l.leader_title()));
 			gender = l.gender();
 		}
-		const auto field = [&](uint32_t label_at, uint32_t text, uint32_t size) {
+		const auto field = [&](uint32_t label_at, gaddr<uint8_t> text, uint32_t size) {
 			civ3::direct_at<civ3::ui::text_field_group_add>(c, depth,
-				Popup(c, popup).choices_storage().text_fields(), label(c, depth, label_at), text, size);
+				popup.choices_storage().text_fields(), label(c, depth, label_at), text.as<const char>(), size);
 		};
 		field(0x388, name_at, 0x14);
 		field(0x38c, formal_at, 0x14);
 		field(0x390, noun_at, 0x14);
 		field(0x394, adjective_at, 0xf);
 		field(0x3ec, title_at, 0x17);
-		if (civ3::direct_at<civ3::ui::popup_show>(c, depth, civ3::Popup(c, popup), 0, 0) < 0) return;
+		if (civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0) < 0) return;
 		// [guess] The script's reset button, which clears the names and asks again.
-		if (Popup(c, popup).unknown_1fd8() == 0) break;
+		if (popup.unknown_1fd8() == 0) break;
 		clear_custom_leader(self);
 	}
 	// The names the player changed taken; a new leader's name asks for its
 	// gender too.
-	const auto take = [&](uint32_t shown, uint32_t entered, uint32_t into) {
+	const auto take = [&](gaddr<uint8_t> shown, gaddr<char> entered, gaddr<char> into) {
 		if (::civ3::Bytes(c, shown).str() == ::civ3::Bytes(c, entered).str()) return false;
 		::civ3::Bytes(c, into).strcpy(::civ3::Bytes(c, entered));
 		return true;
 	};
-	const bool renamed = take(name_at, civ3::entered_text_slots(c)[0].addr, l.leader_name().addr);
-	take(formal_at, civ3::entered_text_slots(c)[1].addr, l.formal_name().addr);
-	take(noun_at, civ3::entered_text_slots(c)[2].addr, l.noun().addr);
-	take(adjective_at, civ3::entered_text_slots(c)[3].addr, l.adjective().addr);
-	take(title_at, civ3::entered_text_slots(c)[4].addr, l.leader_title().addr);
+	const bool renamed = take(name_at, civ3::entered_text_slots(c)[0].ptr(), l.leader_name().ptr());
+	take(formal_at, civ3::entered_text_slots(c)[1].ptr(), l.formal_name().ptr());
+	take(noun_at, civ3::entered_text_slots(c)[2].ptr(), l.noun().ptr());
+	take(adjective_at, civ3::entered_text_slots(c)[3].ptr(), l.adjective().ptr());
+	take(title_at, civ3::entered_text_slots(c)[4].ptr(), l.leader_title().ptr());
 	if (!renamed) return;
-	civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, l.leader_name().addr, -1, -1);
-	Popup(c, popup).set_script_text_at(c, depth, civ3::script_path(c).addr, ::civ3::source_literals::str_customgender.ptr().addr, -1, 0, 0, 0);
-	civ3::direct_at<civ3::ui::popup_add_choice>(c, depth, Popup(c, popup).choices(), label(c, depth, 0x41c), 0);
-	civ3::direct_at<civ3::ui::popup_add_choice>(c, depth, Popup(c, popup).choices(), label(c, depth, 0x420), 1);
-	Popup(c, popup).preset() = gender;
-	l.gender() = civ3::direct_at<civ3::ui::popup_show>(c, depth, civ3::Popup(c, popup), 0, 0);
+	civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, l.leader_name().ptr(), -1, -1);
+	popup.set_script_text_at(c, depth, civ3::script_path(c).ptr(), ::civ3::source_literals::str_customgender.ptr(), -1, 0, 0, 0);
+	civ3::direct_at<civ3::ui::popup_add_choice>(c, depth, popup.choices(), label(c, depth, 0x41c), 0);
+	civ3::direct_at<civ3::ui::popup_add_choice>(c, depth, popup.choices(), label(c, depth, 0x420), 1);
+	popup.preset() = gender;
+	l.gender() = civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0);
 }
 
 void player_setup_picker_open(rc::Cpu& c, PlayerSetupPicker self) {
@@ -425,14 +424,14 @@ void player_setup_picker_open(rc::Cpu& c, PlayerSetupPicker self) {
 	for (int32_t k = 0; k < players(c); ++k) taken |= bit(screen.civs()[u32(k)]);
 	// Its list emptied.
 	const ListBox drop = self.picker().drop().box();
-	civ3::direct_at<civ3::ui::name_list_clear>(c, depth, civ3::NameList(c, drop.base().rows().addr));
+	civ3::direct_at<civ3::ui::name_list_clear>(c, depth, drop.base().rows());
 	drop.base().selected() = 0;
 	drop.top() = 0;
 	drop.lines() = 0;
 	const auto own = [&] { return int32_t{screen.civs()[u32(self.player().get())]}; };
-	const auto add = [&](uint32_t text, int32_t id) { civ3::direct_at<civ3::ui::picker_add>(c, depth,
+	const auto add = [&](gaddr<const char> text, int32_t id) { civ3::direct_at<civ3::ui::picker_add>(c, depth,
 		self.picker(), text, id); };
-	const auto civ_name = [&](int32_t civ) { return record(c, civ).get_name(c).addr; };
+	const auto civ_name = [&](int32_t civ) { return record(c, civ).get_name(c); };
 	// Its own first (none, random or a civilization), then none, random and
 	// each civilization that no one has and is playable, but its own.
 	{
@@ -451,26 +450,26 @@ void player_setup_picker_open(rc::Cpu& c, PlayerSetupPicker self) {
 	}
 	// As high as its rows of 19, up to 0x156, below its field.
 	const auto field_height = [&](uint32_t at) {
-		const uint32_t jgl = self.picker().field().form().surface().jgl_surface();
-		return jgl ? static_cast<int32_t>(engine::WindowSurface(c, jgl).height_at(c, at)) : 0;
+		const engine::WindowSurface jgl = self.picker().field().form().surface().jgl_surface()->as<engine::WindowSurface>();
+		return jgl ? static_cast<int32_t>(jgl.height_at(c, at)) : 0;
 	};
 	const int32_t lines = 19 * rows;
 	const int32_t first = field_height(depth + 4);
 	const int32_t most = field_height(depth + 4) + 0x156;
 	const int32_t height = lines + first < most ? field_height(depth) + lines : field_height(depth) + 0x156;
 	civ3::direct_at<civ3::ui::picker_create>(c, depth, self.picker(), self.x().get(), self.y().get(),
-		self.width().get(), u32(height), civ3::Window(c, screen.addr), 0);
-	const ListBoxBase font_list = Bytes(c, self.addr + Picker::drop_list_vbptr).at<vptr>(0).virtual_base<ListBoxBase>(2);
+		self.width().get(), u32(height), screen.as<civ3::Window>(), 0);
+	const ListBoxBase font_list = (civ3::bytes_of(self) + Picker::drop_list_vbptr).at<vptr>(0).virtual_base<ListBoxBase>(2);
 	const DrawingFont list_font = civ3::ui::font_get_at(c, depth, 0xe, 0, 0);
-	direct_at<ui::list_part_set_fonts>(c, depth, font_list, list_font, 0, 0);
-	const Surface font_surface(c, self.picker().field().form().surface().addr);
+	direct_at<ui::list_part_set_fonts>(c, depth, font_list, list_font, civ3::DrawingFont::none(c), civ3::DrawingFont::none(c));
+	const Surface font_surface = self.picker().field().form().surface();
 	const DrawingFont main_font = civ3::ui::font_get_at(c, depth, 0xe, 0, 0);
-	direct_at<engine::surface_set_font>(c, depth, font_surface, main_font, DrawingFont(c, 0), DrawingFont(c, 0), DrawingFont(c, 0));
+	direct_at<engine::surface_set_font>(c, depth, font_surface, main_font, DrawingFont::none(c), DrawingFont::none(c), DrawingFont::none(c));
 	close_open_picker(c, depth, screen);
 	screen.open_picker() = self.player().get();
-	civ3::direct_at<civ3::ui::picker_open>(c, depth, civ3::Picker(c, self.addr));
-	civ3::direct_at<civ3::ui::picker_reset>(c, depth, civ3::Picker(c, self.addr));
-	civ3::direct_at<civ3::ui::picker_select>(c, depth, civ3::Picker(c, self.addr), own());
+	civ3::direct_at<civ3::ui::picker_open>(c, depth, self.as<civ3::Picker>());
+	civ3::direct_at<civ3::ui::picker_reset>(c, depth, self.as<civ3::Picker>());
+	civ3::direct_at<civ3::ui::picker_select>(c, depth, self.as<civ3::Picker>(), own());
 	sound(c, depth, sound_picker);
 }
 
@@ -484,7 +483,7 @@ void player_setup_picker_chosen(rc::Cpu& c, PlayerSetupPicker self) {
 		refresh(c, depth, PlayerSetup(c, self.screen()));
 	}
 	sound(c, depth, sound_choice);
-	civ3::direct_at<civ3::ui::picker_reset>(c, 0, civ3::Picker(c, self.addr));
+	civ3::direct_at<civ3::ui::picker_reset>(c, 0, self.as<civ3::Picker>());
 }
 
 } // namespace civ3::ui

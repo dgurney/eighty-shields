@@ -60,16 +60,16 @@ struct AerialViewLayout {
 	int32_t art_of[0x9e];              // 0x1000, -6 for none
 	// The buildings' pictures and their shadows, each an object of the
 	// heap that its vtable's slot 0 deletes, or null.
-	uint32_t building_sprites[0x9e];   // 0x1278
-	uint32_t building_shadows[0x9e];   // 0x14f0
+	gaddr<Sprite> building_sprites[0x9e]; // 0x1278
+	gaddr<Sprite> building_shadows[0x9e]; // 0x14f0
 	// The houses (Lot::houses' and the lots no building of the city stands
 	// on), by their 12 kinds, and their shadows.
-	uint32_t house_sprites[12];        // 0x1768
-	uint32_t house_shadows[12];        // 0x1798
+	gaddr<Sprite> house_sprites[12];   // 0x1768
+	gaddr<Sprite> house_shadows[12];   // 0x1798
 	// The roads, by the mask of the four ways they leave a corner (1 to 15)
 	// less one, then the pictures of the lots of the main road: its lots
 	// (Lot::road_main), its ends' (road_end) and the third kind (road_piece).
-	uint32_t road_sprites[18];         // 0x17c8
+	gaddr<Sprite> road_sprites[18];    // 0x17c8
 	// The walls', palisade's, trees' and harbour's pieces, each a sprite of
 	// the heap or null (aerial_view_load_walls, aerial_view_load_wonders,
 	// aerial_view_load_cultures; their order in aerial_view_draw.cpp). The
@@ -77,7 +77,7 @@ struct AerialViewLayout {
 	// whose first field the start-up's zeroing of these 14 clears
 	// (aerial_view_init), so that it is a sprite of the heap there too;
 	// the destructor releases what is left there as a sprite.
-	uint32_t pieces[14];               // 0x1810
+	gaddr<Sprite> pieces[14];          // 0x1810
 	uint32_t unknown_1848;             // 0x1848
 	// A sprite that the constructor makes and the destructor releases,
 	// which nothing else uses.
@@ -88,15 +88,15 @@ struct AerialViewLayout {
 	embed<Sprite> terrain_sprites[4][7]; // 0x1878
 	// The towers' storeys of the industrial and modern eras (Lot::tower_low
 	// and tower_high), each drawn in turn, and their shadows.
-	uint32_t low_tower_sprites[6];     // 0x1d48
-	uint32_t high_tower_sprites[4];    // 0x1d60
-	uint32_t low_tower_shadows[6];     // 0x1d70
-	uint32_t high_tower_shadows[4];    // 0x1d88
+	gaddr<Sprite> low_tower_sprites[6];  // 0x1d48
+	gaddr<Sprite> high_tower_sprites[4]; // 0x1d60
+	gaddr<Sprite> low_tower_shadows[6];  // 0x1d70
+	gaddr<Sprite> high_tower_shadows[4]; // 0x1d88
 	// The empty plots of a building that the city built and lacks, by the
 	// shape of its art (aerial_view_art_shapes, 0 to 5), then the ruins of
 	// a landmark (small_ruins, large_ruins); and their shadows.
-	uint32_t plot_sprites[8];          // 0x1d98
-	uint32_t plot_shadows[8];          // 0x1db8
+	gaddr<Sprite> plot_sprites[8];     // 0x1d98
+	gaddr<Sprite> plot_shadows[8];     // 0x1db8
 	// By lot: what to draw it as instead of choosing (a house's kind,
 	// negated, or the lot's building), which is always -8, none: the
 	// start-up, the open and the keys that close it fill it, and nothing
@@ -269,8 +269,8 @@ bool aerial_view_has_art(rc::Cpu& c, AerialView self, int32_t art);
 // mouse moved over it (0x6c), with the building under it named; a click
 // (0x74) and a right click (0x80) on a building, its Civilopedia page; the
 // close button (0xd4, id 2); Escape and Return close it (0x8c).
-uint32_t aerial_view_delete(rc::Cpu& c, AerialView self, int32_t flags);
-uint32_t aerial_view_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t flags);
+AerialView aerial_view_delete(rc::Cpu& c, AerialView self, int32_t flags);
+AerialView aerial_view_delete_from_surface(rc::Cpu& c, Surface surface, int32_t flags);
 void aerial_view_paint(rc::Cpu& c, AerialView self);
 void aerial_view_mouse_move(rc::Cpu& c, AerialView self, int32_t x, int32_t y);
 void aerial_view_left_up(rc::Cpu& c, AerialView self, int32_t x, int32_t y);

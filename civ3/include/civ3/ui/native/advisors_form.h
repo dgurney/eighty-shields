@@ -1,12 +1,13 @@
 #pragma once
 
 #include "civ3/guest/native.h"
+#include "civ3/ui/map_view.h"
 
 namespace civ3::ui {
 
-uint32_t map_view_tile_destruct(rc::Cpu& c, uint32_t record);
-uint32_t map_view_construct(rc::Cpu& c, uint32_t view);
-void map_view_destruct(rc::Cpu& c, uint32_t view);
+uint32_t map_view_tile_destruct(rc::Cpu& c, MapViewTile record);
+MapView map_view_construct(rc::Cpu& c, MapView view);
+void map_view_destruct(rc::Cpu& c, MapView view);
 
 } // namespace civ3::ui
 

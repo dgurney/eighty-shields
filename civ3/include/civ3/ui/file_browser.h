@@ -5,6 +5,7 @@
 // closes.
 #pragma once
 
+#include "civ3/guest/bytes.h"
 #include "civ3/guest/native.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/text_field.h"
@@ -55,7 +56,7 @@ struct FileBrowserLayout {
 	char start_folder[0x104];          // 0x565
 	uint8_t pad2[0x66c - 0x669];
 	int32_t state;                     // 0x66c, FileBrowser::State
-	uint32_t window;                   // 0x670, the form it is drawn in, a Window; null before it is made
+	gaddr<Window> window;              // 0x670, the form it is drawn in, a Window; null before it is made
 	// The places of its list box and text field [guess] (0x674), its OK
 	// and Cancel buttons (0x694, 0xd68) and its text field (0x143c).
 	embed<UiRect> list_rect;            // 0x674
@@ -111,7 +112,9 @@ struct FileBrowser : View<FileBrowser, FileBrowserLayout> {
 		up = 3,                        // the folder above [guess: Backspace's]
 	};
 
-	uint32_t extension(int32_t k) const { return addr + offsetof(FileBrowserLayout, extensions) + extension_size * k; }
+	gaddr<char> extension(int32_t k) const {
+		return (civ3::bytes_of(*this) + static_cast<uint32_t>(offsetof(FileBrowserLayout, extensions) + extension_size * k)).ptr<char>();
+	}
 };
 
 namespace ui {

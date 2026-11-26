@@ -86,7 +86,7 @@ void main_screen_draw_city_site(rc::Cpu& c, MainScreen self) {
 	civ3::direct_at<civ3::engine::opengl_init>(c, depth, lines,
 		self.surface());
 	const uint32_t colour = civ3::direct_at<civ3::players::civ_color>(c, depth,
-		civ3::Player(c, civ3::player(c, u32(unit().owner())).addr));
+		civ3::player(c, u32(unit().owner())));
 	civ3::direct_at<civ3::engine::opengl_set_color>(c, depth, lines, colour);
 	civ3::direct_at<civ3::engine::opengl_set_line_width>(c, depth, lines, 2);
 	civ3::direct_at<civ3::engine::opengl_set_opacity>(c, depth, lines, 0x80);
@@ -161,7 +161,7 @@ void main_screen_draw_city_site(rc::Cpu& c, MainScreen self) {
 		}
 	}
 	self.city_site_drawn() = 1;
-	Animator(c, self.animator().addr).present_all() = 1;
+	civ3::cast<Animator>(c, self.animator()).present_all() = 1;
 }
 
 } // namespace civ3::ui

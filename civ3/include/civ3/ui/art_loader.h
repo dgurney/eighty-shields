@@ -39,24 +39,22 @@ public:
 	Art& operator=(const Art&) = delete;
 	~Art() { direct_at<engine::surface_destruct>(c_, depth_, surface_); }
 
-	uint32_t surface() const { return surface_.addr; }
+	Surface surface() const { return surface_; }
 	Surface surface_view() const { return surface_; }
 	gaddr<char> resolve(gaddr<const char> name) const {
 		return direct_at<paths::scenario_resolve>(c_, depth_, the_scenario(c_), name, true);
 	}
-	uint32_t resolve(uint32_t name) const { return resolve(gaddr<const char>(name)).addr; }
 
 	// Keep the new path for the next call, without writing past its terminator.
-	bool changed(gaddr<char> path, Text<0x104> loaded) const { return changed(path.addr, loaded.addr); }
-	bool changed(uint32_t path, uint32_t loaded) const {
+	bool changed(gaddr<char> path, Text<0x104> loaded) const { return changed(path, loaded.ptr()); }
+	bool changed(gaddr<char> path, gaddr<char> loaded) const {
 		if (crt::same_ignoring_case(c_, path, loaded)) return false;
 		Bytes(c_, loaded).strcpy(Bytes(c_, path));
 		return true;
 	}
 	uint32_t read(gaddr<char> path) const {
-		return direct_at<engine::pcx_read>(c_, depth_, surface_, path.addr, 0, 0, 0x100, 2);
+		return direct_at<engine::pcx_read>(c_, depth_, surface_, path, civ3::Palette::none(c_), 0, 0x100, 2);
 	}
-	uint32_t read(uint32_t path) const { return read(gaddr<char>(path)); }
 
 	void transparent() const { direct_at<engine::surface_set_transparent>(c_, depth_, surface_, 0xfd, 0xff); }
 	int32_t width() const {
@@ -69,9 +67,6 @@ public:
 	}
 	void cut(Sprite sprite, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t flag) const {
 		direct_at<engine::sprite_from_surface>(c_, depth_, sprite, surface_, x, y, w, h, 1, flag);
-	}
-	void cut(uint32_t sprite, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t flag) const {
-		cut(Sprite(c_, sprite), x, y, w, h, flag);
 	}
 	void release() const { direct_at<engine::surface_release>(c_, depth_, surface_); }
 

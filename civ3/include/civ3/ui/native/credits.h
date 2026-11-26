@@ -5,8 +5,8 @@
 
 namespace civ3::ui {
 
-uint32_t credits_delete(rc::Cpu& c, Credits self, uint32_t flags);
-uint32_t credits_delete_from_surface(rc::Cpu& c, Surface surface, uint32_t flags);
+Credits credits_delete(rc::Cpu& c, Credits self, uint32_t flags);
+Credits credits_delete_from_surface(rc::Cpu& c, Surface surface, uint32_t flags);
 
 uint32_t credits_destruct(rc::Cpu& c, civ3::Credits self);
 

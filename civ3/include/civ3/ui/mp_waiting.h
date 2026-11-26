@@ -76,8 +76,8 @@ int32_t mp_waiting_poll(rc::Cpu& c, MpWaiting self);
 // The deleting destructor (its vtable's slot 0): the destructor, and the
 // memory freed where `flags` has 1. Its `this`. The same from its surface's
 // vtable (0x00666e60, slot 0xc), the object 0x274 before the surface.
-uint32_t mp_waiting_delete(rc::Cpu& c, MpWaiting self, int32_t flags);
-uint32_t mp_waiting_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t flags);
+MpWaiting mp_waiting_delete(rc::Cpu& c, MpWaiting self, int32_t flags);
+MpWaiting mp_waiting_delete_from_surface(rc::Cpu& c, Surface surface, int32_t flags);
 // The static constructor of the global, in the C runtime's table of
 // initialisers: the constructor, and atexit given the static destructor,
 // whose result it returns; and that destructor, which exit calls.

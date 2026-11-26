@@ -18,7 +18,7 @@ struct CreditsEntryLayout {
 	char first_line[0x40];             // 0x00
 	char second_line[0x40];            // 0x40
 	embed<Sprite> sprite;              // 0x80
-	uint32_t next;                     // 0xac
+	gaddr<struct CreditsEntry> next;   // 0xac
 };
 static_assert(offsetof(CreditsEntryLayout, second_line) == 0x40);
 static_assert(offsetof(CreditsEntryLayout, sprite) == 0x80);
@@ -37,7 +37,7 @@ struct CreditsLayout {
 	// Sprites the loading makes (credits_load), deleted by their slot 0; 0 when
 	// made. The lines "$bink" and "$mss" draw the second and the third
 	// centred; nothing makes the fourth.
-	uint32_t sprites[4];               // 0x0574
+	gaddr<Sprite> sprites[4];          // 0x0574
 	// timeGetTime of the run's last tick: 0 at its set-up (0x004f76c3), then
 	// as the run starts (0x004f8a80) and at each tick (0x004f8aa9).
 	uint32_t ticked;                   // 0x0584
@@ -47,7 +47,7 @@ struct CreditsLayout {
 	uint8_t done;                      // 0x0594, 1 once the fade ended or a key or the button ended them
 	uint8_t pad0a[0x598 - 0x595];
 	// The loading's list of entries (CreditsEntry, 0xb0 bytes each).
-	uint32_t entries;                  // 0x0598
+	gaddr<CreditsEntry> entries;       // 0x0598
 	embed<Button> button_59c;          // 0x059c
 	// How far the lines have scrolled up: the first is drawn at the
 	// screen's height less it (0x004f7dfd), and each paint moves it on by an
@@ -57,7 +57,7 @@ struct CreditsLayout {
 	// A stack of 0x200 dwords, pushed at stack[count] (0x004f7ccb) and popped:
 	// blocks of malloc's, which credits_free frees.
 	int32_t count;                     // 0x0c74, 0 when made
-	int32_t stack[0x200];              // 0x0c78, zeros when made: the lines of text, each a C string
+	gaddr<char> stack[0x200];          // 0x0c78, zeros when made: the lines of text, each a C string
 	uint8_t pad1[0x1488 - 0x1478];
 	int32_t line_height;               // 0x1488, the lines' spacing
 	int32_t max_line_width;            // 0x148c, widest line loaded from #CREDITS
@@ -65,7 +65,7 @@ struct CreditsLayout {
 	int32_t entry_shown;               // 0x1494, the entry of the pictures' stage shown first
 	embed<Sprite> sprite_1498;         // 0x1498, the scroll's background
 	embed<Form> form_14c4;             // 0x14c4
-	uint32_t scroll_font;              // 0x1a38, 24 pt font set up for the scroll
+	gaddr<DrawingFont> scroll_font;    // 0x1a38, 24 pt font set up for the scroll
 	embed<Surface> surface_1a3c;       // 0x1a3c
 	embed<Button> button_1cf4;         // 0x1cf4
 	uint8_t timer[0x30];               // 0x23c8, timer_construct's
@@ -108,7 +108,7 @@ namespace ui {
 // destroyed (0x004f7650: their sprite, at 0x80, released) and deleted; no
 // count, and the scroll back at 0x54.
 void credits_free(rc::Cpu& c, Credits self);
-void credits_entry_destruct(rc::Cpu& c, uint32_t entry);
+void credits_entry_destruct(rc::Cpu& c, CreditsEntry entry);
 // (0x004f7670) The credits' window centred on the screen, its scroll font and
 // line height, and its close button with its sprites and Exit tooltip.
 void credits_set_up(rc::Cpu& c, Credits self);

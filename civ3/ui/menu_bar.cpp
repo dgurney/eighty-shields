@@ -39,11 +39,11 @@ uint32_t menu_bar_choose(rc::Cpu& c, MenuBar self, int32_t id) {
 	const Code<uint32_t(int32_t)> callback = self.chosen().get();
 	if (!callback) return 0;
 	const uint32_t result = callback(c, id);
-	const Window parent(c, window.parent());
+	const Window parent = window.parent()->as<Window>();
 	if (!parent) return result;
 	// The sound hook is the event object at 0x8c in the parent (0x0062c7c0).
 	constexpr uint32_t menu_sound_hook = (0x8c - offsetof(Window::Layout, event_hooks)) / sizeof(uint32_t);
-	const WindowEventHook hook(c, parent.event_hooks()[menu_sound_hook]);
+	const WindowEventHook hook = *parent.event_hooks()[menu_sound_hook];
 	if (!hook) return result;
 	hook.notify(c);
 	return previous_result(c);
@@ -60,7 +60,7 @@ void menu_bar_hover(rc::Cpu& c, MenuBar self, int32_t x, int32_t y) {
 	const Frame frame(c);
 	const Local<uint32_t> id = frame.local<uint32_t>(depth);
 	const RegionMap titles = self.titles();
-	if (direct_at<region_map_at>(c, depth, titles, x, y, id.ptr(), gaddr<uint32_t>(0)) == -1) return;
+	if (direct_at<region_map_at>(c, depth, titles, x, y, id.ptr(), gaddr<uint32_t>(nullptr)) == -1) return;
 	const int32_t open = self.open_menu(), title = static_cast<int32_t>(id.get());
 	if (open == title || (self.flags() & MenuBar::holds_menu)) return;
 	self.menu_window(open).close_at(c, depth);

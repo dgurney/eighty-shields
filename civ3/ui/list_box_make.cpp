@@ -11,14 +11,14 @@ namespace {
 // The vtables of the box's class on it and its virtual bases, through its
 // vbtable (+4), and the bases' vtordisps.
 void set_vtables(civ3::ListBox box) {
-	box.vtable() = CIV3_VTABLE(list_box_vtable).addr;
+	box.vtable() = CIV3_VTABLE(list_box_vtable);
 	const civ3::Form form = box.window();
 	const civ3::ListBoxBase part = box.base();
-	form.window().vtable() = CIV3_VTABLE(list_box_form_vtable).addr;
-	form.surface().vtable() = CIV3_VTABLE(list_box_surface_vtable).addr;
-	part.vtable() = CIV3_VTABLE(list_box_part_vtable).addr;
-	civ3::set_vtordisp(form, form.addr - box.addr - civ3::ListBox::form_at);
-	civ3::set_vtordisp(part, part.addr - box.addr - civ3::ListBox::base_at);
+	form.window().vtable() = CIV3_VTABLE(list_box_form_vtable);
+	form.surface().vtable() = CIV3_VTABLE(list_box_surface_vtable);
+	part.vtable() = CIV3_VTABLE(list_box_part_vtable);
+	civ3::set_vtordisp(form, civ3::bytes_of(form) - civ3::bytes_of(box) - civ3::ListBox::form_at);
+	civ3::set_vtordisp(part, civ3::bytes_of(part) - civ3::bytes_of(box) - civ3::ListBox::base_at);
 }
 
 } // namespace
@@ -27,7 +27,7 @@ void set_vtables(civ3::ListBox box) {
 // from its look and settings, its list part's +0xb8 set.
 civ3::ListBox civ3::ui::list_box_construct(rc::Cpu& c, ListBox self, uint32_t most_derived) {
 	if (most_derived) {
-		self.vbtable() = CIV3_VTABLE(list_box_vbtable).addr;
+		self.vbtable() = CIV3_VTABLE(list_box_vbtable);
 		civ3::direct<civ3::engine::form_construct>(c, self.standalone_form());
 		civ3::direct<list_part_construct>(c, self.standalone_part());
 	}
@@ -42,7 +42,7 @@ civ3::ListBox civ3::ui::list_box_construct(rc::Cpu& c, ListBox self, uint32_t mo
 	self.unknown_18() = look.selected_text().get();
 	self.row_color() = look.selected_fill().get();
 	self.unknown_20() = settings.selected_tint_percent().get();
-	self.unknown_44() = static_cast<int32_t>(settings.hover_sound().get());
+	self.unknown_44() = settings.hover_sound().get();
 	self.top() = 0;
 	self.shown() = 0;
 	self.lines() = 0;

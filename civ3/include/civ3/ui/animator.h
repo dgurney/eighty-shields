@@ -9,6 +9,7 @@
 #include "civ3/guest/native.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/guest/view.h"
+#include "civ3/guest/word.h"
 
 namespace civ3 {
 
@@ -16,11 +17,11 @@ struct AnimatorLayout {
 	static constexpr bool partial = true;
 
 	int64_t frequency;                 // 0x0000, QueryPerformanceCounter's
-	uint32_t timers[0x400];            // 0x0008, units, `timer_count` of them, which animator_forget_unit takes out [guess: whose 0x20 below 0 is spent]
+	gaddr<Unit> timers[0x400];         // 0x0008, units, `timer_count` of them, which animator_forget_unit takes out [guess: whose 0x20 below 0 is spent]
 	int32_t timer_count;               // 0x1008
-	uint32_t moving[0x200];            // 0x100c, the units whose moves are being animated, `moving_count` of them (0x004f0290 adds one, animator_drop_unit takes it out)
+	gaddr<Unit> moving[0x200];         // 0x100c, the units whose moves are being animated, `moving_count` of them (0x004f0290 adds one, animator_drop_unit takes it out)
 	int32_t moving_count;              // 0x180c, above 0 keeps it running
-	uint32_t messages[0x32];           // 0x1810, the map's messages being shown, `message_count` of them
+	gaddr<MapMessage> messages[0x32];  // 0x1810, the map's messages being shown, `message_count` of them
 	int32_t message_count;             // 0x18d8
 	embed<biq::IntVector> animations;  // 0x18dc, a std::vector of the animations
 	embed<biq::IntVector> battle_effects; // 0x18ec, a std::vector of a strike's effects, on its stack while it shows them
@@ -101,10 +102,10 @@ void animator_end_messages(rc::Cpu& c, Animator self);
 // meets `rect` (0x004f05d0), or none.
 void animator_add_message(rc::Cpu& c, Animator self, MapMessage m);
 void animator_end_message(rc::Cpu& c, Animator self, MapMessage m);
-uint32_t animator_message_over(rc::Cpu& c, Animator self, gaddr<const int32_t> rect);
+MapMessage animator_message_over(rc::Cpu& c, Animator self, gaddr<const int32_t> rect);
 // A unit whose move has been animated taken out of `moving`, the later ones
 // moved up (0x004f02c0); its eax as the original leaves it.
-uint32_t animator_drop_unit(rc::Cpu& c, Animator self, uint32_t unit);
+Word animator_drop_unit(rc::Cpu& c, Animator self, Unit unit);
 // The moving units' ends at a frame: those whose animations are complete
 // stop moving, the others are put at their targets (0x004eeb60,
 // civ3/game/move_animations.cpp).
@@ -134,13 +135,13 @@ void animator_draw_marker(rc::Cpu& c, Animator self, int32_t x, int32_t y);
 // leaves to draw last over the others, or with `deaths` 0 the others
 // (0x004f0780): each stepped and placed as animator_update places them,
 // drawn, and its rectangle added to `changed`. The only caller passes 1.
-void animator_draw_deaths(rc::Cpu& c, Animator self, uint32_t changed, uint8_t x_wrap, uint8_t y_wrap, uint8_t deaths);
+void animator_draw_deaths(rc::Cpu& c, Animator self, gaddr<int32_t> changed, uint8_t x_wrap, uint8_t y_wrap, uint8_t deaths);
 // A tile's effect removed (0x004ef9f0): its animation taken out of
 // `animations` with `from_animations` (the later ones moved down, the vector
 // one shorter); then, where the effects' list holds it, unlinked, its
 // animation released and destroyed and the effect deleted. Gives the next
 // effect of the list, or 0.
-uint32_t animator_remove_animation(rc::Cpu& c, Animator self, uint32_t effect, uint8_t from_animations);
+TileEffect animator_remove_animation(rc::Cpu& c, Animator self, TileEffect effect, uint8_t from_animations);
 // A unit let go of (0x004ef740): where `timers` holds it, its 24d and its
 // animation's 12c cleared, taken out of `timers` (the later ones moved up)
 // and, where it is one, out of `battle_units` (the later ones moved down,
@@ -152,7 +153,7 @@ void animator_forget_unit(rc::Cpu& c, Animator self, Unit u);
 // animation stepped, an army's top defender's too (its id cleared where the
 // list has none); placed by its view, its frame's rectangle (0x005cbc30)
 // added to `changed`, and drawn where its 400 is set (0x005cbf50).
-void animator_draw_units(rc::Cpu& c, Animator self, uint32_t changed, uint8_t x_wrap, uint8_t y_wrap);
+void animator_draw_units(rc::Cpu& c, Animator self, gaddr<int32_t> changed, uint8_t x_wrap, uint8_t y_wrap);
 // The units to animate gathered anew (0x004ef410, which a battle's start
 // and the frame ask for): the old ones' and, in a network game, every
 // unit's 24d cleared; then from the screen's tiles, right to left and top
@@ -178,7 +179,7 @@ uint8_t unit_seen_by(rc::Cpu& c, Unit u, int32_t player, int32_t x, int32_t y);
 // The map's list of tiles to redraw (main_screen.h's map_list, an MSVC
 // vector of their x and y words) with [first, last) erased: the rest moved
 // down, the freed places set to -1 (0x004f0cd0); gives `first`.
-uint32_t map_list_erase(rc::Cpu& c, uint32_t list, uint32_t first, uint32_t last);
+gaddr<Point16> map_list_erase(rc::Cpu& c, MapRedrawList list, gaddr<Point16> first, gaddr<Point16> last);
 
 } // namespace ui
 } // namespace civ3

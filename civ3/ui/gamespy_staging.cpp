@@ -24,18 +24,18 @@ namespace {
 // its buttons (the second's members' and base's, then the first's own
 // destructor, or its members' and base's too) and its form.
 template <Inline first> void destruct_scroll_bar(rc::Cpu& c, ScrollBar bar) {
-	bar.form().window().vtable() = CIV3_VTABLE(scroll_bar_vtable).addr;
-	bar.form().surface().vtable() = CIV3_VTABLE(scroll_bar_part_vtable).addr;
-	civ3::direct<civ3::ui::scroll_bar_reset>(c, civ3::ScrollBar(c, bar.addr));
+	bar.form().window().vtable() = CIV3_VTABLE(scroll_bar_vtable);
+	bar.form().surface().vtable() = CIV3_VTABLE(scroll_bar_part_vtable);
+	civ3::direct<civ3::ui::scroll_bar_reset>(c, bar);
 	destruct_popup_button<Inline::once>(c, 0, bar.last());
 	destruct_popup_button<first>(c, 0, bar.first());
-	civ3::direct<civ3::engine::form_destruct>(c, civ3::Form(c, bar.addr));
+	civ3::direct<civ3::engine::form_destruct>(c, bar.as<civ3::Form>());
 }
 
 } // namespace
 
 GamespyPicker gamespy_picker_construct(rc::Cpu& c, GamespyPicker self) {
-	civ3::direct<civ3::ui::picker_construct>(c, civ3::Picker(c, self.addr));
+	civ3::direct<civ3::ui::picker_construct>(c, self.as<civ3::Picker>());
 	self.picker().vtable() = CIV3_VTABLE(gamespy_picker_vtable);
 	self.unknown_34bc() = 0;
 	return self;
@@ -44,64 +44,64 @@ GamespyPicker gamespy_picker_construct(rc::Cpu& c, GamespyPicker self) {
 void gamespy_picker_destruct(rc::Cpu& c, GamespyPicker self) {
 	self.picker().vtable() = CIV3_VTABLE(gamespy_picker_vtable);
 	self.unknown_34bc() = 0;
-	civ3::direct<civ3::ui::picker_destruct>(c, civ3::Picker(c, self.addr));
+	civ3::direct<civ3::ui::picker_destruct>(c, self.as<civ3::Picker>());
 }
 
 GamespyStaging gamespy_staging_construct(rc::Cpu& c, GamespyStaging self) {
-	civ3::direct<civ3::engine::form_construct>(c, civ3::Form(c, self.addr));
+	civ3::direct<civ3::engine::form_construct>(c, self.as<civ3::Form>());
 	direct<button_construct>(c, self.button());
-	civ3::direct<civ3::engine::sprite_construct>(c, civ3::Sprite(c, self.sprite_c48().addr));
-	for (const uint32_t sprites : {self.sprites_c74()[0].addr, self.sprites_cf8()[0].addr, self.sprites_d7c()[0].addr})
-		direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(sprites), Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_construct>().addr,
-		                                            ::civ3::code_of<&::civ3::engine::sprite_destruct>().addr);
-	civ3::direct<civ3::engine::sprite_construct>(c, civ3::Sprite(c, self.sprite_e00().addr));
-	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(self.pickers()[0].addr), GamespyPicker::size, 2,
-	                                            ::civ3::code_of<&::civ3::ui::gamespy_picker_construct>().addr, ::civ3::code_of<&::civ3::ui::gamespy_picker_destruct>().addr);
-	civ3::direct<civ3::ui::text_field_construct>(c, civ3::TextField(c, self.chat_text().addr));
-	civ3::direct<civ3::ui::scroll_bar_construct>(c, civ3::ScrollBar(c, self.scroll_bar().addr));
-	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(self.buttons()[0].addr), Button::size, 8,
-	                                            ::civ3::code_of<&::civ3::ui::button_construct>().addr, ::civ3::code_of<&::civ3::ui::button_destruct>().addr);
-	self.form().window().vtable() = CIV3_VTABLE(gamespy_staging_vtable).addr;
-	self.form().surface().vtable() = CIV3_VTABLE(gamespy_staging_surface_vtable).addr;
+	civ3::direct<civ3::engine::sprite_construct>(c, self.sprite_c48());
+	for (const gaddr<Sprite> sprites : {self.sprites_c74()[0].ptr(), self.sprites_cf8()[0].ptr(), self.sprites_d7c()[0].ptr()})
+		direct<crt::eh_vector_constructor_iterator>(c, sprites, Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_construct>(),
+		                                            ::civ3::code_of<&::civ3::engine::sprite_destruct>());
+	civ3::direct<civ3::engine::sprite_construct>(c, self.sprite_e00());
+	direct<crt::eh_vector_constructor_iterator>(c, self.pickers()[0].ptr(), GamespyPicker::size, 2,
+	                                            ::civ3::code_of<&::civ3::ui::gamespy_picker_construct>(), ::civ3::code_of<&::civ3::ui::gamespy_picker_destruct>());
+	civ3::direct<civ3::ui::text_field_construct>(c, self.chat_text());
+	civ3::direct<civ3::ui::scroll_bar_construct>(c, self.scroll_bar());
+	direct<crt::eh_vector_constructor_iterator>(c, self.buttons()[0].ptr(), Button::size, 8,
+	                                            ::civ3::code_of<&::civ3::ui::button_construct>(), ::civ3::code_of<&::civ3::ui::button_destruct>());
+	self.form().window().vtable() = CIV3_VTABLE(gamespy_staging_vtable);
+	self.form().surface().vtable() = CIV3_VTABLE(gamespy_staging_surface_vtable);
 	return self;
 }
 
 void gamespy_staging_destruct(rc::Cpu& c, GamespyStaging self) {
-	self.form().window().vtable() = CIV3_VTABLE(gamespy_staging_vtable).addr;
-	self.form().surface().vtable() = CIV3_VTABLE(gamespy_staging_surface_vtable).addr;
-	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(self.buttons()[0].addr), Button::size, 8,
-	                                           ::civ3::code_of<&::civ3::ui::button_destruct>().addr);
+	self.form().window().vtable() = CIV3_VTABLE(gamespy_staging_vtable);
+	self.form().surface().vtable() = CIV3_VTABLE(gamespy_staging_surface_vtable);
+	direct<crt::eh_vector_destructor_iterator>(c, self.buttons()[0].ptr(), Button::size, 8,
+	                                           ::civ3::code_of<&::civ3::ui::button_destruct>());
 	destruct_scroll_bar<Inline::once>(c, self.scroll_bar());
 	// The chat's field, inlined: its vtables, its text, its caret's timer, its
 	// scroll bar (inlined too) and its form.
 	const TextField field = self.chat_text();
-	const Form form(c, field.addr);
-	form.window().vtable() = CIV3_VTABLE(edit_field_vtable).addr;
-	form.surface().vtable() = CIV3_VTABLE(edit_field_surface_vtable).addr;
-	civ3::direct<civ3::ui::text_field_destroy>(c, civ3::TextField(c, field.addr));
-	civ3::direct<civ3::engine::timer_destruct>(c, civ3::EngineTimer(c, field.blink_timer().addr));
+	const Form form = field.as<Form>();
+	form.window().vtable() = CIV3_VTABLE(edit_field_vtable);
+	form.surface().vtable() = CIV3_VTABLE(edit_field_surface_vtable);
+	civ3::direct<civ3::ui::text_field_destroy>(c, field);
+	civ3::direct<civ3::engine::timer_destruct>(c, field.blink_timer());
 	destruct_scroll_bar<Inline::none>(c, field.scroll_bar());
-	civ3::direct<civ3::engine::form_destruct>(c, civ3::Form(c, field.addr));
-	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(self.pickers()[0].addr), GamespyPicker::size, 2,
-	                                           ::civ3::code_of<&::civ3::ui::gamespy_picker_destruct>().addr);
+	civ3::direct<civ3::engine::form_destruct>(c, field.as<civ3::Form>());
+	direct<crt::eh_vector_destructor_iterator>(c, self.pickers()[0].ptr(), GamespyPicker::size, 2,
+	                                           ::civ3::code_of<&::civ3::ui::gamespy_picker_destruct>());
 	self.sprite_e00().vtable() = CIV3_VTABLE(sprite_vtable);
-	civ3::direct<civ3::engine::sprite_release>(c, civ3::Sprite(c, self.sprite_e00().addr));
-	for (const uint32_t sprites : {self.sprites_d7c()[0].addr, self.sprites_cf8()[0].addr, self.sprites_c74()[0].addr})
-		direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(sprites), Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_destruct>().addr);
+	civ3::direct<civ3::engine::sprite_release>(c, self.sprite_e00());
+	for (const gaddr<Sprite> sprites : {self.sprites_d7c()[0].ptr(), self.sprites_cf8()[0].ptr(), self.sprites_c74()[0].ptr()})
+		direct<crt::eh_vector_destructor_iterator>(c, sprites, Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_destruct>());
 	self.sprite_c48().vtable() = CIV3_VTABLE(sprite_vtable);
-	civ3::direct<civ3::engine::sprite_release>(c, civ3::Sprite(c, self.sprite_c48().addr));
+	civ3::direct<civ3::engine::sprite_release>(c, self.sprite_c48());
 	destruct_popup_button<Inline::once>(c, 0, self.button());
-	civ3::direct<civ3::engine::form_destruct>(c, civ3::Form(c, self.addr));
+	civ3::direct<civ3::engine::form_destruct>(c, self.as<civ3::Form>());
 }
 
-uint32_t gamespy_staging_delete(rc::Cpu& c, GamespyStaging self, int32_t flags) {
+GamespyStaging gamespy_staging_delete(rc::Cpu& c, GamespyStaging self, int32_t flags) {
 	direct<gamespy_staging_destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
-	return self.addr;
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
+	return self;
 }
 
-uint32_t gamespy_staging_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t flags) {
-	return direct<gamespy_staging_delete>(c, GamespyStaging(c, Form::from_surface(Surface(c, surface)).addr), flags);
+GamespyStaging gamespy_staging_delete_from_surface(rc::Cpu& c, Surface surface, int32_t flags) {
+	return direct<gamespy_staging_delete>(c, Form::from_surface(surface).as<GamespyStaging>(), flags);
 }
 
 int32_t gamespy_staging_static_initialize(rc::Cpu& c) {

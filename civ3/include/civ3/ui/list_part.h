@@ -31,7 +31,7 @@ struct ListPartImageDefaults : View<ListPartImageDefaults, ListPartImageDefaults
 struct ListPartLiveDefaultsLayout {
 	int32_t height, text_indent;       // 0x00
 	uint32_t margin;                   // 0x08
-	uint32_t fonts[3];                 // 0x0c
+	gaddr<DrawingFont> fonts[3];       // 0x0c
 	uint32_t frame_colors[2], unknown_b8, focus_color;
 };
 static_assert(offsetof(ListPartLiveDefaultsLayout, fonts) == 0x0c);
@@ -51,7 +51,7 @@ namespace ui {
 void name_list_clear_inline(rc::Cpu& c, NameList rows);
 ListBoxBase list_part_construct(rc::Cpu& c, ListBoxBase self);
 void list_part_destruct(rc::Cpu& c, ListBoxBase self);
-uint32_t list_part_delete(rc::Cpu& c, ListBoxBase self, uint8_t flags);
+ListBoxBase list_part_delete(rc::Cpu& c, ListBoxBase self, uint8_t flags);
 void list_part_reset(rc::Cpu& c, ListBoxBase self);
 uint32_t list_part_prepare(rc::Cpu& c, ListBoxBase self);
 uint32_t list_part_set_bounds(rc::Cpu& c, ListBoxBase self, int32_t x, int32_t y, int32_t width, int32_t height,

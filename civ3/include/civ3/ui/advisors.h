@@ -7,6 +7,14 @@
 #include "civ3/guest/view.h"
 
 namespace civ3 {
+struct Advisor;
+}
+
+namespace civ3 {
+struct DiplomacyForm;
+}
+
+namespace civ3 {
 
 // What the advisors say (the global advisor_words), as far as their
 // hand-written functions read it: each advisor's word (0x108, 0x100 bytes
@@ -41,16 +49,16 @@ namespace ui {
 // `value_at`, the line's parse position at `line_at`; it returns whether
 // the section opened. Or its lines skipped while script_line_skip, called
 // on `self`, says so.
-bool advisor_say_script(rc::Cpu& c, uint32_t depth, uint32_t name, uint32_t into, uint32_t line_at, uint32_t other_at,
-                        uint32_t value_at);
-void advisor_say_skipping(rc::Cpu& c, uint32_t depth, uint32_t self, uint32_t name, uint32_t into);
+bool advisor_say_script(rc::Cpu& c, uint32_t depth, gaddr<const char> name, gaddr<char> into, gaddr<gaddr<char>> line_at, gaddr<int32_t> other_at,
+                        gaddr<int32_t> value_at);
+void advisor_say_skipping(rc::Cpu& c, uint32_t depth, gaddr<const void> self, gaddr<const char> name, gaddr<char> into);
 
 // A script line's condition (0x0049dca0) read from `line`: up to twice,
 // an advisor's name (one of the six tabs') and a mood (one of the four),
 // each where the line starts with it, case aside, and then skipped with
 // the spaces after it; their indexes kept at `advisor` and `mood` (0 where
 // none is found), either of which may be null.
-void advisors_evaluate(rc::Cpu& c, AdvisorsForm self, uint32_t line, gaddr<int32_t> advisor, gaddr<int32_t> mood);
+void advisors_evaluate(rc::Cpu& c, AdvisorsForm self, gaddr<char> line, gaddr<int32_t> advisor, gaddr<int32_t> mood);
 
 // The foreign advisor's next word on the diplomacy screen with `other`
 // (0x0042b2a0) into its trade word: the condition's value cleared, then
@@ -60,7 +68,7 @@ void advisor_say(rc::Cpu& c, AdvisorWords self, int32_t other);
 // An advisor's word (0x0042b520, not for advisor 6, which has none): its
 // text emptied, then the first line of the script's section `name`, where
 // it opens.
-void advisor_say_key(rc::Cpu& c, AdvisorWords self, int32_t advisor, uint32_t name);
+void advisor_say_key(rc::Cpu& c, AdvisorWords self, int32_t advisor, gaddr<const char> name);
 
 // The foreign advisor's word on the diplomacy screen with `other`
 // (0x00427fc0) into `text`, of the kind its turn has (0x104):
@@ -73,7 +81,7 @@ void advisor_say_key(rc::Cpu& c, AdvisorWords self, int32_t advisor, uint32_t na
 // quarters); its science (8); and the player's best unit, which it fears
 // (9). Each is a section of the script (DIPLOADVICE...), its parameters
 // set first. Whether one was said.
-bool foreign_advisor_word(rc::Cpu& c, AdvisorWords self, uint32_t text, int32_t other);
+bool foreign_advisor_word(rc::Cpu& c, AdvisorWords self, gaddr<char> text, int32_t other);
 
 // An advisor's rare quip (0x0042a9b0), one time in 500 of
 // rand: from one of eight that rand picks, then each after it, the first
@@ -88,11 +96,11 @@ bool advisor_quip(rc::Cpu& c, AdvisorWords self, int32_t advisor);
 
 // Each advisor's next word into `text`, by how many it has said
 // (civ3/ui/advisor_advice.cpp). Whether one was said.
-bool domestic_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text);
-bool trade_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text);
-bool culture_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text);
-bool science_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text);
-bool military_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text);
+bool domestic_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text);
+bool trade_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text);
+bool culture_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text);
+bool science_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text);
+bool military_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text);
 
 // An advisor's word on its screen (0x0042b310), by advisor (0
 // domestic, 1 trade, 2 military, 3 foreign, 4 cultural, 5 science; 6 none):
@@ -110,7 +118,7 @@ void advisor_advice(rc::Cpu& c, AdvisorWords self, int32_t advisor);
 // says another advisor than 6, its sound (0x15), the time it opened
 // (0x5ac) and the advisor's word on it (advisor_advice, by that slot's
 // advisor); its button (0x22e8) shown. It returns whether 0x22e5 is 0.
-bool trade_advisor_show(rc::Cpu& c, uint32_t self);
+bool trade_advisor_show(rc::Cpu& c, Advisor self);
 
 // The science advisor's screen shown (0x005a2e40): #SOREN_ADVISOR (14
 // lines at 0x5b8) and
@@ -119,7 +127,7 @@ bool trade_advisor_show(rc::Cpu& c, uint32_t self);
 // count at 0x25de) from the first (0x25dc, cleared), its back button
 // (0x1ed4) shown past the first and its next (0x1800) where more than 8
 // follow. It returns 1.
-bool science_advisor_show(rc::Cpu& c, uint32_t self);
+bool science_advisor_show(rc::Cpu& c, Advisor self);
 
 // The cultural advisor's screen shown (0x004fa4f0): its map view's tiles
 // redrawn and updated, the
@@ -129,7 +137,7 @@ bool science_advisor_show(rc::Cpu& c, uint32_t self);
 // city view's button's three, the arrow's dot, the culture meter); the city
 // view's button made with them, shown unless the game set-up's 0x1a72, and
 // the other button (0x53f0) shown. It returns whether 0x31c9 is 0.
-bool culture_advisor_show(rc::Cpu& c, uint32_t self);
+bool culture_advisor_show(rc::Cpu& c, Advisor self);
 
 // The domestic advisor's screen shown (0x00522440): the advisor announced
 // as the trade advisor's
@@ -138,7 +146,7 @@ bool culture_advisor_show(rc::Cpu& c, uint32_t self);
 // three buttons' from one picture read anew each time); its parts arranged
 // (domestic_advisor_arrange) and five buttons shown. It returns whether
 // 0x7c04 is 0.
-bool domestic_advisor_show(rc::Cpu& c, uint32_t self);
+bool domestic_advisor_show(rc::Cpu& c, Advisor self);
 
 // The military advisor's screen shown (0x0056e420): its navigation's three
 // arrows cut,
@@ -149,7 +157,7 @@ bool domestic_advisor_show(rc::Cpu& c, uint32_t self);
 // 4); its parts arranged, the advisor announced as the trade advisor's is,
 // a button (0x3604) shown, and its two tables of the unit types (0x5b8,
 // 0x5d4) made a row per type anew. It returns whether 0x28d35 is 0.
-bool military_advisor_show(rc::Cpu& c, uint32_t self);
+bool military_advisor_show(rc::Cpu& c, Advisor self);
 
 // The foreign advisor's screen shown (0x00533290): where it has not its art
 // (0x37f0),
@@ -162,7 +170,7 @@ bool military_advisor_show(rc::Cpu& c, uint32_t self);
 // groups of check boxes set up, shown by its mode (0x5d4); its scroll bar
 // made, hidden; the advisor announced as the trade advisor's is; and its
 // parts arranged and refreshed. It returns whether 0x37f0 is 0.
-bool foreign_advisor_show(rc::Cpu& c, uint32_t self);
+bool foreign_advisor_show(rc::Cpu& c, Advisor self);
 
 } // namespace ui
 } // namespace civ3

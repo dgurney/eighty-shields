@@ -11,15 +11,15 @@ void file_window_row_icon(rc::Cpu& c, Form form, uint32_t kind, uint32_t row, in
 
 
 uint32_t file_browser_folder_icon_initialize(rc::Cpu& c);
-uint32_t file_browser_folder_icon_construct(rc::Cpu& c);
+Sprite file_browser_folder_icon_construct(rc::Cpu& c);
 uint32_t file_browser_folder_icon_register(rc::Cpu& c);
 uint32_t file_browser_folder_icon_destroy(rc::Cpu& c);
 uint32_t file_browser_file_icon_initialize(rc::Cpu& c);
-uint32_t file_browser_file_icon_construct(rc::Cpu& c);
+Sprite file_browser_file_icon_construct(rc::Cpu& c);
 uint32_t file_browser_file_icon_register(rc::Cpu& c);
 uint32_t file_browser_file_icon_destroy(rc::Cpu& c);
 uint32_t file_browser_up_icon_initialize(rc::Cpu& c);
-uint32_t file_browser_up_icon_construct(rc::Cpu& c);
+Sprite file_browser_up_icon_construct(rc::Cpu& c);
 uint32_t file_browser_up_icon_register(rc::Cpu& c);
 uint32_t file_browser_up_icon_destroy(rc::Cpu& c);
 

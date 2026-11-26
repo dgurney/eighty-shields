@@ -46,9 +46,9 @@ void diplomacy_form_right_click(rc::Cpu& c, DiplomacyForm self, int32_t x, int32
 	const Frame frame(c);
 	const auto id_at = frame.local<uint32_t>(0x54);
 	const auto digits = frame.local<char[0x50]>(0x50);
-	const Popup popup(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth).addr);
+	const Popup popup = Popup(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
 	const Civilopedia pedia = civ3::the_civilopedia(c);
-	const auto paint = [&] { ::civ3::Window(c, self.addr).paint_at(c, depth); };
+	const auto paint = [&] { self.as<::civ3::Window>().paint_at(c, depth); };
 	const auto multiplayer = [&] { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) != 0; };
 	const auto person = [&] { return (the_game(c).human_players() & (1u << (player(c, self.other()).id() & 31))) != 0; };
 	const auto trading = [&] { return self.mode() == 2 && self.trade_state() == 1; };
@@ -59,7 +59,7 @@ void diplomacy_form_right_click(rc::Cpu& c, DiplomacyForm self, int32_t x, int32
 		if (height == 0 || (height == -1 && pixels == INT32_MIN)) divide_error(c, "diplomacy_form_right_click");
 		return pixels / height;
 	};
-	const auto open = [&](uint32_t key) { direct_at<civilopedia_open>(c, depth, pedia, key, uint8_t{1}); };
+	const auto open = [&](gaddr<const char> key) { direct_at<civilopedia_open>(c, depth, pedia, key, uint8_t{1}); };
 
 	// The lists of what can be traded: ours and theirs, down to where a
 	// network game with a person shows the expressions, four radio buttons
@@ -79,9 +79,9 @@ void diplomacy_form_right_click(rc::Cpu& c, DiplomacyForm self, int32_t x, int32
 		for (uint32_t k = 0; k < 11; ++k) {
 			if (!(ours ? self.our_open()[k] : self.their_open()[k])) continue;
 			if (row == 0) {
-				if (k < 3) open(::civ3::source_literals::str_gcon_agreements.ptr().addr);
-				else if (k == strategic) open(::civ3::source_literals::str_gcon_resources_strategic.ptr().addr);
-				else if (k == luxuries) open(::civ3::source_literals::str_gcon_resources_luxury.ptr().addr);
+				if (k < 3) open(::civ3::source_literals::str_gcon_agreements.ptr());
+				else if (k == strategic) open(::civ3::source_literals::str_gcon_resources_strategic.ptr());
+				else if (k == luxuries) open(::civ3::source_literals::str_gcon_resources_luxury.ptr());
 				return paint();
 			}
 			if (!self.expanded()[k]) {
@@ -94,16 +94,16 @@ void diplomacy_form_right_click(rc::Cpu& c, DiplomacyForm self, int32_t x, int32
 				continue;
 			}
 			// The row's item: of those the side has and has not offered.
-			const Ptr<TradableItem> items = self.items()[k];
+			const civ3::gaddr<TradableItem> items = self.items()[k].get();
 			uint32_t j = 0;
 			for (int32_t shown = 0;; ++j) {
-				const TradableItem item = items[j];
+				const TradableItem item = TradableItem(c, items.plus(static_cast<int32_t>(j)));
 				if (!(ours ? item.ours() : item.theirs()) || (item.offered() & (ours ? 2u : 1u))) continue;
 				if (shown == row - 1) break;
 				++shown;
 			}
 			if (k < 3) {
-				open(::civ3::source_literals::str_gcon_agreements.ptr().addr);
+				open(::civ3::source_literals::str_gcon_agreements.ptr());
 			} else if (k == strategic || k == luxuries || k == technologies) {
 				const int32_t kind = k == strategic ? 3 : k == luxuries ? 2 : 6;
 				const int32_t entry = direct_at<civilopedia_link>(c, depth, pedia, static_cast<int32_t>(j), kind);
@@ -115,7 +115,7 @@ void diplomacy_form_right_click(rc::Cpu& c, DiplomacyForm self, int32_t x, int32
 	}
 
 	// The table: an offer of gold, whose amount a popup asks anew.
-	if (direct_at<region_map_at>(c, depth, self.boxes(), x, y, id_at.ptr(), gaddr<uint32_t>(0)) == -1) return paint();
+	if (direct_at<region_map_at>(c, depth, self.boxes(), x, y, id_at.ptr(), gaddr<uint32_t>(nullptr)) == -1) return paint();
 	if (id_at.get() != DiplomacyForm::table_box || !trading()) return paint();
 	const bool in_rows = y >= 0x1cc && y <= 0x21c;
 	const bool theirs = x >= 0x13c && x <= 0x205 && in_rows && !person();
@@ -129,18 +129,18 @@ void diplomacy_form_right_click(rc::Cpu& c, DiplomacyForm self, int32_t x, int32
 	}
 	if (offer.item()[0] != static_cast<int32_t>(gold)) return paint();
 	civ3::temp_str(c).bytes()[0] = 0;
-	crt::write_decimal(c, digits.addr, offer.item()[2]);
-	Bytes(c, civ3::temp_str(c).addr).strcat(Bytes(c, digits.addr));
-	Popup(c, popup.addr).set_script_text_at(c, depth, civ3::script_path(c).addr, ::civ3::source_literals::str_askgold.ptr().addr, 6, civ3::temp_str(c).addr, 0x44, 0);
+	crt::write_decimal(c, digits.ptr().as<char>(), offer.item()[2]);
+	civ3::bytes_of(civ3::temp_str(c)).strcat(civ3::bytes_of(digits));
+	popup.set_script_text_at(c, depth, civ3::script_path(c).ptr(), ::civ3::source_literals::str_askgold.ptr(), 6, civ3::temp_str(c).ptr(), 0x44, 0);
 	popup.prepare_to_show_at(c, depth);
 	{
 		// In the middle of the 1024 by 768 screen.
 		const int32_t top = static_cast<int32_t>(0x300 - u32(popup.height())) / 2;
 		const int32_t left = static_cast<int32_t>(0x400 - u32(popup.width())) / 2;
-		civ3::direct_at<civ3::ui::popup_set_position>(c, depth, civ3::Popup(c, popup.addr), left, top);
+		civ3::direct_at<civ3::ui::popup_set_position>(c, depth, popup, left, top);
 	}
-	if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, depth, civ3::Popup(c, popup.addr), 0, 0))) return paint();
-	const auto entered = [&] { return crt::read_decimal(c, civ3::entered_text(c).addr); };
+	if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0))) return paint();
+	const auto entered = [&] { return crt::read_decimal(c, civ3::entered_text(c).ptr()); };
 	if (entered() > 0) {
 		// The lump sum [guess: the gold's second item] cannot be more than
 		// the side's treasury.
@@ -149,8 +149,8 @@ void diplomacy_form_right_click(rc::Cpu& c, DiplomacyForm self, int32_t x, int32
 			const int32_t treasury = payer.gold_rest() + payer.gold_key();
 			if (entered() > treasury) {
 				const uint32_t flags = multiplayer() ? 0x4000 : 0;
-				Popup(c, popup.addr).set_script_text_at(c, depth, civ3::script_path(c).addr, ::civ3::source_literals::str_notenoughgold.ptr().addr, -1, 0, flags, 0);
-				civ3::direct_at<civ3::ui::popup_show>(c, depth, civ3::Popup(c, popup.addr), 0, 0);
+				popup.set_script_text_at(c, depth, civ3::script_path(c).ptr(), ::civ3::source_literals::str_notenoughgold.ptr(), -1, 0, flags, 0);
+				civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0);
 				return paint();
 			}
 		}
@@ -177,7 +177,7 @@ void diplomacy_form_right_click(rc::Cpu& c, DiplomacyForm self, int32_t x, int32
 			list.tail() = nullptr;
 			list.head() = nullptr;
 		}
-		TripleNode(c, offer.addr).delete_with_at(c, depth, 1);
+		offer.delete_with_at(c, depth, 1);
 		list.count() -= 1;
 	}
 	self.their_proposal() = 0;

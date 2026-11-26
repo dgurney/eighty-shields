@@ -66,7 +66,7 @@ uint32_t open_civilopedia(rc::Cpu& c, GamePopup self, Key key) {
 	if (self.with_advisor()) hide_head(c, self);
 	net::net_globals::popup_running(c).set(0);
 	civ3::direct<show>(c, the_civilopedia(c), key, 1);
-	net::net_globals::popup_running(c).set(self.popup().addr);
+	net::net_globals::popup_running(c).set(self.popup().ptr());
 	return 0;
 }
 
@@ -94,7 +94,7 @@ int32_t directive(rc::Cpu& c, gaddr<char>& text) {
 	for (int32_t i = 0; i < count && found == none; ++i) {
 		const Bytes name(c, directive_names(c)[i].get());
 		const uint32_t length = static_cast<uint32_t>(name.str().size());
-		if (!crt::starts_ignoring_case(c, text.addr, name.addr, length)) continue;
+		if (!crt::starts_ignoring_case(c, text, name.ptr().as<const char>(), length)) continue;
 		found = i;
 		text = (Bytes(c, text) + length).ptr<char>();
 		direct<engine::string_trim>(c, text);
@@ -119,7 +119,7 @@ uint32_t civ3::ui::game_popup_read_script(rc::Cpu& c, GamePopup self, gaddr<cons
 CIV3_ADAPTER(game_popup_read_script, civ3::ui::game_popup_read_script);
 
 uint32_t civ3::ui::game_popup_open_civilopedia(rc::Cpu& c, GamePopup self, int32_t, gaddr<const char> key) {
-	return open_civilopedia<civilopedia_open>(c, self, key.addr);
+	return open_civilopedia<civilopedia_open>(c, self, key);
 }
 CIV3_ADAPTER(game_popup_open_civilopedia, civ3::ui::game_popup_open_civilopedia);
 uint32_t civ3::ui::game_popup_show_civilopedia_entry(rc::Cpu& c, GamePopup self, int32_t, int32_t entry) {
@@ -159,11 +159,11 @@ CIV3_ADAPTER(game_popup_close_with_head, civ3::ui::game_popup_close_with_head);
 void civ3::ui::game_popup_mouse_move(rc::Cpu& c, GamePopup self, int32_t x, int32_t y) {
 	const Local<uint32_t> kind_slot = Frame(c).arg<uint32_t>(1);
 	const bool over =
-		civ3::direct<civ3::ui::region_map_at>(c, self.popup().form().surface().link_spots(), x, y, 0, civ3::gaddr<uint32_t>(0)) != -1 ||
-		(civ3::direct<civ3::ui::region_map_at>(c, self.popup().form().surface().dropdown_spots(), x, y, 0, kind_slot.ptr()) != -1 &&
+		civ3::direct<civ3::ui::region_map_at>(c, self.popup().form().surface().link_spots(), x, y, nullptr, nullptr) != -1 ||
+		(civ3::direct<civ3::ui::region_map_at>(c, self.popup().form().surface().dropdown_spots(), x, y, nullptr, kind_slot.ptr()) != -1 &&
 		 kind_slot.get() == 1);
 	const Window w = self.popup().form().window();
-	const bool hand = !w.cursor_214() && !w.cursor_image() && w.system_cursor() == hand_cursor;
+	const bool hand = !w.cursor_214().get() && !w.cursor_image() && w.system_cursor() == hand_cursor;
 	if (over) {
 		if (hand) return;
 		if (direct<engine::feedback_on>(c)) direct<engine::feedback_play>(c, source_literals::str_mouseoverleft.ptr());
@@ -187,7 +187,7 @@ CIV3_ADAPTER(game_popup_mouse_move, civ3::ui::game_popup_mouse_move);
 uint32_t civ3::ui::game_popup_draw_title(rc::Cpu& c, gaddr<Form>, gaddr<const char> text, Surface surface) {
 	const JglSurface drawing = drawing_surface(c, surface);
 	const int32_t height = drawing ? drawing.height(c) : 0;
-	if (!text.addr) return previous_result(c);
+	if (!text) return previous_result(c);
 	return direct<engine::surface_draw_text_at>(c, surface, DrawingFont(c, 0), text, 0,
 	                                           static_cast<uint32_t>(height - 12),
 	                                           static_cast<int32_t>(Bytes(c, text).str().size()));
@@ -201,7 +201,7 @@ uint32_t civ3::ui::game_popup_reset_style(rc::Cpu& c, const civ3::GamePopup self
 	const Popup popup = self.popup();
 	popup.style() = 1;
 	const Array sprites = radio_button_sprites(c);
-	direct<popup_set_choices_words>(c, popup, sprites[0].addr, sprites[2].addr, sprites[1].addr);
+	direct<popup_set_choices_words>(c, popup, sprites[0], sprites[2], sprites[1]);
 	// The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
 	// for each, even black, which answers 0 (jgl/include/jgl/surface.h,
 	// SurfaceFormat).
@@ -209,7 +209,7 @@ uint32_t civ3::ui::game_popup_reset_style(rc::Cpu& c, const civ3::GamePopup self
 	direct<popup_set_choices_word_14e0>(c, popup, 0x80005960u);
 	const uint32_t result = direct<popup_set_choices_word_14e4>(c, popup, 0x800001d7u);
 	self.centred() = 0;
-	popup.form().background_hook() = code_of<&game_popup_draw_title>().addr;
+	popup.form().background_hook() = code_of<&game_popup_draw_title>();
 	return result;
 }
 CIV3_ADAPTER(game_popup_reset_style, civ3::ui::game_popup_reset_style);
@@ -219,15 +219,15 @@ CIV3_ADAPTER(game_popup_reset_style, civ3::ui::game_popup_reset_style);
 // session, GameSpy and lobby screens polled, else the network's messages;
 // then whether no popup is shown (its result).
 uint32_t civ3::ui::game_popup_poll(rc::Cpu& c, GamePopup self) {
-	const Ptr<Window> modal = current_modal_window(c);
-	if (modal.get() == self.popup().form().window().addr && direct<engine::window_shown>(c, *modal))
-		direct<engine::window_register>(c, *modal);
+	const Window modal(c, current_modal_window(c).get());
+	if (civ3::same_place(modal, self.popup().form().window()) && direct<engine::window_shown>(c, modal))
+		direct<engine::window_register>(c, modal);
 	if (the_mp_object(c).running()) {
 		direct<net::poll>(c);
 	} else {
 		const net::MpSession session = net::the_mp_session(c);
 		const MpLobby lobby = the_mp_lobby(c);
-		if (direct<engine::window_shown>(c, Window(c, session.addr))) {
+		if (direct<engine::window_shown>(c, session.as<Window>())) {
 			direct<net::session_poll>(c, session);
 		} else if (!direct<engine::window_shown>(c, the_gamespy_staging(c).form().window()) &&
 		           direct<engine::window_shown>(c, lobby.form().window())) {
@@ -254,7 +254,7 @@ CIV3_ADAPTER(game_popup_hide_head, civ3::ui::game_popup_hide_head);
 // button sprite's width (0x0049f570 reads the sprite field at 0x18).
 void civ3::ui::game_popup_text_limit(rc::Cpu& c, GamePopup self, gaddr<int32_t> out, uint32_t, uint32_t) {
 	const Popup popup = self.popup();
-	const Sprite image(c, static_cast<uint32_t>(popup.ok_pictures()[0].get()));
+	const Sprite image(c, popup.ok_pictures()[0].get());
 	if (image && !(popup.flags() & Popup::no_ok)) {
 		const JglSurface drawing = drawing_surface(c, popup.form().surface());
 		const int32_t width = drawing ? drawing.width(c) : 0;
@@ -287,9 +287,9 @@ CIV3_ADAPTER(game_popup_place_beside_head, civ3::ui::game_popup_place_beside_hea
 // pointer, which it moves past the directive): its index, or -1.
 int32_t civ3::ui::script_line_condition(rc::Cpu& c, gaddr<gaddr<char>> line) {
 	const Ptr<Field<int8_t>> cursor = Bytes(c, line).at<gaddr<int8_t>>(0);
-	gaddr<char> text = cursor.get();
+	gaddr<char> text = cursor.get().as<char>();
 	const int32_t found = directive(c, text);
-	if (found != none) cursor.set(text.addr);
+	if (found != none) cursor.set(text.as<int8_t>());
 	return found;
 }
 CIV3_ADAPTER(script_line_condition, civ3::ui::script_line_condition);
@@ -302,12 +302,12 @@ uint32_t civ3::ui::script_line_skip(rc::Cpu& c, gaddr<char>) {
 	constexpr uint32_t depth = 0xc;
 	const Frame frame(c);
 	const Ptr<Field<int8_t>> line = frame.arg<gaddr<int8_t>>(0);
-	const int32_t found = direct_at<script_line_condition>(c, depth, gaddr<gaddr<char>>(line.addr));
+	const int32_t found = direct_at<script_line_condition>(c, depth, line.ptr().as<gaddr<char>>());
 	if (found == none) return 0;
 	if (found != advisor) return 1;
 	const Local<int32_t> selected = frame.local<int32_t>(4);
 	const Local<int32_t> mood = frame.local<int32_t>(8);
-	direct_at<advisors_evaluate>(c, depth, the_advisors(c), line.get(), selected.ptr(), mood.ptr());
+	direct_at<advisors_evaluate>(c, depth, the_advisors(c), line.get().as<char>(), selected.ptr(), mood.ptr());
 	advice_value(c) = mood.get();
 	return 1;
 }
@@ -332,9 +332,9 @@ uint32_t civ3::ui::game_popup_read_directive(rc::Cpu& c, GamePopup self, gaddr<c
 	const Frame frame(c);
 	const UiRect rect = frame.local<UiRect>(0x114);
 	const AdvisorsForm advisors = the_advisors(c);
-	direct_at<advisors_evaluate>(c, depth, advisors, text.addr, self.advisor().addr, self.mood().addr);
+	direct_at<advisors_evaluate>(c, depth, advisors, text, self.advisor().ptr(), self.mood().ptr());
 	const int32_t who = self.advisor();
-	const auto name = [&](int32_t k) { return std::string(Bytes(c, advisors.tab_names()[k].addr).str()); };
+	const auto name = [&](int32_t k) { return std::string(civ3::bytes_of(advisors.tab_names()[k]).str()); };
 	std::string title;
 	if (snippet_state::language(c) == 4) {
 		if (who < GamePopup::no_advisor) title += " " + name(GamePopup::no_advisor) + ":  ";
@@ -351,9 +351,9 @@ uint32_t civ3::ui::game_popup_read_directive(rc::Cpu& c, GamePopup self, gaddr<c
 	constexpr uint32_t title_room = 0x104;
 	const Text<title_room> title_text = frame.local<char[title_room]>(title_room);
 	const size_t letters = std::min(title.size(), title_room - size_t{1});
-	Bytes(c, title_text.addr).copy(title.data(), letters);
+	civ3::bytes_of(title_text).copy(title.data(), letters);
 	title_text.bytes()[letters] = 0;
-	direct_at<popup_set_title>(c, depth, self.popup(), gaddr<const char>(title_text.addr));
+	direct_at<popup_set_title>(c, depth, self.popup(), title_text.ptr().as<const char>());
 	if (who != GamePopup::no_advisor) {
 		const MainScreen screen = the_main_screen(c);
 		const int32_t era = the_players(c)[screen.screen_player()].era();
@@ -364,9 +364,9 @@ uint32_t civ3::ui::game_popup_read_directive(rc::Cpu& c, GamePopup self, gaddr<c
 		rect.top() = 0;
 		rect.right() = sprite.width() + head_left;
 		rect.bottom() = sprite.height().get();
-		direct_at<engine::window_set_rect>(c, depth, head, rect, 0, 0x1000800, Window(c, 0), Window(c, 0),
+		direct_at<engine::window_set_rect>(c, depth, head, rect, nullptr, 0x1000800, Window(c, 0), Window(c, 0),
 		                                   engine::WindowFrameMetrics(c, 0));
-		self.popup().form().window().companion() = head.window().addr;
+		self.popup().form().window().companion() = head.window();
 		// The head uses the main interface's transparent colour.
 		const JglSurface drawing = drawing_surface(c, the_main_gui(c).form().surface());
 		const uint32_t clear = drawing ? drawing.colour_key_at(c, depth) : 0xffu;
@@ -392,7 +392,7 @@ CIV3_ADAPTER(notice_popup_destruct, civ3::ui::notice_popup_destruct);
 
 NoticePopup civ3::ui::notice_popup_delete(rc::Cpu& c, NoticePopup self, uint32_t flags) {
 	direct<notice_popup_destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
 	return self;
 }
 CIV3_ADAPTER(notice_popup_delete, civ3::ui::notice_popup_delete);

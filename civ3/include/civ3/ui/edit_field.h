@@ -73,20 +73,20 @@ CIV3_GLOBAL(the_edit_field_colors, ui_colors_b, EditFieldColors);
 // most lines their wraps take.
 constexpr uint32_t mask_size = 0x100, line_capacity = 0x400;
 
-inline uint32_t surface(TextField f) { return f.form().surface().addr; }
+inline Surface surface(TextField f) { return f.form().surface(); }
 
-inline int32_t surface_width(rc::Cpu& c, uint32_t at, uint32_t depth) {
-	const JglSurface jgl = drawing_surface(c, Surface(c, at));
+inline int32_t surface_width(rc::Cpu& c, Surface at, uint32_t depth) {
+	const JglSurface jgl = drawing_surface(c, at);
 	return jgl ? jgl.width_at(c, depth) : 0;
 }
-inline int32_t surface_height(rc::Cpu& c, uint32_t at, uint32_t depth) {
-	const JglSurface jgl = drawing_surface(c, Surface(c, at));
+inline int32_t surface_height(rc::Cpu& c, Surface at, uint32_t depth) {
+	const JglSurface jgl = drawing_surface(c, at);
 	return jgl ? jgl.height_at(c, depth) : 0;
 }
 
 inline int32_t line_height(rc::Cpu& c, TextField f, uint32_t depth) {
 	return static_cast<int32_t>(civ3::direct_at<civ3::engine::surface_line_height>(c, depth,
-		civ3::Surface(c, surface(f))));
+		surface(f)));
 }
 
 inline int32_t divide(rc::Cpu& c, int32_t a, int32_t b, const char* fn) {
@@ -107,7 +107,7 @@ inline int32_t rows(rc::Cpu& c, TextField f, uint32_t depth, const char* fn) {
 // The text as asterisks, in the buffer at `at` (an strcat onto it emptied,
 // then each character replaced): the original's local, whose address it
 // passes on.
-inline void mask(rc::Cpu& c, TextField f, uint32_t at) {
+inline void mask(rc::Cpu& c, TextField f, gaddr<char> at) {
 	const Bytes text(f.text());
 	const Bytes buffer(c, at);
 	const size_t n = text.str().size();

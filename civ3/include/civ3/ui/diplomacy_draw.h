@@ -14,7 +14,7 @@ namespace civ3::ui {
 // brackets); none for others or for a city or a unit the lists lack. The
 // last two of the item's words go unread.
 void diplomacy_form_print_tradable_item_name(rc::Cpu& c, DiplomacyForm self, gaddr<char> out, int32_t kind, int32_t id,
-                                             uint32_t label, uint32_t, uint32_t);
+                                             gaddr<const char> label, uint32_t, uint32_t);
 // The civilization record's slot that gives its name (civilization_get_name).
 inline constexpr uint32_t civilization_get_name_slot = 0xc;
 

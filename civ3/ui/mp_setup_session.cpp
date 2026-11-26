@@ -36,97 +36,98 @@ namespace {
 
 // The players' records' destructor, which the vector iterators call: an
 // empty one that the linker folded with the scenario records' base's.
-const uint32_t record_destruct = ::civ3::code_of<&::civ3::engine::biq_record_destruct>().addr;
+const crt::ElementFunction record_destruct =
+	::civ3::code_of<&::civ3::engine::biq_record_destruct>().as<void(gaddr<void>), Convention::thiscall>();
 
 void construct_sprites(rc::Cpu& c, const Sprite& first) {
-	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(first.addr), Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_construct>().addr,
-	                                            ::civ3::code_of<&::civ3::engine::sprite_destruct>().addr);
+	direct<crt::eh_vector_constructor_iterator>(c, first.ptr(), Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_construct>(),
+	                                            ::civ3::code_of<&::civ3::engine::sprite_destruct>());
 }
 void destruct_sprites(rc::Cpu& c, const Sprite& first) {
-	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(first.addr), Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_destruct>().addr);
+	direct<crt::eh_vector_destructor_iterator>(c, first.ptr(), Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_destruct>());
 }
 void construct_slots(rc::Cpu& c, const MpSetupSlot& first, int32_t count) {
-	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(first.addr), MpSetupSlot::size, count,
-	                                            ::civ3::code_of<&::civ3::ui::mp_setup_slot_construct>().addr, ::civ3::code_of<&::civ3::ui::mp_setup_slot_destruct>().addr);
+	direct<crt::eh_vector_constructor_iterator>(c, first.ptr(), MpSetupSlot::size, count,
+	                                            ::civ3::code_of<&::civ3::ui::mp_setup_slot_construct>(), ::civ3::code_of<&::civ3::ui::mp_setup_slot_destruct>());
 }
 void destruct_slots(rc::Cpu& c, const MpSetupSlot& first, int32_t count) {
-	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(first.addr), MpSetupSlot::size, count,
-	                                           ::civ3::code_of<&::civ3::ui::mp_setup_slot_destruct>().addr);
+	direct<crt::eh_vector_destructor_iterator>(c, first.ptr(), MpSetupSlot::size, count,
+	                                           ::civ3::code_of<&::civ3::ui::mp_setup_slot_destruct>());
 }
 
 // The chat field's destructor, inlined: its vtables, its own destroy, its
 // caret's timer and its scroll bar's (whose buttons' destructors it
 // calls), and its form's.
 void destruct_text_field(rc::Cpu& c, const TextField& field) {
-	set_form_vtables(civ3::Form(c, field.addr), CIV3_VTABLE(edit_field_vtable), CIV3_VTABLE(edit_field_surface_vtable));
-	civ3::direct<civ3::ui::text_field_destroy>(c, civ3::TextField(c, field.addr));
-	civ3::direct<civ3::engine::timer_destruct>(c, civ3::EngineTimer(c, field.blink_timer().addr));
+	set_form_vtables(field.as<civ3::Form>(), CIV3_VTABLE(edit_field_vtable), CIV3_VTABLE(edit_field_surface_vtable));
+	civ3::direct<civ3::ui::text_field_destroy>(c, field);
+	civ3::direct<civ3::engine::timer_destruct>(c, field.blink_timer());
 	const ScrollBar bar = field.scroll_bar();
-	set_form_vtables(civ3::Form(c, bar.addr), CIV3_VTABLE(scroll_bar_vtable), CIV3_VTABLE(scroll_bar_part_vtable));
-	civ3::direct<civ3::ui::scroll_bar_reset>(c, civ3::ScrollBar(c, bar.addr));
-	destruct_button(c, bar.last().addr);
-	destruct_button(c, bar.first().addr);
-	civ3::direct<civ3::engine::form_destruct>(c, civ3::Form(c, bar.addr));
-	civ3::direct<civ3::engine::form_destruct>(c, civ3::Form(c, field.addr));
+	set_form_vtables(bar.as<civ3::Form>(), CIV3_VTABLE(scroll_bar_vtable), CIV3_VTABLE(scroll_bar_part_vtable));
+	civ3::direct<civ3::ui::scroll_bar_reset>(c, bar);
+	destruct_button(c, bar.last());
+	destruct_button(c, bar.first());
+	civ3::direct<civ3::engine::form_destruct>(c, bar.as<civ3::Form>());
+	civ3::direct<civ3::engine::form_destruct>(c, field.as<civ3::Form>());
 }
 
 } // namespace
 
 MpSession mp_session_construct(rc::Cpu& c, MpSession self) {
-	civ3::direct<civ3::engine::form_construct>(c, civ3::Form(c, self.addr));
+	civ3::direct<civ3::engine::form_construct>(c, self.as<civ3::Form>());
 	construct_sprites(c, self.limits_sprites()[0]);
-	construct_button(c, self.limits_button().addr);
+	construct_button(c, self.limits_button());
 	construct_slots(c, self.settings()[0], 11);
-	construct_button(c, self.close_button().addr);
-	construct_sprite(c, self.background().addr);
+	construct_button(c, self.close_button());
+	construct_sprite(c, self.background());
 	construct_sprites(c, self.ready_sprites()[0]);
 	construct_sprites(c, self.unknown_sprites_25898()[0]);
 	construct_sprites(c, self.unknown_sprites_2591c()[0]);
-	civ3::direct<civ3::engine::surface_construct>(c, civ3::Surface(c, self.surface().addr));
-	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(self.ready_buttons()[0].addr), Button::size, 8,
-	                                            ::civ3::code_of<&::civ3::ui::button_construct>().addr, ::civ3::code_of<&::civ3::ui::button_destruct>().addr);
+	civ3::direct<civ3::engine::surface_construct>(c, self.surface());
+	direct<crt::eh_vector_constructor_iterator>(c, self.ready_buttons()[0].ptr(), Button::size, 8,
+	                                            ::civ3::code_of<&::civ3::ui::button_construct>(), ::civ3::code_of<&::civ3::ui::button_destruct>());
 	construct_slots(c, self.civs()[0], 8);
 	construct_slots(c, self.players()[0], 8);
-	civ3::direct<civ3::ui::text_field_construct>(c, civ3::TextField(c, self.chat_field().addr));
-	construct_scroll_bar(c, self.messages_bar().addr);
-	construct_scroll_bar(c, self.rules_bar().addr);
-	set_form_vtables(civ3::Form(c, self.addr), CIV3_VTABLE(mp_session_vtable), CIV3_VTABLE(mp_session_surface_vtable));
+	civ3::direct<civ3::ui::text_field_construct>(c, self.chat_field());
+	construct_scroll_bar(c, self.messages_bar());
+	construct_scroll_bar(c, self.rules_bar());
+	set_form_vtables(self.as<civ3::Form>(), CIV3_VTABLE(mp_session_vtable), CIV3_VTABLE(mp_session_surface_vtable));
 	return self;
 }
 
 void mp_session_destruct(rc::Cpu& c, MpSession self) {
-	set_form_vtables(civ3::Form(c, self.addr), CIV3_VTABLE(mp_session_vtable), CIV3_VTABLE(mp_session_surface_vtable));
-	destruct_scroll_bar<true>(c, self.rules_bar().addr);
-	destruct_scroll_bar<true>(c, self.messages_bar().addr);
+	set_form_vtables(self.as<civ3::Form>(), CIV3_VTABLE(mp_session_vtable), CIV3_VTABLE(mp_session_surface_vtable));
+	destruct_scroll_bar<true>(c, self.rules_bar());
+	destruct_scroll_bar<true>(c, self.messages_bar());
 	destruct_text_field(c, self.chat_field());
 	destruct_slots(c, self.players()[0], 8);
 	destruct_slots(c, self.civs()[0], 8);
-	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(self.ready_buttons()[0].addr), Button::size, 8,
-	                                           ::civ3::code_of<&::civ3::ui::button_destruct>().addr);
-	civ3::direct<civ3::engine::surface_destruct>(c, civ3::Surface(c, self.surface().addr));
+	direct<crt::eh_vector_destructor_iterator>(c, self.ready_buttons()[0].ptr(), Button::size, 8,
+	                                           ::civ3::code_of<&::civ3::ui::button_destruct>());
+	civ3::direct<civ3::engine::surface_destruct>(c, self.surface());
 	destruct_sprites(c, self.unknown_sprites_2591c()[0]);
 	destruct_sprites(c, self.unknown_sprites_25898()[0]);
 	destruct_sprites(c, self.ready_sprites()[0]);
-	destruct_sprite(c, self.background().addr);
-	destruct_button_inline(c, self.close_button().addr);
+	destruct_sprite(c, self.background());
+	destruct_button_inline(c, self.close_button());
 	destruct_slots(c, self.settings()[0], 11);
-	destruct_button_inline(c, self.limits_button().addr);
+	destruct_button_inline(c, self.limits_button());
 	destruct_sprites(c, self.limits_sprites()[0]);
-	civ3::direct<civ3::engine::form_destruct>(c, civ3::Form(c, self.addr));
+	civ3::direct<civ3::engine::form_destruct>(c, self.as<civ3::Form>());
 }
 
-uint32_t mp_session_delete(rc::Cpu& c, MpSession self, int32_t flags) {
+MpSession mp_session_delete(rc::Cpu& c, MpSession self, int32_t flags) {
 	direct<mp_session_destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
-	return self.addr;
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
+	return self;
 }
 
-uint32_t mp_session_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t flags) {
-	return direct<mp_session_delete>(c, MpSession(c, Form::from_surface(Surface(c, surface)).addr), flags);
+MpSession mp_session_delete_from_surface(rc::Cpu& c, Surface surface, int32_t flags) {
+	return direct<mp_session_delete>(c, Form::from_surface(surface).as<MpSession>(), flags);
 }
 
 MpSetupSlot mp_setup_slot_construct(rc::Cpu& c, MpSetupSlot self) {
-	civ3::direct<civ3::ui::picker_construct>(c, civ3::Picker(c, self.addr));
+	civ3::direct<civ3::ui::picker_construct>(c, self.as<civ3::Picker>());
 	self.picker().vtable() = CIV3_VTABLE(mp_setup_slot_vtable);
 	self.id() = 0;
 	return self;
@@ -135,14 +136,14 @@ MpSetupSlot mp_setup_slot_construct(rc::Cpu& c, MpSetupSlot self) {
 void mp_setup_slot_destruct(rc::Cpu& c, MpSetupSlot self) {
 	self.picker().vtable() = CIV3_VTABLE(mp_setup_slot_vtable);
 	self.id() = 0;
-	civ3::direct<civ3::ui::picker_destruct>(c, civ3::Picker(c, self.addr));
+	civ3::direct<civ3::ui::picker_destruct>(c, self.as<civ3::Picker>());
 }
 
-mp_player::Record mp_player_record_construct(rc::Cpu&, mp_player::Record self) {
+mp_player::Record mp_player_record_construct(rc::Cpu& c, mp_player::Record self) {
 	self.id() = 0;
-	for (const auto& text : {self.name().addr, self.formal_name().addr, self.noun().addr, self.adjective().addr,
-	                         self.title().addr})
-		Field<uint8_t>(self.mem, text) = 0;
+	for (const auto& text : {self.name().ptr(), self.formal_name().ptr(), self.noun().ptr(), self.adjective().ptr(),
+	                         self.title().ptr()})
+		::civ3::Bytes(c, text).at<uint8_t>(0) = 0;
 	self.gender() = 0;
 	self.unknown_51c().bytes()[0] = 0;
 	self.slot() = -1;
@@ -160,11 +161,11 @@ int32_t mp_session_player_limit(rc::Cpu& c) {
 	return std::min(civ3::the_map(c).civ_count().get(), civs);
 }
 
-void mp_player_record_swap(rc::Cpu& c, mp_player::Record self, mp_player::Record other) {
+void mp_player_record_swap(rc::Cpu&, mp_player::Record self, mp_player::Record other) {
 	std::array<uint8_t, mp_player::size> held;
-	std::memcpy(held.data(), ::civ3::Bytes(c, other.addr).contiguous_data(), held.size()); // raw: the destination is a host array
-	::civ3::Bytes(c, other.addr).copy(::civ3::Bytes(c, self.addr), held.size());
-	::civ3::Bytes(c, self.addr).copy(held.data(), held.size());
+	std::memcpy(held.data(), civ3::bytes_of(other).contiguous_data(), held.size()); // raw: the destination is a host array
+	civ3::bytes_of(other).copy(civ3::bytes_of(self), held.size());
+	civ3::bytes_of(self).copy(held.data(), held.size());
 }
 
 namespace {
@@ -186,7 +187,7 @@ void mp_sort_player_records(rc::Cpu& c) {
 		       civ3::the_scenario(c).first_human_player() > -1;
 	};
 	const auto leader = [&](int32_t k) {
-		return biq::Leader(c, civ3::the_scenario(c).leaders().get() + uint32_t{sizeof(biq::LeaderLayout)} * static_cast<uint32_t>(k));
+		return biq::Leader(c, civ3::the_scenario(c).leaders().get().plus(k));
 	};
 	const auto swap = [&](int32_t a, int32_t b) { direct_at<mp_player_record_swap>(c, depth, record(a), record(b)); };
 	const auto limit = [&] {
@@ -303,13 +304,13 @@ void civ3::ui::mp_empty_static_destroy(rc::Cpu&) {}
 // The players' records' static constructor: the 33 records constructed,
 // and their destructor registered.
 uint32_t civ3::ui::mp_player_records_static_initialize(rc::Cpu& c) {
-	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(mp_player::record(c, 0).addr), mp_player::size, mp_player::count,
-	                                            ::civ3::code_of<&::civ3::ui::mp_player_record_construct>().addr, record_destruct);
+	direct<crt::eh_vector_constructor_iterator>(c, mp_player::record(c, 0).ptr(), mp_player::size, mp_player::count,
+	                                            ::civ3::code_of<&::civ3::ui::mp_player_record_construct>(), record_destruct);
 	return civ3::direct<civ3::crt::atexit>(c, civ3::code_of<&civ3::ui::mp_player_records_static_destroy>());
 }
 
 void civ3::ui::mp_player_records_static_destroy(rc::Cpu& c) {
-	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(mp_player::record(c, 0).addr), mp_player::size, mp_player::count,
+	direct<crt::eh_vector_destructor_iterator>(c, mp_player::record(c, 0).ptr(), mp_player::size, mp_player::count,
 	                                           record_destruct);
 }
 

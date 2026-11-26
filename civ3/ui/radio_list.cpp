@@ -26,14 +26,14 @@ void set_vtables(RadioList self) {
 	form.window().vfptr() = CIV3_VTABLE(radio_list_form_vtable);
 	form.surface().vfptr() = CIV3_VTABLE(radio_list_surface_vtable);
 	part.vfptr() = CIV3_VTABLE(radio_list_part_vtable);
-	form.vtordisp() = static_cast<int32_t>(form.addr - self.fixed_form().addr);
-	part.vtordisp() = static_cast<int32_t>(part.addr - self.fixed_part().addr);
+	form.vtordisp() = static_cast<int32_t>(civ3::bytes_of(form) - civ3::bytes_of(self.fixed_form()));
+	part.vtordisp() = static_cast<int32_t>(civ3::bytes_of(part) - civ3::bytes_of(self.fixed_part()));
 }
 
 void reset_fields(rc::Cpu& c, RadioList self) {
 	const RadioListDefaults defaults = radio_list_defaults(c);
-	self.on_row() = 0;
-	self.on_choice() = 0;
+	self.on_row() = nullptr;
+	self.on_choice() = nullptr;
 	self.images()[1] = defaults.images()[1].get();
 	self.images()[2] = defaults.images()[2].get();
 	self.images()[0] = defaults.images()[0].get();
@@ -47,7 +47,7 @@ uint32_t make_window(rc::Cpu& c, ListBoxBase part, Form form, Window parent, int
 	part.y() = y;
 	if (!(parent.flags() & 0x1000)) flags.set(flags.get() | 0x100000);
 	return direct<engine::window_create>(c, form, x, y, part.window_width(), part.window_height(),
-	                                     gaddr<const char>(0), flags.get(), parent, Window(c, 0), engine::WindowFrameMetrics(c, 0));
+	                                     gaddr<const char>(nullptr), flags.get(), parent, Window::none(c), engine::WindowFrameMetrics::none(c));
 }
 
 } // namespace
@@ -96,15 +96,15 @@ uint32_t check_box_attach(rc::Cpu& c, ListBoxBase part, Window parent, int32_t x
 	set_style.template operator()<engine::surface_set_style_braces>(1);
 	set_style.template operator()<engine::surface_set_style_brackets>(2);
 	direct<engine::surface_set_font>(c, surface, DrawingFont(c, base.fonts()[0]), DrawingFont(c, base.fonts()[1]),
-	                                 DrawingFont(c, base.fonts()[2]), DrawingFont(c, 0));
+	                                 DrawingFont(c, base.fonts()[2]), DrawingFont::none(c));
 	return 0;
 }
 
 // These entries take the form, which is 0x28 bytes into the radio list.
 uint32_t radio_list_chosen(rc::Cpu& c, Form form, int32_t, int32_t) {
 	const RadioList self = RadioList::from_form(form);
-	window_handling(c) = self.window().window().parent().get();
-	const Code<uint32_t(int32_t)> callback(self.on_choice().get());
+	window_handling(c) = self.window().window().parent().get().as<Window>();
+	const Code<uint32_t(int32_t)> callback = self.on_choice().get().as<uint32_t(int32_t)>();
 	if (!callback) return 0;
 	const int32_t id = direct<list_box_selected_id>(c, self.base());
 	return callback(c, id);
@@ -146,11 +146,11 @@ namespace {
 // The deleting destructor (0x00427120) first resets the shared bases and
 // then destroys the list part and form at their own subobject offsets.
 civ3::RadioList delete_radio_list(rc::Cpu& c, civ3::Form form, uint32_t flags) {
-	const civ3::RadioList self(c, form.addr - civ3::RadioList::form_at);
+	const civ3::RadioList self = civ3::RadioList::from_form(form);
 	civ3::ui::radio_list_destruct(c, form);
-	civ3::direct<civ3::ui::list_part_destruct>(c, civ3::ListBoxBase(c, self.addr + civ3::RadioList::base_at));
+	civ3::direct<civ3::ui::list_part_destruct>(c, self.fixed_part());
 	civ3::direct<civ3::engine::form_destruct>(c, form);
-	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(self.addr));
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, self.ptr());
 	return self;
 }
 

@@ -24,8 +24,8 @@ namespace {
 
 using namespace civilopedia_page;
 
-void temp_append(rc::Cpu& c, const char* s) { ::civ3::Bytes(c, civ3::temp_str(c).addr + ::civ3::Bytes(c, civ3::temp_str(c).addr).str().size()).copy(s, std::strlen(s) + 1); }
-void temp_append_at(rc::Cpu& c, uint32_t s) { ::civ3::Bytes(c, civ3::temp_str(c).addr + static_cast<uint32_t>(::civ3::Bytes(c, civ3::temp_str(c).addr).str().size())).strcpy(::civ3::Bytes(c, s)); }
+void temp_append(rc::Cpu& c, const char* s) { ::civ3::Bytes(c, civ3::temp_str(c).ptr() + civ3::bytes_of(civ3::temp_str(c)).str().size()).copy(s, std::strlen(s) + 1); }
+void temp_append_at(rc::Cpu& c, gaddr<char> s) { ::civ3::Bytes(c, civ3::temp_str(c).ptr() + static_cast<uint32_t>(civ3::bytes_of(civ3::temp_str(c)).str().size())).strcpy(::civ3::Bytes(c, s)); }
 
 // The section's label that heads the entries of a kind in the list of what
 // a resource allows, for the kinds that have one.
@@ -43,8 +43,7 @@ uint32_t allowed_heading(int32_t kind) {
 // The map's sprite of the resource, which stands for a picture it has no
 // file of.
 Sprite map_sprite(rc::Cpu& c, CivilopediaEntry self) {
-	return {c, direct<map_renderer_resource_sprite>(c, the_map_renderer(c),
-	                                                resource(c, self.record()).icon().get(), false)};
+	return direct<map_renderer_resource_sprite>(c, the_map_renderer(c), resource(c, self.record()).icon().get(), false);
 }
 
 } // namespace
@@ -57,13 +56,13 @@ CivilopediaEntry civilopedia_good_construct(rc::Cpu& c, CivilopediaEntry self, i
 	const biq::Resource r = resource(c, record);
 	self.more_count() = -1;
 	self.line_count() = -1;
-	record_at(self) = r.addr;
+	record_at(self) = r.ptr();
 	self.record() = record;
 	self.lines() = 0;
 	self.more_lines() = 0;
-	::civ3::Bytes(c, self.name().addr).strcpy(::civ3::Bytes(c, r.name().addr));
+	civ3::bytes_of(self.name()).strcpy(civ3::bytes_of(r.name()));
 	self.name().bytes()[0x3f].set(0);
-	::civ3::Bytes(c, self.key().addr).strcpy(::civ3::Bytes(c, biq::Resource(c, record_at(self)).civilopedia_entry().addr));
+	civ3::bytes_of(self.key()).strcpy(civ3::bytes_of(biq::Resource(c, record_at(self).get().as<biq::Resource>()).civilopedia_entry()));
 	self.key().bytes()[0x3f].set(0);
 	return self;
 }
@@ -78,10 +77,11 @@ void civilopedia_good_page(rc::Cpu& c, CivilopediaEntry self) {
 	// The text reader and the second text's key, where the original's frame
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x298;
-	const uint32_t reader = Frame(c).local<TextReader>(reader_at).addr, key = Frame(c).local<uint8_t>(0x278).ptr().addr;
+	const TextReader reader = Frame(c).local<TextReader>(reader_at);
+	const gaddr<char> key = Frame(c).local<uint8_t>(0x278).ptr().as<char>();
 	const Page page(c, depth);
 	const biq::Resource r = resource(c, self.record());
-	record_at(self) = r.addr;
+	record_at(self) = r.ptr();
 	page.head(self, 0x80004163);
 	page.blue_links();
 	page.read_texts(self, reader, key);
@@ -89,7 +89,7 @@ void civilopedia_good_page(rc::Cpu& c, CivilopediaEntry self) {
 		page.paragraphs(self.more_lines(), self.more_count());
 		return;
 	}
-	const uint32_t heading = page.font(heading_font);
+	const DrawingFont heading = *page.font(heading_font);
 	page.text_in(heading, page.label(labels::requires_heading), 0x33, 0x1b8);
 	const int32_t tech_y = page.baseline(heading_font) + 0x1c9;
 	page.text(page.label(labels::advances), 0x35, tech_y);
@@ -104,11 +104,11 @@ void civilopedia_good_page(rc::Cpu& c, CivilopediaEntry self) {
 	// little further left.
 	const auto bonus = [&](Field<int32_t> amount, Sprite icon, int32_t x) {
 		civ3::temp_str(c).bytes()[0] = 0;
-		civ3::crt::format(c, civ3::temp_str(c).addr, ::civ3::source_literals::str_plus_number.ptr().addr, static_cast<int32_t>(u32(amount)));
+		civ3::crt::format(c, civ3::temp_str(c).ptr(), ::civ3::source_literals::str_plus_number.ptr(), static_cast<int32_t>(u32(amount)));
 		page.draw_sprite(icon, x, page.baseline(text_font) / 2 - icon.height() / 2 + 0x179);
 		civ3::direct_at<civ3::engine::surface_draw_text_right>(c, depth, page.surface,
-			civ3::temp_str(c).addr, u32(x - (amount != 1 ? 3 : 1)), 0x179,
-			static_cast<int32_t>(page.length(civ3::temp_str(c).addr)));
+			civ3::temp_str(c).ptr(), u32(x - (amount != 1 ? 3 : 1)), 0x179,
+			static_cast<int32_t>(page.length(civ3::temp_str(c).ptr())));
 	};
 	bonus(r.food(), food_icon(c), 0xc9);
 	bonus(r.shields(), shield_icon(c), 0xfb);
@@ -135,8 +135,8 @@ void civilopedia_good_page(rc::Cpu& c, CivilopediaEntry self) {
 			group = e.kind();
 		}
 		const bool last = i >= self.allowed_count() - 1;
-		const Ptr<biq::Building> buildings = civ3::the_scenario(c).buildings();
-		if (e.kind() == CivilopediaEntry::improvement && buildings[u32(e.record())].spaceship_part() != -1) {
+		const civ3::gaddr<biq::Building> buildings = civ3::the_scenario(c).buildings().get();
+		if (e.kind() == CivilopediaEntry::improvement && biq::Building(c, buildings.plus(e.record())).spaceship_part() != -1) {
 			if (!spaceship) {
 				temp_append(c, "$LINK<");
 				temp_append_at(c, page.label(labels::spaceship_components));
@@ -148,7 +148,7 @@ void civilopedia_good_page(rc::Cpu& c, CivilopediaEntry self) {
 			}
 		} else {
 			temp_append(c, "$LINK<");
-			temp_append_at(c, e.name().addr);
+			temp_append_at(c, e.name().ptr());
 			temp_append(c, "=");
 			// _itoa in decimal.
 			char place[12];
@@ -158,24 +158,24 @@ void civilopedia_good_page(rc::Cpu& c, CivilopediaEntry self) {
 			if (!last) temp_append(c, ", ");
 		}
 		allowed = *allowed.next();
-		if (allowed && group != page.pedia.entry(allowed.entry()).kind()) y = page.wrapped(civ3::temp_str(c).addr, 0x36, y, 0x1a3);
+		if (allowed && group != page.pedia.entry(allowed.entry()).kind()) y = page.wrapped(civ3::temp_str(c).ptr(), 0x36, y, 0x1a3);
 	}
-	page.wrapped(civ3::temp_str(c).addr, 0x36, y, 0x1a3);
+	page.wrapped(civ3::temp_str(c).ptr(), 0x36, y, 0x1a3);
 }
 
 void civilopedia_good_link(rc::Cpu& c, CivilopediaEntry self) {
-	allow_by(c, self, CivilopediaEntry::tech, biq::Resource(c, record_at(self)).required_tech());
+	allow_by(c, self, CivilopediaEntry::tech, biq::Resource(c, record_at(self).get().as<biq::Resource>()).required_tech());
 }
 
 void civilopedia_good_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y) {
 	if (self.large_picture().get().empty()) draw_scaled(c, map_sprite(c, self), form_surface(c), x - 7, y - 7, 0x80);
-	else draw_file(c, self.large_picture().addr, form_surface(c), x + 1, y + 1);
+	else draw_file(c, self.large_picture().ptr(), form_surface(c), x + 1, y + 1);
 }
 
-void civilopedia_good_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t window) {
+void civilopedia_good_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, Form window) {
 	small_ground(c, window, x, y, 0x80007ee7);
 	if (self.small_picture().get().empty()) draw_scaled(c, map_sprite(c, self), window_surface(window), x + 2, y + 2, 0x20);
-	else draw_file(c, self.small_picture().addr, window_surface(window), x + 2, y + 2);
+	else draw_file(c, self.small_picture().ptr(), window_surface(window), x + 2, y + 2);
 }
 
 int32_t resource_pedia_section(rc::Cpu& c, int32_t good) {

@@ -186,9 +186,9 @@ struct MpLobby : View<MpLobby, MpLobbyLayout> {
 	            gamespy_tried, refreshing, ascending, password, chat_overflowed, direct_ip_sprites,
 	            direct_ip_button, tip, tip_rect)
 
-	TextField chat_text() const { return {mem, addr + static_cast<uint32_t>(offsetof(MpLobbyLayout, chat_field))}; }
-	ScrollBar chat_bar() const { return {mem, addr + static_cast<uint32_t>(offsetof(MpLobbyLayout, chat_scroll))}; }
-	ScrollBar games_bar() const { return {mem, addr + static_cast<uint32_t>(offsetof(MpLobbyLayout, games_scroll))}; }
+	TextField chat_text() const { return member_at<TextField>(static_cast<uint32_t>(offsetof(MpLobbyLayout, chat_field))); }
+	ScrollBar chat_bar() const { return member_at<ScrollBar>(static_cast<uint32_t>(offsetof(MpLobbyLayout, chat_scroll))); }
+	ScrollBar games_bar() const { return member_at<ScrollBar>(static_cast<uint32_t>(offsetof(MpLobbyLayout, games_scroll))); }
 
 	static constexpr uint32_t games_max = 0x800;
 	// The rows of games shown at once, and the place of the list: rows of
@@ -239,8 +239,8 @@ void mp_session_game_destroy(rc::Cpu& c);
 MpLobby mp_lobby_construct(rc::Cpu& c, MpLobby self);
 // The destructor (0x0047e1a0): the same, back.
 void mp_lobby_destruct(rc::Cpu& c, MpLobby self);
-uint32_t mp_lobby_delete(rc::Cpu& c, MpLobby self, int32_t flags);
-uint32_t mp_lobby_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t flags);
+MpLobby mp_lobby_delete(rc::Cpu& c, MpLobby self, int32_t flags);
+MpLobby mp_lobby_delete_from_surface(rc::Cpu& c, Surface surface, int32_t flags);
 int32_t mp_lobby_static_initialize(rc::Cpu& c);
 void mp_lobby_static_destroy(rc::Cpu& c);
 

@@ -8,6 +8,10 @@
 #include "civ3/ui/controls.h"
 
 namespace civ3 {
+struct MapView;
+}
+
+namespace civ3 {
 struct City;
 struct Culture;
 }
@@ -24,7 +28,7 @@ struct CultureAdvisorLayout {
 	char button_text[4][0x104];        // 0x2430, CULTURE_ADVISOR_BUTTONS
 	uint8_t unknown_2840;              // 0x2840, cleared on initialization
 	uint8_t pad1[0x2944 - 0x2841];
-	uint32_t row_font;                 // 0x2944
+	gaddr<DrawingFont> row_font;       // 0x2944
 	int32_t first_city;                // 0x2948, first row shown
 	int32_t city_count;                // 0x294c
 	int32_t city_ids[512];             // 0x2950, in the selected sort order
@@ -50,10 +54,10 @@ struct CultureAdvisorLayout {
 	embed<UiRect> row_boxes[8];         // 0x5ae4
 	embed<UiRect> building_boxes[7];    // 0x5b64
 	embed<RegionMap> regions;           // 0x5bd4
-	uint32_t arrow;                    // 0x5c34
-	uint32_t meter;                    // 0x5c38
-	uint32_t view_icons;               // 0x5c3c
-	uint32_t map;                      // 0x5c40
+	gaddr<Sprite> arrow;               // 0x5c34
+	gaddr<Sprite> meter;               // 0x5c38
+	gaddr<Sprite> view_icons;          // 0x5c3c
+	gaddr<MapView> map;                 // 0x5c40
 	embed<ScrollBar> rows_bar;         // 0x5c44
 	embed<ScrollBar> buildings_bar;    // 0x7004
 };
@@ -82,7 +86,7 @@ struct CultureAdvisor : View<CultureAdvisor, CultureAdvisorLayout> {
 	            first_building, shown_buildings, previous_first_city, previous_first_building, hovered_row, sounded_row,
 	            ascending, sorted_ascending, column, sorted_column, cursor_set, keeps_art, unused_buttons, view_button, close_button,
 	            map_frame, row_boxes, building_boxes, regions, arrow, meter, view_icons, map, rows_bar, buildings_bar)
-	Array<Sprite, 3> city_view_sprites() const { return {mem, view_icons().get()}; }
+	Array<Sprite, 3> city_view_sprites() const { return at_address<Array<Sprite, 3>>(view_icons().get()); }
 };
 
 CIV3_GLOBAL(the_culture_advisor, culture_advisor, CultureAdvisor);
@@ -112,14 +116,14 @@ void culture_advisor_command(rc::Cpu& c, Form self, int32_t id);
 void culture_advisor_paint(rc::Cpu& c, Form self);
 void culture_advisor_draw_titles(rc::Cpu& c, Form self);
 void culture_advisor_draw_cities(rc::Cpu& c, Form self);
-void culture_advisor_draw_row(rc::Cpu& c, Form self, uint32_t city, int32_t row);
+void culture_advisor_draw_row(rc::Cpu& c, Form self, City city, int32_t row);
 void culture_advisor_draw_total(rc::Cpu& c, Form self);
 void culture_advisor_draw_buildings(rc::Cpu& c, Form self);
 void culture_advisor_draw_map(rc::Cpu& c, Form self, bool redraw, int32_t x, int32_t y);
 
 void culture_advisor_left_up(rc::Cpu& c, Form self, int32_t x, int32_t y);
 void culture_advisor_scrolled(rc::Cpu& c, Form self, int32_t which, int32_t position);
-void culture_advisor_select_city(rc::Cpu& c, Form self, uint32_t city);
+void culture_advisor_select_city(rc::Cpu& c, Form self, City city);
 void culture_advisor_right_up(rc::Cpu& c, Form self, int32_t x, int32_t y);
 bool culture_advisor_release(rc::Cpu& c, Form self);
 void culture_advisor_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y);
@@ -135,16 +139,16 @@ uint8_t culture_advisor_keeps_art(rc::Cpu& c, Form self);
 // How a culture compares with another's (its text), and the parameters of
 // the cultural advisor's words (CULTURALADVICEOPINION, WONDER,
 // IMPROVEMENT); whether each has something to speak of.
-uint32_t culture_compare_text(rc::Cpu& c, uint32_t self, int32_t mine, int32_t theirs);
-bool culture_advisor_opinion_advice(rc::Cpu& c, uint32_t self);
-bool culture_advisor_wonder_advice(rc::Cpu& c, uint32_t self);
-bool culture_advisor_improvement_advice(rc::Cpu& c, uint32_t self);
+gaddr<char> culture_compare_text(rc::Cpu& c, gaddr<void> self, int32_t mine, int32_t theirs);
+bool culture_advisor_opinion_advice(rc::Cpu& c, CultureAdvisor self);
+bool culture_advisor_wonder_advice(rc::Cpu& c, CultureAdvisor self);
+bool culture_advisor_improvement_advice(rc::Cpu& c, CultureAdvisor self);
 // Its constructor and destructor (the global culture_advisor's).
 Form culture_advisor_construct(rc::Cpu& c, Form self);
 void culture_advisor_destruct(rc::Cpu& c, Form self);
 // Its scalar deleting destructor, and the same from its surface's place.
-uint32_t culture_advisor_delete(rc::Cpu& c, Form self, int32_t flags);
-uint32_t culture_advisor_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t flags);
+Form culture_advisor_delete(rc::Cpu& c, Form self, int32_t flags);
+Form culture_advisor_delete_from_surface(rc::Cpu& c, Surface surface, int32_t flags);
 
 } // namespace civ3::ui
 

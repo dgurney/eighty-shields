@@ -72,11 +72,11 @@ int32_t tile_index(const Map& map, int32_t x, int32_t y) {
 
 // The citizen in slot `i` of the city's list, as the original inlines the
 // lookup (IdList::object).
-Citizen citizen_in(const rc::Cpu& c, City city, int32_t i) { return {c, city.citizens().object(i)}; }
+Citizen citizen_in(const rc::Cpu& c, City city, int32_t i) { return {c, city.citizens().object(i).as<Citizen>()}; }
 
 } // namespace
 
-void city_draw_citizens(rc::Cpu& c, City self, uint32_t surface, UiRect rect, uint8_t compact) {
+void city_draw_citizens(rc::Cpu& c, City self, Surface surface, UiRect rect, uint8_t compact) {
 	// The colours of a head's palette, where the original's frame has them;
 	// the calls go below it.
 	constexpr uint32_t depth = 0x32c;
@@ -92,17 +92,17 @@ void city_draw_citizens(rc::Cpu& c, City self, uint32_t surface, UiRect rect, ui
 		bool any = false;
 		for (int32_t i = 0; i <= self.citizens().last(); ++i) {
 			const Citizen citizen = citizen_in(c, self, i);
-			if (!citizen.addr || citizen.mood() != mood) continue;
+			if (!citizen || citizen.mood() != mood) continue;
 			any = true;
 			const biq::Civilization civ = civilizations[u32(citizen.race())];
 			const Sprite sprite = direct_at<citizen_head_sprite>(c, depth, the_citizen_art(c),
 				u32(owner.era()), u32(citizen.worker_type()), u32(citizen.mood()),
 				u32(citizen.unknown_12c()), u32(civ.culture_group()));
 			const auto race_owner = static_cast<uint32_t>(civ3::direct_at<civ3::biq::civilization::player>(c, depth,
-				civ3::biq::Civilization(c, civ.addr)));
-			recolour_icon(c, depth, player_palette(c, player(c, race_owner).colour()), sprite, colours.addr);
+				civ));
+			recolour_icon(c, depth, player_palette(c, player(c, race_owner).colour()), sprite, colours.ptr());
 			const int32_t x = rect.left() + at;
-			direct_at<engine::sprite_draw>(c, depth, sprite, Surface(c, surface), u32(x), u32((rect.bottom() - rect.top() - head) / 2 + rect.top()), Palette(c, 0));
+			direct_at<engine::sprite_draw>(c, depth, sprite, surface, u32(x), u32((rect.bottom() - rect.top() - head) / 2 + rect.top()), Palette::none(c));
 			if (!compact && !citizen.status()) {
 				// A row of each kind's icons, half an icon apart, a quarter of
 				// the rectangle's height above its bottom.
@@ -110,7 +110,7 @@ void city_draw_citizens(rc::Cpu& c, City self, uint32_t surface, UiRect rect, ui
 					const Sprite icon = domestic_icon(c, k);
 					for (int32_t j = 0; j < n; ++j) {
 						const int32_t y = rect.bottom() - (rect.bottom() - rect.top()) / 4;
-						direct_at<engine::sprite_draw>(c, depth, icon, Surface(c, surface), u32(icon.width() / 2 * j + x), u32(y), Palette(c, 0));
+						direct_at<engine::sprite_draw>(c, depth, icon, surface, u32(icon.width() / 2 * j + x), u32(y), Palette::none(c));
 					}
 				};
 				const biq::Citizen kind = civ3::the_scenario(c).citizens()[u32(citizen.worker_type())];
@@ -139,7 +139,7 @@ int32_t city_citizen_at(rc::Cpu& c, City self, int32_t x, int32_t y, UiRect rect
 		bool any = false;
 		for (int32_t i = 0; i <= self.citizens().last() && found == -1; ++i) {
 			const Citizen citizen = citizen_in(c, self, i);
-			if (!citizen.addr || citizen.mood() != mood) continue;
+			if (!citizen || citizen.mood() != mood) continue;
 			any = true;
 			if (column-- == 0) found = citizen.index();
 		}
@@ -148,7 +148,7 @@ int32_t city_citizen_at(rc::Cpu& c, City self, int32_t x, int32_t y, UiRect rect
 	return found;
 }
 
-void city_draw_production_income_icons(rc::Cpu& c, City self, uint32_t surface, UiRect rect) {
+void city_draw_production_income_icons(rc::Cpu& c, City self, Surface surface, UiRect rect) {
 	constexpr uint32_t depth = 0x14;
 	const Sprite shield = domestic_icon(c, shield_icon), wasted = domestic_icon(c, wasted_shield_icon);
 	const auto waste = [&] { return self.yields()[City::shield_waste].get(); };
@@ -159,16 +159,16 @@ void city_draw_production_income_icons(rc::Cpu& c, City self, uint32_t surface, 
 	int32_t at = 0;
 	for (int32_t k = 0; k < waste() + kept(); ++k, at += step) {
 		if (k < waste()) {
-			direct_at<engine::sprite_draw>(c, depth, wasted, Surface(c, surface), u32(rect.left() + at), u32(y), Palette(c, 0));
+			direct_at<engine::sprite_draw>(c, depth, wasted, surface, u32(rect.left() + at), u32(y), Palette::none(c));
 			continue;
 		}
 		// Where nothing is squeezed, the kept shields end at the right.
 		if (k == waste() && step == shield.width()) at = rect.right() - (kept() + 2) * step - rect.left();
-		direct_at<engine::sprite_draw>(c, depth, shield, Surface(c, surface), u32(rect.left() + 2 * step + at), u32(y), Palette(c, 0));
+		direct_at<engine::sprite_draw>(c, depth, shield, surface, u32(rect.left() + 2 * step + at), u32(y), Palette::none(c));
 	}
 }
 
-bool city_draw_units(rc::Cpu& c, City self, uint32_t surface, UiRect rect, int32_t skip, gaddr<int32_t> drawn_at,
+bool city_draw_units(rc::Cpu& c, City self, Surface surface, UiRect rect, int32_t skip, gaddr<int32_t> drawn_at,
                      int32_t compact, gaddr<int32_t> more) {
 	// The walk's next unit and the colours of an icon's palette, where the
 	// original's frame has them; the calls go below them.
@@ -177,7 +177,7 @@ bool city_draw_units(rc::Cpu& c, City self, uint32_t surface, UiRect rect, int32
 	const auto colours = Frame(c).local<uint8_t[0x40 * 3]>(0x304);
 	const Local<int32_t> more_count = deref(c, more);
 	military::get_font(c, depth, 8);
-	military::style_gold(c, depth, Surface(c, surface));
+	military::style_gold(c, depth, surface);
 	bool any_more = false;
 	int32_t police = 0, count = 0, at = 0;
 	const int32_t limit =
@@ -187,10 +187,10 @@ bool city_draw_units(rc::Cpu& c, City self, uint32_t surface, UiRect rect, int32
 	if (direct_at<map::in_bounds>(c, depth, map, x, y)) {
 		const Tile tile = direct_at<map::tile>(c, depth, map, tile_index(map, x, y));
 		for (int32_t id = stack.first(tile, depth); id != -1; id = stack.after()) {
-			const Unit unit(c, the_unit_list(c).object(id));
-			if (!unit.addr) continue;
+			const Unit unit(c, the_unit_list(c).object(id).as<Unit>());
+			if (!unit) continue;
 			if (compact == 1 && static_cast<uint8_t>(civ3::direct_at<civ3::units::is_leader>(c, depth,
-				civ3::Unit(c, unit.addr)))) continue;
+				unit))) continue;
 			const auto index = static_cast<uint32_t>(civ3::direct_at<civ3::units::icon_index>(c, depth, unit.type(), unit.owner(),
 				u32(unit.leader_kind())));
 			const Sprite icon = the_unit_icons(c)[index];
@@ -207,14 +207,14 @@ bool city_draw_units(rc::Cpu& c, City self, uint32_t surface, UiRect rect, int32
 				more_count.set(more_count.get() + 1);
 			} else if (at + 0x20 > rect.right() - rect.left()) {
 				more_count.set(more_count.get() + 1);
-				if (drawn_at.addr) deref(c, drawn_at).set(-1);
+				if (drawn_at) deref(c, drawn_at).set(-1);
 				any_more = true;
 			} else {
 				const int32_t left = rect.left() + at;
 				const int32_t top = rect.top() + (compact ? (rect.bottom() - icon.height() - rect.top()) / 2 : 0);
-				if (polices) direct_at<engine::sprite_draw>(c, depth, happy_icon(c), Surface(c, surface), u32(left + 10), u32(top - 10), Palette(c, 0));
-				recolour_icon(c, depth, player_palette(c, player(c, self.owner()).colour()), icon, colours.addr);
-				direct_at<engine::sprite_draw>(c, depth, icon, Surface(c, surface), u32(left), u32(top), Palette(c, 0));
+				if (polices) direct_at<engine::sprite_draw>(c, depth, happy_icon(c), surface, u32(left + 10), u32(top - 10), Palette::none(c));
+				recolour_icon(c, depth, player_palette(c, player(c, self.owner()).colour()), icon, colours.ptr());
+				direct_at<engine::sprite_draw>(c, depth, icon, surface, u32(left), u32(top), Palette::none(c));
 				if (!compact) direct_at<unit_draw_health_bar>(c, depth, unit, surface, left - 6, top, false);
 				temp_str(c).bytes()[0] = 0;
 				at += 0x20;
@@ -222,7 +222,7 @@ bool city_draw_units(rc::Cpu& c, City self, uint32_t surface, UiRect rect, int32
 			++count;
 		}
 	}
-	if (drawn_at.addr) deref(c, drawn_at).set(at);
+	if (drawn_at) deref(c, drawn_at).set(at);
 	return any_more;
 }
 

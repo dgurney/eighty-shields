@@ -35,16 +35,16 @@ uint32_t popup_read_script(rc::Cpu& c, Popup self, gaddr<const char> path, gaddr
 	const Frame frame(c);
 	const Text<field_size> line = frame.local<char[field_size]>(0x1000);
 	const Ptr<Field<int8_t>> rest = frame.local<gaddr<int8_t>>(0x1018);
-	const gaddr<char> expanded_line(line.addr);
+	const gaddr<char> expanded_line(line.ptr());
 	const Choices choices = self.choices_storage();
-	const auto number = [&](gaddr<char> value) { return crt::read_decimal(c, value.addr); };
+	const auto number = [&](gaddr<char> value) { return crt::read_decimal(c, value); };
 
-	self.script_path().set(path.addr);
-	self.script_key().set(key.addr);
+	self.script_path().set(path);
+	self.script_key().set(key);
 	self.script_choice() = choice;
-	self.script_text().set(text.addr);
+	self.script_text().set(text);
 	self.script_flags() = flags;
-	self.script_frame().set(owner_frame.addr);
+	self.script_frame().set(owner_frame);
 	bool in_text = true, numbered = false;
 	int32_t next_id = 0;
 	const bool kept = flags & template_kept;
@@ -55,19 +55,19 @@ uint32_t popup_read_script(rc::Cpu& c, Popup self, gaddr<const char> path, gaddr
 		if (const uint32_t error = direct_at<popup_clear_choices>(c, depth, self, flags, 0)) return error;
 	}
 	if (!(flags & Popup::in_owner)) self.owner() = 0;
-	if (owner_frame.addr) {
-		direct_at<engine::window_shown>(c, depth, Window(c, owner_frame.addr));
-		self.frame().set(owner_frame.addr);
+	if (owner_frame) {
+		direct_at<engine::window_shown>(c, depth, Window(c, owner_frame));
+		self.frame().set(owner_frame.as<Form>());
 	}
 	self.preset() = choice;
-	if (!key.addr) return 3;
-	if (text.addr) direct_at<text_field_group_set_label>(c, depth, choices.text_fields(), text, 0);
-	if (!path.addr) path = gaddr<const char>(script_path(c).addr);
+	if (!key) return 3;
+	if (text) direct_at<text_field_group_set_label>(c, depth, choices.text_fields(), text, 0);
+	if (!path) path = script_path(c).ptr().as<const char>();
 	if (direct_at<engine::text_open>(c, depth, path, key)) return 1;
 
 	for (;;) {
 		const gaddr<char> read = direct_at<engine::text_read_line>(c, depth);
-		if (!read.addr) return 1;
+		if (!read) return 1;
 		if (!Bytes(c, read).at<int8_t>(0)) {
 			in_text = false;
 			continue;
@@ -83,11 +83,11 @@ uint32_t popup_read_script(rc::Cpu& c, Popup self, gaddr<const char> path, gaddr
 				gaddr<const char> buffer;
 				if (static_cast<int32_t>(direct_at<popup_choices_count>(c, depth, choices)) >= static_cast<int32_t>(TextFieldGroup::count))
 					buffer = 0;
-				else if (text.addr && !direct_at<popup_choices_count>(c, depth, choices))
+				else if (text && !direct_at<popup_choices_count>(c, depth, choices))
 					buffer = text;
 				else {
 					const uint32_t index = direct_at<popup_choices_count>(c, depth, choices);
-					buffer = gaddr<const char>(snippet_state::strings(c)[index].addr);
+					buffer = snippet_state::strings(c)[index].ptr().as<const char>();
 				}
 				direct_at<text_field_group_add>(c, depth, choices.text_fields(), expanded_line.as<const char>(), buffer,
 				                                static_cast<uint32_t>(choice));
@@ -101,9 +101,9 @@ uint32_t popup_read_script(rc::Cpu& c, Popup self, gaddr<const char> path, gaddr
 			continue;
 		}
 
-		rest.set((Bytes(c, expanded_line) + 1).addr);
-		const int32_t word = direct_at<engine::script_keyword>(c, depth, gaddr<gaddr<char>>(rest.addr));
-		const gaddr<char> argument = rest.get();
+		rest.set((Bytes(c, expanded_line) + 1).ptr().as<int8_t>());
+		const int32_t word = direct_at<engine::script_keyword>(c, depth, rest.ptr().as<gaddr<char>>());
+		const gaddr<char> argument = rest.get().as<char>();
 		// A leading 2 selects the hidden transition's record.
 		const auto sound = [&](gaddr<char>& at) {
 			at = argument;
@@ -177,7 +177,7 @@ uint32_t popup_read_script(rc::Cpu& c, Popup self, gaddr<const char> path, gaddr
 				to.number() = number(at);
 			} else {
 				to.file().bytes()[0] = 0;
-				Bytes(c, to.file().addr).strcpy(Bytes(c, at));
+				civ3::bytes_of(to.file()).strcpy(Bytes(c, at));
 			}
 			break;
 		}
@@ -208,7 +208,7 @@ uint32_t popup_read_script(rc::Cpu& c, Popup self, gaddr<const char> path, gaddr
 			if (direct_at<engine::pcx_image_size>(c, depth, path, width.ptr(), height.ptr())) break;
 			const Sprite picture = self.picture_sprite();
 			if (!direct_at<engine::sprite_defer_file>(c, depth, picture, path, width.get(), height.get()))
-				self.unknown_13d8() = static_cast<int32_t>(picture.addr);
+				self.unknown_13d8() = picture.ptr();
 			break;
 		}
 		case Word::comment:

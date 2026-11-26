@@ -100,8 +100,8 @@ int32_t mp_joining_poll(rc::Cpu& c, MpJoining self);
 // The deleting destructor (its vtable's slot 0): the destructor, and the
 // memory freed where `flags` has 1. Its `this`. The same from its surface's
 // vtable (0x00666b3c, slot 0xc), the object 0x274 before the surface.
-uint32_t mp_joining_delete(rc::Cpu& c, MpJoining self, int32_t flags);
-uint32_t mp_joining_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t flags);
+MpJoining mp_joining_delete(rc::Cpu& c, MpJoining self, int32_t flags);
+MpJoining mp_joining_delete_from_surface(rc::Cpu& c, Surface surface, int32_t flags);
 // The static constructor of the global, in the C runtime's table of
 // initialisers: the constructor, and atexit given the static destructor,
 // whose result it returns; and that destructor, which exit calls.

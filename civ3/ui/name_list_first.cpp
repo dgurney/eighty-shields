@@ -31,7 +31,7 @@ bool seek(NameList list, int32_t k) {
 
 uint32_t civ3::ui::name_list_add_first(rc::Cpu& c, NameList list, gaddr<const char> name, int32_t id,
                                       uint32_t metadata, uint32_t tag) {
-	list.name().set(name.addr);
+	list.name().set(name.as<int8_t>());
 	list.unknown_20() = metadata;
 	list.tag() = tag;
 	const uint32_t result = direct<name_list_add>(c, list, id);
@@ -48,7 +48,7 @@ uint32_t civ3::ui::name_list_add_first(rc::Cpu& c, NameList list, gaddr<const ch
 		a.id() = a.id() ^ b.id();
 		b.id() = b.id() ^ a.id();
 		a.id() = a.id() ^ b.id();
-		const uint32_t item = a.item().get();
+		const gaddr<civ3::NameItem> item = a.item().get();
 		a.item().set(b.item().get());
 		b.item().set(item);
 	}

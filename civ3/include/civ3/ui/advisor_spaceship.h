@@ -33,7 +33,7 @@ void spaceship_screen_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y);
 // (0xda8) for what opened the screen, unless it is locked (0xe57).
 int32_t spaceship_screen_key(rc::Cpu& c, Form self, uint32_t modifiers, int32_t key);
 // The links of its Civilopedia's text.
-int32_t spaceship_screen_open_page(rc::Cpu& c, Form self, uint32_t modifiers, uint32_t page);
+int32_t spaceship_screen_open_page(rc::Cpu& c, Form self, uint32_t modifiers, gaddr<const char> page);
 int32_t spaceship_screen_show_entry(rc::Cpu& c, Form self, uint32_t modifiers, uint32_t entry);
 // A click on a hot spot: its button, or a part not built: the player chooses
 // a city to build it, then whether it replaces what the city builds, is
@@ -48,9 +48,9 @@ void spaceship_screen_parts_popup(rc::Cpu& c, Form self);
 // Its constructor and destructor.
 Form spaceship_screen_construct(rc::Cpu& c, Form self);
 void spaceship_screen_destruct(rc::Cpu& c, Form self);
-uint32_t spaceship_screen_delete(rc::Cpu& c, Form self, uint32_t flags);
+Form spaceship_screen_delete(rc::Cpu& c, Form self, uint32_t flags);
 // The same through the vtable of the form's surface, at 0x274.
-uint32_t spaceship_screen_part_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
+Form spaceship_screen_part_delete(rc::Cpu& c, Surface surface, uint32_t flags);
 // The network's message of a player's choice in that popup (0x65).
 void mp_send_spaceship_choice(rc::Cpu& c, MpObject self, int32_t city, int32_t from, int32_t slot, int32_t building, int32_t choice);
 

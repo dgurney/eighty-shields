@@ -59,7 +59,7 @@ void set_text(rc::Cpu& c, uint32_t depth, Popup popup, gaddr<const char> key, in
 	const auto text = class_method<int32_t(Popup, gaddr<const char>, gaddr<const char>, int32_t,
 	                                       uint32_t, uint32_t, uint32_t)>(
 	    c, CIV3_VTABLE(popup_vtable), Popup::text_slot);
-	text.at(c, depth, popup, script_path(c).addr, key, choice, 0, 0, 0);
+	text.at(c, depth, popup, script_path(c).ptr(), key, choice, 0, 0, 0);
 }
 
 constexpr GamePopupInlines quit_inlines{Inline::once, Inline::whole, Inline::whole, Inline::once, Inline::once};
@@ -76,7 +76,7 @@ void main_screen_zoom_key(rc::Cpu& c, MainScreen self, uint32_t back, int32_t fi
 	int32_t start = zoom, i;
 	bool from_nearest = false;
 	City found(c, 0);
-	const City last_city = start != -1 ? find_city(cities, start) : City(c, 0);
+	const City last_city = start != -1 ? find_city(cities, start) : City::none(c);
 	if (last_city && last_city.owner() == screen_player(c)) {
 		i = next_index(start, cities.last(), back);
 	} else {
@@ -86,7 +86,7 @@ void main_screen_zoom_key(rc::Cpu& c, MainScreen self, uint32_t back, int32_t fi
 			if (x & 1) --x;
 			if (y & 1) ++x;
 		}
-		found = direct<map::nearest_city>(c, x, y, screen_player(c), -1, -1, -1, City(c, 0));
+		found = direct<map::nearest_city>(c, x, y, screen_player(c), -1, -1, -1, City::none(c));
 		if (!found) return;
 		start = found.id();
 		zoom = start;
@@ -108,7 +108,7 @@ void main_screen_zoom_key(rc::Cpu& c, MainScreen self, uint32_t back, int32_t fi
 		if (city && city.owner() == screen_player(c) && (filter == 0 || (filter == 1 && (city.status() & 1)))) {
 			direct<main_screen_center_on>(c, self, int32_t{city.x()}, int32_t{city.y()}, 0, 0, uint8_t{0});
 			zoom = i;
-			Animator(c, self.animator().addr).map_redraw() = 1;
+			civ3::cast<Animator>(c, self.animator()).map_redraw() = 1;
 			return;
 		}
 		i = next_index(i, cities.last(), back);
@@ -126,7 +126,7 @@ void main_screen_bracket_key(rc::Cpu& c, MainScreen self, uint32_t back, int32_t
 		const Unit u = find_unit(units, i);
 		if (!u || u.owner() != screen_player(c) || !direct<units::can_move>(c, u)) continue;
 		if (filter == 0 || (filter == 1 && u.type() == Unit(c, self.current_unit()).type())) {
-			direct<main_screen_select_unit>(c, self, u.addr, 0u);
+			direct<main_screen_select_unit>(c, self, u, 0u);
 			return;
 		}
 	}
@@ -145,17 +145,17 @@ uint8_t main_screen_group_move(rc::Cpu& c, MainScreen self, Unit u, uint8_t ctrl
 
 void main_screen_cancel(rc::Cpu& c, MainScreen self) {
 	constexpr uint32_t depth = 0x26d0;
-	const uint32_t popup = civ3::Frame(c).local<civ3::GamePopup>(popup_at).addr;
-	construct_game_popup(c, depth, GamePopup(c, popup));
-	set_text(c, depth, Popup(c, popup), ::source_literals::str_reallyquit.ptr().addr, none);
-	if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, depth, civ3::Popup(c, popup), 0, 0))) {
+	const Popup popup = civ3::Frame(c).local<civ3::GamePopup>(popup_at).popup();
+	construct_game_popup(c, depth, popup.as<GamePopup>());
+	set_text(c, depth, popup, ::source_literals::str_reallyquit.ptr(), none);
+	if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0))) {
 		direct_at<close_popups>(c, depth, false);
 		civ3::quit_game(c) = 1;
 		civ3::direct_at<civ3::engine::timer_stop>(c, depth,
 			self.turn_timer());
 		if (const SoundProxy music = *map_music_proxy(c)) music.stop_at(c, depth);
 	}
-	destruct_game_popup<quit_inlines>(c, depth, GamePopup(c, popup));
+	destruct_game_popup<quit_inlines>(c, depth, popup.as<GamePopup>());
 }
 
 void main_screen_m_key(rc::Cpu& c, MainScreen self) {
@@ -165,11 +165,11 @@ void main_screen_m_key(rc::Cpu& c, MainScreen self) {
 	if (p.government() == the_scenario(c).transition_government() || p.mobilized() == 1) return;
 	if (!direct<players::knows_tech_with_flags>(c, p, 0x20u)) return;
 	constexpr uint32_t depth = 0x26cc;
-	const uint32_t popup = civ3::Frame(c).local<civ3::GamePopup>(popup_at).addr;
-	construct_game_popup(c, depth, GamePopup(c, popup));
-	set_text(c, depth, Popup(c, popup), ::source_literals::str_changemobilization.ptr().addr, player(c, u32(self.screen_player())).mobilized().get());
+	const Popup popup = civ3::Frame(c).local<civ3::GamePopup>(popup_at).popup();
+	construct_game_popup(c, depth, popup.as<GamePopup>());
+	set_text(c, depth, popup, ::source_literals::str_changemobilization.ptr(), player(c, u32(self.screen_player())).mobilized().get());
 	const int32_t chosen = civ3::direct_at<civ3::ui::popup_show>(c, depth,
-		civ3::Popup(c, popup), 0, 0);
+		popup, 0, 0);
 	if (civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) {
 		if (chosen)
 			direct_at<net::send_mobilization>(c, depth, the_mp_object(c), self.screen_player(), chosen);
@@ -178,7 +178,7 @@ void main_screen_m_key(rc::Cpu& c, MainScreen self) {
 		q.mobilized() = chosen;
 		direct_at<players::recompute_gains>(c, depth, q);
 	}
-	destruct_game_popup<mobilization_inlines>(c, depth, GamePopup(c, popup));
+	destruct_game_popup<mobilization_inlines>(c, depth, popup.as<GamePopup>());
 }
 
 } // namespace civ3::ui

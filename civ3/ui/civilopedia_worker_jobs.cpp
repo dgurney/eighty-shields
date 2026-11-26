@@ -39,20 +39,20 @@ CivilopediaMadeEntry civilopedia_worker_job_construct(rc::Cpu& c, CivilopediaMad
 	e.kind() = CivilopediaEntry::worker_job;
 	if (!made) {
 		const biq::WorkerJob job = civ3::the_scenario(c).worker_jobs()[u32(index)];
-		self.record_at() = job.addr;
-		::civ3::Bytes(c, e.name().addr).strcpy(::civ3::Bytes(c, job.name().addr));
+		self.record_at() = job.ptr();
+		civ3::bytes_of(e.name()).strcpy(civ3::bytes_of(job.name()));
 		e.name().bytes()[0x3f] = 0;
-		::civ3::Bytes(c, e.key().addr).strcpy(::civ3::Bytes(c, job.civilopedia_entry().addr));
+		civ3::bytes_of(e.key()).strcpy(civ3::bytes_of(job.civilopedia_entry()));
 	} else {
-		const uint32_t record = direct<crt::operator_new>(c, 0x74u).addr;
+		const biq::WorkerJob record(c, direct<crt::operator_new>(c, 0x74u).as<biq::WorkerJob>());
 		self.record_at() = record ? civ3::direct<civ3::biq::worker_job::construct>(c,
-			civ3::biq::WorkerJob(c, record)).addr : 0;
-		const uint32_t name = civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
-			civ3::StringPool(c, civ3::the_text_buffer(c).addr),
-			civ3::text_labels(c)[(labels::build_colony) / 4].get()).addr;
-		::civ3::Bytes(c, e.name().addr).strcpy(::civ3::Bytes(c, name));
+			record).ptr() : nullptr;
+		const gaddr<char> name = civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
+			civ3::the_text_buffer(c),
+			civ3::text_labels(c)[(labels::build_colony) / 4].get());
+		civ3::bytes_of(e.name()).strcpy(::civ3::Bytes(c, name));
 		e.name().bytes()[0x3f] = 0;
-		::civ3::Bytes(c, e.key().addr).copy("TFRM_Build_Colony", 18);
+		civ3::bytes_of(e.key()).copy("TFRM_Build_Colony", 18);
 	}
 	e.record() = index;
 	e.more_count() = -1;
@@ -65,7 +65,7 @@ CivilopediaMadeEntry civilopedia_worker_job_construct(rc::Cpu& c, CivilopediaMad
 
 CivilopediaMadeEntry civilopedia_worker_job_delete(rc::Cpu& c, CivilopediaMadeEntry self, uint32_t flags) {
 	direct<civilopedia_worker_job_destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
 	return self;
 }
 
@@ -77,10 +77,10 @@ void civilopedia_worker_job_destruct(rc::Cpu& c, CivilopediaMadeEntry self) {
 	// Its own record freed, and then once more, by when it is none.
 	if (self.made()) {
 		direct<crt::operator_delete>(c, gaddr<void>(self.record_at()));
-		self.record_at() = 0;
+		self.record_at() = nullptr;
 		if (self.made()) {
-			direct<crt::operator_delete>(c, gaddr<void>(0u));
-			self.record_at() = 0;
+			direct<crt::operator_delete>(c, gaddr<void>(nullptr));
+			self.record_at() = nullptr;
 		}
 	}
 	e.vtable() = CIV3_VTABLE(civilopedia_entry_vtable);
@@ -90,10 +90,11 @@ void civilopedia_worker_job_page(rc::Cpu& c, CivilopediaMadeEntry self) {
 	// The texts' reader and the second one's key, where the original's frame
 	// has them; the calls go below them.
 	constexpr uint32_t depth = 0x268;
-	const uint32_t reader = Frame(c).local<TextReader>(reader_at).addr, key = Frame(c).local<uint8_t>(depth).ptr().addr;
+	const TextReader reader = Frame(c).local<TextReader>(reader_at);
+	const gaddr<char> key = Frame(c).local<uint8_t>(depth).ptr().as<char>();
 	const Page page(c, depth);
 	const CivilopediaEntry e = self.entry();
-	if (!self.made()) self.record_at() = civ3::the_scenario(c).worker_jobs()[u32(e.record())].addr;
+	if (!self.made()) self.record_at() = civ3::the_scenario(c).worker_jobs()[u32(e.record())].ptr();
 	page.head(e, 0x80000200);
 	page.blue_links();
 	page.read_texts(e, reader, key);
@@ -101,11 +102,11 @@ void civilopedia_worker_job_page(rc::Cpu& c, CivilopediaMadeEntry self) {
 		page.paragraphs(e.more_lines(), e.more_count());
 		return;
 	}
-	const biq::WorkerJob job(c, self.record_at());
+	const biq::WorkerJob job(c, self.record_at().get().as<biq::WorkerJob>());
 	bool requires_nothing = true;
 
 	// The tech it requires.
-	page.text_in(page.font(heading_font), page.label(labels::requires_heading), 0x33, 0x1ce);
+	page.text_in(*page.font(heading_font), page.label(labels::requires_heading), 0x33, 0x1ce);
 	int32_t y = page.baseline(heading_font) + 0x1df;
 	page.text(page.label(labels::advances), 0x33, y);
 	if (job.required_tech() != -1) {
@@ -130,13 +131,13 @@ void civilopedia_worker_job_page(rc::Cpu& c, CivilopediaMadeEntry self) {
 
 	page.plain_blue_links();
 	page.format_number(labels::base_turns, job.turns());
-	page.fitted(civ3::temp_str(c).addr, 0x36, 0x19e, 0x1a3);
+	page.fitted(civ3::temp_str(c).ptr(), 0x36, 0x19e, 0x1a3);
 	page.paragraphs(e.lines(), e.line_count());
 	if (requires_nothing) page.cover(4);
 }
 
 void civilopedia_worker_job_link(rc::Cpu& c, CivilopediaMadeEntry self) {
-	const auto job = [&] { return biq::WorkerJob(c, self.record_at()); };
+	const auto job = [&] { return biq::WorkerJob(c, self.record_at().get().as<biq::WorkerJob>()); };
 	allow_by(c, self.entry(), CivilopediaEntry::tech, job().required_tech());
 	for (uint32_t k = 0; k < 2; ++k) {
 		const int32_t r = job().required_resources()[k];
@@ -151,37 +152,39 @@ void civilopedia_worker_job_picture(rc::Cpu& c, CivilopediaMadeEntry self, int32
 	// frame has them; the calls go below them.
 	constexpr uint32_t depth = icon_depth;
 	const CivilopediaEntry e = self.entry();
-	const uint32_t picture = Frame(c).local<Surface>(icon_surface_at).addr, cut = Frame(c).local<Sprite>(icon_sprite_at).addr;
-	civ3::direct_at<civ3::engine::surface_construct>(c, depth, civ3::Surface(c, picture));
-	civ3::direct_at<civ3::engine::sprite_construct>(c, depth, civ3::Sprite(c, cut));
-	civ3::direct_at<civ3::engine::surface_init>(c, depth, civ3::Surface(c, picture), 0x80, 0x80, 0, 1, 0, 0);
-	cut_whole(c, depth, picture, cut, e.large_picture().bytes()[0] ? e.large_picture().addr : ::civ3::source_literals::str_concepts_large.ptr().addr);
-	civ3::direct_at<civ3::engine::sprite_draw>(c, depth, civ3::Sprite(c, cut), civ3::Surface(c, form_surface(c)),
+	const Surface picture = Frame(c).local<Surface>(icon_surface_at);
+	const Sprite cut = Frame(c).local<Sprite>(icon_sprite_at);
+	civ3::direct_at<civ3::engine::surface_construct>(c, depth, picture);
+	civ3::direct_at<civ3::engine::sprite_construct>(c, depth, cut.as<civ3::Sprite>());
+	civ3::direct_at<civ3::engine::surface_init>(c, depth, picture, 0x80, 0x80, 0, 1, 0, 0);
+	cut_whole(c, depth, picture, cut, e.large_picture().bytes()[0] ? e.large_picture().ptr() : ::civ3::source_literals::str_concepts_large.ptr());
+	civ3::direct_at<civ3::engine::sprite_draw>(c, depth, cut.as<civ3::Sprite>(), form_surface(c),
 		u32(x + 1), u32(y + 1), civ3::Palette(c, 0));
-	civ3::direct_at<civ3::engine::sprite_release>(c, depth, civ3::Sprite(c, cut));
-	civ3::direct_at<civ3::engine::surface_release>(c, depth, civ3::Surface(c, picture));
+	civ3::direct_at<civ3::engine::sprite_release>(c, depth, cut.as<civ3::Sprite>());
+	civ3::direct_at<civ3::engine::surface_release>(c, depth, picture);
 	end_sprite(c, depth, cut);
-	civ3::direct_at<civ3::engine::surface_destruct>(c, depth, civ3::Surface(c, picture));
+	civ3::direct_at<civ3::engine::surface_destruct>(c, depth, picture);
 }
 
-void civilopedia_worker_job_icon(rc::Cpu& c, CivilopediaMadeEntry self, int32_t x, int32_t y, uint32_t form) {
+void civilopedia_worker_job_icon(rc::Cpu& c, CivilopediaMadeEntry self, int32_t x, int32_t y, Form form) {
 	constexpr uint32_t depth = icon_depth;
 	const CivilopediaEntry e = self.entry();
-	const uint32_t picture = Frame(c).local<Surface>(icon_surface_at).addr, cut = Frame(c).local<Sprite>(icon_sprite_at).addr;
-	civ3::direct_at<civ3::engine::surface_construct>(c, depth, civ3::Surface(c, picture));
-	civ3::direct_at<civ3::engine::sprite_construct>(c, depth, civ3::Sprite(c, cut));
-	civ3::direct_at<civ3::engine::surface_init>(c, depth, civ3::Surface(c, picture), 0x80, 0x80, 0, 1, 0, 0);
+	const Surface picture = Frame(c).local<Surface>(icon_surface_at);
+	const Sprite cut = Frame(c).local<Sprite>(icon_sprite_at);
+	civ3::direct_at<civ3::engine::surface_construct>(c, depth, picture);
+	civ3::direct_at<civ3::engine::sprite_construct>(c, depth, cut.as<civ3::Sprite>());
+	civ3::direct_at<civ3::engine::surface_init>(c, depth, picture, 0x80, 0x80, 0, 1, 0, 0);
 	// Green, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which
 	// answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
-	civ3::direct_at<civ3::engine::window_fill_rect>(c, depth, civ3::Form(c, form), u32(x), u32(y), 0x24, 0x24,
+	civ3::direct_at<civ3::engine::window_fill_rect>(c, depth, form, u32(x), u32(y), 0x24, 0x24,
 		0x800003e0);
-	cut_whole(c, depth, picture, cut, e.small_picture().bytes()[0] ? e.small_picture().addr : ::civ3::source_literals::str_concepts_small.ptr().addr);
-	civ3::direct_at<civ3::engine::sprite_draw>(c, depth, civ3::Sprite(c, cut),
-		civ3::Surface(c, window_surface(form)), u32(x + 2), u32(y + 2), civ3::Palette(c, 0));
-	civ3::direct_at<civ3::engine::surface_release>(c, depth, civ3::Surface(c, picture));
-	civ3::direct_at<civ3::engine::sprite_release>(c, depth, civ3::Sprite(c, cut));
+	cut_whole(c, depth, picture, cut, e.small_picture().bytes()[0] ? e.small_picture().ptr() : ::civ3::source_literals::str_concepts_small.ptr());
+	civ3::direct_at<civ3::engine::sprite_draw>(c, depth, cut.as<civ3::Sprite>(),
+		window_surface(form), u32(x + 2), u32(y + 2), civ3::Palette(c, 0));
+	civ3::direct_at<civ3::engine::surface_release>(c, depth, picture);
+	civ3::direct_at<civ3::engine::sprite_release>(c, depth, cut.as<civ3::Sprite>());
 	end_sprite(c, depth, cut);
-	civ3::direct_at<civ3::engine::surface_destruct>(c, depth, civ3::Surface(c, picture));
+	civ3::direct_at<civ3::engine::surface_destruct>(c, depth, picture);
 }
 
 } // namespace civ3::ui

@@ -25,11 +25,11 @@ struct ScrollBar;
 // node's control at +4 and the next node at +0xc.
 struct ControlListLayout {
 	vptr vtable;                   // 0x00
-	uint32_t first;                    // 0x04
-	uint32_t cursor;                   // 0x08
+	gaddr<struct ControlNode> first;   // 0x04
+	gaddr<struct ControlNode> cursor;  // 0x08
 	int32_t count;                     // 0x0c
 	int32_t index;                     // 0x10
-	uint32_t arena;                    // 0x14, null for malloc-owned nodes
+	gaddr<Arena> arena;                // 0x14, null for malloc-owned nodes
 };
 static_assert(offsetof(ControlListLayout, cursor) == 0x08);
 static_assert(offsetof(ControlListLayout, index) == 0x10);
@@ -47,31 +47,31 @@ struct ControlList : View<ControlList, ControlListLayout> {
 // hand-written reads it. Its geometry is in screen pixels; its methods are
 // thiscall, most of them through its vtable (Window's slots below).
 struct WindowLayout {
-	uint32_t vtable;                   // 0x000
+	vptr vtable;                       // 0x000
 	uint8_t pad0[0x00c - 0x004];
 	// Objects told that it opened and closed (their slot 0x1c), or null.
-	uint32_t opened_hook;              // 0x00c
-	uint32_t closed_hook;              // 0x010
-	uint32_t event_hooks[34];          // 0x014, optional notification objects
+	gaddr<void> opened_hook;           // 0x00c
+	gaddr<void> closed_hook;           // 0x010
+	gaddr<struct WindowEventHook> event_hooks[34]; // 0x014, optional notification objects
 	uint32_t flags;                    // 0x09c, window_create's (a list box's, ListBox::Flag)
 	uint32_t style;                    // 0x0a0, Window::Style
 	uint32_t blit_alpha;               // 0x0a4, also read by the pointer hit test
 	uint32_t blit_filter;              // 0x0a8, form_draw_to_screen at 0x0060297b
 	uint32_t blit_shade;               // 0x0ac, form_draw_to_screen at 0x0060298c
-	uint32_t routing_root;             // 0x0b0, the owner of the drawing coordinates
+	gaddr<Window> routing_root;        // 0x0b0, the owner of the drawing coordinates
 	uint32_t routing_related[2];       // 0x0b4
 	embed<RegionMap> regions;           // 0x0bc, hit targets for pointer events
-	uint32_t frame_surfaces[4];        // 0x11c, owned drawing surfaces for the frame
-	uint32_t companion;                // 0x12c, a window moved with it, where its frame moves it (the game popup's head)
-	uint32_t parent;                   // 0x130, the window it is drawn in, or null for one of its own
+	gaddr<Surface> frame_surfaces[4];  // 0x11c, owned drawing surfaces for the frame
+	gaddr<Window> companion;           // 0x12c, a window moved with it, where its frame moves it (the game popup's head)
+	gaddr<struct Form> parent;         // 0x130, the window it is drawn in, or null for one of its own
 	embed<ControlList> controls;       // 0x134, the cursor on the one with the focus
 
 	gaddr<int8_t> title;               // 0x14c, a block of the heap, or null
-	uint32_t caption_buttons[3];       // 0x150, owned window buttons or null
-	uint32_t refreshed_with;           // 0x15c, a window refreshed as it opens, or null [guess]
+	gaddr<Window> caption_buttons[3];  // 0x150, owned window buttons or null
+	gaddr<Window> refreshed_with;      // 0x15c, a window refreshed as it opens, or null [guess]
 	uint32_t client_background_color;  // 0x160, the fill at 0x0060822f
-	uint32_t title_font;               // 0x164
-	uint32_t background_sprite;        // 0x168
+	gaddr<DrawingFont> title_font;     // 0x164
+	gaddr<Sprite> background_sprite;   // 0x168
 	uint32_t background_color;         // 0x16c
 	int32_t title_colors[4];           // 0x170, surface text style
 	// The frame's sizes, from the window's defaults [guess: the border's
@@ -104,25 +104,27 @@ struct WindowLayout {
 	int32_t resize_hit_width;          // 0x1f0
 	int32_t resize_parameters[4];      // 0x1f4
 	uint32_t cursor_flags;             // 0x204
-	uint32_t cursor_image;             // 0x208, optional Sprite
+	gaddr<Sprite> cursor_image;        // 0x208, optional Sprite
 	int32_t cursor_x;                  // 0x20c, hotspot
 	int32_t cursor_y;                  // 0x210
-	uint32_t cursor_214;               // 0x214
+	gaddr<void> cursor_214;            // 0x214
 	uint32_t system_cursor;            // 0x218
 	uint32_t layout_state;             // 0x21c
 	uint32_t state;                    // 0x220, Window::State
-	gaddr<uint32_t> descendants;       // 0x224, owned window pointers
+	gaddr<gaddr<Window>> descendants;  // 0x224, owned window pointers
 	int32_t descendant_capacity;       // 0x228
 	int32_t descendant_count;          // 0x22c
 	Code<void(uint32_t, uint32_t)> resize_callback; // 0x230, (width, height), told of a new size
 	uint32_t unknown_234;              // 0x234
-	uint32_t unknown_238;              // 0x238
-	uint32_t input_callbacks[11];      // 0x23c, cdecl callbacks before virtual dispatch
+	Code<void(uint32_t, uint32_t)> unknown_238; // 0x238, (x, y), told of a pointer move
+	// cdecl callbacks before virtual dispatch, each of its event's signature
+	// (Code::as at the call).
+	Code<void()> input_callbacks[11];  // 0x23c
 	uint32_t unknown_268;              // 0x268
 	// Its scroll bars, or null: the vertical one's and the horizontal
 	// one's [guess], whose setters (window_scroll_*) do nothing without one.
-	uint32_t scroll_v;                 // 0x26c
-	uint32_t scroll_h;                 // 0x270
+	gaddr<Window> scroll_v;            // 0x26c
+	gaddr<Window> scroll_h;            // 0x270
 };
 static_assert(offsetof(WindowLayout, opened_hook) == 0x00c);
 static_assert(offsetof(WindowLayout, closed_hook) == 0x010);
@@ -189,7 +191,7 @@ static_assert(sizeof(WindowLayout) == 0x274);
 
 struct Window : View<Window, WindowLayout> {
 	using View::View;
-	VptrField vfptr() const { return {mem, vtable().addr}; }
+	VptrField vfptr() const { return vtable(); }
 	CIV3_FIELDS(vtable, opened_hook, closed_hook, event_hooks, flags, style, regions, parent, controls, title, refreshed_with, frame_width,
 	            frame_top, frame_bottom, frame_margin, minimum_frame_width, minimum_frame_height, area_left, area_top, area_right, area_bottom, left, top, right,
 	            bottom, state, descendants, descendant_capacity, descendant_count, input_callbacks, scroll_v, scroll_h,
@@ -233,9 +235,9 @@ struct Window : View<Window, WindowLayout> {
 		reset_slot = 0x170,                 // (): before it is made anew
 	};
 	// The supplied companion receives the window being created at slot 0x170.
-	CIV3_VIRTUAL(attach_window, 0x170, uint32_t(gaddr<Window>))
-	CIV3_VIRTUAL(inherited_scroll_bar, 0x18, uint32_t())
-	CIV3_VIRTUAL(detach_scroll_bar, 0x1c, gaddr<Window>(gaddr<Window>))
+	CIV3_VIRTUAL(attach_window, 0x170, uint32_t(Window))
+	CIV3_VIRTUAL(inherited_scroll_bar, 0x18, gaddr<Window>())
+	CIV3_VIRTUAL(detach_scroll_bar, 0x1c, Window(Window))
 	CIV3_VIRTUAL(delete_instance, 0, void(uint32_t))
 	CIV3_VIRTUAL(is_running_modal, 0x118, uint32_t())
 	CIV3_VIRTUAL(input_wheel, 0x64, uint32_t(int32_t, int32_t, int32_t))
@@ -254,7 +256,7 @@ struct Window : View<Window, WindowLayout> {
 	CIV3_VIRTUAL(button_released, 0xcc, void(int32_t))
 	CIV3_VIRTUAL(button_pressed, 0xd0, void(int32_t))
 	CIV3_VIRTUAL(button_state, 0xd8, void(int32_t, int32_t))
-	CIV3_VIRTUAL(draw_button_text, 0x14, uint32_t(gaddr<Window>, gaddr<const char>, int32_t))
+	CIV3_VIRTUAL(draw_button_text, 0x14, uint32_t(Window, gaddr<const char>, int32_t))
 	CIV3_VIRTUAL(menu_to_screen, 0x180, void(gaddr<int32_t>, gaddr<int32_t>))
 	CIV3_VIRTUAL(advisor_screen_made, 0x184, void())
 	CIV3_VIRTUAL(invoke_button, 0xd4, void(int32_t))
@@ -267,11 +269,11 @@ struct Window : View<Window, WindowLayout> {
 	CIV3_VIRTUAL(release_key, 0x94, uint32_t(uint32_t))
 	CIV3_VIRTUAL(press_key, 0x90, uint32_t(uint32_t))
 	// The file window creates its bar (0x004a0940); the base answers zero.
-	CIV3_VIRTUAL(make_scroll_bar, 0x20, gaddr<ScrollBar>())
+	CIV3_VIRTUAL(make_scroll_bar, 0x20, ScrollBar())
 	// The base returns its argument (0x004115f0), the file window zero.
 	CIV3_VIRTUAL(translate_control_value, 0x24, uint32_t(uint32_t))
 	// A parent may paint a child's background (check_box_paint).
-	CIV3_VIRTUAL(draw_control_background, 0x28, uint32_t(gaddr<Window>))
+	CIV3_VIRTUAL(draw_control_background, 0x28, uint32_t(Window))
 	CIV3_VIRTUAL(draw_control_row, 0x2c, uint32_t(Window, int32_t, uint32_t, UiRect))
 	// Window input routes these slots with the pointer's client coordinates.
 	CIV3_VIRTUAL(left_button_up, 0x74, uint32_t(int32_t, int32_t))
@@ -292,7 +294,7 @@ struct Window : View<Window, WindowLayout> {
 	CIV3_VIRTUAL(draw_frame_surfaces, 0x138, void(int32_t))
 	CIV3_VIRTUAL(present_frame_part, 0x11c, void(Surface, int32_t))
 	CIV3_VIRTUAL(paint_surface, 0x13c, void(UiRect))
-	CIV3_VIRTUAL(paint_frame, 0x140, void(uint32_t, int32_t))
+	CIV3_VIRTUAL(paint_frame, 0x140, void(UiRect, int32_t))
 
 	// window_open's `how`: without its paint, its fit to its area's size,
 	// or its register [guess].
@@ -306,7 +308,7 @@ struct Window : View<Window, WindowLayout> {
 	CIV3_VIRTUAL(closing, closing_slot, void())
 	// file_browser_cancel forwards the result (0x0062abc0).
 	CIV3_VIRTUAL(end_modal, end_modal_slot, uint32_t())
-	CIV3_VIRTUAL(focus, focus_slot, void(gaddr<Window>))
+	CIV3_VIRTUAL(focus, focus_slot, void(Window))
 	CIV3_VIRTUAL(key_down, key_down_slot, uint32_t(uint32_t, int32_t))
 	// picker_open replaces only the low byte of the result (0x00621550).
 	CIV3_VIRTUAL(open, open_slot, uint32_t(uint32_t))
@@ -320,6 +322,10 @@ struct Window : View<Window, WindowLayout> {
 	// surface_create (0x005fc7e2) returns the result of this slot.
 	CIV3_VIRTUAL(resize, resize_slot, uint32_t(int32_t, int32_t, uint32_t, uint32_t))
 	CIV3_VIRTUAL(run, run_slot, int32_t(uint32_t, uint32_t, uint32_t))
+	// The same slot with its arguments as a window's modal loop takes them
+	// (window_run_modal): the flags, a poll that ends the loop when it
+	// answers 0, and a window shown beside it.
+	CIV3_VIRTUAL(run_polled, run_slot, int32_t(uint32_t, Code<uint32_t()>, gaddr<Window>))
 	CIV3_VIRTUAL(set_focus, set_focus_slot, void(uint32_t))
 };
 
@@ -329,10 +335,10 @@ struct Window : View<Window, WindowLayout> {
 struct FormLayout {
 	embed<Window> window;              // 0x000
 	embed<Surface> surface;            // 0x274
-	uint32_t frame_sprites[15];        // 0x52c, corners, edges and caption controls
-	uint32_t background_surface;       // 0x568, owned Surface or null
-	uint32_t background_hook;          // 0x56c, cdecl background draw callback
-	uint32_t draw_hook;                // 0x570, thiscall, called before its paint as it is refreshed, or null
+	gaddr<Sprite> frame_sprites[15];   // 0x52c, corners, edges and caption controls
+	gaddr<Surface> background_surface; // 0x568, owned Surface or null
+	Code<void(gaddr<struct Form>, gaddr<const char>, Surface)> background_hook; // 0x56c, cdecl background draw callback
+	Code<void()> draw_hook;            // 0x570, thiscall, called before its paint as it is refreshed, or null
 };
 static_assert(offsetof(FormLayout, surface) == 0x274);
 static_assert(offsetof(FormLayout, frame_sprites) == 0x52c);
@@ -350,13 +356,13 @@ struct Form : View<Form, FormLayout> {
 
 	// Fixed adjustment from the embedded Surface used by the second vtable.
 	static Form from_surface(Surface surface) {
-		return {surface.mem, surface.addr - surface_at};
+		return civ3::containing<Form>(surface, surface_at);
 	}
 
 	// The form of a slot's thunk entered with `self` where a class has the
 	// form as a virtual base: `self` less the vtordisp, the dword before it
 	// (the thunks' `sub ecx, [ecx-4]`).
-	static Form of_vtordisp(const rc::Cpu& c, uint32_t self) { return Form(c, self).adjusted_this(); }
+	static Form of_vtordisp(const rc::Cpu&, Form self) { return self.adjusted_this(); }
 };
 
 // The control (constructor `control_construct`, 0x0060ad90), a form that
@@ -422,13 +428,13 @@ struct ButtonLayout {
 	int32_t unknown_634;               // 0x634, -1 from the constructor
 	gaddr<int8_t> sound;                 // 0x638, str_mouseoverleft from the constructor [guess: the sound of the mouse over it]
 	int32_t unknown_63c[3];            // 0x63c, -1 from the constructor
-	int32_t colors0[3];                // 0x648, the states' fills (descriptions that 0x00600640 draws), or 0
+	gaddr<struct SurfaceFrame> colors0[3]; // 0x648, the states' fills (descriptions that 0x00600640 draws), or 0
 	// Its pictures (sprites) [C3X's: normal, under the mouse, pressed],
 	// 0 from the constructor, its alpha's and its canvas [guess].
-	uint32_t images[3];                // 0x654
-	uint32_t alpha;                    // 0x660
-	uint32_t unknown_664;              // 0x664
-	int32_t colors[9][3];              // 0x668, the other nine kinds
+	gaddr<Sprite> images[3];           // 0x654
+	gaddr<Sprite> alpha;                 // 0x660
+	gaddr<Surface> unknown_664;        // 0x664
+	gaddr<Sprite> colors[9][3];        // 0x668, the other nine kinds: the sprites of a frame's pieces (button_draw's draw_pieces), by state
 };
 static_assert(offsetof(ButtonLayout, unknown_630) == 0x630);
 static_assert(offsetof(ButtonLayout, sound) == 0x638);
@@ -467,7 +473,7 @@ namespace ui {
 // windows' stack (its count, and its top's window and its other value
 // [guess]), whose windows and other values are modal_windows and
 // modal_others. The cells that are globals of their own have their names.
-CIV3_GLOBAL(window_handling, window_handling, uint32_t);
+CIV3_GLOBAL(window_handling, window_handling, gaddr<Window>);
 
 namespace window_state {
 // Offsets within WindowInputState and the adjoining modal state (ui_defaults at 0x00cad338).
@@ -518,13 +524,13 @@ void window_open(rc::Cpu& c, Window self, uint32_t how);
 void window_close(rc::Cpu& c, Window self);
 void window_end_modal(rc::Cpu& c, Window self);
 void window_refresh(rc::Cpu& c, Form self);
-void window_focus(rc::Cpu& c, Window self, uint32_t control);
+void window_focus(rc::Cpu& c, Window self, Window control);
 
 // focus_lost set to `control`, by window_focus and window_focus_next, the
 // only code that writes it; and the count of those writes, by which the file
 // browser tells a control it lost while it runs from one left from before
 // (docs/re/departures.md, "The file browser's lost focus").
-void set_focus_lost(rc::Cpu& c, uint32_t control);
+void set_focus_lost(rc::Cpu& c, Window control);
 uint64_t focus_lost_writes();
 
 // The getters of a form and of the screen, which the compiler inlines: the

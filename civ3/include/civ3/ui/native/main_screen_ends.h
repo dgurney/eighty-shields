@@ -4,12 +4,16 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/map_view.h"
 
+namespace civ3 {
+struct Animator;
+}
+
 namespace civ3::ui {
 
-void main_gui_destruct(rc::Cpu& c, uint32_t self);
-void animator_destruct(rc::Cpu& c, uint32_t self);
-void main_screen_destruct(rc::Cpu& c, uint32_t self);
-uint32_t main_screen_construct(rc::Cpu& c, uint32_t self);
+void main_gui_destruct(rc::Cpu& c, MainGui self);
+void animator_destruct(rc::Cpu& c, Animator self);
+void main_screen_destruct(rc::Cpu& c, MainScreen self);
+MainScreen main_screen_construct(rc::Cpu& c, MainScreen self);
 
 void command_button_destruct(rc::Cpu& c, Button button);
 void progress_window_destruct(rc::Cpu& c, Form form);

@@ -15,6 +15,10 @@
 #include "civ3/guest/view.h"
 
 namespace civ3 {
+struct Civilopedia;
+}
+
+namespace civ3 {
 
 // The list's part (ListBox::base), 0xfc bytes, the second virtual base: its
 // place, size and look, which the box's owner sets before it attaches the
@@ -22,9 +26,9 @@ namespace civ3 {
 // it), and its rows. Its reset (list_part_reset) empties the rows and
 // sets the rest from its defaults.
 struct ListBoxBaseLayout {
-	uint32_t vtable;                   // 0x00, slot 4 attaches the box (list_box_attach)
+	vptr vtable;                       // 0x00, slot 4 attaches the box (list_box_attach)
 	embed<Arena> arena;                // 0x04, the rows' own, of allocation_bytes
-	uint32_t external_arena;           // 0x1c, an arena of the owner's for the rows (list_part_set_arena)
+	gaddr<Arena> external_arena;       // 0x1c, an arena of the owner's for the rows (list_part_set_arena)
 	int32_t allocation_bytes;          // 0x20, the rows' arena's size; 0 for the heap, -1 for none set
 	// Its look (Look): which of its size it keeps and whether it tells its
 	// parent of a choice; 3 once its bounds are set.
@@ -59,7 +63,7 @@ struct ListBoxBaseLayout {
 	uint32_t background;               // 0x70, the colour the list box fills its window with (form_clear)
 	// The text's three fonts and styles, as the box's surface takes them
 	// (SurfaceLayout's).
-	uint32_t fonts[3];                 // 0x74
+	gaddr<DrawingFont> fonts[3];       // 0x74
 	int32_t text_colors[3];            // 0x80
 	int32_t shadow_colors[3];          // 0x8c
 	int32_t shadow_dx[3];              // 0x98
@@ -108,7 +112,7 @@ static_assert(sizeof(ListBoxBaseLayout) == 0xfc);
 
 struct ListBoxBase : View<ListBoxBase, ListBoxBaseLayout> {
 	using View::View;
-	VptrField vfptr() const { return {mem, vtable().addr}; }
+	VptrField vfptr() const { return vtable(); }
 	CIV3_FIELDS(vtable, arena, external_arena, allocation_bytes, flags, x, y, width, height, text_indent, top_margin,
 	            unknown_40, margin, gap, unknown_4c, column_count, most_column_rows, columns, column_rows,
 	            window_width, window_height, column_width, row_height, background, fonts, text_colors, shadow_colors,
@@ -129,13 +133,18 @@ struct ListBoxBase : View<ListBoxBase, ListBoxBaseLayout> {
 	int32_t step() const { return columns() > 1 ? column_rows() : 1; }
 };
 
+// A list box's callbacks of its rows, as it calls them.
+using ListRowDraw = Code<void(Form, int32_t, int32_t, int32_t, int32_t, int32_t)>;
+using ListRowText = Code<uint32_t(Form, int32_t, int32_t, UiRect, gaddr<const char>)>;
+using ListRowBackground = Code<uint32_t(Form, int32_t, int32_t, UiRect)>;
+
 // The list box (constructor 0x00615ce0), 0x6d8 bytes with its
 // virtual bases: the form at 0x64 and the list's part at 0x5dc, which its
 // vbtable's second and third entries place from the vbptr. Its own fields
 // are its look and the rows it shows.
 struct ListBoxLayout {
-	uint32_t vtable;                   // 0x00
-	uint32_t vbtable;                  // 0x04
+	vptr vtable;                       // 0x00
+	vptr vbtable;                      // 0x04
 	uint8_t look;                      // 0x08, bit 0: the row under the mouse is selected
 	uint8_t pad0[0x0c - 0x09];
 	int32_t unknown_0c;                // 0x0c, 0 from the clear; rows are marked (several chosen) where set
@@ -154,12 +163,15 @@ struct ListBoxLayout {
 	int32_t unknown_38;                // 0x38
 	int32_t unknown_3c;                // 0x3c
 	int32_t unknown_40;                // 0x40, 0 from the scenario screen
-	int32_t unknown_44;                // 0x44, the sound of the mouse onto a row (a text)
-	uint32_t frame;                    // 0x48, nine sprites, the frame's pieces
-	uint32_t row_draw;                 // 0x4c, cdecl (form, id, row shown, left, top, height), which draws on a row
-	uint32_t draw_entire_row;          // 0x50, cdecl (form, id, row, rect, text), handles the row when it returns nonzero
-	uint32_t draw_row_background;      // 0x54, cdecl (form, id, row shown, rect), handles the background when it returns nonzero
-	uint32_t on_select;                // 0x58, cdecl, called with the selected row's id, or null
+	gaddr<const char> unknown_44;      // 0x44, the sound of the mouse onto a row (a text)
+	gaddr<struct SurfaceFrame> frame;  // 0x48, nine sprites, the frame's pieces
+	// The callbacks, cdecl, as the box calls them; one that reads fewer of
+	// the arguments is stored cast to them (Code::as), as the original's C
+	// casts store it.
+	ListRowDraw row_draw;              // 0x4c, (form, id, row shown, left, top, height), which draws on a row
+	ListRowText draw_entire_row;       // 0x50, (form, id, row, rect, text), handles the row when it returns nonzero
+	ListRowBackground draw_row_background; // 0x54, cdecl (form, id, row shown, rect), handles the background when it returns nonzero
+	Code<void(int32_t)> on_select;     // 0x58, called with the selected row's id, or null
 	Code<void(int32_t)> on_chosen;     // 0x5c, chosen row's id (0x006187e0), or null
 	// Fixed bases of a complete ListBox, used during teardown. Derived
 	// controls place their bases separately.
@@ -205,8 +217,8 @@ struct ListBox : View<ListBox, ListBoxLayout> {
 	// derived class's thunks give them at the same place from the box, and
 	// the attach's.
 	static constexpr uint32_t form_at = 0x64, base_at = 0x5dc;
-	static ListBox from_form(Form form) { return {form.mem, form.addr - form_at}; }
-	static ListBox from_part(ListBoxBase part) { return {part.mem, part.addr - base_at}; }
+	static ListBox from_form(Form form) { return civ3::containing<ListBox>(form, form_at); }
+	static ListBox from_part(ListBoxBase part) { return civ3::containing<ListBox>(part, base_at); }
 
 	// The window's flags (Window::flags) that the attach sets: the scroll
 	// bars, and the bits it adds.
@@ -221,8 +233,8 @@ struct ListBox : View<ListBox, ListBoxLayout> {
 	};
 
 	// The virtual bases, which the vbtable's entries place from the vbptr.
-	Form window() const { return VptrField(mem, vbtable().addr).virtual_base<Form>(1); }
-	ListBoxBase base() const { return VptrField(mem, vbtable().addr).virtual_base<ListBoxBase>(2); }
+	Form window() const { return vbtable().virtual_base<Form>(1); }
+	ListBoxBase base() const { return vbtable().virtual_base<ListBoxBase>(2); }
 };
 
 CIV3_GLOBAL(list_box_drawing, list_box_drawing, gaddr<ListBox>);
@@ -262,10 +274,10 @@ CIV3_GLOBAL(the_list_box_settings, list_box_settings, ListBoxSettings);
 // 0x5ec here), then its own.
 struct TaggedListBoxLayout {
 	uint8_t list_box[0x60];            // 0x000
-	uint32_t values;                   // 0x060, each row's value, of the heap, `capacity` of them
+	gaddr<uint32_t> values;            // 0x060, each row's value, of the heap, `capacity` of them
 	int32_t count;                     // 0x064, the rows added
 	int32_t capacity;                  // 0x068
-	uint32_t parent;                   // 0x06c, the form it is shown in
+	gaddr<struct CityForm> parent;     // 0x06c, the form it is shown in
 	int32_t form_displacement;         // 0x070
 	embed<Form> fixed_form;            // 0x074
 	int32_t part_displacement;         // 0x5e8
@@ -281,7 +293,7 @@ struct TaggedListBox : View<TaggedListBox, TaggedListBoxLayout> {
 	using View::View;
 	CIV3_FIELDS(values, count, capacity, parent, fixed_form, fixed_part)
 
-	ListBox box() const { return {mem, addr}; }
+	ListBox box() const { return as<ListBox>(); }
 
 	// Where its form is, as its constructor's vbtable places it (the list
 	// box's own fields and the tagged list box's, then the form's vtordisp
@@ -292,8 +304,8 @@ struct TaggedListBox : View<TaggedListBox, TaggedListBoxLayout> {
 	static constexpr uint32_t part_at = offsetof(TaggedListBoxLayout, fixed_part);
 
 	// From the fixed base address after any construction displacement was applied.
-	static TaggedListBox from_form(Form form) { return {form.mem, form.addr - form_at}; }
-	static TaggedListBox from_part(ListBoxBase part) { return {part.mem, part.addr - part_at}; }
+	static TaggedListBox from_form(Form form) { return civ3::containing<TaggedListBox>(form, form_at); }
+	static TaggedListBox from_part(ListBoxBase part) { return civ3::containing<TaggedListBox>(part, part_at); }
 };
 
 CIV3_GLOBAL(list_box_notice, list_box_notice, uint32_t);
@@ -309,9 +321,9 @@ uint32_t list_box_key_down(rc::Cpu& c, Form self, uint32_t key);
 // Its constructor (0x00423500): its virtual bases (its form and its list
 // part, with its vbtable) where it is the most derived class, the list
 // box's own fields, its vtables, and no rows' values or parent.
-uint32_t tagged_list_box_form_delete(rc::Cpu& c, Form self, uint32_t flags);
-uint32_t tagged_list_box_surface_delete(rc::Cpu& c, Surface self, uint32_t flags);
-uint32_t tagged_list_box_part_delete(rc::Cpu& c, ListBoxBase self, uint32_t flags);
+TaggedListBox tagged_list_box_form_delete(rc::Cpu& c, Form self, uint32_t flags);
+TaggedListBox tagged_list_box_surface_delete(rc::Cpu& c, Surface self, uint32_t flags);
+TaggedListBox tagged_list_box_part_delete(rc::Cpu& c, ListBoxBase self, uint32_t flags);
 uint32_t tagged_list_box_slot_84(rc::Cpu& c, Form self, uint32_t x, uint32_t y);
 
 TaggedListBox tagged_list_box_construct(rc::Cpu& c, TaggedListBox self, uint32_t most_derived);
@@ -372,11 +384,11 @@ int32_t list_box_refresh(rc::Cpu& c, ListBox self);
 // other errors end it), the window made, its scroll bars set up and
 // scrolled to show the selected row, and its surface's fonts and styles. 3
 // without a parent, else 0 or an error.
-int32_t list_box_attach(rc::Cpu& c, ListBoxBase self, uint32_t parent, int32_t x, int32_t y, uint32_t flags);
+int32_t list_box_attach(rc::Cpu& c, ListBoxBase self, Window parent, int32_t x, int32_t y, uint32_t flags);
 
 // The attach at the list's place, inlined in the original: attach is called
 // from `depth` bytes below c.esp, below the caller's frame (civ3::call_at).
-int32_t list_box_set_up(rc::Cpu& c, ListBox self, uint32_t parent, uint32_t flags, uint32_t depth = 0);
+int32_t list_box_set_up(rc::Cpu& c, ListBox self, Window parent, uint32_t flags, uint32_t depth = 0);
 
 // The selected row, and its id or that of row `row`
 // (0x0060c900, 0x0060c9e0), 0 for no rows; the
@@ -414,11 +426,11 @@ gaddr<char> name_list_next_name(rc::Cpu& c, NameList self);
 // the last where none has it.
 int32_t name_list_find_id(rc::Cpu& c, NameList self, int32_t id);
 
-uint32_t list_part_set_fonts(rc::Cpu& c, ListBoxBase self, DrawingFont main, uint32_t selected, uint32_t alternate);
+uint32_t list_part_set_fonts(rc::Cpu& c, ListBoxBase self, DrawingFont main, DrawingFont selected, DrawingFont alternate);
 void list_set_normal_text_style(rc::Cpu& c, ListBoxBase self, int32_t color, int32_t shadow, int32_t dx, int32_t dy);
 void list_set_selected_text_style(rc::Cpu& c, ListBoxBase self, int32_t color, int32_t shadow, int32_t dx, int32_t dy);
 void list_set_alternate_text_style(rc::Cpu& c, ListBoxBase self, int32_t color, int32_t shadow, int32_t dx, int32_t dy);
-uint32_t control_set_default_fonts(rc::Cpu& c, DrawingFont main, uint32_t selected, uint32_t alternate);
+uint32_t control_set_default_fonts(rc::Cpu& c, DrawingFont main, gaddr<DrawingFont> selected, gaddr<DrawingFont> alternate);
 void list_set_default_text_style(rc::Cpu& c, int32_t color, int32_t shadow, int32_t dx, int32_t dy, int32_t style);
 void list_part_select_id(rc::Cpu& c, ListBoxBase self, int32_t id);
 int32_t list_part_find_id(rc::Cpu& c, ListBoxBase self, int32_t id);

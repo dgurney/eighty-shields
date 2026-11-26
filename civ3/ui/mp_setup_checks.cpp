@@ -44,11 +44,12 @@ bool human_leader(const rc::Cpu& c) {
 }
 
 // The game's popup of the script's `key`, shown.
-void refuse(rc::Cpu& c, uint32_t popup, uint32_t key) {
-	Popup(c, popup).set_script_text(c, civ3::script_path(c).addr, key, -1, 0, 0, 0);
-	direct<popup_show>(c, Popup(c, popup), 0, 0);
+void refuse(rc::Cpu& c, gaddr<Popup> shown, gaddr<const char> key) {
+	const Popup popup(c, shown);
+	popup.set_script_text(c, civ3::script_path(c).ptr(), key, -1, 0, 0, 0);
+	direct<popup_show>(c, popup, 0, 0);
 }
-void refuse(rc::Cpu& c, uint32_t key) { refuse(c, direct<get_popup_form>(c).addr, key); }
+void refuse(rc::Cpu& c, gaddr<const char> key) { refuse(c, direct<get_popup_form>(c), key); }
 
 bool plays(int32_t kind) {
 	return kind == mp_player::remote || kind == mp_player::ai || kind == mp_player::person;
@@ -69,7 +70,7 @@ uint8_t mp_session_check_exit(rc::Cpu& c, MpSession self, uint8_t tell) {
 		if (!self.unknown_73f9c()[k] && (self.unknown_ccc() || self.unknown_ccf())) ok = false;
 	if (launch_timed_out(c, self)) ok = false;
 	else if (ok) return 1;
-	if (tell) refuse(c, ::source_literals::str_mp_no_exit.ptr().addr);
+	if (tell) refuse(c, ::source_literals::str_mp_no_exit.ptr());
 	return ok;
 }
 
@@ -78,7 +79,7 @@ uint8_t mp_session_check_ready(rc::Cpu& c, MpSession, uint8_t tell) {
 	for (int32_t k = 1; k <= 8; ++k) {
 		const mp_player::Record r = mp_player::record(c, k);
 		if (r.kind() == mp_player::remote && !r.ready()) {
-			if (tell) refuse(c, ::source_literals::str_mp_not_everyone_ready.ptr().addr);
+			if (tell) refuse(c, ::source_literals::str_mp_not_everyone_ready.ptr());
 			return 0;
 		}
 	}
@@ -89,7 +90,7 @@ uint8_t mp_session_check_turnless_ai(rc::Cpu& c, MpSession) {
 	if (mp_setup::the_mp_setup(c).game_type() != 2) return 1;
 	for (int32_t k = 2; k <= 8; ++k) {
 		if (mp_player::record(c, k).kind() == mp_player::ai) {
-			refuse(c, ::source_literals::str_mp_no_ai_in_turnless.ptr().addr);
+			refuse(c, ::source_literals::str_mp_no_ai_in_turnless.ptr());
 			return 0;
 		}
 	}
@@ -105,7 +106,7 @@ uint8_t mp_session_check_numbers(rc::Cpu& c, MpSession self) {
 		const int32_t p = r.player();
 		const uint32_t bit = 1u << (static_cast<uint32_t>(p) & 31);
 		if (p > 0 && (taken & bit)) {
-			refuse(c, ::source_literals::str_mp_two_players_with_same_number.ptr().addr);
+			refuse(c, ::source_literals::str_mp_two_players_with_same_number.ptr());
 			return 0;
 		}
 		taken |= bit;
@@ -122,7 +123,7 @@ uint8_t mp_session_check_races(rc::Cpu& c, MpSession self) {
 		for (int32_t j = i + 1; j <= 8; ++j) {
 			const mp_player::Record b = mp_player::record(c, j);
 			if (plays(b.kind()) && a.civ() == b.civ() && a.civ() < count) {
-				refuse(c, ::source_literals::str_mp_no_same_races.ptr().addr);
+				refuse(c, ::source_literals::str_mp_no_same_races.ptr());
 				return 0;
 			}
 		}
@@ -131,11 +132,11 @@ uint8_t mp_session_check_races(rc::Cpu& c, MpSession self) {
 }
 
 uint8_t mp_session_check_people(rc::Cpu& c, MpSession) {
-	const uint32_t popup = direct<get_popup_form>(c).addr;
+	const gaddr<Popup> popup = direct<get_popup_form>(c);
 	if (!offline(c)) {
 		for (int32_t k = 1; k <= 8; ++k) {
 			if (mp_player::record(c, k).kind() == mp_player::person) {
-				refuse(c, popup, ::source_literals::str_mp_hotseat_player_in_normal_game.ptr().addr);
+				refuse(c, popup, ::source_literals::str_mp_hotseat_player_in_normal_game.ptr());
 				return 0;
 			}
 		}
@@ -151,7 +152,7 @@ uint8_t mp_session_check_people(rc::Cpu& c, MpSession) {
 		if (k == local) continue;
 		const mp_player::Record r = mp_player::record(c, k);
 		if (r.id() != 0 || r.kind() == mp_player::remote) {
-			refuse(c, popup, ::source_literals::str_mp_other_players_connected.ptr().addr);
+			refuse(c, popup, ::source_literals::str_mp_other_players_connected.ptr());
 			return 0;
 		}
 	}
@@ -166,7 +167,7 @@ uint8_t mp_session_check_player_count(rc::Cpu& c, MpSession) {
 	}
 	const int32_t most = human_leader(c) ? civ3::the_scenario(c).leader_count().get() : 8;
 	if (count <= most) return 1;
-	refuse(c, ::source_literals::str_mp_too_many_players.ptr().addr);
+	refuse(c, ::source_literals::str_mp_too_many_players.ptr());
 	return 0;
 }
 
@@ -175,7 +176,7 @@ uint8_t mp_session_check_all_received(rc::Cpu& c, MpSession self) {
 	bool ok = true;
 	for (uint32_t k = 2; k <= 8 && ok; ++k)
 		if (!self.unknown_73f9c()[k]) ok = false;
-	if (!ok) refuse(c, ::source_literals::str_mp_no_exit.ptr().addr);
+	if (!ok) refuse(c, ::source_literals::str_mp_no_exit.ptr());
 	return ok;
 }
 

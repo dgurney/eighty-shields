@@ -89,29 +89,29 @@ void main_screen_tile_to_point(rc::Cpu& c, MainScreen self, int32_t x, int32_t y
 	}
 }
 
-uint32_t main_screen_unit_at(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, uint32_t except) {
+Unit main_screen_unit_at(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, Unit except) {
 	// The tile's next unit's slot, where the original's frame has it, 0x1c
 	// below the return address; the calls go below the frame.
 	constexpr uint32_t depth = 0x2c;
 	const auto next = Frame(c).local<int32_t>(0x1c);
 	const Map map = the_map(c);
-	if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) return 0;
+	if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) return Unit::none(c);
 	const auto index = [&] {
 		return static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff);
 	};
 	// The best defender of each class: land, sea and air.
-	uint32_t best[3] = {0, 0, 0};
+	gaddr<Unit> best[3] = {nullptr, nullptr, nullptr};
 	int32_t strength_of[3] = {0, 0, 0};
 	if (direct_at<map::in_bounds>(c, depth, map, x, y)) {
-		const units::Stack stack{c, next.ptr().addr};
+		const units::Stack stack{c, next.ptr()};
 		for (int32_t id = stack.first(direct_at<map::tile>(c, depth, map, index()), depth); id != -1; id = stack.after()) {
 			const Unit u = find_unit(the_unit_list(c), id);
-			if (!u || u.addr == except) continue;
+			if (!u || u == except) continue;
 			if (direct_at<units::containing_army>(c, depth, u)) continue;
 			if (u.group_move() && static_cast<uint8_t>(civ3::direct_at<civ3::units::has_escorters>(c, depth,
-				civ3::Unit(c, u.addr)))) continue;
+				u))) continue;
 			// One that moves or fights [guess] is the one shown.
-			if (u.unknown_24e() || u.unknown_1dc() || u.moving()) return u.addr;
+			if (u.unknown_24e() || u.unknown_1dc() || u.moving()) return u;
 			if (!direct_at<units::is_visible_to>(c, depth, u, self.screen_player(), 1u)) {
 				const Game game = the_game(c);
 				if (civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) game.debug_bits() &= ~0x0cu;
@@ -119,9 +119,9 @@ uint32_t main_screen_unit_at(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, 
 				if ((game.debug_bits() & 8) != 8 && a != 3 && a != 4 && a != 6) continue;
 			}
 			const int32_t a = u.animation().kind();
-			if ((a >= 3 && a <= 6) || a == 9) return u.addr;
-			if (u.addr == civ3::the_main_screen(c).current_unit().get() && u.owner() == self.screen_player() && !u.automated())
-				return u.addr;
+			if ((a >= 3 && a <= 6) || a == 9) return u;
+			if (u.ptr() == civ3::the_main_screen(c).current_unit().get() && u.owner() == self.screen_player() && !u.automated())
+				return u;
 			if (u.container() != -1) continue;
 			int32_t hp = direct_at<units::max_hit_points>(c, depth, u) - u.damage();
 			hp = hp < 0 ? 0 : hp > 9999 ? 9999 : hp;
@@ -130,11 +130,11 @@ uint32_t main_screen_unit_at(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, 
 			const biq::UnitType type = civ3::the_scenario(c).unit_types()[u32(u.type())];
 			if (const Unit army = direct_at<units::containing_army>(c, depth, u)) {
 				bonus = civ3::direct_at<civ3::units::fortification_bonus>(c, depth,
-					civ3::Unit(c, army.addr));
+					army);
 			} else if (type.unit_class() == biq::UnitType::land) {
 				const Map m = the_map(c);
 				const auto i = static_cast<int32_t>((u32(m.width() >> 1) * u32(u.y()) + ((u32(u.x()) & 0xffff) >> 1)) & 0xffff);
-				if (!static_cast<uint8_t>(::civ3::Tile(c, direct_at<map::tile>(c, depth, m, i).addr).is_water_at(c, depth)) &&
+				if (!static_cast<uint8_t>(direct_at<map::tile>(c, depth, m, i).is_water_at(c, depth)) &&
 				    u.state() == Unit::fortified) {
 					const int32_t used = u.moves_used();
 					const int32_t left = direct_at<units::max_move_points>(c, depth, u) - used;
@@ -149,14 +149,14 @@ uint32_t main_screen_unit_at(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, 
 			if (direct_at<fighter::prefer_defender>(c, depth, civ3::the_scenario(c).fighter(), u, strength,
 			                                         Unit(c, best[cls]), strength_of[cls], false)) {
 				strength_of[cls] = strength;
-				best[cls] = u.addr;
+				best[cls] = u.ptr();
 			}
 		}
 	}
-	const uint32_t land = best[0], sea = best[1], air = best[2];
-	if (static_cast<uint8_t>(::civ3::Tile(c, direct_at<map::tile>(c, depth, map, index()).addr).is_water_at(c, depth)))
-		return sea ? sea : air ? air : land;
-	return land ? land : sea ? sea : air;
+	const gaddr<Unit> land = best[0], sea = best[1], air = best[2];
+	if (static_cast<uint8_t>(direct_at<map::tile>(c, depth, map, index()).is_water_at(c, depth)))
+		return Unit(c, sea ? sea : air ? air : land);
+	return Unit(c, land ? land : sea ? sea : air);
 }
 
 void screen_shake(rc::Cpu& c) {
@@ -183,7 +183,7 @@ void screen_shake(rc::Cpu& c) {
 	shake_y_back(c) = !shake_y_back(c);
 }
 
-void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
+void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, Surface surface) {
 	// The original's frame, whose boxes, texts, numbers' digits, order and
 	// the tile's place on the screen go to the calls; they go below it.
 	constexpr uint32_t depth = 0x418;
@@ -193,13 +193,13 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 	const Clip size_box = frame.local<Clip>(depth - 0x44), order_box = frame.local<Clip>(depth - 0x54);
 	const Clip name_box = frame.local<Clip>(depth - 0x78), icon_box = frame.local<Clip>(depth - 0x88);
 	const Clip band = frame.local<Clip>(depth - 0x98), clip = frame.local<Clip>(depth - 0xc8);
-	const auto text_at = [&](uint32_t offset) { return frame.local<uint8_t>(depth - offset).ptr().addr; };
-	const uint32_t size_text = text_at(0xa8), order_line = text_at(0xd8), name_line = text_at(0x1d8);
-	const uint32_t building_digits = text_at(0x2d8), unit_digits = text_at(0x328), size_digits = text_at(0x378);
-	const uint32_t growth_digits = text_at(0x3c8);
+	const auto text_at = [&](uint32_t offset) { return frame.local<uint8_t>(depth - offset).ptr().as<char>(); };
+	const gaddr<char> size_text = text_at(0xa8), order_line = text_at(0xd8), name_line = text_at(0x1d8);
+	const gaddr<char> building_digits = text_at(0x2d8), unit_digits = text_at(0x328), size_digits = text_at(0x378);
+	const gaddr<char> growth_digits = text_at(0x3c8);
 	constexpr int32_t never = 9999;
-	if (!surface) surface = self ? self.surface().addr : 0;
-	const Surface target(c, surface);
+	if (!surface) surface = self ? self.surface() : Surface::none(c);
+	const Surface target = surface;
 	if (direct_at<engine::window_shown>(c, depth, the_advisors(c).form().window())) return;
 	if (const JglSurface jgl = drawing_surface(c, target)) jgl.get_clip_at(c, depth, clip);
 	if (const JglSurface jgl = drawing_surface(c, target)) jgl.reset_clip_at(c, depth);
@@ -213,27 +213,27 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 	// SurfaceFormat).
 	constexpr uint32_t white = 0x80007fffu;
 	const auto style = [&](uint32_t color) { direct_at<engine::surface_set_style0>(c, depth, target, color, 0xffffffff, 2, 2); };
-	const auto font = [&](uint32_t f) {
-		const DrawingFont none(c, 0);
-		direct_at<engine::surface_set_font>(c, depth, target, DrawingFont(c, f), none, none, none);
+	const auto font = [&](DrawingFont f) {
+		const DrawingFont none = DrawingFont::none(c);
+		direct_at<engine::surface_set_font>(c, depth, target, f, none, none, none);
 	};
-	const auto shadow_font = [&](uint32_t shadow) { font(civ3::ui::font_get_at(c, depth, 0x10, static_cast<int32_t>(shadow), 0).addr); };
-	const auto text_width = [&](uint32_t text) {
-		return static_cast<int32_t>(direct_at<engine::surface_text_width>(c, depth, target, gaddr<const char>(text)));
+	const auto shadow_font = [&](uint32_t shadow) { font(civ3::ui::font_get_at(c, depth, 0x10, static_cast<int32_t>(shadow), 0)); };
+	const auto text_width = [&](gaddr<const char> text) {
+		return static_cast<int32_t>(direct_at<engine::surface_text_width>(c, depth, target, text));
 	};
-	const auto draw_text = [&](uint32_t text, Clip box) {
-		direct_at<engine::surface_draw_text_in_rect>(c, depth, target, gaddr<const char>(text), box,
+	const auto draw_text = [&](gaddr<const char> text, Clip box) {
+		direct_at<engine::surface_draw_text_in_rect>(c, depth, target, text, box,
 		                                             static_cast<int32_t>(Bytes(c, text).str().size()));
 	};
 	const auto tint = [&](Clip box, uint32_t color, uint32_t percent) {
 		if (const JglSurface jgl = drawing_surface(c, target)) jgl.tint_at(c, depth, box, color, percent);
 	};
-	const auto append = [&](uint32_t to, uint32_t text) { Bytes(c, to).strcat(Bytes(c, text)); };
-	const auto number = [&](uint32_t to, uint32_t digits, int32_t v) {
+	const auto append = [&](gaddr<char> to, gaddr<const char> text) { Bytes(c, to).strcat(Bytes(c, text)); };
+	const auto number = [&](gaddr<char> to, gaddr<char> digits, int32_t v) {
 		if (v == never) {
-			append(to, ::civ3::source_literals::str_dash_dash.ptr().addr);
+			append(to, ::civ3::source_literals::str_dash_dash.ptr());
 		} else {
-			civ3::crt::write_decimal(c, digits, v);
+			civ3::crt::write_decimal(c, digits.as<char>(), v);
 			append(to, digits);
 		}
 	};
@@ -242,26 +242,26 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 	for (int32_t i = 0; i <= cities.last(); ++i) {
 		const City city = find_city(cities, i);
 		if (!city) continue;
-		if (!civ3::direct_at<civ3::game::has_debug_bit>(c, depth, civ3::Game(c, game.addr), 8) &&
+		if (!civ3::direct_at<civ3::game::has_debug_bit>(c, depth, game, 8) &&
 		    !static_cast<uint8_t>(civ3::direct_at<civ3::ui::player_has_explored_tile>(c, depth,
-		    civ3::Player(c, the_players(c)[u32(self.screen_player()) & 0xff].addr), u32(city.x()), city.y())))
+		    the_players(c)[u32(self.screen_player()) & 0xff], u32(city.x()), city.y())))
 			continue;
 		if (!civ3::direct_at<civ3::ui::main_screen_tile_on_screen>(c, depth,
-			civ3::MainScreen(c, self.addr), city.x(), city.y(), 0, 0) &&
+			self, city.x(), city.y(), 0, 0) &&
 		    city.x() != 0)
 			continue;
 		direct_at<main_screen_tile_to_point>(c, depth, self, city.x(), city.y(), sx.ptr(), sy.ptr());
 		sy = sy.get() + 10;
-		font(self.city_font());
+		font(*self.city_font());
 		const Player owner = the_players(c)[city.owner()];
 		// Its name, and its civ's adjective.
 		Bytes(c, name_line).at<uint8_t>(0) = 0;
-		append(name_line, city.name().addr);
+		append(name_line, city.name().ptr());
 		if (game.preferences() & 0x200000) {
-			append(name_line, ::civ3::source_literals::str_space.ptr().addr);
-			append(name_line, ::civ3::source_literals::str_open_paren.ptr().addr);
-			append(name_line, civ3::direct_at<civ3::players::civ_adjective>(c, depth, civ3::Player(c, owner.addr)).addr);
-			append(name_line, ::civ3::source_literals::str_close_paren.ptr().addr);
+			append(name_line, ::civ3::source_literals::str_space.ptr());
+			append(name_line, ::civ3::source_literals::str_open_paren.ptr());
+			append(name_line, civ3::direct_at<civ3::players::civ_adjective>(c, depth, owner));
+			append(name_line, ::civ3::source_literals::str_close_paren.ptr());
 		}
 		// The turns it takes to grow and its production, of the player's
 		// own cities or with the debug bits' 8, which a network game clears.
@@ -273,14 +273,14 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 		int32_t growth = 0;
 		int32_t width;
 		if (own) {
-			append(name_line, ::civ3::source_literals::str_space.ptr().addr);
-			append(name_line, ::civ3::source_literals::str_colon.ptr().addr);
+			append(name_line, ::civ3::source_literals::str_space.ptr());
+			append(name_line, ::civ3::source_literals::str_colon.ptr());
 			const int32_t surplus = city.yields()[City::food_surplus];
 			if (surplus <= 0) {
 				growth = never;
 			} else {
 				const uint32_t factor = static_cast<uint32_t>(civ3::direct_at<civ3::players::food_cost_factor>(c, depth,
-					civ3::Player(c, owner.addr), false));
+					owner, false));
 				const auto level = [&] { return static_cast<uint32_t>(direct_at<cities::size_level>(c, depth, city)); };
 				growth = static_cast<int32_t>(((level() + 1) * factor * 2 - u32(city.food()))) / surplus;
 				const auto needed = static_cast<int32_t>((level() * 2 + 2) * factor - u32(city.food()));
@@ -290,16 +290,16 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 			}
 			number(name_line, growth_digits, growth);
 			Bytes(c, order_line).at<uint8_t>(0) = 0;
-			direct_at<cities::get_order>(c, depth, city, order.type().addr, order.id().addr);
+			direct_at<cities::get_order>(c, depth, city, order.type().ptr(), order.id().ptr());
 			if (order.type() == City::improvement || order.type() == City::unit) {
 				append(order_line, order.type() == City::improvement
-				                       ? civ3::the_scenario(c).buildings()[u32(order.id())].name().addr
-				                       : civ3::the_scenario(c).unit_types()[u32(order.id())].name().addr);
-				append(order_line, ::civ3::source_literals::str_space.ptr().addr);
-				append(order_line, ::civ3::source_literals::str_colon.ptr().addr);
+				                       ? civ3::the_scenario(c).buildings()[u32(order.id())].name().ptr()
+				                       : civ3::the_scenario(c).unit_types()[u32(order.id())].name().ptr());
+				append(order_line, ::civ3::source_literals::str_space.ptr());
+				append(order_line, ::civ3::source_literals::str_colon.ptr());
 				number(order_line, order.type() == City::improvement ? building_digits : unit_digits,
 				       civ3::direct_at<civ3::cities::order_turns>(c, depth,
-				    civ3::City(c, city.addr), gaddr<CityOrder>(order.addr), true));
+				    city, order.ptr().as<CityOrder>(), true));
 			}
 			const int32_t order_width = text_width(order_line);
 			width = text_width(text_width(name_line) > order_width ? name_line : order_line);
@@ -310,7 +310,7 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 		if (width & 1) ++width;
 		const int32_t half = width / 2;
 		const bool icon = static_cast<uint8_t>(civ3::direct_at<civ3::cities::has_hud_icon>(c, depth,
-			civ3::City(c, city.addr)));
+			city));
 		const int32_t icon_width = icon ? 0x18 : 0;
 		// The tile's size by the zoom, asked anew for each, and the box's
 		// edges by it: the name's left and right, its line's top, and 0x15
@@ -353,7 +353,7 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 			const int32_t l = left(), r = right(), t = top(0xa), b = top(0xb);
 			box(band, l, r, t, b);
 		}
-		tint(band, civ3::direct_at<civ3::players::color>(c, depth, civ3::Player(c, owner.addr)), 0x19);
+		tint(band, civ3::direct_at<civ3::players::color>(c, depth, owner), 0x19);
 		{
 			const int32_t l = left(), r = right(), t = top(0xb), b = top(0x15);
 			box(order_box, l, r, t, b);
@@ -363,7 +363,7 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 			const int32_t l = left() - 0x18, r = left(), t = top(0), b = top(0x15);
 			box(size_box, l, r, t, b);
 		}
-		tint(size_box, civ3::direct_at<civ3::players::color>(c, depth, civ3::Player(c, owner.addr)), 0x19);
+		tint(size_box, civ3::direct_at<civ3::players::color>(c, depth, owner), 0x19);
 		// A frame where the governor manages it [guess]: bit 0x10 the
 		// production, bit 1 the citizens.
 		const auto governor_frame = [&](Clip box) {
@@ -377,7 +377,7 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 		}
 		// Its size, shadowed, in the colour of its growth.
 		Bytes(c, size_text).at<uint8_t>(0) = 0;
-		civ3::crt::write_decimal(c, size_digits, city.population().size());
+		civ3::crt::write_decimal(c, size_digits.as<char>(), city.population().size());
 		append(size_text, size_digits);
 		if (game.preferences() & 0x2000000) {
 			shadow_font(1);
@@ -399,9 +399,9 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 				const int32_t l = right(), r = right() + 0x18, t = top(0), b = top(0x15);
 				box(icon_box, l, r, t, b);
 			}
-			tint(icon_box, civ3::direct_at<civ3::players::color>(c, depth, civ3::Player(c, owner.addr)), 0x19);
+			tint(icon_box, civ3::direct_at<civ3::players::color>(c, depth, owner), 0x19);
 			const int32_t y = top(2), x = right() + 2;
-			civ3::direct_at<civ3::cities::draw_hud_icon>(c, depth, civ3::City(c, city.addr), surface, x, y);
+			civ3::direct_at<civ3::cities::draw_hud_icon>(c, depth, city, surface, x, y);
 		}
 		// The trade icons, above the box: the harbour's, the airport's and
 		// the barracks', of the screen's player's own cities.
@@ -409,7 +409,7 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 			return civ3::the_scenario(c).map_zoomed() ? sprite.trimmed_width() : 0;
 		};
 		const auto icon_at = [&](Sprite sprite, int32_t x, int32_t y) {
-			direct_at<engine::sprite_draw>(c, depth, sprite, target, u32(x), u32(y), Palette(c, 0));
+			direct_at<engine::sprite_draw>(c, depth, sprite, target, u32(x), u32(y), Palette::none(c));
 		};
 		sy = sy.get() - 10;
 		if (direct_at<cities::can_trade_via_water>(c, depth, city)) {
@@ -422,7 +422,7 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 			icon_at(airport_icon(c), off + w() + sx.get() - 0x19, y);
 		}
 		sy = sy.get() - 0x12;
-		if (static_cast<uint8_t>(civ3::direct_at<civ3::cities::has_barracks>(c, depth, civ3::City(c, city.addr))) &&
+		if (static_cast<uint8_t>(civ3::direct_at<civ3::cities::has_barracks>(c, depth, city)) &&
 		    city.owner() == static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get())) {
 			const int32_t off = offset(barracks_icon(c));
 			const int32_t y = h() + sy.get() - 0x11;
@@ -430,7 +430,7 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 		}
 	}
 	direct_at<engine::surface_set_style0>(c, depth, target, white, 0x80000000, 1, 1);
-	font(self.map_font());
+	font(*self.map_font());
 	direct_at<engine::surface_set_clip>(c, depth, target, clip);
 }
 

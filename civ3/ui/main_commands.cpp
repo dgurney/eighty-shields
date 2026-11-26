@@ -75,7 +75,7 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 	const auto can = [&](uint32_t cmd) { return direct<units::can_perform_command>(c, u, cmd); };
 	const auto mine_screen = [&] { return u.owner() == self.screen_player(); };
 	const auto set_mode = [&](int32_t mode) { civ3::direct<civ3::ui::main_screen_set_mode>(c,
-		civ3::MainScreen(c, self.addr), mode, static_cast<int32_t>(0xffffffff)); };
+		self, mode, static_cast<int32_t>(0xffffffff)); };
 	const auto job = [&](const Job& j) {
 		return direct<players::can_do_worker_job>(c, player(c, u32(u.owner())), j.job, u.x(), u.y(), true);
 	};
@@ -84,7 +84,7 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 	// as it did.
 	const auto begin = [&](const Job& j) {
 		const bool shown = civ3::direct<civ3::ui::main_screen_unit_on_screen>(c,
-			civ3::MainScreen(c, self.addr), civ3::Unit(c, u.addr), 0, 0);
+			self, u, 0, 0);
 		if (j.animation && shown && u.animation().holds_art()) {
 			u.animation().queued_kind() = j.animation;
 			u.animation().direction() = u.animation().unknown_20();
@@ -94,14 +94,14 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 	switch (command >> 28) {
 	case biq::UnitType::orders:
 		switch (command) {
-		case 1: (civ3::direct<civ3::units::skip_turn>(c, civ3::Unit(c, u.addr)), civ3::previous_result(c)); return 1;
+		case 1: (civ3::direct<civ3::units::skip_turn>(c, u), civ3::previous_result(c)); return 1;
 		case 2:
-			if (!multiplayer(c)) direct<main_screen_select_unit>(c, self, 0u, 0u);
+			if (!multiplayer(c)) direct<main_screen_select_unit>(c, self, Unit(c, 0), 0u);
 			return 1;
 		case 4: direct<main_screen_fortify>(c, self, u); return 1;
 		case 8:
 			if (multiplayer(c) || civ3::direct<civ3::ui::main_screen_confirm_disband>(c,
-				civ3::MainScreen(c, self.addr), civ3::Unit(c, u.addr)))
+				self, u))
 				direct<units::disband>(c, u);
 			return 1;
 		case 0x10: {
@@ -137,7 +137,7 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 		case 0x10000002:
 			if (!can(command)) return 1;
 			direct<units::disembark_passengers>(c, u, u.x(), u.y());
-			if (mine_screen()) ::civ3::Window(c, self.main_gui().addr).refresh_at(c, 0);
+			if (mine_screen()) civ3::cast<::civ3::Window>(c, self.main_gui()).refresh_at(c, 0);
 			return 1;
 		case 0x10000004:
 			if (can(command)) set_mode(airlift_mode);
@@ -145,10 +145,10 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 		case 0x10000008: {
 			if (!can(command)) return 1;
 			const int32_t x = u.x(), y = u.y();
-			::civ3::Tile(c, direct<map::tile_at>(c, x, y).addr).is_water(c);
+			direct<map::tile_at>(c, x, y).is_water(c);
 			if (direct<tile::has_city>(c, direct<map::tile_at>(c, x, y))) return 1;
-			if (::civ3::Tile(c, direct<map::tile_at>(c, x, y).addr).get_overlays(c, 0) & 0x1000001fu)
-				(civ3::direct<civ3::units::attack_tile>(c, civ3::Unit(c, u.addr), u.x(), u.y(), false), civ3::previous_result(c));
+			if (direct<map::tile_at>(c, x, y).get_overlays(c, 0) & 0x1000001fu)
+				(civ3::direct<civ3::units::attack_tile>(c, u, u.x(), u.y(), false), civ3::previous_result(c));
 			return 1;
 		}
 		case 0x10000010:
@@ -156,18 +156,18 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 			if (direct<units::has_ability>(c, u, 0x14))
 				set_mode(bombard_mode);
 			else
-				civ3::direct<civ3::ui::main_screen_set_mode_range>(c, civ3::MainScreen(c, self.addr), bombard_mode,
+				civ3::direct<civ3::ui::main_screen_set_mode_range>(c, self, bombard_mode,
 					type_of(c, u).bombard_range(), u.x(), u.y());
 			return 1;
 		case 0x10000020:
 			if (can(command))
-				(civ3::direct<civ3::ui::main_screen_set_mode_range>(c, civ3::MainScreen(c, self.addr), airdrop_mode,
+				(civ3::direct<civ3::ui::main_screen_set_mode_range>(c, self, airdrop_mode,
 					type_of(c, u).operational_range(), u.x(), u.y()), civ3::previous_result(c));
 			return 1;
 		case 0x10000040: {
 			if (!can(command)) return 1;
 			const Unit army = direct<units::form_army>(c, u);
-			if (army && u.owner() == screen_player(c)) direct<main_screen_select_unit>(c, self, army.addr, 0u);
+			if (army && u.owner() == screen_player(c)) direct<main_screen_select_unit>(c, self, army, 0u);
 			return 1;
 		}
 		case 0x10000080:
@@ -177,15 +177,15 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 			if (!can(command)) return 1;
 			if (mine_screen() && !multiplayer(c) &&
 			    !civ3::direct<civ3::ui::main_screen_confirm_upgrade>(c,
-			    civ3::MainScreen(c, self.addr), civ3::Unit(c, u.addr)))
+			    self, u))
 				return 1;
 			const Unit upgraded = direct<units::upgrade>(c, u, false);
 			if (screen_player(c) == upgraded.owner() && !multiplayer(c))
-				direct<main_screen_select_unit>(c, self, upgraded.addr, 0u);
+				direct<main_screen_select_unit>(c, self, upgraded, 0u);
 			return 1;
 		}
 		case 0x10000200:
-			if (can(command)) civ3::direct<civ3::units::rescue_captive>(c, civ3::Unit(c, u.addr));
+			if (can(command)) civ3::direct<civ3::units::rescue_captive>(c, u);
 			return 1;
 		case 0x10008000:
 			if (can(command)) set_mode(teleport_mode);
@@ -193,7 +193,7 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 		case 0x10100000:
 			if (!can(command)) return 1;
 			if (multiplayer(c) || civ3::direct<civ3::ui::main_screen_confirm_sacrifice>(c,
-				civ3::MainScreen(c, self.addr), civ3::Unit(c, u.addr)))
+				self, u))
 				civ3::direct<civ3::units::sacrifice>(c, u);
 			return 1;
 		case 0x10200000:
@@ -206,16 +206,16 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 		case 0x20000001:
 			if (can(command) && !static_cast<uint32_t>(civ3::direct<civ3::map::colony_blocked>(c, the_map(c), u.x(),
 				u.y(), u.owner())))
-				(civ3::direct<civ3::units::build_colony>(c, civ3::Unit(c, u.addr)), civ3::previous_result(c));
+				(civ3::direct<civ3::units::build_colony>(c, u), civ3::previous_result(c));
 			return 1;
 		case 0x20000002:
 			if (can(command) && !direct<map::city_site_blocked>(c, the_map(c), u.x(), u.y(), u.owner(), true) &&
 			    (multiplayer(c) ||
 			     direct<units::confirm_war>(
-			         c, u, static_cast<uint8_t>(::civ3::Tile(c, direct<map::tile_at>(c, u.x(), u.y()).addr).get_territory(c)),
+			         c, u, static_cast<uint8_t>(direct<map::tile_at>(c, u.x(), u.y()).get_territory(c)),
 			         true))) {
 				if (mine_screen()) direct<game::advisor_close>(c);
-				civ3::direct<civ3::ui::main_screen_found_city>(c, civ3::MainScreen(c, self.addr));
+				civ3::direct<civ3::ui::main_screen_found_city>(c, self);
 			}
 			// Every try at founding a city counts, for the achievements.
 			if (mine_screen() && !multiplayer(c) && the_tutorial(c).on())
@@ -276,8 +276,8 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 		case 0x40000002: direct<main_screen_auto_bombard>(c, self, u); return 1;
 		case 0x40000004:
 			// A colony elsewhere: the tile is taken in mode 0x13.
-			if (can(command)) civ3::direct<civ3::ui::main_screen_job_to_tile>(c, civ3::MainScreen(c, self.addr),
-				civ3::Unit(c, u.addr), 0x13);
+			if (can(command)) civ3::direct<civ3::ui::main_screen_job_to_tile>(c, self,
+				u, 0x13);
 			return 1;
 		case 0x40000008: direct<main_screen_road_to_tile>(c, self, u); return 1;
 		case 0x40000010: direct<main_screen_railroad_to_tile>(c, self, u); return 1;
@@ -311,7 +311,7 @@ constexpr uint32_t popup_at = 0x26c0, depth = 0x26d8, none = 0xffffffffu;
 } // namespace
 
 void main_screen_upgrade_all_units(rc::Cpu& c, MainScreen self, int32_t type) {
-	const uint32_t form = civ3::direct_at<civ3::ui::get_popup_form>(c, depth).addr;
+	const Popup form = Popup(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
 	// The screen player's units of the type that can upgrade, by the unit
 	// list's ids, and what they cost together.
 	const auto each = [&](const auto& fn) {
@@ -328,22 +328,22 @@ void main_screen_upgrade_all_units(rc::Cpu& c, MainScreen self, int32_t type) {
 		++count;
 		cost += u32(direct_at<units::upgrade_cost>(c, depth, u));
 	});
-	const auto tell = [&](uint32_t key) {
+	const auto tell = [&](gaddr<const char> key) {
 		const uint32_t flags = static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) ? Popup::not_now : 0u;
-		civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, civ3::Popup(c, form), civ3::script_path(c).addr, key,
-			static_cast<int32_t>(none), 0, flags, 0);
-		civ3::direct_at<civ3::ui::popup_show>(c, depth, civ3::Popup(c, form), 0, 0);
+		civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, form, civ3::script_path(c).ptr(), key,
+			static_cast<int32_t>(none), nullptr, flags, nullptr);
+		civ3::direct_at<civ3::ui::popup_show>(c, depth, form, 0, 0);
 	};
-	const gaddr<const char> name(civ3::the_scenario(c).unit_types()[u32(type)].name().addr);
+	const gaddr<const char> name(civ3::the_scenario(c).unit_types()[u32(type)].name().ptr());
 	if (!count) {
 		direct_at<engine::text_param_string>(c, depth, 0, name, -1, -1);
-		tell(::civ3::source_literals::str_no_units_to_upgrade_all.ptr().addr);
+		tell(::civ3::source_literals::str_no_units_to_upgrade_all.ptr());
 		return;
 	}
 	const Player owner = player(c, u32(self.screen_player()));
 	if (static_cast<int32_t>(cost) > static_cast<int32_t>(u32(owner.gold_rest()) + u32(owner.gold_key()))) {
 		direct_at<engine::text_param_int>(c, depth, 0, static_cast<int32_t>(cost));
-		tell(::civ3::source_literals::str_no_gold_to_upgrade_all.ptr().addr);
+		tell(::civ3::source_literals::str_no_gold_to_upgrade_all.ptr());
 		return;
 	}
 	const GamePopup popup = Frame(c).local<GamePopup>(popup_at);
@@ -351,13 +351,13 @@ void main_screen_upgrade_all_units(rc::Cpu& c, MainScreen self, int32_t type) {
 	direct_at<engine::text_param_string>(c, depth, 0, name, -1, -1);
 	direct_at<engine::text_param_int>(c, depth, 0, count);
 	direct_at<engine::text_param_int>(c, depth, 1, static_cast<int32_t>(cost));
-	popup.popup().set_script_text_at(c, depth, gaddr<const char>(script_path(c).addr),
+	popup.popup().set_script_text_at(c, depth, script_path(c).ptr().as<const char>(),
 	                                 source_literals::str_upgrade_all.ptr(), -1, 0, 0, 0);
 	if (!static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, depth, popup.popup(), 0, 0))) {
 		each([&](Unit u) {
-			if (u.addr == self.current_unit() && !static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c,
+			if (u == self.current_unit() && !static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c,
 				depth)))
-				direct_at<main_screen_select_unit>(c, depth, self, direct_at<units::upgrade>(c, depth, u, false).addr, 0u);
+				direct_at<main_screen_select_unit>(c, depth, self, direct_at<units::upgrade>(c, depth, u, false), 0u);
 			else
 				direct_at<units::upgrade>(c, depth, u, false);
 		});

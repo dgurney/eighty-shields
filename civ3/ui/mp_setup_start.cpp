@@ -114,7 +114,7 @@ void tile_of(rc::Cpu& c, int32_t index, int32_t& x, int32_t& y) {
 // the interface started and the map laid out.
 void open_main_screen(rc::Cpu& c) {
 	civ3::direct_at<civ3::ui::window_open>(c, depth, the_turn_window(c), 0);
-	civ3::direct_at<civ3::engine::form_clear>(c, depth, civ3::Form(c, civ3::the_main_screen(c).addr), 0x80000000);
+	civ3::direct_at<civ3::engine::form_clear>(c, depth, civ3::the_main_screen(c).as<civ3::Form>(), 0x80000000);
 	civ3::direct_at<civ3::ui::main_gui_start>(c, depth, civ3::the_main_gui(c));
 	civ3::direct_at<civ3::ui::map_view_lay_out>(c, depth, civ3::net::screens::map_view(c), -1, -1, 1);
 	civ3::direct_at<civ3::ui::map_view_update>(c, depth, civ3::net::screens::map_view(c));
@@ -147,8 +147,7 @@ void set_up_new_game(rc::Cpu& c) {
 		civ3::direct_at<civ3::game::reset>(c, depth);
 		map.world().world_size() = clamp(c, setup.world_size(), 0, 4);
 		const auto size = [&] {
-			return biq::WorldSize(c, civ3::the_scenario(c).world_sizes().get() +
-			                             uint32_t{sizeof(biq::WorldSizeLayout)} * u32(map.world().world_size()));
+			return biq::WorldSize(c, civ3::the_scenario(c).world_sizes().get().plus(map.world().world_size()));
 		};
 		map.width() = clamp(c, size().width(), 0x10, 0x16a) & ~1;
 		map.height() = clamp(c, size().height(), 0x10, 0x16a) & ~1;
@@ -185,7 +184,7 @@ void set_up_new_game(rc::Cpu& c) {
 		const int32_t civ = mp_player::record(c, i + 1).civ();
 		civs[u32(i)] = civ >= civ3::the_scenario(c).civilization_count() ? -2 : civ;
 	}
-	civ3::direct_at<civ3::map::set_up_scenario>(c, depth, civ3::the_map(c), count, civs.addr);
+	civ3::direct_at<civ3::map::set_up_scenario>(c, depth, civ3::the_map(c), count, civs.ptr());
 	for (int32_t i = 0; i < count; ++i) {
 		const int32_t civ = civs[u32(i)].get();
 		mp_player::record(c, i + 1).civ() = civ == -2 ? civ3::the_scenario(c).civilization_count().get() : civ;
@@ -207,10 +206,10 @@ void start_new_game(rc::Cpu& c, int32_t host_count) {
 	const Map map = civ3::the_map(c);
 	for (int32_t p = 1; p < host_count + 1; ++p) {
 		const Player who = player(c, u32(p));
-		civ3::direct_at<civ3::players::refresh_unit_sight>(c, depth, civ3::Player(c, who.addr));
+		civ3::direct_at<civ3::players::refresh_unit_sight>(c, depth, who);
 		if (p == civ3::the_main_screen(c).screen_player()) {
 			civ3::the_main_screen(c).map_view_flags() |= 1;
-			civ3::direct_at<civ3::ui::window_refresh>(c, depth, civ3::Form(c, civ3::the_main_gui(c).addr));
+			civ3::direct_at<civ3::ui::window_refresh>(c, depth, civ3::the_main_gui(c).as<civ3::Form>());
 		}
 		const int32_t start = map.start_locations()[u32(p)];
 		if (start < 0) continue;
@@ -237,7 +236,7 @@ void start_new_game(rc::Cpu& c, int32_t host_count) {
 			nx &= 0xffff;
 			ny &= 0xffff;
 			if (nx < width && ny < height) civ3::direct_at<civ3::players::reveal_tile>(c, depth,
-				civ3::Player(c, who.addr), nx, ny);
+				who, nx, ny);
 		}
 	}
 	const MpSession screen_ = the_mp_session(c);
@@ -279,8 +278,8 @@ void start_saved_game(rc::Cpu& c) {
 		const mp_player::Record r = mp_player::record(c, k);
 		const Player p = player(c, u32(r.player()));
 		if (!in_game(c, p)) continue;
-		::civ3::Bytes(c, r.name().addr).strcpy(::civ3::Bytes(c, civ3::direct_at<civ3::players::leader_name>(c, depth, civ3::Player(c, p.addr)).addr));
-		if (k == local_slot(c)) civ3::direct_at<civ3::net::set_player_name>(c, depth, r.name().addr);
+		civ3::bytes_of(r.name()).strcpy(::civ3::Bytes(c, civ3::direct_at<civ3::players::leader_name>(c, depth, p)));
+		if (k == local_slot(c)) civ3::direct_at<civ3::net::set_player_name>(c, depth, r.name().ptr());
 	}
 	open_main_screen(c);
 	for (int32_t i = 0; i < 32; ++i) {
@@ -295,9 +294,9 @@ void start_saved_game(rc::Cpu& c) {
 			}
 			if (kept) continue;
 		}
-		civ3::direct_at<civ3::players::check_elimination>(c, depth, civ3::Player(c, p.addr), -1, 0, true);
+		civ3::direct_at<civ3::players::check_elimination>(c, depth, p, -1, 0, true);
 	}
-	civ3::direct_at<civ3::ui::main_screen_select_unit>(c, depth, civ3::the_main_screen(c), 0, 0);
+	civ3::direct_at<civ3::ui::main_screen_select_unit>(c, depth, civ3::the_main_screen(c), civ3::Unit::none(c), 0);
 }
 
 // The waiting popup's destructor, inlined: the head's, then the popup's:
@@ -306,35 +305,35 @@ void start_saved_game(rc::Cpu& c) {
 // round; its buttons' members and bases.
 void destruct_waiting_popup(rc::Cpu& c, GamePopup p) {
 	destruct_game_popup_start(c, depth, p);
-	const PopupChoicesStorage choices = Popup(c, p.addr).choices_storage();
+	const PopupChoicesStorage choices = p.as<Popup>().choices_storage();
 	destruct_popup_choices_members(c, depth, choices, true);
 	civ3::direct_at<civ3::ui::list_part_destruct>(c, depth, choices.part());
 	civ3::direct_at<civ3::engine::form_destruct>(c, depth, choices.form());
 	const auto list_end = [&](NameList list) {
 		flc_object_arena(c) = list.base_arena().get();
-		list.base_vtable() = CIV3_VTABLE(arena_object_vtable).addr;
+		list.base_vtable() = CIV3_VTABLE(arena_object_vtable);
 	};
 	// The vtables of the list and of its virtual base, which the original
 	// finds by the list's vbtable: a name list's places it at 0x28
 	// (globals::name_list_vbtable), as list_part.cpp's resets take it.
-	const auto set_vtables = [&](NameList list, uint32_t vtable, uint32_t vbase) {
+	const auto set_vtables = [&](NameList list, Vtable vtable, Vtable vbase) {
 		list.vtable() = vtable;
 		list.base_vtable() = vbase;
 	};
 	const NameList texts = p.popup().texts();
-	set_vtables(texts, CIV3_VTABLE(name_list_vtable).addr, CIV3_VTABLE(name_list_vbase_vtable).addr);
-	civ3::direct_at<civ3::ui::name_list_clear>(c, depth, civ3::NameList(c, texts.addr));
+	set_vtables(texts, CIV3_VTABLE(name_list_vtable), CIV3_VTABLE(name_list_vbase_vtable));
+	civ3::direct_at<civ3::ui::name_list_clear>(c, depth, texts);
 	texts.index() = 0;
-	set_vtables(texts, CIV3_VTABLE(name_list_base_vtable).addr, CIV3_VTABLE(name_list_base_vbase_vtable).addr);
+	set_vtables(texts, CIV3_VTABLE(name_list_base_vtable), CIV3_VTABLE(name_list_base_vbase_vtable));
 	name_list_clear(c, texts);
 	texts.index() = 0;
 	list_end(texts);
 	const NameList other = p.popup().script_button_labels();
-	set_vtables(other, CIV3_VTABLE(name_list_vtable).addr, CIV3_VTABLE(name_list_vbase_vtable).addr);
+	set_vtables(other, CIV3_VTABLE(name_list_vtable), CIV3_VTABLE(name_list_vbase_vtable));
 	name_list_clear(c, other);
 	other.index() = 0;
-	set_vtables(other, CIV3_VTABLE(name_list_base_vtable).addr, CIV3_VTABLE(name_list_base_vbase_vtable).addr);
-	civ3::direct_at<civ3::ui::name_list_clear>(c, depth, civ3::NameList(c, other.addr));
+	set_vtables(other, CIV3_VTABLE(name_list_base_vtable), CIV3_VTABLE(name_list_base_vbase_vtable));
+	civ3::direct_at<civ3::ui::name_list_clear>(c, depth, other);
 	other.index() = 0;
 	list_end(other);
 	destruct_game_popup_end<Inline::once, Inline::once>(c, depth, p);
@@ -387,15 +386,15 @@ uint32_t mp_setup_screen(rc::Cpu& c, int32_t, int32_t) {
 	// The wait for the other machines, under the popup that says so.
 	const GamePopup popup = Frame(c).local<GamePopup>(popup_at);
 	civ3::the_mp_object(c).unknown_1c() = 0;
-	civ3::direct_at<civ3::ui::popup_construct>(c, depth, civ3::Popup(c, popup.addr));
+	civ3::direct_at<civ3::ui::popup_construct>(c, depth, popup.as<civ3::Popup>());
 	civ3::direct_at<civ3::engine::form_construct>(c, depth, popup.head());
-	const Form form = Popup(c, popup.addr).form();
-	form.window().vtable() = CIV3_VTABLE(mp_waiting_popup_vtable).addr;
-	form.surface().vtable() = CIV3_VTABLE(mp_waiting_popup_part_vtable).addr;
+	const Form form = popup.as<Popup>().form();
+	form.window().vtable() = CIV3_VTABLE(mp_waiting_popup_vtable);
+	form.surface().vtable() = CIV3_VTABLE(mp_waiting_popup_part_vtable);
 	popup.with_advisor() = 0;
-	popup.popup().set_script_text_at(c, depth, script_path(c).addr, ::source_literals::str_waiting_for_session.ptr(), -1, 0, 0, 0);
-	Popup(c, popup.addr).flags() = 0x16040;
-	direct_at<popup_show>(c, depth, Popup(c, popup.addr), 0, 0);
+	popup.popup().set_script_text_at(c, depth, script_path(c).ptr(), ::source_literals::str_waiting_for_session.ptr(), -1, 0, 0, 0);
+	popup.as<Popup>().flags() = 0x16040;
+	direct_at<popup_show>(c, depth, popup.as<Popup>(), 0, 0);
 	civ3::direct_at<civ3::ui::main_screen_start_turns>(c, depth, civ3::the_main_screen(c));
 	civ3::direct_at<civ3::ui::map_view_lay_out>(c, depth, the_advisor_map_view(c), 0x12c, 0x91,
 		1);
@@ -404,9 +403,9 @@ uint32_t mp_setup_screen(rc::Cpu& c, int32_t, int32_t) {
 	int32_t x, y;
 	tile_of(c, civ3::the_map(c).start_locations()[u32(local_slot(c))], x, y);
 	if (!screen.unknown_ccc()) open_main_screen(c);
-	const uint32_t unit = civ3::the_main_screen(c).current_unit().get();
+	const Unit unit = *civ3::the_main_screen(c).current_unit();
 	if (unit) {
-		const Unit u(c, unit);
+		const Unit u = unit;
 		civ3::direct_at<civ3::ui::main_screen_center_on>(c, depth, civ3::the_main_screen(c), u.x(),
 			u.y(), 0, 0, 0);
 	} else {
@@ -418,22 +417,22 @@ uint32_t mp_setup_screen(rc::Cpu& c, int32_t, int32_t) {
 	if (civ3::the_scenario(c).sections_loaded()[1].get() != 0 && !screen.unknown_ccc()) {
 		civ3::direct_at<civ3::map::place_scenario_things>(c, depth, civ3::the_map(c));
 		if (civ3::the_main_screen(c).cursor_busy_flag().get() || civ3::direct_at<civ3::engine::window_shown>(c, depth,
-			civ3::Window(c, civ3::the_main_screen(c).cursor_object().addr))) {
+			civ3::cast<civ3::Window>(c, civ3::the_main_screen(c).cursor_object()))) {
 			civ3::platform_at<platform::input::set_cursor>(c, depth, civ3::the_main_screen(c).cursor_handle().get());
 			civ3::the_main_screen(c).cursor_busy_flag() = 0;
 		}
-		civ3::direct_at<civ3::engine::form_reset>(c, depth, civ3::Form(c, civ3::the_main_screen(c).cursor_object().addr));
+		civ3::direct_at<civ3::engine::form_reset>(c, depth, civ3::cast<civ3::Form>(c, civ3::the_main_screen(c).cursor_object()));
 	}
 	const MpObject object = civ3::the_mp_object(c);
 	if (object.battle_tiles()) civ3::direct_at<civ3::crt::operator_delete>(c, depth, object.battle_tiles().get());
-	object.battle_tiles().set(civ3::direct_at<civ3::crt::operator_new>(c, depth, u32(civ3::the_map(c).tile_count())).addr);
+	object.battle_tiles().set(civ3::direct_at<civ3::crt::operator_new>(c, depth, u32(civ3::the_map(c).tile_count())).as<uint8_t>());
 	const net::GoMessage go = Frame(c).local<net::GoMessage>(message_at);
 	const auto send_go = [&](uint32_t to, int32_t player) {
-		civ3::direct_at<civ3::net::message_make>(c, depth, civ3::net::MessageHead(c, go.addr),
+		civ3::direct_at<civ3::net::message_make>(c, depth, go.as<civ3::net::MessageHead>(),
 			static_cast<civ3::net::MessageKind>(static_cast<uint32_t>(net::MessageKind::go)), 0x34, 0, 0);
 		go.player() = player;
 		civ3::direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(to),
-			civ3::net::MessageHead(c, go.addr), 8);
+			go.as<civ3::net::MessageHead>(), 8);
 	};
 	// A client tells the host it waits; the host waits for each client's
 	// go, then tells them all, and the game runs.
@@ -463,9 +462,9 @@ uint32_t mp_setup_screen(rc::Cpu& c, int32_t, int32_t) {
 	}
 	civ3::the_main_screen(c).turn_waiting() = 1;
 	civ3::direct_at<civ3::engine::timer_set>(c, depth, the_input_timer(c),
-		TimerCallback(code_of<&input_tick>().addr), 1, 0x42, 0x42);
+		civ3::timer_callback<&input_tick>(), 1, 0x42, 0x42);
 	civ3::direct_at<civ3::ui::animator_collect_units>(c, depth, civ3::the_animator(c));
-	civ3::direct_at<civ3::ui::popup_reset>(c, depth, civ3::Popup(c, popup.addr));
+	civ3::direct_at<civ3::ui::popup_reset>(c, depth, popup.as<civ3::Popup>());
 	const uint32_t result = civ3::net::net_globals::quit_game(c) == 0;
 	destruct_waiting_popup(c, popup);
 	return result;
@@ -479,11 +478,10 @@ void mp_start_players(rc::Cpu& c) {
 	const biq::GameSetup setup = civ3::the_scenario(c).game_setup();
 	const auto civ_count = [&] { return civ3::the_scenario(c).civilization_count().get(); };
 	const auto civilization = [&](int32_t civ) {
-		return biq::Civilization(c, civ3::the_scenario(c).civilizations().get() +
-		                                uint32_t{sizeof(biq::CivilizationLayout)} * u32(civ));
+		return biq::Civilization(c, civ3::the_scenario(c).civilizations().get().plus(civ));
 	};
 	const auto leader = [&](int32_t k) {
-		return biq::Leader(c, civ3::the_scenario(c).leaders().get() + uint32_t{sizeof(biq::LeaderLayout)} * u32(k));
+		return biq::Leader(c, civ3::the_scenario(c).leaders().get().plus(k));
 	};
 	const auto leaders = [&] {
 		return civ3::the_scenario(c).leader_count() > 0 &&
@@ -504,13 +502,13 @@ void mp_start_players(rc::Cpu& c) {
 	game.is_offline_mp() = 0;
 	game.is_pbem() = 0;
 	civ3::direct_at<civ3::save::remove_autosaves>(c, d);
-	civ3::direct_at<civ3::prefs::write_string>(c, d, ::civ3::source_literals::str_latest_save.ptr().addr,
-		::civ3::source_literals::str_none.ptr().addr);
+	civ3::direct_at<civ3::prefs::write_string>(c, d, ::civ3::source_literals::str_latest_save.ptr(),
+		::civ3::source_literals::str_none.ptr());
 	for (uint32_t p = 0; p < Player::count; ++p) civ3::direct_at<civ3::players::start>(c, d,
-		civ3::Player(c, player(c, p).addr), -1);
+		player(c, p), -1);
 	game.races() |= 1;
 	game.player_bits() |= 1;
-	civ3::direct_at<civ3::players::start>(c, d, civ3::Player(c, player(c, 0).addr), 0);
+	civ3::direct_at<civ3::players::start>(c, d, player(c, 0), 0);
 	// The records' custom names given to their players: the hosts' and the
 	// AI's (only the hosts' in a game of type 2) with a start location; a
 	// host without one is told so.
@@ -522,19 +520,19 @@ void mp_start_players(rc::Cpu& c) {
 		if (mp_setup::the_mp_setup(c).game_type() == 2 && kind != mp_player::remote) continue;
 		if (start(k) < 0) {
 			if (kind == mp_player::remote) civ3::direct_at<civ3::ui::error_message>(c, d,
-				::civ3::source_literals::str_start_loc_error.ptr().addr, 1);
+				::civ3::source_literals::str_start_loc_error.ptr(), 1);
 			continue;
 		}
-		const auto take = [&](uint32_t from, uint32_t into) {
-			if (::civ3::Bytes(c, from).str() == ::civ3::Bytes(c, ::civ3::source_literals::str_none.ptr().addr).str()) return false;
+		const auto take = [&](gaddr<char> from, gaddr<char> into) {
+			if (::civ3::Bytes(c, from).str() == ::civ3::Bytes(c, ::civ3::source_literals::str_none.ptr()).str()) return false;
 			::civ3::Bytes(c, into).strcpy(::civ3::Bytes(c, from));
 			return true;
 		};
-		take(r.adjective().addr, p.custom_adjective().addr);
-		take(r.formal_name().addr, p.custom_formal_name().addr);
-		if (take(r.name().addr, p.custom_leader_name().addr)) p.custom_gender() = r.gender();
-		take(r.noun().addr, p.custom_noun().addr);
-		take(r.title().addr, p.custom_leader_title().addr);
+		take(r.adjective().ptr(), p.custom_adjective().ptr());
+		take(r.formal_name().ptr(), p.custom_formal_name().ptr());
+		if (take(r.name().ptr(), p.custom_leader_name().ptr())) p.custom_gender() = r.gender();
+		take(r.noun().ptr(), p.custom_noun().ptr());
+		take(r.title().ptr(), p.custom_leader_title().ptr());
 	}
 	uint32_t humans = game.human_players();
 	for (int32_t k = 1; k <= static_cast<int32_t>(mp_player::machines); ++k)
@@ -554,13 +552,13 @@ void mp_start_players(rc::Cpu& c) {
 	const auto random_civ = [&](auto&& fits) {
 		const int32_t n = civ_count();
 		const int32_t from = static_cast<int32_t>(static_cast<uint32_t>(civ3::direct_at<civ3::random::draw>(c, d,
-			civ3::Random(c, game.random().addr), u32(n - 1))) & 0xffff);
+			game.random(), u32(n - 1))) & 0xffff);
 		for (int32_t j = 1; j < civ_count(); ++j) {
 			const int32_t civ = (j + from) % (civ_count() - 1) + 1;
 			if (!civ3::direct_at<civ3::biq::game_setup::is_playable>(c, d,
 				civ3::the_scenario(c).game_setup(), civ)) continue;
 			if (civ3::direct_at<civ3::biq::civilization::in_play>(c, d,
-				civ3::biq::Civilization(c, civilization(civ).addr))) continue;
+				civilization(civ))) continue;
 			if (fits(civ)) return civ;
 		}
 		return -1;
@@ -597,7 +595,7 @@ void mp_start_players(rc::Cpu& c) {
 		r.civ() = -1;
 		if (r.kind() != mp_player::remote) continue;
 		// mp_slot_add, inlined.
-		direct<net::slot_add>(c, gaddr<const char>(r.name().addr), r.id(), 0);
+		direct<net::slot_add>(c, r.name().ptr().as<const char>(), r.id(), 0);
 	}
 	// The starts by a sea of more than 20 tiles; without the scenario's own
 	// start locations, the coastal civilizations' (slot 0 with 7) hosts', then
@@ -644,7 +642,7 @@ void mp_start_players(rc::Cpu& c) {
 		const int32_t civ = mp_player::record(c, i).civ();
 		if (!taken[i] || start(i) < 0 || civ >= civ_count()) continue;
 		game.player_bits() |= bit(i);
-		civ3::direct_at<civ3::players::start>(c, d, civ3::Player(c, player(c, u32(i)).addr), civ);
+		civ3::direct_at<civ3::players::start>(c, d, player(c, u32(i)), civ);
 	}
 	game.last_player() = std::popcount(game.player_bits().get()) - 1;
 	// The players' colours: a scenario's leaders' own, then each
@@ -731,13 +729,13 @@ void mp_start_players(rc::Cpu& c) {
 				me.contact()[u32(q)] |= 1;
 				me.unknown_bb0()[u32(q)] = 1000000;
 				const TripleList deals = me.lists()[u32(q)];
-				for (uint32_t node = deals.head().get(); node;) {
-					const uint32_t next = TripleNode(c, node).next().get();
-					TripleNode(c, node).delete_with(c, 1);
-					node = next;
+				for (TripleNode node = *deals.head(); node;) {
+					const gaddr<TripleNode> next = node.next().get();
+					node.delete_with(c, 1);
+					node = TripleNode(c, next);
 				}
-				deals.head() = 0;
-				deals.tail() = 0;
+				deals.head() = nullptr;
+				deals.tail() = nullptr;
 				deals.count() = 0;
 				me.unknown_cb0()[u32(q)] += 0x78;
 			}
@@ -757,8 +755,8 @@ void mp_start_players(rc::Cpu& c) {
 			for (int32_t q = 0; q <= count; ++q) {
 				if (q == p || !embassies(q)) continue;
 				player(c, u32(q)).contact()[u32(p)] |= 1;
-				civ3::direct_at<civ3::players::establish_embassy>(c, d, civ3::Player(c, player(c, u32(q)).addr), p);
-				civ3::direct_at<civ3::players::establish_embassy>(c, d, civ3::Player(c, player(c, u32(p)).addr), q);
+				civ3::direct_at<civ3::players::establish_embassy>(c, d, player(c, u32(q)), p);
+				civ3::direct_at<civ3::players::establish_embassy>(c, d, player(c, u32(p)), q);
 			}
 		}
 	}
@@ -772,14 +770,14 @@ void mp_waiting_popup_destruct(rc::Cpu& c, GamePopup self) {
 	destruct_game_popup<popup_destruct_inlines>(c, depth, self);
 }
 
-uint32_t mp_waiting_popup_delete(rc::Cpu& c, GamePopup self, int32_t flags) {
+GamePopup mp_waiting_popup_delete(rc::Cpu& c, GamePopup self, int32_t flags) {
 	direct<mp_waiting_popup_destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
-	return self.addr;
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
+	return self;
 }
 
-uint32_t mp_waiting_popup_surface_delete(rc::Cpu& c, uint32_t surface, int32_t flags) {
-	return direct<mp_waiting_popup_delete>(c, GamePopup(c, Form::from_surface(Surface(c, surface)).addr), flags);
+GamePopup mp_waiting_popup_surface_delete(rc::Cpu& c, Surface surface, int32_t flags) {
+	return direct<mp_waiting_popup_delete>(c, Form::from_surface(surface).as<GamePopup>(), flags);
 }
 
 } // namespace civ3::ui

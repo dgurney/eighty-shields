@@ -73,7 +73,7 @@ void release_player(rc::Cpu& c, FlcPlayer player) {
 	player.vtable() = CIV3_VTABLE(flc_player_vtable);
 	civ3::direct<civ3::engine::flc_player_release>(c, player);
 	player.sprite().vtable() = CIV3_VTABLE(sprite_vtable);
-	civ3::direct<civ3::engine::sprite_release>(c, civ3::Sprite(c, player.sprite().addr));
+	civ3::direct<civ3::engine::sprite_release>(c, player.sprite());
 }
 
 // An FLC's destructor, as the compiler inlined it.
@@ -86,7 +86,7 @@ void destruct_flc(rc::Cpu& c, Flc flc) {
 } // namespace
 
 LeaderArt leader_art_construct(rc::Cpu& c, LeaderArt self) {
-	civ3::direct<civ3::engine::surface_construct>(c, civ3::Surface(c, self.surface().addr));
+	civ3::direct<civ3::engine::surface_construct>(c, self.surface());
 	civ3::direct<civ3::engine::flc_construct>(c, self.forward());
 	civ3::direct<civ3::engine::flc_player_construct>(c, self.forward_player());
 	civ3::direct<civ3::engine::flc_construct>(c, self.backward());
@@ -95,10 +95,10 @@ LeaderArt leader_art_construct(rc::Cpu& c, LeaderArt self) {
 	return self;
 }
 
-uint32_t leader_art_delete(rc::Cpu& c, LeaderArt self, int32_t flags) {
+LeaderArt leader_art_delete(rc::Cpu& c, LeaderArt self, int32_t flags) {
 	direct<leader_art_destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
-	return self.addr;
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
+	return self;
 }
 
 void leader_art_destruct(rc::Cpu& c, LeaderArt self) {
@@ -107,25 +107,26 @@ void leader_art_destruct(rc::Cpu& c, LeaderArt self) {
 	destruct_flc(c, self.backward());
 	release_player(c, self.forward_player());
 	destruct_flc(c, self.forward());
-	civ3::direct<civ3::engine::surface_destruct>(c, civ3::Surface(c, self.surface().addr));
+	civ3::direct<civ3::engine::surface_destruct>(c, self.surface());
 }
 
 int32_t leader_art_load(rc::Cpu& c, LeaderArt self, int32_t who, bool is_civilization, int32_t era) {
 	// The two files' names, where the original's frame has them; the calls
 	// go below.
 	constexpr uint32_t depth = 0x18;
-	civ3::Local<uint32_t> forward_name = civ3::Frame(c).local<uint32_t>(8), backward_name = civ3::Frame(c).local<uint32_t>(4);
-	forward_name = 0;
-	backward_name = 0;
-	direct_at<leader_art_files>(c, depth, self, gaddr<uint32_t>(forward_name.addr), gaddr<uint32_t>(backward_name.addr),
+	const civ3::Ptr<civ3::Field<char>> forward_name = civ3::Frame(c).local<gaddr<char>>(8);
+	const civ3::Ptr<civ3::Field<char>> backward_name = civ3::Frame(c).local<gaddr<char>>(4);
+	forward_name.set(nullptr);
+	backward_name.set(nullptr);
+	direct_at<leader_art_files>(c, depth, self, forward_name.ptr(), backward_name.ptr(),
 	                            who, is_civilization, era);
-	const auto open = [&](Flc flc, FlcPlayer player, uint32_t name) {
-		const gaddr<char> path = direct_at<paths::scenario_resolve>(c, depth, the_scenario(c), gaddr<const char>(name), true);
-		civ3::direct_at<civ3::engine::flc_open>(c, depth, flc, path.addr, flc.load_flags(), 0, 1);
+	const auto open = [&](Flc flc, FlcPlayer player, gaddr<const char> name) {
+		const gaddr<char> path = direct_at<paths::scenario_resolve>(c, depth, the_scenario(c), name, true);
+		civ3::direct_at<civ3::engine::flc_open>(c, depth, flc, path, flc.load_flags(), civ3::Palette::none(c), 1u);
 		civ3::direct_at<civ3::engine::flc_player_attach>(c, depth, player, flc, 0);
 	};
-	open(self.forward(), self.forward_player(), forward_name);
-	open(self.backward(), self.backward_player(), backward_name);
+	open(self.forward(), self.forward_player(), forward_name.get());
+	open(self.backward(), self.backward_player(), backward_name.get());
 	int32_t count = 0;
 	if (self.forward().data().get()) {
 		const FlcHeader header = *self.forward().header();
@@ -144,22 +145,22 @@ int32_t leader_art_load(rc::Cpu& c, LeaderArt self, int32_t who, bool is_civiliz
 	return 0;
 }
 
-uint32_t leader_art_draw(rc::Cpu& c, LeaderArt self, uint32_t since, uint32_t surface) {
+uint32_t leader_art_draw(rc::Cpu& c, LeaderArt self, uint32_t since, Surface surface) {
 	const uint32_t now = platform::timer::milliseconds(c);
 	direct<leader_art_advance>(c, self, i32(now - since));
 	const FlcPlayer player = self.forward_shown() ? self.forward_player() : self.backward_player();
-	civ3::direct<civ3::engine::sprite_draw>(c, civ3::Sprite(c, player.sprite().addr), civ3::Surface(c, surface), 0, 0, *button_palette(c));
+	civ3::direct<civ3::engine::sprite_draw>(c, player.sprite(), surface, 0, 0, *button_palette(c));
 	return now;
 }
 
-int32_t leader_art_files(rc::Cpu& c, LeaderArt, gaddr<uint32_t> forward, gaddr<uint32_t> backward, int32_t who,
+int32_t leader_art_files(rc::Cpu& c, LeaderArt, gaddr<gaddr<char>> forward, gaddr<gaddr<char>> backward, int32_t who,
                          bool is_civilization, int32_t era) {
 	// The RACE records are indexed as the original does, whatever `who` and
 	// the era are: only the names' addresses leave here.
 	const auto names = [&](int32_t civilization, int32_t of_era) {
 		const biq::Civilization record = the_scenario(c).civilizations()[u32(civilization)];
-		deref(c, forward) = record.forward_animations()[u32(of_era)].addr;
-		deref(c, backward) = record.reverse_animations()[u32(of_era)].addr;
+		deref(c, forward) = record.forward_animations()[u32(of_era)].ptr();
+		deref(c, backward) = record.reverse_animations()[u32(of_era)].ptr();
 	};
 	if (era != -1)
 		names(who, era);

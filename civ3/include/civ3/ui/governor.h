@@ -40,7 +40,7 @@ struct GovernorPicker : View<GovernorPicker, GovernorPickerLayout> {
 	using View::View;
 	CIV3_FIELDS(base, id)
 
-	Picker picker() const { return {mem, addr}; }
+	Picker picker() const { return as<Picker>(); }
 
 	static constexpr uint32_t size = sizeof(GovernorPickerLayout);
 };

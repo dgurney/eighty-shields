@@ -11,6 +11,7 @@
 #include "civ3/engine/native/form.h"
 #include "civ3/engine/native/window_redraw.h"
 #include "civ3/engine/native/window_scroll.h"
+#include "civ3/engine/window_hooks.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/list_part.h"
@@ -24,7 +25,7 @@ namespace {
 
 ListBox box_of(Form form) { return ListBox::from_form(form); }
 
-Window parent_of(rc::Cpu& c, ListBox box) { return Window(c, box.window().window().parent()); }
+Window parent_of(rc::Cpu&, ListBox box) { return box.window().window().parent()->as<Window>(); }
 
 void forget_hover(ListBox box) { box.base().hovered_row() = -1; }
 
@@ -48,20 +49,20 @@ ListBox list_box_delete(rc::Cpu& c, Form form, uint32_t flags) {
 	direct<list_box_destruct>(c, form);
 	direct<list_part_destruct>(c, box.standalone_part());
 	direct<engine::form_destruct>(c, form);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(box.addr));
+	if (flags & 1) direct<crt::operator_delete>(c, box.ptr());
 	return box;
 }
 
 gaddr<ScrollBar> control_parent_slot_20(rc::Cpu& c, Form form) {
 	const Window window = box_of(form).window().window();
-	const Window parent(c, window.parent());
-	if (!(window.flags() & ListBox::flag_40) || !parent) return 0;
-	return parent.make_scroll_bar(c);
+	const Window parent = window.parent()->as<Window>();
+	if (!(window.flags() & ListBox::flag_40) || !parent) return nullptr;
+	return parent.make_scroll_bar(c).ptr();
 }
 
 uint32_t control_parent_slot_24(rc::Cpu& c, Form form, uint32_t value) {
 	const Window window = box_of(form).window().window();
-	const Window parent(c, window.parent());
+	const Window parent = window.parent()->as<Window>();
 	if (!(window.flags() & ListBox::flag_40) || !parent) return value;
 	return parent.translate_control_value(c, value);
 }
@@ -98,7 +99,7 @@ uint32_t list_box_form_slot_e8(rc::Cpu& c, Form form, uint32_t how, uint32_t val
 
 void list_box_scroll(rc::Cpu& c, Form form, int32_t how, int32_t value) {
 	const ListBox box = box_of(form);
-	window_handling(c) = parent_of(c, box).addr;
+	window_handling(c) = parent_of(c, box);
 	const int32_t top = box.top();
 	const ListBoxBase base = box.base();
 	const int32_t selected = base.selected();
@@ -119,7 +120,7 @@ void list_box_scroll(rc::Cpu& c, Form form, int32_t how, int32_t value) {
 
 void list_box_chosen(rc::Cpu& c, Form form, uint32_t, uint32_t) {
 	const ListBox box = box_of(form);
-	window_handling(c) = parent_of(c, box).addr;
+	window_handling(c) = parent_of(c, box);
 	forget_hover(box);
 	if (const Code<void(int32_t)> callback = box.on_chosen().get())
 		callback(c, direct<list_box_selected_id>(c, box.base()));
@@ -129,7 +130,7 @@ void list_box_chosen(rc::Cpu& c, Form form, uint32_t, uint32_t) {
 	const uint32_t notice = list_box_notice(c);
 	const Window again = parent_of(c, box);
 	again.list_row_notice(c, direct<list_box_selected_id>(c, box.base()), notice);
-	const ChoiceHook hook(c, parent_of(c, box).event_hooks()[choice_hook]);
+	const ChoiceHook hook = parent_of(c, box).event_hooks()[choice_hook]->as<ChoiceHook>();
 	if (hook) hook.notify(c);
 }
 
@@ -241,7 +242,7 @@ uint32_t list_box_slot_f0(rc::Cpu& c, Form, uint32_t state) {
 }
 
 int32_t list_box_part_attach(rc::Cpu& c, ListBoxBase part, Window parent, int32_t x, int32_t y, uint32_t flags) {
-	return direct<list_box_attach>(c, part.adjusted_this(), parent.addr, x, y, flags);
+	return direct<list_box_attach>(c, part.adjusted_this(), parent, x, y, flags);
 }
 
 uint32_t list_box_part_paint(rc::Cpu& c, ListBoxBase part) {

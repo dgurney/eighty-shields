@@ -31,11 +31,11 @@ struct Vbtable : View<Vbtable, VbtableLayout> {
 // A name list's item, 0x18 bytes: its virtual base at +0x10, whose slot 0
 // deletes the item.
 struct NameItemLayout {
-	uint32_t vbtable;                  // 0x00, globals::name_item_vbtable: [1] is the base's offset, 0x10
+	vptr vbtable;                      // 0x00, globals::name_item_vbtable: [1] is the base's offset, 0x10
 	gaddr<int8_t> name;                // 0x04, a copy of the list's `name`
 	uint32_t unknown_8;                // 0x08, the list's unknown_20
 	uint32_t tag;                      // 0x0c, the list's tag
-	uint32_t base_vtable;              // 0x10, globals::name_item_vtable
+	vptr base_vtable;                  // 0x10, globals::name_item_vtable
 	uint32_t base_arena;               // 0x14
 };
 static_assert(offsetof(NameItemLayout, name) == 0x04);
@@ -48,7 +48,7 @@ static_assert(sizeof(NameItemLayout) == 0x18);
 struct NameItem : View<NameItem, NameItemLayout> {
 	using View::View;
 	static NameItem from_arena_base(ArenaVirtualBase base) {
-		return {base.mem, base.addr - static_cast<uint32_t>(offsetof(NameItemLayout, base_vtable))};
+		return civ3::containing<NameItem>(base, static_cast<uint32_t>(offsetof(NameItemLayout, base_vtable)));
 	}
 	CIV3_FIELDS(vbtable, name, unknown_8, tag, base_vtable, base_arena)
 };
@@ -56,13 +56,13 @@ struct NameItem : View<NameItem, NameItemLayout> {
 // A node, 0x1c bytes, in a circle through `next` and `prev`; its virtual
 // base at +0x14, whose slot 0 deletes the node.
 struct NameNodeLayout {
-	uint32_t vbtable;                  // 0x00, globals::name_node_vbtable: [1] is the base's offset, 0x14
+	vptr vbtable;                      // 0x00, globals::name_node_vbtable: [1] is the base's offset, 0x14
 	int32_t id;                        // 0x04, add's argument
 	gaddr<NameItem> item;              // 0x08
-	uint32_t next;                     // 0x0c, a NameNode
-	uint32_t prev;                     // 0x10
-	uint32_t base_vtable;              // 0x14, globals::name_node_vtable
-	uint32_t base_arena;               // 0x18
+	gaddr<struct NameNode> next;       // 0x0c
+	gaddr<struct NameNode> prev;       // 0x10
+	vptr base_vtable;                  // 0x14, globals::name_node_vtable
+	gaddr<Arena> base_arena;           // 0x18
 };
 static_assert(offsetof(NameNodeLayout, id) == 0x04);
 static_assert(offsetof(NameNodeLayout, item) == 0x08);
@@ -75,7 +75,7 @@ static_assert(sizeof(NameNodeLayout) == 0x1c);
 struct NameNode : View<NameNode, NameNodeLayout> {
 	using View::View;
 	static NameNode from_arena_base(ArenaVirtualBase base) {
-		return {base.mem, base.addr - static_cast<uint32_t>(offsetof(NameNodeLayout, base_vtable))};
+		return civ3::containing<NameNode>(base, static_cast<uint32_t>(offsetof(NameNodeLayout, base_vtable)));
 	}
 	CIV3_FIELDS(vbtable, id, item, next, prev, base_vtable, base_arena)
 };
@@ -85,18 +85,18 @@ struct NameNode : View<NameNode, NameNodeLayout> {
 // `name` (copied), unknown_20 and `tag`, and appends it; slot 4 frees an
 // item's name. Its virtual base at +0x28.
 struct NameListLayout {
-	uint32_t vtable;                   // 0x00, globals::name_list_vtable
-	uint32_t vbtable;                  // 0x04
-	uint32_t first;                    // 0x08, a NameNode, or 0
-	uint32_t cursor;                   // 0x0c
+	vptr vtable;                       // 0x00, globals::name_list_vtable
+	vptr vbtable;                      // 0x04
+	gaddr<NameNode> first;             // 0x08, a NameNode, or 0
+	gaddr<NameNode> cursor;            // 0x0c
 	int32_t count;                     // 0x10
 	int32_t index;                     // 0x14, the cursor's
-	uint32_t arena;                    // 0x18, that the nodes and items are made in, or 0
+	gaddr<Arena> arena;                // 0x18, that the nodes and items are made in, or 0
 	gaddr<int8_t> name;                // 0x1c, what add's item takes
 	uint32_t unknown_20;               // 0x20
 	uint32_t tag;                      // 0x24
-	uint32_t base_vtable;              // 0x28
-	uint32_t base_arena;               // 0x2c
+	vptr base_vtable;                  // 0x28
+	gaddr<Arena> base_arena;           // 0x2c
 };
 static_assert(offsetof(NameListLayout, first) == 0x08);
 static_assert(offsetof(NameListLayout, cursor) == 0x0c);
@@ -113,7 +113,7 @@ static_assert(sizeof(NameListLayout) == 0x30);
 struct NameList : View<NameList, NameListLayout> {
 	using View::View;
 	static NameList from_arena_base(ArenaVirtualBase base) {
-		return {base.mem, base.addr - static_cast<uint32_t>(offsetof(NameListLayout, base_vtable))};
+		return civ3::containing<NameList>(base, static_cast<uint32_t>(offsetof(NameListLayout, base_vtable)));
 	}
 	CIV3_FIELDS(vtable, vbtable, first, cursor, count, index, arena, name, unknown_20, tag, base_vtable, base_arena)
 	CIV3_VIRTUAL(free_item, 4, void(NameItem))
@@ -122,7 +122,7 @@ struct NameList : View<NameList, NameListLayout> {
 	// has its virtual base, an arena object, at this offset, where the list
 	// has its staged fields.
 	static constexpr uint32_t base_size = 0x1c;
-	gaddr<void> base_entry() const { return name().addr; }
+	gaddr<void> base_entry() const { return name().ptr(); }
 
 	NameNode at_cursor() const { return at_address<NameNode>(cursor().get()); }
 	// The cursor's item (name_list_current), which a list with nodes has.

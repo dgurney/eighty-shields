@@ -17,7 +17,7 @@ struct TradeAdvisorLayout {
 	char labels[23][0x104];             // 0x05b8
 	char button_text[4][0x104];        // 0x1d14, TRADE_ADVISOR_BUTTONS
 	char tip_text[0x104];              // 0x2124
-	uint32_t label_font;               // 0x2228
+	gaddr<DrawingFont> label_font;     // 0x2228
 	int32_t offset_unconnected;        // 0x222c
 	int32_t offset_connected;          // 0x2230
 	int32_t offset_civs;               // 0x2234
@@ -70,10 +70,10 @@ CIV3_GLOBAL(the_trade_advisor, trade_advisor, TradeAdvisor);
 namespace ui {
 
 // Slot 0x184: its rectangles, regions, scroll bars and button made anew.
-void trade_reset(rc::Cpu& c, uint32_t self);
+void trade_reset(rc::Cpu& c, TradeAdvisor self);
 
 // Slot 0xe8: a button: close (10).
-void trade_button(rc::Cpu& c, uint32_t self, int32_t id);
+void trade_button(rc::Cpu& c, Window self, int32_t id);
 
 // What the pointer at (x, y) is over in the received resources' row
 // (0x005adb20): each good the player uses that it receives, each of its
@@ -81,25 +81,25 @@ void trade_button(rc::Cpu& c, uint32_t self, int32_t id);
 // step along; over one, with `pressed` the Civilopedia at the good, else
 // its tip (the label and the city nearest the tile), unless it is the one
 // shown. Whether the pointer is over one.
-bool trade_explain_received(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pressed);
+bool trade_explain_received(rc::Cpu& c, TradeAdvisor self, int32_t x, int32_t y, bool pressed);
 // The same of the spare resources' row (0x005ae060): each copy of a good
 // the player has to spare, an icon's step along; over one, the first other
 // in the game that buys it of the player, not yet passed in the row, with
 // `pressed` the Civilopedia at the good, and its tip (the label, the good
 // and the buyer), unless it is the one shown.
-bool trade_explain_spare(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pressed);
+bool trade_explain_spare(rc::Cpu& c, TradeAdvisor self, int32_t x, int32_t y, bool pressed);
 // The same of the resources offered away (0x005ae460): each offer of a
 // good, an icon's step along; over one, the first other in the game that
 // the player sells it to, not yet passed (each row passes as many more as
 // its number), with `pressed` the Civilopedia at the good, and its tip
 // (the good, the label and the buyer), unless it is the one shown.
-bool trade_explain_unused(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pressed);
+bool trade_explain_unused(rc::Cpu& c, TradeAdvisor self, int32_t x, int32_t y, bool pressed);
 // The same of the cities off the network (0x005ae8a0): each of the
 // player's that does not reach its capital, past those scrolled by, a row
 // of 0x2c; over one's line, with `pressed` the Civilopedia at the trade's
 // concept, else its tip (labels by whether it is on the capital's
 // landmass, and its name), unless it is the one shown.
-bool trade_explain_city(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pressed);
+bool trade_explain_city(rc::Cpu& c, TradeAdvisor self, int32_t x, int32_t y, bool pressed);
 // The same of the civilizations' boxes (0x005aeb80): the box under the
 // pointer kept (0x22c4), with a sound for a new one. Over one with no
 // route, why (a war, an embargo either way, or the capitals' landmasses,
@@ -109,72 +109,72 @@ bool trade_explain_city(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pr
 // with `pressed` the Civilopedia at the good, else its tip (the label, the
 // good and the seller), unless it is the one shown. Whether it was over a
 // box of a civilization with a route, or one without.
-bool trade_explain_civ(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pressed);
+bool trade_explain_civ(rc::Cpu& c, TradeAdvisor self, int32_t x, int32_t y, bool pressed);
 // The counts of the civilizations it may list (met, or any in debug mode
 // outside a network game) that trade no resource with the player and have a
 // trade route with it (0x005ad4c0), or none (0x005ad5b0).
-int32_t trade_count_routed(rc::Cpu& c, uint32_t self);
-int32_t trade_count_no_route(rc::Cpu& c, uint32_t self);
+int32_t trade_count_routed(rc::Cpu& c, TradeAdvisor self);
+int32_t trade_count_no_route(rc::Cpu& c, TradeAdvisor self);
 // The three scroll bars set to what the lists hold (0x005ab680).
-void trade_arrange(rc::Cpu& c, uint32_t self);
+void trade_arrange(rc::Cpu& c, TradeAdvisor self);
 
 // Slot 0x58: its own drawing.
-void trade_paint(rc::Cpu& c, uint32_t self);
+void trade_paint(rc::Cpu& c, TradeAdvisor self);
 
-void trade_draw_heading(rc::Cpu& c, uint32_t self);
-void trade_draw_resources(rc::Cpu& c, uint32_t self);
-void trade_draw_connected(rc::Cpu& c, uint32_t self);
-void trade_draw_unconnected(rc::Cpu& c, uint32_t self);
+void trade_draw_heading(rc::Cpu& c, TradeAdvisor self);
+void trade_draw_resources(rc::Cpu& c, TradeAdvisor self);
+void trade_draw_connected(rc::Cpu& c, TradeAdvisor self);
+void trade_draw_unconnected(rc::Cpu& c, TradeAdvisor self);
 
 // The eight boxes, those it trades with first, then those it could, then
 // those with no route, each list under its heading.
-void trade_draw_civs(rc::Cpu& c, uint32_t self);
+void trade_draw_civs(rc::Cpu& c, TradeAdvisor self);
 
 // Slot 0x74: a click, each area told. Slot 0x80's right click likewise.
-void trade_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y);
-void trade_right_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y);
+void trade_click(rc::Cpu& c, Advisor self, int32_t x, int32_t y);
+void trade_right_click(rc::Cpu& c, TradeAdvisor self, int32_t x, int32_t y);
 
-void trade_draw_received(rc::Cpu& c, uint32_t self);
-void trade_draw_spare(rc::Cpu& c, uint32_t self);
-void trade_draw_unused(rc::Cpu& c, uint32_t self);
+void trade_draw_received(rc::Cpu& c, TradeAdvisor self);
+void trade_draw_spare(rc::Cpu& c, TradeAdvisor self);
+void trade_draw_unused(rc::Cpu& c, TradeAdvisor self);
 
 // A city's resources in its box.
-void trade_draw_city_goods(rc::Cpu& c, uint32_t self, uint32_t box, uint32_t city);
+void trade_draw_city_goods(rc::Cpu& c, TradeAdvisor self, UiRect box, City city);
 
 // A civilization's name and what it can sell in its box.
-void trade_draw_civ(rc::Cpu& c, uint32_t self, uint32_t box, int32_t other);
+void trade_draw_civ(rc::Cpu& c, TradeAdvisor self, UiRect box, int32_t other);
 
 // Slot 0x6c: the pointer moved.
-void trade_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y);
+void trade_move(rc::Cpu& c, TradeAdvisor self, int32_t x, int32_t y);
 
 // Slots 0xe4 and 0xe8: a scroll bar (0 the civilizations, 1 the cities off
 // the network, 2 on it) moved to `position`.
-void trade_scrolled(rc::Cpu& c, uint32_t self, int32_t which, int32_t position);
+void trade_scrolled(rc::Cpu& c, TradeAdvisor self, int32_t which, int32_t position);
 
 // Slot 0x98: a double click: diplomacy with the box's civilization.
-void trade_double_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y);
+void trade_double_click(rc::Cpu& c, TradeAdvisor self, int32_t x, int32_t y);
 
 // Slot 0x64: the wheel, over the list it is on.
-void trade_wheel(rc::Cpu& c, uint32_t self, int32_t delta, int32_t x, int32_t y);
+void trade_wheel(rc::Cpu& c, TradeAdvisor self, int32_t delta, int32_t x, int32_t y);
 
 // Slot 0x174: whether it holds the screen, for diplomacy.
-uint8_t trade_busy(rc::Cpu& c, uint32_t self);
+uint8_t trade_busy(rc::Cpu& c, TradeAdvisor self);
 
 // The parameters of the trade advisor's words (TRADEADVICEMORE, ROUTE,
 // EMBARGO), and the condition of WEHAVENOTHING; and the copies of a good a
 // player has to spare for another (trade_net_resource_amount).
-bool trade_advisor_more_advice(rc::Cpu& c, uint32_t self);
-bool trade_advisor_route_advice(rc::Cpu& c, uint32_t self);
-bool trade_advisor_embargo_advice(rc::Cpu& c, uint32_t self);
-bool trade_advisor_has_nothing(rc::Cpu& c, uint32_t self);
-uint32_t trade_net_resource_amount(rc::Cpu& c, uint32_t self, int32_t good, int32_t from, int32_t to);
+bool trade_advisor_more_advice(rc::Cpu& c, TradeAdvisor self);
+bool trade_advisor_route_advice(rc::Cpu& c, TradeAdvisor self);
+bool trade_advisor_embargo_advice(rc::Cpu& c, TradeAdvisor self);
+bool trade_advisor_has_nothing(rc::Cpu& c, TradeAdvisor self);
+uint32_t trade_net_resource_amount(rc::Cpu& c, TradeAdvisor self, int32_t good, int32_t from, int32_t to);
 // Its constructor and destructor (the global trade_advisor's).
-uint32_t trade_construct(rc::Cpu& c, uint32_t self);
-void trade_destruct(rc::Cpu& c, uint32_t self);
+TradeAdvisor trade_construct(rc::Cpu& c, TradeAdvisor self);
+void trade_destruct(rc::Cpu& c, Form self);
 // The scalar deleting destructor (slot 0), and its second vtable's entry
 // (0x0066f73c's slot 0xc), which holds the form's surface.
-uint32_t trade_delete(rc::Cpu& c, uint32_t self, uint32_t flags);
-uint32_t trade_delete_from_surface(rc::Cpu& c, uint32_t surface, uint32_t flags);
+Form trade_delete(rc::Cpu& c, Form self, uint32_t flags);
+Form trade_delete_from_surface(rc::Cpu& c, Surface surface, uint32_t flags);
 
 } // namespace ui
 } // namespace civ3

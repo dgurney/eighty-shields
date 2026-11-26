@@ -28,11 +28,11 @@ struct TextFieldGroup : View<TextFieldGroup, TextFieldGroupLayout> {
 	CIV3_FIELDS(vbtable, fields, labels, limits, widest_name, widest_label, unknown_84)
 
 	static constexpr uint32_t count = 10, form_at = 0x8c, part_at = 0x604;
-	static TextFieldGroup from_form(Form form) { return {form.mem, form.addr - form_at}; }
-	static TextFieldGroup from_part(ListBoxBase part) { return {part.mem, part.addr - part_at}; }
+	static TextFieldGroup from_form(Form form) { return civ3::containing<TextFieldGroup>(form, form_at); }
+	static TextFieldGroup from_part(ListBoxBase part) { return civ3::containing<TextFieldGroup>(part, part_at); }
 	// Fixed storage used by the complete object's deleting thunks.
-	Form fixed_form() const { return {mem, addr + form_at}; }
-	ListBoxBase fixed_part() const { return {mem, addr + part_at}; }
+	Form fixed_form() const { return member_at<Form>(form_at); }
+	ListBoxBase fixed_part() const { return member_at<ListBoxBase>(part_at); }
 
 	Form form() const { return vbtable().virtual_base<Form>(1); }
 	ListBoxBase part() const { return vbtable().virtual_base<ListBoxBase>(2); }

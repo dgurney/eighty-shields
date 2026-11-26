@@ -34,7 +34,7 @@ namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 CIV3_GLOBAL(colony_line_renderer, opengl_renderer, LineRenderer);
-CIV3_GLOBAL(colony_resource_shade, resource_shade, uint32_t);
+CIV3_GLOBAL(colony_resource_shade, resource_shade, gaddr<const uint16_t>);
 
 // The label's text label (text_labels' 0xacc) and the colours of its box: the
 // frame's text and the resource's band, RGB555's, and the name's background.
@@ -46,22 +46,22 @@ constexpr uint32_t good_record = 0x444f4f47; // "GOOD"
 
 } // namespace
 
-void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, uint32_t surface) {
+void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, Surface surface) {
 	// The frame's texts, rectangles and the callees' outputs where the
 	// original has them; its calls go below its 0x290 bytes, those before the
 	// loop's two pushes below 0x288.
 	constexpr uint32_t outer = 0x288, depth = 0x290;
 	const Frame stack(c);
-	const Bytes owner_text(c, stack.local<char[0x100]>(0x200).addr);
-	const Bytes good_text(c, stack.local<char[0x100]>(0x100).addr);
+	const Bytes owner_text = civ3::bytes_of(stack.local<char[0x100]>(0x200));
+	const Bytes good_text = civ3::bytes_of(stack.local<char[0x100]>(0x100));
 	const Local<int32_t> px = stack.local<int32_t>(0x244);
 	Local<int32_t> py = stack.local<int32_t>(0x260);
-	const Local<uint32_t> record = stack.local<uint32_t>(0x264);
+	const Ptr<biq::Resource> record = stack.local<gaddr<biq::Resource>>(0x264);
 	const Clip name_box = stack.local<Clip>(0x230), owner_band = stack.local<Clip>(0x210);
 	const Clip good_band = stack.local<Clip>(0x220), flag_box = stack.local<Clip>(0x258);
-	if (civ3::direct_at<civ3::engine::window_shown>(c, outer, civ3::Window(c, civ3::the_advisors(c).addr))) return;
+	if (civ3::direct_at<civ3::engine::window_shown>(c, outer, civ3::the_advisors(c).as<civ3::Window>())) return;
 	const LineRenderer gl = colony_line_renderer(c);
-	const Surface dest(c, surface);
+	const Surface dest = surface;
 	civ3::direct_at<civ3::engine::opengl_init>(c, outer, gl, dest);
 	civ3::direct_at<civ3::engine::opengl_set_opacity>(c, outer, gl, 0xff);
 	civ3::direct_at<civ3::engine::opengl_set_color>(c, outer, gl, 0x80000000);
@@ -71,8 +71,8 @@ void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, uint32_t surfac
 	// operand of the frame's and the boxes' sums; the getter only reads it,
 	// so the rewrite asks it once a label.
 	const auto zoomed = [&] { return static_cast<uint8_t>(map.zoomed_at(c, depth)) != 0; };
-	const auto tile = [&](int32_t i) { return Tile(c, civ3::direct_at<civ3::map::tile>(c, depth,
-		map, i).addr); };
+	const auto tile = [&](int32_t i) { return civ3::direct_at<civ3::map::tile>(c, depth,
+		map, i); };
 	const auto fill = [&](Clip rect, uint32_t color, int32_t percent) {
 		const JglSurface jgl(c, dest.jgl_surface().get());
 		if (jgl) jgl.tint_at(c, depth, rect, static_cast<int32_t>(color), percent);
@@ -84,21 +84,21 @@ void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, uint32_t surfac
 	const auto has_tech = [&](int32_t owner, int32_t good) {
 		const biq::Resource g = civ3::the_scenario(c).resources()[u32(good)];
 		return static_cast<uint8_t>(civ3::direct_at<civ3::players::has_tech>(c, depth,
-			civ3::Player(c, player(c, u32(owner)).addr), g.required_tech())) != 0;
+			player(c, u32(owner)), g.required_tech())) != 0;
 	};
 	const IdList buildings = colonies(c);
 	for (int32_t i = 0; i < static_cast<int32_t>(static_cast<uint16_t>(map.tile_count())); ++i) {
-		if (!civ3::direct_at<civ3::tile::has_colony>(c, depth, civ3::Tile(c, tile(i).addr))) continue;
+		if (!civ3::direct_at<civ3::tile::has_colony>(c, depth, tile(i))) continue;
 		bool has_good = false;
 		good_text.at<int8_t>(0) = 0;
 		owner_text.at<int8_t>(0) = 0;
 		civ3::direct_at<civ3::engine::surface_set_font>(c, depth, dest,
-			civ3::DrawingFont(c, self.city_font()), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0),
-			civ3::DrawingFont(c, 0));
-		if (!civ3::direct_at<civ3::tile::has_colony>(c, depth, civ3::Tile(c, tile(i).addr))) continue;
+			civ3::DrawingFont(c, self.city_font()), civ3::DrawingFont::none(c), civ3::DrawingFont::none(c),
+			civ3::DrawingFont::none(c));
+		if (!civ3::direct_at<civ3::tile::has_colony>(c, depth, tile(i))) continue;
 		const Tile here = tile(i);
 		const int32_t id = static_cast<int16_t>(here.get_building_at(c, depth));
-		const MapBuilding colony(c, buildings.object(id));
+		const MapBuilding colony(c, buildings.object(id).as<MapBuilding>());
 		if (!colony) continue;
 		// "Colony, " and its owner's name.
 		const gaddr<const char> label = text_labels(c)[colony_label / sizeof(uint32_t)].get();
@@ -112,14 +112,14 @@ void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, uint32_t surfac
 		const auto resource = [&] {
 			const uint32_t i = (static_cast<uint32_t>(static_cast<int32_t>(map.width()) >> 1) * static_cast<uint16_t>(colony.y()) +
 			                    static_cast<uint32_t>(static_cast<uint16_t>(colony.x()) >> 1)) & 0xffff;
-			return static_cast<int32_t>(::civ3::Tile(c, tile(static_cast<int32_t>(i)).addr).get_resource_at(c, depth));
+			return static_cast<int32_t>(tile(static_cast<int32_t>(i)).get_resource_at(c, depth));
 		};
 		if (resource() > -1) {
 			has_good = true;
-			good_text.strcat(Bytes(c, the_scenario(c).resources()[u32(resource())].name().addr));
+			good_text.strcat(civ3::bytes_of(the_scenario(c).resources()[u32(resource())].name()));
 			good = resource();
 		}
-		civ3::direct_at<civ3::ui::main_screen_tile_to_point>(c, depth, civ3::MainScreen(c, self.addr), colony.x(),
+		civ3::direct_at<civ3::ui::main_screen_tile_to_point>(c, depth, self, colony.x(),
 			colony.y(), px.ptr(), py.ptr());
 		const int32_t top = py.get() + 10;
 		py = top;
@@ -165,7 +165,7 @@ void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, uint32_t surfac
 		// second where its owner has the tech it needs.
 		box(owner_band, -half - 4, half + 4, 0xa, 0xb);
 		fill(owner_band, civ3::direct_at<civ3::players::color>(c, depth,
-			civ3::Player(c, player(c, u32(owner)).addr)), 0x19);
+			player(c, u32(owner))), 0x19);
 		box(good_band, -half - 4, half + 4, 0xb, 0x15);
 		fill(good_band, 0x800024a5u, 0x19);
 		style();
@@ -175,21 +175,21 @@ void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, uint32_t surfac
 		// The box at the left in the owner's colour, with the resource's icon
 		// shaded on the screen and drawn on the surface.
 		box(flag_box, -half - 0x1c, -half - 4, 0, 0x15);
-		fill(flag_box, civ3::direct_at<civ3::players::color>(c, depth, civ3::Player(c, player(c, u32(owner)).addr)), 0x19);
+		fill(flag_box, civ3::direct_at<civ3::players::color>(c, depth, player(c, u32(owner))), 0x19);
 		if (!has_good || !has_tech(owner, good)) continue;
-		civ3::direct_at<civ3::map::scenario_record_of>(c, depth, map, good_record, good, record.ptr());
+		civ3::direct_at<civ3::map::scenario_record_of>(c, depth, map, good_record, good, record.ptr().as<gaddr<void>>());
 		if (!record.get()) continue;
 		const int32_t fx = flag_box.left(), fy = flag_box.top();
-		const auto icon = [&] { return biq::Resource(c, record.get()).icon().get(); };
-		const uint32_t shaded = civ3::direct_at<civ3::ui::map_renderer_resource_sprite>(c, depth,
+		const auto icon = [&] { return record->icon().get(); };
+		const Sprite shaded = civ3::direct_at<civ3::ui::map_renderer_resource_sprite>(c, depth,
 			the_map_renderer(c), icon(), true);
-		civ3::direct_at<civ3::engine::sprite_draw_shaded_scaled>(c, depth, civ3::Sprite(c, shaded),
+		civ3::direct_at<civ3::engine::sprite_draw_shaded_scaled>(c, depth, shaded,
 			self.surface(), u32(fx), u32(fy),
-			colony_resource_shade(c).get(), 1, 1, 2, civ3::Palette(c, 0));
-		const uint32_t plain = civ3::direct_at<civ3::ui::map_renderer_resource_sprite>(c, depth,
+			colony_resource_shade(c).get(), 1, 1, 2, civ3::Palette::none(c));
+		const Sprite plain = civ3::direct_at<civ3::ui::map_renderer_resource_sprite>(c, depth,
 			the_map_renderer(c), icon(), false);
-		civ3::direct_at<civ3::engine::sprite_draw_scaled>(c, depth, civ3::Sprite(c, plain),
-			dest, u32(flag_box.left()), u32(flag_box.top()), 1, 1, 2, civ3::Palette(c, 0));
+		civ3::direct_at<civ3::engine::sprite_draw_scaled>(c, depth, plain,
+			dest, u32(flag_box.left()), u32(flag_box.top()), 1, 1, 2, civ3::Palette::none(c));
 	}
 }
 

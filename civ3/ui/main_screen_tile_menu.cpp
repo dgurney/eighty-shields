@@ -62,7 +62,7 @@ bool in_battle(rc::Cpu& c, uint32_t depth, Unit u) {
 
 // The units of a tile walked from its first, the walk's cursor at `next`,
 // until `each` says to stop.
-template <class Each> void walk(rc::Cpu& c, uint32_t next, int32_t first, Each each) {
+template <class Each> void walk(rc::Cpu& c, gaddr<int32_t> next, int32_t first, Each each) {
 	const IdList units = the_unit_list(c);
 	for (int32_t id = first; id != -1; id = units::Stack{c, next}.after())
 		if (const Unit u = find_unit(units, id)) {
@@ -71,7 +71,7 @@ template <class Each> void walk(rc::Cpu& c, uint32_t next, int32_t first, Each e
 }
 
 // The first unit of the tile (x, y), the cursor at `next`, or -1 off the map.
-int32_t first_unit(rc::Cpu& c, uint32_t depth, uint32_t next, int32_t x, int32_t y) {
+int32_t first_unit(rc::Cpu& c, uint32_t depth, gaddr<int32_t> next, int32_t x, int32_t y) {
 	if (!direct_at<map::in_bounds>(c, depth, the_map(c), x, y)) return -1;
 	return units::Stack{c, next}.first(direct_at<map::tile_at>(c, depth, x, y), depth);
 }
@@ -83,7 +83,7 @@ void main_screen_wake_transported(rc::Cpu& c, MainScreen self, int32_t transport
 	// only the transport's), but in armies, woken; the walk's cursor in the
 	// argument's slot, as the original has it.
 	constexpr uint32_t depth = 4;
-	const uint32_t next = civ3::Frame(c).arg<uint32_t>(0).addr;
+	const gaddr<int32_t> next = civ3::Frame(c).arg<int32_t>(0).ptr();
 	const Unit t = find_unit(the_unit_list(c), transport);
 	if (!t) return;
 	const int32_t first = civ3::direct_at<civ3::map::first_unit_at>(c, depth, t.x(), t.y(),
@@ -95,9 +95,9 @@ void main_screen_wake_transported(rc::Cpu& c, MainScreen self, int32_t transport
 			return in && !direct_at<units::has_ability>(c, depth + 4, in, 0x12);
 		};
 		if (multiplayer(c, depth + 4)) {
-			if (loaded()) civ3::direct_at<civ3::units::activate>(c, depth + 4, civ3::Unit(c, u.addr));
+			if (loaded()) civ3::direct_at<civ3::units::activate>(c, depth + 4, u);
 		} else if (u.owner() == self.screen_player() && loaded()) {
-			civ3::direct_at<civ3::units::select>(c, depth + 4, civ3::Unit(c, u.addr));
+			civ3::direct_at<civ3::units::select>(c, depth + 4, u);
 		}
 		return true;
 	});
@@ -107,7 +107,7 @@ void main_screen_wake_all(rc::Cpu& c, MainScreen self, int32_t of) {
 	// The tile's units with orders outside transports and armies woken; in a
 	// network game each sent, and the walk stops at a unit a battle holds.
 	constexpr uint32_t depth = 0xc;
-	const uint32_t next = civ3::Frame(c).arg<uint32_t>(0).addr;
+	const gaddr<int32_t> next = civ3::Frame(c).arg<int32_t>(0).ptr();
 	const Unit unit = find_unit(the_unit_list(c), of);
 	if (!unit) return;
 	const int32_t first = first_unit(c, depth + 4, next, unit.x(), unit.y());
@@ -115,10 +115,10 @@ void main_screen_wake_all(rc::Cpu& c, MainScreen self, int32_t of) {
 		if (multiplayer(c, depth)) {
 			if (!u.state() || u.container() != -1) return true;
 			if (in_battle(c, depth, u)) return false;
-			civ3::direct_at<civ3::units::activate>(c, depth, civ3::Unit(c, u.addr));
+			civ3::direct_at<civ3::units::activate>(c, depth, u);
 			direct_at<net::send_unit_moved>(c, depth, the_mp_object(c), u, u.id() + moved_code);
 		} else if (u.owner() == self.screen_player() && u.state() && u.container() == -1) {
-			civ3::direct_at<civ3::units::select>(c, depth, civ3::Unit(c, u.addr));
+			civ3::direct_at<civ3::units::select>(c, depth, u);
 		}
 		return true;
 	});
@@ -129,7 +129,7 @@ void main_screen_fortify_all(rc::Cpu& c, MainScreen self, int32_t of) {
 	// animation and move sent, the selected one selected again, and the walk
 	// stops at a unit a battle holds.
 	constexpr uint32_t depth = 0xc;
-	const uint32_t next = civ3::Frame(c).arg<uint32_t>(0).addr;
+	const gaddr<int32_t> next = civ3::Frame(c).arg<int32_t>(0).ptr();
 	const Unit unit = find_unit(the_unit_list(c), of);
 	if (!unit) return;
 	const int32_t first = first_unit(c, depth, next, unit.x(), unit.y());
@@ -142,13 +142,13 @@ void main_screen_fortify_all(rc::Cpu& c, MainScreen self, int32_t of) {
 			const uint32_t now = civ3::platform_at<platform::timer::milliseconds>(c, depth + 4);
 			direct_at<net::queue_animation>(c, depth, the_mp_object(c), u, fortify_animation, -1, uint8_t{0}, -1, -1, -1,
 			                                uint8_t{0}, now, -1);
-			civ3::direct_at<civ3::units::set_state>(c, depth, civ3::Unit(c, u.addr), fortified);
+			civ3::direct_at<civ3::units::set_state>(c, depth, u, fortified);
 			direct_at<net::send_unit_moved>(c, depth, the_mp_object(c), u, u.id() + moved_code);
-			if (u.addr == civ3::the_main_screen(c).current_unit().get())
+			if (u == civ3::the_main_screen(c).current_unit().get())
 				civ3::direct_at<civ3::ui::main_screen_select_unit>(c, depth,
-					civ3::the_main_screen(c), 0, 0);
+					civ3::the_main_screen(c), civ3::Unit::none(c), 0);
 		} else if (u.owner() == self.screen_player() && u.state() == no_orders) {
-			civ3::direct_at<civ3::units::set_state>(c, depth, civ3::Unit(c, u.addr), fortified);
+			civ3::direct_at<civ3::units::set_state>(c, depth, u, fortified);
 		}
 		return true;
 	});
@@ -173,21 +173,21 @@ void main_screen_abandon_city(rc::Cpu& c, MainScreen self, int32_t id, int32_t b
 	}
 	if (people != by) player(c, u32(people)).relations()[u32(by)][Player::abandoned_cities] += 1;
 	const int32_t x = city.x(), y = city.y();
-	civ3::direct_at<civ3::cities::raze>(c, depth, civ3::City(c, city.addr), int32_t{city.owner()}, false);
+	civ3::direct_at<civ3::cities::raze>(c, depth, city, int32_t{city.owner()}, false);
 	// The map drawn anew where the screen's player sees the tile.
 	if (!civ3::direct_at<civ3::ui::main_screen_tile_on_screen>(c, depth,
-		civ3::MainScreen(c, self.addr), x, y, 0, 0)) return;
+		self, x, y, 0, 0)) return;
 	const auto tile = [&] {
 		const uint32_t index = (u32((the_map(c).width() >> 1) * y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
-		return Tile(c, civ3::direct_at<civ3::map::tile>(c, depth, the_map(c),
-			static_cast<int32_t>(index)).addr);
+		return civ3::direct_at<civ3::map::tile>(c, depth, the_map(c),
+			static_cast<int32_t>(index));
 	};
 	const uint32_t a = tile().visible()[0];
 	const uint32_t b = tile().visible()[1];
 	const uint32_t d = tile().visible()[2];
 	const uint32_t recon = tile().visible_by_recon();
 	const uint32_t seen = u32(player(c, u32(self.screen_player())).id());
-	if (((recon | d) | b | a) & 1u << (seen & 31)) Animator(c, self.animator().addr).map_redraw() = 1;
+	if (((recon | d) | b | a) & 1u << (seen & 31)) civ3::cast<Animator>(c, self.animator()).map_redraw() = 1;
 }
 
 namespace {
@@ -211,12 +211,12 @@ void main_screen_box_action(rc::Cpu& c, MainScreen, City, int32_t icon, int32_t 
 	if (button == right_button) {
 		if (icon == embassy_icon)
 			civ3::direct_at<civ3::ui::civilopedia_open>(c, 0, civ3::the_civilopedia(c),
-				::civ3::source_literals::str_gcon_embassies.ptr().addr, 1);
+				::civ3::source_literals::str_gcon_embassies.ptr(), 1);
 		else if (icon == spy_icon)
 			civ3::direct_at<civ3::ui::civilopedia_open>(c, 0, civ3::the_civilopedia(c),
-				::civ3::source_literals::str_gcon_espionage.ptr().addr, 1);
+				::civ3::source_literals::str_gcon_espionage.ptr(), 1);
 	} else if (button == left_button && icon != -1 && icon != capital_icon) {
-		civ3::direct_at<civ3::ui::espionage_screen_open>(c, 0, espionage_screen_surface(c).addr,
+		civ3::direct_at<civ3::ui::espionage_screen_open>(c, 0, espionage_screen_surface(c).as<civ3::ui::EspionageState>(),
 			static_cast<int32_t>(0xffffffff));
 	}
 }
@@ -236,13 +236,13 @@ void city_espionage_menu(rc::Cpu& c, City self) {
 	}
 	if (!n) return;
 	if (n > 1) {
-		const uint32_t popup = civ3::Frame(c).local<civ3::GamePopup>(popup_at).addr;
-		construct_game_popup(c, depth, GamePopup(c, popup));
-		const Popup form(c, popup);
+		const Popup popup = civ3::Frame(c).local<civ3::GamePopup>(popup_at).popup();
+		construct_game_popup(c, depth, popup.as<GamePopup>());
+		const Popup form = popup;
 		const auto set_text = class_method<int32_t(Popup, gaddr<const char>, gaddr<const char>, int32_t,
 		                                           uint32_t, uint32_t, uint32_t)>(
 		    c, CIV3_VTABLE(popup_vtable), Popup::text_slot);
-		set_text.at(c, depth, form, script_path(c).addr, ::source_literals::str_whichicon.ptr(), -1, 0, 0, 0);
+		set_text.at(c, depth, form, script_path(c).ptr(), ::source_literals::str_whichicon.ptr(), -1, 0, 0, 0);
 		const bool own = int32_t{self.owner()} == civ3::the_main_screen(c).screen_player();
 		for (uint32_t k = 0; k < 3; ++k) {
 			const int32_t kind = self.hud_icons()[3 * k];
@@ -252,16 +252,16 @@ void city_espionage_menu(rc::Cpu& c, City self) {
 				const uint32_t label = kind == spy_icon ? (own ? espionage_own : espionage_other) : (own ? embassy_own : embassy_other);
 				const gaddr<const char> entry = text_labels(c)[label / sizeof(uint32_t)].get();
 				const gaddr<char> text = direct_at<engine::text_buffer_check_ptr>(c, depth, the_text_buffer(c), entry);
-				Bytes(c, temp_str(c).addr).strcat(Bytes(c, text));
+				civ3::bytes_of(temp_str(c)).strcat(Bytes(c, text));
 			}
-			direct_at<popup_add_choice>(c, depth, form.choices(), temp_str(c).addr, kind);
+			direct_at<popup_add_choice>(c, depth, form.choices(), temp_str(c).ptr(), kind);
 		}
-		icon = civ3::direct_at<civ3::ui::popup_show>(c, depth, civ3::Popup(c, popup), 0, 0);
-		destruct_game_popup<icon_inlines>(c, depth, GamePopup(c, popup));
+		icon = civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0);
+		destruct_game_popup<icon_inlines>(c, depth, popup.as<GamePopup>());
 	}
 	if (icon != -1)
 		civ3::direct_at<civ3::ui::main_screen_box_action>(c, depth, civ3::the_main_screen(c),
-			civ3::City(c, self.addr), icon, left_button);
+			self, icon, left_button);
 }
 
 } // namespace civ3::ui

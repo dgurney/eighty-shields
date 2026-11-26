@@ -44,18 +44,18 @@ constexpr uint32_t rect_depth = 0x10;
 // A radio list or a check box, as their shared code sees them: the form,
 // the list's part, and the address of their three pictures.
 struct Choices {
-	uint32_t self;
+	gaddr<void> self;
 	Form form;
 	ListBoxBase part;
-	Array<Field<uint32_t>, 3> images;
+	Array<Ptr<Sprite>, 3> images;
 
 	Surface surface() const { return form.surface(); }
-	Window parent() const { return Window(form.mem, form.window().parent()); }
-	Sprite image(uint32_t k) const { return Sprite(form.mem, images[k]); }
+	Window parent() const { return form.window().parent()->window(); }
+	Sprite image(uint32_t k) const { return *images[k]; }
 };
 
-Choices of(RadioList r) { return {r.addr, r.window(), r.base(), r.images()}; }
-Choices of(CheckBox b) { return {b.addr, b.window(), b.base(), b.images()}; }
+Choices of(RadioList r) { return {r.ptr(), r.window(), r.base(), r.images()}; }
+Choices of(CheckBox b) { return {b.ptr(), b.window(), b.base(), b.images()}; }
 
 // The rows' cursor on the row `at` (from the last for a negative one), as
 // the original's inlined seek does: false, the cursor perhaps moved to the
@@ -107,7 +107,7 @@ void set_styles(rc::Cpu& c, const Choices& l) {
 	set_text_style<engine::surface_set_style_brackets>(c, l, 2);
 	const ListBoxBase p = l.part;
 	direct<engine::surface_set_font>(c, l.surface(), DrawingFont(c, p.fonts()[0]), DrawingFont(c, p.fonts()[1]),
-	                                DrawingFont(c, p.fonts()[2]), DrawingFont(c, 0));
+	                                DrawingFont(c, p.fonts()[2]), DrawingFont::none(c));
 }
 
 template <auto Dimension>
@@ -137,8 +137,8 @@ template <class F> int32_t widest_row(rc::Cpu& c, const Choices& l, F each) {
 	int32_t widest = 0;
 	for (int32_t k = 0; k < rows.count(); ++k) {
 		rows.advance();
-		const uint32_t text = rows.cursor() ? rows.current().name().get() : 0;
-		const int32_t width = s32(direct<engine::surface_text_width>(c, l.surface(), gaddr<const char>(text)));
+		const gaddr<int8_t> text = rows.cursor() ? rows.current().name().get() : gaddr<int8_t>(nullptr);
+		const int32_t width = s32(direct<engine::surface_text_width>(c, l.surface(), text.as<const char>()));
 		if (width > widest) widest = width;
 		each(width);
 	}
@@ -216,7 +216,7 @@ bool parent_declines(rc::Cpu& c, const Choices& l, int32_t row, const RowPlace& 
 	const Window parent = l.parent();
 	const int32_t id = direct_at<ui::list_box_id_at>(c, rect_depth, p, row);
 	if (parent.draw_control_row_at(c, rect_depth, l.form.window(), id, how, rect)) return false;
-	direct_at<engine::surface_copy_area>(c, rect_depth, Form(c, parent.addr).surface(), l.surface(),
+	direct_at<engine::surface_copy_area>(c, rect_depth, parent.as<Form>().surface(), l.surface(),
 	                                     u32(p.x() + at.x), u32(p.y() + at.y), u32(at.x), u32(at.y),
 	                                     u32(p.column_width()), u32(at.height));
 	return true;
@@ -224,10 +224,10 @@ bool parent_declines(rc::Cpu& c, const Choices& l, int32_t row, const RowPlace& 
 
 // A picture drawn at the row's left, in the middle of its rectangle's
 // height.
-void draw_picture(rc::Cpu& c, const Choices& l, uint32_t sprite, const RowPlace& at, UiRect rect) {
-	const Sprite image(c, sprite);
+void draw_picture(rc::Cpu& c, const Choices& l, Sprite sprite, const RowPlace& at, UiRect rect) {
+	const Sprite image = sprite;
 	const int32_t middle = (rect.bottom() - image.height() - rect.top()) >> 1;
-	direct_at<engine::sprite_draw>(c, rect_depth, image, l.surface(), u32(at.x), u32(at.y + middle), Palette(c, 0));
+	direct_at<engine::sprite_draw>(c, rect_depth, image, l.surface(), u32(at.x), u32(at.y + middle), Palette::none(c));
 }
 
 void set_style0(rc::Cpu& c, const Choices& l, int32_t color) {
@@ -245,14 +245,14 @@ void draw_text(rc::Cpu& c, const Choices& l, UiRect rect) {
 	const size_t bar = original.str().find('|');
 	const bool has_bar = bar != std::string_view::npos;
 	if (has_bar) original.at<uint8_t>(static_cast<uint32_t>(bar)) = 0;
-	const Clip clip(c, rect.addr);
+	const Clip clip = rect.as<Clip>();
 	if (one_line) {
 		if (const Bytes text = name())
 			direct_at<engine::surface_draw_text_left_in_rect>(
 			    c, rect_depth, l.surface(), text.ptr<const char>(), clip, static_cast<int32_t>(text.str().size()));
 	} else {
 		direct_at<engine::surface_draw_wrapped_text>(c, rect_depth, l.surface(), name().ptr<const char>(), clip,
-		                                            gaddr<gaddr<const char>>(0), gaddr<uint32_t>(0));
+		                                            gaddr<gaddr<const char>>(nullptr), gaddr<uint32_t>(nullptr));
 	}
 	if (!has_bar) return;
 	original.at<uint8_t>(static_cast<uint32_t>(bar)) = '|';
@@ -289,7 +289,7 @@ int32_t radio_row_under(const Choices& l, int32_t x) {
 }
 
 void radio_draw_row(rc::Cpu& c, const Choices& l, int32_t row, uint32_t chosen) {
-	direct<ui::radio_list_draw_row>(c, RadioList(c, l.self), row, chosen);
+	direct<ui::radio_list_draw_row>(c, RadioList(c, l.self.as<RadioList>()), row, chosen);
 }
 
 void radio_tell_parent(rc::Cpu& c, const Choices& l) {
@@ -298,7 +298,7 @@ void radio_tell_parent(rc::Cpu& c, const Choices& l) {
 }
 
 void radio_on_row(rc::Cpu& c, RadioList r, const Choices& l) {
-	const Code<void(int32_t)> callback(r.on_row().get());
+	const Code<void(int32_t)> callback = r.on_row().get();
 	if (callback) callback(c, l.part.selected());
 }
 
@@ -307,7 +307,7 @@ void play(rc::Cpu& c, gaddr<const char> sound) {
 }
 
 void dispatch_to_parent(rc::Cpu& c, const Choices& l) {
-	ui::window_handling(c) = l.parent().addr;
+	ui::window_handling(c) = l.parent();
 }
 
 } // namespace
@@ -371,12 +371,12 @@ void civ3::ui::radio_list_draw_row(rc::Cpu& c, RadioList r, int32_t row, uint32_
 	const uint32_t how = chosen ? 2 : l.part.hovered_row() == row ? 1 : 0;
 	if (parent_declines(c, l, row, at, how, rect) && r.images()[1] && r.images()[0]) {
 		if (chosen) {
-			draw_picture(c, l, r.images()[1], at, rect);
+			draw_picture(c, l, *r.images()[1], at, rect);
 			set_style0(c, l, r.chosen_color());
 		} else if (l.part.hovered_row() != row) {
-			draw_picture(c, l, r.images()[0], at, rect);
+			draw_picture(c, l, *r.images()[0], at, rect);
 		} else {
-			draw_picture(c, l, r.images()[2], at, rect);
+			draw_picture(c, l, *r.images()[2], at, rect);
 			set_style0(c, l, r.hover_color());
 		}
 	}
@@ -384,7 +384,7 @@ void civ3::ui::radio_list_draw_row(rc::Cpu& c, RadioList r, int32_t row, uint32_
 	draw_text(c, l, rect);
 	if (l.part.focus_color() != -1 && chosen) {
 		rect.left() = rect.left() - 2;
-		direct_at<engine::surface_draw_dotted_frame_rect>(c, rect_depth, l.surface(), Clip(c, rect.addr),
+		direct_at<engine::surface_draw_dotted_frame_rect>(c, rect_depth, l.surface(), rect.as<Clip>(),
 		                                                  u32(l.part.focus_color()));
 	}
 }
@@ -403,7 +403,7 @@ uint32_t civ3::ui::check_box_draw_row(rc::Cpu& c, CheckBox b, int32_t row, uint3
 	const UiRect rect = civ3::Frame(c).local<UiRect>(rect_depth);
 	const uint32_t how = checked ? 2 : l.part.hovered_row() == row ? 1 : 0;
 	if (parent_declines(c, l, row, at, how, rect) && b.images()[2] && b.images()[0] && b.images()[1]) {
-		const uint32_t sprite = l.part.hovered_row() == row ? b.images()[1] : checked ? b.images()[2] : b.images()[0];
+		const Sprite sprite = *(l.part.hovered_row() == row ? b.images()[1] : checked ? b.images()[2] : b.images()[0]);
 		draw_picture(c, l, sprite, at, rect);
 	}
 	const DrawingFont font(c, l.surface().fonts()[0]);
@@ -419,15 +419,15 @@ CIV3_ADAPTER(check_box_draw_row, civ3::ui::check_box_draw_row);
 // parent draws its background (its slot 0x28), the parent's surface copied
 // under it, then each row, the selected one chosen, and the form blitted.
 uint32_t civ3::ui::radio_list_paint(rc::Cpu& c, Form self) {
-	const Choices l = of(RadioList::from_form(Form(c, self.addr)));
+	const Choices l = of(RadioList::from_form(self));
 	dispatch_to_parent(c, l);
 	const Window parent = l.parent();
 	if (!parent) return 0;
-	if (!parent.draw_control_background(c, gaddr<Window>(l.form.addr))) {
-		const uint32_t jgl_surface = l.form.surface().jgl_surface();
-		const uint32_t height = jgl_surface ? ::civ3::JglSurface(c, jgl_surface).height(c) : 0;
-		const uint32_t width = jgl_surface ? ::civ3::JglSurface(c, jgl_surface).width(c) : 0;
-		direct<engine::surface_copy_area>(c, Form(c, parent.addr).surface(), l.surface(),
+	if (!parent.draw_control_background(c, l.form.window())) {
+		const ::civ3::JglSurface jgl_surface = *l.form.surface().jgl_surface();
+		const uint32_t height = jgl_surface ? jgl_surface.height(c) : 0;
+		const uint32_t width = jgl_surface ? jgl_surface.width(c) : 0;
+		direct<engine::surface_copy_area>(c, parent.as<Form>().surface(), l.surface(),
 		                                  u32(l.part.x()), u32(l.part.y()), 0, 0, width, height);
 	}
 	for (int32_t row = 0; row < l.part.rows().count(); ++row)
@@ -442,7 +442,7 @@ CIV3_ADAPTER(radio_list_paint, civ3::ui::radio_list_paint);
 // called with the row's id. The parent told either way, where the look
 // asks.
 uint32_t civ3::ui::radio_list_mouse_down(rc::Cpu& c, Form self, int32_t x, int32_t y) {
-	const RadioList r = RadioList::from_form(Form(c, self.addr));
+	const RadioList r = RadioList::from_form(self);
 	const Choices l = of(r);
 	dispatch_to_parent(c, l);
 	if (!radio_row_at(c, l, y)) return 0;
@@ -472,7 +472,7 @@ CIV3_ADAPTER(radio_list_mouse_down, civ3::ui::radio_list_mouse_down);
 // hovered row, the old choice and the new one are drawn anew. 1 for those
 // keys, else 0.
 uint32_t civ3::ui::radio_list_key_down(rc::Cpu& c, Form self, uint32_t key) {
-	const RadioList r = RadioList::from_form(Form(c, self.addr));
+	const RadioList r = RadioList::from_form(self);
 	const Choices l = of(r);
 	dispatch_to_parent(c, l);
 	const ListBoxBase p = l.part;
@@ -514,7 +514,7 @@ CIV3_ADAPTER(radio_list_key_down, civ3::ui::radio_list_key_down);
 // the form's event hook 14 told (its slot 0x1c), or none over the chosen
 // row; the form refreshed where that changed anything.
 uint32_t civ3::ui::radio_list_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y) {
-	const RadioList r = RadioList::from_form(Form(c, self.addr));
+	const RadioList r = RadioList::from_form(self);
 	const Choices l = of(r);
 	if (!radio_row_at(c, l, y)) return 0;
 	const ListBoxBase p = l.part;

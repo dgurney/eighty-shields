@@ -27,8 +27,8 @@ int32_t hit(rc::Cpu& c, RegionMap map, int32_t x, int32_t y,
 	for (int32_t i = map.count(); i > 0;) {
 		const RegionEntry entry = map.entries()[--i];
 		if (!rect_contains(c, x, y, entry.rect())) continue;
-		if (id.addr) deref(c, id) = static_cast<uint32_t>(entry.id().get());
-		if (detail.addr) deref(c, detail) = static_cast<uint32_t>(entry.detail().get());
+		if (id) deref(c, id) = static_cast<uint32_t>(entry.id().get());
+		if (detail) deref(c, detail) = static_cast<uint32_t>(entry.detail().get());
 		if (rect) {
 			rect.left() = entry.rect().left();
 			rect.top() = entry.rect().top();
@@ -71,23 +71,24 @@ void region_entry_destruct(rc::Cpu& c, RegionEntry entry) {
 	direct<region_entry_clear>(c, entry);
 }
 
-uint32_t region_entry_delete(rc::Cpu& c, RegionEntry entry, uint8_t flags) {
-	uint32_t block = entry.addr;
+gaddr<void> region_entry_delete(rc::Cpu& c, RegionEntry entry, uint8_t flags) {
+	Bytes block = civ3::bytes_of(entry);
 	if (flags & 2) {
-		block -= sizeof(int32_t);
-		const int32_t count = Bytes(c, block).at<int32_t>(0).get();
-		direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>{entry.addr}, elem_size<RegionEntry>, count,
-		                                          code_of<&region_entry_destruct>().addr);
+		// new[]'s block: the count in the dword before the entries.
+		block = block - sizeof(int32_t);
+		const int32_t count = block.at<int32_t>(0).get();
+		direct<crt::eh_vector_destructor_iterator>(c, entry.ptr(), elem_size<RegionEntry>, count,
+		                                          code_of<&region_entry_destruct>());
 	} else direct<region_entry_destruct>(c, entry);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>{block});
-	return block;
+	if (flags & 1) direct<crt::operator_delete>(c, block.ptr());
+	return block.ptr();
 }
 
 void region_map_initialize(rc::Cpu& c, RegionMap map) {
 	map.capacity() = 0;
 	map.count() = 0;
-	map.entries() = 0;
-	map.owner() = 0;
+	map.entries() = nullptr;
+	map.owner() = nullptr;
 	map.font() = 0;
 	map.unused_14() = 0;
 	map.color() = -1;
@@ -122,22 +123,21 @@ void table_destruct(rc::Cpu& c, RegionMap map) {
 namespace {
 gaddr<RegionEntry> allocate(rc::Cpu& c, uint32_t count) {
 	const gaddr<void> block = direct<crt::operator_new>(c, count * elem_size<RegionEntry> + sizeof(int32_t));
-	if (!block.addr) return {0};
+	if (!block) return nullptr;
 	Bytes(c, block).at<int32_t>(0) = static_cast<int32_t>(count);
 	const gaddr<RegionEntry> result = (Bytes(c, block) + sizeof(int32_t)).ptr<RegionEntry>();
 	direct<crt::eh_vector_constructor_iterator>(c, result.as<void>(), elem_size<RegionEntry>,
 	                                          static_cast<int32_t>(count),
-	                                          code_of<&region_entry_construct>().addr,
-	                                          code_of<&region_entry_destruct>().addr);
+	                                          code_of<&region_entry_construct>(),
+	                                          code_of<&region_entry_destruct>());
 	// The constructor sets the vtable and the tooltip: the rectangle, the
 	// detail and the id keep what the block held, which may be pointers into
 	// frames that are gone (a freed block's). Nothing reads an entry past the
 	// map's count (hit and region_map_grow stop at it, and show_tip's index
 	// is hit's) before region_map_add writes them all.
-	const Array<RegionEntry, 0> entries(Bytes(c, result).mem, result.addr);
 	for (uint32_t i = 0; i < count; ++i)
 		for (uint32_t at = offsetof(RegionEntryLayout, rect); at < offsetof(RegionEntryLayout, tooltip); at += sizeof(uint32_t))
-			frame_pointer_left(c, entries[i].addr + at);
+			frame_pointer_left(c, Bytes(c, result.plus(static_cast<int32_t>(i))) + at);
 	return result;
 }
 }
@@ -145,8 +145,8 @@ gaddr<RegionEntry> allocate(rc::Cpu& c, uint32_t count) {
 void region_map_reset(rc::Cpu& c, RegionMap map, uint32_t capacity) {
 	direct<region_map_clear>(c, map);
 	const gaddr<RegionEntry> array = allocate(c, capacity);
-	map.entries().set(array.addr);
-	if (array.addr) {
+	map.entries().set(array);
+	if (array) {
 		map.capacity() = static_cast<int32_t>(capacity);
 		map.count() = 0;
 	}
@@ -155,9 +155,8 @@ void region_map_reset(rc::Cpu& c, RegionMap map, uint32_t capacity) {
 void region_map_grow(rc::Cpu& c, RegionMap map) {
 	map.capacity() += 10;
 	const gaddr<RegionEntry> array = allocate(c, map.capacity());
-	const Array<RegionEntry, 0> entries(map.mem, array.addr);
 	for (int32_t i = 0; i < map.count(); ++i) {
-		const RegionEntry old = map.entries()[i], next = entries[i];
+		const RegionEntry old = map.entries()[i], next(c, array.plus(i));
 		next.rect().left() = old.rect().left();
 		next.rect().top() = old.rect().top();
 		next.rect().right() = old.rect().right();
@@ -171,7 +170,7 @@ void region_map_grow(rc::Cpu& c, RegionMap map) {
 	region_entries_moving(c) = 1;
 	if (map.entries()) map.entries()[0].delete_with(c, 3u);
 	region_entries_moving(c) = 0;
-	map.entries().set(array.addr);
+	map.entries().set(array);
 }
 
 int32_t region_map_add(rc::Cpu& c, RegionMap map, int32_t id, int32_t detail,
@@ -187,12 +186,12 @@ int32_t region_map_add(rc::Cpu& c, RegionMap map, int32_t id, int32_t detail,
 	entry.rect().bottom() = static_cast<int32_t>(static_cast<uint32_t>(y) + static_cast<uint32_t>(height));
 	entry.id() = id;
 	entry.detail() = detail;
-	if (tooltip.addr) {
+	if (tooltip) {
 		const Bytes source(c, tooltip);
 		const uint32_t bytes = static_cast<uint32_t>(source.str().size()) + 1;
 		const gaddr<void> copy = direct<crt::malloc>(c, bytes);
-		entry.tooltip().set(copy.addr);
-		if (!copy.addr) return 4;
+		entry.tooltip().set(copy.as<int8_t>());
+		if (!copy) return 4;
 		Bytes(c, copy).copy(source, bytes);
 	}
 	return index;
@@ -217,34 +216,34 @@ void region_map_show_tip(rc::Cpu& c, RegionMap map, int32_t index) {
 	rect.bottom() = entry.rect().bottom();
 	x.set(0);
 	y.set(0);
-	civ3::direct_at<civ3::engine::window_to_screen>(c, 0x20, civ3::Window(c, map.owner()), x.ptr().addr,
-		y.ptr().addr);
+	civ3::direct_at<civ3::engine::window_to_screen>(c, 0x20, civ3::Window(c, map.owner()), x.ptr(),
+		y.ptr());
 	const int32_t dx = x.get(), dy = y.get();
 	rect.left() += dx;
 	rect.top() += dy;
 	rect.right() += dx;
 	rect.bottom() += dy;
-	uint32_t font = map.font();
+	gaddr<DrawingFont> font = map.font();
 	if (!font) font = region_tip_font(c).get();
 	if (!font) font = default_font_ptr(c).get();
 	engine::window_system(c).tooltip_font().set(font);
 	engine::window_system(c).tooltip_background() = static_cast<uint32_t>(map.color().get());
 	text_back_color(c) = map.background().get();
 	civ3::direct_at<civ3::engine::window_show_tip>(c, 0x20, civ3::Window(c, map.owner()),
-		static_cast<uint32_t>(entry.tooltip().get()), civ3::UiRect(c, rect.addr));
+		entry.tooltip().get().as<char>(), rect);
 }
 
 // hover(id, detail, owner): the pointer over the entry of `id` and
 // `detail`, in `owner`: the timer started that shows its tooltip, if it has
 // one, and the entry noted. The owner is kept also without one.
-void region_map_hover(rc::Cpu& c, RegionMap map, int32_t id, int32_t detail, uint32_t owner) {
+void region_map_hover(rc::Cpu& c, RegionMap map, int32_t id, int32_t detail, Window owner) {
 	map.owner() = owner;
 	for (int32_t i = 0; i < map.count(); ++i) {
 		const RegionEntry entry = map.entries()[i];
 		if (entry.id() != id || entry.detail() != detail) continue;
 		if (entry.tooltip()) {
 			civ3::direct<civ3::engine::timer_configure_method>(c, map.timer(),
-				civ3::TimerMethod(code_of<&region_map_timer>().addr), static_cast<uint32_t>(i), map.addr,
+				civ3::timer_method<&region_map_timer>(), static_cast<uint32_t>(i), map,
 				map.hover_delay(), 5);
 			civ3::direct<civ3::engine::timer_start_window>(c, map.timer());
 		}
@@ -264,10 +263,10 @@ void region_map_hide_tip(rc::Cpu& c, RegionMap map) {
 	map.hover_detail() = -1;
 }
 
-uint32_t table_delete(rc::Cpu& c, RegionMap map, uint8_t flags) {
+RegionMap table_delete(rc::Cpu& c, RegionMap map, uint8_t flags) {
 	direct<table_destruct>(c, map);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(map.addr));
-	return map.addr;
+	if (flags & 1) direct<crt::operator_delete>(c, map.ptr());
+	return map;
 }
 
 // The hover timer's callback (index, map).

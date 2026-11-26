@@ -65,8 +65,8 @@ struct GamespyStaging : View<GamespyStaging, GamespyStagingLayout> {
 	CIV3_FIELDS(form, button, sprite_c48, sprites_c74, sprites_cf8, sprites_d7c, sprite_e00, pickers, chat_field, scroll,
 	            buttons)
 
-	TextField chat_text() const { return {mem, addr + static_cast<uint32_t>(offsetof(GamespyStagingLayout, chat_field))}; }
-	ScrollBar scroll_bar() const { return {mem, addr + static_cast<uint32_t>(offsetof(GamespyStagingLayout, scroll))}; }
+	TextField chat_text() const { return member_at<TextField>(static_cast<uint32_t>(offsetof(GamespyStagingLayout, chat_field))); }
+	ScrollBar scroll_bar() const { return member_at<ScrollBar>(static_cast<uint32_t>(offsetof(GamespyStagingLayout, scroll))); }
 };
 
 CIV3_GLOBAL(the_gamespy_staging, gamespy_staging, GamespyStaging);
@@ -86,8 +86,8 @@ void gamespy_staging_destruct(rc::Cpu& c, GamespyStaging self);
 // The deleting destructor (its vtable's slot 0, 0x004968c0) and the same
 // from its surface's (0x004997e0), and the static constructor (0x00496720)
 // and destructor (0x00496b70) of the global.
-uint32_t gamespy_staging_delete(rc::Cpu& c, GamespyStaging self, int32_t flags);
-uint32_t gamespy_staging_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t flags);
+GamespyStaging gamespy_staging_delete(rc::Cpu& c, GamespyStaging self, int32_t flags);
+GamespyStaging gamespy_staging_delete_from_surface(rc::Cpu& c, Surface surface, int32_t flags);
 int32_t gamespy_staging_static_initialize(rc::Cpu& c);
 void gamespy_staging_static_destroy(rc::Cpu& c);
 

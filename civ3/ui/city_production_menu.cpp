@@ -45,7 +45,7 @@ constexpr uint32_t unit_link = 9;
 // What a city that makes no shields takes to build anything.
 constexpr int32_t never = 9999;
 
-void append(rc::Cpu& c, gaddr<const char> text) { Bytes(c, temp_str(c).addr).strcat(Bytes(c, text)); }
+void append(rc::Cpu& c, gaddr<const char> text) { civ3::bytes_of(temp_str(c)).strcat(Bytes(c, text)); }
 
 int32_t unit_count(const rc::Cpu& c) { return s32(static_cast<uint32_t>(civ3::the_scenario(c).unit_type_count().get())); }
 int32_t building_count(const rc::Cpu& c) { return s32(static_cast<uint32_t>(civ3::the_scenario(c).building_count().get())); }
@@ -54,22 +54,22 @@ int32_t building_count(const rc::Cpu& c) { return s32(static_cast<uint32_t>(civ3
 // " (3turns)", or " (3 turns)" with a space after the digits, which the
 // picker has in its order's unit's item and its improvements' (not in its
 // order's improvement's or its units').
-void item_text(rc::Cpu& c, uint32_t name) {
+void item_text(rc::Cpu& c, gaddr<char> name) {
 	civ3::temp_str(c).bytes()[0] = 0;
 	append(c, name);
 }
 void item_turns(rc::Cpu& c, uint32_t depth, int32_t turns, bool spaced) {
 	if (turns == never) return;
-	append(c, ::civ3::source_literals::str_space.ptr().addr);
-	append(c, ::civ3::source_literals::str_open_paren.ptr().addr);
+	append(c, ::civ3::source_literals::str_space.ptr());
+	append(c, ::civ3::source_literals::str_open_paren.ptr());
 	char digits[16];
 	*std::to_chars(digits, digits + sizeof digits - 1, turns).ptr = 0;
-	Bytes(c, temp_str(c).addr).strcat(digits);
-	if (spaced) append(c, ::civ3::source_literals::str_space.ptr().addr);
+	civ3::bytes_of(temp_str(c)).strcat(digits);
+	if (spaced) append(c, ::civ3::source_literals::str_space.ptr());
 	const uint32_t label = turns != 1 ? labels::turns : labels::turn;
 	append(c, direct_at<engine::text_buffer_check_ptr>(c, depth, the_text_buffer(c),
 		text_labels(c)[label / sizeof(uint32_t)].get()).as<const char>());
-	append(c, ::civ3::source_literals::str_close_paren.ptr().addr);
+	append(c, ::civ3::source_literals::str_close_paren.ptr());
 }
 
 // The improvements in the menus' order: the plain ones, those of the
@@ -78,38 +78,38 @@ void item_turns(rc::Cpu& c, uint32_t depth, int32_t turns, bool spaced) {
 template <typename Offer>
 void each_improvement(rc::Cpu& c, Offer offer) {
 	using Building = biq::Building;
-	const Ptr<Building> buildings = civ3::the_scenario(c).buildings();
+	const civ3::gaddr<Building> buildings = civ3::the_scenario(c).buildings().get();
 	const auto plain = [&](const Building b) {
 		return !(b.characteristics() & Building::wonder) && !(b.characteristics() & Building::small_wonder) &&
 		       b.spaceship_part() == -1;
 	};
 	for (int32_t b = 0; b < building_count(c); ++b)
-		if (plain(buildings[u32(b)]) && !(buildings[u32(b)].flags() & Building::capitalization)) offer(b);
+		if (plain(Building(c, buildings.plus(b))) && !(Building(c, buildings.plus(b)).flags() & Building::capitalization)) offer(b);
 	for (int32_t b = 0; b < building_count(c); ++b)
-		if (plain(buildings[u32(b)]) && (buildings[u32(b)].flags() & Building::capitalization)) offer(b);
+		if (plain(Building(c, buildings.plus(b))) && (Building(c, buildings.plus(b)).flags() & Building::capitalization)) offer(b);
 	for (int32_t b = 0; b < building_count(c); ++b)
-		if ((buildings[u32(b)].characteristics() & Building::wonder) && buildings[u32(b)].spaceship_part() == -1)
+		if ((Building(c, buildings.plus(b)).characteristics() & Building::wonder) && Building(c, buildings.plus(b)).spaceship_part() == -1)
 			offer(b);
 	for (int32_t b = 0; b < building_count(c); ++b)
-		if ((buildings[u32(b)].characteristics() & Building::small_wonder) && buildings[u32(b)].spaceship_part() == -1)
+		if ((Building(c, buildings.plus(b)).characteristics() & Building::small_wonder) && Building(c, buildings.plus(b)).spaceship_part() == -1)
 			offer(b);
 	for (int32_t b = 0; b < building_count(c); ++b)
-		if (buildings[u32(b)].spaceship_part() != -1) offer(b);
+		if (Building(c, buildings.plus(b)).spaceship_part() != -1) offer(b);
 }
 
 // The unit types in the menus' order: by era (of their tech; none's the
 // first), land, sea and air in each, each offered to `offer`.
 template <typename Offer>
 void each_unit_type(rc::Cpu& c, Offer offer) {
-	const Ptr<biq::UnitType> types = civ3::the_scenario(c).unit_types();
-	const Ptr<biq::Tech> techs = civ3::the_scenario(c).techs();
+	const civ3::gaddr<biq::UnitType> types = civ3::the_scenario(c).unit_types().get();
+	const civ3::gaddr<biq::Tech> techs = civ3::the_scenario(c).techs().get();
 	for (int32_t era = 0; era < 4; ++era) {
 		for (const int32_t kind : {biq::UnitType::land, biq::UnitType::sea, biq::UnitType::air}) {
 			for (int32_t t = 0; t < unit_count(c); ++t) {
-				const biq::UnitType type = types[u32(t)];
+				const biq::UnitType type = biq::UnitType(c, types.plus(t));
 				if (type.unit_class() != kind) continue;
 				const int32_t tech = type.required_tech();
-				if (tech == -1 ? era != 0 : techs[u32(tech)].era() != era) continue;
+				if (tech == -1 ? era != 0 : biq::Tech(c, techs.plus(tech)).era() != era) continue;
 				offer(t);
 			}
 		}
@@ -125,35 +125,35 @@ struct Menu {
 	int32_t order_type() const { return frame.local<int32_t>(order_type_at); }
 	int32_t order_id() const { return frame.local<int32_t>(order_id_at); }
 
-	void text(uint32_t name) { item_text(c, name); }
+	void text(gaddr<char> name) { item_text(c, name); }
 	void turns(int32_t turns) { item_turns(c, depth, turns, false); }
 
-	void add(int32_t link, uint32_t icon) {
-		direct_at<context_menu_add_item>(c, depth, menu, link, gaddr<int8_t>(civ3::temp_str(c).addr), false, s32(icon));
+	void add(int32_t link, Sprite icon) {
+		direct_at<context_menu_add_item>(c, depth, menu, link, civ3::temp_str(c).ptr().as<int8_t>(), false, icon);
 	}
 
 	// A unit's item: its icon of the city's owner's kind in the screen
 	// player's colours.
 	void unit(int32_t t) {
 		const biq::UnitType type = civ3::the_scenario(c).unit_types()[u32(t)];
-		text(type.name().addr);
+		text(type.name().ptr());
 		const int32_t link = direct_at<civilopedia_link>(c, depth, civ3::the_civilopedia(c), t, s32(unit_link));
 		turns(direct_at<cities::turns_to_build>(c, depth, city, int32_t{City::unit}, t, true));
 		const uint32_t index = static_cast<uint32_t>(civ3::direct_at<civ3::units::icon_index>(c, depth, t,
 			static_cast<int32_t>(city.owner()), 0));
 		const Sprite icon = the_unit_icons(c)[index];
 		const int32_t scheme = player(c, static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get())).colour();
-		recolour_icon(c, depth, player_palette(c, scheme), icon, frame.local<uint8_t[0x40 * 3]>(colours_at).addr);
-		add(link, icon.addr);
+		recolour_icon(c, depth, player_palette(c, scheme), icon, frame.local<uint8_t[0x40 * 3]>(colours_at).ptr());
+		add(link, icon);
 	}
 
 	void building(int32_t b) {
 		const biq::Building record = civ3::the_scenario(c).buildings()[u32(b)];
-		text(record.name().addr);
+		text(record.name().ptr());
 		const uint32_t kind = direct_at<biq::building::civilopedia_kind>(c, depth, u32(b));
 		const int32_t link = direct_at<civilopedia_link>(c, depth, civ3::the_civilopedia(c), b, s32(kind));
 		turns(direct_at<cities::turns_to_build>(c, depth, city, int32_t{City::improvement}, b, true));
-		add(link, direct_at<city_form_building_icon>(c, depth, civ3::the_city_form(c), b, false).addr);
+		add(link, direct_at<city_form_building_icon>(c, depth, civ3::the_city_form(c), b, false));
 	}
 
 	// Whether `id` of `type` is the city's order, which comes first.
@@ -164,7 +164,7 @@ struct Menu {
 
 void city_production_menu(rc::Cpu& c, City city, ContextMenu menu) {
 	Menu m{c, city, menu, Frame(c)};
-	direct_at<context_menu_create>(c, depth, m.menu, 0u);
+	direct_at<context_menu_create>(c, depth, m.menu, nullptr);
 	civ3::direct_at<civ3::cities::get_order>(c, depth, m.city, m.frame.local<int32_t>(order_type_at).ptr(),
 		m.frame.local<int32_t>(order_id_at).ptr());
 	if (m.order_type() == City::unit) m.unit(m.order_id());
@@ -189,16 +189,16 @@ void city_production_picker(rc::Cpu& c, City city, Picker picker) {
 	direct_at<cities::get_order>(c, depth, city, order_type.ptr(), order_id.ptr());
 	const int32_t type = order_type, id = order_id;
 	const Civilopedia pedia = civ3::the_civilopedia(c);
-	const auto add = [&](int32_t link) { direct_at<picker_add>(c, depth, picker, temp_str(c).addr, link); };
+	const auto add = [&](int32_t link) { direct_at<picker_add>(c, depth, picker, temp_str(c).ptr(), link); };
 	const auto unit = [&](int32_t t, bool spaced) {
-		item_text(c, civ3::the_scenario(c).unit_types()[u32(t)].name().addr);
+		item_text(c, civ3::the_scenario(c).unit_types()[u32(t)].name().ptr());
 		const int32_t link = direct_at<civilopedia_link>(c, depth, pedia, t, s32(unit_link));
 		item_turns(c, depth, direct_at<cities::turns_to_build>(c, depth, city, int32_t{City::unit}, t, true), spaced);
 		add(link);
 		return link;
 	};
 	const auto building = [&](int32_t b, bool spaced) {
-		item_text(c, civ3::the_scenario(c).buildings()[u32(b)].name().addr);
+		item_text(c, civ3::the_scenario(c).buildings()[u32(b)].name().ptr());
 		const uint32_t kind = direct_at<biq::building::civilopedia_kind>(c, depth, u32(b));
 		const int32_t link = direct_at<civilopedia_link>(c, depth, pedia, b, s32(kind));
 		item_turns(c, depth, direct_at<cities::turns_to_build>(c, depth, city, int32_t{City::improvement}, b, true), spaced);
@@ -209,7 +209,7 @@ void city_production_picker(rc::Cpu& c, City city, Picker picker) {
 	int32_t chosen = -1;
 	if (type == City::unit) chosen = unit(id, true);
 	else if (type == City::improvement) chosen = building(id, false);
-	civ3::direct_at<civ3::ui::picker_select>(c, depth, civ3::Picker(c, picker.addr), chosen);
+	civ3::direct_at<civ3::ui::picker_select>(c, depth, picker, chosen);
 	each_unit_type(c, [&](int32_t t) {
 		if (type == City::unit && t == id) return;
 		if (!direct_at<cities::can_build_unit>(c, depth, city, t, true, 0, 0u)) return;

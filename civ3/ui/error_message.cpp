@@ -62,20 +62,20 @@ uint32_t civ3::ui::error_message(rc::Cpu& c, gaddr<const char> key, int32_t code
 		const auto name = mp_player::player_records(c)[name_slot].name();
 		for (uint32_t k = 0; k < mp_setup::slots; ++k) {
 			if (mp_setup::slot_words(c)[0][k]) continue;
-			Bytes(c, mp_setup::slot_names(c)[k].addr).strcpy(Bytes(c, name.addr));
+			civ3::bytes_of(mp_setup::slot_names(c)[k]).strcpy(civ3::bytes_of(name));
 			mp_setup::slot_words(c)[0][k] = word;
 			mp_setup::slot_words(c)[1][k] = 0;
 			break;
 		}
 	}
-	popup.popup().set_script_text_at(c, depth, script_path(c).addr, key, -1, 0, 0, 0);
+	popup.popup().set_script_text_at(c, depth, script_path(c).ptr(), key, -1, 0, 0u, 0u);
 	civ3::temp_str(c).bytes()[0] = 0;
-	const uint32_t label = Bytes(c, civ3::text_labels(c).get()).at<uint32_t>(label_fatal).get();
-	const uint32_t text = civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
-		civ3::StringPool(c, civ3::the_text_buffer(c).addr), label).addr;
-	Bytes(c, civ3::temp_str(c).addr).strcpy(Bytes(c, text));
-	civ3::direct_at<civ3::ui::popup_add_text>(c, depth, civ3::Popup(c, popup.addr), civ3::temp_str(c).addr, false);
-	civ3::direct_at<civ3::ui::popup_show>(c, depth, civ3::Popup(c, popup.addr), 0, 0);
+	const gaddr<const char> label = civ3::text_labels(c)[label_fatal / sizeof(gaddr<const char>)].get();
+	const gaddr<char> text = civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
+		civ3::the_text_buffer(c), label);
+	civ3::bytes_of(civ3::temp_str(c)).strcpy(Bytes(c, text));
+	civ3::direct_at<civ3::ui::popup_add_text>(c, depth, popup.as<civ3::Popup>(), civ3::temp_str(c).ptr(), false);
+	civ3::direct_at<civ3::ui::popup_show>(c, depth, popup.as<civ3::Popup>(), 0, 0);
 	civ3::direct_at<civ3::ui::game_shutdown>(c, depth);
 	civ3::direct_at<civ3::crt::exit>(c, depth, static_cast<uint32_t>(code));
 	return 0;

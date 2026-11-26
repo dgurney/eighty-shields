@@ -44,24 +44,23 @@ int32_t moves_left(rc::Cpu& c, Unit u, uint32_t depth) {
 // The script's keys of why a step was not taken (units::step's results 3 to
 // 8): the conquest of a city by a fight or by land, a step that needs an
 // amphibious unit, a non-combatant's and the blitz's limit.
-uint32_t step_message(int32_t result) {
+gaddr<const char> step_message(int32_t result) {
 	switch (result) {
-	case 3: return ::civ3::source_literals::str_combatconquer.ptr().addr;
-	case 4: return ::civ3::source_literals::str_landconquer.ptr().addr;
-	case 5: case 6: return ::civ3::source_literals::str_notamphib.ptr().addr;
-	case 7: return ::civ3::source_literals::str_noncombatant.ptr().addr;
-	case 8: return ::civ3::source_literals::str_blitzlimit.ptr().addr;
+	case 3: return ::civ3::source_literals::str_combatconquer.ptr();
+	case 4: return ::civ3::source_literals::str_landconquer.ptr();
+	case 5: case 6: return ::civ3::source_literals::str_notamphib.ptr();
+	case 7: return ::civ3::source_literals::str_noncombatant.ptr();
+	case 8: return ::civ3::source_literals::str_blitzlimit.ptr();
 	default: return 0;
 	}
 }
 
 // The world's unit list's unit of `id`, as the originals inline its look-up
 // where they know the id is not negative.
-uint32_t listed_unit(rc::Cpu& c, int32_t id) {
+gaddr<Unit> listed_unit(rc::Cpu& c, int32_t id) {
 	const IdList units = the_unit_list(c);
-	if (!units.slots().get() || id > units.last()) return 0;
-	const uint32_t item = units.slots()[u32(id)].item();
-	return item ? item - IdList::item_base : 0;
+	if (!units.slots().get() || id > units.last()) return nullptr;
+	return units.slots()[u32(id)].object_address().as<Unit>();
 }
 
 } // namespace
@@ -73,7 +72,7 @@ uint8_t main_screen_move_unit(rc::Cpu& c, MainScreen self, Unit u, int32_t direc
 	// the frame where the original has it (its holder at 0x10).
 	constexpr uint32_t depth = 0x24;
 	const TileHolders holders = Frame(c).local<TileHolders>(0x14);
-	civ3::direct_at<civ3::units::holders_toward>(c, depth, u, direction, holders.addr);
+	civ3::direct_at<civ3::units::holders_toward>(c, depth, u, direction, holders.ptr());
 	int32_t result = direct_at<units::can_move_to_adjacent_tile>(c, depth, u, direction, false);
 	// 9: a step into a player's territory or units, which the screen player
 	// confirms as a war outside a network game.
@@ -88,10 +87,10 @@ uint8_t main_screen_move_unit(rc::Cpu& c, MainScreen self, Unit u, int32_t direc
 		// Its last argument as the caller gave it.
 		result = direct_at<units::step>(c, depth, u, direction, false, 0, no_ask != 0);
 		if (u.x() == x && u.y() == y && moves_left(c, u, depth) > 0)
-			::civ3::Window(c, self.main_gui().addr).refresh_at(c, depth);
+			civ3::cast<::civ3::Window>(c, self.main_gui()).refresh_at(c, depth);
 	}
 	if (u.owner() == civ3::the_main_screen(c).screen_player())
-		if (const uint32_t key = step_message(result))
+		if (const gaddr<const char> key = step_message(result))
 			direct_at<main_screen_map_message>(c, depth, self, u.x(), u.y(), gaddr<const char>(key), 0);
 	return 1;
 }
@@ -139,7 +138,7 @@ uint8_t main_screen_create_unit(rc::Cpu& c, MainScreen self, int32_t x, int32_t 
 	if (!u) return 0;
 	u.experience() = self.debug_experience();
 	direct<main_screen_draw_tile>(c, self, x, y, 1, 0);
-	if (u.owner() == self.screen_player()) direct<main_screen_select_unit>(c, self, u.addr, 0u);
+	if (u.owner() == self.screen_player()) direct<main_screen_select_unit>(c, self, u, 0u);
 	// A player not in the game yet joins it: tested by its civilization's
 	// bit, set by its index's, and its race's.
 	const Game game = the_game(c);
@@ -175,16 +174,16 @@ void main_screen_join(rc::Cpu& c, MainScreen self, Unit u, int32_t x, int32_t y,
 		direct_at<main_screen_move_unit>(c, depth, the_main_screen(c), u, direction, 1u);
 	}
 	if (direct_at<map::in_bounds>(c, depth, the_map(c), ox, oy)) {
-		const units::Stack stack{c, next.addr};
+		const units::Stack stack{c, next.ptr()};
 		for (int32_t id = stack.first(direct_at<map::tile_at>(c, depth, ox, oy), depth); id != -1; id = stack.after()) {
-			const Unit v(c, the_unit_list(c).object(id));
+			const Unit v(c, the_unit_list(c).object(id).as<Unit>());
 			if (!v || v == u || moves_left(c, v, depth) <= 0 || type_of(c, v.type()).unit_class() != unit_class || v.container() != -1 ||
 			    (like && v.type() != u.type()) || v.state() != 0 || v.x() != ox || v.y() != oy)
 				continue;
 			if (direction == -1) {
 				v.group_move() = 1;
 				direct_at<units::release_escorters>(c, depth, v);
-				direct_at<units::release_escorters>(c, depth, Unit(c, the_unit_list(c).object(previous)));
+				direct_at<units::release_escorters>(c, depth, Unit(c, the_unit_list(c).object(previous).as<Unit>()));
 				direct_at<units::set_escortee>(c, depth, Unit(c, listed_unit(c, id)), previous);
 				direct_at<engine::debug_trace>(c, depth);
 			} else {
@@ -198,7 +197,7 @@ void main_screen_join(rc::Cpu& c, MainScreen self, Unit u, int32_t x, int32_t y,
 		u.take_turn_at(c, depth);
 	}
 	civ3::direct_at<civ3::ui::main_gui_reset_group_buttons>(c, depth,
-		civ3::MainGui(c, self.main_gui().addr));
+		civ3::cast<civ3::MainGui>(c, self.main_gui()));
 }
 
 void main_screen_join_air(rc::Cpu& c, MainScreen self, Unit u, int32_t x, int32_t y, uint8_t like) {
@@ -210,9 +209,9 @@ void main_screen_join_air(rc::Cpu& c, MainScreen self, Unit u, int32_t x, int32_
 	// of its class, in no army and have no orders (of its type with `like`)
 	// rebase with it.
 	if (direct_at<map::in_bounds>(c, depth, the_map(c), ux, uy)) {
-		const units::Stack stack{c, next.addr};
+		const units::Stack stack{c, next.ptr()};
 		for (int32_t id = stack.first(direct_at<map::tile_at>(c, depth, ux, uy), depth); id != -1; id = stack.after()) {
-			const Unit v(c, the_unit_list(c).object(id));
+			const Unit v(c, the_unit_list(c).object(id).as<Unit>());
 			if (!direct_at<units::check_rebase_target>(c, depth, v, x, y) || !v || moves_left(c, v, depth) <= 0) continue;
 			if (type_of(c, v.type()).unit_class() != type_of(c, u.type()).unit_class()) continue;
 			if (direct_at<units::containing_army>(c, depth, v) || (like && v.type() != u.type()) || v.state() != 0) continue;
@@ -220,7 +219,7 @@ void main_screen_join_air(rc::Cpu& c, MainScreen self, Unit u, int32_t x, int32_
 		}
 	}
 	civ3::direct_at<civ3::ui::main_gui_reset_group_buttons>(c, depth,
-		civ3::MainGui(c, self.main_gui().addr));
+		civ3::cast<civ3::MainGui>(c, self.main_gui()));
 }
 
 void main_screen_draw_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t, int32_t) {

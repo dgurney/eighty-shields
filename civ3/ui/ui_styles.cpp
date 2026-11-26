@@ -37,7 +37,7 @@ CIV3_GLOBAL(popup_player_list, popup_player_list, uint32_t);
 uint32_t rgb(rc::Cpu& c, uint32_t r, uint32_t g, uint32_t b) { return civ3::direct<civ3::engine::color_from_rgb>(c,
 	r, g, b); }
 
-uint32_t font(rc::Cpu& c, uint32_t size, uint32_t style) {
+civ3::DrawingFont font(rc::Cpu& c, uint32_t size, uint32_t style) {
 	return civ3::direct<civ3::engine::font_table_get>(c, civ3::font_table(c),
 		static_cast<int32_t>(size), static_cast<int32_t>(style));
 }
@@ -45,7 +45,7 @@ uint32_t font(rc::Cpu& c, uint32_t size, uint32_t style) {
 // The fonts' slots (globals::fonts) that the popups and lists take: the 16
 // pixel ones that fonts_init makes, plain (24 and 22), bold (19 and 15),
 // italic (20 and 16) and underlined (12).
-uint32_t slot(const rc::Cpu& c, uint32_t k) { return ui_font_slots(c)[k].get(); }
+civ3::gaddr<civ3::DrawingFont> slot(const rc::Cpu& c, uint32_t k) { return ui_font_slots(c)[k].get(); }
 
 constexpr uint32_t none = 0xffffffff;
 constexpr uint32_t key = 0x80000000;  // the colour key's flag alone: black
@@ -57,7 +57,7 @@ constexpr uint32_t key = 0x80000000;  // the colour key's flag alone: black
 // underline, 0x1003c2e1 to 0x1003c30e); its callers push a third argument,
 // which it does not read.
 civ3::DrawingFont civ3::ui::font_get(rc::Cpu& c, int32_t size, int32_t style) {
-	return DrawingFont(c, font(c, static_cast<uint32_t>(size), static_cast<uint32_t>(style)));
+	return font(c, static_cast<uint32_t>(size), static_cast<uint32_t>(style));
 }
 CIV3_ADAPTER(font_get, civ3::ui::font_get);
 
@@ -132,7 +132,7 @@ void civ3::ui::ui_styles_init(rc::Cpu& c) {
 	frame.title_height() = the_window_metrics(c).title_height().get();
 	frame.bottom_border() = 3;
 	frame.border() = 3;
-	engine::window_system(c).tooltip_font().set(font(c, 0xc, 0));
+	engine::window_system(c).tooltip_font().set(font(c, 0xc, 0).ptr());
 
 	// The controls' and buttons'.
 	const ControlSettings settings = the_control_settings(c);
@@ -145,9 +145,9 @@ void civ3::ui::ui_styles_init(rc::Cpu& c) {
 		1, 1);
 	settings.setting_5fc() = static_cast<int32_t>(rgb(c, 0xb4, 0xb4, 0xb4));
 	defaults.setting_60c() = static_cast<int32_t>(rgb(c, 0, 0, 0));
-	civ3::direct<civ3::ui::button_set_default_fonts>(c, civ3::DrawingFont(c, font(c, 0xc, 0)), 0, 0);
+	civ3::direct<civ3::ui::button_set_default_fonts>(c, font(c, 0xc, 0), nullptr, nullptr);
 	defaults.setting_610() = static_cast<int32_t>(rgb(c, 0xed, 0x1c, 0x24));
-	region_tip_font(c).set(font(c, 0xc, 0));
+	region_tip_font(c).set(font(c, 0xc, 0).ptr());
 
 	// The context menus'.
 	const ContextMenuColors menu = the_context_menu_colors(c);
@@ -165,7 +165,7 @@ void civ3::ui::ui_styles_init(rc::Cpu& c) {
 	menu.frame_light() = static_cast<int32_t>(rgb(c, 0xad, 0xae, 0x94));
 	menu.frame_dark() = static_cast<int32_t>(edge);
 	context_menu_border(c) = 1;
-	context_menu_font(c).set(font(c, 0xe, 0));
+	context_menu_font(c).set(font(c, 0xe, 0).ptr());
 
 	// The list boxes'.
 	const uint32_t pink = rgb(c, 0xd9, 0x8d, 0x8d);
@@ -176,7 +176,7 @@ void civ3::ui::ui_styles_init(rc::Cpu& c) {
 	list_look.selected_fill() = rgb(c, 0x75, 0x4c, 0x24);
 	list_settings.selected_tint_percent() = 0;
 	list_look.selected_text() = static_cast<int32_t>(rgb(c, 0xed, 0x1c, 0x24));
-	list_settings.hover_sound().set(civ3::source_literals::str_mouseoverleft.ptr().addr);
+	list_settings.hover_sound().set(civ3::source_literals::str_mouseoverleft.ptr());
 
 	// The text fields'.
 	const edit_field::EditFieldStyle field_style = edit_field::the_edit_field_style(c);

@@ -185,7 +185,9 @@ Form queue_list_form(CityForm self) { return list_form(self.queue_list()); }
 
 // The production queue's window's surface, or none for none, as the casts
 // compile to.
-uint32_t queue_surface(CityForm self) { return self.queue_window().addr ? self.queue_window().surface().addr : 0; }
+Surface queue_surface(rc::Cpu& c, CityForm self) {
+	return self.queue_window() ? Surface(self.queue_window().surface()) : Surface::none(c);
+}
 
 // The type of the production list's row that its rows' cursor is on, its
 // item's tag (City::unit or City::improvement), or none without rows.
@@ -224,8 +226,8 @@ int32_t next_row(int32_t row) { return (row + 1) % 9; }
 // drawn and the draft button shown where the city can draft, then the
 // screen refreshed. The next city's walk clears the units' first row after
 // centring the map, the previous city's before.
-void go_to(rc::Cpu& c, CityForm self, uint32_t other, bool rows_first) {
-	::civ3::Window(c, self.queue_window().addr).close(c);
+void go_to(rc::Cpu& c, CityForm self, City other, bool rows_first) {
+	self.queue_window().as<::civ3::Window>().close(c);
 	direct<city_form_close_production>(c, self);
 	direct<city_form_close_queue>(c, self);
 	self.city() = other;
@@ -238,13 +240,13 @@ void go_to(rc::Cpu& c, CityForm self, uint32_t other, bool rows_first) {
 	if (!rows_first) self.first_unit_row() = 0;
 	if (city().order().type() == City::unit) load_unit_animation(c, self);
 	civ3::direct<civ3::ui::animator_run>(c, civ3::the_animator(c));
-	direct<city_draw_citizens>(c, City(c, self.city()), self.form().surface().addr, UiRect(c, self.citizens_box().addr), uint8_t{0});
+	direct<city_draw_citizens>(c, City(c, self.city()), self.form().surface(), civ3::cast<UiRect>(c, self.citizens_box()), uint8_t{0});
 	const Button draft = self.draft_button();
 	if (yes(static_cast<uint32_t>(civ3::direct<civ3::cities::can_draft>(c, civ3::City(c, self.city()), civ3::Citizen(c, 0)))) && controls_inline(c, city()))
-		::civ3::Window(c, draft.addr).open(c, 0);
+		draft.as<::civ3::Window>().open(c, 0);
 	else
-		::civ3::Window(c, draft.addr).close(c);
-	::civ3::Window(c, self.addr).refresh(c);
+		draft.as<::civ3::Window>().close(c);
+	self.as<::civ3::Window>().refresh(c);
 }
 
 // Whether the city list holds another city than `self`'s one: its count
@@ -253,9 +255,9 @@ bool more_than_one_city(const IdList& list) { return list.last() - list.free_cou
 
 // The city in slot `k` where it is the owner's, as the walks inline the
 // list's lookup.
-uint32_t owners_city(const IdList& list, int32_t k, uint8_t owner) {
-	const uint32_t city = list.object(k);
-	return city && City(list.mem, city).owner() == owner ? city : 0;
+City owners_city(const IdList& list, int32_t k, uint8_t owner) {
+	const City city = list.at_address<City>(list.object(k));
+	return city && city.owner() == owner ? city : list.at_address<City>(gaddr<City>(nullptr));
 }
 
 } // namespace
@@ -279,9 +281,9 @@ void city_form_center(rc::Cpu& c, CityForm self) {
 
 void city_form_close_queue(rc::Cpu& c, CityForm self) {
 	if (!self.queue_shown()) return;
-	::civ3::Window(c, queue_list_form(self).addr).close(c);
+	queue_list_form(self).as<::civ3::Window>().close(c);
 	self.queue_shown() = 0;
-	::civ3::Window(c, self.addr).refresh(c);
+	self.as<::civ3::Window>().refresh(c);
 }
 
 void city_form_close_production(rc::Cpu& c, CityForm self) {
@@ -289,17 +291,17 @@ void city_form_close_production(rc::Cpu& c, CityForm self) {
 	direct<tagged_list_box_clear_values>(c, self.production_list());
 	direct<list_box_clear>(c, self.production_list().box());
 	self.list_shown() = 0;
-	if (civ3::direct<civ3::engine::window_shown>(c, civ3::Window(c, queue_list_form(self).addr)) && self.queue_shown()) {
-		::civ3::Window(c, queue_list_form(self).addr).close(c);
+	if (civ3::direct<civ3::engine::window_shown>(c, queue_list_form(self).as<civ3::Window>()) && self.queue_shown()) {
+		queue_list_form(self).as<::civ3::Window>().close(c);
 		self.queue_shown() = 0;
-		::civ3::Window(c, self.addr).refresh(c);
+		self.as<::civ3::Window>().refresh(c);
 	}
 }
 
 void city_form_close(rc::Cpu& c, CityForm self) {
 	if (!self.open()) return;
 	self.open() = 0;
-	::civ3::Window(c, self.addr).close(c);
+	self.as<::civ3::Window>().close(c);
 	// The main screen as the screen found it.
 	civ3::the_scenario(c).map_zoomed() = city_form_kept_zoom(c).get();
 	if (self.city()) {
@@ -308,12 +310,12 @@ void city_form_close(rc::Cpu& c, CityForm self) {
 			int32_t{city.x()}, int32_t{city.y()}, 0, 1, 0);
 	}
 	civ3::direct<civ3::ui::animator_run>(c, civ3::the_animator(c));
-	::civ3::Window(c, self.queue_window().addr).close(c);
+	self.queue_window().as<::civ3::Window>().close(c);
 	if (self.list_shown()) {
 		direct<tagged_list_box_clear_values>(c, self.production_list());
 		direct<list_box_clear>(c, self.production_list().box());
 		self.list_shown() = 0;
-		if (civ3::direct<civ3::engine::window_shown>(c, civ3::Window(c, queue_list_form(self).addr))) direct<city_form_close_queue>(c, self);
+		if (civ3::direct<civ3::engine::window_shown>(c, queue_list_form(self).as<civ3::Window>())) direct<city_form_close_queue>(c, self);
 	}
 	direct<city_form_close_queue>(c, self);
 	self.city() = 0;
@@ -321,19 +323,19 @@ void city_form_close(rc::Cpu& c, CityForm self) {
 	the_animator(c).battle_shown() &= ~1;
 	map_city_shown(c) = nullptr;
 	const MainScreen screen = civ3::the_main_screen(c);
-	civ3::direct<civ3::ui::main_screen_scroll_to>(c, civ3::MainScreen(c, screen.addr), screen.scroll_x(),
+	civ3::direct<civ3::ui::main_screen_scroll_to>(c, screen, screen.scroll_x(),
 		screen.scroll_y(), 0, 1);
-	direct<window_refresh>(c, Form(c, civ3::the_main_screen(c).addr));
-	direct<window_refresh>(c, Form(c, civ3::the_main_gui(c).addr));
-	civ3::direct<civ3::engine::window_present>(c, civ3::Form(c, civ3::the_main_screen(c).addr), 0);
+	direct<window_refresh>(c, civ3::the_main_screen(c).as<Form>());
+	direct<window_refresh>(c, civ3::the_main_gui(c).as<Form>());
+	civ3::direct<civ3::engine::window_present>(c, civ3::the_main_screen(c).as<civ3::Form>(), 0);
 	if (city_form_kept_log(c)) {
 		for (const Form panel : {net::screens::turn_panel_1(c), net::screens::turn_panel_2(c), net::screens::turn_panel_3(c)})
 			panel.window().open(c, 0);
 		if (!civ3::the_main_screen(c).main_gui_open()) {
 			civ3::the_main_screen(c).main_gui_open() = 1;
-			::civ3::Window(c, civ3::the_main_gui(c).addr).refresh(c);
+			civ3::the_main_gui(c).as<::civ3::Window>().refresh(c);
 		} else {
-			direct<window_open>(c, Window(c, civ3::the_main_gui(c).addr), 0u);
+			direct<window_open>(c, civ3::the_main_gui(c).as<Window>(), 0u);
 		}
 	}
 	// The key that closed it to an advisor (F1 to F6), passed on to the main
@@ -354,7 +356,7 @@ void city_form_next_city(rc::Cpu& c, CityForm self) {
 	// which is the shown city itself where it is the first.
 	for (int32_t k = id == list.last() ? 0 : id + 1; k != id; ++k) {
 		if (k > list.last()) k = 0;
-		if (const uint32_t other = owners_city(list, k, city.owner())) {
+		if (const City other = owners_city(list, k, city.owner())) {
 			go_to(c, self, other, false);
 			return;
 		}
@@ -368,7 +370,7 @@ void city_form_previous_city(rc::Cpu& c, CityForm self) {
 	const int32_t id = city.id();
 	for (int32_t k = id == 0 ? list.last() : id - 1; k != id; --k) {
 		if (k < 0) k = list.last();
-		if (const uint32_t other = owners_city(list, k, city.owner())) {
+		if (const City other = owners_city(list, k, city.owner())) {
 			go_to(c, self, other, true);
 			return;
 		}
@@ -385,9 +387,9 @@ void city_form_queue_set(rc::Cpu& c, CityForm self, int32_t type, int32_t id, in
 		direct<net::send_queue_set>(c, the_mp_object(c), city, type, id, row, add, selected);
 		return;
 	}
-	::civ3::Window(c, queue_list_form(self).addr).close(c);
-	civ3::direct<civ3::engine::sprite_draw>(c, civ3::Sprite(c, self.queue_box().addr),
-		civ3::Surface(c, queue_surface(self)), 0, 0, civ3::Palette(c, 0));
+	queue_list_form(self).as<::civ3::Window>().close(c);
+	civ3::direct<civ3::engine::sprite_draw>(c, self.queue_box(),
+		queue_surface(c, self), 0, 0, civ3::Palette(c, 0));
 	// An improvement that the city has queued or builds is not queued again.
 	if (type == City::improvement) {
 		if (queued_or_built(City(c, self.city()), id)) {
@@ -405,10 +407,10 @@ void city_form_queue_set(rc::Cpu& c, CityForm self, int32_t type, int32_t id, in
 }
 
 void city_form_queue_changed(rc::Cpu& c, CityForm self, int32_t type, int32_t id, uint32_t add, int32_t row) {
-	if (multiplayer(c) && !civ3::direct<civ3::engine::window_shown>(c, civ3::Window(c, self.addr))) return;
-	::civ3::Window(c, queue_list_form(self).addr).close(c);
-	civ3::direct<civ3::engine::sprite_draw>(c, civ3::Sprite(c, self.queue_box().addr),
-		civ3::Surface(c, queue_surface(self)), 0, 0, civ3::Palette(c, 0));
+	if (multiplayer(c) && !civ3::direct<civ3::engine::window_shown>(c, self.as<civ3::Window>())) return;
+	queue_list_form(self).as<::civ3::Window>().close(c);
+	civ3::direct<civ3::engine::sprite_draw>(c, self.queue_box(),
+		queue_surface(c, self), 0, 0, civ3::Palette(c, 0));
 	if (type == City::improvement) {
 		if (multiplayer(c)) City(c, self.city()).queue_row() = next_row(row);
 		if (queued_or_built(City(c, self.city()), id)) {
@@ -426,33 +428,33 @@ void city_form_queue_changed(rc::Cpu& c, CityForm self, int32_t type, int32_t id
 
 void city_form_lay_out_production(rc::Cpu& c, CityForm self) {
 	const Form window = self.queue_window();
-	const uint32_t window_jgl = window.surface().jgl_surface();
-	const int32_t height = window_jgl ? static_cast<int32_t>(::civ3::JglSurface(c, window_jgl).height(c)) : 0;
+	const JglSurface window_jgl = *window.surface().jgl_surface();
+	const int32_t height = window_jgl ? static_cast<int32_t>(window_jgl.height(c)) : 0;
 	// What the queue leaves of the window's height, which the list takes.
 	const int32_t room = height - queue_list_form(self).window().area_bottom() - 0x1e;
 	const Form list = list_form(self.production_list());
-	::civ3::Window(c, list.addr).close(c);
-	const uint32_t font = civ3::ui::font_get_at(c, 0, 0xa, 1, 0).addr;
-	civ3::direct<civ3::engine::sprite_draw>(c, civ3::Sprite(c, self.queue_box().addr),
-		civ3::Surface(c, queue_surface(self)), 0, 0, civ3::Palette(c, 0));
+	list.as<::civ3::Window>().close(c);
+	const DrawingFont font = civ3::ui::font_get_at(c, 0, 0xa, 1, 0);
+	civ3::direct<civ3::engine::sprite_draw>(c, self.queue_box(),
+		queue_surface(c, self), 0, 0, civ3::Palette(c, 0));
 	// The queue's title, red with Shift held (its orders then go into the
 	// queue rather than the city's production).
 	const bool shift = civ3::city_form_shift_held(c) != 0;
 	const uint32_t color = shift ? 0x80007c00u : 0x80000000u;
 	const Surface surface = window.surface();
-	civ3::direct<civ3::engine::surface_set_style0>(c, civ3::Surface(c, surface.addr), color, ~0u, 2, 2);
+	civ3::direct<civ3::engine::surface_set_style0>(c, surface, color, ~0u, 2, 2);
 	// The original reads the rectangle without a test, as the queue's window
 	// always has a jgl surface.
-	const UiRect rect(c, surface.jgl_surface() ? civ3::engine::WindowSurface(c, surface.jgl_surface()).bounds(c).addr : 0);
-	if (const uint32_t title = self.queue_texts()[shift ? 1 : 0]) {
+	const UiRect rect = surface.jgl_surface() ? surface.jgl_surface()->as<civ3::engine::WindowSurface>().bounds(c) : UiRect::none(c);
+	if (const gaddr<char> title = self.queue_texts()[shift ? 1 : 0]) {
 		const int32_t width = rect.right() - rect.left();
-		civ3::direct<civ3::engine::surface_draw_text_centered_in>(c, civ3::Surface(c, surface.addr),
-			civ3::DrawingFont(c, font), title, 5, 0xb, u32(width), Bytes(c, title).str().size());
+		civ3::direct<civ3::engine::surface_draw_text_centered_in>(c, surface,
+			font, title, 5, 0xb, u32(width), Bytes(c, title).str().size());
 	}
 	// The list laid out below the queue, as wide as its window was.
-	const uint32_t list_jgl = list.surface().jgl_surface();
-	const int32_t width = list_jgl ? static_cast<int32_t>(civ3::engine::WindowSurface(c, list_jgl).width(c)) : 0;
-	::civ3::Window(c, list.addr).resize(c, width, room, 0, 0);
+	const engine::WindowSurface list_jgl = list.surface().jgl_surface()->as<engine::WindowSurface>();
+	const int32_t width = list_jgl ? static_cast<int32_t>(list_jgl.width(c)) : 0;
+	list.as<::civ3::Window>().resize(c, width, room, 0, 0);
 	const ListBoxBase part = list_part(self.production_list());
 	part.height() = list.window().area_bottom() - list.window().area_top();
 	const ListBox box = self.production_list().box();
@@ -460,13 +462,13 @@ void city_form_lay_out_production(rc::Cpu& c, CityForm self) {
 	const int32_t top = queue_list_form(self).window().area_bottom() + 0x14;
 	part.attach_to(c, window.window(), 5, top, 0x20);
 	list.window().flags() |= production_list_flag;
-	box.on_select() = code_of<&city_form_production_choose>().addr;
-	::civ3::Window(c, list.addr).open(c, 0);
-	::civ3::Window(c, window.addr).refresh(c);
+	box.on_select() = code_of<&city_form_production_choose>();
+	list.as<::civ3::Window>().open(c, 0);
+	window.as<::civ3::Window>().refresh(c);
 	const int32_t bottom = queue_list_form(self).window().area_bottom();
-	civ3::direct<civ3::engine::sprite_draw>(c, civ3::Sprite(c, self.queue_bar().addr),
-		civ3::Surface(c, queue_surface(self)), 3, u32(bottom + 0xa), civ3::Palette(c, 0));
-	::civ3::Window(c, window.addr).present(c);
+	civ3::direct<civ3::engine::sprite_draw>(c, self.queue_bar(),
+		queue_surface(c, self), 3, u32(bottom + 0xa), civ3::Palette(c, 0));
+	window.as<::civ3::Window>().present(c);
 }
 
 void city_form_choose_order(rc::Cpu& c, CityForm self, int32_t id) {
@@ -495,8 +497,8 @@ void city_form_choose_order(rc::Cpu& c, CityForm self, int32_t id) {
 
 void city_form_after_draft(rc::Cpu& c, CityForm self) {
 	if (!yes(static_cast<uint32_t>(civ3::direct<civ3::cities::can_draft>(c, civ3::City(c, self.city()), civ3::Citizen(c, 0)))))
-		::civ3::Window(c, self.draft_button().addr).close(c);
-	::civ3::Window(c, self.addr).refresh(c);
+		self.draft_button().as<::civ3::Window>().close(c);
+	self.as<::civ3::Window>().refresh(c);
 }
 
 int32_t city_form_citizen_place(rc::Cpu& c, CityForm self, Citizen citizen) {
@@ -508,9 +510,9 @@ int32_t city_form_citizen_place(rc::Cpu& c, CityForm self, Citizen citizen) {
 		bool any = false;
 		for (int32_t k = 0; k <= last; ++k) {
 			if (!city.citizens().slots().get() || k < 0 || k > last) continue;
-			const uint32_t item = city.citizens().slots()[u32(k)].item();
-			if (!item || item == IdList::item_base) continue;
-			const Citizen z(c, item - IdList::item_base);
+			const gaddr<IdItem> item = city.citizens().slots()[u32(k)].item().get();
+			if (!item || (item.as<uint8_t>() - static_cast<int32_t>(IdList::item_base)) == nullptr) continue;
+			const Citizen z = civ3::containing<Citizen>(IdItem(c, item), IdList::item_base);
 			if (z.mood() != mood) continue;
 			any = true;
 			if (z == citizen) return place;
@@ -530,13 +532,13 @@ void city_form_citizen_tip(rc::Cpu& c, CityForm self, int32_t x, int32_t y, bool
 	const UiRect rect = frame.local<UiRect>(0x158);
 	const Array<Field<int32_t>, 9> causes = frame.local<int32_t[9]>(0x148), shares = frame.local<int32_t[9]>(0x124);
 	const Text<0x100> line = frame.local<char[0x100]>(0x100);
-	const uint32_t box = self.citizens_box().addr;
+	const UiRect box = UiRect(c, self.citizens_box().ptr().as<UiRect>());
 	bool hide = false;
 	if (civ3::platform_at<platform::rect::contains>(c, depth, box, u32(x), u32(y))) {
-		const auto at = [&] { return direct_at<city_citizen_at>(c, depth, City(c, self.city()), x, y, UiRect(c, box)); };
+		const auto at = [&] { return direct_at<city_citizen_at>(c, depth, City(c, self.city()), x, y, box); };
 		const int32_t n = at();
 		if (n == self.hover_citizen() && !again) return;
-		const Citizen citizen(c, direct_at<id_list::object>(c, depth, City(c, self.city()).citizens(), at()));
+		const Citizen citizen(c, direct_at<id_list::object>(c, depth, City(c, self.city()).citizens(), at()).as<Citizen>());
 		if (citizen) {
 			direct_at<city_form_citizen_place>(c, depth, self, citizen);
 			rect.left() = x;
@@ -546,7 +548,7 @@ void city_form_citizen_tip(rc::Cpu& c, CityForm self, int32_t x, int32_t y, bool
 			// An unhappy citizen's popup of the causes of the city's unhappiness,
 			// by their shares.
 			if (citizen.mood() == Citizen::unhappy && popup) {
-				const Popup form(c, direct_at<get_popup_form>(c, depth).addr);
+				const Popup form = Popup(c, direct_at<get_popup_form>(c, depth));
 				int32_t listed = 0;
 				const City city(c, self.city());
 				for (uint32_t k = 0; k < 9; ++k) {
@@ -555,25 +557,25 @@ void city_form_citizen_tip(rc::Cpu& c, CityForm self, int32_t x, int32_t y, bool
 					causes[k] = static_cast<int32_t>(k);
 					shares[k] = share;
 				}
-				civ3::direct_at<civ3::engine::sort_by_values>(c, depth, 9, causes.addr, shares.addr, true);
-				civ3::direct_at<civ3::ui::popup_clear_choices>(c, depth, civ3::Popup(c, form.addr), 0, 0);
-				const uint32_t title = civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
-					civ3::StringPool(c, civ3::the_text_buffer(c).addr),
-					text_labels(c)[labels::unhappiness_causes / sizeof(uint32_t)].get()).addr;
-				civ3::direct_at<civ3::ui::popup_set_title>(c, depth, civ3::Popup(c, form.addr), title);
+				civ3::direct_at<civ3::engine::sort_by_values>(c, depth, 9, causes.ptr().as<uint32_t>(), shares.ptr(), true);
+				civ3::direct_at<civ3::ui::popup_clear_choices>(c, depth, form, 0, 0);
+				const gaddr<char> title = civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
+					civ3::the_text_buffer(c),
+					text_labels(c)[labels::unhappiness_causes / sizeof(uint32_t)].get());
+				civ3::direct_at<civ3::ui::popup_set_title>(c, depth, form, title);
 				for (int32_t k = 0; k < listed; ++k) {
 					const uint32_t cause = u32(causes[u32(k)]);
-					civ3::crt::format(c, line.addr, ::source_literals::str_unhappiness_share.ptr().addr,
+					civ3::crt::format(c, line.ptr(), ::source_literals::str_unhappiness_share.ptr(),
 						shares[u32(k)].get(),
-						civ3::crt::string_arg(c, unhappiness_cause_names(c)[cause].addr));
-					direct_at<popup_add_text>(c, depth, form, gaddr<const char>(line.addr), false);
+						civ3::crt::string_arg(c, unhappiness_cause_names(c)[cause].ptr()));
+					direct_at<popup_add_text>(c, depth, form, line.ptr().as<const char>(), false);
 				}
 				direct_at<popup_show>(c, depth, form, 0, 0);
 			}
-			civ3::direct_at<civ3::citizens::set_tip>(c, depth, civ3::Citizen(c, citizen.addr));
-			Bytes(c, citizen_tip_text(c).addr).strcpy(Bytes(c, citizen.tip().addr));
-			civ3::direct_at<civ3::engine::window_show_tip>(c, depth, civ3::Window(c, self.addr),
-				citizen_tip_text(c).addr, civ3::UiRect(c, rect.addr));
+			civ3::direct_at<civ3::citizens::set_tip>(c, depth, citizen);
+			civ3::bytes_of(citizen_tip_text(c)).strcpy(civ3::bytes_of(citizen.tip()));
+			civ3::direct_at<civ3::engine::window_show_tip>(c, depth, self.as<civ3::Window>(),
+				citizen_tip_text(c).ptr(), rect);
 			civ3::direct_at<civ3::engine::window_present_pending>(c, depth);
 			self.tip_shown() = 1;
 			self.hover_citizen() = n;
@@ -633,25 +635,25 @@ bool city_form_draw_highlighted_yields(rc::Cpu& c, CityForm self, int32_t x, int
 	const int32_t py = tile_height(c, depth) / 2 * dy.get() + sy.get();
 	const Map map = the_map(c);
 	const auto tile = [&] { return direct_at<map::tile>(c, depth, map, tile_index(map, x, y)); };
-	const uint32_t surface = self.form().surface().addr;
+	const Surface surface = self.form().surface();
 	// A tile of another city's area marked as worked elsewhere.
 	if (!direct_at<tile::has_city>(c, depth, tile()) && tile().city_area() != -1 &&
 	    tile().city_area() != City(c, self.city()).id()) {
 		const int32_t w = tile_width(c, depth) / 2;
 		const int32_t h = tile_height(c, depth) / 2;
 		civ3::direct_at<civ3::engine::sprite_draw>(c, depth, worked_elsewhere_marker(c),
-			civ3::Surface(c, surface), u32(px - w), u32(py - h), civ3::Palette(c, 0));
+			surface, u32(px - w), u32(py - h), civ3::Palette(c, 0));
 	}
 	// The tile highlighted before, unless it is this one, given back its
 	// yields.
 	if (self.hover_tile()) {
-		if (self.hover_tile() == tile().addr) return true;
+		if (self.hover_tile() == tile()) return true;
 		direct_at<city_form_draw_yields>(c, depth, self);
 	}
 	if (tile().city_area() != City(c, self.city()).id()) return false;
-	civ3::direct_at<civ3::map::draw_tile_yields>(c, depth, the_map(c), civ3::Surface(c, surface), x,
+	civ3::direct_at<civ3::map::draw_tile_yields>(c, depth, the_map(c), surface, x,
 		y, px, py, static_cast<int32_t>(City(c, self.city()).owner()), true);
-	::civ3::Window(c, self.addr).present(c);
+	self.as<::civ3::Window>().present(c);
 	return true;
 }
 
@@ -674,20 +676,20 @@ bool city_form_hover_tile(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 		the_map(c), int32_t{city().x()}, int32_t{city().y()}, tx, ty, 21);
 	if (n >= 21 || n < 0) return false;
 	// The tile's worker among the city's citizens.
-	const Citizen worker(c, civ3::direct_at<civ3::cities::worker_of_tile>(c, depth, civ3::City(c, self.city()),
-		u32(n)).addr);
+	const Citizen worker = civ3::direct_at<civ3::cities::worker_of_tile>(c, depth, civ3::City(c, self.city()),
+		u32(n));
 	if (!worker) return false;
 	if (!direct_at<city_form_draw_highlighted_yields>(c, depth, self, tx, ty, n) && self.hover_tile()) {
 		self.hover_tile() = 0;
 		return true;
 	}
 	// The citizens drawn again, the worker's head highlighted.
-	const uint32_t box = self.citizens_box().addr;
-	const uint32_t jgl = self.form().surface().jgl_surface();
-	civ3::direct_at<civ3::engine::form_fill_area>(c, depth, civ3::Form(c, self.addr), civ3::UiRect(c, box),
-		jgl ? civ3::engine::WindowSurface(c, jgl).clear_colour_at(c, depth) : 0xff);
-	direct_at<city_draw_citizens>(c, depth, City(c, self.city()), self.form().surface().addr, UiRect(c, box), uint8_t{0});
-	self.hover_tile() = direct_at<map::tile>(c, depth, map, tile_index(map, tx, ty)).addr;
+	const UiRect box = UiRect(c, self.citizens_box().ptr().as<UiRect>());
+	const engine::WindowSurface jgl = self.form().surface().jgl_surface()->as<engine::WindowSurface>();
+	civ3::direct_at<civ3::engine::form_fill_area>(c, depth, self.as<civ3::Form>(), box,
+		jgl ? jgl.clear_colour_at(c, depth) : 0xff);
+	direct_at<city_draw_citizens>(c, depth, City(c, self.city()), self.form().surface(), box, uint8_t{0});
+	self.hover_tile() = direct_at<map::tile>(c, depth, map, tile_index(map, tx, ty));
 	const int32_t place = direct_at<city_form_citizen_place>(c, depth, self, worker);
 	if (place <= -1) return true;
 	const Array<Field<int32_t>, 4> heads = self.citizens_box();
@@ -698,8 +700,8 @@ bool city_form_hover_tile(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 		step = (room - w) / (count - 1);
 		step = w < 1 || step < 1 ? 1 : step > w ? w : step;
 	}
-	civ3::direct_at<civ3::engine::sprite_draw>(c, depth, civ3::Sprite(c, self.citizens_head().addr),
-		civ3::Surface(c, self.form().surface().addr), u32(step * place + heads[0]), u32(heads[1].get()),
+	civ3::direct_at<civ3::engine::sprite_draw>(c, depth, self.citizens_head(),
+		self.form().surface(), u32(step * place + heads[0]), u32(heads[1].get()),
 		civ3::Palette(c, 0));
 	self.citizens_due() = 1;
 	if (city().owner() != static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get())) {
@@ -711,7 +713,7 @@ bool city_form_hover_tile(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	if (self.hover_region() != region) {
 		self.hover_region() = region;
 		if (civ3::direct_at<civ3::engine::feedback_on>(c, depth)) civ3::direct_at<civ3::engine::feedback_play>(c, depth,
-			::civ3::source_literals::str_mouseoverleft.ptr().addr);
+			::civ3::source_literals::str_mouseoverleft.ptr());
 	}
 	return true;
 }
@@ -748,8 +750,8 @@ int32_t city_form_unit_row_at(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	};
 	for (int32_t id = get(static_cast<int32_t>(t.get_unit_at(c, depth))); id != -1; id = get(next)) {
 		if (!the_unit_list(c).object(id)) continue;
-		if (civ3::platform_at<platform::rect::contains>(c, depth, rect.addr, u32(x), u32(y))) return row;
-		civ3::platform_at<platform::rect::offset>(c, depth, rect.addr, 0x20, 0);
+		if (civ3::platform_at<platform::rect::contains>(c, depth, civ3::to_platform(rect), u32(x), u32(y))) return row;
+		civ3::platform_at<platform::rect::offset>(c, depth, civ3::to_platform(rect), 0x20, 0);
 		++row;
 	}
 	return -1;
@@ -772,23 +774,23 @@ void city_form_list_refresh(rc::Cpu& c, TaggedListBox self) {
 				else
 					value = queued_or_built(City(c, civ3::the_city_form(c).city().get()), id()) ? 1 : 0;
 			}
-			Bytes(c, self.values()).at<uint32_t>(sizeof(uint32_t) * u32(k)).set(value);
+			Bytes(self.values()).at<uint32_t>(sizeof(uint32_t) * u32(k)).set(value);
 		}
 		rows.advance();
 	}
-	::civ3::Window(c, list_form(self).addr).refresh(c);
+	list_form(self).as<::civ3::Window>().refresh(c);
 }
 
 void tagged_list_box_set_rect(rc::Cpu& c, TaggedListBox self, gaddr<void> rect, uint32_t flag) {
 	direct<list_box_clear>(c, self.box());
-	civ3::direct<civ3::ui::list_part_set_bounds_rect>(c, civ3::ListBoxBase(c, list_part(self).addr),
-		civ3::UiRect(c, rect.addr), static_cast<int32_t>(flag));
+	civ3::direct<civ3::ui::list_part_set_bounds_rect>(c, list_part(self),
+		civ3::UiRect(c, rect.as<civ3::UiRect>()), static_cast<int32_t>(flag));
 }
 
 Sprite city_form_building_icon(rc::Cpu& c, CityForm self, int32_t building, bool large) {
 	direct<city_form_load_improvement_art>(c, self);
-	const Ptr<Sprite> icons = large ? self.improvement_icons_large() : self.improvement_icons_small();
-	return icons[u32(building)];
+	const civ3::gaddr<Sprite> icons = (large ? self.improvement_icons_large() : self.improvement_icons_small()).get();
+	return Sprite(c, icons.plus(building));
 }
 
 void city_form_load_improvement_art(rc::Cpu& c, CityForm self) {
@@ -796,7 +798,7 @@ void city_form_load_improvement_art(rc::Cpu& c, CityForm self) {
 	// below it.
 	constexpr uint32_t depth = 0x2dc;
 	const Surface surface = Frame(c).local<Surface>(0x2c4);
-	civ3::direct_at<civ3::engine::surface_construct>(c, depth, civ3::Surface(c, surface.addr));
+	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	// The era and the culture group of the shown city's owner, or the screen
 	// player's without a city, which the art's columns are of.
 	const uint32_t owner = self.city() ? uint32_t{City(c, self.city()).owner()} : static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get());
@@ -811,31 +813,32 @@ void city_form_load_improvement_art(rc::Cpu& c, CityForm self) {
 	}
 	const auto count = [&] { return civ3::the_scenario(c).building_count().get(); };
 	const auto delete_array = [&](Ptr<Sprite> array) {
-		if (const uint32_t old = array.get()) {
-			Sprite(c, old).delete_vector_at(c, depth, 3);
+		if (const Sprite old = Sprite(c, array.get())) {
+			old.delete_vector_at(c, depth, 3);
 			array = nullptr;
 		}
 	};
 	// Read again where they are missing or the era or culture changed.
 	if (self.improvement_icons_small() && self.improvement_icons_large() && !changed) {
-		civ3::direct_at<civ3::engine::surface_destruct>(c, depth, civ3::Surface(c, surface.addr));
+		civ3::direct_at<civ3::engine::surface_destruct>(c, depth, surface);
 		return;
 	}
 	delete_array(self.improvement_icons_small());
 	delete_array(self.improvement_icons_large());
 	// An array of the heap of `n` sprites, new[]'s, its count before it.
-	const auto sprites = [&](int32_t n) -> uint32_t {
-		const uint32_t block = direct_at<crt::operator_new>(c, depth, u32(n) * Sprite::size + 4).addr;
-		if (!block) return 0;
+	const auto sprites = [&](int32_t n) -> gaddr<Sprite> {
+		const gaddr<void> block = direct_at<crt::operator_new>(c, depth, u32(n) * Sprite::size + 4);
+		if (!block) return nullptr;
 		Bytes(c, block).at<int32_t>(0).set(n);
-		direct_at<crt::eh_vector_constructor_iterator>(c, depth, gaddr<void>(block + 4), Sprite::size, n,
-		                                               ::civ3::code_of<&civ3::engine::sprite_construct>().addr, ::civ3::code_of<&civ3::engine::sprite_destruct>().addr);
-		return block + 4;
+		const gaddr<void> first = (Bytes(c, block) + 4).ptr();
+		direct_at<crt::eh_vector_constructor_iterator>(c, depth, first, Sprite::size, n,
+		                                               ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
+		return first.as<Sprite>();
 	};
-	const auto read = [&](uint32_t name) {
-		const uint32_t path =
-		    direct_at<paths::scenario_resolve>(c, depth, civ3::the_scenario(c), gaddr<const char>(name), true).addr;
-		civ3::direct_at<civ3::engine::pcx_read>(c, depth, civ3::Surface(c, surface.addr), path, 0, 0, 0x100, 1);
+	const auto read = [&](gaddr<const char> name) {
+		const gaddr<char> path =
+		    direct_at<paths::scenario_resolve>(c, depth, civ3::the_scenario(c), gaddr<const char>(name), true);
+		civ3::direct_at<civ3::engine::pcx_read>(c, depth, surface, path, civ3::Palette::none(c), 0, 0x100, 1);
 	};
 	// A building's column in the art: of its era, of its culture group, or the
 	// first, by its art's kind; its row its art's.
@@ -849,26 +852,26 @@ void city_form_load_improvement_art(rc::Cpu& c, CityForm self) {
 
 	const auto cut = [&](Sprite sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
 		civ3::direct_at<civ3::engine::sprite_copy_surface>(c, depth, sprite,
-			civ3::Surface(c, surface.addr), x, y, w, h, 1, 1);
+			surface, x, y, w, h, 1, 1);
 	};
 	if (const int32_t n = count()) self.improvement_icons_small().set(sprites(n));
-	read(::source_literals::str_art_city_buildings_small.ptr().addr);
+	read(::source_literals::str_art_city_buildings_small.ptr());
 	for (int32_t b = 0; b < count(); ++b) {
 		const ImprovementArt art = the_improvement_art(c)[b];
 		const int32_t row = art.number(), col = column(art);
 		cut(self.improvement_icons_small()[u32(b)], (col + 1) * 0x21, (row + 1) * 0x21, 0x20, 0x20);
 	}
 	self.improvement_icons_large().set(sprites(count()));
-	if (count()) read(::source_literals::str_art_city_buildings_large.ptr().addr);
+	if (count()) read(::source_literals::str_art_city_buildings_large.ptr());
 	for (int32_t b = 0; b < count(); ++b) {
 		const ImprovementArt art = the_improvement_art(c)[b];
 		const int32_t row = art.number(), col = column(art);
 		cut(self.improvement_icons_large()[u32(b)], col * 0x33 + 0x21, row * 0x29 + 0x21, 0x32, 0x28);
 	}
-	civ3::direct_at<civ3::engine::surface_destruct>(c, depth, civ3::Surface(c, surface.addr));
+	civ3::direct_at<civ3::engine::surface_destruct>(c, depth, surface);
 }
 
-uint32_t city_form_draw_improvement_text(rc::Cpu& c, uint32_t form, int32_t id, int32_t, UiRect box, gaddr<const char> text) {
+uint32_t city_form_draw_improvement_text(rc::Cpu& c, Form form, int32_t id, int32_t, UiRect box, gaddr<const char> text) {
 	// The text's box, where the original's frame has it; the call goes below
 	// it.
 	constexpr uint32_t depth = 0x14;
@@ -884,10 +887,10 @@ uint32_t city_form_draw_improvement_text(rc::Cpu& c, uint32_t form, int32_t id, 
 	rect.top() = rect.top() + 2;
 	rect.right() = rect.right() + 2;
 	rect.bottom() = rect.bottom() + 2;
-	if (text.addr)
+	if (text)
 		civ3::direct_at<civ3::engine::surface_draw_text_left_in_rect>(c, depth,
-			Form(c, form).surface(), text.addr, civ3::Clip(c, rect.addr),
-			Bytes(c, text.addr).str().size());
+			form.surface(), text, rect.as<civ3::Clip>(),
+			Bytes(c, text).str().size());
 	return 1;
 }
 
@@ -906,80 +909,80 @@ void city_form_fill_improvements(rc::Cpu& c, CityForm self) {
 	rect.top() = rect.top() + 0x10;
 	const TaggedListBox list = self.improvements_list();
 	const auto count = [&] { return civ3::the_scenario(c).building_count().get(); };
-	list.parent() = self.addr;
+	list.parent() = self;
 	list.capacity() = count();
-	if (!list.values()) list.values() = direct_at<crt::operator_new>(c, depth, u32(count()) * 4).addr;
+	if (!list.values()) list.values().set(direct_at<crt::operator_new>(c, depth, u32(count()) * 4).as<uint32_t>());
 	list.count() = 0;
-	direct_at<tagged_list_box_set_rect>(c, depth, list, gaddr<void>(rect.addr), 0u);
+	direct_at<tagged_list_box_set_rect>(c, depth, list, rect.ptr(), 0u);
 	const ListBox box = list.box();
-	box.row_draw() = ::civ3::code_of<&civ3::ui::city_form_draw_improvement_icons>().addr;
-	box.draw_entire_row() = ::civ3::code_of<&civ3::ui::city_form_draw_improvement_text>().addr;
+	box.row_draw() = ::civ3::code_of<&civ3::ui::city_form_draw_improvement_icons>().as<void(Form, int32_t, int32_t, int32_t, int32_t, int32_t)>();
+	box.draw_entire_row() = ::civ3::code_of<&civ3::ui::city_form_draw_improvement_text>();
 	const ListBoxBase part = list_part(list);
 	part.unknown_4c() = 0x20;
-	const uint32_t a = civ3::ui::font_get_at(c, depth, 0xa, 0, 0).addr;
-	const uint32_t b = civ3::ui::font_get_at(c, depth, 0xa, 0, 0).addr;
-	const uint32_t f = civ3::ui::font_get_at(c, depth, 0xa, 0, 0).addr;
-	civ3::direct_at<civ3::ui::list_part_set_fonts>(c, depth, civ3::ListBoxBase(c, part.addr), civ3::DrawingFont(c, f),
+	const DrawingFont a = civ3::ui::font_get_at(c, depth, 0xa, 0, 0);
+	const DrawingFont b = civ3::ui::font_get_at(c, depth, 0xa, 0, 0);
+	const DrawingFont f = civ3::ui::font_get_at(c, depth, 0xa, 0, 0);
+	civ3::direct_at<civ3::ui::list_part_set_fonts>(c, depth, part, f,
 		b, a);
-	civ3::direct_at<civ3::ui::list_set_normal_text_style>(c, depth, civ3::ListBoxBase(c, part.addr),
+	civ3::direct_at<civ3::ui::list_set_normal_text_style>(c, depth, part,
 		static_cast<int32_t>(0x80000000u), -1, 1, 1);
-	civ3::direct_at<civ3::ui::list_set_selected_text_style>(c, depth, civ3::ListBoxBase(c, part.addr),
+	civ3::direct_at<civ3::ui::list_set_selected_text_style>(c, depth, part,
 		static_cast<int32_t>(0x80000000u), -1, 1, 1);
-	civ3::direct_at<civ3::ui::list_set_alternate_text_style>(c, depth, civ3::ListBoxBase(c, part.addr),
+	civ3::direct_at<civ3::ui::list_set_alternate_text_style>(c, depth, part,
 		static_cast<int32_t>(0x80000000u), -1, 1, 1);
 	const uint32_t chosen = 0x800001d7u;
 	box.unknown_40() = 0;
 	box.unknown_18() = static_cast<int32_t>(chosen);
 	box.row_color() = ~0u;
 	box.unknown_20() = 0;
-	box.unknown_44() = static_cast<int32_t>(::civ3::source_literals::str_mouseoverright.ptr().addr);
+	box.unknown_44() = ::civ3::source_literals::str_mouseoverright.ptr();
 	part.unknown_b8() = 0;
 	part.text_indent() = 0x20;
 	part.gap() = 0;
-	box.on_select() = ::civ3::code_of<&civ3::engine::debug_trace>().addr;
+	box.on_select() = ::civ3::code_of<&civ3::engine::debug_trace>().as<void(int32_t)>();
 	// The city's improvements: the plain ones, those of the capitalization's
 	// kind, the wonders, the small wonders and the spaceship's parts, each a
 	// row of its name, of a value and a tag of 0.
 	using Building = biq::Building;
-	const Ptr<Building> buildings = civ3::the_scenario(c).buildings();
+	const civ3::gaddr<Building> buildings = civ3::the_scenario(c).buildings().get();
 	const auto add = [&](int32_t k) {
 		if (!direct_at<cities::has_improvement>(c, depth, City(c, self.city()), k, true)) return;
 		civ3::temp_str(c).bytes()[0] = 0;
-		Bytes(c, civ3::temp_str(c).addr).strcpy(Bytes(c, buildings[u32(k)].name().addr));
-		direct_at<tagged_list_box_add>(c, depth, list, gaddr<const char>(civ3::temp_str(c).addr), k, 0u, 0u);
+		civ3::bytes_of(civ3::temp_str(c)).strcpy(civ3::bytes_of(Building(c, buildings.plus(k)).name()));
+		direct_at<tagged_list_box_add>(c, depth, list, civ3::temp_str(c).ptr().as<const char>(), k, 0u, 0u);
 	};
 	const auto plain = [&](const Building r) {
 		return !(r.characteristics() & Building::wonder) && !(r.characteristics() & Building::small_wonder) &&
 		       r.spaceship_part() == -1;
 	};
 	for (int32_t k = 0; k < count(); ++k)
-		if (plain(buildings[u32(k)]) && !(buildings[u32(k)].flags() & Building::capitalization)) add(k);
+		if (plain(Building(c, buildings.plus(k))) && !(Building(c, buildings.plus(k)).flags() & Building::capitalization)) add(k);
 	for (int32_t k = 0; k < count(); ++k)
-		if (plain(buildings[u32(k)]) && (buildings[u32(k)].flags() & Building::capitalization)) add(k);
+		if (plain(Building(c, buildings.plus(k))) && (Building(c, buildings.plus(k)).flags() & Building::capitalization)) add(k);
 	for (int32_t k = 0; k < count(); ++k)
-		if ((buildings[u32(k)].characteristics() & Building::wonder) && buildings[u32(k)].spaceship_part() == -1) add(k);
+		if ((Building(c, buildings.plus(k)).characteristics() & Building::wonder) && Building(c, buildings.plus(k)).spaceship_part() == -1) add(k);
 	for (int32_t k = 0; k < count(); ++k)
-		if ((buildings[u32(k)].characteristics() & Building::small_wonder) && buildings[u32(k)].spaceship_part() == -1)
+		if ((Building(c, buildings.plus(k)).characteristics() & Building::small_wonder) && Building(c, buildings.plus(k)).spaceship_part() == -1)
 			add(k);
 	for (int32_t k = 0; k < count(); ++k)
-		if (buildings[u32(k)].spaceship_part() != -1) add(k);
+		if (Building(c, buildings.plus(k)).spaceship_part() != -1) add(k);
 	// Attached to the screen where its part is placed; nothing chosen.
-	direct_at<list_box_attach>(c, depth, box.standalone_part(), self.addr, part.x().get(),
+	direct_at<list_box_attach>(c, depth, box.standalone_part(), self.as<Window>(), part.x().get(),
 	                           part.y().get(), 0x20u);
 	direct_at<list_box_select_row>(c, depth, box, -1, 1);
 	list_form(list).window().flags() |= production_list_flag;
-	::civ3::Window(c, list_form(list).addr).open_at(c, depth, 0);
+	list_form(list).as<::civ3::Window>().open_at(c, depth, 0);
 }
 
 void city_form_draw_stock(rc::Cpu& c, CityForm self, int32_t kind, UiRect box, int32_t cols, int32_t rows, int32_t amount,
                           int32_t mark) {
 	const Sprite icon = self.icons()[u32(kind)];
 	// The icon of what the stock lacks: an empty food or shield.
-	const uint32_t empty = kind == 6   ? self.icons()[CityForm::empty_food_icon].addr
-	                       : kind == 4 ? self.icons()[CityForm::empty_shield_icon].addr
-	                                   : 0;
+	const Sprite empty = kind == 6   ? Sprite(self.icons()[CityForm::empty_food_icon])
+	                     : kind == 4 ? Sprite(self.icons()[CityForm::empty_shield_icon])
+	                                 : Sprite::none(c);
 	const bool food = kind == 6;
-	const uint32_t surface = self.addr ? self.form().surface().addr : 0;
+	const Surface surface = self ? Surface(self.form().surface()) : Surface::none(c);
 	// The grid's steps: the icon's size, or squeezed to fit the box, and the
 	// columns centred where they fit.
 	int32_t dx = icon.trimmed_width(), dy = icon.trimmed_height();
@@ -992,8 +995,8 @@ void city_form_draw_stock(rc::Cpu& c, CityForm self, int32_t kind, UiRect box, i
 	if (rows > 1) dy = (box.bottom() - box.top() - dy) / (rows - 1);
 	const auto at_x = [&](int32_t x) { return box.left() - icon.origin_x() + x + indent; };
 	const auto at_y = [&](int32_t y) { return box.top() - icon.origin_y() + y; };
-	const auto draw = [&](uint32_t sprite, int32_t x, int32_t y) {
-		civ3::direct<civ3::engine::sprite_draw>(c, civ3::Sprite(c, sprite), civ3::Surface(c, surface), u32(x),
+	const auto draw = [&](Sprite sprite, int32_t x, int32_t y) {
+		civ3::direct<civ3::engine::sprite_draw>(c, sprite, surface, u32(x),
 			u32(y), civ3::Palette(c, 0));
 	};
 	if (mark == -1) {
@@ -1005,10 +1008,10 @@ void city_form_draw_stock(rc::Cpu& c, CityForm self, int32_t kind, UiRect box, i
 				if (n < amount) {
 					if (food && n >= City(c, self.city()).yields()[City::food_surplus] + amount)
 						civ3::direct<civ3::engine::sprite_draw>(c,
-							civ3::Sprite(c, self.icons()[CityForm::lost_food_icon].addr),
-							civ3::Surface(c, self.form().surface().addr), u32(px), u32(py), civ3::Palette(c, 0));
+							self.icons()[CityForm::lost_food_icon],
+							self.form().surface(), u32(px), u32(py), civ3::Palette(c, 0));
 					else
-						draw(icon.addr, px, py);
+						draw(icon, px, py);
 				} else if (empty) {
 					draw(empty, px, py);
 				}
@@ -1024,7 +1027,7 @@ void city_form_draw_stock(rc::Cpu& c, CityForm self, int32_t kind, UiRect box, i
 			if (n >= mark) continue;
 			const int32_t px = at_x(x), py = at_y(y);
 			if (n < amount)
-				draw(icon.addr, px, py);
+				draw(icon, px, py);
 			else if (empty)
 				draw(empty, px, py);
 			++n;
@@ -1038,66 +1041,66 @@ void city_form_draw_header(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0x274;
 	const Frame frame(c);
 	const Text<12> gold_digits = frame.local<char[12]>(0x250), population_digits = frame.local<char[12]>(0x204);
-	const uint32_t temp = civ3::temp_str(c).addr;
+	const gaddr<char> temp = civ3::temp_str(c).ptr();
 	const Surface surface = self.form().surface();
 	const auto city = [&] { return City(c, self.city()); };
 	const auto owner = [&] { return player(c, city().owner()); };
 	const int32_t cost_factor = civ3::direct_at<civ3::players::food_cost_factor>(c, depth,
-		civ3::Player(c, owner().addr), false);
+		owner(), false);
 	// The right column's and the far right's places.
 	const int32_t left = x + 0x1a9, right = x + 0x20c;
 	const auto font = [&](uint32_t size) {
-		civ3::direct_at<civ3::engine::surface_set_font>(c, depth, civ3::Surface(c, surface.addr),
+		civ3::direct_at<civ3::engine::surface_set_font>(c, depth, surface,
 			civ3::ui::font_get_at(c, depth, size, 0, 0), civ3::DrawingFont(c, 0),
 			civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0));
 	};
 	const auto style = [&](uint32_t color) { civ3::direct_at<civ3::engine::surface_set_style0>(c, depth,
-		civ3::Surface(c, surface.addr), color, ~0u, 2, 2); };
-	const auto len = [&](uint32_t text) { return u32(Bytes(c, text).str().size()); };
-	const auto append = [&](uint32_t text) { Bytes(c, temp).strcat(Bytes(c, text)); };
-	const auto centred = [&](uint32_t text, int32_t at) {
-		civ3::direct_at<civ3::engine::surface_draw_text_centered>(c, depth, civ3::Surface(c, surface.addr), text, 0,
+		surface, color, ~0u, 2, 2); };
+	const auto len = [&](gaddr<char> text) { return u32(Bytes(c, text).str().size()); };
+	const auto append = [&](gaddr<const char> text) { Bytes(c, temp).strcat(Bytes(c, text)); };
+	const auto centred = [&](gaddr<char> text, int32_t at) {
+		civ3::direct_at<civ3::engine::surface_draw_text_centered>(c, depth, surface, text, 0,
 			u32(at), static_cast<uint32_t>(civ3::the_scenario(c).screen_width().get()),
 			static_cast<int32_t>(len(text)));
 	};
 	const auto text = [&](int32_t at_x, int32_t at_y) {
-		civ3::direct_at<civ3::engine::surface_draw_text>(c, depth, civ3::Surface(c, surface.addr), temp, u32(at_x),
+		civ3::direct_at<civ3::engine::surface_draw_text>(c, depth, surface, temp, u32(at_x),
 			u32(at_y), static_cast<int32_t>(len(temp)));
 	};
 	// The city's name, across the screen.
 	font(0x18);
 	style(0x80000000);
-	if (const uint32_t name = city().name().addr) centred(name, y);
+	if (const gaddr<char> name = city().name().ptr()) centred(name, y);
 	// Its founding.
 	font(0xc);
 	style(0x80002108u);
 	civ3::temp_str(c).bytes()[0] = 0;
-	append(self.city_name_texts()[0]);
-	append(::civ3::source_literals::str_space.ptr().addr);
-	civ3::direct_at<civ3::game::date_format>(c, depth, temp, civ3::Date(c, city().founded().addr));
+	append(self.city_name_texts()[0].get());
+	append(::civ3::source_literals::str_space.ptr());
+	civ3::direct_at<civ3::game::date_format>(c, depth, temp, city().founded());
 	centred(temp, y + 0x1b);
 	// Its owner's treasury.
 	civ3::temp_str(c).bytes()[0] = 0;
 	style(0x80000000);
-	crt::write_decimal(c, gold_digits.addr, owner().gold_key() + owner().gold_rest());
-	append(gold_digits.addr);
-	append(::civ3::source_literals::str_space.ptr().addr);
-	append(self.city_name_texts()[2]);
+	crt::write_decimal(c, gold_digits.ptr().as<char>(), owner().gold_key() + owner().gold_rest());
+	append(gold_digits.ptr());
+	append(::civ3::source_literals::str_space.ptr());
+	append(self.city_name_texts()[2].get());
 	crt::upper_case(c, temp);
 	text(left, y + 0x2b);
 	// Its population: of each of its sizes a city's ten thousand times the
 	// size, and its food's share of the next, with commas between the
 	// thousands.
 	civ3::temp_str(c).bytes()[0] = 0;
-	append(self.city_name_texts()[1]);
-	append(::civ3::source_literals::str_space.ptr().addr);
-	append(::civ3::source_literals::str_space.ptr().addr);
+	append(self.city_name_texts()[1].get());
+	append(::civ3::source_literals::str_space.ptr());
+	append(::civ3::source_literals::str_space.ptr());
 	const int32_t size = city().population().size();
 	const int32_t food = city().food() * 10000;
 	if (cost_factor == 0 || (cost_factor == -1 && food == INT32_MIN)) divide_error(c, "city_form_draw_header");
 	const uint32_t people = u32(size * (size + 1) / 2 * 10000) + u32(food / cost_factor);
-	civ3::crt::format(c, population_digits.addr, ::source_literals::str_unsigned.ptr().addr, static_cast<unsigned long>(people));
-	std::string digits(Bytes(c, population_digits.addr).str());
+	civ3::crt::format(c, population_digits.ptr(), ::source_literals::str_unsigned.ptr(), static_cast<unsigned long>(people));
+	std::string digits(civ3::bytes_of(population_digits).str());
 	for (size_t k = digits.size(), n = 0; k > 0; --k, ++n)
 		if (n == 3) {
 			digits.insert(k, 1, ',');
@@ -1109,7 +1112,7 @@ void city_form_draw_header(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	// Its owner's government and the date.
 	civ3::temp_str(c).bytes()[0] = 0;
 	const biq::Government government = civ3::the_scenario(c).governments()[u32(owner().government())];
-	append(government.name().addr);
+	append(government.name().ptr());
 	crt::upper_case(c, temp);
 	text(right, y + 0x2b);
 	civ3::temp_str(c).bytes()[0] = 0;
@@ -1146,20 +1149,20 @@ void city_form_draw_luxuries(rc::Cpu& c, CityForm self) {
 	// calls go below it.
 	constexpr uint32_t depth = 0x98;
 	const Text<12> digits = Frame(c).local<char[12]>(0x50);
-	const uint32_t temp = civ3::temp_str(c).addr;
+	const gaddr<char> temp = civ3::temp_str(c).ptr();
 	const Surface surface = self.form().surface();
 	const int32_t left = (civ3::the_scenario(c).screen_width() - self.background().width()) / 2;
 	const int32_t top = (civ3::the_scenario(c).screen_height() - self.background().height()) / 2;
 	// The luxuries' column: their icons and counts from its left, their faces
 	// from the middle to its right; a row each, of a ninth of its height.
 	const int32_t column = left + 0x9e, faces_left = left + 0xce, right = left + 0x118;
-	civ3::direct_at<civ3::engine::surface_set_font>(c, depth, civ3::Surface(c, surface.addr),
+	civ3::direct_at<civ3::engine::surface_set_font>(c, depth, surface,
 		civ3::ui::font_get_at(c, depth, 0xc, 0, 0), civ3::DrawingFont(c, 0),
 		civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0));
-	civ3::direct_at<civ3::engine::surface_set_style0>(c, depth, civ3::Surface(c, surface.addr), 0x80000000u, ~0u, 2,
+	civ3::direct_at<civ3::engine::surface_set_style0>(c, depth, surface, 0x80000000u, ~0u, 2,
 		2);
-	if (const uint32_t heading = self.section_labels()[CityForm::luxuries_label])
-		civ3::direct_at<civ3::engine::surface_draw_text>(c, depth, civ3::Surface(c, surface.addr), heading,
+	if (const gaddr<char> heading = self.section_labels()[CityForm::luxuries_label])
+		civ3::direct_at<civ3::engine::surface_draw_text>(c, depth, surface, heading,
 			u32(left + 0xa2), u32(top + 0x202), Bytes(c, heading).str().size());
 	const int32_t row_height = (0xbe) / 8;
 	int32_t y = top + 0x20c + 3;
@@ -1171,20 +1174,20 @@ void city_form_draw_luxuries(rc::Cpu& c, CityForm self) {
 	const auto goods = [&] { return civ3::the_scenario(c).resource_count().get(); };
 	const auto good = [&](int32_t g) { return civ3::the_scenario(c).resources()[u32(g)]; };
 	const auto luxury = [&](int32_t g) { return yes(static_cast<uint32_t>(civ3::direct_at<civ3::biq::resource::is_luxury>(c, depth,
-		civ3::biq::Resource(c, good(g).addr)))); };
-	civ3::direct_at<civ3::ui::luxury_list_reset>(c, depth, civ3::biq::IntVector(c, list.addr), u32(goods() + 1));
+		good(g)))); };
+	civ3::direct_at<civ3::ui::luxury_list_reset>(c, depth, list.as<civ3::biq::IntVector>(), u32(goods() + 1));
 	for (int32_t g = 0, n = 0; g < goods(); ++g) {
 		if (!luxury(g)) continue;
 		const int32_t k = n++;
 		if (static_cast<int32_t>(civ3::direct_at<civ3::int_vector::lava_size>(c, depth,
-			civ3::biq::IntVector(c, list.addr))) <= k)
-			civ3::direct_at<civ3::game::vector_out_of_range>(c, depth, list.addr);
+			list.as<civ3::biq::IntVector>())) <= k)
+			civ3::direct_at<civ3::game::vector_out_of_range>(c, depth, list.ptr());
 		direct_at<luxury_entry_set>(c, depth, list.first()[u32(k)], g);
 	}
 	direct_at<luxury_list_sort>(c, depth, list);
 	const auto& face_counts = ::civ3::source_literals::marketplace_luxury_faces;
 	using FaceCounts = std::remove_reference_t<decltype(face_counts.get())>;
-	const auto faces = deref(c, gaddr<FaceCounts>(face_counts.ptr().addr));
+	const auto faces = deref(c, face_counts.ptr().as<FaceCounts>());
 	uint32_t luxuries = 0;
 	const City city(c, self.city());
 	for (int32_t g = 0; g < goods(); ++g) {
@@ -1194,22 +1197,22 @@ void city_form_draw_luxuries(rc::Cpu& c, CityForm self) {
 		// Its place among the sorted ones, its icon's.
 		int32_t index = -1;
 		for (int32_t k = 0; list.first().get() && k < list.size(); ++k) {
-			if (LuxuryEntry(c, civ3::direct_at<civ3::ui::luxury_list_at>(c, depth,
-				civ3::biq::IntVector(c, list.addr), u32(k))).good() == g) {
+			if ((civ3::direct_at<civ3::ui::luxury_list_at>(c, depth,
+				list.as<civ3::biq::IntVector>(), u32(k))).good() == g) {
 				index = k;
 				break;
 			}
 		}
 		civ3::direct<civ3::engine::sprite_draw>(c, self.luxury_icons()[u32(index)],
-			civ3::Surface(c, surface.addr), u32(column + 0xc), u32(y), civ3::Palette(c, 0));
+			surface, u32(column + 0xc), u32(y), civ3::Palette(c, 0));
 		// "(n)": the owner's spare copies, plus one.
 		civ3::temp_str(c).bytes()[0] = 0;
 		const uint8_t spare = player(c, city.owner()).spare_resources()[u32(g)];
-		Bytes(c, temp).strcpy(Bytes(c, ::civ3::source_literals::str_open_paren.ptr().addr));
-		crt::write_decimal(c, digits.addr, spare + 1);
-		Bytes(c, temp).strcat(Bytes(c, digits.addr));
-		Bytes(c, temp).strcat(Bytes(c, ::civ3::source_literals::str_close_paren.ptr().addr));
-		civ3::direct_at<civ3::engine::surface_draw_text>(c, depth, civ3::Surface(c, surface.addr), temp,
+		Bytes(c, temp).strcpy(Bytes(c, ::civ3::source_literals::str_open_paren.ptr()));
+		crt::write_decimal(c, digits.ptr().as<char>(), spare + 1);
+		Bytes(c, temp).strcat(civ3::bytes_of(digits));
+		Bytes(c, temp).strcat(Bytes(c, ::civ3::source_literals::str_close_paren.ptr()));
+		civ3::direct_at<civ3::engine::surface_draw_text>(c, depth, surface, temp,
 			u32(column), u32(y + 8), Bytes(c, temp).str().size());
 		const Sprite face = self.icons()[CityForm::luxury_icon];
 		if (marketplace) {
@@ -1222,34 +1225,34 @@ void city_form_draw_luxuries(rc::Cpu& c, CityForm self) {
 				step = w < 1 || step < 1 ? 1 : step > w ? w : step;
 			}
 			for (int32_t k = n, x = faces_left; k > 0; --k, x += step)
-				civ3::direct<civ3::engine::sprite_draw>(c, civ3::Sprite(c, face.addr),
-					civ3::Surface(c, surface.addr), u32(x), u32(y), civ3::Palette(c, 0));
+				civ3::direct<civ3::engine::sprite_draw>(c, face,
+					surface, u32(x), u32(y), civ3::Palette(c, 0));
 		} else {
-			civ3::direct<civ3::engine::sprite_draw>(c, civ3::Sprite(c, face.addr), civ3::Surface(c, surface.addr),
+			civ3::direct<civ3::engine::sprite_draw>(c, face, surface,
 				u32(faces_left), u32(y), civ3::Palette(c, 0));
 		}
 		y += row_height;
 	}
 }
 
-void city_form_draw_unit_art(rc::Cpu& c, CityForm self, uint32_t, uint32_t, uint32_t surface_addr, int32_t type) {
+void city_form_draw_unit_art(rc::Cpu& c, CityForm self, uint32_t, uint32_t, Surface surface_addr, int32_t type) {
 	// The colours of the owner's palette, where the original's frame has
 	// them; the calls go below it.
 	constexpr uint32_t depth = 0x318;
 	const Array<Field<uint8_t>, 0x300> colours = Frame(c).local<uint8_t[0x300]>(0x304);
 	const Animation animation = self.unit_animation();
 	if (!animation.holds_art()) return;
-	civ3::direct_at<civ3::engine::animation_decode_frame>(c, depth, civ3::Animation(c, animation.addr), 3, 0);
+	civ3::direct_at<civ3::engine::animation_decode_frame>(c, depth, animation, 3, 0);
 	// The city screen draws only when the art's version is nonzero.
-	if (!UnitTypeArt(c, animation.info().get()).version()) return;
-	const Surface surface(c, surface_addr);
+	if (!UnitTypeArt(c, animation.info().get().as<UnitTypeArt>()).version()) return;
+	const Surface surface = surface_addr;
 	// The surface's rectangle (its jgl surface's), read without a test for
 	// none as the original reads it.
 	const auto bounds = [&] {
-		const uint32_t jgl = surface.jgl_surface();
-		return UiRect(c, jgl ? civ3::engine::WindowSurface(c, jgl).bounds_at(c, depth).addr : 0);
+		const engine::WindowSurface jgl = surface.jgl_surface()->as<engine::WindowSurface>();
+		return jgl ? jgl.bounds_at(c, depth) : UiRect::none(c);
 	};
-	const uint32_t shades = civ3::the_scenario(c).explosion_palette().get();
+	const gaddr<uint8_t> shades = civ3::the_scenario(c).explosion_palette().get();
 	// The six planes of planes.pcx (types 41 to 46) as their sprites, with
 	// their shadows, in the owner's colours, but in a game of the setup's
 	// kind 2.
@@ -1261,51 +1264,51 @@ void city_form_draw_unit_art(rc::Cpu& c, CityForm self, uint32_t, uint32_t, uint
 		const UiRect d = bounds(), e = bounds();
 		const int32_t y = (e.bottom() - e.top()) / 2 - plane.origin_y() - plane.trimmed_height() / 2 + d.top() - 5;
 		const City city(c, self.city());
-		recolour_icon(c, depth, player_palette(c, player(c, city.owner()).colour()), plane, colours.addr);
-		civ3::direct_at<civ3::engine::sprite_draw_filtered>(c, depth, civ3::Sprite(c, shadow.addr),
-			civ3::Surface(c, surface.addr), u32(x), u32(y), shades, civ3::Palette(c, 0));
-		civ3::direct_at<civ3::engine::sprite_draw>(c, depth, civ3::Sprite(c, plane.addr),
-			civ3::Surface(c, surface.addr), u32(x), u32(y), civ3::Palette(c, 0));
+		recolour_icon(c, depth, player_palette(c, player(c, city.owner()).colour()), plane, colours.ptr());
+		civ3::direct_at<civ3::engine::sprite_draw_filtered>(c, depth, shadow,
+			surface, u32(x), u32(y), shades, civ3::Palette(c, 0));
+		civ3::direct_at<civ3::engine::sprite_draw>(c, depth, plane,
+			surface, u32(x), u32(y), civ3::Palette(c, 0));
 		return;
 	}
 	// The animation's frame in the owner's colours, centred, three pixels
 	// down.
-	const uint32_t palette =
-	    civ3::direct_at<civ3::engine::animation_player_palette>(c, depth, civ3::Animation(c, animation.addr),
-	        static_cast<int32_t>(City(c, self.city()).owner())).addr;
-	const Sprite sprite(c, civ3::direct_at<civ3::engine::flc_player_sprite>(c, depth,
-		civ3::FlcPlayer(c, animation.addr + animation_flc_at)));
+	const Palette palette =
+	    civ3::direct_at<civ3::engine::animation_player_palette>(c, depth, animation,
+	        static_cast<int32_t>(City(c, self.city()).owner()));
+	const Sprite sprite = civ3::direct_at<civ3::engine::flc_player_sprite>(c, depth,
+		animation.member_at<civ3::FlcPlayer>(animation_flc_at));
 	const UiRect a = bounds();
 	const int32_t x = (a.right() - sprite.width() - a.left()) / 2;
 	const UiRect b = bounds();
 	const int32_t y = (b.bottom() - b.top() - sprite.height()) / 2 + 3;
-	civ3::direct_at<civ3::engine::sprite_draw_blended>(c, depth, civ3::Sprite(c, sprite.addr),
-		civ3::Surface(c, surface.addr), civ3::Surface(c, surface.addr), u32(x), u32(y), shades,
-		civ3::Palette(c, palette));
+	civ3::direct_at<civ3::engine::sprite_draw_blended>(c, depth, sprite,
+		surface, surface, u32(x), u32(y), shades,
+		palette);
 }
 
-void city_form_draw_production_art(rc::Cpu& c, CityForm self, int32_t type, int32_t id, uint32_t form) {
+void city_form_draw_production_art(rc::Cpu& c, CityForm self, int32_t type, int32_t id, Form form) {
 	// Three surfaces of the original's frame, made and destroyed unused.
 	constexpr uint32_t depth = 0x838;
 	const Array<Surface, 3> surfaces = Frame(c).local<embed<Surface>[3]>(0x834);
-	direct_at<crt::eh_vector_constructor_iterator>(c, depth, gaddr<void>(surfaces.addr), Surface::size, 3,
-	                                               code_of<&engine::surface_construct>().addr, code_of<&engine::surface_destruct>().addr);
+	direct_at<crt::eh_vector_constructor_iterator>(c, depth, surfaces.ptr(), Surface::size, 3,
+	                                               code_of<&engine::surface_construct>(), code_of<&engine::surface_destruct>());
 	if (type == City::improvement) {
 		// The improvement's large icon, centred on the form, 0x13 pixels up.
 		direct_at<city_form_load_improvement_art>(c, depth, civ3::the_city_form(c));
 		const Sprite icon = civ3::the_city_form(c).improvement_icons_large()[u32(id)];
-		const Surface surface = Form(c, form).surface();
-		const uint32_t jgl = surface.jgl_surface();
-		icon.origin_x() = ((jgl ? static_cast<int32_t>(civ3::engine::WindowSurface(c, jgl).width_at(c, depth)) : 0) - icon.trimmed_width()) / 2;
-		const uint32_t jgl2 = surface.jgl_surface();
+		const Surface surface = form.surface();
+		const engine::WindowSurface jgl = surface.jgl_surface()->as<engine::WindowSurface>();
+		icon.origin_x() = ((jgl ? static_cast<int32_t>(jgl.width_at(c, depth)) : 0) - icon.trimmed_width()) / 2;
+		const engine::WindowSurface jgl2 = surface.jgl_surface()->as<engine::WindowSurface>();
 		icon.origin_y() =
-		    ((jgl2 ? static_cast<int32_t>(civ3::engine::WindowSurface(c, jgl2).height_at(c, depth)) : 0) - icon.trimmed_height()) / 2 - 0x13;
-		civ3::direct_at<civ3::engine::sprite_draw>(c, depth, civ3::Sprite(c, icon.addr),
-			civ3::Surface(c, form ? surface.addr : 0), 0, 0, civ3::Palette(c, 0));
+		    ((jgl2 ? static_cast<int32_t>(jgl2.height_at(c, depth)) : 0) - icon.trimmed_height()) / 2 - 0x13;
+		civ3::direct_at<civ3::engine::sprite_draw>(c, depth, icon,
+			form ? surface : Surface::none(c), 0, 0, civ3::Palette(c, 0));
 	} else if (type == City::unit) {
-		direct_at<city_form_draw_unit_art>(c, depth, self, 0u, 4u, form ? Form(c, form).surface().addr : 0, id);
+		direct_at<city_form_draw_unit_art>(c, depth, self, 0u, 4u, form ? Surface(form.surface()) : Surface::none(c), id);
 	}
-	direct_at<crt::eh_vector_destructor_iterator>(c, depth, gaddr<void>(surfaces.addr), Surface::size, 3, code_of<&engine::surface_destruct>().addr);
+	direct_at<crt::eh_vector_destructor_iterator>(c, depth, surfaces.ptr(), Surface::size, 3, code_of<&engine::surface_destruct>());
 }
 
 } // namespace civ3::ui
@@ -1350,12 +1353,12 @@ CIV3_ADAPTER(city_form_draw_production_art, civ3::ui::city_form_draw_production_
 // The luxuries' list's static constructor, entry 0x00680010 of the C
 // runtime's table of initialisers, and the destructor it gives atexit.
 uint32_t civ3::ui::luxury_list_static_initialize(rc::Cpu& c) {
-	civ3::direct<civ3::ui::luxury_list_construct>(c, civ3::biq::IntVector(c, civ3::the_luxury_list(c).addr));
-	return static_cast<uint32_t>(civ3::direct<civ3::crt::atexit>(c, civ3::Code<void()>(civ3::code_of<&civ3::ui::luxury_list_static_destroy>().addr)));
+	civ3::direct<civ3::ui::luxury_list_construct>(c, civ3::the_luxury_list(c).as<civ3::biq::IntVector>());
+	return static_cast<uint32_t>(civ3::direct<civ3::crt::atexit>(c, civ3::Code<void()>(civ3::code_of<&civ3::ui::luxury_list_static_destroy>())));
 }
 CIV3_ADAPTER(luxury_list_static_initialize, civ3::ui::luxury_list_static_initialize);
 uint32_t civ3::ui::luxury_list_static_destroy(rc::Cpu& c) {
-	return civ3::direct<civ3::ui::luxury_list_destruct>(c, civ3::biq::IntVector(c, civ3::the_luxury_list(c).addr));
+	return civ3::direct<civ3::ui::luxury_list_destruct>(c, civ3::the_luxury_list(c).as<civ3::biq::IntVector>());
 }
 CIV3_ADAPTER(luxury_list_static_destroy, civ3::ui::luxury_list_static_destroy);
 
@@ -1372,7 +1375,7 @@ constexpr int32_t reset_good = -1, reset_icon = 1000;
 
 // Every entry from first to last reset.
 void reset_all(rc::Cpu& c, IntVector v) {
-	for (uint32_t at = v.first().get(); at != v.last().get(); at += sizeof(civ3::LuxuryEntryLayout)) {
+	for (civ3::gaddr<civ3::LuxuryEntry> at = v.first().get().as<civ3::LuxuryEntry>(); at != v.last().get().as<civ3::LuxuryEntry>(); at = at.plus(1)) {
 		const civ3::LuxuryEntry e(c, at);
 		e.good() = reset_good;
 		e.icon() = reset_icon;
@@ -1387,9 +1390,9 @@ void resize(rc::Cpu& c, IntVector v, uint32_t n, civ3::LuxuryEntry entry, uint32
 	entry.icon() = reset_icon;
 	const uint32_t size = civ3::int_vector::pairs_count(c, v);
 	if (size < n) {
-		civ3::int_vector::pairs_insert(c, v, v.last().get(), n - size, entry.addr, depth);
+		civ3::int_vector::pairs_insert(c, v, v.last().get(), n - size, entry.ptr(), depth);
 	} else if (v.first().get() && n < size) {
-		civ3::int_vector::pairs_erase(c, v, v.first().get() + n * sizeof(civ3::LuxuryEntryLayout), v.last().get());
+		civ3::int_vector::pairs_erase(c, v, v.first().get().plus(static_cast<int32_t>(2 * n)), v.last().get());
 	}
 }
 
@@ -1402,7 +1405,7 @@ civ3::biq::IntVector civ3::ui::luxury_list_construct(rc::Cpu& c, IntVector v) {
 	constexpr uint32_t depth = 0x24;
 	const LuxuryEntry initial = Frame(c).local<LuxuryEntry>(0x14);
 	v.allocator() = 0;
-	civ3::dead_stack_copied(c, v.allocator().addr, 1);
+	civ3::dead_stack_copied(c, v.allocator().ptr(), 1);
 	v.first() = nullptr;
 	v.last() = nullptr;
 	v.end() = nullptr;
@@ -1439,9 +1442,9 @@ CIV3_ADAPTER(luxury_list_reset, civ3::ui::luxury_list_reset);
 // The checked subscript: the place of entry `i`, after the vectors' range
 // error (which the original's copy of it, 0x00425ee0, throws alike) for one
 // past the end.
-uint32_t civ3::ui::luxury_list_at(rc::Cpu& c, const civ3::biq::IntVector v, const uint32_t i) {
+civ3::LuxuryEntry civ3::ui::luxury_list_at(rc::Cpu& c, const civ3::biq::IntVector v, const uint32_t i) {
 	if (!v.first().get() || civ3::int_vector::pairs_count(c, v) <= i) civ3::direct<civ3::game::vector_out_of_range>(c,
-		v.addr);
-	return v.first().get() + i * sizeof(civ3::LuxuryEntryLayout);
+		v.ptr());
+	return civ3::LuxuryEntry(c, v.first().get().as<civ3::LuxuryEntry>().plus(static_cast<int32_t>(i)));
 }
 CIV3_ADAPTER(luxury_list_at, civ3::ui::luxury_list_at);

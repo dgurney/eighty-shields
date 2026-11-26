@@ -57,24 +57,24 @@ void diplomacy_form_load_art(rc::Cpu& c, DiplomacyForm self) {
 	// below it.
 	constexpr uint32_t depth = 0x2dc;
 	const Surface surface = Frame(c).local<Surface>(0x2c4);
-	const auto resolve = [&](uint32_t name) {
-		return direct_at<paths::scenario_resolve>(c, depth, civ3::the_scenario(c), gaddr<const char>(name), true).addr;
+	const auto resolve = [&](gaddr<const char> name) {
+		return direct_at<paths::scenario_resolve>(c, depth, civ3::the_scenario(c), gaddr<const char>(name), true);
 	};
 	// A picture read where the scenario resolves it to another path than
 	// the one kept.
-	const auto read = [&](uint32_t name, DiplomacyForm::Path kept) {
-		const uint32_t path = resolve(name), last = self.paths()[kept].addr;
+	const auto read = [&](gaddr<const char> name, DiplomacyForm::Path kept) {
+		const gaddr<char> path = resolve(name), last = self.paths()[kept].ptr();
 		if (crt::same_ignoring_case(c, path, last)) return false;
 		Bytes(c, last).strcpy(Bytes(c, path));
-		civ3::direct_at<civ3::engine::pcx_read>(c, depth, civ3::Surface(c, surface.addr), path, 0, 0, 0x100, 2);
+		civ3::direct_at<civ3::engine::pcx_read>(c, depth, surface, path, civ3::Palette::none(c), 0, 0x100, 2);
 		return true;
 	};
 	const auto cut = [&](Sprite sprite, uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
-		civ3::direct_at<civ3::engine::sprite_from_surface>(c, depth, civ3::Sprite(c, sprite.addr),
-			civ3::Surface(c, surface.addr), static_cast<int32_t>(x), static_cast<int32_t>(y),
+		civ3::direct_at<civ3::engine::sprite_from_surface>(c, depth, sprite,
+			surface, static_cast<int32_t>(x), static_cast<int32_t>(y),
 			static_cast<int32_t>(w), static_cast<int32_t>(h), 1, 1);
 	};
-	const auto done = [&] { civ3::direct_at<civ3::engine::surface_release>(c, depth, civ3::Surface(c, surface.addr)); };
+	const auto done = [&] { civ3::direct_at<civ3::engine::surface_release>(c, depth, surface); };
 	const auto surface_width = [&] {
 		const JglSurface jgl(c, surface.jgl_surface());
 		return jgl ? jgl.width_at(c, depth) : 0;
@@ -84,25 +84,25 @@ void diplomacy_form_load_art(rc::Cpu& c, DiplomacyForm self) {
 		return jgl ? jgl.height_at(c, depth) : 0;
 	};
 	// A sprite of the whole picture, its height asked first.
-	const auto whole = [&](uint32_t name, DiplomacyForm::Path kept, Sprite sprite) {
+	const auto whole = [&](gaddr<const char> name, DiplomacyForm::Path kept, Sprite sprite) {
 		if (!read(name, kept)) return;
 		const uint32_t h = surface_height(), w = surface_width();
 		cut(sprite, 0, 0, w, h);
 		done();
 	};
-	const auto arrow = [&](uint32_t name, DiplomacyForm::Path kept, Sprite sprite) {
+	const auto arrow = [&](gaddr<const char> name, DiplomacyForm::Path kept, Sprite sprite) {
 		if (!read(name, kept)) return;
 		cut(sprite, 0, 0, 0x1a, 0x18);
 		done();
 	};
-	civ3::direct_at<civ3::engine::surface_construct>(c, depth, civ3::Surface(c, surface.addr));
-	whole(::source_literals::str_art_diplomacy_talk_offer.ptr().addr, DiplomacyForm::talk_art_path, self.talk_art());
-	whole(::source_literals::str_art_diplomacy_consider.ptr().addr, DiplomacyForm::proposal_art_path, self.proposal_art());
-	whole(::source_literals::str_art_diplomacy_counter.ptr().addr, DiplomacyForm::trade_art_path, self.trade_art());
-	arrow(::source_literals::str_art_diplomacy_up_arrow.ptr().addr, DiplomacyForm::up_arrow_path, self.up_arrow());
-	arrow(::source_literals::str_art_diplomacy_down_arrow.ptr().addr, DiplomacyForm::down_arrow_path, self.down_arrow());
-	whole(::source_literals::str_art_diplomacy_mp_counter.ptr().addr, DiplomacyForm::person_art_path, self.person_art());
-	if (read(::source_literals::str_art_diplomacy_icons.ptr().addr, DiplomacyForm::icons_path)) {
+	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
+	whole(::source_literals::str_art_diplomacy_talk_offer.ptr(), DiplomacyForm::talk_art_path, self.talk_art());
+	whole(::source_literals::str_art_diplomacy_consider.ptr(), DiplomacyForm::proposal_art_path, self.proposal_art());
+	whole(::source_literals::str_art_diplomacy_counter.ptr(), DiplomacyForm::trade_art_path, self.trade_art());
+	arrow(::source_literals::str_art_diplomacy_up_arrow.ptr(), DiplomacyForm::up_arrow_path, self.up_arrow());
+	arrow(::source_literals::str_art_diplomacy_down_arrow.ptr(), DiplomacyForm::down_arrow_path, self.down_arrow());
+	whole(::source_literals::str_art_diplomacy_mp_counter.ptr(), DiplomacyForm::person_art_path, self.person_art());
+	if (read(::source_literals::str_art_diplomacy_icons.ptr(), DiplomacyForm::icons_path)) {
 		// Each category's two icons: the large in the picture's first
 		// column, the small in a column of their own.
 		for (uint32_t k = 0; k < 11; ++k) {
@@ -111,51 +111,51 @@ void diplomacy_form_load_art(rc::Cpu& c, DiplomacyForm self) {
 		}
 		done();
 	}
-	whole(::source_literals::str_art_diplomacy_box.ptr().addr, DiplomacyForm::advice_box_path, self.advice_box());
+	whole(::source_literals::str_art_diplomacy_box.ptr(), DiplomacyForm::advice_box_path, self.advice_box());
 	// The names, each section of Text\diplomacy.txt until one is missing:
 	// the AI's moods, the categories, and the items of those whose items
 	// have names of their own (one name for all of the players' three).
-	const uint32_t words = resolve(::civ3::source_literals::str_diplomacy_file.ptr().addr);
-	Bytes(c, self.paths()[DiplomacyForm::words_path].addr).strcpy(Bytes(c, words));
-	const auto open = [&](uint32_t section) { return static_cast<uint32_t>(civ3::direct_at<civ3::engine::text_open>(c, depth, words,
+	const gaddr<char> words = resolve(::civ3::source_literals::str_diplomacy_file.ptr());
+	civ3::bytes_of(self.paths()[DiplomacyForm::words_path]).strcpy(Bytes(c, words));
+	const auto open = [&](gaddr<const char> section) { return static_cast<uint32_t>(civ3::direct_at<civ3::engine::text_open>(c, depth, words,
 		section)) == 0; };
 	const auto name = [&] {
 		civ3::direct_at<civ3::engine::text_read_line>(c, depth);
-		return civ3::direct_at<civ3::engine::text_read_field_pooled>(c, depth).addr;
+		return civ3::direct_at<civ3::engine::text_read_field_pooled>(c, depth);
 	};
 	// A list made anew of `count` items, each with its line's name, or all
 	// with one line's.
 	const auto list = [&](auto items, uint32_t count, bool one) {
-		if (items.get()) direct_at<crt::operator_delete>(c, depth, gaddr<void>(items.get()));
-		items.set(direct_at<crt::operator_new>(c, depth, count * static_cast<uint32_t>(sizeof(TradableItemLayout))).addr);
+		if (items.get()) direct_at<crt::operator_delete>(c, depth, items.get());
+		items.set(direct_at<crt::operator_new>(c, depth, count * static_cast<uint32_t>(sizeof(TradableItemLayout))).as<TradableItem>());
 		if (one) {
-			const uint32_t shared = name();
-			for (uint32_t k = 0; k < count; ++k) items[k].label().set(shared);
+			const gaddr<char> shared = name();
+			for (uint32_t k = 0; k < count; ++k) items[k].label().set(shared.as<int8_t>());
 		} else {
-			for (uint32_t k = 0; k < count; ++k) items[k].label().set(name());
+			for (uint32_t k = 0; k < count; ++k) items[k].label().set(name().as<int8_t>());
 		}
 	};
 	const auto names = [&] {
-		if (!open(::source_literals::str_anger_at_levels.ptr().addr)) return;
-		for (uint32_t k = 0; k < 5; ++k) self.moods()[k].set(name());
-		if (!open(::source_literals::str_headings.ptr().addr)) return;
+		if (!open(::source_literals::str_anger_at_levels.ptr())) return;
+		for (uint32_t k = 0; k < 5; ++k) self.moods()[k].set(name().as<int8_t>());
+		if (!open(::source_literals::str_headings.ptr())) return;
 		list(self.categories(), 11, false);
-		if (!open(::source_literals::str_agreements.ptr().addr)) return;
+		if (!open(::source_literals::str_agreements.ptr())) return;
 		list(self.items()[0], 3, false);
-		if (!open(::source_literals::str_alliances.ptr().addr)) return;
+		if (!open(::source_literals::str_alliances.ptr())) return;
 		list(self.items()[1], 32, true);
-		if (!open(::source_literals::str_embargoes.ptr().addr)) return;
+		if (!open(::source_literals::str_embargoes.ptr())) return;
 		list(self.items()[2], 32, true);
-		if (!open(::source_literals::str_maps.ptr().addr)) return;
+		if (!open(::source_literals::str_maps.ptr())) return;
 		list(self.items()[3], 2, false);
-		if (!open(::source_literals::str_communications.ptr().addr)) return;
+		if (!open(::source_literals::str_communications.ptr())) return;
 		list(self.items()[4], 32, true);
-		if (!open(::source_literals::str_gold.ptr().addr)) return;
+		if (!open(::source_literals::str_gold.ptr())) return;
 		list(self.items()[7], 2, false);
 		civ3::direct_at<civ3::engine::text_close>(c, depth);
 	};
 	names();
-	civ3::direct_at<civ3::engine::surface_destruct>(c, depth, civ3::Surface(c, surface.addr));
+	civ3::direct_at<civ3::engine::surface_destruct>(c, depth, surface);
 }
 
 } // namespace civ3::ui

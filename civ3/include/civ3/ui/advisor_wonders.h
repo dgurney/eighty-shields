@@ -43,9 +43,9 @@ void wonders_screen_show(rc::Cpu& c, Form self);
 // Its constructor and destructor.
 Form wonders_screen_construct(rc::Cpu& c, Form self);
 void wonders_screen_destruct(rc::Cpu& c, Form self);
-uint32_t wonders_screen_delete(rc::Cpu& c, Form self, uint32_t flags);
+Form wonders_screen_delete(rc::Cpu& c, Form self, uint32_t flags);
 // The same through the vtable of the form's surface, at 0x274.
-uint32_t wonders_screen_part_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
+Form wonders_screen_part_delete(rc::Cpu& c, Surface surface, uint32_t flags);
 
 } // namespace civ3::ui
 

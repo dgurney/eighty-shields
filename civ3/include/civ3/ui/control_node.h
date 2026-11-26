@@ -5,10 +5,10 @@
 namespace civ3 {
 struct ControlNodeLayout {
 	uint8_t pad0[4];
-	uint32_t control;
-	uint32_t allocation;
-	uint32_t next;
-	uint32_t previous;
+	gaddr<Window> control;
+	gaddr<void> allocation;
+	gaddr<struct ControlNode> next;
+	gaddr<struct ControlNode> previous;
 	uint8_t pad1[8];
 };
 static_assert(offsetof(ControlNodeLayout, control) == 4);

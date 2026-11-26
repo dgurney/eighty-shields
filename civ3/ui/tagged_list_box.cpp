@@ -23,28 +23,28 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 // past where this class would.
 void install(TaggedListBox self) {
 	const ListBox box = self.box();
-	box.vtable() = CIV3_VTABLE(tagged_list_box_vtable).addr;
+	box.vtable() = CIV3_VTABLE(tagged_list_box_vtable);
 	const Form form = box.window();
-	form.window().vtable() = CIV3_VTABLE(tagged_list_box_form_vtable).addr;
-	form.surface().vtable() = CIV3_VTABLE(tagged_list_box_surface_vtable).addr;
+	form.window().vtable() = CIV3_VTABLE(tagged_list_box_form_vtable);
+	form.surface().vtable() = CIV3_VTABLE(tagged_list_box_surface_vtable);
 	const ListBoxBase part = box.base();
-	part.vtable() = CIV3_VTABLE(tagged_list_box_part_vtable).addr;
-	set_vtordisp(form, form.addr - self.fixed_form().addr);
-	set_vtordisp(part, part.addr - self.fixed_part().addr);
+	part.vtable() = CIV3_VTABLE(tagged_list_box_part_vtable);
+	set_vtordisp(form, civ3::bytes_of(form) - civ3::bytes_of(self.fixed_form()));
+	set_vtordisp(part, civ3::bytes_of(part) - civ3::bytes_of(self.fixed_part()));
 }
 
 } // namespace
 
 TaggedListBox tagged_list_box_construct(rc::Cpu& c, TaggedListBox self, uint32_t most_derived) {
 	if (most_derived) {
-		self.box().vbtable() = CIV3_VTABLE(tagged_list_box_vbtable).addr;
+		self.box().vbtable() = CIV3_VTABLE(tagged_list_box_vbtable);
 		civ3::direct<civ3::engine::form_construct>(c, self.fixed_form());
 		direct<list_part_construct>(c, self.fixed_part());
 	}
 	direct<list_box_construct>(c, self.box(), 0);
 	install(self);
-	self.parent() = 0;
-	self.values() = 0;
+	self.parent() = nullptr;
+	self.values() = nullptr;
 	self.count() = 0;
 	self.capacity() = 0;
 	return self;
@@ -58,18 +58,18 @@ void tagged_list_box_destruct(rc::Cpu& c, Form form) {
 }
 
 void tagged_list_box_clear_values(rc::Cpu& c, TaggedListBox self) {
-	if (self.values()) direct<crt::operator_delete>(c, gaddr<void>(self.values()));
-	self.values() = 0;
+	if (self.values()) direct<crt::operator_delete>(c, self.values().get());
+	self.values() = nullptr;
 }
 
 void tagged_list_box_set_up(rc::Cpu& c, TaggedListBox self, gaddr<void> rect, int32_t capacity, gaddr<void> parent) {
-	self.parent() = parent.addr;
+	self.parent() = parent.as<CityForm>();
 	self.capacity() = capacity;
-	if (!self.values()) self.values() = direct<crt::operator_new>(c, u32(capacity) * 4).addr;
+	if (!self.values()) self.values() = direct<crt::operator_new>(c, u32(capacity) * 4).as<uint32_t>();
 	self.count() = 0;
 	direct<list_box_clear>(c, self.box());
-	civ3::direct<civ3::ui::list_part_set_bounds_rect>(c, civ3::ListBoxBase(c, self.box().base().addr),
-		civ3::UiRect(c, rect.addr), 0);
+	civ3::direct<civ3::ui::list_part_set_bounds_rect>(c, self.box().base(),
+		civ3::UiRect(c, rect.as<civ3::UiRect>()), 0);
 }
 
 void tagged_list_box_add(rc::Cpu& c, TaggedListBox self, gaddr<const char> text, int32_t id, uint32_t value, uint32_t tag) {
@@ -100,30 +100,30 @@ using civ3::Form;
 
 // The body the thunks jump to, entered at the form: destroyed with its list
 // part and its form, and freed where `flags` has 1. Its `this`.
-uint32_t delete_from(rc::Cpu& c, uint32_t form, uint32_t flags) {
-	const civ3::TaggedListBox self(c, form - civ3::TaggedListBox::form_at);
-	civ3::direct<civ3::ui::tagged_list_box_destruct>(c, Form(c, form));
-	civ3::direct<civ3::ui::list_part_destruct>(c, civ3::ListBoxBase(c, self.addr + civ3::TaggedListBox::part_at));
-	civ3::direct<civ3::engine::form_destruct>(c, civ3::Form(c, form));
-	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(self.addr));
-	return self.addr;
+civ3::TaggedListBox delete_from(rc::Cpu& c, Form form, uint32_t flags) {
+	const civ3::TaggedListBox self = civ3::TaggedListBox::from_form(form);
+	civ3::direct<civ3::ui::tagged_list_box_destruct>(c, form);
+	civ3::direct<civ3::ui::list_part_destruct>(c, self.fixed_part());
+	civ3::direct<civ3::engine::form_destruct>(c, form);
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, self.ptr());
+	return self;
 }
 
 } // namespace
 
-uint32_t civ3::ui::tagged_list_box_form_delete(rc::Cpu& c, Form self, uint32_t flags) {
-	return delete_from(c, Form::of_vtordisp(c, self.addr).addr, flags);
+civ3::TaggedListBox civ3::ui::tagged_list_box_form_delete(rc::Cpu& c, Form self, uint32_t flags) {
+	return delete_from(c, Form::of_vtordisp(c, self), flags);
 }
 CIV3_ADAPTER(tagged_list_box_form_delete, civ3::ui::tagged_list_box_form_delete);
 
-uint32_t civ3::ui::tagged_list_box_surface_delete(rc::Cpu& c, civ3::Surface self, uint32_t flags) {
-	const uint32_t form = Form::from_surface(self).addr;
-	return delete_from(c, Form::of_vtordisp(c, form).addr, flags);
+civ3::TaggedListBox civ3::ui::tagged_list_box_surface_delete(rc::Cpu& c, civ3::Surface self, uint32_t flags) {
+	const Form form = Form::from_surface(self);
+	return delete_from(c, Form::of_vtordisp(c, form), flags);
 }
 CIV3_ADAPTER(tagged_list_box_surface_delete, civ3::ui::tagged_list_box_surface_delete);
 
-uint32_t civ3::ui::tagged_list_box_part_delete(rc::Cpu& c, civ3::ListBoxBase self, uint32_t flags) {
-	const uint32_t form = TaggedListBox::from_part(self.adjusted_this()).fixed_form().addr;
+civ3::TaggedListBox civ3::ui::tagged_list_box_part_delete(rc::Cpu& c, civ3::ListBoxBase self, uint32_t flags) {
+	const civ3::Form form = TaggedListBox::from_part(self.adjusted_this()).fixed_form();
 	return delete_from(c, form, flags);
 }
 CIV3_ADAPTER(tagged_list_box_part_delete, civ3::ui::tagged_list_box_part_delete);

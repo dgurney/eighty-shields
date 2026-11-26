@@ -43,10 +43,10 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 using civ3::ChoiceGrid;
 using civ3::NameList;
 
-uint32_t part_of(const rc::Cpu& c, uint32_t grid) { return ChoiceGrid(c, grid).part().addr; }
-uint32_t surface_of(const rc::Cpu& c, uint32_t grid) { return ChoiceGrid(c, grid).form().surface().addr; }
+civ3::ListBoxBase part_of(const rc::Cpu&, ChoiceGrid grid) { return grid.part(); }
+civ3::Surface surface_of(const rc::Cpu&, ChoiceGrid grid) { return grid.form().surface(); }
 
-CIV3_GLOBAL(staged_object_arena, object_arena, uint32_t);
+CIV3_GLOBAL(staged_object_arena, object_arena, civ3::gaddr<civ3::Arena>);
 
 int32_t divide(rc::Cpu& c, int32_t a, int32_t b, const char* fn) {
 	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(c, fn);
@@ -70,34 +70,38 @@ bool seek(NameList list, int32_t at) {
 	return true;
 }
 
-uint32_t sprite_of(NameList list) { return list.first() ? list.current().name().get() : 0; }
+// The pictures' list holds sprites in its items' name words, the captions'
+// list strings.
+civ3::Sprite sprite_of(rc::Cpu& c, NameList list) {
+	return civ3::cast<civ3::Sprite>(c, list.first() ? list.current().name().get() : civ3::gaddr<int8_t>(nullptr));
+}
 
 // With no nodes the original reads the name field of a null item.
-uint32_t cursor_item_word(const rc::Cpu& c, NameList list) {
-	return list.first() ? list.current().name().get() : civ3::NameItem(c, 0).name().get();
+civ3::gaddr<int8_t> cursor_item_word(const rc::Cpu& c, NameList list) {
+	return list.first() ? list.current().name().get() : civ3::NameItem::none(c).name().get();
 }
 
 // The surface's three text styles and its fonts from the list part's.
-void styles_from_part(rc::Cpu& c, uint32_t grid, uint32_t depth = 0) {
-	const civ3::ListBoxBase part(c, part_of(c, grid));
+void styles_from_part(rc::Cpu& c, ChoiceGrid grid, uint32_t depth = 0) {
+	const civ3::ListBoxBase part = part_of(c, grid);
 	const auto set = [&]<auto fn>(uint32_t k) {
-		civ3::direct_at<fn>(c, depth, civ3::Surface(c, surface_of(c, grid)),
+		civ3::direct_at<fn>(c, depth, surface_of(c, grid),
 			u32(part.text_colors()[k]), u32(part.shadow_colors()[k]), u32(part.shadow_dx()[k]),
 			u32(part.shadow_dy()[k]));
 	};
 	set.operator()<civ3::engine::surface_set_style0>(0);
 	set.operator()<civ3::engine::surface_set_style_braces>(1);
 	set.operator()<civ3::engine::surface_set_style_brackets>(2);
-	civ3::direct_at<civ3::engine::surface_set_font>(c, depth, civ3::Surface(c, surface_of(c, grid)),
+	civ3::direct_at<civ3::engine::surface_set_font>(c, depth, surface_of(c, grid),
 		civ3::DrawingFont(c, part.fonts()[0]), civ3::DrawingFont(c, part.fonts()[1]),
-		civ3::DrawingFont(c, part.fonts()[2]), civ3::DrawingFont(c, 0));
+		civ3::DrawingFont(c, part.fonts()[2]), civ3::DrawingFont::none(c));
 }
 
 // The same from the list parts' defaults.
-void styles_from_defaults(rc::Cpu& c, uint32_t grid, bool font_too) {
+void styles_from_defaults(rc::Cpu& c, ChoiceGrid grid, bool font_too) {
 	const civ3::ListPartImageDefaults image = civ3::list_image_defaults(c);
 	const auto set = [&]<auto fn>(uint32_t k) {
-		civ3::direct<fn>(c, civ3::Surface(c, surface_of(c, grid)),
+		civ3::direct<fn>(c, surface_of(c, grid),
 			u32(image.colors()[k]), u32(image.shadows()[k]), u32(image.dx()[k]), u32(image.dy()[k]));
 	};
 	set.operator()<civ3::engine::surface_set_style0>(0);
@@ -105,26 +109,25 @@ void styles_from_defaults(rc::Cpu& c, uint32_t grid, bool font_too) {
 	set.operator()<civ3::engine::surface_set_style_brackets>(2);
 	if (!font_too) return;
 	const civ3::ListPartLiveDefaults live = civ3::list_live_defaults(c);
-	civ3::direct<civ3::engine::surface_set_font>(c, civ3::Surface(c, surface_of(c, grid)),
+	civ3::direct<civ3::engine::surface_set_font>(c, surface_of(c, grid),
 		civ3::DrawingFont(c, live.fonts()[0]), civ3::DrawingFont(c, live.fonts()[1]),
-		civ3::DrawingFont(c, live.fonts()[2]), civ3::DrawingFont(c, 0));
+		civ3::DrawingFont(c, live.fonts()[2]), civ3::DrawingFont::none(c));
 }
 
-void set_name_vtables(rc::Cpu& c, NameList list, civ3::Vtable instance, civ3::Vtable virtual_base) {
-	list.vtable() = instance.addr;
-	const civ3::Vbtable layout(c, list.vbtable().get());
-	civ3::Bytes(c, list.vbtable().addr + u32(layout.base())).at<civ3::vptr>(0) = virtual_base;
+void set_name_vtables(rc::Cpu&, NameList list, civ3::Vtable instance, civ3::Vtable virtual_base) {
+	list.vtable() = instance;
+	list.vbtable().virtual_base<civ3::ArenaVirtualBase>(1).vtable() = virtual_base;
 }
 
 // The vtables of the grid's class, set by its constructor and destructor.
-void set_vtables(rc::Cpu& c, ChoiceGrid grid) {
+void set_vtables(rc::Cpu&, ChoiceGrid grid) {
 	const civ3::Form form = grid.form();
 	const civ3::ListBoxBase part = grid.part();
-	form.window().vtable() = CIV3_VTABLE(choice_grid_form_vtable).addr;
-	form.surface().vtable() = CIV3_VTABLE(choice_grid_surface_vtable).addr;
-	part.vtable() = CIV3_VTABLE(choice_grid_part_vtable).addr;
-	civ3::Bytes(c, form.addr - 4).at<uint32_t>(0) = form.addr - grid.fixed_form().addr;
-	civ3::Bytes(c, part.addr - 4).at<uint32_t>(0) = part.addr - grid.fixed_part().addr;
+	form.window().vtable() = CIV3_VTABLE(choice_grid_form_vtable);
+	form.surface().vtable() = CIV3_VTABLE(choice_grid_surface_vtable);
+	part.vtable() = CIV3_VTABLE(choice_grid_part_vtable);
+	form.vtordisp() = static_cast<int32_t>(civ3::bytes_of(form) - civ3::bytes_of(grid.fixed_form()));
+	part.vtordisp() = static_cast<int32_t>(civ3::bytes_of(part) - civ3::bytes_of(grid.fixed_part()));
 }
 
 // The grid of a method entered at its form (past the vtordisp).
@@ -155,10 +158,10 @@ ChoiceGrid civ3::ui::choice_grid_construct(rc::Cpu& c, ChoiceGrid self, uint32_t
 	}
 	direct<table_construct>(c, self.regions());
 	const NameList list = self.pictures();
-	list.vbtable() = CIV3_VTABLE(choice_grid_names_vbtable).addr;
-	list.base_vtable() = CIV3_VTABLE(arena_object_vtable).addr;
+	list.vbtable() = CIV3_VTABLE(choice_grid_names_vbtable);
+	list.base_vtable() = CIV3_VTABLE(arena_object_vtable);
 	list.base_arena() = staged_object_arena(c);
-	staged_object_arena(c) = 0;
+	staged_object_arena(c) = nullptr;
 	set_name_vtables(c, list, CIV3_VTABLE(name_list_base_vtable2), CIV3_VTABLE(name_list_base_vbase_vtable2));
 	list.first() = 0;
 	list.cursor() = 0;
@@ -169,7 +172,7 @@ ChoiceGrid civ3::ui::choice_grid_construct(rc::Cpu& c, ChoiceGrid self, uint32_t
 	set_vtables(c, self);
 	reset_picture_settings(self);
 	self.frame_color() = choice_grid_frame_color(c);
-	styles_from_defaults(c, self.addr, true);
+	styles_from_defaults(c, self, true);
 	return self;
 }
 CIV3_ADAPTER(choice_grid_construct, civ3::ui::choice_grid_construct);
@@ -183,9 +186,9 @@ void civ3::ui::choice_grid_reset(rc::Cpu& c, ChoiceGrid self) {
 	name_list_clear_inline(c, self.pictures());
 	direct<region_map_clear>(c, self.regions());
 	self.frame_color() = choice_grid_frame_color(c);
-	styles_from_defaults(c, self.addr, false);
+	styles_from_defaults(c, self, false);
 	civ3::direct<civ3::engine::surface_set_font>(c, self.form().surface(),
-		civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0));
+		civ3::DrawingFont::none(c), civ3::DrawingFont::none(c), civ3::DrawingFont::none(c), civ3::DrawingFont::none(c));
 }
 CIV3_ADAPTER(choice_grid_reset, civ3::ui::choice_grid_reset);
 
@@ -197,7 +200,7 @@ void civ3::ui::choice_grid_destruct(rc::Cpu& c, Form form) {
 	const NameList list = self.pictures();
 	set_name_vtables(c, list, CIV3_VTABLE(name_list_base_vtable2), CIV3_VTABLE(name_list_base_vbase_vtable2));
 	name_list_clear_inline(c, list);
-	list.base_vtable() = CIV3_VTABLE(arena_object_vtable).addr;
+	list.base_vtable() = CIV3_VTABLE(arena_object_vtable);
 	staged_object_arena(c) = list.base_arena();
 	direct<table_destruct>(c, self.regions());
 }
@@ -205,7 +208,7 @@ CIV3_ADAPTER(choice_grid_destruct, civ3::ui::choice_grid_destruct);
 
 // The pictures' list's clear, entered at its virtual base.
 void civ3::ui::choice_grid_names_clear(rc::Cpu& c, gaddr<void> base) {
-	const NameList list = NameList::from_arena_base(civ3::ArenaVirtualBase(c, base.addr));
+	const NameList list = NameList::from_arena_base(civ3::ArenaVirtualBase(c, base.as<civ3::ArenaVirtualBase>()));
 	set_name_vtables(c, list, CIV3_VTABLE(name_list_base_vtable2), CIV3_VTABLE(name_list_base_vbase_vtable2));
 	name_list_clear_inline(c, list);
 }
@@ -213,14 +216,14 @@ CIV3_ADAPTER(choice_grid_names_clear, civ3::ui::choice_grid_names_clear);
 
 // The deleting destructor frees the pictures' list when it has no arena.
 NameList civ3::ui::choice_grid_names_delete(rc::Cpu& c, gaddr<void> base, uint32_t flags) {
-	const NameList list = NameList::from_arena_base(civ3::ArenaVirtualBase(c, base.addr));
+	const NameList list = NameList::from_arena_base(civ3::ArenaVirtualBase(c, base.as<civ3::ArenaVirtualBase>()));
 	direct<choice_grid_names_clear>(c, base);
-	list.base_vtable() = CIV3_VTABLE(arena_object_vtable).addr;
-	const uint32_t arena = list.base_arena();
+	list.base_vtable() = CIV3_VTABLE(arena_object_vtable);
+	const gaddr<civ3::Arena> arena = list.base_arena();
 	staged_object_arena(c) = arena;
 	if ((flags & 1) && list) {
-		if (!arena) direct<crt::free>(c, gaddr<void>(list.addr));
-		staged_object_arena(c) = 0;
+		if (!arena) direct<crt::free>(c, list.ptr());
+		staged_object_arena(c) = nullptr;
 	}
 	return list;
 }
@@ -232,7 +235,7 @@ CIV3_ADAPTER(choice_grid_names_delete, civ3::ui::choice_grid_names_delete);
 // `bytes`.
 uint32_t civ3::ui::choice_grid_prepare(rc::Cpu& c, ChoiceGrid self, int32_t bytes) {
 	direct<choice_grid_reset>(c, self);
-	styles_from_defaults(c, self.addr, true);
+	styles_from_defaults(c, self, true);
 	return direct<list_part_set_allocation>(c, self.part(), bytes);
 }
 CIV3_ADAPTER(choice_grid_prepare, civ3::ui::choice_grid_prepare);
@@ -240,22 +243,22 @@ CIV3_ADAPTER(choice_grid_prepare, civ3::ui::choice_grid_prepare);
 // The reset and the captions made in an arena of the owner's.
 uint32_t civ3::ui::choice_grid_set_arena(rc::Cpu& c, ChoiceGrid self, gaddr<Arena> arena) {
 	direct<choice_grid_reset>(c, self);
-	return direct<list_part_set_arena>(c, self.part(), arena.addr);
+	return direct<list_part_set_arena>(c, self.part(), arena);
 }
 CIV3_ADAPTER(choice_grid_set_arena, civ3::ui::choice_grid_set_arena);
 
 // A picture (3 for none) and its caption, if it has one. The lists give
 // 4 when either add fails.
 uint32_t civ3::ui::popup_picture_set(rc::Cpu& c, ChoiceGrid self, gaddr<Sprite> picture, gaddr<const char> caption, int32_t id) {
-	if (!picture.addr) return 3;
+	if (!picture) return 3;
 	const NameList list = self.pictures();
-	list.name().set(picture.addr);
+	list.name().set(picture.as<int8_t>());
 	list.unknown_20() = 0;
 	list.tag() = 0;
-	if (civ3::direct<civ3::ui::picture_list_add>(c, civ3::NameList(c, list.addr), u32(id))) return 4;
-	if (!caption.addr) return 0;
+	if (civ3::direct<civ3::ui::picture_list_add>(c, list, u32(id))) return 4;
+	if (!caption) return 0;
 	const NameList rows = self.part().rows();
-	rows.name().set(caption.addr);
+	rows.name().set(caption.as<int8_t>());
 	rows.unknown_20() = 0;
 	rows.tag() = 0;
 	return civ3::direct<civ3::ui::name_list_add>(c, rows, id) ? 4 : 0;
@@ -268,22 +271,22 @@ CIV3_ADAPTER(popup_picture_set, civ3::ui::popup_picture_set);
 uint32_t civ3::ui::choice_grid_layout(rc::Cpu& c, ChoiceGrid self) {
 	const NameList list = self.pictures();
 	if (!u32(list.count())) return 7;
-	styles_from_part(c, self.addr);
+	styles_from_part(c, self);
 	self.caption_width() = 0;
 	self.cell_width() = 0;
 	self.cell_height() = 0;
 	for (int32_t left = list.count().get(); left > 0; --left) {
 		list.advance();
-		uint32_t sprite = 0;
-		if (list.cursor().get()) sprite = cursor_item_word(c, list);
+		civ3::Sprite sprite = civ3::Sprite::none(c);
+		if (list.cursor().get()) sprite = civ3::cast<civ3::Sprite>(c, cursor_item_word(c, list));
 		const NameList rows = self.part().rows();
 		rows.advance();
-		uint32_t caption = 0;
-		if (rows.cursor()) caption = cursor_item_word(c, rows);
+		gaddr<const char> caption = nullptr;
+		if (rows.cursor()) caption = cursor_item_word(c, rows).as<const char>();
 		const int32_t num = self.scale_num().get(), den = self.scale_den().get();
-		const int32_t w = divide(c, civ3::Sprite(c, sprite).width() * num, den, "choice_grid_layout");
+		const int32_t w = divide(c, sprite.width() * num, den, "choice_grid_layout");
 		if (self.cell_width().get() <= w) self.cell_width() = w;
-		const int32_t h = divide(c, civ3::Sprite(c, sprite).height() * num, den, "choice_grid_layout");
+		const int32_t h = divide(c, sprite.height() * num, den, "choice_grid_layout");
 		if (self.cell_height().get() <= h) self.cell_height() = h;
 		const int32_t tw = static_cast<int32_t>(civ3::direct<civ3::engine::surface_text_width>(c,
 			self.form().surface(), caption));
@@ -322,15 +325,15 @@ CIV3_ADAPTER(choice_grid_layout, civ3::ui::choice_grid_layout);
 // region per picture, in columns.
 uint32_t civ3::ui::choice_grid_attach(rc::Cpu& c, ListBoxBase entry, Window parent, int32_t x, int32_t y, uint32_t style) {
 	if (!parent) return 3;
-	const ChoiceGrid self = ChoiceGrid::from_part(ListBoxBase(c, entry.addr));
+	const ChoiceGrid self = ChoiceGrid::from_part(entry);
 	direct<choice_grid_layout>(c, self);
 	self.part().x() = x;
 	self.part().y() = y;
 	if (!(parent.flags().get() & 0x1000)) style |= 0x100000;
 	const civ3::ListBoxBase columns = self.part();
 	if (const uint32_t error = civ3::direct<civ3::engine::window_create>(c, self.form(), x, y,
-		columns.window_width(), columns.window_height(), 0, style, civ3::Window(c, parent.addr), civ3::Window(c, 0),
-		civ3::engine::WindowFrameMetrics(c, 0)))
+		columns.window_width(), columns.window_height(), civ3::gaddr<const char>(nullptr), style, parent, civ3::Window::none(c),
+		civ3::engine::WindowFrameMetrics::none(c)))
 		return error;
 	const NameList list = self.pictures();
 	civ3::direct<civ3::ui::region_map_reset>(c, self.regions(), u32(list.count()));
@@ -346,7 +349,7 @@ uint32_t civ3::ui::choice_grid_attach(rc::Cpu& c, ListBoxBase entry, Window pare
 				id = u32(list.at_cursor().id());
 			}
 			civ3::direct<civ3::ui::region_map_add>(c, self.regions(), static_cast<int32_t>(id),
-				0, left, top, right - left, bottom - top, 0);
+				0, left, top, right - left, bottom - top, civ3::gaddr<const char>(nullptr));
 			top += columns.row_height().get();
 			bottom += columns.row_height().get();
 			if (list.index().get() == list.count().get() - 1) break;
@@ -360,15 +363,14 @@ uint32_t civ3::ui::choice_grid_attach(rc::Cpu& c, ListBoxBase entry, Window pare
 		left += step;
 		right += step;
 	}
-	styles_from_part(c, self.addr);
+	styles_from_part(c, self);
 	return 0;
 }
 CIV3_ADAPTER(choice_grid_attach, civ3::ui::choice_grid_attach);
 
 // The attach through the list part's vtable, past its vtordisp.
 uint32_t civ3::ui::choice_grid_attach_thunk(rc::Cpu& c, ListBoxBase entry, Window parent, int32_t x, int32_t y, uint32_t style) {
-	const uint32_t displacement = Bytes(c, entry.addr - 4).at<uint32_t>(0);
-	return direct<choice_grid_attach>(c, ListBoxBase(c, entry.addr - displacement), parent, x, y, style);
+	return direct<choice_grid_attach>(c, entry.adjusted_this(), parent, x, y, style);
 }
 CIV3_ADAPTER(choice_grid_attach_thunk, civ3::ui::choice_grid_attach_thunk);
 
@@ -378,8 +380,7 @@ CIV3_ADAPTER(choice_grid_attach_thunk, civ3::ui::choice_grid_attach_thunk);
 // (scaled, centred) or the draw hook's (given the form), its frame if it is the selected one
 // and the grid frames it, and its caption.
 void civ3::ui::choice_grid_draw_item(rc::Cpu& c, ChoiceGrid self, int32_t at) {
-	const uint32_t form = self.form().addr;
-	const uint32_t parent = civ3::Window(c, form).parent().get();
+	const Form parent = *self.form().window().parent();
 	if (!parent) return;
 	if (const civ3::JglObject jgl = *civ3::jgl_object_ptr(c); jgl)
 		jgl.set_sprite_scale(c, u32(self.scale_num()), u32(self.scale_num()), u32(self.scale_den()));
@@ -399,30 +400,30 @@ void civ3::ui::choice_grid_draw_item(rc::Cpu& c, ChoiceGrid self, int32_t at) {
 	rect.top() = y;
 	rect.right() = part.column_width().get() + x;
 	rect.bottom() = part.row_height().get() + y;
-	civ3::direct_at<civ3::engine::surface_copy_area>(c, 0x24, Form(c, parent).surface(), self.form().surface(),
+	civ3::direct_at<civ3::engine::surface_copy_area>(c, 0x24, parent.surface(), self.form().surface(),
 		u32(part.x().get() + x), u32(part.y().get() + y), u32(x), u32(y), u32(part.column_width()),
 		u32(part.row_height()));
 	const int32_t num = self.scale_num().get(), den = self.scale_den().get();
-	const uint32_t sprite = sprite_of(list);
-	const int32_t h = divide(c, civ3::Sprite(c, sprite).height() * num, den, "choice_grid_draw_item");
+	const civ3::Sprite sprite = sprite_of(c, list);
+	const int32_t h = divide(c, sprite.height() * num, den, "choice_grid_draw_item");
 	y += (self.part().row_height().get() - h) / 2;
-	const uint32_t sprite2 = sprite_of(list);
-	const int32_t w = divide(c, civ3::Sprite(c, sprite2).width() * num, den, "choice_grid_draw_item");
+	const civ3::Sprite sprite2 = sprite_of(c, list);
+	const int32_t w = divide(c, sprite2.width() * num, den, "choice_grid_draw_item");
 	x += (self.cell_width().get() - w) / 2;
-	if (const civ3::Code<void(uint32_t, uint32_t, uint32_t, int32_t, int32_t)> hook = self.draw_picture(); hook) {
+	if (const civ3::Code<void(civ3::Sprite, Form, uint32_t, int32_t, int32_t)> hook = self.draw_picture(); hook) {
 		const uint32_t id = list.first() ? u32(list.at_cursor().id()) : 0;
-		const uint32_t picture = sprite_of(list);
-		hook.at(c, 0x24, picture, self.form().addr, id, x, y);
-		styles_from_part(c, self.addr, 0x24);
+		const civ3::Sprite picture = sprite_of(c, list);
+		hook.at(c, 0x24, picture, self.form(), id, x, y);
+		styles_from_part(c, self, 0x24);
 	} else {
-		const uint32_t picture = sprite_of(list);
-		civ3::direct_at<civ3::engine::sprite_draw>(c, 0x24, civ3::Sprite(c, picture),
-			self.form().surface(), u32(x), u32(y), civ3::Palette(c, 0));
+		const civ3::Sprite picture = sprite_of(c, list);
+		civ3::direct_at<civ3::engine::sprite_draw>(c, 0x24, picture,
+			self.form().surface(), u32(x), u32(y), civ3::Palette::none(c));
 	}
 	part = self.part();
 	if (part.selected().get() == at && self.selected_frame().get()) {
-		const uint32_t picture = sprite_of(list);
-		const int32_t fw = divide(c, civ3::Sprite(c, picture).width() * self.scale_num().get(), self.scale_den().get(),
+		const civ3::Sprite picture = sprite_of(c, list);
+		const int32_t fw = divide(c, picture.width() * self.scale_num().get(), self.scale_den().get(),
 		                          "choice_grid_draw_item");
 		const uint32_t color = self.frame_color().get();
 		civ3::direct_at<civ3::engine::surface_draw_frame>(c, 0x24, self.form().surface(), u32(x), u32(y + 1),
@@ -430,11 +431,11 @@ void civ3::ui::choice_grid_draw_item(rc::Cpu& c, ChoiceGrid self, int32_t at) {
 	}
 	const NameList rows2 = self.part().rows();
 	if (!rows2.first().get()) return;
-	const uint32_t text = rows2.current().name().get();
+	const gaddr<int8_t> text = rows2.current().name().get();
 	if (!text) return;
 	const uint32_t n = static_cast<uint32_t>(civ3::Bytes(c, text).str().size());
 	civ3::direct_at<civ3::engine::surface_draw_text_left_in_rect>(c, 0x24,
-		self.form().surface(), text, civ3::Clip(c, rect.addr), static_cast<int32_t>(n));
+		self.form().surface(), text.as<const char>(), rect.as<civ3::Clip>(), static_cast<int32_t>(n));
 }
 CIV3_ADAPTER(choice_grid_draw_item, civ3::ui::choice_grid_draw_item);
 

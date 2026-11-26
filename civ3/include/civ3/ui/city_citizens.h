@@ -30,7 +30,7 @@ void city_toggle_tile(rc::Cpu& c, City self, int32_t index);
 // the food its citizens eat (less the resisting ones), its yields and
 // happiness recomputed, and the form refreshed. Whether a kind was found,
 // which no caller reads.
-bool city_cycle_specialist_type(rc::Cpu& c, City self, int32_t x, int32_t y, Citizen citizen, uint32_t form);
+bool city_cycle_specialist_type(rc::Cpu& c, City self, int32_t x, int32_t y, Citizen citizen, Window form);
 
 // A citizen's menu (0x004bf080; the pointer's place, the citizen and
 // whether to offer its conversion), on the popup form: its conversion to a

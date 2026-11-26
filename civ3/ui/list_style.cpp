@@ -5,13 +5,13 @@
 namespace civ3::ui {
 
 namespace {
-CIV3_GLOBAL(default_fonts, list_font_defaults, uint32_t[3]);
+CIV3_GLOBAL(default_fonts, list_font_defaults, gaddr<DrawingFont>[3]);
 CIV3_GLOBAL(default_style_values, list_color_defaults, int32_t[13]);
 }
 
-uint32_t list_part_set_fonts(rc::Cpu&, ListBoxBase self, DrawingFont main, uint32_t selected, uint32_t alternate) {
+uint32_t list_part_set_fonts(rc::Cpu&, ListBoxBase self, DrawingFont main, DrawingFont selected, DrawingFont alternate) {
 	if (!main) return 3;
-	if (main.jgl_font()) self.fonts()[0] = main.addr;
+	if (main.jgl_font()) self.fonts()[0] = main;
 	self.fonts()[1] = selected;
 	self.fonts()[2] = alternate;
 	return 0;
@@ -38,9 +38,9 @@ void list_set_alternate_text_style(rc::Cpu&, ListBoxBase self, int32_t color, in
 	self.shadow_dy()[2] = dy;
 }
 
-uint32_t control_set_default_fonts(rc::Cpu& c, DrawingFont main, uint32_t selected, uint32_t alternate) {
+uint32_t control_set_default_fonts(rc::Cpu& c, DrawingFont main, gaddr<DrawingFont> selected, gaddr<DrawingFont> alternate) {
 	if (!main) return 3;
-	if (main.jgl_font()) default_fonts(c)[0] = main.addr;
+	if (main.jgl_font()) default_fonts(c)[0] = main;
 	default_fonts(c)[1] = selected;
 	default_fonts(c)[2] = alternate;
 	return 0;

@@ -20,7 +20,7 @@ struct CheckBoxLayout {
 	Code<uint32_t(uint32_t)> on_choose; // 0x0c, receives the checked rows' mask
 	// Its pictures: check_box_images' as it is made or reset, a row not
 	// checked, the row under the mouse and a checked row.
-	uint32_t images[3];                // 0x10
+	gaddr<Sprite> images[3];            // 0x10
 	uint8_t pad0[0x20 - 0x1c];
 	embed<Form> complete_form;          // 0x20, in a complete check box
 	uint8_t pad1[0x598 - 0x594];
@@ -39,10 +39,10 @@ struct CheckBox : View<CheckBox, CheckBoxLayout> {
 	CIV3_FIELDS(vbtable, cursor_row, on_change, on_choose, images, complete_form, complete_list)
 
 	static constexpr uint32_t form_at = 0x20, base_at = 0x598;
-	Form fixed_form() const { return {mem, addr + form_at}; }
-	ListBoxBase fixed_part() const { return {mem, addr + base_at}; }
-	static CheckBox from_form(Form form) { return {form.mem, form.addr - form_at}; }
-	static CheckBox from_part(ListBoxBase part) { return {part.mem, part.addr - base_at}; }
+	Form fixed_form() const { return member_at<Form>(form_at); }
+	ListBoxBase fixed_part() const { return member_at<ListBoxBase>(base_at); }
+	static CheckBox from_form(Form form) { return civ3::containing<CheckBox>(form, form_at); }
+	static CheckBox from_part(ListBoxBase part) { return civ3::containing<CheckBox>(part, base_at); }
 
 	// The virtual bases, which the vbtable's entries place.
 	Form window() const { return vbtable().virtual_base<Form>(1); }

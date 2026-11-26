@@ -194,8 +194,8 @@ int32_t world_setup_run(rc::Cpu& c, WorldSetup self, WorldCharacteristics world,
 // other states' not at all; its cursor refreshed).
 WorldSetup world_setup_construct(rc::Cpu& c, WorldSetup self);
 void world_setup_destruct(rc::Cpu& c, WorldSetup self);
-uint32_t world_setup_delete(rc::Cpu& c, WorldSetup self, int32_t flags);
-uint32_t world_setup_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t flags);
+WorldSetup world_setup_delete(rc::Cpu& c, WorldSetup self, int32_t flags);
+WorldSetup world_setup_delete_from_surface(rc::Cpu& c, Surface surface, int32_t flags);
 uint32_t world_setup_release_art(rc::Cpu& c, WorldSetup self);
 
 // The screen drawn (slot 0x58): its background and title, its choices

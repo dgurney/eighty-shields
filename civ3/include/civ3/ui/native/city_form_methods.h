@@ -8,7 +8,7 @@ namespace civ3::ui {
 uint32_t luxury_list_static_initialize(rc::Cpu& c);
 uint32_t luxury_list_static_destroy(rc::Cpu& c);
 uint32_t luxury_list_destruct(rc::Cpu& c, civ3::biq::IntVector v);
-uint32_t luxury_list_at(rc::Cpu& c, civ3::biq::IntVector v, uint32_t i);
+LuxuryEntry luxury_list_at(rc::Cpu& c, civ3::biq::IntVector v, uint32_t i);
 
 } // namespace civ3::ui
 

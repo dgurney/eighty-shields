@@ -57,7 +57,7 @@ constexpr uint32_t title_label = 0, scenario_label = 3, score_label = 6, civiliz
 CIV3_GLOBAL(campaign_labels, campaign_labels, char[19][label_size]);
 CIV3_GLOBAL(the_hall_of_fame, hall_of_fame, HallOfFame);
 
-gaddr<const char> label(const Cpu& c, uint32_t k) { return campaign_labels(c)[k].addr; }
+gaddr<const char> label(const Cpu& c, uint32_t k) { return campaign_labels(c)[k].ptr(); }
 
 // The table's columns past its left (the background's, + 0xc4), and its
 // rows' step.
@@ -68,15 +68,15 @@ constexpr int32_t exit_id = 2, hall_of_fame_id = 3, next_id = 4;
 // The keys that close it: Escape (with the sound of a cancel) and Return.
 constexpr int32_t key_escape = 0x1b, key_return = 0xd;
 
-void to_temp(Cpu& c, gaddr<const char> src) { Bytes(c, civ3::temp_str(c).addr).strcpy(Bytes(c, src)); }
+void to_temp(Cpu& c, gaddr<const char> src) { civ3::bytes_of(civ3::temp_str(c)).strcpy(Bytes(c, src)); }
 int32_t temp_length(const Cpu& c) {
-	return static_cast<int32_t>(Bytes(c, civ3::temp_str(c).addr).str().size());
+	return static_cast<int32_t>(civ3::bytes_of(civ3::temp_str(c)).str().size());
 }
 
 // The text of src is drawn by way of temp_str.
 void draw_text(Cpu& c, uint32_t depth, Surface surface, DrawingFont font, gaddr<const char> src, int32_t x, int32_t y) {
 	to_temp(c, src);
-	direct_at<engine::surface_draw_text_at>(c, depth, surface, font, gaddr<const char>(civ3::temp_str(c).addr),
+	direct_at<engine::surface_draw_text_at>(c, depth, surface, font, civ3::temp_str(c).ptr().as<const char>(),
 	                                         u32(x), u32(y), temp_length(c));
 }
 
@@ -109,12 +109,12 @@ CampaignScreen screen_construct(Cpu& c, CampaignScreen self) {
 	direct_at<engine::sprite_construct>(c, depth, self.background());
 	direct_at<ui::button_construct>(c, depth, self.exit_button());
 	direct_at<ui::button_construct>(c, depth, self.hall_of_fame_button());
-	direct_at<crt::eh_vector_constructor_iterator>(c, depth, gaddr<void>(self.next_images().addr), Sprite::size, 3,
-	                                               code_of<&engine::sprite_construct>().addr, code_of<&engine::sprite_destruct>().addr);
+	direct_at<crt::eh_vector_constructor_iterator>(c, depth, self.next_images().ptr(), Sprite::size, 3,
+	                                               code_of<&engine::sprite_construct>(), code_of<&engine::sprite_destruct>());
 	direct_at<ui::button_construct>(c, depth, self.next_button());
 	const Form form = self.form();
-	form.window().vtable() = CIV3_VTABLE(campaign_screen_vtable).addr;
-	form.surface().vtable() = CIV3_VTABLE(campaign_screen_part_vtable).addr;
+	form.window().vtable() = CIV3_VTABLE(campaign_screen_vtable);
+	form.surface().vtable() = CIV3_VTABLE(campaign_screen_part_vtable);
 	return self;
 }
 
@@ -122,11 +122,11 @@ CampaignScreen screen_construct(Cpu& c, CampaignScreen self) {
 // the buttons' destructors inlined.
 void screen_destruct(Cpu& c, CampaignScreen self) {
 	const Form form = self.form();
-	form.window().vtable() = CIV3_VTABLE(campaign_screen_vtable).addr;
-	form.surface().vtable() = CIV3_VTABLE(campaign_screen_part_vtable).addr;
+	form.window().vtable() = CIV3_VTABLE(campaign_screen_vtable);
+	form.surface().vtable() = CIV3_VTABLE(campaign_screen_part_vtable);
 	ui::destruct_popup_button<ui::Inline::once>(c, 0, self.next_button());
-	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(self.next_images().addr), Sprite::size, 3,
-	                                           code_of<&engine::sprite_destruct>().addr);
+	direct<crt::eh_vector_destructor_iterator>(c, self.next_images().ptr(), Sprite::size, 3,
+	                                           code_of<&engine::sprite_destruct>());
 	ui::destruct_popup_button<ui::Inline::once>(c, 0, self.hall_of_fame_button());
 	ui::destruct_popup_button<ui::Inline::once>(c, 0, self.exit_button());
 	self.background().vtable() = CIV3_VTABLE(sprite_vtable);
@@ -155,7 +155,7 @@ void screen_paint(Cpu& c, CampaignScreen self) {
 	const int32_t x = (screen_width(c) - self.width()) / 2, y = (screen_height(c) - self.height()) / 2;
 	direct_at<engine::opengl_init>(c, depth, the_line_renderer(c), surface);
 	direct_at<engine::form_clear>(c, depth, self.form(), 0x80000000u);
-	direct_at<engine::sprite_draw>(c, depth, self.background(), surface, u32(x), u32(y), Palette(c, 0));
+	direct_at<engine::sprite_draw>(c, depth, self.background(), surface, u32(x), u32(y), Palette::none(c));
 	set_font(c, depth, surface, ui::font_get_at(c, depth, 0x18, 0, 0));
 	table_text_style(c, depth, surface, 0x80000000u);
 	to_temp(c, label(c, title_label));
@@ -163,8 +163,8 @@ void screen_paint(Cpu& c, CampaignScreen self) {
 	rect.top() = 0x1a;
 	rect.right() = 0x309;
 	rect.bottom() = 0x34;
-	direct_at<engine::text_spread>(c, depth, gaddr<char>(temp_str(c).addr), label_size, uint8_t{0x20}, 2u);
-	direct_at<engine::surface_draw_text_in_rect>(c, depth, surface, gaddr<const char>(temp_str(c).addr), rect, temp_length(c));
+	direct_at<engine::text_spread>(c, depth, temp_str(c).ptr().as<char>(), label_size, uint8_t{0x20}, 2u);
+	direct_at<engine::surface_draw_text_in_rect>(c, depth, surface, temp_str(c).ptr().as<const char>(), rect, temp_length(c));
 	direct_at<screen_draw_table>(c, depth, self);
 	if (self.show_next()) self.hall_of_fame_button().control().form().window().refresh_at(c, depth);
 	self.exit_button().control().form().window().refresh_at(c, depth);
@@ -179,7 +179,7 @@ void screen_paint(Cpu& c, CampaignScreen self) {
 void screen_draw_table(Cpu& c, CampaignScreen self) {
 	constexpr uint32_t depth = 0x7c;
 	const Surface surface = self.form().surface();
-	const gaddr<char> digits = Frame(c).local<char[12]>(0x50).addr;
+	const gaddr<char> digits = Frame(c).local<char[12]>(0x50).ptr();
 	const DrawingFont heads = ui::font_get_at(c, depth, 0x12, 0, 0);
 	set_font(c, depth, surface, heads);
 	table_text_style(c, depth, surface, 0x80000000u);
@@ -205,28 +205,28 @@ void screen_draw_table(Cpu& c, CampaignScreen self) {
 		rule_style(c, depth);
 		table_text_style(c, depth, surface, 0x80000000u);
 		if (direct_at<score>(c, depth, int32_t{e.score()}, int32_t{e.difficulty()}) > 0) {
-			draw_text(c, depth, surface, rows, e.name().addr, left, y);
-			crt::write_decimal(c, digits.addr, direct_at<score>(c, depth, int32_t{e.score()}, int32_t{e.difficulty()}));
+			draw_text(c, depth, surface, rows, e.name().ptr(), left, y);
+			crt::write_decimal(c, digits.as<char>(), direct_at<score>(c, depth, int32_t{e.score()}, int32_t{e.difficulty()}));
 			civ3::temp_str(c).bytes()[0] = 0;
 			draw_text(c, depth, surface, rows, digits.as<const char>(), left + score_column, y);
 			if (!e.civilization_name().bytes()[0].get()) {
 				const biq::Civilization civ = civ3::the_scenario(c).civilizations()[u32(e.civilization())];
-				Bytes(c, e.civilization_name().addr).strcpy(Bytes(c, civ.get_noun_at(c, depth)));
+				civ3::bytes_of(e.civilization_name()).strcpy(Bytes(c, civ.get_noun_at(c, depth)));
 			}
-			draw_text(c, depth, surface, rows, e.civilization_name().addr, left + civilization_column, y);
+			draw_text(c, depth, surface, rows, e.civilization_name().ptr(), left + civilization_column, y);
 			if (!e.difficulty_name().bytes()[0].get()) {
 				const biq::Difficulty level = civ3::the_scenario(c).difficulties()[u32(e.difficulty())];
-				Bytes(c, e.difficulty_name().addr).strcpy(Bytes(c, level.name().addr));
+				civ3::bytes_of(e.difficulty_name()).strcpy(civ3::bytes_of(level.name()));
 			}
-			draw_text(c, depth, surface, rows, e.difficulty_name().addr, left + difficulty_column, y);
+			draw_text(c, depth, surface, rows, e.difficulty_name().ptr(), left + difficulty_column, y);
 		} else {
-			if (!next_shown && direct_at<screen_find_next>(c, depth, self, gaddr<const char>(e.name().addr))) {
+			if (!next_shown && direct_at<screen_find_next>(c, depth, self, e.name().ptr().as<const char>())) {
 				const Window next = self.next_button().control().form().window();
 				direct_at<engine::window_move>(c, depth, next, u32(left + difficulty_column), u32(y - 0xb));
 				next.open_at(c, depth, 0);
 				next_shown = true;
 			}
-			draw_text(c, depth, surface, rows, e.name().addr, left, y);
+			draw_text(c, depth, surface, rows, e.name().ptr(), left, y);
 			table_text_style(c, depth, surface, 0x80004210u);
 			draw_text(c, depth, surface, rows, label(c, unplayed_label), left + score_column, y);
 		}
@@ -241,7 +241,7 @@ bool screen_find_next(Cpu& c, CampaignScreen self, gaddr<const char> name) {
 	const ScenarioScreen screen = civ3::Frame(c).local<ScenarioScreen>(0x2918);
 	direct_at<ui::scenario_screen_construct>(c, depth, screen, 0);
 	const bool found = direct_at<scenario_list::find>(c, depth, screen, name);
-	if (found) Bytes(c, self.next_path().addr).strcpy(Bytes(c, screen.path().addr));
+	if (found) civ3::bytes_of(self.next_path()).strcpy(civ3::bytes_of(screen.path()));
 	civ3::direct_at<civ3::ui::scenario_screen_destruct>(c, depth, screen);
 	return found;
 }

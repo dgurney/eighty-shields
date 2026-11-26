@@ -72,13 +72,13 @@ void main_screen_job_to_tile(rc::Cpu& c, MainScreen self, Unit u, int32_t mode) 
 	constexpr uint32_t depth = 0xc;
 	const Frame frame(c);
 	const Local<int32_t> tile_x = frame.arg<int32_t>(1), tile_y = frame.arg<int32_t>(0);
-	if (!static_cast<uint32_t>(civ3::direct_at<civ3::ui::main_screen_tile_from_point>(c, depth, civ3::MainScreen(c, self.addr),
+	if (!static_cast<uint32_t>(civ3::direct_at<civ3::ui::main_screen_tile_from_point>(c, depth, self,
 		self.mouse_x(), self.mouse_y(), tile_x.ptr(), tile_y.ptr())))
 		return;
-	civ3::direct_at<civ3::ui::main_screen_mode_target>(c, depth, civ3::MainScreen(c, self.addr),
+	civ3::direct_at<civ3::ui::main_screen_mode_target>(c, depth, self,
 		tile_x.get(), tile_y.get());
 	if (self.mode() && self.mode() != MainScreen::mode_7f00) civ3::direct_at<civ3::ui::main_screen_mode_path>(c,
-		depth, civ3::MainScreen(c, self.addr));
+		depth, self);
 }
 
 void main_screen_production_menu(rc::Cpu& c, MainScreen self, City city, int32_t sx, int32_t sy) {
@@ -91,9 +91,9 @@ void main_screen_production_menu(rc::Cpu& c, MainScreen self, City city, int32_t
 	px = sx;
 	const ContextMenu menu = civ3::the_right_click_menu(c);
 	direct_at<city_production_menu>(c, depth, city, menu);
-	direct_at<engine::window_to_screen>(c, depth, Window(c, self.addr), px.ptr(), py.ptr());
+	direct_at<engine::window_to_screen>(c, depth, self.as<Window>(), px.ptr(), py.ptr());
 	if (menu.count() > 0x16) civ3::direct_at<civ3::ui::context_menu_split>(c, depth,
-		civ3::ContextMenu(c, menu.addr), 0, menu.count() - 1, 0x16);
+		menu, 0, menu.count() - 1, 0x16);
 	direct_at<context_menu_open>(c, depth, menu, px.get(), py.get(), 0);
 	const int32_t chosen = direct_at<context_menu_chosen>(c, depth, menu);
 	const int32_t id = chosen < 0x100 && chosen >= 0 ? menu.items()[u32(chosen)].id().get() : -1;
@@ -109,7 +109,7 @@ void main_screen_production_menu(rc::Cpu& c, MainScreen self, City city, int32_t
 		return;
 	}
 	direct_at<cities::set_production>(c, depth, city, kind, record, 1u);
-	Animator(c, self.animator().addr).map_redraw() = 1;
+	civ3::cast<Animator>(c, self.animator()).map_redraw() = 1;
 }
 
 } // namespace civ3::ui

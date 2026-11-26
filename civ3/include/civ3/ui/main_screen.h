@@ -16,6 +16,10 @@
 #include "civ3/guest/view.h"
 
 namespace civ3 {
+struct ContextMenu;
+}
+
+namespace civ3 {
 
 // A message shown on the map (C3X's MapMessage), 0x170 bytes: its text
 // above a tile, shown from shown_at for `duration` milliseconds of
@@ -24,7 +28,7 @@ struct MapMessageLayout {
 	vptr vtable;                       // 0x000, map_message_vtable
 	uint8_t waiting;                   // 0x004, set for its first second, which a waiting show waits out
 	uint8_t pad0a[0x8 - 0x5];
-	uint32_t font;                     // 0x008, the font its text is drawn in
+	gaddr<DrawingFont> font;           // 0x008, the font its text is drawn in
 	uint32_t flags;                    // 0x00c, 0x80000000 as the turns start [what: not known]
 	int32_t back_color;                // 0x010, its text style's second colour, -1 as the turns start [guess: none]
 	uint32_t color;                    // 0x014, white: 0x80007fff (RGB555's)
@@ -61,8 +65,8 @@ struct MapMessage : View<MapMessage, MapMessageLayout> {
 struct UnitIdNodeLayout {
 	vptr vtable;                   // 0x00
 	int32_t id;                        // 0x04
-	uint32_t next;                     // 0x08
-	uint32_t prev;                     // 0x0c
+	gaddr<struct UnitIdNode> next; // 0x08
+	gaddr<struct UnitIdNode> prev; // 0x0c
 };
 static_assert(sizeof(UnitIdNodeLayout) == 0x10);
 
@@ -76,8 +80,8 @@ struct UnitIdNode : View<UnitIdNode, UnitIdNodeLayout> {
 struct UnitIdListLayout {
 	vptr vtable;                       // 0x00
 	int32_t count;                     // 0x04
-	uint32_t first;                    // 0x08
-	uint32_t last;                     // 0x0c
+	gaddr<UnitIdNode> first;           // 0x08
+	gaddr<UnitIdNode> last;            // 0x0c
 };
 static_assert(sizeof(UnitIdListLayout) == 0x10);
 
@@ -91,7 +95,7 @@ struct UnitIdList : View<UnitIdList, UnitIdListLayout> {
 // list of them (the global menu_unit_items, a vector of them: its begin and
 // end at 4 and 8).
 struct MenuUnitItemLayout {
-	uint32_t unit;                     // 0x00, or null
+	gaddr<Unit> unit;                  // 0x00, or null
 	int32_t depth;                     // 0x04, the containers it is in, one in another
 	uint8_t in_army;                   // 0x08, one of them is an army
 	uint8_t colored;                   // 0x09, its type has ability 0x0d, its item coloured [guess]
@@ -114,8 +118,8 @@ struct MenuUnitItem : View<MenuUnitItem, MenuUnitItemLayout> {
 struct MenuUnitItemsLayout {
 	uint8_t allocator;                 // 0x00
 	gaddr<MenuUnitItem> first;         // 0x04, or null without room
-	uint32_t last;                     // 0x08
-	uint32_t end;                      // 0x0c
+	gaddr<MenuUnitItem> last;          // 0x08
+	gaddr<MenuUnitItem> end;           // 0x0c
 };
 static_assert(offsetof(MenuUnitItemsLayout, first) == 0x04);
 static_assert(offsetof(MenuUnitItemsLayout, end) == 0x0c);
@@ -139,9 +143,9 @@ struct CurrentUnitHolder : View<CurrentUnitHolder, CurrentUnitHolderLayout> {
 // The redraw list holds four-byte places in an MSVC 6 vector.
 struct MapRedrawListLayout {
 	uint8_t allocator;
-	uint32_t first;
-	uint32_t last;
-	uint32_t end;
+	gaddr<struct Point16> first;
+	gaddr<Point16> last;
+	gaddr<Point16> end;
 };
 static_assert(offsetof(MapRedrawListLayout, first) == 4);
 static_assert(sizeof(MapRedrawListLayout) == 0x10);
@@ -155,14 +159,14 @@ struct MapRedrawList : View<MapRedrawList, MapRedrawListLayout> {
 struct MainScreenLayout {
 	static constexpr bool partial = true;
 
-	uint32_t vtable;                   // 0x0000
+	vptr vtable;                       // 0x0000
 	uint8_t pad0a[0x274 - 0x4];
 	embed<Surface> surface;            // 0x0274, the Form base's drawing surface
 	uint8_t pad0b[0x574 - 0x52c];
 	embed<DataIO> cnsl;                // 0x0574, the record "CNSL" that a save holds
 	embed<MapMessage> map_messages[50]; // 0x0590
 	vptr current_unit_holder_vtable;   // 0x4d70
-	uint32_t current_unit;             // 0x4d74, the selected unit, or null
+	gaddr<Unit> current_unit;          // 0x4d74, the selected unit, or null
 	// A click's: set by a double click, so that the left button's press it
 	// ends takes no other action; what the click came on, the part of a
 	// city's box (main_screen_city_box_at's, -1 for none), its city and
@@ -170,9 +174,9 @@ struct MainScreenLayout {
 	// click on a city's box selects the tile.
 	uint8_t double_clicked;            // 0x4d78
 	uint8_t pad2a[0x4d7c - 0x4d79];
-	uint32_t clicked_city;             // 0x4d7c, or null
+	gaddr<City> clicked_city;          // 0x4d7c, or null
 	int32_t clicked_box_part;          // 0x4d80
-	uint32_t clicked_unit;             // 0x4d84, or null
+	gaddr<Unit> clicked_unit;          // 0x4d84, or null
 	embed<EngineTimer> click_timer;    // 0x4d88
 		int32_t scroll_speed;              // 0x4db8, 0 to 2, which + and - change (C3X's scroll_speed)
 	int32_t screen_player;             // 0x4dbc, the player whose screen it is
@@ -216,9 +220,9 @@ struct MainScreenLayout {
 	int32_t debug_type;                // 0x4ea4
 	int32_t debug_experience;          // 0x4ea8
 	int32_t mode_city;                 // 0x4eac, the city that modes 20 and 21 are of
-	uint32_t city_font;                // 0x4eb0, the cities' boxes' on the map
+	gaddr<DrawingFont> city_font;      // 0x4eb0, the cities' boxes' on the map
 	int32_t city_font_size;            // 0x4eb4, 10
-	uint32_t map_font;                 // 0x4eb8, the surface's after the boxes [guess: the map's]
+	gaddr<DrawingFont> map_font;       // 0x4eb8, the surface's after the boxes [guess: the map's]
 	int32_t map_font_size;             // 0x4ebc, 12
 	uint8_t completed_unit_cycle;      // 0x4ec0, set where the cycle went round
 	uint8_t pad6[0x4ec4 - 0x4ec1];
@@ -262,7 +266,7 @@ struct MainScreenLayout {
 	int32_t main_gui_map_box[4];       // 0x19448, the interface's boxes[0], its map's
 	uint8_t pad9k[0x2e150 - 0x19458];
 	embed<UnitIdList> selectable;      // 0x2e150, the units that cycle, nearest first
-	uint32_t cycle_cursor;             // 0x2e160, the node the cycle is on, or null
+	gaddr<UnitIdNode> cycle_cursor;    // 0x2e160, the node the cycle is on, or null
 	embed<EngineTimer> turn_timer;     // 0x2e164
 	int32_t main_menu_line;            // 0x2e194, 0 to 10, the main menu's highlighted item (main_menu_draw)
 	uint8_t turn_waiting;              // 0x2e198, set while the player's turn waits for its end (C3X's turn_end_flag)
@@ -325,7 +329,7 @@ struct MainScreen : View<MainScreen, MainScreenLayout> {
 	static constexpr uint32_t main_gui_at = 0x5450, animator_at = 0x2e1b8, timer_at = 0x1c0d0, turn_timer_at = 0x2e164;
 	// Its DataIO base, after its Form: the part its saves' records go through.
 	static constexpr uint32_t dataio_at = 0x574;
-	static MainScreen from_cnsl(DataIO record) { return {record.mem, record.addr - dataio_at}; }
+	static MainScreen from_cnsl(DataIO record) { return civ3::containing<MainScreen>(record, dataio_at); }
 	// Its game popup, whose text a civilization's destruction sets for its summary.
 	static constexpr uint32_t popup_at = 0x1668c;
 	// The mode that a selection leaves as it is.
@@ -600,7 +604,7 @@ struct MainGui : View<MainGui, MainGuiLayout> {
 
 	// A sprite of `images`, by its index.
 	static constexpr uint32_t sprite_size = 0x2c;
-	uint32_t image(uint32_t k) const { return images()[k].addr; }
+	Sprite image(uint32_t k) const { return images()[k]; }
 	// The command buttons' pictures: three rows (normal, under the mouse,
 	// pressed [C3X's]) of all 59 commands', from the orders' first; and the
 	// buttons' alpha.
@@ -641,9 +645,9 @@ UnitIdList unit_id_list_delete(rc::Cpu& c, UnitIdList list, uint32_t flags);
 MapMessage map_message_construct(rc::Cpu& c, MapMessage self);
 void map_message_show(rc::Cpu& c, MapMessage self, int32_t x, int32_t y, gaddr<const char> key, uint8_t wait);
 void map_message_draw(rc::Cpu& c, MapMessage self, Surface surface, Surface screen);
-uint32_t map_message_rect(rc::Cpu& c, MapMessage self);
-uint32_t map_message_first_second(rc::Cpu& c, uint32_t message);
-uint32_t map_message_time_restart(rc::Cpu& c, uint32_t message);
+gaddr<int32_t> map_message_rect(rc::Cpu& c, MapMessage self);
+uint32_t map_message_first_second(rc::Cpu& c, MapMessage message);
+uint32_t map_message_time_restart(rc::Cpu& c, MapMessage message);
 
 // A message of the script's `key` shown on the map at (`x`, `y`)
 // (0x004ed220), with the sound 0x17: in the first slot that
@@ -668,7 +672,7 @@ void main_screen_right_click_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_
 // messages are waited out and, unless the debug bits say not to, the
 // animator waits 300 ms. Of a unit that escorts others, the one at the end
 // of its escort chain.
-uint32_t main_screen_next_unit(rc::Cpu& c, MainScreen self);
+Unit main_screen_next_unit(rc::Cpu& c, MainScreen self);
 
 // The list of the screen player's units that cycle built anew (0x004dbfc0,
 // C3X's Main_Screen_Form_assemble_selectable_units): from the
@@ -690,7 +694,7 @@ void main_screen_wonder_started(rc::Cpu& c, MainScreen self, int32_t player, int
 // the map centred on it where it is off the screen. The cycle's cursor then
 // goes to the unit's node, or with `regroup` the unit's id moves ahead of
 // the first unit on its tile.
-void main_screen_select_unit(rc::Cpu& c, MainScreen self, uint32_t unit, uint32_t regroup);
+void main_screen_select_unit(rc::Cpu& c, MainScreen self, Unit unit, uint32_t regroup);
 // The person's turn on the screen, its units selected and their turns
 // played until the turn no longer waits for its end or the game quits, then
 // its units' orders carried out (0x004dfb90).
@@ -700,7 +704,7 @@ void main_screen_end_human_turn(rc::Cpu& c, MainScreen self);
 // its last citizen (0x004da120): the script's ABANDONBASE
 // popup with the city's and the type's names, shown on the stack; its
 // choice.
-int32_t main_screen_confirm_population_unit(rc::Cpu& c, MainScreen self, int32_t type, uint32_t city);
+int32_t main_screen_confirm_population_unit(rc::Cpu& c, MainScreen self, int32_t type, City city);
 
 // The debug key's popup (Shift+F1 with the debug bits' 4; 0x004e3680):
 // the unit to create, of a type the scenario has, with its
@@ -758,7 +762,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 // yields (food and commerce, then shields), its terrain (or landmark) and
 // the resource the player sees; else the label 0x548 [guess: unexplored];
 // with the debug bits' 4, the tile's place. Then it runs as a modal window.
-void open_tile_info(rc::Cpu& c, uint32_t self, int32_t sx, int32_t sy, int32_t player);
+void open_tile_info(rc::Cpu& c, Form self, int32_t sx, int32_t sy, int32_t player);
 
 // What the unit command `command` does for `unit`, or for none the
 // selected unit (0x004daa70, C3X's
@@ -787,8 +791,8 @@ void message_log_add(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t x
 // refreshed; unlike message_log_add it compares nothing and has no place.
 void message_log_add_chat(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t player);
 void message_log_jump(rc::Cpu& c, MainGui self);
-void message_log_progress(rc::Cpu& c, MainGui self, uint32_t step, uint32_t text);
-void message_log_begin_progress(rc::Cpu& c, MainGui self, uint32_t steps, int32_t where, uint32_t flags);
+void message_log_progress(rc::Cpu& c, MainGui self, uint32_t step, gaddr<const char> text);
+void message_log_begin_progress(rc::Cpu& c, MainGui self, uint32_t steps, int32_t where, DrawingFont font);
 // A button of the main screen's interface pressed (0x005577f0,
 // C3X's Main_GUI_handle_button_press): below 0x2a a command
 // button, whose command is issued (in a network game sent for the commands
@@ -807,7 +811,7 @@ void main_gui_place_boxes(rc::Cpu& c, MainGui self);
 void main_gui_close(rc::Cpu& c, MainGui self, uint8_t whole);
 void main_gui_left_up(rc::Cpu& c, MainGui gui, int32_t x, int32_t y);
 void main_gui_draw_messages(rc::Cpu& c, MainGui gui);
-uint32_t main_gui_construct(rc::Cpu& c, MainGui gui);
+MainGui main_gui_construct(rc::Cpu& c, MainGui gui);
 void main_gui_start(rc::Cpu& c, MainGui gui);
 void main_gui_make_menu_buttons(rc::Cpu& c, MainGui gui);
 void main_gui_make_navigator_buttons(rc::Cpu& c, MainGui gui);
@@ -821,8 +825,8 @@ void main_gui_clear_panel(rc::Cpu& c, MainGui gui);
 void main_gui_paint(rc::Cpu& c, MainGui gui);
 void main_gui_open_menu_buttons(rc::Cpu& c, MainGui gui);
 void main_gui_left_released(rc::Cpu& c, MainGui gui, int32_t x, int32_t y);
-uint32_t main_gui_delete(rc::Cpu& c, MainGui gui, uint32_t flags);
-uint32_t main_gui_delete_from_surface(rc::Cpu& c, Surface surface, uint32_t flags);
+MainGui main_gui_delete(rc::Cpu& c, MainGui gui, uint32_t flags);
+MainGui main_gui_delete_from_surface(rc::Cpu& c, Surface surface, uint32_t flags);
 // Its command buttons made for its layout (0x005518c0), all 42 reset
 // (0x00551890), and toggling the command bar layout (0x0047a880).
 void main_gui_reset_commands(rc::Cpu& c, MainGui self);
@@ -840,7 +844,7 @@ void main_gui_set_up_command_buttons(rc::Cpu& c, MainGui self);
 // The command of a word of a unit type's actions and a bit index in it.
 uint32_t main_gui_command_at(rc::Cpu& c, MainGui self, uint32_t w, int32_t k);
 // The tooltip of a command button, in temp_str.
-uint32_t main_gui_command_tooltip(rc::Cpu& c, MainGui self, int32_t slot);
+gaddr<char> main_gui_command_tooltip(rc::Cpu& c, MainGui self, int32_t slot);
 
 // A click at (`x`, `y`) in the unit's status panel (0x00555f80,
 // C3X's Main_GUI_handle_click_in_status_panel): in its upper
@@ -885,7 +889,7 @@ void main_screen_tile_to_point(rc::Cpu& c, MainScreen self, int32_t x, int32_t y
 // the best defender (fighter::prefer_defender by its defence, fortification
 // bonus and hit points) of each class, the sea's first on water and the
 // land's first on land.
-uint32_t main_screen_unit_at(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, uint32_t except);
+Unit main_screen_unit_at(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, Unit except);
 
 // The screen's shake (0x004f0660): a call moves the map's
 // picture by `rand() % 4 - 2` in x and in y, the next moves it back, on the
@@ -903,14 +907,14 @@ void screen_shake(rc::Cpu& c);
 // (shadowed by the preferences' 0x2000000), coloured by its growth, and
 // framed for the governor's settings, its icon (city_has_hud_icon), and
 // its harbour's, airport's and, for the screen's player, barracks' icons.
-void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface);
+void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, Surface surface);
 
 // The unit id `id` in a new node of the list after `after`, where that
 // has a next node, else at the end. The list's count.
-int32_t unit_id_list_insert_after(rc::Cpu& c, UnitIdList list, int32_t id, uint32_t after);
+int32_t unit_id_list_insert_after(rc::Cpu& c, UnitIdList list, int32_t id, UnitIdNode after);
 // A node of `id` before the node `before`, or at the front where it is none
 // or the first (0x004edd40); gives the count.
-int32_t unit_id_list_insert(rc::Cpu& c, UnitIdList list, int32_t id, uint32_t before);
+int32_t unit_id_list_insert(rc::Cpu& c, UnitIdList list, int32_t id, UnitIdNode before);
 
 // A goody hut's outcome told to the screen's player (0x004dcaf0,
 // civ3/ui/main_screen_hut.cpp, cdecl with the screen first): by
@@ -918,7 +922,7 @@ int32_t unit_id_list_insert(rc::Cpu& c, UnitIdList list, int32_t id, uint32_t be
 // a tech (`value` its name, `extra` its index) or barbarians, each with the
 // hut's barbarian tribe.
 void main_screen_hut_message(rc::Cpu& c, MainScreen self, int32_t player, int32_t x, int32_t y, int32_t tribe, int32_t kind,
-                             uint32_t value, int32_t extra);
+                             Word value, int32_t extra);
 // The main screen's tiles to redraw (civ3/ui/main_screen_tiles.cpp): the
 // bounds of the tiles changed extended to (x, y); the tile at (x, y) added
 // last to its list to redraw (map_list).
@@ -928,7 +932,7 @@ void main_screen_redraw_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_t y);
 // 4-byte places): n copies of *value before `position`, the list grown to
 // its size plus the larger of its size and n where it has no room, the old
 // places' destructor (-1 words) run before their block is deleted.
-void place_vector_insert(rc::Cpu& c, MapRedrawList vector, uint32_t position, uint32_t n, gaddr<uint32_t> value);
+void place_vector_insert(rc::Cpu& c, MapRedrawList vector, gaddr<Point16> position, uint32_t n, gaddr<uint32_t> value);
 
 // The screen's player's popup that `city` needs `building` to grow
 // (0x004dd530, civ3/game/city_growth.cpp).
@@ -1085,8 +1089,8 @@ void main_screen_redraw_explored_tile(rc::Cpu& c, MainScreen self, int32_t x, in
 // flipped (0x004d7ba0), and its hook asked where a scroll goes against it
 // (0x004d7cf0); and the destructors at exit of two game popups that nothing
 // shows.
-uint32_t main_screen_delete(rc::Cpu& c, MainScreen self, uint32_t flags);
-uint32_t right_click_menu_delete(rc::Cpu& c, uint32_t self, uint32_t flags);
+MainScreen main_screen_delete(rc::Cpu& c, MainScreen self, uint32_t flags);
+ContextMenu right_click_menu_delete(rc::Cpu& c, ContextMenu self, uint32_t flags);
 // The tile menu's actions (civ3/ui/main_screen_tile_menu.cpp): the units
 // loaded on the tile of the unit of id `transport` woken (0x004ea400), the
 // tile's units with orders woken (0x004ea590) or its idle ones fortified
@@ -1114,14 +1118,14 @@ void city_espionage_menu(rc::Cpu& c, City self);
 void main_screen_left_released(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy);
 // The part of a city's box under a point on the screen, and its city
 // (0x004eab10): -1 and none for no box.
-int32_t main_screen_city_box_at(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy, gaddr<uint32_t> city);
+int32_t main_screen_city_box_at(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy, gaddr<gaddr<City>> city);
 void main_screen_left_down(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy);
 void main_screen_left_up(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy);
 void main_screen_right_up(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy);
 void main_screen_mouse_move(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy);
 void main_screen_left_double_click(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy);
-uint32_t main_screen_hold_timer(rc::Cpu& c, uint32_t screen, uint32_t packed);
-uint32_t main_screen_click_timer(rc::Cpu& c, uint32_t screen, uint32_t packed);
+uint32_t main_screen_hold_timer(rc::Cpu& c, MainScreen screen, uint32_t packed);
+uint32_t main_screen_click_timer(rc::Cpu& c, MainScreen screen, uint32_t packed);
 uint32_t player_has_explored_tile(rc::Cpu& c, Player self, uint32_t x, int32_t y);
 
 // A dragged go-to (civ3/ui/main_screen_goto.cpp): its path from the
@@ -1134,26 +1138,26 @@ void main_screen_draw_goto_marker(rc::Cpu& c, MainScreen self, int32_t x, int32_
 void main_screen_goto_path(rc::Cpu& c, MainScreen self);
 // The colonies' labels drawn on `surface`, the map's, as the map renderer
 // draws it (civ3/ui/main_screen_colonies.cpp, 0x004e48d0).
-void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, uint32_t surface);
+void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, Surface surface);
 
 // The parts' deleting destructors (civ3/ui/main_screen_slots.cpp): the
 // right-click menu's surface part's (0x004edea0), the main screen's surface
 // part's (0x004edeb0) and DataIO part's (0x004edec0); the DataIO part's
 // record size (0x004eb960); and the screen's paint slot (0x004ee7a0), which
 // asks the animator to draw the map anew.
-uint32_t right_click_menu_part_delete(rc::Cpu& c, uint32_t part, uint32_t flags);
-uint32_t main_screen_part_delete(rc::Cpu& c, uint32_t part, uint32_t flags);
-uint32_t main_screen_dataio_delete(rc::Cpu& c, uint32_t part, uint32_t flags);
-uint32_t main_screen_record_size(rc::Cpu& c, uint32_t dataio);
+ContextMenu right_click_menu_part_delete(rc::Cpu& c, Surface part, uint32_t flags);
+MainScreen main_screen_part_delete(rc::Cpu& c, Surface part, uint32_t flags);
+MainScreen main_screen_dataio_delete(rc::Cpu& c, DataIO part, uint32_t flags);
+uint32_t main_screen_record_size(rc::Cpu& c, DataIO dataio);
 void main_screen_paint(rc::Cpu& c, MainScreen self);
 void main_screen_wheel(rc::Cpu& c, MainScreen self, int32_t delta, int32_t unused_a, int32_t unused_b);
 int32_t main_screen_end_mode(rc::Cpu& c, MainScreen self);
 void main_screen_toggle_zoom(rc::Cpu& c, MainScreen self);
 void main_screen_route_key(rc::Cpu& c, MainScreen self, int32_t key, int32_t down);
 void main_screen_ambient_sound(rc::Cpu& c, MainScreen self);
-void main_screen_timer_tick(rc::Cpu& c, uint32_t screen);
-void right_click_menu_flip_scroll(rc::Cpu& c, uint32_t self);
-void right_click_menu_wheel(rc::Cpu& c, uint32_t self, int32_t delta, int32_t unused_a, int32_t unused_b);
+void main_screen_timer_tick(rc::Cpu& c, MainScreen screen);
+void right_click_menu_flip_scroll(rc::Cpu& c, ContextMenu self);
+void right_click_menu_wheel(rc::Cpu& c, ContextMenu self, int32_t delta, int32_t unused_a, int32_t unused_b);
 void unused_game_popup_a_destroy(rc::Cpu& c);
 void unused_game_popup_b_destroy(rc::Cpu& c);
 
@@ -1211,8 +1215,8 @@ void main_screen_name_unit(rc::Cpu& c, MainScreen self, Unit u, uint8_t leader);
 // class, name, experience, units carried and id.
 uint32_t unit_is_military_leader(rc::Cpu& c, Unit u);
 void menu_unit_item_construct(rc::Cpu& c, MenuUnitItem self, Unit u);
-uint32_t menu_unit_item_assign(rc::Cpu& c, MenuUnitItem self, MenuUnitItem from);
-uint8_t menu_units_before(rc::Cpu& c, uint32_t first, uint32_t second);
+MenuUnitItem menu_unit_item_assign(rc::Cpu& c, MenuUnitItem self, MenuUnitItem from);
+uint8_t menu_units_before(rc::Cpu& c, Unit first, Unit second);
 uint8_t menu_unit_item_before(rc::Cpu& c, MenuUnitItem self, MenuUnitItem other);
 // The list's methods (civ3/ui/menu_unit_items.cpp): its constructor, which
 // makes room for 0x400 empty items (0x004e8760); its atexit destructor
@@ -1220,7 +1224,7 @@ uint8_t menu_unit_item_before(rc::Cpu& c, MenuUnitItem self, MenuUnitItem other)
 // and its resize to n items, new ones copies of `value` (0x004ed3b0).
 MenuUnitItems menu_unit_items_construct(rc::Cpu& c, MenuUnitItems self);
 uint32_t menu_unit_items_destroy(rc::Cpu& c);
-uint32_t menu_unit_items_erase(rc::Cpu& c, MenuUnitItems self, uint32_t from, uint32_t to);
+gaddr<MenuUnitItem> menu_unit_items_erase(rc::Cpu& c, MenuUnitItems self, gaddr<MenuUnitItem> from, gaddr<MenuUnitItem> to);
 void menu_unit_items_resize(rc::Cpu& c, MenuUnitItems self, uint32_t n, MenuUnitItem value);
 // An item's line in the menu, written into the temporary string
 // (0x004e7e30).

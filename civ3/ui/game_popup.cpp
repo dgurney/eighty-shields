@@ -17,11 +17,11 @@
 namespace civ3::ui {
 
 void construct_game_popup(rc::Cpu& c, uint32_t depth, GamePopup self) {
-	civ3::direct_at<civ3::ui::popup_construct>(c, depth, civ3::Popup(c, self.addr));
+	civ3::direct_at<civ3::ui::popup_construct>(c, depth, self.as<civ3::Popup>());
 	direct_at<engine::form_construct>(c, depth, self.head());
-	const Form form = Popup(c, self.addr).form();
-	form.window().vtable() = CIV3_VTABLE(popup_vtable).addr;
-	form.surface().vtable() = CIV3_VTABLE(popup_part_vtable).addr;
+	const Form form = self.as<Popup>().form();
+	form.window().vtable() = CIV3_VTABLE(popup_vtable);
+	form.surface().vtable() = CIV3_VTABLE(popup_part_vtable);
 	self.with_advisor() = 0;
 }
 
@@ -32,14 +32,14 @@ void destroy_game_popup(rc::Cpu& c, uint32_t depth, GamePopup self) {
 
 void destruct_game_popup_start(rc::Cpu& c, uint32_t depth, GamePopup self) {
 	direct_at<engine::form_destruct>(c, depth, self.head());
-	destruct_popup_start(c, depth, Popup(c, self.addr));
+	destruct_popup_start(c, depth, self.as<Popup>());
 }
 
 void destruct_popup_start(rc::Cpu& c, uint32_t depth, Popup self) {
 	const Form form = self.form();
-	form.window().vtable() = CIV3_VTABLE(popup_base_vtable).addr;
-	form.surface().vtable() = CIV3_VTABLE(popup_part_base_vtable).addr;
-	civ3::direct_at<civ3::ui::popup_reset>(c, depth, civ3::Popup(c, self.addr));
+	form.window().vtable() = CIV3_VTABLE(popup_base_vtable);
+	form.surface().vtable() = CIV3_VTABLE(popup_part_base_vtable);
+	civ3::direct_at<civ3::ui::popup_reset>(c, depth, self);
 	civ3::direct_at<civ3::ui::table_destruct>(c, depth, self.table());
 }
 
@@ -56,8 +56,8 @@ void destruct_game_popup_5a4(rc::Cpu& c, uint32_t depth, GamePopup self) {
 } // namespace civ3::ui
 
 // The game popup's constructor: the steps above, from its entry esp.
-uint32_t civ3::ui::game_popup_construct(rc::Cpu& c, const uint32_t self) {
-	civ3::ui::construct_game_popup(c, 0, civ3::GamePopup(c, self));
+civ3::GamePopup civ3::ui::game_popup_construct(rc::Cpu& c, const civ3::GamePopup self) {
+	civ3::ui::construct_game_popup(c, 0, self);
 	return self;
 }
 CIV3_ADAPTER(game_popup_construct, civ3::ui::game_popup_construct);
@@ -76,30 +76,30 @@ CIV3_ADAPTER(game_popup_destruct, civ3::ui::game_popup_destruct);
 
 namespace civ3::ui {
 
-uint32_t popup_delete(rc::Cpu& c, GamePopup self, uint32_t flags) {
+GamePopup popup_delete(rc::Cpu& c, GamePopup self, uint32_t flags) {
 	direct<popup_destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
-	return self.addr;
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
+	return self;
 }
 
-uint32_t popup_surface_delete(rc::Cpu& c, Surface self, uint32_t flags) {
-	const GamePopup popup(c, Form::from_surface(self).addr);
+GamePopup popup_surface_delete(rc::Cpu& c, Surface self, uint32_t flags) {
+	const GamePopup popup = Form::from_surface(self).as<GamePopup>();
 	direct<popup_destruct>(c, popup);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(popup.addr));
-	return popup.addr;
+	if (flags & 1) direct<crt::operator_delete>(c, popup.ptr());
+	return popup;
 }
 
-uint32_t game_popup_delete(rc::Cpu& c, GamePopup self, uint32_t flags) {
+GamePopup game_popup_delete(rc::Cpu& c, GamePopup self, uint32_t flags) {
 	direct<game_popup_destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
-	return self.addr;
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
+	return self;
 }
 
-uint32_t game_popup_surface_delete(rc::Cpu& c, Surface self, uint32_t flags) {
-	const GamePopup popup(c, Form::from_surface(self).addr);
+GamePopup game_popup_surface_delete(rc::Cpu& c, Surface self, uint32_t flags) {
+	const GamePopup popup = Form::from_surface(self).as<GamePopup>();
 	direct<game_popup_destruct>(c, popup);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(popup.addr));
-	return popup.addr;
+	if (flags & 1) direct<crt::operator_delete>(c, popup.ptr());
+	return popup;
 }
 
 } // namespace civ3::ui

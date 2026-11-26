@@ -24,13 +24,13 @@ using namespace civ3;
 // null pixel, as the original's.
 uint32_t civ3::ui::map_view_tint_land(rc::Cpu& c, MapView self, Surface target, MapViewTile tile, int32_t colour) {
 	constexpr uint32_t depth = 0x30;
-	const Surface source(c, self.terrain().addr);
+	const Surface source = self.terrain();
 	const auto pixel = [&](Surface surface, Point16 point) {
 		const JglSurface image = drawing_surface(c, surface);
-		return gaddr<uint16_t>(image ? image.pixel16_at(c, depth, point.x().get(), point.y().get()) : 0);
+		return image ? image.pixel16_at(c, depth, point.x().get(), point.y().get()) : gaddr<uint16_t>(nullptr);
 	};
-	for (uint32_t at = tile.first().get(); at != tile.last().get(); at += sizeof(uint32_t)) {
-		const Point16 point(c, deref(c, gaddr<uint32_t>(at)));
+	for (gaddr<gaddr<Point16>> at = tile.first().get(); at != tile.last().get(); at = at.plus(1)) {
+		const Point16 point = *deref(c, at);
 		const gaddr<uint16_t> from = pixel(source, point);
 		const gaddr<uint16_t> to = pixel(target, point);
 		const Map map = the_map(c);
@@ -88,7 +88,7 @@ uint32_t civ3::ui::minimap_draw(rc::Cpu& c, Surface surface, int32_t width, int3
 	Local<uint32_t> tx = frame.local<uint32_t>(0x30), ty = frame.local<uint32_t>(0x2c);
 	const uint32_t d = static_cast<uint32_t>(width) * static_cast<uint32_t>(height) * 2;
 	const JglSurface image = drawing_surface(c, surface);
-	gaddr<uint16_t> pixel(image ? image.pixel16_at(c, depth - 4, 0, 0) : 0);
+	gaddr<uint16_t> pixel = image ? image.pixel16_at(c, depth - 4, 0, 0) : gaddr<uint16_t>(nullptr);
 	const Map map = the_map(c);
 	for (int32_t y = 0; y < height; ++y) {
 		for (int32_t x = 0; x < width; ++x) {
@@ -138,7 +138,7 @@ uint32_t civ3::ui::minimap_draw(rc::Cpu& c, Surface surface, int32_t width, int3
 			const uint32_t packed = civ3::direct_at<civ3::engine::color_from_rgb>(c, depth, clamp(red),
 				clamp(green), clamp(blue));
 			deref(c, pixel) = static_cast<uint16_t>(packed);
-			pixel.addr += sizeof(uint16_t);
+			pixel = pixel.plus(1);
 		}
 	}
 	return civ3::previous_result(c);

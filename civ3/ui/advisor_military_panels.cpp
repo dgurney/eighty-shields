@@ -34,8 +34,8 @@ namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-void set_position(rc::Cpu& c, uint32_t self, int32_t id, uint32_t v) {
-	const MilitaryAdvisor screen(c, self);
+void set_position(rc::Cpu& c, MilitaryAdvisor self, int32_t id, uint32_t v) {
+	const MilitaryAdvisor screen = self;
 	const int32_t position = static_cast<int32_t>(v);
 	if (id < 0 || id > 0x17) return;
 	if (id < 4) {
@@ -54,40 +54,40 @@ void set_position(rc::Cpu& c, uint32_t self, int32_t id, uint32_t v) {
 	} else {
 		screen.panel_columns()[u32(id - 20)] = position;
 	}
-	::civ3::Window(c, self).refresh(c);
+	self.as<::civ3::Window>().refresh(c);
 }
 
 } // namespace
 
-void military_advisor_scroll_tracked(rc::Cpu& c, uint32_t self, int32_t id, uint32_t v) { set_position(c, self, id, v); }
-void military_advisor_scroll_set(rc::Cpu& c, uint32_t self, int32_t id, uint32_t v) { set_position(c, self, id, v); }
+void military_advisor_scroll_tracked(rc::Cpu& c, MilitaryAdvisor self, int32_t id, uint32_t v) { set_position(c, self, id, v); }
+void military_advisor_scroll_set(rc::Cpu& c, MilitaryAdvisor self, int32_t id, uint32_t v) { set_position(c, self, id, v); }
 
-void military_advisor_draw_panel_headings(rc::Cpu& c, uint32_t self) {
+void military_advisor_draw_panel_headings(rc::Cpu& c, MilitaryAdvisor self) {
 	constexpr uint32_t depth = 0x14;
-	const Surface surface = MilitaryAdvisor(c, self).form().surface();
-	const uint32_t font = get_font(c, depth, 0xa);
+	const Surface surface = self.form().surface();
+	const DrawingFont font = get_font(c, depth, 0xa);
 	const auto centered = [&](uint32_t x, uint32_t w) {
 		civ3::direct_at<civ3::engine::surface_draw_text_centered_in>(c, depth, surface,
-			civ3::DrawingFont(c, font), civ3::temp_str(c).addr, x, 0x294, w,
-			static_cast<int32_t>(text_length(c, civ3::temp_str(c).addr)));
+			font, civ3::temp_str(c).ptr(), x, 0x294, w,
+			static_cast<int32_t>(text_length(c, civ3::temp_str(c).ptr())));
 	};
 	style_black(c, depth, surface);
 	text_clear(c);
-	text_add(c, MilitaryAdvisor(c, self).capture_text()[0].addr);
+	text_add(c, self.capture_text()[0].ptr());
 	centered(0x86, 0xb8);
 	text_clear(c);
-	text_add(c, MilitaryAdvisor(c, self).capture_text()[1].addr);
+	text_add(c, self.capture_text()[1].ptr());
 	centered(0x13e, 0xa8);
-	const int32_t shown = MilitaryAdvisor(c, self).shown_player().get();
+	const int32_t shown = self.shown_player().get();
 	if (shown < 1) return;
 	const auto heading = [&](uint32_t label) {
 		text_clear(c);
-		text_add(c, MilitaryAdvisor(c, self).capture_text()[2].addr);
-		text_add(c, ::civ3::source_literals::str_space.ptr().addr);
+		text_add(c, self.capture_text()[2].ptr());
+		text_add(c, ::civ3::source_literals::str_space.ptr());
 		text_add(c, civ3::direct_at<civ3::players::civ_noun>(c, depth,
-			civ3::Player(c, player(c, MilitaryAdvisor(c, self).shown_player().get()).addr)).addr);
-		text_add(c, ::civ3::source_literals::str_space.ptr().addr);
-		text_add(c, MilitaryAdvisor(c, self).capture_text()[label].addr);
+			player(c, self.shown_player().get())));
+		text_add(c, ::civ3::source_literals::str_space.ptr());
+		text_add(c, self.capture_text()[label].ptr());
 	};
 	heading(3);
 	centered(0x24c, 0xb8);
@@ -95,15 +95,15 @@ void military_advisor_draw_panel_headings(rc::Cpu& c, uint32_t self) {
 	centered(0x304, 0xa8);
 }
 
-void military_advisor_draw_taken_units(rc::Cpu& c, uint32_t self) {
+void military_advisor_draw_taken_units(rc::Cpu& c, MilitaryAdvisor self) {
 	// The four palettes, where the original's frame has them.
 	constexpr uint32_t depth = 0xc34;
 	const Frame frame(c);
-	const MilitaryAdvisor screen(c, self);
-	const Surface surface = MilitaryAdvisor(c, self).form().surface();
-	const uint32_t font = get_font(c, depth, 0xa);
-	civ3::direct_at<civ3::engine::surface_set_font>(c, depth, surface, civ3::DrawingFont(c, font),
-		civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0));
+	const MilitaryAdvisor screen = self;
+	const Surface surface = self.form().surface();
+	const DrawingFont font = get_font(c, depth, 0xa);
+	civ3::direct_at<civ3::engine::surface_set_font>(c, depth, surface, font,
+		civ3::DrawingFont::none(c), civ3::DrawingFont::none(c), civ3::DrawingFont::none(c));
 	const auto race_owner = [&](Unit u) {
 		return civ3::direct_at<civ3::biq::civilization::player>(c, depth, the_scenario(c).civilizations()[u32(u.race())]);
 	};
@@ -112,19 +112,19 @@ void military_advisor_draw_taken_units(rc::Cpu& c, uint32_t self) {
 	struct Panel {
 		Field<int32_t> page, range;
 		ScrollBar bar;
-		uint32_t palette;
+		gaddr<uint8_t> palette;
 		int32_t shows, left;
 		int32_t count = 0;
 		bool more = false;
 	};
 	Panel ours_taken{screen.panel_columns()[0], screen.capture_ranges()[0], screen.capture_bars()[0],
-	                frame.local<uint8_t[0x100]>(0x600).addr, 3, 0x95};
+	                frame.local<uint8_t[0x100]>(0x600).ptr(), 3, 0x95};
 	Panel ours_lost{screen.panel_columns()[1], screen.capture_ranges()[1], screen.capture_bars()[1],
-	                frame.local<uint8_t[0x100]>(0xc00).addr, 2, 0x14d};
+	                frame.local<uint8_t[0x100]>(0xc00).ptr(), 2, 0x14d};
 	Panel theirs_taken{screen.panel_columns()[2], screen.capture_ranges()[2], screen.capture_bars()[2],
-	                frame.local<uint8_t[0x100]>(0x900).addr, 3, 0x25b};
+	                frame.local<uint8_t[0x100]>(0x900).ptr(), 3, 0x25b};
 	Panel theirs_lost{screen.panel_columns()[3], screen.capture_ranges()[3], screen.capture_bars()[3],
-	                frame.local<uint8_t[0x100]>(0x300).addr, 2, 0x313};
+	                frame.local<uint8_t[0x100]>(0x300).ptr(), 2, 0x313};
 	const auto row = [&](Panel& panel, Unit u, bool adjective) {
 		const int32_t page = panel.page.get();
 		if (panel.count < page || panel.count >= page + panel.shows) {
@@ -133,37 +133,37 @@ void military_advisor_draw_taken_units(rc::Cpu& c, uint32_t self) {
 			return;
 		}
 		text_clear(c);
-		const uint32_t said = adjective ? civ3::direct_at<civ3::players::civ_adjective>(c, depth,
-			civ3::Player(c, player(c, race_owner(u)).addr)).addr
+		const gaddr<char> said = adjective ? civ3::direct_at<civ3::players::civ_adjective>(c, depth,
+			player(c, race_owner(u)))
 		                                : civ3::direct_at<civ3::players::civ_noun>(c, depth,
-			civ3::Player(c, player(c, u.owner()).addr)).addr;
+			player(c, u.owner()));
 		text_add(c, said);
 		if (static_cast<int32_t>(civ3::direct_at<civ3::engine::surface_text_width>(c, depth,
-			surface, civ3::temp_str(c).addr)) > 0x3a) {
+			surface, civ3::temp_str(c).ptr())) > 0x3a) {
 			do {
-				civ3::temp_str(c).bytes()[text_length(c, civ3::temp_str(c).addr) - 1] = 0;
+				civ3::temp_str(c).bytes()[text_length(c, civ3::temp_str(c).ptr()) - 1] = 0;
 			} while (static_cast<int32_t>(civ3::direct_at<civ3::engine::surface_text_width>(c, depth,
-				surface, civ3::temp_str(c).addr)) > 0x3a);
-			Bytes(c, temp_str(c).addr).strcat(source_literals::str_ellipsis.get());
+				surface, civ3::temp_str(c).ptr())) > 0x3a);
+			civ3::bytes_of(temp_str(c)).strcat(source_literals::str_ellipsis.get());
 		}
 		const uint32_t x = u32((panel.count - page) * 62 + panel.left);
 		civ3::direct_at<civ3::engine::surface_draw_text_at>(c, depth, surface,
-			civ3::DrawingFont(c, font), civ3::temp_str(c).addr, x, 0x2ce,
-			static_cast<int32_t>(text_length(c, civ3::temp_str(c).addr)));
+			font, civ3::temp_str(c).ptr(), x, 0x2ce,
+			static_cast<int32_t>(text_length(c, civ3::temp_str(c).ptr())));
 		const int32_t scheme_of = race_owner(u);
-		const uint32_t icon = unit_icon(c, depth, u.type(), u.owner());
+		const Sprite icon = unit_icon(c, depth, u.type(), u.owner());
 		give_owner_palette(c, depth, scheme_of, icon, panel.palette);
-		if (icon) civ3::direct_at<civ3::engine::sprite_draw>(c, depth, civ3::Sprite(c, icon),
-			surface, x, 0x2a8, civ3::Palette(c, 0));
+		if (icon) civ3::direct_at<civ3::engine::sprite_draw>(c, depth, icon,
+			surface, x, 0x2a8, civ3::Palette::none(c));
 		++panel.count;
 	};
 	const IdList units = the_unit_list(c);
 	for (int32_t id = 0; id <= units.last(); ++id) {
-		const uint32_t at = units.object(id);
+		const Unit at = units.at_address<Unit>(units.object(id));
 		if (!at) continue;
-		const Unit u(c, at);
+		const Unit u = at;
 		if (u.race() == player(c, u.owner()).race()) continue;
-		const int32_t shown = MilitaryAdvisor(c, self).shown_player().get();
+		const int32_t shown = self.shown_player().get();
 		if (u.owner() == me(c)) row(ours_taken, u, true);
 		if (u.race() == player(c, me(c)).race()) row(ours_lost, u, false);
 		if (u.owner() == shown) row(theirs_taken, u, true);
@@ -178,9 +178,9 @@ void military_advisor_draw_taken_units(rc::Cpu& c, uint32_t self) {
 			panel->range = range;
 			civ3::direct_at<civ3::ui::scroll_bar_set_position>(c, depth, bar,
 				panel->page.get());
-			if (!civ3::direct_at<civ3::engine::window_shown>(c, depth, Window(c, bar.addr))) Window(c, bar.addr).open_at(c, depth, 0);
+			if (!civ3::direct_at<civ3::engine::window_shown>(c, depth, bar.as<Window>())) bar.as<Window>().open_at(c, depth, 0);
 		} else {
-			Window(c, bar.addr).close_at(c, depth);
+			bar.as<Window>().close_at(c, depth);
 			panel->range = 0;
 		}
 	}

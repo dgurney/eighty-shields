@@ -33,9 +33,9 @@ struct MapViewTileLayout {
 	uint16_t y;                        // 0x02
 	uint8_t allocator;                 // 0x04, the vector's
 	uint8_t allocator_padding[3];
-	gaddr<uint32_t> first;             // 0x08
-	gaddr<uint32_t> last;              // 0x0c
-	gaddr<uint32_t> end;               // 0x10
+	gaddr<gaddr<Point16>> first;       // 0x08
+	gaddr<gaddr<Point16>> last;        // 0x0c
+	gaddr<gaddr<Point16>> end;         // 0x10
 	uint8_t dirty;                     // 0x14
 	uint8_t pad0[0x18 - 0x15];
 };
@@ -55,8 +55,8 @@ struct MapViewTile : View<MapViewTile, MapViewTileLayout> {
 struct MapViewLayout {
 	// The surface it is drawn on, the main interface's (map_view_lay_out
 	// sets it, for the advisors' view too).
-	uint32_t target;                   // 0x00
-	uint32_t shown;                    // 0x04, the surface whose pixels are drawn: one of its own
+	gaddr<Surface> target;             // 0x00
+	gaddr<Surface> shown;              // 0x04, the surface whose pixels are drawn: one of its own
 	// Its place on the target: the navigator's box (main_gui.h's), its left
 	// or its top moved in by half the margin its map's shape leaves (its
 	// right and bottom the box's).
@@ -144,7 +144,7 @@ inline constexpr uint32_t map_view_no_view_box = 0x1, map_view_draw_whole = 0x10
 // surface whole; and but with map_view_no_view_box, the box of the main
 // screen's view drawn over it. Whether it had been laid out, which the
 // draw clears.
-bool map_view_draw(rc::Cpu& c, MapView self, uint32_t target, UiRect box, uint32_t flags);
+bool map_view_draw(rc::Cpu& c, MapView self, Surface target, UiRect box, uint32_t flags);
 // (0x00579fb0) The box of the main screen's view (its tiles from
 // screen_tile_left to screen_tile_bottom) drawn in white on the view's target,
 // its corners' tiles wrapped onto the map, in two or four parts where the

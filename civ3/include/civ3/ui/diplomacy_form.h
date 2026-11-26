@@ -196,7 +196,7 @@ struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	// Its deleting thunk enters through the fixed form surface base.
 	static DiplomacyForm from_surface(Surface surface) {
 		constexpr uint32_t surface_offset = offsetof(DiplomacyFormLayout, form) + offsetof(FormLayout, surface);
-		return {surface.mem, surface.addr - surface_offset};
+		return civ3::containing<DiplomacyForm>(surface, surface_offset);
 	}
 
 	CIV3_FIELDS(form, paths, other, messages_said, drawn, drawn_choices, drawn_theirs, drawn_ours, drawn_table,
@@ -378,7 +378,7 @@ void diplomacy_form_print_any_message(rc::Cpu& c, DiplomacyForm self, int32_t me
 // The next line of `text` that fits in `width` (0x0050ea50), or none for no
 // text: the surface's wrapping from the text's start, with the width's own
 // argument slot for the wrapping to write its line's width back to.
-uint32_t surface_wrap_line(rc::Cpu& c, uint32_t surface, uint32_t text, int32_t width);
+gaddr<const char> surface_wrap_line(rc::Cpu& c, Surface surface, gaddr<const char> text, int32_t width);
 void diplomacy_form_print_section(rc::Cpu& c, DiplomacyForm self);
 
 // The leader's art set by the AI's mood (0x0051b4f0): 50 less three times
@@ -403,8 +403,8 @@ void diplomacy_form_ai_answer(rc::Cpu& c, DiplomacyForm self);
 // the window runs until it closes, its outcome becomes the result, and in
 // a network game the relation sent.
 void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message, int32_t arg, int32_t civ,
-                                 uint8_t no_audience, uint8_t meeting, uint8_t their_proposal, uint32_t our_offers,
-                                 uint32_t their_offers);
+                                 uint8_t no_audience, uint8_t meeting, uint8_t their_proposal, TripleList our_offers,
+                                 TripleList their_offers);
 
 } // namespace ui
 } // namespace civ3

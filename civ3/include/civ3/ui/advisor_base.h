@@ -51,7 +51,7 @@ struct Advisor : View<Advisor, AdvisorLayout> {
 namespace ui {
 
 // An advisor's word (AdvisorWords::words), or none for 6.
-uint32_t advisor_word(rc::Cpu& c, AdvisorWords self, int32_t advisor);
+gaddr<char> advisor_word(rc::Cpu& c, AdvisorWords self, int32_t advisor);
 
 // A click (slot 0x74): on the word box, the advisor's next word at once.
 void advisor_click(rc::Cpu& c, Advisor self, int32_t x, int32_t y);
@@ -80,7 +80,7 @@ void advisor_reset(rc::Cpu& c, Advisor self);
 void advisor_destruct(rc::Cpu& c, Advisor self);
 // The deleting destructor (slot 0), and its thunk for the form's surface.
 Advisor advisor_delete(rc::Cpu& c, Advisor self, uint32_t flags);
-Advisor advisor_surface_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
+Advisor advisor_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags);
 
 // Slots that only answer: the advisor's that it may close (0x178), another
 // class's yes, and one that many classes share, no.

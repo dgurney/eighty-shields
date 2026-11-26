@@ -36,7 +36,7 @@ struct MenuBar : View<MenuBar, MenuBarLayout> {
 	using View::View;
 	CIV3_FIELDS(form, chosen, open_menu, flags, titles, entries)
 	enum : uint8_t { holds_menu = 0x1, stays_open = 0x4 };
-	Window menu_window(int32_t index) const { return {mem, entries()[index].menu().get()}; }
+	Window menu_window(int32_t index) const { return at_address<Window>(entries()[index].menu().get()); }
 };
 
 uint32_t menu_bar_close(rc::Cpu& c, MenuBar self);

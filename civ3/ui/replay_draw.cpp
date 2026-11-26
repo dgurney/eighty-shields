@@ -77,7 +77,7 @@ void keep(Cpu& c, int32_t x, int32_t y) {
 	if (count(c) >= civ3::int_vector::pairs_count(c, tiles(c))) {
 		fill.set(free_slot, free_slot);
 		civ3::direct_at<civ3::int_vector::lava_resize>(c, depth, tiles(c),
-			civ3::int_vector::pairs_count(c, tiles(c)) + grow_by, fill.addr);
+			civ3::int_vector::pairs_count(c, tiles(c)) + grow_by, fill.ptr());
 	}
 	slot(c, count(c)).set(x, y);
 	count(c) = count(c) + 1;
@@ -94,8 +94,11 @@ ReplayCityTile find(Cpu& c, int32_t x, int32_t y) {
 }
 
 uint32_t colour_of(Cpu& c, uint8_t player, uint32_t at = depth) {
-	return civ3::direct_at<civ3::players::civ_color>(c, at, civ3::Player(c, civ3::player(c, player).addr));
+	return civ3::direct_at<civ3::players::civ_color>(c, at, civ3::player(c, player));
 }
+
+// A node of the replay's list of turns, its turn.
+ReplayTurn turn_of(rc::Cpu& c, ListNode node) { return ReplayTurn(c, node.value().get().as<ReplayTurn>()); }
 
 } // namespace
 
@@ -111,9 +114,9 @@ void replay_draw_turn(rc::Cpu& c, Replay self, MapView view) {
 	IntVector v = tiles(c);
 	v.last().set(v.first().get());
 	count(c) = 0;
-	const auto entries = [&] { return ReplayTurn(c, ListNode(c, self.cursor()).value()).entries(); };
-	for (uint32_t node = ListNode(c, entries()).next(); node != entries(); node = ListNode(c, node).next()) {
-		const auto entry = [&] { return ReplayEntry(c, ListNode(c, node).value()); };
+	const auto entries = [&]() -> gaddr<ListNode> { return turn_of(c, *self.cursor()).entries().get(); };
+	for (ListNode node = *ListNode(c, entries()).next(); node.ptr() != entries(); node = *node.next()) {
+		const auto entry = [&] { return ReplayEntry(c, node.value().get().as<ReplayEntry>()); };
 		const auto x = [&] { return int32_t{uint16_t(entry().x())}; };
 		const auto y = [&] { return int32_t{uint16_t(entry().y())}; };
 		const auto mark = [&] { direct_at<replay_mark_city>(c, depth, view, x(), y()); };
@@ -150,7 +153,7 @@ void replay_draw_turn(rc::Cpu& c, Replay self, MapView view) {
 			break;
 		default: break;
 		}
-		const int32_t turn = ReplayTurn(c, ListNode(c, self.cursor()).value()).turn();
+		const int32_t turn = turn_of(c, *self.cursor()).turn();
 		direct_at<replay_screen_show_entry>(c, depth, the_replay_screen(c), entry(), turn, uint8_t{0});
 	}
 }
@@ -163,9 +166,9 @@ void replay_draw_turn(rc::Cpu& c, Replay self, MapView view) {
 void replay_undraw_turn(rc::Cpu& c, Replay self, MapView view, uint8_t quiet) {
 	// The calls go below the original's four saved registers.
 	constexpr uint32_t at = 0x10;
-	const auto entries = [&] { return ReplayTurn(c, ListNode(c, self.cursor()).value()).entries(); };
-	for (uint32_t node = ListNode(c, entries()).next(); node != entries(); node = ListNode(c, node).next()) {
-		const auto entry = [&] { return ReplayEntry(c, ListNode(c, node).value()); };
+	const auto entries = [&]() -> gaddr<ListNode> { return turn_of(c, *self.cursor()).entries().get(); };
+	for (ListNode node = *ListNode(c, entries()).next(); node.ptr() != entries(); node = *node.next()) {
+		const auto entry = [&] { return ReplayEntry(c, node.value().get().as<ReplayEntry>()); };
 		const auto x = [&] { return int32_t(uint16_t(entry().x())); };
 		const auto y = [&] { return int32_t(uint16_t(entry().y())); };
 		switch (uint8_t{entry().kind()}) {
@@ -189,7 +192,7 @@ void replay_undraw_turn(rc::Cpu& c, Replay self, MapView view, uint8_t quiet) {
 		}
 		direct_at<map_view_redraw_tiles>(c, at, view, uint8_t{0});
 		if (!quiet) {
-			const int32_t turn = ReplayTurn(c, ListNode(c, self.cursor()).value()).turn();
+			const int32_t turn = turn_of(c, *self.cursor()).turn();
 			direct_at<replay_screen_show_entry>(c, at, the_replay_screen(c), entry(), turn, uint8_t{1});
 		}
 	}

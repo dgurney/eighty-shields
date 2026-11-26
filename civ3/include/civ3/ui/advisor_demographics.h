@@ -9,7 +9,7 @@ namespace civ3 {
 
 struct DemographicsLayout {
 	embed<Form> form;                  // 0x0000
-	uint32_t background;               // 0x0574, a Sprite of the heap
+	gaddr<Sprite> background;          // 0x0574, a Sprite of the heap
 	char labels[25][0x104];            // 0x0578, Text\labels.txt's #DEMO_WIN (Demographics::Label)
 	int32_t best_cities[5];            // 0x1edc, the five largest, by id, or -1
 	float values[13];                  // 0x1ef0
@@ -86,7 +86,7 @@ Demographics demographics_construct(rc::Cpu& c, Demographics self);
 void demographics_destruct(rc::Cpu& c, Demographics self);
 // The deleting destructor (slot 0) and its thunk for the form's surface.
 Demographics demographics_delete(rc::Cpu& c, Demographics self, uint32_t flags);
-Demographics demographics_surface_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
+Demographics demographics_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags);
 
 } // namespace ui
 } // namespace civ3

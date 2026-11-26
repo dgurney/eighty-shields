@@ -5,8 +5,8 @@
 
 namespace civ3::ui {
 
-uint32_t palace_view_delete(rc::Cpu& c, PalaceView self, uint32_t flags);
-uint32_t palace_view_delete_from_surface(rc::Cpu& c, Surface surface, uint32_t flags);
+PalaceView palace_view_delete(rc::Cpu& c, PalaceView self, uint32_t flags);
+PalaceView palace_view_delete_from_surface(rc::Cpu& c, Surface surface, uint32_t flags);
 
 civ3::PalaceView palace_view_construct(rc::Cpu& c, civ3::PalaceView self);
 uint32_t palace_view_destruct(rc::Cpu& c, civ3::PalaceView self);

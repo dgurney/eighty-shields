@@ -137,7 +137,7 @@ gaddr<const char> mood_key(int32_t kind, bool shown_player, bool alive, bool all
 }
 
 gaddr<const char> civilopedia_of(Cpu& c, int32_t race) {
-	return the_scenario(c).civilizations()[u32(race)].civilopedia().addr;
+	return the_scenario(c).civilizations()[u32(race)].civilopedia().ptr();
 }
 bool in_game(Cpu& c, int32_t p) {
 	return (the_game(c).player_bits() & (1u << (u32(player(c, u32(p)).id()) & 31))) != 0;
@@ -151,10 +151,10 @@ int32_t leader_y(Cpu& c, int32_t kind, uint32_t slot) {
 int32_t screen_player(Cpu& c) { return civ3::the_main_screen(c).screen_player(); }
 
 void draw_at(Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y) {
-	direct<engine::sprite_draw>(c, sprite, surface, u32(x), u32(y), Palette(c, 0));
+	direct<engine::sprite_draw>(c, sprite, surface, u32(x), u32(y), Palette::none(c));
 }
 void draw_tinted(Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, uint32_t tint) {
-	direct<engine::sprite_draw_tinted>(c, sprite, surface, u32(x), u32(y), tint, Palette(c, 0), 0);
+	direct<engine::sprite_draw_tinted>(c, sprite, surface, u32(x), u32(y), tint, Palette::none(c), 0);
 }
 int32_t rand_mod(Cpu& c, int32_t n) {
 	const int32_t r = static_cast<int32_t>(civ3::direct<civ3::crt::rand>(c));
@@ -172,7 +172,7 @@ template <class Draw> void bubble(VictoryScreen self, Draw draw) {
 	     self.bubble_middle().height() * self.remark_lines() + self.bubble_top().height() + self.bubble_y());
 }
 void draw_remark(Cpu& c, VictoryScreen self) {
-	direct<engine::surface_draw_wrapped_at>(c, self.form().surface(), self.remark().addr,
+	direct<engine::surface_draw_wrapped_at>(c, self.form().surface(), self.remark().ptr(),
 		self.bubble_x() + margin, self.bubble_y() + margin, self.bubble_top().width() - 2 * margin);
 }
 
@@ -304,19 +304,19 @@ void victory_screen_show(rc::Cpu& c, VictoryScreen self, int32_t kind, int32_t w
 	const uint32_t first = delay + platform_at<platform::timer::milliseconds>(c, depth) + first_after;
 	self.next_change() = first;
 	self.last_change() = first;
-	direct_at<window_open>(c, depth, Window(c, self.addr), 0u);
-	::civ3::Window(c, self.addr).present_at(c, depth);
+	direct_at<window_open>(c, depth, self.as<Window>(), 0u);
+	self.as<::civ3::Window>().present_at(c, depth);
 	// Until a click or a key ends it.
 	while (!self.done()) {
-		::civ3::Window(c, self.addr).refresh_at(c, depth);
-		::civ3::Window(c, self.addr).present_at(c, depth);
+		self.as<::civ3::Window>().refresh_at(c, depth);
+		self.as<::civ3::Window>().present_at(c, depth);
 		direct_at<engine::pump_mouse>(c, depth);
 		direct_at<engine::pump_keyboard>(c, depth);
 		// The only change from the original, which goes round again at once
 		// here (0x005ce8a9): the round waited out where it repeats.
 		platform_at<platform::window::frame_wait>(c, depth, rounds::Proven::victory_screen_show_round, [self](uint32_t t) { return remark_still(self, t); });
 	}
-	direct_at<engine::window_show>(c, depth, Window(c, the_main_screen(c).addr));
+	direct_at<engine::window_show>(c, depth, the_main_screen(c).as<Window>());
 	direct_at<engine::sprite_release>(c, depth, self.picture());
 	for (uint32_t k = 0; k < VictoryScreen::leader_slots; ++k) direct_at<engine::sprite_release>(c, depth, self.leader_pictures()[k]);
 	direct_at<engine::sprite_release>(c, depth, self.loved());
@@ -342,8 +342,8 @@ void victory_screen_set_up(rc::Cpu& c, VictoryScreen self) {
 		direct_at<engine::text_reader_base_destruct>(c, depth, reader);
 		direct_at<engine::surface_destruct>(c, depth, surface);
 	};
-	if (direct_at<engine::window_set_rect>(c, depth, self.form(), rect, 0u, 0u, Window(c, 0), Window(c, 0),
-		engine::WindowFrameMetrics(c, 0))) {
+	if (direct_at<engine::window_set_rect>(c, depth, self.form(), rect, nullptr, 0u, Window::none(c), Window::none(c),
+		engine::WindowFrameMetrics::none(c))) {
 		end();
 		return;
 	}
@@ -355,7 +355,7 @@ void victory_screen_set_up(rc::Cpu& c, VictoryScreen self) {
 	};
 	// A picture read, and its size, its height asked first.
 	const auto read = [&](gaddr<const char> name, uint32_t& w, uint32_t& h) {
-		direct_at<engine::pcx_read>(c, depth, surface, resolve(name).addr, 0, 0, 0x100, 1);
+		direct_at<engine::pcx_read>(c, depth, surface, resolve(name), civ3::Palette::none(c), 0, 0x100, 1);
 		w = h = 0;
 		if (!surface.jgl_surface()) return;
 		h = drawing_surface(c, surface).height_at(c, depth);
@@ -368,7 +368,7 @@ void victory_screen_set_up(rc::Cpu& c, VictoryScreen self) {
 	};
 	// The key's entry of Text\PediaIcons.txt read: the art's path, or its
 	// error, which ends the game.
-	const Bytes key_text(c, temp_str(c).addr);
+	const Bytes key_text = civ3::bytes_of(temp_str(c));
 	const gaddr<const char> pedia_icons = ::civ3::source_literals::str_pedia_icons.ptr();
 	const auto report_missing_entry = [&] {
 		direct_at<engine::text_param_string>(c, depth, 0, resolve(pedia_icons), default_text_parameter, default_text_parameter);
@@ -426,7 +426,7 @@ void victory_screen_set_up(rc::Cpu& c, VictoryScreen self) {
 		key_text.at<uint8_t>(0) = 0;
 		key_text.strcat(Bytes(c, ::source_literals::str_loved_.ptr()));
 		key_text.strcat(Bytes(c, civilopedia_of(c, player(c, u32(self.winner())).race())));
-		if (const gaddr<const char> line = entry_of(); line.addr) {
+		if (const gaddr<const char> line = entry_of(); line) {
 			uint32_t w, h;
 			read(line, w, h);
 			direct_at<engine::sprite_copy_surface_scaled>(c, depth, self.loved(), surface, 0, 0, w, h, 0xfe, 0xef, 0xff, 1, 1);
@@ -439,7 +439,7 @@ void victory_screen_draw(rc::Cpu& c, VictoryScreen self) {
 	const Surface surface = self.form().surface();
 	const int32_t left = (civ3::the_scenario(c).screen_width() - self.picture().width()) / 2;
 	const int32_t top = (civ3::the_scenario(c).screen_height() - self.picture().height()) / 2;
-	const DrawingFont font(c, font_get_at(c, 0, 0xc, 0, 0).addr), fallback(c, 0);
+	const DrawingFont font = font_get_at(c, 0, 0xc, 0, 0), fallback(c, 0);
 	direct<engine::surface_set_font>(c, surface, font, fallback, fallback, fallback);
 	draw_at(c, self.picture(), surface, left, top);
 	for (uint32_t k = 0; k < VictoryScreen::leader_slots; ++k) {
@@ -469,8 +469,8 @@ void victory_screen_draw(rc::Cpu& c, VictoryScreen self) {
 		const uint32_t at = r.at[u32(rand_mod(c, r.n))];
 		const gaddr<const char> label = Bytes(text_labels(c)).at<gaddr<const char>>(at).get();
 		const gaddr<char> text = direct<engine::text_buffer_check_ptr>(c, the_text_buffer(c), label);
-		Bytes(c, self.remark().addr).strcat(Bytes(c, text));
-		direct<engine::surface_wrap>(c, surface, self.remark().addr, self.bubble_top().width() - 2 * margin, 0u, 0u);
+		civ3::bytes_of(self.remark()).strcat(Bytes(c, text));
+		direct<engine::surface_wrap>(c, surface, self.remark().ptr(), self.bubble_top().width() - 2 * margin, nullptr, nullptr);
 		// The bubble over the speaker, centred on its place, but not above the
 		// screen's top.
 		const int32_t lines = static_cast<int32_t>(surface.lines().get());

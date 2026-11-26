@@ -86,9 +86,9 @@ void gamespy_connecting_on_button(rc::Cpu& c, GamespyConnecting self, int32_t id
 // the time is up. 1.
 int32_t gamespy_connecting_poll(rc::Cpu& c, GamespyConnecting self);
 
-uint32_t gamespy_connecting_delete(rc::Cpu& c, GamespyConnecting self, uint32_t flags);
+GamespyConnecting gamespy_connecting_delete(rc::Cpu& c, GamespyConnecting self, uint32_t flags);
 
-uint32_t gamespy_connecting_base_delete(rc::Cpu& c, Surface base, uint32_t flags);
+GamespyConnecting gamespy_connecting_base_delete(rc::Cpu& c, Surface base, uint32_t flags);
 
 } // namespace ui
 } // namespace civ3

@@ -61,7 +61,7 @@ namespace ui {
 // constructed.
 LeaderArt leader_art_construct(rc::Cpu& c, LeaderArt self);
 // The deleting destructor (0x004c80d0), the vtable's slot 0.
-uint32_t leader_art_delete(rc::Cpu& c, LeaderArt self, int32_t flags);
+LeaderArt leader_art_delete(rc::Cpu& c, LeaderArt self, int32_t flags);
 // The destructor (0x004c80f0): the players and animations, the backward
 // ones first, then the surface.
 void leader_art_destruct(rc::Cpu& c, LeaderArt self);
@@ -73,10 +73,10 @@ void leader_art_destruct(rc::Cpu& c, LeaderArt self);
 int32_t leader_art_load(rc::Cpu& c, LeaderArt self, int32_t who, bool is_civilization, int32_t era);
 // The head moved on by the time since `since` and drawn to `surface`
 // (0x004c8400); it returns the time now, for the next call.
-uint32_t leader_art_draw(rc::Cpu& c, LeaderArt self, uint32_t since, uint32_t surface);
+uint32_t leader_art_draw(rc::Cpu& c, LeaderArt self, uint32_t since, Surface surface);
 // The names of a leader's forward and backward animations (0x004c8470),
 // in the RACE record, by leader_art_load's arguments.
-int32_t leader_art_files(rc::Cpu& c, LeaderArt self, gaddr<uint32_t> forward, gaddr<uint32_t> backward, int32_t who,
+int32_t leader_art_files(rc::Cpu& c, LeaderArt self, gaddr<gaddr<char>> forward, gaddr<gaddr<char>> backward, int32_t who,
                          bool is_civilization, int32_t era);
 // The time since the last step forgotten (0x004c8590).
 int32_t leader_art_reset(rc::Cpu& c, LeaderArt self);

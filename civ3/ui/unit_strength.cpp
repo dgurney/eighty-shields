@@ -61,10 +61,10 @@ constexpr std::string_view shifted_type = "PRTO_Mech_Infantry";
 // player only, drawn at (x, y): the third of movement_led_sprites for none
 // left where its move is not being animated, the second for some, and the
 // first for all of them.
-void unit_draw_moves_led(rc::Cpu& c, Unit self, uint32_t surface, int32_t x, int32_t y) {
+void unit_draw_moves_led(rc::Cpu& c, Unit self, Surface surface, int32_t x, int32_t y) {
 	const auto mine = [&] { return self.owner() == civ3::the_main_screen(c).screen_player().get(); };
 	const auto led = [&](uint32_t k) {
-		direct<engine::sprite_draw>(c, art_assets::movement_led_sprites(c)[k], Surface(c, surface), u32(x), u32(y), Palette(c, 0));
+		direct<engine::sprite_draw>(c, art_assets::movement_led_sprites(c)[k], surface, u32(x), u32(y), Palette::none(c));
 	};
 	if (mine()) {
 		const int32_t used = self.moves_used();
@@ -88,17 +88,17 @@ void unit_draw_moves_led(rc::Cpu& c, Unit self, uint32_t surface, int32_t x, int
 // fortification is above 0), where the scenario's bonus is; the light of its
 // moves above the bar; and with `stack`, a line for each unit stacked with
 // it that the screen shows, up to eight, where there are two or more.
-void unit_draw_health_bar(rc::Cpu& c, Unit self, uint32_t surface, int32_t x, int32_t y, uint32_t stack) {
+void unit_draw_health_bar(rc::Cpu& c, Unit self, Surface surface, int32_t x, int32_t y, uint32_t stack) {
 	// The tile's next unit, the bar and its step, where the original's frame
 	// has them, as their addresses are passed on.
 	constexpr uint32_t depth = 0x28;
 	Local<int32_t> next = Frame(c).local<int32_t>(0x28);
-	const Surface dest(c, surface);
+	const Surface dest = surface;
 	const UiRect bar = civ3::Frame(c).local<UiRect>(0x20), step = civ3::Frame(c).local<UiRect>(0x10);
 	const IdList units = the_unit_list(c);
 	const auto army = [&] {
-		const Unit a(c, units.object(self.container()));
-		return a && direct_at<units::has_ability>(c, depth, a, biq::UnitType::army) ? a : Unit(c, 0);
+		const Unit a(c, units.object(self.container()).as<Unit>());
+		return a && direct_at<units::has_ability>(c, depth, a, biq::UnitType::army) ? a : Unit::none(c);
 	};
 	if (army()) return;
 	const biq::UnitType type = civ3::the_scenario(c).unit_types()[u32(self.type())];
@@ -121,7 +121,7 @@ void unit_draw_health_bar(rc::Cpu& c, Unit self, uint32_t surface, int32_t x, in
 	// passed to, as the original reads them.
 	if (direct_at<units::attack_strength>(c, depth, self) > 0 || direct_at<units::defence_strength>(c, depth, self) > 0) {
 		jgl_object_ptr(c)->is_rgb565_at(c, depth);
-		direct_at<engine::surface_fill_rect>(c, depth, dest, Clip(c, bar.addr), black);
+		direct_at<engine::surface_fill_rect>(c, depth, dest, bar.as<Clip>(), black);
 		put_rect(step, bar.left(), bar.top(), bar.right(), bar.bottom());
 		const int32_t damage = self.damage();
 		uint32_t fill = 3 * damage < most || damage == 0 ? colour(c, depth, green)
@@ -130,7 +130,7 @@ void unit_draw_health_bar(rc::Cpu& c, Unit self, uint32_t surface, int32_t x, in
 		if (most - damage <= 1) fill = colour(c, depth, red);
 		for (int32_t n = hp_left < 0x14 ? hp_left : 0x14; n > 0; --n) {
 			step.top() = step.bottom() - per + 1;
-			direct_at<engine::surface_fill_rect>(c, depth, dest, Clip(c, step.addr), fill);
+			direct_at<engine::surface_fill_rect>(c, depth, dest, step.as<Clip>(), fill);
 			step.bottom() -= per;
 		}
 		int32_t bonus = 0;
@@ -165,7 +165,7 @@ void unit_draw_health_bar(rc::Cpu& c, Unit self, uint32_t surface, int32_t x, in
 	int32_t count = 1;
 	const TileUnits list = the_tile_units(c);
 	for (int32_t slot = next; id != -1;) {
-		const Unit other(c, units.object(id));
+		const Unit other(c, units.object(id).as<Unit>());
 		if (other && other != self && !direct_at<main_screen_hides_unit>(c, depth, civ3::the_main_screen(c), other)) ++count;
 		if (list.slots().get() && slot >= 0 && slot <= list.last()) {
 			const TileUnitSlot s = list.slots()[u32(slot)];

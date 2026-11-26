@@ -124,7 +124,7 @@ uint8_t main_screen_show_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_t y)
 
 void main_screen_center_on(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t unread, int32_t force, uint8_t always) {
 	// Not under the city screen of a network game, unless asked.
-	if (civ3::direct<civ3::engine::window_shown>(c, civ3::Window(c, civ3::the_city_form(c).addr)) && static_cast<uint8_t>(civ3::direct<civ3::net::is_multiplayer>(c)) &&
+	if (civ3::direct<civ3::engine::window_shown>(c, civ3::the_city_form(c).as<civ3::Window>()) && static_cast<uint8_t>(civ3::direct<civ3::net::is_multiplayer>(c)) &&
 	    !always)
 		return;
 	// A tile off the diagonal grid is taken for the one beside it.
@@ -188,7 +188,7 @@ void main_screen_scroll_to(rc::Cpu& c, MainScreen self, int32_t px, int32_t py, 
 	const int32_t first_y = (top + y) / half(tile_height(c)) - 1;
 	self.screen_tile_left() = first_x;
 	self.screen_tile_right() = last_x;
-	Animator(c, self.animator().addr).map_redraw() = 1;
+	civ3::cast<Animator>(c, self.animator()).map_redraw() = 1;
 	const int32_t last_y = (bottom + y) / half(tile_height(c)) + 1;
 	self.screen_tile_top() = first_y;
 	self.screen_tile_bottom() = last_y;
@@ -210,7 +210,7 @@ void main_screen_skip_units(rc::Cpu& c, MainScreen, int32_t player) {
 	const IdList units = the_unit_list(c);
 	for (int32_t id = 0; id <= units.last(); ++id) {
 		const Unit u = find_unit(units, id);
-		if (u && u.owner() == player) civ3::direct<civ3::units::skip_turn>(c, civ3::Unit(c, u.addr));
+		if (u && u.owner() == player) civ3::direct<civ3::units::skip_turn>(c, u);
 	}
 }
 
@@ -231,10 +231,10 @@ void main_screen_reset_units(rc::Cpu& c, MainScreen self) {
 	self.cycle_cursor() = 0;
 	// The list's nodes deleted, by their vtables' first slot.
 	const UnitIdList list = self.selectable();
-	for (uint32_t node = list.first(); node;) {
-		const uint32_t next = UnitIdNode(c, node).next();
-		UnitIdNode(c, node).delete_node(c, 1);
-		node = next;
+	for (UnitIdNode node = *list.first(); node;) {
+		const gaddr<UnitIdNode> next = node.next();
+		node.delete_node(c, 1);
+		node = UnitIdNode(c, next);
 	}
 	list.first() = 0;
 	list.last() = 0;
@@ -243,7 +243,7 @@ void main_screen_reset_units(rc::Cpu& c, MainScreen self) {
 
 void main_screen_preferences(rc::Cpu& c, MainScreen self) {
 	civ3::direct<civ3::game::preferences_run>(c, the_audio_preferences(c));
-	if (self.main_gui_open()) ::civ3::Window(c, self.main_gui().addr).refresh(c);
+	if (self.main_gui_open()) civ3::cast<::civ3::Window>(c, self.main_gui()).refresh(c);
 }
 
 // The map scrolled where the pointer is within 16 pixels of the map's edge
@@ -261,7 +261,7 @@ void main_screen_edge_scroll(rc::Cpu& c, MainScreen self) {
 	const Frame frame(c);
 	const Local<int32_t> px = frame.local<int32_t>(0x1c), py = frame.local<int32_t>(0x18);
 	const Local<int32_t> width = frame.local<int32_t>(0x14), height = frame.local<int32_t>(0x10);
-	const Window screen(c, self.addr);
+	const Window screen = self.as<Window>();
 	direct_at<engine::window_from_pointer>(c, depth, screen, px.ptr(), py.ptr());
 	direct_at<engine::window_to_screen>(c, depth, screen, px.ptr(), py.ptr());
 	const UiRect rect = screen_map_rect(c);
@@ -291,16 +291,16 @@ namespace {
 // half a second of the performance counter has passed since its last flip
 // (input_tick_now, input_blink_since), the counter's frequency at
 // `frequency`.
-void blink_tick(rc::Cpu& c, uint32_t depth, Local<int64_t> frequency, uint32_t main_gui) {
+void blink_tick(rc::Cpu& c, uint32_t depth, Local<int64_t> frequency, Window main_gui) {
 	const int64_t since = input_clock_now(c) - input_last_blink(c);
 	const double elapsed = static_cast<double>(since) / static_cast<double>(frequency.get());
 	const double half = static_cast<double>(::civ3::source_literals::float_half.get());
 	// fcom sets C0 for < or unordered (NaN), so !(sw & 0x0100) is >=.
 	if (elapsed >= half) {
-		::civ3::Window(c, main_gui).refresh_at(c, depth);
+		main_gui.refresh_at(c, depth);
 		const MainScreen screen = the_main_screen(c);
 		screen.blink() = screen.blink() == 0;
-		civ3::platform_at<platform::timer::counter>(c, depth, input_last_blink(c).addr);
+		civ3::platform_at<platform::timer::counter>(c, depth, input_last_blink(c).ptr());
 	}
 }
 
@@ -313,10 +313,10 @@ void input_tick(rc::Cpu& c) {
 	if (no_game_running(c) || civ3::quit_game(c).get()) return;
 	if (civ3::direct_at<civ3::net::is_multiplayer>(c, depth - 4)) return;
 	const Local<int64_t> frequency = Frame(c).local<int64_t>(8);
-	civ3::platform_at<platform::timer::frequency>(c, depth, frequency.addr);
-	civ3::platform_at<platform::timer::counter>(c, depth, input_clock_now(c).addr);
+	civ3::platform_at<platform::timer::frequency>(c, depth, frequency.ptr());
+	civ3::platform_at<platform::timer::counter>(c, depth, input_clock_now(c).ptr());
 	const auto waiting = [&] { return net::net_globals::turn_waiting(c) && !modal_open(c); };
-	if (waiting() && !civ3::the_main_screen(c).current_unit().get()) blink_tick(c, depth, frequency, civ3::the_main_gui(c).addr);
+	if (waiting() && !civ3::the_main_screen(c).current_unit().get()) blink_tick(c, depth, frequency, civ3::the_main_gui(c).as<Window>());
 	civ3::direct_at<civ3::game::sound_stop>(c, depth);
 	civ3::direct_at<civ3::ui::animator_run>(c, depth, civ3::the_animator(c));
 	if (waiting()) direct_at<main_screen_edge_scroll>(c, depth - 4, the_main_screen(c));
@@ -327,12 +327,12 @@ void main_screen_mp_tick(rc::Cpu& c, MainScreen self) {
 	// original's (0x004dd743), the calls under it.
 	constexpr uint32_t depth = 0x18;
 	const Local<int64_t> frequency = Frame(c).local<int64_t>(8);
-	civ3::platform_at<platform::timer::frequency>(c, depth, frequency.addr);
-	civ3::platform_at<platform::timer::counter>(c, depth, input_clock_now(c).addr);
+	civ3::platform_at<platform::timer::frequency>(c, depth, frequency.ptr());
+	civ3::platform_at<platform::timer::counter>(c, depth, input_clock_now(c).ptr());
 	if (self.turn_waiting() && !self.current_unit() && !modal_open(c))
-		blink_tick(c, depth, frequency, self.main_gui().addr);
+		blink_tick(c, depth, frequency, civ3::cast<Window>(self.main_gui()));
 	civ3::direct_at<civ3::game::sound_stop>(c, depth);
-	civ3::direct_at<civ3::ui::animator_run>(c, depth, civ3::Animator(c, self.animator().addr));
+	civ3::direct_at<civ3::ui::animator_run>(c, depth, civ3::cast<civ3::Animator>(c, self.animator()));
 }
 
 void input_pause(rc::Cpu& c) { civ3::direct<civ3::engine::timer_reset>(c,
@@ -341,7 +341,7 @@ void input_pause(rc::Cpu& c) { civ3::direct<civ3::engine::timer_reset>(c,
 // user 1, its delay 0x42).
 void input_resume(rc::Cpu& c) {
 	civ3::direct_at<civ3::engine::timer_set>(c, 0, input_timer(c),
-		civ3::TimerCallback(code_of<&input_tick>().addr), 1, 0x42, 0x42);
+		civ3::timer_callback<&input_tick>(), 1, 0x42, 0x42);
 }
 
 // The main screen left for the menu: its modes cancelled, and back to the
@@ -357,7 +357,7 @@ uint32_t main_screen_leave(rc::Cpu& c, MainScreen self) {
 // The map view to be drawn anew (its flags' bit 0).
 void request_redraw(rc::Cpu& c) { the_main_screen(c).map_view_flags() |= 1; }
 
-void main_screen_destroy(rc::Cpu& c) { civ3::direct<civ3::ui::main_screen_destruct>(c, civ3::the_main_screen(c).addr); }
+void main_screen_destroy(rc::Cpu& c) { civ3::direct<civ3::ui::main_screen_destruct>(c, civ3::the_main_screen(c)); }
 
 } // namespace civ3::ui
 

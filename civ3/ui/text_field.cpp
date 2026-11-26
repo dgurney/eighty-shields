@@ -38,16 +38,16 @@ void text_field_caret_to_end(rc::Cpu& c, TextField self, uint32_t depth) { caret
 
 gaddr<int8_t> text_field_text(rc::Cpu&, TextField self) { return gaddr<int8_t>(self.text().get()); }
 
-uint32_t control_list_current(rc::Cpu& c, ControlList self) {
-	return self.first() ? ControlNode(c, self.cursor()).control() : 0;
+gaddr<Window> control_list_current(rc::Cpu&, ControlList self) {
+	return self.first() ? self.cursor()->control().get() : nullptr;
 }
 
-int32_t control_list_has(rc::Cpu& c, ControlList self, uint32_t control) {
+int32_t control_list_has(rc::Cpu& c, ControlList self, TextField control) {
 	if (!self.first()) return 0;
 	self.index() = 0;
 	self.cursor() = self.first().get();
 	for (int32_t k = 0; k < self.count(); ++k) {
-		if (ControlNode(c, self.cursor()).control() == control) return 1;
+		if (ControlNode(c, self.cursor()).control() == control.as<Window>().ptr()) return 1;
 		self.index() += 1;
 		self.cursor() = ControlNode(c, self.cursor()).next().get();
 	}

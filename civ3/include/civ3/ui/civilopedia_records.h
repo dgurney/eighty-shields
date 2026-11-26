@@ -47,7 +47,7 @@ void civilopedia_good_destruct(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_good_page(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_good_link(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_good_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y);
-void civilopedia_good_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t window);
+void civilopedia_good_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, Form window);
 // The Civilopedia's section of a resource (0x004c9820), which its links
 // name: 2 for a luxury, 3 for a strategic one, else 1.
 int32_t resource_pedia_section(rc::Cpu& c, int32_t good);
@@ -60,7 +60,7 @@ void civilopedia_government_destruct(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_government_page(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_government_link(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_government_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y);
-void civilopedia_government_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t window);
+void civilopedia_government_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, Form window);
 
 // A building's (vtable 0x0066b034): it requires its tech, building,
 // resources (up to the first of the two that is none) and government, and
@@ -74,7 +74,7 @@ void civilopedia_building_destruct(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_building_page(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_building_link(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_building_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y);
-void civilopedia_building_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t window);
+void civilopedia_building_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, Form window);
 
 // A unit type's (vtable 0x0066afa4): it requires its tech and resources (up
 // to the first of the three that is none), and shows its figures, its cost
@@ -86,7 +86,7 @@ void civilopedia_unit_destruct(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_unit_page(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_unit_link(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_unit_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y);
-void civilopedia_unit_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t window);
+void civilopedia_unit_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, Form window);
 
 // A tech's (vtable 0x0066afbc), made inline by the Civilopedia's reading. Its
 // page shows the techs it requires, each a link in the box of as many; the
@@ -107,7 +107,7 @@ void civilopedia_tech_page(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_tech_draw_link(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, int32_t style);
 void civilopedia_tech_link(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_tech_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y);
-void civilopedia_tech_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t window);
+void civilopedia_tech_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, Form window);
 // Slot 0x14, its page left: the two scroll bars closed and the rows back at
 // their start.
 void civilopedia_tech_leave(rc::Cpu& c, CivilopediaEntry self);
@@ -127,7 +127,7 @@ CivilopediaMadeEntry civilopedia_terrain_delete(rc::Cpu& c, CivilopediaMadeEntry
 void civilopedia_terrain_destruct(rc::Cpu& c, CivilopediaMadeEntry self);
 void civilopedia_terrain_page(rc::Cpu& c, CivilopediaMadeEntry self);
 void civilopedia_terrain_picture(rc::Cpu& c, CivilopediaMadeEntry self, int32_t x, int32_t y);
-void civilopedia_terrain_icon(rc::Cpu& c, CivilopediaMadeEntry self, int32_t x, int32_t y, uint32_t window);
+void civilopedia_terrain_icon(rc::Cpu& c, CivilopediaMadeEntry self, int32_t x, int32_t y, Form window);
 
 // A worker job's (vtable 0x0066b064): it requires its tech and resources (up
 // to the first of the two that is none), and shows its turns.
@@ -140,9 +140,9 @@ void civilopedia_worker_job_destruct(rc::Cpu& c, CivilopediaMadeEntry self);
 void civilopedia_worker_job_page(rc::Cpu& c, CivilopediaMadeEntry self);
 void civilopedia_worker_job_link(rc::Cpu& c, CivilopediaMadeEntry self);
 void civilopedia_worker_job_picture(rc::Cpu& c, CivilopediaMadeEntry self, int32_t x, int32_t y);
-void civilopedia_worker_job_icon(rc::Cpu& c, CivilopediaMadeEntry self, int32_t x, int32_t y, uint32_t window);
+void civilopedia_worker_job_icon(rc::Cpu& c, CivilopediaMadeEntry self, int32_t x, int32_t y, Form window);
 
-void tech_picture(rc::Cpu& c, uint32_t, int32_t tech, Sprite sprite);
+void tech_picture(rc::Cpu& c, Form tree, int32_t tech, Sprite sprite);
 
 } // namespace civ3::ui
 

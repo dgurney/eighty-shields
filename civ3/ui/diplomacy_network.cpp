@@ -27,13 +27,13 @@ TripleList our_offers(DiplomacyForm f) { return f.our_offers()[u32(f.other())]; 
 
 // The items of a category, none for another than the 11.
 gaddr<TradableItem> items_of(DiplomacyForm f, int32_t category) {
-	if (category < 0 || category >= DiplomacyForm::category_count) return gaddr<TradableItem>(0u);
+	if (category < 0 || category >= DiplomacyForm::category_count) return gaddr<TradableItem>(nullptr);
 	return f.items()[u32(category)].get();
 }
 
 // An item's marks of the sides that offer it (TradableItem::offered).
 Field<uint32_t> offered(const rc::Cpu& c, gaddr<TradableItem> items, int32_t sub) {
-	return TradableItem(c, items.addr + u32(sub) * sizeof(TradableItemLayout)).offered();
+	return TradableItem(c, items.plus(sub)).offered();
 }
 
 bool same(TripleNode n, int32_t category, int32_t sub, int32_t amount) {
@@ -55,17 +55,17 @@ bool holds(TripleList l, int32_t category, int32_t sub, int32_t amount) {
 // The node unlinked from the list, as the original inlines it: its
 // neighbours' links and the list's ends, the node's own left as they are.
 void unlink(TripleList l, TripleNode n) {
-	const uint32_t prev = n.prev().get(), next = n.next().get();
+	const gaddr<TripleNode> prev = n.prev().get(), next = n.next().get();
 	if (prev) {
 		if (next) {
-			TripleNode(l.mem, prev).next().set(next);
-			TripleNode(l.mem, next).prev().set(prev);
+			l.at_address<TripleNode>(prev).next().set(next);
+			l.at_address<TripleNode>(next).prev().set(prev);
 		} else {
-			TripleNode(l.mem, prev).next().set(0);
+			l.at_address<TripleNode>(prev).next().set(nullptr);
 			l.tail().set(prev);
 		}
 	} else if (next) {
-		TripleNode(l.mem, next).prev().set(0);
+		l.at_address<TripleNode>(next).prev().set(nullptr);
 		l.head().set(next);
 	} else {
 		l.tail().set(0);
@@ -74,7 +74,7 @@ void unlink(TripleList l, TripleNode n) {
 }
 
 // The node deleted by its destructor (its vtable's slot 0, 1).
-void delete_node(rc::Cpu& c, TripleNode n) { TripleNode(c, n.addr).delete_with(c, 1); }
+void delete_node(rc::Cpu& c, TripleNode n) { n.delete_with(c, 1); }
 
 // The node unlinked, deleted and counted out of the list.
 void remove_node(rc::Cpu& c, TripleList l, TripleNode n) {
@@ -85,8 +85,8 @@ void remove_node(rc::Cpu& c, TripleList l, TripleNode n) {
 
 // The list's nodes deleted and the list emptied.
 void empty(rc::Cpu& c, TripleList l) {
-	for (uint32_t n = l.head().get(); n;) {
-		const uint32_t next = TripleNode(c, n).next().get();
+	for (gaddr<TripleNode> n = l.head().get(); n;) {
+		const gaddr<TripleNode> next = TripleNode(c, n).next().get();
 		delete_node(c, TripleNode(c, n));
 		n = next;
 	}
@@ -137,9 +137,9 @@ void diplomacy_form_withdraw_mutual(rc::Cpu& c, DiplomacyForm self, int32_t cate
 	const bool ours = from == screen_player(c);
 	const TripleList others = ours ? their_offers(self) : our_offers(self);
 	const TripleList own = ours ? our_offers(self) : their_offers(self);
-	for (uint32_t n = others.head().get(); n;) {
+	for (gaddr<TripleNode> n = others.head().get(); n;) {
 		const TripleNode node(c, n);
-		const uint32_t next = node.next().get();
+		const gaddr<TripleNode> next = node.next().get();
 		if (same(node, offer)) remove_node(c, others, node);
 		n = next;
 	}
@@ -179,7 +179,7 @@ void diplomacy_form_receive_clear(rc::Cpu& c, DiplomacyForm self, int32_t from) 
 			// category is one of the 11, whose items the start-up makes.
 			// Here the node is passed over.
 			const gaddr<TradableItem> items = items_of(self, n.item()[0]);
-			if (!items.addr) {
+			if (!items) {
 				n = *n.next();
 				continue;
 			}
@@ -236,8 +236,8 @@ void diplomacy_form_send_deal(rc::Cpu& c, DiplomacyForm self) {
 	using Offers = int32_t[items][3];
 	const Frame frame(c);
 	const Array<Array<Field<int32_t>, 3>, items> ours = frame.local<Offers>(depth), theirs = frame.local<Offers>(0x1cb0);
-	Bytes(c, ours.addr).fill(0xff, sizeof(Offers));
-	Bytes(c, theirs.addr).fill(0xff, sizeof(Offers));
+	civ3::bytes_of(ours).fill(0xff, sizeof(Offers));
+	civ3::bytes_of(theirs).fill(0xff, sizeof(Offers));
 	const auto copy = [&](TripleList l, const Array<Array<Field<int32_t>, 3>, items>& out) {
 		uint32_t k = 0;
 		for (TripleNode n = *l.head(); n; n = *n.next(), ++k)
@@ -246,8 +246,8 @@ void diplomacy_form_send_deal(rc::Cpu& c, DiplomacyForm self) {
 	copy(their_offers(self), theirs);
 	copy(our_offers(self), ours);
 	const int32_t other = self.other();
-	direct_at<net::send_deal>(c, depth, the_mp_object(c), screen_player(c), other, gaddr<const int32_t>(theirs.addr),
-	                          gaddr<const int32_t>(ours.addr));
+	direct_at<net::send_deal>(c, depth, the_mp_object(c), screen_player(c), other, theirs.ptr().as<const int32_t>(),
+	                          ours.ptr().as<const int32_t>());
 	direct_at<net::send_clear_deal>(c, depth, the_mp_object(c), self.other().get());
 }
 

@@ -22,7 +22,8 @@ struct ChoiceGridLayout {
 	int32_t cell_height;
 	int32_t caption_width;
 	int32_t line_height;
-	Code<void(uint32_t, uint32_t, uint32_t, int32_t, int32_t)> draw_picture;
+	// Of the picture, the grid's form, the picture's id and its place.
+	Code<void(Sprite, Form, uint32_t, int32_t, int32_t)> draw_picture;
 	Code<uint32_t(uint32_t)> select_picture;
 	Code<uint32_t(uint32_t)> press_handlers[7];
 };
@@ -40,10 +41,10 @@ struct ChoiceGrid : View<ChoiceGrid, ChoiceGridLayout> {
 	            caption_width, line_height, draw_picture, select_picture, press_handlers)
 
 	static constexpr uint32_t form_at = 0xe0, part_at = 0x658;
-	Form fixed_form() const { return {mem, addr + form_at}; }
-	ListBoxBase fixed_part() const { return {mem, addr + part_at}; }
-	static ChoiceGrid from_form(Form form) { return {form.mem, form.addr - form_at}; }
-	static ChoiceGrid from_part(ListBoxBase part) { return {part.mem, part.addr - part_at}; }
+	Form fixed_form() const { return member_at<Form>(form_at); }
+	ListBoxBase fixed_part() const { return member_at<ListBoxBase>(part_at); }
+	static ChoiceGrid from_form(Form form) { return civ3::containing<ChoiceGrid>(form, form_at); }
+	static ChoiceGrid from_part(ListBoxBase part) { return civ3::containing<ChoiceGrid>(part, part_at); }
 	Form form() const { return vbtable().virtual_base<Form>(1); }
 	ListBoxBase part() const { return vbtable().virtual_base<ListBoxBase>(2); }
 };

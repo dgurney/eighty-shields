@@ -58,7 +58,7 @@ void changed(rc::Cpu& c, CheckBox box) {
 uint32_t refresh(rc::Cpu& c, CheckBox box) { return box.window().window().refresh(c); }
 
 void set_dispatch(rc::Cpu& c, CheckBox box) {
-	civ3::ui::window_handling(c) = box.window().window().parent().get();
+	civ3::ui::window_handling(c) = box.window().window().parent()->window();
 }
 
 } // namespace
@@ -156,26 +156,26 @@ CIV3_ADAPTER(check_box_chosen, civ3::ui::check_box_chosen);
 // drawn, the cursor's with its focus. Nothing without a parent. The
 // original leaves the vbtable's address in eax, or the row count where
 // there are no rows.
-uint32_t civ3::ui::check_box_paint(rc::Cpu& c, Form self) {
+civ3::Word civ3::ui::check_box_paint(rc::Cpu& c, Form self) {
 	const CheckBox box = box_of(self);
 	const Form form = box.window();
-	const uint32_t parent = form.window().parent();
-	if (!parent) return box.vbtable().get().addr;
+	const Window parent = form.window().parent()->window();
+	if (!parent) return box.vbtable().get();
 	civ3::ui::window_handling(c) = parent;
-	if (!Window(c, parent).draw_control_background(c, form.addr)) {
+	if (!parent.draw_control_background(c, form.window())) {
 		const civ3::Surface surface = form.surface();
 		const civ3::JglSurface jgl = civ3::drawing_surface(c, surface);
 		const uint32_t height = jgl ? jgl.height(c) : 0;
 		const uint32_t width = jgl ? civ3::drawing_surface(c, surface).width(c) : 0;
 		const ListBoxBase base = box.base();
-		civ3::direct<civ3::engine::surface_copy_area>(c, Form(c, parent).surface(), surface,
+		civ3::direct<civ3::engine::surface_copy_area>(c, parent.as<Form>().surface(), surface,
 		                                             u32(base.x()), u32(base.y()), 0u, 0u, width, height);
 	}
 	const int32_t count = box.base().rows().count();
 	if (count <= 0) return u32(count);
 	for (int32_t row = 0; row < box.base().rows().count(); ++row)
 		draw_row(c, box, row, marked(c, box, row), box.cursor_row() == row);
-	return box.vbtable().get().addr;
+	return box.vbtable().get();
 }
 CIV3_ADAPTER(check_box_paint, civ3::ui::check_box_paint);
 
@@ -186,7 +186,7 @@ CIV3_ADAPTER(check_box_refresh, civ3::ui::check_box_refresh);
 // The pointer's move to (x, y) (form slot 0x6c): the hover's sound played
 // once as it comes in, then the hover on the row under it, or none on a
 // checked row; the form drawn anew where the hover changed.
-uint32_t civ3::ui::check_box_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y) {
+civ3::Word civ3::ui::check_box_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 	const CheckBox box = box_of(self);
 	const ListBoxBase base = box.base();
 	const int32_t row = row_at(base, x, y);
@@ -199,7 +199,7 @@ uint32_t civ3::ui::check_box_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_
 	if (u32(now.selected()) & (1u << (u32(row) & 31))) {
 		// The original leaves base + 0x20 in eax on this early return
 		// (0x0061f1a9 and 0x0061f1bb).
-		if (now.hovered_row() == -1) return now.allocation_bytes().addr;
+		if (now.hovered_row() == -1) return now.allocation_bytes().ptr();
 		now.hovered_row() = -1;
 	} else {
 		now.hovered_row() = row;
@@ -221,11 +221,11 @@ namespace {
 
 // The form, list part and allocation are torn down in this order at 0x0061f360.
 civ3::CheckBox delete_check_box(rc::Cpu& c, civ3::Form form, uint32_t flags) {
-	const civ3::CheckBox box(c, form.addr - civ3::CheckBox::form_at);
+	const civ3::CheckBox box = civ3::containing<civ3::CheckBox>(form, civ3::CheckBox::form_at);
 	civ3::direct<civ3::ui::check_box_destruct>(c, form);
-	civ3::direct<civ3::ui::list_part_destruct>(c, civ3::ListBoxBase(c, box.addr + civ3::CheckBox::base_at));
+	civ3::direct<civ3::ui::list_part_destruct>(c, box.member_at<civ3::ListBoxBase>(civ3::CheckBox::base_at));
 	civ3::direct<civ3::engine::form_destruct>(c, form);
-	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(box.addr));
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, box.ptr());
 	return box;
 }
 
@@ -248,11 +248,11 @@ CheckBox check_box_part_delete(rc::Cpu& c, ListBoxBase part, uint32_t flags) {
 	return delete_check_box(c, form, flags);
 }
 
-uint32_t check_box_slot_58(rc::Cpu& c, Form form) {
+Word check_box_slot_58(rc::Cpu& c, Form form) {
 	return direct<check_box_paint>(c, form.adjusted_this());
 }
 
-uint32_t check_box_slot_6c(rc::Cpu& c, Form form, int32_t x, int32_t y) {
+Word check_box_slot_6c(rc::Cpu& c, Form form, int32_t x, int32_t y) {
 	return direct<check_box_mouse_move>(c, form.adjusted_this(), x, y);
 }
 
@@ -280,7 +280,7 @@ uint32_t check_box_part_attach(rc::Cpu& c, ListBoxBase part, Window parent, int3
 	return direct<check_box_attach>(c, part.adjusted_this(), parent, x, y, flags);
 }
 
-uint32_t check_box_part_paint(rc::Cpu& c, ListBoxBase part) {
+Word check_box_part_paint(rc::Cpu& c, ListBoxBase part) {
 	const Form form = CheckBox::from_part(part.adjusted_this()).fixed_form();
 	return direct<check_box_paint>(c, form);
 }

@@ -127,7 +127,7 @@ gaddr<const char> improvement_art_path(rc::Cpu& c, ImprovementArt self, int32_t 
 void main_gui_load_art(rc::Cpu& c, MainGui self);
 // The sprite of a worker job's (a TFRM record's) command button
 // (0x00558720), or none past the thirteen.
-uint32_t main_gui_job_icon(rc::Cpu& c, MainGui self, int32_t job);
+Sprite main_gui_job_icon(rc::Cpu& c, MainGui self, int32_t job);
 
 } // namespace ui
 } // namespace civ3

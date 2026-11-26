@@ -64,7 +64,7 @@ void civilopedia_close(rc::Cpu& c, Civilopedia self);
 Civilopedia civilopedia_construct(rc::Cpu& c, Civilopedia self);
 void civilopedia_destruct(rc::Cpu& c, Civilopedia self);
 Civilopedia civilopedia_delete(rc::Cpu& c, Civilopedia self, uint32_t flags);
-Civilopedia civilopedia_delete_from_surface(rc::Cpu& c, uint32_t surface, uint32_t flags);
+Civilopedia civilopedia_delete_from_surface(rc::Cpu& c, Surface surface, uint32_t flags);
 
 } // namespace civ3::ui
 

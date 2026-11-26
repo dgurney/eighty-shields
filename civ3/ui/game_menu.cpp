@@ -69,7 +69,7 @@ void set_list_fonts(Cpu& c, uint32_t depth, GameMenu menu, Popup popup) {
 	for (uint32_t k = 0; k < 3; ++k)
 		menu.fonts()[k] = civ3::ui::font_get_at(c, depth + 0xc * (k + 1), size, styles[k], 0);
 	civ3::direct_at<civ3::ui::list_part_set_fonts>(c, depth, popup.choices_part(), *menu.fonts()[0],
-	                                         menu.fonts()[1].get(), menu.fonts()[2].get());
+	                                         *menu.fonts()[1], *menu.fonts()[2]);
 }
 
 } // namespace
@@ -81,7 +81,7 @@ civ3::GamePopup civ3::ui::game_menu_construct(rc::Cpu& c, const civ3::GamePopup 
 	civ3::direct<civ3::engine::form_construct>(c, self.head());
 	self.with_advisor() = 0;
 	self.popup().form().window().vfptr() = CIV3_VTABLE(game_menu_vtable);
-	self.popup().form().surface().vtable() = CIV3_VTABLE(game_menu_part_vtable).addr;
+	self.popup().form().surface().vtable() = CIV3_VTABLE(game_menu_part_vtable);
 	return self;
 }
 CIV3_ADAPTER(game_menu_construct, civ3::ui::game_menu_construct);
@@ -96,13 +96,13 @@ CIV3_ADAPTER(game_menu_destruct, civ3::ui::game_menu_destruct);
 
 civ3::GamePopup civ3::ui::game_menu_delete(rc::Cpu& c, GamePopup self, uint32_t flags) {
 	direct<game_menu_destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
 	return self;
 }
 CIV3_ADAPTER(game_menu_delete, civ3::ui::game_menu_delete);
 
 civ3::GamePopup civ3::ui::game_menu_part_delete(rc::Cpu& c, Surface part, uint32_t flags) {
-	return direct<game_menu_delete>(c, GamePopup(c, Form::from_surface(part).addr), flags);
+	return direct<game_menu_delete>(c, Form::from_surface(part).as<GamePopup>(), flags);
 }
 CIV3_ADAPTER(game_menu_part_delete, civ3::ui::game_menu_part_delete);
 
@@ -112,7 +112,7 @@ CIV3_ADAPTER(game_menu_part_delete, civ3::ui::game_menu_part_delete);
 // bit in the flags. Another key is the popup's (popup_movable2).
 uint32_t civ3::ui::game_menu_key(rc::Cpu& c, GameMenu self, uint32_t ch, uint32_t vk) {
 	const Popup popup = self.popup().popup();
-	const Field<int32_t> screen = self.screen();
+	const int32_t screen = self.screen();
 	Field<uint32_t> flags = self.flags();
 	if (vk == escape && screen != main_menu) flags = flags & ~escape_flag;
 	const uint32_t upper = ch >= 'a' && ch <= 'z' ? ch - ('a' - 'A') : ch;
@@ -134,7 +134,7 @@ uint32_t civ3::ui::game_menu_key(rc::Cpu& c, GameMenu self, uint32_t ch, uint32_
 		case 'P': return choose(c, popup, 3);
 		case 'Q': {
 			popup.form().window().close(c);
-			const uint32_t bit = 1u << (static_cast<uint32_t>(screen.get()) & 31);
+			const uint32_t bit = 1u << (static_cast<uint32_t>(screen) & 31);
 			popup.result() = 6;
 			flags = flags | bit;
 			return 1;
@@ -164,30 +164,30 @@ uint32_t civ3::ui::game_menu_show_map(rc::Cpu& c, const GameMenu self) {
 	const gaddr<char> title = direct_at<engine::text_buffer_check_ptr>(c, depth, the_text_buffer(c),
 	                                                                 gaddr<const char>(label));
 	direct_at<engine::text_param_string>(c, depth, 0, title.as<const char>(), -1, -1);
-	popup.set_script_text_at(c, depth, gaddr<const char>(script_path(c).addr), ::source_literals::str_gmenu_map.ptr(),
+	popup.set_script_text_at(c, depth, script_path(c).ptr().as<const char>(), ::source_literals::str_gmenu_map.ptr(),
 	                         -1, 0, 0x40, 0);
 	set_list_fonts(c, depth, self, popup);
 	const uint32_t item = static_cast<uint32_t>(direct_at<popup_show>(c, depth, popup, 0, 0));
 	if (self.flags() & 1) return item;
-	const uint32_t screen = civ3::the_main_screen(c).addr;
+	const civ3::MainScreen screen = civ3::the_main_screen(c);
 	switch (item) {
 	case 0:
 		the_map_renderer(c).toggle_grid_at(c, 0);
-		return (civ3::direct_at<civ3::ui::window_refresh>(c, 0, civ3::Form(c, screen)), civ3::previous_result(c));
+		return (civ3::direct_at<civ3::ui::window_refresh>(c, 0, screen.as<civ3::Form>()), civ3::previous_result(c));
 	case 1:
-		if (const uint32_t unit = civ3::the_main_screen(c).current_unit().get()) {
-			const civ3::Unit u(c, unit);
-			return (civ3::direct_at<civ3::ui::main_screen_center_on>(c, 0, civ3::MainScreen(c, screen), u.x().get(),
+		if (const civ3::Unit unit = Unit(c, civ3::the_main_screen(c).current_unit().get())) {
+			const civ3::Unit u = unit;
+			return (civ3::direct_at<civ3::ui::main_screen_center_on>(c, 0, screen, u.x().get(),
 				u.y().get(), 0, 0, 0), civ3::previous_result(c));
 		}
 		return item;
-	case 2: return (civ3::direct_at<civ3::ui::main_screen_toggle_clean_map>(c, 0, civ3::MainScreen(c, screen)), civ3::previous_result(c));
-	case 3: return (civ3::direct_at<civ3::ui::main_screen_clean_map_popup>(c, 0, civ3::MainScreen(c, screen)), civ3::previous_result(c));
-	case 4: return (civ3::direct_at<civ3::ui::main_screen_cities_popup>(c, 0, civ3::MainScreen(c, screen)), civ3::previous_result(c));
+	case 2: return (civ3::direct_at<civ3::ui::main_screen_toggle_clean_map>(c, 0, screen), civ3::previous_result(c));
+	case 3: return (civ3::direct_at<civ3::ui::main_screen_clean_map_popup>(c, 0, screen), civ3::previous_result(c));
+	case 4: return (civ3::direct_at<civ3::ui::main_screen_cities_popup>(c, 0, screen), civ3::previous_result(c));
 	case 5: {
 		the_scenario(c).map_zoomed() = the_scenario(c).map_zoomed().get() == 0;
-		const civ3::MainScreen ms(c, screen);
-		return (civ3::direct_at<civ3::ui::main_screen_scroll_to>(c, 0, civ3::MainScreen(c, screen),
+		const civ3::MainScreen ms = screen;
+		return (civ3::direct_at<civ3::ui::main_screen_scroll_to>(c, 0, screen,
 			ms.scroll_x().get(), ms.scroll_y().get(), 0, 1), civ3::previous_result(c));
 	}
 	default: return item;
@@ -210,7 +210,7 @@ uint32_t civ3::ui::game_menu_show(rc::Cpu& c, const GameMenu self) {
 	const Popup popup = self.popup().popup();
 	self.screen() = main_menu;
 	self.flags() = 0;
-	popup.set_script_text_at(c, depth, gaddr<const char>(script_path(c).addr), ::source_literals::str_gmenu_main.ptr(),
+	popup.set_script_text_at(c, depth, script_path(c).ptr().as<const char>(), ::source_literals::str_gmenu_main.ptr(),
 	                         -1, 0, 0x40, 0);
 	set_list_fonts(c, depth, self, popup);
 	const uint32_t item = static_cast<uint32_t>(direct_at<popup_show>(c, depth, popup, 0, 0));
@@ -221,8 +221,8 @@ uint32_t civ3::ui::game_menu_show(rc::Cpu& c, const GameMenu self) {
 	case 0: return direct<game_menu_show_map>(c, self);
 	case 1:
 		if (multiplayer() || game.is_offline_mp()) {
-			const Popup no_load(c, direct_at<get_popup_form>(c, depth).addr);
-			no_load.set_script_text_at(c, depth, gaddr<const char>(script_path(c).addr), ::source_literals::str_mp_no_load.ptr(),
+			const Popup no_load = Popup(c, direct_at<get_popup_form>(c, depth));
+			no_load.set_script_text_at(c, depth, script_path(c).ptr().as<const char>(), ::source_literals::str_mp_no_load.ptr(),
 			                          -1, 0, 0x4000, 0);
 			return static_cast<uint32_t>(direct_at<popup_show>(c, depth, no_load, 0, 0));
 		}
@@ -232,7 +232,7 @@ uint32_t civ3::ui::game_menu_show(rc::Cpu& c, const GameMenu self) {
 		civ3::the_main_screen(c));
 	case 3: return (civ3::direct_at<civ3::ui::main_screen_preferences>(c, 0,
 		civ3::the_main_screen(c)), civ3::previous_result(c));
-	case 4: return (civ3::direct_at<civ3::main_screen::retire>(c, 0, civ3::the_main_screen(c).addr), civ3::previous_result(c));
+	case 4: return (civ3::direct_at<civ3::main_screen::retire>(c, 0, civ3::the_main_screen(c)), civ3::previous_result(c));
 	case 5:
 		if (multiplayer()) {
 			civ3::direct<civ3::net::save_game>(c, civ3::the_mp_object(c));

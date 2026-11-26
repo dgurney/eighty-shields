@@ -6,6 +6,7 @@
 #pragma once
 
 #include "civ3/guest/virtual.h"
+#include "civ3/guest/word.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/check_box.h"
 #include "civ3/ui/choice_grid.h"
@@ -26,7 +27,17 @@ CIV3_GLOBAL(popup_fonts, popup_fonts, gaddr<DrawingFont>[4]);
 CIV3_GLOBAL(popup_choices_hook, popup_choices_hook, Code<void(gaddr<void>, uint32_t)>);
 CIV3_GLOBAL(popup_depth_reset, popup_depth_reset, uint32_t);
 CIV3_GLOBAL(popup_owner_size, popup_owner_size, uint32_t[2]);
-CIV3_GLOBAL(popup_owner, popup_owner, uint32_t[3]);
+// The window that popups are shown over and its place (popup_set_owner's).
+struct PopupOwnerLayout {
+	gaddr<Window> window;
+	uint32_t x, y;
+};
+static_assert(sizeof(PopupOwnerLayout) == 12);
+struct PopupOwner : View<PopupOwner, PopupOwnerLayout> {
+	using View::View;
+	CIV3_FIELDS(window, x, y)
+};
+CIV3_GLOBAL(popup_owner, popup_owner, PopupOwner);
 CIV3_GLOBAL(popup_cancel_label, popup_cancel_label, gaddr<int8_t>);
 CIV3_GLOBAL(popup_ok_label, popup_ok_label, gaddr<int8_t>);
 
@@ -64,11 +75,11 @@ CIV3_GLOBAL(popup_defaults, popup_defaults, PopupDefaults);
 // 0x00619150). The list box, radio list and check box views include their
 // stand-alone virtual bases, so only their own storage is reserved here.
 struct PopupChoicesStorageLayout {
-	uint32_t vtable;
+	vptr vtable;
 	vptr list_vbtable;
 	uint8_t list_fields[0x60 - 0x08];
 	vptr radio_vbtable;
-	uint32_t words[3];                 // popup_set_choices_words
+	gaddr<Sprite> words[3];            // popup_set_choices_words: the radio buttons' sprites (game_popup_reset_style's)
 	uint8_t radio_fields[0x78 - 0x70];
 	uint32_t unknown_78;               // popup_set_choices_word_14e0
 	uint32_t unknown_7c;               // popup_set_choices_word_14e4
@@ -104,9 +115,9 @@ struct PopupChoicesStorage : View<PopupChoicesStorage, PopupChoicesStorageLayout
 	enum Kind : uint32_t { check_kind = 1, list_kind = 2, text_kind = 4, grid_kind = 8, radio_kind = 16 };
 	static constexpr uint32_t kind_mask = check_kind | list_kind | text_kind | grid_kind | radio_kind;
 
-	ListBox list_box() const { return {mem, addr}; }
-	RadioList radio_list() const { return {mem, radio_vbtable().addr}; }
-	CheckBox check_box() const { return {mem, check_box_vbtable().addr}; }
+	ListBox list_box() const { return as<ListBox>(); }
+	RadioList radio_list() const { return civ3::cast<RadioList>(radio_vbtable()); }
+	CheckBox check_box() const { return civ3::cast<CheckBox>(check_box_vbtable()); }
 
 	Form virtual_form() const { return list_vbtable().virtual_base<Form>(1); }
 	ListBoxBase virtual_part() const { return list_vbtable().virtual_base<ListBoxBase>(2); }
@@ -116,31 +127,31 @@ struct PopupChoicesStorage : View<PopupChoicesStorage, PopupChoicesStorageLayout
 	void install_vtables() const {
 		const Form window = virtual_form();
 		const ListBoxBase rows = virtual_part();
-		vtable() = CIV3_VTABLE(popup_choices_vtable).addr;
-		window.window().vtable() = CIV3_VTABLE(popup_choices_form_vtable).addr;
-		window.surface().vtable() = CIV3_VTABLE(popup_choices_surface_vtable).addr;
-		rows.vtable() = CIV3_VTABLE(popup_choices_part_vtable).addr;
-		window.vtordisp() = static_cast<int32_t>(window.addr - form().addr);
-		rows.vtordisp() = static_cast<int32_t>(rows.addr - part().addr);
+		vtable() = CIV3_VTABLE(popup_choices_vtable);
+		window.window().vtable() = CIV3_VTABLE(popup_choices_form_vtable);
+		window.surface().vtable() = CIV3_VTABLE(popup_choices_surface_vtable);
+		rows.vtable() = CIV3_VTABLE(popup_choices_part_vtable);
+		window.vtordisp() = static_cast<int32_t>(civ3::bytes_of(window) - civ3::bytes_of(form()));
+		rows.vtordisp() = static_cast<int32_t>(civ3::bytes_of(rows) - civ3::bytes_of(part()));
 	}
 
 	// Slot bodies receive a base at the stand-alone offset of that
 	// control. Its vbtable still resolves to the shared virtual bases.
-	Form list_form_entry() const { return {mem, list_box().addr + ListBox::form_at}; }
-	Form radio_form_entry() const { return {mem, radio_list().addr + RadioList::form_at}; }
-	Form check_form_entry() const { return {mem, check_box().addr + CheckBox::form_at}; }
-	Form grid_form_entry() const { return {mem, grid().addr + ChoiceGrid::form_at}; }
-	Form text_form_entry() const { return {mem, text_fields().addr + TextFieldGroup::form_at}; }
-	ListBoxBase list_part_entry() const { return {mem, list_box().addr + ListBox::base_at}; }
-	ListBoxBase radio_part_entry() const { return {mem, radio_list().addr + RadioList::base_at}; }
-	ListBoxBase check_part_entry() const { return {mem, check_box().addr + CheckBox::base_at}; }
-	ListBoxBase grid_part_entry() const { return {mem, grid().addr + ChoiceGrid::part_at}; }
-	ListBoxBase text_part_entry() const { return {mem, text_fields().addr + TextFieldGroup::part_at}; }
+	Form list_form_entry() const { return list_box().member_at<Form>(ListBox::form_at); }
+	Form radio_form_entry() const { return radio_list().member_at<Form>(RadioList::form_at); }
+	Form check_form_entry() const { return check_box().member_at<Form>(CheckBox::form_at); }
+	Form grid_form_entry() const { return grid().member_at<Form>(ChoiceGrid::form_at); }
+	Form text_form_entry() const { return text_fields().member_at<Form>(TextFieldGroup::form_at); }
+	ListBoxBase list_part_entry() const { return list_box().member_at<ListBoxBase>(ListBox::base_at); }
+	ListBoxBase radio_part_entry() const { return radio_list().member_at<ListBoxBase>(RadioList::base_at); }
+	ListBoxBase check_part_entry() const { return check_box().member_at<ListBoxBase>(CheckBox::base_at); }
+	ListBoxBase grid_part_entry() const { return grid().member_at<ListBoxBase>(ChoiceGrid::part_at); }
+	ListBoxBase text_part_entry() const { return text_fields().member_at<ListBoxBase>(TextFieldGroup::part_at); }
 
 	static constexpr uint32_t form_at = offsetof(Layout, form), part_at = offsetof(Layout, part);
-	static PopupChoicesStorage from_form(Form form) { return {form.mem, form.addr - form_at}; }
-	static PopupChoicesStorage from_part(ListBoxBase part) { return {part.mem, part.addr - part_at}; }
-	static Form form_for_surface(Surface surface) { return {surface.mem, surface.addr - Form::surface_at}; }
+	static PopupChoicesStorage from_form(Form form) { return civ3::containing<PopupChoicesStorage>(form, form_at); }
+	static PopupChoicesStorage from_part(ListBoxBase part) { return civ3::containing<PopupChoicesStorage>(part, part_at); }
+	static Form form_for_surface(Surface surface) { return civ3::containing<Form>(surface, Form::surface_at); }
 };
 
 // The sound stored for each popup transition by popup_read_script
@@ -181,7 +192,7 @@ struct PopupLayout {
 	// The window the popup is shown in, or null for one of its own: the
 	// popup's defaults' (popup_owner), which a popup without a window of
 	// its own cannot keep (window_shown) [guess: the advisors' screen].
-	uint32_t owner;                      // 0x0590
+	gaddr<Window> owner;               // 0x0590
 	int32_t owner_x;                   // 0x0594
 	int32_t owner_y;                   // 0x0598
 	int32_t owner_width;               // 0x059c
@@ -189,19 +200,19 @@ struct PopupLayout {
 	embed<Arena> choices_arena;        // 0x05a4, reset by popup_reset and resized by popup_clear_choices
 	// The window that the popup is laid out in: itself, as the
 	// constructor sets it.
-	uint32_t frame;                      // 0x05bc
+	gaddr<Form> frame;                 // 0x05bc
 	int32_t result;                    // 0x05c0, what popup_show returns unless cancelled
 	int32_t preset;                    // 0x05c4, the choices' default, -1 (none) from the constructor
-	uint32_t title;                      // 0x05c8, owned title string
+	gaddr<int8_t> title;               // 0x05c8, owned title string
 	uint8_t pad1[0x5dc - 0x5cc];
 	embed<Button> ok_button;           // 0x05dc
 	embed<Button> cancel_button;       // 0x0cb0
 	int32_t script_button_count;       // 0x1384, incremented for each #BUTTON at 0x00610bff
 	gaddr<Button> choice_buttons[8];   // 0x1388, made by popup_show, of operator new
 	embed<Sprite> picture_sprite;      // 0x13a8, the popup's owned picture
-	uint32_t picture;                    // 0x13d4, the member's, the picture beside the text, or null [guess]
-	int32_t unknown_13d8;              // 0x13d8, the member's
-	int32_t unknown_13dc[3];           // 0x13dc, the member's
+	gaddr<Sprite> picture;             // 0x13d4, the member's, the picture beside the text, or null [guess]
+	gaddr<Sprite> unknown_13d8;        // 0x13d8, the member's, a picture or null
+	gaddr<Surface> unknown_13dc[3];    // 0x13dc, the member's, the first the background tiled under the text, or null
 	embed<NameList> script_button_labels; // 0x13e8, labels supplied by #BUTTON (0x00610bdd)
 	embed<NameList> texts;               // 0x1418, the text's lines, a name list (name_list_construct)
 	int32_t text_margins[4];           // 0x1448, from popup_text_margins
@@ -240,18 +251,18 @@ struct PopupLayout {
 	int32_t want_y;                    // 0x1fd4, 0x1000 from the constructor
 	int32_t unknown_1fd8;              // 0x1fd8
 	int32_t unknown_1fdc[3];           // 0x1fdc, from popup_defaults
-	uint32_t fonts[4];                 // 0x1fe8, its text's styles' fonts, from popup_fonts
+	gaddr<DrawingFont> fonts[4];       // 0x1fe8, its text's styles' fonts, from popup_fonts
 	// Its text's four styles (the surface's): their colours, shadows'
 	// colours and shadows' offsets, from popup_defaults.
 	int32_t text_colors[4];            // 0x1ff8
 	int32_t shadow_colors[4];          // 0x2008
 	int32_t shadow_dx[4];              // 0x2018
 	int32_t shadow_dy[4];              // 0x2028
-	int32_t unknown_2038[3];           // 0x2038
+	Code<uint32_t(uint32_t)> unknown_2038[3]; // 0x2038, a choice grid's handlers (ChoiceGrid's select_picture, press_handlers[5], draw_picture), or null
 	// Its buttons' fonts, their text's three styles (a palette index for
 	// the text's colour, and their shadows' colours and offsets) and settings
 	// (Control's settings), from popup_button_fonts and popup_defaults.
-	uint32_t button_fonts[3];          // 0x2044
+	gaddr<DrawingFont> button_fonts[3]; // 0x2044
 	uint8_t button_text_colors[3];     // 0x2050
 	uint8_t pad2;                      // 0x2053
 	int32_t button_shadow_colors[3];   // 0x2054
@@ -262,14 +273,14 @@ struct PopupLayout {
 	int32_t button_settings[5];        // 0x207c, the other settings 0x600 to 0x610
 	// Pictures of the OK and Cancel buttons, three each, or none [guess:
 	// their states'], which take the place of their colours.
-	int32_t ok_pictures[3];            // 0x2090
-	int32_t cancel_pictures[3];        // 0x209c
-	int32_t button_colors[10][3];      // 0x20a8, its buttons' colours (Button's), from popup_button_colors
+	gaddr<Sprite> ok_pictures[3];      // 0x2090
+	gaddr<Sprite> cancel_pictures[3];    // 0x209c
+	gaddr<void> button_colors[10][3];    // 0x20a8, its buttons' colours (Button's colors0, then colors), from popup_button_colors
 	gaddr<int8_t> ok_text;               // 0x2120, the OK button's text, a block of the heap, or null
 	gaddr<int8_t> cancel_text;           // 0x2124
 	gaddr<int8_t> cancel_tooltip;        // 0x2128
 	gaddr<int8_t> ok_tooltip;            // 0x212c
-	uint32_t default_parent;             // 0x2130, from popup_parent
+	gaddr<Window> default_parent;        // 0x2130, from popup_parent
 };
 static_assert(offsetof(PopupLayout, script_text) == 0x578);
 static_assert(offsetof(PopupLayout, owner) == 0x590);
@@ -346,11 +357,11 @@ struct Popup : View<Popup, PopupLayout> {
 	// drawn with.
 	static constexpr uint32_t choices_vbtable = choices_at + 4;
 	// The list of its choices, the `this` of popup_add_choice.
-	gaddr<void> choices() const { return gaddr<void>(choices_storage().addr); }
+	gaddr<void> choices() const { return choices_storage().ptr().as<void>(); }
 	// The list part of its choices, their list's virtual base by the
 	// vbtable's third entry (popup_setters.cpp's choices_part).
 	ListBoxBase choices_part() const { return choices_storage().virtual_part(); }
-	Form drawing_frame() const { return {mem, frame().get()}; }
+	Form drawing_frame() const { return at_address<Form>(frame().get()); }
 	Window choices_window() const { return choices_storage().virtual_form().window(); }
 	CheckBox choices_check_box() const { return choices_storage().check_box(); }
 	// Its text from a script's entry (popup_set_text_key, popup_form_set_text):
@@ -360,7 +371,7 @@ struct Popup : View<Popup, PopupLayout> {
 	// the picture grid (popup_picture_set's `this`) and the text field of a popup that asks
 	// for a text (text_field_init's `this`).
 	static constexpr uint32_t image_at = 0x1508, text_field_at = 0x15e4;
-	ChoiceGrid picture_grid() const { return {mem, addr + image_at}; }
+	ChoiceGrid picture_grid() const { return member_at<ChoiceGrid>(image_at); }
 	// `want_x` and `want_y`: centred, and kept as they are by
 	// popup_set_position.
 	static constexpr int32_t centred = 0x1000, keep = 0x2000;
@@ -400,7 +411,12 @@ struct Popup : View<Popup, PopupLayout> {
 	CIV3_VIRTUAL(reset_contents, 0x1a4, void())
 	CIV3_VIRTUAL(begin_contents, 0x1a8, void())
 	CIV3_VIRTUAL(read_directive, 0x1ac, uint32_t(gaddr<char>))
-	CIV3_VIRTUAL(set_script_text, text_slot, int32_t(gaddr<const char>, gaddr<const char>, int32_t, uint32_t, uint32_t, uint32_t))
+	CIV3_VIRTUAL(set_script_text, text_slot, int32_t(gaddr<const char>, gaddr<const char>, int32_t, Word, uint32_t, uint32_t))
+	// The same slot with its arguments typed as popup_read_script takes
+	// them: the script, its section, the default choice, a text field's
+	// default text, the flags and the frame.
+	CIV3_VIRTUAL(read_script, text_slot,
+	             int32_t(gaddr<const char>, gaddr<const char>, int32_t, gaddr<const char>, uint32_t, gaddr<Window>))
 };
 
 // The game's popup form (popup_form; C3X's Popup_Form), a popup with an
@@ -447,17 +463,17 @@ gaddr<Popup> get_popup_form(rc::Cpu& c);
 // of its caller's frame that is about to go, so that no later show draws a
 // sprite that is gone (docs/re/departures.md, "The game popup's picture
 // after its caller").
-void popup_drop_picture(rc::Cpu& c, Popup popup, uint32_t picture);
+void popup_drop_picture(rc::Cpu& c, Popup popup, Sprite picture);
 
 // The popup's text: through its vtable's slot 0x170 (Popup's text slot),
 // from the script `script`'s entry `key`, with its flags, and 0 for the
 // slot's last argument. What the slot returns.
 int32_t popup_set_text_key(rc::Cpu& c, Popup self, gaddr<const char> script, gaddr<const char> key, int32_t a,
-                           int32_t b, uint32_t flags);
+                           gaddr<const char> b, uint32_t flags);
 
 // The same with all six of the slot's arguments.
 int32_t popup_form_set_text(rc::Cpu& c, Popup self, gaddr<const char> script, gaddr<const char> key, int32_t a,
-                            int32_t b, uint32_t flags, int32_t c6);
+                            gaddr<const char> b, uint32_t flags, gaddr<Window> c6);
 
 // A line of the popup's text, its alignment from a leading "^" (alone 3,
 // before another byte 1, "^^" 2), first (`first`) or

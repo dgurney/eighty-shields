@@ -26,22 +26,21 @@ CIV3_GLOBAL(live_defaults, list_part_live_defaults, ListPartLiveDefaults);
 // is at `vbtable`'s second word: the virtual base's slot 0, with 1.
 template <class Object>
 void delete_through_base(rc::Cpu& c, Object object) {
-	const Vbtable table(c, object.vbtable());
-	ArenaVirtualBase(c, object.addr + table.base()).destroy(c, 1);
+	object.vbtable().template virtual_base<ArenaVirtualBase>(1).destroy(c, 1);
 }
 
 // The rows emptied and made in `arena` (0 for the heap).
-void reset_rows(rc::Cpu& c, NameList rows, uint32_t arena) {
+void reset_rows(rc::Cpu& c, NameList rows, gaddr<Arena> arena) {
 	name_list_clear_inline(c, rows);
 	rows.arena() = arena;
 	rows.index() = 0;
 }
 
 // The arena of `bytes` (0 for none, the heap), resized: whether it failed.
-bool resize(rc::Cpu& c, ListBoxBase self, int32_t bytes, uint32_t& arena) {
-	arena = 0;
+bool resize(rc::Cpu& c, ListBoxBase self, int32_t bytes, gaddr<Arena>& arena) {
+	arena = nullptr;
 	if (!bytes) return false;
-	arena = self.arena().addr;
+	arena = self.arena().ptr();
 	return direct<engine::arena_resize>(c, self.arena(), static_cast<uint32_t>(bytes)) != 0;
 }
 
@@ -113,8 +112,8 @@ void name_list_clear_inline(rc::Cpu& c, NameList rows) {
 ListBoxBase list_part_construct(rc::Cpu& c, ListBoxBase self) {
 	direct<engine::arena_construct>(c, self.arena());
 	const NameList rows = self.rows();
-	rows.vbtable() = CIV3_VTABLE(name_list_vbtable).addr;
-	rows.base_vtable() = CIV3_VTABLE(arena_object_vtable).addr;
+	rows.vbtable() = CIV3_VTABLE(name_list_vbtable);
+	rows.base_vtable() = CIV3_VTABLE(arena_object_vtable);
 	rows.base_arena() = civ3::object_arena(c).get();
 	civ3::object_arena(c).set(0);
 	rows.first() = 0;
@@ -122,9 +121,9 @@ ListBoxBase list_part_construct(rc::Cpu& c, ListBoxBase self) {
 	rows.count() = 0;
 	rows.index() = 0;
 	rows.arena() = 0;
-	rows.vtable() = CIV3_VTABLE(name_list_vtable).addr;
-	rows.base_vtable() = CIV3_VTABLE(name_list_vbase_vtable).addr;
-	self.vtable() = CIV3_VTABLE(list_part_vtable).addr;
+	rows.vtable() = CIV3_VTABLE(name_list_vtable);
+	rows.base_vtable() = CIV3_VTABLE(name_list_vbase_vtable);
+	self.vtable() = CIV3_VTABLE(list_part_vtable);
 	set_defaults(c, self);
 	return self;
 }
@@ -134,25 +133,25 @@ ListBoxBase list_part_construct(rc::Cpu& c, ListBoxBase self) {
 // and the arena's. The virtual base gives the arena it held back as the
 // one being deleted.
 void list_part_destruct(rc::Cpu& c, ListBoxBase self) {
-	self.vtable() = CIV3_VTABLE(list_part_vtable).addr;
+	self.vtable() = CIV3_VTABLE(list_part_vtable);
 	direct<list_part_reset>(c, self);
 	const NameList rows = self.rows();
-	rows.vtable() = CIV3_VTABLE(name_list_vtable).addr;
-	rows.base_vtable() = CIV3_VTABLE(name_list_vbase_vtable).addr;
-	civ3::direct<civ3::ui::name_list_clear>(c, civ3::NameList(c, rows.addr));
+	rows.vtable() = CIV3_VTABLE(name_list_vtable);
+	rows.base_vtable() = CIV3_VTABLE(name_list_vbase_vtable);
+	civ3::direct<civ3::ui::name_list_clear>(c, rows);
 	rows.index() = 0;
-	rows.vtable() = CIV3_VTABLE(name_list_base_vtable).addr;
-	rows.base_vtable() = CIV3_VTABLE(name_list_base_vbase_vtable).addr;
+	rows.vtable() = CIV3_VTABLE(name_list_base_vtable);
+	rows.base_vtable() = CIV3_VTABLE(name_list_base_vbase_vtable);
 	name_list_clear_inline(c, rows);
-	rows.base_vtable() = CIV3_VTABLE(arena_object_vtable).addr;
+	rows.base_vtable() = CIV3_VTABLE(arena_object_vtable);
 	civ3::object_arena(c).set(rows.base_arena());
 	direct<engine::arena_destruct>(c, self.arena());
 }
 
-uint32_t list_part_delete(rc::Cpu& c, ListBoxBase self, uint8_t flags) {
+ListBoxBase list_part_delete(rc::Cpu& c, ListBoxBase self, uint8_t flags) {
 	direct<list_part_destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
-	return self.addr;
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
+	return self;
 }
 
 // The reset: the rows emptied, the arena's buffer freed and the defaults.
@@ -168,7 +167,7 @@ void list_part_reset(rc::Cpu& c, ListBoxBase self) {
 uint32_t list_part_prepare(rc::Cpu& c, ListBoxBase self) {
 	if (self.allocation_bytes() < 0) return 1;
 	name_list_clear_inline(c, self.rows());
-	uint32_t arena;
+	gaddr<Arena> arena;
 	if (resize(c, self, self.allocation_bytes(), arena)) return 4;
 	reset_rows(c, self.rows(), arena);
 	return 0;
@@ -185,7 +184,7 @@ uint32_t list_part_set_bounds(rc::Cpu& c, ListBoxBase self, int32_t x, int32_t y
 	self.height() = height;
 	self.flags() |= 3;
 	self.allocation_bytes() = bytes;
-	uint32_t arena;
+	gaddr<Arena> arena;
 	if (resize(c, self, bytes, arena)) return 4;
 	reset_rows(c, self.rows(), arena);
 	return 0;
@@ -204,7 +203,7 @@ uint32_t list_part_set_bounds_rect(rc::Cpu& c, ListBoxBase self, UiRect rect, in
 uint32_t list_part_set_allocation(rc::Cpu& c, ListBoxBase self, int32_t bytes) {
 	direct<list_part_reset>(c, self);
 	self.allocation_bytes() = bytes;
-	uint32_t arena;
+	gaddr<Arena> arena;
 	if (resize(c, self, bytes, arena)) return 4;
 	reset_rows(c, self.rows(), arena);
 	return 0;
@@ -214,17 +213,17 @@ uint32_t list_part_set_allocation(rc::Cpu& c, ListBoxBase self, int32_t bytes) {
 uint32_t list_part_set_arena(rc::Cpu& c, ListBoxBase self, gaddr<Arena> arena) {
 	direct<list_part_reset>(c, self);
 	self.allocation_bytes() = -1;
-	self.external_arena() = arena.addr;
-	reset_rows(c, self.rows(), arena.addr);
+	self.external_arena() = arena;
+	reset_rows(c, self.rows(), arena);
 	return 0;
 }
 
 // A row of `text` and `id` added, one line high: name_list_add's result, or
 // 3 for no text.
 uint32_t choice_list_add(rc::Cpu& c, ListBoxBase self, gaddr<const char> text, int32_t id) {
-	if (!text.addr) return 3;
+	if (!text) return 3;
 	const NameList rows = self.rows();
-	rows.name().set(text.addr);
+	rows.name().set(text.as<int8_t>());
 	rows.unknown_20() = 0;
 	rows.tag() = 1;
 	return direct<name_list_add>(c, rows, id);

@@ -12,8 +12,9 @@
 
 namespace civ3::ui {
 
-uint32_t espionage_screen_delete(rc::Cpu& c, uint32_t self, uint32_t flags);
-uint32_t espionage_screen_base_delete(rc::Cpu& c, Surface surface, uint32_t flags);
+struct EspionageState;
+EspionageState espionage_screen_delete(rc::Cpu& c, EspionageState self, uint32_t flags);
+EspionageState espionage_screen_base_delete(rc::Cpu& c, Surface surface, uint32_t flags);
 uint32_t window_scroll_notice(rc::Cpu& c, Window self, uint32_t bar, uint32_t position);
 
 // Offsets also shared with the multiplayer receive path.
@@ -92,33 +93,33 @@ struct EspionageState : View<EspionageState, EspionageStateLayout> {
 
 // Opens the screen on the civilization row `row` (-1: the first one), unless
 // a network game is in a deal, which the message log then tells.
-void espionage_screen_open(rc::Cpu& c, uint32_t self, int32_t row);
+void espionage_screen_open(rc::Cpu& c, EspionageState self, int32_t row);
 // Sets the screen up for the civilization row `row` (-1: the first one), with
 // its art and buttons, as it opens.
-void espionage_screen_setup(rc::Cpu& c, uint32_t self, int32_t row);
+void espionage_screen_setup(rc::Cpu& c, EspionageState self, int32_t row);
 // The screen drawn (slot 0x58). It opens anew if the civilization chosen has
 // left the game, and closes if the player has.
-void espionage_screen_draw(rc::Cpu& c, uint32_t self);
+void espionage_screen_draw(rc::Cpu& c, EspionageState self);
 // A city's state in row `row` of the list for the mission chosen: 1 hovered, 2
 // the target, 0 another, or 3 for none to choose.
-int32_t espionage_screen_city_state(rc::Cpu& c, uint32_t self, City city, int32_t row);
+int32_t espionage_screen_city_state(rc::Cpu& c, EspionageState self, City city, int32_t row);
 // The screen's slot 0x8: closed, its art released if it was shown.
-void espionage_screen_close(rc::Cpu& c, uint32_t self);
+void espionage_screen_close(rc::Cpu& c, EspionageState self);
 // A button's press (slot 0xd4): the OK's (0) or the close's (-1).
-void espionage_screen_on_button(rc::Cpu& c, uint32_t self, int32_t id);
+void espionage_screen_on_button(rc::Cpu& c, EspionageState self, int32_t id);
 // A key (slot 0x8c): RETURN or ESC closes it.
-int32_t espionage_screen_on_key(rc::Cpu& c, uint32_t self, int32_t unused, int32_t key);
+int32_t espionage_screen_on_key(rc::Cpu& c, EspionageState self, int32_t unused, int32_t key);
 // A scroll bar's new position (slot 0xe4).
-void espionage_screen_scrolled(rc::Cpu& c, uint32_t self, int32_t bar, int32_t position);
+void espionage_screen_scrolled(rc::Cpu& c, EspionageState self, int32_t bar, int32_t position);
 // The wheel (slot 0x64), over either list.
-void espionage_screen_on_wheel(rc::Cpu& c, uint32_t self, int32_t delta, int32_t x, int32_t y);
+void espionage_screen_on_wheel(rc::Cpu& c, EspionageState self, int32_t delta, int32_t x, int32_t y);
 // The pointer moved (slot 0x6c).
-void espionage_screen_on_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y);
+void espionage_screen_on_move(rc::Cpu& c, EspionageState self, int32_t x, int32_t y);
 // The right button (slot 0x80): the Civilopedia's missions or civilization.
-void espionage_screen_on_right(rc::Cpu& c, uint32_t self, int32_t x, int32_t y);
+void espionage_screen_on_right(rc::Cpu& c, EspionageState self, int32_t x, int32_t y);
 // The left button (slot 0x74): chooses what it hits; the go button starts the
 // mission, and the screen opens anew.
-void espionage_screen_on_left(rc::Cpu& c, uint32_t self, int32_t x, int32_t y);
+void espionage_screen_on_left(rc::Cpu& c, EspionageState self, int32_t x, int32_t y);
 // Whether a building of `flags` (its small_wonder_flags) needs no tech or one
 // the player knows.
 bool player_knows_building_with_flags(rc::Cpu& c, Player self, uint32_t flags);

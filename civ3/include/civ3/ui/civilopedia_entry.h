@@ -49,7 +49,7 @@ void civilopedia_concept_page(rc::Cpu& c, CivilopediaEntry self);
 // icon where it has none, read and drawn at (x, y) of the Civilopedia, and
 // the small one in a red square of `form`.
 void civilopedia_concept_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y);
-void civilopedia_concept_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t form);
+void civilopedia_concept_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, Form form);
 
 // The entry of what has no text (vtable civilopedia_invalid_vtable): as a
 // concept's (0x004d6d50, 0x004d6d70), but its page (0x004d6e50) shows its
@@ -59,11 +59,11 @@ CivilopediaEntry civilopedia_invalid_delete(rc::Cpu& c, CivilopediaEntry self, u
 void civilopedia_invalid_destruct(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_invalid_page(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_invalid_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y);
-void civilopedia_invalid_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t form);
+void civilopedia_invalid_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, Form form);
 
 // The letter a name is listed under: its first in upper case, past a
 // leading "THE " (in any case).
-int8_t civilopedia_first_letter(const rc::Cpu& c, uint32_t name);
+int8_t civilopedia_first_letter(const rc::Cpu& c, gaddr<char> name);
 
 } // namespace civ3::ui
 

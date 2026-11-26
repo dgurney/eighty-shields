@@ -2,9 +2,13 @@
 
 #include "civ3/guest/native.h"
 
+namespace civ3 {
+struct Form;
+}
+
 namespace civ3::ui {
 
-void improvements_list_click(rc::Cpu& c, uint32_t form, uint32_t unused_arg_0, uint32_t unused_arg_1);
+void improvements_list_click(rc::Cpu& c, Form form, uint32_t unused_arg_0, uint32_t unused_arg_1);
 
 } // namespace civ3::ui
 

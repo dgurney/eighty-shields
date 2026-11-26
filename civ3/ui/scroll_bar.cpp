@@ -14,7 +14,7 @@ void scroll_bar_set_range(rc::Cpu& c, ScrollBar self, int32_t minimum, int32_t m
 }
 
 void scroll_bar_set_position(rc::Cpu& c, ScrollBar self, int32_t position) {
-	window_handling(c) = self.form().window().parent();
+	window_handling(c) = self.form().window().parent().get().as<Window>();
 	const int32_t low = self.minimum(), high = self.maximum();
 	if (position < low) position = low;
 	else if (position > high) position = high;

@@ -101,7 +101,7 @@ CIV3_GLOBAL(improvements, improvement_art, gaddr<ImprovementArt>);
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 gaddr<const char> temp(rc::Cpu& c, std::string_view text) {
-	const Bytes buffer(c, civ3::temp_str(c).addr);
+	const Bytes buffer = civ3::bytes_of(civ3::temp_str(c));
 	buffer.copy(text.data(), text.size());
 	buffer.at<uint8_t>(static_cast<uint32_t>(text.size())) = 0;
 	return buffer.ptr<const char>();
@@ -121,19 +121,19 @@ template <class T> struct ArtArray : View<ArtArray<T>, ArtArrayLayout<T>> {
 	static constexpr uint32_t header_size = offsetof(ArtArrayLayout<T>, first);
 	static_assert(header_size == sizeof(int32_t));
 
-	static ArtArray from_first(rc::Cpu& c, T first) { return {c, first.addr - header_size}; }
+	static ArtArray from_first(rc::Cpu&, T first) { return civ3::containing<ArtArray>(first, header_size); }
 };
 
 template <class T, auto Construct, auto Destroy>
 gaddr<T> make_art_array(rc::Cpu& c, uint32_t depth, int32_t count) {
 	const gaddr<void> block = direct_at<crt::operator_new>(
 		c, depth, u32(count) * T::size + ArtArray<T>::header_size);
-	if (!block.addr) return 0u;
-	const ArtArray<T> array(c, block.addr);
+	if (!block) return 0u;
+	const ArtArray<T> array = ArtArray<T>(c, block.as<ArtArray<T>>());
 	array.count() = count;
-	const gaddr<T> first = array.first().addr;
+	const gaddr<T> first = array.first().ptr();
 	direct_at<crt::eh_vector_constructor_iterator>(c, depth, first.template as<void>(), T::size, count,
-		code_of<Construct>().addr, code_of<Destroy>().addr);
+		code_of<Construct>(), code_of<Destroy>());
 	return first;
 }
 
@@ -149,7 +149,7 @@ void startup_load_art(rc::Cpu& c) {
 	tables.set(0);
 	const gaddr<char> path = direct<paths::scenario_resolve>(
 		c, the_scenario(c), ::source_literals::str_explosion_palette.ptr(), true);
-	direct<engine::shade_tables_make>(c, gaddr<gaddr<uint8_t>>(tables.addr), path.as<const char>());
+	direct<engine::shade_tables_make>(c, tables.ptr().as<gaddr<uint8_t>>(), path.as<const char>());
 	direct<controls_load_art>(c);
 	direct<cursors_load_art>(c);
 }
@@ -161,7 +161,7 @@ void interface_load_art(rc::Cpu& c) {
 	direct<cities_load_icons>(c);
 	direct<movement_leds_load>(c);
 	direct<foreign_advisor_load_art>(c);
-	direct<improvement_art_load>(c, gaddr<const char>(0));
+	direct<improvement_art_load>(c, gaddr<const char>(nullptr));
 	the_map_renderer(c).load_images(c);
 	direct<units_load_art>(c);
 }
@@ -222,7 +222,7 @@ void units_load_art(rc::Cpu& c) {
 			const int32_t n = down * across;
 			// operator new's block (of the count and the sprites) is never
 			// null where the game runs on: the cuts write through it unchecked.
-			icons.set(make_art_array<Sprite, &engine::sprite_construct, &engine::sprite_destruct>(c, 0x2d8, n).addr);
+			icons.set(make_art_array<Sprite, &engine::sprite_construct, &engine::sprite_destruct>(c, 0x2d8, n));
 			for (int32_t k = 0; k < n; ++k)
 				art.cut(icons[u32(k)], k % across * 0x21 + 1, k / across * 0x21 + 1, 0x20, 0x20, 0);
 		}
@@ -296,20 +296,20 @@ void improvement_art_load(rc::Cpu& c, gaddr<const char> file) {
 	direct_at<engine::text_reader_construct>(c, depth, reader);
 	direct_at<engine::surface_construct>(c, depth, surface);
 	direct_at<engine::text_reader_init>(c, depth, reader, 0x400);
-	const gaddr<const char> name = file.addr ? file : ::civ3::source_literals::str_pedia_icons.ptr();
+	const gaddr<const char> name = file ? file : ::civ3::source_literals::str_pedia_icons.ptr();
 	const Ptr<ImprovementArt> records = improvements(c);
 	if (const ImprovementArt first = *records; first) {
 		const ArtArray<ImprovementArt> array = ArtArray<ImprovementArt>::from_first(c, first);
-		direct_at<crt::eh_vector_destructor_iterator>(c, depth, gaddr<void>(first.addr), ImprovementArt::size,
-			array.count(), code_of<&improvement_art_destruct>().addr);
-		direct_at<crt::operator_delete>(c, depth, gaddr<void>(array.addr));
+		direct_at<crt::eh_vector_destructor_iterator>(c, depth, first.ptr(), ImprovementArt::size,
+			array.count(), code_of<&improvement_art_destruct>());
+		direct_at<crt::operator_delete>(c, depth, array.ptr());
 		records.set(0);
 	}
 	const Scenario scenario = the_scenario(c);
 	if (const int32_t count = scenario.building_count()) {
 		// The records' setup writes through the allocation unchecked.
 		records.set(make_art_array<ImprovementArt, &improvement_art_construct, &improvement_art_destruct>(
-			c, depth, count).addr);
+			c, depth, count));
 	}
 	const auto line = [&] { return gaddr<const char>(direct_at<engine::text_reader_read_line>(c, depth, reader)); };
 	const auto record = [&](int32_t k) { return records[u32(k)]; };
@@ -317,7 +317,7 @@ void improvement_art_load(rc::Cpu& c, gaddr<const char> file) {
 	// where it starts with a digit (then the next line read); the line after.
 	const auto init = [&](int32_t kind, int32_t k, gaddr<const char> at) {
 		if (crt::is_digit(c, Bytes(c, at).at<int8_t>(0))) {
-			direct_at<improvement_art_init>(c, depth, record(k), kind, crt::read_decimal(c, at.addr));
+			direct_at<improvement_art_init>(c, depth, record(k), kind, crt::read_decimal(c, at.as<char>()));
 			return line();
 		}
 		direct_at<improvement_art_init>(c, depth, record(k), kind, k);
@@ -331,7 +331,7 @@ void improvement_art_load(rc::Cpu& c, gaddr<const char> file) {
 		const Bytes text = first == '#' || !first ? Bytes(c, ::civ3::source_literals::str_none.ptr()) : source;
 		const gaddr<void> copy = direct_at<crt::operator_new>(
 			c, depth, static_cast<uint32_t>(text.str().size()) + 1);
-		name.set(copy.addr);
+		name.set(copy.as<char>());
 		Bytes(c, copy).strcpy(text);
 	};
 	// The large pictures' paths, then the small ones', n of each.
@@ -384,7 +384,7 @@ Sprite improvement_art_load_icon(rc::Cpu& c, ImprovementArt self, int32_t player
 	direct_at<engine::surface_construct>(c, depth, surface);
 	const gaddr<const char> path = direct_at<improvement_art_path>(c, depth, self, player, large);
 	const gaddr<char> file = direct_at<paths::scenario_resolve>(c, depth, the_scenario(c), path, true);
-	direct_at<engine::pcx_read>(c, depth, surface, file.addr, 0, 0, 0x100, 1);
+	direct_at<engine::pcx_read>(c, depth, surface, file, civ3::Palette::none(c), 0, 0x100, 1);
 	const int32_t size = large ? 0x80 : 0x20;
 	const Sprite sprite = self.sprite();
 	direct_at<engine::sprite_copy_surface>(c, depth, sprite, surface, 0, 0, size, size, 1, 1);
@@ -400,8 +400,8 @@ void improvement_art_init(rc::Cpu& c, ImprovementArt self, int32_t kind, int32_t
 	// new's blocks are never null where the game runs on, as they are
 	// written through unchecked.
 	const auto make = [&](uint32_t small_size, uint32_t large_size) {
-		self.small().set(direct<crt::operator_new>(c, small_size).addr);
-		self.large().set(direct<crt::operator_new>(c, large_size).addr);
+		self.small().set(direct<crt::operator_new>(c, small_size).as<gaddr<char>>());
+		self.large().set(direct<crt::operator_new>(c, large_size).as<gaddr<char>>());
 	};
 	const auto clear = [&](uint32_t i) {
 		self.small()[i] = nullptr;
@@ -432,7 +432,7 @@ void improvement_art_destruct(rc::Cpu& c, ImprovementArt self) {
 		for (uint32_t k = 0; k < n; ++k)
 			for (const Ptr<Ptr<Field<char>>>& array : {self.small(), self.large()}) {
 				const gaddr<void> name = array[k].get();
-				if (name.addr) direct<crt::operator_delete>(c, name);
+				if (name) direct<crt::operator_delete>(c, name);
 			}
 	};
 	switch (self.kind()) {
@@ -445,8 +445,8 @@ void improvement_art_destruct(rc::Cpu& c, ImprovementArt self) {
 	case ImprovementArt::by_culture: free_names(ImprovementArt::cultures); break;
 	default: break;
 	}
-	for (const uint32_t array : {self.small().get(), self.large().get()})
-		if (array) direct<crt::operator_delete>(c, gaddr<void>(array));
+	for (const gaddr<gaddr<char>> array : {self.small().get(), self.large().get()})
+		if (array) direct<crt::operator_delete>(c, array);
 	self.sprite().vtable() = CIV3_VTABLE(sprite_vtable);
 	direct<engine::sprite_release>(c, self.sprite());
 }
@@ -497,7 +497,7 @@ void main_gui_load_art(rc::Cpu& c, MainGui self) {
 	// The six boxes, each whole, its height asked first.
 	const Array<Text<0x104>, 6> boxes = Bytes(c, ::source_literals::interface_box_files.ptr()).at<char[6][0x104]>(0);
 	for (uint32_t k = 0; k < 6; ++k) {
-		if (!load(gaddr<const char>(boxes[k].addr), self.loaded_boxes()[k])) continue;
+		if (!load(boxes[k].ptr().as<const char>(), self.loaded_boxes()[k])) continue;
 		const int32_t h = art.height(), w = art.width();
 		art.cut(images[MainGui::box_images + k], 0, 0, w, h, 0);
 		art.release();
@@ -592,7 +592,7 @@ void main_gui_load_art(rc::Cpu& c, MainGui self) {
 // by_culture record's of its civilization's culture group (each 0 where it
 // is not positive); the empty text for none, or for a record of no kind.
 gaddr<const char> improvement_art_path(rc::Cpu& c, ImprovementArt self, int32_t player, bool large) {
-	const Ptr<Ptr<Field<char>>> table = large ? self.large() : self.small();
+	const civ3::Array<Ptr<Field<char>>, 0> table = civ3::elements(c, (large ? self.large() : self.small()).get());
 	const auto at_least_0 = [](int32_t v) { return v < 1 ? 0u : static_cast<uint32_t>(v); };
 	uint32_t index = 0;
 	switch (self.kind()) {
@@ -608,7 +608,7 @@ gaddr<const char> improvement_art_path(rc::Cpu& c, ImprovementArt self, int32_t 
 	default: return ::civ3::source_literals::str_none.ptr();
 	}
 	const gaddr<const char> path = table[index].get();
-	return path.addr ? path : ::civ3::source_literals::str_none.ptr();
+	return path ? path : ::civ3::source_literals::str_none.ptr();
 }
 
 } // namespace civ3::ui

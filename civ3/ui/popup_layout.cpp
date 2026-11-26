@@ -118,8 +118,8 @@ uint32_t popup_prepare(rc::Cpu& c, Popup self) {
 	// The picture beside the text, scaled, and its gap from the text where
 	// there is text.
 	const NameList lines = self.texts();
-	if (const uint32_t picture = static_cast<uint32_t>(self.unknown_13d8())) {
-		const Sprite p(c, picture);
+	if (const Sprite picture = *self.unknown_13d8()) {
+		const Sprite p = picture;
 		const int32_t gap = lines.count() ? self.button_gap() : 0;
 		const int32_t num = self.unknown_1fdc()[0], den = self.unknown_1fdc()[1];
 		if (!den) divide_error(c, "popup_prepare");
@@ -159,7 +159,7 @@ uint32_t popup_prepare(rc::Cpu& c, Popup self) {
 			const DrawingFont no_font(c, 0);
 			direct<engine::surface_set_font>(c, own, title_font, no_font, no_font, no_font);
 			const int32_t width = self.width();
-			self.width() = width > text_width(c, own, self.title().get()) ? width : text_width(c, own, self.title().get());
+			self.width() = width > text_width(c, own, self.title().get().as<const char>()) ? width : text_width(c, own, self.title().get().as<const char>());
 			set_fonts(c, self.drawing_frame().surface(), self);
 		}
 		int32_t least = 0;
@@ -176,27 +176,27 @@ uint32_t popup_prepare(rc::Cpu& c, Popup self) {
 	self.unknown_1f9c()[0] = part.window_height().get();
 
 	// Each control gives its selected value to the running popup.
-	const uint32_t answer = code_of<&popup_answer_running>().addr;
+	const Code<uint32_t(), Convention::cdecl> answer = code_of<&popup_answer_running>();
 	const int32_t preset = self.preset();
 	switch (choices.kind().get()) {
 	case uint32_t(-1):
 		break;
 	case Choices::check_kind:
-		choices.check_box().on_choose() = Code<uint32_t(uint32_t)>{answer};
+		choices.check_box().on_choose() = answer.as<uint32_t(uint32_t)>();
 		break;
 	case Choices::list_kind:
 		if (preset != -1) direct<list_box_select>(c, choices.list_box(), preset);
 		else direct<list_box_select_row>(c, choices.list_box(), 0, 1);
-		choices.list_box().on_chosen() = Code<void(int32_t)>{answer};
+		choices.list_box().on_chosen() = answer.as<void(int32_t)>();
 		break;
 	case Choices::text_kind:
 		if (preset != -1) direct<text_field_group_set_limits>(c, choices.text_fields(), u32(preset));
 		break;
 	case Choices::grid_kind: {
 		const ChoiceGrid grid = choices.grid();
-		grid.select_picture() = Code<uint32_t(uint32_t)>{u32(self.unknown_2038()[0])};
-		grid.press_handlers()[5] = Code<uint32_t(uint32_t)>{u32(self.unknown_2038()[1])};
-		grid.draw_picture() = Code<void(uint32_t, uint32_t, uint32_t, int32_t, int32_t)>{u32(self.unknown_2038()[2])};
+		grid.select_picture() = self.unknown_2038()[0].get();
+		grid.press_handlers()[5] = self.unknown_2038()[1].get();
+		grid.draw_picture() = self.unknown_2038()[2].get().as<void(Sprite, Form, uint32_t, int32_t, int32_t)>();
 		grid.scale_num() = self.unknown_1fdc()[0].get();
 		grid.scale_den() = self.unknown_1fdc()[1].get();
 		break;
@@ -204,7 +204,7 @@ uint32_t popup_prepare(rc::Cpu& c, Popup self) {
 	default:
 		if (preset != -1) direct<list_part_select_id>(c, part, preset);
 		else part.selected() = 0;
-		choices.radio_list().on_choice() = answer;
+		choices.radio_list().on_choice() = answer.as<void(int32_t)>();
 		break;
 	}
 
@@ -218,7 +218,7 @@ uint32_t popup_prepare(rc::Cpu& c, Popup self) {
 	                              self.unknown_1460()),
 	                          self.unknown_1fac()[1]);
 	const auto item = [&] { return lines.current(); };
-	const auto name = [&] { return lines.first() ? item().name().get() : 0u; };
+	const auto name = [&] { return lines.first() ? item().name().get().as<const char>() : gaddr<const char>(nullptr); };
 	Measure measure{c, self.drawing_frame().surface()};
 	const auto grow = [&](int32_t h) { self.unknown_1fac()[0] = add(self.unknown_1fac()[0], h); };
 	self.unknown_1fac()[0] = 0;
@@ -227,7 +227,7 @@ uint32_t popup_prepare(rc::Cpu& c, Popup self) {
 		const int32_t h = kind == line_blank
 		                      ? static_cast<int32_t>(direct<engine::surface_line_height>(c, self.drawing_frame().surface()))
 		                      : static_cast<int32_t>(direct<engine::surface_wrap>(c, self.drawing_frame().surface(),
-		                                                                          name(), width, 0, 0));
+		                                                                          name(), width, nullptr, nullptr));
 		grow(h);
 		measure.begin(0, width);
 	} else {
@@ -239,7 +239,7 @@ uint32_t popup_prepare(rc::Cpu& c, Popup self) {
 			lines.index() = add(lines.index(), 1);
 			if (lines.index() == lines.count()) lines.index() = 0;
 		}
-		const uint32_t text = lines.cursor() ? name() : 0;
+		const gaddr<const char> text = lines.cursor() ? name() : gaddr<const char>(nullptr);
 		const int32_t k = lines.first() ? static_cast<int32_t>(item().unknown_8()) : 0;
 		if (!k) {
 			measure.add(name());
@@ -249,7 +249,7 @@ uint32_t popup_prepare(rc::Cpu& c, Popup self) {
 		if (k == line_wrapped || k == line_blank) {
 			const int32_t h =
 			    k == line_wrapped
-			        ? static_cast<int32_t>(direct<engine::surface_wrap>(c, own, text, width, 0, 0))
+			        ? static_cast<int32_t>(direct<engine::surface_wrap>(c, own, text, width, nullptr, nullptr))
 			        : static_cast<int32_t>(direct<engine::surface_line_height>(c, self.drawing_frame().surface()));
 			grow(h);
 			measure.begin(0, width);
@@ -315,7 +315,7 @@ uint32_t popup_prepare(rc::Cpu& c, Popup self) {
 	}
 
 	// Where the choices go (popup_show's), in the frame.
-	const bool framed = self.frame() != self.addr;
+	const bool framed = self.frame() != self.as<Form>().ptr();
 	popup_choices_left(c) = add(add(add(self.button_bottom(), framed ? self.x() : 0), self.unknown_1fc8()[0]),
 	                            self.unknown_1fac()[1]);
 	popup_choices_top(c) = add(add(add(self.unknown_1fac()[0], framed ? self.y() : 0), self.unknown_1fc0()),
@@ -337,17 +337,17 @@ void popup_draw_text(rc::Cpu& c, Popup self) {
 	int32_t x = add(add(self.button_bottom(), self.unknown_1fc8()[0]), self.unknown_1460());
 	int32_t y = add(self.button_bottom(), self.unknown_1fc0());
 	const int32_t top = y;
-	if (self.frame() == self.addr) {
+	if (self.frame() == self.as<Form>().ptr()) {
 		direct<engine::window_move>(c, self.form().window(), u32(self.x()), u32(self.y()));
 		if (!self.draw_background(c)) {
 			// The tiled background; popup_13dc's other two words, which no
 			// code sets, are always null.
-			const uint32_t background = u32(self.unknown_13dc()[0]);
+			const gaddr<Surface> background = self.unknown_13dc()[0];
 			if (background && !self.owner()) {
 				const JglSurface drawing = drawing_surface(c, own);
 				const int32_t h = drawing ? drawing.height(c) : 0;
 				const int32_t w = drawing ? drawing.width(c) : 0;
-				direct<engine::surface_tile>(c, own.addr, background, 0, 0, 0, 0, u32(w), u32(h));
+				direct<engine::surface_tile>(c, own, Surface(c, background), 0, 0, 0, 0, u32(w), u32(h));
 			} else {
 				direct<engine::form_clear>(c, self.form(), u32(self.unknown_1fdc()[2]));
 			}
@@ -360,16 +360,16 @@ void popup_draw_text(rc::Cpu& c, Popup self) {
 	// The picture, scaled by unknown_1fdc's two words, at its origin; the
 	// draw hook (unknown_2038's third word) is always null, as the
 	// constructor and the reset leave it.
-	if (const uint32_t picture = u32(self.unknown_13d8())) {
+	if (const Sprite picture = *self.unknown_13d8()) {
 		const int32_t num = self.unknown_1fdc()[0], den = self.unknown_1fdc()[1];
 		jgl_set_scale(c, u32(num), u32(num), u32(den));
 		popup_drawing(c) = self;
-		const Sprite p(c, picture);
-		const Surface surface = self.frame() ? self.drawing_frame().surface() : Surface(c, 0);
+		const Sprite p = picture;
+		const Surface surface = self.frame() ? self.drawing_frame().surface() : Surface::none(c);
 		if (!den) divide_error(c, "popup_draw_text");
 		const int32_t py = sub(y, mul(p.origin_y(), num) / den);
 		const int32_t px = sub(x, mul(p.origin_x(), num) / den);
-		direct<engine::sprite_draw>(c, p, surface, u32(px), u32(py), Palette(c, 0));
+		direct<engine::sprite_draw>(c, p, surface, u32(px), u32(py), Palette::none(c));
 		popup_drawing(c) = nullptr;
 		jgl_set_scale(c, 1, 1, 1);
 	}

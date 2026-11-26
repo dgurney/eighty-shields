@@ -10,7 +10,7 @@ uint32_t popup_none_shown(rc::Cpu& c, Popup self);
 uint32_t popup_defaults_init(rc::Cpu& c);
 void popup_defaults_release(rc::Cpu& c);
 uint32_t script_set_path(rc::Cpu& c, gaddr<const char> path);
-uint32_t popup_new(rc::Cpu& c);
+Popup popup_new(rc::Cpu& c);
 uint32_t popup_take_answer(rc::Cpu& c, Popup popup, uint32_t unused_arg_0);
 uint32_t popup_answer_running(rc::Cpu& c);
 uint32_t popup_set_ok_text(rc::Cpu& c, gaddr<const char> text);
@@ -46,7 +46,7 @@ uint32_t popup_set_heading_fonts(rc::Cpu& c, DrawingFont main, gaddr<DrawingFont
 
 uint32_t popup_hit_test(rc::Cpu& c, Popup p, int32_t x, int32_t y);
 
-uint32_t popup_set_choices_words(rc::Cpu& c, Popup p, uint32_t first, uint32_t second, uint32_t third);
+Sprite popup_set_choices_words(rc::Cpu& c, Popup p, Sprite first, Sprite second, Sprite third);
 
 uint32_t popup_set_choices_word_14e0(rc::Cpu& c, Popup p, uint32_t value);
 

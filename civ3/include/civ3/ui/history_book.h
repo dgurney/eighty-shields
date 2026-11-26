@@ -93,18 +93,18 @@ void history_book_start(rc::Cpu& c, HistoryBook self);
 // eight) dropped, the picture beside it, and the year of now. 0.
 int32_t history_book_show(rc::Cpu& c, HistoryBook self);
 // The pages' texts in `lines` (eight) freed.
-void history_book_free_lines(rc::Cpu& c, HistoryBook self, gaddr<uint32_t> lines);
+void history_book_free_lines(rc::Cpu& c, HistoryBook self, gaddr<gaddr<char>> lines);
 // qsort's order of the ranks (cdecl): the greater value first.
 int32_t history_book_compare_ranks(rc::Cpu& c, HistoryRank a, HistoryRank b);
 // The pages: the civilizations in the game (but the barbarians) ranked by
 // the page's measure, and for the first eight a text of a new block in
 // `lines`, "<rank> <noun>": by treasury, by power (Player::unknown_24), by
 // techs known, by happiness and by cities.
-void history_book_rank_wealth(rc::Cpu& c, HistoryBook self, gaddr<uint32_t> lines);
-void history_book_rank_power(rc::Cpu& c, HistoryBook self, gaddr<uint32_t> lines);
-void history_book_rank_techs(rc::Cpu& c, HistoryBook self, gaddr<uint32_t> lines);
-void history_book_rank_happiness(rc::Cpu& c, HistoryBook self, gaddr<uint32_t> lines);
-void history_book_rank_cities(rc::Cpu& c, HistoryBook self, gaddr<uint32_t> lines);
+void history_book_rank_wealth(rc::Cpu& c, HistoryBook self, gaddr<gaddr<char>> lines);
+void history_book_rank_power(rc::Cpu& c, HistoryBook self, gaddr<gaddr<char>> lines);
+void history_book_rank_techs(rc::Cpu& c, HistoryBook self, gaddr<gaddr<char>> lines);
+void history_book_rank_happiness(rc::Cpu& c, HistoryBook self, gaddr<gaddr<char>> lines);
+void history_book_rank_cities(rc::Cpu& c, HistoryBook self, gaddr<gaddr<char>> lines);
 
 } // namespace ui
 

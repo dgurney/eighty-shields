@@ -4,8 +4,9 @@
 
 namespace civ3::ui {
 
-uint32_t espionage_screen_construct(rc::Cpu& c, uint32_t a);
-uint32_t espionage_screen_destruct(rc::Cpu& c, uint32_t a);
+struct EspionageState;
+EspionageState espionage_screen_construct(rc::Cpu& c, EspionageState a);
+uint32_t espionage_screen_destruct(rc::Cpu& c, EspionageState a);
 
 } // namespace civ3::ui
 

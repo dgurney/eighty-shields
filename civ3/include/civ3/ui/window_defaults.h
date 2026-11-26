@@ -4,7 +4,9 @@
 #include "civ3/guest/view.h"
 namespace civ3 {
 struct WindowResourceDefaultsLayout {
-	uint32_t background_sprite, title_font, title_color, frame_dark;
+	gaddr<struct Sprite> background_sprite;
+	gaddr<struct DrawingFont> title_font;
+	uint32_t title_color, frame_dark;
 };
 static_assert(offsetof(WindowResourceDefaultsLayout, title_font) == 4);
 static_assert(offsetof(WindowResourceDefaultsLayout, frame_dark) == 12);

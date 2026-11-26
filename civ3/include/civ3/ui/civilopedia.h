@@ -47,9 +47,9 @@ struct CivilopediaEntryLayout {
 	// Its two texts (#DESC_<key>'s and #<key>'s), each an array of the
 	// heap of pointers to its paragraphs, with their count: -1 until its
 	// page has read them, and where the file has no such section.
-	uint32_t more_lines;               // 0x114
+	gaddr<gaddr<const char>> more_lines; // 0x114
 	int32_t more_count;                // 0x118
-	uint32_t lines;                    // 0x11c
+	gaddr<gaddr<const char>> lines;    // 0x11c
 	int32_t line_count;                // 0x120
 	// The entries whose records need this one's, by kind once sorted
 	// (civilopedia_entry_sort_allowed), and their count.
@@ -111,7 +111,7 @@ struct CivilopediaEntry : View<CivilopediaEntry, CivilopediaEntryLayout> {
 	CIV3_VIRTUAL(draw_page, page_slot, void())
 	CIV3_VIRTUAL(link_entry, link_slot, void())
 	CIV3_VIRTUAL(draw_picture, picture_slot, void(int32_t, int32_t))
-	CIV3_VIRTUAL(draw_icon, icon_slot, void(int32_t, int32_t, uint32_t))
+	CIV3_VIRTUAL(draw_icon, icon_slot, void(int32_t, int32_t, Form))
 	CIV3_VIRTUAL(leave_page, leave_slot, void())
 
 	bool is_section() const { return kind() == section || kind() == resource_section || kind() == main_section; }
@@ -121,7 +121,7 @@ struct CivilopediaEntry : View<CivilopediaEntry, CivilopediaEntryLayout> {
 // tech's or unit type's.
 struct CivilopediaRecordEntryLayout {
 	embed<CivilopediaEntry> entry;     // 0x000
-	uint32_t record_at;                // 0x12c, its record, which its page finds again
+	gaddr<void> record_at;             // 0x12c, its record (of its kind), which its page finds again
 };
 static_assert(offsetof(CivilopediaRecordEntryLayout, record_at) == 0x12c);
 static_assert(sizeof(CivilopediaRecordEntryLayout) == 0x130);
@@ -137,7 +137,7 @@ struct CivilopediaMadeEntryLayout {
 	embed<CivilopediaEntry> entry;     // 0x000
 	uint8_t made;                      // 0x12c, the record is its own
 	uint8_t pad0[3];
-	uint32_t record_at;                // 0x130, its record
+	gaddr<void> record_at;             // 0x130, its record, a terrain's or a worker job's
 };
 static_assert(offsetof(CivilopediaMadeEntryLayout, made) == 0x12c);
 static_assert(offsetof(CivilopediaMadeEntryLayout, record_at) == 0x130);
@@ -150,8 +150,8 @@ struct CivilopediaMadeEntry : View<CivilopediaMadeEntry, CivilopediaMadeEntryLay
 
 // A step of the pages' history (0x10 bytes, operator new's).
 struct CivilopediaStepLayout {
-	uint32_t previous;                 // 0x0
-	uint32_t next;                     // 0x4
+	gaddr<struct CivilopediaStep> previous; // 0x0
+	gaddr<struct CivilopediaStep> next; // 0x4
 	int32_t entry;                     // 0x8, or -1
 	int32_t page;                      // 0xc, the letter a section's list was at, or 0
 };
@@ -169,7 +169,7 @@ struct CivilopediaLayout {
 	uint8_t popup[0x2d2c - 0x678];     // 0x0678, a popup of its own, which nothing shows [guess]
 	// Its fonts: of sizes 0x18, 0x12, 0xe and 0xc, and 0xc's styles 1, 2
 	// and 4.
-	uint32_t fonts[7];                 // 0x2d2c
+	gaddr<DrawingFont> fonts[7];       // 0x2d2c
 	// Its art (civilopedia_show): the backgrounds of its eight looks; the
 	// boxes of one to four advances, of those a tech requires and of those
 	// it allows ((4 - count) * 2, and the next); the heading's bars, by the
@@ -268,7 +268,7 @@ struct Civilopedia : View<Civilopedia, CivilopediaLayout> {
 	}
 	// The place of the head of section `number` (Section).
 	int32_t section(uint32_t number) const { return link(CivilopediaEntry::section, static_cast<int32_t>(number)); }
-	uint32_t surface() const { return addr + Form::surface_at; }
+	Surface surface() const { return member_at<Surface>(Form::surface_at); }
 
 	// The sections, by number.
 	enum Section : uint32_t {
@@ -319,7 +319,7 @@ int32_t civilopedia_link_kind(rc::Cpu& c, Civilopedia self, int32_t link);
 
 // The place of the entry of a kind (CivilopediaEntry::kind) whose name is
 // `name` (0x004cbb20), -1 for none.
-int32_t civilopedia_find(rc::Cpu& c, Civilopedia self, uint32_t name, int32_t kind);
+int32_t civilopedia_find(rc::Cpu& c, Civilopedia self, gaddr<const char> name, int32_t kind);
 // Its entries freed, and the tables of links of the first sixteen kinds.
 void civilopedia_clear(rc::Cpu& c, Civilopedia self);
 // The entries' order (qsort's comparison, of two places in the entries'
@@ -327,12 +327,12 @@ void civilopedia_clear(rc::Cpu& c, Civilopedia self);
 // leading "THE ", then by their keys raised.
 int32_t civilopedia_compare(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
 // The index of the entry of `key`, or -1.
-int32_t civilopedia_find_key(rc::Cpu& c, Civilopedia self, uint32_t key);
+int32_t civilopedia_find_key(rc::Cpu& c, Civilopedia self, gaddr<const char> key);
 
 // The Civilopedia opened at the entry whose key is `key` (0x004cbe10,
 // C3X's Civilopedia_open), or at none (-1) where no entry has
 // it: civilopedia_show_entry with `remember`.
-void civilopedia_open(rc::Cpu& c, Civilopedia self, uint32_t key, uint8_t remember);
+void civilopedia_open(rc::Cpu& c, Civilopedia self, gaddr<const char> key, uint8_t remember);
 
 // The Civilopedia at entry `index` (0x004cbc20): the page
 // shown left; the entry made current where 0 <= index <= count (one past
@@ -365,7 +365,7 @@ void civilopedia_show(rc::Cpu& c, Civilopedia self);
 // where its key is empty. Sorted, each kind's table of them filled, their
 // icons' two lines read (#ICON_<key>), and each added to the lists of
 // what its record needs, which are then sorted.
-void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t icons, uint8_t keep);
+void civilopedia_read(rc::Cpu& c, Civilopedia self, gaddr<const char> texts, gaddr<const char> icons, uint8_t keep);
 
 } // namespace ui
 } // namespace civ3

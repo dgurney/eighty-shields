@@ -26,8 +26,8 @@ uint32_t slot_result(rc::Cpu& c, Args... args) {
 	}
 }
 
-gaddr<void> grid_form(Choices self) {
-	return self.grid_form_entry().addr;
+Form grid_form(Choices self) {
+	return self.grid_form_entry();
 }
 
 } // namespace
@@ -44,7 +44,7 @@ uint32_t popup_choices_parent_slot_24(rc::Cpu& c, Form entry, uint32_t value) {
 	return direct<control_parent_slot_24>(c, self.list_form_entry(), value);
 }
 
-uint32_t popup_choices_paint(rc::Cpu& c, Form entry) {
+Word popup_choices_paint(rc::Cpu& c, Form entry) {
 	const Choices self = Choices::from_form(entry);
 	switch (self.kind().get()) {
 	case Choices::check_kind: return direct<check_box_paint>(c, self.check_form_entry());
@@ -68,12 +68,12 @@ uint32_t popup_choices_scroll(rc::Cpu& c, Form entry, int32_t how, int32_t value
 	return slot_result<list_box_scroll>(c, self.list_form_entry(), how, value);
 }
 
-uint32_t popup_choices_mouse_move(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+Word popup_choices_mouse_move(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
 	const Choices self = Choices::from_form(entry);
 	switch (self.kind().get()) {
 	case Choices::check_kind: return direct<check_box_mouse_move>(c, self.check_form_entry(), x, y);
 	case Choices::list_kind: return direct<list_box_mouse_move>(c, self.list_form_entry(), x, y);
-	case Choices::grid_kind: return direct<engine_noop_2>(c, grid_form(self).addr, x, y);
+	case Choices::grid_kind: return direct<engine_noop_2>(c, grid_form(self).ptr(), x, y);
 	case Choices::radio_kind: return direct<radio_list_mouse_move>(c, self.radio_form_entry(), x, y);
 	default: return self.kind() - 1;
 	}
@@ -84,7 +84,7 @@ uint32_t popup_choices_forget_hover(rc::Cpu& c, Form entry, int32_t x, int32_t y
 	switch (self.kind().get()) {
 	case Choices::check_kind: return direct<check_box_forget_hover>(c, self.check_form_entry(), x, y);
 	case Choices::list_kind: return slot_result<list_box_forget_hover>(c, self.list_form_entry(), x, y);
-	case Choices::grid_kind: return direct<engine_noop_2>(c, grid_form(self).addr, x, y);
+	case Choices::grid_kind: return direct<engine_noop_2>(c, grid_form(self).ptr(), x, y);
 	case Choices::radio_kind: return direct<radio_list_forget_hover>(c, self.radio_form_entry(), x, y);
 	default: return self.kind() - 1;
 	}
@@ -201,7 +201,7 @@ uint32_t popup_choices_slot_1c(rc::Cpu& c, Form entry, uint32_t value) {
 	return direct<popup_choices_parent_slot_24>(c, entry.adjusted_this(), value);
 }
 
-uint32_t popup_choices_slot_58(rc::Cpu& c, Form entry) {
+Word popup_choices_slot_58(rc::Cpu& c, Form entry) {
 	return direct<popup_choices_paint>(c, entry.adjusted_this());
 }
 
@@ -209,7 +209,7 @@ uint32_t popup_choices_slot_64(rc::Cpu& c, Form entry, int32_t delta, int32_t x,
 	return direct<popup_choices_wheel>(c, entry.adjusted_this(), delta, x, y);
 }
 
-uint32_t popup_choices_slot_6c(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
+Word popup_choices_slot_6c(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
 	return direct<popup_choices_mouse_move>(c, entry.adjusted_this(), x, y);
 }
 
@@ -266,7 +266,7 @@ uint32_t popup_choices_slot_12c(rc::Cpu& c, Form entry) {
 }
 
 
-uint32_t popup_choices_part_paint(rc::Cpu& c, ListBoxBase part) {
+Word popup_choices_part_paint(rc::Cpu& c, ListBoxBase part) {
 	const Choices self = Choices::from_part(part.adjusted_this());
 	return direct<popup_choices_paint>(c, self.form());
 }

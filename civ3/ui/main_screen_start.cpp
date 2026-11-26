@@ -52,13 +52,13 @@ bool multiplayer(rc::Cpu& c) { return static_cast<uint8_t>(civ3::direct<civ3::ne
 
 void main_screen_new_game(rc::Cpu& c, MainScreen self) {
 	if (mp_join_pending(c)) return;
-	if (direct<prefs::read_int>(c, gaddr<const char>(::source_literals::str_play_intro.ptr().addr), 1, 0) != 1) return;
+	if (direct<prefs::read_int>(c, ::source_literals::str_play_intro.ptr().as<const char>(), 1, 0) != 1) return;
 	// The movie's player and the movie's path in the frame, where the
 	// original has them, which the callees take.
 	constexpr uint32_t depth = 0x130;
 	const Frame frame(c);
 	const MoviePlayer movie = frame.local<MoviePlayer>(0x12c);
-	const uint32_t path = frame.local<char[0x110]>(0x110).addr;
+	const gaddr<char> path = frame.local<char[0x110]>(0x110).ptr();
 	const engine::WindowGraphics graphics = *engine::window_graphics(c);
 	civ3::direct_at<civ3::engine::movie_player_construct>(c, depth, movie);
 	movie.window() = graphics.window_handle_at(c, depth);
@@ -66,21 +66,21 @@ void main_screen_new_game(rc::Cpu& c, MainScreen self) {
 		::source_literals::str_intro_movie.ptr(), false);
 	Bytes(c, path).strcpy(Bytes(c, source));
 	civ3::direct_at<civ3::engine::pump_messages_idle>(c, depth);
-	direct_at<engine::form_clear>(c, depth, Form(c, self.addr), 0x80000000u);
+	direct_at<engine::form_clear>(c, depth, self.as<Form>(), 0x80000000u);
 	// At 640 by 480 where the display takes the mode, else in the middle of
 	// the screen.
 	if (!graphics.switch_mode_at(c, depth, 0x280, 0x1e0)) {
-		const uint32_t device = civ3::direct_at<civ3::engine::sound_wave_device_direct_sound>(c, depth,
-			the_sound_wave_manager(c).addr);
+		const civ3::gaddr<void> device = civ3::direct_at<civ3::engine::sound_wave_device_direct_sound>(c, depth,
+			the_sound_wave_manager(c));
 		direct_at<engine::movie_player_play>(c, depth, movie, path, 0, 0x3c, device);
 		graphics.restore_mode_at(c, depth);
 	} else {
 		const int32_t height = civ3::the_scenario(c).screen_height(), width = civ3::the_scenario(c).screen_width();
-		const uint32_t device = civ3::direct_at<civ3::engine::sound_wave_device_direct_sound>(c, depth,
-			the_sound_wave_manager(c).addr);
+		const civ3::gaddr<void> device = civ3::direct_at<civ3::engine::sound_wave_device_direct_sound>(c, depth,
+			the_sound_wave_manager(c));
 		direct_at<engine::movie_player_play>(c, depth, movie, path, (width - 0x280) / 2, (height - 0x168) / 2, device);
 	}
-	direct_at<engine::form_clear>(c, depth, Form(c, self.addr), 0x80000000u);
+	direct_at<engine::form_clear>(c, depth, self.as<Form>(), 0x80000000u);
 	key_swallowed(c) = 0;
 	civ3::direct_at<civ3::engine::movie_player_destruct>(c, depth, movie);
 }
@@ -96,8 +96,8 @@ void main_screen_debug_start(rc::Cpu& c, MainScreen self) {
 	else
 		game.debug_bits() &= ~8u;
 	civ3::direct<civ3::ui::request_redraw>(c);
-	Animator(c, self.animator().addr).map_redraw() = 1;
-	::civ3::Window(c, self.main_gui().addr).refresh(c);
+	civ3::cast<Animator>(c, self.animator()).map_redraw() = 1;
+	civ3::cast<::civ3::Window>(c, self.main_gui()).refresh(c);
 	// The screen player's score and its civilization's names marked.
 	const int32_t p = civ3::the_main_screen(c).screen_player();
 	player(c, u32(p)).score() = 0;
@@ -114,16 +114,16 @@ void main_screen_start_turns(rc::Cpu& c, MainScreen self) {
 	direct<main_screen_scroll_to>(c, self, 0, 0, 0, uint8_t{0});
 	self.city_font_size() = 0xa;
 	self.map_font_size() = 0xc;
-	self.city_font() = static_cast<uint32_t>(civ3::ui::font_get_at(c, 0, 0xa, 0, 0).addr);
-	self.map_font() = static_cast<uint32_t>(civ3::ui::font_get_at(c, 0, 0xc, 2, 0).addr);
+	self.city_font() = civ3::ui::font_get_at(c, 0, 0xa, 0, 0).ptr();
+	self.map_font() = civ3::ui::font_get_at(c, 0, 0xc, 2, 0).ptr();
 	// The map's messages: their font and white, RGB555's, with the flag
 	// 0x80000000.
 	for (uint32_t k = 0; k < 50; ++k) {
 		const MapMessage m = self.map_messages()[k];
-		const uint32_t font = static_cast<uint32_t>(civ3::ui::font_get_at(c, 0, 0xa, 0, 0).addr);
+		const DrawingFont font = civ3::ui::font_get_at(c, 0, 0xa, 0, 0);
 		m.flags() = 0x80000000;
 		m.back_color() = -1;
-		m.font() = font;
+		m.font() = font.ptr();
 		m.color() = 0x80007fffu;
 	}
 }

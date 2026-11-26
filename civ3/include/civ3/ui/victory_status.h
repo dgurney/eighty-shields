@@ -26,7 +26,7 @@ namespace civ3 {
 // picker_create); the second's fields keep the static object's zeros.
 struct VictoryStatusPickerLayout {
 	embed<Picker> picker;              // 0x0000
-	uint32_t screen;                   // 0x34bc, the screen, which the set-up gives the first
+	gaddr<struct VictoryStatus> screen; // 0x34bc, the screen, which the set-up gives the first
 	int32_t which;                     // 0x34c0, 0 for the pages' (the set-up's), 1 for the axis's
 };
 static_assert(offsetof(VictoryStatusPickerLayout, screen) == 0x34bc);
@@ -138,8 +138,8 @@ void victory_status_show(rc::Cpu& c, VictoryStatus self);
 // Its destructor and its deleting destructors (slot 0, and slot 3 of the
 // surface part's vtable, whose `this` is the part's).
 void victory_status_destruct(rc::Cpu& c, VictoryStatus self);
-uint32_t victory_status_delete(rc::Cpu& c, VictoryStatus self, uint8_t flags);
-uint32_t victory_status_delete_from_surface(rc::Cpu& c, uint32_t part, uint8_t flags);
+VictoryStatus victory_status_delete(rc::Cpu& c, VictoryStatus self, uint8_t flags);
+VictoryStatus victory_status_delete_from_surface(rc::Cpu& c, Surface part, uint8_t flags);
 
 // Its slots: a button pressed (0xd4: the close button closes it), a key
 // down (0x8c: Return and Escape close it, as do the function keys but F8,

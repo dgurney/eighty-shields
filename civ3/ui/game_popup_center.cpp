@@ -20,11 +20,11 @@
 void civ3::ui::game_popup_center_on_city(rc::Cpu& c, GamePopup, gaddr<const char> number) {
 	int32_t n;
 	if (std::sscanf(Bytes(c, number).str().data(), "%d", &n) != 1) return;
-	const Bytes wanted = Bytes(c, entered_text(c).addr) + (static_cast<uint32_t>(n) << 12);
+	const Bytes wanted = civ3::bytes_of(entered_text(c)) + (static_cast<uint32_t>(n) << 12);
 	const IdList cities = the_city_list(c);
 	const MainScreen screen = the_main_screen(c);
 	for (int32_t id = 0; id <= cities.last(); ++id) {
-		const City city(c, cities.object(id));
+		const City city(c, cities.object(id).as<City>());
 		if (!city || city.name().get() != wanted.str()) continue;
 		const Map map = the_map(c);
 		const uint32_t index = (static_cast<uint32_t>(map.width().get() >> 1) * static_cast<uint16_t>(city.y().get()) +

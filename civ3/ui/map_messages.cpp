@@ -51,27 +51,27 @@ void map_message_show(rc::Cpu& c, MapMessage self, int32_t x, int32_t y, gaddr<c
 	const gaddr<char> path = direct_at<paths::scenario_resolve>(c, depth + 4,
 		the_scenario(c), image_strings::script_file(c).get(), true);
 	if (!direct_at<engine::text_open>(c, depth, path.as<const char>(), key)) {
-		for (gaddr<char> line; (line = direct_at<engine::text_read_line>(c, line_depth)).addr;) {
-			const Bytes text(c, temp_str(c).addr);
-			cursor.set(line.addr);
+		for (gaddr<char> line; (line = direct_at<engine::text_read_line>(c, line_depth));) {
+			const Bytes text = civ3::bytes_of(temp_str(c));
+			cursor.set(line);
 			text.at<uint8_t>(0) = 0;
 			direct_at<engine::process_text_snippet>(c, line_depth, line.as<const char>(), text.ptr<char>());
-			cursor.set(text.addr);
+			cursor.set(text.ptr<char>());
 			if (text.at<uint8_t>(0) == '#') {
-				cursor.set((text + 1).addr);
-				if (direct_at<engine::script_keyword>(c, line_depth, gaddr<gaddr<char>>(cursor.addr)) != -1) continue;
-				const int32_t condition = direct_at<script_line_condition>(c, line_depth, gaddr<gaddr<char>>(cursor.addr));
+				cursor.set((text + 1).ptr<char>());
+				if (direct_at<engine::script_keyword>(c, line_depth, cursor.ptr().as<gaddr<char>>()) != -1) continue;
+				const int32_t condition = direct_at<script_line_condition>(c, line_depth, cursor.ptr().as<gaddr<char>>());
 				if (condition == -1) break;
 				if (condition == time_condition) {
 					// The "%d\n" at 0x00685f24 leaves the previous value
 					// where the script has no number.
-					crt::scan::Text input{c, cursor.get()};
+					crt::scan::Text input{c, cursor.get().as<const uint8_t>()};
 					int32_t seconds = static_cast<int32_t>(duration.get());
 					crt::scan::decimal(input, seconds);
 					duration.set(u32(seconds) * 1000);
 				}
 			} else {
-				const Bytes message(c, self.text().addr);
+				const Bytes message = civ3::bytes_of(self.text());
 				const Bytes end = message + static_cast<uint32_t>(message.str().size());
 				for (uint32_t k = 0;; ++k) {
 					const uint8_t byte = text.at<uint8_t>(k);
@@ -92,22 +92,22 @@ void map_message_show(rc::Cpu& c, MapMessage self, int32_t x, int32_t y, gaddr<c
 			}
 		} else {
 			civ3::direct_at<civ3::ui::message_log_add>(c, line_depth, civ3::the_main_gui(c),
-				self.text().addr, x, y);
+				self.text().ptr(), x, y);
 		}
 		// Lowered half a tile off another shown message it would cover, and
 		// that one ended where it still covers it.
 		const Animator animator = civ3::the_animator(c);
-		const gaddr<const int32_t> place(self.rect().addr);
-		civ3::direct_at<civ3::ui::map_message_rect>(c, line_depth, civ3::MapMessage(c, self.addr));
-		const uint32_t other = direct_at<animator_message_over>(c, line_depth, animator, place);
+		const gaddr<const int32_t> place(self.rect().ptr());
+		civ3::direct_at<civ3::ui::map_message_rect>(c, line_depth, self);
+		const MapMessage other = direct_at<animator_message_over>(c, line_depth, animator, place);
 		if (other) {
 			self.lowered() = 1;
-			civ3::direct_at<civ3::ui::map_message_rect>(c, line_depth, civ3::MapMessage(c, self.addr));
-			if (direct_at<animator_message_over>(c, line_depth, animator, place) && other != self.addr) {
-				civ3::direct_at<civ3::ui::animator_end_message>(c, line_depth, civ3::Animator(c, animator.addr),
-					civ3::MapMessage(c, other));
+			civ3::direct_at<civ3::ui::map_message_rect>(c, line_depth, self);
+			if (direct_at<animator_message_over>(c, line_depth, animator, place) && other != self) {
+				civ3::direct_at<civ3::ui::animator_end_message>(c, line_depth, animator,
+					other);
 				self.lowered() = 0;
-				civ3::direct_at<civ3::ui::map_message_rect>(c, line_depth, civ3::MapMessage(c, self.addr));
+				civ3::direct_at<civ3::ui::map_message_rect>(c, line_depth, self);
 			}
 		}
 		self.duration() = duration.get();
@@ -115,8 +115,8 @@ void map_message_show(rc::Cpu& c, MapMessage self, int32_t x, int32_t y, gaddr<c
 		self.shown() = 1;
 		direct_at<animator_add_message>(c, line_depth, animator, self);
 		self.waiting() = 1;
-		direct_at<engine::timer_set>(c, line_depth, self.timer(), TimerCallback(code_of<&map_message_first_second>().addr),
-			self.addr, first_second, timer_mode);
+		direct_at<engine::timer_set>(c, line_depth, self.timer(), civ3::timer_callback<&map_message_first_second>(),
+			self, first_second, timer_mode);
 		if (wait) {
 			while (self.waiting()) {
 				direct_at<engine::pump_discard_keys>(c, depth);
@@ -129,23 +129,23 @@ void map_message_show(rc::Cpu& c, MapMessage self, int32_t x, int32_t y, gaddr<c
 void map_message_draw(rc::Cpu& c, MapMessage self, Surface surface, Surface screen) {
 	constexpr uint32_t depth = 0xc;
 	const JglSurface drawing = drawing_surface(c, surface);
-	const uint32_t fill = drawing.addr ? drawing.colour_key_at(c, depth) : 0xff;
-	const Clip rect(c, self.rect().addr);
+	const uint32_t fill = drawing ? drawing.colour_key_at(c, depth) : 0xff;
+	const Clip rect = civ3::cast<Clip>(c, self.rect());
 	direct_at<engine::surface_fill_rect>(c, depth, surface, rect, fill);
 	direct_at<engine::surface_fill_pattern>(c, depth, surface, rect, screen, 0x28, the_scenario(c).explosion_palette().get());
 	direct_at<engine::surface_set_style0>(c, depth, surface, self.color(), u32(self.back_color()), 2, 2);
-	const Bytes text(c, self.text().addr);
+	const Bytes text = civ3::bytes_of(self.text());
 	const int32_t length = static_cast<int32_t>(text.str().size());
 	direct_at<engine::surface_draw_text_rect_with_font>(c, depth + 4, surface, DrawingFont(c, self.font()),
 		text.ptr<const char>(), rect, length);
 }
 
-uint32_t map_message_rect(rc::Cpu& c, MapMessage self) {
+gaddr<int32_t> map_message_rect(rc::Cpu& c, MapMessage self) {
 	constexpr uint32_t depth = 0x14;
 	const Frame frame(c);
 	const Local<int32_t> py = frame.local<int32_t>(8), px = frame.local<int32_t>(4);
 	const int32_t width = static_cast<int32_t>(direct_at<engine::font_text_width>(c, depth,
-		DrawingFont(c, self.font()), self.text().addr)) + 4;
+		DrawingFont(c, self.font()), self.text().ptr())) + 4;
 	const DrawingFont font(c, self.font());
 	const int32_t extra_height = font.extra_height();
 	const int32_t height = extra_height < 0 ? font.line_height().get()
@@ -155,7 +155,7 @@ uint32_t map_message_rect(rc::Cpu& c, MapMessage self) {
 		screen, self.x(), self.y(), 0, 0)) {
 		for (uint32_t k = 0; k < 4; ++k) self.rect()[k] = 0;
 		self.on_screen() = 0;
-		return self.rect().addr;
+		return self.rect().ptr();
 	}
 	civ3::direct_at<civ3::ui::main_screen_tile_to_point>(c, depth, screen, self.x(),
 		self.y(), px.ptr(), py.ptr());
@@ -173,7 +173,7 @@ uint32_t map_message_rect(rc::Cpu& c, MapMessage self) {
 	self.rect()[1] = top;
 	self.rect()[3] = top + height;
 	self.rect()[2] = left + width;
-	return self.rect().addr;
+	return self.rect().ptr();
 }
 
 MapMessage map_message_construct(rc::Cpu& c, MapMessage self) {
@@ -192,18 +192,18 @@ MapMessage map_message_construct(rc::Cpu& c, MapMessage self) {
 	return self;
 }
 
-uint32_t map_message_first_second(rc::Cpu& c, uint32_t message) {
+uint32_t map_message_first_second(rc::Cpu& c, MapMessage message) {
 	// The first second over, the timer starts its time again in four.
 	if (!message) return 0;
-	const MapMessage self(c, message);
+	const MapMessage self = message;
 	self.waiting() = 0;
-	return direct<engine::timer_set>(c, self.timer(), TimerCallback(code_of<&map_message_time_restart>().addr),
+	return direct<engine::timer_set>(c, self.timer(), civ3::timer_callback<&map_message_time_restart>(),
 		message, rest, timer_mode);
 }
 
-uint32_t map_message_time_restart(rc::Cpu& c, uint32_t message) {
+uint32_t map_message_time_restart(rc::Cpu& c, MapMessage message) {
 	if (!message) return 0;
-	const MapMessage self(c, message);
+	const MapMessage self = message;
 	direct_at<engine::timer_reset>(c, 4, self.timer());
 	self.shown_at() = civ3::platform_at<platform::timer::milliseconds>(c, 4);
 	return self.shown_at();

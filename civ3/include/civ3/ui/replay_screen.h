@@ -35,7 +35,7 @@ struct ReplayScreenLayout {
 	uint8_t picker[0x3d1c - 0x860];    // 0x0860, a Picker of the histograph's measures, vtable replay_picker_vtable
 	// The turn shown, a turn of the replay log, or none until the screen
 	// next finds the log's first (replay_first_turn_caught_up).
-	gaddr<ReplayTurnLayout> turn;      // 0x3d1c
+	gaddr<ReplayTurn> turn;            // 0x3d1c
 	embed<ListBox> events;             // 0x3d20, the entries shown so far, a row each
 	embed<Button> exit;                // 0x43f8
 	embed<CheckBox> locate;            // 0x4acc, "Show event location": its row 0 checked pops the REPLAY_WIN popup up at each entry
@@ -53,7 +53,7 @@ struct ReplayScreenLayout {
 	uint8_t drawn;                     // 0x51dd, the turn shown is drawn on the view
 	uint8_t closing;                   // 0x51de, Escape, Return or Exit pressed: the tick closes it
 	uint8_t playing;                   // 0x51df, play steps a turn each half second
-	uint32_t popup_form;               // 0x51e0, get_popup_form's
+	gaddr<Window> popup_form;          // 0x51e0, get_popup_form's
 	embed<MapView> view;               // 0x51e4, laid out at 426 by 202 (0x0058cbd1)
 };
 static_assert(offsetof(ReplayScreenLayout, background) == 0x0574);
@@ -81,7 +81,7 @@ struct ReplayScreen : View<ReplayScreen, ReplayScreenLayout> {
 	CIV3_FIELDS(form, background, buttons, progress, picker, turn, events, exit, locate, rects, left, top, hovered, tipped,
 	            stepped_at, rows, popup_at, popup_open, drawn, closing, playing, popup_form, view)
 
-	Picker the_picker() const { return {mem, picker().addr}; }
+	Picker the_picker() const { return civ3::cast<Picker>(picker()); }
 
 	// The buttons, by their rectangles' order and as hovered and tipped
 	// count them (from 1): back one turn, stop, play, forward one turn,
@@ -111,7 +111,7 @@ namespace ui {
 // window vtable's slot 0), and the surface part's (0x0058ff40, its slot 0xc).
 void replay_screen_destruct(rc::Cpu& c, ReplayScreen self);
 ReplayScreen replay_screen_delete(rc::Cpu& c, ReplayScreen self, uint32_t flags);
-ReplayScreen replay_screen_surface_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
+ReplayScreen replay_screen_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags);
 // (0x0058c7d0) The screen shown at the end of a game: set up, its
 // buttons' rectangles, opened and run.
 void replay_screen_show(rc::Cpu& c, ReplayScreen self);

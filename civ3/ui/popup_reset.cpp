@@ -90,13 +90,13 @@ void popup_reset(rc::Cpu& c, Popup self) {
 	self.reset_contents(c);
 	self.style() = popup_style(c).get();
 	self.choices_hook() = popup_choices_hook(c).get();
-	Bytes(c, self.choices_shown().addr).copy(Bytes(c, popup_choices_shown(c).addr), sizeof(PopupSound::Layout));
-	Bytes(c, self.choices_hidden().addr).copy(Bytes(c, popup_choices_hidden(c).addr), sizeof(PopupSound::Layout));
+	civ3::bytes_of(self.choices_shown()).copy(civ3::bytes_of(popup_choices_shown(c)), sizeof(PopupSound::Layout));
+	civ3::bytes_of(self.choices_hidden()).copy(civ3::bytes_of(popup_choices_hidden(c)), sizeof(PopupSound::Layout));
 	free_text(c, self.ok_text());
 	free_text(c, self.cancel_text());
 	delete_text(c, self.ok_tooltip());
 	delete_text(c, self.cancel_tooltip());
-	self.frame().set(self.form().window().addr);
+	self.frame().set(self.form());
 	reset_button_colors(c, self);
 	for (uint32_t k = 0; k < 3; ++k) {
 		self.ok_pictures()[k] = popup_button_images(c)[0][k].get();
@@ -113,14 +113,14 @@ void popup_reset(rc::Cpu& c, Popup self) {
 	const bool keep_look = self.unknown_574() != 0;
 	if (!keep_look) {
 		direct<engine::sprite_release>(c, self.picture_sprite());
-		self.picture() = 0;
-		self.unknown_13d8() = 0;
+		self.picture() = nullptr;
+		self.unknown_13d8() = nullptr;
 	}
 	self.result() = 0;
 	self.preset() = -1;
 	if (self.title()) {
-		direct<crt::free>(c, gaddr<void>(self.title()));
-		self.title() = 0;
+		direct<crt::free>(c, self.title().get());
+		self.title() = nullptr;
 	}
 	self.unknown_1460() = 0;
 	self.text_style() = -1;
@@ -160,9 +160,9 @@ void popup_reset(rc::Cpu& c, Popup self) {
 	if (!keep_look) reset_look(c, self);
 	self.default_parent().set(popup_parent(c).get());
 	self.button_setting_5fc() = popup_defaults(c).button_setting_5fc().value().get();
-	self.owner().set(popup_owner(c)[0].get());
-	self.owner_x() = static_cast<int32_t>(popup_owner(c)[1].get());
-	self.owner_y() = static_cast<int32_t>(popup_owner(c)[2].get());
+	self.owner().set(popup_owner(c).window().get());
+	self.owner_x() = static_cast<int32_t>(popup_owner(c).x().get());
+	self.owner_y() = static_cast<int32_t>(popup_owner(c).y().get());
 	self.owner_width() = static_cast<int32_t>(popup_owner_size(c)[0].get());
 	self.owner_height() = static_cast<int32_t>(popup_owner_size(c)[1].get());
 	if (self.owner()) place_in_owner(c, self);
@@ -188,9 +188,9 @@ uint32_t popup_clear_choices(rc::Cpu& c, Popup self, uint32_t flags, int32_t byt
 		for (const NameList list : {self.texts(), self.script_button_labels()}) {
 			direct<name_list_clear>(c, list);
 			list.index() = 0;
-			list.arena() = arena.addr;
+			list.arena() = arena;
 		}
-		direct<popup_choices_set_arena>(c, choices, gaddr<Arena>(arena.addr));
+		direct<popup_choices_set_arena>(c, choices, arena.ptr().as<Arena>());
 	} else {
 		for (const NameList list : {self.texts(), self.script_button_labels()}) {
 			name_list_clear_inline(c, list);

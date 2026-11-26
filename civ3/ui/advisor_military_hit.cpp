@@ -43,7 +43,7 @@ namespace {
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t i32(uint32_t v) { return static_cast<int32_t>(v); }
 
-int32_t shown(rc::Cpu& c, uint32_t self) { return MilitaryAdvisor(c, self).shown_player().get(); }
+int32_t shown(rc::Cpu&, MilitaryAdvisor self) { return self.shown_player().get(); }
 
 bool contact(rc::Cpu& c, int32_t q) { return (player(c, me(c)).contact()[u32(q)] & Player::military_map) != 0; }
 bool spy(rc::Cpu& c, int32_t q) { return player(c, me(c)).spy()[u32(q)].get() != 0; }
@@ -56,7 +56,7 @@ bool debug_called(rc::Cpu& c, uint32_t depth) {
 bool sees_inline(rc::Cpu& c, uint32_t depth, int32_t q) { return debug_bit(c, depth, 8) || contact(c, q); }
 // The shown player's units and cities that the player may see by its
 // military map, a spy or the debug bit, as the lists' lookups test them.
-bool sees_shown(rc::Cpu& c, uint32_t depth, uint32_t self) {
+bool sees_shown(rc::Cpu& c, uint32_t depth, MilitaryAdvisor self) {
 	const int32_t q = shown(c, self);
 	return q == me(c) || debug_called(c, depth) || contact(c, q) || spy(c, shown(c, self));
 }
@@ -67,32 +67,34 @@ bool inside(UiRect rect, int32_t x, int32_t y) {
 }
 
 // The `n`th city of player p, or none.
-uint32_t nth_city(rc::Cpu& c, int32_t p, int32_t n) {
+City nth_city(rc::Cpu& c, int32_t p, int32_t n) {
 	const IdList cities = the_city_list(c);
 	int32_t k = 0;
 	for (int32_t id = 0, last = cities.last(); id <= last; ++id) {
-		const uint32_t at = cities.object(id);
-		if (!at || City(c, at).owner() != u32(p)) continue;
+		const City at = cities.at_address<City>(cities.object(id));
+		if (!at || at.owner() != u32(p)) continue;
 		if (k == n) return at;
 		++k;
 	}
-	return 0;
+	return City::none(c);
 }
 
-void put(rc::Cpu& c, uint32_t out, uint32_t v) { Bytes(c, out).at<uint32_t>(0) = v; }
+// The unit or city hit, written where the caller asks for it.
+template <class V> void put(rc::Cpu& c, gaddr<gaddr<V>> out, V v) { deref(c, out) = v; }
+template <class V> void put(rc::Cpu& c, gaddr<gaddr<V>> out, std::nullptr_t) { deref(c, out) = nullptr; }
 
 } // namespace
 
-bool military_advisor_sees(rc::Cpu& c, uint32_t, int32_t p) { return p == me(c) || sees_inline(c, 4, p); }
+bool military_advisor_sees(rc::Cpu& c, MilitaryAdvisor, int32_t p) { return p == me(c) || sees_inline(c, 4, p); }
 
-void military_advisor_taken_unit(rc::Cpu& c, uint32_t self, uint32_t out, int32_t column, int32_t p) {
+void military_advisor_taken_unit(rc::Cpu& c, MilitaryAdvisor self, gaddr<gaddr<Unit>> out, int32_t column, int32_t p) {
 	constexpr uint32_t depth = 0x18;
 	const IdList units = the_unit_list(c);
 	int32_t n = 0;
 	for (int32_t id = 0; id <= units.last(); ++id) {
-		const uint32_t at = units.object(id);
+		const Unit at = units.at_address<Unit>(units.object(id));
 		if (!at) continue;
-		const Unit u(c, at);
+		const Unit u = at;
 		// The player's units of another civilization's: taken.
 		if (race_of(c, u.owner()) == u.race()) continue;
 		if (u.owner() != me(c)) {
@@ -101,24 +103,24 @@ void military_advisor_taken_unit(rc::Cpu& c, uint32_t self, uint32_t out, int32_
 			if (q != me(c) && !debug_called(c, depth) && !contact(c, q) && !spy(c, shown(c, self))) continue;
 		}
 		if (u.owner() == me(c) && p == me(c)) {
-			if (n == MilitaryAdvisor(c, self).panel_columns()[0].get() + column) return put(c, out, at);
+			if (n == self.panel_columns()[0].get() + column) return put(c, out, at);
 			++n;
 		}
 		if (u.owner() == shown(c, self) && p == shown(c, self)) {
-			if (n == MilitaryAdvisor(c, self).panel_columns()[2].get() + column) return put(c, out, at);
+			if (n == self.panel_columns()[2].get() + column) return put(c, out, at);
 			++n;
 		}
 	}
 }
 
-void military_advisor_lost_unit(rc::Cpu& c, uint32_t self, uint32_t out, int32_t column, int32_t p) {
+void military_advisor_lost_unit(rc::Cpu& c, MilitaryAdvisor self, gaddr<gaddr<Unit>> out, int32_t column, int32_t p) {
 	constexpr uint32_t depth = 0x14;
 	const IdList units = the_unit_list(c);
 	int32_t n = 0;
 	for (int32_t id = 0; id <= units.last(); ++id) {
-		const uint32_t at = units.object(id);
+		const Unit at = units.at_address<Unit>(units.object(id));
 		if (!at) continue;
-		const Unit u(c, at);
+		const Unit u = at;
 		if (u.owner() != me(c)) {
 			if (u.owner() != shown(c, self)) continue;
 			if (!civ3::direct_at<civ3::ui::military_advisor_sees>(c, depth, self,
@@ -130,17 +132,17 @@ void military_advisor_lost_unit(rc::Cpu& c, uint32_t self, uint32_t out, int32_t
 		const int32_t race = u.race();
 		if (race_of(c, u.owner()) == race) continue;
 		if (race == race_of(c, me(c)) && p == me(c)) {
-			if (n == MilitaryAdvisor(c, self).panel_columns()[1].get() + column) return put(c, out, at);
+			if (n == self.panel_columns()[1].get() + column) return put(c, out, at);
 			++n;
 		}
 		if (race == race_of(c, shown(c, self)) && p == shown(c, self)) {
-			if (n == MilitaryAdvisor(c, self).panel_columns()[3].get() + column) return put(c, out, at);
+			if (n == self.panel_columns()[3].get() + column) return put(c, out, at);
 			++n;
 		}
 	}
 }
 
-void military_advisor_panels_hit(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, uint32_t out) {
+void military_advisor_panels_hit(rc::Cpu& c, MilitaryAdvisor self, int32_t x, int32_t y, gaddr<gaddr<Unit>> out) {
 	constexpr uint32_t depth = 0x8;
 	// A taken panel's three columns of icons, and a lost panel's two.
 	const auto taken_column = [&](UiRect rect) {
@@ -161,16 +163,16 @@ void military_advisor_panels_hit(rc::Cpu& c, uint32_t self, int32_t x, int32_t y
 				(civ3::direct_at<civ3::ui::military_advisor_lost_unit>(c, depth, self, out, 1, player()), civ3::previous_result(c));
 		}
 	};
-	panels(MilitaryAdvisor(c, self).capture_panels()[0], MilitaryAdvisor(c, self).capture_panels()[1], [&] { return me(c); });
+	panels(self.capture_panels()[0], self.capture_panels()[1], [&] { return me(c); });
 	if (shown(c, self) < 1) return;
-	panels(MilitaryAdvisor(c, self).capture_panels()[2], MilitaryAdvisor(c, self).capture_panels()[3], [&] { return shown(c, self); });
+	panels(self.capture_panels()[2], self.capture_panels()[3], [&] { return shown(c, self); });
 }
 
-void military_advisor_city_row_hit(rc::Cpu& c, uint32_t self, int32_t p, int32_t page, int32_t row, int32_t column, uint32_t out_unit,
-                                   uint32_t out_city) {
+void military_advisor_city_row_hit(rc::Cpu& c, MilitaryAdvisor self, int32_t p, int32_t page, int32_t row, int32_t column,
+                                   gaddr<gaddr<Unit>> out_unit, gaddr<gaddr<City>> out_city) {
 	constexpr uint32_t depth = 0x14;
-	put(c, out_unit, 0);
-	put(c, out_city, 0);
+	put(c, out_unit, nullptr);
+	put(c, out_city, nullptr);
 	// The row's city: the (page + row)th of p's. The row can be one past p's
 	// last city: the hit test (0x005701c0) bounds the row on the page by the
 	// list's count (0x0057055f, 0x005705fb), which military_advisor_draw_cities
@@ -184,19 +186,22 @@ void military_advisor_city_row_hit(rc::Cpu& c, uint32_t self, int32_t p, int32_t
 	const IdList cities = the_city_list(c);
 	const int32_t target = page + row;
 	int32_t n = 0;
-	uint32_t at = u32(row);
+	// With no slots in use the original's is the row's own value, which is 0
+	// there: the target is then 0, and neither the page nor the row is below
+	// 0.
+	City at = City::none(c);
 	for (int32_t id = 0, last = cities.last(); id <= last; ++id) {
-		at = cities.object(id);
-		if (!at || City(c, at).owner() != u32(p)) continue;
+		at = cities.at_address<City>(cities.object(id));
+		if (!at || at.owner() != u32(p)) continue;
 		if (n == target) break;
 		++n;
 	}
 	if (n != target) {
-		put(c, out_city, 0);
-		put(c, out_unit, 0);
+		put(c, out_city, nullptr);
+		put(c, out_unit, nullptr);
 		return;
 	}
-	const City city(c, at);
+	const City city = at;
 	const int32_t x = city.x(), y = city.y();
 	int32_t k = 0;
 	if (civ3::direct_at<civ3::map::in_bounds>(c, depth, the_map(c), x, y)) {
@@ -207,21 +212,21 @@ void military_advisor_city_row_hit(rc::Cpu& c, uint32_t self, int32_t p, int32_t
 		Local<int32_t> next = Frame(c).arg<int32_t>(2);
 		const int32_t half = the_map(c).width().get() >> 1;
 		const uint32_t index = (u32(half) * u32(y) + (static_cast<uint16_t>(x) >> 1)) & 0xffff;
-		const uint32_t tile = civ3::direct_at<civ3::map::tile>(c, depth, the_map(c),
-			static_cast<int32_t>(index)).addr;
+		const civ3::Tile tile = civ3::direct_at<civ3::map::tile>(c, depth, the_map(c),
+			static_cast<int32_t>(index));
 		const TileUnits list = the_tile_units(c);
 		const IdList units = the_unit_list(c);
-		const int32_t first = i32(static_cast<uint32_t>(::civ3::Tile(c, tile).get_unit_at(c, depth + 4)));
-		for (int32_t id = i32(static_cast<uint32_t>(civ3::direct_at<civ3::tile_units::get>(c, depth, civ3::TileUnits(c, list.addr), first,
+		const int32_t first = i32(static_cast<uint32_t>(tile.get_unit_at(c, depth + 4)));
+		for (int32_t id = i32(static_cast<uint32_t>(civ3::direct_at<civ3::tile_units::get>(c, depth, list, first,
 			next.ptr()))); id != -1;) {
-			if (const uint32_t u = units.object(id)) {
+			if (const Unit u = units.at_address<Unit>(units.object(id))) {
 				const bool leader = static_cast<uint8_t>(civ3::direct_at<civ3::units::is_leader>(c, depth,
-					civ3::Unit(c, u))) != 0;
+					u)) != 0;
 				if ((!leader || p == shown(c, self)) &&
-				    (p == me(c) || (Unit(c, u).owner() == shown(c, self) && sees_shown(c, depth, self)))) {
+				    (p == me(c) || (u.owner() == shown(c, self) && sees_shown(c, depth, self)))) {
 					if (k == column) {
 						put(c, out_unit, u);
-						put(c, out_city, 0);
+						put(c, out_city, nullptr);
 						return;
 					}
 					++k;
@@ -241,48 +246,49 @@ void military_advisor_city_row_hit(rc::Cpu& c, uint32_t self, int32_t p, int32_t
 	// Past its units, the unit it builds, where the player may see it.
 	if (k == column && (city.owner() == u32(me(c)) || sees_inline(c, depth, city.owner())) && city.order().type() == City::unit) {
 		put(c, out_city, at);
-		put(c, out_unit, 0);
+		put(c, out_unit, nullptr);
 		return;
 	}
-	put(c, out_city, 0);
-	put(c, out_unit, 0);
+	put(c, out_city, nullptr);
+	put(c, out_unit, nullptr);
 }
 
-void military_advisor_type_row_hit(rc::Cpu& c, uint32_t self, int32_t p, int32_t page, int32_t row, int32_t column, uint32_t out_unit,
-                                   uint32_t out_city) {
+void military_advisor_type_row_hit(rc::Cpu& c, MilitaryAdvisor self, int32_t p, int32_t page, int32_t row, int32_t column,
+                                   gaddr<gaddr<Unit>> out_unit, gaddr<gaddr<City>> out_city) {
 	constexpr uint32_t depth = 0x14;
-	const MilitaryAdvisor screen(c, self);
+	const MilitaryAdvisor screen = self;
 	const UnitRows rows = p == me(c) ? screen.our_rows() : screen.shown_rows();
 	const uint32_t i = u32(page + row);
 	const auto check = [&] {
-		const uint32_t first = rows.first().get();
-		if (!first || u32(i32(rows.last().get() - first) / i32(UnitRow::size)) <= i)
-			civ3::direct_at<civ3::game::unit_rows_out_of_range>(c, depth, rows.addr);
+		const gaddr<UnitRow> first = rows.first().get();
+		if (!first || u32(rows.last().get().elements_since(first)) <= i)
+			civ3::direct_at<civ3::game::unit_rows_out_of_range>(c, depth, rows.ptr());
 	};
 	const auto row_at = [&] { return rows.first()[i]; };
-	const auto hides = [&](uint32_t unit) {
+	const auto hides = [&](Unit unit) {
 		if (civ3::direct_at<civ3::ui::main_screen_hides_unit>(c, depth,
-			civ3::the_main_screen(c), civ3::Unit(c, unit))) put(c, out_unit, 0);
+			civ3::the_main_screen(c), unit)) put(c, out_unit, nullptr);
 	};
 	// The list as made: the row's units by their place in it.
 	if (rows.player() == p && rows.listed()) {
 		if (rows.row_count() <= i32(i)) {
-			put(c, out_unit, 0);
-			put(c, out_city, 0);
+			put(c, out_unit, nullptr);
+			put(c, out_city, nullptr);
 			return;
 		}
 		check();
 		if (column < row_at().count()) {
-			if (u32(i32(static_cast<uint32_t>(civ3::direct_at<civ3::ui::unit_rows_size>(c, depth, rows.addr)))) <= i) civ3::direct_at<civ3::game::unit_rows_out_of_range>(c,
-				depth, rows.addr);
-			const uint32_t slot = civ3::direct_at<civ3::game::int_vector_at>(c, depth,
-				civ3::biq::IntVector(c, row_at().addr), u32(column));
-			const uint32_t unit = Bytes(c, slot).at<uint32_t>(0).get();
+			if (u32(i32(static_cast<uint32_t>(civ3::direct_at<civ3::ui::unit_rows_size>(c, depth, rows)))) <= i) civ3::direct_at<civ3::game::unit_rows_out_of_range>(c,
+				depth, rows.ptr());
+			// The row's vector<int> holds the units' pointers.
+			const gaddr<int32_t> slot = civ3::direct_at<civ3::game::int_vector_at>(c, depth,
+				row_at().as<civ3::biq::IntVector>(), u32(column));
+			const Unit unit = *deref(c, slot.as<gaddr<Unit>>());
 			put(c, out_unit, unit);
 			hides(unit);
 			return;
 		}
-		put(c, out_unit, 0);
+		put(c, out_unit, nullptr);
 	}
 	// Else the units of the row's type or its kin, then the cities building
 	// one.
@@ -293,20 +299,20 @@ void military_advisor_type_row_hit(rc::Cpu& c, uint32_t self, int32_t p, int32_t
 	int32_t k = 0;
 	const IdList units = the_unit_list(c);
 	for (int32_t id = 0; id <= units.last(); ++id) {
-		const uint32_t at = units.object(id);
+		const Unit at = units.at_address<Unit>(units.object(id));
 		if (!at) continue;
-		const Unit u(c, at);
+		const Unit u = at;
 		// The owner as the player sees it: none for another's unit of hidden
 		// nationality.
 		const int32_t mine = me(c);
 		const bool hidden = static_cast<uint8_t>(civ3::direct_at<civ3::units::has_ability>(c, depth,
-			civ3::Unit(c, at), civ3::biq::UnitType::hidden_nationality)) != 0;
+			at, civ3::biq::UnitType::hidden_nationality)) != 0;
 		const int32_t seen = hidden && mine != -1 && mine != 0 && mine != u.owner() ? 0 : u.owner();
 		if (seen != p || !kin(u.type())) continue;
 		if (p != me(c) && (u.owner() != shown(c, self) || !sees_shown(c, depth, self))) continue;
 		if (k == column) {
 			put(c, out_unit, at);
-			put(c, out_city, 0);
+			put(c, out_city, nullptr);
 			hides(at);
 			return;
 		}
@@ -314,53 +320,54 @@ void military_advisor_type_row_hit(rc::Cpu& c, uint32_t self, int32_t p, int32_t
 	}
 	const IdList cities = the_city_list(c);
 	for (int32_t id = 0; id <= cities.last(); ++id) {
-		const uint32_t at = cities.object(id);
+		const City at = cities.at_address<City>(cities.object(id));
 		if (!at) continue;
-		const City city(c, at);
+		const City city = at;
 		if (city.owner() != u32(p)) continue;
 		if (city.owner() != u32(me(c)) && !sees_inline(c, depth, city.owner())) continue;
 		if (city.order().type() != City::unit || !kin(city.order().id())) continue;
 		if (k == column) {
-			put(c, out_unit, 0);
+			put(c, out_unit, nullptr);
 			put(c, out_city, at);
 			return;
 		}
 		++k;
 	}
-	put(c, out_unit, 0);
-	put(c, out_city, 0);
+	put(c, out_unit, nullptr);
+	put(c, out_city, nullptr);
 }
 
-void military_advisor_row_hit(rc::Cpu& c, uint32_t self, uint32_t rect, int32_t x, int32_t, int32_t row, int32_t list, uint32_t out_unit,
-                              uint32_t out_city) {
+void military_advisor_row_hit(rc::Cpu& c, MilitaryAdvisor self, UiRect rect, int32_t x, int32_t, int32_t row, int32_t list,
+                              gaddr<gaddr<Unit>> out_unit, gaddr<gaddr<City>> out_city) {
 	constexpr uint32_t depth = 4;
 	// The icon's column: one each 32 pixels from the row's left.
 	int32_t k = 0;
-	for (int32_t edge = UiRect(c, rect).left().get() + 0x20; x > edge; edge += 0x20) ++k;
-	const auto column = [&](uint32_t list_index) { return u32(MilitaryAdvisor(c, self).row_columns()[list_index][u32(row)].get() + k); };
+	for (int32_t edge = rect.left().get() + 0x20; x > edge; edge += 0x20) ++k;
+	const auto column = [&](uint32_t list_index) { return u32(self.row_columns()[list_index][u32(row)].get() + k); };
 	switch (list) {
 	case 0:
-		(civ3::direct_at<civ3::ui::military_advisor_city_row_hit>(c, depth, self, me(c), MilitaryAdvisor(c, self).first_city_row()[0].get(), row,
+		(civ3::direct_at<civ3::ui::military_advisor_city_row_hit>(c, depth, self, me(c), self.first_city_row()[0].get(), row,
 			static_cast<int32_t>(column(0)), out_unit, out_city), civ3::previous_result(c));
 		return;
 	case 1:
 		(civ3::direct_at<civ3::ui::military_advisor_city_row_hit>(c, depth, self, shown(c, self),
-			MilitaryAdvisor(c, self).first_city_row()[1].get(), row, static_cast<int32_t>(column(1)), out_unit, out_city), civ3::previous_result(c));
+			self.first_city_row()[1].get(), row, static_cast<int32_t>(column(1)), out_unit, out_city), civ3::previous_result(c));
 		return;
 	case 2:
-		(civ3::direct_at<civ3::ui::military_advisor_type_row_hit>(c, depth, self, me(c), MilitaryAdvisor(c, self).first_type_row()[0].get(), row,
+		(civ3::direct_at<civ3::ui::military_advisor_type_row_hit>(c, depth, self, me(c), self.first_type_row()[0].get(), row,
 			static_cast<int32_t>(column(2)), out_unit, out_city), civ3::previous_result(c));
 		return;
 	case 3:
 		(civ3::direct_at<civ3::ui::military_advisor_type_row_hit>(c, depth, self, shown(c, self),
-			MilitaryAdvisor(c, self).first_type_row()[1].get(), row, static_cast<int32_t>(column(3)), out_unit, out_city), civ3::previous_result(c));
+			self.first_type_row()[1].get(), row, static_cast<int32_t>(column(3)), out_unit, out_city), civ3::previous_result(c));
 		return;
 	default:
 		return;
 	}
 }
 
-void military_advisor_hit(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, uint32_t out_unit, uint32_t out_city) {
+void military_advisor_hit(rc::Cpu& c, MilitaryAdvisor self, int32_t x, int32_t y, gaddr<gaddr<Unit>> out_unit,
+                          gaddr<gaddr<City>> out_city) {
 	constexpr uint32_t depth = 0x14;
 	const auto rows_of = [&](const Array<UiRect, 6>& rows, auto count, auto then) {
 		for (int32_t r = 0; r < 6; ++r) {
@@ -369,44 +376,44 @@ void military_advisor_hit(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, uint3
 		}
 	};
 	// The leaders' panel: the leader chosen, else the player's first.
-	if (inside(MilitaryAdvisor(c, self).leaders_panel(), x, y)) {
-		if (const uint32_t leader = MilitaryAdvisor(c, self).first_leader().get()) return put(c, out_unit, leader);
+	if (inside(self.leaders_panel(), x, y)) {
+		if (const Unit leader = *self.first_leader()) return put(c, out_unit, leader);
 		const IdList units = the_unit_list(c);
 		for (int32_t id = 0; id <= units.last(); ++id) {
-			const uint32_t at = units.object(id);
+			const Unit at = units.at_address<Unit>(units.object(id));
 			if (!at) continue;
-			if (civ3::direct_at<civ3::units::is_leader>(c, depth, civ3::Unit(c, at)) && Unit(c, at).owner() == me(c)) return put(c, out_unit, at);
+			if (civ3::direct_at<civ3::units::is_leader>(c, depth, at) && at.owner() == me(c)) return put(c, out_unit, at);
 		}
 	}
 	civ3::direct_at<civ3::ui::military_advisor_panels_hit>(c, depth, self, x, y, out_unit);
-	if (Bytes(c, out_unit).at<uint32_t>(0).get()) return;
-	const bool mine_by_city = MilitaryAdvisor(c, self).our_cities().get() != 0, shown_by_city = MilitaryAdvisor(c, self).shown_cities().get() != 0;
+	if (deref(c, out_unit)) return;
+	const bool mine_by_city = self.our_cities().get() != 0, shown_by_city = self.shown_cities().get() != 0;
 	const auto city_rows = [&](const Array<UiRect, 6>& rows, int32_t p, Field<int32_t> page, bool see) {
 		for (int32_t r = 0; r < 6; ++r) {
 			if (!inside(rows[u32(r)], x, y)) continue;
-			const uint32_t city = nth_city(c, p, page.get() + r);
-			put(c, out_city, city && see ? city : 0);
-			put(c, out_unit, 0);
+			const City city = nth_city(c, p, page.get() + r);
+			put(c, out_city, city && see ? city : City::none(c));
+			put(c, out_unit, nullptr);
 			return;
 		}
 	};
-	if (x < MilitaryAdvisor(c, self).our_city_names()[0].right().get()) {
+	if (x < self.our_city_names()[0].right().get()) {
 		// The player's cities by city.
-		if (mine_by_city) city_rows(MilitaryAdvisor(c, self).our_city_names(), me(c), MilitaryAdvisor(c, self).first_city_row()[0], true);
+		if (mine_by_city) city_rows(self.our_city_names(), me(c), self.first_city_row()[0], true);
 		return;
 	}
-	if (x < MilitaryAdvisor(c, self).shown_city_names()[0].right().get() && x >= MilitaryAdvisor(c, self).shown_heading().left().get()) {
+	if (x < self.shown_city_names()[0].right().get() && x >= self.shown_heading().left().get()) {
 		// The shown player's, where the player may see them.
 		if (!shown_by_city) return;
 		const int32_t q = shown(c, self);
 		if (q != me(c) && !sees_inline(c, depth, q)) return;
 		for (int32_t r = 0; r < 6; ++r) {
-			if (!inside(MilitaryAdvisor(c, self).shown_city_names()[u32(r)], x, y)) continue;
+			if (!inside(self.shown_city_names()[u32(r)], x, y)) continue;
 			const int32_t p = shown(c, self);
-			const uint32_t city = nth_city(c, p, MilitaryAdvisor(c, self).first_city_row()[1].get() + r);
+			const City city = nth_city(c, p, self.first_city_row()[1].get() + r);
 			const bool see = city && (p == me(c) || sees_inline(c, depth, p));
-			put(c, out_city, see ? city : 0);
-			put(c, out_unit, 0);
+			put(c, out_city, see ? city : City::none(c));
+			put(c, out_unit, nullptr);
 			return;
 		}
 		return;
@@ -414,20 +421,20 @@ void military_advisor_hit(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, uint3
 	const auto type_rows = [&](const Array<UiRect, 6>& rows, Field<int32_t> by_city_count, Field<int32_t> by_type_count, bool by_city, int32_t list) {
 		rows_of(rows, [&] { return (by_city ? by_city_count : by_type_count).get(); }, [&](int32_t r) {
 			if (r == -1) {
-				put(c, out_city, 0);
-				put(c, out_unit, 0);
+				put(c, out_city, nullptr);
+				put(c, out_unit, nullptr);
 				return;
 			}
-			civ3::direct_at<civ3::ui::military_advisor_row_hit>(c, depth, self, rows[u32(r)].addr, x, y,
+			civ3::direct_at<civ3::ui::military_advisor_row_hit>(c, depth, self, rows[u32(r)], x, y,
 				r, list, out_unit, out_city);
 		});
 	};
-	if (x < MilitaryAdvisor(c, self).our_heading().right().get()) {
-		type_rows(MilitaryAdvisor(c, self).our_unit_rows(), MilitaryAdvisor(c, self).city_row_count()[0], MilitaryAdvisor(c, self).type_row_count()[0], mine_by_city, mine_by_city ? 0 : 2);
+	if (x < self.our_heading().right().get()) {
+		type_rows(self.our_unit_rows(), self.city_row_count()[0], self.type_row_count()[0], mine_by_city, mine_by_city ? 0 : 2);
 		return;
 	}
 	if (shown(c, self) <= 0) return;
-	type_rows(MilitaryAdvisor(c, self).shown_unit_rows(), MilitaryAdvisor(c, self).city_row_count()[1], MilitaryAdvisor(c, self).type_row_count()[1], shown_by_city, shown_by_city ? 1 : 3);
+	type_rows(self.shown_unit_rows(), self.city_row_count()[1], self.type_row_count()[1], shown_by_city, shown_by_city ? 1 : 3);
 }
 
 } // namespace civ3::ui

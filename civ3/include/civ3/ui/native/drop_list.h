@@ -21,11 +21,11 @@ struct DropList : View<DropList, DropListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, vbtable, picker)
 	static constexpr uint32_t form_at = 0x68, base_at = 0x5e0;
-	Form fixed_form() const { return {mem, addr + form_at}; }
-	ListBoxBase fixed_part() const { return {mem, addr + base_at}; }
-	static DropList from_form(Form form) { return {form.mem, form.addr - form_at}; }
-	static DropList from_part(ListBoxBase part) { return {part.mem, part.addr - base_at}; }
-	ListBox box() const { return {mem, addr}; }
+	Form fixed_form() const { return member_at<Form>(form_at); }
+	ListBoxBase fixed_part() const { return member_at<ListBoxBase>(base_at); }
+	static DropList from_form(Form form) { return civ3::containing<DropList>(form, form_at); }
+	static DropList from_part(ListBoxBase part) { return civ3::containing<DropList>(part, base_at); }
+	ListBox box() const { return as<ListBox>(); }
 	Form window() const { return vbtable().virtual_base<Form>(1); }
 	ListBoxBase base() const { return vbtable().virtual_base<ListBoxBase>(2); }
 };

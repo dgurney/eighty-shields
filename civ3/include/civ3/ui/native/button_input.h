@@ -7,7 +7,9 @@
 namespace civ3::ui {
 
 CIV3_GLOBAL(button_palette, window_palette, gaddr<Palette>);
-CIV3_GLOBAL(button_colors, button_colors, int32_t[10][3]);
+// The buttons' defaults of Button::colors0 (the first row's frames) and
+// Button::colors (the other nine rows' sprites), by state.
+CIV3_GLOBAL(button_colors, button_colors, gaddr<void>[10][3]);
 CIV3_GLOBAL(button_text_colors, button_text_colors, int32_t[3]);
 CIV3_GLOBAL(button_shadow_colors, button_shadow_colors, int32_t[3]);
 CIV3_GLOBAL(button_shadow_dx, button_shadow_dx, int32_t[3]);
@@ -33,7 +35,7 @@ Control control_delete(rc::Cpu& c, Control self, uint32_t flags);
 Control control_part_delete(rc::Cpu& c, Surface surface, uint32_t flags);
 uint32_t button_set_text(rc::Cpu& c, Control self, gaddr<const char> text);
 uint32_t control_refresh1(rc::Cpu& c, Control self, uint32_t);
-uint32_t button_timer(rc::Cpu& c, uint32_t event, uint32_t receiver);
+uint32_t button_timer(rc::Cpu& c, uint32_t event, Control receiver);
 uint32_t button_draw(rc::Cpu& c, Button self);
 uint32_t button_mouse_move(rc::Cpu& c, Button self, int32_t x, int32_t y);
 uint32_t button_mouse_leave(rc::Cpu& c, Control self, int32_t x, int32_t y);

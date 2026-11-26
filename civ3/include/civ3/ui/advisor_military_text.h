@@ -21,13 +21,13 @@
 
 namespace civ3::ui::military {
 
-inline uint32_t text_length(rc::Cpu& c, uint32_t text) { return static_cast<uint32_t>(Bytes(c, text).str().size()); }
+inline uint32_t text_length(rc::Cpu& c, gaddr<const char> text) { return static_cast<uint32_t>(Bytes(c, text).str().size()); }
 inline void text_clear(rc::Cpu& c) { temp_str(c).bytes()[0] = 0; }
-inline void text_add(rc::Cpu& c, uint32_t s) { Bytes(c, temp_str(c).addr).strcat(Bytes(c, s)); }
+inline void text_add(rc::Cpu& c, gaddr<const char> s) { civ3::bytes_of(temp_str(c)).strcat(Bytes(c, s)); }
 inline void text_add_number(rc::Cpu& c, int32_t v) {
 	char digits[12];
 	*std::to_chars(digits, digits + 11, v).ptr = 0;
-	Bytes(c, temp_str(c).addr).strcat(digits);
+	civ3::bytes_of(temp_str(c)).strcat(digits);
 }
 
 // The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
@@ -43,30 +43,31 @@ inline void style_red(rc::Cpu& c, uint32_t depth, Surface surface) { set_style(c
 inline void style_chosen(rc::Cpu& c, uint32_t depth, Surface surface) { set_style(c, depth, surface, 0x800001d7u); }
 inline void style_lit(rc::Cpu& c, uint32_t depth, Surface surface) { set_style(c, depth, surface, 0x80005960u); }
 
-inline uint32_t get_font(rc::Cpu& c, uint32_t depth, uint32_t size) { return civ3::ui::font_get_at(c, depth, size, 0, 0).addr; }
+inline DrawingFont get_font(rc::Cpu& c, uint32_t depth, uint32_t size) { return civ3::ui::font_get_at(c, depth, size, 0, 0); }
 
 // temp_str drawn with `font`.
-inline void draw_text_at(rc::Cpu& c, uint32_t depth, Surface surface, uint32_t font, uint32_t x, uint32_t y) {
+inline void draw_text_at(rc::Cpu& c, uint32_t depth, Surface surface, DrawingFont font, uint32_t x, uint32_t y) {
 	civ3::direct_at<civ3::engine::surface_draw_text_at>(c, depth, surface,
-		civ3::DrawingFont(c, font), civ3::temp_str(c).addr, x, y,
-		static_cast<int32_t>(text_length(c, civ3::temp_str(c).addr)));
+		font, civ3::temp_str(c).ptr(), x, y,
+		static_cast<int32_t>(text_length(c, civ3::temp_str(c).ptr())));
 }
-inline void draw_text_rect(rc::Cpu& c, uint32_t depth, Surface surface, uint32_t font, uint32_t rect) {
+inline void draw_text_rect(rc::Cpu& c, uint32_t depth, Surface surface, DrawingFont font, UiRect rect) {
 	civ3::direct_at<civ3::engine::surface_draw_text_rect_with_font>(c, depth, surface,
-		civ3::DrawingFont(c, font), civ3::temp_str(c).addr, civ3::Clip(c, rect),
-		static_cast<int32_t>(text_length(c, civ3::temp_str(c).addr)));
+		font, civ3::temp_str(c).ptr(), rect.as<Clip>(),
+		static_cast<int32_t>(text_length(c, civ3::temp_str(c).ptr())));
 }
 
 // temp_str cut, with "...", until the surface's font draws it in 60 pixels.
 inline void fit_text(rc::Cpu& c, uint32_t depth, Surface surface) {
 	const auto width = [&] { return static_cast<int32_t>(civ3::direct_at<civ3::engine::surface_text_width>(c, depth,
-		surface, civ3::temp_str(c).addr)); };
+		surface, civ3::temp_str(c).ptr())); };
 	if (width() <= 0x3c) return;
-	uint32_t end = civ3::temp_str(c).addr + text_length(c, civ3::temp_str(c).addr);
+	gaddr<char> end = civ3::temp_str(c).ptr() + text_length(c, civ3::temp_str(c).ptr());
 	do {
-		Bytes(c, end--).at<uint8_t>(0) = 0;
+		Bytes(c, end).at<uint8_t>(0) = 0;
+		end -= 1;
 	} while (width() > 0x3c);
-	Bytes(c, temp_str(c).addr).strcat(source_literals::str_ellipsis.get());
+	civ3::bytes_of(temp_str(c)).strcat(source_literals::str_ellipsis.get());
 }
 
 inline int32_t me(rc::Cpu& c) { return civ3::the_main_screen(c).screen_player().get(); }
@@ -80,15 +81,15 @@ inline bool debug_bit(rc::Cpu& c, uint32_t depth, uint32_t bit) {
 }
 
 
-inline uint32_t unit_icon(rc::Cpu& c, uint32_t depth, int32_t type, int32_t owner) {
+inline Sprite unit_icon(rc::Cpu& c, uint32_t depth, int32_t type, int32_t owner) {
 	const int32_t index = civ3::direct_at<civ3::units::icon_index>(c, depth, type, owner, 0);
-	return the_unit_icons(c)[static_cast<uint32_t>(index)].addr;
+	return the_unit_icons(c)[static_cast<uint32_t>(index)];
 }
 
 // A unit's picture given its owner's colours: the scheme's palette read into
 // `palette` (0x100 bytes of the frame) and set on the sprite's surface.
-inline void give_owner_palette(rc::Cpu& c, uint32_t depth, int32_t owner, uint32_t sprite, uint32_t palette) {
-	recolour_icon(c, depth, player_palette(c, player(c, owner).colour()), Sprite(c, sprite), palette);
+inline void give_owner_palette(rc::Cpu& c, uint32_t depth, int32_t owner, Sprite sprite, gaddr<uint8_t> palette) {
+	recolour_icon(c, depth, player_palette(c, player(c, owner).colour()), sprite, palette);
 }
 
 } // namespace civ3::ui::military

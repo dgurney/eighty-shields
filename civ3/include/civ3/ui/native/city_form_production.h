@@ -2,9 +2,13 @@
 
 #include "civ3/guest/native.h"
 
+namespace civ3 {
+struct City;
+}
+
 namespace civ3::ui {
 
-uint32_t city_form_queue_choose(rc::Cpu& c);
+City city_form_queue_choose(rc::Cpu& c);
 
 } // namespace civ3::ui
 
