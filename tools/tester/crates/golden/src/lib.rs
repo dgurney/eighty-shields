@@ -27,10 +27,10 @@ use std::path::{Path, PathBuf};
 pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessions=<session>,...] [--memory] [--unset] [build dir [save dir]]
            golden list [--audit]
            golden audit [--verdict] [--no-cache] [--sessions=<session>,...] <build> <out>
-           golden check [--by-memory] [--no-scribble] [--sessions=<session>,...] [--no-build] [--keep=<dir>] [<build> | <build with overrides> <build without>...]
+           golden check [--oracle=<build>] [--by-memory] [--no-scribble] [--sessions=<session>,...] [--no-build] [--keep=<dir>] [<build> | <build with overrides> <build without>...]
            golden seeds [--seeds=<n>] [--first=<k>] [<build> | <build with overrides> <build without>...]
            golden mp [--sessions=<session>,...] [--game=<game>:<executable>]... [--keep=<dir>] [build dir]
-           golden mp check [--sessions=<session>,...] [--no-build] [--no-scribble] [build dir]
+           golden mp check [--oracle=<build>] [--sessions=<session>,...] [--no-build] [--no-scribble] [build dir]
            golden mp list
            golden record [--no-build] [--no-scribble] [build dir]
            golden verify [--sp-only [--first-failure] | --mp-only] [--sessions=<session>,...] [--no-build] [build dir]
@@ -180,7 +180,10 @@ fn builds_of(args: &[String]) -> Vec<PathBuf> {
 
 /// `golden check`, by a library call for `civ3-tester all`.
 pub fn check_builds(builds: &[PathBuf], only: &Option<Vec<String>>, by_memory: bool, scribble: bool, keep: Option<&Path>, repo: &Path) -> Result<bool, String> {
-    let pairs = check::pairs(builds)?;
+    run_pairs(&check::pairs(builds)?, only, by_memory, scribble, keep, repo)
+}
+
+fn run_pairs(pairs: &[check::Pair], only: &Option<Vec<String>>, by_memory: bool, scribble: bool, keep: Option<&Path>, repo: &Path) -> Result<bool, String> {
     let all = sessions::load(repo)?;
     let work = Work::new();
     let mut failed = false;
@@ -188,7 +191,7 @@ pub fn check_builds(builds: &[PathBuf], only: &Option<Vec<String>>, by_memory: b
         let mut o = base_options(repo, &work.0.join(k.to_string()));
         std::fs::create_dir_all(&o.work).map_err(|e| e.to_string())?;
         // Each build plays the install it was configured with.
-        if let Some(g) = check::cached(&builds[if builds.len() == 1 { 0 } else { 2 * k }], "CIV3_DIR") {
+        if let Some(g) = check::cached(pair.on.parent().unwrap(), "CIV3_DIR") {
             o.game = g.into();
         }
         make_dirs(&o.logs);
@@ -206,6 +209,7 @@ pub fn check_builds(builds: &[PathBuf], only: &Option<Vec<String>>, by_memory: b
 fn check_cmd(argv: &[String]) -> i32 {
     let (mut by_memory, mut build_first, mut scribble) = (false, true, true);
     let mut only = None;
+    let mut oracle = None;
     let mut keep = None;
     let mut positional = Vec::new();
     for a in argv {
@@ -214,7 +218,9 @@ fn check_cmd(argv: &[String]) -> i32 {
             "--no-build" => build_first = false,
             "--no-scribble" => scribble = false,
             _ => {
-                if let Some(v) = a.strip_prefix("--sessions=") {
+                if let Some(v) = a.strip_prefix("--oracle=") {
+                    oracle = Some(absolute(v));
+                } else if let Some(v) = a.strip_prefix("--sessions=") {
                     only = Some(names_of(v));
                 } else if let Some(v) = a.strip_prefix("--keep=") {
                     keep = Some(absolute(v));
@@ -229,14 +235,13 @@ fn check_cmd(argv: &[String]) -> i32 {
     // The guard's fill is memory that the memory hashes cover.
     let scribble = scribble && !by_memory;
     let builds = builds_of(&positional);
-    if let Err(e) = check::pairs(&builds) {
-        die(&e);
-    }
+    let pairs = check::comparison_pairs(&builds, oracle.as_deref()).unwrap_or_else(|e| die(&e));
     let mut writes: Vec<&Path> = builds.iter().map(PathBuf::as_path).collect();
+    writes.extend(oracle.as_deref());
     writes.extend(keep.as_deref());
     let lock = heavy::acquire(&format!("golden check {}", argv.join(" ")), &writes);
     let start = std::time::Instant::now();
-    let result = (if build_first { check::bring_up_to_date(&builds) } else { Ok(()) }).and_then(|()| check_builds(&builds, &only, by_memory, scribble, keep.as_deref(), &repo_root()));
+    let result = (if build_first { check::build_comparison(&builds, oracle.as_deref()) } else { Ok(()) }).and_then(|()| run_pairs(&pairs, &only, by_memory, scribble, keep.as_deref(), &repo_root()));
     heavy::release(lock);
     eprintln!("ran in {:.1}s", start.elapsed().as_secs_f64());
     match result {
@@ -251,6 +256,7 @@ fn check_cmd(argv: &[String]) -> i32 {
 #[cfg(unix)]
 pub(crate) fn mp_check_sessions(
     build: &Path,
+    oracle: Option<&Path>,
     chosen: &[&mp::Session],
     scribble: bool,
     repo: &Path,
@@ -261,12 +267,13 @@ pub(crate) fn mp_check_sessions(
         o.game = g.into();
     }
     o.scribble = Some(scribble);
-    let (on, off) = (build.join(check::ON), build.join(check::OFF));
+    let on = build.join(check::ON);
+    let off = oracle.map_or_else(|| build.join(check::OFF), |b| b.join(check::ON));
     let mut plays = Vec::new();
     for s in chosen {
         for (tag, exes) in mp::variants(&on, &off, s.games) {
             let k = plays.len();
-            plays.push(mp::Play { session: s, exes, tag: tag.to_owned(), port: mp::port_base(k) });
+            plays.push(mp::Play { session: s, exes, paired: oracle.is_some(), tag: tag.to_owned(), port: mp::port_base(k) });
         }
     }
     let results = mp::play_all(&plays, &o, o.jobs);
@@ -312,7 +319,12 @@ pub(crate) fn mp_check_sessions(
                 }
             }
         }
-        println!("{}: {}", s.name, if three.iter().all(|r| r.is_ok()) && first.is_some() { "with, without and mixed played" } else { "FAILED" });
+        let variants = if oracle.is_some() { "candidate, oracle and mixed" } else { "with, without and mixed" };
+        if three.iter().all(Result::is_ok) {
+            println!("{}: {variants} played", s.name);
+        } else {
+            println!("{}: FAILED", s.name);
+        }
         if let Some(lines) = first {
             recorded.insert(s.name.clone(), lines);
         }
@@ -325,6 +337,11 @@ pub(crate) fn mp_check_sessions(
 /// session's lines and what differs; false where anything does or a play failed.
 #[cfg(unix)]
 pub fn mp_check(build: &Path, only: &Option<Vec<String>>, scribble: bool, repo: &Path) -> Result<bool, String> {
+    mp_check_builds(build, None, only, scribble, repo)
+}
+
+#[cfg(unix)]
+fn mp_check_builds(build: &Path, oracle: Option<&Path>, only: &Option<Vec<String>>, scribble: bool, repo: &Path) -> Result<bool, String> {
     let all = mp::load(repo)?;
     let chosen: Vec<&mp::Session> = all.iter().filter(|s| only.as_ref().is_none_or(|n| n.contains(&s.name))).collect();
     if let Some(names) = only {
@@ -334,7 +351,7 @@ pub fn mp_check(build: &Path, only: &Option<Vec<String>>, scribble: bool, repo: 
             }
         }
     }
-    Ok(mp_check_sessions(build, &chosen, scribble, repo)?.0)
+    Ok(mp_check_sessions(build, oracle, &chosen, scribble, repo)?.0)
 }
 
 #[cfg(unix)]
@@ -351,6 +368,7 @@ fn mp_cmd(argv: &[String]) -> i32 {
     let argv = if checking { &argv[1..] } else { argv };
     let (mut build_first, mut scribble) = (true, true);
     let (mut only, mut keep) = (None, None);
+    let mut oracle = None;
     let mut swaps: Vec<(char, PathBuf)> = Vec::new();
     let mut positional = Vec::new();
     for a in argv {
@@ -358,7 +376,10 @@ fn mp_cmd(argv: &[String]) -> i32 {
             "--no-build" => build_first = false,
             "--no-scribble" => scribble = false,
             _ => {
-                if let Some(v) = a.strip_prefix("--sessions=") {
+                if let Some(v) = a.strip_prefix("--oracle=") {
+                    if !checking { die(USAGE); }
+                    oracle = Some(absolute(v));
+                } else if let Some(v) = a.strip_prefix("--sessions=") {
                     only = Some(names_of(v));
                 } else if let Some(v) = a.strip_prefix("--keep=") {
                     keep = Some(absolute(v));
@@ -375,14 +396,16 @@ fn mp_cmd(argv: &[String]) -> i32 {
             }
         }
     }
+    if positional.len() > 1 { die(USAGE); }
     let build = absolute(positional.first().map_or("build", |s| s));
     let mut writes = vec![build.as_path()];
+    writes.extend(oracle.as_deref());
     writes.extend(keep.as_deref());
     let lock = heavy::acquire(&format!("golden mp {}", argv.join(" ")), &writes);
     let start = std::time::Instant::now();
     let code = if checking {
-        let result = (if build_first { check::bring_up_to_date(std::slice::from_ref(&build)) } else { Ok(()) })
-            .and_then(|()| mp_check(&build, &only, scribble, &repo));
+        let result = (if build_first { check::build_comparison(std::slice::from_ref(&build), oracle.as_deref()) } else { Ok(()) })
+            .and_then(|()| mp_check_builds(&build, oracle.as_deref(), &only, scribble, &repo));
         match result {
             Ok(same) => i32::from(!same),
             Err(e) => die(&e),
@@ -411,7 +434,7 @@ fn mp_cmd(argv: &[String]) -> i32 {
                         exes[g] = exe.clone();
                     }
                 }
-                mp::Play { session: s, exes, tag: String::new(), port: mp::port_base(k) }
+                mp::Play { session: s, exes, paired: false, tag: String::new(), port: mp::port_base(k) }
             })
             .collect();
         let mut failed = false;
@@ -749,5 +772,17 @@ pub fn command(argv: &[String]) -> Option<i32> {
         #[cfg(unix)]
         "control" => Some(control::main(rest)),
         _ => None,
+    }
+}
+
+pub fn cli() {
+    panics::exit_on_panic();
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    match command(&argv) {
+        Some(code) => std::process::exit(code),
+        None => {
+            eprintln!("{}", USAGE);
+            std::process::exit(2)
+        }
     }
 }

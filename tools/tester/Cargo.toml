@@ -1,27 +1,5 @@
 [workspace]
-members = [
-    "crates/engine",
-    "crates/gen",
-    "crates/gen-config",
-    "crates/gen-stubs",
-    "crates/gen-checks",
-    "crates/gen-world",
-    "crates/gen-core",
-    "crates/gen-rules",
-    "crates/gen-maps",
-    "crates/gen-files",
-    "crates/gen-dedicated",
-    "crates/gen-units",
-    "crates/gen-cities",
-    "crates/gen-moves",
-    "crates/gen-engine",
-    "crates/gen-controls",
-    "crates/gen-ui",
-    "crates/gen-jgl",
-    "crates/recomp",
-    "crates/tester",
-    "crates/golden",
-]
+members = ["crates/golden"]
 resolver = "3"
 
 [workspace.package]
@@ -29,29 +7,7 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
-iced-x86 = { version = "=1.21.0", default-features = false, features = ["std", "decoder", "encoder", "instr_info"] }
 libc = "0.2"
-regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
-civ3-recomp = { path = "crates/recomp" }
-civ3-engine = { path = "crates/engine" }
-civ3-golden = { path = "crates/golden" }
-civ3-gen = { path = "crates/gen" }
-civ3-gen-config = { path = "crates/gen-config" }
-civ3-gen-stubs = { path = "crates/gen-stubs" }
-civ3-gen-checks = { path = "crates/gen-checks" }
-civ3-gen-world = { path = "crates/gen-world" }
-civ3-gen-core = { path = "crates/gen-core" }
-civ3-gen-rules = { path = "crates/gen-rules" }
-civ3-gen-maps = { path = "crates/gen-maps" }
-civ3-gen-files = { path = "crates/gen-files" }
-civ3-gen-dedicated = { path = "crates/gen-dedicated" }
-civ3-gen-units = { path = "crates/gen-units" }
-civ3-gen-cities = { path = "crates/gen-cities" }
-civ3-gen-moves = { path = "crates/gen-moves" }
-civ3-gen-engine = { path = "crates/gen-engine" }
-civ3-gen-controls = { path = "crates/gen-controls" }
-civ3-gen-ui = { path = "crates/gen-ui" }
-civ3-gen-jgl = { path = "crates/gen-jgl" }
 
 [profile.release]
 opt-level = 3
@@ -59,7 +15,3 @@ debug = "line-tables-only"
 panic = "abort"
 incremental = false
 codegen-units = 64
-
-# The driver's loops call across its modules: one unit, for what little it costs.
-[profile.release.package.civ3-engine]
-codegen-units = 1

@@ -9,6 +9,17 @@ from that layer. **Game logic must be exactly the original's**, bugs
 included, as far as the game is concerned: not its memory layout, nor the
 bytes it never sets (`docs/ROADMAP.md`, goal 1).
 
+## Native branch
+
+On `native`, CMake compiles the hand-written functions and the module
+descriptors under `src/bindings/`. The function addresses and globals come
+from each module's `overrides.toml`. The import maps name the DLL, symbol,
+address slot and any callable import entry. Python exposes these source
+maps to C++ at configure time. The runtime and HLE still map and bind the
+original data while the guest backing is replaced. The reference build
+described below lives on `main`. See `docs/testing.md`, “Comparing the native
+branch with main”, for the two-build check.
+
 ## Approach: static recompilation
 
 A static recompiler (`tools/tester/crates/recomp`, Rust) translates every function

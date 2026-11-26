@@ -37,7 +37,7 @@ if(NOT CMAKE_BUILD_TYPE)
 	set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
 
-# The game's own files are the input to the recompiler. Point this at a Civ3
+# The runtime maps data from the installed images. Point this at a Civ3
 # Complete install (the directory that contains Conquests/): by default the
 # checkout's game_gog/ (tools/extract-gog.sh).
 set(CIV3_DIR "${CMAKE_SOURCE_DIR}/game_gog" CACHE PATH "Civilization III Complete install directory")
@@ -49,13 +49,9 @@ foreach(f ${CIV3_EXE} ${CIV3_JGL})
 	endif()
 endforeach()
 
-# The recompiler's metadata was made from one Civ3Conquests.exe, GOG's.
-set(CIV3_METADATA "${CMAKE_SOURCE_DIR}/tools/tester/data")
+# The guest data backing uses the GOG 1.22 images.
 file(MD5 "${CIV3_EXE}" exe_md5)
-# Its header holds the MD5's digits at offset 4 (tools/tester/crates/recomp/src/metadata.rs).
-file(READ "${CIV3_METADATA}/Civ3Conquests.exe.meta" known_md5 OFFSET 4 LIMIT 32)
-# file(READ) ends what it reads with a newline when it stops before the end.
-string(STRIP "${known_md5}" known_md5)
+set(known_md5 "31c147c03035714c28e3512e5b71cfc6")
 if(NOT exe_md5 STREQUAL known_md5)
 	message(FATAL_ERROR "${CIV3_EXE} (MD5 ${exe_md5}) is not the supported Civ3Conquests.exe: "
 		"the GOG release of Civilization III Complete (Conquests 1.22), MD5 ${known_md5}")
@@ -219,9 +215,7 @@ include(cmake/Dependencies.cmake)
 # builds, and the instrumented game playing the sessions). After a change,
 # the instrumented build, the sessions and every object of the release run
 # again, as the profile is of the code that changed.
-set(CIV3_GENERATED_OPT -O2)
 if(CIV3_RELEASE)
-	set(CIV3_GENERATED_OPT -O3)
 	add_compile_options(-O3)
 	include(CheckIPOSupported)
 	check_ipo_supported(RESULT ipo OUTPUT ipo_error LANGUAGES C CXX)
@@ -402,53 +396,29 @@ option(CIV3_STACK_AUDIT "Log reads of dead stack and of registers other function
 # Coverage (docs/ARCHITECTURE.md, "Testing aids"): every function counts its
 # calls, which CIV3R_COVERAGE=<file> writes at exit, for finding the code
 # the golden master's sessions run.
-option(CIV3_COVERAGE "Count the calls of each recompiled and hand-written function" OFF)
-# The shadow check (docs/ARCHITECTURE.md, "Testing aids"): the hand-written
-# functions' originals are recompiled too, and each call of those that
-# CIV3R_SHADOW names runs the original in a fork of the game and compares
-# what the two leave (civ3/state/shadow.cpp). Slow where it shadows; for
-# finding where a hand-written function differs in the golden master's
-# sessions.
-option(CIV3_SHADOW "Run the originals of chosen hand-written functions beside them and compare" OFF)
-if(CIV3_SHADOW AND WIN32)
-	message(FATAL_ERROR "CIV3_SHADOW needs fork(), which Windows lacks: build the shadow check on Linux or macOS.")
-endif()
+option(CIV3_COVERAGE "Count calls of the hand-written functions" OFF)
 # The warnings of the hand-written code, which fail the build: a warning
 # there has hidden a bug that only one host's build compiles (an is_dir
-# that called itself in the POSIX build). The generated code is built
-# without warnings (below).
+# that called itself in the POSIX build).
 option(CIV3_WERROR "Fail the build on warnings in hand-written code" ON)
 set(CIV3_WARNINGS -Wall -Wextra)
 if(CIV3_WERROR)
 	list(APPEND CIV3_WARNINGS -Werror)
 endif()
-include(cmake/Recompile.cmake)
-
-# Hand-written functions (civ3/) take the place of the recompiled ones that
-# civ3/overrides.toml lists. Without them the game is all recompiled code,
-# the reference that golden-master differences can be bisected against.
-option(CIV3_OVERRIDES "Use the hand-written functions of civ3/ instead of the recompiled ones" ON)
-# What the audits and coverage add to the code differs with the overrides, so
-# their builds generate what one build needs. Otherwise the recompiler writes
-# the code of both, most of it common to them (tools/tester/crates/recomp/src/emit.rs).
-if(CIV3_STACK_AUDIT OR CIV3_COVERAGE OR CIV3_SHADOW)
-	set(civ3_one_build TRUE)
-else()
-	set(civ3_one_build FALSE)
-endif()
-# jgl.dll's hand-written functions (jgl/) are listed in jgl/overrides.toml in
-# the same way.
-if(CIV3_OVERRIDES OR NOT civ3_one_build)
-	recompile_module(civ3 "${CIV3_EXE}" "${CIV3_METADATA}/Civ3Conquests.exe.meta"
-		OVERRIDES "${CMAKE_SOURCE_DIR}/civ3/overrides.toml")
-	recompile_module(jgl "${CIV3_JGL}" "${CIV3_METADATA}/jgl.dll.meta"
-		OVERRIDES "${CMAKE_SOURCE_DIR}/jgl/overrides.toml")
-else()
-	recompile_module(civ3 "${CIV3_EXE}" "${CIV3_METADATA}/Civ3Conquests.exe.meta"
-		NAMES "${CMAKE_SOURCE_DIR}/civ3/overrides.toml")
-	recompile_module(jgl "${CIV3_JGL}" "${CIV3_METADATA}/jgl.dll.meta"
-		NAMES "${CMAKE_SOURCE_DIR}/jgl/overrides.toml")
-endif()
+# Compile the source dispatch tables against the same address map as the
+# hand-written functions. No game instructions are read by this step.
+find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
+set(bindings "${CMAKE_SOURCE_DIR}/src/bindings")
+set(interface_dir "${CMAKE_BINARY_DIR}/generated")
+foreach(module civ3 jgl)
+	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+		"${bindings}/interfaces.py" "${bindings}/${module}-imports.txt"
+		"${CMAKE_SOURCE_DIR}/${module}/overrides.toml")
+	execute_process(COMMAND "${Python3_EXECUTABLE}" "${bindings}/interfaces.py"
+		"${module}" "${CMAKE_SOURCE_DIR}" "${interface_dir}"
+		COMMAND_ERROR_IS_FATAL ANY)
+	configure_file("${bindings}/module.cpp.in" "${interface_dir}/${module}_module.cpp" @ONLY)
+endforeach()
 
 # Never fuse multiplies and adds: GCC does it by default in GNU modes and Clang
 # in all modes, and it would change the game's x87 arithmetic and the
@@ -473,32 +443,15 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$" AND CMAKE_SYSTEM_NAM
 	message(WARNING "ARM64 Linux builds have run under qemu-user only; on hardware only macOS has (docs/ARCHITECTURE.md, \"Host CPU\").")
 endif()
 
-# Generated code: always optimised, since even debug builds need playable
-# speed. Its warnings are about patterns in the original machine code (unused
-# labels and values), so they are silenced.
 # What the game's arithmetic needs of any compiler: signed overflow wraps as x86's
 # does (surface_render_text_run's has one that Clang otherwise folds away), and
 # rc::f2xm1's pow stays pow, which Clang otherwise turns into exp2 and another
 # result. Not the HLE's: its pixel loops have no use for either.
 set(CIV3_GAME_FLAGS -fwrapv -fno-builtin-pow)
-function(generated_library name)
-	add_library(${name} OBJECT ${ARGN})
-	target_include_directories(${name} PRIVATE runtime/include ${RECOMP_OUT}/civ3 ${RECOMP_OUT}/jgl)
-	target_compile_options(${name} PRIVATE -w ${CIV3_GENERATED_OPT} -fno-strict-aliasing ${CIV3_GAME_FLAGS})
-endfunction()
-# The generated code in three parts (tools/tester/crates/recomp/src/emit.rs):
-# what a build with the overrides and one without compile alike (the import
-# thunks; with the overrides off and one build, every function); the build's
-# module (its table of functions, and with the overrides the names of the
-# hand-written functions and the dropped libraries' traps); and the recompiled
-# originals with their table, which the build without overrides runs in their
-# place.
-generated_library(generated_shared ${CIV3_GENERATED_SOURCES} ${JGL_GENERATED_SOURCES})
-# Compiled only for an executable that takes them.
-generated_library(generated_module EXCLUDE_FROM_ALL ${CIV3_WITH_SOURCES} ${JGL_WITH_SOURCES})
-if(CIV3_WITHOUT_SOURCES)
-	generated_library(generated_originals EXCLUDE_FROM_ALL ${CIV3_WITHOUT_SOURCES} ${JGL_WITHOUT_SOURCES})
-endif()
+add_library(native_modules OBJECT
+	${interface_dir}/civ3_module.cpp ${interface_dir}/jgl_module.cpp)
+target_include_directories(native_modules PRIVATE runtime/include ${bindings})
+target_compile_options(native_modules PRIVATE ${CIV3_WARNINGS})
 
 add_library(rcruntime STATIC
 	runtime/src/audit.cpp
@@ -556,104 +509,49 @@ function(game_executable name)
 		# The application manifest: UTF-8 narrow strings (src/win32/civ3remaster.manifest).
 		target_sources(${name} PRIVATE src/win32/civ3remaster.manifest)
 	endif()
-	target_link_libraries(${name} PRIVATE generated_shared hle rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype)
-	target_include_directories(${name} PRIVATE ${RECOMP_OUT}/civ3 ${RECOMP_OUT}/jgl)
+	target_link_libraries(${name} PRIVATE native_modules hle rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype)
+	target_include_directories(${name} PRIVATE ${interface_dir} ${bindings})
 	target_compile_options(${name} PRIVATE ${CIV3_WARNINGS})
 	# Exported symbols give trap backtraces the generated function names.
 	set_target_properties(${name} PROPERTIES ENABLE_EXPORTS ON)
 endfunction()
 game_executable(Civ3Remaster)
-if(CIV3_OVERRIDES OR civ3_one_build)
-	target_link_libraries(Civ3Remaster PRIVATE generated_module)
-else()
-	target_link_libraries(Civ3Remaster PRIVATE generated_originals)
-endif()
-# The golden master's other half beside the game, sharing its objects: not
-# built unless asked for by name (tools/tester/crates/golden).
-if(CIV3_OVERRIDES AND NOT civ3_one_build)
-	game_executable(Civ3RemasterWithout EXCLUDE_FROM_ALL)
-	target_link_libraries(Civ3RemasterWithout PRIVATE generated_originals)
-endif()
-# Hand-written game code. It builds against rc/guest.h only, as it also runs
-# in the recompiler's tester (civ3/include/civ3/guest/override.h), and the
-# game's named globals and imports, which the recompiler writes to
-# civ3_names.h.
-if(CIV3_OVERRIDES)
-	target_sources(Civ3Remaster PRIVATE src/game_start.cpp)
-	target_include_directories(Civ3Remaster PRIVATE civ3/include)
-	target_compile_definitions(Civ3Remaster PRIVATE CIV3_NATIVE_STARTUP)
-	# The files are the recompiler's list, which the tester builds too; the
-	# glob only makes adding or removing one configure again.
-	file(GLOB_RECURSE civ3_files CONFIGURE_DEPENDS civ3/*.cpp)
-	execute_process(COMMAND "${RECOMP}" handwritten-sources "${CMAKE_SOURCE_DIR}"
-		OUTPUT_VARIABLE CIV3_SOURCES OUTPUT_STRIP_TRAILING_WHITESPACE
-		RESULT_VARIABLE rv)
-	if(NOT rv EQUAL 0)
-		message(FATAL_ERROR "listing the hand-written sources failed")
-	endif()
-	string(REPLACE "\n" ";" CIV3_SOURCES "${CIV3_SOURCES}")
-	add_library(handwritten OBJECT ${CIV3_SOURCES})
-	target_include_directories(handwritten PRIVATE runtime/include civ3/include platform/include ${RECOMP_OUT}/civ3)
-	target_precompile_headers(handwritten PRIVATE <civ3/pch.h>)
-	target_compile_options(handwritten PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
-	target_link_libraries(Civ3Remaster PRIVATE handwritten platform)
-	# jgl.dll's, which builds against its own names (jgl_names.h), not the
-	# exe's.
-	file(GLOB_RECURSE jgl_files CONFIGURE_DEPENDS jgl/*.cpp)
-	execute_process(COMMAND "${RECOMP}" handwritten-sources "${CMAKE_SOURCE_DIR}" jgl.dll
-		OUTPUT_VARIABLE JGL_SOURCES OUTPUT_STRIP_TRAILING_WHITESPACE
-		RESULT_VARIABLE rv)
-	if(NOT rv EQUAL 0)
-		message(FATAL_ERROR "listing jgl.dll's hand-written sources failed")
-	endif()
-	string(REPLACE "\n" ";" JGL_SOURCES "${JGL_SOURCES}")
-	add_library(handwritten_jgl OBJECT ${JGL_SOURCES})
-	target_include_directories(handwritten_jgl PRIVATE runtime/include civ3/include jgl/include platform/include ${RECOMP_OUT}/jgl)
-	target_compile_options(handwritten_jgl PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
-	target_link_libraries(Civ3Remaster PRIVATE handwritten_jgl)
-endif()
+target_sources(Civ3Remaster PRIVATE src/game_start.cpp)
+target_include_directories(Civ3Remaster PRIVATE civ3/include)
+target_compile_definitions(Civ3Remaster PRIVATE CIV3_NATIVE_STARTUP)
+foreach(module civ3 jgl)
+	file(GLOB_RECURSE sources CONFIGURE_DEPENDS "${module}/*.cpp")
+	list(FILTER sources EXCLUDE REGEX "/${module}/(state|test)/")
+	add_library(handwritten_${module} OBJECT ${sources})
+	target_include_directories(handwritten_${module} PRIVATE runtime/include civ3/include
+		${module}/include platform/include ${interface_dir} ${bindings})
+	target_compile_options(handwritten_${module} PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
+	target_link_libraries(Civ3Remaster PRIVATE handwritten_${module})
+endforeach()
+target_precompile_headers(handwritten_civ3 PRIVATE <civ3/pch.h>)
+target_link_libraries(Civ3Remaster PRIVATE platform)
 # The golden master's state hash by value (civ3/state/value_hash.cpp), a
 # testing aid that builds without overrides too: it walks the typed views,
 # with the game's globals.
 # The debug overlay's view of the game (civ3/state/debug_probe.cpp) builds
 # with it, for the same reasons.
 add_library(valuehash OBJECT civ3/state/value_hash.cpp civ3/state/debug_probe.cpp)
-target_include_directories(valuehash PRIVATE civ3/include hle/include ${RECOMP_OUT}/civ3)
+target_include_directories(valuehash PRIVATE civ3/include hle/include ${interface_dir} ${bindings})
 if(CIV3_DEBUG_OVERLAY)
 	target_compile_definitions(valuehash PRIVATE CIV3R_DEBUG_OVERLAY)
 endif()
 target_link_libraries(valuehash PRIVATE platform)
 target_compile_options(valuehash PRIVATE ${CIV3_WARNINGS})
 target_link_libraries(Civ3Remaster PRIVATE valuehash)
-if(TARGET Civ3RemasterWithout)
-	target_link_libraries(Civ3RemasterWithout PRIVATE valuehash)
-endif()
-# The game's code and everything that touches guest memory under it, and so
-# the tests that link the runtime.
 if(CIV3_STACK_AUDIT)
-	target_compile_definitions(rcruntime PUBLIC RC_STACK_AUDIT)
-	target_compile_definitions(generated_shared PRIVATE RC_STACK_AUDIT)
-	target_compile_definitions(generated_module PRIVATE RC_STACK_AUDIT)
-	if(CIV3_OVERRIDES)
-		target_compile_definitions(handwritten PRIVATE RC_STACK_AUDIT)
-		target_compile_definitions(handwritten_jgl PRIVATE RC_STACK_AUDIT)
-	endif()
+	foreach(t rcruntime native_modules handwritten_civ3 handwritten_jgl)
+		target_compile_definitions(${t} PUBLIC RC_STACK_AUDIT)
+	endforeach()
 endif()
-if(CIV3_COVERAGE AND CIV3_OVERRIDES)
-	target_compile_definitions(handwritten PRIVATE CIV3_COVERAGE)
-	target_compile_definitions(handwritten_jgl PRIVATE CIV3_COVERAGE)
-endif()
-if(CIV3_SHADOW AND CIV3_OVERRIDES)
-	target_compile_definitions(handwritten PRIVATE CIV3_SHADOW)
-	target_compile_definitions(handwritten_jgl PRIVATE CIV3_SHADOW)
-	# The paths of the original's copy (rc::in_shadow_copy), in the runtime,
-	# the platform and the HLE.
-	target_compile_definitions(rcruntime PUBLIC CIV3_SHADOW)
-	add_library(shadow OBJECT civ3/state/shadow.cpp civ3/state/shadow_known.cpp)
-	target_include_directories(shadow PRIVATE civ3/include hle/include ${RECOMP_OUT}/civ3)
-	target_link_libraries(shadow PRIVATE rcruntime platform SDL3::SDL3)
-	target_compile_options(shadow PRIVATE ${CIV3_WARNINGS})
-	target_link_libraries(Civ3Remaster PRIVATE shadow)
+if(CIV3_COVERAGE)
+	foreach(t native_modules handwritten_civ3 handwritten_jgl)
+		target_compile_definitions(${t} PRIVATE CIV3_COVERAGE)
+	endforeach()
 endif()
 
 # Drop-in install: `cmake --install build --strip --prefix "<install>/Conquests"`
@@ -696,40 +594,8 @@ if(IOS)
 endif()
 enable_testing()
 set(CIV3_CXX_COMPILER_ID "${CMAKE_CXX_COMPILER_ID}" CACHE INTERNAL "Compiler family for the golden gate")
-# The build with overrides compiles no recompiled function of either module,
-# the dropped libraries' functions that data holds are waived, and the
-# hand-written code's declarations, needed_by and proven waits bear out
-# overrides.toml (recomp report --check).
-add_test(NAME report_check COMMAND "${RECOMP}" report "${CIV3_EXE}" --check)
-add_test(NAME report_check_jgl COMMAND "${RECOMP}" report "${CIV3_JGL}" --check)
-# The strings and constants that hand-written code holds in source are the
-# images' bytes (civ3/include/civ3/guest/literal.h).
-if(CIV3_OVERRIDES)
-	add_test(NAME source_literals COMMAND Civ3Remaster --game-dir "${CIV3_DIR}" --check-literals)
-endif()
-# The tester's limits and narrowed inputs cite the game's code that bounds them,
-# or are the baseline's from before the check (recomp evidence, #391), and its
-# reached marks the code that reaches their values (#393).
-add_test(NAME evidence COMMAND "${RECOMP}" evidence "${CIV3_EXE}" "${CIV3_JGL}")
-# One name per address and one address per name, in overrides.toml, the
-# metadata, the tester's tables and the hand-written code's constants (recomp
-# names, tools/tester/crates/recomp/src/unique.rs).
-add_test(NAME names_unique COMMAND "${RECOMP}" names "${CIV3_EXE}")
-# The generated data files (kept.toml, ranges.bin, the .meta files) are their
-# generators' (recomp sealed), and git merges them with their generators
-# (tools/hooks/merge-driver), as a temporary repository shows (#398).
-add_test(NAME sealed COMMAND "${RECOMP}" sealed)
-if(NOT WIN32)
-	add_test(NAME merge_drivers COMMAND bash "${CMAKE_SOURCE_DIR}/tools/tests/merge_test.sh" "${RECOMP}" "${CIV3_EXE}")
-	set_tests_properties(merge_drivers PROPERTIES LABELS original_reference)
-endif()
-# The second gate runs independently of these checks on the original images
-# and recompiler metadata. Keep them in the differential gate until #445.
-set_tests_properties(report_check report_check_jgl evidence names_unique sealed
-	PROPERTIES LABELS original_reference)
-if(CIV3_OVERRIDES)
-	set_tests_properties(source_literals PROPERTIES LABELS original_reference)
-endif()
+add_test(NAME source_literals COMMAND Civ3Remaster --game-dir "${CIV3_DIR}" --check-literals)
+set_tests_properties(source_literals PROPERTIES LABELS original_reference)
 # Hand-written code writes guest memory with the host's functions only through
 # the helpers that tell the audits (#368).
 add_executable(raw_writes_test tools/tests/raw_writes.cpp)
@@ -777,93 +643,63 @@ target_compile_definitions(view_test_arm64_paths PRIVATE RC_HOST_FLIPS_NAN_SIGN=
 	RC_HOST_ALIGNED_ATOMICS_ONLY=1)
 # Rule-logic unit tests (#460): run hand-written game logic headless on real
 # saves against expectations recorded from the original binary.
-if(CIV3_OVERRIDES)
-	set(CIV3_RULE_TEST_SOURCES
-		civ3/test/rules/combat_pilot_test.cpp
-		civ3/test/rules/combat_test.cpp
-		civ3/test/rules/city_test.cpp
-		civ3/test/rules/trade_test.cpp
-		civ3/test/rules/ai_test.cpp
-		civ3/test/rules/jgl_test.cpp
-		civ3/test/rules/network_test.cpp
-		civ3/test/rules/scenario_test.cpp
-		civ3/test/rules/engine_test.cpp
-		civ3/test/rules/ui_screens_test.cpp
-		civ3/test/rules/ui_lists_test.cpp
-		civ3/test/rules/ui_misc_test.cpp
-		civ3/test/rules/files_test.cpp
-		civ3/test/rules/remaining_test.cpp
-	)
-	add_executable(rule_tests
-		civ3/test/rules/guest_runner.cpp
-		src/game_start.cpp
-		${CIV3_RULE_TEST_SOURCES}
-	)
-	target_include_directories(rule_tests PRIVATE
-		${CMAKE_SOURCE_DIR}
-		src
-		civ3/include
-		jgl/include
-		${RECOMP_OUT}/civ3
-		${RECOMP_OUT}/jgl
-	)
-	target_link_libraries(rule_tests PRIVATE
-		generated_shared generated_module handwritten handwritten_jgl
-		hle platform rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype
-	)
-	if(CIV3_SHADOW)
-		# The shadow check records its calls' values through the value hash's
-		# ranges (ranges_call, ranges_hand_written).
-		target_link_libraries(rule_tests PRIVATE shadow valuehash)
-	endif()
-	if(CIV3_COVERAGE)
-		target_compile_definitions(rule_tests PRIVATE CIV3_COVERAGE)
-	endif()
-	target_compile_options(rule_tests PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
-	# One test per group, so that ctest runs the groups side by side; each run
-	# has its own temporary overlay. rule_tests_groups fails when the binary
-	# registers a group this list lacks.
-	set(CIV3_RULE_TEST_GROUPS ai ai_players ai_units city combat combat_pilot engine files jgl network remaining scenario trade
-		ui_lists ui_misc ui_screens)
-	foreach(group IN LISTS CIV3_RULE_TEST_GROUPS)
-		add_test(NAME rule_tests_${group}
-			COMMAND rule_tests --repo "${CMAKE_SOURCE_DIR}" --game-dir "${CIV3_DIR}" --group=${group})
-		# Rules may enter a modal loop if a fixture accidentally invokes the UI.
-		set_tests_properties(rule_tests_${group} PROPERTIES TIMEOUT 600)
-	endforeach()
-	add_test(NAME rule_tests_groups COMMAND ${CMAKE_COMMAND}
-		"-DRULE_TESTS=$<TARGET_FILE:rule_tests>" "-DGROUPS=${CIV3_RULE_TEST_GROUPS}"
-		-P "${CMAKE_SOURCE_DIR}/tools/tests/rule_groups_test.cmake")
-	set_tests_properties(rule_tests_groups PROPERTIES TIMEOUT 30)
-	add_test(NAME jgl_exit_status COMMAND ${CMAKE_COMMAND}
-		"-DRULE_TESTS=$<TARGET_FILE:rule_tests>" "-DCIV3_DIR=${CIV3_DIR}"
-		-P "${CMAKE_SOURCE_DIR}/tools/tests/jgl_exit_test.cmake")
-	set_tests_properties(jgl_exit_status PROPERTIES TIMEOUT 30)
-
-	# Reference recording build (deleted in step 5): compiles the same test
-	# sources against generated_originals with no hand-written game code.
-	if(NOT civ3_one_build)
-		add_executable(rule_tests_reference EXCLUDE_FROM_ALL
-			civ3/test/rules/guest_runner.cpp
-			${CIV3_RULE_TEST_SOURCES}
-		)
-		target_include_directories(rule_tests_reference PRIVATE
-			${CMAKE_SOURCE_DIR}
-			civ3/include
-			jgl/include
-			${RECOMP_OUT}/civ3
-			${RECOMP_OUT}/jgl
-		)
-		target_link_libraries(rule_tests_reference PRIVATE
-			generated_shared generated_originals
-			hle platform rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype
-		)
-		target_compile_definitions(rule_tests_reference PRIVATE CIV3_RULE_TEST_REFERENCE)
-		# -g0 avoids Clang emitting .debug_addr relocations for unreferenced
-		# hand-written function symbols used only as template tags.
-		target_compile_options(rule_tests_reference PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS} -g0)
-	endif()
+set(CIV3_RULE_TEST_SOURCES
+	civ3/test/rules/combat_pilot_test.cpp
+	civ3/test/rules/combat_test.cpp
+	civ3/test/rules/city_test.cpp
+	civ3/test/rules/trade_test.cpp
+	civ3/test/rules/ai_test.cpp
+	civ3/test/rules/jgl_test.cpp
+	civ3/test/rules/network_test.cpp
+	civ3/test/rules/scenario_test.cpp
+	civ3/test/rules/engine_test.cpp
+	civ3/test/rules/ui_screens_test.cpp
+	civ3/test/rules/ui_lists_test.cpp
+	civ3/test/rules/ui_misc_test.cpp
+	civ3/test/rules/files_test.cpp
+	civ3/test/rules/remaining_test.cpp
+)
+add_executable(rule_tests
+	civ3/test/rules/guest_runner.cpp
+	src/game_start.cpp
+	${CIV3_RULE_TEST_SOURCES}
+)
+target_include_directories(rule_tests PRIVATE
+	${CMAKE_SOURCE_DIR}
+	src
+	civ3/include
+	jgl/include
+	${interface_dir}
+	${bindings}
+)
+target_link_libraries(rule_tests PRIVATE
+	native_modules handwritten_civ3 handwritten_jgl
+	hle platform rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype
+)
+if(CIV3_COVERAGE)
+	target_compile_definitions(rule_tests PRIVATE CIV3_COVERAGE)
 endif()
+target_compile_options(rule_tests PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
+# One test per group, so that ctest runs the groups side by side; each run
+# has its own temporary overlay. rule_tests_groups fails when the binary
+# registers a group this list lacks.
+set(CIV3_RULE_TEST_GROUPS ai ai_players ai_units city combat combat_pilot engine files jgl network remaining scenario trade
+	ui_lists ui_misc ui_screens)
+foreach(group IN LISTS CIV3_RULE_TEST_GROUPS)
+	add_test(NAME rule_tests_${group}
+		COMMAND rule_tests --repo "${CMAKE_SOURCE_DIR}" --game-dir "${CIV3_DIR}" --group=${group})
+	# Rules may enter a modal loop if a fixture accidentally invokes the UI.
+	set_tests_properties(rule_tests_${group} PROPERTIES TIMEOUT 600)
+endforeach()
+add_test(NAME rule_tests_groups COMMAND ${CMAKE_COMMAND}
+	"-DRULE_TESTS=$<TARGET_FILE:rule_tests>" "-DGROUPS=${CIV3_RULE_TEST_GROUPS}"
+	-P "${CMAKE_SOURCE_DIR}/tools/tests/rule_groups_test.cmake")
+set_tests_properties(rule_tests_groups PROPERTIES TIMEOUT 30)
+add_test(NAME jgl_exit_status COMMAND ${CMAKE_COMMAND}
+	"-DRULE_TESTS=$<TARGET_FILE:rule_tests>" "-DCIV3_DIR=${CIV3_DIR}"
+	-P "${CMAKE_SOURCE_DIR}/tools/tests/jgl_exit_test.cmake")
+set_tests_properties(jgl_exit_status PROPERTIES TIMEOUT 30)
+
 # The 16-bit sprite draw's row copy (jgl/include/jgl/keyed.h).
 add_executable(jgl_keyed_test jgl/test/keyed_test.cpp)
 target_include_directories(jgl_keyed_test PRIVATE jgl/include)

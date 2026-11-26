@@ -80,6 +80,21 @@ pub fn pairs(builds: &[PathBuf]) -> Result<Vec<Pair>, String> {
     Ok(out)
 }
 
+pub fn comparison_pairs(builds: &[PathBuf], oracle: Option<&Path>) -> Result<Vec<Pair>, String> {
+    let Some(oracle) = oracle else { return pairs(builds) };
+    let [build] = builds else { return Err("--oracle takes one candidate build".into()) };
+    let on = build.join(ON);
+    let off = oracle.join(ON);
+    Ok(vec![Pair { label_on: on.display().to_string(), label_off: off.display().to_string(), on, off }])
+}
+
+pub fn build_comparison(builds: &[PathBuf], oracle: Option<&Path>) -> Result<(), String> {
+    let Some(oracle) = oracle else { return bring_up_to_date(builds) };
+    build_targets(&builds[0], &[ON])?;
+    if builds[0] != oracle { build_targets(oracle, &[ON])?; }
+    Ok(())
+}
+
 pub(crate) fn build_targets(build: &Path, targets: &[&str]) -> Result<(), String> {
     let status = Command::new("ninja")
         .arg("-C").arg(build).arg("-j").arg(heavy::jobs().to_string())

@@ -10,6 +10,27 @@ inside the game work (scripted input, the control socket, the hashes, the
 audits, coverage and the shadow check) is `docs/ARCHITECTURE.md`, "Testing
 aids".
 
+## Comparing the native branch with main
+
+Keep a separate checkout of `main` and its warm build. Update that checkout
+when `main` moves. From the native checkout, run both checks with the path
+to that build (here `../civ3-main/build`):
+
+```sh
+tools/tests/tool.sh golden check --oracle=../civ3-main/build build
+tools/tests/tool.sh golden mp check --oracle=../civ3-main/build build
+```
+
+Each command builds `Civ3Remaster` in both directories and runs the sessions
+against the candidate's install. The multiplayer check plays each session with
+all candidate processes, all oracle processes, and a candidate host with oracle
+peers. The harness supplies a shared network build key so they can join. The
+session for rejecting a different build still overrides its peer's key. Pass
+the same main build on both sides to check the harness itself.
+
+The native Cargo workspace builds the golden tool (`civ3-golden` and
+`civ3-tester`) with Rust. The differential tester runs in the main checkout.
+
 ## The gate
 
 Which checks a change requires, by kind of change, is `AGENTS.md`'s table

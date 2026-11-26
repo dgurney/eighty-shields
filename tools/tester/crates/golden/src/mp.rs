@@ -206,6 +206,7 @@ pub fn load(repo: &Path) -> Result<Vec<Session>, String> {
 
 /// A play of a session: the executable of each game.
 pub struct Play<'a> {
+    pub paired: bool,
     pub session: &'a Session,
     pub exes: Vec<PathBuf>,
     /// Tells plays of one session apart, in its folder's name and its report.
@@ -284,8 +285,13 @@ fn launch(p: &Play, o: &Options, dir: &Path, g: usize) -> Result<Game, String> {
     if !o.memory {
         cmd.env("CIV3R_NO_MEMORY_HASH", "1");
     }
+    let candidate = if p.paired {
+        p.tag == "with" || (p.tag == "mixed" && g == 0)
+    } else {
+        p.exes[g].ends_with(crate::check::ON)
+    };
     match o.scribble {
-        Some(true) if p.exes[g].ends_with(crate::check::ON) => {
+        Some(true) if candidate => {
             cmd.env("CIV3R_CALL_SCRIBBLE", "1");
         }
         Some(_) => {
@@ -295,6 +301,11 @@ fn launch(p: &Play, o: &Options, dir: &Path, g: usize) -> Result<Game, String> {
     }
     if let Some(d) = &o.logs.coverage {
         cmd.env("CIV3R_COVERAGE", d.join(format!("{}-{name}.tsv", s.name)));
+    }
+    // Two source trees have different build identities. Session-specific
+    // overrides still exercise the rejection of a mismatched peer.
+    if p.paired {
+        cmd.env("CIV3R_NET_BUILD_KEY", "1111111111111111111111111111111111111111");
     }
     for (eg, k, v) in &s.env {
         if *eg == g {

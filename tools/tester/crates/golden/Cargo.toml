@@ -3,6 +3,7 @@ name = "civ3-golden"
 version = "0.1.0"
 edition.workspace = true
 publish.workspace = true
+default-run = "civ3-golden"
 description = "The golden master: plays the game's scripted sessions and compares their hashes and saves"
 
 [[bin]]

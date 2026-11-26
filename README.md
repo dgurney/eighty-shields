@@ -5,11 +5,9 @@ release) that runs natively on Linux, macOS, Windows, iPadOS and iOS, with a mod
 engine: any resolution, HiDPI scaling, Vulkan/Metal presentation, uncapped or
 vsynced frame rates and a new audio engine.
 
-The game code is **statically recompiled** into C++ from your copy of
-`Civ3Conquests.exe` and `jgl.dll`, and rewritten from it as hand-written source.
-The game is built from the rewrite alone; the recompiled originals are the reference
-that every rewritten function is checked against, so every rule, AI decision and
-quirk matches the original game.
+The native branch builds the hand-written C++ game. It reads the original
+game data from your install. A separate build of `main` serves as the
+reference for single-player and multiplayer session checks.
 
 ## Status
 
@@ -40,12 +38,11 @@ tools/extract-gog.sh ~/Downloads/setup_civilization3_complete_2.0.0.7.exe   # in
 
 ### Linux and macOS
 
-Requirements: CMake ≥ 3.28, Ninja, GCC 13+ or Clang 17+, Rust (the first configure
-builds the recompiler with cargo, which fetches its crates), FreeType, and on Linux
+Requirements: CMake ≥ 3.28, Ninja, GCC 13+ or Clang 17+, Python 3.11+, FreeType, and on Linux
 the Vulkan loader. On macOS, Xcode's command line tools plus:
 
 ```sh
-brew install cmake ninja freetype sdl3 glslang innoextract rust   # sdl3, glslang optional
+brew install cmake ninja freetype sdl3 glslang innoextract python   # sdl3, glslang optional
 ```
 
 ```sh
@@ -89,7 +86,7 @@ Install Visual Studio 2022+ with the "Desktop development with C++" workload and
 "C++ Clang tools for Windows" and "vcpkg package manager" components, then:
 
 ```powershell
-winget install Rustlang.Rustup
+winget install Python.Python.3.13
 ```
 
 From a Developer PowerShell for VS, in the checkout:

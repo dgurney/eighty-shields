@@ -1,0 +1,39 @@
+// The runtime still resolves guest calls and imports while the backing is
+// replaced. Only the entry points implemented in source can be called.
+#include "@module@_funcs.h"
+#include "rc/coverage.h"
+#include <iterator>
+
+namespace {
+constexpr rc::ImportDesc imports[] = {
+#include "@module@_imports.inc"
+};
+rc::HostFn bound[std::size(imports)];
+
+template<size_t Index>
+void call_import(rc::Cpu& c) { bound[Index](c); }
+
+#define ENTRY(name, address) {address, @module@_##name},
+#define IMPORT_ENTRY(index, address) {address, call_import<index>},
+const rc::FnEntry functions[] = {
+#include "@module@_entries.inc"
+#include "@module@_thunks.inc"
+};
+#undef ENTRY
+#undef IMPORT_ENTRY
+
+#ifdef CIV3_COVERAGE
+#define ENTRY(name, address) #name,
+#define IMPORT_ENTRY(index, address) "import",
+const char* const names[] = {
+#include "@module@_entries.inc"
+#include "@module@_thunks.inc"
+};
+#undef ENTRY
+#undef IMPORT_ENTRY
+uint64_t counts[std::size(functions)]{};
+rc::coverage::Module coverage(&@module@_module, counts, names);
+#endif
+}
+
+#include "@module@_image.inc"

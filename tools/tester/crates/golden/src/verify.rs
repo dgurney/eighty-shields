@@ -295,7 +295,7 @@ pub fn verify(build: &Path, sp_only: bool, mp_only: bool, only: &Option<Vec<Stri
         let plays: Vec<mp::Play> = mp_chosen
             .iter()
             .enumerate()
-            .map(|(k, s)| mp::Play { session: s, exes: vec![exe.clone(); s.games], tag: String::new(), port: mp::port_base(k) })
+            .map(|(k, s)| mp::Play { paired: false, session: s, exes: vec![exe.clone(); s.games], tag: String::new(), port: mp::port_base(k) })
             .collect();
         let results = mp::play_all(&plays, base, base.jobs);
         for (s, res) in mp_chosen.iter().zip(results) {
@@ -373,7 +373,7 @@ pub fn record(build: &Path, scribble: bool, base: &Options) -> Result<(), String
         return Err("golden check failed; refusing to write golden-hashes.txt".into());
     }
 
-    let (mp_ok, mp_reports) = crate::mp_check_sessions(build, &mp_refs, scribble, &base.repo)?;
+    let (mp_ok, mp_reports) = crate::mp_check_sessions(build, None, &mp_refs, scribble, &base.repo)?;
     if !mp_ok {
         return Err("golden mp check failed; refusing to write golden-hashes.txt".into());
     }

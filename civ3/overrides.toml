@@ -28556,28 +28556,28 @@ level = "native"
 [military_advisor_draw_panel_headings]
 address = 0x00574ce0
 args = ["ecx=military-form"]
-globals = { jgl = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", default_font = "engine-font", player_palettes = "image", unit_icons = "image", advisor_background = "image", map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7",  }
+globals = { jgl = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", default_font = "engine-font", player_palettes = "image", unit_icons = "image", advisor_background = "image", map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
 
 [military_advisor_draw_taken_units]
 address = 0x00575000
 args = ["ecx=military-form"]
-globals = { jgl = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", default_font = "engine-font", player_palettes = "image", unit_icons = "image", advisor_background = "image", map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7",  }
+globals = { jgl = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", default_font = "engine-font", player_palettes = "image", unit_icons = "image", advisor_background = "image", map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
 
 [military_advisor_draw_type_row]
 address = 0x00572fd0
 args = ["ecx=military-form", "span:0,5", "span:0,5", "military-player"]
-globals = { "game+0x28" = "only-of:0,1,0xc,0xd", jgl = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", default_font = "engine-font", player_palettes = "image", unit_icons = "image", advisor_background = "image", map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", }
+globals = { "game+0x28" = "only-of:0,1,0xc,0xd", jgl = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", default_font = "engine-font", player_palettes = "image", unit_icons = "image", advisor_background = "image", map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
 
 [military_advisor_list_by_type]
 address = 0x00572990
 args = ["ecx=military-form", "military-player"]
-globals = { "game+0x28" = "only-of:0,1,0xc,0xd", jgl = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", default_font = "engine-font", player_palettes = "image", unit_icons = "image", advisor_background = "image", map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", }
+globals = { "game+0x28" = "only-of:0,1,0xc,0xd", jgl = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", default_font = "engine-font", player_palettes = "image", unit_icons = "image", advisor_background = "image", map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
 
@@ -28600,21 +28600,21 @@ level = "native"
 [military_advisor_mouse_move]
 address = 0x0056fbc0
 args = ["ecx=military-form", "military-x", "military-y"]
-globals = { "game+0x28" = "only-of:0,1,0xc,0xd", "game+0x20" = "only-of:0,0x80000", scenario_road_movement_rate = "only-of:1,3", advisors = "image", text_buffer = "text-buffer", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", default_font = "engine-font", player_palettes = "image", unit_icons = "image", advisor_background = "image", map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", }
+globals = { "game+0x28" = "only-of:0,1,0xc,0xd", "game+0x20" = "only-of:0,0x80000", scenario_road_movement_rate = "only-of:1,3", advisors = "image", text_buffer = "text-buffer", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", default_font = "engine-font", player_palettes = "image", unit_icons = "image", advisor_background = "image", map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
 
 [military_advisor_right_click]
 address = 0x005710d0
 args = ["ecx=military-form", "military-x", "military-y"]
-globals = { "game+0x28" = "only-of:0,1,0xc,0xd", scenario_road_movement_rate = "only-of:1,3", advisors = "image", text_buffer = "text-buffer", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", default_font = "engine-font", player_palettes = "image", unit_icons = "image", advisor_background = "image", map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", }
+globals = { "game+0x28" = "only-of:0,1,0xc,0xd", scenario_road_movement_rate = "only-of:1,3", advisors = "image", text_buffer = "text-buffer", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", default_font = "engine-font", player_palettes = "image", unit_icons = "image", advisor_background = "image", map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
 
 [military_advisor_left_click]
 address = 0x00571d00
 args = ["ecx=military-form", "military-x", "military-y"]
-globals = { "game+0x28" = "only-of:0,1,0xc,0xd", scenario_road_movement_rate = "only-of:1,3", advisors = "image", text_buffer = "text-buffer", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", default_font = "engine-font", player_palettes = "image", unit_icons = "image", advisor_background = "image", map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", }
+globals = { "game+0x28" = "only-of:0,1,0xc,0xd", scenario_road_movement_rate = "only-of:1,3", advisors = "image", text_buffer = "text-buffer", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", default_font = "engine-font", player_palettes = "image", unit_icons = "image", advisor_background = "image", map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
 
@@ -28628,7 +28628,7 @@ level = "native"
 [military_advisor_unit_menu]
 address = 0x005711c0
 args = ["ecx=military-form", "military-x", "military-y", "command-unit"]
-globals = { scenario_road_movement_rate = "only-of:1,3", advisors = "image", text_buffer = "text-buffer", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", default_font = "engine-font", player_palettes = "image", unit_icons = "image", advisor_background = "image", map = "map-world", multiplayer_state = "enum:7", }
+globals = { scenario_road_movement_rate = "only-of:1,3", advisors = "image", text_buffer = "text-buffer", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", default_font = "engine-font", player_palettes = "image", unit_icons = "image", advisor_background = "image", map = "map-world", multiplayer_state = "enum:7" }
 # The pointer on each area and the shift key, and each of the menu's items, of a unit the player owns, whose commands the rules' world can allow.
 states = 1024
 returns = "none"
