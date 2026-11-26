@@ -92,9 +92,12 @@
 #   by its own mode 2, its one caller passes 1); the records go from the
 #   staging screen's launch (0x0048cc74 to 0x0048ccce, in 0x0048bdf0, a
 #   function Ghidra's export lacks).
-# - group: saves/rome_multiplayer.SAV as in wide; Alice's Rifleman in Rome
-#   leads the stack's land units to a tile two away (j: a group go-to, sent
-#   as kind join), and both end the turn.
+# - group: saves/rome_multiplayer.SAV as in wide; Alice activates a
+#   Rifleman from Rome's tile menu and presses j at once, before the
+#   activation has come back over the network, so the group go-to falls on
+#   the Stealth Bomber still current, whose target is refused: no join is
+#   sent (main_screen_group_move, 0x004ed2d0, runs; mp_send_join, 0x00473520,
+#   does not; map_orders sends one). Both end the turn.
 # - scenario: Game Mode Scenario, No Civ Traits.biq, on a Tiny map: the
 #   scenario's file is sent to Bob's machine and loaded there.
 # - relocated: saves/rome_golden_ages.SAV as in lan. Bob centres his map on
@@ -184,8 +187,8 @@ settle = a: key b;wait idle;key RETURN;wait idle;$(both 4 300)b: key b;wait idle
 session newgame games=2 hashes=a:2 b:2 script=$lobby$hostnew;$joinlist;$tiny b: click 486 739;wait idle;type hi;key RETURN;wait idle;$(both 4 300)$ready$settle$(ends a)$(both 4 300)$(ends b)$(both 10 300)ab: hash
 # Game Mode, Scenario; the scenario list's No Civ Traits.biq, OK.
 session scenario games=2 hashes=a:1 b:1 script=$lobby$hostnew;$joinlist;a: click 180 227;wait idle;click 78 268;wait idle;$(both 4 300)a: click 170 517;wait idle;click 972 744;wait idle;$(both 6 300)$tiny$ready
-# Rome's Rifleman leads its stack's land units to a tile two away (j, a
-# group go-to, kind join), and both end the turn.
+# Rome's Rifleman activated and j pressed before the activation comes back:
+# the go-to falls on the Stealth Bomber and is refused (see the list above).
 session group games=2 hashes=a:2 b:2 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch;a: key h;wait idle;click 500 398 right;wait idle;click 600 316;wait idle;key j;wait idle;move 640 460;wait idle;click 640 460;wait idle;$(both 12 300)$(ends a)$(both 4 300)$(ends b)$(both 30 300)ab: hash
 # Bob centres on Washington; Alice's third unit from w, a Worker by
 # Washington, moves south (Down) and is ordered to build a road (r) at once.
@@ -286,3 +289,144 @@ session end_audience games=2 hashes=a:3 b:3 save=a:saves/rome_golden_ages.SAV sc
 # Bob leaves the staging screen before the saved game launches. He sends
 # the original departure at 0x0048b797 and Alice frees his joined slot.
 session staging_departure games=2 hashes=a:2 b:2 save=a:saves/rome_golden_ages.SAV script=$lobby$hostload;$joinlist;ab: hash;b: key ESCAPE;wait idle;$(both 8 300)ab: hash
+
+
+# map_orders: saves/rome_multiplayer.SAV. Alice turns the preferences'
+# repeat-production box on (mp_send_preferences, 0x004750b0, from the
+# Preferences' close). Bob's Destroyer bombards Alice's Submarine (B, then the
+# war, mp_send_bombard 0x00472ec0; the queued action's kind 0x28 is
+# mp_receive_unit_order 0x00478250) and his Settler gets a group go-to (J).
+# Alice airdrops Rome's Paratrooper (A, mp_send_unit_action 0x00473f80,
+# mp_receive_airdrop 0x00478b30), loads a Rifleman into the Helicopter (L,
+# mp_send_rebase 0x00476110), and sends Rome's land units on a group go-to
+# (J, mp_send_join 0x00473520). Each activation from the tile's menu is
+# answered over the network before the next key acts on the unit. Alice's
+# Worker by Washington gets a road-to (Ctrl+R, mp_send_unit_target 0x00472d80)
+# and Shift+U with a Settler current offers no upgrade
+# (player_upgrade_all_units 0x0056aae0). At the turn's start an enemy beside
+# Bob's go-to group wakes it (player_review_units 0x00445ea0's
+# mp_unit_set_state 0x00472190, and mp_send_leave_group 0x004736b0 from
+# unit_set_state). Alice builds a palace part (F9, mp_send_palace 0x00475830),
+# then fortifies (F), waits 36 s with Bob given no time, and presses the
+# waiting popup's Drop Player (mp_waiting_on_button 0x0047dd70).
+map_orders = a: key ctrl+p;wait idle;$(both 1 300)$(hover a 968 740)$(both 2 300)
+map_orders += b: key b;wait idle;move 448 348;wait idle;$(both 1 300)b: click 448 348;wait idle;$(both 2 300)$(hover b 660 226)$(both 1 300)$(r b)$(both 10 300)$(r a)$(both 2 300)
+map_orders += b: key c;wait idle;$(both 2 300)b: key j;wait idle;move 510 247;wait idle;click 510 247;wait idle;$(both 8 300)
+map_orders += a: key h;wait idle;click 500 398 right;wait idle;$(both 1 300)$(hover a 600 282)$(both 6 300)
+map_orders += a: key h;wait idle;$(both 2 300)a: key a;wait idle;move 704 470;wait idle;click 704 470;wait idle;$(both 12 300)
+map_orders += a: key h;wait idle;click 500 398 right;wait idle;$(both 1 300)$(hover a 600 316)$(both 6 300)a: key h;wait idle;$(both 2 300)a: key l;wait idle;$(both 8 300)
+map_orders += a: key h;wait idle;click 500 398 right;wait idle;$(both 1 300)$(hover a 600 316)$(both 6 300)a: key h;wait idle;$(both 2 300)a: key j;wait idle;move 576 418;wait idle;click 576 418;wait idle;$(both 8 300)
+map_orders += a: key h;wait idle;click 141 694;wait idle;click 145 704;wait idle;$(both 1 300)a: click 255 505 right;wait idle;$(both 1 300)$(hover a 330 582)$(both 6 300)
+map_orders += a: key c;wait idle;$(both 2 300)a: key ctrl+r;wait idle;move 383 441;wait idle;click 383 441;wait idle;$(both 8 300)
+map_orders += a: key shift+u;wait idle;$(both 2 300)$(r a)$(both 2 300)ab: hash;
+map_orders += $(ends a)$(both 4 300)$(ends b)$(both 30 300)ab: hash;
+map_orders += a: key F9;wait idle;move 512 380;wait idle;click 512 380;wait idle;$(both 1 300)$(r a)$(both 6 300)ab: hash;
+map_orders += a: key f;wait idle;wait 36000;move 200 562;wait 200;click 200 562;wait idle;wait 2000;b: wait 2000;wait idle;ab: hash
+session map_orders games=2 hashes=a:5 b:5 save=a:saves/rome_multiplayer.SAV script=$lobby$hostload;$joinlist;$launch$map_orders
+
+# lobby_input: the lobby's and the staging screen's own input. Alice chats
+# (mp_lobby_on_key 0x00480e40, mp_lobby_send_chat 0x00482920), sorts the
+# games by a column (mp_lobby_sort 0x00483500), turns the wheel over the list
+# (mp_lobby_on_wheel 0x00482a80), renames herself Alicia (mp_lobby_change_nick
+# 0x00483310) and hosts a new game; Bob double-clicks it in his list
+# (mp_lobby_on_double_click 0x004814b0). Alice closes slot 3 and makes slot 4
+# an AI, so the launch sorts the slots (mp_player_record_swap 0x004847f0),
+# hovers and clicks the rules (mp_session_rules_hit 0x0048e450), turns the
+# wheel over the rules and messages (mp_session_wheel 0x00493210), moves the
+# rules' scroll bar (mp_session_scrolled 0x004931b0) and sets Game Limits'
+# Turns to 1. Both found a city and end the turn: the turn limit ends the
+# game (mp_request_end 0x00475ec0, mp_receive_request_end 0x0047a510).
+lobby_input = a: click 480 738;wait idle;type hello;key RETURN;wait idle;$(both 1 300)a: click 323 100;wait idle;move 600 300;wait idle;wheel -1;wait idle
+lobby_input += ;click 115 101;wait idle;key ctrl+a;type Alicia;key RETURN;wait idle;$(both 1 500)a: click 115 156;wait idle;$(both 14 500)
+lobby_input += b: click 300 138;wait 300;click 300 138;$(both 20 500)
+lobby_input += a: click 666 202;wait 300;click 430 243;wait 300;$(both 2 300)a: click 666 237;wait 300;click 430 297;wait 300;$(both 2 300)$tiny
+lobby_input += a: move 500 474;wait idle;move 760 496;wait idle;move 600 520;wait idle;wheel -1;wait idle;wheel 1;wait idle;move 600 650;wait idle;wheel -1;wait idle
+lobby_input += ;click 987 570;wait idle;click 987 470;wait idle;$(both 2 300)
+lobby_input += a: click 175 673;wait idle;click 230 198;wait idle;key BACKSPACE;type 1;key RETURN;wait idle;click 839 590;wait idle;$(both 2 300)
+lobby_input += b: click 981 167;$(both 6 300)a: click 981 132;$(both 6 300)a: click 790 411;$(both 60 300)ab: wait idle 60000;hash;
+lobby_input += $settle$(ends a)$(both 4 300)$(ends b)$(both 30 300)ab: hash
+session lobby_input games=2 hashes=a:2 b:2 script=$lobby$lobby_input
+
+# staging_modes: Alice picks Game Mode Tournament, which Bob's setup receives
+# (scenario_file_is_tournament 0x0059aa50, from mp_session_handle's kind 3
+# at 0x004906bc), then Scenario with "1 MP Mesopotamia.biq", whose players
+# are the scenario's (mp_records_take_leaders 0x00493e10,
+# mp_session_take_leader_civs 0x00493ea0, mp_setup_take_difficulty
+# 0x00494050 on the host; the first two on the joiner after the scenario's
+# file). Bob right-clicks his player number (mp_session_right_up 0x0048d200).
+# No hash is taken in Tournament mode: the host's unit_type_kinds[141] there
+# is heap that the rules' load leaves unset (0 with hand-written code,
+# 0x006716f0 without); Scenario's load sets it.
+session staging_modes games=2 hashes=a:1 b:1 script=$lobby$hostnew;$joinlist;a: click 180 227;wait idle;click 90 306;wait idle;$(both 14 500)a: click 180 227;wait idle;click 78 268;wait idle;$(both 4 500)a: click 190 127;wait idle;click 972 744;wait idle;$(both 28 500)b: click 381 167 right;wait idle;$(both 4 500)ab: hash
+
+# air_strikes: saves/rome_air_missile_strikes.SAV. Alice's ICBM strikes
+# Washington, which declares war (mp_send_nuke 0x00474990, mp_receive_nuke
+# 0x00478900), then a Cruise Missile hits Washington's units
+# (mp_send_missile_bombard 0x00474b60).
+air_strikes = a: click 511 380 right;wait idle;$(both 1 300)$(hover a 630 576)$(both 2 300)a: key c;wait idle;$(both 1 300)
+air_strikes += a: key b;wait idle;move 642 450;wait idle;click 642 450;wait idle;$(both 1 300)$(hover a 660 245)$(r a)$(both 20 300)
+air_strikes += $(r b)$(both 10 300)a: click 511 380 right;wait idle;$(hover a 630 526)$(both 4 300)a: key c;wait idle;$(both 1 300)
+air_strikes += a: key b;wait idle;move 642 450;wait idle;click 642 450;wait idle;$(both 20 300)ab: hash
+session air_strikes games=2 hashes=a:2 b:2 save=a:saves/rome_air_missile_strikes.SAV script=$lobby$hostload;$joinlist;$launch;$air_strikes
+
+# city_capture: saves/rome_city_fate.SAV. Alice's Modern Armor takes Madrid
+# (war with Spain; mp_send_city_owner 0x00475240, mp_receive_city_owner
+# 0x00479be0). Turns end, the reports taken with Return; a city goes over
+# to Rome by its culture and Alice keeps it in the deferred popup
+# (mp_receive_capture_city 0x0047a530). Alice answers the Inca's complaint
+# about her troops with "Our mistake" (mp_send_bounce_trespassers
+# 0x00473dd0).
+def turn_returns = $(ends a)$(both 4 300)$(ends b)$(both 30 300)6*{$(r a)$(both 1 300)$(r b)$(both 2 300)}
+city_capture = a: key z;wait idle;key z;wait idle;click 97 707;wait idle;$(both 1 300)a: click 448 465 right;wait idle;$(hover a 520 508)$(both 2 300)
+city_capture += a: key PageUp;wait idle;$(both 1 300)$(hover a 660 244)$(both 20 300)a: key c;wait idle;key c;wait idle;key g;wait idle;move 576 344;wait idle;$(both 1 300)
+city_capture += a: click 576 344;wait idle;$(both 1 300)$(hover a 660 244)$(both 20 300)$(r a)$(both 20 300)ab: hash;
+city_capture += $(ends a)$(both 4 300)$(ends b)$(both 30 300)4*{$(r a)$(both 2 300)}
+city_capture += $(turn_returns)$(turn_returns)$(turn_returns)$(hover a 330 637)$(both 2 300)$(hover a 330 508)$(both 6 300)ab: hash
+session city_capture games=2 hashes=a:3 b:3 save=a:saves/rome_city_fate.SAV script=$lobby$hostload;$joinlist;$launch$city_capture
+
+# deals: saves/xerxes_war_few_turns_from_score_win.SAV, Bob as Japan (row
+# 6). Alice picks a Pikeman in Logrono from the military advisor and
+# upgrades every Pikeman (Shift+U, Yes: mp_send_upgrade_all 0x00473380,
+# player_upgrade_all 0x0056af00 on both). America (the AI) is at war with
+# Persia: Alice meets Lincoln and leaves at once, meets him again and
+# accepts his peace (mp_send_relation 0x00473b50, mp_receive_alliance_peace
+# 0x0047a640, mp_send_end_deal_item 0x00475d00). Then Greece's peace treaty
+# in force is renegotiated from the active deals, Yes
+# (mp_send_end_deals 0x00473c30, mp_receive_end_deals 0x00478710).
+hostjapan = a: click 115 156;wait idle;click 306 227;wait 300;click 90 287;wait idle;click 622 557;wait idle
+hostjapan += ;click 666 377;wait 300;click 430 399;wait 300;$(both 14 500)
+readyjapan = b: click 981 377;$(both 6 500)a: click 981 132;$(both 6 500)a: click 790 411;$(both 40 500)ab: wait idle 60000;hash;
+deals = a: key F3;wait idle;click 205 327;wait idle;click 198 470;wait idle;$(both 1 300)a: click 505 380 right;wait idle;$(hover a 600 424)$(both 6 300)
+deals += a: key shift+u;wait idle;$(both 1 300)$(r a)$(both 6 300)
+deals += a: key F4;wait idle;move 165 405;wait 100;click 165 405;click 165 405;wait idle;$(both 4 300)$(hover a 370 542)$(both 4 300)
+deals += a: key F4;wait idle;move 165 405;wait 100;click 165 405;click 165 405;wait idle;$(both 4 300)$(hover a 450 516)$(both 2 300)$(hover a 340 631)$(both 4 300)$(hover a 370 542)$(both 4 300)
+deals += a: key F4;wait idle;move 243 580;wait 100;click 243 580;click 243 580;wait idle;$(both 4 300)$(hover a 400 474)$(both 1 300)$(hover a 607 736)
+deals += a: click 360 466;wait idle;$(hover a 740 226)$(r a)$(both 4 300)a: key ESCAPE;wait idle;$(both 4 300)ab: hash
+session deals games=2 hashes=a:2 b:2 save=a:saves/xerxes_war_few_turns_from_score_win.SAV script=$lobby$hostjapan;$joinlist;$readyjapan$deals
+
+# un_vote: saves/diplo_win_soon.SAV, Bob as the AI's slot 5. The turn ends:
+# the United Nations is built and Alice's election is a deferred popup
+# (mp_un_election 0x0046e3c0, mp_receive_un_election 0x00478fe0). Bob
+# first answers Spain's complaint about his troops ("My bad", "That's it",
+# mp_send_bounce_trespassers 0x00473dd0 and mp_send_relation 0x00473b50) and
+# lets a Celtic deal end (mp_send_end_deal_item, mp_receive_end_deal_item
+# 0x0047a4c0). Both vote for Theodora (mp_receive_un_vote 0x00479370), who
+# wins the diplomatic victory.
+un_vote = $(ends a)$(both 4 300)$(ends b)$(both 30 300)$(hover b 330 507)$(both 2 300)$(hover b 330 549)$(both 2 300)
+un_vote += $(hover b 340 663)$(both 4 300)$(hover b 360 543)$(both 4 300)$(hover a 382 216)$(both 4 300)
+un_vote += $(hover a 280 199)$(r a)$(both 4 300)$(hover b 280 199)$(r b)$(both 20 300)ab: hash;$(r a)$(both 4 300)$(r b)$(both 10 300)ab: hash
+session un_vote games=2 hashes=a:3 b:3 save=a:saves/diplo_win_soon.SAV script=$lobby$hostload;$joinlist;$launch$un_vote
+
+# spaceship: saves/diplo_loss.SAV, Bob as the Netherlands. Alice clears
+# Allow Cultural Victory before the launch, closes the first popup, picks
+# the Stasis Chamber on the spaceship screen (F10), a city and its
+# production switch (mp_receive_spaceship_choice 0x0047a230 on both).
+spaceship = a: move 472 565;wait idle;click 472 565;wait idle;$(both 1 500)b: click 981 272;$(both 6 500)a: click 981 132;$(both 6 500)a: click 790 411;$(both 40 500)ab: wait idle 60000;hash;
+spaceship += $(r a)$(both 3 300)a: key F10;wait idle;click 600 108;wait idle;click 420 244;wait idle;click 653 624;wait idle;$(hover a 780 271)$(both 4 300)a: key ESCAPE;wait idle;$(both 2 300)ab: hash
+session spaceship games=2 hashes=a:2 b:2 save=a:saves/diplo_loss.SAV script=$lobby$hostload;$joinlist;$spaceship
+
+# transports: saves/rome_worker_jobs.SAV. Alice's Transport west of Rome
+# holds two Infantry: the tile menu's Wake Transported
+# (mp_send_wake_transported 0x00475180, mp_receive_wake_transported
+# 0x00479b70).
+session transports games=2 hashes=a:2 b:2 save=a:saves/rome_worker_jobs.SAV script=$lobby$hostload;$joinlist;$launch;a: click 318 345 right;wait idle;$(hover a 400 442)$(both 4 300)ab: hash

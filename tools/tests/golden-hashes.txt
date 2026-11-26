@@ -2298,3 +2298,75 @@ staging_departure/a: value hash 24fbe8a95f9dccd2
 staging_departure/a: value hash 24fbe8a95f9dccd2
 staging_departure/b: value hash fdc0706c20dd27ce
 staging_departure/b: value hash 4ba4af09d2e87a03
+
+mp map_orders key 0668e25a40b2f0f41f35c123af35bad96a37f83bc9282437381305f13085a084
+map_orders/a: value hash e9a7a1433d3b34cf
+map_orders/a: value hash dffcba286e27ba3c
+map_orders/a: value hash ec4eeb61e9421c64
+map_orders/a: value hash a988f7da9e104aa7
+map_orders/a: value hash 15fbd4be68f9af98
+map_orders/a: save 86c6b42f82275388ac1f80ff91bdb48b553cb4b7c99d01e48d19130bb8ca21db Conquests/Saves/Auto/Conquests Autosave 3700 BC.SAV
+map_orders/b: value hash 493f44b1aa3bc99e
+map_orders/b: value hash 123d92172c9ef7ba
+map_orders/b: value hash 26422ddbea58089b
+map_orders/b: value hash c999d514f667be31
+map_orders/b: value hash c999d514f667be31
+map_orders/b: save 0ffaff99c2313f644d0b96802a856c44ccb6ad6d7e4cd80b73e9506fe87db7ca Conquests/Saves/Auto/Conquests Autosave 3700 BC.SAV
+
+mp lobby_input key 9a03ae944ae874360d7be546eb12a53cec5c1163bf054c2e68ca3cf3d1a2556a
+lobby_input/a: value hash f4e878836ca1b213
+lobby_input/a: value hash b4eb71f6315bbc33
+lobby_input/a: save ed61970a6a40e6fb8197991a0a3184619f567866d7d55e3be3a1947aaa2810c8 Conquests/Saves/Auto/Conquests Autosave 3950 BC.SAV
+lobby_input/b: value hash 4167f0332d7678f0
+lobby_input/b: value hash dfd8989e5bc9759a
+lobby_input/b: save f6d7a63d04332f1a762847354b2e8a03f34a8c20af79171ce215f1d1e3c9779e Conquests/Saves/Auto/Conquests Autosave 3950 BC.SAV
+
+mp staging_modes key 68c72cbff49dfeb32e3134559c3e28645bef0529e9291cf06c9fc79eae6f13e1
+staging_modes/a: value hash 81c411edb7b97c74
+staging_modes/b: value hash 08fcfdf4f6d2e268
+
+mp air_strikes key 39c1c1932bf015272474dd73eac7ea3b0605dfbf931347fd8843232a11c71698
+air_strikes/a: value hash 435d19336f25085b
+air_strikes/a: value hash 9b6897f3470df0db
+air_strikes/b: value hash f7dbfd85aaeb1593
+air_strikes/b: value hash 59e4c2de74e9c3aa
+
+mp city_capture key f6a7b63575a9dc3095f903a437b23107097c90c7ba46b6d6570e136f614f5d8c
+city_capture/a: value hash d6fe10265c48d5a2
+city_capture/a: value hash 7dcb4ac48e1a32d6
+city_capture/a: value hash 4b6f40b5e034de18
+city_capture/a: save dec921bea530d89346f983f3f5890947efa8bf6476c480deb38108ca248a035e Conquests/Saves/Auto/Conquests Autosave 3600 BC.SAV
+city_capture/a: save 85b10885cb65d2a810c1d5f391cde6feac57b2c87d7dbed50f8d852d4c019f54 Conquests/Saves/Auto/Conquests Autosave 3650 BC.SAV
+city_capture/b: value hash 35794939912ca76d
+city_capture/b: value hash 392b3e4176cb314b
+city_capture/b: value hash 9f8f88c0aa8b9d61
+city_capture/b: save eb1481c1ba5ef907cb9aab722139b26deffd41bbb0bbeabc14714e0a176f0180 Conquests/Saves/Auto/Conquests Autosave 3600 BC.SAV
+city_capture/b: save 9eb973efe36faf870da1f086f982b2dc0f1985c3a8d405eb5dbb41b880e4ed6c Conquests/Saves/Auto/Conquests Autosave 3650 BC.SAV
+
+mp deals key 176759a82a3c7f46bbd5437126570e02479b09d35ab869f60fdbba2df0aafd2f
+deals/a: value hash 19f4c292ec7e8661
+deals/a: value hash 726cde46da8351c9
+deals/b: value hash 997da76062848408
+deals/b: value hash 453a476e914b650b
+
+mp un_vote key 19a14ac5a43d62f50e6f617d6f03b5cecbf26b4dfcc04766fbb84a805e5ca940
+un_vote/a: value hash 515c4c99a16bc695
+un_vote/a: value hash 7ebdbfa88b472867
+un_vote/a: value hash c23973894f5abfd5
+un_vote/a: save cff2675792b0abbb530d80b54ada8630c2f8f14e908f0c3db3d5107ab4c29b89 Conquests/Saves/Auto/Conquests Autosave 1948 AD.SAV
+un_vote/b: value hash 2960b729248a192d
+un_vote/b: value hash b2279bff8f3ce55f
+un_vote/b: value hash 9cf70bb1332c86d8
+un_vote/b: save 24e9a542556ca47322827a26cd9bd4c6b2ee242bb83334a82e1b50ce538ed235 Conquests/Saves/Auto/Conquests Autosave 1948 AD.SAV
+
+mp spaceship key e280b5a8a2ffeedbb6f0649c76f883594679986034b4174d8e13b3bda0543fdd
+spaceship/a: value hash a7573f102b7428da
+spaceship/a: value hash 4fdeb348f38d98bc
+spaceship/b: value hash 5d1bc7f1a8a3c7e4
+spaceship/b: value hash e3d5d98c0d5d38e5
+
+mp transports key 0e2b38e9841011e23cd9109aff47de40de7b4e182811e0202fd4f8536ac5755a
+transports/a: value hash 4048b30cca0fc801
+transports/a: value hash 5f3cbe4e11937fd2
+transports/b: value hash 9f416f17eae701b9
+transports/b: value hash 48bde5f53297d09d
