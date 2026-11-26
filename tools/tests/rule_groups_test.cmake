@@ -1,0 +1,20 @@
+# Fails when rule_tests registers a group that CMakeLists.txt's
+# CIV3_RULE_TEST_GROUPS lacks (so ctest would never run it), or lists one it
+# does not register.
+execute_process(COMMAND "${RULE_TESTS}" --list OUTPUT_VARIABLE listing RESULT_VARIABLE status)
+if(NOT status EQUAL 0)
+	message(FATAL_ERROR "rule_tests --list exited with ${status}")
+endif()
+string(REGEX MATCHALL "(^|\n)[^ \n]+" firsts "${listing}")
+set(registered)
+foreach(first IN LISTS firsts)
+	string(STRIP "${first}" group)
+	list(APPEND registered "${group}")
+endforeach()
+list(REMOVE_DUPLICATES registered)
+list(SORT registered)
+set(listed ${GROUPS})
+list(SORT listed)
+if(NOT registered STREQUAL listed)
+	message(FATAL_ERROR "rule_tests registers groups [${registered}], CIV3_RULE_TEST_GROUPS lists [${listed}]")
+endif()

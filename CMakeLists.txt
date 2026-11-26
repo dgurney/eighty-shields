@@ -818,9 +818,21 @@ if(CIV3_OVERRIDES)
 		target_compile_definitions(rule_tests PRIVATE CIV3_COVERAGE)
 	endif()
 	target_compile_options(rule_tests PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
-	add_test(NAME rule_tests COMMAND rule_tests --repo "${CMAKE_SOURCE_DIR}" --game-dir "${CIV3_DIR}")
-	# Rules may enter a modal loop if a fixture accidentally invokes the UI.
-	set_tests_properties(rule_tests PROPERTIES TIMEOUT 300)
+	# One test per group, so that ctest runs the groups side by side; each run
+	# has its own temporary overlay. rule_tests_groups fails when the binary
+	# registers a group this list lacks.
+	set(CIV3_RULE_TEST_GROUPS ai city combat combat_pilot engine files jgl network remaining scenario trade
+		ui_lists ui_misc ui_screens)
+	foreach(group IN LISTS CIV3_RULE_TEST_GROUPS)
+		add_test(NAME rule_tests_${group}
+			COMMAND rule_tests --repo "${CMAKE_SOURCE_DIR}" --game-dir "${CIV3_DIR}" --group=${group})
+		# Rules may enter a modal loop if a fixture accidentally invokes the UI.
+		set_tests_properties(rule_tests_${group} PROPERTIES TIMEOUT 600)
+	endforeach()
+	add_test(NAME rule_tests_groups COMMAND ${CMAKE_COMMAND}
+		"-DRULE_TESTS=$<TARGET_FILE:rule_tests>" "-DGROUPS=${CIV3_RULE_TEST_GROUPS}"
+		-P "${CMAKE_SOURCE_DIR}/tools/tests/rule_groups_test.cmake")
+	set_tests_properties(rule_tests_groups PROPERTIES TIMEOUT 30)
 	add_test(NAME jgl_exit_status COMMAND ${CMAKE_COMMAND}
 		"-DRULE_TESTS=$<TARGET_FILE:rule_tests>" "-DCIV3_DIR=${CIV3_DIR}"
 		-P "${CMAKE_SOURCE_DIR}/tools/tests/jgl_exit_test.cmake")

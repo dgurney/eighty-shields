@@ -375,10 +375,13 @@ so take the machine's lock.
     preventing a hand-written bug from ever being recorded as expected output.
   - **Adding a test:** add a `*_test.cpp` file (or a new `CIV3_RULE_TEST` in an
     existing group), list any new source file in `CIV3_RULE_TEST_SOURCES` in
-    `CMakeLists.txt`, record its expected file with
+    `CMakeLists.txt` and any new group in `CIV3_RULE_TEST_GROUPS` (ctest runs
+    each group as its own test, `rule_tests_<group>`, and `rule_tests_groups`
+    fails on a group the list lacks), record its expected file with
     `build/rule_tests_reference --record --group=<group> --repo . --game-dir
     game_gog`, and verify with `ctest --test-dir build -R
-    '^(rule_tests|guest_boundary)$' --output-on-failure` on both GCC and Clang.
+    '^(rule_tests_.*|guest_boundary)$' --output-on-failure` on both GCC and
+    Clang.
 - **The shadow check:** `tools/tests/shadow.sh <build> <out> <function>,...`, on
   a `-DCIV3_SHADOW=ON` build (Linux and macOS), runs each named hand-written
   function beside its original at every call in the sessions and compares what
