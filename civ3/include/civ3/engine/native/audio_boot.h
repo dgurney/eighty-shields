@@ -2,17 +2,21 @@
 
 #include "civ3/guest/native.h"
 
+namespace civ3 {
+struct SoundDevice;
+}
+
 namespace civ3::engine {
 
-uint32_t sound_wave_static_construct(rc::Cpu& c);
+SoundDevice sound_wave_static_construct(rc::Cpu& c);
 uint32_t sound_wave_static_destroy(rc::Cpu& c);
 uint32_t sound_wave_register_exit(rc::Cpu& c);
 uint32_t sound_wave_static_initialize(rc::Cpu& c);
-uint32_t sound_midi_static_construct(rc::Cpu& c);
+SoundDevice sound_midi_static_construct(rc::Cpu& c);
 uint32_t sound_midi_static_destroy(rc::Cpu& c);
 uint32_t sound_midi_register_exit(rc::Cpu& c);
 uint32_t sound_midi_static_initialize(rc::Cpu& c);
-uint32_t sound_input_static_construct(rc::Cpu& c);
+SoundDevice sound_input_static_construct(rc::Cpu& c);
 uint32_t sound_input_static_destroy(rc::Cpu& c);
 uint32_t sound_input_register_exit(rc::Cpu& c);
 uint32_t sound_input_static_initialize(rc::Cpu& c);

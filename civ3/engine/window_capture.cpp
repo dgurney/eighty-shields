@@ -23,7 +23,7 @@ uint32_t window_capture(rc::Cpu& c, Window window, UiRect requested) {
 	if (!direct<window_shown>(c, window)) return 0;
 	const uint32_t handle = window_graphics(c)->window_handle(c);
 	const uint32_t foreground = platform::input::foreground_window(c);
-	return foreground == handle ? platform::input::confine_cursor(c, bounds.addr) : foreground;
+	return foreground == handle ? platform::input::confine_cursor(c, civ3::to_platform(bounds)) : foreground;
 }
 
 void window_release_capture(rc::Cpu& c, Window window) {

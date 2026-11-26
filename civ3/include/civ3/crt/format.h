@@ -9,7 +9,7 @@
 namespace civ3::crt {
 
 // MSVC's %s formats a null guest string as this text (_output, 0x0064f8f6).
-inline const char* string_arg(const rc::Cpu& c, uint32_t address) {
+inline const char* string_arg(const rc::Cpu& c, gaddr<const char> address) {
 	return address ? Bytes(c, address).str().data() : "(null)";
 }
 
@@ -21,7 +21,7 @@ inline const char* string_arg(const rc::Cpu& c, uint32_t address) {
 // The guest's sprintf takes no buffer size, so the first snprintf measures the
 // output and the second writes all of it: unbounded as the original, without
 // the host's deprecated sprintf.
-template <class... Args> uint32_t format(rc::Cpu& c, uint32_t buffer, uint32_t fmt, Args... args) {
+template <class... Args> uint32_t format(rc::Cpu& c, gaddr<char> buffer, gaddr<const char> fmt, Args... args) {
 	const char* f = Bytes(c, fmt).str().data();
 	int n = std::snprintf(nullptr, 0, f, args...);
 	if (n >= 0) {

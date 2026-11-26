@@ -64,12 +64,12 @@ void window_present_rectangle(rc::Cpu& c, UiRect rect) {
 	if (const Code<void()> before = before_present(c)) before(c);
 	const Surface screen = screen_surface(c);
 	if (const Bytes text = Bytes(tooltip_text(c)); text) {
-		if (rect) direct<surface_set_clip>(c, screen, Clip(c, rect.addr));
+		if (rect) direct<surface_set_clip>(c, screen, rect.as<Clip>());
 		const uint32_t frame = text_background(c);
 		const UiRect box = tooltip_box(c);
-		direct<surface_draw_frame_rect>(c, screen, Clip(c, box.addr), frame, frame);
+		direct<surface_draw_frame_rect>(c, screen, box.as<Clip>(), frame, frame);
 		grow(box, -1);
-		direct<surface_fill_rect>(c, screen, Clip(c, box.addr), window_system(c).tooltip_background());
+		direct<surface_fill_rect>(c, screen, box.as<Clip>(), window_system(c).tooltip_background());
 		const DrawingFont no_font(c, 0);
 		direct<surface_set_font>(c, screen, font(c), no_font, no_font, no_font);
 		direct<surface_set_style0>(c, screen, tooltip_color(c), 0xffffffff, 2, 2);
@@ -87,7 +87,7 @@ void window_present_rectangle(rc::Cpu& c, UiRect rect) {
 				line = line + static_cast<uint32_t>(end + 1);
 			}
 		} else {
-			direct<surface_draw_text_in_rect>(c, screen, text.ptr<const char>(), Clip(c, box.addr),
+			direct<surface_draw_text_in_rect>(c, screen, text.ptr<const char>(), box.as<Clip>(),
 			                                  static_cast<int32_t>(text.str().size()));
 		}
 		grow(box, 1);
@@ -116,7 +116,7 @@ void window_cursor_erase(rc::Cpu& c, uint32_t present) {
 	rect.right() = static_cast<int32_t>(u(x) + w);
 	rect.bottom() = static_cast<int32_t>(u(y) + h);
 	const UiRect dirty = cursor_dirty(c);
-	civ3::platform_at<platform::rect::unite>(c, 16, dirty.addr, dirty.addr, rect.addr);
+	civ3::platform_at<platform::rect::unite>(c, 16, civ3::to_platform(dirty), civ3::to_platform(dirty), civ3::to_platform(rect));
 	if (!present) return;
 	const Sprite cursor = *cursor_sprite(c);
 	cursor_sprite(c) = nullptr;
@@ -130,15 +130,15 @@ void window_cursor_erase(rc::Cpu& c, uint32_t present) {
 // room above), centred on it and kept on the screen, as wide as its widest
 // line and a space at each side.
 void window_show_tip(rc::Cpu& c, Window window, gaddr<char> text, UiRect at) {
-	if (!text.addr || !at || !font(c)) return;
+	if (!text || !at || !font(c)) return;
 	direct<tooltip_hide>(c);
 	tooltip_owner(c) = window;
 	int32_t lines = 0, width = 0;
 	for (Bytes line(c, text); ; ) {
 		const size_t end = line_end(line.str());
 		if (end != std::string_view::npos) line.at<uint8_t>(end) = 0;
-		const int32_t space = static_cast<int32_t>(direct<font_text_width>(c, font(c), source_literals::str_space.ptr().addr));
-		const int32_t w = static_cast<int32_t>(direct<font_text_width>(c, font(c), line.ptr<char>().addr));
+		const int32_t space = static_cast<int32_t>(direct<font_text_width>(c, font(c), source_literals::str_space.ptr()));
+		const int32_t w = static_cast<int32_t>(direct<font_text_width>(c, font(c), line.ptr<char>()));
 		width = std::max(width, static_cast<int32_t>(u(w) + 2 * u(space)));
 		++lines;
 		if (end == std::string_view::npos) break;
@@ -157,7 +157,7 @@ void window_show_tip(rc::Cpu& c, Window window, gaddr<char> text, UiRect at) {
 	box.top() = top;
 	box.right() = static_cast<int32_t>(u(left) + u(width));
 	box.bottom() = static_cast<int32_t>(u(top) + u(height));
-	tooltip_text(c).set(text.addr);
+	tooltip_text(c).set(text.as<uint8_t>());
 	direct<window_present_rectangle>(c, box);
 }
 
@@ -166,7 +166,7 @@ void window_show_tip(rc::Cpu& c, Window window, gaddr<char> text, UiRect at) {
 uint32_t tooltip_hide(rc::Cpu& c) {
 	if (!tooltip_text(c)) return 0;
 	tooltip_owner(c) = nullptr;
-	tooltip_text(c).set(0);
+	tooltip_text(c).set(nullptr);
 	const UiRect box = tooltip_box(c);
 	direct<windows_redraw>(c, box, Window(c, 0));
 	direct<window_present_rectangle>(c, box);

@@ -43,7 +43,7 @@ CIV3_GLOBAL(sound_flip, unit_art_sound_flip, uint8_t);
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 int32_t frame_count(rc::Cpu& c, const Animation& a, int32_t kind) {
-	return civ3::direct<civ3::animations::art_frame_count>(c, a.info().get(), kind);
+	return civ3::direct<civ3::animations::art_frame_count>(c, a.info().get().as<UnitTypeArt>(), kind);
 }
 
 bool art_has(rc::Cpu& c, const Animation& a, int32_t kind) {
@@ -58,7 +58,7 @@ double frame_length_of(rc::Cpu& c, const Animation& a, int32_t kind) {
 // an aircraft's flight (2), the workers' jobs (0xb, 0xd to 0x12), a fortify
 // and a death.
 bool once(rc::Cpu& c, const Animation& a, int32_t kind) {
-	if (const civ3::Unit u{c, a.object().get()}) {
+	if (const civ3::Unit u{c, a.object().get().as<civ3::Unit>()}) {
 		const civ3::biq::UnitType t = civ3::the_scenario(c).unit_types()[u32(u.type().get())];
 		if (t.unit_class() == civ3::biq::UnitType::air && kind == 2) return true;
 	}
@@ -76,7 +76,7 @@ void frame_sound(rc::Cpu& c, const Animation& a, int32_t frame) {
 }
 
 void play(rc::Cpu& c, const Animation& a, int32_t kind, int32_t direction) {
-	civ3::direct<civ3::engine::animation_play>(c, civ3::Animation(c, a.addr), kind, u32(direction));
+	civ3::direct<civ3::engine::animation_play>(c, a, kind, u32(direction));
 }
 
 } // namespace
@@ -208,7 +208,7 @@ uint32_t civ3::engine::animation_step_move(rc::Cpu& c, const civ3::Animation a) 
 		if (sound && (sound.flags() & 0x20)) {
 			sound.set_external_position(c, u32(a.frame() + 1));
 		} else if (!once(c, a, k)) {
-			const SoundProxy art_sound(c, a.art().sounds().array()[u32(k)].get());
+			const SoundProxy art_sound = *a.art().sounds().items<civ3::gaddr<civ3::SoundProxy>>()[u32(k)];
 			if (art_sound && art_sound.is_playing(c) == 0)
 				a.sound_id() = static_cast<int32_t>(direct<unit_type_art_play_sound>(c, a.art(), u32(a.kind()), a));
 		}
@@ -314,7 +314,7 @@ uint32_t civ3::engine::animation_run(rc::Cpu& c, const civ3::Animation a) {
 		};
 		note();
 		if (direction != a.direction()) {
-			civ3::direct<civ3::engine::animation_step_turn>(c, civ3::Animation(c, a.addr));
+			civ3::direct<civ3::engine::animation_step_turn>(c, a);
 		} else if (a.x() == a.to_x() && a.y() == a.to_y()) {
 			if (a.moving()) {
 				a.move_x() = 0.0f;
@@ -325,10 +325,10 @@ uint32_t civ3::engine::animation_run(rc::Cpu& c, const civ3::Animation a) {
 			}
 			note();
 			if (kind == 7 || kind == 6 || kind == 0xc) a.holds_last_frame() = 1;
-			civ3::direct<civ3::engine::animation_step_still>(c, civ3::Animation(c, a.addr));
+			civ3::direct<civ3::engine::animation_step_still>(c, a);
 		} else {
 			a.moving() = 1;
-			civ3::direct<civ3::engine::animation_step_move>(c, civ3::Animation(c, a.addr));
+			civ3::direct<civ3::engine::animation_step_move>(c, a);
 		}
 	} while (left());
 	return 0;
@@ -346,11 +346,11 @@ uint32_t civ3::engine::animation_update(rc::Cpu& c, Animation a, uint32_t second
 		const float countdown = static_cast<float>(static_cast<double>(a.idle_countdown().get()) - seconds);
 		a.pending_bits() = seconds_bits;
 		a.idle_countdown() = countdown;
-		civ3::direct<civ3::engine::animation_run>(c, civ3::Animation(c, a.addr));
+		civ3::direct<civ3::engine::animation_run>(c, a);
 		return 0;
 	}
-	platform::process::debug_output(c, image_strings::animation_kind_names(c)[u32(a.kind())].get());
-	platform::process::debug_output(c, ::source_literals::str_animation_missing.ptr().addr);
+	platform::process::debug_output(c, civ3::to_platform(image_strings::animation_kind_names(c)[u32(a.kind())].get()));
+	platform::process::debug_output(c, civ3::to_platform(::source_literals::str_animation_missing.ptr()));
 	a.kind() = art_has(c, a, a.queued_kind()) ? a.queued_kind().get() : int32_t{Animation::idle};
 	return 0;
 }
@@ -361,14 +361,14 @@ CIV3_ADAPTER(animation_update, civ3::engine::animation_update);
 // debugger, where that fails) and its frame decoded, of the direction (its
 // own where 0) and the frame (its own where -1) by the directions' row of
 // unit_art_mirror. The decode's result.
-uint32_t civ3::engine::animation_decode_frame(rc::Cpu& c, Animation a, uint32_t requested_direction, int32_t requested_frame) {
+civ3::Sprite civ3::engine::animation_decode_frame(rc::Cpu& c, Animation a, uint32_t requested_direction, int32_t requested_frame) {
 	const uint32_t direction = requested_direction ? requested_direction : u32(a.unknown_20());
 	const uint32_t frame = requested_frame == -1 ? u32(a.frame()) : u32(requested_frame);
 	const FlcPlayer player = a.player();
 	const UnitTypeArt art = a.art();
-	if (direct<flc_player_attach>(c, player, Flc(c, art.flcs().array()[u32(a.kind())].get()), 0)) {
-		direct<flc_player_attach>(c, player, Flc(c, a.art().flcs().array()[1].get()), 0);
-		platform::process::debug_output(c, ::source_literals::str_draw_init_failed.ptr().addr);
+	if (direct<flc_player_attach>(c, player, *art.flcs().items<civ3::gaddr<civ3::Flc>>()[u32(a.kind())], 0)) {
+		direct<flc_player_attach>(c, player, *a.art().flcs().items<civ3::gaddr<civ3::Flc>>()[1], 0);
+		platform::process::debug_output(c, civ3::to_platform(::source_literals::str_draw_init_failed.ptr()));
 	}
 	return direct<flc_player_decode>(c, player, unit_art_mirror(c)[direction - 1], frame, Sprite(c, 0));
 }
@@ -392,7 +392,7 @@ void civ3::engine::animation_draw_extra(rc::Cpu& c, Animation a, Surface surface
 	x = static_cast<int32_t>(u32(x) - u32(left));
 	y = static_cast<int32_t>(u32(y) - u32(top));
 	const auto sprite = [&](FlcPlayer player) {
-		return Sprite(c, direct<flc_player_sprite>(c, player));
+		return direct<flc_player_sprite>(c, player);
 	};
 	const FlcPlayer first = a.player(), second = a.player2();
 	const Palette no_palette(c, 0);
@@ -407,7 +407,7 @@ void civ3::engine::animation_draw_extra(rc::Cpu& c, Animation a, Surface surface
 	}
 	const int32_t h = sprite(first).height(), w = sprite(first).width();
 	const Surface under = half ? the_main_screen(c).surface() : surface;
-	const uint32_t shades = the_scenario(c).explosion_palette().get();
+	const gaddr<uint8_t> shades = the_scenario(c).explosion_palette().get();
 	if (!zoomed)
 		direct<sprite_draw_blended>(c, sprite(first), under, surface, u32(x - (w >> 1)), u32(y - (h >> 1)),
 			shades, no_palette);
@@ -422,7 +422,7 @@ CIV3_ADAPTER(animation_draw_extra, civ3::engine::animation_draw_extra);
 // (unit_art_sound_flip, unit_art_sound_pan, unit_art_sound_pitch); and one
 // stopped where it plays (0x004059b0, slots 0x5c and 0x20). 0.
 uint32_t civ3::engine::unit_type_art_play_sound(rc::Cpu& c, UnitTypeArt art, uint32_t kind, Animation) {
-	const SoundProxy sound(c, art.sounds().array()[kind].get());
+	const SoundProxy sound = *art.sounds().items<civ3::gaddr<civ3::SoundProxy>>()[kind];
 	if (!sound) return 0;
 	int32_t v = sound_pan(c);
 	if (sound_flip(c)) {
@@ -439,7 +439,7 @@ uint32_t civ3::engine::unit_type_art_play_sound(rc::Cpu& c, UnitTypeArt art, uin
 }
 CIV3_ADAPTER(unit_type_art_play_sound, civ3::engine::unit_type_art_play_sound);
 uint32_t civ3::engine::unit_type_art_stop_sound(rc::Cpu& c, UnitTypeArt art, uint32_t kind, Animation) {
-	const SoundProxy sound(c, art.sounds().array()[kind].get());
+	const SoundProxy sound = *art.sounds().items<civ3::gaddr<civ3::SoundProxy>>()[kind];
 	if (sound && sound.is_playing(c)) sound.stop(c);
 	return 0;
 }

@@ -50,10 +50,10 @@ void set_target(rc::Cpu&, Animation self, int32_t x, int32_t y) {
 }
 
 int32_t art_frame_count(rc::Cpu& c, gaddr<UnitTypeArt> info, int32_t kind) {
-	return static_cast<int32_t>(UnitTypeArt(c, info.addr).frame_counts().array()[u32(kind)].get());
+	return static_cast<int32_t>(UnitTypeArt(c, info).frame_counts().array()[u32(kind)].get());
 }
 
-uint32_t load_effect(rc::Cpu& c, uint32_t art, Animation animation, int32_t kind) {
+uint32_t load_effect(rc::Cpu& c, UnitArt art, Animation animation, int32_t kind) {
 	static const gaddr<const char> paths[] = {
 		::source_literals::str_animation_disorder.ptr(),   ::source_literals::str_animation_fireworks.ptr(), ::source_literals::str_animation_hit.ptr(),
 		::source_literals::str_animation_hit2.ptr(),       ::source_literals::str_animation_hit3.ptr(),      ::source_literals::str_animation_hit5.ptr(),
@@ -62,7 +62,7 @@ uint32_t load_effect(rc::Cpu& c, uint32_t art, Animation animation, int32_t kind
 	};
 	const uint32_t k = u32(kind) - 1;
 	if (k >= std::size(paths)) return k;
-	direct<engine::unit_art_load_animation>(c, UnitArt(c, art), paths[k], animation, 0, 0xffffffffu, 1, true);
+	direct<engine::unit_art_load_animation>(c, art, paths[k], animation, 0, 0xffffffffu, 1, true);
 	return previous_result(c);
 }
 
@@ -85,8 +85,8 @@ CIV3_ADAPTER(animation_hold_position, civ3::engine::animation_hold_position);
 
 uint32_t civ3::engine::animation_set_info(rc::Cpu& c, Animation animation, UnitTypeArt info) {
 	animation.unknown_e0() = 0;
-	animation.info().set(info.addr);
-	direct<flc_player_attach>(c, animation.player(), Flc(c, info.flcs().array()[Animation::idle].get()), 0);
+	animation.info().set(info.ptr());
+	direct<flc_player_attach>(c, animation.player(), *info.flcs().items<civ3::gaddr<civ3::Flc>>()[Animation::idle], 0);
 	return 0;
 }
 CIV3_ADAPTER(animation_set_info, civ3::engine::animation_set_info);
@@ -101,19 +101,19 @@ CIV3_ADAPTER(animation_set_race, civ3::engine::animation_set_race);
 // testing the flag do not read (the call sites of 0x004033f0–0x00403430).
 uint32_t civ3::engine::animation_has_launch(rc::Cpu&, Animation animation) {
 	const UnitTypeArt art = animation.art();
-	return (art.addr & ~0xffu) | static_cast<uint32_t>(art.show_launch() != 0);
+	return civ3::pointer_bits(art, ~0xffu) | static_cast<uint32_t>(art.show_launch() != 0);
 }
 CIV3_ADAPTER(animation_has_launch, civ3::engine::animation_has_launch);
 
 uint32_t civ3::engine::animation_has_drop(rc::Cpu&, Animation animation) {
 	const UnitTypeArt art = animation.art();
-	return (art.addr & ~0xffu) | static_cast<uint32_t>(art.show_drop() != 0);
+	return civ3::pointer_bits(art, ~0xffu) | static_cast<uint32_t>(art.show_drop() != 0);
 }
 CIV3_ADAPTER(animation_has_drop, civ3::engine::animation_has_drop);
 
 uint32_t civ3::engine::animation_show_attack_once(rc::Cpu&, Animation animation) {
 	const UnitTypeArt art = animation.art();
-	return (art.addr & ~0xffu) | static_cast<uint32_t>(art.show_attack_once() != 0);
+	return civ3::pointer_bits(art, ~0xffu) | static_cast<uint32_t>(art.show_attack_once() != 0);
 }
 CIV3_ADAPTER(animation_show_attack_once, civ3::engine::animation_show_attack_once);
 
@@ -132,9 +132,9 @@ CIV3_ADAPTER(animation_complete, civ3::engine::animation_complete);
 // each halved toward minus infinity, plus its origin, or 0 without an FLC
 // (0x004058d0, 0x00405900).
 uint32_t civ3::engine::unit_type_art_has(rc::Cpu&, UnitTypeArt info, uint32_t kind) {
-	const uint32_t table = info.flcs().array().get();
+	const gaddr<uint32_t> table = info.flcs().array().get();
 	if (!table) return 0;
-	return (table & ~0xffu) | (info.flcs().array()[kind].get() != 0 ? 1u : 0u);
+	return civ3::pointer_bits(table, ~0xffu) | (info.flcs().array()[kind].get() != 0 ? 1u : 0u);
 }
 CIV3_ADAPTER(unit_type_art_has, civ3::engine::unit_type_art_has);
 namespace civ3::animations {
@@ -144,10 +144,10 @@ double art_frame_length(rc::Cpu&, UnitTypeArt info, int32_t kind) {
 } // namespace civ3::animations
 CIV3_ADAPTER(unit_type_art_frame_length, civ3::animations::art_frame_length);
 namespace {
-uint32_t centre(rc::Cpu& c, civ3::UnitTypeArt info, uint32_t animation_kind, bool vertical) {
-	const uint32_t flc = info.flcs().array()[animation_kind].get();
+uint32_t centre(rc::Cpu&, civ3::UnitTypeArt info, uint32_t animation_kind, bool vertical) {
+	const civ3::Flc flc = *info.flcs().items<civ3::gaddr<civ3::Flc>>()[animation_kind];
 	if (!flc) return 0;
-	const civ3::Sprite sprite = civ3::Flc(c, flc).player().sprite();
+	const civ3::Sprite sprite = flc.player().sprite();
 	const int32_t trimmed = vertical ? sprite.trimmed_height().get() : sprite.trimmed_width().get();
 	const int32_t whole = vertical ? sprite.height().get() : sprite.width().get();
 	const int32_t origin = vertical ? sprite.origin_y().get() : sprite.origin_x().get();
@@ -175,16 +175,16 @@ uint32_t civ3::engine::animation_load_sounds(rc::Cpu& c, Animation animation) {
 	for (uint32_t kind = 0; kind < 19; ++kind) {
 		if (!animation.art().sound_paths()[kind]) continue;
 		const gaddr<void> block = direct<crt::operator_new>(c, 0x60);
-		SoundProxy sound(c, block.addr);
+		SoundProxy sound = SoundProxy(c, block.as<SoundProxy>());
 		if (sound) sound = direct<sound_amb_construct>(c, sound);
-		if (sound.open_amb_file(c, gaddr<const char>(animation.art().sound_paths()[kind].get()), 1)) {
+		if (sound.open_amb_file(c, animation.art().sound_paths()[kind].get().as<const char>(), 1)) {
 			sound.delete_sound(c, 1);
 			continue;
 		}
-		direct<sound_mixer_add>(c, mixer.addr, 1, sound);
+		direct<sound_mixer_add>(c, mixer, 1, sound);
 		const UnitTypeArt info = animation.art();
 		if (static_cast<uint8_t>(direct<unit_type_art_has>(c, info, kind))) {
-			const Flc flc(c, info.flcs().array()[kind].get());
+			const Flc flc = *info.flcs().items<civ3::gaddr<civ3::Flc>>()[kind];
 			uint32_t position = 0;
 			if (flc.data()) {
 				const FlcHeader header = *flc.header();
@@ -195,16 +195,16 @@ uint32_t civ3::engine::animation_load_sounds(rc::Cpu& c, Animation animation) {
 			direct<sound_set_stream_position>(c, sound, position);
 			++set;
 		} else {
-			direct<sound_mixer_remove>(c, mixer.addr, sound);
+			direct<sound_mixer_remove>(c, mixer, sound);
 			sound.delete_sound(c, 1);
 			sound = SoundProxy(c, 0);
 		}
 		if (const SoundProxy old{c, animation.sounds()[kind]}) {
-			direct<sound_mixer_remove>(c, mixer.addr, old);
+			direct<sound_mixer_remove>(c, mixer, old);
 			if (const SoundProxy again{c, animation.sounds()[kind]}) again.delete_sound(c, 1);
 			animation.sounds()[kind] = 0;
 		}
-		animation.sounds()[kind] = sound.addr;
+		animation.sounds()[kind] = sound;
 	}
 	return set;
 }
@@ -232,7 +232,7 @@ void civ3::engine::animation_sounds_release(rc::Cpu& c, Animation animation) {
 	for (uint32_t kind = 0; kind < animation.sounds().count; ++kind) {
 		const SoundProxy sound(c, animation.sounds()[kind]);
 		if (!sound) continue;
-		direct_at<sound_mixer_remove>(c, 8, mixer.addr, sound);
+		direct_at<sound_mixer_remove>(c, 8, mixer, sound);
 		if (const SoundProxy held{c, animation.sounds()[kind]}) held.delete_sound_at(c, 8, 1);
 		animation.sounds()[kind] = 0;
 	}
@@ -254,14 +254,14 @@ civ3::Palette civ3::engine::animation_player_palette(rc::Cpu& c, Animation anima
 	const Array<Field<uint8_t>, 0x300> buffer = Frame(c).local<uint8_t[0x300]>(0x300);
 	const int32_t scheme = player(c, player_id).colour();
 	if (const JglPalette colours = drawing_palette(c, *player_palettes(c)[scheme]))
-		colours.get_entries_at(c, depth, buffer.addr, 0, 0x40);
+		colours.get_entries_at(c, depth, buffer.ptr(), 0, 0x40);
 	const auto art_palette = [&] {
-		const Flc flc(c, animation.art().flcs().array()[animation.kind()].get());
+		const Flc flc = *animation.art().flcs().items<civ3::gaddr<civ3::Flc>>()[animation.kind()];
 		return *flc.own_palette();
 	};
 	const Palette palette = art_palette();
 	if (!palette.jgl_palette()) palette.make_palette_at(c, depth);
-	drawing_palette(c, palette).set_entries_at(c, depth, gaddr<const uint8_t>(buffer.addr), 0, 0x40);
+	drawing_palette(c, palette).set_entries_at(c, depth, buffer.ptr().as<const uint8_t>(), 0, 0x40);
 	return art_palette();
 }
 CIV3_ADAPTER(animation_player_palette, civ3::engine::animation_player_palette);

@@ -30,7 +30,7 @@ Offset origin(rc::Cpu& c, Window window) {
 	Offset result{add(static_cast<uint32_t>(window.left().get()), window.area_left()),
 	              add(static_cast<uint32_t>(window.top().get()), window.area_top())};
 	if ((window.flags() & 0x20) && window.parent()) {
-		const Window parent(c, window.parent());
+		const Window parent = window.parent()->as<Window>();
 		const Offset enclosing = origin(c, parent);
 		result.x += enclosing.x;
 		result.y += enclosing.y;
@@ -48,11 +48,11 @@ void point(rc::Cpu& c, Window window, gaddr<int32_t> x, gaddr<int32_t> y, bool t
 	const uint32_t dy = add(static_cast<uint32_t>(window.top().get()), window.area_top());
 	shift(deref(c, y), to_screen ? dy : -dy);
 	if ((window.flags() & 0x20) && window.parent()) {
-		point(c, Window(c, window.parent()), x, y, to_screen);
+		point(c, window.parent()->as<Window>(), x, y, to_screen);
 		if (window.flags() & 0x8000) {
-			const uint32_t px = static_cast<uint32_t>(Window(c, window.parent()).area_left().get());
+			const uint32_t px = static_cast<uint32_t>(window.parent()->as<Window>().area_left().get());
 			shift(deref(c, x), to_screen ? -px : px);
-			const uint32_t py = static_cast<uint32_t>(Window(c, window.parent()).area_top().get());
+			const uint32_t py = static_cast<uint32_t>(window.parent()->as<Window>().area_top().get());
 			shift(deref(c, y), to_screen ? -py : py);
 		}
 	}
@@ -72,7 +72,7 @@ void translate_rect(rc::Cpu& c, Window window, UiRect rect, bool client) {
 }
 
 void size(rc::Cpu& c, Window window, gaddr<int32_t> width, gaddr<int32_t> height, bool outer) {
-	if (!width.addr || !height.addr) return;
+	if (!width || !height) return;
 	const uint32_t flags = window.flags();
 	const uint32_t direction = outer ? 1 : -uint32_t{1};
 	const uint32_t bar = scroll_bar_width(c).get();
@@ -160,16 +160,16 @@ uint32_t window_contains(rc::Cpu& c, Window window, Window child) {
 
 uint32_t window_shown(rc::Cpu& c, Window window) {
 	if (!(window.style() & Window::open_style)) return 0;
-	const Window parent(c, window.parent());
+	const Window parent = window.parent()->as<Window>();
 	return parent ? direct<window_shown>(c, parent) : 1;
 }
 
 uint32_t window_is_focused(rc::Cpu& c, Window window) {
 	if (window.flags() & 0x1000) return 1;
-	if (const uint32_t parent = window.parent()) {
-		const ControlList controls = Window(c, parent).controls();
-		const uint32_t focused = controls.first() ? ControlNode(c, controls.cursor()).control().get() : 0;
-		if (focused == window.addr) return 1;
+	if (const Window parent = window.parent()->as<Window>()) {
+		const ControlList controls = parent.controls();
+		const gaddr<Window> focused = controls.first() ? ControlNode(c, controls.cursor()).control().get() : 0;
+		if (focused == window) return 1;
 	}
 	return 0;
 }

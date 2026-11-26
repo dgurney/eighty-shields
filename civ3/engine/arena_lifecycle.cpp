@@ -38,19 +38,19 @@ void arena_destruct(rc::Cpu& c, Arena self) {
 
 uint32_t arena_resize(rc::Cpu& c, Arena self, uint32_t size) {
 	if (self.buffer()) arena_reset(c, self);
-	const uint32_t buffer = direct<crt::malloc>(c, size).addr;
-	self.buffer().set(buffer);
+	const gaddr<void> buffer = direct<crt::malloc>(c, size);
+	self.buffer().set(buffer.as<uint8_t>());
 	if (!buffer) return 1;
 	self.free() = static_cast<int32_t>(size);
 	self.size() = static_cast<int32_t>(size);
-	self.next().set(buffer);
+	self.next().set(buffer.as<uint8_t>());
 	return 0;
 }
 
 // 0x005f7880 destroys the arena and frees it when the low flag bit is set.
 Arena arena_delete(rc::Cpu& c, Arena self, uint32_t flags) {
 	direct<arena_destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
 	return self;
 }
 

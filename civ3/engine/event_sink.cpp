@@ -69,7 +69,7 @@ uint32_t window_drag(rc::Cpu& c, Window w, int32_t, int32_t) {
 	min_h = w.minimum_frame_height().get();
 	direct_at<window_outer_size>(c, depth, w, min_w.ptr(), min_h.ptr());
 	const int32_t wmin = min_w, hmin = min_h;
-	const UiRect area(c, w.area_left().addr), outer(c, w.left().addr);
+	const UiRect area = civ3::cast<UiRect>(c, w.area_left()), outer(c, w.left().ptr().as<UiRect>());
 	const auto invalidated = [&](UiRect rect) {
 		const UiRect from = framed ? outer : area;
 		rect.left() = 0;
@@ -118,14 +118,14 @@ uint32_t window_drag(rc::Cpu& c, Window w, int32_t, int32_t) {
 			shift(area);
 		} else {
 			shift(outer);
-			if (const uint32_t companion = w.companion()) {
-				const UiRect companion_area(c, Window(c, companion).area_left().addr);
+			if (const Window companion = *w.companion()) {
+				const UiRect companion_area = civ3::cast<UiRect>(c, companion.area_left());
 				companion_rect.left() = companion_area.left();
 				companion_rect.top() = companion_area.top();
 				companion_rect.right() = companion_area.right();
 				companion_rect.bottom() = companion_area.bottom();
 				shift(companion_area);
-				civ3::platform_at<platform::rect::unite>(c, depth, companion_rect.addr, companion_rect.addr, companion_area.addr);
+				civ3::platform_at<platform::rect::unite>(c, depth, civ3::to_platform(companion_rect), civ3::to_platform(companion_rect), civ3::to_platform(companion_area));
 				companion_moved = true;
 			}
 		}
@@ -183,10 +183,10 @@ uint32_t window_drag(rc::Cpu& c, Window w, int32_t, int32_t) {
 	}
 	if (resized) Window(c, w.routing_root()).resize_at(c, depth, at(r) - at(l), at(b) - at(t), 0, 0);
 	invalidated(after);
-	civ3::platform_at<platform::rect::unite>(c, depth, before.addr, before.addr, after.addr);
+	civ3::platform_at<platform::rect::unite>(c, depth, civ3::to_platform(before), civ3::to_platform(before), after);
 	// The picture popup's companion (0x0049f8e0) moves only with a framed caption.
 	if (w.companion() && companion_moved)
-		civ3::platform_at<platform::rect::unite>(c, depth, before.addr, before.addr, companion_rect.addr);
+		civ3::platform_at<platform::rect::unite>(c, depth, civ3::to_platform(before), civ3::to_platform(before), civ3::to_platform(companion_rect));
 	direct_at<window_update_clip>(c, depth, w, w.clip_area());
 	state.presenting() = 1;
 	direct_at<windows_redraw>(c, depth, before, Window(c, 0));
@@ -325,7 +325,7 @@ uint32_t engine_sink_key(rc::Cpu& c, WindowEventSink, uint32_t key, uint32_t dow
 	if (platform::input::key_state(c, shift_key) & 0x8000) key |= shift_bit;
 	if (platform::input::key_state(c, control_key) & 0x8000) key |= control_bit;
 	if (platform::input::key_state(c, alt_key) & 0x8000) key |= alt_bit;
-	if (const Window window(c, direct<engine_input_target>(c)); window) window.input_key(c, key, down);
+	if (const Window window = direct<engine_input_target>(c); window) window.input_key(c, key, down);
 	if (const Code<void(uint32_t)> hook = key_hook(c); hook && down) hook(c, key);
 	const Code<uint32_t()> after = after_key_hook(c);
 	return after ? after(c) : 0;
@@ -333,7 +333,7 @@ uint32_t engine_sink_key(rc::Cpu& c, WindowEventSink, uint32_t key, uint32_t dow
 
 // char(ch): to the window that takes input.
 uint32_t engine_sink_char(rc::Cpu& c, WindowEventSink, uint32_t character) {
-	const Window window(c, direct<engine_input_target>(c));
+	const Window window = direct<engine_input_target>(c);
 	return window ? window.input_character(c, character) : 0;
 }
 
@@ -351,7 +351,9 @@ uint32_t engine_sink_activate(rc::Cpu& c, WindowEventSink, uint32_t active, uint
 // timer(timer): an engine timer's posted tick (message 0x401). A one-shot
 // timer stops at its second tick; while a timer is selected only it fires;
 // none fires while the pump is masked.
-uint32_t engine_sink_timer(rc::Cpu& c, WindowEventSink, EngineTimer timer) {
+// Its result is what the original leaves in eax: the mask, the stop's, the
+// selected timer or the method's.
+civ3::Word engine_sink_timer(rc::Cpu& c, WindowEventSink, EngineTimer timer) {
 	timer.posted() = 0;
 	if (const uint32_t mask = civ3::engine::engine_pump_mask(c).get()) return mask;
 	const uint32_t flags = timer.flags();
@@ -360,10 +362,10 @@ uint32_t engine_sink_timer(rc::Cpu& c, WindowEventSink, EngineTimer timer) {
 		timer.flags() = flags | 2;
 	}
 	const EngineTimer selected = *selected_timer(c);
-	if (selected && timer != selected) return selected.addr;
+	if (selected && timer != selected) return selected;
 	if (const TimerCallback callback = timer.callback()) callback(c, timer.user());
 	if (const TimerMethod method = timer.method()) return method(c, timer.user(), timer.receiver());
-	return 0;
+	return 0u;
 }
 
 // The old network layer's message (0x402): its manager's poll, but no code

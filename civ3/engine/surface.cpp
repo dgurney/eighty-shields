@@ -73,7 +73,7 @@ void reset_fields(rc::Cpu& c, const Surface& s) {
 // What the constructor writes, but for the tables, which their constructors
 // make, and the first font.
 void construct_fields(rc::Cpu& c, const Surface& s) {
-	s.vtable() = CIV3_VTABLE(surface_vtable).addr;
+	s.vtable() = CIV3_VTABLE(surface_vtable);
 	s.jgl_surface() = 0;
 	for (uint32_t i = 0; i < 0x28; ++i) {
 		s.link_names()[i] = 0;
@@ -97,8 +97,8 @@ uint32_t jgl_flags(const Surface& s, uint32_t flags) {
 // The reader's search for the extension's dot, back from the end of the
 // name's `length` bytes: it never looks at the first byte, so a name whose
 // only dot is first gets the extension too.
-bool has_extension(const rc::Cpu& c, uint32_t name, uint32_t length) {
-	for (uint32_t p = name + length; p != name; --p)
+bool has_extension(const rc::Cpu& c, civ3::gaddr<const char> name, uint32_t length) {
+	for (civ3::gaddr<const char> p = name + static_cast<int32_t>(length); p != name; p -= 1)
 		if (civ3::Bytes(c, p).at<uint8_t>(0).get() == '.') return true;
 	return false;
 }
@@ -110,9 +110,9 @@ namespace {
 
 // The palette deleted, its destructor and operator delete inlined, from
 // `depth` below the caller's entry.
-void delete_palette(rc::Cpu& c, uint32_t depth, uint32_t palette) {
-	civ3::direct_at<civ3::engine::palette_destruct>(c, depth, civ3::Palette(c, palette));
-	civ3::direct_at<civ3::crt::operator_delete>(c, depth, palette);
+void delete_palette(rc::Cpu& c, uint32_t depth, civ3::Palette palette) {
+	civ3::direct_at<civ3::engine::palette_destruct>(c, depth, palette);
+	civ3::direct_at<civ3::crt::operator_delete>(c, depth, palette.ptr());
 }
 
 } // namespace
@@ -120,7 +120,7 @@ void delete_palette(rc::Cpu& c, uint32_t depth, uint32_t palette) {
 // The constructor: the base's (inlined), the two tables', and the fields
 // cleared, the default font the first.
 civ3::Surface civ3::engine::surface_construct(rc::Cpu& c, const civ3::Surface s) {
-	s.vtable() = CIV3_VTABLE(surface_base_vtable).addr;
+	s.vtable() = CIV3_VTABLE(surface_base_vtable);
 	s.jgl_surface() = 0;
 	civ3::direct<civ3::ui::table_construct>(c, s.link_spots());
 	civ3::direct<civ3::ui::table_construct>(c, s.dropdown_spots());
@@ -132,17 +132,17 @@ CIV3_ADAPTER(surface_construct, civ3::engine::surface_construct);
 
 // The scalar deleting destructor: the destructor, and the block freed with
 // operator delete if `flags` has bit 0.
-uint32_t civ3::engine::surface_delete(rc::Cpu& c, uint32_t s, uint32_t flags) {
-	civ3::direct<civ3::engine::surface_destruct>(c, civ3::Surface(c, s));
-	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, s);
+Surface civ3::engine::surface_delete(rc::Cpu& c, civ3::Surface s, uint32_t flags) {
+	civ3::direct<civ3::engine::surface_destruct>(c, s);
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, s.ptr());
 	return s;
 }
 CIV3_ADAPTER(surface_delete, civ3::engine::surface_delete);
 
 // The destructor: release, and the tables' destructors.
 void civ3::engine::surface_destruct(rc::Cpu& c, const civ3::Surface s) {
-	s.vtable() = CIV3_VTABLE(surface_vtable).addr;
-	civ3::direct<civ3::engine::surface_release>(c, civ3::Surface(c, s.addr));
+	s.vtable() = CIV3_VTABLE(surface_vtable);
+	civ3::direct<civ3::engine::surface_release>(c, s);
 	civ3::direct<civ3::ui::table_destruct>(c, s.dropdown_spots());
 	civ3::direct<civ3::ui::table_destruct>(c, s.link_spots());
 }
@@ -155,17 +155,17 @@ CIV3_ADAPTER(surface_destruct, civ3::engine::surface_destruct);
 // constructor clears. The palette's deleting destructor and the heap's free
 // are inlined. Returns the -1 that the original's fields take.
 uint32_t civ3::engine::surface_release(rc::Cpu& c, const civ3::Surface s) {
-	if (const uint32_t jgl = s.jgl_surface()) jgl_object_ptr(c)->destroy_surface(c, jgl);
+	if (const civ3::JglSurface jgl = *s.jgl_surface()) jgl_object_ptr(c)->destroy_surface(c, jgl);
 	if (!civ3::surface_creating(c).get()) {
-		if (const uint32_t palette = s.own_palette().get()) {
+		if (const civ3::Palette palette = *s.own_palette()) {
 			delete_palette(c, 0, palette);
 			s.own_palette() = nullptr;
 		}
 	}
 	for (uint32_t i = 0; i < 0x28; ++i) {
-		if (const uint32_t block = s.link_names()[i]) {
+		if (const gaddr<char> block = s.link_names()[i].get()) {
 			civ3::direct<civ3::crt::free>(c, block);
-			s.link_names()[i] = 0;
+			s.link_names()[i] = nullptr;
 		}
 		s.link_targets()[i] = -2;
 	}
@@ -181,15 +181,15 @@ CIV3_ADAPTER(surface_release, civ3::engine::surface_release);
 // bits. Returns 0, the tables reset and the fonts set, or the jgl surface's
 // error, the surface released again.
 uint32_t civ3::engine::surface_init(rc::Cpu& c, civ3::Surface s, uint32_t width, uint32_t height, uint32_t bits, uint32_t flags, uint32_t kind, uint32_t) {
-	civ3::direct<civ3::engine::surface_release>(c, civ3::Surface(c, s.addr));
+	civ3::direct<civ3::engine::surface_release>(c, s);
 	s.jgl_surface() = jgl_object_ptr(c)->make_surface(c, s, jgl_flags(s, flags));
 	if (const uint32_t r = drawing_surface(c, s).create(c, width, height, bits, s.jgl_flags())) {
-		civ3::direct<civ3::engine::surface_release>(c, civ3::Surface(c, s.addr));
+		civ3::direct<civ3::engine::surface_release>(c, s);
 		return r;
 	}
-	civ3::direct<civ3::engine::surface_reset_links>(c, civ3::Surface(c, s.addr));
-	civ3::direct<civ3::engine::surface_reset_dropdowns>(c, civ3::Surface(c, s.addr));
-	civ3::direct<civ3::engine::surface_set_font>(c, civ3::Surface(c, s.addr),
+	civ3::direct<civ3::engine::surface_reset_links>(c, s);
+	civ3::direct<civ3::engine::surface_reset_dropdowns>(c, s);
+	civ3::direct<civ3::engine::surface_set_font>(c, s,
 		civ3::DrawingFont(c, civ3::default_font_ptr(c).get()), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0),
 		civ3::DrawingFont(c, 0));
 	s.kind() = kind;
@@ -205,10 +205,10 @@ uint32_t civ3::engine::surface_create(rc::Cpu& c, civ3::Surface s, uint32_t widt
 	civ3::surface_creating(c) = 1;
 	uint32_t r;
 	if (s.delegate_window(c)) {
-		const civ3::Window window(c, s.delegate_window(c).addr);
+		const civ3::Window window = civ3::Window(c, s.delegate_window(c));
 		r = window.resize(c, static_cast<int32_t>(width), static_cast<int32_t>(height), 1, bits);
 	} else {
-		r = civ3::direct<civ3::engine::surface_init>(c, civ3::Surface(c, s.addr), width, height, bits, 0, s.kind(),
+		r = civ3::direct<civ3::engine::surface_init>(c, s, width, height, bits, 0, s.kind(),
 			0);
 	}
 	civ3::surface_creating(c) = 0;
@@ -227,37 +227,37 @@ CIV3_ADAPTER(surface_create, civ3::engine::surface_create);
 // given in own mode, 4 if the own palette cannot be made, 6 if the file
 // cannot be mapped, or the decoder's result. The mapped file's size and
 // view, strcat and the name's search are inlined.
-uint32_t civ3::engine::pcx_read(rc::Cpu& c, civ3::Surface s, uint32_t path, uint32_t given, uint32_t first, uint32_t count, uint32_t flags) {
+uint32_t civ3::engine::pcx_read(rc::Cpu& c, civ3::Surface s, gaddr<const char> path, Palette given, uint32_t first, uint32_t count, uint32_t flags) {
 	// The mapped file and the name, and the calls below them.
 	constexpr uint32_t depth = 0x124;
 	const civ3::Frame frame(c);
 	const MappedFile mapped = frame.local<MappedFile>(depth);
-	const uint32_t name = frame.local<char[0x110]>(0x110).addr;
+	const gaddr<char> name = frame.local<char[0x110]>(0x110).ptr();
 	civ3::direct_at<civ3::engine::mapped_file_construct>(c, depth, mapped);
 	const uint32_t r = [&]() -> uint32_t {
 		if (!path) return Surface::bad_argument;
-		uint32_t palette = given;
+		Palette palette = given;
 		if (flags & Surface::own_palette_mode) {
 			if (given) return Surface::bad_argument;
 			if (!s.own_palette()) {
-				const uint32_t block = civ3::direct_at<civ3::crt::operator_new>(c, depth, Palette::size).addr;
+				const civ3::Palette block = Palette(c, civ3::direct_at<civ3::crt::operator_new>(c, depth, Palette::size).as<Palette>());
 				s.own_palette().set(block ? civ3::direct_at<civ3::engine::palette_construct>(c, depth,
-					civ3::Palette(c, block)).addr : 0);
+					block) : Palette::none(c));
 				if (!s.own_palette()) return Surface::out_of_memory;
 			}
-			palette = s.own_palette().get();
-			Palette(c, palette).make_palette_at(c, depth);
+			palette = *s.own_palette();
+			palette.make_palette_at(c, depth);
 		} else if (flags & Surface::from_list) {
-			if (const uint32_t own = s.own_palette().get()) {
+			if (const civ3::Palette own = *s.own_palette()) {
 				delete_palette(c, depth, own);
 				s.own_palette() = nullptr;
 			}
 			// The palette list's add, but for the template's.
 			const PaletteList list = civ3::the_palette_list(c);
 			list.made() = nullptr;
-			civ3::direct_at<civ3::engine::palette_list_add>(c, depth, civ3::PaletteList(c, list.addr), 0);
-			palette = list.made().get();
-			Palette(c, palette).make_palette_at(c, depth);
+			civ3::direct_at<civ3::engine::palette_list_add>(c, depth, list, 0);
+			palette = *list.made();
+			palette.make_palette_at(c, depth);
 			civ3::pcx_list_palette_ptr(c).set(palette);
 		}
 		// strcat(name, path) of an empty name, and ".pcx" after it without a
@@ -265,17 +265,17 @@ uint32_t civ3::engine::pcx_read(rc::Cpu& c, civ3::Surface s, uint32_t path, uint
 		const auto length = static_cast<uint32_t>(civ3::Bytes(c, path).str().size());
 		civ3::Bytes(c, name).copy(civ3::Bytes(c, path), length + 1);
 		if (!has_extension(c, name, length))
-			civ3::Bytes(c, name + length).strcpy(::civ3::source_literals::str_pcx.get());
+			civ3::Bytes(c, name + static_cast<int32_t>(length)).strcpy(::civ3::source_literals::str_pcx.get());
 		if (!civ3::direct_at<civ3::engine::mapped_file_open>(c, depth, mapped, name,
-			MappedFile::sequential).addr)
+			MappedFile::sequential))
 			return Surface::not_found;
-		const uint32_t view = mapped.view().get();
+		const gaddr<uint8_t> view = mapped.view().get();
 		// GetFileSize of the file that open measured.
 		const uint32_t size = mapped.file_size();
-		const uint32_t decoded = civ3::direct_at<civ3::engine::pcx_decode>(c, depth, s.addr, view, size, palette,
+		const uint32_t decoded = civ3::direct_at<civ3::engine::pcx_decode>(c, depth, s, civ3::PcxHeader(c, view.as<civ3::PcxHeader>()), size, palette,
 			first, count);
 		if (!decoded && flags & (Surface::own_palette_mode | Surface::from_list))
-			drawing_surface(c, s).set_palette_at(c, depth, Palette(c, palette).jgl_palette());
+			drawing_surface(c, s).set_palette_at(c, depth, palette.jgl_palette().get());
 		return decoded;
 	}();
 	civ3::direct_at<civ3::engine::mapped_file_destruct>(c, depth, mapped);
@@ -293,8 +293,8 @@ CIV3_ADAPTER(surface_width, civ3::engine::surface_width);
 
 // surface_bits16(): its jgl surface's 16-bit pixels (bits16, a tail call),
 // or null for a surface without one.
-uint32_t civ3::engine::surface_bits16(rc::Cpu& c, civ3::Surface surface) {
+civ3::gaddr<uint16_t> civ3::engine::surface_bits16(rc::Cpu& c, civ3::Surface surface) {
 	const JglSurface graphics = drawing_surface(c, surface);
-	return graphics ? graphics.bits16(c) : 0;
+	return graphics ? graphics.bits16(c) : nullptr;
 }
 CIV3_ADAPTER(surface_bits16, civ3::engine::surface_bits16);

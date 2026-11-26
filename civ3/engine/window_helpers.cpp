@@ -19,9 +19,9 @@ void update_cursor(rc::Cpu& c) {
 // A sprite as the window's cursor, with its hotspot. A null image keeps the
 // old image and hotspot but still refreshes the cursor.
 uint32_t civ3::engine::window_set_cursor_image(rc::Cpu& c, Window window, gaddr<Sprite> image, int32_t x, int32_t y) {
-	if (window.cursor_image() == image.addr) return 0;
-	if (image.addr) {
-		window.cursor_image() = image.addr;
+	if (window.cursor_image() == image) return 0;
+	if (image) {
+		window.cursor_image() = image;
 		window.cursor_y() = y;
 		window.cursor_x() = x;
 	}

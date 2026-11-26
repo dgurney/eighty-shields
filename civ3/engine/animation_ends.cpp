@@ -17,8 +17,8 @@ namespace {
 
 // A scalar deleting destructor's end: the object freed where `flags` asks;
 // `self`.
-uint32_t delete_if(rc::Cpu& c, uint32_t self, uint32_t flags) {
-	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(self));
+template <class V> V delete_if(rc::Cpu& c, V self, uint32_t flags) {
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, self.ptr());
 	return self;
 }
 
@@ -45,7 +45,7 @@ civ3::Animation civ3::engine::animation_construct(rc::Cpu& c, const civ3::Animat
 	civ3::direct<civ3::engine::animation_base_construct>(c, a);
 	civ3::direct<civ3::engine::flc_player_construct>(c, a.player());
 	civ3::direct<civ3::engine::flc_player_construct>(c, a.player2());
-	a.vtable() = CIV3_VTABLE(animation_vtable).addr;
+	a.vtable() = CIV3_VTABLE(animation_vtable);
 	for (uint32_t k = 0; k < 19; ++k) a.sounds()[k] = 0;
 	a.info() = nullptr;
 	a.frame_time() = 0.0f;
@@ -74,12 +74,12 @@ CIV3_ADAPTER(animation_construct, civ3::engine::animation_construct);
 // Its destructor (0x004023a0): its vtable, each kind's sound taken out of the
 // sound mixer and deleted (its slot 0), its FLC players ended, then its base.
 void civ3::engine::animation_destruct(rc::Cpu& c, Animation animation) {
-	animation.vtable() = CIV3_VTABLE(animation_vtable).addr;
+	animation.vtable() = CIV3_VTABLE(animation_vtable);
 	const SoundDevice mixer = the_sound_wave_manager(c);
 	for (uint32_t kind = 0; kind < animation.sounds().count; ++kind) {
 		const SoundProxy sound(c, animation.sounds()[kind]);
 		if (!sound) continue;
-		direct<sound_mixer_remove>(c, mixer.addr, sound);
+		direct<sound_mixer_remove>(c, mixer, sound);
 		if (const SoundProxy held{c, animation.sounds()[kind]}) held.delete_sound(c, 1);
 		animation.sounds()[kind] = 0;
 	}
@@ -94,25 +94,25 @@ CIV3_ADAPTER(animation_destruct, civ3::engine::animation_destruct);
 // info's, each its destructor, then the block freed where the flags ask.
 civ3::Animation civ3::engine::animation_delete(rc::Cpu& c, Animation self, uint32_t flags) {
 	direct<animation_destruct>(c, self);
-	delete_if(c, self.addr, flags);
+	delete_if(c, self, flags);
 	return self;
 }
 CIV3_ADAPTER(animation_delete, civ3::engine::animation_delete);
 civ3::FlcPlayer civ3::engine::flc_player_delete(rc::Cpu& c, FlcPlayer self, uint32_t flags) {
 	direct<flc_player_destruct>(c, self);
-	delete_if(c, self.addr, flags);
+	delete_if(c, self, flags);
 	return self;
 }
 CIV3_ADAPTER(flc_player_delete, civ3::engine::flc_player_delete);
 civ3::Animation civ3::engine::animation_base_delete(rc::Cpu& c, Animation self, uint32_t flags) {
 	direct<animation_base_destruct>(c, self);
-	delete_if(c, self.addr, flags);
+	delete_if(c, self, flags);
 	return self;
 }
 CIV3_ADAPTER(animation_base_delete, civ3::engine::animation_base_delete);
 civ3::AnimationInfo civ3::engine::animation_info_delete(rc::Cpu& c, AnimationInfo self, uint32_t flags) {
 	direct<animation_info_destruct>(c, self);
-	delete_if(c, self.addr, flags);
+	delete_if(c, self, flags);
 	return self;
 }
 CIV3_ADAPTER(animation_info_delete, civ3::engine::animation_info_delete);
@@ -123,43 +123,43 @@ CIV3_ADAPTER(animation_info_delete, civ3::engine::animation_info_delete);
 // vtable, the array freed, then the block where the flags ask.
 civ3::AnimationSummary civ3::engine::animation_summary_delete(rc::Cpu& c, AnimationSummary self, uint32_t flags) {
 	self.vtable() = CIV3_VTABLE(animation_summary_vtable);
-	delete_if(c, self.addr, flags);
+	delete_if(c, self, flags);
 	return self;
 }
 CIV3_ADAPTER(animation_summary_delete, civ3::engine::animation_summary_delete);
 civ3::AnimationInfo civ3::engine::animation_info_base_delete(rc::Cpu& c, AnimationInfo self, uint32_t flags) {
-	self.vtable() = CIV3_VTABLE(animation_info_base_vtable).addr;
-	delete_if(c, self.addr, flags);
+	self.vtable() = CIV3_VTABLE(animation_info_base_vtable);
+	delete_if(c, self, flags);
 	return self;
 }
 CIV3_ADAPTER(animation_info_base_delete, civ3::engine::animation_info_base_delete);
 namespace {
-uint32_t delete_list(rc::Cpu& c, uint32_t self, civ3::Vtable vtable, uint32_t flags) {
-	const civ3::DwordList list(c, self);
-	list.vtable() = vtable.addr;
-	if (const uint32_t array = list.array().get()) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(array));
+civ3::DwordList delete_list(rc::Cpu& c, civ3::DwordList self, civ3::Vtable vtable, uint32_t flags) {
+	const civ3::DwordList list = self;
+	list.vtable() = vtable;
+	if (const civ3::gaddr<uint32_t> array = list.array().get()) civ3::direct<civ3::crt::operator_delete>(c, array);
 	list.array() = nullptr;
 	return delete_if(c, self, flags);
 }
 } // namespace
-uint32_t civ3::engine::animation_list_delete(rc::Cpu& c, const uint32_t self, const uint32_t flags) { return delete_list(c, self, CIV3_VTABLE(animation_list_vtable), flags); }
+civ3::DwordList civ3::engine::animation_list_delete(rc::Cpu& c, const civ3::DwordList self, const uint32_t flags) { return delete_list(c, self, CIV3_VTABLE(animation_list_vtable), flags); }
 CIV3_ADAPTER(animation_list_delete, civ3::engine::animation_list_delete);
-uint32_t civ3::engine::unit_art_palettes_delete(rc::Cpu& c, const uint32_t self, const uint32_t flags) { return delete_list(c, self, CIV3_VTABLE(unit_art_palettes_vtable), flags); }
+civ3::DwordList civ3::engine::unit_art_palettes_delete(rc::Cpu& c, const civ3::DwordList self, const uint32_t flags) { return delete_list(c, self, CIV3_VTABLE(unit_art_palettes_vtable), flags); }
 CIV3_ADAPTER(unit_art_palettes_delete, civ3::engine::unit_art_palettes_delete);
-uint32_t civ3::engine::unit_art_sheets_delete(rc::Cpu& c, const uint32_t self, const uint32_t flags) { return delete_list(c, self, CIV3_VTABLE(unit_art_sheets_vtable), flags); }
+civ3::DwordList civ3::engine::unit_art_sheets_delete(rc::Cpu& c, const civ3::DwordList self, const uint32_t flags) { return delete_list(c, self, CIV3_VTABLE(unit_art_sheets_vtable), flags); }
 CIV3_ADAPTER(unit_art_sheets_delete, civ3::engine::unit_art_sheets_delete);
 
 // The animation's base's constructor (0x004036a0): its summary at 4, its
 // list empty, its vtable and its state.
 civ3::Animation civ3::engine::animation_base_construct(rc::Cpu& c, const civ3::Animation a) {
 	direct<animation_summary_construct>(c, a.summary());
-	a.list_vtable() = CIV3_VTABLE(animation_list_vtable).addr;
+	a.list_vtable() = CIV3_VTABLE(animation_list_vtable);
 	a.list_array() = nullptr;
 	a.list_capacity() = 0;
 	a.list_count() = 0;
 	a.base_unknown_38() = 0;
 	a.base_unknown_3c() = 0;
-	a.vtable() = CIV3_VTABLE(animation_base_vtable).addr;
+	a.vtable() = CIV3_VTABLE(animation_base_vtable);
 	a.base_unknown_34() = -1;
 	a.base_unknown_40() = 1;
 	return a;
@@ -186,7 +186,7 @@ civ3::AnimationSummary civ3::engine::animation_summary_construct(rc::Cpu&, Anima
 CIV3_ADAPTER(animation_summary_construct, civ3::engine::animation_summary_construct);
 
 civ3::AnimationInfo civ3::engine::animation_info_base_construct(rc::Cpu&, AnimationInfo info) {
-	info.vtable() = CIV3_VTABLE(animation_info_base_vtable).addr;
+	info.vtable() = CIV3_VTABLE(animation_info_base_vtable);
 	return info;
 }
 CIV3_ADAPTER(animation_info_base_construct, civ3::engine::animation_info_base_construct);
@@ -201,9 +201,9 @@ CIV3_ADAPTER(flc_player_destruct, civ3::engine::flc_player_destruct);
 // its list's (at 0x44), the list's array at 0x48 freed, then its
 // summary's at 4 (a tail jump).
 void civ3::engine::animation_base_destruct(rc::Cpu& c, Animation animation) {
-	animation.vtable() = CIV3_VTABLE(animation_base_vtable).addr;
-	animation.list_vtable() = CIV3_VTABLE(animation_list_vtable).addr;
-	if (const uint32_t array = animation.list_array().get()) direct<crt::operator_delete>(c, gaddr<void>(array));
+	animation.vtable() = CIV3_VTABLE(animation_base_vtable);
+	animation.list_vtable() = CIV3_VTABLE(animation_list_vtable);
+	if (const gaddr<uint32_t> array = animation.list_array().get()) direct<crt::operator_delete>(c, gaddr<void>(array));
 	animation.list_array() = nullptr;
 	direct<animation_summary_destruct>(c, animation.summary());
 }
@@ -215,15 +215,15 @@ void civ3::engine::animation_summary_destruct(rc::Cpu&, AnimationSummary summary
 CIV3_ADAPTER(animation_summary_destruct, civ3::engine::animation_summary_destruct);
 
 void civ3::engine::animation_info_base_destruct(rc::Cpu&, AnimationInfo info) {
-	info.vtable() = CIV3_VTABLE(animation_info_base_vtable).addr;
+	info.vtable() = CIV3_VTABLE(animation_info_base_vtable);
 }
 CIV3_ADAPTER(animation_info_base_destruct, civ3::engine::animation_info_base_destruct);
 
 // An animation's info's destructor (0x00405c70) frees the INI path before
 // returning to the base type.
 void civ3::engine::animation_info_destruct(rc::Cpu& c, AnimationInfo info) {
-	info.vtable() = CIV3_VTABLE(animation_info_vtable).addr;
-	if (const uint32_t path = info.path().get()) direct_at<crt::operator_delete>(c, 0x14, gaddr<void>(path));
+	info.vtable() = CIV3_VTABLE(animation_info_vtable);
+	if (const gaddr<int8_t> path = info.path().get()) direct_at<crt::operator_delete>(c, 0x14, gaddr<void>(path));
 	direct_at<animation_info_base_destruct>(c, 0x14, info);
 }
 CIV3_ADAPTER(animation_info_destruct, civ3::engine::animation_info_destruct);

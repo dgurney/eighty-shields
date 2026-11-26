@@ -4,9 +4,9 @@
 
 namespace civ3::engine {
 
-uint32_t surface_tile_masked(rc::Cpu& c, uint32_t self, uint32_t source, uint32_t origin_x, uint32_t origin_y, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t key);
-uint32_t surface_tile(rc::Cpu& c, uint32_t self, uint32_t source, uint32_t origin_x, uint32_t origin_y, uint32_t x, uint32_t y, uint32_t width, uint32_t height);
-uint32_t surface_tile_sprite(rc::Cpu& c, uint32_t self, uint32_t source, uint32_t origin_x, uint32_t origin_y, uint32_t x, uint32_t y, uint32_t width, uint32_t height);
+uint32_t surface_tile_masked(rc::Cpu& c, Surface self, Surface source, uint32_t origin_x, uint32_t origin_y, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t key);
+uint32_t surface_tile(rc::Cpu& c, Surface self, Surface source, uint32_t origin_x, uint32_t origin_y, uint32_t x, uint32_t y, uint32_t width, uint32_t height);
+uint32_t surface_tile_sprite(rc::Cpu& c, Surface self, Sprite source, uint32_t origin_x, uint32_t origin_y, uint32_t x, uint32_t y, uint32_t width, uint32_t height);
 
 } // namespace civ3::engine
 

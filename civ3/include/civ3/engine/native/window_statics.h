@@ -2,11 +2,15 @@
 
 #include "civ3/guest/native.h"
 
+namespace civ3 {
+struct Surface;
+}
+
 namespace civ3::engine {
 
 uint32_t engine_init_hook(rc::Cpu& c);
-uint32_t engine_construct_surface_a(rc::Cpu& c);
-uint32_t engine_construct_surface_b(rc::Cpu& c);
+Surface engine_construct_surface_a(rc::Cpu& c);
+Surface engine_construct_surface_b(rc::Cpu& c);
 uint32_t engine_register_surface_a(rc::Cpu& c);
 uint32_t engine_register_surface_b(rc::Cpu& c);
 uint32_t engine_init_surface_a(rc::Cpu& c);

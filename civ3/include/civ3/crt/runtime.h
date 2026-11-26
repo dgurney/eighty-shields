@@ -48,9 +48,9 @@ namespace crt {
 // free and operator delete leave in the return register.
 gaddr<void> malloc(rc::Cpu& c, uint32_t size);
 gaddr<void> realloc(rc::Cpu& c, gaddr<void> block, uint32_t size);
-uint32_t free(rc::Cpu& c, gaddr<void> block);
+Word free(rc::Cpu& c, gaddr<void> block);
 gaddr<void> operator_new(rc::Cpu& c, uint32_t size);
-uint32_t operator_delete(rc::Cpu& c, gaddr<void> block);
+Word operator_delete(rc::Cpu& c, gaddr<void> block);
 
 // Streams (civ3/crt/streams.cpp), the platform's. fflush of a null stream
 // flushes every stream being written.
@@ -106,11 +106,16 @@ gaddr<char> strncpy_msvc(rc::Cpu& c, gaddr<char> dst, gaddr<const char> src, uin
 // the flag that makes them, eh_vector_vb_constructor_iterator); the
 // constructors' give the count constructed, and the destructor's nothing,
 // which no caller reads (overrides.toml).
-uint32_t eh_vector_constructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count, uint32_t ctor,
-                                        uint32_t dtor);
-uint32_t eh_vector_vb_constructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count, uint32_t ctor,
-                                           uint32_t dtor);
-void eh_vector_destructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count, uint32_t dtor);
+// The constructor or destructor as they take it: a thiscall function of the
+// element, of whatever class (civ3::Code's conversion), the constructor of a
+// class with virtual bases with the flag.
+using ElementFunction = Code<void(gaddr<void>), Convention::thiscall>;
+using VirtualBaseConstructor = Code<void(gaddr<void>, uint32_t), Convention::thiscall>;
+uint32_t eh_vector_constructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count, ElementFunction ctor,
+                                        ElementFunction dtor);
+uint32_t eh_vector_vb_constructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count,
+                                           VirtualBaseConstructor ctor, ElementFunction dtor);
+void eh_vector_destructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count, ElementFunction dtor);
 
 } // namespace crt
 

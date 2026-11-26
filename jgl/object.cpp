@@ -26,10 +26,10 @@ void destruct(rc::Cpu& c, Object self) {
 	const ObjectList list = the_object_list(c);
 	const ObjectNode head(c, list.head().get());
 	if (!head) return;
-	ObjectNode node(c, head.addr);
+	ObjectNode node = head;
 	bool found = false;
 	do {
-		if (node.object().get() == self.addr) {
+		if (node.object().get() == self) {
 			found = true;
 			break;
 		}
@@ -37,7 +37,7 @@ void destruct(rc::Cpu& c, Object self) {
 	} while (node != head);
 	if (found) {
 		list.cursor() = node;
-		list.current() = Object(c, self.addr);
+		list.current() = self;
 		list.current_flag() = node.flag().get();
 	} else {
 		node = ObjectNode(c, list.cursor().get());
@@ -65,7 +65,7 @@ void destruct(rc::Cpu& c, Object self) {
 // none, and so would write through null; its debug heap gives none only
 // when the process is out of memory.
 civ3::gaddr<ObjectNode> list_add(rc::Cpu& c, ObjectList list, Object object, uint8_t flag) {
-	const ObjectNode node(c, civ3::direct<jgl::crt::operator_new>(c, node_size).addr);
+	const ObjectNode node = ObjectNode(c, civ3::direct<jgl::crt::operator_new>(c, node_size).as<ObjectNode>());
 	if (node) {
 		node.vtable() = JGL_VTABLE(object_node_vtable);
 		node.object() = object;
@@ -85,7 +85,7 @@ civ3::gaddr<ObjectNode> list_add(rc::Cpu& c, ObjectList list, Object object, uin
 	++list.count();
 	list.current() = object;
 	list.current_flag() = node.flag().get();
-	return node.addr;
+	return node.ptr();
 }
 
 // Each object's destructor takes its node out, which moves `current` to the
@@ -95,11 +95,11 @@ civ3::gaddr<ObjectNode> list_add(rc::Cpu& c, ObjectList list, Object object, uin
 int32_t list_delete_all(rc::Cpu& c) {
 	const ObjectList list = the_object_list(c);
 	if (list.count() == 0) return 0;
-	uint32_t object = list.current().get();
+	Object object = *list.current();
 	for (;;) {
 		if (object) {
-			Object(c, object).delete_object(c, 1);
-			object = list.current().get();
+			object.delete_object(c, 1);
+			object = *list.current();
 		}
 		if (list.count() == 0) return 0;
 	}
@@ -109,7 +109,7 @@ int32_t list_delete_all(rc::Cpu& c) {
 ObjectNode node_scalar_deleting_destructor(rc::Cpu& c, ObjectNode node, uint32_t flags) {
 	node.next() = nullptr;
 	node.prev() = nullptr;
-	if (flags & 1) civ3::direct<jgl::crt::operator_delete>(c, node.addr);
+	if (flags & 1) civ3::direct<jgl::crt::operator_delete>(c, node.ptr());
 	return node;
 }
 

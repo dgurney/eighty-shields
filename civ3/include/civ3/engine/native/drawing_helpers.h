@@ -9,12 +9,12 @@ namespace civ3::engine {
 uint32_t color_red_byte(rc::Cpu& c, int32_t pixel);
 uint32_t color_green_byte(rc::Cpu& c, int32_t pixel);
 
-uint32_t parse_engine_number(rc::Cpu& c, uint32_t text);
-uint32_t find_character_back(rc::Cpu& c, uint32_t first, uint32_t last, uint8_t ch);
+uint32_t parse_engine_number(rc::Cpu& c, gaddr<char> text);
+gaddr<const char> find_character_back(rc::Cpu& c, gaddr<const char> first, gaddr<const char> last, uint8_t ch);
 uint32_t integer_square_root(rc::Cpu& c, int32_t value);
-void fill16(rc::Cpu& c, uint32_t dest, uint16_t word, uint32_t count);
-uint32_t parse_binary(rc::Cpu& c, uint32_t text);
-uint32_t parse_hexadecimal(rc::Cpu& c, uint32_t text);
+void fill16(rc::Cpu& c, gaddr<uint8_t> dest, uint16_t word, uint32_t count);
+uint32_t parse_binary(rc::Cpu& c, gaddr<const char> text);
+uint32_t parse_hexadecimal(rc::Cpu& c, gaddr<const char> text);
 
 void swap_dwords(rc::Cpu& c, gaddr<uint32_t> first, gaddr<uint32_t> second);
 void font_set_default(rc::Cpu& c, DrawingFont font);

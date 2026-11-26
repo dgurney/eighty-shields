@@ -124,7 +124,7 @@ struct FlcChunk : View<FlcChunk, FlcChunkLayout> {
 // the decoder writes the frames into it.
 struct SpriteLayout {
 	vptr vtable;                       // 0x00
-	uint32_t jgl_sprite;               // 0x04, JglSprite's slots below
+	gaddr<struct JglSprite> jgl_sprite; // 0x04, JglSprite's slots below
 	gaddr<int8_t> path;                // 0x08, a deferred PCX file, or null
 	gaddr<struct Palette> palette;     // 0x0c, owned, or null
 	int32_t trimmed_width;             // 0x10, without the transparent edges a capture trims (sprite_capture8)
@@ -175,6 +175,8 @@ struct JglPalette;
 
 struct JglSprite : View<JglSprite, FlcMediaObjectLayout> {
 	using View::View;
+	// The surfaces and palettes are pointers: their views are only declared
+	// here, and a named virtual method's signature takes complete types.
 	CIV3_VIRTUAL(load, 0x04, uint32_t(gaddr<const uint8_t>, uint32_t, uint32_t, uint32_t, uint32_t, gaddr<JglPalette>))
 	CIV3_VIRTUAL(copy, 0x0c, void(gaddr<JglSprite>))
 	CIV3_VIRTUAL(set_palette, 0x10, void(gaddr<JglPalette>))
@@ -185,13 +187,13 @@ struct JglSprite : View<JglSprite, FlcMediaObjectLayout> {
 	CIV3_VIRTUAL(draw_masked, 0x58, uint32_t(gaddr<JglSprite>, gaddr<JglSurface>, uint32_t, uint32_t, gaddr<JglPalette>))
 	CIV3_VIRTUAL(draw_direct, 0x5c, uint32_t(gaddr<JglSurface>, uint32_t, uint32_t, gaddr<JglPalette>))
 	CIV3_VIRTUAL(draw_keyed, 0x74, uint32_t(gaddr<JglSurface>, uint32_t, uint32_t, uint32_t, gaddr<JglPalette>))
-	CIV3_VIRTUAL(draw_shaded, 0x7c, uint32_t(gaddr<JglSurface>, uint32_t, uint32_t, uint32_t, gaddr<JglPalette>))
-	CIV3_VIRTUAL(draw_filtered, 0x84, uint32_t(gaddr<JglSurface>, uint32_t, uint32_t, uint32_t, gaddr<JglPalette>))
+	CIV3_VIRTUAL(draw_shaded, 0x7c, uint32_t(gaddr<JglSurface>, uint32_t, uint32_t, gaddr<const uint16_t>, gaddr<JglPalette>))
+	CIV3_VIRTUAL(draw_filtered, 0x84, uint32_t(gaddr<JglSurface>, uint32_t, uint32_t, gaddr<const uint8_t>, gaddr<JglPalette>))
 	CIV3_VIRTUAL(draw_blended_scaled, 0x88, uint32_t(gaddr<JglSurface>, gaddr<JglSurface>, uint32_t, uint32_t,
-	                                                uint32_t, uint32_t, uint32_t, uint32_t, gaddr<JglPalette>))
-	CIV3_VIRTUAL(draw_blended, 0x8c, uint32_t(gaddr<JglSurface>, gaddr<JglSurface>, uint32_t, uint32_t, uint32_t, gaddr<JglPalette>))
+	                                                uint32_t, uint32_t, uint32_t, gaddr<const uint8_t>, gaddr<JglPalette>))
+	CIV3_VIRTUAL(draw_blended, 0x8c, uint32_t(gaddr<JglSurface>, gaddr<JglSurface>, uint32_t, uint32_t, gaddr<const uint8_t>, gaddr<JglPalette>))
 	CIV3_VIRTUAL(draw_tinted, 0x94, uint32_t(gaddr<JglSurface>, uint32_t, uint32_t, uint32_t, gaddr<JglPalette>, uint32_t))
-	CIV3_VIRTUAL(pixels, jgl_sprite::pixels, uint32_t())
+	CIV3_VIRTUAL(pixels, jgl_sprite::pixels, gaddr<uint8_t>())
 	CIV3_VIRTUAL(pitch, jgl_sprite::pitch, uint32_t())
 	CIV3_VIRTUAL(written, jgl_sprite::written, uint32_t(uint32_t))
 	CIV3_VIRTUAL(width, jgl_sprite::width, uint32_t())
@@ -216,7 +218,7 @@ struct FlcPlayerLayout {
 	vptr vtable;                       // 0x00
 	gaddr<Flc> flc;                    // 0x04, or null
 	uint8_t sprite[0x34 - 0x08];       // 0x08, a Sprite
-	uint32_t cache;                    // 0x34, Sprites, one a direction, or null
+	gaddr<Sprite> cache;               // 0x34, Sprites, one a direction, or null
 	gaddr<uint8_t> chunk;              // 0x38, the next frame's
 	int32_t frame;                     // 0x3c, the last frame decoded, in the direction's cycle
 	int32_t direction;                 // 0x40, -1 for none yet
@@ -234,18 +236,18 @@ struct FlcPlayer : View<FlcPlayer, FlcPlayerLayout> {
 	CIV3_FIELDS(vtable, flc, cache, chunk, frame, direction)
 
 	static constexpr uint32_t sprite_at = static_cast<uint32_t>(offsetof(FlcPlayerLayout, sprite));
-	Sprite sprite() const { return {mem, addr + sprite_at}; }
+	Sprite sprite() const { return member_at<Sprite>(sprite_at); }
 };
 
 // The engine's palette (0x005fbfa0), 0x58 bytes, which holds one of
 // jgl's once its slot 0 has made it.
 struct PaletteEffectLayout {
 	int32_t index;
-	uint32_t object;
+	gaddr<struct FlcAttachment> object;
 	uint8_t active;
 	uint8_t running;
 	uint8_t pad[2];
-	uint32_t buffer;
+	gaddr<void> buffer;
 };
 static_assert(offsetof(PaletteEffectLayout, object) == 4);
 static_assert(offsetof(PaletteEffectLayout, active) == 8);
@@ -260,7 +262,7 @@ struct PaletteEffect : View<PaletteEffect, PaletteEffectLayout> {
 
 struct PaletteLayout {
 	vptr vtable;                       // 0x00, slot 0 (): makes `jgl_palette`
-	uint32_t jgl_palette;              // 0x04, or null
+	gaddr<JglPalette> jgl_palette;     // 0x04, or null
 	embed<PaletteEffect> effects[5];   // 0x08, palette animations
 };
 static_assert(offsetof(PaletteLayout, jgl_palette) == 0x04);
@@ -293,12 +295,12 @@ struct FlcLayout {
 	// Objects that close deletes, which the decoder never makes: through
 	// slot 0 of their vtables (0x5c, 0x60), the palette's destructor (0x64,
 	// 0x68) or slot 3 (0x6c, 0x70).
-	uint32_t owned_5c;                 // 0x5c
-	uint32_t owned_60;                 // 0x60
+	gaddr<struct FlcAttachment> owned_5c; // 0x5c
+	gaddr<struct FlcAttachment> owned_60; // 0x60
 	gaddr<Palette> owned_64;           // 0x64
 	gaddr<Palette> owned_68;           // 0x68
-	uint32_t owned_6c;                 // 0x6c
-	uint32_t owned_70;                 // 0x70
+	gaddr<struct FlcAttachment> owned_6c; // 0x6c
+	gaddr<struct FlcAttachment> owned_70; // 0x70
 	gaddr<Palette> palette;            // 0x74, that the colour chunks load, or null
 	gaddr<Palette> own_palette;        // 0x78, one the FLC made for itself
 	uint32_t file_size;                // 0x7c
@@ -347,7 +349,7 @@ struct Flc : View<Flc, FlcLayout> {
 // its nodes and its items): its vtable and the arena it was made in.
 struct ArenaVirtualBaseLayout {
 	vptr vtable;                       // 0x00
-	uint32_t arena;                    // 0x04
+	gaddr<Arena> arena;                // 0x04
 };
 static_assert(sizeof(ArenaVirtualBaseLayout) == 8);
 struct ArenaVirtualBase : View<ArenaVirtualBase, ArenaVirtualBaseLayout> {
@@ -366,11 +368,11 @@ struct PaletteListItem;
 struct PaletteListLayout {
 	vptr vtable;                       // 0x00, slot 0 (item): makes its palette into `made`
 	vptr vbtable;                      // 0x04, [1] is the virtual base's offset from here
-	uint32_t head;                     // 0x08, a PaletteListNode
-	uint32_t current;                  // 0x0c
+	gaddr<struct PaletteListNode> head; // 0x08, a PaletteListNode
+	gaddr<struct PaletteListNode> current; // 0x0c
 	int32_t count;                     // 0x10
 	int32_t last;                      // 0x14, the index of the last one added
-	uint32_t arena;                    // 0x18, that the nodes and items are made in, or null
+	gaddr<Arena> arena;                // 0x18, that the nodes and items are made in, or null
 	gaddr<Palette> made;               // 0x1c, the palette the last add made
 };
 static_assert(offsetof(PaletteListLayout, vbtable) == 0x04);
@@ -385,28 +387,28 @@ static_assert(sizeof(PaletteListLayout) == 0x20);
 struct PaletteList : View<PaletteList, PaletteListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, vbtable, head, current, count, last, arena, made)
-	CIV3_VIRTUAL(make_item_palette, 0, uint32_t(uint32_t))
+	CIV3_VIRTUAL(make_item_palette, 0, uint32_t(gaddr<PaletteListItem>))
 
 	// The list's virtual base, at the offset from the vbptr that the
 	// vbtable's second entry gives, and its arena, which nodes and items are
 	// made in when the list has none of its own.
 	ArenaVirtualBase base() const { return vbtable().virtual_base<ArenaVirtualBase>(1); }
-	uint32_t base_arena() const { return base().arena(); }
+	Ptr<Arena> base_arena() const { return base().arena(); }
 	// The complete constructor and deleting destructor use this fixed base.
-	ArenaVirtualBase complete_base() const { return {mem, addr + uint32_t{sizeof(Layout)}}; }
-	static PaletteList from_base(ArenaVirtualBase base) { return {base.mem, base.addr - uint32_t{sizeof(Layout)}}; }
-	CIV3_VIRTUAL(free_item, 4, void(gaddr<PaletteListItem>))
+	ArenaVirtualBase complete_base() const { return member_at<ArenaVirtualBase>(uint32_t{sizeof(Layout)}); }
+	static PaletteList from_base(ArenaVirtualBase base) { return civ3::containing<PaletteList>(base, uint32_t{sizeof(Layout)}); }
+	CIV3_VIRTUAL(free_item, 4, void(PaletteListItem))
 };
 
 // A node of the list, 0x1c bytes, in a circle through `next` and `prev`.
 struct PaletteListNodeLayout {
 	vptr vbtable;                      // 0x00
 	uint32_t key;                      // 0x04, add's argument: 0
-	uint32_t item;                     // 0x08
-	uint32_t next;                     // 0x0c
-	uint32_t prev;                     // 0x10
+	gaddr<PaletteListItem> item;       // 0x08
+	gaddr<struct PaletteListNode> next; // 0x0c
+	gaddr<struct PaletteListNode> prev; // 0x10
 	vptr base_vtable;                  // 0x14, the virtual base
-	uint32_t base_arena;               // 0x18
+	gaddr<Arena> base_arena;           // 0x18
 };
 static_assert(offsetof(PaletteListNodeLayout, item) == 0x08);
 static_assert(offsetof(PaletteListNodeLayout, next) == 0x0c);
@@ -424,7 +426,7 @@ struct PaletteListNode : View<PaletteListNode, PaletteListNodeLayout> {
 	static constexpr uint32_t item_size = 0x10;
 };
 
-CIV3_GLOBAL(flc_object_arena, object_arena, uint32_t);
+CIV3_GLOBAL(flc_object_arena, object_arena, gaddr<Arena>);
 CIV3_GLOBAL(the_palette_list, palette_list, PaletteList);
 CIV3_GLOBAL(flc_list_palette_ptr, flc_list_palette, gaddr<Palette>);
 

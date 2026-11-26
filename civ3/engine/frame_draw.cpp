@@ -20,7 +20,7 @@ uint32_t civ3::engine::surface_draw_sprite_frame(rc::Cpu& c, Surface surface, Cl
 	const int32_t left = rect.left(), top = rect.top(), right = rect.right(), bottom = rect.bottom();
 	const auto masked = [&](int32_t x, int32_t y, int32_t w, int32_t h) {
 		if (const Surface pattern = *frame.background(); pattern)
-			civ3::direct<surface_tile_masked>(c, surface.addr, pattern.addr,
+			civ3::direct<surface_tile_masked>(c, surface, pattern,
 			                                  u(x), u(y), u(x), u(y), u(w), u(h), frame.key());
 	};
 	const auto corner = [&](Sprite sprite, int32_t x, int32_t y) {
@@ -29,7 +29,7 @@ uint32_t civ3::engine::surface_draw_sprite_frame(rc::Cpu& c, Surface surface, Cl
 		masked(x, y, sprite.width(), sprite.height());
 	};
 	const auto edge = [&](Sprite sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
-		civ3::direct<surface_tile_sprite>(c, surface.addr, sprite.addr, 0, 0, u(x), u(y), u(w), u(h));
+		civ3::direct<surface_tile_sprite>(c, surface, sprite, 0, 0, u(x), u(y), u(w), u(h));
 		masked(x, y, w, h);
 	};
 	corner(*frame.corners()[0], left, top);
@@ -69,6 +69,6 @@ uint32_t civ3::engine::surface_draw_sprite_frame(rc::Cpu& c, Surface surface, Cl
 	if (frame.horizontal()[0]) y += frame.horizontal()[0]->height(), h -= frame.horizontal()[0]->height();
 	if (frame.vertical()[1]) w -= frame.vertical()[1]->width();
 	if (frame.horizontal()[1]) h -= frame.horizontal()[1]->height();
-	return civ3::direct<surface_tile>(c, surface.addr, pattern.addr, u(x), u(y), u(x), u(y), u(w), u(h));
+	return civ3::direct<surface_tile>(c, surface, pattern, u(x), u(y), u(x), u(y), u(w), u(h));
 }
 CIV3_ADAPTER(surface_draw_sprite_frame, civ3::engine::surface_draw_sprite_frame);

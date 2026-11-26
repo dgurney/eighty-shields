@@ -54,21 +54,21 @@ void fill(rc::Cpu& c, FindData data, const file::Entry& e) {
 	data.time_write() = timet(e.written);
 	data.size() = static_cast<uint32_t>(e.size);
 	// strcpy's: the name and its NUL, nothing after.
-	civ3::Bytes(c, data.name().addr).strcpy(e.name.c_str());
+	civ3::Bytes(c, data.name().ptr()).strcpy(e.name.c_str());
 }
 
 } // namespace
 
 // Deletes a file: 0, or -1.
 int32_t civ3::crt::remove(rc::Cpu& c, gaddr<const char> path) {
-	return file::remove(c, path.addr) == file::Error::none ? 0 : -1;
+	return file::remove(c, civ3::to_platform(path)) == file::Error::none ? 0 : -1;
 }
 
 // 0 if the path exists and, where mode asks for write permission (bit 1, the
 // only one looked at), is not read-only; otherwise -1. A directory passes
 // like a file.
 int32_t civ3::crt::_access(rc::Cpu& c, gaddr<const char> path, int32_t mode) {
-	const file::Attributes a = file::attributes(c, path.addr);
+	const file::Attributes a = file::attributes(c, civ3::to_platform(path));
 	if (a.error != file::Error::none) return -1;
 	return a.read_only && mode & access_write ? -1 : 0;
 }
@@ -79,22 +79,22 @@ int32_t civ3::crt::_access(rc::Cpu& c, gaddr<const char> path, int32_t mode) {
 // writable before it deletes it, which the platform deletes either way. 0
 // if the path is there, or -1.
 int32_t civ3::crt::_chmod(rc::Cpu& c, gaddr<const char> path, int32_t) {
-	return file::attributes(c, path.addr).error == file::Error::none ? 0 : -1;
+	return file::attributes(c, civ3::to_platform(path)).error == file::Error::none ? 0 : -1;
 }
 
 int32_t civ3::crt::_mkdir(rc::Cpu& c, gaddr<const char> path) {
-	return file::make_directory(c, path.addr) == file::Error::none ? 0 : -1;
+	return file::make_directory(c, civ3::to_platform(path)) == file::Error::none ? 0 : -1;
 }
 
 // Not onto a file that is there.
 int32_t civ3::crt::rename(rc::Cpu& c, gaddr<const char> from, gaddr<const char> to) {
-	return file::rename(c, from.addr, to.addr) == file::Error::none ? 0 : -1;
+	return file::rename(c, civ3::to_platform(from), civ3::to_platform(to)) == file::Error::none ? 0 : -1;
 }
 
 // A search of the files that `pattern` names, with the first in `data`: its
 // handle, or -1 where there is none, no directory or another error.
 int32_t civ3::crt::_findfirst(rc::Cpu& c, gaddr<const char> pattern, FindData data) {
-	const file::Found f = file::find_first(c, pattern.addr);
+	const file::Found f = file::find_first(c, civ3::to_platform(pattern));
 	if (f.error != file::Error::none) return -1;
 	fill(c, data, f.entry);
 	return static_cast<int32_t>(f.search);

@@ -57,7 +57,7 @@ uint32_t u(int32_t v) { return static_cast<uint32_t>(v); }
 } // namespace
 
 Surface construct(rc::Cpu& c, Surface self, EngineSurface holder) {
-	civ3::direct<object::construct>(c, Object(c, self.addr));
+	civ3::direct<object::construct>(c, self.as<Object>());
 	self.vtable() = JGL_VTABLE(surface_vtable);
 	self.unknown_08() = 0;
 	self.rgb565() = 0;
@@ -97,7 +97,7 @@ Surface construct(rc::Cpu& c, Surface self, EngineSurface holder) {
 	self.pixels() = nullptr;
 	self.dc_holds() = 0;
 	self.locks() = 0;
-	platform::sync::initialize(c, self.lock().addr);
+	platform::sync::initialize(c, civ3::to_platform(self.lock().ptr()));
 	// The original asks graphsy's IsRGB565 (slot 0xb4) to pick RGB565's
 	// magenta or this one; it answers 0 (SurfaceFormat).
 	self.clear_colour() = clear_rgb555;
@@ -107,14 +107,14 @@ Surface construct(rc::Cpu& c, Surface self, EngineSurface holder) {
 void destruct(rc::Cpu& c, Surface self) {
 	// The holder's jgl_surface (the engine surface's +4).
 	if (const EngineSurface holder = *self.holder()) holder.surface() = nullptr;
-	platform::sync::destroy(c, self.lock().addr);
+	platform::sync::destroy(c, civ3::to_platform(self.lock().ptr()));
 	civ3::direct<destroy>(c, self);
-	civ3::direct<object::destruct>(c, Object(c, self.addr));
+	civ3::direct<object::destruct>(c, self.as<Object>());
 }
 
 Surface scalar_deleting_destructor(rc::Cpu& c, Surface self, uint32_t flags) {
 	civ3::direct<destruct>(c, self);
-	if (flags & 1) civ3::direct<jgl::crt::operator_delete>(c, self.addr);
+	if (flags & 1) civ3::direct<jgl::crt::operator_delete>(c, self.ptr());
 	return self;
 }
 
@@ -136,14 +136,14 @@ uint32_t create(rc::Cpu& c, Surface self, int32_t width, int32_t height, int32_t
 	info.bit_count() = static_cast<uint16_t>(self.bits().get());
 	info.width() = width;
 	info.colours_used() = 0;
-	const auto attached = platform::surface::attach(c, dc, info.addr, self.pixels().addr);
+	const auto attached = platform::surface::attach(c, dc, civ3::to_platform(info), civ3::to_platform(self.pixels().ptr()));
 	self.bitmap() = attached.bitmap;
 	if (!attached.bitmap) {
 		// The system's message, into the original's buffer (its frame's
 		// 0x400 bytes), which nothing shows; then the program ends.
 		const civ3::Text<message_size> message = civ3::Frame(c).local<char[message_size]>(message_size);
-		civ3::platform_at<platform::process::format_last_error>(c, message_size, message.addr, message_size);
-		civ3::platform_at<platform::dialog::message>(c, message_size, 0, str_draw_buffer_failed.ptr().addr, str_fatal_error.ptr().addr, mb_iconwarning);
+		civ3::platform_at<platform::process::format_last_error>(c, message_size, civ3::to_platform(message.ptr()), message_size);
+		civ3::platform_at<platform::dialog::message>(c, message_size, 0, civ3::to_platform(str_draw_buffer_failed.ptr()), civ3::to_platform(str_fatal_error.ptr()), mb_iconwarning);
 		civ3::direct<jgl::crt::exit>(c, 4);
 	}
 	self.old_bitmap() = attached.previous;
@@ -228,16 +228,16 @@ uint32_t set_clip(rc::Cpu& c, Surface self, Rect rect) {
 	copy.right() = rect.right();
 	copy.bottom() = rect.bottom();
 	const Rect clip = self.clip(), bounds = self.bounds();
-	if (!civ3::platform_at<platform::rect::intersect>(c, 0x10, clip.addr, bounds.addr, copy.addr)) return failed;
+	if (!civ3::platform_at<platform::rect::intersect>(c, 0x10, civ3::to_platform(clip), civ3::to_platform(bounds), civ3::to_platform(copy))) return failed;
 	if (const uint32_t dc = self.hold_dc(c)) {
 		if (const uint32_t old = self.clip_region()) {
 			platform::surface::remove(c, old);
 			self.clip_region() = 0;
 		}
-		if (platform::rect::equal(c, clip.addr, bounds.addr)) {
+		if (platform::rect::equal(c, civ3::to_platform(clip), civ3::to_platform(bounds))) {
 			platform::surface::select_clip(c, dc, 0);
 		} else {
-			const uint32_t region = platform::surface::create_region(c, clip.addr);
+			const uint32_t region = platform::surface::create_region(c, civ3::to_platform(clip));
 			self.clip_region() = region;
 			if (!region) return failed;
 			platform::surface::select_clip(c, dc, region);
@@ -284,13 +284,13 @@ bool place(rc::Cpu& c, Surface self, Surface onto, int32_t x, int32_t y, int32_t
 	if (x > self_width() || y > self_height()) return false;
 	if (add(x, width) > self_width()) width = sub(self_width(), x);
 	if (add(y, height) > self_height()) height = sub(self_height(), y);
-	const uint32_t clip = onto.clip_rect(c).addr;
+	const Rect clip = onto.clip_rect(c);
 	const Rect r = civ3::Frame(c).local<Rect>(at);
 	r.left() = to_x;
 	r.top() = to_y;
 	r.right() = add(to_x, width);
 	r.bottom() = add(to_y, height);
-	if (!civ3::platform_at<platform::rect::intersect>(c, at, r.addr, r.addr, clip)) return false;
+	if (!civ3::platform_at<platform::rect::intersect>(c, at, civ3::to_platform(r), civ3::to_platform(r), civ3::to_platform(clip))) return false;
 	p.left = r.left();
 	p.top = r.top();
 	p.right = r.right();
@@ -310,23 +310,23 @@ uint32_t draw_behind_8_to_16(rc::Cpu& c, Surface self, Surface onto, int32_t x, 
 	if (!place(c, self, onto, x, y, to_x, to_y, width, height, 0x18, p)) return 0;
 	// Its own palette, or the global holder's, which the original takes
 	// without asking whether there is a holder.
-	uint32_t palette = self.palette();
-	if (!palette) palette = global_palette_holder(c)->palette().get();
+	Palette palette = *self.palette();
+	if (!palette) palette = *global_palette_holder(c)->palette();
 	if (!palette) return missing;
 	// The table of `onto`'s format, which is RGB555 (SurfaceFormat).
-	const uint32_t table = Palette(c, palette).rgb555_table(c).addr;
-	uint32_t to = onto.pixel16(c, u(p.left), u(p.top));
+	const civ3::gaddr<uint16_t> table = palette.rgb555_table(c);
+	gaddr<uint8_t> to = onto.pixel16(c, u(p.left), u(p.top)).as<uint8_t>();
 	if (!to) return bad_argument;
-	uint32_t from = self.pixel8(c, u(p.x), u(p.y));
+	gaddr<uint8_t> from = self.pixel8(c, u(p.x), u(p.y)).as<uint8_t>();
 	if (!from) return bad_argument;
 	const uint32_t to_pitch = onto.get_pitch(c);
 	const uint32_t from_pitch = self.get_pitch(c);
 	// IntersectRect left a rectangle that is not empty.
 	const uint32_t rows = u(sub(p.bottom, p.top)), columns = u(sub(p.right, p.left));
-	const uint16_t keyed = civ3::Bytes(c, table + 2 * (key & 0xff)).at<uint16_t>(0).get();
+	const uint16_t keyed = (civ3::Bytes(c, table) + 2 * (key & 0xff)).at<uint16_t>(0).get();
 	for (uint32_t row = rows; row != 0; --row) {
-		for (uint32_t k = columns; k != 0; --k, ++from, to += 2) {
-			if (civ3::Bytes(c, to).at<uint16_t>(0).get() == keyed) civ3::Bytes(c, to).at<uint16_t>(0) = civ3::Bytes(c, table + 2 * civ3::Bytes(c, from).at<uint8_t>(0).get()).at<uint16_t>(0).get();
+		for (uint32_t k = columns; k != 0; --k, from += 1, to += 2) {
+			if (civ3::Bytes(c, to).at<uint16_t>(0).get() == keyed) civ3::Bytes(c, to).at<uint16_t>(0) = (civ3::Bytes(c, table) + 2 * civ3::Bytes(c, from).at<uint8_t>(0).get()).at<uint16_t>(0).get();
 		}
 		from += from_pitch - columns;
 		to += 2 * (to_pitch - columns);
@@ -342,16 +342,16 @@ uint32_t draw_behind_8_to_8(rc::Cpu& c, Surface self, Surface onto, int32_t x, i
 	if (!onto) return bad_argument;
 	Placed p;
 	if (!place(c, self, onto, x, y, to_x, to_y, width, height, 0x2c, p)) return 0;
-	uint32_t to = onto.pixel8(c, u(p.left), u(p.top));
+	gaddr<uint8_t> to = onto.pixel8(c, u(p.left), u(p.top)).as<uint8_t>();
 	if (!to) return bad_argument;
-	uint32_t from = self.pixel8(c, u(p.x), u(p.y));
+	gaddr<uint8_t> from = self.pixel8(c, u(p.x), u(p.y)).as<uint8_t>();
 	if (!from) return bad_argument;
 	const uint32_t to_pitch = onto.get_pitch(c);
 	const uint32_t from_pitch = self.get_pitch(c);
 	const uint32_t rows = u(sub(p.bottom, p.top)), columns = u(sub(p.right, p.left));
 	const uint8_t keyed = static_cast<uint8_t>(key);
 	for (uint32_t row = rows; row != 0; --row) {
-		for (uint32_t k = columns; k != 0; --k, ++from, ++to) {
+		for (uint32_t k = columns; k != 0; --k, from += 1, to += 1) {
 			if (civ3::Bytes(c, to).at<uint8_t>(0).get() == keyed) civ3::Bytes(c, to).at<uint8_t>(0) = civ3::Bytes(c, from).at<uint8_t>(0).get();
 		}
 		from += from_pitch - columns;
@@ -414,7 +414,7 @@ uint32_t text_rgb(rc::Cpu& c, Surface self, uint8_t red, uint8_t green, uint8_t 
 
 uint32_t text_out(rc::Cpu& c, Surface self, int32_t x, int32_t y, civ3::gaddr<const char> text, int32_t length) {
 	const uint32_t dc = self.hold_dc(c);
-	platform::surface::draw_text(c, dc, u(x), u(y), text.addr, u(length));
+	platform::surface::draw_text(c, dc, u(x), u(y), civ3::to_platform(text), u(length));
 	self.release_dc(c, 1);
 	return 0;
 }
@@ -425,15 +425,15 @@ uint32_t text_out(rc::Cpu& c, Surface self, int32_t x, int32_t y, civ3::gaddr<co
 // its serial number it is that number, and where the DC is not held 0.
 uint32_t set_palette(rc::Cpu& c, Surface self, Palette palette) {
 	if (!palette) return civ3::previous_result(c);
-	self.palette() = palette.addr;
+	self.palette() = palette;
 	const uint32_t serial = palette.serial();
 	if (self.colours_serial() == serial) return serial;
 	self.colours_serial() = serial;
 	constexpr uint32_t size = 0x400;
 	const civ3::Array<civ3::Field<uint32_t>, 256> quads = civ3::Frame(c).local<uint32_t[256]>(size);
-	civ3::direct_at<jgl::palette::colour_table>(c, size, palette, quads.addr);
+	civ3::direct_at<jgl::palette::colour_table>(c, size, palette, quads.ptr());
 	if (!self.hold_dc_at(c, size)) return 0;
-	civ3::platform_at<platform::surface::set_colors>(c, size, self.dc_held(), 0, 256, quads.addr);
+	civ3::platform_at<platform::surface::set_colors>(c, size, self.dc_held(), 0, 256, civ3::to_platform(quads.ptr()));
 	return self.release_dc(c, 1);
 }
 

@@ -21,7 +21,7 @@ uint32_t rounded(uint32_t size) {
 } // namespace
 
 civ3::gaddr<void> civ3::crt::malloc(rc::Cpu& c, uint32_t size) {
-	return platform::heap::allocate(c, heap(c), rounded(size));
+	return civ3::from_platform<gaddr<void>>(platform::heap::allocate(c, heap(c), rounded(size)));
 }
 
 civ3::gaddr<void> civ3::crt::operator_new(rc::Cpu& c, uint32_t size) {
@@ -31,19 +31,22 @@ civ3::gaddr<void> civ3::crt::operator_new(rc::Cpu& c, uint32_t size) {
 	return malloc(c, size);
 }
 
-uint32_t civ3::crt::free(rc::Cpu& c, gaddr<void> block) {
-	return block.addr ? platform::heap::release(heap(c), block.addr) : exception_chain_head(c).get();
+// What the original leaves in eax: the heap's release result, or for a null
+// block the exception chain's head, which its path last loaded.
+civ3::Word civ3::crt::free(rc::Cpu& c, gaddr<void> block) {
+	if (block) return platform::heap::release(heap(c), civ3::to_platform(block));
+	return exception_chain_head(c).get();
 }
 
-uint32_t civ3::crt::operator_delete(rc::Cpu& c, gaddr<void> block) { return free(c, block); }
+civ3::Word civ3::crt::operator_delete(rc::Cpu& c, gaddr<void> block) { return free(c, block); }
 
 civ3::gaddr<void> civ3::crt::realloc(rc::Cpu& c, gaddr<void> block, uint32_t size) {
-	if (!block.addr) return malloc(c, size);
+	if (!block) return malloc(c, size);
 	if (!size) {
 		free(c, block);
-		return 0;
+		return nullptr;
 	}
-	return platform::heap::reallocate(c, heap(c), block.addr, rounded(size));
+	return civ3::from_platform<gaddr<void>>(platform::heap::reallocate(c, heap(c), civ3::to_platform(block), rounded(size)));
 }
 
 CIV3_ADAPTER(malloc, civ3::crt::malloc);

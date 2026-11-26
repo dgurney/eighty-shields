@@ -189,9 +189,9 @@ uint32_t hash_pair(const ImplodeWork& w, uint32_t pos) {
 	return w.window()[pos] * 4 + w.window()[pos + 1] * 5;
 }
 
-void sort_buffer(rc::Cpu& c, const ImplodeWork& w, uint32_t begin, uint32_t end) {
+void sort_buffer(rc::Cpu&, const ImplodeWork& w, uint32_t begin, uint32_t end) {
 	const Array<Field<uint16_t>, 0x900> buckets = w.pair_index();
-	Bytes(c, buckets.addr).fill(0, 0x900 * sizeof(uint16_t));
+	civ3::bytes_of(buckets).fill(0, 0x900 * sizeof(uint16_t));
 	uint32_t pos = begin;
 	do {
 		++buckets[hash_pair(w, pos++)];
@@ -313,13 +313,13 @@ uint32_t find_rep(const ImplodeWork& w, uint32_t input) {
 void flush_buf(rc::Cpu& c, const ImplodeWork& w, uint32_t entry) {
 	const Local<uint32_t> count = Frame(c).local<uint32_t>(entry + 4);
 	count.set(0x800);
-	w.write_buf().at(c, entry + 8 + 12, gaddr<const uint8_t>(w.out_buf().addr), count.ptr().as<const uint32_t>(),
+	w.write_buf().at(c, entry + 8 + 12, w.out_buf().ptr().as<const uint8_t>(), count.ptr().as<const uint32_t>(),
 	                 w.param().get());
 	const uint32_t bytes = w.out_bytes() - 0x800;
 	const uint8_t first = w.out_buf()[0x800];
 	const uint8_t partial = w.out_buf()[0x800 + bytes];
 	w.out_bytes() = bytes;
-	Bytes(c, w.out_buf().addr).fill(0, 0x802);
+	civ3::bytes_of(w.out_buf()).fill(0, 0x802);
 	if (w.out_bytes()) w.out_buf()[0] = first;
 	if (w.out_bits()) w.out_buf()[w.out_bytes()] = partial;
 }
@@ -355,8 +355,8 @@ void output_code(rc::Cpu& c, const ImplodeWork& w, uint32_t code) {
 void output_end(rc::Cpu& c, const ImplodeWork& w) {
 	output_code(c, w, dcl::end_of_data);
 	if (w.out_bits()) ++w.out_bytes();
-	w.write_buf().at(c, compress_calls, gaddr<const uint8_t>(w.out_buf().addr),
-	                 gaddr<const uint32_t>(w.out_bytes().addr), w.param().get());
+	w.write_buf().at(c, compress_calls, w.out_buf().ptr().as<const uint8_t>(),
+	                 w.out_bytes().ptr().as<const uint32_t>(), w.param().get());
 }
 
 void write_cmp_data(rc::Cpu& c, const ImplodeWork& w) {
@@ -367,9 +367,9 @@ void write_cmp_data(rc::Cpu& c, const ImplodeWork& w) {
 	uint32_t pos = w.dict_size() + max_rep;
 	w.out_buf()[1] = w.dict_bits();
 	w.out_bytes() = 2;
-	(Bytes(c, w.out_buf().addr) + 2).fill(0, 0x800);
+	(civ3::bytes_of(w.out_buf()) + 2).fill(0, 0x800);
 	w.out_bits() = 0;
-	const Bytes window(c, w.window().addr);
+	const Bytes window = civ3::bytes_of(w.window());
 	for (;;) {
 		uint32_t remaining = 0x1000;
 		uint32_t read = 0;
@@ -453,8 +453,8 @@ bool waste_bits(rc::Cpu& c, const ExplodeWork& w, uint32_t nbits, uint32_t depth
 	w.bit_buf() = shr(w.bit_buf(), extra);
 	if (w.in_pos() == w.in_bytes()) {
 		w.in_pos() = 0x800;
-		const uint32_t got = w.read_buf().at(c, depth + 12 + 12, gaddr<uint8_t>(w.in_buf().addr),
-		                                    gaddr<const uint32_t>(w.in_pos().addr), w.param().get());
+		const uint32_t got = w.read_buf().at(c, depth + 12 + 12, w.in_buf().ptr().as<uint8_t>(),
+		                                    w.in_pos().ptr().as<const uint32_t>(), w.param().get());
 		w.in_bytes() = got;
 		if (!got) return true;
 		w.in_pos() = 0;
@@ -519,7 +519,7 @@ uint32_t expand(rc::Cpu& c, const ExplodeWork& w) {
 	const Frame frame(c);
 	const Local<uint32_t> count = frame.local<uint32_t>(expand_entry + 8);
 	const Local<uint32_t> last = frame.local<uint32_t>(expand_entry + 4);
-	const Bytes output(c, w.out_buf().addr);
+	const Bytes output = civ3::bytes_of(w.out_buf());
 	const Bytes block = output + 0x1000;
 	w.out_pos() = 0x1000;
 	uint32_t literal;
@@ -569,26 +569,26 @@ void gen_decode_tabs(const Bytes& table, const uint8_t (&bits)[N], const uint8_t
 		fill_decode_table(table, codes[i], 0x100, bits[i], i);
 }
 
-void gen_asc_tabs(rc::Cpu& c, const ExplodeWork& w) {
+void gen_asc_tabs(rc::Cpu&, const ExplodeWork& w) {
 	for (uint32_t ch = 0x100; ch-- > 0;) {
 		uint32_t bits = w.ascii_bits()[ch];
 		const uint32_t code = explode_ascii_codes.get()[ch];
 		if (bits <= 8) {
-			fill_decode_table(Bytes(c, w.ascii_codes().addr), code, 0x100, bits, ch);
+			fill_decode_table(civ3::bytes_of(w.ascii_codes()), code, 0x100, bits, ch);
 		} else if (!(code & 0xff)) {
 			bits -= 8;
 			w.ascii_bits()[ch] = bits;
-			fill_decode_table(Bytes(c, w.ascii_codes_8().addr), code >> 8, 0x100, bits & 0xff, ch);
+			fill_decode_table(civ3::bytes_of(w.ascii_codes_8()), code >> 8, 0x100, bits & 0xff, ch);
 		} else {
 			w.ascii_codes()[code & 0xff] = 0xff;
 			if (code & 0x3f) {
 				bits -= 4;
 				w.ascii_bits()[ch] = bits;
-				fill_decode_table(Bytes(c, w.ascii_codes_4().addr), code >> 4, 0x100, bits & 0xff, ch);
+				fill_decode_table(civ3::bytes_of(w.ascii_codes_4()), code >> 4, 0x100, bits & 0xff, ch);
 			} else {
 				bits -= 6;
 				w.ascii_bits()[ch] = bits;
-				fill_decode_table(Bytes(c, w.ascii_codes_6().addr), code >> 6, 0x80, bits & 0xff, ch);
+				fill_decode_table(civ3::bytes_of(w.ascii_codes_6()), code >> 6, 0x80, bits & 0xff, ch);
 			}
 		}
 	}
@@ -619,10 +619,10 @@ uint32_t civ3::dcl::implode(rc::Cpu& c, Read read, Write write, ImplodeWork w, g
 	w.write_buf() = write;
 	w.dict_size() = deref(c, dict_size);
 	w.mode() = deref(c, mode);
-	w.param().set(param.addr);
+	w.param().set(param);
 	// The callback context can be a frame local. The next user of the freed
 	// work buffer writes this slot before reading it (docs/re/heap.md).
-	frame_pointer_left(c, w.param().addr);
+	frame_pointer_left(c, w.param().ptr());
 	w.dict_bits() = 4;
 	w.dict_mask() = 0xf;
 	switch (deref(c, dict_size)) {
@@ -667,8 +667,8 @@ uint32_t civ3::dcl::implode(rc::Cpu& c, Read read, Write write, ImplodeWork w, g
 			w.codes()[i] = shl(offset, bits & 0xff) | code << 1 | 1;
 		}
 	}
-	Bytes(c, w.dist_codes().addr).copy(implode_dist_codes.get(), sizeof(implode_dist_codes.get()));
-	Bytes(c, w.dist_bits().addr).copy(implode_dist_bits.get(), sizeof(implode_dist_bits.get()));
+	civ3::bytes_of(w.dist_codes()).copy(implode_dist_codes.get(), sizeof(implode_dist_codes.get()));
+	civ3::bytes_of(w.dist_bits()).copy(implode_dist_bits.get(), sizeof(implode_dist_bits.get()));
 	write_cmp_data(c, w);
 	return ok;
 }
@@ -676,11 +676,11 @@ uint32_t civ3::dcl::implode(rc::Cpu& c, Read read, Write write, ImplodeWork w, g
 uint32_t civ3::dcl::explode(rc::Cpu& c, Read read, Write write, ExplodeWork w, gaddr<Param> param) {
 	w.read_buf() = read;
 	w.write_buf() = write;
-	w.param().set(param.addr);
-	frame_pointer_left(c, w.param().addr);
+	w.param().set(param);
+	frame_pointer_left(c, w.param().ptr());
 	w.in_pos() = 0x800;
-	const uint32_t got = w.read_buf().at(c, 12, gaddr<uint8_t>(w.in_buf().addr),
-	                                    gaddr<const uint32_t>(w.in_pos().addr), w.param().get());
+	const uint32_t got = w.read_buf().at(c, 12, w.in_buf().ptr().as<uint8_t>(),
+	                                    w.in_pos().ptr().as<const uint32_t>(), w.param().get());
 	w.in_bytes() = got;
 	if (got <= 4) return bad_data;
 	w.mode() = w.in_buf()[0];
@@ -695,18 +695,18 @@ uint32_t civ3::dcl::explode(rc::Cpu& c, Read read, Write write, ExplodeWork w, g
 	case binary:
 		break;
 	case ascii:
-		Bytes(c, w.ascii_bits().addr).copy(explode_ascii_bits.get(), sizeof(explode_ascii_bits.get()));
+		civ3::bytes_of(w.ascii_bits()).copy(explode_ascii_bits.get(), sizeof(explode_ascii_bits.get()));
 		gen_asc_tabs(c, w);
 		break;
 	default:
 		return invalid_mode;
 	}
-	Bytes(c, w.len_bits().addr).copy(explode_len_bits.get(), sizeof(explode_len_bits.get()));
-	gen_decode_tabs(Bytes(c, w.length_codes().addr), explode_len_bits.get(), explode_len_codes.get());
-	Bytes(c, w.ex_len_bits().addr).copy(explode_ex_len_bits.get(), sizeof(explode_ex_len_bits.get()));
-	Bytes(c, w.len_base().addr).copy(explode_len_base.get(), sizeof(explode_len_base.get()));
-	Bytes(c, w.dist_bits().addr).copy(explode_dist_bits.get(), sizeof(explode_dist_bits.get()));
-	gen_decode_tabs(Bytes(c, w.dist_pos_codes().addr), explode_dist_bits.get(), explode_dist_codes.get());
+	civ3::bytes_of(w.len_bits()).copy(explode_len_bits.get(), sizeof(explode_len_bits.get()));
+	gen_decode_tabs(civ3::bytes_of(w.length_codes()), explode_len_bits.get(), explode_len_codes.get());
+	civ3::bytes_of(w.ex_len_bits()).copy(explode_ex_len_bits.get(), sizeof(explode_ex_len_bits.get()));
+	civ3::bytes_of(w.len_base()).copy(explode_len_base.get(), sizeof(explode_len_base.get()));
+	civ3::bytes_of(w.dist_bits()).copy(explode_dist_bits.get(), sizeof(explode_dist_bits.get()));
+	gen_decode_tabs(civ3::bytes_of(w.dist_pos_codes()), explode_dist_bits.get(), explode_dist_codes.get());
 	return expand(c, w) == decode_error ? aborted : ok;
 }
 

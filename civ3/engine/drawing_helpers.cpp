@@ -10,15 +10,16 @@ namespace {
 using civ3::Bytes;
 CIV3_GLOBAL(legacy_default_font, legacy_font_default, civ3::gaddr<civ3::DrawingFont>);
 
-uint32_t binary(rc::Cpu& c,uint32_t text) {
+uint32_t binary(rc::Cpu& c,civ3::gaddr<const char> text) {
 	uint32_t value=0;
-	for (uint8_t ch=Bytes(c, text).at<uint8_t>(0);ch=='0'||ch=='1';ch=Bytes(c, ++text).at<uint8_t>(0)) value=value*2+ch-'0';
+	for (uint8_t ch=Bytes(c, text).at<uint8_t>(0);ch=='0'||ch=='1';text+=1,ch=Bytes(c, text).at<uint8_t>(0)) value=value*2+ch-'0';
 	return value;
 }
-uint32_t hexadecimal(rc::Cpu& c,uint32_t text) {
+uint32_t hexadecimal(rc::Cpu& c,civ3::gaddr<const char> text) {
 	uint32_t value=0;
 	for (;;) {
-		const uint8_t ch=Bytes(c, text++).at<uint8_t>(0);
+		const uint8_t ch=Bytes(c, text).at<uint8_t>(0);
+		text+=1;
 		uint32_t digit;
 		if (ch>='0'&&ch<='9') digit=ch-'0';
 		else if (ch>='A'&&ch<='F') digit=ch-'A'+10;
@@ -28,30 +29,30 @@ uint32_t hexadecimal(rc::Cpu& c,uint32_t text) {
 	}
 }
 }
-uint32_t civ3::engine::parse_binary(rc::Cpu& c, const uint32_t text) {return binary(c,text);}
+uint32_t civ3::engine::parse_binary(rc::Cpu& c, const gaddr<const char> text) {return binary(c,text);}
 CIV3_ADAPTER(parse_binary, civ3::engine::parse_binary);
-uint32_t civ3::engine::parse_hexadecimal(rc::Cpu& c, const uint32_t text) {return hexadecimal(c,text);}
+uint32_t civ3::engine::parse_hexadecimal(rc::Cpu& c, const gaddr<const char> text) {return hexadecimal(c,text);}
 CIV3_ADAPTER(parse_hexadecimal, civ3::engine::parse_hexadecimal);
-uint32_t civ3::engine::parse_engine_number(rc::Cpu& c, uint32_t text) {
+uint32_t civ3::engine::parse_engine_number(rc::Cpu& c, gaddr<char> text) {
 	if (Bytes(c, text).at<uint8_t>(0)=='0') {
-		++text;
+		text+=1;
 		const uint8_t prefix=Bytes(c, text).at<uint8_t>(0);
 		if (prefix=='B'||prefix=='b') return binary(c,text+1);
 		if (prefix=='X'||prefix=='x') return hexadecimal(c,text+1);
-		if (prefix=='D'||prefix=='d') ++text;
+		if (prefix=='D'||prefix=='d') text+=1;
 	}
 	return civ3::crt::read_decimal(c,text);
 }
 CIV3_ADAPTER(parse_engine_number, civ3::engine::parse_engine_number);
 void civ3::engine::swap_dwords(rc::Cpu& c, gaddr<uint32_t> first, gaddr<uint32_t> second) {
-	if (first.addr != second.addr) swap(deref(c, first), deref(c, second));
+	if (first != second) swap(deref(c, first), deref(c, second));
 }
 CIV3_ADAPTER(swap_dwords, civ3::engine::swap_dwords);
-uint32_t civ3::engine::find_character_back(rc::Cpu& c, const uint32_t first, uint32_t last, const uint8_t ch) {
+civ3::gaddr<const char> civ3::engine::find_character_back(rc::Cpu& c, const gaddr<const char> first, gaddr<const char> last, const uint8_t ch) {
 
-	if (!first||!last) return 0;
-	for (uint32_t remaining=last-first;remaining;--remaining,--last) if (Bytes(c, last).at<uint8_t>(0)==ch) return last;
-	return 0;
+	if (!first||!last) return nullptr;
+	for (uint32_t remaining=static_cast<uint32_t>(last-first);remaining;--remaining,last-=1) if (Bytes(c, last).at<uint8_t>(0)==ch) return last;
+	return nullptr;
 }
 CIV3_ADAPTER(find_character_back, civ3::engine::find_character_back);
 uint32_t civ3::engine::integer_square_root(rc::Cpu&, const int32_t value) {
@@ -64,7 +65,7 @@ uint32_t civ3::engine::integer_square_root(rc::Cpu&, const int32_t value) {
 	}
 }
 CIV3_ADAPTER(integer_square_root, civ3::engine::integer_square_root);
-void civ3::engine::fill16(rc::Cpu& c, uint32_t dest, const uint16_t word, const uint32_t count) {
+void civ3::engine::fill16(rc::Cpu& c, gaddr<uint8_t> dest, const uint16_t word, const uint32_t count) {
 
 	if (count&1) {Bytes(c, dest).at<uint16_t>(0) = word;dest+=2;}
 	const uint32_t pair=word|(static_cast<uint32_t>(word)<<16);

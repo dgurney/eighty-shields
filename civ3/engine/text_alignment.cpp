@@ -50,12 +50,12 @@ int32_t text_count(rc::Cpu& c, gaddr<const char> text, int32_t requested) {
 
 template <auto Draw, class... Args>
 uint32_t with_font(rc::Cpu& c, Surface surface, DrawingFont font, Args... args) {
-	uint32_t previous[3];
-	for (uint32_t i = 0; i < 3; ++i) previous[i] = surface.fonts()[i];
+	gaddr<DrawingFont> previous[3];
+	for (uint32_t i = 0; i < 3; ++i) previous[i] = surface.fonts()[i].get();
 	if (font && font.jgl_font()) {
-		surface.fonts()[0] = font.addr;
-		surface.fonts()[1] = 0;
-		surface.fonts()[2] = 0;
+		surface.fonts()[0] = font;
+		surface.fonts()[1] = nullptr;
+		surface.fonts()[2] = nullptr;
 	}
 	const uint32_t result = civ3::direct_at<Draw>(c, 0x10, surface, args...);
 	for (uint32_t i = 0; i < 3; ++i) surface.fonts()[i] = previous[i];
@@ -66,7 +66,7 @@ enum class Align { left, centered, centered_in_width, right, right_in_width };
 
 uint32_t aligned(rc::Cpu& c, Surface surface, gaddr<const char> text, uint32_t x, uint32_t y, uint32_t width,
                  int32_t requested, Align alignment) {
-	if (!text.addr) return x;
+	if (!text) return x;
 	if (!valid_font(c, surface)) return 3;
 	const int32_t count = text_count(c, text, requested);
 	if (count <= 0) return x;
@@ -86,7 +86,7 @@ uint32_t aligned(rc::Cpu& c, Surface surface, gaddr<const char> text, uint32_t x
 
 uint32_t aligned_in_rect(rc::Cpu& c, Surface surface, gaddr<const char> text, Clip rect,
                          int32_t requested, bool right) {
-	if (!text.addr || !rect) return 0;
+	if (!text || !rect) return 0;
 	// The right variant reports a missing font (0x005ff530).
 	if (!valid_font(c, surface)) return right ? 3 : 0;
 	const int32_t count = text_count(c, text, requested);
@@ -209,7 +209,7 @@ uint32_t civ3::engine::surface_draw_text_right_rect_with_font(rc::Cpu& c, Surfac
 CIV3_ADAPTER(surface_draw_text_right_rect_with_font, civ3::engine::surface_draw_text_right_rect_with_font);
 
 uint32_t civ3::engine::surface_draw_wrapped_text_with_font(rc::Cpu& c, Surface self, DrawingFont font, gaddr<const char> text, Clip rect) {
-	return with_font<surface_draw_wrapped_text>(c, self, font, text, rect, 0, 0);
+	return with_font<surface_draw_wrapped_text>(c, self, font, text, rect, gaddr<gaddr<const char>>(nullptr), gaddr<uint32_t>(nullptr));
 }
 CIV3_ADAPTER(surface_draw_wrapped_text_with_font, civ3::engine::surface_draw_wrapped_text_with_font);
 

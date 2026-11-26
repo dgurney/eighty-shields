@@ -19,8 +19,8 @@ uint32_t u(int32_t v) { return static_cast<uint32_t>(v); }
 // A plain window answers false to the drawing surface check (slot 0x120).
 Form drawing_parent(rc::Cpu& c, Form form) {
 	if (form.window().flags() & through_parent) {
-		const Window parent(c, form.window().parent());
-		if (parent && parent.has_drawing_surface(c)) return Form(c, parent.addr);
+		const Window parent = form.window().parent()->as<Window>();
+		if (parent && parent.has_drawing_surface(c)) return parent.as<Form>();
 	}
 	return Form(c, 0);
 }
@@ -50,7 +50,7 @@ uint32_t form_clear(rc::Cpu& c, Form form, uint32_t colour) {
 uint32_t form_fill_area(rc::Cpu& c, Form form, UiRect area, uint32_t colour) {
 	const Form parent = drawing_parent(c, form);
 	const Surface surface = form.surface();
-	if (!parent) return direct<surface_fill_rect>(c, surface, Clip(c, area.addr), colour);
+	if (!parent) return direct<surface_fill_rect>(c, surface, area.as<Clip>(), colour);
 	const Window window = form.window();
 	const uint32_t x = u(area.left()) + u(window.left()) + u(window.area_left());
 	const uint32_t y = u(area.top()) + u(window.top()) + u(window.area_top());

@@ -5,7 +5,7 @@
 
 namespace civ3::engine {
 
-uint32_t window_register_control(rc::Cpu& c, civ3::Window window, uint32_t parent);
+uint32_t window_register_control(rc::Cpu& c, civ3::Window window, const civ3::Window parent);
 
 } // namespace civ3::engine
 

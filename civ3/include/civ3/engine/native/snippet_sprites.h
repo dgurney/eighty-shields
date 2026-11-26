@@ -5,15 +5,15 @@
 namespace civ3::engine {
 
 uint32_t text_sprite_first_initialize(rc::Cpu& c);
-uint32_t text_sprite_first_construct(rc::Cpu& c);
+Sprite text_sprite_first_construct(rc::Cpu& c);
 uint32_t text_sprite_first_register(rc::Cpu& c);
 void text_sprite_first_destroy(rc::Cpu& c);
 uint32_t text_sprite_third_initialize(rc::Cpu& c);
-uint32_t text_sprite_third_construct(rc::Cpu& c);
+Sprite text_sprite_third_construct(rc::Cpu& c);
 uint32_t text_sprite_third_register(rc::Cpu& c);
 void text_sprite_third_destroy(rc::Cpu& c);
 uint32_t text_sprite_second_initialize(rc::Cpu& c);
-uint32_t text_sprite_second_construct(rc::Cpu& c);
+Sprite text_sprite_second_construct(rc::Cpu& c);
 uint32_t text_sprite_second_register(rc::Cpu& c);
 void text_sprite_second_destroy(rc::Cpu& c);
 

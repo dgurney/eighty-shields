@@ -21,7 +21,7 @@ TextFieldGroup destroy(rc::Cpu& c, Form form, uint32_t flags) {
 	direct<ui::text_field_group_destruct>(c, form);
 	direct<ui::list_part_destruct>(c, group.fixed_part());
 	direct<form_destruct>(c, form);
-	if (flags & 1) direct<crt::operator_delete>(c, group.addr);
+	if (flags & 1) direct<crt::operator_delete>(c, group.ptr());
 	return group;
 }
 
@@ -31,11 +31,11 @@ TextFieldGroup destroy(rc::Cpu& c, Form form, uint32_t flags) {
 void text_field_set_focus(rc::Cpu& c, Form form, uint32_t has_focus) {
 	const TextFieldGroup group = TextFieldGroup::from_form(form);
 	if (has_focus) {
-		if (const TextField first = *group.fields()[0]) Window(c, first.addr).set_focus(c, has_focus);
+		if (const TextField first = *group.fields()[0]) first.as<Window>().set_focus(c, has_focus);
 		return;
 	}
 	for (uint32_t i = 0; i < TextFieldGroup::count; ++i) {
-		if (const TextField field = *group.fields()[i]) Window(c, field.addr).set_focus(c, 0);
+		if (const TextField field = *group.fields()[i]) field.as<Window>().set_focus(c, 0);
 	}
 }
 

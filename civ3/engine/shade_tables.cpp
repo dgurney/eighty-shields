@@ -68,9 +68,9 @@ void civ3::engine::shade_tables_make(rc::Cpu& c, gaddr<gaddr<uint8_t>> tables_ou
 	const Array<Field<uint8_t>, 3 * Palette::entries> rgb = frame.local<uint8_t[3 * Palette::entries]>(0x308);
 	direct_at<palette_construct>(c, depth, palette);
 	direct_at<surface_construct>(c, depth, surface);
-	direct_at<pcx_read>(c, depth, surface, path.addr, palette.addr, 0, Palette::entries, 0);
+	direct_at<pcx_read>(c, depth, surface, path, palette, 0, Palette::entries, 0);
 	const JglPalette jgl_palette(c, palette.jgl_palette());
-	if (jgl_palette) jgl_palette.get_entries_at(c, depth, rgb.addr, 0, Palette::entries);
+	if (jgl_palette) jgl_palette.get_entries_at(c, depth, rgb.ptr(), 0, Palette::entries);
 	// Without a palette (the PCX not read: the install without the file)
 	// the original reads its buffer unset; it has no colours here
 	// (docs/re/departures.md, "The shade tables without a palette").
@@ -83,7 +83,7 @@ void civ3::engine::shade_tables_make(rc::Cpu& c, gaddr<gaddr<uint8_t>> tables_ou
 		colours[found++] = {i, r, g, b};
 	}
 	const int32_t tables = found + shades;
-	out.set(direct_at<crt::operator_new>(c, depth, static_cast<uint32_t>(tables) << 16).addr);
+	out.set(direct_at<crt::operator_new>(c, depth, static_cast<uint32_t>(tables) << 16).as<uint8_t>());
 	const Bytes base(out);
 	for (int32_t k = 1; k <= shades; ++k) {
 		const int32_t step = 0x80 * k;

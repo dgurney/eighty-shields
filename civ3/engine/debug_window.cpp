@@ -17,8 +17,8 @@ namespace {
 CIV3_GLOBAL(debug_window, debug_window, DebugWindow);
 
 void set_vtables(DebugWindow self) {
-	self.form().window().vtable() = CIV3_VTABLE(debug_window_vtable).addr;
-	self.form().surface().vtable() = CIV3_VTABLE(debug_window_surface_vtable).addr;
+	self.form().window().vtable() = CIV3_VTABLE(debug_window_vtable);
+	self.form().surface().vtable() = CIV3_VTABLE(debug_window_surface_vtable);
 }
 
 } // namespace
@@ -45,13 +45,13 @@ void debug_window_destruct(rc::Cpu& c, DebugWindow self) {
 
 DebugWindow debug_window_delete(rc::Cpu& c, DebugWindow self, uint32_t flags) {
 	direct<debug_window_destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, self.addr);
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
 	return self;
 }
 
 // The surface's deleting destructor jumps to the window's with the same flag.
 DebugWindow debug_window_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags) {
-	return debug_window_delete(c, DebugWindow(c, Form::from_surface(surface).addr), flags);
+	return debug_window_delete(c, Form::from_surface(surface).as<DebugWindow>(), flags);
 }
 
 uint32_t debug_window_initialize(rc::Cpu& c) {

@@ -47,7 +47,7 @@ CIV3_ADAPTER(opengl_destruct, civ3::engine::opengl_destruct);
 
 LineRenderer civ3::engine::opengl_delete(rc::Cpu& c, LineRenderer line, uint32_t flags) {
 	civ3::direct<opengl_destruct>(c, line);
-	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, line.addr);
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, line.ptr());
 	return line;
 }
 CIV3_ADAPTER(opengl_delete, civ3::engine::opengl_delete);
@@ -59,13 +59,13 @@ uint32_t civ3::engine::opengl_init(rc::Cpu& c, LineRenderer line, Surface surfac
 	if (!surface.pixel_format_set()) {
 		const PixelFormatDescriptor descriptor = Frame(c).aligned_local<PixelFormatDescriptor>(0x2c, 8);
 		constexpr uint32_t size = sizeof(PixelFormatDescriptorLayout);
-		Bytes(c, descriptor.addr).fill(0, size);
+		civ3::bytes_of(descriptor).fill(0, size);
 		descriptor.size() = size;
 		descriptor.version() = 1;
 		descriptor.flags() = 0x28;
 		descriptor.color_bits() = 16;
-		const uint32_t format = graphics::choose_pixel_format(c, dc, descriptor.addr);
-		if (!format || !graphics::set_pixel_format(c, dc, format, descriptor.addr)) return 2;
+		const uint32_t format = graphics::choose_pixel_format(c, dc, civ3::to_platform(descriptor));
+		if (!format || !graphics::set_pixel_format(c, dc, format, civ3::to_platform(descriptor))) return 2;
 		surface.pixel_format_set() = 1;
 	}
 	line.context() = graphics::create(c, dc);
@@ -136,13 +136,13 @@ void civ3::engine::opengl_set_line_width(rc::Cpu& c, LineRenderer, int32_t width
 }
 CIV3_ADAPTER(opengl_set_line_width, civ3::engine::opengl_set_line_width);
 
-void civ3::engine::opengl_stipple_on(rc::Cpu& c, uint32_t) {
+void civ3::engine::opengl_stipple_on(rc::Cpu& c, LineRenderer) {
 	graphics::enable(c, 0xb24);
 	graphics::line_stipple(c, 5, 0xaaaa);
 }
 CIV3_ADAPTER(opengl_stipple_on, civ3::engine::opengl_stipple_on);
 
-void civ3::engine::opengl_stipple_off(rc::Cpu& c, uint32_t) {
+void civ3::engine::opengl_stipple_off(rc::Cpu& c, LineRenderer) {
 	graphics::disable(c, 0xb24);
 }
 CIV3_ADAPTER(opengl_stipple_off, civ3::engine::opengl_stipple_off);

@@ -5,8 +5,8 @@ namespace civ3 {
 struct WindowHooksLayout {
 	vptr vtable;
 	uint32_t hook4,hook8;
-	uint32_t opened_hook,closed_hook;
-	uint32_t event_hooks[34];
+	gaddr<void> opened_hook,closed_hook;
+	gaddr<struct WindowEventHook> event_hooks[34];
 };
 static_assert(offsetof(WindowHooksLayout,opened_hook)==0xc);
 static_assert(offsetof(WindowHooksLayout,closed_hook)==0x10);
@@ -17,8 +17,10 @@ struct WindowHooks : View<WindowHooks,WindowHooksLayout> {
 	CIV3_FIELDS(vtable,hook4,hook8,opened_hook,closed_hook,event_hooks)
 };
 struct WindowHookDefaultsLayout {
-	uint32_t hook4,opened_hook,closed_hook,hook8;
-	uint32_t event_hooks[34];
+	uint32_t hook4;
+	gaddr<void> opened_hook,closed_hook;
+	uint32_t hook8;
+	gaddr<struct WindowEventHook> event_hooks[34];
 };
 static_assert(offsetof(WindowHookDefaultsLayout,event_hooks)==0x10);
 static_assert(sizeof(WindowHookDefaultsLayout)==0x98);

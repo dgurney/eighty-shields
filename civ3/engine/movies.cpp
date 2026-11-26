@@ -24,14 +24,14 @@ MoviePlayer movie_player_construct(rc::Cpu&, MoviePlayer player) {
 
 MoviePlayer movie_player_delete(rc::Cpu& c, MoviePlayer player, uint32_t flags) {
 	direct<movie_player_destruct>(c, player);
-	if (flags & 1) direct<crt::operator_delete>(c, player.addr);
+	if (flags & 1) direct<crt::operator_delete>(c, player.ptr());
 	return player;
 }
 
 void movie_player_destruct(rc::Cpu& c, MoviePlayer player) {
 	player.vtable() = CIV3_VTABLE(movie_player_vtable);
-	if (player.movie()) movie::close(c, player.movie().get());
-	if (player.buffer()) movie::buffer_close(c, player.buffer().get());
+	if (player.movie()) movie::close(c, civ3::to_platform(player.movie().get()));
+	if (player.buffer()) movie::buffer_close(c, civ3::to_platform(player.buffer().get()));
 	player.movie() = nullptr;
 	player.buffer() = nullptr;
 }
@@ -39,19 +39,20 @@ void movie_player_destruct(rc::Cpu& c, MoviePlayer player) {
 uint32_t movie_player_play(rc::Cpu& c, MoviePlayer player, gaddr<const char> path, int32_t x, int32_t y,
                            gaddr<void> sound) {
 	if (!player.window()) return 7;
-	if (sound.addr) movie::use_direct_sound(c, sound.addr);
+	if (sound) movie::use_direct_sound(c, civ3::to_platform(sound));
 	movie::io_size(c, 10240000);
-	player.movie().set(movie::open(c, path.addr, 0x1000000));
+	player.movie().set(civ3::from_platform<civ3::gaddr<civ3::MovieInfo>>(movie::open(c, civ3::to_platform(path), 0x1000000)));
 	if (!player.movie() || player.movie()->read_error()) return 1;
-	player.buffer().set(movie::buffer_open(c, player.window(), player.movie()->width(), player.movie()->height(), 0));
+	player.buffer().set(civ3::from_platform<civ3::gaddr<civ3::MovieBuffer>>(
+		movie::buffer_open(c, player.window(), player.movie()->width(), player.movie()->height(), 0)));
 	if (!player.buffer()) return 1;
 	player.x() = x;
 	player.y() = y;
-	movie::buffer_offset(c, player.buffer().get(), x, y);
+	movie::buffer_offset(c, civ3::to_platform(player.buffer().get()), x, y);
 	key_swallowed(c) = 1;
 	platform::input::show_cursor(c, false);
 	for (;;) {
-		while (movie::wait(c, player.movie().get())) {
+		while (movie::wait(c, civ3::to_platform(player.movie().get()))) {
 			direct<pump_keyboard>(c);
 			direct<pump_mouse>(c);
 		}
@@ -63,16 +64,16 @@ uint32_t movie_player_play(rc::Cpu& c, MoviePlayer player, gaddr<const char> pat
 }
 
 uint32_t movie_player_frame(rc::Cpu& c, MoviePlayer player) {
-	movie::decode(c, player.movie().get());
-	if (movie::buffer_lock(c, player.buffer().get())) {
+	movie::decode(c, civ3::to_platform(player.movie().get()));
+	if (movie::buffer_lock(c, civ3::to_platform(player.buffer().get()))) {
 		const MovieBuffer buffer = *player.buffer();
-		movie::copy(c, player.movie().get(), buffer.pixels().get(), buffer.pitch(), buffer.height(), 0, 0, buffer.format());
-		movie::buffer_unlock(c, player.buffer().get());
+		movie::copy(c, civ3::to_platform(player.movie().get()), civ3::to_platform(buffer.pixels().get()), buffer.pitch(), buffer.height(), 0, 0, buffer.format());
+		movie::buffer_unlock(c, civ3::to_platform(player.buffer().get()));
 	}
-	const uint32_t count = movie::rectangles(c, player.movie().get(), player.buffer()->format());
-	movie::buffer_blit(c, player.buffer().get(), player.movie()->rectangles().addr, count);
+	const uint32_t count = movie::rectangles(c, civ3::to_platform(player.movie().get()), player.buffer()->format());
+	movie::buffer_blit(c, civ3::to_platform(player.buffer().get()), civ3::to_platform(player.movie()->rectangles().ptr()), count);
 	if (player.movie()->frame_number() == player.movie()->frames()) return 0;
-	movie::next(c, player.movie().get());
+	movie::next(c, civ3::to_platform(player.movie().get()));
 	return 1;
 }
 } // namespace civ3::engine

@@ -60,18 +60,22 @@ namespace {
 using civ3::DwordList;
 using civ3::UnitTypeArt;
 
-void free_block(rc::Cpu& c, uint32_t block) {
-	civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(block));
+// A block of the heap freed: an array, a node, or an object.
+void free_block(rc::Cpu& c, civ3::gaddr<const void> block) {
+	civ3::direct<civ3::crt::operator_delete>(c, block.as<void>());
+}
+template <class V> requires requires { typename V::Layout; } void free_block(rc::Cpu& c, const V& object) {
+	free_block(c, object.ptr());
 }
 
-uint32_t delete_if(rc::Cpu& c, uint32_t self, uint32_t flags) {
+template <class V> V delete_if(rc::Cpu& c, V self, uint32_t flags) {
 	if (flags & 1) free_block(c, self);
 	return self;
 }
 
 // An empty list of the art's: its vtable, no array.
 void empty_list(const DwordList& list, civ3::Vtable vtable) {
-	list.vtable() = vtable.addr;
+	list.vtable() = vtable;
 	list.array() = nullptr;
 	list.capacity() = 0;
 	list.count() = 0;
@@ -79,8 +83,8 @@ void empty_list(const DwordList& list, civ3::Vtable vtable) {
 
 // A list's destructor, inlined: its vtable, its array freed and none.
 void end_list(rc::Cpu& c, const DwordList& list, civ3::Vtable vtable) {
-	list.vtable() = vtable.addr;
-	if (const uint32_t array = list.array().get()) free_block(c, array);
+	list.vtable() = vtable;
+	if (const civ3::gaddr<uint32_t> array = list.array().get()) free_block(c, array);
 	list.array() = nullptr;
 }
 
@@ -90,7 +94,7 @@ void end_list(rc::Cpu& c, const DwordList& list, civ3::Vtable vtable) {
 // no path or palette, its 0xc -1 and the rest 0.
 civ3::AnimationInfo civ3::engine::animation_info_construct(rc::Cpu& c, const civ3::AnimationInfo info) {
 	direct<animation_info_base_construct>(c, info);
-	info.vtable() = CIV3_VTABLE(animation_info_vtable).addr;
+	info.vtable() = CIV3_VTABLE(animation_info_vtable);
 	info.width() = 0;
 	info.height() = 0;
 	info.trimmed_width() = 0;
@@ -115,7 +119,7 @@ UnitTypeArt civ3::engine::unit_type_art_construct(rc::Cpu& c, UnitTypeArt art) {
 	empty_list(art.sounds(), CIV3_VTABLE(unit_art_sounds_vtable));
 	empty_list(art.frame_lengths(), CIV3_VTABLE(unit_art_lengths_vtable));
 	empty_list(art.frame_counts(), CIV3_VTABLE(unit_art_counts_vtable));
-	art.vtable() = CIV3_VTABLE(unit_type_art_vtable).addr;
+	art.vtable() = CIV3_VTABLE(unit_type_art_vtable);
 	for (uint32_t k = 0; k < 19; ++k) art.sound_paths()[k] = nullptr;
 	for (uint32_t k = 0; k < 6; ++k) art.unknown_1f4()[k] = 0;
 	art.show_launch() = 1;
@@ -145,11 +149,11 @@ CIV3_ADAPTER(unit_type_art_reset, civ3::engine::unit_type_art_reset);
 // of the mixer (the null ones too) and deleted, then its lists ended, last
 // to first, and its info's.
 void civ3::engine::unit_type_art_destruct(rc::Cpu& c, const civ3::UnitTypeArt art) {
-	art.vtable() = CIV3_VTABLE(unit_type_art_vtable).addr;
+	art.vtable() = CIV3_VTABLE(unit_type_art_vtable);
 	for (uint32_t k = 0; k < art.loaded().count(); ++k) {
-		if (const Flc flc{c, art.loaded().array()[k].get()}) flc.delete_with(c, 1);
+		if (const Flc flc = *art.loaded().items<civ3::gaddr<Flc>>()[k]) flc.delete_with(c, 1);
 		if (art.version() != 0) continue;
-		if (const Flc flc{c, art.loaded2().array()[k].get()}) flc.delete_with(c, 1);
+		if (const Flc flc = *art.loaded2().items<civ3::gaddr<Flc>>()[k]) flc.delete_with(c, 1);
 	}
 	for (uint32_t k = 0; k < 19; ++k) {
 		if (!art.sound_paths()[k]) continue;
@@ -157,11 +161,11 @@ void civ3::engine::unit_type_art_destruct(rc::Cpu& c, const civ3::UnitTypeArt ar
 		art.sound_paths()[k] = nullptr;
 	}
 	for (uint32_t k = 0; k < art.sounds().count(); ++k) {
-		direct<sound_mixer_remove>(c, the_sound_wave_manager(c).addr, SoundProxy(c, art.sounds().array()[k].get()));
-		if (const SoundProxy sound{c, art.sounds().array()[k].get()}) sound.delete_sound(c, 1);
+		direct<sound_mixer_remove>(c, the_sound_wave_manager(c), *art.sounds().items<civ3::gaddr<SoundProxy>>()[k]);
+		if (const SoundProxy sound = *art.sounds().items<civ3::gaddr<SoundProxy>>()[k]) sound.delete_sound(c, 1);
 		art.sounds().array()[k] = 0;
 	}
-	if (const uint32_t array = art.sounds().array().get()) free_block(c, array);
+	if (const civ3::gaddr<uint32_t> array = art.sounds().array().get()) free_block(c, array);
 	art.sounds().array() = nullptr;
 	art.sounds().capacity() = 0;
 	art.sounds().count() = 0;
@@ -178,7 +182,7 @@ CIV3_ADAPTER(unit_type_art_destruct, civ3::engine::unit_type_art_destruct);
 
 UnitTypeArt civ3::engine::unit_type_art_delete(rc::Cpu& c, UnitTypeArt self, uint32_t flags) {
 	direct<unit_type_art_destruct>(c, self);
-	delete_if(c, self.addr, flags);
+	delete_if(c, self, flags);
 	return self;
 }
 CIV3_ADAPTER(unit_type_art_delete, civ3::engine::unit_type_art_delete);
@@ -189,7 +193,7 @@ CIV3_ADAPTER(unit_type_art_delete, civ3::engine::unit_type_art_delete);
 namespace {
 DwordList delete_list(rc::Cpu& c, DwordList list, civ3::Vtable vtable, uint32_t flags) {
 	end_list(c, list, vtable);
-	delete_if(c, list.addr, flags);
+	delete_if(c, list, flags);
 	return list;
 }
 } // namespace
@@ -218,26 +222,26 @@ namespace {
 
 // A std::list's head node, made with operator new: its own next and
 // previous.
-uint32_t make_head(rc::Cpu& c) {
-	const uint32_t head = civ3::direct<civ3::crt::operator_new>(c, sizeof(civ3::ListNodeLayout)).addr;
-	const civ3::ListNode node(c, head);
+civ3::ListNode make_head(rc::Cpu& c) {
+	const civ3::ListNode head = civ3::ListNode(c, civ3::direct<civ3::crt::operator_new>(c, sizeof(civ3::ListNodeLayout)).as<civ3::ListNode>());
+	const civ3::ListNode node = head;
 	node.next() = head;
 	node.prev() = head;
 	return head;
 }
 
 // A node of a list unlinked and freed (ptr_list_erase's), its size one less.
-void erase(rc::Cpu& c, uint32_t node, civ3::Field<uint32_t> size) {
-	const civ3::ListNode n(c, node);
-	civ3::ListNode(c, n.prev()).next() = n.next().get();
-	civ3::ListNode(c, n.next()).prev() = n.prev().get();
+void erase(rc::Cpu& c, civ3::ListNode node, civ3::Field<uint32_t> size) {
+	const civ3::ListNode n = node;
+	n.prev()->next() = n.next().get();
+	n.next()->prev() = n.prev().get();
 	free_block(c, node);
 	size -= 1;
 }
 
-void erase_all(rc::Cpu& c, uint32_t head, civ3::Field<uint32_t> size) {
-	for (uint32_t node = civ3::ListNode(c, head).next(); node != head;) {
-		const uint32_t next = civ3::ListNode(c, node).next();
+void erase_all(rc::Cpu& c, civ3::ListNode head, civ3::Field<uint32_t> size) {
+	for (civ3::ListNode node = *head.next(); node != head;) {
+		const civ3::ListNode next = *node.next();
 		erase(c, node, size);
 		node = next;
 	}
@@ -251,14 +255,14 @@ void erase_all(rc::Cpu& c, uint32_t head, civ3::Field<uint32_t> size) {
 // nothing sets, 0x00405d58 and 0x00405d85).
 civ3::UnitArt civ3::engine::unit_art_construct(rc::Cpu& c, const civ3::UnitArt art) {
 	art.released_allocator() = 0;
-	civ3::dead_stack_copied(c, art.released_allocator().addr, 1);
+	civ3::dead_stack_copied(c, art.released_allocator().ptr(), 1);
 	art.released().set(make_head(c));
 	art.released_count() = 0;
 	art.loaded_allocator() = 0;
-	civ3::dead_stack_copied(c, art.loaded_allocator().addr, 1);
+	civ3::dead_stack_copied(c, art.loaded_allocator().ptr(), 1);
 	art.loaded().set(make_head(c));
 	art.loaded_count() = 0;
-	art.vtable() = CIV3_VTABLE(unit_art_vtable).addr;
+	art.vtable() = CIV3_VTABLE(unit_art_vtable);
 	return art;
 }
 CIV3_ADAPTER(unit_art_construct, civ3::engine::unit_art_construct);
@@ -267,22 +271,22 @@ CIV3_ADAPTER(unit_art_construct, civ3::engine::unit_art_construct);
 // emptied, its palettes ended, the palettes' and sheets' lists released and
 // the dimmed colour tables freed, then each list's head freed.
 void civ3::engine::unit_art_destruct(rc::Cpu& c, const civ3::UnitArt art) {
-	art.vtable() = CIV3_VTABLE(unit_art_vtable).addr;
-	const uint32_t loaded = art.loaded().get();
-	for (uint32_t node = civ3::ListNode(c, loaded).next(); node != loaded; node = civ3::ListNode(c, node).next())
-		if (const UnitTypeArt held{c, ListNode(c, node).value()}) held.delete_with(c, 1);
+	art.vtable() = CIV3_VTABLE(unit_art_vtable);
+	const civ3::ListNode loaded = ListNode(c, art.loaded().get());
+	for (civ3::ListNode node = *loaded.next(); node != loaded; node = *node.next())
+		if (const UnitTypeArt held = UnitTypeArt(c, node.value().get().as<UnitTypeArt>())) held.delete_with(c, 1);
 	erase_all(c, loaded, art.loaded_count());
-	erase_all(c, art.released().get(), art.released_count());
+	erase_all(c, *art.released(), art.released_count());
 	for (uint32_t k = 0; k < 32; ++k) {
 		const Palette palette = *art.palettes()[k];
 		if (!palette) continue;
 		direct<palette_destruct>(c, palette);
-		free_block(c, palette.addr);
+		free_block(c, palette);
 	}
 	direct<unit_art_release_lists>(c);
 	direct<unit_art_free_shades>(c);
 	const auto end_list_of = [&](civ3::Ptr<civ3::ListNode> head, civ3::Field<uint32_t> size) {
-		erase_all(c, head.get(), size);
+		erase_all(c, *head, size);
 		free_block(c, head.get());
 		head = nullptr;
 		size = 0;
@@ -295,7 +299,7 @@ CIV3_ADAPTER(unit_art_destruct, civ3::engine::unit_art_destruct);
 
 civ3::UnitArt civ3::engine::unit_art_delete(rc::Cpu& c, UnitArt self, uint32_t flags) {
 	direct<unit_art_destruct>(c, self);
-	delete_if(c, self.addr, flags);
+	delete_if(c, self, flags);
 	return self;
 }
 CIV3_ADAPTER(unit_art_delete, civ3::engine::unit_art_delete);
@@ -320,17 +324,17 @@ struct Sheet : civ3::View<Sheet, SheetLayout> {
 uint32_t civ3::engine::unit_art_release_lists(rc::Cpu& c) {
 	if (const DwordList palettes = *unit_art_palette_list(c)) {
 		for (uint32_t k = 0; k < palettes.count(); ++k) {
-			const Palette palette(c, palettes.array()[k]);
+			const Palette palette = *palettes.items<civ3::gaddr<Palette>>()[k];
 			if (!palette) continue;
 			direct<palette_destruct>(c, palette);
-			free_block(c, palette.addr);
+			free_block(c, palette);
 		}
 		palettes.delete_with(c, 1);
 		unit_art_palette_list(c) = nullptr;
 	}
 	if (const DwordList sheets = *unit_art_sheet_list(c)) {
 		for (uint32_t k = 0; k < sheets.count(); ++k)
-			if (const Sheet sheet{c, sheets.array()[k].get()}) sheet.delete_with(c, 1);
+			if (const Sheet sheet = *sheets.items<civ3::gaddr<Sheet>>()[k]) sheet.delete_with(c, 1);
 		sheets.delete_with(c, 1);
 		unit_art_sheet_list(c) = nullptr;
 	}
@@ -340,7 +344,7 @@ CIV3_ADAPTER(unit_art_release_lists, civ3::engine::unit_art_release_lists);
 
 // The dimmed colour tables' block freed (0x00404330), its pointer left. 0.
 uint32_t civ3::engine::unit_art_free_shades(rc::Cpu& c) {
-	if (const uint32_t shades = resource_shades(c).get()) free_block(c, shades);
+	if (const civ3::gaddr<uint16_t> shades = resource_shades(c).get()) free_block(c, shades);
 	return 0;
 }
 CIV3_ADAPTER(unit_art_free_shades, civ3::engine::unit_art_free_shades);
@@ -351,16 +355,16 @@ namespace {
 
 // A node of `value` put at the end of a list (ptr_list_insert before the
 // head, inlined), its size one more.
-void push_back(rc::Cpu& c, uint32_t head, civ3::Field<uint32_t> size, uint32_t value) {
+void push_back(rc::Cpu& c, civ3::gaddr<civ3::ListNode> head, civ3::Field<uint32_t> size, civ3::gaddr<void> value) {
 	const civ3::ListNode h(c, head);
-	const uint32_t last = h.prev();
-	const uint32_t node = civ3::direct<civ3::crt::operator_new>(c, sizeof(civ3::ListNodeLayout)).addr;
-	const civ3::ListNode n(c, node);
+	const civ3::ListNode last = *h.prev();
+	const civ3::ListNode node = civ3::ListNode(c, civ3::direct<civ3::crt::operator_new>(c, sizeof(civ3::ListNodeLayout)).as<civ3::ListNode>());
+	const civ3::ListNode n = node;
 	n.next() = head;
 	n.prev() = last ? last : node;
 	h.prev() = node;
-	civ3::ListNode(c, n.prev()).next() = node;
-	if (n.value().addr) n.value() = value;
+	n.prev()->next() = node;
+	if (n.value().ptr()) n.value() = value;
 	size += 1;
 }
 
@@ -372,7 +376,7 @@ void let_go(rc::Cpu& c, civ3::UnitArt units, civ3::Animation a) {
 	const UnitTypeArt art = a.art();
 	art.users() -= 1;
 	if (art.users() == 0) {
-		push_back(c, units.released().get(), units.released_count(), art.addr);
+		push_back(c, units.released().get(), units.released_count(), art.ptr());
 		art.release_countdown() = 10;
 	}
 	civ3::direct<civ3::engine::animation_sounds_release>(c, a);
@@ -391,21 +395,21 @@ CIV3_ADAPTER(unit_animation_release, civ3::engine::unit_animation_release);
 // art whose countdown ends deleted (its slot 0) and taken out of the loaded
 // list, and out of the released one.
 void civ3::engine::unit_art_refresh(rc::Cpu& c, const civ3::UnitArt units) {
-	for (uint32_t node = civ3::ListNode(c, units.released().get()).next(); node != units.released().get();) {
-		const UnitTypeArt art(c, civ3::ListNode(c, node).value());
+	for (civ3::ListNode node = *civ3::ListNode(c, units.released().get()).next(); node != units.released().get();) {
+		const UnitTypeArt art = UnitTypeArt(c, node.value().get().as<UnitTypeArt>());
 		art.release_countdown() -= 1;
 		if (art.release_countdown() != 0) {
-			node = civ3::ListNode(c, node).next();
+			node = *node.next();
 			continue;
 		}
-		const uint32_t loaded = units.loaded().get();
-		for (uint32_t at = civ3::ListNode(c, loaded).next(); at != loaded; at = civ3::ListNode(c, at).next()) {
-			if (civ3::ListNode(c, at).value() != art.addr) continue;
-			if (const UnitTypeArt held{c, ListNode(c, at).value()}) held.delete_with(c, 1);
+		const civ3::ListNode loaded = ListNode(c, units.loaded().get());
+		for (civ3::ListNode at = *loaded.next(); at != loaded; at = *at.next()) {
+			if (!civ3::same_place(at.value().get(), art)) continue;
+			if (const UnitTypeArt held = UnitTypeArt(c, at.value().get().as<UnitTypeArt>())) held.delete_with(c, 1);
 			erase(c, at, units.loaded_count());
 			break;
 		}
-		const uint32_t next = civ3::ListNode(c, node).next();
+		const civ3::ListNode next = *node.next();
 		erase(c, node, units.released_count());
 		node = next;
 	}
@@ -426,16 +430,16 @@ void civ3::engine::unit_art_load_animation(rc::Cpu& c, UnitArt units, gaddr<cons
 	const Bytes resolved(c, direct<paths::scenario_resolve>(c, the_scenario(c), path, true));
 	UnitTypeArt art(c, 0);
 	bool found = false;
-	const uint32_t loaded = units.loaded().get();
-	for (uint32_t node = civ3::ListNode(c, loaded).next(); node != loaded; node = civ3::ListNode(c, node).next()) {
-		const gaddr<const char> name = UnitTypeArt(c, ListNode(c, node).value()).ini_path(c);
+	const civ3::ListNode loaded = ListNode(c, units.loaded().get());
+	for (civ3::ListNode node = *loaded.next(); node != loaded; node = *node.next()) {
+		const civ3::gaddr<const char> name = UnitTypeArt(c, node.value().get().as<UnitTypeArt>()).ini_path(c);
 		if (Bytes(c, name).str() != resolved.str()) continue;
-		const UnitTypeArt held(c, civ3::ListNode(c, node).value());
+		const UnitTypeArt held = UnitTypeArt(c, node.value().get().as<UnitTypeArt>());
 		if (held.release_countdown() > 0) {
-			const uint32_t released = units.released().get();
-			for (uint32_t at = civ3::ListNode(c, released).next(); at != released;) {
-				const uint32_t next = civ3::ListNode(c, at).next();
-				if (civ3::ListNode(c, at).value() == held.addr) erase(c, at, units.released_count());
+			const civ3::ListNode released = ListNode(c, units.released().get());
+			for (civ3::ListNode at = *released.next(); at != released;) {
+				const civ3::ListNode next = *at.next();
+				if (civ3::same_place(at.value().get(), held)) erase(c, at, units.released_count());
 				at = next;
 			}
 			held.release_countdown() = 0;
@@ -446,11 +450,11 @@ void civ3::engine::unit_art_load_animation(rc::Cpu& c, UnitArt units, gaddr<cons
 		break;
 	}
 	if (!found) {
-		const UnitTypeArt block(c, direct<crt::operator_new>(c, sizeof(UnitTypeArtLayout)).addr);
+		const UnitTypeArt block = UnitTypeArt(c, direct<crt::operator_new>(c, sizeof(UnitTypeArtLayout)).as<UnitTypeArt>());
 		if (block) art = direct<unit_type_art_construct>(c, block);
 		direct<unit_type_art_reset>(c, art);
 		if (art.read_ini(c, path, flags) == 0) {
-			push_back(c, units.loaded().get(), units.loaded_count(), art.addr);
+			push_back(c, units.loaded().get(), units.loaded_count(), art.ptr());
 			art.users() += 1;
 		} else {
 			if (art) art.delete_with(c, 1);
@@ -493,7 +497,7 @@ uint32_t civ3::engine::unit_set_worker_animation(rc::Cpu& c, UnitArt, Unit u, ui
 		return static_cast<uint32_t>(kind);
 	}
 	a.kind() = kind;
-	const int32_t frames = civ3::direct<civ3::animations::art_frame_count>(c, a.info().get(), kind);
+	const int32_t frames = civ3::direct<civ3::animations::art_frame_count>(c, a.info().get().as<civ3::UnitTypeArt>(), kind);
 	const int32_t r = static_cast<int32_t>(civ3::direct<civ3::crt::rand>(c));
 	if (frames == 0) civ3::divide_error(c, "unit_set_worker_animation");
 	a.frame() = r % frames;
@@ -514,12 +518,12 @@ CIV3_ADAPTER(unit_clear_worker_animation, civ3::engine::unit_clear_worker_animat
 // on its art let go and the other loaded, with its sounds.
 void civ3::engine::unit_refresh_art(rc::Cpu& c, UnitArt units, Unit u) {
 	const int32_t owner = u.owner();
-	const gaddr<char> path = temp_str(c).addr;
+	const civ3::gaddr<char> path = temp_str(c).ptr();
 	if (!direct<civ3::units::animation_path>(c, the_scenario(c), u, player(c, owner).era(), path, owner)) return;
 	const Animation a = u.animation();
 	const UnitTypeArt art = a.art();
 	const Bytes resolved(c, direct<paths::scenario_resolve>(c, the_scenario(c), path.as<const char>(), true));
-	const gaddr<const char> name = art.ini_path(c);
+	const civ3::gaddr<const char> name = art.ini_path(c);
 	if (Bytes(c, name).str() == resolved.str()) return;
 	let_go(c, units, a);
 	direct<unit_art_load_animation>(c, units, path.as<const char>(), a, u.owner(), 0xffffffffu, 1, true);
@@ -558,9 +562,9 @@ void civ3::engine::animations_step(rc::Cpu& c, UnitArt units, uint32_t seconds_b
 		else army.army_top_defender() = -1;
 	}
 	for (uint32_t k = 0;; ++k) {
-		const uint32_t first = vector.first().get();
-		if (!first || k >= (vector.last().get() - first) >> 2) break;
-		const Array<Ptr<Animation>, 0> effects = elements(c, gaddr<gaddr<Animation>>(first));
+		const civ3::gaddr<int32_t> first = vector.first().get();
+		if (!first || k >= static_cast<uint32_t>(vector.last().get().as<uint8_t>() - first.as<uint8_t>()) >> 2) break;
+		const Array<Ptr<Animation>, 0> effects = elements(c, first.as<gaddr<Animation>>());
 		const Animation a = *effects[k];
 		if (a.holds_art()) a.update(c, units.step_bits());
 	}
@@ -575,7 +579,7 @@ void civ3::engine::player_fortify_unit_animations(rc::Cpu& c, const int32_t play
 	const civ3::IdList ids = civ3::the_unit_list(c);
 	for (int32_t id = 0; id <= ids.last(); ++id) {
 		const civ3::Unit u = civ3::find_unit(ids, id);
-		if (!u.addr) continue;
+		if (!u) continue;
 		const int32_t owner = u.owner();
 		if (owner == civ3::the_main_screen(c).screen_player().get() || owner != player) continue;
 		if (u.state() != civ3::Unit::fortified) continue;
@@ -590,7 +594,7 @@ void civ3::engine::player_fortify_unit_animations(rc::Cpu& c, const int32_t play
 		}
 		a.unknown_20() = 3;
 		a.kind() = civ3::Animation::fortify;
-		a.frame() = civ3::direct<civ3::animations::art_frame_count>(c, a.info().get(), int32_t{civ3::Animation::fortify}) - 1;
+		a.frame() = civ3::direct<civ3::animations::art_frame_count>(c, a.info().get().as<civ3::UnitTypeArt>(), int32_t{civ3::Animation::fortify}) - 1;
 		a.queued_kind() = 0;
 	}
 	return;
@@ -607,7 +611,7 @@ void civ3::engine::player_reset_unit_animations(rc::Cpu& c, const int32_t player
 	bool queued = false;
 	for (int32_t id = 0; id <= ids.last(); ++id) {
 		const civ3::Unit u = civ3::find_unit(ids, id);
-		if (!u.addr) continue;
+		if (!u) continue;
 		const int32_t owner = u.owner();
 		if (owner == civ3::the_main_screen(c).screen_player().get() || owner != player) continue;
 		const civ3::Animation a = u.animation();
@@ -625,7 +629,7 @@ void civ3::engine::player_reset_unit_animations(rc::Cpu& c, const int32_t player
 	if (!queued) return;
 	const civ3::Animator animator = civ3::the_animator(c);
 	animator.animating() = 1;
-	civ3::direct<civ3::ui::animator_run>(c, civ3::Animator(c, animator.addr));
+	civ3::direct<civ3::ui::animator_run>(c, animator);
 	animator.animating() = 0;
 	return;
 }
@@ -639,13 +643,13 @@ void civ3::engine::units_set_animations(rc::Cpu& c) {
 	const civ3::IdList ids = civ3::the_unit_list(c);
 	for (int32_t id = 0; id <= ids.last(); ++id) {
 		const civ3::Unit u = civ3::find_unit(ids, id);
-		if (!u.addr) continue;
+		if (!u) continue;
 		const civ3::Animation a = u.animation();
 		if (u.state() == civ3::Unit::fortified &&
 		    static_cast<uint8_t>(direct<unit_type_art_has>(c, a.art(), Animation::fortify)) &&
-		    !civ3::direct<civ3::units::containing_army>(c, u).addr) {
+		    !civ3::direct<civ3::units::containing_army>(c, u)) {
 			a.kind() = civ3::Animation::fortify;
-			a.frame() = civ3::direct<civ3::animations::art_frame_count>(c, a.info().get(), int32_t{civ3::Animation::fortify}) - 1;
+			a.frame() = civ3::direct<civ3::animations::art_frame_count>(c, a.info().get().as<civ3::UnitTypeArt>(), int32_t{civ3::Animation::fortify}) - 1;
 			a.queued_kind() = 0;
 			continue;
 		}
@@ -662,25 +666,25 @@ namespace {
 using civ3::Bytes;
 using civ3::gaddr;
 
-void append_dword(rc::Cpu& c, const DwordList& list, uint32_t value, uint32_t depth = 0) {
+void append_dword(rc::Cpu& c, const DwordList& list, civ3::Word value, uint32_t depth = 0) {
 	civ3::direct_at<civ3::int_vector::push_dword>(c, depth, list, value);
 }
 
-gaddr<char> resolve(rc::Cpu& c, gaddr<const char> name, uint32_t depth) {
+gaddr<char> resolve(rc::Cpu& c, civ3::gaddr<const char> name, uint32_t depth) {
 	return civ3::direct_at<civ3::paths::scenario_resolve>(c, depth, civ3::the_scenario(c), name, true);
 }
 
 // Free a block below the frame the caller keeps.
-void free_at(rc::Cpu& c, uint32_t block, uint32_t depth) {
-	civ3::direct_at<civ3::crt::operator_delete>(c, depth, civ3::gaddr<void>(block));
+void free_at(rc::Cpu& c, civ3::gaddr<void> block, uint32_t depth) {
+	civ3::direct_at<civ3::crt::operator_delete>(c, depth, block);
 }
 
 // A copy of the string on the heap (operator new's of its length).
-gaddr<char> copy_of(rc::Cpu& c, Bytes text, uint32_t depth) {
+gaddr<int8_t> copy_of(rc::Cpu& c, Bytes text, uint32_t depth) {
 	const uint32_t n = static_cast<uint32_t>(text.str().size()) + 1;
 	const Bytes copy(c, civ3::direct_at<civ3::crt::operator_new>(c, depth, n));
 	copy.strcpy(text);
-	return copy.ptr<char>();
+	return copy.ptr<int8_t>();
 }
 
 } // namespace
@@ -691,18 +695,18 @@ gaddr<char> copy_of(rc::Cpu& c, Bytes text, uint32_t depth) {
 // palette the FLC's own; 0. Where the open fails, the FLC deleted, the kind
 // without an FLC (none, and no second one), the debugger told, and 0x16.
 uint32_t civ3::engine::unit_type_art_load_flc(rc::Cpu& c, UnitTypeArt art, gaddr<const char> path, uint32_t flags) {
-	const Flc block(c, direct<crt::operator_new>(c, sizeof(FlcLayout)).addr);
+	const Flc block = Flc(c, direct<crt::operator_new>(c, sizeof(FlcLayout)).as<Flc>());
 	const Flc flc = block ? direct<flc_construct>(c, block) : block;
-	if (direct<flc_open>(c, flc, path.addr, flc.load_flags(), 0, flags == 0xffffffffu ? 1u : 0u)) {
+	if (direct<flc_open>(c, flc, path, flc.load_flags(), Palette::none(c), flags == 0xffffffffu ? 1u : 0u)) {
 		flc.delete_with(c, 1);
 		append_dword(c, art.flcs(), 0);
 		append_dword(c, art.flcs2(), 0);
-		platform::process::debug_output(c, path.addr);
-		platform::process::debug_output(c, ::source_literals::str_animation_not_found.ptr().addr);
+		platform::process::debug_output(c, civ3::to_platform(path));
+		platform::process::debug_output(c, civ3::to_platform(::source_literals::str_animation_not_found.ptr()));
 		return 0x16;
 	}
-	append_dword(c, art.flcs(), flc.addr);
-	append_dword(c, art.loaded(), flc.addr);
+	append_dword(c, art.flcs(), flc);
+	append_dword(c, art.loaded(), flc);
 	append_dword(c, art.frame_counts(), flc.header()->frames_per_direction());
 	art.palette() = flc.own_palette().get();
 	return 0;
@@ -712,13 +716,13 @@ CIV3_ADAPTER(unit_type_art_load_flc, civ3::engine::unit_type_art_load_flc);
 // The art's extent (0x00405830): the largest trimmed width and height and
 // width and height of its kinds' FLCs' frames, kept where they are larger
 // (its 0x18, 0x1c, 0x10 and 0x14). 0.
-uint32_t civ3::engine::unit_type_art_finish(rc::Cpu& c, const civ3::UnitTypeArt art) {
-	const Array<Field<uint32_t>, 0> table = elements(c, gaddr<uint32_t>(art.flcs().array().get()));
+uint32_t civ3::engine::unit_type_art_finish(rc::Cpu&, const civ3::UnitTypeArt art) {
+	const Array<Ptr<Flc>, 0> table = art.flcs().items<gaddr<Flc>>();
 	const auto most = [](civ3::Field<int32_t> to, int32_t v) {
 		if (v > to) to = v;
 	};
 	for (uint32_t k = 0; k < 19; ++k) {
-		const Flc flc(c, table[k]);
+		const Flc flc = *table[k];
 		if (!flc) continue;
 		const Sprite sprite = flc.player().sprite();
 		most(art.trimmed_width(), sprite.trimmed_width());
@@ -749,7 +753,7 @@ uint32_t civ3::engine::unit_type_art_read_ini(rc::Cpu& c, UnitTypeArt art, gaddr
 	const Bytes value(c, frame.local<uint8_t>(0x5d8).ptr());
 	const Local<float> seconds = frame.local<float>(0x5dc);
 	const DwordList names = frame.local<DwordList>(0x5f4);
-	const gaddr<char> resolved = resolve(c, path, depth);
+	const civ3::gaddr<char> resolved = resolve(c, path, depth);
 	folder.strcpy(Bytes(c, path));
 	Bytes end = folder;
 	const size_t slash = folder.str().rfind('\\');
@@ -758,10 +762,10 @@ uint32_t civ3::engine::unit_type_art_read_ini(rc::Cpu& c, UnitTypeArt art, gaddr
 		end.at<uint8_t>(0) = 0;
 	}
 	direct_at<ini_file::construct>(c, depth, file, resolved);
-	art.path().set(copy_of(c, Bytes(c, resolved), depth).addr);
+	art.path().set(copy_of(c, Bytes(c, resolved), depth));
 	const auto section = [&](gaddr<const char> name) { direct_at<ini_file::set_section>(c, depth, file, name); };
 	const auto number = [&](gaddr<const char> key, Field<int32_t> out, int32_t fallback) {
-		direct_at<ini_file::read_int>(c, depth, file, key, out.addr, fallback);
+		direct_at<ini_file::read_int>(c, depth, file, key, out.ptr(), fallback);
 	};
 	const auto text = [&](gaddr<const char> key) {
 		direct_at<ini_file::read_string>(c, depth, file, key, value.ptr<char>(), ::civ3::source_literals::str_none.ptr());
@@ -773,7 +777,7 @@ uint32_t civ3::engine::unit_type_art_read_ini(rc::Cpu& c, UnitTypeArt art, gaddr
 	number(::source_literals::str_ini_version.ptr(), art.version(), 0);
 	section(::source_literals::str_ini_palette_section.ptr());
 	text(::source_literals::str_ini_palette.ptr());
-	const Bytes palette_path(c, art.palette_path().addr);
+	const Bytes palette_path = civ3::bytes_of(art.palette_path());
 	if (!value.at<uint8_t>(0)) {
 		palette_path.strcpy(value);
 	} else {
@@ -796,27 +800,28 @@ uint32_t civ3::engine::unit_type_art_read_ini(rc::Cpu& c, UnitTypeArt art, gaddr
 			continue;
 		}
 		uint32_t i = 0;
-		while (i < names.count() && Bytes(c, names.array()[i].get()).str() != folder.str()) ++i;
+		while (i < names.count() && Bytes(c, names.items<gaddr<char>>()[i].get()).str() != folder.str()) ++i;
 		if (i < names.count()) {
-			const uint32_t flc = art.loaded().array()[i].get();
+			const gaddr<Flc> flc = art.loaded().items<gaddr<Flc>>()[i].get();
 			append_dword(c, art.flcs(), flc, depth);
-			append_dword(c, art.flcs2(), art.version() == 0 ? art.loaded2().array()[i].get() : 0u, depth);
-			append_dword(c, art.frame_counts(), civ3::Flc(c, art.loaded().array()[i].get()).header()->frames_per_direction(), depth);
+			append_dword(c, art.flcs2(),
+			             art.version() == 0 ? civ3::Word(art.loaded2().items<gaddr<Flc>>()[i].get()) : civ3::Word(0u), depth);
+			append_dword(c, art.frame_counts(), art.loaded().items<gaddr<Flc>>()[i]->header()->frames_per_direction(), depth);
 			continue;
 		}
-		const gaddr<char> animation_path = resolve(c, folder.ptr<const char>(), depth);
+		const civ3::gaddr<char> animation_path = resolve(c, folder.ptr<const char>(), depth);
 		if (direct_at<unit_type_art_load_flc>(c, depth, art, animation_path.as<const char>(), flags) == 0)
-			append_dword(c, names, copy_of(c, folder, depth).addr, depth);
+			append_dword(c, names, copy_of(c, folder, depth), depth);
 		else
 			append_dword(c, art.frame_counts(), 1, depth);
 	}
 	for (uint32_t i = 0; i < names.count(); ++i)
-		if (const uint32_t name = names.array()[i].get()) free_at(c, name, depth);
+		if (const gaddr<char> name = names.items<gaddr<char>>()[i].get()) free_at(c, name, depth);
 	section(::source_literals::str_ini_timing.ptr());
 	for (uint32_t k = 0; k < 19; ++k) {
 		direct_at<ini_file::read_float>(c, depth, file, kind_name(k), seconds.ptr(), 0x3f000000);
-		const uint32_t table = art.flcs().array().get();
-		const Flc flc(c, table ? elements(c, gaddr<uint32_t>(table))[k].get() : 0);
+		const civ3::gaddr<uint32_t> table = art.flcs().array().get();
+		const Flc flc = table ? *art.flcs().items<gaddr<Flc>>()[k] : Flc::none(c);
 		if (!flc) {
 			append_dword(c, art.frame_lengths(), 0, depth);
 			continue;
@@ -845,18 +850,18 @@ uint32_t civ3::engine::unit_type_art_read_ini(rc::Cpu& c, UnitTypeArt art, gaddr
 				free_at(c, art.sound_paths()[k].get(), depth);
 				art.sound_paths()[k] = nullptr;
 			}
-			const gaddr<char> sound_path = resolve(c, folder.ptr<const char>(), depth);
-			art.sound_paths()[k].set(copy_of(c, Bytes(c, sound_path), depth).addr);
+			const civ3::gaddr<char> sound_path = resolve(c, folder.ptr<const char>(), depth);
+			art.sound_paths()[k].set(copy_of(c, Bytes(c, sound_path), depth));
 			append_dword(c, art.sounds(), 0, depth);
 			continue;
 		}
-		const SoundProxy block(c, direct_at<crt::operator_new>(c, depth, sizeof(SoundProxyLayout)).addr);
+		const SoundProxy block = SoundProxy(c, direct_at<crt::operator_new>(c, depth, sizeof(SoundProxyLayout)).as<SoundProxy>());
 		const SoundProxy sound = block ? direct_at<sound_wave_construct>(c, depth, block) : block;
 		if (sound) {
-			const gaddr<char> sound_path = resolve(c, folder.ptr<const char>(), depth);
+			const civ3::gaddr<char> sound_path = resolve(c, folder.ptr<const char>(), depth);
 			if (sound.open_wave_file_at(c, depth, sound_path.as<const char>(), 0) == 0) {
-				direct_at<sound_mixer_add>(c, depth, the_sound_wave_manager(c).addr, 1, sound);
-				append_dword(c, art.sounds(), sound.addr, depth);
+				direct_at<sound_mixer_add>(c, depth, the_sound_wave_manager(c), 1, sound);
+				append_dword(c, art.sounds(), sound, depth);
 				continue;
 			}
 			sound.delete_sound_at(c, depth, 1);
@@ -864,7 +869,7 @@ uint32_t civ3::engine::unit_type_art_read_ini(rc::Cpu& c, UnitTypeArt art, gaddr
 		append_dword(c, art.sounds(), 0, depth);
 	}
 	direct_at<unit_type_art_finish>(c, depth, art);
-	if (const uint32_t array = names.array().get()) free_at(c, array, depth);
+	if (const civ3::gaddr<uint32_t> array = names.array().get()) free_at(c, array, depth);
 	direct_at<ini_file::destruct>(c, depth, file);
 	return 0;
 }

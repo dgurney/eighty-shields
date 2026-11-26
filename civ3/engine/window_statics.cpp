@@ -22,12 +22,12 @@ uint32_t civ3::engine::engine_init_hook(rc::Cpu& c) {
 	return 0;
 }
 CIV3_ADAPTER(engine_init_hook, civ3::engine::engine_init_hook);
-uint32_t civ3::engine::engine_construct_surface_a(rc::Cpu& c) {
-	return direct<surface_construct>(c, pending_surface(c)).addr;
+civ3::Surface civ3::engine::engine_construct_surface_a(rc::Cpu& c) {
+	return direct<surface_construct>(c, pending_surface(c));
 }
 CIV3_ADAPTER(engine_construct_surface_a, civ3::engine::engine_construct_surface_a);
-uint32_t civ3::engine::engine_construct_surface_b(rc::Cpu& c) {
-	return direct<surface_construct>(c, screen_surface(c)).addr;
+civ3::Surface civ3::engine::engine_construct_surface_b(rc::Cpu& c) {
+	return direct<surface_construct>(c, screen_surface(c));
 }
 CIV3_ADAPTER(engine_construct_surface_b, civ3::engine::engine_construct_surface_b);
 uint32_t civ3::engine::engine_register_surface_a(rc::Cpu& c) {

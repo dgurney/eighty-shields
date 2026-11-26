@@ -6,7 +6,7 @@
 namespace civ3::engine {
 
 civ3::TextReader text_reader_construct(rc::Cpu& c, civ3::TextReader reader);
-uint32_t text_reader_read_line(rc::Cpu& c, civ3::TextReader reader);
+gaddr<char> text_reader_read_line(rc::Cpu& c, civ3::TextReader reader);
 void search_path_set_folder(rc::Cpu& c, gaddr<const char> folder);
 gaddr<char> search_path_find(rc::Cpu& c, gaddr<const char> name);
 gaddr<CrtFile> search_path_fopen(rc::Cpu& c, gaddr<const char> name, gaddr<const char> mode);

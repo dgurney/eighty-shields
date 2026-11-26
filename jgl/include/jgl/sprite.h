@@ -13,6 +13,8 @@
 
 namespace jgl {
 
+using civ3::gaddr;
+
 struct Graphsy;
 
 // Its flags (+0x18).
@@ -99,7 +101,7 @@ struct Sprite : civ3::View<Sprite, SpriteLayout> {
 	CIV3_VIRTUAL(release_pixels, sprite_slot::free, uint32_t())
 	CIV3_VIRTUAL(copy_from, sprite_slot::copy, Sprite(Sprite))
 	CIV3_VIRTUAL(set_palette, sprite_slot::set_palette, uint32_t(Palette))
-	CIV3_VIRTUAL(pixel_data, sprite_slot::pixels, uint32_t())
+	CIV3_VIRTUAL(pixel_data, sprite_slot::pixels, civ3::gaddr<uint8_t>())
 	CIV3_VIRTUAL(written, sprite_slot::written, void(uint32_t))
 	CIV3_VIRTUAL(bit_depth, sprite_slot::bits, uint32_t())
 };
@@ -150,14 +152,14 @@ uint32_t draw_masked(rc::Cpu& c, Sprite sprite, Sprite mask, Surface surface, in
 // 0xe0 on as levels of `shades`, a table of each level's 16-bit pixels, of
 // the pixel under it, `under`'s where `onto` has the key colour.
 uint32_t draw_blended(rc::Cpu& c, Sprite sprite, Surface under, Surface onto, int32_t x, int32_t y,
-                      uint32_t shades, civ3::gaddr<Palette> palette);
+                      civ3::gaddr<const uint16_t> shades, civ3::gaddr<Palette> palette);
 uint32_t draw_blended_scaled(rc::Cpu& c, Sprite sprite, Surface under, Surface onto, int32_t x, int32_t y,
-                             int32_t scale_x, int32_t scale_y, int32_t unit, uint32_t shades,
+                             int32_t scale_x, int32_t scale_y, int32_t unit, civ3::gaddr<const uint16_t> shades,
                              civ3::gaddr<Palette> palette);
-uint32_t draw_blended_8_to_16(rc::Cpu& c, Sprite sprite, Surface under, int32_t x, int32_t y, uint32_t shades,
+uint32_t draw_blended_8_to_16(rc::Cpu& c, Sprite sprite, Surface under, int32_t x, int32_t y, civ3::gaddr<const uint16_t> shades,
                               Surface onto);
 uint32_t draw_blended_scaled_8_to_16(rc::Cpu& c, Sprite sprite, Surface under, int32_t x, int32_t y,
-                                     int32_t scale, int32_t unit, uint32_t shades, Surface onto);
+                                     int32_t scale, int32_t unit, civ3::gaddr<const uint16_t> shades, Surface onto);
 
 // Sprite slot 0x74 (jgl/sprite_blit_effects.cpp): the 8-bit sprite's pixels
 // below index 0xfe drawn in one colour, the low byte of `colour` as an index

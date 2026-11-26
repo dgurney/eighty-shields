@@ -23,7 +23,7 @@ uint32_t civ3::engine::text_sprites_load(rc::Cpu& c) {
 	const Surface surface = Frame(c).local<Surface>(depth);
 	civ3::direct_at<surface_construct>(c, depth, surface);
 	if (const uint32_t error = civ3::direct_at<pcx_read>(c, depth, surface,
-	                                              ::civ3::source_literals::str_jackal_pcx.ptr().addr, 0, 0, 0x100, 2)) {
+	                                              ::civ3::source_literals::str_jackal_pcx.ptr(), Palette::none(c), 0, 0x100, 2)) {
 		civ3::direct_at<surface_destruct>(c, depth, surface);
 		return error;
 	}

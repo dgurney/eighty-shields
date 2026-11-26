@@ -13,6 +13,8 @@
 
 namespace jgl {
 
+using civ3::gaddr;
+
 // A PALETTEENTRY.
 struct PaletteEntryLayout {
 	uint8_t red;

@@ -12,7 +12,7 @@ namespace civ3::engine {
 // 0x00604500 converts through jgl and removes the host window's corner.
 // Shutdown leaves no jgl, so the corner remains zero here.
 void window_from_pointer(rc::Cpu& c, Window window, gaddr<int32_t> x, gaddr<int32_t> y) {
-	if (!x.addr || !y.addr) return;
+	if (!x || !y) return;
 	if (const Ptr<WindowGraphics> graphics = window_graphics(c)) graphics->screen_to_client(c, x, y);
 	direct<window_from_screen>(c, window, x, y);
 	if (window != *host_window(c)) return;

@@ -14,11 +14,11 @@ uint32_t timer_system_init(rc::Cpu& c);
 uint32_t timer_system_shutdown(rc::Cpu& c);
 
 EngineTimer timer_delete(rc::Cpu& c, EngineTimer timer, uint32_t flags);
-uint32_t timer_configure_callback(rc::Cpu& c, EngineTimer timer, TimerCallback callback, uint32_t user, uint32_t interval, uint32_t resolution);
-uint32_t timer_configure_method(rc::Cpu& c, EngineTimer timer, TimerMethod method, uint32_t user, uint32_t receiver, uint32_t interval, uint32_t resolution);
-uint32_t timer_set(rc::Cpu& c, EngineTimer timer, TimerCallback callback, uint32_t user, uint32_t interval, uint32_t resolution);
-uint32_t timer_set_method(rc::Cpu& c, EngineTimer timer, TimerMethod method, uint32_t user, uint32_t receiver, uint32_t interval, uint32_t resolution);
-uint32_t timer_set_window(rc::Cpu& c, EngineTimer timer, TimerMethod method, uint32_t user, uint32_t receiver, uint32_t interval, uint32_t resolution);
+uint32_t timer_configure_callback(rc::Cpu& c, EngineTimer timer, TimerCallback callback, Word user, uint32_t interval, uint32_t resolution);
+uint32_t timer_configure_method(rc::Cpu& c, EngineTimer timer, TimerMethod method, Word user, Word receiver, uint32_t interval, uint32_t resolution);
+uint32_t timer_set(rc::Cpu& c, EngineTimer timer, TimerCallback callback, Word user, uint32_t interval, uint32_t resolution);
+uint32_t timer_set_method(rc::Cpu& c, EngineTimer timer, TimerMethod method, Word user, Word receiver, uint32_t interval, uint32_t resolution);
+uint32_t timer_set_window(rc::Cpu& c, EngineTimer timer, TimerMethod method, Word user, Word receiver, uint32_t interval, uint32_t resolution);
 uint32_t timer_start_periodic(rc::Cpu& c, EngineTimer timer);
 uint32_t timer_start_window(rc::Cpu& c, EngineTimer timer);
 uint32_t timer_message_tick(rc::Cpu& c, uint32_t, uint32_t, EngineTimer timer, uint32_t);

@@ -20,13 +20,13 @@ bool disabled(civ3::Window window) {
 	return (window.flags() & 0x200000) || (window.style() & 8);
 }
 
-uint32_t selected(rc::Cpu& c, civ3::Window window) {
+Window selected(rc::Cpu& c, civ3::Window window) {
 	const civ3::ControlList controls = window.controls();
-	return controls.first() ? ControlNode(c, controls.cursor()).control().get() : 0;
+	return controls.first() ? *controls.cursor()->control() : Window::none(c);
 }
 
-void notify(rc::Cpu& c, uint32_t hook) {
-	if (hook) WindowEventHook(c, hook).notify(c);
+void notify(rc::Cpu& c, WindowEventHook hook) {
+	if (hook) hook.notify(c);
 }
 
 } // namespace
@@ -36,28 +36,28 @@ uint32_t window_key_down(rc::Cpu& c, Window window, uint32_t character, uint32_t
 	if (key == 13 || key == 0x1000d) window.invoke_button(c, -1);
 	else if (key == 27) window.invoke_button(c, -2);
 	if (window.controls().count()) {
-		const Window control(c, selected(c, window));
+		const Window control = selected(c, window);
 		if (key == 9) control.advance_focus(c);
 		else if (direct<window_key_down>(c, control, character, key)) return 1;
 	}
 	window_system(c).handling() = window;
-	const Code<uint32_t(uint32_t, uint32_t)> callback(window.input_callbacks()[8].get());
+	const Code<uint32_t(uint32_t, uint32_t)> callback = window.input_callbacks()[8].get().as<uint32_t(uint32_t, uint32_t)>();
 	const uint32_t handled = callback ? callback(c, character, key) : 0;
 	const uint32_t result = window.key_down(c, character, static_cast<int32_t>(key));
-	notify(c, window.event_hooks()[9]);
+	notify(c, *window.event_hooks()[9]);
 	return handled + result;
 }
 
 uint32_t window_key_up(rc::Cpu& c, const civ3::Window window, const uint32_t character) {
 	if (disabled(window)) return 0;
 	if (window.controls().count() && civ3::direct<civ3::engine::window_key_up>(c,
-		civ3::Window(c, selected(c, window)), character))
+		selected(c, window), character))
 		return 1;
 	window_system(c).handling() = window;
-	const Code<uint32_t(uint32_t)> callback(window.input_callbacks()[10].get());
+	const Code<uint32_t(uint32_t)> callback = window.input_callbacks()[10].get().as<uint32_t(uint32_t)>();
 	const uint32_t handled = callback ? callback(c, character) : 0;
 	const uint32_t result = window.release_key(c, character);
-	notify(c, window.event_hooks()[11]);
+	notify(c, *window.event_hooks()[11]);
 	return handled + result;
 }
 
@@ -100,7 +100,7 @@ void pointer_event(rc::Cpu& c, PointerWindow window, uint32_t x, uint32_t y, uin
 	if (disabled(window)) return;
 	if (!alternate) {
 		window_system(c).handling() = window;
-		const PointerCallback callback(window.input_callbacks()[event].get());
+		const PointerCallback callback = window.input_callbacks()[event].get().as<uint32_t(uint32_t, uint32_t)>();
 		if (callback) callback(c, x, y);
 	}
 	if (event == 3) {
@@ -108,7 +108,7 @@ void pointer_event(rc::Cpu& c, PointerWindow window, uint32_t x, uint32_t y, uin
 	}
 	if (alternate) {
 		(window.*on_alternate)(c, 0, x, y);
-		notify(c, window.event_hooks()[alternate_hook]);
+		notify(c, *window.event_hooks()[alternate_hook]);
 		return;
 	}
 	constexpr uint32_t depth = 24;
@@ -121,31 +121,31 @@ void pointer_event(rc::Cpu& c, PointerWindow window, uint32_t x, uint32_t y, uin
 	if (hit >= 0)
 		handled = (window.*on_region)(c, depth, id.get(), detail.get(), rectangle) != 0;
 	if (!handled) (window.*on_window)(c, depth, x, y);
-	notify(c, window.event_hooks()[normal_hook]);
+	notify(c, *window.event_hooks()[normal_hook]);
 }
 
 } // namespace
 
 uint32_t window_left_double_click(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32_t alternate) {
-	pointer_event(c, PointerWindow(c, window.addr), x, y, alternate, 0, 12, 22,
+	pointer_event(c, window.as<PointerWindow>(), x, y, alternate, 0, 12, 22,
 	              &PointerWindow::region_left_double_click_at<uint32_t, uint32_t, const UiRect&>,
 	              &PointerWindow::left_double_click_at<uint32_t&, uint32_t&>, &PointerWindow::alternate_left_double_click_at<uint32_t&, uint32_t&>);
 	return 0;
 }
 uint32_t window_right_double_click(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32_t alternate) {
-	pointer_event(c, PointerWindow(c, window.addr), x, y, alternate, 1, 13, 23,
+	pointer_event(c, window.as<PointerWindow>(), x, y, alternate, 1, 13, 23,
 	              &PointerWindow::region_right_double_click_at<uint32_t, uint32_t, const UiRect&>,
 	              &PointerWindow::right_double_click_at<uint32_t&, uint32_t&>, &PointerWindow::alternate_right_double_click_at<uint32_t&, uint32_t&>);
 	return 0;
 }
 uint32_t window_left_up(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32_t alternate) {
-	pointer_event(c, PointerWindow(c, window.addr), x, y, alternate, 2, 3, 16,
+	pointer_event(c, window.as<PointerWindow>(), x, y, alternate, 2, 3, 16,
 	              &PointerWindow::region_left_up_at<uint32_t, uint32_t, const UiRect&>,
 	              &PointerWindow::left_up_at<uint32_t&, uint32_t&>, &PointerWindow::alternate_left_up_at<uint32_t&, uint32_t&>);
 	return 0;
 }
 uint32_t window_left_down(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32_t alternate) {
-	pointer_event(c, PointerWindow(c, window.addr), x, y, alternate, 3, 4, 17,
+	pointer_event(c, window.as<PointerWindow>(), x, y, alternate, 3, 4, 17,
 	              &PointerWindow::region_left_down_at<uint32_t, uint32_t, const UiRect&>,
 	              &PointerWindow::left_down_at<uint32_t&, uint32_t&>, &PointerWindow::alternate_left_down_at<uint32_t&, uint32_t&>);
 	return 0;
@@ -155,25 +155,25 @@ uint32_t window_left_down(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uin
 // (window_route_left_up and window_route_right_up): the left's (slot 0x7c)
 // and the right's (0x88). Nothing routes the middle button.
 uint32_t window_left_released(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32_t alternate) {
-	pointer_event(c, PointerWindow(c, window.addr), x, y, alternate, 4, 5, 18,
+	pointer_event(c, window.as<PointerWindow>(), x, y, alternate, 4, 5, 18,
 	              &PointerWindow::region_left_released_at<uint32_t, uint32_t, const UiRect&>,
 	              &PointerWindow::left_released_at<uint32_t&, uint32_t&>, &PointerWindow::alternate_left_released_at<uint32_t&, uint32_t&>);
 	return 0;
 }
 uint32_t window_right_up(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32_t alternate) {
-	pointer_event(c, PointerWindow(c, window.addr), x, y, alternate, 5, 6, 19,
+	pointer_event(c, window.as<PointerWindow>(), x, y, alternate, 5, 6, 19,
 	              &PointerWindow::region_right_up_at<uint32_t, uint32_t, const UiRect&>,
 	              &PointerWindow::right_up_at<uint32_t&, uint32_t&>, &PointerWindow::alternate_right_up_at<uint32_t&, uint32_t&>);
 	return 0;
 }
 uint32_t window_right_down(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32_t alternate) {
-	pointer_event(c, PointerWindow(c, window.addr), x, y, alternate, 6, 7, 20,
+	pointer_event(c, window.as<PointerWindow>(), x, y, alternate, 6, 7, 20,
 	              &PointerWindow::region_right_down_at<uint32_t, uint32_t, const UiRect&>,
 	              &PointerWindow::right_down_at<uint32_t&, uint32_t&>, &PointerWindow::alternate_right_down_at<uint32_t&, uint32_t&>);
 	return 0;
 }
 uint32_t window_right_released(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32_t alternate) {
-	pointer_event(c, PointerWindow(c, window.addr), x, y, alternate, 7, 8, 21,
+	pointer_event(c, window.as<PointerWindow>(), x, y, alternate, 7, 8, 21,
 	              &PointerWindow::region_right_released_at<uint32_t, uint32_t, const UiRect&>,
 	              &PointerWindow::right_released_at<uint32_t&, uint32_t&>, &PointerWindow::alternate_right_released_at<uint32_t&, uint32_t&>);
 	return 0;
@@ -186,9 +186,9 @@ bool non_character_key(rc::Cpu& c, uint32_t key) {
 	return !(platform::input::virtual_key(c, key & 0xfff8ffff, 2) & 0xffff);
 }
 
-bool scroll_key(rc::Cpu& c, civ3::Window window, uint32_t key, uint32_t bar, uint32_t& handled) {
+bool scroll_key(rc::Cpu& c, civ3::Window window, uint32_t key, Window bar, uint32_t& handled) {
 	if (!bar) return false;
-	if (Window(c, bar).key_down(c, 0, static_cast<int32_t>(key))) return true;
+	if (bar.key_down(c, 0, static_cast<int32_t>(key))) return true;
 	if (!handled && non_character_key(c, key))
 		handled = direct<window_key_down>(c, window, 0, key);
 	return false;
@@ -200,22 +200,22 @@ uint32_t window_raw_key_down(rc::Cpu& c, const civ3::Window window, const uint32
 	if (disabled(window)) return 0;
 	uint32_t handled = 0;
 	if (window.controls().count()) {
-		const civ3::Window control(c, selected(c, window));
-		if (scroll_key(c, control, key, control.scroll_v(), handled)) return 1;
-		if (scroll_key(c, control, key, control.scroll_h(), handled)) return 1;
+		const civ3::Window control = selected(c, window);
+		if (scroll_key(c, control, key, *control.scroll_v(), handled)) return 1;
+		if (scroll_key(c, control, key, *control.scroll_h(), handled)) return 1;
 		if (!control.scroll_v() && !control.scroll_h() && !handled && non_character_key(c, key) &&
 		    direct<window_key_down>(c, control, 0, key)) return 1;
-		if (civ3::direct<civ3::engine::window_raw_key_down>(c, civ3::Window(c, control.addr), key)) return 1;
+		if (civ3::direct<civ3::engine::window_raw_key_down>(c, control, key)) return 1;
 	}
-	if (scroll_key(c, window, key, window.scroll_v(), handled)) return 1;
-	if (scroll_key(c, window, key, window.scroll_h(), handled)) return 1;
+	if (scroll_key(c, window, key, *window.scroll_v(), handled)) return 1;
+	if (scroll_key(c, window, key, *window.scroll_h(), handled)) return 1;
 	if (!window.scroll_v() && !window.scroll_h() && !handled && non_character_key(c, key) &&
 	    direct<window_key_down>(c, window, 0, key)) return 1;
 	window_system(c).handling() = window;
-	const Code<uint32_t(uint32_t)> callback(window.input_callbacks()[9].get());
+	const Code<uint32_t(uint32_t)> callback = window.input_callbacks()[9].get().as<uint32_t(uint32_t)>();
 	const uint32_t result = callback ? callback(c, key) : 0;
 	const uint32_t answer = window.press_key(c, key);
-	notify(c, window.event_hooks()[10]);
+	notify(c, *window.event_hooks()[10]);
 	return result + answer;
 }
 

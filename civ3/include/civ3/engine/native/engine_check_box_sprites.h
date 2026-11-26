@@ -8,15 +8,15 @@ namespace civ3::engine {
 CIV3_GLOBAL(engine_check_box_sprites, engine_check_box_sprites, embed<Sprite>[3]);
 
 uint32_t engine_check_box_sprite_first_initialize(rc::Cpu& c);
-uint32_t engine_check_box_sprite_first_construct(rc::Cpu& c);
+Sprite engine_check_box_sprite_first_construct(rc::Cpu& c);
 uint32_t engine_check_box_sprite_first_register(rc::Cpu& c);
 uint32_t engine_check_box_sprite_first_destroy(rc::Cpu& c);
 uint32_t engine_check_box_sprite_second_initialize(rc::Cpu& c);
-uint32_t engine_check_box_sprite_second_construct(rc::Cpu& c);
+Sprite engine_check_box_sprite_second_construct(rc::Cpu& c);
 uint32_t engine_check_box_sprite_second_register(rc::Cpu& c);
 uint32_t engine_check_box_sprite_second_destroy(rc::Cpu& c);
 uint32_t engine_check_box_sprite_third_initialize(rc::Cpu& c);
-uint32_t engine_check_box_sprite_third_construct(rc::Cpu& c);
+Sprite engine_check_box_sprite_third_construct(rc::Cpu& c);
 uint32_t engine_check_box_sprite_third_register(rc::Cpu& c);
 uint32_t engine_check_box_sprite_third_destroy(rc::Cpu& c);
 

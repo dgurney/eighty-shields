@@ -49,7 +49,7 @@ void civ3::engine::palette_destruct(rc::Cpu& c, Palette p) {
 CIV3_ADAPTER(palette_destruct, civ3::engine::palette_destruct);
 
 // Assignment is empty in the original, including between two live palettes.
-void civ3::engine::palette_assign(rc::Cpu&, uint32_t, uint32_t) { return; }
+void civ3::engine::palette_assign(rc::Cpu&, Palette, Palette) { return; }
 CIV3_ADAPTER(palette_assign, civ3::engine::palette_assign);
 
 void civ3::engine::palette_release(rc::Cpu& c, const civ3::Palette p) {
@@ -60,13 +60,13 @@ void civ3::engine::palette_release(rc::Cpu& c, const civ3::Palette p) {
 	for (uint32_t k = 0; k < 5; ++k) {
 		const civ3::PaletteEffect effect = p.effects()[k];
 		effect.index() = -1;
-		if (const uint32_t object = effect.object()) {
-			FlcAttachment(c, object).delete_owned_object(c, 1);
-			effect.object() = 0;
+		if (const FlcAttachment object = *effect.object()) {
+			object.delete_owned_object(c, 1);
+			effect.object() = nullptr;
 		}
-		if (const uint32_t buffer = effect.buffer()) {
+		if (const civ3::gaddr<void> buffer = effect.buffer()) {
 			civ3::direct<civ3::crt::free>(c, buffer);
-			effect.buffer() = 0;
+			effect.buffer() = nullptr;
 		}
 		effect.active() = 0;
 		effect.running() = 0;
@@ -108,10 +108,10 @@ CIV3_ADAPTER(palette_set_quads, civ3::engine::palette_set_quads);
 
 uint32_t civ3::engine::surface_set_font(rc::Cpu&, Surface s, DrawingFont font, DrawingFont braces, DrawingFont brackets, DrawingFont link) {
 	if (!font) return 3;
-	if (font.jgl_font()) s.fonts()[0] = font.addr;
-	s.fonts()[1] = braces.addr;
-	s.fonts()[2] = brackets.addr;
-	s.fonts()[3] = link.addr;
+	if (font.jgl_font()) s.fonts()[0] = font;
+	s.fonts()[1] = braces;
+	s.fonts()[2] = brackets;
+	s.fonts()[3] = link;
 	return 0;
 }
 CIV3_ADAPTER(surface_set_font, civ3::engine::surface_set_font);
@@ -181,14 +181,14 @@ uint32_t civ3::engine::surface_fill(rc::Cpu& c, Surface s, uint32_t x, uint32_t 
 CIV3_ADAPTER(surface_fill, civ3::engine::surface_fill);
 
 void civ3::engine::surface_clear(rc::Cpu& c, Surface s, uint32_t colour) {
-	if (s.jgl_surface()) drawing_surface(c, s).fill(c, Clip(c, 0), colour);
+	if (s.jgl_surface()) drawing_surface(c, s).fill(c, Clip::none(c), colour);
 }
 CIV3_ADAPTER(surface_clear, civ3::engine::surface_clear);
 
 uint32_t civ3::engine::surface_fill_pattern(rc::Cpu& c, Surface s, Clip rect, Surface pattern,
-                                           uint32_t percent, uint32_t lookup) {
+                                           uint32_t percent, gaddr<const uint8_t> lookup) {
 	if (!s.jgl_surface() || !pattern.jgl_surface()) return 7;
-	return drawing_surface(c, s).shade(c, rect, pattern.jgl_surface().get(), percent, lookup);
+	return drawing_surface(c, s).shade(c, rect, pattern.jgl_surface().get(), percent, lookup.as<const uint16_t>());
 }
 CIV3_ADAPTER(surface_fill_pattern, civ3::engine::surface_fill_pattern);
 

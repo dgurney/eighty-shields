@@ -117,7 +117,7 @@ CIV3_ADAPTER(unread_dword_initialize, civ3::engine::unread_dword_initialize);
 // sprite_create_screen only reads through that pointer (0x005f8c1d), so it
 // keeps the loader's 0 and screen_depth answers 8 in every game.
 gaddr<const uint32_t> civ3::engine::screen_pixel_format(rc::Cpu& c) {
-	return screen_bits(c).addr;
+	return screen_bits(c).ptr();
 }
 CIV3_ADAPTER(screen_pixel_format, civ3::engine::screen_pixel_format);
 uint32_t civ3::engine::screen_depth(rc::Cpu& c) {
@@ -132,9 +132,9 @@ CIV3_ADAPTER(screen_depth, civ3::engine::screen_depth);
 void civ3::engine::direct_draw_shutdown(rc::Cpu& c) {
 	direct<direct_draw_release_clipper>(c);
 	if (const DirectDraw draw = *draw_device(c)) {
-		draw.methods()->restore_display_mode()(c, draw.addr);
+		draw.methods()->restore_display_mode()(c, draw.ptr());
 		const DirectDraw again = *draw_device(c);
-		again.methods()->release()(c, again.addr);
+		again.methods()->release()(c, again.ptr());
 		draw_device(c) = nullptr;
 	}
 	draw_surface(c) = nullptr;
@@ -145,8 +145,8 @@ void civ3::engine::direct_draw_release_clipper(rc::Cpu& c) {
 	const DirectDrawSurface surface = *draw_surface(c);
 	if (!surface) return;
 	const gaddr<void> clipper = draw_clipper(c).get();
-	if (!clipper.addr) return;
-	surface.methods()->set_clipper()(c, surface.addr, clipper);
+	if (!clipper) return;
+	surface.methods()->set_clipper()(c, surface.ptr(), clipper);
 	draw_clipper(c) = nullptr;
 }
 CIV3_ADAPTER(direct_draw_release_clipper, civ3::engine::direct_draw_release_clipper);
@@ -162,7 +162,7 @@ uint32_t civ3::engine::file_window_title_load(rc::Cpu& c) {
 	direct<file_window_title_free>(c);
 	const uint32_t size = static_cast<uint32_t>(line.str().size()) + 1;
 	const Bytes block(c, direct<crt::malloc>(c, size));
-	file_window_title(c).set(block.addr);
+	file_window_title(c).set(block.ptr<char>());
 	if (!block) return 4;
 	block.at<uint8_t>(0) = 0;
 	block.copy_forward(c, line, size);
@@ -171,7 +171,7 @@ uint32_t civ3::engine::file_window_title_load(rc::Cpu& c) {
 CIV3_ADAPTER(file_window_title_load, civ3::engine::file_window_title_load);
 void civ3::engine::file_window_title_free(rc::Cpu& c) {
 	const gaddr<char> title = file_window_title(c).get();
-	if (!title.addr) return;
+	if (!title) return;
 	direct<crt::free>(c, title.as<void>());
 	file_window_title(c) = nullptr;
 }

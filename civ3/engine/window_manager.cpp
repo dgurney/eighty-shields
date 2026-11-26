@@ -29,19 +29,19 @@ CIV3_GLOBAL(window_roots, window_roots, gaddr<Window>[0x200 / sizeof(uint32_t)])
 
 int32_t root_count(rc::Cpu& c) { return window_root_count(c); }
 void set_root_count(rc::Cpu& c, int32_t n) { window_root_count(c) = n; }
-uint32_t root(rc::Cpu& c, int32_t i) { return window_roots(c)[i].get(); }
-void set_root(rc::Cpu& c, int32_t i, uint32_t w) { window_roots(c)[i].set(w); }
+gaddr<Window> root(rc::Cpu& c, int32_t i) { return window_roots(c)[i].get(); }
+void set_root(rc::Cpu& c, int32_t i, gaddr<Window> w) { window_roots(c)[i].set(w); }
 
 // The roots 0..i-1 moved one place back, and the window at the front.
-void to_front(rc::Cpu& c, int32_t i, uint32_t window) {
+void to_front(rc::Cpu& c, int32_t i, Window window) {
 	for (; i > 0; --i) set_root(c, i, root(c, i - 1));
-	set_root(c, 0, window);
+	set_root(c, 0, window.ptr());
 }
 
-bool shown(rc::Cpu& c, uint32_t window) { return civ3::direct<civ3::engine::window_shown>(c,
-	civ3::Window(c, window)) != 0; }
+bool shown(rc::Cpu& c, Window window) { return civ3::direct<civ3::engine::window_shown>(c,
+	window) != 0; }
 
-WindowSurface screen_jgl_surface(rc::Cpu& c) { return {c, screen_surface(c).jgl_surface()}; }
+WindowSurface screen_jgl_surface(rc::Cpu& c) { return screen_surface(c).jgl_surface()->as<WindowSurface>(); }
 
 platform::Rect read(UiRect r) { return {r.left(), r.top(), r.right(), r.bottom()}; }
 void write(UiRect r, const platform::Rect& v) {
@@ -64,35 +64,35 @@ int32_t plus(int32_t a, uint32_t b) { return static_cast<int32_t>(static_cast<ui
 
 // A window put at the top: in its parent's children, or of the roots.
 void window_register(rc::Cpu& c, const civ3::Window window) {
-	if (window.parent()) civ3::direct<civ3::engine::window_raise_child>(c, civ3::Window(c, window.parent()),
-		window.addr);
-	else civ3::direct<civ3::engine::window_raise_root>(c, window.addr);
+	if (window.parent()) civ3::direct<civ3::engine::window_raise_child>(c, window.parent()->as<civ3::Window>(),
+		window);
+	else civ3::direct<civ3::engine::window_raise_root>(c, window);
 }
 
 // A new root, at the front unless it stays at the back.
-void window_register_root(rc::Cpu& c, const uint32_t window) {
+void window_register_root(rc::Cpu& c, const Window window) {
 	if (!window) return;
 	const int32_t count = root_count(c);
-	if (Window(c, window).flags() & stays_back) set_root(c, count, window);
+	if (window.flags() & stays_back) set_root(c, count, window.ptr());
 	else to_front(c, count, window);
 	set_root_count(c, count + 1);
 }
 
 // A root taken out of the roots, then closed (its slot 8); the count goes
 // down before the close, the array closes up after it.
-void window_unregister_root(rc::Cpu& c, const uint32_t window) {
+void window_unregister_root(rc::Cpu& c, const Window window) {
 	if (!window) return;
 	int32_t i = 0;
 	while (i < root_count(c) && root(c, i) != window) ++i;
 	if (i >= root_count(c)) return;
 	set_root_count(c, root_count(c) - 1);
-	Window(c, window).close(c);
+	window.close(c);
 	for (; i < root_count(c); ++i) set_root(c, i, root(c, i + 1));
 }
 
 // A root brought to the front, then the drawing order made again.
-void window_raise_root(rc::Cpu& c, const uint32_t window) {
-	if (!window || (Window(c, window).flags() & stays_back)) return;
+void window_raise_root(rc::Cpu& c, const Window window) {
+	if (!window || (window.flags() & stays_back)) return;
 	for (int32_t i = 0; i < root_count(c); ++i) {
 		if (root(c, i) == window) {
 			to_front(c, i, window);
@@ -109,17 +109,17 @@ void window_raise_root(rc::Cpu& c, const uint32_t window) {
 // sets.
 void windows_append_drawing_order(rc::Cpu& c, const civ3::Window window) {
 	for (int32_t i = 0; i < window.descendant_count(); ++i) {
-		const uint32_t child = window.descendants()[i];
-		if (!(Window(c, child).flags() & over_siblings) && shown(c, child))
+		const Window child = *window.descendants()[i];
+		if (!(child.flags() & over_siblings) && shown(c, child))
 			civ3::direct<civ3::engine::windows_append_drawing_order>(c, civ3::Window(c, window.descendants()[i]));
 	}
 	for (int32_t i = 0; i < window.descendant_count(); ++i) {
-		if (window.routing_root() != window.addr) continue;
-		const uint32_t child = window.descendants()[i];
-		if ((Window(c, child).flags() & over_siblings) && shown(c, child))
+		if (window.routing_root() != window) continue;
+		const Window child = *window.descendants()[i];
+		if ((child.flags() & over_siblings) && shown(c, child))
 			civ3::direct<civ3::engine::windows_append_drawing_order>(c, civ3::Window(c, window.descendants()[i]));
 	}
-	if (shown(c, window.addr)) {
+	if (shown(c, window)) {
 		const uint32_t count = window_drawing_count(c);
 		window_drawing_order(c)[count] = window;
 		window_drawing_count(c) = count + 1;
@@ -137,9 +137,9 @@ void windows_refresh_clips(rc::Cpu& c) {
 	write(screen, {});
 	if (const WindowSurface surface = screen_jgl_surface(c)) surface.get_bounds_at(c, 16, screen);
 	for (int32_t i = 0; i < root_count(c); ++i) {
-		const uint32_t window = root(c, i);
-		if (Window(c, window).style() & Window::open_style)
-			direct_at<window_update_clip>(c, 16, Window(c, window), screen);
+		const Window window = Window(c, root(c, i));
+		if (window.style() & Window::open_style)
+			direct_at<window_update_clip>(c, 16, window, screen);
 	}
 }
 
@@ -148,9 +148,9 @@ void windows_refresh_clips(rc::Cpu& c) {
 void windows_update(rc::Cpu& c) {
 	window_drawing_count(c) = 0;
 	for (int32_t i = 0; i < root_count(c); ++i) {
-		const uint32_t window = root(c, i);
-		if (Window(c, window).style() & Window::open_style)
-			civ3::direct<civ3::engine::windows_append_drawing_order>(c, civ3::Window(c, window));
+		const Window window = Window(c, root(c, i));
+		if (window.style() & Window::open_style)
+			civ3::direct<civ3::engine::windows_append_drawing_order>(c, window);
 	}
 	direct<windows_refresh_clips>(c);
 }
@@ -167,8 +167,8 @@ void window_update_clip(rc::Cpu& c, Window window, UiRect enclosing) {
 	write(inner, read(inner).intersect(read(enclosing)));
 	write(outer, read(outer).intersect(read(enclosing)));
 	for (int32_t i = 0; i < window.descendant_count(); ++i) {
-		const uint32_t child = window.descendants()[i];
-		if (!civ3::direct_at<civ3::engine::window_shown>(c, 32, civ3::Window(c, child))) continue;
+		const Window child = *window.descendants()[i];
+		if (!civ3::direct_at<civ3::engine::window_shown>(c, 32, child)) continue;
 		const UiRect clip = (Window(c, window.descendants()[i]).flags() & clipped_by_frame) ? outer : inner;
 		direct_at<window_update_clip>(c, 32, Window(c, window.descendants()[i]), clip);
 	}
@@ -221,7 +221,7 @@ void window_center(rc::Cpu& c, Window window) {
 	Local<int32_t> target_x = frame.local<int32_t>(8), target_y = frame.local<int32_t>(4);
 	target_x = x;
 	target_y = y;
-	if (window.parent()) direct_at<window_from_screen>(c, 8, Window(c, window.parent()), target_x.ptr(), target_y.ptr());
+	if (window.parent()) direct_at<window_from_screen>(c, 8, window.parent()->as<Window>(), target_x.ptr(), target_y.ptr());
 	direct_at<window_move>(c, 8, window, static_cast<uint32_t>(target_x.get()), static_cast<uint32_t>(target_y.get()));
 }
 

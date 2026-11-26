@@ -14,20 +14,20 @@ namespace civ3::engine {
 namespace {
 
 void resize(rc::Cpu& c, Window window, int32_t capacity) {
-	const uint32_t previous = window.descendants().get();
+	const gaddr<gaddr<Window>> previous = window.descendants().get();
 	window.descendant_capacity() = capacity;
-	gaddr<void> replacement(0);
+	gaddr<gaddr<Window>> replacement = nullptr;
 	if (capacity) {
-		replacement = direct<crt::malloc>(c, static_cast<uint32_t>(capacity) * sizeof(uint32_t));
-		const Bytes children(c, replacement);
+		replacement = direct<crt::malloc>(c, static_cast<uint32_t>(capacity) * sizeof(uint32_t)).as<gaddr<Window>>();
+		const auto children = elements(c, replacement);
 		for (int32_t i = 0; i < window.descendant_count(); ++i)
-			children.at<uint32_t>(static_cast<uint32_t>(i) * sizeof(uint32_t)) = window.descendants()[i].get();
+			children[static_cast<uint32_t>(i)] = window.descendants()[i].get();
 	}
 	if (previous) civ3::direct<civ3::crt::free>(c, previous);
-	window.descendants().set(replacement.addr);
+	window.descendants().set(replacement);
 }
 
-int32_t find(civ3::Window window, uint32_t address) {
+int32_t find(civ3::Window window, Window address) {
 	int32_t index = 0;
 	while (index < window.descendant_count() && window.descendants()[index] != address) ++index;
 	return index;
@@ -55,13 +55,13 @@ void window_add_child(rc::Cpu& c, Window window, Window child) {
 			--index;
 		}
 	}
-	window.descendants()[index] = child.addr;
+	window.descendants()[index] = child;
 	window.descendant_count() += 1;
 }
 
 void window_remove_child(rc::Cpu& c, Window window, Window child) {
 	if (!child) return;
-	const int32_t index = find(window, child.addr);
+	const int32_t index = find(window, child);
 	if (index < window.descendant_count()) {
 		window.descendant_count() -= 1;
 		child.close(c);
@@ -70,7 +70,7 @@ void window_remove_child(rc::Cpu& c, Window window, Window child) {
 		// The slot past the count keeps the last child, which may have been
 		// on the stack. Every reader of the array stops at the count, and an
 		// add writes the slot before the count reaches it.
-		civ3::frame_pointer_left(c, window.descendants()[window.descendant_count()].addr);
+		civ3::frame_pointer_left(c, window.descendants()[window.descendant_count()].ptr());
 	}
 	if (window.descendant_count() <= window.descendant_capacity() - 10)
 		direct<window_shrink_children>(c, window);

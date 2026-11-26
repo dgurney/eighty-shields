@@ -5,7 +5,7 @@
 namespace civ3::engine {
 
 void window_frame_set_defaults(rc::Cpu& c, gaddr<const uint32_t> source) {
-	if (!source.addr) return;
+	if (!source) return;
 	const Array<Field<uint32_t>, 11> input = Bytes(c, source).at<uint32_t[11]>(0);
 	const Array<Field<uint32_t>, 11> output = window_frame_defaults(c);
 	// Keep the assignment order as well as the permutation: callers pass

@@ -8,7 +8,7 @@ namespace civ3::engine {
 
 void animation_draw_extra(rc::Cpu& c, Animation a, Surface destination, int32_t left, int32_t top, uint8_t scale);
 
-uint32_t animation_decode_frame(rc::Cpu& c, Animation a, uint32_t requested_direction, int32_t requested_frame);
+Sprite animation_decode_frame(rc::Cpu& c, Animation a, uint32_t requested_direction, int32_t requested_frame);
 
 uint32_t animation_play(rc::Cpu& c, civ3::Animation a, int32_t kind, uint32_t direction);
 uint32_t animation_step_move(rc::Cpu& c, civ3::Animation a);
@@ -16,7 +16,7 @@ uint32_t animation_step_still(rc::Cpu& c, civ3::Animation a);
 void animation_step_turn(rc::Cpu& c, civ3::Animation a);
 uint32_t animation_run(rc::Cpu& c, civ3::Animation a);
 uint32_t animation_update(rc::Cpu& c, Animation animation, uint32_t seconds_bits);
-uint32_t animation_decode_frame(rc::Cpu& c, Animation animation, uint32_t direction, int32_t frame);
+Sprite animation_decode_frame(rc::Cpu& c, Animation animation, uint32_t direction, int32_t frame);
 void animation_draw_extra(rc::Cpu& c, Animation animation, Surface surface, int32_t x, int32_t y, uint8_t scale);
 uint32_t unit_type_art_play_sound(rc::Cpu& c, UnitTypeArt art, uint32_t kind, Animation animation);
 

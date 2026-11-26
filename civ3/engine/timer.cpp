@@ -21,11 +21,11 @@ uint32_t start(rc::Cpu& c, civ3::EngineTimer timer, bool periodic) {
 	if (periodic) timer.flags() &= ~uint32_t{1};
 	if (timer.interval() < 50) {
 		id = platform::timer::start_callback(c, timer.interval(), timer.resolution(),
-		                                     code_of<&timer_callback_tick>().addr, timer.addr, periodic);
+		                                     civ3::to_platform(code_of<&timer_callback_tick>()), civ3::to_platform(timer), periodic);
 	} else {
 		if (!periodic) timer.flags() = (timer.flags() & ~uint32_t{2}) | 1;
-		id = platform::timer::start_message(c, window_handle(c), timer.addr, timer.interval(),
-		                                   code_of<&timer_message_tick>().addr);
+		id = platform::timer::start_message(c, window_handle(c), civ3::to_platform(timer), timer.interval(),
+		                                   civ3::to_platform(code_of<&timer_message_tick>()));
 	}
 	timer.id() = id;
 	return id ? 0 : 2;
@@ -34,7 +34,7 @@ uint32_t start(rc::Cpu& c, civ3::EngineTimer timer, bool periodic) {
 void post_tick(rc::Cpu& c, EngineTimer timer) {
 	if (!timer) return;
 	if (!timer.posted()) {
-		platform::timer::post(c, window_handle(c), 0x401, timer.addr, 0);
+		platform::timer::post(c, window_handle(c), 0x401, civ3::to_platform(timer), 0);
 		timer.posted() = 1;
 	}
 }
@@ -59,7 +59,7 @@ civ3::EngineTimer timer_construct(rc::Cpu&, const civ3::EngineTimer timer) {
 
 EngineTimer timer_delete(rc::Cpu& c, EngineTimer timer, uint32_t flags) {
 	direct<timer_destruct>(c, timer);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(timer.addr));
+	if (flags & 1) direct<crt::operator_delete>(c, timer.ptr());
 	return timer;
 }
 
@@ -68,7 +68,7 @@ uint32_t timer_destruct(rc::Cpu& c, EngineTimer timer) {
 	return direct<timer_reset>(c, timer);
 }
 
-uint32_t timer_configure_callback(rc::Cpu& c, EngineTimer timer, TimerCallback callback, uint32_t user,
+uint32_t timer_configure_callback(rc::Cpu& c, EngineTimer timer, TimerCallback callback, Word user,
                                   uint32_t interval, uint32_t resolution) {
 	direct<timer_reset>(c, timer);
 	timer.callback() = callback;
@@ -80,8 +80,8 @@ uint32_t timer_configure_callback(rc::Cpu& c, EngineTimer timer, TimerCallback c
 	return 0;
 }
 
-uint32_t timer_configure_method(rc::Cpu& c, EngineTimer timer, TimerMethod method, uint32_t user,
-                                uint32_t receiver, uint32_t interval, uint32_t resolution) {
+uint32_t timer_configure_method(rc::Cpu& c, EngineTimer timer, TimerMethod method, Word user,
+                                Word receiver, uint32_t interval, uint32_t resolution) {
 	direct<timer_reset>(c, timer);
 	timer.method() = method;
 	timer.receiver() = receiver;
@@ -92,19 +92,19 @@ uint32_t timer_configure_method(rc::Cpu& c, EngineTimer timer, TimerMethod metho
 	return 0;
 }
 
-uint32_t timer_set(rc::Cpu& c, EngineTimer timer, TimerCallback callback, uint32_t user, uint32_t interval,
+uint32_t timer_set(rc::Cpu& c, EngineTimer timer, TimerCallback callback, Word user, uint32_t interval,
                    uint32_t resolution) {
 	direct<timer_configure_callback>(c, timer, callback, user, interval, resolution);
 	return direct<timer_start_periodic>(c, timer);
 }
 
-uint32_t timer_set_method(rc::Cpu& c, EngineTimer timer, TimerMethod method, uint32_t user, uint32_t receiver,
+uint32_t timer_set_method(rc::Cpu& c, EngineTimer timer, TimerMethod method, Word user, Word receiver,
                           uint32_t interval, uint32_t resolution) {
 	direct<timer_configure_method>(c, timer, method, user, receiver, interval, resolution);
 	return direct<timer_start_periodic>(c, timer);
 }
 
-uint32_t timer_set_window(rc::Cpu& c, EngineTimer timer, TimerMethod method, uint32_t user, uint32_t receiver,
+uint32_t timer_set_window(rc::Cpu& c, EngineTimer timer, TimerMethod method, Word user, Word receiver,
                           uint32_t interval, uint32_t resolution) {
 	direct<timer_configure_method>(c, timer, method, user, receiver, interval, resolution);
 	return direct<timer_start_window>(c, timer);

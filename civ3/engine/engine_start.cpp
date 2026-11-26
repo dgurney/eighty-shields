@@ -71,7 +71,7 @@ uint32_t civ3::engine::engine_start(rc::Cpu& c, gaddr<const char> path, gaddr<co
 		}
 	}
 	if (flags & interface) {
-		if (const uint32_t result = direct_at_with_unused_args<engine_ui_init>(c, 0, std::array{title.addr, 1u})) return result;
+		if (const uint32_t result = direct_at_with_unused_args<engine_ui_init>(c, 0, std::array<civ3::Word, 2>{title, 1u})) return result;
 	}
 	if (flags & palettes) {
 		direct_at_with_unused_arg<palette_manager_init>(c, 0, 0u);
@@ -136,8 +136,8 @@ void civ3::engine::engine_cursor_sprite_release(rc::Cpu& c) {
 }
 CIV3_ADAPTER(engine_cursor_sprite_release, civ3::engine::engine_cursor_sprite_release);
 
-uint32_t civ3::engine::engine_cursor_sprite_construct(rc::Cpu& c) {
-	return civ3::direct<civ3::engine::sprite_construct>(c, engine_cursor_sprite(c)).addr;
+civ3::Sprite civ3::engine::engine_cursor_sprite_construct(rc::Cpu& c) {
+	return civ3::direct<civ3::engine::sprite_construct>(c, engine_cursor_sprite(c));
 }
 CIV3_ADAPTER(engine_cursor_sprite_construct, civ3::engine::engine_cursor_sprite_construct);
 

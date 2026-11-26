@@ -35,7 +35,7 @@ constexpr uint32_t no_window = 0, mb_ok = 0;
 // The constructor: no block, and the FOURCC "XXXX", which the derived
 // classes' constructors replace. It leaves last_error alone.
 civ3::DataIO civ3::engine::dataio_construct(rc::Cpu&, const DataIO io) {
-	io.vtable() = CIV3_VTABLE(dataio_vtable).addr;
+	io.vtable() = CIV3_VTABLE(dataio_vtable);
 	io.block_begin().set(0);
 	io.block_end().set(0);
 	io.size() = 0;
@@ -60,7 +60,7 @@ CIV3_ADAPTER(dataio_assign, civ3::engine::dataio_assign);
 // The destructor, which only puts the base's vtable back; eax is the
 // caller's.
 void civ3::engine::dataio_destruct(rc::Cpu&, DataIO io) {
-	io.vtable() = CIV3_VTABLE(dataio_vtable).addr;
+	io.vtable() = CIV3_VTABLE(dataio_vtable);
 }
 CIV3_ADAPTER(dataio_destruct, civ3::engine::dataio_destruct);
 
@@ -68,11 +68,11 @@ CIV3_ADAPTER(dataio_destruct, civ3::engine::dataio_destruct);
 // field at `last`, which is `last_size` bytes. 0, or 1 without a change when
 // an argument is 0 or `begin` is above `last` (compared signed).
 uint32_t civ3::engine::dataio_set_block(rc::Cpu&, DataIO io, gaddr<void> first, gaddr<void> end, uint32_t last_size) {
-	const uint32_t begin = first.addr, last = end.addr;
-	if (!begin || !last || !last_size || static_cast<int32_t>(begin) > static_cast<int32_t>(last)) return 1;
-	io.block_end().set(last);
-	io.block_begin().set(begin);
-	io.size() = static_cast<int32_t>(last - begin + last_size);
+	const gaddr<void> begin = first, last = end;
+	if (!begin || !last || !last_size || civ3::above_signed(begin, last)) return 1;
+	io.block_end().set(last.as<uint8_t>());
+	io.block_begin().set(begin.as<uint8_t>());
+	io.size() = static_cast<int32_t>(static_cast<uint32_t>(last.as<uint8_t>() - begin.as<uint8_t>()) + last_size);
 	return 0;
 }
 CIV3_ADAPTER(dataio_set_block, civ3::engine::dataio_set_block);
@@ -108,11 +108,11 @@ CIV3_ADAPTER(dataio_write, civ3::engine::dataio_write);
 uint32_t civ3::engine::dataio_read(rc::Cpu& c, const civ3::DataIO io, gaddr<void> bytes) {
 	const int32_t size = io.size();
 	if (size <= 0) return 0;
-	const uint32_t block = io.block_begin().get();
+	const gaddr<uint8_t> block = io.block_begin().get();
 	if (!block) return 0;
 	const Bytes record(c, bytes);
 	if (io.fourcc() != record.at<uint32_t>(0).get()) {
-		platform::process::debug_output(c, ::civ3::source_literals::str_fourcc_mismatch.ptr().addr);
+		platform::process::debug_output(c, civ3::to_platform(::civ3::source_literals::str_fourcc_mismatch.ptr()));
 		direct<dataio_fail>(c, io, 0u, DataIO::out_of_sync);
 		return 0;
 	}
@@ -138,12 +138,12 @@ uint32_t civ3::engine::dataio_fail(rc::Cpu& c, DataIO io, uint32_t has_code, uin
 	const gaddr<uint8_t> text = frame.local<uint8_t>(0x100).ptr();
 	deref(c, name) = io.fourcc().get();
 	frame.local<uint8_t>(depth - 4) = 0;
-	const uint32_t format = error == DataIO::past_end      ? ::source_literals::str_past_end.ptr().addr
-	                        : error == DataIO::out_of_sync ? ::source_literals::str_out_of_sync.ptr().addr
-	                                                       : ::source_literals::str_system_error.ptr().addr;
-	civ3::crt::format(c, text.addr, format, civ3::crt::string_arg(c, name.addr));
+	const gaddr<const char> format = error == DataIO::past_end      ? ::source_literals::str_past_end.ptr()
+	                        : error == DataIO::out_of_sync ? ::source_literals::str_out_of_sync.ptr()
+	                                                       : ::source_literals::str_system_error.ptr();
+	civ3::crt::format(c, text.as<char>(), format, civ3::crt::string_arg(c, name.as<const char>()));
 	io.last_error() = static_cast<int32_t>(error);
-	return civ3::platform_at<platform::dialog::message>(c, depth, no_window, text.addr, ::source_literals::str_dataio_error.ptr().addr, mb_ok);
+	return civ3::platform_at<platform::dialog::message>(c, depth, no_window, civ3::to_platform(text), civ3::to_platform(::source_literals::str_dataio_error.ptr()), mb_ok);
 }
 CIV3_ADAPTER(dataio_fail, civ3::engine::dataio_fail);
 

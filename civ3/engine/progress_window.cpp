@@ -36,7 +36,7 @@ void copy_rect(UiRect to, UiRect from) {
 }
 
 WindowSurface window_surface(rc::Cpu& c, ProgressWindow window) {
-	return {c, window.form().surface().jgl_surface()};
+	return civ3::cast<WindowSurface>(c, window.form().surface().jgl_surface().get());
 }
 
 uint32_t width_at(rc::Cpu& c, uint32_t depth, ProgressWindow window) {
@@ -52,10 +52,10 @@ uint32_t height_at(rc::Cpu& c, uint32_t depth, ProgressWindow window) {
 } // namespace
 
 ProgressWindow progress_window_construct(rc::Cpu& c, gaddr<ProgressWindow> storage) {
-	const ProgressWindow window(c, storage.addr);
+	const ProgressWindow window = ProgressWindow(c, storage);
 	direct<form_construct>(c, window.form());
-	window.form().window().vtable() = CIV3_VTABLE(progress_window_vtable).addr;
-	window.form().surface().vtable() = CIV3_VTABLE(progress_window_surface_vtable).addr;
+	window.form().window().vtable() = CIV3_VTABLE(progress_window_vtable);
+	window.form().surface().vtable() = CIV3_VTABLE(progress_window_surface_vtable);
 	window.frame() = nullptr;
 	direct<progress_window_reset>(c, window);
 	window.area().left() = 0;
@@ -67,7 +67,7 @@ ProgressWindow progress_window_construct(rc::Cpu& c, gaddr<ProgressWindow> stora
 
 // No steps done of none, and the default label.
 void progress_window_reset(rc::Cpu& c, ProgressWindow window) {
-	Bytes(c, window.label().addr).strcpy(Bytes(c, image_strings::ansi_empty.ptr()));
+	civ3::bytes_of(window.label()).strcpy(Bytes(c, image_strings::ansi_empty.ptr()));
 	window.scale() = 0.0;
 	window.steps_done() = 0;
 	window.bar_colour() = 0;
@@ -85,7 +85,7 @@ uint32_t progress_window_open(rc::Cpu& c, ProgressWindow window, UiRect rect, Wi
 	const WindowSurface surface = window_surface(c, window);
 	const UiRect area = window.area();
 	copy_rect(area, surface ? surface.bounds(c) : UiRect(c, 0));
-	platform::rect::inflate(c, area.addr, ~1u, ~1u);
+	platform::rect::inflate(c, civ3::to_platform(area), ~1u, ~1u);
 	const int32_t width = area.right() - area.left();
 	window.steps() = steps;
 	window.scale() = static_cast<double>(width) / static_cast<double>(steps);
@@ -101,12 +101,12 @@ uint32_t progress_window_draw_frame(rc::Cpu& c, ProgressWindow window, int32_t p
 
 ProgressWindow progress_window_delete(rc::Cpu& c, ProgressWindow window, uint32_t flags) {
 	direct<form_destruct>(c, window.form());
-	if (flags & 1) direct<crt::operator_delete>(c, window.addr);
+	if (flags & 1) direct<crt::operator_delete>(c, window.ptr());
 	return window;
 }
 
 ProgressWindow progress_window_surface_delete(rc::Cpu& c, Surface surface, uint32_t flags) {
-	return direct<progress_window_delete>(c, ProgressWindow(c, Form::from_surface(surface).addr), flags);
+	return direct<progress_window_delete>(c, Form::from_surface(surface).as<ProgressWindow>(), flags);
 }
 
 // Redraw where the bar reaches past its start or the label changed.
@@ -115,7 +115,7 @@ uint32_t progress_window_step(rc::Cpu& c, ProgressWindow window, int32_t steps, 
 	window.steps_done() = done;
 	const int32_t end = civ3::ftol(static_cast<double>(done) * window.scale());
 	window.bar_end() = end;
-	if (label.addr) {
+	if (label) {
 		const Bytes text(c, label);
 		const Text<0x80> destination = window.label();
 		size_t n = 0;
@@ -123,7 +123,7 @@ uint32_t progress_window_step(rc::Cpu& c, ProgressWindow window, int32_t steps, 
 		for (size_t i = 0; i < destination.count; ++i)
 			destination.bytes()[i] = i < n ? text.at<uint8_t>(i).get() : 0;
 	}
-	if (!end && !label.addr) return previous_result(c);
+	if (!end && !label) return previous_result(c);
 	const Window form = window.form().window();
 	form.refresh(c);
 	direct<window_frame_surface>(c, form, ~0u);
@@ -140,7 +140,7 @@ uint32_t progress_window_paint(rc::Cpu& c, ProgressWindow window) {
 	if (const SurfaceFrame art = *window.frame()) {
 		const WindowSurface drawing = window_surface(c, window);
 		const UiRect rect = drawing ? drawing.bounds_at(c, depth) : UiRect(c, 0);
-		direct_at<surface_draw_sprite_frame>(c, depth, surface, Clip(c, rect.addr), art);
+		direct_at<surface_draw_sprite_frame>(c, depth, surface, rect.as<Clip>(), art);
 	} else {
 		direct_at<form_clear>(c, depth, window.form(), window.background_colour());
 	}
@@ -148,12 +148,12 @@ uint32_t progress_window_paint(rc::Cpu& c, ProgressWindow window) {
 	copy_rect(bar, window.area());
 	bar.right() = window.bar_end();
 	direct_at<form_fill_area>(c, depth, window.form(), bar, window.bar_colour());
-	Bytes text(c, window.label().addr);
+	Bytes text = civ3::bytes_of(window.label());
 	if (!text.at<uint8_t>(0)) {
 		const int32_t steps = window.steps();
 		const int32_t share = window.steps_done() * 100;
 		if (!steps || (share == INT32_MIN && steps == -1)) divide_error(c, "progress_window_paint");
-		crt::format(c, percent.addr, ::source_literals::str_percent_format.ptr().addr, share / steps);
+		crt::format(c, percent.ptr<char>(), ::source_literals::str_percent_format.ptr(), share / steps);
 		text = percent;
 	}
 	const auto label = [&](uint32_t width, uint32_t height) {
@@ -162,7 +162,7 @@ uint32_t progress_window_paint(rc::Cpu& c, ProgressWindow window) {
 		direct_at<surface_draw_text_centered>(c, depth, surface, text.ptr<const char>(), 0, y, width,
 		                                      static_cast<int32_t>(text.str().size()));
 	};
-	direct_at<surface_set_clip>(c, depth, surface, Clip(c, bar.addr));
+	direct_at<surface_set_clip>(c, depth, surface, bar.as<Clip>());
 	direct_at<surface_set_style0>(c, depth, surface, window.text_colour(), ~0u, 2, 2);
 	{
 		const uint32_t width = width_at(c, depth, window), height = height_at(c, depth, window);
@@ -173,7 +173,7 @@ uint32_t progress_window_paint(rc::Cpu& c, ProgressWindow window) {
 	rest.top() = bar.top();
 	rest.right() = width;
 	rest.bottom() = height + static_cast<uint32_t>(bar.top());
-	direct_at<surface_set_clip>(c, depth, surface, Clip(c, rest.addr));
+	direct_at<surface_set_clip>(c, depth, surface, rest.as<Clip>());
 	direct_at<surface_set_style0>(c, depth, surface, window.bar_colour(), ~0u, 2, 2);
 	{
 		const uint32_t width = width_at(c, depth, window), height = height_at(c, depth, window);

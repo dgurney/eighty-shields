@@ -44,7 +44,7 @@ uint32_t pcx_image_size(rc::Cpu& c, gaddr<const char> path, gaddr<uint32_t> widt
 	const Bytes name(c, frame.local<uint8_t>(0x110).ptr());
 	civ3::direct_at<civ3::engine::mapped_file_construct>(c, depth, file);
 	const uint32_t result = [&]() -> uint32_t {
-		if (!path.addr || !width_out.addr || !height_out.addr) return 3;
+		if (!path || !width_out || !height_out) return 3;
 		const Bytes source(c, path);
 		const uint32_t length = static_cast<uint32_t>(source.str().size());
 		name.copy_forward(c, source, length + 1);
@@ -53,7 +53,7 @@ uint32_t pcx_image_size(rc::Cpu& c, gaddr<const char> path, gaddr<uint32_t> widt
 		for (uint32_t k = length; k && !dotted; --k) dotted = name.at<uint8_t>(k) == '.';
 		if (!dotted) (name + length).copy_forward(c, extension(c), 5);
 		if (!civ3::direct_at<civ3::engine::mapped_file_open>(c, depth, file, name.ptr<const char>(),
-		                                                     civ3::MappedFile::sequential).addr)
+		                                                     civ3::MappedFile::sequential))
 			return 6;
 		Bytes data(c, file.view().get());
 		const char* magic = source_literals::pcx_magic.get();

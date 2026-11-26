@@ -2,11 +2,19 @@
 #pragma once
 
 #include "civ3/guest/code.h"
+#include "civ3/guest/word.h"
 
 namespace civ3 {
 
-using TimerCallback = Code<uint32_t(uint32_t)>;
-using TimerMethod = Code<uint32_t(uint32_t, uint32_t)>;
+// The user word and the receiver are what the setter was given: an object
+// (the main screen, a text field, a control) or an integer (a packed tile,
+// an event, an index), passed on to the callback as they are.
+using TimerCallback = Code<uint32_t(Word)>;
+using TimerMethod = Code<uint32_t(Word, Word)>;
+// A native function as a timer's callback or method, whatever the types it
+// takes its user word and receiver as.
+template <auto Fn> TimerCallback timer_callback() { return code_of<Fn>().template as<uint32_t(Word)>(); }
+template <auto Fn> TimerMethod timer_method() { return code_of<Fn>().template as<uint32_t(Word, Word)>(); }
 
 struct EngineTimerLayout {
 	vptr vtable;
@@ -15,8 +23,8 @@ struct EngineTimerLayout {
 	uint32_t id;
 	TimerCallback callback;
 	TimerMethod method;
-	uint32_t receiver;
-	uint32_t user;
+	Word receiver;
+	Word user;
 	uint32_t interval;
 	uint32_t posted;
 	uint32_t resolution;

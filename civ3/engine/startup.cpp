@@ -28,11 +28,12 @@ uint32_t engine_release_jgl(rc::Cpu& c) {
 }
 
 WindowGraphics engine_load_jgl(rc::Cpu& c, gaddr<const char> path) {
-	if (!path.addr) return {c, 0};
-	const uint32_t module = platform::module::open(c, path.addr);
+	if (!path) return {c, 0};
+	const uint32_t module = platform::module::open(c, civ3::to_platform(path));
 	jgl_module(c) = module;
 	if (!module) return {c, 0};
-	const Code<WindowGraphics()> factory(platform::module::symbol(c, module, str_get_graphsy_object_ptr.ptr().addr));
+	const Code<WindowGraphics()> factory =
+		civ3::from_platform<Code<WindowGraphics()>>(platform::module::symbol(c, module, civ3::to_platform(str_get_graphsy_object_ptr.ptr())));
 	if (!factory) {
 		direct<engine_release_jgl>(c);
 		return {c, 0};

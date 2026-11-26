@@ -177,30 +177,30 @@ Window window_hit_test(rc::Cpu& c, Window w, gaddr<int32_t> px, gaddr<int32_t> p
 		deref(c, py) = point.y().get();
 	}
 	for (int32_t i = 0; i < w.descendant_count(); ++i) {
-		const uint32_t child = w.descendants()[i];
-		if (Window(c, child).flags() & 0x20) continue;
-		if (const Window hit = direct<window_hit_test>(c, Window(c, child), px, py)) return hit;
+		const Window child = *w.descendants()[i];
+		if (child.flags() & 0x20) continue;
+		if (const Window hit = direct<window_hit_test>(c, child, px, py)) return hit;
 	}
 	// The children drawn over the window: those clipped by its frame
 	// (flag 0x8000) as its frame is tested, the others after it.
 	auto over = [&](bool framed) -> Window {
 		for (int32_t i = 0; i < w.descendant_count(); ++i) {
-			if (w.addr != w.routing_root()) continue;
-			const uint32_t child = w.descendants()[i];
-			const uint32_t f = Window(c, child).flags();
+			if (w != w.routing_root()) continue;
+			const Window child = *w.descendants()[i];
+			const uint32_t f = child.flags();
 			if (bool(f & 0x8000) == framed && (f & 0x20))
-				if (const Window hit = direct<window_hit_test>(c, Window(c, child), px, py)) return hit;
+				if (const Window hit = direct<window_hit_test>(c, child, px, py)) return hit;
 		}
 		return empty;
 	};
 	if (!(w.style() & Window::child)) {
-		if (!direct<ui::rect_contains>(c, x(), y(), UiRect(c, w.area_left().addr))) return restore();
+		if (!direct<ui::rect_contains>(c, x(), y(), civ3::cast<UiRect>(c, w.area_left()))) return restore();
 		move(w.area_left(), w.area_top());
 	} else {
-		if (!direct<ui::rect_contains>(c, x(), y(), UiRect(c, w.left().addr))) return restore();
+		if (!direct<ui::rect_contains>(c, x(), y(), civ3::cast<UiRect>(c, w.left()))) return restore();
 		move(w.left(), w.top());
 		if (const Window r = over(true)) return r;
-		if (!direct<ui::rect_contains>(c, x(), y(), UiRect(c, w.area_left().addr))) {
+		if (!direct<ui::rect_contains>(c, x(), y(), civ3::cast<UiRect>(c, w.area_left()))) {
 			if (w.has_drawing_surface(c) && (w.flags() & 0x10000000)) {
 				const int32_t top = (w.flags() & titled) && !(w.flags() & untitled) ? w.frame_width() : w.frame_top();
 				const int32_t bottom = w.frame_bottom() == -1 ? w.frame_top() : w.frame_bottom();
@@ -234,7 +234,7 @@ Window window_hit_test(rc::Cpu& c, Window w, gaddr<int32_t> px, gaddr<int32_t> p
 	if (const Window r = over(false)) return r;
 	if (w.flags() & 2) return restore();
 	if (!w.has_drawing_surface(c) || !(w.flags() & 0x1000000) || (w.flags() & 0x100)) return w;
-	const uint32_t p = pixel(c, Form(c, w.addr).surface(), x(), y());
+	const uint32_t p = pixel(c, w.as<Form>().surface(), x(), y());
 	if (p == key(c)) return restore();
 	if (!w.blit_alpha() || p) return w;
 	return restore();
@@ -319,7 +319,7 @@ void window_cursor_update(rc::Cpu& c, Window window, uint32_t present, int32_t x
 			r.right() = s(cw + u(cx));
 			r.bottom() = s(ch + u(cy));
 			const UiRect dirty = cursor_dirty(c);
-			civ3::platform_at<platform::rect::unite>(c, depth, dirty.addr, r.addr, dirty.addr);
+			civ3::platform_at<platform::rect::unite>(c, depth, civ3::to_platform(dirty), civ3::to_platform(r), civ3::to_platform(dirty));
 			if (!present) return;
 			const uint32_t was = window_system(c).presenting();
 			window_system(c).presenting() = 1;
@@ -334,7 +334,7 @@ void window_cursor_update(rc::Cpu& c, Window window, uint32_t present, int32_t x
 			}
 		}
 		cursor_sprite(c) = nullptr;
-		if (const CursorHandle cursor(c, w.cursor_214()); cursor && cursor.handle()) {
+		if (const CursorHandle cursor = CursorHandle(c, w.cursor_214().get().as<CursorHandle>()); cursor && cursor.handle()) {
 			platform::input::set_cursor(c, cursor.handle());
 			return;
 		}

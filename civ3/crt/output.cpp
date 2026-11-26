@@ -93,8 +93,8 @@ void write_character(rc::Cpu& c, uint32_t depth, uint32_t ch, CrtFile stream, co
 	stream.cnt() -= 1;
 	uint32_t result;
 	if (stream.cnt() >= 0) {
-		Bytes(c, stream.ptr().get()).at<uint8_t>(0) = static_cast<uint8_t>(ch);
-		stream.ptr() += 1;
+		civ3::deref(c, stream.next().get()) = static_cast<uint8_t>(ch);
+		stream.next() = stream.next().get() + 1;
 		result = ch & 0xff;
 	} else {
 		result = civ3::direct_at<civ3::crt::_flsbuf>(c, depth, ch, stream);
@@ -109,14 +109,14 @@ uint32_t string_output(rc::Cpu& c, uint32_t caller_depth, gaddr<char> buffer, ui
                        gaddr<const char> format, gaddr<const void> args) {
 	const uint32_t depth = caller_depth + 0x24;
 	const CrtFile file = Frame(c).local<CrtFile>(depth);
-	file.ptr() = buffer.addr;
-	file.base() = buffer.addr;
+	file.next() = buffer.as<uint8_t>();
+	file.base() = buffer.as<uint8_t>();
 	file.cnt() = s32(count);
 	file.flag() = string_flags;
 	const uint32_t written = civ3::direct_at<runtime_output>(c, depth, file, format, args);
 	file.cnt() -= 1;
 	if (file.cnt() >= 0)
-		Bytes(c, file.ptr().get()).at<uint8_t>(0) = 0;
+		civ3::deref(c, file.next().get()) = 0;
 	else
 		civ3::direct_at<civ3::crt::_flsbuf>(c, depth, 0u, file);
 	return written;
@@ -297,7 +297,7 @@ void crop_zeros(std::string& s) {
 
 // sprintf(buffer, format, ...): no limit (_cnt 0x7FFFFFFF).
 uint32_t runtime_sprintf(rc::Cpu& c, gaddr<char> buffer, gaddr<const char> format) {
-	return string_output(c, 0, buffer, 0x7FFFFFFF, format, Frame(c).arg<uint32_t>(2).ptr().as<const void>());
+	return string_output(c, 0, buffer, 0x7FFFFFFF, format, Frame(c).arg<uint32_t>(2).ptr());
 }
 CIV3_NATIVE(cdecl, runtime_sprintf, sprintf);
 CIV3_ADAPTER(sprintf, runtime_sprintf);
@@ -343,7 +343,7 @@ uint32_t civ3::crt::format_list(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, 
 }
 uint32_t civ3::crt::print_line_format(rc::Cpu& c, uint32_t depth, gaddr<CrtFile> stream, gaddr<const char> line) {
 	lock_stream(c, depth, stream);
-	const uint32_t written = direct_at<runtime_output>(c, depth, CrtFile(c, stream.addr), line, line.as<const void>());
+	const uint32_t written = direct_at<runtime_output>(c, depth, CrtFile(c, stream), line, line.as<const void>());
 	unlock_stream(c, depth, stream);
 	return written;
 }
@@ -363,21 +363,26 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 	constexpr uint32_t depth = 4 + 0x248;
 	const Frame frame(c);
 	const Bytes conversion(c, frame.local<uint8_t>(depth).ptr());
-	const uint32_t buffer = conversion.ptr().addr;
-	const uint32_t buffer_end = frame.local<uint8_t>(4 + 0x49).addr;
-	const uint32_t prefix = frame.local<uint8_t>(4 + 0x16).addr;
+	const gaddr<void> buffer = conversion.ptr();
+	const gaddr<uint8_t> buffer_end = frame.local<uint8_t>(4 + 0x49).ptr();
+	const gaddr<uint8_t> prefix = frame.local<uint8_t>(4 + 0x16).ptr();
 	const Local<uint32_t> charsout = frame.local<uint32_t>(4 + 0x14);
 	// The original reloads these argument slots, which the conversion's
 	// writes can reach.
-	const Local<uint32_t> stream_slot = frame.arg<uint32_t>(0);
-	const Local<uint32_t> format_slot = frame.arg<uint32_t>(1);
-	const Local<uint32_t> argptr = frame.arg<uint32_t>(2);
+	const civ3::proxy_t<gaddr<CrtFile>> stream_slot = frame.arg<gaddr<CrtFile>>(0);
+	const civ3::proxy_t<gaddr<const uint8_t>> format_slot = frame.arg<gaddr<const uint8_t>>(1);
+	const civ3::proxy_t<gaddr<const uint8_t>> argptr = frame.arg<gaddr<const uint8_t>>(2);
 	const auto stream = [&] { return CrtFile(c, stream_slot.get()); };
 
-	uint32_t format = 0;
+	gaddr<const uint8_t> format = nullptr;
+	// The next argument, a dword: an integer, or a pointer.
 	const auto int_arg = [&] {
 		argptr.set(argptr.get() + 4);
 		return Bytes(c, argptr.get() - 4).at<uint32_t>(0).get();
+	};
+	const auto ptr_arg = [&] {
+		argptr.set(argptr.get() + 4);
+		return Bytes(c, argptr.get() - 4).at<gaddr<uint8_t>>(0).get();
 	};
 	const auto write_char = [&](uint8_t ch) { write_character(c, depth, sx8(ch), stream(), charsout); };
 	const auto pad = [&](uint8_t ch, uint32_t n) {
@@ -386,26 +391,28 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 			if (charsout.get() == 0xffffffffu) break;
 		}
 	};
-	const auto write = [&](uint32_t s, uint32_t n) {
+	const auto write = [&](gaddr<uint8_t> s, uint32_t n) {
 		for (; s32(n) > 0; --n) {
-			write_char(Bytes(c, s++).at<uint8_t>(0).get());
+			write_char(deref(c, s));
+			s += 1;
 			if (charsout.get() == 0xffffffffu) break;
 		}
 	};
-	const auto length = [&](uint32_t s) { return static_cast<uint32_t>(Bytes(c, s).str().size()); };
+	const auto length = [&](gaddr<uint8_t> s) { return static_cast<uint32_t>(Bytes(c, s).str().size()); };
 
 	// The conversion's state. A conversion that has no text of its own
 	// writes the last one's again, which before the first is whatever the
 	// original's frame holds there.
 	State state = normal;
 	uint32_t flags = 0, fldwidth = 0, precision = 0, prefixlen = 0, hexadd = 0, textlen = 0;
-	uint32_t text = frame.local<uint32_t>(4 + 8).get();
+	gaddr<uint8_t> text = frame.local<gaddr<uint8_t>>(4 + 8).get();
 	bool capexp = false, no_output = false, bufferiswide = false;
 
 	// The next character of the format, from its slot.
 	const auto next_char = [&] {
 		format = format_slot.get();
-		const uint8_t ch = Bytes(c, format++).at<uint8_t>(0).get();
+		const uint8_t ch = deref(c, format);
+		format += 1;
 		format_slot.set(format);
 		return ch;
 	};
@@ -491,17 +498,17 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 		case 's': {
 			// At most `precision` characters, up to the terminator.
 			uint32_t max = precision == 0xFFFFFFFFu ? 0x7FFFFFFF : precision;
-			text = int_arg();
-			uint32_t p;
+			text = ptr_arg();
+			gaddr<uint8_t> p;
 			if (flags & (fl_long | fl_widechar)) {
-				if (!text) text = null_wide_string(c).get();
+				if (!text) text = null_wide_string(c).get().as<uint8_t>();
 				bufferiswide = true;
 				for (p = text; max-- && Bytes(c, p).at<uint16_t>(0).get(); p += 2) {}
-				textlen = static_cast<uint32_t>(s32(p - text) >> 1);
+				textlen = static_cast<uint32_t>((p - text) >> 1);
 			} else {
-				if (!text) text = null_string(c).get();
-				for (p = text; max-- && Bytes(c, p).at<uint8_t>(0).get(); ++p) {}
-				textlen = p - text;
+				if (!text) text = null_string(c).get().as<uint8_t>();
+				for (p = text; max-- && Bytes(c, p).at<uint8_t>(0).get(); p += 1) {}
+				textlen = static_cast<uint32_t>(p - text);
 			}
 			break;
 		}
@@ -525,23 +532,23 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 				conversion.at<uint8_t>(0) = static_cast<uint8_t>(int_arg());
 				textlen = 1;
 			}
-			text = buffer;
+			text = buffer.as<uint8_t>();
 			break;
 		case 'Z': {
 			// A counted string (ANSI_STRING or UNICODE_STRING: lengths, then
 			// the buffer).
-			const CountedString counted(c, int_arg());
-			const uint32_t s = counted ? counted.buffer().get() : 0;
+			const CountedString counted(c, ptr_arg().as<CountedString>());
+			const gaddr<const char> s = counted ? counted.buffer().get() : 0;
 			if (!s) {
-				text = null_string(c).get();
+				text = null_string(c).get().as<uint8_t>();
 				textlen = length(text);
 			} else if (flags & fl_widechar) {
-				text = s;
+				text = s.as<uint8_t>();
 				textlen = sx16(counted.length().get()) >> 1;
 				bufferiswide = true;
 			} else {
 				bufferiswide = false;
-				text = s;
+				text = s.as<uint8_t>();
 				textlen = sx16(counted.length().get());
 			}
 			break;
@@ -555,7 +562,7 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 		case 'f':
 		case 'g': {
 			flags |= fl_signed;
-			text = buffer;
+			text = buffer.as<uint8_t>();
 			if (s32(precision) < 0) {
 				precision = 6;
 			} else if (!precision && ch == 'g') {
@@ -571,7 +578,7 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 			conversion.copy(t.c_str(), t.size() + 1);
 			if (Bytes(c, buffer).at<uint8_t>(0).get() == '-') {
 				flags |= fl_negative;
-				text = buffer + 1;
+				text = buffer.as<uint8_t>() + 1;
 			}
 			textlen = length(text);
 			break;
@@ -579,7 +586,7 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 		case 'n': {
 			// The characters written so far, to the int (or with h the short)
 			// the argument points to; nothing is written.
-			const uint32_t p = int_arg();
+			const gaddr<uint8_t> p = ptr_arg();
 			if (flags & fl_short) {
 				Bytes(c, p).at<uint16_t>(0) = Bytes(c, charsout.ptr()).at<uint16_t>(0).get();
 			} else {
@@ -646,12 +653,15 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 				if (s32(digits_left) <= 0 && !left) break;
 				uint8_t digit = left ? static_cast<uint8_t>(digits[--left]) : '0';
 				if (radix == 16 && hexadd == 7 && digit >= 'a') digit -= 'a' - 'A';
-				Bytes(c, text--).at<uint8_t>(0) = static_cast<uint8_t>(digit);
+				deref(c, text) = static_cast<uint8_t>(digit);
+				text -= 1;
 			}
-			textlen = buffer_end - text++;
+			textlen = static_cast<uint32_t>(buffer_end - text);
+			text += 1;
 			// # forces a leading 0 to octal.
 			if (flags & fl_forceoctal && (Bytes(c, text).at<uint8_t>(0).get() != '0' || !textlen)) {
-				Bytes(c, --text).at<uint8_t>(0) = static_cast<uint8_t>('0');
+				text -= 1;
+				deref(c, text) = static_cast<uint8_t>('0');
 				++textlen;
 			}
 			break;
@@ -679,7 +689,7 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 				// C locale, up to the first from 0x100 on, which it makes
 				// none of (0x006547a7, which compares the character's 16
 				// bits).
-				uint32_t p = text;
+				gaddr<uint8_t> p = text;
 				for (uint32_t left = textlen; left; --left) {
 					const uint16_t wc = Bytes(c, p).at<uint16_t>(0).get();
 					p += 2;
@@ -698,7 +708,8 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 		if (Bytes(character_types(c)).at<uint8_t>(2 * uint32_t{ch} + 1).get() & 0x80) {
 			// A lead byte: it and the next character are written as they are.
 			write_char(ch);
-			ch = Bytes(c, format++).at<uint8_t>(0).get();
+			ch = deref(c, format);
+			format += 1;
 			format_slot.set(format);
 		}
 		write_char(ch);

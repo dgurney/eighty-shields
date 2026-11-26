@@ -19,8 +19,8 @@ uint32_t area_width(civ3::Window w) {
 uint32_t area_height(civ3::Window w) {
 	return static_cast<uint32_t>(w.area_bottom().get()) - static_cast<uint32_t>(w.area_top().get());
 }
-JglSurface bar_surface(rc::Cpu& c, uint32_t bar) {
-	return drawing_surface(c, Form(c, bar).surface());
+JglSurface bar_surface(rc::Cpu& c, Window bar) {
+	return drawing_surface(c, bar.as<Form>().surface());
 }
 
 } // namespace
@@ -66,15 +66,15 @@ void window_place_caption_buttons(rc::Cpu& c, const civ3::Window window) {
 	const uint32_t margin = static_cast<uint32_t>(window.frame_margin().get());
 	uint32_t x = static_cast<uint32_t>(window.right().get()) - 2 * margin - static_cast<uint32_t>(window.left().get()) -
 	             static_cast<uint32_t>(window.frame_top().get()) - static_cast<uint32_t>(window.frame_width().get()) - 2;
-	if (const uint32_t button = window.caption_buttons()[2]) {
-		civ3::direct<civ3::engine::window_move>(c, civ3::Window(c, button), x, margin);
-		const JglSurface surface = bar_surface(c, window.caption_buttons()[2]);
+	if (const Window button = *window.caption_buttons()[2]) {
+		civ3::direct<civ3::engine::window_move>(c, button, x, margin);
+		const JglSurface surface = bar_surface(c, *window.caption_buttons()[2]);
 		x += 0xfffffffdu - (surface ? surface.width(c) : 0);
 	}
-	if (const uint32_t button = window.caption_buttons()[1]) civ3::direct<civ3::engine::window_move>(c,
-		civ3::Window(c, button), x, margin);
-	if (const uint32_t button = window.caption_buttons()[0]) civ3::direct<civ3::engine::window_move>(c,
-		civ3::Window(c, button), x, margin);
+	if (const Window button = *window.caption_buttons()[1]) civ3::direct<civ3::engine::window_move>(c,
+		button, x, margin);
+	if (const Window button = *window.caption_buttons()[0]) civ3::direct<civ3::engine::window_move>(c,
+		button, x, margin);
 }
 
 // The window's geometry made for (width, height) after a resize: the
@@ -110,12 +110,12 @@ uint32_t window_resize_base(rc::Cpu& c, Window window, int32_t, int32_t, uint32_
 		window.area_top() = 0;
 		window.area_right() = static_cast<int32_t>(static_cast<uint32_t>(window.right().get()) - static_cast<uint32_t>(window.left().get()));
 		window.area_bottom() = static_cast<int32_t>(static_cast<uint32_t>(window.bottom().get()) - static_cast<uint32_t>(window.top().get()));
-		direct<window_inner_rect>(c, window, UiRect(c, window.area_left().addr));
+		direct<window_inner_rect>(c, window, civ3::cast<UiRect>(c, window.area_left()));
 	}
 	window.draw_frame(c);
 	direct<debug_trace>(c);
 	direct<window_update_clip>(c, window, window.clip_area());
-	if (window.routing_root() != window.addr) Window(c, window.routing_root()).resize(c, width, height, 0, 0);
+	if (window.routing_root() != window) Window(c, window.routing_root()).resize(c, width, height, 0, 0);
 	direct<window_fit>(c, window, area_width(window), area_height(window));
 	if (const Ptr<WindowGraphics> graphics = window_graphics(c)) graphics->invalidate_window(c, UiRect(c, 0));
 	window.paint(c);
@@ -129,22 +129,22 @@ uint32_t window_resize_base(rc::Cpu& c, Window window, int32_t, int32_t, uint32_
 void window_fit(rc::Cpu& c, Window window, uint32_t width, uint32_t height) {
 	window_handling(c) = window;
 	if (!(window.flags() & 0x40)) {
-		if (const uint32_t v = window.scroll_v()) {
-			civ3::direct<civ3::engine::window_move>(c, civ3::Window(c, v), area_width(window), 0);
+		if (const Window v = *window.scroll_v()) {
+			civ3::direct<civ3::engine::window_move>(c, v, area_width(window), 0);
 			uint32_t bar_height = area_height(window);
-			if (const uint32_t hbar = window.scroll_h()) {
+			if (const Window hbar = *window.scroll_h()) {
 				if (const JglSurface surface = bar_surface(c, hbar)) bar_height -= surface.height(c);
 			}
-			const JglSurface surface = bar_surface(c, window.scroll_v());
+			const JglSurface surface = bar_surface(c, *window.scroll_v());
 			const uint32_t bar_width = surface ? surface.width(c) : 0;
 			Window(c, window.scroll_v()).resize(c, static_cast<int32_t>(bar_width), static_cast<int32_t>(bar_height), 0, 0);
 		}
-		if (const uint32_t hbar = window.scroll_h()) {
-			civ3::direct<civ3::engine::window_move>(c, civ3::Window(c, hbar), 0, area_height(window));
-			const JglSurface surface = bar_surface(c, window.scroll_h());
+		if (const Window hbar = *window.scroll_h()) {
+			civ3::direct<civ3::engine::window_move>(c, hbar, 0, area_height(window));
+			const JglSurface surface = bar_surface(c, *window.scroll_h());
 			const uint32_t bar_height = surface ? surface.height(c) : 0;
 			uint32_t bar_width = area_width(window);
-			if (const uint32_t v = window.scroll_v()) {
+			if (const Window v = *window.scroll_v()) {
 				if (const JglSurface vertical = bar_surface(c, v)) bar_width -= vertical.width(c);
 			}
 			Window(c, window.scroll_h()).resize(c, static_cast<int32_t>(bar_width), static_cast<int32_t>(bar_height), 0, 0);

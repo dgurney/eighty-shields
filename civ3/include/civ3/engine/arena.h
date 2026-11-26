@@ -43,7 +43,7 @@ CIV3_GLOBAL(object_arena, object_arena, gaddr<Arena>);
 // arena that cannot take it ends the process ("out of heap space in new
 // function"). It leaves the arena in object_arena, for the constructor to
 // keep in the object, or 0 for malloc's block.
-uint32_t new_in_arena(rc::Cpu& c, uint32_t size, uint32_t arena);
+gaddr<void> new_in_arena(rc::Cpu& c, uint32_t size, Arena arena);
 
 namespace engine {
 

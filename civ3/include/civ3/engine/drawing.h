@@ -33,7 +33,7 @@ struct JglFont : View<JglFont, JglObjectLayout> {
 
 struct DrawingFontLayout {
 	vptr vtable;
-	uint32_t jgl_font;
+	gaddr<JglFont> jgl_font;
 	int32_t extra_height;              // -1 uses line_height, otherwise baseline_height + this
 	int32_t line_height;               // tmHeight + tmExternalLeading
 	int32_t baseline_height;           // tmAscent - tmInternalLeading
@@ -70,7 +70,7 @@ static_assert(sizeof(PaletteListItemLayout)==0x10);
 struct PaletteListItem : View<PaletteListItem,PaletteListItemLayout> {
 	using View::View;
 	static PaletteListItem from_arena_base(ArenaVirtualBase base) {
-		return {base.mem, base.addr - static_cast<uint32_t>(offsetof(PaletteListItemLayout, base))};
+		return civ3::containing<PaletteListItem>(base, static_cast<uint32_t>(offsetof(PaletteListItemLayout, base)));
 	}
 	CIV3_FIELDS(vbtable,palette,base)
 };

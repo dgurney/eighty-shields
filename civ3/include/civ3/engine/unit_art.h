@@ -14,7 +14,7 @@
 namespace civ3 {
 
 struct UnitArtLayout {
-	uint32_t vtable;                   // 0x00, 0x0066550c
+	vptr vtable;                       // 0x00, 0x0066550c
 	gaddr<Palette> palettes[32];       // 0x04, by colour scheme, which unit_art_load_palettes makes
 	float step;                        // 0x84, the seconds of the last step (animations_step), at most 0.5
 	float default_step;                // 0x88, 0.033, for a longer one [guess: a frame's time, a 30th of a second]
@@ -42,8 +42,8 @@ struct UnitArt : View<UnitArt, UnitArtLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, palettes, step, default_step, released_allocator, released, released_count, loaded_allocator,
 	            loaded, loaded_count)
-	Field<uint32_t> step_bits() const { return {mem, step().addr}; }
-	Field<uint32_t> default_step_bits() const { return {mem, default_step().addr}; }
+	Field<uint32_t> step_bits() const { return civ3::cast<Field<uint32_t>>(step()); }
+	Field<uint32_t> default_step_bits() const { return civ3::cast<Field<uint32_t>>(default_step()); }
 };
 
 struct DwordList;

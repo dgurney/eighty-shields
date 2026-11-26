@@ -146,7 +146,7 @@ consteval SavedRange<V> saved(uint32_t first, uint32_t last, uint32_t last_size,
 namespace civ3 {
 
 struct DataIOLayout {
-	uint32_t vtable;                   // 0x00
+	vptr vtable;                       // 0x00
 	int32_t last_error;                // 0x04, DataIO::Error; the constructor leaves it
 	uint32_t fourcc;                   // 0x08, the record's
 	int32_t size;                      // 0x0c, the block's bytes, without fourcc and size
@@ -192,7 +192,7 @@ struct DataIO : View<DataIO, DataIOLayout> {
 		set_block_at(c, 0, object, r);
 	}
 	template <class V> void set_block_at(rc::Cpu& c, uint32_t depth, const V& object, const SavedRange<V>& r) const {
-		const Bytes range(c, object.addr);
+		const Bytes range = civ3::bytes_of(object);
 		direct_at<engine::dataio_set_block>(c, depth, *this, (range + r.first).ptr(), (range + r.last).ptr(), r.last_size);
 	}
 	// The block of `count` values of `width` bytes each in a local of the
@@ -219,7 +219,7 @@ struct DataIO : View<DataIO, DataIOLayout> {
 // the block it has just set to `r`, as the oldest saves hold some ranges
 // after a record.
 template <class V> void copy_saved(rc::Cpu& c, const V& object, const SavedRange<V>& r, gaddr<void> from, uint32_t n) {
-	(Bytes(c, object.addr) + r.first).copy_forward(c, Bytes(c, from), n);
+	(civ3::bytes_of(object) + r.first).copy_forward(c, Bytes(c, from), n);
 }
 
 } // namespace civ3

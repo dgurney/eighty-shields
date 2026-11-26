@@ -20,7 +20,7 @@ gaddr<char> text_change_case(rc::Cpu& c, gaddr<char> text, int32_t how) {
 		bytes.at<uint8_t>(0) = static_cast<uint8_t>(crt::to_upper(static_cast<uint32_t>(static_cast<int32_t>(first))));
 		break;
 	}
-	case 2: civ3::platform_at<platform::cp1252::uppercase>(c, 4, text.addr); break;
+	case 2: civ3::platform_at<platform::cp1252::uppercase>(c, 4, text); break;
 	default: break;
 	}
 	return text;

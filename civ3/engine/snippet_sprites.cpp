@@ -8,8 +8,8 @@ namespace {
 CIV3_GLOBAL(text_sprites, text_sprites, civ3::embed<civ3::Sprite>[3]);
 CIV3_GLOBAL(destructed_sprites, text_sprite_destructed, uint8_t);
 
-uint32_t construct(rc::Cpu& c, uint32_t index) {
-	return civ3::direct<civ3::engine::sprite_construct>(c, text_sprites(c)[index]).addr;
+civ3::Sprite construct(rc::Cpu& c, uint32_t index) {
+	return civ3::direct<civ3::engine::sprite_construct>(c, text_sprites(c)[index]);
 }
 
 void destroy(rc::Cpu& c, uint32_t index, uint8_t bit) {
@@ -26,7 +26,7 @@ uint32_t civ3::engine::text_sprite_first_initialize(rc::Cpu& c) {
 	return civ3::direct<civ3::crt::atexit>(c, civ3::code_of<&civ3::engine::text_sprite_first_destroy>());
 }
 CIV3_ADAPTER(text_sprite_first_initialize, civ3::engine::text_sprite_first_initialize);
-uint32_t civ3::engine::text_sprite_first_construct(rc::Cpu& c) { return construct(c, 0); }
+civ3::Sprite civ3::engine::text_sprite_first_construct(rc::Cpu& c) { return construct(c, 0); }
 CIV3_ADAPTER(text_sprite_first_construct, civ3::engine::text_sprite_first_construct);
 uint32_t civ3::engine::text_sprite_first_register(rc::Cpu& c) {
 	return civ3::direct<civ3::crt::atexit>(c, civ3::code_of<&civ3::engine::text_sprite_first_destroy>());
@@ -39,7 +39,7 @@ uint32_t civ3::engine::text_sprite_third_initialize(rc::Cpu& c) {
 	return civ3::direct<civ3::crt::atexit>(c, civ3::code_of<&civ3::engine::text_sprite_third_destroy>());
 }
 CIV3_ADAPTER(text_sprite_third_initialize, civ3::engine::text_sprite_third_initialize);
-uint32_t civ3::engine::text_sprite_third_construct(rc::Cpu& c) { return construct(c, 2); }
+civ3::Sprite civ3::engine::text_sprite_third_construct(rc::Cpu& c) { return construct(c, 2); }
 CIV3_ADAPTER(text_sprite_third_construct, civ3::engine::text_sprite_third_construct);
 uint32_t civ3::engine::text_sprite_third_register(rc::Cpu& c) {
 	return civ3::direct<civ3::crt::atexit>(c, civ3::code_of<&civ3::engine::text_sprite_third_destroy>());
@@ -52,7 +52,7 @@ uint32_t civ3::engine::text_sprite_second_initialize(rc::Cpu& c) {
 	return civ3::direct<civ3::crt::atexit>(c, civ3::code_of<&civ3::engine::text_sprite_second_destroy>());
 }
 CIV3_ADAPTER(text_sprite_second_initialize, civ3::engine::text_sprite_second_initialize);
-uint32_t civ3::engine::text_sprite_second_construct(rc::Cpu& c) { return construct(c, 1); }
+civ3::Sprite civ3::engine::text_sprite_second_construct(rc::Cpu& c) { return construct(c, 1); }
 CIV3_ADAPTER(text_sprite_second_construct, civ3::engine::text_sprite_second_construct);
 uint32_t civ3::engine::text_sprite_second_register(rc::Cpu& c) {
 	return civ3::direct<civ3::crt::atexit>(c, civ3::code_of<&civ3::engine::text_sprite_second_destroy>());

@@ -33,15 +33,15 @@ struct Stream {
 // it is read.
 struct Text {
 	const rc::Cpu& c;
-	uint32_t at;
+	gaddr<const uint8_t> at;
 	int32_t get() {
-		const uint8_t b = Bytes(c, at).at<uint8_t>(0);
+		const uint8_t b = deref(c, at);
 		if (!b) return end;
-		++at;
+		at += 1;
 		return b;
 	}
 	void unget(int32_t ch) {
-		if (ch != end) --at;
+		if (ch != end) at -= 1;
 	}
 };
 

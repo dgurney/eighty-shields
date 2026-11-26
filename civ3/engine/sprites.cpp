@@ -23,7 +23,7 @@ namespace engine = civ3::engine;
 
 CIV3_GLOBAL(temporary_surface, sprite_temporary_surface, Surface);
 
-gaddr<JglPalette> palette(Palette p) { return p ? p.jgl_palette().get() : 0; }
+gaddr<JglPalette> palette(Palette p) { return p ? p.jgl_palette().get() : nullptr; }
 
 void dimensions(Sprite s, uint32_t w, uint32_t h) {
 	s.trimmed_width() = w;
@@ -37,7 +37,7 @@ void dimensions(Sprite s, uint32_t w, uint32_t h) {
 uint32_t deferred(rc::Cpu& c, Sprite s, Surface dest, uint32_t x, uint32_t y, uint32_t key, bool keyed,
                   uint32_t depth) {
 	const Surface temp = temporary_surface(c);
-	const uint32_t result = civ3::direct_at<engine::pcx_read>(c, depth, temp, s.path().get(), 0, 10, 0xec, 0);
+	const uint32_t result = civ3::direct_at<engine::pcx_read>(c, depth, temp, s.path().get().as<const char>(), Palette::none(c), 10, 0xec, 0);
 	if (result) return result;
 	const uint32_t copied = keyed ? civ3::direct_at<engine::surface_copy_keyed>(c, depth, temp, dest, x, y, key)
 	                              : civ3::direct_at<engine::surface_copy_at>(c, depth, temp, dest, x, y);
@@ -58,8 +58,8 @@ uint32_t scaled_origin(int32_t origin, uint32_t numerator, uint32_t denominator)
 	                             static_cast<int32_t>(denominator));
 }
 
-template <auto Draw>
-uint32_t scaled_draw(rc::Cpu& c, Sprite s, Surface dest, uint32_t x, uint32_t y, uint32_t mode,
+template <auto Draw, class Mode>
+uint32_t scaled_draw(rc::Cpu& c, Sprite s, Surface dest, uint32_t x, uint32_t y, Mode mode,
                      uint32_t sx, uint32_t sy, uint32_t den, Palette pal) {
 	constexpr uint32_t depth = 0x1c;
 	const Frame frame(c);
@@ -90,8 +90,8 @@ struct SpriteArray : civ3::View<SpriteArray, SpriteArrayLayout> {
 	CIV3_FIELDS(count, first)
 
 	static constexpr uint32_t header_size = offsetof(SpriteArrayLayout, first);
-	static SpriteArray from_first(Sprite sprite) { return {sprite.mem, sprite.addr - header_size}; }
-	Sprite at(uint32_t i) const { return {mem, first().addr + i * Sprite::size}; }
+	static SpriteArray from_first(Sprite sprite) { return civ3::containing<SpriteArray>(sprite, header_size); }
+	Sprite at(uint32_t i) const { return member_at<Sprite>(header_size + i * Sprite::size); }
 };
 } // namespace
 
@@ -114,12 +114,12 @@ CIV3_ADAPTER(sprite_destruct, civ3::engine::sprite_destruct);
 // of sprites, its count in the dword before it, destroyed by the iterator,
 // else the one sprite; then the block freed where bit 0 asks.
 gaddr<void> civ3::engine::sprite_vector_delete(rc::Cpu& c, Sprite s, uint32_t flags) {
-	gaddr<void> block(s.addr);
+	gaddr<void> block = s.ptr();
 	if (flags & 2) {
 		const SpriteArray array = SpriteArray::from_first(s);
-		block = array.addr;
-		civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, s.addr, Sprite::size, array.count(),
-		                                                       code_of<&sprite_destruct>().addr);
+		block = array.ptr();
+		civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, s.ptr(), Sprite::size, array.count(),
+		                                                       code_of<&sprite_destruct>());
 	} else {
 		s.vtable() = CIV3_VTABLE(sprite_vtable);
 		civ3::direct<sprite_release>(c, s);
@@ -138,7 +138,7 @@ void civ3::engine::sprite_release(rc::Cpu& c, const civ3::Sprite s) {
 	}
 	if (const Palette p = *s.palette(); p) {
 		civ3::direct<palette_destruct>(c, p);
-		civ3::direct<civ3::crt::operator_delete>(c, p.addr);
+		civ3::direct<civ3::crt::operator_delete>(c, p.ptr());
 		s.palette() = nullptr;
 	}
 	dimensions(s, 0, 0);
@@ -146,13 +146,13 @@ void civ3::engine::sprite_release(rc::Cpu& c, const civ3::Sprite s) {
 CIV3_ADAPTER(sprite_release, civ3::engine::sprite_release);
 
 uint32_t civ3::engine::sprite_defer_file(rc::Cpu& c, Sprite s, gaddr<const char> path, uint32_t w, uint32_t h) {
-	if (!path.addr) return 0x10;
+	if (!path) return 0x10;
 	civ3::direct<sprite_release>(c, s);
 	const Bytes source(c, path);
 	const uint32_t bytes = static_cast<uint32_t>(source.str().size()) + 1;
 	const gaddr<void> name = civ3::direct<civ3::crt::malloc>(c, bytes);
-	s.path().set(name.addr);
-	if (!name.addr) return 4;
+	s.path().set(name.as<int8_t>());
+	if (!name) return 4;
 	Bytes(c, name).copy(source, bytes);
 	dimensions(s, w, h);
 	return 0;
@@ -204,14 +204,14 @@ uint32_t civ3::engine::sprite_draw_direct(rc::Cpu& c, Sprite s, Surface dest, ui
 CIV3_ADAPTER(sprite_draw_direct, civ3::engine::sprite_draw_direct);
 
 uint32_t civ3::engine::sprite_draw_shaded(rc::Cpu& c, Sprite s, Surface dest, uint32_t x, uint32_t y,
-                                        uint32_t shade, Palette pal) {
+                                        gaddr<const uint16_t> shade, Palette pal) {
 	if (const uint32_t error = direct_draw_error(s, dest)) return error;
 	return drawing_sprite(c, s).draw_shaded(c, dest.jgl_surface().get(), s.origin_x() + x, s.origin_y() + y, shade, palette(pal));
 }
 CIV3_ADAPTER(sprite_draw_shaded, civ3::engine::sprite_draw_shaded);
 
 uint32_t civ3::engine::sprite_draw_filtered(rc::Cpu& c, Sprite s, Surface dest, uint32_t x, uint32_t y,
-                                          uint32_t filter, Palette pal) {
+                                          gaddr<const uint8_t> filter, Palette pal) {
 	if (const uint32_t error = direct_draw_error(s, dest)) return error;
 	return drawing_sprite(c, s).draw_filtered(c, dest.jgl_surface().get(), s.origin_x() + x, s.origin_y() + y, filter, palette(pal));
 }
@@ -233,13 +233,13 @@ uint32_t civ3::engine::sprite_draw_keyed_scaled(rc::Cpu& c, Sprite s, Surface de
 CIV3_ADAPTER(sprite_draw_keyed_scaled, civ3::engine::sprite_draw_keyed_scaled);
 
 uint32_t civ3::engine::sprite_draw_shaded_scaled(rc::Cpu& c, Sprite s, Surface dest, uint32_t x, uint32_t y,
-                                               uint32_t shade, uint32_t sx, uint32_t sy, uint32_t den, Palette pal) {
+                                               gaddr<const uint16_t> shade, uint32_t sx, uint32_t sy, uint32_t den, Palette pal) {
 	return scaled_draw<sprite_draw_shaded>(c, s, dest, x, y, shade, sx, sy, den, pal);
 }
 CIV3_ADAPTER(sprite_draw_shaded_scaled, civ3::engine::sprite_draw_shaded_scaled);
 
 uint32_t civ3::engine::sprite_draw_filtered_scaled(rc::Cpu& c, Sprite s, Surface dest, uint32_t x, uint32_t y,
-                                                 uint32_t filter, uint32_t sx, uint32_t sy, uint32_t den, Palette pal) {
+                                                 gaddr<const uint8_t> filter, uint32_t sx, uint32_t sy, uint32_t den, Palette pal) {
 	return scaled_draw<sprite_draw_filtered>(c, s, dest, x, y, filter, sx, sy, den, pal);
 }
 CIV3_ADAPTER(sprite_draw_filtered_scaled, civ3::engine::sprite_draw_filtered_scaled);
@@ -266,7 +266,7 @@ uint32_t civ3::engine::sprite_draw_masked(rc::Cpu& c, Sprite s, Sprite mask, Sur
 CIV3_ADAPTER(sprite_draw_masked, civ3::engine::sprite_draw_masked);
 
 uint32_t civ3::engine::sprite_draw_blended(rc::Cpu& c, Sprite s, Surface under, Surface onto,
-                                         uint32_t x, uint32_t y, uint32_t mode, Palette pal) {
+                                         uint32_t x, uint32_t y, gaddr<const uint8_t> mode, Palette pal) {
 	if (s.path()) return 0x18;
 	if (!under || !onto) return 0x10;
 	if (!s.jgl_sprite() || !onto.jgl_surface() || !under.jgl_surface()) return 7;
@@ -294,7 +294,7 @@ void civ3::engine::sprite_copy(rc::Cpu& c, Sprite s, Sprite source) {
 	s.origin_x() = source.origin_x();
 	s.origin_y() = source.origin_y();
 	s.flags() = source.flags();
-	s.jgl_sprite() = jgl_object_ptr(c)->make_sprite(c, s.jgl_sprite().addr, s.flags());
+	s.jgl_sprite() = jgl_object_ptr(c)->make_sprite(c, s.jgl_sprite().ptr(), s.flags());
 	drawing_sprite(c, s).set_key(c, 0xff);
 	drawing_sprite(c, s).copy(c, source.jgl_sprite().get());
 }
@@ -302,9 +302,9 @@ CIV3_ADAPTER(sprite_copy, civ3::engine::sprite_copy);
 
 uint32_t civ3::engine::sprite_create8(rc::Cpu& c, Sprite s, uint32_t w, uint32_t h) {
 	civ3::direct<sprite_release>(c, s);
-	s.jgl_sprite() = jgl_object_ptr(c)->make_sprite(c, s ? s.jgl_sprite().addr : 0, 1);
+	s.jgl_sprite() = jgl_object_ptr(c)->make_sprite(c, s ? s.jgl_sprite().ptr() : nullptr, 1);
 	drawing_sprite(c, s).set_key(c, 0xff);
-	const uint32_t result = drawing_sprite(c, s).load(c, 0, w, h, 8, 1, palette(primary_palette(c)));
+	const uint32_t result = drawing_sprite(c, s).load(c, nullptr, w, h, 8, 1, palette(primary_palette(c)));
 	if (!result) dimensions(s, w, h);
 	return result;
 }
@@ -312,10 +312,10 @@ CIV3_ADAPTER(sprite_create8, civ3::engine::sprite_create8);
 
 uint32_t civ3::engine::sprite_create_screen(rc::Cpu& c, Sprite s, uint32_t w, uint32_t h) {
 	civ3::direct<sprite_release>(c, s);
-	s.jgl_sprite() = jgl_object_ptr(c)->make_sprite(c, s ? s.jgl_sprite().addr : 0, 1);
+	s.jgl_sprite() = jgl_object_ptr(c)->make_sprite(c, s ? s.jgl_sprite().ptr() : nullptr, 1);
 	drawing_sprite(c, s).set_key(c, 0xff);
 	const gaddr<const uint32_t> format = civ3::direct<screen_pixel_format>(c);
-	const uint32_t result = drawing_sprite(c, s).load(c, 0, w, h, deref(c, format), 1, palette(primary_palette(c)));
+	const uint32_t result = drawing_sprite(c, s).load(c, nullptr, w, h, deref(c, format), 1, palette(primary_palette(c)));
 	// This variant reverses the success test of create8 in the original.
 	if (result) dimensions(s, w, h);
 	return 0;
@@ -326,7 +326,7 @@ civ3::FlcPlayer civ3::engine::flc_player_construct(rc::Cpu& c, const civ3::FlcPl
 	civ3::direct<sprite_construct>(c, p.sprite());
 	p.vtable()=CIV3_VTABLE(flc_player_vtable);
 	p.flc() = nullptr;
-	p.cache() = 0;
+	p.cache() = nullptr;
 	p.chunk() = nullptr;
 	p.frame() = 0;
 	p.direction() = -1;
@@ -340,20 +340,20 @@ void civ3::engine::flc_player_release(rc::Cpu& c, FlcPlayer p) {
 	p.frame() = 0;
 	p.direction() = -1;
 	if (p.cache()) {
-		FlcAttachment(c, p.cache()).delete_owned_object(c, 3);
-		p.cache() = 0;
+		civ3::cast<FlcAttachment>(c, p.cache().get()).delete_owned_object(c, 3);
+		p.cache() = nullptr;
 	}
 	civ3::direct<sprite_release>(c, p.sprite());
 }
 CIV3_ADAPTER(flc_player_release, civ3::engine::flc_player_release);
 
-uint32_t civ3::engine::flc_player_sprite(rc::Cpu&, FlcPlayer p) {
-	return p.flc() ? p.sprite().addr : 0;
+civ3::Sprite civ3::engine::flc_player_sprite(rc::Cpu& c, FlcPlayer p) {
+	return p.flc() ? p.sprite() : Sprite::none(c);
 }
 CIV3_ADAPTER(flc_player_sprite, civ3::engine::flc_player_sprite);
 
-uint32_t civ3::engine::flc_player_decode(rc::Cpu& c, FlcPlayer p, uint32_t direction, uint32_t frame, Sprite target) {
-	return p.flc() ? civ3::direct<flc_decode_frame>(c, *p.flc(), direction, frame, p, target.addr) : 0;
+civ3::Sprite civ3::engine::flc_player_decode(rc::Cpu& c, FlcPlayer p, uint32_t direction, uint32_t frame, Sprite target) {
+	return p.flc() ? civ3::direct<flc_decode_frame>(c, *p.flc(), direction, frame, p, target) : Sprite::none(c);
 }
 CIV3_ADAPTER(flc_player_decode, civ3::engine::flc_player_decode);
 
@@ -394,7 +394,7 @@ CIV3_ADAPTER(sprite_draw_scaled, civ3::engine::sprite_draw_scaled);
 
 uint32_t civ3::engine::sprite_draw_blended_scaled(rc::Cpu& c, Sprite s, Surface under, Surface onto,
                                                 uint32_t x, uint32_t y, uint32_t sx, uint32_t sy, uint32_t den,
-                                                uint32_t mode, Palette pal) {
+                                                gaddr<const uint8_t> mode, Palette pal) {
 	if (!under) return 0x10;
 	if (!s.jgl_sprite() || !under.jgl_surface()) return 7;
 	constexpr uint32_t depth = 0x24;
@@ -438,17 +438,17 @@ uint32_t civ3::engine::flc_player_attach(rc::Cpu& c, FlcPlayer p, Flc flc, uint3
 	if (cache) {
 		const uint32_t count = header.directions();
 		const gaddr<void> block = civ3::direct<civ3::crt::operator_new>(c, count * Sprite::size + SpriteArray::header_size);
-		const SpriteArray array(c, block.addr);
-		p.cache() = array ? array.first().addr : 0;
+		const SpriteArray array = SpriteArray(c, block.as<SpriteArray>());
+		p.cache() = array ? array.first().ptr() : nullptr;
 		if (array) {
 			array.count() = count;
-			civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, array.first().addr, Sprite::size, count,
-			                                                          code_of<&sprite_construct>().addr,
-			                                                          code_of<&sprite_destruct>().addr);
+			civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, array.first().ptr(), Sprite::size, count,
+			                                                          code_of<&sprite_construct>(),
+			                                                          code_of<&sprite_destruct>());
 			const uint32_t mask = header.direction_mask();
 			for (uint32_t i = 0; i < header.directions(); ++i) {
 				if (mask && !(mask & (1u << (i & 31)))) continue;
-				const Sprite frame = SpriteArray::from_first(Sprite(c, p.cache())).at(i);
+				const Sprite frame = SpriteArray::from_first(*p.cache()).at(i);
 				const uint32_t made = civ3::direct<sprite_create8>(c, frame, header.width(), header.height());
 				if (made) {
 					civ3::direct<flc_player_release>(c, p);

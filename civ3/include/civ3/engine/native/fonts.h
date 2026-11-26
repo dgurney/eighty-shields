@@ -8,15 +8,15 @@ namespace civ3::engine {
 civ3::DrawingFont font_construct(rc::Cpu& c, civ3::DrawingFont font);
 void font_release(rc::Cpu& c, civ3::DrawingFont font);
 void font_destruct(rc::Cpu& c, civ3::DrawingFont font);
-uint32_t font_text_width(rc::Cpu& c, civ3::DrawingFont font, uint32_t text);
-uint32_t font_text_width_n(rc::Cpu& c, civ3::DrawingFont font, uint32_t text, int32_t count);
+uint32_t font_text_width(rc::Cpu& c, civ3::DrawingFont font, gaddr<const char> text);
+uint32_t font_text_width_n(rc::Cpu& c, civ3::DrawingFont font, gaddr<const char> text, int32_t count);
 uint32_t fonts_initialize(rc::Cpu& c, civ3::DrawingFont font);
 void fonts_shutdown(rc::Cpu& c);
 civ3::DrawingFontTable font_table_construct(rc::Cpu& c, civ3::DrawingFontTable table);
 void font_table_release(rc::Cpu& c, civ3::DrawingFontTable table);
-uint32_t font_table_get(rc::Cpu& c, civ3::DrawingFontTable table, int32_t size, int32_t style);
+DrawingFont font_table_get(rc::Cpu& c, civ3::DrawingFontTable table, int32_t size, int32_t style);
 uint32_t font_global_initialize(rc::Cpu& c);
-uint32_t font_global_construct(rc::Cpu& c);
+DrawingFont font_global_construct(rc::Cpu& c);
 uint32_t font_global_register(rc::Cpu& c);
 void font_global_destruct(rc::Cpu& c);
 

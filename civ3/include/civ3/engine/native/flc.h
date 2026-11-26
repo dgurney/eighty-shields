@@ -5,22 +5,22 @@
 
 namespace civ3::engine {
 
-uint32_t flc_delta_fli(rc::Cpu& c, uint32_t unused_self, uint32_t unused_arg_0, uint32_t unused_arg_1, uint32_t unused_arg_2);
+uint32_t flc_delta_fli(rc::Cpu& c, civ3::Flc unused_self, FlcChunk unused_arg_0, civ3::FlcPlayer unused_arg_1, civ3::Sprite unused_arg_2);
 civ3::Flc flc_construct(rc::Cpu& c, civ3::Flc flc);
 void flc_close(rc::Cpu& c, civ3::Flc flc);
 void flc_destruct(rc::Cpu& c, civ3::FlcPlayer player);
-uint32_t flc_next_frame(rc::Cpu& c, civ3::Flc flc, civ3::FlcPlayer player, uint32_t target);
-uint32_t flc_black(rc::Cpu& c, uint32_t unused_self, uint32_t unused_arg_0, uint32_t unused_arg_1, uint32_t target);
+Sprite flc_next_frame(rc::Cpu& c, civ3::Flc flc, civ3::FlcPlayer player, civ3::Sprite target);
+uint32_t flc_black(rc::Cpu& c, civ3::Flc unused_self, FlcChunk unused_arg_0, civ3::FlcPlayer unused_arg_1, const civ3::Sprite target);
 
-uint32_t flc_delete(rc::Cpu& c, uint32_t self, uint32_t flags);
+FlcPlayer flc_delete(rc::Cpu& c, civ3::FlcPlayer self, uint32_t flags);
 uint32_t flc_index(rc::Cpu& c, civ3::Flc flc, uint32_t direction_count, uint32_t frame_count);
-uint32_t flc_open(rc::Cpu& c, civ3::Flc flc, uint32_t source, uint32_t open_flags, uint32_t palette, uint32_t palette_mode);
-uint32_t flc_decode_frame(rc::Cpu& c, civ3::Flc flc, uint32_t direction_index, uint32_t frame_index, civ3::FlcPlayer player, uint32_t target);
-uint32_t flc_chunk(rc::Cpu& c, uint32_t flc, uint32_t chunk, civ3::FlcPlayer player, uint32_t target);
-uint32_t flc_color(rc::Cpu& c, civ3::Flc flc, uint32_t chunk);
-uint32_t flc_delta_flc(rc::Cpu& c, civ3::Flc flc, uint32_t chunk, uint32_t unused_arg_1, uint32_t target);
-uint32_t flc_byte_run(rc::Cpu& c, civ3::Flc flc, uint32_t chunk, uint32_t unused_arg_1, uint32_t target);
-uint32_t flc_fli_copy(rc::Cpu& c, uint32_t unused_self, uint32_t chunk, uint32_t unused_arg_1, uint32_t target);
+uint32_t flc_open(rc::Cpu& c, civ3::Flc flc, gaddr<const char> source, uint32_t open_flags, Palette palette, uint32_t palette_mode);
+Sprite flc_decode_frame(rc::Cpu& c, civ3::Flc flc, uint32_t direction_index, uint32_t frame_index, civ3::FlcPlayer player, civ3::Sprite target);
+uint32_t flc_chunk(rc::Cpu& c, civ3::Flc flc, FlcChunk chunk, civ3::FlcPlayer player, civ3::Sprite target);
+uint32_t flc_color(rc::Cpu& c, civ3::Flc flc, FlcChunk chunk);
+uint32_t flc_delta_flc(rc::Cpu& c, civ3::Flc flc, FlcChunk chunk, civ3::FlcPlayer unused_arg_1, civ3::Sprite target);
+uint32_t flc_byte_run(rc::Cpu& c, civ3::Flc flc, FlcChunk chunk, civ3::FlcPlayer unused_arg_1, civ3::Sprite target);
+uint32_t flc_fli_copy(rc::Cpu& c, civ3::Flc unused_self, FlcChunk chunk, civ3::FlcPlayer unused_arg_1, civ3::Sprite target);
 
 uint32_t flc_load(rc::Cpu& c, civ3::Flc flc, uint32_t flags);
 

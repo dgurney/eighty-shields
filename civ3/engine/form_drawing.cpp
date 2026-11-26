@@ -50,7 +50,7 @@ int32_t height(rc::Cpu& c, Surface surface) {
 }
 
 UiRect clip(rc::Cpu& c, Surface surface) {
-	const WindowSurface drawing(c, surface.jgl_surface());
+	const WindowSurface drawing = surface.jgl_surface()->as<WindowSurface>();
 	return drawing ? drawing.bounds(c) : UiRect(c, 0);
 }
 
@@ -75,10 +75,10 @@ void draw(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y) {
 	direct<sprite_draw>(c, sprite, surface, u(x), u(y), Palette(c, 0));
 }
 void tile(rc::Cpu& c, Surface surface, Sprite sprite, int32_t x, int32_t y, int32_t w, int32_t h) {
-	direct<surface_tile_sprite>(c, surface.addr, sprite.addr, 0, 0, u(x), u(y), u(w), u(h));
+	direct<surface_tile_sprite>(c, surface, sprite, 0, 0, u(x), u(y), u(w), u(h));
 }
 void clear(rc::Cpu& c, Surface surface) {
-	const WindowSurface drawing(c, surface.jgl_surface());
+	const WindowSurface drawing = surface.jgl_surface()->as<WindowSurface>();
 	direct<surface_clear>(c, surface, drawing ? drawing.clear_colour(c) : 0xff);
 }
 bool part(int32_t which, int32_t n) { return which == -1 || which == n; }
@@ -97,7 +97,7 @@ void form_blit_rect(rc::Cpu& c, Form form, UiRect rectangle) {
 	}
 	const Frame frame(c);
 	const UiRect r = frame.local<UiRect>(16);
-	const WindowSurface drawing(c, form.surface().jgl_surface());
+	const WindowSurface drawing = form.surface().jgl_surface()->as<WindowSurface>();
 	if (!drawing) return;
 	const platform::Rect cut = read(rectangle).intersect(read(drawing.bounds(c)));
 	write(r, cut);
@@ -124,7 +124,7 @@ void form_draw_to_screen(rc::Cpu& c, Form form, UiRect) {
 	const UiRect r = frame.local<UiRect>(16);
 	write(r, read(w.clip_area()));
 	const Surface screen = screen_surface(c);
-	direct_at<surface_set_clip>(c, depth, screen, Clip(c, r.addr));
+	direct_at<surface_set_clip>(c, depth, screen, r.as<Clip>());
 	Local<int32_t> px = frame.local<int32_t>(24), py = frame.local<int32_t>(20);
 	px = 0;
 	py = 0;
@@ -168,7 +168,7 @@ uint32_t form_resize_surface(rc::Cpu& c, Form form, uint32_t how, uint32_t wd, u
 		direct<surface_set_palette>(c, background, *form_palette(c));
 	}
 	w.draw_frame(c);
-	w.paint_frame(c, 0, -1);
+	w.paint_frame(c, UiRect::none(c), -1);
 	const UiRect first = clip(c, surface);
 	const UiRect second = clip(c, surface);
 	direct<window_fit>(c, w, u(second.right()) - u(second.left()), u(first.bottom()) - u(first.top()));
@@ -207,9 +207,9 @@ uint32_t form_draw_frame_parts(rc::Cpu& c, Form form, int32_t which) {
 			tile(c, f, edge, sw(left), 0, span, height(c, f));
 		}
 		if (w.title() && (w.flags() & titled)) {
-			if (const Code<void(Form, gaddr<const char>, Surface)> hook{form.background_hook()})
-				hook(c, form, gaddr<const char>(w.title().get()), f);
-			form.draw_caption(c, gaddr<const char>(w.title().get()), f);
+			if (const Code<void(gaddr<Form>, gaddr<const char>, Surface)> hook = form.background_hook())
+				hook(c, form.ptr(), w.title().get().as<const char>(), f);
+			form.draw_caption(c, w.title().get().as<const char>(), f);
 		}
 		w.present_frame_part(c, f, 0);
 	}

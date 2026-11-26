@@ -30,11 +30,11 @@
 namespace jgl::surface {
 
 // The accessors.
-uint32_t pixel(rc::Cpu& c, Surface s, int32_t x, int32_t y);
-uint32_t lock(rc::Cpu& c, Surface s);
+gaddr<void> pixel(rc::Cpu& c, Surface s, int32_t x, int32_t y);
+gaddr<void> lock(rc::Cpu& c, Surface s);
 int32_t unlock(rc::Cpu& c, Surface s, int32_t count);
-uint32_t pixel_sized(rc::Cpu& c, Surface s, int32_t x, int32_t y);
-uint32_t lock_sized(rc::Cpu& c, Surface s);
+gaddr<void> pixel_sized(rc::Cpu& c, Surface s, int32_t x, int32_t y);
+gaddr<void> lock_sized(rc::Cpu& c, Surface s);
 uint32_t clear_colour(rc::Cpu& c, Surface s);
 uint32_t reset_clip(rc::Cpu& c, Surface s);
 Rect get_clip(rc::Cpu& c, Surface s, Rect out);
@@ -45,7 +45,7 @@ int32_t width(rc::Cpu& c, Surface s);
 int32_t height(rc::Cpu& c, Surface s);
 int32_t pitch(rc::Cpu& c, Surface s);
 SurfaceFormat format(rc::Cpu& c, Surface s);
-uint32_t palette(rc::Cpu& c, Surface s);
+civ3::gaddr<Palette> palette(rc::Cpu& c, Surface s);
 
 // The drawing slots and their kernels.
 uint32_t fill(rc::Cpu& c, Surface s, Rect rect, int32_t colour);
@@ -55,12 +55,12 @@ uint32_t fill_row_16(rc::Cpu& c, civ3::gaddr<void> to, uint32_t colour, int32_t 
 uint32_t fill_8(rc::Cpu& c, Surface s, Rect rect, int32_t colour);
 uint32_t fill_all_8(rc::Cpu& c, Surface s, int32_t colour);
 uint32_t line(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour, uint32_t unused);
-uint32_t line_16(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour);
-uint32_t hline_16(rc::Cpu& c, Surface s, int32_t x0, int32_t x1, int32_t y, int32_t colour);
-uint32_t vline_16(rc::Cpu& c, Surface s, int32_t x, int32_t y0, int32_t y1, int32_t colour);
-uint32_t line_8(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour);
-uint32_t hline_8(rc::Cpu& c, Surface s, int32_t x0, int32_t x1, int32_t y, int32_t colour);
-uint32_t vline_8(rc::Cpu& c, Surface s, int32_t x, int32_t y0, int32_t y1, int32_t colour);
+civ3::Word line_16(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour);
+civ3::Word hline_16(rc::Cpu& c, Surface s, int32_t x0, int32_t x1, int32_t y, int32_t colour);
+civ3::Word vline_16(rc::Cpu& c, Surface s, int32_t x, int32_t y0, int32_t y1, int32_t colour);
+civ3::Word line_8(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour);
+civ3::Word hline_8(rc::Cpu& c, Surface s, int32_t x0, int32_t x1, int32_t y, int32_t colour);
+civ3::Word vline_8(rc::Cpu& c, Surface s, int32_t x, int32_t y0, int32_t y1, int32_t colour);
 uint32_t tint(rc::Cpu& c, Surface s, Rect rect, int32_t colour, int32_t percent);
 uint32_t tint_16(rc::Cpu& c, Surface s, Rect rect, int32_t colour, int32_t percent);
 uint32_t shade(rc::Cpu& c, Surface s, Rect rect, Surface from, int32_t level, civ3::gaddr<const uint16_t> table);
@@ -147,26 +147,26 @@ void copy(Rect to, Rect from) {
 // originals make first is left out; with no palette it stays as it is.
 void to_pixel(rc::Cpu& c, Surface s, int32_t& colour) {
 	if (colour < 0) return;
-	uint32_t palette = s.palette();
+	Palette palette = *s.palette();
 	if (!palette) {
-		const uint32_t holder = global_palette_holder(c).get();
+		const PaletteHolder holder = *global_palette_holder(c);
 		if (!holder) return;
-		palette = PaletteHolder(c, holder).palette().get();
+		palette = *holder.palette();
 		if (!palette) return;
 	}
-	const uint32_t table = Palette(c, palette).rgb555_table(c).addr;
-	colour = civ3::Bytes(c, table + 2 * (u32(colour) & 0xff)).at<uint16_t>(0).get();
+	const civ3::gaddr<uint16_t> table = palette.rgb555_table(c);
+	colour = (civ3::Bytes(c, table) + 2 * (u32(colour) & 0xff)).at<uint16_t>(0).get();
 }
 
 // `rep stos` of `n` elements of `v` from `to` on, in the direction the
 // direction flag gives, as the originals that don't clear it first do;
 // where they do (`pushf; cld ... popf`), forwards() clears it around the
 // store and puts it back.
-template <class T> uint32_t store(rc::Cpu& c, uint32_t to, uint32_t v, uint32_t n) {
-	return civ3::Bytes(c, to).repeat<T>(c, v, n).ptr().addr;
+template <class T> civ3::gaddr<uint8_t> store(rc::Cpu& c, civ3::gaddr<void> to, uint32_t v, uint32_t n) {
+	return civ3::Bytes(c, to).repeat<T>(c, v, n).template ptr<uint8_t>();
 }
-template <class T> uint32_t forwards(rc::Cpu& c, uint32_t to, uint32_t v, uint32_t n) {
-	return civ3::Bytes(c, to).repeat<T>(c, v, n, true).ptr().addr;
+template <class T> civ3::gaddr<uint8_t> forwards(rc::Cpu& c, civ3::gaddr<void> to, uint32_t v, uint32_t n) {
+	return civ3::Bytes(c, to).repeat<T>(c, v, n, true).template ptr<uint8_t>();
 }
 
 } // namespace
@@ -175,25 +175,25 @@ template <class T> uint32_t forwards(rc::Cpu& c, uint32_t to, uint32_t v, uint32
 // more (slot 0x10), or null where x or y is past the bounds' width or height
 // or there are no pixels. Neither is tested against 0, and a size other than
 // 8, 16, 24 or 32 bits gives null with the lock taken.
-uint32_t pixel(rc::Cpu& c, Surface s, int32_t x, int32_t y) {
-	if (x >= s32(s.get_width(c))) return 0;
-	if (y >= s32(s.get_height(c))) return 0;
-	const uint32_t pixels = s.lock_pixels(c);
-	if (!pixels) return 0;
+gaddr<void> pixel(rc::Cpu& c, Surface s, int32_t x, int32_t y) {
+	if (x >= s32(s.get_width(c))) return nullptr;
+	if (y >= s32(s.get_height(c))) return nullptr;
+	const gaddr<uint8_t> pixels = s.lock_pixels(c).as<uint8_t>();
+	if (!pixels) return nullptr;
 	const uint32_t at = u32(s.pitch()) * u32(y) + u32(x);
 	switch (s.bits()) {
 	case 8: return pixels + at;
 	case 16: return pixels + 2 * at;
 	case 24: return pixels + 3 * at;
 	case 32: return pixels + 4 * at;
-	default: return 0;
+	default: return nullptr;
 	}
 }
 
 // Slot 0x10: its pixels, which it holds as locked, counting the lock where
 // there are some.
-uint32_t lock(rc::Cpu&, Surface s) {
-	const uint32_t pixels = s.pixels().get();
+gaddr<void> lock(rc::Cpu&, Surface s) {
+	const gaddr<void> pixels = s.pixels().get();
 	s.locked().set(pixels);
 	if (pixels) s.locks() += 1;
 	return pixels;
@@ -212,12 +212,12 @@ int32_t unlock(rc::Cpu&, Surface s, int32_t count) {
 }
 
 // Slots 0x14 and 0x1c, for 8- and 16-bit pixels: slot 0x0c's.
-uint32_t pixel_sized(rc::Cpu& c, Surface s, int32_t x, int32_t y) {
+gaddr<void> pixel_sized(rc::Cpu& c, Surface s, int32_t x, int32_t y) {
 	return s.pixel(c, u32(x), u32(y));
 }
 
 // Slots 0x18 and 0x20: slot 0x10's.
-uint32_t lock_sized(rc::Cpu& c, Surface s) { return s.lock_pixels(c); }
+gaddr<void> lock_sized(rc::Cpu& c, Surface s) { return s.lock_pixels(c); }
 
 // Slot 0xc0: the colour that clears it.
 uint32_t clear_colour(rc::Cpu&, Surface s) { return s.clear_colour(); }
@@ -240,8 +240,8 @@ Rect bounds(rc::Cpu&, Surface s) { return s.bounds(); }
 int32_t width(rc::Cpu&, Surface s) { return sub(s.bounds().right(), s.bounds().left()); }
 int32_t height(rc::Cpu&, Surface s) { return sub(s.bounds().bottom(), s.bounds().top()); }
 int32_t pitch(rc::Cpu&, Surface s) { return s.pitch(); }
-SurfaceFormat format(rc::Cpu& c, Surface s) { return SurfaceFormat(c, s.bits().addr); }
-uint32_t palette(rc::Cpu&, Surface s) { return s.palette(); }
+SurfaceFormat format(rc::Cpu& c, Surface s) { return civ3::cast<SurfaceFormat>(c, s.bits()); }
+civ3::gaddr<Palette> palette(rc::Cpu&, Surface s) { return s.palette(); }
 
 // Slot 0x44: `rect`, or where it is null the whole surface, filled with
 // `colour`, by the pixel size; anything else is left.
@@ -266,9 +266,9 @@ uint32_t fill_16(rc::Cpu& c, Surface s, Rect rect, int32_t colour) {
 	const Rect r = civ3::Frame(c).local<Rect>(depth);
 	copy(r, rect);
 	const uint32_t pixel = u32(colour) & 0xffff;
-	const uint32_t clip = s.clip_rect_at(c, depth).addr;
-	if (!civ3::platform_at<platform::rect::intersect>(c, depth, r.addr, r.addr, clip)) return 0;
-	uint32_t to = s.pixel16_at(c, depth, u32(r.left()), u32(r.top()));
+	const Rect clip = s.clip_rect_at(c, depth);
+	if (!civ3::platform_at<platform::rect::intersect>(c, depth, civ3::to_platform(r), civ3::to_platform(r), civ3::to_platform(clip))) return 0;
+	gaddr<uint8_t> to = s.pixel16_at(c, depth, u32(r.left()), u32(r.top())).as<uint8_t>();
 	if (!to) return 0;
 	const int32_t width = sub(r.right(), r.left());
 	const uint32_t rows = u32(r.bottom()) - u32(r.top());
@@ -276,7 +276,7 @@ uint32_t fill_16(rc::Cpu& c, Surface s, Rect rect, int32_t colour) {
 	// nothing reads.
 	s.get_pitch_at(c, depth);
 	for (uint32_t row = rows; row != 0; --row) {
-		civ3::direct_at<fill_row_16>(c, depth, civ3::gaddr<void>(to), pixel, width);
+		civ3::direct_at<fill_row_16>(c, depth, to, pixel, width);
 		to += 2 * s.get_pitch_at(c, depth);
 	}
 	s.unlock_at(c, depth, 1);
@@ -289,14 +289,14 @@ uint32_t fill_16(rc::Cpu& c, Surface s, Rect rect, int32_t colour) {
 // converts again where it is still 0 or more.
 uint32_t fill_all_16(rc::Cpu& c, Surface s, int32_t colour) {
 	to_pixel(c, s, colour);
-	const uint32_t bounds = s.bounds_rect(c).addr;
-	const uint32_t clip = s.clip_rect(c).addr;
-	if (!platform::rect::equal(c, clip, bounds))
+	const Rect bounds = s.bounds_rect(c);
+	const Rect clip = s.clip_rect(c);
+	if (!platform::rect::equal(c, civ3::to_platform(clip), civ3::to_platform(bounds)))
 		return s.fill(c, s.clip_rect(c), colour);
-	const uint32_t to = s.bits16(c);
+	const civ3::gaddr<uint16_t> to = s.bits16(c);
 	const uint32_t bottom = u32(s.bounds_rect(c).bottom());
 	const uint32_t right = u32(s.bounds_rect(c).right());
-	civ3::direct<fill_row_16>(c, civ3::gaddr<void>(to), u32(colour), s32(right * bottom));
+	civ3::direct<fill_row_16>(c, to, u32(colour), s32(right * bottom));
 	return s.unlock(c, 1);
 }
 
@@ -305,7 +305,7 @@ uint32_t fill_all_16(rc::Cpu& c, Surface s, int32_t colour) {
 // in eax: the pair, or with no pairs to store, half the count.
 uint32_t fill_row_16(rc::Cpu& c, civ3::gaddr<void> to, uint32_t colour, int32_t count) {
 	const uint32_t pair = (colour & 0xffff) << 16 | (colour & 0xffff);
-	uint32_t at = to.addr;
+	civ3::gaddr<void> at = to;
 	if (count & 1) {
 		civ3::Bytes(c, at).at<uint16_t>(0) = static_cast<uint16_t>(colour);
 		at += 2;
@@ -326,9 +326,9 @@ uint32_t fill_8(rc::Cpu& c, Surface s, Rect rect, int32_t colour) {
 	constexpr uint32_t depth = 0x20;
 	const Rect r = civ3::Frame(c).local<Rect>(depth);
 	copy(r, rect);
-	const uint32_t clip = s.clip_rect_at(c, depth).addr;
-	if (!civ3::platform_at<platform::rect::intersect>(c, depth, r.addr, r.addr, clip)) return 0;
-	uint32_t to = s.pixel8_at(c, depth, u32(r.left()), u32(r.top()));
+	const Rect clip = s.clip_rect_at(c, depth);
+	if (!civ3::platform_at<platform::rect::intersect>(c, depth, civ3::to_platform(r), civ3::to_platform(r), civ3::to_platform(clip))) return 0;
+	gaddr<uint8_t> to = s.pixel8_at(c, depth, u32(r.left()), u32(r.top())).as<uint8_t>();
 	if (!to) return 0;
 	const uint32_t rows = u32(r.bottom()) - u32(r.top());
 	const uint32_t width = u32(r.right()) - u32(r.left());
@@ -348,11 +348,11 @@ uint32_t fill_8(rc::Cpu& c, Surface s, Rect rect, int32_t colour) {
 // bottom times its right rounded up to dwords, from the pixels on; otherwise
 // the clip through slot 0x44.
 uint32_t fill_all_8(rc::Cpu& c, Surface s, int32_t colour) {
-	const uint32_t bounds = s.bounds_rect(c).addr;
-	const uint32_t clip = s.clip_rect(c).addr;
-	if (!platform::rect::equal(c, clip, bounds))
+	const Rect bounds = s.bounds_rect(c);
+	const Rect clip = s.clip_rect(c);
+	if (!platform::rect::equal(c, civ3::to_platform(clip), civ3::to_platform(bounds)))
 		return s.fill(c, s.clip_rect(c), colour);
-	const uint32_t to = s.bits8(c);
+	const civ3::gaddr<uint8_t> to = s.bits8(c);
 	const uint32_t bottom = u32(s.bounds_rect(c).bottom());
 	const uint32_t right = u32(s.bounds_rect(c).right());
 	const uint32_t quads = ((right >> 2) + ((right & 3) != 0 ? 1 : 0)) * bottom;
@@ -381,7 +381,7 @@ namespace {
 template <class P>
 uint32_t bresenham(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, P pixel) {
 	constexpr uint32_t size = sizeof(P);
-	const auto put = [&](uint32_t at) { civ3::Bytes(c, at).at<P>(0) = pixel; };
+	const auto put = [&](civ3::gaddr<uint8_t> at) { civ3::Bytes(c, at).at<P>(0) = pixel; };
 	if (x1 < x0) {
 		std::swap(x0, x1);
 		std::swap(y0, y1);
@@ -399,7 +399,7 @@ uint32_t bresenham(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, in
 	// The first pixel's address, by the pitch and then `bits`.
 	const auto first = [&] {
 		const uint32_t row = pitch();
-		const uint32_t pixels = size == 1 ? s.bits8_at(c, depth) : s.bits16_at(c, depth);
+		const civ3::gaddr<uint8_t> pixels = size == 1 ? s.bits8_at(c, depth) : s.bits16_at(c, depth).as<uint8_t>();
 		return pixels + size * (row * u32(y) + u32(x));
 	};
 	if (y0 < y1) {
@@ -417,7 +417,7 @@ uint32_t bresenham(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, in
 				x = add(x, 1);
 			}
 			if (x >= right || y >= bottom) return done();
-			uint32_t to = first();
+			civ3::gaddr<uint8_t> to = first();
 			put(to);
 			if (x1 >= right) x1 = sub(right, 1);
 			if (x >= x1) return done();
@@ -448,7 +448,7 @@ uint32_t bresenham(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, in
 			y = add(y, 1);
 		}
 		if (x >= right || y >= bottom) return done();
-		uint32_t to = first();
+		civ3::gaddr<uint8_t> to = first();
 		put(to);
 		if (y1 >= bottom) y1 = sub(bottom, 1);
 		if (y >= y1) return done();
@@ -483,7 +483,7 @@ uint32_t bresenham(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, in
 			x = add(x, 1);
 		}
 		if (x >= right || y < top) return done();
-		uint32_t to = first();
+		civ3::gaddr<uint8_t> to = first();
 		put(to);
 		if (x1 >= right) x1 = sub(right, 1);
 		if (x >= x1) return done();
@@ -514,7 +514,7 @@ uint32_t bresenham(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, in
 		y = sub(y, 1);
 	}
 	if (x >= right || y < top) return done();
-	uint32_t to = first();
+	civ3::gaddr<uint8_t> to = first();
 	put(to);
 	if (y1 < top) y1 = top;
 	if (y <= y1) return done();
@@ -538,7 +538,7 @@ uint32_t bresenham(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, in
 
 // The 16-bit line: a vertical or horizontal one by its own kernel, else
 // Bresenham's.
-uint32_t line_16(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour) {
+civ3::Word line_16(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour) {
 	if (x0 == x1) return civ3::direct<vline_16>(c, s, x0, y0, y1, colour);
 	if (y0 == y1) return civ3::direct<hline_16>(c, s, x0, x1, y0, colour);
 	to_pixel(c, s, colour);
@@ -546,7 +546,7 @@ uint32_t line_16(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int3
 }
 
 // The 8-bit line, as the 16-bit one of the colour's low byte, an index.
-uint32_t line_8(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour) {
+civ3::Word line_8(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t colour) {
 	if (x0 == x1) return civ3::direct<vline_8>(c, s, x0, y0, y1, colour);
 	if (y0 == y1) return civ3::direct<hline_8>(c, s, x0, x1, y0, colour);
 	return bresenham(c, s, x0, y0, x1, y1, static_cast<uint8_t>(colour));
@@ -556,23 +556,23 @@ uint32_t line_8(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, int32
 // the clip, which it asks for at each test. None where x0 is x1. What the
 // original leaves in eax where it draws nothing: the clip's address, or
 // with no first pixel, null.
-uint32_t hline_16(rc::Cpu& c, Surface s, int32_t x0, int32_t x1, int32_t y, int32_t colour) {
+civ3::Word hline_16(rc::Cpu& c, Surface s, int32_t x0, int32_t x1, int32_t y, int32_t colour) {
 	const auto clip = [&] { return s.clip_rect(c); };
 	Rect r = clip();
-	if (y < r.top()) return r.addr;
+	if (y < r.top()) return r;
 	r = clip();
-	if (y >= r.bottom()) return r.addr;
-	if (x0 == x1) return r.addr;
+	if (y >= r.bottom()) return r;
+	if (x0 == x1) return r;
 	to_pixel(c, s, colour);
 	const uint32_t pixel = u32(colour) & 0xffff;
 	if (x0 > x1) std::swap(x0, x1);
 	r = clip();
-	if (x0 >= r.right()) return r.addr;
+	if (x0 >= r.right()) return r;
 	r = clip();
-	if (x1 < r.left()) return r.addr;
+	if (x1 < r.left()) return r;
 	if (x0 < clip().left()) x0 = clip().left();
 	if (x1 >= clip().right()) x1 = sub(clip().right(), 1);
-	uint32_t to = s.pixel16(c, u32(x0), u32(y));
+	gaddr<uint8_t> to = s.pixel16(c, u32(x0), u32(y)).as<uint8_t>();
 	if (!to) return 0;
 	const int32_t n = add(sub(x1, x0), 1);
 	if (n > 0) {
@@ -585,51 +585,51 @@ uint32_t hline_16(rc::Cpu& c, Surface s, int32_t x0, int32_t x1, int32_t y, int3
 // A vertical 16-bit line from y0 to y1 in column x, both ends drawn, within
 // the clip, as hline_16. None where y0 is y1, which the original leaves in
 // eax.
-uint32_t vline_16(rc::Cpu& c, Surface s, int32_t x, int32_t y0, int32_t y1, int32_t colour) {
+civ3::Word vline_16(rc::Cpu& c, Surface s, int32_t x, int32_t y0, int32_t y1, int32_t colour) {
 	const auto clip = [&] { return s.clip_rect(c); };
 	Rect r = clip();
-	if (x < r.left()) return r.addr;
+	if (x < r.left()) return r;
 	r = clip();
-	if (x >= r.right()) return r.addr;
+	if (x >= r.right()) return r;
 	if (y0 == y1) return u32(y1);
 	to_pixel(c, s, colour);
 	const uint16_t pixel = static_cast<uint16_t>(colour);
 	if (y0 > y1) std::swap(y0, y1);
 	r = clip();
-	if (y0 >= r.bottom()) return r.addr;
+	if (y0 >= r.bottom()) return r;
 	r = clip();
-	if (y1 < r.top()) return r.addr;
+	if (y1 < r.top()) return r;
 	if (y0 < clip().top()) y0 = clip().top();
 	if (y1 >= clip().bottom()) y1 = sub(clip().bottom(), 1);
-	uint32_t to = s.pixel16(c, u32(x), u32(y0));
+	gaddr<uint8_t> to = s.pixel16(c, u32(x), u32(y0)).as<uint8_t>();
 	if (!to) return 0;
 	const uint32_t step = 2 * s.get_pitch(c);
 	// The original's `loop`, which runs at least once.
 	uint32_t n = u32(y1) - u32(y0) + 1;
 	do {
 		civ3::Bytes(c, to).at<uint16_t>(0) = pixel;
-		to += step;
+		to += static_cast<int32_t>(step);
 	} while (--n != 0);
 	return s.unlock(c, 1);
 }
 
 // A horizontal 8-bit line, as hline_16 of the colour's low byte, an index,
 // and its first pixel's address through slot 0x14.
-uint32_t hline_8(rc::Cpu& c, Surface s, int32_t x0, int32_t x1, int32_t y, int32_t colour) {
+civ3::Word hline_8(rc::Cpu& c, Surface s, int32_t x0, int32_t x1, int32_t y, int32_t colour) {
 	const auto clip = [&] { return s.clip_rect(c); };
 	Rect r = clip();
-	if (y < r.top()) return r.addr;
+	if (y < r.top()) return r;
 	r = clip();
-	if (y >= r.bottom()) return r.addr;
-	if (x0 == x1) return r.addr;
+	if (y >= r.bottom()) return r;
+	if (x0 == x1) return r;
 	if (x0 > x1) std::swap(x0, x1);
 	r = clip();
-	if (x0 >= r.right()) return r.addr;
+	if (x0 >= r.right()) return r;
 	r = clip();
-	if (x1 < r.left()) return r.addr;
+	if (x1 < r.left()) return r;
 	if (x0 < clip().left()) x0 = clip().left();
 	if (x1 >= clip().right()) x1 = sub(clip().right(), 1);
-	uint32_t to = s.pixel8(c, u32(x0), u32(y));
+	gaddr<uint8_t> to = s.pixel8(c, u32(x0), u32(y)).as<uint8_t>();
 	if (!to) return 0;
 	const uint32_t pixel = u32(colour) & 0xff;
 	const int32_t n = add(sub(x1, x0), 1);
@@ -643,21 +643,21 @@ uint32_t hline_8(rc::Cpu& c, Surface s, int32_t x0, int32_t x1, int32_t y, int32
 // A vertical 8-bit line, as vline_16 of the colour's low byte, its first
 // pixel's address through slot 0x14; where y0 is y1, the clip's address is
 // what the original leaves in eax.
-uint32_t vline_8(rc::Cpu& c, Surface s, int32_t x, int32_t y0, int32_t y1, int32_t colour) {
+civ3::Word vline_8(rc::Cpu& c, Surface s, int32_t x, int32_t y0, int32_t y1, int32_t colour) {
 	const auto clip = [&] { return s.clip_rect(c); };
 	Rect r = clip();
-	if (x < r.left()) return r.addr;
+	if (x < r.left()) return r;
 	r = clip();
-	if (x >= r.right()) return r.addr;
-	if (y0 == y1) return r.addr;
+	if (x >= r.right()) return r;
+	if (y0 == y1) return r;
 	if (y0 > y1) std::swap(y0, y1);
 	r = clip();
-	if (y0 >= r.bottom()) return r.addr;
+	if (y0 >= r.bottom()) return r;
 	r = clip();
-	if (y1 < r.top()) return r.addr;
+	if (y1 < r.top()) return r;
 	if (y0 < clip().top()) y0 = clip().top();
 	if (y1 >= clip().bottom()) y1 = sub(clip().bottom(), 1);
-	uint32_t to = s.pixel8(c, u32(x), u32(y0));
+	gaddr<uint8_t> to = s.pixel8(c, u32(x), u32(y0)).as<uint8_t>();
 	if (!to) return 0;
 	const uint32_t step = s.get_pitch(c);
 	const uint8_t pixel = static_cast<uint8_t>(colour);
@@ -665,7 +665,7 @@ uint32_t vline_8(rc::Cpu& c, Surface s, int32_t x, int32_t y0, int32_t y1, int32
 	uint32_t n = u32(y1) - u32(y0) + 1;
 	do {
 		civ3::Bytes(c, to).at<uint8_t>(0) = pixel;
-		to += step;
+		to += static_cast<int32_t>(step);
 	} while (--n != 0);
 	return s.unlock(c, 1);
 }
@@ -708,7 +708,7 @@ struct Tint {
 		mixed_blue = (blue * mix) >> 8;
 	}
 
-	void blend(uint32_t at) const {
+	void blend(civ3::gaddr<uint8_t> at) const {
 		const uint32_t pr = red_of(civ3::Bytes(c, at).at<uint16_t>(0).get());
 		const uint32_t pg = green_of(civ3::Bytes(c, at).at<uint16_t>(0).get());
 		const uint32_t r = u32(((s32(pr) * keep) >> 8) + mixed_red) & 0xff;
@@ -722,12 +722,12 @@ struct Tint {
 // The rectangle of slot 0x48's 16-bit kernel: `rect`, or
 // the bounds where it is null, clipped, in the local at `depth` where the
 // originals' frames have it; the address of its first pixel, or null.
-uint32_t clipped_16(rc::Cpu& c, Surface s, Rect& rect, Rect r, uint32_t depth) {
+civ3::gaddr<uint8_t> clipped_16(rc::Cpu& c, Surface s, Rect& rect, Rect r, uint32_t depth) {
 	if (!rect) rect = s.bounds_rect(c);
 	copy(r, rect);
-	const uint32_t clip = s.clip_rect_at(c, depth).addr;
-	if (!civ3::platform_at<platform::rect::intersect>(c, depth, r.addr, r.addr, clip)) return 0;
-	return s.pixel16_at(c, depth, u32(r.left()), u32(r.top()));
+	const Rect clip = s.clip_rect_at(c, depth);
+	if (!civ3::platform_at<platform::rect::intersect>(c, depth, civ3::to_platform(r), civ3::to_platform(r), civ3::to_platform(clip))) return nullptr;
+	return s.pixel16_at(c, depth, u32(r.left()), u32(r.top())).as<uint8_t>();
 }
 
 } // namespace
@@ -736,7 +736,7 @@ uint32_t tint_16(rc::Cpu& c, Surface s, Rect rect, int32_t colour, int32_t perce
 	to_pixel(c, s, colour);
 	constexpr uint32_t depth = 0x10;
 	const Rect r = civ3::Frame(c).local<Rect>(depth);
-	uint32_t to = clipped_16(c, s, rect, r, depth);
+	civ3::gaddr<uint8_t> to = clipped_16(c, s, rect, r, depth);
 	if (!to) return 0;
 	const uint32_t rows = u32(r.bottom()) - u32(r.top());
 	const int32_t width = sub(r.right(), r.left());
@@ -769,10 +769,10 @@ uint32_t shade_16(rc::Cpu& c, Surface s, Rect rect, Surface from, int32_t level,
 	const uint32_t base = (15u - blit::ftol(scaled)) << 15;
 	constexpr uint32_t depth = 0x20;
 	const Rect r = civ3::Frame(c).local<Rect>(depth);
-	const uint32_t bounds = s.bounds_rect_at(c, depth).addr;
-	if (!civ3::platform_at<platform::rect::intersect>(c, depth, r.addr, rect.addr, bounds)) return no_pixels;
-	uint32_t to = s.pixel16_at(c, depth, u32(r.left()), u32(r.top()));
-	uint32_t at = from.pixel16_at(c, depth, u32(r.left()), u32(r.top()));
+	const Rect bounds = s.bounds_rect_at(c, depth);
+	if (!civ3::platform_at<platform::rect::intersect>(c, depth, civ3::to_platform(r), civ3::to_platform(rect), civ3::to_platform(bounds))) return no_pixels;
+	gaddr<uint8_t> to = s.pixel16_at(c, depth, u32(r.left()), u32(r.top())).as<uint8_t>();
+	civ3::gaddr<uint8_t> at = from.pixel16_at(c, depth, u32(r.left()), u32(r.top())).as<uint8_t>();
 	const uint32_t width = u32(r.right()) - u32(r.left());
 	const uint32_t rows = u32(r.bottom()) - u32(r.top());
 	// Both surfaces' rows skip what this one's pitch leaves.
@@ -814,9 +814,9 @@ uint32_t replace_16(rc::Cpu& c, Surface s, int32_t x, int32_t y, int32_t width, 
 	r.top() = y;
 	r.right() = add(x, width);
 	r.bottom() = add(y, height);
-	const uint32_t clip = s.clip_rect_at(c, depth).addr;
-	if (!civ3::platform_at<platform::rect::intersect>(c, depth, r.addr, clip, r.addr)) return 0;
-	uint32_t at = s.pixel16_at(c, depth, u32(r.left()), u32(r.top()));
+	const Rect clip = s.clip_rect_at(c, depth);
+	if (!civ3::platform_at<platform::rect::intersect>(c, depth, civ3::to_platform(r), civ3::to_platform(clip), civ3::to_platform(r))) return 0;
+	civ3::gaddr<uint8_t> at = s.pixel16_at(c, depth, u32(r.left()), u32(r.top())).as<uint8_t>();
 	if (!at) return not_locked;
 	const uint32_t w = u32(r.right()) - u32(r.left()), rows = u32(r.bottom()) - u32(r.top());
 	const uint32_t skip = 2 * (u32(s.pitch()) - w);
@@ -842,9 +842,9 @@ uint32_t replace_8(rc::Cpu& c, Surface s, int32_t x, int32_t y, int32_t width, i
 	r.top() = y;
 	r.right() = add(x, width);
 	r.bottom() = add(y, height);
-	const uint32_t clip = s.clip_rect_at(c, depth).addr;
-	if (!civ3::platform_at<platform::rect::intersect>(c, depth, r.addr, clip, r.addr)) return 0;
-	uint32_t at = s.pixel8_at(c, depth, u32(r.left()), u32(r.top()));
+	const Rect clip = s.clip_rect_at(c, depth);
+	if (!civ3::platform_at<platform::rect::intersect>(c, depth, civ3::to_platform(r), civ3::to_platform(clip), civ3::to_platform(r))) return 0;
+	civ3::gaddr<uint8_t> at = s.pixel8_at(c, depth, u32(r.left()), u32(r.top())).as<uint8_t>();
 	if (!at) return not_locked;
 	const uint32_t w = u32(r.right()) - u32(r.left()), rows = u32(r.bottom()) - u32(r.top());
 	const uint32_t skip = u32(s.pitch()) - w;
@@ -854,7 +854,7 @@ uint32_t replace_8(rc::Cpu& c, Surface s, int32_t x, int32_t y, int32_t width, i
 		uint32_t k = w;
 		do {
 			if (civ3::Bytes(c, at).at<uint8_t>(0).get() == was) civ3::Bytes(c, at).at<uint8_t>(0) = now;
-			++at;
+			at += 1;
 		} while (--k != 0);
 		at += skip;
 	} while (--row != 0);
@@ -871,18 +871,18 @@ uint32_t remap(rc::Cpu& c, Surface s, Rect rect, civ3::gaddr<const uint8_t> tabl
 
 uint32_t remap_8(rc::Cpu& c, Surface s, int32_t left, int32_t top, int32_t right, int32_t bottom,
                  civ3::gaddr<const uint8_t> table) {
-	if (!table.addr) return no_argument;
+	if (!table) return no_argument;
 	constexpr uint32_t depth = 0x18;
 	const Rect r = civ3::Frame(c).local<Rect>(depth);
 	r.left() = left;
 	r.top() = top;
 	r.right() = right;
 	r.bottom() = bottom;
-	const uint32_t clip = s.clip_rect_at(c, depth).addr;
-	if (!civ3::platform_at<platform::rect::intersect>(c, depth, r.addr, r.addr, clip)) return 0;
+	const Rect clip = s.clip_rect_at(c, depth);
+	if (!civ3::platform_at<platform::rect::intersect>(c, depth, civ3::to_platform(r), civ3::to_platform(r), civ3::to_platform(clip))) return 0;
 	const uint32_t width = u32(r.right()) - u32(r.left()), rows = u32(r.bottom()) - u32(r.top());
 	const uint32_t skip = s.get_pitch_at(c, depth) - width;
-	uint32_t at = s.pixel_at(c, depth, u32(r.left()), u32(r.top()));
+	civ3::gaddr<uint8_t> at = s.pixel_at(c, depth, u32(r.left()), u32(r.top())).as<uint8_t>();
 	if (!at) return not_locked;
 	uint32_t row = rows;
 	do {
@@ -890,7 +890,7 @@ uint32_t remap_8(rc::Cpu& c, Surface s, int32_t left, int32_t top, int32_t right
 		do {
 			const uint8_t index = civ3::Bytes(c, at).at<uint8_t>(0);
 			civ3::Bytes(c, at).at<uint8_t>(0) = civ3::Bytes(c, table).at<uint8_t>(index).get();
-			++at;
+			at += 1;
 		} while (--k != 0);
 		at += skip;
 	} while (--row != 0);
@@ -908,7 +908,7 @@ namespace {
 template <class Blit> uint32_t through_sprite(rc::Cpu& c, Surface s, Blit blit) {
 	constexpr uint32_t depth = 0x5c;
 	const Sprite sprite = civ3::Frame(c).local<Sprite>(depth);
-	civ3::direct_at<sprite::construct>(c, depth, sprite, 0);
+	civ3::direct_at<sprite::construct>(c, depth, sprite, nullptr);
 	sprite.bits() = s.bits().get();
 	sprite.pixels().set(s.lock_pixels_at(c, depth));
 	sprite.flags() = 0;
@@ -917,7 +917,7 @@ template <class Blit> uint32_t through_sprite(rc::Cpu& c, Surface s, Blit blit) 
 	sprite.height() = s32(s.get_height_at(c, depth));
 	sprite.palette().set(s.palette());
 	sprite.key() = s32(s.clear_colour());
-	const uint32_t palette = s.get_palette_at(c, depth);
+	const civ3::gaddr<Palette> palette = s.get_palette_at(c, depth);
 	const uint32_t result = blit(depth, sprite, palette);
 	s.unlock_at(c, depth, 1);
 	sprite.pixels() = nullptr;
@@ -930,8 +930,8 @@ template <class Blit> uint32_t through_sprite(rc::Cpu& c, Surface s, Blit blit) 
 // Slot 0x84: the surface drawn onto `onto` with its top left corner at (x,
 // y), but where it has its clear colour (sprite slot 0x44's draw).
 uint32_t draw(rc::Cpu& c, Surface s, Surface onto, int32_t x, int32_t y) {
-	return through_sprite(c, s, [&](uint32_t depth, Sprite sprite, uint32_t palette) {
-		return civ3::direct_at<jgl::sprite::draw>(c, depth, sprite, onto, x, y, civ3::gaddr<Palette>(palette));
+	return through_sprite(c, s, [&](uint32_t depth, Sprite sprite, civ3::gaddr<Palette> palette) {
+		return civ3::direct_at<jgl::sprite::draw>(c, depth, sprite, onto, x, y, palette);
 	});
 }
 

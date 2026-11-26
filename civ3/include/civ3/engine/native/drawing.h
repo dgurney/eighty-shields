@@ -7,7 +7,7 @@
 namespace civ3::engine {
 
 civ3::Palette palette_construct(rc::Cpu& c, civ3::Palette p);
-void palette_assign(rc::Cpu& c, uint32_t unused_self, uint32_t unused_arg_0);
+void palette_assign(rc::Cpu& c, Palette unused_self, Palette unused_arg_0);
 void palette_release(rc::Cpu& c, civ3::Palette p);
 uint32_t palette_make(rc::Cpu& c, civ3::Palette p);
 uint32_t palette_present(rc::Cpu& c, civ3::Palette p);
@@ -44,7 +44,7 @@ uint32_t surface_fill(rc::Cpu& c, Surface s, uint32_t x, uint32_t y, uint32_t wi
                                    uint32_t height, uint32_t colour);
 void surface_clear(rc::Cpu& c, Surface s, uint32_t colour);
 uint32_t surface_fill_pattern(rc::Cpu& c, Surface s, Clip rect, Surface pattern,
-                                           uint32_t percent, uint32_t lookup);
+                                           uint32_t percent, gaddr<const uint8_t> lookup);
 civ3::ResultInAl surface_pixel_format_set(rc::Cpu& c, Surface s);
 civ3::ResultInAl surface_set_pixel_format_set(rc::Cpu& c, Surface s, uint8_t format_set);
 

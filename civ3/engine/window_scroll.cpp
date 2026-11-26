@@ -5,33 +5,33 @@
 namespace civ3::engine {
 
 void window_scroll_v_to(rc::Cpu& c, Window window, int32_t position) {
-	const uint32_t bar = window.scroll_v();
-	if (bar) civ3::direct<civ3::ui::scroll_bar_set_position>(c, civ3::ScrollBar(c, bar), position);
+	const ScrollBar bar = window.scroll_v()->as<ScrollBar>();
+	if (bar) civ3::direct<civ3::ui::scroll_bar_set_position>(c, bar, position);
 }
 
 void window_scroll_h_to(rc::Cpu& c, Window window, int32_t position) {
-	const uint32_t bar = window.scroll_h();
-	if (bar) civ3::direct<civ3::ui::scroll_bar_set_position>(c, civ3::ScrollBar(c, bar), position);
+	const ScrollBar bar = window.scroll_h()->as<ScrollBar>();
+	if (bar) civ3::direct<civ3::ui::scroll_bar_set_position>(c, bar, position);
 }
 
 void window_scroll_v_range(rc::Cpu& c, Window window, int32_t minimum, int32_t maximum) {
-	const uint32_t bar = window.scroll_v();
-	if (bar) civ3::direct<civ3::ui::scroll_bar_set_range>(c, civ3::ScrollBar(c, bar), minimum, maximum);
+	const ScrollBar bar = window.scroll_v()->as<ScrollBar>();
+	if (bar) civ3::direct<civ3::ui::scroll_bar_set_range>(c, bar, minimum, maximum);
 }
 
 void window_scroll_h_range(rc::Cpu& c, Window window, int32_t minimum, int32_t maximum) {
-	const uint32_t bar = window.scroll_h();
-	if (bar) civ3::direct<civ3::ui::scroll_bar_set_range>(c, civ3::ScrollBar(c, bar), minimum, maximum);
+	const ScrollBar bar = window.scroll_h()->as<ScrollBar>();
+	if (bar) civ3::direct<civ3::ui::scroll_bar_set_range>(c, bar, minimum, maximum);
 }
 
-void window_scroll_v_page(rc::Cpu& c, Window window, int32_t page) {
-	const uint32_t bar = window.scroll_v();
-	if (bar) civ3::ScrollBar(c, bar).page() = page;
+void window_scroll_v_page(rc::Cpu&, Window window, int32_t page) {
+	const ScrollBar bar = window.scroll_v()->as<ScrollBar>();
+	if (bar) bar.page() = page;
 }
 
-void window_scroll_h_page(rc::Cpu& c, Window window, int32_t page) {
-	const uint32_t bar = window.scroll_h();
-	if (bar) civ3::ScrollBar(c, bar).page() = page;
+void window_scroll_h_page(rc::Cpu&, Window window, int32_t page) {
+	const ScrollBar bar = window.scroll_h()->as<ScrollBar>();
+	if (bar) bar.page() = page;
 }
 
 } // namespace civ3::engine

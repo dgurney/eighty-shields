@@ -2,13 +2,17 @@
 
 #include "civ3/guest/native.h"
 
+namespace civ3 {
+struct Sprite;
+}
+
 namespace civ3::engine {
 
 uint32_t engine_start(rc::Cpu& c, gaddr<const char> path, gaddr<const char> title, uint32_t flags, uint32_t resource);
 uint32_t engine_shutdown(rc::Cpu& c);
 uint32_t engine_cursor_metrics(rc::Cpu& c);
 void engine_cursor_sprite_release(rc::Cpu& c);
-uint32_t engine_cursor_sprite_construct(rc::Cpu& c);
+Sprite engine_cursor_sprite_construct(rc::Cpu& c);
 void engine_cursor_sprite_destroy(rc::Cpu& c);
 uint32_t engine_cursor_sprite_at_exit(rc::Cpu& c);
 uint32_t engine_cursor_sprite_init(rc::Cpu& c);

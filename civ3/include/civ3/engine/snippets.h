@@ -26,9 +26,9 @@ using SnippetPicker = Picker;
 namespace civ3 {
 struct TextListStagingLayout {
 	uint8_t pad0[0x18];
-	uint32_t arena;
+	gaddr<struct Arena> arena;
 	uint32_t key;
-	uint32_t text;
+	gaddr<const char> text;
 	uint32_t kind;
 };
 static_assert(offsetof(TextListStagingLayout, text) == 0x20);
@@ -40,7 +40,7 @@ struct TextListStaging : View<TextListStaging, TextListStagingLayout> {
 struct TextListItemLayout {
 	uint32_t next;
 	uint32_t key;
-	uint32_t text;
+	gaddr<void> text;
 	uint32_t kind;
 };
 static_assert(offsetof(TextListItemLayout, text) == 8);

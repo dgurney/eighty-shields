@@ -43,8 +43,8 @@ uint32_t capture(rc::Cpu& c, const civ3::Sprite sprite, const Capture& a) {
 	// The surface stays taken on these returns, as the original leaves it.
 	if (x + width > static_cast<int32_t>(jgl ? jgl.width(c) : 0)) return 3;
 	if (y + height > static_cast<int32_t>(jgl ? jgl.height(c) : 0)) return 3;
-	const JglSprite made(c, civ3::jgl_object_ptr(c)->make_sprite(c, sprite ? sprite.jgl_sprite().addr : 0, a.flags));
-	sprite.jgl_sprite() = made.addr;
+	const JglSprite made(c, civ3::jgl_object_ptr(c)->make_sprite(c, sprite ? sprite.jgl_sprite().ptr() : 0, a.flags));
+	sprite.jgl_sprite() = made;
 	sprite.flags() = a.flags;
 	made.set_key(c, a.index);
 	sprite.height() = height;
@@ -117,7 +117,7 @@ uint32_t capture(rc::Cpu& c, const civ3::Sprite sprite, const Capture& a) {
 	const uint32_t cut_width = static_cast<uint32_t>(sprite.trimmed_width().get());
 	const uint32_t cut_height = static_cast<uint32_t>(sprite.trimmed_height().get());
 	const gaddr<void> buffer = civ3::direct<civ3::crt::malloc>(c, cut_height * cut_width);
-	if (!buffer.addr) {
+	if (!buffer) {
 		civ3::direct<civ3::engine::sprite_release>(c, sprite);
 		return 4;
 	}

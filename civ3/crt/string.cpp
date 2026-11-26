@@ -41,12 +41,12 @@ civ3::gaddr<char> civ3::crt::strncpy_msvc(rc::Cpu& c, gaddr<char> dst, gaddr<con
 	const Bytes in(c, src), out(c, dst);
 	uint32_t s = 0, d = 0;
 	if (!n) return dst;
-	for (; (src.addr + s) & 3; ++s) {
+	for (; civ3::pointer_bits(src + s, 3); ++s) {
 		const uint8_t b = in.at<uint8_t>(s);
 		out.at<uint8_t>(d++) = b;
 		if (!--n) return dst;
 		if (!b) {
-			for (; (dst.addr + d) & 3; --n) {
+			for (; civ3::pointer_bits(dst + d, 3); --n) {
 				out.at<uint8_t>(d++) = 0;
 				if (n == 1) return dst;
 			}

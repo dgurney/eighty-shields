@@ -9,7 +9,7 @@ namespace civ3::engine {
 
 uint32_t engine_sink_paint(rc::Cpu& c, WindowEventSink sink, civ3::UiRect rect);
 uint32_t engine_sink_key(rc::Cpu& c, WindowEventSink sink, uint32_t key, uint32_t down);
-uint32_t engine_sink_timer(rc::Cpu& c, WindowEventSink sink, civ3::EngineTimer timer);
+Word engine_sink_timer(rc::Cpu& c, WindowEventSink sink, civ3::EngineTimer timer);
 void engine_sink_network(rc::Cpu& c, WindowEventSink sink);
 
 uint32_t window_drag(rc::Cpu& c, civ3::Window window, int32_t x, int32_t y);

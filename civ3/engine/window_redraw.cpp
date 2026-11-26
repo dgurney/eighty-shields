@@ -26,7 +26,7 @@ int32_t minus(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<ui
 // The form's surface's clip (its jgl surface's slot 0xd4), which a shown
 // form has: window_create fails without its surface.
 UiRect clip(rc::Cpu& c, Form form) {
-	const WindowSurface surface(c, form.surface().jgl_surface());
+	const WindowSurface surface = form.surface().jgl_surface()->as<WindowSurface>();
 	return surface ? surface.bounds(c) : UiRect(c, 0);
 }
 
@@ -46,7 +46,7 @@ void form_redraw(rc::Cpu& c, Window window, int32_t x, int32_t y, int32_t width,
 // The form's rectangle, or all of its surface's clip, drawn again.
 uint32_t window_redraw_rect(rc::Cpu& c, Form form, UiRect rect, uint32_t) {
 	const UiRect r = rect ? rect : clip(c, form);
-	direct<form_redraw>(c, Window(c, form.addr), r.left(), r.top(), minus(r.right(), r.left()), minus(r.bottom(), r.top()), 0);
+	direct<form_redraw>(c, form.as<Window>(), r.left(), r.top(), minus(r.right(), r.left()), minus(r.bottom(), r.top()), 0);
 	return 0;
 }
 
@@ -55,19 +55,19 @@ uint32_t window_redraw_rect(rc::Cpu& c, Form form, UiRect rect, uint32_t) {
 void window_present(rc::Cpu& c, Form form, uint32_t) {
 	const UiRect first = clip(c, form);
 	const UiRect second = clip(c, form);
-	direct<form_redraw>(c, Window(c, form.addr), 0, 0, minus(second.right(), second.left()), minus(first.bottom(), first.top()), 0);
+	direct<form_redraw>(c, form.as<Window>(), 0, 0, minus(second.right(), second.left()), minus(first.bottom(), first.top()), 0);
 }
 
 // A shown form's surface clip, moved to the screen, presented by jgl
 // (slot 0x30). A form without a jgl surface leaves the rectangle unset in
 // the original; a shown form always has one (window_create).
 uint32_t window_blit(rc::Cpu& c, Form form) {
-	const Window window(c, form.addr);
+	const Window window = form.as<Window>();
 	if (!direct<window_shown>(c, window)) return 0;
 	const Frame frame(c);
 	const UiRect r = frame.local<UiRect>(16);
 	write(r, {});
-	if (const WindowSurface surface{c, form.surface().jgl_surface()}) surface.get_bounds_at(c, 24, r);
+	if (const WindowSurface surface = form.surface().jgl_surface()->as<WindowSurface>()) surface.get_bounds_at(c, 24, r);
 	const Local<int32_t> x = frame.local<int32_t>(24), y = frame.local<int32_t>(20);
 	x.set(0);
 	y.set(0);
@@ -107,7 +107,7 @@ void windows_redraw(rc::Cpu& c, UiRect rect, Window) {
 	for (int32_t i = count - 1; i >= 0; --i) {
 		const Window window = *window_drawing_order(c)[i];
 		if (!direct<window_shown>(c, window)) continue;
-		if (window.style() & Window::child) window.paint_frame(c, rect.addr, -1);
+		if (window.style() & Window::child) window.paint_frame(c, rect, -1);
 		Window(c, window.routing_root()).paint_surface(c, rect);
 	}
 	if (!cursor_sprite(c)) return;

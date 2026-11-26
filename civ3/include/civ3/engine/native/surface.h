@@ -10,11 +10,11 @@ void surface_destruct(rc::Cpu& c, civ3::Surface s);
 uint32_t surface_release(rc::Cpu& c, civ3::Surface s);
 uint32_t surface_width(rc::Cpu& c, civ3::Surface surface);
 
-uint32_t surface_delete(rc::Cpu& c, uint32_t s, uint32_t flags);
+Surface surface_delete(rc::Cpu& c, civ3::Surface s, uint32_t flags);
 uint32_t surface_init(rc::Cpu& c, civ3::Surface s, uint32_t width, uint32_t height, uint32_t bits, uint32_t flags, uint32_t kind, uint32_t unused_arg_5);
 uint32_t surface_create(rc::Cpu& c, civ3::Surface s, uint32_t width, uint32_t height, uint32_t bits);
-uint32_t pcx_read(rc::Cpu& c, civ3::Surface s, uint32_t path, uint32_t given, uint32_t first, uint32_t count, uint32_t flags);
-uint32_t surface_bits16(rc::Cpu& c, civ3::Surface surface);
+uint32_t pcx_read(rc::Cpu& c, civ3::Surface s, gaddr<const char> path, Palette given, uint32_t first, uint32_t count, uint32_t flags);
+gaddr<unsigned short> surface_bits16(rc::Cpu& c, civ3::Surface surface);
 
 } // namespace civ3::engine
 

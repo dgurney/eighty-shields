@@ -8,8 +8,8 @@ namespace civ3::engine {
 civ3::LineRenderer opengl_construct(rc::Cpu& c, civ3::LineRenderer line);
 void opengl_close(rc::Cpu& c, civ3::LineRenderer line);
 void opengl_set_color(rc::Cpu& c, civ3::LineRenderer line, uint32_t pixel);
-void opengl_stipple_on(rc::Cpu& c, uint32_t unused_self);
-void opengl_stipple_off(rc::Cpu& c, uint32_t unused_self);
+void opengl_stipple_on(rc::Cpu& c, LineRenderer unused_self);
+void opengl_stipple_off(rc::Cpu& c, LineRenderer unused_self);
 
 void opengl_destruct(rc::Cpu&, LineRenderer line);
 LineRenderer opengl_delete(rc::Cpu& c, LineRenderer line, uint32_t flags);

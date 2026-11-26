@@ -66,14 +66,14 @@ constexpr uint32_t out_of_memory = 4;
 // The sprite's pixels made for `width` by `height` of `bits`, `bytes` of
 // them counting `counted` pixels, after its old ones are freed; the pixels
 // copied from `from` (`copied` bytes of them) where it is not null.
-uint32_t make(rc::Cpu& c, Sprite s, uint32_t from, uint32_t width, uint32_t height, int32_t bits, uint32_t bytes,
+uint32_t make(rc::Cpu& c, Sprite s, civ3::gaddr<const uint8_t> from, uint32_t width, uint32_t height, int32_t bits, uint32_t bytes,
               uint32_t counted, uint32_t copied) {
 	s.release_pixels(c);
 	s.width() = static_cast<int32_t>(width);
 	s.height() = static_cast<int32_t>(height);
 	s.bits() = bits;
 	s.bytes() = static_cast<int32_t>(bytes);
-	const uint32_t pixels = civ3::direct<jgl::crt::malloc>(c, bytes).addr;
+	const civ3::gaddr<void> pixels = civ3::direct<jgl::crt::malloc>(c, bytes);
 	s.pixels().set(pixels);
 	if (!pixels) return out_of_memory;
 	sprite_pixels(c) += counted;
@@ -88,8 +88,8 @@ uint32_t make(rc::Cpu& c, Sprite s, uint32_t from, uint32_t width, uint32_t heig
 // colour index 0xff.
 Sprite jgl::sprite::construct(rc::Cpu& c, Sprite self, civ3::gaddr<uint32_t> holder) {
 	const Sprite s = self;
-	civ3::direct<jgl::object::construct>(c, Object(c, s.addr));
-	s.holder().set(holder.addr);
+	civ3::direct<jgl::object::construct>(c, s.as<Object>());
+	s.holder().set(holder);
 	s.vtable() = JGL_VTABLE(sprite_vtable);
 	s.unknown_08() = 0;
 	s.palette() = nullptr;
@@ -102,7 +102,7 @@ Sprite jgl::sprite::construct(rc::Cpu& c, Sprite self, civ3::gaddr<uint32_t> hol
 	s.pitch() = 0;
 	s.width() = 0;
 	s.height() = 0;
-	platform::sync::initialize(c, s.lock().addr);
+	platform::sync::initialize(c, civ3::to_platform(s.lock().ptr()));
 	return s;
 }
 
@@ -114,22 +114,22 @@ void jgl::sprite::destruct(rc::Cpu& c, Sprite self) {
 	const Sprite s = self;
 	s.vtable() = JGL_VTABLE(sprite_vtable);
 	if (s.holder()) *s.holder() = 0;
-	platform::sync::destroy(c, s.lock().addr);
+	platform::sync::destroy(c, civ3::to_platform(s.lock().ptr()));
 	civ3::direct<jgl::sprite::free_pixels>(c, s);
-	civ3::direct<jgl::object::destruct>(c, Object(c, s.addr));
+	civ3::direct<jgl::object::destruct>(c, s.as<Object>());
 }
 
 // Slot 0x00: destroyed, and freed for bit 0 of `flags`.
 Sprite jgl::sprite::delete_object(rc::Cpu& c, Sprite self, uint32_t flags) {
 	civ3::direct<jgl::sprite::destruct>(c, self);
-	if (flags & 1) civ3::direct<jgl::crt::operator_delete>(c, self.addr);
+	if (flags & 1) civ3::direct<jgl::crt::operator_delete>(c, self.ptr());
 	return self;
 }
 
 // Slot 0x08: its pixels and its rows' runs freed, and the counts taken back.
 uint32_t jgl::sprite::free_pixels(rc::Cpu& c, Sprite self) {
 	const Sprite s = self;
-	if (const uint32_t pixels = s.pixels().get()) {
+	if (const gaddr<void> pixels = s.pixels().get()) {
 		const uint32_t width = static_cast<uint32_t>(s.width().get()), height = static_cast<uint32_t>(s.height().get());
 		sprite_pixels(c) -= height * width;
 		civ3::direct<jgl::crt::free>(c, pixels);
@@ -138,7 +138,7 @@ uint32_t jgl::sprite::free_pixels(rc::Cpu& c, Sprite self) {
 	// What the original leaves in eax: the runs' pointer, 0, or what freeing
 	// them returned.
 	uint32_t result = 0;
-	if (const uint32_t runs = s.runs().get()) {
+	if (const gaddr<void> runs = s.runs().get()) {
 		result = civ3::direct<jgl::crt::free>(c, runs);
 		s.runs() = nullptr;
 	}
@@ -171,7 +171,7 @@ Sprite jgl::sprite::copy(rc::Cpu& c, Sprite self, Sprite from) {
 	s.bits() = from.bits().get();
 	const uint32_t bytes = static_cast<uint32_t>(from.bytes().get());
 	s.bytes() = from.bytes().get();
-	const uint32_t pixels = civ3::direct<jgl::crt::malloc>(c, bytes).addr;
+	const civ3::gaddr<void> pixels = civ3::direct<jgl::crt::malloc>(c, bytes);
 	s.pixels().set(pixels);
 	civ3::Bytes(c, pixels).copy_forward(c, civ3::Bytes(from.pixels()), bytes);
 	return s;
@@ -183,13 +183,13 @@ Sprite jgl::sprite::copy(rc::Cpu& c, Sprite self, Sprite from) {
 uint32_t jgl::sprite::make_8(rc::Cpu& c, Sprite self, civ3::gaddr<const uint8_t> pixels, uint32_t width,
                              uint32_t height, uint32_t, uint32_t) {
 	const uint32_t size = width * height;
-	return make(c, self, pixels.addr, width, height, 8, size, size, size);
+	return make(c, self, pixels, width, height, 8, size, size, size);
 }
 
 uint32_t jgl::sprite::make_16(rc::Cpu& c, Sprite self, civ3::gaddr<const uint8_t> pixels, uint32_t width,
                               uint32_t height, uint32_t, uint32_t) {
 	const uint32_t size = width * height;
-	return make(c, self, pixels.addr, width, height, 16, 2 * size, size, size);
+	return make(c, self, pixels, width, height, 16, 2 * size, size, size);
 }
 
 // Slot 0x04: the sprite made of 8 or 16 bits from `pixels`, and given
@@ -220,7 +220,7 @@ int32_t jgl::sprite::set_key(rc::Cpu&, Sprite self, int32_t key) {
 	self.key() = static_cast<int32_t>(key);
 	return key;
 }
-civ3::gaddr<uint8_t> jgl::sprite::pixel_data(rc::Cpu&, Sprite self) { return self.pixels().get(); }
+civ3::gaddr<uint8_t> jgl::sprite::pixel_data(rc::Cpu&, Sprite self) { return self.pixels().get().as<uint8_t>(); }
 int32_t jgl::sprite::bit_depth(rc::Cpu&, Sprite self) { return self.bits(); }
 int32_t jgl::sprite::pitch(rc::Cpu&, Sprite self) { return self.pitch(); }
 int32_t jgl::sprite::width(rc::Cpu&, Sprite self) { return self.width(); }

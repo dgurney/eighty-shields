@@ -18,21 +18,13 @@
 #include "civ3/guest/override.h"
 #include "platform/process.h"
 
-namespace {
-
-using ElementFunction = civ3::Code<void(civ3::gaddr<void>), civ3::Convention::thiscall>;
-using VirtualBaseConstructor = civ3::Code<void(civ3::gaddr<void>, uint32_t), civ3::Convention::thiscall>;
-
-} // namespace
-
 // `eh vector destructor iterator'(array, element size, count, destructor):
 // destroys the elements from the last to the first. The count is signed,
 // and none is destroyed for one below 1.
 void civ3::crt::eh_vector_destructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count,
-                                              uint32_t dtor) {
+                                              ElementFunction destroy) {
 	// The original decrements the count until it is negative: a count of
 	// INT_MIN wraps to INT_MAX first.
-	const ElementFunction destroy(dtor);
 	const Bytes elements(c, array);
 	for (uint32_t n = static_cast<uint32_t>(count) - 1; static_cast<int32_t>(n) >= 0; --n)
 		destroy(c, (elements + n * size).ptr());
@@ -44,8 +36,7 @@ void civ3::crt::eh_vector_destructor_iterator(rc::Cpu& c, gaddr<void> array, uin
 // last; the count is signed, and none is constructed for one below 1.
 // Returns the count of the elements constructed.
 uint32_t civ3::crt::eh_vector_constructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count,
-                                                   uint32_t ctor, uint32_t) {
-	const ElementFunction construct(ctor);
+                                                   ElementFunction construct, ElementFunction) {
 	Bytes element(c, array);
 	int32_t index = 0;
 	for (; index < count; element = element + size, ++index)
@@ -58,8 +49,7 @@ uint32_t civ3::crt::eh_vector_constructor_iterator(rc::Cpu& c, gaddr<void> array
 // constructor takes 1 on the stack, the flag that it constructs the virtual
 // bases too (0x0064bdea, `push edi` with edi 1).
 uint32_t civ3::crt::eh_vector_vb_constructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count,
-                                                      uint32_t ctor, uint32_t) {
-	const VirtualBaseConstructor construct(ctor);
+                                                      VirtualBaseConstructor construct, ElementFunction) {
 	Bytes element(c, array);
 	int32_t index = 0;
 	for (; index < count; element = element + size, ++index)

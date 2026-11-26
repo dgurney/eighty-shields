@@ -13,9 +13,9 @@ civ3::Animation animation_base_construct(rc::Cpu& c, civ3::Animation a);
 void flc_player_destruct(rc::Cpu& c, civ3::FlcPlayer player);
 void animation_base_destruct(rc::Cpu& c, Animation animation);
 void animation_info_destruct(rc::Cpu& c, AnimationInfo info);
-uint32_t animation_list_delete(rc::Cpu& c, uint32_t self, uint32_t flags);
-uint32_t unit_art_palettes_delete(rc::Cpu& c, uint32_t self, uint32_t flags);
-uint32_t unit_art_sheets_delete(rc::Cpu& c, uint32_t self, uint32_t flags);
+DwordList animation_list_delete(rc::Cpu& c, DwordList self, uint32_t flags);
+DwordList unit_art_palettes_delete(rc::Cpu& c, DwordList self, uint32_t flags);
+DwordList unit_art_sheets_delete(rc::Cpu& c, DwordList self, uint32_t flags);
 
 Animation animation_delete(rc::Cpu&, Animation, uint32_t flags);
 FlcPlayer flc_player_delete(rc::Cpu&, FlcPlayer, uint32_t flags);

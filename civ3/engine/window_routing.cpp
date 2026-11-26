@@ -37,7 +37,7 @@ constexpr uint32_t no_double_click = 0x200;
 // kept as the one that holds the pointer (the alternate's if `alternate`).
 void press(rc::Cpu& c, Window window, uint32_t alternate) {
 	civ3::direct<civ3::engine::window_register>(c, window);
-	if (const uint32_t parent = window.parent()) Window(c, parent).focus(c, civ3::gaddr<Window>(window.addr));
+	if (const Window parent = window.parent()->as<Window>()) parent.focus(c, window.as<Window>());
 	const WindowSystemState state = window_system(c);
 	(alternate ? state.secondary_hovered_window() : state.hovered_window()) = window;
 	(alternate ? state.hovered_window() : state.secondary_hovered_window()) = nullptr;
@@ -75,11 +75,12 @@ uint32_t window_route_key(rc::Cpu& c, Window window, uint32_t key, uint32_t down
 // from the ring of the last ten.
 uint32_t key_sequence_differs(rc::Cpu& c, gaddr<const char> text, int32_t n) {
 	const Bytes expected(c, text);
-	const uint32_t start = typed_keys(c).addr;
+	const gaddr<uint8_t> start = typed_keys(c).ptr();
 	gaddr<uint8_t> typed = typed_key_cursor(c).get();
 	for (; n > 0; --n) {
 		if (deref(c, typed).get() != expected.at<uint8_t>(static_cast<uint32_t>(n) - 1).get()) return 1;
-		if (--typed.addr < start) typed.addr = start + 9;
+		typed -= 1;
+		if (typed < start) typed = start + 9;
 	}
 	return 0;
 }
@@ -94,12 +95,12 @@ void window_character(rc::Cpu& c, Window window, uint8_t ch) {
 		if (direct<window_shown>(c, debug)) direct<ui::window_close>(c, debug);
 		else direct<ui::window_open>(c, debug, 0);
 	}
-	const uint32_t start = typed_keys(c).addr;
-	const uint32_t next = typed_key_cursor(c).get() + 1;
+	const gaddr<uint8_t> start = typed_keys(c).ptr();
+	const gaddr<uint8_t> next = typed_key_cursor(c).get() + 1;
 	typed_key_cursor(c).set(next >= start + 10 ? start : next);
 	const uint32_t signed_ch = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(ch)));
-	for (const uint32_t bar : {window.scroll_v().get(), window.scroll_h().get()}) {
-		if (bar && Window(c, bar).key_down(c, signed_ch, static_cast<int32_t>(window_last_key(c).get()))) return;
+	for (const Window bar : {*window.scroll_v(), *window.scroll_h()}) {
+		if (bar && bar.key_down(c, signed_ch, static_cast<int32_t>(window_last_key(c).get()))) return;
 	}
 	direct<window_key_down>(c, window, signed_ch, window_last_key(c).get());
 }
@@ -119,7 +120,7 @@ void window_route_move(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32
 		return;
 	}
 	window_system(c).handling() = window;
-	if (const Code<void(uint32_t, uint32_t)> callback(window.unknown_238().get()); callback) callback(c, x, y);
+	if (const Code<void(uint32_t, uint32_t)> callback = window.unknown_238(); callback) callback(c, x, y);
 	const Frame frame(c);
 	const Local<uint32_t> id = frame.arg<uint32_t>(0), detail = frame.arg<uint32_t>(1);
 	const UiRect rect = frame.local<UiRect>(16);
@@ -129,7 +130,7 @@ void window_route_move(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32
 	                                      id.ptr(), detail.ptr(), rect) >= 0) {
 		handled = window.region_mouse_move_at(c, 16, id.get(), detail.get(), rect) != 0;
 		direct_at<ui::region_map_hover>(c, 16, regions, static_cast<int32_t>(id.get()),
-		                               static_cast<int32_t>(detail.get()), window.addr);
+		                               static_cast<int32_t>(detail.get()), window);
 	} else {
 		direct_at<ui::region_map_hide_tip>(c, 16, regions);
 	}
@@ -148,15 +149,15 @@ void window_route_left_down(rc::Cpu& c, Window window, uint32_t twice, uint32_t 
 	if (twice && !(window.flags() & no_double_click))
 		direct<window_left_double_click>(c, window, x, y, alternate);
 	if (window.has_drawing_surface(c)) {
-		const civ3::Surface surface = civ3::Form(c, window.addr).surface();
+		const civ3::Surface surface = window.as<civ3::Form>().surface();
 		const Local<uint32_t> index = Frame(c).local<uint32_t>(4);
 		const RegionMap links = surface.link_spots();
 		if (civ3::direct_at<civ3::ui::region_map_at>(c, 4, links, static_cast<int32_t>(x), static_cast<int32_t>(y),
-		                                             index.ptr(), civ3::gaddr<uint32_t>(0)) >= 0) {
+		                                             index.ptr(), nullptr) >= 0) {
 			const uint32_t i = index.get();
 			const int32_t target = surface.link_targets()[i];
 			const uint32_t continue_click =
-				target == -1 ? window.follow_name_link_at(c, 4, i, gaddr<const char>(surface.link_names()[i]))
+				target == -1 ? window.follow_name_link_at(c, 4, i, surface.link_names()[i].get())
 				             : window.follow_number_link_at(c, 4, i, target);
 			if (!continue_click) return;
 		}
@@ -193,7 +194,7 @@ void window_route_right_up(rc::Cpu& c, Window window, uint32_t x, uint32_t y, ui
 // The window that takes the input: the modal window's (the running popup's
 // while one runs), else the one that holds it or the shown one; kept at
 // ui_defaults+0x74, and given as its drawing owner where that is shown.
-uint32_t engine_input_target(rc::Cpu& c) {
+Window engine_input_target(rc::Cpu& c) {
 	const WindowSystemState state = window_system(c);
 	Window target = *state.modal_window();
 	if (target) {
@@ -203,9 +204,9 @@ uint32_t engine_input_target(rc::Cpu& c) {
 		if (!target) target = *state.fallback_input();
 	}
 	state.current_input_target() = target;
-	if (!target) return 0;
-	const Window owner(c, target.routing_root());
-	return owner && direct<window_shown>(c, owner) ? owner.addr : 0;
+	if (!target) return Window::none(c);
+	const Window owner = *target.routing_root();
+	return owner && direct<window_shown>(c, owner) ? owner : Window::none(c);
 }
 
 } // namespace civ3::engine

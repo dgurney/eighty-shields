@@ -106,7 +106,7 @@ uint32_t renew(rc::Cpu& c, Palette palette) {
 	// The seed is the original's local, which the draw steps in place.
 	civ3::Local<uint32_t> seed = civ3::Frame(c).local<uint32_t>(4);
 	palette.serial() = 0;
-	civ3::platform_at<platform::timer::counter>(c, 4, palette.counter_low().addr);
+	civ3::platform_at<platform::timer::counter>(c, 4, civ3::to_platform(palette.counter_low().ptr()));
 	seed = palette.counter_low().get();
 	if (palette.serial() == 0) {
 		uint32_t serial;
@@ -127,7 +127,7 @@ JGL_ADAPTER(palette_renew, jgl::palette::renew);
 // entries and no serial number.
 Palette jgl::palette::construct(rc::Cpu& c, Palette self, PaletteHolder holder) {
 	const Palette palette = self;
-	civ3::direct<jgl::object::construct>(c, Object(c, palette.addr));
+	civ3::direct<jgl::object::construct>(c, palette.as<Object>());
 	palette.vtable() = JGL_VTABLE(palette_vtable);
 	palette.holder() = holder;
 	palette.version() = 0;
@@ -145,13 +145,13 @@ void jgl::palette::destruct(rc::Cpu& c, Palette self) {
 	palette.vtable() = JGL_VTABLE(palette_vtable);
 	if (const PaletteHolder holder = *palette.holder()) holder.palette() = nullptr;
 	civ3::direct<jgl::palette::invalidate>(c, palette);
-	civ3::direct<jgl::object::destruct>(c, Object(c, palette.addr));
+	civ3::direct<jgl::object::destruct>(c, palette.as<Object>());
 }
 
 // Slot 0x00: destroyed, and freed for bit 0 of `flags`.
 Palette jgl::palette::delete_object(rc::Cpu& c, Palette self, uint32_t flags) {
 	civ3::direct<jgl::palette::destruct>(c, self);
-	if (flags & 1) civ3::direct<jgl::crt::operator_delete>(c, self.addr);
+	if (flags & 1) civ3::direct<jgl::crt::operator_delete>(c, self.ptr());
 	return self;
 }
 
@@ -191,7 +191,7 @@ uint32_t jgl::palette::reset(rc::Cpu& c, Palette self) {
 // these, where there is one (graphsy's, 0x1003d220).
 uint32_t jgl::palette::animate(rc::Cpu& c, Palette self) {
 	if (const uint32_t hpalette = global_hpalette(c))
-		return platform::display::animate_palette(c, hpalette, 10, 0xec, self.entries()[10].addr);
+		return platform::display::animate_palette(c, hpalette, 10, 0xec, civ3::to_platform(self.entries()[10]));
 	return global_hpalette(c);
 }
 
@@ -224,8 +224,8 @@ uint32_t jgl::palette::set_entries(rc::Cpu& c, Palette self, civ3::gaddr<const u
 }
 
 // Slots 0x18 and 0x1c: the tables of 16-bit pixels.
-civ3::gaddr<uint16_t> jgl::palette::rgb555_table(rc::Cpu&, Palette self) { return self.rgb555().addr; }
-civ3::gaddr<uint16_t> jgl::palette::rgb565_table(rc::Cpu&, Palette self) { return self.rgb565().addr; }
+civ3::gaddr<uint16_t> jgl::palette::rgb555_table(rc::Cpu&, Palette self) { return self.rgb555().ptr(); }
+civ3::gaddr<uint16_t> jgl::palette::rgb565_table(rc::Cpu&, Palette self) { return self.rgb565().ptr(); }
 
 // Slot 0x20: an entry's red, green and blue, in jgl's static triple, which
 // the caller reads through the address it returns.
@@ -235,7 +235,7 @@ civ3::gaddr<uint8_t> jgl::palette::entry_rgb(rc::Cpu& c, Palette self, uint32_t 
 	rgb[0] = e.red().get();
 	rgb[1] = e.green().get();
 	rgb[2] = e.blue().get();
-	return rgb.addr;
+	return rgb.ptr();
 }
 
 // Each entry's red, green and blue as an RGBQUAD's (blue, green, red, 0).

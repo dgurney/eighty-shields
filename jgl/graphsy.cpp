@@ -156,7 +156,7 @@ constexpr int32_t highest_frequency = 75;
 // The export (0x1003b290): the library object, made once, which both globals
 // hold.
 jgl::Graphsy jgl::graphsy::get_object(rc::Cpu& c) {
-	const Graphsy memory(c, civ3::direct<jgl::crt::operator_new>(c, sizeof(GraphsyLayout)).addr);
+	const Graphsy memory = Graphsy(c, civ3::direct<jgl::crt::operator_new>(c, sizeof(GraphsyLayout)).as<Graphsy>());
 	const Graphsy object = memory ? civ3::direct<construct>(c, memory) : memory;
 	owned_graphsy(c) = object;
 	graphsy_object(c) = object;
@@ -167,7 +167,7 @@ jgl::Graphsy jgl::graphsy::get_object(rc::Cpu& c) {
 // copy-data callback. +0x13c it leaves.
 jgl::Graphsy jgl::graphsy::construct(rc::Cpu& c, Graphsy self) {
 	self.vtable() = JGL_VTABLE(graphsy_base_vtable);
-	civ3::direct<jgl::graphsy::clear_copy_data>(c, self.desktop_mode().addr);
+	civ3::direct<jgl::graphsy::clear_copy_data>(c, self.desktop_mode().ptr());
 	self.width() = 0;
 	self.height() = 0;
 	self.bits() = 0;
@@ -194,7 +194,7 @@ void jgl::graphsy::destruct(rc::Cpu&, Graphsy self) {
 
 jgl::Graphsy jgl::graphsy::delete_object(rc::Cpu& c, Graphsy self, uint32_t flags) {
 	civ3::direct<jgl::graphsy::destruct>(c, self);
-	if (flags & 1) civ3::direct<jgl::crt::operator_delete>(c, self.addr);
+	if (flags & 1) civ3::direct<jgl::crt::operator_delete>(c, self.ptr());
 	return self;
 }
 
@@ -214,12 +214,12 @@ uint32_t jgl::graphsy::init(rc::Cpu& c, Graphsy self, EventSink sink, civ3::gadd
 	event_sink(c) = sink;
 	self.screen() = screen;
 	platform::window::Spec spec;
-	spec.class_name = window_class_name.ptr().addr;
+	spec.class_name = civ3::to_platform(window_class_name.ptr());
 	spec.class_style = class_style;
-	spec.procedure = civ3::code_of<&jgl::window::procedure>().addr;
+	spec.procedure = civ3::to_platform(civ3::code_of<&jgl::window::procedure>());
 	spec.instance = self.instance();
 	spec.icon = icon & 0xffff;
-	spec.title = title.addr;
+	spec.title = civ3::to_platform(title);
 	spec.style = window_style;
 	spec.ex_style = window_ex_style;
 	const platform::window::Opened opened = platform::window::open(c, spec);
@@ -243,7 +243,7 @@ uint32_t jgl::graphsy::init(rc::Cpu& c, Graphsy self, EventSink sink, civ3::gadd
 // (0xcd), which declares no DEVMODEA's size, and the display takes the
 // desktop's mode back for that too.
 uint32_t jgl::graphsy::shutdown(rc::Cpu& c, Graphsy self) {
-	platform::display::change(c, self.desktop_mode().addr, 0);
+	platform::display::change(c, civ3::to_platform(self.desktop_mode()), 0);
 	if (self.window()) {
 		platform::window::destroy(c, self.window());
 		self.window() = 0;
@@ -252,7 +252,7 @@ uint32_t jgl::graphsy::shutdown(rc::Cpu& c, Graphsy self) {
 		screen.release(c);
 		self.screen() = nullptr;
 	}
-	const bool forgotten = platform::window::unregister(c, window_class_name.ptr().addr, self.instance());
+	const bool forgotten = platform::window::unregister(c, civ3::to_platform(window_class_name.ptr()), self.instance());
 	self.instance() = 0;
 	return forgotten ? 1 : 0;
 }
@@ -284,13 +284,13 @@ int32_t jgl::graphsy::pointer(rc::Cpu& c, Graphsy self, civ3::gaddr<int32_t> x, 
 // Slot 0x30 (0x1003bbb0): the RECT of the window (all of it for null) to be
 // painted, not erased.
 uint32_t jgl::graphsy::invalidate(rc::Cpu& c, Graphsy self, Rect rect) {
-	return platform::window::invalidate(c, self.window(), rect.addr, false) ? 1 : 0;
+	return platform::window::invalidate(c, self.window(), civ3::to_platform(rect), false) ? 1 : 0;
 }
 
 // Slot 0x38 (0x1003bb70): the window's rectangle in screen coordinates,
 // written to `rect`; 0 for no window.
 uint32_t jgl::graphsy::window_rect(rc::Cpu& c, Graphsy self, Rect rect) {
-	return platform::window::frame(c, self.window(), rect.addr) ? 1 : 0;
+	return platform::window::frame(c, self.window(), civ3::to_platform(rect)) ? 1 : 0;
 }
 
 // Slot 0x58 (0x1003b870): the display in the listed mode of the size and
@@ -352,22 +352,22 @@ uint32_t jgl::graphsy::keep_mode(rc::Cpu& c, Graphsy self, int32_t width, int32_
 // when full, as the original's code grows it (into a new block from jgl's
 // heap, the old one copied and deleted, null or not), its calls `depth`
 // bytes below the entry: the element's address.
-uint32_t append(rc::Cpu& c, const jgl::GrowingArray& a, uint32_t size, uint32_t depth) {
+civ3::gaddr<void> append(rc::Cpu& c, const jgl::GrowingArray& a, uint32_t size, uint32_t depth) {
 	const int32_t count = a.count();
 	if (count < a.capacity()) {
 		a.count() = count + 1;
-		return a.elements().get() + static_cast<uint32_t>(count) * size;
+		return a.elements().get().as<uint8_t>() + static_cast<uint32_t>(count) * size;
 	}
 	const int32_t growth = a.growth();
-	const uint32_t grown =
-		civ3::direct_at<jgl::crt::operator_new>(c, depth, static_cast<uint32_t>(growth + a.capacity()) * size).addr;
+	const civ3::gaddr<void> grown =
+		civ3::direct_at<jgl::crt::operator_new>(c, depth, static_cast<uint32_t>(growth + a.capacity()) * size);
 	a.capacity() = a.capacity() + growth;
-	const uint32_t old = a.elements().get();
+	const civ3::gaddr<void> old = a.elements().get();
 	if (old) civ3::Bytes(c, grown).copy_forward(c, civ3::Bytes(c, old), static_cast<uint32_t>(count) * size);
 	a.count() = count + 1;
 	civ3::direct_at<jgl::crt::operator_delete>(c, depth, old);
 	a.elements().set(grown);
-	return grown + static_cast<uint32_t>(count) * size;
+	return grown.as<uint8_t>() + static_cast<uint32_t>(count) * size;
 }
 
 // Slot 0x68 (0x1003b560): the display's modes listed afresh, each with its
@@ -384,15 +384,15 @@ jgl::GrowingArray jgl::graphsy::modes(rc::Cpu& c, Graphsy) {
 	const GrowingArray modes = the_display_modes(c), records = the_display_mode_records(c);
 	modes.count() = 0;
 	records.count() = 0;
-	for (uint32_t i = 0; civ3::platform_at<platform::display::describe>(c, call_depth, i, record.addr); ++i) {
-		const jgl::Mode mode(c, append(c, modes, sizeof(ModeLayout), call_depth));
+	for (uint32_t i = 0; civ3::platform_at<platform::display::describe>(c, call_depth, i, civ3::to_platform(record)); ++i) {
+		const jgl::Mode mode(c, append(c, modes, sizeof(ModeLayout), call_depth).as<jgl::Mode>());
 		mode.width() = static_cast<int32_t>(record.width().get());
 		mode.height() = static_cast<int32_t>(record.height().get());
 		mode.width_again() = static_cast<int32_t>(record.width().get());
 		mode.bits() = static_cast<int32_t>(record.bits().get());
 		mode.frequency() = static_cast<int32_t>(record.frequency().get());
 		const civ3::Bytes target(c, append(c, records, devmode_size, call_depth));
-		target.copy_forward(c, civ3::Bytes(c, record.addr), devmode_size);
+		target.copy_forward(c, civ3::bytes_of(record), devmode_size);
 	}
 	return modes;
 }
@@ -403,16 +403,16 @@ jgl::GrowingArray jgl::graphsy::modes(rc::Cpu& c, Graphsy) {
 // list, 2 where the display has no such mode. The change is of a copy of the
 // listed record, where the original's frame has it, that declares its size.
 uint32_t jgl::graphsy::change_mode(rc::Cpu& c, Graphsy self, int32_t index) {
-	platform::display::describe(c, platform::display::current_mode, self.desktop_mode().addr);
+	platform::display::describe(c, platform::display::current_mode, civ3::to_platform(self.desktop_mode()));
 	const GrowingArray records = the_display_mode_records(c);
 	if (index >= records.count()) return bad_index;
 	const DevMode change = civ3::Frame(c).local<DevMode>(devmode_size);
 	const civ3::Bytes saved = civ3::Bytes(records.elements()) + static_cast<uint32_t>(index) * devmode_size;
-	civ3::Bytes(c, change.addr).copy_forward(c, saved, devmode_size);
+	civ3::bytes_of(change).copy_forward(c, saved, devmode_size);
 	change.size() = jgl::devmode_size;
 	change.fields() = jgl::devmode_field::bits | jgl::devmode_field::width | jgl::devmode_field::height |
 	                  jgl::devmode_field::frequency;
-	const int32_t changed = civ3::platform_at<platform::display::change>(c, frame_depth, change.addr, change_for_run);
+	const int32_t changed = civ3::platform_at<platform::display::change>(c, frame_depth, civ3::to_platform(change), change_for_run);
 	if (changed) return mode_failed;
 	const uint32_t width = change.width(), height = change.height(), bits = change.bits();
 	self.width() = width;
@@ -427,41 +427,41 @@ uint32_t jgl::graphsy::change_mode(rc::Cpu& c, Graphsy self, int32_t index) {
 // original's frame has it, with the size, DM_BITSPERPEL, DM_PELSWIDTH and
 // DM_PELSHEIGHT.
 uint32_t jgl::graphsy::switch_mode(rc::Cpu& c, Graphsy self, uint32_t width, uint32_t height) {
-	platform::display::describe(c, platform::display::current_mode, self.saved_mode().addr);
+	platform::display::describe(c, platform::display::current_mode, civ3::to_platform(self.saved_mode()));
 	const DevMode change = civ3::Frame(c).local<DevMode>(devmode_size);
-	civ3::Bytes(c, change.addr).copy_forward(c, civ3::Bytes(c, self.saved_mode().addr), devmode_size);
+	civ3::bytes_of(change).copy_forward(c, civ3::bytes_of(self.saved_mode()), devmode_size);
 	change.width() = width;
 	change.height() = height;
 	change.fields() = jgl::devmode_field::bits | jgl::devmode_field::width | jgl::devmode_field::height;
-	const int32_t changed = civ3::platform_at<platform::display::change>(c, frame_depth, change.addr, change_for_run);
+	const int32_t changed = civ3::platform_at<platform::display::change>(c, frame_depth, civ3::to_platform(change), change_for_run);
 	return changed ? mode_failed : 0;
 }
 
 // Slot 0x70 (0x1003bcb0): the mode saved at +0x98 back: 0, or 2.
 uint32_t jgl::graphsy::restore_mode(rc::Cpu& c, Graphsy self) {
-	return platform::display::change(c, self.saved_mode().addr, jgl::change_for_run) ? mode_failed : 0;
+	return platform::display::change(c, civ3::to_platform(self.saved_mode()), jgl::change_for_run) ? mode_failed : 0;
 }
 
 // Slots 0x74 to 0x80 (0x1003bf20, 0x1003bf80, 0x1003bff0, 0x1003c060): a
 // new font, palette, surface or sprite of `holder`, or null where the heap
 // has no room. The surface's and the sprite's second argument nothing reads.
 jgl::Font jgl::graphsy::new_font(rc::Cpu& c, Graphsy, FontHolder holder) {
-	const Font memory(c, civ3::direct<jgl::crt::operator_new>(c, sizeof(FontLayout)).addr);
+	const Font memory = Font(c, civ3::direct<jgl::crt::operator_new>(c, sizeof(FontLayout)).as<Font>());
 	return memory ? civ3::direct<jgl::font::construct>(c, memory, holder) : memory;
 }
 
 jgl::Palette jgl::graphsy::new_palette(rc::Cpu& c, Graphsy, PaletteHolder holder) {
-	const Palette memory(c, civ3::direct<jgl::crt::operator_new>(c, sizeof(PaletteLayout)).addr);
+	const Palette memory = Palette(c, civ3::direct<jgl::crt::operator_new>(c, sizeof(PaletteLayout)).as<Palette>());
 	return memory ? civ3::direct<jgl::palette::construct>(c, memory, holder) : memory;
 }
 
 jgl::Surface jgl::graphsy::new_surface(rc::Cpu& c, Graphsy, EngineSurface holder, uint32_t) {
-	const Surface memory(c, civ3::direct<jgl::crt::operator_new>(c, sizeof(SurfaceLayout)).addr);
+	const Surface memory = Surface(c, civ3::direct<jgl::crt::operator_new>(c, sizeof(SurfaceLayout)).as<Surface>());
 	return memory ? civ3::direct<jgl::surface::construct>(c, memory, holder) : memory;
 }
 
 jgl::Sprite jgl::graphsy::new_sprite(rc::Cpu& c, Graphsy, civ3::gaddr<uint32_t> holder, uint32_t) {
-	const Sprite memory(c, civ3::direct<jgl::crt::operator_new>(c, sizeof(SpriteLayout)).addr);
+	const Sprite memory = Sprite(c, civ3::direct<jgl::crt::operator_new>(c, sizeof(SpriteLayout)).as<Sprite>());
 	return memory ? civ3::direct<jgl::sprite::construct>(c, memory, holder) : memory;
 }
 
@@ -563,7 +563,7 @@ uint32_t jgl::graphsy::release_palette(rc::Cpu& c, Graphsy) { return civ3::direc
 // 0, 4 where the heap has no room, 1 where no palette can be made.
 uint32_t jgl::graphsy::set_global_palette(rc::Cpu& c, PaletteHolder first, PaletteHolder second) {
 	civ3::direct<jgl::graphsy::release_global_palette>(c);
-	const LogPalette logpalette(c, civ3::direct<jgl::crt::malloc>(c, sizeof(LogPaletteLayout)).addr);
+	const LogPalette logpalette = LogPalette(c, civ3::direct<jgl::crt::malloc>(c, sizeof(LogPaletteLayout)).as<LogPalette>());
 	if (!logpalette) return 4;
 	logpalette.version() = 0x300;
 	logpalette.count() = 256;
@@ -586,9 +586,9 @@ uint32_t jgl::graphsy::set_global_palette(rc::Cpu& c, PaletteHolder first, Palet
 		entry(8 + k, static_cast<uint8_t>(8 + k), 0, 0, explicit_index);
 		entry(246 + k, static_cast<uint8_t>(k - 0xb), 0, 0, explicit_index);
 	}
-	const uint32_t palette = platform::display::make_palette(c, logpalette.addr);
+	const uint32_t palette = platform::display::make_palette(c, civ3::to_platform(logpalette));
 	jgl::global_hpalette(c) = palette;
-	civ3::direct<jgl::crt::free>(c, logpalette.addr);
+	civ3::direct<jgl::crt::free>(c, logpalette.ptr());
 	if (!palette) return 1;
 	first.create_palette(c);
 	second.create_palette(c);

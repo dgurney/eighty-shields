@@ -22,7 +22,7 @@ uint32_t plus(int32_t a, int32_t b) { return static_cast<uint32_t>(a)+static_cas
 int32_t times(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<uint32_t>(a)*static_cast<uint32_t>(b)); }
 int32_t add(int32_t a, int32_t b) { return static_cast<int32_t>(plus(a,b)); }
 
-uint32_t tile(rc::Cpu& c, Surface dest, uint32_t source, int32_t ox, int32_t oy, int32_t x, int32_t y,
+uint32_t tile(rc::Cpu& c, Surface dest, Surface source, int32_t ox, int32_t oy, int32_t x, int32_t y,
               int32_t width, int32_t height, uint32_t key, bool masked, bool sprite) {
 	if (!dest.jgl_surface()) return 7;
 	const uint32_t depth=sprite?0x3c:0x34;
@@ -37,12 +37,12 @@ uint32_t tile(rc::Cpu& c, Surface dest, uint32_t source, int32_t ox, int32_t oy,
 	const platform::Rect r=platform::Rect{x,y,right,bottom}.intersect(read(old));
 	write(area,r);
 	if (r.empty()) return 0;
-	civ3::direct_at<civ3::engine::surface_set_clip>(c, depth, civ3::Surface(c, dest.addr), civ3::Clip(c, area.addr));
+	civ3::direct_at<civ3::engine::surface_set_clip>(c, depth, dest, area);
 	int32_t sw,sh;
 	if (sprite) {
-		const Sprite s(c,source);sw=s.width();sh=s.height();
+		const Sprite s = source.as<Sprite>();sw=s.width();sh=s.height();
 	} else {
-		const Surface s(c,source);
+		const Surface s = source;
 		sw=s.jgl_surface()?civ3::drawing_surface(c, s).width_at(c, depth):0;
 		sh=s.jgl_surface()?civ3::drawing_surface(c, s).height_at(c, depth):0;
 	}
@@ -58,29 +58,29 @@ uint32_t tile(rc::Cpu& c, Surface dest, uint32_t source, int32_t ox, int32_t oy,
 	for (int32_t row=0;row<rows;++row,cy=add(cy,sh)) {
 		int32_t cx=first_x;
 		for (int32_t col=0;col<columns;++col,cx=add(cx,sw)) {
-			if (sprite) civ3::direct_at<civ3::engine::sprite_draw>(c, depth, civ3::Sprite(c, source),
-				civ3::Surface(c, dest.addr), static_cast<uint32_t>(cx), static_cast<uint32_t>(cy),
+			if (sprite) civ3::direct_at<civ3::engine::sprite_draw>(c, depth, source.as<civ3::Sprite>(),
+				dest, static_cast<uint32_t>(cx), static_cast<uint32_t>(cy),
 				civ3::Palette(c, 0));
-			else if (masked) civ3::drawing_surface(c, Surface(c, source)).copy_masked_area_at(c, depth,
+			else if (masked) civ3::drawing_surface(c, source).copy_masked_area_at(c, depth,
 				civ3::drawing_surface(c, dest), 0, 0, cx, cy, sw, sh, key);
-			else civ3::direct_at<civ3::engine::surface_copy_area>(c, depth, Surface(c, source), dest, 0, 0,
+			else civ3::direct_at<civ3::engine::surface_copy_area>(c, depth, source, dest, 0, 0,
 				static_cast<uint32_t>(cx), static_cast<uint32_t>(cy), static_cast<uint32_t>(sw),
 				static_cast<uint32_t>(sh));
 		}
 	}
-	civ3::direct_at<civ3::engine::surface_set_clip>(c, depth, civ3::Surface(c, dest.addr), civ3::Clip(c, old.addr));
+	civ3::direct_at<civ3::engine::surface_set_clip>(c, depth, dest, old);
 	return 0;
 }
 }
-uint32_t civ3::engine::surface_tile_masked(rc::Cpu& c, uint32_t self, uint32_t source, uint32_t origin_x, uint32_t origin_y, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t key) {
-	return tile(c,Surface(c,self),source,origin_x,origin_y,x,y,width,height,key,true,false);
+uint32_t civ3::engine::surface_tile_masked(rc::Cpu& c, Surface self, Surface source, uint32_t origin_x, uint32_t origin_y, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t key) {
+	return tile(c,self,source,origin_x,origin_y,x,y,width,height,key,true,false);
 }
 CIV3_ADAPTER(surface_tile_masked, civ3::engine::surface_tile_masked);
-uint32_t civ3::engine::surface_tile(rc::Cpu& c, uint32_t self, uint32_t source, uint32_t origin_x, uint32_t origin_y, uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
-	return tile(c,Surface(c,self),source,origin_x,origin_y,x,y,width,height,0,false,false);
+uint32_t civ3::engine::surface_tile(rc::Cpu& c, Surface self, Surface source, uint32_t origin_x, uint32_t origin_y, uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
+	return tile(c,self,source,origin_x,origin_y,x,y,width,height,0,false,false);
 }
 CIV3_ADAPTER(surface_tile, civ3::engine::surface_tile);
-uint32_t civ3::engine::surface_tile_sprite(rc::Cpu& c, uint32_t self, uint32_t source, uint32_t origin_x, uint32_t origin_y, uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
-	return tile(c,Surface(c,self),source,origin_x,origin_y,x,y,width,height,0,false,true);
+uint32_t civ3::engine::surface_tile_sprite(rc::Cpu& c, Surface self, Sprite source, uint32_t origin_x, uint32_t origin_y, uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
+	return tile(c,self,source.as<Surface>(),origin_x,origin_y,x,y,width,height,0,false,true);
 }
 CIV3_ADAPTER(surface_tile_sprite, civ3::engine::surface_tile_sprite);

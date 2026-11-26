@@ -17,18 +17,18 @@ char byte(Bytes text) { return static_cast<char>(text.at<uint8_t>(0).get()); }
 
 Bytes find(const rc::Cpu& c, Bytes text, std::string_view needle) {
 	const size_t offset = text.str().find(needle);
-	return offset == std::string_view::npos ? Bytes(c, 0) : text + static_cast<uint32_t>(offset);
+	return offset == std::string_view::npos ? Bytes(c, nullptr) : text + static_cast<uint32_t>(offset);
 }
 
 Bytes first_digit(const rc::Cpu& c, Bytes text) {
 	if (!text) return text;
 	for (Bytes next = text; byte(next); next = next + 1)
 		if (byte(next) >= '0' && byte(next) <= '9') return next;
-	return Bytes(c, 0);
+	return Bytes(c, nullptr);
 }
 
 Bytes text_parameter(const rc::Cpu& c, int32_t index) {
-	return {c, parameters::strings(c)[index].addr};
+	return {c, parameters::strings(c)[index].ptr()};
 }
 
 void copy_text(rc::Cpu& c, Bytes dest, Bytes source) {
@@ -56,10 +56,10 @@ void append_number(Bytes dest, int32_t value) {
 void elide_french_articles(const rc::Cpu& c, Bytes text) {
 	static constexpr std::string_view articles[] = {" de ", " le ", " la ", "De ", "Le ", "La "};
 	for (Bytes from = text;;) {
-		Bytes earliest(c, 0), ending(c, 0);
+		Bytes earliest(c, nullptr), ending(c, nullptr);
 		for (uint32_t i = 0; i != 6; ++i) {
 			const Bytes at = find(c, from, articles[i]);
-			if (at && (!earliest || at.addr < earliest.addr)) {
+			if (at && (!earliest || at.ptr() < earliest.ptr())) {
 				earliest = at;
 				ending = at + (i < 3 ? 2 : 1);
 			}
@@ -80,7 +80,7 @@ void elide_french_articles(const rc::Cpu& c, Bytes text) {
 
 template <class Range>
 void save_range(rc::Cpu& c, const Range& dest, const Range& source, uint32_t size) {
-	Bytes(c, dest.addr).copy_forward(c, Bytes(c, source.addr), size);
+	civ3::bytes_of(dest).copy_forward(c, civ3::bytes_of(source), size);
 }
 
 } // namespace
@@ -111,7 +111,7 @@ CIV3_ADAPTER(text_param_int, civ3::engine::text_param_int);
 
 uint32_t civ3::engine::text_param_string(rc::Cpu& c, uint32_t index, gaddr<const char> source, int32_t gender,
                                        int32_t plural) {
-	if (index >= parameters::text_count || !source.addr) return 3;
+	if (index >= parameters::text_count || !source) return 3;
 	parameters::genders(c)[index] = static_cast<uint32_t>(gender < 0 ? parameters::default_gender(c).get() : gender);
 	parameters::plurals(c)[index] = static_cast<uint32_t>(plural < 0 ? parameters::default_plural(c).get() : plural);
 	const Bytes dest = text_parameter(c, static_cast<int32_t>(index));
@@ -123,9 +123,9 @@ uint32_t civ3::engine::text_param_string(rc::Cpu& c, uint32_t index, gaddr<const
 CIV3_ADAPTER(text_param_string, civ3::engine::text_param_string);
 
 uint32_t civ3::engine::text_param_link(rc::Cpu& c, uint32_t index, gaddr<const char> source, int32_t target) {
-	if (index >= parameters::text_count || !source.addr) return 3;
+	if (index >= parameters::text_count || !source) return 3;
 	const SnippetLink link = parameters::links(c)[index];
-	const Bytes dest(c, link.text().addr);
+	const Bytes dest = civ3::bytes_of(link.text());
 	dest.at<uint8_t>(0) = 0;
 	copy_text(c, dest, Bytes(c, source));
 	link.target() = target;
@@ -135,9 +135,9 @@ uint32_t civ3::engine::text_param_link(rc::Cpu& c, uint32_t index, gaddr<const c
 CIV3_ADAPTER(text_param_link, civ3::engine::text_param_link);
 
 uint32_t civ3::engine::text_param_list(rc::Cpu& c, uint32_t index, gaddr<SnippetPicker> picker, int32_t target) {
-	if (index >= parameters::text_count || !picker.addr) return 3;
+	if (index >= parameters::text_count || !picker) return 3;
 	const SnippetList list = parameters::lists(c)[index];
-	list.picker().set(picker.addr);
+	list.picker().set(picker);
 	list.target() = target;
 	return 0;
 }
@@ -184,10 +184,10 @@ uint32_t civ3::engine::process_text_snippet(rc::Cpu& c, gaddr<const char> in, ga
 	uint32_t gender = 0;
 	const auto advance = [&](Bytes next) {
 		input = next;
-		frame.arg<gaddr<const char>>(0).set(next.addr);
+		frame.arg<gaddr<const char>>(0).set(next.ptr<const char>());
 	};
 	const auto prefix = [&](Bytes end) {
-		const uint32_t length = end.addr - input.addr;
+		const uint32_t length = end.ptr() - input.ptr();
 		output.copy_forward(c, input, length);
 		output = output + length;
 		output.at<uint8_t>(0) = 0;
@@ -234,7 +234,7 @@ uint32_t civ3::engine::process_text_snippet(rc::Cpu& c, gaddr<const char> in, ga
 			while (byte(choice) == ' ') choice = choice + 1;
 			if (byte(choice) == ':') choice = choice + 1;
 			uint32_t colons = 0;
-			for (Bytes p = choice; p.addr < input.addr; p = p + 1) colons += byte(p) == ':';
+			for (Bytes p = choice; p.ptr() < input.ptr(); p = p + 1) colons += byte(p) == ':';
 			if (!colons) {
 				if (const Bytes digit = first_digit(c, choice)) {
 					choice = text_parameter(c, byte(digit) - '0');
@@ -283,7 +283,7 @@ uint32_t civ3::engine::process_text_snippet(rc::Cpu& c, gaddr<const char> in, ga
 			advance(token + 6);
 			const SnippetLink link = parameters::links(c)[index];
 			append_host(output, "<");
-			append(c, output, Bytes(c, link.text().addr));
+			append(c, output, civ3::bytes_of(link.text()));
 			append_host(output, "=");
 			append_number(output, link.target());
 			append_host(output, ">");
@@ -294,7 +294,7 @@ uint32_t civ3::engine::process_text_snippet(rc::Cpu& c, gaddr<const char> in, ga
 		                    token.str().starts_with("$DROPLINK"))) {
 			const int32_t index = static_cast<int8_t>(byte(token + 9)) - '0';
 			if (index >= static_cast<int32_t>(parameters::text_count)) return 14;
-			const uint32_t length = token.addr - input.addr;
+			const uint32_t length = token.ptr() - input.ptr();
 			prefix(token);
 			advance(token + 10);
 			output.copy_forward(c, token, 10);
@@ -309,7 +309,7 @@ uint32_t civ3::engine::process_text_snippet(rc::Cpu& c, gaddr<const char> in, ga
 				const SnippetChoice choice = parameters::choices(c)[index];
 				const ContextMenu popup(c, choice.menu().get());
 				const int32_t row = direct<ui::context_menu_find>(c, popup, choice.id());
-				if (row < ContextMenu::capacity) chosen = popup.items()[row].text().get();
+				if (row < ContextMenu::capacity) chosen = popup.items()[row].text().get().as<const char>();
 			}
 			append(c, output, Bytes(c, chosen));
 			// The original reuses its prefix-length local as the suffix string.

@@ -158,13 +158,13 @@ CIV3_ADAPTER(surface_draw_dotted_frame_rect, civ3::engine::surface_draw_dotted_f
 civ3::gaddr<uint8_t> civ3::engine::surface_pixel_address(rc::Cpu& c, civ3::Surface s, uint32_t x, uint32_t y) {
 	if (static_cast<int32_t>(x) >= static_cast<int32_t>(s.jgl_surface() ? drawing_surface(c, s).width(c) : 0)) return 0;
 	if (static_cast<int32_t>(y) >= static_cast<int32_t>(s.jgl_surface() ? drawing_surface(c, s).height(c) : 0)) return 0;
-	const uint32_t pixels = drawing_surface(c, s).lock(c);
+	const civ3::gaddr<uint8_t> pixels = drawing_surface(c, s).lock(c);
 	if (!pixels) return 0;
 	const PixelFormat format = s.jgl_surface() ? drawing_surface(c, s).format(c) : PixelFormat(c, 0);
 	const uint32_t bits = format.bits();
 	if (bits != 8 && bits != 16 && bits != 24 && bits != 32) return 0;
 	const uint32_t pitch = s.jgl_surface() ? drawing_surface(c, s).pitch(c) : 0;
-	return pixels + (pitch * y + x) * (bits / 8);
+	return pixels + static_cast<int32_t>((pitch * y + x) * (bits / 8));
 }
 CIV3_ADAPTER(surface_pixel_address, civ3::engine::surface_pixel_address);
 uint32_t civ3::engine::surface_get_pixel(rc::Cpu& c, civ3::Surface s, uint32_t x, uint32_t y) {
@@ -173,7 +173,7 @@ uint32_t civ3::engine::surface_get_pixel(rc::Cpu& c, civ3::Surface s, uint32_t x
 	if (static_cast<int32_t>(y) >= static_cast<int32_t>(s.jgl_surface() ? drawing_surface(c, s).height(c) : 0)) return 0;
 	const gaddr<uint8_t> p = civ3::direct<surface_pixel_address>(c, s, x, y);
 	if (s.jgl_surface()) drawing_surface(c, s).unlock(c, 1);
-	if (!p.addr) return 0;
+	if (!p) return 0;
 	const PixelFormat format = s.jgl_surface() ? drawing_surface(c, s).format(c) : PixelFormat(c, 0);
 	if (format.bits() == 8) return civ3::Bytes(c, p).at<uint8_t>(0).get();
 	if (format.bits() == 16) return civ3::Bytes(c, p).at<uint16_t>(0).get();

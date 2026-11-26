@@ -89,14 +89,14 @@ void jgl::font::destruct(rc::Cpu& c, Font self) {
 // Slot 0x00 (0x1003c6f0): destroyed, and freed for bit 0 of `flags`.
 Font jgl::font::delete_object(rc::Cpu& c, Font self, uint32_t flags) {
 	civ3::direct<jgl::font::destruct>(c, self);
-	if (flags & 1) civ3::direct<jgl::crt::operator_delete>(c, self.addr);
+	if (flags & 1) civ3::direct<jgl::crt::operator_delete>(c, self.ptr());
 	return self;
 }
 
 // Its base's slot 0x00 (0x1003c710), through which jgl's list of objects
 // deletes it (object_list_delete_all): slot 0x00 of the font the base is in.
 Font jgl::font::delete_from_base(rc::Cpu& c, Object self, uint32_t flags) {
-	return civ3::direct<jgl::font::delete_object>(c, Font(c, self.addr - offsetof(FontLayout, object)), flags);
+	return civ3::direct<jgl::font::delete_object>(c, civ3::containing<Font>(self, offsetof(FontLayout, object)), flags);
 }
 
 // Slot 0x0c (0x1003c5b0): its font deleted, and its font file no longer
@@ -107,8 +107,8 @@ uint32_t jgl::font::release(rc::Cpu& c, Font self) {
 		platform::text::destroy(c, font);
 		f.font() = 0;
 	}
-	if (const uint32_t resource = f.resource().get()) {
-		platform::text::uninstall(c, resource);
+	if (const gaddr<char> resource = f.resource().get()) {
+		platform::text::uninstall(c, civ3::to_platform(resource));
 		civ3::direct<jgl::crt::free>(c, resource);
 		f.resource() = nullptr;
 		platform::text::changed(c);
@@ -127,12 +127,12 @@ uint32_t jgl::font::load(rc::Cpu& c, Font self, civ3::gaddr<const char> path, ci
                          uint32_t size, uint32_t style) {
 	const Font f = self;
 	f.release_font(c);
-	if (!path.addr || !face.addr) return no_path;
+	if (!path || !face) return no_path;
 	const civ3::Bytes source(c, path);
 	const uint32_t length = static_cast<uint32_t>(source.str().size());
 	const civ3::gaddr<void> resource = civ3::direct<jgl::crt::malloc>(c, length + 1);
-	f.resource().set(resource.addr);
-	if (!resource.addr) return out_of_memory;
+	f.resource().set(resource.as<char>());
+	if (!resource) return out_of_memory;
 	// The path's last four characters (its ".ttf") made ".fot", in place.
 	const civ3::Bytes resource_name(c, resource);
 	resource_name.strcpy(source);
@@ -145,9 +145,9 @@ uint32_t jgl::font::load(rc::Cpu& c, Font self, civ3::gaddr<const char> path, ci
 	const std::string full = platform::file::current_directory(c) + "\\" + std::string(source.str().substr(0, 0x10000));
 	constexpr uint32_t file_depth = 0x104, call_depth = 0x114;
 	const civ3::Text<file_depth> file = civ3::Frame(c).local<char[file_depth]>(file_depth);
-	civ3::Bytes(c, file.addr).strcpy(full.c_str());
+	civ3::bytes_of(file).strcpy(full.c_str());
 	const platform::text::Install installed =
-		civ3::platform_at<platform::text::install>(c, call_depth, resource.addr, file.addr);
+		civ3::platform_at<platform::text::install>(c, call_depth, civ3::to_platform(resource), civ3::to_platform(file.ptr()));
 	if (installed != platform::text::Install::ok) {
 		civ3::direct<jgl::crt::free>(c, resource);
 		f.resource() = nullptr;
@@ -164,7 +164,7 @@ uint32_t jgl::font::load(rc::Cpu& c, Font self, civ3::gaddr<const char> path, ci
 // but for its internal leading; else slot 0x0c releases it all.
 uint32_t jgl::font::create(rc::Cpu& c, Font self, civ3::gaddr<const char> face, uint32_t size, uint32_t style) {
 	const Font f = self;
-	if (!face.addr) return no_face;
+	if (!face) return no_face;
 	if (!(f.flags() & jgl::font_flag::installed)) {
 		f.release_font(c);
 	} else {
@@ -207,9 +207,9 @@ uint32_t jgl::font::create(rc::Cpu& c, Font self, civ3::gaddr<const char> face, 
 // the platform does; where the context cannot measure, its width would be
 // the SIZE that GetTextExtentPoint32A left unwritten.
 int32_t jgl::font::text_width(rc::Cpu& c, Font self, civ3::gaddr<const char> text, uint32_t length) {
-	if (!text.addr) return 0;
+	if (!text) return 0;
 	const std::optional<platform::text::Extent> e =
-		platform::text::extent(c, measuring_dc(c), self.font(), text.addr, length);
+		platform::text::extent(c, measuring_dc(c), self.font(), civ3::to_platform(text), length);
 	return e ? e->width : 0;
 }
 

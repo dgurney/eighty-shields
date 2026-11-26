@@ -14,6 +14,8 @@
 
 namespace jgl {
 
+using civ3::gaddr;
+
 struct Font;
 struct Palette;
 struct EngineSurface;
@@ -129,7 +131,7 @@ struct SurfaceLayout {
 	// The serial number of the palette that the DIB section's colours were
 	// last set from (slot 0xec), or none (jgl/surface.cpp's construct).
 	uint32_t colours_serial;
-	uint32_t palette; // its Palette, or null
+	civ3::gaddr<Palette> palette; // its Palette, or null
 	// Its owner, which graphsy slot 0x7c (0x1003bff0) is given: the exe's
 	// engine surface, whose jgl_surface (its +4) keeps it and which the
 	// destructor clears.
@@ -185,12 +187,12 @@ struct Surface : civ3::View<Surface, SurfaceLayout> {
 	            colours_serial, palette, holder, info, colours, clip_region, old_bitmap, bitmap, dc_held, dc, pixels,
 	            dc_holds, locks, locked, clear_colour)
 	CIV3_VIRTUAL(destroy, surface_slot::destroy, uint32_t())
-	CIV3_VIRTUAL(pixel, surface_slot::pixel, uint32_t(int32_t, int32_t))
-	CIV3_VIRTUAL(lock_pixels, surface_slot::lock, uint32_t())
-	CIV3_VIRTUAL(pixel8, surface_slot::pixel8, uint32_t(int32_t, int32_t))
-	CIV3_VIRTUAL(bits8, surface_slot::bits8, uint32_t())
-	CIV3_VIRTUAL(pixel16, surface_slot::pixel16, uint32_t(int32_t, int32_t))
-	CIV3_VIRTUAL(bits16, surface_slot::bits16, uint32_t())
+	CIV3_VIRTUAL(pixel, surface_slot::pixel, civ3::gaddr<void>(int32_t, int32_t))
+	CIV3_VIRTUAL(lock_pixels, surface_slot::lock, civ3::gaddr<void>())
+	CIV3_VIRTUAL(pixel8, surface_slot::pixel8, civ3::gaddr<uint8_t>(int32_t, int32_t))
+	CIV3_VIRTUAL(bits8, surface_slot::bits8, civ3::gaddr<uint8_t>())
+	CIV3_VIRTUAL(pixel16, surface_slot::pixel16, civ3::gaddr<uint16_t>(int32_t, int32_t))
+	CIV3_VIRTUAL(bits16, surface_slot::bits16, civ3::gaddr<uint16_t>())
 	CIV3_VIRTUAL(unlock, surface_slot::unlock, uint32_t(uint32_t))
 	CIV3_VIRTUAL(hold_dc, surface_slot::hold_dc, uint32_t())
 	CIV3_VIRTUAL(release_dc, surface_slot::release_dc, uint32_t(uint32_t))
@@ -205,7 +207,7 @@ struct Surface : civ3::View<Surface, SurfaceLayout> {
 	CIV3_VIRTUAL(get_height, surface_slot::height, uint32_t())
 	CIV3_VIRTUAL(get_pitch, surface_slot::pitch, uint32_t())
 	CIV3_VIRTUAL(format, surface_slot::format, SurfaceFormat())
-	CIV3_VIRTUAL(get_palette, surface_slot::palette, uint32_t())
+	CIV3_VIRTUAL(get_palette, surface_slot::palette, civ3::gaddr<Palette>())
 	CIV3_VIRTUAL(set_palette, 0xec, uint32_t(Palette))
 };
 

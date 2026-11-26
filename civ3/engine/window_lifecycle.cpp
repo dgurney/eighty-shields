@@ -67,8 +67,8 @@ void clear_cursor(civ3::Window window) {
 void clear_input(civ3::Window window) {
 	window.resize_callback() = nullptr;
 	window.unknown_234() = 0;
-	window.unknown_238() = 0;
-	for (uint32_t i = 0; i < 11; ++i) window.input_callbacks()[i] = 0;
+	window.unknown_238() = nullptr;
+	for (uint32_t i = 0; i < 11; ++i) window.input_callbacks()[i] = nullptr;
 	window.unknown_268() = 0;
 }
 
@@ -78,7 +78,7 @@ void clear_fields(rc::Cpu& c, civ3::Window window) {
 	window.blit_alpha() = 0;
 	window.blit_filter() = 0;
 	window.blit_shade() = 0;
-	window.routing_root() = window.addr;
+	window.routing_root() = window;
 	for (uint32_t i = 0; i < 2; ++i) window.routing_related()[i] = 0;
 	window.parent() = 0;
 	window.refreshed_with() = 0;
@@ -98,7 +98,7 @@ void clear_fields(rc::Cpu& c, civ3::Window window) {
 } // namespace
 
 civ3::Window civ3::engine::window_construct(rc::Cpu& c, const civ3::Window window) {
-	direct<window_hooks_construct>(c, WindowHooks(c, window.addr));
+	direct<window_hooks_construct>(c, window.as<WindowHooks>());
 	civ3::direct<civ3::ui::table_construct>(c, window.regions());
 	const civ3::ControlList controls = window.controls();
 	controls.vtable() = CIV3_VTABLE(control_list_vtable);
@@ -107,7 +107,7 @@ civ3::Window civ3::engine::window_construct(rc::Cpu& c, const civ3::Window windo
 	controls.count() = 0;
 	controls.index() = 0;
 	controls.arena() = 0;
-	window.vtable() = CIV3_VTABLE(window_vtable).addr;
+	window.vtable() = CIV3_VTABLE(window_vtable);
 	clear_fields(c, window);
 	window.descendants().set(0);
 	window.descendant_capacity() = 0;
@@ -139,12 +139,12 @@ uint32_t civ3::engine::window_reset(rc::Cpu& c, const civ3::Window window) {
 	if (*tooltip_owner(c) == window) direct<tooltip_hide>(c);
 	if (*state.moved_over() == window) state.moved_over() = nullptr;
 	window.close(c);
-	for (civ3::Field<uint32_t> bar : {window.scroll_v(), window.scroll_h()}) {
+	for (const civ3::Ptr<civ3::Window> bar : {window.scroll_v(), window.scroll_h()}) {
 		if (!bar) continue;
-		if (window.flags() & 0x40) bar = window.detach_scroll_bar(c, gaddr<Window>(bar.get())).addr;
+		if (window.flags() & 0x40) bar.set(window.detach_scroll_bar(c, *bar));
 		if (bar) {
-			Window(c, bar.get()).delete_instance(c, 1);
-			bar = 0;
+			bar->delete_instance(c, 1);
+			bar.set(nullptr);
 		}
 	}
 	if (window.flags() & 0x100000) direct<window_unregister_control>(c, window);
@@ -152,27 +152,27 @@ uint32_t civ3::engine::window_reset(rc::Cpu& c, const civ3::Window window) {
 	// original advances its index anyway, so retain that iteration order.
 	for (int32_t i = 0; i < window.descendant_count(); ++i)
 		civ3::direct<civ3::engine::window_reset>(c, civ3::Window(c, window.descendants()[i]));
-	if (const uint32_t parent = window.parent()) direct<window_remove_child>(c, Window(c, parent), window);
-	else civ3::direct<civ3::engine::window_unregister_root>(c, window.addr);
+	if (const Window parent = window.parent()->as<Window>()) direct<window_remove_child>(c, parent, window);
+	else civ3::direct<civ3::engine::window_unregister_root>(c, window);
 	window.parent() = 0;
 	window.layout_state() = 0;
 	for (uint32_t i = 0; i < 2; ++i) window.routing_related()[i] = 0;
 	window.minimum_frame_width() = 0;
 	window.minimum_frame_height() = 0;
-	window.routing_root() = window.addr;
+	window.routing_root() = window;
 	clear_cursor(window);
 	window.refreshed_with() = 0;
 	civ3::ui::clear_control_list(c, window.controls());
 	window.client_background_surface() = nullptr;
 	window.center_client_background() = 1;
 	defaults(c, window);
-	if (const uint32_t title = window.title().get()) {
+	if (const gaddr<int8_t> title = window.title().get()) {
 		civ3::direct<civ3::crt::free>(c, title);
 		window.title().set(0);
 	}
 	for (uint32_t i = 0; i < 3; ++i) {
-		if (const uint32_t button = window.caption_buttons()[i]) {
-			Window(c, button).delete_instance(c, 1);
+		if (const Window button = *window.caption_buttons()[i]) {
+			button.delete_instance(c, 1);
 			window.caption_buttons()[i] = 0;
 		}
 	}
@@ -187,31 +187,31 @@ uint32_t civ3::engine::window_reset(rc::Cpu& c, const civ3::Window window) {
 	window.blit_shade() = 0;
 	window.descendant_count() = 0;
 	for (uint32_t i = 0; i < 4; ++i) {
-		if (const uint32_t surface = window.frame_surfaces()[i]) {
-			Surface(c, surface).delete_owned(c, 1);
+		if (const Surface surface = *window.frame_surfaces()[i]) {
+			surface.delete_owned(c, 1);
 			window.frame_surfaces()[i] = 0;
 		}
 	}
-	direct<window_hooks_reset>(c, WindowHooks(c, window.addr));
+	direct<window_hooks_reset>(c, window.as<WindowHooks>());
 	return previous_result(c);
 }
 CIV3_ADAPTER(window_reset, civ3::engine::window_reset);
 
 uint32_t civ3::engine::window_destruct(rc::Cpu& c, const civ3::Window window) {
-	window.vtable() = CIV3_VTABLE(window_vtable).addr;
-	civ3::direct<civ3::engine::window_reset>(c, civ3::Window(c, window.addr));
+	window.vtable() = CIV3_VTABLE(window_vtable);
+	civ3::direct<civ3::engine::window_reset>(c, window);
 	window.controls().vtable() = CIV3_VTABLE(control_list_vtable);
 	civ3::ui::clear_control_list(c, window.controls());
 	civ3::direct<civ3::ui::table_destruct>(c, window.regions());
-	window.vtable() = CIV3_VTABLE(window_hooks_vtable).addr;
-	direct<window_hooks_reset>(c, WindowHooks(c, window.addr));
+	window.vtable() = CIV3_VTABLE(window_hooks_vtable);
+	direct<window_hooks_reset>(c, window.as<WindowHooks>());
 	return previous_result(c);
 }
 CIV3_ADAPTER(window_destruct, civ3::engine::window_destruct);
 
 civ3::Window civ3::engine::window_delete(rc::Cpu& c, Window window, uint32_t flags) {
 	direct<window_destruct>(c, window);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(window.addr));
+	if (flags & 1) direct<crt::operator_delete>(c, window.ptr());
 	return window;
 }
 CIV3_ADAPTER(window_delete, civ3::engine::window_delete);
@@ -226,7 +226,7 @@ CIV3_ADAPTER(window_hooks_destruct, civ3::engine::window_hooks_destruct);
 civ3::WindowHooks civ3::engine::window_hooks_delete(rc::Cpu& c, WindowHooks hooks, uint32_t flags) {
 	hooks.vtable() = CIV3_VTABLE(window_hooks_vtable);
 	direct<window_hooks_reset>(c, hooks);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(hooks.addr));
+	if (flags & 1) direct<crt::operator_delete>(c, hooks.ptr());
 	return hooks;
 }
 CIV3_ADAPTER(window_hooks_delete, civ3::engine::window_hooks_delete);

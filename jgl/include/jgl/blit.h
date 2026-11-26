@@ -21,6 +21,8 @@
 
 namespace jgl::blit {
 
+using civ3::gaddr;
+
 // The original's cdq; xor; sub, which leaves INT32_MIN as it is.
 inline int32_t magnitude(int32_t v) { return v < 0 ? static_cast<int32_t>(0u - static_cast<uint32_t>(v)) : v; }
 
@@ -58,8 +60,9 @@ inline uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 // to the surface's clip with IntersectRect from `depth` below the entry esp:
 // whether anything is left.
 inline bool clip(rc::Cpu& c, Surface surface, Rect r, uint32_t depth) {
-	const uint32_t clip = surface.clip_rect_at(c, depth).addr;
-	return civ3::platform_at<platform::rect::intersect>(c, depth, r.addr, r.addr, clip) != 0;
+	const Rect clip = surface.clip_rect_at(c, depth);
+	return civ3::platform_at<platform::rect::intersect>(c, depth, civ3::to_platform(r), civ3::to_platform(r),
+	                                                    civ3::to_platform(clip)) != 0;
 }
 
 // The walk over an 8-bit sprite onto a 16-bit surface, from the scale's
@@ -81,8 +84,9 @@ uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int
 			return 0;
 		}
 		const uint32_t left = u32(r.left()), top = u32(r.top());
-		uint32_t from = (top - u32(y)) * from_pitch - u32(x) + left + sprite.pixels().get();
-		uint32_t to = surface.bits16_at(c, depth) + 2 * (to_pitch * top + left);
+		// Byte pointers, as the original steps through both in bytes.
+		gaddr<uint8_t> from = sprite.pixels().get().as<uint8_t>() + ((top - u32(y)) * from_pitch - u32(x) + left);
+		gaddr<uint8_t> to = surface.bits16_at(c, depth).as<uint8_t>() + 2 * (to_pitch * top + left);
 		const uint32_t rows = u32(r.bottom()) - top, width = u32(r.right()) - left;
 		// The step along a row and to the next one, as each mirroring has it.
 		const uint32_t step = s.x < 0 ? ~0u : 1u;
@@ -110,7 +114,7 @@ uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int
 		return 0;
 	}
 	const uint32_t to_left = u32(r.left()), to_top = u32(r.top());
-	uint32_t to = surface.bits16_at(c, depth) + 2 * (to_pitch * to_top + to_left);
+	gaddr<uint8_t> to = surface.bits16_at(c, depth).as<uint8_t>() + 2 * (to_pitch * to_top + to_left);
 	const uint32_t to_next = 2 * (surface.get_pitch_at(c, depth) - (u32(r.right()) - to_left));
 	const uint32_t width = u32(r.right()) - to_left;
 	uint32_t rows = u32(r.bottom()) - to_top;
@@ -130,19 +134,21 @@ uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int
 	const uint32_t row_span = (step_x * width + (start_x & 0xffff)) >> 16;
 	const uint32_t whole_y = start_y >> 16 & 0xffff, whole_x = start_x >> 16 & 0xffff;
 	const uint32_t rows_y = step_y >> 16 & 0xffff, step_whole_x = step_x >> 16 & 0xffff;
-	const uint32_t pixels = sprite.pixels().get(), height = u32(sprite.height()), sprite_width = u32(sprite.width());
-	uint32_t from, next;
+	const gaddr<uint8_t> pixels = sprite.pixels().get().as<uint8_t>();
+	const uint32_t height = u32(sprite.height()), sprite_width = u32(sprite.width());
+	gaddr<uint8_t> from;
+	uint32_t next;
 	if (s.x >= 0 && s.y >= 0) {
-		from = pixels + whole_y * from_pitch + whole_x;
+		from = pixels + (whole_y * from_pitch + whole_x);
 		next = (rows_y - 1) * from_pitch + (from_pitch - row_span);
 	} else if (s.x >= 0) {
-		from = pixels + (height - whole_y - 1) * from_pitch + whole_x;
+		from = pixels + ((height - whole_y - 1) * from_pitch + whole_x);
 		next = rows_y * from_pitch + row_span;
 	} else if (s.y >= 0) {
-		from = pixels + whole_y * from_pitch - whole_x + sprite_width - 1;
+		from = pixels + (whole_y * from_pitch - whole_x + sprite_width - 1);
 		next = rows_y * from_pitch + row_span;
 	} else {
-		from = pixels + (height - whole_y - 1) * from_pitch - whole_x + sprite_width - 1;
+		from = pixels + ((height - whole_y - 1) * from_pitch - whole_x + sprite_width - 1);
 		next = rows_y * from_pitch - row_span;
 	}
 	// A row whose fraction carries steps one more row of the sprite.
@@ -161,7 +167,7 @@ uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int
 			fx += counter & 0xffff;
 			const uint32_t carry = fx >> 16;
 			fx &= 0xffff;
-			from = backwards ? from - step_whole_x - carry : from + step_whole_x + carry;
+			from = backwards ? from - (step_whole_x + carry) : from + (step_whole_x + carry);
 			to += 2;
 			counter -= 0x10000;
 		} while (static_cast<int32_t>(counter) >= 0);
@@ -207,14 +213,14 @@ uint32_t walk_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int3
 			return 0;
 		}
 		const uint32_t left = u32(r.left()), top = u32(r.top());
-		uint32_t from = (top - u32(y)) * from_pitch - u32(x) + left + sprite.pixels().get();
-		uint32_t to = surface.bits8_at(c, depth) + to_pitch * top + left;
+		gaddr<uint8_t> from = sprite.pixels().get().as<uint8_t>() + ((top - u32(y)) * from_pitch - u32(x) + left);
+		gaddr<uint8_t> to = surface.bits8_at(c, depth) + (to_pitch * top + left);
 		const uint32_t rows = u32(r.bottom()) - top, width = u32(r.right()) - left;
 		const uint32_t step = s.x < 0 ? ~0u : 1u;
 		const uint32_t next = s.y < 0 ? 0u - (from_pitch + step * width) : from_pitch - step * width;
 		const uint32_t to_next = to_pitch - width;
 		for (uint32_t row = rows; row != 0; --row) {
-			for (uint32_t k = width; k != 0; --k, from += step, ++to) pixel(from, to);
+			for (uint32_t k = width; k != 0; --k, from += step, to += 1) pixel(from, to);
 			from += next;
 			to += to_next;
 		}
@@ -234,7 +240,7 @@ uint32_t walk_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int3
 		return 0;
 	}
 	const uint32_t to_left = u32(r.left()), to_top = u32(r.top());
-	uint32_t to = surface.bits8_at(c, depth) + to_pitch * to_top + to_left;
+	gaddr<uint8_t> to = surface.bits8_at(c, depth) + (to_pitch * to_top + to_left);
 	const uint32_t to_next = surface.get_pitch_at(c, depth) - (u32(r.right()) - to_left);
 	const uint32_t width = u32(r.right()) - to_left;
 	uint32_t rows = u32(r.bottom()) - to_top;
@@ -249,19 +255,21 @@ uint32_t walk_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int3
 	const uint32_t row_span = (step_x * width + (start_x & 0xffff)) >> 16;
 	const uint32_t whole_y = start_y >> 16 & 0xffff, whole_x = start_x >> 16 & 0xffff;
 	const uint32_t rows_y = step_y >> 16 & 0xffff, step_whole_x = step_x >> 16 & 0xffff;
-	const uint32_t pixels = sprite.pixels().get(), height = u32(sprite.height()), sprite_width = u32(sprite.width());
-	uint32_t from, next;
+	const gaddr<uint8_t> pixels = sprite.pixels().get().as<uint8_t>();
+	const uint32_t height = u32(sprite.height()), sprite_width = u32(sprite.width());
+	gaddr<uint8_t> from;
+	uint32_t next;
 	if (s.x >= 0 && s.y >= 0) {
-		from = pixels + whole_y * from_pitch + whole_x;
+		from = pixels + (whole_y * from_pitch + whole_x);
 		next = (rows_y - 1) * from_pitch + (from_pitch - row_span);
 	} else if (s.x >= 0) {
-		from = pixels + (height - whole_y - 1) * from_pitch + whole_x;
+		from = pixels + ((height - whole_y - 1) * from_pitch + whole_x);
 		next = rows_y * from_pitch + row_span;
 	} else if (s.y >= 0) {
-		from = pixels + whole_y * from_pitch - whole_x + sprite_width - 1;
+		from = pixels + (whole_y * from_pitch - whole_x + sprite_width - 1);
 		next = rows_y * from_pitch + row_span;
 	} else {
-		from = pixels + (height - whole_y - 1) * from_pitch - whole_x + sprite_width - 1;
+		from = pixels + ((height - whole_y - 1) * from_pitch - whole_x + sprite_width - 1);
 		next = rows_y * from_pitch - row_span;
 	}
 	const uint32_t next_carry = next + from_pitch;
@@ -276,8 +284,8 @@ uint32_t walk_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int3
 			fx += counter & 0xffff;
 			const uint32_t carry = fx >> 16;
 			fx &= 0xffff;
-			from = backwards ? from - step_whole_x - carry : from + step_whole_x + carry;
-			++to;
+			from = backwards ? from - (step_whole_x + carry) : from + (step_whole_x + carry);
+			to += 1;
 			counter -= 0x10000;
 		} while (static_cast<int32_t>(counter) >= 0);
 		fractions = (fractions & 0xffff0000) | fx;

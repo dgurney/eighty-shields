@@ -7,7 +7,7 @@ namespace civ3::engine {
 
 uint32_t key_sequence_differs(rc::Cpu& c, gaddr<const char> text, int32_t n);
 void window_character(rc::Cpu& c, civ3::Window window, uint8_t ch);
-uint32_t engine_input_target(rc::Cpu& c);
+Window engine_input_target(rc::Cpu& c);
 
 uint32_t window_route_key(rc::Cpu& c, civ3::Window window, uint32_t key, uint32_t down);
 void window_route_move(rc::Cpu& c, civ3::Window window, uint32_t x, uint32_t y, uint32_t alternate);

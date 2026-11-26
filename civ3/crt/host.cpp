@@ -26,7 +26,7 @@ uint32_t civ3::crt::_unlock(rc::Cpu&, uint32_t index) {
 }
 
 int32_t civ3::crt::atexit(rc::Cpu&, Code<void()> callback) {
-	return platform::lifetime::on_exit(callback.addr);
+	return platform::lifetime::on_exit(civ3::to_platform(callback));
 }
 
 void civ3::crt::exit(rc::Cpu&, uint32_t status) { platform::lifetime::exit(status); }

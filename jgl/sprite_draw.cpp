@@ -35,7 +35,7 @@ constexpr uint32_t bad_bits = 0x17;
 uint32_t draw(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, civ3::gaddr<Palette> palette) {
 	if (!surface || !sprite.pixel_data(c)) return not_drawable;
 	const Palette own(c, sprite.palette().get());
-	if (palette.addr) sprite.palette() = Palette(c, palette.addr);
+	if (palette) sprite.palette() = Palette(c, palette);
 	// The draw of the sprite's kind onto the surface's, and the sprite's own
 	// palette back, whatever it gave.
 	const auto done = [&](uint32_t result) {
@@ -60,7 +60,7 @@ uint32_t draw_direct(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int3
                      civ3::gaddr<Palette> palette) {
 	if (!surface || !sprite.pixel_data(c)) return not_drawable;
 	const Palette own(c, sprite.palette().get());
-	if (palette.addr) sprite.palette() = Palette(c, palette.addr);
+	if (palette) sprite.palette() = Palette(c, palette);
 	const auto done = [&](uint32_t result) {
 		sprite.palette() = own;
 		sprite.written(c, 1);
@@ -82,16 +82,16 @@ uint32_t draw_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t 
 	if (sprite.key() >= 0) {
 		// The key's index into the palette's pixel: the surface's palette,
 		// which the original asks for again, or the global one.
-		uint32_t palette = surface.get_palette(c);
+		Palette palette(c, surface.get_palette(c));
 		if (palette) {
-			palette = surface.get_palette(c);
-		} else if (const uint32_t holder = global_palette_holder(c).get()) {
-			palette = PaletteHolder(c, holder).palette().get();
+			palette = Palette(c, surface.get_palette(c));
+		} else if (const PaletteHolder holder = *global_palette_holder(c)) {
+			palette = *holder.palette();
 		}
 		if (palette) {
 			// The table of the surface's format, which is RGB555 (SurfaceFormat).
-			const uint32_t table = Palette(c, palette).rgb555_table(c).addr;
-			sprite.key() = civ3::Bytes(c, table + 2 * (static_cast<uint32_t>(sprite.key()) & 0xff)).at<uint16_t>(0).get();
+			const civ3::gaddr<uint16_t> table = palette.rgb555_table(c);
+			sprite.key() = (civ3::Bytes(c, table) + 2 * (static_cast<uint32_t>(sprite.key()) & 0xff)).at<uint16_t>(0).get();
 		}
 	}
 	const uint16_t key = static_cast<uint16_t>(sprite.key());
@@ -109,8 +109,8 @@ uint32_t draw_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t 
 	r.top() = y;
 	r.right() = static_cast<int32_t>(static_cast<uint32_t>(sprite.width().get()) + static_cast<uint32_t>(x));
 	r.bottom() = static_cast<int32_t>(static_cast<uint32_t>(sprite.height().get()) + static_cast<uint32_t>(y));
-	const uint32_t clip = surface.clip_rect_at(c, 0x18).addr;
-	if (!civ3::platform_at<platform::rect::intersect>(c, 0x18, r.addr, r.addr, clip)) {
+	const Rect clip = surface.clip_rect_at(c, 0x18);
+	if (!civ3::platform_at<platform::rect::intersect>(c, 0x18, civ3::to_platform(r), civ3::to_platform(r), civ3::to_platform(clip))) {
 		surface.unlock_at(c, 0x18, 1);
 		return ok;
 	}
@@ -120,9 +120,9 @@ uint32_t draw_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t 
 		return ok;
 	}
 	const uint32_t left = static_cast<uint32_t>(r.left().get()), top = static_cast<uint32_t>(r.top().get());
-	uint32_t from = sprite.pixels().get() +
+	gaddr<void> from = sprite.pixels().get() +
 	                2 * ((top - static_cast<uint32_t>(y)) * from_pitch - static_cast<uint32_t>(x) + left);
-	uint32_t to = surface.bits16_at(c, 0x18) + 2 * (to_pitch * top + left);
+	gaddr<uint8_t> to = surface.bits16_at(c, 0x18).as<uint8_t>() + 2 * (to_pitch * top + left);
 	const uint32_t rows = static_cast<uint32_t>(r.bottom().get()) - top;
 	const uint32_t width = static_cast<uint32_t>(r.right().get()) - left;
 	// The intersection is not empty, so neither count is 0. The stack audit's
@@ -157,8 +157,8 @@ uint32_t draw_8_to_16_with(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x
 	if (!sprite.pixels().get() || !surface || !surface.lock_pixels(c)) return no_pixels;
 	// The sprite's palette, or the global holder's, which the original
 	// takes without asking whether there is a holder.
-	uint32_t palette = sprite.palette().get();
-	if (!palette) palette = global_palette_holder(c)->palette().get();
+	Palette palette = *sprite.palette();
+	if (!palette) palette = *global_palette_holder(c)->palette();
 	if (!palette) {
 		surface.unlock(c, 1);
 		return no_palette;
@@ -168,9 +168,9 @@ uint32_t draw_8_to_16_with(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite.pitch().get());
 	const uint32_t to_pitch = surface.get_pitch(c);
 	// The table of the surface's format, which is RGB555 (SurfaceFormat).
-	const civ3::Bytes table(c, Palette(c, palette).rgb555_table(c));
+	const civ3::Bytes table(c, palette.rgb555_table(c));
 	return blit::walk_8_to_16(c, sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, 0x1c,
-	                          [&](uint32_t from, uint32_t to) {
+	                          [&](gaddr<uint8_t> from, gaddr<uint8_t> to) {
 		                          const uint8_t index = civ3::Bytes(c, from).at<uint8_t>(0);
 		                          pixel(table, index, civ3::Bytes(c, to));
 	                          });
@@ -263,7 +263,7 @@ constexpr Translucent translucent_555[] = {
 uint32_t draw_translucent(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, uint32_t level_bits,
                           civ3::gaddr<Palette> palette, uint32_t skip_last_eight) {
 	const Palette own(c, sprite.palette().get());
-	if (palette.addr) sprite.palette() = Palette(c, palette.addr);
+	if (palette) sprite.palette() = Palette(c, palette);
 	// Without a surface or pixels, the sprite keeps the palette it was given.
 	if (!surface) return no_surface;
 	if (!sprite.pixel_data(c)) return not_drawable;
