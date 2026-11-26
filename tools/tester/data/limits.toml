@@ -137,6 +137,12 @@ hi = 20
 evidence = [0x004205b0]
 why = "its one caller, city_form_hover_tile (0x004205b0), leaves out a tile's number of 21 or more and below 0"
 
+["flc_player_decode:s1"]
+lo = -2147483648
+hi = 2147483647
+evidence = [0x00402620, 0x004c8220, 0x00589a70, 0x0058a0d0]
+why = "the frame to decode: the animation passes its caller's frame on (0x00402620), the leader art its counts' difference less one (0x004c8220), and the history and ranking views their FLC's 16-bit frame count less one or a time divided by 1200 over that count (0x00589a70, 0x0058a0d0), none of which bounds it against the file"
+
 ["radio_list_part_attach:s1"]
 lo = -2147483648
 hi = 2147483647
