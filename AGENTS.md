@@ -50,10 +50,12 @@ as GitHub issues (`gh issue list`), not notes in docs.
   anything copied from the game install, or `re/` (the Ghidra project and exports;
   `re/thirdparty/`'s C3X has no licence: read it, don't copy it). The one exception:
   `Civ3Conquests.exe`'s and `jgl.dll`'s strings, constants (float and double
-  constants, small constant tables), and initial values of writable globals as
-  literals in source, which ctest's `source_literals` checks against the images
-  (`civ3/include/civ3/guest/literal.h`, `civ3/include/civ3/guest/global.h`;
-  decision 2 of #440, #482). Not the exe's art (`fog_pixels`) or other data.
+  constants, small constant tables), initial values of writable globals, and
+  vtables and vbtables (function names and virtual-base offsets) in source,
+  which ctest's `source_literals` checks against the images
+  (`civ3/include/civ3/guest/literal.h`, `civ3/include/civ3/guest/global.h`,
+  `civ3/include/civ3/guest/vtable.h`; decisions 2 and 3 of #440, #482, #483).
+  Not the exe's art (`fog_pixels`) or other data.
 - **Use existing libraries** (SDL3, miniaudio, FFmpeg, FreeType, and TLSF) rather than
   reimplementing them.
 - **Don't hand-write C runtime functions** unless the platform needs one (the heap,

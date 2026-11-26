@@ -1238,6 +1238,31 @@ pub fn header_in(names: &Names, what: &str, ns: &str) -> String {
             .map(|(n, a)| format!("inline constexpr uint32_t {n} = 0x{a:08x}u;")),
     );
     out.extend([format!("}} // namespace {ns}::entries"), String::new()]);
+    let tables: Vec<(&String, &u32, bool)> = sorted(&names.globals)
+        .into_iter()
+        .filter(|(n, _)| n.contains("vtable") || n.contains("vbtable"))
+        .map(|(n, a)| (n, a, n.contains("vbtable")))
+        .collect();
+    out.extend([
+        "// The vtables and vbtables named in [globals], for --check-literals (#483).".into(),
+        format!("namespace {ns}::tables {{"),
+        "struct Expected {".into(),
+        "\tconst char* name;".into(),
+        "\tuint32_t addr;".into(),
+        "\tbool is_vbtable;".into(),
+        "};".into(),
+    ]);
+    if tables.is_empty() {
+        out.push("inline constexpr const Expected* expected = nullptr;".into());
+    } else {
+        out.push("inline constexpr Expected expected[] = {".into());
+        out.extend(tables.iter().map(|(n, a, is_vb)| {
+            format!("\t{{\"{n}\", 0x{a:08x}u, {is_vb}}},")
+        }));
+        out.push("};".into());
+    }
+    out.push(format!("inline constexpr uint32_t count = {}u;", tables.len()));
+    out.extend([format!("}} // namespace {ns}::tables"), String::new()]);
     if ns == "civ3" {
         out.push(tokens_section(&names.tokens, ns));
     }

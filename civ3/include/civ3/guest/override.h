@@ -45,6 +45,7 @@
 #include "civ3/guest/hand_written.h"
 #include "civ3/guest/literal.h"
 #include "civ3/guest/platform.h"
+#include "civ3/guest/vtable.h"
 
 // `civ3_<name>`, which runs the body that follows (the wrapper of a macro
 // below).
@@ -54,8 +55,15 @@
 #define CIV3_HAND_WRITTEN(name) CIV3_DECLARE_IN(civ3_, name)
 
 // One of civ3/overrides.toml's vtables or vbtables, by its name
-// (civ3::Vtable).
+// (civ3::Vtable), and the source-table definitions checked by --check-literals (#483).
 #define CIV3_VTABLE(name) (::civ3::detail::Backing::word<::civ3::Vtable>(::civ3::globals::name))
+#define CIV3_VSLOT(fn) CIV3_VSLOT_IN(civ3_, civ3, fn)
+#define CIV3_VPURE() CIV3_VPURE_IN(::civ3::entries::_purecall)
+#define CIV3_VDROPPED(addr, group) CIV3_VDROPPED_IN(addr, group)
+#define CIV3_VTABLE_DEF(name, ...) CIV3_VTABLE_DEF_IN(civ3, name, __VA_ARGS__)
+#define CIV3_VTABLE_ALIAS(name, target) CIV3_VTABLE_ALIAS_IN(civ3, name, target)
+#define CIV3_VBTABLE_DEF(name, ...) CIV3_VBTABLE_DEF_IN(civ3, name, __VA_ARGS__)
+#define CIV3_VBTABLE_ALIAS(name, target) CIV3_VBTABLE_ALIAS_IN(civ3, name, target)
 
 // A mutable global of civ3/overrides.toml's, by its name: `accessor(c)` gives
 // it as a T (civ3/guest/global.h). CIV3_GLOBAL_INIT carries its non-zero
