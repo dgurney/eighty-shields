@@ -203,7 +203,11 @@ prevent (#368). Say which build a run was on when reporting it.
   turns of an order of its frame that it never sets (0x004bfd29, the id),
   which decides whether the leader hurries a city or heads for one. The
   rewrite does not make that read (`docs/re/departures.md`, "The great leader's order"), so
-  it is of the class **departure** ("Classes"). Every other session plays as
+  it is of the class **departure** ("Classes"). The network sessions
+  (`tools/tests/mp-sessions.txt`) are not the audit's, and `stack-bisect.sh`
+  plays none of them; poisoned by hand (`golden mp` with `--game=<g>:<script>`
+  setting each game's poison and log), only `un_vote` plays otherwise, through
+  the same read (0x004bfd29) alone. Every other session plays as
   before, and every saved game is the same but for 63 bytes of one record,
   the game's date (DATE, `Game+0x370`): the date is copied from a stack
   temporary of 0x40 bytes that nothing sets in full (`rep movsd`,

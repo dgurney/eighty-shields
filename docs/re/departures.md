@@ -290,7 +290,10 @@ reasons cite these sections by title, so a renamed section means updating them t
   For a human player's unit (the dispatcher's skip at 0x00461226) the slots hold the ebp and
   ebx that `unit_ai_escort` (0x0044e8e0) saved, whatever its caller had there. The
   stack audit's poison (`docs/re/stack.md`, "What the reads change") changes the government
-  session's game through this read alone.
+  session's game through this read alone, and the network game's `un_vote`
+  (`tools/tests/mp-sessions.txt`) through the id's read alone (0x004bfd29): an AI leader's
+  move in its turn end, the slots written by the AI's path above, which both machines make,
+  each on its own stack (the poison of one game alone makes them resynchronise).
 - **Rewrite:** takes every city as needing more than ten turns, which is what the AI's path
   gives, without reading the frame; it still asks `unit_can_hurry_production` first, as the
   original does.

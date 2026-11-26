@@ -16,7 +16,7 @@
 #          city_order_turns an order of its frame that it never sets, whose
 #          id and kind are read at 0x004bfd29 and 0x004bfd2b ("The great
 #          leader's order"; the poison of either alone changes the
-#          government session)
+#          government session, the id's alone the network session un_vote)
 #   game   reads of the upper parts of a register that a returned function
 #          left, merged with a lower part the code wrote itself, whose
 #          value the game's course depends on
