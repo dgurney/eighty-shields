@@ -88,264 +88,6 @@ namespace {
 
 class Hasher;
 
-// The layout fields that held a guest address as an integer until #481 gave
-// them a pointer's type (`gaddr`): the walk hashes and records them as the
-// dwords they were, so that a session's hashes and the ranges record stay
-// those of the same state. A field that had a pointer's type before keeps
-// hashing as what it points to. By layout, as type_name gives it, and field
-// (scratch generator vh_dwords.py of #481, from the layouts at the commit
-// before it and after).
-// BEGIN dword_pointers
-constexpr std::pair<std::string_view, std::string_view> dword_pointers[] = {
-	{"civ3::AdvisorsFormLayout", "bold_font"},
-	{"civ3::AdvisorsFormLayout", "plain_font"},
-	{"civ3::AdvisorsFormLayout", "screens"},
-	{"civ3::AerialViewLayout", "building_shadows"},
-	{"civ3::AerialViewLayout", "building_sprites"},
-	{"civ3::AerialViewLayout", "high_tower_shadows"},
-	{"civ3::AerialViewLayout", "high_tower_sprites"},
-	{"civ3::AerialViewLayout", "house_shadows"},
-	{"civ3::AerialViewLayout", "house_sprites"},
-	{"civ3::AerialViewLayout", "low_tower_shadows"},
-	{"civ3::AerialViewLayout", "low_tower_sprites"},
-	{"civ3::AerialViewLayout", "pieces"},
-	{"civ3::AerialViewLayout", "plot_shadows"},
-	{"civ3::AerialViewLayout", "plot_sprites"},
-	{"civ3::AerialViewLayout", "road_sprites"},
-	{"civ3::AnimationLayout", "sounds"},
-	{"civ3::AnimatorLayout", "messages"},
-	{"civ3::AnimatorLayout", "moving"},
-	{"civ3::AnimatorLayout", "timers"},
-	{"civ3::ArenaVirtualBaseLayout", "arena"},
-	{"civ3::ButtonLayout", "alpha"},
-	{"civ3::ButtonLayout", "colors"},
-	{"civ3::ButtonLayout", "colors0"},
-	{"civ3::ButtonLayout", "images"},
-	{"civ3::ButtonLayout", "unknown_664"},
-	{"civ3::CheckBoxLayout", "images"},
-	{"civ3::CityFormLayout", "city"},
-	{"civ3::CityFormLayout", "city_name_texts"},
-	{"civ3::CityFormLayout", "culture_texts"},
-	{"civ3::CityFormLayout", "garrison_texts"},
-	{"civ3::CityFormLayout", "hover_tile"},
-	{"civ3::CityFormLayout", "line_copy"},
-	{"civ3::CityFormLayout", "queue_texts"},
-	{"civ3::CityFormLayout", "section_labels"},
-	{"civ3::CivilopediaEntryLayout", "lines"},
-	{"civ3::CivilopediaEntryLayout", "more_lines"},
-	{"civ3::CivilopediaLayout", "fonts"},
-	{"civ3::CivilopediaMadeEntryLayout", "record_at"},
-	{"civ3::CivilopediaRecordEntryLayout", "record_at"},
-	{"civ3::CivilopediaStepLayout", "next"},
-	{"civ3::CivilopediaStepLayout", "previous"},
-	{"civ3::ContextMenuLayout", "owner"},
-	{"civ3::ControlListLayout", "arena"},
-	{"civ3::ControlListLayout", "cursor"},
-	{"civ3::ControlListLayout", "first"},
-	{"civ3::ControlNodeLayout", "allocation"},
-	{"civ3::ControlNodeLayout", "control"},
-	{"civ3::ControlNodeLayout", "next"},
-	{"civ3::ControlNodeLayout", "previous"},
-	{"civ3::CreditsEntryLayout", "next"},
-	{"civ3::CreditsLayout", "entries"},
-	{"civ3::CreditsLayout", "scroll_font"},
-	{"civ3::CreditsLayout", "sprites"},
-	{"civ3::CreditsLayout", "stack"},
-	{"civ3::DemographicsLayout", "background"},
-	{"civ3::DrawingFontLayout", "jgl_font"},
-	{"civ3::FileBrowserLayout", "window"},
-	{"civ3::FlcLayout", "owned_5c"},
-	{"civ3::FlcLayout", "owned_60"},
-	{"civ3::FlcLayout", "owned_6c"},
-	{"civ3::FlcLayout", "owned_70"},
-	{"civ3::FlcPlayerLayout", "cache"},
-	{"civ3::FormLayout", "background_surface"},
-	{"civ3::FormLayout", "frame_sprites"},
-	{"civ3::HighScoreLayout", "next"},
-	{"civ3::IdSlotLayout", "item"},
-	{"civ3::ListBoxBaseLayout", "external_arena"},
-	{"civ3::ListBoxBaseLayout", "fonts"},
-	{"civ3::ListBoxLayout", "frame"},
-	{"civ3::ListBoxLayout", "unknown_44"},
-	{"civ3::ListNodeLayout", "next"},
-	{"civ3::ListNodeLayout", "prev"},
-	{"civ3::ListNodeLayout", "value"},
-	{"civ3::ListPartLiveDefaultsLayout", "fonts"},
-	{"civ3::MainScreenLayout", "city_font"},
-	{"civ3::MainScreenLayout", "clicked_city"},
-	{"civ3::MainScreenLayout", "clicked_unit"},
-	{"civ3::MainScreenLayout", "current_unit"},
-	{"civ3::MainScreenLayout", "cycle_cursor"},
-	{"civ3::MainScreenLayout", "map_font"},
-	{"civ3::MapMessageLayout", "font"},
-	{"civ3::MapRedrawListLayout", "end"},
-	{"civ3::MapRedrawListLayout", "first"},
-	{"civ3::MapRedrawListLayout", "last"},
-	{"civ3::MapRendererLayout", "city"},
-	{"civ3::MapRendererLayout", "map_at"},
-	{"civ3::MapViewLayout", "shown"},
-	{"civ3::MapViewLayout", "target"},
-	{"civ3::MenuItemLayout", "icon"},
-	{"civ3::MenuUnitItemLayout", "unit"},
-	{"civ3::MenuUnitItemsLayout", "end"},
-	{"civ3::MenuUnitItemsLayout", "last"},
-	{"civ3::NameListLayout", "arena"},
-	{"civ3::NameListLayout", "base_arena"},
-	{"civ3::NameListLayout", "cursor"},
-	{"civ3::NameListLayout", "first"},
-	{"civ3::NameNodeLayout", "base_arena"},
-	{"civ3::NameNodeLayout", "next"},
-	{"civ3::NameNodeLayout", "prev"},
-	{"civ3::PalaceViewLayout", "palace"},
-	{"civ3::PalaceViewLayout", "part_needs"},
-	{"civ3::PalaceViewLayout", "places"},
-	{"civ3::PalaceViewLayout", "style_sprites"},
-	{"civ3::PaletteEffectLayout", "buffer"},
-	{"civ3::PaletteEffectLayout", "object"},
-	{"civ3::PaletteLayout", "jgl_palette"},
-	{"civ3::PaletteListLayout", "arena"},
-	{"civ3::PaletteListLayout", "current"},
-	{"civ3::PaletteListLayout", "head"},
-	{"civ3::PaletteListNodeLayout", "base_arena"},
-	{"civ3::PaletteListNodeLayout", "item"},
-	{"civ3::PaletteListNodeLayout", "next"},
-	{"civ3::PaletteListNodeLayout", "prev"},
-	{"civ3::PickerDropListLayout", "picker"},
-	{"civ3::PickerFieldLayout", "picker"},
-	{"civ3::PickerLayout", "button_sprites"},
-	{"civ3::PickerLayout", "field_sprites"},
-	{"civ3::PickerLayout", "parent"},
-	{"civ3::PickerLayout", "window"},
-	{"civ3::PickerPopupLayout", "picker"},
-	{"civ3::PlayerHashLayout", "buckets"},
-	{"civ3::PlayerSetupPickerLayout", "screen"},
-	{"civ3::PopupChoicesStorageLayout", "words"},
-	{"civ3::PopupLayout", "button_colors"},
-	{"civ3::PopupLayout", "button_fonts"},
-	{"civ3::PopupLayout", "cancel_pictures"},
-	{"civ3::PopupLayout", "default_parent"},
-	{"civ3::PopupLayout", "fonts"},
-	{"civ3::PopupLayout", "frame"},
-	{"civ3::PopupLayout", "ok_pictures"},
-	{"civ3::PopupLayout", "owner"},
-	{"civ3::PopupLayout", "picture"},
-	{"civ3::PopupLayout", "title"},
-	{"civ3::PopupLayout", "unknown_13d8"},
-	{"civ3::PopupLayout", "unknown_13dc"},
-	{"civ3::PtrListLayout", "head"},
-	{"civ3::RadioListDefaultsLayout", "images"},
-	{"civ3::RadioListLayout", "images"},
-	{"civ3::RegionMapLayout", "font"},
-	{"civ3::RegionMapLayout", "owner"},
-	{"civ3::ReplayEntryLayout", "text"},
-	{"civ3::ReplayLayout", "cursor"},
-	{"civ3::ReplayLayout", "turns"},
-	{"civ3::ReplayScreenLayout", "popup_form"},
-	{"civ3::ReplayTurnLayout", "cursor"},
-	{"civ3::ReplayTurnLayout", "entries"},
-	{"civ3::ScenarioScreenLayout", "frame"},
-	{"civ3::ScienceAdvisorLayout", "bold_font"},
-	{"civ3::ScienceAdvisorLayout", "font"},
-	{"civ3::ScienceAdvisorLayout", "small_font"},
-	{"civ3::ScrollBarLayout", "colors"},
-	{"civ3::SoundChannelLayout", "cursor"},
-	{"civ3::SoundChannelLayout", "first"},
-	{"civ3::SoundChannelLayout", "last"},
-	{"civ3::SoundDeviceLayout", "inner"},
-	{"civ3::SoundMemberLayout", "next"},
-	{"civ3::SoundMemberLayout", "previous"},
-	{"civ3::SoundMemberLayout", "sound"},
-	{"civ3::SoundPlaylistLayout", "tracks"},
-	{"civ3::SoundPlaylistProxyLayout", "tracks"},
-	{"civ3::SoundProxyLayout", "filename"},
-	{"civ3::SoundProxyLayout", "inner"},
-	{"civ3::SoundProxyLayout", "next"},
-	{"civ3::SoundProxyLayout", "previous"},
-	{"civ3::SpriteLayout", "jgl_sprite"},
-	{"civ3::SurfaceLayout", "dropdown_arrow"},
-	{"civ3::SurfaceLayout", "fonts"},
-	{"civ3::SurfaceLayout", "jgl_surface"},
-	{"civ3::SurfaceLayout", "link_names"},
-	{"civ3::TaggedListBoxLayout", "parent"},
-	{"civ3::TaggedListBoxLayout", "values"},
-	{"civ3::TextListItemLayout", "text"},
-	{"civ3::TextListStagingLayout", "arena"},
-	{"civ3::TextListStagingLayout", "text"},
-	{"civ3::TileEffectLayout", "next"},
-	{"civ3::TileEffectLayout", "prev"},
-	{"civ3::TileLayout", "effect"},
-	{"civ3::TradeAdvisorLayout", "label_font"},
-	{"civ3::TradeNetLayout", "key_unit"},
-	{"civ3::TutorialLayout", "texts"},
-	{"civ3::UnitIdListLayout", "first"},
-	{"civ3::UnitIdListLayout", "last"},
-	{"civ3::UnitIdNodeLayout", "next"},
-	{"civ3::UnitIdNodeLayout", "prev"},
-	{"civ3::UnitTypeArtLayout", "palette"},
-	{"civ3::VictoryStatusPickerLayout", "screen"},
-	{"civ3::WindowHookDefaultsLayout", "event_hooks"},
-	{"civ3::WindowHooksLayout", "event_hooks"},
-	{"civ3::WindowLayout", "background_sprite"},
-	{"civ3::WindowLayout", "caption_buttons"},
-	{"civ3::WindowLayout", "closed_hook"},
-	{"civ3::WindowLayout", "companion"},
-	{"civ3::WindowLayout", "cursor_214"},
-	{"civ3::WindowLayout", "cursor_image"},
-	{"civ3::WindowLayout", "event_hooks"},
-	{"civ3::WindowLayout", "frame_surfaces"},
-	{"civ3::WindowLayout", "opened_hook"},
-	{"civ3::WindowLayout", "parent"},
-	{"civ3::WindowLayout", "refreshed_with"},
-	{"civ3::WindowLayout", "routing_root"},
-	{"civ3::WindowLayout", "scroll_h"},
-	{"civ3::WindowLayout", "scroll_v"},
-	{"civ3::WindowLayout", "title_font"},
-	{"civ3::crt::scan::Text", "at"},
-	{"civ3::net::DequeIteratorLayout", "node"},
-	{"civ3::net::MessageDequeLayout", "map"},
-	{"civ3::ui::CultureAdvisorLayout", "arrow"},
-	{"civ3::ui::CultureAdvisorLayout", "map"},
-	{"civ3::ui::CultureAdvisorLayout", "meter"},
-	{"civ3::ui::CultureAdvisorLayout", "row_font"},
-	{"civ3::ui::CultureAdvisorLayout", "view_icons"},
-	{"civ3::ui::DomesticAdvisorLayout", "row_font"},
-	{"civ3::ui::MilitaryAdvisorLayout", "first_leader"},
-	{"civ3::ui::MilitaryAdvisorLayout", "hovered_city"},
-	{"civ3::ui::MilitaryAdvisorLayout", "hovered_unit"},
-	{"civ3::ui::MilitaryAdvisorLayout", "sounded_city"},
-	{"civ3::ui::MilitaryAdvisorLayout", "sounded_unit"},
-};
-// END dword_pointers
-
-// A type's name as the compiler spells it, `civ3::CityLayout`.
-template <class T> constexpr std::string_view type_name() {
-#if defined(_MSC_VER) && !defined(__clang__)
-	std::string_view s = __FUNCSIG__;
-	s = s.substr(s.find("type_name<") + 10);
-	s = s.substr(0, s.rfind(">(void)"));
-	for (const std::string_view tag : {std::string_view("struct "), std::string_view("class ")})
-		if (s.starts_with(tag)) s.remove_prefix(tag.size());
-	return s;
-#else
-	std::string_view s = __PRETTY_FUNCTION__;
-	s = s.substr(s.find("T = ") + 4);
-	return s.substr(0, s.find_first_of(";]"));
-#endif
-}
-
-// Which of a view's fields, in their order, are dword_pointers.
-template <class V> const std::vector<bool>& dword_fields() {
-	static const std::vector<bool> fields = [] {
-		std::vector<bool> d;
-		const std::string_view layout = type_name<typename V::Layout>();
-		V::for_each_layout_field([&](auto, std::string_view name, uint32_t) {
-			d.push_back(std::find(std::begin(dword_pointers), std::end(dword_pointers),
-			                      std::pair<std::string_view, std::string_view>{layout, name}) != std::end(dword_pointers));
-		});
-		return d;
-	}();
-	return fields;
-}
 
 // What the ranges record (CIV3R_RANGES, below) learns of the walk's values:
 // for each base (a static object, an element of an array in one, or an
@@ -509,12 +251,7 @@ public:
 			}
 			return ~0u;
 		};
-		const std::vector<bool>& dwords = dword_fields<V>();
-		size_t field = 0;
 		v.for_each_field([&](const char* name, const auto& p) {
-			const bool was_dword = dwords[field++];
-			const bool kept = dwords_;
-			dwords_ = was_dword;
 			if (const uint32_t k = find(skip, name); k != ~0u) {
 				skipped |= uint64_t{1} << k;
 				declare(name);
@@ -524,7 +261,6 @@ public:
 			} else {
 				(*this)(name, p);
 			}
-			dwords_ = kept;
 		});
 		const auto check = [](std::initializer_list<std::string_view> names, uint64_t found) {
 			uint32_t k = 0;
@@ -855,7 +591,6 @@ private:
 		leaf('i', sizeof(T), text);
 	}
 	template <class P> void any(const Ptr<P>& p) {
-		if (dwords_) return any(civ3::cast<Field<uint32_t>>(p));
 		cover(inspect::address(p), 4);
 		leaf_addr_ = inspect::address(p);
 		pointer(inspect::address(p.get()));
@@ -963,9 +698,6 @@ private:
 	std::vector<Index> indices_;
 	uint32_t leaf_addr_ = 0;
 	bool number_ = false;
-	// The field being walked is one of dword_pointers: a pointer in it hashes
-	// as its dword.
-	bool dwords_ = false;
 
 public:
 	// What the players', the game's and the trade network's arrays are sized
@@ -1237,8 +969,7 @@ template <class V> void std_list(Hasher& h, const char* name, uint32_t head, int
 			const ListNode node = inspect::object<ListNode>(a);
 			const uint32_t item = inspect::address(node.value().get());
 			if (item && inspect::readable(item, sizeof(typename V::Layout))) h.at(i, inspect::object<V>(item));
-			// The dword as it is, as before the field had a pointer's type.
-			else h.at(i, civ3::cast<Field<uint32_t>>(node.value()));
+			else h.at(i, node.value());
 			a = inspect::address(node.next().get());
 		}
 	});
