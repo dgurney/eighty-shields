@@ -54,6 +54,28 @@ struct LiteralRecord {
 // any order of the static initializers find it.
 inline constinit const LiteralRecord* literals = nullptr;
 
+// One mutable global declared in source without an initial value: --check-literals
+// verifies that every byte of it in the mapped image is zero or covered by a
+// registered literal / initial value, so no non-zero global can fall behind.
+struct GlobalRecord {
+	const char* name;
+	uint32_t addr;
+	uint32_t size;
+	const GlobalRecord* next;
+};
+inline constinit const GlobalRecord* globals = nullptr;
+
+struct GlobalCheck {
+	GlobalCheck(const char* name, uint32_t addr, uint32_t size) : record_{name, addr, size, globals} {
+		globals = &record_;
+	}
+	GlobalCheck(const GlobalCheck&) = delete;
+	GlobalCheck& operator=(const GlobalCheck&) = delete;
+
+private:
+	GlobalRecord record_{};
+};
+
 template <class T> inline constexpr bool exact_bytes =
 	std::is_floating_point_v<std::remove_all_extents_t<T>> || std::has_unique_object_representations_v<T>;
 
@@ -113,6 +135,13 @@ private:
 // check compares with the images.
 template <class F> void for_each_literal(F&& f) {
 	for (const detail::LiteralRecord* r = detail::literals; r; r = r->next) f(r->name, r->addr, r->bytes, r->size);
+}
+
+// Calls f(name, addr, size) for each mutable global declared without an initial
+// value: --check-literals fails if any byte is non-zero in the mapped image and
+// not covered by a registered initial value.
+template <class F> void for_each_global(F&& f) {
+	for (const detail::GlobalRecord* r = detail::globals; r; r = r->next) f(r->name, r->addr, r->size);
 }
 
 } // namespace civ3

@@ -69,19 +69,36 @@ CIV3_STRING(str_main_volume, "Main Volume");
 CIV3_STRING(str_music_volume, "Music Volume");
 CIV3_STRING(str_sfx_volume, "SFX Volume");
 CIV3_STRING(str_preferences_background, "art\\interface\\x_pref background.pcx");
+CIV3_STRING(str_menu_music_filename_text, "Sounds\\menu\\menu1.mp3");
 } // namespace source_literals
 
 CIV3_GLOBAL(last_playlist, map_music_previous, gaddr<SoundProxy>);
 CIV3_GLOBAL(music_rolled_over, map_music_changed, uint8_t);
 CIV3_GLOBAL(music_poll_count, map_music_poll_count, int32_t);
 CIV3_GLOBAL(music_introductions, map_music_track_count, int32_t);
-CIV3_GLOBAL(custom_music_tracks, map_music_custom_tracks, int32_t);
-CIV3_GLOBAL(custom_music_next, map_music_custom_previous, uint32_t);
-CIV3_GLOBAL(previous_music_track, map_music_previous_track, int32_t);
-CIV3_GLOBAL(music_era, map_music_era, uint32_t);
-CIV3_GLOBAL(music_culture_order, map_music_culture_order, int32_t[4][5]);
-CIV3_GLOBAL(music_names, map_music_names, civ3::embed<civ3::MusicTrack>[4][5]);
-CIV3_GLOBAL(fantasy_music_names, map_music_fantasy_names, civ3::embed<civ3::MusicTrack>[5]);
+CIV3_GLOBAL_INIT(custom_music_tracks, map_music_custom_tracks, int32_t, -1);
+CIV3_GLOBAL_INIT(custom_music_next, map_music_custom_previous, uint32_t, 0xffffffffu);
+CIV3_GLOBAL_INIT(previous_music_track, map_music_previous_track, int32_t, -1);
+CIV3_GLOBAL_INIT(music_era, map_music_era, uint32_t, 0xffffffffu);
+CIV3_GLOBAL_INIT(music_culture_order, map_music_culture_order, int32_t[4][5], {
+	{3, 2, 4, 0, 1},
+	{3, 1, 4, 2, 0},
+	{3, 2, 4, 0, 1},
+	{3, 2, 0, 1, 4}
+});
+CIV3_GLOBAL_INIT(music_names, map_music_names, civ3::embed<civ3::MusicTrack>[4][5], {
+	{{{"Ancient\\AncNA", 7}}, {{"Ancient\\AncEC", 9}}, {{"Ancient\\AncGR", 9}}, {{"Ancient\\AncME", 10}}, {{"Ancient\\AncOR", 5}}},
+	{{{"Middle Ages\\MidNA", 0}}, {{"Middle Ages\\MidEC", 0}}, {{"Middle Ages\\MidGR", 0}}, {{"Middle Ages\\MidME", 0}}, {{"Middle Ages\\MidOR", 0}}},
+	{{{"IndModern\\IndME", 0}}, {{"IndModern\\IndEC", 0}}, {{"IndModern\\IndGR", 0}}, {{"IndModern\\IndME", 0}}, {{"IndModern\\IndOR", 0}}},
+	{{{"IndModern\\Techno Mix", 0}}, {{"Misc\\Nightengale", 0}}, {{"IndModern\\Stars", 0}}, {{"Misc\\Modern", 0}}, {{"IndModern\\Smash", 0}}}
+});
+CIV3_GLOBAL_INIT(fantasy_music_names, map_music_fantasy_names, civ3::embed<civ3::MusicTrack>[5], {
+	{{"Fantasy\\Fantasy Mix", 0}},
+	{{"Middle Ages\\MidEC", 0}},
+	{{"Middle Ages\\MidGR", 0}},
+	{{"Fantasy\\Fantasy 2 Mix", 0}},
+	{{"Middle Ages\\MidOR", 0}}
+});
 CIV3_GLOBAL(music_scenario, map_music_scenario, char[0x104]);
 CIV3_GLOBAL(main_volume_setting, main_volume, int32_t);
 CIV3_GLOBAL(music_volume_setting, music_volume, int32_t);
@@ -97,15 +114,108 @@ CIV3_GLOBAL(play_hover_hook, button_hover_hook, civ3::Code<uint32_t()>);
 CIV3_GLOBAL(audio_choices_hook, popup_choices_hook, civ3::Code<uint32_t(civ3::AudioEvent)>);
 CIV3_GLOBAL(after_key_hook, engine_after_key_hook, civ3::Code<uint32_t()>);
 CIV3_GLOBAL(audio_choices_shown, popup_choices_shown, uint8_t[0x118]);
-CIV3_GLOBAL(default_sound_events, sound_event_defaults, uint8_t[0x118]);
-CIV3_GLOBAL(interface_filenames, interface_sound_filenames, char[0x620]);
-CIV3_GLOBAL(menu_music_name, menu_music_filename, gaddr<int8_t>);
+CIV3_GLOBAL_INIT(default_sound_events, sound_event_defaults, uint8_t[0x118], {
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0x7f, 0x00, 0x00, 0x00, 0x32, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+});
+CIV3_GLOBAL_INIT(interface_filenames, interface_sound_filenames, char[0x620],
+	"Sounds\\Era Change.wav\0\0\0"
+	"Sounds\\Enslave Ship.wav\0"
+	"Sounds\\Enslave Unit.wav\0"
+	"Sounds\\Boo.wav\0\0"
+	"Sounds\\Sacrifice_Gulp.wav\0\0\0"
+	"Sounds\\Sacrifice.wav\0\0\0\0"
+	"Sounds\\Tick2.wav\0\0\0\0"
+	"Sounds\\Ambience Sfx\\Woodlark.wav\0\0\0\0"
+	"Sounds\\Ambience Sfx\\wolf1.wav\0\0\0"
+	"Sounds\\Ambience Sfx\\Skylark.wav\0"
+	"Sounds\\Ambience Sfx\\Oriole.wav\0\0"
+	"Sounds\\Ambience Sfx\\Meadowlark.wav\0\0"
+	"Sounds\\Ambience Sfx\\Hawk.wav\0\0\0\0"
+	"Sounds\\Ambience Sfx\\Eagle.wav\0\0\0"
+	"Sounds\\military.wav\0"
+	"Sounds\\Ambience Sfx\\Cricket.wav\0"
+	"Sounds\\QualeWarriorDeath.wav\0\0\0\0"
+	"Sounds\\QualeWarriorVictory.wav\0\0"
+	"Sounds\\QualeWarriorSmash.wav\0\0\0\0"
+	"Sounds\\QualeWarriorScratch.wav\0\0"
+	"Sounds\\QualeLight2.wav\0\0"
+	"Sounds\\QualeLight.wav\0\0\0"
+	"Sounds\\Wonder.wav\0\0\0"
+	"Sounds\\Cool.wav\0"
+	"Sounds\\Barbarian Raid.wav\0\0\0"
+	"Sounds\\Buzzer.wav\0\0\0"
+	"Sounds\\SpaceSelect.wav\0\0"
+	"Sounds\\SpaceLaunch.wav\0\0"
+	"Sounds\\SpaceFadeOut.wav\0"
+	"Sounds\\SpaceFadeIn.wav\0\0"
+	"Sounds\\SliderUp.wav\0"
+	"Sounds\\SliderDown.wav\0\0\0"
+	"Sounds\\SelectText.wav\0\0\0"
+	"Sounds\\SelectImprovement.wav\0\0\0\0"
+	"Sounds\\SelectCulture.wav\0\0\0\0"
+	"Sounds\\Select2.wav\0\0"
+	"Sounds\\Select.wav\0\0\0"
+	"Sounds\\Ring2.wav\0\0\0\0"
+	"Sounds\\PopupInfo.wav\0\0\0\0"
+	"Sounds\\PopupConsole.wav\0"
+	"Sounds\\PopupAdvisor.wav\0"
+	"Sounds\\PaperTurn.wav\0\0\0\0"
+	"Sounds\\Mouseover1.wav\0\0\0"
+	"Sounds\\MorphText.wav\0\0\0\0"
+	"Sounds\\MorphBuilding.wav\0\0\0\0"
+	"Sounds\\City Fortress.wav\0\0\0\0"
+	"Sounds\\LoveTheKing.wav\0\0"
+	"Sounds\\Grid.wav\0"
+	"Sounds\\EnterTurn.wav\0\0\0\0"
+	"Sounds\\Check.wav\0\0\0\0"
+	"Sounds\\Button1.wav\0\0"
+	"Sounds\\Arrows.wav\0\0\0"
+	"Sounds\\resources.wav\0\0\0\0"
+	"Sounds\\Window Up.wav\0\0\0\0"
+	"Sounds\\Window Dwn.wav\0\0\0"
+	"Sounds\\City View.wav\0\0\0\0"
+	"Sounds\\BagOMoney.wav\0\0\0\0"
+	"Sounds\\WhatToBuild.wav\0\0"
+	"Sounds\\Green Button.wav\0"
+	"Sounds\\Hut.wav\0\0"
+	"Sounds\\MiniMap.wav\0\0"
+	"Sounds\\ButtonCancelX .wav\0\0\0"
+	"Sounds\\Button OK.wav\0\0\0");
+CIV3_GLOBAL_INIT(menu_music_name, menu_music_filename, gaddr<int8_t>, source_literals::str_menu_music_filename_text.ptr().as<int8_t>());
 CIV3_GLOBAL(unit_sounds, unit_sounds, civ3::embed<SoundProxy>[5]);
 CIV3_GLOBAL(current_unit_sound, current_unit_sound, uint32_t);
 CIV3_GLOBAL(ok_click_pitch, ok_click_pitch, int32_t);
-CIV3_GLOBAL(preference_flags, preference_flags, uint32_t[33]);
-CIV3_GLOBAL(preference_box_x, preference_box_x, int32_t[33]);
-CIV3_GLOBAL(preference_box_y, preference_box_y, int32_t[33]);
+CIV3_LITERAL(preference_flags, uint32_t[33], {
+	0x2u, 0x100000u, 0x1u, 0x80000u, 0xfffffffeu, 0x4000000u, 0x40000u, 0x1000u,
+	0x2000000u, 0x10000u, 0x200000u, 0x400000u, 0x8000000u, 0x10000000u, 0x20000000u, 0x40000000u,
+	0x100u, 0x200u, 0x800000u, 0x1000000u, 0x2000u, 0x800u, 0x400u, 0x10u,
+	0x20u, 0x40u, 0x80u, 0x4000u, 0x8000u, 0x20000u, 0xcu, 0x8u, 0x4u
+});
+CIV3_LITERAL(preference_box_x, int32_t[33], {
+	103, 103, 103, 103, 103, 103, 400, 400, 400, 400, 400, 400, 658, 658, 658, 658,
+	103, 103, 103, 103, 103, 103, 400, 400, 400, 400, 400, 658, 658, 658, 103, 103, 103
+});
+CIV3_LITERAL(preference_box_y, int32_t[33], {
+	143, 165, 187, 209, 231, 253, 143, 165, 187, 209, 231, 253, 143, 165, 187, 253,
+	346, 368, 390, 412, 434, 456, 346, 368, 390, 412, 434, 346, 368, 390, 555, 585, 615
+});
 CIV3_GLOBAL(preferences_mp_running, mp_running, uint8_t);
 CIV3_GLOBAL(slider_track_art, slider_track_sprite, civ3::Sprite);
 CIV3_GLOBAL(check_box_art, check_box_sprites, civ3::embed<civ3::Sprite>[3]);
@@ -508,7 +618,7 @@ uint32_t civ3::game::preferences_close(rc::Cpu& c, const civ3::AudioPreferences 
 	if (prefs.accepted()) {
 		const civ3::Game game = civ3::the_game(c);
 		for (uint32_t i = 0; i < 33; ++i) {
-			const uint32_t flag = preference_flags(c)[i];
+			const uint32_t flag = preference_flags.get()[i];
 			if (static_cast<int32_t>(flag) > 0 && !(flag & (flag - 1))) {
 				const bool checked = prefs.box(i).any_checked();
 				if (checked) game.preferences() |= flag;
@@ -630,12 +740,12 @@ void civ3::game::preferences_run(rc::Cpu& c, const civ3::AudioPreferences prefs)
 		const Sprite checkbox_image = check_box_art(c)[0];
 		for (uint32_t i = 0; i < 33; ++i) {
 			const civ3::CheckBox box = prefs.box(i);
-			const int32_t bx = x + static_cast<int32_t>(preference_box_x(c)[i].get());
-			const int32_t by = y + static_cast<int32_t>(preference_box_y(c)[i].get());
+			const int32_t bx = x + preference_box_x.get()[i];
+			const int32_t by = y + preference_box_y.get()[i];
 			civ3::direct_at<civ3::ui::check_box_reset>(c, depth, box);
 			civ3::direct_at<civ3::ui::list_part_set_bounds>(c, depth, box.base(), bx - 2, by - 3,
 				checkbox_image.width().get(), checkbox_image.height().get(), 0);
-			const uint32_t bit = preference_flags(c)[i];
+			const uint32_t bit = preference_flags.get()[i];
 			civ3::direct_at<civ3::ui::check_box_set_text>(c, depth, box, ::civ3::source_literals::str_none.ptr(),
 				static_cast<int32_t>(bit), 1);
 			box.base().attach_to_at(c, depth, prefs.window(), bx - 1, by - 3, 0x1000120);
@@ -917,8 +1027,8 @@ uint32_t civ3::game::preferences_paint(rc::Cpu& c, const civ3::AudioPreferences 
 		animation_speed, static_cast<uint32_t>(x + 0x2cf), static_cast<uint32_t>(y + 0xd0), width,
 		static_cast<int32_t>(Bytes(c, animation_speed).str().size()));
 	for (uint32_t i = 0; i < 33; ++i) {
-		preference_text(c, surface, 0xb00 + i * 4, x + static_cast<int32_t>(preference_box_x(c)[i].get()) + 20,
-			y + static_cast<int32_t>(preference_box_y(c)[i].get()));
+		preference_text(c, surface, 0xb00 + i * 4, x + preference_box_x.get()[i] + 20,
+			y + preference_box_y.get()[i]);
 		prefs.box(i).window().window().refresh(c);
 	}
 	prefs.effects_slider().form().window().refresh(c);

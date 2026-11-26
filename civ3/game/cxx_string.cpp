@@ -22,7 +22,7 @@ using civ3::gaddr;
 using civ3::CxxString;
 using civ3::Local;
 
-CIV3_GLOBAL(int_throw_info, throw_info_int, uint32_t);
+CIV3_LITERAL(throw_info_int, uint32_t, 0);
 
 constexpr uint32_t max_size = 0xfffffffd;
 // The count of a block that is shared no more.
@@ -134,7 +134,7 @@ void split(rc::Cpu& c, const CxxString s) {
 	constexpr civ3::DiagnosticSite thrown = civ3::DiagnosticSite::string_length_throw;
 	Local<int32_t> value = civ3::Frame(c).local<int32_t>(depth);
 	value = -1;
-	civ3::uncaught_throw_at(c, depth, thrown, value.ptr(), int_throw_info(c).ptr(), "-1");
+	civ3::uncaught_throw_at(c, depth, thrown, value.ptr(), throw_info_int.ptr(), "-1");
 	civ3::trap_at(c, thrown, "the platform's uncaught throw returned");
 }
 

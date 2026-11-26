@@ -100,7 +100,9 @@ impl ImageData {
         // 0x6489de through 0x648a06, and gen_asc_tabs at 0x649980).
         // The last four distance codes form 0x008040c0 at 0x73a054 and
         // 0x73a4cc, which aliases an address in the exe's data.
-        for name in ["implode_dist_codes", "explode_dist_codes", "implode_ascii_codes", "explode_ascii_codes"] {
+        // preference_flags (0x66e480) holds 33 preference bitmasks; entry 18
+        // is 0x00800000, which also lies inside .bss.
+        for name in ["implode_dist_codes", "explode_dist_codes", "implode_ascii_codes", "explode_ascii_codes", "preference_flags"] {
             let name = name.to_owned();
             if let (Some(&start), Some(&size)) = (names.globals.get(&name), names.sizes.get(&name)) {
                 numeric_ranges.push((start, start + size));

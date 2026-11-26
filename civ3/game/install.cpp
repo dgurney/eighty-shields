@@ -98,8 +98,8 @@ CIV3_GLOBAL(edit_field_style, ui_colors_a, EditFieldStyle);
 CIV3_GLOBAL(edit_field_frame, ui_colors_b, EditFieldFrame);
 CIV3_GLOBAL(install_fonts, fonts, gaddr<DrawingFont>[25]);
 CIV3_GLOBAL(install_font_table, font_table, DrawingFontTable);
-CIV3_GLOBAL(install_text_back_color, text_back_color, uint32_t);
-CIV3_GLOBAL(install_no_game_running, no_game_running, uint32_t);
+CIV3_GLOBAL_INIT(install_text_back_color, text_back_color, uint32_t, 0xff);
+CIV3_GLOBAL_INIT(install_no_game_running, no_game_running, uint32_t, 1);
 
 // The language (text\version.txt's, or the preferences') whose Cancel keeps
 // its case; OK is always in upper case.

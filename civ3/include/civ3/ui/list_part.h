@@ -43,7 +43,8 @@ struct ListPartLiveDefaults : View<ListPartLiveDefaults, ListPartLiveDefaultsLay
 	CIV3_FIELDS(height, text_indent, margin, fonts, frame_colors, unknown_b8, focus_color)
 };
 
-CIV3_GLOBAL(list_image_defaults, list_part_image_defaults, ListPartImageDefaults);
+CIV3_GLOBAL_INIT(list_image_defaults, list_part_image_defaults, ListPartImageDefaults,
+                 {320, 6, 1, 18, 255, {0, -1, -1}, {-1, -1, -1}, {1, 1, 1}, {1, 1, 1}, 3});
 CIV3_GLOBAL(list_live_defaults, list_part_live_defaults, ListPartLiveDefaults);
 
 namespace ui {

@@ -5,13 +5,17 @@
 // is the mask of the checked rows, a bit by row.
 #pragma once
 
+#include "civ3/engine/native/engine_check_box_sprites.h"
 #include "civ3/guest/code.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/guest/view.h"
 
 namespace civ3 {
 
-CIV3_GLOBAL(check_box_marks, check_box_images, gaddr<Sprite>[3]);
+CIV3_GLOBAL_INIT(check_box_marks, check_box_images, gaddr<Sprite>[3],
+                 {global_ptr<&engine::engine_check_box_sprites>(),
+                  global_ptr<&engine::engine_check_box_sprites>().plus(1),
+                  global_ptr<&engine::engine_check_box_sprites>().plus(2)});
 
 struct CheckBoxLayout {
 	vptr vbtable;                  // 0x00, check_box_vbtable: the form at 0x20, the list's part at 0x598

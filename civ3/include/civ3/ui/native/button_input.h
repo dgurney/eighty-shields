@@ -10,10 +10,10 @@ CIV3_GLOBAL(button_palette, window_palette, gaddr<Palette>);
 // The buttons' default art: Button::state_fills (the first row's frames)
 // and Button::piece_sprites (the other nine rows' sprites), by state.
 CIV3_GLOBAL(button_art, button_art, gaddr<void>[10][3]);
-CIV3_GLOBAL(button_text_colors, button_text_colors, int32_t[3]);
-CIV3_GLOBAL(button_shadow_colors, button_shadow_colors, int32_t[3]);
-CIV3_GLOBAL(button_shadow_dx, button_shadow_dx, int32_t[3]);
-CIV3_GLOBAL(button_shadow_dy, button_shadow_dy, int32_t[3]);
+CIV3_GLOBAL_INIT(button_text_colors, button_text_colors, int32_t[3], {0, -1, -1});
+CIV3_GLOBAL_INIT(button_shadow_colors, button_shadow_colors, int32_t[3], {-1, -1, -1});
+CIV3_GLOBAL_INIT(button_shadow_dx, button_shadow_dx, int32_t[3], {1, 1, 1});
+CIV3_GLOBAL_INIT(button_shadow_dy, button_shadow_dy, int32_t[3], {1, 1, 1});
 CIV3_GLOBAL(button_fonts, button_fonts, gaddr<DrawingFont>[3]);
 
 Button button_delete(rc::Cpu& c, Button self, uint32_t flags);

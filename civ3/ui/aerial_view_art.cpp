@@ -104,7 +104,19 @@ CIV3_STRING(str_city_view_x_stockexchange_shadow, "art\\city view\\Buildings\\x_
 
 namespace civ3::ui {
 
-CIV3_GLOBAL(background_paths, aerial_view_background_paths, char[0x1b0]);
+CIV3_GLOBAL_INIT(background_paths, aerial_view_background_paths, char[0x1b0],
+	"art\\city view\\Backgrounds\\P-SML.pcx\0"
+	"art\\city view\\Backgrounds\\P-MED.pcx\0"
+	"art\\city view\\Backgrounds\\P-LRG.pcx\0"
+	"art\\city view\\Backgrounds\\T-SML.pcx\0"
+	"art\\city view\\Backgrounds\\T-MED.pcx\0"
+	"art\\city view\\Backgrounds\\T-LRG.pcx\0"
+	"art\\city view\\Backgrounds\\D-SML.pcx\0"
+	"art\\city view\\Backgrounds\\D-MED.pcx\0"
+	"art\\city view\\Backgrounds\\D-LRG.pcx\0"
+	"art\\city view\\Backgrounds\\G-SML.pcx\0"
+	"art\\city view\\Backgrounds\\G-MED.pcx\0"
+	"art\\city view\\Backgrounds\\G-LRG.pcx");
 
 using namespace aerial;
 

@@ -19,6 +19,7 @@
 // On the native build (#443) an accessor returns the native variable.
 #pragma once
 
+#include "civ3/guest/literal.h"
 #include "civ3/guest/view.h"
 
 #include <cstdint>
@@ -43,19 +44,45 @@ template <class T> requires requires { typename T::Layout; } struct global_proxy
 	using type = T;
 };
 
+template <class T> struct global_storage {
+	using type = T;
+};
+template <class T> requires requires { typename T::Layout; } struct global_storage<T> {
+	using type = typename T::Layout;
+};
+
 } // namespace detail
 
 // What an accessor of a global of type T returns.
 template <class T> using global_t = typename detail::global_proxy<T>::type;
+// The plain storage type of a global of type T (a view's Layout, otherwise T).
+template <class T> using storage_t = typename detail::global_storage<T>::type;
+
+// A pointer to a mutable global's place, for initializing another global's
+// pointer field without guest memory.
+template <auto Accessor> auto global_ptr() { return Accessor(GlobalMemory(nullptr)).ptr(); }
 
 } // namespace civ3
 
 // `accessor(c)`, the global `name` of `ns`'s names as a T (override.h's
-// CIV3_GLOBAL and jgl_override.h's JGL_GLOBAL). The static_assert takes the
-// semicolon after the macro, which would be an empty declaration after the
-// function.
-#define CIV3_GLOBAL_IN(ns, accessor, name, ...)                               \
-	inline ::civ3::global_t<__VA_ARGS__> accessor(::civ3::GlobalMemory m) {  \
-		return ::civ3::detail::Backing::place<::civ3::global_t<__VA_ARGS__>>(m.mem, ::ns::globals::name); \
-	}                                                                       \
-	static_assert(true)
+// CIV3_GLOBAL and jgl_override.h's JGL_GLOBAL). Registers the global with
+// --check-literals so a non-zero writable global without an initial value fails.
+#define CIV3_GLOBAL_IN(ns, accessor, name, ...)                                                            \
+	inline ::civ3::global_t<__VA_ARGS__> accessor(::civ3::GlobalMemory m) {                                \
+		return ::civ3::detail::Backing::place<::civ3::global_t<__VA_ARGS__>>(m.mem, ::ns::globals::name);  \
+	}                                                                                                      \
+	inline const ::civ3::detail::GlobalCheck CIV3_CAT(civ3_global_check_, accessor) {                      \
+		#name, ::ns::globals::name, static_cast<uint32_t>(sizeof(::civ3::storage_t<__VA_ARGS__>))          \
+	}
+
+// As CIV3_GLOBAL_IN, with the global's initial image value registered for
+// --check-literals (override.h's CIV3_GLOBAL_INIT and jgl_override.h's
+// JGL_GLOBAL_INIT). On the guest build the value is only checked, not used:
+// the global still lives in guest memory.
+#define CIV3_GLOBAL_INIT_IN(ns, accessor, name, T, ...)                                                    \
+	inline ::civ3::global_t<T> accessor(::civ3::GlobalMemory m) {                                          \
+		return ::civ3::detail::Backing::place<::civ3::global_t<T>>(m.mem, ::ns::globals::name);            \
+	}                                                                                                      \
+	inline const ::civ3::Literal<::civ3::storage_t<T>> CIV3_CAT(civ3_global_init_, accessor) {             \
+		#name, ::ns::globals::name, {__VA_ARGS__}                                                          \
+	}

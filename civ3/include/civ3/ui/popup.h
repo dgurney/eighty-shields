@@ -26,7 +26,7 @@ CIV3_GLOBAL(popup_button_fonts, popup_button_fonts, gaddr<DrawingFont>[3]);
 CIV3_GLOBAL(popup_fonts, popup_fonts, gaddr<DrawingFont>[4]);
 CIV3_GLOBAL(popup_choices_hook, popup_choices_hook, Code<void(gaddr<void>, uint32_t)>);
 CIV3_GLOBAL(popup_depth_reset, popup_depth_reset, uint32_t);
-CIV3_GLOBAL(popup_owner_size, popup_owner_size, uint32_t[2]);
+CIV3_GLOBAL_INIT(popup_owner_size, popup_owner_size, uint32_t[2], {100, 100});
 // The window that popups are shown over and its place (popup_set_owner's).
 struct PopupOwnerLayout {
 	gaddr<Window> window;
@@ -69,7 +69,18 @@ struct PopupDefaults : View<PopupDefaults, PopupDefaultsLayout> {
 	            button_text_colors, button_shadow_colors, button_shadow_dx, button_shadow_dy,
 	            button_setting_5fc, button_settings)
 };
-CIV3_GLOBAL(popup_defaults, popup_defaults, PopupDefaults);
+CIV3_GLOBAL_INIT(popup_defaults, popup_defaults, PopupDefaults,
+                 {{1, 1, 255},
+                  {0, -1, -1, -1},
+                  {-1, -1, -1, -1},
+                  {1, 1, 1, 1},
+                  {1, 1, 1, 1},
+                  {{{0, {0, 0, 0}}}, {{0xff, {0xff, 0xff, 0xff}}}, {{0xff, {0xff, 0xff, 0xff}}}},
+                  {-1, -1, -1},
+                  {1, 1, 1},
+                  {1, 1, 1},
+                  {{0xf7, {0, 0, 0}}},
+                  {7, 248, 2}});
 
 // The controls share a form and a list part (popup_choices_construct,
 // 0x00619150). The list box, radio list and check box views include their

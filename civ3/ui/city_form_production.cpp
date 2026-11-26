@@ -97,7 +97,7 @@ namespace civ3::ui {
 
 namespace {
 
-CIV3_GLOBAL(turns_never, turns_never, int32_t);
+CIV3_LITERAL(turns_never, int32_t, 9999);
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
@@ -650,7 +650,7 @@ gaddr<char> city_form_order_text(rc::Cpu& c, CityForm self, int32_t id, int32_t 
 		append(c, text, civ3::the_scenario(c).buildings()[u32(id)].name().ptr());
 	}
 	const int32_t turns = direct_at<cities::turns_to_build>(c, depth, city, type == City::unit ? City::unit : City::improvement, id, use_stored != 0);
-	if (turns < turns_never(c).get()) {
+	if (turns < turns_never.get()) {
 		append(c, text, ::source_literals::str_bar.ptr());
 		append_decimal(c, text, turns);
 		append(c, text, ::civ3::source_literals::str_space.ptr());

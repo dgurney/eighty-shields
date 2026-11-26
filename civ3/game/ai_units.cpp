@@ -69,7 +69,7 @@ using civ3::Unit;
 using civ3::gaddr;
 using rc::Cpu;
 namespace biq = civ3::biq;
-CIV3_GLOBAL(escort_turns, escort_turns, int32_t);
+CIV3_GLOBAL_INIT(escort_turns, escort_turns, int32_t, 4);
 
 // The state of a go-to and the special action of pillage.
 constexpr int32_t going_to = 0x10;

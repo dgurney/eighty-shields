@@ -27,7 +27,7 @@ using civ3::DrawingFont;
 using civ3::UiRect;
 
 CIV3_GLOBAL(tooltip_owner, tooltip_owner, gaddr<Window>);
-CIV3_GLOBAL(tooltip_color, window_tooltip_color, uint32_t);
+CIV3_GLOBAL_INIT(tooltip_color, window_tooltip_color, uint32_t, 0xff);
 CIV3_GLOBAL(text_background, text_back_color, uint32_t);
 CIV3_GLOBAL(before_present, window_present_hook, Code<void()>);
 

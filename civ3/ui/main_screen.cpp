@@ -122,7 +122,7 @@ CIV3_GLOBAL(tutorial_on, tutorial_on, uint8_t);
 CIV3_GLOBAL(popup_player_list, popup_player_list, uint32_t);
 CIV3_GLOBAL(debug_unit_type, debug_unit_type, int32_t);
 CIV3_GLOBAL(debug_unit_all, debug_unit_all, uint32_t);
-CIV3_GLOBAL(debug_unit_experience, debug_unit_experience, int32_t);
+CIV3_GLOBAL_INIT(debug_unit_experience, debug_unit_experience, int32_t, 1);
 CIV3_GLOBAL(cursor_images_hot_x, cursor_images_hot_x, int32_t);
 CIV3_GLOBAL(cursor_images_hot_y, cursor_images_hot_y, int32_t);
 CIV3_GLOBAL(menu_font, menu_font, gaddr<DrawingFont>);

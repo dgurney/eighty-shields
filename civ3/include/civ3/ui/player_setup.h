@@ -19,8 +19,8 @@
 
 namespace civ3 {
 
-CIV3_GLOBAL(player_setup_leader_era, player_setup_leader_era, int32_t);
-CIV3_GLOBAL(player_setup_leader_mood, player_setup_leader_mood, int32_t);
+CIV3_GLOBAL_INIT(player_setup_leader_era, player_setup_leader_era, int32_t, -1);
+CIV3_GLOBAL_INIT(player_setup_leader_mood, player_setup_leader_mood, int32_t, 90);
 
 // A picker of the screen's other players (constructor
 // player_setup_picker_construct, vtable player_setup_picker_vtable): which

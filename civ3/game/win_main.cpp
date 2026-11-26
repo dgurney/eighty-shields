@@ -87,7 +87,7 @@ CIV3_GLOBAL(join_address, mp_join_address, char[0x104]);
 CIV3_GLOBAL(join_type, mp_join_type, int32_t);
 CIV3_GLOBAL(text_palette, text_palette, gaddr<civ3::Palette>);
 CIV3_GLOBAL(static_palette, static_palette, civ3::Palette);
-CIV3_GLOBAL(color_key, color_key, uint32_t);
+CIV3_GLOBAL_INIT(color_key, color_key, uint32_t, 0xff);
 CIV3_GLOBAL(art_actions, unit_art_actions, uint32_t[19][9]);
 CIV3_GLOBAL(art_directions, unit_art_directions, uint32_t[19][9]);
 CIV3_GLOBAL(art_mirror, unit_art_mirror, uint32_t[8]);
@@ -95,8 +95,8 @@ CIV3_GLOBAL(art_unread, unit_art_unread, uint32_t[2]);
 CIV3_GLOBAL(art_palettes, unit_art_palettes, gaddr<civ3::DwordList>);
 CIV3_GLOBAL(art_sheets, unit_art_sheets, gaddr<civ3::DwordList>);
 CIV3_GLOBAL(flavor_relation_type, flavor_relation_type, int32_t);
-CIV3_GLOBAL(flavor_relation_portion, flavor_relation_portion, float);
-CIV3_GLOBAL(flavor_tech_base_portion, flavor_tech_base_portion, float);
+CIV3_GLOBAL_INIT(flavor_relation_portion, flavor_relation_portion, float, 0x1.cccccc0000000p-1f);
+CIV3_GLOBAL_INIT(flavor_tech_base_portion, flavor_tech_base_portion, float, 0x1.3333340000000p-2f);
 
 struct ShadeTableLayout {
 	uint16_t colors[0x8000];

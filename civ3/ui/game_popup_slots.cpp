@@ -87,7 +87,18 @@ enum Directive : int32_t {
 
 // The directive at the text (`*text`), compared without case (the game's
 // _strnicmp), which then points past it and its spaces, or none.
-CIV3_GLOBAL(directive_names, directive_texts, gaddr<const char>[count]);
+CIV3_STRING(str_directive_advisor, "advisor ");
+CIV3_STRING(str_directive_civ, "civ ");
+CIV3_STRING(str_directive_power, "power ");
+CIV3_STRING(str_directive_mood, "mood ");
+CIV3_STRING(str_directive_random, "random ");
+CIV3_STRING(str_directive_popup_center, "popup_center");
+CIV3_STRING(str_directive_map_center, "map_center ");
+CIV3_STRING(str_directive_timer, "timer ");
+CIV3_GLOBAL_INIT(directive_names, directive_texts, gaddr<const char>[count],
+                 {str_directive_advisor.ptr(), str_directive_civ.ptr(), str_directive_power.ptr(),
+                  str_directive_mood.ptr(), str_directive_random.ptr(), str_directive_popup_center.ptr(),
+                  str_directive_map_center.ptr(), str_directive_timer.ptr()});
 
 int32_t directive(rc::Cpu& c, gaddr<char>& text) {
 	int32_t found = none;

@@ -155,7 +155,7 @@ namespace civ3::ui {
 
 namespace {
 
-CIV3_GLOBAL(citizen_head_width, citizen_head_width, int32_t);
+CIV3_LITERAL(citizen_head_width, int32_t, 49);
 CIV3_GLOBAL(plane_sprites, plane_sprites, embed<Sprite>[6]);
 CIV3_GLOBAL(small_plane_sprites, small_plane_sprites, embed<Sprite>[6]);
 CIV3_GLOBAL(citizen_tip_text, citizen_tip_text, char[0x104]);
@@ -543,7 +543,7 @@ void city_form_citizen_tip(rc::Cpu& c, CityForm self, int32_t x, int32_t y, bool
 			direct_at<city_form_citizen_place>(c, depth, self, citizen);
 			rect.left() = x;
 			rect.top() = self.citizens_box()[1];
-			rect.right() = x + citizen_head_width(c);
+			rect.right() = x + citizen_head_width.get();
 			rect.bottom() = rect.top() + 0x19;
 			// An unhappy citizen's popup of the causes of the city's unhappiness,
 			// by their shares.
@@ -693,7 +693,7 @@ bool city_form_hover_tile(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	const int32_t place = direct_at<city_form_citizen_place>(c, depth, self, worker);
 	if (place <= -1) return true;
 	const Array<Field<int32_t>, 4> heads = self.citizens_box();
-	const int32_t room = heads[2] - heads[0], w = citizen_head_width(c);
+	const int32_t room = heads[2] - heads[0], w = citizen_head_width.get();
 	const int32_t count = city().population().size() + 4;
 	int32_t step = w;
 	if (count > 1 && w * count > room) {

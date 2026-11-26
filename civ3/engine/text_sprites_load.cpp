@@ -15,7 +15,6 @@ namespace {
 // The surface local: 0x2c4 bytes below the entry esp, below the
 // exception frame's three words.
 constexpr uint32_t depth = 0x2c4;
-CIV3_GLOBAL(text_sprites, text_sprites, civ3::embed<civ3::Sprite>[3]);
 }
 
 // 0, or pcx_read's error.

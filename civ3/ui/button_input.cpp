@@ -47,7 +47,7 @@ using civ3::engine::window_system;
 namespace eng = civ3::engine;
 namespace ui = civ3::ui;
 
-CIV3_GLOBAL(control_defaults, control_defaults, uint32_t[2]);
+CIV3_GLOBAL_INIT(control_defaults, control_defaults, uint32_t[2], {2, 2});
 CIV3_GLOBAL(control_settings, control_settings, int32_t[5]);
 CIV3_GLOBAL(control_setting_defaults, control_setting_defaults, int32_t[2]);
 CIV3_GLOBAL(control_static_word, control_static_word, uint32_t);

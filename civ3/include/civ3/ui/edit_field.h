@@ -64,7 +64,7 @@ struct EditFieldColors : View<EditFieldColors, EditFieldColorsLayout> {
 	CIV3_FIELDS(frame_light, frame_dark, text)
 };
 
-CIV3_GLOBAL(the_edit_field_style, ui_colors_a, EditFieldStyle);
+CIV3_GLOBAL_INIT(the_edit_field_style, ui_colors_a, EditFieldStyle, {255, 1, 4, -1, 1, 1, -1, -1});
 CIV3_GLOBAL(the_edit_field_colors, ui_colors_b, EditFieldColors);
 
 // The jgl surface's slots: its rectangle (to a rectangle), width and

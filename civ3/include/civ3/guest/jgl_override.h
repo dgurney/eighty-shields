@@ -34,7 +34,8 @@
 #define JGL_VTABLE(name) (::civ3::detail::Backing::word<::civ3::Vtable>(::jgl::globals::name))
 
 // A mutable global, string or constant of jgl/overrides.toml's, as
-// override.h's CIV3_GLOBAL, CIV3_LITERAL and CIV3_STRING.
+// override.h's CIV3_GLOBAL, CIV3_GLOBAL_INIT, CIV3_LITERAL and CIV3_STRING.
 #define JGL_GLOBAL(accessor, name, ...) CIV3_GLOBAL_IN(jgl, accessor, name, __VA_ARGS__)
+#define JGL_GLOBAL_INIT(accessor, name, T, ...) CIV3_GLOBAL_INIT_IN(jgl, accessor, name, T, __VA_ARGS__)
 #define JGL_LITERAL(name, T, ...) CIV3_LITERAL_IN(jgl, name, T, __VA_ARGS__)
 #define JGL_STRING(name, text) CIV3_LITERAL_IN(jgl, name, char[sizeof(text)], text)

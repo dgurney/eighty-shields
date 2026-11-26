@@ -372,6 +372,7 @@ multiplayer_state = { address = 0x009afd74 }
 # The C runtime's pointer to its ctype table (the entry of character 0 in
 # the table of 257, which starts with EOF's).
 _pctype = { address = 0x0073a950 }
+_ctype = { address = 0x0073a958, size = 0x202 }
 # The C runtime's locale handles, by category: 0 for the C locale, which
 # nothing changes. The tester keeps the image's.
 __lc_handle = { address = 0x00ccf494, size = 0x18 }
@@ -386,9 +387,10 @@ _XcptActTab = { address = 0x0073d300, size = 0x78 }
 # (__pioinfo), 64 of them, and how many handles they hold.
 __pioinfo = { address = 0x00ccf9a0, size = 0x100 }
 _nhandle = { address = 0x00ccfaa0 }
-# The stdio streams: the FILE entries (_iob, 20 of 0x20 bytes), the table of
-# stream pointers and its size.
+# The stdio streams: the FILE entries (_iob, 20 of 0x20 bytes), stdin's
+# static buffer (_bufin), the table of stream pointers and its size.
 _iob = { address = 0x0073cdd0, size = 0x280 }
+_bufin = { address = 0x00ccfac0, size = 0x1000 }
 __piob = { address = 0x00ccfaa4 }
 _nstream = { address = 0x00cd0ac0 }
 # The ioinfo entry of handles that have none (__badioinfo: no OS handle,
@@ -1380,7 +1382,7 @@ turns_ended_unmoved = { address = 0x00a283a8 }
 art_terrain_files = { address = 0x006690b0, size = 0x924 }
 art_river_files = { address = 0x006699d8, size = 0x208 }
 art_low_terrain_files = { address = 0x00669be0, size = 0x924 }
-art_names = { address = 0x00728470, size = 0x4c0 }
+art_names = { address = 0x00728470, size = 0x4c8 }
 fog_pixels = { address = 0x00686468, size = 0xa2000 }
 # The screen's shake (civ3/ui/map_view.cpp): its x and y, and whether each
 # is to be turned back the next call.
@@ -2947,6 +2949,7 @@ __mb_cur_max = { address = 0x0073ab5c }
 __lookuptable = { address = 0x00672ef8, size = 0x59 }
 __nullstring = { address = 0x0073cca0 }
 __wnullstring = { address = 0x0073cca4 }
+str_null = { address = 0x00672f64, size = 7 }
 str_wnull = { address = 0x00672f54, size = 14 }
 cbrackset = { address = 0x0073cdc8, size = 2 }
 sbrackset = { address = 0x0073cdc0, size = 7 }
@@ -3632,6 +3635,14 @@ str_credits_section = { address = 0x007297b0, size = 8 }
 # (game_popup_read_directive, script_line_condition): eight strings'
 # addresses, "advisor " to "timer ".
 directive_texts = { address = 0x00685eb4, size = 0x20 }
+str_directive_advisor = { address = 0x00685f18, size = 9 }
+str_directive_civ = { address = 0x00685f10, size = 5 }
+str_directive_power = { address = 0x00685f08, size = 7 }
+str_directive_mood = { address = 0x00685f00, size = 6 }
+str_directive_random = { address = 0x00685ef8, size = 8 }
+str_directive_popup_center = { address = 0x00685ee8, size = 13 }
+str_directive_map_center = { address = 0x00685edc, size = 12 }
+str_directive_timer = { address = 0x00685ed4, size = 7 }
 # The vectors' range error's (vector_out_of_range): its message, and the
 # out_of_range's vtable and the throw's description of its type.
 str_invalid_vector_subscript = { address = 0x006841e8, size = 28 }
@@ -4203,6 +4214,7 @@ current_unit_sound = { address = 0xa52174 }
 ok_click_pitch = { address = 0xa52178 }
 sound_event_defaults = { address = 0x72b200, size = 0x118 }
 menu_music_filename = { address = 0x72b1ac }
+str_menu_music_filename_text = { address = 0x72b5cc, size = 22 }
 credits_music_filename = { address = 0x72bc3c, size = 0x1c }
 preference_flags = { address = 0x66e480, size = 0x84 }
 # The network object's byte whether its game runs (MpObject::running,

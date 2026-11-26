@@ -239,28 +239,75 @@ int main(int argc, char** argv) { return run(argc, argv); }
 namespace {
 
 #ifdef CIV3_NATIVE_STARTUP
-// --check-literals (ctest's source_literals): every string and constant that
-// hand-written code holds in source (civ3/guest/literal.h) against the bytes
-// of the mapped images, before anything runs. 0 when all match.
+// --check-literals (ctest's source_literals): every string, constant and
+// writable global initial value that hand-written code holds in source
+// (civ3/guest/literal.h, civ3/guest/global.h) against the bytes of the mapped
+// images, before anything runs, and that no declared mutable global has
+// non-zero image bytes without an initial value in source (#482). 0 when all
+// match.
 int check_literals(const fs::path& conquests) {
 	rc::map_module(&jgl_module, conquests / jgl_module.name);
 	const std::vector<rc::LoadedModule*> images = rc::loaded_modules();
-	uint32_t checked = 0, wrong = 0;
-	civ3::for_each_literal([&](const char* name, uint32_t addr, const void* bytes, uint32_t size) {
-		++checked;
-		const bool inside = std::any_of(images.begin(), images.end(), [&](const rc::LoadedModule* m) {
+	const auto in_images = [&](uint32_t addr, uint32_t size) {
+		return std::any_of(images.begin(), images.end(), [&](const rc::LoadedModule* m) {
 			return addr >= m->base && size <= m->size && addr - m->base <= m->size - size;
 		});
-		if (!inside) {
+	};
+	uint32_t checked = 0, wrong = 0;
+	std::vector<std::pair<uint32_t, uint32_t>> covered;
+	civ3::for_each_literal([&](const char* name, uint32_t addr, const void* bytes, uint32_t size) {
+		++checked;
+		if (!in_images(addr, size)) {
 			std::fprintf(stderr, "%s (%08x, %u bytes) is not in an image\n", name, addr, size);
 			++wrong;
 		} else if (std::memcmp(rc::mem() + addr, bytes, size) != 0) {
-			std::fprintf(stderr, "%s (%08x, %u bytes) differs from the image\n", name, addr, size);
+			const auto* img = rc::mem() + addr;
+			const auto* src = static_cast<const uint8_t*>(bytes);
+			uint32_t at = 0;
+			while (at < size && img[at] == src[at]) ++at;
+			std::fprintf(stderr, "%s (%08x, %u bytes) differs from the image at +%u (image %02x, source %02x)\n",
+			             name, addr, size, at, img[at], src[at]);
 			++wrong;
+		} else {
+			covered.emplace_back(addr, addr + size);
 		}
 	});
-	std::printf("%u literals checked, %u differ\n", checked, wrong);
-	return wrong || !checked ? 1 : 0;
+	std::sort(covered.begin(), covered.end());
+	std::vector<std::pair<uint32_t, uint32_t>> merged;
+	for (const auto& [lo, hi] : covered) {
+		if (!merged.empty() && lo <= merged.back().second) {
+			if (hi > merged.back().second) merged.back().second = hi;
+		} else {
+			merged.emplace_back(lo, hi);
+		}
+	}
+	const auto is_covered = [&](uint32_t addr) {
+		const auto it = std::upper_bound(merged.begin(), merged.end(), addr,
+		                                 [](uint32_t a, const std::pair<uint32_t, uint32_t>& r) { return a < r.first; });
+		return it != merged.begin() && addr < std::prev(it)->second;
+	};
+	uint32_t globals_checked = 0, missing = 0;
+	civ3::for_each_global([&](const char* name, uint32_t addr, uint32_t size) {
+		++globals_checked;
+		if (!in_images(addr, size)) {
+			std::fprintf(stderr, "%s (%08x, %u bytes) is not in an image\n", name, addr, size);
+			++missing;
+			return;
+		}
+		const uint8_t* img = rc::mem() + addr;
+		for (uint32_t i = 0; i < size; ++i) {
+			if (img[i] != 0 && !is_covered(addr + i)) {
+				std::fprintf(stderr,
+				             "%s (%08x, %u bytes) has non-zero image bytes (first at +%u: %02x) with no initial value in source\n",
+				             name, addr, size, i, img[i]);
+				++missing;
+				return;
+			}
+		}
+	});
+	std::printf("%u literals checked, %u differ; %u globals checked, %u missing initial values\n",
+	            checked, wrong, globals_checked, missing);
+	return wrong || missing || !checked ? 1 : 0;
 }
 #endif
 

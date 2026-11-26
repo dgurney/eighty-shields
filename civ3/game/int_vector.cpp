@@ -328,7 +328,7 @@ namespace {
 // lava's (0x004f73b0) and the military advisor's unit rows' (0x005772a0),
 // whose copies of it differ only in their unwind tables.
 CIV3_STRING(str_invalid_vector_subscript, "invalid vector<T> subscript");
-CIV3_GLOBAL(out_of_range_throw_info, out_of_range_throw_info, uint8_t);
+CIV3_LITERAL(out_of_range_throw_info, uint32_t[4], {0, 0x00426170u, 0, 0x0067413cu});
 
 struct VectorRangeErrorLayout {
 	civ3::vptr vtable;
@@ -366,7 +366,7 @@ struct VectorRangeError : civ3::View<VectorRangeError, VectorRangeErrorLayout> {
 	civ3::direct_at<civ3::cxx_string::tidy>(c, depth, message, 0u);
 	civ3::direct_at<civ3::cxx_string::assign>(c, depth, message, text, 0u, 0xffffffffu);
 	error.vtable() = CIV3_VTABLE(out_of_range_vtable);
-	civ3::uncaught_throw_at(c, depth, thrown, error.ptr(), out_of_range_throw_info(c).ptr(),
+	civ3::uncaught_throw_at(c, depth, thrown, error.ptr(), out_of_range_throw_info.ptr(),
 		str_invalid_vector_subscript.get());
 	std::terminate();
 }

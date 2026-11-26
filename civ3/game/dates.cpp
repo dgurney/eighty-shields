@@ -44,10 +44,10 @@ CIV3_GLOBAL(date_long_count_text, date_long_count_text, char[0x108]);
 CIV3_GLOBAL(date_mayan_text, date_mayan_text, char[0x108]);
 CIV3_GLOBAL(date_tzolkin_text, date_tzolkin_text, char[0x108]);
 CIV3_GLOBAL(date_haab_text, date_haab_text, char[0x104]);
-CIV3_GLOBAL(tzolkin_day_offset, tzolkin_day_offset, int32_t);
-CIV3_GLOBAL(tzolkin_number_offset, tzolkin_number_offset, int32_t);
-CIV3_GLOBAL(haab_month_offset, haab_month_offset, int32_t);
-CIV3_GLOBAL(haab_day_offset, haab_day_offset, int32_t);
+CIV3_GLOBAL_INIT(tzolkin_day_offset, tzolkin_day_offset, int32_t, 20);
+CIV3_GLOBAL_INIT(tzolkin_number_offset, tzolkin_number_offset, int32_t, 4);
+CIV3_GLOBAL_INIT(haab_month_offset, haab_month_offset, int32_t, 18);
+CIV3_GLOBAL_INIT(haab_day_offset, haab_day_offset, int32_t, 8);
 CIV3_GLOBAL(date_calendar, date_calendar, int32_t);
 
 // The Mayan calendar's year.

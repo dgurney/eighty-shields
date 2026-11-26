@@ -37,7 +37,11 @@ namespace {
 
 using civ3::Bytes;
 using civ3::CrtFile;
-CIV3_GLOBAL(standard_files, _iob, civ3::embed<CrtFile>[20]);
+CIV3_GLOBAL(stdin_buffer, _bufin, uint8_t[0x1000]);
+CIV3_GLOBAL_INIT(standard_files, _iob, civ3::embed<CrtFile>[20],
+                 {{{civ3::global_ptr<&stdin_buffer>(), 0, civ3::global_ptr<&stdin_buffer>(), 0x101, 0, 0, 0x1000, 0}},
+                  {{nullptr, 0, nullptr, 2, 1, 0, 0, 0}},
+                  {{nullptr, 0, nullptr, 2, 2, 0, 0, 0}}});
 
 constexpr uint32_t eof = 0xFFFFFFFFu;
 // The original's handles end at _NHANDLE_.

@@ -57,7 +57,7 @@ constexpr int32_t own_relation = 100, other_relation = 50;
 constexpr int32_t no_affinity = 50, full_affinity = 100;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-CIV3_GLOBAL(int_throw_info, throw_info_int, uint8_t);
+CIV3_LITERAL(throw_info_int, uint32_t, 0);
 
 // The flavours from `first` to `last`, by their count.
 int32_t count_of(gaddr<Flavor> first, gaddr<Flavor> last) {
@@ -90,7 +90,7 @@ void resize_relations(Cpu& c, uint32_t depth, const IntVector& v, uint32_t n, ga
 // where the original calls _CxxThrowException (`thrown`).
 [[noreturn]] void throw_int_at(Cpu& c, uint32_t depth, civ3::DiagnosticSite thrown, gaddr<uint32_t> at, uint32_t value) {
 	Bytes(c, at).at<uint32_t>(0) = value;
-	civ3::uncaught_throw_at(c, depth, thrown, at, int_throw_info(c).ptr(),
+	civ3::uncaught_throw_at(c, depth, thrown, at, throw_info_int.ptr(),
 		std::to_string(static_cast<int32_t>(value)));
 	std::terminate();
 }

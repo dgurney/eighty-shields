@@ -35,7 +35,9 @@ CIV3_STRING(str_popd, "PopD");
 
 namespace {
 
-CIV3_GLOBAL(citizen_list_capacity, citizen_list_capacity, int32_t);
+// The tester's city fixtures vary this slot in guest memory, so keep the
+// guest read while checking its initial image value.
+CIV3_GLOBAL_INIT(citizen_list_capacity, citizen_list_capacity, int32_t, 8);
 
 using civ3::Bitmap;
 using civ3::Citizen;

@@ -53,9 +53,23 @@ using civ3::Frame;
 using civ3::gaddr;
 using civ3::Local;
 
-CIV3_GLOBAL(format_dispatch_table, __lookuptable, uint8_t[0x59]);
-CIV3_GLOBAL(null_string, __nullstring, gaddr<const char>);
-CIV3_GLOBAL(null_wide_string, __wnullstring, gaddr<const uint16_t>);
+CIV3_LITERAL(__lookuptable, uint8_t[0x59], {
+	0x06, 0x00, 0x00, 0x06, 0x00, 0x01, 0x00, 0x00, 0x10, 0x00, 0x03, 0x06, 0x00, 0x06, 0x02, 0x10,
+	0x04, 0x45, 0x45, 0x45, 0x05, 0x05, 0x05, 0x05, 0x05, 0x35, 0x30, 0x00, 0x50, 0x00, 0x00, 0x00,
+	0x00, 0x20, 0x28, 0x38, 0x50, 0x58, 0x07, 0x08, 0x00, 0x37, 0x30, 0x30, 0x57, 0x50, 0x07, 0x00,
+	0x00, 0x20, 0x20, 0x08, 0x00, 0x00, 0x00, 0x00, 0x08, 0x60, 0x68, 0x60, 0x60, 0x60, 0x60, 0x00,
+	0x00, 0x70, 0x70, 0x78, 0x78, 0x78, 0x78, 0x08, 0x07, 0x08, 0x00, 0x00, 0x07, 0x00, 0x08, 0x08,
+	0x08, 0x00, 0x00, 0x08, 0x00, 0x08, 0x00, 0x07, 0x08
+});
+CIV3_STRING(str_null, "(null)");
+CIV3_LITERAL(str_wnull, uint16_t[7], {'(', 'n', 'u', 'l', 'l', ')', 0});
+CIV3_STRING(str_e000, "e+000");
+CIV3_STRING(str_qnan, "1#QNAN");
+CIV3_STRING(str_inf, "1#INF");
+CIV3_STRING(str_ind, "1#IND");
+CIV3_STRING(str_snan, "1#SNAN");
+CIV3_GLOBAL_INIT(null_string, __nullstring, gaddr<const char>, str_null.ptr());
+CIV3_GLOBAL_INIT(null_wide_string, __wnullstring, gaddr<const uint16_t>, str_wnull.ptr());
 CIV3_GLOBAL(character_types, _pctype, gaddr<const uint16_t>);
 
 struct CountedStringLayout {
@@ -167,10 +181,10 @@ Decimal fltout(uint64_t bits) {
 		const auto low = static_cast<uint32_t>(fraction << 11);
 		const char* text;
 		if ((high == 0x80000000u && low == 0) || (high & 0x40000000u)) {
-			if (sign == ' ' || high != 0xc0000000u) text = high == 0x80000000u && low == 0 ? "1#INF" : "1#QNAN";
-			else text = low ? "1#QNAN" : "1#IND";
+			if (sign == ' ' || high != 0xc0000000u) text = high == 0x80000000u && low == 0 ? str_inf.get() : str_qnan.get();
+			else text = low ? str_qnan.get() : str_ind.get();
 		} else {
-			text = "1#SNAN";
+			text = str_snan.get();
 		}
 		return {sign, 1, text};
 	}
@@ -423,9 +437,9 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 		// the class and the state).
 		const int8_t sch = static_cast<int8_t>(ch);
 		const uint32_t cls =
-			sch >= ' ' && sch <= 'x' ? format_dispatch_table(c)[static_cast<uint32_t>(sch - ' ')].get() & 0xF : 0;
+			sch >= ' ' && sch <= 'x' ? __lookuptable.get()[static_cast<uint32_t>(sch - ' ')] & 0xF : 0;
 		state = static_cast<State>(static_cast<uint32_t>(
-			static_cast<int32_t>(static_cast<int8_t>(format_dispatch_table(c)[state + cls * 8].get())) >> 4));
+			static_cast<int32_t>(static_cast<int8_t>(__lookuptable.get()[state + cls * 8])) >> 4));
 		switch (state) {
 		case normal:
 			goto normal_char;

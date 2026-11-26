@@ -48,7 +48,8 @@ struct WindowMetrics : View<WindowMetrics, WindowMetricsLayout> {
 };
 
 CIV3_GLOBAL(the_window_resources, window_resource_defaults, WindowResourceDefaults);
-CIV3_GLOBAL(the_window_frame_defaults, window_frame_settings, WindowFrameDefaults);
+CIV3_GLOBAL_INIT(the_window_frame_defaults, window_frame_settings, WindowFrameDefaults,
+                 {247, 24, {-1, 1, 1}, 8, -1, 7, 2});
 CIV3_GLOBAL(the_window_metrics, control_metrics, WindowMetrics);
 
 struct ControlSettingsLayout {
@@ -75,6 +76,6 @@ struct ControlSettingDefaults : View<ControlSettingDefaults, ControlSettingDefau
 	CIV3_FIELDS(setting_60c, setting_610)
 };
 
-CIV3_GLOBAL(the_control_settings, control_settings, ControlSettings);
+CIV3_GLOBAL_INIT(the_control_settings, control_settings, ControlSettings, {247, 7, 248, 2, 125});
 CIV3_GLOBAL(the_control_setting_defaults, control_setting_defaults, ControlSettingDefaults);
 } // namespace civ3

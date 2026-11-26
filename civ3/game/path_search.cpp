@@ -62,7 +62,7 @@ constexpr int32_t most_moves = 9999;
 // direction's opposite (neighbor_offset's numbering, 0 for none); and how
 // many steps of the unit's path it walks back at most.
 constexpr uint32_t dx_at = 0x30, dy_at = 0x2c, search_depth = dx_at;
-constexpr int32_t explore_order[9] = {0, 1, 3, 5, 7, 2, 4, 6, 8};
+CIV3_LITERAL(path_explore_order, int32_t[9], {0, 1, 3, 5, 7, 2, 4, 6, 8});
 constexpr int32_t opposite[9] = {0, 5, 6, 7, 8, 1, 2, 3, 4};
 constexpr int32_t most_steps = 0x100;
 // The unit types' AI strategy of offence (PRTO ai_strategies bit 0), whose
@@ -493,7 +493,7 @@ int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 		if (roads) tile(static_cast<int32_t>(here)).connected_city()[static_cast<uint32_t>(player)] = city;
 
 		for (int32_t n = 1; n < 9; ++n) {
-			const int32_t direction = explore_order[n];
+			const int32_t direction = path_explore_order.get()[n];
 			direct_at<map::neighbor_offset>(c, depth, direction, dx.ptr(), dy.ptr());
 			const bool wraps_x = map.wrap_flags() & Map::wraps_x, wraps_y = map.wrap_flags() & Map::wraps_y;
 			const int32_t nx = wrapped(plus(cx, dx.get()), map.width(), wraps_x);

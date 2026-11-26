@@ -34,8 +34,8 @@ namespace civ3::ui {
 namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
-CIV3_GLOBAL(last_goto_x, goto_redrawn_x, int32_t);
-CIV3_GLOBAL(last_goto_y, goto_redrawn_y, int32_t);
+CIV3_GLOBAL_INIT(last_goto_x, goto_redrawn_x, int32_t, -1);
+CIV3_GLOBAL_INIT(last_goto_y, goto_redrawn_y, int32_t, -1);
 
 bool zoomed(rc::Cpu& c, uint32_t depth) { return static_cast<uint8_t>(the_map(c).zoomed_at(c, depth)) != 0; }
 // Half a tile's width and height on the screen, each asking the map whether

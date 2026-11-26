@@ -343,7 +343,8 @@ CIV3_ADAPTER(dataio_only_delete, civ3::game::dataio_only_delete);
 namespace {
 
 CIV3_GLOBAL(remark_return_address, remark_return_address, uint32_t);
-CIV3_GLOBAL(remark_output, remark_output, civ3::game::RemarkOutput);
+CIV3_GLOBAL_INIT(remark_output, remark_output, civ3::game::RemarkOutput,
+                 civ3::code_of<&civ3::game::remark_output_debug_string>().as<uint32_t(civ3::gaddr<const char>, int32_t)>());
 
 } // namespace
 

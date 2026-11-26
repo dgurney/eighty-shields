@@ -12,7 +12,7 @@ namespace civ3::ui {
 
 namespace {
 
-CIV3_GLOBAL(open_menu, menu_bar_open, int32_t);
+CIV3_GLOBAL_INIT(open_menu, menu_bar_open, int32_t, -1);
 CIV3_GLOBAL(last_x, menu_bar_hover_x, int32_t);
 CIV3_GLOBAL(last_y, menu_bar_hover_y, int32_t);
 

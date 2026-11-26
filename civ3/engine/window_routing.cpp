@@ -25,7 +25,7 @@ namespace civ3::engine {
 namespace {
 
 CIV3_GLOBAL(typed_keys, typed_keys, uint8_t[10]);
-CIV3_GLOBAL(typed_key_cursor, typed_keys_cursor, gaddr<uint8_t>);
+CIV3_GLOBAL_INIT(typed_key_cursor, typed_keys_cursor, gaddr<uint8_t>, civ3::global_ptr<&typed_keys>());
 CIV3_GLOBAL(window_last_key, window_last_key, uint32_t);
 CIV3_GLOBAL(debug_window, debug_window, Window);
 CIV3_GLOBAL(running_popup, popup_running, gaddr<Window>);

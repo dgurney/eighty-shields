@@ -26,6 +26,7 @@
 #include "civ3/guest/word.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
+#include "civ3/ui/art_assets.h"
 #include "civ3/ui/animator.h"
 #include "civ3/engine/native/drawing.h"
 #include "civ3/engine/native/form_fill.h"
@@ -135,7 +136,15 @@ CIV3_GLOBAL(hud_paused, mp_paused, uint8_t);
 CIV3_GLOBAL(turns_left_shown, turns_left_shown, uint8_t);
 CIV3_GLOBAL(hud_last_text_x, last_text_x, int32_t);
 CIV3_GLOBAL(hud_interface_sounds, interface_sounds, embed<SoundProxy>[5]);
-CIV3_GLOBAL(hud_interface_frame, interface_frame, uint32_t[10]);
+CIV3_GLOBAL_INIT(hud_interface_frame, interface_frame, SurfaceFrame,
+                 {{global_ptr<&art_assets::progress_border_top_left>(),
+                   global_ptr<&art_assets::progress_border_top_right>(),
+                   global_ptr<&art_assets::progress_border_bottom_left>(),
+                   global_ptr<&art_assets::progress_border_bottom_right>()},
+                  {global_ptr<&art_assets::progress_border_top>(), global_ptr<&art_assets::progress_border_bottom>()},
+                  {global_ptr<&art_assets::progress_border_left>(), global_ptr<&art_assets::progress_border_right>()},
+                  global_ptr<&art_assets::progress_frame_background>(),
+                  0});
 
 [[maybe_unused]] uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
@@ -1373,7 +1382,7 @@ void main_gui_open_progress(rc::Cpu& c, MainGui self, int32_t steps, UiRect rect
 	direct_at<engine::window_set_margin>(c, depth, window, 0);
 	window.frame_dark() = 0x800056b2;
 	window.frame_light() = 0x800056b2;
-	progress.frame().set(hud_interface_frame(c).ptr().as<SurfaceFrame>());
+	progress.frame().set(hud_interface_frame(c).ptr());
 	window.open_at(c, depth, 0);
 	civ3::direct_at<civ3::engine::flush_paint_messages>(c, depth);
 	self.progress_open() = 1;

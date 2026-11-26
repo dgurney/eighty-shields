@@ -58,8 +58,10 @@
 #define CIV3_VTABLE(name) (::civ3::detail::Backing::word<::civ3::Vtable>(::civ3::globals::name))
 
 // A mutable global of civ3/overrides.toml's, by its name: `accessor(c)` gives
-// it as a T (civ3/guest/global.h).
+// it as a T (civ3/guest/global.h). CIV3_GLOBAL_INIT carries its non-zero
+// initial image value for --check-literals (#482).
 #define CIV3_GLOBAL(accessor, name, ...) CIV3_GLOBAL_IN(civ3, accessor, name, __VA_ARGS__)
+#define CIV3_GLOBAL_INIT(accessor, name, T, ...) CIV3_GLOBAL_INIT_IN(civ3, accessor, name, T, __VA_ARGS__)
 
 // The image names this member of a global object in its own right.
 #define CIV3_GLOBAL_MEMBER(object, layout, field) \

@@ -265,7 +265,7 @@ struct ListBoxSettings : View<ListBoxSettings, ListBoxSettingsLayout> {
 	CIV3_FIELDS(frame_dark, selected_tint_percent, hover_sound)
 };
 
-CIV3_GLOBAL(the_list_box_look, list_box_look, ListBoxLook);
+CIV3_GLOBAL_INIT(the_list_box_look, list_box_look, ListBoxLook, {247, 2, -1, 0xffffffffu});
 CIV3_GLOBAL(the_list_box_settings, list_box_settings, ListBoxSettings);
 
 // A list box that keeps a value of each row (constructor

@@ -106,9 +106,9 @@ struct Sprite : civ3::View<Sprite, SpriteLayout> {
 	CIV3_VIRTUAL(bit_depth, sprite_slot::bits, uint32_t())
 };
 
-JGL_GLOBAL(sprite_scale_x, sprite_scale_x, int32_t);
-JGL_GLOBAL(sprite_scale_y, sprite_scale_y, int32_t);
-JGL_GLOBAL(sprite_scale_unit, sprite_scale_unit, int32_t);
+JGL_GLOBAL_INIT(sprite_scale_x, sprite_scale_x, int32_t, 1);
+JGL_GLOBAL_INIT(sprite_scale_y, sprite_scale_y, int32_t, 1);
+JGL_GLOBAL_INIT(sprite_scale_unit, sprite_scale_unit, int32_t, 1);
 
 namespace sprite {
 

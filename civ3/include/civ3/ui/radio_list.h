@@ -64,7 +64,6 @@ struct RadioListDefaults : View<RadioListDefaults, RadioListDefaultsLayout> {
 	using View::View;
 	CIV3_FIELDS(images, sound)
 };
-CIV3_GLOBAL(radio_list_defaults, radio_list_defaults, RadioListDefaults);
 
 namespace ui {
 void radio_list_draw_row(rc::Cpu& c, RadioList self, int32_t row, uint32_t chosen);

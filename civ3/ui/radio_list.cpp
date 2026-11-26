@@ -8,15 +8,22 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/native/drawing.h"
 #include "civ3/engine/native/form.h"
+#include "civ3/engine/native/text_sprites_load.h"
 #include "civ3/engine/native/window_create.h"
 #include "civ3/guest/code.h"
 #include "civ3/guest/frame.h"
+#include "civ3/source_literals.h"
 #include "civ3/ui/list_part.h"
 
 
 namespace civ3::ui {
 
 namespace {
+
+CIV3_GLOBAL_INIT(radio_list_defaults, radio_list_defaults, RadioListDefaults,
+                 {{global_ptr<&engine::text_sprites>(), global_ptr<&engine::text_sprites>().plus(1),
+                   global_ptr<&engine::text_sprites>().plus(2)},
+                  source_literals::str_mouseoverleft.ptr()});
 
 // The shared virtual bases retain their own positions when this list is
 // a base of the popup choices.

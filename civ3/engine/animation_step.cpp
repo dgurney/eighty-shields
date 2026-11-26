@@ -36,8 +36,8 @@ using civ3::Animation;
 using civ3::SoundProxy;
 using civ3::UnitTypeArt;
 
-CIV3_GLOBAL(sound_pan, unit_art_sound_pan, int32_t);
-CIV3_GLOBAL(sound_pitch, unit_art_sound_pitch, int32_t);
+CIV3_GLOBAL_INIT(sound_pan, unit_art_sound_pan, int32_t, 500);
+CIV3_GLOBAL_INIT(sound_pitch, unit_art_sound_pitch, int32_t, 120);
 CIV3_GLOBAL(sound_flip, unit_art_sound_flip, uint8_t);
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }

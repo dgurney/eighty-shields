@@ -43,11 +43,11 @@ struct ContextMenuMarkedColors : View<ContextMenuMarkedColors, ContextMenuMarked
 	CIV3_FIELDS(text, shadow)
 };
 
-CIV3_GLOBAL(the_context_menu_colors, menu_look, ContextMenuColors);
+CIV3_GLOBAL_INIT(the_context_menu_colors, menu_look, ContextMenuColors, {247, 255, 7, -1, -1, -1, 7, 248});
 CIV3_GLOBAL(the_context_menu_selection_colors, menu_colors, ContextMenuSelectionColors);
-CIV3_GLOBAL(the_context_menu_marked_colors, menu_item_colors, ContextMenuMarkedColors);
-CIV3_GLOBAL(context_menu_border, menu_border, int32_t);
-CIV3_GLOBAL(context_menu_margin, menu_margin, int32_t);
+CIV3_GLOBAL_INIT(the_context_menu_marked_colors, menu_item_colors, ContextMenuMarkedColors, {249, 248});
+CIV3_GLOBAL_INIT(context_menu_border, menu_border, int32_t, 2);
+CIV3_GLOBAL_INIT(context_menu_margin, menu_margin, int32_t, 10);
 CIV3_GLOBAL(context_menu_font, font_14, gaddr<DrawingFont>);
 
 // An item of the menu, 0x1c bytes: its text up to a '|', with the '&' of

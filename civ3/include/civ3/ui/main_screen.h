@@ -369,8 +369,8 @@ struct RightClickScroll : View<RightClickScroll, RightClickScrollLayout> {
 	}
 };
 CIV3_GLOBAL(menu_scroll_icons, menu_scroll_arrows, embed<Sprite>[2]);
-CIV3_GLOBAL(main_screen_input_disabled, keys_off, uint8_t);
-CIV3_GLOBAL(last_zoom_city, zoom_city, int32_t);
+CIV3_GLOBAL_INIT(main_screen_input_disabled, keys_off, uint8_t, 1);
+CIV3_GLOBAL_INIT(last_zoom_city, zoom_city, int32_t, -1);
 CIV3_GLOBAL(key_swallowed, key_swallowed, uint8_t);
 CIV3_GLOBAL(map_range_shown, map_range_shown, int32_t);
 CIV3_GLOBAL(right_click_scroll, right_click_menu_scroll, RightClickScroll);

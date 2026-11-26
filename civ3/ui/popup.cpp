@@ -66,7 +66,7 @@ constexpr uint32_t kind_list_box = 2;
 CIV3_GLOBAL(popup_form, popup_form, Popup);
 CIV3_GLOBAL(popup_depth, popup_depth, uint32_t);
 CIV3_GLOBAL(popup_last_place, popup_last_place, int32_t[2]);
-CIV3_GLOBAL(popup_cancelled, popup_cancelled, int32_t);
+CIV3_GLOBAL_INIT(popup_cancelled, popup_cancelled, int32_t, -1);
 CIV3_GLOBAL(advisor_portraits, advisor_sprites, embed<Sprite>[96]);
 
 // The window's style bits that popup_show adds to the popup's.
@@ -597,7 +597,7 @@ int32_t popup_begin_showing(rc::Cpu& c, GamePopup self) {
 		civ3::direct_at<civ3::ui::message_log_add>(c, depth, civ3::the_main_gui(c), line.ptr().as<const char>(), -1, -1);
 		return 0;
 	}
-	direct<engine::window_frame_set_defaults>(c, engine::window_frame_initial(c).ptr().as<const uint32_t>());
+	direct<engine::window_frame_set_defaults>(c, engine::window_frame_initial(c).ptr());
 	popup.flags() |= Popup::no_texts;
 	const uint32_t color = 0x800056b2u;
 	const Window list = popup.choices_window();

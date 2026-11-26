@@ -116,9 +116,9 @@ struct MapArtNamesLayout {
 	char jungle_hills[0x1c];
 	char forest_hills[0x20];
 	char hills[0x18];
-	char polar_icecaps[0x1c];
+	char polar_icecaps[0x24];
 };
-static_assert(sizeof(MapArtNamesLayout) == 0x4c0);
+static_assert(sizeof(MapArtNamesLayout) == 0x4c8);
 struct MapArtNames : View<MapArtNames, MapArtNamesLayout> {
 	using View::View;
 	CIV3_FIELDS(resource_shadows, resources, victory, airfields_shadows, airfields, craters,
@@ -129,7 +129,48 @@ struct MapArtNames : View<MapArtNames, MapArtNamesLayout> {
 	            plains_irrigation, desert_irrigation, waterfalls, flood_plains, fog, landmark_hills,
 	            jungle_hills, forest_hills, hills, polar_icecaps)
 };
-CIV3_GLOBAL(art_names, art_names, MapArtNames);
+CIV3_GLOBAL_INIT(art_names, art_names, MapArtNames, {
+	"Art\\resources_shadows.pcx",
+	"Art\\resources.pcx",
+	"Art\\Terrain\\x_victory.pcx",
+	"Art\\Terrain\\X_AIRfields and detect_shadow.PCX",
+	"Art\\Terrain\\x_airfields and detect.PCX",
+	"Art\\Terrain\\craters.pcx",
+	"Art\\Terrain\\pollution.pcx",
+	"Art\\Terrain\\TerrainBuildings.PCX",
+	"Art\\Terrain\\goodyhuts.pcx",
+	"Art\\Terrain\\tnt.pcx",
+	"Art\\Terrain\\landmark_terrain.pcx",
+	"Art\\Terrain\\tundra forests.pcx",
+	"Art\\Terrain\\plains forests.pcx",
+	"Art\\Terrain\\grassland forests.pcx",
+	"Art\\Terrain\\LMForests.pcx",
+	"Art\\Terrain\\Territory.pcx",
+	"Art\\Terrain\\railroads.pcx",
+	"Art\\Terrain\\roads.pcx",
+	"Art\\Terrain\\Mountains-snow.pcx",
+	"Art\\Terrain\\mountain jungles.pcx",
+	"Art\\Terrain\\mountain forests.pcx",
+	"Art\\Terrain\\Mountains.pcx",
+	"Art\\Terrain\\LMMountains.pcx",
+	"Art\\Terrain\\marsh.pcx",
+	"Art\\Terrain\\Volcanos-snow.pcx",
+	"Art\\Terrain\\Volcanos jungles.pcx",
+	"Art\\Terrain\\Volcanos forests.pcx",
+	"Art\\Terrain\\Volcanos.pcx",
+	"Art\\Terrain\\irrigation TUNDRA.pcx",
+	"Art\\Terrain\\irrigation.pcx",
+	"Art\\Terrain\\irrigation PLAINS.pcx",
+	"Art\\Terrain\\irrigation DESETT.pcx",
+	"Art\\Terrain\\waterfalls.pcx",
+	"Art\\Terrain\\floodplains.pcx",
+	"Art\\Terrain\\FogOfWar.pcx",
+	"Art\\Terrain\\LMHills.pcx",
+	"Art\\Terrain\\hill jungle.pcx",
+	"Art\\Terrain\\hill forests.pcx",
+	"Art\\Terrain\\xhills.pcx",
+	"Art\\Terrain\\polarICEcaps-final.pcx",
+});
 CIV3_GLOBAL(resource_shade, resource_shade, gaddr<const uint16_t>);
 CIV3_GLOBAL(outposts, outpost_list, IdList);
 CIV3_GLOBAL(radar_towers, radar_tower_list, IdList);
