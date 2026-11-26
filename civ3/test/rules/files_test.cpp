@@ -20,7 +20,9 @@
 #include "civ3/game/scenario_list.h"
 #include "civ3/game/scenario_load.h"
 #include "civ3/net/layer_globals.h"
+#include "civ3/engine/native/surface.h"
 #include "civ3/engine/native/window_create.h"
+#include "civ3/game/espionage.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/native/scenario_screen.h"
@@ -981,5 +983,50 @@ void test_load_sequence(Harness& h) {
 }
 
 CIV3_RULE_TEST("files", "scenario_load_sequence", "0x0059ab50", test_load_sequence);
+
+// ------------------------------------------------------------ surfaces
+
+// A surface made as every original caller of surface_init (0x005fc710)
+// makes one, with the jgl flags 1 (49 calls) or 0 (2 calls): the flags given
+// become the surface's, or, with none, its own or 1.
+void test_surface_init(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_multiplayer.SAV");
+	const ScratchView<Surface> storage(ctx);
+	const Surface s = direct<engine::surface_construct>(ctx, storage.view());
+	const uint32_t first = direct<engine::surface_init>(ctx, s, 0x80u, 0x80u, 0u, 1u, 0u, 0u);
+	const uint32_t given = s.jgl_flags();
+	const uint32_t second = direct<engine::surface_init>(ctx, s, 0x20u, 0x20u, 0u, 0u, 0u, 0u);
+	const uint32_t kept = s.jgl_flags();
+	direct<engine::surface_destruct>(ctx, s);
+	h.check("flags_1_then_0", Record().add("first", first).add("given", given).add("second", second)
+	        .add("kept", kept));
+}
+
+CIV3_RULE_TEST("files", "surface_init", "0x005fc710", test_surface_init);
+
+// ------------------------------------------------------------ espionage
+
+// Persia's diplomat sent to establish an embassy with a civilization of the
+// player's choice (0x00524500): the popup lists the civilizations without
+// one, and the player takes the first.
+void test_start_embassy(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/xerxes_espionage.SAV");
+	const int32_t me = the_main_screen(ctx).screen_player();
+	const Player persia = player(ctx, static_cast<uint32_t>(me));
+	const Espionage diplomat = persia.espionage()[0];
+	h.set_game_rng(0x2468ace0);
+	h.set_crt_rng(0x2468ace0);
+	h.queue_input("key RETURN; wait idle; key RETURN; wait idle; key RETURN");
+	const bool started = direct<espionage::start_embassy>(ctx, diplomat, me, gaddr<EspionageChoice>{});
+	std::string embassies;
+	for (uint32_t j = 1; j < Player::count; ++j)
+		embassies += std::to_string(persia.contact()[j].get()) + ",";
+	h.check("first_choice", Record().add("me", me).add("started", started).add("contact", embassies)
+	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
+}
+
+CIV3_RULE_TEST("files", "espionage_start_embassy", "0x00524500", test_start_embassy);
 
 } // namespace

@@ -1,5 +1,8 @@
 # Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
 # Format: <group> <function> <orig_addr> <case> | <key=value ...>
+jgl flc_delta_fli 0x005f9870 fli_delta_keeps_frame | status=0 pixels=0102030405060708
+jgl flc_black 0x00601b10 black_chunk_clears_frame | status=0 pixels=0000000000000000
+jgl font_object_create 0x1003c270 default_font | line=19 baseline=13 internal=2 ascent=15 descent=3
 jgl graphsy_on_hit_test 0x1003cde0 client_point | part=1
 jgl graphsy_on_copy_data 0x1003cec0 no_callback | status=0
 jgl graphsy_on_palette_changed 0x1003cc50 own_window | returned_window=true
@@ -13,18 +16,20 @@ jgl jgl_surface_draw_behind_8_to_8 0x10007340 width_4 | status=0 pixels=05050905
 jgl jgl_surface_draw_behind_8_to_8 0x10007340 width_5 | status=0 pixels=05050905051414/05050905051414/05050905051414/05050905051414/05050905051414
 jgl jgl_surface_draw_behind_8_to_8 0x10007340 width_6 | status=0 pixels=05050905050514/05050905050514/05050905050514/05050905050514/05050905050514
 jgl jgl_surface_draw_behind_8_to_8 0x10007340 width_7 | status=0 pixels=05050905050505/05050905050505/05050905050505/05050905050505/05050905050505
-jgl pcx_image_size 0x006003f0 explicit_extension | status=0 width=100 height=100
-jgl pcx_image_size 0x006003f0 default_extension | status=0 width=100 height=100
-jgl pcx_image_size 0x006003f0 malformed_picture | status=3 width=1111 height=2222
-jgl pcx_image_size 0x006003f0 missing_picture | status=6 width=1111 height=2222
 jgl unimplemented_4 0x1003be40 keyed_copy_status | status=24 pixels=05050905050505/05050905050505/05050905050505/05050905050505/05050905050505
 jgl jgl_surface_fill_8 0x10006510 two_tail_pixels | pixels=03030303030303/05050505050503/05050505050503/05050505050503/03030303030303
 jgl jgl_surface_fill_8 0x10006510 three_tail_pixels | pixels=03030303030303/05050505050505/05050505050505/05050505050505/03030303030303
 jgl palette_rgb565_table 0x1003d420 live_palette | 565_42=10565 565_100=25388 565_255=65535 555_42=5285 555_100=12684 555_255=32767
+jgl pcx_image_size 0x006003f0 explicit_extension | status=0 width=100 height=100
+jgl pcx_image_size 0x006003f0 default_extension | status=0 width=100 height=100
+jgl pcx_image_size 0x006003f0 malformed_picture | status=3 width=1111 height=2222
+jgl pcx_image_size 0x006003f0 missing_picture | status=6 width=1111 height=2222
 jgl sprite_blit_8_to_16 0x1000ada0 both_key_indices | status=0 grey=16912 fe=4660 ff=4660 dark=8456
 jgl sprite_blit_keyed_8_to_16 0x1000d120 solid_colour | status=0 grey=16912 fe=4660 ff=4660 dark=16912
 jgl sprite_blit_translucent_555_8 0x10015f90 half_opacity | status=0 grey=10770 fe=2841 ff=4660 dark=6542
 jgl sprite_blit_masked 0x10009b20 mask_rounding | status=0 grey=7399 fe=0 ff=0 dark=7399
+jgl screen_pixel_format 0x0062f2d0 icon_format | format=0
+jgl sprite_create_screen 0x005f8be0 blank_file_icon | status=0 outer_width=16 outer_height=16 width=0 height=0 pitch=0
 jgl sprite_object_copy 0x10009eb0 replace_image | returned_self=true distinct_pixels=true width=4 height=2 pitch=4 bytes=8 first=1 last=8
 jgl sprite_blit_direct_8_to_8 0x10036210 preserve_fe | status=0 pixels=03030303030303/0301fe03040303/030503fe080303/03030303030303/03030303030303
 jgl sprite_blit_direct_8_to_8 0x10036210 clip_left | status=0 pixels=03030303030303/fe030403030303/03fe0803030303/03030303030303/03030303030303
@@ -35,7 +40,3 @@ jgl surface_copy_keyed 0x005fcb50 unsupported_copy | status=24 pixels=1084108410
 jgl surface_draw_dotted_frame_rect 0x00600b00 bits_8 | status=0 pixels=00000000000000/002a2a002a0000/00000000002a00/002a002a000000/00000000000000
 jgl surface_draw_dotted_frame_rect 0x00600b00 bits_16 | status=0 pixels=0000000000000000000000000000/000014a514a5000014a500000000/0000000000000000000014a50000/000014a5000014a5000000000000/0000000000000000000000000000
 jgl surface_set_clip_size 0x005fcad0 interior_clip | clip_status=0 fill_status=0 pixels=01010101010101/01020202020101/01020202020101/01010101010101/01010101010101
-jgl screen_pixel_format 0x0062f2d0 icon_format | format=0
-jgl sprite_create_screen 0x005f8be0 blank_file_icon | status=0 outer_width=16 outer_height=16 width=0 height=0 pitch=0
-jgl flc_delta_fli 0x005f9870 fli_delta_keeps_frame | status=0 pixels=0102030405060708
-jgl flc_black 0x00601b10 black_chunk_clears_frame | status=0 pixels=0000000000000000

@@ -528,4 +528,19 @@ void test_fli_and_black_chunks(Harness& h) {
 
 CIV3_RULE_TEST("jgl", "flc_delta_fli", "0x005f9870", test_fli_and_black_chunks);
 
+// The default font's metrics (font_object_create, 0x1003c270, writes them
+// into the exe's font when the start-up makes its fonts): the baseline is
+// the ascent less the internal leading.
+void test_font_metrics(Harness& h) {
+	Context& ctx = h.ctx();
+	h.load_save("saves/rome_multiplayer.SAV");
+	const DrawingFont font = *default_font_ptr(ctx);
+	h.require(font.addr != 0, "The start-up made the default font");
+	h.check("default_font", Record().add("line", font.line_height().get()).add("baseline", font.baseline_height().get())
+	        .add("internal", font.internal_leading().get()).add("ascent", font.ascent().get())
+	        .add("descent", font.descent().get()));
+}
+
+CIV3_RULE_TEST("jgl", "font_object_create", "0x1003c270", test_font_metrics);
+
 } // namespace
