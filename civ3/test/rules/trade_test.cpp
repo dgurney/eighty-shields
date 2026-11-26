@@ -217,7 +217,7 @@ void test_hotseat_trade_table(Harness& h) {
 	const TripleNode remaining = *ours.head();
 	h.check("player_hotseat_withdraw", "0x0056b390", "withdrawing_passage_keeps_cash", Record()
 	        .add("mine", ours.count().get()).add("theirs", opponent.count().get())
-	        .add("cash_only", item_is(remaining, gold, lump_sum, 1) && remaining.addr == ours.tail().get() &&
+	        .add("cash_only", item_is(remaining, gold, lump_sum, 1) && remaining == ours.tail().get() &&
 	             !remaining.next().get() && !remaining.prev().get())
 	        .add("other_empty", !opponent.head().get() && !opponent.tail().get())
 	        .add("acceptance_cleared", !mine.hotseat_accepted()[other] && !theirs.hotseat_accepted()[me]));

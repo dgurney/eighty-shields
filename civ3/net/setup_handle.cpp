@@ -47,14 +47,18 @@ namespace {
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 bool hosting(rc::Cpu& c) { return static_cast<uint8_t>(civ3::direct<civ3::net::is_multiplayer_host>(c)) != 0; }
-bool shown(rc::Cpu& c, uint32_t window) { return civ3::direct<civ3::engine::window_shown>(c,
-	civ3::Window(c, window)) != 0; }
+// Whether the screen's window is shown: a view of a class that begins with
+// its window, or a pointer to one.
+template <class V> bool shown(rc::Cpu& c, V screen) {
+	return civ3::direct<civ3::engine::window_shown>(c, screen.template as<Window>()) != 0;
+}
+template <class V> bool shown(rc::Cpu& c, gaddr<V> screen) { return shown(c, Window(c, screen.template as<Window>())); }
 void reset_mp(rc::Cpu& c) { direct<reset>(c, the_mp_object(c)); }
 
 // The game's popup closed where it is shown.
 void close_popup(rc::Cpu& c) {
-	if (direct<ui::get_popup_form>(c).addr && shown(c, direct<ui::get_popup_form>(c).addr))
-		::civ3::Window(c, direct<ui::get_popup_form>(c).addr).close(c);
+	if (direct<ui::get_popup_form>(c) && shown(c, direct<ui::get_popup_form>(c)))
+		::civ3::Window(c, direct<ui::get_popup_form>(c).as<::civ3::Window>()).close(c);
 }
 
 // The machines of the records that have one not ready again.
@@ -75,12 +79,12 @@ void own_record_due(rc::Cpu& c, MpSession self) {
 void send_ready(rc::Cpu& c) {
 	const SetupReadyMessage message = make_in_frame<SetupReadyMessage>(c);
 	message.slot() = mp_player::local_slot(c);
-	direct_at<civ3::net::message_send>(c, sizeof(SetupReadyMessageLayout), static_cast<int32_t>(u32(to_all)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
+	direct_at<civ3::net::message_send>(c, sizeof(SetupReadyMessageLayout), static_cast<int32_t>(u32(to_all)), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 }
 
 void take_player(rc::Cpu& c, MpSession self, SetupPlayerMessage m) {
 	const int32_t slot = m.record().slot();
-	Bytes(c, mp_player::record(c, u32(slot)).addr).copy(Bytes(c, m.record().addr), mp_player::size);
+	civ3::bytes_of(mp_player::record(c, u32(slot))).copy(civ3::bytes_of(m.record()), mp_player::size);
 	self.redraw() = 1;
 	if (m.head().from() == slot) {
 		// The machine's own record.
@@ -133,9 +137,9 @@ void take_game(rc::Cpu& c, MpSession self, SetupGameMessage m) {
 		case mp_setup::tournament:
 			reset_mp(c);
 			if (!direct<scenario_file_is_tournament>(c)) {
-				const uint32_t popup = direct<ui::get_popup_form>(c).addr;
-				Popup(c, popup).set_script_text(c, civ3::script_path(c).addr, ::source_literals::str_load_tournament_error.ptr(), -1, 0, 0, 0);
-				direct<ui::popup_show>(c, Popup(c, popup), 0, 0);
+				const Popup popup(c, direct<ui::get_popup_form>(c));
+				popup.set_script_text(c, civ3::script_path(c).ptr(), ::source_literals::str_load_tournament_error.ptr(), -1, 0, 0, 0);
+				direct<ui::popup_show>(c, popup, 0, 0);
 			}
 			break;
 		default:
@@ -150,9 +154,9 @@ void take_game(rc::Cpu& c, MpSession self, SetupGameMessage m) {
 	// A scenario's (or, before the change, a tournament's) saved game that
 	// changed.
 	const auto scenario_kind = [&] { return in.game_kind() == mp_setup::scenario || s.game_kind() == mp_setup::tournament; };
-	if (scenario_kind() && std::strcmp(Bytes(c, self.setup_load_path().addr).str().data(), Bytes(c, in.load_path().addr).str().data()) != 0) {
+	if (scenario_kind() && std::strcmp(civ3::bytes_of(self.setup_load_path()).str().data(), civ3::bytes_of(in.load_path()).str().data()) != 0) {
 		self.setup_changed() = 1;
-		Bytes(c, self.setup_load_path().addr).strcpy(Bytes(c, in.load_path().addr));
+		civ3::bytes_of(self.setup_load_path()).strcpy(civ3::bytes_of(in.load_path()));
 	}
 	if (scenario_kind() && self.setup_changed()) {
 		self.setup_changed() = 0;
@@ -161,7 +165,7 @@ void take_game(rc::Cpu& c, MpSession self, SetupGameMessage m) {
 		self.sends_scenario() = 1;
 		unready(c, self);
 	}
-	Bytes(c, s.addr).copy(Bytes(c, in.addr), sizeof(mp_setup::MpSetupLayout));
+	civ3::bytes_of(s).copy(civ3::bytes_of(in), sizeof(mp_setup::MpSetupLayout));
 	direct<session_make_speed_picker>(c, self);
 	self.redraw() = 1;
 	if (in.version_major() == ::civ3::source_literals::version_major.get() &&
@@ -169,26 +173,26 @@ void take_game(rc::Cpu& c, MpSession self, SetupGameMessage m) {
 		return;
 	// Another version: this machine leaves.
 	const uint32_t id = mp_player::record(c, direct<civ3::net::local_player_slot>(c)).id();
-	const uint32_t name = mp_player::record(c, direct<civ3::net::local_player_slot>(c)).name().addr;
+	const gaddr<char> name = mp_player::record(c, direct<civ3::net::local_player_slot>(c)).name().ptr();
 	direct<session_player_left>(c, self, gaddr<const char>(name), id);
 	self.result() = bad_version;
-	::civ3::Window(c, self.addr).close(c);
-	::civ3::Window(c, self.addr).end_modal(c);
+	self.as<::civ3::Window>().close(c);
+	self.as<::civ3::Window>().end_modal(c);
 }
 
 // The countdown started by the host, on a machine that is shown and does not
 // host.
 void countdown(rc::Cpu& c, MpSession self) {
-	platform::process::debug_output(c, ::source_literals::str_close_window_received.ptr().addr);
+	platform::process::debug_output(c, civ3::to_platform(::source_literals::str_close_window_received.ptr()));
 	close_popup(c);
-	if (!shown(c, self.addr) || mp_player::local_slot(c) == 1) return;
+	if (!shown(c, self) || mp_player::local_slot(c) == 1) return;
 	for (const uint32_t l : {labels::begins_in_10, labels::cancel_countdown}) {
 		civ3::temp_str(c).bytes()[0] = 0;
-		const uint32_t line = Bytes(civ3::text_labels(c)).at<gaddr<const char>>(l).get();
-		Bytes(c, civ3::temp_str(c).addr).strcat(Bytes(c, civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
-			civ3::StringPool(c, civ3::the_text_buffer(c).addr), line).addr));
+		const gaddr<const char> line = Bytes(civ3::text_labels(c)).at<gaddr<const char>>(l).get();
+		civ3::bytes_of(civ3::temp_str(c)).strcat(Bytes(c, civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
+			civ3::the_text_buffer(c), line)));
 		const uint32_t black = direct<engine::color_from_rgb>(c, 0, 0, 0);
-		direct<session_add_line>(c, self, gaddr<const char>(civ3::temp_str(c).addr), black);
+		direct<session_add_line>(c, self, civ3::temp_str(c).ptr().as<const char>(), black);
 		self.redraw() = 1;
 	}
 	self.counting_down() = 1;
@@ -199,7 +203,7 @@ void countdown(rc::Cpu& c, MpSession self) {
 // The setup's saved game, its query and its answer.
 void take_save(rc::Cpu& c, MpSession self, SetupSaveMessage m) {
 	if (!hosting(c)) {
-		direct<receive_save_file>(c, self, gaddr<const uint8_t>(m.data().addr), m.head().size() - head_size);
+		direct<receive_save_file>(c, self, m.data().ptr().as<const uint8_t>(), m.head().size() - head_size);
 		self.from_save() = 1;
 		direct<records_take_save_players>(c, self);
 	}
@@ -211,12 +215,12 @@ void query_save(rc::Cpu& c, MpSession self, SaveQueryMessage m) {
 	// The GUID to look for, in the frame (save_present_with_guid reads it
 	// there).
 	constexpr uint32_t guid_at = 0x788;
-	const uint32_t guid = Frame(c).local<uint8_t>(guid_at).addr;
-	Bytes(c, guid).copy(Bytes(c, m.guid().addr), 16);
-	const bool present = direct_at<save::save_present_with_guid>(c, guid_at, gaddr<const char>(m.path().addr),
+	const gaddr<uint8_t> guid = Frame(c).local<uint8_t>(guid_at).ptr();
+	Bytes(c, guid).copy(civ3::bytes_of(m.guid()), 16);
+	const bool present = direct_at<save::save_present_with_guid>(c, guid_at, m.path().ptr().as<const char>(),
 	                                                           gaddr<const uint8_t>(guid));
 	if (present) {
-		direct_at<save::load_game_dialog>(c, guid_at, gaddr<char>(m.path().addr));
+		direct_at<save::load_game_dialog>(c, guid_at, m.path().ptr().as<char>());
 		self.from_save() = 1;
 		direct_at<records_take_save_players>(c, guid_at, self);
 	}
@@ -225,13 +229,13 @@ void query_save(rc::Cpu& c, MpSession self, SaveQueryMessage m) {
 	                        uint32_t{sizeof(SaveReplyMessageLayout)}, 0u, int32_t{to_all});
 	reply.slot() = mp_player::local_slot(c);
 	reply.missing() = present ? 0 : 1;
-	direct_at<civ3::net::message_send>(c, guid_at + sizeof(SaveReplyMessageLayout), static_cast<int32_t>(u32(to_host)), civ3::net::MessageHead(c, reply.addr), static_cast<uint32_t>(guaranteed));
+	direct_at<civ3::net::message_send>(c, guid_at + sizeof(SaveReplyMessageLayout), static_cast<int32_t>(u32(to_host)), reply.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 	if (present) send_ready(c);
 }
 
 void answer_save(rc::Cpu& c, MpSession self, SaveReplyMessage m) {
 	if (!hosting(c)) return;
-	if (m.missing()) direct<send_save_file>(c, self, m.slot(), gaddr<const char>(mp_setup::the_mp_setup(c).load_path().addr));
+	if (m.missing()) direct<send_save_file>(c, self, m.slot(), mp_setup::the_mp_setup(c).load_path().ptr().as<const char>());
 	for (uint32_t k = 1; k <= mp_player::machines; ++k)
 		if (static_cast<int32_t>(k) == mp_player::local_slot(c) || mp_player::record(c, k).kind() != mp_player::remote)
 			direct<send_player>(c, self, static_cast<int32_t>(k), 0);
@@ -262,28 +266,28 @@ void take_scenario_setup(rc::Cpu& c, MpSession self, bool inline_difficulty) {
 
 void session_handle(rc::Cpu& c, MpSession self, MessageHead message) {
 	switch (message.kind()) {
-	case MessageKind::setup_player: take_player(c, self, SetupPlayerMessage(c, message.addr)); return;
-	case MessageKind::setup_game: take_game(c, self, SetupGameMessage(c, message.addr)); return;
+	case MessageKind::setup_player: take_player(c, self, message.as<SetupPlayerMessage>()); return;
+	case MessageKind::setup_game: take_game(c, self, message.as<SetupGameMessage>()); return;
 	case MessageKind::setup_countdown: countdown(c, self); return;
 	case MessageKind::setup_chat: {
-		const SetupChatMessage m(c, message.addr);
-		direct<session_add_line>(c, self, gaddr<const char>(m.text().addr), m.colour());
+		const SetupChatMessage m = message.as<SetupChatMessage>();
+		direct<session_add_line>(c, self, m.text().ptr().as<const char>(), m.colour());
 		self.redraw() = 1;
 		return;
 	}
 	case MessageKind::setup_leave:
 		close_popup(c);
-		direct<session_remove_player>(c, self, SetupLeaveMessage(c, message.addr).slot());
+		direct<session_remove_player>(c, self, message.as<SetupLeaveMessage>().slot());
 		return;
-	case MessageKind::setup_save: take_save(c, self, SetupSaveMessage(c, message.addr)); return;
+	case MessageKind::setup_save: take_save(c, self, message.as<SetupSaveMessage>()); return;
 	case MessageKind::setup_full:
 		self.result() = full;
-		::civ3::Window(c, self.addr).end_modal(c);
+		self.as<::civ3::Window>().end_modal(c);
 		return;
 	case MessageKind::rules_file: {
 		if (hosting(c)) return;
-		const RulesFileMessage m(c, message.addr);
-		direct<receive_rules_file>(c, self, gaddr<const uint8_t>(m.data().addr), m.size(), m.defaults());
+		const RulesFileMessage m = message.as<RulesFileMessage>();
+		direct<receive_rules_file>(c, self, m.data().ptr().as<const uint8_t>(), m.size(), m.defaults());
 		if (m.defaults() == 0) take_scenario_setup(c, self, false);
 		send_ready(c);
 		self.redraw() = 1;
@@ -291,14 +295,14 @@ void session_handle(rc::Cpu& c, MpSession self, MessageHead message) {
 	}
 	case MessageKind::scenario_file: {
 		if (!hosting(c)) {
-			const ScenarioFileMessage m(c, message.addr);
+			const ScenarioFileMessage m = message.as<ScenarioFileMessage>();
 			self.sends_scenario() = 1;
 			if (mp_player::local_slot(c) > 1) {
 				mp_player::record(c, u32(mp_player::local_slot(c))).ready() = 0;
 				direct<send_player>(c, self, mp_player::local_slot(c), 0);
 			}
-			direct<receive_scenario_file>(c, self, gaddr<const uint8_t>(m.data().addr), m.size(),
-			                              gaddr<const char>(m.path().addr));
+			direct<receive_scenario_file>(c, self, m.data().ptr().as<const uint8_t>(), m.size(),
+			                              m.path().ptr().as<const char>());
 			take_scenario_setup(c, self, true);
 			self.redraw() = 1;
 		}
@@ -306,7 +310,7 @@ void session_handle(rc::Cpu& c, MpSession self, MessageHead message) {
 		return;
 	}
 	case MessageKind::setup_ready: {
-		const int32_t slot = SetupReadyMessage(c, message.addr).slot();
+		const int32_t slot = message.as<SetupReadyMessage>().slot();
 		if (slot == 0)
 			for (uint32_t k = 0; k < mp_player::records; ++k) self.ready()[k] = 1;
 		for (int32_t k = slot; k > 0; --k) self.ready()[u32(k)] = 1;
@@ -317,20 +321,20 @@ void session_handle(rc::Cpu& c, MpSession self, MessageHead message) {
 		if (!hosting(c)) {
 			// Each record through a copy in the frame (setup_records_copy).
 			constexpr uint32_t copy_at = 0x63c;
-			const gaddr<mp_player::RecordLayout> copy(Frame(c).local<uint8_t>(copy_at).addr);
+			const gaddr<mp_player::RecordLayout> copy = Frame(c).local<uint8_t>(copy_at).ptr().as<mp_player::RecordLayout>();
 			for (uint32_t k = 0; k < mp_player::records; ++k) {
-				const uint32_t from = direct_at<setup_records_copy>(c, copy_at, SetupRecordsMessage(c, message.addr),
+				const gaddr<mp_player::RecordLayout> from = direct_at<setup_records_copy>(c, copy_at, message.as<SetupRecordsMessage>(),
 				                                                    copy, static_cast<int32_t>(k))
-				                          .addr;
-				Bytes(c, mp_player::record(c, k).addr).copy(Bytes(c, from), mp_player::size);
+				                          ;
+				civ3::bytes_of(mp_player::record(c, k)).copy(Bytes(c, from), mp_player::size);
 			}
 			if (!self.joined()[u32(mp_player::local_slot(c))]) self.owes_record()[u32(mp_player::local_slot(c))] = 1;
 		}
 		self.redraw() = 1;
 		return;
 	}
-	case MessageKind::save_query: query_save(c, self, SaveQueryMessage(c, message.addr)); return;
-	case MessageKind::save_reply: answer_save(c, self, SaveReplyMessage(c, message.addr)); return;
+	case MessageKind::save_query: query_save(c, self, message.as<SaveQueryMessage>()); return;
+	case MessageKind::save_reply: answer_save(c, self, message.as<SaveReplyMessage>()); return;
 	default: return;
 	}
 }

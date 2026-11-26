@@ -302,7 +302,7 @@ void test_unit_buildings(Harness& h) {
 		direct<cities::add_or_remove_improvement>(ctx, city, factory, 1u, 1u);
 		direct<cities::add_or_remove_improvement>(ctx, city, barracks, uint32_t{sample.veteran}, 1u);
 		h.require(city.timers()[factory] == 0, "The new improving building's timer is zero");
-		const gaddr<biq::UnitType> type(scenario.unit_types()[rifle].addr);
+		const gaddr<biq::UnitType> type = scenario.unit_types()[rifle].ptr();
 		const int32_t training = direct<cities::unit_experience>(ctx, city, type);
 		const IdList units = the_unit_list(ctx);
 		std::vector<bool> existing(static_cast<size_t>(units.last() + 1));
@@ -380,7 +380,7 @@ void test_culture_opinion(Harness& h) {
 	                     Case{"less", 20, 100}, Case{"more", 200, 100},
 	                     Case{"fraction", 199, 200}}) {
 		h.set_game_rng(seed);
-		const int32_t result = direct<culture::opinion>(ctx, gaddr<void>(culture::opinion_receiver(ctx).addr),
+		const int32_t result = direct<culture::opinion>(ctx, culture::opinion_receiver(ctx).ptr(),
 		                                                c.mine, c.theirs);
 		h.check(c.name, Record().add("opinion", result).hex("rng", h.game_rng()));
 	}

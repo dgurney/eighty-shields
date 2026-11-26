@@ -81,12 +81,12 @@ void receive_step(rc::Cpu& c, MpObject self, MessageHead) {
 		const IntervalMessage m = Frame(c).local<IntervalMessage>(interval_at);
 		direct_at<message_make>(c, d, m.head(), MessageKind::interval, uint32_t{sizeof(IntervalMessageLayout)}, 0u, 0);
 		m.interval() = interval;
-		civ3::direct_at<civ3::net::send_message_to_all>(c, d, civ3::MpObject(c, self.addr),
-			civ3::net::MessageHead(c, m.addr));
+		civ3::direct_at<civ3::net::send_message_to_all>(c, d, self,
+			m.as<civ3::net::MessageHead>());
 	}
 	direct_at<send_step>(c, d, self, 0);
 	// The turns done of the players' machines, nine bytes.
-	Bytes(c, the_mp_object(c).turn_done().addr).fill(0, 9);
+	Bytes(c, the_mp_object(c).turn_done().ptr()).fill(0, 9);
 	const MpAbandons abandons = the_mp_abandons(c);
 	const IdList cities = the_city_list(c);
 	for (uint32_t k = 0; k < MpAbandons::count; ++k) {
@@ -153,7 +153,7 @@ void receive_step(rc::Cpu& c, MpObject self, MessageHead) {
 		for (int32_t k = 0; k <= units.last(); ++k) {
 			const Unit u = find_unit(units, k);
 			if (!u) continue;
-			if (civ3::direct_at<civ3::net::moves_held>(c, d, civ3::MpObject(c, self.addr),
+			if (civ3::direct_at<civ3::net::moves_held>(c, d, self,
 				u.id())) continue;
 			const int32_t used = u.moves_used();
 			if (direct_at<units::max_move_points>(c, d, u) - used > 0) continue;
@@ -181,7 +181,7 @@ void receive_step(rc::Cpu& c, MpObject self, MessageHead) {
 int32_t step_interval_of(rc::Cpu& c, MpObject self, bool set) {
 	const biq::GameSetup rules = the_scenario(c).game_setup();
 	const int32_t base = rules.mp_base_time();
-	civ3::direct<civ3::net::weigh_players>(c, civ3::MpObject(c, self.addr));
+	civ3::direct<civ3::net::weigh_players>(c, self);
 	// The original's arithmetic, which wraps.
 	const uint32_t units = u32(self.most_idle_units()) * u32(rules.mp_unit_time());
 	const uint32_t cities = u32(self.most_cities()) * u32(rules.mp_city_time());
@@ -253,16 +253,16 @@ void world_turn(rc::Cpu& c) {
 	if (!civ3::direct<civ3::net::is_multiplayer>(c)) {
 		const auto era = [&] { return player(c, u32(civ3::the_main_screen(c).screen_player())).era().get(); };
 		const HistoryBook book = the_history_book(c);
-		if (era() < 2 && direct<history::years_since>(c, gaddr<void>(book.addr)) >= 1000) direct<ui::history_book_show>(c, book);
-		if (era() >= 2 && direct<history::years_since>(c, gaddr<void>(book.addr)) >= 500) direct<ui::history_book_show>(c, book);
+		if (era() < 2 && direct<history::years_since>(c, book.ptr()) >= 1000) direct<ui::history_book_show>(c, book);
+		if (era() >= 2 && direct<history::years_since>(c, book.ptr()) >= 500) direct<ui::history_book_show>(c, book);
 	}
-	platform::process::debug_output(c, ::civ3::source_literals::str_city_net_update.ptr().addr);
+	platform::process::debug_output(c, civ3::to_platform(::civ3::source_literals::str_city_net_update.ptr()));
 	direct<trade_net::recompute_city_connections>(c, the_trade_net(c), 1);
 	direct<world::power_ranking>(c, the_game(c));
 	direct<score::update_averages>(c, the_game(c));
 	++the_game(c).turn();
 	direct<history::record_turn>(c, the_history(c));
-	direct<ui::window_refresh>(c, Form(c, civ3::the_main_gui(c).addr));
+	direct<ui::window_refresh>(c, civ3::the_main_gui(c).as<Form>());
 	net_globals::map_redraw(c) = 1;
 	civ3::direct<civ3::engine::unit_art_refresh>(c, civ3::the_unit_art(c));
 	civ3::direct<civ3::game::deferred_deletions_flush>(c);

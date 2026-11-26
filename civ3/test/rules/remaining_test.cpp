@@ -51,7 +51,7 @@ void test_resource_grid_double_click(Harness& h) {
 		return n;
 	};
 	for (int32_t id = 0; id <= the_city_list(ctx).last().get(); ++id) {
-		const City at(ctx, the_city_list(ctx).object(id));
+		const City at(ctx, the_city_list(ctx).object(id).as<City>());
 		if (!at || at.owner().get() != static_cast<uint32_t>(me)) continue;
 		if (const int32_t n = strategic(at); n > most) {
 			most = n;
@@ -59,7 +59,7 @@ void test_resource_grid_double_click(Harness& h) {
 		}
 	}
 	h.require(most >= 2, "A city of the player's has two strategic resources or more");
-	const Popup popup(ctx, direct<ui::get_popup_form>(ctx).addr);
+	const Popup popup(ctx, direct<ui::get_popup_form>(ctx));
 	const ChoiceGrid grid = popup.picture_grid();
 	const RegionMap regions = grid.regions();
 	const auto run = [&](const std::string& steps) {
@@ -74,9 +74,9 @@ void test_resource_grid_double_click(Harness& h) {
 			const std::string caption = std::string(good.name().get()) + ": " +
 			                            std::to_string(player(ctx, static_cast<uint32_t>(me)).spare_resources()[static_cast<uint32_t>(g)] + 1);
 			const ScratchString text(ctx, caption);
-			const uint32_t sprite = direct<ui::map_renderer_resource_sprite>(ctx, the_map_renderer(ctx), good.icon().get(), false);
-			popup.unknown_13d8() = popup.picture_grid().pictures().count() ? 0 : static_cast<int32_t>(sprite);
-			direct<ui::popup_picture_set>(ctx, popup.picture_grid(), gaddr<Sprite>(sprite), text.ptr(), g);
+			const civ3::Sprite sprite = direct<ui::map_renderer_resource_sprite>(ctx, the_map_renderer(ctx), good.icon().get(), false);
+			popup.unknown_13d8() = popup.picture_grid().pictures().count() ? gaddr<Sprite>(nullptr) : sprite.ptr();
+			direct<ui::popup_picture_set>(ctx, popup.picture_grid(), sprite.ptr(), text.ptr(), g);
 		}
 		h.queue_input(steps);
 		const int32_t result = direct<ui::popup_show>(ctx, popup, 0, 0);
@@ -116,7 +116,7 @@ void test_disease_popup(Harness& h) {
 	const auto largest = [&](int32_t me) {
 		City city(ctx, 0);
 		for (int32_t id = 0; id <= the_city_list(ctx).last().get(); ++id) {
-			const City at(ctx, the_city_list(ctx).object(id));
+			const City at(ctx, the_city_list(ctx).object(id).as<City>());
 			if (!at || at.owner().get() != static_cast<uint32_t>(me)) continue;
 			if (!city || at.population().size() > city.population().size()) city = at;
 		}

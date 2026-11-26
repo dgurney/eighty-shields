@@ -70,10 +70,10 @@ void audience_params(rc::Cpu& c, uint32_t depth, int32_t other) {
 	const Player screen = player(c, u32(screen_player(c)));
 	const int32_t government = screen.government();
 	const int32_t gender = direct_at<players::leader_gender>(c, depth, screen);
-	const uint32_t title = direct_at<biq::government::leader_title>(c, depth, civ3::leader_titles(c).addr, government, gender).addr;
+	const gaddr<char> title = direct_at<biq::government::leader_title>(c, depth, civ3::leader_titles(c).ptr(), government, gender);
 	civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, title, static_cast<int32_t>(none),
 		static_cast<int32_t>(none));
-	const uint32_t name = direct_at<players::civ_formal_name>(c, depth, player(c, u32(other))).addr;
+	const gaddr<char> name = direct_at<players::civ_formal_name>(c, depth, player(c, u32(other)));
 	civ3::direct_at<civ3::engine::text_param_string>(c, depth, 1, name, static_cast<int32_t>(none),
 		static_cast<int32_t>(none));
 }
@@ -82,13 +82,13 @@ void audience_params(rc::Cpu& c, uint32_t depth, int32_t other) {
 void open_audience(rc::Cpu& c, uint32_t depth, MpObject self, int32_t civ) {
 	self.in_audience() = 1;
 	direct_at<ui::diplomacy_form_do_diplomacy>(c, depth, screens::diplomacy_form(c), -1, 0, civ,
-	                                           uint8_t{0}, uint8_t{0}, uint8_t{0}, 0u, 0u);
+	                                           uint8_t{0}, uint8_t{0}, uint8_t{0}, TripleList::none(c), TripleList::none(c));
 }
 
 // A label of the text (Text\labels.txt's, by its offset in the table).
-uint32_t label(rc::Cpu& c, uint32_t offset) {
-	return civ3::direct<civ3::engine::text_buffer_check_ptr>(c, civ3::StringPool(c, civ3::the_text_buffer(c).addr),
-		Bytes(civ3::text_labels(c)).at<gaddr<const char>>(offset).get()).addr;
+gaddr<char> label(rc::Cpu& c, uint32_t offset) {
+	return civ3::direct<civ3::engine::text_buffer_check_ptr>(c, civ3::the_text_buffer(c),
+		Bytes(civ3::text_labels(c)).at<gaddr<const char>>(offset).get());
 }
 
 // The pause's labels: the pause of a resynchronisation, a player's resume,
@@ -118,8 +118,8 @@ void audience_received(rc::Cpu& c, MpObject self, AudienceMessage message) {
 			const GamePopup popup = Frame(c).local<GamePopup>(popup_at);
 			ui::construct_game_popup(c, depth, popup);
 			audience_params(c, depth, message.asker());
-			Popup(c, popup.addr).set_script_text_at(c, depth, civ3::script_path(c).addr, ::source_literals::str_mp_diplocontact.ptr(), -1, 0, 0, 0);
-			int32_t chosen = direct_at<ui::popup_show>(c, depth, Popup(c, popup.addr), 0, 0);
+			popup.as<Popup>().set_script_text_at(c, depth, civ3::script_path(c).ptr(), ::source_literals::str_mp_diplocontact.ptr(), -1, 0, 0, 0);
+			int32_t chosen = direct_at<ui::popup_show>(c, depth, popup.as<Popup>(), 0, 0);
 			if (chosen < 0) {
 				chosen = static_cast<int32_t>(AudienceAnswer::refused);
 			} else if (chosen == static_cast<int32_t>(AudienceAnswer::twenty_turns)) {
@@ -138,7 +138,7 @@ void audience_received(rc::Cpu& c, MpObject self, AudienceMessage message) {
 	reply.asker() = asker;
 	reply.asked() = message.asked();
 	reply.answer() = static_cast<int32_t>(answer);
-	direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(u32(record)), civ3::net::MessageHead(c, reply.addr), static_cast<uint32_t>(guaranteed));
+	direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(u32(record)), reply.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 	if (answer != AudienceAnswer::met) return;
 	const int32_t id = player(c, u32(message.asker())).id();
 	if (!(the_game(c).player_bits() >> (u32(id) & 31) & 1) || !id) return;
@@ -165,19 +165,19 @@ void audience_reply_received(rc::Cpu& c, MpObject self, AudienceReplyMessage mes
 		                        int32_t{to_all});
 		end.player() = record;
 		const uint32_t slot = u32(direct_at<slot_of_player>(c, depth, self, static_cast<int32_t>(record)));
-		direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(slot), civ3::net::MessageHead(c, end.addr), static_cast<uint32_t>(guaranteed));
+		direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(slot), end.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 		return;
 	}
 	audience_params(c, depth, message.asked());
-	const Popup form(c, direct_at<ui::get_popup_form>(c, depth).addr);
-	const auto show = [&](uint32_t key) {
-		::civ3::Popup(c, form.addr).set_script_text_at(c, depth, civ3::script_path(c).addr, key, static_cast<int32_t>(none), 0, 0x4000, 0);
+	const Popup form = Popup(c, direct_at<ui::get_popup_form>(c, depth));
+	const auto show = [&](gaddr<const char> key) {
+		form.set_script_text_at(c, depth, civ3::script_path(c).ptr(), key, static_cast<int32_t>(none), 0, 0x4000, 0);
 	};
 	switch (static_cast<AudienceAnswer>(message.answer().get())) {
-	case AudienceAnswer::refused: show(::civ3::source_literals::str_mp_diploreject.ptr().addr); break;
-	case AudienceAnswer::twenty_turns: show(::source_literals::str_mp_diploreject_twenty_turns.ptr().addr); break;
-	case AudienceAnswer::in_diplomacy: show(::source_literals::str_mp_diploreject_busy.ptr().addr); break;
-	case AudienceAnswer::busy: show(::source_literals::str_mp_diplo_busy.ptr().addr); break;
+	case AudienceAnswer::refused: show(::civ3::source_literals::str_mp_diploreject.ptr()); break;
+	case AudienceAnswer::twenty_turns: show(::source_literals::str_mp_diploreject_twenty_turns.ptr()); break;
+	case AudienceAnswer::in_diplomacy: show(::source_literals::str_mp_diploreject_busy.ptr()); break;
+	case AudienceAnswer::busy: show(::source_literals::str_mp_diplo_busy.ptr()); break;
 	default: break;
 	}
 	direct_at<ui::popup_show>(c, depth, form, 0, 0);
@@ -190,7 +190,7 @@ void pause_received(rc::Cpu& c, MpObject self, PauseMessage message) {
 			self.clock() += static_cast<int32_t>(platform::timer::milliseconds(c) - self.clock_started());
 		self.clock_started() = platform::timer::milliseconds(c);
 	}
-	const uint32_t text = civ3::temp_str(c).addr;
+	const gaddr<char> text = civ3::temp_str(c).ptr();
 	Bytes(c, text).at<uint8_t>(0) = 0;
 	const bool paused = the_mp_object(c).paused() != 0;
 	const auto log = [&] {
@@ -202,8 +202,8 @@ void pause_received(rc::Cpu& c, MpObject self, PauseMessage message) {
 		log();
 		return;
 	}
-	Bytes(c, text).strcat(Bytes(c, direct<players::leader_name>(c, player(c, u32(message.player()))).addr));
-	Bytes(c, text).strcat(Bytes(c, ::civ3::source_literals::str_space.ptr().addr));
+	Bytes(c, text).strcat(Bytes(c, direct<players::leader_name>(c, player(c, u32(message.player())))));
+	Bytes(c, text).strcat(Bytes(c, ::civ3::source_literals::str_space.ptr()));
 	if (paused) {
 		Bytes(c, text).strcat(Bytes(c, label(c, label_resumed)));
 		log();
@@ -219,11 +219,11 @@ void pause_received(rc::Cpu& c, MpObject self, PauseMessage message) {
 		if (game.player_bits() & bit && game.human_players() & bit) ++persons;
 	}
 	if (persons > 1) {
-		Bytes(c, text).strcat(Bytes(c, ::civ3::source_literals::str_space.ptr().addr));
+		Bytes(c, text).strcat(Bytes(c, ::civ3::source_literals::str_space.ptr()));
 		char digits[12];
 		*std::to_chars(digits, digits + 11, message.pauses_left().get()).ptr = 0;
 		Bytes(c, text).strcat(digits);
-		Bytes(c, text).strcat(Bytes(c, ::civ3::source_literals::str_space.ptr().addr));
+		Bytes(c, text).strcat(Bytes(c, ::civ3::source_literals::str_space.ptr()));
 		Bytes(c, text).strcat(Bytes(c, label(c, label_pauses_remain)));
 	}
 	log();
@@ -235,10 +235,10 @@ void player_upgrade_all(rc::Cpu& c, Player self, int32_t type) {
 		const Unit u = find_unit(units, i);
 		if (!u || u.owner() != self.id() || u.type() != type) continue;
 		if (!direct<units::can_perform_command>(c, u, upgrade_command)) continue;
-		if (u.addr == civ3::the_main_screen(c).current_unit().get() && self.id() == screen_player(c) &&
+		if (u == civ3::the_main_screen(c).current_unit().get() && self.id() == screen_player(c) &&
 		    !static_cast<uint8_t>(civ3::direct<civ3::net::is_multiplayer>(c))) {
 			const Unit upgraded = direct<units::upgrade>(c, u, false);
-			direct<ui::main_screen_select_unit>(c, the_main_screen(c), upgraded.addr, 0u);
+			direct<ui::main_screen_select_unit>(c, the_main_screen(c), upgraded, 0u);
 		} else {
 			direct<units::upgrade>(c, u, false);
 		}

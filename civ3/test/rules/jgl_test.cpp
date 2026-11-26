@@ -73,7 +73,7 @@ void test_file_icon_fallback(Harness& h) {
 CIV3_RULE_TEST("jgl", "sprite_create_screen", "0x005f8be0", test_file_icon_fallback);
 
 std::string pixels(Context& ctx, jgl::Surface surface) {
-	const Array<Field<uint8_t>, 0> indices = elements(ctx, gaddr<uint8_t>(surface.pixels().get()));
+	const Array<Field<uint8_t>, 0> indices = elements(ctx, surface.pixels().get().as<uint8_t>());
 	std::string result;
 	for (int32_t y = 0; y < height; ++y) {
 		if (y) result += '/';
@@ -147,7 +147,7 @@ void test_indexed_surface(Harness& h) {
 
 	// The exe's copy-keyed slot 0x88 points to the four-argument stub
 	// (0x1003be40), which leaves the destination alone.
-	const JglSurface engine_src(ctx, src.addr), engine_dst(ctx, dst.addr);
+	const JglSurface engine_src = src.as<JglSurface>(), engine_dst = dst.as<JglSurface>();
 	const uint32_t copied = engine_src.copy_keyed(ctx, engine_dst, 0, 0, 5);
 	h.check("unimplemented_4", "0x1003be40", "keyed_copy_status",
 	        Record().add("status", copied).add("pixels", pixels(ctx, dst)));
@@ -181,7 +181,7 @@ void test_sprite_copy_and_blit(Harness& h) {
 	// Slot 0x0c frees the destination's old image and copies the pixels
 	// as well as the dimensions (sprite_object_copy, 0x10009eb0).
 	const jgl::Sprite copied = dst.copy_from(ctx, src);
-	const Array<Field<uint8_t>, 0> contents = elements(ctx, gaddr<uint8_t>(dst.pixels().get()));
+	const Array<Field<uint8_t>, 0> contents = elements(ctx, dst.pixels().get().as<uint8_t>());
 	h.check("sprite_object_copy", "0x10009eb0", "replace_image",
 	        Record().add("returned_self", copied == dst).add("distinct_pixels", dst.pixels().get() != src.pixels().get())
 	            .add("width", dst.width().get()).add("height", dst.height().get())
@@ -221,7 +221,7 @@ void test_indexed_sprite_on_rgb555(Harness& h) {
 	const TestSurface target(ctx);
 	const jgl::Surface surface = target.view();
 	h.require(direct<jgl::surface::create>(ctx, surface, 8, 3, 16, 0u) == 0, "Graphsy created the RGB555 target");
-	const Array<Field<uint16_t>, 0> drawn = elements(ctx, gaddr<uint16_t>(surface.pixels().get()));
+	const Array<Field<uint16_t>, 0> drawn = elements(ctx, surface.pixels().get().as<uint16_t>());
 	const uint32_t first = static_cast<uint32_t>(surface.pitch().get()) + 1;
 	const auto row = [&](uint32_t status) {
 		return Record().add("status", status).add("grey", drawn[first].get())
@@ -263,7 +263,7 @@ void test_rgb555_sprite(Harness& h) {
 	h.require(made == 0, "Graphsy created the RGB555 sprite");
 	// 0x10009f50 allocates eight bytes for four RGB555 pixels but copies
 	// four bytes from the supplied image. Inspect only those first two pixels.
-	const Array<Field<uint16_t>, 0> sprite_pixels = elements(ctx, gaddr<uint16_t>(sprite.pixels().get()));
+	const Array<Field<uint16_t>, 0> sprite_pixels = elements(ctx, sprite.pixels().get().as<uint16_t>());
 	h.check("rgb555_copied_prefix",
 	        Record().add("bits", sprite.bits().get()).add("pitch", sprite.pitch().get())
 	            .add("bytes", sprite.bytes().get()).add("first", sprite_pixels[0].get()).add("second", sprite_pixels[1].get()));
@@ -273,7 +273,7 @@ void test_rgb555_sprite(Harness& h) {
 	h.require(direct<jgl::surface::create>(ctx, surface, 2, 1, 16, 0u) == 0,
 	          "Graphsy created the RGB555 target DIB");
 	surface.fill(ctx, jgl::Rect::none(ctx), 0);
-	const Array<Field<uint16_t>, 0> drawn = elements(ctx, gaddr<uint16_t>(surface.pixels().get()));
+	const Array<Field<uint16_t>, 0> drawn = elements(ctx, surface.pixels().get().as<uint16_t>());
 	// The shade table uses byte offset (source << 16) | target (0x1000a740).
 	// The destination clips the sprite to its two initialized source pixels.
 	constexpr uint32_t shade_one_over_zero = (1u << 16) / sizeof(uint16_t);
@@ -337,7 +337,7 @@ void test_window_messages(Harness& h) {
 	// leaves Graphsy's copy callback unset (0x1003c720, 0x1003cec0).
 	const ScratchView<CopyData> payload(ctx);
 	const uint32_t copied = direct<jgl::window::procedure>(ctx, window, jgl::message::copy_data,
-	                                                       window, payload.ptr().addr);
+	                                                       window, civ3::to_platform(payload.ptr()));
 	h.check("graphsy_on_copy_data", "0x1003cec0", "no_callback", Record().add("status", copied));
 
 	// WM_PALETTECHANGED carries the window that realized the palette.
@@ -481,7 +481,7 @@ void test_fli_and_black_chunks(Harness& h) {
 	h.load_save("saves/rome_multiplayer.SAV");
 	const ScratchView<Flc> storage(ctx);
 	const Flc flc = direct<engine::flc_construct>(ctx, storage.view());
-	const FlcPlayer player{ctx, flc.addr};
+	const FlcPlayer player = flc.as<FlcPlayer>();
 	const Sprite sprite = player.sprite();
 	constexpr uint32_t width = 4, height = 2;
 	h.require(direct<engine::sprite_create8>(ctx, sprite, width, height) == 0,
@@ -489,7 +489,7 @@ void test_fli_and_black_chunks(Harness& h) {
 	const JglSprite drawable = drawing_sprite(ctx, sprite);
 	h.require(drawable && drawable.width(ctx) == width && drawable.height(ctx) == height &&
 	          drawable.pitch(ctx) == width, "The four-pixel rows are contiguous");
-	const Array<Field<uint8_t>, 0> pixels = elements(ctx, gaddr<uint8_t>{drawable.pixels(ctx)});
+	const Array<Field<uint8_t>, 0> pixels = elements(ctx, drawable.pixels(ctx));
 	for (uint32_t i = 0; i < width * height; ++i) pixels[i] = static_cast<uint8_t>(i + 1);
 	const auto indices = [&] {
 		constexpr char digits[] = "0123456789abcdef";
@@ -513,14 +513,14 @@ void test_fli_and_black_chunks(Harness& h) {
 	line->colour() = 9;
 	// The original animation dispatcher (0x00601690) calls the
 	// FLI delta entry at 0x00601705 for this line packet.
-	const uint32_t delta = direct<engine::flc_chunk>(ctx, flc.addr, chunk.addr, player, 0u);
+	const uint32_t delta = direct<engine::flc_chunk>(ctx, flc, chunk, player, Sprite::none(ctx));
 	h.check("fli_delta_keeps_frame", Record().add("status", delta).add("pixels", indices()));
 
 	// A black chunk has only its header. The original BLACK handler
 	// clears the sprite that the animation would otherwise keep.
 	chunk.size() = FlcChunk::data;
 	chunk.type() = FlcChunk::black;
-	const uint32_t black = direct<engine::flc_chunk>(ctx, flc.addr, chunk.addr, player, 0u);
+	const uint32_t black = direct<engine::flc_chunk>(ctx, flc, chunk, player, Sprite::none(ctx));
 	h.check("flc_black", "0x00601b10", "black_chunk_clears_frame",
 	        Record().add("status", black).add("pixels", indices()));
 	direct<engine::flc_destruct>(ctx, player);
@@ -535,7 +535,7 @@ void test_font_metrics(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_multiplayer.SAV");
 	const DrawingFont font = *default_font_ptr(ctx);
-	h.require(font.addr != 0, "The start-up made the default font");
+	h.require(font != 0, "The start-up made the default font");
 	h.check("default_font", Record().add("line", font.line_height().get()).add("baseline", font.baseline_height().get())
 	        .add("internal", font.internal_leading().get()).add("ascent", font.ascent().get())
 	        .add("descent", font.descent().get()));

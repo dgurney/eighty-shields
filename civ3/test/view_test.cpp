@@ -46,6 +46,17 @@ namespace {
 
 using namespace civ3;
 
+// The views' unit test makes them at fixed guest addresses and reads their
+// addresses back, which only the backing does (it goes with the tester).
+using detail::Backing;
+template <class X> uint32_t addr_of(const X& x) { return Backing::addr(x); }
+template <class P> P word(uint32_t a) { return Backing::word<P>(a); }
+// A function object, so that no argument-dependent lookup completes a
+// Ptr's pointee (a Ptr<Field<void>>'s Field<void>, which is no field).
+constexpr struct {
+	template <class P> void operator()(const P& p, uint32_t a) const { p.set(word<typename P::pointer>(a)); }
+} set_raw;
+
 enum class Kind : int16_t { none = 0, some = 7, many = -2 };
 
 struct Inner;
@@ -136,7 +147,7 @@ std::vector<uint8_t> g_mem(0x10000);
 constexpr uint32_t kOuter = 0x1001, kInner = 0x2003, kArray = 0x3005, kValues = 0x4007;
 
 void scalars() {
-	Outer o(g_mem.data(), kOuter);
+	Outer o = Backing::place<Outer>(g_mem.data(), kOuter);
 	o.count() = -5;
 	CHECK_EQ(rc::rd32(g_mem.data(), kOuter + 8), 0xFFFFFFFBu);
 	CHECK(o.count() == -5);
@@ -172,29 +183,29 @@ void scalars() {
 	CHECK_EQ(rc::rd16(g_mem.data(), kOuter + 0xc), 0xFFFEu);
 
 	// Assigning a proxy assigns the value; the proxy stays where it was.
-	Outer p(g_mem.data(), kOuter + 0x200);
+	Outer p = Backing::place<Outer>(g_mem.data(), kOuter + 0x200);
 	p.count() = 42;
 	Field<int32_t> f = o.count();
 	f = p.count();
 	CHECK(o.count() == 42);
 	p.count() = 43;
-	CHECK(f.get() == 42 && f.addr == kOuter + 8);
+	CHECK(f.get() == 42 && addr_of(f) == kOuter + 8);
 
 	// swap exchanges the values, where std::swap's temporary would be a proxy.
 	o.count() = 1;
 	p.count() = 2;
 	swap(o.count(), p.count());
 	CHECK(o.count() == 2 && p.count() == 1);
-	o.inner_ptr().set(0x10);
-	p.inner_ptr().set(0x20);
+	set_raw(o.inner_ptr(), 0x10);
+	set_raw(p.inner_ptr(), 0x20);
 	swap(o.inner_ptr(), p.inner_ptr());
-	CHECK_EQ(o.inner_ptr().get(), 0x20u);
-	CHECK_EQ(p.inner_ptr().get(), 0x10u);
+	CHECK_EQ(addr_of(o.inner_ptr().get()), 0x20u);
+	CHECK_EQ(addr_of(p.inner_ptr().get()), 0x10u);
 	o.inner_ptr().set(0);
 }
 
 void floats() {
-	Outer o(g_mem.data(), kOuter);
+	Outer o = Backing::place<Outer>(g_mem.data(), kOuter);
 	o.scale() = 1.5f;
 	o.weight() = -0.25;
 	CHECK(o.scale() == 1.5f);
@@ -216,8 +227,8 @@ void floats() {
 
 void pointers() {
 	uint8_t* m = g_mem.data();
-	Outer o(m, kOuter);
-	Inner in(m, kInner);
+	Outer o = Backing::place<Outer>(m, kOuter);
+	Inner in = Backing::place<Inner>(m, kInner);
 	CHECK(!o.inner_ptr());
 	o.inner_ptr() = in;
 	CHECK(o.inner_ptr());
@@ -230,7 +241,7 @@ void pointers() {
 	// An Inner*[] behind a pointer, indexed like the C pointer.
 	rc::wr32(m, kArray, 0);
 	rc::wr32(m, kArray + 4, kInner);
-	o.inner_ptrs().set(kArray);
+	set_raw(o.inner_ptrs(), kArray);
 	CHECK(!o.inner_ptrs()[0]);
 	CHECK(o.inner_ptrs()[1]->y() == -12);
 	o.inner_ptrs()[0] = o.inner_ptrs()[1];
@@ -238,33 +249,33 @@ void pointers() {
 	o.inner_ptrs()[1] = nullptr;
 	CHECK_EQ(rc::rd32(m, kArray + 4), 0u);
 
-	o.values().set(kValues);
+	set_raw(o.values(), kValues);
 	o.values()[2] = 7;
 	*o.values() = -1;
 	CHECK_EQ(rc::rd32(m, kValues + 8), 7u);
 	CHECK_EQ(rc::rd32(m, kValues), 0xFFFFFFFFu);
 	// A negative index wraps as the guest's address arithmetic does.
-	o.values().set(kValues + 8);
+	set_raw(o.values(), kValues + 8);
 	CHECK(o.values()[static_cast<uint32_t>(-2)] == -1);
 
 	// An opaque pointee: only its address.
-	o.opaque().set(0x1234);
-	CHECK_EQ(o.opaque().get(), 0x1234u);
+	set_raw(o.opaque(), 0x1234);
+	CHECK_EQ(addr_of(o.opaque().get()), 0x1234u);
 	Ptr<Inner> q = o.inner_ptr();
 	q = o.opaque().get() ? Ptr<Inner>(o.inner_ptr()) : q;
-	CHECK_EQ(q.addr, kOuter + 0x28);
+	CHECK_EQ(addr_of(q), kOuter + 0x28);
 }
 
 void aggregates() {
 	uint8_t* m = g_mem.data();
-	Outer o(m, kOuter);
+	Outer o = Backing::place<Outer>(m, kOuter);
 	const Inner in = o.inner();
-	CHECK_EQ(in.addr, kOuter + 0x38);
+	CHECK_EQ(addr_of(in), kOuter + 0x38);
 	o.inner().flags() = 0xA5A5A5A5;
 	CHECK_EQ(rc::rd32(m, kOuter + 0x3c), 0xA5A5A5A5u);
 	o.inners()[2].y() = 3;
 	CHECK_EQ(rc::rd16(m, kOuter + 0x40 + 2 * 8 + 2), 3u);
-	CHECK(o.inners()[2] == Inner(m, kOuter + 0x50));
+	CHECK(o.inners()[2] == Backing::place<Inner>(m, kOuter + 0x50));
 	o.grid()[1][2] = 0xBEEF;
 	CHECK_EQ(rc::rd16(m, kOuter + 0x58 + 1 * 6 + 2 * 2), 0xBEEFu);
 	o.tail()[1] = 9;
@@ -274,7 +285,7 @@ void aggregates() {
 
 void texts() {
 	uint8_t* m = g_mem.data();
-	Outer o(m, kOuter);
+	Outer o = Backing::place<Outer>(m, kOuter);
 	std::memset(m + kOuter + 0x64, 'x', 8);
 	CHECK(o.name().get() == "xxxxxxxx");
 	o.name() = "Rome";
@@ -307,7 +318,7 @@ void texts() {
 
 void views() {
 	uint8_t* m = g_mem.data();
-	Outer a(m, kOuter), b(m, kOuter), z(m, 0);
+	Outer a = Backing::place<Outer>(m, kOuter), b = Backing::place<Outer>(m, kOuter), z = Backing::place<Outer>(m, 0);
 	CHECK(a == b);
 	CHECK(!(a == z));
 	CHECK(a && !z);
@@ -315,7 +326,7 @@ void views() {
 	CHECK(b == z);
 	rc::Cpu c;
 	c.mem = m;
-	CHECK(Outer(c, kOuter) == a);
+	CHECK(Outer(c, word<gaddr<Outer>>(kOuter)) == a);
 }
 
 // The game's views, on guest memory of their own.
@@ -323,8 +334,8 @@ void game_views() {
 	std::vector<uint8_t> big(0x48000);
 	uint8_t* m = big.data();
 	constexpr uint32_t kScenario = 0x100, kBuildings = 0x30000, kSave = 0x38001;
-	Scenario s(m, kScenario);
-	CHECK_EQ(s.map().addr, kScenario + 0x3e64);
+	Scenario s = Backing::place<Scenario>(m, kScenario);
+	CHECK_EQ(addr_of(s.map()), kScenario + 0x3e64);
 	s.map().width() = 160;
 	s.map().wrap_flags() = 5;
 	CHECK_EQ(rc::rd32(m, kScenario + 0x3e64 + 0x168), 160u);
@@ -334,10 +345,10 @@ void game_views() {
 	CHECK(s.map().tile_count() > 0x7fff);  // unsigned, as the original compares it
 
 	s.building_count() = 3;
-	s.buildings().set(kBuildings);
-	CHECK_EQ(s.buildings()[2].addr, kBuildings + 2 * 0x110);
+	set_raw(s.buildings(), kBuildings);
+	CHECK_EQ(addr_of(s.buildings()[2]), kBuildings + 2 * 0x110);
 	std::memcpy(m + kBuildings + 0x110 + 0x44, "Barracks", 9);
-	CHECK(Text<32>(m, s.buildings()[1].addr + 0x44).get() == "Barracks");
+	CHECK(Backing::place<Text<32>>(m, addr_of(s.buildings()[1]) + 0x44).get() == "Barracks");
 	CHECK_EQ(biq::Building::tag, fourcc("BLDG"));
 	CHECK_EQ(fourcc("BLDG"), 0x47444c42u);
 
@@ -345,34 +356,34 @@ void game_views() {
 	s.version().title() = "Conquests";
 	CHECK_EQ(rc::rd32(m, kScenario + 0x8cc + 0xc), 12u);
 	CHECK(std::memcmp(m + kScenario + 0x8cc + 0x294, "Conquests", 10) == 0);
-	CHECK_EQ(s.io().fourcc().addr, kScenario + 8);
+	CHECK_EQ(addr_of(s.io().fourcc()), kScenario + 8);
 	s.io().fourcc() = fourcc("BIC ");
 	CHECK_EQ(rc::rd32(m, kScenario + 8), 0x20434942u);
 
 	// A BIQ file's header holds the VER# record from its length on.
-	BiqHeader h(m, 0x20000);
+	BiqHeader h = Backing::place<BiqHeader>(m, 0x20000);
 	h.length() = 0x2d0;
 	CHECK_EQ(h.version().unread().get(), 0x2d0u);
-	CHECK_EQ(h.version().title().addr, 0x20000u + 0x2a0);
+	CHECK_EQ(addr_of(h.version().title()), 0x20000u + 0x2a0);
 
 	// A saved game's header, at an odd address: its fields are unaligned in
 	// the file too.
-	SaveHeader sh(m, kSave);
+	SaveHeader sh = Backing::place<SaveHeader>(m, kSave);
 	std::memcpy(m + kSave, "CIV3\0\x1a\x18\0\0\0\x0a\0\0\0", 14);
 	CHECK(sh.magic().get() == "CIV3");
 	CHECK(sh.end_of_text() == SaveHeader::end_of_text_mark);
 	CHECK(sh.major() == SaveHeader::current_major && sh.minor() == SaveHeader::current_minor);
-	CHECK_EQ(sh.guid()[15].addr, kSave + 0x1d);
+	CHECK_EQ(addr_of(sh.guid()[15]), kSave + 0x1d);
 
-	Game g(m, 0x10000);
+	Game g = Backing::place<Game>(m, 0x10000);
 	g.random().state() = 0x881934d4;
 	CHECK_EQ(rc::rd32(m, 0x10000 + 0x5c), 0x881934d4u);
-	CHECK_EQ(g.date().io().fourcc().addr, 0x10000u + 0x370 + 8);
-	CHECK(g.flags().addr == 0x10000 + 0x24);
+	CHECK_EQ(addr_of(g.date().io().fourcc()), 0x10000u + 0x370 + 8);
+	CHECK(addr_of(g.flags()) == 0x10000 + 0x24);
 
 	// A tile: its base's fields, its DataIO and its own, and the vtable's
 	// slots by byte offset.
-	Tile t(m, 0x20100);
+	Tile t = Backing::place<Tile>(m, 0x20100);
 	t.landmass() = 9;
 	t.version() = Tile::current_version;
 	t.flags()[Tile::terrain] = Tile::ocean << 12;
@@ -383,8 +394,8 @@ void game_views() {
 	CHECK_EQ(rc::rd32(m, 0x20100 + 0x2c), 0xd000u);
 	CHECK_EQ(rc::rd16(m, 0x20100 + 0x6e + 62), 0xffffu);
 	CHECK_EQ(rc::rd8(m, 0x20100 + 0xaf), 9u);
-	CHECK_EQ(t.io().fourcc().addr, 0x20100u + 0x3c + 8);
-	CHECK_EQ(t.effect().addr, 0x20100u + 0xd8);
+	CHECK_EQ(addr_of(t.io().fourcc()), 0x20100u + 0x3c + 8);
+	CHECK_EQ(addr_of(t.effect()), 0x20100u + 0xd8);
 	CHECK_EQ(Tile::get_landmass_slot, 0xb8u);
 	CHECK_EQ(Tile::has_camp_slot, 0x1cu);
 	CHECK_EQ(Tile::reset_slot, 0x12cu);
@@ -393,7 +404,7 @@ void game_views() {
 	// A player: the fields the path search reads, the arrays of structures
 	// and of lists, the records after the block, and the vtable's slots.
 	constexpr uint32_t kPlayers = 0x40001;
-	const Array<Player, Player::count> players(m, kPlayers);
+	const Array<Player, Player::count> players = Backing::place<Array<Player, Player::count>>(m, kPlayers);
 	const Player p = players[0];
 	p.id() = 7;
 	p.at_war()[4] = 1;
@@ -404,16 +415,16 @@ void game_views() {
 	CHECK_EQ(rc::rd32(m, kPlayers + 0x1b0 + 0x4c + 0x48), 0xfffffffeu);
 	p.lists()[31].count() = 3;
 	CHECK_EQ(rc::rd32(m, kPlayers + 0x161c + 0x1f0 + 4), 3u);
-	CHECK_EQ(p.lists_1ed0()[0].head().addr, kPlayers + 0x1ed8);
-	CHECK_EQ(p.espionage()[1].kind().addr, kPlayers + 0x1884 + 0x28);
-	CHECK_EQ(p.culture().io().fourcc().addr, kPlayers + 0x181c + 8);
-	CHECK_EQ(p.research_goals().items()[255].addr, kPlayers + 0x18d0 + 0x3fc);
-	CHECK_EQ(p.hash().mask().addr, kPlayers + 0x20e0);
+	CHECK_EQ(addr_of(p.lists_1ed0()[0].head()), kPlayers + 0x1ed8);
+	CHECK_EQ(addr_of(p.espionage()[1].kind()), kPlayers + 0x1884 + 0x28);
+	CHECK_EQ(addr_of(p.culture().io().fourcc()), kPlayers + 0x181c + 8);
+	CHECK_EQ(addr_of(p.research_goals().items()[255]), kPlayers + 0x18d0 + 0x3fc);
+	CHECK_EQ(addr_of(p.hash().mask()), kPlayers + 0x20e0);
 	p.password() = "abc";
 	CHECK(p.password().get() == "abc");
-	CHECK_EQ(p.tech_acquired_second_source().addr, kPlayers + 0xcd);
+	CHECK_EQ(addr_of(p.tech_acquired_second_source()), kPlayers + 0xcd);
 	players[1].id() = 1;
-	CHECK_EQ(players[1].addr, kPlayers + 0x20e4);
+	CHECK_EQ(addr_of(players[1]), kPlayers + 0x20e4);
 	CHECK_EQ(rc::rd32(m, kPlayers + 0x20e4 + 0x1c), 1u);
 	CHECK_EQ(Player::run_unit_orders, 0x60u);
 	CHECK_EQ(Player::compare_races_slot, 0xa8u);
@@ -423,24 +434,24 @@ void game_views() {
 	// A unit: its fields, its escorters' vector, its animation at the end,
 	// and the list that finds it by id through the item at 0x1c.
 	constexpr uint32_t kUnit = 0x24001, kUnits = 0x25001, kEntries = 0x26001;
-	Unit u(m, kUnit);
+	Unit u = Backing::place<Unit>(m, kUnit);
 	// The battle's units are pointers to such units.
 	constexpr uint32_t kFighter = 0x47800;
-	Fighter f(m, kFighter);
-	f.defender().set(kUnit);
+	Fighter f = Backing::place<Fighter>(m, kFighter);
+	set_raw(f.defender(), kUnit);
 	f.defence_direction() = 5;
 	f.defender_y() = -3;
 	CHECK_EQ(rc::rd32(m, kFighter + 0x4), kUnit);
 	CHECK_EQ(rc::rd32(m, kFighter + 0x10), 5u);
 	CHECK_EQ(rc::rd32(m, kFighter + 0x20), 0xfffffffdu);
-	CHECK_EQ(f.defender()->addr, kUnit);
+	CHECK_EQ(addr_of(*f.defender()), kUnit);
 	u.id() = 3;
 	u.goto_x() = -1;
 	u.captive_type() = -1;
 	u.captive_race() = -1;
 	u.path()[0xff] = -8;
 	u.name().set("Ike");
-	u.escorters().first().set(u.escorters().addr);
+	set_raw(u.escorters().first(), addr_of(u.escorters()));
 	u.record_version() = Unit::current_record_version;
 	CHECK_EQ(rc::rd32(m, kUnit + 0x20), 3u);
 	CHECK_EQ(rc::rd32(m, kUnit + 0xb0), 0xffffffffu);
@@ -450,11 +461,11 @@ void game_views() {
 	CHECK_EQ(rc::rd8(m, kUnit + 0x76), static_cast<uint32_t>('e'));
 	CHECK_EQ(rc::rd32(m, kUnit + 0x220), kUnit + 0x1f8);
 	CHECK_EQ(rc::rd32(m, kUnit + 0x1f0), 2u);
-	CHECK_EQ(u.escorters().io().fourcc().addr, kUnit + 0x1f8 + 8);
-	CHECK_EQ(u.animation().vtable().addr, kUnit + 0x27c);
+	CHECK_EQ(addr_of(u.escorters().io().fourcc()), kUnit + 0x1f8 + 8);
+	CHECK_EQ(addr_of(u.animation().vtable()), kUnit + 0x27c);
 	u.animation().direction() = 6;
 	u.animation().queued_kind() = Animation::idle;
-	u.animation().info().set(0x30000);
+	set_raw(u.animation().info(), 0x30000);
 	u.animation().holds_art() = 1;
 	CHECK_EQ(rc::rd32(m, kUnit + 0x284), 6u);
 	CHECK_EQ(rc::rd32(m, kUnit + 0x288), 1u);
@@ -463,27 +474,27 @@ void game_views() {
 	CHECK_EQ(Unit::take_turn_slot, 0x54u);
 	CHECK_EQ(Unit::standing_orders_slot, 0x58u);
 	CHECK_EQ(Unit::slot_count, 28u);
-	IdList units(m, kUnits);
-	units.slots().set(kEntries);
+	IdList units = Backing::place<IdList>(m, kUnits);
+	set_raw(units.slots(), kEntries);
 	units.last() = 4;
 	rc::wr32(m, kEntries + 3 * 8 + 4, kUnit + IdList::item_base);
 	CHECK(find_unit(units, 3) == u);
 	CHECK(!find_unit(units, 2));
 	CHECK(!find_unit(units, 5));
 	CHECK(!find_unit(units, -1));
-	CHECK_EQ(units.slots()[3].next_free().addr, kEntries + 3 * 8);
+	CHECK_EQ(addr_of(units.slots()[3].next_free()), kEntries + 3 * 8);
 
 	// A city: its fields, its parts by their DataIOs, its citizens' list and
 	// the queue, and the lookup by id through a list's slots.
 	constexpr uint32_t kCity = 0x3a001, kSlots = 0x3c000;
-	City city(m, kCity);
+	City city = Backing::place<City>(m, kCity);
 	city.owner() = 31;
 	city.y() = -2;
 	city.order().type() = City::unit;
 	city.queue()[8].id() = 7;
 	city.population().size() = 12;
 	city.improvements().bits()[10] = 0x80;
-	city.timers().set(0x3d000);
+	set_raw(city.timers(), 0x3d000);
 	city.extra_shields() = 3;
 	city.name().set("Persepolis");
 	CHECK_EQ(rc::rd8(m, kCity + 0x28), 31u);
@@ -495,20 +506,20 @@ void game_views() {
 	CHECK_EQ(rc::rd32(m, kCity + 0x37c), 0x3d000u);
 	CHECK_EQ(rc::rd32(m, kCity + 0x3b8), 3u);
 	CHECK_EQ(rc::rd8(m, kCity + 0x1e0), static_cast<uint8_t>('P'));
-	CHECK_EQ(city.buildings().io().fourcc().addr, kCity + 0xa8 + 8);
-	CHECK_EQ(city.ctpg().year().addr, kCity + 0x388 + 0x24);
-	CHECK_EQ(city.founded().io().addr, kCity + 0x2fc);
-	CHECK_EQ(city.animation().vtable().addr, kCity + 0x3bc);
-	city.citizens().slots().set(kSlots);
+	CHECK_EQ(addr_of(city.buildings().io().fourcc()), kCity + 0xa8 + 8);
+	CHECK_EQ(addr_of(city.ctpg().year()), kCity + 0x388 + 0x24);
+	CHECK_EQ(addr_of(city.founded().io()), kCity + 0x2fc);
+	CHECK_EQ(addr_of(city.animation().vtable()), kCity + 0x3bc);
+	set_raw(city.citizens().slots(), kSlots);
 	city.citizens().last() = 1;
-	city.citizens().slots()[1].item() = kCity + IdList::item_base;
-	CHECK_EQ(city.citizens().object(1), kCity);
-	CHECK_EQ(city.citizens().object(0), 0u);
-	CHECK_EQ(city.citizens().object(2), 0u);
-	CHECK_EQ(city.citizens().object(-1), 0u);
+	set_raw(city.citizens().slots()[1].item(), kCity + IdList::item_base);
+	CHECK_EQ(addr_of(city.citizens().object(1)), kCity);
+	CHECK_EQ(addr_of(city.citizens().object(0)), 0u);
+	CHECK_EQ(addr_of(city.citizens().object(2)), 0u);
+	CHECK_EQ(addr_of(city.citizens().object(-1)), 0u);
 	CHECK_EQ(rc::rd32(m, kSlots + 8 + 4), kCity + 0x1c);
-	IdList cities(m, 0x3e800);
-	cities.slots().set(kSlots);
+	IdList cities = Backing::place<IdList>(m, 0x3e800);
+	set_raw(cities.slots(), kSlots);
 	cities.last() = 1;
 	CHECK(find_city(cities, 1) == city);
 	CHECK(!find_city(cities, 0));
@@ -516,7 +527,7 @@ void game_views() {
 	CHECK(!find_city(cities, -1));
 	cities.slots().set(0);
 	CHECK(!find_city(cities, 1));
-	Citizen citizen(m, 0x3e000);
+	Citizen citizen = Backing::place<Citizen>(m, 0x3e000);
 	citizen.index() = 4;
 	CHECK_EQ(rc::rd32(m, 0x3e000 + 0x138), 4u);
 	CHECK_EQ(City::read, 0x0cu);
@@ -533,21 +544,21 @@ void game_views() {
 	b.format() = biq::Building::current_format;
 	CHECK_EQ(rc::rd32(m, kBuildings + 0x110 + 0xe8), 0xffffffffu);
 	CHECK_EQ(rc::rd32(m, kBuildings + 0x110 + 0xec), 1u);
-	CHECK_EQ(b.unit_frequency().addr, kBuildings + 0x110 + 0x10c);
-	s.techs().set(kTech);
+	CHECK_EQ(addr_of(b.unit_frequency()), kBuildings + 0x110 + 0x10c);
+	set_raw(s.techs(), kTech);
 	s.techs()[0].prerequisites()[3] = 7;
 	s.techs()[0].format() = biq::Tech::current_format;
 	CHECK_EQ(rc::rd32(m, kTech + 0x64), 7u);
 	CHECK_EQ(rc::rd32(m, kTech + 0x70), 1u);
-	s.citizens().set(kCitizen);
+	set_raw(s.citizens(), kCitizen);
 	s.citizens()[0].plural() = "Laborers";
 	s.citizens()[0].construction() = 2;
 	CHECK(std::memcmp(m + kCitizen + 0x48, "Laborers", 9) == 0);
 	CHECK_EQ(rc::rd32(m, kCitizen + 0x7c), 2u);
-	s.governments().set(kGovernment);
+	set_raw(s.governments(), kGovernment);
 	const biq::Government gv = s.governments()[0];
 	gv.ruler_titles()[3][1] = "Queen";
-	gv.relations().set(kNames);
+	set_raw(gv.relations(), kNames);
 	gv.relations()[2].resistance_modifier() = -5;
 	gv.war_weariness() = 2;
 	s.default_government() = 1;
@@ -558,12 +569,12 @@ void game_views() {
 	CHECK_EQ(rc::rd32(m, kScenario + 0x868), 1u);
 	CHECK_EQ(rc::rd32(m, kScenario + 0x8c8), 0u);
 	CHECK_EQ(biq::Government::deleting_destructor, 0u);
-	s.civilizations().set(kCivilization);
+	set_raw(s.civilizations(), kCivilization);
 	const biq::Civilization cv = s.civilizations()[0];
 	cv.reverse_animations()[3] = "Art\\Flics\\Xe_D02.flc";
-	cv.city_names().set(kNames + 0x100);
+	set_raw(cv.city_names(), kNames + 0x100);
 	cv.city_names()[1].text() = "Pasargadae";
-	cv.scientific_leaders().set(kNames + 0x200);
+	set_raw(cv.scientific_leaders(), kNames + 0x200);
 	cv.scientific_leaders()[2].text() = "AL-Farghani";
 	cv.free_techs()[1] = 1;
 	cv.format() = biq::Civilization::current_format;
@@ -572,14 +583,14 @@ void game_views() {
 	CHECK(std::memcmp(m + kNames + 0x200 + 64, "AL-Farghani", 12) == 0);
 	CHECK_EQ(rc::rd32(m, kCivilization + 0x93c), 1u);
 	CHECK_EQ(rc::rd32(m, kCivilization + 0x964), 3u);
-	CHECK_EQ(s.civilizations()[1].addr, kCivilization + 0x974);
+	CHECK_EQ(addr_of(s.civilizations()[1]), kCivilization + 0x974);
 	CHECK_EQ(biq::Civilization::get_free_tech_slot, 0x1cu);
 	CHECK_EQ(biq::Civilization::effective_aggression_slot, 0x20u);
 	// The rules' records, as the scenario's arrays hold them, with values of
 	// conquests.biq: the second unit type, the hills and the first resource.
-	s.unit_types().set(0x28000);
+	set_raw(s.unit_types(), 0x28000);
 	const biq::UnitType worker = s.unit_types()[1];
-	CHECK_EQ(worker.addr, 0x28000u + 0x138);
+	CHECK_EQ(addr_of(worker), 0x28000u + 0x138);
 	worker.name() = "Worker";
 	worker.shield_cost() = 10;
 	worker.movement() = 1;
@@ -587,7 +598,7 @@ void game_views() {
 	worker.actions()[biq::UnitType::worker_actions] = 0x1fffd;
 	worker.worker_strength() = 1.0f;
 	worker.stealth_targets().count() = 2;
-	worker.stealth_targets().items().last().set(0x29000);
+	set_raw(worker.stealth_targets().items().last(), 0x29000);
 	worker.air_defence() = 3;
 	CHECK(std::memcmp(m + 0x28138 + 8, "Worker", 7) == 0);
 	CHECK_EQ(rc::rd32(m, 0x28138 + 0x54), 10u);
@@ -598,17 +609,17 @@ void game_views() {
 	CHECK_EQ(rc::rd32(m, 0x28138 + 0xfc), 2u);
 	CHECK_EQ(rc::rd32(m, 0x28138 + 0x108), 0x29000u);
 	CHECK_EQ(rc::rd32(m, 0x28138 + 0x134), 3u);
-	CHECK_EQ(worker.ignore_movement_cost()[13].addr, 0x28138u + 0xcd);
+	CHECK_EQ(addr_of(worker.ignore_movement_cost()[13]), 0x28138u + 0xcd);
 	CHECK_EQ(biq::UnitType::tag, fourcc("PRTO"));
 
-	s.terrains().set(0x2a000);
+	set_raw(s.terrains(), 0x2a000);
 	const biq::Terrain hills = s.terrains()[biq::Terrain::hills];
-	CHECK_EQ(hills.addr, 0x2a000u + 5 * 0xf0);
+	CHECK_EQ(addr_of(hills), 0x2a000u + 5 * 0xf0);
 	hills.defence_bonus() = 50;
 	hills.movement_cost() = 2;
 	hills.landmark_movement_cost() = 2;
 	hills.resource_count() = 26;
-	hills.resource_bits().set(0x2b000);
+	set_raw(hills.resource_bits(), 0x2b000);
 	hills.resource_bits()[3] = 0x02;
 	hills.flags() = biq::Terrain::impassable_by_wheeled_flag;
 	hills.disease_strength() = biq::Terrain::default_disease_strength;
@@ -620,7 +631,7 @@ void game_views() {
 	CHECK_EQ(rc::rd32(m, 0x2a4b0 + 0xe8), 2u);
 	CHECK_EQ(rc::rd32(m, 0x2a4b0 + 0xec), 50u);
 
-	s.resources().set(0x2c000);
+	set_raw(s.resources(), 0x2c000);
 	const biq::Resource horses = s.resources()[0];
 	horses.name() = "Horses";
 	horses.type() = biq::Resource::strategic;
@@ -630,13 +641,13 @@ void game_views() {
 	CHECK_EQ(rc::rd32(m, 0x2c000 + 0x3c), 2u);
 	CHECK_EQ(rc::rd32(m, 0x2c000 + 0x4c), 4u);
 	CHECK_EQ(rc::rd32(m, 0x2c000 + 0x58), 1u);
-	CHECK_EQ(s.resources()[25].addr, 0x2c000u + 25 * 0x5c);
+	CHECK_EQ(addr_of(s.resources()[25]), 0x2c000u + 25 * 0x5c);
 	s.base_unit_type_count() = 124;
 	CHECK_EQ(rc::rd32(m, kScenario + 0x874), 124u);
 	// The scenario's GAME and RULE objects, and records of the other
 	// sections behind its pointers.
-	CHECK_EQ(s.game_setup().addr, kScenario + 0xbc8);
-	CHECK_EQ(s.rules().addr, kScenario + 0x3cdc);
+	CHECK_EQ(addr_of(s.game_setup()), kScenario + 0xbc8);
+	CHECK_EQ(addr_of(s.rules()), kScenario + 0x3cdc);
 	s.game_setup().plague_name() = "Black Death";
 	s.game_setup().alliance_wars()[1][2] = 1;
 	s.game_setup().mp_unit_time() = 1;
@@ -644,59 +655,59 @@ void game_views() {
 	CHECK_EQ(rc::rd32(m, kScenario + 0xbc8 + 0x1a04 + 4 * 7), 1u);
 	CHECK_EQ(rc::rd32(m, kScenario + 0xbc8 + 0x30fc), 1u);
 	s.rules().culture_level_count() = 6;
-	s.rules().culture_level_names().set(0x31000);
+	set_raw(s.rules().culture_level_names(), 0x31000);
 	s.rules().culture_level_names()[5].text() = "Glorious";
 	s.rules().city_level_max_size()[2] = 1000;
 	s.rules().city_level_names()[2] = "Metropolis";
 	CHECK(std::memcmp(m + 0x31000 + 5 * 64, "Glorious", 9) == 0);
 	CHECK_EQ(rc::rd32(m, kScenario + 0x3cdc + 0x108), 1000u);
 	CHECK(std::memcmp(m + kScenario + 0x3cdc + 0x48, "Metropolis", 11) == 0);
-	CHECK_EQ(s.rules().upgrade_cost().addr, kScenario + 0x3cdc + 0x134);
+	CHECK_EQ(addr_of(s.rules().upgrade_cost()), kScenario + 0x3cdc + 0x134);
 	s.first_human_player() = -1;
 	CHECK_EQ(rc::rd32(m, kScenario + 0x86c), 0xffffffffu);
 
-	s.leaders().set(0x32000);
-	s.leaders()[1].start_units().set(0x33000);
+	set_raw(s.leaders(), 0x32000);
+	set_raw(s.leaders()[1].start_units(), 0x33000);
 	s.leaders()[1].start_units()[2].unit_type() = 7;
 	CHECK_EQ(rc::rd32(m, 0x32000 + 0x6c + 0x34), 0x33000u);
 	CHECK_EQ(rc::rd32(m, 0x33000 + 2 * 8 + 4), 7u);
-	s.difficulties().set(0x34000);
+	set_raw(s.difficulties(), 0x34000);
 	s.difficulties()[7].quelled_citizens() = 1;
 	CHECK_EQ(rc::rd32(m, 0x34000 + 7 * 0x7c + 0x78), 1u);
-	s.eras().set(0x35000);
+	set_raw(s.eras(), 0x35000);
 	s.eras()[3].researcher_names()[4] = "Contractors";
 	CHECK(std::memcmp(m + 0x35000 + 3 * 0x10c + 0x64 + 4 * 32, "Contractors", 12) == 0);
-	CHECK_EQ(s.experience()[1].addr - s.experience()[0].addr, 0x2cu);
-	CHECK_EQ(s.espionage()[1].addr - s.espionage()[0].addr, 0xecu);
-	CHECK_EQ(s.cultures()[1].addr - s.cultures()[0].addr, 0x5cu);
-	CHECK_EQ(s.worker_jobs()[1].addr - s.worker_jobs()[0].addr, 0x74u);
-	CHECK_EQ(s.world_sizes()[1].addr - s.world_sizes()[0].addr, 0x54u);
-	s.units().set(0x36000);
+	CHECK_EQ(addr_of(s.experience()[1]) - addr_of(s.experience()[0]), 0x2cu);
+	CHECK_EQ(addr_of(s.espionage()[1]) - addr_of(s.espionage()[0]), 0xecu);
+	CHECK_EQ(addr_of(s.cultures()[1]) - addr_of(s.cultures()[0]), 0x5cu);
+	CHECK_EQ(addr_of(s.worker_jobs()[1]) - addr_of(s.worker_jobs()[0]), 0x74u);
+	CHECK_EQ(addr_of(s.world_sizes()[1]) - addr_of(s.world_sizes()[0]), 0x54u);
+	set_raw(s.units(), 0x36000);
 	s.units()[1].custom_name() = "Ieyasu";
 	s.units()[1].use_civ_king() = 1;
 	CHECK(std::memcmp(m + 0x36000 + 0x7c + 0x3c, "Ieyasu", 7) == 0);
 	CHECK_EQ(rc::rd32(m, 0x36000 + 0x7c + 0x78), 1u);
-	s.cities().set(0x37000);
+	set_raw(s.cities(), 0x37000);
 	s.cities()[1].name() = "Chunking";
 	s.cities()[1].border_level() = 3;
 	CHECK(std::memcmp(m + 0x37000 + 0x48 + 2, "Chunking", 9) == 0);
 	CHECK_EQ(rc::rd32(m, 0x37000 + 0x48 + 0x40), 3u);
-	CHECK_EQ(s.colonies()[2].improvement().addr - s.colonies().get(), 2u * 0x14 + 0x10);
-	CHECK_EQ(s.start_locations()[3].y().addr - s.start_locations().get(), 3u * 0x10 + 0xc);
+	CHECK_EQ(addr_of(s.colonies()[2].improvement()) - addr_of(s.colonies().get()), 2u * 0x14 + 0x10);
+	CHECK_EQ(addr_of(s.start_locations()[3].y()) - addr_of(s.start_locations().get()), 3u * 0x10 + 0xc);
 	CHECK_EQ(biq::Leader::tag, fourcc("LEAD"));
 	CHECK_EQ(biq::GameSetup::tag, fourcc("GAME"));
 
 	rc::Cpu c;
 	c.mem = m;
-	CHECK_EQ(the_city_list(c).addr, globals::city_list);
-	CHECK_EQ(the_map(c).addr, globals::map);
-	CHECK_EQ(the_fighter(c).addr, globals::fighter);
-	CHECK_EQ(the_scenario(c).addr, globals::scenario);
-	CHECK_EQ(the_game(c).addr, globals::game);
-	CHECK_EQ(save_major(c).addr, globals::save_major);
-	CHECK_EQ(the_unit_list(c).addr, globals::unit_list);
-	CHECK_EQ(the_players(c)[0].addr, globals::players);
-	CHECK_EQ(player(c, 31).addr, globals::players + 31 * 0x20e4);
+	CHECK_EQ(addr_of(the_city_list(c)), globals::city_list);
+	CHECK_EQ(addr_of(the_map(c)), globals::map);
+	CHECK_EQ(addr_of(the_fighter(c)), globals::fighter);
+	CHECK_EQ(addr_of(the_scenario(c)), globals::scenario);
+	CHECK_EQ(addr_of(the_game(c)), globals::game);
+	CHECK_EQ(addr_of(save_major(c)), globals::save_major);
+	CHECK_EQ(addr_of(the_unit_list(c)), globals::unit_list);
+	CHECK_EQ(addr_of(the_players(c)[0]), globals::players);
+	CHECK_EQ(addr_of(player(c, 31)), globals::players + 31 * 0x20e4);
 }
 
 } // namespace

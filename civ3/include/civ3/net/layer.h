@@ -23,12 +23,18 @@
 // clear, and the voice functions return DVERR_NOTINITIALIZED.
 #pragma once
 
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/word.h"
 #include "civ3/guest/native.h"
 #include "civ3/net/message.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
 
 #include <cstdint>
+
+namespace civ3::net {
+struct HostNode;
+}
 
 namespace civ3::net {
 
@@ -86,13 +92,17 @@ using PlayerId = uint32_t;
 
 // ---------------------------------------------------------------- the queue of received messages
 
+// A deque element, and a block of them, which the deque's map points to.
+using MessagePointer = gaddr<MessageHead>;
+using MessageBlock = gaddr<MessagePointer>;
+
 // A std::deque<MessageHead*>'s iterator, as MSVC 6 lays it out: the block
 // it is in, the block's end, the element, and the block's place in the map.
 struct DequeIteratorLayout {
-	uint32_t first;                    // 0x00
-	uint32_t last;                     // 0x04
-	uint32_t next;                     // 0x08
-	uint32_t node;                     // 0x0c
+	MessageBlock first;                // 0x00
+	MessageBlock last;                 // 0x04
+	MessageBlock next;                 // 0x08
+	gaddr<MessageBlock> node;          // 0x0c
 };
 static_assert(sizeof(DequeIteratorLayout) == 0x10);
 
@@ -102,16 +112,17 @@ struct DequeIterator : View<DequeIterator, DequeIteratorLayout> {
 
 	// The iterator at `next` of the block whose place in the map is `node`
 	// (0x0049ca10).
-	void set(uint32_t to, uint32_t at) const {
-		first() = Field<uint32_t>(mem, at).get();
-		last() = Field<uint32_t>(mem, at).get() + block_bytes;
+	void set(const rc::Cpu& c, MessageBlock to, gaddr<MessageBlock> at) const {
+		first() = deref(c, at).get();
+		last() = deref(c, at).get().plus(block_size);
 		next() = to;
 		node() = at;
 	}
-	void clear() const { first() = 0, last() = 0, next() = 0, node() = 0; }
+	void clear() const { first() = nullptr, last() = nullptr, next() = nullptr, node() = nullptr; }
 
 	// A block of the deque: 0x400 pointers.
-	static constexpr uint32_t block_bytes = 0x1000;
+	static constexpr int32_t block_size = 0x400;
+	static constexpr uint32_t block_bytes = block_size * 4;
 };
 
 // The layer's queue of the messages that came (globals::mp_received), a
@@ -123,7 +134,7 @@ struct MessageDequeLayout {
 	uint8_t pad0[3];
 	embed<DequeIterator> begin;        // 0x04
 	embed<DequeIterator> end;          // 0x14
-	uint32_t map;                      // 0x24
+	gaddr<MessageBlock> map;           // 0x24
 	uint32_t map_size;                 // 0x28
 	uint32_t size;                     // 0x2c, globals::mp_received_count
 };
@@ -351,7 +362,7 @@ uint32_t voice_transmit_start(rc::Cpu& c);
 
 // The queue's append of a received message (0x0049c640, inlined), and its
 // take (0x0049b100), which layer.cpp's handler and close share.
-void received_push(rc::Cpu& c, uint32_t message);
+void received_push(rc::Cpu& c, MessageHead message);
 // The queue's first element dropped, its block freed where it was its last
 // and the map where it was the queue's (mp_close's loop, 0x00499a93).
 void received_drop_front(rc::Cpu& c);
@@ -359,7 +370,7 @@ void received_drop_front(rc::Cpu& c);
 // of `level`; and the remark printed with its arguments, a guest pointer or
 // integer each, called `depth` below esp (past a local it points to).
 bool remark_on(rc::Cpu& c, uint32_t level);
-void remark(rc::Cpu& c, uint32_t level, uint32_t format, std::initializer_list<uint32_t> args, uint32_t depth = 0);
+void remark(rc::Cpu& c, uint32_t level, gaddr<const char> format, std::initializer_list<Word> args, uint32_t depth = 0);
 // The hosts' entries freed and the list emptied (0x0049a6e0, 0x00499a14).
 void hosts_clear(rc::Cpu& c);
 // The hosts' entry `index` from the first, none past the last, under the
@@ -368,7 +379,7 @@ void hosts_clear(rc::Cpu& c);
 HostEntry host_at(rc::Cpu& c, int32_t index);
 // The address of the found host whose entry is `entry` forgotten, as the
 // original releases the entry's IDirectPlay8Address (layer.cpp).
-void forget_host(rc::Cpu& c, uint32_t entry);
+void forget_host(rc::Cpu& c, HostEntry entry);
 
 } // namespace civ3::net
 

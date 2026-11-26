@@ -29,7 +29,7 @@ using RecordFlags = uint8_t[mp_player::records];
 struct MpSessionLayout {
 	static constexpr bool partial = true;
 
-	uint32_t vtable;                   // 0x00000, 0x00667540: a Form's slots (Window::Slot)
+	vptr vtable;                       // 0x00000, 0x00667540: a Form's slots (Window::Slot)
 	uint8_t pad0[0xccc - 0x4];
 	// Whether the game starts from a saved game that every machine has: set
 	// where one arrives (kind 6) or is found (kind 0x6f), cleared where the
@@ -141,10 +141,11 @@ struct MpSession : View<MpSession, MpSessionLayout> {
 	static constexpr uint32_t slot_widget_size = 0x6d4;
 	// The picker of the game's speed.
 	static constexpr uint32_t speed_picker_at = 0x7650;
-	TextField chat_field() const { return {mem, chat_field_addr()}; }
-	uint32_t chat_field_addr() const { return addr + static_cast<uint32_t>(offsetof(MpSessionLayout, chat_field)); }
+	TextField chat_field() const { return member_at<TextField>(offsetof(MpSessionLayout, chat_field)); }
 	// The widget of record k's slot.
-	uint32_t slot_widget(uint32_t k) const { return slot_widgets().addr + k * slot_widget_size; }
+	Window slot_widget(uint32_t k) const {
+		return member_at<Window>(static_cast<uint32_t>(offsetof(MpSessionLayout, slot_widgets)) + k * slot_widget_size);
+	}
 	// The colour of the log's lines of the session's own (RGB555's black, the
 	// colour flag set).
 	static constexpr uint32_t log_black = 0x80000000;

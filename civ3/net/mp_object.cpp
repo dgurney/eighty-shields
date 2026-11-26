@@ -40,22 +40,22 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 // destructor, with 1), each one's next read first, and the list emptied,
 // as the destructor and the reset inline it.
 void empty_list(rc::Cpu& c, TripleList list) {
-	for (uint32_t node = list.head().get(); node;) {
-		const TripleNode item(c, node);
-		const uint32_t next = item.next().get();
+	for (TripleNode node = *list.head(); node;) {
+		const TripleNode item = node;
+		const gaddr<TripleNode> next = item.next().get();
 		item.delete_with(c, 1);
-		node = next;
+		node = TripleNode(c, next);
 	}
 	list.head() = nullptr;
 	list.tail() = nullptr;
 	list.count() = 0;
 }
 void empty_list(rc::Cpu& c, UnitIdList list) {
-	for (uint32_t node = list.first(); node;) {
-		const UnitIdNode item(c, node);
-		const uint32_t next = item.next();
+	for (UnitIdNode node = *list.first(); node;) {
+		const UnitIdNode item = node;
+		const gaddr<UnitIdNode> next = item.next();
 		item.delete_node(c, 1);
-		node = next;
+		node = UnitIdNode(c, next);
 	}
 	list.first() = 0;
 	list.last() = 0;
@@ -65,7 +65,7 @@ void empty_list(rc::Cpu& c, UnitIdList list) {
 } // namespace
 
 MpObject construct(rc::Cpu& c, MpObject self) {
-	civ3::direct<civ3::engine::dataio_construct>(c, civ3::DataIO(c, self.addr));
+	civ3::direct<civ3::engine::dataio_construct>(c, self.as<civ3::DataIO>());
 	direct<queue_construct>(c, self.queue());
 	const UnitIdList attacks = self.attacks();
 	attacks.vtable() = CIV3_VTABLE(unit_ids_vtable);
@@ -78,7 +78,7 @@ MpObject construct(rc::Cpu& c, MpObject self) {
 		list.tail() = nullptr;
 		list.count() = 0;
 	}
-	self.io().vtable() = CIV3_VTABLE(mp_object_vtable).addr;
+	self.io().vtable() = CIV3_VTABLE(mp_object_vtable);
 	self.step() = 0;
 	self.clock() = 0;
 	self.game_type() = 0;
@@ -92,7 +92,7 @@ MpObject construct(rc::Cpu& c, MpObject self) {
 }
 
 void destruct(rc::Cpu& c, MpObject self) {
-	self.io().vtable() = CIV3_VTABLE(mp_object_vtable).addr;
+	self.io().vtable() = CIV3_VTABLE(mp_object_vtable);
 	if (self.battle_tiles()) direct<crt::operator_delete>(c, gaddr<void>(self.battle_tiles().get()));
 	for (const TripleList list : {self.pending_deal().their_offers(), self.pending_deal().our_offers()}) {
 		list.vtable() = CIV3_VTABLE(triple_list_vtable);
@@ -101,12 +101,12 @@ void destruct(rc::Cpu& c, MpObject self) {
 	self.attacks().vtable() = CIV3_VTABLE(unit_ids_vtable);
 	empty_list(c, self.attacks());
 	direct<queue_destruct>(c, self.queue());
-	civ3::direct<civ3::engine::dataio_destruct>(c, civ3::DataIO(c, self.addr));
+	civ3::direct<civ3::engine::dataio_destruct>(c, self.as<civ3::DataIO>());
 }
 
 MpObject delete_object(rc::Cpu& c, MpObject self, uint32_t flags) {
 	direct<destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
 	return self;
 }
 
@@ -114,7 +114,7 @@ int32_t read(rc::Cpu& c, MpObject self, gaddr<CrtFile> file) {
 	// Reading a Turnless game (type 2) restores it as Simultaneous (type 0).
 	constexpr int32_t unkept_type = 2;
 	const int32_t result = static_cast<int32_t>(civ3::direct<civ3::engine::dataio_read>(c,
-		civ3::DataIO(c, self.addr), file.addr));
+		self.as<civ3::DataIO>(), file));
 	if (self.game_type() == unkept_type) self.game_type() = 0;
 	return result;
 }
@@ -228,7 +228,7 @@ void reset(rc::Cpu& c, MpObject self) {
 	}
 	// The low byte of the meetings' tenth kind (0x0074af60 + 0x7a29c), which
 	// the reset clears alone.
-	Bytes(c, meetings.kinds()[9].addr).at<uint8_t>(0) = 0;
+	Bytes(c, meetings.kinds()[9].ptr()).at<uint8_t>(0) = 0;
 }
 
 int32_t init(rc::Cpu& c) {

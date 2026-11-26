@@ -9,11 +9,9 @@
 namespace civ3::net {
 
 inline void set_base_script_text(rc::Cpu& c, uint32_t depth, Popup popup, gaddr<const char> key, uint32_t flags = 0) {
-	using SetText = Code<int32_t(Popup, gaddr<const char>, gaddr<const char>, int32_t, uint32_t, uint32_t, uint32_t),
-	                     Convention::thiscall>;
-	const Bytes table(c, CIV3_VTABLE(popup_vtable).addr);
-	const SetText set_text = table.at<SetText>(Popup::text_slot);
-	set_text.at(c, depth, popup, script_path(c).addr, key, -1, 0, flags, 0);
+	using SetText = int32_t(Popup, gaddr<const char>, gaddr<const char>, int32_t, Word, uint32_t, uint32_t);
+	const auto set_text = class_method<SetText>(c, CIV3_VTABLE(popup_vtable), Popup::text_slot);
+	set_text.at(c, depth, popup, script_path(c).ptr(), key, -1, 0, flags, 0);
 }
 
 } // namespace civ3::net

@@ -65,6 +65,7 @@
 #include "civ3/ui/replay_screen.h"
 #include "platform/host/autotest.h"
 #include "civ3/guest/inspect.h"
+#include "civ3/guest/word.h"
 
 #include <algorithm>
 #include <cinttypes>
@@ -86,6 +87,265 @@ namespace civ3::state {
 namespace {
 
 class Hasher;
+
+// The layout fields that held a guest address as an integer until #481 gave
+// them a pointer's type (`gaddr`): the walk hashes and records them as the
+// dwords they were, so that a session's hashes and the ranges record stay
+// those of the same state. A field that had a pointer's type before keeps
+// hashing as what it points to. By layout, as type_name gives it, and field
+// (scratch generator vh_dwords.py of #481, from the layouts at the commit
+// before it and after).
+// BEGIN dword_pointers
+constexpr std::pair<std::string_view, std::string_view> dword_pointers[] = {
+	{"civ3::AdvisorsFormLayout", "bold_font"},
+	{"civ3::AdvisorsFormLayout", "plain_font"},
+	{"civ3::AdvisorsFormLayout", "screens"},
+	{"civ3::AerialViewLayout", "building_shadows"},
+	{"civ3::AerialViewLayout", "building_sprites"},
+	{"civ3::AerialViewLayout", "high_tower_shadows"},
+	{"civ3::AerialViewLayout", "high_tower_sprites"},
+	{"civ3::AerialViewLayout", "house_shadows"},
+	{"civ3::AerialViewLayout", "house_sprites"},
+	{"civ3::AerialViewLayout", "low_tower_shadows"},
+	{"civ3::AerialViewLayout", "low_tower_sprites"},
+	{"civ3::AerialViewLayout", "pieces"},
+	{"civ3::AerialViewLayout", "plot_shadows"},
+	{"civ3::AerialViewLayout", "plot_sprites"},
+	{"civ3::AerialViewLayout", "road_sprites"},
+	{"civ3::AnimationLayout", "sounds"},
+	{"civ3::AnimatorLayout", "messages"},
+	{"civ3::AnimatorLayout", "moving"},
+	{"civ3::AnimatorLayout", "timers"},
+	{"civ3::ArenaVirtualBaseLayout", "arena"},
+	{"civ3::ButtonLayout", "alpha"},
+	{"civ3::ButtonLayout", "colors"},
+	{"civ3::ButtonLayout", "colors0"},
+	{"civ3::ButtonLayout", "images"},
+	{"civ3::ButtonLayout", "unknown_664"},
+	{"civ3::CheckBoxLayout", "images"},
+	{"civ3::CityFormLayout", "city"},
+	{"civ3::CityFormLayout", "city_name_texts"},
+	{"civ3::CityFormLayout", "culture_texts"},
+	{"civ3::CityFormLayout", "garrison_texts"},
+	{"civ3::CityFormLayout", "hover_tile"},
+	{"civ3::CityFormLayout", "line_copy"},
+	{"civ3::CityFormLayout", "queue_texts"},
+	{"civ3::CityFormLayout", "section_labels"},
+	{"civ3::CivilopediaEntryLayout", "lines"},
+	{"civ3::CivilopediaEntryLayout", "more_lines"},
+	{"civ3::CivilopediaLayout", "fonts"},
+	{"civ3::CivilopediaMadeEntryLayout", "record_at"},
+	{"civ3::CivilopediaRecordEntryLayout", "record_at"},
+	{"civ3::CivilopediaStepLayout", "next"},
+	{"civ3::CivilopediaStepLayout", "previous"},
+	{"civ3::ContextMenuLayout", "owner"},
+	{"civ3::ControlListLayout", "arena"},
+	{"civ3::ControlListLayout", "cursor"},
+	{"civ3::ControlListLayout", "first"},
+	{"civ3::ControlNodeLayout", "allocation"},
+	{"civ3::ControlNodeLayout", "control"},
+	{"civ3::ControlNodeLayout", "next"},
+	{"civ3::ControlNodeLayout", "previous"},
+	{"civ3::CreditsEntryLayout", "next"},
+	{"civ3::CreditsLayout", "entries"},
+	{"civ3::CreditsLayout", "scroll_font"},
+	{"civ3::CreditsLayout", "sprites"},
+	{"civ3::CreditsLayout", "stack"},
+	{"civ3::DemographicsLayout", "background"},
+	{"civ3::DrawingFontLayout", "jgl_font"},
+	{"civ3::FileBrowserLayout", "window"},
+	{"civ3::FlcLayout", "owned_5c"},
+	{"civ3::FlcLayout", "owned_60"},
+	{"civ3::FlcLayout", "owned_6c"},
+	{"civ3::FlcLayout", "owned_70"},
+	{"civ3::FlcPlayerLayout", "cache"},
+	{"civ3::FormLayout", "background_surface"},
+	{"civ3::FormLayout", "frame_sprites"},
+	{"civ3::HighScoreLayout", "next"},
+	{"civ3::IdSlotLayout", "item"},
+	{"civ3::ListBoxBaseLayout", "external_arena"},
+	{"civ3::ListBoxBaseLayout", "fonts"},
+	{"civ3::ListBoxLayout", "frame"},
+	{"civ3::ListBoxLayout", "unknown_44"},
+	{"civ3::ListNodeLayout", "next"},
+	{"civ3::ListNodeLayout", "prev"},
+	{"civ3::ListNodeLayout", "value"},
+	{"civ3::ListPartLiveDefaultsLayout", "fonts"},
+	{"civ3::MainScreenLayout", "city_font"},
+	{"civ3::MainScreenLayout", "clicked_city"},
+	{"civ3::MainScreenLayout", "clicked_unit"},
+	{"civ3::MainScreenLayout", "current_unit"},
+	{"civ3::MainScreenLayout", "cycle_cursor"},
+	{"civ3::MainScreenLayout", "map_font"},
+	{"civ3::MapMessageLayout", "font"},
+	{"civ3::MapRedrawListLayout", "end"},
+	{"civ3::MapRedrawListLayout", "first"},
+	{"civ3::MapRedrawListLayout", "last"},
+	{"civ3::MapRendererLayout", "city"},
+	{"civ3::MapRendererLayout", "map_at"},
+	{"civ3::MapViewLayout", "shown"},
+	{"civ3::MapViewLayout", "target"},
+	{"civ3::MenuItemLayout", "icon"},
+	{"civ3::MenuUnitItemLayout", "unit"},
+	{"civ3::MenuUnitItemsLayout", "end"},
+	{"civ3::MenuUnitItemsLayout", "last"},
+	{"civ3::NameListLayout", "arena"},
+	{"civ3::NameListLayout", "base_arena"},
+	{"civ3::NameListLayout", "cursor"},
+	{"civ3::NameListLayout", "first"},
+	{"civ3::NameNodeLayout", "base_arena"},
+	{"civ3::NameNodeLayout", "next"},
+	{"civ3::NameNodeLayout", "prev"},
+	{"civ3::PalaceViewLayout", "palace"},
+	{"civ3::PalaceViewLayout", "part_needs"},
+	{"civ3::PalaceViewLayout", "places"},
+	{"civ3::PalaceViewLayout", "style_sprites"},
+	{"civ3::PaletteEffectLayout", "buffer"},
+	{"civ3::PaletteEffectLayout", "object"},
+	{"civ3::PaletteLayout", "jgl_palette"},
+	{"civ3::PaletteListLayout", "arena"},
+	{"civ3::PaletteListLayout", "current"},
+	{"civ3::PaletteListLayout", "head"},
+	{"civ3::PaletteListNodeLayout", "base_arena"},
+	{"civ3::PaletteListNodeLayout", "item"},
+	{"civ3::PaletteListNodeLayout", "next"},
+	{"civ3::PaletteListNodeLayout", "prev"},
+	{"civ3::PickerDropListLayout", "picker"},
+	{"civ3::PickerFieldLayout", "picker"},
+	{"civ3::PickerLayout", "button_sprites"},
+	{"civ3::PickerLayout", "field_sprites"},
+	{"civ3::PickerLayout", "parent"},
+	{"civ3::PickerLayout", "window"},
+	{"civ3::PickerPopupLayout", "picker"},
+	{"civ3::PlayerHashLayout", "buckets"},
+	{"civ3::PlayerSetupPickerLayout", "screen"},
+	{"civ3::PopupChoicesStorageLayout", "words"},
+	{"civ3::PopupLayout", "button_colors"},
+	{"civ3::PopupLayout", "button_fonts"},
+	{"civ3::PopupLayout", "cancel_pictures"},
+	{"civ3::PopupLayout", "default_parent"},
+	{"civ3::PopupLayout", "fonts"},
+	{"civ3::PopupLayout", "frame"},
+	{"civ3::PopupLayout", "ok_pictures"},
+	{"civ3::PopupLayout", "owner"},
+	{"civ3::PopupLayout", "picture"},
+	{"civ3::PopupLayout", "title"},
+	{"civ3::PopupLayout", "unknown_13d8"},
+	{"civ3::PopupLayout", "unknown_13dc"},
+	{"civ3::PtrListLayout", "head"},
+	{"civ3::RadioListDefaultsLayout", "images"},
+	{"civ3::RadioListLayout", "images"},
+	{"civ3::RegionMapLayout", "font"},
+	{"civ3::RegionMapLayout", "owner"},
+	{"civ3::ReplayEntryLayout", "text"},
+	{"civ3::ReplayLayout", "cursor"},
+	{"civ3::ReplayLayout", "turns"},
+	{"civ3::ReplayScreenLayout", "popup_form"},
+	{"civ3::ReplayTurnLayout", "cursor"},
+	{"civ3::ReplayTurnLayout", "entries"},
+	{"civ3::ScenarioScreenLayout", "frame"},
+	{"civ3::ScienceAdvisorLayout", "bold_font"},
+	{"civ3::ScienceAdvisorLayout", "font"},
+	{"civ3::ScienceAdvisorLayout", "small_font"},
+	{"civ3::ScrollBarLayout", "colors"},
+	{"civ3::SoundChannelLayout", "cursor"},
+	{"civ3::SoundChannelLayout", "first"},
+	{"civ3::SoundChannelLayout", "last"},
+	{"civ3::SoundDeviceLayout", "inner"},
+	{"civ3::SoundMemberLayout", "next"},
+	{"civ3::SoundMemberLayout", "previous"},
+	{"civ3::SoundMemberLayout", "sound"},
+	{"civ3::SoundPlaylistLayout", "tracks"},
+	{"civ3::SoundPlaylistProxyLayout", "tracks"},
+	{"civ3::SoundProxyLayout", "filename"},
+	{"civ3::SoundProxyLayout", "inner"},
+	{"civ3::SoundProxyLayout", "next"},
+	{"civ3::SoundProxyLayout", "previous"},
+	{"civ3::SpriteLayout", "jgl_sprite"},
+	{"civ3::SurfaceLayout", "dropdown_arrow"},
+	{"civ3::SurfaceLayout", "fonts"},
+	{"civ3::SurfaceLayout", "jgl_surface"},
+	{"civ3::SurfaceLayout", "link_names"},
+	{"civ3::TaggedListBoxLayout", "parent"},
+	{"civ3::TaggedListBoxLayout", "values"},
+	{"civ3::TextListItemLayout", "text"},
+	{"civ3::TextListStagingLayout", "arena"},
+	{"civ3::TextListStagingLayout", "text"},
+	{"civ3::TileEffectLayout", "next"},
+	{"civ3::TileEffectLayout", "prev"},
+	{"civ3::TileLayout", "effect"},
+	{"civ3::TradeAdvisorLayout", "label_font"},
+	{"civ3::TradeNetLayout", "key_unit"},
+	{"civ3::TutorialLayout", "texts"},
+	{"civ3::UnitIdListLayout", "first"},
+	{"civ3::UnitIdListLayout", "last"},
+	{"civ3::UnitIdNodeLayout", "next"},
+	{"civ3::UnitIdNodeLayout", "prev"},
+	{"civ3::UnitTypeArtLayout", "palette"},
+	{"civ3::VictoryStatusPickerLayout", "screen"},
+	{"civ3::WindowHookDefaultsLayout", "event_hooks"},
+	{"civ3::WindowHooksLayout", "event_hooks"},
+	{"civ3::WindowLayout", "background_sprite"},
+	{"civ3::WindowLayout", "caption_buttons"},
+	{"civ3::WindowLayout", "closed_hook"},
+	{"civ3::WindowLayout", "companion"},
+	{"civ3::WindowLayout", "cursor_214"},
+	{"civ3::WindowLayout", "cursor_image"},
+	{"civ3::WindowLayout", "event_hooks"},
+	{"civ3::WindowLayout", "frame_surfaces"},
+	{"civ3::WindowLayout", "opened_hook"},
+	{"civ3::WindowLayout", "parent"},
+	{"civ3::WindowLayout", "refreshed_with"},
+	{"civ3::WindowLayout", "routing_root"},
+	{"civ3::WindowLayout", "scroll_h"},
+	{"civ3::WindowLayout", "scroll_v"},
+	{"civ3::WindowLayout", "title_font"},
+	{"civ3::crt::scan::Text", "at"},
+	{"civ3::net::DequeIteratorLayout", "node"},
+	{"civ3::net::MessageDequeLayout", "map"},
+	{"civ3::ui::CultureAdvisorLayout", "arrow"},
+	{"civ3::ui::CultureAdvisorLayout", "map"},
+	{"civ3::ui::CultureAdvisorLayout", "meter"},
+	{"civ3::ui::CultureAdvisorLayout", "row_font"},
+	{"civ3::ui::CultureAdvisorLayout", "view_icons"},
+	{"civ3::ui::DomesticAdvisorLayout", "row_font"},
+	{"civ3::ui::MilitaryAdvisorLayout", "first_leader"},
+	{"civ3::ui::MilitaryAdvisorLayout", "hovered_city"},
+	{"civ3::ui::MilitaryAdvisorLayout", "hovered_unit"},
+	{"civ3::ui::MilitaryAdvisorLayout", "sounded_city"},
+	{"civ3::ui::MilitaryAdvisorLayout", "sounded_unit"},
+};
+// END dword_pointers
+
+// A type's name as the compiler spells it, `civ3::CityLayout`.
+template <class T> constexpr std::string_view type_name() {
+#if defined(_MSC_VER) && !defined(__clang__)
+	std::string_view s = __FUNCSIG__;
+	s = s.substr(s.find("type_name<") + 10);
+	s = s.substr(0, s.rfind(">(void)"));
+	for (const std::string_view tag : {std::string_view("struct "), std::string_view("class ")})
+		if (s.starts_with(tag)) s.remove_prefix(tag.size());
+	return s;
+#else
+	std::string_view s = __PRETTY_FUNCTION__;
+	s = s.substr(s.find("T = ") + 4);
+	return s.substr(0, s.find_first_of(";]"));
+#endif
+}
+
+// Which of a view's fields, in their order, are dword_pointers.
+template <class V> const std::vector<bool>& dword_fields() {
+	static const std::vector<bool> fields = [] {
+		std::vector<bool> d;
+		const std::string_view layout = type_name<typename V::Layout>();
+		V::for_each_layout_field([&](auto, std::string_view name, uint32_t) {
+			d.push_back(std::find(std::begin(dword_pointers), std::end(dword_pointers),
+			                      std::pair<std::string_view, std::string_view>{layout, name}) != std::end(dword_pointers));
+		});
+		return d;
+	}();
+	return fields;
+}
 
 // What the ranges record (CIV3R_RANGES, below) learns of the walk's values:
 // for each base (a static object, an element of an array in one, or an
@@ -212,7 +472,7 @@ public:
 	template <class P> void operator()(const char* name, const P& p) {
 		const Path path(*this, name);
 		if (ranges_ && bases_.empty()) {
-			const Scope scope(*this, -1, p.addr, size_of<P>(), true);
+			const Scope scope(*this, -1, inspect::address(p), size_of<P>(), true);
 			any(p);
 			return;
 		}
@@ -221,7 +481,7 @@ public:
 	template <class P> void at(int64_t index, const P& p) {
 		const Path path(*this, index);
 		if (ranges_) {
-			const Scope scope(*this, index, p.addr, size_of<P>(), view<P>);
+			const Scope scope(*this, index, inspect::address(p), size_of<P>(), view<P>);
 			any(p);
 			return;
 		}
@@ -249,7 +509,12 @@ public:
 			}
 			return ~0u;
 		};
+		const std::vector<bool>& dwords = dword_fields<V>();
+		size_t field = 0;
 		v.for_each_field([&](const char* name, const auto& p) {
+			const bool was_dword = dwords[field++];
+			const bool kept = dwords_;
+			dwords_ = was_dword;
 			if (const uint32_t k = find(skip, name); k != ~0u) {
 				skipped |= uint64_t{1} << k;
 				declare(name);
@@ -259,6 +524,7 @@ public:
 			} else {
 				(*this)(name, p);
 			}
+			dwords_ = kept;
 		});
 		const auto check = [](std::initializer_list<std::string_view> names, uint64_t found) {
 			uint32_t k = 0;
@@ -289,30 +555,32 @@ public:
 	// at no memory for them.
 	template <class P> void array(const char* name, const Ptr<P>& p, int64_t count) {
 		const Path path(*this, name);
-		cover(p.addr, 4);
+		cover(inspect::address(p), 4);
 		const uint64_t bytes = count > 0 ? static_cast<uint64_t>(count) * elem_size<P> : 0;
-		leaf_addr_ = p.addr;
-		if (!bytes || bytes > 0xFFFFFFFFu - p.get() || !inspect::readable(p.get(), static_cast<uint32_t>(bytes))) {
-			pointer(p.get());
+		leaf_addr_ = inspect::address(p);
+		const uint32_t a = inspect::address(p.get());
+		if (!bytes || bytes > 0xFFFFFFFFu - a || !inspect::readable(a, static_cast<uint32_t>(bytes))) {
+			pointer(a);
 			return;
 		}
-		record_pointer(p.get());
+		record_pointer(a);
 		for (int64_t i = 0; i < count; ++i) at(i, p[static_cast<uint32_t>(i)]);
 	}
 	// An MSVC std::vector's elements, from first to last.
 	template <class P> void vector(const char* name, const Ptr<P>& first, const Ptr<P>& last) {
-		const uint32_t a = first.get(), b = last.get();
+		const uint32_t a = inspect::address(first.get()), b = inspect::address(last.get());
 		array(name, first, a && b >= a ? (b - a) / elem_size<P> : 0);
 	}
 
 	// A C string at a guest address that a uint32_t field holds, or what the
 	// field is when it is null.
-	void string(const char* name, const Field<uint32_t>& f) {
+	void string(const char* name, const Field<uint32_t>& f) { string_at(name, inspect::address(f), f.get()); }
+	template <class P> void string(const char* name, const Ptr<P>& f) { string_at(name, inspect::address(f), inspect::address(f.get())); }
+	void string_at(const char* name, uint32_t field, uint32_t a) {
 		const Path path(*this, name);
-		cover(f.addr, 4);
-		const uint32_t a = f.get();
+		cover(field, 4);
 		if (!a || !inspect::readable(a, 1)) {
-			leaf_addr_ = f.addr;
+			leaf_addr_ = field;
 			pointer(a);
 			return;
 		}
@@ -354,8 +622,8 @@ public:
 	template<class P> void note(const char* name, const Ptr<P>& field) {
 		if (!ranges_) return;
 		const Path path(*this, name);
-		leaf_addr_ = field.addr;
-		record_pointer(field.get());
+		leaf_addr_ = inspect::address(field);
+		record_pointer(inspect::address(field.get()));
 	}
 
 	// A guest address that a uint32_t field holds.
@@ -365,9 +633,15 @@ public:
 	}
 	void pointer(const char* name, const Field<uint32_t>& f) {
 		const Path path(*this, name);
-		cover(f.addr, 4);
-		leaf_addr_ = f.addr;
+		cover(inspect::address(f), 4);
+		leaf_addr_ = inspect::address(f);
 		pointer(f.get());
+	}
+	template <class P> void pointer(const char* name, const Ptr<P>& f) {
+		const Path path(*this, name);
+		cover(inspect::address(f), 4);
+		leaf_addr_ = inspect::address(f);
+		pointer(inspect::address(f.get()));
 	}
 
 private:
@@ -560,10 +834,11 @@ private:
 	// The bytes as the game stores them, floats too, so that a NaN keeps its
 	// bits.
 	template <class T> void any(const Field<T>& f) {
-		if (ranges_) record_value(f.addr, f.get());
-		mix(inspect::bytes(f.addr), sizeof(T));
-		cover(f.addr, sizeof(T));
-		mark_ = marked(f.addr, sizeof(T));
+		const uint32_t at = inspect::address(f);
+		if (ranges_) record_value(at, f.get());
+		mix(inspect::bytes(at), sizeof(T));
+		cover(at, sizeof(T));
+		mark_ = marked(at, sizeof(T));
 		char text[48] = {};
 		if (dump_) {
 			const T v = f.get();
@@ -580,9 +855,10 @@ private:
 		leaf('i', sizeof(T), text);
 	}
 	template <class P> void any(const Ptr<P>& p) {
-		cover(p.addr, 4);
-		leaf_addr_ = p.addr;
-		pointer(p.get());
+		if (dwords_) return any(civ3::cast<Field<uint32_t>>(p));
+		cover(inspect::address(p), 4);
+		leaf_addr_ = inspect::address(p);
+		pointer(inspect::address(p.get()));
 	}
 	template <class P, size_t N> void any(const Array<P, N>& a) {
 		for (size_t i = 0; i < N; ++i) at(static_cast<int64_t>(i), a[static_cast<uint32_t>(i)]);
@@ -592,15 +868,17 @@ private:
 	template <size_t N> void any(const Text<N>& t) {
 		const std::string_view s = t.get();
 		mix(s.data(), s.size());
-		cover(t.addr, static_cast<uint32_t>(s.size() < N ? s.size() + 1 : N));
-		mark_ = marked(t.addr, static_cast<uint32_t>(s.size() < N ? s.size() + 1 : N));
+		cover(inspect::address(t), static_cast<uint32_t>(s.size() < N ? s.size() + 1 : N));
+		mark_ = marked(inspect::address(t), static_cast<uint32_t>(s.size() < N ? s.size() + 1 : N));
 		leaf('s', s.size(), dump_ ? quoted(s).c_str() : "");
 	}
 	// A vfptr, a vbptr or a function pointer is hashed as the dword it is, as
 	// before it had a type of its own: an address in the image, the same in
 	// every process.
-	void any(const VptrField& f) { any(Field<uint32_t>(f.mem, f.addr)); }
-	template <class Sig, Convention C> void any(const CodeField<Sig, C>& f) { any(Field<uint32_t>(f.mem, f.addr)); }
+	void any(const VptrField& f) { any(civ3::cast<Field<uint32_t>>(f)); }
+	template <class Sig, Convention C> void any(const CodeField<Sig, C>& f) { any(civ3::cast<Field<uint32_t>>(f)); }
+	// A word that holds a pointer or an integer by the path that set it.
+	void any(const WordField& f) { any(civ3::cast<Field<uint32_t>>(f)); }
 	template <view V> void any(const V& v) {
 		if constexpr (walked<V>) visit(*this, v);
 		else fields(v);
@@ -685,6 +963,9 @@ private:
 	std::vector<Index> indices_;
 	uint32_t leaf_addr_ = 0;
 	bool number_ = false;
+	// The field being walked is one of dword_pointers: a pointer in it hashes
+	// as its dword.
+	bool dwords_ = false;
 
 public:
 	// What the players', the game's and the trade network's arrays are sized
@@ -812,7 +1093,7 @@ void visit(Hasher& h, const Map& m) {
 	h.group("tiles", [&] {
 		for (uint32_t i = 0; i < m.tile_count(); ++i) {
 			const Ptr<Tile> t = m.tiles()[i];
-			if (t.get() && inspect::readable(t.get(), sizeof(TileLayout))) h.at(i, *t);
+			if (t && inspect::readable(inspect::address(t.get()), sizeof(TileLayout))) h.at(i, *t);
 			else h.at(i, t);
 		}
 	});
@@ -875,7 +1156,7 @@ void visit(Hasher& h, const City& c) {
 	const IdList citizens = c.citizens();
 	h.group("citizen_objects", [&] {
 		for (int32_t id = 0; id <= citizens.last(); ++id)
-			if (const uint32_t a = citizens.object(id)) h.at(id, inspect::object<Citizen>(a));
+			if (const uint32_t a = inspect::address(citizens.object(id))) h.at(id, inspect::object<Citizen>(a));
 	});
 }
 
@@ -884,11 +1165,11 @@ void visit(Hasher& h, const City& c) {
 void visit(Hasher& h, const TripleList& l) {
 	h.fields(l, {"head", "tail"});
 	h.group("nodes", [&] {
-		uint32_t a = l.head().get();
+		uint32_t a = inspect::address(l.head().get());
 		for (int32_t i = 0; i < l.count() && a && inspect::readable(a, sizeof(TripleNodeLayout)); ++i) {
 			const TripleNode n = inspect::object<TripleNode>(a);
 			h.at(i, n.item());
-			a = n.next().get();
+			a = inspect::address(n.next().get());
 		}
 	});
 }
@@ -942,7 +1223,7 @@ void visit(Hasher& h, const TradeNet& t) {
 	}
 	h.group("connections", [&] {
 		for (uint32_t i = 0; i < decltype(t.connections())::count; ++i)
-			h.bytes(i, t.connections()[i].addr, sizeof(TradeNetLayout::connections[0]));
+			h.bytes(i, inspect::address(t.connections()[i]), sizeof(TradeNetLayout::connections[0]));
 	});
 }
 
@@ -951,13 +1232,14 @@ void visit(Hasher& h, const TradeNet& t) {
 template <class V> void std_list(Hasher& h, const char* name, uint32_t head, int32_t count) {
 	h.group(name, [&] {
 		if (!head || !inspect::readable(head, sizeof(ListNodeLayout))) return;
-		uint32_t a = inspect::object<ListNode>(head).next();
+		uint32_t a = inspect::address(inspect::object<ListNode>(head).next().get());
 		for (int32_t i = 0; i < count && a != head && inspect::readable(a, sizeof(ListNodeLayout)); ++i) {
 			const ListNode node = inspect::object<ListNode>(a);
-			const uint32_t item = node.value();
+			const uint32_t item = inspect::address(node.value().get());
 			if (item && inspect::readable(item, sizeof(typename V::Layout))) h.at(i, inspect::object<V>(item));
-			else h.at(i, node.value());
-			a = node.next();
+			// The dword as it is, as before the field had a pointer's type.
+			else h.at(i, civ3::cast<Field<uint32_t>>(node.value()));
+			a = inspect::address(node.next().get());
 		}
 	});
 }
@@ -967,16 +1249,16 @@ void visit(Hasher& h, const ReplayEntry& e) {
 }
 void visit(Hasher& h, const ReplayTurn& t) {
 	h.fields(t, {"entries_allocator", "entries", "cursor"});
-	std_list<ReplayEntry>(h, "entries", t.entries(), t.entry_count());
+	std_list<ReplayEntry>(h, "entries", inspect::address(t.entries().get()), t.entry_count());
 }
 void visit(Hasher& h, const Replay& r) {
 	h.fields(r, {"turns_allocator", "turns", "cursor"});
-	std_list<ReplayTurn>(h, "turns", r.turns(), r.turn_count());
+	std_list<ReplayTurn>(h, "turns", inspect::address(r.turns().get()), r.turn_count());
 }
 
 // The scenario's records, by section, as objects that pointers resolve to.
 template <class V> void sections(Hasher& h, const char* kind, const Ptr<V>& p, int32_t count) {
-	for (int32_t i = 0; i < count; ++i) h.object(kind, -1, i, p.get() + i * elem_size<V>, elem_size<V>);
+	for (int32_t i = 0; i < count; ++i) h.object(kind, -1, i, inspect::address(p.get()) + i * elem_size<V>, elem_size<V>);
 }
 
 // With CIV3R_VALUE_COVERAGE=<dir>, each hash writes there the guest bytes it
@@ -1038,15 +1320,16 @@ void walk(Hasher& h) {
 
 	// The objects, first: a pointer resolves to one that is hashed later.
 	for (uint32_t i = 0; i < map.tile_count() && map.tiles().get(); ++i)
-		h.object("tile", -1, static_cast<int32_t>(i), map.tiles()[i].get(), sizeof(TileLayout));
-	for (int32_t id = 0; id <= units.last(); ++id) h.object("unit", -1, id, units.object(id), sizeof(UnitLayout));
+		h.object("tile", -1, static_cast<int32_t>(i), inspect::address(map.tiles()[i].get()), sizeof(TileLayout));
+	for (int32_t id = 0; id <= units.last(); ++id)
+		h.object("unit", -1, id, inspect::address(units.object(id)), sizeof(UnitLayout));
 	for (int32_t id = 0; id <= cities.last(); ++id) {
-		const uint32_t a = cities.object(id);
+		const uint32_t a = inspect::address(cities.object(id));
 		h.object("city", -1, id, a, sizeof(CityLayout));
 		if (!a) continue;
 		const IdList citizens = inspect::object<City>(a).citizens();
 		for (int32_t k = 0; k <= citizens.last(); ++k)
-			h.object("citizen", id, k, citizens.object(k), sizeof(CitizenLayout));
+			h.object("citizen", id, k, inspect::address(citizens.object(k)), sizeof(CitizenLayout));
 	}
 	sections(h, "BLDG", scenario.buildings(), scenario.building_count());
 	sections(h, "CTZN", scenario.citizens(), scenario.citizen_count());
@@ -1075,12 +1358,12 @@ void walk(Hasher& h) {
 	h("unit_list", units);
 	h.group("units", [&] {
 		for (int32_t id = 0; id <= units.last(); ++id)
-			if (const uint32_t a = units.object(id)) h.at(id, inspect::object<Unit>(a));
+			if (const uint32_t a = inspect::address(units.object(id))) h.at(id, inspect::object<Unit>(a));
 	});
 	h("city_list", cities);
 	h.group("cities", [&] {
 		for (int32_t id = 0; id <= cities.last(); ++id)
-			if (const uint32_t a = cities.object(id)) h.at(id, inspect::object<City>(a));
+			if (const uint32_t a = inspect::address(cities.object(id))) h.at(id, inspect::object<City>(a));
 	});
 	h("tile_units", the_tile_units(memory));
 	h("trade_net", the_trade_net(memory));

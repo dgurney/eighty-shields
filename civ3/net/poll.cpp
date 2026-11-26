@@ -113,7 +113,7 @@ constexpr uint32_t host_frame = 0x34;
 void send_step_to_all(rc::Cpu& c) {
 	const MessageHead m = Frame(c).local<MessageHead>(host_frame);
 	direct_at<message_make>(c, host_frame, m, MessageKind::step, head_size, 0u, int32_t{to_all});
-	direct_at<civ3::net::message_send>(c, host_frame, static_cast<int32_t>(u32(to_all)), civ3::net::MessageHead(c, m.addr), static_cast<uint32_t>(guaranteed));
+	direct_at<civ3::net::message_send>(c, host_frame, static_cast<int32_t>(u32(to_all)), m, static_cast<uint32_t>(guaranteed));
 }
 
 // The steps' interval of the rules' times (biq::GameSetup's mp_base_time,
@@ -177,7 +177,7 @@ bool game_ending(const rc::Cpu& c) { return the_mp_object(c).game_end_running() 
 // The dialog that waits for a machine that has not replied (0x0047db00),
 // shown, and closed.
 bool wait_dialog_shown(rc::Cpu& c) { return civ3::direct<civ3::engine::window_shown>(c,
-	civ3::Window(c, screens::mp_wait_dialog(c).addr)) != 0; }
+	screens::mp_wait_dialog(c).as<civ3::Window>()) != 0; }
 void close_wait_dialog(rc::Cpu& c) { direct<wait_dialog_close>(c, screens::mp_wait_dialog(c)); }
 
 // This machine's go reply of the step, `step`, made where the poll makes its
@@ -199,7 +199,7 @@ void send_turn_end(rc::Cpu& c, MpObject self) {
 	const EndTurnMessage m = Frame(c).local<EndTurnMessage>(poll_frame);
 	direct_at<message_make>(c, poll_frame, m.head(), m.kind, u32(sizeof(EndTurnMessage::Layout)), 0u, int32_t{to_all});
 	m.player() = player;
-	direct_at<civ3::net::message_send>(c, poll_frame, static_cast<int32_t>(u32(to_host)), civ3::net::MessageHead(c, m.addr), static_cast<uint32_t>(guaranteed));
+	direct_at<civ3::net::message_send>(c, poll_frame, static_cast<int32_t>(u32(to_host)), m.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 	self.end_turn_step() = self.step();
 }
 
@@ -254,10 +254,10 @@ void latency_received(MpObject self, LatencyMessage m) {
 // The turn's begin (kind 0x13): MP_TURN_BEGIN shown.
 void turn_begin_received(rc::Cpu& c, MpObject self) {
 	self.turn_begun() = 1;
-	const Popup form(c, direct_at<ui::get_popup_form>(c, poll_frame).addr);
+	const Popup form = Popup(c, direct_at<ui::get_popup_form>(c, poll_frame));
 	const uint32_t flags = the_game(c).preferences() >> 15 & 0x4000;
-	direct_at<ui::popup_form_set_text>(c, poll_frame, form, gaddr<const char>(civ3::script_path(c).addr),
-	                                   gaddr<const char>(::source_literals::str_mp_turn_begin.ptr().addr), -1, 0, flags, 0);
+	direct_at<ui::popup_form_set_text>(c, poll_frame, form, civ3::script_path(c).ptr().as<const char>(),
+	                                   ::source_literals::str_mp_turn_begin.ptr().as<const char>(), -1, nullptr, flags, nullptr);
 	direct_at<ui::popup_show>(c, poll_frame, form, 0, 0);
 }
 
@@ -265,12 +265,12 @@ void turn_begin_received(rc::Cpu& c, MpObject self) {
 // setup's first free slot, with its id, and the layer's receive run; then a
 // shown wait dialog closed.
 void slot_joined_received(rc::Cpu& c, SlotJoinedMessage m) {
-	const uint32_t record = mp_player::record(c, u32(m.slot())).name().addr;
+	const gaddr<char> record = mp_player::record(c, u32(m.slot())).name().ptr();
 	const uint32_t id = mp_player::id_of(c, m.slot());
 	if (id) {
 		for (uint32_t k = 0; k < 8; ++k) {
 			if (mp_setup::slot_words(c)[0][k].get()) continue;
-			Bytes(c, mp_setup::slot_names(c)[k].addr).strcpy(Bytes(c, record));
+			civ3::bytes_of(mp_setup::slot_names(c)[k]).strcpy(Bytes(c, record));
 			mp_setup::slot_words(c)[0][k] = id;
 			mp_setup::slot_words(c)[1][k] = 1;
 			break;
@@ -290,7 +290,7 @@ void send_latency_of(rc::Cpu& c, MpObject self, int32_t ms, const int32_t* to) {
 	direct_at<message_make>(c, latency_frame, m.head(), m.kind, latency_frame, 0u, int32_t{to_all});
 	m.ms() = ms;
 	m.unknown_34() = -1;
-	if (to) direct_at<civ3::net::message_send>(c, latency_frame, static_cast<int32_t>(u32(*to)), civ3::net::MessageHead(c, m.addr), static_cast<uint32_t>(guaranteed));
+	if (to) direct_at<civ3::net::message_send>(c, latency_frame, static_cast<int32_t>(u32(*to)), m.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 	else send_to_all(c, latency_frame, self, m.head());
 }
 
@@ -401,53 +401,53 @@ void wait_dialog_build(rc::Cpu& c, MpWaitDialog self) {
 	// The surface of the pictures sits 0x2c4 below the entry esp
 	// (0x0047d955's frame), the calls under it.
 	constexpr uint32_t depth = 0x2d4, surface_at = 0x2c4;
-	const UiRect rect(c, self.rect().addr);
+	const UiRect rect = civ3::cast<UiRect>(c, self.rect());
 	self.rect()[0] = 0x32;
 	self.rect()[1] = 0x1f4;
 	self.rect()[2] = 0x15e;
 	self.rect()[3] = 0x244;
-	direct_at<engine::window_set_rect>(c, depth, self.form(), rect, gaddr<const char>{0}, 0x1000020,
-	                                  Window(c, the_main_screen(c).addr), Window(c, 0), engine::WindowFrameMetrics(c, 0));
-	const uint32_t surface = Frame(c).local<uint8_t>(surface_at).addr;
-	civ3::direct_at<civ3::engine::surface_construct>(c, depth, civ3::Surface(c, surface));
-	const uint32_t path =
+	direct_at<engine::window_set_rect>(c, depth, self.form(), rect, gaddr<const char>(nullptr), 0x1000020,
+	                                  the_main_screen(c).as<Window>(), Window::none(c), engine::WindowFrameMetrics::none(c));
+	const Surface surface = Frame(c).local<Surface>(surface_at);
+	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
+	const gaddr<char> path =
 	    direct_at<paths::scenario_resolve>(c, depth, the_scenario(c),
-	                                       gaddr<const char>(::civ3::source_literals::str_civilopedia_description_box.ptr().addr), true)
-	        .addr;
-	civ3::direct_at<civ3::engine::pcx_read>(c, depth, civ3::Surface(c, surface), path, 0, 0, 0x100, 1);
+	                                       ::civ3::source_literals::str_civilopedia_description_box.ptr().as<const char>(), true)
+	        ;
+	civ3::direct_at<civ3::engine::pcx_read>(c, depth, surface, path, Palette::none(c), 0, 0x100, 1);
 	// The button's three pictures, each 0x66 by 0x11 from x 1, a column of
 	// 0x67 apart.
 	for (uint32_t k = 0, x = 1; x < 0x136; ++k, x += 0x67)
-		direct_at<engine::sprite_copy_surface>(c, depth, self.drop_images()[k], Surface(c, surface),
+		direct_at<engine::sprite_copy_surface>(c, depth, self.drop_images()[k], surface,
 		                                       static_cast<int32_t>(x), 1, 0x66, 0x11, 1, 1);
-	civ3::direct_at<civ3::engine::surface_release>(c, depth, civ3::Surface(c, surface));
+	civ3::direct_at<civ3::engine::surface_release>(c, depth, surface);
 	if (self.player() != -1) {
-		const uint32_t text = civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
-			civ3::StringPool(c, civ3::the_text_buffer(c).addr),
-			Bytes(civ3::text_labels(c)).at<gaddr<const char>>(label_drop_player).get()).addr;
+		const gaddr<char> text = civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
+			civ3::the_text_buffer(c),
+			Bytes(civ3::text_labels(c)).at<gaddr<const char>>(label_drop_player).get());
 		const Sprite normal = self.drop_images()[0];
 		const int32_t w = normal.width(), h = normal.height();
 		const Button drop = self.drop();
 		direct_at<ui::button_create>(c, depth, drop, gaddr<const char>(text), 0, (300 - w) / 2, 0x46 - h, w, h,
-		                             gaddr<void>(self.addr), 0u);
-		drop.images()[0] = self.drop_images()[0].addr;
-		drop.images()[1] = self.drop_images()[1].addr;
-		drop.images()[2] = self.drop_images()[2].addr;
+		                             self.ptr(), 0u);
+		drop.images()[0] = self.drop_images()[0];
+		drop.images()[1] = self.drop_images()[1];
+		drop.images()[2] = self.drop_images()[2];
 		const DrawingFont font = ui::font_get_at(c, depth, 0xe, 0, 0);
 		civ3::direct_at<civ3::engine::surface_set_font>(c, depth,
-			civ3::Surface(c, drop.control().form().surface().addr), font,
+			drop.control().form().surface(), font,
 			civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0));
-		::civ3::Window(c, drop.addr).refresh_at(c, depth);
+		drop.as<::civ3::Window>().refresh_at(c, depth);
 		drop.control().form().window().close_at(c, depth);
 	}
 	self.unknown_ce4() = 0;
 	self.opened_at() = platform::timer::milliseconds(c);
-	civ3::direct_at<civ3::engine::surface_destruct>(c, depth, civ3::Surface(c, surface));
+	civ3::direct_at<civ3::engine::surface_destruct>(c, depth, surface);
 }
 
 void game_poll(rc::Cpu& c, MpObject self) {
 	if (net_globals::quit_game(c).get() || self.resynching()) return;
-	for (MessageHead m(c, direct<civ3::net::message_next>(c, static_cast<uint8_t>(0)).addr); m; m = MessageHead(c, direct<civ3::net::message_next>(c, static_cast<uint8_t>(0)).addr)) {
+	for (MessageHead m = MessageHead(c, direct<civ3::net::message_next>(c, static_cast<uint8_t>(0))); m; m = MessageHead(c, direct<civ3::net::message_next>(c, static_cast<uint8_t>(0)))) {
 		// A go reply not to this machine closes the wait dialog (mp_local_id,
 		// 0x0049a340's, inlined).
 		if (wait_dialog_shown(c) && m.kind() == MessageKind::go_reply &&
@@ -460,26 +460,26 @@ void game_poll(rc::Cpu& c, MpObject self) {
 			if (host(c)) direct_at<host_go>(c, poll_frame, the_mp_players(c));
 			else client_go(c, self);
 			break;
-		case MessageKind::go_reply: go_reply_received(c, self, GoReplyMessage(c, m.addr)); break;
+		case MessageKind::go_reply: go_reply_received(c, self, m.as<GoReplyMessage>()); break;
 		case MessageKind::end_turn: direct_at<turn_end_received>(c, poll_frame, the_mp_players(c), m); break;
 		case MessageKind::turn_begin: turn_begin_received(c, self); break;
-		case MessageKind::latency: latency_received(self, LatencyMessage(c, m.addr)); break;
+		case MessageKind::latency: latency_received(self, m.as<LatencyMessage>()); break;
 		case MessageKind::chat:
 			direct_at<ui::message_log_add_chat>(c, poll_frame, civ3::the_main_gui(c),
-			                                    gaddr<const char>(ChatMessage(c, m.addr).text().addr),
-			                                    ChatMessage(c, m.addr).player().get());
+			                                    m.as<ChatMessage>().text().ptr().as<const char>(),
+			                                    m.as<ChatMessage>().player().get());
 			break;
-		case MessageKind::audience: direct_at<audience_received>(c, poll_frame, self, AudienceMessage(c, m.addr)); break;
+		case MessageKind::audience: direct_at<audience_received>(c, poll_frame, self, m.as<AudienceMessage>()); break;
 		case MessageKind::audience_reply:
-			direct_at<audience_reply_received>(c, poll_frame, self, AudienceReplyMessage(c, m.addr));
+			direct_at<audience_reply_received>(c, poll_frame, self, m.as<AudienceReplyMessage>());
 			break;
 		case MessageKind::kind_51: break;
-		case MessageKind::pause: direct_at<pause_received>(c, poll_frame, self, PauseMessage(c, m.addr)); break;
+		case MessageKind::pause: direct_at<pause_received>(c, poll_frame, self, m.as<PauseMessage>()); break;
 		case MessageKind::resynch:
-			direct_at<apply_resynch>(c, poll_frame, self, ResynchMessage(c, m.addr));
+			direct_at<apply_resynch>(c, poll_frame, self, m.as<ResynchMessage>());
 			net_globals::turn_waiting(c) = 1;
 			break;
-		case MessageKind::slot_joined: slot_joined_received(c, SlotJoinedMessage(c, m.addr)); break;
+		case MessageKind::slot_joined: slot_joined_received(c, m.as<SlotJoinedMessage>()); break;
 		default: {
 			// Held until its step: of a kind past the setup's while not
 			// paused, and the step's and a player's elimination's whatever.
@@ -490,7 +490,7 @@ void game_poll(rc::Cpu& c, MpObject self) {
 			}
 		}
 		}
-		if (multiplayer(c)) direct_at<civ3::net::message_return>(c, poll_frame, civ3::gaddr<civ3::net::MessageHead>(m.addr));
+		if (multiplayer(c)) direct_at<civ3::net::message_return>(c, poll_frame, m.ptr().as<civ3::net::MessageHead>());
 	}
 	if (game_ending(c) || self.fighting()) return;
 	direct<play_animations>(c, self);
@@ -506,17 +506,17 @@ void game_poll(rc::Cpu& c, MpObject self) {
 		direct<ui::main_gui_draw_players_panel>(c, civ3::the_main_gui(c));
 	if (paused(c)) return;
 	if (direct<check_replies>(c, self) && !waiting(c)) {
-		for (MessageHead m(c, direct<queue_take>(c, self.queue(), u32(self.step()))); m;
-		     m = MessageHead(c, direct<queue_take>(c, self.queue(), u32(self.step())))) {
+		for (MessageHead m = direct<queue_take>(c, self.queue(), u32(self.step())); m;
+		     m = direct<queue_take>(c, self.queue(), u32(self.step()))) {
 			if (!multiplayer(c)) continue;
-			civ3::direct_at<civ3::net::handle_message>(c, 0, civ3::MpObject(c, self.addr),
-				civ3::net::MessageHead(c, m.addr));
+			civ3::direct_at<civ3::net::handle_message>(c, 0, self,
+				m);
 			if (game_ending(c)) return;
 			if (!multiplayer(c)) continue;
 			// A block of the queue's own read from a save holds no buffer of
 			// the layer's (0x00468d1a).
-			if (m.buffer()) direct<civ3::net::message_return>(c, civ3::gaddr<civ3::net::MessageHead>(m.addr));
-			else direct<crt::operator_delete>(c, gaddr<void>(m.addr));
+			if (m.buffer()) direct<civ3::net::message_return>(c, m.ptr().as<civ3::net::MessageHead>());
+			else direct<crt::operator_delete>(c, m.ptr());
 		}
 		if (multiplayer(c) && !self.fought()) direct<fight_attacks>(c, self, false);
 	}
@@ -558,7 +558,7 @@ void game_poll(rc::Cpu& c, MpObject self) {
 		send_turn_end(c, self);
 	}
 	if (game_type(c) == 1)
-		direct_at<ui::main_screen_select_unit>(c, 0, the_main_screen(c), 0u, 0u);
+		direct_at<ui::main_screen_select_unit>(c, 0, the_main_screen(c), Unit::none(c), 0u);
 	end_step(c, self);
 }
 
@@ -583,8 +583,8 @@ void open_pending_diplomacy(rc::Cpu& c, MpObject self) {
 	const MpPendingDeal deal = self.pending_deal();
 	if (self.deferred_popup() & MpObject::deferred_400) return;
 	if (!deal.open() || !screens_free(c, 0, self, 1, 1)) return;
-	const uint32_t theirs = deal.their_offers().head().get() ? deal.their_offers().addr : 0;
-	const uint32_t ours = deal.our_offers().head().get() ? deal.our_offers().addr : 0;
+	const TripleList theirs = deal.their_offers().head().get() ? deal.their_offers() : TripleList::none(c);
+	const TripleList ours = deal.our_offers().head().get() ? deal.our_offers() : TripleList::none(c);
 	direct<ui::diplomacy_form_do_diplomacy>(c, screens::diplomacy_form(c), deal.message(), deal.arg(),
 	                                        deal.civ(), deal.no_audience(), deal.meeting(), deal.their_proposal(), ours,
 	                                        theirs);
@@ -609,8 +609,8 @@ void check_draws(rc::Cpu& c, MpObject self, int32_t step, int32_t draw, int32_t 
 		self.draw_kept()[u32(at)] = 1;
 		return;
 	}
-	const auto set_text = [&](uint32_t popup, uint32_t key) {
-		set_base_script_text(c, depth, Popup(c, popup), key);
+	const auto set_text = [&](Popup popup, gaddr<const char> key) {
+		set_base_script_text(c, depth, popup, key);
 	};
 	for (int32_t k = 1; k <= 8; ++k) {
 		if (k == player) continue;
@@ -621,22 +621,22 @@ void check_draws(rc::Cpu& c, MpObject self, int32_t step, int32_t draw, int32_t 
 		// (MP_CLIENT_RESYNCH); either ends its game's run.
 		self.resynching() = 1;
 		if (direct_at<is_multiplayer_host>(c, depth)) {
-			const uint32_t path = Frame(c).local<uint8_t>(path_at).addr;
+			const gaddr<char> path = Frame(c).local<uint8_t>(path_at).ptr().as<char>();
 			const std::string folder = platform::file::current_directory(c);
 			if (folder.size() < 0x104) {
 				Bytes(c, path).strcpy(folder.c_str());
 			}
-			Bytes(c, path).strcat(Bytes(c, ::civ3::source_literals::str_backslash.ptr().addr));
-			Bytes(c, path).strcat(Bytes(c, ::civ3::source_literals::str_resynch_save.ptr().addr));
+			Bytes(c, path).strcat(Bytes(c, ::civ3::source_literals::str_backslash.ptr()));
+			Bytes(c, path).strcat(Bytes(c, ::civ3::source_literals::str_resynch_save.ptr()));
 			direct_at<pump>(c, depth, self);
-			direct_at<save::save_game>(c, depth, gaddr<const char>(path), true, gaddr<const uint8_t>(0));
+			direct_at<save::save_game>(c, depth, path, true, gaddr<const uint8_t>(nullptr));
 			self.resynching() = 0;
 			net_globals::turn_waiting(c) = 1;
 			the_mp_object(c).game_end_running() = 1;
 			const GamePopup popup = Frame(c).local<GamePopup>(host_popup_at);
 			ui::construct_game_popup(c, depth, popup);
-			set_text(popup.addr, ::source_literals::str_mp_resynch.ptr().addr);
-			direct_at<ui::popup_show>(c, depth, Popup(c, popup.addr), 0, 0);
+			set_text(popup.as<Popup>(), ::source_literals::str_mp_resynch.ptr());
+			direct_at<ui::popup_show>(c, depth, popup.as<Popup>(), 0, 0);
 			net_globals::quit_game(c) = 1;
 			net_globals::back_to_menu(c) = 1;
 			ui::destroy_game_popup(c, depth, popup);
@@ -644,8 +644,8 @@ void check_draws(rc::Cpu& c, MpObject self, int32_t step, int32_t draw, int32_t 
 			the_mp_object(c).game_end_running() = 1;
 			const GamePopup popup = Frame(c).local<GamePopup>(client_popup_at);
 			ui::construct_game_popup(c, depth, popup);
-			set_text(popup.addr, ::source_literals::str_mp_client_resynch.ptr().addr);
-			direct_at<ui::popup_show>(c, depth, Popup(c, popup.addr), 0, 0);
+			set_text(popup.as<Popup>(), ::source_literals::str_mp_client_resynch.ptr());
+			direct_at<ui::popup_show>(c, depth, popup.as<Popup>(), 0, 0);
 			net_globals::quit_game(c) = 1;
 			net_globals::back_to_menu(c) = 1;
 			ui::destruct_game_popup<check_draws_inlines>(c, depth, popup);
@@ -679,7 +679,7 @@ void host_poll(rc::Cpu& c, MpPlayers self) {
 			                        int32_t{to_all});
 			m.player() = i;
 			m.head().due_step() = u32(step + 3);
-			direct_at<civ3::net::message_send>(c, host_frame, static_cast<int32_t>(u32(slot_of(c, host_frame, i))), civ3::net::MessageHead(c, m.addr), static_cast<uint32_t>(guaranteed));
+			direct_at<civ3::net::message_send>(c, host_frame, static_cast<int32_t>(u32(slot_of(c, host_frame, i))), m.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 			direct_at<send_step_delay>(c, host_frame, the_mp_object(c), i);
 			self.turn_player() = i;
 			self.turn_begun() = i;
@@ -707,7 +707,7 @@ void host_poll(rc::Cpu& c, MpPlayers self) {
 }
 
 void host_go(rc::Cpu& c, MpPlayers self) {
-	platform::process::debug_output(c, ::source_literals::str_go_received.ptr().addr);
+	platform::process::debug_output(c, civ3::to_platform(::source_literals::str_go_received.ptr()));
 	self.gos() += 1;
 	if (self.gos() == machine_count(c)) {
 		const MpObject mp = the_mp_object(c);
@@ -744,7 +744,7 @@ void turn_end_received(rc::Cpu& c, MpPlayers self, MessageHead message) {
 	}
 	if (game_type(c) != 0) return;
 	// The player's byte, past the nine where the original's index takes it.
-	const int32_t player = EndTurnMessage(c, message.addr).player();
+	const int32_t player = message.as<EndTurnMessage>().player();
 	Field<uint8_t> ended = self.turn_ended()[u32(player)];
 	if (ended) return;
 	ended = 1;
@@ -754,7 +754,7 @@ void turn_end_received(rc::Cpu& c, MpPlayers self, MessageHead message) {
 
 void send_message_to_all(rc::Cpu& c, MpObject self, MessageHead message) {
 	if (self.started() || sent_before_start(message.kind()))
-		direct<civ3::net::message_send>(c, static_cast<int32_t>(u32(to_all)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
+		direct<civ3::net::message_send>(c, static_cast<int32_t>(u32(to_all)), message, static_cast<uint32_t>(guaranteed));
 }
 
 void weigh_players(rc::Cpu& c, MpObject self) {

@@ -52,7 +52,7 @@ struct GameFile {
 GameFile read_file(Context& ctx, std::string_view path) {
 	const ScratchString name(ctx, path), mode(ctx, "rb");
 	const gaddr<CrtFile> f = direct<crt::fopen>(ctx, name.ptr(), mode.ptr());
-	if (!f.addr) return {};
+	if (!f) return {};
 	direct<crt::fseek>(ctx, f, 0, 2);
 	const int32_t size = direct<crt::ftell>(ctx, f);
 	direct<crt::fseek>(ctx, f, 0, 0);
@@ -60,7 +60,7 @@ GameFile read_file(Context& ctx, std::string_view path) {
 	const uint32_t got = direct<crt::fread>(ctx, buffer.mut_ptr().as<void>(), 1u, static_cast<uint32_t>(size), f);
 	direct<crt::fclose>(ctx, f);
 	GameFile out{true, {}};
-	const Bytes bytes(ctx, buffer.ptr().addr);
+	const Bytes bytes(ctx, buffer.ptr());
 	out.bytes.reserve(got);
 	for (uint32_t i = 0; i < got; ++i) out.bytes += static_cast<char>(bytes.at<uint8_t>(i).get());
 	return out;
@@ -69,9 +69,9 @@ GameFile read_file(Context& ctx, std::string_view path) {
 bool write_file(Context& ctx, std::string_view path, std::string_view bytes) {
 	const ScratchString name(ctx, path), mode(ctx, "wb"), body(ctx, bytes);
 	const gaddr<CrtFile> f = direct<crt::fopen>(ctx, name.ptr(), mode.ptr());
-	if (!f.addr) return false;
+	if (!f) return false;
 	const uint32_t written = bytes.empty() ? 0u
-	    : direct<crt::fwrite>(ctx, body.ptr().as<const void>(), 1u, static_cast<uint32_t>(bytes.size()), f);
+	    : direct<crt::fwrite>(ctx, body.ptr(), 1u, static_cast<uint32_t>(bytes.size()), f);
 	return direct<crt::fclose>(ctx, f) == 0 && written == bytes.size();
 }
 
@@ -130,7 +130,7 @@ void test_prefs_reads(Harness& h) {
 	const KeptFile kept(ctx, ini);
 	const auto read_text = [&](std::string_view key, std::string_view value) {
 		const ScratchString k(ctx, key), v(ctx, value);
-		return std::string(Bytes(ctx, direct<prefs::read_string>(ctx, k.ptr(), v.ptr(), 0).addr).str());
+		return std::string(Bytes(ctx, direct<prefs::read_string>(ctx, k.ptr(), v.ptr(), 0)).str());
 	};
 	const auto read_number = [&](std::string_view key, int32_t value) {
 		const ScratchString k(ctx, key);
@@ -211,7 +211,7 @@ void test_dataio_read(Harness& h) {
 	h.load_save("saves/rome_multiplayer.SAV");
 	constexpr uint32_t size = 16;
 	const ScratchString bytes(ctx, 0x40);
-	const Bytes b(ctx, bytes.ptr().addr);
+	const Bytes b(ctx, bytes.ptr());
 	const ScratchView<DataIO> storage(ctx);
 	const DataIO io = direct<engine::dataio_construct>(ctx, storage.view());
 	io.fourcc() = 0x54494e55; // "UNIT"
@@ -228,8 +228,8 @@ void test_dataio_read(Harness& h) {
 		return r.add("block", block);
 	};
 	const auto set_block = [&](uint32_t at) {
-		direct<engine::dataio_set_block>(ctx, io, gaddr<void>(bytes.ptr().addr + at),
-		                                 gaddr<void>(bytes.ptr().addr + at + size - 4), 4u);
+		direct<engine::dataio_set_block>(ctx, io, (bytes.ptr() + static_cast<int32_t>(at)).as<void>(),
+		                                 (bytes.ptr() + static_cast<int32_t>(at + size - 4)).as<void>(), 4u);
 	};
 	set_block(0x20);
 	io.last_error() = 0;
@@ -284,7 +284,7 @@ void test_dcl(Harness& h) {
 		direct<save::temp_file_destruct>(ctx, temp.view());
 		const GameFile out = read_file(ctx, unpacked_path);
 		h.check("decompress_file", "0x005f76c0", "pedia_icons", Record()
-		        .add("to_out", r.addr == unpacked.ptr().addr).add("same", out.bytes == plain.bytes));
+		        .add("to_out", r == unpacked.ptr()).add("same", out.bytes == plain.bytes));
 	}
 	// A saved game compressed as save_game compresses one, with the custom
 	// names a player typed on the new game's screen (Player 0x10fc on),
@@ -323,7 +323,7 @@ void test_dcl(Harness& h) {
 		const std::string temp_name(temp->name().get());
 		const GameFile left = read_file(ctx, temp_name);
 		direct<save::temp_file_destruct>(ctx, temp.view());
-		h.check("explode", "0x00649400", "cut_short", Record().add("to_path", r.addr == cut.ptr().addr)
+		h.check("explode", "0x00649400", "cut_short", Record().add("to_path", r == cut.ptr())
 		        .add("out_made", exists(ctx, cut_out)).add("temp_size", static_cast<uint32_t>(left.bytes.size()))
 		        .hex("temp_hash", fnv1a(left.bytes)).add("temp_removed", !exists(ctx, temp_name)));
 		remove_file(ctx, cut_path);
@@ -362,13 +362,13 @@ void test_mapped_files(Harness& h) {
 	const ScratchView<MappedFile> storage(ctx);
 	const MappedFile file = direct<engine::mapped_file_construct>(ctx, storage.view());
 	const gaddr<uint8_t> view = direct<engine::mapped_file_open>(ctx, file, name.ptr(), 1u);
-	h.require(view.addr != 0, "The file maps");
+	h.require(view != 0, "The file maps");
 	const uint32_t first_handle = file.handle();
 	const uint32_t size = file.file_size();
-	const uint8_t first_byte = Bytes(ctx, view.addr).at<uint8_t>(0);
+	const uint8_t first_byte = Bytes(ctx, view).at<uint8_t>(0);
 	direct<engine::mapped_file_close>(ctx, file);
 	const uint32_t closed_handle = file.handle();
-	h.require(direct<engine::mapped_file_open>(ctx, file, name.ptr(), 1u).addr != 0, "The file maps again");
+	h.require(direct<engine::mapped_file_open>(ctx, file, name.ptr(), 1u) != 0, "The file maps again");
 	const uint32_t second_handle = file.handle();
 	direct<engine::mapped_file_close>(ctx, file);
 	h.check("mapped_file_open", "0x0062aee0", "existing", Record().add("size", size).add("first_byte", first_byte));
@@ -376,8 +376,8 @@ void test_mapped_files(Harness& h) {
 	        .hex("closed_handle", closed_handle));
 	// Made at 0x20 bytes over the file of 0x123.
 	const gaddr<uint8_t> made = direct<engine::mapped_file_create>(ctx, file, name.ptr(), 0x20u, 1u);
-	h.require(made.addr != 0, "The file is made");
-	Bytes(ctx, made.addr).at<uint8_t>(0) = 'N';
+	h.require(made != 0, "The file is made");
+	Bytes(ctx, made).at<uint8_t>(0) = 'N';
 	direct<engine::mapped_file_close>(ctx, file);
 	const GameFile after = read_file(ctx, path);
 	h.check("mapped_file_create", "0x0062afa0", "over_longer", Record()
@@ -474,12 +474,12 @@ void test_save_play_time(Harness& h) {
 	const ScratchString name(ctx, path);
 	const Game game = the_game(ctx);
 	const uint32_t before = game.play_time();
-	const uint32_t first = direct<save::save_game>(ctx, name.ptr(), false, gaddr<const uint8_t>(0u));
+	const uint32_t first = direct<save::save_game>(ctx, name.ptr(), false, gaddr<const uint8_t>(nullptr));
 	const uint32_t after_first = game.play_time();
 	// The tick count of the last save ahead of the clock, as after a save
 	// on a machine whose clock has wrapped round since.
 	game.ticks_at_save() = 0xffffffffu;
-	const uint32_t second = direct<save::save_game>(ctx, name.ptr(), false, gaddr<const uint8_t>(0u));
+	const uint32_t second = direct<save::save_game>(ctx, name.ptr(), false, gaddr<const uint8_t>(nullptr));
 	const uint32_t after_second = game.play_time();
 	// The second save adds the ticks from 0xffffffff to its own stamp, which
 	// is wherever the clock is after the cases before: what it adds beyond
@@ -514,8 +514,8 @@ void test_high_scores(Harness& h) {
 	direct<hall_of_fame::scores_read>(ctx, hall.view());
 	std::string names;
 	int32_t n = 0;
-	for (uint32_t e = hall->scores().first().get(); e; e = HighScore(ctx, e).next().get()) {
-		const HighScore s(ctx, e);
+	for (HighScore e = *hall->scores().first(); e; e = *e.next()) {
+		const HighScore s = e;
 		names += std::string(s.name().get()) + "/" + std::to_string(s.score().get()) + ";";
 		++n;
 	}
@@ -554,9 +554,9 @@ void test_file_dialogs(Harness& h) {
 		answer_dialog(guest);
 		const gaddr<char> chosen = save ? direct<file_dialog::save>(ctx, dialog, true, 1u)
 		                                : direct<file_dialog::open>(ctx, dialog, true, 1u);
-		h.check(function, address, "chosen_name", Record().add("chosen", chosen.addr != 0)
-		        .add("result", chosen.addr ? Bytes(ctx, chosen.addr).str() : std::string_view())
-		        .add("is_title", chosen.addr == dialog.title().addr)
+		h.check(function, address, "chosen_name", Record().add("chosen", chosen != 0)
+		        .add("result", chosen ? Bytes(ctx, chosen).str() : std::string_view())
+		        .add("is_title", chosen == dialog.title().ptr())
 		        .add("title", dialog.title().get()).add("file", dialog.file().get()));
 		direct<file_dialog::destruct>(ctx, dialog);
 	};
@@ -582,7 +582,7 @@ void test_save_dialog(Harness& h) {
 	net::net_globals::turn_waiting(ctx) = 0;
 	const GameFile saved = read_file(ctx, guest);
 	const ScratchString key(ctx, "Latest Save"), none(ctx, "none");
-	const std::string latest(Bytes(ctx, direct<prefs::read_string>(ctx, key.ptr(), none.ptr(), 0).addr).str());
+	const std::string latest(Bytes(ctx, direct<prefs::read_string>(ctx, key.ptr(), none.ptr(), 0)).str());
 	remove_file(ctx, guest);
 	h.check("save_game_dialog", "0x00592c50", "players_turn", Record()
 	        .add("size_nonzero", !saved.bytes.empty()).add("compressed", saved.bytes.substr(0, 4) != "CIV3")
@@ -696,7 +696,7 @@ void test_version_read(Harness& h) {
 		          "The record can be written");
 		const ScratchString name(ctx, path), mode(ctx, "rb");
 		const gaddr<CrtFile> f = direct<crt::fopen>(ctx, name.ptr(), mode.ptr());
-		h.require(f.addr != 0, "The record can be read");
+		h.require(f != 0, "The record can be read");
 		const ScratchView<BiqVersion> v(ctx);
 		direct<biq::reset_version>(ctx, v.view());
 		direct<biq::read_version>(ctx, v.view(), f);
@@ -777,7 +777,7 @@ void test_load_file(Harness& h) {
 	const auto load = [&](std::string_view bytes, uint32_t word0, uint32_t word1) {
 		h.require(write_file(ctx, path, bytes), "The scenario file can be written");
 		const ScratchString mask(ctx, std::string(20, '\0'));
-		const Bytes m(ctx, mask.ptr().addr);
+		const Bytes m(ctx, mask.ptr());
 		m.at<uint32_t>(0) = word0;
 		m.at<uint32_t>(4) = word1;
 		return direct<biq::load_file>(ctx, s, name.ptr(), mask.ptr().as<const uint32_t>());
@@ -856,8 +856,8 @@ void test_scenario_lists(Harness& h) {
 		                         .add("bix_count", scenario_bix_files(ctx).count().get()).add("bix_players", players);
 		h.check("scenario_lists_fill", "0x0059dd50", "players_files", lists);
 		const Scenario s = the_scenario(ctx);
-		direct<engine::window_create>(ctx, screen.form(), 0, 0, s.screen_width().get(), s.screen_height().get(), 0u, 0u,
-		                              Window(ctx, 0), Window(ctx, 0), engine::WindowFrameMetrics(ctx, 0));
+		direct<engine::window_create>(ctx, screen.form(), 0, 0, s.screen_width().get(), s.screen_height().get(), nullptr, 0u,
+		                              Window::none(ctx), Window::none(ctx), engine::WindowFrameMetrics::none(ctx));
 		direct<ui::scenario_screen_make_buttons>(ctx, screen);
 		direct<scenario_list::show>(ctx, screen);
 		h.check("scenario_screen_list", "0x0059d220", "latest_in_other_case", Record()
@@ -874,7 +874,7 @@ void test_scenario_lists(Harness& h) {
 		direct<ui::scenario_screen_load_labels>(ctx, screen);
 		direct<ui::scenario_screen_load_art>(ctx, screen);
 		const Scenario s = the_scenario(ctx);
-		direct<engine::window_create>(ctx, screen.form(), 0, 0, s.screen_width().get(), s.screen_height().get(), 0u, 0u,
+		direct<engine::window_create>(ctx, screen.form(), 0, 0, s.screen_width().get(), s.screen_height().get(), nullptr, 0u,
 		                              Window(ctx, 0), Window(ctx, 0), engine::WindowFrameMetrics(ctx, 0));
 		direct<ui::scenario_screen_make_buttons>(ctx, screen);
 		direct<scenario_list::show>(ctx, screen);
@@ -949,7 +949,7 @@ void test_write_rules(Harness& h) {
 	const std::string path = R"(Saves\RuleTest\rule-rules.biq)";
 	const ScratchString name(ctx, path);
 	const ScratchString mask(ctx, std::string(20, '\0'));
-	Bytes(ctx, mask.ptr().addr).at<uint32_t>(0) = UINT32_MAX;
+	Bytes(ctx, mask.ptr()).at<uint32_t>(0) = UINT32_MAX;
 	const int32_t r = direct<biq::write_file>(ctx, s, name.ptr(), mask.mut_ptr().as<uint32_t>());
 	const GameFile written = read_file(ctx, path);
 	remove_file(ctx, path);

@@ -3,6 +3,7 @@
 #include "civ3/engine/native/timer.h"
 #include "civ3/engine/native/snippets.h"
 #include "civ3/ui/native/game_menu.h"
+#include "civ3/ui/context_menu.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/engine/native/timer.h"
 #include "civ3/net/layer_globals.h"
@@ -119,11 +120,11 @@ void key_down(rc::Cpu& c, MpObject self, int32_t ch, int32_t key) {
 	int32_t character = static_cast<int32_t>(crt::to_upper(u32(vk >= 'A' && vk <= 'Z' ? vk : ch)));
 	if (!shift) character = static_cast<int32_t>(crt::to_lower(u32(character)));
 	if (shift_down(c, depth) && screens::menu_scroll(c).paged())
-		direct_at<ui::right_click_menu_flip_scroll>(c, depth, screens::right_click_menu(c).addr);
+		direct_at<ui::right_click_menu_flip_scroll>(c, depth, screens::right_click_menu(c).as<ContextMenu>());
 	const MainScreen screen = the_main_screen(c);
-	const Form screen_form(c, civ3::the_main_screen(c).addr);
-	const MainGui gui(c, civ3::the_main_gui(c).addr);
-	const Form gui_form(c, civ3::the_main_gui(c).addr);
+	const Form screen_form = civ3::the_main_screen(c).as<Form>();
+	const MainGui gui = civ3::the_main_gui(c);
+	const Form gui_form = civ3::the_main_gui(c).as<Form>();
 	const Game game = the_game(c);
 	const auto multiplayer = [&] { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) != 0; };
 	if (vk == 0x1b) {
@@ -142,7 +143,7 @@ void key_down(rc::Cpu& c, MpObject self, int32_t ch, int32_t key) {
 	const auto send_command = [&](uint32_t command) {
 		direct_at<send_unit_command>(c, depth, self, current_unit(c).id().get(), command);
 	};
-	const auto issue = [&](uint32_t command, uint32_t unit = 0) {
+	const auto issue = [&](uint32_t command, gaddr<Unit> unit = nullptr) {
 		direct_at<ui::main_screen_issue_command>(c, depth, screen, command, Unit(c, unit));
 	};
 	// The turn's end sent to the host, as mp_send_end_turn sends it, where
@@ -158,9 +159,9 @@ void key_down(rc::Cpu& c, MpObject self, int32_t ch, int32_t key) {
 		self.turn_begun() = 0;
 		const EndTurnMessage message = make_in_frame<EndTurnMessage>(c);
 		message.player() = screen_player(c);
-		direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(u32(to_host)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
+		direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(u32(to_host)), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 		self.end_turn_step() = self.step().get();
-		if (game_type(c) == game_type_1) direct_at<ui::main_screen_select_unit>(c, depth, screen, 0u, 0u);
+		if (game_type(c) == game_type_1) direct_at<ui::main_screen_select_unit>(c, depth, screen, Unit::none(c), 0u);
 	};
 	int32_t direction = 0;
 	switch (vk) {
@@ -173,12 +174,12 @@ void key_down(rc::Cpu& c, MpObject self, int32_t ch, int32_t key) {
 		if (direct_at<engine::window_shown>(c, depth, window)) {
 			direct_at<engine::timer_stop>(c, depth, notice.timer());
 			direct_at<ui::window_close>(c, depth, window);
-			if (const uint32_t companion = window.companion()) Window(c, companion).close_at(c, depth);
+			if (const Window companion = *window.companion()) companion.close_at(c, depth);
 			notice.flags() |= 1;
 		} else {
 			const gaddr<Popup> active = direct_at<ui::get_popup_form>(c, depth);
-			if (direct_at<engine::window_shown>(c, depth, Window(c, active.addr)))
-				direct_at<ui::popup_reset>(c, depth, Popup(c, direct_at<ui::get_popup_form>(c, depth).addr));
+			if (direct_at<engine::window_shown>(c, depth, Window(c, active.as<Window>())))
+				direct_at<ui::popup_reset>(c, depth, Popup(c, direct_at<ui::get_popup_form>(c, depth)));
 			else
 				end_turn(true);
 		}
@@ -197,13 +198,13 @@ void key_down(rc::Cpu& c, MpObject self, int32_t ch, int32_t key) {
 		if (screen.main_gui_open()) {
 			direct_at<ui::main_gui_close>(c, depth, gui, uint8_t{0});
 		} else {
-			for (const uint32_t panel : {screens::turn_panel_1(c).addr, screens::turn_panel_2(c).addr, screens::turn_panel_3(c).addr})
-				::civ3::Window(c, panel).open_at(c, depth, 0);
+			for (const Form panel : {screens::turn_panel_1(c), screens::turn_panel_2(c), screens::turn_panel_3(c)})
+				panel.as<Window>().open_at(c, depth, 0);
 			if (!screen.main_gui_open()) {
 				screen.main_gui_open() = 1;
-				::civ3::Window(c, gui.addr).refresh_at(c, depth);
+				gui.as<::civ3::Window>().refresh_at(c, depth);
 			} else {
-				direct_at<ui::window_open>(c, depth, Window(c, gui.addr), 0u);
+				direct_at<ui::window_open>(c, depth, gui.as<Window>(), 0u);
 			}
 		}
 		break;
@@ -296,19 +297,20 @@ void key_down(rc::Cpu& c, MpObject self, int32_t ch, int32_t key) {
 	case 'D':
 		if (ctrl || !current_unit(c) || !strategy(settler_strategy))
 			direct_at<ui::diplomacy_form_do_diplomacy>(c, depth, screens::diplomacy_form(c), -1, 0, -1,
-			                                           uint8_t{1}, uint8_t{0}, uint8_t{0}, 0u, 0u);
+			                                           uint8_t{1}, uint8_t{0}, uint8_t{0}, TripleList::none(c),
+			                                           TripleList::none(c));
 		else
 			send_command(0x40000200);
 		break;
 	case 'E':
-		if (capital()) direct_at<ui::espionage_screen_open>(c, depth, screens::espionage_screen(c).addr, -1);
+		if (capital()) direct_at<ui::espionage_screen_open>(c, depth, screens::espionage_screen(c).as<ui::EspionageState>(), -1);
 		break;
 	case 'F':
 		if (current_unit(c) && strategy(settler_strategy)) send_command(0x40000080);
 		break;
 	case 'G':
 		if (ctrl) issue(0x40008000);
-		else direct_at<main_screen::confirm_revolution>(c, depth, gaddr<void>(screen.addr));
+		else direct_at<main_screen::confirm_revolution>(c, depth, screen.ptr());
 		break;
 	case 'H': case 'h':
 		if (ctrl) {
@@ -410,10 +412,10 @@ void key_down(rc::Cpu& c, MpObject self, int32_t ch, int32_t key) {
 		if (!u) break;
 		int32_t capacity = type_of(c, u).capacity();
 		if (direct_at<units::has_ability>(c, depth, u, extra_capacity_ability) &&
-		    direct_at<players::count_wonders_with_small_flag>(c, depth, civ3::player(c, u32(u.owner())), 4u, City(c, 0u)) > 0)
+		    direct_at<players::count_wonders_with_small_flag>(c, depth, civ3::player(c, u32(u.owner())), 4u, City::none(c)) > 0)
 			capacity = static_cast<int32_t>(u32(type_of(c, u).capacity()) + 1);
 		if (capacity < 1 || direct_at<units::has_ability>(c, depth, current_unit(c), extra_capacity_ability))
-			issue(0x10000001, current_unit(c).addr);
+			issue(0x10000001, current_unit(c).ptr());
 		else
 			send_command(0x10000002);
 		break;
@@ -440,7 +442,7 @@ void key_down(rc::Cpu& c, MpObject self, int32_t ch, int32_t key) {
 		}
 		break;
 	case 'q':
-		if (ctrl) direct_at<main_screen::retire>(c, depth, gaddr<void>(screen.addr));
+		if (ctrl) direct_at<main_screen::retire>(c, depth, screen);
 		break;
 	case 'r':
 		if (ctrl) {
@@ -452,7 +454,7 @@ void key_down(rc::Cpu& c, MpObject self, int32_t ch, int32_t key) {
 			issue(0x30000002);
 			break;
 		}
-		send_command(static_cast<uint8_t>(::civ3::Tile(c, tile_of(c, depth, current_unit(c)).addr).has_road_at(c, depth, 0))
+		send_command(static_cast<uint8_t>(tile_of(c, depth, current_unit(c)).has_road_at(c, depth, 0))
 		                 ? 0x20000008
 		                 : 0x20000004);
 		break;
@@ -494,14 +496,14 @@ void chat(rc::Cpu& c, MpObject self) {
 	constexpr uint32_t depth = 0x240;
 	constexpr uint32_t line_limit = 200;
 	if (self.game_end_running()) return;
-	const GamePopup popup(c, direct_at<crt::operator_new>(c, depth, uint32_t{sizeof(GamePopupLayout)}).addr);
-	if (popup.addr) ui::construct_game_popup(c, depth, popup);
-	net_globals::mp_popup(c).set(popup.addr);
+	const GamePopup popup = GamePopup(c, direct_at<crt::operator_new>(c, depth, uint32_t{sizeof(GamePopupLayout)}).as<GamePopup>());
+	if (popup) ui::construct_game_popup(c, depth, popup);
+	net_globals::mp_popup(c).set(popup.ptr());
 	civ3::entered_text(c).bytes()[0] = 0;
-	direct_at<ui::popup_form_set_text>(c, depth, Popup(c, popup.addr), gaddr<const char>(civ3::script_path(c).addr),
-	                                   gaddr<const char>(::source_literals::str_mp_dialog.ptr().addr), int32_t{line_limit}, 0, 0x44u, 0);
-	if (!direct_at<ui::popup_show>(c, depth, Popup(c, popup.addr), 0, 0) && civ3::entered_text(c).bytes()[0]) {
-		const std::string line(Bytes(c, civ3::entered_text(c).addr).str().data());
+	direct_at<ui::popup_form_set_text>(c, depth, popup.as<Popup>(), civ3::script_path(c).ptr().as<const char>(),
+	                                   ::source_literals::str_mp_dialog.ptr().as<const char>(), int32_t{line_limit}, nullptr, 0x44u, nullptr);
+	if (!direct_at<ui::popup_show>(c, depth, popup.as<Popup>(), 0, 0) && civ3::entered_text(c).bytes()[0]) {
+		const std::string line(civ3::bytes_of(civ3::entered_text(c)).str().data());
 		uint32_t in_game = the_game(c).player_bits();
 		for (int32_t slot = 1; slot <= static_cast<int32_t>(mp_player::machines); ++slot) {
 			// The slot's place among players 1 to 8 in the game, from 1, and
@@ -523,9 +525,9 @@ void chat(rc::Cpu& c, MpObject self) {
 			const ChatMessage message = Frame(c).local<ChatMessage>(depth);
 			direct_at<message_make>(c, depth, message.head(), ChatMessage::kind, uint32_t{sizeof(ChatMessageLayout)}, 0u,
 			                        int32_t{to_all});
-			Bytes(c, message.text().addr).strcpy(line.c_str());
+			civ3::bytes_of(message.text()).strcpy(line.c_str());
 			message.player() = player;
-			direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(u32(mp_player::machine_of(c, slot))), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
+			direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(u32(mp_player::machine_of(c, slot))), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 			in_game = the_game(c).player_bits();
 		}
 	}
@@ -547,7 +549,7 @@ void player_upgrade_all_units(rc::Cpu& c, Player self, int32_t type) {
 	// from which its calls go.
 	constexpr uint32_t popup_at = 0x26c0, depth = 0x26e0;
 	constexpr uint32_t upgrade_command = 0x10000100, none = 0xffffffffu;
-	const Popup form(c, direct_at<ui::get_popup_form>(c, depth).addr);
+	const Popup form = Popup(c, direct_at<ui::get_popup_form>(c, depth));
 	// The player's units of the type that can upgrade, by the unit list's
 	// ids.
 	const auto each = [&](const auto& fn) {
@@ -564,19 +566,19 @@ void player_upgrade_all_units(rc::Cpu& c, Player self, int32_t type) {
 		++count;
 		cost += u32(direct_at<units::upgrade_cost>(c, depth, u));
 	});
-	const uint32_t name = civ3::the_scenario(c).unit_types()[u32(type)].name().addr;
+	const gaddr<char> name = civ3::the_scenario(c).unit_types()[u32(type)].name().ptr();
 	const auto not_now = [&] { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) ? Popup::not_now : 0u; };
 	if (!count) {
 		civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, name, static_cast<int32_t>(none),
 			static_cast<int32_t>(none));
-		direct_at<ui::popup_form_set_text>(c, depth, form, gaddr<const char>(civ3::script_path(c).addr),
-		                                   gaddr<const char>(::civ3::source_literals::str_no_units_to_upgrade_all.ptr().addr), -1, 0, not_now(), 0);
+		direct_at<ui::popup_form_set_text>(c, depth, form, civ3::script_path(c).ptr().as<const char>(),
+		                                   ::civ3::source_literals::str_no_units_to_upgrade_all.ptr().as<const char>(), -1, nullptr, not_now(), nullptr);
 		direct_at<ui::popup_show>(c, depth, form, 0, 0);
 		return;
 	}
 	if (static_cast<int32_t>(cost) > static_cast<int32_t>(u32(self.gold_rest()) + u32(self.gold_key()))) {
 		civ3::direct_at<civ3::engine::text_param_int>(c, depth, 0, static_cast<int32_t>(cost));
-		Popup(c, form.addr).set_script_text_at(c, depth, civ3::script_path(c).addr, ::civ3::source_literals::str_no_gold_to_upgrade_all.ptr(), -1, 0, not_now(), 0);
+		form.set_script_text_at(c, depth, civ3::script_path(c).ptr(), ::civ3::source_literals::str_no_gold_to_upgrade_all.ptr(), -1, 0, not_now(), 0);
 		direct_at<ui::popup_show>(c, depth, form, 0, 0);
 		return;
 	}
@@ -586,8 +588,8 @@ void player_upgrade_all_units(rc::Cpu& c, Player self, int32_t type) {
 		static_cast<int32_t>(none));
 	civ3::direct_at<civ3::engine::text_param_int>(c, depth, 0, count);
 	civ3::direct_at<civ3::engine::text_param_int>(c, depth, 1, static_cast<int32_t>(cost));
-	Popup(c, popup.addr).set_script_text_at(c, depth, civ3::script_path(c).addr, ::civ3::source_literals::str_upgrade_all.ptr(), -1, 0, 0, 0);
-	if (!direct_at<ui::popup_show>(c, depth, Popup(c, popup.addr), 0, 0)) {
+	popup.as<Popup>().set_script_text_at(c, depth, civ3::script_path(c).ptr(), ::civ3::source_literals::str_upgrade_all.ptr(), -1, 0, 0, 0);
+	if (!direct_at<ui::popup_show>(c, depth, popup.as<Popup>(), 0, 0)) {
 		if (civ3::direct_at<civ3::net::is_multiplayer>(c, depth))
 			direct_at<send_upgrade_all>(c, depth, the_mp_object(c), self.id().get(), type);
 		else

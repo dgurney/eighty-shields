@@ -57,7 +57,7 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // strcpy's copy, to the NUL and no further: the text's bytes past it stay
 // what the frame held.
-void copy_text(rc::Cpu& c, uint32_t to, uint32_t from) {
+void copy_text(rc::Cpu& c, gaddr<char> to, gaddr<const char> from) {
 	const Bytes source(c, from), destination(c, to);
 	for (uint32_t k = 0;; ++k) {
 		const uint8_t byte = source.at<uint8_t>(k);
@@ -67,14 +67,14 @@ void copy_text(rc::Cpu& c, uint32_t to, uint32_t from) {
 }
 
 // `text` and its terminator written at `to`.
-void put_text(rc::Cpu& c, uint32_t to, const std::string& text) {
+void put_text(rc::Cpu& c, gaddr<char> to, const std::string& text) {
 	const Bytes dest(c, to);
 	if (!text.empty()) dest.copy(text.data(), text.size());
 	dest.at<uint8_t>(static_cast<uint32_t>(text.size())) = 0;
 }
 
 // `n` dwords copied from `from` to `to`.
-void copy_dwords(rc::Cpu& c, uint32_t to, gaddr<const int32_t> from, uint32_t n) {
+void copy_dwords(rc::Cpu& c, gaddr<int32_t> to, gaddr<const int32_t> from, uint32_t n) {
 	const Bytes source(c, from), destination(c, to);
 	for (uint32_t k = 0; k < n; ++k)
 		destination.at<uint32_t>(4 * k) = source.at<uint32_t>(4 * k).get();
@@ -96,8 +96,8 @@ template <class M> void unit_and_tile(rc::Cpu& c, M message, int32_t unit) {
 template <class M> void tile_units(rc::Cpu& c, MpObject self, int32_t unit) {
 	const IdList units = the_unit_list(c);
 	if (!units.slots().get() || unit < 0 || unit > units.last()) return;
-	const uint32_t item = units.slots()[u32(unit)].item();
-	if (!item || item == IdList::item_base) return;
+	// Null or the item base alone, the object at 0.
+	if (!units.slots()[u32(unit)].object_address()) return;
 	const M message = make_in_frame<M>(c);
 	unit_and_tile(c, message, unit);
 	send(c, self, message);
@@ -123,7 +123,7 @@ void send_hurry(rc::Cpu& c, MpObject self, int32_t city, int32_t reason) {
 void send_unit_name(rc::Cpu& c, MpObject self, int32_t unit, gaddr<const char> name) {
 	const UnitNameMessage message = make_in_frame<UnitNameMessage>(c);
 	message.unit() = unit;
-	copy_text(c, message.name().addr, name.addr);
+	copy_text(c, message.name().ptr(), name);
 	send_to_all(c, sizeof(UnitNameMessageLayout), self, message.head());
 }
 
@@ -131,9 +131,9 @@ void send_clear_deal(rc::Cpu& c, MpObject, int32_t player) {
 	constexpr uint32_t size = head_size;
 	const MessageHead message = Frame(c).local<MessageHead>(size);
 	direct_at<message_make>(c, size, message, MessageKind::clear_deal, size, 0u, int32_t{to_all});
-	direct_at<civ3::net::message_send>(c, size, static_cast<int32_t>(u32(mp_player::machine_of(c, player))), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
+	direct_at<civ3::net::message_send>(c, size, static_cast<int32_t>(u32(mp_player::machine_of(c, player))), message, static_cast<uint32_t>(guaranteed));
 	direct_at<message_make>(c, size, message, MessageKind::clear_deal, size, 0u, int32_t{to_all});
-	direct_at<civ3::net::message_send>(c, size, static_cast<int32_t>(u32(to_self)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
+	direct_at<civ3::net::message_send>(c, size, static_cast<int32_t>(u32(to_self)), message, static_cast<uint32_t>(guaranteed));
 }
 
 void unit_wake(rc::Cpu& c, MpObject self, Unit unit) {
@@ -193,7 +193,7 @@ void send_queue_set(rc::Cpu& c, MpObject self, City city, int32_t type, int32_t 
 void send_city_name(rc::Cpu& c, MpObject self, City city, gaddr<const char> name) {
 	const CityNameMessage message = make_in_frame<CityNameMessage>(c);
 	message.city() = city.id().get();
-	copy_text(c, message.name().addr, name.addr);
+	copy_text(c, message.name().ptr(), name);
 	send(c, self, message);
 }
 
@@ -218,11 +218,11 @@ void send_end_audience(rc::Cpu& c, MpObject, int32_t player, bool here) {
 	constexpr uint32_t size = sizeof(EndAudienceMessageLayout);
 	const EndAudienceMessage message = make_in_frame<EndAudienceMessage>(c);
 	message.player() = player;
-	direct_at<civ3::net::message_send>(c, size, static_cast<int32_t>(u32(mp_player::machine_of(c, player))), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
+	direct_at<civ3::net::message_send>(c, size, static_cast<int32_t>(u32(mp_player::machine_of(c, player))), message.template as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 	if (!here) return;
 	direct_at<message_make>(c, size, message.head(), EndAudienceMessage::kind, size, 0u, int32_t{to_all});
 	message.player() = player;
-	direct_at<civ3::net::message_send>(c, size, static_cast<int32_t>(u32(to_self)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
+	direct_at<civ3::net::message_send>(c, size, static_cast<int32_t>(u32(to_self)), message.template as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 }
 
 void send_espionage(rc::Cpu& c, MpObject self, int32_t chance, int32_t city, int32_t unknown_3c, int32_t cost,
@@ -298,8 +298,8 @@ void send_governor(rc::Cpu& c, MpObject self, int32_t city, int32_t player, gadd
 	const GovernorMessage message = make_in_frame<GovernorMessage>(c);
 	message.city() = city;
 	message.player() = player;
-	copy_dwords(c, message.general().addr, general, decltype(message.general())::count);
-	copy_dwords(c, message.production().addr, production, decltype(message.production())::count);
+	copy_dwords(c, message.general().ptr(), general, decltype(message.general())::count);
+	copy_dwords(c, message.production().ptr(), production, decltype(message.production())::count);
 	send(c, self, message);
 }
 
@@ -385,7 +385,7 @@ void send_nuke(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y, in
 	message.y() = y;
 	message.sdi() = sdi;
 	message.intercepted() = roll;
-	copy_dwords(c, message.victims().addr, victims, sizeof(NukeMessageLayout::victims) / 4);
+	copy_dwords(c, message.victims().ptr().as<int32_t>(), victims, sizeof(NukeMessageLayout::victims) / 4);
 	send(c, self, message);
 }
 
@@ -427,7 +427,7 @@ void send_expression(rc::Cpu& c, MpObject, int32_t player, int32_t other, int32_
 	message.player() = player;
 	message.other() = other;
 	message.expression() = expression;
-	direct_at<civ3::net::message_send>(c, sizeof(ExpressionMessageLayout), static_cast<int32_t>(u32(mp_player::machine_of(c, other))), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
+	direct_at<civ3::net::message_send>(c, sizeof(ExpressionMessageLayout), static_cast<int32_t>(u32(mp_player::machine_of(c, other))), message.template as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 }
 
 void send_preferences(rc::Cpu& c, MpObject self, int32_t player, uint8_t checked) {
@@ -613,9 +613,10 @@ void despawn(rc::Cpu& c, MpObject self, int32_t unit, int32_t killer, uint8_t co
              uint8_t lose_aircraft_passengers, uint8_t keep_landmass, uint8_t keep_landmass_too) {
 	const IdList units = the_unit_list(c);
 	if (!units.slots().get() || unit < 0 || unit > units.last()) return;
-	const uint32_t item = units.slots()[u32(unit)].item();
-	if (!item || item == IdList::item_base) return;
-	if (!speaks_for(c, Unit(c, item - IdList::item_base).owner())) return;
+	// Null or the item base alone, the object at 0.
+	const Unit u(c, units.slots()[u32(unit)].object_address().as<Unit>());
+	if (!u) return;
+	if (!speaks_for(c, u.owner())) return;
 	const DespawnMessage message = make_in_frame<DespawnMessage>(c);
 	message.unit() = unit;
 	message.player() = killer;
@@ -643,7 +644,7 @@ void send_abandon_city(rc::Cpu& c, MpObject self, int32_t city, int32_t player, 
 	constexpr uint32_t size = sizeof(AbandonCityMessageLayout);
 	// The allocation is unchecked: the head's due step is written whatever
 	// it gave (0x0047431d).
-	const AbandonCityMessage message(c, direct<crt::operator_new>(c, size).addr);
+	const AbandonCityMessage message = AbandonCityMessage(c, direct<crt::operator_new>(c, size).as<AbandonCityMessage>());
 	if (message) {
 		direct<message_make>(c, message.head(), AbandonCityMessage::kind, size, 0u, int32_t{to_all});
 		message.city() = city;
@@ -651,8 +652,8 @@ void send_abandon_city(rc::Cpu& c, MpObject self, int32_t city, int32_t player, 
 	}
 	message.head().due_step() = u32(self.step()) + 2 + u32(delay);
 	if (self.started() || sent_before_start(message.head().kind()))
-		direct<civ3::net::message_send>(c, static_cast<int32_t>(u32(to_all)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
-	direct<crt::operator_delete>(c, gaddr<void>(message.addr));
+		direct<civ3::net::message_send>(c, static_cast<int32_t>(u32(to_all)), message.template as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
+	direct<crt::operator_delete>(c, message.ptr());
 }
 
 void send_pause(rc::Cpu& c, MpObject self, int32_t player) {
@@ -682,7 +683,7 @@ namespace {
 template <class M> void set_governor(rc::Cpu& c, uint32_t depth, M message) {
 	const City capital = (the_game(c).preferences() & Game::capital_governor)
 	                         ? find_city(the_city_list(c), civ3::player(c, u32(screen_player(c))).capital())
-	                         : City(c, 0u);
+	                         : City::none(c);
 	if (capital) {
 		message.governor() = direct_at<game::city_get_governor>(c, depth, capital);
 		message.build_never() = direct_at<game::city_get_build_never>(c, depth, capital);
@@ -700,7 +701,7 @@ template <class M> void set_governor(rc::Cpu& c, uint32_t depth, M message) {
 int32_t territory_under(rc::Cpu& c, uint32_t depth, Unit unit) {
 	const Map map = the_map(c);
 	const int32_t index = static_cast<int32_t>((u32((map.width() >> 1) * unit.y()) + ((u32(unit.x()) & 0xffff) >> 1)) & 0xffff);
-	return static_cast<uint8_t>(::civ3::Tile(c, direct_at<map::tile>(c, depth, map, index).addr).get_territory_at(c, depth));
+	return static_cast<uint8_t>(direct_at<map::tile>(c, depth, map, index).get_territory_at(c, depth));
 }
 
 } // namespace
@@ -720,7 +721,7 @@ void send_build_city(rc::Cpu& c, MpObject self, Unit unit) {
 		return;
 	if (unit.status() & Unit::founding_sent) return;
 	if (!direct_at<ask_city_name>(c, depth, the_main_screen(c))) return;
-	copy_text(c, message.name().addr, civ3::entered_text(c).addr);
+	copy_text(c, message.name().ptr(), civ3::entered_text(c).ptr());
 	message.unit() = unit.id().get();
 	message.x() = unit.x().get();
 	message.y() = unit.y().get();
@@ -760,7 +761,7 @@ void un_election(rc::Cpu& c, MpObject self) {
 	}
 	const IdList cities = the_city_list(c);
 	for (int32_t id = 0; id <= cities.last(); ++id) {
-		const City city{c, cities.object(id)};
+		const City city{c, cities.object(id).as<City>()};
 		if (!city) continue;
 		const int32_t citizens = city.population().size();
 		people[city.owner()] = static_cast<int32_t>(u32(people[city.owner()]) + u32(citizens));
@@ -810,11 +811,11 @@ void save_game(rc::Cpu& c, MpObject self) {
 	constexpr uint32_t frame = 0x390, message_at = 0x380, path_at = 0x240;
 	constexpr uint32_t path_room = 0xfe, head_time = 0x4c80;
 	if (!civ3::direct<civ3::net::is_multiplayer_host>(c)) return;
-	const uint32_t path = Frame(c).local<uint8_t>(path_at).addr;
-	if (direct_at<save::save_file_dialog>(c, frame, gaddr<char>(path), path_room) != 0) return;
+	const gaddr<char> path = Frame(c).local<uint8_t>(path_at).ptr().as<char>();
+	if (direct_at<save::save_file_dialog>(c, frame, path, path_room) != 0) return;
 	// strrchr's '\\': the name moved to the path's start.
-	uint32_t name = path;
-	for (uint32_t at = path; Bytes(c, at).at<uint8_t>(0); ++at)
+	gaddr<char> name = path;
+	for (gaddr<char> at = path; Bytes(c, at).at<uint8_t>(0); at += 1)
 		if (Bytes(c, at).at<uint8_t>(0) == '\\') name = at + 1;
 	copy_text(c, path, name);
 	const platform::file::Found found = platform_at<platform::file::find_first>(c, frame, path);
@@ -822,12 +823,12 @@ void save_game(rc::Cpu& c, MpObject self) {
 		put_text(c, path, found.entry.name);
 		platform_at<platform::file::find_close>(c, frame, found.search);
 	}
-	const uint32_t guid = Frame(c).local<uint8_t>(frame).addr;
+	const gaddr<uint8_t> guid = Frame(c).local<uint8_t>(frame).ptr();
 	platform_at<platform::process::make_guid>(c, frame, guid);
 	const SaveGameMessage message = Frame(c).local<SaveGameMessage>(message_at);
 	direct_at<message_make>(c, frame, message.head(), SaveGameMessage::kind, sizeof(SaveGameMessageLayout), 0u,
 	                        int32_t{to_all});
-	copy_text(c, message.name().addr, path);
+	copy_text(c, message.name().ptr(), path);
 	for (uint32_t k = 0; k < sizeof(SaveGameMessageLayout::guid); ++k)
 		message.guid()[k] = Bytes(c, guid).at<uint8_t>(k).get();
 	message.head().time() = head_time;
@@ -849,9 +850,9 @@ void send_end_turn(rc::Cpu& c, MpObject self) {
 	self.turn_begun() = 0;
 	const EndTurnMessage message = make_in_frame<EndTurnMessage>(c);
 	message.player() = screen_player(c);
-	direct_at<civ3::net::message_send>(c, sizeof(EndTurnMessageLayout), static_cast<int32_t>(u32(to_host)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
+	direct_at<civ3::net::message_send>(c, sizeof(EndTurnMessageLayout), static_cast<int32_t>(u32(to_host)), message.template as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 	self.end_turn_step() = self.step().get();
-	if (game_type(c) == game_type_1) direct<ui::main_screen_select_unit>(c, the_main_screen(c), 0u, 0u);
+	if (game_type(c) == game_type_1) direct<ui::main_screen_select_unit>(c, the_main_screen(c), Unit::none(c), 0u);
 }
 
 void send_production(rc::Cpu& c, MpObject self, City city, int32_t type, int32_t id) {
@@ -874,7 +875,7 @@ bool war_confirmed(rc::Cpu& c, Unit unit, int32_t direction, uint32_t depth) {
 	constexpr int32_t peace_territory = 9;
 	if (direct_at<units::can_move_to_adjacent_tile>(c, depth, unit, direction, false) != peace_territory) return true;
 	const TileHolders holders = Frame(c).local<TileHolders>(depth);
-	direct_at<units::holders_toward>(c, depth, unit, direction, gaddr<TileHolders>(holders.addr));
+	direct_at<units::holders_toward>(c, depth, unit, direction, holders.ptr().as<TileHolders>());
 	return direct_at<units::confirm_war>(c, depth, unit, holders.holder(), true);
 }
 
@@ -888,18 +889,18 @@ void send_battle(rc::Cpu& c, MpObject self, Unit unit, int32_t direction) {
 	if (!war_confirmed(c, unit, direction, depth)) return;
 	// Why the step fails, which the main screen shows on the unit's tile
 	// (can_move_to_adjacent_tile's 3 to 8, the switch at 0x00471221).
-	uint32_t why = 0;
+	gaddr<const char> why = nullptr;
 	switch (direct_at<units::can_move_to_adjacent_tile>(c, depth, unit, direction, false)) {
-	case 3: why = ::civ3::source_literals::str_combatconquer.ptr().addr; break;
-	case 4: why = ::civ3::source_literals::str_landconquer.ptr().addr; break;
-	case 5: case 6: why = ::civ3::source_literals::str_notamphib.ptr().addr; break;
-	case 7: why = ::civ3::source_literals::str_noncombatant.ptr().addr; break;
-	case 8: why = ::civ3::source_literals::str_blitzlimit.ptr().addr; break;
+	case 3: why = ::civ3::source_literals::str_combatconquer.ptr(); break;
+	case 4: why = ::civ3::source_literals::str_landconquer.ptr(); break;
+	case 5: case 6: why = ::civ3::source_literals::str_notamphib.ptr(); break;
+	case 7: why = ::civ3::source_literals::str_noncombatant.ptr(); break;
+	case 8: why = ::civ3::source_literals::str_blitzlimit.ptr(); break;
 	default: break;
 	}
 	if (why)
 		direct_at<ui::main_screen_map_message>(c, depth, the_main_screen(c), unit.x(), unit.y(),
-		                                       gaddr<const char>(why), 0);
+		                                       why, 0);
 	const BattleMessage message = make_in_frame<BattleMessage>(c);
 	message.player() = screen_player(c);
 	message.unit() = unit.id().get();
@@ -933,7 +934,7 @@ namespace {
 // whatever it gave (0x004707ab).
 template <class M> M heap_message(rc::Cpu& c) {
 	constexpr uint32_t size = sizeof(typename M::Layout);
-	const M message(c, direct<crt::operator_new>(c, size).addr);
+	const M message = M(c, direct<crt::operator_new>(c, size).as<M>());
 	if (message) direct<message_make>(c, message.head(), M::kind, size, 0u, int32_t{to_all});
 	return message;
 }
@@ -960,7 +961,7 @@ template <class M> void send_unit_message(rc::Cpu& c, MpObject self, Unit unit, 
 		if (!civ3::direct<civ3::net::is_multiplayer_host>(c)) return;
 	}
 	if (self.started() || sent_before_start(message.head().kind()))
-		direct<civ3::net::message_send>(c, static_cast<int32_t>(u32(to_all)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
+		direct<civ3::net::message_send>(c, static_cast<int32_t>(u32(to_all)), message.template as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 }
 
 } // namespace
@@ -979,7 +980,7 @@ void send_city(rc::Cpu& c, MpObject self, int32_t city, int32_t) {
 	if (message) message.city() = city;
 	message.head().due_step() = u32(self.step()) + u32(due_after(c, self));
 	message.head().time() = u32(city) + 50000;
-	direct<civ3::net::message_send>(c, static_cast<int32_t>(u32(to_all)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
+	direct<civ3::net::message_send>(c, static_cast<int32_t>(u32(to_all)), message.template as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 }
 
 void send_step(rc::Cpu& c, MpObject self, int32_t time) {
@@ -990,20 +991,20 @@ void send_step(rc::Cpu& c, MpObject self, int32_t time) {
 	const NetQueue queue = self.queue();
 	queue.cursor().set(queue.head().get());
 	bool held_one = false;
-	for (uint32_t at = direct<queue_current>(c, queue); at;) {
+	for (MessageHead at = MessageHead(c, direct<queue_current>(c, queue)); at;) {
 		if (held_one) break;
-		if (MessageHead(c, at).kind() == MessageKind::step) held_one = true;
+		if (at.kind() == MessageKind::step) held_one = true;
 		direct<queue_next_of_kind>(c, queue, MessageKind::step);
-		at = direct<queue_current>(c, queue);
+		at = MessageHead(c, direct<queue_current>(c, queue));
 	}
-	if (!held_one) direct<civ3::net::message_send>(c, static_cast<int32_t>(u32(to_all)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
+	if (!held_one) direct<civ3::net::message_send>(c, static_cast<int32_t>(u32(to_all)), message, static_cast<uint32_t>(guaranteed));
 	// The debugger's line, in the original's frame (0x00470b6e).
-	const uint32_t line = Frame(c).local<uint8_t>(0x10c).addr;
+	const gaddr<char> line = Frame(c).local<uint8_t>(0x10c).ptr().as<char>();
 	const int32_t interval = due_after(c, self);
-	crt::format(c, line, ::source_literals::str_faction_upkeep.ptr().addr, self.step().get(), interval, self.step() + interval);
+	crt::format(c, line, ::source_literals::str_faction_upkeep.ptr(), self.step().get(), interval, self.step() + interval);
 	self.progress_from() = self.step().get();
 	self.progress_to() = self.step() + due_after(c, self);
-	platform::process::debug_output(c, line);
+	platform::process::debug_output(c, civ3::to_platform(line));
 }
 
 bool unit_needs_war(rc::Cpu& c, Unit unit, int32_t player, bool hidden_too) {
@@ -1037,9 +1038,8 @@ int32_t strike_holder(rc::Cpu& c, Unit unit, int32_t x, int32_t y) {
 // alone (0x004714f8..0x00471513).
 Unit held_unit(const rc::Cpu& c, int32_t unit) {
 	const IdList units = the_unit_list(c);
-	if (!units.slots().get() || unit < 0 || unit > units.last()) return {c, 0u};
-	const uint32_t item = units.slots()[u32(unit)].item();
-	return {c, item ? item - IdList::item_base : 0u};
+	if (!units.slots().get() || unit < 0 || unit > units.last()) return Unit::none(c);
+	return Unit(c, units.slots()[u32(unit)].object_address().as<Unit>());
 }
 
 // The commands that mp_send_unit_command tells apart (units::can_perform_command's).
@@ -1105,7 +1105,7 @@ void send_join(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y, ui
 	const int32_t direction = direct_at<map::neighbor_index>(c, depth, the_map(c), u.x(), u.y(), x, y, 9);
 	if (direction != -1) {
 		const TileHolders holders = Frame(c).local<TileHolders>(depth);
-		direct_at<units::holders_toward>(c, depth, u, direction, gaddr<TileHolders>(holders.addr));
+		direct_at<units::holders_toward>(c, depth, u, direction, holders.ptr().as<TileHolders>());
 		if (!direct_at<units::confirm_war>(c, depth, u, holders.holder(), true)) return;
 	}
 	const int32_t from_y = u.y(), from_x = u.x();
@@ -1157,8 +1157,8 @@ void send_deal(rc::Cpu& c, MpObject self, int32_t player, int32_t other, gaddr<c
 	const DealMessage message = make_in_frame<DealMessage>(c);
 	message.player() = player;
 	message.other() = other;
-	copy_dwords(c, message.ours().addr, ours, decltype(message.ours())::count);
-	copy_dwords(c, message.theirs().addr, theirs, decltype(message.theirs())::count);
+	copy_dwords(c, message.ours().ptr(), ours, decltype(message.ours())::count);
+	copy_dwords(c, message.theirs().ptr(), theirs, decltype(message.theirs())::count);
 	send(c, self, message);
 }
 
@@ -1186,7 +1186,7 @@ void send_audience(rc::Cpu& c, MpObject self, int32_t asker, int32_t asked) {
 		const AudienceMessage message = make_in_frame<AudienceMessage>(c);
 		message.asked() = asked;
 		message.asker() = asker;
-		direct_at<civ3::net::message_send>(c, sizeof(AudienceMessageLayout), static_cast<int32_t>(u32(mp_player::machine_of(c, asked))), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
+		direct_at<civ3::net::message_send>(c, sizeof(AudienceMessageLayout), static_cast<int32_t>(u32(mp_player::machine_of(c, asked))), message.template as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 		self.in_audience() = 1;
 		return;
 	}
@@ -1195,13 +1195,13 @@ void send_audience(rc::Cpu& c, MpObject self, int32_t asker, int32_t asked) {
 	// name, in the game's popup (MP_DIPLOREJECT).
 	const Player me = civ3::player(c, u32(screen_player(c)));
 	const int32_t government = me.government();
-	const gaddr<char> title = direct<biq::government::leader_title>(c, civ3::leader_titles(c).addr, government,
+	const gaddr<char> title = direct<biq::government::leader_title>(c, civ3::leader_titles(c).ptr(), government,
 	                                                                 direct<players::leader_gender>(c, me));
-	civ3::direct<civ3::engine::text_param_string>(c, 0, title.addr, -1, -1);
+	civ3::direct<civ3::engine::text_param_string>(c, 0, title, -1, -1);
 	const gaddr<char> name = direct<players::civ_formal_name>(c, civ3::player(c, u32(asked)));
-	civ3::direct<civ3::engine::text_param_string>(c, 1, name.addr, -1, -1);
-	const Popup popup(c, direct<ui::get_popup_form>(c).addr);
-	Popup(c, popup.addr).set_script_text(c, civ3::script_path(c).addr, ::civ3::source_literals::str_mp_diploreject.ptr(), -1, 0, 0x4000, 0);
+	civ3::direct<civ3::engine::text_param_string>(c, 1, name, -1, -1);
+	const Popup popup = Popup(c, direct<ui::get_popup_form>(c));
+	popup.set_script_text(c, civ3::script_path(c).ptr(), ::civ3::source_literals::str_mp_diploreject.ptr(), -1, 0, 0x4000, 0);
 	direct<ui::popup_show>(c, popup, 0, 0);
 }
 

@@ -64,22 +64,22 @@ int32_t slot_of_player(rc::Cpu& c, MpObject, int32_t player) { return mp_player:
 
 void drop_player(rc::Cpu& c, MpObject, int32_t record) {
 	const mp_player::Record dropped = mp_player::record(c, u32(record));
-	direct<slot_add>(c, dropped.name().addr, dropped.id().get(), 1u);
+	direct<slot_add>(c, dropped.name().ptr(), dropped.id().get(), 1u);
 }
 
 void queue_remove(rc::Cpu& c, NetQueue q) {
-	const uint32_t current = q.cursor().get();
+	const QueueNode current = *q.cursor();
 	if (!current) return;
-	const uint32_t first = q.head().get();
+	const QueueNode first = *q.head();
 	if (first == current) {
-		q.head().set(QueueNode(c, first).next().get());
-		direct<crt::operator_delete>(c, gaddr<void>(current));
+		q.head().set(first.next().get());
+		direct<crt::operator_delete>(c, current.ptr());
 		return;
 	}
-	uint32_t before = first;
-	while (QueueNode(c, before).next().get() != current) before = QueueNode(c, before).next().get();
-	QueueNode(c, before).next().set(QueueNode(c, current).next().get());
-	if (q.cursor().get()) direct<crt::operator_delete>(c, gaddr<void>(q.cursor().get()));
+	QueueNode before = first;
+	while (before.next().get() != current) before = *before.next();
+	before.next().set(current.next().get());
+	if (q.cursor().get()) direct<crt::operator_delete>(c, q.cursor().get());
 	q.cursor().set(before);
 }
 
@@ -91,10 +91,10 @@ void forget_city(rc::Cpu& c, MpObject self, int32_t city) {
 	if (direct<queue_current>(c, queue)) {
 		for (;;) {
 			direct<queue_next_of_kind>(c, queue, MessageKind::city);
-			const uint32_t at = direct<queue_current>(c, queue);
+			const MessageHead at(c, direct<queue_current>(c, queue));
 			if (!at) break;
-			const MessageHead message(c, at);
-			if (message.kind() != MessageKind::city || CityMessage(c, at).city() != city) continue;
+			const MessageHead message = at;
+			if (message.kind() != MessageKind::city || at.as<CityMessage>().city() != city) continue;
 			// The interval as the global's (0x0046f82f), the same object.
 			const int32_t interval = setup_timer(c) == -1 ? -1 : the_mp_object(c).interval().get();
 			// Compared unsigned (0x0046f83d), as the original does.

@@ -120,11 +120,11 @@ bool fight_one(rc::Cpu& c, MpObject self, Unit u) {
 	}
 	self.fighting() = 1;
 	const TileHolders target = Frame(c).local<TileHolders>(holders_at);
-	direct_at<units::holders_toward>(c, depth, u, u.attack_direction().get(), gaddr<TileHolders>(target.addr));
+	direct_at<units::holders_toward>(c, depth, u, u.attack_direction().get(), target.ptr().as<TileHolders>());
 	const MainScreen screen = the_main_screen(c);
-	if (u.addr == civ3::the_main_screen(c).current_unit().get()) direct_at<ui::main_screen_select_unit>(c, depth, screen, 0u, 0u);
-	const uint32_t current = civ3::the_main_screen(c).current_unit().get();
-	if (opponent(c, u).addr == current) direct_at<ui::main_screen_select_unit>(c, depth, screen, 0u, 0u);
+	if (u == civ3::the_main_screen(c).current_unit().get()) direct_at<ui::main_screen_select_unit>(c, depth, screen, Unit::none(c), 0u);
+	const gaddr<Unit> current = civ3::the_main_screen(c).current_unit().get();
+	if (opponent(c, u) == current) direct_at<ui::main_screen_select_unit>(c, depth, screen, Unit::none(c), 0u);
 	if (!self.battle_tiles().get()) return false;
 	const uint32_t at = battle_tile(c, u.x(), u.y());
 	if (self.battle_tiles()[at].get()) return false;
@@ -151,7 +151,7 @@ bool fight_one(rc::Cpu& c, MpObject self, Unit u) {
 					// confirmed.
 					if (direct_at<units::can_move_to_adjacent_tile>(c, depth, u, direction, false) == 9) {
 						const TileHolders there = Frame(c).local<TileHolders>(war_holders_at);
-						direct_at<units::holders_toward>(c, depth, u, direction, gaddr<TileHolders>(there.addr));
+						direct_at<units::holders_toward>(c, depth, u, direction, there.ptr().as<TileHolders>());
 						go = direct_at<units::confirm_war>(c, depth, u, there.holder().get(), true);
 					}
 					if (go) {
@@ -221,21 +221,21 @@ void end_attack(rc::Cpu& c, MpObject self, Unit u) {
 // The node taken off the list and deleted (its slot 0, the scalar deleting
 // destructor).
 void remove_node(rc::Cpu& c, UnitIdList list, UnitIdNode node) {
-	const uint32_t prev = node.prev(), next = node.next();
+	const UnitIdNode prev = *node.prev(), next = *node.next();
 	if (!prev) {
 		if (!next) {
 			list.first() = 0;
 			list.last() = 0;
 		} else {
-			UnitIdNode(c, next).prev() = 0;
+			next.prev() = 0;
 			list.first() = next;
 		}
 	} else if (!next) {
-		UnitIdNode(c, prev).next() = 0;
+		prev.next() = 0;
 		list.last() = prev;
 	} else {
-		UnitIdNode(c, prev).next() = next;
-		UnitIdNode(c, next).prev() = prev;
+		prev.next() = next;
+		next.prev() = prev;
 	}
 	node.delete_node_at(c, fight_depth, 1);
 	list.count() -= 1;
@@ -352,8 +352,8 @@ void send_despawn(rc::Cpu& c, MpObject self, uint32_t at, int32_t id, int32_t pl
 	direct_at<send_message_to_all>(c, play_depth, self, m.head());
 }
 
-bool window_open(rc::Cpu& c, uint32_t window) { return civ3::direct_at<civ3::engine::window_shown>(c, play_depth,
-	civ3::Window(c, window)) != 0; }
+bool window_open(rc::Cpu& c, Window window) { return civ3::direct_at<civ3::engine::window_shown>(c, play_depth,
+	window) != 0; }
 
 // The direction of an offset, whose callee at 0x004066e0 takes two stack
 // arguments.
@@ -436,7 +436,7 @@ void Walk::play(uint32_t a) {
 		const bool attack_like = action == 1 || action == 3 || action == 4 || action == 5 || action == 9 ||
 		                         action == 6 || action == 7 || action == 8;
 		if (attack_like) {
-			if (!window_open(c, screens::city_form(c).addr) && !window_open(c, screens::advisors(c).addr) &&
+			if (!window_open(c, screens::city_form(c).as<Window>()) && !window_open(c, screens::advisors(c).as<Window>()) &&
 			    !direct_at<units::has_ability>(c, play_depth, u, int32_t{biq::UnitType::nuclear}) &&
 			    !direct_at<units::has_ability>(c, play_depth, u, int32_t{biq::UnitType::cruise_missile})) {
 				u.unknown_1dc() = 1;
@@ -466,15 +466,15 @@ void Walk::play(uint32_t a) {
 					if (u.owner() == screen_player(c))
 						direct_at<ui::main_screen_map_message>(
 						    c, play_depth, the_main_screen(c), q.by()[a].get(), q.facing()[a].get(),
-						    gaddr<const char>(q.action()[a] == 5 ? ::civ3::source_literals::str_air_sam_intercepted.ptr().addr
-						                                         : ::civ3::source_literals::str_air_flak_intercepted.ptr().addr),
+						    gaddr<const char>(q.action()[a] == 5 ? ::civ3::source_literals::str_air_sam_intercepted.ptr()
+						                                         : ::civ3::source_literals::str_air_flak_intercepted.ptr()),
 						    0);
 					break;
 				case 6: set_other(unit(q.other()[a])); break;
 				default: break;
 				}
 			}
-		} else if (!window_open(c, screens::city_form(c).addr) && !window_open(c, screens::advisors(c).addr)) {
+		} else if (!window_open(c, screens::city_form(c).as<Window>()) && !window_open(c, screens::advisors(c).as<Window>())) {
 			direct_at<ui::animator_play_unit>(c, play_depth, the_animator(c), u, q.kind()[a].get(), uint8_t{0});
 		}
 		after(a, u);
@@ -501,7 +501,7 @@ void Walk::after(uint32_t a, Unit u) {
 		if (v && (v.owner() == screen_player(c) ||
 		          (host(c, play_depth) &&
 		           !(civ3::direct_at<civ3::players::is_human>(c, play_depth,
-		            civ3::Player(c, civ3::player(c, u32(v.owner())).addr)) & 0xff))))
+		            civ3::player(c, u32(v.owner()))) & 0xff))))
 			send_despawn(c, self, end_message_at, id, player, 0);
 	}
 	if (q.unit()[a] == -1 || !plays(c, u)) return;
@@ -513,7 +513,7 @@ void Walk::after(uint32_t a, Unit u) {
 	case 1: {
 		const int32_t id = u.id();
 		const int32_t y = unit(id).y();
-		const int32_t x = Unit(c, direct_at<id_list::object>(c, play_depth, the_unit_list(c), id)).x();
+		const int32_t x = Unit(c, direct_at<id_list::object>(c, play_depth, the_unit_list(c), id).as<Unit>()).x();
 		const OrderMessage m = make_at<OrderMessage>(c, order_at, OrderMessage::kind);
 		m.unit() = id;
 		m.by() = q.by()[a];
@@ -532,7 +532,7 @@ void Walk::after(uint32_t a, Unit u) {
 		if (clamped(c, play_depth, minus(direct_at<units::max_move_points>(c, play_depth, o), used)) == 0) break;
 		if (direct_at<units::can_move_to_adjacent_tile>(c, play_depth, o, direction, false) == 9) {
 			const TileHolders there = Frame(c).local<TileHolders>(capture_holders_at);
-			direct_at<units::holders_toward>(c, play_depth, o, direction, gaddr<TileHolders>(there.addr));
+			direct_at<units::holders_toward>(c, play_depth, o, direction, there.ptr().as<TileHolders>());
 			if (!direct_at<units::confirm_war>(c, play_depth, o, there.holder().get(), true)) break;
 		}
 		const int32_t player = screen_player(c);
@@ -669,7 +669,7 @@ void Walk::move(uint32_t m) {
 
 void play_animations(rc::Cpu& c, MpObject self) {
 	self.animating() = 1;
-	const UnitIdList attacks(c, self.attacks().addr);
+	const UnitIdList attacks = self.attacks();
 	const auto modal = [&] { return screens::modal_state(c).count() != 0; };
 	if (!modal() && attacks.count() == 0) direct_at<ui::main_screen_mp_tick>(c, play_depth, the_main_screen(c));
 	if (attacks.count() != 0) direct_at<ui::animator_run>(c, play_depth, the_animator(c));
@@ -703,24 +703,24 @@ bool fight_attacks(rc::Cpu& c, MpObject self, bool again) {
 	bool fought = false;
 	if (self.fought() && !again) return false;
 	if (!self.battle_tiles().get() || self.animating()) return true;
-	const uint32_t tiles = self.battle_tiles().get();
+	const gaddr<uint8_t> tiles = self.battle_tiles().get();
 	const uint32_t n = the_map(c).tile_count();
 	Bytes(c, tiles).fill(0, n);
-	const UnitIdList list(c, self.attacks().addr);
+	const UnitIdList list = self.attacks();
 	const IdList units = the_unit_list(c);
-	for (uint32_t at = list.first(); at; at = UnitIdNode(c, at).next()) {
-		const Unit u = find_unit(units, UnitIdNode(c, at).id());
+	for (UnitIdNode at = *list.first(); at; at = *at.next()) {
+		const Unit u = find_unit(units, at.id());
 		if (u && fight_one(c, self, u)) fought = true;
 	}
-	for (uint32_t at = list.first(); at;) {
-		const UnitIdNode node(c, at);
+	for (UnitIdNode at = *list.first(); at;) {
+		const UnitIdNode node = at;
 		const Unit u = find_unit(units, node.id());
 		if (u && !attack_over(c, u)) {
-			at = node.next();
+			at = *node.next();
 			continue;
 		}
 		if (u) end_attack(c, self, u);
-		at = node.next();
+		at = *node.next();
 		remove_node(c, list, node);
 	}
 	self.fighting() = 0;

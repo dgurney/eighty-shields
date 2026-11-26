@@ -203,13 +203,13 @@ void init_engine_and_scenario(rc::Cpu& c) {
 	civ3::ScratchString title(c, "Sid Meier's Civilization III: Complete");
 	constexpr uint32_t start_flags = 0x9a87u, icon = 0x8bu;
 	const uint32_t failed =
-	    civ3::direct<civ3::engine::engine_start>(c, jgl_dll.ptr().addr, title.ptr().addr, start_flags, icon);
+	    civ3::direct<civ3::engine::engine_start>(c, jgl_dll.ptr(), title.ptr(), start_flags, icon);
 	if (failed) throw std::runtime_error("engine_start failed");
 
 	const uint32_t mode_failed = civ3::engine::window_graphics(c)->set_mode(c, 1024, 768, 16);
 	if (mode_failed) throw std::runtime_error("window_graphics::set_mode failed");
 
-	text_palette(c).set(static_palette(c).addr);
+	text_palette(c).set(static_palette(c));
 	color_key(c) = 0x80007c1fu;
 	civ3::engine::window_graphics(c)->start(c);
 

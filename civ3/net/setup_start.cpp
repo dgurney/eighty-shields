@@ -135,7 +135,7 @@ void set_up_scenario_map(rc::Cpu& c, int32_t players) {
 		const int32_t civ = r.civ();
 		civs[k - 1] = civ >= civ_count(c) ? -2 : civ;
 	}
-	direct_at<map::set_up_scenario>(c, civs_at, the_map(c), players, gaddr<int32_t>(civs.addr));
+	direct_at<map::set_up_scenario>(c, civs_at, the_map(c), players, civs.ptr().as<int32_t>());
 	const int32_t random = civ_count(c);
 	for (int32_t k = 0; k < players; ++k) {
 		const int32_t civ = civs[u32(k)].get();
@@ -165,7 +165,7 @@ void setup_start_game(rc::Cpu& c, MpSession self) {
 	for (uint32_t k = 1; k <= mp_player::machines; ++k) {
 		const mp_player::Record r = mp_player::record(c, k);
 		if (r.kind() != mp_player::remote && r.kind() != mp_player::ai && r.kind() != mp_player::person) continue;
-		Bytes(c, player(c, k).custom_leader_name().addr).strcpy(Bytes(c, r.name().addr));
+		civ3::bytes_of(player(c, k).custom_leader_name()).strcpy(civ3::bytes_of(r.name()));
 		if (r.civ() >= civ_count(c)) draw_civ(c, r);
 	}
 	civ3::the_map(c).civ_count() = players < 1 ? 1 : players > 0x1f ? 0x1f : players;
@@ -174,14 +174,14 @@ void setup_start_game(rc::Cpu& c, MpSession self) {
 	else set_up_scenario_map(c, players);
 	// The progress's steps: a scenario's map of a new setup takes nine more.
 	const uint32_t steps = u32(players) + (scenario_map && !self.from_save() ? 0xe : 5);
-	direct<ui::message_log_begin_progress>(c, civ3::the_main_gui(c), steps, 1, 0);
+	direct<ui::message_log_begin_progress>(c, civ3::the_main_gui(c), steps, 1, civ3::DrawingFont::none(c));
 	// The custom leader passed is the frame's, which a hotseat game's start
 	// never reads (game_start.cpp): a frame of zeros, but the adjective's first
 	// byte, which the original clears (0x0048e010).
 	constexpr uint32_t leader_at = 0xb8;
 	const CustomLeader leader = Frame(c).local<CustomLeader>(leader_at);
-	Bytes(c, leader.addr).fill(0, sizeof(CustomLeaderLayout));
-	direct_at<game::start_players>(c, leader_at, players, gaddr<int32_t>(0u), -1, by_value<CustomLeader>{leader}, true);
+	civ3::bytes_of(leader).fill(0, sizeof(CustomLeaderLayout));
+	direct_at<game::start_players>(c, leader_at, players, gaddr<int32_t>(nullptr), -1, by_value<CustomLeader>{leader}, true);
 	const uint32_t sp = static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get());
 	direct<game::initialize_map_music>(c, sp, u32(player(c, sp).era().get()), uint8_t{1});
 }

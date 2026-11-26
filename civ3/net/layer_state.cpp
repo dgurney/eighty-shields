@@ -42,8 +42,8 @@ namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-uint32_t new_block(rc::Cpu& c, uint32_t size) { return direct<crt::operator_new>(c, size).addr; }
-void free_block(rc::Cpu& c, uint32_t block) { direct<crt::operator_delete>(c, gaddr<void>(block)); }
+gaddr<void> new_block(rc::Cpu& c, uint32_t size) { return direct<crt::operator_new>(c, size); }
+void free_block(rc::Cpu& c, gaddr<void> block) { direct<crt::operator_delete>(c, block); }
 
 // The setup's slots: a name of 0x104 bytes each, and two words each, the
 // id and the word after it (globals::mp_slot_words).
@@ -62,14 +62,14 @@ constexpr uint32_t slots = 8;
 bool remark_on(rc::Cpu& c, uint32_t level) {
 	if (!game::remarks_on(c).get()) return false;
 	if (level && !game::remark_levels(c).get()) return false;
-	return direct<game::remark_print>(c, net_globals::mp_remark_group(c).get(), static_cast<int32_t>(level), 0u) != 0;
+	return direct<game::remark_print>(c, net_globals::mp_remark_group(c).get(), static_cast<int32_t>(level), nullptr) != 0;
 }
 
-void remark(rc::Cpu& c, uint32_t level, uint32_t format, std::initializer_list<uint32_t> args, uint32_t depth) {
+void remark(rc::Cpu& c, uint32_t level, gaddr<const char> format, std::initializer_list<Word> args, uint32_t depth) {
 	if (!game::remarks_on(c).get()) return;
 	if (level && !game::remark_levels(c).get()) return;
 	const gaddr<const char> group = net_globals::mp_remark_group(c).get();
-	const uint32_t* a = args.begin();
+	const Word* a = args.begin();
 	switch (args.size()) {
 	case 0: game::print_remark_at(c, depth, group, static_cast<int32_t>(level), format); break;
 	case 1: game::print_remark_at(c, depth, group, static_cast<int32_t>(level), format, a[0]); break;
@@ -83,17 +83,17 @@ void remark(rc::Cpu& c, uint32_t level, uint32_t format, std::initializer_list<u
 uint32_t remark_group_add(rc::Cpu& c, gaddr<const char> name) {
 	const uint32_t count = game::remark_group_count(c).get();
 	uint32_t k = 0;
-	while (k < count && game::remark_group_names(c)[k].get() != name.addr) ++k;
+	while (k < count && game::remark_group_names(c)[k].get() != name) ++k;
 	if (k < count) {
 		if (k > 0) return 0;
 	} else if (count >= 0x20) {
 		game::print_main_remark_at(c, 0, 0, ::source_literals::str_remark_too_many_groups.ptr());
 	} else {
-		game::remark_group_names(c)[count].set(name.addr);
+		game::remark_group_names(c)[count].set(name);
 		game::remark_group_count(c) = count + 1;
 	}
 	game::remark_levels(c) = 0;
-	direct<game::remark_parse_command_line>(c, platform::process::command_line(c));
+	direct<game::remark_parse_command_line>(c, civ3::from_platform<gaddr<const char>>(platform::process::command_line(c)));
 	game::print_main_remark_at(c, 0, 1, ::civ3::source_literals::str_adding_remark_group.ptr(), k, name);
 	return 0;
 }
@@ -103,7 +103,7 @@ uint32_t remark_group_add(rc::Cpu& c, gaddr<const char> name) {
 void slot_add(rc::Cpu& c, gaddr<const char> name, PlayerId id, uint32_t word) {
 	for (uint32_t k = 0; k < slots; ++k) {
 		if (mp_setup::slot_words(c)[0][k].get()) continue;
-		Bytes(c, mp_setup::slot_names(c)[k].addr).strcpy(Bytes(c, name.addr));
+		civ3::bytes_of(mp_setup::slot_names(c)[k]).strcpy(Bytes(c, name));
 		mp_setup::slot_words(c)[0][k] = id;
 		mp_setup::slot_words(c)[1][k] = word;
 		return;
@@ -142,73 +142,72 @@ uint32_t message_send(rc::Cpu& c, int32_t to, MessageHead message, uint32_t flag
 // (0x0049c990).
 namespace {
 
-using MessagePointer = gaddr<MessageHead>;
-using MessageBlock = gaddr<MessagePointer>;
 
 } // namespace
 
-void received_push(rc::Cpu& c, uint32_t message) {
+void received_push(rc::Cpu& c, MessageHead message) {
 	const MessageDeque q = the_received(c);
 	const DequeIterator begin = q.begin(), end = q.end();
 	// The map grown to `count` places, the old blocks' places from a quarter
 	// of it on; where the first of them is.
 	const auto grow_map = [&](uint32_t count) {
 		const int32_t bytes = static_cast<int32_t>(4 * count);
-		const uint32_t map = new_block(c, u32(bytes < 0 ? 0 : bytes));
-		const uint32_t at = map + 4 * (count >> 2);
-		uint32_t to = at;
-		for (uint32_t from = begin.node(); from != end.node() + 4; from += 4, to += 4) deref(c, gaddr<MessageBlock>(to)).set(deref(c, gaddr<MessageBlock>(from)).get());
-		free_block(c, q.map());
+		const gaddr<MessageBlock> map = new_block(c, u32(bytes < 0 ? 0 : bytes)).as<MessageBlock>();
+		const gaddr<MessageBlock> at = map.plus(static_cast<int32_t>(count >> 2));
+		gaddr<MessageBlock> to = at;
+		for (gaddr<MessageBlock> from = begin.node(); from != end.node().get().plus(1); from = from.plus(1), to = to.plus(1))
+			deref(c, to).set(deref(c, from).get());
+		free_block(c, q.map().get());
 		q.map() = map;
 		q.map_size() = count;
 		return at;
 	};
 	// A new block placed after the last: in the map's next place, or in a
 	// grown map's. The iterators are set as the original sets them.
-	const auto place = [&](uint32_t block) {
-		if (end.node() < q.map() + 4 * q.map_size() - 4) {
-			end.node() += 4;
-			deref(c, gaddr<MessageBlock>(end.node())).set(block);
-			end.set(block, end.node());
+	const auto place = [&](MessageBlock block) {
+		if (end.node().get() < q.map().get().plus(static_cast<int32_t>(q.map_size()) - 1)) {
+			end.node() = end.node().get().plus(1);
+			deref(c, end.node().get()).set(block);
+			end.set(c, block, end.node());
 			return;
 		}
-		const uint32_t blocks = ((end.node() - begin.node()) >> 2) + 1;
-		const uint32_t at = grow_map(2 * blocks);
-		const uint32_t last = at + 4 * blocks;
-		deref(c, gaddr<MessageBlock>(last)).set(block);
-		begin.set(begin.next(), at);
-		end.set(block, last);
+		const uint32_t blocks = static_cast<uint32_t>(end.node().get().elements_since(begin.node())) + 1;
+		const gaddr<MessageBlock> at = grow_map(2 * blocks);
+		const gaddr<MessageBlock> last = at.plus(static_cast<int32_t>(blocks));
+		deref(c, last).set(block);
+		begin.set(c, begin.next(), at);
+		end.set(c, block, last);
 	};
 	if (q.size() && end.next() != end.last()) {
-		const uint32_t slot = end.next();
-		end.next().set(slot + 4);
-		if (slot + 4 != end.last()) {
-			if (slot) deref(c, gaddr<MessagePointer>(slot)).set(message);
+		const MessageBlock slot = end.next();
+		end.next().set(slot.plus(1));
+		if (slot.plus(1) != end.last()) {
+			if (slot) deref(c, slot).set(message);
 			q.size() += 1;
 			return;
 		}
 		// The block filled: the next one made at once.
-		if (slot) deref(c, gaddr<MessagePointer>(slot)).set(message);
-		const uint32_t block = new_block(c, DequeIterator::block_bytes);
+		if (slot) deref(c, slot).set(message);
+		const MessageBlock block = new_block(c, DequeIterator::block_bytes).as<MessagePointer>();
 		place(block);
 		q.size() += 1;
 		return;
 	}
-	const uint32_t block = new_block(c, DequeIterator::block_bytes);
+	const MessageBlock block = new_block(c, DequeIterator::block_bytes).as<MessagePointer>();
 	if (!q.size()) {
 		q.map_size() = 2;
-		q.map() = new_block(c, 8);
+		q.map() = new_block(c, 8).as<MessageBlock>();
 		// The block in the map's second place, its middle the first element's.
-		const uint32_t place = q.map() + sizeof(uint32_t);
-		deref(c, gaddr<MessageBlock>(place)).set(block);
-		begin.set(block + DequeIterator::block_bytes / 2, place);
-		end.set(block + DequeIterator::block_bytes / 2, place);
+		const gaddr<MessageBlock> place = q.map().get().plus(1);
+		deref(c, place).set(block);
+		begin.set(c, block.plus(DequeIterator::block_size / 2), place);
+		end.set(c, block.plus(DequeIterator::block_size / 2), place);
 	} else {
 		place(block);
 	}
-	const uint32_t slot = end.next();
-	end.next().set(slot + 4);
-	if (slot) deref(c, gaddr<MessagePointer>(slot)).set(message);
+	const MessageBlock slot = end.next();
+	end.next().set(slot.plus(1));
+	if (slot) deref(c, slot).set(message);
 	q.size() += 1;
 }
 
@@ -219,18 +218,18 @@ void received_push(rc::Cpu& c, uint32_t message) {
 void received_drop_front(rc::Cpu& c) {
 	const MessageDeque q = the_received(c);
 	const DequeIterator begin = q.begin(), end = q.end();
-	begin.next() += 4;
+	begin.next() = begin.next().get().plus(1);
 	q.size() -= 1;
 	if (q.size() && begin.next() != begin.last()) return;
-	const uint32_t node = begin.node();
-	begin.node() = node + 4;
-	free_block(c, deref(c, gaddr<MessageBlock>(node)).get());
+	const gaddr<MessageBlock> node = begin.node();
+	begin.node() = node.plus(1);
+	free_block(c, deref(c, node).get());
 	if (!q.size()) {
 		begin.clear();
 		end.clear();
-		free_block(c, q.map());
+		free_block(c, q.map().get());
 	} else {
-		begin.set(deref(c, gaddr<MessageBlock>(begin.node())).get(), begin.node());
+		begin.set(c, deref(c, begin.node().get()).get(), begin.node());
 	}
 }
 
@@ -239,17 +238,17 @@ gaddr<MessageHead> message_next(rc::Cpu& c, uint8_t peek) {
 	if (!q.size()) return 0;
 	if (static_cast<int32_t>(q.size()) > static_cast<int32_t>(net_globals::mp_received_most(c).get())) {
 		net_globals::mp_received_most(c) = q.size();
-		remark(c, 1, ::source_literals::str_mp_queue_size.ptr().addr, {q.size()});
+		remark(c, 1, ::source_literals::str_mp_queue_size.ptr(), {q.size()});
 	}
-	platform::sync::enter(c, net_globals::received_lock(c).addr);
-	const MessageHead m(c, deref(c, gaddr<MessagePointer>(q.begin().next())).get());
+	platform::sync::enter(c, civ3::to_platform(net_globals::received_lock(c).ptr()));
+	const MessageHead m = *deref(c, q.begin().next().get());
 	if (!peek) received_drop_front(c);
-	platform::sync::leave(c, net_globals::received_lock(c).addr);
+	platform::sync::leave(c, civ3::to_platform(net_globals::received_lock(c).ptr()));
 	net_globals::mp_messages_received(c) = net_globals::mp_messages_received(c).get() + 1;
 	net_globals::mp_bytes_received(c) = net_globals::mp_bytes_received(c).get() + m.size();
-	remark(c, 3, ::source_literals::str_mp_received.ptr().addr, {u32(static_cast<int32_t>(m.kind().get())), u32(m.from()), m.addr + static_cast<uint32_t>(offsetof(MessageHeadLayout, label)),
+	remark(c, 3, ::source_literals::str_mp_received.ptr(), {u32(static_cast<int32_t>(m.kind().get())), u32(m.from()), m.label().ptr(),
 	                                        m.size()});
-	return m.addr;
+	return m.ptr();
 }
 
 // The static initialiser (0x0049b030): the deque made empty with an
@@ -258,7 +257,7 @@ gaddr<MessageHead> message_next(rc::Cpu& c, uint8_t peek) {
 uint32_t received_initialize(rc::Cpu& c) {
 	const MessageDeque q = the_received(c);
 	q.allocator() = 0;
-	dead_stack_copied(c, q.allocator().addr, 1);
+	dead_stack_copied(c, q.allocator().ptr(), 1);
 	q.begin().clear();
 	q.end().clear();
 	q.map() = 0;
@@ -279,74 +278,74 @@ void received_destroy(rc::Cpu& c) {
 // (0x0049b580's walk, which 0x0049b5f0 and 0x0049ae60 share): under the
 // list's lock, and the layer's remark of it.
 HostEntry host_at(rc::Cpu& c, int32_t index) {
-	platform::sync::enter(c, net_globals::hosts_lock(c).addr);
+	platform::sync::enter(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
 	const HostList hosts = the_hosts(c);
-	uint32_t entry = 0;
+	gaddr<HostEntry> entry = nullptr;
 	int32_t left = index;
-	for (HostNode n(c, hosts.head()->next().get()); n.addr != hosts.head().get(); n = HostNode(c, n.next().get())) {
+	for (HostNode n = *hosts.head()->next(); n != hosts.head().get(); n = *n.next()) {
 		if (left-- == 0) {
 			entry = n.entry().get();
 			break;
 		}
 	}
-	platform::sync::leave(c, net_globals::hosts_lock(c).addr);
-	remark(c, 1, ::source_literals::str_mp_enum_host.ptr().addr, {u32(index), entry});
-	return {c, entry};
+	platform::sync::leave(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
+	remark(c, 1, ::source_literals::str_mp_enum_host.ptr(), {u32(index), entry});
+	return HostEntry(c, entry);
 }
 
 void hosts_clear(rc::Cpu& c) {
 	const HostList hosts = the_hosts(c);
-	const uint32_t head = hosts.head().get();
-	for (HostNode n(c, hosts.head()->next().get()); n.addr != hosts.head().get(); n = HostNode(c, n.next().get())) {
-		if (const HostEntry e = *n.entry(); e.addr) free_block(c, e.addr);
+	const HostNode head = *hosts.head();
+	for (HostNode n = *hosts.head()->next(); n != hosts.head().get(); n = *n.next()) {
+		if (const HostEntry e = *n.entry(); e) free_block(c, e.ptr());
 	}
-	for (uint32_t n = HostNode(c, head).next().get(); n != head;) {
+	for (gaddr<HostNode> n = head.next().get(); n != head;) {
 		const HostNode node(c, n);
 		n = node.next().get();
-		HostNode(c, node.prev().get()).next().set(node.next().get());
-		HostNode(c, node.next().get()).prev().set(node.prev().get());
-		free_block(c, node.addr);
+		node.prev()->next().set(node.next().get());
+		node.next()->prev().set(node.prev().get());
+		free_block(c, node.ptr());
 		hosts.size() -= 1;
 	}
 }
 
 void hosts_expire(rc::Cpu& c) {
 	const int32_t kept = static_cast<int32_t>(host_kept_intervals * net_globals::mp_enum_interval(c).get());
-	platform::sync::enter(c, net_globals::hosts_lock(c).addr);
+	platform::sync::enter(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
 	const HostList hosts = the_hosts(c);
-	uint32_t n = hosts.head()->next().get();
+	gaddr<HostNode> n = hosts.head()->next().get();
 	while (n != hosts.head().get()) {
 		const HostNode node(c, n);
 		const HostEntry e = *node.entry();
 		if (static_cast<int32_t>(platform::timer::ticks(c) - e.found_at()) > kept) {
-			if (e.addr) {
-				forget_host(c, e.addr);
-				free_block(c, e.addr);
+			if (e) {
+				forget_host(c, e);
+				free_block(c, e.ptr());
 			}
 			n = node.next().get();
-			HostNode(c, node.prev().get()).next().set(node.next().get());
-			HostNode(c, node.next().get()).prev().set(node.prev().get());
-			free_block(c, node.addr);
+			node.prev()->next().set(node.next().get());
+			node.next()->prev().set(node.prev().get());
+			free_block(c, node.ptr());
 			hosts.size() -= 1;
 		} else {
 			n = node.next().get();
 		}
 	}
-	platform::sync::leave(c, net_globals::hosts_lock(c).addr);
+	platform::sync::leave(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
 }
 
 gaddr<const void> host_reply(rc::Cpu& c, int32_t index) {
 	const HostEntry e = host_at(c, index);
-	return e.addr ? e.reply().get() : 0;
+	return e ? e.reply().get() : 0;
 }
 
 uint32_t host_round_trip(rc::Cpu& c, int32_t index) {
 	const HostEntry e = host_at(c, index);
-	return e.addr ? e.round_trip().get() : 0;
+	return e ? e.round_trip().get() : 0;
 }
 
 void set_search_reply(rc::Cpu& c, gaddr<const void> reply, uint32_t size) {
-	net_globals::mp_search_reply(c).set(reply.addr);
+	net_globals::mp_search_reply(c).set(reply.as<uint8_t>());
 	net_globals::mp_search_reply_size(c) = size;
 }
 
@@ -357,11 +356,11 @@ void set_search_reply(rc::Cpu& c, gaddr<const void> reply, uint32_t size) {
 uint32_t hosts_initialize(rc::Cpu& c) {
 	const HostList hosts = the_hosts(c);
 	hosts.allocator() = 0;
-	dead_stack_copied(c, hosts.allocator().addr, 1);
-	const HostNode head(c, new_block(c, sizeof(HostNodeLayout)));
-	head.next().set(head.addr);
-	head.prev().set(head.addr);
-	hosts.head().set(head.addr);
+	dead_stack_copied(c, hosts.allocator().ptr(), 1);
+	const HostNode head(c, new_block(c, sizeof(HostNodeLayout)).as<HostNode>());
+	head.next().set(head);
+	head.prev().set(head);
+	hosts.head().set(head);
 	hosts.size() = 0;
 	return direct<crt::atexit>(c, code_of<&hosts_destroy>());
 }
@@ -370,13 +369,13 @@ uint32_t hosts_initialize(rc::Cpu& c) {
 // then its sentinel.
 void hosts_destroy(rc::Cpu& c) {
 	const HostList hosts = the_hosts(c);
-	const uint32_t head = hosts.head().get();
-	for (uint32_t n = HostNode(c, head).next().get(); n != head;) {
+	const HostNode head = *hosts.head();
+	for (gaddr<HostNode> n = head.next().get(); n != head;) {
 		const HostNode node(c, n);
 		n = node.next().get();
-		HostNode(c, node.prev().get()).next().set(node.next().get());
-		HostNode(c, node.next().get()).prev().set(node.prev().get());
-		free_block(c, node.addr);
+		node.prev()->next().set(node.next().get());
+		node.next()->prev().set(node.prev().get());
+		free_block(c, node.ptr());
 		hosts.size() -= 1;
 	}
 	free_block(c, hosts.head().get());

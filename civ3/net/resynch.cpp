@@ -56,11 +56,11 @@ constexpr Fill queues[] = {
 // heads, the words after and before), each node destroyed through its
 // vtable's deleting destructor.
 void clear_list(rc::Cpu& c, TripleList list) {
-	for (uint32_t node = list.head().get(); node;) {
-		const TripleNode item(c, node);
-		const uint32_t next = item.next().get();
+	for (TripleNode node = *list.head(); node;) {
+		const TripleNode item = node;
+		const gaddr<TripleNode> next = item.next().get();
 		item.delete_with(c, 1);
-		node = next;
+		node = TripleNode(c, next);
 	}
 	list.head() = nullptr;
 	list.tail() = nullptr;
@@ -108,10 +108,10 @@ void mp_restart(rc::Cpu& c, MpObject self) {
 		self.draws()[k] = -1;
 		self.go_replied_at()[k] = 0;
 	}
-	Bytes(c, net_globals::tech_flags(c).addr).fill(0, 0x200);
-	Bytes(c, net_globals::city_flags(c).addr).fill(1, 0x200);
+	civ3::bytes_of(net_globals::tech_flags(c)).fill(0, 0x200);
+	civ3::bytes_of(net_globals::city_flags(c)).fill(1, 0x200);
 	self.animation_queues().moves_changed() = 0;
-	for (const Fill& f : queues) Bytes(c, self.addr + f.at).fill(f.byte, f.size * queue);
+	for (const Fill& f : queues) (civ3::bytes_of(self) + f.at).fill(f.byte, f.size * queue);
 	// By player (0 to 8): its turn not done, its mark, its drop and its
 	// meeting cleared.
 	for (uint32_t k = 0; k < mp_player::records; ++k) {
@@ -126,7 +126,7 @@ void mp_restart(rc::Cpu& c, MpObject self) {
 		self.un_votes()[k] = -1;
 		self.un_voted()[k] = 0;
 	}
-	Bytes(c, the_meetings(c).kinds()[9].addr).at<uint8_t>(0) = 0;
+	civ3::bytes_of(the_meetings(c).kinds()[9]).at<uint8_t>(0) = 0;
 }
 
 void apply_resynch(rc::Cpu& c, MpObject self, ResynchMessage message) {
@@ -136,23 +136,23 @@ void apply_resynch(rc::Cpu& c, MpObject self, ResynchMessage message) {
 	const TempFile temp = Frame(c).local<TempFile>(temp_at);
 	direct_at<save::temp_file_construct>(c, temp_at, temp);
 	const uint32_t screen = static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get());
-	direct_at<scenario_write_temp>(c, temp_at, the_scenario(c), gaddr<const char>(::source_literals::str_temp_rules_resynch.ptr().addr));
+	direct_at<scenario_write_temp>(c, temp_at, the_scenario(c), ::source_literals::str_temp_rules_resynch.ptr().as<const char>());
 	const uint32_t preferences = the_game(c).preferences();
-	const gaddr<const char> save(::civ3::source_literals::str_resynch_save.ptr().addr);
+	const gaddr<const char> save(::civ3::source_literals::str_resynch_save.ptr());
 	direct_at<crt::remove>(c, temp_at, save);
 	// The original writes through the stream unchecked (0x00478f36).
-	const gaddr<CrtFile> stream = direct_at<crt::fopen>(c, temp_at, save, gaddr<const char>(::civ3::source_literals::str_wb.ptr().addr));
-	direct_at<crt::fwrite>(c, temp_at, gaddr<const void>(message.data().addr), 1u, message.head().size() - head_size,
+	const gaddr<CrtFile> stream = direct_at<crt::fopen>(c, temp_at, save, ::civ3::source_literals::str_wb.ptr().as<const char>());
+	direct_at<crt::fwrite>(c, temp_at, message.data().ptr(), 1u, message.head().size() - head_size,
 	                       stream);
 	direct_at<crt::fclose>(c, temp_at, stream);
 	direct_at<pump>(c, temp_at, self);
 	direct_at<mp_restart>(c, temp_at, self);
-	direct_at<save::load_game_dialog>(c, temp_at, gaddr<char>(save.addr));
+	direct_at<save::load_game_dialog>(c, temp_at, save.as<char>());
 	self.resynching() = 0;
 	direct_at<crt::remove>(c, temp_at, save);
 	net_globals::turn_waiting(c) = 1;
 	civ3::the_main_screen(c).screen_player() = static_cast<int32_t>(screen);
-	direct_at<scenario_load_temp>(c, temp_at, the_scenario(c), gaddr<const char>(::source_literals::str_temp_rules_resynch.ptr().addr));
+	direct_at<scenario_load_temp>(c, temp_at, the_scenario(c), ::source_literals::str_temp_rules_resynch.ptr().as<const char>());
 	the_game(c).preferences() = preferences;
 	direct_at<ui::map_view_update>(c, temp_at, screens::map_view(c));
 	the_game(c).random().state() = mp_setup::the_mp_setup(c).seed().get();

@@ -50,12 +50,12 @@ void game_type_reset(rc::Cpu& c, mp_setup::MpSetup self, bool fresh) {
 	self.victory_points() = 50000;
 	self.turn_limit() = 0;
 	// Its low byte alone, as the original writes it (0x0048495d).
-	Bytes(c, self.ai_patrol().addr).at<uint8_t>(0) = 1;
+	Bytes(c, self.ai_patrol().ptr()).at<uint8_t>(0) = 1;
 	constexpr int32_t victory[] = {1, 20000, 100000, 0x42, 0x42, 10, 10, 5, 100, 0x19, 1000};
 	for (uint32_t k = 0; k < 11; ++k) self.victory()[k] = victory[k];
 	self.gold_for_capture() = 0;
 	self.aggression() = 2;
-	Bytes(c, self.rules_file().addr).strcpy(Bytes(c, ::civ3::source_literals::str_conquests_biq.ptr().addr));
+	civ3::bytes_of(self.rules_file()).strcpy(Bytes(c, ::civ3::source_literals::str_conquests_biq.ptr()));
 	if (fresh) {
 		self.machine_count() = 0;
 		self.session_address().bytes()[0].set(0);

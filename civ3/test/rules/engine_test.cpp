@@ -205,7 +205,7 @@ void test_flavor_counts(Harness& h) {
 	const ScratchString write_mode(ctx, "w+b"), read_mode(ctx, "rb");
 	const auto open = [&](const ScratchString& p, const ScratchString& mode) {
 		const gaddr<CrtFile> file = direct<crt::fopen>(ctx, p.ptr(), mode.ptr());
-		h.require(file.addr != 0, "The test overlay opens the flavour file");
+		h.require(file != 0, "The test overlay opens the flavour file");
 		return file;
 	};
 	// The rules' own flavours, put back after the case: a later fixture's
@@ -216,7 +216,7 @@ void test_flavor_counts(Harness& h) {
 
 	const auto describe = [&] {
 		const biq::FlavorVector v = flavors.flavors();
-		const uint32_t size = (v.last().get() - v.first().get()) / sizeof(biq::Flavor::Layout);
+		const uint32_t size = static_cast<uint32_t>(v.last().get().elements_since(v.first().get()));
 		Record r;
 		r.add("count", flavors.count().get()).add("size", size);
 		for (uint32_t i = 0; i < size; ++i) {
@@ -234,7 +234,7 @@ void test_flavor_counts(Harness& h) {
 		const std::string body = flavor_section(count);
 		const ScratchString data(ctx, body);
 		gaddr<CrtFile> out = open(path, write_mode);
-		direct<crt::fwrite>(ctx, data.ptr().as<const void>(), 1u, static_cast<uint32_t>(body.size()), out);
+		direct<crt::fwrite>(ctx, data.ptr(), 1u, static_cast<uint32_t>(body.size()), out);
 		direct<crt::fclose>(ctx, out);
 		gaddr<CrtFile> in = open(path, read_mode);
 		direct<biq::flavors::read>(ctx, flavors, in);
@@ -279,12 +279,12 @@ void test_scroll_arrow_repeat(Harness& h) {
 	direct<ui::victory_status_key_down>(ctx, screen, 's', 0x53);
 	direct<ui::victory_status_draw>(ctx, screen);
 	const ScrollBar bar = screen.scroll_bar();
-	h.require(direct<engine::window_shown>(ctx, Window(ctx, bar.addr)), "The ranking scrollbar is shown");
-	const Control arrow(ctx, bar.last().addr);
+	h.require(direct<engine::window_shown>(ctx, bar.as<Window>()), "The ranking scrollbar is shown");
+	const Control arrow = bar.last().as<Control>();
 	const auto record = [&] {
 		const EngineTimer timer = arrow.repeat_timer();
 		return Record().add("pressed", arrow.pressed().get()).add("delay", arrow.repeat_delay().get())
-		    .add("interval", arrow.repeat_interval().get()).add("timer_event", timer.user().get())
+		    .add("interval", arrow.repeat_interval().get()).add("timer_event", timer.user().get().integer())
 		    .add("timer_interval", timer.interval().get()).add("thumb", bar.position().get())
 		    .add("top", screen.scroll().get());
 	};
@@ -313,12 +313,12 @@ CIV3_RULE_TEST("engine", "button_timer_event", "0x0060b900", test_scroll_arrow_r
 void test_effects_channel_off(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/pacific_kamikaze.SAV");
-	const uint32_t mixer = the_sound_wave_manager(ctx).addr;
+	const civ3::SoundDevice mixer = the_sound_wave_manager(ctx);
 	const SoundChannel channel = the_sound_wave_manager(ctx).channel(1u);
 	const auto members = [&] {
 		int32_t n = 0;
-		for (uint32_t at = channel.first().get(); at && SoundMember(ctx, at).sound().get();
-		     at = SoundMember(ctx, at).next().get())
+		for (SoundMember at = *channel.first(); at && at.sound().get();
+		     at = *at.next())
 			++n;
 		return n;
 	};
@@ -342,9 +342,9 @@ CIV3_RULE_TEST("engine", "sound_mixer_disable", "0x005f9480", test_effects_chann
 void test_popup_drag(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_multiplayer.SAV");
-	const Popup popup(ctx, direct<ui::get_popup_form>(ctx).addr);
+	const Popup popup(ctx, direct<ui::get_popup_form>(ctx));
 	const ScratchString key(ctx, "EDITORUNIT");
-	popup.set_script_text(ctx, script_path(ctx).addr, key.ptr().addr, -1, 0u, Popup::cancel, 0u);
+	popup.set_script_text(ctx, script_path(ctx).ptr(), key.ptr(), -1, 0u, Popup::cancel, 0u);
 	const ScratchString choice(ctx, "Warrior");
 	direct<ui::popup_add_choice>(ctx, popup.choices(), choice.ptr(), 0);
 	direct<ui::popup_set_position>(ctx, popup, 200, 200);

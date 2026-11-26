@@ -214,16 +214,16 @@ void test_trade_advisor(Harness& h) {
 	};
 	// The paint (0x005ab90d) draws the unconnected cities, each with its
 	// goods (0x005ac010).
-	direct<ui::trade_paint>(ctx, trade.addr);
+	direct<ui::trade_paint>(ctx, trade);
 	h.check("trade_draw_city_goods", "0x005ad320", "first_unconnected_rows", goods());
 	// The wheel over the unconnected list tests the count of the connected
 	// cities (0x005afd40), one here, so it does not move.
-	direct<ui::trade_wheel>(ctx, trade.addr, -120, 0x180, 0x200);
+	direct<ui::trade_wheel>(ctx, trade, -120, 0x180, 0x200);
 	h.check("trade_wheel", "0x005afd40", "unconnected_list_kept_by_connected_count",
 	        Record().add("skipped", trade.offset_unconnected().get()).add("connected_skipped", trade.offset_connected().get()));
 	// Scrolled by its bar, the list draws the next cities' goods.
 	trade.offset_unconnected() = 3;
-	direct<ui::trade_paint>(ctx, trade.addr);
+	direct<ui::trade_paint>(ctx, trade);
 	h.check("trade_draw_city_goods", "0x005ad320", "scrolled_unconnected_rows", goods());
 	// The close button tells its parent (0x0060b893), which tells the form.
 	direct<ui::button_click>(ctx, trade.close().control(), 0u, 0u);
@@ -233,7 +233,7 @@ void test_trade_advisor(Harness& h) {
 	load(h, "saves/benchmark_civ3complete.SAV");
 	advisors = open_advisors(ctx, 1);
 	trade = the_trade_advisor(ctx);
-	direct<ui::trade_paint>(ctx, trade.addr);
+	direct<ui::trade_paint>(ctx, trade);
 	const auto offsets = [&] {
 		return Record().add("connected", trade.offset_connected().get()).add("unconnected", trade.offset_unconnected().get())
 		       .add("civs", trade.offset_civs().get());
@@ -241,7 +241,7 @@ void test_trade_advisor(Harness& h) {
 	// The connected list (x to 0xf4) holds 59 cities, the civilizations'
 	// (x from 0x22c) Persia's six partners.
 	const auto wheel = [&](const char* name, int32_t delta, int32_t x, int32_t y) {
-		direct<ui::trade_wheel>(ctx, trade.addr, delta, x, y);
+		direct<ui::trade_wheel>(ctx, trade, delta, x, y);
 		h.check("trade_wheel", "0x005afd40", name, offsets());
 	};
 	wheel("connected_up_at_top", 120, 0x80, 0x200);
@@ -264,9 +264,9 @@ void test_trade_advisor(Harness& h) {
 		for (uint32_t k = 0; k < 7; ++k) rec.add("hover" + std::to_string(k), trade.hover()[k].get());
 		return rec.add("cursor_set", trade.cursor_set().get());
 	};
-	direct<ui::trade_right_click>(ctx, trade.addr, civ_box.left().get() + 4, mid_y(civ_box));
+	direct<ui::trade_right_click>(ctx, trade, civ_box.left().get() + 4, mid_y(civ_box));
 	h.check("trade_right_click", "0x005ac7f0", "partner_box_left_edge", hovers().add("civ", trade.civ_ids()[1].get()));
-	direct<ui::trade_right_click>(ctx, trade.addr, 2, 2);
+	direct<ui::trade_right_click>(ctx, trade, 2, 2);
 	h.check("trade_right_click", "0x005ac7f0", "outside_boxes", hovers());
 	// On the first good a partner can sell, its page in the Civilopedia,
 	// which the player leaves.
@@ -292,7 +292,7 @@ void test_trade_advisor(Harness& h) {
 		h.require(box != -1, "A partner can sell Persia a good");
 		const UiRect partner = trade.civ_boxes()[static_cast<uint32_t>(box)];
 		h.queue_input("key ESCAPE");
-		direct<ui::trade_right_click>(ctx, trade.addr, partner.left().get() + 0x5a + 2, mid_y(partner));
+		direct<ui::trade_right_click>(ctx, trade, partner.left().get() + 0x5a + 2, mid_y(partner));
 		h.check("trade_right_click", "0x005ac7f0", "partner_good_page",
 		        hovers().add("box", box).add("good", good).add("goods", total).add("pedia_entry", pedia.current().get())
 		        .add("pedia_shown", shown(ctx, pedia.form().window())));
@@ -300,12 +300,12 @@ void test_trade_advisor(Harness& h) {
 
 	// A double click opens diplomacy only on a box with a civilization
 	// and while no diplomacy is open (0x005afbd0).
-	direct<ui::trade_double_click>(ctx, trade.addr, 2, 2);
+	direct<ui::trade_double_click>(ctx, trade, 2, 2);
 	h.check("trade_double_click", "0x005afbd0", "outside_boxes", Record().add("busy", trade.busy().get())
 	        .add("form_shown", shown(ctx, advisors.form().window())));
 	const UiRect last_box = trade.civ_boxes()[7];
 	h.require(trade.civ_ids()[7] == -1, "Persia's six partners leave the last box empty");
-	direct<ui::trade_double_click>(ctx, trade.addr, mid_x(last_box), mid_y(last_box));
+	direct<ui::trade_double_click>(ctx, trade, mid_x(last_box), mid_y(last_box));
 	h.check("trade_double_click", "0x005afbd0", "box_without_civ", Record().add("busy", trade.busy().get())
 	        .add("civ", trade.civ_ids()[7].get()).add("form_shown", shown(ctx, advisors.form().window())));
 	// On a partner's box: the advisors close for the diplomacy screen,
@@ -314,7 +314,7 @@ void test_trade_advisor(Harness& h) {
 		const UiRect partner = trade.civ_boxes()[1];
 		const DiplomacyForm diplomacy = the_diplomacy_form(ctx);
 		h.queue_input("key ESCAPE");
-		direct<ui::trade_double_click>(ctx, trade.addr, mid_x(partner), mid_y(partner));
+		direct<ui::trade_double_click>(ctx, trade, mid_x(partner), mid_y(partner));
 		h.check("trade_double_click", "0x005afbd0", "partner_box_diplomacy",
 		        Record().add("busy", trade.busy().get()).add("civ", trade.civ_ids()[1].get())
 		        .add("other", diplomacy.other().get()).add("diplomacy_shown", shown(ctx, diplomacy.form().window()))
@@ -322,7 +322,7 @@ void test_trade_advisor(Harness& h) {
 		advisors = open_advisors(ctx, 1);
 	}
 	// Another id than the close button's does nothing.
-	direct<ui::trade_button>(ctx, trade.addr, 0);
+	direct<ui::trade_button>(ctx, trade.as<Window>(), 0);
 	h.check("trade_button", "0x005ab660", "other_id", Record().add("form_shown", shown(ctx, advisors.form().window())));
 	advisors.form().window().close(ctx);
 }
@@ -349,7 +349,7 @@ void test_military_advisor(Harness& h) {
 	AdvisorsForm advisors = open_advisors(ctx, 2);
 	ui::MilitaryAdvisor military = ui::the_military_advisor(ctx);
 	h.require(shown(ctx, military.form().window()), "The military advisor is shown");
-	direct<ui::military_advisor_choose_player>(ctx, military.addr);
+	direct<ui::military_advisor_choose_player>(ctx, military);
 	h.check("military_advisor_choose_player", "0x00570e20", "nobody_met", rows(military));
 	advisors.form().window().close(ctx);
 
@@ -360,16 +360,16 @@ void test_military_advisor(Harness& h) {
 	// player leaves it (Escape, no choice) or chooses with the arrows and
 	// Return (context_menu_key_down).
 	h.queue_input("key ESCAPE");
-	direct<ui::military_advisor_choose_player>(ctx, military.addr);
+	direct<ui::military_advisor_choose_player>(ctx, military);
 	h.check("military_advisor_choose_player", "0x00570e20", "menu_left", rows(military));
 	h.queue_input("key DOWN; key DOWN; key DOWN; key RETURN");
-	direct<ui::military_advisor_choose_player>(ctx, military.addr);
+	direct<ui::military_advisor_choose_player>(ctx, military);
 	h.check("military_advisor_choose_player", "0x00570e20", "third_chosen", rows(military));
 	h.queue_input("key UP; key RETURN");
-	direct<ui::military_advisor_choose_player>(ctx, military.addr);
+	direct<ui::military_advisor_choose_player>(ctx, military);
 	h.check("military_advisor_choose_player", "0x00570e20", "last_chosen_round_the_top", rows(military));
 	const auto wheel = [&](const char* name, int32_t delta, int32_t x, int32_t y) {
-		direct<ui::military_advisor_wheel>(ctx, military.addr, delta, x, y);
+		direct<ui::military_advisor_wheel>(ctx, military, delta, x, y);
 		h.check("military_advisor_wheel", "0x00575fa0", name, rows(military));
 	};
 	wheel("left_down", -120, 0x100, 0x150);
@@ -406,7 +406,7 @@ void test_tech_goals(Harness& h) {
 	}
 	h.require(known != -1 && unknown[0] >= 0 && unknown[1] != -1, "The Iroquois know some techs and not others");
 	const AdvisorsForm advisors = open_advisors(ctx, 5);
-	const ui::TechTree tree(ctx, the_tech_tree(ctx).addr);
+	const ui::TechTree tree = the_tech_tree(ctx).as<ui::TechTree>();
 	h.require(shown(ctx, tree.form().window()) && tree.thief() == -1, "The science advisor shows the player's tree");
 	const Ring ring(ctx, tree.ring().get());
 	const auto goals = [&] {
@@ -473,19 +473,19 @@ void test_foreign_advisor(Harness& h) {
 		if (embargo) {
 			// The trade tab (0x0052f845 draws its pacts).
 			const UiRect tab = foreign.tab_boxes()[1];
-			direct<ui::foreign_advisor_on_left>(ctx, foreign.addr, mid_x(tab), mid_y(tab));
+			direct<ui::foreign_advisor_on_left>(ctx, foreign, mid_x(tab), mid_y(tab));
 		}
 		// The first of the pact's leaders chosen, so that its lines show.
 		for (uint32_t k = 0; k < 8; ++k)
 			if (foreign.record().compared()[k] == triple.a) {
 				const UiRect leader = foreign.leader_boxes()[k];
-				direct<ui::foreign_advisor_on_left>(ctx, foreign.addr, mid_x(leader), mid_y(leader));
+				direct<ui::foreign_advisor_on_left>(ctx, foreign, mid_x(leader), mid_y(leader));
 			}
 		std::string compared;
 		for (uint32_t k = 0; k < 8; ++k)
 			compared += std::to_string(foreign.record().compared()[k].get()) + "/" +
 			            std::to_string(foreign.record().compared_flags()[k].get()) + ",";
-		const bool knows = direct<ui::foreign_advisor_knows_triple>(ctx, foreign.addr, triple.a, triple.b, triple.d);
+		const bool knows = direct<ui::foreign_advisor_knows_triple>(ctx, foreign, triple.a, triple.b, triple.d);
 		const auto triple_record = [&] {
 			return Record().add("a", triple.a).add("b", triple.b).add("d", triple.d).add("compared", compared)
 			       .add("knows", knows).add("mode", foreign.record().mode().get());
@@ -496,17 +496,17 @@ void test_foreign_advisor(Harness& h) {
 		// embargoes' third of the trade tab's, ticked by its key's Space
 		// (0x0061ef0a), as the window's raw key (0x006062ce) passes it on.
 		const CheckBox box = foreign.check_boxes()[embargo ? 8 : 4];
-		const Window box_window(ctx, box.window().addr);
+		const Window box_window = box.window().as<Window>();
 		const auto marked = [&] { return direct<ui::check_box_marked_id>(ctx, box, 0) != 0; };
 		const bool before = marked();
-		direct<ui::foreign_advisor_draw>(ctx, foreign.addr);
+		direct<ui::foreign_advisor_draw>(ctx, foreign);
 		const uint32_t unticked = pixels(ctx, foreign.form().surface(), 0, 0, 0x2d0, 0x2c0);
 		direct<engine::window_raw_key_down>(ctx, box_window, 0x20u);
 		h.check("check_box_toggle", "0x0061e1d0", std::string(name) + "_space_ticks",
 		        Record().add("before", before).add("after", marked()).add("cursor_row", box.cursor_row().get()));
 		// The paint (slot 0x58) reads the boxes, then draws the lines and
 		// the dashed triangles of the pacts shown.
-		direct<ui::foreign_advisor_draw>(ctx, foreign.addr);
+		direct<ui::foreign_advisor_draw>(ctx, foreign);
 		h.check("foreign_advisor_draw_triangle", "0x0052ed60", std::string(name) + "_lines",
 		        triple_record().add("lines", line_counts(foreign))
 		            .hex("unticked", unticked).hex("pixels", pixels(ctx, foreign.form().surface(), 0, 0, 0x2d0, 0x2c0)));
@@ -537,19 +537,19 @@ void test_foreign_deals(Harness& h) {
 	// The deals tab with each other leader chosen in turn, until one's
 	// deals overflow the panel, whose drawing (0x0052fbd0) opens the bar.
 	const UiRect tab = foreign.tab_boxes()[2];
-	direct<ui::foreign_advisor_on_left>(ctx, foreign.addr, mid_x(tab), mid_y(tab));
+	direct<ui::foreign_advisor_on_left>(ctx, foreign, mid_x(tab), mid_y(tab));
 	const int32_t me = the_main_screen(ctx).screen_player().get();
-	for (uint32_t k = 0; k < 8 && !shown(ctx, Window(ctx, bar.addr)); ++k) {
+	for (uint32_t k = 0; k < 8 && !shown(ctx, bar.as<Window>()); ++k) {
 		const int32_t p = foreign.record().compared()[k];
 		if (p == -1 || p == me) continue;
 		const UiRect leader = foreign.leader_boxes()[k];
-		direct<ui::foreign_advisor_on_left>(ctx, foreign.addr, mid_x(leader), mid_y(leader));
-		direct<ui::foreign_advisor_draw>(ctx, foreign.addr);
+		direct<ui::foreign_advisor_on_left>(ctx, foreign, mid_x(leader), mid_y(leader));
+		direct<ui::foreign_advisor_draw>(ctx, foreign);
 	}
-	h.require(shown(ctx, Window(ctx, bar.addr)), "A partner's deals overflow the panel");
+	h.require(shown(ctx, bar.as<Window>()), "A partner's deals overflow the panel");
 	const auto record = [&] {
 		return Record().add("mode", foreign.record().mode().get()).add("deals_of", foreign.deals_of().get())
-		       .add("bar_shown", shown(ctx, Window(ctx, bar.addr))).add("maximum", bar.maximum().get())
+		       .add("bar_shown", shown(ctx, bar.as<Window>())).add("maximum", bar.maximum().get())
 		       .add("position", bar.position().get()).add("scroll", foreign.deals_scroll().get());
 	};
 	// The bar's arrow tells its parent (slot 0xe4, window_scroll_tracked,
@@ -568,32 +568,32 @@ CIV3_RULE_TEST("ui_screens", "foreign_advisor_scrolled", "0x00535aa0", test_fore
 void test_espionage_screen(Harness& h) {
 	Context& ctx = h.ctx();
 	load(h, "saves/benchmark_civ3complete.SAV");
-	const uint32_t self = net::screens::espionage_screen(ctx).addr;
-	const ui::EspionageState screen(ctx, self);
+	const Form self = net::screens::espionage_screen(ctx);
+	const ui::EspionageState screen = self.as<ui::EspionageState>();
 	// The screen set up and opened as espionage_screen_open's reopen does
 	// before its run loop (0x0052b170), on the civilization row with the
 	// most cities, whose list overflows its thirteen rows.
-	direct<ui::espionage_screen_setup>(ctx, self, -1);
+	direct<ui::espionage_screen_setup>(ctx, screen, -1);
 	const int32_t civs = screen.civ_count();
 	int32_t row = 0, most = -1;
 	for (int32_t k = 0; k < civs; ++k) {
-		direct<ui::espionage_screen_setup>(ctx, self, k);
+		direct<ui::espionage_screen_setup>(ctx, screen, k);
 		if (screen.city_count() > most) {
 			most = screen.city_count();
 			row = k;
 		}
 	}
-	direct<ui::espionage_screen_setup>(ctx, self, row);
-	direct<ui::window_open>(ctx, Window(ctx, self), 0u);
+	direct<ui::espionage_screen_setup>(ctx, screen, row);
+	direct<ui::window_open>(ctx, self.as<Window>(), 0u);
 	const ScrollBar cities = screen.bars()[1];
-	h.require(most > 13 && shown(ctx, Window(ctx, cities.addr)), "The chosen civilization's cities overflow the list");
+	h.require(most > 13 && shown(ctx, cities.as<Window>()), "The chosen civilization's cities overflow the list");
 	const auto record = [&] {
 		return Record().add("civs", screen.civ_count().get()).add("cities", screen.city_count().get())
 		       .add("first_civ", screen.first_shown()[0].get()).add("first_city", screen.first_shown()[1].get())
-		       .add("bar", cities.position().get()).add("left_bar_shown", shown(ctx, Window(ctx, screen.bars()[0].addr)));
+		       .add("bar", cities.position().get()).add("left_bar_shown", shown(ctx, screen.bars()[0].as<Window>()));
 	};
 	const auto wheel = [&](const char* name, int32_t delta, int32_t x, int32_t y) {
-		direct<ui::espionage_screen_on_wheel>(ctx, self, delta, x, y);
+		direct<ui::espionage_screen_on_wheel>(ctx, screen, delta, x, y);
 		h.check("espionage_screen_on_wheel", "0x0052b230", name, record());
 	};
 	wheel("cities_down", -120, 0x300, 0x100);
@@ -609,7 +609,7 @@ void test_espionage_screen(Harness& h) {
 	h.check("arrow_down_at_end", record());
 	wheel("cities_down_at_end", -120, 0x300, 0x100);
 	wheel("cities_up_from_end", 120, 0x300, 0x100);
-	direct<ui::espionage_screen_close>(ctx, self);
+	direct<ui::espionage_screen_close>(ctx, screen);
 }
 
 CIV3_RULE_TEST("ui_screens", "espionage_screen_scrolled", "0x0052b210", test_espionage_screen);
@@ -653,12 +653,12 @@ CIV3_RULE_TEST("ui_screens", "wonders_screen_wheel", "0x005d1560", test_wonders_
 void test_script_buttons(Harness& h) {
 	Context& ctx = h.ctx();
 	load(h, "saves/benchmark_civ3complete.SAV");
-	const Popup popup(ctx, direct<ui::get_popup_form>(ctx).addr);
+	const Popup popup(ctx, direct<ui::get_popup_form>(ctx));
 	// The debug key's popup of the unit to make (main_screen_debug_key,
 	// script entry EDITORUNIT), whose #BUTTON lines (0x0061119f) give it
 	// three buttons of its own.
 	const ScratchString key(ctx, "EDITORUNIT");
-	popup.set_script_text(ctx, script_path(ctx).addr, key.ptr().addr, -1, 0u, Popup::cancel, 0u);
+	popup.set_script_text(ctx, script_path(ctx).ptr(), key.ptr(), -1, 0u, Popup::cancel, 0u);
 	const ScratchString choice(ctx, "Warrior");
 	direct<ui::popup_add_choice>(ctx, popup.choices(), choice.ptr(), 0);
 	// The player cancels it.
@@ -667,8 +667,8 @@ void test_script_buttons(Harness& h) {
 	const auto buttons = [&] {
 		std::string list;
 		for (uint32_t k = 0; k < 8; ++k) {
-			const uint32_t button = popup.choice_buttons()[k].get();
-			list += button ? std::to_string(Button(ctx, button).control().id().get()) : std::string("-");
+			const Button button = *popup.choice_buttons()[k];
+			list += button ? std::to_string(button.control().id().get()) : std::string("-");
 			list += ",";
 		}
 		return list;
@@ -678,7 +678,7 @@ void test_script_buttons(Harness& h) {
 	// Any later popup resets this one first, deleting its buttons through
 	// their windows' slot 0 (0x0061012d).
 	const ScratchString next(ctx, "EDITORBLDG");
-	popup.set_script_text(ctx, script_path(ctx).addr, next.ptr().addr, -1, 0u, Popup::cancel, 0u);
+	popup.set_script_text(ctx, script_path(ctx).ptr(), next.ptr(), -1, 0u, Popup::cancel, 0u);
 	h.check("button_delete", "0x00416060", "script_buttons_deleted_by_next_popup",
 	        Record().add("result", result).add("made", made).add("popup_shown", popup_shown).add("after_reset", buttons())
 	        .add("labels", popup.script_button_labels().count().get()));
@@ -705,7 +705,7 @@ void test_button_drag(Harness& h) {
 	direct<ui::button_press>(ctx, control, 0u, 0u);
 	const auto record = [&] {
 		return Record().add("pressed", control.pressed().get()).add("hovered", control.hovered().get())
-		       .add("holds_input", state.input_holder().get() == control.addr)
+		       .add("holds_input", civ3::same_place(state.input_holder().get(), control))
 		       .add("form_shown", shown(ctx, advisors.form().window()));
 	};
 	h.check("pressed", record());
@@ -748,7 +748,7 @@ void test_resource_grid(Harness& h) {
 		return n;
 	};
 	for (int32_t id = 0; id <= the_city_list(ctx).last().get(); ++id) {
-		const City at(ctx, the_city_list(ctx).object(id));
+		const City at(ctx, the_city_list(ctx).object(id).as<City>());
 		if (!at || at.owner().get() != static_cast<uint32_t>(me)) continue;
 		if (const int32_t n = strategic(at); n > most) {
 			most = n;
@@ -760,7 +760,7 @@ void test_resource_grid(Harness& h) {
 	// a picture per strategic resource, ten rows a column, which makes the
 	// choices a grid (popup.cpp's kind 8), shown and run until the player
 	// leaves it. Each run makes it anew, as each press of the button does.
-	const Popup popup(ctx, direct<ui::get_popup_form>(ctx).addr);
+	const Popup popup(ctx, direct<ui::get_popup_form>(ctx));
 	const ChoiceGrid grid = popup.picture_grid();
 	const RegionMap regions = grid.regions();
 	const auto run = [&](const std::string& steps) {
@@ -775,9 +775,9 @@ void test_resource_grid(Harness& h) {
 			const std::string caption = std::string(good.name().get()) + ": " +
 			                            std::to_string(player(ctx, static_cast<uint32_t>(me)).spare_resources()[static_cast<uint32_t>(g)] + 1);
 			const ScratchString text(ctx, caption);
-			const uint32_t sprite = direct<ui::map_renderer_resource_sprite>(ctx, the_map_renderer(ctx), good.icon().get(), false);
-			popup.unknown_13d8() = popup.picture_grid().pictures().count() ? 0 : static_cast<int32_t>(sprite);
-			direct<ui::popup_picture_set>(ctx, popup.picture_grid(), gaddr<Sprite>(sprite), text.ptr(), g);
+			const civ3::Sprite sprite = direct<ui::map_renderer_resource_sprite>(ctx, the_map_renderer(ctx), good.icon().get(), false);
+			popup.unknown_13d8() = popup.picture_grid().pictures().count() ? gaddr<Sprite>(nullptr) : sprite.ptr();
+			direct<ui::popup_picture_set>(ctx, popup.picture_grid(), sprite.ptr(), text.ptr(), g);
 		}
 		h.queue_input(steps);
 		const int32_t result = direct<ui::popup_show>(ctx, popup, 0, 0);

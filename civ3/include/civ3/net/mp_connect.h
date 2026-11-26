@@ -17,7 +17,7 @@ namespace civ3::net {
 struct MpConnectingLayout {
 	static constexpr bool partial = true;
 
-	uint32_t vtable;                   // 0x000, a Form's slots (Window::Slot)
+	vptr vtable;                       // 0x000, a Form's slots (Window::Slot)
 	uint8_t pad0[0xcdc - 0x4];
 	uint32_t connect_result;           // 0xcdc, the network layer's connect's (0x0049af20)
 	uint8_t pad1[0xce8 - 0xce0];

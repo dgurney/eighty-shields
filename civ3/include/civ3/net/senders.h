@@ -32,7 +32,7 @@ template <class M> M make_in_frame(rc::Cpu& c) {
 // session's: the test that every sender inlines after making its message.
 inline void send_to_all(rc::Cpu& c, uint32_t depth, MpObject self, MessageHead message) {
 	if (self.started() || sent_before_start(message.kind()))
-		direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(static_cast<uint32_t>(to_all)), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
+		direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(static_cast<uint32_t>(to_all)), message, static_cast<uint32_t>(guaranteed));
 }
 
 // The network game's type (globals::mp_game_type), as the setup chooses it

@@ -51,14 +51,16 @@ bool hosting(rc::Cpu& c, uint32_t depth = 0) {
 	return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer_host>(c, depth)) != 0;
 }
 
-uint32_t label(rc::Cpu& c, uint32_t offset) {
-	const uint32_t line = Bytes(civ3::text_labels(c)).at<gaddr<const char>>(offset).get();
-	return civ3::direct<civ3::engine::text_buffer_check_ptr>(c, civ3::StringPool(c, civ3::the_text_buffer(c).addr),
-		line).addr;
+gaddr<char> label(rc::Cpu& c, uint32_t offset) {
+	const gaddr<const char> line = Bytes(civ3::text_labels(c)).at<gaddr<const char>>(offset).get();
+	return civ3::direct<civ3::engine::text_buffer_check_ptr>(c, civ3::the_text_buffer(c),
+		line);
 }
 
-void send(rc::Cpu& c, uint32_t depth, int32_t to, uint32_t message) {
-	direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(u32(to)), civ3::net::MessageHead(c, message), static_cast<uint32_t>(guaranteed));
+// A message of the setup, which begins with its head.
+template <class M> void send(rc::Cpu& c, uint32_t depth, int32_t to, M message) {
+	direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(u32(to)), message.template as<MessageHead>(),
+	                                   static_cast<uint32_t>(guaranteed));
 }
 
 // A log's line to every machine but this one that has its record (kind 4),
@@ -67,18 +69,18 @@ void line_to_machines(rc::Cpu& c, MpSession self, const std::string& text, uint3
 	for (uint32_t k = 1; k <= mp_player::machines; ++k) {
 		if (!mp_player::record(c, k).id() || !self.joined()[k]) continue;
 		const SetupChatMessage message = make_in_frame<SetupChatMessage>(c);
-		Bytes(c, message.text().addr).copy(text.c_str(), text.size() + 1);
+		civ3::bytes_of(message.text()).copy(text.c_str(), text.size() + 1);
 		message.colour() = colour;
-		send(c, sizeof(SetupChatMessageLayout), static_cast<int32_t>(k), message.addr);
+		send(c, sizeof(SetupChatMessageLayout), static_cast<int32_t>(k), message);
 	}
 }
 
 // "<name> <label>", as the screen's text holds it.
 std::string name_line(rc::Cpu& c, MpSession self, mp_player::Record r, uint32_t offset) {
-	const uint32_t text = self.text().addr;
+	const gaddr<char> text = self.text().ptr();
 	Bytes(c, text).at<uint8_t>(0) = 0;
-	Bytes(c, text).strcat(Bytes(c, r.name().addr));
-	Bytes(c, text).strcat(Bytes(c, ::civ3::source_literals::str_space.ptr().addr));
+	Bytes(c, text).strcat(civ3::bytes_of(r.name()));
+	Bytes(c, text).strcat(Bytes(c, ::civ3::source_literals::str_space.ptr()));
 	Bytes(c, text).strcat(Bytes(c, label(c, offset)));
 	return Bytes(c, text).str().data();
 }
@@ -93,26 +95,26 @@ void send_game_setup(rc::Cpu& c, MpSession, int32_t) {
 	s.version_minor() = ::civ3::source_literals::version_minor.get();
 	s.version_letter() = ::civ3::source_literals::version_letter.get();
 	civ3::direct_at<civ3::ui::mp_session_describe>(c, sizeof(SetupGameMessageLayout));
-	Bytes(c, message.setup().addr).copy(Bytes(c, s.addr), sizeof(mp_setup::MpSetupLayout));
+	civ3::bytes_of(message.setup()).copy(civ3::bytes_of(s), sizeof(mp_setup::MpSetupLayout));
 	// To every machine, once for each record that has a machine.
 	for (uint32_t k = 1; k <= mp_player::machines; ++k)
-		if (mp_player::record(c, k).id()) send(c, sizeof(SetupGameMessageLayout), to_all, message.addr);
+		if (mp_player::record(c, k).id()) send(c, sizeof(SetupGameMessageLayout), to_all, message);
 }
 
 void send_player(rc::Cpu& c, MpSession self, int32_t slot, int32_t) {
 	const SetupPlayerMessage message = make_in_frame<SetupPlayerMessage>(c);
 	constexpr uint32_t depth = sizeof(SetupPlayerMessageLayout);
 	if (mp_player::local_slot(c) != slot && !hosting(c, depth)) return;
-	platform_at<platform::sync::enter>(c, depth, self.lock().addr);
+	platform_at<platform::sync::enter>(c, depth, self.lock().ptr());
 	const mp_player::Record r = mp_player::record(c, u32(slot));
 	// A machine's record yet to come leaves the lock held, as the original's
 	// return past its leave does (0x0048fc01).
 	if (!r.id() && r.kind() == mp_player::remote) return;
-	Bytes(c, message.record().addr).copy(Bytes(c, r.addr), mp_player::size);
+	civ3::bytes_of(message.record()).copy(civ3::bytes_of(r), mp_player::size);
 	message.record().slot() = slot;
 	for (uint32_t k = 1; k <= mp_player::machines; ++k)
-		if (mp_player::record(c, k).id()) send(c, depth, static_cast<int32_t>(k), message.addr);
-	platform_at<platform::sync::leave>(c, depth, self.lock().addr);
+		if (mp_player::record(c, k).id()) send(c, depth, static_cast<int32_t>(k), message);
+	platform_at<platform::sync::leave>(c, depth, self.lock().ptr());
 }
 
 void send_records(rc::Cpu& c, MpSession self, int32_t mode) {
@@ -132,13 +134,14 @@ void send_records(rc::Cpu& c, MpSession self, int32_t mode) {
 		const SetupRecordsMessage message = make_in_frame<SetupRecordsMessage>(c);
 		// The records' array constructed and destroyed around the copy of
 		// every record over it, as the original's.
-		const gaddr<void> records(message.records().addr);
+		const gaddr<void> records(message.records().ptr());
 		direct_at<crt::eh_vector_constructor_iterator>(c, depth, records, mp_player::size, int32_t{mp_player::records},
-		                                               code_of<&ui::mp_player_record_construct>().addr, code_of<&engine::biq_record_destruct>().addr);
-		Bytes(c, records.addr).copy(Bytes(c, mp_player::record(c, 0).addr), mp_player::size * mp_player::records);
-		send(c, depth, static_cast<int32_t>(k), message.addr);
+		                                               code_of<&ui::mp_player_record_construct>(),
+		                                               code_of<&engine::biq_record_destruct>().as<void(gaddr<void>), Convention::thiscall>());
+		Bytes(c, records).copy(civ3::bytes_of(mp_player::record(c, 0)), mp_player::size * mp_player::records);
+		send(c, depth, static_cast<int32_t>(k), message);
 		direct_at<crt::eh_vector_destructor_iterator>(c, depth, records, mp_player::size, int32_t{mp_player::records},
-		                                              code_of<&engine::biq_record_destruct>().addr);
+		                                              code_of<&engine::biq_record_destruct>().as<void(gaddr<void>), Convention::thiscall>());
 		if (!self.owes_files()[k] || !hosting(c)) continue;
 		if (mp_player::record(c, k).id() != net_globals::mp_local_id(c).get()) {
 			const int32_t kind = mp_setup::the_mp_setup(c).game_kind();
@@ -155,7 +158,7 @@ void send_records(rc::Cpu& c, MpSession self, int32_t mode) {
 
 void session_add_player(rc::Cpu& c, MpSession self, gaddr<const char> name, uint32_t id) {
 	if (!hosting(c)) return;
-	const uint32_t lock = self.lock().addr;
+	const gaddr<uint8_t> lock = self.lock().ptr();
 	platform_at<platform::sync::enter>(c, 0, lock);
 	// The first slot from 2 that no machine holds and nobody plays, or 9.
 	uint32_t slot = 2;
@@ -175,7 +178,7 @@ void session_add_player(rc::Cpu& c, MpSession self, gaddr<const char> name, uint
 		head.to() = to_host;
 		head.send_flags() = 0;
 		head.to_id() = id;
-		direct_at<civ3::net::layer_send>(c, depth, civ3::net::MessageHead(c, head.addr));
+		direct_at<civ3::net::layer_send>(c, depth, head);
 		platform_at<platform::sync::leave>(c, depth, lock);
 		return;
 	}
@@ -184,17 +187,17 @@ void session_add_player(rc::Cpu& c, MpSession self, gaddr<const char> name, uint
 	r.player() = static_cast<int32_t>(slot);
 	r.civ() = civ3::the_scenario(c).civilization_count().get();
 	r.unknown_628() = 2;
-	Bytes(c, r.unknown_51c().addr).strcpy(Bytes(c, ::civ3::source_literals::str_none.ptr().addr));
+	civ3::bytes_of(r.unknown_51c()).strcpy(Bytes(c, ::civ3::source_literals::str_none.ptr()));
 	r.ready() = 0;
 	r.kind() = mp_player::remote;
-	Bytes(c, r.name().addr).strcpy(Bytes(c, name.addr));
+	civ3::bytes_of(r.name()).strcpy(Bytes(c, name));
 	r.id() = id;
 	self.owes_files()[slot] = 1;
 	const std::string line = name_line(c, self, r, labels::has_joined);
 	if (slot == 1) {
-		const uint32_t local = Frame(c).local<uint8_t>(0x104).addr;
+		const gaddr<uint8_t> local = Frame(c).local<uint8_t>(0x104).ptr();
 		Bytes(c, local).copy(line.c_str(), line.size() + 1);
-		direct_at<session_add_line>(c, 0x104, self, gaddr<const char>(local), MpSession::log_black);
+		direct_at<session_add_line>(c, 0x104, self, local.as<const char>(), MpSession::log_black);
 	} else {
 		line_to_machines(c, self, line, MpSession::log_black);
 	}
@@ -227,28 +230,28 @@ void session_player_left(rc::Cpu& c, MpSession self, gaddr<const char>, uint32_t
 	if (slot <= 0) return;
 	const std::string line = name_line(c, self, mp_player::record(c, u32(slot)), labels::has_left);
 	if (slot == 1) {
-		const uint32_t local = Frame(c).local<uint8_t>(0x104).addr;
+		const gaddr<uint8_t> local = Frame(c).local<uint8_t>(0x104).ptr();
 		Bytes(c, local).copy(line.c_str(), line.size() + 1);
-		direct_at<session_add_line>(c, 0x104, self, gaddr<const char>(local), MpSession::log_black);
+		direct_at<session_add_line>(c, 0x104, self, local.as<const char>(), MpSession::log_black);
 	} else {
 		line_to_machines(c, self, line, MpSession::log_black);
 	}
 	const SetupLeaveMessage message = make_in_frame<SetupLeaveMessage>(c);
 	message.slot() = slot;
-	send(c, sizeof(SetupLeaveMessageLayout), to_all, message.addr);
+	send(c, sizeof(SetupLeaveMessageLayout), to_all, message);
 }
 
 void session_send_chat(rc::Cpu& c, MpSession self) {
 	const TextField field = self.chat_field();
-	const uint32_t chat = field.text().get();
+	const gaddr<int8_t> chat = field.text().get();
 	if (!*Bytes(c, chat).str().data()) return;
 	// "<name>:>  <text>", the text cut to make 0x103 characters at most.
-	std::string line = Bytes(c, mp_player::record(c, u32(mp_player::local_slot(c))).name().addr).str().data();
-	line += Bytes(c, ::source_literals::str_chat_prompt.ptr().addr).str().data();
+	std::string line = civ3::bytes_of(mp_player::record(c, u32(mp_player::local_slot(c))).name()).str().data();
+	line += Bytes(c, ::source_literals::str_chat_prompt.ptr()).str().data();
 	const size_t room = 0x103u - static_cast<uint32_t>(line.size());
 	const size_t length = std::strlen(Bytes(c, chat).str().data());
 	line.append(Bytes(c, chat).str().data(), room < length ? room : length);
-	direct<ui::text_field_set_text>(c, field, gaddr<int8_t>(::civ3::source_literals::str_none.ptr().addr));
+	direct<ui::text_field_set_text>(c, field, ::civ3::source_literals::str_none.ptr().as<int8_t>());
 	// The chat's colour, RGB555's (the original asks jgl's IsRGB565 for each,
 	// which answers 0).
 	line_to_machines(c, self, line, 0x80007fd9);
@@ -260,11 +263,11 @@ void session_make_speed_picker(rc::Cpu& c, MpSession self) {
 	// The drop list's choices emptied.
 	const ListBox list = p.drop().box();
 	const ListBoxBase base = list.base();
-	civ3::direct<civ3::ui::name_list_clear>(c, civ3::NameList(c, base.rows().addr));
+	civ3::direct<civ3::ui::name_list_clear>(c, base.rows());
 	base.selected() = 0;
 	list.top() = 0;
 	list.lines() = 0;
-	const uint32_t text = self.text().addr;
+	const gaddr<char> text = self.text().ptr();
 	int32_t id = 0;
 	for (uint32_t l = labels::speed_slow; l < labels::speed_end; l += 4, ++id) {
 		Bytes(c, text).at<uint8_t>(0) = 0;
@@ -276,14 +279,14 @@ void session_make_speed_picker(rc::Cpu& c, MpSession self) {
 		Bytes(c, text).strcat(Bytes(c, label(c, labels::none)));
 		direct<ui::picker_add>(c, p, text, id);
 	}
-	direct<ui::picker_create>(c, p, 0x2c, 0x104, 0x111, 0x96u, Window(c, self.addr), 0u);
+	direct<ui::picker_create>(c, p, 0x2c, 0x104, 0x111, 0x96u, self.as<Window>(), 0u);
 	const DrawingFont font = ui::font_get_at(c, 0, 0xe, 0, 0);
-	const DrawingFont none(c, 0);
+	const DrawingFont none = DrawingFont::none(c);
 	direct<engine::surface_set_font>(c, p.field().form().surface(), font, none, none, none);
 	// The dword after the picker, of the screen's slot of it.
-	MpSetupSlot(c, p.addr).id() = 2;
-	civ3::direct<civ3::ui::picker_select>(c, civ3::Picker(c, p.addr), mp_setup::the_mp_setup(c).turn_timer());
-	civ3::direct<civ3::ui::picker_reset>(c, civ3::Picker(c, p.addr));
+	p.as<MpSetupSlot>().id() = 2;
+	civ3::direct<civ3::ui::picker_select>(c, p, mp_setup::the_mp_setup(c).turn_timer());
+	civ3::direct<civ3::ui::picker_reset>(c, p);
 }
 
 } // namespace civ3::net

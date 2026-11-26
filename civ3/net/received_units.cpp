@@ -50,7 +50,7 @@ void send_moved(rc::Cpu& c, MpObject self, Unit u) { direct<net::send_unit_moved
 // Whether a battle of the network game holds the unit: its opponent one the
 // unit list holds (unit_opponent).
 bool in_battle(rc::Cpu& c, Unit u) {
-	return civ3::direct<civ3::units::opponent>(c, u.battle()).addr != 0;
+	return civ3::direct<civ3::units::opponent>(c, u.battle()) != 0;
 }
 
 // The hit points the unit has left, its type's and experience's less its
@@ -65,8 +65,8 @@ int32_t hit_points_left(rc::Cpu& c, Unit u) {
 // where none is selected), the next unit selected where the preference
 // 0x40000000 is set, else this machine's wait for one (mp_unit_wait).
 void after_command(rc::Cpu& c, MpObject self, Unit u) {
-	if (the_main_screen(c).current_unit() != u.addr) return;
-	if (the_game(c).preferences() & 0x40000000u) direct<ui::main_screen_select_unit>(c, the_main_screen(c), 0u, 0u);
+	if (the_main_screen(c).current_unit() != u) return;
+	if (the_game(c).preferences() & 0x40000000u) direct<ui::main_screen_select_unit>(c, the_main_screen(c), Unit::none(c), 0u);
 	else direct<unit_wait>(c, self);
 }
 
@@ -131,7 +131,7 @@ void receive_join(rc::Cpu& c, MpObject self, JoinMessage message) {
 void receive_nuke(rc::Cpu& c, MpObject, NukeMessage message) {
 	const Unit u = unit_of(c, message.unit());
 	if (!u) return;
-	const gaddr<uint8_t> victims(message.victims().addr);
+	const gaddr<uint8_t> victims(message.victims().ptr());
 	if (message.sdi() != -1 && message.intercepted())
 		direct<units::nuke_intercepted>(c, u, message.x().get(), message.y().get(), message.sdi().get(), victims);
 	else
@@ -181,7 +181,7 @@ void receive_unit_command(rc::Cpu& c, MpObject self, UnitCommandMessage message)
 		}
 	}
 	const CityForm form = screens::city_form(c);
-	if (civ3::direct<civ3::engine::window_shown>(c, civ3::Window(c, form.addr))) direct<ui::city_form_units_scroll>(c, form, 0, 0);
+	if (civ3::direct<civ3::engine::window_shown>(c, form.as<civ3::Window>())) direct<ui::city_form_units_scroll>(c, form, 0, 0);
 	after_command(c, self, u);
 }
 
@@ -191,12 +191,12 @@ void receive_unit_wake(rc::Cpu& c, MpObject, UnitWakeMessage message) {
 	// Its hit points left, unclamped: none or fewer leaves it.
 	if (direct<units::max_hit_points>(c, u) - u.damage() <= 0) return;
 	if (direct<ui::main_screen_player_sits_out>(c, the_main_screen(c), u.owner().get())) {
-		direct<ui::main_screen_select_unit>(c, the_main_screen(c), 0u, 0u);
+		direct<ui::main_screen_select_unit>(c, the_main_screen(c), Unit::none(c), 0u);
 		return;
 	}
 	move_to(c, u, message.x(), message.y());
 	direct<units::activate>(c, u);
-	if (civ3::the_main_screen(c).main_gui_open()) direct<ui::window_refresh>(c, Form(c, civ3::the_main_gui(c).addr));
+	if (civ3::the_main_screen(c).main_gui_open()) direct<ui::window_refresh>(c, civ3::the_main_gui(c).as<Form>());
 }
 
 void receive_unit_order(rc::Cpu& c, MpObject self, BombardTileMessage message) {

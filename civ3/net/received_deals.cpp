@@ -5,6 +5,7 @@
 #include "civ3/engine/native/text_fields.h"
 #include "civ3/ui/controls.h"
 #include "civ3/net/layer_globals.h"
+#include "civ3/guest/word.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/files.h"
 #include "civ3/guest/frame.h"
@@ -53,12 +54,12 @@ uint32_t ring_index(int32_t start, int32_t i) { return u32((start + i) % 256); }
 
 // A TripleList of the frame at `at`, empty, as the original constructs its
 // locals.
-TripleList frame_list(rc::Cpu& c, uint32_t at) {
-	const TripleList l(c, at);
+TripleList frame_list(rc::Cpu&, TripleList at) {
+	const TripleList l = at;
 	l.vtable() = CIV3_VTABLE(triple_list_vtable);
 	l.count() = 0;
-	l.head().set(0);
-	l.tail().set(0);
+	l.head().set(nullptr);
+	l.tail().set(nullptr);
 	return l;
 }
 
@@ -67,12 +68,12 @@ TripleList frame_list(rc::Cpu& c, uint32_t at) {
 // original's inlined prepend does; a failed allocation's none is linked as
 // the original links it.
 constexpr uint32_t deal_offers = 0x264;
-void fill_list(rc::Cpu& c, uint32_t depth, TripleList l, uint32_t items) {
+void fill_list(rc::Cpu& c, uint32_t depth, TripleList l, gaddr<int32_t> items) {
 	const Array<Array<Field<int32_t>, 3>, deal_offers> offers = Bytes(c, items).at<int32_t[deal_offers][3]>(0);
 	for (uint32_t k = 0; k < deal_offers; ++k) {
 		const int32_t kind = offers[k][0], sub = offers[k][1], amount = offers[k][2];
 		if (kind < 0) break;
-		const TripleNode n(c, civ3::direct_at<civ3::crt::operator_new>(c, depth, uint32_t{sizeof(TripleNodeLayout)}).addr);
+		const TripleNode n = TripleNode(c, civ3::direct_at<civ3::crt::operator_new>(c, depth, uint32_t{sizeof(TripleNodeLayout)}).as<TripleNode>());
 		if (n) {
 			n.vtable() = CIV3_VTABLE(triple_node_vtable);
 			n.next().set(0);
@@ -82,21 +83,21 @@ void fill_list(rc::Cpu& c, uint32_t depth, TripleList l, uint32_t items) {
 			n.item()[2] = amount;
 		}
 		if (l.head().get()) {
-			l.head()->prev().set(n.addr);
+			l.head()->prev().set(n);
 			n.next().set(l.head().get());
 		} else {
-			l.tail().set(n.addr);
+			l.tail().set(n);
 		}
-		l.head().set(n.addr);
+		l.head().set(n);
 		++l.count();
 	}
 }
 
 // The list's nodes deleted by their destructors (slot 0, 1).
-void delete_nodes(rc::Cpu& c, uint32_t depth, uint32_t first) {
-	for (uint32_t n = first; n;) {
+void delete_nodes(rc::Cpu& c, uint32_t depth, gaddr<TripleNode> first) {
+	for (gaddr<TripleNode> n = first; n;) {
 		const TripleNode item(c, n);
-		const uint32_t next = item.next().get();
+		const gaddr<TripleNode> next = item.next().get();
 		item.delete_with_at(c, depth, 1);
 		n = next;
 	}
@@ -110,7 +111,7 @@ Ring goals_message_ring(rc::Cpu&, GoalsMessage self, Ring out) {
 	out.start() = goals.start().get();
 	out.count() = goals.count().get();
 	for (uint32_t k = 0; k < 256; ++k) out.items()[k] = goals.items()[k].get();
-	out.vtable() = CIV3_VTABLE(ring_vtable).addr;
+	out.vtable() = CIV3_VTABLE(ring_vtable);
 	return out;
 }
 
@@ -139,7 +140,7 @@ void receive_unlock_technology(rc::Cpu& c, MpObject self, UnlockTechnologyMessag
 	// the player. player_unlock_technology passes them on whole.
 	const bool mine = message.player() == civ3::the_main_screen(c).screen_player();
 	if (mine) net_globals::tech_flags(c)[u32(tech)] = 0;
-	const uint32_t ecx = self.addr & ~0xffu, edx = u32(mine ? tech : message.player().get()) & ~0xffu;
+	const uint32_t ecx = pointer_bits(self, ~0xffu), edx = u32(mine ? tech : message.player().get()) & ~0xffu;
 	direct<players::unlock_technology>(c, player(c, u32(message.player())), tech, ecx | message.flags()[0],
 	                                   edx | message.flags()[1], ecx | message.flags()[2]);
 }
@@ -157,7 +158,7 @@ void receive_end_deals(rc::Cpu& c, MpObject self, EndDealsMessage message) {
 	const int32_t a = message.player(), b = message.other();
 	direct<players::end_deal_item>(c, player(c, u32(a)), b, 0, 0, 0);
 	direct<players::end_deal_item>(c, player(c, u32(b)), a, 0, 0, 0);
-	if (!civ3::direct<civ3::engine::window_shown>(c, civ3::Window(c, screens::diplomacy_form(c).addr))) return;
+	if (!civ3::direct<civ3::engine::window_shown>(c, screens::diplomacy_form(c).as<civ3::Window>())) return;
 	const int32_t screen = civ3::the_main_screen(c).screen_player();
 	if (message.player() != screen && message.other() != screen) return;
 	end_meeting(c, self);
@@ -171,7 +172,7 @@ void receive_espionage(rc::Cpu& c, MpObject self, EspionageMessage message) {
 	if (screen.restart()) {
 		screen.restart() = 0;
 		if (direct<screens_free>(c, self, false, true)) {
-			direct<ui::espionage_screen_open>(c, screen.addr, screen.selected().get());
+			direct<ui::espionage_screen_open>(c, screen.as<ui::EspionageState>(), screen.selected().get());
 			return;
 		}
 	}
@@ -196,11 +197,11 @@ void receive_accept_deal(rc::Cpu& c, MpObject self, AcceptDealMessage message) {
 			we_have_not_accepted(c) = 1;
 			they_have_not_accepted(c) = 1;
 			civ3::temp_str(c).bytes()[0] = 0;
-			const uint32_t text = civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
-				civ3::StringPool(c, civ3::the_text_buffer(c).addr),
-				Bytes(civ3::text_labels(c)).at<gaddr<const char>>(labels::trade_completed).get()).addr;
-			Bytes(c, civ3::temp_str(c).addr).strcat(Bytes(c, text));
-			direct<ui::message_log_add>(c, civ3::the_main_gui(c), gaddr<const char>(civ3::temp_str(c).addr), -1, -1);
+			const gaddr<char> text = civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
+				civ3::the_text_buffer(c),
+				Bytes(civ3::text_labels(c)).at<gaddr<const char>>(labels::trade_completed).get());
+			civ3::bytes_of(civ3::temp_str(c)).strcat(Bytes(c, text));
+			direct<ui::message_log_add>(c, civ3::the_main_gui(c), civ3::temp_str(c).ptr().as<const char>(), -1, -1);
 			end_meeting(c, self);
 		}
 	}
@@ -229,10 +230,10 @@ void receive_deal(rc::Cpu& c, MpObject, DealMessage message) {
 	// The two lists in the frame, as the original's: the player's offers'
 	// 0x1c and the other's 0x2c below the entry esp; the calls go below.
 	constexpr uint32_t depth = 0x2c;
-	const TripleList players_offers = frame_list(c, Frame(c).local<uint8_t>(0x1c).addr);
-	const TripleList others_offers = frame_list(c, Frame(c).local<uint8_t>(0x2c).addr);
-	fill_list(c, depth, players_offers, message.ours().addr);
-	fill_list(c, depth, others_offers, message.theirs().addr);
+	const TripleList players_offers = frame_list(c, Frame(c).local<TripleList>(0x1c));
+	const TripleList others_offers = frame_list(c, Frame(c).local<TripleList>(0x2c));
+	fill_list(c, depth, players_offers, message.ours().ptr());
+	fill_list(c, depth, others_offers, message.theirs().ptr());
 	const int32_t p = message.player(), q = message.other();
 	direct_at<players::apply_trade>(c, depth, player(c, u32(p)), q, others_offers, players_offers);
 	direct_at<players::apply_trade>(c, depth, player(c, u32(q)), p, players_offers, others_offers);

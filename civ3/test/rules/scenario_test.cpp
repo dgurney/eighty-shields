@@ -59,7 +59,7 @@ void test_write_reset_version(Harness& h) {
 	const ScratchString path(ctx, R"(C:\Civ3\Conquests\rule-version.biq)");
 	const ScratchString mode(ctx, "w+b");
 	const gaddr<CrtFile> file = direct<crt::fopen>(ctx, path.ptr(), mode.ptr());
-	h.require(file.addr != 0, "The test overlay accepts a scenario version file");
+	h.require(file != 0, "The test overlay accepts a scenario version file");
 	const int32_t written = direct<biq::write_version>(ctx, scenario.version(), file);
 	const int32_t rewound = direct<crt::fseek>(ctx, file, 0, 0);
 	const ScratchView<BiqVersion> saved(ctx);
@@ -211,8 +211,8 @@ void test_failed_load(Harness& h) {
 			constexpr std::string_view contents = "This file has a save extension and contains no game data.\n";
 			const ScratchString body(ctx, contents), mode(ctx, "wb");
 			const gaddr<CrtFile> file = direct<crt::fopen>(ctx, path.ptr(), mode.ptr());
-			h.require(file.addr != 0, "The test overlay accepts the non-save fixture");
-			const uint32_t written = direct<crt::fwrite>(ctx, body.ptr().as<const void>(), 1u,
+			h.require(file != 0, "The test overlay accepts the non-save fixture");
+			const uint32_t written = direct<crt::fwrite>(ctx, body.ptr(), 1u,
 			                                           static_cast<uint32_t>(contents.size()), file);
 			const int32_t closed = direct<crt::fclose>(ctx, file);
 			h.require(written == contents.size() && closed == 0, "The non-save fixture was written");
@@ -247,7 +247,7 @@ void test_ranking_scroll(Harness& h) {
 	screen.range_to() = history.last()->turn();
 	direct<ui::window_open>(ctx, screen.form().window(), 0u);
 	const ScrollBar bar = screen.scroll_bar();
-	const Window window(ctx, bar.addr);
+	const Window window = bar.as<Window>();
 	h.require(bar.minimum() == 0 && bar.maximum() == listed - VictoryStatus::ranking_rows,
 	          "The scroll range fits the rows beyond the first screen");
 	const auto wheel = [&](int32_t ticks) {
@@ -303,7 +303,7 @@ void test_file_dialog_cancel(Harness& h) {
 		          direct<file_dialog::add_filter>(ctx, dialog, pattern.ptr(), description.ptr()) == 0,
 		          "The game prepares the SAV file filter and starting name");
 		const gaddr<char> result = choose(dialog);
-		h.check(function, address, "cancelled", Record().add("cancelled", result.addr == 0)
+		h.check(function, address, "cancelled", Record().add("cancelled", result == 0)
 		        .add("same_title", dialog.title().get() == path.str())
 		        .add("same_extension", dialog.extension().get() == "SAV")
 		        .add("same_filter", dialog.filter().get() == "Save Files"));
@@ -383,7 +383,7 @@ void test_civilopedia_terrain_defence(Harness& h) {
 		const ScratchView<CivilopediaMadeEntry> storage(ctx);
 		const CivilopediaMadeEntry entry = direct<ui::civilopedia_terrain_construct>(
 		    ctx, storage.view(), scenario.terrain_count() + 1, 1);
-		const biq::Terrain shown(ctx, entry.record_at());
+		const biq::Terrain shown(ctx, entry.record_at().get().as<biq::Terrain>());
 		h.require(shown && entry.entry().key().get() == "TERR_Grassland_with_Shield",
 		          "The original constructed the shield-grassland description");
 		h.check(sample.name, Record().add("defence", shown.defence_bonus().get())
@@ -484,7 +484,7 @@ void test_legacy_date_wrong_record(Harness& h) {
 	// there. The original passes this failure to DataIO at 0x005df7cf.
 	constexpr char wrong_record[] = {'T', 'U', 'R', 'N', 4, 0, 0, 0, 0, 0, 0, 0};
 	const ScratchString record(ctx, std::string_view(wrong_record, sizeof(wrong_record)));
-	const uint32_t consumed = date.read_old_record(ctx, gaddr<const void>(record.ptr().addr));
+	const uint32_t consumed = date.read_old_record(ctx, record.ptr());
 	h.check("wrong_tag_keeps_date", Record().add("consumed", consumed)
 	        .add("error", date.io().last_error().get()).add("year_unchanged", date.year() == year));
 }

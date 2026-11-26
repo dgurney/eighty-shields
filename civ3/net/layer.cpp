@@ -99,7 +99,7 @@ uint32_t hresult(pn::Result r) {
 // The game's strings as DirectPlay's: each byte widened with its sign, as
 // `movsx ax, byte` does (0x0049a93d), to the NUL or 0x104 characters.
 constexpr uint32_t max_text = 0x104;
-std::u16string widen(const rc::Cpu& c, uint32_t text) {
+std::u16string widen(const rc::Cpu& c, gaddr<const char> text) {
 	std::u16string s;
 	if (!text) return s;
 	const Bytes bytes(c, text);
@@ -121,13 +121,13 @@ std::string narrow(const std::u16string& s) {
 	return out;
 }
 
-std::vector<uint8_t> guest_bytes(const rc::Cpu& c, uint32_t at, uint32_t n) {
+std::vector<uint8_t> guest_bytes(const rc::Cpu& c, gaddr<const void> at, uint32_t n) {
 	const Bytes bytes(c, at);
 	std::vector<uint8_t> v(n);
 	for (uint32_t k = 0; k < n; ++k) v[k] = bytes.at<uint8_t>(k);
 	return v;
 }
-std::vector<uint8_t> guest_text(const rc::Cpu& c, uint32_t text) {
+std::vector<uint8_t> guest_text(const rc::Cpu& c, gaddr<const char> text) {
 	const Bytes bytes(c, text);
 	std::vector<uint8_t> v;
 	for (uint32_t k = 0;; ++k) {
@@ -139,8 +139,8 @@ std::vector<uint8_t> guest_text(const rc::Cpu& c, uint32_t text) {
 // Where the handler's name of a player sits below esp, as the original's
 // frame holds it (0x0049b92e): its callees take its address.
 constexpr uint32_t name_depth = 0x108;
-uint32_t place_name(rc::Cpu& c, const std::string& name) {
-	const uint32_t at = Frame(c).local<uint8_t>(name_depth).addr;
+gaddr<char> place_name(rc::Cpu& c, const std::string& name) {
+	const gaddr<char> at = Frame(c).local<char[name_depth]>(name_depth).ptr();
 	Bytes(c, at).copy(name.c_str(), name.size() + 1);
 	return at;
 }
@@ -166,10 +166,10 @@ public:
 	// The received messages' blocks, by the handle that their heads keep, of
 	// a heap of the layer's own, as the adapter's are of the HLE's.
 	uint32_t heap = 0;
-	std::map<uint32_t, uint32_t> buffers;
+	std::map<uint32_t, gaddr<void>> buffers;
 	// The found hosts' addresses, by their entries (the entries' own field
 	// holds the original's address object).
-	std::map<uint32_t, pn::Address> found;
+	std::map<gaddr<HostEntry>, pn::Address> found;
 
 	void event(const pn::Event& e) override;
 	Answer join_query(std::span<const uint8_t> data) override;
@@ -203,9 +203,9 @@ uint32_t description_read(rc::Cpu& c) {
 		// the frame holds it.
 		const std::u16string& name = d->name;
 		const uint32_t depth = (2 * static_cast<uint32_t>(name.size()) + 2 + 3) & ~3u;
-		const uint32_t at = Frame(c).local<uint8_t>(depth).addr;
+		const gaddr<uint8_t> at = Frame(c).local<uint8_t>(depth).ptr();
 		Bytes(c, at).copy(name.c_str(), (name.size() + 1) * sizeof(char16_t));
-		remark(c, 1, ::source_literals::str_mp_description.ptr().addr, {at, d->players, d->max_players, d->flags}, depth);
+		remark(c, 1, ::source_literals::str_mp_description.ptr(), {at, d->players, d->max_players, d->flags}, depth);
 	}
 	return hr::ok;
 }
@@ -219,7 +219,7 @@ uint32_t voice_start(rc::Cpu& c) {
 	for (uint32_t k = 0; k < 8; ++k) net_globals::voice_players(c)[k] = 0;
 	net_globals::voice_ready(c) = 0;
 	net_globals::voice_player_count(c) = 0;
-	const int32_t quality = direct<prefs::read_and_write_int>(c, gaddr<const char>(::civ3::source_literals::str_voice_quality.ptr().addr), 0);
+	const int32_t quality = direct<prefs::read_and_write_int>(c, ::civ3::source_literals::str_voice_quality.ptr().as<const char>(), 0);
 	if (quality == 0 || static_cast<uint32_t>(quality) > 7) return hr::voice_not_initialized;
 	return hr::class_not_registered;
 }
@@ -239,10 +239,10 @@ void session_begun(rc::Cpu& c) {
 uint32_t join(rc::Cpu& c, gaddr<const char> name, uint8_t wait) {
 	Session& s = session();
 	if (!s.host_address) return hr::invalid_address;
-	s.local.name = widen(c, name.addr);
+	s.local.name = widen(c, name);
 	if (const auto r = pn::set_local_info(s.local); r != pn::Result::ok) return hresult(r);
 	set_state(c, layer_joining);
-	const std::vector<uint8_t> data = guest_bytes(c, ::source_literals::str_mp_join_data.ptr().addr, 8);
+	const std::vector<uint8_t> data = guest_bytes(c, ::source_literals::str_mp_join_data.ptr(), 8);
 	const uint32_t result = hresult(pn::join(*s.host_address, s.local, data, wait != 0));
 	net_globals::mp_join_result(c) = result;
 	set_state(c, failed(result) ? layer_started : layer_joined);
@@ -252,9 +252,9 @@ uint32_t join(rc::Cpu& c, gaddr<const char> name, uint8_t wait) {
 
 // The join's address made from the host's name or address `host` and `port`
 // (0x0049a5d0), as the adapter makes the platform's of DirectPlay's.
-void set_host_address(rc::Cpu& c, uint32_t host, uint32_t port) {
+void set_host_address(rc::Cpu& c, gaddr<const char> host, uint32_t port) {
 	session().host_address = pn::Address{narrow(widen(c, host)), static_cast<uint16_t>(port)};
-	remark(c, 2, ::source_literals::str_mp_port.ptr().addr, {port});
+	remark(c, 2, ::source_literals::str_mp_port.ptr(), {port});
 }
 
 uint32_t port_of(int32_t attempt) { return 0x8fe + (attempt % 2 != 0 ? 1 : 0); }
@@ -262,7 +262,7 @@ uint32_t port_of(int32_t attempt) { return 0x8fe + (attempt % 2 != 0 ? 1 : 0); }
 // ---------------------------------------------------------------- the handler
 
 void Session::event(const pn::Event& e) {
-	const Code<uint32_t(uint32_t)> trace_value(code_of<&engine::debug_trace>().addr);
+	const Code<uint32_t(uint32_t)> trace_value = code_of<&engine::debug_trace>().as<uint32_t(uint32_t)>();
 	rc::Cpu& c = *cpu;
 	const CallbackRegisters kept(c);
 	switch (e.kind) {
@@ -303,10 +303,10 @@ void Session::created(rc::Cpu& c, pn::Player p) {
 	if (info->host) net_globals::mp_host_id(c) = p;
 	if (info->local) net_globals::mp_local_id(c) = p;
 	const std::string name = narrow(info->name);
-	const uint32_t at = place_name(c, name);
-	platform::sync::enter(c, net_globals::players_lock(c).addr);
-	direct_at<session_add_player>(c, name_depth, the_mp_session(c), gaddr<const char>(at), p);
-	platform::sync::leave(c, net_globals::players_lock(c).addr);
+	const gaddr<char> at = place_name(c, name);
+	platform::sync::enter(c, civ3::to_platform(net_globals::players_lock(c).ptr()));
+	direct_at<session_add_player>(c, name_depth, the_mp_session(c), at, p);
+	platform::sync::leave(c, civ3::to_platform(net_globals::players_lock(c).ptr()));
 	// The name's first four bytes, zeros after its end: the original copies
 	// the name with its NUL into its frame (0x0049b934..0x0049b948), so only
 	// a name of fewer than three characters leaves bytes of what the frame
@@ -322,10 +322,10 @@ void Session::created(rc::Cpu& c, pn::Player p) {
 // departures take; nothing reads the reason (stored at 0x0047b34f).
 void Session::destroyed(rc::Cpu& c, pn::Player p, uint32_t reason) {
 	if (const auto info = pn::player_info(p)) {
-		const uint32_t at = place_name(c, narrow(info->name));
-		platform::sync::enter(c, net_globals::players_lock(c).addr);
-		direct_at<slot_add>(c, name_depth, gaddr<const char>(at), p, reason);
-		platform::sync::leave(c, net_globals::players_lock(c).addr);
+		const gaddr<char> at = place_name(c, narrow(info->name));
+		platform::sync::enter(c, civ3::to_platform(net_globals::players_lock(c).ptr()));
+		direct_at<slot_add>(c, name_depth, at, p, reason);
+		platform::sync::leave(c, civ3::to_platform(net_globals::players_lock(c).ptr()));
 	}
 	contexts.erase(p);
 }
@@ -336,17 +336,17 @@ void Session::destroyed(rc::Cpu& c, pn::Player p, uint32_t reason) {
 void Session::received(rc::Cpu& c, pn::Player p, const std::vector<uint8_t>& data) {
 	if (!heap) heap = platform::heap::create();
 	const uint32_t size = std::max<uint32_t>(static_cast<uint32_t>(data.size()), head_size);
-	const uint32_t block = platform::heap::allocate(c, heap, size, true);
-	if (!data.empty()) Bytes(c, block).copy(data.data(), data.size());
+	const MessageHead block = civ3::from_platform<MessageHead>(c, platform::heap::allocate(c, heap, size, true));
+	if (!data.empty()) civ3::bytes_of(block).copy(data.data(), data.size());
 	const uint32_t handle = next_buffer++;
-	buffers[handle] = block;
-	const MessageHead m(c, block);
+	buffers[handle] = block.ptr();
+	const MessageHead m = block;
 	m.to_id() = p;
 	m.buffer() = handle;
 	m.label() = contexts[p];
-	platform::sync::enter(c, net_globals::received_lock(c).addr);
+	platform::sync::enter(c, civ3::to_platform(net_globals::received_lock(c).ptr()));
 	received_push(c, block);
-	platform::sync::leave(c, net_globals::received_lock(c).addr);
+	platform::sync::leave(c, civ3::to_platform(net_globals::received_lock(c).ptr()));
 }
 
 // DPNMSG_ENUM_HOSTS_RESPONSE (0x0049b680): the host's entry, by its
@@ -378,36 +378,36 @@ void Session::host_found(rc::Cpu& c, const pn::Event& e) {
 		entry.name().bytes()[static_cast<uint32_t>(n)].set(0);
 		if (size) Bytes(entry.reply()).copy(e.data.data(), size);
 	};
-	platform::sync::enter(c, net_globals::hosts_lock(c).addr);
+	platform::sync::enter(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
 	const HostList hosts = the_hosts(c);
-	for (HostNode n(c, hosts.head()->next().get()); n.addr != hosts.head().get(); n = HostNode(c, n.next().get())) {
+	for (HostNode n = *hosts.head()->next(); n != hosts.head().get(); n = *n.next()) {
 		const HostEntry entry = *n.entry();
 		bool same = true;
 		for (uint32_t k = 0; k < 16 && same; ++k) same = entry.description().instance()[k] == d.instance[k];
 		if (!same) continue;
 		if (entry.reply_size() == size) {
 			describe(entry);
-			platform::sync::leave(c, net_globals::hosts_lock(c).addr);
+			platform::sync::leave(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
 			return;
 		}
 		entry.found_at() = 0;
 		break;
 	}
-	const HostEntry entry(c, direct<crt::operator_new>(c, size + sizeof(HostEntryLayout)).addr);
+	const HostEntry entry = HostEntry(c, direct<crt::operator_new>(c, size + sizeof(HostEntryLayout)).as<HostEntry>());
 	entry.address() = 0;
-	entry.reply().set(entry.addr + static_cast<uint32_t>(sizeof(HostEntryLayout)));
+	entry.reply().set((civ3::bytes_of(entry) + static_cast<uint32_t>(sizeof(HostEntryLayout))).ptr());
 	entry.reply_size() = size;
 	describe(entry);
-	found[entry.addr] = e.found.host;
+	found[entry.ptr()] = e.found.host;
 	const HostNode head = *hosts.head();
-	const HostNode node(c, direct<crt::operator_new>(c, sizeof(HostNodeLayout)).addr);
-	node.next().set(head.addr);
-	node.prev().set(head.prev().get() ? head.prev().get() : node.addr);
-	head.prev().set(node.addr);
-	HostNode(c, node.prev().get()).next().set(node.addr);
-	node.entry().set(entry.addr);
+	const HostNode node = HostNode(c, direct<crt::operator_new>(c, sizeof(HostNodeLayout)).as<HostNode>());
+	node.next().set(head);
+	node.prev().set(head.prev().get() ? head.prev().get() : node.ptr());
+	head.prev().set(node);
+	node.prev()->next().set(node);
+	node.entry().set(entry);
 	hosts.size() += 1;
-	platform::sync::leave(c, net_globals::hosts_lock(c).addr);
+	platform::sync::leave(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
 }
 
 // DPNMSG_INDICATE_CONNECT (0x0049ba4e): a machine may join where the network
@@ -419,9 +419,9 @@ pn::Listener::Answer Session::join_query(std::span<const uint8_t> data) {
 	rc::Cpu& c = *cpu;
 	const CallbackRegisters kept(c);
 	if (!the_mp_object(c).unknown_1c()) return {};
-	const std::vector<uint8_t> ours = guest_bytes(c, ::source_literals::str_mp_join_data.ptr().addr, 8);
+	const std::vector<uint8_t> ours = guest_bytes(c, ::source_literals::str_mp_join_data.ptr(), 8);
 	const bool game = data.size() >= ours.size() && std::equal(ours.begin(), ours.end(), data.begin());
-	return {game, guest_text(c, game ? ::source_literals::str_mp_join_welcome.ptr().addr : ::source_literals::str_mp_join_refusal.ptr().addr)};
+	return {game, guest_text(c, game ? ::source_literals::str_mp_join_welcome.ptr() : ::source_literals::str_mp_join_refusal.ptr())};
 }
 
 // DPNMSG_ENUM_HOSTS_QUERY (0x0049b9e1): a search answered with the session's
@@ -431,13 +431,13 @@ pn::Listener::Answer Session::find_query(std::span<const uint8_t>) {
 	rc::Cpu& c = *cpu;
 	const CallbackRegisters kept(c);
 	if (!the_mp_object(c).unknown_1c()) return {};
-	const uint32_t reply = net_globals::mp_search_reply(c).get();
+	const gaddr<uint8_t> reply = net_globals::mp_search_reply(c).get();
 	return {true, reply ? guest_bytes(c, reply, net_globals::mp_search_reply_size(c).get()) : std::vector<uint8_t>{}};
 }
 
 } // namespace
 
-void forget_host(rc::Cpu&, uint32_t entry) { session().found.erase(entry); }
+void forget_host(rc::Cpu&, HostEntry entry) { session().found.erase(entry.ptr()); }
 
 // ---------------------------------------------------------------- the start and the close
 
@@ -446,32 +446,32 @@ uint32_t host_begin(rc::Cpu& c, gaddr<const uint8_t> guid, uint32_t) {
 	// The start-up (0x00499d00): the locks, the network started for the
 	// handler, the description of a session that keeps going when its host
 	// leaves, of eight players at most.
-	platform::sync::initialize(c, net_globals::hosts_lock(c).addr);
-	platform::sync::initialize(c, net_globals::received_lock(c).addr);
-	platform::sync::initialize(c, net_globals::players_lock(c).addr);
+	platform::sync::initialize(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
+	platform::sync::initialize(c, civ3::to_platform(net_globals::received_lock(c).ptr()));
+	platform::sync::initialize(c, civ3::to_platform(net_globals::players_lock(c).ptr()));
 	s.cpu = &c;
 	if (const auto r = pn::start(&s); r != pn::Result::ok) return hresult(r);
 	s.started = true;
 	s.description = {};
 	s.description.flags = pn::Description::migrate_host;
-	if (guid.addr)
+	if (guid)
 		for (uint32_t k = 0; k < 16; ++k) s.description.application[k] = Bytes(c, guid).at<uint8_t>(k);
 	s.description.max_players = 8;
 	s.description.name = ::source_literals::str_mp_default_session.get();
 	set_state(c, layer_started);
 	// The voice's test where the preferences ask for voice, which fails as
 	// voice_start's does.
-	direct<prefs::read_and_write_int>(c, gaddr<const char>(::civ3::source_literals::str_voice_quality.ptr().addr), 0);
+	direct<prefs::read_and_write_int>(c, ::civ3::source_literals::str_voice_quality.ptr().as<const char>(), 0);
 	// The device's address and its service provider's capabilities
 	// (0x0049a460): of TCP/IP's, the enumeration interval that keeps hosts
 	// found.
 	net_globals::mp_enum_interval(c) = enum_interval_ms;
 	// The search for the application's sessions on the local network,
 	// without end (0x0049a6e0).
-	platform::sync::enter(c, net_globals::hosts_lock(c).addr);
+	platform::sync::enter(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
 	hosts_clear(c);
 	s.found.clear();
-	platform::sync::leave(c, net_globals::hosts_lock(c).addr);
+	platform::sync::leave(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
 	s.host_address.reset();
 	const uint32_t result = hresult(pn::find_hosts(s.description.application, std::nullopt, {}));
 	return failed(result) ? result : 0;
@@ -482,11 +482,11 @@ uint32_t close(rc::Cpu& c) {
 	if (state(c) == layer_none) return hr::not_started;
 	if (!s.started) return hr::no_interface;
 	const uint32_t alive = platform::timer::milliseconds(c) - net_globals::mp_layer_started(c).get();
-	remark(c, 1, ::source_literals::str_mp_time_alive.ptr().addr, {alive});
-	remark(c, 1, ::source_literals::str_mp_receive_calls.ptr().addr, {net_globals::mp_messages_received(c).get()});
-	remark(c, 1, ::source_literals::str_mp_receive_bytes.ptr().addr, {net_globals::mp_bytes_received(c).get()});
-	remark(c, 1, ::source_literals::str_mp_send_calls.ptr().addr, {net_globals::mp_messages_sent(c).get()});
-	remark(c, 1, ::source_literals::str_mp_send_bytes.ptr().addr, {net_globals::mp_bytes_sent(c).get()});
+	remark(c, 1, ::source_literals::str_mp_time_alive.ptr(), {alive});
+	remark(c, 1, ::source_literals::str_mp_receive_calls.ptr(), {net_globals::mp_messages_received(c).get()});
+	remark(c, 1, ::source_literals::str_mp_receive_bytes.ptr(), {net_globals::mp_bytes_received(c).get()});
+	remark(c, 1, ::source_literals::str_mp_send_calls.ptr(), {net_globals::mp_messages_sent(c).get()});
+	remark(c, 1, ::source_literals::str_mp_send_bytes.ptr(), {net_globals::mp_bytes_sent(c).get()});
 	set_state(c, layer_closing);
 	// The voice's stop (0x0049c580), which has nothing to stop. The peer's
 	// Close: the session left, every player's departure handled before it
@@ -496,20 +496,20 @@ uint32_t close(rc::Cpu& c) {
 	s.started = false;
 	s.contexts.clear();
 	platform::timer::sleep(c, 100);
-	platform::sync::enter(c, net_globals::hosts_lock(c).addr);
+	platform::sync::enter(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
 	hosts_clear(c);
 	s.found.clear();
-	platform::sync::leave(c, net_globals::hosts_lock(c).addr);
-	platform::sync::enter(c, net_globals::received_lock(c).addr);
+	platform::sync::leave(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
+	platform::sync::enter(c, civ3::to_platform(net_globals::received_lock(c).ptr()));
 	while (the_received(c).size()) received_drop_front(c);
-	platform::sync::leave(c, net_globals::received_lock(c).addr);
+	platform::sync::leave(c, civ3::to_platform(net_globals::received_lock(c).ptr()));
 	// The peer's release, with the buffers of the messages that came.
 	s.host_address.reset();
-	for (const auto& [handle, block] : s.buffers) platform::heap::release(s.heap, block);
+	for (const auto& [handle, block] : s.buffers) platform::heap::release(s.heap, civ3::to_platform(block));
 	s.buffers.clear();
-	platform::sync::destroy(c, net_globals::hosts_lock(c).addr);
-	platform::sync::destroy(c, net_globals::received_lock(c).addr);
-	platform::sync::destroy(c, net_globals::players_lock(c).addr);
+	platform::sync::destroy(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
+	platform::sync::destroy(c, civ3::to_platform(net_globals::received_lock(c).ptr()));
+	platform::sync::destroy(c, civ3::to_platform(net_globals::players_lock(c).ptr()));
 	set_state(c, layer_none);
 	net_globals::mp_host_id(c) = 0;
 	net_globals::mp_local_id(c) = 0;
@@ -530,10 +530,10 @@ uint32_t host_end(rc::Cpu& c) { return direct<close>(c); }
 
 uint32_t host_session(rc::Cpu& c, gaddr<const char> player, gaddr<const char> name) {
 	Session& s = session();
-	s.local.name = widen(c, player.addr);
+	s.local.name = widen(c, player);
 	if (const auto r = pn::set_local_info(s.local); r != pn::Result::ok) return hresult(r);
 	s.host_address = pn::Address{};
-	s.description.name = widen(c, name.addr);
+	s.description.name = widen(c, name);
 	set_state(c, layer_hosting);
 	const uint32_t result = hresult(pn::host(s.description, s.local));
 	set_state(c, failed(result) ? layer_started : layer_host);
@@ -543,7 +543,7 @@ uint32_t host_session(rc::Cpu& c, gaddr<const char> player, gaddr<const char> na
 
 uint32_t set_player_name(rc::Cpu& c, gaddr<const char> name) {
 	Session& s = session();
-	s.local.name = widen(c, name.addr);
+	s.local.name = widen(c, name);
 	const uint32_t result = hresult(pn::set_local_info(s.local));
 	return failed(result) ? result : 0;
 }
@@ -551,17 +551,17 @@ uint32_t set_player_name(rc::Cpu& c, gaddr<const char> name) {
 uint32_t join_found_host(rc::Cpu& c, gaddr<const char> name, int32_t index, uint8_t wait) {
 	Session& s = session();
 	const HostEntry entry = host_at(c, index);
-	if (!entry.addr) return hr::invalid_address;
+	if (!entry) return hr::invalid_address;
 	const int32_t kept = static_cast<int32_t>(host_kept_intervals * net_globals::mp_enum_interval(c).get());
 	if (static_cast<int32_t>(platform::timer::ticks(c) - entry.found_at()) > kept) return hr::invalid_address;
-	const auto it = s.found.find(entry.addr);
+	const auto it = s.found.find(entry.ptr());
 	if (it == s.found.end()) return hr::invalid_address;
 	s.host_address = it->second;
 	return join(c, name, wait);
 }
 
 uint32_t connect(rc::Cpu& c, gaddr<const char> name, gaddr<const char> address, uint8_t wait, int32_t attempt) {
-	set_host_address(c, address.addr, port_of(attempt));
+	set_host_address(c, address, port_of(attempt));
 	return join(c, name, wait);
 }
 
@@ -570,7 +570,7 @@ uint32_t connect_ip(rc::Cpu& c, gaddr<const char> name, uint32_t ip, uint8_t wai
 	const std::string text = std::to_string(ip & 0xff) + '.' + std::to_string(ip >> 8 & 0xff) + '.' +
 	                         std::to_string(ip >> 16 & 0xff) + '.' + std::to_string(ip >> 24);
 	session().host_address = pn::Address{text, static_cast<uint16_t>(port_of(attempt))};
-	remark(c, 2, ::source_literals::str_mp_port.ptr().addr, {port_of(attempt)});
+	remark(c, 2, ::source_literals::str_mp_port.ptr(), {port_of(attempt)});
 	return join(c, name, wait);
 }
 
@@ -599,7 +599,7 @@ uint32_t layer_send(rc::Cpu& c, MessageHead message) {
 	const uint32_t flags = message.send_flags();
 	uint32_t result = hr::uninitialized;
 	if (session().started) {
-		const auto r = pn::send(message.to_id(), guest_bytes(c, message.addr, size), !(flags & no_loopback));
+		const auto r = pn::send(message.to_id(), guest_bytes(c, message.ptr(), size), !(flags & no_loopback));
 		result = r != pn::Result::ok ? hresult(r) : flags & sync ? hr::ok : hr::pending;
 	}
 	if (result == hr::connection_lost || !failed(result)) {
@@ -608,7 +608,7 @@ uint32_t layer_send(rc::Cpu& c, MessageHead message) {
 		// (GetSendQueueInfo, GetConnectionInfo).
 		remark_on(c, 3);
 		const uint32_t at = message.sent_at();
-		remark(c, 3, ::source_literals::str_mp_sent.ptr().addr, {message.sequence(), at / 1000, at % 1000, u32(static_cast<int32_t>(message.kind().get())),
+		remark(c, 3, ::source_literals::str_mp_sent.ptr(), {message.sequence(), at / 1000, at % 1000, u32(static_cast<int32_t>(message.kind().get())),
 		                                    u32(message.to()), message.size()});
 	}
 	return result;
@@ -617,9 +617,9 @@ uint32_t layer_send(rc::Cpu& c, MessageHead message) {
 uint32_t message_return(rc::Cpu& c, gaddr<MessageHead> message) {
 	Session& s = session();
 	if (!s.started) return hr::uninitialized;
-	const auto it = s.buffers.find(MessageHead(c, message.addr).buffer());
+	const auto it = s.buffers.find(MessageHead(c, message).buffer());
 	if (it == s.buffers.end()) return hr::invalid_handle;
-	platform::heap::release(s.heap, it->second);
+	platform::heap::release(s.heap, civ3::to_platform(it->second));
 	s.buffers.erase(it);
 	return 0;
 }

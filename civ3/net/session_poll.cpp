@@ -40,8 +40,12 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 uint32_t now(rc::Cpu& c) { return platform::timer::milliseconds(c); }
 bool hosting(rc::Cpu& c) { return static_cast<uint8_t>(civ3::direct<civ3::net::is_multiplayer_host>(c)) != 0; }
-bool shown(rc::Cpu& c, uint32_t window) { return civ3::direct<civ3::engine::window_shown>(c,
-	civ3::Window(c, window)) != 0; }
+// Whether the screen's window is shown: a view of a class that begins with
+// its window, or a pointer to one.
+template <class V> bool shown(rc::Cpu& c, V screen) {
+	return civ3::direct<civ3::engine::window_shown>(c, screen.template as<Window>()) != 0;
+}
+template <class V> bool shown(rc::Cpu& c, gaddr<V> screen) { return shown(c, Window(c, screen.template as<Window>())); }
 
 // The sounds of the countdown: its first and its fifth second, and each.
 constexpr uint32_t sound_countdown_mark = 0x19, sound_countdown_tick = 0x30;
@@ -71,11 +75,11 @@ bool setup_kind(MessageKind k) {
 }
 
 void log_label(rc::Cpu& c, MpSession self, uint32_t offset) {
-	const uint32_t text = self.text().addr;
+	const gaddr<char> text = self.text().ptr();
 	Bytes(c, text).at<uint8_t>(0) = 0;
-	const uint32_t line = Bytes(civ3::text_labels(c)).at<gaddr<const char>>(offset).get();
+	const gaddr<const char> line = Bytes(civ3::text_labels(c)).at<gaddr<const char>>(offset).get();
 	Bytes(c, text).strcat(Bytes(c, civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
-		civ3::StringPool(c, civ3::the_text_buffer(c).addr), line).addr));
+		civ3::the_text_buffer(c), line)));
 	direct<session_add_line>(c, self, gaddr<const char>(text), MpSession::log_black);
 	self.redraw() = 1;
 }
@@ -101,9 +105,9 @@ void send_due(rc::Cpu& c, MpSession self) {
 	for (uint32_t k = 0; k < mp_player::records; ++k) {
 		if (!self.owes_save_query()[k]) continue;
 		const SaveQueryMessage message = make_in_frame<SaveQueryMessage>(c);
-		Bytes(c, message.path().addr).strcpy(Bytes(c, mp_setup::the_mp_setup(c).load_path().addr));
-		Bytes(c, message.guid().addr).copy(Bytes(c, save_guid(c).addr), 16);
-		direct_at<civ3::net::message_send>(c, sizeof(SaveQueryMessageLayout), static_cast<int32_t>(k), civ3::net::MessageHead(c, message.addr), static_cast<uint32_t>(guaranteed));
+		civ3::bytes_of(message.path()).strcpy(civ3::bytes_of(mp_setup::the_mp_setup(c).load_path()));
+		civ3::bytes_of(message.guid()).copy(civ3::bytes_of(save_guid(c)), 16);
+		direct_at<civ3::net::message_send>(c, sizeof(SaveQueryMessageLayout), static_cast<int32_t>(k), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 		self.owes_save_query()[k] = 0;
 	}
 	self.last_send() = now(c);
@@ -113,8 +117,8 @@ void send_due(rc::Cpu& c, MpSession self) {
 // The countdown's end: the game starts.
 void start(rc::Cpu& c, MpSession self) {
 	self.result() = started;
-	if (direct<ui::get_popup_form>(c).addr && shown(c, direct<ui::get_popup_form>(c).addr))
-		::civ3::Window(c, direct<ui::get_popup_form>(c).addr).close(c);
+	if (direct<ui::get_popup_form>(c) && shown(c, direct<ui::get_popup_form>(c)))
+		::civ3::Window(c, direct<ui::get_popup_form>(c).as<::civ3::Window>()).close(c);
 	const mp_setup::MpSetup s = mp_setup::the_mp_setup(c);
 	const Game game = the_game(c);
 	game.ai_patrol() = static_cast<uint8_t>(s.ai_patrol());
@@ -123,7 +127,7 @@ void start(rc::Cpu& c, MpSession self) {
 		game.is_pbem() = 0;
 	}
 	if (s.game_kind() == mp_setup::tournament) s.ocean_coverage() = 4;
-	::civ3::Window(c, self.addr).end_modal(c);
+	self.as<::civ3::Window>().end_modal(c);
 }
 
 // The countdown: cancelled by a person at a machine who is not ready, else
@@ -169,35 +173,35 @@ int32_t session_poll(rc::Cpu& c, MpSession self) {
 		once |= 1;
 		last_check = now(c);
 	}
-	civ3::direct<civ3::engine::surface_reset_links>(c, Form(c, self.addr).surface());
+	civ3::direct<civ3::engine::surface_reset_links>(c, self.as<Form>().surface());
 	if (static_cast<uint8_t>(direct<civ3::net::departures_handle>(c))) return 1;
 	// The widgets of the slots from 2 that a machine holds, shown again on
 	// the host.
 	for (uint32_t k = 2; k <= mp_player::machines; ++k) {
-		const uint32_t widget = self.slot_widget(k);
+		const Window widget = self.slot_widget(k);
 		if (!mp_player::record(c, k).id() || shown(c, widget) || !hosting(c)) continue;
-		::civ3::Window(c, widget).open(c, 0);
-		::civ3::Window(c, widget).refresh(c);
+		widget.open(c, 0);
+		widget.refresh(c);
 	}
 	// The screen drawn as the clock passes each half of six seconds.
 	if ((now(c) % redraw_period_ms < redraw_half_ms && last_check % redraw_period_ms >= redraw_half_ms) ||
 	    (now(c) % redraw_period_ms > redraw_half_ms && last_check % redraw_period_ms <= redraw_half_ms))
 		self.redraw() = 1;
 	last_check = now(c);
-	if (self.redraw() && shown(c, self.addr)) {
+	if (self.redraw() && shown(c, self)) {
 		self.redraw() = 0;
-		::civ3::Window(c, self.addr).refresh(c);
+		self.as<::civ3::Window>().refresh(c);
 	}
 	if (now(c) - self.last_send() > send_ms) send_due(c, self);
 	if (mp_player::local_slot(c) > 0) {
 		const int32_t slot = static_cast<int32_t>(direct<civ3::net::local_player_slot>(c));
 		direct<engine::rect_set>(c, self.local_marker(), 0x3c9, u32(0x23 * slot + 0x56), 0x18, 0x17);
 	}
-	if (const MessageHead m(c, direct<civ3::net::message_next>(c, static_cast<uint8_t>(1)).addr); m.addr && setup_kind(m.kind())) {
+	if (const MessageHead m = MessageHead(c, direct<civ3::net::message_next>(c, static_cast<uint8_t>(1))); m && setup_kind(m.kind())) {
 		direct<civ3::net::message_next>(c, static_cast<uint8_t>(0));
 		direct<session_handle>(c, self, m);
-		direct<civ3::net::message_return>(c, civ3::gaddr<civ3::net::MessageHead>(m.addr));
-		platform::process::debug_output(c, ::source_literals::str_receiving_setup_message.ptr().addr);
+		direct<civ3::net::message_return>(c, m.ptr().as<civ3::net::MessageHead>());
+		platform::process::debug_output(c, civ3::to_platform(::source_literals::str_receiving_setup_message.ptr()));
 	}
 	if (self.counting_down()) count_down(c, self);
 	self.last_poll() = now(c);

@@ -94,7 +94,7 @@ void test_debug_mode(Harness& h) {
 	h.check("popup_hit_test", "0x00613860", "caption_dragged", record());
 
 	// The mode's click on a tile makes the unit (perform_action's mode 12).
-	const City capital(ctx, the_city_list(ctx).object(player(ctx, static_cast<uint32_t>(me)).capital()));
+	const City capital(ctx, the_city_list(ctx).object(player(ctx, static_cast<uint32_t>(me)).capital()).as<City>());
 	h.require(static_cast<bool>(capital), "The player has a capital");
 	const IdList units = the_unit_list(ctx);
 	const int32_t last = units.last();
@@ -121,7 +121,7 @@ void test_population_unit(Harness& h) {
 	Context& ctx = h.ctx();
 	const auto run = [&](const char* name, const char* steps) {
 		h.load_save("saves/benchmark_civ3complete.SAV");
-		const City city(ctx, the_city_list(ctx).object(268));
+		const City city(ctx, the_city_list(ctx).object(268).as<City>());
 		const int32_t me = the_main_screen(ctx).screen_player();
 		h.require(city && city.owner() == me && city.population().size() == 1 && city.yields()[City::food_surplus] == 0,
 		          "City 268 is the player's, of size 1 and no food surplus");
@@ -148,7 +148,7 @@ void test_population_unit(Harness& h) {
 		const int32_t before = settlers();
 		h.queue_input(steps);
 		direct<cities::spawn_unit_if_done>(ctx, city);
-		const City after(ctx, the_city_list(ctx).object(268));
+		const City after(ctx, the_city_list(ctx).object(268).as<City>());
 		h.check("main_screen_confirm_population_unit", "0x004da120", name,
 		        Record().add("settler", settler).add("cost", scenario.unit_types()[static_cast<uint32_t>(settler)].population_cost().get())
 		        .add("city_kept", static_cast<bool>(after)).add("size", after ? after.population().size().get() : -1)
@@ -237,14 +237,14 @@ void test_craters(Harness& h) {
 	if (edited) edits.set(type_of(gun).creates_craters(), uint8_t{1});
 	direct<ui::main_screen_center_on>(ctx, screen, x, y, 0, 1, uint8_t{1});
 	const auto [sx, sy] = tile_point(ctx, x, y);
-	const Surface surface = Form(ctx, screen.addr).surface();
+	const Surface surface = screen.as<Form>().surface();
 	// The tile's pollution layer (0x8000 of map_renderer_draw_tile's
 	// layers, whose craters come first) drawn where the screen shows it.
 	// The box is cleared first: what earlier cases drew there would
 	// otherwise show around the layer.
 	const auto drawn = [&] {
 		direct<engine::surface_fill>(ctx, surface, static_cast<uint32_t>(sx - 64), static_cast<uint32_t>(sy - 32), 128u, 64u, 0u);
-		direct<ui::map_renderer_draw_tile>(ctx, the_map_renderer(ctx), me, sx - 64, sy - 32, surface.addr, 0u, x, y, 0x8000u);
+		direct<ui::map_renderer_draw_tile>(ctx, the_map_renderer(ctx), me, sx - 64, sy - 32, surface, 0u, x, y, 0x8000u);
 		return pixels(ctx, surface, sx - 64, sy - 32, sx + 64, sy + 32);
 	};
 	const uint32_t before = drawn();
@@ -291,11 +291,11 @@ void test_tile_info(Harness& h) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
 	const MainScreen screen = the_main_screen(ctx);
 	const int32_t me = screen.screen_player();
-	const City capital(ctx, the_city_list(ctx).object(player(ctx, static_cast<uint32_t>(me)).capital()));
+	const City capital(ctx, the_city_list(ctx).object(player(ctx, static_cast<uint32_t>(me)).capital()).as<City>());
 	int32_t x = -1, y = -1;
 	for (int32_t d = 2; d < 12 && x < 0; d += 2) {
 		const int32_t tx = capital.x() + d, ty = capital.y();
-		if (!direct<map::city_at>(ctx, tx, ty) && !direct<ui::main_screen_unit_at>(ctx, screen, tx, ty, 0)) x = tx, y = ty;
+		if (!direct<map::city_at>(ctx, tx, ty) && !direct<ui::main_screen_unit_at>(ctx, screen, tx, ty, Unit::none(ctx))) x = tx, y = ty;
 	}
 	h.require(x >= 0, "A tile east of the capital has no city and no unit");
 	direct<ui::main_screen_center_on>(ctx, screen, x, y, 0, 1, uint8_t{1});
@@ -326,7 +326,7 @@ void test_pedia_list(Harness& h) {
 	h.load_save("saves/benchmark_civ3complete.SAV");
 	const Civilopedia pedia = the_civilopedia(ctx);
 	const int32_t at = pedia.section(Civilopedia::units);
-	const CivilopediaSection head(ctx, pedia.entry(at).addr);
+	const CivilopediaSection head = pedia.entry(at).as<CivilopediaSection>();
 	h.queue_input("click 633 690; mouse down 633 690; mouse down 633 690; mouse up 633 690; wait idle; "
 	        "click 300 263 right; wait idle; key ESCAPE");
 	direct<ui::civilopedia_show_entry>(ctx, pedia, at, uint8_t{1});

@@ -71,12 +71,12 @@ bool left_game(rc::Cpu& c, int32_t r) {
 		return false;
 	}
 	civ3::temp_str(c).bytes()[0] = 0;
-	Bytes(c, civ3::temp_str(c).addr).strcat(Bytes(c, record.name().addr));
-	Bytes(c, civ3::temp_str(c).addr).strcat(Bytes(c, ::civ3::source_literals::str_space.ptr().addr));
-	const uint32_t label = Bytes(civ3::text_labels(c)).at<gaddr<const char>>(label_left_offset).get();
-	Bytes(c, civ3::temp_str(c).addr).strcat(Bytes(c, civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
-		civ3::StringPool(c, civ3::the_text_buffer(c).addr), label).addr));
-	direct<ui::message_log_add>(c, civ3::the_main_gui(c), gaddr<const char>(civ3::temp_str(c).addr), 0, 0);
+	civ3::bytes_of(civ3::temp_str(c)).strcat(civ3::bytes_of(record.name()));
+	civ3::bytes_of(civ3::temp_str(c)).strcat(Bytes(c, ::civ3::source_literals::str_space.ptr()));
+	const gaddr<const char> label = Bytes(civ3::text_labels(c)).at<gaddr<const char>>(label_left_offset).get();
+	civ3::bytes_of(civ3::temp_str(c)).strcat(Bytes(c, civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
+		civ3::the_text_buffer(c), label)));
+	direct<ui::message_log_add>(c, civ3::the_main_gui(c), civ3::temp_str(c).ptr().as<const char>(), 0, 0);
 	record.reset();
 	const uint32_t p = static_cast<uint32_t>(direct<slot_of_player>(c, the_mp_object(c), r));
 	const MpObject mp = the_mp_object(c);
@@ -109,7 +109,7 @@ uint8_t departures_handle(rc::Cpu& c) {
 		const char* name = mp_setup::slot_names(c)[k].get().data();
 		for (int32_t r = 1; r <= game_records; ++r) {
 			const mp_player::Record record = mp_player::record(c, static_cast<uint32_t>(r));
-			if (std::strcmp(Bytes(c, record.name().addr).str().data(), name) != 0 && record.id() != id) continue;
+			if (std::strcmp(civ3::bytes_of(record.name()).str().data(), name) != 0 && record.id() != id) continue;
 			if (left_game(c, r)) clear_first(c, slot_id(c, k));
 			return 1;
 		}

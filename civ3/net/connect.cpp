@@ -38,19 +38,19 @@ uint8_t connect_direct(rc::Cpu& c, MpConnecting self, gaddr<const char> name, ga
 	direct<player_records_clear>(c, the_mp_session(c));
 	self.connect_result() = direct_at<connect>(c, line_at, name, address, uint8_t{0}, self.attempts().get());
 	self.attempts() += 1;
-	direct<ui::mp_joining_setup>(c, MpJoining(c, self.addr));
+	direct<ui::mp_joining_setup>(c, self.as<MpJoining>());
 	if (const gaddr<CrtFile> log = direct_at<crt::fopen>(c, line_at, str_ip_logfile.ptr(), str_a_plus.ptr());
-	    log.addr) {
+	    log) {
 		// The line is fprintf's format, as the original passes it, with no
 		// arguments: a '%' of the name or the address converts what follows
 		// the format's slot, the line's own bytes, with MSVC 6's
 		// conversions, which only the compatibility formatting has.
 		const Local<uint8_t> line = Frame(c).local<uint8_t>(line_at);
-		crt::format(c, line.addr, str_ip_log_format.ptr().addr, address_text.data(), name_text.data());
+		crt::format(c, line.ptr().as<char>(), str_ip_log_format.ptr(), address_text.data(), name_text.data());
 		crt::print_line_format(c, line_at, log, line.ptr().as<const char>());
 		direct_at<crt::fclose>(c, line_at, log);
 	}
-	direct_at<ui::window_open>(c, line_at, Window(c, self.addr), 0u);
+	direct_at<ui::window_open>(c, line_at, self.as<Window>(), 0u);
 	self.run_modal(c, 0, 0, 0);
 	if (!self.connected() && !self.cancelled()) {
 		direct<cancel_connect>(c);

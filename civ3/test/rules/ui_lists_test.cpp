@@ -104,7 +104,7 @@ void test_gamespy_connecting(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_multiplayer.SAV");
 	const GamespyConnecting self = the_gamespy_connecting(ctx);
-	const Window window(ctx, self.addr);
+	const Window window = self.as<Window>();
 	const auto show = [&] {
 		direct<ui::gamespy_connecting_setup>(ctx, self);
 		direct<ui::window_open>(ctx, window, 0u);
@@ -152,8 +152,8 @@ struct ScenarioList {
 		direct<ui::scenario_screen_load_art>(ctx, screen);
 		direct<scenario_list::fill>(ctx, screen);
 		const Scenario s = the_scenario(ctx);
-		direct<engine::window_create>(ctx, screen.form(), 0, 0, s.screen_width().get(), s.screen_height().get(), 0u, 0u,
-		                              Window(ctx, 0), Window(ctx, 0), engine::WindowFrameMetrics(ctx, 0));
+		direct<engine::window_create>(ctx, screen.form(), 0, 0, s.screen_width().get(), s.screen_height().get(), nullptr, 0u,
+		                              Window::none(ctx), Window::none(ctx), engine::WindowFrameMetrics::none(ctx));
 		direct<ui::scenario_screen_make_buttons>(ctx, screen);
 		direct<scenario_list::show>(ctx, screen);
 		direct<ui::window_open>(ctx, screen.form().window(), 0u);
@@ -245,7 +245,7 @@ struct VictoryPages {
 
 	explicit VictoryPages(Harness& harness)
 	    : h(harness), ctx(harness.ctx()), screen(net::screens::victory_status(ctx)),
-	      picker(screen.pickers()[0].picker()), drop(ctx, picker.drop().addr) {
+	      picker(screen.pickers()[0].picker()), drop(picker.drop().as<DropList>()) {
 		direct<ui::victory_status_set_up>(ctx, screen, false);
 		const History history = the_history(ctx);
 		h.require(history.first() && history.last(), "The saved game has a history range");
@@ -417,8 +417,7 @@ void test_network_offers(Harness& h) {
 		const Scenario s = the_scenario(ctx);
 		int32_t tech = -1;
 		for (int32_t t = 0; t < s.tech_count() && tech == -1; ++t) {
-			const TradableItem item(ctx, m.form.items()[C::technologies].get() +
-			                                 static_cast<uint32_t>(t) * sizeof(TradableItemLayout));
+			const TradableItem item(ctx, m.form.items()[C::technologies].get().plus(t));
 			if (item.ours_tradable() && !item.theirs()) tech = t;
 		}
 		h.require(tech != -1, "The screen player has a technology to offer");
@@ -493,11 +492,11 @@ struct CitizenMenu {
 
 	explicit CitizenMenu(Context& c) : ctx(c), storage(c), menu(storage.view()) {
 		direct<ui::context_menu_construct>(ctx, menu);
-		direct<ui::context_menu_create>(ctx, menu, 0u);
+		direct<ui::context_menu_create>(ctx, menu, nullptr);
 		for (const auto& [id, label] : {std::pair{6, labels::convert_to_specialist}, std::pair{7, labels::draft_citizen}}) {
 			const gaddr<char> text = direct<engine::text_buffer_check_ptr>(ctx, the_text_buffer(ctx),
 			                                                               text_labels(ctx)[label / 4].get());
-			direct<ui::context_menu_add_item>(ctx, menu, id, text.as<int8_t>(), false, 0);
+			direct<ui::context_menu_add_item>(ctx, menu, id, text.as<int8_t>(), false, civ3::Sprite::none(ctx));
 		}
 		const int32_t margin = context_menu_margin(ctx).get(), border = context_menu_border(ctx).get();
 		const DrawingFont font = *context_menu_font(ctx);
@@ -509,11 +508,11 @@ struct CitizenMenu {
 		direct<engine::window_resize>(ctx, menu.form(), width, menu.rows() * row + 2 * border, 0u, 0u);
 		menu.dirty() = 0;
 		menu.chosen() = -1;
-		direct<engine::window_move>(ctx, Window(ctx, menu.addr), 300u, 200u);
-		Window(ctx, menu.addr).open(ctx, 0);
+		direct<engine::window_move>(ctx, menu.as<Window>(), 300u, 200u);
+		menu.as<Window>().open(ctx, 0);
 	}
 	~CitizenMenu() {
-		direct<ui::window_close>(ctx, Window(ctx, menu.addr));
+		direct<ui::window_close>(ctx, menu.as<Window>());
 		direct<ui::context_menu_destruct>(ctx, menu);
 	}
 	CitizenMenu(const CitizenMenu&) = delete;
@@ -529,7 +528,7 @@ struct CitizenMenu {
 	}
 	Record record() const {
 		return Record().add("rows", menu.rows().get()).add("chosen", menu.chosen().get())
-		       .add("shown", direct<engine::window_shown>(ctx, Window(ctx, menu.addr)));
+		       .add("shown", direct<engine::window_shown>(ctx, menu.as<Window>()));
 	}
 };
 
@@ -567,16 +566,16 @@ void test_city_lists(Harness& h) {
 	Context& ctx = h.ctx();
 	const CityForm form = the_city_form(ctx);
 	const Player p = player(ctx, 1);
-	const City city(ctx, the_city_list(ctx).object(p.capital()));
+	const City city(ctx, the_city_list(ctx).object(p.capital()).as<City>());
 	h.require(static_cast<bool>(city), "The player has a capital");
 	// city_form_show opens the screen's window before its first draw.
-	form.city() = city.addr;
-	const Window screen(ctx, form.addr);
+	form.city() = city;
+	const Window screen = form.as<Window>();
 	screen.open(ctx, 0);
 	direct<ui::city_form_fill_improvements>(ctx, form);
 	const TaggedListBox list = form.improvements_list();
 	const ListBox box = list.box();
-	const uint32_t base = box.window().addr;
+	const Form base = box.window();
 	h.require(box.base().rows().count() > 1, "The capital has several improvements");
 	const ListBoxBase part = box.base();
 	const auto row_y = [&](int32_t k) { return part.top_margin() + k * (part.row_height() + part.gap()) + part.row_height() / 2; };

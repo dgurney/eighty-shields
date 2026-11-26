@@ -82,7 +82,7 @@ void test_garrison(Harness& h) {
 	direct<players::declare_war>(ctx, rome, 5, 0);
 	add(rome, 46, 54);
 	h.require(america.at_war()[1] && direct<players::find_enemy_near>(ctx, america,
-	          washington.x(), washington.y(), true, true, false, false, false, 0x31, gaddr<int32_t>(0u)),
+	          washington.x(), washington.y(), true, true, false, false, false, 0x31, gaddr<int32_t>(nullptr)),
 	          "A visible enemy is in range of the wartime garrison check");
 	check("war_with_same_garrison");
 	add(america, washington.x(), washington.y());
@@ -237,7 +237,7 @@ void test_unit_maintenance(Harness& h) {
 			h.set_game_rng(seed);
 			h.set_crt_rng(seed);
 			if (!funded) {
-				const Unit unit(ctx, ai.unit_to_disband(ctx).addr);
+				const Unit unit = ai.unit_to_disband(ctx);
 				h.require(unit && unit.owner() == static_cast<int32_t>(fixture.rival), "The AI chooses one of its own units");
 				chosen = unit.id();
 				h.check("player_unit_to_disband", "0x00445730", fixture.name, Record()
@@ -750,7 +750,7 @@ void test_resource_roads(Harness& h) {
 		return worker;
 	};
 	const Unit worker = spawn(city.x(), city.y());
-	const Scratch<uint32_t> work(ctx, city.addr);
+	const Scratch<gaddr<City>> work(ctx, city.ptr());
 	h.set_game_rng(seed);
 	h.set_crt_rng(seed);
 	h.require(direct<units::ai_work_resource_route>(ctx, worker, work.ptr()), "The city worker finds the road job");
@@ -1342,7 +1342,7 @@ void test_chokepoint_score(Harness& h) {
 	h.set_crt_rng(seed);
 	// The settler's site scorer adds four for this path (0x004426c0).
 	const int32_t value = direct<ai::city_site_value>(
-	    ctx, the_game(ctx), cx, cy, 1, false, gaddr<int32_t>(0u));
+	    ctx, the_game(ctx), cx, cy, 1, false, gaddr<int32_t>(nullptr));
 	h.require(value > 0, "The bridge remains a legal city site");
 	h.check("land_chokepoint", Record().add("x", cx).add("y", cy).add("value", value)
 	        .hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng()));
@@ -2712,7 +2712,7 @@ void test_city_turns(Harness& h) {
 				const int32_t draftable = direct<cities::best_defender>(ctx, city, 1u, 0u);
 				const int32_t with_offence = direct<cities::best_defender>(ctx, city, 0u, 1u);
 				const bool order_counts = city.order().type() == City::unit &&
-				                          direct<cities::ai_counts_unit>(ctx, city, gaddr<void>(0u), city.order().id());
+				                          direct<cities::ai_counts_unit>(ctx, city, Unit::none(ctx), city.order().id());
 				h.check("city_ai_flags", "0x0042c3a0", name, Record().add("owner", city.owner().get())
 				        .add("wanted", direct<cities::defenders_wanted>(ctx, city))
 				        .add("supported", direct<cities::supported_units>(ctx, city))
@@ -3320,15 +3320,15 @@ void test_deals_and_capital(Harness& h) {
 			for (uint32_t k = 2; k < Player::count; ++k) {
 				if (k == id || !is_ai(ctx, static_cast<int32_t>(k))) continue;
 				TripleNode theirs = *player(ctx, k).lists()[id].head(), mine = *ai.lists()[k].head();
-				while (theirs.addr && mine.addr) {
+				while (theirs && mine) {
 					const int32_t their_count = theirs.item()[1], mine_count = mine.item()[1];
 					if (mine.item()[2] <= the_game(ctx).turn()) {
 						ends += std::to_string(id) + ">" + std::to_string(k) + ":" +
 						        (direct<players::deal_ends>(ctx, ai, theirs, mine, static_cast<int32_t>(k)) ? "1" : "0") + " ";
 						++deals;
 					}
-					for (int32_t n = 0; n <= their_count && theirs.addr; ++n) theirs = *theirs.next();
-					for (int32_t n = 0; n <= mine_count && mine.addr; ++n) mine = *mine.next();
+					for (int32_t n = 0; n <= their_count && theirs; ++n) theirs = *theirs.next();
+					for (int32_t n = 0; n <= mine_count && mine; ++n) mine = *mine.next();
 				}
 			}
 		}

@@ -25,8 +25,12 @@ namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-bool shown(rc::Cpu& c, uint32_t window) { return civ3::direct<civ3::engine::window_shown>(c,
-	civ3::Window(c, window)) != 0; }
+// Whether the screen's window is shown: a view of a class that begins with
+// its window, or a pointer to one.
+template <class V> bool shown(rc::Cpu& c, V screen) {
+	return civ3::direct<civ3::engine::window_shown>(c, screen.template as<Window>()) != 0;
+}
+template <class V> bool shown(rc::Cpu& c, gaddr<V> screen) { return shown(c, Window(c, screen.template as<Window>())); }
 
 } // namespace
 
@@ -65,9 +69,9 @@ void receive_rate_change(rc::Cpu& c, MpObject, RateChangeMessage message) {
 		sound = 0x20;
 	}
 	if (p != civ3::the_main_screen(c).screen_player()) return;
-	if (!shown(c, screens::domestic_advisor(c).addr)) return;
+	if (!shown(c, screens::domestic_advisor(c))) return;
 	civ3::direct<civ3::game::play_sound_effect>(c, sound);
-	if (shown(c, screens::domestic_advisor(c).addr)) direct<ui::window_refresh>(c, screens::domestic_advisor(c));
+	if (shown(c, screens::domestic_advisor(c))) direct<ui::window_refresh>(c, screens::domestic_advisor(c).as<Form>());
 }
 
 void receive_city_owner(rc::Cpu& c, MpObject, CityOwnerMessage message) {
@@ -82,7 +86,7 @@ void receive_specialist_type(rc::Cpu& c, MpObject, SpecialistTypeMessage message
 	const IdList cities = the_city_list(c);
 	const City city = find_city(cities, message.city());
 	if (!city) return;
-	const Citizen citizen(c, city.citizens().object(message.citizen()));
+	const Citizen citizen(c, city.citizens().object(message.citizen()).as<Citizen>());
 	if (!citizen) return;
 	const int32_t type = message.worker_type();
 	citizen.worker_type() = type;
@@ -90,13 +94,13 @@ void receive_specialist_type(rc::Cpu& c, MpObject, SpecialistTypeMessage message
 	direct<cities::recompute_food_and_yields>(c, city);
 	const City home = find_city(cities, citizen.city_id());
 	if (!home || home.owner() != civ3::the_main_screen(c).screen_player()) return;
-	const Form form(c, screens::city_form(c).addr);
-	if (shown(c, form.addr)) direct<ui::window_refresh>(c, form);
+	const Form form = screens::city_form(c).as<Form>();
+	if (shown(c, form)) direct<ui::window_refresh>(c, form);
 }
 
 void receive_expression(rc::Cpu& c, MpObject, ExpressionMessage message) {
 	const DiplomacyForm form = screens::diplomacy_form(c);
-	if (shown(c, form.addr)) direct<ui::diplomacy_form_set_expression>(c, form, message.expression().get());
+	if (shown(c, form)) direct<ui::diplomacy_form_set_expression>(c, form, message.expression().get());
 }
 
 } // namespace civ3::net

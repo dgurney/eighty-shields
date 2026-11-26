@@ -119,9 +119,8 @@ void receive_landmass_rally(rc::Cpu& c, MpObject, LandmassRallyMessage message) 
 	// The words pushed as the original's loads leave their registers: x's
 	// above the message's address's upper half, y's above the city's list
 	// item's (0x0047a620..0x0047a629).
-	const uint32_t item = city.item_vtable().addr;
-	const uint32_t x = (message.addr & 0xffff0000u) | static_cast<uint16_t>(message.x().get());
-	const uint32_t y = (item & 0xffff0000u) | static_cast<uint16_t>(message.y().get());
+	const uint32_t x = pointer_bits(message, 0xffff0000u) | static_cast<uint16_t>(message.x().get());
+	const uint32_t y = pointer_bits(city.item_vtable(), 0xffff0000u) | static_cast<uint16_t>(message.y().get());
 	direct<cities::set_landmass_rally>(c, city, static_cast<int32_t>(x), static_cast<int32_t>(y));
 }
 
