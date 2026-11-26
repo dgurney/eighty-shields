@@ -3101,9 +3101,9 @@ civ3/overrides.toml	popup_set_choice_height:s0	span:0,1024
 civ3/overrides.toml	popup_set_choice_spacing:s0	span:0,768
 civ3/overrides.toml	popup_set_choices_word_14e0:s0	only-of:0x80005960
 civ3/overrides.toml	popup_set_choices_word_14e4:s0	only-of:0x800001d7
-civ3/overrides.toml	popup_set_choices_words:s0	only-of:0xb3dd68
-civ3/overrides.toml	popup_set_choices_words:s1	only-of:0xb3ddc0
-civ3/overrides.toml	popup_set_choices_words:s2	only-of:0xb3dd94
+civ3/overrides.toml	popup_set_choices_radio_sprites:s0	only-of:0xb3dd68
+civ3/overrides.toml	popup_set_choices_radio_sprites:s1	only-of:0xb3ddc0
+civ3/overrides.toml	popup_set_choices_radio_sprites:s2	only-of:0xb3dd94
 civ3/overrides.toml	popup_set_owner:s1	only-of:0
 civ3/overrides.toml	popup_set_owner:s2	only-of:0
 civ3/overrides.toml	popup_set_owner:s3	span:0,4096
@@ -5110,9 +5110,9 @@ tools/tester/data/limits.toml	popup_picture_set:s1	lo=-2147483648 hi=2147483647
 tools/tester/data/limits.toml	popup_read_script:s1	values=0
 tools/tester/data/limits.toml	popup_set_choice_height:s0	lo=0 hi=1024
 tools/tester/data/limits.toml	popup_set_choice_spacing:s0	lo=0 hi=768
-tools/tester/data/limits.toml	popup_set_choices_words:s0	values=11787624
-tools/tester/data/limits.toml	popup_set_choices_words:s1	values=11787712
-tools/tester/data/limits.toml	popup_set_choices_words:s2	values=11787668
+tools/tester/data/limits.toml	popup_set_choices_radio_sprites:s0	values=11787624
+tools/tester/data/limits.toml	popup_set_choices_radio_sprites:s1	values=11787712
+tools/tester/data/limits.toml	popup_set_choices_radio_sprites:s2	values=11787668
 tools/tester/data/limits.toml	popup_slot_1ac:s0	lo=-2147483648 hi=2147483647
 tools/tester/data/limits.toml	preferences_command:s0	values=0,-1,2,1048576,1,524288,-2,67108864,262144,4096,33554432,65536,2097152,4194304,134217728,268435456,536870912,1073741824,256,512,8388608,16777216,8192,2048,1024,16,32,64,128,16384,32768,131072,12,8,4
 tools/tester/data/limits.toml	preferences_key:s0	lo=0 hi=255

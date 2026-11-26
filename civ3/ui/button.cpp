@@ -50,9 +50,9 @@ Button button_construct(rc::Cpu& c, Button self) {
 	self.unknown_634() = -1;
 	self.sound().set(::civ3::source_literals::str_mouseoverleft.ptr().as<int8_t>());
 	for (uint32_t k = 0; k < 3; ++k) {
-		self.colors0()[k] = button_colors(c)[0][k].get().as<SurfaceFrame>();
+		self.state_fills()[k] = button_art(c)[0][k].get().as<SurfaceFrame>();
 		self.unknown_63c()[k] = -1;
-		for (uint32_t kind = 0; kind < 9; ++kind) self.colors()[kind][k] = button_colors(c)[kind + 1][k].get().as<Sprite>();
+		for (uint32_t kind = 0; kind < 9; ++kind) self.piece_sprites()[kind][k] = button_art(c)[kind + 1][k].get().as<Sprite>();
 		self.images()[k] = 0;
 	}
 	return self;

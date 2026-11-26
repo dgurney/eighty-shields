@@ -552,7 +552,7 @@ struct Draw {
 		const civ3::JglSurface drawing = civ3::drawing_surface(c, surface);
 		return drawing ? static_cast<int32_t>(drawing.height_at(c, draw_depth)) : 0;
 	}
-	civ3::Sprite sprite(FramePiece piece, uint32_t state) const { return *button.colors()[piece][state]; }
+	civ3::Sprite sprite(FramePiece piece, uint32_t state) const { return *button.piece_sprites()[piece][state]; }
 	static int32_t w_of(const rc::Cpu&, civ3::Sprite sprite) { return sprite.width(); }
 	static int32_t h_of(const rc::Cpu&, civ3::Sprite sprite) { return sprite.height(); }
 	void draw(civ3::Sprite sprite, int32_t x, int32_t y) {
@@ -681,7 +681,7 @@ uint32_t civ3::ui::button_draw(rc::Cpu& c, Button button) {
 			const int32_t w = d.width();
 			d.draw(picture, (w - Draw::w_of(c, picture)) / 2, (h - ph) / 2);
 		}
-	} else if (const SurfaceFrame color = *button.colors0()[s]) {
+	} else if (const SurfaceFrame color = *button.state_fills()[s]) {
 		direct_at<eng::surface_draw_sprite_frame>(c, draw_depth, d.surface, d.rect.as<Clip>(), color);
 	} else if (d.sprite(top_left, s)) {
 		draw_pieces(d, s);

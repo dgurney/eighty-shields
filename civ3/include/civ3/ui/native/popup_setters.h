@@ -46,7 +46,7 @@ uint32_t popup_set_heading_fonts(rc::Cpu& c, DrawingFont main, gaddr<DrawingFont
 
 uint32_t popup_hit_test(rc::Cpu& c, Popup p, int32_t x, int32_t y);
 
-Sprite popup_set_choices_words(rc::Cpu& c, Popup p, Sprite first, Sprite second, Sprite third);
+Sprite popup_set_choices_radio_sprites(rc::Cpu& c, Popup p, Sprite first, Sprite second, Sprite third);
 
 uint32_t popup_set_choices_word_14e0(rc::Cpu& c, Popup p, uint32_t value);
 
@@ -105,7 +105,7 @@ CIV3_NATIVE(thiscall, civ3::ui::popup_checked, popup_checked);
 CIV3_NATIVE(cdecl, civ3::ui::popup_set_default_fonts, popup_set_default_fonts);
 CIV3_NATIVE(cdecl, civ3::ui::popup_set_heading_fonts, popup_set_heading_fonts);
 CIV3_NATIVE(thiscall, civ3::ui::popup_hit_test, popup_hit_test);
-CIV3_NATIVE(thiscall, civ3::ui::popup_set_choices_words, popup_set_choices_words);
+CIV3_NATIVE(thiscall, civ3::ui::popup_set_choices_radio_sprites, popup_set_choices_radio_sprites);
 CIV3_NATIVE(thiscall, civ3::ui::popup_set_choices_word_14e0, popup_set_choices_word_14e0);
 CIV3_NATIVE(thiscall, civ3::ui::popup_set_choices_word_14e4, popup_set_choices_word_14e4);
 CIV3_NATIVE(cdecl, civ3::ui::popup_set_owner, popup_set_owner);

@@ -128,8 +128,8 @@ CIV3_GLOBAL(the_campaign_screen, campaign_screen, CampaignScreen);
 CIV3_GLOBAL(mp_lock, mp_lock, uint8_t[0x18]);
 CIV3_GLOBAL(popup_background_hook, popup_background_hook, Code<void(Window, gaddr<const char>, Surface)>);
 CIV3_GLOBAL(popup_13dc, popup_13dc, gaddr<Surface>);
-CIV3_GLOBAL(popup_button_colors, popup_button_colors, gaddr<void>[3]);
-CIV3_GLOBAL(initial_button_colors, button_colors, gaddr<void>[3]);
+CIV3_GLOBAL(popup_button_art, popup_button_art, gaddr<void>[3]);
+CIV3_GLOBAL(initial_button_art, button_art, gaddr<void>[3]);
 CIV3_GLOBAL(control_metrics, control_metrics, uint32_t[7]);
 CIV3_GLOBAL(unknown_0074cedc, unknown_0074cedc, uint32_t);
 CIV3_GLOBAL(popup_button_images, popup_button_images, gaddr<Sprite>[2][3]);
@@ -677,12 +677,12 @@ void title_load_art(rc::Cpu& c) {
 		cut(title_alpha_sprite(c), 0, 0, 0x26, 0x26, 0);
 		release();
 	}
-	// The popups' and the buttons' first row of colours, their styles and
-	// sizes [guess].
-	for (const auto colors : {popup_button_colors(c), initial_button_colors(c)}) {
-		colors[1].set(control_styles(c)[1].ptr());
-		colors[2].set(control_styles(c)[2].ptr());
-		colors[0].set(control_styles(c)[0].ptr());
+	// The popups' and the buttons' first row of art, the states' fills, from
+	// the control styles.
+	for (const auto art : {popup_button_art(c), initial_button_art(c)}) {
+		art[1].set(control_styles(c)[1].ptr());
+		art[2].set(control_styles(c)[2].ptr());
+		art[0].set(control_styles(c)[0].ptr());
 	}
 	for (const uint32_t index : {4u, 0u, 3u}) control_metrics(c)[index] = 0x23;
 	unknown_0074cedc(c) = 0x23;

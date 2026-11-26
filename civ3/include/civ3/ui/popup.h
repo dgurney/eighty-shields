@@ -79,7 +79,7 @@ struct PopupChoicesStorageLayout {
 	vptr list_vbtable;
 	uint8_t list_fields[0x60 - 0x08];
 	vptr radio_vbtable;
-	gaddr<Sprite> words[3];            // popup_set_choices_words: the radio buttons' sprites (game_popup_reset_style's)
+	gaddr<Sprite> radio_sprites[3];    // popup_set_choices_radio_sprites: the radio buttons' sprites (game_popup_reset_style's)
 	uint8_t radio_fields[0x78 - 0x70];
 	uint32_t unknown_78;               // popup_set_choices_word_14e0
 	uint32_t unknown_7c;               // popup_set_choices_word_14e4
@@ -96,7 +96,7 @@ struct PopupChoicesStorageLayout {
 };
 static_assert(offsetof(PopupChoicesStorageLayout, list_vbtable) == 4);
 static_assert(offsetof(PopupChoicesStorageLayout, radio_vbtable) == 0x60);
-static_assert(offsetof(PopupChoicesStorageLayout, words) == 0x64);
+static_assert(offsetof(PopupChoicesStorageLayout, radio_sprites) == 0x64);
 static_assert(offsetof(PopupChoicesStorageLayout, unknown_78) == 0x78);
 static_assert(offsetof(PopupChoicesStorageLayout, unknown_7c) == 0x7c);
 static_assert(offsetof(PopupChoicesStorageLayout, check_box_vbtable) == 0x84);
@@ -109,7 +109,7 @@ static_assert(sizeof(PopupChoicesStorageLayout) == 0x880);
 
 struct PopupChoicesStorage : View<PopupChoicesStorage, PopupChoicesStorageLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, list_vbtable, radio_vbtable, words, unknown_78, unknown_7c, check_box_vbtable, grid,
+	CIV3_FIELDS(vtable, list_vbtable, radio_vbtable, radio_sprites, unknown_78, unknown_7c, check_box_vbtable, grid,
 	            text_fields, kind, form, part)
 
 	enum Kind : uint32_t { check_kind = 1, list_kind = 2, text_kind = 4, grid_kind = 8, radio_kind = 16 };
@@ -275,7 +275,7 @@ struct PopupLayout {
 	// their states'], which take the place of their colours.
 	gaddr<Sprite> ok_pictures[3];      // 0x2090
 	gaddr<Sprite> cancel_pictures[3];    // 0x209c
-	gaddr<void> button_colors[10][3];    // 0x20a8, its buttons' colours (Button's colors0, then colors), from popup_button_colors
+	gaddr<void> button_art[10][3];     // 0x20a8, its buttons' art (Button's state_fills, then piece_sprites), from popup_button_art
 	gaddr<int8_t> ok_text;               // 0x2120, the OK button's text, a block of the heap, or null
 	gaddr<int8_t> cancel_text;           // 0x2124
 	gaddr<int8_t> cancel_tooltip;        // 0x2128
@@ -330,7 +330,7 @@ static_assert(offsetof(PopupLayout, button_setting_5fc) == 0x2078);
 static_assert(offsetof(PopupLayout, button_settings) == 0x207c);
 static_assert(offsetof(PopupLayout, ok_pictures) == 0x2090);
 static_assert(offsetof(PopupLayout, cancel_pictures) == 0x209c);
-static_assert(offsetof(PopupLayout, button_colors) == 0x20a8);
+static_assert(offsetof(PopupLayout, button_art) == 0x20a8);
 static_assert(offsetof(PopupLayout, ok_text) == 0x2120);
 static_assert(offsetof(PopupLayout, ok_tooltip) == 0x212c);
 static_assert(offsetof(PopupLayout, default_parent) == 0x2130);
@@ -346,7 +346,7 @@ struct Popup : View<Popup, PopupLayout> {
 	            button_bottom, button_gap, unknown_1fc0, unknown_1fc4, unknown_1fc8, want_x, want_y, unknown_1fd8,
 	            unknown_1fdc, fonts, text_colors, shadow_colors, shadow_dx, shadow_dy, unknown_2038, button_fonts,
 	            button_text_colors, button_shadow_colors, button_shadow_dx, button_shadow_dy, button_setting_5fc,
-	            button_settings, ok_pictures, cancel_pictures, button_colors, ok_text, cancel_text, cancel_tooltip,
+	            button_settings, ok_pictures, cancel_pictures, button_art, ok_text, cancel_text, cancel_tooltip,
 	            ok_tooltip, default_parent)
 
 	static constexpr uint32_t size = 0x2134;

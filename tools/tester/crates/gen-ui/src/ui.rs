@@ -469,7 +469,7 @@ fn show(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         obj.put(0x2060 + 4 * k, &d(cx.rng.choice(&[0, 1, 2, -1])));
         obj.put(0x206C + 4 * k, &d(cx.rng.choice(&[0, 1, 2, -1])));
     }
-    // Its buttons' colours (0x20a8: ten of three each, popup_button_colors).
+    // Its buttons' colours (0x20a8: ten of three each, popup_button_art).
     for k in 0..30 {
         obj.put(0x20A8 + 4 * k, &d(colour(cx)));
     }

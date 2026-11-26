@@ -201,7 +201,7 @@ uint32_t civ3::ui::game_popup_reset_style(rc::Cpu& c, const civ3::GamePopup self
 	const Popup popup = self.popup();
 	popup.style() = 1;
 	const Array sprites = radio_button_sprites(c);
-	direct<popup_set_choices_words>(c, popup, sprites[0], sprites[2], sprites[1]);
+	direct<popup_set_choices_radio_sprites>(c, popup, sprites[0], sprites[2], sprites[1]);
 	// The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
 	// for each, even black, which answers 0 (jgl/include/jgl/surface.h,
 	// SurfaceFormat).

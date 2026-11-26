@@ -4348,15 +4348,15 @@ hi = 2147483647
 evidence = [0x00507600]
 why = "the frame: none from most callers, a screen's own window from the diplomacy screen's (0x00507600), through the popups' slot 0x170"
 
-["popup_set_choices_words:s0"]
+["popup_set_choices_radio_sprites:s0"]
 values = [11787624]
 why = "its one call pushes the address 0xb3dd68 (the choices' words)"
 
-["popup_set_choices_words:s1"]
+["popup_set_choices_radio_sprites:s1"]
 values = [11787712]
 why = "its one call pushes the address 0xb3ddc0 (the choices' words)"
 
-["popup_set_choices_words:s2"]
+["popup_set_choices_radio_sprites:s2"]
 values = [11787668]
 why = "its one call pushes the address 0xb3dd94 (the choices' words)"
 

@@ -31,11 +31,11 @@ void place_in_owner(rc::Cpu& c, Popup self) {
 	self.choices_part().flags() |= owner_size_flags;
 }
 
-void reset_button_colors(rc::Cpu& c, Popup self) {
-	const Array colors = popup_button_colors(c);
+void reset_button_art(rc::Cpu& c, Popup self) {
+	const Array art = popup_button_art(c);
 	for (uint32_t row = 0; row < 10; ++row)
 		for (uint32_t k = 0; k < 3; ++k)
-			self.button_colors()[row][k] = colors[row][k].get();
+			self.button_art()[row][k] = art[row][k].get();
 }
 
 // The look that a popup whose byte 0x574 is set keeps (its fonts, its
@@ -97,7 +97,7 @@ void popup_reset(rc::Cpu& c, Popup self) {
 	delete_text(c, self.ok_tooltip());
 	delete_text(c, self.cancel_tooltip());
 	self.frame().set(self.form());
-	reset_button_colors(c, self);
+	reset_button_art(c, self);
 	for (uint32_t k = 0; k < 3; ++k) {
 		self.ok_pictures()[k] = popup_button_images(c)[0][k].get();
 		self.cancel_pictures()[k] = popup_button_images(c)[1][k].get();

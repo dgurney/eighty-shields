@@ -302,7 +302,7 @@ pub const UI_STUBS: &[(i64, &str, Why, i64, bool)] = &[
     (0x0061a880, "window_dismiss", Output, 0, true),
     (0x00610df0, "popup_read_script", Output, 6, true),
     (0x00613680, "popup_answer", Paired, 1, true),
-    (0x00614240, "popup_set_choices_words", Output, 3, true),
+    (0x00614240, "popup_set_choices_radio_sprites", Output, 3, true),
     (0x00614270, "popup_set_choices_word_14e0", Output, 1, true),
     (0x00614280, "popup_set_choices_word_14e4", Output, 1, true),
     (0x00613ba0, "popup_none_shown", Answer, 0, true),

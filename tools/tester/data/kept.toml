@@ -1,5 +1,5 @@
 generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
-seal = { generator = "recomp audit --kept", version = 1, sha256 = "0a4ccfb1f64e0306bc39cf6cf2c40642a3609d3b28df15a1ccec2583bfa16417" }
+seal = { generator = "recomp audit --kept", version = 1, sha256 = "9f34f3de3af7c47f106762dc90fe4fceaa3c6346dea982c17d889677461a2d4d" }
 game = "31c147c03035714c28e3512e5b71cfc6"
 
 [hand-written]
@@ -3787,9 +3787,9 @@ popup_set_cancel_tooltip = { frame = [], registers = [] }
 popup_set_checked = { frame = [], registers = [] }
 popup_set_choice_height = { frame = [], registers = [] }
 popup_set_choice_spacing = { frame = [], registers = [] }
+popup_set_choices_radio_sprites = { frame = [], registers = [] }
 popup_set_choices_word_14e0 = { frame = [], registers = [] }
 popup_set_choices_word_14e4 = { frame = [], registers = [] }
-popup_set_choices_words = { frame = [], registers = [] }
 popup_set_default_fonts = { frame = [], registers = [] }
 popup_set_heading_fonts = { frame = [], registers = [] }
 popup_set_ok_button_text = { frame = [], registers = [] }

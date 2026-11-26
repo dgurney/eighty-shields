@@ -121,9 +121,9 @@ void style_button(rc::Cpu& c, Popup self, Button b, const gaddr<Sprite>* picture
 		for (uint32_t k = 0; k < 3; ++k) b.images()[k] = pictures[k];
 	} else {
 		for (uint32_t k = 0; k < 3; ++k) {
-			b.colors0()[k] = self.button_colors()[0][k].get().as<SurfaceFrame>();
+			b.state_fills()[k] = self.button_art()[0][k].get().as<SurfaceFrame>();
 			for (uint32_t kind = 0; kind < 9; ++kind)
-				b.colors()[kind][k] = self.button_colors()[kind + 1][k].get().as<Sprite>();
+				b.piece_sprites()[kind][k] = self.button_art()[kind + 1][k].get().as<Sprite>();
 		}
 	}
 	civ3::direct<civ3::engine::surface_set_font>(c, b.control().form().surface(),
@@ -234,7 +234,7 @@ Popup popup_construct(rc::Cpu& c, Popup self) {
 	civ3::bytes_of(self.choices_hidden()).copy(civ3::bytes_of(popup_choices_hidden(c)), 0x118);
 	for (uint32_t kind = 0; kind < 10; ++kind)
 		for (uint32_t k = 0; k < 3; ++k)
-			self.button_colors()[kind][k] = popup_button_colors(c)[kind][k].get();
+			self.button_art()[kind][k] = popup_button_art(c)[kind][k].get();
 	self.unknown_1460() = 0;
 	self.text_style() = -1;
 	self.ok_text() = nullptr;

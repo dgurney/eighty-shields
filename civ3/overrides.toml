@@ -1198,7 +1198,7 @@ button_part_vtable = { address = 0x006656a8 }
 # colours, shadows' colours and shadows' x and y offsets, and its three
 # fonts, which button_create sets; and the name its
 # constructor gives it [guess: of the sound of the mouse over it].
-button_colors = { address = 0x00cad420, size = 0x78 }
+button_art = { address = 0x00cad420, size = 0x78 }
 button_text_colors = { address = 0x0072ffdc, size = 0xc }
 button_shadow_colors = { address = 0x0072ffe8, size = 0xc }
 button_shadow_dx = { address = 0x0072fff4, size = 0xc }
@@ -2008,7 +2008,7 @@ popup_button_fonts = { address = 0x00cadf78, size = 0xc }
 popup_text_styles = { address = 0x00730164, size = 0x40 }
 popup_button_styles = { address = 0x007301a4, size = 0x30 }
 popup_button_settings = { address = 0x00cadf84, size = 8 }
-popup_button_colors = { address = 0x00cadebc, size = 0x78 }
+popup_button_art = { address = 0x00cadebc, size = 0x78 }
 popup_13dc = { address = 0x00cadf8c, size = 0xc }
 # What popup_show reads and sets (civ3/ui/popup.cpp): the setting that
 # makes windows topmost [guess], the place of the choices' list, the texts
@@ -16452,7 +16452,7 @@ level = "native"
 [button_destruct_members]
 address = 0x0060a030
 args = ["ecx=window-reset-button"]
-globals = { button_colors = "image", timer_vtable = "image", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150" }
+globals = { button_art = "image", timer_vtable = "image", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150" }
 returns = "none"
 level = "native"
 
@@ -23890,7 +23890,7 @@ args = ["ecx=control-popup", "span:-257,1280", "span:-257,1024"]
 globals = { scroll_bar_width = "only-of:10,20" }
 level = "native"
 
-[popup_set_choices_words]
+[popup_set_choices_radio_sprites]
 address = 0x00614240
 args = ["ecx=control-popup", "only-of:0xb3dd68", "only-of:0xb3ddc0", "only-of:0xb3dd94"]
 returns = "none"

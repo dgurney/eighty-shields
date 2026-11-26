@@ -7,9 +7,9 @@
 namespace civ3::ui {
 
 CIV3_GLOBAL(button_palette, window_palette, gaddr<Palette>);
-// The buttons' defaults of Button::colors0 (the first row's frames) and
-// Button::colors (the other nine rows' sprites), by state.
-CIV3_GLOBAL(button_colors, button_colors, gaddr<void>[10][3]);
+// The buttons' default art: Button::state_fills (the first row's frames)
+// and Button::piece_sprites (the other nine rows' sprites), by state.
+CIV3_GLOBAL(button_art, button_art, gaddr<void>[10][3]);
 CIV3_GLOBAL(button_text_colors, button_text_colors, int32_t[3]);
 CIV3_GLOBAL(button_shadow_colors, button_shadow_colors, int32_t[3]);
 CIV3_GLOBAL(button_shadow_dx, button_shadow_dx, int32_t[3]);

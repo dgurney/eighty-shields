@@ -418,37 +418,36 @@ struct Control : View<Control, ControlLayout> {
 
 // The button (constructor `button_construct`, 0x00609f50; vtable
 // button_vtable, its surface's button_part_vtable), 0x6d4
-// bytes, which operator new makes for a popup's choices. Its colours are
-// three of each of ten kinds [guess: its states' text, frame and fill
-// colours], which the button's defaults (button_colors) give it and a popup
-// its own.
+// bytes, which operator new makes for a popup's choices. Its art is three
+// (one a state) of each of ten kinds, a fill and nine frame pieces' sprites,
+// which the button's defaults (button_art) give it and a popup its own.
 struct ButtonLayout {
 	embed<Control> control;            // 0x000
 	int32_t unknown_630;               // 0x630, 1000 from the constructor
 	int32_t unknown_634;               // 0x634, -1 from the constructor
 	gaddr<int8_t> sound;                 // 0x638, str_mouseoverleft from the constructor [guess: the sound of the mouse over it]
 	int32_t unknown_63c[3];            // 0x63c, -1 from the constructor
-	gaddr<struct SurfaceFrame> colors0[3]; // 0x648, the states' fills (descriptions that 0x00600640 draws), or 0
+	gaddr<struct SurfaceFrame> state_fills[3]; // 0x648, the states' fills (descriptions that 0x00600640 draws), or 0
 	// Its pictures (sprites) [C3X's: normal, under the mouse, pressed],
 	// 0 from the constructor, its alpha's and its canvas [guess].
 	gaddr<Sprite> images[3];           // 0x654
 	gaddr<Sprite> alpha;                 // 0x660
 	gaddr<Surface> unknown_664;        // 0x664
-	gaddr<Sprite> colors[9][3];        // 0x668, the other nine kinds: the sprites of a frame's pieces (button_draw's draw_pieces), by state
+	gaddr<Sprite> piece_sprites[9][3]; // 0x668, the other nine kinds: the sprites of a frame's pieces (button_draw's draw_pieces), by state
 };
 static_assert(offsetof(ButtonLayout, unknown_630) == 0x630);
 static_assert(offsetof(ButtonLayout, sound) == 0x638);
 static_assert(offsetof(ButtonLayout, unknown_63c) == 0x63c);
-static_assert(offsetof(ButtonLayout, colors0) == 0x648);
+static_assert(offsetof(ButtonLayout, state_fills) == 0x648);
 static_assert(offsetof(ButtonLayout, images) == 0x654);
 static_assert(offsetof(ButtonLayout, alpha) == 0x660);
-static_assert(offsetof(ButtonLayout, colors) == 0x668);
+static_assert(offsetof(ButtonLayout, piece_sprites) == 0x668);
 static_assert(sizeof(ButtonLayout) == 0x6d4);
 
 struct Button : View<Button, ButtonLayout> {
 	using View::View;
-	CIV3_FIELDS(control, unknown_630, unknown_634, sound, unknown_63c, colors0, images, alpha, unknown_664,
-	            colors)
+	CIV3_FIELDS(control, unknown_630, unknown_634, sound, unknown_63c, state_fills, images, alpha, unknown_664,
+	            piece_sprites)
 
 	static constexpr uint32_t size = 0x6d4;
 	// What a toggle button's window is made with besides the button's own
@@ -561,7 +560,7 @@ inline int32_t screen_width(rc::Cpu& c) { return screen_width(c, 0); }
 inline int32_t screen_height(rc::Cpu& c) { return screen_height(c, 0); }
 
 // The button's constructor: the control's, then the button's vtables,
-// defaults and colours (button_colors). Its `this`.
+// defaults and art (button_art). Its `this`.
 Button button_construct(rc::Cpu& c, Button self);
 
 // The button's destructor: its own vtables put back over a derived

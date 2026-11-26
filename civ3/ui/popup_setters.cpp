@@ -275,16 +275,16 @@ uint32_t civ3::ui::popup_hit_test(rc::Cpu& c, Popup p, int32_t x, int32_t y) {
 }
 CIV3_ADAPTER(popup_hit_test, civ3::ui::popup_hit_test);
 
-// Three words of its choices' (+0x14cc), and two more (+0x14e0, +0x14e4),
-// which the game popup's form passes on.
-civ3::Sprite civ3::ui::popup_set_choices_words(rc::Cpu&, Popup p, Sprite first, Sprite second, Sprite third) {
-	const Array<Ptr<Sprite>, 3> words = p.choices_storage().words();
-	words[0] = first;
-	words[1] = second;
-	words[2] = third;
+// Its choices' three radio button sprites (+0x14cc), and two more words
+// (+0x14e0, +0x14e4), which the game popup's form passes on.
+civ3::Sprite civ3::ui::popup_set_choices_radio_sprites(rc::Cpu&, Popup p, Sprite first, Sprite second, Sprite third) {
+	const Array<Ptr<Sprite>, 3> sprites = p.choices_storage().radio_sprites();
+	sprites[0] = first;
+	sprites[1] = second;
+	sprites[2] = third;
 	return third;
 }
-CIV3_ADAPTER(popup_set_choices_words, civ3::ui::popup_set_choices_words);
+CIV3_ADAPTER(popup_set_choices_radio_sprites, civ3::ui::popup_set_choices_radio_sprites);
 uint32_t civ3::ui::popup_set_choices_word_14e0(rc::Cpu&, Popup p, uint32_t value) {
 	p.choices_storage().unknown_78() = value;
 	return value;
