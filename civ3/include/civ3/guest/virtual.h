@@ -31,11 +31,18 @@ namespace civ3::detail {
 template <uint32_t Slot, class Sig> struct Virtual;
 
 template <uint32_t Slot, class R, class... P> struct Virtual<Slot, R(P...)> {
-	static_assert((dword_param<P> && ...), "a parameter is an integer, an enum, bool, a view or a guest word");
-	static_assert(std::is_void_v<R> || dword_param<R>, "a result is void or what a parameter may be");
+	// Checked where a call is made, not where the view's body names the
+	// method: a view's own methods take and give the view, which is
+	// incomplete in its body.
+	static constexpr bool checked() {
+		static_assert((dword_param<P> && ...), "a parameter is an integer, an enum, bool, a view or a guest word");
+		static_assert(std::is_void_v<R> || dword_param<R>, "a result is void or what a parameter may be");
+		return true;
+	}
 
 	// A virtual target the original loads before another method runs.
 	static auto capture(const rc::Cpu& c, uint32_t self) {
+		static_assert(checked());
 		const uint32_t target = rc::rd32(c.mem, rc::rd32(c.mem, self) + Slot);
 		return [target](rc::Cpu& cpu, uint32_t depth, uint32_t receiver, P... args) -> R {
 			cpu.ecx = receiver;
@@ -45,26 +52,37 @@ template <uint32_t Slot, class R, class... P> struct Virtual<Slot, R(P...)> {
 	}
 
 	static R call(rc::Cpu& c, uint32_t depth, uint32_t self, P... args) {
+		static_assert(checked());
 		[[maybe_unused]] const uint32_t r = virtual_at(c, depth, self, Slot, {to_guest(args)...});
 		if constexpr (!std::is_void_v<R>) return from_guest<R>(c, r);
 	}
+};
+
+// T, named so that it depends on A: a method's Virtual is instantiated
+// where the method is called, when the views of its parameters are
+// complete, not where the view that declares it is defined.
+template <class T, class...> struct dependent {
+	using type = T;
 };
 
 } // namespace civ3::detail
 
 #define CIV3_VIRTUAL(name, slot, ...)                                                                 \
 	template <class... A> decltype(auto) name(::rc::Cpu& c, A&&... a) const {                        \
-		return ::civ3::detail::Virtual<(slot), __VA_ARGS__>::call(c, 0, this->addr, std::forward<A>(a)...); \
+		return ::civ3::detail::dependent<::civ3::detail::Virtual<(slot), __VA_ARGS__>, A...>::type::call( \
+			c, 0, ::civ3::detail::Backing::addr(*this), std::forward<A>(a)...);                         \
 	}                                                                                                 \
 	template <class... A> decltype(auto) CIV3_CAT(name, _at)(::rc::Cpu & c, uint32_t depth, A && ... a) const { \
-		return ::civ3::detail::Virtual<(slot), __VA_ARGS__>::call(c, depth, this->addr, std::forward<A>(a)...); \
+		return ::civ3::detail::dependent<::civ3::detail::Virtual<(slot), __VA_ARGS__>, A...>::type::call( \
+			c, depth, ::civ3::detail::Backing::addr(*this), std::forward<A>(a)...);                     \
 	}
 
 // Select a named method now, then invoke it on the receiver read at the call.
 #define CIV3_CAPTURE_VIRTUAL(name, slot, ...)                                                    \
-	auto name(const ::rc::Cpu& c) const {                                                        \
-		const auto target = ::civ3::detail::Virtual<(slot), __VA_ARGS__>::capture(c, this->addr);  \
+	template <class Self = void> auto name(const ::rc::Cpu& c) const {                           \
+		const auto target = ::civ3::detail::dependent<::civ3::detail::Virtual<(slot), __VA_ARGS__>, Self>::type::capture( \
+			c, ::civ3::detail::Backing::addr(*this));                                               \
 		return [target](::rc::Cpu& cpu, uint32_t depth, const auto& receiver, auto... args) {     \
-			return target(cpu, depth, receiver.addr, args...);                                  \
+			return target(cpu, depth, ::civ3::detail::Backing::addr(receiver), args...);                                  \
 		};                                                                                      \
 	}

@@ -16,7 +16,13 @@ namespace civ3::inspect {
 
 inline GlobalMemory memory() { return GlobalMemory(rc::mem()); }
 
-template<class V> V object(uint32_t a) { return V(rc::mem(), a); }
+template<class V> V object(uint32_t a) { return detail::Backing::place<V>(rc::mem(), a); }
+
+// The address that the observers key what they see by (the value walk's
+// objects, bases and ranges): where a view, a proxy or Bytes is, or what a
+// gaddr, a Code or a Vtable holds. On the native build (#443) it is the host
+// pointer's value.
+template <class X> uint32_t address(const X& x) { return detail::Backing::addr(x); }
 inline const uint8_t* bytes(uint32_t a) { return rc::mem() + a; }
 
 inline bool readable(uint32_t a, uint32_t n) { return rc::vm_is_committed(a, n); }
@@ -37,7 +43,7 @@ inline std::optional<Field<uint32_t>> original_holdrand() {
 	const uint32_t tls = t->teb + 0xe10 + 4 * rc::rd32(mem, globals::__tlsindex);
 	const uint32_t ptd = rc::rd32(mem, tls);
 	if (!ptd) return {};
-	return Field<uint32_t>(mem, ptd + 0x14);
+	return detail::Backing::place<Field<uint32_t>>(mem, ptd + 0x14);
 }
 
 inline bool in_exe(uint32_t v) {

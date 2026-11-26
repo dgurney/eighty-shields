@@ -84,7 +84,7 @@ public:
 	const T& get() const { return value_.v; }
 	operator const T&() const { return get(); }
 	// Where the guest finds it: the image's copy, which holds the same bytes.
-	gaddr<const Element> ptr() const { return gaddr<const Element>(record_.addr); }
+	gaddr<const Element> ptr() const { return detail::Backing::word<gaddr<const Element>>(record_.addr); }
 
 private:
 	Value value_;
@@ -101,7 +101,9 @@ public:
 	ImageStringSlots(const char* name, uint32_t addr, const typename Literal<T>::Value& initial)
 		: initial_(name, addr, initial) {}
 
-	proxy_t<T> operator()(const rc::Cpu& c) const { return {c.mem, initial_.ptr().addr}; }
+	proxy_t<T> operator()(const rc::Cpu& c) const {
+		return detail::Backing::place<proxy_t<T>>(c, detail::Backing::addr(initial_.ptr()));
+	}
 
 private:
 	Literal<T> initial_;

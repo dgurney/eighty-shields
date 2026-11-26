@@ -113,9 +113,11 @@ CIV3_DIR=$PWD/game_gog ./build/Civ3Remaster
   `build/guest_offsets_test . --write` (never raises counts).
 - **The guest backing:** only `civ3/include/civ3/guest/` touches guest memory, the guest's
   registers and calling convention, and guest addresses; other code uses its interfaces
-  (`docs/ARCHITECTURE.md`, "The guest backing"). ctest's `guest_boundary` holds each file
-  to `tools/tests/guest_boundary.baseline`; lower it in the same commit with
-  `build/guest_boundary_test . --write` (never raises counts).
+  (`docs/ARCHITECTURE.md`, "The guest backing"). Outside it no integer holds an address:
+  views, `gaddr`, `Code`, `Vtable` and `Bytes` keep theirs private, and the platform's
+  integer addresses go through `civ3::to_platform`/`from_platform`. ctest's
+  `guest_boundary` holds each file to `tools/tests/guest_boundary.baseline`; lower it in
+  the same commit with `build/guest_boundary_test . --write` (never raises counts).
 - **Hand-written code:** lives in `civ3/`, uses `CIV3_*` macros from
   `civ3/include/civ3/guest/override.h`, and is listed with its address in `civ3/overrides.toml`.
   Pass a function's entry as `civ3::code_of<&fn>()` (`civ3/include/civ3/guest/code.h`),

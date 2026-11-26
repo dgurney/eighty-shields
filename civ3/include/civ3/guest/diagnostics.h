@@ -1,6 +1,8 @@
 #pragma once
 
 #include "civ3/guest/hand_written.h"
+#include "civ3/guest/platform.h"
+#include "civ3/guest/view.h"
 #include "platform/process.h"
 
 namespace civ3 {
@@ -20,9 +22,10 @@ enum class DiagnosticSite : uint32_t {
 	jgl_debug_heap_wrapped_fill = 0x1004e4be,
 };
 
-inline void uncaught_throw_at(rc::Cpu& c, uint32_t depth, DiagnosticSite site, uint32_t object, uint32_t throw_info,
-                              std::string_view what) {
-	platform_at<platform::process::uncaught_throw>(c, depth, static_cast<uint32_t>(site), object, throw_info, what);
+inline void uncaught_throw_at(rc::Cpu& c, uint32_t depth, DiagnosticSite site, gaddr<const void> object,
+                              gaddr<const void> throw_info, std::string_view what) {
+	platform_at<platform::process::uncaught_throw>(c, depth, static_cast<uint32_t>(site), detail::Backing::addr(object),
+	                                               detail::Backing::addr(throw_info), what);
 }
 
 [[noreturn]] inline void trap_at(rc::Cpu& c, DiagnosticSite site, const char* reason) {

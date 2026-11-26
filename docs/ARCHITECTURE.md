@@ -641,9 +641,14 @@ code sees them through typed views (`civ3/include/civ3/guest/view.h`), so that i
 elsewhere: bytewise little-endian, with no unaligned host access and no
 `reinterpret_cast` of guest memory to a structure.
 
-- **Views.** A view is a handle, a guest address and `c.mem`: `Map map(c, civ3::globals::map)`.
-  It holds no global, so the code runs in the tester as in the game, and views copy,
-  compare (`==`, by address) and test (`if (city)`) like pointers.
+- **Views.** A view is a handle on a structure, as a reference is: `the_map(c)`, `*city.tile()`,
+  `City(c, p)` for a `gaddr<City> p`. It holds no global, so the code runs in the tester as
+  in the game, and views copy, compare (`==`) and test (`if (city)`) like pointers. A view
+  of the same place as another type is a cast: `form.as<Window>()` (a structure that begins
+  with another, or a class's base in a flat layout), `civ3::cast<U>(c, x)` for what any view,
+  proxy or pointer refers to, `civ3::containing<Outer>(part, offsetof(...))` for the
+  structure that embeds a part (the original's subtraction of the part's offset), and
+  `view.member_at<U>(offset)` for a part that no field names.
 - **Fields** are member functions that return proxies: `map.width()` is a `Field<int32_t>`,
   which converts to the value (`get()`), and `= v`, `+=`, `-=`, `*=`, `&=`, `|=`, `^=`,
   `++` and `--` write it. Integer arithmetic wraps, as the original's; division and shifts
@@ -656,7 +661,8 @@ elsewhere: bytewise little-endian, with no unaligned host access and no
 - **Other fields.** A pointer (`gaddr<V>` in a layout) is a `Ptr<V>`, whose `*`, `->` and
   `[i]` are what it points to, as a C pointer's, and whose `get()` is the address it holds;
   so an array behind a pointer, such as the map's tile pointers, is indexed through it
-  (`map.tiles()[i]`). A fixed array is an `Array<P, N>`, with the element size taken from
+  (`map.tiles()[i]`). Every proxy's `ptr()` is its own place, as `&field`, the
+  pointer to pass on. A fixed array is an `Array<P, N>`, with the element size taken from
   the proxy, and a structure in place (`embed<V>`) is its view, returned `const`, so that
   assigning to it, which would rebind a temporary, does not compile. `char[N]` is a
   `Text<N>`: a `std::string_view` up to the NUL, and `set()`, which copies and pads like
@@ -674,7 +680,7 @@ elsewhere: bytewise little-endian, with no unaligned host access and no
   `civ3/include/civ3/game/labels.h` names.
 - **C++ classes** are declared flat, as MSVC laid them out: the vfptr and any vbptr are
   fields, never C++ inheritance in a layout: `vptr`, whose proxy takes and gives a
-  `Vtable`, or `uint32_t` in the layouts not yet moved to it. A view's named virtual
+  `Vtable`. A view's named virtual
   methods (`CIV3_VIRTUAL`, "The guest backing") and its `call_virtual(c, slot, {args})`
   call through the vtable as `civ3::call_virtual` does. Bitfields are the containing
   integer with named masks, as the machine code tests them.
@@ -806,10 +812,14 @@ const Tile t = civ3::direct<civ3::map::tile>(c, map, index);
   pointer, because the callees it is passed on to take guest addresses: a `gaddr<T>`
   (`civ3/guest/view.h`), the layouts' guest pointer, with `const` for what the function only
   reads (`gaddr<const char>` for a C string, `gaddr<void>` for bytes, `gaddr<CrtFile>`
-  for a stream), which converts from a `uint32_t` address and gives it back as `.addr`.
+  for a stream), which converts to `gaddr<void>` and to its `const` form as a C pointer
+  does, casts with `as<U>()`, steps by elements with `plus(n)` (byte pointers also with
+  `+` and `-`), and is never made from an integer or given back as one ("The guest
+  backing").
   `std::string_view` is allowed only for read-only input that never goes back to the
-  guest. A guest function's address (a constructor that an iterator calls) is a
-  `uint32_t`. A structure that the original passes by value is a `by_value<V>`: its
+  guest. A guest function's address is a `Code` (`civ3/guest/code.h`): the array
+  iterators take any class's constructor or destructor as a `crt::ElementFunction`,
+  which a `Code` of a function of views converts to. A structure that the original passes by value is a `by_value<V>`: its
   bytes take its dwords of the argument slots, and the function sees the view `in`
   at their place, its own copy, as the original does; a hand-written caller passes
   the view of the structure, which `civ3::direct` copies there (the new game's
@@ -871,15 +881,40 @@ memory, the guest's registers and calling convention and the guest addresses of 
 game's names; everything else goes through its interfaces, which are implemented on
 guest memory here and are what step 4 implements natively.
 
+No integer holds an address outside it (#481). A pointer is a view, a `gaddr<V>`, a
+`Code`, a `Vtable` or a `Bytes` from where it is made to where it is used, so that the
+native build can make pointers 64 bits wide without rewriting the callers. Every one of
+them keeps its 32-bit address private, with its constructor from an address: the compiler
+refuses any other code that reads a pointer's address or makes a pointer of an integer.
+The one door is `civ3::detail::Backing`, which the backing's own templates use (the
+views' accessors, the adapters, `civ3::direct`, the tester's and shadow check's entry
+points) and which `guest_boundary` counts everywhere else (kind `integer`, at 0). What
+code did with addresses has typed forms: a view's cast (`as<U>()`, `civ3::cast<U>`), the
+structure that holds a part (`civ3::containing`), a part at an offset (`member_at`),
+bytes at an offset (`Bytes`, `civ3::bytes_of`), pointer steps (`plus`, and `+` and `-` of
+byte pointers only, so that no byte offset of the original's is read as a count of
+elements), a comparison of places of two types (`civ3::same_place`), a pointer read
+from a structure (`at_address`) and a function pointer's cast (`Code::as`). A dword that
+holds an integer on some paths and a pointer on others, as the original's eax and
+variadic arguments do, is a `Word` (`civ3/guest/word.h`), and the few places where the
+original passes on a pointer's bits as an integer (an alignment test, a register's upper
+half) say so with `civ3::pointer_bits`. The platform's interface (`platform/`) still
+takes and gives addresses as integers, until #487 moves it to host pointers:
+`civ3::to_platform(p)` and `civ3::from_platform<P>(a)` (`civ3/guest/platform.h`) are the
+only conversion between the two. The saved address fields stay as #453 left them
+(`CIV3_SAVED_ADDRESSES`).
+
 | Header | What it gives |
 |---|---|
-| `view.h` | Typed views and their proxies ("Typed views of game structures"), guest pointers (`gaddr<V>`, with `as<U>()` for a cast), and vtables: a vfptr or vbptr field is a `vptr`, whose proxy is assigned and compared a `Vtable`, which `CIV3_VTABLE(name)` (`override.h`) and `JGL_VTABLE(name)` name by `[globals]` name; a vbptr's `virtual_base<B>(entry)` is the virtual base at the offset that entry of its vbtable gives |
+| `view.h` | Typed views and their proxies ("Typed views of game structures"), guest pointers (`gaddr<V>`, with `as<U>()` for a cast and `plus(n)` for a step), the casts and offsets of places (`as<U>()`, `civ3::cast`, `civ3::containing`, `member_at`, `at_address`, `civ3::same_place`), `civ3::detail::Backing`, the one door to an address as an integer, and vtables: a vfptr or vbptr field is a `vptr`, whose proxy is assigned and compared a `Vtable`, which `CIV3_VTABLE(name)` (`override.h`) and `JGL_VTABLE(name)` name by `[globals]` name; a vbptr's `virtual_base<B>(entry)` is the virtual base at the offset that entry of its vbtable gives |
 | `native.h` | Native functions and their adapters ("Native functions") |
 | `virtual.h` | Named virtual methods: `CIV3_VIRTUAL(tile_xy, tile_xy_slot, Tile(int32_t, int32_t))` in a view's body declares `map.tile_xy(c, x, y)` and `map.tile_xy_at(c, depth, x, y)`, whose parameters and result convert as a native function's |
 | `code.h` | Guest function pointers: `Code<Sig, Convention>` is called as `f(c, args...)` or `f.at(c, depth, args...)`, is a layout field type, and `code_of<&fn>()` is a native function's entry, which `CIV3_ADAPTER` resolves where the module's names are, so that code passes a function, not `civ3::entries::<name>` |
 | `frame.h` | Locals whose addresses a function passes on: `Frame(c).local<T>(at)`, at the original's place `at` bytes below the entry esp, and `arg<T>(i)`, a stack argument's slot; a scalar is a `Local<T>`, a `Field<T>` whose `ptr()` is its address to pass on |
 | `global.h` | The game's mutable globals by name: `CIV3_GLOBAL(the_map, map, Map)` (`override.h`) or `JGL_GLOBAL` in a header defines `the_map(c)`, the global's view or proxy as a layout field of its type gives it (a view, `Field<T>`, `Array`, `Text`, `Ptr`), so that code names the global, not `civ3::globals::<name>` |
 | `literal.h` | The images' strings and constants in source: `CIV3_STRING(str_x, "text")`, `CIV3_LITERAL(days_per_year, float, 365.25f)` and their `JGL_` forms define a `Literal` of the `[globals]` entry, whose `get()` is the value and `ptr()` the image's copy, the address the original passes on. `Civ3Remaster --check-literals` (ctest's `source_literals`) maps both images and compares each literal with them byte for byte |
+| `word.h` | `Word`, a dword of either kind, its field proxy, `pointer_bits` and `above_signed` (the original's signed comparison of two addresses) |
+| `platform.h` | `civ3::to_platform` and `civ3::from_platform`, the conversion between typed pointers and the integer addresses that the platform's interface takes and gives until #487 |
 | `bytes.h` | Bytes that no view describes: a buffer, a record's byte format or a C string behind a guest pointer (`Bytes(c, p)`, `Bytes(ptr_field)`), with `at<T>(offset)`, `str()`, `ptr<V>()`, the audited copies (`copy`, `fill`, `strcpy`, `strcat`, `copy_forward`), and `deref(c, p)` for `*p` |
 | `hand_written.h`, `override.h`, `jgl_override.h`, `call_guard.h`, `shadow_run.h` | The guest ABI's definitions and calls (`CIV3_CDECL` and the others, `civ3::call` and the others, `A(i)`), the call guard and the shadow check's entry |
 
@@ -901,8 +936,8 @@ directory to its count in `tools/tests/guest_boundary.baseline` of what is left 
 guest machine (`tools/tests/guest_boundary.cpp` says what counts): an `rc/` include, an
 `rc::` name but `rc::Cpu`, a member of `c`, `A(i)`, `civ3::ptr` and `civ3::addr`, the
 raw copies, the guest ABI's calls, `civ3::globals`, `civ3::entries` and
-`civ3::imports`, and the guest ABI's definitions (`CIV3_CDECL` and the others, below
-level `native` whatever `overrides.toml` says). A count may only fall, in the commit
+`civ3::imports`, the guest ABI's definitions (`CIV3_CDECL` and the others, below
+level `native` whatever `overrides.toml` says), and `civ3::detail::Backing`. A count may only fall, in the commit
 that lowers it (`build/guest_boundary_test . --write`), and each area's migration takes
 its files to 0 (#446, #447, #448, #450, #455). The `rc::Cpu& c` parameter and the
 stack depths stay until the guest machine is stripped (#445), as the tester compares

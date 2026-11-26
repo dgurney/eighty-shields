@@ -56,6 +56,6 @@ template <class T> using global_t = typename detail::global_proxy<T>::type;
 // function.
 #define CIV3_GLOBAL_IN(ns, accessor, name, ...)                               \
 	inline ::civ3::global_t<__VA_ARGS__> accessor(::civ3::GlobalMemory m) {  \
-		return {m.mem, ::ns::globals::name};                                \
+		return ::civ3::detail::Backing::place<::civ3::global_t<__VA_ARGS__>>(m.mem, ::ns::globals::name); \
 	}                                                                       \
 	static_assert(true)

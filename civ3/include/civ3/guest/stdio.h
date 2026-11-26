@@ -10,9 +10,9 @@ namespace civ3 {
 // the file and _file, and of the buffer's fields printf's and scanf's
 // formatting read _cnt and _ptr.
 struct CrtFileLayout {
-	uint32_t ptr;                      // 0x00, the buffer's next byte
+	gaddr<uint8_t> next;               // 0x00, the buffer's next byte (MSVC's _ptr)
 	int32_t cnt;                       // 0x04, and the bytes left from it
-	uint32_t base;                     // 0x08, the buffer
+	gaddr<uint8_t> base;               // 0x08, the buffer
 	uint32_t flag;                     // 0x0c
 	uint32_t file;                     // 0x10, the stream's handle
 	uint32_t charbuf;                  // 0x14
@@ -26,7 +26,7 @@ static_assert(sizeof(CrtFileLayout) == 0x20);
 
 struct CrtFile : View<CrtFile, CrtFileLayout> {
 	using View::View;
-	CIV3_FIELDS(ptr, cnt, base, flag, file, charbuf, bufsiz, tmpfname)
+	CIV3_FIELDS(next, cnt, base, flag, file, charbuf, bufsiz, tmpfname)
 
 	// _flag's bits: _IOREAD, _IOWRT and _IORW, how the stream is open;
 	// _IOEOF, a read has reached the end of the file; _IOERR, a read or a

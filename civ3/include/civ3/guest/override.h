@@ -44,6 +44,7 @@
 #include "civ3/guest/global.h"
 #include "civ3/guest/hand_written.h"
 #include "civ3/guest/literal.h"
+#include "civ3/guest/platform.h"
 
 // `civ3_<name>`, which runs the body that follows (the wrapper of a macro
 // below).
@@ -54,7 +55,7 @@
 
 // One of civ3/overrides.toml's vtables or vbtables, by its name
 // (civ3::Vtable).
-#define CIV3_VTABLE(name) (::civ3::Vtable{::civ3::globals::name})
+#define CIV3_VTABLE(name) (::civ3::detail::Backing::word<::civ3::Vtable>(::civ3::globals::name))
 
 // A mutable global of civ3/overrides.toml's, by its name: `accessor(c)` gives
 // it as a T (civ3/guest/global.h).

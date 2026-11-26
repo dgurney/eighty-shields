@@ -34,7 +34,6 @@ namespace civ3 {
 template <class T> struct Local : Field<T> {
 	using Field<T>::Field;
 	using Field<T>::operator=;
-	gaddr<T> ptr() const { return gaddr<T>(this->addr); }
 };
 
 namespace detail {
@@ -44,9 +43,9 @@ template <class T> concept has_layout = requires { typename T::Layout; };
 // What is at guest address `a` as T: a view, a scalar's Local, or another
 // layout type's proxy (char[N] a Text<N>, T[N] an Array, gaddr<V> a Ptr).
 template <class T> auto place(uint8_t* mem, uint32_t a) {
-	if constexpr (has_layout<T>) return T(mem, a);
-	else if constexpr (std::is_arithmetic_v<T> || std::is_enum_v<T>) return Local<T>(mem, a);
-	else return proxy_t<T>(mem, a);
+	if constexpr (has_layout<T>) return Backing::place<T>(mem, a);
+	else if constexpr (std::is_arithmetic_v<T> || std::is_enum_v<T>) return Backing::place<Local<T>>(mem, a);
+	else return Backing::place<proxy_t<T>>(mem, a);
 }
 
 } // namespace detail
@@ -84,8 +83,8 @@ struct CallbackRegisters {
 
 // The MSVC exception registration chain head (FS:[0]). The vector range
 // error leaves its registration in the chain when it throws.
-inline Field<uint32_t> exception_chain_head(const rc::Cpu& c) {
-	return Field<uint32_t>(c.mem, c.fs_base);
+inline proxy_t<gaddr<void>> exception_chain_head(const rc::Cpu& c) {
+	return detail::Backing::place<proxy_t<gaddr<void>>>(c.mem, c.fs_base);
 }
 
 } // namespace civ3

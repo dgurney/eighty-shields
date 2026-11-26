@@ -31,6 +31,7 @@
 
 #include "civ3/guest/hand_written.h"
 #include "civ3/guest/view.h"
+#include "civ3/guest/word.h"
 #ifdef CIV3_RULE_TEST_REFERENCE
 #include "civ3_names.h"
 #endif
@@ -95,8 +96,7 @@ namespace detail {
 
 template <class T> concept view = requires(const rc::Cpu& c, T v) {
 	typename T::Layout;
-	T(c, 0u);
-	{ v.addr } -> std::convertible_to<uint32_t>;
+	{ Backing::addr(v) } -> std::convertible_to<uint32_t>;
 };
 
 template <class T> struct is_gaddr : std::false_type {};
@@ -111,8 +111,7 @@ template <> struct native_result<ResultInAl> { using type = uint8_t; };
 // guest function pointer (civ3::Code, civ3/guest/code.h) says so.
 template <class T> concept guest_word = requires(T v) {
 	requires T::guest_word;
-	T(0u);
-	{ v.addr } -> std::convertible_to<uint32_t>;
+	{ Backing::addr(v) } -> std::convertible_to<uint32_t>;
 };
 
 // A parameter type takes one dword: an integer, an enum, bool, a view, a
@@ -125,15 +124,15 @@ template <class T> concept dword_param = view<T> || is_gaddr<T>::value || guest_
 // the address and a gaddr or another guest word the address.
 template <dword_param T> T from_guest(const rc::Cpu& c, uint32_t v) {
 	if constexpr (std::is_same_v<T, bool>) return static_cast<uint8_t>(v) != 0;
-	else if constexpr (view<T>) return T(c, v);
-	else if constexpr (is_gaddr<T>::value || guest_word<T>) return T(v);
+	else if constexpr (view<T>) return Backing::place<T>(c, v);
+	else if constexpr (is_gaddr<T>::value || guest_word<T>) return Backing::word<T>(v);
 	else return static_cast<T>(v);
 }
 
 // A parameter or a result as the dword the guest holds it in: bool is 0 or 1,
 // a view, a gaddr or another guest word its address.
 template <class T> uint32_t to_guest(const T& v) {
-	if constexpr (view<T> || is_gaddr<T>::value || guest_word<T>) return v.addr;
+	if constexpr (view<T> || is_gaddr<T>::value || guest_word<T>) return Backing::addr(v);
 	else return static_cast<uint32_t>(v);
 }
 
@@ -175,7 +174,7 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 	// by value where its slots are.
 	template <class T> static T guest_param(const rc::Cpu& c, size_t i) {
 		if constexpr (is_by_value<T>::value) {
-			return T{decltype(T::in)(c, c.esp + 4 + 4 * slot[i])};
+			return T{Backing::place<decltype(T::in)>(c, c.esp + 4 + 4 * slot[i])};
 		} else {
 			if (this_in_ecx && i == 0) return from_guest<T>(c, c.ecx);
 			return from_guest<T>(c, arg(c, static_cast<int>(slot[i])));
@@ -191,7 +190,7 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 	template <class T> static void put(rc::Cpu& c, uint32_t at, size_t i, const T& v) {
 		if constexpr (is_by_value<T>::value) {
 			for (uint32_t k = 0; k < 4 * T::dwords; k += 4)
-				rc::wr32(c.mem, at + 4 * slot[i] + k, rc::rd32(c.mem, v.in.addr + k));
+				rc::wr32(c.mem, at + 4 * slot[i] + k, rc::rd32(c.mem, Backing::addr(v.in) + k));
 		} else if (this_in_ecx && i == 0) {
 			c.ecx = to_guest(v);
 		} else {
@@ -224,7 +223,7 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 				c.eax = to_guest(r);
 			} else {
 				c.eax = to_guest(r.value);
-				if (r.pointer.addr) c.ecx = r.pointer.addr;
+				if (r.pointer) c.ecx = Backing::addr(r.pointer);
 			}
 		}
 	}
@@ -371,14 +370,16 @@ template <auto Fn, class... Args> decltype(auto) direct_at(rc::Cpu& c, uint32_t 
 // is last on the stack, after its fixed arguments; the adapter still
 // receives only the fixed arguments.
 template <auto Fn, class... Args>
-decltype(auto) direct_at_with_unused_arg(rc::Cpu& c, uint32_t depth, uint32_t extra, Args&&... args) {
-	return detail::Native<Fn>::template direct<0, 1>(c, depth, {extra}, std::forward<Args>(args)...);
+decltype(auto) direct_at_with_unused_arg(rc::Cpu& c, uint32_t depth, Word extra, Args&&... args) {
+	return detail::Native<Fn>::template direct<0, 1>(c, depth, {detail::Backing::addr(extra)}, std::forward<Args>(args)...);
 }
 
 // The additional words in callee stack order, after the fixed arguments.
 template <auto Fn, size_t N, class... Args>
-decltype(auto) direct_at_with_unused_args(rc::Cpu& c, uint32_t depth, const std::array<uint32_t, N>& extra, Args&&... args) {
-	return detail::Native<Fn>::template direct<0, N>(c, depth, extra, std::forward<Args>(args)...);
+decltype(auto) direct_at_with_unused_args(rc::Cpu& c, uint32_t depth, const std::array<Word, N>& extra, Args&&... args) {
+	std::array<uint32_t, N> words{};
+	for (size_t i = 0; i < N; ++i) words[i] = detail::Backing::addr(extra[i]);
+	return detail::Native<Fn>::template direct<0, N>(c, depth, words, std::forward<Args>(args)...);
 }
 
 template <auto Fn, class... Args> decltype(auto) direct_tail(rc::Cpu& c, Args&&... args) {

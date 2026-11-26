@@ -27,19 +27,22 @@
 namespace civ3 {
 
 struct Bytes {
-	uint8_t* mem;
-	uint32_t addr;
-
-	Bytes(uint8_t* m, uint32_t a) : mem(m), addr(a) {}
-	Bytes(const rc::Cpu& c, uint32_t a) : mem(c.mem), addr(a) {}
-	template <class V> Bytes(const rc::Cpu& c, gaddr<V> p) : mem(c.mem), addr(p.addr) {}
+	template <class V> Bytes(const rc::Cpu& c, gaddr<V> p) : mem(c.mem), addr(detail::Backing::addr(p)) {}
+	// No bytes, as a null char pointer.
+	Bytes(const rc::Cpu& c, std::nullptr_t) : mem(c.mem), addr(0) {}
 	// What a pointer field points to.
-	template <class V> explicit Bytes(const Ptr<V>& p) : mem(p.mem), addr(p.get()) {}
+	template <class V>
+	explicit Bytes(const Ptr<V>& p) : mem(detail::Backing::mem(p)), addr(detail::Backing::addr(p.get())) {}
 
 	explicit operator bool() const { return addr != 0; }
 	Bytes operator+(uint32_t n) const { return {mem, addr + n}; }
+	Bytes operator-(uint32_t n) const { return {mem, addr - n}; }
+	// The bytes between two places, as the difference of two char pointers.
+	uint32_t operator-(const Bytes& o) const { return addr - o.addr; }
+	friend bool operator==(const Bytes& a, const Bytes& b) { return a.addr == b.addr; }
+	friend auto operator<=>(const Bytes& a, const Bytes& b) { return a.addr <=> b.addr; }
 	// The address, to pass on to a function that takes a guest pointer.
-	template <class V = void> gaddr<V> ptr() const { return gaddr<V>(addr); }
+	template <class V = void> gaddr<V> ptr() const { return detail::Backing::word<gaddr<V>>(addr); }
 
 	// The T at byte `at`: a view, a scalar's Local or another layout type's
 	// proxy (civ3::Frame::local's). For a byte format (a record, a packet,
@@ -88,6 +91,9 @@ struct Bytes {
 	// For a host routine that consumes a contiguous byte range. Its caller
 	// must establish that the range fits and use audited accesses in audit builds.
 	uint8_t* contiguous_data() const { return mem + addr; }
+	// A host pointer to the bytes, for the platform's host-side readers and
+	// for a log's %p.
+	const void* host() const { return mem + addr; }
 
 	bool fits(uint64_t size) const { return size <= (uint64_t{1} << 32) - addr; }
 	bool disjoint(const Bytes& other, uint64_t size) const {
@@ -106,15 +112,31 @@ struct Bytes {
 		c.df = direction;
 		return {mem, next};
 	}
+
+private:
+	friend struct detail::Backing;
+	Bytes(uint8_t* m, uint32_t a) : mem(m), addr(a) {}
+	uint8_t* mem;
+	uint32_t addr;
 };
+
+// The bytes of a structure or field in place (a view or a proxy), as a cast
+// of its pointer to char*.
+template <class X> Bytes bytes_of(const X& x) {
+	return detail::Backing::place<Bytes>(detail::Backing::mem(x), detail::Backing::addr(x));
+}
 
 // What a guest pointer points to, as *p: a view, a scalar's Local or another
 // layout type's proxy, read-only or not as the code uses it.
-template <class T> auto deref(const rc::Cpu& c, gaddr<T> p) { return detail::place<std::remove_const_t<T>>(c.mem, p.addr); }
+template <class T> auto deref(const rc::Cpu& c, gaddr<T> p) {
+	return detail::place<std::remove_const_t<T>>(c.mem, detail::Backing::addr(p));
+}
 
 // A dynamically sized array at p. Its owning record or algorithm has the count.
 template <class T> auto elements(const rc::Cpu& c, gaddr<T> p) {
-	return Array<proxy_t<std::remove_const_t<T>>, 0>(c.mem, p.addr);
+	using E = std::remove_const_t<T>;
+	using P = std::conditional_t<detail::has_layout<E>, E, proxy_t<E>>;
+	return detail::Backing::place<Array<P, 0>>(c.mem, detail::Backing::addr(p));
 }
 
 } // namespace civ3

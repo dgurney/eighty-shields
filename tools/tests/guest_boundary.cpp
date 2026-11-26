@@ -27,6 +27,11 @@
 //   abi       a definition with the guest ABI, below level `native`:
 //             CIV3_CDECL, CIV3_THISCALL, CIV3_STDCALL, CIV3_REGISTERS,
 //             CIV3_ENTRY and their JGL_ forms
+//   integer   civ3::detail::Backing, the one door between a typed pointer
+//             and the 32-bit address that holds it (#481): the views,
+//             proxies, gaddr, Code, Vtable and Bytes keep their addresses
+//             private, so the compiler refuses every other conversion of a
+//             pointer to or from an integer, and this counts the door
 // Not checked: the backing directory, the guest-only aids that step 5 deletes
 // with the tester (#445) — the shadow check (civ3/state/shadow*), the views'
 // unit test with its stand-in names (civ3/test/view_test.cpp, civ3_names.h),
@@ -57,9 +62,9 @@ namespace {
 
 constexpr const char* baseline_path = "tools/tests/guest_boundary.baseline";
 
-enum Kind { include, rc, cpu, arg, pointer, copy, call, address, abi, kinds };
-constexpr std::array<const char*, kinds> kind_names = {"include", "rc", "cpu", "arg", "pointer",
-                                                       "copy", "call", "address", "abi"};
+enum Kind { include, rc, cpu, arg, pointer, copy, call, address, abi, integer, kinds };
+constexpr std::array<const char*, kinds> kind_names = {"include", "rc",   "cpu", "arg",  "pointer", "copy",
+                                                       "call",    "address", "abi", "integer"};
 
 const std::vector<std::string_view> cpu_members = {"mem", "eax", "ecx", "edx", "ebx", "esp", "ebp", "esi",
                                                    "edi", "df", "eflags_extra", "fs_base", "rflags", "fpu",
@@ -239,7 +244,9 @@ private:
 		const bool member = q == "." || q == "->";
 		const bool unqualified_or_ours = q.empty() || contains(ours, q);
 		size_t paren = 0;
-		if (word == "rc" && !member && (q.empty() || q == "::")) {
+		if (word == "Backing" && !member && (q.empty() || q == "detail")) {
+			put(out, i, integer, "detail::Backing");
+		} else if (word == "rc" && !member && (q.empty() || q == "::")) {
 			if (scope_follows(e)) {
 				const std::string_view n = scoped_name(e);
 				if (n != "Cpu") put(out, i, rc, "rc::" + std::string(n));
@@ -414,6 +421,8 @@ int self_test() {
 	expect("comments and strings", count("// c.mem rc::rd32 A(1)\n/* call(c, f) */ s = \"globals::x c.esp\";") == 0);
 	expect("a digit separator", count("x = 0x1'000; y = c.mem;") == 1);
 	expect("lines", Scanner("\n\nx = c.eax;").scan()[0].line == 3);
+	expect("the integer door", count("civ3::detail::Backing::addr(p); detail::Backing::word<gaddr<void>>(a); Backing x;") == 3);
+	expect("another Backing", count("s.Backing; other::Backing::x; BackingStore y;") == 0);
 
 	// The baseline, in a tree of its own.
 	const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
