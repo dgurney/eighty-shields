@@ -458,7 +458,13 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 	city.shields() = 0;
 	city.pollution() = 0;
 	city.animation_id() = 0;
+	// The original leaves the order's id (City+0x4c) unset until
+	// ai_set_production calls set_production(0, -1, 0): stale heap bytes
+	// of -1 make set_production return early. Use -2 ("no order yet") so
+	// nothing reads unset heap bytes and the first set_production runs
+	// (docs/re/departures.md, "A new city's order").
 	city.order().type() = City::nothing;
+	city.order().id() = -2;
 	city.queue_count() = civ3::direct_at<civ3::clamp_int>(c, depth, 0, 0,
 		static_cast<int32_t>(queue_most));
 	for (uint32_t k = 0; k < queue_most; ++k) city.queue()[k].type() = City::nothing;

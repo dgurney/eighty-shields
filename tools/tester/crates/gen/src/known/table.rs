@@ -182,8 +182,8 @@ pub static KNOWN: &[Known] = &[
     },
     Known {
         pattern: "^override city_set_up \\| civ3_city_set_up against ",
-        reason: "a new city's teleports this turn (0x36c), which neither the original's constructors nor its set-up set, so that until the first upkeep clears it (0x004be999) city_can_teleport (0x004c0f00) compares what the heap held there: the rewrite's set-up sets none, 0 (docs/re/departures.md, \"A new city's teleports\"); those four bytes only",
-        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x36c, size: 0x4 }], ..NONE },
+        reason: "a new city's order id (0x4c) and teleports this turn (0x36c), which neither the original's constructors nor its set-up set: the rewrite's set-up sets order id to -2 (\"no order yet\", so the first city_set_production does not return early on stale -1; docs/re/departures.md, \"A new city's order\") and teleports to 0 (docs/re/departures.md, \"A new city's teleports\"); those eight bytes only",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x4c, size: 0x4 }, Range { base: Base::Reg("ecx"), offset: 0x36c, size: 0x4 }], ..NONE },
         states: Count::Recorded(2112),
     },
     Known {
@@ -772,13 +772,13 @@ pub static ALSO: &[Known] = &[
     },
     Known {
         pattern: "^override [a-z0-9_]+ \\| civ3_[a-z0-9_]+ against ",
-        reason: "a city that the test's functions make (city_construct, player_create_city: the base constructor's store at 0x004ac748 run), of the game's city vtable (city_vtable, 0x0066dc78), listed still or gone again: its teleports this turn (0x36c), which neither the original's constructors nor its set-up set and the rewrite's set-up sets to 0 (docs/re/departures.md, \"A new city's teleports\"), and its timers' vector's allocator (0x378), an empty class's byte that nothing reads, which the original copies from a byte of its frame that nothing set and the rewrite writes 0 (dead-copies.toml, 0x004ac748): those five bytes of those cities only",
+        reason: "a city that the test's functions make (city_construct, player_create_city: the base constructor's store at 0x004ac748 run), of the game's city vtable (city_vtable, 0x0066dc78), listed still or gone again: its order id (0x4c), which the rewrite's set-up sets to -2 (docs/re/departures.md, \"A new city's order\"), its teleports this turn (0x36c), which neither the original's constructors nor its set-up set and the rewrite's set-up sets to 0 (docs/re/departures.md, \"A new city's teleports\"), and its timers' vector's allocator (0x378), an empty class's byte that nothing reads, which the original copies from a byte of its frame that nothing set and the rewrite writes 0 (dead-copies.toml, 0x004ac748): those nine bytes of those cities only",
         allow: Allow {
-            ranges: &[Range { base: Base::Vtable("city_vtable"), offset: 0x36c, size: 0x4 }, Range { base: Base::Vtable("city_vtable"), offset: 0x378, size: 0x1 }],
+            ranges: &[Range { base: Base::Vtable("city_vtable"), offset: 0x4c, size: 0x4 }, Range { base: Base::Vtable("city_vtable"), offset: 0x36c, size: 0x4 }, Range { base: Base::Vtable("city_vtable"), offset: 0x378, size: 0x1 }],
             when: &[Ran { all: &[0x4ac748], none: &[], starts: &[] }],
             ..NONE
         },
-        states: Count::Unset { recorded: 0, why: "the original's bytes are what the heap and its frame held, which can already equal the rewrite's zeros" },
+        states: Count::Unset { recorded: 0, why: "the original's bytes are what the heap and its frame held, which can already equal the rewrite's values" },
     },
     Known {
         pattern: "^override [a-z0-9_]+ \\| civ3_[a-z0-9_]+ against Civ3Conquests\\.exe:",

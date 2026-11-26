@@ -137,6 +137,13 @@ void init(rc::Cpu& c, Unit u, int32_t id, int32_t type, int32_t owner, int32_t t
 	u.unknown_26c()[1] = civ3::the_scenario(c).screen_height();
 	u.unknown_26c()[2] = 0;
 	u.unknown_26c()[3] = 0;
+	// The original calls set_state(0) before anything sets u.state()
+	// (Unit+0x64): stale heap bytes of 0 return early (skipping the idle
+	// animation reset) and 0x10 (Unit::go_to) takes the go-to branch for
+	// the screen player's unit. Start at -1 ("no state yet") so
+	// set_state(0) neither returns early nor takes the go-to branch
+	// (docs/re/departures.md, "A new unit's state").
+	u.state() = -1;
 	direct_at<set_state>(c, depth, u, 0);
 	const MainScreen screen = the_main_screen(c);
 	if (screen.turn_waiting() && owner == civ3::the_main_screen(c).screen_player())

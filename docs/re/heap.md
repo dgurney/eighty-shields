@@ -134,8 +134,9 @@ The readers by what they read:
   happens to be the id the city is given, the setter returns without setting
   the order; otherwise it keeps the old id (in `ebx`) for what follows. The
   order's getters (0x00437e30, 0x004acd70, 0x0055e5e0) read it in the same
-  set-up. A later heap has to keep this: the dword's value, or at least that
-  it is not the id the city's first order sets.
+  set-up. The rewrite's set-up sets `order.id` to `-2` ("no order yet",
+  `docs/re/departures.md`, "A new city's order"), so nothing reads unset heap
+  bytes and a later heap has nothing to keep for it.
 - **A new city's tiles' yields** (`City+0x1c8` to `+0x1d0`). The new city's
   set-up (0x004acf40) and the yields' update (0x004b10f0, 0x004b05d0,
   0x004b07c0) compute the city's yields from them before the tiles' yields
@@ -160,12 +161,15 @@ The readers by what they read:
   (`save.rs`'s `NEVER_SET`).
 - **A new unit's state** (`Unit+0x64`). set_state (0x005b3040, `(state)`)
   returns at once when the state is the one asked for, and later compares it
-  with the go-to's (0x10); the unit's spawning (0x005bb9e0) calls it before
-  anything sets the state. Where the dword happens to be the new state, the
-  go-to's destination, the path's length and the rest that set_state resets
-  keep what the heap held, which is why the path's bytes reach the saves.
-  Where it is 0x10, the unit of the player whose turn it is takes the go-to's
-  branch. A later heap has to keep the dword's value, or that it is neither.
+  with the go-to's (0x10); the unit's spawning (`unit_init`, 0x005bb9e0) calls
+  it before anything sets the state. Where the dword happens to be 0,
+  `set_state(0)` returns early and skips resetting the unit's animation to idle
+  (`unit_init` already sets `goto_x`, `goto_y`, `path_length`, `job` and
+  `job_progress`; `path`'s bytes reach saves because `path[0x100]` is never
+  zeroed). Where it is 0x10, a unit of the screen player takes the go-to's
+  branch. The rewrite's `unit_init` sets `state` to `-1` ("no state yet",
+  `docs/re/departures.md`, "A new unit's state") before calling `set_state(0)`,
+  so nothing reads unset heap bytes and a later heap has nothing to keep for it.
 - **A Civilopedia section's head's chosen row** (`+0x134`). The list's
   callback of a choice (0x004d5ed0) compares the row's entry with it at
   0x004d5ee4, and for the first choice in a head never left it is the
@@ -182,13 +186,19 @@ The others don't depend on what they read:
 - **overwritten**: `and m, 0` and `or m, -1`, which replace what they read
   (the C runtime's start-up, `fgets`' terminator);
 - **copy**: the bytes copied to another object or a temporary (the CITY
-  read's copy of the improvements' DataIO header, whose `last_error` the
-  constructor leaves; the date's copy; the TILE record's write), which a
-  later reader would be listed for if anything read them there;
+  read's copy of the improvements' DataIO header at 0x004bc2f1, the date's
+  copy at 0x004f4c86, and the TILE record's write at 0x005d984f), all copying
+  `DataIO::last_error` (`+0x04`), which nothing in the game ever reads before
+  a failed `DataIO` operation writes it;
 - **masked**: a read that changes some bits and keeps the others, which keep
-  what the heap held until the field is written whole (a new terrain
-  record's flags at `+0xe8`, a new tile's flags through clear_flags and its
-  terrain's getter before reset sets them); no saved byte shows them;
+  what the heap held until the field is written whole: a new terrain record's
+  flags at `+0xe8` (0x005e8bc8, `flags &= ~0xf`, where only bits 0 and 1 are
+  ever read and `terrain_read` overwrites the whole dword), and a new tile's
+  `tile_base_reset` calls to `clear_flags` (0x005eab4c) and `terrain_flags`
+  (0x005ea4e0) before `tile_base_reset` zeroes all three `flags` dwords and
+  calls `set_terrain_at` (with `tile_base_vtable` active, so the virtual
+  `set_terrain` on a stale flood-plain match only writes `flags[terrain]`,
+  which is immediately zeroed); none decides behaviour on any path;
 - **saved**: DCL's memcpy, from the save's buffer into
   the compressor's window: the compressed save holds the bytes, as the
   uncompressed one does;

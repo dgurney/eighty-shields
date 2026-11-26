@@ -50,6 +50,8 @@ bug.
 | [A join's connect data shorter than the game's](#a-joins-connect-data-shorter-than-the-games) | A host asked to admit a machine whose connect data is 1 to 7 bytes, which no build of the game sends | Not the game's | Whether the machine joins |
 | [The setup screen's civilization without leaders](#the-setup-screens-civilization-without-leaders) | A new network game's setup screen drawn as texts, without a scenario's human leaders, for a host's or the AI's row | The record's civilization | Whether the row shows the "none" label |
 | [The Direct IP log line past its frame](#the-direct-ip-log-line-past-its-frame) | A Direct IP join whose address and name are 239 characters or more together | A frame as deep as the line | Whether the game goes on after the join, and its caller's frame |
+| [A new city's order](#a-new-citys-order) | A newly founded city's first `city_set_production` call (`(0, -1)` from `city_ai_set_production`) | No order yet (`id = -2`) | Whether `city_set_production(0, -1)` returns early on stale `-1` (skipping a mobilized owner's tile recompute) |
+| [A new unit's state](#a-new-units-state) | A newly spawned unit's `unit_init` calling `unit_set_state(0)` before anything sets `Unit+0x64` | No state yet (`state = -1`) | Whether `unit_set_state(0)` returns early on stale `0` (leaving animation kind unset) or takes the go-to branch on stale `0x10` |
 
 ## Adding a case
 
@@ -959,3 +961,58 @@ reasons cite these sections by title, so a renamed section means updating them t
   text almost certainly ends; the bytes of its caller's frame that the line overran.
 - **Known:** none: the tests' addresses and names are under 239 characters together
   (gen-ui's `mp-join-name` and `mp-address`).
+
+## A new city's order
+
+- **Where:** `city_set_up`, 0x004ae2a0 (`civ3/game/city_founding.cpp`), and
+  `city_set_production`, 0x004afab0 (`civ3/game/city_production.cpp`).
+- **When:** a new city is founded (`player_create_city` -> `city_set_up`). Neither
+  `city_base_construct` (0x004ac590), `city_construct` (0x0056bd20) nor `city_set_up`
+  writes `City::order.id` (`City+0x4c`); `city_set_up` sets only `City::order.type` to
+  `City::nothing` (0) before calling `city_ai_set_production` (0x00436fe0), whose first
+  step is `city_set_production(city, 0, -1, 0)` (0x00437011). The getters
+  `city_get_order` (0x00437e45), `city_order_cost` (0x004acd74) and
+  `player_after_new_tech` (0x0055e6bc) also load `City+0x4c` before branching on
+  `order.type` (ignoring the id for `City::nothing`).
+- **Original:** `city_set_production` compares the requested `(type, id)` with the city's
+  current values (0x004afac5) and returns early when both match. For `(0, -1)` on a new
+  city, stale heap bytes equal to `-1` make it return early (skipping a mobilized owner's
+  tile-yield recompute); otherwise it loads the stale id into `ebx` (0x004afb03, unused
+  since `old_type` is 0) and overwrites `City+0x4c` with `-1`, then `ai_set_production`
+  sets the chosen order.
+- **Rewrite:** `city_set_up` sets `city.order().id() = -2` ("no order yet") alongside
+  `city.order().type() = City::nothing`, so nothing reads unset heap bytes and
+  `city_set_production(0, -1, 0)` never returns early.
+- **Differs:** the four bytes at `City+0x4c` between `city_set_up`'s initialization and
+  `city_ai_set_production`'s `set_production` call (visible in tester states where
+  `ai_set_production` is a test callback); and in real games, only where stale heap at
+  `City+0x4c` held `-1` and the owner was mobilized.
+- **Known:** `city_set_up` and `ALSO`'s `city_vtable` entry
+  (`tools/tester/crates/gen/src/known/table.rs`): those four bytes (`0x4c`) of the city.
+
+## A new unit's state
+
+- **Where:** `unit_init`, 0x005bb9e0 (`civ3/game/unit_spawn.cpp`), and `unit_set_state`,
+  0x005b3040 (`civ3/game/unit_move.cpp`).
+- **When:** a new unit is spawned (`player_spawn_unit` -> `unit_init`). Neither
+  `unit_base_construct`, `unit_construct` nor `unit_init` writes `Unit::state`
+  (`Unit+0x64`) before `unit_init` calls `unit_set_state(u, 0)` (`no_orders`).
+- **Original:** `unit_set_state` compares the requested state (`0`) with `Unit+0x64`
+  (0x005b304a) and returns early when they match, and later compares `Unit+0x64` with
+  `Unit::go_to` (`0x10`, at 0x005b30eb). Where stale heap at `Unit+0x64` happens to be
+  `0`, `unit_set_state(0)` returns early, skipping the reset of `u.animation().kind()`
+  and `queued_kind()` (note `unit_init` already wrote `goto_x`, `goto_y`, `path_length`,
+  `job` and `job_progress`, and the unit's `path[0x100]` bytes reach saves only because
+  `set_state` resets `path_length` to 0 without zeroing the path buffer). Where stale
+  heap happens to be `0x10` and the unit belongs to `screen_player`, `unit_set_state(0)`
+  takes the go-to branch (`main_screen_show_tile`, `animator_run`) and skips the
+  animation reset.
+- **Rewrite:** `unit_init` sets `u.state() = -1` ("no state yet") before calling
+  `unit_set_state(u, 0)`, so nothing reads unset heap bytes, `unit_set_state(0)` never
+  returns early and never takes the go-to branch, and `u.state()` ends at `0`.
+- **Differs:** only where stale heap at `Unit+0x64` held `0` (whether `u.animation()`
+  is reset to idle) or `0x10` for the screen player's unit (whether the go-to branch runs
+  during spawn).
+- **Known:** none: in the tester `unit_set_state` is a model stub that writes the same
+  fields (`goto_x`, `goto_y`, `path_length`, `job_progress`, `job`, `state = 0`) that
+  `unit_init` already sets, so both sides end with identical memory.
