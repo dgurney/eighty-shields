@@ -1,0 +1,1734 @@
+# Inventory for #465: the 848 hand-written functions that no recorded replay reached at 4504974a2cb6e5518dadd906b8fe99d9138e2dff,
+# each with one disposition. Names are current (matched by address); sources: archived #465 and #470-#473 comments, the drafts
+# corrected by the unreachability review, the rule cases in civ3/test/rules/expected/, and the replays of 55f79dbee.
+# jgl.dll entries (#474) are not in this inventory.
+#
+# disposition                        game engine/crt         ui        net        jgl      total
+# session                               2          1         66         69          0        138
+# session (original build)              4          6          1          0          0         11
+# rule                                 33         22         82          1          0        138
+# unreachable                         109         76        218         17          0        420
+# unreachable (pattern scan)            0          0          6          0          0          6
+# folded                               17         53          9          8          0         87
+# untested                              1         13         15         14          0         43
+# none                                  2          3          0          0          0          5
+# total                               168        174        397        109          0        848
+#
+# No disposition in any source:
+#   0x00576cd0 vector_out_of_range civ3/game/int_vector.cpp, civ3/ui/advisor_military_lists.cpp, civ3/ui/city_form_methods.cpp
+#   0x005771d0 unit_rows_out_of_range civ3/game/int_vector.cpp, civ3/ui/advisor_military_hit.cpp, civ3/ui/advisor_military_lists.cpp
+#   0x006081c0 window_draw_background civ3/engine/window_drawing.cpp
+#   0x00620830 timer_callback_tick civ3/engine/timer.cpp
+#   0x0062f2e0 screen_depth civ3/engine/engine_statics.cpp
+
+0x00401000 arena_object_delete civ3/ui/name_list.cpp
+	unreachable: all 135 installs of table 0x006653c8 are construction overwritten by a derived table with no call between (e.g. 0x00401058, 0x0059cb78, 0x00633206) or a destructor's last restore before the arena global's restore (0x00caa838)
+0x00401540 name_list_remove_cursor civ3/ui/name_list.cpp
+	session sp/replay_golden_age
+0x00402020 name_list_base_delete civ3/ui/name_list.cpp
+	unreachable: all 20 installs of 0x006653bc are construction overwritten by 0x00666224/0x00666220 with no call between (0x0040107a, 0x0059cb9a, 0x0060bdeb, 0x0060f802) or destructor steps whose only call is name_list_clear
+0x00402090 palette_list_base_delete civ3/ui/name_list.cpp
+	unreachable: only slot 0x00665408; table installed 0x005fbf6a, 0x005fc2dc, 0x00401763; receiver is the static 0x00caade8 (init 0x005fbed7), never deleted
+0x00402100 name_list_base2_delete civ3/ui/name_list.cpp
+	unreachable: only slot 0x00665420; vtable installed only by grid ctor/dtors 0x0061437e, 0x006145b3, 0x006146d1; grid is a member of popup choices (0x00619210)
+0x00403540 flc_player_delete civ3/engine/animation_ends.cpp
+	unreachable: slot 0 0x00665450; FLC players are members of animations (0x0040229d, 0x004022ad), leader art (0x004c8093, 0x004c80b3), the FLC base (0x00600cd3, deleted via flc_delete 0x004c8cb0), or game_end frame arrays (0x004f159f) ended by flc_player_destruct (0x004f15e7, 0x004f1a7d)
+0x00403600 civilization_base_has_trait civ3/game/biq/civilization.cpp
+	unreachable: slot 0 of civilization base vtable 0x0066545c; only live as scenario_read_civilizations' local (0x005e5bd3 to 0x0059635a), which asks no trait
+0x00403620 civilization_get_traits civ3/game/biq/civilization.cpp
+	unreachable: slot 0x04 of civilization vtables 0x00665460, 0x0066ea28; no code calls slot 0x04, trait readers use the field or slot 0x00
+0x00403b40 animation_list_delete civ3/engine/animation_ends.cpp
+	unreachable: slot 0 0x00665484; the animation's member +0x44, table set by base ctor/dtor (0x004036ad, 0x0040370e), never deleted
+0x00403c40 animation_summary_delete civ3/engine/animation_ends.cpp
+	unreachable: slot 0 0x00665494; the animation's member +4, made by base ctor (0x00403c00, table 0x00403c09), ended in place (0x00403c60)
+0x00405ad0 unit_art_flcs_delete civ3/engine/unit_art.cpp
+	unreachable: slot 0x006654d8; inline FLC lists at art +0x138..+0x168, set/ended by 0x00404369, 0x00404624; unwind 0x00656901-0x00656955 uses in-place dtors
+0x00405b10 unit_art_sounds_delete civ3/engine/unit_art.cpp
+	unreachable: slot 0x006654d4; inline list at art +0x178, set/ended by 0x004043d0, 0x00404603
+0x00405b50 unit_art_lengths_delete civ3/engine/unit_art.cpp
+	unreachable: slot 0x006654d0; inline list at art +0x1d4, set/ended by 0x004043ec, 0x004045e0
+0x00405b90 unit_art_counts_delete civ3/engine/unit_art.cpp
+	unreachable: slot 0x006654cc; inline list at art +0x1e4, set/ended by 0x00404408, 0x004045bd
+0x00405bd0 unit_art_names_delete civ3/engine/unit_art.cpp
+	unreachable: slot 0x006654e0; INI reader's stack local (0x00404cc4), end inlined (0x004057e9); unwind 0x006569a1 jumps to in-place dtor 0x00405aa0
+0x00405c50 animation_info_delete civ3/engine/animation_ends.cpp
+	unreachable: slot 0x006654e8; sole ctor call in unit type art ctor 0x00404360, which installs the art table (0x00404431); arts deleted via slot 0 of 0x006654ac
+0x00405dd0 unit_art_delete civ3/engine/unit_art.cpp
+	unreachable: slot 0x0066550c; static 0x0073da40 built at 0x00405d15, exit 0x00405d30 jumps to in-place dtor 0x00405df0
+0x00406c90 ptr_list_begin civ3/game/replay.cpp
+	folded: unit art loader (civ3/engine/unit_art.cpp), network close (civ3/net/layer.cpp), replay insertion (civ3/game/replay.cpp); original calls 0x004063d6, 0x00499a56, 0x0058b661
+0x00406ca0 ptr_list_erase civ3/game/replay.cpp
+	folded: unit-art destructor and loader's local erase helper (civ3/engine/unit_art.cpp); original calls 0x00405e68, 0x00405e94, 0x00405f07, 0x00405f54, 0x00406402
+0x00406ce0 ptr_list_next civ3/game/replay.cpp
+	folded: unit-art destructor, refresh and loader walk the links directly (civ3/engine/unit_art.cpp); original calls 0x00405ef8, 0x00405f45, 0x00406186, 0x004063f3
+0x00406ee0 aerial_view_delete civ3/ui/aerial_view.cpp
+	unreachable: only slot 0x00665538; static 0x0073e090 (sole ctor call 0x00406df5), exit handler calls the ordinary dtor 0x00406e15
+0x004076b0 aerial_view_has_art civ3/ui/aerial_view_draw.cpp
+	folded: aerial_view_load_buildings (civ3/ui/aerial_view_art.cpp) uses aerial::has_art inline; original calls 0x0040c9db, 0x0040c9e8, 0x0040cb6d, 0x0040cb7a
+0x004115f0 method_first_argument civ3/game/folded_methods.cpp
+	unreachable: no direct reference; default window slots +0x1c, +0x24 need window flag 0x40, never set; file browser's sole caller 0x004a034c passes 0x80020 (0x00628e1f)
+0x00414930 surface_slot_create civ3/game/folded_methods.cpp
+	unreachable: slot 4 of surface sub-vtables (e.g. 0x006665c8); only slot-4 dispatch 0x10007dd3 is in JGL PNG reader 0x10007bb0, itself slot +0x74 (0x100682ac) never dispatched on a JGL surface
+0x00414f20 method_one_2 civ3/game/folded_methods.cpp
+	untested: click a hypertext link in text drawn on a form whose class keeps the default slots 0x160/0x164 (screen not yet identified); window_route_left_down 0x00608af5, 0x00608b01
+0x00416060 button_delete civ3/ui/button.cpp
+	rule ui_screens/button_delete/script_buttons_deleted_by_next_popup
+0x00416090 aerial_view_delete_from_surface civ3/ui/aerial_view.cpp
+	unreachable: only slot 0x0066552c; static 0x0073e090 (ctor 0x00406df5), exit handler calls the ordinary dtor 0x00406e15
+0x004160a0 button_surface_delete civ3/ui/button.cpp
+	unreachable: only surface slot 0x006656b4 (tail jump 0x004160a6); surface-slot 0xc deletes (0x0060201b, 0x00603cbd-0x00603cff, 0x00600d47/0x00600d58) act on plain surfaces or null FLC fields
+0x004167e0 city_form_delete civ3/ui/city_form_life.cpp
+	unreachable: only slot 0x006658b0; static city form 0x00740a00 (sole ctor call 0x004160c5), exit handler calls the ordinary dtor 0x004160e5
+0x00416890 city_production_button_delete civ3/ui/city_form_life.cpp
+	unreachable: only slot 0x00665f20; receiver is CityForm's embedded button +0x19f0 (ctor 0x004161a8, tables 0x004161ad/0x004161b3), ended by ordinary button teardown
+0x00419130 text_reader_delete civ3/engine/text_fields.cpp
+	unreachable: slot 0x00666218; 36 of 37 ctor (0x0060e730) calls are frame locals with in-place dtors (e.g. 0x00418a66/0x004190be); the other is INI member +0x24c (0x00427a27), ended at 0x00427ae8
+0x00423220 name_list_vbase_delete civ3/ui/name_list.cpp
+	unreachable: only slot 0 of vbase table 0x00666220; its 56 installs are the four statics' constructor 0x0059cbbd (0x00c8e2c8, 0x00c8e2fc, 0x00c8e330, 0x00c8e360), stack frames (e.g. 0x00422f99, 0x0062aa63), the popup member (0x0060f848), the list part's rows (0x0060be27) and destructor restores before name_list_clear (e.g. 0x004232a1, 0x00425aef); no name list is on the heap, and every vbase slot-0 delete (push 1, e.g. 0x004955b7, 0x0060c07d) acts on list items and nodes
+0x00424950 city_form_load_unit_art civ3/ui/city_form.cpp
+	session mp/city_production_and_garrison-a
+0x004257c0 city_form_wheel civ3/ui/city_form_production.cpp
+	session mp/city_production_and_garrison-a
+0x00425ec0 popup_delete civ3/ui/game_popup.cpp
+	unreachable: base Popup slot 0x00666240 and tail call 0x00427306; heap popups: mp_chat installs GamePopup table 0x0047247d before delete 0x00472672, popup_new only in data word 0x0073014c; other popups torn down directly
+0x00426380 string_assign civ3/game/cxx_string.cpp
+	unreachable: callers only range-error builders 0x00425ee0, 0x004edbe0, 0x004f72e0, 0x00576cd0, 0x005771d0, 0x0058c250, before _CxxThrowException; no catch site
+0x00426580 string_tidy civ3/game/cxx_string.cpp
+	unreachable: only in string assignment, unshare 0x00426af0 and exception copy helpers 0x00425fd0, 0x004261e0, 0x005b2670, 0x005cd6b0 (throw paths, no catch site)
+0x004265f0 string_grow civ3/game/cxx_string.cpp
+	unreachable: only in string assignment and exception copy helpers 0x00425fd0, 0x004261e0, 0x005b2670, 0x005cd6b0, builder 0x005b2590 (throw paths, no catch site)
+0x00426cf0 popup_choices_delete civ3/ui/popup_choices_life.cpp
+	unreachable: only slot 0x00666908; choices are popup member +0x1468 (sole ctor call 0x0060f8cc), ended by 0x00425850 or inline teardown
+0x00426d40 popup_choices_slot_18 civ3/ui/popup_choices_dispatch.cpp
+	unreachable: slot 0x18 dispatched only at 0x006042be/0x00604366 behind test al,0x40 (0x006042b6, 0x0060435e); choices window made with 0x80000 (0x00611bd0), no attach adds 0x40
+0x00426d50 popup_choices_slot_1c civ3/ui/popup_choices_dispatch.cpp
+	unreachable: slot 0x1c dispatched only at 0x0060393b/0x00603970 behind flag 0x40 (0x0060392e, 0x00603963); choices window made with 0x80000 (0x00611bd0), no attach adds 0x40
+0x00426e30 popup_choices_slot_e4 civ3/ui/popup_choices_dispatch.cpp
+	rule ui_misc/popup_choices_slot_e4/unit_list_scrolled
+0x00426e60 popup_choices_surface_delete civ3/ui/popup_choices_life.cpp
+	unreachable: only surface slot 0x00666900; choices are popup member +0x1468 (ctor call 0x0060f8cc), ended by 0x00425850 or inline teardown
+0x00426e80 popup_choices_part_delete civ3/ui/popup_choices_life.cpp
+	unreachable: only list-part slot 0x006668e8; choices are popup member +0x1468 (ctor call 0x0060f8cc), ended by 0x00425850 or inline teardown
+0x00426e90 popup_choices_part_attach civ3/ui/popup_choices_dispatch.cpp
+	unreachable: only list-part slot 4 of 0x006668e8; choices are made only by 0x00619150 (sole call 0x0060f8cc, popup member +0x1468), other installs are destructor restores (0x004258aa, 0x0046df08, 0x004953b6, 0x004f3589, 0x004f3a96, 0x005846de, 0x0062a8a2); the popup attaches them directly (popup_choices_set_kind, call 0x00611bef); the vbtable+8 slot-4 dispatches attach fixed members of other forms (0x0041c5f0, 0x0041d93b, 0x0041ddc9, 0x0052383f, 0x00533858, 0x00533935, 0x0053b433, 0x00588850, 0x0058ce5a, 0x0058d065, 0x0059d53e, 0x00621463)
+0x00426ea0 popup_choices_part_paint civ3/ui/popup_choices_dispatch.cpp
+	unreachable (pattern scan): base part table slot 8 is purecall 0x006716d4; the 11 derived part tables are installed only at vbtable+8; dispatches through vbtable+8 call slot 0 (42 sites, e.g. 0x0060c07d) or slot 4 (18 sites, e.g. 0x0058d065, 0x0059d53e); this table 0x006668e8 is installed only at vbtable+8 (e.g. 0x0061925d, 0x004258aa)
+0x00426eb0 scroll_bar_part_delete civ3/ui/city_form_life.cpp
+	unreachable: only surface slot 0x006660a0 (tail jump 0x00426eb6); heap bars of window_create_base (0x006042ec, 0x0060439c) are deleted through slot 0 at 0x00603951/0x00603986
+0x00426ec0 game_popup_surface_delete civ3/ui/game_popup.cpp
+	unreachable: only surface slot 0x006663fc; surface-slot 0xc deletes (0x0060201b, 0x00603cbd-0x00603cff) act on separate surfaces; the heap GamePopup (mp_chat) is deleted through its form slot 0x00472672
+0x00426f10 tagged_list_box_slot_18 civ3/ui/city_form_life.cpp
+	unreachable: slot 0x18 dispatched only at 0x006042be/0x00604366 behind test al,0x40 (0x006042b6, 0x0060435e); no window or list is created with flag 0x40 (#367 audit; review of 0x00426f20)
+0x00426f20 control_parent_slot_20 civ3/ui/list_box_form.cpp
+	unreachable: called only by slot-0x18 thunks 0x00426f16, 0x00619013, 0x00622256; slot 0x18 dispatched only behind flag 0x40 (0x006042b6, 0x0060435e), no caller sets 0x40; own test 0x00426f2d
+0x00426f50 tagged_list_box_slot_1c civ3/ui/city_form_life.cpp
+	unreachable: slot 0x1c dispatched on the window only at 0x0060393b/0x00603970 behind flag 0x40 (0x0060392e, 0x00603963); other 0x1c calls are argument-less hook notifies (0x00605aca, 0x0061613d); no window has 0x40
+0x00426f60 control_parent_slot_24 civ3/ui/list_box_form.cpp
+	unreachable: called only by slot-0x1c thunks 0x00426f56, 0x00619023, 0x00622266; slot 0x1c dispatched only behind flag 0x40 (0x0060392e, 0x00603963); own test 0x00426f6d
+0x00427010 tagged_list_box_slot_98 civ3/ui/city_form_life.cpp
+	rule ui_lists/tagged_list_box_slot_98/filled
+0x00427020 tagged_list_box_slot_9c civ3/ui/city_form_life.cpp
+	rule ui_lists/tagged_list_box_slot_9c/right_double_click_row_0
+0x00427070 tagged_list_box_part_paint civ3/ui/city_form_life.cpp
+	unreachable (pattern scan): base part table slot 8 is purecall 0x006716d4; the 11 derived part tables are installed only at vbtable+8; dispatches through vbtable+8 call slot 0 (42 sites, e.g. 0x0060c07d) or slot 4 (18 sites, e.g. 0x0058d065, 0x0059d53e)
+0x00427080 city_list_delete civ3/ui/city_form_life.cpp
+	unreachable: only slots 0x00665a40, 0x00665bf0, 0x00665d88; inline CityForm list members (ctor 0x00416170, tables 0x0041645f-0x00416634), ended in place by dtor 0x004168c0
+0x00427090 improvements_list_slot_74 civ3/ui/city_form_life.cpp
+	rule ui_lists/improvements_list_slot_74/left_release_on_row_1
+0x004270d0 city_list_surface_delete civ3/ui/city_form_life.cpp
+	unreachable: only slots 0x00665a38, 0x00665be4, 0x00665d7c; inline CityForm list members (ctor 0x00416170), ended in place by dtor 0x004168c0
+0x004270f0 city_list_part_delete civ3/ui/city_form_life.cpp
+	unreachable: only slots 0x00665a20, 0x00665bcc, 0x00665d64; inline CityForm list members (ctor 0x00416170), ended in place by dtor 0x004168c0
+0x00427100 city_production_button_part_delete civ3/ui/city_form_life.cpp
+	unreachable: only slot 0x00665f14; receiver is CityForm's embedded button +0x19f0 (ctor 0x004161a8), ended by ordinary button teardown
+0x00427110 radio_list_delete civ3/ui/radio_list.cpp
+	unreachable: only slot 0x00666778; ctor 0x0061c7e0 callers 0x00522ed2, 0x005cf5b1, 0x006191f7 build inline members, ended in place (e.g. 0x00425965, 0x00523000, 0x005cff70)
+0x00427210 radio_list_surface_delete civ3/ui/radio_list.cpp
+	unreachable: only slot 0x00666770; ctor 0x0061c7e0 callers 0x00522ed2, 0x005cf5b1, 0x006191f7 build inline members, ended in place
+0x00427230 radio_list_part_delete civ3/ui/radio_list.cpp
+	unreachable: only slot 0x00666758; ctor 0x0061c7e0 callers 0x00522ed2, 0x005cf5b1, 0x006191f7 build inline members, ended in place
+0x00427250 radio_list_part_paint civ3/ui/radio_list.cpp
+	unreachable (pattern scan): base part table slot 8 is purecall 0x006716d4; the 11 derived part tables are installed only at vbtable+8; dispatches through vbtable+8 call slot 0 (42 sites, e.g. 0x0060c07d) or slot 4 (18 sites, e.g. 0x0058d065, 0x0059d53e); this table 0x00666758 is installed only at vbtable+8 (11 sites, e.g. 0x00425981, 0x0061c854)
+0x00427260 tagged_list_box_form_delete civ3/ui/tagged_list_box.cpp
+	unreachable: only slot 0x006665d8 (installed 0x00423578); receivers are members (0x0041644e, 0x00416529, 0x004165bf, 0x004d5c63) ended by direct dtor calls 0x00416a44, 0x00416a68, 0x00416a8c, 0x004d5e35
+0x004272b0 tagged_list_box_slot_84 civ3/ui/tagged_list_box.cpp
+	rule ui_misc/tagged_list_box_slot_84/units_row_3
+0x004272c0 tagged_list_box_surface_delete civ3/ui/tagged_list_box.cpp
+	unreachable: only surface slot 0x006665d0; receivers are members (0x0041644e, 0x00416529, 0x004165bf, 0x004d5c63) ended by direct dtor calls 0x00416a44, 0x00416a68, 0x00416a8c, 0x004d5e35
+0x004272e0 tagged_list_box_part_delete civ3/ui/tagged_list_box.cpp
+	unreachable: only list-part slot 0x006665b8; same member receivers as 0x00427260, ended directly (0x00416a44, 0x00416a68, 0x00416a8c, 0x004d5e35)
+0x004272f0 city_form_surface_delete civ3/ui/city_form_life.cpp
+	unreachable: only slot 0x006658a4; static city form 0x00740a00 (ctor 0x004160c5), exit handler calls the ordinary dtor 0x004160e5
+0x00427300 popup_surface_delete civ3/ui/game_popup.cpp
+	unreachable: only surface slot 0x00666238 (tail call to 0x00425ec0); surface-slot 0xc deletes (0x0060201b, 0x00603cbd-0x00603cff) act on separate surfaces, never popup part +0x274
+0x004279e0 ini_file_delete civ3/engine/ini_file.cpp
+	unreachable: slot 0x00666a9c; sole ctor call 0x00404b31 on a stack local; ended in place (0x00427a80) at 0x00405803 and unwind 0x00656996
+0x0042b650 advisor_words_delete civ3/game/game_statics.cpp
+	unreachable: deleting slot 0x00666aa4; table installed only on static 0x0074a810 at 0x00427f95 and 0x00427fb0 (shutdown restores in place)
+0x0042c030 city_ai_unit_value civ3/game/ai_production.cpp
+	rule ai/city_ai_unit_value/gold_16
+0x00441e50 triple_list_delete civ3/game/object_lifetimes.cpp
+	unreachable: held only at 0x00666ac0; ctor 0x0051c800 only for embedded arrays (0x00504478, 0x00504498, 0x00558c4c, 0x00558d2a, 0x00558d49) ended by 0x00441c60
+0x0044ad50 unit_escort_worth civ3/game/ai_units.cpp
+	rule ai/unit_escort_worth/flak
+0x0044ae00 unit_escort_strength civ3/game/ai_units.cpp
+	rule ai/unit_escort_worth/unit_0
+0x0044bc60 unit_ai_tile_value civ3/game/unit_slots.cpp
+	rule ai/unit_ai_seek_best_tile/another_telepad_reduces_value
+0x0044eb10 unit_ai_seek_best_tile civ3/game/ai_units.cpp
+	rule ai/unit_ai_seek_best_tile/another_telepad_reduces_value
+0x0044f040 unit_ai_go_to_capital civ3/game/ai_units.cpp
+	rule ai/unit_ai_go_to_capital/head_for_beijing_with_the_princess
+0x00454700 unit_ai_work_resource_route civ3/game/ai_units.cpp
+	rule ai/unit_ai_work_resource_route/roads_from_the_city
+0x004620d0 unit_colony_turn civ3/game/unit_orders.cpp
+	rule city/unit_colony_turn/route_to_open_site
+0x00466a60 unit_take_order civ3/game/ai_units.cpp
+	rule engine/unit_take_order/captive_outside_city_waits
+0x0046e3c0 mp_un_election civ3/net/senders.cpp
+	session mp/un_vote (55f79dbee)
+0x0046f4d0 mp_send_world civ3/net/poll.cpp
+	unreachable: Turnless (type 2) only: callers 0x00467fae, 0x00468e3a check type 2; staging picker skips type 2 (0x0048ace5), loading type 2 resets to 0 (0x004695e3)
+0x0046f640 mp_due_step civ3/net/mp_queries.cpp
+	folded: mp_message_make (civ3/net/message.cpp) and the net queue (civ3/net/net_queue.cpp) compute step + 2 inline; original calls 0x0047b44e, 0x00484441, 0x00484499, 0x00484542
+0x0046f650 mp_step_time civ3/net/mp_queries.cpp
+	folded: mp_message_make (civ3/net/message.cpp) computes the step time inline; original call 0x0047b420
+0x004708b0 mp_send_unit civ3/net/senders.cpp
+	untested: in a network game, produce a unit in a city with a rally point (call 0x004b90b5); entry returns at the Turnless guard 0x004708d1-0x004708d9, sends nothing
+0x00470bd0 mp_send_city civ3/net/senders.cpp
+	untested: in a network game, capture a city (call 0x00564f08); entry returns at the Turnless guard 0x00470bf7-0x00470bfe, sends nothing
+0x00470c90 mp_queue_build_city civ3/net/mp_queries.cpp
+	session mp/mouse_found_city-b
+0x00471700 mp_send_end_turn civ3/net/senders.cpp
+	session mp/mouse_found_city-a
+0x00471790 mp_send_goals civ3/ui/advisor_tree.cpp
+	session mp/research_goals-b
+0x00471b10 mp_send_goto civ3/net/senders.cpp
+	session mp/naval_go_to-b
+0x00471c20 mp_send_teleport civ3/net/senders.cpp
+	untested: rules with a unit type having the teleport command (0x10008000) and a telepad; teleport it in a network game; sole call 0x004e730d (main_screen_perform_action mode 22); kind 0x6e
+0x00472190 mp_unit_set_state civ3/net/senders.cpp
+	session mp/map_orders (55f79dbee)
+0x00472340 mp_send_specialist_type civ3/net/senders.cpp
+	session mp/change_specialist-a
+0x004728b0 mp_send_end_audience civ3/net/senders.cpp
+	session mp/end_audience-a
+0x00472d80 mp_send_unit_target civ3/net/senders.cpp
+	session mp/map_orders (55f79dbee)
+0x00472ec0 mp_send_bombard civ3/net/senders.cpp
+	session mp/map_orders (55f79dbee)
+0x004732a0 mp_send_city_citizens civ3/net/senders.cpp
+	session mp/domestic_draft-a
+0x00473380 mp_send_upgrade_all civ3/net/senders.cpp
+	session mp/deals (55f79dbee)
+0x00473450 mp_send_mobilization civ3/net/senders.cpp
+	session mp/city_rally_and_mobilization-a
+0x00473520 mp_send_join civ3/net/senders.cpp
+	session mp/map_orders (55f79dbee)
+0x004736b0 mp_send_leave_group civ3/net/senders.cpp
+	session mp/map_orders (55f79dbee)
+0x004738f0 mp_send_air_action civ3/net/senders.cpp
+	session mp/air_bombardment-a
+0x00473b50 mp_send_relation civ3/net/senders.cpp
+	session mp/city_capture (55f79dbee)
+0x00473c30 mp_send_end_deals civ3/net/senders.cpp
+	session mp/deals (55f79dbee)
+0x00473dd0 mp_send_bounce_trespassers civ3/net/diplomacy_senders.cpp
+	session mp/city_capture (55f79dbee)
+0x00473ea0 mp_send_create_unit civ3/net/senders.cpp
+	unreachable: sole call 0x004e74a6 in the debug unit placement handler, which exits for multiplayer at 0x004e742f
+0x00473f80 mp_send_unit_action civ3/net/senders.cpp
+	session mp/map_orders (55f79dbee)
+0x004742b0 mp_send_abandon_city civ3/net/senders.cpp
+	session mp/continental_rally_and_abandonment-a
+0x00474720 mp_send_city_rally civ3/net/senders.cpp
+	session mp/city_rally_and_mobilization-a
+0x004747f0 mp_send_sell_improvement civ3/ui/city_form_units.cpp
+	session mp/improvement_sale-a
+0x004748c0 mp_send_defensive_bombard civ3/net/senders.cpp
+	untested: attack a stack holding a defensive bombarder (Catapult or Artillery); sole call 0x004a574d in fighter_fight 0x004a53a0; kind 0x44
+0x00474990 mp_send_nuke civ3/net/senders.cpp
+	session mp/air_strikes (55f79dbee)
+0x00474a90 mp_send_missile_tile civ3/net/senders.cpp
+	untested: fire a Cruise Missile at an empty tile; sole call 0x005b4d8b in unit_cruise_missile 0x005b4bb0; kind 0x46
+0x00474b60 mp_send_missile_bombard civ3/net/senders.cpp
+	session mp/air_strikes (55f79dbee)
+0x00474c30 mp_send_interception civ3/net/senders.cpp
+	untested: fly a unit over a tile an enemy interceptor covers; sole call 0x005c717c in unit_try_flying_over_tile 0x005c68a0; kind 0x48
+0x00474d10 mp_send_air_bombard civ3/net/senders.cpp
+	session mp/air_bombardment-a
+0x00474e60 mp_send_clear_queue civ3/ui/city_form_units.cpp
+	session mp/clear_city_queue-a
+0x004750b0 mp_send_preferences civ3/net/senders.cpp
+	session mp/map_orders (55f79dbee)
+0x00475180 mp_send_wake_transported civ3/net/senders.cpp
+	session mp/transports (55f79dbee)
+0x00475240 mp_send_city_owner civ3/net/senders.cpp
+	session mp/city_capture (55f79dbee)
+0x00475750 mp_send_pillage civ3/net/senders.cpp
+	untested: Shift+P pillage on an improved tile outside a city; sole call 0x005b55d0 (unit_attack_tile 0x005b5280, host branch); kind 0x61
+0x00475830 mp_send_palace civ3/ui/palace_view.cpp
+	untested: network game, click a palace part to build it when the palace view offers an improvement; palace_view_click 0x0057ca4c after the MP test 0x0057ca1b-0x0057ca22
+0x00475b30 mp_send_spaceship_choice civ3/ui/advisor_spaceship.cpp
+	untested: network game, click a spaceship part slot and answer the switch-production popup; sole call 0x005a5106 in spaceship_screen_click after 0x0047b530 (0x005a50d7)
+0x00475d00 mp_send_end_deal_item civ3/net/senders.cpp
+	session mp/deals (55f79dbee)
+0x00475ec0 mp_request_end civ3/net/senders.cpp
+	session mp/lobby_input (55f79dbee)
+0x00475f70 mp_send_landmass_rally civ3/net/senders.cpp
+	session mp/continental_rally_and_abandonment-a
+0x00476040 mp_send_alliance_peace civ3/ui/diplomacy_deal.cpp
+	untested: network game, propose peace to an AI at war with you and have it accept; diplomacy_form_accept_deal 0x0051745f under is_multiplayer 0x00499fe0
+0x00476110 mp_send_rebase civ3/net/senders.cpp
+	session mp/map_orders (55f79dbee)
+0x00476fb0 mp_receive_unit civ3/net/received_units.cpp
+	unreachable: kind Unit made only by mp_send_unit, which returns unless Turnless (0x004708d1-0x004708d9); type 2 not startable (0x0048ace5, 0x004695e3)
+0x00477090 mp_receive_goals civ3/net/received_deals.cpp
+	session mp/research_goals-a
+0x00477260 mp_receive_go_to civ3/net/received_units.cpp
+	session mp/naval_go_to-a
+0x00477590 mp_receive_unit_set_state civ3/net/received_units.cpp
+	session mp/map_orders (55f79dbee)
+0x00477620 mp_receive_specialist_type civ3/net/received_cities.cpp
+	session mp/change_specialist-a
+0x00478190 mp_receive_unit_target civ3/net/received_units.cpp
+	session mp/map_orders (55f79dbee)
+0x00478250 mp_receive_unit_order civ3/net/received_units.cpp
+	session mp/map_orders (55f79dbee)
+0x00478350 mp_receive_city_citizens civ3/net/received_city_orders.cpp
+	session mp/domestic_draft-a
+0x004784d0 mp_receive_join civ3/net/received_units.cpp
+	session mp/map_orders (55f79dbee)
+0x004785c0 mp_receive_air_action civ3/net/received_combat.cpp
+	session mp/air_bombardment-a
+0x00478710 mp_receive_end_deals civ3/net/received_deals.cpp
+	session mp/deals (55f79dbee)
+0x004787e0 mp_receive_abandon_city civ3/net/received_players.cpp
+	session mp/continental_rally_and_abandonment-a
+0x00478890 mp_receive_defensive_bombard civ3/net/received_combat.cpp
+	untested: as mp_send_defensive_bombard (attack a stack with a defensive bombarder); kind 0x44 case 0x00470235, also 0x0046c6a5
+0x00478900 mp_receive_nuke civ3/net/received_units.cpp
+	session mp/air_strikes (55f79dbee)
+0x00478970 mp_receive_missile_tile civ3/net/received_combat.cpp
+	untested: as mp_send_missile_tile (Cruise Missile at an empty tile); kind 0x46 case 0x0047025f
+0x004789d0 mp_receive_interception civ3/net/received_combat.cpp
+	untested: as mp_send_interception (interception of a flying unit); kind 0x48 case 0x004702a6
+0x00478a40 mp_receive_intercepted civ3/net/received_combat.cpp
+	untested: interception of a Bomber flying over defended tiles; kind 0x49 case 0x004702bb, made only at 0x0046c8cd (mp_play_animations, action 6)
+0x00478ac0 mp_receive_air_bombard civ3/net/received_units.cpp
+	session mp/air_bombardment-a
+0x00478b30 mp_receive_airdrop civ3/net/received_combat.cpp
+	session mp/map_orders (55f79dbee)
+0x00478b80 mp_receive_queue_add civ3/net/received_players.cpp
+	untested: a human city reaches its Aqueduct limit, choose to add the Aqueduct to the queue; kind 0x4e case 0x004702fa, made only at 0x0046d9ae
+0x00478c00 mp_receive_clear_queue civ3/net/received_city_orders.cpp
+	session mp/clear_city_queue-a
+0x00478e80 mp_receive_preferences civ3/net/received_players.cpp
+	session mp/map_orders (55f79dbee)
+0x00478fe0 mp_receive_un_election civ3/net/received_un.cpp
+	session mp/un_vote (55f79dbee)
+0x00479370 mp_receive_un_vote civ3/net/received_un.cpp
+	session mp/un_vote (55f79dbee)
+0x00479b70 mp_receive_wake_transported civ3/net/received_players.cpp
+	session mp/transports (55f79dbee)
+0x00479be0 mp_receive_city_owner civ3/net/received_cities.cpp
+	session mp/city_capture (55f79dbee)
+0x00479da0 mp_receive_palace civ3/net/received_players.cpp
+	session mp/map_orders (55f79dbee)
+0x00479e00 mp_receive_pillage civ3/net/received_units.cpp
+	untested: as mp_send_pillage (Shift+P pillage); kind 0x61 case 0x0047044b
+0x0047a230 mp_receive_spaceship_choice civ3/net/received_city_orders.cpp
+	session mp/spaceship (55f79dbee)
+0x0047a4c0 mp_receive_end_deal_item civ3/net/received_deals.cpp
+	session mp/deals (55f79dbee)
+0x0047a510 mp_receive_request_end civ3/net/received_players.cpp
+	session mp/lobby_input (55f79dbee)
+0x0047a530 mp_receive_capture_city civ3/net/received_city_orders.cpp
+	session mp/city_capture (55f79dbee)
+0x0047a5f0 mp_receive_landmass_rally civ3/net/received_players.cpp
+	session mp/continental_rally_and_abandonment-a
+0x0047a640 mp_receive_alliance_peace civ3/net/received_deals.cpp
+	session mp/deals (55f79dbee)
+0x0047a670 mp_receive_rebase civ3/net/received_units.cpp
+	session mp/map_orders (55f79dbee)
+0x0047a870 player_ring_of civ3/ui/advisor_tree.cpp
+	folded: mp_send_goals reads Player::research_goals() directly; sole original call 0x004717ce
+0x0047a8f0 main_screen_set_debug_unit civ3/net/received_players.cpp
+	unreachable: only call 0x0046ff74, the receiver of mp_send_create_unit's kind; that sender's only call 0x004e74a6 exits for multiplayer at 0x004e742f
+0x0047a920 mp_goals_message_ring civ3/net/received_deals.cpp
+	folded: mp_receive_goals (civ3/net/received_deals.cpp) reads the typed ring; original calls 0x004770cf, 0x004770f9
+0x0047a990 mp_make_bombard_tile civ3/net/senders.cpp
+	folded: mp_play_animations (civ3/net/battles.cpp); original call 0x0046c4e4
+0x0047a9d0 mp_make_government civ3/net/senders.cpp
+	folded: mp_show_deferred_popup (civ3/net/deferred_popup.cpp); original call 0x0046d0fc
+0x0047aa00 mp_make_unit_action civ3/net/senders.cpp
+	untested: Shift+P pillage (command 0x10000008) on an improved tile outside a city; sole call 0x004715db in mp_send_unit_command 0x004714c0
+0x0047aa60 mp_make_despawn civ3/net/senders.cpp
+	folded: mp_play_animations (civ3/net/battles.cpp); original calls 0x0046c3d7, 0x0046c7e9, 0x0046c892
+0x0047aaa0 mp_make_capture civ3/net/senders.cpp
+	folded: mp_fight (civ3/net/battles.cpp); original call 0x00469ece
+0x0047afa0 mp_joining_run_address civ3/ui/mp_joining.cpp
+	unreachable: sole call 0x00486291 needs join flag 0x0091d096 set and command-line flag 0x00b42931 clear; writers 0x0054ffc0 (after 0x0054febc) and old GameSpy lobby callback 0x0047f351 (registered 0x0047f300, not used)
+0x0047b1b0 mp_joining_on_key civ3/ui/mp_joining.cpp
+	session mp/cancel_direct_join-b
+0x0047b1f0 mp_joining_on_button civ3/ui/mp_joining.cpp
+	session mp/cancel_direct_join-b
+0x0047b530 mp_layer_is_multiplayer civ3/net/layer_state.cpp
+	rule network/mp_layer_is_multiplayer/closing
+0x0047b780 mp_filters_load_background civ3/ui/mp_filters.cpp
+	session mp/lobby_filters-a
+0x0047b850 mp_filters_setup civ3/ui/mp_filters.cpp
+	session mp/lobby_filters-a
+0x0047beb0 mp_filters_run civ3/ui/mp_filters.cpp
+	session mp/lobby_filters-a
+0x0047bf00 mp_filters_draw civ3/ui/mp_filters.cpp
+	session mp/lobby_filters-a
+0x0047bf40 mp_filters_poll civ3/ui/mp_filters.cpp
+	session mp/lobby_filters-a
+0x0047bf60 mp_filters_on_key civ3/ui/mp_filters.cpp
+	session mp/lobby_filters-a
+0x0047bf90 mp_filters_draw_headings civ3/ui/mp_filters.cpp
+	session mp/lobby_filters-a
+0x0047c280 mp_filters_draw_boxes civ3/ui/mp_filters.cpp
+	session mp/lobby_filters-a
+0x0047ce10 mp_filters_on_mouse_move civ3/ui/mp_filters.cpp
+	session mp/lobby_filters-a
+0x0047d240 mp_filters_on_left_click civ3/ui/mp_filters.cpp
+	session mp/lobby_filters-a
+0x0047d580 mp_filters_apply civ3/ui/mp_filters.cpp
+	session mp/lobby_filters-a
+0x0047d740 mp_filters_ping_chosen civ3/ui/mp_filters.cpp
+	session mp/lobby_filters-a
+0x0047d780 mp_filters_on_button civ3/ui/mp_filters.cpp
+	session mp/lobby_filters-a
+0x0047dd70 mp_waiting_on_button civ3/ui/mp_waiting.cpp
+	session mp/map_orders (55f79dbee)
+0x00480e40 mp_lobby_on_key civ3/ui/mp_lobby.cpp
+	session mp/lobby_input (55f79dbee)
+0x004814b0 mp_lobby_on_double_click civ3/ui/mp_lobby.cpp
+	session mp/lobby_input (55f79dbee)
+0x00482920 mp_lobby_send_chat civ3/ui/mp_lobby.cpp
+	session mp/lobby_input (55f79dbee)
+0x00482a20 mp_lobby_on_scroll civ3/ui/mp_lobby.cpp
+	untested: move the lobby's chat or games list scroll bar; slot 0xe8 0x006670e8
+0x00482a80 mp_lobby_on_wheel civ3/ui/mp_lobby.cpp
+	session mp/lobby_input (55f79dbee)
+0x00483310 mp_lobby_change_nick civ3/ui/mp_lobby.cpp
+	session mp/lobby_input (55f79dbee)
+0x00483500 mp_lobby_sort civ3/ui/mp_lobby.cpp
+	session mp/lobby_input (55f79dbee)
+0x00483fe0 net_queue_delete civ3/net/net_queue.cpp
+	unreachable: deleting slot 0x006672fc only; the one queue is mp_object's member at 0x216c, made 0x00468131, ended 0x00468305; vtable set only at 0x00483fbf, 0x00484000
+0x004845c0 net_queue_remove civ3/net/mp_queries.cpp
+	unreachable: sole call 0x0046f843 (mp_forget_city) needs queued kind 0x2e, made only by mp_send_city, which returns unless Turnless (0x00470bf7)
+0x004847f0 mp_player_record_swap civ3/ui/mp_setup_session.cpp
+	session mp/lobby_input (55f79dbee)
+0x00484830 mp_player_record_reset civ3/net/multiplayer.cpp
+	folded: the setup sender (civ3/net/setup_senders.cpp) fills the record; original calls 0x0048fb69 and 0x004976dc (GameSpy staging, not entered: 0x005502c4)
+0x0048d200 mp_session_right_up civ3/ui/mp_setup_input.cpp
+	session mp/staging_modes (55f79dbee)
+0x0048dd40 mp_session_take_loaded_players civ3/ui/mp_setup_pickers.cpp
+	untested: hotseat or PBEM from the main menu, Game Mode Load Game, load a hotseat or PBEM save; mp_setup_slot_chosen 0x00485645, mp_session_settings_changed 0x0048fcdc
+0x0048e450 mp_session_rules_hit civ3/ui/mp_setup_input.cpp
+	session mp/lobby_input (55f79dbee)
+0x00491590 mp_session_remove_player civ3/net/setup_records.cpp
+	session mp/staging_departure-a
+0x00491be0 mp_session_player_left civ3/net/setup_senders.cpp
+	session mp/staging_departure-b
+0x004931b0 mp_session_scrolled civ3/ui/mp_setup_input.cpp
+	session mp/lobby_input (55f79dbee)
+0x00493210 mp_session_wheel civ3/ui/mp_setup_input.cpp
+	session mp/lobby_input (55f79dbee)
+0x00493480 mp_send_rules_file civ3/net/transfers.cpp
+	unreachable: sole call 0x0048f8f5 (mp_send_records, one caller 0x0048ba36, mode 1); mode 1 returns at 0x0048f80f while 0x00990f80 is zero, set only in mode 2 (0x0048f7fe)
+0x00493730 mp_receive_rules_file civ3/net/transfers.cpp
+	unreachable: sole call 0x00490cff on kind 0x4c, whose only sender is mp_send_rules_file (unreachable)
+0x00493e10 mp_records_take_leaders civ3/net/setup_records.cpp
+	session mp/staging_modes (55f79dbee)
+0x00493ea0 mp_session_take_leader_civs civ3/net/setup_records.cpp
+	session mp/staging_modes (55f79dbee)
+0x00494050 mp_setup_take_difficulty civ3/net/setup_records.cpp
+	session mp/staging_modes (55f79dbee)
+0x00495870 mp_waiting_popup_destruct civ3/ui/mp_setup_start.cpp
+	unreachable: called only by the deleting dtor 0x00495a53 and unwind funclet 0x0065899b; the start destroys its popup inline
+0x00495a50 mp_waiting_popup_delete civ3/ui/mp_setup_start.cpp
+	unreachable: only slot 0x00667378 and surface thunk 0x00495f76; the one popup is the start's frame local, never deleted through either
+0x00495f70 mp_waiting_popup_surface_delete civ3/ui/mp_setup_start.cpp
+	unreachable: only surface slot 0x00667370; the one popup is the start's frame local, never deleted through it
+0x004961d0 mp_session_delete_from_surface civ3/ui/mp_setup_session.cpp
+	unreachable: only surface slot 0x00667534; static 0x0091c3c8 (sole ctor call 0x00484625), registered shutdown 0x00484645 runs the ordinary dtor
+0x004966d0 mp_session_delete civ3/ui/mp_setup_session.cpp
+	unreachable: only slot 0x00667540; static 0x0091c3c8 (sole ctor call 0x00484625), registered shutdown 0x00484645 runs the ordinary dtor
+0x0049af60 mp_connect_ip civ3/net/layer.cpp
+	unreachable: sole call 0x0047afc2, the numeric-address setup route, entered only from the old GameSpy lobby callback; Direct IP uses the string-address route
+0x0049bda0 voice_transmit_start civ3/net/layer_state.cpp
+	session mp/cancel_direct_join-a
+0x0049c600 mp_cancel_connect civ3/net/layer.cpp
+	session mp/cancel_direct_join-b
+0x0049d240 advisors_refresh civ3/ui/advisors_form.cpp
+	rule ui_screens/advisors_refresh/f5_culture_page
+0x0049d850 advisors_right_up civ3/ui/advisors_form.cpp
+	rule ui_screens/advisors_right_up/passed_to_culture_page
+0x0049dfa0 advisors_delete civ3/ui/advisors_form.cpp
+	unreachable: only slot 0x006688b8; static 0x9afd98 (ctor 0x0049ca45), shutdown 0x0049ca60 runs the ordinary dtor
+0x0049e820 advisors_surface_delete civ3/ui/advisors_form.cpp
+	unreachable: only surface slot 0x006688ac; static 0x9afd98 (ctor 0x0049ca45), shutdown 0x0049ca60 runs the ordinary dtor
+0x0049f360 game_popup_draw_title civ3/ui/game_popup_slots.cpp
+	unreachable: hook +0x56c installed only at 0x0049f446 after popup_reset cleared the child bit; window_create's form_reset overwrites it (0x0060200f), so form_draw_frame_parts stops at 0x00602b39/0x00602b40/0x00602be2
+0x0049fd70 notice_popup_delete civ3/ui/game_popup_slots.cpp
+	unreachable: only slot 0x00668a40; static 0x9b4e68 (ctor 0x0049e8f5), shutdown 0x0049e910 runs the ordinary dtor
+0x004a0080 notice_popup_surface_delete civ3/ui/game_popup_slots.cpp
+	unreachable: only surface slot 0x00668a38; static 0x9b4e68 (ctor 0x0049e8f5), shutdown 0x0049e910 runs the ordinary dtor
+0x004a0940 file_window_make_scroll_bar civ3/ui/file_window.cpp
+	unreachable: only slot 0x20 0x00668c28; dispatched only at 0x00426f3e and 0x00619970, both behind flag 0x40; the browser gets 0x80020 (0x004a02f4)
+0x004a0a00 file_window_surface_delete civ3/ui/file_window.cpp
+	unreachable: only surface slot 0x00668c00; file windows are stack locals of Save 0x005923be and Load 0x00592dd1, torn down inline
+0x004a0bb0 file_browser_delete civ3/ui/file_window.cpp
+	unreachable: only slot 0x00668d78; browser is file-window member +0x674 (0x004a0140), teardown restores the table and calls cleanup directly (0x0059281d/0x0059283b)
+0x004a0c00 file_window_list_slot_e4 civ3/ui/file_window.cpp
+	unreachable: only slot 0xe4 0x00668cec; file form made with flags 0 (0x004a01e6), its bar created only at 0x004a0989 in unreachable 0x004a0940
+0x004a0c20 file_window_list_slot_e8 civ3/ui/file_window.cpp
+	unreachable: only slot 0xe8 0x00668cf0; file form made with flags 0 (0x004a01e6), its bar created only at 0x004a0989 in unreachable 0x004a0940
+0x004a0c40 file_window_delete civ3/ui/file_window.cpp
+	unreachable: form slot 0x00668c08 and surface thunk 0x004a0a06; file windows are stack locals of Save 0x005923be and Load 0x00592dd1, torn down inline
+0x004a0c60 file_window_destruct civ3/ui/file_window.cpp
+	unreachable: called at 0x004a0c43 (unused deleting entry) and unwind funclets 0x00660e01, 0x00660fb1; guest ends on a throw before funclets run
+0x004a85b0 campaign_entry_assign civ3/game/campaign_entries.cpp
+	session mp/directip (Clang coverage, 9258a20cf)
+0x004a8c60 campaign_record_delete civ3/game/campaign_entries.cpp
+	unreachable: slot 0x00668dac; static receiver 0x009b9c08, ctor 0x004a8455, shutdown 0x004a8470 ends it in place
+0x004a9cb0 campaign_screen_delete civ3/game/object_lifetimes.cpp
+	unreachable: slot 0x00668dd8; sole ctor call 0x004a8425 on static 0x009b9c40; shutdown 0x004a8445 calls the plain destructor
+0x004aa350 campaign_screen_key_down civ3/ui/campaign_screen.cpp
+	session sp/campaign_keyboard
+0x004aaa40 campaign_chosen civ3/ui/front_end.cpp
+	rule ui_lists/campaign_chosen/mesopotamia
+0x004aaba0 campaign_screen_list_chosen civ3/ui/campaign_screen.cpp
+	unreachable: only slot 0x10c 0x00668ee4, invoked by list selection 0x00618848 on the list's parent; campaign screen's children are buttons (0x004a9fe5, 0x004aa0bf, 0x004aa12e), no list box
+0x004aaed0 campaign_entries_size civ3/game/campaign_entries.cpp
+	folded: CampaignRecord::size() and resize's local vector_size (civ3/game/campaign_entries.cpp, hall_of_fame.cpp); original calls 0x004a8b9e-0x004a8bc9, 0x004a9365, 0x004a95ed-0x004a9618, 0x004aaca3, 0x004aad4a
+0x004ab450 campaign_entries_construct_range civ3/game/campaign_entries.cpp
+	folded: campaign entries insert's local construct_range (civ3/game/campaign_entries.cpp); sole original caller resize 0x004aac00
+0x004ab490 campaign_entries_construct_n civ3/game/campaign_entries.cpp
+	folded: campaign entries insert's local construct_n (civ3/game/campaign_entries.cpp); sole original caller resize 0x004aac00
+0x004ab4c0 campaign_entries_fill civ3/game/campaign_entries.cpp
+	folded: campaign entries insert's local fill (civ3/game/campaign_entries.cpp); sole original caller resize 0x004aac00
+0x004ab5c0 campaign_entries_copy_backward civ3/game/campaign_entries.cpp
+	folded: campaign entries insert's local copy_back (civ3/game/campaign_entries.cpp); sole original caller resize 0x004aac00
+0x004ab7a0 campaign_entry_construct_copy civ3/game/campaign_entries.cpp
+	folded: campaign entries insert, construct_range and construct_n via local construct_copy (civ3/game/campaign_entries.cpp); original calls 0x004aafb1-0x004ab1c6, 0x004ab465, 0x004ab4a5
+0x004ab880 dataio_delete civ3/game/object_lifetimes.cpp
+	unreachable: only ref slot 0 of 0x00668f48; table stores 0x004fcb2c, 0x004fcb50, 0x004ab7dc are each replaced (e.g. 0x004ab86a) before any delete
+0x004ab8a0 campaign_screen_part_delete civ3/game/object_lifetimes.cpp
+	unreachable: slot 0x00668dcc, jumps to 0x004ab8a6; sole ctor 0x004a8425 on static 0x009b9c40, shutdown 0x004a8445 plain destructor
+0x004ab900 citizen_art_load_heads civ3/ui/scenario_art.cpp
+	session mp/directip (Clang coverage, 9258a20cf)
+0x004ac2f0 citizen_art_delete civ3/game/object_lifetimes.cpp
+	unreachable: only slot 0x00668f68; sole ctor 0x004ab8d5 on static 0x009bcb40; exit callback 0x004ab8f0 runs in-place destructor
+0x004ac820 city_base_delete civ3/game/object_lifetimes.cpp
+	unreachable: slots 0x00668fa8, 0x00668fa0 (thunk 0x004c2333); base ctor calls 0x005664ae, 0x0056bd23, 0x005908b2 install concrete tables at once
+0x004b40d0 city_disease_popup civ3/game/city_disasters.cpp
+	rule remaining/city_disease_popup/diseased_ok
+0x004bb340 city_nationals_share civ3/game/citizens.cpp
+	rule city/city_nationals_share/all_foreign
+0x004c1e90 int_uninitialized_copy civ3/game/int_vector.cpp
+	session (original build) sp/benchmark
+0x004c1ec0 int_uninitialized_fill civ3/game/int_vector.cpp
+	folded: Ints::resize's local fill (civ3/game/int_vector.cpp) and the animator's shrink; original calls 0x004ef8b3, 0x004ef940, 0x0052cb83, 0x0052cc11, 0x0057680b, 0x0057689c
+0x004c1ef0 list_item_destruct civ3/game/object_lifetimes.cpp
+	unreachable: only original callers are unwind funclets 0x00659958, 0x00659a28, 0x0065a063, 0x00661de8 and 9 more; guest throws end the process
+0x004c1f00 list_item_delete civ3/game/object_lifetimes.cpp
+	unreachable: only slot 0x00669058; every base store (e.g. 0x004bc0fe, 0x004c2169, 0x005e0ebc) is replaced by the concrete table before use
+0x004c1fd0 citizens_list_destruct civ3/game/object_lifetimes.cpp
+	unreachable: only callers unwind funclets 0x00659979, 0x00659a5d; guest throws end the process
+0x004c2240 citizens_list_delete civ3/game/object_lifetimes.cpp
+	unreachable: only slot 0x00669040 (installed 0x004ac619); city destructor ends the member inline 0x004ac905
+0x004c23f0 city_buildings_destruct civ3/game/object_lifetimes.cpp
+	unreachable: called only by its deleting entry and unwind funclets 0x0065996b, 0x00659a4f
+0x004c24c0 city_buildings_delete civ3/game/object_lifetimes.cpp
+	unreachable: only slot 0x00669044 (installed 0x004ac5e8); city destructor ends the member inline 0x004ac995
+0x004c24e0 city_population_destruct civ3/game/object_lifetimes.cpp
+	unreachable: called only by its deleting entry and unwind funclets 0x00659987, 0x00659a6b
+0x004c2540 city_population_delete civ3/game/object_lifetimes.cpp
+	unreachable: only slot 0x0066902c (installed 0x004ac65a); city destructor ends the member inline 0x004ac8ed
+0x004c3d40 map_renderer_draw_waterfall civ3/ui/map_renderer.cpp
+	unreachable: only slot +0x10c 0x0066a614; the +0x10c dispatches (0x005d2328, 0x005d93e7, 0x005e9fc4, 0x005fb3e9, 0x00618848) take Tile, sound or Window receivers
+0x004c4500 map_renderer_draw_craters civ3/ui/map_renderer.cpp
+	rule ui_misc/map_renderer_draw_craters/bombarded
+0x004c7a70 map_renderer_free_resource_sprites civ3/ui/map_renderer.cpp
+	unreachable: one call 0x005dc3cf in map_destruct, reached only through the unused deleting entries of the scenario's embedded map; scenario teardown frees the sprites inline
+0x004c7ac0 map_renderer_delete civ3/ui/map_renderer.cpp
+	unreachable: only slot 0x0066a514; sole renderer is Map+0x234 (0x005d89fd) of the static scenario, destroyed directly at 0x004c953c
+0x004c8040 map_renderer_base_destruct civ3/ui/map_renderer.cpp
+	unreachable: callers are map_renderer_base_delete (0x005f4493, unreachable) and unwind funclets 0x0065a250, 0x0065a720, 0x0066254f (unwind maps 0x006763f4, 0x006765e8, 0x0067c92c), which run only while an exception unwinds; the only throws are the range-error builders, with no catch site (as string_assign); 0x0047314e is an immediate 0x4c80
+0x004c80d0 leader_art_delete civ3/ui/leader_art.cpp
+	unreachable: only slot 0x0066a630; receivers are Diplomacy Form and Player Setup members (0x005045a7, 0x005813c0), ended in place at 0x0050484c, 0x00581699
+0x004c9340 scenario_base_destruct civ3/game/scenario_life.cpp
+	unreachable: called only by unused base deleting entry 0x004c94c3 and unwind funclets 0x0065ac83, 0x0065acd3; static Scenario ends via 0x004c9500
+0x004c9450 biq_rules_scalar_deleting_destructor civ3/game/biq/game_rules.cpp
+	unreachable: slot 0x0066a650 of the embedded rules at Scenario+0x3cdc; teardown ends it inline (0x004c9614, 0x004c9382)
+0x004c94c0 scenario_base_delete civ3/game/scenario_life.cpp
+	unreachable: slot 0x0066a654; base invoked only by ctor 0x004c92ed; sole scenario ctor 0x004c8d75 on static 0x009c3508
+0x004c94e0 scenario_delete civ3/game/scenario_life.cpp
+	unreachable: slot 0x0066a63c; sole ctor 0x004c8d75 on static 0x009c3508; shutdown jumps to the destructor 0x004c8d95
+0x004c96b0 landmass_list_destruct civ3/game/map_life.cpp
+	unreachable: called from map_destruct 0x005dc8cb (unreachable) and unwind jumps 0x0065ad12, 0x006622bf, 0x0066254a
+0x004c9720 landmass_list_delete civ3/game/map_life.cpp
+	unreachable: slot 0x0066a668 on embedded Map+0x218 (0x005d89ca); map teardown ends it inline
+0x004c9820 resource_pedia_section civ3/ui/civilopedia_goods.cpp
+	rule ui_lists/resource_pedia_section/resource_0
+0x004d6e50 civilopedia_invalid_page civ3/ui/civilopedia_entry.cpp
+	untested: scenario whose Civilopedia lists a game-concept key with no section (or a section starting with #), then follow a link to it; page slot 0x0066afd8 via civilopedia_paint 0x004cc509, entry made 0x004ca5cb
+0x004d7110 civilopedia_invalid_picture civ3/ui/civilopedia_entry.cpp
+	unreachable: picture slot 0x0066afe0; slot 0xc in 0x004c9000-0x004d7fff is dispatched only on the nine page receivers (0x004ce18f ... 0x004d6010) and civilization records (0x004cb297, 0x004cb350)
+0x004d7150 civilopedia_invalid_icon civ3/ui/civilopedia_entry.cpp
+	unreachable: icon slot 0x0066afe4; 0x004cb459 keeps kind 0x10 out of the link table and no section mask (0x004c9ee6-0x004ca46f) has bit 16; link slot 0x0066afdc adds no node
+0x004d73e0 civilopedia_delete_from_surface civ3/ui/civilopedia_form.cpp
+	unreachable: only surface slot 0x0066b09c; static 0x009e85f0 (ctor 0x004c97a5), exit callback 0x004c97c0 runs the ordinary dtor
+0x004d77c0 civilopedia_delete civ3/ui/civilopedia_form.cpp
+	unreachable: only slot 0x0066b0a8 and thunk 0x004d73e6; static 0x009e85f0 (ctor 0x004c97a5), exit callback 0x004c97c0 runs the ordinary dtor
+0x004d7ad0 right_click_menu_delete civ3/ui/main_screen_slots.cpp
+	unreachable: only slot 0x0066b240; static 0x009f6530 (ctor 0x004d7a45), shutdown 0x004d7a60 runs the ordinary dtor
+0x004d7ba0 right_click_menu_flip_scroll civ3/ui/main_screen_slots.cpp
+	untested: network game, right-click a tile whose menu has more than 42 items, press Shift while it is open; mp_key_down 0x0046a476 needs paged byte 0x009f86ec (set 0x004d7b2e)
+0x004da120 main_screen_confirm_population_unit civ3/ui/main_screen.cpp
+	rule ui_misc/main_screen_confirm_population_unit/abandon
+0x004df330 main_screen_delete civ3/ui/main_screen_slots.cpp
+	unreachable: only slot 0x0066b3d8 and thunks (slots 0x0066b3d0, 0x0066b3b0); static 0x009f8700 (ctor 0x004d77e5), exit callback runs the ordinary dtor 0x004d7805
+0x004df5d0 main_screen_end_mode civ3/ui/main_screen_slots.cpp
+	rule remaining/main_screen_end_mode/rebase_mode
+0x004dfab0 main_screen_skip_units civ3/ui/main_screen_view.cpp
+	rule ui_misc/main_screen_skip_units/player_1_untouched
+0x004e3210 main_screen_debug_start civ3/ui/main_screen_start.cpp
+	rule ui_misc/main_screen_debug_start/single_player
+0x004e3370 main_screen_choose_player civ3/ui/main_screen.cpp
+	rule ui_misc/main_screen_choose_player/next_player
+0x004e3680 main_screen_debug_key civ3/ui/main_screen.cpp
+	rule ui_misc/main_screen_debug_key/escape
+0x004e6cb0 main_screen_create_unit civ3/ui/main_screen_actions.cpp
+	rule ui_misc/main_screen_create_unit/at_capital
+0x004e7b90 menu_unit_item_assign civ3/ui/menu_unit_items.cpp
+	folded: the group menu's copy_item (civ3/ui/menu_unit_items.cpp); original calls 0x004e8c5d, 0x004e8c74, 0x004ed5cd, 0x004edae0, 0x004edb44, 0x004edb5d
+0x004eb960 main_screen_record_size civ3/ui/main_screen_slots.cpp
+	session (original build) sp/hotseat
+0x004edea0 right_click_menu_part_delete civ3/ui/main_screen_slots.cpp
+	unreachable: only surface slot 0x0066b238 (tail jump 0x004edea6); static 0x009f6530 (ctor 0x004d7a45), shutdown 0x004d7a60 runs the ordinary dtor
+0x004edeb0 main_screen_part_delete civ3/ui/main_screen_slots.cpp
+	unreachable: only surface slot 0x0066b3d0; static main screen 0x009f8700 (ctor 0x004d77e5), exit callback runs the ordinary dtor 0x004d7805
+0x004edec0 main_screen_dataio_delete civ3/ui/main_screen_slots.cpp
+	unreachable: only DataIO slot 0x0066b3b0 (installed 0x004df1f9, 0x004df398); static main screen 0x009f8700 (ctor 0x004d77e5), shutdown 0x004d7800 tears it down in place
+0x004ee3e0 main_gui_delete_from_surface civ3/ui/main_gui.cpp
+	unreachable: only surface slot 0x0066b564; main GUI is main-screen member +0x5450 (ctor 0x004df177), ordinary dtor 0x004df475
+0x004ee400 main_gui_delete civ3/ui/main_gui.cpp
+	unreachable: only slot 0x0066b570 and thunk 0x004ee3e6; main GUI is main-screen member +0x5450 (ctor 0x004df177), ordinary dtor 0x004df475
+0x004ee420 progress_window_destruct civ3/ui/main_screen_ends.cpp
+	unreachable: original deleting entry calls it via 0x0062c9f3 (the hand-written one calls form_destruct directly); other jumps 0x0065c71b, 0x0065f563 are unwind funclets
+0x004ee530 map_message_delete civ3/ui/main_screen_ends.cpp
+	unreachable: only slot 0x0066b6e0; receivers are 50 inline messages at MainScreen+0x590 (vector ctor 0x004df127 with the in-place dtor), ended at 0x004df4aa
+0x004ee560 current_unit_holder_delete civ3/ui/main_screen.cpp
+	unreachable: only slot 0x0066b548; holder is main-screen member +0x4d70, built and ended in place (0x004df12c, 0x004df4bd)
+0x004f1990 victory_screen_destruct civ3/game/victory.cpp
+	unreachable: called only from deleting entry 0x004f1b23 and unwind funclet 0x0065caa9; game_end's local screen ended inline (0x004f18fa)
+0x004f1a60 rank_view_destruct civ3/ui/rank_view.cpp
+	unreachable: ranking is a local of game_end (0x004f15bd) ended inline; other refs are the unused deleting entry (0x004f1b43) and funclet 0x0065cb0f
+0x004f1b20 victory_screen_delete civ3/game/victory.cpp
+	unreachable: tables 0x0066b888, 0x0066b870 installed only on game_end's stack local (0x004f14b2, 0x004f14bd), ended inline
+0x004f5160 mp_world_turn civ3/net/received_step.cpp
+	unreachable: sole call 0x00476683, taken only when type 0x00990390 == 2 (0x0047647c-0x0047648c); type 2 not startable (0x0048ace5, 0x004695e3)
+0x004f72e0 lava_out_of_range civ3/game/int_vector.cpp
+	unreachable: both calls in world_climate's loop over a vector resized to 3 (0x004f44f0); checks 0x004f4503, 0x004f72c7 skip the throw
+0x004f73d0 victory_screen_part_delete civ3/game/victory.cpp
+	unreachable: part slot of game_end's stack-local Victory screen (0x004f14b2, 0x004f14bd), ended inline
+0x004f7650 credits_entry_destruct civ3/ui/credits.cpp
+	unreachable: one call 0x004f761e behind a non-null head test (0x004f7602-0x004f760a) in credits_free, called only at 0x004f77f1 right after the head is cleared (0x004f77eb)
+0x004f8970 credits_key civ3/ui/credits.cpp
+	session sp/title_controls
+0x004f89a0 credits_command civ3/ui/credits.cpp
+	session sp/title_controls
+0x004fb2f0 culture_advisor_select_city civ3/ui/advisor_culture.cpp
+	rule ui_screens/culture_advisor_select_city/domestic_row_2
+0x004fb860 culture_advisor_right_up civ3/ui/advisor_culture.cpp
+	rule ui_screens/culture_advisor_right_up/building_page
+0x004fbc50 culture_advisor_wheel civ3/ui/advisor_culture.cpp
+	rule ui_screens/culture_advisor_wheel/buildings_down_at_end
+0x004fbcf0 culture_advisor_double_click civ3/ui/advisor_culture.cpp
+	rule ui_screens/culture_advisor_double_click/city_row_opens_city_screen
+0x004fc4a0 culture_advisor_delete_from_surface civ3/ui/advisor_culture.cpp
+	unreachable: only surface slot 0x0066bbb8; static 0xa2a7f0 (ctor 0x004f8fd5), shutdown 0x004f8ff0 runs the ordinary dtor
+0x004fc4b0 advisor_surface_delete civ3/ui/advisor_base.cpp
+	unreachable: only base surface slot 0x0066bd58; every advisor ctor replaces the base tables (e.g. 0x004f90dc, 0x0051f71c, 0x00533bac, 0x005740d9, 0x005a30e0, 0x005a9fa7, 0x005ab3e3)
+0x004fc5b0 culture_date_after civ3/ui/advisor_culture.cpp
+	session sp/commands (Clang coverage, 9258a20cf)
+0x004fc6a0 advisor_may_close civ3/ui/advisor_base.cpp
+	unreachable: only in tables 0x0066edb8 (static ScienceAdvisor), 0x0066c8e0 (unused form), 0x0066bed8 (base); playable advisors replace the base table before dispatch (0x0049d2c9, 0x0049e87f)
+0x004fc6b0 advisor_shows_itself civ3/ui/advisor_base.cpp
+	unreachable: only base Advisor slot 0x0066bedc and unused form 0x0066c8e4; base table replaced by every advisor ctor, unused form 0x00a463a0 never opened (refs only 0x0052bc40, 0x0052bc60)
+0x004fc710 advisor_reset civ3/ui/advisor_base.cpp
+	unreachable: only base Advisor slot 0x0066bee4 and unused form 0x0066c8ec; base table replaced by every advisor ctor, unused form 0x00a463a0 never opened
+0x004fc730 advisor_destruct civ3/ui/advisor_base.cpp
+	unreachable: called from the unused base deleting entry and unwind funclets (0x0065d4e8 ... 0x00661ae0); concrete screens end the base through destruct_advisor_base
+0x004fc790 advisor_delete civ3/ui/advisor_base.cpp
+	unreachable: only base slot 0x0066bd60 and thunk 0x004fc4b6; every advisor ctor replaces the base tables (e.g. 0x004f90dc, 0x0051f71c, 0x00533bac, 0x005740d9)
+0x004fca50 culture_advisor_keeps_art civ3/ui/advisor_culture.cpp
+	unreachable: only slot +0x174 0x0066bd34; Window +0x174 dispatches (0x006064ef, 0x006065c5, 0x006066a0, 0x00606772) need companion +0x15c, which every create passes as 0
+		other +0x174 dispatches 0x00612af5, 0x00613943 take a popup
+0x004fca60 culture_advisor_delete civ3/ui/advisor_culture.cpp
+	unreachable: only slot 0x0066bbc0; static 0xa2a7f0 (ctor 0x004f8fd5), shutdown 0x004f8ff0 runs the ordinary dtor
+0x004fcc10 dataio_fail civ3/engine/dataio.cpp
+	rule scenario/date_copy_record/wrong_tag_keeps_date
+0x004fcd40 demographics_delete civ3/ui/advisor_demographics.cpp
+	unreachable: only slot 0x0066bf10; static 0xa32bd0 (ctor 0x004fccb5), shutdown 0x004fccd0 runs the ordinary dtor
+0x005007a0 demographics_surface_delete civ3/ui/advisor_demographics.cpp
+	unreachable: only surface slot 0x0066bf04; static 0xa32bd0 (ctor 0x004fccb5), shutdown 0x004fccd0 runs the ordinary dtor
+0x00501390 player_capitals_share_landmass civ3/ui/diplomacy_deal.cpp
+	rule ui_lists/player_capitals_share_landmass/iroquois_growth_limit_player_2
+0x00504670 diplomacy_form_delete civ3/ui/diplomacy_window.cpp
+	unreachable: only slot 0x0066c0d8 and thunk 0x0051c996; static 0x00a35200 (ctor 0x00504425), exit callback 0x00504440 runs the ordinary dtor
+0x00517150 diplomacy_form_end_meeting civ3/ui/diplomacy_window.cpp, civ3/ui/diplomacy_form.cpp, civ3/ui/diplomacy_click.cpp
+	session sp/tradewar (Clang coverage, 9258a20cf)
+0x0051b270 diplomacy_form_show_drawn civ3/ui/diplomacy_window.cpp
+	session mp/directip (Clang coverage, 9258a20cf)
+0x0051b930 diplomacy_form_withdraw_mutual civ3/ui/diplomacy_network.cpp
+	rule ui_lists/diplomacy_form_withdraw_mutual/other_withdraws_peace
+0x0051bc80 diplomacy_form_receive_clear civ3/ui/diplomacy_network.cpp
+	rule ui_lists/diplomacy_form_receive_clear/other_clears
+0x0051c060 diplomacy_form_receive_withdraw civ3/ui/diplomacy_network.cpp
+	rule ui_lists/diplomacy_form_receive_withdraw/index_past_the_offers
+0x0051c6b0 diplomacy_form_clear_deal civ3/ui/diplomacy_network.cpp
+	rule ui_lists/diplomacy_form_clear_deal/in_meeting
+0x0051c8f0 message_list_delete civ3/ui/diplomacy_window.cpp
+	unreachable: only slot 0x0066c24c; list embedded at diplomacy form +0x1380 (table 0x005044b2), torn down in place 0x0050494c
+0x0051c990 diplomacy_form_surface_delete civ3/ui/diplomacy_window.cpp
+	unreachable: only surface slot 0x0066c0d0; static 0x00a35200 (ctor 0x00504425), exit callback 0x00504440 runs the ordinary dtor
+0x00522b40 domestic_advisor_delete_from_surface civ3/ui/advisor_domestic.cpp
+	unreachable: only surface slot 0x0066c264; static 0xa38c18 (ctor 0x0051cb05), shutdown 0x0051cb20 runs the ordinary dtor
+0x00522d80 domestic_advisor_keeps_art civ3/ui/advisor_domestic.cpp
+	unreachable: only slot +0x174 0x0066c3e4; Window +0x174 dispatches (0x006064ef, 0x006065c5, 0x006066a0, 0x00606772) need companion +0x15c, which every create passes as 0
+		other +0x174 dispatches 0x00612af5, 0x00613943 take a popup
+0x00522d90 domestic_advisor_delete civ3/ui/advisor_domestic.cpp
+	unreachable: only slot 0x0066c270; static 0xa38c18 (ctor 0x0051cb05), shutdown 0x0051cb20 runs the ordinary dtor
+0x00522f30 era_splash_delete civ3/ui/era_splash.cpp
+	unreachable: only slot 0x0066c418 and thunk 0x00523e36; static 0x00a40820 (ctor 0x00522db5), exit callback runs the ordinary dtor 0x00522dd5
+0x00523e30 era_splash_delete_from_surface civ3/ui/era_splash.cpp
+	unreachable: only surface slot 0x0066c410; static 0x00a40820 (ctor 0x00522db5), exit callback runs the ordinary dtor 0x00522dd5
+0x0052b210 espionage_screen_scrolled civ3/ui/advisor_espionage.cpp
+	rule ui_screens/espionage_screen_scrolled/arrow_down
+0x0052b230 espionage_screen_on_wheel civ3/ui/advisor_espionage.cpp
+	rule ui_screens/espionage_screen_on_wheel/cities_down
+0x0052bae0 espionage_screen_base_delete civ3/ui/advisor_espionage.cpp
+	unreachable: only surface slot 0x0066c5d8; static 0x00a422f8 (ctor 0x00528d80), exit callback 0x00528da0 jumps to the ordinary dtor 0x00528db0
+0x0052bc20 espionage_screen_delete civ3/ui/advisor_espionage.cpp
+	unreachable: only slot 0x0066c5e0 and thunk 0x0052bae6; static 0x00a422f8 (ctor 0x00528d80), exit callback 0x00528da0 jumps to the ordinary dtor 0x00528db0
+0x0052bcd0 unused_form_delete_from_surface civ3/ui/screen_statics.cpp
+	unreachable: only surface slot 0x0066c760; static 0xa463a0 (ctor 0x0052bc45), shutdown 0x0052bc60 runs the ordinary dtor
+0x0052bce0 screen_no_advisor civ3/ui/advisor_base.cpp
+	unreachable: only in the static ScienceAdvisor table (0x0066edb0) and the unused form's (0x0066c8d8); neither static (0x00c8e860, 0x00a463a0) is referenced beyond its startup and shutdown
+0x0052bd60 unused_form_draw civ3/ui/screen_statics.cpp
+	unreachable: only paint slot 0x0066c7c0; static 0x00a463a0 referenced only at 0x0052bc40, 0x0052bc60, never created as a window
+0x0052bda0 unused_form_delete civ3/ui/screen_statics.cpp
+	unreachable: only slot 0x0066c768; static 0xa463a0 (ctor 0x0052bc45), shutdown 0x0052bc60 runs the ordinary dtor
+0x0052c9e0 path_finder_scalar_deleting_destructor civ3/game/trade_net.cpp
+	unreachable: slot 0x0066c8f8 on static 0x00a46958; table stores 0x0052bdc7, 0x0052bdf0
+0x0052d290 flavor_destruct civ3/game/biq/flavor.cpp
+	rule engine/flavor_destruct/read_six_destroys_seventh
+0x0052d8d0 flavor_vector_size civ3/game/biq/flavor.cpp
+	folded: flavour reset's resize_flavors via local vector_size (civ3/game/biq/flavor.cpp); original calls 0x0052cff2, 0x0052d005, 0x0052d01b
+0x0052dcc0 flavor_vector_erase civ3/game/biq/flavor.cpp
+	rule engine/flavor_vector_erase/read_fewer_than_seven
+0x0052e060 int_construct civ3/game/int_vector.cpp
+	session (original build) sp/spyexpose
+0x0052e080 int_vector_assign civ3/game/int_vector.cpp
+	unreachable: 8 direct calls (0x0052dc25, 0x0052dc84, 0x0052dd1d, 0x00576c85, 0x00577021, 0x005770b3, 0x005770e8, 0x00577141), each skipped
+		since all callers insert at or erase through the end (0x0052dad6, 0x0052dcd4, 0x00576c7e, 0x00576f9a, 0x0057712f)
+0x0052ed60 foreign_advisor_draw_triangle civ3/ui/advisor_foreign.cpp
+	rule ui_screens/foreign_advisor_draw_triangle/alliance_lines
+0x00533ea0 foreign_advisor_delete civ3/ui/advisor_foreign.cpp
+	unreachable: only slot 0x0066c930; static 0xa46980 (ctor 0x0052e205), shutdown 0x0052e220 runs the ordinary dtor
+0x00534120 foreign_advisor_count_crossing civ3/ui/advisor_foreign.cpp
+	rule ui_screens/foreign_advisor_draw_triangle/embargo_lines
+0x005345a0 foreign_advisor_knows_triple civ3/ui/advisor_foreign.cpp
+	rule ui_screens/foreign_advisor_knows_triple/alliance_triple
+0x00535aa0 foreign_advisor_scrolled civ3/ui/advisor_foreign.cpp
+	rule ui_screens/foreign_advisor_scrolled/arrow_down
+0x00535ac0 foreign_advisor_base_delete civ3/ui/advisor_foreign.cpp
+	unreachable: only surface slot 0x0066c928; static 0xa46980 (ctor 0x0052e205), shutdown 0x0052e220 runs the ordinary dtor
+0x00535ad0 foreign_advisor_dataio_delete civ3/ui/advisor_foreign.cpp
+	unreachable: only DataIO slot 0x0066c908; static 0xa46980 (ctor 0x0052e205), shutdown 0x0052e220 runs the ordinary dtor
+0x00535af0 foreign_advisor_in_diplomacy civ3/ui/advisor_foreign.cpp
+	unreachable: only slot +0x174 0x0066caa4; Window +0x174 dispatches (0x006064ef, 0x006065c5, 0x006066a0, 0x00606772) need companion +0x15c, which every create passes as 0
+		other +0x174 dispatches 0x00612af5, 0x00613943 take a popup
+0x00537e40 plague_delete civ3/game/game_record.cpp
+	unreachable: only slot 0x0066caf0 (installed 0x00538055 on game base's plague member); game teardown ends it inline
+0x005392f0 city_id_list_delete civ3/game/object_lifetimes.cpp
+	unreachable: only slot 0x0066cad0; static list 0x00a52e68 (0x0053772a, 0x00537768), shutdown ends it directly
+0x00539370 colony_list_delete civ3/game/object_lifetimes.cpp
+	unreachable: only slot 0x0066cad4; static list 0x00a52e50 (0x005377fa, 0x00537838)
+0x005393f0 airbase_list_delete civ3/game/object_lifetimes.cpp
+	unreachable: only slot 0x0066cad8; static list 0x00a52e38 (0x005378ca, 0x00537908)
+0x00539470 outpost_list_delete civ3/game/object_lifetimes.cpp
+	unreachable: only slot 0x0066cae0; static list 0x00a52e08 (0x00537a6a, 0x00537aa8)
+0x005394f0 radar_tower_list_delete civ3/game/object_lifetimes.cpp
+	unreachable: only slot 0x0066cadc; static list 0x00a52e20 (0x0053799a, 0x005379d8)
+0x00539570 victory_location_list_delete civ3/game/object_lifetimes.cpp
+	unreachable: only slot 0x0066cae4; static list 0x00a52df0 (0x00537b3a, 0x00537b78)
+0x005395f0 unit_list_delete civ3/game/object_lifetimes.cpp
+	unreachable: only slot 0x0066cae8; static list 0x00a52e80 (0x00537c0a, 0x00537c48)
+0x00539670 tile_units_delete civ3/game/object_lifetimes.cpp
+	unreachable: only slot 0x0066caec; static list 0x00a52dd4 (0x00537cda, 0x00537d15)
+0x005396b0 game_base_delete civ3/game/object_lifetimes.cpp
+	unreachable: only slot 0x0066cb04 (0x00538089); game_construct installs derived table 0x00539848; teardown inline
+0x005396d0 game_base_destruct civ3/game/object_lifetimes.cpp
+	unreachable: only call from base deleting entry 0x005396b3
+0x005397e0 plague_destruct civ3/game/game_record.cpp
+	unreachable: called only by deleting entry 0x00537e43 and ctor unwind 0x0065ea78
+0x00539970 game_delete civ3/game/object_lifetimes.cpp
+	unreachable: slot 0x0066cb20; static 0x00a52658, ctor 0x00537d95, shutdown 0x00537db0
+0x00539ae0 player_hash_destruct civ3/game/object_lifetimes.cpp
+	unreachable: called by player_hash_delete and unwind funclets 0x0065ebb8, 0x0065ec58, 0x0065f7b0
+0x00539b10 player_hash_base_delete civ3/game/object_lifetimes.cpp
+	unreachable: only slot 0x0066cc14, on the embedded hash (0x005399f2, 0x00539bf2)
+0x00539b50 culture_destruct civ3/game/object_lifetimes.cpp
+	unreachable: called only by culture_delete and unwind fragments 0x0065eb59, 0x0065ebf9, 0x0065f751
+0x00539b60 culture_delete civ3/game/object_lifetimes.cpp
+	unreachable: table 0x0066cbe4 on embedded culture (0x00558ca8) of static players 0x00a52e98; members ended inline 0x00539a68
+0x00539b80 espionage_destruct civ3/game/object_lifetimes.cpp
+	unreachable: called only by espionage_delete and unwind fragments 0x0065eb67, 0x0065eb75, 0x0065ec07, 0x0065ec15, 0x0065f75f, 0x0065f76d
+0x00539b90 player_base_delete civ3/game/object_lifetimes.cpp
+	unreachable: slot 0x0066cc30; installed only on static player array elements (0x00558d95, 0x005399ce, 0x00539bce)
+0x00539bb0 player_base_destruct civ3/game/object_lifetimes.cpp
+	unreachable: called only by player_base_delete; player_destruct 0x005399b0 inlines the base cleanup
+0x00539d40 player_delete civ3/game/object_lifetimes.cpp
+	unreachable: slot 0x0066cb38, installed only at 0x00539998 for static array 0x00a52e98; shutdown 0x00537d70 uses the plain destructor
+0x0053a1e0 gamespy_connecting_delete civ3/ui/gamespy_connecting.cpp
+	unreachable: only slot 0x0066ccf0 and jump 0x0053a856; static 0x00a94c20 (sole ctor call 0x0053a135), shutdown calls the ordinary dtor 0x0053a200 (0x0053a155)
+0x0053a730 gamespy_connecting_on_key civ3/ui/gamespy_connecting.cpp
+	rule ui_lists/gamespy_connecting_on_key/escape
+0x0053a760 gamespy_connecting_on_button civ3/ui/gamespy_connecting.cpp
+	rule ui_lists/gamespy_connecting_on_button/cancel_button
+0x0053a850 gamespy_connecting_base_delete civ3/ui/gamespy_connecting.cpp
+	unreachable: only surface slot 0x0066cce8; static 0x00a94c20 (ctor 0x0053a135), shutdown calls the ordinary dtor 0x0053a200 (0x0053a155)
+0x0053abb0 governor_delete civ3/ui/governor.cpp
+	unreachable: only slot 0x0066ce90 and thunk 0x0053e096; static 0x00a95910 (ctor 0x0053aad5), exit callback 0x0053aaf0 runs the ordinary dtor
+0x0053e090 governor_base_delete civ3/ui/governor.cpp
+	unreachable: only surface slot 0x0066ce84; static 0x00a95910 (ctor 0x0053aad5), exit callback 0x0053aaf0 runs the ordinary dtor
+0x0053e1e0 history_book_delete civ3/ui/screen_statics.cpp
+	unreachable: only slot 0x0066d028; static 0xb29ce8 (ctor 0x0053e0c5), shutdown 0x0053e0e0 runs the ordinary dtor
+0x0053f400 history_book_surface_delete civ3/ui/screen_statics.cpp
+	unreachable: only surface slot 0x0066d01c; static 0xb29ce8 (ctor 0x0053e0c5), shutdown 0x0053e0e0 runs the ordinary dtor
+0x0053f500 hall_of_fame_delete civ3/ui/screen_statics.cpp
+	unreachable: slot 0x0066d1f0 only; static hall of fame 0x00b2c678 built at 0x0053f415, shutdown 0x0053f430 destroys it in place
+0x005419e0 hall_of_fame_delete_from_surface civ3/ui/screen_statics.cpp
+	unreachable: surface slot 0x0066d1e8 only; static 0x00b2c678 (0x0053f415), shutdown 0x0053f430 destroys it in place
+0x00542060 history_add_turn civ3/game/score.cpp
+	session (original build) sp/hotseat
+0x005432b0 victory_status_scroll_dragged civ3/ui/victory_status.cpp
+	session sp/victory_status_ranking_scroll
+0x005432d0 victory_status_wheel civ3/ui/victory_status.cpp
+	session sp/map_screen_controls
+0x00550900 font_table_delete civ3/engine/fonts.cpp
+	unreachable: slot 0x0066d520; sole ctor call 0x0054c885 on static 0x00b421d0; shutdown 0x0054c8a0 ends it in place
+0x00555cc0 main_gui_click_players_panel civ3/ui/main_gui.cpp
+	rule engine/main_gui_click_players_panel/no_advisor_keeps_parameters
+0x00569470 player_count_kings civ3/ui/victory_status.cpp
+	session sp/victory_status_ranking_scroll
+0x0056aae0 player_upgrade_all_units civ3/net/mp_keys.cpp
+	session mp/map_orders (55f79dbee)
+0x0056af00 player_upgrade_all civ3/net/session_received.cpp
+	session mp/deals (55f79dbee)
+0x0056afb0 player_spawn_at_capital civ3/game/unit_finds.cpp
+	rule combat/player_spawn_at_capital/flag_returned_from_sunken_transport
+0x0056b2b0 player_hotseat_offer_first civ3/game/diplomacy_hotseat.cpp
+	rule trade/player_hotseat_offer_first/passage_precedes_cash_on_the_table
+0x0056b390 player_hotseat_withdraw civ3/game/diplomacy_hotseat.cpp
+	rule trade/player_hotseat_withdraw/withdrawing_passage_keeps_cash
+0x0056b450 player_queue_ai_contact civ3/game/ai_offers.cpp
+	rule ai/player_queue_ai_contact/ai_first_meeting_queued
+0x0056b4a0 player_queue_ai_deal civ3/game/ai_offers.cpp
+	rule ai/player_queue_ai_deal/technology_purchase_queued
+0x0056b5e0 player_ai_greet civ3/game/ai_offers.cpp
+	rule ai/player_ai_greet/queued_contact_consumed
+0x0056b680 player_ai_propose civ3/game/ai_offers.cpp
+	rule ai/player_ai_propose/crt_seed_3
+0x0056ba40 player_hash_shrink civ3/game/player_hash.cpp
+	unreachable: only refs table slot 0x0066dc28 (+0xc) on Player+0x20d0 hash; no dispatch of +0xc (inserts 0x0055a693-0x0055a76f, growth 0x0056b9c2-0x0056b9dc)
+0x0056bb70 player_hash_too_sparse civ3/game/object_lifetimes.cpp
+	unreachable: only ref table slot 0x0066dc30 (+0x14); no removal path tests it (0x0055a693-0x0055a76f, 0x0056b9c2-0x0056b9dc)
+0x0056bba0 player_hash_delete civ3/game/object_lifetimes.cpp
+	unreachable: slot 0x0066dc1c on embedded hash at Player+0x20d0 (0x00558d75); player teardown frees buckets directly
+0x0056bc40 espionage_delete civ3/game/object_lifetimes.cpp
+	unreachable: tables 0x0066cbf8, 0x0066dc54, 0x0066dc38 on embedded members 0x1848, 0x1884 (0x00558ce4, 0x00558cfe) of static players
+0x0056c540 game_shutdown civ3/ui/error_message.cpp
+	untested: any fatal error, e.g. start a game on a custom map with no human start location (game_start_players 0x005a0507, 0x005a06f3); only caller error_message 0x005cdc36; exit must be stubbed
+0x0056c7d0 game_menu_delete civ3/ui/game_menu.cpp
+	unreachable: slot 0x0066dd80 only; static game menu 0x00b42a30 built at 0x0056c565, shutdown 0x0056c580 tears it down in place
+0x0056cd70 game_menu_part_delete civ3/ui/game_menu.cpp
+	unreachable: surface slot 0x0066dd78, tail jump 0x0056cd76; static 0x00b42a30 (0x0056c565), shutdown 0x0056c580 in place
+0x0056f970 military_advisor_scrolled civ3/ui/advisor_military_draw.cpp
+	rule ui_screens/military_advisor_scrolled/close_button
+0x00570e20 military_advisor_choose_player civ3/ui/advisor_military_input.cpp
+	rule ui_screens/military_advisor_choose_player/last_chosen_round_the_top
+0x00575fa0 military_advisor_wheel civ3/ui/advisor_military_input.cpp
+	rule ui_screens/military_advisor_wheel/left_down
+0x00576cd0 vector_out_of_range civ3/game/int_vector.cpp, civ3/ui/advisor_military_lists.cpp, civ3/ui/city_form_methods.cpp
+	none
+0x005771a0 unit_rows_destroy civ3/ui/advisor_military_rows.cpp
+	folded: unit_rows_erase, unit_rows_insert, unit_rows_resize, unit_rows_free and unit_rows_reset call local destroy_rows (civ3/ui/advisor_military_rows.cpp); original calls 0x00576adf, 0x00577931
+0x005771d0 unit_rows_out_of_range civ3/game/int_vector.cpp, civ3/ui/advisor_military_hit.cpp, civ3/ui/advisor_military_lists.cpp
+	none
+0x005772b0 unit_rows_copy civ3/ui/advisor_military_rows.cpp
+	session sp/advisors (original-code sweep, 17b85293507481b2eee6d60719167899c193c87d; Clang coverage, 9258a20cf)
+0x005772f0 unit_rows_fill_n civ3/ui/advisor_military_rows.cpp
+	session sp/advisors (original-code sweep, 17b85293507481b2eee6d60719167899c193c87d; Clang coverage, 9258a20cf)
+0x00577320 unit_rows_fill civ3/ui/advisor_military_rows.cpp
+	session sp/advisors (original-code sweep, 17b85293507481b2eee6d60719167899c193c87d; Clang coverage, 9258a20cf)
+0x005774a0 unit_rows_copy_backward civ3/ui/advisor_military_rows.cpp
+	unreachable: sole call 0x00576bd1 behind 0x00576b41; insertion point and old end both from [esi+8] (0x00576a26-0x00576a39), so the row count is zero
+0x00577630 unit_row_copy civ3/ui/advisor_military_rows.cpp
+	session sp/advisors (original-code sweep, 17b85293507481b2eee6d60719167899c193c87d; Clang coverage, 9258a20cf)
+0x005776e0 unit_row_assign civ3/ui/advisor_military_rows.cpp
+	unreachable: calls 0x00576c30 and 0x0057791b skipped by self-compares at 0x00576c25 and 0x00577904; no address references
+0x00577860 military_advisor_surface_delete civ3/ui/advisor_military.cpp
+	unreachable: surface slot 0x0066df44 only; static military advisor 0x00b450f8 (0x0056da65), shutdown 0x0056da80 in place
+0x00577ee0 military_advisor_closing civ3/ui/advisor_military.cpp
+	unreachable: only ref slot +0x174 at 0x0066e0c4; Window dispatches 0x006064ef, 0x006065c5, 0x006066a0, 0x00606772 need companion +0x15c (cleared 0x00603679, 0x00603a2e; creators pass 0)
+		popup dispatches 0x00612af5, 0x00613943 take the popup being answered
+0x00577ef0 military_advisor_delete civ3/ui/advisor_military.cpp
+	unreachable: slot 0x0066df50 only; static 0x00b450f8 (0x0056da65), shutdown 0x0056da80 in place
+0x00579f00 navigator_toggle civ3/ui/map_view_draw.cpp
+	session sp/map_screen_controls
+0x0057b380 palace_view_delete civ3/ui/palace_view.cpp
+	unreachable: slot 0x0066e0f8 only; static palace view 0x00b6de38 (0x0057b295), shutdown 0x0057b2b0 in place
+0x0057d7d0 palace_view_delete_from_surface civ3/ui/palace_view.cpp
+	unreachable: surface slot 0x0066e0f0 only; static 0x00b6de38 (0x0057b295), shutdown 0x0057b2b0 in place
+0x0057f330 trade_net_scalar_deleting_destructor civ3/game/trade_net.cpp
+	unreachable: slot 0x0066e280 on static 0x00b72888; table stores 0x0057d7e7, 0x0057d820
+0x005814d0 player_setup_delete civ3/ui/player_setup.cpp
+	unreachable: slot 0x0066e2f0 and tail jump 0x005859e6 only; sole construct on the stack (esp+0x1dc, 0x0054e525), destroyed directly at 0x0054e65d, 0x0054e66c
+0x005859e0 player_setup_delete_from_surface civ3/ui/player_setup.cpp
+	unreachable: surface slot 0x0066e2e8 only; stack screen of 0x0054e525, destroyed directly at 0x0054e65d, 0x0054e66c
+0x005859f0 summary_open_foreign_advisor civ3/game/city_wonders.cpp
+	unreachable: referenced only as the notice action pushed at 0x004dd1a8 and stored at 0x0055661d (MainGui+0x16ce0); the action is called only at 0x00555d67, behind the same notice_advisor < 6 test (0x00555cd8) as text_params_restore, never true
+0x00585a10 summary_open_culture_advisor civ3/game/city_wonders.cpp
+	unreachable: referenced only as the notice action pushed at 0x004dd515 and stored at 0x0055661d (MainGui+0x16ce0); the action is called only at 0x00555d67, behind the same notice_advisor < 6 test (0x00555cd8) as text_params_restore, never true
+0x00587b50 preferences_delete civ3/game/audio_policy.cpp
+	unreachable: slot 0x0066e628; sole ctor 0x00587a35 on global 0x00c728c8; teardown 0x00587a55 calls preferences_destruct
+0x00589360 preferences_delete_from_surface civ3/game/audio_policy.cpp
+	unreachable: surface slot 0x0066e620 of static Preferences 0x00c728c8 (ctor 0x00587a35, teardown 0x00587a55)
+0x0058a7f0 rank_view_key_down civ3/ui/rank_view.cpp
+	session sp/ranking_keyboard
+0x0058a820 remark_output_format civ3/game/game_statics.cpp
+	unreachable: sole caller unknown-group branch 0x0058ab8f; only registered groups (0x0072d6c8, 0x006857c8) are ever passed (0x0058a925, 0x00499925)
+0x0058a860 remark_output_debug_string civ3/game/game_statics.cpp
+	unreachable: callback 0x0072d6b8 needs a positive /R level; remaster passes none and guards 0x0058a909-0x0058a91f, 0x00499909-0x0049991f decline
+0x0058ab60 remark_print civ3/game/game_statics.cpp
+	unreachable: needs a positive /R logging level; guards 0x0058a909-0x0058a91f, 0x00499909-0x0049991f; level-zero paths 0x0058a8b6, 0x0058ab13 need a full 32-entry table
+0x0058b000 replay_add_first_turn civ3/game/replay.cpp
+	session (original build) sp/pbem
+0x0058b220 replay_delete civ3/game/replay.cpp
+	unreachable: slot 0x0066e808 on static 0x00c88588; ctor 0x0058b0e5, shutdown 0x0058b100
+0x0058c200 ptr_list_insert civ3/game/replay.cpp
+	folded: unit-art loader and replay catch-up push_back helpers (civ3/engine/unit_art.cpp, civ3/game/replay.cpp); original calls 0x00406307, 0x0058b1f4
+0x0058c330 lava_uninitialized_copy civ3/game/int_vector.cpp
+	folded: Pairs::resize's local copy (civ3/game/int_vector.cpp); original calls 0x0058bff5, 0x0058c01b, 0x0058c07e, 0x0058c0de
+0x0058c360 lava_uninitialized_fill civ3/game/int_vector.cpp
+	folded: Pairs::resize's local fill (civ3/game/int_vector.cpp); original calls 0x0058c007, 0x0058c098
+0x0058d1a0 replay_screen_key civ3/ui/replay_screen.cpp
+	session sp/replay_keyboard
+0x0058e530 replay_picker_choose civ3/ui/replay_screen.cpp
+	rule ui_misc/replay_picker_choose/score_clicked
+0x00597790 scenario_write_cities civ3/game/biq/scenario_writer.cpp
+	unreachable: BIQ writer 0x00597070 guard 0x005976e3 on mask word 1, cleared by all 7 callers (0x00599fdf, 0x0059a631, 0x0059a7ef, 0x0059b18a, 0x0059b361, 0x0059b3f9, 0x0059b410)
+0x00597800 scenario_write_colonies civ3/game/biq/scenario_writer.cpp
+	unreachable: guard 0x00597711 on mask word 1, cleared by all 7 BIQ-writer callers (0x00599fdf ... 0x0059b410)
+0x00597870 scenario_write_continents civ3/game/biq/scenario_writer.cpp
+	unreachable: guard 0x005976b5 on mask word 1, cleared by all 7 BIQ-writer callers (0x00599fdf ... 0x0059b410)
+0x00597a50 scenario_write_start_locations civ3/game/biq/scenario_writer.cpp
+	unreachable: guard 0x005976cc on mask word 1, cleared by all 7 BIQ-writer callers (0x00599fdf ... 0x0059b410)
+0x00597c20 scenario_write_tiles civ3/game/biq/scenario_writer.cpp
+	unreachable: guard 0x0059769e on mask word 1, cleared by all 7 BIQ-writer callers (0x00599fdf ... 0x0059b410)
+0x00597ca0 scenario_write_units civ3/game/biq/scenario_writer.cpp
+	unreachable: guard 0x005976fa on mask word 1, cleared by all 7 BIQ-writer callers (0x00599fdf ... 0x0059b410)
+0x00597d10 scenario_write_world_characteristics civ3/game/biq/scenario_writer.cpp
+	unreachable: guard 0x00597670 on mask word 1, cleared by all 7 BIQ-writer callers (0x00599fdf ... 0x0059b410)
+0x00597d60 scenario_write_world_map civ3/game/biq/scenario_writer.cpp
+	unreachable: guard 0x00597687 on mask word 1, cleared by all 7 BIQ-writer callers (0x00599fdf ... 0x0059b410)
+0x0059a260 scenario_clear_loaded civ3/game/save_dialogs.cpp
+	rule scenario/scenario_clear_loaded/missing_file
+0x0059aa50 scenario_file_is_tournament civ3/net/transfers.cpp
+	session mp/staging_modes (55f79dbee)
+0x0059b3b0 scenario_write_temp civ3/net/transfers.cpp
+	unreachable: sole call 0x00478f07 in mp_apply_resynch, called only at 0x0046909b for kind 0x54, which no code sends
+0x0059b420 scenario_load_temp civ3/net/transfers.cpp
+	unreachable: sole call 0x00478f8b in mp_apply_resynch, called only at 0x0046909b for kind 0x54, which no code sends
+0x0059b630 section_mask_set_all civ3/game/scenario_load.cpp
+	folded: scenario load paths' local mask setup (civ3/game/biq/scenario_file.cpp, civ3/game/scenario_load.cpp); original calls 0x0059ace0, 0x0059b28e
+0x0059b650 scenario_rules_file_name civ3/game/scenario_load.cpp
+	folded: scenario load paths' local rules filename choice (civ3/game/biq/scenario_file.cpp, civ3/game/scenario_load.cpp); original calls 0x0059ad1a, 0x0059b2e8
+0x0059cd30 scenario_screen_delete civ3/ui/scenario_screen.cpp
+	unreachable: slot 0x0066eab0 only; constructs on the stack at 0x004aaa98, 0x0059b060, ended by direct calls of 0x0059cd50 (0x004aaacc, 0x004aab04, 0x0059b1dc)
+0x0059fd70 scenario_screen_surface_delete civ3/ui/scenario_screen.cpp
+	unreachable: surface slot 0x0066eaa4, jump 0x0059fd76; stack screens of 0x004aaa98, 0x0059b060 ended directly by 0x0059cd50
+0x005a2a20 science_advisor_click civ3/ui/advisor_science.cpp
+	unreachable: slot 0x0066ecb4 of static ScienceAdvisor 0x00c8e860, referenced only at 0x005a2970, 0x005a2990; science tab holds TechTree 0x00c91cf0 (0x0049df34)
+0x005a2a30 science_advisor_key civ3/ui/advisor_science.cpp
+	unreachable: slot 0x0066eccc of static ScienceAdvisor 0x00c8e860, referenced only at 0x005a2970, 0x005a2990; science tab holds TechTree 0x00c91cf0 (0x0049df34)
+0x005a2bb0 science_advisor_button civ3/ui/advisor_science.cpp
+	unreachable: slot 0x0066ed14 of static ScienceAdvisor 0x00c8e860, referenced only at 0x005a2970, 0x005a2990; science tab holds TechTree 0x00c91cf0 (0x0049df34)
+0x005a2c50 science_advisor_reset civ3/ui/advisor_science.cpp
+	unreachable: slot 0x0066edc4 of static ScienceAdvisor 0x00c8e860, referenced only at 0x005a2970, 0x005a2990; science tab holds TechTree 0x00c91cf0 (0x0049df34)
+0x005a2e40 science_advisor_show civ3/ui/advisors.cpp
+	unreachable: slot 0x0066edbc of static ScienceAdvisor 0x00c8e860, referenced only at 0x005a2970, 0x005a2990; science tab holds TechTree 0x00c91cf0 (0x0049df34)
+0x005a3180 science_advisor_delete civ3/ui/advisor_science.cpp
+	unreachable: slot 0x0066ec40 only; static 0x00c8e860 (0x005a2975), shutdown 0x005a2990 in place
+0x005a31a0 science_advisor_surface_delete civ3/ui/advisor_science.cpp
+	unreachable: surface slot 0x0066ec34 only; static 0x00c8e860 (0x005a2975), shutdown 0x005a2990 in place
+0x005a31b0 science_advisor_draw civ3/ui/advisor_science.cpp
+	unreachable: slot 0x0066ec98 of static ScienceAdvisor 0x00c8e860, referenced only at 0x005a2970, 0x005a2990; science tab holds TechTree 0x00c91cf0 (0x0049df34)
+0x005a3450 spaceship_screen_delete civ3/ui/advisor_spaceship.cpp
+	unreachable: slot 0x0066ee48 only; static spaceship screen 0x00c90e80 (0x005a3275), shutdown 0x005a3290 in place
+0x005a4b30 spaceship_screen_open_page civ3/ui/advisor_spaceship.cpp
+	untested: left-click a $LINK<...=name> spot in spaceship screen text (needs a scenario whose spaceship building name or label carries $LINK markup); slot +0x164 (0x0066efac)
+0x005a4b50 spaceship_screen_show_entry civ3/ui/advisor_spaceship.cpp
+	untested: left-click a $LINK<...=number> spot in spaceship screen text (needs a scenario whose spaceship building name or label carries $LINK markup); slot +0x160 (0x0066efa8)
+0x005a5300 spaceship_screen_right_click civ3/ui/advisor_spaceship.cpp
+	rule ui_screens/spaceship_screen_right_click/away_from_spots
+0x005a59f0 spaceship_screen_part_delete civ3/ui/advisor_spaceship.cpp
+	unreachable: surface slot 0x0066ee40 only; static 0x00c90e80 (0x005a3275), shutdown 0x005a3290 in place
+0x005a6f30 tech_tree_read_labels civ3/ui/advisor_tree.cpp
+	session sp/advisors (original-code sweep, 17b85293507481b2eee6d60719167899c193c87d); mp/wide (Clang coverage, 9258a20cf)
+0x005a7030 tech_tree_make_buttons civ3/ui/advisor_tree.cpp
+	session sp/advisors (original-code sweep, 17b85293507481b2eee6d60719167899c193c87d); mp/wide (Clang coverage, 9258a20cf)
+0x005a9a80 tech_tree_describe civ3/ui/advisor_tree.cpp
+	session mp/research_goals-b (original-code sweep, 17b85293507481b2eee6d60719167899c193c87d); sp/civilopedia (Clang coverage, 9258a20cf)
+0x005aa060 ring_remove_at civ3/ui/advisor_tree.cpp
+	rule ui_screens/ring_remove_at/known_goal_dropped_on_close
+0x005aa0c0 tech_tree_delete_from_surface civ3/ui/advisor_tree.cpp
+	unreachable: surface slot 0x0066f414 only; static TechTree 0x00c91cf0 (0x005a67c0), exit callback 0x005a67e0 jumps to destructor 0x005aa0e0
+0x005aa5e0 tech_tree_delete civ3/ui/advisor_tree.cpp
+	unreachable: slot 0x0066f420 and surface thunk 0x005aa0c6 only; static 0x00c91cf0, exit callback 0x005a67e0 jumps to destructor 0x005aa0e0
+0x005aa600 tech_row_queue civ3/ui/advisor_tree.cpp
+	session mp/research_goals-b (original-code sweep, 17b85293507481b2eee6d60719167899c193c87d); sp/menus (Clang coverage, 9258a20cf)
+0x005aa760 tile_info_delete civ3/ui/screen_statics.cpp
+	unreachable: slot 0x0066f5c8 only; static tile info 0x00c950e0 (0x005aa6c5), shutdown 0x005aa6e0 in place
+0x005ab2a0 tile_info_click civ3/ui/screen_statics.cpp
+	rule ui_misc/tile_info_click/left_click
+0x005ab2e0 tile_info_delete_from_surface civ3/ui/screen_statics.cpp
+	unreachable: surface slot 0x0066f5c0 only; static 0x00c950e0 (0x005aa6c5), shutdown 0x005aa6e0 in place
+0x005ab660 trade_button civ3/ui/advisor_trade.cpp
+	rule ui_screens/trade_button/close_button
+0x005ab680 trade_arrange civ3/ui/advisor_trade.cpp
+	session sp/advisors (original-code sweep, 17b85293507481b2eee6d60719167899c193c87d; Clang coverage, 9258a20cf)
+0x005ab930 trade_draw_heading civ3/ui/advisor_trade.cpp
+	session sp/advisors (original-code sweep, 17b85293507481b2eee6d60719167899c193c87d; Clang coverage, 9258a20cf)
+0x005aba50 trade_draw_resources civ3/ui/advisor_trade.cpp
+	session sp/advisors (original-code sweep, 17b85293507481b2eee6d60719167899c193c87d; Clang coverage, 9258a20cf)
+0x005abba0 trade_draw_connected civ3/ui/advisor_trade.cpp
+	session sp/advisors (original-code sweep, 17b85293507481b2eee6d60719167899c193c87d; Clang coverage, 9258a20cf)
+0x005abdc0 trade_draw_unconnected civ3/ui/advisor_trade.cpp
+	session sp/advisors (original-code sweep, 17b85293507481b2eee6d60719167899c193c87d; Clang coverage, 9258a20cf)
+0x005ac050 trade_draw_civs civ3/ui/advisor_trade.cpp
+	session sp/advisors (original-code sweep, 17b85293507481b2eee6d60719167899c193c87d; Clang coverage, 9258a20cf)
+0x005ac7f0 trade_right_click civ3/ui/advisor_trade.cpp
+	rule ui_screens/trade_right_click/outside_boxes
+0x005aca80 trade_draw_received civ3/ui/advisor_trade.cpp
+	session sp/advisors (original-code sweep, 17b85293507481b2eee6d60719167899c193c87d; Clang coverage, 9258a20cf)
+0x005ace20 trade_draw_spare civ3/ui/advisor_trade.cpp
+	session sp/advisors (original-code sweep, 17b85293507481b2eee6d60719167899c193c87d; Clang coverage, 9258a20cf)
+0x005ad0a0 trade_draw_unused civ3/ui/advisor_trade.cpp
+	session sp/advisors (original-code sweep, 17b85293507481b2eee6d60719167899c193c87d; Clang coverage, 9258a20cf)
+0x005ad320 trade_draw_city_goods civ3/ui/advisor_trade.cpp
+	rule ui_screens/trade_draw_city_goods/first_unconnected_rows
+0x005ad6a0 trade_draw_civ civ3/ui/advisor_trade.cpp
+	session sp/advisors (original-code sweep, 17b85293507481b2eee6d60719167899c193c87d; Clang coverage, 9258a20cf)
+0x005afbd0 trade_double_click civ3/ui/advisor_trade.cpp
+	rule ui_screens/trade_double_click/box_without_civ
+0x005afd40 trade_wheel civ3/ui/advisor_trade.cpp
+	rule ui_screens/trade_wheel/above_lists
+0x005b0050 trade_delete_from_surface civ3/ui/advisor_trade.cpp
+	unreachable: surface slot 0x0066f748 only; static trade advisor 0x00c95d58 (0x005ab2f5), shutdown 0x005ab310 in place
+0x005b02d0 trade_busy civ3/ui/advisor_trade.cpp
+	unreachable: only ref slot +0x174 at 0x0066f8c4; Window dispatches 0x006064ef, 0x006065c5, 0x006066a0, 0x00606772 need companion +0x15c (cleared 0x00603679, 0x00603a2e; 35 calls of 0x00602030 pass 0)
+		popup dispatches 0x00612af5, 0x00613943 take the popup being answered
+0x005b02e0 trade_delete civ3/ui/advisor_trade.cpp
+	unreachable: slot 0x0066f750 only; static 0x00c95d58 (0x005ab2f5), shutdown 0x005ab310 in place
+0x005b0560 deferred_deletions_delete civ3/game/game_statics.cpp
+	unreachable: slot 0x0066f8e0 on static 0x00c9c428; table stores 0x005b030a, 0x005b034e
+0x005b06b0 tutorial_delete civ3/ui/screen_statics.cpp
+	unreachable: slot 0x0066f8e8 only (installs 0x005b0637, 0x005b08f2); static tutorial 0x00c9c440 (0x005b05a5), shutdown 0x005b05c0 in place
+0x005b06d0 tutorial_popup_destruct civ3/ui/screen_statics.cpp
+	unreachable: refs only tutorial_popup_delete 0x005b08b3 (unreachable, #470) and unwind funclet jump 0x00661bf9; shutdown destroys the popup inline
+0x005b08b0 tutorial_popup_delete civ3/game/tutorial_lessons.cpp, civ3/ui/screen_statics.cpp
+	unreachable: slot 0x0066f910 (and jump 0x005b2156); one tutorial ctor on static 0x005b05a5 (tables 0x005b0624, 0x005b062a), shutdown 0x005b05c0 in place
+0x005b2150 tutorial_popup_part_delete civ3/game/tutorial_lessons.cpp
+	unreachable: slot 0x0066f908 of the static tutorial's embedded popup (0x005b05a5, shutdown 0x005b05c0 in place)
+0x005b2160 unit_escorters_delete civ3/game/unit_escorters.cpp
+	unreachable: only slot 0x0066fac4 on embedded escort list (0x005b28b6); unit teardown inlines it 0x005b2a44
+0x005b2180 unit_escorters_destruct civ3/game/unit_escorters.cpp
+	unreachable: called by deleting entry 0x005b2163 and unwind calls 0x00661e0f, 0x00661e68
+0x005b29c0 unit_base_delete civ3/game/unit_escorters.cpp
+	unreachable: slot 0x0066fae0; base ctor calls 0x0056959f, 0x0056be03, 0x005903a1 install concrete tables at once
+0x005c0b70 unit_rescue_captive civ3/game/ai_units.cpp, civ3/game/unit_commands.cpp
+	rule ai/unit_rescue_captive/take_captured_princess_in_custom_rules
+0x005cd820 unit_base_delete_from_item civ3/game/unit_escorters.cpp
+	unreachable: slot 0x0066fad8 (base item thunk of unit_base_delete); base tables never final
+0x005cdac0 error_message civ3/ui/error_message.cpp
+	untested: any of its 26 fatal-error callers, e.g. a custom map with no human start location (game_start_players 0x005a0507, 0x005a06f3) or a scenario naming a missing file (scenario_resolve 0x005988df); exit must be stubbed
+0x005cdc50 save_read_magic civ3/game/save_dialogs.cpp
+	folded: save loader's read_header/matches_magic (civ3/game/save.cpp); sole original call 0x0059219f
+0x005cf620 wonder_movie_delete civ3/ui/screen_statics.cpp
+	unreachable: slot 0x0066fe08 only; static wonder movie 0x00ca6160 (0x005cf535), shutdown 0x005cf555 jumps to the ordinary destructor
+0x005d02b0 wonder_movie_delete_from_surface civ3/ui/screen_statics.cpp
+	unreachable: surface slot 0x0066fe00 only; static 0x00ca6160 (0x005cf535), shutdown 0x005cf555 ordinary destructor
+0x005d0390 wonders_screen_delete civ3/ui/advisor_wonders.cpp
+	unreachable: slot 0x0066ff98 only; static wonders screen 0x00ca7cd0 (0x005d02c5), shutdown 0x005d02e0 in place
+0x005d1560 wonders_screen_wheel civ3/ui/advisor_wonders.cpp
+	rule ui_screens/wonders_screen_wheel/pages
+0x005d1660 wonders_screen_part_delete civ3/ui/advisor_wonders.cpp
+	unreachable: surface slot 0x0066ff8c only; static 0x00ca7cd0 (0x005d02c5), shutdown 0x005d02e0 in place
+0x005d8a50 map_scalar_deleting_destructor civ3/game/map_life.cpp
+	unreachable: map slot 0x00670144 and jump 0x005dc276; map embedded in Scenario (sole ctor 0x004c930b), ended inline 0x004c9500
+0x005dc1f0 map_tile_xy_forward civ3/game/map_slots.cpp
+	unreachable: only in Map tables 0x0067014c, 0x006707fc (+0x2c); all 28 +0x2c dispatches have other receivers
+0x005dc210 tile_io_delete civ3/game/tile_methods.cpp
+	unreachable: only slot 0x006701b0 (DataIO at Tile+0x3c); map cleanup deletes whole tiles 0x005f3e27, dummy 0x005d1695 in place
+0x005dc270 map_io_delete civ3/game/map_life.cpp
+	unreachable: WRLD part slot 0x0067010c (0x005d8a0f) of the embedded map, ended inline
+0x005dc390 map_destruct civ3/game/map_life.cpp
+	unreachable: called only from deleting entry 0x005d8a53
+0x005dcaa0 world_setup_delete civ3/ui/world_setup.cpp
+	unreachable: slot 0x00670390 only; sole construct on the stack at 0x0054ea95, ordinary destructor at 0x0054eacd (unwind 0x0065f426)
+0x005dee00 world_setup_delete_from_surface civ3/ui/world_setup.cpp
+	unreachable: surface slot 0x00670384 only; stack screen of 0x0054ea95, ordinary destructor at 0x0054eacd
+0x005df080 date_set_turn_weeks civ3/game/dates.cpp
+	rule scenario/date_set_turn_weeks/after_schedule
+0x005df710 year_to_turn civ3/game/game.cpp
+	rule engine/year_to_turn/before_start
+0x005df7a0 date_copy_record civ3/game/dates.cpp
+	rule scenario/date_copy_record/wrong_tag_keeps_date
+0x005e0ab0 biq_city_write civ3/game/biq/map_objects.cpp
+	unreachable: only caller 0x005977e5 in scenario_write_cities (unreachable BIQ section writer)
+0x005e0dd0 biq_colony_write civ3/game/biq/map_objects.cpp
+	unreachable: only caller 0x00597855 in scenario_write_colonies (unreachable BIQ section writer)
+0x005e0f50 continent_write civ3/game/biq/map_records.cpp
+	unreachable: only caller 0x005978f8 in scenario_write_continents (unreachable BIQ section writer)
+0x005e5ab0 unit_type_upgrade_actions civ3/game/biq/unit_type.cpp
+	rule scenario/unit_type_upgrade_actions/Fighter
+0x005e8330 biq_start_location_write civ3/game/biq/map_objects.cpp
+	unreachable: only caller 0x00597aa5 in scenario_write_start_locations (unreachable BIQ section writer)
+0x005e8c10 terrain_share_resource_count civ3/game/biq/terrain.cpp
+	rule scenario/terrains_read/civ3_0
+0x005e8d20 terrain_set_causes_disease civ3/game/biq/terrain.cpp
+	rule scenario/terrains_read/civ3_0
+0x005e8d60 terrain_set_disease_strength civ3/game/biq/terrain.cpp
+	rule scenario/terrains_read/civ3_0
+0x005e8d80 terrain_set_disease_cured civ3/game/biq/terrain.cpp
+	rule scenario/terrains_read/civ3_0
+0x005e8e30 terrain_default_landmark civ3/game/biq/terrain.cpp
+	rule scenario/terrains_read/civ3_0
+0x005e9870 tile_base_scalar_deleting_destructor civ3/game/tile_methods.cpp
+	unreachable: slot 0x006706a0 of the base Tile table; tile ctors 0x005d8b12, 0x005d97bb, 0x005d9abe replace it; cleanup 0x005f3e27 uses concrete table
+0x005e9ab0 tile_base_city_owner civ3/game/tile_methods.cpp
+	unreachable: base Tile slot 0x006707a4; base table never final (0x005d8b12, 0x005d97bb, 0x005d9abe; dummy tile is concrete 0x005d1675)
+0x005e9ac0 tile_base_building_owner civ3/game/tile_methods.cpp
+	unreachable: base Tile slot 0x006707a8; base table never final (0x005d8b12, 0x005d97bb, 0x005d9abe; dummy tile is concrete 0x005d1675)
+0x005e9ad0 tile_has_improvement civ3/game/tile_methods.cpp
+	unreachable: only in Tile tables 0x006702d8, 0x006707a0 (+0x110); all 47 +0x110 dispatches have other receivers
+0x005e9c90 tile_add_improvement civ3/game/tile_methods.cpp
+	unreachable: only in Tile tables 0x006702ec, 0x006707b4 (+0x124); 505 calls and 25 tail jumps via +0x124 are window or audio receivers
+0x005e9e10 tile_remove_improvement civ3/game/tile_methods.cpp
+	unreachable: only in Tile tables 0x006702f8, 0x006707c0 (+0x130); +0x130 dispatches are animation, sound or window receivers
+0x005ea030 tile_write_biq civ3/game/biq/map_records.cpp
+	unreachable: only caller 0x00597c79 in scenario_write_tiles (unreachable BIQ section writer)
+0x005ea660 tile_stage civ3/game/tile_methods.cpp
+	unreachable: only in Tile tables 0x006701ec, 0x006706b4 (+0x24); all 47 +0x24 dispatches have other receivers
+0x005ea680 tile_in_stage civ3/game/tile_methods.cpp
+	unreachable: only in Tile tables 0x006701f0, 0x006706b8 (+0x28); all 267 +0x28 dispatches have other receivers (232 are Map zoom)
+0x005ea990 tile_set_landmark civ3/game/tile_methods.cpp
+	rule scenario/tile_set_landmark/planting_forest_clears_landmark
+0x005eaab0 tile_base_get_overlays civ3/game/tile_methods.cpp
+	session mp/directip (Clang coverage, 9258a20cf)
+0x005eaf00 biq_unit_write civ3/game/biq/map_objects.cpp
+	unreachable: only caller 0x00597cf5 in scenario_write_units (unreachable BIQ section writer)
+0x005eb040 world_characteristics_write civ3/game/biq/map_records.cpp
+	unreachable: only caller 0x00597d4d in scenario_write_world_characteristics (unreachable BIQ section writer)
+0x005ebc40 map_sort_continents civ3/game/map_continents.cpp
+	rule scenario/map_find_landmasses/iroquois
+0x005f3720 map_water_within civ3/game/map_queries.cpp
+	unreachable: only in Map tables 0x0067017c, 0x0067082c (+0x5c); all 109 +0x5c dispatches have other receivers
+0x005f3b90 map_base_free civ3/game/map_life.cpp
+	unreachable: base Map slot 0x00670808; base table only during ctor 0x005f3ae6 (replaced 0x005d8a09) and teardown 0x005f3bc9, 0x005f3c19
+0x005f3bc0 map_base_scalar_deleting_destructor civ3/game/map_life.cpp
+	unreachable: only at base Map slot 0x006707f4; base table only during ctor (replaced 0x005d8a09) and teardown 0x005f3bc9, 0x005f3c19
+0x005f3d70 map_base_make_tiles civ3/game/map_slots.cpp
+	unreachable: base Map slot 0x0067081c; base table only during ctor 0x005f3ae6 (replaced 0x005d8a09) and teardown
+0x005f3fd0 world_map_write civ3/game/biq/map_records.cpp
+	unreachable: only caller 0x00597d9d in scenario_write_world_map (unreachable BIQ section writer)
+0x005f4470 slot_answers_no civ3/ui/advisor_base.cpp
+	unreachable: slot +0x174 of 0x0066bed4, 0x0066c8dc, 0x0066edb4, 0x0066f594 (companion-gated, see trade_busy); base Map +0x28 0x006707f8, base MapRenderer +0x14 0x0067087c
+		base tables replaced at 0x005d8a09 and 0x004c2f59; Map teardown calls only slot +0x10 (0x005f3bea, 0x005f3c3b)
+0x005f4480 map_renderer_base_toggle civ3/ui/map_renderer.cpp
+	unreachable: slot +0x110 (0x00670978) of base table 0x00670868, installed only at 0x005f442a and replaced at 0x004c2f59 before any dispatch
+0x005f4490 map_renderer_base_delete civ3/ui/map_renderer.cpp
+	unreachable: slot +0xc (0x00670874) of base table 0x00670868, installed only at 0x005f442a and replaced at 0x004c2f59 before any dispatch
+0x005f7850 arena_initialize civ3/engine/arena_lifecycle.cpp
+	session mp/directip (Clang coverage, 9258a20cf; original build: mp/directip-a)
+0x005f7880 arena_delete civ3/engine/arena_lifecycle.cpp
+	unreachable: slot 0x00670994; ctor 0x005f7870 builds only members (0x0060bdae, 0x0060ec29, 0x0060f797) and the string pool base (0x0060f5b3, own table 0x0060f5b8); all ended by arena_destruct 0x005f78d0
+0x005f7ef0 sprite_defer_file civ3/engine/sprites.cpp
+	untested: show a popup whose script has a #sprite line naming a readable PCX; sole call 0x00611370 in popup_read_script 0x00610df0, after pcx_image_size 0x0061134d
+0x005f8af0 sprite_copy civ3/engine/sprites.cpp
+	unreachable: sole call 0x0060177a in flc_chunk needs a frame cache; attach 0x005f7b60 allocates one only for nonzero arg 2: callers pass 0 (0x0040265a, 0x00402677, 0x00403023, 0x004c8286, 0x004c82c2, 0x005895b3, 0x005cca26)
+		0x0060151f takes open-flag bit 2 from +0x50, cleared at 0x00600ce0, 0x00600e07, never set
+0x005f8be0 sprite_create_screen civ3/engine/sprites.cpp
+	rule jgl/sprite_create_screen/blank_file_icon
+0x005f8d30 sound_device_construct civ3/engine/audio.cpp
+	folded: hand-written wave, MIDI and input manager ctors call device_base directly (civ3/engine/audio.cpp); original callers 0x005f8da0, 0x005f97a0, 0x005f9900
+0x005f8d60 sound_device_delete civ3/engine/audio.cpp
+	unreachable: only reference base deleting slot 0x006709a8; derived ctors install their own tables; teardown dispatches only on inner
+0x005f8d80 sound_device_destroy civ3/engine/audio.cpp
+	folded: destroy_device_base (civ3/engine/audio.cpp); original callers 0x005f8d63, 0x005f8ef7, 0x005f97e6, 0x005f9966
+0x005f8e10 sound_wave_manager_delete civ3/engine/audio.cpp
+	unreachable: only slot 0x00670a00; static receiver from 0x005f9ba0; exit 0x005f9bc0 calls the plain dtor
+0x005f8f50 sound_wave_device_delete civ3/engine/audio.cpp
+	session (original build) sp/campaignexit
+0x005f8f80 sound_wave_device_initialize civ3/engine/audio.cpp
+	folded: sound_open_device dispatches initialization on inner; original call in 0x005f9c50, slot 0x00670a10
+0x005f8fc0 sound_wave_device_shutdown civ3/engine/audio.cpp
+	folded: sound_shutdown's common helper dispatches on inner; original call in 0x005f9cd0, slot 0x00670a14
+0x005f9530 sound_mixer_paused civ3/engine/audio.cpp
+	folded: sound_play and sound_stream_play read the channel state; original calls 0x005fa706, 0x005fb231
+0x005f9730 sound_midi_device_create civ3/engine/audio.cpp
+	folded: sound_open_device's MIDI path calls device_create (ordinal 7); original refs only wrapper 0x005f97f0
+0x005f9770 sound_midi_device_delete civ3/engine/audio.cpp
+	folded: sound_shutdown's MIDI path calls device_delete (ordinal 8); original refs only wrapper 0x005f9840
+0x005f97c0 sound_midi_manager_delete civ3/engine/audio.cpp
+	unreachable: only slot 0x00670ab0; static receiver from 0x005f9be0; exit 0x005f9c00 calls the plain dtor
+0x005f97f0 sound_midi_device_initialize civ3/engine/audio.cpp
+	folded: sound_open_device dispatches initialization on inner; original call in 0x005f9c50, slot 0x00670ac0
+0x005f9840 sound_midi_device_shutdown civ3/engine/audio.cpp
+	folded: sound_shutdown's common helper dispatches on inner; original call in 0x005f9cd0, slot 0x00670ac4
+0x005f9870 flc_delta_fli civ3/engine/flc.cpp
+	rule jgl/flc_delta_fli/fli_delta_keeps_frame
+0x005f9880 engine_zero_argument civ3/engine/audio_helpers.cpp
+	untested: press and release a key while the focused window's current control is a plain button; window_key_up 0x00606390 slot 0x94 at 0x00606405, window_raw_key_down 0x00606000 slot 0x90 at 0x006062ce
+0x005f9940 sound_input_manager_delete civ3/engine/audio.cpp
+	unreachable: only slot 0x00670b18; static receiver from 0x005f9c20; exit 0x005f9c40 calls the plain dtor
+0x005f9a20 sound_input_device_shutdown civ3/engine/audio_helpers.cpp
+	folded: sound_shutdown's common helper dispatches on inner; original call in 0x005f9cd0, slot 0x00670b2c
+0x005f9aa0 sound_member_add civ3/engine/audio.cpp
+	folded: sound_mixer_add links the member itself; original caller 0x005f9200
+0x005f9ba0 sound_wave_static_construct civ3/engine/audio_boot.cpp
+	folded: the wave initializer (civ3/engine/audio_boot.cpp) constructs the manager; original caller 0x005f9b90 (startup slot 0x0068034c)
+0x005f9bb0 sound_wave_register_exit civ3/engine/audio_boot.cpp
+	folded: the wave initializer (civ3/engine/audio_boot.cpp) registers the exit; original caller 0x005f9b90 (startup slot 0x0068034c)
+0x005f9be0 sound_midi_static_construct civ3/engine/audio_boot.cpp
+	folded: the MIDI initializer constructs the manager; original caller 0x005f9bd0 (startup slot 0x00680350)
+0x005f9bf0 sound_midi_register_exit civ3/engine/audio_boot.cpp
+	folded: the MIDI initializer registers the exit; original caller 0x005f9bd0 (startup slot 0x00680350)
+0x005f9c20 sound_input_static_construct civ3/engine/audio_boot.cpp
+	folded: the input initializer constructs the manager; original caller 0x005f9c10 (startup slot 0x00680354)
+0x005f9c30 sound_input_register_exit civ3/engine/audio_boot.cpp
+	folded: the input initializer registers the exit; original caller 0x005f9c10 (startup slot 0x00680354)
+0x005f9d80 sound_library_load civ3/engine/audio.cpp
+	folded: sound_open_device's open_library reads ordinal 11; original caller 0x005f9c50
+0x005f9e20 sound_library_unload civ3/engine/audio.cpp
+	folded: close_library; original callers 0x005f9c50, 0x005f9cd0, 0x005f9d80
+0x005f9e50 sound_timer_initialize civ3/engine/audio.cpp
+	folded: sound_open_device calls ordinal 3 directly; original caller 0x005f9c50
+0x005f9e70 sound_version civ3/engine/audio.cpp
+	folded: open_library reads ordinal 11; original caller 0x005f9d80
+0x005f9ed0 sound_exports_clear civ3/engine/audio.cpp
+	folded: close_library clears the export table; original caller 0x005f9e20
+0x005f9ef0 sound_proxy_construct civ3/engine/audio.cpp
+	folded: proxy_base in the wave and stream ctors; original calls 0x005fa5c3, 0x005fb143 (and 0x005fbbaf in the unused voice area)
+0x005f9f60 sound_proxy_delete civ3/engine/audio.cpp
+	unreachable: only slot 0x00670c20; derived ctors (0x005fa5c3, 0x005fb143) install their tables; 0x005fbbaf is in the unused voice area
+0x005f9f80 sound_proxy_destroy civ3/engine/audio.cpp
+	folded: destroy_proxy in destroy_wave and destroy_stream; original calls 0x005fa6a4, 0x005fb1fd
+0x005fa000 sound_set_type civ3/engine/audio.cpp
+	session (original build) sp/trade
+0x005fa090 sound_proxy_load civ3/engine/audio.cpp
+	session (original build) sp/trade
+0x005fa160 sound_unlink_owned civ3/engine/audio.cpp
+	folded: sound_shutdown's local unlink; original call 0x005f9d27
+0x005fa1e0 sound_loaded civ3/engine/audio.cpp
+	unreachable: slot +0x60 dispatches all on inner objects: 0x00505d56, 0x0057caca (static sound DLL object), 0x005fa103, 0x005fa619 (proxy+0x40), 0x005f98e9, 0x005f9a99 (device+0x14)
+0x005fa250 method_dword_at_0x4c civ3/engine/audio.cpp
+	session (original build) sp/peace
+0x005fa260 method_dword_at_0x48 civ3/engine/audio.cpp
+	session (original build) sp/peace
+0x005fa2f0 sound_proxy_unload civ3/engine/audio.cpp
+	untested: as sound_amb_release (sound effects off, map with unit animations, Preferences, tick Sound Effects, Cancel); called only by 0x005fbb80
+0x005fa330 sound_proxy_play civ3/engine/audio.cpp
+	unreachable: slot +0x1c overridden by wave, playlist and AMB; tables keeping it never final; type-6 build 0x00633090 needs legacy manager 0x00cccbc8 (reads 0x006088b6, 0x00630690, no writer)
+0x005fa3c0 sound_set_volume civ3/engine/audio.cpp
+	unreachable: slot +0x40 overridden by wave, playlist and AMB; tables keeping it never final; type-6 build 0x00633090 needs legacy manager 0x00cccbc8 (no writer)
+0x005fa460 sound_set_start_delay civ3/engine/audio.cpp
+	unreachable: slot +0x4c of seven tables; sound dispatches 0x005fa474, 0x005f8ff9 forward to contained objects; other +0x4c sites have other receivers
+0x005fa4b0 sound_set_fade_up_time civ3/engine/audio.cpp
+	unreachable: only exe-proxy dispatch of +0x54 is in unreachable sound_fade_in (0x005fa55c); 0x005fa4cd is on inner, 0x005f91c9 on the device
+0x005fa550 sound_fade_in civ3/engine/audio.cpp
+	unreachable: only table words at +0x2c; +0x2c dispatches are on non-sound receivers (DirectPlay voice 0x0049bd0d, 0x0049c547, 0x0049c561)
+0x005fa610 sound_proxy_is_loaded civ3/engine/audio.cpp
+	unreachable: wave/playlist slot +0x60; all +0x60 dispatches on inner objects (0x00505d56, 0x0057caca, 0x005fa103, 0x005fa619, 0x005f98e9, 0x005f9a99)
+0x005fa8c0 sound_length civ3/engine/audio.cpp
+	unreachable: only wave/playlist slot +0xc8 words; calls 0x005faa9c, 0x005fab92, 0x005fb889 are on inner objects
+0x005fa910 sound_set_filename civ3/engine/audio.cpp
+	folded: sound_wave_configure handles the filename; original call 0x005fa80d
+0x005fa9a0 sound_wave_create civ3/engine/audio.cpp
+	folded: sound_wave_configure creates the sound; original call 0x005fa834
+0x005fabf0 sound_wave_preload civ3/engine/audio.cpp
+	unreachable: +0x84 candidates 0x005fac3d, 0x005fb729 dispatch on inner; 0x005fbd18 on +0x40; map music calls use the DLL object
+0x005fad00 sound_set_flags civ3/engine/audio.cpp
+	unreachable: only wave/playlist table words; +0x6c sites on [this+0x40] (0x005fa843, 0x005fa9d4, 0x005faa67, 0x005fab65, 0x005fac36, 0x005fad5e); 0x005f91a9 on device+0x14
+0x005fb030 sound_playlist_set_volume civ3/engine/audio.cpp
+	folded: the mixer add and volume handlers' apply_volume; original calls 0x005f923b, 0x005f9346
+0x005fb140 sound_stream_construct civ3/engine/audio.cpp
+	folded: sound_amb_construct builds its proxy; original call 0x005fba63
+0x005fb180 sound_stream_delete civ3/engine/audio.cpp
+	unreachable: only slot 0x00670e98 (stream base); sole stream ctor call 0x005fba63 then AMB table 0x005fba6c
+0x005fb1a0 sound_stream_destroy civ3/engine/audio.cpp
+	folded: destroy_stream in the stream and ambient deleting entries; original calls 0x005fb183, 0x005fba83
+0x005fb690 sound_set_stream_loop civ3/engine/audio.cpp
+	folded: the ambient load writes the loop bit; original calls 0x005fb6ad (self), 0x005fbb21
+0x005fb830 sound_stream_unload civ3/engine/audio.cpp
+	unreachable: only slot 0x00670eac (stream base); sole stream ctor call 0x005fba63 then AMB table 0x005fba6c
+0x005fba00 sound_base_construct civ3/engine/audio.cpp
+	folded: proxy_base calls sound_base; original call 0x005f9f0e
+0x005fba30 sound_base_delete civ3/engine/audio.cpp
+	unreachable: only slot 0x00670fd0; sole base ctor caller 0x005f9f0e installs the proxy table at 0x005f9f15
+0x005fba50 sound_base_destroy civ3/engine/audio.cpp
+	folded: destroy_proxy restores the base table; original calls 0x005f9fea, 0x005fba33
+0x005fbaa0 sound_amb_destroy civ3/engine/audio.cpp
+	folded: destroy_stream; original call 0x005fba83
+0x005fbb80 sound_amb_release civ3/engine/audio_helpers.cpp
+	untested: sound effects off, on the map with unit animations loaded, open Preferences, tick Sound Effects, Cancel; AMB slot +0x14 (0x00670ff4) via sound_mixer_disable 0x005f94d0 from preferences_close 0x00588536
+0x005fbff0 palette_assign civ3/engine/drawing.cpp
+	unreachable: sole call 0x00630067 in the 16-bit PCX decoder 0x0062fda0, which needs screen depth != 8; screen_depth 0x0062f2e0 always returns 8 (0x00ccc9f4 never written)
+0x005fc370 palette_list_delete civ3/engine/palette_list.cpp
+	unreachable: slot 0x006711b4; sole ctor call 0x005fbed7 on static 0x00caade8; exit 0x005fbef0 calls the normal dtor at 0x005fbf09
+0x005fcad0 surface_set_clip_size civ3/engine/drawing.cpp, civ3/ui/advisor_foreign.cpp
+	rule jgl/surface_set_clip_size/interior_clip
+0x005fcb50 surface_copy_keyed civ3/engine/surface_drawing.cpp
+	rule jgl/surface_copy_keyed/unsupported_copy
+0x005fcb90 surface_copy_blended civ3/engine/surface_drawing.cpp
+	untested: not proven unreachable (review): draw one of six advisor screens with window flag 0x1000000 (0x0049dc3c, slot +0x184 at 0x0049dc53) and nonzero +0xa4; sole call 0x0060295a
+0x005fcbd0 surface_copy_filtered civ3/engine/surface_drawing.cpp
+	untested: not proven unreachable (review): draw one of six advisor screens with window flag 0x1000000 (0x0049dc3c) and nonzero +0xa8; sole call 0x0060297b
+0x005fcc10 surface_copy_shaded civ3/engine/surface_drawing.cpp
+	untested: not proven unreachable (review): draw one of six advisor screens with window flag 0x1000000 (0x0049dc3c) and nonzero +0xac; sole call 0x0060298c
+0x005fce10 surface_outline civ3/engine/surface_drawing.cpp
+	unreachable: callers 0x0060233a, 0x00602415 skip it when debug outline colour 0x00cac2ec is 0 (0x006022ff, 0x006023f5); zero-filled data, only reads 0x006022f6, 0x00602329, 0x006023ed
+0x00600160 surface_dotted_hline civ3/engine/drawing.cpp
+	rule jgl/surface_draw_dotted_frame_rect/bits_8
+0x006001c0 surface_dotted_vline civ3/engine/drawing.cpp
+	rule jgl/surface_draw_dotted_frame_rect/bits_8
+0x006003f0 pcx_image_size civ3/engine/image_size.cpp
+	rule jgl/pcx_image_size/default_extension
+0x00600aa0 surface_draw_dotted_frame civ3/engine/surface_drawing.cpp
+	rule jgl/surface_draw_dotted_frame_rect/bits_8
+0x00600b00 surface_draw_dotted_frame_rect civ3/engine/surface_drawing.cpp
+	rule jgl/surface_draw_dotted_frame_rect/bits_16
+0x00600cb0 surface_pixel_format_set civ3/engine/drawing.cpp
+	folded: opengl_init reads Surface::pixel_format_set() (civ3/engine/lines.cpp); original call 0x0062b1e2 in 0x0062b1a0
+0x00600cc0 surface_set_pixel_format_set civ3/engine/drawing.cpp
+	folded: opengl_init writes Surface::pixel_format_set() (civ3/engine/lines.cpp); original call 0x0062b2a3 in 0x0062b1a0
+0x00601810 arena_new civ3/engine/memory.cpp
+	unreachable: all 8 calls in flc_open's list-palette branch 0x00601201-0x0060144c (palette-mode bit 1, 0x006011c0); callers pass 0 or 1 (0x00404786, 0x004c8277, 0x004c82b0, 0x005895a9)
+0x00601b10 flc_black civ3/engine/flc.cpp
+	rule jgl/flc_black/black_chunk_clears_frame
+0x00601cb0 palette_list_node_construct civ3/engine/palette_list.cpp
+	unreachable: all 3 calls in flc_open's list-palette branch 0x00601201-0x0060144c (bit 1, 0x006011c0); callers pass 0 or 1 (0x00404786, 0x004c8277, 0x004c82b0, 0x005895a9)
+0x00601cf0 palette_list_item_construct civ3/engine/palette_list.cpp
+	unreachable: both calls in flc_open's list-palette branch 0x00601201-0x0060144c (bit 1, 0x006011c0); callers pass 0 or 1 (0x00404786, 0x004c8277, 0x004c82b0, 0x005895a9)
+0x00601e00 append_newline civ3/engine/snippets.cpp
+	untested: an arena realloc failure (0x005f7946 returns null) shows the memory message (calls 0x005f79b7, 0x005f7a23, 0x005f7a8f) and exits with 3 (0x005f7b19); no game action short of memory exhaustion
+0x00601f00 form_delete civ3/engine/form.cpp
+	unreachable: slot 0 0x00671218; only code edge the jump from unreachable form_surface_delete (0x00603316); primary-table deletes 0x00603951, 0x00603986, 0x0061012d are on bars and buttons
+0x006029e0 form_resize_surface civ3/engine/form_drawing.cpp
+	unreachable: slot +0x16c of the form-family tables only; no +0x16c dispatch on a form in the exe or jgl.dll
+0x00603310 form_surface_delete civ3/engine/form.cpp
+	unreachable: only slot 0x0c of form surface table 0x0067120c; surface deletes 0x0060201b, 0x00603cbd-0x00603cff act on separately allocated plain surfaces
+0x006033e0 window_capture civ3/engine/window_capture.cpp
+	unreachable: capture pointer 0x00cad308 zero-filled, only nonnull store inside it (0x00603447); calls 0x006051b0 need it equal to the window (0x006051a1), 0x00630611 need it nonnull (0x00630608)
+0x00603480 window_release_capture civ3/engine/window_capture.cpp
+	unreachable: sole call 0x006051d6 needs capture pointer 0x00cad308 equal to the window (0x006051cc); the pointer is never set nonnull (window_capture 0x006033e0 unreachable)
+0x00603870 window_delete civ3/engine/window_lifecycle.cpp
+	unreachable: base Window table 0x006713c8, stored only at 0x00603601, 0x00603d3e; sole ctor call from Form ctor 0x00601e3f, which installs the Form table (0x00601e5b)
+0x006053a0 window_scroll_h_range civ3/engine/window_scroll.cpp
+	untested: show a list popup whose script sets #col above 1 with more choices than fit; list_box_attach 0x00616720 (0x006168e7), list_box_refresh 0x00618af0 (0x00618c02)
+0x006053e0 window_scroll_h_page civ3/engine/window_scroll.cpp
+	untested: show a list popup whose script sets #col above 1 with more choices than fit; list_box_attach (0x00616907), list_box_refresh (0x00618c19)
+0x006071e0 window_hooks_destruct civ3/engine/window_lifecycle.cpp
+	unreachable: only callers unwind funclets 0x00663020, 0x00663040; guest throws end the process
+0x006071f0 window_hooks_delete civ3/engine/window_lifecycle.cpp
+	unreachable: only slot 0 0x0067152c; sole ctor call in the window ctor 0x006035a0, which replaces the table; window_destruct restores it (0x00603e02) and resets in place
+0x006081c0 window_draw_background civ3/engine/window_drawing.cpp
+	none
+0x00608770 window_hit_frame civ3/engine/window_helpers.cpp
+	rule engine/window_drag/popup_frame_dragged
+0x006094b0 window_drag civ3/engine/event_sink.cpp
+	rule engine/window_drag/popup_frame_dragged
+0x00609e40 control_list_destruct civ3/engine/window_control_list.cpp
+	unreachable: sole caller exception cleanup 0x00663056 (jump 0x0066305f); guest throws end the process
+0x00609ec0 control_list_delete civ3/engine/window_control_list.cpp
+	unreachable: only slot 0 0x00671528; embedded list at window +0x134 (installed 0x006035d9, restored 0x00603d5b, freed inline)
+0x0060aec0 control_delete civ3/ui/button_input.cpp
+	unreachable: slot 0x00671550 only; base tables installed 0x0060add4/0x0060adda, replaced by Button at 0x00609f5b/0x00609f61 (sole call 0x00609f54)
+		teardown restore 0x0060aefd/0x0060af03 dispatches only slots 0x10, 0x08, 0x1c
+0x0060b600 button_forward_held civ3/ui/button_input.cpp
+	unreachable: slot 0x006715c0 (+0x70) of base table 0x00671550 only; tables replaced by Button at 0x00609f5b; teardown 0x0060aefd dispatches only 0x10, 0x08, 0x1c
+0x0060b630 button_drag civ3/ui/button_input.cpp
+	rule ui_screens/button_drag/dragged_back
+0x0060b8d0 control_refresh1 civ3/ui/button_input.cpp
+	unreachable: the eight slot-0xf0 calls have text-field receivers: text_field_set_limit (0x00625f40) on the same register just before at 0x0047e8f3, 0x00486043, 0x004973fe, 0x004a05d5, 0x00504ce5, 0x005dd90c;
+		0x006201b8, 0x006201d5 in text_field_set_focus (0x006201a0) over a text-field group; button_create never passes style 0x100000
+0x0060ba10 control_set_state civ3/ui/button_input.cpp
+	unreachable: only calls 0x00633f65, 0x00633f84 in unused radio group 0x00633ec0, which needs the radio button's group pointer +0x620 that nothing sets
+0x0060ba50 control_part_delete civ3/ui/button_input.cpp
+	unreachable: surface slot 0x00671544 only; base tables replaced by Button at 0x00609f5b/0x00609f61; teardown 0x0060aefd/0x0060af03 dispatches only 0x10, 0x08, 0x1c
+0x0060bd20 feedback_play civ3/engine/feedback.cpp, civ3/ui/diplomacy_mouse.cpp, civ3/ui/advisor_espionage.cpp, civ3/ui/advisor_foreign.cpp, civ3/ui/advisor_trade.cpp, civ3/ui/city_form.cpp, civ3/ui/city_form_methods.cpp, civ3/ui/advisor_military_input.cpp
+	unreachable: callers gated on feedback availability (e.g. toolbar 0x0060bd90); project pointer 0x00cad4b0 installed only at 0x0060bb53 after device creation, which the platform fails (platform/src/feedback.cpp)
+0x0060bd50 feedback_available civ3/engine/feedback.cpp
+	unreachable: original calls 0x0060bd20, 0x0060bd60; the platform has no IFC feedback device, so the hand-written play/stop return without querying
+0x0060bfa0 list_part_delete civ3/ui/list_part.cpp
+	unreachable: only in base table 0x006716d4, installed at 0x0060be32 and 0x0060bfe1; all 11 constructor calls are in derived constructors that install their own table
+0x0060c7a0 list_part_set_arena civ3/ui/list_part.cpp
+	unreachable: callers reach it only via 0x00619b44 or popup_clear_choices 0x006105c5, skipped for zero bytes (0x0061056e); all nine calls of 0x00610510 pass 0
+0x0060d260 scroll_bar_create_horizontal civ3/ui/scroll_bar_input.cpp
+	untested: an overflowing multi-column list box (scenario popup script with #col and a long #listbox); only call 0x0060d2ba in scroll_bar_create_child_horizontal
+0x0060d2b0 scroll_bar_create_child_horizontal civ3/ui/scroll_bar_input.cpp
+	untested: an overflowing multi-column list box (scenario popup script with #col and a long #listbox); window_create_base 0x0060433e for flag 4 without 0x40, list_box_attach sets 4 at 0x0061680a
+0x0060de20 scroll_bar_arrow_repeat civ3/ui/scroll_bar_input.cpp
+	rule ui_misc/scroll_bar_arrow_repeat/list_scrolled
+0x0060ec50 text_index_delete civ3/engine/text_fields.cpp
+	unreachable: only table 0x006716e8; static array ctor 0x0060e655; exit uses the non-deleting dtor 0x0060e680-0x0060e691
+0x0060ec90 text_index_lookup civ3/engine/text_fields.cpp
+	unreachable: sole caller 0x0060ed8e, skipped for zero count (0x0060ed80-0x0060ed88); counts zeroed at 0x0060ec36, 0x0060ec78; array 0x00cad758 never populated
+0x0060f050 table_delete civ3/ui/regions.cpp
+	unreachable: slot 0x006716f4 only (installs 0x0060f01f, 0x0060f08d); all ten constructor calls make members, destroyed directly via 0x0060f070
+0x0060f5d0 string_pool_delete civ3/engine/text_fields.cpp
+	unreachable: only slot 0 0x006716fc; sole ctor tail jump 0x0060f575 on static 0x00cadbf0; exit 0x0060f590 calls the ordinary dtor
+0x00610bc0 popup_add_script_button civ3/ui/popup_setters.cpp
+	rule ui_screens/button_delete/script_buttons_deleted_by_next_popup
+0x00613860 popup_hit_test civ3/ui/popup_setters.cpp
+	rule ui_misc/popup_hit_test/caption_dragged
+0x00613960 popup_defaults_init civ3/ui/popup_setters.cpp
+	unreachable: one call 0x00620432 behind startup bit 0x100 (0x0062042d); the game's only caller passes 0x9a87 at 0x0056c30b
+0x00614150 popup_new civ3/ui/popup_setters.cpp
+	unreachable: no direct call or jump; sole address reference is data word 0x0073014c, which nothing reads
+0x00614290 list_part_set_flag1 civ3/ui/popup_setters.cpp
+	folded: popup_show sets the list-part flags directly (civ3/ui/popup.cpp); original call 0x006115fc
+0x006142b0 list_part_set_flag2 civ3/ui/popup_setters.cpp
+	folded: popup_show sets the list-part flags directly (civ3/ui/popup.cpp); original call 0x00611605
+0x00614550 choice_grid_names_delete civ3/ui/choice_grid.cpp
+	unreachable: slot 0x006718a0 only (install 0x006143b1); sole grid construct 0x0061921b inside PopupChoices; destruction inline at 0x006146bc, unwind 0x0066333b/0x00663364 use 0x00614530
+0x006145a0 choice_grid_names_clear civ3/ui/choice_grid.cpp
+	unreachable: calls 0x0061455a (unused deleting entry) and 0x00614536 (member destructor entered only by unwind funclets 0x0066333b, 0x00663364); normal teardown inline at 0x006146bc
+0x00614a10 choice_grid_set_arena civ3/ui/choice_grid.cpp
+	unreachable: sole caller 0x00619b44 in popup_choices_set_arena, whose sole caller 0x006105c5 is skipped for zero size (0x0061056e); all nine callers pass zero
+0x00614a30 choice_grid_attach civ3/ui/choice_grid.cpp
+	rule ui_screens/choice_grid_layout/city_resources
+0x00614e20 choice_grid_layout civ3/ui/choice_grid.cpp
+	rule ui_screens/choice_grid_layout/city_resources
+0x00615150 choice_grid_draw_item civ3/ui/choice_grid.cpp
+	rule ui_screens/choice_grid_draw_item/second_picture_on_screen
+0x00615560 choice_grid_select_at civ3/ui/choice_grid_input.cpp
+	rule ui_screens/choice_grid_select_at/click_between_pictures
+0x00615600 choice_grid_press_78 civ3/ui/choice_grid_input.cpp
+	rule ui_screens/choice_grid_select_at/click_second_picture
+0x00615640 choice_grid_press_7c civ3/ui/choice_grid_input.cpp
+	rule ui_screens/choice_grid_select_at/click_second_picture
+0x00615680 choice_grid_press_80 civ3/ui/choice_grid_input.cpp
+	rule ui_screens/choice_grid_press_80/right_click_second_picture
+0x006156c0 choice_grid_press_84 civ3/ui/choice_grid_input.cpp
+	rule ui_screens/choice_grid_press_80/right_click_second_picture
+0x00615700 choice_grid_press_88 civ3/ui/choice_grid_input.cpp
+	rule ui_screens/choice_grid_press_80/right_click_second_picture
+0x00615740 choice_grid_press_98 civ3/ui/choice_grid_input.cpp
+	rule remaining/choice_grid_press_98/left_double_click_second
+0x00615780 choice_grid_press_9c civ3/ui/choice_grid_input.cpp
+	rule remaining/choice_grid_press_9c/right_double_click_second
+0x006157c0 choice_grid_paint civ3/ui/choice_grid_input.cpp
+	rule ui_screens/choice_grid_paint/city_resources
+0x00615890 choice_grid_key civ3/ui/choice_grid_input.cpp
+	rule ui_screens/choice_grid_key/down_down_up
+0x00615a80 choice_grid_refresh civ3/ui/choice_grid_input.cpp
+	rule ui_screens/choice_grid_refresh/focused_as_opened
+0x00615aa0 choice_grid_find civ3/ui/choice_grid.cpp
+	rule ui_screens/choice_grid_select_at/click_second_picture
+0x00615b00 choice_grid_id_at civ3/ui/choice_grid.cpp
+	unreachable: one caller 0x00613e57 (popup_draw_text), only to pass the id to callback +0x2040, which constructor and reset clear (0x0060fc32, 0x00610332)
+0x00615bd0 choice_grid_slot_58 civ3/ui/choice_grid_input.cpp
+	unreachable: slot 0x00671788 of base form table 0x00671730, installed 0x006143c3 and replaced 0x0061923e (sole construct 0x0061921b); teardown 0x00614660 dispatches only 0x10, 0x08, 0x1c
+0x00615be0 choice_grid_slot_6c civ3/ui/choice_grid_input.cpp
+	unreachable: slots 0x0067179c, 0x006717a0 of base table 0x00671730, installed 0x006143c3 and replaced 0x0061923e (sole construct 0x0061921b); teardown dispatches only 0x10, 0x08, 0x1c
+0x00615bf0 choice_grid_slot_74 civ3/ui/choice_grid_input.cpp
+	unreachable: slot 0x006717a4 of base table 0x00671730 only; replaced at 0x0061923e before the form opens; teardown (0x00614660, 0x006146b7) dispatches no input
+0x00615c00 choice_grid_slot_78 civ3/ui/choice_grid_input.cpp
+	unreachable: slot 0x006717a8 of base table 0x00671730 only; replaced at 0x0061923e before the form opens; teardown (0x00614660, 0x006146b7) dispatches no input
+0x00615c10 choice_grid_slot_7c civ3/ui/choice_grid_input.cpp
+	unreachable: slot 0x006717ac of base table 0x00671730 only; replaced at 0x0061923e before the form opens; teardown (0x00614660, 0x006146b7) dispatches no input
+0x00615c20 choice_grid_slot_80 civ3/ui/choice_grid_input.cpp
+	unreachable: slot 0x006717b0 of base table 0x00671730 only; replaced at 0x0061923e before the form opens; teardown (0x00614660, 0x006146b7) dispatches no input
+0x00615c30 choice_grid_slot_84 civ3/ui/choice_grid_input.cpp
+	unreachable: slot 0x006717b4 of base table 0x00671730 only; replaced at 0x0061923e before the form opens; teardown (0x00614660, 0x006146b7) dispatches no input
+0x00615c40 choice_grid_slot_88 civ3/ui/choice_grid_input.cpp
+	unreachable: slot 0x006717b8 of base table 0x00671730 only; replaced at 0x0061923e before the form opens; teardown (0x00614660, 0x006146b7) dispatches no input
+0x00615c50 choice_grid_slot_90 civ3/ui/choice_grid_input.cpp
+	unreachable: slot 0x006717c0 of base table 0x00671730 only; replaced at 0x0061923e before the form opens; teardown (0x00614660, 0x006146b7) dispatches no input
+0x00615c60 choice_grid_slot_98 civ3/ui/choice_grid_input.cpp
+	unreachable: slot 0x006717c8 of base table 0x00671730 only; replaced at 0x0061923e before the form opens; teardown (0x00614660, 0x006146b7) dispatches no input
+0x00615c70 choice_grid_slot_9c civ3/ui/choice_grid_input.cpp
+	unreachable: slot 0x006717cc of base table 0x00671730 only; replaced at 0x0061923e before the form opens; teardown (0x00614660, 0x006146b7) dispatches no input
+0x00615c80 choice_grid_slot_f0 civ3/ui/choice_grid_input.cpp
+	unreachable: slot 0x00671820 (+0xf0) of base table 0x00671730, installed 0x006143c3 and replaced 0x0061923e; teardown dispatches only 0x10, 0x08, 0x1c
+0x00615cc0 choice_grid_attach_thunk civ3/ui/choice_grid.cpp
+	unreachable: only in base list-part table 0x00671714 (installs 0x006143df, 0x00614680), replaced at 0x0061925d; live grids attach via 0x00619346, 0x00619822 into 0x00614a30
+0x00615cd0 choice_grid_part_paint civ3/ui/choice_grid_input.cpp
+	unreachable: part slot 8 (0x00671718) of base table 0x00671710, installed 0x006143df and replaced 0x0061925d; teardown 0x00614680 dispatches only row-list slots 0 and 4
+0x006187a0 list_box_notice_98 civ3/ui/list_box_form.cpp
+	rule ui_lists/list_box_notice_98/list_box_right_double_click
+0x00618fc0 list_box_delete_thunk civ3/ui/list_box_form.cpp
+	unreachable: Form slot 0x006718e8 of base ListBox only (installs 0x00615d37-0x00615d5f, 0x00615e29-0x00615e51); all six constructs embedded or retabled, owners destroy directly
+0x00618fd0 list_box_delete civ3/ui/list_box_form.cpp
+	unreachable: reached only via thunks 0x00618fc0, 0x00619100, 0x00619120 (slots 0x006718e8, 0x006718dc, 0x006718c4); owners of all six constructs destroy directly
+0x00619010 list_box_slot_18 civ3/ui/list_box_form.cpp
+	unreachable: slot 0x00671900 only; slot 0x18 dispatched only at 0x006042be/0x00604366 behind flag 0x40 (0x006042b6, 0x0060435e), which no list gets
+0x00619020 list_box_slot_1c civ3/ui/list_box_form.cpp
+	unreachable: slot 0x00671904 only; slot 0x1c dispatched only at 0x0060393b/0x00603970 behind flag 0x40 (0x0060392e, 0x00603963), which no list gets
+0x00619040 list_box_slot_64 civ3/ui/list_box_form.cpp
+	rule ui_lists/list_box_slot_64/opened
+0x00619090 list_box_slot_84 civ3/ui/list_box_form.cpp
+	rule ui_lists/list_box_slot_84/right_press_above_rows
+0x006190c0 list_box_slot_9c civ3/ui/list_box_form.cpp
+	rule ui_lists/list_box_slot_9c/right_double_click_row_1
+0x00619100 list_box_surface_delete civ3/ui/list_box_form.cpp
+	unreachable: surface slot 0x006718dc of base ListBox only; all six constructs embedded or retabled (0x00615d37-0x00615d5f), owners destroy directly
+0x00619120 list_box_part_delete civ3/ui/list_box_form.cpp
+	unreachable: list-part slot 0x006718c4 of base ListBox only; all six constructs embedded or retabled (0x00615d37-0x00615d5f), owners destroy directly
+0x00619140 list_box_part_paint civ3/ui/list_box_form.cpp
+	unreachable (pattern scan): base part table slot 8 is purecall 0x006716d4; the 11 derived part tables are installed only at vbtable+8; dispatches through vbtable+8 call slot 0 (42 sites, e.g. 0x0060c07d) or slot 4 (18 sites, e.g. 0x0058d065, 0x0059d53e)
+0x006197c0 popup_choices_scroll civ3/ui/popup_choices_dispatch.cpp
+	rule ui_misc/popup_choices_slot_e4/unit_list_scrolled
+0x006197e0 popup_choices_attach civ3/ui/popup_choices_dispatch.cpp
+	unreachable: only reference is popup_choices_part_attach's jump 0x00426e93, itself unreachable (above)
+0x00619940 popup_choices_parent_slot_20 civ3/ui/popup_choices_dispatch.cpp
+	unreachable: only from thunk 0x00426d40 (slot +0x18 of 0x00666908), dispatched at 0x006042be/0x00604366 behind flag 0x40; choices window made with 0x80000 (0x00611bef)
+0x00619980 popup_choices_parent_slot_24 civ3/ui/popup_choices_dispatch.cpp
+	unreachable: only from thunk 0x00426d50 (slot +0x1c of 0x00666908), dispatched at 0x0060393b/0x00603970 behind flag 0x40; choices window made with 0x80000 (0x00611bef)
+0x00619ae0 popup_choices_set_arena civ3/ui/popup_choices_parts.cpp
+	unreachable: sole caller 0x006105c5 (popup_clear_choices), skipped for zero size at 0x0061056e; all nine callers pass zero; no table reference
+0x00619d10 context_menu_delete civ3/ui/context_menu_items.cpp
+	unreachable: slot 0x00671ac0 only; eight stack menus and static 0x009f6530 (0x004d7a83), all ended by direct calls of 0x00619d30
+0x0061a330 context_menu_check civ3/ui/context_menu_items.cpp
+	unreachable: only call 0x0061a0ce behind the checked argument (0x0061a0b7, 0x0061a0c5); all 44 calls of 0x00619e70 pass 0
+0x0061a930 context_menu_right_down civ3/ui/context_menu_input.cpp
+	rule ui_lists/context_menu_right_down/press_on_item
+0x0061aa80 context_menu_right_up civ3/ui/context_menu_input.cpp
+	rule ui_lists/context_menu_right_up/release_below_items
+0x0061aa90 context_menu_hover civ3/ui/context_menu_input.cpp
+	folded: context_menu_mouse_move calls local hover (civ3/ui/context_menu_input.cpp); original call 0x0061b2bc
+0x0061b230 context_menu_change_chosen civ3/ui/context_menu_input.cpp
+	folded: context_menu_mouse_move (via hover) and context_menu_key_down call local change_chosen (civ3/ui/context_menu_input.cpp); original calls 0x0061ab3e, 0x0061ac24, 0x0061acaf
+0x0061b780 context_menu_surface_delete civ3/ui/context_menu_items.cpp
+	unreachable: surface slot 0x00671ab8, jump 0x0061b786; menus are stack locals or static 0x009f6530, ended directly by 0x00619d30
+0x0061b850 name_list_add_first civ3/ui/name_list_first.cpp
+	unreachable: only call 0x00610b8f behind popup_add_text's first argument nonzero (0x00610b88-0x00610b8a); all 15 calls of popup_add_text pass zero
+0x0061bc10 text_params_restore civ3/engine/snippets.cpp
+	unreachable: sole call 0x00555d52 in main_gui_click_players_panel behind notice_advisor (MainGui+0x57c) < 6 (0x00555cd8); +0x57c is written only by main_gui_construct (6, 0x00558b36; no absolute write of 0x009fe0cc)
+0x0061c6d0 text_sprite_first_construct civ3/engine/snippet_sprites.cpp
+	folded: the text-sprite initializer's shared helper (civ3/engine/snippet_sprites.cpp); original caller 0x0061c6c0
+0x0061c6e0 text_sprite_first_register civ3/engine/snippet_sprites.cpp
+	folded: the text-sprite initializer registers the exit; original caller 0x0061c6c0
+0x0061c730 text_sprite_third_construct civ3/engine/snippet_sprites.cpp
+	folded: the text-sprite initializer's shared helper; original caller 0x0061c720
+0x0061c740 text_sprite_third_register civ3/engine/snippet_sprites.cpp
+	folded: the text-sprite initializer registers the exit; original caller 0x0061c720
+0x0061c790 text_sprite_second_construct civ3/engine/snippet_sprites.cpp
+	folded: the text-sprite initializer's shared helper; original caller 0x0061c780
+0x0061c7a0 text_sprite_second_register civ3/engine/snippet_sprites.cpp
+	folded: the text-sprite initializer registers the exit; original caller 0x0061c780
+0x0061dbf0 text_sprites_load civ3/engine/text_sprites_load.cpp
+	unreachable: sole call 0x006203ec behind bit 0x20 (0x006203e7); only caller WinMain 0x0056c31a passes 0x9a87 (0x0056c30b), bit clear
+0x0061dd20 engine_check_box_sprite_first_construct civ3/engine/engine_check_box_sprites.cpp
+	folded: the check-box sprite initializer's shared helper (civ3/engine/engine_check_box_sprites.cpp); original caller 0x0061dd10
+0x0061dd30 engine_check_box_sprite_first_register civ3/engine/engine_check_box_sprites.cpp
+	folded: the check-box sprite initializer registers the exit; original caller 0x0061dd10
+0x0061dd80 engine_check_box_sprite_second_construct civ3/engine/engine_check_box_sprites.cpp
+	folded: the check-box sprite initializer's shared helper; original caller 0x0061dd70
+0x0061dd90 engine_check_box_sprite_second_register civ3/engine/engine_check_box_sprites.cpp
+	folded: the check-box sprite initializer registers the exit; original caller 0x0061dd70
+0x0061dde0 engine_check_box_sprite_third_construct civ3/engine/engine_check_box_sprites.cpp
+	folded: the check-box sprite initializer's shared helper; original caller 0x0061ddd0
+0x0061ddf0 engine_check_box_sprite_third_register civ3/engine/engine_check_box_sprites.cpp
+	folded: the check-box sprite initializer registers the exit; original caller 0x0061ddd0
+0x0061e1d0 check_box_toggle civ3/ui/check_box.cpp
+	rule ui_screens/check_box_toggle/alliance_space_ticks
+0x0061f350 check_box_delete civ3/ui/check_box_form.cpp
+	unreachable: form entry of deleting body 0x0061f360; all six constructs are array elements or members (0x00533b52, 0x00533b74, 0x00587abb, 0x0053ab32, 0x0058c5b8, 0x00619209)
+		torn down directly (0x0052e3e0, 0x0053b73e, 0x0058c680, 0x00425946)
+0x0061f3f0 check_box_slot_98 civ3/ui/check_box_form.cpp
+	rule ui_screens/check_box_slot_98/alliance_double_click
+0x0061f410 check_box_surface_delete civ3/ui/check_box_form.cpp
+	unreachable: surface entry of deleting body 0x0061f360; all six constructs are array elements or members, torn down directly (0x0052e3e0, 0x0053b73e, 0x0058c680)
+0x0061f430 check_box_part_delete civ3/ui/check_box_form.cpp
+	unreachable: list-part entry of deleting body 0x0061f360; all six constructs are array elements or members, torn down directly (0x0052e3e0, 0x0053b73e, 0x0058c680)
+0x0061f450 check_box_part_paint civ3/ui/check_box_form.cpp
+	unreachable (pattern scan): base part table slot 8 is purecall 0x006716d4; the 11 derived part tables are installed only at vbtable+8; dispatches through vbtable+8 call slot 0 (42 sites, e.g. 0x0060c07d) or slot 4 (18 sites, e.g. 0x0058d065, 0x0059d53e); this table 0x00671c4c is installed only at vbtable+8 (0x0061dea4, 0x0061df39)
+0x006201f0 text_field_focus_next civ3/engine/text_field_thunks.cpp
+	untested: advance the focus in a popup whose choices are text fields (Popup Choices text kind, focus-next path 0x00619910)
+0x00620240 text_field_delete civ3/engine/text_field_thunks.cpp
+	unreachable: only slot 0x00671e10 of the temporary base tables; sole group ctor call 0x0061922d, tables replaced at 0x0061923e, 0x0061924c, 0x0061925d
+0x00620290 text_field_paint_thunk civ3/engine/text_field_thunks.cpp
+	unreachable: only slot 0x00671e68 of the temporary base tables; sole group ctor call 0x0061922d, tables replaced at 0x0061923e-0x0061925d
+0x006202a0 text_field_set_focus_thunk civ3/engine/text_field_thunks.cpp
+	unreachable: only slot 0x00671f00 of the temporary base tables; sole group ctor call 0x0061922d, tables replaced at 0x0061923e-0x0061925d
+0x006202b0 text_field_focus_next_thunk civ3/engine/text_field_thunks.cpp
+	unreachable: only slot 0x00671f3c of the temporary base tables; sole group ctor call 0x0061922d, tables replaced at 0x0061923e-0x0061925d
+0x006202c0 text_field_surface_delete civ3/engine/text_field_thunks.cpp
+	unreachable: only slot 0x00671e08 of the temporary base tables; sole group ctor call 0x0061922d, tables replaced at 0x0061923e-0x0061925d
+0x006202e0 text_field_button_delete civ3/engine/text_field_thunks.cpp
+	unreachable: only slot 0x00671df0 of the temporary base tables; sole group ctor call 0x0061922d, tables replaced at 0x0061923e-0x0061925d
+0x006202f0 text_field_make_thunk civ3/engine/text_field_thunks.cpp
+	unreachable: only slot 0x00671df4 of the temporary base tables; sole group ctor call 0x0061922d, tables replaced at 0x0061923e-0x0061925d
+0x00620300 text_field_button_paint_thunk civ3/engine/text_field_thunks.cpp
+	unreachable: only slot 0x00671df8 of the temporary base tables; sole group ctor call 0x0061922d, tables replaced at 0x0061923e-0x0061925d
+0x00620530 timer_delete civ3/engine/timer.cpp
+	unreachable: only table 0x00671f94; all 14 timer ctor calls build a static (0x004dd715 on 0x009f6500, exit 0x004dd735) or members, all ended by ordinary dtors
+0x00620600 timer_set_method civ3/engine/timer.cpp
+	rule engine/timer_set_method/first_tick_restarts_repeat
+0x00620830 timer_callback_tick civ3/engine/timer.cpp
+	none
+0x00621d70 picker_field_delete civ3/ui/picker.cpp
+	unreachable: slot 0x00672328 only; field is picker member +0x215c (sole construct in 0x006208a0), destroyed directly at 0x00620b2e
+0x00621ea0 drop_list_chosen civ3/ui/drop_list.cpp
+	rule ui_lists/drop_list_chosen/double_click_row_3
+0x00621f10 drop_list_form_chosen civ3/ui/picker.cpp
+	session sp/cityscreen (original-code sweep, 17b85293507481b2eee6d60719167899c193c87d); mp/directip (Clang coverage, 9258a20cf)
+0x00621f70 picker_field_surface_delete civ3/ui/picker.cpp
+	unreachable: surface slot 0x0067231c only; picker member +0x215c, destroyed directly at 0x00620b2e
+0x00621f80 drop_list_destruct civ3/ui/drop_list.cpp
+	unreachable: only from picker unwind funclet 0x006635d7 (jump 0x006635e0); guest throws end before unwind
+0x00621fb0 drop_list_form_destruct civ3/ui/drop_list.cpp
+	unreachable: only from the three deleting entries and drop_list_destruct; picker teardown destroys the drop list inline (0x00620add, 0x00620ae8, 0x00620aef)
+0x00622010 picker_popup_destruct civ3/ui/picker.cpp
+	unreachable: only from its deleting entry and unwind funclets 0x00663540, 0x006635b0; picker destroys the popup inline from 0x00620b33
+0x006221d0 picker_popup_delete civ3/ui/picker.cpp
+	unreachable: slot 0x00672160 only; tables installed only on the picker's embedded popup (0x006208d1, 0x006208d7), destroyed inline from 0x00620b33
+0x006221f0 picker_popup_surface_delete civ3/ui/picker.cpp
+	unreachable: surface slot 0x00672154 only; picker's embedded popup (0x006208d1), destroyed inline from 0x00620b33
+0x00622200 drop_list_delete civ3/ui/drop_list.cpp
+	unreachable: form slot 0x00671fc8 only; drop list embedded in the picker (0x00620960), destroyed by direct calls at 0x00620add, 0x00620ae8, 0x00620aef
+0x00622250 drop_list_slot_18 civ3/ui/drop_list.cpp
+	unreachable: slot 0x00671fe0 only; slot 0x18 dispatched only at 0x006042be/0x00604366 behind flag 0x40, which no list gets
+0x00622260 drop_list_slot_1c civ3/ui/drop_list.cpp
+	unreachable: slot 0x00671fe4 only; slot 0x1c dispatched only at 0x0060393b/0x00603970 behind flag 0x40, which no list gets
+0x00622280 drop_list_slot_64 civ3/ui/drop_list.cpp
+	rule ui_lists/drop_list_slot_64/opened
+0x006222d0 drop_list_slot_84 civ3/ui/drop_list.cpp
+	rule ui_lists/drop_list_slot_84/right_press_above_rows
+0x006222f0 drop_list_slot_98 civ3/ui/drop_list.cpp
+	rule ui_lists/drop_list_slot_98/double_click_row_3
+0x00622300 drop_list_slot_9c civ3/ui/drop_list.cpp
+	rule ui_lists/drop_list_slot_9c/right_double_click_row_1
+0x00622310 drop_list_slot_e4 civ3/ui/drop_list.cpp
+	untested: reached by an arrow of the scroll bar of the production-done popup's picker (city_show_production_done 0x004b8740, benchmark city 128, 25 choices); no choice in that popup follows it in the rule harness (a press on a row closes the picker through its field's toggle, 0x00621db0, before the release chooses), so no output depends on the scroll; scroll_bar_arrow_click 0x0060dff7, 0x0060e02d
+0x00622320 drop_list_slot_e8 civ3/ui/drop_list.cpp
+	untested: as drop_list_slot_e4 (production-done picker of benchmark city 128), dragging its thumb; scroll_bar_mouse_move 0x0060d6fd, 0x0060d72d
+0x00622340 drop_list_surface_delete civ3/ui/drop_list.cpp
+	unreachable: surface slot 0x00671fc0 only; drop list embedded in the picker, destroyed directly at 0x00620add
+0x00622360 drop_list_part_delete civ3/ui/drop_list.cpp
+	unreachable: list-part slot 0x00671fa8 only; drop list embedded in the picker, destroyed directly at 0x00620add
+0x00622380 drop_list_part_paint civ3/ui/drop_list.cpp
+	unreachable (pattern scan): base part table slot 8 is purecall 0x006716d4; the 11 derived part tables are installed only at vbtable+8; dispatches through vbtable+8 call slot 0 (42 sites, e.g. 0x0060c07d) or slot 4 (18 sites, e.g. 0x0058d065, 0x0059d53e)
+0x00623a90 text_field_line_at civ3/ui/edit_field.cpp
+	unreachable: needs more than one row; rows = field height / font line height (0x005fe8a0); LSANS.TTF sizes 10/14/16 give 11/17/19;
+		the seven fields are 20 or 24 high at size 14 or 16; text-field groups (0x0061f8d5) make each field one line
+0x00623ad0 edit_field_wrap civ3/ui/edit_field_paint.cpp
+	unreachable: needs more than one row; rows = field height / font line height (0x005fe8a0); LSANS.TTF sizes 10/14/16 give 11/17/19;
+		the seven fields are 20 or 24 high at size 14 or 16; text-field groups (0x0061f8d5) make each field one line
+0x00623c60 edit_field_caret_point civ3/ui/edit_field_paint.cpp
+	unreachable: needs more than one row; rows = field height / font line height (0x005fe8a0); LSANS.TTF sizes 10/14/16 give 11/17/19;
+		the seven fields are 20 or 24 high at size 14 or 16; text-field groups (0x0061f8d5) make each field one line
+0x00624b40 text_field_redraw_2 civ3/ui/edit_field.cpp
+	unreachable: only scroll bars send slot 0xe4 to their parent (0x0060d939-0x0060e02d); none of the 33 scroll_bar_create parents is a text field's bar (+0x574);
+		child bars need window flag 4 or 8 (0x0060433e, 0x006043f6); text_field_create passes only 0x2020 or 0x102020
+0x00626270 gamespy_pt_track_usage civ3/libs/gamespy.cpp
+	unreachable: sole call 0x00497dc0 (GameSpy staging run), opened only for lobby results 1 and 3 (0x005502c4), never delivered (civ3/libs/gamespy.cpp peer_connect fails)
+0x00626aa0 gamespy_qr_init civ3/libs/gamespy.cpp
+	unreachable: callers 0x004971c0 (staging initializer, from the staging run) and 0x00638420 (dropped SDK reporting); staging opened only at 0x005502c4
+0x00626d40 gamespy_qr_think civ3/libs/gamespy.cpp
+	unreachable: callers 0x00498a10 (staging poll, while staging shown 0x0049f4aa) and SDK poll 0x006228b0; staging opened only at 0x005502c4
+0x00626e80 gamespy_qr_send_statechanged civ3/libs/gamespy.cpp
+	unreachable: callers 0x00498c70, 0x00498ff0 (staging handlers), SDK 0x00623080, 0x00623540, 0x00623620 from staging; staging opened only at 0x005502c4
+0x00626ec0 gamespy_qr_shutdown civ3/libs/gamespy.cpp
+	unreachable: callers 0x005502d5 (after the staging run returns) and SDK shutdown 0x006384c0; staging opened only at 0x005502c4
+0x006290d0 file_browser_load_icons civ3/ui/file_browser_setup.cpp
+	unreachable: only call 0x00628e49 behind bit 0 at 0x00628e3d; the only open 0x004a034c passes 2 (0x004a02d3)
+0x00629860 file_browser_hides civ3/ui/file_browser_setup.cpp
+	session sp/pbem (original-code sweep, 17b85293507481b2eee6d60719167899c193c87d); mp/directip (Clang coverage, 9258a20cf)
+0x0062abc0 file_browser_cancel civ3/ui/file_browser_setup.cpp
+	folded: file_browser_clicked writes the cancelled state and ends the window itself (civ3/ui/file_browser.cpp); original call 0x0062ac72
+0x0062b170 opengl_delete civ3/engine/lines.cpp
+	unreachable: only slot 0x006724b4; sole ctor call 0x00537dc5 on static 0x00a52634; shutdown 0x00537de5 ends it in place
+0x0062b9b0 movie_player_delete civ3/engine/movies.cpp
+	unreachable: only slot 0x006724c4; ctors 0x004e26e9, 0x004e2849 on stack locals; in-place dtor at 0x004e27fb, 0x004e2a71 and unwind 0x0065c186, 0x0065c1a6
+0x0062bb00 movie_player_frame civ3/engine/movies.cpp
+	untested: play the intro or a wonder movie with the real clock (call 0x0062bac8 during playback); the deterministic clock of the golden and rule runners makes the Bink open return first
+0x0062c5a0 parse_hexadecimal civ3/engine/drawing_helpers.cpp
+	folded: the number parser's local hexadecimal (civ3/engine/drawing_helpers.cpp); original tail dispatch 0x0062c634
+0x0062c690 swap_dwords civ3/engine/drawing_helpers.cpp
+	folded: scroll_bar_set_range uses std::swap (civ3/ui/scroll_bar.cpp); original call 0x0060d2ef
+0x0062c6c0 find_character_back civ3/engine/drawing_helpers.cpp
+	session (original build) sp/pbem
+0x0062c700 text_first_digit civ3/engine/snippets.cpp
+	folded: the snippet processor's local first_digit (civ3/engine/snippets.cpp); original calls 0x0061c0a6, 0x0061c0b7, 0x0061c3ce in 0x0061bca0
+0x0062c770 fill16 civ3/engine/drawing_helpers.cpp
+	unreachable: sole caller 0x0062fff2 in the 16-bit PCX decoder 0x0062fda0, which needs screen depth != 8 (screen_depth 0x0062f2e0 returns 8)
+0x0062c7c0 menu_bar_choose civ3/ui/menu_bar.cpp
+	unreachable: calls 0x0061a844, 0x0061a85a behind owner +0x2198 test at 0x0061a80b; every +0x2198 write stores 0 (0x00619cae, 0x00619e49, 0x00619dd9 with ten null callers)
+0x0062c810 menu_bar_hover civ3/ui/menu_bar.cpp
+	unreachable: only call 0x0061b30d behind owner +0x2198 test at 0x0061b2e2; every +0x2198 write stores 0 (0x00619cae, 0x00619e49, 0x00619dd9 with ten null callers)
+0x0062c930 menu_bar_close civ3/ui/menu_bar.cpp
+	unreachable: calls 0x0061a86c (behind 0x0061a80b) and 0x0062c7c3 (in menu_bar_choose); every +0x2198 write stores 0 (0x00619cae, 0x00619e49, 0x00619dd9)
+0x0062c9f0 progress_window_delete civ3/engine/progress_window.cpp
+	unreachable: only slot 0x006724f8; sole ctor call 0x005588e2 builds MainGui member +0x138f0; teardown uses the Form dtor (0x004ee1d6); unwind 0x0065c71b, 0x0065f563 ordinary dtor
+0x0062cdf0 progress_window_surface_delete civ3/engine/progress_window.cpp
+	unreachable: only slot 0x006724ec, jumps to 0x0062c9f0 (0x0062cdf6); MainGui member +0x138f0 (0x005588e2) ended by the Form dtor (0x004ee1d6)
+0x0062e220 file_dialog_delete civ3/engine/file_dialog.cpp
+	unreachable: only slot 0x0067268c; ctors save 0x005923a9, load 0x00592dba on stack objects; direct dtor at 0x005928ec, 0x00592ae5, 0x005930ec, 0x00593a7c, unwind 0x00660df6, 0x00660fa6
+0x0062e250 file_dialog_save civ3/engine/file_dialog.cpp
+	rule scenario/file_dialog_save/cancelled
+0x0062e360 file_dialog_open civ3/engine/file_dialog.cpp
+	rule scenario/file_dialog_open/cancelled
+0x0062f2d0 screen_pixel_format civ3/engine/engine_statics.cpp
+	rule jgl/screen_pixel_format/icon_format
+0x0062f2e0 screen_depth civ3/engine/engine_statics.cpp
+	none
+0x0062f410 dotted_hline8 civ3/engine/pcx.cpp
+	rule jgl/surface_draw_dotted_frame_rect/bits_8
+0x0062f550 dotted_vline8 civ3/engine/pcx.cpp
+	rule jgl/surface_draw_dotted_frame_rect/bits_8
+0x0062f6c0 dotted_hline16 civ3/engine/pcx.cpp
+	rule jgl/surface_draw_dotted_frame_rect/bits_16
+0x0062f890 dotted_vline16 civ3/engine/pcx.cpp
+	rule jgl/surface_draw_dotted_frame_rect/bits_16
+0x0062fda0 pcx_decode16 civ3/engine/pcx.cpp
+	unreachable: sole caller pcx_decode 0x006002f4 needs screen depth != 8; screen_depth 0x0062f2e0 returns 8 from 0x00ccc9f4 (only other ref 0x0062f2d0, read by value at 0x005f8c1d)
+0x00630100 engine_sink_hit_test civ3/engine/event_sink.cpp
+	rule jgl/graphsy_on_hit_test/client_point
+0x00630690 engine_sink_network civ3/engine/event_sink.cpp
+	unreachable: jgl pump calls it for message 0x402 (0x1003d46a, 0x1003d480), which nothing posts; manager 0x00cccbc8 zero-filled, refs only reads 0x006088b6, 0x00630690
+0x00633e90 debug_window_delete civ3/engine/debug_window.cpp
+	unreachable: only slot 0 0x00672780 and the surface thunk 0x00633eb0; fixed object 0x00cccbd8 built at 0x00633710; shutdown 0x00633730 calls the plain dtor
+0x00633eb0 debug_window_surface_delete civ3/engine/debug_window.cpp
+	unreachable: only reference slot 0x00672778 of the static debug window 0x00cccbd8; shutdown 0x00633730 calls the plain dtor
+0x0064a10e exit civ3/crt/host.cpp
+	untested: load a BIQ that fails the check at 0x005949c6 (error_message 0x005cdac0, call 0x005cdc43), or start without a Civilization III install folder (0x00597e4d); the process exits
+0x0064a3e7 _purecall civ3/crt/helpers.cpp
+	unreachable: no direct call; only abstract-table references (tools/tester/data/unrecorded.toml); a valid game dispatches the derived slots, entry would be a pure virtual error (0x0064caf8)
+0x0064f65f _lock civ3/crt/host.cpp
+	folded: the Hall of Fame and connection log stream helpers take the platform per-stream lock (civ3/crt/streams.cpp); original MSVC runtime callers (sp/civilopedia in the original build)
+0x0064f6c0 _unlock civ3/crt/host.cpp
+	folded: the Hall of Fame and connection log stream helpers take the platform per-stream lock (civ3/crt/streams.cpp); original MSVC runtime callers (sp/civilopedia in the original build)

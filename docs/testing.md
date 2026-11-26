@@ -288,6 +288,13 @@ so take the machine's lock.
   `Civ3Remaster`, and `--game=<game>:<executable>` gives a game another one, such
   as a wrapper that runs a build of another machine. A play takes a few seconds,
   so the gate runs it (`multiplayer`).
+- **Functions no replay reached (`tools/tests/unreached.txt`):** each
+  hand-written function that no session reached at 4504974a2 (#465), with the
+  session or rule case that reaches it since, the original-code evidence that
+  no game can, `folded` where the hand-written code does its work inline, or
+  `untested` with what reaching it needs. It is plain text so that it survives
+  step 5 (#445), where the compiler's coverage replaces `coverage.sh`'s
+  measure.
 - **Committed expected session hashes (`golden verify` / `golden record`):**
   `tools/tests/golden-hashes.txt` holds the expected machine-independent hashes
   (`value hash`, `--unset` `save`, and `file` lines, verified across x86-64 GCC,
