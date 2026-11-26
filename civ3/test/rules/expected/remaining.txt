@@ -1,0 +1,11 @@
+# Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).
+# Format: <group> <function> <orig_addr> <case> | <key=value ...>
+remaining choice_grid_layout 0x00614e20 opened | result=5 selected=0 shown=false
+remaining choice_grid_press_98 0x00615740 left_double_click_second | result=4 selected=1 shown=false at=376 185
+remaining choice_grid_press_9c 0x00615780 right_double_click_second | result=5 selected=0 shown=false
+remaining city_disease_popup 0x004b40d0 diseased_ok | city=31 seed=9320 size_before=18 size=17 diseased=0 kind=0 flags=0x000001fc zoom=0 rng=0xc3a19526 crt_rng=0xab531622
+remaining main_screen_end_mode 0x004df5d0 no_mode | result=0 mode=0 mode_5=0 target=0 range_shown=0
+remaining main_screen_end_mode 0x004df5d0 rebase_mode_entered | result=0 mode=10 mode_5=0 target=-1 range_shown=0
+remaining main_screen_end_mode 0x004df5d0 rebase_mode | result=10 mode=0 mode_5=0 target=-1 range_shown=0
+remaining main_screen_end_mode 0x004df5d0 bombard_mode_entered | result=0 mode=15 mode_5=0 target=1 range_shown=1
+remaining main_screen_end_mode 0x004df5d0 bombard_mode | result=15 mode=0 mode_5=0 target=-1 range_shown=0

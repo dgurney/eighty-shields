@@ -792,6 +792,7 @@ if(CIV3_OVERRIDES)
 		civ3/test/rules/ui_lists_test.cpp
 		civ3/test/rules/ui_misc_test.cpp
 		civ3/test/rules/files_test.cpp
+		civ3/test/rules/remaining_test.cpp
 	)
 	add_executable(rule_tests
 		civ3/test/rules/guest_runner.cpp
