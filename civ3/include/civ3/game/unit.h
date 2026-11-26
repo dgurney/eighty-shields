@@ -220,7 +220,7 @@ struct Unit : View<Unit, UnitLayout> {
 	            opponent, unknown_24c, unknown_24d, unknown_24e, unknown_24f, unknown_250, attack_target_holder,
 	            network_ready, spent, screen_rect, unknown_26c, animation)
 
-	UnitBattle battle() const { return {mem, unknown_22c().addr}; }
+	UnitBattle battle() const { return civ3::cast<UnitBattle>(unknown_22c()); }
 
 	// The UNIT record's format that the game writes: from 2 on, the escorters
 	// follow it.
@@ -305,8 +305,8 @@ struct Unit : View<Unit, UnitLayout> {
 	CIV3_VIRTUAL(ai_pillage, ai_pillage_at_slot, void(int32_t, int32_t))
 	CIV3_VIRTUAL(set_target, set_target_slot, void(int32_t, int32_t))
 	CIV3_VIRTUAL(adjacent_sea, adjacent_sea_slot, int32_t())
-	CIV3_VIRTUAL(ai_site_value, ai_site_value_slot, int32_t(int32_t, int32_t, gaddr<City>))
-	CIV3_VIRTUAL(ai_target_value, ai_target_value_slot, int32_t(gaddr<Unit>))
+	CIV3_VIRTUAL(ai_site_value, ai_site_value_slot, int32_t(int32_t, int32_t, City))
+	CIV3_VIRTUAL(ai_target_value, ai_target_value_slot, int32_t(Unit))
 	CIV3_VIRTUAL(ai_tile_value, ai_tile_value_slot, int32_t(int32_t, int32_t))
 	CIV3_VIRTUAL(ai_upgrade, ai_upgrade_slot, void())
 	CIV3_VIRTUAL(carry_out_orders, carry_out_orders_slot, uint8_t())
@@ -315,22 +315,22 @@ struct Unit : View<Unit, UnitLayout> {
 	CIV3_VIRTUAL(escorts_needed, escorts_needed_slot, int32_t())
 	CIV3_VIRTUAL(escorts_with_it, escorts_with_it_slot, void(gaddr<uint8_t>, gaddr<uint8_t>))
 	CIV3_VIRTUAL(has_enough_escorts, has_enough_escorts_slot, uint8_t())
-	CIV3_VIRTUAL(has_strong_escorts, has_strong_escorts_slot, uint8_t(gaddr<Unit>))
+	CIV3_VIRTUAL(has_strong_escorts, has_strong_escorts_slot, uint8_t(Unit))
 	// The AI forwards the full word from has_city (ai_units.cpp city_dword).
 	CIV3_VIRTUAL(is_enemy_of_player, is_enemy_of_player_slot, uint8_t(int32_t, uint32_t))
-	CIV3_VIRTUAL(is_enemy_of_unit, is_enemy_of_unit_slot, uint8_t(gaddr<Unit>, bool))
+	CIV3_VIRTUAL(is_enemy_of_unit, is_enemy_of_unit_slot, uint8_t(Unit, bool))
 	CIV3_VIRTUAL(standing_orders, standing_orders_slot, void(int32_t))
 	CIV3_VIRTUAL(step, step_slot, int32_t(int32_t, bool))
 	CIV3_VIRTUAL(take_turn, take_turn_slot, void())
-	CIV3_VIRTUAL(takes_aboard, takes_aboard_slot, uint8_t(gaddr<Unit>))
-	CIV3_VIRTUAL(teleport, teleport_slot, int32_t(int32_t, int32_t, gaddr<Unit>))
+	CIV3_VIRTUAL(takes_aboard, takes_aboard_slot, uint8_t(Unit))
+	CIV3_VIRTUAL(teleport, teleport_slot, int32_t(int32_t, int32_t, Unit))
 };
 
 // The unit list, a static object (`Game+0x828`),
 // an IdList of the units by id, and a unit in it.
 static_assert(offsetof(UnitLayout, item_vtable) == IdList::item_base);
 CIV3_GLOBAL(the_unit_list, unit_list, IdList);
-inline Unit find_unit(const IdList& units, int32_t id) { return {units.mem, units.object(id)}; }
+inline Unit find_unit(const IdList& units, int32_t id) { return units.at_address<Unit>(units.object(id)); }
 
 // The units on each tile (C3X's TileUnits): a static list by id
 // (0x00a52dd4) laid out as an IdList, but whose slots hold
@@ -349,7 +349,7 @@ struct TileUnitSlot : View<TileUnitSlot, TileUnitSlotLayout> {
 };
 
 struct TileUnitsLayout {
-	uint32_t vtable;                   // 0x00
+	vptr vtable;                       // 0x00
 	gaddr<TileUnitSlot> slots;         // 0x04, `capacity` of them, or null
 	int32_t free_head;                 // 0x08
 	int32_t free_count;                // 0x0c
@@ -421,10 +421,10 @@ int32_t escorters_next(rc::Cpu& c, UnitEscorters e, gaddr<int32_t> cursor, bool 
 // Whether a slot of them holds an id.
 bool escorters_any(rc::Cpu& c, UnitEscorters e);
 void escorters_destruct(rc::Cpu& c, UnitEscorters e);
-uint32_t escorters_delete(rc::Cpu& c, UnitEscorters e, int32_t flags);
+UnitEscorters escorters_delete(rc::Cpu& c, UnitEscorters e, int32_t flags);
 uint32_t escorters_record_size(rc::Cpu& c, UnitEscorters e);
-uint32_t escorters_read(rc::Cpu& c, UnitEscorters e, uint32_t bytes);
-uint32_t escorters_write(rc::Cpu& c, UnitEscorters e, uint32_t bytes);
+uint32_t escorters_read(rc::Cpu& c, UnitEscorters e, gaddr<uint8_t> bytes);
+uint32_t escorters_write(rc::Cpu& c, UnitEscorters e, gaddr<uint8_t> bytes);
 // Whether a unit escorts it.
 bool has_escorters(rc::Cpu& c, Unit u);
 // The unit `id` added to its escorters, where it wants more or the new one
@@ -440,10 +440,10 @@ void release_escorters(rc::Cpu& c, Unit u);
 // unit's art forget and whose escorters' record goes with it, and the
 // vtables' scalar deleting destructors, the base item's for its list item.
 void base_destruct(rc::Cpu& c, Unit u);
-uint32_t base_delete(rc::Cpu& c, Unit u, int32_t flags);
-uint32_t base_delete_from_item(rc::Cpu& c, uint32_t item, int32_t flags);
+Unit base_delete(rc::Cpu& c, Unit u, int32_t flags);
+Unit base_delete_from_item(rc::Cpu& c, IdItem item, int32_t flags);
 void destruct(rc::Cpu& c, Unit u);
-uint32_t delete_unit(rc::Cpu& c, Unit u, int32_t flags);
+Unit delete_unit(rc::Cpu& c, Unit u, int32_t flags);
 
 // The units' static objects (civ3/game/unit_statics.cpp): an int vector made
 // empty, its allocator 0 (an empty class's byte that nothing reads, which
@@ -667,7 +667,7 @@ bool check_rebase_target(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 // use (the unit telepad in `out`, none for a city's), with `ask` the one the
 // player at the screen picks; the place of the telepad its AI likes best
 // and whether it can use it; and whether `telepad` can carry `traveller`.
-bool find_telepad(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask, gaddr<uint32_t> out);
+bool find_telepad(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask, gaddr<gaddr<Unit>> out);
 // Whether the teleport's mode may pick (x, y).
 bool check_teleport_target(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 bool find_teleport_target(rc::Cpu& c, Unit u, gaddr<int32_t> out_x, gaddr<int32_t> out_y);
@@ -687,7 +687,8 @@ bool can_stealth_attack(rc::Cpu& c, Unit u, Unit target);
 // (without `ask`, whether there are two); else the one the screen player
 // picks by name outside a network game, or the one its AI values most
 // (slot ai_target_value), a king at once. Whether it chose one.
-bool choose_stealth_target(rc::Cpu& c, Unit u, int32_t player, int32_t x, int32_t y, bool ask, gaddr<uint32_t> out);
+bool choose_stealth_target(rc::Cpu& c, Unit u, int32_t player, int32_t x, int32_t y, bool ask,
+                           gaddr<gaddr<Unit>> out);
 
 // Its moves (civ3/game/unit_move.cpp).
 //

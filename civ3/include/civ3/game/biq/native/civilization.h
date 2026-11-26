@@ -11,17 +11,17 @@ uint32_t biq_civilization_destruct(rc::Cpu& c, civ3::biq::Civilization r);
 uint32_t biq_civilization_set_city_names(rc::Cpu& c, civ3::biq::Civilization r, uint32_t count, uint32_t allocate);
 uint32_t biq_civilization_set_military_leaders(rc::Cpu& c, civ3::biq::Civilization r, uint32_t count, uint32_t allocate);
 uint32_t biq_civilization_set_scientific_leaders(rc::Cpu& c, civ3::biq::Civilization r, uint32_t count, uint32_t allocate);
-uint32_t civilization_get_name(rc::Cpu& c, civ3::biq::Civilization r);
-uint32_t civilization_get_leader_name(rc::Cpu& c, civ3::biq::Civilization r);
-uint32_t civilization_get_leader_title(rc::Cpu& c, civ3::biq::Civilization r);
-uint32_t civilization_get_noun(rc::Cpu& c, civ3::biq::Civilization r);
+gaddr<char> civilization_get_name(rc::Cpu& c, civ3::biq::Civilization r);
+gaddr<char> civilization_get_leader_name(rc::Cpu& c, civ3::biq::Civilization r);
+gaddr<char> civilization_get_leader_title(rc::Cpu& c, civ3::biq::Civilization r);
+gaddr<char> civilization_get_noun(rc::Cpu& c, civ3::biq::Civilization r);
 uint32_t civilization_get_traits(rc::Cpu& c, civ3::biq::Civilization self);
-uint32_t civilization_base_get_name(rc::Cpu& c, civ3::biq::Civilization self);
-uint32_t civilization_base_get_leader_name(rc::Cpu& c, civ3::biq::Civilization self);
-uint32_t civilization_base_get_leader_title(rc::Cpu& c, civ3::biq::Civilization self);
-uint32_t civilization_base_get_noun(rc::Cpu& c, civ3::biq::Civilization self);
+gaddr<char> civilization_base_get_name(rc::Cpu& c, civ3::biq::Civilization self);
+gaddr<char> civilization_base_get_leader_name(rc::Cpu& c, civ3::biq::Civilization self);
+gaddr<char> civilization_base_get_leader_title(rc::Cpu& c, civ3::biq::Civilization self);
+gaddr<char> civilization_base_get_noun(rc::Cpu& c, civ3::biq::Civilization self);
 
-uint32_t biq_civilization_assign(rc::Cpu& c, civ3::biq::Civilization r, civ3::biq::Civilization src);
+civ3::biq::Civilization biq_civilization_assign(rc::Cpu& c, civ3::biq::Civilization r, civ3::biq::Civilization src);
 
 uint32_t civilization_has_trait(rc::Cpu& c, civ3::biq::Civilization r, uint32_t trait);
 

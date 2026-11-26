@@ -139,7 +139,7 @@ int32_t wrapped(int32_t v, int32_t size, bool wraps) {
 bool on_map(const Map& m, int32_t x, int32_t y) { return x >= 0 && x < m.width() && y >= 0 && y < m.height(); }
 
 // The units on (x, y), by the original's walk of the tile's units.
-template <class F> void walk(Cpu& c, uint32_t depth, uint32_t next, int32_t x, int32_t y, F&& each) {
+template <class F> void walk(Cpu& c, uint32_t depth, gaddr<int32_t> next, int32_t x, int32_t y, F&& each) {
 	if (!civ3::direct_at<civ3::map::in_bounds>(c, depth, civ3::the_map(c), x, y)) return;
 	const Stack units{c, next};
 	for (int32_t id = units.first(civ3::direct_at<civ3::map::tile_at>(c, depth, x, y), depth); id != -1;
@@ -152,7 +152,7 @@ int32_t idiv(Cpu& c, int32_t a, int32_t b) {
 	return a / b;
 }
 
-void text_param(Cpu& c, uint32_t depth, uint32_t text) {
+void text_param(Cpu& c, uint32_t depth, gaddr<char> text) {
 	civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, text, static_cast<int32_t>(none),
 		static_cast<int32_t>(none));
 }
@@ -209,11 +209,11 @@ int32_t job_turns_left(rc::Cpu& c, Unit u, int32_t job) {
 	};
 	int32_t rates = direct_at<units::job_rate>(c, depth, u, job);
 	if (moves_left(u)) left = minus(left, rates);
-	walk(c, depth, next.addr, u.x(), u.y(), [&](int32_t id) {
+	walk(c, depth, next.ptr(), u.x(), u.y(), [&](int32_t id) {
 		const Unit v = unit_by_id(c, id);
 		if (!v || v.job() != job) return;
 		left = minus(left, v.job_progress());
-		if (v.addr == u.addr) return;
+		if (v == u) return;
 		const int32_t rate = direct_at<units::job_rate>(c, depth, v, job);
 		rates = plus(rates, rate);
 		if (moves_left(v)) left = minus(left, rate);
@@ -242,8 +242,8 @@ void work_simple_job(rc::Cpu& c, Unit u, int32_t job) {
 	if (!(game.human_players() & bit(civ3::player(c, owner).id())) || u.automated()) {
 		const bool other = !direct_at<units::has_ability>(c, depth, u, biq::UnitType::hidden_nationality);
 		if (static_cast<uint8_t>(civ3::direct_at<civ3::players::find_enemy_near>(c, depth,
-			civ3::Player(c, player_of(c, owner).addr), u32(x), u32(y), true, (static_cast<uint8_t>(other) != 0),
-			false, true, false, static_cast<int32_t>(enemies_kind), 0))) {
+			player_of(c, owner), u32(x), u32(y), true, (static_cast<uint8_t>(other) != 0),
+			false, true, false, static_cast<int32_t>(enemies_kind), nullptr))) {
 			stop(u);
 			return;
 		}
@@ -262,14 +262,14 @@ void work_simple_job(rc::Cpu& c, Unit u, int32_t job) {
 			u, u32(job));
 
 	int32_t done = 0;
-	walk(c, depth, next.addr, u.x(), u.y(), [&](int32_t id) {
+	walk(c, depth, next.ptr(), u.x(), u.y(), [&](int32_t id) {
 		const Unit v = unit_by_id(c, id);
 		if (v && v.job() == job) done = plus(done, v.job_progress());
 	});
 	if (done < cost) return;
 	// The job is done: the units on it are free of it, and those with its
 	// orders stop.
-	walk(c, depth, next.addr, u.x(), u.y(), [&](int32_t id) {
+	walk(c, depth, next.ptr(), u.x(), u.y(), [&](int32_t id) {
 		const Unit v = unit_by_id(c, id);
 		if (!v) return;
 		if (v.job() == job) {
@@ -294,8 +294,8 @@ void work_simple_job(rc::Cpu& c, Unit u, int32_t job) {
 	    static_cast<uint8_t>(t.has_building_at(c, depth))) {
 		if (t.has_airfield_at(c, depth, 0)) {
 			const auto id = static_cast<int16_t>(t.get_building_at(c, depth));
-			if (const uint32_t b = civ3::airbases(c).object(id))
-				civ3::direct_at<civ3::buildings::remove_airbase>(c, depth, civ3::MapBuilding(c, b), true);
+			if (const MapBuilding b = civ3::airbases(c).at_address<MapBuilding>(civ3::airbases(c).object(id)))
+				civ3::direct_at<civ3::buildings::remove_airbase>(c, depth, b, true);
 		}
 		if (t.has_radar_at(c, depth, 0))
 			civ3::direct_at<civ3::map::remove_radar_tower>(c, depth, civ3::the_map(c), x, y);
@@ -334,7 +334,7 @@ void work_simple_job(rc::Cpu& c, Unit u, int32_t job) {
 			const City near = direct_at<map::city_at>(c, depth, nx, ny);
 			if (near && near.owner() == owner &&
 			    static_cast<uint8_t>(civ3::direct_at<civ3::cities::can_take_outside_shields>(c, depth,
-					civ3::City(c, near.addr), 0))) {
+					near, 0))) {
 				city = near;
 				break;
 			}
@@ -344,15 +344,15 @@ void work_simple_job(rc::Cpu& c, Unit u, int32_t job) {
 			city.status() |= outside_shields;
 			const int32_t sum = plus(civ3::the_scenario(c).rules().forest_shields(), city.shields());
 			const auto order_cost = [&] { return civ3::direct_at<civ3::cities::order_cost>(c,
-				depth, civ3::City(c, city.addr)); };
+				depth, city); };
 			city.shields() = sum < order_cost() ? sum : order_cost();
 			if (owner == screen_player(c)) {
-				text_param(c, depth, city.name().addr);
+				text_param(c, depth, city.name().ptr());
 				civ3::direct_at<civ3::engine::text_param_int>(c, depth, 0,
 					static_cast<int32_t>(civ3::the_scenario(c).rules().forest_shields()));
 				civ3::direct_at<civ3::ui::main_screen_map_message>(c, depth,
 					civ3::the_main_screen(c), x, y,
-					::source_literals::str_harvest_forest.ptr().addr, 1);
+					::source_literals::str_harvest_forest.ptr(), 1);
 			}
 		}
 		t.set_flags_at(c, depth, features, harvested_bit, -1, -1);
@@ -396,10 +396,10 @@ bool has_resources_for_job(rc::Cpu& c, Player p, int32_t job, int32_t x, int32_t
 		if (job_of(c, job).required_resources()[k] == -1) continue;
 		bool found = false;
 		for (int32_t i = 0; !found && i <= cities.last(); ++i) {
-			const City city{c, cities.object(i)};
+			const City city{c, cities.object(i).as<City>()};
 			if (!city || int32_t{city.owner()} != p.id()) continue;
 			found = static_cast<uint8_t>(civ3::direct_at<civ3::trade_net::tile_connected>(c, depth,
-				civ3::the_trade_net(c), civ3::City(c, city.addr), x, y)) &&
+				civ3::the_trade_net(c), city, x, y)) &&
 			        direct_at<cities::has_resource>(c, depth, city, job_of(c, job).required_resources()[k]);
 		}
 		if (!found) return false;
@@ -410,7 +410,7 @@ bool has_resources_for_job(rc::Cpu& c, Player p, int32_t job, int32_t x, int32_t
 // The popup form is the game's, which the original looks up first.
 bool can_do_worker_job(rc::Cpu& c, Player p, int32_t job, int32_t x, int32_t y, bool ask) {
 	constexpr uint32_t depth = 0x18;
-	const uint32_t form = civ3::direct_at<civ3::ui::get_popup_form>(c, depth).addr;
+	const Popup form(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
 	const auto tile = [&] { return tile_there(c, depth, x, y); };
 	const auto territory = [&] { return static_cast<uint8_t>(tile().get_territory_at(c, depth)); };
 	const auto terrain = [&] { return terrain_of(c, tile().terrain_type_at(c, depth)); };
@@ -424,7 +424,7 @@ bool can_do_worker_job(rc::Cpu& c, Player p, int32_t job, int32_t x, int32_t y, 
 		if (int32_t{territory()} != p.id() || !terrain().allow_radar_towers()) return false;
 		break;
 	case Job::mine:
-		if (!static_cast<uint32_t>(civ3::direct_at<civ3::tile::mining_bonus>(c, depth, civ3::Tile(c, tile().addr)))) return false;
+		if (!static_cast<uint32_t>(civ3::direct_at<civ3::tile::mining_bonus>(c, depth, tile()))) return false;
 		break;
 	case Job::irrigation: {
 		if (!direct_at<tile::irrigation_bonus>(c, depth, tile())) return false;
@@ -442,7 +442,7 @@ bool can_do_worker_job(rc::Cpu& c, Player p, int32_t job, int32_t x, int32_t y, 
 	}
 	case Job::road:
 	case Job::railroad:
-		if (!static_cast<uint32_t>(civ3::direct_at<civ3::tile::road_bonus>(c, depth, civ3::Tile(c, tile().addr)))) return false;
+		if (!static_cast<uint32_t>(civ3::direct_at<civ3::tile::road_bonus>(c, depth, tile()))) return false;
 		break;
 	case Job::clear_damage:
 		if (!tile().has_pollution_or_craters_at(c, depth, 0)) return false;
@@ -475,30 +475,30 @@ bool can_do_worker_job(rc::Cpu& c, Player p, int32_t job, int32_t x, int32_t y, 
 		if (terrain().worker_job() != job) return false;
 	}
 	if (!civ3::direct_at<civ3::players::has_resources_for_job>(c, depth,
-		civ3::Player(c, p.addr), job, x, y))
+		p, job, x, y))
 		return false;
 	if (multiplayer(c, depth) || !ask || screen_player(c) != p.id()) return true;
 
 	// The screen player confirms the improvements the job replaces, each
 	// job's that adds one of them, or a building by a colony.
 	const auto confirmed = [&] {
-		civ3::Popup(c, form).set_script_text_at(c, depth, civ3::script_path(c).addr, ::source_literals::str_mimimi.ptr().addr, none, 0, 0, 0);
-		return static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, depth, civ3::Popup(c, form), 0, 0)) != 0;
+		form.set_script_text_at(c, depth, civ3::script_path(c).ptr(), ::source_literals::str_mimimi.ptr(), none, 0, 0, 0);
+		return static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, depth, form, 0, 0)) != 0;
 	};
 	const uint32_t removes = map_job(c, job).removes();
 	if (const uint32_t replaced = overlays() & removes) {
 		for (int32_t j = 0; j < WorkerJob::count; ++j) {
 			if (!(map_job(c, j).adds() & replaced)) continue;
-			text_param(c, depth, job_of(c, j).name().addr);
+			text_param(c, depth, job_of(c, j).name().ptr());
 			if (!confirmed()) return false;
 		}
 		return true;
 	}
 	if (!direct_at<tile::has_colony>(c, depth, tile())) return true;
 	if (job != Job::airfield && job != Job::radar_tower && job != Job::outpost) return true;
-	const uint32_t label = civ3::text_labels(c)[civ3::labels::colony / 4].get();
+	const gaddr<const char> label = civ3::text_labels(c)[civ3::labels::colony / 4].get();
 	text_param(c, depth, civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
-		civ3::the_text_buffer(c), label).addr);
+		civ3::the_text_buffer(c), label));
 	return confirmed();
 }
 
@@ -530,7 +530,7 @@ int32_t corner_base_terrains(rc::Cpu& c, Map m, int32_t x, int32_t y) {
 		const int32_t cx = plus(x, i / 2 - (i & 1)), cy = plus(y, (i + 1) / 2 - 1);
 		int32_t base = coast;
 		if (on_map(m, cx, cy)) {
-			const Tile t{c, m.tile_xy_at(c, depth, cx, cy).addr};
+			const Tile t = m.tile_xy_at(c, depth, cx, cy);
 			base = static_cast<int32_t>(t.base_terrain_at(c, depth));
 		}
 		counts[u32(base) & 15] += 1;

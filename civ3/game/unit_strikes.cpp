@@ -48,7 +48,7 @@ int32_t target_player(Cpu& c, Unit u, int32_t x, int32_t y) {
 	return owner;
 }
 int32_t territory(Cpu& c, int32_t x, int32_t y) {
-	return static_cast<uint8_t>(::civ3::Tile(c, civ3::direct<civ3::map::tile_at>(c, x, y).addr).get_territory(c));
+	return static_cast<uint8_t>(civ3::direct<civ3::map::tile_at>(c, x, y).get_territory(c));
 }
 
 } // namespace
@@ -99,7 +99,7 @@ bool prepare_bombard(Cpu& c, Unit u, int32_t x, int32_t y) {
 			civ3::direct<civ3::ui::main_screen_redraw_explored_tile>(c, civ3::the_main_screen(c),
 				u.x(), u.y());
 			civ3::direct<civ3::ui::main_screen_map_message>(c, civ3::the_main_screen(c), u.x(),
-				u.y(), ::civ3::source_literals::str_noalliance_aggression.ptr().addr, 0);
+				u.y(), ::civ3::source_literals::str_noalliance_aggression.ptr(), 0);
 		}
 		return false;
 	}
@@ -107,7 +107,7 @@ bool prepare_bombard(Cpu& c, Unit u, int32_t x, int32_t y) {
 		if (!direct<confirm_war>(c, u, victim, true)) return false;
 		direct<may_declare_war>(c, u, victim, territory(c, x, y) == victim);
 	} else if (!at_war(c, u.owner(), victim)) {
-		civ3::direct<civ3::players::declare_war>(c, civ3::Player(c, player(c, u32(u.owner())).addr), victim, 0);
+		civ3::direct<civ3::players::declare_war>(c, player(c, u32(u.owner())), victim, 0);
 	}
 	return type_of(c, u).unit_class() != UnitType::air || !direct<try_flying_over_tile>(c, u, x, y);
 }
@@ -134,7 +134,7 @@ int32_t bombard_direction(Cpu& c, Unit u, int32_t x, int32_t y) {
 		if (multiplayer(c)) game.debug_bits() &= ~0x0cu;
 		const bool seen = (game.debug_bits() & 8) ||
 		                  static_cast<uint8_t>(civ3::direct<civ3::players::sees_tile>(c,
-							civ3::Player(c, player(c, u32(screen)).addr), u.x(), u.y())) ||
+							player(c, u32(screen)), u.x(), u.y())) ||
 		                  (player(c, u32(screen)).contact()[u32(u.owner())] & 0x40);
 		if (seen && (civ3::direct<civ3::game::preferences_for>(c, civ3::the_game(c), type.unit_class()) & 0x400) && !multiplayer(c)) {
 			civ3::direct<civ3::ui::main_screen_show_tile>(c, civ3::the_main_screen(c), x, y);
@@ -173,7 +173,7 @@ void cruise_missile(Cpu& c, Unit u, int32_t x, int32_t y) {
 	if (!empty) {
 		if (!multiplayer(c) && !direct<confirm_war>(c, u, victim, true)) return;
 		if (multiplayer(c))
-			civ3::direct<civ3::players::declare_war>(c, civ3::Player(c, player(c, u32(u.owner())).addr), victim, 0);
+			civ3::direct<civ3::players::declare_war>(c, player(c, u32(u.owner())), victim, 0);
 		direct<may_declare_war>(c, u, victim, territory(c, x, y) == victim);
 	}
 	if (u.container() != -1) civ3::direct<civ3::units::disembark>(c, u, -1, -1);
@@ -211,7 +211,7 @@ int32_t after_win(Cpu& c, Unit u, int32_t x, int32_t y, int32_t victim) {
 	                   ? stack.first(direct_at<map::tile_at>(c, depth, x, y), depth) : -1;
 	for (; slot != -1; slot = stack.after()) {
 		const Unit defender = find_unit(the_unit_list(c), slot);
-		if (!defender || defender.addr == find_unit(the_unit_list(c), u.opponent()).addr ||
+		if (!defender || defender == find_unit(the_unit_list(c), u.opponent()) ||
 		    direct_at<defence_strength>(c, depth, defender) <= 0) continue;
 		const int32_t hp = static_cast<int32_t>(u32(direct_at<max_hit_points>(c, depth, defender)) - u32(defender.damage()));
 		if (std::clamp(hp, 0, 9999) == 0) continue;

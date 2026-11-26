@@ -201,7 +201,7 @@ int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 	if (static_cast<int32_t>(static_cast<uint32_t>(dx) + static_cast<uint32_t>(dy)) / 2 != 1) return -1;
 	const Tile here = direct<map::tile>(c, map, from), there = direct<map::tile>(c, map, to);
 	const auto rate = static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario(c).rules().road_movement_rate().get()));
-	const auto step_of = [&](int32_t i) { return PathStep{c, steps.addr + static_cast<uint32_t>(i) * static_cast<uint32_t>(sizeof(PathStep::Layout))}; };
+	const auto step_of = [&](int32_t i) { return PathStep{c, steps.plus(static_cast<uint32_t>(i))}; };
 	// Whether a human player's unit acts as the player sees it: one not
 	// automated.
 	const auto by_sight = [&] { return is_human(c, u.owner()) && !u.automated(); };
@@ -339,7 +339,7 @@ int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 	// for one that takes all terrain as roads.
 	const auto along = [&](bool connected) {
 		if (!connected) return false;
-		if ((1u << direction) & static_cast<uint32_t>(::civ3::Tile(c, here.addr).get_rivers(c)) & 0xFF) {
+		if ((1u << direction) & static_cast<uint32_t>(here.get_rivers(c)) & 0xFF) {
 			if (!knows(c, player, bridges)) return false;
 		}
 		return !foreign(held_here) && !foreign(held_there);
@@ -364,7 +364,7 @@ int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 	if (held_there != player && !has_passage(c, player, held_there) && u && there.has_barricade(c, 0))
 		cost = times(inlined_moves_left(c, 0, u), rate);
 
-	if (!rules || !u || !steps.addr) return cost;
+	if (!rules || !u || !steps) return cost;
 	// Onto a sea or ocean it may sink in, only with more moves left than
 	// the step costs; and never more than the moves left.
 	const int32_t left = step_of(from).moves_left();
@@ -393,9 +393,9 @@ int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 		                            static_cast<uint32_t>(px / 2));
 	};
 	const int32_t from = index(x, y), to = index(to_x, to_y);
-	if (length.addr) civ3::deref(c, length) = 0xFFFFFFFFu;
+	if (length) civ3::deref(c, length) = 0xFFFFFFFFu;
 	if (x == to_x && y == to_y) {
-		if (length.addr) civ3::deref(c, length) = 0;
+		if (length) civ3::deref(c, length) = 0;
 		return 0;
 	}
 	const Map map = the_map(c);
@@ -427,23 +427,23 @@ int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 	                    !direct_at<units::has_ability>(c, depth, u, UnitType::all_terrain_as_roads);
 
 	const bool kept = flags & PathFlag::keep_arrays;
-	const uint32_t steps_at = kept ? net.kept_steps().get() : net.steps().get();
-	const uint32_t frontier_at = kept ? net.kept_frontier().get() : net.frontier().get();
+	const gaddr<PathStep> steps_at = kept ? net.kept_steps().get() : net.steps().get();
+	const gaddr<PathStep> frontier_at = kept ? net.kept_frontier().get() : net.frontier().get();
 	Field<int32_t> free = kept ? net.kept_count() : net.count();
-	const auto step = [&](uint32_t i) { return PathStep{c, steps_at + i * static_cast<uint32_t>(sizeof(PathStepLayout))}; };
+	const auto step = [&](uint32_t i) { return PathStep{c, steps_at.plus(i)}; };
 	const auto item = [&](uint32_t i) {
-		return PathStep{c, frontier_at + i * static_cast<uint32_t>(sizeof(PathStepLayout))};
+		return PathStep{c, frontier_at.plus(i)};
 	};
 	const auto copy = [](const PathStep& dst, const PathStep& src) {
 		dst.flags() = src.flags().get();
 		dst.cost() = src.cost().get();
 		dst.estimate() = src.estimate().get();
 	};
-	if (!kept || net.key_x() != x || net.key_y() != y || net.key_unit() != u.addr || net.key_player() != player ||
+	if (!kept || net.key_x() != x || net.key_y() != y || net.key_unit() != u || net.key_player() != player ||
 	    ((net.key_flags() ^ flags) & ~uint32_t{PathFlag::new_path})) {
 		if (kept) {
 			net.key_x() = x;
-			net.key_unit() = u.addr;
+			net.key_unit() = u;
 			net.key_y() = y;
 			net.key_player() = player;
 			net.key_flags() = flags;
@@ -529,7 +529,7 @@ int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 				int32_t river = 0;
 				if (there == to) {
 					const int32_t bit = direction != 8 ? direction : 0;
-					if ((1u << bit) & static_cast<uint32_t>(::civ3::Tile(c, tile(static_cast<int32_t>(here)).addr).get_rivers(c)) & 0xFF)
+					if ((1u << bit) & static_cast<uint32_t>(tile(static_cast<int32_t>(here)).get_rivers(c)) & 0xFF)
 						river = static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario(c).rules().river_defence_bonus().get()));
 				}
 				const int32_t buildings = direct_at<map::building_defence_bonus_at>(c, depth, nx, ny, player);
@@ -592,7 +592,7 @@ int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 	if (roads || !goal_in) return 0;
 	const PathStep last = step(static_cast<uint32_t>(index(to_x, to_y)));
 	if (!(last.flags() & PathStep::reached)) return 0;
-	if (length.addr) civ3::deref(c, length) = step(static_cast<uint32_t>(to)).cost() >> 16;
+	if (length) civ3::deref(c, length) = step(static_cast<uint32_t>(to)).cost() >> 16;
 	const auto back = [&](const PathStep& s) {
 		return (s.flags() & PathStep::reached) ? static_cast<int32_t>(s.flags() >> PathStep::back_shift & 7) + 1 : 0;
 	};
@@ -637,9 +637,9 @@ namespace civ3::trade_net {
 int32_t back_direction(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, uint8_t kept) {
 	// Of the kept searches' steps or the others', the tile's where the search
 	// reached it, else 0.
-	const uint32_t table = kept ? net.kept_steps().get() : net.steps().get();
+	const gaddr<PathStep> table = kept ? net.kept_steps().get() : net.steps().get();
 	const int32_t index = (net.map_width() / 2) * y + x / 2;
-	const PathStep step(c, table + static_cast<uint32_t>(index) * PathStep::size);
+	const PathStep step(c, table.plus(static_cast<uint32_t>(index)));
 	const uint32_t flags = step.flags();
 	if (!(flags & PathStep::reached)) return 0;
 	return static_cast<int32_t>((flags >> PathStep::back_shift) & 7) + 1;

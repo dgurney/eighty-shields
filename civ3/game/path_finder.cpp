@@ -160,7 +160,7 @@ int32_t find_unit(rc::Cpu& c, PathFinder f) {
 	civ3::Local<int32_t> first_next = civ3::Frame(c).local<int32_t>(0x1c);
 	civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(0x14);
 	civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(0x10);
-	::civ3::Tile(c, tile_there(c, depth, f.x(), f.y()).addr).is_water_at(c, depth);
+	tile_there(c, depth, f.x(), f.y()).is_water_at(c, depth);
 	const IdList units = the_unit_list(c);
 	const Unit u = civ3::find_unit(units, f.unit());
 	if (!u) return -1;
@@ -193,7 +193,7 @@ int32_t find_unit(rc::Cpu& c, PathFinder f) {
 		const units::Stack s{c, next.ptr()};
 		for (int32_t id = s.first(tile_there(c, depth, x, y), depth); id != -1; id = s.after()) {
 			const Unit v = civ3::find_unit(units, id);
-			if (!v || v.addr == u.addr) continue;
+			if (!v || v == u) continue;
 			const uint32_t kinds = f.kinds();
 			if (kinds & PathFinder::armed) {
 				const bool armed = direct_at<units::attack_strength>(c, depth, v) > 0 ||

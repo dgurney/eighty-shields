@@ -177,7 +177,7 @@ bool razes_captured_city(Cpu& c, Player p, City city) {
 	if (plus(owner_on_land[u32(int32_t{land})], p.cities_on_landmass()[u32(int32_t{land})]) == 1)
 		return false;
 
-	if (const City capital{c, the_city_list(c).object(p.capital())}) {
+	if (const City capital{c, the_city_list(c).object(p.capital()).as<City>()}) {
 		for (int32_t n = 0; n < city_area; ++n) {
 			direct_at<map::neighbor_offset>(c, depth, n, dx, dy);
 			const int32_t x = direct_at<map::wrap_x>(c, depth, map, plus(int32_t{city.x()}, civ3::deref(c, dx)));
@@ -186,9 +186,9 @@ bool razes_captured_city(Cpu& c, Player p, City city) {
 			const Tile t = direct_at<map::tile>(c, depth, map, index_of(map, x, y));
 			const int32_t good = static_cast<int32_t>(t.get_resource_at(c, depth));
 			if (good == -1) continue;
-			const uint32_t record = civ3::the_scenario(c).resources()[u32(good)].addr;
+			const biq::Resource record = civ3::the_scenario(c).resources()[u32(good)];
 			if (!civ3::direct_at<civ3::biq::resource::is_tradable>(c, depth,
-				civ3::biq::Resource(c, record))) continue;
+				record)) continue;
 			if (!direct_at<cities::has_resource>(c, depth, capital, good)) return false;
 		}
 	}
@@ -229,9 +229,9 @@ bool razes_captured_city(Cpu& c, Player p, City city) {
 bool deal_ends(Cpu& c, Player p, TripleNode theirs, TripleNode mine, int32_t other) {
 	constexpr uint32_t depth = 0x18;
 	const int32_t count = theirs.item()[1];
-	uint32_t node = theirs.next().get();
-	for (int32_t walked = 0; walked < count; ++walked, node = TripleNode{c, node}.next().get()) {
-		const TripleNode n{c, node};
+	TripleNode node = *theirs.next();
+	for (int32_t walked = 0; walked < count; ++walked, node = *node.next()) {
+		const TripleNode n = node;
 		const int32_t arg = n.item()[1];
 		switch (n.item()[0]) {
 		case item_treaty:
@@ -253,9 +253,9 @@ bool deal_ends(Cpu& c, Player p, TripleNode theirs, TripleNode mine, int32_t oth
 		default: break;
 		}
 	}
-	node = mine.next().get();
-	for (int32_t k = 0, given = mine.item()[1]; k < given; ++k, node = TripleNode{c, node}.next().get()) {
-		const TripleNode n{c, node};
+	node = *mine.next();
+	for (int32_t k = 0, given = mine.item()[1]; k < given; ++k, node = *node.next()) {
+		const TripleNode n = node;
 		if ((n.item()[0] == item_strategic || n.item()[0] == item_luxury) && !direct_at<imports_resource>(c, depth, p, n.item()[1]))
 			return true;
 	}
@@ -386,7 +386,7 @@ void plan_espionage(Cpu& c, Player p) {
 	const auto draw = [&](uint32_t n) { return direct_at<random::draw>(c, depth, the_game(c).random(), n) & 0xFFFF; };
 	const auto human = [&](int32_t q) { return (the_game(c).human_players() & bit(civ3::player(c, u32(q)).id())) != 0; };
 	const auto can_act = [&](Espionage e) { return e.can_run_mission_at(c, depth) != 0; };
-	const gaddr<EspionageChoice> none(0);
+	const gaddr<EspionageChoice> none(nullptr);
 	const Espionage diplomat = p.espionage()[0], spy = p.espionage()[1];
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		if (!player_in_game(c, q) || !(p.contact()[u32(q)] & Player::has_contact)) continue;
@@ -423,12 +423,12 @@ void plan_espionage(Cpu& c, Player p) {
 // quarter for a fighter at sea or on a landmass of bit 1), one, and 500
 // over its cost but for the battle-created type; doubled on a landmass
 // without its cities, but for a type of strategy 13 or a unit at sea.
-uint32_t unit_to_disband(Cpu& c, Player p) {
+Unit unit_to_disband(Cpu& c, Player p) {
 	constexpr uint32_t depth = 0x28;
 	const IdList units = the_unit_list(c);
 	const Map map = the_map(c);
 	int32_t best = 0;
-	uint32_t chosen = 0;
+	Unit chosen = Unit::none(c);
 	for (int32_t id = 0; id <= units.last(); ++id) {
 		const Unit u = find_unit(units, id);
 		if (!u || u.owner() != p.id()) continue;
@@ -456,7 +456,7 @@ uint32_t unit_to_disband(Cpu& c, Player p) {
 				if (guards <= 1) v /= 256;
 				else if (guards == 2) v /= 64;
 				else if (static_cast<uint8_t>(direct_at<civ3::players::find_enemy_near>(c, depth, p,
-		                                           u32(int32_t{city.x()}), u32(int32_t{city.y()}), true, true, false, false, false, 0x31, gaddr<int32_t>(0))))
+		                                           u32(int32_t{city.x()}), u32(int32_t{city.y()}), true, true, false, false, false, 0x31, gaddr<int32_t>(nullptr))))
 					v /= 64;
 				else if (guards == 3) v /= 16;
 				else if (guards == 4) v /= 8;
@@ -515,7 +515,7 @@ uint32_t unit_to_disband(Cpu& c, Player p) {
 		if (u.type() != the_scenario(c).rules().battle_created_unit())
 			score = plus(score, quotient(c, 500, direct_at<unit_cost>(c, depth, p, u.type(), false), "player_unit_to_disband"));
 		if (!at_sea() && !has(13) && p.cities_on_landmass()[u32(land)] == 0) score = plus(score, score);
-		if (score > best) best = score, chosen = u.addr;
+		if (score > best) best = score, chosen = u;
 	}
 	return chosen;
 }
@@ -527,10 +527,10 @@ uint32_t unit_to_disband(Cpu& c, Player p) {
 int32_t weakest_target_city(Cpu& c, Player p, int32_t landmass) {
 	constexpr uint32_t depth = 0x2c;
 	const civ3::Frame frame(c);
-	const units::Stack walk{c, frame.local<int32_t>(0x1c).addr};
+	const units::Stack walk{c, frame.local<int32_t>(0x1c).ptr()};
 	const IdList cities = the_city_list(c);
 	int32_t weakest = INT32_MAX;
-	uint32_t found = 0;
+	City found = City::none(c);
 	for (int32_t id = 0; id <= cities.last(); ++id) {
 		const City city = find_city(cities, id);
 		if (!city) continue;
@@ -538,9 +538,9 @@ int32_t weakest_target_city(Cpu& c, Player p, int32_t landmass) {
 		if (!p.at_war()[u32(owner)] && !(p.contact()[u32(owner)] & Player::war_plotted)) continue;
 		if (direct_at<map::tile_at>(c, depth, int32_t{city.x()}, int32_t{city.y()}).get_landmass(c) != landmass) continue;
 		const int32_t v = defence_of(c, depth, walk, p, city);
-		if (v < weakest) weakest = v, found = city.addr;
+		if (v < weakest) weakest = v, found = city;
 	}
-	return found ? City{c, found}.id() : -1;
+	return found ? found.id() : -1;
 }
 
 // Its slot 0x60 (#63): its units' standing orders, those with moves left
@@ -602,12 +602,12 @@ void run_unit_orders(Cpu& c, Player p, bool first) {
 int32_t best_target_city(Cpu& c, Player p, int32_t landmass) {
 	constexpr uint32_t depth = 0x4c;
 	const civ3::Frame frame(c);
-	const units::Stack walk{c, frame.local<int32_t>(0x34).addr};
+	const units::Stack walk{c, frame.local<int32_t>(0x34).ptr()};
 	const gaddr<int32_t> dx = frame.local<int32_t>(0xc).ptr(), dy = frame.local<int32_t>(8).ptr();
 	const Map map = the_map(c);
 	const IdList cities = the_city_list(c), units = the_unit_list(c);
 	int32_t best = 0;
-	uint32_t found = 0;
+	City found = City::none(c);
 	for (int32_t id = 0; id <= cities.last(); ++id) {
 		const City city = find_city(cities, id);
 		if (!city) continue;
@@ -642,9 +642,9 @@ int32_t best_target_city(Cpu& c, Player p, int32_t landmass) {
 			const Tile t = direct_at<map::tile>(c, depth, map, index_of(map, x, y));
 			const int32_t good = static_cast<int32_t>(t.get_resource_at(c, depth));
 			if (good == -1) continue;
-			const uint32_t record = civ3::the_scenario(c).resources()[u32(good)].addr;
+			const biq::Resource record = civ3::the_scenario(c).resources()[u32(good)];
 			if (civ3::direct_at<civ3::biq::resource::is_tradable>(c, depth,
-				civ3::biq::Resource(c, record)))
+				record))
 				value = static_cast<int32_t>(u32(value) * 9) / 8;
 		}
 		for (int32_t b = 0; b < building_count(c); ++b) {
@@ -677,9 +677,9 @@ int32_t best_target_city(Cpu& c, Player p, int32_t landmass) {
 			defence = rounded >= 1 ? rounded : 1;
 		}
 		const int32_t score = quotient(c, value, plus(defence, 3), "player_best_target_city");
-		if (score > best) best = score, found = city.addr;
+		if (score > best) best = score, found = city;
 	}
-	return found ? City{c, found}.id() : -1;
+	return found ? found.id() : -1;
 }
 
 // Its slot 0x44: its landmasses' bits (unknown_1600). Each with its cities

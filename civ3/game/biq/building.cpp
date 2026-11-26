@@ -90,18 +90,18 @@ uint32_t civ3::biq::building::init(rc::Cpu& c, Building b) {
 // wonders', below 4 one in the small wonders'), and the rest skipped.
 // Returns fseek's result.
 int32_t civ3::biq::building::read(rc::Cpu& c, Building b, gaddr<CrtFile> file) {
-	civ3::biq::RecordReader r(c, file, b.unread().addr);
+	civ3::biq::RecordReader r(c, file, b.unread().ptr());
 	r.read_length();
-	r.field(b.description().addr, 0x40);
-	r.field(b.name().addr, 0x20) && r.field(b.civilopedia().addr, 0x20);
-	for (uint32_t at = b.doubles_happiness_of().addr; at <= b.obsolete_by().addr; at += 4)
+	r.field(b.description().ptr(), 0x40);
+	r.field(b.name().ptr(), 0x20) && r.field(b.civilopedia().ptr(), 0x20);
+	for (gaddr<int32_t> at = b.doubles_happiness_of().ptr(); at <= b.obsolete_by().ptr(); at = at.plus(1))
 		if (!r.field(at, 4)) break;
-	r.field(b.required_resources().addr, 8);
+	r.field(b.required_resources().ptr(), 8);
 	bool all = true;
-	for (uint32_t at = b.flags().addr; at <= b.format().addr && all; at += 4) all = r.field(at, 4);
+	for (gaddr<uint32_t> at = b.flags().ptr(); at <= b.format().ptr().as<uint32_t>() && all; at = at.plus(1)) all = r.field(at, 4);
 	if (!all) b.format() = 0;
-	if (!r.field(b.unit_produced().addr, 4)) b.unit_produced() = -1;
-	if (!r.field(b.unit_frequency().addr, 4)) b.unit_frequency() = 1;
+	if (!r.field(b.unit_produced().ptr(), 4)) b.unit_produced() = -1;
+	if (!r.field(b.unit_frequency().ptr(), 4)) b.unit_frequency() = 1;
 	if (b.format() == 0 && b.characteristics() & Building::old_flavours) {
 		const uint32_t old = b.characteristics();
 		for (uint32_t bit = 10; bit <= 16; ++bit)
@@ -146,14 +146,14 @@ void civ3::biq::read_buildings(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	const civ3::Frame frame(c);
 	const civ3::Local<uint32_t> tag = frame.local<uint32_t>(0xc);
 	const civ3::Local<int32_t> count = frame.local<int32_t>(depth);
-	direct_at<crt::fread>(c, depth, tag.ptr().as<void>(), 4u, 1u, file);
-	direct_at<crt::fread>(c, depth, count.ptr().as<void>(), 4u, 1u, file);
+	direct_at<crt::fread>(c, depth, tag.ptr(), 4u, 1u, file);
+	direct_at<crt::fread>(c, depth, count.ptr(), 4u, 1u, file);
 	civ3::direct_at<civ3::biq::resize_buildings>(c, depth, s,
 		count.get());
 	bool center_kept = false;
 	for (int32_t k = 0; k < s.building_count(); ++k) {
 		const Building b = s.buildings()[static_cast<uint32_t>(k)];
-		civ3::direct_at<civ3::biq::building::read>(c, depth, civ3::biq::Building(c, b.addr), file.addr);
+		civ3::direct_at<civ3::biq::building::read>(c, depth, b, file);
 		if (b.flags() & Building::center_of_empire) {
 			if (center_kept) b.flags() &= ~Building::center_of_empire;
 			center_kept = true;
@@ -162,7 +162,7 @@ void civ3::biq::read_buildings(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	}
 	const Version version(s);
 	if (version.unrounded_below(added_in)) {
-		civ3::platform_at<platform::process::debug_output>(c, depth, ::source_literals::str_buildings_added_2_08.ptr().addr);
+		civ3::platform_at<platform::process::debug_output>(c, depth, civ3::to_platform(::source_literals::str_buildings_added_2_08.ptr()));
 		for (int32_t k = 0; k < s.building_count(); ++k) {
 			const Building b = s.buildings()[static_cast<uint32_t>(k)];
 			if (b.small_wonder_flags() & 1) b.small_wonder_flags() |= Building::requires_victorious_army;
@@ -171,7 +171,7 @@ void civ3::biq::read_buildings(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) {
 		}
 	}
 	if (version.below(removed_in)) {
-		civ3::platform_at<platform::process::debug_output>(c, depth, ::source_literals::str_buildings_removed_11_18.ptr().addr);
+		civ3::platform_at<platform::process::debug_output>(c, depth, civ3::to_platform(::source_literals::str_buildings_removed_11_18.ptr()));
 		for (int32_t k = 0; k < s.building_count(); ++k)
 			s.buildings()[static_cast<uint32_t>(k)].flags() &= ~Building::takes_special_bombard;
 	}

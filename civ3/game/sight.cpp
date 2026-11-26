@@ -163,12 +163,12 @@ void refresh_unit_sight(Cpu& c, Player p) {
 	const IdList units = the_unit_list(c);
 	for (int32_t i = 0; i <= units.last(); ++i) {
 		const Unit u = find_unit(units, i);
-		if (u && u.owner() == p.id()) civ3::direct<civ3::units::update_sight>(c, civ3::Unit(c, u.addr), false,
+		if (u && u.owner() == p.id()) civ3::direct<civ3::units::update_sight>(c, u, false,
 			false, false);
 	}
 	if (!on_screen(c, p)) return;
 	if (the_game(c).player_bits() & bit(p)) civ3::direct<civ3::ui::window_refresh>(c,
-		civ3::Form(c, civ3::the_main_gui(c).addr));
+		civ3::the_main_gui(c).as<civ3::Form>());
 }
 
 } // namespace civ3::players

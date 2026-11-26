@@ -32,7 +32,7 @@ struct MapBuildingLayout {
 	static constexpr bool partial = true;
 
 	embed<DataIO> io;                  // 0x00, its record
-	uint32_t item_vtable;              // 0x1c, the list-item base's, whose address its list holds
+	vptr item_vtable;                  // 0x1c, the list-item base's, whose address its list holds
 	int32_t id;                        // 0x20, its slot in its list
 	union {
 		int16_t x;                     // 0x24
@@ -188,7 +188,7 @@ void remove_improvement(rc::Cpu& c, Tile t, uint32_t which);
 Tile scalar_deleting_destructor(rc::Cpu& c, Tile t, uint32_t flags);
 // The scalar deleting destructor of the tile whose DataIO is at `io` (the
 // DataIO's vtable's slot 0).
-Tile io_delete(rc::Cpu& c, uint32_t io, uint32_t flags);
+Tile io_delete(rc::Cpu& c, DataIO io, uint32_t flags);
 // The destructor: its effect released, the DataIO's destructor, then the
 // base's.
 void destruct(rc::Cpu& c, Tile t);

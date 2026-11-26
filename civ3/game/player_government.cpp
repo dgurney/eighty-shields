@@ -125,8 +125,8 @@ template <class F> void each_city(const Cpu& c, const Player& p, F f) {
 		if (const City city = city_at(c, i); owns(p, city)) f(city);
 }
 
-void summary(Cpu& c, uint32_t depth, uint32_t key) {
-	civ3::direct_at<civ3::ui::main_gui_show_notice>(c, depth, civ3::MainGui(c, civ3::the_main_gui(c).addr), key,
+void summary(Cpu& c, uint32_t depth, civ3::gaddr<const char> key) {
+	civ3::direct_at<civ3::ui::main_gui_show_notice>(c, depth, civ3::the_main_gui(c), key,
 		nullptr);
 }
 // The tile at a place, as the original inlines tile_at's index, and its
@@ -137,7 +137,7 @@ Tile tile_at(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
 	return civ3::direct_at<civ3::map::tile>(c, depth, map, index);
 }
 int32_t territory(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
-	return static_cast<int32_t>(static_cast<uint32_t>(::civ3::Tile(c, tile_at(c, depth, x, y).addr).get_territory_at(c, depth)) & 0xFF);
+	return static_cast<int32_t>(static_cast<uint32_t>(tile_at(c, depth, x, y).get_territory_at(c, depth)) & 0xFF);
 }
 
 // The popup's destructor as the revolution's confirmation inlines it: its
@@ -154,7 +154,7 @@ bool military(Cpu& c, uint32_t depth, const Unit& u) {
 	if (civ3::direct_at<civ3::units::defence_strength>(c, depth, u) > 0) return true;
 	const auto type = civ3::the_scenario(c).unit_types()[u32(u.type())];
 	if (type.bombard_strength() > 0 && !civ3::direct_at<civ3::units::has_ability>(c, depth, u, civ3::biq::UnitType::cruise_missile)) return true;
-	return static_cast<uint8_t>(civ3::direct_at<civ3::units::has_military_ability>(c, depth, civ3::Unit(c, u.addr))) != 0;
+	return static_cast<uint8_t>(civ3::direct_at<civ3::units::has_military_ability>(c, depth, u)) != 0;
 }
 
 } // namespace
@@ -193,7 +193,7 @@ void set_government(rc::Cpu& c, Player p, int32_t g) {
 	p.government() = g;
 	if (old != g && government(c, g).force_resettlement())
 		each_city(c, p, [&](const City& city) { direct_at<cities::force_resettlement>(c, depth, city); });
-	civ3::direct_at<civ3::players::recompute_auto_improvements>(c, depth, civ3::Player(c, p.addr));
+	civ3::direct_at<civ3::players::recompute_auto_improvements>(c, depth, p);
 	direct_at<recompute_maintenance>(c, depth, p);
 	each_city(c, p, [&](const City& city) { direct_at<cities::recompute_yields_and_happiness>(c, depth, city); });
 }
@@ -204,7 +204,7 @@ void set_government(rc::Cpu& c, Player p, int32_t g) {
 // game the network asks instead.
 void choose_government(rc::Cpu& c, Player p) {
 	constexpr uint32_t depth = 0x1c;
-	const Popup popup{c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth).addr};
+	const Popup popup{c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth)};
 	if (!human(c, p.id())) {
 		const int32_t g = p.best_government_at(c, depth);
 		if (g != -1) direct_at<set_government>(c, depth, p, g);
@@ -217,7 +217,7 @@ void choose_government(rc::Cpu& c, Player p) {
 		for (uint32_t k = 1; k < 5; ++k) deferred_owner.deferred_args()[k - 1] = static_cast<int32_t>(none);
 		return;
 	}
-	popup.set_script_text_at(c, depth, civ3::script_path(c).addr, ::civ3::source_literals::str_change_government.ptr(), -1, 0, popup_flags_government, 0);
+	popup.set_script_text_at(c, depth, civ3::script_path(c).ptr(), ::civ3::source_literals::str_change_government.ptr(), -1, 0, popup_flags_government, 0);
 	const Scenario scenario = the_scenario(c);
 	int32_t choices = 0;
 	for (int32_t g = 0; g < scenario.government_count(); ++g) {
@@ -227,8 +227,8 @@ void choose_government(rc::Cpu& c, Player p) {
 			if (tech == civ3::the_scenario(c).tech_count()) continue;
 			if (!(static_cast<uint32_t>(the_game(c).per_tech_1()[u32(tech)].get()) & bit(p.id()))) continue;
 		}
-		civ3::direct_at<civ3::ui::popup_add_choice>(c, depth, popup.choices().addr,
-			government(c, g).name().addr, g);
+		civ3::direct_at<civ3::ui::popup_add_choice>(c, depth, popup.choices(),
+			government(c, g).name().ptr(), g);
 		++choices;
 	}
 	if (choices == 0) return;
@@ -241,7 +241,7 @@ void choose_government(rc::Cpu& c, Player p) {
 // it is.
 void start_revolution(rc::Cpu& c, Player p) {
 	constexpr uint32_t depth = 0xc;
-	const Popup popup{c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth).addr};
+	const Popup popup{c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth)};
 	const int32_t old = p.government();
 	const int32_t anarchy = the_scenario(c).transition_government();
 	if (anarchy == -1 || old == anarchy) return;
@@ -253,10 +253,10 @@ void start_revolution(rc::Cpu& c, Player p) {
 	}
 	p.anarchy_turns() = turns;
 	if (p.id() != screen_player(c)) return;
-	civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, government(c, old).name().addr,
+	civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, government(c, old).name().ptr(),
 		static_cast<int32_t>(none), static_cast<int32_t>(none));
 	const uint32_t flag = popup_flag(c, depth);
-	popup.set_script_text_at(c, depth, civ3::script_path(c).addr, ::source_literals::str_revolution.ptr(), -1, 0, flag, 0);
+	popup.set_script_text_at(c, depth, civ3::script_path(c).ptr(), ::source_literals::str_revolution.ptr(), -1, 0, flag, 0);
 	civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0);
 }
 
@@ -339,11 +339,11 @@ void start_golden_age(rc::Cpu& c, Player p) {
 	if (turns == 0) return;
 	p.golden_age_end() = plus(turns, the_game(c).turn());
 	each_city(c, p, [&](const City& city) { direct_at<cities::recompute_yields_and_happiness>(c, 0x10, city); });
-	if (p.id() == screen_player(c)) summary(c, 8, ::civ3::source_literals::str_summary_golden_age.ptr().addr);
+	if (p.id() == screen_player(c)) summary(c, 8, ::civ3::source_literals::str_summary_golden_age.ptr());
 	const City capital = city_at(c, p.capital());
 	if (capital)
 		direct_at<replay::add>(c, 8, the_replay(c), replay_golden_age, static_cast<uint8_t>(p.id()),
-		                       capital.x(), capital.y(), gaddr<const char>(0), 0);
+		                       capital.x(), capital.y(), gaddr<const char>(nullptr), 0);
 }
 
 // A scientific age of 20 turns from this one, with the person's summary,
@@ -355,7 +355,7 @@ void set_science_age(rc::Cpu& c, Player p, bool start) {
 	}
 	p.age_flags() = p.age_flags() | 1;
 	p.science_age_end() = plus(the_game(c).turn(), science_age_turns);
-	if (p.id() == screen_player(c)) summary(c, 0, ::source_literals::str_summary_science_age.ptr().addr);
+	if (p.id() == screen_player(c)) summary(c, 0, ::source_literals::str_summary_science_age.ptr());
 }
 
 // Each of its cities' upkeep, a turn off the loss of its capital, the end
@@ -364,18 +364,18 @@ void set_science_age(rc::Cpu& c, Player p, bool start) {
 void update_cities_and_units(rc::Cpu& c, Player p) {
 	constexpr uint32_t depth = 0x10;
 	each_city(c, p, [&](const City& city) { civ3::direct_at<civ3::cities::do_upkeep>(c, depth,
-		civ3::City(c, city.addr)); });
+		city); });
 	if (p.capital_loss_turns() > 0) p.capital_loss_turns() = p.capital_loss_turns() - 1;
 	const bool age = (p.age_flags() & 1) != 0;
 	if (!age || the_game(c).turn() > p.science_age_end()) {
-		if (age && p.id() == screen_player(c)) summary(c, depth, ::source_literals::str_summary_end_science_age.ptr().addr);
+		if (age && p.id() == screen_player(c)) summary(c, depth, ::source_literals::str_summary_end_science_age.ptr());
 		p.age_flags() = p.age_flags() & ~1u;
 	}
 	const IdList bases = airbases(c);
 	for (int32_t i = 0; i <= bases.last(); ++i) {
-		const MapBuilding b{c, bases.object(i)};
+		const MapBuilding b{c, bases.object(i).as<MapBuilding>()};
 		if (b && int32_t{b.owner()} == p.id()) civ3::direct_at<civ3::buildings::reset_airlift>(c, depth,
-			civ3::MapBuilding(c, b.addr));
+			b);
 	}
 }
 
@@ -412,15 +412,15 @@ namespace civ3::main_screen {
 void confirm_revolution(rc::Cpu& c, gaddr<void> screen) {
 	constexpr uint32_t depth = 0x26d4;
 	const GamePopup popup_local = Frame(c).local<GamePopup>(0x26c0);
-	const auto who = [&] { return MainScreen(c, screen.addr).screen_player().get(); };
-	const Popup popup{c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth).addr};
+	const auto who = [&] { return MainScreen(c, screen.as<MainScreen>()).screen_player().get(); };
+	const Popup popup{c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth)};
 	const Scenario scenario = the_scenario(c);
 	if (scenario.transition_government() == player(c, u32(who())).government()) {
 		direct_at<engine::text_param_string>(c, depth, 0,
 			direct_at<players::civ_noun>(c, depth, player(c, u32(who()))).as<const char>(), -1, -1);
 		const uint32_t flag = popup_flag(c, depth);
-		civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, popup, civ3::script_path(c).addr,
-			::source_literals::str_already_revolting.ptr().addr, static_cast<int32_t>(none), 0, flag, 0);
+		civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, popup, civ3::script_path(c).ptr(),
+			::source_literals::str_already_revolting.ptr(), static_cast<int32_t>(none), nullptr, flag, nullptr);
 		civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0);
 		return;
 	}
@@ -431,7 +431,7 @@ void confirm_revolution(rc::Cpu& c, gaddr<void> screen) {
 			++open;
 	if (open <= 1) {
 		const uint32_t flag = popup_flag(c, depth);
-		popup.set_script_text_at(c, depth, civ3::script_path(c).addr, ::source_literals::str_revolution_not_available.ptr(), -1, 0, flag, 0);
+		popup.set_script_text_at(c, depth, civ3::script_path(c).ptr(), ::source_literals::str_revolution_not_available.ptr(), -1, 0, flag, 0);
 		civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0);
 		return;
 	}

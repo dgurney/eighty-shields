@@ -144,7 +144,7 @@ bool ai_can_sacrifice(Cpu& c, Unit u, uint32_t in_city) {
 	if (!direct<players::knows_tech_with_flags>(c, player_at(u.owner(), c), 0x100000u))
 		return false;
 	if (civ3::player(c, u32(u.owner())).race() == u.race()) return false;
-	return !static_cast<uint8_t>(in_city) || direct<map::city_at>(c, u.x(), u.y()).addr != 0;
+	return !static_cast<uint8_t>(in_city) || direct<map::city_at>(c, u.x(), u.y()) != 0;
 }
 
 // Whether (x, y) no longer needs the escort: for an attacker (strategy 0),
@@ -155,7 +155,7 @@ bool ai_can_sacrifice(Cpu& c, Unit u, uint32_t in_city) {
 // city with none.
 bool escort_released(Cpu& c, Unit u, int32_t x, int32_t y) {
 	const bool places = (the_game(c).flags() & 0x2000) != 0;
-	const auto place = [&] { return static_cast<uint8_t>(::civ3::Tile(c, tile_there(c, x, y).addr).has_victory_location(c)) != 0; };
+	const auto place = [&] { return static_cast<uint8_t>(tile_there(c, x, y).has_victory_location(c)) != 0; };
 	if (strategy(c, u.type(), 0)) {
 		if (!direct<tile::has_city>(c, tile_there(c, x, y)) && (!places || !place())) return false;
 		const int32_t defenders = at(c, x, y, 3, 1, -1, -1);
@@ -177,7 +177,7 @@ bool escort_released(Cpu& c, Unit u, int32_t x, int32_t y) {
 // leads nowhere.
 bool ai_escort(Cpu& c, Unit u) {
 	const IdList units = the_unit_list(c);
-	const Unit led{c, units.object(direct<escortee>(c, u))};
+	const Unit led{c, units.object(direct<escortee>(c, u)).as<Unit>()};
 	if (!led) return false;
 	if (!direct<escort_released>(c, u, u.x(), u.y())) {
 		const bool land = type_of(c, u.type()).unit_class() == 0;
@@ -193,7 +193,7 @@ bool ai_escort(Cpu& c, Unit u) {
 		}
 		if (!chosen && (u.x() != led.x() || u.y() != led.y())) {
 			direction = direct<trade_net::set_unit_path>(c, civ3::the_trade_net(c), u.x(), u.y(), led.x(), led.y(),
-			                                               u, u.owner(), 1u, gaddr<int32_t>(0u));
+			                                               u, u.owner(), 1u, gaddr<int32_t>(nullptr));
 			chosen = true;
 		}
 		if (chosen) {
@@ -203,7 +203,7 @@ bool ai_escort(Cpu& c, Unit u) {
 			return true;
 		}
 		if (land) {
-			const Unit transport{c, units.object(led.container())};
+			const Unit transport{c, units.object(led.container()).as<Unit>()};
 			if (transport && !direct<has_ability>(c, transport, 0x12) &&
 			    direct<can_load>(c, transport, u)) {
 				civ3::direct<civ3::units::set_escortee>(c, u, led.id());
@@ -239,7 +239,7 @@ bool ai_dispatch(Cpu& c, Unit u) {
 	if (!direct<ai_escort>(c, u)) {
 		if (!human(c, u.owner()) && direct<ai_can_sacrifice>(c, u, 0u)) {
 			if (!direct<ai_can_sacrifice>(c, u, 0u)) civ3::direct<civ3::units::skip_turn>(c, u);
-			if (direct<map::city_at>(c, u.x(), u.y()).addr) civ3::direct<civ3::units::sacrifice>(c,
+			if (direct<map::city_at>(c, u.x(), u.y())) civ3::direct<civ3::units::sacrifice>(c,
 				u);
 			else direct<take_order>(c, u, 0x1d);
 		} else if (u.owner() == 0) {
@@ -301,7 +301,8 @@ int32_t escort_strength(Cpu& c, Unit u) {
 bool has_enough_escorts(Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x10;
 	const civ3::Local<uint32_t> walk = civ3::Frame(c).local<uint32_t>(4);
-	walk.set(u.addr);
+	// The original keeps `this` in the slot before the walk sets it.
+	civ3::Frame(c).local<gaddr<Unit>>(4).set(u);
 	const int32_t needed = static_cast<int32_t>(u.escorts_needed_at(c, depth));
 	const IdList units = the_unit_list(c);
 	int32_t n = 0;
@@ -377,12 +378,12 @@ Unit find_transport(Cpu& c, Unit u, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0x1c, start = 0x18;
 	Unit found{c, 0};
 	if (!civ3::direct_at<civ3::map::sea_direction>(c, start, civ3::the_map(c), x, y,
-		-1, 0, 0))
+		-1, nullptr, nullptr))
 		return found;
 	const Map map = the_map(c);
 	if (!direct_at<map::in_bounds>(c, start, map, x, y)) return found;
 	const IdList units = the_unit_list(c);
-	const Stack walk{c, civ3::Frame(c).local<int32_t>(0xc).addr};
+	const Stack walk{c, civ3::Frame(c).local<int32_t>(0xc).ptr()};
 	const auto count = [&](Unit t, uint32_t filter, int32_t a, int32_t b) {
 		return direct_at<count_at>(c, depth, t, filter, a, b, -1);
 	};
@@ -432,7 +433,7 @@ Unit find_transport(Cpu& c, Unit u, int32_t x, int32_t y) {
 // slot.
 int32_t ai_pillage_value(Cpu& c, Unit u, int32_t x, int32_t y) {
 	const Tile t = tile_there(c, x, y);
-	const int32_t kind = static_cast<int32_t>(::civ3::Tile(c, tile_there(c, x, y).addr).terrain_type(c));
+	const int32_t kind = static_cast<int32_t>(tile_there(c, x, y).terrain_type(c));
 	const biq::Terrain r = civ3::the_scenario(c).terrains()[u32(kind)];
 	if (r.impassable()) return 0;
 	if (direct<has_ability>(c, u, 0) && r.impassable_by_wheeled()) return 0;
@@ -455,9 +456,9 @@ int32_t ai_pillage_value(Cpu& c, Unit u, int32_t x, int32_t y) {
 	if (resource == -1) return v;
 	if (resource != civ3::direct<civ3::tile::resource_visible_to>(c, t,
 		u.owner())) return v;
-	const uint32_t good = civ3::the_scenario(c).resources()[u32(resource)].addr;
-	if (civ3::direct<civ3::biq::resource::is_strategic>(c, civ3::biq::Resource(c, good))) return v << 4;
-	if (civ3::direct<civ3::biq::resource::is_luxury>(c, civ3::biq::Resource(c, good))) return times(v, 8);
+	const biq::Resource good = civ3::the_scenario(c).resources()[u32(resource)];
+	if (civ3::direct<civ3::biq::resource::is_strategic>(c, good)) return v << 4;
+	if (civ3::direct<civ3::biq::resource::is_luxury>(c, good)) return times(v, 8);
 	return v;
 }
 
@@ -479,7 +480,7 @@ int32_t ai_bombard_value(Cpu& c, Unit u, int32_t x, int32_t y, uint32_t unread) 
 	(void)unread;
 	const civ3::Frame frame(c);
 	const civ3::Local<int32_t> x_slot = frame.arg<int32_t>(0);
-	const civ3::Local<uint32_t> y_slot = frame.arg<uint32_t>(1);
+	const civ3::Ptr<City> y_slot = frame.arg<gaddr<City>>(1);
 	int32_t value = 0;
 	const int32_t land = tile_there(c, x, y).get_landmass(c);
 	const float bombard = static_cast<float>(type_of(c, u.type()).bombard_strength());
@@ -492,7 +493,7 @@ int32_t ai_bombard_value(Cpu& c, Unit u, int32_t x, int32_t y, uint32_t unread) 
 	    !civ3::player(c, u32(u.owner())).at_war()[u32(holder)])
 		return 0;
 	const City city = direct<map::city_at>(c, x, y);
-	y_slot.set(city.addr);
+	y_slot.set(city);
 	if (city && u.owner() != city.owner()) value = 10;
 	const auto pillage = [&] { return direct<ai_pillage_value>(c, u, x, y); };
 	if (holder == -1 || holder == u.owner()) return pillage();
@@ -503,7 +504,7 @@ int32_t ai_bombard_value(Cpu& c, Unit u, int32_t x, int32_t y, uint32_t unread) 
 		    !direct<tile::has_city>(c, tile_there(c, x, y)))
 			return pillage();
 	}
-	if (!static_cast<uint8_t>(::civ3::Tile(c, tile_there(c, x, y).addr).is_water(c)) &&
+	if (!static_cast<uint8_t>(tile_there(c, x, y).is_water(c)) &&
 	    !(player_at(u.owner(), c).unknown_1600()[u32(land)] & 3) && !city)
 		return value;
 	int32_t result = 0;
@@ -531,7 +532,7 @@ int32_t ai_bombard_value(Cpu& c, Unit u, int32_t x, int32_t y, uint32_t unread) 
 		int32_t land_cost = 0, sea_cost = 0, air_cost = 0, carrier = 1, land_times = 1, sea_times = 1;
 		if (direct<map::in_bounds>(c, the_map(c), x, y)) {
 			const IdList units = the_unit_list(c);
-			const units::Stack walk{c, x_slot.addr};
+			const units::Stack walk{c, x_slot.ptr()};
 			int32_t sea = 0;
 			for (int32_t id = walk.first(tile_there(c, x, y), 0); id != -1; id = walk.after()) {
 				const Unit v = find_unit(units, id);
@@ -599,29 +600,31 @@ int32_t seek(Cpu& c, Unit u, uint32_t own, int32_t turns, uint32_t depth, uint32
              Goals&& goals, Holder&& holder, Open&& open, const char* fn) {
 	const int16_t land = direct_at<map::tile_at>(c, depth, u.x(), u.y()).get_landmass(c);
 	int32_t best_enemy = 9999, best_own = 9999;
-	uint32_t enemy_goal = 0, own_goal = 0;
+	// Whether a goal was found; the goals are cities, victory locations or
+	// colonies.
+	gaddr<const void> enemy_goal = nullptr, own_goal = nullptr;
 	int32_t ex = 0, ey = 0, ox = 0, oy = 0;
 	const civ3::TradeNet net = civ3::the_trade_net(c);
 	const auto path = [&](int32_t x, int32_t y) {
 		return direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), x, y, u, u.owner(), 0x81u, length_slot);
 	};
-	goals([&](uint32_t goal, int32_t x, int32_t y) {
+	goals([&](const auto& goal, int32_t x, int32_t y) {
 		if (direct_at<map::tile_at>(c, depth, x, y).get_landmass(c) != land) return;
 		const auto [enemy, mine] = holder(goal, x, y);
 		if (enemy) {
 			if (direct_at<map::count_units_at>(c, depth, x, y, 6u, u.owner(), 0, -1) != 0) return;
 			if (path(x, y) <= 0) return;
 			const int32_t length = civ3::deref(c, length_slot);
-			if (path_turns(c, u, length, depth, fn) <= turns && length < best_enemy) best_enemy = length, enemy_goal = goal, ex = x, ey = y;
+			if (path_turns(c, u, length, depth, fn) <= turns && length < best_enemy) best_enemy = length, enemy_goal = goal.ptr(), ex = x, ey = y;
 		} else if (mine && static_cast<uint8_t>(own)) {
 			if (!open(x, y) || path(x, y) <= 0) return;
 			const int32_t length = civ3::deref(c, length_slot);
-			if (path_turns(c, u, length, depth, fn) <= turns && length < best_own) best_own = length, own_goal = goal, ox = x, oy = y;
+			if (path_turns(c, u, length, depth, fn) <= turns && length < best_own) best_own = length, own_goal = goal.ptr(), ox = x, oy = y;
 		}
 	});
 	if (own_goal) ex = ox, ey = oy;
 	else if (!enemy_goal) return 0;
-	return direct_at<trade_net::set_unit_path>(c, final_depth, net, u.x(), u.y(), ex, ey, u, u.owner(), 0x181u, gaddr<int32_t>(0u));
+	return direct_at<trade_net::set_unit_path>(c, final_depth, net, u.x(), u.y(), ex, ey, u, u.owner(), 0x181u, gaddr<int32_t>(nullptr));
 }
 
 // The unit's search of a city of its landmass (an empty one of its owner's
@@ -635,11 +638,11 @@ int32_t ai_seek_city(Cpu& c, Unit u, uint32_t own, int32_t turns) {
 		    const IdList cities = the_city_list(c);
 		    for (int32_t i = 0; i <= cities.last(); ++i) {
 			    const City city = find_city(cities, i);
-			    if (city) visit(city.addr, int32_t{city.x()}, int32_t{city.y()});
+			    if (city) visit(city, int32_t{city.x()}, int32_t{city.y()});
 		    }
 	    },
-	    [&](uint32_t goal, int32_t, int32_t) {
-		    const City city{c, goal};
+	    [&](City goal, int32_t, int32_t) {
+		    const City city = goal;
 		    const bool enemy = u.is_enemy_of_player_at(c, 0x38, city.owner(), 1u) != 0;
 		    return std::pair{enemy, !enemy && u32(int32_t{city.owner()}) == u32(u.owner())};
 	    },
@@ -656,10 +659,10 @@ int32_t ai_seek_victory_location(Cpu& c, Unit u, uint32_t own, int32_t turns) {
 	    [&](auto&& visit) {
 		    const IdList places = civ3::victory_locations(c);
 		    for (int32_t i = 0; i <= places.last(); ++i)
-			    if (const MapBuilding place{c, places.object(i)})
-				    visit(place.addr, int32_t{place.x()}, int32_t{place.y()});
+			    if (const MapBuilding place{c, places.object(i).as<MapBuilding>()})
+				    visit(place, int32_t{place.x()}, int32_t{place.y()});
 	    },
-	    [&](uint32_t, int32_t x, int32_t y) {
+	    [&](const MapBuilding&, int32_t x, int32_t y) {
 		    const int32_t holder = direct_at<map::holder_at>(c, 0x34, x, y, u.owner(), true);
 		    const bool enemy =
 		        holder == -1 || static_cast<uint8_t>(u.is_enemy_of_player_at(c, 0x34, holder, true)) != 0;
@@ -680,11 +683,11 @@ int32_t seek_colony(Cpu& c, Unit u, uint32_t own, int32_t turns) {
 	    [&](auto&& visit) {
 		    const IdList colonies = civ3::colonies(c);
 		    for (int32_t i = 0; i <= colonies.last(); ++i)
-			    if (const MapBuilding place{c, colonies.object(i)})
-				    visit(place.addr, int32_t{place.x()}, int32_t{place.y()});
+			    if (const MapBuilding place{c, colonies.object(i).as<MapBuilding>()})
+				    visit(place, int32_t{place.x()}, int32_t{place.y()});
 	    },
-	    [&](uint32_t goal, int32_t, int32_t) {
-		    const uint32_t owner = MapBuilding(c, goal).owner();
+	    [&](MapBuilding goal, int32_t, int32_t) {
+		    const uint32_t owner = goal.owner();
 		    const bool enemy = static_cast<uint8_t>(u.is_enemy_of_player_at(c, 0x34, static_cast<int32_t>(owner), true)) != 0;
 		    return std::pair{enemy, !enemy && owner == u32(u.owner())};
 	    },
@@ -722,7 +725,7 @@ bool go_to(Cpu& c, Unit u, int16_t land, int32_t x, int32_t y, uint32_t depth, c
 	if (direct_at<map::tile>(c, depth, the_map(c), index_of(the_map(c), x, y)).get_landmass(c) == land) {
 		const int32_t direction =
 		    direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), x, y, u, u.owner(), 1u,
-		                                        gaddr<int32_t>(0u));
+		                                        gaddr<int32_t>(nullptr));
 		if (direction < 0) return false;
 		if (direction > 0) return go(direction), true;
 	}
@@ -734,7 +737,7 @@ bool go_to(Cpu& c, Unit u, int16_t land, int32_t x, int32_t y, uint32_t depth, c
 			return true;
 		}
 	}
-	uint32_t best = 0;
+	Unit best = Unit::none(c);
 	int32_t fewest = 9999;
 	const IdList cities = the_city_list(c);
 	for (int32_t i = 0; i <= cities.last(); ++i) {
@@ -754,12 +757,12 @@ bool go_to(Cpu& c, Unit u, int16_t land, int32_t x, int32_t y, uint32_t depth, c
 			                      direct_at<max_move_points>(c, depth, u), fn),
 			             1);
 		}
-		if (turns <= fewest) fewest = turns, best = transport.addr;
+		if (turns <= fewest) fewest = turns, best = transport;
 	}
 	if (best) {
-		const Unit transport{c, best};
+		const Unit transport = best;
 		const int32_t direction =
-		    direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), transport.x(), transport.y(), u, u.owner(), 1u, gaddr<int32_t>(0u));
+		    direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), transport.x(), transport.y(), u, u.owner(), 1u, gaddr<int32_t>(nullptr));
 		if (direction < 0) return false;
 		if (direction > 0) return go(direction), true;
 	}
@@ -773,7 +776,7 @@ bool go_to(Cpu& c, Unit u, int16_t land, int32_t x, int32_t y, uint32_t depth, c
 bool ai_go_to_capital(Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x24;
 	const int16_t land = direct_at<map::tile_at>(c, depth, u.x(), u.y()).get_landmass(c);
-	const City capital{c, the_city_list(c).object(civ3::player(c, u32(u.owner())).capital())};
+	const City capital{c, the_city_list(c).object(civ3::player(c, u32(u.owner())).capital()).as<City>()};
 	if (!capital) return false;
 	return go_to(c, u, land, capital.x(), capital.y(), depth, "unit_ai_go_to_capital");
 }
@@ -822,7 +825,7 @@ bool seek_escortee(Cpu& c, Unit u, int32_t s, uint32_t slower, uint32_t away, ui
 	Unit best{c, 0};
 	for (int32_t i = 0; i <= units.last(); ++i) {
 		const Unit e = find_unit(units, i);
-		if (!e || e.addr == u.addr || e.owner() != u.owner() || !(type_of(c, e.type()).ai_strategies() & bit(s))) continue;
+		if (!e || e == u || e.owner() != u.owner() || !(type_of(c, e.type()).ai_strategies() & bit(s))) continue;
 		if (static_cast<uint8_t>(slower)) {
 			const int32_t theirs = direct_at<max_move_points>(c, depth, e);
 			if (theirs > direct_at<max_move_points>(c, depth, u)) continue;
@@ -840,7 +843,7 @@ bool seek_escortee(Cpu& c, Unit u, int32_t s, uint32_t slower, uint32_t away, ui
 			const int32_t theirs = defender_strength(c, e, depth);
 			if (direct_at<fighter::prefer_defender>(c, depth, the_fighter(c), e, theirs, u, mine, true)) continue;
 		}
-		if (direct_at<has_ability>(c, depth, e, 7) || static_cast<uint8_t>(e.has_strong_escorts_at(c, depth, u.addr)) ||
+		if (direct_at<has_ability>(c, depth, e, 7) || static_cast<uint8_t>(e.has_strong_escorts_at(c, depth, u)) ||
 		    static_cast<uint8_t>(e.has_enough_escorts_at(c, depth)))
 			continue;
 		if (u.x() == e.x() && u.y() == e.y()) {
@@ -871,7 +874,7 @@ bool seek_escortee(Cpu& c, Unit u, int32_t s, uint32_t slower, uint32_t away, ui
 // once and keep for the next search.
 namespace {
 
-City shared_city(Cpu& c, gaddr<uint32_t> shared) { return {c, civ3::deref(c, shared)}; }
+City shared_city(Cpu& c, gaddr<gaddr<City>> shared) { return *civ3::deref(c, shared); }
 bool can(Cpu& c, uint32_t depth, Unit u, int32_t job, int32_t x, int32_t y) {
 	return direct_at<players::can_do_worker_job>(c, depth, player_at(u.owner(), c), job, x, y, false);
 }
@@ -906,7 +909,7 @@ bool connected(Cpu& c, uint32_t depth, City city, int32_t x, int32_t y) {
 // keeps it. A tile of no city's area that is no pollution is worked only
 // where slot 0x44 is at most the city's 0x138 and one (two for the
 // capital). The offsets are locals 0x10 and 0xc below the entry esp.
-bool ai_work_city_tile(Cpu& c, Unit u, gaddr<uint32_t> shared) {
+bool ai_work_city_tile(Cpu& c, Unit u, gaddr<gaddr<City>> shared) {
 	constexpr uint32_t depth = 0x10;
 	const gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(0x10).ptr(), dy = civ3::Frame(c).local<int32_t>(0xc).ptr();
 	const City city = shared_city(c, shared);
@@ -937,7 +940,7 @@ bool ai_work_city_tile(Cpu& c, Unit u, gaddr<uint32_t> shared) {
 			return true;
 		}
 	}
-	const int32_t n = static_cast<int32_t>(city.best_worker_tile_at(c, depth, u.addr, exact));
+	const int32_t n = static_cast<int32_t>(city.best_worker_tile_at(c, depth, u, exact));
 	if (n == 0) return false;
 	direct_at<map::neighbor_offset>(c, depth, n, dx, dy);
 	const Map map = the_map(c);
@@ -954,12 +957,12 @@ bool ai_work_city_tile(Cpu& c, Unit u, gaddr<uint32_t> shared) {
 	if (u.x() == x && u.y() == y) {
 		u.ai_city() = city.id();
 		civ3::direct_at<civ3::units::set_escortee>(c, depth, u, -1);
-		const int32_t state = city.instruct_worker_at(c, depth, u.x(), u.y(), exact, gaddr<Unit>(0));
+		const int32_t state = city.instruct_worker_at(c, depth, u.x(), u.y(), exact, Unit::none(c));
 		direct_at<set_state>(c, depth, u, state);
 		return true;
 	}
 	if (direct_at<trade_net::set_unit_path>(c, depth, civ3::the_trade_net(c), u.x(), u.y(), x, y, u, u.owner(), 1u,
-	                                        gaddr<int32_t>(0u)) <= 0)
+	                                        gaddr<int32_t>(nullptr)) <= 0)
 		return false;
 	work_for(c, depth, u, city, going_to);
 	u.goto_x() = x;
@@ -975,7 +978,7 @@ bool ai_work_city_tile(Cpu& c, Unit u, gaddr<uint32_t> shared) {
 // toward the city, else where it is connected goes there to build, else
 // outside a network game it goes to the city. The offsets and the path's
 // length are locals 0x14, 0x10 and 0x20 below the entry esp.
-bool ai_work_resource_route(Cpu& c, Unit u, gaddr<uint32_t> shared) {
+bool ai_work_resource_route(Cpu& c, Unit u, gaddr<gaddr<City>> shared) {
 	constexpr uint32_t depth = 0x20;
 	const gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(0x14).ptr(), dy = civ3::Frame(c).local<int32_t>(0x10).ptr(), length = civ3::Frame(c).local<int32_t>(0x20).ptr();
 	const int16_t land = direct_at<map::tile_at>(c, depth, u.x(), u.y()).get_landmass(c);
@@ -998,9 +1001,9 @@ bool ai_work_resource_route(Cpu& c, Unit u, gaddr<uint32_t> shared) {
 		if (connected(c, depth, city, x, y)) continue;
 		const int32_t r = direct_at<tile::resource_visible_to>(c, depth, direct_at<map::tile>(c, depth, map, index_of(map, wx, wy)), u.owner());
 		if (r == -1) continue;
-		const uint32_t good = civ3::the_scenario(c).resources()[u32(r)].addr;
+		const biq::Resource good = civ3::the_scenario(c).resources()[u32(r)];
 		if (!civ3::direct_at<civ3::biq::resource::is_tradable>(c, depth,
-			civ3::biq::Resource(c, good))) continue;
+			good)) continue;
 		if (direct_at<cities::has_resource>(c, depth, city, r)) continue;
 		if (direct_at<players::route_workers_to>(c, depth, player_at(u.owner(), c), x, y) != 0) continue;
 		if (direct_at<trade_net::set_unit_path>(c, depth, net, int32_t{city.x()}, int32_t{city.y()}, x, y, u, u.owner(), 0x21u, length) <= 0)
@@ -1019,13 +1022,13 @@ bool ai_work_resource_route(Cpu& c, Unit u, gaddr<uint32_t> shared) {
 		return true;
 	};
 	if (u.x() == bx && u.y() == by && (may_build(c, depth, u, job_road, bx, by) || may_build(c, depth, u, job_railroad, bx, by)) &&
-	    direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), cx, cy, u, u.owner(), 0x41u, gaddr<int32_t>(0u)) > 0)
+	    direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), cx, cy, u, u.owner(), 0x41u, gaddr<int32_t>(nullptr)) > 0)
 		return build(cx, cy, true);
 	if (connected(c, depth, city, u.x(), u.y()) &&
-	    direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), bx, by, u, u.owner(), 0x41u, gaddr<int32_t>(0u)) > 0)
+	    direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), bx, by, u, u.owner(), 0x41u, gaddr<int32_t>(nullptr)) > 0)
 		return build(bx, by, false);
 	if (civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) return false;
-	if (direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), cx, cy, u, u.owner(), 1u, gaddr<int32_t>(0u)) <= 0) return false;
+	if (direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), cx, cy, u, u.owner(), 1u, gaddr<int32_t>(nullptr)) <= 0) return false;
 	work_for(c, depth, u, city, going_to);
 	u.goto_x() = cx;
 	u.goto_y() = cy;
@@ -1038,7 +1041,7 @@ bool ai_work_resource_route(Cpu& c, Unit u, gaddr<uint32_t> shared) {
 // length and the defenders there of filter 2's kind 0xc, which it heads
 // for (state 0x10) without taking it on now (false). The path's length is
 // a local 0x20 below the entry esp.
-bool ai_work_fortress(Cpu& c, Unit u, gaddr<uint32_t> shared) {
+bool ai_work_fortress(Cpu& c, Unit u, gaddr<gaddr<City>> shared) {
 	constexpr uint32_t depth = 0x20;
 	const gaddr<int32_t> length = civ3::Frame(c).local<int32_t>(0x20).ptr();
 	const Map map = the_map(c);
@@ -1086,15 +1089,15 @@ bool ai_work_fortress(Cpu& c, Unit u, gaddr<uint32_t> shared) {
 // railroad for 0x11 and 0x12 (the city's tile first), the city's tile for
 // 0x14 and 0x16 to 0x18, none for the others. Without a city to work for,
 // one of the AI's with cities takes none, and any other fortifies.
-bool ai_work_order(Cpu& c, Unit u, int32_t state, gaddr<uint32_t> shared) {
+bool ai_work_order(Cpu& c, Unit u, int32_t state, gaddr<gaddr<City>> shared) {
 	const Map map = the_map(c);
 	const int16_t land = direct<map::tile>(c, map, index_of(map, u.x(), u.y())).get_landmass(c);
 	if (!shared_city(c, shared)) {
-		civ3::deref(c, shared) = find_city(the_city_list(c), u.ai_city()).addr;
+		civ3::deref(c, shared) = find_city(the_city_list(c), u.ai_city());
 		if (!shared_city(c, shared)) {
 			civ3::deref(c, shared) =
 			    civ3::direct<civ3::map::nearest_city>(c, u.x(), u.y(), u.owner(), int32_t{land}, -1, -1,
-			        civ3::City(c, 0)).addr;
+			        civ3::City::none(c));
 			if (!shared_city(c, shared)) {
 				u.ai_city() = -1;
 				if (!human(c, u.owner()) && civ3::player(c, u32(u.owner())).city_count() > 0) return false;
@@ -1125,8 +1128,8 @@ bool ai_work_order(Cpu& c, Unit u, int32_t state, gaddr<uint32_t> shared) {
 // 4 below the entry esp, 0 at first; the argument is unread.
 bool ai_work(Cpu& c, Unit u, uint32_t) {
 	constexpr uint32_t depth = 0xc;
-	const civ3::Local<uint32_t> shared = civ3::Frame(c).local<uint32_t>(4);
-	shared.set(0);
+	const civ3::Ptr<City> shared = civ3::Frame(c).local<gaddr<City>>(4);
+	shared.set(nullptr);
 	const biq::UnitType r = type_of(c, u.type());
 	const auto work = [&](uint32_t state) {
 		return direct_at<ai_work_order>(c, depth, u, static_cast<int32_t>(state), shared.ptr());
@@ -1159,7 +1162,7 @@ void ai_explore(Cpu& c, Unit u) {
 		return;
 	if (player_at(u.owner(), c).unknown_1604()[u32(int32_t{land})] == 0) {
 		if (take_order_at(c, u, 0x1a, depth)) return;
-	} else if (direct_at<map::city_at>(c, depth, u.x(), u.y()).addr) {
+	} else if (direct_at<map::city_at>(c, depth, u.x(), u.y())) {
 		direct_at<disband>(c, depth, u);
 		return;
 	}
@@ -1184,7 +1187,7 @@ void guard_alone(Cpu& c, Unit u, bool escorted, uint32_t depth) {
 	if (escorted) return fortify(c, u, depth);
 	const bool exposed = !direct_at<has_ability>(c, depth, u, 0x11);
 	if (!static_cast<uint8_t>(direct_at<civ3::players::find_enemy_near>(c, depth, civ3::player(c, u32(u.owner())),
-		                                           u32(u.x()), u32(u.y()), true, exposed, false, true, false, 0x31, gaddr<int32_t>(0))))
+		                                           u32(u.x()), u32(u.y()), true, exposed, false, true, false, 0x31, gaddr<int32_t>(nullptr))))
 		return fortify(c, u, depth);
 	if (!take_order_at(c, u, 0x1c, depth)) fortify(c, u, depth);
 }
@@ -1208,7 +1211,7 @@ int32_t toward_city(Cpu& c, Unit u, int32_t land, gaddr<int32_t> length, uint32_
 			nearest = civ3::deref(c, length), bx = city.x(), by = city.y();
 	}
 	if (bx < 0 || bx >= map.width() || by < 0 || by >= map.height()) return -1;
-	return direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), bx, by, u, u.owner(), 0x101u, gaddr<int32_t>(0u));
+	return direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), bx, by, u, u.owner(), 0x101u, gaddr<int32_t>(nullptr));
 }
 
 // The kings' move function (strategy bit 19, the regicide games' kings): a
@@ -1223,11 +1226,11 @@ void ai_king(Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x2c;
 	const Map map = the_map(c);
 	const int32_t land = direct_at<map::tile>(c, depth, map, index_of(map, u.x(), u.y())).get_landmass(c);
-	if (direct_at<map::city_at>(c, depth, u.x(), u.y()).addr &&
+	if (direct_at<map::city_at>(c, depth, u.x(), u.y()) &&
 	    direct_at<count_at>(c, depth, u, 0x12u, -1, -1, -1) == 1)
 		return fortify(c, u, depth);
 	const gaddr<uint8_t> any = civ3::Frame(c).local<uint8_t>(0x19).ptr(), moving = civ3::Frame(c).local<uint8_t>(0x1a).ptr();
-	u.escorts_with_it_at(c, depth, any.addr, moving.addr);
+	u.escorts_with_it_at(c, depth, any, moving);
 	if (!civ3::deref(c, moving)) return guard_alone(c, u, civ3::deref(c, any) != 0, depth);
 	int32_t direction = static_cast<int8_t>(direct_at<pop_next_move>(c, depth, u));
 	if (direction > 0) {
@@ -1274,10 +1277,10 @@ void ai_move_leader(Cpu& c, Unit u) {
 		direct_at<can_hurry_production>(c, depth, u, city, false);
 		return true;
 	};
-	if (const City city = direct_at<map::city_at>(c, depth, u.x(), u.y()); city.addr && wanted(city))
+	if (const City city = direct_at<map::city_at>(c, depth, u.x(), u.y()); city && wanted(city))
 		return direct_at<hurry_production>(c, depth, u);
 	const gaddr<uint8_t> any = civ3::Frame(c).local<uint8_t>(0x21).ptr(), moving = civ3::Frame(c).local<uint8_t>(0x22).ptr();
-	u.escorts_with_it_at(c, depth, any.addr, moving.addr);
+	u.escorts_with_it_at(c, depth, any, moving);
 	if (!civ3::deref(c, moving)) return guard_alone(c, u, civ3::deref(c, any) != 0, depth);
 	int32_t direction = static_cast<int8_t>(direct_at<pop_next_move>(c, depth, u));
 	if (direction > 0) {
@@ -1293,7 +1296,7 @@ void ai_move_leader(Cpu& c, Unit u) {
 		u.step_at(c, depth, direction, false);
 		return;
 	}
-	if (const City city = direct_at<map::city_at>(c, depth, u.x(), u.y()); city.addr) {
+	if (const City city = direct_at<map::city_at>(c, depth, u.x(), u.y()); city) {
 		if (map.continents()[u32(land)].tile_count() >= 0x4b &&
 		    direct_at<players::rivals_on_landmass>(c, depth, owner, int32_t{land}) > 0 &&
 		    direct_at<ai_can_form_army>(c, depth, u)) {
@@ -1354,7 +1357,7 @@ void ai_move_artillery(Cpu& c, Unit u) {
 		civ3::direct_at<civ3::units::set_escortee>(c, depth, u, -1);
 		direct_at<units::bombard>(c, depth, u, tx, ty);
 	};
-	if (const City city = direct_at<map::city_at>(c, depth, u.x(), u.y()); city.addr) {
+	if (const City city = direct_at<map::city_at>(c, depth, u.x(), u.y()); city) {
 		const auto artillery = direct_at<count_at>(c, depth, u, 2u, 2, -1, -1);
 		if (artillery <= static_cast<int32_t>(city.is_metropolis_at(c, depth))) {
 			civ3::direct_at<civ3::units::release_escorters>(c, depth, u);
@@ -1362,12 +1365,12 @@ void ai_move_artillery(Cpu& c, Unit u) {
 		}
 	}
 	const gaddr<uint8_t> any = civ3::Frame(c).local<uint8_t>(0x25).ptr(), moving = civ3::Frame(c).local<uint8_t>(0x26).ptr();
-	u.escorts_with_it_at(c, depth, any.addr, moving.addr);
+	u.escorts_with_it_at(c, depth, any, moving);
 	if (!civ3::deref(c, moving)) {
 		if (!civ3::deref(c, any)) {
 			const bool exposed = !direct_at<has_ability>(c, depth, u, 0x11);
 			if (static_cast<uint8_t>(direct_at<civ3::players::find_enemy_near>(c, depth, civ3::player(c, u32(u.owner())),
-		                                           u32(u.x()), u32(u.y()), true, exposed, false, true, false, 0x31, gaddr<int32_t>(0))) &&
+		                                           u32(u.x()), u32(u.y()), true, exposed, false, true, false, 0x31, gaddr<int32_t>(nullptr))) &&
 			    take_order_at(c, u, 0x1c, depth))
 				return;
 		}
@@ -1382,7 +1385,7 @@ void ai_move_artillery(Cpu& c, Unit u) {
 	if (direction == 0) {
 		if (direct_at<ai_wait_for_escorts>(c, depth, u)) return;
 		direction = -1;
-		const City home{c, the_city_list(c).object(player_at(u.owner(), c).unknown_1608()[u32(land)])};
+		const City home{c, the_city_list(c).object(player_at(u.owner(), c).unknown_1608()[u32(land)]).as<City>()};
 		if (home) {
 			const gaddr<int32_t> length = civ3::Frame(c).local<int32_t>(8).ptr();
 			const civ3::TradeNet net = civ3::the_trade_net(c);
@@ -1398,7 +1401,7 @@ void ai_move_artillery(Cpu& c, Unit u) {
 					nearest = civ3::deref(c, length), bx = x, by = y;
 			}
 			if (inside(bx, by))
-				direction = direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), bx, by, u, u.owner(), 0x301u, gaddr<int32_t>(0u));
+				direction = direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), bx, by, u, u.owner(), 0x301u, gaddr<int32_t>(nullptr));
 		}
 	}
 	if (direction > 0) {
@@ -1472,10 +1475,10 @@ void ai_barbarian(Cpu& c, Unit u) {
 				civ3::deref(c, length) = times(civ3::deref(c, length), 2);
 			if (civ3::deref(c, length) < nearest) nearest = civ3::deref(c, length), bx = x, by = y;
 		}
-		return inside(bx, by) ? path(bx, by, 0x181u, gaddr<int32_t>(0u)) : -1;
+		return inside(bx, by) ? path(bx, by, 0x181u, gaddr<int32_t>(nullptr)) : -1;
 	};
 
-	if (kind == 0 && static_cast<uint8_t>(::civ3::Tile(c, tile_there(c, u.x(), u.y()).addr).has_camp_at(c, depth, 0))) {
+	if (kind == 0 && static_cast<uint8_t>(tile_there(c, u.x(), u.y()).has_camp_at(c, depth, 0))) {
 		const int32_t basic = civ3::the_scenario(c).rules().basic_barbarian();
 		const auto guards = static_cast<int32_t>(
 		    u.type() == basic ? direct_at<count_at>(c, depth, u, 1u, basic, -1, -1)
@@ -1496,7 +1499,7 @@ void ai_barbarian(Cpu& c, Unit u) {
 			if (path(x, y, 0x81u, length) <= 0) continue;
 			const int32_t len = civ3::deref(c, length);
 			if (len > 0 && path_turns(c, u, len, depth, "unit_ai_barbarian") > 1) continue;
-			direction = inside(x, y) ? path(x, y, 0x181u, gaddr<int32_t>(0u)) : 0;
+			direction = inside(x, y) ? path(x, y, 0x181u, gaddr<int32_t>(nullptr)) : 0;
 			break;
 		}
 		if (direction == 0) direction = direct_at<ai_seek_city>(c, depth, u, 0u, 1);
@@ -1538,13 +1541,13 @@ void ai_barbarian(Cpu& c, Unit u) {
 		if (!on_land(x, y) || (x == u.previous_x() && y == u.previous_y())) continue;
 		int32_t score = direct_at<random::draw>(c, depth, the_game(c).random(), 0x100) & 0xFFFF;
 		if (kind == 1) {
-			civ3::direct_at<civ3::map::nearest_city>(c, depth, x, y, -1, -1, -1, -1, civ3::City(c, 0));
+			civ3::direct_at<civ3::map::nearest_city>(c, depth, x, y, -1, -1, -1, -1, civ3::City::none(c));
 			score = plus(score, times(civ3::map::nearest_city_steps(c), 16));
 		}
-		if (score > best && path(x, y, 0x81u, gaddr<int32_t>(0u)) > 0) best = score, bx = x, by = y;
+		if (score > best && path(x, y, 0x81u, gaddr<int32_t>(nullptr)) > 0) best = score, bx = x, by = y;
 	}
 	if (inside(bx, by) && the_game(c).ai_patrol() && ((u32(u.id()) ^ ~u32(the_game(c).turn())) & 1)) {
-		direction = path(bx, by, 0x81u, gaddr<int32_t>(0u));
+		direction = path(bx, by, 0x81u, gaddr<int32_t>(nullptr));
 		if (direction > 0) return go(direction, 1);
 	}
 	fortify(c, u, depth);
@@ -1573,7 +1576,7 @@ bool bring_captive(Cpu& c, Unit u, uint32_t depth) {
 bool flag_place(Cpu& c, Unit u, int32_t x, int32_t y, uint32_t depth) {
 	const uint32_t flags = the_game(c).flags();
 	if ((flags & 0x1800) && direct_at<map::count_units_at>(c, depth, x, y, 0x12u, u.owner(), -1, -1) > 0) return true;
-	if ((the_game(c).flags() & 0x2000) && static_cast<uint8_t>(::civ3::Tile(c, tile_there(c, x, y).addr).has_victory_location(c)))
+	if ((the_game(c).flags() & 0x2000) && static_cast<uint8_t>(tile_there(c, x, y).has_victory_location(c)))
 		return true;
 	return (the_game(c).flags() & 0x24000) && direct_at<map::count_units_at>(c, depth, x, y, 0x13u, u.owner(), -1, -1) > 0;
 }
@@ -1632,7 +1635,7 @@ int32_t attack_target(Cpu& c, Unit u, int32_t land, gaddr<int32_t> dx, gaddr<int
 		if (turns <= fewest) fewest = turns, best = value, bx = x, by = y;
 	}
 	if (bx < 0 || bx >= map.width() || by < 0 || by >= map.height()) return 0;
-	return direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), bx, by, u, u.owner(), 0x181u, gaddr<int32_t>(0u));
+	return direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), bx, by, u, u.owner(), 0x181u, gaddr<int32_t>(nullptr));
 }
 
 // The armies' move function (strategy bit 4). In a flag game (flags
@@ -1711,8 +1714,8 @@ void ai_army(Cpu& c, Unit u) {
 
 		if (int32_t d = attack_target(c, u, land, dx, dy, near_length, depth, "unit_ai_army")) return d;
 		if (u.damage() >= lost_third() && take_order_at(c, u, 0x1b, depth)) return had_turn;
-		if (const City home{c, the_city_list(c).object(player_at(u.owner(), c).unknown_1608()[u32(land)])}; home)
-			if (int32_t d = path(home.x(), home.y(), 0x181u, gaddr<int32_t>(0u))) return d;
+		if (const City home{c, the_city_list(c).object(player_at(u.owner(), c).unknown_1608()[u32(land)]).as<City>()}; home)
+			if (int32_t d = path(home.x(), home.y(), 0x181u, gaddr<int32_t>(nullptr))) return d;
 		if (u.damage() > 0 && take_order_at(c, u, 0x1b, depth)) return had_turn;
 
 		int32_t best = 0, fewest = 9999, bx = -1, by = -1;
@@ -1735,7 +1738,7 @@ void ai_army(Cpu& c, Unit u) {
 			if (civ3::deref(c, far_length) < fewest) fewest = civ3::deref(c, far_length), best = value, bx = x, by = y;
 		}
 		if (inside(bx, by))
-			if (int32_t d = path(bx, by, 0x181u, gaddr<int32_t>(0u))) return d;
+			if (int32_t d = path(bx, by, 0x181u, gaddr<int32_t>(nullptr))) return d;
 
 		if (direct_at<tile::has_city>(c, depth, tile_at(u.x(), u.y())))
 			if (const Unit transport = direct_at<find_transport>(c, depth, u, int32_t{u.x()}, int32_t{u.y()})) {
@@ -1743,7 +1746,7 @@ void ai_army(Cpu& c, Unit u) {
 				direct_at<load>(c, depth, u, transport);
 				return had_turn;
 			}
-		uint32_t carrier = 0;
+		Unit carrier = Unit::none(c);
 		fewest = 9999;
 		const IdList cities = the_city_list(c);
 		for (int32_t i = 0; i <= cities.last(); ++i) {
@@ -1753,11 +1756,11 @@ void ai_army(Cpu& c, Unit u) {
 			if (!transport || path(transport.x(), transport.y(), 0x21u, near_length) <= 0) continue;
 			const int32_t length = civ3::deref(c, near_length);
 			const int32_t turns = length < 1 ? 0 : path_turns(c, u, length, depth, "unit_ai_army");
-			if (turns <= fewest) fewest = turns, carrier = transport.addr;
+			if (turns <= fewest) fewest = turns, carrier = transport;
 		}
 		if (carrier) {
-			const Unit transport{c, carrier};
-			return path(transport.x(), transport.y(), 0x121u, gaddr<int32_t>(0u));
+			const Unit transport = carrier;
+			return path(transport.x(), transport.y(), 0x121u, gaddr<int32_t>(nullptr));
 		}
 		return 0;
 	};
@@ -1784,11 +1787,11 @@ void ai_army(Cpu& c, Unit u) {
 			continue;
 		int32_t score = direct_at<random::draw>(c, depth, the_game(c).random(), 0x100) & 0xFFFF;
 		if (hut()) score = plus(score, 0x100);
-		if (score > best && path(x, y, 0x81u, gaddr<int32_t>(0u)) > 0) best = score, bx = x, by = y;
+		if (score > best && path(x, y, 0x81u, gaddr<int32_t>(nullptr)) > 0) best = score, bx = x, by = y;
 	}
 	if (inside(bx, by)) {
 		if (!the_game(c).ai_patrol() || !((u32(u.id()) ^ ~u32(the_game(c).turn())) & 1)) return fortify(c, u, depth);
-		direction = path(bx, by, 0x81u, gaddr<int32_t>(0u));
+		direction = path(bx, by, 0x81u, gaddr<int32_t>(nullptr));
 		if (direction > 0) {
 			civ3::direct_at<civ3::units::set_escortee>(c, depth, u, -1);
 			u.step_at(c, depth, direction, true);
@@ -1866,14 +1869,14 @@ void ai_defence(Cpu& c, Unit u) {
 			return true;
 		});
 		if (kept) return fortify(c, u, depth), had_turn;
-		return inside(bx, by) ? path(bx, by, 0x101u, gaddr<int32_t>(0u)) : 0;
+		return inside(bx, by) ? path(bx, by, 0x101u, gaddr<int32_t>(nullptr)) : 0;
 	};
 	// The map buildings of a list on the landmass that `wanted` takes (the
 	// owner's, but for the victory locations), nearest first as above.
 	const auto nearest_building = [&](bool stays, IdList items, auto&& wanted) {
 		return nearest(stays, [&](auto&& visit) {
 			for (int32_t i = 0; i <= items.last(); ++i) {
-				const civ3::MapBuilding b{c, items.object(i)};
+				const civ3::MapBuilding b{c, items.object(i).as<civ3::MapBuilding>()};
 				if (!b || (items != civ3::victory_locations(c) && u32(b.owner()) != u32(u.owner()))) continue;
 				const int32_t x = b.x(), y = b.y();
 				if (tile_at(x, y).get_landmass(c) != land || !wanted(x, y)) continue;
@@ -1887,7 +1890,7 @@ void ai_defence(Cpu& c, Unit u) {
 		for (int32_t k = 1; k < 32; ++k) {
 			const Player p = player_at(k, c);
 			if (!(the_game(c).player_bits() & bit(p.id()))) continue;
-			const City city{c, the_city_list(c).object(p.unknown_1608()[u32(land)])};
+			const City city{c, the_city_list(c).object(p.unknown_1608()[u32(land)]).as<City>()};
 			if (!city || u32(int32_t{city.owner()}) != u32(u.owner())) continue;
 			if (!visit(city)) return;
 		}
@@ -1911,9 +1914,9 @@ void ai_defence(Cpu& c, Unit u) {
 		return;
 	}
 	const auto search = [&]() -> int32_t {
-		if ((flags() & 0x2000) && static_cast<uint8_t>(::civ3::Tile(c, here().addr).has_victory_location(c)) && defenders_here() <= 2)
+		if ((flags() & 0x2000) && static_cast<uint8_t>(here().has_victory_location(c)) && defenders_here() <= 2)
 			return fortify(c, u, depth), had_turn;
-		if (const City city = direct_at<map::city_at>(c, depth, u.x(), u.y()); city.addr) {
+		if (const City city = direct_at<map::city_at>(c, depth, u.x(), u.y()); city) {
 			const bool capital = city.id() == civ3::player(c, u32(int32_t{city.owner()})).capital();
 			if (!(owner.unknown_1600()[u32(land)] & 1) &&
 			    (!capital || civ3::player(c, u32(u.owner())).city_count() <= 2)) {
@@ -1934,12 +1937,12 @@ void ai_defence(Cpu& c, Unit u) {
 		if (direct_at<tile::has_colony>(c, depth, here()) && defenders_here() <= 1 &&
 		    here().connected_city()[u32(u.owner())] != -1)
 			return fortify(c, u, depth), had_turn;
-		if (static_cast<uint8_t>(::civ3::Tile(c, here().addr).has_airfield_at(c, depth, 0)) && defenders_here() <= 2)
+		if (static_cast<uint8_t>(here().has_airfield_at(c, depth, 0)) && defenders_here() <= 2)
 			return fortify(c, u, depth), had_turn;
-		if (static_cast<uint8_t>(::civ3::Tile(c, here().addr).has_radar_at(c, depth, 0)) && defenders_here() <= 1)
+		if (static_cast<uint8_t>(here().has_radar_at(c, depth, 0)) && defenders_here() <= 1)
 			return fortify(c, u, depth), had_turn;
-		if (static_cast<uint8_t>(::civ3::Tile(c, here().addr).is_chokepoint(c)) &&
-		    not_rival(static_cast<uint8_t>(::civ3::Tile(c, here().addr).get_territory(c))) && defenders_here() <= 1)
+		if (static_cast<uint8_t>(here().is_chokepoint(c)) &&
+		    not_rival(static_cast<uint8_t>(here().get_territory(c))) && defenders_here() <= 1)
 			return fortify(c, u, depth), had_turn;
 		if (direct_at<ai_board_here>(c, depth, u)) return had_turn;
 		if (city) {
@@ -2000,10 +2003,10 @@ void ai_defence(Cpu& c, Unit u) {
 				const int32_t worth = direct_at<ai_pillage_value>(c, depth, u, x, y);
 				if (worth == 0) continue;
 				const int32_t value = plus(worth, direct_at<random::draw>(c, depth, the_game(c).random(), 0x80) & 0xFFFF);
-				if (value > best && path(x, y, 1u, gaddr<int32_t>(0u)) > 0) best = value, bx = x, by = y;
+				if (value > best && path(x, y, 1u, gaddr<int32_t>(nullptr)) > 0) best = value, bx = x, by = y;
 			}
 			if (inside(bx, by))
-				if (int32_t d = path(bx, by, 0x101u, gaddr<int32_t>(0u))) return d;
+				if (int32_t d = path(bx, by, 0x101u, gaddr<int32_t>(nullptr))) return d;
 		}
 		if (flags() & 0x2000) {
 			const int32_t d = nearest_building(true, civ3::victory_locations(c), [&](int32_t x, int32_t y) {
@@ -2025,20 +2028,20 @@ void ai_defence(Cpu& c, Unit u) {
 			return d;
 		{
 			int32_t fewest = 9999;
-			uint32_t army = 0;
+			Unit army = Unit::none(c);
 			const IdList units = the_unit_list(c);
 			for (int32_t i = 0; i <= units.last(); ++i) {
 				const Unit a = find_unit(units, i);
 				if (!a || a.owner() != u.owner() || tile_at(a.x(), a.y()).get_landmass(c) != land) continue;
 				if (!direct_at<has_ability>(c, depth, a, biq::UnitType::army) || !direct_at<can_load>(c, depth, a, u) ||
-				    !static_cast<uint8_t>(a.takes_aboard_at(c, depth, u.addr)))
+				    !static_cast<uint8_t>(a.takes_aboard_at(c, depth, u)))
 					continue;
 				if (path(a.x(), a.y(), 1u, length) > 0 && civ3::deref(c, length) < fewest)
-					fewest = civ3::deref(c, length), army = a.addr;
+					fewest = civ3::deref(c, length), army = a;
 			}
 			if (army) {
-				const Unit a{c, army};
-				if (int32_t d = path(a.x(), a.y(), 0x101u, gaddr<int32_t>(0u))) return d;
+				const Unit a = army;
+				if (int32_t d = path(a.x(), a.y(), 0x101u, gaddr<int32_t>(nullptr))) return d;
 			}
 		}
 		const auto colony_open = [&](int32_t x, int32_t y) {
@@ -2057,7 +2060,7 @@ void ai_defence(Cpu& c, Unit u) {
 					fewest = civ3::deref(c, length), bx = x, by = y;
 			});
 			if (inside(bx, by))
-				if (int32_t d = path(bx, by, 0x101u, gaddr<int32_t>(0u))) return d;
+				if (int32_t d = path(bx, by, 0x101u, gaddr<int32_t>(nullptr))) return d;
 		}
 		if (direct_at<ai_work>(c, depth, u, 1u)) return had_turn;
 		if (!(owner.unknown_1600()[u32(land)] & 3) && owner.unknown_1604()[u32(land)] == 0) {
@@ -2074,7 +2077,7 @@ void ai_defence(Cpu& c, Unit u) {
 					fewest = civ3::deref(c, length), bx = x, by = y;
 			});
 			if (inside(bx, by))
-				if (int32_t d = path(bx, by, 0x101u, gaddr<int32_t>(0u))) return d;
+				if (int32_t d = path(bx, by, 0x101u, gaddr<int32_t>(nullptr))) return d;
 		}
 		if (int32_t d = nearest(true, [&](auto&& visit) {
 			    list_cities([&](City to) {
@@ -2177,7 +2180,7 @@ void ai_offence(Cpu& c, Unit u) {
 	// The transport its owner's cities of its landmass reach soonest (within
 	// `most` turns): the direction toward it (path flags 0x121), or 0.
 	const auto transport_from_cities = [&](int32_t most) -> int32_t {
-		uint32_t carrier = 0;
+		Unit carrier = Unit::none(c);
 		int32_t fewest = 9999;
 		const IdList cities = the_city_list(c);
 		for (int32_t i = 0; i <= cities.last(); ++i) {
@@ -2188,11 +2191,11 @@ void ai_offence(Cpu& c, Unit u) {
 			const int32_t len = civ3::deref(c, length);
 			const int32_t turns = len < 1 ? 0 : path_turns(c, u, len, depth, "unit_ai_offence");
 			if (len >= 1 && turns > most) continue;
-			if (turns <= fewest) fewest = turns, carrier = transport.addr;
+			if (turns <= fewest) fewest = turns, carrier = transport;
 		}
 		if (!carrier) return 0;
-		const Unit transport{c, carrier};
-		return path(transport.x(), transport.y(), 0x121u, gaddr<int32_t>(0u));
+		const Unit transport = carrier;
+		return path(transport.x(), transport.y(), 0x121u, gaddr<int32_t>(nullptr));
 	};
 
 	if (bring_captive(c, u, depth)) return;
@@ -2204,7 +2207,7 @@ void ai_offence(Cpu& c, Unit u) {
 	}
 	const auto search = [&]() -> int32_t {
 		if (direct_at<tile::has_city>(c, depth, here()) ||
-		    ((flags() & 0x2000) && static_cast<uint8_t>(::civ3::Tile(c, here().addr).has_victory_location(c)))) {
+		    ((flags() & 0x2000) && static_cast<uint8_t>(here().has_victory_location(c)))) {
 			const int32_t defenders = at_unit(1), artillery = at_unit(4), attackers = at_unit(0);
 			if (plus(plus(artillery, times(defenders, 2)), attackers) <= 2) return fortify(c, u, depth), had_turn;
 		}
@@ -2215,19 +2218,19 @@ void ai_offence(Cpu& c, Unit u) {
 		if (direct_at<tile::has_colony>(c, depth, here()) && guards() <= 1 &&
 		    here().connected_city()[u32(u.owner())] != -1)
 			return fortify(c, u, depth), had_turn;
-		if (static_cast<uint8_t>(::civ3::Tile(c, here().addr).has_airfield_at(c, depth, 0)) && guards() <= 2)
+		if (static_cast<uint8_t>(here().has_airfield_at(c, depth, 0)) && guards() <= 2)
 			return fortify(c, u, depth), had_turn;
-		if (static_cast<uint8_t>(::civ3::Tile(c, here().addr).has_radar_at(c, depth, 0)) && guards() <= 1)
+		if (static_cast<uint8_t>(here().has_radar_at(c, depth, 0)) && guards() <= 1)
 			return fortify(c, u, depth), had_turn;
 		if (direct_at<ai_board_here>(c, depth, u)) return had_turn;
 		const gaddr<int32_t> tx = civ3::Frame(c).local<int32_t>(0x3c).ptr(), ty = civ3::Frame(c).local<int32_t>(0x38).ptr();
 		if (direct_at<may_teleport>(c, depth, u) && direct_at<find_teleport_target>(c, depth, u, tx, ty) &&
 		    inside(civ3::deref(c, tx), civ3::deref(c, ty))) {
-			const gaddr<uint32_t> telepad = civ3::Frame(c).local<uint32_t>(0x14).ptr();
-			civ3::deref(c, telepad) = 0;
+			const gaddr<gaddr<Unit>> telepad = civ3::Frame(c).local<gaddr<Unit>>(0x14).ptr();
+			civ3::deref(c, telepad) = nullptr;
 			if (direct_at<find_telepad>(c, depth, u, civ3::deref(c, tx), civ3::deref(c, ty), false, telepad)) {
 				civ3::direct_at<civ3::units::teleport_by>(c, depth, u,
-					civ3::Unit(c, civ3::deref(c, telepad)), civ3::deref(c, tx),
+					*civ3::deref(c, telepad), civ3::deref(c, tx),
 					civ3::deref(c, ty));
 				const int32_t used = u.moves_used();
 				const auto left = civ3::direct_at<civ3::clamp_int>(c, depth, minus(direct_at<max_move_points>(c, depth, u), used), 0, 9999);
@@ -2247,7 +2250,7 @@ void ai_offence(Cpu& c, Unit u) {
 					if (civ3::direct_at<civ3::cities::count_improvements_with_flag>(c, depth,
 						from, 0x40000) <= 0) continue;
 					const int32_t its = tile_at(from.x(), from.y()).get_landmass(c);
-					const City hub{c, cities.object(owner.unknown_1608()[u32(its)])};
+					const City hub{c, cities.object(owner.unknown_1608()[u32(its)]).as<City>()};
 					if (!hub) continue;
 					const int32_t ydist = direct_at<map::distance_y>(c, depth, map, int32_t{from.y()}, int32_t{hub.y()});
 					const int32_t xdist = direct_at<map::distance_x>(c, depth, map, int32_t{from.x()}, int32_t{hub.x()});
@@ -2325,29 +2328,29 @@ void ai_offence(Cpu& c, Unit u) {
 			if (inside(bx, by) &&
 			    (!civ3::direct_at<civ3::tile::is_landmass_city>(c, depth, tile_at(bx, by), u.owner()) ||
 			     best >= plus(times(aggression(), 8), 0x200)))
-				if (int32_t d = path(bx, by, 0x181u, gaddr<int32_t>(0u))) return d;
+				if (int32_t d = path(bx, by, 0x181u, gaddr<int32_t>(nullptr))) return d;
 		}
 		if (u.damage() > 0 && take_order_at(c, u, 0x1b, depth)) return had_turn;
 		if (direct_at<ai_wait_for_escorts>(c, depth, u)) return had_turn;
 		{
 			int32_t fewest = 9999;
-			uint32_t army = 0;
+			Unit army = Unit::none(c);
 			const IdList units = the_unit_list(c);
 			for (int32_t i = 0; i <= units.last(); ++i) {
 				const Unit a = find_unit(units, i);
 				if (!a || a.owner() != u.owner() || tile_at(a.x(), a.y()).get_landmass(c) != land) continue;
 				if (!direct_at<has_ability>(c, depth, a, biq::UnitType::army) || !direct_at<can_load>(c, depth, a, u) ||
-				    !static_cast<uint8_t>(a.takes_aboard_at(c, depth, u.addr)))
+				    !static_cast<uint8_t>(a.takes_aboard_at(c, depth, u)))
 					continue;
 				if (path(a.x(), a.y(), 1u, far_length) > 0 && civ3::deref(c, far_length) < fewest)
-					fewest = civ3::deref(c, far_length), army = a.addr;
+					fewest = civ3::deref(c, far_length), army = a;
 			}
 			if (army) {
-				const Unit a{c, army};
-				if (int32_t d = path(a.x(), a.y(), 0x101u, gaddr<int32_t>(0u))) return d;
+				const Unit a = army;
+				if (int32_t d = path(a.x(), a.y(), 0x101u, gaddr<int32_t>(nullptr))) return d;
 			}
 		}
-		if (const City hub{c, the_city_list(c).object(owner.unknown_1608()[u32(land)])};
+		if (const City hub{c, the_city_list(c).object(owner.unknown_1608()[u32(land)]).as<City>()};
 		    hub && path(hub.x(), hub.y(), 0x81u, length) > 0) {
 			const int32_t len = civ3::deref(c, length);
 			const int32_t mine = len < 1 ? 0 : path_turns(c, u, len, depth, "unit_ai_offence");
@@ -2357,7 +2360,7 @@ void ai_offence(Cpu& c, Unit u) {
 				bool sooner = false;
 				for (int32_t i = 0; i <= units.last() && !sooner; ++i) {
 					const Unit v = find_unit(units, i);
-					if (!v || v.addr == u.addr || v.owner() != u.owner() || tile_at(v.x(), v.y()).get_landmass(c) != land) continue;
+					if (!v || v == u || v.owner() != u.owner() || tile_at(v.x(), v.y()).get_landmass(c) != land) continue;
 					if (!strategy(c, v.type(), 0) || (v.state() != 0 && v.state() != 1 && v.state() != 0xf)) continue;
 					if (direct_at<trade_net::set_unit_path>(c, depth, net, v.x(), v.y(), int32_t{hub.x()}, int32_t{hub.y()}, v, u.owner(), 0x80u,
 					                                        length) <= 0)
@@ -2373,7 +2376,7 @@ void ai_offence(Cpu& c, Unit u) {
 				if (pillage_here()) return had_turn;
 				return fortify(c, u, depth), had_turn;
 			}
-			if (int32_t d = path(hub.x(), hub.y(), 0x181u, gaddr<int32_t>(0u))) return d;
+			if (int32_t d = path(hub.x(), hub.y(), 0x181u, gaddr<int32_t>(nullptr))) return d;
 		}
 		if (pillage_here()) return had_turn;
 		if ((owner.unknown_1600()[u32(land)] & 2) &&
@@ -2417,7 +2420,7 @@ void ai_offence(Cpu& c, Unit u) {
 					fewest = civ3::deref(c, far_length), best = value, bx = x, by = y, target = holder;
 			}
 			if (inside(bx, by))
-				if (int32_t d = path(bx, by, target ? 0x181u : 0x1a1u, gaddr<int32_t>(0u))) return d;
+				if (int32_t d = path(bx, by, target ? 0x181u : 0x1a1u, gaddr<int32_t>(nullptr))) return d;
 		}
 		return transport_from_cities(INT32_MAX);
 	};
@@ -2444,11 +2447,11 @@ void ai_offence(Cpu& c, Unit u) {
 			continue;
 		int32_t score = direct_at<random::draw>(c, depth, the_game(c).random(), 0x100) & 0xFFFF;
 		if (hut()) score = plus(score, 0x100);
-		if (score > best && path(x, y, 0x81u, gaddr<int32_t>(0u)) > 0) best = score, bx = x, by = y;
+		if (score > best && path(x, y, 0x81u, gaddr<int32_t>(nullptr)) > 0) best = score, bx = x, by = y;
 	}
 	if (inside(bx, by)) {
 		if (!the_game(c).ai_patrol() || !((u32(u.id()) ^ ~u32(the_game(c).turn())) & 1)) return fortify(c, u, depth);
-		direction = path(bx, by, 0x81u, gaddr<int32_t>(0u));
+		direction = path(bx, by, 0x81u, gaddr<int32_t>(nullptr));
 		if (direction > 0) {
 			civ3::direct_at<civ3::units::set_escortee>(c, depth, u, -1);
 			u.step_at(c, depth, direction, true);
@@ -2486,7 +2489,7 @@ int32_t seek_building(Cpu& c, Unit u, IdList buildings, int32_t turns, const cha
 	civ3::MapBuilding best{c, 0};
 	const civ3::TradeNet net = civ3::the_trade_net(c);
 	for (int32_t i = 0; i <= buildings.last(); ++i) {
-		const civ3::MapBuilding b{c, buildings.object(i)};
+		const civ3::MapBuilding b{c, buildings.object(i).as<civ3::MapBuilding>()};
 		if (!b) continue;
 		const int32_t bx = b.x(), by = b.y();
 		if (direct_at<map::tile_at>(c, depth, bx, by).get_landmass(c) != land) continue;
@@ -2500,7 +2503,7 @@ int32_t seek_building(Cpu& c, Unit u, IdList buildings, int32_t turns, const cha
 	}
 	if (!best) return 0;
 	return direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), int32_t{best.x()}, int32_t{best.y()}, u, u.owner(), 0x181u,
-	                                           gaddr<int32_t>(0u));
+	                                           gaddr<int32_t>(nullptr));
 }
 
 // The units on its tile (a walk that keeps its next at `next`) that pass
@@ -2548,7 +2551,7 @@ int32_t ai_seek_radar_tower(Cpu& c, Unit u, int32_t turns) {
 Unit ai_find_carrier(Cpu& c, Unit u, int32_t x, int32_t y) {
 	const Map map = the_map(c);
 	if (!direct<map::in_bounds>(c, map, x, y)) return {c, 0};
-	const Stack walk{c, civ3::Frame(c).arg<int32_t>(1).addr};
+	const Stack walk{c, civ3::Frame(c).arg<int32_t>(1).ptr()};
 	const int32_t slot = walk.first(direct<map::tile>(c, map, index_of(map, x, y)), 0);
 	if (slot == -1) return {c, 0};
 	return most_carrying(c, 0, walk, slot, [&](const Unit& v) {
@@ -2560,13 +2563,13 @@ Unit ai_find_carrier(Cpu& c, Unit u, int32_t x, int32_t y) {
 // esp. It lets go of its escortee first.
 bool ai_board_here(Cpu& c, Unit u) {
 	constexpr uint32_t depth = 8;
-	const Stack walk{c, civ3::Frame(c).local<int32_t>(8).addr};
+	const Stack walk{c, civ3::Frame(c).local<int32_t>(8).ptr()};
 	const Map map = the_map(c);
 	const int32_t slot = inside(map, u.x(), u.y()) ? walk.first(direct_at<map::tile>(c, depth, map, index_of(map, u.x(), u.y())), depth) : -1;
 	if (slot == -1) return false;
 	const Unit army = most_carrying(c, depth, walk, slot, [&](const Unit& v) {
 		return direct_at<has_ability>(c, depth, v, biq::UnitType::army) && direct_at<can_load>(c, depth, v, u) &&
-		       static_cast<uint8_t>(v.takes_aboard_at(c, depth, u.addr));
+		       static_cast<uint8_t>(v.takes_aboard_at(c, depth, u));
 	});
 	if (!army) return false;
 	civ3::direct_at<civ3::units::set_escortee>(c, depth, u, -1);
@@ -2675,7 +2678,7 @@ bool ai_can_start_science_age(Cpu& c, Unit u) {
 // next in a local 4 below the entry esp.
 void wake_passengers(Cpu& c, Unit u) {
 	constexpr uint32_t depth = 4;
-	const Stack walk{c, civ3::Frame(c).local<int32_t>(4).addr};
+	const Stack walk{c, civ3::Frame(c).local<int32_t>(4).ptr()};
 	const Map map = the_map(c);
 	if (!direct_at<map::in_bounds>(c, depth, map, u.x(), u.y())) return;
 	const IdList units = the_unit_list(c);

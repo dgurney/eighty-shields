@@ -9,7 +9,7 @@
 // The cities and the tech rate as one group, the unknown bytes and the name
 // alone, then the map's numbers as one group. Returns fseek's result.
 int32_t civ3::biq::world_size::read(rc::Cpu& c, WorldSize r, gaddr<CrtFile> file) {
-	RecordReader in(c, file, r.unread().addr);
+	RecordReader in(c, file, r.unread().ptr());
 	in.read_length();
 	in.fields(r.optimal_cities(), r.tech_rate());
 	in.field(r.unknown_0c());

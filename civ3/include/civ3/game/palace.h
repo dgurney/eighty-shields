@@ -63,7 +63,7 @@ CIV3_GLOBAL(the_palaces, palaces, embed<Palace>[Palace::count]);
 // and palace_view_unload (0x0057bff0) lets them go as it closes.
 struct PalaceViewLayout {
 	embed<Form> form;                  // 0x0000, its window's vtable palace_view_vtable, its surface part's palace_view_part_vtable
-	uint32_t palace;                   // 0x0574, the Palace it shows
+	gaddr<Palace> palace;              // 0x0574, the Palace it shows
 	// The close button's place, at (0x3cc, 0xf) of the picture, 0x2a
 	// square (the load's, 0x0057bee5).
 	int32_t close_box[4];              // 0x0578, left, top, right, bottom
@@ -73,12 +73,12 @@ struct PalaceViewLayout {
 	// shown's (the load's PVICONS_ lines).
 	embed<Sprite> style_pictures[15];  // 0x2e80
 	embed<Sprite> picture;             // 0x3114, art\PalaceView\bkgr.pcx
-	uint32_t style_sprites[5];         // 0x3140, each style's parts' sprites, new[]'s of 0x2c bytes each
+	gaddr<Sprite> style_sprites[5];    // 0x3140, each style's parts' sprites, new[]'s of 0x2c bytes each
 	embed<Surface> surface;            // 0x3154, the parts to choose, each drawn in its index (palace_view_draw_choices)
-	uint32_t places;                   // 0x340c, the parts' places on the picture, an (x, y) each, new's
+	gaddr<void> places;                // 0x340c, the parts' places on the picture, an (x, y) each, new's
 	int32_t style;                     // 0x3410, the style shown, -1 from the reset
 	int32_t part_counts[5];            // 0x3414, each style's parts, at most 32
-	uint32_t part_needs[5];            // 0x3428, each style's parts' places to be built first, new's of a mask each
+	gaddr<void> part_needs[5];         // 0x3428, each style's parts' places to be built first, new's of a mask each
 	// The most parts of a style, the count of places (which
 	// palace_can_upgrade reads).
 	int32_t most_parts;                // 0x343c

@@ -9,7 +9,7 @@
 
 // The name, then the rest as one group. Returns fseek's result.
 int32_t civ3::biq::difficulty::read(rc::Cpu& c, Difficulty r, gaddr<CrtFile> file) {
-	RecordReader in(c, file, r.unread().addr);
+	RecordReader in(c, file, r.unread().ptr());
 	in.read_length();
 	in.field(r.name());
 	in.fields(r.content_citizens(), r.max_government_transition(), r.ai_defensive_start_units(),

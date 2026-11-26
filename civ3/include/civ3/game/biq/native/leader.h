@@ -9,11 +9,11 @@ uint32_t biq_leader_reset(rc::Cpu& c, civ3::biq::Leader r, uint32_t human);
 uint32_t biq_leader_set_start_tech_count(rc::Cpu& c, civ3::biq::Leader r, uint32_t n);
 uint32_t biq_leader_set_start_unit_count(rc::Cpu& c, civ3::biq::Leader r, uint32_t n);
 civ3::biq::Leader biq_leader_construct(rc::Cpu& c, civ3::biq::Leader r);
-uint32_t biq_leader_destruct(rc::Cpu& c, uint32_t r);
+uint32_t biq_leader_destruct(rc::Cpu& c, civ3::biq::Leader r);
 
-uint32_t biq_leader_set_start_unit(rc::Cpu& c, civ3::biq::Leader r, uint32_t index, int32_t type, int32_t count);
+gaddr<civ3::biq::StartUnit> biq_leader_set_start_unit(rc::Cpu& c, civ3::biq::Leader r, uint32_t index, int32_t type, int32_t count);
 
-uint32_t biq_leader_assign(rc::Cpu& c, civ3::biq::Leader r, civ3::biq::Leader o);
+civ3::biq::Leader biq_leader_assign(rc::Cpu& c, civ3::biq::Leader r, civ3::biq::Leader o);
 
 } // namespace civ3::game
 

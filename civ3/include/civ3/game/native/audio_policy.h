@@ -14,7 +14,7 @@ uint32_t advisor_close(rc::Cpu& c);
 uint32_t sound_stop(rc::Cpu& c);
 uint32_t interface_sound_load(rc::Cpu& c, gaddr<uint16_t> system);
 void play_city_sound(rc::Cpu& c, uint32_t index);
-uint32_t unit_sound_event(rc::Cpu& c, uint32_t event);
+uint32_t unit_sound_event(rc::Cpu& c, AudioEvent event);
 uint32_t ok_click_sound_play(rc::Cpu& c);
 uint32_t button_hover_sound_play(rc::Cpu& c);
 CIV3_GLOBAL(sound_system, sound_system, uint16_t);

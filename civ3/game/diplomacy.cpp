@@ -189,16 +189,16 @@ int32_t allies_against_count(Cpu& c, Player p, int32_t e) {
 
 bool would_trade_tech(Cpu& c, Player p, int32_t tech, int32_t other) {
 	const civ3::Scenario s = civ3::the_scenario(c);
-	const auto record = [&] { return civ3::biq::Tech(c, s.techs().get() + u32(tech) * civ3::elem_size<civ3::biq::Tech>); };
+	const auto record = [&] { return s.techs()[u32(tech)]; };
 	if ((record().flags() & tech_untradable) == tech_untradable) return false;
 	// A side's affinity for the tech's flavours by its civilization's; a
 	// person's takes any.
 	const auto affinity = [&](int32_t id, int32_t race) {
 		if (civ3::the_game(c).human_players() & bit(id)) return person_affinity;
-		const uint32_t civ = s.civilizations().get() + u32(race) * civ3::elem_size<civ3::biq::Civilization>;
+		const biq::Civilization civ = s.civilizations()[u32(race)];
 		return civ3::direct<civ3::biq::flavors::affinity>(c,
 			civ3::biq::Flavors(c, s.flavors().get()), record().flavours(),
-			civ3::biq::Civilization(c, civ).flavours());
+			civ.flavours());
 	};
 	const int32_t theirs = affinity(civ3::player(c, u32(other)).id().get(),
 	                                civ3::player(c, u32(other)).race().get());

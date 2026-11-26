@@ -8,7 +8,7 @@ namespace civ3::game {
 civ3::biq::Government biq_government_construct(rc::Cpu& c, civ3::biq::Government g);
 uint32_t biq_government_destruct(rc::Cpu& c, civ3::biq::Government g);
 
-uint32_t biq_government_delete(rc::Cpu& c, civ3::biq::Government g, uint32_t flags);
+gaddr<void> biq_government_delete(rc::Cpu& c, civ3::biq::Government g, uint32_t flags);
 
 uint32_t biq_government_set_relations(rc::Cpu& c, civ3::biq::Government g, uint32_t count, uint32_t allocate_flag);
 

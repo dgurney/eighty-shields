@@ -12,9 +12,9 @@ namespace civ3 {
 
 // A node of an MSVC 6 std::list, whose head is a node without a value.
 struct ListNodeLayout {
-	uint32_t next;                     // 0x0
-	uint32_t prev;                     // 0x4
-	uint32_t value;                    // 0x8, the item's address
+	gaddr<struct ListNode> next;       // 0x0
+	gaddr<struct ListNode> prev;       // 0x4
+	gaddr<void> value;                 // 0x8, the item's address
 };
 static_assert(sizeof(ListNodeLayout) == 0xc);
 
@@ -39,7 +39,7 @@ struct PtrListIterator : View<PtrListIterator, PtrListIteratorLayout> {
 struct PtrListLayout {
 	uint8_t allocator;                 // 0x0
 	uint8_t pad0[3];
-	uint32_t head;                     // 0x4
+	gaddr<ListNode> head;              // 0x4
 	int32_t size;                      // 0x8
 };
 static_assert(offsetof(PtrListLayout, head) == 0x4);
@@ -61,7 +61,7 @@ struct ReplayEntryLayout {
 	int16_t y;                         // 0x20
 	uint8_t other;                     // 0x22, a second player (territory's: the old owner), 0 for most
 	uint8_t pad0;
-	uint32_t text;                     // 0x24, the text's address, or 0
+	gaddr<char> text;                  // 0x24, the text's copy, or 0
 };
 static_assert(offsetof(ReplayEntryLayout, kind) == 0x1c);
 static_assert(offsetof(ReplayEntryLayout, x) == 0x1e);
@@ -84,9 +84,9 @@ struct ReplayTurnLayout {
 	uint8_t pad0[3];
 	uint8_t entries_allocator;         // 0x24, the list's empty allocator: a byte the constructor copies from its frame or its argument
 	uint8_t pad1[3];
-	uint32_t entries;                  // 0x28, the list's head node
+	gaddr<ListNode> entries;           // 0x28, the list's head node
 	int32_t entry_count;               // 0x2c
-	uint32_t cursor;                   // 0x30, the node the write or read is at
+	gaddr<ListNode> cursor;            // 0x30, the node the write or read is at
 };
 static_assert(offsetof(ReplayTurnLayout, turn) == 0x1c);
 static_assert(offsetof(ReplayTurnLayout, entries_allocator) == 0x24);
@@ -104,9 +104,9 @@ struct ReplayLayout {
 	embed<DataIO> io;                  // 0x00, "RPLS"
 	uint8_t turns_allocator;           // 0x1c, as a turn's entries_allocator
 	uint8_t pad0[3];
-	uint32_t turns;                    // 0x20, the list's head node
+	gaddr<ListNode> turns;             // 0x20, the list's head node
 	int32_t turn_count;                // 0x24
-	uint32_t cursor;                   // 0x28
+	gaddr<ListNode> cursor;            // 0x28
 };
 static_assert(offsetof(ReplayLayout, turns) == 0x20);
 static_assert(offsetof(ReplayLayout, turn_count) == 0x24);
@@ -141,13 +141,13 @@ void add(rc::Cpu& c, Replay r, uint8_t kind, int32_t player, int32_t x, int32_t 
 // The records' write, read and size (the DataIO vtable's slots 8, 0xc and
 // 0x10): the bytes written or read, 0 where a nested record's is not above 0.
 int32_t write(rc::Cpu& c, Replay r, gaddr<uint8_t> bytes);
-int32_t read(rc::Cpu& c, Replay r, gaddr<const uint8_t> bytes);
+int32_t read(rc::Cpu& c, Replay r, gaddr<uint8_t> bytes);
 int32_t size(rc::Cpu& c, Replay r);
 int32_t write_turn(rc::Cpu& c, ReplayTurn t, gaddr<uint8_t> bytes);
-int32_t read_turn(rc::Cpu& c, ReplayTurn t, gaddr<const uint8_t> bytes);
+int32_t read_turn(rc::Cpu& c, ReplayTurn t, gaddr<uint8_t> bytes);
 int32_t turn_size(rc::Cpu& c, ReplayTurn t);
 int32_t write_entry(rc::Cpu& c, ReplayEntry e, gaddr<uint8_t> bytes);
-int32_t read_entry(rc::Cpu& c, ReplayEntry e, gaddr<const uint8_t> bytes);
+int32_t read_entry(rc::Cpu& c, ReplayEntry e, gaddr<uint8_t> bytes);
 int32_t entry_size(rc::Cpu& c, ReplayEntry e);
 // The log emptied and given a first turn again, that add, and the turn's and
 // the entry's destructors.
@@ -156,13 +156,13 @@ void add_first_turn(rc::Cpu& c, Replay r);
 // The turns up to the game's added, and that with the cursor set at the
 // first turn, whose turn it returns.
 void catch_up(rc::Cpu& c, Replay r);
-uint32_t first_turn_caught_up(rc::Cpu& c, Replay r, uint32_t unused);
+ReplayTurn first_turn_caught_up(rc::Cpu& c, Replay r, gaddr<const void> unused);
 // The cursor's moves through the turns, which the replay screen steps by:
 // on to the next turn and back to the previous (each that turn, or none
 // past the last or at the first), the number of the cursor's turn, and the
 // turns caught up to the game's with the last one's number.
-uint32_t next_turn(rc::Cpu& c, Replay r);
-uint32_t previous_turn(rc::Cpu& c, Replay r);
+ReplayTurn next_turn(rc::Cpu& c, Replay r);
+ReplayTurn previous_turn(rc::Cpu& c, Replay r);
 int32_t cursor_turn_number(rc::Cpu& c, Replay r);
 int32_t last_turn_number(rc::Cpu& c, Replay r);
 void destruct_turn(rc::Cpu& c, ReplayTurn t);

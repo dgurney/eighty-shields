@@ -15,6 +15,10 @@
 #include "civ3/guest/view.h"
 
 namespace civ3 {
+struct Surface;
+}
+
+namespace civ3 {
 
 struct WonderSplash;
 
@@ -160,7 +164,7 @@ struct Citizen : View<Citizen, CitizenLayout> {
 	CIV3_FIELDS(io, list_item, status, tile, tip, mood, unknown_12c, race_turn, city_id, index, worker_type,
 	            race, owner_race, owner_turn)
 	static Citizen from_list_item(IdItem item) {
-		return {item.mem, item.addr - static_cast<uint32_t>(offsetof(CitizenLayout, list_item))};
+		return civ3::containing<Citizen>(item, static_cast<uint32_t>(offsetof(CitizenLayout, list_item)));
 	}
 
 	// Its moods, as the happiness changes them (city_change_moods), and as
@@ -191,7 +195,7 @@ struct CityOrder : View<CityOrder, CityOrderLayout> {
 // extra_shields (not the timers' vector itself, 0x378 to 0x387).
 struct CityLayout {
 	embed<DataIO> io;                  // 0x000, "CITY": several records
-	uint32_t item_vtable;              // 0x01c, the list-item base's, whose address the city list holds
+	vptr item_vtable;                  // 0x01c, the list-item base's, whose address the city list holds
 	int32_t id;                        // 0x020, its slot in the city list
 	int16_t x;                         // 0x024
 	int16_t y;                         // 0x026
@@ -323,7 +327,7 @@ struct City : View<City, CityLayout> {
 	            queue_count, queue, yields, improvements, improvements_too, founded, teleports, record_version,
 	            timer_count, timer_vector, ctpg, extra_shields, animation)
 	static City from_list_item(IdItem item) {
-		return {item.mem, item.addr - static_cast<uint32_t>(offsetof(CityLayout, item_vtable))};
+		return civ3::containing<City>(item, static_cast<uint32_t>(offsetof(CityLayout, item_vtable)));
 	}
 
 	Field<uint8_t> timers_allocator() const { return timer_vector().allocator(); }
@@ -410,15 +414,15 @@ struct City : View<City, CityLayout> {
 	CIV3_VIRTUAL(best_attacker, best_attacker_slot, int32_t())
 	CIV3_VIRTUAL(best_defender, best_defender_slot, int32_t(uint32_t, uint32_t))
 	CIV3_VIRTUAL(best_warship, best_warship_slot, int32_t())
-	CIV3_VIRTUAL(best_worker_tile, best_worker_tile_slot, int32_t(gaddr<Unit>, uint32_t))
+	CIV3_VIRTUAL(best_worker_tile, best_worker_tile_slot, int32_t(Unit, uint32_t))
 	CIV3_VIRTUAL(build_costliest, build_costliest_slot, void())
 	// The AI tests the whole result (city_ai_counts_unit, 0x0042c210).
-	CIV3_VIRTUAL(counts_unit, counts_unit_slot, uint32_t(gaddr<void>, int32_t))
+	CIV3_VIRTUAL(counts_unit, counts_unit_slot, uint32_t(Unit, int32_t))
 	CIV3_VIRTUAL(defenders_wanted, defenders_wanted_slot, int32_t())
 	CIV3_VIRTUAL(enough_defenders, enough_defenders_slot, uint8_t())
 	CIV3_VIRTUAL(flag_needs, flag_needs_slot, uint8_t(gaddr<int32_t>, gaddr<uint8_t>, gaddr<uint8_t>))
 	CIV3_VIRTUAL(has_polluted_tile, has_polluted_tile_slot, uint8_t())
-	CIV3_VIRTUAL(instruct_worker, instruct_worker_slot, int32_t(int32_t, int32_t, uint32_t, gaddr<Unit>))
+	CIV3_VIRTUAL(instruct_worker, instruct_worker_slot, int32_t(int32_t, int32_t, uint32_t, Unit))
 	CIV3_VIRTUAL(is_city_or_larger, is_city_or_larger_slot, uint32_t())
 	CIV3_VIRTUAL(is_metropolis, is_metropolis_slot, uint32_t())
 	CIV3_VIRTUAL(rush_unit, rush_unit_slot, void())
@@ -432,8 +436,8 @@ struct City : View<City, CityLayout> {
 // The game's cities by id (a static object, not the game's), and a city in
 // it.
 CIV3_GLOBAL(the_city_list, city_list, IdList);
-inline City find_city(const IdList& cities, int32_t id) { return {cities.mem, cities.object(id)}; }
-inline Citizen find_citizen(const IdList& citizens, int32_t id) { return {citizens.mem, citizens.object(id)}; }
+inline City find_city(const IdList& cities, int32_t id) { return cities.at_address<City>(cities.object(id)); }
+inline Citizen find_citizen(const IdList& citizens, int32_t id) { return citizens.at_address<Citizen>(citizens.object(id)); }
 
 // A bitmap's bits (civ3/game/city_queries.cpp): bit i, of the byte at i >> 3
 // (arithmetic, unchecked), whether it is set, and setting it or clearing it.
@@ -529,7 +533,7 @@ int32_t upgrade_type(rc::Cpu& c, City city, int32_t type);
 // Its HUD icons (the intelligence agency's, the capital's, a spy's and an
 // embassy's): whether it has one, and their drawing at (x, y).
 bool has_hud_icon(rc::Cpu& c, City city);
-void draw_hud_icon(rc::Cpu& c, City city, uint32_t surface, int32_t x, int32_t y);
+void draw_hud_icon(rc::Cpu& c, City city, Surface surface, int32_t x, int32_t y);
 // The kind of the icon it drew at (x, y), but the capital's, or -1; the
 // third argument is unread.
 int32_t hud_icon_at(rc::Cpu& c, City city, int32_t x, int32_t y, uint32_t unread);
@@ -539,10 +543,10 @@ int32_t hud_icon_at(rc::Cpu& c, City city, int32_t x, int32_t y, uint32_t unread
 // level 0 city with a defence against bombards but no size level; the
 // sprite drawn scaled by `shift` with its two flags. The fourth argument
 // is not read.
-void draw_framed(rc::Cpu& c, City city, uint32_t surface, int32_t x, int32_t y, uint32_t unused, uint32_t a5,
+void draw_framed(rc::Cpu& c, City city, Surface surface, int32_t x, int32_t y, uint32_t unused, uint32_t a5,
                  uint32_t a6, int32_t shift);
 // A teleport from it this turn; the argument is not read.
-void count_teleport(rc::Cpu& c, City city, uint32_t unused);
+void count_teleport(rc::Cpu& c, City city, Unit unused);
 
 // Its yields, corruption and happiness (civ3/game/city_yields.cpp).
 // A tile's food, shields or commerce (kinds 0 to 2, else 0) for the city's
@@ -734,7 +738,7 @@ int32_t ai_tiles_without_jobs(rc::Cpu& c, City city, uint32_t exact);
 int32_t supported_units(rc::Cpu& c, City city);
 void ai_rush_unit(rc::Cpu& c, City city);
 void ai_take_wonder(rc::Cpu& c, City city);
-bool ai_counts_unit(rc::Cpu& c, City city, gaddr<void> unit, int32_t type);
+bool ai_counts_unit(rc::Cpu& c, City city, Unit unit, int32_t type);
 bool ai_flags(rc::Cpu& c, City city, gaddr<int32_t> flags, gaddr<uint8_t> holds, gaddr<uint8_t> ships);
 // Whether it switches its production to (type, id), the screen's player
 // asked where it loses shields (civ3/game/city_wonders.cpp).

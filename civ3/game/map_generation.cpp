@@ -297,8 +297,8 @@ void reset_terrain(Cpu& c, Map map, int32_t terrain, bool renumber) {
 		if (features) t.set_flags(c, static_cast<int32_t>(Tile::features), features, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
 	}
 	if (renumber) {
-		::civ3::Map(c, map.addr).find_landmasses(c);
-		::civ3::Map(c, map.addr).fix_terrain(c);
+		map.find_landmasses(c);
+		map.fix_terrain(c);
 	}
 }
 
@@ -429,7 +429,7 @@ void make_land(Cpu& c, Map map) {
 			if (terrain >= 0) set_terrain(c, depth, tile_by_index(c, depth, map, i), terrain);
 		}
 
-		::civ3::Map(c, map.addr).find_landmasses_at(c, depth);
+		map.find_landmasses_at(c, depth);
 		const int32_t count = continent_count(map);
 		const auto size = [&](uint32_t k) { return map.continents()[k].tile_count().get(); };
 		const auto is_land = [&](uint32_t k) { return map.continents()[k].is_land() != 0; };
@@ -470,7 +470,7 @@ void separate_continents(Cpu& c, Map map) {
 				set_terrain(c, depth, tile_by_index(c, depth, map, i), sea);
 		}
 	}
-	::civ3::Map(c, map.addr).find_landmasses_at(c, depth);
+	map.find_landmasses_at(c, depth);
 }
 
 // Each pass looks at the 8 neighbours until one answers, in the tiles'
@@ -519,9 +519,9 @@ void find_landmasses(Cpu& c, Map map) {
 	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(0x38);
 	constexpr int32_t edge_dx[] = {1, 1, -1, -1}, edge_dy[] = {-1, 1, 1, -1};
 
-	civ3::direct_at<civ3::continent::construct>(c, depth, civ3::Continent(c, local.addr));
-	const gaddr<uint16_t> queue = direct_at<crt::operator_new>(c, depth, u32(map.tile_count()) * 2).addr;
-	::civ3::Map(c, map.addr).clear_continents_at(c, depth);
+	civ3::direct_at<civ3::continent::construct>(c, depth, local);
+	const gaddr<uint16_t> queue = direct_at<crt::operator_new>(c, depth, u32(map.tile_count()) * 2).as<uint16_t>();
+	map.clear_continents_at(c, depth);
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i)
 		tile_by_index(c, depth, map, static_cast<int32_t>(i & 0xffff)).set_landmass_at(c, depth, 0xffffffff);
 
@@ -529,9 +529,9 @@ void find_landmasses(Cpu& c, Map map) {
 		const int32_t start = static_cast<int32_t>(i & 0xffff);
 		if (landmass_of(c, depth, tile_by_index(c, depth, map, start)) != -1) continue;
 		const uint32_t water = static_cast<uint8_t>(
-			::civ3::Tile(c, tile_by_index(c, depth, map, start).addr).is_water_at(c, depth));
+			tile_by_index(c, depth, map, start).is_water_at(c, depth));
 		const int32_t id = continent_count(map);
-		civ3::direct_at<civ3::continent::reset>(c, depth, civ3::Continent(c, local.addr),
+		civ3::direct_at<civ3::continent::reset>(c, depth, local,
 			static_cast<int32_t>(water));
 		tile_by_index(c, depth, map, start).set_landmass_at(c, depth, u32(id));
 		++local.tile_count();
@@ -561,9 +561,9 @@ void find_landmasses(Cpu& c, Map map) {
 				}
 			}
 		} while (static_cast<uint16_t>(tail) > static_cast<uint16_t>(head));
-		::civ3::Map(c, map.addr).add_continent_at(c, depth, local.addr);
+		map.add_continent_at(c, depth, local);
 	}
-	::civ3::Map(c, map.addr).finish_sorted_continents_at(c, depth);
+	map.finish_sorted_continents_at(c, depth);
 	direct_at<crt::operator_delete>(c, depth, queue.as<void>());
 	local.item_vtable() = CIV3_VTABLE(list_item_vtable);
 	direct_at<engine::dataio_destruct>(c, depth, local.io());

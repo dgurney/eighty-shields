@@ -116,7 +116,7 @@ void add_levels(Cpu& c, Palace self, int32_t player) {
 	bool all_celebrate = true;
 	const IdList list = the_city_list(c);
 	for (int32_t id = 0; id <= list.last(); ++id) {
-		const City city(c, list.object(id));
+		const City city(c, list.object(id).as<City>());
 		if (!city || int32_t{city.owner()} != player) continue;
 		++cities;
 		const int32_t size = city.population().size(), level = city.culture_level();
@@ -215,7 +215,7 @@ void draw_choices(rc::Cpu& c, PalaceView self) {
 		const uint32_t needs = Bytes(c, self.part_needs()[self.style().get()].get()).at<uint32_t>(4 * u32(i)).get();
 		if ((needs & built) != needs) continue;
 		const Bytes place = Bytes(c, self.places().get()) + 8 * u32(i);
-		const Sprite sprite(c, self.style_sprites()[self.style().get()].get() + PalaceView::sprite_size * u32(i));
+		const Sprite sprite(c, self.style_sprites()[self.style().get()].get().plus(u32(i)));
 		direct_at<engine::sprite_draw_keyed>(c, depth, sprite, surface,
 			u32(place.at<int32_t>(0).get() + ox), u32(place.at<int32_t>(4).get() + oy), u32(i), Palette(c, 0));
 	}

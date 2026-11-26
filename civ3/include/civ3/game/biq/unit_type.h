@@ -7,6 +7,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
+#include "civ3/guest/word.h"
 
 namespace civ3::biq {
 
@@ -214,7 +215,7 @@ bool has_action(rc::Cpu& c, UnitType t, uint32_t action);
 
 namespace int_list {
 
-uint32_t read(rc::Cpu& c, IntList list, gaddr<CrtFile> stream, gaddr<uint32_t> unread);
+Word read(rc::Cpu& c, IntList list, gaddr<CrtFile> stream, gaddr<uint32_t> unread);
 
 // Whether one of the list's ints is `v` (civ3/game/unit_commands.cpp).
 bool contains(rc::Cpu& c, IntList l, int32_t v);

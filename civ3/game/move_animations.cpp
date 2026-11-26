@@ -70,7 +70,7 @@ void start_moving(Cpu& c, uint32_t depth, Unit u) {
 	u.moving() = 1;
 }
 void stop_moving(Cpu& c, uint32_t depth, Unit u) {
-	if (u.moving()) direct_at<ui::animator_drop_unit>(c, depth, animator(c), u.addr);
+	if (u.moving()) direct_at<ui::animator_drop_unit>(c, depth, animator(c), u);
 	u.moving() = 0;
 }
 
@@ -115,25 +115,25 @@ void animate_battle_move(Cpu& c, Unit u, int32_t x, int32_t y, int32_t steps, in
 	const bool caps = (platform_at<platform::input::key_state>(c, depth, vk_capital) & 1) != 0;
 	const bool shift = (platform_at<platform::input::asynchronous_key_state>(c, depth, vk_shift) >> 8 & 0xff) != 0;
 	if (shift != caps) ms /= 10;
-	platform_at<platform::timer::frequency>(c, depth, frequency.addr);
+	platform_at<platform::timer::frequency>(c, depth, frequency.ptr());
 	start_moving(c, depth, u);
 	const Animation a = u.animation();
 	a.queued_kind() = walk;
 	a.direction() = facing(c, depth, x - u.x(), y - u.y());
-	platform_at<platform::timer::counter>(c, depth, start.addr);
+	platform_at<platform::timer::counter>(c, depth, start.ptr());
 	if (steps > 1) {
 		const IdList units = the_unit_list(c);
 		const int32_t step_x = dx / steps, step_y = dy / steps;
 		int32_t px = step_x + from_x, py = step_y + from_y, due = ms;
 		for (int32_t left = steps - 1; left != 0; --left) {
-			platform_at<platform::timer::counter>(c, depth, now.addr);
+			platform_at<platform::timer::counter>(c, depth, now.ptr());
 			position(c, depth, a, px, py);
 			direct_at<animations::set_target>(c, depth, a, px, py);
 			if (is_army(c, depth, u) && u.army_top_defender() != -1) {
 				// The original takes the defender's animation at 0x27c of
 				// whatever the list gives, a null defender's too.
-				position(c, depth, Unit(c, units.object(u.army_top_defender())).animation(), px, py);
-				direct_at<animations::set_target>(c, depth, Unit(c, units.object(u.army_top_defender())).animation(), px, py);
+				position(c, depth, Unit(c, units.object(u.army_top_defender()).as<Unit>()).animation(), px, py);
+				direct_at<animations::set_target>(c, depth, Unit(c, units.object(u.army_top_defender()).as<Unit>()).animation(), px, py);
 			}
 
 			const auto ticks = static_cast<uint64_t>(now.get()) - static_cast<uint64_t>(start.get());
@@ -199,7 +199,7 @@ void animate_move(Cpu& c, Unit u, int32_t x, int32_t y, int32_t direction, uint8
 		const int32_t dx = to_x - x, dy = to_y - y;
 		a.direction() = facing(c, depth, dx, dy);
 		if (is_army(c, depth, u)) {
-			if (const Unit top = Unit(c, units.object(u.army_top_defender()))) {
+			if (const Unit top = Unit(c, units.object(u.army_top_defender()).as<Unit>())) {
 				direct_at<animations::set_target>(c, depth, top.animation(), px, py);
 				top.animation().direction() = facing(c, depth, dx, dy);
 				top.animation().queued_kind() = army_walk;
@@ -210,7 +210,7 @@ void animate_move(Cpu& c, Unit u, int32_t x, int32_t y, int32_t direction, uint8
 			if (multiplayer(c, depth) && turns >= 200) break;
 			++turns;
 			direct_at<ui::animator_collect_units>(c, depth, an);
-			const Unit holder(c, a.object().get());
+			const Unit holder(c, a.object().get().as<Unit>());
 			if (!holder.unknown_24d() && multiplayer(c, depth)) {
 				stop_moving(c, depth, holder);
 				civ3::direct_at<civ3::engine::animation_arrive>(c, depth,
@@ -233,7 +233,7 @@ void animate_move(Cpu& c, Unit u, int32_t x, int32_t y, int32_t direction, uint8
 	direct_at<animations::set_target>(c, depth, a, px, py);
 	position(c, depth, a, px, py);
 	if (is_army(c, depth, u)) {
-		if (const Unit top = Unit(c, units.object(u.army_top_defender()))) {
+		if (const Unit top = Unit(c, units.object(u.army_top_defender()).as<Unit>())) {
 			position(c, depth, top.animation(), px, py);
 			direct_at<animations::set_target>(c, depth, top.animation(), px, py);
 		}
@@ -297,7 +297,7 @@ void animate_moves_together(Cpu& c, Unit u, Unit other, int32_t x, int32_t y, in
 		if (!multiplayer(c, depth)) continue;
 		civ3::direct_at<civ3::engine::pump_keyboard>(c, depth);
 		civ3::direct_at<civ3::engine::pump_mouse>(c, depth);
-		const Unit holder(c, u.animation().object().get());
+		const Unit holder(c, u.animation().object().get().as<Unit>());
 		const auto dead = [&] {
 			return static_cast<int32_t>(u32(direct_at<max_hit_points>(c, depth, holder)) - u32(holder.damage())) <= 0;
 		};
@@ -338,14 +338,14 @@ void animator_end_moves(rc::Cpu& c, Animator self) {
 			a.summary())) {
 			civ3::direct_at<civ3::game::unit_set_moving>(c, depth, u, 0);
 			const MainScreen screen = civ3::the_main_screen(c);
-			if (const Unit shown{c, direct_at<main_screen_unit_at>(c, depth, screen, u.x(), u.y(), 0)})
+			if (const Unit shown = direct_at<main_screen_unit_at>(c, depth, screen, u.x(), u.y(), Unit::none(c)))
 				shown.animation().unknown_12c() |= 1;
 		} else if (!u.unknown_24d() && (!u.unknown_24e() || units::multiplayer(c, depth))) {
 			const Unit army = direct_at<units::containing_army>(c, depth, u);
 			if (!army || !army.unknown_24d()) {
 				civ3::direct_at<civ3::engine::animation_arrive>(c, depth,
 					a.summary());
-				platform::process::debug_output(c, ::source_literals::str_draw_focus_lost.ptr().addr);
+				platform::process::debug_output(c, civ3::to_platform(::source_literals::str_draw_focus_lost.ptr()));
 			}
 		}
 	}
@@ -391,13 +391,13 @@ void animator_wait(rc::Cpu& c, Animator self, int32_t ms, uint8_t pump) {
 	constexpr uint32_t depth = 0x10;
 	const civ3::Local<int64_t> start = civ3::Frame(c).local<int64_t>(8);
 	const civ3::Local<int64_t> now = civ3::Frame(c).local<int64_t>(0x10);
-	platform_at<platform::timer::counter>(c, depth, start.addr);
+	platform_at<platform::timer::counter>(c, depth, start.ptr());
 
 	// The frames' count wraps as the original's `inc`, past any wait's.
 	for (uint32_t frames = 0;; ++frames) {
 		run_frame(c, depth, self);
 		if ((pump || units::multiplayer(c, depth)) && static_cast<int32_t>(frames) % 10 == 0) take_input(c, depth);
-		platform_at<platform::timer::counter>(c, depth, now.addr);
+		platform_at<platform::timer::counter>(c, depth, now.ptr());
 		const uint64_t ticks = static_cast<uint64_t>(now.get()) - static_cast<uint64_t>(start.get());
 		if (units::alldiv(c, static_cast<int64_t>(ticks * 1000u), self.frequency().get()) >= ms) return;
 	}
@@ -430,7 +430,7 @@ void animator_play_unit(rc::Cpu& c, Animator self, Unit u, int32_t kind, uint8_t
 	a.started() = 0;
 	const Map map = the_map(c);
 	for (int32_t frames = 0;;) {
-		const auto count = static_cast<uint32_t>(direct_at<animations::art_frame_count>(c, depth, a.info().get(), a.kind()));
+		const auto count = static_cast<uint32_t>(direct_at<animations::art_frame_count>(c, depth, a.info().get().as<civ3::UnitTypeArt>(), a.kind()));
 		if (a.kind() == Animation::idle) return;
 		const uint32_t last = (a.kind() == Animation::fortify ? count - 1 : count) - 1;
 		run_frame(c, depth, self);

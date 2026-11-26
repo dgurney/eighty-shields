@@ -206,7 +206,7 @@ void mark_chokepoints(Cpu& c, Map map) {
 			const int32_t lm = landmass_of(c, depth, at_index(c, depth, map, i));
 			const Continent whole = map.continent_at(c, depth, lm);
 			if (size < minus(whole.tile_count(), part_min)) {
-				::civ3::Tile(c, at_index(c, depth, map, i).addr).set_flags_at(c, depth, static_cast<int32_t>(Tile::features), chokepoint, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
+				at_index(c, depth, map, i).set_flags_at(c, depth, static_cast<int32_t>(Tile::features), chokepoint, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
 				break;
 			}
 		}
@@ -233,14 +233,14 @@ void generate(Cpu& c, Map map, int32_t seed, bool several_people, int32_t seafar
 	progress(c, depth, map);
 	if (map.continent_count_at(c, depth) != 0) {
 		const uint32_t words = u32(map.continent_count_at(c, depth)) << 1;
-		map.landmass_regions().set(direct_at<crt::operator_new>(c, depth, words).addr);
+		map.landmass_regions().set(direct_at<crt::operator_new>(c, depth, words).as<uint16_t>());
 		const uint32_t bytes = u32(map.continent_count_at(c, depth)) << 1;
-		for (uint32_t k = 0; k < bytes; ++k) civ3::elements(c, gaddr<uint8_t>(map.landmass_regions().get()))[k] = 0;
+		for (uint32_t k = 0; k < bytes; ++k) civ3::elements(c, map.landmass_regions().get().as<uint8_t>())[k] = 0;
 	}
 	if (map.tile_count() != 0) {
 		const uint32_t bytes = u32(map.tile_count()) << 1;
-		map.tile_regions().set(direct_at<crt::operator_new>(c, depth, bytes).addr);
-		for (uint32_t k = 0; k < bytes; ++k) civ3::elements(c, gaddr<uint8_t>(map.tile_regions().get()))[k] = 0xff;
+		map.tile_regions().set(direct_at<crt::operator_new>(c, depth, bytes).as<uint16_t>());
+		for (uint32_t k = 0; k < bytes; ++k) civ3::elements(c, map.tile_regions().get().as<uint8_t>())[k] = 0xff;
 	}
 	progress(c, depth, map);
 	direct_at<make_regions>(c, depth, map);
@@ -258,16 +258,16 @@ void generate(Cpu& c, Map map, int32_t seed, bool several_people, int32_t seafar
 	progress(c, depth, map);
 	// Deserts with a river become flood plains.
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
-		if (!static_cast<uint8_t>(::civ3::Tile(c, direct_at<tile_unchecked>(c, depth, map, i).addr).has_river_at(c, depth)))
+		if (!static_cast<uint8_t>(direct_at<tile_unchecked>(c, depth, map, i).has_river_at(c, depth)))
 			continue;
-		if (static_cast<uint32_t>(::civ3::Tile(c, direct_at<tile_unchecked>(c, depth, map, i).addr).terrain_type_at(c, depth)) != Tile::desert)
+		if (static_cast<uint32_t>(direct_at<tile_unchecked>(c, depth, map, i).terrain_type_at(c, depth)) != Tile::desert)
 			continue;
-		::civ3::Tile(c, direct_at<tile_unchecked>(c, depth, map, i).addr).set_terrain_at_at(c, depth, Tile::flood_plain, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
+		direct_at<tile_unchecked>(c, depth, map, i).set_terrain_at_at(c, depth, Tile::flood_plain, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
 	}
 	progress(c, depth, map);
-	::civ3::Map(c, map.addr).fix_terrain_at(c, depth);
+	map.fix_terrain_at(c, depth);
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i)
-		::civ3::Tile(c, direct_at<tile_unchecked>(c, depth, map, i).addr).clear_flags_at(c, depth, static_cast<int32_t>(Tile::features), kept, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
+		direct_at<tile_unchecked>(c, depth, map, i).clear_flags_at(c, depth, static_cast<int32_t>(Tile::features), kept, static_cast<int32_t>(0xffffffff), static_cast<int32_t>(0xffffffff));
 	progress(c, depth, map);
 	direct_at<place_resources>(c, depth, map, 1);
 	progress(c, depth, map);
@@ -288,7 +288,7 @@ void generate_world(Cpu& c, Map map, int32_t seed, int32_t seafaring) {
 	civ3::platform_at<platform::input::set_cursor>(c, depth, civ3::platform_at<platform::input::load_cursor>(c, depth, 0, idc_wait));
 	const bool started = civ3::the_main_screen(c).cursor_busy_flag() == 0;
 	if (started) civ3::direct_at<civ3::ui::message_log_begin_progress>(c, depth,
-		civ3::the_main_gui(c), generation_steps, 1, 0);
+		civ3::the_main_gui(c), generation_steps, 1, civ3::DrawingFont::none(c));
 	const bool several_people = static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) != 0 || the_game(c).is_offline_mp() != 0;
 	if (seed == 0) seed = static_cast<int32_t>(civ3::platform_at<platform::timer::milliseconds>(c, depth));
 	direct_at<generate>(c, depth, map, seed, several_people, seafaring);
@@ -296,7 +296,7 @@ void generate_world(Cpu& c, Map map, int32_t seed, int32_t seafaring) {
 	progress(c, depth, map);
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
 		const Place p = place_of(c, map, u32(i), "map_generate_world");
-		civ3::direct_at<civ3::map::refresh_tile>(c, depth, civ3::Map(c, map.addr),
+		civ3::direct_at<civ3::map::refresh_tile>(c, depth, map,
 			static_cast<int32_t>(u32(p.x) & 0xffff), static_cast<int32_t>(u32(p.y) & 0xffff));
 	}
 	progress(c, depth, map);
@@ -307,11 +307,11 @@ void generate_world(Cpu& c, Map map, int32_t seed, int32_t seafaring) {
 	progress(c, depth, map);
 	if (started) {
 		Field<uint8_t> busy = civ3::the_main_screen(c).cursor_busy_flag();
-		if (busy || civ3::direct_at<civ3::engine::window_shown>(c, depth, civ3::Window(c, civ3::the_main_screen(c).cursor_object().addr)) != 0) {
+		if (busy || civ3::direct_at<civ3::engine::window_shown>(c, depth, civ3::cast<civ3::Window>(c, civ3::the_main_screen(c).cursor_object())) != 0) {
 			civ3::platform_at<platform::input::set_cursor>(c, depth, civ3::the_main_screen(c).cursor_handle());
 			busy = 0;
 		}
-		civ3::direct_at<civ3::engine::form_reset>(c, depth, civ3::Form(c, civ3::the_main_screen(c).cursor_object().addr));
+		civ3::direct_at<civ3::engine::form_reset>(c, depth, civ3::cast<civ3::Form>(c, civ3::the_main_screen(c).cursor_object()));
 	}
 	civ3::platform_at<platform::input::set_cursor>(c, depth, saved);
 }

@@ -128,7 +128,7 @@ void ai_manage(Cpu& c, City city) {
 	const auto wanted = [&] { return static_cast<int32_t>(city.defenders_wanted_at(c, depth)); };
 	const auto turns = [&] {
 		return civ3::direct_at<civ3::cities::order_turns>(c, depth, city,
-			order_id.addr, true);
+			order_id.as<civ3::CityOrder>(), true);
 	};
 	const auto hurry = [&](uint32_t reason) { civ3::direct_at<civ3::cities::hurry>(c, depth,
 		city, static_cast<int32_t>(reason)); };
@@ -154,7 +154,7 @@ void ai_manage(Cpu& c, City city) {
 	const auto upgrade = [&](int32_t s) {
 		if (!direct_at<map::in_bounds>(c, depth, map, int32_t{city.x()}, int32_t{city.y()})) return;
 		const IdList units = the_unit_list(c);
-		const units::Stack walk{c, frame.local<int32_t>(0x24).addr};
+		const units::Stack walk{c, frame.local<int32_t>(0x24).ptr()};
 		for (int32_t id = walk.first(direct_at<map::tile>(c, depth, map, index_of(map, city.x(), city.y())), depth); id != -1;
 		     id = walk.after()) {
 			const Unit u = find_unit(units, id);
@@ -226,9 +226,9 @@ void ai_manage(Cpu& c, City city) {
 		civ3::deref(c, ask_count) = 0;
 		civ3::deref(c, ask_a) = 0;
 		civ3::deref(c, ask_b) = 0;
-		if (static_cast<uint8_t>(city.flag_needs_at(c, depth, ask_count.addr, ask_a.addr, ask_b.addr)) &&
+		if (static_cast<uint8_t>(city.flag_needs_at(c, depth, ask_count, ask_a, ask_b)) &&
 		    turns() > 1 &&
-		    city.counts_unit_at(c, depth, gaddr<void>(0), civ3::deref(c, order_id).get()) != 0)
+		    city.counts_unit_at(c, depth, Unit::none(c), civ3::deref(c, order_id).get()) != 0)
 			hurry(2);
 		const int32_t id = civ3::deref(c, order_id);
 		if (!direct_at<biq::unit_type::has_ability>(c, depth, type_of(c, id), 0xf) ||

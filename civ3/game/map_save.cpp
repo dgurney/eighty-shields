@@ -27,7 +27,7 @@ using rc::Cpu;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-Map map_of(Cpu& c, const DataIO& io) { return {c, io.addr - static_cast<uint32_t>(offsetof(Map::Layout, world_record))}; }
+Map map_of(Cpu&, const DataIO& io) { return civ3::containing<Map>(io, offsetof(Map::Layout, world_record)); }
 
 // The map's parts as the record has them: the landmasses' count, the WMAP
 // fields from largest_sea to wrap_flags, and the map's own, its WCHR
@@ -60,18 +60,18 @@ uint32_t world_write(Cpu& c, DataIO io, gaddr<void> bytes) {
 		n += k;
 	}
 	for (uint16_t i = 0; i < m.tile_count(); ++i) {
-		const uint32_t k = ::civ3::DataIO(c, tile_of(c, m, i).io().addr).write(c, (Bytes(c, bytes) + n).ptr());
+		const uint32_t k = tile_of(c, m, i).io().write(c, (Bytes(c, bytes) + n).ptr());
 		if (!k) return 0;
 		n += k;
 	}
 	for (int32_t k = 0; k < static_cast<int32_t>(m.continent_count(c)); k = (k + 1) & 0xffff) {
-		const Continent landmass(c, m.continent(c, k).addr);
-		const uint32_t r = ::civ3::DataIO(c, landmass.io().addr).write(c, (Bytes(c, bytes) + n).ptr());
+		const Continent landmass = m.continent(c, k);
+		const uint32_t r = landmass.io().write(c, (Bytes(c, bytes) + n).ptr());
 		if (!r) return 0;
 		n += r;
 	}
 	const gaddr<int32_t> resource_counts(m.resource_counts().get());
-	if (resource_counts.addr) {
+	if (resource_counts) {
 		const uint32_t size = good_count(c) * 4;
 		for (uint32_t b = 0; b < size; b += 4) (Bytes(c, bytes) + n).at<int32_t>(b) = elements(c, resource_counts)[b / 4];
 		n += size;
@@ -99,19 +99,19 @@ uint32_t world_read(Cpu& c, DataIO io, gaddr<void> bytes) {
 	m.wrap_flags() = wraps;
 	tile_record_version(c) = -1;
 	for (uint16_t i = 0; i < m.tile_count(); ++i) {
-		const uint32_t r = ::civ3::DataIO(c, tile_of(c, m, i).io().addr).read(c, (Bytes(c, bytes) + n).ptr());
+		const uint32_t r = tile_of(c, m, i).io().read(c, (Bytes(c, bytes) + n).ptr());
 		if (!r) return 0;
 		n += r;
 	}
 	direct<make_continents>(c, m, static_cast<int32_t>(m.continent_count(c)));
 	for (int32_t k2 = 0; k2 < static_cast<int32_t>(m.continent_count(c)); k2 = (k2 + 1) & 0xffff) {
-		const Continent landmass(c, m.continent(c, k2).addr);
-		const uint32_t r = ::civ3::DataIO(c, landmass.io().addr).read(c, (Bytes(c, bytes) + n).ptr());
+		const Continent landmass = m.continent(c, k2);
+		const uint32_t r = landmass.io().read(c, (Bytes(c, bytes) + n).ptr());
 		if (!r) return 0;
 		n += r;
 	}
 	const gaddr<int32_t> resource_counts(m.resource_counts().get());
-	if (resource_counts.addr) {
+	if (resource_counts) {
 		const uint32_t size = good_count(c) * 4;
 		for (uint32_t b = 0; b < size; b += 4) elements(c, resource_counts)[b / 4] = (Bytes(c, bytes) + n).at<int32_t>(b).get();
 		n += size;
@@ -135,10 +135,10 @@ uint32_t world_record_size(Cpu& c, DataIO io) {
 		n += civ3::direct<civ3::engine::dataio_record_size>(c, io);
 	}
 	const Tile copy = Frame(c).local<Tile>(frame - copy_at);
-	civ3::direct_at<civ3::game::tile_base_construct>(c, frame, civ3::Tile(c, copy.addr));
+	civ3::direct_at<civ3::game::tile_base_construct>(c, frame, copy);
 	civ3::direct_at<civ3::engine::dataio_construct>(c, frame, copy.io());
 	copy.vtable() = CIV3_VTABLE(tile_vtable);
-	copy.io().vtable() = CIV3_VTABLE(tile_dataio_vtable).addr;
+	copy.io().vtable() = CIV3_VTABLE(tile_dataio_vtable);
 	copy.effect() = 0;
 	copy.io().fourcc() = civ3::record_code(reinterpret_cast<const uint8_t*>(::civ3::source_literals::str_tile.get()), true);
 	if (const uint16_t count = m.tile_count()) {
@@ -146,18 +146,18 @@ uint32_t world_record_size(Cpu& c, DataIO io) {
 		n += count * civ3::direct_at<civ3::game::tile_record_size>(c, frame, copy.io());
 	}
 	for (int32_t k = 0; k < static_cast<int32_t>(m.continent_count_at(c, frame)); ++k) {
-		const Continent landmass(c, m.continent_at(c, frame, k).addr);
-		n += ::civ3::DataIO(c, landmass.io().addr).record_size_at(c, frame);
+		const Continent landmass = m.continent_at(c, frame, k);
+		n += landmass.io().record_size_at(c, frame);
 	}
 	if (m.resource_counts()) n += good_count(c) * 4;
 	// The tile's destructor, inlined as the original's.
 	copy.vtable() = CIV3_VTABLE(tile_vtable);
-	copy.io().vtable() = CIV3_VTABLE(tile_dataio_vtable).addr;
-	if (const uint32_t effect = copy.effect())
-		civ3::direct_at<civ3::ui::animator_remove_animation>(c, frame, civ3::the_animator(c), effect, 1);
+	copy.io().vtable() = CIV3_VTABLE(tile_dataio_vtable);
+	if (const gaddr<TileEffect> effect = copy.effect())
+		civ3::direct_at<civ3::ui::animator_remove_animation>(c, frame, civ3::the_animator(c), civ3::TileEffect(c, effect), 1);
 	copy.effect() = 0;
 	civ3::direct_at<civ3::engine::dataio_destruct>(c, frame, copy.io());
-	civ3::direct_at<civ3::tile::base::destruct>(c, frame, civ3::Tile(c, copy.addr));
+	civ3::direct_at<civ3::tile::base::destruct>(c, frame, copy);
 	return n;
 }
 

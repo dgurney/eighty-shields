@@ -27,7 +27,7 @@ using civ3::biq::Tech;
 // "Tech Name", no key, no era and no prerequisites. The icon, flavours and
 // format are left as they are. Returns the address of the prerequisites,
 // which the original's stores leave in eax.
-uint32_t civ3::biq::tech::init(rc::Cpu&, Tech t) {
+civ3::gaddr<int32_t> civ3::biq::tech::init(rc::Cpu&, Tech t) {
 	t.unread() = 0;
 	t.name() = ::source_literals::str_tech_name.get();
 	t.civilopedia() = "";
@@ -37,21 +37,21 @@ uint32_t civ3::biq::tech::init(rc::Cpu&, Tech t) {
 	t.y() = 0;
 	t.flags() = 0;
 	for (uint32_t k = 0; k < 4; ++k) t.prerequisites()[k] = -1;
-	return t.prerequisites().addr;
+	return t.prerequisites().ptr();
 }
 
 // read(file): the record, a format of 0 converted (its flavours were in bits
 // 10 to 16), and the rest skipped. Flavours that are not read are 0, and so
 // is a format. Returns fseek's result.
 int32_t civ3::biq::tech::read(rc::Cpu& c, Tech t, gaddr<CrtFile> file) {
-	civ3::biq::RecordReader r(c, file, t.unread().addr);
+	civ3::biq::RecordReader r(c, file, t.unread().ptr());
 	r.read_length();
-	r.field(t.name().addr, 0x20) && r.field(t.civilopedia().addr, 0x20);
-	r.field(t.cost().addr, 4) && r.field(t.era().addr, 4) && r.field(t.icon().addr, 4) && r.field(t.x().addr, 4) &&
-		r.field(t.y().addr, 4);
-	r.field(t.prerequisites().addr, 0x10);
-	if (!(r.field(t.flags().addr, 4) && r.field(t.flavours().addr, 4))) t.flavours() = 0;
-	if (!r.field(t.format().addr, 4)) t.format() = 0;
+	r.field(t.name().ptr(), 0x20) && r.field(t.civilopedia().ptr(), 0x20);
+	r.field(t.cost().ptr(), 4) && r.field(t.era().ptr(), 4) && r.field(t.icon().ptr(), 4) && r.field(t.x().ptr(), 4) &&
+		r.field(t.y().ptr(), 4);
+	r.field(t.prerequisites().ptr(), 0x10);
+	if (!(r.field(t.flags().ptr(), 4) && r.field(t.flavours().ptr(), 4))) t.flavours() = 0;
+	if (!r.field(t.format().ptr(), 4)) t.format() = 0;
 	if (t.format() == 0) {
 		const uint32_t old = t.flavours();
 		// The original keeps them in its argument's slot.

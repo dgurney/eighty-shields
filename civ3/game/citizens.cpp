@@ -26,12 +26,12 @@ using rc::Cpu;
 
 // The citizens of the city for which `counts` holds, as each of the
 // originals walks its list.
-int32_t count_if(Cpu& c, const City& city, const std::function<bool(Citizen)>& counts) {
+int32_t count_if(Cpu&, const City& city, const std::function<bool(Citizen)>& counts) {
 	const IdList zs = city.citizens();
 	int32_t n = 0;
 	for (int32_t i = 0; i <= zs.last(); ++i) {
-		const uint32_t z = zs.object(i);
-		if (z && counts(Citizen(c, z))) ++n;
+		const Citizen z = civ3::find_citizen(zs, i);
+		if (z && counts(z)) ++n;
 	}
 	return n;
 }
@@ -52,11 +52,11 @@ civ3::biq::Government government(const Cpu& c, int32_t player) {
 int32_t nation(Cpu& c, const Citizen& z) {
 	const auto civ = civ3::the_scenario(c).civilizations()[u32(z.race())];
 	return civ3::direct<civ3::biq::civilization::player>(c,
-		civ3::biq::Civilization(c, civ.addr));
+		civ);
 }
 // The owner of its city, which the original reads without checking the city.
 int32_t owner_of(const Cpu& c, const Citizen& z) {
-	return City(c, civ3::the_city_list(c).object(z.city_id())).owner();
+	return City(c, civ3::the_city_list(c).object(z.city_id()).as<City>()).owner();
 }
 int32_t draw(Cpu& c, int32_t n) {
 	return static_cast<int32_t>(civ3::direct<civ3::random::draw>(c, civ3::the_game(c).random(), n) & 0xFFFF);
@@ -85,7 +85,7 @@ uint8_t update_resistance(rc::Cpu& c, Citizen z, bool first) {
 		const int32_t p = nation(c, z), owner = owner_of(c, z);
 		if (civ3::player(c, p).city_count() > 0 && civ3::player(c, owner).at_war()[u32(p)]) {
 			// The original passes the global at 0x00a2a7e8 in ecx, which the opinion does not read.
-			const int32_t level = direct<culture::opinion>(c, gaddr<void>(culture::opinion_receiver(c).addr),
+			const int32_t level = direct<culture::opinion>(c, culture::opinion_receiver(c).ptr(),
 				culture_total(c, owner), culture_total(c, p));
 			const biq::Culture record = the_scenario(c).cultures()[u32(level)];
 			const int32_t chance = first ? record.initial_resistance_chance() : record.continued_resistance_chance();
@@ -125,16 +125,16 @@ void set_tip(rc::Cpu& c, Citizen z) {
 	constexpr uint32_t none = 0xFFFFFFFFu;
 	z.tip().bytes()[0] = 0;
 	const auto ctzn = civ3::the_scenario(c).citizens()[u32(z.worker_type())];
-	civ3::direct<civ3::engine::text_param_string>(c, 0, ctzn.name().addr, static_cast<int32_t>(none),
+	civ3::direct<civ3::engine::text_param_string>(c, 0, ctzn.name().ptr(), static_cast<int32_t>(none),
 		static_cast<int32_t>(none));
 	const uint32_t q = u32(nation(c, z));
-	const uint32_t formal = civ3::direct<civ3::players::civ_formal_name>(c,
-		civ3::Player(c, civ3::player(c, q).addr)).addr;
+	const gaddr<char> formal = civ3::direct<civ3::players::civ_formal_name>(c,
+		civ3::player(c, q));
 	civ3::direct<civ3::engine::text_param_string>(c, 1, formal, static_cast<int32_t>(none),
 		static_cast<int32_t>(none));
 	const int32_t k = z.worker_type() != the_scenario(c).default_citizen() ? specialist_template : z.mood().get();
 	civ3::direct<civ3::engine::process_text_snippet>(c,
-		the_citizen_art(c).description_templates()[u32(k)].addr, z.tip().addr);
+		the_citizen_art(c).description_templates()[u32(k)].ptr(), z.tip().ptr());
 }
 
 } // namespace civ3::citizens
@@ -172,7 +172,7 @@ int32_t idle_workers(rc::Cpu& c, City city) {
 Citizen worker_of_tile(rc::Cpu& c, City city, uint32_t tile) {
 	const IdList zs = city.citizens();
 	for (int32_t i = 0; i <= zs.last(); ++i) {
-		const Citizen z(c, zs.object(i));
+		const Citizen z(c, zs.object(i).as<Citizen>());
 		if (z && !z.status() && !direct<citizens::is_specialist>(c, z) && uint32_t{z.tile()} == tile) return z;
 	}
 	return Citizen(c, 0);

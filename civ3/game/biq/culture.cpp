@@ -27,7 +27,7 @@ CIV3_ADAPTER(scenario_find_lowest_culture_ratio, civ3::biq::find_lowest_culture_
 // The record reader (civ3/include/civ3/game/biq/reader.h): the name, then
 // the rest as one group. Returns fseek's result.
 int32_t civ3::biq::culture::read(rc::Cpu& c, Culture r, gaddr<CrtFile> file) {
-	RecordReader in(c, file, r.unread().addr);
+	RecordReader in(c, file, r.unread().ptr());
 	in.read_length();
 	in.field(r.name());
 	in.fields(r.propaganda_chance(), r.ratio_percent(), r.ratio_denominator(), r.ratio_numerator(),

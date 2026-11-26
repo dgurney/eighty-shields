@@ -31,7 +31,7 @@ uint32_t civ3::game::biq_city_reset(rc::Cpu& c, const civ3::biq::City r) {
 	r.name() = "";
 	r.owner_type() = 2;
 	r.owner() = 0;
-	if (const uint32_t buildings = r.buildings().get()) civ3::direct<civ3::crt::operator_delete>(c, buildings);
+	if (const gaddr<int32_t> buildings = r.buildings().get()) civ3::direct<civ3::crt::operator_delete>(c, buildings);
 	r.buildings() = nullptr;
 	r.building_count() = 0;
 	r.culture() = 0;
@@ -51,8 +51,8 @@ namespace {
 // allocation worked, as in the original), as `rep stosd` of the count's
 // bytes fills it.
 void allocate_buildings(rc::Cpu& c, const civ3::biq::City& r, uint32_t n) {
-	const uint32_t buildings = civ3::direct<civ3::crt::operator_new>(c, n << 2).addr;
-	r.buildings().set(buildings);
+	const civ3::gaddr<void> buildings = civ3::direct<civ3::crt::operator_new>(c, n << 2);
+	r.buildings().set(buildings.as<int32_t>());
 	for (uint32_t k = 0; k < ((n << 2) >> 2); ++k) civ3::Bytes(c, buildings).at<int32_t>(4 * k) = -1;
 }
 
@@ -61,7 +61,7 @@ void allocate_buildings(rc::Cpu& c, const civ3::biq::City& r, uint32_t n) {
 // set_building_count(n): the buildings freed, and n of them allocated.
 // Returns what the original leaves: -1 if it allocates, else 0.
 uint32_t civ3::game::biq_city_set_building_count(rc::Cpu& c, const civ3::biq::City r, const uint32_t n) {
-	if (const uint32_t buildings = r.buildings().get()) civ3::direct<civ3::crt::operator_delete>(c, buildings);
+	if (const gaddr<int32_t> buildings = r.buildings().get()) civ3::direct<civ3::crt::operator_delete>(c, buildings);
 	r.buildings() = nullptr;
 	r.building_count() = static_cast<int32_t>(n);
 	if (!n) return n;
@@ -72,7 +72,7 @@ CIV3_ADAPTER(biq_city_set_building_count, civ3::game::biq_city_set_building_coun
 
 civ3::biq::City civ3::game::biq_city_construct(rc::Cpu& c, const civ3::biq::City r) {
 	r.buildings() = nullptr;
-	civ3::direct<civ3::game::biq_city_reset>(c, civ3::biq::City(c, r.addr));
+	civ3::direct<civ3::game::biq_city_reset>(c, r);
 	return r;
 }
 CIV3_ADAPTER(biq_city_construct, civ3::game::biq_city_construct);
@@ -96,8 +96,8 @@ uint32_t civ3::game::biq_colony_reset(rc::Cpu&, const civ3::biq::Colony r) {
 }
 CIV3_ADAPTER(biq_colony_reset, civ3::game::biq_colony_reset);
 
-uint32_t civ3::game::biq_colony_construct(rc::Cpu& c, const uint32_t r) {
-	civ3::direct<biq_colony_reset>(c, civ3::biq::Colony(c, r));
+civ3::biq::Colony civ3::game::biq_colony_construct(rc::Cpu& c, const civ3::biq::Colony r) {
+	civ3::direct<biq_colony_reset>(c, r);
 	return r;
 }
 CIV3_ADAPTER(biq_colony_construct, civ3::game::biq_colony_construct);
@@ -112,8 +112,8 @@ uint32_t civ3::game::biq_start_location_reset(rc::Cpu&, const civ3::biq::StartLo
 }
 CIV3_ADAPTER(biq_start_location_reset, civ3::game::biq_start_location_reset);
 
-uint32_t civ3::game::biq_start_location_construct(rc::Cpu& c, const uint32_t r) {
-	civ3::direct<biq_start_location_reset>(c, civ3::biq::StartLocation(c, r));
+civ3::biq::StartLocation civ3::game::biq_start_location_construct(rc::Cpu& c, const civ3::biq::StartLocation r) {
+	civ3::direct<biq_start_location_reset>(c, r);
 	return r;
 }
 CIV3_ADAPTER(biq_start_location_construct, civ3::game::biq_start_location_construct);
@@ -121,7 +121,7 @@ CIV3_ADAPTER(biq_start_location_construct, civ3::game::biq_start_location_constr
 // reset(): no names, a barbarian (owner_type 1) of the default owner, regular
 // (1), without coordinates. Returns the custom name's address, as strncpy
 // leaves it.
-uint32_t civ3::game::biq_unit_reset(rc::Cpu&, const civ3::biq::Unit r) {
+civ3::gaddr<char> civ3::game::biq_unit_reset(rc::Cpu&, const civ3::biq::Unit r) {
 	r.name() = "";
 	r.owner_type() = 1;
 	r.experience() = 1;
@@ -132,12 +132,12 @@ uint32_t civ3::game::biq_unit_reset(rc::Cpu&, const civ3::biq::Unit r) {
 	r.unit_type() = 0;
 	r.custom_name() = "";
 	r.use_civ_king() = 0;
-	return r.custom_name().addr;
+	return r.custom_name().ptr();
 }
 CIV3_ADAPTER(biq_unit_reset, civ3::game::biq_unit_reset);
 
-uint32_t civ3::game::biq_unit_construct(rc::Cpu& c, const uint32_t r) {
-	civ3::direct<biq_unit_reset>(c, civ3::biq::Unit(c, r));
+civ3::biq::Unit civ3::game::biq_unit_construct(rc::Cpu& c, const civ3::biq::Unit r) {
+	civ3::direct<biq_unit_reset>(c, r);
 	return r;
 }
 CIV3_ADAPTER(biq_unit_construct, civ3::game::biq_unit_construct);
@@ -146,50 +146,50 @@ CIV3_ADAPTER(biq_unit_construct, civ3::game::biq_unit_construct);
 
 int32_t civ3::biq::city::read(rc::Cpu& c, City r, gaddr<CrtFile> file) {
 	RecordReader in(c, file);
-	in.read_length(Frame(c).arg<uint32_t>(0).addr);
-	in.group({{r.has_walls().addr, 1}, {r.has_palace().addr, 1}});
-	in.field(r.name().addr, 0x18);
-	if (in.field(r.owner_type().addr, 4) && in.left() >= 4) {
-		in.field(r.building_count().addr, 4);
+	in.read_length(Frame(c).arg<uint32_t>(0).ptr());
+	in.group({{r.has_walls().ptr(), 1}, {r.has_palace().ptr(), 1}});
+	in.field(r.name().ptr(), 0x18);
+	if (in.field(r.owner_type().ptr(), 4) && in.left() >= 4) {
+		in.field(r.building_count().ptr(), 4);
 		const uint32_t n = static_cast<uint32_t>(r.building_count().get());
-		if (const uint32_t old = r.buildings().get()) civ3::direct<civ3::crt::operator_delete>(c, old);
+		if (const gaddr<int32_t> old = r.buildings().get()) civ3::direct<civ3::crt::operator_delete>(c, old);
 		r.buildings() = nullptr;
 		if (n) allocate_buildings(c, r, n);
 	}
 	if (const uint32_t n = static_cast<uint32_t>(r.building_count().get()); n && r.buildings())
 		in.field(r.buildings().get(), n << 2);
-	in.group({{r.culture().addr, 4}, {r.owner().addr, 4}, {r.size().addr, 4}});
-	in.field(r.x().addr, 8);
-	in.group({{r.city_level().addr, 4}, {r.border_level().addr, 4}, {r.use_auto_name().addr, 4}});
+	in.group({{r.culture().ptr(), 4}, {r.owner().ptr(), 4}, {r.size().ptr(), 4}});
+	in.field(r.x().ptr(), 8);
+	in.group({{r.city_level().ptr(), 4}, {r.border_level().ptr(), 4}, {r.use_auto_name().ptr(), 4}});
 	return in.finish();
 }
 
 int32_t civ3::biq::colony::read(rc::Cpu& c, Colony r, gaddr<CrtFile> file) {
 	RecordReader in(c, file);
-	in.read_length(Frame(c).arg<uint32_t>(0).addr);
-	in.group({{r.owner_type().addr, 4}, {r.owner().addr, 4}});
-	in.field(r.x().addr, 8);
-	if (in.left() >= 4) in.field(r.improvement().addr, 4);
+	in.read_length(Frame(c).arg<uint32_t>(0).ptr());
+	in.group({{r.owner_type().ptr(), 4}, {r.owner().ptr(), 4}});
+	in.field(r.x().ptr(), 8);
+	if (in.left() >= 4) in.field(r.improvement().ptr(), 4);
 	return in.finish();
 }
 
 int32_t civ3::biq::start_location::read(rc::Cpu& c, StartLocation r, gaddr<CrtFile> file) {
 	RecordReader in(c, file);
-	in.read_length(Frame(c).arg<uint32_t>(0).addr);
-	in.group({{r.owner_type().addr, 4}, {r.owner().addr, 4}});
-	if (in.left() >= 8) in.field(r.x().addr, 8);
+	in.read_length(Frame(c).arg<uint32_t>(0).ptr());
+	in.group({{r.owner_type().ptr(), 4}, {r.owner().ptr(), 4}});
+	if (in.left() >= 8) in.field(r.x().ptr(), 8);
 	return in.finish();
 }
 
 int32_t civ3::biq::unit::read(rc::Cpu& c, Unit r, gaddr<CrtFile> file) {
 	RecordReader in(c, file);
-	in.read_length(Frame(c).arg<uint32_t>(0).addr);
-	in.field(r.name().addr, 0x20);
-	in.group({{r.owner_type().addr, 4}, {r.experience().addr, 4}, {r.owner().addr, 4}, {r.unit_type().addr, 4},
-	          {r.ai_strategy().addr, 4}});
-	in.field(r.x().addr, 8);
-	in.field(r.custom_name().addr, 0x39);
-	if (in.left() >= 4) in.field(r.use_civ_king().addr, 4);
+	in.read_length(Frame(c).arg<uint32_t>(0).ptr());
+	in.field(r.name().ptr(), 0x20);
+	in.group({{r.owner_type().ptr(), 4}, {r.experience().ptr(), 4}, {r.owner().ptr(), 4}, {r.unit_type().ptr(), 4},
+	          {r.ai_strategy().ptr(), 4}});
+	in.field(r.x().ptr(), 8);
+	in.field(r.custom_name().ptr(), 0x39);
+	if (in.left() >= 4) in.field(r.use_civ_king().ptr(), 4);
 	return in.finish();
 }
 
@@ -210,7 +210,7 @@ int32_t civ3::biq::city::write(rc::Cpu& c, City r, gaddr<CrtFile> file) {
 	if (const uint32_t n = static_cast<uint32_t>(r.building_count().get()); n && r.buildings())
 		w.field(r.buildings().get(), n * 4);
 	w.fields(r.culture(), r.owner(), r.size());
-	w.field(r.x().addr, 8);
+	w.field(r.x().ptr(), 8);
 	w.fields(r.city_level(), r.border_level(), r.use_auto_name());
 	return w.finish();
 }
@@ -218,7 +218,7 @@ int32_t civ3::biq::city::write(rc::Cpu& c, City r, gaddr<CrtFile> file) {
 int32_t civ3::biq::colony::write(rc::Cpu& c, Colony r, gaddr<CrtFile> file) {
 	RecordWriter w(c, file);
 	w.fields(r.owner_type(), r.owner());
-	w.field(r.x().addr, 8);
+	w.field(r.x().ptr(), 8);
 	w.fields(r.improvement());
 	return w.finish();
 }
@@ -226,14 +226,14 @@ int32_t civ3::biq::colony::write(rc::Cpu& c, Colony r, gaddr<CrtFile> file) {
 int32_t civ3::biq::start_location::write(rc::Cpu& c, StartLocation r, gaddr<CrtFile> file) {
 	RecordWriter w(c, file);
 	w.fields(r.owner_type(), r.owner());
-	w.field(r.x().addr, 8);
+	w.field(r.x().ptr(), 8);
 	return w.finish();
 }
 
 int32_t civ3::biq::unit::write(rc::Cpu& c, Unit r, gaddr<CrtFile> file) {
 	RecordWriter w(c, file);
 	w.fields(r.name(), r.owner_type(), r.experience(), r.owner(), r.unit_type(), r.ai_strategy());
-	w.field(r.x().addr, 8);
+	w.field(r.x().ptr(), 8);
 	w.fields(r.custom_name(), r.use_civ_king());
 	return w.finish();
 }

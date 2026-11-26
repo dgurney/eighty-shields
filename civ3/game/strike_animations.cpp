@@ -84,11 +84,17 @@ void destination(Animation a, int32_t x, int32_t y) {
 	a.to_x() = plus(pixel(x, 7), 64);
 	a.to_y() = plus(pixel(y, 6), 32);
 }
-void insert(Cpu& c, uint32_t depth, IntVector list, civ3::Local<int32_t> local, uint32_t value) {
-	local = static_cast<int32_t>(value);
-	civ3::direct_at<civ3::int_vector::insert>(c, depth, civ3::biq::IntVector(c, list.addr), list.last().get(), 1,
-		local.addr);
-}
+// A battle's list of objects, a vector of ints that holds their addresses:
+// the object put after the last, by way of the original's local `local`.
+// A struct's member, so that its calls' lookup does not take the local's
+// type's namespaces, which a pointer field's of void cannot give.
+struct Battle {
+	static void insert(Cpu& c, uint32_t depth, IntVector list, const civ3::proxy_t<civ3::gaddr<void>>& local,
+	                   civ3::gaddr<void> value) {
+		local.set(value);
+		civ3::direct_at<civ3::int_vector::insert>(c, depth, list, list.last().get(), 1, local.ptr());
+	}
+};
 void finish_motion(Cpu& c, uint32_t depth, Unit u) {
 	while (!civ3::direct_at<civ3::engine::animation_complete>(c, depth,
 		u.animation().summary())) {
@@ -182,7 +188,7 @@ void update_strike_sight(Cpu& c, Unit u, int32_t x, int32_t y) {
 			int32_t id = direct_at<tile_units::get>(c, depth, list, static_cast<int32_t>(t.get_unit_at(c, depth)),
 			                                        next.ptr());
 			while (id != -1) {
-				const Unit other(c, units.object(id));
+				const Unit other(c, units.object(id).as<Unit>());
 				if (other && other.owner() == u.owner() && other != u && direct_at<can_see_tile>(c, depth, other, tx, ty)) return true;
 				const int32_t slot = next;
 				if (list.slots().get() && slot >= 0 && slot <= list.last()) {
@@ -226,7 +232,7 @@ void animate_nuke_launch(Cpu& c, Unit u) {
 	running(c, false);
 	civ3::the_animator(c).battle_shown() |= 1;
 	u.unknown_24e() = 1;
-	insert(c, depth, civ3::the_animator(c).battle_units(), civ3::Frame(c).local<int32_t>(4), u.addr);
+	Battle::insert(c, depth, civ3::the_animator(c).battle_units(), civ3::Frame(c).local<civ3::gaddr<void>>(4), u.ptr());
 	running(c, true);
 	const int32_t y = plus(u.y(), -2);
 	int32_t top = civ3::the_main_screen(c).screen_tile_top();
@@ -274,7 +280,7 @@ void animate_cruise_missile(Cpu& c, Unit u, int32_t x, int32_t y) {
 	if (a.holds_art()) position(a, from_x, from_y);
 	civ3::the_animator(c).battle_shown() |= 1;
 	u.unknown_24e() = 1;
-	insert(c, depth, civ3::the_animator(c).battle_units(), civ3::Frame(c).local<int32_t>(0x20), u.addr);
+	Battle::insert(c, depth, civ3::the_animator(c).battle_units(), civ3::Frame(c).local<civ3::gaddr<void>>(0x20), u.ptr());
 	const auto step = [&] {
 		const int32_t nx = direct_at<map::wrap_x>(c, depth, map, plus(from_x, step_x));
 		const int32_t ny = direct_at<map::wrap_y>(c, depth, map, plus(from_y, step_y));
@@ -327,20 +333,20 @@ void animate_sdi(Cpu& c, Unit u, int32_t x, int32_t y) {
 		running(c, false);
 	} else {
 		civ3::direct_at<civ3::engine::unit_art_load_animation>(c, depth, civ3::the_unit_art(c),
-			::source_literals::str_sdi_animation.ptr().addr, effect, 0, ~0u, 1, true);
+			::source_literals::str_sdi_animation.ptr(), effect, 0, ~0u, 1, true);
 		position(effect, x, plus(y, -2));
 		destination(effect, x, plus(y, -2));
 		effect.direction() = 5;
 		effect.tile_x() = x;
 		effect.tile_y() = y;
-		insert(c, depth, civ3::the_animator(c).battle_effects(), civ3::Frame(c).local<int32_t>(0x1ac), effect.addr);
+		Battle::insert(c, depth, civ3::the_animator(c).battle_effects(), civ3::Frame(c).local<civ3::gaddr<void>>(0x1ac), effect.ptr());
 		show(c, depth, x, y);
 		running(c, true);
 		run(c, depth);
 		running(c, false);
 		reveal(c, depth, u, x, y, civ3::Frame(c).local<int32_t>(0x1a0), civ3::Frame(c).local<int32_t>(0x19c));
 		u.unknown_24e() = 1;
-		insert(c, depth, civ3::the_animator(c).battle_units(), civ3::Frame(c).local<int32_t>(0x19c), u.addr);
+		Battle::insert(c, depth, civ3::the_animator(c).battle_units(), civ3::Frame(c).local<civ3::gaddr<void>>(0x19c), u.ptr());
 		civ3::the_animator(c).battle_shown() |= 1;
 		running(c, true);
 		int32_t from_y = y < 0 ? 0 : civ3::the_main_screen(c).screen_tile_top().get();
@@ -356,7 +362,7 @@ void animate_sdi(Cpu& c, Unit u, int32_t x, int32_t y) {
 		effect.queued_kind() = 6;
 		destination(a, x, approach_y(c, from_y, plus(y, -2)));
 		finish_motion(c, depth, u);
-		civ3::direct_at<civ3::engine::unit_type_art_stop_sound>(c, depth, civ3::UnitTypeArt(c, a.info().get()), 2,
+		civ3::direct_at<civ3::engine::unit_type_art_stop_sound>(c, depth, civ3::UnitTypeArt(c, a.info().get().as<civ3::UnitTypeArt>()), 2,
 			a);
 		a.queued_kind() = 9;
 		destination(a, x, approach_y(c, from_y, y));
@@ -399,7 +405,7 @@ void animate_air_drop(Cpu& c, Unit u, int32_t x, int32_t y) {
 	const civ3::Local<int32_t> near_dy = civ3::Frame(c).local<int32_t>(0x38);
 	const civ3::Local<int32_t> step_dx = civ3::Frame(c).local<int32_t>(0x34);
 	const civ3::Local<int32_t> sight_dy = civ3::Frame(c).local<int32_t>(0x2c);
-	const civ3::Local<int32_t> battle_unit = civ3::Frame(c).local<int32_t>(0x24);
+	const civ3::proxy_t<civ3::gaddr<void>> battle_unit = civ3::Frame(c).local<civ3::gaddr<void>>(0x24);
 	const Map map = the_map(c);
 	const int32_t top = civ3::the_main_screen(c).screen_tile_top(), bottom = civ3::the_main_screen(c).screen_tile_bottom();
 	int32_t centre_x = plus(civ3::the_main_screen(c).screen_tile_right(), civ3::the_main_screen(c).screen_tile_left()) / 2;
@@ -437,7 +443,7 @@ void animate_air_drop(Cpu& c, Unit u, int32_t x, int32_t y) {
 		pixel(from_x, 7), pixel(from_y, 6));
 	civ3::the_animator(c).battle_shown() |= 1;
 	u.unknown_24e() = 1;
-	insert(c, depth, civ3::the_animator(c).battle_units(), battle_unit, u.addr);
+	Battle::insert(c, depth, civ3::the_animator(c).battle_units(), battle_unit, u.ptr());
 	// A step's animation from the unit's place, and its next place; the
 	// original reads the next tile's three where the screen's player sees
 	// the unit's, and keeps none of it.
@@ -497,7 +503,7 @@ void animate_paradrop(Cpu& c, Unit u, int32_t x, int32_t y) {
 	}
 	civ3::the_animator(c).battle_shown() |= 1;
 	u.unknown_24e() = 1;
-	insert(c, depth, civ3::the_animator(c).battle_units(), civ3::Frame(c).local<int32_t>(4), u.addr);
+	Battle::insert(c, depth, civ3::the_animator(c).battle_units(), civ3::Frame(c).local<civ3::gaddr<void>>(4), u.ptr());
 	if (a.holds_art()) {
 		a.direction() = 5;
 		play(c, outer, u, 0xc);
@@ -594,8 +600,8 @@ void animate_strike(Cpu& c, Unit u, int32_t x, int32_t y) {
 	const civ3::Local<int32_t> offset_c = civ3::Frame(c).local<int32_t>(0x2b8);
 	const civ3::Local<int32_t> step_dx = civ3::Frame(c).local<int32_t>(0x2bc);
 	const civ3::Local<int32_t> step_dy = civ3::Frame(c).local<int32_t>(0x2c4);
-	const civ3::Local<int32_t> effect_slot = civ3::Frame(c).local<int32_t>(0x2c8);
-	const civ3::Local<int32_t> unit_slot = civ3::Frame(c).local<int32_t>(0x2b4);
+	const civ3::proxy_t<civ3::gaddr<void>> effect_slot = civ3::Frame(c).local<civ3::gaddr<void>>(0x2c8);
+	const civ3::proxy_t<civ3::gaddr<void>> unit_slot = civ3::Frame(c).local<civ3::gaddr<void>>(0x2b4);
 	int32_t centre_x = plus(civ3::the_main_screen(c).screen_tile_right(), civ3::the_main_screen(c).screen_tile_left()) / 2;
 	const int32_t centre_y =
 	    plus(civ3::the_main_screen(c).screen_tile_top(), civ3::the_main_screen(c).screen_tile_bottom()) / 2;
@@ -622,21 +628,21 @@ void animate_strike(Cpu& c, Unit u, int32_t x, int32_t y) {
 	const int32_t from_y = direct_at<map::wrap_y>(c, depth, map, plus(y, -2 * offset_a));
 	const int32_t owner = u.owner();
 	civ3::direct_at<civ3::units::animation_path>(c, depth, civ3::the_scenario(c),
-		u, civ3::player(c, u32(owner)).era(), path.addr, owner);
-	civ3::direct_at<civ3::engine::unit_art_load_animation>(c, depth, civ3::the_unit_art(c), path.addr,
+		u, civ3::player(c, u32(owner)).era(), path.ptr(), owner);
+	civ3::direct_at<civ3::engine::unit_art_load_animation>(c, depth, civ3::the_unit_art(c), path.ptr(),
 		effect, 0, ~0u, 1, true);
 	effect.unknown_184() = 0;
 	place(c, depth, effect, pixel(x, 7), pixel(y, 6));
 	aim(c, depth, effect, pixel(x, 7), pixel(y, 6));
 	effect.direction() = direction;
-	insert(c, depth, civ3::the_animator(c).battle_effects(), effect_slot, effect.addr);
+	Battle::insert(c, depth, civ3::the_animator(c).battle_effects(), effect_slot, effect.ptr());
 	show(c, depth, x, y);
 	running(c, true);
 	run(c, depth);
 	running(c, false);
 	reveal(c, depth, u, x, y, offset_b, offset_c);
 	u.unknown_24e() = 1;
-	insert(c, depth, civ3::the_animator(c).battle_units(), unit_slot, u.addr);
+	Battle::insert(c, depth, civ3::the_animator(c).battle_units(), unit_slot, u.ptr());
 	civ3::the_animator(c).battle_shown() |= 1;
 	const Animation a = u.animation();
 	place(c, depth, a, pixel(from_x, 7), pixel(from_y, 6));
@@ -711,8 +717,8 @@ void bombard_animation(Cpu& c, Unit u, int32_t x, int32_t y, bool hit) {
 	seen |= direct_at<map::tile_at>(c, depth, x, y).visible()[2];
 	seen |= direct_at<map::tile_at>(c, depth, x, y).visible_by_recon();
 	if (!(seen & (1u << (u32(civ3::player(c, u32(screen)).id()) & 31)))) return;
-	const uint32_t at = civ3::direct_at<civ3::crt::operator_new>(c, depth, uint32_t{sizeof(TileEffect::Layout)}).addr;
-	const TileEffect e(c, at);
+	const TileEffect at(c, civ3::direct_at<civ3::crt::operator_new>(c, depth, uint32_t{sizeof(TileEffect::Layout)}).as<TileEffect>());
+	const TileEffect e = at;
 	if (e) civ3::direct_at<civ3::engine::animation_construct>(c, depth, e.animation());
 	const auto draw = [&] { return static_cast<int32_t>(civ3::direct_at<civ3::crt::rand>(c, depth)); };
 	const int32_t across = draw() % 21, up = draw() % 21, which = draw() % 4;
@@ -725,14 +731,14 @@ void bombard_animation(Cpu& c, Unit u, int32_t x, int32_t y, bool hit) {
 	constexpr int32_t hits[4] = {6, 4, 3, 5};
 	constexpr int32_t miss = 7, miss_on_water = 8;
 	const int32_t kind = hit ? hits[which]
-	                     : static_cast<uint8_t>(::civ3::Tile(c, direct_at<map::tile>(c, depth, map, index()).addr).is_water_at(c, depth))
+	                     : static_cast<uint8_t>(direct_at<map::tile>(c, depth, map, index()).is_water_at(c, depth))
 	                         ? miss_on_water
 	                         : miss;
 	e.kind() = kind;
-	e.next() = 0;
-	e.prev() = 0;
+	e.next() = nullptr;
+	e.prev() = nullptr;
 	const Animation effect = e.animation();
-	direct_at<animations::load_effect>(c, depth, the_unit_art(c).addr, effect, kind);
+	direct_at<animations::load_effect>(c, depth, the_unit_art(c), effect, kind);
 	effect.tile_x() = x;
 	effect.tile_y() = y;
 	const int32_t dx = hit ? 0 : across - 10, dy = hit ? 0x14 : up - 10;
@@ -741,13 +747,13 @@ void bombard_animation(Cpu& c, Unit u, int32_t x, int32_t y, bool hit) {
 	effect.direction() = 5;
 	effect.queued_kind() = Animation::death;
 	// Linked at the end of the effects' list.
-	if (const uint32_t first = civ3::first_tile_effect(c).get()) {
-		uint32_t last = first;
-		while (const uint32_t next = TileEffect(c, last).next()) last = next;
-		TileEffect(c, last).next() = at;
+	if (const gaddr<TileEffect> first = civ3::first_tile_effect(c).get()) {
+		TileEffect last(c, first);
+		while (last.next()) last = *last.next();
+		last.next() = at;
 		e.prev() = last;
 	} else {
-		civ3::first_tile_effect(c) = TileEffect(c, at);
+		civ3::first_tile_effect(c) = at;
 	}
 	wait(c, depth, 500);
 }
@@ -769,7 +775,7 @@ void animate_nuke_blast(Cpu& c, Unit u, int32_t x, int32_t y) {
 	const civ3::Local<int32_t> offset_a = civ3::Frame(c).local<int32_t>(0x10);
 	const civ3::Local<int32_t> offset_b = civ3::Frame(c).local<int32_t>(0xc);
 	const civ3::Local<int32_t> offset_c = civ3::Frame(c).local<int32_t>(8);
-	const civ3::Local<int32_t> unit_slot = civ3::Frame(c).local<int32_t>(8);
+	const civ3::proxy_t<civ3::gaddr<void>> unit_slot = civ3::Frame(c).local<civ3::gaddr<void>>(8);
 	int32_t centre_x = plus(civ3::the_main_screen(c).screen_tile_right(), civ3::the_main_screen(c).screen_tile_left()) / 2;
 	const int32_t centre_y =
 	    plus(civ3::the_main_screen(c).screen_tile_top(), civ3::the_main_screen(c).screen_tile_bottom()) / 2;
@@ -799,7 +805,7 @@ void animate_nuke_blast(Cpu& c, Unit u, int32_t x, int32_t y) {
 	reveal(c, depth, u, x, y, offset_b, offset_c);
 	civ3::the_animator(c).battle_shown() |= 1;
 	u.unknown_24e() = 1;
-	insert(c, depth, civ3::the_animator(c).battle_units(), unit_slot, u.addr);
+	Battle::insert(c, depth, civ3::the_animator(c).battle_units(), unit_slot, u.ptr());
 	running(c, true);
 	const int32_t top = civ3::the_main_screen(c).screen_tile_top();
 	int32_t from_y = top < 0 ? 0 : top;
@@ -853,8 +859,8 @@ void animate_interception(Cpu& c, Unit u, int32_t x, int32_t y) {
 	const civ3::Local<int32_t> offset_c = civ3::Frame(c).local<int32_t>(0x1b8);
 	const civ3::Local<int32_t> step_dx = civ3::Frame(c).local<int32_t>(0x1c0);
 	const civ3::Local<int32_t> step_dy = civ3::Frame(c).local<int32_t>(0x1bc);
-	const civ3::Local<int32_t> effect_slot = civ3::Frame(c).local<int32_t>(0x1cc);
-	const civ3::Local<int32_t> unit_slot = civ3::Frame(c).local<int32_t>(0x1b4);
+	const civ3::proxy_t<civ3::gaddr<void>> effect_slot = civ3::Frame(c).local<civ3::gaddr<void>>(0x1cc);
+	const civ3::proxy_t<civ3::gaddr<void>> unit_slot = civ3::Frame(c).local<civ3::gaddr<void>>(0x1b4);
 	int32_t centre_x = plus(civ3::the_main_screen(c).screen_tile_right(), civ3::the_main_screen(c).screen_tile_left()) / 2;
 	const int32_t centre_y =
 	    plus(civ3::the_main_screen(c).screen_tile_top(), civ3::the_main_screen(c).screen_tile_bottom()) / 2;
@@ -880,8 +886,8 @@ void animate_interception(Cpu& c, Unit u, int32_t x, int32_t y) {
 	const int32_t from_x = direct_at<map::wrap_x>(c, depth, map, plus(x, -2 * offset_a));
 	const int32_t from_y = direct_at<map::wrap_y>(c, depth, map, plus(y, -2 * offset_b));
 	civ3::direct_at<civ3::engine::unit_art_load_animation>(c, depth, civ3::the_unit_art(c),
-		::source_literals::str_sam_animation.ptr().addr, effect, 0, ~0u, 1, true);
-	insert(c, depth, civ3::the_animator(c).battle_effects(), effect_slot, effect.addr);
+		::source_literals::str_sam_animation.ptr(), effect, 0, ~0u, 1, true);
+	Battle::insert(c, depth, civ3::the_animator(c).battle_effects(), effect_slot, effect.ptr());
 	place(c, depth, effect, pixel(x, 7), pixel(y, 6));
 	aim(c, depth, effect, pixel(x, 7), pixel(y, 6));
 	effect.tile_x() = x;
@@ -895,7 +901,7 @@ void animate_interception(Cpu& c, Unit u, int32_t x, int32_t y) {
 	const Animation a = u.animation();
 	place(c, depth, a, pixel(from_x, 7), pixel(from_y, 6));
 	u.unknown_24e() = 1;
-	insert(c, depth, civ3::the_animator(c).battle_units(), unit_slot, u.addr);
+	Battle::insert(c, depth, civ3::the_animator(c).battle_units(), unit_slot, u.ptr());
 	civ3::the_animator(c).battle_shown() |= 1;
 	effect.queued_kind() = Animation::death;
 	const int32_t old_x = u.x(), old_y = u.y();
@@ -967,7 +973,7 @@ void animate_air_combat(Cpu& c, Unit u, int32_t x, int32_t y, Unit interceptor, 
 	const civ3::Local<int32_t> sight_dy = civ3::Frame(c).local<int32_t>(0x38);
 	const civ3::Local<int32_t> start_dx = civ3::Frame(c).local<int32_t>(0x44);
 	const civ3::Local<int32_t> start_dy = civ3::Frame(c).local<int32_t>(0x3c);
-	const civ3::Local<int32_t> unit_slot = civ3::Frame(c).arg<int32_t>(3);
+	const civ3::proxy_t<civ3::gaddr<void>> unit_slot = civ3::Frame(c).arg<civ3::gaddr<void>>(3);
 	int32_t centre_x = plus(civ3::the_main_screen(c).screen_tile_right(), civ3::the_main_screen(c).screen_tile_left()) / 2;
 	const int32_t centre_y =
 	    plus(civ3::the_main_screen(c).screen_tile_top(), civ3::the_main_screen(c).screen_tile_bottom()) / 2;
@@ -1009,7 +1015,7 @@ void animate_air_combat(Cpu& c, Unit u, int32_t x, int32_t y, Unit interceptor, 
 	const auto north_south = [](int32_t d) { return d == 8 || d == 4; };
 	const auto quicken = [&](int32_t by) {
 		const Unit flier = north_south(theirs.direction) ? interceptor : north_south(mine.direction) ? u : Unit(c, 0);
-		if (flier && flier.animation().holds_art()) UnitTypeArt(c, flier.animation().info().get()).fast_speed() += by;
+		if (flier && flier.animation().holds_art()) UnitTypeArt(c, flier.animation().info().get().as<UnitTypeArt>()).fast_speed() += by;
 	};
 	quicken(10);
 	place(c, depth, u.animation(), pixel(mine.x, 7), pixel(mine.y, 6));
@@ -1022,8 +1028,8 @@ void animate_air_combat(Cpu& c, Unit u, int32_t x, int32_t y, Unit interceptor, 
 	Flight& behind = won ? mine : theirs;
 	winner.unknown_24e() = 1;
 	loser.unknown_24e() = 1;
-	insert(c, depth, civ3::the_animator(c).battle_units(), unit_slot, winner.addr);
-	insert(c, depth, civ3::the_animator(c).battle_units(), unit_slot, loser.addr);
+	Battle::insert(c, depth, civ3::the_animator(c).battle_units(), unit_slot, winner.ptr());
+	Battle::insert(c, depth, civ3::the_animator(c).battle_units(), unit_slot, loser.ptr());
 	winner.animation().unknown_184() = 0;
 	direct_at<ui::animator_collect_units>(c, depth, civ3::the_animator(c));
 	civ3::the_animator(c).battle_shown() |= 1;

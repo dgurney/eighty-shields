@@ -212,7 +212,7 @@ int32_t holder_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_sigh
 		result = tile_there(c, map, x, y).building_owner(c);
 		int32_t found = none;
 		if (direct<in_bounds>(c, map, x, y)) walk([&](int32_t slot) {
-			const Unit u(c, direct<id_list::object>(c, units, slot));
+			const Unit u{c, (direct<id_list::object>(c, units, slot)).as<Unit>()};
 			return !u || !seen(u) || (found = owner(u)) == barbarians;
 		});
 		if (found != none) result = found;

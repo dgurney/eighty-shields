@@ -97,7 +97,9 @@ CIV3_GLOBAL(pane_right, scenario_pane_right, civ3::Sprite);
 CIV3_GLOBAL(pane_middle, scenario_pane_middle, civ3::Sprite);
 CIV3_GLOBAL(icon_bic, scenario_icon_bic, civ3::Sprite);
 CIV3_GLOBAL(icon_bix, scenario_icon_bix, civ3::Sprite);
-std::string text(const Cpu& c, uint32_t a) { return std::string(civ3::Bytes(c, a).str()); }
+std::string text(const Cpu& c, civ3::gaddr<const char> a) { return std::string(civ3::Bytes(c, a).str()); }
+// A list item's name, as its layout types it.
+std::string text(const Cpu& c, civ3::gaddr<const int8_t> a) { return text(c, a.as<const char>()); }
 
 void put(const civ3::Bytes& to, std::string_view s) {
 	to.copy(s.data(), s.size());
@@ -114,7 +116,7 @@ std::array<NameList, 3> lists(const Cpu& c) {
 // The folder the screen lists: Conquests!' (0x00593f30's) or the Scenarios
 // folders (0x00593f20's).
 std::string folder(const Cpu& c, ScenarioScreen screen) {
-	return text(c, screen.scenarios() ? ::source_literals::str_scenarios.ptr().addr : ::civ3::source_literals::str_conquests_folder.ptr().addr);
+	return text(c, screen.scenarios() ? ::source_literals::str_scenarios.ptr() : ::civ3::source_literals::str_conquests_folder.ptr());
 }
 
 // The scenario files' extensions, by the pointers to "BIC", "BIX" and
@@ -129,9 +131,9 @@ std::string extension(const Cpu& c, Extension e) {
 // current folder's.
 std::string root(Cpu& c, uint32_t depth, uint32_t tag) {
 	if (tag == civ3::tag_civ3)
-		return text(c, civ3::direct_at<paths::scenario_civ3_folder>(c, depth, civ3::the_scenario(c)).addr);
+		return text(c, civ3::direct_at<paths::scenario_civ3_folder>(c, depth, civ3::the_scenario(c)));
 	if (tag == civ3::tag_ptw)
-		return text(c, civ3::direct_at<paths::scenario_ptw_folder>(c, depth, civ3::the_scenario(c)).addr);
+		return text(c, civ3::direct_at<paths::scenario_ptw_folder>(c, depth, civ3::the_scenario(c)));
 	return {};
 }
 
@@ -141,15 +143,15 @@ std::string root(Cpu& c, uint32_t depth, uint32_t tag) {
 // below c.esp, for the list's `name`.
 void list_files(Cpu& c, uint32_t depth, uint32_t name_at, NameList list, const std::string& pattern, uint32_t tag,
                 int32_t& id) {
-	put(civ3::Bytes(c, civ3::temp_str(c).addr), pattern);
-	const file::Found first = file::find_first(c, civ3::temp_str(c).addr);
+	put(civ3::bytes_of(civ3::temp_str(c)), pattern);
+	const file::Found first = file::find_first(c, civ3::to_platform(civ3::temp_str(c).ptr()));
 	if (first.error != file::Error::none) return;
 	file::Entry found = first.entry;
 	do {
 		if (found.directory) continue;
 		const auto name = civ3::Frame(c).local<char[260]>(name_at);
-		put(civ3::Bytes(c, name.addr), found.name);
-		list.name().set(name.addr);
+		put(civ3::bytes_of(name), found.name);
+		list.name().set(name.ptr().as<int8_t>());
 		list.unknown_20() = 0;
 		list.tag() = tag;
 		civ3::direct_at<civ3::ui::name_list_add>(c, depth, list, id++);
@@ -160,8 +162,7 @@ void list_files(Cpu& c, uint32_t depth, uint32_t name_at, NameList list, const s
 // An object deleted through its virtual base, the base at the offset that
 // the vbtable at its start gives: the base's slot 0 with 1.
 template <class Object> void delete_object(Cpu& c, uint32_t depth, Object object) {
-	const civ3::Vbtable table(c, object.vbtable());
-	const civ3::ArenaVirtualBase base(c, object.addr + static_cast<uint32_t>(table.base().get()));
+	const civ3::ArenaVirtualBase base = object.vbtable().template virtual_base<civ3::ArenaVirtualBase>(1);
 	base.destroy_at(c, depth, 1);
 }
 
@@ -170,7 +171,7 @@ template <class Object> void delete_object(Cpu& c, uint32_t depth, Object object
 void civ3::scenario_list::fill(Cpu& c, ScenarioScreen screen) {
 	constexpr uint32_t depth = 0x154, name_at = 0x114;
 	const auto [biq, bix, bic] = lists(c);
-	const std::string any = text(c, ::civ3::source_literals::str_any_extension.ptr().addr);
+	const std::string any = text(c, ::civ3::source_literals::str_any_extension.ptr());
 	int32_t id = 0;
 	// Each folder's root asked for before the folder is listed.
 	const auto search = [&](uint32_t tag, Extension e, NameList list) {
@@ -192,7 +193,7 @@ void civ3::scenario_list::fill(Cpu& c, ScenarioScreen screen) {
 	}
 	// By name without case (1; 0 sorts with strcmp).
 	for (const NameList list : {bic, bix, biq}) civ3::direct_at<civ3::ui::name_list_sort>(c, depth,
-		civ3::NameList(c, list.addr), 1);
+		list, 1);
 }
 
 bool civ3::scenario_list::find(Cpu& c, ScenarioScreen screen, gaddr<const char> name) {
@@ -202,21 +203,21 @@ bool civ3::scenario_list::find(Cpu& c, ScenarioScreen screen, gaddr<const char> 
 	const uint8_t made = conquests_list_made(c).get();
 	if (!(made & 1)) {
 		conquests_list_made(c) = made | 1;
-		civ3::direct_at<civ3::ui::name_list_construct>(c, depth, civ3::NameList(c, list.addr), 1);
+		civ3::direct_at<civ3::ui::name_list_construct>(c, depth, list, 1);
 		direct_at<crt::atexit>(c, depth, code_of<&ui::conquests_scenario_list_destruct>());
 	}
-	Bytes(c, screen.path().addr).fill(0, path_size);
+	civ3::bytes_of(screen.path()).fill(0, path_size);
 	int32_t id = 0;
 	list_files(c, depth, name_at, list,
-	           folder(c, screen) + text(c, ::civ3::source_literals::str_any_extension.ptr().addr) + extension(c, Extension::biq), tag_conquests,
+	           folder(c, screen) + text(c, ::civ3::source_literals::str_any_extension.ptr()) + extension(c, Extension::biq), tag_conquests,
 	           id);
 	list.rewind();
 	for (int32_t i = 0; i < list.count(); ++i) {
 		if (Bytes(c, list.current().name().get()).str().find(Bytes(c, name).str()) != std::string_view::npos) {
 			// strcpy's, which a path longer than `path` overruns as the
 			// original's does.
-			put(civ3::Bytes(c, civ3::temp_str(c).addr), folder(c, screen) + text(c, list.current().name().get()));
-			put(civ3::Bytes(c, screen.path().addr), text(c, civ3::temp_str(c).addr));
+			put(civ3::bytes_of(civ3::temp_str(c)), folder(c, screen) + text(c, list.current().name().get()));
+			put(civ3::bytes_of(screen.path()), text(c, civ3::temp_str(c).ptr()));
 			return true;
 		}
 		list.advance();
@@ -244,16 +245,16 @@ bool civ3::scenario_list::find(Cpu& c, ScenarioScreen screen, gaddr<const char> 
 void civ3::scenario_list::show(Cpu& c, ScenarioScreen screen) {
 	const ListBox box = screen.list();
 	screen.path().bytes()[0] = 0;
-	const uint32_t frame[] = {
-		pane_top_left(c).addr, pane_top_right(c).addr, pane_bottom_left(c).addr,
-		pane_bottom_right(c).addr, pane_top(c).addr, pane_bottom(c).addr,
-		pane_left(c).addr, pane_right(c).addr, pane_middle(c).addr};
+	const civ3::Sprite frame[] = {
+		pane_top_left(c), pane_top_right(c), pane_bottom_left(c),
+		pane_bottom_right(c), pane_top(c), pane_bottom(c),
+		pane_left(c), pane_right(c), pane_middle(c)};
 	for (uint32_t k = 0; k < 9; ++k) screen.frame()[k] = frame[k];
 	screen.unknown_598() = 7;
 	direct<civ3::ui::list_box_clear>(c, box);
 	const ListBoxBase base = box.base();
-	civ3::direct<civ3::ui::list_part_set_bounds>(c, civ3::ListBoxBase(c, base.addr), 0x49, 0x73, 0x190, 0x21c, 0);
-	box.row_draw() = code_of<&ui::scenario_row_draw>().addr;
+	civ3::direct<civ3::ui::list_part_set_bounds>(c, base, 0x49, 0x73, 0x190, 0x21c, 0);
+	box.row_draw() = code_of<&ui::scenario_row_draw>().as<void(Form, int32_t, int32_t, int32_t, int32_t, int32_t)>();
 	// The rows 1.5 times as high as the wider of the BIC and BIX icons is
 	// wide, truncated.
 	const int32_t icon = std::max(icon_bic(c).width().get(),
@@ -261,34 +262,35 @@ void civ3::scenario_list::show(Cpu& c, ScenarioScreen screen) {
 	base.text_indent() = static_cast<int32_t>(static_cast<uint32_t>(icon) * 3) / 2;
 	base.unknown_4c() = 0x1e;
 	box.unknown_40() = 0;
-	box.frame() = screen.addr + static_cast<uint32_t>(offsetof(ScenarioScreenLayout, frame));
+	box.frame() = screen.frame().ptr().as<civ3::SurfaceFrame>();
 	box.unknown_18() = -1;
 	// The colours are RGB555's: the original asks jgl's IsRGB565 (slot 0xb4)
 	// for each, which answers 0 (jgl/include/jgl/surface.h, SurfaceFormat).
 	box.row_color() = 0x80002507;
 	box.unknown_20() = 0x24;
 	const DrawingFont font = ui::font_get_at(c, 0, 0x12, 0, 0);
-	civ3::direct<civ3::ui::list_part_set_fonts>(c, civ3::ListBoxBase(c, base.addr), font, 0, 0);
-	civ3::direct<civ3::ui::list_set_normal_text_style>(c, civ3::ListBoxBase(c, base.addr),
+	civ3::direct<civ3::ui::list_part_set_fonts>(c, base, font, civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0));
+	civ3::direct<civ3::ui::list_set_normal_text_style>(c, base,
 		static_cast<int32_t>(0x80007fd9), static_cast<int32_t>(0xffffffff), 1, 1);
 	for (const NameList list : lists(c)) {
 		list.rewind();
 		for (int32_t i = 0; i < list.count(); ++i) {
-			uint32_t name = 0, id = 0;
+			civ3::gaddr<const char> name = nullptr;
+			uint32_t id = 0;
 			if (list.first()) {
 				id = static_cast<uint32_t>(list.at_cursor().id().get());
-				name = list.current().name().get();
+				name = list.current().name().get().as<const char>();
 			}
-			direct<civ3::ui::list_box_add>(c, box, gaddr<const char>(name), static_cast<int32_t>(id), 0u);
+			direct<civ3::ui::list_box_add>(c, box, name, static_cast<int32_t>(id), 0u);
 			list.advance();
 		}
 	}
-	(void)base.attach_to(c, Window(c, screen.addr), 0x49, 0x73, 0x20);
+	(void)base.attach_to(c, screen.as<Window>(), 0x49, 0x73, 0x20);
 	// lstrcpynA's: at most 0x103 bytes of it.
 	const std::string latest =
-		text(c, direct<prefs::read_string>(c, gaddr<const char>(::civ3::source_literals::str_latest_scenario.ptr().addr),
-		                                   gaddr<const char>(::civ3::source_literals::str_none.ptr().addr), 0)
-		            .addr)
+		text(c, direct<prefs::read_string>(c, ::civ3::source_literals::str_latest_scenario.ptr().as<const char>(),
+		                                   ::civ3::source_literals::str_none.ptr().as<const char>(), 0)
+		            )
 			.substr(0, 0x103);
 	// The file whose path, as the list box's choice makes it, is Latest
 	// Scenario without case; every list's cursor goes back to its first.
@@ -301,7 +303,7 @@ void civ3::scenario_list::show(Cpu& c, ScenarioScreen screen) {
 				if (list.first()) path = root(c, 0, list.current().tag());
 				path += folder(c, screen);
 				if (list.first()) path += text(c, list.current().name().get());
-				put(civ3::Bytes(c, civ3::temp_str(c).addr), path);
+				put(civ3::bytes_of(civ3::temp_str(c)), path);
 				if (strcasecmp(path.c_str(), latest.c_str()) == 0)
 					id = list.first() ? list.at_cursor().id().get() : 0;
 				list.advance();
@@ -330,7 +332,7 @@ void civ3::scenario_list::choose(Cpu& c, ScenarioScreen screen, int32_t id) {
 		for (int32_t i = 0; i < list.count() && !found; ++i) {
 			if (list.at_cursor().id() == id) {
 				const NameItem item = list.current();
-				put(civ3::Bytes(c, screen.path().addr),
+				put(civ3::bytes_of(screen.path()),
 				    root(c, depth, item.tag()) + folder(c, screen) + text(c, list.current().name().get()));
 				found = true;
 				break;
@@ -345,13 +347,13 @@ void civ3::scenario_list::choose(Cpu& c, ScenarioScreen screen, int32_t id) {
 	const auto mask = Frame(c).local<uint32_t[mask_words]>(mask_at);
 	for (uint32_t k = 0; k < mask_words; ++k) mask[k] = 0xffffffff;
 	screen.previewed() = 0;
-	if (static_cast<uint32_t>(civ3::direct_at<civ3::scenario::reload>(c, depth, civ3::the_scenario(c), screen.path().addr,
-		mask.addr))) return;
+	if (static_cast<uint32_t>(civ3::direct_at<civ3::scenario::reload>(c, depth, civ3::the_scenario(c), screen.path().ptr(),
+		mask.ptr()))) return;
 	screen.previewed() = 1;
-	(void)Window(c, screen.addr).refresh_at(c, depth);
-	Window(c, screen.addr).present_at(c, depth);
+	(void)screen.as<Window>().refresh_at(c, depth);
+	screen.as<Window>().present_at(c, depth);
 	civ3::direct_at<civ3::ui::scenario_screen_describe>(c, depth, screen);
-	(void)Window(c, screen.addr).refresh_at(c, depth);
+	(void)screen.as<Window>().refresh_at(c, depth);
 }
 
 CIV3_ADAPTER(scenario_lists_fill, civ3::scenario_list::fill);

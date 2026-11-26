@@ -160,25 +160,25 @@ bool military(Cpu& c, const Unit& u) {
 
 // Removes a node from a list in place, as the end of the deals inlines it:
 // the next node.
-uint32_t unlink(Cpu& c, const TripleList& list, uint32_t node) {
-	const TripleNode n{c, node};
-	const uint32_t prev = n.prev().get(), next = n.next().get();
+TripleNode unlink(Cpu& c, const TripleList& list, TripleNode node) {
+	const TripleNode n = node;
+	const TripleNode prev = *n.prev(), next = *n.next();
 	if (prev) {
 		if (next) {
-			TripleNode{c, prev}.next() = TripleNode{c, next};
-			TripleNode{c, next}.prev() = TripleNode{c, prev};
+			prev.next() = next;
+			next.prev() = prev;
 		} else {
-			TripleNode{c, prev}.next() = nullptr;
-			list.tail() = TripleNode{c, prev};
+			prev.next() = nullptr;
+			list.tail() = prev;
 		}
 	} else if (next) {
-		TripleNode{c, next}.prev() = nullptr;
-		list.head() = TripleNode{c, next};
+		next.prev() = nullptr;
+		list.head() = next;
 	} else {
 		list.head() = nullptr;
 		list.tail() = nullptr;
 	}
-	TripleNode(c, node).delete_with(c, 1u);
+	node.delete_with(c, 1u);
 	list.count() = list.count() - 1;
 	return next;
 }
@@ -381,23 +381,23 @@ void declare_war(Cpu& c, Player p, int32_t q, int32_t reason) {
 // in q's deals_broken.
 void cancel_deals(Cpu& c, Player p, int32_t q, bool count) {
 	const TripleList theirs = player_at(c, q).lists()[u32(p.id())], ours = p.lists()[u32(q)];
-	uint32_t a = theirs.head().get(), b = ours.head().get();
+	TripleNode a = *theirs.head(), b = *ours.head();
 	while (a && b) {
-		int32_t n_a = TripleNode{c, a}.item()[1];
-		const int32_t n_b = TripleNode{c, b}.item()[1];
-		if (count && n_b > 0 && TripleNode{c, b}.item()[2] > the_game(c).turn())
+		int32_t n_a = a.item()[1];
+		const int32_t n_b = b.item()[1];
+		if (count && n_b > 0 && b.item()[2] > the_game(c).turn())
 			relation(c, 1, q, p.id()) += 1;
-		a = direct<triple_list::remove>(c, theirs, TripleNode{c, a}).addr;
-		b = direct<triple_list::remove>(c, ours, TripleNode{c, b}).addr;
+		a = direct<triple_list::remove>(c, theirs, a);
+		b = direct<triple_list::remove>(c, ours, b);
 		for (; n_a > 0; --n_a) {
 			if (!a) continue;
-			const TripleNode n{c, a};
+			const TripleNode n = a;
 			direct<end_deal_item>(c, p, q, int32_t{n.item()[0]}, int32_t{n.item()[1]}, int32_t{n.item()[2]});
 			a = unlink(c, theirs, a);
 		}
 		for (int32_t n = n_b; n > 0; --n) {
 			if (!b) continue;
-			const TripleNode node{c, b};
+			const TripleNode node = b;
 			direct<end_deal_item>(c, player_at(c, q), p.id(), int32_t{node.item()[0]}, int32_t{node.item()[1]},
 			                      int32_t{node.item()[2]});
 			b = unlink(c, ours, b);

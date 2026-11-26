@@ -35,13 +35,13 @@ namespace civ3::map {
 // this one's.
 void finish_sorted_continents(rc::Cpu& c, Map map) {
 	constexpr uint32_t depth = 0x0c;
-	civ3::direct_at<civ3::map::make_continents>(c, depth, civ3::Map(c, map.addr), map.continent_count_at(c, depth));
+	civ3::direct_at<civ3::map::make_continents>(c, depth, map, map.continent_count_at(c, depth));
 	const IdList list = map.landmasses();
 	uint32_t record = 0;
 	for (int32_t i = 0; list.last() >= 0 && i <= list.last(); ++i) {
-		const uint32_t item = list.object(i);
+		const Continent item = list.at_address<Continent>(list.object(i));
 		if (!item) continue;
-		const Continent from{c, item};
+		const Continent from = item;
 		const Continent to = map.continents()[record++];
 		to.tile_count() = from.tile_count();
 		to.is_land() = from.is_land() != 0 ? 1 : 0;
@@ -52,7 +52,7 @@ void finish_sorted_continents(rc::Cpu& c, Map map) {
 	if (list.slots().get()) {
 		for (int32_t i = 0; i < list.capacity(); ++i) {
 			list.slots()[u32(i)].next_free() = -1;
-			if (const uint32_t item = list.slots()[u32(i)].item()) civ3::direct_at<civ3::id_list::deferred_delete>(c,
+			if (const gaddr<IdItem> item = list.slots()[u32(i)].item()) civ3::direct_at<civ3::id_list::deferred_delete>(c,
 				depth, item);
 			list.slots()[u32(i)].item() = 0;
 		}

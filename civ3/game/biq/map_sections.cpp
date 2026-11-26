@@ -32,8 +32,8 @@ using rc::Cpu;
 // The tag and the count, the second into `count_at`, from `depth` below the
 // entry.
 void read_header(Cpu& c, uint32_t depth, civ3::gaddr<civ3::CrtFile> file, Local<uint32_t> tag, Local<uint32_t> count) {
-	civ3::direct_at<civ3::crt::fread>(c, depth, tag.ptr().as<void>(), 4u, 1u, file);
-	civ3::direct_at<civ3::crt::fread>(c, depth, count.ptr().as<void>(), 4u, 1u, file);
+	civ3::direct_at<civ3::crt::fread>(c, depth, tag.ptr(), 4u, 1u, file);
+	civ3::direct_at<civ3::crt::fread>(c, depth, count.ptr(), 4u, 1u, file);
 }
 
 // The version before which a tile's record is of the older format, which

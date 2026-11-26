@@ -16,8 +16,8 @@ struct TileEffectLayout {
 	int32_t kind;                      // 0x008, the effect's art (the kind effect_animation_load takes)
 	embed<Animation> animation;        // 0x00c
 	int32_t unknown_194;               // 0x194, 0 when made
-	uint32_t next;                     // 0x198, the list's next effect, or 0
-	uint32_t prev;                     // 0x19c, its previous one, or 0
+	gaddr<struct TileEffect> next;     // 0x198, the list's next effect, or 0
+	gaddr<struct TileEffect> prev;     // 0x19c, its previous one, or 0
 	uint8_t random_start;              // 0x1a0, its animation started at a random frame
 	uint8_t pad0[3];
 };

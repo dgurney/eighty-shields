@@ -79,7 +79,7 @@ void run(rc::Cpu& c, Scenario s, int32_t width, int32_t height, int32_t quick_st
 // its address to `out` (none past the count or for an index below 0), and
 // the section's count (1 for a section of one record, -1 for an unknown
 // tag).
-int32_t record(rc::Cpu& c, Scenario s, uint32_t tag, int32_t index, gaddr<uint32_t> out);
+int32_t record(rc::Cpu& c, Scenario s, uint32_t tag, int32_t index, gaddr<gaddr<void>> out);
 // A start location added at the end of the scenario's, a copy of `from`.
 void add_start_location(rc::Cpu& c, Scenario s, gaddr<biq::StartLocation> from);
 } // namespace scenario

@@ -326,9 +326,9 @@ int32_t best_worker_tile(Cpu& c, City city, Unit unit, uint32_t exact) {
 		    direct_at<players::workers_at>(c, depth, p, x, y) > 1)
 			continue;
 		if (static_cast<uint8_t>(direct_at<civ3::players::find_enemy_near>(c, depth, player_at(int32_t{city.owner()}, c),
-		                                           u32(x), u32(y), true, true, false, true, false, scan_worker, gaddr<int32_t>(0))))
+		                                           u32(x), u32(y), true, true, false, true, false, scan_worker, gaddr<int32_t>(nullptr))))
 			continue;
-		const int32_t job = static_cast<int32_t>(city.instruct_worker_at(c, depth, x, y, exact, unit.addr));
+		const int32_t job = static_cast<int32_t>(city.instruct_worker_at(c, depth, x, y, exact, unit));
 		if (job == 0) continue;
 		if (job == job_state(job_clean)) return i;
 		const int32_t index = index_of(map, x, y);
@@ -533,7 +533,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 	const bool defends = direct_at<has_ability>(c, depth, u, biq::UnitType::hidden_nationality);
 	const bool without = !defends;
 	if (static_cast<uint8_t>(direct_at<civ3::players::find_enemy_near>(c, depth, p,
-		                                           u32(u.x()), u32(u.y()), true, without, false, true, false, scan_worker, gaddr<int32_t>(0)))) {
+		                                           u32(u.x()), u32(u.y()), true, without, false, true, false, scan_worker, gaddr<int32_t>(nullptr)))) {
 		if (!human(c, owner) && !territory(u.x(), u.y())) {
 			civ3::direct_at<civ3::map::nearest_city>(c, depth, u.x(), u.y(), u.owner(), int32_t{home}, -1, -1,
 				civ3::City(c, 0));
@@ -554,10 +554,10 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 		state(state_fortify);
 		return;
 	}
-	City city{c, the_city_list(c).object(u.ai_city())};
+	City city{c, the_city_list(c).object(u.ai_city()).as<City>()};
 	if (!city) {
-		city = City{c, civ3::direct_at<civ3::map::nearest_city>(c, depth, u.x(), u.y(), u.owner(),
-			int32_t{home}, -1, -1, civ3::City(c, 0)).addr};
+		city = (civ3::direct_at<civ3::map::nearest_city>(c, depth, u.x(), u.y(), u.owner(),
+			int32_t{home}, -1, -1, civ3::City(c, 0)));
 		if (!city) {
 			u.ai_city() = -1;
 			if (human(c, owner) || civ3::player(c, u32(u.owner())).city_count() < 1) {
@@ -599,7 +599,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 		if (may_road(city, true)) {
 			if (at(bx, by) &&
 			    ((job_tech(job_road) && job_resources(job_road, bx, by)) || (job_tech(job_railroad) && job_resources(job_railroad, bx, by))) &&
-			    from_unit(cx(), cy(), path_route, gaddr<int32_t>(0u)) > 0) {
+			    from_unit(cx(), cy(), path_route, gaddr<int32_t>(nullptr)) > 0) {
 				const int32_t s = job_tech(job_railroad) && job_resources(job_railroad, bx, by) ? state_railroad_to : state_road_to;
 				u.ai_city() = city.id();
 				escortee_none();
@@ -607,7 +607,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 				u.goto_x() = cx(), u.goto_y() = cy();
 				return;
 			}
-			if (connected(city, u.x(), u.y()) && from_unit(bx, by, path_route, gaddr<int32_t>(0u)) > 0) {
+			if (connected(city, u.x(), u.y()) && from_unit(bx, by, path_route, gaddr<int32_t>(nullptr)) > 0) {
 				const int32_t s = rail_or_road(city);
 				u.ai_city() = city.id();
 				escortee_none();
@@ -615,7 +615,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 				u.goto_x() = bx, u.goto_y() = by;
 				return;
 			}
-			if (!civ3::direct_at<civ3::net::is_multiplayer>(c, depth) && from_unit(cx(), cy(), path_go, gaddr<int32_t>(0u)) > 0) {
+			if (!civ3::direct_at<civ3::net::is_multiplayer>(c, depth) && from_unit(cx(), cy(), path_go, gaddr<int32_t>(nullptr)) > 0) {
 				u.ai_city() = city.id();
 				go_to(cx(), cy());
 				return;
@@ -648,7 +648,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 
 	// The city's best tile, unless it is a free one of no pollution that
 	// the city cannot work yet.
-	const int32_t mine = city.best_worker_tile_at(c, depth, gaddr<Unit>(u.addr), terrain_flag(u));
+	const int32_t mine = city.best_worker_tile_at(c, depth, u, terrain_flag(u));
 	bool skip = false;
 	if (mine != 0) {
 		direct_at<map::neighbor_offset>(c, depth, mine, dx, dy);
@@ -668,10 +668,10 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 				if (at(x, y)) {
 					u.ai_city() = city.id();
 					escortee_none();
-					state(city.instruct_worker_at(c, depth, u.x(), u.y(), terrain_flag(u), gaddr<Unit>(0)));
+					state(city.instruct_worker_at(c, depth, u.x(), u.y(), terrain_flag(u), Unit::none(c)));
 					return;
 				}
-				if (from_unit(x, y, path_go, gaddr<int32_t>(0u)) > 0) {
+				if (from_unit(x, y, path_go, gaddr<int32_t>(nullptr)) > 0) {
 					u.ai_city() = city.id();
 					go_to(x, y);
 					return;
@@ -696,7 +696,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 		return false;
 	});
 	if (in_map(map, bx, by) && may_road(city, true)) {
-		if (connected(city, u.x(), u.y()) && from_unit(bx, by, path_route, gaddr<int32_t>(0u)) > 0) {
+		if (connected(city, u.x(), u.y()) && from_unit(bx, by, path_route, gaddr<int32_t>(nullptr)) > 0) {
 			const int32_t s = job_tech(job_railroad) && job_resources(job_railroad, cx(), cy()) ? state_railroad_to : state_road_to;
 			u.ai_city() = -1;
 			escortee_none();
@@ -704,7 +704,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 			u.goto_x() = bx, u.goto_y() = by;
 			return;
 		}
-		if (from_unit(cx(), cy(), path_go, gaddr<int32_t>(0u)) > 0) {
+		if (from_unit(cx(), cy(), path_go, gaddr<int32_t>(nullptr)) > 0) {
 			u.ai_city() = city.id();
 			go_to(cx(), cy());
 			return;
@@ -744,8 +744,8 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 			const uint32_t theirs = other.owner();
 			if (civ3::player(c, u32(u.owner())).at_war()[u32(theirs)]) continue;
 			if (civ3::player(c, u32(u.owner())).contact()[u32(theirs)] & 0x20) continue;
-			const City a{c, cities.object(civ3::player(c, u32(static_cast<int32_t>(theirs))).capital())};
-			const City b{c, cities.object(civ3::player(c, u32(u.owner())).capital())};
+			const City a{c, cities.object(civ3::player(c, u32(static_cast<int32_t>(theirs))).capital()).as<City>()};
+			const City b{c, cities.object(civ3::player(c, u32(u.owner())).capital()).as<City>()};
 			if (direct_at<trade_net::connected>(c, depth, net, b, a, -1)) continue;
 			if (direct_at<players::route_workers_to_city_on>(c, depth, p, theirs, int32_t{home}) != 0) continue;
 			if (path(cx(), cy(), int32_t{other.x()}, int32_t{other.y()}, path_route, length) > 0 && civ3::deref(c, length) < best)
@@ -753,7 +753,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 		}
 	}
 	if (target && may_road(city, true)) {
-		if (connected(city, u.x(), u.y()) && from_unit(int32_t{target.x()}, int32_t{target.y()}, path_route, gaddr<int32_t>(0u)) > 0) {
+		if (connected(city, u.x(), u.y()) && from_unit(int32_t{target.x()}, int32_t{target.y()}, path_route, gaddr<int32_t>(nullptr)) > 0) {
 			const int32_t s = job_tech(job_railroad) && job_resources(job_railroad, cx(), cy()) ? state_railroad_to : state_road_to;
 			u.ai_city() = -1;
 			escortee_none();
@@ -761,7 +761,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 			u.goto_x() = int32_t{target.x()}, u.goto_y() = int32_t{target.y()};
 			return;
 		}
-		if (from_unit(cx(), cy(), path_go, gaddr<int32_t>(0u)) > 0) {
+		if (from_unit(cx(), cy(), path_go, gaddr<int32_t>(nullptr)) > 0) {
 			u.ai_city() = city.id();
 			go_to(cx(), cy());
 			return;
@@ -778,7 +778,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 		if (direct_at<map::tile>(c, depth, map, index_of(map, int32_t{other.x()}, int32_t{other.y()})).get_landmass(c) != home) continue;
 		if (other == city) continue;
 		if (static_cast<int32_t>(other.supported_units_at(c, depth)) >= 3) continue;
-		const int32_t n = other.best_worker_tile_at(c, depth, gaddr<Unit>(u.addr), terrain_flag(u));
+		const int32_t n = other.best_worker_tile_at(c, depth, u, terrain_flag(u));
 		if (n == 0) continue;
 		direct_at<map::neighbor_offset>(c, depth, n, dx, dy);
 		const int32_t wx = direct_at<map::wrap_x>(c, depth, map, plus(int32_t{other.x()}, civ3::deref(c, dx)));
@@ -828,14 +828,14 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 		    ((job_tech(job_road) && job_resources(job_road, cx(), cy())) ||
 		     static_cast<uint8_t>(civ3::direct_at<civ3::units::can_build_railroad_at>(c, depth,
 		         u, cx(), cy())))) {
-			if (connected(city, u.x(), u.y()) && from_unit(bx, by, path_route, gaddr<int32_t>(0u)) > 0) {
+			if (connected(city, u.x(), u.y()) && from_unit(bx, by, path_route, gaddr<int32_t>(nullptr)) > 0) {
 				u.ai_city() = city.id();
 				escortee_none();
 				state(state_road_to_strategic);
 				u.goto_x() = bx, u.goto_y() = by;
 				return;
 			}
-			if (from_unit(cx(), cy(), path_go, gaddr<int32_t>(0u)) > 0) {
+			if (from_unit(cx(), cy(), path_go, gaddr<int32_t>(nullptr)) > 0) {
 				u.ai_city() = city.id();
 				go_to(cx(), cy());
 				return;
@@ -855,10 +855,10 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 			if (at(x, y)) {
 				u.ai_city() = city.id();
 				escortee_none();
-				state(city.instruct_worker_at(c, depth, u.x(), u.y(), terrain_flag(u), gaddr<Unit>(0)));
+				state(city.instruct_worker_at(c, depth, u.x(), u.y(), terrain_flag(u), Unit::none(c)));
 				return;
 			}
-			if (from_unit(x, y, path_go, gaddr<int32_t>(0u)) > 0) {
+			if (from_unit(x, y, path_go, gaddr<int32_t>(nullptr)) > 0) {
 				u.ai_city() = city.id();
 				go_to(x, y);
 				return;
@@ -937,14 +937,14 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 			return false;
 		});
 		if (in_map(map, bx, by) && may_road(city, true)) {
-			if (connected(city, u.x(), u.y()) && from_unit(bx, by, path_route, gaddr<int32_t>(0u)) > 0) {
+			if (connected(city, u.x(), u.y()) && from_unit(bx, by, path_route, gaddr<int32_t>(nullptr)) > 0) {
 				u.ai_city() = city.id();
 				escortee_none();
 				state(state_road_to_strategic);
 				u.goto_x() = bx, u.goto_y() = by;
 				return;
 			}
-			if (from_unit(cx(), cy(), path_go, gaddr<int32_t>(0u)) > 0) {
+			if (from_unit(cx(), cy(), path_go, gaddr<int32_t>(nullptr)) > 0) {
 				u.ai_city() = city.id();
 				go_to(cx(), cy());
 				return;
@@ -1044,7 +1044,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 		}
 		u.ai_city() = -1;
 	} else {
-		if (from_unit(cx(), cy(), path_go, gaddr<int32_t>(0u)) > 0) {
+		if (from_unit(cx(), cy(), path_go, gaddr<int32_t>(nullptr)) > 0) {
 			u.ai_city() = city.id();
 			go_to(cx(), cy());
 			return;

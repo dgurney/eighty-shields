@@ -58,6 +58,7 @@ CIV3_STRING(str_unit_11_07, "[Scenario::loadUNIT()]: Setting up data added in v1
 
 namespace {
 
+using civ3::gaddr;
 using civ3::Scenario;
 using rc::Cpu;
 namespace biq = civ3::biq;
@@ -67,20 +68,20 @@ namespace biq = civ3::biq;
 // below the caller's entry. Returns the count.
 uint32_t read_header(Cpu& c, uint32_t depth, civ3::gaddr<civ3::CrtFile> file,
                      civ3::Local<uint32_t> tag, civ3::Local<uint32_t> count) {
-	civ3::direct_at<civ3::crt::fread>(c, depth, tag.ptr().as<void>(), 4, 1, file);
-	civ3::direct_at<civ3::crt::fread>(c, depth, count.ptr().as<void>(), 4, 1, file);
+	civ3::direct_at<civ3::crt::fread>(c, depth, tag.ptr(), 4, 1, file);
+	civ3::direct_at<civ3::crt::fread>(c, depth, count.ptr(), 4, 1, file);
 	return count;
 }
 
 // The error of a count other than `expected`.
-void count_error(Cpu& c, const Scenario& s, uint32_t expected, uint32_t key) {
+void count_error(Cpu& c, const Scenario& s, uint32_t expected, gaddr<const char> key) {
 	civ3::direct<civ3::engine::text_param_int>(c, 0u, static_cast<int32_t>(expected));
-	civ3::direct<civ3::engine::text_param_string>(c, 0u, civ3::gaddr<const char>(s.load_path().addr), -1, -1);
+	civ3::direct<civ3::engine::text_param_string>(c, 0u, s.load_path().ptr().as<const char>(), -1, -1);
 	civ3::direct<civ3::ui::error_message>(c, civ3::gaddr<const char>(key), 1);
 }
 
 // OutputDebugStringA of the message that a fix-up starts with.
-void debug_message(Cpu& c, uint32_t message) { platform::process::debug_output(c, message); }
+void debug_message(Cpu& c, gaddr<const char> message) { platform::process::debug_output(c, civ3::to_platform(message)); }
 
 // A DIFF fix-up's value, clamped as the editor's setters do [guess].
 struct Clamped {
@@ -154,7 +155,7 @@ void civ3::biq::read_difficulties(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	const auto level = [&](uint32_t k) -> Difficulty { return s.difficulties()[old_levels[k]]; };
 	const Version version(s);
 	if (version.unrounded_below(2.06f)) {
-		debug_message(c, ::source_literals::str_diff_2_06.ptr().addr);
+		debug_message(c, ::source_literals::str_diff_2_06.ptr());
 		for (const Clamped& k : clamped_2_06)
 			(s.difficulties()[k.record].*k.field)() = direct_at<clamp_int>(c, depth, k.value, 0, 100);
 		constexpr int32_t support[2][2] = {{8, 2}, {16, 4}};
@@ -168,12 +169,12 @@ void civ3::biq::read_difficulties(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 		for (uint32_t k = 0; k < 6; ++k) level(k).cost_factor() = cost[k];
 	}
 	if (version.below(2.07f)) {
-		debug_message(c, ::source_literals::str_diff_2_07.ptr().addr);
+		debug_message(c, ::source_literals::str_diff_2_07.ptr());
 		constexpr int32_t optimal[6] = {100, 94, 88, 81, 75, 69};
 		for (uint32_t k = 0; k < 6; ++k) level(k).optimal_cities_percent() = optimal[k];
 	}
 	if (version.below(3.06f)) {
-		debug_message(c, ::source_literals::str_diff_3_06.ptr().addr);
+		debug_message(c, ::source_literals::str_diff_3_06.ptr());
 		for (uint32_t k = 0; k < 6; ++k) level(k).ai_trade_rate() = 110 + 10 * static_cast<int32_t>(k);
 	}
 }
@@ -185,12 +186,12 @@ void civ3::biq::read_espionage(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	const Frame frame(c);
 	const uint32_t count = read_header(c, depth, file, frame.local<uint32_t>(depth), frame.arg<uint32_t>(0));
 	if (count != static_cast<uint32_t>(Espionage::expected_count))
-		count_error(c, s, Espionage::expected_count, ::source_literals::str_bic_error_espn.ptr().addr);
+		count_error(c, s, Espionage::expected_count, ::source_literals::str_bic_error_espn.ptr());
 	civ3::direct_at<civ3::biq::resize_espionage>(c, depth, s, static_cast<int32_t>(count));
 	for (int32_t i = 0; i < s.espionage_count(); ++i)
 		direct_at<espionage::read>(c, depth, s.espionage()[static_cast<uint32_t>(i)], file);
 	if (Version(s).unrounded_below(2.10f)) {
-		debug_message(c, ::source_literals::str_espn_2_10.ptr().addr);
+		debug_message(c, ::source_literals::str_espn_2_10.ptr());
 		constexpr int32_t costs[9] = {20, 10, 10, 1, 60, 10, 100, 10, 80};
 		for (uint32_t k = 0; k < 9; ++k)
 			s.espionage()[k].base_cost() = costs[k];
@@ -202,14 +203,14 @@ void civ3::biq::read_espionage(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 // original does for a negative count too: a count other than 0).
 void civ3::biq::read_leaders(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	constexpr uint32_t depth = 4;
-	const uint32_t f = file.addr;
+	const gaddr<CrtFile> f = file;
 	const Frame frame(c);
 	const uint32_t count = read_header(c, depth, file, frame.local<uint32_t>(depth), frame.arg<uint32_t>(0));
 	civ3::direct_at<civ3::biq::resize_leaders>(c, depth, s, static_cast<int32_t>(count));
 	s.first_human_player() = -1;
 	for (int32_t i = 0; i < s.leader_count(); ++i) {
 		const Leader r = s.leaders()[static_cast<uint32_t>(i)];
-		civ3::direct_at<civ3::biq::leader::read>(c, depth, civ3::biq::Leader(c, r.addr), f);
+		civ3::direct_at<civ3::biq::leader::read>(c, depth, r, f);
 		if (r.human() && s.first_human_player() == -1) s.first_human_player() = i;
 	}
 	if (s.leader_count() != 0 && s.first_human_player() == -1) {
@@ -223,15 +224,15 @@ void civ3::biq::read_leaders(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 // upgrade cost).
 void civ3::biq::read_rules(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	constexpr uint32_t depth = 0x10;
-	const uint32_t f = file.addr;
+	const gaddr<CrtFile> f = file;
 	const Frame frame(c);
 	read_header(c, depth, file, frame.local<uint32_t>(depth), frame.local<uint32_t>(0xc));
 	const Rules r = s.rules();
-	civ3::direct_at<civ3::game::biq_rules_reset>(c, depth, civ3::biq::Rules(c, r.addr));
-	civ3::direct_at<civ3::biq::rules::read>(c, depth, civ3::biq::Rules(c, r.addr), f);
+	civ3::direct_at<civ3::game::biq_rules_reset>(c, depth, r);
+	civ3::direct_at<civ3::biq::rules::read>(c, depth, r, f);
 	const Version version(s);
 	if (version.unrounded_below(2.09f)) {
-		debug_message(c, ::source_literals::str_rule_2_09.ptr().addr);
+		debug_message(c, ::source_literals::str_rule_2_09.ptr());
 		r.future_tech_cost() = 400;
 		r.min_research_turns() = 4;
 		r.max_research_turns() = 40;
@@ -239,7 +240,7 @@ void civ3::biq::read_rules(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 		r.border_factor() = 10;
 	}
 	if (version.below(12.05f)) {
-		debug_message(c, ::source_literals::str_rule_12_05.ptr().addr);
+		debug_message(c, ::source_literals::str_rule_12_05.ptr());
 		r.upgrade_cost() = 4;
 	}
 }
@@ -250,15 +251,15 @@ namespace {
 // One of the jobs: its label's name and order, its civilopedia entry, its
 // turns (the airfield's clamped as the editor's setter does [guess]) and
 // required tech.
-void add_job(Cpu& c, const Scenario& s, uint32_t index, uint32_t entry, int32_t tech) {
-	auto job = [&] { return biq::WorkerJob(c, s.worker_jobs().get() + index * civ3::elem_size<biq::WorkerJob>); };
+void add_job(Cpu& c, const Scenario& s, uint32_t index, gaddr<const char> entry, int32_t tech) {
+	auto job = [&] { return s.worker_jobs()[index]; };
 	auto label = [&](uint32_t k) {
 		const uint32_t label = civ3::labels::worker_jobs / 4 + 2 * (index - biq::WorkerJob::airfield) + k;
 		const civ3::gaddr<const char> text(civ3::text_labels(c)[label].get());
 		return civ3::direct<civ3::engine::text_buffer_check_ptr>(
-			c, civ3::the_text_buffer(c), text).addr;
+			c, civ3::the_text_buffer(c), text);
 	};
-	const uint32_t name = label(0);
+	const civ3::gaddr<char> name = label(0);
 	job().name() = civ3::Bytes(c, name).str();
 	job().civilopedia_entry() = civ3::Bytes(c, entry).str();
 	if (index == biq::WorkerJob::airfield) {
@@ -268,7 +269,7 @@ void add_job(Cpu& c, const Scenario& s, uint32_t index, uint32_t entry, int32_t 
 	}
 	job().required_tech() = tech;
 	for (uint32_t k = 0; k < 2; ++k) job().required_resources()[k] = -1;
-	const uint32_t order = label(1);
+	const civ3::gaddr<char> order = label(1);
 	job().order() = civ3::Bytes(c, order).str();
 }
 
@@ -283,18 +284,18 @@ void civ3::biq::read_worker_jobs(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	const Frame frame(c);
 	const uint32_t count = read_header(c, depth, file, frame.local<uint32_t>(0xc), frame.local<uint32_t>(depth));
 	if (static_cast<int32_t>(count) > WorkerJob::count)
-		count_error(c, s, WorkerJob::count, ::source_literals::str_bic_error_tfrm.ptr().addr);
+		count_error(c, s, WorkerJob::count, ::source_literals::str_bic_error_tfrm.ptr());
 	else
 		civ3::direct_at<civ3::biq::resize_worker_jobs>(c, depth, s,
 			static_cast<int32_t>(WorkerJob::count));
 	for (int32_t i = 0; i < static_cast<int32_t>(count); ++i)
 		direct_at<worker_job::read>(c, depth, s.worker_jobs()[static_cast<uint32_t>(i)], file);
 	if (Version(s).unrounded_below(11.15f)) {
-		debug_message(c, ::source_literals::str_tfrm_11_15.ptr().addr);
+		debug_message(c, ::source_literals::str_tfrm_11_15.ptr());
 		if (count == static_cast<uint32_t>(WorkerJob::count_before_11_15)) {
-			add_job(c, s, WorkerJob::airfield, ::source_literals::str_tfrm_airfield.ptr().addr, 58);
-			add_job(c, s, WorkerJob::radar_tower, ::source_literals::str_tfrm_radar_tower.ptr().addr, 64);
-			add_job(c, s, WorkerJob::outpost, ::source_literals::str_tfrm_outpost.ptr().addr, 1);
+			add_job(c, s, WorkerJob::airfield, ::source_literals::str_tfrm_airfield.ptr(), 58);
+			add_job(c, s, WorkerJob::radar_tower, ::source_literals::str_tfrm_radar_tower.ptr(), 64);
+			add_job(c, s, WorkerJob::outpost, ::source_literals::str_tfrm_outpost.ptr(), 1);
 		}
 	}
 }
@@ -309,10 +310,10 @@ void civ3::biq::read_units(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	for (int32_t i = 0; i < s.unit_count(); ++i)
 		direct_at<unit::read>(c, depth, s.units()[static_cast<uint32_t>(i)], file);
 	if (Version(s).unrounded_below(11.07f)) {
-		debug_message(c, ::source_literals::str_unit_11_07.ptr().addr);
+		debug_message(c, ::source_literals::str_unit_11_07.ptr());
 		for (int32_t i = 0; i < s.unit_count(); ++i) {
 			const Unit u = s.units()[static_cast<uint32_t>(i)];
-			u.custom_name() = Bytes(c, u.name().addr).str();
+			u.custom_name() = civ3::bytes_of(u.name()).str();
 			s.units()[static_cast<uint32_t>(i)].name() = "";
 		}
 	}
@@ -325,7 +326,7 @@ void civ3::biq::read_world_sizes(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	const Local<uint32_t> count_slot = frame.arg<uint32_t>(0);
 	const uint32_t count = read_header(c, depth, file, frame.local<uint32_t>(depth), count_slot);
 	if (count != static_cast<uint32_t>(WorldSize::expected_count))
-		count_error(c, s, WorldSize::expected_count, ::source_literals::str_bic_error_wsiz.ptr().addr);
+		count_error(c, s, WorldSize::expected_count, ::source_literals::str_bic_error_wsiz.ptr());
 	civ3::direct_at<civ3::biq::resize_world_sizes>(c, depth, s,
 		static_cast<int32_t>(count_slot.get()));
 	for (int32_t i = 0; i < s.world_size_count(); ++i)

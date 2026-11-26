@@ -39,7 +39,7 @@ constexpr ArrayField arrays[] = {&HistoryTurn::players, &HistoryTurn::power, &Hi
                             &HistoryTurn::cultures};
 
 HistoryTurn new_turn(Cpu& c) {
-	const HistoryTurn t(c, civ3::direct<civ3::crt::operator_new>(c, sizeof(HistoryTurn::Layout)).addr);
+	const HistoryTurn t = HistoryTurn(c, civ3::direct<civ3::crt::operator_new>(c, sizeof(HistoryTurn::Layout)).as<HistoryTurn>());
 	if (!t) return t;
 	t.vtable() = CIV3_VTABLE(history_turn_vtable);
 	t.next() = nullptr;
@@ -62,7 +62,7 @@ void write_array(Cpu& c, const HistoryTurn& t, ArrayField array, const Bytes& by
 // bytes at `at` copied into it.
 void read_array(Cpu& c, const History& h, ArrayField array, const Bytes& bytes, uint32_t& at) {
 	const uint32_t n = array_bytes(*h.last());
-	((*h.last()).*array)().set(civ3::direct<civ3::crt::operator_new>(c, n).addr);
+	((*h.last()).*array)().set(civ3::direct<civ3::crt::operator_new>(c, n).as<int32_t>());
 	Bytes(((*h.last()).*array)()).copy_forward(c, bytes + at, array_bytes(*h.last()));
 	at += n;
 }
@@ -101,7 +101,7 @@ int32_t read(Cpu& c, History h, gaddr<const uint8_t> record) {
 	for (int32_t i = 0; i < h.turn_count(); ++i) {
 		if (h.last()) {
 			const HistoryTurn t = new_turn(c);
-			h.last()->next().set(t.addr);
+			h.last()->next().set(t);
 			h.last().set(h.last()->next().get());
 		} else {
 			const HistoryTurn t = new_turn(c);

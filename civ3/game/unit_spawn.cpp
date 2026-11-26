@@ -64,8 +64,8 @@ constexpr uint32_t idc_wait = 0x7f02;
 constexpr int32_t barbarian_tribe = 0x4b;
 
 // A string appended to the temporary text, as the original's strcat.
-void append(Cpu& c, uint32_t s) {
-	civ3::Bytes(c, civ3::temp_str(c).addr).strcat(civ3::Bytes(c, s));
+void append(Cpu& c, civ3::gaddr<const char> s) {
+	civ3::bytes_of(civ3::temp_str(c)).strcat(civ3::Bytes(c, s));
 }
 
 } // namespace
@@ -123,7 +123,7 @@ void init(rc::Cpu& c, Unit u, int32_t id, int32_t type, int32_t owner, int32_t t
 	// the index in the `tribe` argument's slot.
 	const UnitEscorters e = u.escorters();
 	const IdList units = the_unit_list(c);
-	const auto size = [&] { return u32(static_cast<int32_t>(e.last().get() - e.first().get()) >> 2); };
+	const auto size = [&] { return u32(e.last().get().elements_since(e.first().get())); };
 	uint32_t i = 0;
 	for (; (civ3::Frame(c).arg<int32_t>(3) = i), e.first().get() && i < size(); ++i) {
 		const int32_t escorter = e.first()[i];
@@ -140,7 +140,7 @@ void init(rc::Cpu& c, Unit u, int32_t id, int32_t type, int32_t owner, int32_t t
 	direct_at<set_state>(c, depth, u, 0);
 	const MainScreen screen = the_main_screen(c);
 	if (screen.turn_waiting() && owner == civ3::the_main_screen(c).screen_player())
-		direct_at<ui::unit_id_list_insert_after>(c, depth, screen.selectable(), id, screen.cycle_cursor().get());
+		direct_at<ui::unit_id_list_insert_after>(c, depth, screen.selectable(), id, *screen.cycle_cursor());
 }
 
 void set_leader_kind(rc::Cpu&, Unit u, int32_t kind) { u.leader_kind() = kind; }
@@ -159,32 +159,32 @@ bool is_scientific_leader(rc::Cpu& c, Unit u) {
 
 namespace civ3::ui {
 
-int32_t unit_id_list_insert(rc::Cpu& c, UnitIdList list, int32_t id, uint32_t before) {
+int32_t unit_id_list_insert(rc::Cpu& c, UnitIdList list, int32_t id, UnitIdNode before) {
 	// A node of `id` before `before`, or at the front where `before` is none
 	// or the first.
 	const auto node = [&] {
-		const uint32_t at = civ3::direct_at<civ3::crt::operator_new>(c, 0xc, uint32_t{sizeof(UnitIdNode::Layout)}).addr;
+		const UnitIdNode at(c, civ3::direct_at<civ3::crt::operator_new>(c, 0xc, uint32_t{sizeof(UnitIdNode::Layout)}).as<UnitIdNode>());
 		if (!at) return at;
-		const UnitIdNode n(c, at);
+		const UnitIdNode n = at;
 		n.vtable() = CIV3_VTABLE(unit_id_node_vtable);
 		n.id() = id;
-		n.next() = 0;
-		n.prev() = 0;
+		n.next() = nullptr;
+		n.prev() = nullptr;
 		return at;
 	};
-	if (before && UnitIdNode(c, before).prev()) {
-		const UnitIdNode after(c, before);
-		const uint32_t at = node();
-		const UnitIdNode n(c, at);
-		UnitIdNode(c, after.prev()).next() = at;
+	if (before && before.prev()) {
+		const UnitIdNode after = before;
+		const UnitIdNode at = node();
+		const UnitIdNode n = at;
+		after.prev()->next() = at;
 		n.prev() = after.prev();
 		after.prev() = at;
 		n.next() = before;
 	} else {
-		const uint32_t at = node();
-		if (const uint32_t first = list.first()) {
-			UnitIdNode(c, first).prev() = at;
-			UnitIdNode(c, at).next() = list.first();
+		const UnitIdNode at = node();
+		if (const UnitIdNode first = *list.first()) {
+			first.prev() = at;
+			at.next() = list.first();
 			list.first() = at;
 		} else {
 			list.last() = at;
@@ -194,30 +194,30 @@ int32_t unit_id_list_insert(rc::Cpu& c, UnitIdList list, int32_t id, uint32_t be
 	return list.count() += 1;
 }
 
-int32_t unit_id_list_insert_after(rc::Cpu& c, UnitIdList list, int32_t id, uint32_t after) {
+int32_t unit_id_list_insert_after(rc::Cpu& c, UnitIdList list, int32_t id, UnitIdNode after) {
 	const auto node = [&] {
-		const uint32_t at = civ3::direct_at<civ3::crt::operator_new>(c, 0xc, uint32_t{sizeof(UnitIdNode::Layout)}).addr;
+		const UnitIdNode at(c, civ3::direct_at<civ3::crt::operator_new>(c, 0xc, uint32_t{sizeof(UnitIdNode::Layout)}).as<UnitIdNode>());
 		if (!at) return at;
-		const UnitIdNode n(c, at);
+		const UnitIdNode n = at;
 		n.vtable() = CIV3_VTABLE(unit_id_node_vtable);
 		n.id() = id;
-		n.next() = 0;
-		n.prev() = 0;
+		n.next() = nullptr;
+		n.prev() = nullptr;
 		return at;
 	};
-	if (after && UnitIdNode(c, after).next()) {
-		const UnitIdNode before(c, after);
-		const uint32_t at = node();
-		const UnitIdNode n(c, at);
-		UnitIdNode(c, before.next()).prev() = at;
+	if (after && after.next()) {
+		const UnitIdNode before = after;
+		const UnitIdNode at = node();
+		const UnitIdNode n = at;
+		before.next()->prev() = at;
 		n.next() = before.next();
 		before.next() = at;
 		n.prev() = after;
 	} else {
-		const uint32_t at = node();
-		if (const uint32_t last = list.last()) {
-			UnitIdNode(c, last).next() = at;
-			UnitIdNode(c, at).prev() = list.last();
+		const UnitIdNode at = node();
+		if (const UnitIdNode last = *list.last()) {
+			last.next() = at;
+			at.prev() = list.last();
 			list.last() = at;
 		} else {
 			list.first() = at;
@@ -235,8 +235,8 @@ void name_leader(rc::Cpu& c, Player p, Unit u) {
 	if (!u) return;
 	civ3::temp_str(c).bytes()[0] = 0;
 	const Civilization race = race_of(c, p);
-	const auto pick = [&](Field<int32_t> next, uint32_t names, int32_t count) {
-		append(c, names + u32(next) * uint32_t{sizeof(biq::LeaderName::Layout)});
+	const auto pick = [&](Field<int32_t> next, gaddr<biq::LeaderName> names, int32_t count) {
+		append(c, names.plus(next).as<const char>());
 		if (count == 0) divide_error(c, "player_name_leader");
 		next = (next + 1) % count;
 	};
@@ -244,7 +244,7 @@ void name_leader(rc::Cpu& c, Player p, Unit u) {
 		pick(p.next_scientific_leader(), race.scientific_leaders().get(), race.scientific_leader_count());
 	else
 		pick(p.next_military_leader(), race.military_leaders().get(), race.military_leader_count());
-	civ3::Bytes(c, u.name().addr).strcpy(civ3::Bytes(c, civ3::temp_str(c).addr));
+	civ3::bytes_of(u.name()).strcpy(civ3::bytes_of(civ3::temp_str(c)));
 }
 
 Unit spawn_unit(rc::Cpu& c, Player p, int32_t type, int32_t x, int32_t y, int32_t tribe, int32_t id, uint8_t occupied_ok,
@@ -252,28 +252,30 @@ Unit spawn_unit(rc::Cpu& c, Player p, int32_t type, int32_t x, int32_t y, int32_
 	constexpr uint32_t depth = 0x20;
 	civ3::Local<int32_t> type_slot = civ3::Frame(c).arg<int32_t>(0), other_slot = civ3::Frame(c).arg<int32_t>(5);
 	const IdList units = the_unit_list(c);
-	if (units.last() - units.free_count() + 1 >= most_units) return {c, 0};
-	if (type == -1) return {c, 0};
+	if (units.last() - units.free_count() + 1 >= most_units) return Unit::none(c);
+	if (type == -1) return Unit::none(c);
 	const int32_t occupier = direct_at<map::occupier_at>(c, depth, x, y, -1, true);
-	if (occupier != -1 && occupier != p.id() && !occupied_ok) return {c, 0};
+	if (occupier != -1 && occupier != p.id() && !occupied_ok) return Unit::none(c);
 	// The unit list's insert, inlined: at `id`, the new unit constructed
 	// with unit_construct inlined; for -1, by unit_construct.
 	const bool given = id >= 0;
-	const uint32_t obj = id_list::insert(c, depth, units, id, [&]() -> uint32_t {
-		const uint32_t at = civ3::direct_at<civ3::crt::operator_new>(c, depth, unit_size).addr;
-		other_slot = static_cast<int32_t>(at);
-		if (!at) return 0;
+	const Unit obj = units.at_address<Unit>(id_list::insert(c, depth, units, id, [&]() -> gaddr<void> {
+		const Unit at(c, civ3::direct_at<civ3::crt::operator_new>(c, depth, unit_size).as<Unit>());
+		// The original keeps it in the argument's slot, which holds the
+		// owner's id later.
+		civ3::Frame(c).arg<gaddr<Unit>>(5) = at;
+		if (!at) return nullptr;
 		if (given) {
-			const Unit u(c, at);
+			const Unit u = at;
 			direct_at<units::construct_base>(c, depth, u);
-			u.io().vtable() = CIV3_VTABLE(unit_vtable).addr;
+			u.io().vtable() = CIV3_VTABLE(unit_vtable);
 			u.item_vtable() = CIV3_VTABLE(unit_item_vtable);
 		} else {
-			direct_at<units::construct>(c, depth, Unit(c, at));
+			direct_at<units::construct>(c, depth, at);
 		}
-		return at;
-	});
-	const Unit u(c, obj);
+		return at.ptr();
+	}));
+	const Unit u = obj;
 	if (!u) return u;
 	const int32_t owner = p.id();
 	other_slot = owner;
@@ -314,10 +316,10 @@ Unit spawn_unit(rc::Cpu& c, Player p, int32_t type, int32_t x, int32_t y, int32_
 	civ3::platform_at<platform::input::set_cursor>(c, depth, civ3::platform_at<platform::input::load_cursor>(c, depth, 0, idc_wait));
 	if (race != -1) u.race() = race;
 	civ3::direct_at<civ3::units::animation_path>(c, depth, civ3::the_scenario(c),
-		u, p.era(), civ3::temp_str(c).addr, owner);
+		u, p.era(), civ3::temp_str(c).ptr(), owner);
 	const Animation a = u.animation();
 	civ3::direct_at<civ3::engine::unit_art_load_animation>(c, depth, civ3::the_unit_art(c),
-		civ3::temp_str(c).addr, a, u.owner(), ~0u, 1, true);
+		civ3::temp_str(c).ptr(), a, u.owner(), ~0u, 1, true);
 	if (a.holds_art()) {
 		a.tile_y() = y;
 		a.tile_x() = x;
@@ -328,16 +330,16 @@ Unit spawn_unit(rc::Cpu& c, Player p, int32_t type, int32_t x, int32_t y, int32_
 		civ3::direct_at<civ3::engine::animation_set_position>(c, depth, a,
 			halved(u32(x) << 7), halved(u32(y) << 6));
 		civ3::direct_at<civ3::engine::animation_hold_position>(c, depth, a);
-		a.object().set(u.addr);
+		a.object().set(u.ptr());
 	}
 	if (direct_at<units::has_ability>(c, depth, u, UnitType::king)) {
 		// The leader's title, a space and the leader's name, as
 		// player_leader_title and player_leader_name give them (inlined).
 		civ3::temp_str(c).bytes()[0] = 0;
-		append(c, leader_title_text(c, p).addr);
-		civ3::Bytes(c, civ3::temp_str(c).addr).strcat(::civ3::source_literals::str_space.get());
-		append(c, leader_name_text(c, p).addr);
-		civ3::Bytes(c, u.name().addr).strcpy(civ3::Bytes(c, civ3::temp_str(c).addr));
+		append(c, leader_title_text(c, p));
+		civ3::bytes_of(civ3::temp_str(c)).strcat(::civ3::source_literals::str_space.get());
+		append(c, leader_name_text(c, p));
+		civ3::bytes_of(u.name()).strcpy(civ3::bytes_of(civ3::temp_str(c)));
 	} else if (direct_at<units::is_leader>(c, depth, u)) {
 		direct_at<name_leader>(c, depth, p, u);
 	}
@@ -361,17 +363,17 @@ CIV3_ADAPTER(unit_id_list_insert, civ3::ui::unit_id_list_insert);
 // Appends a node holding `id` to the tail of a UnitIdList (0x0047a780) and
 // returns its new count.
 int32_t civ3::ui::unit_id_list_append(rc::Cpu& c, UnitIdList list, int32_t id) {
-	const uint32_t at = civ3::direct<civ3::crt::operator_new>(c, sizeof(UnitIdNode::Layout)).addr;
+	const UnitIdNode at(c, civ3::direct<civ3::crt::operator_new>(c, sizeof(UnitIdNode::Layout)).as<UnitIdNode>());
 	if (at) {
-		const UnitIdNode n(c, at);
+		const UnitIdNode n = at;
 		n.vtable() = CIV3_VTABLE(unit_id_node_vtable);
 		n.id() = id;
-		n.next() = 0;
-		n.prev() = 0;
+		n.next() = nullptr;
+		n.prev() = nullptr;
 	}
-	if (const uint32_t last = list.last()) {
-		UnitIdNode(c, last).next() = at;
-		UnitIdNode(c, at).prev() = list.last();
+	if (const UnitIdNode last = *list.last()) {
+		last.next() = at;
+		at.prev() = list.last();
 		list.last() = at;
 	} else {
 		list.first() = at;
@@ -384,21 +386,21 @@ int32_t civ3::ui::unit_id_list_append(rc::Cpu& c, UnitIdList list, int32_t id) {
 // (0x0047a800).
 civ3::UnitIdNode civ3::ui::unit_id_node_delete(rc::Cpu& c, UnitIdNode node, uint32_t flags) {
 	node.vtable() = CIV3_VTABLE(unit_id_node_vtable);
-	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(node.addr));
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, node.ptr());
 	return node;
 }
 
 civ3::UnitIdList civ3::ui::unit_id_list_delete(rc::Cpu& c, UnitIdList list, uint32_t flags) {
 	list.vtable() = CIV3_VTABLE(unit_ids_vtable);
-	for (uint32_t cur = list.first(); cur;) {
-		const uint32_t next = UnitIdNode(c, cur).next();
-		UnitIdNode(c, cur).delete_with(c, 1);
+	for (UnitIdNode cur = *list.first(); cur;) {
+		const UnitIdNode next = *cur.next();
+		cur.delete_with(c, 1);
 		cur = next;
 	}
-	list.first() = 0;
-	list.last() = 0;
+	list.first() = nullptr;
+	list.last() = nullptr;
 	list.count() = 0;
-	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(list.addr));
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, list.ptr());
 	return list;
 }
 

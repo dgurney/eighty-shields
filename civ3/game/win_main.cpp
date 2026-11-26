@@ -34,6 +34,7 @@
 #include "civ3/game/native/game_start.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
+#include "civ3/guest/platform.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"
 #include "civ3/game/prefs.h"
@@ -109,7 +110,7 @@ struct ShadeTable : civ3::View<ShadeTable, ShadeTableLayout> {
 
 CIV3_GLOBAL(shade_tables, resource_shade, gaddr<ShadeTable>);
 
-int32_t pref(Cpu& c, uint32_t key, int32_t value) {
+int32_t pref(Cpu& c, gaddr<const char> key, int32_t value) {
 	return civ3::direct<prefs::read_int>(c, gaddr<const char>(key), value, 0);
 }
 
@@ -154,11 +155,11 @@ void read_switches(Cpu& c, const char* text) {
 		} else if (name == "connect") {
 			civ3::mp_join_pending(c) = 1;
 			civ3::mp_join_direct(c) = 0;
-			Bytes(c, civ3::mp_join_connect(c).addr).strcpy(value.c_str());
+			civ3::bytes_of(civ3::mp_join_connect(c)).strcpy(value.c_str());
 		} else if (name == "name") {
-			Bytes(c, civ3::mp_join_name(c).addr).strcpy(value.c_str());
+			civ3::bytes_of(civ3::mp_join_name(c)).strcpy(value.c_str());
 		} else if (name == "room") {
-			Bytes(c, join_address(c).addr).strcpy(value.c_str());
+			civ3::bytes_of(join_address(c)).strcpy(value.c_str());
 		} else if (name == "type") {
 			join_type(c) = decimal(value);
 		}
@@ -196,7 +197,7 @@ void civ3::unit_art::init_tables(Cpu& c) {
 	// none (0) but for those listed, and the direction it is drawn facing.
 	const auto actions = art_actions(c);
 	const auto directions = art_directions(c);
-	Bytes(c, actions.addr).fill(0, 19 * 9 * sizeof(uint32_t));
+	civ3::bytes_of(actions).fill(0, 19 * 9 * sizeof(uint32_t));
 	for (uint32_t action = 0; action < 19; ++action)
 		for (uint32_t d = 0; d < 9; ++d) directions[action][d] = d;
 	constexpr struct {
@@ -216,32 +217,32 @@ void civ3::unit_art::init_lists(Cpu& c) {
 	art_unread(c)[1] = 5;
 	// The palettes' list has room for 0xaf entries, and the sheets' starts empty.
 	if (!art_palettes(c)) {
-		const DwordList list(c, direct<crt::operator_new>(c, sizeof(DwordListLayout)).addr);
+		const DwordList list = DwordList(c, direct<crt::operator_new>(c, sizeof(DwordListLayout)).as<DwordList>());
 		if (list) {
-			list.vtable() = CIV3_VTABLE(unit_art_palettes_vtable).addr;
+			list.vtable() = CIV3_VTABLE(unit_art_palettes_vtable);
 			list.array().set(0);
-			list.array().set(direct<crt::operator_new>(c, 0xaf * sizeof(uint32_t)).addr);
+			list.array().set(direct<crt::operator_new>(c, 0xaf * sizeof(uint32_t)).as<uint32_t>());
 			list.capacity() = 0xaf;
 			list.count() = 0;
 		}
-		art_palettes(c).set(list.addr);
+		art_palettes(c).set(list);
 	}
 	if (!art_sheets(c)) {
-		const DwordList list(c, direct<crt::operator_new>(c, sizeof(DwordListLayout)).addr);
+		const DwordList list = DwordList(c, direct<crt::operator_new>(c, sizeof(DwordListLayout)).as<DwordList>());
 		if (list) {
-			list.vtable() = CIV3_VTABLE(unit_art_sheets_vtable).addr;
+			list.vtable() = CIV3_VTABLE(unit_art_sheets_vtable);
 			list.array().set(0);
 			list.capacity() = 0;
 			list.count() = 0;
 		}
-		art_sheets(c).set(list.addr);
+		art_sheets(c).set(list);
 	}
 	// Six empty sheets: the first three pushes inlined, the others the list's push.
 	for (int i = 0; i < 6; ++i) direct<int_vector::push_dword>(c, *art_sheets(c), 0);
 }
 
 void civ3::unit_art::build_dim_tables(Cpu& c) {
-	shade_tables(c).set(direct<crt::operator_new>(c, dim_tables * sizeof(ShadeTableLayout)).addr);
+	shade_tables(c).set(direct<crt::operator_new>(c, dim_tables * sizeof(ShadeTableLayout)).as<ShadeTable>());
 	for (uint32_t t = 0; t < dim_tables; ++t) {
 		// Each step of 8 of a component scaled by (4 + t) / 8. The original
 		// asks jgl's IsRGB565 (slot 0xb4) for each index and value, which
@@ -268,46 +269,47 @@ uint32_t civ3::unit_art::set_up(Cpu& c, UnitArt art, UiRect) {
 }
 
 void civ3::flavors::read_prefs(Cpu& c) {
-	int32_t type = pref(c, ::source_literals::str_flavor_relation_type.ptr().addr, 4);
+	int32_t type = pref(c, ::source_literals::str_flavor_relation_type.ptr(), 4);
 	if (type > 4 || type < 0) type = 4;
 	flavor_relation_type(c) = type;
 	// Percentages, as floats.
 	const auto portion = [](int32_t percent) {
 		return static_cast<float>(static_cast<double>(percent) * ::source_literals::float_0_01.get());
 	};
-	flavor_relation_portion(c) = portion(pref(c, ::source_literals::str_flavor_relation_portion.ptr().addr, 90));
-	flavor_tech_base_portion(c) = portion(pref(c, ::source_literals::str_flavor_tech_base_portion.ptr().addr, 30));
+	flavor_relation_portion(c) = portion(pref(c, ::source_literals::str_flavor_relation_portion.ptr(), 90));
+	flavor_tech_base_portion(c) = portion(pref(c, ::source_literals::str_flavor_tech_base_portion.ptr(), 30));
 }
 
 int32_t civ3::win_main(Cpu& c, uint32_t, uint32_t, gaddr<const char>, int32_t) {
 	bool running = false;
-	const uint32_t lock = platform::process::lock_instance(c, ::source_literals::str_instance_mutex.ptr().addr, running);
+	const uint32_t lock = platform::process::lock_instance(c, civ3::to_platform(::source_literals::str_instance_mutex.ptr()), running);
 	instance_mutex(c) = lock;
 	if (lock && running) {
 		platform::process::unlock_instance(c, lock);
 		return 0;
 	}
-	civ3::direct<civ3::crt::_chmod>(c, gaddr<const char>(::civ3::source_literals::str_conquests_biq.ptr().addr), 0x100);
-	civ3::direct<civ3::crt::_chmod>(c, gaddr<const char>(::civ3::image_strings::conquests_mb_path(c).get()), 0x100);
-	direct<::cpu_info>(c, 0, gaddr<void>(cpu_info_result(c).addr));
-	if (const uint32_t line = platform::process::command_line(c)) read_switches(c, Bytes(c, line).str().data());
+	civ3::direct<civ3::crt::_chmod>(c, ::civ3::source_literals::str_conquests_biq.ptr().as<const char>(), 0x100);
+	civ3::direct<civ3::crt::_chmod>(c, ::civ3::image_strings::conquests_mb_path(c).get(), 0x100);
+	direct<::cpu_info>(c, 0, cpu_info_result(c).ptr());
+	if (const gaddr<const char> line = civ3::from_platform<gaddr<const char>>(platform::process::command_line(c)))
+		read_switches(c, Bytes(c, line).str().data());
 	// The game's random numbers seeded with the time, and the C runtime's.
 	civ3::the_game(c).random().state() = platform::timer::milliseconds(c);
 	civ3::direct<civ3::crt::srand>(c, platform::timer::milliseconds(c));
 	window_defaults_word(c) |= 4;
-	const int32_t mode = pref(c, ::source_literals::str_video_mode.ptr().addr, 0);
-	const int32_t keep_res = pref(c, ::source_literals::str_keep_res.ptr().addr, 0);
-	const int32_t quick_start = pref(c, ::source_literals::str_quick_start.ptr().addr, 0);
-	const int32_t no_sound = pref(c, ::civ3::source_literals::str_no_sound.ptr().addr, 0);
-	const int32_t refresh = pref(c, ::source_literals::str_refresh.ptr().addr, 0);
+	const int32_t mode = pref(c, ::source_literals::str_video_mode.ptr(), 0);
+	const int32_t keep_res = pref(c, ::source_literals::str_keep_res.ptr(), 0);
+	const int32_t quick_start = pref(c, ::source_literals::str_quick_start.ptr(), 0);
+	const int32_t no_sound = pref(c, ::civ3::source_literals::str_no_sound.ptr(), 0);
+	const int32_t refresh = pref(c, ::source_literals::str_refresh.ptr(), 0);
 	// Yumbo's number, a debugging switch [guess].
-	yumbo(c) = pref(c, ::source_literals::str_yumbo.ptr().addr, 0) == 0x38b;
-	const int32_t no_force_feedback = pref(c, ::source_literals::str_no_force_feedback.ptr().addr, 0);
-	ai_patrol(c) = pref(c, ::source_literals::str_no_ai_patrol.ptr().addr, 1) == 0;
+	yumbo(c) = pref(c, ::source_literals::str_yumbo.ptr(), 0) == 0x38b;
+	const int32_t no_force_feedback = pref(c, ::source_literals::str_no_force_feedback.ptr(), 0);
+	ai_patrol(c) = pref(c, ::source_literals::str_no_ai_patrol.ptr(), 1) == 0;
 	civ3::direct<civ3::flavors::read_prefs>(c);
 	civ3::direct<civ3::engine::debug_trace>(c);
-	civ3::direct<prefs::write_int>(c, gaddr<const char>(::civ3::source_literals::str_voice_quality.ptr().addr),
-	                               static_cast<uint32_t>(pref(c, ::civ3::source_literals::str_voice_quality.ptr().addr, 0)), 0);
+	civ3::direct<prefs::write_int>(c, ::civ3::source_literals::str_voice_quality.ptr().as<const char>(),
+	                               static_cast<uint32_t>(pref(c, ::civ3::source_literals::str_voice_quality.ptr(), 0)), 0);
 	Size size{1024, 768};
 	if (keep_res) {
 		if (mode) {
@@ -318,10 +320,10 @@ int32_t civ3::win_main(Cpu& c, uint32_t, uint32_t, gaddr<const char>, int32_t) {
 			size = {bounded(w, 1024), bounded(h, 768)};
 		}
 	}
-	platform::process::debug_output(c, ::civ3::source_literals::str_newline.ptr().addr);
+	platform::process::debug_output(c, civ3::to_platform(::civ3::source_literals::str_newline.ptr()));
 	constexpr uint32_t start_flags = 0x9a87, icon = 0x8b;
-	const uint32_t failed = civ3::direct<civ3::engine::engine_start>(c, ::source_literals::str_jgl_dll.ptr().addr,
-		::source_literals::str_window_title.ptr().addr, start_flags, icon);
+	const uint32_t failed = civ3::direct<civ3::engine::engine_start>(c, ::source_literals::str_jgl_dll.ptr(),
+		::source_literals::str_window_title.ptr(), start_flags, icon);
 	const uint32_t w = static_cast<uint32_t>(size.width), h = static_cast<uint32_t>(size.height);
 	if (!failed) {
 		uint32_t mode_failed;
@@ -329,7 +331,7 @@ int32_t civ3::win_main(Cpu& c, uint32_t, uint32_t, gaddr<const char>, int32_t) {
 		else if (refresh) mode_failed = engine::window_graphics(c)->set_mode_refresh(c, w, h, depth_bits, 0, static_cast<uint32_t>(refresh));
 		else mode_failed = engine::window_graphics(c)->set_mode(c, w, h, depth_bits);
 		if (!mode_failed) {
-			text_palette(c).set(static_palette(c).addr);
+			text_palette(c).set(static_palette(c));
 			// Magenta, the colour key, RGB555's: the original asks jgl's
 			// IsRGB565 (slot 0xb4), which answers 0 (jgl/include/jgl/surface.h,
 			// SurfaceFormat).

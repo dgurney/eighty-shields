@@ -5,7 +5,8 @@
 
 namespace civ3::game {
 
-uint32_t lava_at(rc::Cpu& c, civ3::biq::IntVector v, uint32_t i);
+// The i-th pair of the lava's vector: a pointer to its first int.
+gaddr<int32_t> lava_at(rc::Cpu& c, civ3::biq::IntVector v, uint32_t i);
 
 } // namespace civ3::game
 

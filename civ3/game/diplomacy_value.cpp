@@ -350,14 +350,14 @@ int32_t embargo_value(Cpu& c, Player p, int32_t q, int32_t e) {
 	if (!p.at_war()[u32(e)] || civ3::player(c, u32(q)).at_war()[u32(e)]) return v;
 	const Player enemy = player_at(c, e);
 	for (int32_t g = 0; g < civ3::the_scenario(c).resource_count(); ++g) {
-		const uint32_t good = civ3::the_scenario(c).resources()[u32(g)].addr;
-		if (!civ3::direct<civ3::biq::resource::is_tradable>(c, civ3::biq::Resource(c, good))) continue;
+		const biq::Resource good = civ3::the_scenario(c).resources()[u32(g)];
+		if (!civ3::direct<civ3::biq::resource::is_tradable>(c, good)) continue;
 		if (!civ3::direct<civ3::players::can_import_from>(c, enemy, q, g,
 			true, 0, false))
 			continue;
 		if (civ3::direct<civ3::players::imports_resource>(c, enemy, g)) continue;
-		const uint32_t record = civ3::the_scenario(c).resources()[u32(g)].addr;
-		if (civ3::direct<civ3::biq::resource::is_strategic>(c, civ3::biq::Resource(c, record)))
+		const biq::Resource record = civ3::the_scenario(c).resources()[u32(g)];
+		if (civ3::direct<civ3::biq::resource::is_strategic>(c, record))
 			v = plus(v, direct<strategic_value>(c, enemy, g, true, false));
 		else
 			v = plus(v, direct<luxury_value>(c, enemy, g, true, false));
@@ -469,8 +469,8 @@ int32_t luxury_value(Cpu& c, Player p, int32_t good, bool offered, bool received
 	int32_t luxuries = offered && !received ? 1 : 0;
 	for (int32_t g = 0; g < civ3::the_scenario(c).resource_count(); ++g) {
 		if (!civ3::direct<civ3::players::imports_resource>(c, p, g)) continue;
-		const uint32_t record = civ3::the_scenario(c).resources()[u32(g)].addr;
-		if (civ3::direct<civ3::biq::resource::is_luxury>(c, civ3::biq::Resource(c, record)) && luxuries < luxury_most) ++luxuries;
+		const biq::Resource record = civ3::the_scenario(c).resources()[u32(g)];
+		if (civ3::direct<civ3::biq::resource::is_luxury>(c, record) && luxuries < luxury_most) ++luxuries;
 	}
 	int32_t markets = 0;
 	const IdList cities = the_city_list(c);
@@ -522,9 +522,9 @@ int32_t city_value(Cpu& c, Player p, int32_t id) {
 		const Tile tile = direct_at<map::tile>(c, depth, map, static_cast<int32_t>(tile_index(map, x, y)));
 		const int32_t resource = static_cast<int32_t>(tile.get_resource_at(c, depth));
 		if (resource == -1) continue;
-		const uint32_t record = civ3::the_scenario(c).resources()[u32(resource)].addr;
+		const biq::Resource record = civ3::the_scenario(c).resources()[u32(resource)];
 		if (civ3::direct_at<civ3::biq::resource::is_tradable>(c, depth,
-			civ3::biq::Resource(c, record))) v = plus(v, city_resource);
+			record)) v = plus(v, city_resource);
 	}
 	for (int32_t b = 0; b < civ3::the_scenario(c).building_count(); ++b) {
 		if ((civ3::the_scenario(c).buildings()[u32(b)].characteristics() & building_flag_4) != building_flag_4)
@@ -565,7 +565,7 @@ int32_t unit_value(Cpu& c, Player p, int32_t id) {
 // largest within it, or with `over` the smallest above it where none is
 // within; it goes to *tech and its value is added to *have.
 void tech_to_make_up(Cpu& c, Player p, int32_t q, gaddr<int32_t> tech, gaddr<int32_t> have, gaddr<int32_t> want, bool over) {
-	if (!tech.addr || !have.addr || !want.addr) return;
+	if (!tech || !have || !want) return;
 	if (civ3::deref(c, have) >= civ3::deref(c, want)) return;
 	int32_t best = 0, found = -1;
 	const Player other = player_at(c, q);
@@ -612,20 +612,20 @@ int32_t third_of_relation_3(Cpu& c, Player p, int32_t other) {
 // value of what it gives is adjusted by random_adjust and by_attitude
 // without peace. *shortfall and *lasting_shortfall take what its side is
 // short of in all and in lasting items.
-int32_t consider_trade(Cpu& c, Player p, gaddr<TripleList> theirs, gaddr<TripleList> ours, int32_t q, uint32_t random_adjust,
+int32_t consider_trade(Cpu& c, Player p, TripleList theirs, TripleList ours, int32_t q, uint32_t random_adjust,
                        uint32_t by_attitude_flag, bool unchecked, bool no_city_gift, gaddr<int32_t> shortfall,
                        gaddr<int32_t> lasting_shortfall, gaddr<int32_t> third) {
 	for (const gaddr<int32_t>& out : {shortfall, lasting_shortfall, third})
-		if (out.addr) civ3::deref(c, out) = 0;
-	if (!theirs.addr || !ours.addr) return answer_far;
+		if (out) civ3::deref(c, out) = 0;
+	if (!theirs || !ours) return answer_far;
 	bool refuse = false, peace = false, pact_or_alliance = false, city = false, passage = false;
 	bool world_map = false, territory_map = false, their_world_map = false, their_territory_map = false;
 	bool gold_turn = false, their_gold_turn = false, gold_once = false, their_gold_once = false;
 	int32_t got = 0, got_lasting = 0;
 	const Player other = player_at(c, q);
 	const auto spare = [&](int32_t g) { return p.spare_resources()[u32(g)].get() != 0; };
-	for (uint32_t node = TripleList{c, theirs.addr}.head().get(); node; node = TripleNode{c, node}.next().get()) {
-		const TripleNode n{c, node};
+	for (TripleNode node = *theirs.head(); node; node = *node.next()) {
+		const TripleNode n = node;
 		const int32_t kind = n.item()[0], sub = n.item()[1], amount = n.item()[2];
 		int32_t v = 0;
 		switch (kind) {
@@ -694,8 +694,8 @@ int32_t consider_trade(Cpu& c, Player p, gaddr<TripleList> theirs, gaddr<TripleL
 		got = plus(got, v);
 	}
 	int32_t given = 0, given_lasting = 0;
-	for (uint32_t node = TripleList{c, ours.addr}.head().get(); node; node = TripleNode{c, node}.next().get()) {
-		const TripleNode n{c, node};
+	for (TripleNode node = *ours.head(); node; node = *node.next()) {
+		const TripleNode n = node;
 		const int32_t kind = n.item()[0], sub = n.item()[1], amount = n.item()[2];
 		int32_t v = 0;
 		switch (kind) {
@@ -788,7 +788,7 @@ int32_t consider_trade(Cpu& c, Player p, gaddr<TripleList> theirs, gaddr<TripleL
 	int32_t answer = answer_refused;
 	int32_t wanted = given;
 	const auto name_third = [&](int32_t j, int32_t a) {
-		if (third.addr) civ3::deref(c, third) = j;
+		if (third) civ3::deref(c, third) = j;
 		answer = a;
 	};
 	[&] {
@@ -806,7 +806,7 @@ int32_t consider_trade(Cpu& c, Player p, gaddr<TripleList> theirs, gaddr<TripleL
 		}
 		if (city) {
 			if (peace) {
-				const bool many = u32(TripleList{c, theirs.addr}.count()) > 1 && u32(TripleList{c, ours.addr}.count()) > 1;
+				const bool many = u32(theirs.count()) > 1 && u32(ours.count()) > 1;
 				if (many || !p.at_war()[u32(q)]) return;
 			} else if (wanted > 0 || no_city_gift) {
 				return;
@@ -831,8 +831,8 @@ int32_t consider_trade(Cpu& c, Player p, gaddr<TripleList> theirs, gaddr<TripleL
 			}
 		}
 	}();
-	if (shortfall.addr) civ3::deref(c, shortfall) = minus(got, wanted);
-	if (lasting_shortfall.addr) civ3::deref(c, lasting_shortfall) = minus(got_lasting, given_lasting);
+	if (shortfall) civ3::deref(c, shortfall) = minus(got, wanted);
+	if (lasting_shortfall) civ3::deref(c, lasting_shortfall) = minus(got_lasting, given_lasting);
 	return answer;
 }
 

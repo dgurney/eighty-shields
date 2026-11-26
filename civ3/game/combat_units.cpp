@@ -74,7 +74,7 @@ int32_t strength(Cpu& c, uint32_t depth, const Unit& u, bool attacking) {
 	const int32_t hp = hit_points_left(c, depth, u);
 	if (attacking) return times(civ3::direct_at<civ3::units::attack_strength>(c, depth, u), clamped(hp));
 	int32_t fortified = 0;
-	const Unit in{c, civ3::direct_at<civ3::id_list::object>(c, depth, civ3::the_unit_list(c), u.container())};
+	const Unit in(c, civ3::direct_at<civ3::id_list::object>(c, depth, civ3::the_unit_list(c), u.container()).as<Unit>());
 	if (in && civ3::direct_at<civ3::units::has_ability>(c, depth, in, UnitType::army)) {
 		fortified = civ3::direct_at<civ3::units::fortification_bonus>(c, depth,
 			in);
@@ -148,10 +148,10 @@ Unit army_fighter(rc::Cpu& c, Unit u, int32_t damage, uint32_t attacking) {
 	// Its units, and those they carry.
 	int32_t members = 0;
 	for (auto slot = civ3::direct_at<civ3::map::first_unit_at>(c, depth, u.x().get(),
-		u.y().get(), count_slot.addr);
+		u.y().get(), count_slot.ptr());
 	     slot != -1; slot = direct_at<tile_units::get>(c, depth, the_tile_units(c), count_slot.get(),
 	                                                   count_slot.ptr())) {
-		const Unit v{c, direct_at<id_list::object>(c, depth, units, slot)};
+		const Unit v(c, direct_at<id_list::object>(c, depth, units, slot).as<Unit>());
 		if (v && v.container() == u.id())
 			members = plus(members, plus(civ3::direct_at<civ3::units::carried_count>(c, depth,
 				v), 1));
@@ -166,7 +166,8 @@ Unit army_fighter(rc::Cpu& c, Unit u, int32_t damage, uint32_t attacking) {
 		share = plus(share, 1);
 	}
 	int32_t left = plus(damage, -clamped(hit_points_left(c, depth, u)));
-	if (members <= 0) return Unit{c, attacking};
+	// The original's result here is the flag it was given, left in eax.
+	if (members <= 0) return civ3::Word(attacking).view<Unit>(c);
 
 	const bool attack = static_cast<uint8_t>(attacking) != 0;
 	Unit last{c, 0}, best{c, 0};
@@ -180,7 +181,7 @@ Unit army_fighter(rc::Cpu& c, Unit u, int32_t damage, uint32_t attacking) {
 		                   : -1;
 		for (; slot != -1; slot = s.after()) {
 			const Unit v = find_unit(units, slot);
-			if (!v || v.container() != u.id() || v.addr == last.addr) continue;
+			if (!v || v.container() != u.id() || v == last) continue;
 			const int32_t v_strength = strength(c, depth, v, attack);
 			if (last && prefers(c, depth, attack, v, v_strength, last, last_strength)) continue;
 			if (prefers(c, depth, attack, v, v_strength, best, best_strength)) {
@@ -212,7 +213,7 @@ bool retreat(rc::Cpu& c, Unit u, int32_t direction) {
 		x = direct<map::wrap_x>(c, the_map(c), plus(u.x(), step_x));
 		y = direct<map::wrap_y>(c, the_map(c), plus(u.y(), step_y));
 		if (!is_water(c, tile_there(c, x, y)) &&
-		    !static_cast<uint8_t>(::civ3::Tile(c, tile_there(c, x, y).addr).has_goody_hut(c, 0)) &&
+		    !static_cast<uint8_t>(tile_there(c, x, y).has_goody_hut(c, 0)) &&
 		    direct<can_pass_between>(c, u, u.x(), u.y(), x, y, false) == 0) {
 			const int32_t holder = direct<map::holder_at>(c, x, y, -1, true);
 			if (holder == -1 || holder == u.owner()) {

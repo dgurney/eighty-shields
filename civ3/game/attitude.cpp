@@ -102,7 +102,7 @@ civ3::biq::Civilization civilization(const Cpu& c, int32_t race) {
 	return civ3::the_scenario(c).civilizations()[u32(race)];
 }
 int32_t aggression(Cpu& c, int32_t race) {
-	return static_cast<int32_t>(::civ3::biq::Civilization(c, civilization(c, race).addr).effective_aggression(c));
+	return static_cast<int32_t>(civilization(c, race).effective_aggression(c));
 }
 int32_t draw(Cpu& c, int32_t limit) {
 	return civ3::direct<civ3::random::draw>(c, civ3::the_game(c).random(), u32(limit)) & 0xFFFF;
@@ -331,7 +331,7 @@ int32_t war_target_value(Cpu& c, Player p, int32_t other) {
 	                                       u32(civ3::player(c, u32(other)).unknown_24()) - u32(rank_top)),
 	                  2);
 	// The other's city nearest its capital: the closer, the better.
-	if (const City capital{c, the_city_list(c).object(p.capital())}) {
+	if (const City capital{c, the_city_list(c).object(p.capital()).as<City>()}) {
 		const Map map = the_map(c);
 		const int32_t index = static_cast<int32_t>(
 			(u32(times(map.width() >> 1, int32_t{capital.y()}))

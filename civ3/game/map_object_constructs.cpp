@@ -34,9 +34,9 @@ MapBuilding construct(rc::Cpu& c, MapBuilding building, uint32_t depth, civ3::Vt
                       const civ3::SavedRange<MapBuilding>& block) {
 	const DataIO io = building.io();
 	civ3::direct_at<civ3::engine::dataio_construct>(c, depth, io);
-	building.item_vtable() = CIV3_VTABLE(list_item_vtable).addr;
-	io.vtable() = vtable.addr;
-	building.item_vtable() = item_vtable.addr;
+	building.item_vtable() = CIV3_VTABLE(list_item_vtable);
+	io.vtable() = vtable;
+	building.item_vtable() = item_vtable;
 	io.fourcc() = civ3::record_code(reinterpret_cast<const uint8_t*>(fourcc), true);
 	io.set_block(c, building, block);
 	return building;

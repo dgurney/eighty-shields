@@ -43,7 +43,7 @@ struct Citizen : View<Citizen, CitizenLayout> {
 
 namespace citizen {
 
-uint32_t construct(rc::Cpu& c, Citizen z);
+Citizen construct(rc::Cpu& c, Citizen z);
 int32_t read(rc::Cpu& c, Citizen z, gaddr<CrtFile> file);
 
 // write(file): the record's length and fields (writer.h), as its reader

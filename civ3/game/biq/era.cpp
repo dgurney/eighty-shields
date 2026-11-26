@@ -18,7 +18,7 @@ civ3::gaddr<char> civ3::biq::researcher_name(rc::Cpu& c, Scenario s, uint32_t in
 	const uint16_t count = static_cast<uint16_t>(era.researcher_name_count().get());
 	uint32_t pick = 0;
 	if (count) pick = static_cast<uint32_t>(static_cast<int32_t>(civ3::direct<civ3::crt::rand>(c)) % count) & 0xffff;
-	return gaddr<char>(era.researcher_names()[pick].addr);
+	return era.researcher_names()[pick].ptr().as<char>();
 }
 
 // clear_researchers(): none used, each name empty (its first byte cleared).
@@ -26,13 +26,13 @@ civ3::gaddr<char> civ3::biq::researcher_name(rc::Cpu& c, Scenario s, uint32_t in
 civ3::gaddr<char> civ3::biq::era::clear_researchers(rc::Cpu&, Era r) {
 	r.researcher_name_count() = 0;
 	for (uint32_t k = 0; k < 5; ++k) r.researcher_names()[k].bytes()[0] = 0;
-	return gaddr<char>(r.researcher_names().addr + elem_size<decltype(r.researcher_names())>);
+	return (civ3::bytes_of(r.researcher_names()) + elem_size<decltype(r.researcher_names())>).ptr<char>();
 }
 
 // The record reader (civ3/include/civ3/game/biq/reader.h): the names alone,
 // then the counts as one group. Returns fseek's result.
 int32_t civ3::biq::era::read(rc::Cpu& c, Era r, gaddr<CrtFile> file) {
-	RecordReader in(c, file, r.unread().addr);
+	RecordReader in(c, file, r.unread().ptr());
 	in.read_length();
 	in.field(r.name());
 	in.field(r.civilopedia_entry());

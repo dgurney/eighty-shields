@@ -7,6 +7,7 @@
 #include "civ3/ui/scenario_art.h"
 #include "civ3/game/player.h"
 #include "civ3/guest/native.h"
+#include "civ3/guest/word.h"
 
 namespace civ3::game {
 
@@ -26,17 +27,17 @@ TripleNode triple_node_delete(rc::Cpu& c, TripleNode self, uint32_t flags);
 TripleList triple_list_delete(rc::Cpu& c, TripleList self, uint32_t flags);
 
 Date date_construct_turn(rc::Cpu& c, Date self, int32_t turn);
-uint32_t game_base_destruct(rc::Cpu& c, Game self);
-uint32_t game_destruct(rc::Cpu& c, Game self);
+civ3::Word game_base_destruct(rc::Cpu& c, Game self);
+civ3::Word game_destruct(rc::Cpu& c, Game self);
 Game game_base_delete(rc::Cpu& c, Game self, uint32_t flags);
 Game game_delete(rc::Cpu& c, Game self, uint32_t flags);
 Espionage espionage_construct(rc::Cpu& c, Espionage self, int32_t kind);
 
 
 uint32_t citizen_destruct(rc::Cpu& c, Citizen self);
-uint32_t city_buildings_destruct(rc::Cpu& c, CityBuildings self);
+civ3::Word city_buildings_destruct(rc::Cpu& c, CityBuildings self);
 uint32_t city_population_record_size(rc::Cpu& c, civ3::CityPopulation p);
-uint32_t city_population_write(rc::Cpu& c, civ3::CityPopulation p, uint32_t bytes);
+uint32_t city_population_write(rc::Cpu& c, civ3::CityPopulation p, gaddr<void> bytes);
 void city_list_destroy(rc::Cpu& c);
 void colony_list_destroy(rc::Cpu& c);
 void airbase_list_destroy(rc::Cpu& c);
@@ -47,14 +48,14 @@ void unit_list_destroy(rc::Cpu& c);
 void tile_units_destroy(rc::Cpu& c);
 void players_destroy(rc::Cpu& c);
 void cursor_sprites_destroy(rc::Cpu& c);
-uint32_t game_destroy(rc::Cpu& c);
+civ3::Word game_destroy(rc::Cpu& c);
 uint32_t opengl_renderer_destroy(rc::Cpu& c);
-uint32_t player_hash_destruct(rc::Cpu& c, PlayerHash self);
+civ3::Word player_hash_destruct(rc::Cpu& c, PlayerHash self);
 CitizenArt citizen_art_construct(rc::Cpu& c, CitizenArt self);
 void citizen_art_destruct(rc::Cpu& c, CitizenArt self);
 uint32_t citizen_art_destroy(rc::Cpu& c);
-uint32_t city_base_destruct(rc::Cpu& c, civ3::City city);
-uint32_t city_destruct(rc::Cpu& c, civ3::City city);
+civ3::Word city_base_destruct(rc::Cpu& c, civ3::City city);
+civ3::Word city_destruct(rc::Cpu& c, civ3::City city);
 
 Citizen citizen_delete(rc::Cpu& c, Citizen self, uint32_t flags);
 CityBuildings city_buildings_delete(rc::Cpu& c, CityBuildings self, uint32_t flags);
@@ -70,10 +71,10 @@ City city_delete(rc::Cpu& c, City self, uint32_t flags);
 uint32_t city_population_destruct(rc::Cpu& c, CityPopulation self);
 uint32_t culture_destruct(rc::Cpu& c, Culture self);
 uint32_t espionage_destruct(rc::Cpu& c, Espionage self);
-uint32_t citizen_item_delete(rc::Cpu& c, IdItem part, uint32_t flags);
-uint32_t city_item_delete(rc::Cpu& c, IdItem part, uint32_t flags);
-uint32_t campaign_screen_part_delete(rc::Cpu& c, Surface part, uint32_t flags);
-uint32_t unit_item_delete(rc::Cpu& c, IdItem part, int32_t flags);
+Citizen citizen_item_delete(rc::Cpu& c, IdItem part, uint32_t flags);
+City city_item_delete(rc::Cpu& c, IdItem part, uint32_t flags);
+CampaignScreen campaign_screen_part_delete(rc::Cpu& c, Surface part, uint32_t flags);
+Unit unit_item_delete(rc::Cpu& c, IdItem part, int32_t flags);
 PlayerHash player_hash_base_delete(rc::Cpu& c, PlayerHash self, uint32_t flags);
 uint32_t player_hash_too_full(rc::Cpu&, PlayerHash self);
 uint32_t player_hash_too_sparse(rc::Cpu&, PlayerHash self);

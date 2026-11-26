@@ -139,8 +139,8 @@ void read_lists(Cpu& c, const civ3::Array<TripleList, list_count>& lists, const 
 
 // The class's constructor: the base's, and its vtable.
 civ3::Player civ3::game::player_construct(rc::Cpu& c, const civ3::Player p) {
-	civ3::direct<civ3::game::player_base_construct>(c, civ3::Player(c, p.addr));
-	p.io().vtable() = CIV3_VTABLE(player_vtable).addr;
+	civ3::direct<civ3::game::player_base_construct>(c, p);
+	p.io().vtable() = CIV3_VTABLE(player_vtable);
 	return p;
 }
 CIV3_ADAPTER(player_construct, civ3::game::player_construct);
@@ -151,20 +151,20 @@ CIV3_ADAPTER(player_construct, civ3::game::player_construct);
 // original's order. Most of the object it leaves as it is: the players are
 // static, so zero.
 civ3::Player civ3::game::player_base_construct(rc::Cpu& c, const civ3::Player p) {
-	civ3::direct<civ3::engine::dataio_construct>(c, civ3::DataIO(c, p.addr));
+	civ3::direct<civ3::engine::dataio_construct>(c, p.as<civ3::DataIO>());
 	p.tech_acquired_pending() = 0;
 	p.tech_acquired_first_source().bytes()[0] = 0;
 	p.tech_acquired_second_source().bytes()[0] = 0;
 	p.acquired_tech() = -1;
 	const auto lists = [&](const civ3::Array<TripleList, list_count>& l) {
-		civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, l.addr, sizeof(civ3::TripleListLayout), list_count,
-		                                                        civ3::code_of<&civ3::triple_list::construct>().addr,
-		                                                        civ3::code_of<&civ3::triple_list::destruct>().addr);
+		civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, l.ptr(), sizeof(civ3::TripleListLayout), list_count,
+		                                                        civ3::code_of<&civ3::triple_list::construct>(),
+		                                                        civ3::code_of<&civ3::triple_list::destruct>());
 	};
 	lists(p.lists());
 	const civ3::Culture culture = p.culture();
-	civ3::direct<civ3::engine::dataio_construct>(c, civ3::DataIO(c, culture.addr));
-	culture.io().vtable() = CIV3_VTABLE(culture_vtable).addr;
+	civ3::direct<civ3::engine::dataio_construct>(c, culture.as<civ3::DataIO>());
+	culture.io().vtable() = CIV3_VTABLE(culture_vtable);
 	culture.level() = 0;
 	culture.total() = 0;
 	culture.per_turn() = 0;
@@ -172,14 +172,14 @@ civ3::Player civ3::game::player_base_construct(rc::Cpu& c, const civ3::Player p)
 	culture.io().fourcc() =
 		civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_cult.get()), true);
 	culture.io().set_block(c, culture, CIV3_SAVED(civ3::Culture, level, owner));
-	constexpr uint32_t kind_vtables[2] = {CIV3_VTABLE(espionage_vtable_1).addr, CIV3_VTABLE(espionage_vtable_2).addr};
+	const civ3::Vtable kind_vtables[2] = {CIV3_VTABLE(espionage_vtable_1), CIV3_VTABLE(espionage_vtable_2)};
 	for (uint32_t k = 0; k < 2; ++k) {
 		const civ3::Espionage e = p.espionage()[k];
 		civ3::direct<civ3::game::espionage_construct>(c, e, static_cast<int32_t>(k + 1));
 		e.io().vtable() = kind_vtables[k];
 	}
 	const civ3::Ring ring = p.research_goals();
-	ring.vtable() = CIV3_VTABLE(ring_vtable).addr;
+	ring.vtable() = CIV3_VTABLE(ring_vtable);
 	ring.start() = 0;
 	ring.count() = 0;
 	ring.changed() = 0;
@@ -189,9 +189,9 @@ civ3::Player civ3::game::player_base_construct(rc::Cpu& c, const civ3::Player p)
 	hash.count() = 0;
 	hash.bucket_count() = 0;
 	hash.buckets() = 0;
-	hash.vtable() = CIV3_VTABLE(player_hash_vtable).addr;
+	hash.vtable() = CIV3_VTABLE(player_hash_vtable);
 	hash.mask() = 0x1f;
-	p.io().vtable() = CIV3_VTABLE(player_base_vtable).addr;
+	p.io().vtable() = CIV3_VTABLE(player_base_vtable);
 	p.io().fourcc() =
 		civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_lead.get()), true);
 	ring.start() = 0;
@@ -242,7 +242,7 @@ CIV3_ADAPTER(player_base_construct, civ3::game::player_base_construct);
 // The record's bytes: the DataIO's record and what follows it.
 uint32_t civ3::game::player_record_size(rc::Cpu& c, const civ3::Player p) {
 	p.io().set_block(c, p, block);
-	uint32_t total = civ3::direct<civ3::engine::dataio_record_size>(c, civ3::DataIO(c, p.addr));
+	uint32_t total = civ3::direct<civ3::engine::dataio_record_size>(c, p.as<civ3::DataIO>());
 	total = lists_size(p.lists(), total);
 	if (p.arrays_allocated()) {
 		if (const uint32_t n = static_cast<uint32_t>(building_count(c))) {
@@ -287,15 +287,15 @@ uint32_t civ3::game::player_write(rc::Cpu& c, const civ3::Player p, gaddr<void> 
 	const Bytes buffer(c, bytes);
 	p.record_version() = Player::current_record_version;
 	p.io().set_block(c, p, block);
-	uint32_t offset = civ3::direct<civ3::engine::dataio_write>(c, civ3::DataIO(c, p.addr), bytes.addr);
+	uint32_t offset = civ3::direct<civ3::engine::dataio_write>(c, p.as<civ3::DataIO>(), bytes);
 	if (!offset) return 0;
 	write_lists(p.lists(), buffer, offset);
-	const auto copy = [&](uint32_t from, uint32_t n) {
+	const auto copy = [&](gaddr<const void> from, uint32_t n) {
 		if (!from) return;
 		(buffer + offset).copy_forward(c, Bytes(c, from), n);
 		offset += n;
 	};
-	const auto copy_landmass = [&](uint32_t from) {
+	const auto copy_landmass = [&](gaddr<int32_t> from) {
 		if (!from) return;
 		(buffer + offset).copy_dwords_forward(c, Bytes(c, from), static_cast<uint32_t>(p.landmass_count().get()));
 		offset += 4 * static_cast<uint32_t>(p.landmass_count().get());
@@ -304,7 +304,7 @@ uint32_t civ3::game::player_write(rc::Cpu& c, const civ3::Player p, gaddr<void> 
 		copy(p.building_counts().get(), 2 * static_cast<uint32_t>(building_count(c)));
 		copy(p.improvements_ordered().get(), 2 * static_cast<uint32_t>(building_count(c)));
 		copy(p.improvement_weights().get(), 2 * static_cast<uint32_t>(building_count(c)));
-		if (const uint32_t a = p.small_wonder_cities().get()) {
+		if (const gaddr<int32_t> a = p.small_wonder_cities().get()) {
 			const uint32_t n = static_cast<uint32_t>(building_count(c));
 			(buffer + offset).copy_dwords_forward(c, Bytes(c, a), n);
 			offset += 4 * n;
@@ -372,23 +372,23 @@ uint32_t civ3::game::player_read(rc::Cpu& c, const civ3::Player p, gaddr<void> b
 	uint32_t offset;
 	if (civ3::save_minor(c) == 0) {
 		p.io().set_block(c, p, oldest_block);
-		if (!civ3::direct<civ3::engine::dataio_read>(c, civ3::DataIO(c, p.addr), bytes.addr)) return 0;
-		offset = civ3::direct<civ3::engine::dataio_record_size>(c, civ3::DataIO(c, p.addr));
+		if (!civ3::direct<civ3::engine::dataio_read>(c, p.as<civ3::DataIO>(), bytes)) return 0;
+		offset = civ3::direct<civ3::engine::dataio_record_size>(c, p.as<civ3::DataIO>());
 		// The two runs, which the original copies by the block's size.
 		for (const civ3::SavedRange<Player>& run : oldest_runs) {
 			p.io().set_block(c, p, run);
-			civ3::copy_saved(c, p, run, (buffer + offset).ptr().addr, civ3::direct<civ3::engine::dataio_size>(c,
-				civ3::DataIO(c, p.addr)));
-			offset += civ3::direct<civ3::engine::dataio_size>(c, civ3::DataIO(c, p.addr));
+			civ3::copy_saved(c, p, run, (buffer + offset).ptr(), civ3::direct<civ3::engine::dataio_size>(c,
+				p.as<civ3::DataIO>()));
+			offset += civ3::direct<civ3::engine::dataio_size>(c, p.as<civ3::DataIO>());
 		}
 	} else {
 		p.io().set_block(c, p, civ3::save_major(c) < first_major_with_full_block ? short_block : block);
-		offset = civ3::direct<civ3::engine::dataio_read>(c, civ3::DataIO(c, p.addr), bytes.addr);
+		offset = civ3::direct<civ3::engine::dataio_read>(c, p.as<civ3::DataIO>(), bytes);
 		if (!offset) return 0;
 	}
 	for (uint32_t k = 0; k < list_count; ++k) clear_list(c, p.lists()[k]);
 	read_lists(c, p.lists(), buffer, offset);
-	const auto copy = [&](uint32_t to, uint32_t n) {
+	const auto copy = [&](gaddr<void> to, uint32_t n) {
 		if (!to) return;
 		Bytes(c, to).copy_forward(c, buffer + offset, n);
 		offset += n;
@@ -401,7 +401,7 @@ uint32_t civ3::game::player_read(rc::Cpu& c, const civ3::Player p, gaddr<void> b
 			copy(p.building_counts().get(), 2 * static_cast<uint32_t>(building_count(c)));
 			copy(p.improvements_ordered().get(), 2 * static_cast<uint32_t>(building_count(c)));
 			copy(p.improvement_weights().get(), 2 * static_cast<uint32_t>(building_count(c)));
-			if (const uint32_t a = p.small_wonder_cities().get()) {
+			if (const gaddr<int32_t> a = p.small_wonder_cities().get()) {
 				Bytes(c, a).copy_dwords_forward(c, buffer + offset, static_cast<uint32_t>(building_count(c)));
 				offset += 4 * static_cast<uint32_t>(building_count(c));
 			}
@@ -433,13 +433,13 @@ uint32_t civ3::game::player_read(rc::Cpu& c, const civ3::Player p, gaddr<void> b
 		}
 	}
 	const int32_t landmasses = p.landmass_count();
-	civ3::direct<civ3::players::free_landmass_arrays>(c, civ3::Player(c, p.addr));
+	civ3::direct<civ3::players::free_landmass_arrays>(c, p);
 	p.landmass_count() = landmasses;
 	if (landmasses) {
 		const uint32_t size = 4 * static_cast<uint32_t>(landmasses);
 		for (const civ3::Ptr<civ3::Field<int32_t>>& array :
 		     {p.unknown_1600(), p.unknown_1604(), p.unknown_1608(), p.unknown_160c(), p.cities_on_landmass()})
-			array.set(civ3::direct<civ3::crt::operator_new>(c, size).addr);
+			array.set(civ3::direct<civ3::crt::operator_new>(c, size).as<int32_t>());
 	}
 	for (int32_t i = 0; i < landmasses; ++i) {
 		const uint32_t index = static_cast<uint32_t>(i);
@@ -451,7 +451,7 @@ uint32_t civ3::game::player_read(rc::Cpu& c, const civ3::Player p, gaddr<void> b
 	}
 	if (const int32_t n = p.landmass_count(); n) {
 		uint32_t count = static_cast<uint32_t>(n);
-		const auto read_array = [&](uint32_t a) {
+		const auto read_array = [&](gaddr<int32_t> a) {
 			if (!a) return;
 			Bytes(c, a).copy_dwords_forward(c, buffer + offset, count);
 			count = static_cast<uint32_t>(p.landmass_count().get());
@@ -518,8 +518,8 @@ civ3::Ring civ3::rings::delete_with(rc::Cpu& c, Ring ring, uint32_t flags) {
 	ring.start() = 0;
 	ring.count() = 0;
 	ring.changed() = 0;
-	ring.vtable() = CIV3_VTABLE(ring_vtable).addr;
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(ring.addr));
+	ring.vtable() = CIV3_VTABLE(ring_vtable);
+	if (flags & 1) direct<crt::operator_delete>(c, ring.ptr());
 	return ring;
 }
 

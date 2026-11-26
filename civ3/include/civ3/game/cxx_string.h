@@ -28,7 +28,7 @@ struct CxxString : View<CxxString, CxxStringLayout> {
 };
 
 namespace cxx_string {
-uint32_t assign(rc::Cpu& c, CxxString s, CxxString from, uint32_t at, uint32_t size);
+CxxString assign(rc::Cpu& c, CxxString s, CxxString from, uint32_t at, uint32_t size);
 void tidy(rc::Cpu& c, CxxString s, uint32_t built);
 uint32_t grow(rc::Cpu& c, CxxString s, uint32_t size, uint32_t trim);
 }

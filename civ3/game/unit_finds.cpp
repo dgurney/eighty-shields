@@ -189,7 +189,7 @@ Tile tile_there(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
 }
 bool on_map(const Map& m, int32_t x, int32_t y) { return x >= 0 && x < m.width() && y >= 0 && y < m.height(); }
 
-void text_param(Cpu& c, uint32_t depth, uint32_t index, uint32_t text) {
+void text_param(Cpu& c, uint32_t depth, uint32_t index, civ3::gaddr<char> text) {
 	civ3::direct_at<civ3::engine::text_param_string>(c, depth, index, text, static_cast<int32_t>(none),
 		static_cast<int32_t>(none));
 }
@@ -276,14 +276,14 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(0x1c);
 	const Map map = the_map(c);
 	const auto again = [&] { kind = civ3::direct<civ3::players::hut_kind>(c,
-		civ3::Player(c, p.addr)); };
+		p); };
 	// List initialization takes the player's id before the tribe draw.
 	struct Message {
 		MainScreen screen;
 		int32_t player;
 		int32_t tribe;
 		int32_t outcome;
-		std::optional<uint32_t> value{};
+		std::optional<civ3::Word> value{};
 	};
 	const auto message = [&](const Message& m) {
 		if (m.value)
@@ -311,9 +311,9 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 			if (resource != -1) {
 				tile_there(c, depth, x, y).set_resource_at(c, depth, resource);
 				const int32_t r = civ3::the_scenario(c).rules().default_money_resource();
-				const uint32_t count = static_cast<uint32_t>(civ3::direct_at<civ3::map::resource_count>(c, depth, civ3::Map(c, map.addr),
+				const uint32_t count = static_cast<uint32_t>(civ3::direct_at<civ3::map::resource_count>(c, depth, map,
 					r));
-				civ3::direct_at<civ3::map::set_resource_count>(c, depth, civ3::Map(c, map.addr), r,
+				civ3::direct_at<civ3::map::set_resource_count>(c, depth, map, r,
 					static_cast<int32_t>(count + 1));
 			}
 			sound(c, depth, p, sound_gold);
@@ -340,17 +340,17 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 			if (!has_trait(c, depth, p, trait_2) || p.city_count() > cities_each(c, depth) ||
 			    civ3::map::nearest_city_distance(c) < city_unknown_least || p.city_count() == 0 ||
 			    !static_cast<uint32_t>(civ3::direct<civ3::ai::city_site_value>(c, civ3::the_game(c), static_cast<int32_t>(at),
-					static_cast<int32_t>(up), p.id(), false, 0)) ||
+					static_cast<int32_t>(up), p.id(), false, nullptr)) ||
 			    the_game(c).flags() & no_hut_cities) {
 				again();
 				break;
 			}
-			const City made = direct_at<create_city>(c, depth, p, x, y, -1, -1, gaddr<const char>(0), true);
+			const City made = direct_at<create_city>(c, depth, p, x, y, -1, -1, gaddr<const char>(nullptr), true);
 			if (multiplayer(c, depth)) {
 				direct_at<net::send_city>(c, depth, the_mp_object(c), made.id(), 0);
 				if (int32_t{made.owner()} == screen_player(c)) {
 					direct_at<net::send_city_owner>(c, depth, the_mp_object(c), made.id(), screen_player(c));
-					direct_at<net::send_city_name>(c, depth, the_mp_object(c), made, made.name().addr);
+					direct_at<net::send_city_name>(c, depth, the_mp_object(c), made, made.name().ptr());
 				}
 			}
 			if (!made) {
@@ -358,7 +358,7 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 				break;
 			}
 			if (the_game(c).turn() > late_turn)
-				civ3::direct_at<civ3::cities::add_population>(c, depth, civ3::City(c, made.addr),
+				civ3::direct_at<civ3::cities::add_population>(c, depth, made,
 					draw(c, depth, people_draw), static_cast<int32_t>(none));
 			if (on_screen(c, depth, x, y) && screen_explored(c, depth, x, y))
 				civ3::direct_at<civ3::ui::main_screen_draw_tile>(c, depth,
@@ -376,9 +376,9 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 				again();
 				break;
 			}
-			const auto made = civ3::direct_at<civ3::players::spawn_unit>(c, depth, civ3::Player(c, p.addr),
+			const auto made = civ3::direct_at<civ3::players::spawn_unit>(c, depth, p,
 				civ3::the_scenario(c).rules().start_unit_1(), static_cast<int32_t>(at), static_cast<int32_t>(up),
-				static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none)).addr;
+				static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 			if (!made) {
 				again();
 				break;
@@ -386,7 +386,7 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 			sound(c, depth, p, sound_hut);
 			const int32_t type = civ3::the_scenario(c).rules().start_unit_1();
 			const int32_t tribe = hut_tribe(c, depth, p);
-			message({the_main_screen(c), p.id(), tribe, settler, type_of(c, type).name().addr});
+			message({the_main_screen(c), p.id(), tribe, settler, type_of(c, type).name().ptr()});
 			break;
 		}
 		case unit: {
@@ -395,16 +395,16 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 				again();
 				break;
 			}
-			const Unit made{c, civ3::direct_at<civ3::players::spawn_unit>(c, depth, civ3::Player(c, p.addr), type,
+			const Unit made = civ3::direct_at<civ3::players::spawn_unit>(c, depth, p, type,
 				static_cast<int32_t>(at), static_cast<int32_t>(up), static_cast<int32_t>(none),
-				static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none)).addr};
+				static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 			if (!made) {
 				again();
 				break;
 			}
 			made.experience() = 0;
 			sound(c, depth, p, sound_hut);
-			message({the_main_screen(c), p.id(), hut_tribe(c, depth, p), unit, type_of(c, type).name().addr});
+			message({the_main_screen(c), p.id(), hut_tribe(c, depth, p), unit, type_of(c, type).name().ptr()});
 			break;
 		}
 		case tech: {
@@ -453,7 +453,7 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 			const int32_t tribe = hut_tribe(c, depth, p);
 			civ3::direct_at<civ3::ui::main_screen_hut_message>(c, depth, civ3::the_main_screen(c),
 				p.id(), static_cast<int32_t>(at), static_cast<int32_t>(up), tribe, static_cast<int32_t>(tech),
-				tech_of(c, best).name().addr, best);
+				tech_of(c, best).name().ptr(), best);
 			if (multiplayer(c, depth))
 				direct_at<net::unlock_technology>(c, depth, the_mp_object(c), p.id(), best, 0, 1, 1);
 			else
@@ -479,9 +479,9 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 				if (direct_at<map::holder_at>(c, depth, nx, ny, -1, true) != -1) continue;
 				if (!draw(c, depth, u32(left < 1 ? 1 : left))) continue;
 				type = civ3::the_scenario(c).rules().basic_barbarian();
-				const Unit made{c, civ3::direct_at<civ3::players::spawn_unit>(c, depth,
+				const Unit made = civ3::direct_at<civ3::players::spawn_unit>(c, depth,
 					civ3::player(c, 0), type, nx, ny, tribe, static_cast<int32_t>(none), 0, 0,
-					static_cast<int32_t>(none)).addr};
+					static_cast<int32_t>(none));
 				if (!made) continue;
 				made.experience() = 0;
 				spawned += 1;
@@ -494,7 +494,7 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 				break;
 			}
 			sound(c, depth, p, sound_hut);
-			message({the_main_screen(c), p.id(), tribe, barbarians, type_of(c, type).name().addr});
+			message({the_main_screen(c), p.id(), tribe, barbarians, type_of(c, type).name().ptr()});
 			break;
 		}
 		default:
@@ -514,8 +514,8 @@ void take_goody_hut(rc::Cpu& c, Player p, int32_t x, int32_t y, Unit u) {
 			civ3::the_main_screen(c), x, y);
 	done = 0;
 	const int32_t kind = u ? civ3::direct_at<civ3::players::hut_kind>(c, depth,
-		civ3::Player(c, p.addr)) : city;
-	civ3::direct_at<civ3::players::hut_outcome>(c, depth, civ3::Player(c, p.addr), x, y, kind, done.addr,
+		p) : city;
+	civ3::direct_at<civ3::players::hut_outcome>(c, depth, p, x, y, kind, done.ptr(),
 		u);
 	if (p.id() == screen_player(c)) civ3::direct_at<civ3::game::advisor_close>(c, depth);
 }
@@ -525,9 +525,9 @@ void capture_camp(rc::Cpu& c, Player p, int32_t x, int32_t y) {
 	set_gold(c, depth, p, plus(plus(p.gold_key(), p.gold_rest()), camp_gold));
 	if (screen_player(c) == p.id()) {
 		const int16_t tribe = static_cast<int16_t>(tile_there(c, depth, x, y).get_barbarian_tribe_at(c, depth));
-		text_param(c, depth, 0, civ3::the_scenario(c).civilizations()[0].city_names()[u32(tribe)].addr);
+		text_param(c, depth, 0, civ3::the_scenario(c).civilizations()[0].city_names()[u32(tribe)].text().ptr());
 		civ3::direct_at<civ3::ui::main_screen_map_message>(c, depth, civ3::the_main_screen(c), x,
-			y, ::source_literals::str_capture_barbarian.ptr().addr, 0);
+			y, ::source_literals::str_capture_barbarian.ptr(), 0);
 		civ3::direct_at<civ3::game::play_sound_effect>(c, depth, sound_gold);
 	}
 	tile_there(c, depth, x, y).clear_flags_at(c, depth, 0, camp_bit, -1, -1);
@@ -544,8 +544,8 @@ void spawn_at_capital(rc::Cpu& c, Player p, int32_t type) {
 		p.victory_points()[1] += 1;
 		return;
 	}
-	const City capital{c, civ3::the_city_list(c).object(p.capital())};
-	civ3::direct<civ3::players::spawn_unit>(c, civ3::Player(c, p.addr), type, int32_t{capital.x()},
+	const City capital{c, civ3::the_city_list(c).object(p.capital()).as<City>()};
+	civ3::direct<civ3::players::spawn_unit>(c, p, type, int32_t{capital.x()},
 		int32_t{capital.y()}, static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0,
 		static_cast<int32_t>(none));
 }
@@ -558,8 +558,8 @@ void spawn_at_capital(rc::Cpu& c, Player p, int32_t type) {
 // none is.
 int32_t hut_unit_type(rc::Cpu& c, Player p, int32_t x, int32_t y) {
 	const Map map = the_map(c);
-	const int32_t cls = static_cast<uint8_t>(::civ3::Tile(c, direct<map::tile>(c, map, static_cast<int32_t>(
-		(u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF)).addr).is_water(c)) ? 1 : 0;
+	const int32_t cls = static_cast<uint8_t>(direct<map::tile>(c, map, static_cast<int32_t>(
+		(u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF)).is_water(c)) ? 1 : 0;
 	const auto count = [&] { return civ3::the_scenario(c).unit_type_count().get(); };
 	const int32_t step = count() % 3 != 0 ? 3 : 1;
 	int32_t t = direct<random::draw>(c, the_game(c).random(), u32(count())) & 0xffff;
@@ -580,7 +580,7 @@ int32_t hut_unit_type(rc::Cpu& c, Player p, int32_t x, int32_t y) {
 				const int16_t n = q.unit_type_counts()[u32(t)];
 				if (n > 0) have += n;
 				else if (civ3::direct_at<civ3::players::can_build_unit>(c, 0,
-					civ3::Player(c, q.addr), t, 1, false)) ++have;
+					q, t, 1, false)) ++have;
 			}
 			if (have >= players && players > 0) return t;
 		}
@@ -615,7 +615,7 @@ bool can_pillage(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 
 void destroy_tile_improvements(rc::Cpu& c, Unit u, bool bombard, int32_t x, int32_t y, int32_t player) {
 	constexpr uint32_t depth = 0x14;
-	const auto map_message = [&](uint32_t key) {
+	const auto map_message = [&](gaddr<const char> key) {
 		civ3::direct_at<civ3::ui::main_screen_map_message>(c, depth, civ3::the_main_screen(c), x,
 			y, key, 1);
 	};
@@ -624,9 +624,9 @@ void destroy_tile_improvements(rc::Cpu& c, Unit u, bool bombard, int32_t x, int3
 		if (u.owner() != screen_player(c) && player != screen_player(c)) return;
 		const bool own = u.owner() == screen_player(c);
 		if (type_of(c, u.type()).unit_class() == air)
-			map_message(own ? ::civ3::source_literals::str_bomb_failed.ptr().addr : ::civ3::source_literals::str_their_bomb_failed.ptr().addr);
+			map_message(own ? ::civ3::source_literals::str_bomb_failed.ptr() : ::civ3::source_literals::str_their_bomb_failed.ptr());
 		else
-			map_message(own ? ::civ3::source_literals::str_bombard_failed.ptr().addr : ::civ3::source_literals::str_their_bombard_failed.ptr().addr);
+			map_message(own ? ::civ3::source_literals::str_bombard_failed.ptr() : ::civ3::source_literals::str_their_bombard_failed.ptr());
 		return;
 	}
 	civ3::direct_at<civ3::players::count_aggression>(c, depth, player_of(c, u.owner()),
@@ -645,8 +645,8 @@ void destroy_tile_improvements(rc::Cpu& c, Unit u, bool bombard, int32_t x, int3
 	} else {
 		if (static_cast<uint8_t>(t.has_airfield_at(c, depth, 0))) {
 			const auto id = static_cast<int16_t>(t.get_building_at(c, depth));
-			if (const uint32_t base = civ3::airbases(c).object(id))
-				civ3::direct_at<civ3::buildings::remove_airbase>(c, depth, civ3::MapBuilding(c, base), true);
+			if (const MapBuilding base = civ3::airbases(c).at_address<MapBuilding>(civ3::airbases(c).object(id)))
+				civ3::direct_at<civ3::buildings::remove_airbase>(c, depth, base, true);
 		}
 		if (static_cast<uint8_t>(t.has_outpost_at(c, depth, 0)))
 			civ3::direct_at<civ3::map::remove_outpost>(c, depth, civ3::the_map(c), x, y);
@@ -661,20 +661,20 @@ void destroy_tile_improvements(rc::Cpu& c, Unit u, bool bombard, int32_t x, int3
 	if ((u.owner() == screen_player(c) || player == screen_player(c)) && bombard) {
 		const bool own = u.owner() == screen_player(c);
 		if (type_of(c, u.type()).unit_class() == air)
-			map_message(own ? ::source_literals::str_bomb_succeeded.ptr().addr : ::source_literals::str_their_bomb_succeeded.ptr().addr);
+			map_message(own ? ::source_literals::str_bomb_succeeded.ptr() : ::source_literals::str_their_bomb_succeeded.ptr());
 		else
-			map_message(own ? ::source_literals::str_bombard_succeeded.ptr().addr : ::source_literals::str_their_bombard_succeeded.ptr().addr);
+			map_message(own ? ::source_literals::str_bombard_succeeded.ptr() : ::source_literals::str_their_bombard_succeeded.ptr());
 	}
 	if (player > 0 && player != u.owner() && player == screen_player(c)) {
-		const City near{c, civ3::direct_at<civ3::map::nearest_city>(c, depth, x, y, static_cast<int32_t>(none),
-			static_cast<int32_t>(none), static_cast<int32_t>(none), screen_player(c), civ3::City(c, 0)).addr};
+		const City near = civ3::direct_at<civ3::map::nearest_city>(c, depth, x, y, static_cast<int32_t>(none),
+			static_cast<int32_t>(none), static_cast<int32_t>(none), screen_player(c), civ3::City(c, 0));
 		if (near) {
 			text_param(c, depth, 0, civ3::direct_at<civ3::players::civ_noun>(c, depth,
-				player_of(c, u.owner())).addr);
-			text_param(c, depth, 1, near.name().addr);
+				player_of(c, u.owner())));
+			text_param(c, depth, 1, near.name().ptr());
 			text_param(c, depth, 2, civ3::direct_at<civ3::players::civ_adjective>(c, depth,
-				player_of(c, u.owner())).addr);
-			map_message(bombard ? ::source_literals::str_have_arty_destroyed.ptr().addr : ::source_literals::str_have_destroyed.ptr().addr);
+				player_of(c, u.owner())));
+			map_message(bombard ? ::source_literals::str_have_arty_destroyed.ptr() : ::source_literals::str_have_destroyed.ptr());
 		}
 	}
 	if (on_screen(c, depth, x, y) && screen_explored(c, depth, x, y)) civ3::the_animator(c).map_redraw() = 1;
@@ -767,17 +767,17 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 	};
 	const auto flag = [&](const Unit& v) { return direct_at<has_ability>(c, depth, v, UnitType::flag_unit); };
 	const auto spawn = [&](int32_t owner, int32_t type, int32_t race) {
-		return civ3::direct_at<civ3::players::spawn_unit>(c, depth, civ3::Player(c, player_of(c, owner).addr), type,
-			x, y, static_cast<int32_t>(none), static_cast<int32_t>(none), 1, 0, race).addr;
+		return civ3::direct_at<civ3::players::spawn_unit>(c, depth, player_of(c, owner), type,
+			x, y, static_cast<int32_t>(none), static_cast<int32_t>(none), 1, 0, race);
 	};
 	// 0x005b70b3 pushes the race's full player result. The other two
 	// paths push the attacker's owner dword (0x005b7154, 0x005b7818).
 	const auto replay = [&](int32_t who) {
 		civ3::direct_at<civ3::replay::add>(c, depth, civ3::the_replay(c),
-			static_cast<uint8_t>(replay_flag), who, u.x(), u.y(), 0, 0);
+			static_cast<uint8_t>(replay_flag), who, u.x(), u.y(), nullptr, 0);
 	};
 	const auto at_capital = [&](int32_t who, int32_t type) {
-		civ3::direct_at<civ3::players::spawn_at_capital>(c, depth, civ3::Player(c, player_of(c, who).addr), type);
+		civ3::direct_at<civ3::players::spawn_at_capital>(c, depth, player_of(c, who), type);
 	};
 	// The battle's animation of a unit of a kind, where the screen player
 	// watches: the network game's queue, or played here with the unit
@@ -804,7 +804,7 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 				type_of(c, u.type()).unit_class()) &
 		           watch_captures &&
 		       (!art || static_cast<uint8_t>(civ3::direct_at<civ3::engine::unit_type_art_has>(c, depth,
-		           civ3::UnitTypeArt(c, v.animation().info().get()), kind_captured)));
+		           civ3::UnitTypeArt(c, v.animation().info().get().as<civ3::UnitTypeArt>()), kind_captured)));
 	};
 	const auto walk = [&](auto&& each) {
 		if (!in_bounds(c, depth, x, y)) return;
@@ -823,13 +823,13 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 				const int32_t ux = u.x(), uy = u.y();
 				// 0x005b6e33 sign-extends the captive player's byte before the push.
 				civ3::direct_at<civ3::replay::add>(c, depth, civ3::the_replay(c),
-					static_cast<uint8_t>(replay_flag), captive_player(v), ux, uy, 0, 0);
+					static_cast<uint8_t>(replay_flag), captive_player(v), ux, uy, nullptr, 0);
 				const int16_t type = v.captive_type();
 				at_capital(captive_player(v), type);
 			} else {
-				const Unit made{c, civ3::direct_at<civ3::players::spawn_unit>(c, depth,
-					civ3::Player(c, player_of(c, player).addr), int32_t{v.captive_type()}, u.x(), u.y(),
-					static_cast<int32_t>(none), static_cast<int32_t>(none), 1, 0, static_cast<int32_t>(none)).addr};
+				const Unit made = civ3::direct_at<civ3::players::spawn_unit>(c, depth,
+					player_of(c, player), int32_t{v.captive_type()}, u.x(), u.y(),
+					static_cast<int32_t>(none), static_cast<int32_t>(none), 1, 0, static_cast<int32_t>(none));
 				if (made) made.race() = v.captive_race();
 			}
 			v.captive_race() = -1;
@@ -963,7 +963,7 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 		} else if (civ3::direct_at<civ3::net::is_multiplayer_host>(c, depth)) {
 			const City city = direct_at<map::city_at>(c, depth, x, y);
 			if (city) {
-				if (const City listed{c, civ3::the_city_list(c).object(city.id())})
+				if (const City listed{c, civ3::the_city_list(c).object(city.id()).as<City>()})
 					civ3::captured_city_flags(c)[u32(listed.id())] = 0;
 			}
 			const uint32_t facing = static_cast<uint32_t>(civ3::direct_at<civ3::map::direction>(c, depth, minus(x, u.x()),
@@ -974,33 +974,33 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 	}
 	// The messages: the screen player's units captured or destroyed, or
 	// those its own captured.
-	const auto message = [&](uint32_t key, uint32_t hidden) {
+	const auto message = [&](gaddr<const char> key, uint32_t hidden) {
 		civ3::direct_at<civ3::ui::main_screen_map_message>(c, depth, civ3::the_main_screen(c), x,
 			y, key, static_cast<int32_t>(hidden));
 	};
-	const auto type_name = [&](int32_t type) { text_param(c, depth, 0, type_of(c, type).name().addr); };
+	const auto type_name = [&](int32_t type) { text_param(c, depth, 0, type_of(c, type).name().ptr()); };
 	if (player == screen_player(c)) {
 		if (captured != -1) {
 			if (several_captured) {
-				message(::source_literals::str_units_captured.ptr().addr, !screen_sees(c, depth, x, y));
+				message(::source_literals::str_units_captured.ptr(), !screen_sees(c, depth, x, y));
 			} else {
 				type_name(captured);
-				message(::source_literals::str_unit_captured.ptr().addr, !screen_sees(c, depth, x, y));
+				message(::source_literals::str_unit_captured.ptr(), !screen_sees(c, depth, x, y));
 			}
 		} else if (destroyed != -1) {
 			if (several_destroyed) {
-				message(::source_literals::str_units_destroyed.ptr().addr, !screen_sees(c, depth, x, y));
+				message(::source_literals::str_units_destroyed.ptr(), !screen_sees(c, depth, x, y));
 			} else {
 				type_name(destroyed);
-				message(::source_literals::str_unit_destroyed.ptr().addr, !screen_sees(c, depth, x, y));
+				message(::source_literals::str_unit_destroyed.ptr(), !screen_sees(c, depth, x, y));
 			}
 		}
 	} else if (u.owner() == screen_player(c) && captured != -1) {
 		if (several_captured) {
-			message(::source_literals::str_their_units_captured.ptr().addr, 0);
+			message(::source_literals::str_their_units_captured.ptr(), 0);
 		} else {
 			type_name(captured);
-			message(::source_literals::str_their_unit_captured.ptr().addr, 0);
+			message(::source_literals::str_their_unit_captured.ptr(), 0);
 		}
 	}
 	return nothing_captured;

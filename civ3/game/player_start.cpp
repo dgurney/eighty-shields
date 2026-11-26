@@ -105,14 +105,14 @@ void give(Cpu& c, Player p, int32_t t) { civ3::direct<civ3::players::unlock_tech
 int32_t best_upgrade(Cpu& c, const Player& p, int32_t type) {
 	int32_t best = type;
 	for (int32_t next = unit_type(c, type).upgrade_to(); next != -1; next = unit_type(c, next).upgrade_to()) {
-		if (civ3::direct_at<civ3::players::can_build_unit>(c, 0, civ3::Player(c, p.addr), next,
+		if (civ3::direct_at<civ3::players::can_build_unit>(c, 0, p, next,
 			0, false))
 			best = next;
 	}
 	return best;
 }
 void spawn(Cpu& c, const Player& p, int32_t type, uint32_t x, uint32_t y) {
-	civ3::direct_at<civ3::players::spawn_unit>(c, 0, civ3::Player(c, p.addr), type, static_cast<int32_t>(x),
+	civ3::direct_at<civ3::players::spawn_unit>(c, 0, p, type, static_cast<int32_t>(x),
 		static_cast<int32_t>(y), static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0,
 		static_cast<int32_t>(none));
 }
@@ -131,18 +131,18 @@ int32_t default_difficulty(const Cpu& c, const Player& p) {
 void remove_holdings(Cpu& c, Player p) {
 	const IdList units = civ3::the_unit_list(c);
 	for (int32_t i = 0; i <= units.last(); ++i) {
-		const Unit u{c, units.object(i)};
+		const Unit u{c, units.object(i).as<Unit>()};
 		if (u && u.owner() == p.id())
 			civ3::direct<civ3::units::despawn>(c, u, 0, false, false, false, false, false, false);
 	}
 	const IdList cities = civ3::the_city_list(c);
 	for (int32_t i = 0; i <= cities.last(); ++i) {
-		const City city{c, cities.object(i)};
+		const City city{c, cities.object(i).as<City>()};
 		if (city && int32_t{city.owner()} == p.id()) civ3::direct<civ3::cities::raze>(c, city, 0, false);
 	}
 	const IdList colonies = civ3::colonies(c);
 	for (int32_t i = 0; i <= colonies.last(); ++i) {
-		const MapBuilding colony{c, colonies.object(i)};
+		const MapBuilding colony{c, colonies.object(i).as<MapBuilding>()};
 		if (colony && int32_t{colony.owner()} == p.id()) civ3::direct<civ3::buildings::remove_colony>(c, colony, true);
 	}
 }
@@ -198,9 +198,9 @@ void reset_relations(Cpu& c, Player p, int32_t k) {
 namespace civ3::players {
 
 void start(Cpu& c, Player p, int32_t race) {
-	civ3::direct_at<civ3::players::free_arrays>(c, 0, civ3::Player(c, p.addr));
-	civ3::direct_at<civ3::players::free_landmass_arrays>(c, 0, civ3::Player(c, p.addr));
-	civ3::direct_at<civ3::players::allocate_landmass_arrays>(c, 0, civ3::Player(c, p.addr), 0);
+	civ3::direct_at<civ3::players::free_arrays>(c, 0, p);
+	civ3::direct_at<civ3::players::free_landmass_arrays>(c, 0, p);
+	civ3::direct_at<civ3::players::allocate_landmass_arrays>(c, 0, p, 0);
 	p.race() = race;
 	p.unknown_24() = 0;
 	p.unknown_28() = 0;
@@ -210,7 +210,7 @@ void start(Cpu& c, Player p, int32_t race) {
 	p.capital_taker() = -1;
 	// Only the low word, as the original writes it.
 	p.army_count() = 0;
-	civ3::direct_at<civ3::players::set_capital>(c, 0, civ3::Player(c, p.addr), civ3::City(c, 0));
+	civ3::direct_at<civ3::players::set_capital>(c, 0, p, civ3::City(c, 0));
 	p.culture().level() = 0;
 	p.culture().total() = 0;
 	p.culture().per_turn() = 0;
@@ -267,7 +267,7 @@ void start(Cpu& c, Player p, int32_t race) {
 	p.golden_age_end() = -1;
 	p.flags() = start_flags;
 	p.score() = 0.0f;
-	civ3::Bytes(c, p.unknown_50().addr).fill(0, sizeof(Player::Layout::unknown_50));
+	civ3::bytes_of(p.unknown_50()).fill(0, sizeof(Player::Layout::unknown_50));
 	for (uint32_t k = 0; k < strategies_cleared; ++k) {
 		p.units_by_strategy()[k] = 0;
 		p.units_in_production()[k] = 0;
@@ -298,10 +298,10 @@ void start(Cpu& c, Player p, int32_t race) {
 	// The hash of its automatic improvements emptied: each bucket's value
 	// 0 and its key -1.
 	const PlayerHash hash = p.hash();
-	if (hash.buckets()) {
+	if (hash.buckets().get()) {
 		hash.count() = 0;
 		for (int32_t i = 0; i < hash.bucket_count(); ++i) {
-			const civ3::PlayerHashBucket bucket(c, hash.buckets() + u32(i) * PlayerHash::bucket_size);
+			const civ3::PlayerHashBucket bucket(c, (hash.buckets().get().as<uint8_t>() + u32(i) * PlayerHash::bucket_size).as<civ3::PlayerHashBucket>());
 			bucket.value() = 0;
 			bucket.key() = -1;
 		}
@@ -309,13 +309,13 @@ void start(Cpu& c, Player p, int32_t race) {
 
 	// The rest is for a player in the game.
 	if (!(the_game(c).player_bits() & bit(p.id()))) return;
-	civ3::direct_at<civ3::players::free_arrays>(c, 0, civ3::Player(c, p.addr));
-	civ3::direct_at<civ3::players::allocate_arrays>(c, 0, civ3::Player(c, p.addr));
-	civ3::direct_at<civ3::players::clear_arrays>(c, 0, civ3::Player(c, p.addr));
-	civ3::direct_at<civ3::players::clear_arrays>(c, 0, civ3::Player(c, p.addr));
+	civ3::direct_at<civ3::players::free_arrays>(c, 0, p);
+	civ3::direct_at<civ3::players::allocate_arrays>(c, 0, p);
+	civ3::direct_at<civ3::players::clear_arrays>(c, 0, p);
+	civ3::direct_at<civ3::players::clear_arrays>(c, 0, p);
 	const int32_t landmasses = continent_count(the_map(c));
-	civ3::direct_at<civ3::players::free_landmass_arrays>(c, 0, civ3::Player(c, p.addr));
-	civ3::direct_at<civ3::players::allocate_landmass_arrays>(c, 0, civ3::Player(c, p.addr), landmasses);
+	civ3::direct_at<civ3::players::free_landmass_arrays>(c, 0, p);
+	civ3::direct_at<civ3::players::allocate_landmass_arrays>(c, 0, p, landmasses);
 	for (int32_t i = 0; i < landmasses; ++i) {
 		const uint32_t k = u32(i);
 		p.unknown_1600()[k] = 0;
@@ -343,7 +343,7 @@ void start(Cpu& c, Player p, int32_t race) {
 	} else {
 		for (uint32_t k = 0; k < free_tech_count; ++k) {
 			const int32_t t =
-				static_cast<int32_t>(::civ3::biq::Civilization(c, civ_of(c, p.race()).addr).get_free_tech(c, static_cast<int32_t>(k)));
+				static_cast<int32_t>(civ_of(c, p.race()).get_free_tech(c, static_cast<int32_t>(k)));
 			if (t > -1) era_tech(t);
 		}
 	}
@@ -379,7 +379,7 @@ void start(Cpu& c, Player p, int32_t race) {
 	if ((game.flags() & victory_point_games) && civ3::the_scenario(c).game_setup().auto_place_victory_locations())
 		civ3::direct_at<civ3::map::add_victory_location>(c, 0, civ3::the_map(c), static_cast<int32_t>(x),
 			static_cast<int32_t>(y), static_cast<int32_t>(none));
-	if (static_cast<uint8_t>(::civ3::biq::Civilization(c, civ_of(c, p.race()).addr).has_trait(c, static_cast<int32_t>(expansionist)))) {
+	if (static_cast<uint8_t>(civ_of(c, p.race()).has_trait(c, static_cast<int32_t>(expansionist)))) {
 		const int32_t scout = scenario(c).rules().scout_unit();
 		if (scout >= 0) spawn(c, p, best_upgrade(c, p, scout), x, y);
 	}

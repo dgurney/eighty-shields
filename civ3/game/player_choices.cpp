@@ -128,7 +128,7 @@ void set_capital(rc::Cpu& c, Player p, City city) {
 void cities_rush_unit(rc::Cpu& c, Player p) {
 	for (int32_t i = 0; i <= the_city_list(c).last(); ++i)
 		if (const City city = find_city(the_city_list(c), i); city && int32_t{city.owner()} == p.id())
-			::civ3::City(c, city.addr).rush_unit(c);
+			city.rush_unit(c);
 }
 
 // The land unit type it can build and has a unit of with the best of three
@@ -190,7 +190,7 @@ int32_t best_tech_from(rc::Cpu& c, Player p, int32_t other) {
 // on the camp's landmass, the nearest within 10. Its tribe into `tribe`,
 // where given, -1 for none.
 City city_for_message(rc::Cpu& c, Player p, int32_t landmass, gaddr<int32_t> tribe) {
-	if (tribe.addr) deref(c, tribe) = -1;
+	if (tribe) deref(c, tribe) = -1;
 	int32_t best = far;
 	City found{c, 0};
 	const Map map = the_map(c);
@@ -204,9 +204,9 @@ City city_for_message(rc::Cpu& c, Player p, int32_t landmass, gaddr<int32_t> tri
 		const City city = direct<map::nearest_city>(c, static_cast<int32_t>(u32(x) & 0xFFFF),
 		                                         static_cast<int32_t>(u32(y) & 0xFFFF), p.id(), on, none, none, City(c, 0));
 		if (!city || nearest_distance(c) >= camp_near || nearest_distance(c) >= best) continue;
-		if (tribe.addr)
+		if (tribe)
 			deref(c, tribe) =
-			    static_cast<int16_t>(::civ3::Tile(c, tile_at(c, x, y).addr).get_barbarian_tribe(c));
+			    static_cast<int16_t>(tile_at(c, x, y).get_barbarian_tribe(c));
 		best = nearest_distance(c);
 		found = city;
 	}
@@ -247,7 +247,7 @@ int32_t ai_propaganda_target(rc::Cpu& c, Player p, int32_t target) {
 		const City city = find_city(the_city_list(c), i);
 		if (!city || int32_t{city.owner()} != target) continue;
 		const int32_t ours = civ3::direct<civ3::cities::count_citizens_of_race>(c,
-			civ3::City(c, city.addr), p.race());
+			city, p.race());
 		int32_t v = static_cast<int32_t>(u32(city.population().size()) + u32(ours));
 		civ3::direct<civ3::map::nearest_city>(c, int32_t{city.x()}, int32_t{city.y()}, p.id(),
 			static_cast<int32_t>(none), static_cast<int32_t>(none), static_cast<int32_t>(none), civ3::City(c, 0));
@@ -261,7 +261,7 @@ int32_t ai_propaganda_target(rc::Cpu& c, Player p, int32_t target) {
 		else if (units >= 4) v /= 2;
 		if (city.id() == player(c, city.owner()).capital())
 			v /= 2;
-		if (static_cast<uint32_t>(civ3::direct<civ3::cities::count_improvements_with_flag>(c, civ3::City(c, city.addr), propaganda_flag))) v = times(v, 2) / 3;
+		if (static_cast<uint32_t>(civ3::direct<civ3::cities::count_improvements_with_flag>(c, city, propaganda_flag))) v = times(v, 2) / 3;
 		if (city.status() & City::celebrating) v = times(v, 3) / 4;
 		if (city.status() & City::civil_disorder) v = times(v, 3) / 2;
 		if (v > best) {

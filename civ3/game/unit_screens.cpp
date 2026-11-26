@@ -74,15 +74,15 @@ void select(rc::Cpu& c, Unit u) {
 	if (const Unit army = find_unit(the_unit_list(c), u.container()); army && direct_at<has_ability>(c, depth, army, UnitType::army))
 		return;
 	if (const int32_t job = u.job(); job != -1) {
-		ui::construct_game_popup(c, depth, GamePopup(c, popup.addr));
+		ui::construct_game_popup(c, depth, popup);
 		const auto record = civ3::the_scenario(c).worker_jobs()[u32(job)];
-		civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, record.order().addr,
+		civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, record.order().ptr(),
 			static_cast<int32_t>(none), static_cast<int32_t>(none));
 		const int32_t turns = direct_at<job_turns_left>(c, depth, u, job);
 		direct_at<engine::text_param_int>(c, depth, 0, turns);
-		civ3::Popup(c, popup.addr).set_script_text_at(c, depth, civ3::script_path(c).addr, ::source_literals::str_confirm_cancel_terraform.ptr().addr, none, 0, 0, 0);
-		const auto choice = static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, depth, civ3::Popup(c, popup.addr), 0, 0));
-		ui::destroy_game_popup(c, depth, GamePopup(c, popup.addr));
+		popup.as<civ3::Popup>().set_script_text_at(c, depth, civ3::script_path(c).ptr(), ::source_literals::str_confirm_cancel_terraform.ptr(), none, 0, 0, 0);
+		const auto choice = static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, depth, popup.as<civ3::Popup>(), 0, 0));
+		ui::destroy_game_popup(c, depth, popup);
 		if (choice != 0) return;
 	}
 	if (civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) {
@@ -107,10 +107,10 @@ void select(rc::Cpu& c, Unit u) {
 		civ3::direct_at<civ3::ui::main_screen_redraw_explored_tile>(c, depth,
 			civ3::the_main_screen(c), u.x(), u.y());
 		direct_at<ui::main_screen_map_message>(c, depth, civ3::the_main_screen(c), u.x(), u.y(),
-		                                       gaddr<const char>(::source_literals::str_already_moved.ptr().addr), 0);
+		                                       ::source_literals::str_already_moved.ptr().as<const char>(), 0);
 		return;
 	}
-	direct_at<ui::main_screen_select_unit>(c, depth, civ3::the_main_screen(c), u.addr, 1);
+	direct_at<ui::main_screen_select_unit>(c, depth, civ3::the_main_screen(c), u, 1);
 }
 
 // Its waking, where it is in no network battle (unknown_22c) and no army:
@@ -143,10 +143,10 @@ void activate(rc::Cpu& c, Unit u) {
 		civ3::direct_at<civ3::ui::main_screen_redraw_explored_tile>(c, depth,
 			civ3::the_main_screen(c), u.x(), u.y());
 		direct_at<ui::main_screen_map_message>(c, depth, civ3::the_main_screen(c), u.x(), u.y(),
-		                                       gaddr<const char>(::source_literals::str_already_moved.ptr().addr), 0);
+		                                       ::source_literals::str_already_moved.ptr().as<const char>(), 0);
 		return;
 	}
-	direct_at<ui::main_screen_select_unit>(c, depth, civ3::the_main_screen(c), u.addr, 0);
+	direct_at<ui::main_screen_select_unit>(c, depth, civ3::the_main_screen(c), u, 0);
 }
 
 // The frame: the entry's name 0x104 below the entry esp. The icon of a
@@ -157,13 +157,13 @@ void activate(rc::Cpu& c, Unit u) {
 int32_t icon_index(rc::Cpu& c, int32_t type, int32_t player, uint32_t flags) {
 	constexpr uint32_t depth = 0x11c;
 	const civ3::Text<260> name = civ3::Frame(c).local<char[260]>(0x104);
-	const uint32_t file = civ3::direct_at<civ3::paths::scenario_resolve>(c, depth,
-		civ3::the_scenario(c), ::civ3::source_literals::str_pedia_icons.ptr().addr, true).addr;
+	const gaddr<char> file = civ3::direct_at<civ3::paths::scenario_resolve>(c, depth,
+		civ3::the_scenario(c), ::civ3::source_literals::str_pedia_icons.ptr(), true);
 	const UnitType t = type_of(c, type);
 	const auto start = [&] {
-		civ3::Bytes(c, name.addr).strcpy(civ3::Bytes(c, ::source_literals::str_unit_icon.ptr().addr));
-		civ3::Bytes(c, name.addr).strcat(civ3::Bytes(c, t.civilopedia_entry().addr));
-		if (flags & scientific_icon) civ3::Bytes(c, name.addr).strcat(civ3::Bytes(c, ::civ3::source_literals::str_unit_icon_scientific.ptr().addr));
+		civ3::bytes_of(name).strcpy(civ3::Bytes(c, ::source_literals::str_unit_icon.ptr()));
+		civ3::bytes_of(name).strcat(civ3::bytes_of(t.civilopedia_entry()));
+		if (flags & scientific_icon) civ3::bytes_of(name).strcat(civ3::Bytes(c, ::civ3::source_literals::str_unit_icon_scientific.ptr()));
 	};
 	// Its entry's number: the line after the entry's.
 	const auto number = [&]() -> int32_t {
@@ -171,12 +171,12 @@ int32_t icon_index(rc::Cpu& c, int32_t type, int32_t player, uint32_t flags) {
 		return static_cast<int32_t>(civ3::direct_at<civ3::engine::text_read_number>(c, 0));
 	};
 	start();
-	civ3::Bytes(c, name.addr).strcat(civ3::Bytes(c, ::civ3::source_literals::str_pedia_separator.ptr().addr));
+	civ3::bytes_of(name).strcat(civ3::Bytes(c, ::civ3::source_literals::str_pedia_separator.ptr()));
 	const auto era = civ3::the_scenario(c).eras()[u32(civ3::player(c, u32(player)).era())];
-	civ3::Bytes(c, name.addr).strcat(civ3::Bytes(c, era.civilopedia_entry().addr));
-	if (!civ3::direct_at<civ3::engine::text_open>(c, depth, file, name.addr)) return number();
+	civ3::bytes_of(name).strcat(civ3::bytes_of(era.civilopedia_entry()));
+	if (!civ3::direct_at<civ3::engine::text_open>(c, depth, file, name.ptr())) return number();
 	start();
-	if (!civ3::direct_at<civ3::engine::text_open>(c, depth, file, name.addr)) return number();
+	if (!civ3::direct_at<civ3::engine::text_open>(c, depth, file, name.ptr())) return number();
 	return t.icon();
 }
 

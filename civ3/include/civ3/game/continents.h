@@ -33,9 +33,9 @@ Continent scalar_deleting_destructor(rc::Cpu& c, Continent self, uint32_t flags)
 Continent vector_deleting_destructor(rc::Cpu& c, Continent self, uint32_t flags);
 // Its list item's slot 0: the vector deleting destructor of the landmass the
 // item `item` is part of.
-Continent continent_item_delete(rc::Cpu& c, uint32_t item, uint32_t flags);
+Continent continent_item_delete(rc::Cpu& c, IdItem item, uint32_t flags);
 // The scalar deleting destructor of the object whose list item `item` is.
-Continent item_delete(rc::Cpu& c, uint32_t item, uint32_t flags);
+Continent item_delete(rc::Cpu& c, IdItem item, uint32_t flags);
 // The DataIO's record size.
 int32_t record_size(rc::Cpu& c, Continent self);
 

@@ -59,7 +59,7 @@ constexpr int32_t penalty_above = 2;
 constexpr int32_t order_unit = 2;
 
 Tile tile_xy(Cpu& c, const Map& map, int32_t x, int32_t y) {
-	return {c, map.tile_xy(c, x, y).addr};
+	return map.tile_xy(c, x, y);
 }
 
 // The game's map's tile at (x, y) by tile_at's index.
@@ -73,7 +73,7 @@ Tile game_tile(Cpu& c, int32_t x, int32_t y) {
 // first, then the terrain's type.
 template <auto plain, auto landmark> int32_t terrain_value(Cpu& c, const Tile& t) {
 	const bool is_landmark = t.is_landmark(c);
-	const auto type = static_cast<int32_t>(::civ3::Tile(c, t.addr).terrain_type(c));
+	const auto type = static_cast<int32_t>(t.terrain_type(c));
 	const biq::Terrain rec = civ3::the_scenario(c).terrains()[u32(type)];
 	return is_landmark ? (rec.*landmark)().get() : (rec.*plain)().get();
 }
@@ -109,13 +109,13 @@ int32_t railroad_tech(const Cpu& c) {
 
 // A sea tile's landmass, of the game's map's tile there, is a large sea.
 bool large_sea(Cpu& c, const Map& map, int32_t x, int32_t y) {
-	const auto landmass = static_cast<int16_t>(::civ3::Tile(c, game_tile(c, x, y).addr).get_landmass(c));
-	return civ3::Continent(c, map.continent(c, landmass).addr).tile_count() > lake_tiles;
+	const auto landmass = static_cast<int16_t>(game_tile(c, x, y).get_landmass(c));
+	return map.continent(c, landmass).tile_count() > lake_tiles;
 }
 
 // The city on the tile at (x, y), by the city list.
 City city_there(Cpu& c, const Map& map, int32_t x, int32_t y) {
-	return civ3::find_city(civ3::the_city_list(c), static_cast<int16_t>(::civ3::Tile(c, tile_xy(c, map, x, y).addr).get_city(c)));
+	return civ3::find_city(civ3::the_city_list(c), static_cast<int16_t>(tile_xy(c, map, x, y).get_city(c)));
 }
 
 // The city's level by its size: 0 a town, 1 a city, 2 a metropolis.
@@ -146,7 +146,7 @@ int32_t food_yield_at(Cpu& c, Map map, int32_t x, int32_t y, int32_t, int32_t pl
 		if (bonus > 0 && (tile_xy(c, map, x, y).has_railroad(c, 0) || assume_improved) &&
 		    has_tech(c, player, railroad_tech(c)))
 			++food;
-		if (static_cast<int32_t>(::civ3::Tile(c, tile_xy(c, map, x, y).addr).terrain_type(c)) == Tile::desert &&
+		if (static_cast<int32_t>(tile_xy(c, map, x, y).terrain_type(c)) == Tile::desert &&
 		    trait(c, player, agricultural))
 			++food;
 	}
@@ -158,9 +158,9 @@ int32_t food_yield_at(Cpu& c, Map map, int32_t x, int32_t y, int32_t, int32_t pl
 	if (direct<tile::has_city>(c, tile_xy(c, map, x, y))) {
 		// A city's tile gives the food a citizen eats, whatever it had.
 		food = civ3::the_scenario(c).rules().food_per_citizen();
-		const auto owner = static_cast<int32_t>(::civ3::Tile(c, tile_xy(c, map, x, y).addr).city_owner(c));
+		const auto owner = static_cast<int32_t>(tile_xy(c, map, x, y).city_owner(c));
 		if (trait(c, owner, agricultural)) ++food;
-		::civ3::Tile(c, tile_xy(c, map, x, y).addr).get_city(c);
+		tile_xy(c, map, x, y).get_city(c);
 	}
 	if (government_of(c, player).tile_penalty()) {
 		// An agricultural civilization's city with fresh water keeps its food.
@@ -237,7 +237,7 @@ int32_t commerce_yield_at(Cpu& c, Map map, int32_t x, int32_t y, int32_t, int32_
 		if (commerce < least) commerce = least;
 		const int32_t sea = direct<cities::largest_adjacent_sea>(c, here);
 		if (sea != -1 && the_map(c).continents()[u32(sea)].tile_count() > lake_tiles) {
-			const auto owner = static_cast<int32_t>(::civ3::Tile(c, tile_xy(c, map, x, y).addr).city_owner(c));
+			const auto owner = static_cast<int32_t>(tile_xy(c, map, x, y).city_owner(c));
 			if (trait(c, owner, seafaring)) ++commerce;
 		}
 	}
@@ -274,8 +274,8 @@ void draw_tile_yields(rc::Cpu& c, Map map, Surface surface, int32_t x, int32_t y
 	// Each yield of the tile for the player, as the city that works it gets it.
 	const auto yield = [&]<Yield fn>() {
 		const City city = worker();
-		const uint32_t t = map.tile_xy(c, x, y).addr;
-		const auto terrain = static_cast<int32_t>(::civ3::Tile(c, t).terrain_type(c));
+		const ::Tile t = map.tile_xy(c, x, y);
+		const auto terrain = static_cast<int32_t>(t.terrain_type(c));
 		return direct<fn>(c, map, x, y, terrain, player, 0, city);
 	};
 	const int32_t food = yield.operator()<food_yield_at>();

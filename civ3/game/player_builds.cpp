@@ -105,10 +105,10 @@ bool queued(const City& city, int32_t b) {
 // them has `key`: from the bucket key_index gives, each in turn round to it.
 bool auto_has(Cpu& c, const Player& p, int32_t key) {
 	const PlayerHash h = p.hash();
-	if (!h.buckets()) return false;
+	if (!h.buckets().get()) return false;
 	const uint32_t start = h.bucket_for(c, key);
 	const auto key_at = [&](uint32_t i) {
-		return civ3::Bytes(c, h.buckets()).at<civ3::PlayerHashBucket>(i * PlayerHash::bucket_size).key().get();
+		return civ3::Bytes(c, h.buckets().get()).at<civ3::PlayerHashBucket>(i * PlayerHash::bucket_size).key().get();
 	};
 	for (uint32_t i = start;;) {
 		if (key_at(i) == key) return true;

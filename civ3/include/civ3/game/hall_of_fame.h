@@ -116,10 +116,10 @@ struct CampaignRecord : View<CampaignRecord, CampaignRecordLayout> {
 	int32_t size() const {
 		const CampaignEntries e = entries();
 		if (!e.first()) return 0;
-		return static_cast<int32_t>(e.last().get() - e.first().get()) / static_cast<int32_t>(CampaignEntry::size);
+		return e.last().get().elements_since(e.first().get());
 	}
 	CampaignEntry entry(int32_t i) const {
-		return {mem, entries().first().get() + static_cast<uint32_t>(i) * CampaignEntry::size};
+		return entries().first()[static_cast<uint32_t>(i)];
 	}
 };
 
@@ -176,7 +176,7 @@ struct HighScoreLayout {
 	int32_t difficulty;                // 0x10c
 	int32_t victory;                   // 0x110, the kind of the game's end (Game+0x48)
 	int32_t won;                       // 0x114, 1 for a win of the player's
-	uint32_t next;                     // 0x118, the next HighScore, or 0
+	gaddr<struct HighScore> next;      // 0x118, the next HighScore, or 0
 };
 static_assert(offsetof(HighScoreLayout, name) == 0x004);
 static_assert(offsetof(HighScoreLayout, race) == 0x104);
@@ -428,16 +428,16 @@ HighScoreList score_list_delete(rc::Cpu& c, HighScoreList self, uint8_t flags);
 // (the higher first), by name, civilization or kind of end (their texts
 // with the German letters spelt out, then by score), by difficulty (the
 // higher first, then by score), and each the other way.
-int32_t order_score(rc::Cpu& c, gaddr<uint32_t> a, gaddr<uint32_t> b);
-int32_t order_score_reverse(rc::Cpu& c, gaddr<uint32_t> a, gaddr<uint32_t> b);
-int32_t order_name(rc::Cpu& c, gaddr<uint32_t> a, gaddr<uint32_t> b);
-int32_t order_name_reverse(rc::Cpu& c, gaddr<uint32_t> a, gaddr<uint32_t> b);
-int32_t order_civilization(rc::Cpu& c, gaddr<uint32_t> a, gaddr<uint32_t> b);
-int32_t order_civilization_reverse(rc::Cpu& c, gaddr<uint32_t> a, gaddr<uint32_t> b);
-int32_t order_difficulty(rc::Cpu& c, gaddr<uint32_t> a, gaddr<uint32_t> b);
-int32_t order_difficulty_reverse(rc::Cpu& c, gaddr<uint32_t> a, gaddr<uint32_t> b);
-int32_t order_victory(rc::Cpu& c, gaddr<uint32_t> a, gaddr<uint32_t> b);
-int32_t order_victory_reverse(rc::Cpu& c, gaddr<uint32_t> a, gaddr<uint32_t> b);
+int32_t order_score(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
+int32_t order_score_reverse(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
+int32_t order_name(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
+int32_t order_name_reverse(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
+int32_t order_civilization(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
+int32_t order_civilization_reverse(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
+int32_t order_difficulty(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
+int32_t order_difficulty_reverse(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
+int32_t order_victory(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
+int32_t order_victory_reverse(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b);
 
 } // namespace hall_of_fame
 

@@ -20,11 +20,11 @@ void free_tiles(rc::Cpu& c, Map map);
 // Slot 0x28: whether the map is shown zoomed out (map_zoomed).
 uint8_t zoomed(rc::Cpu& c, Map map);
 // Slot 0x2c: the tile at (x, y), through slot 0x30.
-uint32_t tile_xy_forward(rc::Cpu& c, Map map, int32_t x, int32_t y);
+Tile tile_xy_forward(rc::Cpu& c, Map map, int32_t x, int32_t y);
 // Slot 0x4c: a tile made for each of the map's into `tiles`; the base's a
 // tile's base.
-bool make_tiles(rc::Cpu& c, Map map, gaddr<uint32_t> tiles);
-uint32_t base_make_tiles(rc::Cpu& c, Map map, gaddr<uint32_t> tiles);
+bool make_tiles(rc::Cpu& c, Map map, gaddr<gaddr<Tile>> tiles);
+uint32_t base_make_tiles(rc::Cpu& c, Map map, gaddr<gaddr<Tile>> tiles);
 // Slot 0x50: the base's preparation for a new map (its resources' counts
 // cleared, its tiles made: true where they could not be), then the trade
 // network's set-up.
@@ -38,7 +38,7 @@ void alloc_resource_counts(rc::Cpu& c, Map map);
 // Slot 0x88: continent_count.
 int32_t continent_count_of(rc::Cpu& c, Map map);
 // Slot 0x8c: the scenario's record lookup.
-uint32_t scenario_record_of(rc::Cpu& c, Map map, uint32_t tag, int32_t index, gaddr<uint32_t> out);
+uint32_t scenario_record_of(rc::Cpu& c, Map map, uint32_t tag, int32_t index, gaddr<gaddr<void>> out);
 
 } // namespace civ3::map
 

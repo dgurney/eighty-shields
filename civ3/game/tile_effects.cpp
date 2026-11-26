@@ -33,10 +33,10 @@ constexpr uint32_t random_start_kind = 3;
 constexpr int32_t effect_direction = 5;
 
 void remove(Cpu& c, uint32_t depth, const Tile& t) {
-	if (const uint32_t effect = t.effect())
+	if (const civ3::TileEffect effect = *t.effect())
 		civ3::direct_at<civ3::ui::animator_remove_animation>(c, depth, civ3::the_animator(c), effect,
 			1);
-	t.effect() = 0;
+	t.effect() = nullptr;
 }
 
 } // namespace
@@ -48,9 +48,9 @@ namespace civ3::tile {
 void start_effect(rc::Cpu& c, Tile t, int32_t kind, int32_t x, int32_t y, uint8_t random_start, int32_t) {
 	constexpr uint32_t depth = 0x1c, deeper = 0x20;
 	remove(c, depth, t);
-	const uint32_t at = civ3::direct_at<civ3::crt::operator_new>(c, depth, uint32_t{sizeof(TileEffect::Layout)}).addr;
-	Frame(c).local<uint32_t>(0x10) = at;
-	const TileEffect e(c, at);
+	const TileEffect at(c, civ3::direct_at<civ3::crt::operator_new>(c, depth, uint32_t{sizeof(TileEffect::Layout)}).as<TileEffect>());
+	Frame(c).local<gaddr<TileEffect>>(0x10) = at;
+	const TileEffect e = at;
 	if (e) direct_at<engine::animation_construct>(c, depth, e.animation());
 	t.effect() = at;
 	e.x() = x;
@@ -58,22 +58,22 @@ void start_effect(rc::Cpu& c, Tile t, int32_t kind, int32_t x, int32_t y, uint8_
 	e.unknown_194() = 0;
 	e.random_start() = random_start;
 	e.kind() = kind;
-	e.next() = 0;
-	e.prev() = 0;
+	e.next() = nullptr;
+	e.prev() = nullptr;
 	const Animation a = e.animation();
-	civ3::direct_at<civ3::animations::load_effect>(c, deeper, the_unit_art(c).addr, a, kind);
+	civ3::direct_at<civ3::animations::load_effect>(c, deeper, the_unit_art(c), a, kind);
 	a.tile_y() = y;
 	a.tile_x() = x;
 	// x * 64 and y * 32, each halved toward zero from twice that.
 	const auto halved = [](int32_t v) { return static_cast<int32_t>(u32(v) - u32(v >> 31)) >> 1; };
 	const int32_t px = halved(static_cast<int32_t>(u32(x) << 7)), py = halved(static_cast<int32_t>(u32(y) << 6));
 	direct_at<engine::animation_set_position>(c, deeper, a, px, py);
-	civ3::direct_at<civ3::animations::set_target>(c, deeper, civ3::Animation(c, a.addr), px, py);
+	civ3::direct_at<civ3::animations::set_target>(c, deeper, a, px, py);
 	a.direction() = effect_direction;
 	if (random_start) {
 		a.kind() = static_cast<int32_t>(random_start_kind);
 		const auto frames = civ3::direct_at<civ3::animations::art_frame_count>(c, depth,
-			a.info().get(), static_cast<int32_t>(random_start_kind));
+			a.info().get().as<civ3::UnitTypeArt>(), static_cast<int32_t>(random_start_kind));
 		const auto r = static_cast<int32_t>(civ3::direct_at<civ3::crt::rand>(c, depth));
 		if (frames == 0) divide_error(c, "tile_start_effect");
 		a.frame() = r % frames;
@@ -81,13 +81,13 @@ void start_effect(rc::Cpu& c, Tile t, int32_t kind, int32_t x, int32_t y, uint8_
 		a.queued_kind() = 0;
 	}
 	// Linked at the end of the effects' list.
-	uint32_t last = effect_list(c).get();
+	TileEffect last{c, effect_list(c).get()};
 	if (!last) {
 		effect_list(c) = e;
 		return;
 	}
-	while (const uint32_t next = TileEffect(c, last).next()) last = next;
-	TileEffect(c, last).next() = at;
+	while (last.next()) last = *last.next();
+	last.next() = at;
 	e.prev() = last;
 }
 
@@ -98,9 +98,9 @@ bool is_volcano(rc::Cpu& c, Tile t) { return static_cast<uint32_t>(t.terrain_typ
 void volcano_offset(rc::Cpu& c, Tile t, gaddr<int32_t> x, gaddr<int32_t>) {
 	// The effects' arts of the volcano's smoke and lava (effect_animation_load's kinds).
 	constexpr int32_t smoke = 9, lava = 10;
-	const uint32_t effect = t.effect();
+	const TileEffect effect = *t.effect();
 	if (!effect) return;
-	const int32_t kind = TileEffect(c, effect).kind();
+	const int32_t kind = effect.kind();
 	if (kind != smoke && kind != lava) return;
 	if (static_cast<uint32_t>(t.terrain_type(c)) != Tile::volcano) return;
 	const int32_t shake = elements(c, volcano_shake.ptr())[u32(t.shake())];
@@ -112,11 +112,13 @@ void volcano_offset(rc::Cpu& c, Tile t, gaddr<int32_t> x, gaddr<int32_t>) {
 // The lava's list of (x, y) pairs (globals::lava, a std::vector): its i-th
 // pair, by the vector's checked subscript, whose failure throws the range
 // error (lava_out_of_range, the list's copy of vector_out_of_range).
-uint32_t civ3::game::lava_at(rc::Cpu& c, const civ3::biq::IntVector v, const uint32_t i) {
-	const uint32_t first = v.first().get();
-	if (!first || static_cast<uint32_t>(static_cast<int32_t>(v.last().get() - first) >> 3) <= i)
-		civ3::direct_at<civ3::game::lava_out_of_range>(c, 8, v.addr);
-	return v.first().get() + i * 8;
+civ3::gaddr<int32_t> civ3::game::lava_at(rc::Cpu& c, const civ3::biq::IntVector v, const uint32_t i) {
+	// Pairs of ints: the count is the ints' halved, as the original's shift
+	// of the bytes by 3.
+	const civ3::gaddr<int32_t> first = v.first().get();
+	if (!first || static_cast<uint32_t>(v.last().get().elements_since(first) >> 1) <= i)
+		civ3::direct_at<civ3::game::lava_out_of_range>(c, 8, v.ptr());
+	return v.first().get().plus(static_cast<int32_t>(i * 2));
 }
 CIV3_ADAPTER(lava_at, civ3::game::lava_at);
 

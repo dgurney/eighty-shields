@@ -136,10 +136,10 @@ Player player_at(const Cpu& c, int32_t q) { return player(c, u32(q)); }
 bool human(const Cpu& c, int32_t q) {
 	return (civ3::the_game(c).human_players() & bit(civ3::player(c, q).id())) != 0;
 }
-City city_at(const Cpu& c, int32_t id) { return {c, the_city_list(c).object(id)}; }
+City city_at(const Cpu& c, int32_t id) { return {c, the_city_list(c).object(id).as<City>()}; }
 // The name of player q's capital, as the original reads it of no city too.
-uint32_t capital_name(const Cpu& c, int32_t q) {
-	return city_at(c, civ3::player(c, q).capital()).name().addr;
+gaddr<char> capital_name(const Cpu& c, int32_t q) {
+	return city_at(c, civ3::player(c, q).capital()).name().ptr();
 }
 bool multiplayer(Cpu& c, uint32_t depth) { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c,
 	depth)) != 0; }
@@ -149,13 +149,13 @@ int32_t draw(Cpu& c, uint32_t depth, uint32_t limit) {
 
 // The game's temporary string, set, and appended to, as the original
 // inlines strcpy's and strcat's.
-void append(Cpu& c, uint32_t s) { Bytes(c, temp_str(c).addr).strcat(Bytes(c, s)); }
-void set_key(Cpu& c, uint32_t s) {
+void append(Cpu& c, gaddr<const char> s) { civ3::bytes_of(temp_str(c)).strcat(Bytes(c, s)); }
+void set_key(Cpu& c, gaddr<const char> s) {
 	civ3::temp_str(c).bytes()[0] = 0;
 	append(c, s);
 }
 
-void text(Cpu& c, uint32_t depth, uint32_t index, uint32_t s) {
+void text(Cpu& c, uint32_t depth, uint32_t index, gaddr<const char> s) {
 	civ3::direct_at<civ3::engine::text_param_string>(c, depth, index, s, static_cast<int32_t>(none),
 		static_cast<int32_t>(none));
 }
@@ -163,20 +163,20 @@ void text(Cpu& c, uint32_t depth, uint32_t index, uint32_t s) {
 // and gender, the leader's name, title and pronoun, its noun and adjective.
 // The original pushes two -1 before each that text_param_string then takes
 // as its last two.
-uint32_t government_title(Cpu& c, uint32_t depth, int32_t q) {
+gaddr<char> government_title(Cpu& c, uint32_t depth, int32_t q) {
 	const int32_t government = civ3::player(c, q).government();
 	const int32_t gender = direct_at<players::leader_gender>(c, depth + 8, player_at(c, q));
-	return civ3::direct_at<civ3::biq::government::leader_title>(c, depth, leader_titles(c).addr, government, gender).addr;
+	return civ3::direct_at<civ3::biq::government::leader_title>(c, depth, leader_titles(c).ptr(), government, gender);
 }
 template <auto Name>
-uint32_t of_player(Cpu& c, uint32_t depth, int32_t q) {
-	return direct_at<Name>(c, depth + 8, player_at(c, q)).addr;
+civ3::gaddr<char> of_player(Cpu& c, uint32_t depth, int32_t q) {
+	return direct_at<Name>(c, depth + 8, player_at(c, q));
 }
-void tell(Cpu& c, uint32_t depth, Popup popup, uint32_t key) {
-	popup.set_script_text_at(c, depth, civ3::script_path(c).addr, key, static_cast<int32_t>(none), 0, 0, 0);
+void tell(Cpu& c, uint32_t depth, Popup popup, gaddr<const char> key) {
+	popup.set_script_text_at(c, depth, civ3::script_path(c).ptr(), key, static_cast<int32_t>(none), 0, 0, 0);
 	civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0);
 }
-void summary(Cpu& c, uint32_t depth, uint32_t key) {
+void summary(Cpu& c, uint32_t depth, gaddr<const char> key) {
 	civ3::direct_at<civ3::ui::main_gui_show_notice>(c, depth, the_main_gui(c), key,
 		nullptr);
 }
@@ -195,12 +195,12 @@ void caught(Cpu& c, uint32_t depth, const Espionage& e, const City& city) {
 // The thefts of a tech and of the world map caught: the incident, then the
 // spy's person told on the screen of the capital, the city, the victim's
 // leader's title and name, or the victim's person told in the log.
-void theft_caught(Cpu& c, uint32_t depth, const Espionage& e, const City& city, Popup popup, uint32_t told,
-                  uint32_t logged) {
+void theft_caught(Cpu& c, uint32_t depth, const Espionage& e, const City& city, Popup popup, gaddr<const char> told,
+                  gaddr<const char> logged) {
 	caught(c, depth, e, city);
 	if (e.owner() == screen_player(c)) {
 		text(c, depth, 0, capital_name(c, city.owner()));
-		text(c, depth, 1, city.name().addr);
+		text(c, depth, 1, city.name().ptr());
 		text(c, depth, 2, of_player<players::leader_title>(c, depth, city.owner()));
 		text(c, depth, 3, of_player<players::leader_name>(c, depth, city.owner()));
 		tell(c, depth, popup, told);
@@ -230,7 +230,7 @@ void reveal_around(Cpu& c, uint32_t depth, const Player& p, int32_t x, int32_t y
 // exposure's draw: the second key a success may end with.
 void key_exposed(Cpu& c, uint32_t depth, const Espionage& e, int32_t below, bool& exposed) {
 	exposed = draw(c, depth, percent) < below;
-	if (exposed && e.owner() == screen_player(c)) append(c, ::source_literals::str_espionage_exposed.ptr().addr);
+	if (exposed && e.owner() == screen_player(c)) append(c, ::source_literals::str_espionage_exposed.ptr());
 }
 
 } // namespace
@@ -263,7 +263,7 @@ void spy_caught(rc::Cpu& c, Player victim, int32_t spy, bool by_spy) {
 	victim.relations()[u32(spy)][relation_spies_caught] += 1;
 	if (by_spy) civ3::player(c, spy).spy()[u32(victim.id())] = 0;
 	if (the_game(c).human_players() & bit(victim.id())) return;
-	if (static_cast<uint8_t>(::civ3::Player(c, victim.addr).roll_to_declare_war_at(c, depth, spy)))
+	if (static_cast<uint8_t>(victim.roll_to_declare_war_at(c, depth, spy)))
 		direct_at<declare_war>(c, depth, victim, spy, 0);
 }
 
@@ -289,13 +289,13 @@ void establish_embassy(rc::Cpu& c, Espionage e) {
 		const Array<Field<int32_t>, 3> most = ui::aerial::city_level_max_sizes(c);
 		const int32_t size = city.population().size();
 		const uint32_t level = size > most[1] ? 2 : size > most[0] ? 1 : 0;
-		text(c, depth, 2, the_scenario(c).rules().city_level_names()[level].addr);
-		text(c, depth, 3, city.name().addr);
-		popup.set_script_text_at(c, depth, script_path(c).addr,
+		text(c, depth, 2, the_scenario(c).rules().city_level_names()[level].ptr());
+		text(c, depth, 3, city.name().ptr());
+		popup.set_script_text_at(c, depth, script_path(c).ptr(),
 			::source_literals::str_espionage_embassy_success.ptr(), -1, 0, 0, 0);
 		const Sprite picture = embassy_picture(c);
-		popup.unknown_13d8() = static_cast<int32_t>(popup.picture_grid().pictures().count() == 0 ? picture.addr : 0);
-		direct_at<ui::popup_picture_set>(c, depth, popup.picture_grid(), picture.addr, 0, embassy_picture_kind);
+		popup.unknown_13d8() = popup.picture_grid().pictures().count() == 0 ? picture.ptr() : nullptr;
+		direct_at<ui::popup_picture_set>(c, depth, popup.picture_grid(), picture.ptr(), nullptr, embassy_picture_kind);
 		civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0);
 		civ3::direct_at<civ3::cities::zoom_to>(c, depth, city, 0);
 		civ3::ui::destroy_game_popup(c, depth, game_popup);
@@ -305,14 +305,14 @@ void establish_embassy(rc::Cpu& c, Espionage e) {
 	text(c, depth, 0, government_title(c, depth, city.owner()));
 	text(c, depth, 1, of_player<players::leader_name>(c, depth, e.owner()));
 	text(c, depth, 2, of_player<players::civ_noun>(c, depth, e.owner()));
-	summary(c, depth, ::source_literals::str_espionage_foreign_embassy.ptr().addr);
+	summary(c, depth, ::source_literals::str_espionage_foreign_embassy.ptr());
 }
 
 // The 21 tiles around the city revealed to the spy; its person sees the
 // city. A failure is silent.
 void investigate_city(rc::Cpu& c, Espionage e) {
 	constexpr uint32_t depth = 0x18, loop_depth = 0x1c;
-	const Popup popup(c, direct_at<ui::get_popup_form>(c, depth).addr);
+	const Popup popup = Popup(c, direct_at<ui::get_popup_form>(c, depth));
 	const City city = city_at(c, e.city());
 	if (!city || draw(c, depth, percent) >= e.chance()) return;
 	const Map map = the_map(c);
@@ -323,8 +323,8 @@ void investigate_city(rc::Cpu& c, Espionage e) {
 	              });
 	if (e.owner() != screen_player(c)) return;
 	text(c, depth, 0, capital_name(c, city.owner()));
-	text(c, depth, 1, city.name().addr);
-	tell(c, depth, popup, ::source_literals::str_espionage_investigation_success.ptr().addr);
+	text(c, depth, 1, city.name().ptr());
+	tell(c, depth, popup, ::source_literals::str_espionage_investigation_success.ptr());
 	civ3::direct_at<civ3::cities::zoom_to>(c, depth, city, 0);
 }
 
@@ -335,20 +335,20 @@ void investigate_city(rc::Cpu& c, Espionage e) {
 // Without one, the spy's person is told it was unable.
 void steal_tech(rc::Cpu& c, Espionage e) {
 	constexpr uint32_t depth = 0x1c;
-	const Popup popup(c, direct_at<ui::get_popup_form>(c, depth).addr);
+	const Popup popup = Popup(c, direct_at<ui::get_popup_form>(c, depth));
 	const City city = city_at(c, e.city());
 	if (!city) return;
 	if (draw(c, depth, percent) >= e.chance()) {
-		theft_caught(c, depth, e, city, popup, ::source_literals::str_espionage_steal_tech_caught.ptr().addr,
-		             ::source_literals::str_espionage_caught_stealing_tech.ptr().addr);
+		theft_caught(c, depth, e, city, popup, ::source_literals::str_espionage_steal_tech_caught.ptr(),
+		             ::source_literals::str_espionage_caught_stealing_tech.ptr());
 		return;
 	}
 	const int32_t victim = city.owner();
 	if (draw(c, depth, percent) >= theft_succeeds) {
 		if (e.owner() != screen_player(c)) return;
 		text(c, depth, 0, capital_name(c, victim));
-		text(c, depth, 1, city.name().addr);
-		tell(c, depth, popup, ::source_literals::str_espionage_steal_tech_failure.ptr().addr);
+		text(c, depth, 1, city.name().ptr());
+		tell(c, depth, popup, ::source_literals::str_espionage_steal_tech_failure.ptr());
 		return;
 	}
 	bool found = false;
@@ -363,13 +363,13 @@ void steal_tech(rc::Cpu& c, Espionage e) {
 		text(c, depth, 0, capital_name(c, victim));
 		text(c, depth, 1, of_player<players::civ_noun>(c, depth, victim));
 		text(c, depth, 2, government_title(c, depth, e.owner()));
-		tell(c, depth, popup, ::source_literals::str_espionage_steal_tech_unable.ptr().addr);
+		tell(c, depth, popup, ::source_literals::str_espionage_steal_tech_unable.ptr());
 		return;
 	}
 	if (e.owner() == screen_player(c)) {
 		text(c, depth, 0, capital_name(c, victim));
 		text(c, depth, 1, of_player<players::civ_noun>(c, depth, victim));
-		tell(c, depth, popup, ::source_literals::str_espionage_steal_tech_success.ptr().addr);
+		tell(c, depth, popup, ::source_literals::str_espionage_steal_tech_success.ptr());
 	}
 	if (!human(c, e.owner())) {
 		const int32_t tech = static_cast<int32_t>(
@@ -398,26 +398,26 @@ void steal_tech(rc::Cpu& c, Espionage e) {
 // At a second draw under 80 the city's owner's map revealed to the spy.
 void steal_world_map(rc::Cpu& c, Espionage e) {
 	constexpr uint32_t depth = 0x10;
-	const Popup popup(c, direct_at<ui::get_popup_form>(c, depth).addr);
+	const Popup popup = Popup(c, direct_at<ui::get_popup_form>(c, depth));
 	const City city = city_at(c, e.city());
 	if (!city) return;
 	if (draw(c, depth, percent) >= e.chance()) {
-		theft_caught(c, depth, e, city, popup, ::source_literals::str_espionage_steal_map_caught.ptr().addr,
-		             ::source_literals::str_espionage_caught_stealing_map.ptr().addr);
+		theft_caught(c, depth, e, city, popup, ::source_literals::str_espionage_steal_map_caught.ptr(),
+		             ::source_literals::str_espionage_caught_stealing_map.ptr());
 		return;
 	}
 	if (draw(c, depth, percent) >= theft_succeeds) {
 		if (e.owner() != screen_player(c)) return;
 		text(c, depth, 0, capital_name(c, city.owner()));
-		text(c, depth, 1, city.name().addr);
-		tell(c, depth, popup, ::source_literals::str_espionage_steal_map_failure.ptr().addr);
+		text(c, depth, 1, city.name().ptr());
+		tell(c, depth, popup, ::source_literals::str_espionage_steal_map_failure.ptr());
 		return;
 	}
 	direct_at<players::reveal_map>(c, depth, player_at(c, city.owner()), e.owner(), false);
 	if (e.owner() != screen_player(c)) return;
 	text(c, depth, 0, capital_name(c, city.owner()));
 	text(c, depth, 1, of_player<players::civ_noun>(c, depth, city.owner()));
-	tell(c, depth, popup, ::source_literals::str_espionage_steal_map_success.ptr().addr);
+	tell(c, depth, popup, ::source_literals::str_espionage_steal_map_success.ptr());
 }
 
 // A spy planted (the owner's capital revealed to it), unless one was caught
@@ -425,7 +425,7 @@ void steal_world_map(rc::Cpu& c, Espionage e) {
 // 3): then, as on a failure, the incident and unknown_d90 set.
 void plant_spy(rc::Cpu& c, Espionage e) {
 	constexpr uint32_t depth = 0x10;
-	const Popup popup(c, direct_at<ui::get_popup_form>(c, depth).addr);
+	const Popup popup = Popup(c, direct_at<ui::get_popup_form>(c, depth));
 	const City city = city_at(c, e.city());
 	if (!city) return;
 	Field<uint8_t> was_caught = civ3::player(c, e.owner()).unknown_d90()[city.owner()];
@@ -434,20 +434,20 @@ void plant_spy(rc::Cpu& c, Espionage e) {
 		if (const City capital = city_at(c, civ3::player(c, city.owner()).capital()))
 			direct_at<players::reveal_tile>(c, depth, player_at(c, e.owner()), int32_t{capital.x()}, int32_t{capital.y()});
 		if (e.owner() != screen_player(c)) return;
-		text(c, depth, 0, city.name().addr);
-		tell(c, depth, popup, ::source_literals::str_espionage_plant_spy_success.ptr().addr);
+		text(c, depth, 0, city.name().ptr());
+		tell(c, depth, popup, ::source_literals::str_espionage_plant_spy_success.ptr());
 		return;
 	}
 	caught(c, depth, e, city);
 	was_caught = 1;
 	if (e.owner() == screen_player(c)) {
-		text(c, depth, 0, city.name().addr);
+		text(c, depth, 0, city.name().ptr());
 		text(c, depth, 1, of_player<players::leader_title>(c, depth, city.owner()));
 		text(c, depth, 2, of_player<players::leader_name>(c, depth, city.owner()));
-		tell(c, depth, popup, ::source_literals::str_espionage_plant_spy_failure.ptr().addr);
+		tell(c, depth, popup, ::source_literals::str_espionage_plant_spy_failure.ptr());
 	} else if (int32_t{city.owner()} == screen_player(c)) {
 		spy_texts(c, depth, e.owner());
-		summary(c, depth, ::source_literals::str_espionage_caught_spy.ptr().addr);
+		summary(c, depth, ::source_literals::str_espionage_caught_spy.ptr());
 	}
 }
 
@@ -458,12 +458,12 @@ void plant_spy(rc::Cpu& c, Espionage e) {
 // person is told on the screen, the key built in temp_str.
 void steal_plans(rc::Cpu& c, Espionage e) {
 	constexpr uint32_t depth = 0x30, inner = 0x34;
-	const Popup popup(c, direct_at<ui::get_popup_form>(c, depth).addr);
+	const Popup popup = Popup(c, direct_at<ui::get_popup_form>(c, depth));
 	const City city = city_at(c, e.city());
 	if (!city) return;
 	const bool screen = e.owner() == screen_player(c);
 	if (screen) {
-		text(c, depth, 0, city.name().addr);
+		text(c, depth, 0, city.name().ptr());
 		text(c, depth, 1, of_player<players::leader_title>(c, depth, city.owner()));
 		text(c, depth, 2, of_player<players::leader_name>(c, depth, city.owner()));
 	}
@@ -474,9 +474,11 @@ void steal_plans(rc::Cpu& c, Espionage e) {
 			civ3::temp_str(c).bytes()[0] = 0;
 			// The pronoun's buffer is the original's local, 0x18 below the entry esp.
 			const Text<0x18> pronoun = Frame(c).local<char[0x18]>(0x18);
+			// The original passes eax, which leader_pronoun leaves as the buffer
+			// (text_change_case's result, the text it is given).
 			text(c, inner, 3, (civ3::direct_at<civ3::players::leader_pronoun>(c, inner,
-				player_at(c, city.owner()), pronoun.addr, 0x18), civ3::previous_result(c)));
-			append(c, ::source_literals::str_espionage_steal_plans_success.ptr().addr);
+				player_at(c, city.owner()), pronoun.ptr(), 0x18), pronoun.ptr()));
+			append(c, ::source_literals::str_espionage_steal_plans_success.ptr());
 		}
 		key_exposed(c, inner, e, plans_exposed, exposed);
 		const int32_t victim = city.owner();
@@ -485,19 +487,19 @@ void steal_plans(rc::Cpu& c, Espionage e) {
 		else
 			player_at(c, e.owner()).contact()[u32(victim)] |= contact_plans;
 	} else if (e.owner() == screen_player(c)) {
-		set_key(c, ::source_literals::str_espionage_steal_plans_failure.ptr().addr);
+		set_key(c, ::source_literals::str_espionage_steal_plans_failure.ptr());
 	}
 	if (exposed) {
 		if (int32_t{city.owner()} == screen_player(c)) {
 			spy_texts(c, inner, e.owner());
-			summary(c, inner, succeeded ? ::source_literals::str_espionage_caught_stealing_plans_success.ptr().addr
-			                            : ::source_literals::str_espionage_caught_stealing_plans.ptr().addr);
+			summary(c, inner, succeeded ? ::source_literals::str_espionage_caught_stealing_plans_success.ptr()
+			                            : ::source_literals::str_espionage_caught_stealing_plans.ptr());
 		}
 		caught(c, inner, e, city);
 	} else if (int32_t{city.owner()} == screen_player(c)) {
-		summary(c, inner, ::source_literals::str_espionage_missed_stealing_plans.ptr().addr);
+		summary(c, inner, ::source_literals::str_espionage_missed_stealing_plans.ptr());
 	}
-	if (e.owner() == screen_player(c)) tell(c, depth, popup, civ3::temp_str(c).addr);
+	if (e.owner() == screen_player(c)) tell(c, depth, popup, civ3::temp_str(c).ptr());
 }
 
 // Each of the city's citizens draws against the chance, less 5 for each of
@@ -509,7 +511,7 @@ void steal_plans(rc::Cpu& c, Espionage e) {
 // won.
 void spread_propaganda(rc::Cpu& c, Espionage e) {
 	constexpr uint32_t depth = 0x18, inner = 0x1c;
-	const Popup popup(c, direct_at<ui::get_popup_form>(c, depth).addr);
+	const Popup popup = Popup(c, direct_at<ui::get_popup_form>(c, depth));
 	const City city = city_at(c, e.city());
 	if (!city) return;
 	int32_t base = times(-per_unit, direct_at<map::count_units_at>(c, inner, int32_t{city.x()}, int32_t{city.y()},
@@ -526,10 +528,10 @@ void spread_propaganda(rc::Cpu& c, Espionage e) {
 	int32_t won = 0;
 	const IdList citizens = city.citizens();
 	for (int32_t i = 0; i <= citizens.last(); ++i) {
-		const uint32_t z = citizens.object(i);
+		const Citizen z = find_citizen(citizens, i);
 		if (!z) continue;
 		int32_t chance = plus(int32_t{e.chance()}, base);
-		if (Citizen{c, z}.race() == civ3::player(c, e.owner()).race()) chance = plus(chance, own_race);
+		if (z.race() == civ3::player(c, e.owner()).race()) chance = plus(chance, own_race);
 		chance = chance < 0 ? 0 : chance > propaganda_most ? propaganda_most : chance;
 		if (draw(c, inner, percent) < chance) ++won;
 	}
@@ -547,12 +549,12 @@ void spread_propaganda(rc::Cpu& c, Espionage e) {
 		unhappy();
 	}
 	if (e.owner() == screen_player(c)) {
-		text(c, depth, 0, city.name().addr);
+		text(c, depth, 0, city.name().ptr());
 		text(c, depth, 1, capital_name(c, city.owner()));
-		tell(c, depth, popup, captured ? ::source_literals::str_espionage_propaganda_success.ptr().addr : ::source_literals::str_espionage_propaganda_failure.ptr().addr);
+		tell(c, depth, popup, captured ? ::source_literals::str_espionage_propaganda_success.ptr() : ::source_literals::str_espionage_propaganda_failure.ptr());
 	} else if (int32_t{city.owner()} == screen_player(c)) {
-		text(c, depth, 0, city.name().addr);
-		summary(c, depth, captured ? ::source_literals::str_espionage_missed_propaganda_lost_city.ptr().addr : ::source_literals::str_espionage_missed_propaganda.ptr().addr);
+		text(c, depth, 0, city.name().ptr());
+		summary(c, depth, captured ? ::source_literals::str_espionage_missed_propaganda_lost_city.ptr() : ::source_literals::str_espionage_missed_propaganda.ptr());
 	}
 }
 
@@ -562,23 +564,23 @@ void spread_propaganda(rc::Cpu& c, Espionage e) {
 // learns what the city built.
 void sabotage_production(rc::Cpu& c, Espionage e) {
 	constexpr uint32_t depth = 0x14, inner = 0x18;
-	const Popup popup(c, direct_at<ui::get_popup_form>(c, depth).addr);
+	const Popup popup = Popup(c, direct_at<ui::get_popup_form>(c, depth));
 	const City city = city_at(c, e.city());
 	if (!city) return;
 	if (e.owner() == screen_player(c)) {
-		text(c, depth, 0, city.name().addr);
+		text(c, depth, 0, city.name().ptr());
 		text(c, depth, 4, capital_name(c, city.owner()));
 	}
 	const bool succeeded = draw(c, inner, percent) < e.chance();
 	bool exposed = true;
 	if (succeeded) {
 		if (e.owner() == screen_player(c)) {
-			set_key(c, ::source_literals::str_espionage_sabotage_success.ptr().addr);
+			set_key(c, ::source_literals::str_espionage_sabotage_success.ptr());
 			const int32_t id = city.order().id();
 			if (city.order().type() == int32_t{order_improvement})
-				text(c, inner, 1, civ3::the_scenario(c).buildings()[u32(id)].name().addr);
+				text(c, inner, 1, civ3::the_scenario(c).buildings()[u32(id)].name().ptr());
 			else if (city.order().type() == int32_t{order_unit})
-				text(c, inner, 1, civ3::the_scenario(c).unit_types()[u32(id)].name().addr);
+				text(c, inner, 1, civ3::the_scenario(c).unit_types()[u32(id)].name().ptr());
 		}
 		key_exposed(c, inner, e, sabotage_exposed, exposed);
 		const int32_t half = city.shields() / 2;
@@ -587,7 +589,7 @@ void sabotage_production(rc::Cpu& c, Espionage e) {
 		city.shields() = half < cost ? half : civ3::direct_at<civ3::cities::order_cost>(c,
 			inner, city);
 	} else if (e.owner() == screen_player(c)) {
-		set_key(c, ::source_literals::str_espionage_sabotage_failure.ptr().addr);
+		set_key(c, ::source_literals::str_espionage_sabotage_failure.ptr());
 	}
 	if (exposed) {
 		if (e.owner() == screen_player(c)) {
@@ -595,15 +597,15 @@ void sabotage_production(rc::Cpu& c, Espionage e) {
 			text(c, inner, 3, of_player<players::leader_name>(c, inner, city.owner()));
 		} else if (int32_t{city.owner()} == screen_player(c)) {
 			spy_texts(c, inner, e.owner());
-			text(c, inner, 3, city.name().addr);
-			summary(c, inner, succeeded ? ::source_literals::str_espionage_caught_sabotaging_success.ptr().addr : ::source_literals::str_espionage_caught_sabotaging.ptr().addr);
+			text(c, inner, 3, city.name().ptr());
+			summary(c, inner, succeeded ? ::source_literals::str_espionage_caught_sabotaging_success.ptr() : ::source_literals::str_espionage_caught_sabotaging.ptr());
 		}
 		caught(c, inner, e, city);
 	} else if (int32_t{city.owner()} == screen_player(c)) {
-		text(c, inner, 0, city.name().addr);
-		summary(c, inner, ::source_literals::str_espionage_missed_sabotaging.ptr().addr);
+		text(c, inner, 0, city.name().ptr());
+		summary(c, inner, ::source_literals::str_espionage_missed_sabotaging.ptr());
 	}
-	if (e.owner() == screen_player(c)) tell(c, depth, popup, civ3::temp_str(c).addr);
+	if (e.owner() == screen_player(c)) tell(c, depth, popup, civ3::temp_str(c).ptr());
 }
 
 // Where the city's owner has a spy in the spy's player, a success loses it
@@ -611,12 +613,12 @@ void sabotage_production(rc::Cpu& c, Espionage e) {
 // exposed. Nothing without the spy's own capital.
 void expose_spy(rc::Cpu& c, Espionage e) {
 	constexpr uint32_t depth = 0x20;
-	const Popup popup(c, direct_at<ui::get_popup_form>(c, depth).addr);
+	const Popup popup = Popup(c, direct_at<ui::get_popup_form>(c, depth));
 	const City city = city_at(c, e.city());
 	const City own = city_at(c, civ3::player(c, e.owner()).capital());
 	if (!city || !own) return;
 	if (e.owner() == screen_player(c)) {
-		text(c, depth, 0, own.name().addr);
+		text(c, depth, 0, own.name().ptr());
 		text(c, depth, 1, of_player<players::leader_title>(c, depth, city.owner()));
 		text(c, depth, 2, of_player<players::leader_name>(c, depth, city.owner()));
 	}
@@ -625,25 +627,25 @@ void expose_spy(rc::Cpu& c, Espionage e) {
 	const bool succeeded = spy && !failed;
 	bool exposed = true;
 	if (succeeded) {
-		if (e.owner() == screen_player(c)) set_key(c, ::source_literals::str_espionage_expose_spy_success.ptr().addr);
+		if (e.owner() == screen_player(c)) set_key(c, ::source_literals::str_espionage_expose_spy_success.ptr());
 		key_exposed(c, depth, e, exposure_exposed, exposed);
 		spy = 0;
 	} else if (e.owner() == screen_player(c)) {
-		set_key(c, ::source_literals::str_espionage_expose_spy_failure.ptr().addr);
+		set_key(c, ::source_literals::str_espionage_expose_spy_failure.ptr());
 	}
 	if (exposed) {
 		if (int32_t{city.owner()} == screen_player(c)) {
 			spy_texts(c, depth, e.owner());
-			text(c, depth, 3, own.name().addr);
-			summary(c, depth, succeeded ? ::source_literals::str_espionage_caught_exposing_spy_success.ptr().addr
-			                            : ::source_literals::str_espionage_caught_exposing_spy.ptr().addr);
+			text(c, depth, 3, own.name().ptr());
+			summary(c, depth, succeeded ? ::source_literals::str_espionage_caught_exposing_spy_success.ptr()
+			                            : ::source_literals::str_espionage_caught_exposing_spy.ptr());
 		}
 		caught(c, depth, e, city);
 	} else if (int32_t{city.owner()} == screen_player(c)) {
-		text(c, depth, 0, own.name().addr);
-		summary(c, depth, ::source_literals::str_espionage_missed_exposing_spy.ptr().addr);
+		text(c, depth, 0, own.name().ptr());
+		summary(c, depth, ::source_literals::str_espionage_missed_exposing_spy.ptr());
 	}
-	if (e.owner() == screen_player(c)) tell(c, depth, popup, civ3::temp_str(c).addr);
+	if (e.owner() == screen_player(c)) tell(c, depth, popup, civ3::temp_str(c).ptr());
 }
 
 } // namespace civ3::espionage

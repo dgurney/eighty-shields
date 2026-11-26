@@ -153,26 +153,26 @@ bool owns(const Player& p, const City& city) { return city && int32_t{city.owner
 
 bool multiplayer(Cpu& c, uint32_t depth) { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c,
 	depth)) != 0; }
-void text_param(Cpu& c, uint32_t depth, uint32_t i, uint32_t text) {
+void text_param(Cpu& c, uint32_t depth, uint32_t i, civ3::gaddr<char> text) {
 	civ3::direct_at<civ3::engine::text_param_string>(c, depth, i, text, static_cast<int32_t>(none),
 		static_cast<int32_t>(none));
 }
-void summary(Cpu& c, uint32_t depth, uint32_t key) {
-	civ3::direct_at<civ3::ui::main_gui_show_notice>(c, depth, civ3::MainGui(c, civ3::the_main_gui(c).addr), key,
+void summary(Cpu& c, uint32_t depth, civ3::gaddr<const char> key) {
+	civ3::direct_at<civ3::ui::main_gui_show_notice>(c, depth, civ3::the_main_gui(c), key,
 		nullptr);
 }
 // The popup's picture: of the tech, or the government's of a tech, kept in
 // the popup unless it has one of its own.
 void show_picture(Cpu& c, uint32_t depth, civ3::Popup popup, civ3::Sprite picture, int32_t t) {
 	const civ3::ChoiceGrid grid = popup.picture_grid();
-	popup.unknown_13d8() = static_cast<int32_t>(grid.pictures().count() == 0 ? picture.addr : 0);
-	civ3::direct_at<civ3::ui::popup_picture_set>(c, depth, grid, picture.addr, 0, t);
+	popup.unknown_13d8() = grid.pictures().count() == 0 ? picture.ptr() : civ3::gaddr<civ3::Sprite>(nullptr);
+	civ3::direct_at<civ3::ui::popup_picture_set>(c, depth, grid, picture.ptr(), nullptr, t);
 }
 // A unit's name: its own, else its type's.
-uint32_t unit_name(const Cpu& c, const Unit& u) {
+civ3::gaddr<char> unit_name(const Cpu& c, const Unit& u) {
 	return u.name().bytes()[0]
-	           ? u.name().addr
-	           : civ3::the_scenario(c).unit_types()[u32(u.type())].name().addr;
+	           ? u.name().ptr()
+	           : civ3::the_scenario(c).unit_types()[u32(u.type())].name().ptr();
 }
 
 // The tile at a place of the map, as the original inlines tile_at's index.
@@ -193,8 +193,8 @@ void give(Cpu& c, uint32_t depth, const Player& p, int32_t t, uint32_t researche
 
 // The C runtime's strcat onto the game's temporary string, which the
 // original inlines.
-void append(Cpu& c, uint32_t from) {
-	civ3::Bytes(c, civ3::temp_str(c).addr).strcat(civ3::Bytes(c, from));
+void append(Cpu& c, civ3::gaddr<const char> from) {
+	civ3::bytes_of(civ3::temp_str(c)).strcat(civ3::Bytes(c, from));
 }
 
 } // namespace
@@ -215,9 +215,9 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 	const Sprite picture = Frame(c).local<Sprite>(picture_at);
 	civ3::direct_at<civ3::engine::sprite_construct>(c, depth, picture);
 	bool free_tech = false;
-	const Popup popup{c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth).addr};
+	const Popup popup{c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth)};
 	const auto finish = [&] {
-		civ3::ui::popup_drop_picture(c, popup, picture.addr);
+		civ3::ui::popup_drop_picture(c, popup, picture);
 		picture.vtable() = CIV3_VTABLE(sprite_vtable);
 		civ3::direct_at<civ3::engine::sprite_release>(c, depth, picture);
 	};
@@ -236,22 +236,22 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 		const int32_t gender = p.custom_leader_name().bytes()[0].get() ? p.custom_gender().get()
 		                                                                     : int32_t{civ_of(c, p.race()).leader_gender()};
 		text_param(c, inner, 0, civ3::direct_at<civ3::biq::government::leader_title>(c, inner,
-			leader_titles(c).addr, p.government(), gender).addr);
+			leader_titles(c).ptr(), p.government(), gender));
 		text_param(c, inner, 1, civ3::direct_at<civ3::biq::researcher_name>(c, inner,
-			the_scenario(c), u32(p.era())).addr);
+			the_scenario(c), u32(p.era())));
 		const uint32_t link = static_cast<uint32_t>(civ3::direct_at<civ3::ui::civilopedia_link>(c, inner,
 			civ3::the_civilopedia(c), t, static_cast<int32_t>(link_tech)));
-		civ3::direct_at<civ3::engine::text_param_link>(c, inner, 0, tech(c, t).name().addr,
+		civ3::direct_at<civ3::engine::text_param_link>(c, inner, 0, tech(c, t).name().ptr(),
 			static_cast<int32_t>(link));
 		const uint32_t flag = multiplayer(c, inner) ? civ3::Popup::not_now : 0u;
-		civ3::direct_at<civ3::ui::popup_set_text_key>(c, inner, popup, civ3::script_path(c).addr,
-			::source_literals::str_tech_free.ptr().addr, static_cast<int32_t>(none), 0, flag);
-		civ3::direct_at<civ3::ui::tech_picture>(c, inner, the_tech_tree(c).addr, t, picture);
+		civ3::direct_at<civ3::ui::popup_set_text_key>(c, inner, popup, civ3::script_path(c).ptr(),
+			::source_literals::str_tech_free.ptr(), static_cast<int32_t>(none), nullptr, flag);
+		civ3::direct_at<civ3::ui::tech_picture>(c, inner, the_tech_tree(c), t, picture);
 		show_picture(c, inner, popup, picture, t);
 		civ3::direct_at<civ3::ui::popup_show>(c, inner, popup, 0, 0);
 	}
 	direct_at<after_new_tech>(c, inner, p);
-	civ3::direct_at<civ3::players::recompute_auto_improvements>(c, inner, civ3::Player(c, p.addr));
+	civ3::direct_at<civ3::players::recompute_auto_improvements>(c, inner, p);
 	const Game game = the_game(c);
 	if (game.turn() > 0 && (game.flags() & score_rules)) {
 		const int32_t points = game.unknown_340()[advance_points];
@@ -267,7 +267,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 			civ3::the_trade_net(c), p.id(), true, false, static_cast<int32_t>(none));
 		direct_at<trade_net::recompute_resources>(c, inner, the_trade_net(c), static_cast<uint8_t>(silent_arg) != 0);
 		for (int32_t i = 0; i <= the_city_list(c).last(); ++i) {
-			const City city{c, direct_at<id_list::object>(c, inner, the_city_list(c), i)};
+			const City city{c, direct_at<id_list::object>(c, inner, the_city_list(c), i).as<City>()};
 			if (city && int32_t{city.owner()} == p.id()) direct_at<cities::recompute_yields_and_happiness>(c, inner, city);
 		}
 		break;
@@ -282,20 +282,20 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 		free_tech = (tech(c, t).flags() & tech_free) != 0;
 		if (researched && game.turn() > 0 && (game.flags() & science_leaders)) {
 			const int32_t type = rules(c).battle_created_unit();
-			const int32_t chance = static_cast<uint8_t>(::civ3::biq::Civilization(c, civ_of(c, p.race()).addr).has_trait_at(c, inner, static_cast<int32_t>(trait_scientific)))
+			const int32_t chance = static_cast<uint8_t>(civ_of(c, p.race()).has_trait_at(c, inner, static_cast<int32_t>(trait_scientific)))
 			                           ? scientific_leader_chance
 			                           : leader_chance;
 			const City capital = find_city(the_city_list(c), p.capital());
 			if ((direct_at<random::draw>(c, inner, game.random(), 100) & 0xFFFF) < chance && capital) {
-				const Unit u{c, civ3::direct_at<civ3::players::spawn_unit>(c, inner, civ3::Player(c, p.addr),
+				const Unit u = civ3::direct_at<civ3::players::spawn_unit>(c, inner, p,
 					type, int32_t{capital.x()}, int32_t{capital.y()}, static_cast<int32_t>(none),
-					static_cast<int32_t>(none), 1, 2, static_cast<int32_t>(none)).addr};
+					static_cast<int32_t>(none), 1, 2, static_cast<int32_t>(none));
 				if (u) {
 					if (screen_player(c) == p.id()) {
 						text_param(c, inner, 0, unit_name(c, u));
 						civ3::direct_at<civ3::ui::main_screen_map_message>(c, inner,
 							civ3::the_main_screen(c), u.x(), u.y(),
-							::source_literals::str_newscileader.ptr().addr, 0);
+							::source_literals::str_newscileader.ptr(), 0);
 					}
 					direct_at<replay::add>(c, inner, the_replay(c), replay_leader, static_cast<uint8_t>(u.owner()),
 					                       static_cast<int16_t>(u.x()), static_cast<int16_t>(u.y()), unit_name(c, u), 0);
@@ -320,7 +320,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 	const auto told = [&] { return p.id() == screen_player(c) && !diplomacy_open(c) && (researched || !silent); };
 	if (game.human_players() & bit(p.id())) {
 		if (told() && !multiplayer(c, inner))
-			direct_at<main_screen::new_government_available>(c, inner, gaddr<void>(civ3::the_main_screen(c).addr), t);
+			direct_at<main_screen::new_government_available>(c, inner, civ3::the_main_screen(c).ptr(), t);
 	} else {
 		for (int32_t g = 0; g < the_scenario(c).government_count(); ++g) {
 			if (government(c, g).required_tech() == t) {
@@ -336,9 +336,9 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 			if (!(bldg.characteristics() & biq::Building::wonder) || bldg.obsolete_by() != t) continue;
 			const City city = find_city(the_city_list(c), direct_at<game::wonder_city>(c, inner, game, b));
 			if (!city || int32_t{city.owner()} != p.id()) continue;
-			text_param(c, inner, 0, tech(c, t).name().addr);
-			text_param(c, inner, 1, civ3::the_scenario(c).buildings()[u32(b)].name().addr);
-			summary(c, inner, ::source_literals::str_summary_wonder_obsolete.ptr().addr);
+			text_param(c, inner, 0, tech(c, t).name().ptr());
+			text_param(c, inner, 1, civ3::the_scenario(c).buildings()[u32(b)].name().ptr());
+			summary(c, inner, ::source_literals::str_summary_wonder_obsolete.ptr());
 		}
 		if ((tech(c, t).flags() & tech_writing) &&
 		    direct_at<players::contact_count>(c, inner, player(c, u32(screen_player(c)))) > 0) {
@@ -347,10 +347,10 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 				deferred_owner.deferred_popup() = pending_writing;
 				for (uint32_t k = 1; k < 5; ++k) deferred_owner.deferred_args()[k - 1] = static_cast<int32_t>(none);
 			} else {
-				popup.set_script_text_at(c, inner, script_path(c).addr, ::civ3::source_literals::str_writing.ptr(), -1, 0, 0, 0);
+				popup.set_script_text_at(c, inner, script_path(c).ptr(), ::civ3::source_literals::str_writing.ptr(), -1, 0, 0, 0);
 				if (civ3::direct_at<civ3::ui::popup_show>(c, inner, popup, 0,
 					0) == 0)
-					(civ3::direct_at<civ3::ui::espionage_screen_open>(c, inner, net::screens::espionage_screen(c).addr,
+					(civ3::direct_at<civ3::ui::espionage_screen_open>(c, inner, net::screens::espionage_screen(c).as<civ3::ui::EspionageState>(),
 						static_cast<int32_t>(none)), civ3::previous_result(c));
 			}
 		}
@@ -358,16 +358,16 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 	if (tech(c, t).flags() & tech_reveal_map) {
 		direct_at<map::reveal>(c, inner, the_map(c), true);
 		if (told()) {
-			text_param(c, inner, 0, tech(c, t).name().addr);
-			summary(c, inner, ::source_literals::str_summary_reveal_map.ptr().addr);
+			text_param(c, inner, 0, tech(c, t).name().ptr());
+			summary(c, inner, ::source_literals::str_summary_reveal_map.ptr());
 		}
 	}
 	if (!multiplayer(c, inner) && !multiplayer(c, inner) && the_tutorial(c).on() && told()) {
 		civ3::temp_str(c).bytes()[0] = 0;
-		append(c, ::source_literals::str_achieved.ptr().addr);
-		append(c, tech(c, t).civilopedia().addr);
-		civ3::direct_at<civ3::ui::main_gui_show_notice>(c, inner, civ3::MainGui(c, civ3::the_main_gui(c).addr),
-			civ3::temp_str(c).addr, nullptr);
+		append(c, ::source_literals::str_achieved.ptr());
+		append(c, tech(c, t).civilopedia().ptr());
+		civ3::direct_at<civ3::ui::main_gui_show_notice>(c, inner, civ3::the_main_gui(c),
+			civ3::temp_str(c).ptr(), nullptr);
 	}
 	if (free_tech) {
 		int32_t next = p.research();
@@ -389,12 +389,12 @@ void after_new_tech(rc::Cpu& c, Player p) {
 		if (!owns(p, city)) continue;
 		if (knows) {
 			const int32_t x = city.x(), y = city.y();
-			::civ3::Tile(c, tile_at(c, depth, x, y).addr).set_flags_at(c, depth, static_cast<int32_t>(tile_flags_kind), tile_flags_mask, x, y);
+			tile_at(c, depth, x, y).set_flags_at(c, depth, static_cast<int32_t>(tile_flags_kind), tile_flags_mask, x, y);
 		}
 		if (city.order().type() != order_unit) continue;
 		const int32_t upgrade = civ3::direct_at<civ3::cities::upgrade_type>(c, depth,
-			civ3::City(c, city.addr), city.order().id());
-		if (upgrade != -1) civ3::direct_at<civ3::cities::set_production>(c, depth, civ3::City(c, city.addr),
+			city, city.order().id());
+		if (upgrade != -1) civ3::direct_at<civ3::cities::set_production>(c, depth, city,
 			order_unit, upgrade, 0);
 	}
 }
@@ -422,7 +422,7 @@ bool advance_era(rc::Cpu& c, Player p) {
 		bool reachable = true;
 		for (uint32_t k = 0; k < 4 && reachable; ++k)
 			reachable = static_cast<uint8_t>(civ3::direct_at<civ3::players::tech_reachable>(c, depth,
-				civ3::Player(c, p.addr), tech(c, t).prerequisites()[k])) != 0;
+				p, tech(c, t).prerequisites()[k])) != 0;
 		if (reachable) done = false;
 	}
 	if (!done) return false;
@@ -467,11 +467,11 @@ void enter_new_era(rc::Cpu& c, Player p, uint32_t silent, uint32_t local_arg) {
 			era_tech(the_scenario(c).leaders()[u32(lead)].start_techs()[u32(i)]);
 	} else {
 		for (uint32_t k = 0; k < 4; ++k) {
-			const int32_t t = static_cast<int32_t>(::civ3::biq::Civilization(c, civ_of(c, p.race()).addr).get_free_tech(c, static_cast<int32_t>(k)));
+			const int32_t t = static_cast<int32_t>(civ_of(c, p.race()).get_free_tech(c, static_cast<int32_t>(k)));
 			if (t > -1) era_tech(t);
 		}
 	}
-	if (static_cast<uint8_t>(::civ3::biq::Civilization(c, civ_of(c, p.race()).addr).has_trait(c, static_cast<int32_t>(trait_scientific)))) {
+	if (static_cast<uint8_t>(civ_of(c, p.race()).has_trait(c, static_cast<int32_t>(trait_scientific)))) {
 		const int32_t t = direct_at<era_free_tech>(c, depth, p, true);
 		if (t != -1) give(c, depth, p, t, 0, silent, 0, local);
 	}
@@ -484,9 +484,9 @@ void enter_new_era(rc::Cpu& c, Player p, uint32_t silent, uint32_t local_arg) {
 		if (in_era == 2) direct_at<barbarian_uprising>(c, depth, player(c, 0));
 	}
 	for (int32_t i = 0; i <= the_unit_list(c).last(); ++i) {
-		const Unit u{c, the_unit_list(c).object(i)};
+		const Unit u{c, the_unit_list(c).object(i).as<Unit>()};
 		if (u && u.owner() == p.id()) civ3::direct_at<civ3::engine::unit_refresh_art>(c, depth,
-			civ3::the_unit_art(c), civ3::Unit(c, u.addr));
+			civ3::the_unit_art(c), u);
 	}
 }
 
@@ -498,7 +498,7 @@ int32_t era_free_tech(rc::Cpu& c, Player p, bool this_era) {
 	constexpr uint32_t depth = 0x1c;
 	const gaddr<void> storage = direct_at<crt::operator_new>(c, depth, u32(tech_count(c)) * sizeof(int32_t));
 	const Array<Field<int32_t>, 0> list = elements(c, storage.as<int32_t>());
-	if (!storage.addr) return -1;
+	if (!storage) return -1;
 	int32_t n = 0;
 	for (int32_t t = 0; t < tech_count(c); ++t) {
 		if (t == -1 || t == tech_count(c) || (tech_mask(c, t) & bit(p.id())) || t >= tech_count(c)) continue;
@@ -535,45 +535,45 @@ void barbarian_uprising(rc::Cpu& c, Player p) {
 	if (p.id() != 0 || map.world().barbarian_activity() <= 0) return;
 	int32_t camps = 0;
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i)
-		if (static_cast<uint8_t>(::civ3::Tile(c, direct_at<map::tile>(c, depth, map, i).addr).has_camp_at(c, depth, 0)))
+		if (static_cast<uint8_t>(direct_at<map::tile>(c, depth, map, i).has_camp_at(c, depth, 0)))
 			++camps;
 	const auto players = [&] { return std::popcount(uint32_t{the_game(c).player_bits()}); };
 	for (int32_t k = 0; k < players() - camps - 1; ++k) direct_at<place_barbarian_camp>(c, depth, p);
 	int32_t erupted = 0;
 	const auto spawn = [&](int32_t type, int32_t x, int32_t y, const Tile& camp) {
 		const auto tribe = static_cast<int16_t>(camp.get_barbarian_tribe_at(c, inner));
-		const Unit u{c, civ3::direct_at<civ3::players::spawn_unit>(c, inner, civ3::Player(c, p.addr), type, x,
-			y, int32_t{tribe}, static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none)).addr};
+		const Unit u = civ3::direct_at<civ3::players::spawn_unit>(c, inner, p, type, x,
+			y, int32_t{tribe}, static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 		if (u) u.experience() = 0;
 	};
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
 		const int32_t half = map.width() >> 1;
 		const int32_t y = quotient(c, i & 0xFFFF, half, "player_barbarian_uprising");
 		const int32_t x = plus(y & 1, times(remainder(c, i & 0xFFFF, half, "player_barbarian_uprising"), 2));
-		if (!static_cast<uint8_t>(::civ3::Tile(c, tile_at(c, inner, x, y).addr).has_camp_at(c, inner, 0))) continue;
+		if (!static_cast<uint8_t>(tile_at(c, inner, x, y).has_camp_at(c, inner, 0))) continue;
 		++erupted;
 		const int32_t cx = x & 0xFFFF, cy = y & 0xFFFF;
 		for (int32_t k = 0; k < times(map.world().barbarian_activity(), 8); ++k)
 			spawn(rules(c).advanced_barbarian(), cx, cy, tile_at(c, inner, x, y));
 		const Local<int32_t> direction = frame.local<int32_t>(direction_at);
 		if (!civ3::direct_at<civ3::map::sea_direction>(c, inner, map,
-			cx, cy, p.id(), direction.ptr(), 0) ||
+			cx, cy, p.id(), direction.ptr(), nullptr) ||
 		    direction == 0)
 			continue;
 		const Local<int32_t> dx = frame.local<int32_t>(dx_at), dy = frame.local<int32_t>(dy_at);
 		direct_at<map::neighbor_offset>(c, inner, direction, dx.ptr(), dy.ptr());
 		const int32_t nx = wrap(map.wrap_flags() & Map::wraps_x, map.width(), plus(cx, dx));
 		const int32_t ny = wrap(map.wrap_flags() & Map::wraps_y, map.height(), plus(cy, dy));
-		const int16_t landmass = static_cast<int16_t>(::civ3::Tile(c, tile_at(c, inner, nx, ny).addr).get_landmass_at(c, inner));
+		const int16_t landmass = static_cast<int16_t>(tile_at(c, inner, nx, ny).get_landmass_at(c, inner));
 		if (civ3::the_map(c).continents()[u32(int32_t{landmass})].tile_count() <= lake_tiles) continue;
 		spawn(rules(c).barbarian_sea_unit(), nx, ny, tile_at(c, inner, x, y));
 	}
 	if (erupted <= 0 || diplomacy_open(c)) return;
-	const City city{c, civ3::direct_at<civ3::players::city_for_message>(c, depth,
-		player(c, u32(screen_player(c))), static_cast<int32_t>(none), 0).addr};
+	const City city = civ3::direct_at<civ3::players::city_for_message>(c, depth,
+		player(c, u32(screen_player(c))), static_cast<int32_t>(none), nullptr);
 	if (!city) return;
-	text_param(c, depth, 0, city.name().addr);
-	summary(c, depth, ::source_literals::str_summary_barbarian_explosion_city.ptr().addr);
+	text_param(c, depth, 0, city.name().ptr());
+	summary(c, depth, ::source_literals::str_summary_barbarian_explosion_city.ptr());
 }
 
 } // namespace civ3::players
@@ -585,9 +585,9 @@ namespace civ3::main_screen {
 // (NEW_GOVERNMENT_AVAILABLE) with its civilopedia entry, until it is
 // answered; the second answer starts one.
 void new_government_available(rc::Cpu& c, gaddr<void> screen, int32_t t) {
-	const auto who = [&] { return MainScreen(c, screen.addr).screen_player().get(); };
+	const auto who = [&] { return MainScreen(c, screen.as<MainScreen>()).screen_player().get(); };
 	constexpr uint32_t depth = 0x18;
-	const Popup popup{c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth).addr};
+	const Popup popup{c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth)};
 	if (multiplayer(c, depth)) {
 		const civ3::MpObject deferred_owner = civ3::the_mp_object(c);
 		deferred_owner.deferred_popup() = pending_government;
@@ -602,18 +602,18 @@ void new_government_available(rc::Cpu& c, gaddr<void> screen, int32_t t) {
 		const uint32_t gender = static_cast<uint32_t>(civ3::direct_at<civ3::players::leader_gender>(c, depth,
 			player(c, u32(who()))));
 		text_param(c, depth, 0, civ3::direct_at<civ3::biq::government::leader_title>(c, depth,
-			leader_titles(c).addr, gov, static_cast<int32_t>(gender)).addr);
-		text_param(c, depth, 2, government(c, player(c, u32(who())).government()).name().addr);
-		const uint32_t name = government(c, g).name().addr;
+			leader_titles(c).ptr(), gov, static_cast<int32_t>(gender)));
+		text_param(c, depth, 2, government(c, player(c, u32(who())).government()).name().ptr());
+		const gaddr<char> name = government(c, g).name().ptr();
 		direct_at<engine::text_param_link>(c, depth, 0, name, direct_at<ui::civilopedia_link>(c, depth,
 			the_civilopedia(c), g, static_cast<int32_t>(link_government)));
-		popup.set_script_text_at(c, depth, script_path(c).addr, ::civ3::source_literals::str_new_government_available.ptr(), -1, 0, 0, 0);
+		popup.set_script_text_at(c, depth, script_path(c).ptr(), ::civ3::source_literals::str_new_government_available.ptr(), -1, 0, 0, 0);
 		show_picture(c, depth, popup, tech_icons(c)[u32(t)], t);
 		int32_t answer;
 		while ((answer = civ3::direct_at<civ3::ui::popup_show>(c, depth, popup,
 			0, 0)) == 0)
 			(civ3::direct_at<civ3::ui::civilopedia_open>(c, depth, civ3::the_civilopedia(c),
-				government(c, g).civilopedia().addr, 1), civ3::previous_result(c));
+				government(c, g).civilopedia().ptr(), 1), civ3::previous_result(c));
 		if (answer == 1) direct_at<players::start_revolution>(c, depth, player(c, u32(who())));
 	}
 }

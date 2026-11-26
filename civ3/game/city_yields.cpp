@@ -133,7 +133,7 @@ City city_of(const Cpu& c, int32_t id) { return civ3::find_city(civ3::the_city_l
 
 // A citizen of the city's list by its slot, as the original inlines the
 // lookup: none without slots, outside them or in an empty one.
-Citizen citizen_at(const Cpu& c, const City& city, int32_t i) { return {c, city.citizens().object(i)}; }
+Citizen citizen_at(const Cpu& c, const City& city, int32_t i) { return {c, city.citizens().object(i).as<Citizen>()}; }
 
 // The original's comparison of two cities' distances to the capital, inlined
 // in corrupted_yield's loop over the owner's cities: `other` is nearer by the
@@ -206,7 +206,7 @@ void recompute_yields_and_happiness(rc::Cpu& c, City city) {
 		const int32_t size = city.population().size();
 		int32_t resisting = 0;
 		for (int32_t i = 0; i <= city.citizens().last(); ++i) {
-			const Citizen z{c, direct_at<id_list::object>(c, depth, city.citizens(), i)};
+			const Citizen z(c, direct_at<id_list::object>(c, depth, city.citizens(), i).as<Citizen>());
 			if (z && z.status() != 0) ++resisting;
 		}
 		city.yields()[City::food_eaten] = times(minus(size, resisting), civ3::the_scenario(c).rules().food_per_citizen());
@@ -250,7 +250,7 @@ void recompute_commerce(rc::Cpu& c, City city) {
 	for (int32_t b = 0; b < building_count(c); ++b)
 		if (direct<has_improvement>(c, city, b, true))
 			tourism = plus(tourism, civ3::direct_at<civ3::cities::tourism>(c, 0,
-				civ3::City(c, city.addr), b));
+				city, b));
 	const int32_t total = plus(tourism, tiles);
 	const int32_t corruption = direct<corrupted_yield>(c, city, total, false);
 	city.yields()[City::corruption] = corruption;
@@ -279,7 +279,7 @@ void recompute_commerce(rc::Cpu& c, City city) {
 	city.yields()[City::science] = times(science_factor, city.yields()[City::science]) / 2;
 	city.yields()[City::tax] = times(tax_factor, city.yields()[City::tax]) / 2;
 	city.yields()[City::tax] += civ3::direct<civ3::cities::wealth_income>(c,
-		civ3::City(c, city.addr));
+		city);
 	for (uint32_t k = City::luxury; k <= City::tax; ++k)
 		if (city.yields()[k] < 0) city.yields()[k] = 0;
 	city.yields()[City::commerce_net] =
@@ -317,7 +317,7 @@ void recompute_happiness(rc::Cpu& c, City city) {
 		happy -= faces;
 		city.unhappiness()[City::unhappy_draft] += static_cast<uint8_t>(faces);
 	}
-	if (civ3::direct_at<civ3::cities::resisting_citizens>(c, depth, civ3::City(c, city.addr),
+	if (civ3::direct_at<civ3::cities::resisting_citizens>(c, depth, city,
 		static_cast<int32_t>(any)) <= 0) {
 		const int32_t police = static_cast<int32_t>(
 			static_cast<uint32_t>(civ3::direct_at<civ3::map::count_units_at>(c, depth, city.x(), city.y(), police_filter,
@@ -327,11 +327,11 @@ void recompute_happiness(rc::Cpu& c, City city) {
 		content += limit < 0 || police < 0 ? 0 : police > limit ? limit : police;
 	}
 	const int32_t specialists =
-		civ3::direct_at<civ3::cities::specialist_commerce>(c, depth, civ3::City(c, city.addr),
+		civ3::direct_at<civ3::cities::specialist_commerce>(c, depth, city,
 			0, false);
 	const int32_t luxury =
 		plus(specialists, civ3::direct_at<civ3::cities::rate_commerce>(c, depth,
-			civ3::City(c, city.addr), 0, false));
+			city, 0, false));
 	happy += quotient(c, luxury, civ3::the_scenario(c).rules().citizens_per_happy_face(), "city_recompute_happiness");
 	int32_t luxuries = 0;
 	for (int32_t g = 0; g < civ3::the_scenario(c).resource_count(); ++g) {
@@ -343,7 +343,7 @@ void recompute_happiness(rc::Cpu& c, City city) {
 	}
 	int32_t faces = luxuries;
 	if (civ3::direct_at<civ3::cities::count_improvements_with_flag>(c, depth,
-		civ3::City(c, city.addr), Building::increases_luxury_trade) > 0)
+		city, Building::increases_luxury_trade) > 0)
 		faces = ::civ3::source_literals::marketplace_luxury_faces.get()[u32(luxuries)];
 	const int32_t propaganda = city.propaganda_unhappy();
 	city.unhappiness()[City::unhappy_propaganda] += static_cast<uint8_t>(propaganda);
@@ -485,7 +485,7 @@ int32_t corrupted_yield(rc::Cpu& c, City city, int32_t yield, bool reduced) {
 	const int32_t capital_id = civ3::player(c, city.owner()).capital();
 	if (capital_id == -1 ||
 	    !direct<trade_net::connected>(c, civ3::the_trade_net(c), city,
-	                                  City{c, direct<id_list::object>(c, the_city_list(c), capital_id)},
+	                                  City(c, direct<id_list::object>(c, the_city_list(c), capital_id).as<City>()),
 	                                  static_cast<int32_t>(city.owner())))
 		share = times(share, 5) / 4;
 	const int32_t most = plus(map.height(), map.width()) / 4;

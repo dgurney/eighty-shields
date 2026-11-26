@@ -31,7 +31,7 @@ struct ScenarioScreenLayout {
 	static constexpr bool partial = true;
 
 	embed<Form> form;                  // 0x0000
-	uint32_t frame[9];                 // 0x0574, the list box's frame: the corners, the edges and the middle
+	gaddr<Sprite> frame[9];            // 0x0574, the list box's frame: the corners, the edges and the middle
 	int32_t unknown_598;               // 0x0598, 7
 	embed<Surface> preview;            // 0x059c
 	char path[0x104];                  // 0x0854, the chosen scenario's file

@@ -5,7 +5,7 @@
 
 namespace civ3::game {
 
-uint32_t date_format(rc::Cpu& c, uint32_t out, civ3::Date d);
+uint32_t date_format(rc::Cpu& c, gaddr<char> out, civ3::Date d);
 uint32_t date_append_text(rc::Cpu& c);
 
 int32_t date_month_days(rc::Cpu& c, int32_t month);

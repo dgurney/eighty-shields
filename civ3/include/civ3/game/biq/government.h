@@ -122,7 +122,7 @@ struct Government : View<Government, GovernmentLayout> {
 	static constexpr uint32_t slot_count = 1;
 	// The deleting destructor's flags for an array that is freed.
 	static constexpr uint32_t delete_array = 3;
-	CIV3_VIRTUAL(delete_records, deleting_destructor, uint32_t(uint32_t))
+	CIV3_VIRTUAL(delete_records, deleting_destructor, gaddr<void>(uint32_t))
 };
 
 namespace government {
@@ -136,7 +136,7 @@ int32_t write(rc::Cpu& c, Government g, gaddr<CrtFile> file);
 // one of its pairs at random (civ3/game/player_names.cpp); thiscall on an
 // object it does not read.
 CIV3_GLOBAL(leader_title_receiver, leader_titles, uint8_t);
-gaddr<char> leader_title(rc::Cpu& c, uint32_t unread, int32_t gov, int32_t gender);
+gaddr<char> leader_title(rc::Cpu& c, gaddr<const void> unread, int32_t gov, int32_t gender);
 
 } // namespace government
 

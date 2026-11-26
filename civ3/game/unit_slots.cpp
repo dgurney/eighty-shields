@@ -56,7 +56,7 @@ Tile tile_there(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
 	return civ3::direct_at<civ3::map::tile>(c, depth, map, tile_index(map, x, y));
 }
 int32_t territory(Cpu& c, uint32_t depth, const Tile& t) {
-	return static_cast<uint8_t>(::civ3::Tile(c, t.addr).get_territory_at(c, depth));
+	return static_cast<uint8_t>(t.get_territory_at(c, depth));
 }
 // The owner's war with another, as the original indexes it from the first
 // player's.
@@ -85,10 +85,10 @@ namespace civ3::units {
 
 int32_t adjacent_sea(rc::Cpu& c, Unit u) {
 	if (const City city = direct<map::city_at>(c, u.x(), u.y()))
-		return civ3::direct<civ3::cities::largest_adjacent_sea>(c, civ3::City(c, city.addr));
+		return civ3::direct<civ3::cities::largest_adjacent_sea>(c, city);
 	const Tile t = tile_there(c, 0, u.x(), u.y());
-	if (!static_cast<uint8_t>(::civ3::Tile(c, t.addr).is_water(c))) return -1;
-	return static_cast<int16_t>(::civ3::Tile(c, tile_there(c, 0, u.x(), u.y()).addr).get_landmass(c));
+	if (!static_cast<uint8_t>(t.is_water(c))) return -1;
+	return static_cast<int16_t>(tile_there(c, 0, u.x(), u.y()).get_landmass(c));
 }
 
 // With `by_contact`, the owner's war or its contact's bit 5 with the player;
@@ -136,9 +136,9 @@ bool escorter_here(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 4;
 	const civ3::Local<int32_t> cursor = civ3::Frame(c).local<int32_t>(depth);
 	for (auto id = civ3::direct_at<civ3::units::next_escorter>(c, depth, u,
-		cursor.addr, true); id != -1;
+		cursor.ptr(), true); id != -1;
 	     id = civ3::direct_at<civ3::units::next_escorter>(c, depth, u,
-			cursor.addr, false)) {
+			cursor.ptr(), false)) {
 		const Unit v = unit(c, id);
 		if (v && v.x() == u.x() && v.y() == u.y()) return true;
 	}
@@ -191,7 +191,7 @@ int32_t ai_site_value(rc::Cpu& c, Unit u, int32_t x, int32_t y, uint32_t) {
 	constexpr uint32_t depth = 8;
 	const civ3::Local<int32_t> dx = civ3::Frame(c).arg<int32_t>(0);
 	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(depth);
-	::civ3::Tile(c, direct_at<map::tile_at>(c, depth, x, y).addr).get_landmass_at(c, depth);
+	direct_at<map::tile_at>(c, depth, x, y).get_landmass_at(c, depth);
 	const bool land = type_of(c, u.type()).unit_class() == UnitType::land;
 	if (!civ3::direct_at<civ3::units::ai_can_drop_at>(c, depth, u, x, y,
 		static_cast<bool>(land)))
@@ -227,7 +227,7 @@ int32_t ai_tile_value(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	const civ3::Local<int32_t> next = civ3::Frame(c).local<int32_t>(0x10);
 	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(8);
 	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(4);
-	auto value = static_cast<int32_t>(u.ai_site_value(c, x, y, 0));
+	auto value = static_cast<int32_t>(u.ai_site_value(c, x, y, civ3::City::none(c)));
 	const Map map = the_map(c);
 	const Tile here = tile_there(c, depth, x, y);
 	if (territory(c, depth, here) != u.owner() && !at_war(c, u.owner(), territory(c, depth, here))) return 0;
@@ -235,7 +235,7 @@ int32_t ai_tile_value(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 		const Stack s{c, next.ptr()};
 		for (int32_t slot = s.first(tile_there(c, depth, x, y), depth); slot != -1; slot = s.after()) {
 			const Unit v = unit(c, slot);
-			if (!v || v.addr == u.addr) continue;
+			if (!v || v == u) continue;
 			if (v.owner() != u.owner()) return 0;
 			if (type_of(c, v.type()).actions()[UnitType::special_actions] & telepad) value /= 2;
 		}

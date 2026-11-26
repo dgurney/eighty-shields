@@ -131,7 +131,7 @@ template <auto strength> int32_t army_strength(Cpu& c, const Unit& u) {
 
 // The escorters' vector: its slots, -1 for a free one.
 uint32_t escorter_slots(const Unit& u) {
-	return static_cast<uint32_t>(u.escorters().last().get() - u.escorters().first().get()) / 4;
+	return static_cast<uint32_t>(u.escorters().last().get().as<uint8_t>() - u.escorters().first().get().as<uint8_t>()) / 4;
 }
 int32_t escorter_at(const Unit& u, uint32_t k) { return u.escorters().first()[k]; }
 
@@ -168,9 +168,9 @@ int32_t army_type(rc::Cpu& c, Unit u) {
 	int32_t type = no_type;
 	for (int32_t slot = s.first(t, depth); slot != -1; slot = s.after()) {
 		const Unit other = unit(c, slot);
-		if (!other || other.addr == u.addr) continue;
+		if (!other || other == u) continue;
 		const Unit container = unit(c, other.container());
-		if (!container || !unit_has(c, depth, container, UnitType::army) || container.addr != u.addr) continue;
+		if (!container || !unit_has(c, depth, container, UnitType::army) || container != u) continue;
 		if (type == no_type) type = other.type();
 		else if (type != other.type()) return no_type;
 	}
@@ -300,13 +300,13 @@ int32_t defence_strength(rc::Cpu& c, Unit u) {
 bool can_see_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	const Map map = the_map(c);
 	const int32_t ux = u.x(), uy = u.y();
-	const auto d = civ3::direct<civ3::map::distance_sum>(c, civ3::Map(c, map.addr), ux, uy, x,
+	const auto d = civ3::direct<civ3::map::distance_sum>(c, map, ux, uy, x,
 		y);
 	const UnitType type = type_of(c, u.type());
 	if (type.unit_class() == UnitType::sea && (u.state() == fortified || u.state() == state_0f) && d <= 3) {
 		const auto tile = [&](int32_t tx, int32_t ty) { return direct<map::tile>(c, map, tile_index(map, tx, ty)); };
-		const auto landmass = [&](const Tile& t) { return static_cast<int16_t>(::civ3::Tile(c, t.addr).get_landmass(c)); };
-		if (static_cast<uint8_t>(::civ3::Tile(c, tile(x, y).addr).is_water(c))) {
+		const auto landmass = [&](const Tile& t) { return static_cast<int16_t>(t.get_landmass(c)); };
+		if (static_cast<uint8_t>(tile(x, y).is_water(c))) {
 			if (landmass(tile(x, y)) == landmass(tile(ux, uy))) return true;
 		}
 	}
@@ -315,7 +315,7 @@ bool can_see_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	if (type_has(c, 0, u.type(), UnitType::radar)) return true;
 	if (of_army != no_type && type_has(c, 0, of_army, UnitType::radar)) return true;
 	const uint32_t sight = direct<map::tile>(c, map, tile_index(map, ux, uy)).sight_mask();
-	const uint32_t n = static_cast<uint32_t>(civ3::direct<civ3::map::neighbor_index>(c, civ3::Map(c, map.addr), ux, uy, x, y, sight_tiles));
+	const uint32_t n = static_cast<uint32_t>(civ3::direct<civ3::map::neighbor_index>(c, map, ux, uy, x, y, sight_tiles));
 	return (sight & 1u << (n & 31)) != 0;
 }
 
@@ -378,7 +378,7 @@ int32_t fortification_bonus(rc::Cpu& c, Unit u) {
 	if (type_of(c, outer.type()).unit_class() != UnitType::land) return 0;
 	const Map map = the_map(c);
 	const Tile t = direct<map::tile>(c, map, tile_index(map, outer.x(), outer.y()));
-	if (static_cast<uint8_t>(::civ3::Tile(c, t.addr).is_water(c))) return 0;
+	if (static_cast<uint8_t>(t.is_water(c))) return 0;
 	if (outer.state() != Unit::fortified) return 0;
 	if (direct<moves_left>(c, outer) <= 0) return 0;
 	return civ3::the_scenario(c).rules().fortification_defence_bonus();
@@ -419,7 +419,7 @@ void skip_turn(rc::Cpu& c, Unit u) {
 int32_t upgrade_type(rc::Cpu& c, Unit u) {
 	const City city = direct<map::city_at>(c, u.x(), u.y());
 	if (!city) return no_type;
-	return civ3::direct<civ3::cities::upgrade_type>(c, civ3::City(c, city.addr),
+	return civ3::direct<civ3::cities::upgrade_type>(c, city,
 		u.type().get());
 }
 

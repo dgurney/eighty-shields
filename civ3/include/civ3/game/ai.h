@@ -176,10 +176,10 @@ bool ai_work(rc::Cpu& c, Unit u, uint32_t unread);
 // connect a resource to the city, and a fortress on a chokepoint its
 // defenders hold. Whether it took a job (the fortress's: whether it began
 // it where it stands).
-bool ai_work_order(rc::Cpu& c, Unit u, int32_t state, gaddr<uint32_t> shared);
-bool ai_work_city_tile(rc::Cpu& c, Unit u, gaddr<uint32_t> shared);
-bool ai_work_resource_route(rc::Cpu& c, Unit u, gaddr<uint32_t> shared);
-bool ai_work_fortress(rc::Cpu& c, Unit u, gaddr<uint32_t> shared);
+bool ai_work_order(rc::Cpu& c, Unit u, int32_t state, gaddr<gaddr<City>> shared);
+bool ai_work_city_tile(rc::Cpu& c, Unit u, gaddr<gaddr<City>> shared);
+bool ai_work_resource_route(rc::Cpu& c, Unit u, gaddr<gaddr<City>> shared);
+bool ai_work_fortress(rc::Cpu& c, Unit u, gaddr<gaddr<City>> shared);
 // The barbarians' move function, and those of the AI's strategies: the
 // attackers' (bit 0), the defenders' (bit 1), the artillery's (bit 2), the
 // explorers' (bit 3), the armies' (bit 4), the leaders' (bit 14) and the

@@ -188,27 +188,28 @@ bool sees_everything(Cpu& c, uint32_t depth) {
 
 // The C runtime's strcat into the game's temporary string, of a guest
 // string or of host text.
-uint32_t temp_end(const Cpu& c) {
-	uint32_t at = civ3::temp_str(c).addr;
-	while (civ3::Bytes(c, at).at<uint8_t>(0).get()) ++at;
+gaddr<char> temp_end(const Cpu& c) {
+	gaddr<char> at = civ3::temp_str(c).ptr();
+	while (civ3::Bytes(c, at).at<uint8_t>(0).get()) at += 1;
 	return at;
 }
-void append(Cpu& c, uint32_t s) {
-	uint32_t to = temp_end(c);
-	for (uint8_t b = 1; b;) civ3::Bytes(c, to++).at<uint8_t>(0).set(b = civ3::Bytes(c, s++).at<uint8_t>(0).get());
+void append(Cpu& c, gaddr<const char> s) {
+	gaddr<char> to = temp_end(c);
+	for (uint8_t b = 1; b; to += 1, s += 1) civ3::Bytes(c, to).at<uint8_t>(0).set(b = civ3::Bytes(c, s).at<uint8_t>(0).get());
 }
 void append(Cpu& c, std::string_view s) {
-	const uint32_t to = temp_end(c);
-	for (uint32_t i = 0; i < s.size(); ++i) civ3::Bytes(c, to + i).at<uint8_t>(0).set(static_cast<uint8_t>(s[i]));
-	civ3::Bytes(c, to + static_cast<uint32_t>(s.size())).at<uint8_t>(0).set(0);
+	const gaddr<char> to = temp_end(c);
+	for (uint32_t i = 0; i < s.size(); ++i) (civ3::Bytes(c, to) + i).at<uint8_t>(0).set(static_cast<uint8_t>(s[i]));
+	(civ3::Bytes(c, to) + static_cast<uint32_t>(s.size())).at<uint8_t>(0).set(0);
 }
 // lstrcpynA's: at most n - 1 bytes, a byte at a time, and a NUL after them.
-void lstrcpyn(Cpu& c, uint32_t to, uint32_t from, uint32_t n) {
+void lstrcpyn(Cpu& c, gaddr<char> to, gaddr<const char> from, uint32_t n) {
+	const civ3::Bytes dst(c, to), src(c, from);
 	uint32_t i = 0;
-	for (; i + 1 < n && civ3::Bytes(c, from + i).at<uint8_t>(0).get(); ++i) civ3::Bytes(c, to + i).at<uint8_t>(0).set(civ3::Bytes(c, from + i).at<uint8_t>(0).get());
-	civ3::Bytes(c, to + i).at<uint8_t>(0).set(0);
+	for (; i + 1 < n && (src + i).at<uint8_t>(0).get(); ++i) (dst + i).at<uint8_t>(0).set((src + i).at<uint8_t>(0).get());
+	(dst + i).at<uint8_t>(0).set(0);
 }
-bool same_name(const Cpu& c, uint32_t a, uint32_t b) { return strcasecmp(civ3::Bytes(c, a).str().data(), civ3::Bytes(c, b).str().data()) == 0; }
+bool same_name(const Cpu& c, gaddr<char> a, gaddr<const char> b) { return strcasecmp(civ3::Bytes(c, a).str().data(), civ3::Bytes(c, b).str().data()) == 0; }
 
 // idiv's: a divide error for none and for the one quotient that does not fit.
 int32_t quotient(Cpu& c, int32_t a, int32_t b) {
@@ -221,7 +222,7 @@ int32_t remainder(Cpu& c, int32_t a, int32_t b) {
 }
 
 void spawn(Cpu& c, uint32_t depth, const Player& p, uint32_t type, int32_t x, int32_t y) {
-	civ3::direct_at<civ3::players::spawn_unit>(c, depth, civ3::Player(c, p.addr), static_cast<int32_t>(type), x, y,
+	civ3::direct_at<civ3::players::spawn_unit>(c, depth, p, static_cast<int32_t>(type), x, y,
 		static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 }
 
@@ -231,12 +232,12 @@ namespace civ3::units {
 
 City found_city(rc::Cpu& c, Unit u, gaddr<const char> name, int32_t id) {
 	constexpr uint32_t depth = 0;
-	const uint32_t popup = civ3::direct_at<civ3::ui::get_popup_form>(c, depth).addr;
+	const Popup popup(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
 	const int32_t viewer = screen_player(c);
 	if (civ3::direct_at<civ3::game::has_debug_bit>(c, depth, civ3::the_game(c),
 		see_everything) ||
 	    direct_at<players::sees_tile>(c, depth, player_of(c, viewer), u.x(), u.y()) ||
-	    static_cast<uint8_t>(civ3::direct_at<civ3::units::owner_on_military_map_of>(c, depth, civ3::Unit(c, u.addr),
+	    static_cast<uint8_t>(civ3::direct_at<civ3::units::owner_on_military_map_of>(c, depth, u,
 			viewer))) {
 		civ3::direct_at<civ3::ui::main_screen_show_tile>(c, depth, civ3::the_main_screen(c), u.x(),
 			u.y());
@@ -244,7 +245,7 @@ City found_city(rc::Cpu& c, Unit u, gaddr<const char> name, int32_t id) {
 			civ3::the_animator(c).animating() = 1;
 			u.unknown_1dc() = 1;
 			civ3::direct_at<civ3::ui::animator_play_unit>(c, depth, civ3::the_animator(c),
-				civ3::Unit(c, u.addr), static_cast<int32_t>(kind_found), 0);
+				u, static_cast<int32_t>(kind_found), 0);
 			u.unknown_1dc() = 0;
 			civ3::the_animator(c).animating() = 0;
 		}
@@ -256,8 +257,8 @@ City found_city(rc::Cpu& c, Unit u, gaddr<const char> name, int32_t id) {
 	if (!city) {
 		if (u.owner() != screen_player(c)) return city;
 		const uint32_t network = multiplayer(c, depth) ? civ3::Popup::not_now : 0u;
-		civ3::Popup(c, popup).set_script_text_at(c, depth, civ3::gaddr<const char>(civ3::script_path(c).addr), ::source_literals::str_toomanycities.ptr(), -1, 0, network, 0);
-		civ3::direct_at<civ3::ui::popup_show>(c, depth, civ3::Popup(c, popup), 0, 0);
+		popup.set_script_text_at(c, depth, civ3::script_path(c).ptr().as<const char>(), ::source_literals::str_toomanycities.ptr(), -1, 0, network, 0);
+		civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0);
 		return city;
 	}
 	// Where the screen player sees the place or has the unit's owner's
@@ -267,7 +268,7 @@ City found_city(rc::Cpu& c, Unit u, gaddr<const char> name, int32_t id) {
 	    (civ3::player(c, now).contact()[u32(u.owner())] & Player::military_map))
 		u.animation().unknown_184() = 0;
 	direct_at<despawn>(c, depth, u, 0, true, false, false, false, false, false);
-	if (!multiplayer(c, depth)) ::civ3::City(c, city.addr).ai_set_production_at(c, depth, 1);
+	if (!multiplayer(c, depth)) city.ai_set_production_at(c, depth, 1);
 	return city;
 }
 
@@ -290,16 +291,16 @@ City create_city(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t race, int32
 	// At an id the original inlines the city's constructor: the base's and
 	// the vptrs.
 	const bool at_id = id >= 0;
-	const City city{c, id_list::insert(c, depth, cities, id, [&]() -> uint32_t {
-		const uint32_t mem = direct_at<crt::operator_new>(c, depth, city_size).addr;
-		if (!mem) return 0;
-		if (!at_id) return civ3::direct_at<civ3::game::city_construct>(c, depth, civ3::City(c, mem)).addr;
-		civ3::direct_at<civ3::game::city_base_construct>(c, depth, civ3::City(c, mem));
-		const City made{c, mem};
-		made.io().vtable() = CIV3_VTABLE(city_vtable).addr;
-		made.item_vtable() = CIV3_VTABLE(city_item_vtable).addr;
-		return mem;
-	})};
+	const City city(c, id_list::insert(c, depth, cities, id, [&]() -> gaddr<void> {
+		const City mem(c, direct_at<crt::operator_new>(c, depth, city_size).as<City>());
+		if (!mem) return nullptr;
+		if (!at_id) return civ3::direct_at<civ3::game::city_construct>(c, depth, mem).ptr();
+		civ3::direct_at<civ3::game::city_base_construct>(c, depth, mem);
+		const City made = mem;
+		made.io().vtable() = CIV3_VTABLE(city_vtable);
+		made.item_vtable() = CIV3_VTABLE(city_item_vtable);
+		return mem.ptr();
+	}).as<City>());
 	if (!city) return city;
 	// Until its set-up the city is no player's: the corruption of the city
 	// that stops working the tile counts its owner's cities in the list,
@@ -338,7 +339,7 @@ City create_city(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t race, int32
 	if (area) {
 		const uint32_t n = static_cast<uint32_t>(civ3::direct_at<civ3::map::neighbor_index>(c, depth, civ3::the_map(c),
 			int32_t{area.x()}, int32_t{area.y()}, x, y, static_cast<int32_t>(area_tiles)));
-		civ3::direct_at<civ3::cities::stop_working_tile>(c, depth, civ3::City(c, area.addr),
+		civ3::direct_at<civ3::cities::stop_working_tile>(c, depth, area,
 			static_cast<int32_t>(n));
 	}
 	here().set_city_at(c, depth, u32(id));
@@ -358,13 +359,13 @@ City create_city(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t race, int32
 // from there.
 void next_city_name(rc::Cpu& c, Player p, gaddr<char> name, City city) {
 	constexpr uint32_t depth = 0;
-	const uint32_t temp = civ3::temp_str(c).addr;
+	const gaddr<char> temp = civ3::temp_str(c).ptr();
 	const auto language = [&] { return civ3::snippet_state::language(c).get(); };
 	const auto label = [&] {
 		return civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
-			civ3::StringPool(c, civ3::the_text_buffer(c).addr), civ3::text_labels(c)[civ3::labels::new_city / 4].get()).addr;
+			civ3::the_text_buffer(c), civ3::text_labels(c)[civ3::labels::new_city / 4].get());
 	};
-	civ3::Bytes(c, name.addr).at<uint8_t>(0).set(0);
+	civ3::Bytes(c, name).at<uint8_t>(0).set(0);
 	int32_t n = p.next_city_name();
 	for (bool unique = false; !unique; ++n) {
 		civ3::temp_str(c).bytes()[0] = 0;
@@ -373,45 +374,45 @@ void next_city_name(rc::Cpu& c, Player p, gaddr<char> name, City city) {
 			append(c, std::to_string(n / 2 + 1));
 		} else {
 			const int32_t k = remainder(c, n, count), round = quotient(c, n, count);
-			const uint32_t listed = civ_of(c, p.race()).city_names()[u32(k)].text().addr;
+			const gaddr<char> listed = civ_of(c, p.race()).city_names()[u32(k)].text().ptr();
 			// An odd round's names are new: Neo-Tokyo, else "New" and the
 			// name, but for a name that starts with it.
 			if (round & 1) {
 				civ3::temp_str(c).bytes()[0] = 0;
-				if (language() == 0 && same_name(c, listed, ::source_literals::str_tokyo.ptr().addr)) {
-					append(c, ::source_literals::str_neo.ptr().addr);
+				if (language() == 0 && same_name(c, listed, ::source_literals::str_tokyo.ptr())) {
+					append(c, ::source_literals::str_neo.ptr());
 				} else {
-					const uint32_t first = label();
+					const gaddr<char> first = label();
 					if (strncasecmp(civ3::Bytes(c, first).str().data(), civ3::Bytes(c, listed).str().data(), civ3::Bytes(c, first).str().size()) != 0) {
 						append(c, label());
-						append(c, ::civ3::source_literals::str_space.ptr().addr);
+						append(c, ::civ3::source_literals::str_space.ptr());
 					}
 				}
 			}
 			append(c, listed);
 			if (round == 1) {
 				if (language() == 0) {
-					if (same_name(c, listed, ::source_literals::str_istanbul.ptr().addr)) {
+					if (same_name(c, listed, ::source_literals::str_istanbul.ptr())) {
 						civ3::temp_str(c).bytes()[0] = 0;
-						append(c, ::source_literals::str_not_constantinople.ptr().addr);
-					} else if (same_name(c, listed, ::source_literals::str_tenochtitlan.ptr().addr)) {
+						append(c, ::source_literals::str_not_constantinople.ptr());
+					} else if (same_name(c, listed, ::source_literals::str_tenochtitlan.ptr())) {
 						civ3::temp_str(c).bytes()[0] = 0;
-						append(c, ::source_literals::str_mingapulco.ptr().addr);
+						append(c, ::source_literals::str_mingapulco.ptr());
 					}
 				}
 			} else if (round > 1) {
-				append(c, ::civ3::source_literals::str_space.ptr().addr);
+				append(c, ::civ3::source_literals::str_space.ptr());
 				append(c, std::to_string(round / 2 + 1));
 			}
 		}
-		lstrcpyn(c, name.addr, temp, name_size);
+		lstrcpyn(c, name, temp, name_size);
 		// An empty name is taken by any other city.
 		unique = true;
 		const IdList cities = the_city_list(c);
 		for (int32_t i = 0; unique && i <= cities.last(); ++i) {
 			const City other = find_city(cities, i);
 			if (!other || other == city) continue;
-			if (!civ3::Bytes(c, name.addr).at<uint8_t>(0).get() || same_name(c, other.name().addr, name.addr)) unique = false;
+			if (!civ3::Bytes(c, name).at<uint8_t>(0).get() || same_name(c, other.name().ptr(), name)) unique = false;
 		}
 	}
 	p.next_city_name() = remainder(c, n, civ_of(c, p.race()).city_name_count());
@@ -439,10 +440,10 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 	city.x() = static_cast<int16_t>(x);
 	city.owner() = static_cast<uint8_t>(owner);
 	city.name().bytes()[0] = 0;
-	if (name.addr && civ3::Bytes(c, name.addr).at<uint8_t>(0).get())
-		lstrcpyn(c, city.name().addr, name.addr, name_size);
+	if (name && civ3::Bytes(c, name).at<uint8_t>(0).get())
+		lstrcpyn(c, city.name().ptr(), name, name_size);
 	else
-		direct_at<players::next_city_name>(c, depth, player_of(c, owner), gaddr<char>(city.name().addr), city);
+		direct_at<players::next_city_name>(c, depth, player_of(c, owner), city.name().ptr().as<char>(), city);
 
 	city.resources() = 0;
 	renew_citizens(c, depth, city);
@@ -471,7 +472,7 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 	// Not set by the original, which leaves the heap's bytes until the
 	// first upkeep (docs/re/departures.md, "A new city's teleports").
 	city.teleports() = 0;
-	civ3::direct_at<civ3::cities::reset_specialists>(c, depth, civ3::City(c, city.addr),
+	civ3::direct_at<civ3::cities::reset_specialists>(c, depth, city,
 		city.population().specialists(), static_cast<int32_t>(none));
 	for (uint32_t k = 0; k < 32; ++k) city.improvements().bits()[k] = 0;
 	for (uint32_t k = 0; k < 32; ++k) city.improvements_too().bits()[k] = 0;
@@ -489,7 +490,7 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 	// the centre of an empire, and in a flag game a flag unit owed.
 	const Player p = player_of(c, owner);
 	if (civ3::player(c, owner).city_count() == 1) {
-		civ3::direct_at<civ3::players::set_capital>(c, depth, civ3::Player(c, p.addr), civ3::City(c, city.addr));
+		civ3::direct_at<civ3::players::set_capital>(c, depth, p, city);
 		const auto buildings = civ3::the_scenario(c).buildings();
 		for (int32_t b = 0; b < civ3::the_scenario(c).building_count(); ++b) {
 			if (!(buildings[u32(b)].flags() & Building::center_of_empire)) continue;
@@ -504,17 +505,17 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 		city.culture_level());
 	// The pushes at 0x004ae618–0x004ae61a use the full incoming coordinates and player ID.
 	direct_at<replay::add>(c, depth, the_replay(c), map.unknown_210() ? replay_city_0 : replay_city, owner,
-	                      x, y, city.name().addr, 0);
+	                      x, y, city.name().ptr(), 0);
 
 	// Its tile's roads, with the railroad where the owner knows its tech.
-	if (static_cast<uint32_t>(civ3::direct_at<civ3::tile::road_bonus>(c, depth, civ3::Tile(c, tile_there(c, depth, x, y).addr)))) {
+	if (static_cast<uint32_t>(civ3::direct_at<civ3::tile::road_bonus>(c, depth, tile_there(c, depth, x, y)))) {
 		const int32_t own = city.owner();
 		const auto jobs = civ3::the_scenario(c).worker_jobs();
 		const bool railroad = direct_at<players::has_tech>(c, depth, player_of(c, own), jobs[railroad_job].required_tech());
 		tile_there(c, depth, x, y).set_flags_at(c, depth, overlays, railroad ? road_and_railroad : road, u32(x), u32(y));
 	}
 	civ3::direct_at<civ3::trade_net::add_city>(c, depth, civ3::the_trade_net(c),
-		civ3::City(c, city.addr));
+		city);
 
 	// The timers, one per improvement, 0: the vector grown by inserts of the
 	// local's 0 at its end, or cut by an erase.
@@ -523,40 +524,40 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 	const uint32_t count = static_cast<uint32_t>(civ3::the_scenario(c).building_count().get());
 	local.set(0);
 	const auto size = [&] {
-		const uint32_t first = city.timers().get();
-		return first ? (city.timers_last().get() - first) >> 2 : 0u;
+		const gaddr<int32_t> first = city.timers().get();
+		return first ? static_cast<uint32_t>(city.timers_last().get().as<uint8_t>() - first.as<uint8_t>()) >> 2 : 0u;
 	};
 	// The vector is its allocator byte and the three pointers after it.
 	const biq::IntVector timers = city.timer_vector();
 	if (size() < count)
-		direct_at<int_vector::insert>(c, depth, timers, city.timers_last().get(), count - size(), local.addr);
+		direct_at<int_vector::insert>(c, depth, timers, city.timers_last().get(), count - size(), local.ptr());
 	else if (count < direct_at<int_vector::size>(c, depth, timers))
-		direct_at<int_vector::erase>(c, depth, timers, city.timers()[count].addr, city.timers_last().get());
+		direct_at<int_vector::erase>(c, depth, timers, city.timers()[count].ptr(), city.timers_last().get());
 	for (int32_t k = 0; k < civ3::the_scenario(c).building_count(); ++k) city.timers()[u32(k)] = 0;
 
 	// The yields of its tile and of those of its area that are its.
 	for (uint32_t k = 0; k < 3; ++k) city.tile_yields()[k] = 0;
-	civ3::direct_at<civ3::cities::add_or_remove_tile_yield>(c, depth, civ3::City(c, city.addr), 0, true);
+	civ3::direct_at<civ3::cities::add_or_remove_tile_yield>(c, depth, city, 0, true);
 	for (int32_t k = 1; k < area_tiles; ++k) {
 		const auto [nx, ny] = around(c, depth, dx, dy, k, city.x(), city.y());
 		if (!direct_at<map::in_bounds>(c, depth, map, nx, ny)) continue;
 		if (direct_at<map::tile_at>(c, depth, nx, ny).city_area() == city.id())
-			civ3::direct_at<civ3::cities::add_or_remove_tile_yield>(c, depth, civ3::City(c, city.addr), k, true);
+			civ3::direct_at<civ3::cities::add_or_remove_tile_yield>(c, depth, city, k, true);
 	}
-	civ3::direct_at<civ3::cities::recompute_food_and_yields>(c, depth, civ3::City(c, city.addr));
+	civ3::direct_at<civ3::cities::recompute_food_and_yields>(c, depth, city);
 
 	// Its citizen.
 	if (city.population().size() < citizens_most) {
-		const uint32_t z = civ3::direct_at<civ3::citizens::add_to>(c, depth, civ3::IdList(c, city.citizens().addr),
-			local.ptr()).addr;
+		const Citizen z = civ3::direct_at<civ3::citizens::add_to>(c, depth, city.citizens(),
+			local.ptr());
 		if (z) {
 			const int32_t nationality = race == -1 ? civ3::player(c, city.owner()).race().get() : race;
-			civ3::direct_at<civ3::citizens::init>(c, depth, civ3::Citizen(c, z),
+			civ3::direct_at<civ3::citizens::init>(c, depth, z,
 				local.get(), city.id(), nationality);
 			const int32_t more = plus(city.population().size(), 1);
 			city.population().size() = more >= INT32_MAX ? INT32_MAX : more;
 			direct_at<recompute_yields_and_happiness>(c, depth, city);
-			::civ3::City(c, city.addr).assign_citizens_at(c, depth, 0);
+			city.assign_citizens_at(c, depth, 0);
 		}
 	}
 
@@ -566,11 +567,11 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 	const auto difficulty = [&] {
 		return civ3::the_scenario(c).difficulties()[u32(game.difficulty())];
 	};
-	const auto defender = [&] { return static_cast<uint32_t>(::civ3::City(c, city.addr).best_defender_at(c, depth, defensive_0, defensive_1)); };
+	const auto defender = [&] { return static_cast<uint32_t>(city.best_defender_at(c, depth, defensive_0, defensive_1)); };
 	if (civ3::player(c, owner).city_count() == 1 && !human(c, owner)) {
 		for (int32_t i = 0; i < difficulty().ai_defensive_start_units(); ++i) spawn(c, depth, p, defender(), x, y);
 		for (int32_t i = 0; i < difficulty().ai_offensive_start_units(); ++i)
-			spawn(c, depth, p, static_cast<uint32_t>(::civ3::City(c, city.addr).best_attacker_at(c, depth)), x, y);
+			spawn(c, depth, p, static_cast<uint32_t>(city.best_attacker_at(c, depth)), x, y);
 		for (int32_t i = 0; i < difficulty().extra_start_unit_1(); ++i)
 			spawn(c, depth, p, civ3::the_scenario(c).rules().start_unit_1(), x, y);
 		for (int32_t i = 0; i < difficulty().extra_start_unit_2(); ++i)
@@ -578,18 +579,18 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 	}
 	if (!human(c, owner) && (game.flags() & defended_games) && game.difficulty() > defended_difficulty)
 		spawn(c, depth, p, defender(), x, y);
-	::civ3::City(c, city.addr).ai_set_production_at(c, depth, 1);
-	::civ3::City(c, city.addr).assign_citizens_at(c, depth, 1);
+	city.ai_set_production_at(c, depth, 1);
+	city.assign_citizens_at(c, depth, 1);
 
 	// The colony, airbase, radar tower or outpost that was there goes.
 	if (direct_at<tile::has_colony>(c, depth, tile_there(c, depth, x, y))) {
 		const auto at = static_cast<int16_t>(tile_there(c, depth, x, y).get_building_at(c, depth));
-		const MapBuilding colony{c, colonies(c).object(at)};
+		const MapBuilding colony{c, colonies(c).object(at).as<MapBuilding>()};
 		if (colony) direct_at<buildings::remove_colony>(c, depth, colony, true);
 	}
 	if (static_cast<uint8_t>(tile_there(c, depth, x, y).has_airfield_at(c, depth, 0))) {
 		const auto at = static_cast<int16_t>(tile_there(c, depth, x, y).get_building_at(c, depth));
-		const MapBuilding airbase{c, airbases(c).object(at)};
+		const MapBuilding airbase{c, airbases(c).object(at).as<MapBuilding>()};
 		if (airbase) direct_at<buildings::remove_airbase>(c, depth, airbase, true);
 	}
 	if (static_cast<uint8_t>(tile_there(c, depth, x, y).has_radar_at(c, depth, 0)))

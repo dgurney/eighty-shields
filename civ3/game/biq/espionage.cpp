@@ -8,7 +8,7 @@
 
 // The texts alone, then the numbers as one group. Returns fseek's result.
 int32_t civ3::biq::espionage::read(rc::Cpu& c, Espionage r, gaddr<CrtFile> file) {
-	RecordReader in(c, file, r.unread().addr);
+	RecordReader in(c, file, r.unread().ptr());
 	in.read_length();
 	in.field(r.description());
 	in.field(r.name());

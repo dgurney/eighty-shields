@@ -13,7 +13,7 @@ void destruct(rc::Cpu& c, Map self);
 Map scalar_deleting_destructor(rc::Cpu& c, Map self, uint32_t flags);
 // The scalar deleting destructor of the map whose WRLD record's DataIO is
 // at `io` (the DataIO's vtable's slot 0).
-Map io_delete(rc::Cpu& c, uint32_t io, uint32_t flags);
+Map io_delete(rc::Cpu& c, DataIO io, uint32_t flags);
 // The map's slot 0x38: its resources' counts and its tiles freed (slot 0x10),
 // then its landmasses cleared (slot 0x1c).
 void free_all(rc::Cpu& c, Map self);

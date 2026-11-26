@@ -117,7 +117,7 @@ struct Espionage : View<Espionage, EspionageLayout> {
 
 // A queue of up to 256 dwords in a ring; its methods are not identified.
 struct RingLayout {
-	uint32_t vtable;                   // 0x000, 2 slots
+	vptr vtable;                       // 0x000, 2 slots
 	uint8_t changed;                   // 0x004
 	uint8_t pad0[3];
 	int32_t start;                     // 0x008, the first item's index
@@ -154,8 +154,8 @@ struct PlayerHashBucket : View<PlayerHashBucket, PlayerHashBucketLayout> {
 };
 
 struct PlayerHashLayout {
-	uint32_t vtable;                   // 0x00, 7 slots
-	uint32_t buckets;                  // 0x04, bucket_count {key, value} pairs, or null; freed by the destructor
+	vptr vtable;                       // 0x00, 7 slots
+	gaddr<void> buckets;               // 0x04, bucket_count {key, value} pairs, or null; freed by the destructor
 	int32_t count;                     // 0x08
 	int32_t bucket_count;              // 0x0c
 	uint32_t mask;                     // 0x10, 0x1f from the constructor
@@ -540,7 +540,7 @@ struct Player : View<Player, PlayerLayout> {
 
 	bool is_at_war_with(uint32_t other) const { return at_war()[other] != 0; }
 
-	CIV3_VIRTUAL(accepts_converted_city, accepts_converted_city_slot, uint8_t(gaddr<City>))
+	CIV3_VIRTUAL(accepts_converted_city, accepts_converted_city_slot, uint8_t(City))
 	CIV3_VIRTUAL(attitude_toward, attitude_toward_slot, int32_t(int32_t, int32_t))
 	CIV3_VIRTUAL(balance_rates, balance_rates_slot, void())
 	CIV3_VIRTUAL(best_government, best_government_slot, int32_t())
@@ -549,8 +549,8 @@ struct Player : View<Player, PlayerLayout> {
 	CIV3_VIRTUAL(compare_races, compare_races_slot, int32_t(int32_t))
 	CIV3_VIRTUAL(consider_mobilization, consider_mobilization_slot, void())
 	CIV3_VIRTUAL(consider_revolution, consider_revolution_slot, void())
-	CIV3_VIRTUAL(consider_trade, consider_trade_slot, int32_t(gaddr<TripleList>, gaddr<TripleList>, int32_t, uint32_t, uint32_t, bool, bool, gaddr<int32_t>, gaddr<int32_t>, gaddr<int32_t>))
-	CIV3_VIRTUAL(deal_ends, deal_ends_slot, uint8_t(gaddr<TripleNode>, gaddr<TripleNode>, int32_t))
+	CIV3_VIRTUAL(consider_trade, consider_trade_slot, int32_t(TripleList, TripleList, int32_t, uint32_t, uint32_t, bool, bool, gaddr<int32_t>, gaddr<int32_t>, gaddr<int32_t>))
+	CIV3_VIRTUAL(deal_ends, deal_ends_slot, uint8_t(TripleNode, TripleNode, int32_t))
 	CIV3_VIRTUAL(eight, eight_slot, int32_t())
 	CIV3_VIRTUAL(expire_deals, expire_deals_slot, void())
 	CIV3_VIRTUAL(hold_meeting, hold_meeting_slot, void(int32_t, bool))
@@ -560,12 +560,12 @@ struct Player : View<Player, PlayerLayout> {
 	CIV3_VIRTUAL(negotiate_with, negotiate_with_slot, void(int32_t))
 	CIV3_VIRTUAL(plan_espionage, plan_espionage_slot, void())
 	CIV3_VIRTUAL(propose_treaties, propose_treaties_slot, void(int32_t))
-	CIV3_VIRTUAL(razes_captured_city, razes_captured_city_slot, uint8_t(gaddr<City>))
+	CIV3_VIRTUAL(razes_captured_city, razes_captured_city_slot, uint8_t(City))
 	CIV3_VIRTUAL(recompute_landmasses, recompute_landmasses_slot, void(bool))
 	CIV3_VIRTUAL(relation_score, relation_score_slot, int32_t(int32_t))
 	CIV3_VIRTUAL(roll_to_declare_war, roll_to_declare_war_slot, uint8_t(int32_t))
 	CIV3_VIRTUAL(tech_value, tech_value_slot, int32_t(int32_t, bool, bool))
-	CIV3_VIRTUAL(unit_to_disband, unit_to_disband_slot, gaddr<Unit>())
+	CIV3_VIRTUAL(unit_to_disband, unit_to_disband_slot, Unit())
 	CIV3_VIRTUAL(update_government, update_government_slot, void())
 	CIV3_VIRTUAL(weakest_target_city, weakest_target_city_slot, int32_t(int32_t))
 	CIV3_VIRTUAL(would_trade_tech, would_trade_tech_slot, uint8_t(int32_t, int32_t))
@@ -726,10 +726,10 @@ int32_t research_turns(rc::Cpu& c, Player p, int32_t tech, bool left);
 int32_t research_income(rc::Cpu& c, Player p);
 // The turns to `tech` (research_turns) put after `text` (0x00566270): the
 // number, or "--" where it has no science, and "turn" or "turns".
-void research_turns_text(rc::Cpu& c, Player p, uint32_t text, int32_t tech, bool left);
+void research_turns_text(rc::Cpu& c, Player p, gaddr<char> text, int32_t tech, bool left);
 // The name of what it researches put after `text` (0x00561350): the
 // tech's, or "Future Tech" and the number of the next.
-void research_name(rc::Cpu& c, Player p, uint32_t text);
+void research_name(rc::Cpu& c, Player p, gaddr<char> text);
 bool can_research(rc::Cpu& c, Player p, int32_t tech);
 void advance_research(rc::Cpu& c, Player p);
 void update_great_library(rc::Cpu& c, Player p);
@@ -848,7 +848,7 @@ bool ai_offer_peace(rc::Cpu& c, Player p, TripleList ask, TripleList give, int32
 int32_t third_of_relation_1(rc::Cpu& c, Player p, int32_t other);
 int32_t third_of_relation_2(rc::Cpu& c, Player p, int32_t other);
 int32_t third_of_relation_3(rc::Cpu& c, Player p, int32_t other);
-int32_t consider_trade(rc::Cpu& c, Player p, gaddr<TripleList> theirs, gaddr<TripleList> ours, int32_t q,
+int32_t consider_trade(rc::Cpu& c, Player p, TripleList theirs, TripleList ours, int32_t q,
                        uint32_t random_adjust, uint32_t by_attitude, bool unchecked, bool no_city_gift, gaddr<int32_t> shortfall,
                        gaddr<int32_t> lasting_shortfall, gaddr<int32_t> third);
 
@@ -1018,7 +1018,7 @@ bool deal_ends(rc::Cpu& c, Player p, TripleNode theirs, TripleNode mine, int32_t
 // (slot 0x30), and the unit it would disband first (slot 0x34).
 void balance_rates(rc::Cpu& c, Player p);
 void plan_espionage(rc::Cpu& c, Player p);
-uint32_t unit_to_disband(rc::Cpu& c, Player p);
+Unit unit_to_disband(rc::Cpu& c, Player p);
 // The weakest city on a landmass of the players it is at war with or plots
 // war against (slot 0x4c), and its units' standing orders (slot 0x60: the
 // workers' jobs on the first pass, the others' orders on the second).

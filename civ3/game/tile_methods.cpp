@@ -53,19 +53,19 @@ constexpr uint32_t yield_overlays = Tile::road | Tile::railroad | Tile::mine | T
 
 // A has_ method of the overlays: a bit of get_overlays(player).
 bool overlay_bit(Cpu& c, const Tile& t, uint32_t player, uint32_t bit) {
-	return (::civ3::Tile(c, t.addr).get_overlays(c, player) & bit) != 0;
+	return (t.get_overlays(c, player) & bit) != 0;
 }
 bool feature_bit(Cpu& c, const Tile& t, uint32_t bit) {
-	return (::civ3::Tile(c, t.addr).get_features(c) & bit) != 0;
+	return (t.get_features(c) & bit) != 0;
 }
-int32_t terrain_type_of(Cpu& c, const Tile& t) { return static_cast<int32_t>(::civ3::Tile(c, t.addr).terrain_type(c)); }
-int32_t base_terrain_of(Cpu& c, const Tile& t) { return static_cast<int32_t>(::civ3::Tile(c, t.addr).base_terrain(c)); }
+int32_t terrain_type_of(Cpu& c, const Tile& t) { return static_cast<int32_t>(t.terrain_type(c)); }
+int32_t base_terrain_of(Cpu& c, const Tile& t) { return static_cast<int32_t>(t.base_terrain(c)); }
 
 void put_flags(Cpu& c, const Tile& t, Tile::Flags kind, uint32_t mask) {
-	::civ3::Tile(c, t.addr).set_flags(c, static_cast<int32_t>(kind), mask, static_cast<int32_t>(nowhere), static_cast<int32_t>(nowhere));
+	t.set_flags(c, static_cast<int32_t>(kind), mask, static_cast<int32_t>(nowhere), static_cast<int32_t>(nowhere));
 }
 void drop_flags(Cpu& c, const Tile& t, Tile::Flags kind, uint32_t mask) {
-	::civ3::Tile(c, t.addr).clear_flags(c, static_cast<int32_t>(kind), mask, static_cast<int32_t>(nowhere), static_cast<int32_t>(nowhere));
+	t.clear_flags(c, static_cast<int32_t>(kind), mask, static_cast<int32_t>(nowhere), static_cast<int32_t>(nowhere));
 }
 
 bool on_map(const Cpu& c, int32_t x, int32_t y) {
@@ -94,9 +94,9 @@ civ3::Ptr<civ3::biq::WorkerJob> worker_jobs(const Cpu& c) {
 
 // The owner of the object with the id in a list of the colonies, airbases,
 // radar towers or outposts, or -1.
-int32_t building_owner_in(const Cpu& c, civ3::IdList list, int16_t id) {
-	const uint32_t b = list.object(id);
-	return b ? civ3::MapBuilding(c, b).owner() : -1;
+int32_t building_owner_in(const Cpu&, civ3::IdList list, int16_t id) {
+	const civ3::MapBuilding b = list.at_address<civ3::MapBuilding>(list.object(id));
+	return b ? b.owner() : -1;
 }
 
 // The tile's road and railroad: none where the owner of the city or colony
@@ -106,9 +106,9 @@ bool owners_way(Cpu& c, const Tile& t, uint32_t player, civ3::biq::WorkerJob::Jo
 	int32_t owner = -1;
 	bool owned = true;
 	if (civ3::direct<civ3::tile::has_city>(c, t))
-		owner = static_cast<int32_t>(::civ3::Tile(c, t.addr).city_owner(c));
+		owner = static_cast<int32_t>(t.city_owner(c));
 	else if (civ3::direct<civ3::tile::has_colony>(c, t))
-		owner = static_cast<int32_t>(::civ3::Tile(c, t.addr).building_owner(c));
+		owner = static_cast<int32_t>(t.building_owner(c));
 	else
 		owned = false;
 	if (owned && owner != -1) {
@@ -123,7 +123,7 @@ bool owners_way(Cpu& c, const Tile& t, uint32_t player, civ3::biq::WorkerJob::Jo
 // its landmark's at `landmark`; the original reads the landmark's through
 // the record's getter.
 template <auto plain, auto landmark> int32_t terrain_value(Cpu& c, const Tile& t) {
-	const bool is_landmark = static_cast<uint8_t>(::civ3::Tile(c, t.addr).is_landmark(c)) != 0;
+	const bool is_landmark = static_cast<uint8_t>(t.is_landmark(c)) != 0;
 	const civ3::biq::Terrain rec = terrains(c)[static_cast<uint32_t>(terrain_type_of(c, t))];
 	return is_landmark ? (rec.*landmark)().get() : (rec.*plain)().get();
 }
@@ -134,12 +134,12 @@ template <auto plain, auto landmark> int32_t terrain_value(Cpu& c, const Tile& t
 // until the lookup writes it. The original reads the lookup's slot before it
 // asks for the terrain.
 civ3::biq::Terrain terrain_record(Cpu& c, const Tile& t) {
-	civ3::Local<uint32_t> record = civ3::Frame(c).local<uint32_t>(4);
-	record = t.addr;
+	const civ3::proxy_t<civ3::gaddr<void>> record = civ3::Frame(c).local<civ3::gaddr<void>>(4);
+	record.set(t.ptr());
 	const auto lookup = civ3::tile_rules_map(c)->capture_scenario_record(c);
 	const int32_t type = t.terrain_type_at(c, 4);
 	lookup(c, 4, *civ3::tile_rules_map(c), civ3::biq::Terrain::tag, type, record.ptr());
-	return {c, record.get()};
+	return civ3::biq::Terrain(c, record.get().as<civ3::biq::Terrain>());
 }
 int32_t or_base(Cpu& c, const Tile& t, int32_t type) { return type == Tile::any ? base_terrain_of(c, t) : type; }
 
@@ -179,16 +179,16 @@ void upgrade(Cpu& c, Tile t, bool old_format) {
 		if (old_format) {
 			t.flags()[Tile::features] = old & 0x5FFF0000;
 			if (terrain_type_of(c, t) == Tile::coast) {
-				::civ3::Tile(c, t.addr).set_water_base(c, static_cast<int32_t>(Tile::ocean));
-				::civ3::Tile(c, t.addr).set_terrain(c, static_cast<int32_t>(Tile::ocean));
+				t.set_water_base(c, static_cast<int32_t>(Tile::ocean));
+				t.set_terrain(c, static_cast<int32_t>(Tile::ocean));
 			}
 			if (terrain_type_of(c, t) == Tile::volcano) {
-				::civ3::Tile(c, t.addr).set_water_base(c, static_cast<int32_t>(Tile::sea));
-				::civ3::Tile(c, t.addr).set_terrain(c, static_cast<int32_t>(Tile::sea));
+				t.set_water_base(c, static_cast<int32_t>(Tile::sea));
+				t.set_terrain(c, static_cast<int32_t>(Tile::sea));
 			}
 			if (terrain_type_of(c, t) == Tile::marsh) {
-				::civ3::Tile(c, t.addr).set_water_base(c, static_cast<int32_t>(Tile::grassland));
-				::civ3::Tile(c, t.addr).set_terrain(c, static_cast<int32_t>(Tile::coast));
+				t.set_water_base(c, static_cast<int32_t>(Tile::grassland));
+				t.set_terrain(c, static_cast<int32_t>(Tile::coast));
 			}
 		} else {
 			t.flags()[Tile::features] = old & 0x5FFF8000;
@@ -223,7 +223,7 @@ bool has_craters(Cpu& c, Tile t, uint32_t player) { return overlay_bit(c, t, pla
 bool has_pollution_or_craters(Cpu& c, Tile t, uint32_t player) {
 	return t.has_pollution(c, player) || t.has_craters(c, player);
 }
-bool has_river(Cpu& c, Tile t) { return static_cast<uint8_t>(::civ3::Tile(c, t.addr).get_rivers(c)) != 0; }
+bool has_river(Cpu& c, Tile t) { return static_cast<uint8_t>(t.get_rivers(c)) != 0; }
 bool has_building(Cpu& c, Tile t) { return t.get_building(c) != -1; }
 bool has_feature_16(Cpu& c, Tile t) { return feature_bit(c, t, 1u << 16); }
 bool has_feature_15(Cpu& c, Tile t) { return feature_bit(c, t, 1u << 15); }
@@ -252,21 +252,21 @@ int16_t get_landmass(Cpu&, Tile t) { return t.landmass(); }
 int16_t get_building(Cpu&, Tile t) { return t.building(); }
 int16_t get_victory_location(Cpu&, Tile t) { return t.victory_location(); }
 int32_t base_terrain(Cpu& c, Tile t) {
-	return static_cast<int32_t>(::civ3::Tile(c, t.addr).terrain_flags(c) >> base_shift & 0xF);
+	return static_cast<int32_t>(t.terrain_flags(c) >> base_shift & 0xF);
 }
 int32_t terrain_type(Cpu& c, Tile t) {
-	return static_cast<int32_t>(::civ3::Tile(c, t.addr).terrain_flags(c) >> type_shift & 0xF);
+	return static_cast<int32_t>(t.terrain_flags(c) >> type_shift & 0xF);
 }
 
 void clear_rivers(Cpu& c, Tile t, uint8_t mask) {
 	t.rivers() = static_cast<uint8_t>(t.rivers() & ~mask);
-	if (!t.rivers()) ::civ3::Tile(c, t.addr).remove_river(c);
+	if (!t.rivers()) t.remove_river(c);
 }
 
 void remove_river(Cpu& c, Tile t) {
 	t.rivers() = 0;
 	drop_flags(c, t, Tile::features, river_features);
-	if (terrain_type_of(c, t) == Tile::flood_plain) ::civ3::Tile(c, t.addr).set_terrain(c, static_cast<int32_t>(Tile::desert));
+	if (terrain_type_of(c, t) == Tile::flood_plain) t.set_terrain(c, static_cast<int32_t>(Tile::desert));
 }
 
 void set_art(Cpu&, Tile t, int32_t v) { t.art() = v; }
@@ -282,7 +282,7 @@ void set_unknown_24(Cpu&, Tile t, int32_t v) { t.unknown_24() = v; }
 
 void add_rivers(Cpu& c, Tile t, uint8_t mask) {
 	t.rivers() = static_cast<uint8_t>(t.rivers() | mask);
-	if (terrain_type_of(c, t) == Tile::desert) ::civ3::Tile(c, t.addr).set_terrain(c, static_cast<int32_t>(Tile::flood_plain));
+	if (terrain_type_of(c, t) == Tile::desert) t.set_terrain(c, static_cast<int32_t>(Tile::flood_plain));
 }
 
 void set_building(Cpu&, Tile t, int16_t id) {
@@ -301,8 +301,8 @@ void set_victory_location(Cpu&, Tile t, int16_t v) { t.victory_location() = v; }
 uint8_t has_improvement(Cpu& c, Tile t, uint32_t which) {
 	switch (which) {
 	case river:
-		return static_cast<uint8_t>(::civ3::Tile(c, t.addr).has_river(c)) != 0 ||
-		       (::civ3::Tile(c, t.addr).get_features(c) & river_features) != 0;
+		return static_cast<uint8_t>(t.has_river(c)) != 0 ||
+		       (t.get_features(c) & river_features) != 0;
 	case goody_hut: return t.has_goody_hut(c, 0);
 	case camp: return t.has_camp(c, 0);
 	case fortress: return t.has_fortress(c, 0);
@@ -320,7 +320,7 @@ uint8_t has_improvement(Cpu& c, Tile t, uint32_t which) {
 	case outpost: return t.has_outpost(c, 0);
 	case barricade: return t.has_barricade(c, 0);
 	case victory_location: return t.has_victory_location(c);
-	case unknown_24: return static_cast<uint32_t>(::civ3::Tile(c, t.addr).get_unknown_24(c)) != 0;
+	case unknown_24: return static_cast<uint32_t>(t.get_unknown_24(c)) != 0;
 	case craters: return t.has_craters(c, 0);
 	default: return 0;
 	}
@@ -349,7 +349,7 @@ void add_improvement(Cpu& c, Tile t, uint32_t which) {
 	case pollution: put_flags(c, t, Tile::overlays, Tile::pollution); break;
 	case feature_19: put_flags(c, t, Tile::features, feature_19_bit); break;
 	case barricade: put_flags(c, t, Tile::overlays, Tile::barricade); break;
-	case unknown_24: ::civ3::Tile(c, t.addr).set_unknown_24(c, 1); break;
+	case unknown_24: t.set_unknown_24(c, 1); break;
 	case craters: put_flags(c, t, Tile::overlays, Tile::craters); break;
 	default: break;
 	}
@@ -357,7 +357,7 @@ void add_improvement(Cpu& c, Tile t, uint32_t which) {
 
 void remove_improvement(Cpu& c, Tile t, uint32_t which) {
 	switch (which) {
-	case river: ::civ3::Tile(c, t.addr).remove_river(c); break;
+	case river: t.remove_river(c); break;
 	case goody_hut: drop_flags(c, t, Tile::overlays, Tile::goody_hut); break;
 	case camp:
 		drop_flags(c, t, Tile::overlays, Tile::camp);
@@ -385,7 +385,7 @@ void remove_improvement(Cpu& c, Tile t, uint32_t which) {
 		break;
 	case barricade: drop_flags(c, t, Tile::overlays, Tile::barricade); break;
 	case victory_location: t.set_victory_location(c, -1); break;
-	case unknown_24: ::civ3::Tile(c, t.addr).set_unknown_24(c, 0); break;
+	case unknown_24: t.set_unknown_24(c, 0); break;
 	case craters: drop_flags(c, t, Tile::overlays, Tile::craters); break;
 	default: break;
 	}
@@ -393,12 +393,12 @@ void remove_improvement(Cpu& c, Tile t, uint32_t which) {
 
 Tile scalar_deleting_destructor(Cpu& c, Tile t, uint32_t flags) {
 	direct<destruct>(c, t);
-	if (flags & 1) direct<crt::operator_delete>(c, t.addr);
+	if (flags & 1) direct<crt::operator_delete>(c, t.ptr());
 	return t;
 }
 
-Tile io_delete(Cpu& c, uint32_t io, uint32_t flags) {
-	return direct<scalar_deleting_destructor>(c, Tile(c, io - static_cast<uint32_t>(offsetof(Tile::Layout, io))), flags);
+Tile io_delete(Cpu& c, civ3::DataIO io, uint32_t flags) {
+	return direct<scalar_deleting_destructor>(c, civ3::containing<Tile>(io, uint32_t{offsetof(Tile::Layout, io)}), flags);
 }
 
 bool has_railroad(Cpu& c, Tile t, uint32_t player) {
@@ -426,7 +426,7 @@ int32_t city_owner(Cpu& c, Tile t) {
 // The list of the building's kind, by the first of its has_ methods that is
 // true; has_colony asks them again.
 int32_t building_owner(Cpu& c, Tile t) {
-	if (!(static_cast<uint8_t>(::civ3::Tile(c, t.addr).has_building(c)) != 0)) return -1;
+	if (!(static_cast<uint8_t>(t.has_building(c)) != 0)) return -1;
 	const auto owner = [&](IdList list) { return building_owner_in(c, list, t.get_building(c)); };
 	if (t.has_airfield(c, 0)) return owner(airbases(c));
 	if (t.has_radar(c, 0)) return owner(radar_towers(c));
@@ -463,7 +463,7 @@ void set_terrain_at(Cpu& c, Tile t, int32_t type, int32_t x, int32_t y) {
 			else if (ny >= height) ny -= height;
 		}
 		if (nx >= 0 && nx < width && ny >= 0 && ny < height)
-			civ3::direct<civ3::map::refresh_tile>(c, civ3::Map(c, m.addr), nx, ny);
+			civ3::direct<civ3::map::refresh_tile>(c, m, nx, ny);
 	}
 }
 
@@ -475,7 +475,7 @@ void set_terrain_at(Cpu& c, Tile t, int32_t type, int32_t x, int32_t y) {
 // cleaned.
 void set_flags(Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t y) {
 	const bool road_added = kind == static_cast<int32_t>(Tile::overlays) && (mask & road_bits) &&
-	                        !(::civ3::Tile(c, t.addr).get_overlays(c, 0) & Tile::road);
+	                        !(t.get_overlays(c, 0) & Tile::road);
 	direct<base::set_flags>(c, t, kind, mask, x, y);
 	if (road_added && on_map(c, x, y)) road_changed(c, x, y);
 	if (mask & yield_overlays) recompute_area(c, t);
@@ -485,7 +485,7 @@ void set_flags(Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t y
 	direct<cities::recompute_yields_and_happiness>(c, city);
 	const uint32_t n = static_cast<uint32_t>(civ3::direct_at<civ3::map::neighbor_index>(c, 0, the_map(c), city.x(),
 		city.y(), x, y, static_cast<int32_t>(city_area_tiles)));
-	civ3::direct_at<civ3::cities::stop_working_tile>(c, 0, civ3::City(c, city.addr), static_cast<int32_t>(n));
+	civ3::direct_at<civ3::cities::stop_working_tile>(c, 0, city, static_cast<int32_t>(n));
 	city.assign_citizens(c, 0);
 }
 
@@ -494,7 +494,7 @@ void set_flags(Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t y
 void clear_flags(Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 4;
 	const bool road_removed = kind == static_cast<int32_t>(Tile::overlays) && (mask & road_bits) &&
-	                          (::civ3::Tile(c, t.addr).get_overlays(c, 0) & Tile::road);
+	                          (t.get_overlays(c, 0) & Tile::road);
 	direct<base::clear_flags>(c, t, kind, mask, x, y);
 	if (road_removed && on_map(c, x, y)) road_changed(c, x, y);
 	if (mask & yield_overlays) recompute_area(c, t);
@@ -536,7 +536,7 @@ void destruct(Cpu&, Tile t) { t.vtable() = CIV3_VTABLE(tile_base_vtable); }
 
 Tile scalar_deleting_destructor(Cpu& c, Tile t, uint32_t flags) {
 	t.vtable() = CIV3_VTABLE(tile_base_vtable);
-	if (flags & 1) direct<crt::operator_delete>(c, t.addr);
+	if (flags & 1) direct<crt::operator_delete>(c, t.ptr());
 	return t;
 }
 
@@ -568,12 +568,12 @@ void set_flags(Cpu&, Tile t, int32_t kind, uint32_t mask, int32_t, int32_t) {
 void set_resource(Cpu&, Tile t, int32_t v) { t.resource() = v; }
 
 int32_t city_owner(Cpu& c, Tile t) {
-	::civ3::Tile(c, t.addr).get_city(c);
+	t.get_city(c);
 	return -1;
 }
 
 int32_t building_owner(Cpu& c, Tile t) {
-	::civ3::Tile(c, t.addr).get_building(c);
+	t.get_building(c);
 	return -1;
 }
 
@@ -582,23 +582,23 @@ int32_t building_owner(Cpu& c, Tile t) {
 // a land base other than desert and the others are on grassland; water is
 // on its own base.
 void set_terrain_at(Cpu& c, Tile t, int32_t type, int32_t x, int32_t y) {
-	if (type == Tile::desert && static_cast<uint8_t>(::civ3::Tile(c, t.addr).has_river(c)) != 0) {
-		::civ3::Tile(c, t.addr).set_terrain(c, static_cast<int32_t>(Tile::flood_plain));
-		::civ3::Tile(c, t.addr).set_land_base(c, type);
+	if (type == Tile::desert && static_cast<uint8_t>(t.has_river(c)) != 0) {
+		t.set_terrain(c, static_cast<int32_t>(Tile::flood_plain));
+		t.set_land_base(c, type);
 	} else {
-		::civ3::Tile(c, t.addr).set_terrain(c, type);
+		t.set_terrain(c, type);
 		if (type < Tile::flood_plain) {
-			::civ3::Tile(c, t.addr).set_land_base(c, type);
+			t.set_land_base(c, type);
 		} else if (type < Tile::coast) {
 			if (type == Tile::forest) {
 				if (base_terrain_of(c, t) >= Tile::coast || base_terrain_of(c, t) == Tile::desert)
-					::civ3::Tile(c, t.addr).set_land_base(c, static_cast<int32_t>(Tile::grassland));
+					t.set_land_base(c, static_cast<int32_t>(Tile::grassland));
 			} else {
 				const uint32_t base = type == Tile::flood_plain ? Tile::desert : Tile::grassland;
-				::civ3::Tile(c, t.addr).set_land_base(c, static_cast<int32_t>(base));
+				t.set_land_base(c, static_cast<int32_t>(base));
 			}
 		} else {
-			::civ3::Tile(c, t.addr).set_water_base(c, type);
+			t.set_water_base(c, type);
 		}
 	}
 	const Map map = *tile_rules_map(c);
@@ -609,7 +609,7 @@ void set_terrain_at(Cpu& c, Tile t, int32_t type, int32_t x, int32_t y) {
 
 bool has_city(Cpu& c, Tile t) { return static_cast<int16_t>(t.get_city(c)) != -1; }
 
-bool has_units(Cpu& c, Tile t) { return static_cast<int32_t>(::civ3::Tile(c, t.addr).get_unit(c)) != -1; }
+bool has_units(Cpu& c, Tile t) { return static_cast<int32_t>(t.get_unit(c)) != -1; }
 
 bool has_colony(Cpu& c, Tile t) {
 	return t.get_building(c) != -1 && !t.has_airfield(c, 0) &&
@@ -666,8 +666,8 @@ bool is_landmass_city(Cpu& c, Tile t, int32_t player) {
 bool has_road_for(Cpu& c, Tile t, uint8_t player) {
 	if (!t.has_road(c, 0)) return false;
 	if (!player) return true;
-	if (!static_cast<uint8_t>(::civ3::Tile(c, t.addr).get_territory(c))) return true;
-	const uint8_t owner = static_cast<uint8_t>(::civ3::Tile(c, t.addr).get_territory(c));
+	if (!static_cast<uint8_t>(t.get_territory(c))) return true;
+	const uint8_t owner = static_cast<uint8_t>(t.get_territory(c));
 	// The original indexes the players' at_war from the first player's.
 	return !the_players(c)[player].is_at_war_with(owner);
 }

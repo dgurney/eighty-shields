@@ -130,7 +130,7 @@ struct Choice {
 
 	int16_t land = 0;                  // the landmass of the city's tile
 	int32_t sea = 0;                   // city_largest_adjacent_sea, or -1
-	uint32_t government = 0;           // the owner's GOVT record
+	biq::Government government = biq::Government::none(c); // the owner's GOVT record
 	int32_t grow_needs = 0;            // city_requires_improvement_to_grow
 	int32_t contacts = 0, wars = 0, income = 0, spare_support = 0, research_turns = 0;
 	int32_t worker_tile = 0;           // slot 0x40 for no unit
@@ -196,7 +196,7 @@ void Choice::count() {
 	land = landmass_of(tile_at(city.x(), city.y()));
 	sea = civ3::direct_at<civ3::cities::largest_adjacent_sea>(c, depth,
 		city);
-	government = civ3::the_scenario(c).governments()[u32(owner.government())].addr;
+	government = civ3::the_scenario(c).governments()[u32(owner.government())];
 	grow_needs = direct_at<cities::requires_improvement_to_grow>(c, depth, city);
 	contacts = direct_at<players::contact_count>(c, depth, owner);
 	wars = direct_at<players::war_count>(c, depth, owner, true);
@@ -206,7 +206,7 @@ void Choice::count() {
 	{
 		const int32_t id = civ3::player(c, u32(own)).id();
 		const uint32_t exact = (u32(id) & 0xFFFFFF00u) | (human_id(c, id) ? 0u : 1u);
-		worker_tile = static_cast<int32_t>(city.best_worker_tile_at(c, depth, 0, exact));
+		worker_tile = static_cast<int32_t>(city.best_worker_tile_at(c, depth, Unit::none(c), exact));
 	}
 	slot_20 = static_cast<int32_t>(city.best_defender_at(c, depth, 0, 0));
 	raiders = direct_at<players::raiders_in_range>(c, depth, owner);
@@ -222,9 +222,9 @@ void Choice::count() {
 	site = direct_at<players::landmass_has_site>(c, depth, owner, int32_t{land});
 	direct_at<players::capital_landmass>(c, depth, owner);
 	message_city = civ3::direct_at<civ3::players::city_for_message>(c, depth, owner,
-		int32_t{land}, 0).addr == city.addr;
+		int32_t{land}, nullptr) == city;
 	enemy_near = static_cast<uint8_t>(direct_at<civ3::players::find_enemy_near>(c, depth, owner,
-		                                           u32(int32_t{city.x()}), u32(int32_t{city.y()}), true, true, false, false, false, 0x31, gaddr<int32_t>(0))) != 0;
+		                                           u32(int32_t{city.x()}), u32(int32_t{city.y()}), true, true, false, false, false, 0x31, gaddr<int32_t>(nullptr))) != 0;
 	for (int32_t t = 0; t < civ3::the_scenario(c).unit_type_count(); ++t)
 		if (direct_at<cities::can_build_unit>(c, depth, city, t, true, 0, false) && strategy(c, t, 8)) {
 			builds_strategy_8 = true;
@@ -324,12 +324,12 @@ void Choice::count() {
 	for (int32_t i = 0; i <= cities.last(); ++i) {
 		const City o = find_city(cities, i);
 		if (!o || o.owner() != city.owner()) continue;
-		if (o.addr != city.addr &&
+		if (o != city &&
 		    direct_at<map::distance>(c, depth, map(), int32_t{city.x()}, int32_t{city.y()}, int32_t{o.x()}, int32_t{o.y()}) <= nearest)
 			nearest = direct_at<map::distance>(c, depth, map(), int32_t{city.x()}, int32_t{city.y()}, int32_t{o.x()}, int32_t{o.y()});
 		const int32_t where = landmass_of(tile_at(o.x(), o.y()));
-		civ3::direct_at<civ3::cities::get_order>(c, depth, o, order_type().addr,
-			order_id().addr);
+		civ3::direct_at<civ3::cities::get_order>(c, depth, o, order_type(),
+			order_id());
 		const auto unit_order = [&] { return civ3::deref(c, order_type()) == 2; };
 		const auto id = [&] { return civ3::deref(c, order_id()).get(); };
 		const auto on_sea_of = [&] { return static_cast<uint8_t>(civ3::direct_at<civ3::cities::on_sea>(c, depth,
@@ -338,7 +338,7 @@ void Choice::count() {
 			for (int32_t k = 0; k < strategies; ++k) {
 				if (!strategy(c, id(), k)) continue;
 				if (where == land) {
-					if (o.addr == city.addr) ++here[k];
+					if (o == city) ++here[k];
 					++on_land[k];
 				}
 				if (on_sea_of()) ++on_sea[k];
@@ -712,7 +712,7 @@ std::optional<int32_t> Choice::improvement_value(int32_t b) {
 	};
 	if (f & 0x100000) v = plus(v, connected() && water_cities != 0 ? 8 : 0x20);
 	if (f & 0x200000) v = plus(v, connected() ? 8 : 0x20);
-	if ((f & 0x400000) && biq::Government(c, government).war_weariness() != 0) v = plus(v, times(size / 4, 4));
+	if ((f & 0x400000) && government.war_weariness() != 0) v = plus(v, times(size / 4, 4));
 	if (f & 0x800000) v = plus(v, water_tiles);
 	if ((f & 0x1000000) && grow_needs == -1) v = plus(v, times(water_tiles, 2));
 	if (f & 0x2000000) v = plus(v, water_tiles);
@@ -734,7 +734,7 @@ std::optional<int32_t> Choice::improvement_value(int32_t b) {
 	if (w & 0x100) v = plus(v, 1);
 	if (w & 0x200) v = plus(v, 4);
 	if (w & 0x400) v = plus(v, 2);
-	if ((w & 0x800) && biq::Government(c, government).war_weariness() != 0) v = plus(plus(v, owner.city_count()), 8);
+	if ((w & 0x800) && government.war_weariness() != 0) v = plus(plus(v, owner.city_count()), 8);
 	if ((w & 0x1000) && static_cast<uint8_t>(civ3::direct_at<civ3::cities::is_walled_town>(c, depth,
 		city))) v = plus(v, 1);
 	const bool safe = wars == 0 && here[1] > 1;
@@ -754,7 +754,7 @@ std::optional<int32_t> Choice::improvement_value(int32_t b) {
 	}
 	if (sw & 0x10) v = plus(v, safe ? 0x80 : 0x40);
 	if ((sw & 0x20) && nearest < 8) {
-		const City capital{c, direct_at<id_list::object>(c, depth, the_city_list(c), owner.capital())};
+		const City capital(c, direct_at<id_list::object>(c, depth, the_city_list(c), owner.capital()).as<City>());
 		if (capital) {
 			const Map m = map();
 			const int32_t d = direct_at<map::distance>(c, depth, m, int32_t{city.x()}, int32_t{city.y()},
@@ -1193,7 +1193,7 @@ int32_t Choice::unit_value(int32_t t) {
 	}
 	if (slot_68) {
 		const uint8_t asked = r.unit_class() != 0 ? civ3::deref(c, slot_68_b()) : civ3::deref(c, slot_68_a());
-		if (asked && city.counts_unit_at(c, depth, 0, t) != 0)
+		if (asked && city.counts_unit_at(c, depth, Unit::none(c), t) != 0)
 			v = civ3::ftol(static_cast<double>(v) * static_cast<double>(::source_literals::float_4_b.get()));
 	}
 	return v;
@@ -1210,7 +1210,7 @@ void choose_production(Cpu& c, City city, gaddr<CityOrder> out) {
 	Choice choice(c, city);
 	choice.count();
 	choice.want();
-	const CityOrder order(c, out.addr);
+	const CityOrder order = CityOrder(c, out);
 	order.type() = City::nothing;
 	int32_t best = INT32_MIN;
 	for (int32_t b = 0; b < the_scenario(c).building_count(); ++b) {
@@ -1327,8 +1327,8 @@ int32_t luxury_faces(Cpu& c, City city, bool marketplace) {
 	int32_t luxuries = 0;
 	for (int32_t i = 0; i < civ3::the_scenario(c).resource_count(); ++i) {
 		if (!direct<has_resource>(c, city, i)) continue;
-		const uint32_t good = civ3::the_scenario(c).resources()[u32(i)].addr;
-		if (civ3::direct<civ3::biq::resource::is_luxury>(c, civ3::biq::Resource(c, good)) && luxuries < 11) ++luxuries;
+		const biq::Resource good = civ3::the_scenario(c).resources()[u32(i)];
+		if (civ3::direct<civ3::biq::resource::is_luxury>(c, good) && luxuries < 11) ++luxuries;
 	}
 	int32_t markets = 0;
 	for (int32_t b = 0; b < civ3::the_scenario(c).building_count(); ++b) {
@@ -1351,7 +1351,7 @@ int32_t defenders_short(Cpu& c, City city, int32_t type) {
 	int32_t n = 0;
 	if (city.x() >= 0 && city.x() < map.width() && city.y() >= 0 && city.y() < map.height()) {
 		const IdList units = the_unit_list(c);
-		const units::Stack walk{c, civ3::Frame(c).arg<int32_t>(0).addr};
+		const units::Stack walk{c, civ3::Frame(c).arg<int32_t>(0).ptr()};
 		for (int32_t id = walk.first(direct<map::tile>(c, map, index_of(map, city.x(), city.y())), 0); id != -1; id = walk.after()) {
 			const Unit u = find_unit(units, id);
 			if (!u || !(type_of(c, u.type()).ai_strategies() & bit(kind))) continue;
@@ -1406,8 +1406,8 @@ void ai_set_production(Cpu& c, City city, uint32_t ask) {
 	constexpr uint32_t depth = 0x1c;
 	const civ3::Frame frame(c);
 	const gaddr<int32_t> was_type = frame.local<int32_t>(4).ptr(), was_id = frame.local<int32_t>(8).ptr();
-	const gaddr<CityOrder> chosen(frame.local<CityOrder>(0x10).addr);
-	civ3::direct_at<civ3::cities::get_order>(c, depth, city, was_type.addr, was_id.addr);
+	const gaddr<CityOrder> chosen = frame.local<CityOrder>(0x10).ptr();
+	civ3::direct_at<civ3::cities::get_order>(c, depth, city, was_type, was_id);
 	const int32_t unit = civ3::deref(c, was_type) == 2 ? civ3::deref(c, was_id).get() : -1;
 	direct_at<set_production>(c, depth, city, 0, -1, 0u);
 	city.queue_count() = civ3::direct_at<civ3::clamp_int>(c, depth, 0, 0, 9);
@@ -1416,7 +1416,7 @@ void ai_set_production(Cpu& c, City city, uint32_t ask) {
 		city.queue()[i].id() = -1;
 	}
 	const int32_t defenders = direct_at<map::count_units_at>(c, depth, int32_t{city.x()}, int32_t{city.y()}, 6u, -1, 0, -1);
-	const CityOrder order(c, chosen.addr);
+	const CityOrder order = CityOrder(c, chosen);
 	const auto keep = [&] {
 		if (unit == -1 || !direct_at<can_build_unit>(c, depth, city, unit, true, 0, false)) return false;
 		order.type() = City::unit;
@@ -1431,7 +1431,7 @@ void ai_set_production(Cpu& c, City city, uint32_t ask) {
 			    direct_at<players::war_count>(c, depth, player_at(city.owner(), c), true) != 0)
 				return false;
 		}
-		direct_at<cities::cheapest_defender_order>(c, depth, city, CityOrder(c, chosen.addr));
+		direct_at<cities::cheapest_defender_order>(c, depth, city, CityOrder(c, chosen));
 		return true;
 	};
 	const bool networked = static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) &&

@@ -30,8 +30,8 @@ void copy_entry(const City& city, int32_t to, int32_t from) {
 namespace civ3::cities {
 
 gaddr<int32_t> get_order(rc::Cpu& c, City city, gaddr<int32_t> type, gaddr<int32_t> id) {
-	if (type.addr) deref(c, type) = city.order().type();
-	if (id.addr) deref(c, id) = city.order().id();
+	if (type) deref(c, type) = city.order().type();
+	if (id) deref(c, id) = city.order().id();
 	// The original leaves the second pointer in eax.
 	return id;
 }
@@ -53,7 +53,8 @@ int32_t order_cost(rc::Cpu& c, City city) {
 	case City::nothing: return 0;
 	case City::improvement: return direct<players::improvement_cost>(c, owner, id, false);
 	case City::unit: return direct<players::unit_cost>(c, owner, id, false);
-	default: return static_cast<int32_t>(city.addr);
+	// The original leaves the city in eax.
+	default: return static_cast<int32_t>(civ3::pointer_bits(city, ~0u));
 	}
 }
 
@@ -73,7 +74,7 @@ void set_landmass_rally(rc::Cpu& c, City city, int32_t x, int32_t y) {
 	const int16_t land = landmass(city);
 	const IdList cities = the_city_list(c);
 	for (int32_t i = 0; i <= cities.last(); ++i) {
-		const City other(c, cities.object(i));
+		const City other(c, cities.object(i).as<City>());
 		if (!other || other.owner() != city.owner() || landmass(other) != land) continue;
 		other.rally_x() = static_cast<int16_t>(x);
 		other.rally_y() = static_cast<int16_t>(y);
@@ -81,7 +82,7 @@ void set_landmass_rally(rc::Cpu& c, City city, int32_t x, int32_t y) {
 }
 
 void zoom_to(rc::Cpu& c, City city, int32_t opener) {
-	direct<ui::city_form_show>(c, the_city_form(c), city.addr, opener);
+	direct<ui::city_form_show>(c, the_city_form(c), city, opener);
 }
 
 // Removing an entry other than the one at the count shortens the queue and

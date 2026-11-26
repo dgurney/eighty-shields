@@ -121,12 +121,12 @@ void spawn_pollution(rc::Cpu& c, City city) {
 		const int32_t index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF);
 		const auto tile = [&] { return direct_at<map::tile>(c, depth, map, index); };
 		if (tile().city_area() != city.id()) continue;
-		if (static_cast<uint8_t>(::civ3::Tile(c, tile().addr).is_water(c))) continue;
-		::civ3::Tile(c, tile().addr).set_flags(c, static_cast<int32_t>(Tile::overlays), Tile::pollution, x, y);
+		if (static_cast<uint8_t>(tile().is_water(c))) continue;
+		tile().set_flags(c, static_cast<int32_t>(Tile::overlays), Tile::pollution, x, y);
 		if (int32_t{city.owner()} != civ3::the_main_screen(c).screen_player()) return;
-		civ3::direct<civ3::engine::text_param_string>(c, 0, city.name().addr, -1, -1);
+		civ3::direct<civ3::engine::text_param_string>(c, 0, city.name().ptr(), -1, -1);
 		civ3::direct<civ3::ui::main_screen_map_message>(c, civ3::the_main_screen(c), city.x(),
-			city.y(), ::source_literals::str_pollution.ptr().addr, static_cast<int32_t>(message_pause));
+			city.y(), ::source_literals::str_pollution.ptr(), static_cast<int32_t>(message_pause));
 		return;
 	}
 }

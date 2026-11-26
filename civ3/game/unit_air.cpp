@@ -184,13 +184,15 @@ bool shows_all(Cpu& c, uint32_t depth) {
 }
 
 // The game's temporary string, appended to as the original inlines strcat.
-void append(Cpu& c, uint32_t s) {
-	uint32_t end = civ3::temp_str(c).addr;
-	while (civ3::deref(c, civ3::gaddr<uint8_t>(end)).get()) ++end;
+void append(Cpu& c, gaddr<const char> s) {
+	gaddr<char> end = civ3::temp_str(c).ptr();
+	while (civ3::deref(c, end.as<uint8_t>()).get()) end += 1;
 	uint8_t b;
 	do {
-		b = civ3::deref(c, civ3::gaddr<uint8_t>(s++)).get();
-		civ3::deref(c, civ3::gaddr<uint8_t>(end++)) = b;
+		b = civ3::deref(c, s.as<const uint8_t>()).get();
+		s += 1;
+		civ3::deref(c, end.as<uint8_t>()) = b;
+		end += 1;
 	} while (b);
 }
 
@@ -244,7 +246,7 @@ int32_t disembark_passengers(rc::Cpu& c, Unit t, int32_t x, int32_t y) {
 	const civ3::Local<int32_t> next = civ3::Frame(c).local<int32_t>(0xac);
 	const civ3::Array<civ3::Field<int32_t>, 20> hp = civ3::Frame(c).local<int32_t[20]>(0xa0);
 	const civ3::Array<civ3::Field<int32_t>, 20> max_hp = civ3::Frame(c).local<int32_t[20]>(0x50);
-	const uint32_t form = civ3::direct_at<civ3::ui::get_popup_form>(c, depth).addr;
+	const Popup form(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
 	const IdList units = the_unit_list(c);
 	const auto all = [&] {
 		bool stop = false;
@@ -270,10 +272,10 @@ int32_t disembark_passengers(rc::Cpu& c, Unit t, int32_t x, int32_t y) {
 	}
 
 	// The screen player chooses: none, all, or one by its label.
-	civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, civ3::Popup(c, form), civ3::script_path(c).addr,
-		::source_literals::str_disembark.ptr().addr, static_cast<int32_t>(none), 0, 0, 0);
+	civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, form, civ3::script_path(c).ptr(),
+		::source_literals::str_disembark.ptr(), static_cast<int32_t>(none), nullptr, 0, nullptr);
 	bool found = false;
-	for (int32_t id = civ3::direct_at<civ3::map::first_unit_at>(c, depth, t.x(), t.y(), next.addr);
+	for (int32_t id = civ3::direct_at<civ3::map::first_unit_at>(c, depth, t.x(), t.y(), next.ptr());
 	     id != -1;) {
 		const Unit v = find_unit(units, id);
 		if (v && v.container() == t.id()) [&] {
@@ -294,30 +296,30 @@ int32_t disembark_passengers(rc::Cpu& c, Unit t, int32_t x, int32_t y) {
 			// A fighting unit's experience and, outside an army, its hit
 			// points: "Veteran (3/4) ".
 			if (direct_at<attack_strength>(c, depth, v) > 0 || direct_at<defence_strength>(c, depth, v) > 0) [&] {
-				append(c, civ3::the_scenario(c).experience()[u32(v.experience())].name().addr);
-				append(c, ::civ3::source_literals::str_space.ptr().addr);
-				const Unit army{c, direct_at<id_list::object>(c, depth, units, v.container())};
+				append(c, civ3::the_scenario(c).experience()[u32(v.experience())].name().ptr());
+				append(c, ::civ3::source_literals::str_space.ptr());
+				const Unit army{c, (direct_at<id_list::object>(c, depth, units, v.container())).as<Unit>()};
 				if (army && direct_at<has_ability>(c, depth, army, UnitType::army)) return;
-				append(c, ::civ3::source_literals::str_open_paren.ptr().addr);
+				append(c, ::civ3::source_literals::str_open_paren.ptr());
 				const int32_t left = minus(direct_at<max_hit_points>(c, depth, v), v.damage());
 				const uint32_t clamped = static_cast<uint32_t>(civ3::direct_at<civ3::clamp_int>(c, depth, left, 0, most_hp));
-				civ3::crt::write_decimal(c, hp.addr, static_cast<int32_t>(clamped));
-				append(c, hp.addr);
-				append(c, ::civ3::source_literals::str_slash.ptr().addr);
-				civ3::crt::write_decimal(c, max_hp.addr, direct_at<max_hit_points>(c, depth, v));
-				append(c, max_hp.addr);
-				append(c, ::civ3::source_literals::str_close_paren.ptr().addr);
-				append(c, ::civ3::source_literals::str_space.ptr().addr);
+				civ3::crt::write_decimal(c, hp.ptr().as<char>(), static_cast<int32_t>(clamped));
+				append(c, hp.ptr().as<const char>());
+				append(c, ::civ3::source_literals::str_slash.ptr());
+				civ3::crt::write_decimal(c, max_hp.ptr().as<char>(), direct_at<max_hit_points>(c, depth, v));
+				append(c, max_hp.ptr().as<const char>());
+				append(c, ::civ3::source_literals::str_close_paren.ptr());
+				append(c, ::civ3::source_literals::str_space.ptr());
 			}();
-			append(c, v.name().bytes()[0] ? v.name().addr : type_of(c, v.type()).name().addr);
-			append(c, ::civ3::source_literals::str_dot.ptr().addr);
-			civ3::direct_at<civ3::ui::popup_add_choice>(c, depth, civ3::Popup(c, form).choices().addr,
-				civ3::temp_str(c).addr, plus(v.id(), choice_ids));
+			append(c, v.name().bytes()[0] ? v.name().ptr() : type_of(c, v.type()).name().ptr());
+			append(c, ::civ3::source_literals::str_dot.ptr());
+			civ3::direct_at<civ3::ui::popup_add_choice>(c, depth, form.choices(),
+				civ3::temp_str(c).ptr(), plus(v.id(), choice_ids));
 		}();
-		id = Stack{c, next.addr}.after();
+		id = Stack{c, next.ptr()}.after();
 	}
 	if (!found) return 0;
-	const auto choice = civ3::direct_at<civ3::ui::popup_show>(c, depth, civ3::Popup(c, form),
+	const auto choice = civ3::direct_at<civ3::ui::popup_show>(c, depth, form,
 		0, 0);
 	if (choice == choose_none) return 0;
 	if (choice <= choose_all) {
@@ -335,7 +337,7 @@ void airdrop_passengers(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0x10;
 	const IdList units = the_unit_list(c);
 	for (int32_t i = 0; i <= units.last(); ++i) {
-		const Unit v{c, units.object(i)};
+		const Unit v{c, units.object(i).as<Unit>()};
 		if (v && v.container() == u.id()) direct_at<airdrop>(c, depth, v, x, y);
 	}
 	if (civ3::direct_at<civ3::ui::main_screen_watches_unit_at>(c, depth,
@@ -384,12 +386,12 @@ void airdrop(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 // with the game's debug bit, and spends its moves.
 void land_airdrop(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0x14;
-	const auto message = [&](uint32_t key) {
+	const auto message = [&](gaddr<const char> key) {
 		civ3::direct_at<civ3::ui::main_screen_map_message>(c, depth, civ3::the_main_screen(c), x,
 			y, key, 1);
 	};
 	const auto fail = [&] {
-		if (u.owner() == screen_player(c)) message(::source_literals::str_airdrop_failed.ptr().addr);
+		if (u.owner() == screen_player(c)) message(::source_literals::str_airdrop_failed.ptr());
 		if (multiplayer(c, depth))
 			direct_at<net::despawn>(c, depth, the_mp_object(c), u.id(), 0, 1, 0, 0, 0);
 		else
@@ -406,11 +408,11 @@ void land_airdrop(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 		return;
 	}
 	if (u.owner() != screen_player(c) && (screen_sees(c, depth, x, y) || shows_all(c, depth))) {
-		const uint32_t adjective = civ3::direct_at<civ3::players::civ_adjective>(c, depth,
-			player_of(c, u.owner())).addr;
+		const gaddr<char> adjective = civ3::direct_at<civ3::players::civ_adjective>(c, depth,
+			player_of(c, u.owner()));
 		civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, adjective, static_cast<int32_t>(none),
 			static_cast<int32_t>(none));
-		message(::source_literals::str_made_airdrop.ptr().addr);
+		message(::source_literals::str_made_airdrop.ptr());
 	}
 	civ3::direct_at<civ3::units::move>(c, depth, u, x, y);
 	u.moves_used() = direct_at<max_move_points>(c, depth, u);
@@ -424,7 +426,7 @@ void airlift(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 		city.status() |= airlifted;
 	} else if (static_cast<uint8_t>(tile_there(c, depth, u.x(), u.y()).has_airfield_at(c, depth, 0))) {
 		const auto id = static_cast<int16_t>(tile_there(c, depth, u.x(), u.y()).get_building_at(c, depth));
-		if (const uint32_t base = civ3::airbases(c).object(id)) civ3::MapBuilding(c, base).airlifted() = 1;
+		if (const MapBuilding base = civ3::airbases(c).at_address<MapBuilding>(civ3::airbases(c).object(id))) base.airlifted() = 1;
 	}
 	civ3::direct_at<civ3::units::move>(c, depth, u, x, y);
 	u.moves_used() = direct_at<max_move_points>(c, depth, u);
@@ -530,7 +532,7 @@ void precision_strike(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 		direct_at<animate_strike>(c, depth, u, x, y);
 	const auto bombard = [&] {
 		const bool buildings = static_cast<uint8_t>(civ3::direct_at<civ3::cities::has_improvements>(c, depth,
-			civ3::City(c, city.addr))) != 0;
+			city)) != 0;
 		direct_at<fighter::bombard_city>(c, depth, the_fighter(c), u, city, buildings ? 1 : 0, 0);
 	};
 	bombard();
@@ -548,7 +550,7 @@ bool try_flying_over_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	const IdList units = the_unit_list(c);
 	const auto enemy_of = [&](const Unit& v) {
 		return civ3::direct_at<civ3::players::is_enemy_unit>(c, depth,
-			civ3::Player(c, player_of(c, v.owner()).addr), u) != 0;
+			player_of(c, v.owner()), u) != 0;
 	};
 	// The RULE's chance of an interception, of a stealth aircraft's apart.
 	const auto intercepted = [&] {
@@ -559,7 +561,7 @@ bool try_flying_over_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	// Brought down: shown where the screen sees it, told to its owner at the
 	// screen, and gone; a network game sends the action instead, where it is
 	// this machine's.
-	const auto shot_down = [&](uint32_t action, uint32_t key) {
+	const auto shot_down = [&](uint32_t action, gaddr<const char> key) {
 		if (multiplayer(c, depth)) {
 			if (sends_for(c, depth, u)) unit_action(c, depth, u, action, x, y);
 			return true;
@@ -582,14 +584,14 @@ bool try_flying_over_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	// aircraft's defence.
 	if (const City city = direct_at<map::city_at>(c, depth, x, y);
 	    city && civ3::direct_at<civ3::players::is_enemy_unit>(c, depth,
-			civ3::Player(c, player_of(c, int32_t{city.owner()}).addr), u)) {
+			player_of(c, int32_t{city.owner()}), u)) {
 		const auto sam = civ3::direct_at<civ3::cities::air_defence>(c, depth,
-			civ3::City(c, city.addr));
+			city);
 		if (sam > 0 && intercepted()) {
 			u.moves_used() = plus(u.moves_used(), road_rate(c));
 			const int32_t roll = draw(c, depth, u32(plus(direct_at<defence_strength>(c, depth, u), sam)));
 			if (roll < direct_at<defence_strength>(c, depth, u)) return true;
-			return shot_down(action_sam, ::civ3::source_literals::str_air_sam_intercepted.ptr().addr);
+			return shot_down(action_sam, ::civ3::source_literals::str_air_sam_intercepted.ptr());
 		}
 	}
 
@@ -598,16 +600,18 @@ bool try_flying_over_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	// its experience and defence.
 	const biq::IntVector flak = civ3::flak_candidates(c);
 	fill = 0;
-	civ3::direct_at<civ3::int_vector::resize_entry>(c, depth, civ3::biq::IntVector(c, flak.addr), flak_units,
-		fill.addr);
+	civ3::direct_at<civ3::int_vector::resize_entry>(c, depth, flak, flak_units,
+		fill.ptr());
+	// The vector's ints hold the units' addresses.
+	const auto unit_at = [&](gaddr<int32_t> place) { return civ3::deref(c, place.as<gaddr<Unit>>()); };
 	const auto slot = [&](uint32_t i) {
-		if (!flak.first().get() || (flak.last().get() - flak.first().get()) / 4 <= i)
-			civ3::direct_at<civ3::game::vector_out_of_range>(c, depth, flak.addr);
-		return flak.first()[i];
+		if (!flak.first().get() || static_cast<uint32_t>(flak.last().get().elements_since(flak.first().get())) <= i)
+			civ3::direct_at<civ3::game::vector_out_of_range>(c, depth, flak.ptr());
+		return unit_at(flak.first().get().plus(static_cast<int32_t>(i)));
 	};
 	for (uint32_t i = 0; i < flak_units; ++i) {
-		if (civ3::direct_at<civ3::int_vector::size>(c, depth, civ3::biq::IntVector(c, flak.addr)) <= i) civ3::direct_at<civ3::game::vector_out_of_range>(c,
-			depth, flak.addr);
+		if (civ3::direct_at<civ3::int_vector::size>(c, depth, flak) <= i) civ3::direct_at<civ3::game::vector_out_of_range>(c,
+			depth, flak.ptr());
 		flak.first()[i] = 0;
 	}
 	if (direct_at<map::in_bounds>(c, depth, the_map(c), x, y)) {
@@ -618,31 +622,31 @@ bool try_flying_over_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 			const auto at = [&](uint32_t i) { return civ3::direct_at<civ3::game::int_vector_at>(c, depth,
 				flak, i); };
 			uint32_t i = 0;
-			while (i < flak_units && civ3::deref(c, civ3::gaddr<int32_t>(at(i))).get()) ++i;
+			while (i < flak_units && unit_at(at(i))) ++i;
 			if (i == flak_units) {
 				for (i = 0; i < flak_units; ++i) {
-					const Unit held{c, static_cast<uint32_t>( civ3::deref(c, civ3::gaddr<int32_t>(at(i))).get())};
+					const Unit held = *unit_at(at(i));
 					if (type_of(c, held.type()).air_defence() < type_of(c, v.type()).air_defence()) break;
 				}
 				if (i == flak_units) continue;
 			}
-			civ3::deref(c, civ3::gaddr<int32_t>(at(i))) = static_cast<int32_t>(v.addr);
+			unit_at(at(i)) = v;
 		}
 	}
 	for (uint32_t i = 0; i < flak_units; ++i) {
-		const Unit gun{c, static_cast<uint32_t>(slot(i).get())};
+		const Unit gun = *slot(i);
 		if (!gun) continue;
 		const int32_t experience = plus(u.experience(), 1);
 		const int32_t odds = times(times(direct_at<defence_strength>(c, depth, u), experience), 5);
 		if (draw(c, depth, u32(plus(type_of(c, gun.type()).air_defence(), odds))) >= odds)
-			return shot_down(action_flak, ::civ3::source_literals::str_air_flak_intercepted.ptr().addr);
+			return shot_down(action_flak, ::civ3::source_literals::str_air_flak_intercepted.ptr());
 	}
 
 	// The interceptors: an enemy aircraft on air superiority with moves left
 	// within half its range (at least 1, none for no range) of (x, y), on a
 	// chance; it spends its moves and fights the aircraft.
 	for (int32_t i = 0; i <= units.last(); ++i) {
-		const Unit v{c, units.object(i)};
+		const Unit v{c, units.object(i).as<Unit>()};
 		if (!v || !enemy_of(v)) continue;
 		const UnitType vt = type_of(c, v.type());
 		if (vt.unit_class() != air || v.state() != air_superiority || !inlined_moves_left(c, depth, v)) continue;

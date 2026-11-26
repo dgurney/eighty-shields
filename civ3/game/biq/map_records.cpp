@@ -29,8 +29,8 @@ int32_t civ3::biq::world_map::write(rc::Cpu& c, Map map, gaddr<CrtFile> file) {
 	const Frame frame(c);
 	Local<uint32_t> count = frame.local<uint32_t>(depth);
 	RecordWriter w(c, file, frame.arg<uint32_t>(0).ptr(), depth);
-	count = map.scenario_record_at(c, depth, Resource::tag, -1, gaddr<uint32_t>{});
-	w.field(count.addr, 4);
+	count = map.scenario_record_at(c, depth, Resource::tag, -1, gaddr<gaddr<void>>{});
+	w.field(count.ptr().as<int32_t>(), 4);
 	if (const uint32_t n = count.get(); n && map.resource_counts())
 		w.field(map.resource_counts().get(), n * 4);
 	w.fields(map.largest_sea(), map.height(), map.civ_distance(), map.civ_count(), map.unknown_160(),
@@ -85,24 +85,25 @@ int32_t civ3::biq::world_map::read(rc::Cpu& c, Map map, gaddr<CrtFile> file) {
 	constexpr uint32_t depth = 0x14;
 	const Frame frame(c);
 	Local<uint32_t> count = frame.local<uint32_t>(4);
-	count = map.addr;
+	// The push of ecx leaves the map's address in the slot.
+	frame.local<gaddr<Map>>(4) = map;
 	RecordReader r(c, file, Frame(c).arg<uint32_t>(0).ptr(), depth);
 	r.read_length();
-	if (r.field(count.addr, 4)) {
+	if (r.field(count.ptr(), 4)) {
 		const uint32_t n = count.get();
-		if (const uint32_t old = map.resource_counts().get()) {
-			direct_at<crt::operator_delete>(c, depth, gaddr<void>(old));
-			map.resource_counts().set(0);
+		if (const gaddr<int32_t> old = map.resource_counts().get()) {
+			direct_at<crt::operator_delete>(c, depth, old);
+			map.resource_counts().set(nullptr);
 		}
 		if (n) {
-			const uint32_t counts = direct_at<crt::operator_new>(c, depth, n * 4).addr;
-			map.resource_counts().set(counts);
+			const civ3::gaddr<void> counts = direct_at<crt::operator_new>(c, depth, n * 4);
+			map.resource_counts().set(counts.as<int32_t>());
 			const Bytes resource_counts(c, counts);
 			for (uint32_t b = 0; b < n * 4; ++b) resource_counts.at<uint8_t>(b) = 0;
 		}
 	}
 	const uint32_t n = count.get();
-	const uint32_t counts = map.resource_counts().get();
+	const gaddr<int32_t> counts = map.resource_counts().get();
 	if (n && counts && r.left() >= n * 4) r.read(counts, n * 4);
 	r.fields(map.largest_sea(), map.height(), map.civ_distance(), map.civ_count(),
 	         map.unknown_160(), map.unknown_164(), map.width());

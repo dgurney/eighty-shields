@@ -10,46 +10,50 @@ struct DwordList;
 
 namespace civ3::int_vector {
 
+// The element pointers are the vector's, and `value` the bytes of the
+// element to copy (an int, or a pair of them).
+
 // resize(n, value): elements of the int at `value` added up to `n`, or the
 // vector cut to `n` (int_vector_resize). Its calls go `depth` below c.esp,
 // under a caller's frame that holds `value`.
-void resize(rc::Cpu& c, biq::IntVector v, uint32_t n, uint32_t value, uint32_t depth = 0);
+void resize(rc::Cpu& c, biq::IntVector v, uint32_t n, gaddr<const void> value, uint32_t depth = 0);
 
 // The same instances for a vector of pairs of ints (the lava's, the city
 // screen's luxuries): its count, insert(at, n, value), whose calls go
 // `depth` below c.esp, and erase(from, to).
 uint32_t pairs_count(rc::Cpu& c, biq::IntVector v);
-void pairs_insert(rc::Cpu& c, biq::IntVector v, uint32_t at, uint32_t n, uint32_t value, uint32_t depth = 0);
-void pairs_erase(rc::Cpu& c, biq::IntVector v, uint32_t from, uint32_t to);
+void pairs_insert(rc::Cpu& c, biq::IntVector v, gaddr<int32_t> at, uint32_t n, gaddr<const void> value,
+                  uint32_t depth = 0);
+void pairs_erase(rc::Cpu& c, biq::IntVector v, gaddr<int32_t> from, gaddr<int32_t> to);
 
 uint32_t size(rc::Cpu& c, biq::IntVector v);
 
 uint32_t lava_size(rc::Cpu& c, biq::IntVector v);
 
-uint32_t uninitialized_copy(rc::Cpu& c, uint32_t first, uint32_t last, uint32_t to);
+gaddr<int32_t> uninitialized_copy(rc::Cpu& c, gaddr<int32_t> first, gaddr<int32_t> last, gaddr<int32_t> to);
 
-uint32_t uninitialized_fill(rc::Cpu& c, uint32_t to, uint32_t n, uint32_t value);
+gaddr<int32_t> uninitialized_fill(rc::Cpu& c, gaddr<int32_t> to, uint32_t n, gaddr<const void> value);
 
-uint32_t lava_uninitialized_copy(rc::Cpu& c, uint32_t first, uint32_t last, uint32_t to);
+gaddr<int32_t> lava_uninitialized_copy(rc::Cpu& c, gaddr<int32_t> first, gaddr<int32_t> last, gaddr<int32_t> to);
 
-uint32_t lava_uninitialized_fill(rc::Cpu& c, uint32_t to, uint32_t n, uint32_t value);
+gaddr<int32_t> lava_uninitialized_fill(rc::Cpu& c, gaddr<int32_t> to, uint32_t n, gaddr<const void> value);
 
-uint32_t copy(rc::Cpu& c, uint32_t first, uint32_t last, uint32_t to);
+gaddr<int32_t> copy(rc::Cpu& c, gaddr<int32_t> first, gaddr<int32_t> last, gaddr<int32_t> to);
 
-uint32_t construct(rc::Cpu& c, uint32_t at, uint32_t value);
+gaddr<int32_t> construct(rc::Cpu& c, gaddr<int32_t> at, gaddr<const void> value);
 
-uint32_t erase(rc::Cpu& c, biq::IntVector v, uint32_t from, uint32_t to);
+gaddr<int32_t> erase(rc::Cpu& c, biq::IntVector v, gaddr<int32_t> from, gaddr<int32_t> to);
 
-void resize_entry(rc::Cpu& c, biq::IntVector v, uint32_t n, uint32_t value);
+void resize_entry(rc::Cpu& c, biq::IntVector v, uint32_t n, gaddr<const void> value);
 
-void lava_resize(rc::Cpu& c, biq::IntVector v, uint32_t n, uint32_t value);
+void lava_resize(rc::Cpu& c, biq::IntVector v, uint32_t n, gaddr<const void> value);
 
 
-void insert(rc::Cpu& c, biq::IntVector v, uint32_t at, uint32_t n, uint32_t value);
+void insert(rc::Cpu& c, biq::IntVector v, gaddr<int32_t> at, uint32_t n, gaddr<const void> value);
 
-uint32_t assign(rc::Cpu& c, biq::IntVector v, biq::IntVector other);
+biq::IntVector assign(rc::Cpu& c, biq::IntVector v, biq::IntVector other);
 
-uint32_t push_dword(rc::Cpu& c, DwordList list, uint32_t value);
+uint32_t push_dword(rc::Cpu& c, DwordList list, Word value);
 
 
 

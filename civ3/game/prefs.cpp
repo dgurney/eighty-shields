@@ -35,19 +35,19 @@ using civ3::WorldCharacteristics;
 using civ3::NewGame;
 using rc::Cpu;
 
-std::string text(const Cpu& c, uint32_t a) { return std::string(Bytes(c, a).str()); }
+std::string text(const Cpu& c, gaddr<const char> a) { return std::string(Bytes(c, a).str()); }
 
 // strcpy's: the bytes and the NUL.
-void put(Cpu& c, uint32_t to, std::string_view s) {
+void put(Cpu& c, gaddr<char> to, std::string_view s) {
 	const std::string terminated(s);
 	Bytes(c, to).copy(terminated.c_str(), terminated.size() + 1);
 }
 
 std::string file(const Cpu& c) { return text(c, ::civ3::image_strings::prefs_file(c).get()); }
 std::string section(const Cpu& c) { return text(c, ::civ3::image_strings::prefs_section(c).get()); }
-std::string format_key(const Cpu& c) { return text(c, ::source_literals::prefs_format_key.ptr().addr); }
+std::string format_key(const Cpu& c) { return text(c, ::source_literals::prefs_format_key.ptr()); }
 CIV3_GLOBAL(prefs_value, prefs_value, gaddr<char>);
-uint32_t value_buffer(const Cpu& c) { return prefs_value(c).get(); }
+gaddr<char> value_buffer(const Cpu& c) { return prefs_value(c).get(); }
 
 // GetPrivateProfileStringA's into the value buffer of its 0x100 bytes: the
 // key's value, or the default without the spaces at its end, cut to 0xff
@@ -62,14 +62,14 @@ void profile_string(Cpu& c, const std::string& key, std::string def) {
 }
 
 // The reader's line, its next reset to it, as the originals leave them.
-uint32_t line(Cpu& c) {
+gaddr<char> line(Cpu& c) {
 	const civ3::TextReader reader = civ3::the_text_reader(c);
 	reader.next().set(reader.line().get());
 	return reader.line().get();
 }
 
 // atoi's in the C locale: white space, a sign and the digits, wrapping.
-int32_t number(const Cpu& c, uint32_t s) {
+int32_t number(const Cpu& c, gaddr<char> s) {
 	const Bytes bytes(c, s);
 	uint32_t at = 0;
 	uint8_t ch = bytes.at<uint8_t>(at);
@@ -93,13 +93,13 @@ std::string bits_of(uint32_t value) {
 // read reads after the format's value has gone into the buffer.
 int32_t read_number(Cpu& c, const std::string& key, int32_t value, int32_t flag) {
 	const std::string def = std::to_string(value);
-	put(c, civ3::temp_str(c).addr, def);
+	put(c, civ3::temp_str(c).ptr(), def);
 	if (flag) put(c, value_buffer(c), def);
 	else profile_string(c, key, def);
 	return number(c, line(c));
 }
 
-uint32_t read_text(Cpu& c, const std::string& key, uint32_t value, int32_t flag) {
+gaddr<char> read_text(Cpu& c, const std::string& key, gaddr<const char> value, int32_t flag) {
 	bool ask = false;
 	if (!flag) {
 		profile_string(c, format_key(c), "0");
@@ -112,7 +112,7 @@ uint32_t read_text(Cpu& c, const std::string& key, uint32_t value, int32_t flag)
 
 uint32_t write_number(Cpu& c, const std::string& key, uint32_t value, int32_t bits) {
 	const std::string s = bits ? bits_of(value) : std::to_string(static_cast<int32_t>(value));
-	put(c, civ3::temp_str(c).addr, s);
+	put(c, civ3::temp_str(c).ptr(), s);
 	return platform::ini::set(c, file(c), section(c), key, s);
 }
 
@@ -174,7 +174,7 @@ constexpr Key bits_key(std::string_view name, uint32_t value) {
 template <auto Member, bool FullLength = false>
 constexpr Key text_key(std::string_view name, gaddr<const char> value) {
 	return {.name = name, .kind = Kind::text, .default_text = value,
-		.load_text = [](NewGame setup) { return gaddr<const char>((setup.*Member)().addr); },
+		.load_text = [](NewGame setup) { return gaddr<const char>((setup.*Member)().ptr()); },
 		.store_text = [](NewGame setup, std::string_view text) {
 			if constexpr (FullLength) (setup.*Member)().strncpy(text);
 			else (setup.*Member)().set(text);
@@ -211,11 +211,11 @@ const Key keys[] = {
 	bits_key<&NewGame::governor>("Governor", 0),
 	bits_key<&NewGame::governor_never>("Gov Prod Never", 0x00000018),
 	bits_key<&NewGame::governor_often>("Gov Prod Often", 0),
-	text_key<&NewGame::leader_name>("CustomLeaderName", ::civ3::image_strings::ansi_empty.ptr().addr),
-	text_key<&NewGame::leader_title>("CustomLeaderTitle", ::civ3::image_strings::ansi_empty.ptr().addr),
-	text_key<&NewGame::formal_name>("CustomFormalName", ::civ3::image_strings::ansi_empty.ptr().addr),
-	text_key<&NewGame::noun>("CustomNoun", ::civ3::image_strings::ansi_empty.ptr().addr),
-	text_key<&NewGame::adjective>("CustomAdjective", ::civ3::image_strings::ansi_empty.ptr().addr),
+	text_key<&NewGame::leader_name>("CustomLeaderName", ::civ3::image_strings::ansi_empty.ptr()),
+	text_key<&NewGame::leader_title>("CustomLeaderTitle", ::civ3::image_strings::ansi_empty.ptr()),
+	text_key<&NewGame::formal_name>("CustomFormalName", ::civ3::image_strings::ansi_empty.ptr()),
+	text_key<&NewGame::noun>("CustomNoun", ::civ3::image_strings::ansi_empty.ptr()),
+	text_key<&NewGame::adjective>("CustomAdjective", ::civ3::image_strings::ansi_empty.ptr()),
 	number_key<&NewGame::gender>("CustomGender", 0),
 	setting_key<&NewGame::aridity, &WorldCharacteristics::aridity>("WorldAridity"),
 	setting_key<&NewGame::barbarian_activity, &WorldCharacteristics::chosen_barbarian_activity>("BarbarianActivity"),
@@ -227,7 +227,7 @@ const Key keys[] = {
 	number_key<&NewGame::seed>("WorldSeed", 0),
 	// A plain strncpy of 10 bytes: a name that long keeps no NUL, and the
 	// writer's value then runs on into the bytes after it.
-	text_key<&NewGame::seed_name, true>("WorldSeedName", ::civ3::source_literals::str_zero.ptr().addr),
+	text_key<&NewGame::seed_name, true>("WorldSeedName", ::civ3::source_literals::str_zero.ptr()),
 	setting_key<&NewGame::final_aridity, &WorldCharacteristics::final_aridity>("ActualWorldAridity"),
 	setting_key<&NewGame::final_barbarian_activity, &WorldCharacteristics::barbarian_activity>("ActualBarbarianActivity"),
 	setting_key<&NewGame::final_landmass, &WorldCharacteristics::final_landmass>("ActualWorldLandmass"),
@@ -258,12 +258,12 @@ void read_key(Cpu& c, NewGame setup, const Key& k, int32_t reset) {
 		}
 		case Kind::bits:
 			// The default's text is the game's temporary string.
-			put(c, civ3::temp_str(c).addr, bits_of(static_cast<uint32_t>(k.value)));
-			read_text(c, key, civ3::temp_str(c).addr, reset);
+			put(c, civ3::temp_str(c).ptr(), bits_of(static_cast<uint32_t>(k.value)));
+			read_text(c, key, civ3::temp_str(c).ptr(), reset);
 			k.store_number(setup, i, civ3::direct<civ3::engine::text_read_bits>(c));
 			break;
 		case Kind::text:
-			read_text(c, key, k.default_text.addr, reset);
+			read_text(c, key, k.default_text, reset);
 			k.store_text(setup, Bytes(c, civ3::direct<civ3::engine::text_read_field>(c)).str());
 			break;
 		}
@@ -273,7 +273,7 @@ void read_key(Cpu& c, NewGame setup, const Key& k, int32_t reset) {
 void write_key(Cpu& c, NewGame setup, const Key& k) {
 	for (uint32_t i = 0; i < k.count; ++i) {
 		const std::string key = key_name(k, i);
-		if (k.kind == Kind::text) write_text(c, key, text(c, k.load_text(setup).addr));
+		if (k.kind == Kind::text) write_text(c, key, text(c, k.load_text(setup)));
 		else write_number(c, key, k.load_number(setup, i), k.kind == Kind::bits);
 	}
 }
@@ -281,19 +281,19 @@ void write_key(Cpu& c, NewGame setup, const Key& k) {
 } // namespace
 
 int32_t civ3::prefs::read_int(Cpu& c, gaddr<const char> key, int32_t value, int32_t flag) {
-	return read_number(c, text(c, key.addr), value, flag);
+	return read_number(c, text(c, key), value, flag);
 }
 
 civ3::gaddr<char> civ3::prefs::read_string(Cpu& c, gaddr<const char> key, gaddr<const char> value, int32_t flag) {
-	return read_text(c, text(c, key.addr), value.addr, flag);
+	return read_text(c, text(c, key), value, flag);
 }
 
 uint32_t civ3::prefs::write_int(Cpu& c, gaddr<const char> key, uint32_t value, int32_t bits) {
-	return write_number(c, text(c, key.addr), value, bits);
+	return write_number(c, text(c, key), value, bits);
 }
 
 uint32_t civ3::prefs::write_string(Cpu& c, gaddr<const char> key, gaddr<const char> value) {
-	return write_text(c, text(c, key.addr), text(c, value.addr));
+	return write_text(c, text(c, key), text(c, value));
 }
 
 int32_t civ3::prefs::read_and_write_int(Cpu& c, gaddr<const char> key, int32_t value) {

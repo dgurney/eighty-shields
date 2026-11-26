@@ -88,7 +88,7 @@ bool exerts(Cpu& c, const Unit& u) {
 		if (static_cast<uint8_t>(t.has_fortress_at(c, depth, 0))) return true;
 		const City city = civ3::direct_at<civ3::map::city_at>(c, depth, u.x(), u.y());
 		if (city && class_of(c, u) == UnitType::land &&
-		    static_cast<uint8_t>(civ3::direct_at<civ3::cities::is_walled_town>(c, depth, civ3::City(c, city.addr))))
+		    static_cast<uint8_t>(civ3::direct_at<civ3::cities::is_walled_town>(c, depth, city)))
 			return true;
 	}
 	return type_of(c, u).zone_of_control() != 0;
@@ -103,7 +103,7 @@ int32_t strength(Cpu& c, const Unit& u) {
 
 bool is_enemy(Cpu& c, int32_t player, const Unit& u) {
 	return civ3::direct_at<civ3::players::is_enemy_unit>(c, depth,
-		civ3::Player(c, civ3::player(c, static_cast<uint32_t>(player)).addr), u);
+		civ3::player(c, static_cast<uint32_t>(player)), u);
 }
 bool sees(Cpu& c, const Unit& u, int32_t player) { return civ3::direct_at<civ3::units::is_visible_to>(c, depth, u, player, 1); }
 
@@ -130,7 +130,7 @@ void animate(Cpu& c, civ3::Fighter f, const Unit& by, const Unit& u, int32_t to_
 	playing = 1;
 	if (by.state() != fortified &&
 	    static_cast<uint8_t>(civ3::direct_at<civ3::engine::unit_type_art_has>(c, depth,
-	        civ3::UnitTypeArt(c, a.info().get()), Animation::fortify))) {
+	        civ3::UnitTypeArt(c, a.info().get().as<civ3::UnitTypeArt>()), Animation::fortify))) {
 		if (multiplayer(c)) {
 			const uint32_t tick = ticks(c);
 			civ3::mp::queue_animation(c, by.id(), Animation::fortify, -1, tick);
@@ -206,7 +206,7 @@ void apply_zone_of_control(rc::Cpu& c, Fighter f, Unit u, int32_t from_x, int32_
 				}
 			}
 		} else if (mover != biq::UnitType::land ||
-		           static_cast<uint8_t>(::civ3::Tile(c, tile_there(c, x, y).addr).is_water_at(c, depth))) {
+		           static_cast<uint8_t>(tile_there(c, x, y).is_water_at(c, depth))) {
 			continue;
 		}
 		if (!direct_at<map::in_bounds>(c, depth, map, x, y)) continue;

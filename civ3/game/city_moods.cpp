@@ -81,7 +81,7 @@ void set_base_moods(rc::Cpu& c, City city) {
 	const IdList zs = city.citizens();
 	int32_t content = 0, unhappy = 0;
 	for (int32_t i = 0; i <= zs.last(); ++i) {
-		const Citizen z(c, zs.object(i));
+		const Citizen z(c, zs.object(i).as<Citizen>());
 		if (!z || !has_mood(c, z)) continue;
 		if (content < limit) {
 			z.mood() = Citizen::content;
@@ -156,13 +156,13 @@ void add_nationality_unhappiness(rc::Cpu& c, City city, gaddr<int32_t>, gaddr<in
 	const IdList zs = city.citizens();
 	int32_t faces = 0;
 	for (int32_t i = 0; i <= zs.last(); ++i) {
-		const Citizen z(c, zs.object(i));
+		const Citizen z(c, zs.object(i).as<Citizen>());
 		if (!z || z.status()) continue;
 		const int32_t race = z.race();
 		if (race == civ3::player(c, city.owner()).race()) continue;
 		const auto civ = civ3::the_scenario(c).civilizations()[u32(race)];
 		const auto nation = civ3::direct<civ3::biq::civilization::player>(c,
-			civ3::biq::Civilization(c, civ.addr));
+			civ);
 		if (nation == -1 || !in_game(c, nation) || !at_war(c, city.owner(), nation)) continue;
 		++faces;
 	}
@@ -182,7 +182,7 @@ int32_t change_moods(rc::Cpu& c, City city, int32_t n, int32_t from, int32_t to)
 	int32_t changed = 0;
 	for (int32_t i = 0; i <= zs.last(); ++i) {
 		if (n == 0 || changed >= city.unhappiness()[City::unhappy_aggression]) break;
-		const Citizen z(c, zs.object(i));
+		const Citizen z(c, zs.object(i).as<Citizen>());
 		if (!z) continue;
 		const bool foreign = z.race() != civ3::player(c, city.owner()).race();
 		if (!(foreign ? to == Citizen::unhappy : from == Citizen::unhappy)) continue;
@@ -192,7 +192,7 @@ int32_t change_moods(rc::Cpu& c, City city, int32_t n, int32_t from, int32_t to)
 		++changed;
 	}
 	for (int32_t i = 0; i <= zs.last() && n != 0; ++i) {
-		const Citizen z(c, zs.object(i));
+		const Citizen z(c, zs.object(i).as<Citizen>());
 		if (!z || !has_mood(c, z) || z.mood() != from) continue;
 		z.mood() = to;
 		--n;
@@ -207,10 +207,10 @@ int32_t count_on_continent(rc::Cpu& c, City city, int32_t b) {
 	const IdList cities = the_city_list(c);
 	int32_t count = 0;
 	for (int32_t i = 0; i <= cities.last(); ++i) {
-		const City other(c, cities.object(i));
+		const City other(c, cities.object(i).as<City>());
 		if (!other || other.owner() != city.owner() || other.id() == city.id()) continue;
 		const Tile there = city_tile(c, other);
-		const auto mine = static_cast<int16_t>(::civ3::Tile(c, city_tile(c, city).addr).get_landmass(c));
+		const auto mine = static_cast<int16_t>(city_tile(c, city).get_landmass(c));
 		if (static_cast<int16_t>(there.get_landmass(c)) != mine) continue;
 		if (direct<has_improvement>(c, other, b, true)) ++count;
 	}

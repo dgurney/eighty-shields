@@ -47,32 +47,32 @@ using civ3::biq::UnitType;
 // The holidays' folders, by GetLocalTime's month and day: The King on 8
 // January, the Leprechaun on 17 March, the Zombie on 31 October and Santa
 // on 25 December; 0 on other days.
-uint32_t holiday_folder(const rc::Cpu& c, uint16_t month, uint16_t day) {
+civ3::gaddr<const char> holiday_folder(const rc::Cpu& c, uint16_t month, uint16_t day) {
 	const auto folder = [&c](uint32_t k) { return civ3::image_strings::holiday_unit_folders(c)[k].get(); };
 	switch (month) {
-	case 1: return day == 8 ? folder(0) : 0;
-	case 3: return day == 17 ? folder(3) : 0;
-	case 10: return day == 31 ? folder(2) : 0;
-	case 12: return day == 25 ? folder(1) : 0;
-	default: return 0;
+	case 1: return day == 8 ? folder(0) : nullptr;
+	case 3: return day == 17 ? folder(3) : nullptr;
+	case 10: return day == 31 ? folder(2) : nullptr;
+	case 12: return day == 25 ? folder(1) : nullptr;
+	default: return nullptr;
 	}
 }
 
 // The holiday's folder of the local time, which the platform gives in the
 // caller's frame at 0x10 below its entry esp; the calls from `depth`.
-uint32_t holiday_today(rc::Cpu& c, uint32_t depth) {
+civ3::gaddr<const char> holiday_today(rc::Cpu& c, uint32_t depth) {
 	const civ3::Array<civ3::Field<uint16_t>, 8> time = civ3::Frame(c).local<uint16_t[8]>(0x10);
-	civ3::platform_at<platform::timer::local_time>(c, depth, time.addr);
+	civ3::platform_at<platform::timer::local_time>(c, depth, time.ptr());
 	return holiday_folder(c, time[1], time[3]);
 }
 
 // Art\Units\<folder>\<folder>.INI.
-void ini_path(rc::Cpu& c, uint32_t out, uint32_t folder) {
-	civ3::Bytes(c, out).strcpy(civ3::Bytes(c, ::source_literals::str_art_units.ptr().addr));
+void ini_path(rc::Cpu& c, civ3::gaddr<char> out, civ3::gaddr<const char> folder) {
+	civ3::Bytes(c, out).strcpy(civ3::Bytes(c, ::source_literals::str_art_units.ptr()));
 	civ3::Bytes(c, out).strcat(civ3::Bytes(c, folder));
-	civ3::Bytes(c, out).strcat(civ3::Bytes(c, ::civ3::source_literals::str_backslash.ptr().addr));
+	civ3::Bytes(c, out).strcat(civ3::Bytes(c, ::civ3::source_literals::str_backslash.ptr()));
 	civ3::Bytes(c, out).strcat(civ3::Bytes(c, folder));
-	civ3::Bytes(c, out).strcat(civ3::Bytes(c, ::source_literals::str_ini_extension.ptr().addr));
+	civ3::Bytes(c, out).strcat(civ3::Bytes(c, ::source_literals::str_ini_extension.ptr()));
 }
 
 } // namespace
@@ -87,36 +87,36 @@ bool civ3::units::type_art_path(rc::Cpu& c, Scenario s, int32_t type, int32_t er
 	// entry esp.
 	constexpr uint32_t depth = 0x30;
 	const UnitType t = s.unit_types()[type];
-	const uint32_t out_at = output.addr;
+	const gaddr<char> out_at = output;
 	namespace unit_type = civ3::biq::unit_type;
-	uint32_t folder = 0;
+	civ3::gaddr<const char> folder = nullptr;
 	if (unit_type::has_ability(c, t, UnitType::king) || unit_type::has_ability(c, t, UnitType::flag_unit)) {
 		folder = holiday_today(c, depth);
 		if (folder) {
 			ini_path(c, out_at, folder);
-			const uint32_t path = civ3::direct_at<civ3::paths::scenario_resolve>(c, depth,
-				civ3::Scenario(c, s.addr), out_at, false).addr;
+			const civ3::gaddr<char> path = civ3::direct_at<civ3::paths::scenario_resolve>(c, depth,
+				s, out_at, false);
 			if (civ3::direct_at<civ3::crt::_access>(c, depth, civ3::gaddr<const char>(path), 4) == -1) folder = 0;
 		}
 	}
 	bool found = false;
 	if (!folder) {
-		const uint32_t file = civ3::direct_at<civ3::paths::scenario_resolve>(c, depth, civ3::Scenario(c, s.addr),
-			::civ3::source_literals::str_pedia_icons.ptr().addr, true).addr;
+		const civ3::gaddr<char> file = civ3::direct_at<civ3::paths::scenario_resolve>(c, depth, s,
+			::civ3::source_literals::str_pedia_icons.ptr(), true);
 		const auto key = [&] {
-			civ3::Bytes(c, out_at).strcpy(civ3::Bytes(c, ::source_literals::str_anim_name.ptr().addr));
-			civ3::Bytes(c, out_at).strcat(civ3::Bytes(c, t.civilopedia_entry().addr));
+			civ3::Bytes(c, out_at).strcpy(civ3::Bytes(c, ::source_literals::str_anim_name.ptr()));
+			civ3::Bytes(c, out_at).strcat(civ3::bytes_of(t.civilopedia_entry()));
 		};
 		key();
-		civ3::Bytes(c, out_at).strcat(civ3::Bytes(c, ::civ3::source_literals::str_pedia_separator.ptr().addr));
-		civ3::Bytes(c, out_at).strcat(civ3::Bytes(c, s.eras()[era].civilopedia_entry().addr));
+		civ3::Bytes(c, out_at).strcat(civ3::Bytes(c, ::civ3::source_literals::str_pedia_separator.ptr()));
+		civ3::Bytes(c, out_at).strcat(civ3::bytes_of(s.eras()[era].civilopedia_entry()));
 		if (!civ3::direct_at<civ3::engine::text_open>(c, depth, file, out_at)) {
 			found = true;
-			folder = civ3::direct_at<civ3::engine::text_read_line>(c, depth).addr;
+			folder = civ3::direct_at<civ3::engine::text_read_line>(c, depth);
 		} else {
 			key();
 			if (!civ3::direct_at<civ3::engine::text_open>(c, depth, file, out_at)) {
-				folder = civ3::direct_at<civ3::engine::text_read_line>(c, depth).addr;
+				folder = civ3::direct_at<civ3::engine::text_read_line>(c, depth);
 			} else {
 				constexpr uint32_t none = 0xffffffff;
 				civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, file, static_cast<int32_t>(none),
@@ -124,7 +124,7 @@ bool civ3::units::type_art_path(rc::Cpu& c, Scenario s, int32_t type, int32_t er
 				civ3::direct_at<civ3::engine::text_param_string>(c, depth, 1, out_at, static_cast<int32_t>(none),
 					static_cast<int32_t>(none));
 				civ3::direct_at<civ3::ui::error_message>(c, depth,
-					::civ3::source_literals::str_pedia_icons_missing_entry.ptr().addr, 1);
+					::civ3::source_literals::str_pedia_icons_missing_entry.ptr(), 1);
 			}
 		}
 		if (!folder) return found;
@@ -144,39 +144,39 @@ bool civ3::units::animation_path(rc::Cpu& c, Scenario s, Unit u, int32_t era,
                                  gaddr<char> output, int32_t) {
 	constexpr uint32_t depth = 0x2c;
 	const UnitType t = s.unit_types()[u.type()];
-	const uint32_t out_at = output.addr;
+	const gaddr<char> out_at = output;
 	namespace unit_type = civ3::biq::unit_type;
-	uint32_t folder = 0;
+	civ3::gaddr<const char> folder = nullptr;
 	if (unit_type::has_ability(c, t, UnitType::king) || unit_type::has_ability(c, t, UnitType::flag_unit)) {
 		folder = holiday_today(c, depth);
 		if (folder) {
 			ini_path(c, out_at, folder);
-			const uint32_t path = civ3::direct_at<civ3::paths::scenario_resolve>(c, depth,
-				civ3::Scenario(c, s.addr), out_at, false).addr;
+			const civ3::gaddr<char> path = civ3::direct_at<civ3::paths::scenario_resolve>(c, depth,
+				s, out_at, false);
 			if (civ3::direct_at<civ3::crt::_access>(c, depth, civ3::gaddr<const char>(path), 4) == -1) folder = 0;
 		}
 	}
 	bool found = false;
 	if (!folder) {
 		const auto icons = [&] {
-			return civ3::direct_at<civ3::paths::scenario_resolve>(c, depth, civ3::Scenario(c, s.addr),
-				::civ3::source_literals::str_pedia_icons.ptr().addr, true).addr;
+			return civ3::direct_at<civ3::paths::scenario_resolve>(c, depth, s,
+				::civ3::source_literals::str_pedia_icons.ptr(), true);
 		};
-		const auto key = [&](uint32_t suffix) {
-			civ3::Bytes(c, out_at).strcpy(civ3::Bytes(c, ::source_literals::str_anim_name.ptr().addr));
-			civ3::Bytes(c, out_at).strcat(civ3::Bytes(c, t.civilopedia_entry().addr));
+		const auto key = [&](gaddr<const char> suffix) {
+			civ3::Bytes(c, out_at).strcpy(civ3::Bytes(c, ::source_literals::str_anim_name.ptr()));
+			civ3::Bytes(c, out_at).strcat(civ3::bytes_of(t.civilopedia_entry()));
 			if (suffix) civ3::Bytes(c, out_at).strcat(civ3::Bytes(c, suffix));
 		};
-		const auto with_era = [&](uint32_t suffix) {
+		const auto with_era = [&](gaddr<const char> suffix) {
 			key(suffix);
-			civ3::Bytes(c, out_at).strcat(civ3::Bytes(c, s.eras()[era].civilopedia_entry().addr));
+			civ3::Bytes(c, out_at).strcat(civ3::bytes_of(s.eras()[era].civilopedia_entry()));
 		};
-		const auto open = [&](uint32_t file) { return static_cast<uint32_t>(civ3::direct_at<civ3::engine::text_open>(c, depth, file,
+		const auto open = [&](civ3::gaddr<char> file) { return static_cast<uint32_t>(civ3::direct_at<civ3::engine::text_open>(c, depth, file,
 			out_at)) == 0; };
-		const auto line = [&] { return civ3::direct_at<civ3::engine::text_read_line>(c, depth).addr; };
+		const auto line = [&] { return civ3::direct_at<civ3::engine::text_read_line>(c, depth); };
 		// A variant's entries: the era's, else the one without it.
-		const auto variant = [&](uint32_t era_suffix, uint32_t suffix) {
-			const uint32_t file = icons();
+		const auto variant = [&](gaddr<const char> era_suffix, gaddr<const char> suffix) {
+			const civ3::gaddr<char> file = icons();
 			with_era(era_suffix);
 			if (open(file)) {
 				found = true;
@@ -187,16 +187,16 @@ bool civ3::units::animation_path(rc::Cpu& c, Scenario s, Unit u, int32_t era,
 			if (open(file)) folder = line();
 		};
 		if (civ3::direct_at<civ3::units::is_scientific_leader>(c, depth, u))
-			variant(::source_literals::str_anim_scientific_era.ptr().addr, ::civ3::source_literals::str_unit_icon_scientific.ptr().addr);
+			variant(::source_literals::str_anim_scientific_era.ptr(), ::civ3::source_literals::str_unit_icon_scientific.ptr());
 		if (!folder && u.race() != civ3::player(c, static_cast<uint32_t>(u.owner().get())).race())
-			variant(::source_literals::str_anim_slave_era.ptr().addr, ::source_literals::str_anim_slave.ptr().addr);
+			variant(::source_literals::str_anim_slave_era.ptr(), ::source_literals::str_anim_slave.ptr());
 		if (!folder) {
-			const uint32_t file = icons();
-			with_era(::civ3::source_literals::str_pedia_separator.ptr().addr);
+			const civ3::gaddr<char> file = icons();
+			with_era(::civ3::source_literals::str_pedia_separator.ptr());
 			if (open(file)) {
 				found = true;
 			} else {
-				key(0);
+				key(nullptr);
 				if (!open(file)) {
 					constexpr uint32_t none = 0xffffffff;
 					civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, file, static_cast<int32_t>(none),
@@ -204,7 +204,7 @@ bool civ3::units::animation_path(rc::Cpu& c, Scenario s, Unit u, int32_t era,
 					civ3::direct_at<civ3::engine::text_param_string>(c, depth, 1, out_at,
 						static_cast<int32_t>(none), static_cast<int32_t>(none));
 					civ3::direct_at<civ3::ui::error_message>(c, depth,
-						::civ3::source_literals::str_pedia_icons_missing_entry.ptr().addr, 1);
+						::civ3::source_literals::str_pedia_icons_missing_entry.ptr(), 1);
 					return found;
 				}
 			}

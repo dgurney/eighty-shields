@@ -6,7 +6,7 @@
 namespace civ3::game {
 
 CampaignEntry campaign_entry_delete(rc::Cpu& c, CampaignEntry entry, uint32_t flags);
-uint32_t campaign_entry_read(rc::Cpu& c, civ3::CampaignEntry e, uint32_t bytes);
+uint32_t campaign_entry_read(rc::Cpu& c, civ3::CampaignEntry e, gaddr<uint8_t> bytes);
 
 } // namespace civ3::game
 

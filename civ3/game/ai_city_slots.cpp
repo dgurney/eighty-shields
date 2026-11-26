@@ -166,7 +166,7 @@ int32_t ai_tile_value(rc::Cpu& c, City city, int32_t x, int32_t y, int32_t food_
 // tile not escorting and as strong as the best are no more than it wants.
 bool ai_keeps(rc::Cpu& c, City city, int32_t type) {
 	constexpr uint32_t depth = 0x18;
-	const units::Stack walk{c, civ3::Frame(c).local<int32_t>(8).addr};
+	const units::Stack walk{c, civ3::Frame(c).local<int32_t>(8).ptr()};
 	if (defenders_here(c, depth, city) <= defenders_wanted(c, depth, city)) return true;
 	const int32_t best = static_cast<int32_t>(city.best_defender_at(c, depth, 0, 0));
 	if (best == -1) return true;
@@ -191,7 +191,7 @@ bool ai_enough_defenders(rc::Cpu& c, City city) {
 	constexpr uint32_t depth = 0xc;
 	const Player owner = player(c, city.owner());
 	const bool enemy = static_cast<uint8_t>(direct_at<civ3::players::find_enemy_near>(c, depth, owner,
-		                                           u32(int32_t{city.x()}), u32(int32_t{city.y()}), true, true, false, false, false, 0x31, gaddr<int32_t>(0))) != 0;
+		                                           u32(int32_t{city.x()}), u32(int32_t{city.y()}), true, true, false, false, false, 0x31, gaddr<int32_t>(nullptr))) != 0;
 	int32_t need;
 	if (enemy) {
 		need = defenders_wanted(c, depth, city) < 2 ? 2 : defenders_wanted(c, depth, city);
@@ -366,7 +366,7 @@ int32_t ai_tiles_without_jobs(rc::Cpu& c, City city, uint32_t exact) {
 		if (tile_at(c, depth, x, y).get_landmass(c) != land) continue;
 		const auto territory = static_cast<uint8_t>(tile_at(c, depth, x, y).get_territory_at(c, depth));
 		if (territory != city.owner()) continue;
-		if (!static_cast<uint32_t>(city.instruct_worker_at(c, depth, x, y, exact, 0))) ++count;
+		if (!static_cast<uint32_t>(city.instruct_worker_at(c, depth, x, y, exact, Unit::none(c)))) ++count;
 	}
 	return count;
 }
@@ -415,7 +415,7 @@ void ai_rush_unit(rc::Cpu& c, City city) {
 		if (wonders > 0) reserve = plus(reserve, 1000 / wonders);
 		if (plus(p.gold_rest(), p.gold_key()) <= reserve) return;
 	}
-	if (direct_at<order_turns>(c, depth, city, gaddr<CityOrder>(id.addr), true) > 2) direct_at<hurry>(c, depth, city, 8);
+	if (direct_at<order_turns>(c, depth, city, id.as<CityOrder>(), true) > 2) direct_at<hurry>(c, depth, city, 8);
 }
 
 // Slot method_54: the wonder order of another city of its owner's with
@@ -430,12 +430,12 @@ void ai_take_wonder(rc::Cpu& c, City city) {
 	const gaddr<int32_t> type = civ3::Frame(c).local<int32_t>(4).ptr(), id = civ3::Frame(c).local<int32_t>(8).ptr();
 	const IdList cities = the_city_list(c);
 	const Map map = the_map(c);
-	const City capital(c, cities.object(civ3::player(c, u32(city.owner())).capital()));
+	const City capital(c, cities.object(civ3::player(c, u32(city.owner())).capital()).as<City>());
 	City chosen(c, 0);
 	int32_t most = 0;
 	if (capital && cities.last() >= 0) {
 		for (int32_t i = 0; i <= cities.last(); ++i) {
-			const City other(c, cities.object(i));
+			const City other(c, cities.object(i).as<City>());
 			if (!other || other.owner() != city.owner()) continue;
 			if (direct_at<shields_toward_order>(c, depth, other) >= direct_at<shields_toward_order>(c, depth, city)) continue;
 			direct_at<get_order>(c, depth, other, type, id);
@@ -485,9 +485,8 @@ void ai_take_wonder(rc::Cpu& c, City city) {
 // land unit that captures no one, can rescue none and can defend, of
 // offence or defence (for a type, one of defence above 0); a ship or an
 // aircraft with room left (for a type, of a capacity above 0).
-bool ai_counts_unit(rc::Cpu& c, City, gaddr<void> unit, int32_t type) {
+bool ai_counts_unit(rc::Cpu& c, City, Unit u, int32_t type) {
 	constexpr uint32_t depth = 8;
-	const Unit u(c, unit.addr);
 	const UnitType t = unit_type(c, u ? u.type().get() : type);
 	const int32_t cls = t.unit_class();
 	if (cls == UnitType::sea || cls == UnitType::air) {
@@ -516,7 +515,7 @@ bool ai_counts_unit(rc::Cpu& c, City, gaddr<void> unit, int32_t type) {
 bool ai_flags(rc::Cpu& c, City city, gaddr<int32_t> flags, gaddr<uint8_t> holds, gaddr<uint8_t> ships) {
 	constexpr uint32_t depth = 0x2c, tiles_around = 0xa9;
 	const civ3::Frame frame(c);
-	const units::Stack walk{c, frame.local<int32_t>(0x18).addr};
+	const units::Stack walk{c, frame.local<int32_t>(0x18).ptr()};
 	const Around around{c, depth, frame.local<int32_t>(8).ptr(), frame.local<int32_t>(4).ptr()};
 	civ3::deref(c, ships) = 0;
 	civ3::deref(c, holds) = 0;
@@ -529,7 +528,7 @@ bool ai_flags(rc::Cpu& c, City city, gaddr<int32_t> flags, gaddr<uint8_t> holds,
 	const bool away = direct_at<players::capital_landmass>(c, depth, player(c, city.owner())) != land;
 	const IdList units = the_unit_list(c);
 	const auto counts = [&](const Unit& u) {
-		return city.counts_unit_at(c, depth, u.addr, static_cast<int32_t>(none)) != 0;
+		return city.counts_unit_at(c, depth, u, static_cast<int32_t>(none)) != 0;
 	};
 	if (direct_at<map::in_bounds>(c, depth, map, int32_t{city.x()}, int32_t{city.y()})) {
 		for (int32_t id = walk.first(tile_at(c, depth, city.x(), city.y()), depth); id != -1; id = walk.after()) {

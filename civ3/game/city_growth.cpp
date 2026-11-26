@@ -80,10 +80,10 @@ void grow(rc::Cpu& c, City city) {
 		city.food() = 0;
 		if (int32_t{own} == screen_player(c) && !static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c,
 			depth))) {
-			civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, city.name().addr,
+			civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, city.name().ptr(),
 				static_cast<int32_t>(none), static_cast<int32_t>(none));
 			civ3::direct_at<civ3::ui::main_screen_map_message>(c, depth, civ3::the_main_screen(c),
-				static_cast<int32_t>(x), static_cast<int32_t>(y), ::source_literals::str_starve.ptr().addr, 1);
+				static_cast<int32_t>(x), static_cast<int32_t>(y), ::source_literals::str_starve.ptr(), 1);
 		}
 		direct_at<remove_population>(c, depth, city, 1, -1, true);
 		if (city.population().size() == 0) {
@@ -153,7 +153,7 @@ void grow(rc::Cpu& c, City city) {
 			direct_at<add_or_remove_tile_yield>(c, depth, city, n, true);
 		}
 		direct_at<recompute_food_and_yields>(c, depth, city);
-		::civ3::City(c, city.addr).assign_citizens_at(c, depth, 0);
+		city.assign_citizens_at(c, depth, 0);
 	}
 	if (direct_at<players::count_wonders_with_flag>(c, depth, player(c, city.owner()), grows_cities, City(c, 0)) > 0 &&
 	    direct_at<requires_improvement_to_grow>(c, depth, city) == -1) {
@@ -176,7 +176,7 @@ void grow(rc::Cpu& c, City city) {
 			direct_at<recompute_production>(c, depth, city);
 			direct_at<recompute_commerce>(c, depth, city);
 			direct_at<recompute_happiness>(c, depth, city);
-			::civ3::City(c, city.addr).assign_citizens_at(c, depth, 0);
+			city.assign_citizens_at(c, depth, 0);
 		}
 	}
 	civ3::direct_at<civ3::ui::main_screen_redraw_explored_tile>(c, depth, civ3::the_main_screen(c),
@@ -204,27 +204,27 @@ void main_screen_needs_improvement(rc::Cpu& c, MainScreen self, City city, int32
 		mp.deferred_args()[3] = -1;
 		return;
 	}
-	const uint32_t popup = civ3::direct_at<civ3::ui::get_popup_form>(c, depth).addr;
+	const Popup popup(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
 	if (!direct_at<cities::can_build_improvement>(c, depth, city, building, 1u)) return;
 	const int32_t order = city.order().id(), order_type = city.order().type();
 	if (direct_at<cities::queue_has>(c, depth, city, int32_t{City::improvement}, building)) return;
 	if (order_type == City::improvement && order == building) return;
 	// Its texts go below one push more.
 	constexpr uint32_t texts = depth + 4;
-	const auto text = [&](uint32_t i, uint32_t s) { civ3::direct_at<civ3::engine::text_param_string>(c, texts, i, s,
+	const auto text = [&](uint32_t i, gaddr<char> s) { civ3::direct_at<civ3::engine::text_param_string>(c, texts, i, s,
 		static_cast<int32_t>(none), static_cast<int32_t>(none)); };
 	const int32_t screen = self.screen_player();
 	const int32_t government = civ3::player(c, screen).government();
 	const int32_t gender = direct_at<civ3::players::leader_gender>(c, texts + 8, player(c, u32(screen)));
-	text(0, civ3::direct_at<civ3::biq::government::leader_title>(c, texts, civ3::biq::government::leader_title_receiver(c).addr, government,
-		static_cast<int32_t>(gender)).addr);
-	text(1, city.name().addr);
+	text(0, civ3::direct_at<civ3::biq::government::leader_title>(c, texts, civ3::biq::government::leader_title_receiver(c).ptr(), government,
+		static_cast<int32_t>(gender)));
+	text(1, city.name().ptr());
 	const Ptr<biq::Building> buildings = civ3::the_scenario(c).buildings();
-	text(2, buildings[u32(building)].name().addr);
-	if (order_type == City::improvement) text(3, buildings[u32(order)].name().addr);
-	else if (order_type == City::unit) text(3, civ3::the_scenario(c).unit_types()[u32(order)].name().addr);
-	civ3::Popup(c, popup).set_script_text_at(c, texts, civ3::gaddr<const char>(civ3::script_path(c).addr), ::civ3::source_literals::str_population_limit.ptr(), -1, 0, 0, 0);
-	switch (static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, texts, civ3::Popup(c, popup), 0, 0))) {
+	text(2, buildings[u32(building)].name().ptr());
+	if (order_type == City::improvement) text(3, buildings[u32(order)].name().ptr());
+	else if (order_type == City::unit) text(3, civ3::the_scenario(c).unit_types()[u32(order)].name().ptr());
+	popup.set_script_text_at(c, texts, civ3::script_path(c).ptr().as<const char>(), ::civ3::source_literals::str_population_limit.ptr(), -1, 0, 0, 0);
+	switch (static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, texts, popup, 0, 0))) {
 	case 0: direct_at<cities::set_production>(c, depth, city, int32_t{City::improvement}, building, 1u); break;
 	case 1: direct_at<cities::queue_add>(c, depth, city, int32_t{City::improvement}, building, 0, true); break;
 	case 3:

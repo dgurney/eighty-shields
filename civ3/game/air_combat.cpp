@@ -47,13 +47,13 @@ namespace civ3::fighter {
 
 void finish_air_combat(Cpu& c, Fighter, Unit interceptor, Unit bomber, int32_t, int32_t, bool won) {
 	const int32_t screen = civ3::the_main_screen(c).screen_player();
-	uint32_t message = 0;
+	civ3::gaddr<const char> message = nullptr;
 	Unit shown = interceptor;
 	if (interceptor.owner() == screen) {
-		message = won ? ::source_literals::str_air_intercept_success.ptr().addr : ::source_literals::str_air_intercept_failure.ptr().addr;
+		message = won ? ::source_literals::str_air_intercept_success.ptr() : ::source_literals::str_air_intercept_failure.ptr();
 	} else if (bomber.owner() == screen) {
 		shown = bomber;
-		message = won ? ::source_literals::str_air_intercepted.ptr().addr : ::source_literals::str_air_interceptor_destroyed.ptr().addr;
+		message = won ? ::source_literals::str_air_intercepted.ptr() : ::source_literals::str_air_interceptor_destroyed.ptr();
 	}
 	if (message)
 		civ3::direct<civ3::ui::main_screen_map_message>(c, civ3::the_main_screen(c), shown.x(),

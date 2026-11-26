@@ -4,6 +4,7 @@
 #pragma once
 
 #include "civ3/engine/dataio.h"
+#include "civ3/guest/word.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/citizen.h"
 #include "civ3/game/biq/civilization.h"
@@ -75,7 +76,7 @@ struct BiqHeader : View<BiqHeader, BiqHeaderLayout> {
 	CIV3_FIELDS(magic, section, count, length)
 
 	// The record as the scenario keeps it: from the length on, it is the same.
-	BiqVersion version() const { return {mem, addr + static_cast<uint32_t>(offsetof(Layout, length))}; }
+	BiqVersion version() const { return member_at<BiqVersion>(static_cast<uint32_t>(offsetof(Layout, length))); }
 };
 
 // The scenario object, 0x24f68 to 0x24f88 bytes. Its fields are declared up
@@ -285,18 +286,18 @@ uint32_t resize_cities(rc::Cpu& c, Scenario s, int32_t count);
 uint32_t resize_citizens(rc::Cpu& c, Scenario s, int32_t count);
 uint32_t resize_civilizations(rc::Cpu& c, Scenario s, int32_t count);
 uint32_t resize_colonies(rc::Cpu& c, Scenario s, int32_t count);
-uint32_t resize_cultures(rc::Cpu& c, Scenario s, int32_t count);
-uint32_t resize_difficulties(rc::Cpu& c, Scenario s, int32_t count);
-uint32_t resize_eras(rc::Cpu& c, Scenario s, int32_t count);
-uint32_t resize_espionage(rc::Cpu& c, Scenario s, int32_t count);
-uint32_t resize_experience(rc::Cpu& c, Scenario s, int32_t count);
-uint32_t resize_governments(rc::Cpu& c, Scenario s, int32_t count);
+Word resize_cultures(rc::Cpu& c, Scenario s, int32_t count);
+Word resize_difficulties(rc::Cpu& c, Scenario s, int32_t count);
+Word resize_eras(rc::Cpu& c, Scenario s, int32_t count);
+Word resize_espionage(rc::Cpu& c, Scenario s, int32_t count);
+Word resize_experience(rc::Cpu& c, Scenario s, int32_t count);
+Word resize_governments(rc::Cpu& c, Scenario s, int32_t count);
 uint32_t resize_leaders(rc::Cpu& c, Scenario s, int32_t count);
 uint32_t resize_start_locations(rc::Cpu& c, Scenario s, int32_t count);
 uint32_t resize_techs(rc::Cpu& c, Scenario s, int32_t count);
 uint32_t resize_units(rc::Cpu& c, Scenario s, int32_t count);
-uint32_t resize_worker_jobs(rc::Cpu& c, Scenario s, int32_t count);
-uint32_t resize_world_sizes(rc::Cpu& c, Scenario s, int32_t count);
+Word resize_worker_jobs(rc::Cpu& c, Scenario s, int32_t count);
+Word resize_world_sizes(rc::Cpu& c, Scenario s, int32_t count);
 void find_lowest_culture_ratio(rc::Cpu& c, Scenario s);
 }
 

@@ -7,7 +7,7 @@ namespace civ3::game {
 
 uint32_t campaign_entry_clear(rc::Cpu& c, civ3::CampaignEntry e);
 uint32_t campaign_entry_record_size(rc::Cpu& c, civ3::CampaignEntry e);
-uint32_t campaign_record_write(rc::Cpu& c, civ3::CampaignRecord r, uint32_t bytes);
+uint32_t campaign_record_write(rc::Cpu& c, civ3::CampaignRecord r, gaddr<uint8_t> bytes);
 uint32_t campaign_record_record_size(rc::Cpu& c, civ3::CampaignRecord r);
 uint32_t campaign_record_clear(rc::Cpu& c, civ3::CampaignRecord r);
 

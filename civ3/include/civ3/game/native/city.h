@@ -13,11 +13,11 @@ CIV3_GLOBAL(city_form_open, city_form_open, uint8_t);
 
 namespace civ3::game {
 
-uint32_t city_ctpg_read(rc::Cpu& c, civ3::CityCtpg p, uint32_t bytes);
-uint32_t city_ctpg_write(rc::Cpu& c, civ3::CityCtpg p, uint32_t bytes);
+uint32_t city_ctpg_read(rc::Cpu& c, civ3::CityCtpg p, gaddr<uint8_t> bytes);
+uint32_t city_ctpg_write(rc::Cpu& c, civ3::CityCtpg p, gaddr<uint8_t> bytes);
 uint32_t city_ctpg_record_size(rc::Cpu& c, civ3::CityCtpg p);
-uint32_t city_buildings_read(rc::Cpu& c, civ3::CityBuildings b, uint32_t bytes);
-uint32_t city_buildings_write(rc::Cpu& c, civ3::CityBuildings b, uint32_t bytes);
+uint32_t city_buildings_read(rc::Cpu& c, civ3::CityBuildings b, gaddr<uint8_t> bytes);
+uint32_t city_buildings_write(rc::Cpu& c, civ3::CityBuildings b, gaddr<uint8_t> bytes);
 uint32_t city_buildings_record_size(rc::Cpu& c, civ3::CityBuildings b);
 uint32_t city_is_metropolis(rc::Cpu& c, City city);
 uint32_t city_is_city_or_larger(rc::Cpu& c, City city);

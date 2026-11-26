@@ -76,7 +76,7 @@ int16_t landmass_at(Cpu& c, int32_t x, int32_t y) {
 int32_t buildings_on(Cpu& c, const Player& p, const IdList& buildings, int32_t landmass) {
 	int32_t n = 0;
 	for (int32_t i = 0; i <= buildings.last(); ++i) {
-		const civ3::MapBuilding b(c, buildings.object(i));
+		const civ3::MapBuilding b(c, buildings.object(i).as<civ3::MapBuilding>());
 		if (!b || static_cast<uint32_t>(b.owner().get()) != static_cast<uint32_t>(p.id().get())) continue;
 		if (landmass_at(c, b.x(), b.y()) == landmass) ++n;
 	}
@@ -93,7 +93,7 @@ int32_t units_in_state_at(Cpu& c, Player p, int32_t state, int32_t x, int32_t y)
 	const int32_t last = units.last();
 	int32_t n = 0;
 	for (int32_t i = 0; i <= last; ++i) {
-		const Unit u(c, units.object(i));
+		const Unit u(c, units.object(i).as<Unit>());
 		if (u && u.owner() == p.id() && u.x() == x && u.y() == y && u.state() == state) ++n;
 	}
 	return n;
@@ -103,7 +103,7 @@ int32_t units_in_state_on(Cpu& c, Player p, int32_t state, int32_t landmass) {
 	const IdList units = the_unit_list(c);
 	int32_t n = 0;
 	for (int32_t i = 0; i <= units.last(); ++i) {
-		const Unit u(c, units.object(i));
+		const Unit u(c, units.object(i).as<Unit>());
 		if (!u || u.owner() != p.id()) continue;
 		if (landmass_at(c, u.x(), u.y()) == landmass && u.state() == state) ++n;
 	}

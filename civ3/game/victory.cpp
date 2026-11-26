@@ -213,31 +213,31 @@ int32_t add_score(int32_t sum, const Player& p) {
 bool above(double v, float best) { return v > static_cast<double>(best); }
 
 // The game's temporary string, appended to as the original inlines strcat.
-void append(Cpu& c, uint32_t text) {
-	Bytes(c, civ3::temp_str(c).addr).strcat(Bytes(c, text));
+void append(Cpu& c, gaddr<const char> text) {
+	civ3::bytes_of(civ3::temp_str(c)).strcat(Bytes(c, text));
 }
 
-uint32_t label(Cpu& c, uint32_t depth, uint32_t offset) {
+civ3::gaddr<char> label(Cpu& c, uint32_t depth, uint32_t offset) {
 	return civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
 		civ3::the_text_buffer(c),
-		civ3::text_labels(c)[offset / sizeof(uint32_t)].get()).addr;
+		civ3::text_labels(c)[offset / sizeof(uint32_t)].get());
 }
-uint32_t leader_name(Cpu& c, uint32_t depth, const Player& p) { return civ3::direct_at<civ3::players::leader_name>(c,
-	depth, civ3::Player(c, p.addr)).addr; }
+civ3::gaddr<char> leader_name(Cpu& c, uint32_t depth, const Player& p) { return civ3::direct_at<civ3::players::leader_name>(c,
+	depth, p); }
 
 // A popup on the stack, as the original constructs it.
-void construct_popup(Cpu& c, uint32_t depth, uint32_t popup) {
-	civ3::ui::construct_game_popup(c, depth, civ3::GamePopup(c, popup));
+void construct_popup(Cpu& c, uint32_t depth, civ3::GamePopup popup) {
+	civ3::ui::construct_game_popup(c, depth, popup);
 }
-void set_text(Cpu& c, uint32_t depth, uint32_t popup, uint32_t key, uint32_t flags = 0) {
-	::civ3::Popup(c, popup).set_script_text_at(c, depth, civ3::script_path(c).addr, key, static_cast<int32_t>(none), 0, flags, 0);
+void set_text(Cpu& c, uint32_t depth, ::civ3::Popup popup, gaddr<const char> key, uint32_t flags = 0) {
+	popup.set_script_text_at(c, depth, civ3::script_path(c).ptr(), key, static_cast<int32_t>(none), 0, flags, 0);
 }
-int32_t show(Cpu& c, uint32_t depth, uint32_t popup) {
-	return civ3::direct_at<civ3::ui::popup_show>(c, depth, civ3::Popup(c, popup), 0, 0);
+int32_t show(Cpu& c, uint32_t depth, civ3::Popup popup) {
+	return civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0);
 }
 // The popup's destructor where the original calls it.
-void destroy_popup(Cpu& c, uint32_t depth, uint32_t popup) {
-	civ3::ui::destroy_game_popup(c, depth, civ3::GamePopup(c, popup));
+void destroy_popup(Cpu& c, uint32_t depth, civ3::GamePopup popup) {
+	civ3::ui::destroy_game_popup(c, depth, popup);
 }
 
 // The inlined destructors (ui::GamePopupInlines), of which the end
@@ -254,9 +254,9 @@ struct NameArenaBase : civ3::View<NameArenaBase, NameArenaBaseLayout> {
 	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
 };
 
-template <class ListObject> NameArenaBase arena_base(const Cpu& c, const ListObject& object) {
-	const Field<uint32_t> table = object.vbtable();
-	return {c, table.addr + static_cast<uint32_t>(civ3::Vbtable(c, table.get()).base().get())};
+template <class ListObject> NameArenaBase arena_base(const Cpu&, const ListObject& object) {
+	// The base is at the offset from the vbptr that its vbtable's entry 1 gives.
+	return object.vbtable().template virtual_base<NameArenaBase>(1);
 }
 
 // The two destructor steps either call name_list_clear or inline its node
@@ -276,14 +276,14 @@ void clear_list(Cpu& c, uint32_t depth, civ3::NameList list, bool called) {
 		civ3::NameNode(c, list.first()).item() = nullptr;
 		if (list.first()) arena_base(c, civ3::NameNode(c, list.first())).delete_with_at(c, depth, 1u);
 		node = civ3::NameNode(c, list.cursor());
-		list.first() = node.addr;
+		list.first() = node;
 	}
 	list.first() = 0;
 	list.count() = 0;
 }
 
 void list_step(Cpu& c, uint32_t depth, civ3::NameList list, civ3::Vtable type, civ3::Vtable base, bool called) {
-	list.vtable() = type.addr;
+	list.vtable() = type;
 	arena_base(c, list).vtable() = base;
 	clear_list(c, depth, list, called);
 	list.index() = 0;
@@ -293,14 +293,14 @@ void destruct_list(Cpu& c, uint32_t depth, civ3::NameList list, bool first_calle
 	list_step(c, depth, list, CIV3_VTABLE(name_list_vtable), CIV3_VTABLE(name_list_vbase_vtable), first_called);
 	list_step(c, depth, list, CIV3_VTABLE(name_list_base_vtable), CIV3_VTABLE(name_list_base_vbase_vtable), second_called);
 	civ3::object_arena(c).set(list.base_arena());
-	list.base_vtable() = CIV3_VTABLE(arena_object_vtable).addr;
+	list.base_vtable() = CIV3_VTABLE(arena_object_vtable);
 }
 
 // The United Nations' popup's destructor in the check: the member at 0x1468
 // and the list at 0x13e8 called, the text's list's arena part inlined.
-void destruct_un_popup(Cpu& c, uint32_t depth, uint32_t popup) {
+void destruct_un_popup(Cpu& c, uint32_t depth, civ3::GamePopup popup) {
 	constexpr civ3::ui::GamePopupInlines inlines{Inline::none, Inline::once, Inline::none, Inline::none, Inline::none};
-	civ3::ui::destruct_game_popup<inlines>(c, depth, civ3::GamePopup(c, popup));
+	civ3::ui::destruct_game_popup<inlines>(c, depth, popup);
 }
 
 // The end popup's in the check, all inlined: the member at 0x1468 (whose
@@ -309,8 +309,8 @@ void destruct_un_popup(Cpu& c, uint32_t depth, uint32_t popup) {
 // the two lists, whose clears the original calls in the first list's first
 // step and the second's second where the person ends the game
 // (`calls_clear`), else inlines.
-void destruct_end_popup(Cpu& c, uint32_t depth, uint32_t popup, bool calls_clear) {
-	const civ3::GamePopup p(c, popup);
+void destruct_end_popup(Cpu& c, uint32_t depth, civ3::GamePopup popup, bool calls_clear) {
+	const civ3::GamePopup p = popup;
 	civ3::ui::destruct_game_popup_start(c, depth, p);
 	const civ3::Popup base = p.popup();
 	const civ3::PopupChoicesStorage choices = base.choices_storage();
@@ -326,13 +326,13 @@ void destruct_end_popup(Cpu& c, uint32_t depth, uint32_t popup, bool calls_clear
 // whole but its base's destructor called, the second list the same way
 // (the ballot's) or its arena part's destructor called (`second_called`,
 // the end popup's), and its buttons inlined.
-void destruct_hotseat_popup(Cpu& c, uint32_t depth, uint32_t popup, bool second_called) {
+void destruct_hotseat_popup(Cpu& c, uint32_t depth, civ3::GamePopup popup, bool second_called) {
 	constexpr civ3::ui::GamePopupInlines ballot{Inline::once, Inline::whole, Inline::whole, Inline::once, Inline::once};
 	constexpr civ3::ui::GamePopupInlines end{Inline::once, Inline::whole, Inline::once, Inline::once, Inline::once};
 	if (second_called)
-		civ3::ui::destruct_game_popup<end>(c, depth, civ3::GamePopup(c, popup));
+		civ3::ui::destruct_game_popup<end>(c, depth, popup);
 	else
-		civ3::ui::destruct_game_popup<ballot>(c, depth, civ3::GamePopup(c, popup));
+		civ3::ui::destruct_game_popup<ballot>(c, depth, popup);
 }
 
 // The end of the game's frame: its depth before it knows that it runs (a
@@ -368,7 +368,7 @@ constexpr uint32_t fade_ms = 2000;
 // The time units (years) from the start to a turn by the GAME's time scale,
 // on the date (which it does not read).
 int32_t units_at(Cpu& c, uint32_t depth, const civ3::Date& date, int32_t turn) {
-	return civ3::direct_at<civ3::date::units_at_turn>(c, depth, civ3::Date(c, date.addr),
+	return civ3::direct_at<civ3::date::units_at_turn>(c, depth, date,
 		u32(turn));
 }
 
@@ -391,7 +391,7 @@ void add_bonus(Cpu& c, uint32_t depth, const Game& game, const civ3::Date& date,
 // and seconds.
 void time_taken(Cpu& c, uint32_t depth, const Game& game) {
 	if (multiplayer(c, depth) || game.is_offline_mp() || civ3::save_minor(c) < 5) return;
-	append(c, ::source_literals::str_time_taken_suffix.ptr().addr);
+	append(c, ::source_literals::str_time_taken_suffix.ptr());
 	const uint32_t now = civ3::platform_at<platform::timer::ticks>(c, depth);
 	const uint32_t last = game.ticks_at_save();
 	game.play_time() += now > last ? now - last : now - last - 1;
@@ -406,15 +406,15 @@ void time_taken(Cpu& c, uint32_t depth, const Game& game) {
 // with its kind and the winner's leader, at the turn limit a key of its
 // own; else its defeat, humiliating or embarrassing by a random draw. A
 // winner but by the turn limit and retirement gains its bonus.
-void show_end_popup(Cpu& c, uint32_t depth, const Game& game, const civ3::Date& date, uint32_t form, int32_t kind,
+void show_end_popup(Cpu& c, uint32_t depth, const Game& game, const civ3::Date& date, ::civ3::Popup form, int32_t kind,
                     int32_t winner) {
 	const bool won = winner == screen_player(c) && kind != Game::end_retirement;
 	if (kind != Game::end_retirement && kind != Game::end_score) add_bonus(c, depth, game, date, winner);
 	const bool known = u32(kind) < std::size(victory_label);
 	civ3::temp_str(c).bytes()[0] = 0;
 	if (won) {
-		append(c, ::source_literals::str_end_game_win.ptr().addr);
-		if (kind == Game::end_score) append(c, ::source_literals::str_turn_limit_suffix.ptr().addr);
+		append(c, ::source_literals::str_end_game_win.ptr());
+		if (kind == Game::end_score) append(c, ::source_literals::str_turn_limit_suffix.ptr());
 		const int32_t k = known ? victory_label[kind] : other_victory_label;
 		civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0,
 			label(c, depth, civ3::labels::victories + 4 * u32(k)), static_cast<int32_t>(none),
@@ -422,7 +422,7 @@ void show_end_popup(Cpu& c, uint32_t depth, const Game& game, const civ3::Date& 
 		civ3::direct_at<civ3::engine::text_param_string>(c, depth, 1, leader_name(c, depth, player_at(c, winner)),
 			static_cast<int32_t>(none), static_cast<int32_t>(none));
 	} else {
-		append(c, ::source_literals::str_end_game_loss.ptr().addr);
+		append(c, ::source_literals::str_end_game_loss.ptr());
 		const int32_t k = known ? defeat_label[kind] : other_defeat_label;
 		const bool humiliating = static_cast<int32_t>(civ3::direct_at<civ3::crt::rand>(c, depth)) % 2 != 0;
 		const uint32_t first = humiliating ? civ3::labels::humiliating_losses : civ3::labels::embarrassing_defeats;
@@ -430,20 +430,20 @@ void show_end_popup(Cpu& c, uint32_t depth, const Game& game, const civ3::Date& 
 			static_cast<int32_t>(none), static_cast<int32_t>(none));
 	}
 	time_taken(c, depth, game);
-	::civ3::Popup(c, form).set_script_text_at(c, depth, civ3::script_path(c).addr, civ3::temp_str(c).addr, static_cast<int32_t>(none), 0, 0, 0);
+	form.set_script_text_at(c, depth, civ3::script_path(c).ptr(), civ3::temp_str(c).ptr(), static_cast<int32_t>(none), 0, 0, 0);
 	show(c, depth, form);
 }
 
 template <auto Construct, auto Destroy, class Item, size_t N>
 void construct_array(Cpu& c, uint32_t depth, const civ3::Array<Item, N>& items) {
-	civ3::direct_at<civ3::crt::eh_vector_constructor_iterator>(c, depth, gaddr<void>(items.addr),
-		sizeof(typename Item::Layout), N, civ3::code_of<Construct>().addr, civ3::code_of<Destroy>().addr);
+	civ3::direct_at<civ3::crt::eh_vector_constructor_iterator>(c, depth, items.ptr(),
+		sizeof(typename Item::Layout), N, civ3::code_of<Construct>(), civ3::code_of<Destroy>());
 }
 
 template <auto Destroy, class Item, size_t N>
 void destruct_array(Cpu& c, uint32_t depth, const civ3::Array<Item, N>& items) {
-	civ3::direct_at<civ3::crt::eh_vector_destructor_iterator>(c, depth, gaddr<void>(items.addr),
-		sizeof(typename Item::Layout), N, civ3::code_of<Destroy>().addr);
+	civ3::direct_at<civ3::crt::eh_vector_destructor_iterator>(c, depth, items.ptr(),
+		sizeof(typename Item::Layout), N, civ3::code_of<Destroy>());
 }
 
 // The inlined destructor of a screen's sprite, as it ends a member.
@@ -473,8 +473,8 @@ void show_rank_view(Cpu& c, uint32_t depth) {
 	construct_array<&sprite_construct, &sprite_destruct>(c, depth, view.bulbs());
 	construct_array<&flc_construct, &flc_destruct>(c, depth, view.flcs());
 	construct_array<&flc_player_construct, &flc_player_destruct>(c, depth, view.players());
-	view.form().window().vtable() = CIV3_VTABLE(rank_view_vtable).addr;
-	view.form().surface().vtable() = CIV3_VTABLE(rank_view_part_vtable).addr;
+	view.form().window().vtable() = CIV3_VTABLE(rank_view_vtable);
+	view.form().surface().vtable() = CIV3_VTABLE(rank_view_part_vtable);
 	civ3::direct_at<civ3::ui::rank_view_show>(c, depth, view);
 	destruct_array<&flc_player_destruct>(c, depth, view.players());
 	destruct_array<&flc_destruct>(c, depth, view.flcs());
@@ -494,7 +494,7 @@ void add_campaign_win(Cpu& c, uint32_t depth, const Game& game) {
 	if (screen != game.winner() || game.end_kind() == Game::end_retirement) return;
 	const int32_t campaign = civ3::the_scenario(c).game_setup().unknown_1b94();
 	if (!campaign) return;
-	const Bytes name(c, civ3::Frame(c).local<char[0x104]>(campaign_name_at).addr);
+	const Bytes name = civ3::bytes_of(civ3::Frame(c).local<char[0x104]>(campaign_name_at));
 	const std::string_view file = campaign_scenario_path(c).get();
 	const std::string_view basename = file.substr(file.rfind('\\') + 1);
 	name.copy(basename.data(), basename.size());
@@ -514,8 +514,8 @@ void add_campaign_win(Cpu& c, uint32_t depth, const Game& game) {
 	                                                     int32_t{game.end_kind()}, race))
 		return;
 	if (civ3::direct_at<civ3::hall_of_fame::record_all_won>(c, depth,
-		civ3::CampaignRecord(c, record.addr)))
-		(civ3::direct_at<civ3::main_screen::victory_movie>(c, depth, civ3::the_main_screen(c).addr, 0), civ3::previous_result(c));
+		record))
+		(civ3::direct_at<civ3::main_screen::victory_movie>(c, depth, civ3::the_main_screen(c), 0), civ3::previous_result(c));
 	civ3::direct_at<civ3::hall_of_fame::screen_show>(c, depth, campaign_screen(c), 0);
 }
 
@@ -539,8 +539,8 @@ void show_end_screens(Cpu& c, uint32_t depth, const Game& game, int32_t kind, in
 	construct_array<&civ3::engine::sprite_construct, &civ3::engine::sprite_destruct>(c, depth, screen.leader_pictures());
 	for (const civ3::Sprite sprite : {screen.loved(), screen.bubble_bottom(), screen.bubble_middle(), screen.bubble_top()})
 		civ3::direct_at<civ3::engine::sprite_construct>(c, depth, sprite);
-	screen.form().window().vtable() = CIV3_VTABLE(victory_screen_vtable).addr;
-	screen.form().surface().vtable() = CIV3_VTABLE(victory_screen_part_vtable).addr;
+	screen.form().window().vtable() = CIV3_VTABLE(victory_screen_vtable);
+	screen.form().surface().vtable() = CIV3_VTABLE(victory_screen_part_vtable);
 	civ3::direct_at<civ3::ui::victory_screen_show>(c, depth, screen, kind, winner);
 	civ3::direct_at<civ3::ui::replay_screen_show>(c, depth, replay_screen(c));
 	civ3::direct_at<civ3::ui::demographics_show>(c, depth, civ3::net::screens::demographics(c));
@@ -555,8 +555,8 @@ void show_end_screens(Cpu& c, uint32_t depth, const Game& game, int32_t kind, in
 	}
 	add_campaign_win(c, depth, game);
 	if (civ3::the_new_game(c).preferences() & prefs_fade_music) {
-		civ3::direct_at<civ3::engine::sound_fade_out>(c, depth, menu_playlist(c).addr, fade_ms);
-		civ3::direct_at<civ3::engine::sound_fade_out>(c, depth, credits_playlist(c).addr, fade_ms);
+		civ3::direct_at<civ3::engine::sound_fade_out>(c, depth, menu_playlist(c), fade_ms);
+		civ3::direct_at<civ3::engine::sound_fade_out>(c, depth, credits_playlist(c), fade_ms);
 	}
 
 	destruct_victory_screen(c, depth, screen);
@@ -569,10 +569,10 @@ void stop_map_music(Cpu& c, uint32_t depth) {
 
 // The popup that asks whether to play on, of the check and the hotseat
 // vote: the person's 0 ends the game (back to the menu).
-bool ask_game_over(Cpu& c, uint32_t depth, uint32_t popup) {
+bool ask_game_over(Cpu& c, uint32_t depth, civ3::GamePopup popup) {
 	construct_popup(c, depth, popup);
-	set_text(c, depth, popup, ::civ3::source_literals::str_game_over_man.ptr().addr);
-	const bool over = show(c, depth, popup) == 0;
+	set_text(c, depth, popup.popup(), ::civ3::source_literals::str_game_over_man.ptr());
+	const bool over = show(c, depth, popup.popup()) == 0;
 	if (over) {
 		civ3::net::net_globals::back_to_menu(c) = 1;
 		civ3::quit_game(c) = 1;
@@ -582,31 +582,31 @@ bool ask_game_over(Cpu& c, uint32_t depth, uint32_t popup) {
 
 // The election's results on the popup, a line per player in the game: its
 // leader and its vote, then the popup shown.
-void show_results(Cpu& c, uint32_t depth, uint32_t popup, uint32_t votes) {
-	set_text(c, depth, popup, ::civ3::source_literals::str_diplo_victory_vote_results.ptr().addr);
+void show_results(Cpu& c, uint32_t depth, civ3::Popup popup, gaddr<int32_t> votes) {
+	set_text(c, depth, popup, ::civ3::source_literals::str_diplo_victory_vote_results.ptr());
 	for (int32_t p = 1; p < player_count; ++p) {
 		const Player pl = player_at(c, p);
 		if (!in_game(c, pl.id())) continue;
 		civ3::temp_str(c).bytes()[0] = 0;
-		append(c, ::civ3::source_literals::str_caret.ptr().addr);
+		append(c, ::civ3::source_literals::str_caret.ptr());
 		append(c, leader_name(c, depth, pl));
-		append(c, ::civ3::source_literals::str_space.ptr().addr);
+		append(c, ::civ3::source_literals::str_space.ptr());
 		const int32_t choice = civ3::Bytes(c, votes).at<int32_t>(4 * u32(p));
 		if (choice == 0) {
 			append(c, label(c, depth, civ3::labels::abstains));
 		} else {
 			append(c, label(c, depth, civ3::labels::votes_for));
-			append(c, ::civ3::source_literals::str_space.ptr().addr);
+			append(c, ::civ3::source_literals::str_space.ptr());
 			append(c, leader_name(c, depth, player_at(c, choice)));
 		}
-		append(c, ::civ3::source_literals::str_period_spaces.ptr().addr);
-		civ3::direct_at<civ3::ui::popup_add_text>(c, depth, civ3::Popup(c, popup), civ3::temp_str(c).addr, false);
+		append(c, ::civ3::source_literals::str_period_spaces.ptr());
+		civ3::direct_at<civ3::ui::popup_add_text>(c, depth, popup, civ3::temp_str(c).ptr(), false);
 	}
 	show(c, depth, popup);
 }
 // The winner of the election: the first candidate with more votes than
 // half of the players in the game but one.
-void count_votes(Cpu& c, uint32_t candidates, uint32_t votes) {
+void count_votes(Cpu& c, gaddr<uint8_t> candidates, gaddr<int32_t> votes) {
 	const Game game = civ3::the_game(c);
 	for (int32_t p = 1; p < player_count; ++p) {
 		if (!in_game(c, player_at(c, p).id()) || !civ3::Bytes(c, candidates).at<uint8_t>(u32(p)).get()) continue;
@@ -621,18 +621,18 @@ void count_votes(Cpu& c, uint32_t candidates, uint32_t votes) {
 	}
 }
 // The popup's text that no one won, with a network game's flag.
-void tell_no_winner(Cpu& c, uint32_t depth, uint32_t popup) {
-	set_text(c, depth, popup, ::civ3::source_literals::str_no_diplo_victory.ptr().addr, multiplayer(c, depth) ? civ3::Popup::not_now : 0u);
+void tell_no_winner(Cpu& c, uint32_t depth, civ3::Popup popup) {
+	set_text(c, depth, popup, ::civ3::source_literals::str_no_diplo_victory.ptr(), multiplayer(c, depth) ? civ3::Popup::not_now : 0u);
 	show(c, depth, popup);
 }
 // A person's ballot: abstain or a candidate, by the leaders' names.
-void add_ballot(Cpu& c, uint32_t depth, uint32_t popup, uint32_t candidates) {
-	civ3::direct_at<civ3::ui::popup_add_choice>(c, depth, civ3::Popup(c, popup).choices().addr,
+void add_ballot(Cpu& c, uint32_t depth, civ3::Popup popup, gaddr<uint8_t> candidates) {
+	civ3::direct_at<civ3::ui::popup_add_choice>(c, depth, popup.choices(),
 		label(c, depth, civ3::labels::abstain), 0);
 	for (int32_t q = 1; q < player_count; ++q) {
 		const Player pl = player_at(c, q);
 		if (in_game(c, pl.id()) && civ3::Bytes(c, candidates).at<uint8_t>(u32(q)).get())
-			civ3::direct_at<civ3::ui::popup_add_choice>(c, depth, civ3::Popup(c, popup).choices().addr,
+			civ3::direct_at<civ3::ui::popup_add_choice>(c, depth, popup.choices(),
 				leader_name(c, depth, pl), q);
 	}
 }
@@ -649,7 +649,7 @@ struct Check {
 	const int32_t* people;
 	int32_t total_land, total_people;
 	// The game's popup (get_popup_form), the turn limit's warning's.
-	uint32_t form;
+	civ3::Popup form;
 	static constexpr uint32_t depth = check_depth;
 
 	bool open() const { return game.end_kind() == Game::end_none; }
@@ -825,7 +825,7 @@ struct Check {
 		const int32_t needed = game.unknown_340()[city_culture_to_win];
 		const IdList cities = civ3::the_city_list(c);
 		for (int32_t id = 0; id <= cities.last(); ++id) {
-			const City city(c, cities.object(id));
+			const City city(c, cities.object(id).as<City>());
 			if (city && city.culture()[city.owner()] >= needed) {
 				end(Game::end_culture, city.owner());
 				break;
@@ -882,7 +882,7 @@ struct Check {
 		const civ3::Frame frame(c);
 		const civ3::Array<Field<uint8_t>, Player::count> candidates = frame.local<uint8_t[Player::count]>(candidates_at);
 		const civ3::Array<Field<int32_t>, Player::count> votes = frame.local<int32_t[Player::count]>(votes_at);
-		const uint32_t popup = frame.local<civ3::GamePopup>(un_popup_at).addr;
+		const civ3::GamePopup popup = frame.local<civ3::GamePopup>(un_popup_at);
 		for (uint32_t k = 0; k < Player::count; ++k) {
 			votes[k] = 0;
 			candidates[k] = 0;
@@ -922,8 +922,8 @@ struct Check {
 					accepted = false;
 				} else {
 					construct_popup(c, depth, popup);
-					set_text(c, depth, popup, ::civ3::source_literals::str_diplo_victory_vote_option.ptr().addr);
-					accepted = show(c, depth, popup) == 0;
+					set_text(c, depth, popup.popup(), ::civ3::source_literals::str_diplo_victory_vote_option.ptr());
+					accepted = show(c, depth, popup.popup()) == 0;
 					destroy_popup(c, depth, popup);
 				}
 			} else {
@@ -963,21 +963,21 @@ struct Check {
 			const Player pl = player_at(c, p);
 			if (!in_game(c, pl.id())) continue;
 			if (p != screen_player(c)) {
-				civ3::direct_at<civ3::victory::vote>(c, depth, pl, candidates.addr, votes.addr);
+				civ3::direct_at<civ3::victory::vote>(c, depth, pl, candidates.ptr(), votes.ptr());
 				continue;
 			}
 			popup_player_list(c) = 6;
-			set_text(c, depth, popup, ::civ3::source_literals::str_diplo_victory_vote.ptr().addr);
-			add_ballot(c, depth, popup, candidates.addr);
-			const int32_t choice = show(c, depth, popup);
+			set_text(c, depth, popup.popup(), ::civ3::source_literals::str_diplo_victory_vote.ptr());
+			add_ballot(c, depth, popup.popup(), candidates.ptr());
+			const int32_t choice = show(c, depth, popup.popup());
 			votes[u32(p)] = choice;
 			game.un_votes()[u32(p)] = choice;
 			popup_player_list(c) = 0;
 			game.un_voted()[u32(screen_player(c))] = 1;
 		}
-		show_results(c, depth, popup, votes.addr);
-		count_votes(c, candidates.addr, votes.addr);
-		if (open()) tell_no_winner(c, depth, popup);
+		show_results(c, depth, popup.popup(), votes.ptr());
+		count_votes(c, candidates.ptr(), votes.ptr());
+		if (open()) tell_no_winner(c, depth, popup.popup());
 		destruct_un_popup(c, depth, popup);
 	}
 
@@ -987,18 +987,18 @@ struct Check {
 		if (turn_limit_warned(c).get() || game.turn() != minus(limit, warning_turns)) return;
 		civ3::temp_str(c).bytes()[0] = 0;
 		const civ3::Date date = civ3::Frame(c).local<civ3::Date>(warning_date_at);
-		civ3::direct_at<civ3::engine::dataio_construct>(c, depth, civ3::DataIO(c, date.addr));
-		date.io().vtable() = CIV3_VTABLE(date_vtable).addr;
-		civ3::direct_at<civ3::date::construct>(c, depth, civ3::Date(c, date.addr));
+		civ3::direct_at<civ3::engine::dataio_construct>(c, depth, date.as<civ3::DataIO>());
+		date.io().vtable() = CIV3_VTABLE(date_vtable);
+		civ3::direct_at<civ3::date::construct>(c, depth, date);
 		civ3::direct_at<civ3::date::set_turn>(c, depth, date, limit);
-		civ3::direct_at<civ3::game::date_format>(c, depth, civ3::temp_str(c).addr, civ3::Date(c, date.addr));
-		civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, civ3::temp_str(c).addr,
+		civ3::direct_at<civ3::game::date_format>(c, depth, civ3::temp_str(c).ptr(), date);
+		civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, civ3::temp_str(c).ptr(),
 			static_cast<int32_t>(none), static_cast<int32_t>(none));
 		const uint32_t flags = multiplayer(c, depth) ? civ3::Popup::not_now : 0u;
-		set_text(c, depth, form, ::source_literals::str_retire_warning.ptr().addr, flags);
+		set_text(c, depth, form, ::source_literals::str_retire_warning.ptr(), flags);
 		show(c, depth, form);
 		turn_limit_warned(c) = 1;
-		civ3::direct_at<civ3::engine::dataio_destruct>(c, depth, civ3::DataIO(c, date.addr));
+		civ3::direct_at<civ3::engine::dataio_destruct>(c, depth, date.as<civ3::DataIO>());
 	}
 
 	// The turn limit, or a network game's time limit by its clock: the most
@@ -1101,7 +1101,7 @@ bool check(Cpu& c, bool from_network) {
 	const Game game = the_game(c);
 	const bool network_game = multiplayer(c, depth);
 	if (multiplayer(c, depth) && civ3::the_mp_object(c).unknown_213f() && !from_network) return false;
-	const uint32_t form = civ3::direct_at<civ3::ui::get_popup_form>(c, depth).addr;
+	const civ3::Popup form(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
 	if (civ3::quit_game(c) != 0) return true;
 	if (game.end_kind() != Game::end_none) return false;
 
@@ -1124,7 +1124,7 @@ bool check(Cpu& c, bool from_network) {
 	}
 	const IdList cities = the_city_list(c);
 	for (int32_t id = 0; id <= cities.last(); ++id) {
-		const City city(c, cities.object(id));
+		const City city(c, cities.object(id).as<City>());
 		if (!city) continue;
 		const int32_t citizens = city.population().size();
 		people[city.owner()] = plus(people[city.owner()], citizens);
@@ -1151,7 +1151,7 @@ bool check(Cpu& c, bool from_network) {
 	const int32_t kind = game.end_kind();
 	if (kind == Game::end_space_race && game.winner() == screen_player(c) && !multiplayer(c, depth)) {
 		civ3::direct_at<civ3::ui::spaceship_screen_update>(c, depth, civ3::net::screens::spaceship_screen(c), true);
-		civ3::direct_at<civ3::main_screen::victory_movie>(c, depth, civ3::the_main_screen(c).addr, 1);
+		civ3::direct_at<civ3::main_screen::victory_movie>(c, depth, civ3::the_main_screen(c), 1);
 	}
 	if (multiplayer(c, depth)) direct_at<civ3::net::close>(c, depth);
 	direct_at<end>(c, depth, int32_t{game.end_kind()}, int32_t{game.winner()});
@@ -1161,7 +1161,7 @@ bool check(Cpu& c, bool from_network) {
 		civ3::quit_game(c) = 1;
 		return true;
 	}
-	const uint32_t popup = civ3::Frame(c).local<civ3::GamePopup>(end_popup_at).addr;
+	const GamePopup popup = civ3::Frame(c).local<civ3::GamePopup>(end_popup_at);
 	const bool over = ask_game_over(c, depth, popup);
 	destruct_end_popup(c, depth, popup, over);
 	return over;
@@ -1174,7 +1174,7 @@ bool check(Cpu& c, bool from_network) {
 void hotseat_vote(Cpu& c, int32_t player) {
 	constexpr uint32_t depth = hotseat_depth;
 	const Game game = the_game(c);
-	const uint32_t popup = civ3::Frame(c).local<civ3::GamePopup>(ballot_popup_at).addr;
+	const civ3::GamePopup popup = civ3::Frame(c).local<civ3::GamePopup>(ballot_popup_at);
 	construct_popup(c, hotseat_start_depth, popup);
 	if (!human(c, id_of(c, player)) || !game.un_accepted() || !game.is_offline_mp() || game.un_voted()[u32(player)]) {
 		destroy_popup(c, hotseat_start_depth, popup);
@@ -1184,11 +1184,11 @@ void hotseat_vote(Cpu& c, int32_t player) {
 	for (int32_t q = 1; q < player_count; ++q) {
 		if (!in_game(c, player_at(c, q).id()) || q != screen) continue;
 		popup_player_list(c) = 6;
-		civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, civ3::Popup(c, popup), civ3::script_path(c).addr,
-			::civ3::source_literals::str_diplo_victory_vote.ptr().addr, static_cast<int32_t>(none), 0, 0, 0);
-		add_ballot(c, depth, popup, game.un_candidates().addr);
+		civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, popup.popup(), civ3::script_path(c).ptr(),
+			::civ3::source_literals::str_diplo_victory_vote.ptr(), static_cast<int32_t>(none), nullptr, 0, nullptr);
+		add_ballot(c, depth, popup.popup(), game.un_candidates().ptr());
 		const int32_t before = game.un_votes()[u32(q)];
-		const int32_t choice = show(c, depth, popup);
+		const int32_t choice = show(c, depth, popup.popup());
 		popup_player_list(c) = 0;
 		game.un_votes()[u32(q)] = plus(choice, before);
 		game.un_voted()[u32(screen_player(c))] = 1;
@@ -1209,14 +1209,14 @@ void hotseat_vote(Cpu& c, int32_t player) {
 	if (voted >= people) {
 		for (int32_t q = 1; q < player_count; ++q) {
 			const Player pl = player_at(c, q);
-			if (in_game(c, pl.id()) && !human(c, pl.id())) direct_at<vote>(c, depth, pl, candidates.addr, votes.addr);
+			if (in_game(c, pl.id()) && !human(c, pl.id())) direct_at<vote>(c, depth, pl, candidates.ptr(), votes.ptr());
 		}
-		show_results(c, depth, popup, votes.addr);
-		count_votes(c, candidates.addr, votes.addr);
-		if (game.end_kind() == Game::end_none) tell_no_winner(c, depth, popup);
+		show_results(c, depth, popup.popup(), votes.ptr());
+		count_votes(c, candidates.ptr(), votes.ptr());
+		if (game.end_kind() == Game::end_none) tell_no_winner(c, depth, popup.popup());
 		if (game.end_kind() != Game::end_none) {
 			direct_at<end>(c, depth, int32_t{game.end_kind()}, int32_t{game.winner()});
-			const uint32_t end_popup = civ3::Frame(c).local<civ3::GamePopup>(hotseat_end_popup_at).addr;
+			const GamePopup end_popup = civ3::Frame(c).local<civ3::GamePopup>(hotseat_end_popup_at);
 			ask_game_over(c, depth, end_popup);
 			destruct_hotseat_popup(c, depth, end_popup, true);
 		}
@@ -1243,7 +1243,7 @@ void vote(Cpu& c, Player p, gaddr<uint8_t> candidates, gaddr<int32_t> votes) {
 			Bytes(c, votes).at<int32_t>(4 * u32(p.id())) = q;
 			return;
 		}
-		const int32_t attitude = static_cast<int32_t>(::civ3::Player(c, p.addr).attitude_toward(c, q, true));
+		const int32_t attitude = static_cast<int32_t>(p.attitude_toward(c, q, true));
 		if (attitude < lowest) {
 			lowest = attitude;
 			choice = q;
@@ -1257,25 +1257,25 @@ void vote(Cpu& c, Player p, gaddr<uint8_t> candidates, gaddr<int32_t> votes) {
 void end(Cpu& c, int32_t kind, int32_t winner) {
 	const Game game = the_game(c);
 	const Date date = civ3::Frame(c).local<Date>(end_date_at);
-	civ3::direct_at<civ3::engine::dataio_construct>(c, end_start_depth, civ3::DataIO(c, date.addr));
-	date.io().vtable() = CIV3_VTABLE(date_vtable).addr;
-	civ3::direct_at<civ3::date::construct>(c, end_start_depth, civ3::Date(c, date.addr));
+	civ3::direct_at<civ3::engine::dataio_construct>(c, end_start_depth, date.as<civ3::DataIO>());
+	date.io().vtable() = CIV3_VTABLE(date_vtable);
+	civ3::direct_at<civ3::date::construct>(c, end_start_depth, date);
 	Field<uint8_t> running = the_mp_object(c).game_end_running();
 	if (multiplayer(c, end_start_depth)) {
 		if (running) {
-			civ3::direct_at<civ3::engine::dataio_destruct>(c, end_start_depth, civ3::DataIO(c, date.addr));
+			civ3::direct_at<civ3::engine::dataio_destruct>(c, end_start_depth, date.as<civ3::DataIO>());
 			return;
 		}
 		running = 1;
 	}
 	constexpr uint32_t depth = end_depth;
 	direct_at<ui::close_popups>(c, depth, true);
-	const uint32_t form = civ3::direct_at<civ3::ui::get_popup_form>(c, depth).addr;
+	const civ3::Popup form(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
 	if (game.is_offline_mp() && kind != Game::end_retirement && human(c, id_of(c, winner)) && winner != screen_player(c))
 		civ3::the_main_screen(c).screen_player() = winner;
 	const uint32_t counted = the_history(c).players();
 	if (counted & (counted - 1)) {
-		civ3::direct_at<civ3::engine::timer_stop>(c, depth, civ3::EngineTimer(c, civ3::the_main_screen(c).turn_timer().addr));
+		civ3::direct_at<civ3::engine::timer_stop>(c, depth, civ3::the_main_screen(c).turn_timer());
 		stop_map_music(c, depth);
 		if (the_new_game(c).preferences() & prefs_credits_music) civ3::direct_at<civ3::engine::sound_play>(c, depth,
 			credits_playlist(c));
@@ -1283,7 +1283,7 @@ void end(Cpu& c, int32_t kind, int32_t winner) {
 		show_end_screens(c, depth, game, kind, winner);
 	}
 	if (multiplayer(c, depth)) running = 0;
-	civ3::direct_at<civ3::engine::dataio_destruct>(c, end_start_depth, civ3::DataIO(c, date.addr));
+	civ3::direct_at<civ3::engine::dataio_destruct>(c, end_start_depth, date.as<civ3::DataIO>());
 }
 
 } // namespace civ3::victory
@@ -1299,10 +1299,10 @@ namespace civ3::main_screen {
 // below it. Min_Install is asked as the original asks it; the remaster's is
 // never a minimal install (civ3/game/install.cpp), so the movie is the
 // install's and the CD's never looked for.
-void victory_movie(rc::Cpu& c, gaddr<void> screen, uint8_t race) {
+void victory_movie(rc::Cpu& c, MainScreen screen, uint8_t race) {
 	constexpr uint32_t depth = 0x138;
 	const MoviePlayer player = civ3::Frame(c).local<MoviePlayer>(0x12c);
-	const Bytes path(c, civ3::Frame(c).local<char[0x104]>(0x110).addr);
+	const Bytes path = civ3::bytes_of(civ3::Frame(c).local<char[0x104]>(0x110));
 	civ3::direct_at<civ3::game::game_cleanup>(c, depth);
 	civ3::direct_at<civ3::engine::movie_player_construct>(c, depth, player);
 	player.window() = civ3::jgl_object_ptr(c)->window_handle_at(c, depth);
@@ -1318,15 +1318,15 @@ void victory_movie(rc::Cpu& c, gaddr<void> screen, uint8_t race) {
 		if (const civ3::SoundProxy music = *civ3::map_music(c)) music.set_fade_parameters_at(c, depth, from, to, 0x7d0);
 	};
 	civ3::direct_at<civ3::engine::pump_messages_idle>(c, depth);
-	const civ3::Form form(c, screen.addr);
+	const civ3::Form form = screen.as<civ3::Form>();
 	clear(form);
 	form.window().present_at(c, depth);
 	fade(0, 0xffffffffu);
 	civ3::direct_at<civ3::engine::pump_messages_idle>(c, depth);
 	const auto play = [&](int32_t x, int32_t y) {
-		const uint32_t sound = civ3::direct_at<civ3::engine::sound_wave_device_direct_sound>(
-			c, depth, civ3::the_sound_wave_manager(c).addr);
-		civ3::direct_at<civ3::engine::movie_player_play>(c, depth, player, path.ptr<const char>(), x, y, gaddr<void>{sound});
+		const gaddr<void> sound = civ3::direct_at<civ3::engine::sound_wave_device_direct_sound>(
+			c, depth, civ3::the_sound_wave_manager(c));
+		civ3::direct_at<civ3::engine::movie_player_play>(c, depth, player, path.ptr<const char>(), x, y, sound);
 	};
 	if (graphics.set_movie_mode_at(c, depth, 0x280, 0x1e0) == 0) {
 		play(0, 0x3c);
@@ -1337,9 +1337,9 @@ void victory_movie(rc::Cpu& c, gaddr<void> screen, uint8_t race) {
 	}
 	fade(0xffffffffu, 0);
 	clear(form);
-	if (multiplayer(c, depth)) clear(civ3::MainScreen(c, screen.addr).turn_window());
+	if (multiplayer(c, depth)) clear(screen.turn_window());
 	civ3::direct_at<civ3::engine::pump_messages_idle>(c, depth);
-	civ3::direct_at<civ3::engine::movie_player_destruct>(c, depth, civ3::MoviePlayer(c, player.addr));
+	civ3::direct_at<civ3::engine::movie_player_destruct>(c, depth, player);
 }
 
 // On any answer but the first the game goes back to the menu, but in a
@@ -1350,18 +1350,18 @@ void victory_movie(rc::Cpu& c, gaddr<void> screen, uint8_t race) {
 // else none (-1). The game ends with it where
 // it had not; where the game goes on the screen player is out of it
 // (check_elimination, forced) and it has no end kind again.
-void retire(Cpu& c, gaddr<void> screen) {
+void retire(Cpu& c, MainScreen screen) {
 	constexpr uint32_t depth = retire_depth;
 	const Game game = the_game(c);
-	const uint32_t popup = civ3::Frame(c).local<civ3::GamePopup>(retire_popup_at).addr;
+	const civ3::GamePopup popup = civ3::Frame(c).local<civ3::GamePopup>(retire_popup_at);
 	construct_popup(c, depth, popup);
 	// Retirement explicitly calls the base class's slot, even after the
 	// constructor has installed the game popup's overriding table.
 	using ScriptText = uint32_t(civ3::Popup, gaddr<const char>, gaddr<const char>, int32_t, uint32_t, uint32_t, uint32_t);
 	const auto base_text = civ3::class_method<ScriptText>(c, CIV3_VTABLE(popup_vtable), civ3::Popup::text_slot);
-	base_text.at(c, depth, civ3::Popup(c, popup), civ3::script_path(c).addr,
+	base_text.at(c, depth, popup.popup(), civ3::script_path(c).ptr(),
 	             ::source_literals::str_really_retire.ptr(), -1, 0u, 0u, 0u);
-	if (show(c, depth, popup) != 0) {
+	if (show(c, depth, popup.popup()) != 0) {
 		Field<uint8_t> back = civ3::net::net_globals::back_to_menu(c);
 		Field<int32_t> quit = civ3::quit_game(c);
 		back = 1;
@@ -1385,7 +1385,7 @@ void retire(Cpu& c, gaddr<void> screen) {
 			winner = k;
 		}
 		civ3::direct_at<civ3::engine::timer_stop>(c, depth,
-			civ3::EngineTimer(c, civ3::MainScreen(c, screen.addr).turn_timer().addr));
+			screen.turn_timer());
 		stop_map_music(c, depth);
 		const int32_t was = game.end_kind();
 		game.end_kind() = Game::end_retirement;
@@ -1395,7 +1395,7 @@ void retire(Cpu& c, gaddr<void> screen) {
 			direct_at<victory::end>(c, depth, int32_t{Game::end_retirement}, winner);
 		}
 		if (quit == 0) {
-			civ3::MainScreen(c, screen.addr).turn_waiting() = 0;
+			screen.turn_waiting() = 0;
 			direct_at<players::check_elimination>(c, depth, player_at(c, screen_player(c)), -1, 0, true);
 			game.end_kind() = Game::end_none;
 		}
@@ -1417,7 +1417,7 @@ bool in_close_box(Cpu& c, uint32_t depth, civ3::VictoryScreen self, civ3::UiRect
 	rect.top() = top;
 	rect.right() = left + 0x2a;
 	rect.bottom() = top + 0x2a;
-	return civ3::platform_at<platform::rect::contains>(c, depth, rect.addr, u32(x), u32(y)) != 0;
+	return civ3::platform_at<platform::rect::contains>(c, depth, rect, u32(x), u32(y)) != 0;
 }
 
 } // namespace
@@ -1430,7 +1430,7 @@ void screen_mouse_move(rc::Cpu& c, VictoryScreen self, int32_t x, int32_t y) {
 	if (in_close_box(c, depth, self, Frame(c).local<UiRect>(0x10), x, y)) {
 		if (self.hovered() == VictoryScreen::close_box) return;
 		if (civ3::direct_at<civ3::engine::feedback_on>(c, depth)) civ3::direct_at<civ3::engine::feedback_play>(c, depth,
-			::civ3::source_literals::str_mouseoverleft.ptr().addr);
+			::civ3::source_literals::str_mouseoverleft.ptr());
 		self.hovered() = VictoryScreen::close_box;
 	} else {
 		if (self.hovered() == -1) return;
@@ -1467,13 +1467,13 @@ CIV3_ADAPTER(victory_screen_destruct, civ3::game::victory_screen_destruct);
 
 civ3::VictoryScreen civ3::game::victory_screen_delete(rc::Cpu& c, VictoryScreen self, uint32_t flags) {
 	direct_at<victory_screen_destruct>(c, 4, self);
-	if (flags & 1) direct_at<crt::operator_delete>(c, 4, gaddr<void>(self.addr));
+	if (flags & 1) direct_at<crt::operator_delete>(c, 4, self.ptr());
 	return self;
 }
 CIV3_ADAPTER(victory_screen_delete, civ3::game::victory_screen_delete);
 
 civ3::VictoryScreen civ3::game::victory_screen_part_delete(rc::Cpu& c, Surface surface, uint32_t flags) {
-	return direct<victory_screen_delete>(c, VictoryScreen(c, Form::from_surface(surface).addr), flags);
+	return direct<victory_screen_delete>(c, Form::from_surface(surface).as<VictoryScreen>(), flags);
 }
 CIV3_ADAPTER(victory_screen_part_delete, civ3::game::victory_screen_part_delete);
 
@@ -1490,7 +1490,7 @@ void civ3::game::victory_status_reset(rc::Cpu& c, VictoryStatus self) {
 	const Picker picker = self.pickers()[0].picker();
 	const ListBox list = picker.drop().box();
 	direct<ui::list_part_prepare>(c, list.base());
-	civ3::direct<civ3::ui::picker_field_refresh>(c, civ3::Picker(c, picker.addr));
+	civ3::direct<civ3::ui::picker_field_refresh>(c, picker);
 	direct<engine::sprite_release>(c, self.histograph_art());
 	direct<engine::sprite_release>(c, self.status_art());
 	self.scroll() = 0;

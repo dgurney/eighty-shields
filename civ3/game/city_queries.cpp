@@ -102,11 +102,11 @@ Tile tile_there(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
 // table with buckets.
 bool owner_auto_has(Cpu& c, const City& city, int32_t key) {
 	const PlayerHash h = owner_hash(c, city);
-	if (!h.buckets()) return false;
+	if (!h.buckets().get()) return false;
 	const uint32_t start = h.bucket_for(c, key);
-	const uint32_t buckets = h.buckets();
+	const civ3::Bytes buckets(c, h.buckets().get());
 	const auto key_at = [&](uint32_t i) {
-		return civ3::PlayerHashBucket(c, buckets + i * PlayerHash::bucket_size).key().get();
+		return buckets.at<civ3::PlayerHashBucket>(i * PlayerHash::bucket_size).key().get();
 	};
 	if (key_at(start) == key) return true;
 	const int32_t count = h.bucket_count();
@@ -171,7 +171,7 @@ int32_t wrapped(int32_t v, int32_t size, bool wraps) {
 // What an improvement costs the city's owner.
 int32_t improvement_cost(Cpu& c, const City& city, int32_t b) {
 	return civ3::direct<civ3::players::improvement_cost>(c,
-		civ3::Player(c, owner(c, city).addr), b, false);
+		owner(c, city), b, false);
 }
 int32_t quotient(Cpu& c, int32_t a, int32_t b, const char* fn) {
 	if (b == 0 || (a == INT32_MIN && b == -1)) civ3::divide_error(c, fn);
@@ -223,10 +223,10 @@ void set(rc::Cpu&, Bitmap bits, int32_t i, bool on) {
 	bits.bits()[at] = static_cast<uint8_t>(on ? bits.bits()[at] | mask : bits.bits()[at] & ~mask);
 }
 
-void init(rc::Cpu& c, Bitmap bits, int32_t count, bool clear) {
+void init(rc::Cpu&, Bitmap bits, int32_t count, bool clear) {
 	bits.bit_count() = count;
 	bits.byte_count() = static_cast<int32_t>(u32(count) + 7) / 8;
-	if (clear) civ3::Bytes(c, bits.bits().addr).fill(0, sizeof(Bitmap::Layout::bits));
+	if (clear) civ3::bytes_of(bits.bits()).fill(0, sizeof(Bitmap::Layout::bits));
 }
 
 } // namespace civ3::bitmap
@@ -267,7 +267,7 @@ bool has_resource(rc::Cpu& c, City city, int32_t r) {
 	if (direct<players::imports_resource>(c, owner(c, city), r)) return true;
 	const int32_t id = civ3::player(c, city.owner()).id();
 	if (!(the_game(c).player_bits() & 1u << (id & 31)) || !own()) return false;
-	civ3::direct_at<civ3::players::count_resource_offers>(c, 0, civ3::Player(c, owner(c, city).addr), r);
+	civ3::direct_at<civ3::players::count_resource_offers>(c, 0, owner(c, city), r);
 	return false;
 }
 
@@ -275,7 +275,7 @@ bool can_trade_via_air(rc::Cpu& c, City city) { return count_with(c, city, Build
 bool can_trade_via_water(rc::Cpu& c, City city) { return count_with(c, city, Building::allows_water_trade) > 0; }
 
 int32_t improvement_maintenance(rc::Cpu& c, City city, int32_t b) {
-	if (direct<hash_table::look_up>(c, owner_hash(c, city), b, gaddr<int32_t>(0))) return 0;
+	if (direct<hash_table::look_up>(c, owner_hash(c, city), b, gaddr<int32_t>(nullptr))) return 0;
 	if (owner_auto_has(c, city, landmass_key(c, 0, city, b))) return 0;
 	if (direct<players::count_wonders_with_flag>(c, owner(c, city), pays_trade_maintenance, City{c, 0}) > 0 &&
 	    (building(c, b).characteristics() & Building::commercial))
@@ -302,7 +302,7 @@ bool controls_tile(rc::Cpu& c, City city, int32_t n, bool consider_enemies) {
 	const int32_t x = direct_at<map::wrap_x>(c, depth, map, plus(city.x(), dx));
 	const int32_t y = wrapped(plus(city.y(), dy), map.height(), map.wrap_flags() & Map::wraps_y);
 	if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) return false;
-	if (static_cast<uint8_t>(::civ3::Tile(c, tile_there(c, depth, x, y).addr).get_territory(c)) != city.owner())
+	if (static_cast<uint8_t>(tile_there(c, depth, x, y).get_territory(c)) != city.owner())
 		return false;
 	if (!consider_enemies || !direct_at<map::in_bounds>(c, depth, map, x, y)) return true;
 	const units::Stack s{c, civ3::Frame(c).arg<int32_t>(0).ptr()};
@@ -399,11 +399,11 @@ bool can_build_improvement(rc::Cpu& c, City city, int32_t b, uint32_t strict) {
 				const int32_t y = wrapped(plus(city.y(), dy), map.height(),
 				                          map.wrap_flags() & Map::wraps_y);
 				if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
-				if (static_cast<uint8_t>(::civ3::Tile(c, tile_there(c, depth, x, y).addr).get_territory(c)) != city.owner())
+				if (static_cast<uint8_t>(tile_there(c, depth, x, y).get_territory(c)) != city.owner())
 					continue;
 				const Tile t = tile_there(c, depth, x, y);
 				const uint32_t seen = static_cast<uint32_t>(civ3::direct_at<civ3::tile::resource_visible_to>(c, depth,
-					civ3::Tile(c, t.addr), city.owner()));
+					t, city.owner()));
 				if (static_cast<int32_t>(seen) == r) break;
 			}
 		}
@@ -470,14 +470,14 @@ bool can_teleport(rc::Cpu& c, City city, Unit u) {
 	return found;
 }
 
-void count_teleport(rc::Cpu&, City city, uint32_t) { city.teleports() += 1; }
+void count_teleport(rc::Cpu&, City city, Unit) { city.teleports() += 1; }
 
 // The original walks the improvements a second time where the first finds
 // none and it was asked whether one was destroyed, which finds none again;
 // its flag of none destroyed is set only after a second walk that finds
 // one, which none does.
 int32_t naval_bombard_building(rc::Cpu& c, City city, gaddr<uint8_t> none_destroyed) {
-	if (none_destroyed.addr) deref(c, none_destroyed).set(0);
+	if (none_destroyed) deref(c, none_destroyed).set(0);
 	int32_t best = 0, chosen = 0;
 	for (int32_t pass = 0;; ++pass) {
 		each_working(c, city, false, [&](int32_t k, const Building& b) {
@@ -495,7 +495,7 @@ int32_t naval_bombard_building(rc::Cpu& c, City city, gaddr<uint8_t> none_destro
 			}
 			return chosen;
 		}
-		if (!none_destroyed.addr || pass == 1) return -1;
+		if (!none_destroyed || pass == 1) return -1;
 	}
 }
 
@@ -505,7 +505,7 @@ int32_t naval_bombard_building(rc::Cpu& c, City city, gaddr<uint8_t> none_destro
 // second takes in the improvements it gets everywhere: one found there is
 // not destroyed, the flag set.
 int32_t bombard_building(rc::Cpu& c, City city, gaddr<uint8_t> none_destroyed) {
-	if (none_destroyed.addr) deref(c, none_destroyed).set(0);
+	if (none_destroyed) deref(c, none_destroyed).set(0);
 	int32_t best = -1, chosen = -1;
 	for (int32_t pass = 0;; ++pass) {
 		const int32_t size = city.population().size();
@@ -522,12 +522,12 @@ int32_t bombard_building(rc::Cpu& c, City city, gaddr<uint8_t> none_destroyed) {
 		if (best != -1) {
 			if (pass == 0) {
 				direct<add_or_remove_improvement>(c, city, chosen, 0u, 0u);
-			} else if (none_destroyed.addr) {
+			} else if (none_destroyed) {
 				deref(c, none_destroyed).set(1);
 			}
 			return chosen;
 		}
-		if (!none_destroyed.addr || pass == 1) return chosen;
+		if (!none_destroyed || pass == 1) return chosen;
 	}
 }
 
@@ -600,7 +600,7 @@ uint8_t can_conduct_espionage(rc::Cpu& c, City city) {
 // espionage of kind 1 can act, the embassy's; for another's capital, the
 // spy's where the screen's player has one there, the capital's, and the
 // embassy's where it has one and is at peace with the owner.
-void draw_hud_icon(rc::Cpu& c, City city, uint32_t surface, int32_t x, int32_t y) {
+void draw_hud_icon(rc::Cpu& c, City city, Surface surface, int32_t x, int32_t y) {
 	constexpr int32_t spy_icon = 0, capital_icon = 1, embassy_icon = 2;
 	for (uint32_t k = 0; k < 9; ++k) city.hud_icons()[k] = -1;
 	city.hud_drawn() = 0;
@@ -625,7 +625,7 @@ void draw_hud_icon(rc::Cpu& c, City city, uint32_t surface, int32_t x, int32_t y
 	}
 	for (int32_t i = 0; i < n; ++i) {
 		civ3::direct<civ3::engine::sprite_draw>(c,
-			the_city_icons(c)[u32(icons[i])], civ3::Surface(c, surface),
+			the_city_icons(c)[u32(icons[i])], surface,
 			u32(x), u32(y), civ3::Palette(c, 0));
 		city.hud_icons()[u32(3 * i)] = icons[i];
 		city.hud_icons()[u32(3 * i + 1)] = x;
@@ -648,7 +648,7 @@ int32_t hud_icon_at(rc::Cpu&, City city, int32_t x, int32_t y, uint32_t) {
 	return -1;
 }
 
-void draw_framed(rc::Cpu& c, City city, uint32_t surface, int32_t x, int32_t y, uint32_t, uint32_t a5, uint32_t a6,
+void draw_framed(rc::Cpu& c, City city, Surface surface, int32_t x, int32_t y, uint32_t, uint32_t a5, uint32_t a6,
                  int32_t shift) {
 	constexpr uint32_t depth = 8;
 	const auto sizes = [&](uint32_t k) { return civ3::the_scenario(c).rules().city_level_max_size()[k].get(); };
@@ -661,7 +661,7 @@ void draw_framed(rc::Cpu& c, City city, uint32_t surface, int32_t x, int32_t y, 
 	const int32_t group = civ3::the_scenario(c).civilizations()[u32(owner.race())].culture_group();
 	const Sprite sprite = the_city_sprites(c)[u32((owner.era() + level * 4) * 5 + group)];
 	const uint32_t width_shift = u32(shift) & 31;
-	direct_at<engine::sprite_draw_scaled>(c, depth, sprite, Surface(c, surface),
+	direct_at<engine::sprite_draw_scaled>(c, depth, sprite, surface,
 	                                     u32(x - (sprite.width().get() >> width_shift)),
 	                                     u32(y - (sprite.height().get() >> width_shift)), a5, a6, u32(shift), Palette(c, 0));
 	// The map's zoom asked twice, its answer unread.
@@ -706,7 +706,7 @@ bool can_take_outside_shields(rc::Cpu& c, City city, int32_t) {
 int32_t tourism(rc::Cpu& c, City city, int32_t b) {
 	if (!(building(c, b).wonder_flags() & Building::draws_tourists)) return 0;
 	const auto age = civ3::direct_at<civ3::game::city_building_age>(c, 0,
-		civ3::CityBuildings(c, city.buildings().addr), u32(b));
+		city.buildings(), u32(b));
 	if (age <= 1000) return 0;
 	if (age < 1500) return 2;
 	if (age < 1750) return 4;
@@ -776,7 +776,7 @@ int32_t air_defence(rc::Cpu& c, City city) {
 bool reaches_capital(rc::Cpu& c, City city) {
 	const int32_t capital = civ3::player(c, city.owner()).capital();
 	if (capital == -1) return false;
-	const City cap{c, the_city_list(c).object(capital)};
+	const City cap{c, the_city_list(c).object(capital).as<City>()};
 	return direct<trade_net::connected>(c, civ3::the_trade_net(c), city, cap, int32_t{city.owner()});
 }
 
@@ -792,8 +792,8 @@ bool on_sea(rc::Cpu& c, City city, int32_t sea) {
 	for (int32_t n = 1; n < 9; ++n) {
 		const auto [x, y] = around(c, depth, dx, dy, n, city);
 		if (!on_map(c, x, y)) continue;
-		if (!static_cast<uint8_t>(::civ3::Tile(c, tile_there(c, depth, x, y).addr).is_water(c))) continue;
-		if (static_cast<int16_t>(::civ3::Tile(c, tile_there(c, depth, x, y).addr).get_landmass(c)) == sea) return true;
+		if (!static_cast<uint8_t>(tile_there(c, depth, x, y).is_water(c))) continue;
+		if (static_cast<int16_t>(tile_there(c, depth, x, y).get_landmass(c)) == sea) return true;
 	}
 	return false;
 }
@@ -829,7 +829,7 @@ int32_t building_points(rc::Cpu& c, Culture self, int32_t b, City city) {
 	if (has && city.buildings().entries()[u32(b)].civ() != self.owner()) return 0;
 	int32_t points = building(c, b).culture();
 	if (has && civ3::direct_at<civ3::game::city_building_age>(c, 0,
-		civ3::CityBuildings(c, city.buildings().addr), u32(b)) >= 1000)
+		city.buildings(), u32(b)) >= 1000)
 		points = plus(points, points);
 	if (civ3::player(c, self.owner()).mobilized() == 1)
 		points = plus(points, 1) / 2;
@@ -841,15 +841,17 @@ int32_t building_points(rc::Cpu& c, Culture self, int32_t b, City city) {
 namespace civ3::hash_table {
 
 bool look_up(rc::Cpu& c, PlayerHash h, int32_t key, gaddr<int32_t> value) {
-	if (!h.buckets()) return false;
+	if (!h.buckets().get()) return false;
 	const uint32_t start = h.bucket_for(c, key);
-	const auto bucket = [&](uint32_t i) { return PlayerHashBucket(c, h.buckets() + i * PlayerHash::bucket_size); };
+	const auto bucket = [&](uint32_t i) {
+		return civ3::Bytes(c, h.buckets().get()).at<PlayerHashBucket>(i * PlayerHash::bucket_size);
+	};
 	uint32_t i = start;
 	while (bucket(i).key() != key) {
 		i = static_cast<int32_t>(i + 1) < h.bucket_count() ? i + 1 : 0;
 		if (i == start) return false;
 	}
-	if (value.addr) deref(c, value).set(static_cast<int32_t>(bucket(i).value()));
+	if (value) deref(c, value).set(static_cast<int32_t>(bucket(i).value()));
 	return true;
 }
 
@@ -863,8 +865,8 @@ int32_t building_defence_bonus_at(rc::Cpu& c, int32_t x, int32_t y, int32_t play
 	int32_t bonus = 0;
 	bool of_tile = true;
 	if (direct<in_bounds>(c, the_map(c), x, y)) {
-		const auto id = static_cast<int16_t>(::civ3::Tile(c, tile_there(c, 0, x, y).addr).get_city(c));
-		const City city{c, direct<id_list::object>(c, the_city_list(c), int32_t{id})};
+		const auto id = static_cast<int16_t>(tile_there(c, 0, x, y).get_city(c));
+		const City city(c, direct<id_list::object>(c, the_city_list(c), int32_t{id}).as<City>());
 		if (city) {
 			of_tile = false;
 			if (direct<cities::resisting_citizens>(c, city, -1) <= 0) {
@@ -897,7 +899,7 @@ int32_t civ3::game::city_building_age(rc::Cpu& c, CityBuildings buildings, uint3
 	const int32_t turn = civ3::the_game(c).turn();
 	const civ3::Date now = civ3::Frame(c).local<civ3::Date>(0x7c);
 	civ3::direct_at<civ3::engine::dataio_construct>(c, depth, now.io());
-	now.io().vtable() = CIV3_VTABLE(date_vtable).addr;
+	now.io().vtable() = CIV3_VTABLE(date_vtable);
 	civ3::direct_at<civ3::date::construct>(c, depth, now);
 	civ3::direct_at<civ3::date::set_turn>(c, depth, now, turn);
 	const int32_t year = now.year() == 0 ? 1 : now.year();

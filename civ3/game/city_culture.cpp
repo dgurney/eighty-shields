@@ -58,7 +58,7 @@ Building building(const Cpu& c, int32_t b) {
 // of the first difficulty].
 int32_t points(Cpu& c, const City& city, int32_t b) {
 	return civ3::direct_at<civ3::culture::building_points>(c, 0,
-		civ3::player(c, city.owner()).culture(), b, civ3::City(c, city.addr));
+		civ3::player(c, city.owner()).culture(), b, city);
 }
 
 // Whether a building it has earns culture: not obsolete for its owner, or a
@@ -104,9 +104,9 @@ void update_culture(rc::Cpu& c, City city) {
 	if (gov.xenophobic()) {
 		const uint32_t race = u32(civ3::player(c, city.owner()).race());
 		const int32_t natives = civ3::direct_at<civ3::cities::count_citizens_of_race>(c, 0,
-			civ3::City(c, city.addr), static_cast<int32_t>(race));
+			city, static_cast<int32_t>(race));
 		const int32_t citizens = civ3::direct<civ3::cities::citizen_count>(c,
-			civ3::City(c, city.addr));
+			city);
 		if (citizens > 0) {
 			const double share = static_cast<double>(natives) / static_cast<double>(citizens);
 			if (share < static_cast<double>(::civ3::source_literals::float_0_51.get())) return;
@@ -119,7 +119,7 @@ void update_culture(rc::Cpu& c, City city) {
 		city.buildings().entries()[u32(b)].culture() = plus(earned, culture);
 	}
 	city.culture()[city.owner()] = positive(plus(city.culture()[city.owner()], city.culture_income()));
-	civ3::direct_at<civ3::cities::recompute_cultural_level>(c, 0, civ3::City(c, city.addr), false, false, false);
+	civ3::direct_at<civ3::cities::recompute_cultural_level>(c, 0, city, false, false, false);
 }
 
 // Its cultural level, by its owner's culture in it: 1, and one more for
@@ -136,7 +136,7 @@ void recompute_cultural_level(rc::Cpu& c, City city, bool force, bool quiet, boo
 	// The players' flag that the screen's player has seen the borders' popup.
 	constexpr uint32_t borders_told = 8;
 	constexpr int32_t most_levels = 6;
-	const uint32_t popup = civ3::direct_at<civ3::ui::get_popup_form>(c, depth).addr;
+	const Popup popup(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
 	const int32_t factor = civ3::the_scenario(c).rules().border_factor();
 	int32_t level = 1;
 	for (int32_t needed = factor; level < most_levels; ++level, needed = static_cast<int32_t>(static_cast<uint32_t>(needed) * static_cast<uint32_t>(factor)))
@@ -152,7 +152,7 @@ void recompute_cultural_level(rc::Cpu& c, City city, bool force, bool quiet, boo
 	}
 	if (old <= 2 && level <= 2) city.assign_citizens_at(c, depth, 1);
 	const int32_t screen = civ3::the_main_screen(c).screen_player();
-	const auto message = [&](uint32_t key) {
+	const auto message = [&](gaddr<const char> key) {
 		civ3::direct_at<civ3::ui::main_screen_map_message>(c, depth, civ3::the_main_screen(c),
 			static_cast<int32_t>(x), static_cast<int32_t>(y), key, 1);
 	};
@@ -160,25 +160,25 @@ void recompute_cultural_level(rc::Cpu& c, City city, bool force, bool quiet, boo
 		if (level > old) {
 			Field<uint32_t> flags = civ3::player(c, screen).flags();
 			if ((flags & borders_told) || static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth))) {
-				message(::source_literals::str_culture_border.ptr().addr);
+				message(::source_literals::str_culture_border.ptr());
 			} else {
 				const uint8_t own = city.owner();
 				const int32_t government = civ3::player(c, own).government();
 				const int32_t gender = direct_at<civ3::players::leader_gender>(c, depth + 8, player(c, own));
-				const uint32_t title = civ3::direct_at<civ3::biq::government::leader_title>(c, depth,
-					civ3::biq::government::leader_title_receiver(c).addr, government, static_cast<int32_t>(gender)).addr;
+				const gaddr<char> title = civ3::direct_at<civ3::biq::government::leader_title>(c, depth,
+					civ3::biq::government::leader_title_receiver(c).ptr(), government, static_cast<int32_t>(gender));
 				civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, title, static_cast<int32_t>(none),
 					static_cast<int32_t>(none));
-				civ3::direct_at<civ3::engine::text_param_string>(c, depth, 1, city.name().addr,
+				civ3::direct_at<civ3::engine::text_param_string>(c, depth, 1, city.name().ptr(),
 					static_cast<int32_t>(none), static_cast<int32_t>(none));
 				// The popup's flag of a network game, which it is not here.
 				const uint32_t networked = static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) ? 0x4000u : 0u;
-				civ3::Popup(c, popup).set_script_text_at(c, depth, civ3::gaddr<const char>(civ3::script_path(c).addr), ::source_literals::str_culture_border_verbose.ptr(), -1, 0, networked, 0);
-				civ3::direct_at<civ3::ui::popup_show>(c, depth, civ3::Popup(c, popup), 0, 0);
+				popup.set_script_text_at(c, depth, civ3::script_path(c).ptr().as<const char>(), ::source_literals::str_culture_border_verbose.ptr(), -1, 0, networked, 0);
+				civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0);
 				flags |= borders_told;
 			}
 		} else {
-			message(::source_literals::str_culture_border_over.ptr().addr);
+			message(::source_literals::str_culture_border_over.ptr());
 		}
 	}
 	const int32_t reach = level > old ? level : old;

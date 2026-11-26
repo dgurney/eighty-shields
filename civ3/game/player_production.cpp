@@ -136,7 +136,7 @@ int16_t units_of_class(const Cpu& c, const Player& p, int32_t unit_class) {
 template <class F> int32_t sum_cities(Cpu& c, const Player& p, F field) {
 	int32_t sum = 0;
 	for (int32_t i = 0; i <= civ3::the_city_list(c).last(); ++i) {
-		const City city{c, civ3::direct_at<civ3::id_list::object>(c, depth, civ3::the_city_list(c), i)};
+		const City city{c, civ3::direct_at<civ3::id_list::object>(c, depth, civ3::the_city_list(c), i).as<City>()};
 		if (city && int32_t{city.owner()} == p.id()) sum = plus(sum, field(city));
 	}
 	return sum;
@@ -152,9 +152,9 @@ Tile camp_tile(Cpu& c, int32_t y, uint32_t half_x) {
 // A barbarian unit of the type at (x, y), of the camp's tribe, made a
 // conscript.
 void spawn(Cpu& c, const Player& p, int32_t type, int32_t x, int32_t y, const Tile& camp) {
-	const auto tribe = static_cast<int16_t>(::civ3::Tile(c, camp.addr).get_barbarian_tribe_at(c, depth));
-	const civ3::Unit u{c, civ3::direct_at<civ3::players::spawn_unit>(c, depth, civ3::Player(c, p.addr), type, x,
-		y, int32_t{tribe}, static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none)).addr};
+	const auto tribe = static_cast<int16_t>(camp.get_barbarian_tribe_at(c, depth));
+	const civ3::Unit u = civ3::direct_at<civ3::players::spawn_unit>(c, depth, p, type, x,
+		y, int32_t{tribe}, static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 	if (u) u.experience() = 0;
 }
 
@@ -175,7 +175,7 @@ void barbarians(Cpu& c, const Player& p) {
 		const int32_t y = quotient(c, i & 0xFFFF, half);
 		const int32_t x = plus(y & 1, times(remainder(c, i & 0xFFFF, half), 2));
 		const uint32_t half_x = (u32(x) & 0xFFFF) >> 1;
-		if (!static_cast<uint8_t>(::civ3::Tile(c, camp_tile(c, y, half_x).addr).has_camp_at(c, depth, 0)))
+		if (!static_cast<uint8_t>(camp_tile(c, y, half_x).has_camp_at(c, depth, 0)))
 			continue;
 		++camps;
 		const int32_t activity = map.world().barbarian_activity();
@@ -192,7 +192,7 @@ void barbarians(Cpu& c, const Player& p) {
 		const int32_t cx = x & 0xFFFF, cy = y & 0xFFFF;
 		const civ3::Local<int32_t> direction = frame.local<int32_t>(direction_at);
 		if (!civ3::direct_at<civ3::map::sea_direction>(c, depth,
-			map, cx, cy, p.id(), direction.ptr(), 0) ||
+			map, cx, cy, p.id(), direction.ptr(), nullptr) ||
 		    direction == 0)
 			continue;
 		const civ3::Local<int32_t> dx = frame.local<int32_t>(dx_at);
@@ -294,12 +294,12 @@ void do_production_phase(rc::Cpu& c, Player p) {
 	const Game game = the_game(c);
 	if (p.golden_age_end() == game.turn()) {
 		for (int32_t i = 0; i <= the_city_list(c).last(); ++i) {
-			const City city{c, direct_at<id_list::object>(c, depth, the_city_list(c), i)};
+			const City city{c, direct_at<id_list::object>(c, depth, the_city_list(c), i).as<City>()};
 			if (city && int32_t{city.owner()} == p.id()) direct_at<cities::recompute_yields_and_happiness>(c, depth, city);
 		}
 		if (p.id() == screen_player(c))
-			(civ3::direct_at<civ3::ui::main_gui_show_notice>(c, depth, civ3::MainGui(c, civ3::the_main_gui(c).addr),
-				::source_literals::str_summary_end_golden_age.ptr().addr, nullptr), civ3::previous_result(c));
+			(civ3::direct_at<civ3::ui::main_gui_show_notice>(c, depth, civ3::the_main_gui(c),
+				::source_literals::str_summary_end_golden_age.ptr(), nullptr), civ3::previous_result(c));
 	}
 	if (human(c, p.id())) {
 		for (int32_t t = 0; t < civ3::the_scenario(c).unit_type_count(); ++t) {
@@ -351,7 +351,7 @@ void do_production_phase(rc::Cpu& c, Player p) {
 		direct_at<pay_unit_maintenance>(c, depth, p);
 	}
 
-	civ3::direct_at<civ3::players::advance_research>(c, depth, civ3::Player(c, p.addr));
+	civ3::direct_at<civ3::players::advance_research>(c, depth, p);
 	if (!(multiplayer(c) && net::game_type(c) == game_type_2))
 		direct_at<players::update_cities_and_units>(c, depth, p);
 	if (p.government() == the_scenario(c).transition_government()) {
@@ -361,7 +361,7 @@ void do_production_phase(rc::Cpu& c, Player p) {
 	           direct_at<players::war_weariness>(c, depth, p) > revolt_weariness) {
 		direct_at<players::start_revolution>(c, depth, p);
 	}
-	civ3::direct_at<civ3::culture::add_turn>(c, depth, civ3::Culture(c, p.culture().addr));
+	civ3::direct_at<civ3::culture::add_turn>(c, depth, p.culture());
 	direct_at<players::update_war_weariness>(c, depth, p);
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		if (!(game.player_bits() & bit(player(c, u32(q)).id()))) continue;
@@ -384,8 +384,8 @@ void do_production_phase(rc::Cpu& c, Player p) {
 		palace_popup(c, palace);
 	}
 	if (p.id() == screen_player(c) && treasury_falls(c, p))
-		(civ3::direct_at<civ3::ui::main_gui_show_notice>(c, depth, civ3::MainGui(c, civ3::the_main_gui(c).addr),
-			::source_literals::str_summary_low_treasury.ptr().addr, nullptr), civ3::previous_result(c));
+		(civ3::direct_at<civ3::ui::main_gui_show_notice>(c, depth, civ3::the_main_gui(c),
+			::source_literals::str_summary_low_treasury.ptr(), nullptr), civ3::previous_result(c));
 }
 
 } // namespace civ3::players

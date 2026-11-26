@@ -15,7 +15,7 @@ using civ3::biq::Citizen;
 } // namespace
 
 // The constructor: not the default, no names, no tech, no effects.
-uint32_t civ3::biq::citizen::construct(rc::Cpu&, Citizen z) {
+civ3::biq::Citizen civ3::biq::citizen::construct(rc::Cpu&, Citizen z) {
 	z.unread() = 0;
 	z.is_default() = 0;
 	z.name() = "";
@@ -27,18 +27,18 @@ uint32_t civ3::biq::citizen::construct(rc::Cpu&, Citizen z) {
 	z.required_tech() = -1;
 	z.corruption() = 0;
 	z.construction() = 0;
-	return z.addr;
+	return z;
 }
 
 // read(file): the record, and the rest skipped. Returns fseek's result.
 int32_t civ3::biq::citizen::read(rc::Cpu& c, Citizen z, gaddr<CrtFile> file) {
-	civ3::biq::RecordReader r(c, file, z.unread().addr);
+	civ3::biq::RecordReader r(c, file, z.unread().ptr());
 	r.read_length();
-	r.field(z.is_default().addr, 4);
-	r.field(z.name().addr, 0x20) && r.field(z.civilopedia().addr, 0x20) && r.field(z.plural().addr, 0x20);
-	r.field(z.required_tech().addr, 4);
-	r.field(z.luxury().addr, 0xc);
-	r.field(z.corruption().addr, 4) && r.field(z.construction().addr, 4);
+	r.field(z.is_default().ptr(), 4);
+	r.field(z.name().ptr(), 0x20) && r.field(z.civilopedia().ptr(), 0x20) && r.field(z.plural().ptr(), 0x20);
+	r.field(z.required_tech().ptr(), 4);
+	r.field(z.luxury().ptr(), 0xc);
+	r.field(z.corruption().ptr(), 4) && r.field(z.construction().ptr(), 4);
 	return r.finish();
 }
 
@@ -58,7 +58,7 @@ CIV3_ADAPTER(scenario_resize_citizens, civ3::biq::resize_citizens);
 int32_t civ3::biq::citizen::write(rc::Cpu& c, Citizen z, gaddr<CrtFile> file) {
 	RecordWriter w(c, file);
 	w.fields(z.is_default(), z.name(), z.civilopedia(), z.plural(), z.required_tech());
-	w.field(z.luxury().addr, 0xc);
+	w.field(z.luxury().ptr(), 0xc);
 	w.fields(z.corruption(), z.construction());
 	return w.finish();
 }

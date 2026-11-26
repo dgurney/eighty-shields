@@ -5,12 +5,12 @@
 
 namespace civ3::game {
 
-uint32_t int_list_reset(rc::Cpu& c, civ3::biq::IntList list);
+gaddr<int32_t> int_list_reset(rc::Cpu& c, civ3::biq::IntList list);
 civ3::biq::UnitType unit_type_construct(rc::Cpu& c, civ3::biq::UnitType t);
 uint32_t unit_type_destruct(rc::Cpu& c, civ3::biq::UnitType t);
 uint32_t unit_type_upgrade_actions(rc::Cpu& c, civ3::biq::UnitType t);
 
-uint32_t unit_type_reset(rc::Cpu& c, civ3::biq::UnitType t);
+Word unit_type_reset(rc::Cpu& c, civ3::biq::UnitType t);
 
 } // namespace civ3::game
 

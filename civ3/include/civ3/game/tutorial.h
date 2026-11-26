@@ -30,7 +30,7 @@ struct TutorialLayout {
 	// citizens shows [guess: what the city screen highlights].
 	uint32_t showing[3];               // 0x00c4
 	embed<GamePopup> lesson_popup;    // 0x00d0, its lessons' popup (tutorial_construct, 0x005b05d0)
-	uint32_t texts[4];                 // 0x2784, operator new's blocks of the four texts, or null
+	gaddr<char> texts[4];              // 0x2784, operator new's blocks of the four texts, or null
 };
 static_assert(offsetof(TutorialLayout, on) == 0x1c);
 static_assert(offsetof(TutorialLayout, city_lessons_given) == 0x1d);
@@ -86,7 +86,7 @@ bool city_screen_lessons(rc::Cpu& c, Tutorial self);
 
 // The lessons of the selected unit and their helpers, the popup's slots and
 // the pointers at the city screen (civ3/game/tutorial_lessons.cpp).
-void show_lesson(rc::Cpu& c, Tutorial self, uint32_t lesson_key, uint32_t flags);
+void show_lesson(rc::Cpu& c, Tutorial self, gaddr<const char> lesson_key, uint32_t flags);
 void key_check(rc::Cpu& c, Tutorial self);
 void unit_lessons(rc::Cpu& c, Tutorial self);
 bool city_site_lesson(rc::Cpu& c, Tutorial self, Unit u);
@@ -95,14 +95,14 @@ bool mine_lesson(rc::Cpu& c, Tutorial self, Unit u);
 bool road_lesson(rc::Cpu& c, Tutorial self, Unit u);
 bool luxury_lesson(rc::Cpu& c, Tutorial self, Unit u);
 bool one_city_lesson(rc::Cpu& c, Tutorial self, Unit u);
-void draw_pointer(rc::Cpu& c, Tutorial self, int32_t x1, int32_t y1, int32_t x2, int32_t y2, uint32_t window, uint32_t box);
+void draw_pointer(rc::Cpu& c, Tutorial self, int32_t x1, int32_t y1, int32_t x2, int32_t y2, Window window, Clip box);
 int32_t unit_type_needing(rc::Cpu& c, Tutorial unread, int32_t resource);
 int32_t city_site_kind(rc::Cpu& c, Tutorial self, gaddr<int32_t> site, gaddr<int32_t> other);
 int32_t strategic_resource_near(rc::Cpu& c, Tutorial unread, Unit u);
 int32_t luxury_near(rc::Cpu& c, Tutorial unread, Unit u);
-void popup_close(rc::Cpu& c, uint32_t popup);
-void popup_paint(rc::Cpu& c, uint32_t popup);
-uint32_t popup_part_delete(rc::Cpu& c, uint32_t part, uint32_t flags);
+void popup_close(rc::Cpu& c, Window popup);
+void popup_paint(rc::Cpu& c, Popup popup);
+GamePopup popup_part_delete(rc::Cpu& c, Surface part, uint32_t flags);
 
 } // namespace tutorial
 } // namespace civ3

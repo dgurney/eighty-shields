@@ -104,11 +104,11 @@ bool culture_flip(rc::Cpu& c, City city) {
 		int32_t nationals = 0, resisting = 0;
 		const int32_t race = p.race();
 		for (int32_t i = 0; i <= citizens.last(); ++i) {
-			const Citizen z(c, citizens.object(i));
+			const Citizen z(c, citizens.object(i).as<Citizen>());
 			if (z && z.race() == race) ++nationals;
 		}
 		for (int32_t i = 0; i <= citizens.last(); ++i) {
-			const Citizen z(c, citizens.object(i));
+			const Citizen z(c, citizens.object(i).as<Citizen>());
 			if (z && z.status() && (race == -1 || z.race() == race)) ++resisting;
 		}
 		int32_t territory = 0;

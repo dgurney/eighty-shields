@@ -26,8 +26,8 @@ using rc::Cpu;
 constexpr uint32_t flak_slots = 4;
 
 uint32_t size_of(const IntVector& v) {
-	const uint32_t first = v.first().get();
-	return first ? static_cast<uint32_t>(static_cast<int32_t>(v.last().get() - first) >> 2) : 0;
+	const civ3::gaddr<int32_t> first = v.first().get();
+	return first ? static_cast<uint32_t>(static_cast<int32_t>(v.last().get().as<uint8_t>() - first.as<uint8_t>()) >> 2) : 0;
 }
 
 void destroy(Cpu& c, const IntVector& v) {
@@ -44,7 +44,7 @@ namespace civ3::units {
 IntVector int_vector_construct(rc::Cpu& c, IntVector v, gaddr<const uint8_t> allocator) {
 	(void)allocator;
 	v.allocator() = 0;
-	civ3::dead_stack_copied(c, v.allocator().addr, 1);
+	civ3::dead_stack_copied(c, v.allocator().ptr(), 1);
 	v.first().set(0);
 	v.last().set(0);
 	v.end().set(0);
@@ -67,16 +67,16 @@ uint32_t int_vector_destruct(rc::Cpu& c, IntVector v) {
 IntVector flak_units_construct(rc::Cpu& c, IntVector v) {
 	constexpr uint32_t depth = 0x40;
 	v.allocator() = 0;
-	civ3::dead_stack_copied(c, v.allocator().addr, 1);
+	civ3::dead_stack_copied(c, v.allocator().ptr(), 1);
 	v.first().set(0);
 	v.last().set(0);
 	v.end().set(0);
 	civ3::Local<int32_t> zero = civ3::Frame(c).local<int32_t>(depth);
 	zero = 0;
-	civ3::direct_at<civ3::int_vector::insert>(c, depth, civ3::biq::IntVector(c, v.allocator().addr), 0, flak_slots,
-		zero.addr);
+	civ3::direct_at<civ3::int_vector::insert>(c, depth, civ3::cast<civ3::biq::IntVector>(c, v.allocator()), nullptr, flak_slots,
+		zero.ptr());
 	for (uint32_t i = 0; i < flak_slots; ++i) {
-		if (size_of(v) <= i) civ3::direct_at<civ3::game::vector_out_of_range>(c, depth, v.allocator().addr);
+		if (size_of(v) <= i) civ3::direct_at<civ3::game::vector_out_of_range>(c, depth, v.allocator().ptr());
 		v.first()[i].set(static_cast<int32_t>(0));
 	}
 	return v;

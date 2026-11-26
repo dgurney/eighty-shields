@@ -62,7 +62,7 @@ void append(Cpu& c, const TripleList& l, int32_t kind, int32_t sub, int32_t amou
 	civ3::direct<civ3::triple_list::append>(c, l, kind, sub, amount);
 }
 void prepend(Cpu& c, const TripleList& l, int32_t kind, int32_t sub, int32_t amount) {
-	civ3::direct<civ3::triple_list::prepend>(c, civ3::TripleList(c, l.addr), kind, sub, amount);
+	civ3::direct<civ3::triple_list::prepend>(c, l, kind, sub, amount);
 }
 
 // What the AI makes of the other's value of a deal (players::ai_adjust_value),
@@ -124,7 +124,7 @@ bool ai_offer_pact(rc::Cpu& c, Player p, TripleList theirs, TripleList ours, int
 	gold.set(0);
 	direct<ai_add_gold>(c, p, q, gold.ptr(), have.ptr(), need.ptr(), true, true);
 	if (have.get() < wanted) return false;
-	if (!theirs.addr || !ours.addr) return true;
+	if (!theirs || !ours) return true;
 	empty(c, theirs);
 	empty(c, ours);
 	append(c, ours, item_treaty, pact, 0);
@@ -146,7 +146,7 @@ bool ai_offer_alliance(rc::Cpu& c, Player p, TripleList theirs, TripleList ours,
 	    c, p, q, flag, one, [&](int32_t e) { return direct<can_sign_alliance>(c, p, q, e, false); },
 	    [&](const Player& a, int32_t b, int32_t e) { return direct<alliance_value>(c, a, b, e); });
 	if (k == -1) return false;
-	if (!theirs.addr || !ours.addr || !third.addr) return true;
+	if (!theirs || !ours || !third) return true;
 	empty(c, theirs);
 	empty(c, ours);
 	append(c, ours, item_alliance, k, 0);
@@ -163,7 +163,7 @@ bool ai_offer_embargo(rc::Cpu& c, Player p, TripleList theirs, TripleList ours, 
 	    c, p, q, flag, one, [&](int32_t e) { return direct<can_sign_embargo>(c, p, q, e, false); },
 	    [&](const Player& a, int32_t b, int32_t e) { return direct<embargo_value>(c, a, b, e); });
 	if (k == -1) return false;
-	if (!theirs.addr || !ours.addr || !third.addr) return true;
+	if (!theirs || !ours || !third) return true;
 	empty(c, theirs);
 	empty(c, ours);
 	append(c, ours, item_embargo, k, 0);
@@ -196,8 +196,8 @@ void queue_ai_deal(rc::Cpu& c, Player p, int32_t message, int32_t arg, int32_t f
 	empty(c, kept_ours);
 	empty(c, kept_theirs);
 	const auto copy = [&](const TripleList& from_list, const TripleList& to) {
-		if (!from_list.addr) return;
-		for (civ3::TripleNode n = *from_list.head(); n.addr; n = *n.next())
+		if (!from_list) return;
+		for (civ3::TripleNode n = *from_list.head(); n; n = *n.next())
 			append(c, to, n.item()[0], n.item()[1], n.item()[2]);
 	};
 	copy(ours, kept_ours);
@@ -224,8 +224,8 @@ void ai_greet(rc::Cpu& c, Player p, int32_t from) {
 void ai_propose(rc::Cpu& c, Player p, int32_t from) {
 	if (!p.deal_waiting()[u32(from)] || !player_in_game(c, player_id(c, from))) return;
 	const TripleList kept_theirs = p.hotseat_offers()[u32(from)], kept_ours = p.lists_1ed0()[u32(from)];
-	const uint32_t theirs = kept_theirs.head().get() ? kept_theirs.addr : 0;
-	const uint32_t ours = kept_ours.head().get() ? kept_ours.addr : 0;
+	const TripleList theirs = kept_theirs.head() ? kept_theirs : TripleList::none(c);
+	const TripleList ours = kept_ours.head() ? kept_ours : TripleList::none(c);
 	direct<ui::diplomacy_form_do_diplomacy>(c, civ3::the_diplomacy_form(c), p.deal_message()[u32(from)].get(),
 	                                        p.deal_arg()[u32(from)].get(), p.deal_from()[u32(from)].get(),
 	                                        p.deal_no_audience()[u32(from)].get(), p.deal_meeting()[u32(from)].get(),

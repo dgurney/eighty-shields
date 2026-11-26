@@ -47,7 +47,7 @@ civ3::biq::GameSetup civ3::game::biq_game_setup_construct(rc::Cpu& c, const civ3
 	g.playable_civs() = nullptr;
 	g.civ_alliances() = nullptr;
 	g.fantasy_mode() = 0;
-	civ3::direct<civ3::biq::game_setup::reset>(c, civ3::biq::GameSetup(c, g.addr));
+	civ3::direct<civ3::biq::game_setup::reset>(c, g);
 	return g;
 }
 CIV3_ADAPTER(biq_game_setup_construct, civ3::game::biq_game_setup_construct);
@@ -56,15 +56,15 @@ CIV3_ADAPTER(biq_game_setup_construct, civ3::game::biq_game_setup_construct);
 // civilizations -1 and the alliances 0. Returns what the original leaves:
 // n for a positive n, else 0.
 uint32_t civ3::biq::game_setup::set_playable_civ_count(rc::Cpu& c, GameSetup g, uint32_t n) {
-	if (const uint32_t civs = g.playable_civs().get()) civ3::direct<civ3::crt::operator_delete>(c, civs);
-	if (const uint32_t alliances = g.civ_alliances().get()) civ3::direct<civ3::crt::operator_delete>(c, alliances);
+	if (const gaddr<int32_t> civs = g.playable_civs().get()) civ3::direct<civ3::crt::operator_delete>(c, civs);
+	if (const gaddr<int32_t> alliances = g.civ_alliances().get()) civ3::direct<civ3::crt::operator_delete>(c, alliances);
 	g.playable_civs() = nullptr;
 	g.civ_alliances() = nullptr;
 	g.playable_civ_count() = static_cast<int32_t>(n);
 	if (!n) return 0;
-	g.playable_civs().set(civ3::direct<civ3::crt::operator_new>(c, n << 2).addr);
-	g.civ_alliances().set(
-		civ3::direct<civ3::crt::operator_new>(c, static_cast<uint32_t>(g.playable_civ_count()) << 2).addr);
+	g.playable_civs().set(civ3::direct<civ3::crt::operator_new>(c, n << 2).as<int32_t>());
+	g.civ_alliances().set((
+		civ3::direct<civ3::crt::operator_new>(c, static_cast<uint32_t>(g.playable_civ_count()) << 2)).as<int32_t>());
 	int32_t i = 0;
 	while (i < g.playable_civ_count()) {
 		g.playable_civs()[static_cast<uint32_t>(i)] = -1;
@@ -135,7 +135,7 @@ uint32_t civ3::biq::game_setup::reset(rc::Cpu& c, GameSetup g) {
 	g.unknown_1b90() = -1;
 	g.unknown_1b94() = 0;
 	// An inlined strcpy: the string and its NUL, and nothing after them.
-	Bytes(c, g.scenario_name().addr).strcpy(::source_literals::str_unknown.get());
+	Bytes(c, g.scenario_name().ptr()).strcpy(::source_literals::str_unknown.get());
 	g.retain_culture() = 0;
 	g.eruption_period() = 5000;
 	g.mp_base_time() = 24;
@@ -169,7 +169,7 @@ uint32_t civ3::game::biq_rules_reset(rc::Cpu& c, const civ3::biq::Rules r) {
 	r.hurry_turn_penalty() = clamp(c, 0, 0, 1000);
 	r.love_king_min_population() = clamp(c, 0, 0, 1000);
 	r.border_expansion_multiplier() = clamp(c, 1, 1, 1000000);
-	if (const uint32_t names = r.culture_level_names().get()) civ3::direct<civ3::crt::operator_delete>(c, names);
+	if (const gaddr<civ3::biq::CultureLevelName> names = r.culture_level_names().get()) civ3::direct<civ3::crt::operator_delete>(c, names);
 	r.culture_level_names() = nullptr;
 	r.culture_level_count() = 0;
 	r.forest_shields() = clamp(c, 0, 0, 1000);
@@ -188,11 +188,11 @@ uint32_t civ3::game::biq_rules_reset(rc::Cpu& c, const civ3::biq::Rules r) {
 	r.default_money_resource() = -1;
 	r.shield_value_in_gold() = clamp(c, 1, 1, 1000);
 	r.citizen_value_in_shields() = 1;
-	if (const uint32_t parts = r.spaceship_parts().get()) civ3::direct<civ3::crt::operator_delete>(c, parts);
+	if (const gaddr<int32_t> parts = r.spaceship_parts().get()) civ3::direct<civ3::crt::operator_delete>(c, parts);
 	r.spaceship_parts() = nullptr;
 	r.spaceship_part_count() = clamp(c, 0, 0, Rules::max_spaceship_part_count);
 	if (const uint32_t n = static_cast<uint32_t>(r.spaceship_part_count().get()))
-		r.spaceship_parts().set(civ3::direct<civ3::crt::operator_new>(c, n << 2).addr);
+		r.spaceship_parts().set(civ3::direct<civ3::crt::operator_new>(c, n << 2).as<int32_t>());
 	const int32_t cost = clamp(c, 1, 1, 1000);
 	r.upgrade_cost() = 1;
 	r.border_factor() = 1;
@@ -210,12 +210,12 @@ CIV3_ADAPTER(biq_rules_reset, civ3::game::biq_rules_reset);
 // spaceship parts.
 uint32_t civ3::game::biq_rules_destruct(rc::Cpu& c, const civ3::biq::Rules r) {
 	r.vtable() = CIV3_VTABLE(rules_vtable);
-	if (const uint32_t names = r.culture_level_names().get()) civ3::direct<civ3::crt::operator_delete>(c, names);
+	if (const gaddr<civ3::biq::CultureLevelName> names = r.culture_level_names().get()) civ3::direct<civ3::crt::operator_delete>(c, names);
 	r.culture_level_names() = nullptr;
 	r.culture_level_count() = 0;
-	uint32_t result = r.spaceship_parts().get();
-	if (result) {
-		civ3::direct<civ3::crt::operator_delete>(c, result);
+	uint32_t result = 0;
+	if (const gaddr<int32_t> parts = r.spaceship_parts().get()) {
+		civ3::direct<civ3::crt::operator_delete>(c, parts);
 		result = civ3::previous_result(c);
 	}
 	r.spaceship_parts() = nullptr;
@@ -228,13 +228,13 @@ CIV3_ADAPTER(biq_rules_destruct, civ3::game::biq_rules_destruct);
 // the object deleted if bit 0 is set. Returns the object.
 civ3::biq::Rules civ3::game::biq_rules_scalar_deleting_destructor(rc::Cpu& c, const civ3::biq::Rules r, const uint32_t flags) {
 	r.vtable() = CIV3_VTABLE(rules_vtable);
-	if (const uint32_t names = r.culture_level_names().get()) civ3::direct<civ3::crt::operator_delete>(c, names);
+	if (const gaddr<civ3::biq::CultureLevelName> names = r.culture_level_names().get()) civ3::direct<civ3::crt::operator_delete>(c, names);
 	r.culture_level_names() = nullptr;
 	r.culture_level_count() = 0;
-	if (const uint32_t parts = r.spaceship_parts().get()) civ3::direct<civ3::crt::operator_delete>(c, parts);
+	if (const gaddr<int32_t> parts = r.spaceship_parts().get()) civ3::direct<civ3::crt::operator_delete>(c, parts);
 	r.spaceship_parts() = nullptr;
 	r.spaceship_part_count() = 0;
-	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, r.addr);
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, r.ptr());
 	return r;
 }
 CIV3_ADAPTER(biq_rules_scalar_deleting_destructor, civ3::game::biq_rules_scalar_deleting_destructor);
@@ -250,24 +250,24 @@ CIV3_ADAPTER(biq_rules_scalar_deleting_destructor, civ3::game::biq_rules_scalar_
 int32_t civ3::biq::game_setup::read(rc::Cpu& c, GameSetup g, gaddr<CrtFile> file, uint32_t version_bits) {
 	const Frame frame(c);
 	RecordReader in(c, file);
-	in.read_length(frame.arg<uint32_t>(0).addr);
-	if (in.group({{g.use_default_rules().addr, 4}, {g.default_victory_conditions().addr, 4}}) && in.left() >= 4) {
-		in.field(g.playable_civ_count().addr, 4);
+	in.read_length(frame.arg<uint32_t>(0).ptr());
+	if (in.group({{g.use_default_rules().ptr(), 4}, {g.default_victory_conditions().ptr(), 4}}) && in.left() >= 4) {
+		in.field(g.playable_civ_count().ptr(), 4);
 		direct<set_playable_civ_count>(c, g, static_cast<uint32_t>(g.playable_civ_count().get()));
 	}
 	if (const uint32_t n = static_cast<uint32_t>(g.playable_civ_count().get()); n && g.playable_civs())
 		in.field(g.playable_civs().get(), n << 2);
-	in.group({{g.rules().addr, 4}, {g.place_captured_units().addr, 4}, {g.auto_place_kings().addr, 4},
-	          {g.auto_place_victory_locations().addr, 4}, {g.debug_mode().addr, 4}, {g.use_time_limit().addr, 4},
-	          {g.base_time_unit().addr, 4}, {g.start_month().addr, 4}, {g.start_week().addr, 4},
-	          {g.start_year().addr, 4}, {g.minute_time_limit().addr, 4}, {g.turn_limit().addr, 4}});
-	in.group({{g.turns_per_timescale_part().addr, 0x1c}, {g.time_units_per_turn().addr, 0x1c}});
-	in.field(g.search_folders().addr, 0x1450);
+	in.group({{g.rules().ptr(), 4}, {g.place_captured_units().ptr(), 4}, {g.auto_place_kings().ptr(), 4},
+	          {g.auto_place_victory_locations().ptr(), 4}, {g.debug_mode().ptr(), 4}, {g.use_time_limit().ptr(), 4},
+	          {g.base_time_unit().ptr(), 4}, {g.start_month().ptr(), 4}, {g.start_week().ptr(), 4},
+	          {g.start_year().ptr(), 4}, {g.minute_time_limit().ptr(), 4}, {g.turn_limit().ptr(), 4}});
+	in.group({{g.turns_per_timescale_part().ptr(), 0x1c}, {g.time_units_per_turn().ptr(), 0x1c}});
+	in.field(g.search_folders().ptr(), 0x1450);
 	// The newer format for a greater version, and for a NaN too.
 	if (Version(std::bit_cast<float>(version_bits)).at_most(11.19f)) {
 		if (in.left() >= 4) {
 			const Local<uint32_t> visible = frame.arg<uint32_t>(1);
-			in.field(visible.addr, 4);
+			in.field(visible.ptr(), 4);
 			g.map_visible() = visible.get() != 0;
 		}
 		g.unknown_1a72() = 0;
@@ -276,28 +276,28 @@ int32_t civ3::biq::game_setup::read(rc::Cpu& c, GameSetup g, gaddr<CrtFile> file
 	}
 	if (const uint32_t n = static_cast<uint32_t>(g.playable_civ_count().get()); n && g.civ_alliances())
 		in.field(g.civ_alliances().get(), n << 2);
-	in.group({{g.victory_point_limit().addr, 4}, {g.city_elimination_count().addr, 4},
-	          {g.one_city_culture_win_limit().addr, 4}, {g.all_cities_culture_win_limit().addr, 4},
-	          {g.domination_terrain_percent().addr, 4}, {g.domination_population_percent().addr, 4},
-	          {g.wonder_vp().addr, 4}, {g.defeating_unit_vp().addr, 4}, {g.advancement_vp().addr, 4},
-	          {g.city_conquest_vp().addr, 4}, {g.victory_location_vp().addr, 4},
-	          {g.capture_special_unit_vp().addr, 4}, {g.fantasy_mode().addr, 4}});
-	if (!in.field(g.unknown_1a72().addr, 1)) g.unknown_1a72() = 0;
-	in.field(g.alliance_names().addr, 0x500);
-	in.field(g.alliance_wars().addr, 0x64);
-	in.field(g.alliance_victory_type().addr, 4);
-	in.field(g.plague_name().addr, 0x104);
-	in.field(g.permit_plagues().addr, 1);
-	in.group({{g.plague_earliest_start().addr, 4}, {g.plague_variation().addr, 4}, {g.plague_duration().addr, 4},
-	          {g.plague_strength().addr, 4}, {g.plague_grace_period().addr, 4},
-	          {g.plague_max_occurrences().addr, 4}, {g.unknown_1b94().addr, 4}});
-	in.field(g.scenario_name().addr, 0x104);
-	in.field(g.respawn_flag_units().addr, 4);
-	in.field(g.capture_any_flag().addr, 1);
-	in.field(g.gold_for_capture().addr, 4);
-	in.group({{g.map_visible().addr, 1}, {g.retain_culture().addr, 1}});
-	if (!in.group({{g.unknown_1b90().addr, 4}, {g.eruption_period().addr, 4}})) g.eruption_period() = 5000;
-	in.group({{g.mp_base_time().addr, 4}, {g.mp_city_time().addr, 4}, {g.mp_unit_time().addr, 4}});
+	in.group({{g.victory_point_limit().ptr(), 4}, {g.city_elimination_count().ptr(), 4},
+	          {g.one_city_culture_win_limit().ptr(), 4}, {g.all_cities_culture_win_limit().ptr(), 4},
+	          {g.domination_terrain_percent().ptr(), 4}, {g.domination_population_percent().ptr(), 4},
+	          {g.wonder_vp().ptr(), 4}, {g.defeating_unit_vp().ptr(), 4}, {g.advancement_vp().ptr(), 4},
+	          {g.city_conquest_vp().ptr(), 4}, {g.victory_location_vp().ptr(), 4},
+	          {g.capture_special_unit_vp().ptr(), 4}, {g.fantasy_mode().ptr(), 4}});
+	if (!in.field(g.unknown_1a72().ptr(), 1)) g.unknown_1a72() = 0;
+	in.field(g.alliance_names().ptr(), 0x500);
+	in.field(g.alliance_wars().ptr(), 0x64);
+	in.field(g.alliance_victory_type().ptr(), 4);
+	in.field(g.plague_name().ptr(), 0x104);
+	in.field(g.permit_plagues().ptr(), 1);
+	in.group({{g.plague_earliest_start().ptr(), 4}, {g.plague_variation().ptr(), 4}, {g.plague_duration().ptr(), 4},
+	          {g.plague_strength().ptr(), 4}, {g.plague_grace_period().ptr(), 4},
+	          {g.plague_max_occurrences().ptr(), 4}, {g.unknown_1b94().ptr(), 4}});
+	in.field(g.scenario_name().ptr(), 0x104);
+	in.field(g.respawn_flag_units().ptr(), 4);
+	in.field(g.capture_any_flag().ptr(), 1);
+	in.field(g.gold_for_capture().ptr(), 4);
+	in.group({{g.map_visible().ptr(), 1}, {g.retain_culture().ptr(), 1}});
+	if (!in.group({{g.unknown_1b90().ptr(), 4}, {g.eruption_period().ptr(), 4}})) g.eruption_period() = 5000;
+	in.group({{g.mp_base_time().ptr(), 4}, {g.mp_city_time().ptr(), 4}, {g.mp_unit_time().ptr(), 4}});
 	return in.finish();
 }
 
@@ -307,49 +307,49 @@ int32_t civ3::biq::game_setup::read(rc::Cpu& c, GameSetup g, gaddr<CrtFile> file
 // to 0 to 100), the rest in groups in the file's order. Returns fseek's
 // result.
 int32_t civ3::biq::rules::read(rc::Cpu& c, Rules r, gaddr<CrtFile> f) {
-	civ3::biq::RecordReader in(c, f, r.unread().addr);
-	in.read_length(r.unread().addr);
-	in.field(r.city_level_names().addr, 0x60);
+	civ3::biq::RecordReader in(c, f, r.unread().ptr());
+	in.read_length(r.unread().ptr());
+	in.field(r.city_level_names().ptr(), 0x60);
 	if (in.left() >= 4) {
-		in.field(r.spaceship_part_count().addr, 4);
+		in.field(r.spaceship_part_count().ptr(), 4);
 		const int32_t n = r.spaceship_part_count();
-		if (const uint32_t old = r.spaceship_parts().get()) civ3::direct<civ3::crt::operator_delete>(c, old);
+		if (const gaddr<int32_t> old = r.spaceship_parts().get()) civ3::direct<civ3::crt::operator_delete>(c, old);
 		r.spaceship_parts() = nullptr;
 		constexpr int32_t most = Rules::max_spaceship_part_count;
 		r.spaceship_part_count() = n < 0 ? 0 : n > most ? most : n;
 		if (const uint32_t m = static_cast<uint32_t>(r.spaceship_part_count().get()))
-			r.spaceship_parts().set(civ3::direct<civ3::crt::operator_new>(c, m << 2).addr);
+			r.spaceship_parts().set(civ3::direct<civ3::crt::operator_new>(c, m << 2).as<int32_t>());
 	}
 	if (const uint32_t n = static_cast<uint32_t>(r.spaceship_part_count().get()); n && r.spaceship_parts())
 		in.field(r.spaceship_parts().get(), n << 2);
-	in.group({{r.advanced_barbarian().addr, 4}, {r.basic_barbarian().addr, 4}, {r.barbarian_sea_unit().addr, 4},
-	          {r.cities_per_army().addr, 4}, {r.riot_chance().addr, 4}, {r.draft_turn_penalty().addr, 4},
-	          {r.shield_cost_in_gold().addr, 4}, {r.fortress_defence_bonus().addr, 4},
-	          {r.citizens_per_happy_face().addr, 4}, {r.unknown_90().addr, 4}, {r.unknown_94().addr, 4},
-	          {r.forest_shields().addr, 4}, {r.shield_value_in_gold().addr, 4},
-	          {r.citizen_value_in_shields().addr, 4}, {r.default_difficulty().addr, 4},
-	          {r.battle_created_unit().addr, 4}, {r.build_army_unit().addr, 4},
-	          {r.building_defence_bonus().addr, 4}, {r.citizen_defence_bonus().addr, 4},
-	          {r.default_money_resource().addr, 4}, {r.air_intercept_chance().addr, 4},
-	          {r.stealth_intercept_chance().addr, 4}, {r.starting_treasury().addr, 4}, {r.unknown_cc().addr, 4},
-	          {r.food_per_citizen().addr, 4}, {r.river_defence_bonus().addr, 4}, {r.hurry_turn_penalty().addr, 4},
-	          {r.scout_unit().addr, 4}, {r.captured_unit().addr, 4}, {r.road_movement_rate().addr, 4},
-	          {r.start_unit_1().addr, 4}, {r.start_unit_2().addr, 4}, {r.love_king_min_population().addr, 4}});
-	in.group({{r.city_level_defence_bonus().addr, 12}, {r.city_level_max_size().addr, 12}});
-	if (in.field(r.fortification_defence_bonus().addr, 4) && in.left() >= 4) {
-		in.field(r.culture_level_count().addr, 4);
+	in.group({{r.advanced_barbarian().ptr(), 4}, {r.basic_barbarian().ptr(), 4}, {r.barbarian_sea_unit().ptr(), 4},
+	          {r.cities_per_army().ptr(), 4}, {r.riot_chance().ptr(), 4}, {r.draft_turn_penalty().ptr(), 4},
+	          {r.shield_cost_in_gold().ptr(), 4}, {r.fortress_defence_bonus().ptr(), 4},
+	          {r.citizens_per_happy_face().ptr(), 4}, {r.unknown_90().ptr(), 4}, {r.unknown_94().ptr(), 4},
+	          {r.forest_shields().ptr(), 4}, {r.shield_value_in_gold().ptr(), 4},
+	          {r.citizen_value_in_shields().ptr(), 4}, {r.default_difficulty().ptr(), 4},
+	          {r.battle_created_unit().ptr(), 4}, {r.build_army_unit().ptr(), 4},
+	          {r.building_defence_bonus().ptr(), 4}, {r.citizen_defence_bonus().ptr(), 4},
+	          {r.default_money_resource().ptr(), 4}, {r.air_intercept_chance().ptr(), 4},
+	          {r.stealth_intercept_chance().ptr(), 4}, {r.starting_treasury().ptr(), 4}, {r.unknown_cc().ptr(), 4},
+	          {r.food_per_citizen().ptr(), 4}, {r.river_defence_bonus().ptr(), 4}, {r.hurry_turn_penalty().ptr(), 4},
+	          {r.scout_unit().ptr(), 4}, {r.captured_unit().ptr(), 4}, {r.road_movement_rate().ptr(), 4},
+	          {r.start_unit_1().ptr(), 4}, {r.start_unit_2().ptr(), 4}, {r.love_king_min_population().ptr(), 4}});
+	in.group({{r.city_level_defence_bonus().ptr(), 12}, {r.city_level_max_size().ptr(), 12}});
+	if (in.field(r.fortification_defence_bonus().ptr(), 4) && in.left() >= 4) {
+		in.field(r.culture_level_count().ptr(), 4);
 		const uint32_t n = static_cast<uint32_t>(r.culture_level_count().get());
-		if (const uint32_t old = r.culture_level_names().get())
+		if (const gaddr<civ3::biq::CultureLevelName> old = r.culture_level_names().get())
 			civ3::direct<civ3::crt::operator_delete>(c, old);
 		r.culture_level_names() = nullptr;
 		r.culture_level_count() = static_cast<int32_t>(n);
-		if (n) r.culture_level_names().set(civ3::direct<civ3::crt::operator_new>(c, n << 6).addr);
+		if (n) r.culture_level_names().set(civ3::direct<civ3::crt::operator_new>(c, n << 6).as<civ3::biq::CultureLevelName>());
 	}
 	if (const uint32_t n = static_cast<uint32_t>(r.culture_level_count().get()); n && r.culture_level_names())
 		in.field(r.culture_level_names().get(), n << 6);
-	in.group({{r.border_expansion_multiplier().addr, 4}, {r.border_factor().addr, 4}, {r.future_tech_cost().addr, 4},
-	          {r.golden_age_turns().addr, 4}, {r.max_research_turns().addr, 4}, {r.min_research_turns().addr, 4},
-	          {r.flag_unit().addr, 4}, {r.upgrade_cost().addr, 4}});
+	in.group({{r.border_expansion_multiplier().ptr(), 4}, {r.border_factor().ptr(), 4}, {r.future_tech_cost().ptr(), 4},
+	          {r.golden_age_turns().ptr(), 4}, {r.max_research_turns().ptr(), 4}, {r.min_research_turns().ptr(), 4},
+	          {r.flag_unit().ptr(), 4}, {r.upgrade_cost().ptr(), 4}});
 	return in.finish();
 }
 
@@ -374,7 +374,7 @@ int32_t civ3::biq::rules::write(rc::Cpu& c, Rules r, gaddr<CrtFile> file) {
 	         r.love_king_min_population(), r.city_level_defence_bonus(), r.city_level_max_size(),
 	         r.fortification_defence_bonus(), r.culture_level_count());
 	if (const uint32_t n = static_cast<uint32_t>(r.culture_level_count().get()); n && r.culture_level_names())
-		w.field(r.culture_level_names().get(), n << 6);
+		w.field(r.culture_level_names().get().as<int32_t>(), n << 6);
 	w.fields(r.border_expansion_multiplier(), r.border_factor(), r.future_tech_cost(), r.golden_age_turns(),
 	         r.max_research_turns(), r.min_research_turns(), r.flag_unit(), r.upgrade_cost());
 	return w.finish();

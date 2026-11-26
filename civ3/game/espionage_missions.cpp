@@ -128,7 +128,7 @@ Player player_at(const Cpu& c, int32_t q) { return player(c, u32(q)); }
 bool human(const Cpu& c, int32_t q) {
 	return (civ3::the_game(c).human_players() & bit(civ3::player(c, q).id())) != 0;
 }
-City city_at(const Cpu& c, int32_t id) { return {c, civ3::the_city_list(c).object(id)}; }
+City city_at(const Cpu& c, int32_t id) { return {c, civ3::the_city_list(c).object(id).as<City>()}; }
 int32_t capital(const Cpu& c, int32_t q) { return civ3::player(c, q).capital(); }
 civ3::biq::Government government(const Cpu& c, int32_t g) {
 	return civ3::the_scenario(c).governments()[u32(g)];
@@ -146,7 +146,7 @@ int32_t treasury(const Cpu& c, int32_t q) {
 int32_t table(const Cpu& c, gaddr<const int32_t> at, int32_t i) { return elements(c, at)[u32(i)]; }
 bool multiplayer(Cpu& c, uint32_t depth) { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c,
 	depth)) != 0; }
-void text_param(Cpu& c, uint32_t depth, uint32_t index, uint32_t text) {
+void text_param(Cpu& c, uint32_t depth, uint32_t index, gaddr<char> text) {
 	civ3::direct_at<civ3::engine::text_param_string>(c, depth, index, text, static_cast<int32_t>(none),
 		static_cast<int32_t>(none));
 }
@@ -178,34 +178,34 @@ void destruct_popup(Cpu& c, uint32_t depth, GamePopup popup, Members members) {
 }
 
 // The game's popup with a text, shown.
-void tell(Cpu& c, uint32_t depth, Popup popup, uint32_t text) {
-	popup.set_script_text_at(c, depth, civ3::script_path(c).addr, text, static_cast<int32_t>(none), 0, 0, 0);
+void tell(Cpu& c, uint32_t depth, Popup popup, gaddr<const char> text) {
+	popup.set_script_text_at(c, depth, civ3::script_path(c).ptr(), text, static_cast<int32_t>(none), 0, 0, 0);
 	civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0);
 }
 // A start's message that the target offers nothing, on the game's popup:
 // its capital's name and its adjective.
-void tell_immune(Cpu& c, uint32_t depth, Popup popup, int32_t target, uint32_t text) {
-	text_param(c, depth, 0, city_at(c, capital(c, target)).name().addr);
-	text_param(c, depth, 1, direct_at<players::civ_adjective>(c, depth + 8, player_at(c, target)).addr);
+void tell_immune(Cpu& c, uint32_t depth, Popup popup, int32_t target, gaddr<const char> text) {
+	text_param(c, depth, 0, city_at(c, capital(c, target)).name().ptr());
+	text_param(c, depth, 1, direct_at<players::civ_adjective>(c, depth + 8, player_at(c, target)));
 	tell(c, depth, popup, text);
 }
 // The game's temporary string, appended to as the original inlines strcat.
-void append(Cpu& c, uint32_t s) { Bytes(c, temp_str(c).addr).strcat(Bytes(c, s)); }
+void append(Cpu& c, gaddr<const char> s) { civ3::bytes_of(temp_str(c)).strcat(Bytes(c, s)); }
 // A choice's text, of a name and the mission's cost: "name (cost Gold)",
 // the cost written by _itoa into the original's buffer, `at` below the
 // entry esp.
-void choice_text(Cpu& c, uint32_t depth, const Espionage& e, uint32_t name, int32_t m, int32_t city, uint32_t at) {
+void choice_text(Cpu& c, uint32_t depth, const Espionage& e, civ3::gaddr<char> name, int32_t m, int32_t city, uint32_t at) {
 	append(c, name);
-	append(c, ::civ3::source_literals::str_space.ptr().addr);
-	append(c, ::civ3::source_literals::str_open_paren.ptr().addr);
+	append(c, ::civ3::source_literals::str_space.ptr());
+	append(c, ::civ3::source_literals::str_open_paren.ptr());
 	const Text<16> digits = Frame(c).local<char[16]>(at);
-	civ3::crt::write_decimal(c, digits.addr, civ3::direct_at<civ3::espionage::cost>(c, depth, e, m, city));
-	append(c, digits.addr);
-	append(c, ::civ3::source_literals::str_space.ptr().addr);
+	civ3::crt::write_decimal(c, digits.ptr().as<char>(), civ3::direct_at<civ3::espionage::cost>(c, depth, e, m, city));
+	append(c, digits.ptr());
+	append(c, ::civ3::source_literals::str_space.ptr());
 	append(c, civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
 		civ3::the_text_buffer(c),
-		civ3::text_labels(c)[civ3::labels::gold / sizeof(uint32_t)].get()).addr);
-	append(c, ::civ3::source_literals::str_close_paren.ptr().addr);
+		civ3::text_labels(c)[civ3::labels::gold / sizeof(uint32_t)].get()));
+	append(c, ::civ3::source_literals::str_close_paren.ptr());
 }
 
 // The mission set up and carried out, or in a network game a person's sent
@@ -227,15 +227,15 @@ bool go(Cpu& c, uint32_t depth, const Espionage& e, int32_t chance, int32_t city
 // does), at their capitals' cost; the mission runs against the capital at a
 // set chance.
 template <class Filter>
-bool start_on_player(Cpu& c, Espionage e, int32_t target, int32_t m, int32_t chance, uint32_t prompt, uint32_t nothing,
+bool start_on_player(Cpu& c, Espionage e, int32_t target, int32_t m, int32_t chance, gaddr<const char> prompt, gaddr<const char> nothing,
                      Filter filter) {
 	constexpr uint32_t depth = 0x2724, popup_depth = 0x2728;
 	const GamePopup game_popup = Frame(c).local<GamePopup>(popup_at);
 	const Popup popup = game_popup.popup();
 	if (e.owner() == screen_player(c) && target == e.owner()) {
 		construct_popup(c, popup_depth, game_popup);
-		civ3::direct_at<civ3::ui::popup_form_set_text>(c, popup_depth, popup, civ3::script_path(c).addr,
-			prompt, static_cast<int32_t>(none), 0, Popup::cancel, 0);
+		civ3::direct_at<civ3::ui::popup_form_set_text>(c, popup_depth, popup, civ3::script_path(c).ptr(),
+			prompt, static_cast<int32_t>(none), nullptr, Popup::cancel, nullptr);
 		int32_t count = 0;
 		for (int32_t j = 1; j < int32_t{Player::count}; ++j) {
 			const Player q = player_at(c, j);
@@ -244,13 +244,13 @@ bool start_on_player(Cpu& c, Espionage e, int32_t target, int32_t m, int32_t cha
 			if (government(c, q.government()).immune_to() == m) continue;
 			++count;
 			civ3::temp_str(c).bytes()[0] = 0;
-			choice_text(c, popup_depth, e, direct_at<players::civ_formal_name>(c, popup_depth + 8, q).addr, m,
+			choice_text(c, popup_depth, e, direct_at<players::civ_formal_name>(c, popup_depth + 8, q), m,
 			            q.capital(), digits_at);
-			civ3::direct_at<civ3::ui::popup_add_choice>(c, popup_depth, popup.choices().addr,
-				civ3::temp_str(c).addr, j);
+			civ3::direct_at<civ3::ui::popup_add_choice>(c, popup_depth, popup.choices(),
+				civ3::temp_str(c).ptr(), j);
 		}
 		if (count == 0) {
-			tell(c, popup_depth, Popup(c, direct_at<ui::get_popup_form>(c, popup_depth).addr), nothing);
+			tell(c, popup_depth, Popup(c, direct_at<ui::get_popup_form>(c, popup_depth)), nothing);
 			target = -1;
 		} else {
 			target = civ3::direct_at<civ3::ui::popup_show>(c, popup_depth,
@@ -271,9 +271,9 @@ bool start_on_player(Cpu& c, Espionage e, int32_t target, int32_t m, int32_t cha
 // target and the choice, which it has read by then). The calls are
 // at each original's depth: the popups they build leave bytes of their
 // frames, which may be unset, in object_arena.
-bool start_theft(Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice> choice, int32_t m, uint32_t immune_text) {
+bool start_theft(Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice> choice, int32_t m, gaddr<const char> immune_text) {
 	constexpr uint32_t depth = 0xc;
-	const Popup popup(c, direct_at<ui::get_popup_form>(c, depth).addr);
+	const Popup popup = Popup(c, direct_at<ui::get_popup_form>(c, depth));
 	if (e.owner() == screen_player(c) && immune(c, target, m)) {
 		tell_immune(c, depth, popup, target, immune_text);
 		return false;
@@ -291,18 +291,18 @@ bool start_theft(Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice> cho
 // alone. -1 where there is
 // none (the "immune" message) or the choice is cancelled; `found` says
 // which.
-int32_t choose_city(Cpu& c, uint32_t depth, const Espionage& e, int32_t target, int32_t m, bool costs, bool by_slot, uint32_t prompt,
-                    uint32_t immune_text, Members members, bool set_text, bool& found) {
+int32_t choose_city(Cpu& c, uint32_t depth, const Espionage& e, int32_t target, int32_t m, bool costs, bool by_slot, gaddr<const char> prompt,
+                    gaddr<const char> immune_text, Members members, bool set_text, bool& found) {
 	const GamePopup game_popup = Frame(c).local<GamePopup>(popup_at);
 	const Popup popup = game_popup.popup();
 	construct_popup(c, depth, game_popup);
-	text_param(c, depth, 0, city_at(c, capital(c, target)).name().addr);
+	text_param(c, depth, 0, city_at(c, capital(c, target)).name().ptr());
 	if (set_text)
-		civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, popup, civ3::script_path(c).addr,
-			prompt, static_cast<int32_t>(none), 0, Popup::cancel, 0);
+		civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, popup, civ3::script_path(c).ptr(),
+			prompt, static_cast<int32_t>(none), nullptr, Popup::cancel, nullptr);
 	else
-		civ3::direct_at<civ3::ui::popup_set_text_key>(c, depth, popup, civ3::script_path(c).addr, prompt,
-			static_cast<int32_t>(none), 0, Popup::cancel);
+		civ3::direct_at<civ3::ui::popup_set_text_key>(c, depth, popup, civ3::script_path(c).ptr(), prompt,
+			static_cast<int32_t>(none), nullptr, Popup::cancel);
 	int32_t count = 0;
 	const civ3::IdList cities = civ3::the_city_list(c);
 	for (int32_t id = 0; id <= cities.last(); ++id) {
@@ -317,18 +317,18 @@ int32_t choose_city(Cpu& c, uint32_t depth, const Espionage& e, int32_t target, 
 		++count;
 		if (costs) {
 			civ3::temp_str(c).bytes()[0] = 0;
-			choice_text(c, depth, e, city.name().addr, m, by_slot ? id : city.id(), digits_at);
-			civ3::direct_at<civ3::ui::popup_add_choice>(c, depth, popup.choices().addr, civ3::temp_str(c).addr,
+			choice_text(c, depth, e, city.name().ptr(), m, by_slot ? id : city.id(), digits_at);
+			civ3::direct_at<civ3::ui::popup_add_choice>(c, depth, popup.choices(), civ3::temp_str(c).ptr(),
 				id);
 		} else {
-			civ3::direct_at<civ3::ui::popup_add_choice>(c, depth, popup.choices().addr, city.name().addr,
+			civ3::direct_at<civ3::ui::popup_add_choice>(c, depth, popup.choices(), city.name().ptr(),
 				id);
 		}
 	}
 	int32_t chosen = -1;
 	found = count != 0;
 	if (!found)
-		tell_immune(c, depth, Popup(c, direct_at<ui::get_popup_form>(c, depth).addr), target, immune_text);
+		tell_immune(c, depth, Popup(c, direct_at<ui::get_popup_form>(c, depth)), target, immune_text);
 	else
 		chosen = civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0);
 	destruct_popup(c, depth, game_popup, members);
@@ -380,7 +380,7 @@ int32_t cost(rc::Cpu& c, Espionage e, int32_t m, int32_t id) {
 	const int32_t level = size > most[1] ? 2 : size > most[0] ? 1 : 0;
 	base = plus(base, times(level + 1, map::nearest_city_distance(c)));
 	const int32_t natives = static_cast<int32_t>(
-		static_cast<uint32_t>(civ3::direct_at<civ3::cities::count_citizens_of_race>(c, cost_depth, civ3::City(c, city.addr),
+		static_cast<uint32_t>(civ3::direct_at<civ3::cities::count_citizens_of_race>(c, cost_depth, city,
 			civ3::player(c, e.owner()).race())));
 	return quotient(c, times(plus(minus(times(size, 2), natives), 1), base),
 	                plus(times(city.population().size(), 2), 1), "espionage_cost");
@@ -393,8 +393,8 @@ int32_t choose_level(rc::Cpu& c, Espionage e, int32_t m, int32_t city, gaddr<int
 	const int32_t base = e.kind() == kind_diplomat ? diplomat_chance : spy_chance;
 	int32_t level = ai_level;
 	if (human(c, e.owner())) {
-		if (choice.addr) {
-			level = EspionageChoice{c, choice.addr}.level();
+		if (choice) {
+			level = EspionageChoice{c, choice}.level();
 			if (level < 0) return level;
 		} else {
 			if (e.owner() != screen_player(c)) return -1;
@@ -406,7 +406,7 @@ int32_t choose_level(rc::Cpu& c, Espionage e, int32_t m, int32_t city, gaddr<int
 			construct_popup(c, depth, game_popup);
 			// This call loads the base Popup's slot directly.
 			class_method<int32_t(Popup, gaddr<const char>, gaddr<const char>, int32_t, uint32_t, uint32_t, uint32_t)>(
-				c, CIV3_VTABLE(popup_vtable), Popup::text_slot).at(c, depth, popup, script_path(c).addr,
+				c, CIV3_VTABLE(popup_vtable), Popup::text_slot).at(c, depth, popup, script_path(c).ptr(),
 				::source_literals::str_espionage_safety_level.ptr(), -1, 0, 0, 0);
 			level = civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0,
 				0);
@@ -440,12 +440,12 @@ void set_up(rc::Cpu& c, Espionage e, int32_t chance, int32_t id, int32_t unknown
 
 void carry_out(rc::Cpu& c, Espionage e) {
 	constexpr uint32_t depth = 0xc;
-	const Popup popup(c, direct_at<ui::get_popup_form>(c, depth).addr);
+	const Popup popup = Popup(c, direct_at<ui::get_popup_form>(c, depth));
 	if (!city_at(c, e.city())) return;
 	const int32_t owner = e.owner();
 	if (treasury(c, owner) < e.cost()) {
 		if (owner != screen_player(c)) return;
-		tell(c, depth, popup, ::civ3::source_literals::str_notenoughgold.ptr().addr);
+		tell(c, depth, popup, ::civ3::source_literals::str_notenoughgold.ptr());
 		return;
 	}
 	int32_t total = minus(treasury(c, owner), e.cost());
@@ -468,7 +468,7 @@ void carry_out(rc::Cpu& c, Espionage e) {
 	default: break;
 	}
 	// From the entry esp, as the original's tail jump to it.
-	civ3::direct_at<civ3::ui::window_refresh>(c, 0, civ3::Form(c, civ3::the_main_gui(c).addr));
+	civ3::direct_at<civ3::ui::window_refresh>(c, 0, civ3::the_main_gui(c).as<civ3::Form>());
 }
 
 bool start(rc::Cpu& c, Espionage e, int32_t m, int32_t target, gaddr<EspionageChoice> choice) {
@@ -488,8 +488,8 @@ bool start(rc::Cpu& c, Espionage e, int32_t m, int32_t target, gaddr<EspionageCh
 
 // Against a player at peace without an embassy.
 bool start_embassy(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice>) {
-	return start_on_player(c, e, target, mission::establish_embassy, sure, ::source_literals::str_espionage_start_embassy.ptr().addr,
-	                       ::source_literals::str_espionage_no_embassies.ptr().addr, [&](int32_t j) {
+	return start_on_player(c, e, target, mission::establish_embassy, sure, ::source_literals::str_espionage_start_embassy.ptr(),
+	                       ::source_literals::str_espionage_no_embassies.ptr(), [&](int32_t j) {
 		                       return !civ3::player(c, e.owner()).at_war()[u32(j)] &&
 		                              !civ3::player(c, e.owner()).embassy()[u32(j)];
 	                       });
@@ -502,11 +502,11 @@ bool start_investigation(rc::Cpu& c, Espionage e, int32_t target, gaddr<Espionag
 	int32_t id = -1;
 	bool chose = true;
 	if (e.owner() == screen_player(c)) {
-		if (choice.addr) {
-			id = EspionageChoice{c, choice.addr}.city();
+		if (choice) {
+			id = EspionageChoice{c, choice}.city();
 		} else {
-			id = choose_city(c, popup_depth, e, target, mission::investigate_city, true, false, ::source_literals::str_espionage_start_investigation.ptr().addr,
-			                 ::source_literals::str_espionage_investigation_immune.ptr().addr, Members::lists_1674, false, chose);
+			id = choose_city(c, popup_depth, e, target, mission::investigate_city, true, false, ::source_literals::str_espionage_start_investigation.ptr(),
+			                 ::source_literals::str_espionage_investigation_immune.ptr(), Members::lists_1674, false, chose);
 		}
 	}
 	if (!chose || !human(c, e.owner()) || e.owner() != screen_player(c) || id < 0) return false;
@@ -515,22 +515,22 @@ bool start_investigation(rc::Cpu& c, Espionage e, int32_t target, gaddr<Espionag
 }
 
 bool start_tech_theft(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice> choice) {
-	return start_theft(c, e, target, choice, mission::steal_tech, ::source_literals::str_espionage_steal_tech_immune.ptr().addr);
+	return start_theft(c, e, target, choice, mission::steal_tech, ::source_literals::str_espionage_steal_tech_immune.ptr());
 }
 
 bool start_map_theft(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice> choice) {
-	return start_theft(c, e, target, choice, mission::steal_world_map, ::source_literals::str_espionage_steal_map_immune.ptr().addr);
+	return start_theft(c, e, target, choice, mission::steal_world_map, ::source_literals::str_espionage_steal_map_immune.ptr());
 }
 
 // Against a player it has no spy in.
 bool start_planting(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice>) {
-	return start_on_player(c, e, target, mission::plant_spy, planting_chance, ::source_literals::str_espionage_start_planting.ptr().addr,
-	                       ::source_literals::str_espionage_no_civs_without_spies.ptr().addr,
+	return start_on_player(c, e, target, mission::plant_spy, planting_chance, ::source_literals::str_espionage_start_planting.ptr(),
+	                       ::source_literals::str_espionage_no_civs_without_spies.ptr(),
 	                       [&](int32_t j) { return !civ3::player(c, e.owner()).spy()[u32(j)]; });
 }
 
 bool start_plans_theft(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice> choice) {
-	return start_theft(c, e, target, choice, mission::steal_plans, ::source_literals::str_espionage_steal_plans_immune.ptr().addr);
+	return start_theft(c, e, target, choice, mission::steal_plans, ::source_literals::str_espionage_steal_plans_immune.ptr());
 }
 
 // An AI's city is its own choice (player_ai_propaganda_target); a person on
@@ -541,22 +541,22 @@ bool start_propaganda(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageCh
 	int32_t id;
 	if (!human(c, e.owner())) {
 		id = civ3::direct_at<civ3::players::ai_propaganda_target>(c, depth,
-			civ3::Player(c, player_at(c, e.owner()).addr), target);
+			player_at(c, e.owner()), target);
 	} else {
 		if (e.owner() != screen_player(c)) return false;
-		if (choice.addr) {
-			id = EspionageChoice{c, choice.addr}.city();
+		if (choice) {
+			id = EspionageChoice{c, choice}.city();
 		} else {
 			bool found;
-			id = choose_city(c, depth, e, target, mission::propaganda, true, true, ::source_literals::str_espionage_start_propaganda.ptr().addr,
-			                 ::source_literals::str_espionage_propaganda_immune.ptr().addr, Members::called, false, found);
+			id = choose_city(c, depth, e, target, mission::propaganda, true, true, ::source_literals::str_espionage_start_propaganda.ptr(),
+			                 ::source_literals::str_espionage_propaganda_immune.ptr(), Members::called, false, found);
 		}
 	}
 	if (id < 0) return false;
 	const int32_t owner = city_at(c, id).owner().get();
 	const int32_t cost = direct_at<espionage::cost>(c, depth, e, mission::propaganda, id);
 	const auto culture_total = [&](int32_t q) { return player_at(c, q).culture().total().get(); };
-	const int32_t opinion = direct_at<culture::opinion>(c, depth, gaddr<void>(culture::opinion_receiver(c).addr),
+	const int32_t opinion = direct_at<culture::opinion>(c, depth, culture::opinion_receiver(c).ptr(),
 		culture_total(e.owner()), culture_total(owner));
 	const int32_t chance = the_scenario(c).cultures()[u32(opinion)].propaganda_chance();
 	return go(c, depth, e, chance, id, cost, mission::propaganda);
@@ -570,16 +570,16 @@ bool start_sabotage(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoi
 	int32_t id = -1;
 	bool chose = true;
 	if (e.owner() == screen_player(c)) {
-		if (choice.addr)
-			id = EspionageChoice{c, choice.addr}.city();
+		if (choice)
+			id = EspionageChoice{c, choice}.city();
 		else
-			id = choose_city(c, depth, e, target, mission::sabotage_production, false, false, ::source_literals::str_espionage_start_sabotage.ptr().addr,
-			                 ::source_literals::str_espionage_sabotage_immune.ptr().addr, Members::lists_1468, true, chose);
+			id = choose_city(c, depth, e, target, mission::sabotage_production, false, false, ::source_literals::str_espionage_start_sabotage.ptr(),
+			                 ::source_literals::str_espionage_sabotage_immune.ptr(), Members::lists_1468, true, chose);
 		if (!chose) return false;
 	}
 	if (!human(c, e.owner()))
 		id = civ3::direct_at<civ3::players::ai_sabotage_target>(c, depth,
-			civ3::Player(c, player_at(c, e.owner()).addr), target);
+			player_at(c, e.owner()), target);
 	else if (e.owner() != screen_player(c))
 		return false;
 	if (id < 0) return false;
@@ -597,9 +597,9 @@ bool start_exposure(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoi
 		const GamePopup game_popup = Frame(c).local<GamePopup>(popup_at);
 		const Popup popup = game_popup.popup();
 		construct_popup(c, popup_depth, game_popup);
-		civ3::direct_at<civ3::ui::popup_form_set_text>(c, popup_depth, popup, civ3::script_path(c).addr,
-			::source_literals::str_espionage_start_exposure.ptr().addr, static_cast<int32_t>(none), 0,
-			Popup::cancel, 0);
+		civ3::direct_at<civ3::ui::popup_form_set_text>(c, popup_depth, popup, civ3::script_path(c).ptr(),
+			::source_literals::str_espionage_start_exposure.ptr(), static_cast<int32_t>(none), nullptr,
+			Popup::cancel, nullptr);
 		int32_t count = 0;
 		for (int32_t j = 1; j < int32_t{Player::count}; ++j) {
 			const Player q = player_at(c, j);
@@ -607,11 +607,11 @@ bool start_exposure(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoi
 			if (!(civ3::player(c, e.owner()).contact()[j] & 1)) continue;
 			if (government(c, q.government()).immune_to() == mission::expose_spy) continue;
 			++count;
-			direct_at<ui::popup_add_choice>(c, popup_depth, popup.choices().addr,
+			direct_at<ui::popup_add_choice>(c, popup_depth, popup.choices(),
 				direct_at<players::civ_formal_name>(c, popup_depth + 8, q).as<const char>(), j);
 		}
 		if (count == 0) {
-			tell_immune(c, popup_depth, Popup(c, direct_at<ui::get_popup_form>(c, popup_depth).addr), target, ::source_literals::str_espionage_exposure_immune.ptr().addr);
+			tell_immune(c, popup_depth, Popup(c, direct_at<ui::get_popup_form>(c, popup_depth)), target, ::source_literals::str_espionage_exposure_immune.ptr());
 			target = -1;
 		} else {
 			target = civ3::direct_at<civ3::ui::popup_show>(c, popup_depth,
@@ -676,27 +676,27 @@ void choose_espionage(rc::Cpu& c, Player p, Espionage e, int32_t q) {
 	case 0:
 	case 1:
 		if (may(mission::steal_tech) && p.tech_count() < civ3::player(c, q).tech_count())
-			direct_at<start>(c, depth, e, mission::steal_tech, q, gaddr<EspionageChoice>{0});
+			direct_at<start>(c, depth, e, mission::steal_tech, q, gaddr<EspionageChoice>{nullptr});
 		break;
 	case 2:
 		if (may(mission::steal_world_map) && static_cast<int32_t>(p.map_value_at(c, depth, q, false)) > 0)
-			direct_at<start>(c, depth, e, mission::steal_world_map, q, gaddr<EspionageChoice>{0});
+			direct_at<start>(c, depth, e, mission::steal_world_map, q, gaddr<EspionageChoice>{nullptr});
 		break;
 	case 3:
-		if (may(mission::steal_plans)) direct_at<start>(c, depth, e, mission::steal_plans, q, gaddr<EspionageChoice>{0});
+		if (may(mission::steal_plans)) direct_at<start>(c, depth, e, mission::steal_plans, q, gaddr<EspionageChoice>{nullptr});
 		break;
 	case 4:
 	case 5:
-		if (may(mission::propaganda)) direct_at<start>(c, depth, e, mission::propaganda, q, gaddr<EspionageChoice>{0});
+		if (may(mission::propaganda)) direct_at<start>(c, depth, e, mission::propaganda, q, gaddr<EspionageChoice>{nullptr});
 		break;
 	case 6:
 	case 7:
-		if (may(mission::sabotage_production)) direct_at<start>(c, depth, e, mission::sabotage_production, q, gaddr<EspionageChoice>{0});
+		if (may(mission::sabotage_production)) direct_at<start>(c, depth, e, mission::sabotage_production, q, gaddr<EspionageChoice>{nullptr});
 		break;
 	case 8:
 	case 9:
 		if (may(mission::expose_spy) && civ3::player(c, q).spy()[u32(p.id())])
-			direct_at<start>(c, depth, e, mission::expose_spy, q, gaddr<EspionageChoice>{0});
+			direct_at<start>(c, depth, e, mission::expose_spy, q, gaddr<EspionageChoice>{nullptr});
 		break;
 	default: break;
 	}

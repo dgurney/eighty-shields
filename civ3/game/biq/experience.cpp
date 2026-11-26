@@ -8,7 +8,7 @@
 
 // The name, then the numbers as one group. Returns fseek's result.
 int32_t civ3::biq::experience::read(rc::Cpu& c, Experience r, gaddr<CrtFile> file) {
-	RecordReader in(c, file, r.unread().addr);
+	RecordReader in(c, file, r.unread().ptr());
 	in.read_length();
 	in.field(r.name());
 	in.fields(r.base_hit_points(), r.retreat_bonus());

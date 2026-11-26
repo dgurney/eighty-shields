@@ -52,7 +52,7 @@ struct TileLayout {
 	uint8_t pad0[0xd0 - 0xce];
 	uint32_t visible_by_recon;         // 0xd0, a bit per player: sees it now through air reconnaissance
 	uint32_t radar_cover;              // 0xd4, a bit per player: one of its radar towers covers it
-	uint32_t effect;                   // 0xd8, an animated effect on it, which reset releases, or 0; not saved
+	gaddr<struct TileEffect> effect;   // 0xd8, an animated effect on it, which reset releases, or 0; not saved
 };
 static_assert(offsetof(TileLayout, rivers) == 0x04);
 static_assert(offsetof(TileLayout, territory) == 0x05);
@@ -227,7 +227,7 @@ struct Tile : View<Tile, TileLayout> {
 	CIV3_VIRTUAL(get_landmass, get_landmass_slot, int16_t())
 	// tutorial_nearest_city puts its search's last three words on the stack
 	// before the tile's landmass call, whose callee leaves them there.
-	CIV3_VIRTUAL(landmass_before_city_search, get_landmass_slot, int16_t(int32_t, int32_t, gaddr<City>))
+	CIV3_VIRTUAL(landmass_before_city_search, get_landmass_slot, int16_t(int32_t, int32_t, City))
 	CIV3_VIRTUAL(get_overlays, get_overlays_slot, uint32_t(uint32_t))
 	CIV3_VIRTUAL(get_resource, get_resource_slot, int32_t())
 	CIV3_VIRTUAL(get_rivers, get_rivers_slot, uint8_t())
@@ -553,12 +553,12 @@ struct Map : View<Map, MapLayout> {
 	CIV3_VIRTUAL(tile_unchecked, tile_unchecked_slot, Tile(int32_t))
 	CIV3_VIRTUAL(continent, continent_slot, Continent(int32_t))
 	CIV3_VIRTUAL(continent_count, continent_count_slot, int32_t())
-	CIV3_VIRTUAL(add_continent, add_continent_slot, Continent(gaddr<Continent>))
+	CIV3_VIRTUAL(add_continent, add_continent_slot, Continent(Continent))
 	CIV3_VIRTUAL(allocate_tiles_for_size, allocate_tiles_for_size_slot, uint32_t())
 	// map_allocate_tiles_for_size forwards the whole result (0x005dc190).
 	CIV3_VIRTUAL(allocate_tiles, allocate_tiles_slot, uint32_t(uint32_t))
 	CIV3_VIRTUAL(clear_continents, clear_continents_slot, void())
-	CIV3_VIRTUAL(colony_block, colony_block_slot, int32_t(gaddr<Tile>, int32_t, bool))
+	CIV3_VIRTUAL(colony_block, colony_block_slot, int32_t(Tile, int32_t, bool))
 	CIV3_VIRTUAL(find_landmasses, find_landmasses_slot, void())
 	CIV3_VIRTUAL(finish_sorted_continents, finish_sorted_continents_slot, void())
 	CIV3_VIRTUAL(fix_terrain, fix_terrain_slot, void())
@@ -567,8 +567,10 @@ struct Map : View<Map, MapLayout> {
 	CIV3_VIRTUAL(lake_within, lake_within_slot, uint8_t(int32_t, int32_t, int32_t))
 	CIV3_VIRTUAL(neighbor_index, neighbor_index_slot, int32_t(int32_t, int32_t, int32_t, int32_t, int32_t))
 	CIV3_VIRTUAL(prepare_generation, prepare_generation_slot, uint8_t())
-	CIV3_VIRTUAL(scenario_record, scenario_record_slot, uint32_t(uint32_t, int32_t, gaddr<uint32_t>))
-	CIV3_CAPTURE_VIRTUAL(capture_scenario_record, scenario_record_slot, uint32_t(uint32_t, int32_t, gaddr<uint32_t>))
+	// The record of a tag's index, its address written to `out`, or for -1
+	// the section's count.
+	CIV3_VIRTUAL(scenario_record, scenario_record_slot, uint32_t(uint32_t, int32_t, gaddr<gaddr<void>>))
+	CIV3_CAPTURE_VIRTUAL(capture_scenario_record, scenario_record_slot, uint32_t(uint32_t, int32_t, gaddr<gaddr<void>>))
 };
 
 // The game's map, and the tile that the lookups return for an index outside

@@ -27,7 +27,7 @@ void free_resource_counts(Cpu& c, const Map& self) {
 namespace civ3::map {
 
 void destruct(Cpu& c, Map self) {
-	const MapRenderer renderer(c, self.renderer().addr);
+	const MapRenderer renderer = civ3::cast<MapRenderer>(c, self.renderer());
 	// The map's destructor inlines the renderer's teardown after freeing its
 	// resource sprites (0x005dc3cf); the first array is destroyed at 0x005dc3ec.
 	renderer.vtable() = CIV3_VTABLE(map_renderer_vtable);
@@ -43,38 +43,38 @@ void destruct(Cpu& c, Map self) {
 // freeing them; this, its only caller, gives it none.
 void free_all(Cpu& c, Map self) {
 	free_resource_counts(c, self);
-	::civ3::Map(c, self.addr).free_tiles(c);
-	::civ3::Map(c, self.addr).clear_continents(c);
+	self.free_tiles(c);
+	self.clear_continents(c);
 }
 
 void base_destruct(Cpu& c, Map self) {
 	self.vtable() = CIV3_VTABLE(map_base_vtable);
 	free_resource_counts(c, self);
-	::civ3::Map(c, self.addr).free_tiles(c);
+	self.free_tiles(c);
 }
 
 Map base_scalar_deleting_destructor(Cpu& c, Map self, uint32_t flags) {
 	// The base's destructor, which the original inlines.
 	self.vtable() = CIV3_VTABLE(map_base_vtable);
 	free_resource_counts(c, self);
-	::civ3::Map(c, self.addr).free_tiles(c);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
+	self.free_tiles(c);
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
 	return self;
 }
 
 void base_free(Cpu& c, Map self) {
 	free_resource_counts(c, self);
-	::civ3::Map(c, self.addr).free_tiles(c);
+	self.free_tiles(c);
 }
 
 Map scalar_deleting_destructor(Cpu& c, Map self, uint32_t flags) {
 	direct<destruct>(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
 	return self;
 }
 
-Map io_delete(Cpu& c, uint32_t io, uint32_t flags) {
-	return direct<scalar_deleting_destructor>(c, Map(c, io - static_cast<uint32_t>(offsetof(Map::Layout, world_record))),
+Map io_delete(Cpu& c, civ3::DataIO io, uint32_t flags) {
+	return direct<scalar_deleting_destructor>(c, civ3::containing<Map>(io, uint32_t{offsetof(Map::Layout, world_record)}),
 	                                          flags);
 }
 
@@ -83,7 +83,7 @@ Map io_delete(Cpu& c, uint32_t io, uint32_t flags) {
 namespace civ3::landmass_list {
 
 void destruct(Cpu& c, IdList self) {
-	self.vtable() = CIV3_VTABLE(landmass_list_vtable).addr;
+	self.vtable() = CIV3_VTABLE(landmass_list_vtable);
 	if (!self.slots()) return;
 	self.free_head() = -1;
 	self.free_count() = 0;
@@ -91,7 +91,7 @@ void destruct(Cpu& c, IdList self) {
 	for (int32_t i = 0; i < self.capacity(); ++i) {
 		const IdSlot slot = self.slots()[static_cast<uint32_t>(i)];
 		slot.next_free() = -1;
-		if (const uint32_t item = slot.item()) IdItem(c, item).delete_with(c, 1);
+		if (const gaddr<IdItem> item = slot.item()) IdItem(c, item).delete_with(c, 1);
 		slot.item() = 0;
 	}
 	direct<crt::operator_delete>(c, gaddr<void>(self.slots().get()));
@@ -102,7 +102,7 @@ void destruct(Cpu& c, IdList self) {
 // then the list's block freed where the flags' bit 0 says.
 IdList delete_with(Cpu& c, IdList self, uint32_t flags) {
 	destruct(c, self);
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
+	if (flags & 1) direct<crt::operator_delete>(c, self.ptr());
 	return self;
 }
 

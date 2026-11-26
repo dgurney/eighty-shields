@@ -55,7 +55,7 @@ struct TradeNetLayout {
 	int32_t map_width;                 // 0x04
 	int32_t key_x;                     // 0x08, the last search with flag 1's start, -1 from the set-up
 	int32_t key_y;                     // 0x0c
-	uint32_t key_unit;                 // 0x10, its unit's address, or 0
+	gaddr<Unit> key_unit;              // 0x10, its unit's address, or 0
 	int32_t key_player;                // 0x14
 	uint32_t key_flags;                // 0x18
 	gaddr<int32_t> per_tile;           // 0x1c, one per tile: a moving unit's visits to each

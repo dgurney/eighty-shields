@@ -113,7 +113,7 @@ int32_t quotient(Cpu& c, int32_t a, int32_t b, const char* fn) {
 template <class Remove> bool remove_buildings(Cpu& c, IdList list, int32_t owner, Remove remove) {
 	bool any = false;
 	for (int32_t i = 0; i <= list.last(); ++i) {
-		const MapBuilding b{c, list.object(i)};
+		const MapBuilding b{c, list.object(i).as<MapBuilding>()};
 		if (!b || int32_t{b.owner()} != owner) continue;
 		remove(b);
 		any = true;
@@ -205,7 +205,7 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 				const int32_t row = quotient(c, i & 0xffff, half, "player_check_elimination");
 				const int32_t x = (row & 1) + ((i & 0xffff) - row * half) * 2;
 				const Tile t = direct_at<map::tile>(c, depth, map, tile_index(map, x, row));
-				if (static_cast<int16_t>(::civ3::Tile(c, t.addr).get_landmass_at(c, depth)) != landmass) continue;
+				if (static_cast<int16_t>(t.get_landmass_at(c, depth)) != landmass) continue;
 				const int32_t sx = x & 0xffff, sy = row & 0xffff;
 				if (direct_at<map::holder_at>(c, depth, sx, sy, -1, true) != -1) continue;
 				bool free = true;
@@ -214,7 +214,7 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 					const int32_t ax = direct_at<map::wrap_x>(c, depth, map, plus(sx, dx));
 					const int32_t ay = direct_at<map::wrap_y>(c, depth, map, plus(sy, dy));
 					if (!on_map(map, ax, ay)) continue;
-					if (static_cast<uint32_t>(::civ3::Tile(c, tile_there(c, depth, ax, ay).addr).get_territory_at(c, depth)) & 0xff) {
+					if (static_cast<uint32_t>(tile_there(c, depth, ax, ay).get_territory_at(c, depth)) & 0xff) {
 						free = false;
 						continue;
 					}
@@ -224,7 +224,7 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 				if (!free) continue;
 				const int32_t score = static_cast<int32_t>(
 					static_cast<uint32_t>(civ3::direct_at<civ3::ai::city_site_value>(c, depth, game, sx, sy,
-						p.id(), false, 0)));
+						p.id(), false, nullptr)));
 				if (score > best) {
 					best = score;
 					best_x = sx;
@@ -232,15 +232,15 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 				}
 			}
 			if (on_map(map, best_x, best_y)) {
-				const City city = direct_at<create_city>(c, depth, p, best_x, best_y, -1, -1, gaddr<const char>(0), true);
+				const City city = direct_at<create_city>(c, depth, p, best_x, best_y, -1, -1, gaddr<const char>(nullptr), true);
 				if (city) {
 					const auto spawn = [&](uint32_t type) {
-						civ3::direct_at<civ3::players::spawn_unit>(c, depth, civ3::Player(c, p.addr),
+						civ3::direct_at<civ3::players::spawn_unit>(c, depth, p,
 							static_cast<int32_t>(type), best_x, best_y, static_cast<int32_t>(none),
 							static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 					};
-					for (int32_t k = 0; k < 3; ++k) spawn(static_cast<uint32_t>(::civ3::City(c, city.addr).best_defender_at(c, depth, 0, 1)));
-					spawn(static_cast<uint32_t>(::civ3::City(c, city.addr).best_attacker_at(c, depth)));
+					for (int32_t k = 0; k < 3; ++k) spawn(static_cast<uint32_t>(city.best_defender_at(c, depth, 0, 1)));
+					spawn(static_cast<uint32_t>(city.best_attacker_at(c, depth)));
 					spawn(u32(the_scenario(c).rules().start_unit_1()));
 					spawn(u32(the_scenario(c).rules().start_unit_2()));
 					if ((game.flags() & regicide_games) && civ3::the_scenario(c).game_setup().auto_place_kings()) {
@@ -256,7 +256,7 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 							if (u.captive_race() != -1)
 								captor = static_cast<int8_t>(
 									static_cast<uint32_t>(civ3::direct_at<civ3::biq::civilization::player>(c, depth,
-										civ3::biq::Civilization(c, civ_of(c, u.captive_race()).addr))));
+										civ_of(c, u.captive_race()))));
 							if (captor == p.id()) has_flag = true;
 							else if (u.race() == p.race() && (type_of(c, u.type()).ai_strategies() & flag_strategy))
 								has_flag = true;

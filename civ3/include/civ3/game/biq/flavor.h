@@ -101,8 +101,8 @@ void read(rc::Cpu& c, Flavors f, gaddr<CrtFile> file);
 // relations, 50 for none.
 int32_t affinity(rc::Cpu& c, Flavors f, uint32_t ours, uint32_t theirs);
 // std::vector<Flavor>'s insert(pos, n, &value) and erase(first, last).
-void vector_insert(rc::Cpu& c, FlavorVector v, uint32_t pos, uint32_t n, uint32_t value);
-uint32_t vector_erase(rc::Cpu& c, FlavorVector v, uint32_t first, uint32_t last);
+void vector_insert(rc::Cpu& c, FlavorVector v, gaddr<Flavor> pos, uint32_t n, Flavor value);
+gaddr<Flavor> vector_erase(rc::Cpu& c, FlavorVector v, gaddr<Flavor> first, gaddr<Flavor> last);
 
 } // namespace flavors
 

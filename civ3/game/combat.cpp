@@ -82,7 +82,7 @@ Tile tile_there(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
 	return civ3::direct_at<civ3::map::tile>(c, depth, map, tile_index(map, x, y));
 }
 bool is_water(Cpu& c, uint32_t depth, const Tile& t) {
-	return static_cast<uint8_t>(::civ3::Tile(c, t.addr).is_water_at(c, depth)) != 0;
+	return static_cast<uint8_t>(t.is_water_at(c, depth)) != 0;
 }
 
 // The bonus of a player's difficulty against barbarians, and the Great
@@ -114,7 +114,7 @@ bool reveals_all(Cpu& c) {
 bool moves_shown(Cpu& c, int32_t screen, const Unit& u) {
 	const auto enemy = static_cast<uint8_t>(
 		static_cast<uint32_t>(civ3::direct<civ3::players::is_enemy_unit>(c,
-			civ3::Player(c, civ3::player(c, static_cast<uint32_t>(screen)).addr), u)));
+			civ3::player(c, static_cast<uint32_t>(screen)), u)));
 	return (preferences_for(c, class_of(c, u)) & (enemy ? show_enemy_moves : show_friendly_moves)) != 0;
 }
 bool in_contact(const Cpu& c, int32_t screen, const Unit& u) {
@@ -347,8 +347,8 @@ Unit defensive_bombarder(rc::Cpu& c, Fighter, Unit attacker, Unit defender) {
 	int32_t strongest = 0;
 	for (; slot != -1; slot = s.after()) {
 		const Unit u = find_unit(units, slot);
-		if (!u || u.addr == defender.addr) continue;
-		if (direct_at<units::containing_army>(c, depth, u).addr == defender.addr) continue;
+		if (!u || u == defender) continue;
+		if (direct_at<units::containing_army>(c, depth, u) == defender) continue;
 		const biq::UnitType t = type_of(c, u);
 		if (t.unit_class() != unit_class || t.bombard_strength() <= 0) continue;
 		if (direct_at<units::has_ability>(c, depth, u, UnitType::cruise_missile) || (u.status() & status_40)) continue;

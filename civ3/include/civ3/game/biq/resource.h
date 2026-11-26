@@ -46,7 +46,7 @@ struct Resource : View<Resource, ResourceLayout> {
 
 namespace resource {
 
-uint32_t construct(rc::Cpu& c, Resource r);
+gaddr<int32_t> construct(rc::Cpu& c, Resource r);
 int32_t read(rc::Cpu& c, Resource r, gaddr<CrtFile> file);
 
 // write(file): the record's length and fields (writer.h), as its reader

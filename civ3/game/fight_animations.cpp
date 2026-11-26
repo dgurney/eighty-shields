@@ -46,7 +46,7 @@ bool type_has(Cpu& c, uint32_t depth, Unit u, uint32_t ability) {
 // A unit's art has the animation of a kind.
 bool art_has(Cpu& c, uint32_t depth, Unit u, int32_t kind) {
 	return static_cast<uint8_t>(civ3::direct_at<civ3::engine::unit_type_art_has>(c, depth,
-		civ3::UnitTypeArt(c, u.animation().info().get()), u32(kind))) != 0;
+		civ3::UnitTypeArt(c, u.animation().info().get().as<civ3::UnitTypeArt>()), u32(kind))) != 0;
 }
 void set_moving(Cpu& c, uint32_t depth, Unit u, bool moving) { civ3::direct_at<civ3::game::unit_set_moving>(c,
 	depth, u, static_cast<uint8_t>(moving)); }

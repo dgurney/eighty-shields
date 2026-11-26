@@ -48,7 +48,7 @@ struct Tech : View<Tech, TechLayout> {
 
 namespace tech {
 
-uint32_t init(rc::Cpu& c, Tech t);
+gaddr<int32_t> init(rc::Cpu& c, Tech t);
 int32_t read(rc::Cpu& c, Tech t, gaddr<CrtFile> file);
 
 // write(file): the record's length and fields (writer.h), as its reader

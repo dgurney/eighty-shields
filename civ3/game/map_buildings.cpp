@@ -80,14 +80,14 @@ void unsee(Cpu& c, uint32_t depth, const Player& p, int32_t x, int32_t y) {
 void free_slot(Cpu& c, uint32_t depth, const IdList& list, int32_t id) {
 	if (!list.slots().get() || id < 0 || id > list.last() || !list.slots()[u32(id)].item()) return;
 	civ3::direct_at<civ3::id_list::deferred_delete>(c, depth, list.slots()[u32(id)].item());
-	list.slots()[u32(id)].item() = 0;
+	list.slots()[u32(id)].item() = nullptr;
 	list.slots()[u32(id)].next_free() = list.free_head();
 	list.free_head() = id;
 	list.free_count() += 1;
 }
 
 void clear_overlay(Cpu& c, uint32_t depth, const Tile& t, uint32_t bit, int32_t x, int32_t y) {
-	::civ3::Tile(c, t.addr).clear_flags_at(c, depth, 0, bit, x, y);
+	t.clear_flags_at(c, depth, 0, bit, x, y);
 }
 
 // What the airbase's removal shares with its transfer to player 0.
@@ -112,11 +112,11 @@ void airbase_gone(Cpu& c, uint32_t depth, civ3::Local<int32_t> dx, civ3::Local<i
 // The makers' new object in its list (id_list::insert), constructed by
 // `construct`.
 template <auto construct>
-uint32_t insert(Cpu& c, uint32_t depth, const IdList& list, int32_t& id, uint32_t size) {
-	return civ3::id_list::insert(c, depth, list, id, [&]() -> uint32_t {
-		const uint32_t mem = civ3::direct_at<civ3::crt::operator_new>(c, depth, size).addr;
-		return mem ? civ3::direct_at<construct>(c, depth, MapBuilding(c, mem)).addr : 0;
-	});
+MapBuilding insert(Cpu& c, uint32_t depth, const IdList& list, int32_t& id, uint32_t size) {
+	return list.at_address<MapBuilding>(civ3::id_list::insert(c, depth, list, id, [&]() -> gaddr<void> {
+		const MapBuilding mem(c, civ3::direct_at<civ3::crt::operator_new>(c, depth, size).as<MapBuilding>());
+		return mem ? civ3::direct_at<construct>(c, depth, mem).ptr() : nullptr;
+	}));
 }
 
 // The tile's building id of the new one.
@@ -145,36 +145,36 @@ namespace civ3::buildings {
 
 MapBuilding add_airbase(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id, bool recompute) {
 	constexpr uint32_t depth = maker_depth;
-	if (tile_for_building(c, depth, x, y).has_airfield_at(c, depth, 0)) return {c, 0};
-	const uint32_t obj = insert<game::airfield_construct>(c, depth, civ3::airbases(c), id, 0x34);
-	if (!obj) return {c, 0};
+	if (tile_for_building(c, depth, x, y).has_airfield_at(c, depth, 0)) return MapBuilding::none(c);
+	const MapBuilding obj = insert<game::airfield_construct>(c, depth, civ3::airbases(c), id, 0x34);
+	if (!obj) return MapBuilding::none(c);
 	p.airbase_count() += 1;
 	the_game(c).airbase_count() += 1;
 	set_building(c, depth, x, y, id);
-	direct_at<place_airbase>(c, depth, MapBuilding(c, obj), id, x, y, p.id(), recompute);
-	return {c, obj};
+	direct_at<place_airbase>(c, depth, obj, id, x, y, p.id(), recompute);
+	return obj;
 }
 
 void add_radar_tower(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id) {
 	constexpr uint32_t depth = maker_depth;
 	if (tile_for_building(c, depth, x, y).has_radar_at(c, depth, 0)) return;
-	const uint32_t obj = insert<game::radar_tower_construct>(c, depth, civ3::radar_towers(c), id, 0x30);
+	const MapBuilding obj = insert<game::radar_tower_construct>(c, depth, civ3::radar_towers(c), id, 0x30);
 	if (!obj) return;
 	p.radar_tower_count() += 1;
 	the_game(c).radar_tower_count() += 1;
 	set_building(c, depth, x, y, id);
-	civ3::direct_at<civ3::buildings::place_radar_tower>(c, depth, civ3::MapBuilding(c, obj), id, x, y, p.id());
+	civ3::direct_at<civ3::buildings::place_radar_tower>(c, depth, obj, id, x, y, p.id());
 }
 
 void add_outpost(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id) {
 	constexpr uint32_t depth = maker_depth;
 	if (tile_for_building(c, depth, x, y).has_outpost_at(c, depth, 0)) return;
-	const uint32_t obj = insert<game::outpost_construct>(c, depth, civ3::outposts(c), id, 0x30);
+	const MapBuilding obj = insert<game::outpost_construct>(c, depth, civ3::outposts(c), id, 0x30);
 	if (!obj) return;
 	p.outpost_count() += 1;
 	the_game(c).outpost_count() += 1;
 	set_building(c, depth, x, y, id);
-	civ3::direct_at<civ3::buildings::place_outpost>(c, depth, civ3::MapBuilding(c, obj), id, x, y, p.id());
+	civ3::direct_at<civ3::buildings::place_outpost>(c, depth, obj, id, x, y, p.id());
 }
 
 // The colony's place in its list as the airbases' (insert, with the
@@ -184,18 +184,18 @@ MapBuilding add_colony(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id, b
 	constexpr uint32_t depth = maker_depth;
 	const Map map = the_map(c);
 	const auto index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF);
-	if (direct_at<tile::has_colony>(c, depth, direct_at<map::tile>(c, depth, map, index))) return {c, 0};
-	const uint32_t obj = id_list::insert(c, depth, civ3::colonies(c), id, [&]() -> uint32_t {
-		const uint32_t mem = civ3::direct_at<civ3::crt::operator_new>(c, depth, colony_size).addr;
-		Frame(c).arg<uint32_t>(2) = mem;
-		return mem ? civ3::direct_at<civ3::game::colony_construct>(c, depth, MapBuilding(c, mem)).addr : 0;
-	});
-	if (!obj) return {c, 0};
+	if (direct_at<tile::has_colony>(c, depth, direct_at<map::tile>(c, depth, map, index))) return MapBuilding::none(c);
+	const MapBuilding obj = colonies(c).at_address<MapBuilding>(id_list::insert(c, depth, civ3::colonies(c), id, [&]() -> gaddr<void> {
+		const MapBuilding mem(c, civ3::direct_at<civ3::crt::operator_new>(c, depth, colony_size).as<MapBuilding>());
+		Frame(c).arg<gaddr<MapBuilding>>(2) = mem;
+		return mem ? civ3::direct_at<civ3::game::colony_construct>(c, depth, mem).ptr() : nullptr;
+	}));
+	if (!obj) return MapBuilding::none(c);
 	p.colony_count() += 1;
 	the_game(c).colony_count() += 1;
 	set_building(c, depth, x, y, id);
-	direct_at<place_colony>(c, depth, MapBuilding(c, obj), id, x, y, p.id(), recompute);
-	return {c, obj};
+	direct_at<place_colony>(c, depth, obj, id, x, y, p.id(), recompute);
+	return obj;
 }
 
 // The tile's look-ups are the original's inlined ones (the dummy tile off
@@ -214,9 +214,9 @@ void place_colony(rc::Cpu& c, MapBuilding b, int32_t id, int32_t x, int32_t y, i
 		return *map.tiles()[index];
 	};
 	const auto sx = static_cast<int16_t>(x), sy = static_cast<int16_t>(y);
-	::civ3::Tile(c, tile(sx, sy).addr).set_flags_at(c, depth, 0, road_bit | railroad_bit, sx, sy);
+	tile(sx, sy).set_flags_at(c, depth, 0, road_bit | railroad_bit, sx, sy);
 	const int16_t bx = b.x(), by = b.y();
-	::civ3::Tile(c, tile(bx, by).addr).clear_flags_at(c, depth, 0, airfield_bit | radar_bit | outpost_bit, bx, by);
+	tile(bx, by).clear_flags_at(c, depth, 0, airfield_bit | radar_bit | outpost_bit, bx, by);
 	if (recompute) civ3::direct_at<civ3::trade_net::recompute_resources>(c, depth,
 		civ3::the_trade_net(c), false);
 	const gaddr<int32_t> dx = civ3::Frame(c).arg<int32_t>(0).ptr(), dy = civ3::Frame(c).arg<int32_t>(3).ptr();
@@ -271,7 +271,7 @@ void place_airbase(rc::Cpu& c, MapBuilding b, int32_t id, int32_t x, int32_t y, 
 	constexpr uint32_t depth = 0x10;
 	write_place(b, id, x, y, owner);
 	b.airlifted() = 0;
-	::civ3::Tile(c, inline_tile(c, x, y).addr).set_flags_at(c, depth, 0, airfield_bit, static_cast<int32_t>(~0u), static_cast<int32_t>(~0u));
+	inline_tile(c, x, y).set_flags_at(c, depth, 0, airfield_bit, static_cast<int32_t>(~0u), static_cast<int32_t>(~0u));
 	if (recompute) direct_at<trade_net::recompute_resources>(c, depth, civ3::the_trade_net(c), false);
 	const Player p = player_of(c, owner);
 	around(c, depth, civ3::Frame(c).arg<int32_t>(0).ptr(), civ3::Frame(c).arg<int32_t>(1).ptr(), colony_tiles, x, y,
@@ -285,10 +285,10 @@ void place_airbase(rc::Cpu& c, MapBuilding b, int32_t id, int32_t x, int32_t y, 
 void place_outpost(rc::Cpu& c, MapBuilding b, int32_t id, int32_t x, int32_t y, int32_t owner) {
 	constexpr uint32_t depth = 0x14;
 	write_place(b, id, x, y, owner);
-	const auto terrain = [&] { return static_cast<int32_t>(::civ3::Tile(c, inline_tile(c, x, y).addr).terrain_type_at(c, depth)); };
+	const auto terrain = [&] { return static_cast<int32_t>(inline_tile(c, x, y).terrain_type_at(c, depth)); };
 	const int32_t t = terrain();
 	const bool high = t == mountains || t == volcano;
-	::civ3::Tile(c, inline_tile(c, x, y).addr).set_flags_at(c, depth, 0, outpost_bit, static_cast<int32_t>(~0u), static_cast<int32_t>(~0u));
+	inline_tile(c, x, y).set_flags_at(c, depth, 0, outpost_bit, static_cast<int32_t>(~0u), static_cast<int32_t>(~0u));
 	int32_t rings_x, rings_y;
 	if (high) {
 		rings_x = rings_y = 2;
@@ -307,7 +307,7 @@ void place_outpost(rc::Cpu& c, MapBuilding b, int32_t id, int32_t x, int32_t y, 
 void place_radar_tower(rc::Cpu& c, MapBuilding b, int32_t id, int32_t x, int32_t y, int32_t owner) {
 	constexpr uint32_t depth = 0x14;
 	write_place(b, id, x, y, owner);
-	::civ3::Tile(c, inline_tile(c, x, y).addr).set_flags_at(c, depth, 0, radar_bit, static_cast<int32_t>(~0u), static_cast<int32_t>(~0u));
+	inline_tile(c, x, y).set_flags_at(c, depth, 0, radar_bit, static_cast<int32_t>(~0u), static_cast<int32_t>(~0u));
 	const Player p = player_of(c, owner);
 	around(c, depth, civ3::Frame(c).arg<int32_t>(3).ptr(), civ3::Frame(c).local<int32_t>(4).ptr(), radar_tiles, x, y, [&](int32_t nx, int32_t ny) {
 		direct_at<players::set_radar_cover>(c, depth, p, nx, ny);
@@ -362,7 +362,7 @@ void transfer_airbase(rc::Cpu& c, MapBuilding b, int32_t player) {
 	const civ3::Local<int32_t> dx = frame.local<int32_t>(0x10), dy = frame.local<int32_t>(8);
 	if (player == 0) {
 		// Called before the frame saves its registers.
-		civ3::direct_at<civ3::buildings::remove_airbase>(c, 0x14, civ3::MapBuilding(c, b.addr), true);
+		civ3::direct_at<civ3::buildings::remove_airbase>(c, 0x14, b, true);
 		return;
 	}
 	const int32_t old = b.owner(), x = b.x(), y = b.y();
@@ -405,8 +405,8 @@ void remove_radar_tower(rc::Cpu& c, MapBuilding b) {
 			const auto [nx, ny] = neighbour(c, depth, dx, dy, n, tx, ty);
 			if (!on_map(map, nx, ny) || nx == x || ny == y) continue;
 			const Tile t = tile_at(c, depth, nx, ny);
-			if (static_cast<uint8_t>(::civ3::Tile(c, t.addr).has_radar_at(c, depth, 0)) &&
-			    static_cast<int32_t>(::civ3::Tile(c, tile_at(c, depth, nx, ny).addr).building_owner_at(c, depth)) == owner)
+			if (static_cast<uint8_t>(t.has_radar_at(c, depth, 0)) &&
+			    static_cast<int32_t>(tile_at(c, depth, nx, ny).building_owner_at(c, depth)) == owner)
 				covered = true;
 		}
 		if (!covered) direct_at<players::clear_radar_cover>(c, depth, p, tx, ty);
@@ -428,7 +428,7 @@ void remove_outpost(rc::Cpu& c, MapBuilding b) {
 	free_slot(c, depth, civ3::outposts(c), id);
 	clear_overlay(c, depth, tile_at(c, depth, x, y), outpost_bit, x, y);
 	const auto terrain = [&] {
-		return static_cast<int32_t>(::civ3::Tile(c, tile_at(c, depth, x, y).addr).terrain_type_at(c, depth));
+		return static_cast<int32_t>(tile_at(c, depth, x, y).terrain_type_at(c, depth));
 	};
 	int32_t rings_x, rings_y;
 	const int32_t t = terrain();
@@ -457,8 +457,8 @@ namespace {
 // The building of the tile at (x, y) in a list, where the tile has its
 // overlay.
 MapBuilding building_at(rc::Cpu& c, int32_t x, int32_t y, IdList list) {
-	const auto id = static_cast<int16_t>(::civ3::Tile(c, civ3::direct<tile_at>(c, x, y).addr).get_building_at(c, 0));
-	return {c, list.object(id)};
+	const auto id = static_cast<int16_t>(civ3::direct<tile_at>(c, x, y).get_building_at(c, 0));
+	return {c, list.object(id).as<MapBuilding>()};
 }
 
 } // namespace
@@ -471,40 +471,40 @@ MapBuilding add_victory_location(rc::Cpu& c, Map, int32_t x, int32_t y, int32_t 
 	constexpr uint32_t depth = 0x1c;
 	const IdList list = victory_locations(c);
 	const bool given = id >= 0;
-	const uint32_t obj = id_list::insert(c, depth, list, id, [&]() -> uint32_t {
-		const uint32_t mem = civ3::direct_at<civ3::crt::operator_new>(c, depth, victory_location_size).addr;
-		if (!mem) return 0;
-		const MapBuilding building(c, mem);
-		if (!given) return direct_at<game::victory_location_construct>(c, depth, building).addr;
+	const MapBuilding obj = list.at_address<MapBuilding>(id_list::insert(c, depth, list, id, [&]() -> gaddr<void> {
+		const MapBuilding mem(c, civ3::direct_at<civ3::crt::operator_new>(c, depth, victory_location_size).as<MapBuilding>());
+		if (!mem) return nullptr;
+		const MapBuilding building = mem;
+		if (!given) return direct_at<game::victory_location_construct>(c, depth, building).ptr();
 		const DataIO io = building.io();
 		direct_at<engine::dataio_construct>(c, depth, io);
-		building.item_vtable() = CIV3_VTABLE(list_item_vtable).addr;
-		io.vtable() = CIV3_VTABLE(victory_location_vtable).addr;
-		building.item_vtable() = CIV3_VTABLE(victory_location_item_vtable).addr;
+		building.item_vtable() = CIV3_VTABLE(list_item_vtable);
+		io.vtable() = CIV3_VTABLE(victory_location_vtable);
+		building.item_vtable() = CIV3_VTABLE(victory_location_item_vtable);
 		building.owner_word() = -1;
 		io.fourcc() = civ3::record_code(reinterpret_cast<const uint8_t*>(::civ3::source_literals::str_vloc.get()), true);
-		io.set_block(c, MapBuilding(c, mem), map_building_block);
-		return mem;
-	});
-	if (!obj) return {c, 0};
+		io.set_block(c, mem, map_building_block);
+		return mem.ptr();
+	}));
+	if (!obj) return MapBuilding::none(c);
 	the_game(c).victory_location_count() += 1;
 	const Map map = the_map(c);
 	const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF;
 	direct_at<tile>(c, depth, map, static_cast<int32_t>(index)).set_victory_location_at(c, depth, u32(id));
-	civ3::direct_at<civ3::buildings::place_victory_location>(c, depth, civ3::MapBuilding(c, obj), id, x, y);
-	return {c, obj};
+	civ3::direct_at<civ3::buildings::place_victory_location>(c, depth, obj, id, x, y);
+	return obj;
 }
 
 void remove_radar_tower(rc::Cpu& c, Map, int32_t x, int32_t y) {
 	if (!direct<tile_at>(c, x, y).has_radar(c, 0)) return;
 	if (const MapBuilding b = building_at(c, x, y, radar_towers(c)))
-		civ3::direct<civ3::buildings::remove_radar_tower>(c, civ3::MapBuilding(c, b.addr));
+		civ3::direct<civ3::buildings::remove_radar_tower>(c, b);
 }
 
 void remove_outpost(rc::Cpu& c, Map, int32_t x, int32_t y) {
 	if (!direct<tile_at>(c, x, y).has_outpost(c, 0)) return;
 	if (const MapBuilding b = building_at(c, x, y, outposts(c)))
-		civ3::direct<civ3::buildings::remove_outpost>(c, civ3::MapBuilding(c, b.addr));
+		civ3::direct<civ3::buildings::remove_outpost>(c, b);
 }
 
 } // namespace civ3::map

@@ -168,7 +168,7 @@ int32_t specialists_gold(Cpu& c, const Player& p) {
 	int32_t sum = 0;
 	each_city(c, p, [&](const City& city) {
 		sum = plus(sum, civ3::direct<civ3::cities::specialist_commerce>(c,
-			civ3::City(c, city.addr), gold_kind, false));
+			city, gold_kind, false));
 	});
 	return sum;
 }
@@ -279,8 +279,8 @@ int32_t expenses(rc::Cpu& c, Player p) {
 
 void unit_support(rc::Cpu& c, int32_t player, int32_t gov, gaddr<int32_t> cost, gaddr<int32_t> free) {
 	const Support s = support_of(c, player, gov);
-	if (cost.addr) deref(c, cost) = s.cost;
-	if (free.addr) deref(c, free) = s.free;
+	if (cost) deref(c, cost) = s.cost;
+	if (free) deref(c, free) = s.free;
 }
 
 int32_t free_unit_count(rc::Cpu& c, Player p, int32_t gov) { return free_units(c, p, gov); }
@@ -299,7 +299,7 @@ int32_t units_maintenance(rc::Cpu& c, Player p, int32_t gov) { return unit_costs
 // treasury empties, and at a difficulty above the first the unit its slot
 // 0x34 picks goes, which the screen's player is told of (NOSUPPORT).
 void pay_unit_maintenance(rc::Cpu& c, Player p) {
-	const Popup popup{c, civ3::direct<civ3::ui::get_popup_form>(c).addr};
+	const Popup popup{c, civ3::direct<civ3::ui::get_popup_form>(c)};
 	const int32_t gov = p.government();
 	if (p.city_count() == 0) return;
 	// The cost as units_maintenance has it, from the counts it is made of, as
@@ -310,16 +310,16 @@ void pay_unit_maintenance(rc::Cpu& c, Player p) {
 	if (owed > gold(p)) {
 		owed = gold(p);
 		if (p.difficulty() >= 1) {
-			const Unit u{c, p.unit_to_disband(c).addr};
+			const Unit u = p.unit_to_disband(c);
 			if (u) {
 				if (screen_player(c) == p.id()) {
 					const gaddr<const char> name = u.name().bytes()[0]
-					    ? gaddr<const char>{u.name().addr}
-					    : gaddr<const char>{the_scenario(c).unit_types()[u32(u.type())].name().addr};
+					    ? gaddr<const char>{u.name().ptr()}
+					    : gaddr<const char>{the_scenario(c).unit_types()[u32(u.type())].name().ptr()};
 					civ3::direct<civ3::engine::text_param_string>(c, 1, name, static_cast<int32_t>(none),
 						static_cast<int32_t>(none));
 					const uint32_t flag = multiplayer(c) ? Popup::not_now : 0u;
-					popup.set_script_text(c, gaddr<const char>{civ3::script_path(c).addr}, ::source_literals::str_nosupport.ptr(), -1, 0, flag, 0);
+					popup.set_script_text(c, gaddr<const char>{civ3::script_path(c).ptr()}, ::source_literals::str_nosupport.ptr(), -1, 0, flag, 0);
 					civ3::direct<civ3::ui::popup_show>(c, popup, 0, 0);
 				}
 				if (multiplayer(c))
@@ -351,7 +351,7 @@ bool sell_improvement(rc::Cpu& c, Player p) {
 		const int32_t n = plus(the_city_list(c).last(), 1);
 		const City city = city_at(c, static_cast<int32_t>(u32(i) + start) % n);
 		if (owns(p, city) && static_cast<uint8_t>(civ3::direct<civ3::cities::destroy_building>(c,
-			civ3::City(c, city.addr), p.id())))
+			city, p.id())))
 			return true;
 	}
 	return false;
@@ -375,13 +375,13 @@ void limit_rates(rc::Cpu& c, Player p) {
 		else if (p.luxury_rate() < cap) p.luxury_rate() = p.luxury_rate() + 1;
 		else return;
 		each_city(c, p, [&](const City& city) { civ3::direct<civ3::cities::recompute_food_and_yields>(c,
-			civ3::City(c, city.addr)); });
+			city); });
 	}
 }
 
 void recompute_economy(rc::Cpu& c, Player p) {
 	each_city(c, p, [&](const City& city) { civ3::direct<civ3::cities::recompute_food_and_yields>(c,
-		civ3::City(c, city.addr)); });
+		city); });
 }
 
 void recompute_gains(rc::Cpu& c, Player p) {

@@ -9,11 +9,11 @@ uint32_t biq_city_reset(rc::Cpu& c, civ3::biq::City r);
 uint32_t biq_city_set_building_count(rc::Cpu& c, civ3::biq::City r, uint32_t n);
 civ3::biq::City biq_city_construct(rc::Cpu& c, civ3::biq::City r);
 uint32_t biq_colony_reset(rc::Cpu& c, civ3::biq::Colony r);
-uint32_t biq_colony_construct(rc::Cpu& c, uint32_t r);
+civ3::biq::Colony biq_colony_construct(rc::Cpu& c, civ3::biq::Colony r);
 uint32_t biq_start_location_reset(rc::Cpu& c, civ3::biq::StartLocation r);
-uint32_t biq_start_location_construct(rc::Cpu& c, uint32_t r);
-uint32_t biq_unit_reset(rc::Cpu& c, civ3::biq::Unit r);
-uint32_t biq_unit_construct(rc::Cpu& c, uint32_t r);
+civ3::biq::StartLocation biq_start_location_construct(rc::Cpu& c, civ3::biq::StartLocation r);
+gaddr<char> biq_unit_reset(rc::Cpu& c, civ3::biq::Unit r);
+civ3::biq::Unit biq_unit_construct(rc::Cpu& c, civ3::biq::Unit r);
 
 uint32_t biq_city_destruct(rc::Cpu& c, civ3::biq::City r);
 

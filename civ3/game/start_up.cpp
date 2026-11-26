@@ -48,7 +48,7 @@ void make_anew(rc::Cpu& c, IdList list) {
 		list.slots().set(0);
 	}
 	list.capacity() = list_capacity;
-	list.slots().set(direct<crt::operator_new>(c, list_bytes).addr);
+	list.slots().set(direct<crt::operator_new>(c, list_bytes).as<civ3::IdSlot>());
 	list.free_head() = -1;
 	list.free_count() = 0;
 	list.last() = -1;
@@ -63,12 +63,12 @@ void make_anew(rc::Cpu& c, IdList list) {
 bool scenario_start_up(rc::Cpu& c, Scenario self) {
 	if (direct<install::startup_init>(c)) return true;
 	direct<prefs::read_setup>(c, 0);
-	self.map_zoomed() = direct<prefs::read_int>(c, gaddr<const char>(::civ3::source_literals::str_map_zoom.ptr().addr), 0, 0) != 0;
+	self.map_zoomed() = direct<prefs::read_int>(c, ::civ3::source_literals::str_map_zoom.ptr().as<const char>(), 0, 0) != 0;
 	if (!(platform::input::asynchronous_key_state(c, vk_shift) & key_down) &&
-	    direct<prefs::read_int>(c, gaddr<const char>(::civ3::source_literals::str_no_sound.ptr().addr), 0, 0) == 0)
-		direct<sound_set_up>(c, gaddr<uint16_t>(sound_system(c).addr));
+	    direct<prefs::read_int>(c, ::civ3::source_literals::str_no_sound.ptr().as<const char>(), 0, 0) == 0)
+		direct<sound_set_up>(c, sound_system(c).ptr().as<uint16_t>());
 	direct<ui::main_screen_init>(c, civ3::the_main_screen(c));
-	direct<ui::map_renderer_init>(c, MapRenderer(c, self.map().renderer().addr), 0, 0, self.screen_width().get(),
+	direct<ui::map_renderer_init>(c, civ3::cast<MapRenderer>(c, self.map().renderer()), 0, 0, self.screen_width().get(),
 	                              self.screen_height().get(), self.map());
 	direct<ui::advisors_init>(c, the_advisors(c));
 	direct<ui::palace_view_init>(c, the_palace_view(c));
@@ -82,7 +82,7 @@ bool scenario_start_up(rc::Cpu& c, Scenario self) {
 	if (tile_units.slots().get()) direct<crt::operator_delete>(c, gaddr<void>(tile_units.slots().get()));
 	tile_units.capacity() = list_capacity;
 	tile_units.no_unit() = -1;
-	tile_units.slots().set(direct<crt::operator_new>(c, list_bytes).addr);
+	tile_units.slots().set(direct<crt::operator_new>(c, list_bytes).as<civ3::TileUnitSlot>());
 	direct<tile_units_reset>(c, tile_units);
 	for (const IdList& list : {the_city_list(c), colonies(c), airbases(c), radar_towers(c)})
 		make_anew(c, list);

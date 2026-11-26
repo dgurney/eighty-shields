@@ -12,24 +12,24 @@
 #include "civ3/game/biq/civilization.h"
 
 // The empty bodies leave eax as they find it.
-void civ3::game::method_noop_1(rc::Cpu&, uint32_t) { return; }
+void civ3::game::method_noop_1(rc::Cpu&, civ3::Word) { return; }
 CIV3_ADAPTER(method_noop_1, civ3::game::method_noop_1);
-void civ3::game::method_noop_2(rc::Cpu&, uint32_t, uint32_t) { return; }
+void civ3::game::method_noop_2(rc::Cpu&, civ3::Word, civ3::Word) { return; }
 CIV3_ADAPTER(method_noop_2, civ3::game::method_noop_2);
-void civ3::game::method_noop_3(rc::Cpu&, uint32_t, uint32_t, uint32_t) { return; }
+void civ3::game::method_noop_3(rc::Cpu&, civ3::Word, civ3::Word, civ3::Word) { return; }
 CIV3_ADAPTER(method_noop_3, civ3::game::method_noop_3);
 
-uint32_t civ3::game::method_zero_1(rc::Cpu& c, uint32_t) { (void)c; return 0; }
+uint32_t civ3::game::method_zero_1(rc::Cpu& c, civ3::Word) { (void)c; return 0; }
 CIV3_ADAPTER(method_zero_1, civ3::game::method_zero_1);
-uint32_t civ3::game::method_zero_2(rc::Cpu& c, uint32_t, uint32_t) { (void)c; return 0; }
+uint32_t civ3::game::method_zero_2(rc::Cpu& c, civ3::Word, civ3::Word) { (void)c; return 0; }
 CIV3_ADAPTER(method_zero_2, civ3::game::method_zero_2);
-uint32_t civ3::game::method_zero_3(rc::Cpu& c, uint32_t, uint32_t, uint32_t) { (void)c; return 0; }
+uint32_t civ3::game::method_zero_3(rc::Cpu& c, civ3::Word, civ3::Word, civ3::Word) { (void)c; return 0; }
 CIV3_ADAPTER(method_zero_3, civ3::game::method_zero_3);
-uint32_t civ3::game::method_zero_4(rc::Cpu& c, uint32_t, uint32_t, uint32_t, uint32_t) { (void)c; return 0; }
+uint32_t civ3::game::method_zero_4(rc::Cpu& c, civ3::Word, civ3::Word, civ3::Word, civ3::Word) { (void)c; return 0; }
 CIV3_ADAPTER(method_zero_4, civ3::game::method_zero_4);
-uint32_t civ3::game::method_zero_7(rc::Cpu& c, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) { (void)c; return 0; }
+uint32_t civ3::game::method_zero_7(rc::Cpu& c, civ3::Word, civ3::Word, civ3::Word, civ3::Word, civ3::Word, civ3::Word, civ3::Word) { (void)c; return 0; }
 CIV3_ADAPTER(method_zero_7, civ3::game::method_zero_7);
-uint32_t civ3::game::method_0x18_4(rc::Cpu& c, uint32_t, uint32_t, uint32_t, uint32_t) { (void)c; return 0x18; }
+uint32_t civ3::game::method_0x18_4(rc::Cpu& c, civ3::Word, civ3::Word, civ3::Word, civ3::Word) { (void)c; return 0x18; }
 CIV3_ADAPTER(method_0x18_4, civ3::game::method_0x18_4);
 uint32_t civ3::game::method_one(rc::Cpu& c) { (void)c; return 1; }
 CIV3_ADAPTER(method_one, civ3::game::method_one);
@@ -37,7 +37,7 @@ CIV3_ADAPTER(method_one, civ3::game::method_one);
 // of the credits' and two other screens' vtables).
 uint32_t civ3::game::method_one_second(rc::Cpu& c) { (void)c; return 1; }
 CIV3_ADAPTER(method_one_second, civ3::game::method_one_second);
-uint32_t civ3::game::method_one_2(rc::Cpu& c, uint32_t, uint32_t) { (void)c; return 1; }
+uint32_t civ3::game::method_one_2(rc::Cpu& c, civ3::Word, civ3::Word) { (void)c; return 1; }
 CIV3_ADAPTER(method_one_2, civ3::game::method_one_2);
 namespace civ3::game {
 namespace {
@@ -70,13 +70,13 @@ gaddr<void> method_this(rc::Cpu&, gaddr<void> self) { return self; }
 // The form is recovered from its embedded surface.
 Form method_this_from_surface(rc::Cpu&, Surface self) { return Form::from_surface(self); }
 
-uint32_t method_dword_at_4(rc::Cpu& c, gaddr<void> self) { return FoldedWords(c, self.addr).second_word(); }
-uint32_t method_dword_at_8(rc::Cpu& c, gaddr<void> self) { return FoldedWords(c, self.addr).third_word(); }
+uint32_t method_dword_at_4(rc::Cpu& c, gaddr<void> self) { return FoldedWords(c, self.as<FoldedWords>()).second_word(); }
+uint32_t method_dword_at_8(rc::Cpu& c, gaddr<void> self) { return FoldedWords(c, self.as<FoldedWords>()).third_word(); }
 // These entries serve sound-list slots and direct calls for bombard
 // strength and range in city production (0x00431735 and 0x004317dd).
-uint32_t method_dword_at_0x48(rc::Cpu& c, gaddr<void> self) { return FoldedWords(c, self.addr).word_48(); }
-uint32_t method_dword_at_0x4c(rc::Cpu& c, gaddr<void> self) { return FoldedWords(c, self.addr).word_4c(); }
-gaddr<const char> method_address_of_0x74(rc::Cpu&, biq::Civilization self) { return self.adjective().addr; }
+uint32_t method_dword_at_0x48(rc::Cpu& c, gaddr<void> self) { return FoldedWords(c, self.as<FoldedWords>()).word_48(); }
+uint32_t method_dword_at_0x4c(rc::Cpu& c, gaddr<void> self) { return FoldedWords(c, self.as<FoldedWords>()).word_4c(); }
+gaddr<const char> method_address_of_0x74(rc::Cpu&, biq::Civilization self) { return self.adjective().ptr(); }
 
 uint32_t method_dword_at_0x20_1(rc::Cpu&, AnimationInfo self, uint32_t) { return self.unknown_20(); }
 uint32_t method_dword_at_0x24_1(rc::Cpu&, AnimationInfo self, uint32_t) { return self.unknown_24(); }

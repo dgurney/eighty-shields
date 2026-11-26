@@ -89,28 +89,28 @@ int32_t citizens_for(Cpu& c, int32_t shields, const char* fn) {
 	return times(n, per) < shields ? n + 1 : n;
 }
 
-int32_t resisting(Cpu& c, const City& city) {
+int32_t resisting(Cpu&, const City& city) {
 	const IdList zs = city.citizens();
 	int32_t n = 0;
 	for (int32_t i = 0; i <= zs.last(); ++i) {
-		const uint32_t z = zs.object(i);
-		if (z && Citizen(c, z).status()) ++n;
+		const Citizen z = civ3::find_citizen(zs, i);
+		if (z && z.status()) ++n;
 	}
 	return n;
 }
 
 int32_t best_draftee(Cpu& c, uint32_t depth, const City& city) {
-	return static_cast<int32_t>(::civ3::City(c, city.addr).best_defender_at(c, depth, 1, 0));
+	return static_cast<int32_t>(city.best_defender_at(c, depth, 1, 0));
 }
 
 // The order's name as the hurry's messages' first text parameter: an
 // improvement's or a unit type's, none for another type.
 void name_order(Cpu& c, uint32_t depth, int32_t type, int32_t id) {
-	uint32_t name = 0;
+	civ3::gaddr<char> name = nullptr;
 	if (type == City::improvement)
-		name = civ3::the_scenario(c).buildings()[u32(id)].name().addr;
+		name = civ3::the_scenario(c).buildings()[u32(id)].name().ptr();
 	else if (type == City::unit)
-		name = civ3::the_scenario(c).unit_types()[u32(id)].name().addr;
+		name = civ3::the_scenario(c).unit_types()[u32(id)].name().ptr();
 	else
 		return;
 	civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, name, static_cast<int32_t>(none),
@@ -137,8 +137,8 @@ bool can_draft(rc::Cpu& c, City city, Citizen citizen) {
 	const IdList zs = city.citizens();
 	int32_t ours = 0;
 	for (int32_t i = 0; i <= zs.last(); ++i) {
-		const uint32_t z = zs.object(i);
-		if (z && Citizen(c, z).race() == race) ++ours;
+		const Citizen z = civ3::find_citizen(zs, i);
+		if (z && z.race() == race) ++ours;
 	}
 	if (ours <= 0) return false;
 	if (best_draftee(c, depth, city) == -1) return false;
@@ -154,15 +154,15 @@ bool draft(rc::Cpu& c, City city) {
 	if (!direct_at<can_draft>(c, depth, city, Citizen(c, 0))) return false;
 	const int32_t type = best_draftee(c, depth, city);
 	if (type == -1) return false;
-	const Unit u{c, civ3::direct_at<civ3::players::spawn_unit>(c, depth + 4,
-		civ3::Player(c, player(c, city.owner()).addr), type, int32_t{city.x()}, int32_t{city.y()},
-		static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none)).addr};
+	const Unit u = civ3::direct_at<civ3::players::spawn_unit>(c, depth + 4,
+		player(c, city.owner()), type, int32_t{city.x()}, int32_t{city.y()},
+		static_cast<int32_t>(none), static_cast<int32_t>(none), 0, 0, static_cast<int32_t>(none));
 	if (!u) return false;
 	u.experience() = 0;
 	city.draft_count() = city.draft_count() + 1;
 	city.draft_unhappy_turns() = plus(city.draft_unhappy_turns(), civ3::the_scenario(c).rules().draft_turn_penalty());
 	direct_at<remove_population>(c, depth, city, 1, race_of(c, city), false);
-	if (civ3::direct_at<civ3::engine::window_shown>(c, depth, civ3::Window(c, civ3::the_city_form(c).addr)))
+	if (civ3::direct_at<civ3::engine::window_shown>(c, depth, civ3::the_city_form(c).as<civ3::Window>()))
 		direct_at<ui::city_form_after_draft>(c, depth, the_city_form(c));
 	return true;
 }
@@ -204,13 +204,13 @@ int32_t hurry_price(rc::Cpu& c, City city, int32_t n, int32_t kind, int32_t reas
 int32_t hurry_citizens(rc::Cpu& c, City city, int32_t reason) {
 	constexpr uint32_t depth = 0x10;
 	const int32_t type = city.order().type(), id = city.order().id();
-	const uint32_t owner = player(c, city.owner()).addr;
+	const Player owner = player(c, city.owner());
 	int32_t cost = reason;
 	if (type == City::nothing) cost = 0;
 	else if (type == City::improvement) cost = civ3::direct_at<civ3::players::improvement_cost>(c,
-		depth, civ3::Player(c, owner), id, false);
+		depth, owner, id, false);
 	else if (type == City::unit) cost = civ3::direct_at<civ3::players::unit_cost>(c, depth,
-		civ3::Player(c, owner), id, false);
+		owner, id, false);
 	const auto toward = [&] {
 		return at_least_0(plus(city.order().type() == City::improvement ? city.extra_shields().get() : 0, city.shields()));
 	};
@@ -235,19 +235,19 @@ bool can_hurry(rc::Cpu& c, City city, int32_t reason) {
 	const auto shown_type = frame.local<int32_t>(0x4d80), shown_id = frame.local<int32_t>(0x4d84);
 	const GamePopup gold_popup = frame.local<GamePopup>(0x4d74);
 	const GamePopup people_popup = frame.local<GamePopup>(0x26c0);
-	const uint32_t form = direct_at<ui::get_popup_form>(c, depth).addr;
+	const Popup form(c, direct_at<ui::get_popup_form>(c, depth));
 	const auto flags = [&] { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) ? network_text : 0u; };
-	const auto show = [&](uint32_t popup) { return civ3::direct_at<civ3::ui::popup_show>(c,
-		depth, civ3::Popup(c, popup), 0, 0); };
+	const auto show = [&](Popup popup) { return civ3::direct_at<civ3::ui::popup_show>(c,
+		depth, popup, 0, 0); };
 	// A message on the game's popup form.
-	const auto tell_key = [&](uint32_t key) {
-		civ3::direct_at<civ3::ui::popup_set_text_key>(c, depth, civ3::Popup(c, form), civ3::script_path(c).addr, key,
-			static_cast<int32_t>(none), 0, flags());
+	const auto tell_key = [&](gaddr<const char> key) {
+		civ3::direct_at<civ3::ui::popup_set_text_key>(c, depth, form, civ3::script_path(c).ptr(), key,
+			static_cast<int32_t>(none), nullptr, flags());
 		show(form);
 	};
-	const auto tell = [&](uint32_t key) {
-		civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, civ3::Popup(c, form), civ3::script_path(c).addr, key,
-			static_cast<int32_t>(none), 0, flags(), 0);
+	const auto tell = [&](gaddr<const char> key) {
+		civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, form, civ3::script_path(c).ptr(), key,
+			static_cast<int32_t>(none), nullptr, flags(), nullptr);
 		show(form);
 	};
 	const auto param = [&](int32_t n) { civ3::direct_at<civ3::engine::text_param_int>(c, depth, 0, n); };
@@ -255,11 +255,11 @@ bool can_hurry(rc::Cpu& c, City city, int32_t reason) {
 		return at_least_0(plus(direct_at<order_extra_shields>(c, depth, city), city.shields()));
 	};
 	if ((city.status() & City::civil_disorder) == City::civil_disorder) {
-		if (on_screen(c, city)) tell_key(::source_literals::str_hurry_civil_disorder.ptr().addr);
+		if (on_screen(c, city)) tell_key(::source_literals::str_hurry_civil_disorder.ptr());
 		return false;
 	}
 	if (resisting(c, city) > 0) {
-		if (on_screen(c, city)) tell_key(::source_literals::str_hurry_resistance.ptr().addr);
+		if (on_screen(c, city)) tell_key(::source_literals::str_hurry_resistance.ptr());
 		return false;
 	}
 	direct_at<get_order>(c, depth, city, type.ptr(), id.ptr());
@@ -268,22 +268,22 @@ bool can_hurry(rc::Cpu& c, City city, int32_t reason) {
 		if (!on_screen(c, city)) return false;
 		direct_at<get_order>(c, depth, city, shown_type.ptr(), shown_id.ptr());
 		name_order(c, depth, shown_type, shown_id);
-		tell_key(::source_literals::str_hurry_cannot.ptr().addr);
+		tell_key(::source_literals::str_hurry_cannot.ptr());
 		return false;
 	}
 	// Asks the screen's player to pay `price`: true unless declined.
-	const auto ask = [&](GamePopup popup, uint32_t key, int32_t price, auto destroy) {
+	const auto ask = [&](GamePopup popup, gaddr<const char> key, int32_t price, auto destroy) {
 		name_order(c, depth, city.order().type(), city.order().id());
 		ui::construct_game_popup(c, depth, popup);
 		param(price);
-		popup.popup().set_script_text_at(c, depth, civ3::script_path(c).addr, key, static_cast<int32_t>(none), 0, 0, 0);
-		const bool yes = show(popup.addr) != declined;
+		popup.popup().set_script_text_at(c, depth, civ3::script_path(c).ptr(), key, static_cast<int32_t>(none), 0, 0, 0);
+		const bool yes = show(popup.as<Popup>()) != declined;
 		destroy(popup);
 		return yes;
 	};
 	switch (government(c, city).hurrying()) {
 	case Government::no_hurrying:
-		if (on_screen(c, city)) tell(::source_literals::str_hurry_unavailable.ptr().addr);
+		if (on_screen(c, city)) tell(::source_literals::str_hurry_unavailable.ptr());
 		return false;
 	case Government::forced_labor: {
 		const int32_t toward = shields();
@@ -295,17 +295,17 @@ bool can_hurry(rc::Cpu& c, City city, int32_t reason) {
 			n = direct_at<hurry_price>(c, depth, city, n, price_citizens, reason);
 		}
 		if (n == 0) {
-			if (on_screen(c, city)) tell(::source_literals::str_hurry_not_necessary.ptr().addr);
+			if (on_screen(c, city)) tell(::source_literals::str_hurry_not_necessary.ptr());
 			return false;
 		}
 		if (n > city.population().size() / 2) {
 			if (!on_screen(c, city)) return false;
 			param(n);
-			tell(::source_literals::str_hurry_not_enough_people.ptr().addr);
+			tell(::source_literals::str_hurry_not_enough_people.ptr());
 			return false;
 		}
 		if (!on_screen(c, city)) return true;
-		return ask(people_popup, ::source_literals::str_hurry_people.ptr().addr, n, [&](GamePopup p) { ui::destroy_game_popup(c, depth, p); });
+		return ask(people_popup, ::source_literals::str_hurry_people.ptr(), n, [&](GamePopup p) { ui::destroy_game_popup(c, depth, p); });
 	}
 	case Government::paid: {
 		const int32_t toward = shields();
@@ -317,7 +317,7 @@ bool can_hurry(rc::Cpu& c, City city, int32_t reason) {
 			gold = direct_at<hurry_price>(c, depth, city, gold, price_gold, reason);
 		}
 		if (gold == 0) {
-			if (on_screen(c, city)) tell(::source_literals::str_hurry_not_necessary.ptr().addr);
+			if (on_screen(c, city)) tell(::source_literals::str_hurry_not_necessary.ptr());
 			return false;
 		}
 		const int32_t treasury = plus(civ3::player(c, city.owner()).gold_rest(),
@@ -325,14 +325,14 @@ bool can_hurry(rc::Cpu& c, City city, int32_t reason) {
 		if (gold > treasury) {
 			if (!on_screen(c, city)) return false;
 			param(gold);
-			civ3::Popup(c, form).set_script_text_at(c, depth, civ3::gaddr<const char>(civ3::script_path(c).addr), ::source_literals::str_hurry_not_enough_gold.ptr(), -1, 0, flags(), 0);
+			form.set_script_text_at(c, depth, civ3::script_path(c).ptr().as<const char>(), ::source_literals::str_hurry_not_enough_gold.ptr(), -1, 0, flags(), 0);
 			show(form);
 			return false;
 		}
 		if (!on_screen(c, city)) return true;
 		constexpr ui::GamePopupInlines inlines{ui::Inline::once, ui::Inline::once, ui::Inline::once, ui::Inline::once,
 		                                       ui::Inline::once};
-		return ask(gold_popup, ::source_literals::str_hurry_gold.ptr().addr, gold, [&](GamePopup p) { ui::destruct_game_popup<inlines>(c, depth, p); });
+		return ask(gold_popup, ::source_literals::str_hurry_gold.ptr(), gold, [&](GamePopup p) { ui::destruct_game_popup<inlines>(c, depth, p); });
 	}
 	default: return false;
 	}
@@ -376,12 +376,12 @@ void pay_hurry(rc::Cpu& c, City city, int32_t reason) {
 		}
 		if (n > city.population().size() / 2) {
 			if (!on_screen(c, city)) return;
-			const uint32_t form = direct_at<ui::get_popup_form>(c, depth).addr;
+			const Popup form(c, direct_at<ui::get_popup_form>(c, depth));
 			civ3::direct_at<civ3::engine::text_param_int>(c, depth, 0, n);
 			const uint32_t flags = static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) ? network_text : 0u;
-			civ3::direct_at<civ3::ui::popup_set_text_key>(c, depth, civ3::Popup(c, form), civ3::script_path(c).addr,
-				::source_literals::str_hurry_not_enough_people.ptr().addr, static_cast<int32_t>(none), 0, flags);
-			civ3::direct_at<civ3::ui::popup_show>(c, depth, civ3::Popup(c, form), 0, 0);
+			civ3::direct_at<civ3::ui::popup_set_text_key>(c, depth, form, civ3::script_path(c).ptr(),
+				::source_literals::str_hurry_not_enough_people.ptr(), static_cast<int32_t>(none), nullptr, flags);
+			civ3::direct_at<civ3::ui::popup_show>(c, depth, form, 0, 0);
 			return;
 		}
 		finish(4);

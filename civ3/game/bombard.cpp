@@ -48,6 +48,7 @@ CIV3_STRING(str_unit_bombard_succeeded, "UNITBOMBARDSUCEEDED");
 
 namespace {
 
+using civ3::gaddr;
 using civ3::City;
 using civ3::Fighter;
 using civ3::Unit;
@@ -119,11 +120,11 @@ void aggression(Cpu& c, int32_t attacker, int32_t victim) {
 void animate(Cpu& c, const Unit& u, int32_t x, int32_t y, bool hit) {
 	civ3::direct<civ3::units::bombard_animation>(c, u, x, y, hit);
 }
-void message(Cpu& c, int32_t x, int32_t y, uint32_t key) {
+void message(Cpu& c, int32_t x, int32_t y, gaddr<const char> key) {
 	civ3::direct<civ3::ui::main_screen_map_message>(c, civ3::the_main_screen(c), x, y, key,
 		0);
 }
-void text_param(Cpu& c, uint32_t index, uint32_t text) { civ3::direct<civ3::engine::text_param_string>(c, index,
+void text_param(Cpu& c, uint32_t index, gaddr<char> text) { civ3::direct<civ3::engine::text_param_string>(c, index,
 	text, -1, -1); }
 bool on_screen(Cpu& c, int32_t x, int32_t y) {
 	return civ3::direct<civ3::ui::main_screen_tile_on_screen>(c,
@@ -145,10 +146,10 @@ civ3::Tile tile_there(Cpu& c, int32_t x, int32_t y) {
 
 // The failure of a bombard, told to its owner, or to the victim for one
 // that is not its own.
-uint32_t failed_key(const Cpu& c, const Unit& u, bool own) {
+gaddr<const char> failed_key(const Cpu& c, const Unit& u, bool own) {
 	const bool air = type_of(c, u).unit_class() == UnitType::air;
-	return own ? (air ? ::civ3::source_literals::str_bomb_failed.ptr().addr : ::civ3::source_literals::str_bombard_failed.ptr().addr)
-	           : (air ? ::civ3::source_literals::str_their_bomb_failed.ptr().addr : ::civ3::source_literals::str_their_bombard_failed.ptr().addr);
+	return own ? (air ? ::civ3::source_literals::str_bomb_failed.ptr() : ::civ3::source_literals::str_bombard_failed.ptr())
+	           : (air ? ::civ3::source_literals::str_their_bomb_failed.ptr() : ::civ3::source_literals::str_their_bombard_failed.ptr());
 }
 
 
@@ -192,8 +193,8 @@ bool bombard_city(rc::Cpu& c, Fighter, Unit u, City city, int32_t kind, int32_t 
 				if (!multiplayer(c)) animate(c, u, city.x(), city.y(), true);
 				const int32_t screen = screen_player(c);
 				if (u.owner() == screen || city.owner() == screen) {
-					text_param(c, 0, city.name().addr);
-					message(c, city.x(), city.y(), ::source_literals::str_pop_destroyed.ptr().addr);
+					text_param(c, 0, city.name().ptr());
+					message(c, city.x(), city.y(), ::source_literals::str_pop_destroyed.ptr());
 				}
 				if (on_screen(c, city.x(), city.y())) mark_seen(c, direct<map::tile_at>(c, city.x(), city.y()));
 				return true;
@@ -210,7 +211,7 @@ bool bombard_city(rc::Cpu& c, Fighter, Unit u, City city, int32_t kind, int32_t 
 	const int32_t chance = chance_of(c, t.bombard_strength(), defence_of(c, city.x(), city.y(), base), "fighter_bombard_city");
 	if (wins_one(c, chance, rounds)) {
 		bool destroyed = false;
-		if (civ3::direct<civ3::cities::destroy_building>(c, civ3::City(c, city.addr),
+		if (civ3::direct<civ3::cities::destroy_building>(c, city,
 			u.owner().get())) {
 			aggression(c, u.owner(), city.owner());
 			destroyed = true;
@@ -238,9 +239,9 @@ void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, i
 		civ3::temp_str(c).bytes()[0] = 0;
 
 		const gaddr<const char> notice = direct<engine::text_buffer_check_ptr>(
-		    c, the_text_buffer(c), text_labels(c)[labels::bombard_in_combat / 4].get()).addr;
-		Bytes(c, temp_str(c).addr).strcpy(Bytes(c, notice));
-		civ3::direct<civ3::ui::message_log_add>(c, civ3::the_main_gui(c), civ3::temp_str(c).addr, x, y);
+		    c, the_text_buffer(c), text_labels(c)[labels::bombard_in_combat / 4].get());
+		civ3::bytes_of(temp_str(c)).strcpy(Bytes(c, notice));
+		civ3::direct<civ3::ui::message_log_add>(c, civ3::the_main_gui(c), civ3::temp_str(c).ptr(), x, y);
 		return;
 	}
 	if (x == neighbour && y == neighbour) {
@@ -271,10 +272,10 @@ void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, i
 				if (!nothing_destroyed.get()) {
 					const int32_t screen = screen_player(c);
 					if (u.owner() == screen || city.owner() == screen) {
-						text_param(c, 0, city.name().addr);
+						text_param(c, 0, city.name().ptr());
 						const biq::Building record = civ3::the_scenario(c).buildings()[static_cast<uint32_t>(building)];
-						text_param(c, 1, record.name().addr);
-						message(c, city.x(), city.y(), ::civ3::source_literals::str_facility_destroyed.ptr().addr);
+						text_param(c, 1, record.name().ptr());
+						message(c, city.x(), city.y(), ::civ3::source_literals::str_facility_destroyed.ptr());
 					}
 					return;
 				}
@@ -360,8 +361,8 @@ void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, i
 		if (u.owner() == screen || d.owner() == screen) {
 			const bool air = type_of(c, u).unit_class() == UnitType::air, own = u.owner() == screen;
 			message(c, x, y,
-			        own ? (air ? ::source_literals::str_unit_bomb_succeeded.ptr().addr : ::source_literals::str_unit_bombard_succeeded.ptr().addr)
-			            : (air ? ::source_literals::str_their_unit_bomb_succeeded.ptr().addr : ::source_literals::str_their_unit_bombard_succeeded.ptr().addr));
+			        own ? (air ? ::source_literals::str_unit_bomb_succeeded.ptr() : ::source_literals::str_unit_bombard_succeeded.ptr())
+			            : (air ? ::source_literals::str_their_unit_bomb_succeeded.ptr() : ::source_literals::str_their_unit_bombard_succeeded.ptr()));
 		}
 	} else {
 		animate(c, u, x, y, false);
@@ -502,7 +503,7 @@ void auto_bombard(rc::Cpu& c, Unit u) {
 	// test of -1 after it never passes.
 	int32_t holder = direct<map::holder_at>(c, u.bombard_x(), u.bombard_y(), -1, true);
 	if (holder == -1)
-		holder = static_cast<uint8_t>(::civ3::Tile(c, tile_there(c, u.bombard_x(), u.bombard_y()).addr).get_territory(c));
+		holder = static_cast<uint8_t>(tile_there(c, u.bombard_x(), u.bombard_y()).get_territory(c));
 	const int32_t x = u.bombard_x(), y = u.bombard_y();
 	if (direct<units::check_bombard_target>(c, u, x, y) &&
 	    civ3::player(c, static_cast<uint32_t>(u.owner().get())).at_war()[static_cast<uint32_t>(holder)]) {

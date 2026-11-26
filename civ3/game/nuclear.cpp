@@ -160,8 +160,8 @@ void nuke(Cpu& c, Unit u, int32_t x, int32_t y) {
 	direct<animate_nuke_launch>(c, u);
 	const bool intercepted = sdi != -1 && roll != 0;
 	if (!multiplayer(c)) {
-		if (intercepted) direct<nuke_intercepted>(c, u, x, y, sdi, gaddr<uint8_t>{nuclear_victims(c).addr});
-		else direct<nuke_blast>(c, u, x, y, gaddr<uint8_t>{nuclear_victims(c).addr});
+		if (intercepted) direct<nuke_intercepted>(c, u, x, y, sdi, gaddr<uint8_t>{nuclear_victims(c).ptr()});
+		else direct<nuke_blast>(c, u, x, y, gaddr<uint8_t>{nuclear_victims(c).ptr()});
 		return;
 	}
 	detach(c, u);
@@ -170,11 +170,11 @@ void nuke(Cpu& c, Unit u, int32_t x, int32_t y) {
 		else direct<animate_nuke_blast>(c, u, x, y);
 	}
 	if (ours_to_send(c, u))
-		direct<net::send_nuke>(c, the_mp_object(c), u.id(), x, y, sdi, gaddr<const int32_t>{nuclear_victims(c).addr}, roll);
+		direct<net::send_nuke>(c, the_mp_object(c), u.id(), x, y, sdi, nuclear_victims(c).ptr().as<const int32_t>(), roll);
 }
 
 void nuke_intercepted(Cpu& c, Unit u, int32_t x, int32_t y, int32_t sdi, gaddr<uint8_t> victims) {
-	const Popup popup(c, direct<ui::get_popup_form>(c).addr);
+	const Popup popup = Popup(c, direct<ui::get_popup_form>(c));
 	if (!multiplayer(c)) {
 		detach(c, u);
 		if (watches(c, u, x, y)) direct<animate_sdi>(c, u, x, y);
@@ -196,7 +196,7 @@ void nuke_intercepted(Cpu& c, Unit u, int32_t x, int32_t y, int32_t sdi, gaddr<u
 		}
 		key = defended ? ::source_literals::str_their_nuke_failed_by_us.ptr() : ::source_literals::str_their_nuke_failed_by_others.ptr();
 	}
-	popup.set_script_text(c, script_path(c).addr, key, -1, 0, multiplayer(c) ? 0x4000u : 0u, 0);
+	popup.set_script_text(c, script_path(c).ptr(), key, -1, 0, multiplayer(c) ? 0x4000u : 0u, 0);
 	civ3::direct<civ3::ui::popup_show>(c, popup, 0, 0);
 }
 
@@ -221,8 +221,8 @@ void nuke_blast(Cpu& c, Unit u, int32_t x, int32_t y, gaddr<uint8_t> victims) {
 				nx == x && ny == y ? city.population().size() / 2 : 1, -1, false);
 		const Tile t = direct<map::tile_at>(c, nx, ny);
 		if (direct<tile::has_colony>(c, t)) {
-			const uint32_t colony = colonies(c).object(building(c, t));
-			if (colony) civ3::direct<civ3::buildings::remove_colony>(c, civ3::MapBuilding(c, colony), true);
+			const MapBuilding colony = colonies(c).at_address<MapBuilding>(colonies(c).object(building(c, t)));
+			if (colony) civ3::direct<civ3::buildings::remove_colony>(c, colony, true);
 		}
 		if (t.has_airfield(c, 0)) {
 			for (int32_t id = 0; id <= the_unit_list(c).last(); ++id) {
@@ -230,8 +230,8 @@ void nuke_blast(Cpu& c, Unit u, int32_t x, int32_t y, gaddr<uint8_t> victims) {
 				if (aircraft && aircraft.x() == nx && aircraft.y() == ny && type_of(c, aircraft).unit_class() == UnitType::air)
 					remove_unit(c, aircraft);
 			}
-			const uint32_t base = airbases(c).object(building(c, t));
-			if (base) civ3::direct<civ3::buildings::remove_airbase>(c, civ3::MapBuilding(c, base), true);
+			const MapBuilding base = airbases(c).at_address<MapBuilding>(airbases(c).object(building(c, t)));
+			if (base) civ3::direct<civ3::buildings::remove_airbase>(c, base, true);
 		}
 		if (t.has_radar(c, 0)) civ3::direct<civ3::map::remove_radar_tower>(c, the_map(c),
 			nx, ny);

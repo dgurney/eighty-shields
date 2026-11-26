@@ -6,7 +6,7 @@
 namespace civ3::game {
 
 civ3::biq::Terrain terrain_construct(rc::Cpu& c, civ3::biq::Terrain t);
-uint32_t terrain_share_resource_count(rc::Cpu& c, civ3::biq::Terrain t, civ3::biq::Terrain other);
+gaddr<uint8_t> terrain_share_resource_count(rc::Cpu& c, civ3::biq::Terrain t, civ3::biq::Terrain other);
 uint32_t terrain_default_landmark(rc::Cpu& c, civ3::biq::Terrain t, uint32_t index);
 
 uint32_t terrain_set_resource_count(rc::Cpu& c, civ3::biq::Terrain t, int32_t count, uint32_t allocate_flag);

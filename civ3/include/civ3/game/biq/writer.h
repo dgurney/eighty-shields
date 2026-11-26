@@ -29,10 +29,10 @@ public:
 	}
 
 	// `size` bytes at `at`: fields that the original writes as one.
-	void field(uint32_t at, uint32_t size) { written_ += direct_at<crt::fwrite>(c_, depth_, at, 1u, size, f_); }
+	void field(gaddr<const void> at, uint32_t size) { written_ += direct_at<crt::fwrite>(c_, depth_, at, 1u, size, f_); }
 
 	// Fields of a view, one after the other, each as many bytes as its type.
-	template <class... F> void fields(const F&... f) { (field(f.addr, elem_size<F>), ...); }
+	template <class... F> void fields(const F&... f) { (field(f.ptr(), elem_size<F>), ...); }
 
 	// What the fields' fwrites gave so far, which PRTO's write tests before
 	// each int of its lists.

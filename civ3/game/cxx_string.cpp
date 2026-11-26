@@ -18,6 +18,7 @@
 namespace {
 
 using civ3::Bytes;
+using civ3::gaddr;
 using civ3::CxxString;
 using civ3::Local;
 
@@ -27,22 +28,22 @@ constexpr uint32_t max_size = 0xfffffffd;
 // The count of a block that is shared no more.
 constexpr uint8_t frozen = 0xff;
 
-Local<uint8_t> sharers(rc::Cpu& c, uint32_t text) {
+Local<uint8_t> sharers(rc::Cpu& c, gaddr<char> text) {
 	return Bytes(c, text - 1).at<uint8_t>(0);
 }
 
 bool shared(rc::Cpu& c, const CxxString s) {
-	const uint32_t text = s.text().get();
+	const gaddr<char> text = s.text().get();
 	return text && sharers(c, text) != 0 && sharers(c, text) != frozen;
 }
 
 // The string's hold on its block let go: one sharer fewer, or the block
 // freed where no other string shares it.
 void release(rc::Cpu& c, const CxxString s) {
-	const uint32_t text = s.text().get();
+	const gaddr<char> text = s.text().get();
 	if (!text) return;
 	Local<uint8_t> n = sharers(c, text);
-	if (n == 0 || n == frozen) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(text - 1));
+	if (n == 0 || n == frozen) civ3::direct<civ3::crt::operator_delete>(c, text - 1);
 	else --n;
 }
 
@@ -58,12 +59,12 @@ void copy(rc::Cpu& c, const CxxString s, uint32_t n) {
 	uint32_t room = n | 0x1f;
 	if (room > max_size) room = n;
 	const int32_t bytes = static_cast<int32_t>(room + 2);
-	const uint32_t block = civ3::direct<civ3::crt::operator_new>(c, static_cast<uint32_t>(std::max(bytes, 0))).addr;
+	const civ3::gaddr<void> block = civ3::direct<civ3::crt::operator_new>(c, static_cast<uint32_t>(std::max(bytes, 0)));
 	const uint32_t kept = std::min(s.size().get(), room);
 	if (kept) Bytes(c, block + 1).copy(Bytes(s.text()), kept);
 	release(c, s);
 	Bytes(c, block).at<uint8_t>(0) = 0;
-	s.text().set(block + 1);
+	s.text().set((block + 1).as<char>());
 	s.capacity() = room;
 	s.size() = kept;
 	Bytes(s.text()).at<uint8_t>(kept) = 0;
@@ -114,7 +115,7 @@ void set_size(const CxxString s, uint32_t n) {
 // its first NUL.
 void split(rc::Cpu& c, const CxxString s) {
 	if (!shared(c, s)) return;
-	const uint32_t old = s.text().get();
+	const gaddr<char> old = s.text().get();
 	--sharers(c, old);
 	clear(s);
 	const uint32_t n = static_cast<uint32_t>(Bytes(c, old).str().size());
@@ -133,7 +134,7 @@ void split(rc::Cpu& c, const CxxString s) {
 	constexpr civ3::DiagnosticSite thrown = civ3::DiagnosticSite::string_length_throw;
 	Local<int32_t> value = civ3::Frame(c).local<int32_t>(depth);
 	value = -1;
-	civ3::uncaught_throw_at(c, depth, thrown, value.addr, int_throw_info(c).addr, "-1");
+	civ3::uncaught_throw_at(c, depth, thrown, value.ptr(), int_throw_info(c).ptr(), "-1");
 	civ3::trap_at(c, thrown, "the platform's uncaught throw returned");
 }
 
@@ -153,16 +154,16 @@ void erase(rc::Cpu& c, const CxxString s, uint32_t at, uint32_t n) {
 // (as many as it has). Where they are all of `from`'s and its block can
 // take another sharer, the string shares it; from itself, it is cut to
 // them.
-uint32_t civ3::cxx_string::assign(rc::Cpu& c, CxxString s, CxxString from, uint32_t at, uint32_t size) {
+CxxString civ3::cxx_string::assign(rc::Cpu& c, CxxString s, CxxString from, uint32_t at, uint32_t size) {
 	if (from.size() < at) throw_length(c);
 	const uint32_t n = std::min(size, from.size().get() - at);
-	if (s.addr == from.addr) {
+	if (s == from) {
 		if (s.size() < at + n) throw_length(c);
 		split(c, s);
 		erase(c, s, at + n, s.size().get() - (at + n));
 		split(c, s);
 		erase(c, s, 0, std::min(at, s.size().get()));
-		return s.addr;
+		return s;
 	}
 	if (n && n == from.size() && sharers(c, from.text().get()) < frozen - 1) {
 		release(c, s);
@@ -170,13 +171,13 @@ uint32_t civ3::cxx_string::assign(rc::Cpu& c, CxxString s, CxxString from, uint3
 		s.size() = from.size();
 		s.capacity() = from.capacity();
 		++sharers(c, from.text().get());
-		return s.addr;
+		return s;
 	}
 	if (grow(c, s, n, true)) {
 		Bytes(s.text()).copy(Bytes(from.text()) + at, n);
 		set_size(s, n);
 	}
-	return s.addr;
+	return s;
 }
 
 // _Tidy(built): the string emptied, letting go of its block where `built`

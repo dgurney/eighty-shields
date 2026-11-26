@@ -191,7 +191,7 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 	int32_t food_shields = 0, food_commerce = 0, rich = 0, some = 0, barren = 0, taken = 0, occupied = 0;
 	if (static_cast<uint8_t>(tile(x, y).is_chokepoint(c)) && !fussy) chokepoint = site_chokepoint;
 	if (civ3::direct_at<civ3::map::sea_direction>(c, depth, civ3::the_map(c), x, y,
-		-1, 0, 0) && !fussy)
+		-1, nullptr, nullptr) && !fussy)
 		sea = site_sea;
 	if (civ3::direct_at<civ3::map::has_fresh_water>(c, depth, civ3::the_map(c), x, y))
 		fresh_water = site_fresh_water;
@@ -209,15 +209,15 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 		}
 		const int32_t resource = static_cast<int32_t>(tile(tx, ty).get_resource(c));
 		if (resource != -1) {
-			const uint32_t record = good(c, resource).addr;
+			const biq::Resource record = good(c, resource);
 			if (!civ3::direct_at<civ3::biq::resource::is_tradable>(c, depth,
-				civ3::biq::Resource(c, record))) {
+				record)) {
 				++resources;
 			} else {
 				// A resource the capital lacks counts twice as much.
 				bool wanted = false;
 				if (player != -1) {
-					const City capital{c, the_city_list(c).object(civ3::player(c, u32(player)).capital())};
+					const City capital{c, the_city_list(c).object(civ3::player(c, u32(player)).capital()).as<City>()};
 					if (capital && !direct_at<cities::has_resource>(c, depth, capital, resource)) wanted = true;
 				}
 				resources = plus(resources, i < ring_1 ? (wanted ? 8 : 4) : (wanted ? 4 : 2));
@@ -342,7 +342,7 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 		if (static_cast<int32_t>(tile(x, y).terrain_type(c)) == Tile::desert) v /= 2048;
 		if (static_cast<int32_t>(tile(x, y).terrain_type(c)) == Tile::tundra) v /= 4096;
 	}
-	if (details.addr) {
+	if (details) {
 		const int32_t values[detail_count] = {food, shields, commerce, fresh_water, sea, luxuries, food_shields,
 		                                      food_commerce, rich, some, barren};
 		const civ3::Bytes output(c, details);
@@ -367,7 +367,7 @@ bool landmass_has_site(Cpu& c, Player p, int32_t landmass) {
 		const int32_t x = static_cast<int32_t>((static_cast<int64_t>(i) % half) * 2 + (y & 1));
 		const Tile t = direct<map::tile>(c, map, static_cast<int32_t>((u32(times(half, y)) + ((u32(x) >> 1) & 0x7FFF)) & 0xFFFF));
 		if (int32_t{t.get_landmass(c)} != landmass) continue;
-		if (direct<ai::city_site_value>(c, the_game(c), x & 0xFFFF, y & 0xFFFF, p.id(), false, gaddr<int32_t>(0u)) > 0) return true;
+		if (direct<ai::city_site_value>(c, the_game(c), x & 0xFFFF, y & 0xFFFF, p.id(), false, gaddr<int32_t>(nullptr)) > 0) return true;
 	}
 	return false;
 }
@@ -444,10 +444,10 @@ void ai_move_settler(Cpu& c, Unit u) {
 	};
 	const auto enemy_near = [&](bool a, bool b, int32_t neighbours) {
 		return static_cast<uint8_t>(direct_at<civ3::players::find_enemy_near>(c, depth, civ3::player(c, u32(owner)),
-		                                           u32(u.x()), u32(u.y()), true, false, false, a, b, neighbours, gaddr<int32_t>(0))) != 0;
+		                                           u32(u.x()), u32(u.y()), true, false, false, a, b, neighbours, gaddr<int32_t>(nullptr))) != 0;
 	};
 	const auto site = [&](int32_t x, int32_t y) {
-		return direct_at<ai::city_site_value>(c, depth, the_game(c), x, y, owner, false, gaddr<int32_t>(0u));
+		return direct_at<ai::city_site_value>(c, depth, the_game(c), x, y, owner, false, gaddr<int32_t>(nullptr));
 	};
 	const auto step = [&](int32_t d) {
 		escortee_none();
@@ -530,7 +530,7 @@ void ai_move_settler(Cpu& c, Unit u) {
 	}
 
 	if (enemy_near(true, true, scan_settler)) {
-		u.escorts_with_it_at(c, depth, hold.addr, proceed.addr);
+		u.escorts_with_it_at(c, depth, hold, proceed);
 		if (!civ3::deref(c, proceed)) {
 			if (!civ3::deref(c, hold) && enemy_near(true, true, scan_escort)) {
 				wait(state_wait_escort);
@@ -558,37 +558,37 @@ void ai_move_settler(Cpu& c, Unit u) {
 			return;
 		}
 		u.target_y() = best_y, u.target_x() = best_x;
-		const int32_t d = path(best_x, best_y, path_go, gaddr<int32_t>(0u));
+		const int32_t d = path(best_x, best_y, path_go, gaddr<int32_t>(nullptr));
 		if (d != 0) {
 			if (d > 0) step(d);
 			else wait(state_wait);
 			return;
 		}
 	}
-	if (const uint32_t transport = direct_at<units::find_transport>(c, depth, u, int32_t{u.x()}, int32_t{u.y()}).addr) {
+	if (const Unit transport = direct_at<units::find_transport>(c, depth, u, int32_t{u.x()}, int32_t{u.y()})) {
 		none();
 		escortee_none();
-		direct_at<load>(c, depth, u, Unit{c, transport});
+		direct_at<load>(c, depth, u, transport);
 		return;
 	}
 	// A transport in one of its owner's cities on its landmass, the nearest.
 	const IdList list = the_city_list(c);
-	uint32_t ship = 0;
+	Unit ship = Unit::none(c);
 	int32_t nearest = 9999;
 	for (int32_t i = 0; i <= list.last(); ++i) {
 		const City city = find_city(list, i);
 		if (!city || city.owner() != u32(u.owner())) continue;
 		if (direct_at<map::tile>(c, depth, map, index_of(map, int32_t{city.x()}, int32_t{city.y()})).get_landmass(c) != home) continue;
-		const uint32_t t = direct_at<units::find_transport>(c, depth, u, int32_t{city.x()}, int32_t{city.y()}).addr;
+		const Unit t = direct_at<units::find_transport>(c, depth, u, int32_t{city.x()}, int32_t{city.y()});
 		if (!t) continue;
-		const Unit there{c, t};
+		const Unit there = t;
 		if (path(there.x(), there.y(), path_transport, length) > 0 && civ3::deref(c, length) < nearest)
 			nearest = civ3::deref(c, length), ship = t;
 	}
 	if (ship) {
 		none();
-		const Unit there{c, ship};
-		const int32_t d = path(there.x(), there.y(), path_go_transport, gaddr<int32_t>(0u));
+		const Unit there = ship;
+		const int32_t d = path(there.x(), there.y(), path_go_transport, gaddr<int32_t>(nullptr));
 		if (d != 0) {
 			if (d > 0) step(d);
 			else wait(state_wait);
@@ -615,7 +615,7 @@ void ai_move_settler(Cpu& c, Unit u) {
 	}
 	if (in_map(map, best_x, best_y)) {
 		u.target_x() = best_x, u.target_y() = best_y;
-		const int32_t d = path(best_x, best_y, path_go, gaddr<int32_t>(0u));
+		const int32_t d = path(best_x, best_y, path_go, gaddr<int32_t>(nullptr));
 		if (d > 0) {
 			step(d);
 			return;

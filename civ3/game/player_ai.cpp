@@ -225,7 +225,7 @@ void consider_mobilization(Cpu& c, Player p) {
 	const Map map = the_map(c);
 	const int32_t index = static_cast<int32_t>(
 		(u32(times(map.width() >> 1, int32_t{capital.y()})) + (u32(static_cast<uint16_t>(capital.x())) >> 1)) & 0xFFFF);
-	const int32_t landmass = static_cast<int16_t>(::civ3::Tile(c, direct<map::tile>(c, map, index).addr).get_landmass(c));
+	const int32_t landmass = static_cast<int16_t>(direct<map::tile>(c, map, index).get_landmass(c));
 	int32_t lead = 0;
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		if (!player_in_game(c, player_id(c, q)) || !p.at_war()[u32(q)]) continue;
@@ -280,7 +280,7 @@ int32_t tech_value(Cpu& c, Player p, int32_t tech, bool ai, bool noise) {
 	const Ptr<biq::Building> buildings = the_scenario(c).buildings();
 	const Game game = the_game(c);
 	const auto wonder_built = [&](int32_t b) {
-		return civ3::direct<civ3::game::wonder_built>(c, civ3::Game(c, game.addr), b) != 0;
+		return civ3::direct<civ3::game::wonder_built>(c, game, b) != 0;
 	};
 	const auto counts = [&](int32_t b) {
 		return !(buildings[u32(b)].characteristics() & building_wonder) || !wonder_built(b);
@@ -439,11 +439,11 @@ int32_t map_value(Cpu& c, Player p, int32_t other, bool own_territory) {
 		};
 		if (own_territory) {
 			const Tile t = direct<map::tile>(c, map, static_cast<int32_t>((u32(times(half, y)) + ((u32(x) >> 1) & 0x7FFF)) & 0xFFFF));
-			if (static_cast<uint8_t>(::civ3::Tile(c, t.addr).get_territory(c)) != u32(other)) continue;
+			if (static_cast<uint8_t>(t.get_territory(c)) != u32(other)) continue;
 		}
 		if (!(at().explored() & bit(player_id(c, other)))) continue;
 		if (!(at().explored() & bit(p.id()))) {
-			if (static_cast<uint8_t>(::civ3::Tile(c, direct<map::tile>(c, map, i).addr).is_water(c))) {
+			if (static_cast<uint8_t>(direct<map::tile>(c, map, i).is_water(c))) {
 				v = plus(v, 1);
 				continue;
 			}
@@ -456,8 +456,8 @@ int32_t map_value(Cpu& c, Player p, int32_t other, bool own_territory) {
 			v = plus(v, 4);
 			continue;
 		}
-		const int32_t truth = static_cast<int32_t>(::civ3::Tile(c, at().addr).get_overlays(c, 0));
-		if (static_cast<int32_t>(::civ3::Tile(c, at().addr).get_overlays(c, u32(other))) != truth) continue;
+		const int32_t truth = static_cast<int32_t>(at().get_overlays(c, 0));
+		if (static_cast<int32_t>(at().get_overlays(c, u32(other))) != truth) continue;
 		if (static_cast<int32_t>(at().get_overlays(c, u32(p.id()))) != truth) v = plus(v, 2);
 	}
 	if (v <= 0) return v;

@@ -53,16 +53,20 @@ int32_t screen_key_down(rc::Cpu& c, VictoryScreen self, uint32_t character, uint
 
 } // namespace civ3::victory
 
+namespace civ3 {
+struct MainScreen;
+}
+
 namespace civ3::main_screen {
 
 // Retirement (thiscall on the main screen), on the popup's answer but the
 // first: the highest score wins, the game's end with kind 6; in a hotseat
 // game with another person in the game the screen player alone leaves it
 // and the game goes on.
-void retire(rc::Cpu& c, gaddr<void> screen);
+void retire(rc::Cpu& c, MainScreen screen);
 // The movie of a win (thiscall on the main screen): the space race's with
 // `race`, else the campaigns'.
-void victory_movie(rc::Cpu& c, gaddr<void> screen, uint8_t race);
+void victory_movie(rc::Cpu& c, MainScreen screen, uint8_t race);
 
 } // namespace civ3::main_screen
 

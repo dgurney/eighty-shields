@@ -93,7 +93,7 @@ void eat(Cpu& c, const City& city) {
 		const IdList zs = city.citizens();
 		int32_t resisting = 0;
 		for (int32_t i = 0; i <= zs.last(); ++i) {
-			const Citizen z(c, zs.object(i));
+			const Citizen z(c, zs.object(i).as<Citizen>());
 			if (z && z.status()) ++resisting;
 		}
 		const int32_t eating = minus(city.population().size(), resisting);
@@ -140,7 +140,7 @@ int32_t reset_specialists(rc::Cpu& c, City city, int32_t count, int32_t first) {
 	const IdList zs = city.citizens();
 	int32_t reset = 0;
 	if (count > 0 && first != -1) {
-		const Citizen z(c, zs.object(first));
+		const Citizen z(c, zs.object(first).as<Citizen>());
 		if (z && direct<citizens::is_specialist>(c, z)) {
 			unspecialize(c, city, z);
 			reset = 1;
@@ -148,7 +148,7 @@ int32_t reset_specialists(rc::Cpu& c, City city, int32_t count, int32_t first) {
 	}
 	for (int32_t i = zs.last(); i >= 0; --i) {
 		if (reset >= count || city.population().specialists() < 0) break;
-		const Citizen z(c, zs.object(i));
+		const Citizen z(c, zs.object(i).as<Citizen>());
 		if (!z || !direct<citizens::is_specialist>(c, z)) continue;
 		unspecialize(c, city, z);
 		reset = plus(reset, 1);
@@ -190,7 +190,7 @@ bool can_add_specialist(rc::Cpu& c, City city, bool any) {
 	constexpr uint32_t depth = 0x18;
 	const IdList zs = city.citizens();
 	const auto worker = [&](int32_t i) {
-		const Citizen z(c, zs.object(i));
+		const Citizen z(c, zs.object(i).as<Citizen>());
 		return z && !z.status() && !direct_at<citizens::is_specialist>(c, depth, z) ? z : Citizen(c, 0);
 	};
 	bool found = false;
@@ -205,7 +205,7 @@ bool can_add_specialist(rc::Cpu& c, City city, bool any) {
 		}
 		if (idle) return true;
 	}
-	const int32_t worst = static_cast<int32_t>(::civ3::City(c, city.addr).worst_worked_tile_at(c, depth));
+	const int32_t worst = static_cast<int32_t>(city.worst_worked_tile_at(c, depth));
 	if (!worst) return false;
 	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(4), dy = civ3::Frame(c).local<int32_t>(8);
 	direct_at<map::neighbor_offset>(c, depth, worst, dx.ptr(), dy.ptr());
@@ -229,7 +229,7 @@ int32_t add_specialists(rc::Cpu& c, City city, int32_t count, bool any, int32_t 
 	constexpr uint32_t depth = 0x24;
 	const IdList zs = city.citizens();
 	const auto worker = [&](int32_t i) {
-		const Citizen z(c, zs.object(i));
+		const Citizen z(c, zs.object(i).as<Citizen>());
 		return z && !z.status() && !direct_at<citizens::is_specialist>(c, depth, z) ? z : Citizen(c, 0);
 	};
 	int32_t made = 0;
@@ -240,7 +240,7 @@ int32_t add_specialists(rc::Cpu& c, City city, int32_t count, bool any, int32_t 
 			if (const Citizen w = worker(i); w && !w.tile()) z = w;
 		if (!z) {
 			if (any) break;
-			const uint32_t worst = static_cast<uint32_t>(::civ3::City(c, city.addr).worst_worked_tile_at(c, depth));
+			const uint32_t worst = static_cast<uint32_t>(city.worst_worked_tile_at(c, depth));
 			for (int32_t i = 0; i <= zs.last() && !z; ++i)
 				if (const Citizen w = worker(i); w && w.tile() == worst) z = w;
 			if (!z) break;
@@ -274,7 +274,7 @@ void restore_order(rc::Cpu& c, City city) {
 	const auto in_mood = [&](int32_t mood) {
 		int32_t n = 0;
 		for (int32_t i = 0; i <= zs.last(); ++i)
-			if (const Citizen z(c, zs.object(i)); z && z.mood() == mood) ++n;
+			if (const Citizen z(c, zs.object(i).as<Citizen>()); z && z.mood() == mood) ++n;
 		return n;
 	};
 	while (direct_at<can_add_specialist>(c, depth, city, false)) {
@@ -316,7 +316,7 @@ bool start_working_tile(rc::Cpu& c, City city, int32_t n) {
 	const IdList zs = city.citizens();
 	bool found = false;
 	for (int32_t i = 0; i <= zs.last() && !found; ++i) {
-		const Citizen z(c, zs.object(i));
+		const Citizen z(c, zs.object(i).as<Citizen>());
 		if (!z || z.status() || direct<citizens::is_specialist>(c, z) || z.tile()) continue;
 		found = true;
 		z.tile() = static_cast<uint8_t>(n);
@@ -364,7 +364,7 @@ bool stop_working_tile(rc::Cpu& c, City city, int32_t n) {
 	const IdList zs = city.citizens();
 	bool found = false;
 	for (int32_t i = 0; i <= zs.last() && !found; ++i) {
-		const Citizen z(c, zs.object(i));
+		const Citizen z(c, zs.object(i).as<Citizen>());
 		if (!z || z.tile() != n) continue;
 		z.tile() = 0;
 		found = true;
@@ -403,7 +403,7 @@ void init(rc::Cpu& c, Citizen z, int32_t index, int32_t city_id, int32_t race) {
 Citizen add_to(rc::Cpu& c, IdList list, gaddr<int32_t> id) {
 	if (!list.slots().get()) {
 		list.capacity() = first_capacity;
-		list.slots().set(direct<crt::operator_new>(c, u32(first_capacity) * sizeof(IdSlot::Layout)).addr);
+		list.slots().set(direct<crt::operator_new>(c, u32(first_capacity) * sizeof(IdSlot::Layout)).as<civ3::IdSlot>());
 		list.free_head() = -1;
 		list.free_count() = 0;
 		list.last() = -1;
@@ -416,7 +416,7 @@ Citizen add_to(rc::Cpu& c, IdList list, gaddr<int32_t> id) {
 	if (list.last() == had - 1 && list.free_count() == 0) {
 		const Bytes old(list.slots());
 		list.capacity() = had * 2;
-		list.slots().set(direct<crt::operator_new>(c, u32(list.capacity()) * sizeof(IdSlot::Layout)).addr);
+		list.slots().set(direct<crt::operator_new>(c, u32(list.capacity()) * sizeof(IdSlot::Layout)).as<civ3::IdSlot>());
 		for (int32_t k = 0; k < list.capacity(); ++k) {
 			const IdSlot slot = list.slots()[u32(k)];
 			if (k < had) {
@@ -439,12 +439,12 @@ Citizen add_to(rc::Cpu& c, IdList list, gaddr<int32_t> id) {
 		list.last() += 1;
 		at = list.last();
 	}
-	const Citizen z(c, direct<crt::operator_new>(c, citizen_size).addr);
-	uint32_t item = 0;
+	const Citizen z = Citizen(c, direct<crt::operator_new>(c, citizen_size).as<Citizen>());
+	civ3::gaddr<civ3::IdItem> item = nullptr;
 	if (z) {
 		civ3::direct<civ3::engine::dataio_construct>(c, z.io());
 		z.list_item().vtable() = CIV3_VTABLE(list_item_vtable);
-		z.io().vtable() = CIV3_VTABLE(citizen_vtable).addr;
+		z.io().vtable() = CIV3_VTABLE(citizen_vtable);
 		z.list_item().vtable() = CIV3_VTABLE(citizen_item_vtable);
 		z.status() = 0;
 		z.tile() = 0;
@@ -460,12 +460,12 @@ Citizen add_to(rc::Cpu& c, IdList list, gaddr<int32_t> id) {
 		z.owner_turn() = -1;
 		z.io().fourcc() = civ3::record_code(reinterpret_cast<const uint8_t*>(::civ3::source_literals::str_ctzn.get()), true);
 		z.io().set_block(c, z, CIV3_SAVED(civ3::Citizen, status, owner_turn));
-		item = z.list_item().addr;
+		item = z.list_item().ptr();
 	}
 	list.slots()[u32(at)].item() = item;
 	list.slots()[u32(at)].next_free() = -1;
-	if (id.addr) deref(c, id).set(at);
-	return {c, list.slots()[u32(at)].object_address()};
+	if (id) deref(c, id).set(at);
+	return {c, list.slots()[u32(at)].object_address().as<Citizen>()};
 }
 
 } // namespace civ3::citizens

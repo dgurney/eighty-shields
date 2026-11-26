@@ -65,7 +65,7 @@ Tile tile_unchecked(rc::Cpu&, Map map, int32_t index) { return *map.tiles()[stat
 Tile tile_xy(rc::Cpu& c, Map map, int32_t x, int32_t y) {
 	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
 	const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
-	return {c, ::civ3::Map(c, map.addr).tile_unchecked(c, static_cast<int32_t>(index)).addr};
+	return map.tile_unchecked(c, static_cast<int32_t>(index));
 }
 
 // Unchecked.
@@ -207,7 +207,7 @@ int32_t minimap_tile(rc::Cpu& c, int32_t px, int32_t py, gaddr<int32_t> out_x, g
 	const int32_t half = d / 2;
 	if (!d) civ3::divide_error(c, "map_minimap_tile");
 	const auto quotient = [&](int32_t v, gaddr<int32_t> rem) {
-		if (rem.addr) civ3::deref(c, rem) = v % d;
+		if (rem) civ3::deref(c, rem) = v % d;
 		if (v < 0) v = sub(v, d);
 		return v / d;
 	};
@@ -216,8 +216,8 @@ int32_t minimap_tile(rc::Cpu& c, int32_t px, int32_t py, gaddr<int32_t> out_x, g
 	civ3::deref(c, out_x) = add(b, a);
 	civ3::deref(c, out_y) = sub(b, a);
 	if (civ3::deref(c, out_x).get() >= map.width()) civ3::deref(c, out_x) = sub(civ3::deref(c, out_x).get(), map.width());
-	if (rem_x.addr && civ3::deref(c, rem_x).get() < 0) civ3::deref(c, rem_x) = add(civ3::deref(c, rem_x).get(), d);
-	if (rem_y.addr && civ3::deref(c, rem_y).get() < 0) civ3::deref(c, rem_y) = add(civ3::deref(c, rem_y).get(), d);
+	if (rem_x && civ3::deref(c, rem_x).get() < 0) civ3::deref(c, rem_x) = add(civ3::deref(c, rem_x).get(), d);
+	if (rem_y && civ3::deref(c, rem_y).get() < 0) civ3::deref(c, rem_y) = add(civ3::deref(c, rem_y).get(), d);
 	const int32_t x = civ3::deref(c, out_x).get(), y = civ3::deref(c, out_y).get();
 	return x >= 0 && x < map.width() && y >= 0 && y < map.height() ? 0 : 1;
 }

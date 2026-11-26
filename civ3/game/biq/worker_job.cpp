@@ -25,7 +25,7 @@ CIV3_ADAPTER(biq_worker_job_construct, civ3::biq::worker_job::construct);
 // entry as one group, the turns and the tech
 // as another, then the resources and the order. Returns fseek's result.
 int32_t civ3::biq::worker_job::read(rc::Cpu& c, WorkerJob r, gaddr<CrtFile> file) {
-	RecordReader in(c, file, r.unread().addr);
+	RecordReader in(c, file, r.unread().ptr());
 	in.read_length();
 	in.fields(r.name(), r.civilopedia_entry());
 	in.fields(r.turns(), r.required_tech());

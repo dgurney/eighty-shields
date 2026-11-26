@@ -38,8 +38,8 @@ constexpr int32_t first_minor_without_gap = 8;
 constexpr uint32_t gap_before_view = 12;
 
 // The record functions' DataIO, and its tile.
-Tile tile_of(const Cpu& c, civ3::DataIO io) {
-	return {c, io.addr - static_cast<uint32_t>(offsetof(Tile::Layout, io))};
+Tile tile_of(const Cpu&, civ3::DataIO io) {
+	return civ3::containing<Tile>(io, offsetof(Tile::Layout, io));
 }
 
 // The blocks of the four records.
@@ -57,10 +57,10 @@ void set_block(Cpu& c, const Tile& t, int k) { t.io().set_block(c, t, blocks[k])
 // The constructor: the base's (with the ocean's terrain), the DataIO's, the
 // vtables, no effect, and the FOURCC "TILE".
 civ3::Tile civ3::game::tile_construct(rc::Cpu& c, const civ3::Tile t) {
-	civ3::direct<civ3::game::tile_base_construct>(c, civ3::Tile(c, t.addr));
+	civ3::direct<civ3::game::tile_base_construct>(c, t);
 	civ3::direct<civ3::engine::dataio_construct>(c, t.io());
 	t.vtable() = CIV3_VTABLE(tile_vtable);
-	t.io().vtable() = CIV3_VTABLE(tile_dataio_vtable).addr;
+	t.io().vtable() = CIV3_VTABLE(tile_dataio_vtable);
 	t.effect() = 0;
 	t.io().fourcc() = civ3::record_code(reinterpret_cast<const uint8_t*>(::civ3::source_literals::str_tile.get()), true);
 	return t;
@@ -82,11 +82,11 @@ namespace civ3::tile {
 // through the vtable as the original calls it.
 void base::reset(Cpu& c, Tile t, int32_t type) {
 	// 6, which set_stage stores as 0, as it does any value but 2 to 4.
-	::civ3::Tile(c, t.addr).set_stage(c, 6);
+	t.set_stage(c, 6);
 	t.rivers() = 0;
-	::civ3::Tile(c, t.addr).clear_flags(c, static_cast<int32_t>(Tile::features), river_features, static_cast<int32_t>(nowhere), static_cast<int32_t>(nowhere));
-	if (static_cast<uint32_t>(::civ3::Tile(c, t.addr).terrain_type(c)) == Tile::flood_plain)
-		::civ3::Tile(c, t.addr).set_terrain(c, static_cast<int32_t>(Tile::desert));
+	t.clear_flags(c, static_cast<int32_t>(Tile::features), river_features, static_cast<int32_t>(nowhere), static_cast<int32_t>(nowhere));
+	if (static_cast<uint32_t>(t.terrain_type(c)) == Tile::flood_plain)
+		t.set_terrain(c, static_cast<int32_t>(Tile::desert));
 	t.territory() = 0;
 	t.resource() = -1;
 	t.unit() = -1;
@@ -101,7 +101,7 @@ void base::reset(Cpu& c, Tile t, int32_t type) {
 	t.unknown_24() = 0;
 	t.version() = Tile::current_version;
 	civ3::direct<base::set_terrain_at>(c, t, type, -1, -1);
-	::civ3::Tile(c, t.addr).set_unknown_34(c, 0);
+	t.set_unknown_34(c, 0);
 	t.shake() = 0;
 }
 
@@ -116,20 +116,20 @@ void reset(Cpu& c, Tile t, int32_t type) {
 	for (uint32_t k = 0; k < 32; ++k) t.seen_overlays()[k] = 0;
 	t.city_area() = -1;
 	for (uint32_t k = 0; k < 32; ++k) t.connected_city()[k] = -1;
-	if (const uint32_t effect = t.effect())
-		civ3::direct<civ3::ui::animator_remove_animation>(c, civ3::the_animator(c), effect, 1);
+	if (const gaddr<TileEffect> effect = t.effect())
+		civ3::direct<civ3::ui::animator_remove_animation>(c, civ3::the_animator(c), civ3::TileEffect(c, effect), 1);
 	t.effect() = 0;
 	civ3::direct<base::reset>(c, t, type);
 }
 
 void destruct(Cpu& c, Tile t) {
 	t.vtable() = CIV3_VTABLE(tile_vtable);
-	t.io().vtable() = CIV3_VTABLE(tile_dataio_vtable).addr;
-	if (const uint32_t effect = t.effect())
-		civ3::direct<civ3::ui::animator_remove_animation>(c, civ3::the_animator(c), effect, 1);
+	t.io().vtable() = CIV3_VTABLE(tile_dataio_vtable);
+	if (const gaddr<TileEffect> effect = t.effect())
+		civ3::direct<civ3::ui::animator_remove_animation>(c, civ3::the_animator(c), civ3::TileEffect(c, effect), 1);
 	t.effect() = 0;
 	civ3::direct<civ3::engine::dataio_destruct>(c, t.io());
-	civ3::direct<civ3::tile::base::destruct>(c, civ3::Tile(c, t.addr));
+	civ3::direct<civ3::tile::base::destruct>(c, t);
 }
 
 } // namespace civ3::tile
@@ -157,7 +157,7 @@ uint32_t civ3::game::tile_write(rc::Cpu& c, DataIO io, gaddr<void> bytes) {
 	uint32_t written = 0;
 	for (int k = 0; k < 4; ++k) {
 		set_block(c, t, k);
-		const uint32_t n = civ3::direct<civ3::engine::dataio_write>(c, t.io(), bytes.addr + written);
+		const uint32_t n = civ3::direct<civ3::engine::dataio_write>(c, t.io(), bytes + written);
 		if (!n) return written;
 		written += n;
 	}
@@ -175,7 +175,7 @@ CIV3_ADAPTER(tile_write, civ3::game::tile_write);
 uint32_t civ3::game::tile_read(rc::Cpu& c, DataIO io, gaddr<void> bytes) {
 	const Tile t = tile_of(c, io);
 	set_block(c, t, 0);
-	const uint32_t n = civ3::direct<civ3::engine::dataio_read>(c, t.io(), bytes.addr);
+	const uint32_t n = civ3::direct<civ3::engine::dataio_read>(c, t.io(), bytes);
 	if (!n) return 0;
 	if (civ3::save_major(c) < first_major_with_version) t.version() = 0;
 	Field<int32_t> known = tile_record_version(c);
@@ -190,25 +190,25 @@ uint32_t civ3::game::tile_read(rc::Cpu& c, DataIO io, gaddr<void> bytes) {
 	uint32_t offset = n;
 	if (t.version() >= 3) {
 		set_block(c, t, 1);
-		const uint32_t r = civ3::direct<civ3::engine::dataio_read>(c, t.io(), bytes.addr + n);
+		const uint32_t r = civ3::direct<civ3::engine::dataio_read>(c, t.io(), bytes + n);
 		if (!r) return 0;
 		offset += r;
 	}
 	if (t.version() >= 5) {
 		set_block(c, t, 2);
-		const uint32_t r = civ3::direct<civ3::engine::dataio_read>(c, t.io(), bytes.addr + offset);
+		const uint32_t r = civ3::direct<civ3::engine::dataio_read>(c, t.io(), bytes + offset);
 		if (!r) return 0;
 		offset += r;
 	}
-	if (const uint32_t effect = t.effect())
-		civ3::direct<civ3::ui::animator_remove_animation>(c, civ3::the_animator(c), effect, 1);
+	if (const civ3::gaddr<civ3::TileEffect> effect = t.effect())
+		civ3::direct<civ3::ui::animator_remove_animation>(c, civ3::the_animator(c), civ3::TileEffect(c, effect), 1);
 	t.effect() = 0;
 	if (t.version() >= Tile::current_version && civ3::save_minor(c) < first_minor_without_gap)
 		offset += gap_before_view;
 	// The scenario's old_format, by its own name, which the tester needs.
 	civ3::direct<civ3::tile::upgrade>(c, t, civ3::the_scenario(c).old_format().get() != 0);
 	set_block(c, t, 3);
-	const uint32_t r = civ3::direct<civ3::engine::dataio_read>(c, t.io(), bytes.addr + offset);
+	const uint32_t r = civ3::direct<civ3::engine::dataio_read>(c, t.io(), bytes + offset);
 	if (!r) return 0;
 	t.unit() = -1;
 	return r + offset;

@@ -98,7 +98,7 @@ struct LavaFlows : civ3::View<LavaFlows, LavaFlowsLayout> {
 	CIV3_FIELDS(first, last)
 
 	// The same MSVC vector layout is used by the original's pair specializations.
-	civ3::biq::IntVector vector() const { return {mem, addr}; }
+	civ3::biq::IntVector vector() const { return as<civ3::biq::IntVector>(); }
 };
 
 CIV3_GLOBAL(lava_flows, lava, LavaFlows);
@@ -200,11 +200,11 @@ void place_of(Cpu& c, const Map& map, int32_t t, int32_t& x, int32_t& y, const c
 	x = (y & 1) + remainder(c, t, half, fn) * 2;
 }
 
-void text_param(Cpu& c, uint32_t depth, uint32_t i, uint32_t text) {
+void text_param(Cpu& c, uint32_t depth, uint32_t i, civ3::gaddr<const char> text) {
 	civ3::direct_at<civ3::engine::text_param_string>(c, depth, i, text, static_cast<int32_t>(none),
 		static_cast<int32_t>(none));
 }
-void map_message(Cpu& c, uint32_t depth, int32_t x, int32_t y, uint32_t key) {
+void map_message(Cpu& c, uint32_t depth, int32_t x, int32_t y, civ3::gaddr<const char> key) {
 	civ3::direct_at<civ3::ui::main_screen_map_message>(c, depth, civ3::the_main_screen(c), x,
 		y, key, 1);
 }
@@ -231,14 +231,14 @@ void plague_turn(rc::Cpu& c, City city) {
 	const int32_t capital = civ3::player(c, u32(owner)).capital();
 	bool connected = false;
 	if (capital != -1) {
-		const City cap{c, direct_at<id_list::object>(c, outer, the_city_list(c), capital)};
+		const City cap{c, direct_at<id_list::object>(c, outer, the_city_list(c), capital).as<City>()};
 		connected = direct_at<trade_net::connected>(c, outer, civ3::the_trade_net(c), city, cap, owner);
 	}
 	const int32_t k = connected ? times(n, 10) : times(n, 5);
 	const int32_t v = city.tile_yields()[2];
 	int32_t chance = plus(plus(v, k), times(v, 4));
 	if (direct_at<cities::size_level>(c, inner, city) <= 0 &&
-	    civ3::direct_at<civ3::cities::bombard_defence>(c, inner, civ3::City(c, city.addr)) > 0)
+	    civ3::direct_at<civ3::cities::bombard_defence>(c, inner, city) > 0)
 		chance = plus(chance, times(n, 4));
 	const int32_t r = draw(c, inner, catch_draw);
 	const int32_t power = setup.plague_strength();
@@ -258,13 +258,13 @@ void plague_turn(rc::Cpu& c, City city) {
 			const IdList units = the_unit_list(c);
 			for (int32_t slot = stack.first(tile_at(c, inner, x, y), inner); slot != -1; slot = stack.after()) {
 				if (draw(c, inner, unit_draw) >= deadly()) continue;
-				const Unit u{c, units.object(slot)};
+				const Unit u{c, units.object(slot).as<Unit>()};
 				if (!u || type_of(c, u.type()).unit_class() != biq::UnitType::land || direct_at<units::has_ability>(c, inner, u, biq::UnitType::king))
 					continue;
 				if (u.owner() == screen_player(c)) {
-					text_param(c, inner, 0, u.name().bytes()[0] ? u.name().addr : type_of(c, u.type()).name().addr);
-					text_param(c, inner, 1, setup.plague_name().addr);
-					map_message(c, inner, x, y, ::source_literals::str_plague_kill.ptr().addr);
+					text_param(c, inner, 0, u.name().bytes()[0] ? u.name().ptr() : type_of(c, u.type()).name().ptr());
+					text_param(c, inner, 1, setup.plague_name().ptr());
+					map_message(c, inner, x, y, ::source_literals::str_plague_kill.ptr());
 				}
 				direct_at<units::despawn>(c, inner, u, 0, false, false, false, false, false, false);
 				plague.losses() = plague.losses() + 1;
@@ -274,14 +274,14 @@ void plague_turn(rc::Cpu& c, City city) {
 		if (city.population().size() > 1 && r2 < deadly()) {
 			direct_at<remove_population>(c, inner, city, 1, -1, false);
 			if (int32_t{city.owner()} == screen_player(c)) {
-				text_param(c, inner, 0, city.name().addr);
-				text_param(c, inner, 1, setup.plague_name().addr);
-				map_message(c, inner, city.x(), city.y(), ::source_literals::str_summary_plague.ptr().addr);
+				text_param(c, inner, 0, city.name().ptr());
+				text_param(c, inner, 1, setup.plague_name().ptr());
+				map_message(c, inner, city.x(), city.y(), ::source_literals::str_summary_plague.ptr());
 			}
 		}
 	}
 	if (zoom_to_city(c)) {
-		civ3::direct_at<civ3::ui::city_form_show>(c, outer, civ3::the_city_form(c), city.addr, 0);
+		civ3::direct_at<civ3::ui::city_form_show>(c, outer, civ3::the_city_form(c), city, 0);
 		zoom_to_city(c) = 0;
 	}
 	if (plague.infected()) {
@@ -316,7 +316,7 @@ void catch_plague(rc::Cpu& c, City city) {
 		const int32_t turn = the_game(c).turn();
 		const Date d = civ3::Frame(c).local<Date>(0x2730);
 		civ3::direct_at<civ3::engine::dataio_construct>(c, depth, d.io());
-		d.io().vtable() = CIV3_VTABLE(date_vtable).addr;
+		d.io().vtable() = CIV3_VTABLE(date_vtable);
 		civ3::direct_at<civ3::date::construct>(c, depth, d);
 		direct_at<date::set_turn>(c, depth, d, turn);
 		plague.year() = d.year() == 0 ? 1 : d.year().get();
@@ -329,27 +329,27 @@ void catch_plague(rc::Cpu& c, City city) {
 	if (owner != screen_player(c)) return;
 	Field<uint32_t> flags = civ3::player(c, u32(owner)).flags();
 	if (flags & Player::plague_popup_shown) {
-		text_param(c, depth, 0, city.name().addr);
-		text_param(c, depth, 1, setup.plague_name().addr);
-		map_message(c, depth, city.x(), city.y(), ::source_literals::str_summary_plague.ptr().addr);
+		text_param(c, depth, 0, city.name().ptr());
+		text_param(c, depth, 1, setup.plague_name().ptr());
+		map_message(c, depth, city.x(), city.y(), ::source_literals::str_summary_plague.ptr());
 		return;
 	}
 	if (multiplayer(c, depth)) {
 		flags |= Player::plague_popup_shown;
 		return;
 	}
-	text_param(c, depth, 0, city.name().addr);
+	text_param(c, depth, 0, city.name().ptr());
 	const Player p = civ3::player(c, u32(owner));
 	const int32_t gender = static_cast<int32_t>(direct_at<players::leader_gender>(c, depth + 8, p));
 	// Below the text's parameters' two -1s, which the original pushes first.
 	text_param(c, depth, 1, direct_at<biq::government::leader_title>(c, depth + 8,
-		biq::government::leader_title_receiver(c).addr, p.government(), gender).addr);
-	text_param(c, depth, 2, setup.plague_name().addr);
+		biq::government::leader_title_receiver(c).ptr(), p.government(), gender));
+	text_param(c, depth, 2, setup.plague_name().ptr());
 	civ3::temp_str(c).bytes()[0] = 0;
-	Bytes(c, temp_str(c).addr).strcpy(::source_literals::str_verbose_plague.get());
+	civ3::bytes_of(temp_str(c)).strcpy(::source_literals::str_verbose_plague.get());
 	const GamePopup popup = Frame(c).local<GamePopup>(0x26c0);
 	ui::construct_game_popup(c, depth, popup);
-	popup.popup().set_script_text_at(c, depth, script_path(c).addr, temp_str(c).addr, -1, 0, 0, 0);
+	popup.popup().set_script_text_at(c, depth, script_path(c).ptr(), temp_str(c).ptr(), -1, 0, 0, 0);
 	if (direct_at<ui::popup_show>(c, depth, popup.popup(), 0, 0) != 0) zoom_to_city(c) = 1;
 	flags |= Player::plague_popup_shown;
 	using ui::Inline;
@@ -391,7 +391,7 @@ void plague(rc::Cpu& c) {
 	const Date now = civ3::Frame(c).local<Date>(0x7c);
 	const int32_t turn = the_game(c).turn();
 	civ3::direct_at<civ3::engine::dataio_construct>(c, depth, now.io());
-	now.io().vtable() = CIV3_VTABLE(date_vtable).addr;
+	now.io().vtable() = CIV3_VTABLE(date_vtable);
 	civ3::direct_at<civ3::date::construct>(c, depth, now);
 	direct_at<date::set_turn>(c, depth, now, turn);
 	const auto spread = [&] {
@@ -432,22 +432,22 @@ void plague(rc::Cpu& c) {
 // whose tech it knows runs out at a draw of 1 in the GOOD's chance.
 void resource_upkeep(rc::Cpu& c) {
 	if (remainder(c, the_game(c).turn(), upkeep_turns, "world_resource_upkeep") != 0) return;
-	civ3::platform_at<platform::process::debug_output>(c, 0xc, ::source_literals::str_resource_upkeep.ptr().addr);
+	civ3::platform_at<platform::process::debug_output>(c, 0xc, ::source_literals::str_resource_upkeep.ptr());
 	constexpr uint32_t depth = 0x18;
 	const Map map = the_map(c);
 	for (int32_t t = 0; t < int32_t{map.tile_count()}; ++t) {
 		int32_t x, y;
 		place_of(c, map, t, x, y, "world_resource_upkeep");
-		const int32_t g = static_cast<int32_t>(::civ3::Tile(c, tile_at(c, depth, x, y).addr).get_resource_at(c, depth));
+		const int32_t g = static_cast<int32_t>(tile_at(c, depth, x, y).get_resource_at(c, depth));
 		if (g == -1) continue;
 		const biq::Resource r = good(c, g);
 		if (r.type() != good_luxury && r.type() != good_strategic) continue;
 		int32_t owner;
 		if (direct_at<tile::has_colony>(c, depth, tile_at(c, depth, x, y))) {
-			owner = static_cast<int32_t>(::civ3::Tile(c, tile_at(c, depth, x, y).addr).building_owner_at(c, depth));
+			owner = static_cast<int32_t>(tile_at(c, depth, x, y).building_owner_at(c, depth));
 			if (owner == -1) continue;
 		} else {
-			owner = static_cast<int32_t>(static_cast<uint32_t>(::civ3::Tile(c, tile_at(c, depth, x, y).addr).get_territory_at(c, depth)) & 0xFF);
+			owner = static_cast<int32_t>(static_cast<uint32_t>(tile_at(c, depth, x, y).get_territory_at(c, depth)) & 0xFF);
 			if (owner == 0) continue;
 		}
 		if (!direct_at<players::has_tech>(c, depth, civ3::player(c, u32(owner)), r.required_tech())) continue;
@@ -468,26 +468,26 @@ void volcano_lava(rc::Cpu& c, int32_t x, int32_t y) {
 	const Local<int32_t> next = Frame(c).local<int32_t>(4);
 	const Map map = the_map(c);
 	const auto tile = [&] { return tile_at(c, depth, x, y); };
-	const auto clear = [&](uint32_t bits) { ::civ3::Tile(c, tile().addr).clear_flags_at(c, depth, static_cast<int32_t>(Tile::overlays), bits, x, y); };
+	const auto clear = [&](uint32_t bits) { tile().clear_flags_at(c, depth, static_cast<int32_t>(Tile::overlays), bits, x, y); };
 	if (tile().has_railroad_at(c, depth, 0)) clear(Tile::railroad);
-	if (::civ3::Tile(c, tile().addr).get_overlays_at(c, depth, 0) & (Tile::road | Tile::railroad | Tile::mine | Tile::irrigation))
+	if (tile().get_overlays_at(c, depth, 0) & (Tile::road | Tile::railroad | Tile::mine | Tile::irrigation))
 		clear(Tile::road | Tile::railroad | Tile::mine | Tile::irrigation);
 	if (tile().has_airfield_at(c, depth, 0)) {
-		const int16_t id = static_cast<int16_t>(::civ3::Tile(c, tile().addr).get_building_at(c, depth));
-		if (const uint32_t b = airbases(c).object(id))
-			direct_at<buildings::remove_airbase>(c, depth, MapBuilding(c, b), true);
+		const int16_t id = static_cast<int16_t>(tile().get_building_at(c, depth));
+		if (const MapBuilding b = airbases(c).at_address<MapBuilding>(airbases(c).object(id)))
+			direct_at<buildings::remove_airbase>(c, depth, b, true);
 	}
 	if (tile().has_outpost_at(c, depth, 0)) direct_at<map::remove_outpost>(c, depth, map, x, y);
 	if (tile().has_radar_at(c, depth, 0)) direct_at<map::remove_radar_tower>(c, depth, map, x, y);
 	clear(Tile::road | Tile::railroad | Tile::mine | Tile::irrigation | Tile::fortress | Tile::barricade | Tile::airfield |
 	      Tile::radar | Tile::outpost);
-	if (static_cast<uint8_t>(::civ3::Tile(c, tile().addr).is_water_at(c, depth))) return;
-	::civ3::Tile(c, tile().addr).set_flags_at(c, depth, static_cast<int32_t>(Tile::overlays), Tile::pollution, x, y);
+	if (static_cast<uint8_t>(tile().is_water_at(c, depth))) return;
+	tile().set_flags_at(c, depth, static_cast<int32_t>(Tile::overlays), Tile::pollution, x, y);
 	if (const City city = direct_at<map::city_at>(c, depth, x, y)) {
 		const int32_t id = civ3::player(c, u32(screen_player(c))).id();
 		if (tile().explored() & bit(id)) {
-			text_param(c, depth, 0, city.name().addr);
-			map_message(c, depth, x, y, ::source_literals::str_vlc_kills_city.ptr().addr);
+			text_param(c, depth, 0, city.name().ptr());
+			map_message(c, depth, x, y, ::source_literals::str_vlc_kills_city.ptr());
 		}
 		direct_at<cities::raze>(c, depth, city, int32_t{city.owner()}, false);
 	}
@@ -499,11 +499,11 @@ void volcano_lava(rc::Cpu& c, int32_t x, int32_t y) {
 	// The units on it, by tile_units_get, then the walk inlined.
 	const TileUnits list = the_tile_units(c);
 	const IdList units = the_unit_list(c);
-	const int32_t first = static_cast<int32_t>(::civ3::Tile(c, tile().addr).get_unit_at(c, depth));
+	const int32_t first = static_cast<int32_t>(tile().get_unit_at(c, depth));
 	for (int32_t id = direct_at<tile_units::get>(c, depth, list, first, next.ptr()); id != -1;) {
 		if (const Unit u = find_unit(units, id)) {
 			if (!told && u.owner() == screen_player(c)) {
-				map_message(c, depth, x, y, ::source_literals::str_vlc_kills_unit.ptr().addr);
+				map_message(c, depth, x, y, ::source_literals::str_vlc_kills_unit.ptr());
 				told = 1;
 			}
 			direct_at<units::despawn>(c, depth, u, 0, false, false, false, false, false, true);
@@ -544,7 +544,7 @@ void climate(rc::Cpu& c) {
 		const Date now = civ3::Frame(c).local<Date>(0x84);
 		const int32_t turn = game.turn();
 		civ3::direct_at<civ3::engine::dataio_construct>(c, depth, now.io());
-		now.io().vtable() = CIV3_VTABLE(date_vtable).addr;
+		now.io().vtable() = CIV3_VTABLE(date_vtable);
 		civ3::direct_at<civ3::date::construct>(c, depth, now);
 		direct_at<date::set_turn>(c, depth, now, turn);
 		const Date last = game.date();
@@ -567,36 +567,36 @@ void climate(rc::Cpu& c) {
 				x = static_cast<int32_t>(u32(x) & 0xFFFF);
 				y = static_cast<int32_t>(u32(y) & 0xFFFF);
 				const Tile tile = tile_at(c, depth, x, y);
-				if (static_cast<int32_t>(::civ3::Tile(c, tile.addr).terrain_type_at(c, depth)) != volcano) continue;
-				const int32_t stage = static_cast<int32_t>(::civ3::Tile(c, tile.addr).get_unknown_34_at(c, depth));
+				if (static_cast<int32_t>(tile.terrain_type_at(c, depth)) != volcano) continue;
+				const int32_t stage = static_cast<int32_t>(tile.get_unknown_34_at(c, depth));
 				if (stage <= 0 || stage > erupting) {
 					const int32_t r = draw(c, depth, u32(civ3::the_scenario(c).game_setup().eruption_period()));
 					if (r >= years) {
-						::civ3::Tile(c, tile.addr).set_unknown_34_at(c, depth, 0);
+						tile.set_unknown_34_at(c, depth, 0);
 						direct_at<tile::stop_effect>(c, depth, tile);
 						continue;
 					}
 					const int32_t s = draw(c, depth, stage_draw);
-					::civ3::Tile(c, tile.addr).set_unknown_34_at(c, depth, s + 1);
+					tile.set_unknown_34_at(c, depth, s + 1);
 					if (s >= 3) continue;
 					direct_at<tile::start_effect>(c, depth, tile, smoke_effect, x, y, effect_random_start, effect_unread);
-					if (seen(x, y)) map_message(c, depth, x, y, ::source_literals::str_vlc_active.ptr().addr);
+					if (seen(x, y)) map_message(c, depth, x, y, ::source_literals::str_vlc_active.ptr());
 				} else if (stage < erupting) {
 					if (tile.effect() == 0)
 						direct_at<tile::start_effect>(c, depth, tile, smoke_effect, x, y, effect_random_start, effect_unread);
-					::civ3::Tile(c, tile.addr).set_unknown_34_at(c, depth, stage + 1);
+					tile.set_unknown_34_at(c, depth, stage + 1);
 				} else {
 					const LavaFlows lava = lava_flows(c);
-					direct_at<int_vector::lava_resize>(c, depth, lava.vector(), lava_tiles, fill.addr);
+					direct_at<int_vector::lava_resize>(c, depth, lava.vector(), lava_tiles, fill.ptr());
 					for (uint32_t i = 0; i < lava_tiles; ++i) {
 						if (direct_at<int_vector::lava_size>(c, depth, lava.vector()) <= i)
-							direct_at<game::lava_out_of_range>(c, depth, lava.addr);
+							direct_at<game::lava_out_of_range>(c, depth, lava.ptr());
 						lava.first()[i].y() = -1;
-						const LavaFlow flow(c, direct_at<game::lava_at>(c, depth, lava.vector(), i));
+						const LavaFlow flow(c, direct_at<game::lava_at>(c, depth, lava.vector(), i).as<LavaFlow>());
 						flow.x() = -1;
 					}
-					if (seen(x, y)) map_message(c, depth, x, y, ::source_literals::str_vlc_erupts.ptr().addr);
-					::civ3::Tile(c, tile.addr).set_unknown_34_at(c, depth, 0);
+					if (seen(x, y)) map_message(c, depth, x, y, ::source_literals::str_vlc_erupts.ptr());
+					tile.set_unknown_34_at(c, depth, 0);
 					direct_at<tile::start_effect>(c, depth, tile, lava_effect, x, y, effect_random_start, effect_unread);
 					uint32_t flows = 0;
 					for (int32_t k = 1; k < neighbours && flows < lava_tiles; ++k) {
@@ -608,9 +608,9 @@ void climate(rc::Cpu& c) {
 							direct_at<map::neighbor_offset>(c, depth, j, dx2.ptr(), dy2.ptr());
 							const auto [ax, ay] = wrapped(nx, ny, dx2, dy2);
 							if (!direct_at<map::in_bounds>(c, depth, map, ax, ay)) continue;
-							const uint32_t begin = lava.first().get(), end = lava.last().get();
+							const gaddr<LavaFlow> begin = lava.first().get(), end = lava.last().get();
 							bool beside = false;
-							for (uint32_t n = 0; begin && n < (end - begin) / sizeof(LavaFlowLayout); ++n) {
+							for (uint32_t n = 0; begin && n < static_cast<uint32_t>(end.elements_since(begin)); ++n) {
 								const LavaFlow flow = lava.first()[n];
 								if (ax == flow.x() && ay == flow.y()) {
 									beside = true;
@@ -635,7 +635,7 @@ void climate(rc::Cpu& c) {
 		}
 		if (years > 1 || years < 0) {
 			direct_at<engine::dataio_assign>(c, depth, last.io(), now.io());
-			Bytes(c, last.text().addr).copy(Bytes(c, now.text().addr), last.text().count);
+			civ3::bytes_of(last.text()).copy(civ3::bytes_of(now.text()), last.text().count);
 			last.unit() = now.unit();
 			last.month() = now.month();
 			last.week() = now.week();
@@ -644,14 +644,14 @@ void climate(rc::Cpu& c) {
 			// The text is empty: the 63 bytes after its terminator are the
 			// stack's. So is the last error that the assign copies, which the
 			// constructor leaves and nothing reads (dataio.h).
-			dead_stack_copied(c, last.text().bytes()[1].addr, last.text().count - 1);
-			dead_stack_copied(c, last.io().last_error().addr, 4);
+			dead_stack_copied(c, last.text().bytes()[1].ptr(), last.text().count - 1);
+			dead_stack_copied(c, last.io().last_error().ptr(), 4);
 			// The block's pointers are the temporary's, into this frame. The
 			// date's write and read set its block before they use it (date_write,
 			// date_read), and its record's copy only tests it for null
 			// (date_copy_record).
-			frame_pointer_left(c, last.io().block_begin().addr);
-			frame_pointer_left(c, last.io().block_end().addr);
+			frame_pointer_left(c, last.io().block_begin().ptr());
+			frame_pointer_left(c, last.io().block_end().ptr());
 		}
 		civ3::direct_at<civ3::engine::dataio_destruct>(c, depth, now.io());
 	}
@@ -670,14 +670,14 @@ void climate(rc::Cpu& c) {
 		place_of(c, map, draw(c, depth, all_tiles()), x, y, "world_climate");
 		x = static_cast<int32_t>(u32(x) & 0xFFFF);
 		y = static_cast<int32_t>(u32(y) & 0xFFFF);
-		if (static_cast<uint8_t>(::civ3::Tile(c, tile_at(c, depth, x, y).addr).is_water_at(c, depth))) continue;
-		const int32_t to = static_cast<int32_t>(::civ3::Tile(c, tile_at(c, depth, x, y).addr).terrain_rule_74_at(c, depth));
+		if (static_cast<uint8_t>(tile_at(c, depth, x, y).is_water_at(c, depth))) continue;
+		const int32_t to = static_cast<int32_t>(tile_at(c, depth, x, y).terrain_rule_74_at(c, depth));
 		if (to == -1) continue;
-		const int32_t from = static_cast<int32_t>(::civ3::Tile(c, tile_at(c, depth, x, y).addr).terrain_type_at(c, depth));
+		const int32_t from = static_cast<int32_t>(tile_at(c, depth, x, y).terrain_type_at(c, depth));
 		if (to >= terrain_count) continue;
 		direct_at<map::change_tile_terrain>(c, depth, map, to, x, y);
-		if (static_cast<int32_t>(::civ3::Tile(c, tile_at(c, depth, x, y).addr).terrain_type_at(c, depth)) != to) continue;
-		::civ3::Tile(c, tile_at(c, depth, x, y).addr).clear_flags_at(c, depth, 0, warming_flags, static_cast<int32_t>(none), static_cast<int32_t>(none));
+		if (static_cast<int32_t>(tile_at(c, depth, x, y).terrain_type_at(c, depth)) != to) continue;
+		tile_at(c, depth, x, y).clear_flags_at(c, depth, 0, warming_flags, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		uint32_t sees = tile_at(c, depth, x, y).visible()[0];
 		sees = sees | tile_at(c, depth, x, y).visible()[1];
 		sees = sees | tile_at(c, depth, x, y).visible()[2];
@@ -686,14 +686,14 @@ void climate(rc::Cpu& c) {
 		const auto name = [&](int32_t terrain) {
 			// Below the text's parameters' two -1s, which the original pushes first.
 			return civ3::direct_at<civ3::biq::terrain::name>(c, depth + 8,
-				the_scenario(c).terrains()[u32(terrain)]).addr;
+				the_scenario(c).terrains()[u32(terrain)]);
 		};
 		text_param(c, depth, 0, name(from));
 		if (to < told_as_change) {
 			text_param(c, depth, 1, name(to));
-			map_message(c, depth, x, y, ::source_literals::str_global_warming.ptr().addr);
+			map_message(c, depth, x, y, ::source_literals::str_global_warming.ptr());
 		} else {
-			map_message(c, depth, x, y, ::source_literals::str_global_warming_forest_jungle.ptr().addr);
+			map_message(c, depth, x, y, ::source_literals::str_global_warming_forest_jungle.ptr());
 		}
 	}
 }
@@ -714,29 +714,29 @@ void resource_runs_out(rc::Cpu& c, Map map, int32_t x, int32_t y, bool tell) {
 	constexpr uint32_t depth = 0x24;
 	const gaddr<void> block = direct_at<crt::operator_new>(c, depth, uint32_t{map.tile_count()} * 4);
 	const Bytes order(c, block);
-	const auto here = [&] { return Tile{c, map.tile_xy_at(c, depth, x, y).addr}; };
-	const int32_t g = static_cast<int32_t>(::civ3::Tile(c, here().addr).get_resource_at(c, depth));
+	const auto here = [&] { return map.tile_xy_at(c, depth, x, y); };
+	const int32_t g = static_cast<int32_t>(here().get_resource_at(c, depth));
 	if (g == -1) {
 		direct_at<crt::operator_delete>(c, depth, block);
 		return;
 	}
-	::civ3::Tile(c, here().addr).set_resource_at(c, depth, static_cast<int32_t>(none));
+	here().set_resource_at(c, depth, static_cast<int32_t>(none));
 	const auto count = [&](int32_t k) {
 		const int32_t n = civ3::direct_at<civ3::map::resource_count>(c, depth,
-			civ3::Map(c, map.addr), g);
-		civ3::direct_at<civ3::map::set_resource_count>(c, depth, civ3::Map(c, map.addr), g, plus(n, k));
+			map, g);
+		civ3::direct_at<civ3::map::set_resource_count>(c, depth, map, g, plus(n, k));
 	};
 	count(-1);
 	if (direct_at<tile::has_colony>(c, depth, here())) {
-		const int32_t id = static_cast<int16_t>(::civ3::Tile(c, here().addr).get_building_at(c, depth));
-		if (const uint32_t colony = colonies(c).object(id))
-			civ3::direct_at<civ3::buildings::remove_colony>(c, depth, civ3::MapBuilding(c, colony), true);
+		const int32_t id = static_cast<int16_t>(here().get_building_at(c, depth));
+		if (const MapBuilding colony = colonies(c).at_address<MapBuilding>(colonies(c).object(id)))
+			civ3::direct_at<civ3::buildings::remove_colony>(c, depth, colony, true);
 	}
 	if (tell) {
-		civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, good(c, g).name().addr,
+		civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, good(c, g).name().ptr(),
 			static_cast<int32_t>(none), static_cast<int32_t>(none));
 		civ3::direct_at<civ3::ui::main_screen_map_message>(c, depth, civ3::the_main_screen(c), x,
-			y, ::source_literals::str_good_disappeared.ptr().addr, 1);
+			y, ::source_literals::str_good_disappeared.ptr(), 1);
 	}
 	if (good(c, g).type() == good_strategic) {
 		const auto slots = [&] { return int32_t{map.tile_count()}; };
@@ -757,13 +757,13 @@ void resource_runs_out(rc::Cpu& c, Map map, int32_t x, int32_t y, bool tell) {
 		const auto tell_found = [&](int32_t owner, int32_t tx, int32_t ty) {
 			if (owner != screen_player(c)) return;
 			if (!direct_at<players::has_tech>(c, depth, civ3::player(c, u32(owner)), good(c, g).required_tech())) return;
-			civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, good(c, g).name().addr,
+			civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, good(c, g).name().ptr(),
 				static_cast<int32_t>(none), static_cast<int32_t>(none));
 			civ3::direct_at<civ3::ui::main_screen_map_message>(c, depth, civ3::the_main_screen(c),
-				tx, ty, ::source_literals::str_good_appeared.ptr().addr, 1);
+				tx, ty, ::source_literals::str_good_appeared.ptr(), 1);
 		};
 		const auto put = [&](int32_t tx, int32_t ty) {
-			Tile(c, map.tile_xy_at(c, depth, tx, ty).addr).set_resource_at(c, depth, g);
+			map.tile_xy_at(c, depth, tx, ty).set_resource_at(c, depth, g);
 			count(1);
 		};
 		for (int32_t pass = 0; pass < 2; ++pass)
@@ -771,7 +771,7 @@ void resource_runs_out(rc::Cpu& c, Map map, int32_t x, int32_t y, bool tell) {
 				int32_t tx, ty;
 				const int32_t t = static_cast<uint16_t>(order.at<int32_t>(u32(k) * sizeof(int32_t)).get());
 				place_of(c, map, t, tx, ty, "map_resource_runs_out");
-				const Tile at{c, map.tile_xy_at(c, depth, tx, ty).addr};
+				const Tile at = map.tile_xy_at(c, depth, tx, ty);
 				if (static_cast<int32_t>(static_cast<uint32_t>(at.get_territory_at(c, depth)) & 0xFF) != drawn) continue;
 				if (pass == 0 && static_cast<uint16_t>(tile_inline(c, tx, ty).city_area().get()) == 0xFFFF) continue;
 				const int32_t sx = static_cast<int32_t>(u32(tx) & 0xFFFF), sy = static_cast<int32_t>(u32(ty) & 0xFFFF);
@@ -791,7 +791,7 @@ void resource_runs_out(rc::Cpu& c, Map map, int32_t x, int32_t y, bool tell) {
 				continue;
 			put(tx, ty);
 			found = true;
-			const Tile at{c, map.tile_xy_at(c, depth, tx, ty).addr};
+			const Tile at = map.tile_xy_at(c, depth, tx, ty);
 			tell_found(static_cast<int32_t>(static_cast<uint32_t>(at.get_territory_at(c, depth)) & 0xFF), sx, sy);
 		}
 	}
@@ -836,11 +836,11 @@ void place_barbarian_camp(rc::Cpu& c, Player p) {
 			if (direct_at<map::combat_occupier_at>(c, depth, nx, ny, -1, true) > 0) clear = false;
 		}
 		if (!clear) continue;
-		const int32_t landmass = static_cast<int16_t>(::civ3::Tile(c, tile_at(c, depth, x, y).addr).get_landmass_at(c, depth));
-		const City city{c, civ3::direct_at<civ3::map::nearest_city>(c, depth, x, y, static_cast<int32_t>(none),
-			landmass, static_cast<int32_t>(none), static_cast<int32_t>(none), civ3::City(c, 0)).addr};
+		const int32_t landmass = static_cast<int16_t>(tile_at(c, depth, x, y).get_landmass_at(c, depth));
+		const City city = civ3::direct_at<civ3::map::nearest_city>(c, depth, x, y, static_cast<int32_t>(none),
+			landmass, static_cast<int32_t>(none), static_cast<int32_t>(none), civ3::City(c, 0));
 		if (!city) continue;
-		::civ3::Tile(c, tile_at(c, depth, x, y).addr).set_flags_at(c, depth, 0, camp_overlay, static_cast<int32_t>(none), static_cast<int32_t>(none));
+		tile_at(c, depth, x, y).set_flags_at(c, depth, 0, camp_overlay, static_cast<int32_t>(none), static_cast<int32_t>(none));
 		const int32_t owner = city.owner();
 		const int32_t from = draw(c, depth, tribes_per_group);
 		const int32_t race = civ3::player(c, u32(owner)).race();

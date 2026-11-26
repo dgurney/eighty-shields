@@ -51,7 +51,7 @@ uint32_t civ3::players::find_enemy_near(rc::Cpu& c, Player p, uint32_t x, uint32
 	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(dy_at);
 	const civ3::Map map = civ3::the_map(c);
 	const civ3::Game game = civ3::the_game(c);
-	if (found.addr) deref(c, found) = 0;
+	if (found) deref(c, found) = 0;
 	const int16_t home = landmass(c, tile(c, map, x, y));
 	int32_t i = 1;
 	for (; i < neighbours; ++i) {
@@ -99,8 +99,8 @@ uint32_t civ3::players::find_enemy_near(rc::Cpu& c, Player p, uint32_t x, uint32
 		if (camps_need_units && owner == barbarians && has_camp(c, tile(c, map, nx, ny), barbarians) &&
 		    civ3::direct_at<civ3::map::count_units_at>(c, depth, x_at, y_at, barbarians, any, any, any) <= 1)
 			continue;
-		if (found.addr) deref(c, found) = i;
-		return (found.addr & 0xFFFFFF00u) | 1;
+		if (found) deref(c, found) = i;
+		return civ3::pointer_bits(found, 0xFFFFFF00u) | 1;
 	}
 	// i, at the loop's end, or 1 if it never ran.
 	return static_cast<uint32_t>(i) & 0xFFFFFF00u;

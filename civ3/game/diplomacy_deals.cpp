@@ -52,6 +52,7 @@ CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace {
 
+using civ3::gaddr;
 using civ3::City;
 using civ3::Field;
 using civ3::Map;
@@ -130,11 +131,11 @@ civ3::gaddr<const char> formal_name(Cpu& c, Player p) { return civ3::direct_at<c
 // The popup's text of `key`, in a network game with its flag, and its show.
 void show_popup(Cpu& c, civ3::Popup popup, civ3::gaddr<const char> key) {
 	const uint32_t flag = multiplayer(c) ? Popup::not_now : 0u;
-	popup.set_script_text(c, civ3::script_path(c).addr, key, -1, 0, flag, 0);
+	popup.set_script_text(c, civ3::script_path(c).ptr(), key, -1, 0, flag, 0);
 	civ3::direct<civ3::ui::popup_show>(c, popup, 0, 0);
 }
 // The original's strcpy: the string's bytes and its NUL.
-void copy_string(Cpu& c, uint32_t to, uint32_t from) {
+void copy_string(Cpu& c, gaddr<char> to, civ3::gaddr<char> from) {
 	const civ3::Bytes source(c, from), target(c, to);
 	const uint32_t size = static_cast<uint32_t>(source.str().size()) + 1;
 	for (uint32_t i = 0; i < size; ++i) target.at<uint8_t>(i) = source.at<uint8_t>(i).get();
@@ -196,7 +197,7 @@ TripleNode construct_node(Cpu&, TripleNode n, int32_t a, int32_t b, int32_t item
 // A node of the item at its end. A failed allocation leaves no node, whose
 // links the original writes even so.
 void append(Cpu& c, TripleList l, int32_t a, int32_t b, int32_t item) {
-	TripleNode n{c, direct<crt::operator_new>(c, sizeof(TripleNode::Layout)).addr};
+	TripleNode n{c, direct<crt::operator_new>(c, sizeof(TripleNode::Layout)).as<TripleNode>()};
 	if (n) construct_node(c, n, a, b, item);
 	if (const TripleNode tail{c, l.tail().get()}) {
 		tail.next() = n;
@@ -212,7 +213,7 @@ void append(Cpu& c, TripleList l, int32_t a, int32_t b, int32_t item) {
 // A node of the item at its start. A failed allocation leaves no node,
 // whose links the original writes even so.
 void prepend(Cpu& c, TripleList l, int32_t a, int32_t b, int32_t item) {
-	TripleNode n{c, direct<crt::operator_new>(c, sizeof(TripleNode::Layout)).addr};
+	TripleNode n{c, direct<crt::operator_new>(c, sizeof(TripleNode::Layout)).as<TripleNode>()};
 	if (n) construct_node(c, n, a, b, item);
 	if (const TripleNode head{c, l.head().get()}) {
 		head.prev() = n;
@@ -407,8 +408,8 @@ bool erase_export(Cpu& c, Player p, int32_t other, int32_t good) {
 	if (!p.unknown_1614()[trade_at(good, other)]) return false;
 	const Popup popup = civ3::deref(c, civ3::direct<civ3::ui::get_popup_form>(c));
 	if (other == screen_player(c) && !civ3::the_diplomacy_form(c).open()) {
-		const uint32_t record = civ3::the_scenario(c).resources()[u32(good)].addr;
-		text_param(c, 0, biq::Resource{c, record}.name().addr);
+		const biq::Resource record = civ3::the_scenario(c).resources()[u32(good)];
+		text_param(c, 0, record.name().ptr());
 		show_popup(c, popup, ::source_literals::str_lostgood.ptr());
 	}
 	trades_of(c, id)[trade_at(good, other)] = 0;
@@ -508,7 +509,7 @@ void apply_deal_item(Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub,
 	case item_tech:
 		if (p.research() == sub) {
 			p.tech_acquired_pending() = 1;
-			copy_string(c, p.tech_acquired_first_source().addr, civ3::direct<civ3::players::civ_noun>(c, them).addr);
+			copy_string(c, p.tech_acquired_first_source().ptr(), civ3::direct<civ3::players::civ_noun>(c, them));
 			p.tech_acquired_second_source().bytes()[0] = 0;
 			p.acquired_tech() = sub;
 		}
