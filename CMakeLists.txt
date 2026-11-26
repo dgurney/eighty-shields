@@ -812,7 +812,9 @@ if(CIV3_OVERRIDES)
 		hle platform rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype
 	)
 	if(CIV3_SHADOW)
-		target_link_libraries(rule_tests PRIVATE shadow)
+		# The shadow check records its calls' values through the value hash's
+		# ranges (ranges_call, ranges_hand_written).
+		target_link_libraries(rule_tests PRIVATE shadow valuehash)
 	endif()
 	if(CIV3_COVERAGE)
 		target_compile_definitions(rule_tests PRIVATE CIV3_COVERAGE)
