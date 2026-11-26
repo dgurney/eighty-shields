@@ -481,10 +481,15 @@ void test_save_play_time(Harness& h) {
 	game.ticks_at_save() = 0xffffffffu;
 	const uint32_t second = direct<save::save_game>(ctx, name.ptr(), false, gaddr<const uint8_t>(0u));
 	const uint32_t after_second = game.play_time();
+	// The second save adds the ticks from 0xffffffff to its own stamp, which
+	// is wherever the clock is after the cases before: what it adds beyond
+	// the stamp is what the rule decides.
+	const uint32_t stamp = game.ticks_at_save();
 	const GameFile written = read_file(ctx, path);
 	remove_file(ctx, path);
 	h.check("save_game", "0x00591bb0", "two_saves", Record().add("written", first != 0 && second != 0)
-	        .add("first_added", after_first - before).add("second_added", after_second - after_first)
+	        .add("first_added", after_first - before)
+	        .add("second_added_past_stamp", static_cast<int32_t>(after_second - after_first - stamp))
 	        .add("uncompressed", written.bytes.substr(0, 4) == "CIV3"));
 }
 

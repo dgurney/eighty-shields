@@ -39,7 +39,7 @@ files prefs_read_string 0x00585a30 format_2 | padded_default=Default text padded
 files prefs_read_string 0x00585a30 format_1 | value=default
 files prefs_read_string 0x00585a30 no_format | value=default
 files prefs_write_setup 0x00587090 game_preferences | format_first=true setup_is_game=true preferences=00000001100110001010011111111110 file_hash=3097547256 game=0x0198a7fe
-files save_game 0x00591bb0 two_saves | written=true first_added=1 second_added=1002214 uncompressed=true
+files save_game 0x00591bb0 two_saves | written=true first_added=1 second_added_past_stamp=0 uncompressed=true
 files save_game_dialog 0x00592c50 players_turn | size_nonzero=true compressed=true latest=C:\Civ3\Conquests\Saves\RuleTest\Rule Saved
 files scenario_find_folder 0x00597fe0 other_file_of_its_name | path= file= changed=0
 files scenario_lists_fill 0x0059dd50 players_files | biq=1 MP Mesopotamia.biq#0;2 MP Rise of Rome.biq#1;3 MP Fall of Rome.biq#2;4 MP Middle Ages.biq#3;5 MP Mesoamerica.biq#4;6 MP Age of Discovery.biq#5;7 MP Sengoku - Sword of the Shogun.biq#6;8 MP Napoleonic Europe.biq#7;9 MP WWII in the Pacific.biq#8;Cheaper Upgrades.biq#9;MPFastCiv3Conquests.biq#10;MPTournament.biq#11;No Civ Traits.biq#12;No Unique Units.biq#13;Quick Civ.biq#14;With Plague.biq#15; bix_count=60 bix_players=Rule World Civ3.biq#17;Rule World PTW.biq#16;
