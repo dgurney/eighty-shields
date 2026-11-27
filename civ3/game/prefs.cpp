@@ -32,7 +32,9 @@ using civ3::Bytes;
 using civ3::gaddr;
 using civ3::WorldCharacteristics;
 using civ3::NewGame;
-std::string text(gaddr<const char> a) { return std::string(Bytes(a).str()); }
+// The guest string in place: every caller is done with it before the game
+// writes guest memory again, and put copies before it writes.
+std::string_view text(gaddr<const char> a) { return Bytes(a).str(); }
 
 // strcpy's: the bytes and the NUL.
 void put(gaddr<char> to, std::string_view s) {
@@ -40,22 +42,21 @@ void put(gaddr<char> to, std::string_view s) {
 	Bytes(to).copy(terminated.c_str(), terminated.size() + 1);
 }
 
-std::string file() { return text(::civ3::image_strings::prefs_file().get()); }
-std::string section() { return text(::civ3::image_strings::prefs_section().get()); }
-std::string format_key() { return text(::source_literals::prefs_format_key.ptr()); }
+std::string_view file() { return text(::civ3::image_strings::prefs_file().get()); }
+std::string_view section() { return text(::civ3::image_strings::prefs_section().get()); }
+std::string_view format_key() { return text(::source_literals::prefs_format_key.ptr()); }
 CIV3_GLOBAL(prefs_value, prefs_value, gaddr<char>);
 gaddr<char> value_buffer() { return prefs_value().get(); }
 
 // GetPrivateProfileStringA's into the value buffer of its 0x100 bytes: the
 // key's value, or the default without the spaces at its end, cut to 0xff
 // bytes.
-void profile_string(const std::string& key, std::string def) {
-	auto v = platform::ini::get(file(), section(), key);
-	if (!v) {
-		def.erase(def.find_last_not_of(' ') + 1);
-		v = std::move(def);
+void profile_string(std::string_view key, std::string_view def) {
+	if (const auto v = platform::ini::get(file(), section(), key)) {
+		put(value_buffer(), std::string_view(*v).substr(0, 0xff));
+		return;
 	}
-	put(value_buffer(), std::string_view(*v).substr(0, 0xff));
+	put(value_buffer(), def.substr(0, def.find_last_not_of(' ') + 1).substr(0, 0xff));
 }
 
 // The reader's line, its next reset to it, as the originals leave them.
@@ -88,7 +89,7 @@ std::string bits_of(uint32_t value) {
 // The functions of prefs.h by the key's text, as the setup's keys (below)
 // have it; a string's default is a guest string still, which the original's
 // read reads after the format's value has gone into the buffer.
-int32_t read_number(const std::string& key, int32_t value, int32_t flag) {
+int32_t read_number(std::string_view key, int32_t value, int32_t flag) {
 	const std::string def = std::to_string(value);
 	put(civ3::temp_str().ptr(), def);
 	if (flag) put(value_buffer(), def);
@@ -96,7 +97,7 @@ int32_t read_number(const std::string& key, int32_t value, int32_t flag) {
 	return number(line());
 }
 
-gaddr<char> read_text(const std::string& key, gaddr<const char> value, int32_t flag) {
+gaddr<char> read_text(std::string_view key, gaddr<const char> value, int32_t flag) {
 	bool ask = false;
 	if (!flag) {
 		profile_string(format_key(), "0");
@@ -107,13 +108,13 @@ gaddr<char> read_text(const std::string& key, gaddr<const char> value, int32_t f
 	return line();
 }
 
-uint32_t write_number(const std::string& key, uint32_t value, int32_t bits) {
+uint32_t write_number(std::string_view key, uint32_t value, int32_t bits) {
 	const std::string s = bits ? bits_of(value) : std::to_string(static_cast<int32_t>(value));
 	put(civ3::temp_str().ptr(), s);
 	return platform::ini::set(file(), section(), key, s);
 }
 
-uint32_t write_text(const std::string& key, const std::string& value) {
+uint32_t write_text(std::string_view key, std::string_view value) {
 	return platform::ini::set(file(), section(), key, value);
 }
 

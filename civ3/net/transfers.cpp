@@ -40,6 +40,7 @@ CIV3_STRING(str_mp_save_tmp, "MPSave.tmp");
 #include "civ3/game/scenario_load.h"
 #include "civ3/net/session.h"
 
+#include <cstdlib>
 #include <cstring>
 
 namespace civ3::net {
@@ -156,6 +157,9 @@ void send_rules_file(int32_t to) {
 	if (stream) {
 		const uint32_t size = crt::file_length(stream);
 		const RulesFileMessage message = RulesFileMessage(crt::operator_new(size + RulesFileMessage::extra).as<RulesFileMessage>());
+		// operator new fails only for a file within 0x139 bytes of 4 GiB, and
+		// the original writes the message unchecked, faulting at address 0.
+		if (!message) std::abort();
 		// Clear header padding and the trailing extra byte (extra = offsetof(data) + 1)
 		// so message_send never transmits uninitialised heap bytes over UDP.
 		Bytes(message.ptr()).fill(0, RulesFileMessage::extra);
@@ -181,6 +185,9 @@ void send_scenario_file(MpSession self, int32_t to) {
 	if (stream) {
 		const uint32_t size = crt::file_length(stream);
 		const ScenarioFileMessage message = ScenarioFileMessage(crt::operator_new(size + ScenarioFileMessage::extra).as<ScenarioFileMessage>());
+		// operator new fails only for a file within 0x139 bytes of 4 GiB, and
+		// the original writes the message unchecked, faulting at address 0.
+		if (!message) std::abort();
 		// Clear header padding and the trailing extra byte (extra = offsetof(data) + 1)
 		// so message_send never transmits uninitialised heap bytes over UDP.
 		Bytes(message.ptr()).fill(0, ScenarioFileMessage::extra);
