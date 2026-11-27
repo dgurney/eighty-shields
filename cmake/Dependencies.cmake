@@ -7,7 +7,7 @@ include(FetchContent)
 
 # iOS builds always take SDL3 and FreeType from source: the system's (Homebrew's)
 # are macOS libraries.
-if(NOT IOS)
+if(NOT IOS AND NOT CIV3_SANITIZER STREQUAL "memory")
 	find_package(SDL3 3.4 CONFIG QUIET)
 endif()
 if(NOT SDL3_FOUND)
@@ -18,6 +18,16 @@ if(NOT SDL3_FOUND)
 	set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
 	# Optional X11 extensions whose headers may be missing; not needed here.
 	set(SDL_X11_XSCRNSAVER OFF CACHE BOOL "" FORCE)
+	if(CIV3_SANITIZER STREQUAL "memory")
+		# Headless MSan builds avoid uninstrumented host desktop, audio, and
+		# device libraries; offscreen video and dummy audio remain enabled.
+		set(SDL_UNIX_CONSOLE_BUILD ON CACHE BOOL "" FORCE)
+		foreach(opt IN ITEMS SDL_X11 SDL_WAYLAND SDL_DBUS SDL_PIPEWIRE SDL_PULSEAUDIO
+				SDL_ALSA SDL_OSS SDL_JACK SDL_SNDIO SDL_KMSDRM SDL_LIBICONV
+				SDL_LIBUDEV SDL_HIDAPI_LIBUSB)
+			set(${opt} OFF CACHE BOOL "" FORCE)
+		endforeach()
+	endif()
 	FetchContent_Declare(SDL3
 		GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
 		GIT_TAG release-3.4.18
@@ -26,7 +36,7 @@ if(NOT SDL3_FOUND)
 	FetchContent_MakeAvailable(SDL3)
 endif()
 
-if(IOS)
+if(IOS OR CIV3_SANITIZER STREQUAL "memory")
 	# Only the TrueType rasteriser that gdi_text.cpp uses: no compressed fonts,
 	# PNG glyphs or shaping.
 	set(FT_DISABLE_ZLIB ON CACHE BOOL "" FORCE)
@@ -127,4 +137,10 @@ if(WIN32)
 else()
 	target_compile_definitions(enet PRIVATE HAS_FCNTL=1 HAS_POLL=1 HAS_GETADDRINFO=1 HAS_GETNAMEINFO=1
 		HAS_INET_PTON=1 HAS_INET_NTOP=1 HAS_MSGHDR_FLAGS=1 HAS_SOCKLEN_T=1)
+endif()
+if(CIV3_SANITIZER STREQUAL "address-undefined")
+	# ENet 1.3.18 writes offsetof as (size_t)&((ENetProtocolHeader*)0)->sentTime
+	# (protocol.c:1021, 1031) and shifts signed 1 by 31 in its fragment bitmap
+	# (protocol.c:627, 631).
+	target_compile_options(enet PRIVATE -fno-sanitize=null,object-size,shift-base)
 endif()

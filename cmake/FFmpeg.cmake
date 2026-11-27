@@ -18,6 +18,14 @@ set(FFMPEG_FLAGS
 	--enable-protocol=file
 	# The build's own compiler, which the key names; FFmpeg would take gcc.
 	--cc=${CMAKE_C_COMPILER})
+if(civ3_sanitize)
+	string(JOIN " " ffmpeg_instrumentation ${civ3_sanitize})
+	list(APPEND FFMPEG_FLAGS "--extra-cflags=${ffmpeg_instrumentation} -fno-sanitize-recover=all -fno-omit-frame-pointer"
+		"--extra-ldflags=${ffmpeg_instrumentation}")
+	if(CIV3_SANITIZER STREQUAL "memory")
+		list(APPEND FFMPEG_FLAGS --disable-asm)
+	endif()
+endif()
 if(IOS)
 	# The iOS SDK the build targets (device or simulator), for which FFmpeg's
 	# configure can't run its test programs. Its ARM64 assembly is Linux's

@@ -148,6 +148,26 @@ elseif(CIV3_CCACHE AND CCACHE AND NOT CMAKE_HOST_WIN32)
 		"-ffile-prefix-map=${CMAKE_BINARY_DIR}=.")
 endif()
 
+set(CIV3_SANITIZER "none" CACHE STRING "Native instrumentation: none, address-undefined, or memory")
+set_property(CACHE CIV3_SANITIZER PROPERTY STRINGS none address-undefined memory)
+if(CIV3_SANITIZER STREQUAL "address-undefined")
+	set(civ3_sanitize -fsanitize=address,undefined)
+elseif(CIV3_SANITIZER STREQUAL "memory")
+	if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux"
+			OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang"
+			OR NOT CMAKE_C_COMPILER_ID STREQUAL "Clang")
+		message(FATAL_ERROR "MemorySanitizer requires Clang on Linux")
+	endif()
+	set(civ3_sanitize -fsanitize=memory -fsanitize-memory-track-origins=2)
+	include(cmake/MsanLibcxx.cmake)
+elseif(NOT CIV3_SANITIZER STREQUAL "none")
+	message(FATAL_ERROR "Unknown CIV3_SANITIZER: ${CIV3_SANITIZER}")
+endif()
+if(civ3_sanitize)
+	add_compile_options(${civ3_sanitize} -fno-omit-frame-pointer -fno-sanitize-recover=all)
+	add_link_options(${civ3_sanitize})
+endif()
+
 include(cmake/Dependencies.cmake)
 
 # The release build: longer builds for a faster game. CIV3_RELEASE compiles the
@@ -420,6 +440,9 @@ endif()
 # rc::f2xm1's pow stays pow, which Clang otherwise turns into exp2 and another
 # result. Not the HLE's: its pixel loops have no use for either.
 set(CIV3_GAME_FLAGS -fwrapv -fno-builtin-pow)
+if(CIV3_SANITIZER STREQUAL "address-undefined")
+	list(APPEND CIV3_GAME_FLAGS -fno-sanitize=signed-integer-overflow)
+endif()
 add_library(platform_host STATIC platform/host/log.cpp platform/host/process.cpp)
 target_include_directories(platform_host PUBLIC platform/include)
 target_compile_options(platform_host PRIVATE ${CIV3_WARNINGS})
