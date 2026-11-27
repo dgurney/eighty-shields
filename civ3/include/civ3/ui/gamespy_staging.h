@@ -3,7 +3,7 @@
 // lobby opens it only for the Internet's games that GameSpy lists and hosts
 // (mp_lobby_run's results 1 and 3), which the dropped SDK never gives
 // (civ3/libs/gamespy.cpp), so all of it but its object's making and end is
-// unreachable (tools/tester/data/areas.toml, [libraries.gamespy_staging]).
+// unreachable and left out.
 #pragma once
 
 #include "civ3/engine/flc.h"

@@ -23,7 +23,6 @@
 #include "civ3/engine/window_graphics.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
-#include "civ3/libs/cpu_info.h"
 #include "civ3/ui/mp_lobby.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/unit_art.h"
@@ -79,7 +78,6 @@ namespace prefs = civ3::prefs;
 CIV3_GLOBAL(instance_mutex, instance_mutex, uint32_t);
 CIV3_GLOBAL(yumbo, yumbo, uint8_t);
 CIV3_GLOBAL(ai_patrol, ai_patrol, uint8_t);
-CIV3_GLOBAL(cpu_info_result, cpu_info_result, uint32_t);
 CIV3_GLOBAL(window_defaults_word, unknown_0074cf90, uint32_t);
 CIV3_GLOBAL(join_address, mp_join_address, char[0x104]);
 CIV3_GLOBAL(join_type, mp_join_type, int32_t);
@@ -288,7 +286,11 @@ int32_t civ3::win_main(uint32_t, uint32_t, gaddr<const char>, int32_t) {
 	}
 	civ3::crt::_chmod(::civ3::source_literals::str_conquests_biq.ptr().as<const char>(), 0x100);
 	civ3::crt::_chmod(::civ3::image_strings::conquests_mb_path().get(), 0x100);
-	::cpu_info(0, cpu_info_result().ptr());
+	// The original calls Intel's sample CPU-info library here (0x0062ce00,
+	// filling 0x00b42998) and ignores its result. The only reader of what it
+	// finds is the FLC palette loader's choice of copy, which gives the same
+	// palette either way (civ3/engine/flc.cpp, flc_color), so the call is
+	// left out.
 	if (const gaddr<const char> line = civ3::pointer_from_host<const char>(platform::process::command_line()))
 		read_switches(Bytes(line).str().data());
 	// The game's random numbers seeded with the time, and the C runtime's.

@@ -474,8 +474,7 @@ void mp_lobby_connect_gamespy(MpLobby self) {
 	// The peer's callbacks (PEERCallbacks) and the title's two arrays of
 	// options are passed on from the frame, where the original has them;
 	// the default nick is a line of it too. The dropped SDK reads none of
-	// the callbacks, which are left out: GameSpy's rooms and chat
-	// (tools/tester/data/areas.toml, [libraries.gamespy_lobby]).
+	// the callbacks, which are left out with GameSpy's rooms and chat.
 
 	civ3::storage_t<uint32_t[0x19]> callbacks_storage{};
 	const Array<Field<uint32_t>, 0x19> callbacks = civ3::local_view<uint32_t[0x19]>(callbacks_storage);

@@ -575,10 +575,10 @@ uint32_t civ3::engine::flc_chunk(civ3::Flc flc, FlcChunk chunk, civ3::FlcPlayer 
 // entries replaced at once, then all of them written back. A COLOR_64
 // chunk's entries are loaded as they are, without scaling them to 8 bits.
 // The palette's methods are inlined. The original copies 16 bytes at
-// a time with movdqu when the CPU-info library at start-up has found SSE2,
-// and the rest by dwords and bytes. The library is
-// dropped (civ3/libs/cpu_info.cpp), so its flag stays 0, and this is the
-// copy by dwords and bytes.
+// a time with movdqu when the CPU-info library at start-up has found SSE2
+// (its flag at 0x00b429ac), and the rest by dwords and bytes. Both copy the
+// same bytes. The library is left out (civ3/game/win_main.cpp), and this is
+// the copy by dwords and bytes.
 uint32_t civ3::engine::flc_color(civ3::Flc flc, FlcChunk chunk) {
 	if (!flc.palette()) return 0;
 	// The entries, which the jgl palette's methods read and write, are in the

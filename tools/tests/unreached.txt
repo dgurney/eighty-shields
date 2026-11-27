@@ -2,17 +2,18 @@
 # each with one disposition. Names are current (matched by address); sources: archived #465 and #470-#473 comments, the drafts
 # corrected by the unreachability review, the rule cases in civ3/test/rules/expected/, and the replays of 55f79dbee.
 # jgl.dll entries (#474) are not in this inventory.
+# Five GameSpy query-reporting stubs (gamespy_qr_*, gamespy_pt_track_usage) were later deleted, which leaves 843.
 #
 # disposition                        game engine/crt         ui        net        jgl      total
 # session                               2          1         66         69          0        138
 # session (original build)              4          6          1          0          0         11
 # rule                                 33         22         82          1          0        138
-# unreachable                         109         76        218         17          0        420
+# unreachable                         109         76        218         12          0        415
 # unreachable (pattern scan)            0          0          6          0          0          6
 # folded                               17         53          9          8          0         87
 # untested                              1         13         15         14          0         43
 # none                                  2          3          0          0          0          5
-# total                               168        174        397        109          0        848
+# total                               168        174        397        104          0        843
 #
 # No disposition in any source:
 #   0x00576cd0 vector_out_of_range civ3/game/int_vector.cpp, civ3/ui/advisor_military_lists.cpp, civ3/ui/city_form_methods.cpp
@@ -1654,16 +1655,6 @@
 0x00624b40 text_field_redraw_2 civ3/ui/edit_field.cpp
 	unreachable: only scroll bars send slot 0xe4 to their parent (0x0060d939-0x0060e02d); none of the 33 scroll_bar_create parents is a text field's bar (+0x574);
 		child bars need window flag 4 or 8 (0x0060433e, 0x006043f6); text_field_create passes only 0x2020 or 0x102020
-0x00626270 gamespy_pt_track_usage civ3/libs/gamespy.cpp
-	unreachable: sole call 0x00497dc0 (GameSpy staging run), opened only for lobby results 1 and 3 (0x005502c4), never delivered (civ3/libs/gamespy.cpp peer_connect fails)
-0x00626aa0 gamespy_qr_init civ3/libs/gamespy.cpp
-	unreachable: callers 0x004971c0 (staging initializer, from the staging run) and 0x00638420 (dropped SDK reporting); staging opened only at 0x005502c4
-0x00626d40 gamespy_qr_think civ3/libs/gamespy.cpp
-	unreachable: callers 0x00498a10 (staging poll, while staging shown 0x0049f4aa) and SDK poll 0x006228b0; staging opened only at 0x005502c4
-0x00626e80 gamespy_qr_send_statechanged civ3/libs/gamespy.cpp
-	unreachable: callers 0x00498c70, 0x00498ff0 (staging handlers), SDK 0x00623080, 0x00623540, 0x00623620 from staging; staging opened only at 0x005502c4
-0x00626ec0 gamespy_qr_shutdown civ3/libs/gamespy.cpp
-	unreachable: callers 0x005502d5 (after the staging run returns) and SDK shutdown 0x006384c0; staging opened only at 0x005502c4
 0x006290d0 file_browser_load_icons civ3/ui/file_browser_setup.cpp
 	unreachable: only call 0x00628e49 behind bit 0 at 0x00628e3d; the only open 0x004a034c passes 2 (0x004a02d3)
 0x00629860 file_browser_hides civ3/ui/file_browser_setup.cpp

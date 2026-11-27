@@ -151,8 +151,7 @@ void gamespy_connecting_answer(uint32_t peer, int32_t success, gaddr<void> param
 	if (!success) platform::process::debug_output(civ3::host_text(::source_literals::str_gamespy_connect_failed.ptr()));
 	// Where the peer is connected, the original copies its nick
 	// (peerGetNick) to the player's; the dropped SDK's peer never is
-	// (civ3/libs/gamespy.cpp), and peerGetNick is left out with the SDK
-	// (tools/tester/data/areas.toml).
+	// (civ3/libs/gamespy.cpp), and peerGetNick is left out with the SDK.
 	if (const uint32_t connecting = ::civ3::gamespy_peer().get())
 		civ3::gamespy::peer_is_connected(connecting);
 	self.answered() = 1;

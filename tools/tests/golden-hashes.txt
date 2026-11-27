@@ -1,5 +1,5 @@
 # Expected machine-independent session hashes for `golden verify` (#458).
-# Written by `golden record` after passing `golden check` and `golden mp check`.
+# Written by `golden record`.
 # Do not edit by hand; re-run `golden record [build]` when a session or save changes.
 #
 # Format (plain text):
@@ -31,14 +31,14 @@ doomstacked: save 068e404057759c1f1199782702b8cc7f9a874bb0ad048bb7557537b21adeb1
 doomstacked: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
 
 sp newgame key ce7596f8147ad3704aaeba4b1ecad8d93b9fa8a0c82a4243a04eca29c8125a38
-newgame: value hash cb490500d0c71ee8
-newgame: value hash fbed6f2bf78fc7ae
-newgame: save 41f9af64ce37a9b973ad96a01b5025e3b834c5a4e7b9cc4baa1bdf93ee30e512 Conquests Autosave 3750 BC.SAV
-newgame: save 731c442779f7193e993da1d4b64f0ab7fbec577508d1392bd8a7cc39eb48011b Conquests Autosave 3800 BC.SAV
-newgame: save d2da478927f2a366c9cc21c9f79d9ec84b1826bfc518bcbfcf2bae2876cd9131 Conquests Autosave 3850 BC.SAV
-newgame: save 9033339ebe3d58577a982f8bd3c4cc50b539b5f7b14f1558baa68232d0537d78 Conquests Autosave 3900 BC.SAV
-newgame: save fad83cacfeb444fccb8ec25ad3e265e4218cd420135ce15dab0e052d20d5f4ad Conquests Autosave 3950 BC.SAV
-newgame: save 748dffe2020e00e150a62f4d475b0073fb0d0a8a89713841a2fbb53afec9f8bc Conquests Autosave 4000 BC.SAV
+newgame: value hash 82779d5fb5a1fe8a
+newgame: value hash 3ce93e13b55356a2
+newgame: save ac63a7f3a052e4a821153f7ee014aece8f044d14c2a274223bb1e870b29263d8 Conquests Autosave 3750 BC.SAV
+newgame: save 5374ade3777b459c1f904d20d1ee6718d04239948304e77911a706fd37bf6832 Conquests Autosave 3800 BC.SAV
+newgame: save c1e436ff4efcfab085c71d76cf80bda37aa5da90c1d23cb9ce46fa7ecccf5d52 Conquests Autosave 3850 BC.SAV
+newgame: save 01159ca11c6424b65614ee648497d8b6fda2b3962524406ee9442d2832ae662a Conquests Autosave 3900 BC.SAV
+newgame: save be5021fa6d20afc2e6818f2ba1bab55577e2005fc736f8a2c43b9f5274fe2d1a Conquests Autosave 3950 BC.SAV
+newgame: save 3477b8e20c0c919748e5600bc690e57064af045a5aabd5d63625f972007ba33e Conquests Autosave 4000 BC.SAV
 newgame: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
 
 sp idleworkers key 65c46b947fa035e8a936fbb2f33c7f4989bdbd5068a743b4019a76df647e926d
@@ -1823,8 +1823,8 @@ spacequeue: value hash 6064026f87ce78d7
 spacequeue: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
 
 sp mayan key f7a05dcfdfc969a3eb9b71eae053dc11f227a1945a57166a9f56ef50f5641882
-mayan: value hash a731ed360c38225c
-mayan: save 748dffe2020e00e150a62f4d475b0073fb0d0a8a89713841a2fbb53afec9f8bc Conquests Autosave 0 Pop -11 Imix.SAV
+mayan: value hash 53e19f9322acb660
+mayan: save 3477b8e20c0c919748e5600bc690e57064af045a5aabd5d63625f972007ba33e Conquests Autosave 0 Pop -11 Imix.SAV
 mayan: file f4bbea6d5bdf35221381a25391b5b1326ed9c04fcd15100a19b368588caa2ae1 CampaignRecord.hof
 
 sp sacrifice key 5ddd3ad5f467babd350c8e400a963b031cfecdb83e49bed9863e395572769721

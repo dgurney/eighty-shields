@@ -4,8 +4,8 @@
 // Filters, the player's nick, the password and Direct IP, and GameSpy's
 // chat. GameSpy is dropped (civ3/libs/gamespy.cpp): the lobby's connect to
 // it fails as it does without GameSpy's servers, its Location is then the
-// LAN's (0), and its Internet games, chat and rooms are never reached
-// (tools/tester/data/areas.toml, [libraries.gamespy_lobby]). Its result is
+// LAN's (0), and its Internet games, chat and rooms are never reached and
+// are left out. Its result is
 // the main menu's: 0 for none, 2 for a game hosted or joined; the
 // Internet's 1 and 3 come only from GameSpy's rooms.
 #pragma once

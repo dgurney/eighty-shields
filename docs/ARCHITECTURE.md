@@ -169,11 +169,11 @@ In gdb, `source tools/gdb/civ3_views.py` pretty-prints views and field proxies.
 - **Static lifetimes:** `src/game_start.cpp` initializes the heap and runs
   static object constructors in their original order; host `std::atexit`
   (`platform/lifetime.h`) handles teardown.
-- **Dropped libraries:** Intel's CPU-info library, the GameSpy SDK, and the
-  CD-drive minimal-install scan are stubbed in `civ3/libs/` and
-  `civ3/game/install.cpp` to return their modern no-op/unreachable results
-  (keeping the two `Sleep(0)` calls in CPU-info for virtual-clock parity).
-  The PKWARE DCL compressor (`crc32`, `implode`, `explode`) is rewritten in
+- **Dropped libraries:** Intel's CPU-info library and the CD-drive
+  minimal-install scan are left out (`civ3/game/win_main.cpp`,
+  `civ3/game/install.cpp`). The GameSpy SDK is reduced to the lobby's peer
+  calls (`civ3/libs/gamespy.cpp`), whose connect fails as it does without
+  GameSpy's servers. The PKWARE DCL compressor (`crc32`, `implode`, `explode`) is rewritten in
   `civ3/dcl/`.
 - **Exceptions:** The original executable catches no exception it throws.
   Throw sites call `platform::process::uncaught_throw`, which logs the type

@@ -225,7 +225,6 @@ inline constexpr uint32_t control_static_word = 0x00cad4acu;
 inline constexpr uint32_t control_style_backgrounds = 0x00b3f420u;
 inline constexpr uint32_t control_styles = 0x00b40470u;
 inline constexpr uint32_t control_vtable = 0x00671550u;
-inline constexpr uint32_t cpu_info_result = 0x00b42998u;
 inline constexpr uint32_t credits = 0x00a283f0u;
 inline constexpr uint32_t credits_music = 0x00a51f70u;
 inline constexpr uint32_t credits_music_filename = 0x0072bc3cu;

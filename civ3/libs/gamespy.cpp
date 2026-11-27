@@ -1,12 +1,6 @@
-// The GameSpy SDK, statically linked into the exe, which is dropped
-// rather than rewritten (tools/tester/crates/recomp/src/libraries.rs):
-// GameSpy's servers are gone, and LAN games are DirectPlay's. These are the
-// entries that game code reaches; the others are behind a peer that never
-// connects, and trap (tools/tester/data/areas.toml).
-//
-// The staging screen's query reporting, qr_init, succeeds wherever a UDP
-// socket binds, as the master server's name lookup ignores failure, so it
-// succeeds here with a reporter that nobody queries.
+// The GameSpy SDK's peer functions that the lobby calls. The original
+// statically links the SDK; it is not rewritten, because GameSpy's servers
+// are gone and LAN games are DirectPlay's.
 //
 // The lobby connects to GameSpy on entry, Internet or LAN: peerInitialize
 // and peerSetTitle succeed without a network, peerConnect fails at the
@@ -14,17 +8,18 @@
 // "connecting" popup calls; the lobby then shows GAMESPY_WIN_FAILED and
 // lists the LAN's games. The same happens here, without the SDK's work.
 // peerSetTitle's pinger reseeds the C runtime's rand with
-// srand(GetTickCount()) where it binds its UDP port, which it does on
-// Windows but not under the HLE; that reseed is left out, as nothing needs
-// it.
+// srand(GetTickCount()) where it binds its UDP port; that reseed is left
+// out, as nothing needs it.
+//
+// The staging room's query reporting (qr_init, qr_think,
+// qr_send_statechanged, qr_shutdown) and ptTrackUsage are not here: only
+// the staging room calls them, and the lobby never opens it
+// (civ3/include/civ3/ui/gamespy_staging.h).
 
-#include "civ3/guest/override.h"
-#include "civ3/guest/bytes.h"
 #include "civ3/libs/gamespy.h"
 
 #include <utility>
 
-using civ3::deref;
 using civ3::gaddr;
 
 using civ3::gamespy::ConnectCallback;
@@ -45,37 +40,6 @@ struct PendingConnect {
 PendingConnect pending;
 
 } // namespace
-
-// qr_init(&qrec, ip, base port, game name, secret key, the four query
-// callbacks, user data): 0 for success. The record is the SDK's, which the
-// game only passes back to qr_think, qr_send_statechanged and qr_shutdown.
-uint32_t gamespy_qr_init(gaddr<uint32_t> record, gaddr<const char>, uint32_t, gaddr<const char>, gaddr<const char>, uint32_t, uint32_t, uint32_t, uint32_t, gaddr<void>) {
-	if (civ3::Bytes(record)) deref(record) = 0;
-	return 0;
-}
-
-// qr_think(qrec): answers queries that never come, and sends heartbeats to
-// a master server that is gone.
-uint32_t gamespy_qr_think(uint32_t) {
-	return 0;
-}
-
-// qr_send_statechanged(qrec): a heartbeat to the master server.
-uint32_t gamespy_qr_send_statechanged(uint32_t) {
-	return 0;
-}
-
-// qr_shutdown(qrec).
-uint32_t gamespy_qr_shutdown(uint32_t) {
-	return 0;
-}
-
-// ptTrackUsage(user ID, game ID, version, subscriber count, blocking): an
-// HTTP request to GameSpy, which fails; the staging screen ignores the
-// result.
-uint32_t gamespy_pt_track_usage(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
-	return 0;
-}
 
 // peerInitialize(callbacks): the peer.
 uint32_t civ3::gamespy::peer_initialize(gaddr<void>) {
