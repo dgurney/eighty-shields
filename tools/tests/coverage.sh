@@ -32,6 +32,7 @@ done
 build=${1:?usage: $0 [--mp] [--sessions=<list>] <build> <out>}
 out=${2:?usage: $0 [--mp] [--sessions=<list>] <build> <out>}
 repo=$(cd "$(dirname "$0")/../.." && pwd)
+build=$(cd "$build" && pwd)
 CIV3_DIR=${CIV3_DIR:-$repo/game_gog}
 export CIV3_DIR
 if [[ ! -f $build/CMakeCache.txt ]] || ! grep -q '^CIV3_COVERAGE:BOOL=ON' "$build/CMakeCache.txt"; then
@@ -58,55 +59,72 @@ if [[ $compiler == *Clang* ]]; then
 		exit 1
 	fi
 	llvm-profdata merge -sparse "${raws[@]}" -o "$out/coverage.profdata"
-	llvm-cov report "$build/Civ3Remaster" -instr-profile="$out/coverage.profdata" \
+	demangler=()
+	if command -v c++filt >/dev/null 2>&1; then
+		demangler=(-Xdemangler=c++filt)
+	fi
+	llvm-cov report "${demangler[@]}" --compilation-dir="$build" \
+		"$build/Civ3Remaster" -instr-profile="$out/coverage.profdata" \
 		"$repo/civ3" "$repo/jgl" >"$out/report.txt"
-	llvm-cov report --show-functions "$build/Civ3Remaster" -instr-profile="$out/coverage.profdata" \
+	llvm-cov report "${demangler[@]}" --compilation-dir="$build" --show-functions \
+		"$build/Civ3Remaster" -instr-profile="$out/coverage.profdata" \
 		"$repo/civ3" "$repo/jgl" >"$out/functions.txt"
 	python3 -B - "$repo" "$out/functions.txt" "$out/addresses.txt" <<'PY'
 import re
 import sys
 from pathlib import Path
 
-repo = Path(sys.argv[1])
+repo = Path(sys.argv[1]).resolve()
 funcs_path = Path(sys.argv[2])
 addr_out = Path(sys.argv[3])
 
 # Parse `llvm-cov report --show-functions` plain-text output.
-# Section headers look like `<path>:` followed by rows:
-#   <demangled or mangled name>  <regions> <missed> <cover%> <functions> <missed> <exec%> ...
-cur_file = None
+# Section headers look like `File '<path>':` followed by rows:
+#   <demangled name>  <regions> <missed> <cover%> <lines> <missed> <cover%> ...
+cur_rel = None
+reached_by_file_ident = {}
 reached_by_ident = {}
 file_totals = {"civ3": [0, 0], "jgl": [0, 0]}  # [executed, total]
 row_re = re.compile(
-    r"^(?P<name>.+?)\s+\d+\s+\d+\s+[\d.]+%\s+(?P<funcs>\d+)\s+(?P<missed>\d+)\s+[\d.]+%"
+    r"^(?P<name>.+?)\s+(?P<regions>\d+)\s+(?P<missed>\d+)\s+[\d.]+%\s+(?P<lines>\d+)\s+(?P<missed_lines>\d+)\s+[\d.]+%"
 )
 
 for raw in funcs_path.read_text(encoding="utf-8", errors="replace").splitlines():
     line = raw.rstrip()
-    if not line or line.startswith("-") or line.startswith("Name "):
+    if not line or line.startswith("-") or line.startswith("Name ") or line.startswith("TOTAL"):
         continue
-    if line.endswith(":") and not line.startswith(" "):
-        cur_file = line[:-1]
-        continue
-    if line.startswith("TOTAL"):
+    if line.startswith("File '") and line.endswith("':"):
+        p = Path(line[6:-2])
+        try:
+            cur_rel = p.resolve().relative_to(repo).as_posix()
+        except ValueError:
+            cur_rel = p.as_posix()
         continue
     m = row_re.match(line)
-    if not m or cur_file is None:
+    if not m or cur_rel is None:
         continue
     name = m.group("name").strip()
-    total_f = int(m.group("funcs"))
-    missed_f = int(m.group("missed"))
-    executed = missed_f < total_f
-    bucket = "jgl" if "/jgl/" in cur_file or cur_file.startswith("jgl/") else "civ3"
-    file_totals[bucket][0] += total_f - missed_f
-    file_totals[bucket][1] += total_f
-    # Extract base identifier before '(' and after last '::' (or filename prefix for static).
+    regions = int(m.group("regions"))
+    missed = int(m.group("missed"))
+    executed = regions > 0 and missed < regions
+    if cur_rel.endswith(".cpp"):
+        bucket = "jgl" if cur_rel.startswith("jgl/") else "civ3"
+        file_totals[bucket][0] += int(executed)
+        file_totals[bucket][1] += 1
+    # Extract base identifier before '(' and after last '::' (or file prefix for static).
     base = name.split("(", 1)[0]
-    if ":" in base and not "::" in base:
+    if ":" in base and "::" not in base:
         base = base.rsplit(":", 1)[-1]
-    base = base.rsplit("::", 1)[-1].strip()
-    if base:
-        reached_by_ident[base] = reached_by_ident.get(base, False) or executed
+    parts = [p.strip() for p in base.split("::") if p.strip() and p.strip() != "(anonymous namespace)"]
+    if not parts:
+        continue
+    leaf = parts[-1]
+    reached_by_file_ident[(cur_rel, leaf)] = reached_by_file_ident.get((cur_rel, leaf), False) or executed
+    reached_by_ident[leaf] = reached_by_ident.get(leaf, False) or executed
+    if len(parts) >= 2:
+        joined = "_".join(parts[-2:])
+        reached_by_file_ident[(cur_rel, joined)] = reached_by_file_ident.get((cur_rel, joined), False) or executed
+        reached_by_ident[joined] = reached_by_ident.get(joined, False) or executed
 
 # Load original-address inventory from tools/tests/unreached.txt.
 inventory = {}
@@ -131,9 +149,11 @@ def_re = re.compile(r"^\s*(?:[\w:*&<>~]+\s+)+([A-Za-z_]\w*)\s*\(")
 code_addrs = {}
 for root_name in ("civ3", "jgl"):
     for path in sorted((repo / root_name).rglob("*.cpp")):
+        if "/test/" in path.as_posix():
+            continue
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
         pending = []
-        for idx, line in enumerate(lines):
+        for line in lines:
             stripped = line.strip()
             if stripped.startswith("//"):
                 found = [a.lower() for a in addr_re.findall(stripped)]
@@ -164,7 +184,9 @@ for a in all_addrs:
     else:
         ident, loc, _ = inventory[a]
     disp = inventory[a][2] if a in inventory else ""
-    hit = reached_by_ident.get(ident)
+    hit = reached_by_file_ident.get((loc, ident))
+    if hit is None:
+        hit = reached_by_ident.get(ident)
     status = "yes" if hit is True else ("no" if hit is False else "folded/unknown")
     if hit is not None:
         addr_total += 1
@@ -178,8 +200,8 @@ for a in all_addrs:
     lines_out.append(f"{a}\t{ident}\t{status}\t{disp}\t{loc}")
 
 addr_out.write_text("\n".join(lines_out) + "\n", encoding="utf-8")
-print(f"civ3/ functions: {file_totals['civ3'][0]}/{file_totals['civ3'][1]} reached")
-print(f"jgl/  functions: {file_totals['jgl'][0]}/{file_totals['jgl'][1]} reached")
+print(f"civ3/ .cpp functions: {file_totals['civ3'][0]}/{file_totals['civ3'][1]} reached")
+print(f"jgl/  .cpp functions: {file_totals['jgl'][0]}/{file_totals['jgl'][1]} reached")
 print(f"original-address functions matched: {addr_reached}/{addr_total} reached ({len(all_addrs)} total identities)")
 if inventory:
     print(f"unreached.txt inventory: {inv_reached} reached in this run, {inv_unreached} not reached")
