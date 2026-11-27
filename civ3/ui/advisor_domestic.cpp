@@ -1369,7 +1369,8 @@ void domestic_advisor_arrange(rc::Cpu& c, Form self) {
 	const DomesticAdvisor advisor = self.as<DomesticAdvisor>();
 	const auto art = [&](Button button, Sprite sprites) {
 		for (uint32_t i = 0; i < button.images().count; ++i)
-			button.images()[i] = sprites.ptr().plus(static_cast<int32_t>(i));
+			// Init arranges the closed arrows before the screen loads their sprites.
+			button.images()[i] = sprites ? sprites.ptr().plus(static_cast<int32_t>(i)) : nullptr;
 	};
 	constexpr uint32_t arrow_order[] = {0, 2, 1, 3};
 	for (uint32_t k = 0; k < 4; ++k) {

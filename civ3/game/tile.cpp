@@ -71,6 +71,9 @@ CIV3_ADAPTER(tile_construct, civ3::game::tile_construct);
 // The base's constructor: its vtable, and reset to ocean.
 civ3::Tile civ3::game::tile_base_construct(rc::Cpu& c, const civ3::Tile t) {
 	t.vtable() = CIV3_VTABLE(tile_base_vtable);
+	// Reset checks for flood plain before it clears these flags. In the
+	// base constructor its terrain setter only writes that same word.
+	t.flags()[Tile::terrain] = 0;
 	civ3::direct<civ3::tile::base::reset>(c, t, ocean);
 	return t;
 }

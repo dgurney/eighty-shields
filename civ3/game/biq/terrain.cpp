@@ -103,7 +103,22 @@ civ3::biq::Terrain civ3::game::terrain_construct(rc::Cpu& c, const civ3::biq::Te
 	t.allow_outposts() = 1;
 	t.allow_radar_towers() = 1;
 	t.disease_strength() = Terrain::default_disease_strength;
-	t.flags() &= ~0xFu;
+	// The original clears only the low four bits of flags (docs/re/heap.md,
+	// "What the game reads") and leaves landmark fields unset until read or
+	// defaulted (where strncpy leaves byte 31 untouched). Zero them so
+	// legacy .bic reloads and BIQ writes read no unset heap bytes.
+	t.landmark_enabled() = 0;
+	t.landmark_food() = 0;
+	t.landmark_shields() = 0;
+	t.landmark_commerce() = 0;
+	t.landmark_irrigation_bonus() = 0;
+	t.landmark_mining_bonus() = 0;
+	t.landmark_road_bonus() = 0;
+	t.landmark_movement_cost() = 0;
+	t.landmark_defence_bonus() = 0;
+	t.landmark_name() = "";
+	t.landmark_civilopedia_entry() = "";
+	t.flags() = 0;
 	t.unknown_80() = 3;
 	return t;
 }

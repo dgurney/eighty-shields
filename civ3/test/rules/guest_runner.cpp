@@ -393,6 +393,7 @@ int main(int argc, char** argv) {
 
 	set_env_var("SDL_VIDEO_DRIVER", "offscreen");
 	set_env_var("SDL_AUDIO_DRIVER", "dummy");
+	set_env_var("CIV3R_HEADLESS", "1");
 	set_env_var("CIV3R_DETERMINISTIC", "1");
 	set_env_var("DBUS_SESSION_BUS_ADDRESS", "disabled:");
 	set_env_var("DBUS_SYSTEM_BUS_ADDRESS", "disabled:");

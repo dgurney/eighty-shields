@@ -34,6 +34,12 @@ CIV3_STRING(str_system_error, "DataIO operation System Error: %s");
 #include "platform/process.h"
 #include "civ3/crt/format.h"
 
+#if defined(__clang__)
+#if __has_feature(memory_sanitizer)
+#include <sanitizer/msan_interface.h>
+#endif
+#endif
+
 namespace {
 
 using civ3::DataIO;
@@ -163,6 +169,14 @@ uint32_t civ3::engine::dataio_write(rc::Cpu& c, const civ3::DataIO io, gaddr<voi
 	const uint32_t n = static_cast<uint32_t>(io.size().get());
 	if (!transfer_object_fields(io, record + DataIO::header, n, true))
 		(record + DataIO::header).copy_forward(c, Bytes(io.block_begin()), n);
+#if defined(__clang__)
+#if __has_feature(memory_sanitizer)
+	// DataIO writes fixed records that carry unset fields zero-filled by
+	// platform::heap (docs/re/heap.md, "The saves"). Clear shadow only on the
+	// serialized output buffer so live game objects stay poisoned.
+	__msan_unpoison((record + DataIO::header).host(), n);
+#endif
+#endif
 	return static_cast<uint32_t>(io.size().get()) + DataIO::header;
 }
 CIV3_ADAPTER(dataio_write, civ3::engine::dataio_write);

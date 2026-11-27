@@ -233,8 +233,9 @@ template <class T> struct Field {
 protected:
 	friend struct detail::Backing;
 	template <class> friend struct Field;
-	explicit Field(void* p) : storage(static_cast<T*>(p)) {}
-	T* storage;
+	// Packed file records can place a scalar between aligned words.
+	explicit Field(void* p) : storage(p) {}
+	void* storage;
 
 private:
 	using Wide = std::conditional_t<(sizeof(T) > 4), uint64_t, uint32_t>;

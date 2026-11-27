@@ -980,9 +980,10 @@ void test_write_rules(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_multiplayer.SAV");
 	const Scenario s = the_scenario(ctx);
-	const Scratch<uint32_t> sections(ctx, UINT32_MAX);
+	// load_sequence passes this five-word mask when it reloads just the rules.
+	const decltype(ScenarioLayout::sections_loaded) sections = {UINT32_MAX};
 	const ScratchString rules(ctx, R"(C:\Civ3\civ3mod.bic)");
-	h.require(direct<scenario::reload>(ctx, s, rules.ptr(), sections.ptr().as<const uint32_t>()) == 0,
+	h.require(direct<scenario::reload>(ctx, s, rules.ptr(), pointer_from_host<const uint32_t>(ctx, sections)) == 0,
 	          "The installed Civ3 rules load");
 	const auto unknowns = [&] {
 		std::string v;

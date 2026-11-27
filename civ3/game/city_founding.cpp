@@ -486,6 +486,9 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 	for (uint32_t k = 0; k < 32; ++k) city.improvements().bits()[k] = 0;
 	for (uint32_t k = 0; k < 32; ++k) city.improvements_too().bits()[k] = 0;
 	for (uint32_t k = 0; k < 12; ++k) city.yields()[k] = 0;
+	// add_or_remove_improvement below calls recompute_production before tile
+	// yields are tallied (docs/re/heap.md, "What the game reads").
+	for (uint32_t k = 0; k < 3; ++k) city.tile_yields()[k] = 0;
 	for (uint32_t k = 0; k < 9; ++k) city.hud_icons()[k] = -1;
 	city.hud_drawn() = 0;
 	const Map map = the_map(c);

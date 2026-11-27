@@ -112,7 +112,7 @@ int32_t each(Cpu& c, const civ3::Ptr<ListNode>& cursor, ListNode head, gaddr<uin
 		const int32_t n = static_cast<int32_t>(Write ? item.write(c, bytes) : item.record_size(c));
 		if (n <= 0) return 0;
 		total += n;
-		bytes += n;
+		if constexpr (Write) bytes += n;
 	}
 	return total;
 }

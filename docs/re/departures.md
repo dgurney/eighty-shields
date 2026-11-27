@@ -53,6 +53,8 @@ bug.
 | [The Direct IP log line past its frame](#the-direct-ip-log-line-past-its-frame) | A Direct IP join whose address and name are 239 characters or more together | A frame as deep as the line | Whether the game goes on after the join, and its caller's frame |
 | [A new city's order](#a-new-citys-order) | A newly founded city's first `city_set_production` call (`(0, -1)` from `city_ai_set_production`) | No order yet (`id = -2`) | Whether `city_set_production(0, -1)` returns early on stale `-1` (skipping a mobilized owner's tile recompute) |
 | [A new unit's state](#a-new-units-state) | A newly spawned unit's `unit_init` calling `unit_set_state(0)` before anything sets `Unit+0x64` | No state yet (`state = -1`) | Whether `unit_set_state(0)` returns early on stale `0` (leaving animation kind unset) or takes the go-to branch on stale `0x10` |
+| [A legacy building's flavours](#a-legacy-buildings-flavours) | Loading a format-0 `.bic` (`civ3mod.bic`), whose BLDG records omit `flavours` | No flavours (`0`) | Converted flavour bits and written BLDG `flavours` dword |
+| [A legacy terrain's upper flags and landmark tail](#a-legacy-terrains-upper-flags-and-landmark-tail) | Loading a legacy `.bic` (`civ3mod.bic`), whose TERR records omit flags and landmark fields, then writing BIQ rules | Zeros (`flags = 0`, zeroed landmark fields) | Upper bits of `Terrain::flags` and byte 31 of defaulted landmark strings in written TERR records |
 
 ## Adding a case
 
@@ -1036,3 +1038,38 @@ On load, RPLE read (0x0058ad10) copies the address fragment into the fresh
 entry's null pointer and skips allocating a string when it sees the NUL.
 The native reader takes the empty string as no text. The native writer emits
 zero for the two address bytes, as it does for an entry with no text.
+
+## A legacy building's flavours
+
+- **Where:** `biq_building_init` (0x005df920), `biq_building_read` (0x005dff40) and
+  `biq_building_write` (0x005dfae0) (`civ3/game/biq/building.cpp`).
+- **When:** loading a format-0 `.bic` (such as `civ3mod.bic`), whose BLDG records end before
+  the `flavours` dword (`Building+0x100`). `biq_building_init` does not initialize `flavours`;
+  `biq_building_read` sets `format = 0` and ORs converted old-flavour bits into `flavours`
+  (`b.flavours() |= 1u << (bit - 10)`), and `biq_building_write` writes the full dword.
+- **Original:** `flavours` retains whatever stale heap bytes were in the BLDG array before
+  the OR, and any stale bits stay set in memory and in a re-saved BIQ.
+- **Rewrite:** `biq_building_init` initializes `b.flavours() = 0`, so legacy buildings start
+  with no flavours before conversion.
+- **Differs:** the `flavours` dword of a format-0 building when stale heap memory was nonzero.
+- **Known:** none; native builds have zero-filled heap and the rule test (`test_write_rules`)
+  expects `0` for unset flavours.
+
+## A legacy terrain's upper flags and landmark tail
+
+- **Where:** `terrain_construct` (0x005e8af0), `terrain_default_landmark` (0x005e8e30),
+  `terrain_read` (0x005e9300) and `terrain_write` (0x005e8ef0) (`civ3/game/biq/terrain.cpp`).
+- **When:** loading a legacy `.bic` (such as `civ3mod.bic`) whose TERR records end before the
+  landmark fields and flags, then saving the scenario rules. `terrain_construct` originally
+  cleared only the low four bits of `Terrain::flags` (`flags &= ~0xf`, `docs/re/heap.md`,
+  "What the game reads") and left landmark fields unset; `terrain_default_landmark` copied
+  `name_size - 1` (31) bytes into 32-byte `landmark_name` and `landmark_civilopedia_entry`
+  buffers without writing byte 31, and `terrain_read` updated only the low bits of `flags`.
+- **Original:** upper bits of `Terrain::flags` and byte 31 of defaulted landmark strings carry
+  stale heap bytes into memory and written TERR records.
+- **Rewrite:** `terrain_construct` zeroes `flags` and all landmark fields, so legacy reloads
+  and BIQ writes never read or emit unset heap bytes.
+- **Differs:** only the unread upper bits of `Terrain::flags` and trailing byte 31 of
+  defaulted landmark strings when stale heap memory was nonzero.
+- **Known:** none; no game code reads the upper bits of `Terrain::flags` or past the NUL
+  terminator of landmark strings.

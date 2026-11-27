@@ -246,7 +246,12 @@ void enter(rc::Cpu& c, Unit u, Tile t) {
 		Bytes(c, slots).copy(Bytes(c, list.slots().get()), u32(old) * sizeof(TileUnitSlotLayout));
 		direct<crt::operator_delete>(c, list.slots().get());
 		list.slots() = slots;
-		for (int32_t i = old; i < list.capacity(); ++i) list.slots()[u32(i)].next() = -1;
+		for (int32_t i = old; i < list.capacity(); ++i) {
+			list.slots()[u32(i)].next() = -1;
+			// Unused tail slots past last() are never read by the game, but
+			// value_hash walks all capacity() slots.
+			list.slots()[u32(i)].unit() = 0;
+		}
 	}
 	int32_t slot;
 	if (list.free_count() > 0) {

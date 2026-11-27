@@ -173,6 +173,10 @@ jgl::Graphsy jgl::graphsy::get_object(rc::Cpu& c) {
 jgl::Graphsy jgl::graphsy::construct(rc::Cpu& c, Graphsy self) {
 	self.vtable() = JGL_VTABLE(graphsy_base_vtable);
 	civ3::direct<jgl::graphsy::clear_copy_data>(c, self.desktop_mode().ptr());
+	// The original debug heap fills dmSize with 0xcdcd (0x1004e1c0).
+	// Neither record declares a mode until describe fills it.
+	self.desktop_mode().size() = 0;
+	self.saved_mode().size() = 0;
 	self.width() = 0;
 	self.height() = 0;
 	self.bits() = 0;

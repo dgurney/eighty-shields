@@ -129,11 +129,12 @@ void test_legacy_unit_actions(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/rome_multiplayer.SAV");
 	const Scenario scenario = the_scenario(ctx);
-	const Scratch<uint32_t> sections(ctx, UINT32_MAX);
+	// load_sequence passes this five-word mask when it reloads just the rules.
+	const decltype(ScenarioLayout::sections_loaded) sections = {UINT32_MAX};
 	const ScratchString file(ctx, R"(C:\Civ3\civ3mod.bic)");
 	// The PRTO reader calls the original action translation at
 	// 0x00595d2b for the orders and air missions of formats before 10.0.
-	h.require(direct<scenario::reload>(ctx, scenario, file.ptr(), sections.ptr().as<const uint32_t>()) == 0,
+	h.require(direct<scenario::reload>(ctx, scenario, file.ptr(), pointer_from_host<const uint32_t>(ctx, sections)) == 0,
 	          "The installed Civ3 rules load");
 	h.require(scenario.version().major() < 10, "The rules use the old action words");
 	for (const std::string_view name : {"Settler", "Worker", "Fighter"}) {

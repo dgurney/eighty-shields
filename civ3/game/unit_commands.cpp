@@ -324,9 +324,9 @@ bool can_perform_command(rc::Cpu& c, Unit u, uint32_t command) {
 			// Teleport: from its tile's telepads, else to the best one's.
 			if (u.container() != -1) return false;
 			if (!direct<biq::unit_type::has_action>(c, t, command)) return false;
-			slot = 0;
+			civ3::storage_t<civ3::gaddr<Unit>> telepad_storage{};
 			if (direct<find_telepad>(c, u, civ3::teleport_x(c), civ3::teleport_y(c),
-			                         false, slot.ptr().as<civ3::gaddr<Unit>>()))
+			                         false, civ3::local_view<civ3::gaddr<Unit>>(telepad_storage).ptr()))
 				return true;
 			return direct<find_teleport_target>(c, u, civ3::teleport_x(c).ptr().as<int32_t>(), civ3::teleport_y(c).ptr().as<int32_t>());
 		}
@@ -783,8 +783,7 @@ bool check_teleport_target(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 // units and cities, in `out_x` and `out_y` (-1 for none), and whether it can
 // teleport there; the telepad's result is in out_y's argument slot.
 bool find_teleport_target(rc::Cpu& c, Unit u, gaddr<int32_t> out_x, gaddr<int32_t> out_y) {
-	civ3::storage_t<int32_t> slot_storage{};
-	civ3::Local<int32_t> slot = civ3::local_view<int32_t>(slot_storage);
+	civ3::storage_t<civ3::gaddr<Unit>> telepad_storage{};
 	civ3::deref(c, out_x) = M32;
 	int32_t best = 0;
 	civ3::deref(c, out_y) = M32;
@@ -814,8 +813,7 @@ bool find_teleport_target(rc::Cpu& c, Unit u, gaddr<int32_t> out_x, gaddr<int32_
 	const auto x = static_cast<int32_t>(civ3::deref(c, out_x).get()), y = static_cast<int32_t>(civ3::deref(c, out_y).get());
 	const Map map = the_map(c);
 	if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) return false;
-	slot = 0;
-	return direct<find_telepad>(c, u, x, y, false, slot.ptr().as<civ3::gaddr<Unit>>());
+	return direct<find_telepad>(c, u, x, y, false, civ3::local_view<civ3::gaddr<Unit>>(telepad_storage).ptr());
 }
 
 // The original asks the target's tile before the unit's; a land unit may

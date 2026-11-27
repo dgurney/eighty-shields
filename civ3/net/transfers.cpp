@@ -163,6 +163,10 @@ void send_rules_file(rc::Cpu& c, int32_t to) {
 	if (stream) {
 		const uint32_t size = crt::file_length(c, temp_at, stream);
 		const RulesFileMessage message = RulesFileMessage(c, direct_at<crt::operator_new>(c, temp_at, size + RulesFileMessage::extra).as<RulesFileMessage>());
+		// Clear header padding and the trailing extra byte (extra = offsetof(data) + 1)
+		// so message_send never transmits uninitialised heap bytes over UDP.
+		Bytes(c, message.ptr()).fill(0, RulesFileMessage::extra);
+		Bytes(c, message.data().ptr()).at<uint8_t>(size) = 0;
 		message.defaults() = direct_at<game::has_setup_kind>(c, temp_at, the_game(c), uint8_t{2}) ? 0 : 1;
 		message.head().size() = size + RulesFileMessage::extra;
 		message.head().kind() = MessageKind::rules_file;
@@ -184,6 +188,10 @@ void send_scenario_file(rc::Cpu& c, MpSession self, int32_t to) {
 	if (stream) {
 		const uint32_t size = crt::file_length(c, temp_at, stream);
 		const ScenarioFileMessage message = ScenarioFileMessage(c, direct_at<crt::operator_new>(c, temp_at, size + ScenarioFileMessage::extra).as<ScenarioFileMessage>());
+		// Clear header padding and the trailing extra byte (extra = offsetof(data) + 1)
+		// so message_send never transmits uninitialised heap bytes over UDP.
+		Bytes(c, message.ptr()).fill(0, ScenarioFileMessage::extra);
+		Bytes(c, message.data().ptr()).at<uint8_t>(size) = 0;
 		message.head().kind() = MessageKind::scenario_file;
 		copy_at_most(c, message.path().ptr(), the_scenario(c).file().ptr(), 0x104);
 		message.size() = size;

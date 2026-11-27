@@ -81,6 +81,12 @@ void (*global_ranges)(const platform::heap::Visitor&) = nullptr;
 
 void set_globals(void (*enumerate)(const platform::heap::Visitor&)) { global_ranges = enumerate; }
 
+// Hashes every byte of allocated heap blocks to detect still frames; new heap
+// blocks are zero-filled but kept poisoned under MSan so game-code reads still
+// trigger reports.
+#if defined(__clang__)
+__attribute__((no_sanitize("memory")))
+#endif
 uint64_t memory_hash(uint64_t* bytes) {
 	constexpr uint64_t k1 = 0x9E3779B185EBCA87ull, k2 = 0xC2B2AE3D27D4EB4Full;
 	uint64_t hash = 0x27D4EB2F165667C5ull;

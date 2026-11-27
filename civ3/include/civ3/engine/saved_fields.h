@@ -8,6 +8,12 @@
 #include <algorithm>
 #include <cstring>
 
+#if defined(__clang__)
+#if __has_feature(memory_sanitizer)
+#include <sanitizer/msan_interface.h>
+#endif
+#endif
+
 namespace civ3 {
 
 class SavedFields {
@@ -69,6 +75,14 @@ uint32_t write_saved_record(rc::Cpu& c, DataIO io, const V& object, const SavedR
 	payload.fill(0, range.size());
 	detail::visit_saved_fields(object, range.first, range.first + range.size(), payload,
 		[](Bytes field, Bytes output, uint32_t n) { output.copy(field, n); });
+#if defined(__clang__)
+#if __has_feature(memory_sanitizer)
+	// Saved records include fixed arrays and fields that the game leaves
+	// unset (docs/re/heap.md, "The saves"); platform::heap zero-fills them
+	// deterministically while keeping the live game object poisoned for MSan.
+	__msan_unpoison(payload.host(), range.size());
+#endif
+#endif
 	return DataIO::header + range.size();
 }
 
