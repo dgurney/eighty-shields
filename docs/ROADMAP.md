@@ -2,132 +2,71 @@
 
 ## Goals
 
-1. **Exact game logic.** Rules, AI, RNG, combat and saves behave exactly like the
-   original Civilization III Complete (Conquests 1.22, GOG's release), including its
-   bugs ("warts and all"). Saves are interchangeable with the original game.
-   Exact means as far as the game is concerned: what a player sees happen, and
-   what a save holds that the game reads back. The original's memory layout,
-   frames and registers, and the bytes it leaves unset in memory and saves, are
-   not part of the goal, and the finished program needn't reproduce them.
-   The integration with online services (GameSpy, DirectPlay) is
-   platform code, not game logic: the remaster may drop or replace it, as long
-   as game state and saves stay the same.
-2. **A new engine underneath.** This is where most of the work goes:
+1. **Exact game logic.** Rules, AI, RNG, combat, and saves behave exactly
+   like the original Civilization III Complete (Conquests 1.22, GOG's
+   release), including its bugs ("warts and all"). Saves are interchangeable
+   with the original game. Exact means as far as the game is concerned: what
+   a player sees happen, and what a save holds that the game reads back.
+   Online service integrations (GameSpy, DirectPlay) are platform code and
+   are replaced (ENet LAN and Direct IP) without affecting game state or
+   saves.
+2. **A modern engine underneath:**
    - arbitrary resolutions, with optional HiDPI scaling;
-   - Vulkan presentation (SDL_GPU) with configurable vsync and FPS cap, and no
-     frame-rate limit by default;
+   - Vulkan/Metal presentation (SDL_GPU) with configurable vsync and FPS cap,
+     and no frame-rate limit by default;
    - windowed and fullscreen modes;
-   - an audio engine that doesn't depend on DirectSound hardware acceleration.
-3. **Drop-in install.** One executable placed next to `Civ3Conquests.exe` in the
-   GOG "Civ3 Complete" install. No registry or other Windows-only machinery
-   (the exe reads its folders from the registry; the HLE answers for it).
-4. **Portable.** Linux first, with macOS (including Apple Silicon) kept possible:
-   portable C++ only, SDL3 / SDL_GPU / miniaudio / FFmpeg / FreeType, and no
-   assumptions about the host CPU (guest memory is accessed bytewise, and x87 is
-   emulated with IEEE doubles).
+   - a modern audio engine (miniaudio) and Bink video decoding (FFmpeg).
+3. **Drop-in install.** One executable pointed at (or placed next to) the
+   GOG "Civ3 Complete" install, with no registry or Windows-only machinery.
+   Configuring and building the executable require no game files.
+4. **Portable.** Linux (x86-64 and ARM64), macOS (Apple silicon), Windows
+   (ARM64; x86-64 untested), iPadOS, and iOS — portable C++20 on SDL3,
+   SDL_GPU, miniaudio, FFmpeg, FreeType, and ENet.
 5. **Use existing libraries** rather than reinventing them.
-6. **Readable source code.** Turn the machine-translated game code into readable
-   C++, one function at a time, alongside the engine work (see below).
+6. **Readable native source code.** All of `Civ3Conquests.exe` and `jgl.dll`
+   rewritten into readable C++20 without a guest machine or recompiler.
 
 ## Phases
 
-The engine work runs in phases:
-
 | Phase | Content | State |
 |---|---|---|
-| 1 | Static recompiler; runtime; Win32 HLE; boots to the menu; loads saves; plays turns | done |
-| 2 | Engine: Vulkan presenter, sound.dll replacement (miniaudio), Bink movies (FFmpeg), the game's OpenGL lines | in progress |
-| 3 | Verification: instruction-level differential testing of the lifter against the original code run on the CPU; deterministic replay mode with golden-master game-state hashes | in progress |
-| 4 | Polish: settings UI/hotkeys (fullscreen toggle, scaling), performance, robustness over long games, scenario and mod testing | |
-| 5 | macOS port (Metal via SDL_GPU, Apple Silicon) | runs on Apple silicon, also as a self-contained app; x86-64 Macs untested |
+| 1 | Static recompiler, guest runtime, Win32 HLE; boots to menu, loads saves, plays turns | done (archived at tag `recompiler-final`) |
+| 2 | Modern engine: Vulkan/Metal presenter, miniaudio sound engine, FFmpeg Bink movies, OpenGL line rasterizer, ENet LAN/Direct IP multiplayer | done (ongoing polish) |
+| 3 | Verification: CPU-level differential tester, deterministic replay, golden-master value hashes, rule tests, sanitizers, committed-expectations gate | done (differential tester archived at `recompiler-final`; `golden gate` active) |
+| Rewrite | Rewrite 100% of `Civ3Conquests.exe` and `jgl.dll` into native C++20 and remove the guest machine, HLE, and recompiler (#440–#445) | done |
+| 4 | Polish: settings UI/hotkeys, performance, robustness over long games, scenario and mod testing, native cleanup of legacy flat layouts | in progress |
+| 5 | Multi-platform ports (macOS, iOS, iPadOS, Windows) | runs on Linux x86-64/ARM64, macOS Apple silicon, iOS/iPadOS, Windows ARM64; x86-64 macOS and x86-64 Windows untested |
 
-The macOS port needs the engine of phase 2, and is easiest after the robustness
-work of phase 4, so that problems seen on macOS are known not to be on Linux too.
-It doesn't wait for readable source. The game's code is portable C++, and the
-work of the port is in the platform layer, which is the same under recompiled
-and hand-written game code: the HLE, presentation, audio and the build.
+## Completed rewrite history
 
-Readable source isn't a phase. It is a track of its own that runs alongside
-phases 2 to 5 from now on, and is verified by the tools of phase 3.
+The rewrite proceeded in five stages (tracked in #440–#445), keeping the game
+working and verifiably identical to the original binary at every commit:
 
-## Toward readable source
+1. **Function-level overrides and typed views:** every function of
+   `Civ3Conquests.exe` and `jgl.dll` was incrementally replaced in `civ3/`
+   and `jgl/` and verified against the original instructions on the host CPU
+   (`civ3-tester`) and by deterministic replay (`golden check`).
+2. **Backing isolation (#442):** all guest-memory, register, and address
+   mechanics were isolated behind `civ3/include/civ3/guest/`.
+3. **Reference-free test suite (#444):** headless C++ rule tests
+   (`civ3/test/rules/`), committed cross-platform session hashes
+   (`tools/tests/golden-hashes.txt`), save round-tripping (`golden roundtrip`),
+   and sanitizer builds (`golden gate`) replaced reliance on the original
+   binary.
+4. **Native backing (#443):** `civ3/include/civ3/guest/` switched to native
+   host pointers, native calls, and host storage, verified against the
+   guest-machine oracle build on `main`.
+5. **Recompiler removal (#445):** the `rc::Cpu` parameter, stack depths,
+   adapters, `runtime/`, `hle/`, the static recompiler, `overrides.toml`,
+   and the differential tester were deleted. The final commit before removal
+   is tagged `recompiler-final`, and original hex addresses and `docs/re/`
+   remain in the repository for traceability.
 
-The recompiled code is correct but unreadable: one C++ function per original
-function, written in terms of registers and guest memory. The plan to make it
-readable is incremental and keeps the game working and verifiably identical at
-every step, as OpenRCT2 did:
+## What comes next
 
-1. **Function-level overrides** (done, `docs/ARCHITECTURE.md`, "Hand-written
-   functions"). Every original function has a stable identity
-   (`civ3_<address>`) and an entry in the dispatch table. The recompiler accepts
-   a list of functions implemented by hand (`civ3/overrides.toml`, with each
-   one's address). For those it emits no body (only a thunk
-   under the address's name), and a
-   hand-written C++ function with the same ABI (`void civ3_<name>(rc::Cpu&)`,
-   arguments on the guest stack) takes its place, for both direct and indirect
-   calls.
-2. **Typed views of guest memory** (done, `docs/ARCHITECTURE.md`, "Typed views of
-   game structures"). Game structures get C++ declarations laid out exactly like the
-   original, so readable code works with `city.owner()` instead of offsets: the tiles,
-   units, cities, players and every record of the scenario's rules are declared, with
-   their constructors and saved records hand-written.
-   The community's reverse-engineering (C3X's `Civ3Conquests.h`, Antal1987's headers)
-   guided this, but it can't be copied verbatim (it has no licence). Generating the
-   declarations from a schema is to follow (#61).
-3. **Verification of every replacement.** A replaced function must leave the game
-   state the same by value:
-   - **deterministic replay:** `CIV3R_DETERMINISTIC=1` plus scripted sessions over
-     an AI turn of the benchmark save and of a war of large stacks, comparing
-     game-state hashes and the game's autosave with the recompiled baseline;
-   - **function-level differential tests:** run the hand-written and recompiled
-     versions on the same inputs, which works well for pure functions (the
-     tester's `overrides` suite runs both against the original code under
-     the reference, from the same states).
-
-   The finished program is the original's game logic, not its memory, so
-   the golden master checks by value (#103): a state hash from the typed
-   views, and saves compared without the bytes the game never set
-   (`docs/re/heap.md`). The memory hashes, which need the original's layout,
-   are an aid. The switch came with #102, when hand-written code stopped
-   keeping the bytes of the original's frames that later code reads without
-   effect on the game (`docs/ARCHITECTURE.md`, "Hand-written functions").
-4. **Grow outwards** (done). From leaf utilities and data access to subsystems
-   (map, cities, combat, AI), with the recompiled code as the reference. The game
-   builds without the original exe's code (#441), though it still needs the original
-   data files; the tester and the build without overrides still run the recompiled
-   originals as the reference, until #440 removes them. Functions that only talk
-   to GameSpy or DirectPlay are rewritten without them (goal 1), with the
-   behaviour of the original when those services are unreachable (GameSpy's
-   servers are gone) as the reference. They leave different guest memory behind, so their check is the saved game, not the
-   memory hashes.
-5. **From transcription to readable code.** Each hand-written function has a level,
-   `faithful`, `readable` or `native` (`docs/ARCHITECTURE.md`, "Levels of
-   hand-written code"), and `recomp report` counts the functions and bytes
-   at each level, by area.
-
-   An issue that rewrites part of the game holds every function it leaves
-   behind (#330). A class's issue lists its constructor, destructors, static
-   initialiser and `atexit` destructor by address, found from the code that
-   installs its vtable, as the report's dominance leaves them in "shared" or
-   "none". `recomp report --check` fails on any function that the build with
-   overrides would compile from its original (`docs/ARCHITECTURE.md`, "Levels of
-   hand-written code").
-
-The C runtime is the exception to growing outwards. Most of it is plumbing
-that a program without the original's code doesn't have (startup, exit and
-runtime errors, exceptions, signals, the environment, locales), and where its
-results do matter, a rewrite of its callers can mostly use the host's C
-library, with the original's quirks only where game state or files depend on
-them (`qsort`'s order of equal elements, `rand`, the formatting of numbers).
-So a runtime function is hand-written only for a practical reason: the
-platform needs it (the heap, the file system), or a hand-written caller needs
-the original's behaviour where it cannot use the host's, directly or through
-runtime functions hand-written for that reason. Where the platform needs one,
-it adapts an existing library under the runtime's interface (TLSF for
-allocation and the host C library for streams): the streams are the host's
-buffered files, with Windows' text mode that the game's files are written for
-(`docs/ARCHITECTURE.md`, "The C runtime's streams"). How often the game runs
-a function is no reason: every hand-written copy is code to test and keep. The
-game's build has no recompiled runtime, so the rest is the host's C library,
-through a thin wrapper (`civ3/include/civ3/crt/`) where an MSVC 6 quirk reaches
-game state or files.
+- **Native cleanup:** simplify flat MSVC-style layouts, vtable plumbing, and
+  legacy C-runtime patterns where doing so keeps game logic, value hashes,
+  and `.SAV` compatibility untouched.
+- **Settings UI and polish:** in-game settings controls, scenario/mod edge
+  cases, long-game stability, and performance tuning.
+- **Platform breadth:** verify x86-64 Windows and x86-64 macOS builds.
