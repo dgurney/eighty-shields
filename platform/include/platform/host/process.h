@@ -15,9 +15,5 @@ void detach_thread_id();
 void at_process_exit(void (*cleanup)());
 [[noreturn]] void process_exit(uint32_t code);
 
-#ifdef CIV3_SHADOW
-bool in_shadow_copy();
-void enter_shadow_copy(void (*ended)(uint32_t code));
-#endif
 
 } // namespace platform::host

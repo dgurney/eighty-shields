@@ -1,22 +1,14 @@
-//! What a panic ends the workspace's programs with: `civ3-tester`, `recomp`, `civ3-golden`
-//! and `ranges-print` call [`exit_on_panic`] first.
+//! What a panic ends `civ3-golden` with: `main` calls [`exit_on_panic`] first.
 
 /// Makes a panic end the process with status 101, after the default hook has printed
 /// what panicked and where: what an unwinding panic of the main thread ends it with.
 ///
-/// A panic is how these programs refuse their input (an overrides.toml entry that
-/// kept.toml predates, an import that has no stub, a state that no game makes) and how
-/// they stop at a bug of their own; either way its message is what to read. The release
-/// profile aborts on a panic (Cargo.toml), and an abort raises SIGABRT, which the
-/// system's handler answers with a core dump. The tester's process holds gigabytes of
-/// guest regions, translation caches and compiled code, and its workers, forked from one
-/// state, meet the same refusal at once: one mistake in an entry dumped a core per
-/// worker, and their compression stalled the machine for minutes. A worker that panics
-/// ends with this status too, which the run reports with its message
-/// (crates/tester/src/work.rs).
+/// The release profile aborts on a panic (Cargo.toml), and an abort raises SIGABRT,
+/// which the system's handler answers with a core dump. Exiting with status 101
+/// prints the panic message without dumping core.
 ///
-/// `_exit` rather than `exit`: other threads may still run, and the static destructors
-/// of the code under test are not to run in a process stopped in the middle of a test.
+/// `_exit` rather than `exit`: other threads may still run, and static destructors
+/// should not run in a process stopped in the middle of a panic.
 pub fn exit_on_panic() {
     let report = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {

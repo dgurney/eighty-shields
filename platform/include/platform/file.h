@@ -190,12 +190,5 @@ Transfer write_at(Handle file, uint64_t offset, const uint8_t* buffer, uint32_t 
 
 // Snapshot checks detach the open files' host descriptions before a child runs.
 std::vector<std::pair<Handle, int>> descriptors();
-#ifdef CIV3_SHADOW
-// What the shadow check's two runs must leave alike of the files
-// and searches open, a line per item: each file's handle, access and
-// position (a stream's in stream::describe()), and each search's next entry
-// and what it found.
-std::string describe();
-#endif
 
 } // namespace platform::file

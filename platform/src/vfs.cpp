@@ -227,9 +227,6 @@ std::optional<fs::path> to_install(std::string_view guest) {
 std::optional<fs::path> to_host_write(std::string_view guest, bool preserve) {
 	const std::string a = absolute(guest);
 	const auto comps = components(a);
-#ifdef CIV3_SHADOW
-	changing(!comps);
-#endif
 	// Outside the install the overlay has no part: a write goes to the host's
 	// file itself.
 	if (!comps) return outside(a);
@@ -268,9 +265,6 @@ void written(std::string_view guest) {
 bool remove(std::string_view guest) {
 	const std::string a = absolute(guest);
 	const auto comps = components(a);
-#ifdef CIV3_SHADOW
-	changing(!comps);
-#endif
 	if (!comps) {
 		const auto h = outside(a);
 		std::error_code ec;
@@ -374,23 +368,6 @@ void invalidate(const fs::path& host_dir) {
 	invalidate_locked(host_dir);
 }
 
-#ifdef CIV3_SHADOW
-namespace {
-void (*g_change_hook)(bool) = nullptr;
-} // namespace
-
-void set_change_hook(void (*hook)(bool outside)) { g_change_hook = hook; }
-
-void changing(bool outside) {
-	if (g_change_hook) g_change_hook(outside);
-}
-
-std::vector<std::string> whiteouts() {
-	std::lock_guard lk(g_lock);
-	return {g_whiteout.begin(), g_whiteout.end()};
-}
-
-#endif
 
 void move_overlay(const fs::path& dir) {
 	std::lock_guard lk(g_lock);

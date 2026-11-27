@@ -1,31 +1,15 @@
-//! The check that hand-written functions change nothing the golden master sees (docs/
-//! ARCHITECTURE.md, "Hand-written functions"): plays each session with and without
-//! them, side by side, and compares. Compared are the value hashes, the screen hashes
-//! (what the game drew, which a rewrite of the interface must leave the same) and the
-//! saves without the bytes the game never set: hand-written code keeps only what
-//! matters to the game, not the original's memory.
-//!
-//! With `by_memory`, the memory hashes and the whole saves are compared too, and a pair
-//! whose memory and value hashes disagree fails: the check for a change that should
-//! leave memory as it was.
-//!
-//! With `scribble`, the executable with overrides plays with the call guard on
-//! (CIV3R_CALL_SCRIBBLE=1): each call from hand-written code fills the stack below the
-//! esp it is made from (civ3/include/civ3/guest/hand_written.h, detail::scribble), so that a
-//! hand-written function that keeps a local there through a call plays otherwise. The
-//! fill reaches only dead stack, which the compared hashes and saves leave out or never
-//! hold (docs/re/stack.md, "What the reads change"). The executable without overrides
-//! plays without it, and so do both with `by_memory`, as the memory hashes cover the
-//! stack.
+//! Compares two builds side by side on the golden master's sessions: value hashes,
+//! screen hashes, and saves without unset bytes. With `by_memory`, memory hashes and
+//! whole saves are compared too.
 
-use crate::play::{self, Job, Options, Report};
 use crate::heavy;
+use crate::play::{self, Job, Options, Report};
 use crate::save;
 use crate::sessions::Session;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The two executables of a build tree or of two, and what they were built from.
+/// Two executables to compare side by side.
 pub struct Pair {
     pub on: PathBuf,
     pub off: PathBuf,
@@ -34,7 +18,6 @@ pub struct Pair {
 }
 
 pub const ON: &str = "Civ3Remaster";
-pub const OFF: &str = "Civ3RemasterWithout";
 
 /// What a CMake cache says of a variable.
 pub fn cached(build: &Path, name: &str) -> Option<String> {
@@ -43,39 +26,20 @@ pub fn cached(build: &Path, name: &str) -> Option<String> {
     text.lines().find(|l| l.starts_with(&mark))?.split_once('=').map(|(_, v)| v.to_owned())
 }
 
-/// The pairs that `builds` name: one tree holds both executables, and two are a build
-/// with overrides and one without (-DCIV3_OVERRIDES=OFF), which must be of one install
-/// and one source tree.
+/// Pairs of builds to compare side by side (`<candidate> <reference>...`).
 pub fn pairs(builds: &[PathBuf]) -> Result<Vec<Pair>, String> {
-    if builds.len() == 1 {
-        let b = &builds[0];
-        if cached(b, "CIV3_OVERRIDES").as_deref() == Some("OFF") {
-            return Err(format!("{} has no overrides: name the build with them too", b.display()));
-        }
-        return Ok(vec![Pair {
-            on: b.join(ON),
-            off: b.join(OFF),
-            label_on: format!("{}/{ON}", b.display()),
-            label_off: format!("{}/{OFF}", b.display()),
-        }]);
-    }
-    if builds.len() % 2 != 0 {
-        return Err("name one build tree that holds both executables, or pairs of a build with overrides and one without".to_owned());
+    if builds.len() < 2 || builds.len() % 2 != 0 {
+        return Err("name pairs of build directories to compare (or pass --oracle=<build> <build>)".to_owned());
     }
     let mut out = Vec::new();
     for b in builds.chunks(2) {
         let (on, off) = (&b[0], &b[1]);
-        if cached(on, "CIV3_OVERRIDES").as_deref() == Some("OFF") || cached(off, "CIV3_OVERRIDES").as_deref() != Some("OFF") {
-            return Err(format!("{} must have overrides and {} not (-DCIV3_OVERRIDES=OFF)", on.display(), off.display()));
-        }
-        if cached(on, "CIV3_DIR") != cached(off, "CIV3_DIR") {
-            return Err(format!("{} and {} are builds of different installs", on.display(), off.display()));
-        }
-        // From a worktree, the main checkout's builds would compare other code.
-        if cached(on, "CMAKE_HOME_DIRECTORY") != cached(off, "CMAKE_HOME_DIRECTORY") {
-            return Err(format!("{} and {} are builds of different source trees", on.display(), off.display()));
-        }
-        out.push(Pair { on: on.join(ON), off: off.join(ON), label_on: on.display().to_string(), label_off: off.display().to_string() });
+        out.push(Pair {
+            on: on.join(ON),
+            off: off.join(ON),
+            label_on: on.display().to_string(),
+            label_off: off.display().to_string(),
+        });
     }
     Ok(out)
 }
@@ -91,7 +55,9 @@ pub fn comparison_pairs(builds: &[PathBuf], oracle: Option<&Path>) -> Result<Vec
 pub fn build_comparison(builds: &[PathBuf], oracle: Option<&Path>) -> Result<(), String> {
     let Some(oracle) = oracle else { return bring_up_to_date(builds) };
     build_targets(&builds[0], &[ON])?;
-    if builds[0] != oracle { build_targets(oracle, &[ON])?; }
+    if builds[0] != oracle {
+        build_targets(oracle, &[ON])?;
+    }
     Ok(())
 }
 
@@ -105,19 +71,14 @@ pub(crate) fn build_targets(build: &Path, targets: &[&str]) -> Result<(), String
     }
 }
 
-/// Brings the builds up to date: their executables, and nothing else.
+/// Brings the builds' `Civ3Remaster` executables up to date.
 pub fn bring_up_to_date(builds: &[PathBuf]) -> Result<(), String> {
-    if builds.len() == 1 {
-        return build_targets(&builds[0], &[ON, OFF]);
-    }
     for b in builds {
         build_targets(b, &[ON])?;
     }
     Ok(())
 }
 
-/// The lines of a run that are compared: by value, its memory hashes are not, were they
-/// asked for at all.
 fn compared(r: &Report, by_memory: bool) -> Vec<&String> {
     r.lines.iter().filter(|l| by_memory || !l.contains(": state hash ")).collect()
 }
@@ -130,32 +91,25 @@ fn of_kind<'a>(r: &'a Report, kind: &str) -> Vec<&'a String> {
 pub struct Outcome {
     pub failed: bool,
     pub lines: usize,
-    /// The verified `on` (with-overrides) reports paired with their session
-    /// name, populated so `golden record` can write `tools/tests/golden-hashes.txt`
-    /// by name without replaying every session a second time.
     pub on_reports: Vec<(String, Report)>,
 }
 
-/// Plays both sides of a pair at once and compares them. Saves are kept in `work` only
-/// until they are compared.
-pub fn run(pair: &Pair, sessions: &[&Session], base: &Options, by_memory: bool, scribble: bool, keep: Option<&Path>) -> Result<Outcome, String> {
+/// Plays both sides of a pair at once and compares them.
+pub fn run(pair: &Pair, sessions: &[&Session], base: &Options, by_memory: bool, keep: Option<&Path>) -> Result<Outcome, String> {
     let saves_in = keep.unwrap_or(&base.work);
     let on_saves = saves_in.join("saves-on");
     let off_saves = saves_in.join("saves-off");
-    let options = |saves: &PathBuf, side: &str, scribble: bool| Options {
+    let options = |saves: &PathBuf, side: &str| Options {
         keep_saves: Some(saves.clone()),
         unset: !by_memory,
         memory: by_memory,
-        scribble: Some(scribble),
         logs: base.logs.child(side),
         ..base.clone()
     };
-    let (on_options, off_options) = (options(&on_saves, "on", scribble), options(&off_saves, "off", false));
+    let (on_options, off_options) = (options(&on_saves, "on"), options(&off_saves, "off"));
     crate::make_dirs(&on_options.logs);
     crate::make_dirs(&off_options.logs);
     let mut jobs = Vec::new();
-    // Each session's two plays next to each other, so that a pair ends about together
-    // and the saves it leaves don't wait for long.
     for s in sessions {
         jobs.push(Job { exe: &pair.on, session: s, options: &on_options, tag: "on-".to_owned() });
         jobs.push(Job { exe: &pair.off, session: s, options: &off_options, tag: "off-".to_owned() });

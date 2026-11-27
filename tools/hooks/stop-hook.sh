@@ -49,7 +49,7 @@ cargo_re=' (build|b|test|t|run|r) '
 is_run() {
 	local exe=${1%% *}
 	case ${exe##*/} in
-	ninja | ctest | civ3-tester | civ3-golden | recomp) return 0 ;;
+	ninja | ctest | civ3-golden) return 0 ;;
 	cmake) [[ " $1 " == *" --build "* ]] ;;
 	cargo) [[ " $1 " =~ $cargo_re ]] ;;
 	*) [[ $1 =~ $script_re ]] ;;

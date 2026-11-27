@@ -107,11 +107,6 @@ bool delete_object(uint32_t h);
 uint32_t set_bk_mode(uint32_t hdc, int32_t mode);
 uint32_t select_palette(uint32_t hdc, uint32_t palette);
 
-#ifdef CIV3_SHADOW
-// What the shadow check (civ3/state/shadow.cpp) compares of GDI's state, a
-// line per object: its handle and kind, and a DC's selections.
-std::string describe();
-#endif
 
 // Drawing surface behind a DC: a bitmap, or the display screen for window DCs.
 struct Surface {

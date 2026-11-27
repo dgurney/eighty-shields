@@ -1,9 +1,0 @@
-[package]
-name = "civ3-gen-stubs"
-version = "0.1.0"
-edition.workspace = true
-publish.workspace = true
-description = "The overrides suite's guest functions: its stubs and callbacks"
-
-[dependencies]
-civ3-gen.workspace = true

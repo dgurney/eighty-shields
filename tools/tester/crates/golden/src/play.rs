@@ -29,53 +29,41 @@ pub struct Options {
     pub memory: bool,
     /// Hash saves without the bytes the game never set.
     pub unset: bool,
-    /// The call guard of hand-written code (CIV3R_CALL_SCRIBBLE, civ3/include/civ3/
-    /// hand_written.h's detail::scribble) on or off; None leaves the environment's.
-    pub scribble: Option<bool>,
     /// One at a time in a window, with sound, at the speed of a game played.
     pub watch: bool,
     /// Keep the saves here, as <session>.SAV or <session>-<k>.SAV.
     pub keep_saves: Option<PathBuf>,
-    /// The audits' logs: an environment variable's value per session.
+    /// Optional per-session diagnostic/coverage directories.
     pub logs: LogDirs,
-    /// Each session in a process of its own, never from another's prefix: the audits
-    /// observe the whole run, and a poisoned run is compared with a clean one.
+    /// Each session in a process of its own, never from another's prefix.
     pub fresh: bool,
     pub jobs: usize,
 }
 
-/// Each named directory takes a file or folder per session (the audits, coverage,
-/// the shadow check and the value dumps of docs/ARCHITECTURE.md, "Testing aids").
+/// Each named directory takes a file or folder per session (compiler coverage
+/// profiles and value dumps).
 #[derive(Clone, Default)]
 pub struct LogDirs {
-    pub stack_audit: Option<PathBuf>,
-    pub heap_audit: Option<PathBuf>,
     pub coverage: Option<PathBuf>,
-    pub shadow: Option<PathBuf>,
-    pub ranges: Option<PathBuf>,
     pub value_dump: Option<PathBuf>,
     pub value_coverage: Option<PathBuf>,
 }
 
 impl LogDirs {
-    /// Paired checks keep each executable's audit/range/coverage evidence.
+    /// Paired checks keep each executable's diagnostic/coverage evidence.
     pub fn child(&self, side: &str) -> LogDirs {
         let child = |p: &Option<PathBuf>| p.as_ref().map(|p| p.join(side));
         LogDirs {
-            stack_audit: child(&self.stack_audit), heap_audit: child(&self.heap_audit),
-            coverage: child(&self.coverage), shadow: child(&self.shadow), ranges: child(&self.ranges),
-            value_dump: child(&self.value_dump), value_coverage: child(&self.value_coverage),
+            coverage: child(&self.coverage),
+            value_dump: child(&self.value_dump),
+            value_coverage: child(&self.value_coverage),
         }
     }
 
     pub fn from_env() -> LogDirs {
         let dir = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
         LogDirs {
-            stack_audit: dir("STACK_AUDIT_DIR"),
-            heap_audit: dir("HEAP_AUDIT_DIR"),
             coverage: dir("COVERAGE_DIR"),
-            shadow: dir("SHADOW_DIR"),
-            ranges: dir("RANGES_DIR"),
             value_dump: dir("VALUE_DUMP_DIR"),
             value_coverage: dir("VALUE_COVERAGE_DIR"),
         }
@@ -234,15 +222,6 @@ fn launch(exe: &Path, s: &Session, o: &Options, dir: &Path, prefix: Option<&Path
     if !o.memory {
         cmd.env("CIV3R_NO_MEMORY_HASH", "1");
     }
-    match o.scribble {
-        Some(true) => {
-            cmd.env("CIV3R_CALL_SCRIBBLE", "1");
-        }
-        Some(false) => {
-            cmd.env_remove("CIV3R_CALL_SCRIBBLE");
-        }
-        None => {}
-    }
     let n = &s.name;
     let l = &o.logs;
     let file = |dir: &Option<PathBuf>, ext: &str| dir.as_ref().map(|d| d.join(format!("{n}.{ext}")));
@@ -251,12 +230,13 @@ fn launch(exe: &Path, s: &Session, o: &Options, dir: &Path, prefix: Option<&Path
         io(&d, std::fs::create_dir_all(&d))?;
         Ok(Some(d))
     };
+    if let Some(profraw) = file(&l.coverage, "profraw") {
+        cmd.env("LLVM_PROFILE_FILE", profraw);
+    }
+    if let Some(gcov_dir) = folder(&l.coverage)? {
+        cmd.env("GCOV_PREFIX", gcov_dir).env("GCOV_PREFIX_STRIP", "0");
+    }
     for (var, value) in [
-        ("CIV3R_STACK_AUDIT", file(&l.stack_audit, "tsv")),
-        ("CIV3R_HEAP_AUDIT", file(&l.heap_audit, "tsv")),
-        ("CIV3R_COVERAGE", file(&l.coverage, "tsv")),
-        ("CIV3R_SHADOW_LOG", file(&l.shadow, "txt")),
-        ("CIV3R_RANGES", file(&l.ranges, "ranges")),
         ("CIV3R_VALUE_DUMP", folder(&l.value_dump)?),
         ("CIV3R_VALUE_COVERAGE", folder(&l.value_coverage)?),
         ("CIV3R_STATE_DUMP", folder(&l.value_coverage)?),
@@ -376,10 +356,10 @@ fn same_fixture(a: &Job, b: &Job) -> bool {
 fn prefix_rejection(o: &Options) -> Option<String> {
     if !cfg!(target_os = "linux") { return Some("requires Linux".into()); }
     if o.watch { return Some("watch mode".into()); }
-    if o.fresh { return Some("the stack audit's runs use fresh processes".into()); }
+    if o.fresh { return Some("fresh processes requested".into()); }
     let l = &o.logs;
-    if [&l.stack_audit, &l.heap_audit, &l.coverage, &l.shadow, &l.ranges, &l.value_dump, &l.value_coverage].iter().any(|v| v.is_some()) {
-        return Some("audit or coverage logs require fresh processes".into());
+    if [&l.coverage, &l.value_dump, &l.value_coverage].iter().any(|v| v.is_some()) {
+        return Some("coverage or value logs require fresh processes".into());
     }
     // New instrumentation needs explicit resource/counter ownership first.
     let unknown: Vec<_> = std::env::vars_os().filter_map(|(k, _)| {
@@ -722,11 +702,11 @@ mod tests {
 
     #[test]
     fn paired_checks_keep_separate_evidence_paths() {
-        let logs = LogDirs { ranges: Some("records".into()), coverage: Some("coverage".into()), ..LogDirs::default() };
-        assert_eq!(logs.child("on").ranges, Some(PathBuf::from("records/on")));
-        assert_eq!(logs.child("off").ranges, Some(PathBuf::from("records/off")));
+        let logs = LogDirs { value_dump: Some("dumps".into()), coverage: Some("coverage".into()), ..LogDirs::default() };
+        assert_eq!(logs.child("on").value_dump, Some(PathBuf::from("dumps/on")));
+        assert_eq!(logs.child("off").value_dump, Some(PathBuf::from("dumps/off")));
         assert_eq!(logs.child("off").coverage, Some(PathBuf::from("coverage/off")));
-        assert_eq!(logs.child("on").shadow, None);
+        assert_eq!(logs.child("on").value_coverage, None);
     }
 
     fn session_of(name: &str, hashes: usize, script: &str) -> Session {
@@ -856,9 +836,8 @@ done
         }
     }
 
-    /// An executable built before prefix replay (a Civ3RemasterWithout that `ninja`
-    /// left stale) plays the root's whole script and never branches: its sessions play
-    /// fresh, not as failed branches.
+    /// An executable built before prefix replay plays the root's whole script
+    /// and never branches: its sessions play fresh, not as failed branches.
     #[cfg(unix)]
     #[test]
     fn a_root_that_never_branches_plays_its_sessions_fresh() {

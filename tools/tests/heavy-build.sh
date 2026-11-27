@@ -5,7 +5,7 @@
 # build with nothing to do doesn't wait for the lock. Sourced after setting
 # repo (the checkout's root).
 #
-#   heavy_configure <build dir> <cmake arguments>...   configure runs the recompiler
+#   heavy_configure <build dir> <cmake arguments>...
 #   heavy_ninja <build dir> [ninja arguments]...
 
 heavy_configure() {

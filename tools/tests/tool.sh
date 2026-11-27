@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# Runs this checkout's golden-master tool (tools/tester/crates/golden), built as
-# configure builds the recompiler: `tools/tests/tool.sh golden ...`, the commands
-# that `civ3-tester` also has, without building the differential tester's
-# generators. `--path` builds it and prints where it is, for a script that calls it
-# many times.
+# Runs this checkout's golden-master tool (tools/tester/crates/golden):
+# `tools/tests/tool.sh golden ...`, `savediff`, `savedebug`, and `control`.
+# `--path` builds it and prints where it is, for a script that calls it many
+# times.
 set -euo pipefail
 tester=$(cd "$(dirname "$0")/../tester" && pwd)
 target=${CARGO_TARGET_DIR:-$tester/target}

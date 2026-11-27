@@ -813,17 +813,6 @@ void play_virtual(const float* buf, uint32_t frames) {
 
 Engine& engine() { return g_engine; }
 
-#ifdef CIV3_SHADOW
-std::string describe() {
-	std::lock_guard lk(g_engine.mx);
-	std::string out = "sound " + std::to_string(g_engine.active.size()) + " waves " + std::to_string(g_engine.seqs.size()) +
-	                  " sequences, commands";
-	for (const WaveCmd& c : g_engine.wave_cmds) out += " " + std::to_string(c.type);
-	out += ";";
-	for (const MidiCmd& c : g_engine.midi_cmds) out += " " + std::to_string(c.type);
-	return out + "\n";
-}
-#endif
 
 void advance_virtual_time() {
 	if (!g_out.virtual_time) return;

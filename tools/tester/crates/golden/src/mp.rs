@@ -286,22 +286,12 @@ fn launch(p: &Play, o: &Options, dir: &Path, g: usize) -> Result<Game, String> {
     if !o.memory {
         cmd.env("CIV3R_NO_MEMORY_HASH", "1");
     }
-    let candidate = if p.paired {
-        p.tag == "with" || (p.tag == "mixed" && g == 0)
-    } else {
-        p.exes[g].ends_with(crate::check::ON)
-    };
-    match o.scribble {
-        Some(true) if candidate => {
-            cmd.env("CIV3R_CALL_SCRIBBLE", "1");
-        }
-        Some(_) => {
-            cmd.env_remove("CIV3R_CALL_SCRIBBLE");
-        }
-        None => {}
-    }
     if let Some(d) = &o.logs.coverage {
-        cmd.env("CIV3R_COVERAGE", d.join(format!("{}-{name}.tsv", s.name)));
+        let gcov_dir = d.join(format!("{}-{name}", s.name));
+        let _ = std::fs::create_dir_all(&gcov_dir);
+        cmd.env("LLVM_PROFILE_FILE", d.join(format!("{}-{name}.profraw", s.name)))
+            .env("GCOV_PREFIX", gcov_dir)
+            .env("GCOV_PREFIX_STRIP", "0");
     }
     // Two source trees have different build identities. Session-specific
     // overrides still exercise the rejection of a mismatched peer.

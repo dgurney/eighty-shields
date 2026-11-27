@@ -289,11 +289,11 @@ const LOAD_HANDED_OVER: &str = "wait idle;click 287 425;wait idle;click 287 425;
 /// LOAD_HANDED_OVER.
 const HOT_SEAT_SAVES: &[&str] = &["hotseat_vikings_3400bc.SAV", "hotseat_ai_meeting.SAV"];
 
-/// The prefix of the sessions that the stack audit adds to the golden master's.
+/// The prefix of the load-and-resave sessions that `golden roundtrip` generates.
 pub const LOAD: &str = "load-";
 
 /// One load-and-resave session per `.sav`/`.SAV` in `saves/`, paired with its
-/// filename stem (used by both `golden audit` and `golden roundtrip`).
+/// filename stem (used by `golden roundtrip`).
 pub fn save_sessions(repo: &Path) -> Result<Vec<(String, Session)>, String> {
     let dir = repo.join("saves");
     let mut saves: Vec<String> = std::fs::read_dir(&dir)
@@ -323,19 +323,9 @@ pub fn save_sessions(repo: &Path) -> Result<Vec<(String, Session)>, String> {
     Ok(out)
 }
 
-/// The stack audit's sessions (docs/re/stack.md, "The runs"): the golden master's,
-/// then load-<save> for each save of saves/, by name, which loads it and saves it
-/// again. Those are the audit's alone: the golden master has no use for them.
-pub fn audit(repo: &Path) -> Result<Vec<Session>, String> {
-    let mut all = load(repo)?;
-    all.extend(save_sessions(repo)?.into_iter().map(|(_, s)| s));
-    Ok(all)
-}
-
 impl Session {
-    /// A line of `--list`: its name, the files its results depend on (space-separated,
-    /// relative to the repository) and its definition, tab-separated, which the stack
-    /// audit keeps its logs by.
+    /// A line of `golden list`: its name, the files its results depend on
+    /// (space-separated, relative to the repository) and its definition, tab-separated.
     pub fn list_line(&self) -> String {
         let mut files = String::from("tools/tester/crates/golden/src/play.rs tools/tester/crates/golden/src/save.rs");
         for f in [&self.save, &self.seed].into_iter().flatten() {

@@ -250,12 +250,9 @@ pub fn command(args: &[String]) -> i32 {
 
     let lock = heavy::acquire(if opts.full { "golden gate --full" } else { "golden gate" }, &writes);
     let start = Instant::now();
-    let result = (|| {
+    let result: Result<(), String> = (|| {
         verify::preflight(&repo, false, false, &None)?;
         for (build, cc, cxx, compiler_id) in [(&opts.gcc, "gcc", "g++", "GNU"), (&opts.clang, "clang", "clang++", "Clang")] {
-            if let Some(value) = check::cached(build, "CIV3_OVERRIDES") && value != "ON" {
-                return Err(format!("{} does not use the hand-written game", build.display()));
-            }
             check_build(&repo, build, cc, cxx, compiler_id, !opts.skip_build)?;
         }
         check_sanitizer_build(&repo, &clang_asan, "clang", "clang++", "Clang", "address-undefined", !opts.skip_build, &sanitizer_sessions)?;

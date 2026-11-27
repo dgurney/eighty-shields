@@ -25,12 +25,6 @@ void queue_focus(bool gained);
 // (0xffff) reaches no window of the game's.
 bool post_to_window(uint32_t hwnd, uint32_t message, uint32_t wparam, uint32_t lparam, void* timer_object = nullptr);
 
-#ifdef CIV3_SHADOW
-// What the shadow check (civ3/state/shadow.cpp) compares of USER32's state, a
-// line per item: the windows with what they must paint, the queued messages,
-// the timers, the focus, the cursor, the mouse and the keys.
-std::string describe();
-#endif
 
 uint32_t start_message_timer(uint32_t hwnd, uint32_t period,
                              timer::Callback callback);

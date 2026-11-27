@@ -13,9 +13,6 @@ thread_local uint32_t thread_id = 0;
 std::atomic<uint32_t> next_id{0x100};
 std::mutex g_exit_lock;
 std::vector<void (*)()> g_exit_fns;
-#ifdef CIV3_SHADOW
-void (*g_copy_ended)(uint32_t code) = nullptr;
-#endif
 } // namespace
 
 uint32_t current_thread_id() { return thread_id; }
@@ -53,9 +50,6 @@ void at_process_exit(void (*fn)()) {
 }
 
 void process_exit(uint32_t code) {
-#ifdef CIV3_SHADOW
-	if (g_copy_ended) g_copy_ended(code);
-#endif
 	PLATFORM_INFO("process exit, code %u", code);
 	{
 		std::lock_guard lk(g_exit_lock);
@@ -66,10 +60,5 @@ void process_exit(uint32_t code) {
 	std::_Exit(static_cast<int>(code));
 }
 
-#ifdef CIV3_SHADOW
-bool in_shadow_copy() { return g_copy_ended != nullptr; }
-
-void enter_shadow_copy(void (*ended)(uint32_t code)) { g_copy_ended = ended; }
-#endif
 
 } // namespace platform::host

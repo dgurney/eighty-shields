@@ -1183,44 +1183,6 @@ uint32_t message_box(uint32_t, const char* text_address, const char* caption_add
 
 // ---------------------------------------------------------------- rects
 
-#ifdef CIV3_SHADOW
-std::string describe() {
-	std::lock_guard lk(g_lock);
-	std::string out;
-	char b[192];
-	for (const auto& [h, w] : g_windows) {
-		std::snprintf(b, sizeof b, "window %08x %d,%d %dx%d visible %d destroyed %d update %d (%d,%d)-(%d,%d) erase %d\n", h,
-		              w->x, w->y, w->w, w->h, w->visible, w->destroyed, w->has_update, w->update.left, w->update.top,
-		              w->update.right, w->update.bottom, w->erase);
-		out += b;
-	}
-	for (const auto& [tid, q] : g_queues)
-		for (const auto* dq : {&q.posted, &q.input})
-			for (const Msg& m : *dq) {
-				std::snprintf(b, sizeof b, "%s %u %08x %04x %08x %08x at %u (%d,%d)\n", dq == &q.posted ? "posted" : "input",
-				              tid, m.hwnd, m.message, m.wparam, m.lparam, m.time, m.ptx, m.pty);
-				out += b;
-			}
-	for (const Timer& t : g_timers) {
-		std::snprintf(b, sizeof b, "timer %08x %08x every %u by %08x on %u due %llu\n", t.hwnd, t.id, t.period, t.lparam,
-		              t.tid, static_cast<unsigned long long>(t.due));
-		out += b;
-	}
-	for (const auto& [msg, wp] : g_sent) {
-		std::snprintf(b, sizeof b, "sent %04x %08x\n", msg, wp);
-		out += b;
-	}
-	std::snprintf(b, sizeof b, "focus %d cursor %08x shown %d mouse %d,%d\n", g_focus, g_cursor, g_cursor_count, g_mouse_x,
-	              g_mouse_y);
-	out += b;
-	for (int k = 0; k < 256; ++k)
-		if (g_keys[k] || g_async_keys[k]) {
-			std::snprintf(b, sizeof b, "key %02x %02x %02x\n", k, g_keys[k], g_async_keys[k]);
-			out += b;
-		}
-	return out;
-}
-#endif
 
 } // namespace platform::host::user
 

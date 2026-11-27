@@ -1,8 +1,7 @@
 //! Committed expected session hashes (`tools/tests/golden-hashes.txt`, #458):
 //! records the machine-independent hashes (`value hash`, `--unset` `save`, and
-//! `file` lines) of every single-player and multiplayer session after verifying
-//! the build against `Civ3RemasterWithout`, and checks any single build against
-//! them without needing the recompiler or a second build.
+//! `file` lines) of every single-player and multiplayer session and checks any
+//! single build against them without needing a second build.
 //!
 //! Screen hashes and memory hashes are excluded: #457 confirmed that value,
 //! `--unset` save, and file hashes match across x86-64 GCC, x86-64 Clang,
@@ -19,13 +18,12 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 /// Where the expected session hashes live in the repository. Stored under
-/// `tools/tests/` (beside `golden-sessions.txt` and `mp-sessions.txt`), not
-/// `tools/tester/data/`, so it survives step 5 (#445) and needs no `recomp sealed`.
+/// `tools/tests/` (beside `golden-sessions.txt` and `mp-sessions.txt`).
 pub const FILE: &str = "tools/tests/golden-hashes.txt";
 
 const HEADER: &str = "\
 # Expected machine-independent session hashes for `golden verify` (#458).
-# Written by `golden record` after passing `golden check` and `golden mp check`.
+# Written by `golden record`.
 # Do not edit by hand; re-run `golden record [build]` when a session or save changes.
 #
 # Format (plain text):
@@ -353,45 +351,99 @@ fn snapshot_keys(repo: &Path) -> Result<(Vec<sessions::Session>, Vec<mp::Session
     Ok((sp_all, mp_all, sp_keys, mp_keys))
 }
 
-/// Runs `golden check` and `golden mp check` on `build` against
-/// `Civ3RemasterWithout` and writes `tools/tests/golden-hashes.txt` ONLY if
-/// every single-player and multiplayer session passes and no session definition
-/// or input save changed during playback.
+/// Plays all single-player and multiplayer sessions on `build` (comparing
+/// against `oracle` when given) and writes `tools/tests/golden-hashes.txt`
+/// ONLY if every session passes and no session definition or input save
+/// changed during playback.
 #[cfg(unix)]
-pub fn record(build: &Path, scribble: bool, base: &Options) -> Result<(), String> {
-    let pairs = check::pairs(std::slice::from_ref(&build.to_path_buf()))?;
-    let pair = &pairs[0];
+pub fn record(build: &Path, oracle: Option<&Path>, base: &Options) -> Result<(), String> {
     let (sp_all, mp_all, sp_keys_before, mp_keys_before) = snapshot_keys(&base.repo)?;
     let sp_refs: Vec<&sessions::Session> = sp_all.iter().collect();
     let mp_refs: Vec<&mp::Session> = mp_all.iter().collect();
 
-    let sp_work = base.work.join("sp");
-    std::fs::create_dir_all(&sp_work).map_err(|e| format!("{}: {e}", sp_work.display()))?;
-    let sp_opts = Options { work: sp_work, ..base.clone() };
-    let sp_outcome = check::run(pair, &sp_refs, &sp_opts, false, scribble, None)?;
-    if sp_outcome.failed {
-        return Err("golden check failed; refusing to write golden-hashes.txt".into());
-    }
+    let (sp_by_name, mp_reports): (BTreeMap<String, Vec<String>>, BTreeMap<String, Vec<String>>) = if let Some(oracle) = oracle {
+        let pairs = check::comparison_pairs(std::slice::from_ref(&build.to_path_buf()), Some(oracle))?;
+        let sp_work = base.work.join("sp");
+        std::fs::create_dir_all(&sp_work).map_err(|e| format!("{}: {e}", sp_work.display()))?;
+        let sp_opts = Options { work: sp_work, ..base.clone() };
+        let sp_outcome = check::run(&pairs[0], &sp_refs, &sp_opts, false, None)?;
+        if sp_outcome.failed {
+            return Err("golden check failed; refusing to write golden-hashes.txt".into());
+        }
+        let (mp_ok, mp_reports) = crate::mp_check_sessions(build, oracle, &mp_refs, &base.repo)?;
+        if !mp_ok {
+            return Err("golden mp check failed; refusing to write golden-hashes.txt".into());
+        }
+        let mut sp_map = BTreeMap::new();
+        for (name, r) in sp_outcome.on_reports {
+            if sp_map.insert(name.clone(), r.lines).is_some() {
+                return Err(format!("sp/{name}: duplicate report"));
+            }
+        }
+        (sp_map, mp_reports)
+    } else {
+        let exe = build.join(check::ON);
+        let sp_work = base.work.join("sp");
+        std::fs::create_dir_all(&sp_work).map_err(|e| format!("{}: {e}", sp_work.display()))?;
+        let sp_opts = Options { work: sp_work, unset: true, memory: false, ..base.clone() };
+        let jobs: Vec<Job> = sp_refs.iter().map(|s| Job { exe: &exe, session: s, options: &sp_opts, tag: String::new() }).collect();
+        let sp_reports = play::all(&jobs, sp_opts.jobs);
+        let mut sp_map = BTreeMap::new();
+        let mut sp_failed = false;
+        for (s, r) in sp_refs.iter().zip(sp_reports) {
+            if let Some(e) = r.error {
+                eprintln!("FAIL sp/{}: {e}", s.name);
+                sp_failed = true;
+            } else if sp_map.insert(s.name.clone(), r.lines).is_some() {
+                return Err(format!("sp/{}: duplicate report", s.name));
+            }
+        }
+        if sp_failed {
+            return Err("single-player sessions failed; refusing to write golden-hashes.txt".into());
+        }
 
-    let (mp_ok, mp_reports) = crate::mp_check_sessions(build, None, &mp_refs, scribble, &base.repo)?;
-    if !mp_ok {
-        return Err("golden mp check failed; refusing to write golden-hashes.txt".into());
-    }
+        let plays: Vec<mp::Play> = mp_refs
+            .iter()
+            .enumerate()
+            .map(|(k, s)| mp::Play { paired: false, session: s, exes: vec![exe.clone(); s.games], tag: String::new(), port: mp::port_base(k) })
+            .collect();
+        let mp_results = mp::play_all(&plays, base, base.jobs);
+        let mut mp_map = BTreeMap::new();
+        let mut mp_failed = false;
+        for (s, res) in mp_refs.iter().zip(mp_results) {
+            match res {
+                Err(e) => {
+                    eprintln!("FAIL mp/{}: {e}", s.name);
+                    mp_failed = true;
+                }
+                Ok(reports) => {
+                    let mut had_err = false;
+                    for e in reports.iter().filter_map(|r| r.error.as_ref()) {
+                        eprintln!("FAIL mp/{}: {e}", s.name);
+                        had_err = true;
+                    }
+                    if had_err {
+                        mp_failed = true;
+                    } else {
+                        mp_map.insert(s.name.clone(), mp::lines(&reports));
+                    }
+                }
+            }
+        }
+        if mp_failed {
+            return Err("multiplayer sessions failed; refusing to write golden-hashes.txt".into());
+        }
+        (sp_map, mp_map)
+    };
 
     let (_, _, sp_keys_after, mp_keys_after) = snapshot_keys(&base.repo)?;
     if sp_keys_before != sp_keys_after || mp_keys_before != mp_keys_after {
         return Err("session definitions or input files changed during golden record; refusing to write golden-hashes.txt".into());
     }
 
-    let mut sp_by_name: BTreeMap<&str, &[String]> = BTreeMap::new();
-    for (name, r) in &sp_outcome.on_reports {
-        if sp_by_name.insert(name.as_str(), r.lines.as_slice()).is_some() {
-            return Err(format!("sp/{name}: duplicate report"));
-        }
-    }
     let mut sp_entries = Vec::with_capacity(sp_keys_before.len());
     for (name, key) in &sp_keys_before {
-        let lines = sp_by_name.get(name.as_str()).ok_or_else(|| format!("sp/{name}: missing report"))?;
+        let lines = sp_by_name.get(name).ok_or_else(|| format!("sp/{name}: missing report"))?;
         sp_entries.push((name.clone(), Entry { key: key.clone(), lines: portable_lines(lines) }));
     }
     let mut mp_entries = Vec::with_capacity(mp_keys_before.len());

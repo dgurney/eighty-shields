@@ -1,7 +1,6 @@
 //! The golden master (docs/ARCHITECTURE.md, "Testing aids") and the tools around saved
-//! games and a running game: `civ3-golden`, and the same commands in `civ3-tester`.
+//! games and a running game: `civ3-golden`.
 
-pub mod audit;
 pub mod check;
 #[cfg(unix)]
 mod gate;
@@ -11,8 +10,6 @@ pub mod heavy;
 pub mod key;
 #[cfg(unix)]
 pub mod mp;
-#[cfg(unix)]
-pub mod mutations;
 pub mod panics;
 pub mod play;
 pub mod roundtrip;
@@ -27,14 +24,13 @@ use play::{Job, LogDirs, Options};
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessions=<session>,...] [--memory] [--unset] [build dir [save dir]]
-           golden list [--audit]
-           golden audit [--verdict] [--no-cache] [--sessions=<session>,...] <build> <out>
-           golden check [--oracle=<build>] [--by-memory] [--no-scribble] [--sessions=<session>,...] [--no-build] [--keep=<dir>] [<build> | <build with overrides> <build without>...]
-           golden seeds [--seeds=<n>] [--first=<k>] [<build> | <build with overrides> <build without>...]
+           golden list
+           golden check [--oracle=<build>] [--by-memory] [--sessions=<session>,...] [--no-build] [--keep=<dir>] [<build> | <candidate> <reference>...]
+           golden seeds [--seeds=<n>] [--first=<k>] <candidate> <reference>...
            golden mp [--sessions=<session>,...] [--game=<game>:<executable>]... [--keep=<dir>] [build dir]
-           golden mp check [--oracle=<build>] [--sessions=<session>,...] [--no-build] [--no-scribble] [build dir]
+           golden mp check [--oracle=<build>] [--sessions=<session>,...] [--no-build] [<build> | <candidate> <reference>]
            golden mp list
-           golden record [--no-build] [--no-scribble] [build dir]
+           golden record [--oracle=<build>] [--no-build] [build dir]
            golden verify [--sp-only [--first-failure] | --mp-only] [--sessions=<session>,...] [--no-build] [build dir]
            golden roundtrip [--saves=<save>,...] [--no-build] [--keep=<dir>] [-v] [build dir]
            golden gate [--no-build] [--full] [<GCC build dir> <Clang build dir>]
@@ -42,7 +38,6 @@ pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessi
            golden lock --status
            golden stop [--now]
            golden resume
-       <tool> mutations <new scratch directory> [--from=PLANT] [<function> ...]
        <tool> savediff [-v] [--unset] a.SAV b.SAV
        <tool> savediff --hash [--unset] a.SAV
        <tool> savedebug [--off] save.SAV
@@ -95,7 +90,7 @@ fn absolute(p: &str) -> PathBuf {
 }
 
 fn make_dirs(logs: &LogDirs) {
-    for d in [&logs.stack_audit, &logs.heap_audit, &logs.coverage, &logs.shadow, &logs.ranges, &logs.value_dump, &logs.value_coverage].into_iter().flatten() {
+    for d in [&logs.coverage, &logs.value_dump, &logs.value_coverage].into_iter().flatten() {
         std::fs::create_dir_all(d).unwrap_or_else(|e| die(&format!("{}: {e}", d.display())));
     }
 }
@@ -181,12 +176,12 @@ fn builds_of(args: &[String]) -> Vec<PathBuf> {
     if args.is_empty() { vec![absolute("build")] } else { args.iter().map(|b| absolute(b)).collect() }
 }
 
-/// `golden check`, by a library call for `civ3-tester all`.
-pub fn check_builds(builds: &[PathBuf], only: &Option<Vec<String>>, by_memory: bool, scribble: bool, keep: Option<&Path>, repo: &Path) -> Result<bool, String> {
-    run_pairs(&check::pairs(builds)?, only, by_memory, scribble, keep, repo)
+/// Compares pairs of builds side by side on the golden master's sessions.
+pub fn check_builds(builds: &[PathBuf], only: &Option<Vec<String>>, by_memory: bool, keep: Option<&Path>, repo: &Path) -> Result<bool, String> {
+    run_pairs(&check::pairs(builds)?, only, by_memory, keep, repo)
 }
 
-fn run_pairs(pairs: &[check::Pair], only: &Option<Vec<String>>, by_memory: bool, scribble: bool, keep: Option<&Path>, repo: &Path) -> Result<bool, String> {
+fn run_pairs(pairs: &[check::Pair], only: &Option<Vec<String>>, by_memory: bool, keep: Option<&Path>, repo: &Path) -> Result<bool, String> {
     let all = sessions::load(repo)?;
     let work = Work::new();
     let mut failed = false;
@@ -203,14 +198,14 @@ fn run_pairs(pairs: &[check::Pair], only: &Option<Vec<String>>, by_memory: bool,
         if let Some(k) = &kept {
             std::fs::create_dir_all(k).map_err(|e| format!("{}: {e}", k.display()))?;
         }
-        let outcome = check::run(pair, &selected(&all, only), &o, by_memory, scribble, kept.as_deref())?;
+        let outcome = check::run(pair, &selected(&all, only), &o, by_memory, kept.as_deref())?;
         failed |= outcome.failed;
     }
     Ok(!failed)
 }
 
 fn check_cmd(argv: &[String]) -> i32 {
-    let (mut by_memory, mut build_first, mut scribble) = (false, true, true);
+    let (mut by_memory, mut build_first) = (false, true);
     let mut only = None;
     let mut oracle = None;
     let mut keep = None;
@@ -219,7 +214,6 @@ fn check_cmd(argv: &[String]) -> i32 {
         match a.as_str() {
             "--by-memory" => by_memory = true,
             "--no-build" => build_first = false,
-            "--no-scribble" => scribble = false,
             _ => {
                 if let Some(v) = a.strip_prefix("--oracle=") {
                     oracle = Some(absolute(v));
@@ -235,8 +229,6 @@ fn check_cmd(argv: &[String]) -> i32 {
             }
         }
     }
-    // The guard's fill is memory that the memory hashes cover.
-    let scribble = scribble && !by_memory;
     let builds = builds_of(&positional);
     let pairs = check::comparison_pairs(&builds, oracle.as_deref()).unwrap_or_else(|e| die(&e));
     let mut writes: Vec<&Path> = builds.iter().map(PathBuf::as_path).collect();
@@ -244,7 +236,7 @@ fn check_cmd(argv: &[String]) -> i32 {
     writes.extend(keep.as_deref());
     let lock = heavy::acquire(&format!("golden check {}", argv.join(" ")), &writes);
     let start = std::time::Instant::now();
-    let result = (if build_first { check::build_comparison(&builds, oracle.as_deref()) } else { Ok(()) }).and_then(|()| run_pairs(&pairs, &only, by_memory, scribble, keep.as_deref(), &repo_root()));
+    let result = (if build_first { check::build_comparison(&builds, oracle.as_deref()) } else { Ok(()) }).and_then(|()| run_pairs(&pairs, &only, by_memory, keep.as_deref(), &repo_root()));
     heavy::release(lock);
     eprintln!("ran in {:.1}s", start.elapsed().as_secs_f64());
     match result {
@@ -255,13 +247,12 @@ fn check_cmd(argv: &[String]) -> i32 {
 
 /// `golden mp check` on an already-loaded session list (used by `golden record`
 /// so session definitions are snapshotted before playback), returning whether
-/// all sessions matched and a map from session name to its verified `with` lines.
+/// all sessions matched and a map from session name to its verified candidate lines.
 #[cfg(unix)]
 pub(crate) fn mp_check_sessions(
     build: &Path,
-    oracle: Option<&Path>,
+    oracle: &Path,
     chosen: &[&mp::Session],
-    scribble: bool,
     repo: &Path,
 ) -> Result<(bool, std::collections::BTreeMap<String, Vec<String>>), String> {
     let work = Work::new();
@@ -269,14 +260,13 @@ pub(crate) fn mp_check_sessions(
     if let Some(g) = check::cached(build, "CIV3_DIR") {
         o.game = g.into();
     }
-    o.scribble = Some(scribble);
     let on = build.join(check::ON);
-    let off = oracle.map_or_else(|| build.join(check::OFF), |b| b.join(check::ON));
+    let off = oracle.join(check::ON);
     let mut plays = Vec::new();
     for s in chosen {
         for (tag, exes) in mp::variants(&on, &off, s.games) {
             let k = plays.len();
-            plays.push(mp::Play { session: s, exes, paired: oracle.is_some(), tag: tag.to_owned(), port: mp::port_base(k) });
+            plays.push(mp::Play { session: s, exes, paired: true, tag: tag.to_owned(), port: mp::port_base(k) });
         }
     }
     let results = mp::play_all(&plays, &o, o.jobs);
@@ -322,9 +312,8 @@ pub(crate) fn mp_check_sessions(
                 }
             }
         }
-        let variants = if oracle.is_some() { "candidate, oracle and mixed" } else { "with, without and mixed" };
         if three.iter().all(Result::is_ok) {
-            println!("{}: {variants} played", s.name);
+            println!("{}: candidate, oracle and mixed played", s.name);
         } else {
             println!("{}: FAILED", s.name);
         }
@@ -335,16 +324,8 @@ pub(crate) fn mp_check_sessions(
     Ok((same, recorded))
 }
 
-/// `golden mp check`, by a library call for `civ3-tester all`: each session played with
-/// the build's two executables in its three variants (crate::mp), compared. Prints each
-/// session's lines and what differs; false where anything does or a play failed.
 #[cfg(unix)]
-pub fn mp_check(build: &Path, only: &Option<Vec<String>>, scribble: bool, repo: &Path) -> Result<bool, String> {
-    mp_check_builds(build, None, only, scribble, repo)
-}
-
-#[cfg(unix)]
-fn mp_check_builds(build: &Path, oracle: Option<&Path>, only: &Option<Vec<String>>, scribble: bool, repo: &Path) -> Result<bool, String> {
+fn mp_check_builds(build: &Path, oracle: &Path, only: &Option<Vec<String>>, repo: &Path) -> Result<bool, String> {
     let all = mp::load(repo)?;
     let chosen: Vec<&mp::Session> = all.iter().filter(|s| only.as_ref().is_none_or(|n| n.contains(&s.name))).collect();
     if let Some(names) = only {
@@ -354,7 +335,7 @@ fn mp_check_builds(build: &Path, oracle: Option<&Path>, only: &Option<Vec<String
             }
         }
     }
-    Ok(mp_check_sessions(build, oracle, &chosen, scribble, repo)?.0)
+    Ok(mp_check_sessions(build, oracle, &chosen, repo)?.0)
 }
 
 #[cfg(unix)]
@@ -369,7 +350,7 @@ fn mp_cmd(argv: &[String]) -> i32 {
     }
     let checking = argv.first().map(String::as_str) == Some("check");
     let argv = if checking { &argv[1..] } else { argv };
-    let (mut build_first, mut scribble) = (true, true);
+    let mut build_first = true;
     let (mut only, mut keep) = (None, None);
     let mut oracle = None;
     let mut swaps: Vec<(char, PathBuf)> = Vec::new();
@@ -377,7 +358,6 @@ fn mp_cmd(argv: &[String]) -> i32 {
     for a in argv {
         match a.as_str() {
             "--no-build" => build_first = false,
-            "--no-scribble" => scribble = false,
             _ => {
                 if let Some(v) = a.strip_prefix("--oracle=") {
                     if !checking { die(USAGE); }
@@ -399,16 +379,26 @@ fn mp_cmd(argv: &[String]) -> i32 {
             }
         }
     }
-    if positional.len() > 1 { die(USAGE); }
-    let build = absolute(positional.first().map_or("build", |s| s));
+    let (build, oracle) = if checking {
+        match (oracle, positional.as_slice()) {
+            (Some(o), []) => (absolute("build"), Some(o)),
+            (Some(o), [b]) => (absolute(b), Some(o)),
+            (None, [b, o]) => (absolute(b), Some(absolute(o))),
+            _ => die("golden mp check requires --oracle=<build> [build] or <candidate> <reference>"),
+        }
+    } else {
+        if positional.len() > 1 { die(USAGE); }
+        (absolute(positional.first().map_or("build", |s| s)), None)
+    };
     let mut writes = vec![build.as_path()];
     writes.extend(oracle.as_deref());
     writes.extend(keep.as_deref());
     let lock = heavy::acquire(&format!("golden mp {}", argv.join(" ")), &writes);
     let start = std::time::Instant::now();
     let code = if checking {
-        let result = (if build_first { check::build_comparison(std::slice::from_ref(&build), oracle.as_deref()) } else { Ok(()) })
-            .and_then(|()| mp_check_builds(&build, oracle.as_deref(), &only, scribble, &repo));
+        let oracle = oracle.as_deref().unwrap();
+        let result = (if build_first { check::build_comparison(std::slice::from_ref(&build), Some(oracle)) } else { Ok(()) })
+            .and_then(|()| mp_check_builds(&build, oracle, &only, &repo));
         match result {
             Ok(same) => i32::from(!same),
             Err(e) => die(&e),
@@ -608,14 +598,16 @@ fn verify_cmd(argv: &[String]) -> i32 {
 
 #[cfg(unix)]
 fn record_cmd(argv: &[String]) -> i32 {
-    let (mut build_first, mut scribble) = (true, true);
+    let mut build_first = true;
+    let mut oracle = None;
     let mut positional = Vec::new();
     for a in argv {
         match a.as_str() {
             "--no-build" => build_first = false,
-            "--no-scribble" => scribble = false,
             _ => {
-                if a.starts_with("--") {
+                if let Some(v) = a.strip_prefix("--oracle=") {
+                    oracle = Some(absolute(v));
+                } else if a.starts_with("--") {
                     die(USAGE);
                 } else {
                     positional.push(a.clone());
@@ -623,20 +615,31 @@ fn record_cmd(argv: &[String]) -> i32 {
             }
         }
     }
-    let build = absolute(positional.first().map_or("build", |s| s));
-    if let Err(e) = check::pairs(std::slice::from_ref(&build)) {
-        die(&e);
+    if positional.len() > 1 {
+        die(USAGE);
     }
+    let build = absolute(positional.first().map_or("build", |s| s));
     let repo = repo_root();
-    let lock = heavy::acquire(&format!("golden record {}", argv.join(" ")), &[build.as_path(), repo.as_path()]);
+    let mut writes = vec![build.as_path(), repo.as_path()];
+    writes.extend(oracle.as_deref());
+    let lock = heavy::acquire(&format!("golden record {}", argv.join(" ")), &writes);
     let start = std::time::Instant::now();
-    let result = (if build_first { check::bring_up_to_date(std::slice::from_ref(&build)) } else { Ok(()) }).and_then(|()| {
+    let result = (if build_first {
+        if let Some(o) = oracle.as_deref() {
+            check::build_comparison(std::slice::from_ref(&build), Some(o))
+        } else {
+            check::build_targets(&build, &[check::ON])
+        }
+    } else {
+        Ok(())
+    })
+    .and_then(|()| {
         let work = Work::new();
         let mut o = base_options(&repo, &work.0);
         if let Some(g) = check::cached(&build, "CIV3_DIR") {
             o.game = g.into();
         }
-        verify::record(&build, scribble, &o)
+        verify::record(&build, oracle.as_deref(), &o)
     });
     heavy::release(lock);
     eprintln!("ran in {:.1}s", start.elapsed().as_secs_f64());
@@ -699,17 +702,14 @@ fn roundtrip_cmd(argv: &[String]) -> i32 {
 fn golden(argv: &[String]) -> i32 {
     match argv.first().map(String::as_str) {
         Some("list") => {
-            let all = match &argv[1..] {
-                [] => sessions::load(&repo_root()),
-                [a] if a == "--audit" => sessions::audit(&repo_root()),
-                _ => die(USAGE),
-            };
-            for s in all.unwrap_or_else(|e| die(&e)) {
+            if argv.len() != 1 {
+                die(USAGE);
+            }
+            for s in sessions::load(&repo_root()).unwrap_or_else(|e| die(&e)) {
                 println!("{}", s.list_line());
             }
             0
         }
-        Some("audit") => audit::main(&argv[1..]),
         Some("check") => check_cmd(&argv[1..]),
         Some("seeds") => seeds_cmd(&argv[1..]),
         #[cfg(unix)]
@@ -768,8 +768,6 @@ pub fn command(argv: &[String]) -> Option<i32> {
     let rest = argv.get(1..).unwrap_or(&[]);
     match argv.first().map(String::as_str)? {
         "golden" => Some(golden(rest)),
-        #[cfg(unix)]
-        "mutations" => Some(mutations::main(rest, &repo_root())),
         "stop" => Some(stop_cmd(rest)),
         "resume" if rest.is_empty() => Some(heavy::resume()),
         "savediff" => Some(savediff(rest)),

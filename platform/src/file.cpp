@@ -327,9 +327,6 @@ Transfer write(Handle h, const void* buffer, uint32_t count) {
 	platform::host::rounds::effect("file::write");
 	const auto [fd, denied] = fd_of(h, writing);
 	if (denied != Error::none) return {0, denied};
-#ifdef CIV3_SHADOW
-	vfs::changing(false);
-#endif
 	uint32_t done = 0;
 	while (done < count) {
 		const int64_t r = sys_write(fd, static_cast<const uint8_t*>(buffer) + done, count - done);
@@ -369,9 +366,6 @@ Error truncate(Handle file) {
 	platform::host::rounds::effect("file::truncate");
 	const auto [fd, denied] = fd_of(file, writing);
 	if (denied != Error::none) return denied;
-#ifdef CIV3_SHADOW
-	vfs::changing(false);
-#endif
 	const int64_t pos = sys_lseek(fd, 0, SEEK_CUR);
 	if (pos < 0 || !sys_truncate(fd, pos)) return from_errno(errno);
 	return Error::none;
@@ -566,9 +560,6 @@ Transfer write_at(Handle file, uint64_t offset, const uint8_t* buffer, uint32_t 
 	platform::host::rounds::effect("file::write_at");
 	const auto [fd, denied] = fd_of(file, writing);
 	if (denied != Error::none) return {0, denied};
-#ifdef CIV3_SHADOW
-	vfs::changing(false);
-#endif
 	uint32_t done = 0;
 	while (done < count) {
 		const int64_t r = sys_pwrite(fd, buffer + done, count - done, static_cast<int64_t>(offset + done));
@@ -599,30 +590,5 @@ std::vector<std::pair<Handle, int>> descriptors() {
 	return out;
 }
 
-#ifdef CIV3_SHADOW
-std::string describe() {
-	std::lock_guard lk(g_lock);
-	std::string out;
-	char b[96];
-	for (size_t i = 0; i < g_files.size(); ++i) {
-		if (g_files[i].fd < 0) continue;
-		const Handle h = kBase + 4 * static_cast<Handle>(i);
-		// A stream's position is stream::describe()'s.
-		if (g_files[i].stream) std::snprintf(b, sizeof b, "file %08x access %u stream\n", h, g_files[i].access);
-		else
-			std::snprintf(b, sizeof b, "file %08x access %u at %lld\n", h, g_files[i].access,
-			              static_cast<long long>(sys_lseek(g_files[i].fd, 0, SEEK_CUR)));
-		out += b;
-	}
-	for (size_t i = 0; i < g_searches.size(); ++i) {
-		if (!g_searches[i]) continue;
-		std::snprintf(b, sizeof b, "search %08x at %zu of", kSearchBase + 4 * static_cast<Search>(i), g_searches[i]->next);
-		out += b;
-		for (const Entry& e : g_searches[i]->entries) out += " " + e.name;
-		out += "\n";
-	}
-	return out;
-}
-#endif
 
 } // namespace platform::file

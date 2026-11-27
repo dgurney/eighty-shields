@@ -63,7 +63,7 @@ pub(crate) fn connect(path: &str, timeout: f64) -> std::io::Result<UnixStream> {
     }
 }
 
-pub const USAGE: &str = "usage: civ3-tester control [-s SOCKET] [-t SECONDS] [--connect-timeout SECONDS] [step...]
+pub const USAGE: &str = "usage: civ3-golden control [-s SOCKET] [-t SECONDS] [--connect-timeout SECONDS] [step...]
   The socket defaults to $CIV3R_CONTROL, the step's time limit to 300 s, the wait for the socket to 30 s. Steps are read from standard input, one per line, if none is given.";
 
 pub fn main(argv: &[String]) -> i32 {

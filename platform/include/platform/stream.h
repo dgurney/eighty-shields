@@ -11,9 +11,6 @@
 #include "platform/file.h"
 
 #include <cstdint>
-#ifdef CIV3_SHADOW
-#include <string>
-#endif
 
 namespace platform::stream {
 
@@ -70,13 +67,5 @@ bool error(const Stream& s);
 // Ends the end of the stream and its failure.
 void clear(Stream& s);
 
-#ifdef CIV3_SHADOW
-// What the shadow check's two runs must leave alike of the open streams, a
-// line each: its file's handle, its position in the file's bytes, its end
-// and failure, a Ctrl-Z met and the bytes given back. Not where the host
-// C library has read the file to, which depends on how the stream was read,
-// not on what was read.
-std::string describe();
-#endif
 
 } // namespace platform::stream

@@ -1,4 +1,0 @@
-# Uses of the guest machine in each file of hand-written code outside the backing
-# directory (civ3/include/civ3/guest/), which tools/tests/guest_boundary.cpp holds
-# them to. Lower a line as an area leaves guest memory (guest_boundary_test
-# <repository> --write); never raise one.

@@ -38,12 +38,11 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 # Installation data for gameplay, rule tests, packaging and PGO training.
-# The compiler takes the module interfaces from src/bindings.
+# Building Civ3Remaster itself needs no game files.
 set(CIV3_DIR "${CMAKE_SOURCE_DIR}/game_gog" CACHE PATH "Civilization III Complete install directory")
 
 # Network peers compare the source inputs key, independent of the build
-# directory and host. The supported GOG image identities come from the
-# module bindings. The loader checks the images when it opens them.
+# directory and host.
 find_program(CIV3_IDENTITY_BASH bash HINTS "$ENV{ProgramFiles}/Git/bin")
 mark_as_advanced(CIV3_IDENTITY_BASH)
 # A build directory in the source tree that git doesn't ignore is part of the
@@ -437,8 +436,8 @@ target_include_directories(platform_host PUBLIC platform/include)
 target_compile_options(platform_host PRIVATE ${CIV3_WARNINGS})
 target_link_libraries(platform_host PUBLIC Threads::Threads)
 
-# The platform under the HLE and the hand-written code: the file system on
-# the host's files and the INI files on it (platform/include/platform/).
+# The platform layer: the file system, INI files, windowing, audio, video,
+# fonts, and networking (platform/include/platform/).
 file(GLOB PLATFORM_SOURCES CONFIGURE_DEPENDS platform/src/*.cpp)
 if(NOT CIV3_DEBUG_OVERLAY)
 	list(REMOVE_ITEM PLATFORM_SOURCES ${CMAKE_SOURCE_DIR}/platform/src/overlay.cpp)
@@ -453,7 +452,7 @@ endif()
 target_include_directories(platform PUBLIC platform/include)
 target_link_libraries(platform PUBLIC platform_host SDL3::SDL3 PRIVATE miniaudio ffmpeg Freetype::Freetype Threads::Threads enet)
 # The build's identity (net_identity.h), written by a step of every build.
-target_include_directories(platform PRIVATE "${CMAKE_BINARY_DIR}/generated" "${bindings}")
+target_include_directories(platform PRIVATE "${CMAKE_BINARY_DIR}/generated")
 add_dependencies(platform build_identity)
 target_compile_options(platform PRIVATE ${CIV3_WARNINGS})
 
@@ -470,9 +469,8 @@ function(game_executable name)
 		target_sources(${name} PRIVATE src/win32/civ3remaster.manifest)
 	endif()
 	target_link_libraries(${name} PRIVATE platform miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype)
-	target_include_directories(${name} PRIVATE ${interface_dir} ${bindings})
 	target_compile_options(${name} PRIVATE ${CIV3_WARNINGS})
-	# Exported symbols give trap backtraces the generated function names.
+	# Exported symbols give backtraces readable function names.
 	set_target_properties(${name} PROPERTIES ENABLE_EXPORTS ON)
 endfunction()
 game_executable(Civ3Remaster)
@@ -483,7 +481,7 @@ foreach(module civ3 jgl)
 	list(FILTER sources EXCLUDE REGEX "/${module}/(state|test)/")
 	add_library(handwritten_${module} OBJECT ${sources})
 	target_include_directories(handwritten_${module} PRIVATE civ3/include jgl/include
-		${module}/include platform/include ${interface_dir} ${bindings})
+		${module}/include platform/include)
 	target_compile_options(handwritten_${module} PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
 	target_link_libraries(Civ3Remaster PRIVATE handwritten_${module})
 endforeach()
@@ -566,12 +564,12 @@ set(CIV3_CXX_COMPILER_ID "${CMAKE_CXX_COMPILER_ID}" CACHE INTERNAL "Compiler fam
 add_executable(json_ban_test tools/tests/json_ban.cpp)
 add_test(NAME json_ban COMMAND json_ban_test "${CMAKE_SOURCE_DIR}")
 add_test(NAME json_ban_self COMMAND json_ban_test --self-test)
-add_executable(gl_raster_test hle/test/gl_raster_test.cpp platform/src/gl_raster.cpp)
+add_executable(gl_raster_test platform/test/gl_raster_test.cpp platform/src/gl_raster.cpp)
 target_include_directories(gl_raster_test PRIVATE platform/src)
 target_link_libraries(gl_raster_test PRIVATE Freetype::Freetype)
 add_test(NAME gl_raster COMMAND gl_raster_test)
-# Rule-logic unit tests (#460): run hand-written game logic headless on real
-# saves against expectations recorded from the original binary.
+# Rule-logic unit tests (#460): run game logic headless on real saves against
+# expectations recorded from the original binary.
 set(CIV3_RULE_TEST_SOURCES
 	civ3/test/rules/combat_pilot_test.cpp
 	civ3/test/rules/combat_test.cpp
@@ -598,8 +596,6 @@ target_include_directories(rule_tests PRIVATE
 	src
 	civ3/include
 	jgl/include
-	${interface_dir}
-	${bindings}
 )
 target_link_libraries(rule_tests PRIVATE
 	handwritten_civ3 handwritten_jgl
@@ -632,7 +628,6 @@ target_include_directories(jgl_keyed_test PRIVATE jgl/include)
 target_compile_options(jgl_keyed_test PRIVATE ${CIV3_WARNINGS})
 add_test(NAME jgl_keyed COMMAND jgl_keyed_test)
 add_executable(vfs_test platform/test/vfs_test.cpp)
-target_include_directories(vfs_test PRIVATE hle/test)
 target_link_libraries(vfs_test PRIVATE platform)
 if(WIN32)
 	# Its file names are UTF-8.
@@ -640,26 +635,21 @@ if(WIN32)
 endif()
 add_test(NAME vfs COMMAND vfs_test)
 add_executable(platform_file_test platform/test/file_test.cpp)
-target_include_directories(platform_file_test PRIVATE hle/test)
 target_link_libraries(platform_file_test PRIVATE platform)
 if(WIN32)
 	target_sources(platform_file_test PRIVATE src/win32/civ3remaster.manifest)
 endif()
 add_test(NAME platform_file COMMAND platform_file_test)
 add_executable(platform_stream_test platform/test/stream_test.cpp)
-target_include_directories(platform_stream_test PRIVATE hle/test)
 target_link_libraries(platform_stream_test PRIVATE platform)
 if(WIN32)
 	target_sources(platform_stream_test PRIVATE src/win32/civ3remaster.manifest)
 endif()
 add_test(NAME platform_stream COMMAND platform_stream_test)
 add_executable(ini_test platform/test/ini_test.cpp)
-target_include_directories(ini_test PRIVATE hle/test)
 target_link_libraries(ini_test PRIVATE platform)
 add_test(NAME ini COMMAND ini_test)
 add_executable(gesture_test platform/test/gesture_test.cpp)
-# Linking every platform object without the HLE catches dependencies back
-# into an import adapter, including ones hidden by static archive selection.
 target_link_libraries(gesture_test PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,platform>")
 target_compile_options(gesture_test PRIVATE ${CIV3_WARNINGS})
 add_test(NAME gesture COMMAND gesture_test)
@@ -676,7 +666,6 @@ target_include_directories(rounds_test PRIVATE platform/include)
 target_compile_options(rounds_test PRIVATE ${CIV3_WARNINGS})
 add_test(NAME rounds COMMAND rounds_test)
 add_executable(heap_test platform/test/heap_test.cpp)
-target_include_directories(heap_test PRIVATE hle/test)
 target_link_libraries(heap_test PRIVATE platform)
 add_test(NAME heap COMMAND heap_test)
 # The agents' Stop hook against made-up runs and sessions (#388), the heavy

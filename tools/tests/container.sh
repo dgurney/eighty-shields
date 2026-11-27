@@ -7,8 +7,6 @@
 #
 #   tools/tests/container.sh <arm64|amd64> image            # build the image (once)
 #   tools/tests/container.sh <arm64|amd64> rpms             # its package versions
-#   tools/tests/container.sh <arm64|amd64> guest            # guest_test (rc/guest.h's host paths)
-#   tools/tests/container.sh amd64 tester [args]            # civ3-tester [args]: its reference needs an x86-64 CPU
 #   tools/tests/container.sh <arm64|amd64> golden           # build the game, ctest, the golden master
 #   tools/tests/container.sh <arm64|amd64> verify [args]    # build the game and verify committed session hashes
 #   tools/tests/container.sh <arm64|amd64> shell
@@ -19,7 +17,7 @@
 # (CIV3_DIR, default game_gog/) is mounted read-only. QEMU_CPU picks the emulated
 # CPU (e.g. cortex-a72, which has neither LSE nor LSE2); JOBS defaults to 8.
 #
-# guest, tester and golden run under the host's lock for heavy work
+# golden and verify run under the host's lock for heavy work
 # (tools/tests/heavy.sh), taken here on the host: they wait for another heavy
 # run, and other runs wait for them. The lock isn't mounted into the
 # container, whose pids and uid aren't the host's and would be meaningless in
@@ -45,13 +43,13 @@ amd64) extra=nasm ;; # FFmpeg's x86 assembly
 *) arch= ;;
 esac
 if [[ -z $arch || -z $cmd ]]; then
-	sed -n '8,13s/^# //p' "$0" >&2
+	sed -n '8,12s/^# //p' "$0" >&2
 	exit 2
 fi
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 root=${CIV3_CONTAINER_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/civ3-container}/$arch
 case $cmd in
-guest | tester | golden | verify)
+golden | verify)
 	# Under the lock, which runs this again with the same arguments.
 	civ3r_writes=("$root")
 	source "$repo/tools/tests/heavy.sh"
@@ -80,24 +78,12 @@ fi
 
 case $cmd in
 rpms) script='rpm -qa --qf "%{NAME} %{VERSION}-%{RELEASE}\n" | sort' ;;
-guest)
-	# The flags of the CMake build (RelWithDebInfo, CMakeLists.txt), without
-	# configuring the game.
-	script='g++ -std=c++20 -O2 -g -DNDEBUG -ffp-contract=off -Wall -Wextra -Iruntime/include -Iplatform/include \
-		runtime/test/guest_test.cpp runtime/src/cpu.cpp platform/host/log.cpp -o /work/guest_test -pthread &&
-		/work/guest_test' ;;
-tester)
-	if [[ $arch != amd64 ]]; then
-		echo "the tester runs the original code on the CPU: amd64 only" >&2
-		exit 2
-	fi
-	script='cargo run --release --locked --manifest-path tools/tester/Cargo.toml -p civ3-tester -- -j "$JOBS" "$@"' ;;
 golden)
-	script='cmake -S . -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCIV3_DIR=/game &&
+	script='cmake -S . -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo &&
 		ninja -C /work/build -j "$JOBS" && ctest --test-dir /work/build --output-on-failure &&
 		tools/tests/tool.sh golden /work/build' ;;
 verify)
-	script='cmake -S . -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCIV3_DIR=/game &&
+	script='cmake -S . -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo &&
 		ninja -C /work/build -j "$JOBS" Civ3Remaster &&
 		tools/tests/tool.sh golden verify --no-build "$@" /work/build' ;;
 shell) script='exec bash' ;;
