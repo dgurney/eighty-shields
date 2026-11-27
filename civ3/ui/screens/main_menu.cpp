@@ -171,16 +171,11 @@ uint32_t civ3::ui::main_menu_draw() {
 	civ3::engine::sprite_draw(title, civ3::the_main_screen().surface(), static_cast<uint32_t>((width - title.width()) / 2), static_cast<uint32_t>((height - title.height()) / 2), civ3::Palette::none());
 	style(0x80007fff, none, 2, 2);
 
-	// "<version> - <remark>", or the version alone.
-	::civ3::version_line().bytes()[0] = 0;
-	civ3::bytes_of(::civ3::version_line()).strcpy(civ3::bytes_of(::civ3::version_text()));
-	if (::civ3::version_remark().bytes()[0].get()) {
-		::civ3::Bytes(::civ3::version_line().ptr() + length(::civ3::version_line().ptr())).strcpy(::civ3::Bytes(::civ3::source_literals::str_dash.ptr()));
-		::civ3::Bytes(::civ3::version_line().ptr() + length(::civ3::version_line().ptr())).strcpy(civ3::bytes_of(::civ3::version_remark()));
-	}
+	// "<version> - <remark>", or the version alone, plus the remaster suffix outside deterministic mode.
+	const int32_t version_len = civ3::ui::format_version_line();
 	const int32_t bottom = civ3::the_scenario().screen_height().get() - 0xd;
 	const civ3::DrawingFont small = font(0xc, 0);
-	civ3::engine::surface_draw_text_at(civ3::the_main_screen().surface(), small, ::civ3::version_line().ptr(), 1, static_cast<uint32_t>(bottom), static_cast<int32_t>(length(::civ3::version_line().ptr())));
+	civ3::engine::surface_draw_text_at(civ3::the_main_screen().surface(), small, ::civ3::version_line().ptr(), 1, static_cast<uint32_t>(bottom), version_len);
 	style(0x80007fff, none, 2, 2);
 
 	{

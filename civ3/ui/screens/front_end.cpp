@@ -30,6 +30,11 @@
 #include "civ3/ui/main_menu.h"
 #include "civ3/ui/source_literals.h"
 #include "civ3/guest/override.h"
+#include "platform/version.h"
+
+#include <algorithm>
+#include <cstring>
+#include <string_view>
 
 namespace {
 namespace source_literals {
@@ -741,6 +746,31 @@ bool campaign_chosen(CampaignScreen self) {
 	return true;
 }
 
+int32_t format_version_line() {
+	char* const line = civ3::host_buffer(::civ3::version_line().ptr());
+	constexpr size_t cap = 0x100;
+	line[0] = '\0';
+	size_t len = 0;
+	const auto append = [&](std::string_view text) {
+		if (len >= cap - 1 || text.empty()) return;
+		const size_t n = std::min(text.size(), cap - 1 - len);
+		std::memcpy(line + len, text.data(), n);
+		len += n;
+		line[len] = '\0';
+	};
+	append(civ3::bytes_of(::civ3::version_text()).str());
+	if (::civ3::version_remark().bytes()[0].get()) {
+		append(civ3::Bytes(::civ3::source_literals::str_dash.ptr()).str());
+		append(civ3::bytes_of(::civ3::version_remark()).str());
+	}
+	const std::string_view suffix = platform::version::title_suffix();
+	if (!suffix.empty()) {
+		while (len > 0 && line[len - 1] == ' ') line[--len] = '\0';
+		append(suffix);
+	}
+	return static_cast<int32_t>(len);
+}
+
 int32_t game_start(uint8_t quick) {
 	civ3::storage_t<int32_t[5]> result_storage{};
 	civ3::storage_t<int32_t[5]> result_value{};
@@ -821,16 +851,11 @@ int32_t game_start(uint8_t quick) {
 		// SurfaceFormat).
 		const auto style = [&](uint32_t colour) { civ3::engine::surface_set_style0(surface, colour, none, 2, 2); };
 		style(0x80007fff);
-		::civ3::version_line().bytes()[0] = 0;
-		civ3::bytes_of(::civ3::version_line()).strcpy(civ3::bytes_of(::civ3::version_text()));
-		if (::civ3::version_remark().bytes()[0].get()) {
-			::civ3::Bytes(::civ3::version_line().ptr() + static_cast<uint32_t>(civ3::bytes_of(::civ3::version_line()).str().size())).strcpy(::civ3::Bytes(::civ3::source_literals::str_dash.ptr()));
-			::civ3::Bytes(::civ3::version_line().ptr() + static_cast<uint32_t>(civ3::bytes_of(::civ3::version_line()).str().size())).strcpy(civ3::bytes_of(::civ3::version_remark()));
-		}
 		{
+			const int32_t version_len = format_version_line();
 			const int32_t y = screen_h() - 0xd;
 			const DrawingFont font = civ3::engine::font_table_get(font_table(), 0xc, 0);
-			civ3::engine::surface_draw_text_at(surface, font, ::civ3::version_line().ptr(), 1, static_cast<uint32_t>(y), civ3::bytes_of(::civ3::version_line()).str().size());
+			civ3::engine::surface_draw_text_at(surface, font, ::civ3::version_line().ptr(), 1, static_cast<uint32_t>(y), version_len);
 		}
 		style(0x80007fff);
 		{

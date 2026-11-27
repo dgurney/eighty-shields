@@ -113,6 +113,10 @@ namespace ui {
 // file (campaign_path, at its 0x1aa8) opens for reading.
 bool campaign_chosen(CampaignScreen self);
 
+// Formats version_line as "<version>[ - <remark>][ (remaster <commit>)]" and
+// returns its length.
+int32_t format_version_line();
+
 // The main menu (0x0054f5d0), from the start of the game: the
 // volumes from the preferences, the version and its remark (Text\version.txt),
 // the labels; then until a game starts or the game quits: the title drawn

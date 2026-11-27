@@ -1,0 +1,6 @@
+// Short git commit hash of the source tree (cmake/BuildVersion.cmake).
+#pragma once
+
+namespace platform::version::detail {
+inline constexpr char commit_hash[] = "@civ3_git_commit@";
+} // namespace platform::version::detail

@@ -67,6 +67,14 @@ add_custom_target(build_identity
 	BYPRODUCTS "${CIV3_IDENTITY_HEADER}"
 	COMMENT "The build's identity"
 	VERBATIM)
+set(CIV3_VERSION_HEADER "${CMAKE_BINARY_DIR}/generated/build_version.h")
+add_custom_target(build_version
+	COMMAND "${CMAKE_COMMAND}" "-DGIT=${CIV3_IDENTITY_GIT}" "-DSOURCE=${CMAKE_SOURCE_DIR}"
+		"-DTEMPLATE=${CMAKE_SOURCE_DIR}/platform/src/core/build_version.h.in" "-DOUT=${CIV3_VERSION_HEADER}"
+		-P "${CMAKE_SOURCE_DIR}/cmake/BuildVersion.cmake"
+	BYPRODUCTS "${CIV3_VERSION_HEADER}"
+	COMMENT "The build's version"
+	VERBATIM)
 
 # What builds share, in the user's cache: FFmpeg (cmake/FFmpeg.cmake), kept
 # by what it is made from, so that other build directories and checkouts take
@@ -448,9 +456,10 @@ if(IOS)
 endif()
 target_include_directories(platform PUBLIC platform/include PRIVATE platform/src)
 target_link_libraries(platform PUBLIC platform_host SDL3::SDL3 PRIVATE miniaudio ffmpeg Freetype::Freetype Threads::Threads enet)
-# The build's identity (net_identity.h), written by a step of every build.
+# The build's identity (net_identity.h) and commit hash (build_version.h),
+# written by a step of every build.
 target_include_directories(platform PRIVATE "${CMAKE_BINARY_DIR}/generated")
-add_dependencies(platform build_identity)
+add_dependencies(platform build_identity build_version)
 target_compile_options(platform PRIVATE ${CIV3_WARNINGS})
 
 if(CIV3_DEBUG_OVERLAY)
@@ -661,6 +670,17 @@ add_test(NAME rounds COMMAND rounds_test)
 add_executable(heap_test platform/test/heap_test.cpp)
 target_link_libraries(heap_test PRIVATE platform)
 add_test(NAME heap COMMAND heap_test)
+add_executable(version_test platform/test/version_test.cpp)
+target_link_libraries(version_test PRIVATE platform)
+target_compile_options(version_test PRIVATE ${CIV3_WARNINGS})
+add_test(NAME version COMMAND version_test)
+set_tests_properties(version PROPERTIES ENVIRONMENT "CIV3R_DETERMINISTIC=0")
+add_test(NAME version_deterministic COMMAND version_test)
+set_tests_properties(version_deterministic PROPERTIES ENVIRONMENT "CIV3R_DETERMINISTIC=1")
+add_test(NAME build_version COMMAND ${CMAKE_COMMAND}
+	"-DGIT=${CIV3_IDENTITY_GIT}" "-DSCRIPT=${CMAKE_SOURCE_DIR}/cmake/BuildVersion.cmake"
+	"-DTEMPLATE=${CMAKE_SOURCE_DIR}/platform/src/core/build_version.h.in"
+	-P "${CMAKE_SOURCE_DIR}/tools/tests/build_version_test.cmake")
 # The agents' Stop hook against made-up runs and sessions (#388), the heavy
 # lock's watchdog, disk floor and drain on a lock of their own (#389), and the
 # git hooks, the gate's key and the agents' Bash hook on repositories of their
