@@ -12,6 +12,7 @@
 
 use crate::save;
 use crate::sessions::Session;
+use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
@@ -158,6 +159,10 @@ pub(crate) fn guest_fault(log: &str) -> Option<&str> {
             message.starts_with("guest access violation at guest address "))
 }
 
+pub(crate) fn fault_signal(signal: i32) -> bool {
+    matches!(signal, libc::SIGABRT | libc::SIGBUS | libc::SIGFPE | libc::SIGILL | libc::SIGSEGV)
+}
+
 fn with_guest_fault(log: &str, report: String) -> String {
     match guest_fault(log) {
         Some(fault) => format!("game fault: {fault}\n{report}"),
@@ -273,7 +278,12 @@ pub fn session(exe: &Path, s: &Session, o: &Options, dir: &Path) -> Result<Repor
     let (status, text, overlay) = launch(exe, s, o, dir, None, 1)?;
     if !status.success() {
         let report = format!("{}\n{}: the game failed", tail(&text), s.name);
-        return Ok(Report { lines: Vec::new(), error: Some(with_guest_fault(&text, report)) });
+        let report = if let Some(signal) = status.signal().filter(|&s| fault_signal(s)) {
+            format!("game fault: native signal {signal}\n{report}")
+        } else {
+            with_guest_fault(&text, report)
+        };
+        return Ok(Report { lines: Vec::new(), error: Some(report) });
     }
     report(s, o, &overlay, &text)
 }
@@ -512,8 +522,15 @@ fn prefix_group(jobs: &[Job], unit: &Unit) -> Result<Option<Vec<Report>>, String
         let j = &jobs[*k];
         let log = std::fs::read_to_string(dir.join("branch.log")).unwrap_or_default();
         let code = std::fs::read_to_string(dir.join("branch.log.status")).unwrap_or_default();
-        let mut r = if code.split_whitespace().next() == Some("0") {
+        let exit = code.split_whitespace().next().and_then(|s| s.parse::<i32>().ok());
+        let mut r = if exit == Some(0) {
             report(j.session, j.options, &dir.join("overlay"), &format!("{prefix}{log}"))?
+        } else if exit.is_some_and(|code| fault_signal(code - 128)) {
+            // A prefix status encodes signals as 128 + signo, which can also
+            // be a normal exit code. A fresh process supplies the wait status.
+            let fresh = dir.join("signal");
+            std::fs::create_dir(&fresh).map_err(|e| e.to_string())?;
+            session(j.exe, j.session, j.options, &fresh)?
         } else {
             let report = format!("{}\n{}\nprefix branch {} failed", tail(&prefix), tail(&log), j.session.name);
             Report { lines: Vec::new(), error: Some(with_guest_fault(&log, report)) }

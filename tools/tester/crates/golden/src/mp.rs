@@ -19,7 +19,8 @@
 
 use crate::control::{Lines, Read1, connect};
 use crate::heavy;
-use crate::play::{Options, Report, guest_fault};
+use crate::play::{Options, Report, fault_signal, guest_fault};
+use std::os::unix::process::ExitStatusExt;
 use crate::save;
 use crate::sessions;
 use std::os::unix::net::SocketAddr;
@@ -495,11 +496,17 @@ pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
             }
         }
     }
-    for game in &mut games {
+    let mut fault = None;
+    for (g, game) in games.iter_mut().enumerate() {
         let end = Instant::now() + Duration::from_secs(30);
         loop {
             match game.child.try_wait() {
-                Ok(Some(_)) => break,
+                Ok(Some(status)) => {
+                    if let Some(signal) = status.signal().filter(|&s| fault_signal(s)) {
+                        fault.get_or_insert((g, signal));
+                    }
+                    break;
+                }
                 Ok(None) if Instant::now() < end => std::thread::sleep(Duration::from_millis(20)),
                 _ => {
                     let _ = game.child.kill();
@@ -512,6 +519,9 @@ pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
         unsafe { libc::kill(-(game.child.id() as i32), libc::SIGKILL) };
     }
     let _ = std::fs::remove_dir_all(&socks);
+    if let Some((g, signal)) = fault {
+        return Err(format!("game fault: native signal {signal} in game {}\n{}", letter(g), result.err().unwrap_or_default()));
+    }
     if let Err(error) = result {
         for game in &games {
             if let Ok(log) = std::fs::read(&game.log) {

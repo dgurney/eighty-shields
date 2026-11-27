@@ -141,8 +141,10 @@ The first failing group in the batch's sorted order is the verdict.
 Single-player verification shares fixture prefixes across the selected
 sessions and stops starting replay work on the first hash mismatch. Started
 replays finish. Multiplayer verification stops between batches.
-A replay also catches the mutation if both attempts report the same guest
-fault or the same unexpected outputs from a completed game. An incomplete
+A replay also catches the mutation if both attempts report the same game
+fault or the same unexpected outputs from a completed game. A rule group or
+replay that crashes on native code must reproduce the fatal signal. Timeouts
+and processes killed by the harness are excluded. An incomplete
 rule group or replay batch leaves the other checks eligible to catch the
 mutation. A timeout or other runner error leaves the plant unmeasured if no
 check catches it. A save round trip counts when the comparison reports a

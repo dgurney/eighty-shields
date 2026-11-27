@@ -7,6 +7,7 @@ use plants::{Code, PLANTS, Plant};
 use crate::{heavy, mp, sessions, usage};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs::{self, File};
+use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -84,15 +85,15 @@ fn snapshot(repo: &Path, src: &Path) -> Result<String, String> {
     Ok(head.to_owned())
 }
 
-fn log_run(mut cmd: Command, log: &Path, limit: Option<Duration>) -> Result<i32, String> {
+fn log_run(cmd: &mut Command, log: &Path, limit: Option<Duration>) -> Result<i32, String> {
     let file = File::create(log).map_err(|e| format!("{}: {e}", log.display()))?;
     let stderr = file.try_clone().map_err(|e| e.to_string())?;
     cmd.stdout(file).stderr(stderr);
-    let (status, timed_out) = usage::status(&mut cmd, "mutation", limit).map_err(|e| format!("{cmd:?}: {e}"))?;
+    let (status, timed_out) = usage::status(cmd, "mutation", limit).map_err(|e| format!("{cmd:?}: {e}"))?;
     if timed_out {
         return Ok(124);
     }
-    Ok(status.code().unwrap_or(128))
+    Ok(status.code().unwrap_or_else(|| -status.signal().unwrap_or(0)))
 }
 
 struct Patch {
@@ -142,7 +143,7 @@ impl Run {
         let mut ninja = Command::new("cmake");
         ninja.arg("--build").arg(&self.build).arg("--parallel").arg(heavy::jobs().to_string())
             .args(["--target", "Civ3Remaster", "rule_tests"]);
-        Ok(log_run(ninja, log, None)? == 0)
+        Ok(log_run(&mut ninja, log, None)? == 0)
     }
 
     fn rules(&self, args: &[&str], log: &Path, counts: Option<&Path>) -> Result<bool, String> {
@@ -155,9 +156,15 @@ impl Run {
             cmd.env_remove("CIV3R_COVERAGE");
         }
         // CTest gives each rule group ten minutes.
-        let status = log_run(cmd, log, Some(Duration::from_secs(600)))?;
+        let status = log_run(&mut cmd, log, Some(Duration::from_secs(600)))?;
         if status == 0 {
             return Ok(true);
+        }
+        if crate::play::fault_signal(-status) {
+            let retry = log.with_extension("retry.log");
+            if log_run(&mut cmd, &retry, Some(Duration::from_secs(600)))? == status {
+                return Ok(false);
+            }
         }
         let trace = fs::read_to_string(log).map_err(|e| format!("{}: {e}", log.display()))?;
         if status == 1 && rule_cases_failed(&trace) {
@@ -192,7 +199,7 @@ impl Run {
         if let Some(counts) = counts {
             cmd.env("COVERAGE_DIR", counts);
         }
-        match log_run(cmd, log, None)? {
+        match log_run(&mut cmd, log, None)? {
             0 => Ok(true),
             1 => Ok(false),
             rc => Err(format!("golden {kind} exited {rc}, see {}", log.display())),
@@ -241,6 +248,26 @@ impl Run {
         incomplete.map_or(Ok(None), Err)
     }
 
+    fn check_groups(&self, groups: &[&String], log: &Path, incomplete: &mut Option<String>) -> Option<String> {
+        for batch in groups.chunks(heavy::jobs()) {
+            heavy::stop_if_draining("mutation rule tests");
+            let results = std::thread::scope(|scope| {
+                let workers: Vec<_> = batch.iter().map(|&group| scope.spawn(move || {
+                    let result = self.rules(&["--group", group], &log.join(format!("rules-{group}.log")), None);
+                    (group, result)
+                })).collect();
+                workers.into_iter().map(|worker| worker.join().expect("rule test runner panicked")).collect::<Vec<_>>()
+            });
+            for (group, result) in results {
+                let result = result.map(|passed| (!passed).then(|| format!("rule/{group}")));
+                if let Some(verdict) = observe_check(result, incomplete) {
+                    return Some(verdict);
+                }
+            }
+        }
+        None
+    }
+
     fn check(&self, log: &Path, plant: &Plant, affected: &BTreeSet<&str>, selected: &Targets) -> Result<String, String> {
         fs::create_dir(log).map_err(|e| format!("{}: {e}", log.display()))?;
         if !self.build(&log.join("build.log"))? {
@@ -248,14 +275,16 @@ impl Run {
         }
         let mut incomplete = None;
         if !plant.fails {
-            let result = self.rules(&[], &log.join("rules.log"), None)
-                .map(|passed| (!passed).then(|| "rule test".into()));
-            if let Some(verdict) = observe_check(result, &mut incomplete) {
+            let groups: Vec<_> = selected.registrations.keys().collect();
+            if let Some(verdict) = self.check_groups(&groups, log, &mut incomplete) {
                 return Ok(verdict);
             }
-            let result = self.check_sessions(&[], &log.join("sessions.log"));
-            if let Some(session) = observe_check(result, &mut incomplete) {
-                return Ok(session);
+            for kind in ["sp", "mp"] {
+                let filters = [format!("--{kind}-only")];
+                let result = self.check_sessions(&filters, &log.join(format!("sessions-{kind}.log")));
+                if let Some(session) = observe_check(result, &mut incomplete) {
+                    return Ok(session);
+                }
             }
         } else {
             // Check cases registered for the named function before loading
@@ -291,21 +320,8 @@ impl Run {
 
             let groups: BTreeSet<_> = affected.iter().flat_map(|name| selected.rules.get(*name).into_iter().flatten()).collect();
             let groups: Vec<_> = groups.into_iter().collect();
-            for batch in groups.chunks(heavy::jobs()) {
-                heavy::stop_if_draining("mutation rule tests");
-                let results = std::thread::scope(|scope| {
-                    let workers: Vec<_> = batch.iter().map(|&group| scope.spawn(move || {
-                        let result = self.rules(&["--group", group], &log.join(format!("rules-{group}.log")), None);
-                        (group, result)
-                    })).collect();
-                    workers.into_iter().map(|worker| worker.join().expect("rule test runner panicked")).collect::<Vec<_>>()
-                });
-                for (group, result) in results {
-                    let result = result.map(|passed| (!passed).then(|| format!("rule/{group}")));
-                    if let Some(verdict) = observe_check(result, &mut incomplete) {
-                        return Ok(verdict);
-                    }
-                }
+            if let Some(verdict) = self.check_groups(&groups, log, &mut incomplete) {
+                return Ok(verdict);
             }
 
             let mut ordered: Vec<_> = affected.iter().flat_map(|name| selected.sessions.get(*name).into_iter().flatten())
@@ -407,7 +423,7 @@ fn measure(repo: &Path, work: &Path, first: usize, functions: &[String]) -> Resu
         .args(["-G", "Ninja", "-DCMAKE_BUILD_TYPE=RelWithDebInfo", "-DCIV3_WERROR=OFF",
             "-DCIV3_COVERAGE=ON", "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG", "-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG"])
         .arg(format!("-DCIV3_DIR={}", run.game.display()));
-    if log_run(cmake, &work.join("configure.log"), None)? != 0 ||
+    if log_run(&mut cmake, &work.join("configure.log"), None)? != 0 ||
         !run.build(&work.join("baseline-build.log"))? ||
         !run.golden("verify", &["--sp-only".into()], &work.join("baseline-sp.log"), Some(&sp))? ||
         !run.golden("verify", &["--mp-only".into()], &work.join("baseline-mp.log"), Some(&mp))? ||
