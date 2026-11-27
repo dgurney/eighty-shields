@@ -37,7 +37,7 @@ pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessi
            golden record [--no-build] [--no-scribble] [build dir]
            golden verify [--sp-only [--first-failure] | --mp-only] [--sessions=<session>,...] [--no-build] [build dir]
            golden roundtrip [--saves=<save>,...] [--no-build] [--keep=<dir>] [-v] [build dir]
-           golden gate [--no-build] [<GCC build dir> <Clang build dir>]
+           golden gate [--no-build] [--full] [<GCC build dir> <Clang build dir>]
            golden lock [--writes <dir>]... <what> -- <command>...
            golden lock --status
            golden stop [--now]

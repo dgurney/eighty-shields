@@ -88,15 +88,23 @@ while editing goes on, is `AGENTS.md`, "Checkpoints"; a verified checkpoint
 ### The gate with committed expectations
 
 ```sh
-tools/tests/tool.sh golden gate [--no-build] [<GCC build> <Clang build>]
+tools/tests/tool.sh golden gate [--no-build] [--full] [<GCC build> <Clang build>]
 ```
 
-The command builds with GCC and Clang, runs ctest excluding the
-`original_reference` label, checks the committed hashes of the single-player
-and multiplayer sessions, and round-trips every save. It takes the heavy lock
-once and prints the time for each phase and a final `PASS in` or `FAIL in`.
-The default build directories are `build` and `build-clang`. The command
-configures either one if absent and checks the compiler family for both.
+The command builds with GCC and Clang, runs ctest, checks the committed hashes
+of the 132 single-player and 35 multiplayer sessions, round-trips every save,
+and runs the sanitizer builds (`<Clang build>-address-undefined` and, on Linux,
+`<Clang build>-memory`). It takes the heavy lock once and prints the time for
+each phase and a final `PASS in` or `FAIL in`. The default build directories
+are `build` and `build-clang`. The command configures absent directories,
+checks the compiler family and `CIV3_SANITIZER` setting for each build, and
+runs `ctest` and the curated 14-session sanitizer subset (9 SP and 5 MP:
+`mode_refresh`, `benchmark`, `newgame`, `telepads`, `advisors`, `wondermovie`,
+`savedialog`, `victory`, `scenario`, `lan`, `directip`, `refused`, where
+`newgame` and `scenario` select both SP and MP). Pass `--full` before merging
+to run all 167 sessions under Clang ASan+UBSan, Clang MSan on Linux, and GCC
+ASan+UBSan (`<GCC build>-address-undefined`) when `gcc` can link
+`-fsanitize=address,undefined` (or that build directory is already configured).
 
 This gate compares results with committed expectations. Paths that no test
 exercises and effects that none of the checks observes can escape it.
@@ -104,17 +112,36 @@ The `army_attacker_switch` combat case catches an omitted pause when the
 attacker changes. A one-millisecond change to the pause between rounds
 changes step 2 of `goldenbattle`.
 The full measurement is tracked in #466.
-It runs alongside the differential gate until #445. The existing pre-push
-hook continues to require the differential receipts. `golden gate` writes
-no receipt.
+`golden gate` writes no receipt.
 
-On the guest build, configuration still uses the recompiler for the generated
-interfaces and module tables. The game and the rule-test runner still map data
-from the installed game. `--no-build` uses the existing hand-written builds.
-The run does not invoke the x86 differential tester or use
-`Civ3RemasterWithout`. The `original_reference` tests are `report_check`,
-`report_check_jgl`, `source_literals`, `evidence`, `names_unique`, `sealed`,
-and `merge_drivers`.
+### Sanitizer builds
+
+Pass `-DCIV3_SANITIZER=<mode>` to CMake in a separate warm build directory (at
+`-O1 -g1 -DNDEBUG` so builds stay fast and stack traces stay readable):
+
+| Mode | Flags and scope | Notes |
+|---|---|---|
+| `none` (default) | Uninstrumented | Regular GCC and Clang builds |
+| `address-undefined` | `-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all` | Works with GCC and Clang; `CIV3_GAME_FLAGS` keeps `-fwrapv` and adds `-fno-sanitize=signed-integer-overflow` because game arithmetic relies on two's-complement wrap. Third-party `enet` narrows out `null,object-size,shift-base` (`protocol.c:627, 631, 1021, 1031`). |
+| `memory` | `-fsanitize=memory -fsanitize-memory-track-origins=2 -fno-omit-frame-pointer -fno-sanitize-recover=all` | Clang on Linux only. Builds and caches MSan-instrumented `libc++`/`libc++abi` (without `libunwind`, using host `libgcc_s`) via `cmake/MsanLibcxx.cmake` (override with `-DCIV3_MSAN_LIBCXX=<prefix>`), builds headless SDL3 and FreeType from source, and configures FFmpeg with `--disable-asm`. |
+
+Uninitialised-memory checking uses Clang MSan rather than Valgrind Memcheck: on
+`sp/mode_refresh`, Clang MSan ran in 3.5s vs. 131.6s under Valgrind
+`--track-origins=yes` (37.6x faster), with exact origin traces. Sanitizer
+`ctest` phases exclude `json_ban` (`-E ^json_ban$`) because regular GCC and
+Clang already run it and MSan-instrumented `std::regex` over the repository
+takes over three minutes; `json_ban_self` still runs under every sanitizer.
+
+Measured wall times on a 24-thread Ryzen 9 9900X (warm builds, `--no-build`):
+
+| Phase | Per-push (`golden gate`) | Pre-merge (`golden gate --full`) |
+|---|---|---|
+| `g++` (`ctest`, 167 sessions, 67 round-trips) | 115s | 115s |
+| `clang++` (`ctest`, 167 sessions, 67 round-trips) | 110s | 110s |
+| `clang++ address-undefined` (`ctest` + sessions) | 106s (14 sessions) | 240s (167 sessions) |
+| `clang++ memory` (`ctest` + sessions) | 166s (14 sessions) | 355s (167 sessions) |
+| Total (`golden gate` without GCC ASan+UBSan) | ~500s | ~820s |
+| `g++ address-undefined` (`ctest` + 167 sessions, when `libubsan` is present) | — | ~1,190s (281s + 910s) |
 
 ### Measuring the recorded checks with planted bugs
 
