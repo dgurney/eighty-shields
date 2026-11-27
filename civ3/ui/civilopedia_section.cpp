@@ -89,7 +89,7 @@ Civilopedia the_form(rc::Cpu& c) { return the_civilopedia(c); }
 
 // The form at 0x74 of the list, where its destructors take it, and its
 // list's part.
-constexpr uint32_t list_form_at = 0x74, list_part_at = 0x5ec;
+
 // A list box's window's slots that show and close it.
 // The rows a page shows.
 constexpr int32_t page_rows = 0xf;
@@ -164,9 +164,9 @@ void civilopedia_section_destruct(rc::Cpu& c, CivilopediaSection self) {
 	free_allowed(c, e);
 	const TaggedListBox list = self.list();
 	direct<list_box_clear>(c, self.list().box());
-	direct<tagged_list_box_destruct>(c, list.member_at<Form>(list_form_at));
-	civ3::direct<civ3::ui::list_part_destruct>(c, list.member_at<civ3::ListBoxBase>(list_part_at));
-	civ3::direct<civ3::engine::form_destruct>(c, list.member_at<civ3::Form>(list_form_at));
+	direct<tagged_list_box_destruct>(c, list.member_at<Form>(TaggedListBox::form_at));
+	civ3::direct<civ3::ui::list_part_destruct>(c, list.member_at<civ3::ListBoxBase>(TaggedListBox::part_at));
+	civ3::direct<civ3::engine::form_destruct>(c, list.member_at<civ3::Form>(TaggedListBox::form_at));
 	e.vtable() = CIV3_VTABLE(civilopedia_entry_vtable);
 }
 
@@ -195,7 +195,8 @@ void civilopedia_section_page(rc::Cpu& c, CivilopediaSection self) {
 	// The list's rectangle, where the original's frame has it; the calls go
 	// below it.
 	constexpr uint32_t depth = 0x78;
-	const UiRect rect = Frame(c).local<UiRect>(0x50);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const Civilopedia form = the_form(c);
 	const CivilopediaEntry e = self.entry();
 	const ListBox list = self.list().box();
@@ -305,8 +306,10 @@ void civilopedia_section_page(rc::Cpu& c, CivilopediaSection self) {
 // surface.
 void civilopedia_section_picture(rc::Cpu& c, CivilopediaSection self, int32_t x, int32_t y) {
 	constexpr uint32_t depth = icon_depth;
-	const Surface surface = Frame(c).local<Surface>(icon_surface_at);
-	const Sprite sprite = Frame(c).local<Sprite>(icon_sprite_at);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<Sprite> sprite_storage{};
+	const Sprite sprite = civ3::local_view<Sprite>(sprite_storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	civ3::direct_at<civ3::engine::sprite_construct>(c, depth, sprite.as<civ3::Sprite>());
 	civ3::direct_at<civ3::engine::surface_init>(c, depth, surface, 0x80, 0x80, 0, 1, 0, 0);

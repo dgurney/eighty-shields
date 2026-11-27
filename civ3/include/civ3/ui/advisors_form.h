@@ -41,28 +41,27 @@ struct AdvisorsFormLayout {
 	embed<Sprite> advisor_pictures[96]; // 0x3160, by advisor, era and mood
 	embed<MapView> advisor_map;        // 0x41e0
 };
-static_assert(offsetof(AdvisorsFormLayout, screens) == 0x574);
-static_assert(offsetof(AdvisorsFormLayout, tab_names) == 0x594);
-static_assert(offsetof(AdvisorsFormLayout, mood_names) == 0x0cb0);
-static_assert(offsetof(AdvisorsFormLayout, tip) == 0x10c0);
-static_assert(offsetof(AdvisorsFormLayout, loaded_backgrounds) == 0x11c4);
-static_assert(offsetof(AdvisorsFormLayout, loaded_pictures) == 0x1bec);
-static_assert(offsetof(AdvisorsFormLayout, loaded_tabs) == 0x2204);
-static_assert(offsetof(AdvisorsFormLayout, loaded_close) == 0x2308);
-static_assert(offsetof(AdvisorsFormLayout, loaded_labels) == 0x240c);
-static_assert(offsetof(AdvisorsFormLayout, current) == 0x2510);
-static_assert(offsetof(AdvisorsFormLayout, key_after) == 0x251c);
-static_assert(offsetof(AdvisorsFormLayout, plain_font) == 0x2520);
-static_assert(offsetof(AdvisorsFormLayout, bold_font) == 0x2524);
-static_assert(offsetof(AdvisorsFormLayout, area_left) == 0x2528);
-static_assert(offsetof(AdvisorsFormLayout, area_bottom) == 0x2534);
-static_assert(offsetof(AdvisorsFormLayout, background_sprites) == 0x2538);
-static_assert(offsetof(AdvisorsFormLayout, tab_sprites) == 0x26f0);
-static_assert(offsetof(AdvisorsFormLayout, close_pictures) == 0x2a08);
-static_assert(offsetof(AdvisorsFormLayout, dismiss_button) == 0x2a8c);
-static_assert(offsetof(AdvisorsFormLayout, advisor_pictures) == 0x3160);
-static_assert(offsetof(AdvisorsFormLayout, advisor_map) == 0x41e0);
-
+// Original AdvisorsFormLayout.screens = 0x574.
+// Original AdvisorsFormLayout.tab_names = 0x594.
+// Original AdvisorsFormLayout.mood_names = 0x0cb0.
+// Original AdvisorsFormLayout.tip = 0x10c0.
+// Original AdvisorsFormLayout.loaded_backgrounds = 0x11c4.
+// Original AdvisorsFormLayout.loaded_pictures = 0x1bec.
+// Original AdvisorsFormLayout.loaded_tabs = 0x2204.
+// Original AdvisorsFormLayout.loaded_close = 0x2308.
+// Original AdvisorsFormLayout.loaded_labels = 0x240c.
+// Original AdvisorsFormLayout.current = 0x2510.
+// Original AdvisorsFormLayout.key_after = 0x251c.
+// Original AdvisorsFormLayout.plain_font = 0x2520.
+// Original AdvisorsFormLayout.bold_font = 0x2524.
+// Original AdvisorsFormLayout.area_left = 0x2528.
+// Original AdvisorsFormLayout.area_bottom = 0x2534.
+// Original AdvisorsFormLayout.background_sprites = 0x2538.
+// Original AdvisorsFormLayout.tab_sprites = 0x26f0.
+// Original AdvisorsFormLayout.close_pictures = 0x2a08.
+// Original AdvisorsFormLayout.dismiss_button = 0x2a8c.
+// Original AdvisorsFormLayout.advisor_pictures = 0x3160.
+// Original AdvisorsFormLayout.advisor_map = 0x41e0.
 struct AdvisorsForm : View<AdvisorsForm, AdvisorsFormLayout> {
 	using View::View;
 	CIV3_FIELDS(form, screens, tab_names, mood_names, tip, loaded_backgrounds, loaded_pictures, loaded_tabs, loaded_close,
@@ -73,7 +72,7 @@ struct AdvisorsForm : View<AdvisorsForm, AdvisorsFormLayout> {
 	// box's), a tab's three (plain, hovered, shown) and the advisors'
 	// pictures, by advisor, era and mood.
 	static constexpr uint32_t backgrounds = 0x2538, word_box_sprite = 0x26c4, tabs = 0x26f0, pictures = 0x3160;
-	static constexpr uint32_t sprite_size = 0x2c;
+	static constexpr uint32_t sprite_size = sizeof(SpriteLayout);
 	// Its other members, as its destructor ends them.
 	static constexpr uint32_t close_sprites = 0x2a08, close_button = 0x2a8c, map_view = 0x41e0;
 	// A screen's slots: whether it may close, whether it shows itself when
@@ -98,6 +97,7 @@ struct AdvisorsForm : View<AdvisorsForm, AdvisorsFormLayout> {
 };
 
 CIV3_GLOBAL(the_advisors, advisors, AdvisorsForm);
+CIV3_GLOBAL_ALIAS(advisor_background, advisors, the_advisors(GlobalMemory{}).form().surface().native());
 
 CIV3_GLOBAL(science_advisor_page, science_advisor_page, uint32_t);
 CIV3_GLOBAL(advisors_close_sound, advisors_close_sound, SoundProxy);

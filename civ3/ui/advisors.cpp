@@ -6,7 +6,6 @@
 #include "civ3/image_strings.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
-#include "civ3/guest/advisor_abi.h"
 #include "civ3/guest/code.h"
 #include "civ3/engine/native/snippets.h"
 #include "civ3/engine/native/surface.h"
@@ -227,18 +226,18 @@ void read_picture(rc::Cpu& c, uint32_t depth, Surface surface, gaddr<const char>
 
 // A sprite made in a block of the heap, or none.
 Sprite new_sprite(rc::Cpu& c, uint32_t depth) {
-	const gaddr<void> block = direct_at<crt::operator_new>(c, depth, 0x2cu);
+	const gaddr<void> block = direct_at<crt::operator_new>(c, depth, Sprite::size);
 	return block ? civ3::direct_at<civ3::engine::sprite_construct>(c, depth, Sprite(c, block.as<Sprite>())) : Sprite::none(c);
 }
 
 // An array of three sprites in a block of the heap (its count before it),
 // or none.
 gaddr<Sprite> new_sprites(rc::Cpu& c, uint32_t depth) {
-	const gaddr<void> block = direct_at<crt::operator_new>(c, depth, 0x88u);
+	const gaddr<void> block = direct_at<crt::operator_new>(c, depth, 3 * Sprite::size + civ3::SpriteArray::header_size);
 	if (!block) return nullptr;
 	deref(c, block.as<int32_t>()) = 3;
-	const gaddr<Sprite> sprites = (block.as<uint8_t>() + 4).as<Sprite>();
-	direct_at<crt::eh_vector_constructor_iterator>(c, depth, sprites, 0x2cu, 3,
+	const gaddr<Sprite> sprites = (block.as<uint8_t>() + civ3::SpriteArray::header_size).as<Sprite>();
+	direct_at<crt::eh_vector_constructor_iterator>(c, depth, sprites, Sprite::size, 3,
 	                                               ::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
 	return sprites;
 }
@@ -353,10 +352,14 @@ bool foreign_advisor_word(rc::Cpu& c, AdvisorWords self, gaddr<char> text, int32
 	// pronoun's buffer, where the original's frame has them; the calls go
 	// below it.
 	constexpr uint32_t depth = 0x120;
-	const Frame frame(c);
-	const gaddr<gaddr<char>> line_at = frame.local<gaddr<char>>(0x10c).ptr();
-	const gaddr<int32_t> other_at = frame.local<int32_t>(0x108).ptr(), value_at = frame.local<int32_t>(0x104).ptr();
-	const gaddr<char> pronoun = frame.local<char[0xa]>(0x100).ptr();
+
+	civ3::storage_t<gaddr<char>> line_at_storage{};
+	const gaddr<gaddr<char>> line_at = civ3::local_view<gaddr<char>>(line_at_storage).ptr();
+	civ3::storage_t<int32_t> value_at_storage{};
+	civ3::storage_t<int32_t> other_at_storage{};
+	const gaddr<int32_t> other_at = civ3::local_view<int32_t>(other_at_storage).ptr(), value_at = civ3::local_view<int32_t>(value_at_storage).ptr();
+	civ3::storage_t<char[0xa]> pronoun_storage{};
+	const gaddr<char> pronoun = civ3::local_view<char[0xa]>(pronoun_storage).ptr();
 	const auto me = [&] { return civ3::the_main_screen(c).screen_player().get(); };
 	const auto param = [&](uint32_t index, gaddr<char> s) { civ3::direct_at<civ3::engine::text_param_string>(c, depth,
 		index, s, -1, -1); };
@@ -453,7 +456,7 @@ bool foreign_advisor_word(rc::Cpu& c, AdvisorWords self, gaddr<char> text, int32
 		return compare(player(c, me()).tech_count(), them.tech_count(), 5, 4, 3, 4, ::source_literals::str_dipl_science_more.ptr(),
 		               ::source_literals::str_dipl_science_less.ptr(), ::source_literals::str_dipl_science_equal.ptr(), true);
 	case 4: // the two cultures
-		param(0, civ3::direct_at<civ3::ui::culture_compare_text>(c, depth, advisor_abi::culture_comparison_receiver(),
+		param(0, civ3::direct_at<civ3::ui::culture_compare_text>(c, depth, civ3::culture::opinion_receiver(c).ptr(),
 			them.culture().total(), player(c, me()).culture().total()));
 		param(1, adjective(other));
 		return script(::source_literals::str_dipl_cultural.ptr());
@@ -473,7 +476,7 @@ bool foreign_advisor_word(rc::Cpu& c, AdvisorWords self, gaddr<char> text, int32
 	case 7: { // the other's culture against the player's, with the
 		      // condition's value turned over (0 and 2 swapped) and 0 unless
 		      // the player's is below three quarters of the other's
-		param(0, civ3::direct_at<civ3::ui::culture_compare_text>(c, depth, advisor_abi::culture_comparison_receiver(),
+		param(0, civ3::direct_at<civ3::ui::culture_compare_text>(c, depth, civ3::culture::opinion_receiver(c).ptr(),
 			player(c, me()).culture().total(), them.culture().total()));
 		param(1, adjective(other));
 		advisor_say_script(c, depth, ::source_literals::str_dipl_their_cultural.ptr(), text, line_at, other_at, value_at);
@@ -508,12 +511,13 @@ bool advisor_quip(rc::Cpu& c, AdvisorWords self, int32_t advisor) {
 	// The locals, where the original's frame has them: the city the
 	// military quip saw last [guess] (read before it is set, as the
 	// original does), the scripts' parse position and their conditions'
-	// results, and the time; the calls go below it.
+	// results.
 	constexpr uint32_t depth = 0x58;
-	const Frame frame(c);
-	Ptr<City> last_city = frame.local<gaddr<City>>(0x48);
-	const gaddr<gaddr<char>> line_at = frame.local<gaddr<char>>(0x40).ptr();
-	const Array<Field<uint16_t>, 8> time = frame.local<uint16_t[8]>(0x10);
+	int32_t other = 0, value = 0;
+	civ3::storage_t<gaddr<City>> last_city_storage{};
+	Ptr<City> last_city = civ3::local_view<gaddr<City>>(last_city_storage);
+	civ3::storage_t<gaddr<char>> line_at_storage{};
+	const gaddr<gaddr<char>> line_at = civ3::local_view<gaddr<char>>(line_at_storage).ptr();
 	const auto words = [&](int32_t k) { return self.words()[u32(k)].ptr(); };
 	const auto rand = [&] { return static_cast<int32_t>(civ3::direct_at<civ3::crt::rand>(c, depth)); };
 	const auto me = [&] { return civ3::the_main_screen(c).screen_player().get(); };
@@ -530,8 +534,7 @@ bool advisor_quip(rc::Cpu& c, AdvisorWords self, int32_t advisor) {
 	for (;;) {
 		switch (quip) {
 		case 1: { // asleep: between 23 and 6 o'clock
-			civ3::platform_at<platform::timer::local_time>(c, depth, time.ptr());
-			const uint16_t hour = time[4].get();
+			const int hour = platform::timer::local_time(c).fields.tm_hour;
 			if (hour >= 0x17 || hour <= 6) {
 				advisor_say_skipping(c, depth, self.ptr(), ::source_literals::str_quip_timesleep.ptr(), words(advisor));
 				said = true;
@@ -578,7 +581,7 @@ bool advisor_quip(rc::Cpu& c, AdvisorWords self, int32_t advisor) {
 				}
 			}
 			if (!said) break;
-			advisor_say_script(c, depth, ::source_literals::str_quip_militarynuke.ptr(), words(advisor), line_at, frame.local<int32_t>(0x24).ptr(), frame.local<int32_t>(0x38).ptr());
+			advisor_say_script(c, depth, ::source_literals::str_quip_militarynuke.ptr(), words(advisor), line_at, civ3::local_view<int32_t>(other).ptr(), civ3::local_view<int32_t>(value).ptr());
 			break;
 		}
 		case 5: // the domestic advisor on a city of the player's in disorder
@@ -587,24 +590,24 @@ bool advisor_quip(rc::Cpu& c, AdvisorWords self, int32_t advisor) {
 				city = cities.at_address<City>(cities.object(id));
 				if (!city || city.owner() != u32(me()) || !(city.status() & 1)) continue;
 				civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, city.name().ptr(), -1, -1);
-				advisor_say_script(c, depth, ::source_literals::str_quip_disordernews.ptr(), words(0), line_at, frame.local<int32_t>(0x20).ptr(), frame.local<int32_t>(0x34).ptr());
+				advisor_say_script(c, depth, ::source_literals::str_quip_disordernews.ptr(), words(0), line_at, civ3::local_view<int32_t>(other).ptr(), civ3::local_view<int32_t>(value).ptr());
 				said = true;
 			}
 			break;
 		case 6: // the science advisor's carrot
 			if (advisor != 5) break;
-			advisor_say_script(c, depth, ::source_literals::str_quip_carrot.ptr(), words(5), line_at, frame.local<int32_t>(0x1c).ptr(), frame.local<int32_t>(0x30).ptr());
+			advisor_say_script(c, depth, ::source_literals::str_quip_carrot.ptr(), words(5), line_at, civ3::local_view<int32_t>(other).ptr(), civ3::local_view<int32_t>(value).ptr());
 			said = true;
 			break;
 		case 7: // the trade advisor angry
 			if (advisor != 1) break;
-			advisor_say_script(c, depth, ::source_literals::str_quip_advisorangry.ptr(), words(1), line_at, frame.local<int32_t>(0x18).ptr(), frame.local<int32_t>(0x2c).ptr());
+			advisor_say_script(c, depth, ::source_literals::str_quip_advisorangry.ptr(), words(1), line_at, civ3::local_view<int32_t>(other).ptr(), civ3::local_view<int32_t>(value).ptr());
 			said = true;
 			break;
 		default: // an advisor's default, on the player's civilization
 			civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0,
 				player_civilization(c, me()).get_leader_title_text_at(c, depth), -1, -1);
-			advisor_say_script(c, depth, ::source_literals::str_quip_advisorranddef.ptr(), words(advisor), line_at, frame.local<int32_t>(0x14).ptr(), frame.local<int32_t>(0x28).ptr());
+			advisor_say_script(c, depth, ::source_literals::str_quip_advisorranddef.ptr(), words(advisor), line_at, civ3::local_view<int32_t>(other).ptr(), civ3::local_view<int32_t>(value).ptr());
 			said = true;
 			break;
 		}
@@ -615,14 +618,17 @@ bool advisor_quip(rc::Cpu& c, AdvisorWords self, int32_t advisor) {
 }
 
 void advisor_advice(rc::Cpu& c, AdvisorWords self, int32_t advisor) {
+	civ3::storage_t<gaddr<char>> line_at_storage{};
 	if (advisor == 6) return;
 	// The line's parse position and the condition's two results [guess],
 	// where the original's frame has them (the first in the argument's
 	// slot, which thiscall pops); the calls go below it.
 	constexpr uint32_t depth = 0x18;
-	const Frame frame(c);
-	const auto line_at = frame.arg<gaddr<char>>(0);
-	const auto value_at = frame.local<int32_t>(8), other_at = frame.local<int32_t>(4);
+
+	const auto line_at = civ3::local_view<gaddr<char>>(line_at_storage);
+	civ3::storage_t<int32_t> other_at_storage{};
+	civ3::storage_t<int32_t> value_at_storage{};
+	const auto value_at = civ3::local_view<int32_t>(value_at_storage), other_at = civ3::local_view<int32_t>(other_at_storage);
 	const auto word = self.words()[u32(advisor)];
 	const gaddr<char> text = word.ptr();
 	word.bytes()[0] = 0;
@@ -699,7 +705,8 @@ bool trade_advisor_show(rc::Cpu& c, Advisor self) {
 	// below it.
 	constexpr uint32_t depth = 0x238;
 	const TradeAdvisor screen = self.as<TradeAdvisor>();
-	const TextReader reader = Frame(c).local<TextReader>(0x228);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
 	civ3::direct_at<civ3::engine::text_reader_construct>(c, depth, reader);
 	civ3::direct_at<civ3::engine::text_reader_init>(c, depth, reader, 0x104);
 	read_section(c, depth, reader, ::source_literals::str_trade_advisor.ptr(), screen.labels());
@@ -717,7 +724,8 @@ bool science_advisor_show(rc::Cpu& c, Advisor self) {
 	// below it.
 	constexpr uint32_t depth = 0x238;
 	const ScienceAdvisor screen = self.as<ScienceAdvisor>();
-	const TextReader reader = Frame(c).local<TextReader>(0x228);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
 	civ3::direct_at<civ3::engine::text_reader_construct>(c, depth, reader);
 	civ3::direct_at<civ3::engine::text_reader_init>(c, depth, reader, 0x104);
 	read_section(c, depth, reader, ::source_literals::str_soren_advisor.ptr(), screen.player_texts());
@@ -747,10 +755,12 @@ bool culture_advisor_show(rc::Cpu& c, Advisor self) {
 	// The picture's surface and the text reader, where the original's frame
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x4f0;
-	const Frame frame(c);
+
 	const CultureAdvisor screen = self.as<CultureAdvisor>();
-	const Surface surface = frame.local<Surface>(0x2c4);
-	const TextReader reader = frame.local<TextReader>(0x4e0);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	civ3::direct_at<civ3::engine::text_reader_construct>(c, depth, reader);
 	civ3::direct_at<civ3::ui::map_view_redraw_tiles>(c, depth, civ3::MapView(c, screen.map().get()), 0);
@@ -799,10 +809,12 @@ bool domestic_advisor_show(rc::Cpu& c, Advisor self) {
 	// The picture's surface and the text reader, where the original's frame
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x4ec;
-	const Frame frame(c);
+
 	const DomesticAdvisor screen = self.as<DomesticAdvisor>();
-	const Surface surface = frame.local<Surface>(0x2c4);
-	const TextReader reader = frame.local<TextReader>(0x4e0);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	civ3::direct_at<civ3::engine::text_reader_construct>(c, depth, reader);
 	announce(c, depth, self, 0x15);
@@ -845,15 +857,19 @@ bool domestic_advisor_show(rc::Cpu& c, Advisor self) {
 }
 
 bool military_advisor_show(rc::Cpu& c, Advisor self) {
+	civ3::storage_t<uint8_t> allocator_storage{};
 	// The picture's surface, the text reader, and a row and its allocator's
 	// byte, where the original's frame has them; the calls go below it.
 	constexpr uint32_t depth = 0x510;
-	const Frame frame(c);
+
 	const MilitaryAdvisor military = self.as<MilitaryAdvisor>();
-	const Surface surface = frame.local<Surface>(0x2c4);
-	const TextReader reader = frame.local<TextReader>(0x4e0);
-	const UnitRow row = frame.local<UnitRow>(0x4fc);
-	const auto allocator = frame.local<uint8_t>(0x4fd);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
+	civ3::storage_t<UnitRow> row_storage{};
+	const UnitRow row = civ3::local_view<UnitRow>(row_storage);
+	const auto allocator = civ3::local_view<uint8_t>(allocator_storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	civ3::direct_at<civ3::engine::text_reader_construct>(c, depth, reader);
 	// The navigation's three arrows.
@@ -920,10 +936,12 @@ bool foreign_advisor_show(rc::Cpu& c, Advisor self) {
 	// The picture's surface and the text reader, where the original's frame
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x4fc;
-	const Frame frame(c);
+
 	const ForeignAdvisor screen = self.as<ForeignAdvisor>();
-	const Surface surface = frame.local<Surface>(0x2c4);
-	const TextReader reader = frame.local<TextReader>(0x4e0);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	civ3::direct_at<civ3::engine::text_reader_construct>(c, depth, reader);
 	// Its labels and art, unless it has them (0x37f0): the leader's

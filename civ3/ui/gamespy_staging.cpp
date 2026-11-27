@@ -1,5 +1,6 @@
 // GameSpy's staging room's object (civ3/include/civ3/ui/gamespy_staging.h).
 
+#include "platform/lifetime.h"
 #include "civ3/crt/host.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/native/edit_field.h"
@@ -51,7 +52,8 @@ GamespyStaging gamespy_staging_construct(rc::Cpu& c, GamespyStaging self) {
 	civ3::direct<civ3::engine::form_construct>(c, self.as<civ3::Form>());
 	direct<button_construct>(c, self.button());
 	civ3::direct<civ3::engine::sprite_construct>(c, self.sprite_c48());
-	for (const gaddr<Sprite> sprites : {self.sprites_c74()[0].ptr(), self.sprites_cf8()[0].ptr(), self.sprites_d7c()[0].ptr()})
+	const auto sprite_groups = std::array{self.sprites_c74()[0].ptr(), self.sprites_cf8()[0].ptr(), self.sprites_d7c()[0].ptr()};
+	for (const gaddr<Sprite> sprites : sprite_groups)
 		direct<crt::eh_vector_constructor_iterator>(c, sprites, Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_construct>(),
 		                                            ::civ3::code_of<&::civ3::engine::sprite_destruct>());
 	civ3::direct<civ3::engine::sprite_construct>(c, self.sprite_e00());
@@ -86,7 +88,8 @@ void gamespy_staging_destruct(rc::Cpu& c, GamespyStaging self) {
 	                                           ::civ3::code_of<&::civ3::ui::gamespy_picker_destruct>());
 	self.sprite_e00().vtable() = CIV3_VTABLE(sprite_vtable);
 	civ3::direct<civ3::engine::sprite_release>(c, self.sprite_e00());
-	for (const gaddr<Sprite> sprites : {self.sprites_d7c()[0].ptr(), self.sprites_cf8()[0].ptr(), self.sprites_c74()[0].ptr()})
+	const auto sprite_groups = std::array{self.sprites_d7c()[0].ptr(), self.sprites_cf8()[0].ptr(), self.sprites_c74()[0].ptr()};
+	for (const gaddr<Sprite> sprites : sprite_groups)
 		direct<crt::eh_vector_destructor_iterator>(c, sprites, Sprite::size, 3, ::civ3::code_of<&::civ3::engine::sprite_destruct>());
 	self.sprite_c48().vtable() = CIV3_VTABLE(sprite_vtable);
 	civ3::direct<civ3::engine::sprite_release>(c, self.sprite_c48());
@@ -106,7 +109,7 @@ GamespyStaging gamespy_staging_delete_from_surface(rc::Cpu& c, Surface surface, 
 
 int32_t gamespy_staging_static_initialize(rc::Cpu& c) {
 	direct<gamespy_staging_construct>(c, ::civ3::the_gamespy_staging(c));
-	return civ3::direct<civ3::crt::atexit>(c, civ3::code_of<&civ3::ui::gamespy_staging_static_destroy>());
+	return platform::lifetime::on_exit(&civ3::ui::gamespy_staging_static_destroy);
 }
 
 void gamespy_staging_static_destroy(rc::Cpu& c) {

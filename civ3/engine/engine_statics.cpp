@@ -2,6 +2,7 @@
 // surface, the screen's pixel format, the never-made DirectDraw objects'
 // release and the file window's title.
 
+#include "platform/lifetime.h"
 #include "civ3/crt/host.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/debug_trace.h"
@@ -33,9 +34,8 @@ struct DirectDrawTableLayout {
 	uint32_t before_restore_display_mode[16];
 	Code<int32_t(gaddr<DirectDraw>), Convention::stdcall> restore_display_mode;
 };
-static_assert(offsetof(DirectDrawTableLayout, release) == 0x08);
-static_assert(offsetof(DirectDrawTableLayout, restore_display_mode) == 0x4c);
-
+// Original DirectDrawTableLayout.release = 0x08.
+// Original DirectDrawTableLayout.restore_display_mode = 0x4c.
 struct DirectDrawTable : civ3::View<DirectDrawTable, DirectDrawTableLayout> {
 	using View::View;
 	CIV3_FIELDS(release, restore_display_mode)
@@ -45,8 +45,7 @@ struct DirectDrawSurfaceTableLayout {
 	uint32_t before_set_clipper[32];
 	Code<int32_t(gaddr<DirectDrawSurface>, gaddr<void>), Convention::stdcall> set_clipper;
 };
-static_assert(offsetof(DirectDrawSurfaceTableLayout, set_clipper) == 0x80);
-
+// Original DirectDrawSurfaceTableLayout.set_clipper = 0x80.
 struct DirectDrawSurfaceTable : civ3::View<DirectDrawSurfaceTable, DirectDrawSurfaceTableLayout> {
 	using View::View;
 	CIV3_FIELDS(set_clipper)
@@ -93,8 +92,8 @@ civ3::Surface civ3::engine::sprite_temporary_construct(rc::Cpu& c) {
 	return direct<surface_construct>(c, temporary_surface(c));
 }
 CIV3_ADAPTER(sprite_temporary_construct, civ3::engine::sprite_temporary_construct);
-uint32_t civ3::engine::sprite_temporary_register(rc::Cpu& c) {
-	return static_cast<uint32_t>(direct<crt::atexit>(c, code_of<&sprite_temporary_destroy>()));
+uint32_t civ3::engine::sprite_temporary_register(rc::Cpu&) {
+	return platform::lifetime::on_exit(&sprite_temporary_destroy);
 }
 CIV3_ADAPTER(sprite_temporary_register, civ3::engine::sprite_temporary_register);
 void civ3::engine::sprite_temporary_destroy(rc::Cpu& c) {

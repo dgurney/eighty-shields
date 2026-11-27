@@ -117,7 +117,7 @@ void mp_session_mouse_move(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 		changed = true;
 	};
 	if (!offline(c)) hover(self.unknown_62100(), inside(self.own_row(), x, y), true);
-	hover(self.unknown_62102(), inside(self.unknown_rects()[0], x, y) && !self.unknown_ccc(), true);
+	hover(self.unknown_62102(), inside(self.unknown_rects()[0], x, y) && !self.from_save(), true);
 	const UiRect number = self.local_number_spot(local_slot(c));
 	hover(self.unknown_62103(), inside(number, x, y), false);
 	if (civ3::direct<civ3::net::is_multiplayer_host>(c)) {
@@ -164,7 +164,7 @@ void mp_session_rules_hit(rc::Cpu& c, MpSession self, int32_t x, int32_t y, int3
 		bool editable = (setup.default_victory_conditions() != 0 && (rule & 0x1001f)) ||
 		                (setup.use_default_rules() != 0 && (rule & 0x6ffe0)) || game.game_kind() == 3;
 		if (editable && rule == 0x20000) editable = false;
-		if (the_mp_session(c).unknown_ccc()) editable = false;
+		if (the_mp_session(c).from_save()) editable = false;
 		if (row < 0 || row >= 5 || !editable) continue;
 		const int32_t top = 0x1d0 + 23 * (row % 5), bottom = top + 0x14;
 		const int32_t left = k < 9 ? 0x17e : 0x2a0, right = left + 0xfc;
@@ -258,7 +258,7 @@ uint32_t mp_session_key_down(rc::Cpu& c, MpSession self, int32_t, int32_t key) {
 	constexpr uint32_t depth = 0x14;
 	if (key == 0xd) {
 		civ3::direct_at<civ3::net::session_send_chat>(c, depth, self.as<civ3::net::MpSession>());
-	} else if (key == 0x1b && self.unknown_73f6c()[u32(local_slot(c, depth))]) {
+	} else if (key == 0x1b && self.joined()[u32(local_slot(c, depth))]) {
 		// Escape: this machine's player dropped from the session, and the
 		// screen left.
 		const uint32_t id = mp_player::record(c, local_slot(c, depth)).id();
@@ -274,8 +274,10 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 	// The messages of Launch, where the original's frame has them; the
 	// calls go below them.
 	constexpr uint32_t depth = 0x38a4;
-	const net::SetupRecordsMessage state = Frame(c).local<net::SetupRecordsMessage>(0x3858);
-	const net::MessageHead closing = Frame(c).local<net::MessageHead>(0x3888);
+	civ3::storage_t<net::SetupRecordsMessage> state_storage{};
+	const net::SetupRecordsMessage state = civ3::local_view<net::SetupRecordsMessage>(state_storage);
+	net::MessageHead::Layout closing_storage{};
+	const net::MessageHead closing = local_view<net::MessageHead>(closing_storage);
 	const auto local = [&] { return local_slot(c, depth); };
 	const auto own = [&] { return mp_player::record(c, local()); };
 	const auto label = [&](uint32_t offset) {
@@ -296,15 +298,15 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 	}
 	// The second button (0x7f0's): the names of this machine's player's
 	// leader, who hosts it.
-	if (!own().ready() && inside(self.unknown_rects()[0], x, y) && !self.unknown_ccc()) {
+	if (!own().ready() && inside(self.unknown_rects()[0], x, y) && !self.from_save()) {
 		direct_at<mp_session_name_leader>(c, depth, self, local());
 		own().kind() = mp_player::remote;
 	}
 	// The local row's mark: ready, or not, which the others are told of;
 	// not within 7 s of Launch.
 	if (!offline(c) && inside(self.own_row(), x, y)) {
-		if (self.unknown_6210d() &&
-		    civ3::platform_at<platform::timer::milliseconds>(c, depth) - static_cast<uint32_t>(self.unknown_73f48()) > 7000)
+		if (self.counting_down() &&
+		    civ3::platform_at<platform::timer::milliseconds>(c, depth) - static_cast<uint32_t>(self.countdown_began()) > 7000)
 			return;
 		const uint8_t ready = own().ready();
 		own().ready() = ready == 0;
@@ -314,8 +316,8 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 	// The local player's number: the next of a loaded game's players, or of
 	// a scenario's leaders with its civilization.
 	const UiRect number = self.local_number_spot(local());
-	if (!own().ready() && (human_leader(c) || self.unknown_ccc()) && inside(number, x, y)) {
-		if (self.unknown_ccc()) {
+	if (!own().ready() && (human_leader(c) || self.from_save()) && inside(number, x, y)) {
+		if (self.from_save()) {
 			const int32_t old = own().player();
 			own().player() = old + 1;
 			for (;;) {
@@ -340,7 +342,7 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 				select(self.civs()[u32(local() - 1)], random);
 			}
 		}
-		self.unknown_73f58()[u32(local())] = 1;
+		self.owes_record()[u32(local())] = 1;
 	}
 	if (!civ3::direct_at<civ3::net::is_multiplayer_host>(c, depth)) return;
 	// The game's name, from a popup, its spaces made underscores.
@@ -365,7 +367,7 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 		}
 	}
 	// Launch (0x188's button), where the checks pass.
-	if (inside(self.unknown_rects()[1], x, y) && !self.unknown_6210d()) {
+	if (inside(self.unknown_rects()[1], x, y) && !self.counting_down()) {
 		if (!direct_at<mp_session_check_exit>(c, depth, self, uint8_t{0}) ||
 		    !direct_at<mp_session_check_ready>(c, depth, self, uint8_t{1}) ||
 		    !direct_at<mp_session_check_turnless_ai>(c, depth, self) || !direct_at<mp_session_check_numbers>(c, depth, self) ||
@@ -380,7 +382,7 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 			// each machine's records sent, the setup closed, and the
 			// players told.
 			for (uint32_t k = 2; k <= 8; ++k) {
-				if (self.unknown_62113()[k] || (self.unknown_ccf() && self.unknown_73f6c()[k] && !self.unknown_73f9c()[k])) {
+				if (self.owes_scenario()[k] || (self.sends_scenario() && self.joined()[k] && !self.ready()[k])) {
 					const Popup popup = Popup(c, direct_at<get_popup_form>(c, depth));
 					direct_at<popup_form_set_text>(c, depth, popup, civ3::script_path(c).ptr().as<const char>(),
 					                               ::civ3::source_literals::str_mp_no_load_while_loading.ptr().as<const char>(), -1, nullptr, 0u, nullptr);
@@ -394,7 +396,7 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 			game.machine_count() = hosts;
 			direct_at<mp_session_fit_world_size>(c, depth, self);
 			civ3::direct_at<civ3::net::send_game_setup>(c, depth, self.as<civ3::net::MpSession>(), 0);
-			if (self.unknown_ccf() && human_leader(c)) {
+			if (self.sends_scenario() && human_leader(c)) {
 				// The leaders' civilizations, the original's taking the
 				// leader before the one it tests (kept).
 				const gaddr<biq::Leader> leaders = civ3::the_scenario(c).leaders().get();
@@ -427,8 +429,8 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 					civ3::temp_str(c).ptr(), black);
 				self.redraw() = 1;
 			}
-			self.unknown_6210d() = 1;
-			self.unknown_73f48() = static_cast<int32_t>(civ3::platform_at<platform::timer::milliseconds>(c, depth));
+			self.counting_down() = 1;
+			self.countdown_began() = static_cast<int32_t>(civ3::platform_at<platform::timer::milliseconds>(c, depth));
 		} else {
 			// A hotseat or e-mail game starts at once.
 			if (game.game_kind() == 3) game.ocean_coverage() = 4;
@@ -449,14 +451,14 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 	// records (the default rules have none) takes it from their null array:
 	// the original's first click on such a row's strip faults at the new
 	// number times 0x6c less 0x14 (0x0048d0f2), a bug kept.
-	if (!self.unknown_ccc() && !human_leader(c) && !offline(c)) return;
+	if (!self.from_save() && !human_leader(c) && !offline(c)) return;
 	if (own().ready()) return;
 	for (int32_t k = 0; k < 8; ++k) {
 		const mp_player::Record r = mp_player::record(c, k + 1);
 		const int32_t kind = r.kind();
 		const UiRect spot = self.number_spots()[u32(k)];
 		if ((kind != mp_player::ai && kind != mp_player::person) || !inside(spot, x, y)) continue;
-		if (!self.unknown_ccc()) {
+		if (!self.from_save()) {
 			if (r.player() >= player_limit(c)) r.player() = 0;
 			r.player() += 1;
 		} else {
@@ -472,7 +474,7 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 				if (p + 1 == 32) r.player() = 1;
 			}
 		}
-		const int32_t civ = self.unknown_ccc() ? player(c, u32(r.player())).race().get()
+		const int32_t civ = self.from_save() ? player(c, u32(r.player())).race().get()
 		                                       : civ3::the_scenario(c).leaders()[u32(r.player() - 1)]
 		                                             .civ()
 		                                             .get();
@@ -483,7 +485,7 @@ void mp_session_left_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 			r.civ() = random;
 			select(self.civs()[u32(k)], random);
 		}
-		self.unknown_73f58()[u32(k + 1)] = 1;
+		self.owes_record()[u32(k + 1)] = 1;
 	}
 }
 
@@ -496,13 +498,13 @@ void mp_session_right_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 	// The local player's number back by one: the previous of a loaded
 	// game's players, or of a scenario's leaders with its civilization.
 	const UiRect number = self.local_number_spot(local());
-	if (!own().ready() && (human_leader(c) || self.unknown_ccc()) && inside(number, x, y)) {
+	if (!own().ready() && (human_leader(c) || self.from_save()) && inside(number, x, y)) {
 		const int32_t old = own().player();
 		if (old > 1) own().player() = old - 1;
-		else if (self.unknown_ccc()) own().player() = 31;
+		else if (self.from_save()) own().player() = 31;
 		else own().player() = player_limit(c);
 		bool done = true;
-		if (self.unknown_ccc()) {
+		if (self.from_save()) {
 			for (;;) {
 				const Player p = player(c, u32(own().player()));
 				if ((in_game & (1u << (static_cast<uint32_t>(p.id()) & 31))) && player(c, u32(own().player())).id() != 0) {
@@ -527,10 +529,10 @@ void mp_session_right_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 			}
 		}
 		if (!done) return;
-		self.unknown_73f58()[u32(local())] = 1;
+		self.owes_record()[u32(local())] = 1;
 	}
 	if (!civ3::direct<civ3::net::is_multiplayer_host>(c)) return;
-	if (!human_leader(c) && !offline(c) && !self.unknown_ccc()) return;
+	if (!human_leader(c) && !offline(c) && !self.from_save()) return;
 	if (mp_player::record(c, civ3::direct<civ3::net::local_player_slot>(c)).ready()) return;
 	// The AI's and the people's numbers back by one, with their
 	// civilizations: without LEAD records, from their null array, as the
@@ -542,7 +544,7 @@ void mp_session_right_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 			continue;
 		if (r.player() <= 1) r.player() = direct<mp_session_player_limit>(c) + 1;
 		r.player() -= 1;
-		const int32_t civ = self.unknown_ccc() ? player(c, u32(r.player())).race().get()
+		const int32_t civ = self.from_save() ? player(c, u32(r.player())).race().get()
 		                                       : civ3::the_scenario(c).leaders()[u32(r.player() - 1)]
 		                                             .civ()
 		                                             .get();
@@ -553,7 +555,7 @@ void mp_session_right_up(rc::Cpu& c, MpSession self, int32_t x, int32_t y) {
 			r.civ() = random;
 			select(self.civs()[u32(k)], random);
 		}
-		self.unknown_73f58()[u32(k + 1)] = 1;
+		self.owes_record()[u32(k + 1)] = 1;
 	}
 }
 
@@ -563,7 +565,7 @@ namespace {
 // the entry esp the popup of a limit's entry (a game popup), the entry's
 // key and its label.
 constexpr uint32_t command_depth = 0x2884;
-constexpr uint32_t limit_popup_at = 0x26c0, limit_key_at = 0x2834, limit_label_at = 0x2868;
+
 
 // A victory condition's limit: its key in the script, its entry's label,
 // and the least and most it takes.
@@ -582,11 +584,14 @@ struct Limit {
 // victory condition at -1 ends the popup instead. The settings are then
 // sent again (hosting).
 void command_limits(rc::Cpu& c, MpSession self) {
+	uint8_t key_at_storage[0x104]{};
+	uint8_t label_at_storage[0x104]{};
 	constexpr uint32_t depth = command_depth;
 	if (mp_player::record(c, local_slot(c, depth)).ready()) return;
-	const GamePopup entry = Frame(c).local<GamePopup>(limit_popup_at);
-	const gaddr<char> key_at = Frame(c).local<uint8_t>(limit_key_at).ptr().as<char>(),
-	                  label_at = Frame(c).local<uint8_t>(limit_label_at).ptr().as<char>();
+	civ3::storage_t<GamePopup> entry_storage{};
+	const GamePopup entry = civ3::local_view<GamePopup>(entry_storage);
+	const gaddr<char> key_at = civ3::local_view<uint8_t[0x104]>(key_at_storage).ptr().as<char>(),
+	                  label_at = civ3::local_view<uint8_t[0x104]>(label_at_storage).ptr().as<char>();
 	construct_game_popup(c, depth, entry);
 	const Popup form = Popup(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
 	const mp_setup::MpSetup game = mp_setup::the_mp_setup(c);
@@ -694,7 +699,7 @@ void mp_session_command(rc::Cpu& c, MpSession self, int32_t id) {
 		// The close box, where this machine's player has [what: not known,
 		// unknown_73f6c]: the player dropped from the session, and the
 		// screen left.
-		if (!self.unknown_73f6c()[u32(local())]) return;
+		if (!self.joined()[u32(local())]) return;
 		const uint32_t own_id = mp_player::record(c, local()).id();
 		drop(local(), own_id);
 		self.result() = 0;
@@ -711,18 +716,18 @@ void mp_session_command(rc::Cpu& c, MpSession self, int32_t id) {
 		const int32_t k = id + 1;
 		bool all = true;
 		for (uint32_t m = 2; m <= 8; ++m)
-			if (all && !self.unknown_73f9c()[m] && (self.unknown_ccc() || self.unknown_ccf())) all = false;
+			if (all && !self.ready()[m] && (self.from_save() || self.sends_scenario())) all = false;
 		const auto now = [&] { return civ3::platform_at<platform::timer::milliseconds>(c, depth); };
-		const bool late = self.unknown_6210d() && now() - static_cast<uint32_t>(self.unknown_73f48()) > 7000;
-		const bool kicks = (!late && all && self.unknown_73f6c()[u32(k)]) ||
-		                   (self.unknown_73f78()[u32(k)] > 0 && now() - static_cast<uint32_t>(self.unknown_73f78()[u32(k)]) > 10000);
+		const bool late = self.counting_down() && now() - static_cast<uint32_t>(self.countdown_began()) > 7000;
+		const bool kicks = (!late && all && self.joined()[u32(k)]) ||
+		                   (self.joined_at()[u32(k)] > 0 && now() - static_cast<uint32_t>(self.joined_at()[u32(k)]) > 10000);
 		if (kicks) {
 			drop(k, mp_player::record(c, k).id());
 			civ3::direct_at<civ3::game::play_sound_effect>(c, depth, 0x25);
 			return;
 		}
 		const Popup popup = Popup(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
-		popup.set_script_text_at(c, depth, civ3::script_path(c).ptr(), self.unknown_73f6c()[u32(k)] ? ::source_literals::str_mp_no_kick_while_loading.ptr() : ::source_literals::str_mp_no_kick_while_joining.ptr(), -1, 0, 0, 0);
+		popup.set_script_text_at(c, depth, civ3::script_path(c).ptr(), self.joined()[u32(k)] ? ::source_literals::str_mp_no_kick_while_loading.ptr() : ::source_literals::str_mp_no_kick_while_joining.ptr(), -1, 0, 0, 0);
 		direct_at<popup_show>(c, depth, popup, 0, 0);
 	}
 }

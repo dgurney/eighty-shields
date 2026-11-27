@@ -28,7 +28,7 @@ uint32_t unlock_instance(rc::Cpu& c, uint32_t handle) { return civ3::platform_im
 
 uint32_t command_line(rc::Cpu& c) { return civ3::platform_import(c, civ3::imports::GetCommandLineA); }
 
-void debug_output(rc::Cpu& c, uint32_t text) { civ3::platform_import(c, civ3::imports::OutputDebugStringA, {text}); }
+void debug_output(rc::Cpu& c, const char* text) { civ3::platform_import(c, civ3::imports::OutputDebugStringA, {civ3::to_platform(civ3::pointer_from_host<const char>(c, text))}); }
 
 uint32_t format_last_error(rc::Cpu& c, uint32_t buffer, uint32_t size) {
 	// FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, LANG_USER_DEFAULT.

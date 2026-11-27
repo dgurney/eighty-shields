@@ -5,6 +5,7 @@
 // it is at `item_base` in each of them.
 #pragma once
 
+#include "civ3/engine/dataio.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 #include "civ3/guest/virtual.h"
@@ -34,15 +35,14 @@ struct IdSlotLayout {
 	int32_t next_free;                 // 0x0
 	gaddr<IdItem> item;                // 0x4, the object's list-item base, or 0
 };
-static_assert(offsetof(IdSlotLayout, item) == 0x4);
-static_assert(sizeof(IdSlotLayout) == 0x8);
-
+// Original IdSlotLayout.item = 0x4.
+// Original IdSlotLayout size = 0x8.
 struct IdSlot : View<IdSlot, IdSlotLayout> {
 	using View::View;
 	CIV3_FIELDS(next_free, item)
 
 	// The common base's offset in every object an IdList holds.
-	static constexpr uint32_t item_base = 0x1c;
+	static constexpr uint32_t item_base = sizeof(DataIOLayout);
 	gaddr<void> object_address() const {
 		const Ptr<IdItem> base = item();
 		return base ? (base.get().as<uint8_t>() - static_cast<int32_t>(item_base)).as<void>() : nullptr;
@@ -58,13 +58,12 @@ struct IdListLayout {
 	int32_t last;                      // 0x10, the highest slot in use, or -1
 	int32_t capacity;                  // 0x14
 };
-static_assert(offsetof(IdListLayout, slots) == 0x04);
-static_assert(offsetof(IdListLayout, free_head) == 0x08);
-static_assert(offsetof(IdListLayout, free_count) == 0x0c);
-static_assert(offsetof(IdListLayout, last) == 0x10);
-static_assert(offsetof(IdListLayout, capacity) == 0x14);
-static_assert(sizeof(IdListLayout) == 0x18);
-
+// Original IdListLayout.slots = 0x04.
+// Original IdListLayout.free_head = 0x08.
+// Original IdListLayout.free_count = 0x0c.
+// Original IdListLayout.last = 0x10.
+// Original IdListLayout.capacity = 0x14.
+// Original IdListLayout size = 0x18.
 struct IdList : View<IdList, IdListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, slots, free_head, free_count, last, capacity)

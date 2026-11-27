@@ -196,7 +196,8 @@ void conquests_scenario_list_destruct(Cpu& c) {
 
 void scenario_screen_load_labels(Cpu& c, civ3::ScenarioScreen self) {
 	constexpr uint32_t depth = 0x22c;
-	const TextReader reader = Frame(c).local<TextReader>(0x228);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
 	civ3::direct_at<civ3::engine::text_reader_construct>(c, depth, reader);
 	civ3::direct_at<civ3::engine::text_reader_init>(c, depth, reader, 0x104);
 	const gaddr<char> file = resolve(c, depth + 4, ::civ3::source_literals::str_main_gui_labels.ptr());
@@ -218,7 +219,8 @@ void scenario_screen_load_labels(Cpu& c, civ3::ScenarioScreen self) {
 // BIC, a BIX and another file from Art\file.pcx, into the screen's globals.
 void scenario_screen_load_art(Cpu& c, ScenarioScreen) {
 	constexpr uint32_t depth = 0x2c8;
-	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	const auto read = [&](gaddr<const char> name) {
 		civ3::direct_at<civ3::engine::pcx_read>(c, depth, surface, resolve(c, depth, name), civ3::Palette::none(c), 0,
@@ -343,7 +345,8 @@ void scenario_screen_paint(Cpu& c, civ3::ScenarioScreen self) {
 // _itoa go where the original's frame has them, 0x50 below the entry.
 void scenario_screen_draw_description(Cpu& c, civ3::ScenarioScreen self) {
 	constexpr uint32_t depth = 0x6c;
-	const gaddr<char> digits = Frame(c).local<char[16]>(0x50).ptr();
+	civ3::storage_t<char[16]> digits_storage{};
+	const gaddr<char> digits = civ3::local_view<char[16]>(digits_storage).ptr();
 	const Surface s = self.form().surface();
 	const Scenario sc = civ3::the_scenario(c);
 	const bool has_map = scenario_has_map(c) != 0;

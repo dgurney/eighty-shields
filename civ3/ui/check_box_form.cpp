@@ -146,7 +146,7 @@ uint32_t civ3::ui::check_box_chosen(rc::Cpu& c, Form self, int32_t, int32_t) {
 	set_dispatch(c, box);
 	const auto callback = box.on_choose().get();
 	if (!callback) return 0;
-	return callback.with_entry_result(c, u32(box.base().selected()));
+	return callback(c, u32(box.base().selected()));
 }
 CIV3_ADAPTER(check_box_chosen, civ3::ui::check_box_chosen);
 

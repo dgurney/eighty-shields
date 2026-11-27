@@ -1,7 +1,6 @@
 // A city's citizens (civ3/include/civ3/game/city.h): whether one is a
 // specialist, and the city's counts of them by what they are.
 
-#include "civ3/guest/city_abi.h"
 #include "civ3/ui/scenario_art.h"
 #include "civ3/source_literals.h"
 #include "civ3/engine/native/snippets.h"
@@ -70,7 +69,6 @@ namespace civ3::citizens {
 // of the city's idle workers reads edx's upper half after it.
 bool is_specialist(rc::Cpu& c, Citizen z) {
 	const int32_t kind = z.worker_type(), other = the_scenario(c).default_citizen();
-	city_abi::citizen_kinds(c, kind, other);
 	return kind != other;
 }
 

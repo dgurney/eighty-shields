@@ -79,37 +79,36 @@ struct ListBoxBaseLayout {
 	int32_t hovered_row;               // 0xf4, written by mouse move (0x00618e3b), -1 for none
 	int32_t unknown_f8;                // 0xf8, the radio list's row the mouse was last over
 };
-static_assert(offsetof(ListBoxBaseLayout, x) == 0x28);
-static_assert(offsetof(ListBoxBaseLayout, height) == 0x34);
-static_assert(offsetof(ListBoxBaseLayout, text_indent) == 0x38);
-static_assert(offsetof(ListBoxBaseLayout, flags) == 0x24);
-static_assert(offsetof(ListBoxBaseLayout, top_margin) == 0x3c);
-static_assert(offsetof(ListBoxBaseLayout, margin) == 0x44);
-static_assert(offsetof(ListBoxBaseLayout, background) == 0x70);
-static_assert(offsetof(ListBoxBaseLayout, frame_colors) == 0xb0);
-static_assert(offsetof(ListBoxBaseLayout, gap) == 0x48);
-static_assert(offsetof(ListBoxBaseLayout, unknown_4c) == 0x4c);
-static_assert(offsetof(ListBoxBaseLayout, column_count) == 0x50);
-static_assert(offsetof(ListBoxBaseLayout, most_column_rows) == 0x54);
-static_assert(offsetof(ListBoxBaseLayout, column_width) == 0x68);
-static_assert(offsetof(ListBoxBaseLayout, row_height) == 0x6c);
-static_assert(offsetof(ListBoxBaseLayout, focus_color) == 0xbc);
-static_assert(offsetof(ListBoxBaseLayout, unknown_f8) == 0xf8);
-static_assert(offsetof(ListBoxBaseLayout, columns) == 0x58);
-static_assert(offsetof(ListBoxBaseLayout, column_rows) == 0x5c);
-static_assert(offsetof(ListBoxBaseLayout, window_width) == 0x60);
-static_assert(offsetof(ListBoxBaseLayout, window_height) == 0x64);
-static_assert(offsetof(ListBoxBaseLayout, fonts) == 0x74);
-static_assert(offsetof(ListBoxBaseLayout, text_colors) == 0x80);
-static_assert(offsetof(ListBoxBaseLayout, shadow_colors) == 0x8c);
-static_assert(offsetof(ListBoxBaseLayout, shadow_dx) == 0x98);
-static_assert(offsetof(ListBoxBaseLayout, shadow_dy) == 0xa4);
-static_assert(offsetof(ListBoxBaseLayout, unknown_b8) == 0xb8);
-static_assert(offsetof(ListBoxBaseLayout, rows) == 0xc0);
-static_assert(offsetof(ListBoxBaseLayout, selected) == 0xf0);
-static_assert(offsetof(ListBoxBaseLayout, hovered_row) == 0xf4);
-static_assert(sizeof(ListBoxBaseLayout) == 0xfc);
-
+// Original ListBoxBaseLayout.x = 0x28.
+// Original ListBoxBaseLayout.height = 0x34.
+// Original ListBoxBaseLayout.text_indent = 0x38.
+// Original ListBoxBaseLayout.flags = 0x24.
+// Original ListBoxBaseLayout.top_margin = 0x3c.
+// Original ListBoxBaseLayout.margin = 0x44.
+// Original ListBoxBaseLayout.background = 0x70.
+// Original ListBoxBaseLayout.frame_colors = 0xb0.
+// Original ListBoxBaseLayout.gap = 0x48.
+// Original ListBoxBaseLayout.unknown_4c = 0x4c.
+// Original ListBoxBaseLayout.column_count = 0x50.
+// Original ListBoxBaseLayout.most_column_rows = 0x54.
+// Original ListBoxBaseLayout.column_width = 0x68.
+// Original ListBoxBaseLayout.row_height = 0x6c.
+// Original ListBoxBaseLayout.focus_color = 0xbc.
+// Original ListBoxBaseLayout.unknown_f8 = 0xf8.
+// Original ListBoxBaseLayout.columns = 0x58.
+// Original ListBoxBaseLayout.column_rows = 0x5c.
+// Original ListBoxBaseLayout.window_width = 0x60.
+// Original ListBoxBaseLayout.window_height = 0x64.
+// Original ListBoxBaseLayout.fonts = 0x74.
+// Original ListBoxBaseLayout.text_colors = 0x80.
+// Original ListBoxBaseLayout.shadow_colors = 0x8c.
+// Original ListBoxBaseLayout.shadow_dx = 0x98.
+// Original ListBoxBaseLayout.shadow_dy = 0xa4.
+// Original ListBoxBaseLayout.unknown_b8 = 0xb8.
+// Original ListBoxBaseLayout.rows = 0xc0.
+// Original ListBoxBaseLayout.selected = 0xf0.
+// Original ListBoxBaseLayout.hovered_row = 0xf4.
+// Original ListBoxBaseLayout size = 0xfc.
 struct ListBoxBase : View<ListBoxBase, ListBoxBaseLayout> {
 	using View::View;
 	VptrField vfptr() const { return vtable(); }
@@ -142,7 +141,17 @@ using ListRowBackground = Code<uint32_t(Form, int32_t, int32_t, UiRect)>;
 // virtual bases: the form at 0x64 and the list's part at 0x5dc, which its
 // vbtable's second and third entries place from the vbptr. Its own fields
 // are its look and the rows it shows.
-struct ListBoxLayout {
+// The stand-alone control owns both virtual bases. Popup choices embed only
+// the control's own fields and supply shared bases through their tables.
+template <class Control> struct CompleteListControl {
+	Control control;
+	intptr_t form_displacement;
+	embed<Form> form;
+	intptr_t part_displacement;
+	embed<ListBoxBase> part;
+};
+
+struct ListBoxFieldsLayout {
 	vptr vtable;                       // 0x00
 	vptr vbtable;                      // 0x04
 	uint8_t look;                      // 0x08, bit 0: the row under the mouse is selected
@@ -175,48 +184,54 @@ struct ListBoxLayout {
 	Code<void(int32_t)> on_chosen;     // 0x5c, chosen row's id (0x006187e0), or null
 	// Fixed bases of a complete ListBox, used during teardown. Derived
 	// controls place their bases separately.
-	int32_t form_displacement;
+};
+struct ListBoxFields : View<ListBoxFields, ListBoxFieldsLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, vbtable, look, unknown_0c, selecting, layout, unknown_18, row_color, unknown_20, mouse_x, mouse_y, top, shown, lines, unknown_38, unknown_3c, unknown_40, unknown_44, frame, row_draw, draw_entire_row, draw_row_background, on_select, on_chosen)
+};
+
+struct ListBoxLayout {
+	embed<ListBoxFields> control;
+	intptr_t form_displacement;
 	embed<Form> standalone_form;
-	int32_t part_displacement;
+	intptr_t part_displacement;
 	embed<ListBoxBase> standalone_part;
 };
-static_assert(offsetof(ListBoxLayout, vbtable) == 0x04);
-static_assert(offsetof(ListBoxLayout, look) == 0x08);
-static_assert(offsetof(ListBoxLayout, unknown_0c) == 0x0c);
-static_assert(offsetof(ListBoxLayout, selecting) == 0x10);
-static_assert(offsetof(ListBoxLayout, layout) == 0x14);
-static_assert(offsetof(ListBoxLayout, unknown_18) == 0x18);
-static_assert(offsetof(ListBoxLayout, row_color) == 0x1c);
-static_assert(offsetof(ListBoxLayout, unknown_20) == 0x20);
-static_assert(offsetof(ListBoxLayout, mouse_x) == 0x24);
-static_assert(offsetof(ListBoxLayout, top) == 0x2c);
-static_assert(offsetof(ListBoxLayout, shown) == 0x30);
-static_assert(offsetof(ListBoxLayout, lines) == 0x34);
-static_assert(offsetof(ListBoxLayout, unknown_44) == 0x44);
-static_assert(offsetof(ListBoxLayout, frame) == 0x48);
-static_assert(offsetof(ListBoxLayout, row_draw) == 0x4c);
-static_assert(offsetof(ListBoxLayout, draw_entire_row) == 0x50);
-static_assert(offsetof(ListBoxLayout, draw_row_background) == 0x54);
-static_assert(offsetof(ListBoxLayout, on_select) == 0x58);
-static_assert(offsetof(ListBoxLayout, on_chosen) == 0x5c);
-static_assert(offsetof(ListBoxLayout, standalone_form) == 0x64);
-static_assert(offsetof(ListBoxLayout, standalone_part) == 0x5dc);
-static_assert(sizeof(ListBoxLayout) == 0x6d8);
-
+// Original ListBoxLayout.vbtable = 0x04.
+// Original ListBoxLayout.look = 0x08.
+// Original ListBoxLayout.unknown_0c = 0x0c.
+// Original ListBoxLayout.selecting = 0x10.
+// Original ListBoxLayout.layout = 0x14.
+// Original ListBoxLayout.unknown_18 = 0x18.
+// Original ListBoxLayout.row_color = 0x1c.
+// Original ListBoxLayout.unknown_20 = 0x20.
+// Original ListBoxLayout.mouse_x = 0x24.
+// Original ListBoxLayout.top = 0x2c.
+// Original ListBoxLayout.shown = 0x30.
+// Original ListBoxLayout.lines = 0x34.
+// Original ListBoxLayout.unknown_44 = 0x44.
+// Original ListBoxLayout.frame = 0x48.
+// Original ListBoxLayout.row_draw = 0x4c.
+// Original ListBoxLayout.draw_entire_row = 0x50.
+// Original ListBoxLayout.draw_row_background = 0x54.
+// Original ListBoxLayout.on_select = 0x58.
+// Original ListBoxLayout.on_chosen = 0x5c.
+// Original ListBoxLayout.standalone_form = 0x64.
+// Original ListBoxLayout.standalone_part = 0x5dc.
+// Original ListBoxLayout size = 0x6d8.
 struct ListBox : View<ListBox, ListBoxLayout> {
 	using View::View;
 	// Slot zero reaches list_box_draw_row (0x00617540) on ListBox and DropList.
 	CIV3_VIRTUAL(draw_row, 0x00, void(int32_t))
-	CIV3_FIELDS(vtable, vbtable, look, unknown_0c, selecting, layout, unknown_18, row_color, unknown_20, mouse_x, mouse_y,
-	            top, shown, lines, unknown_38, unknown_3c, unknown_40, unknown_44, frame, row_draw, draw_entire_row,
-	            draw_row_background, on_select, on_chosen, standalone_form, standalone_part)
+	CIV3_FIELDS(control, standalone_form, standalone_part)
+	CIV3_FOR_EACH(CIV3_CONTROL_ACCESSOR, vtable, vbtable, look, unknown_0c, selecting, layout, unknown_18, row_color, unknown_20, mouse_x, mouse_y, top, shown, lines, unknown_38, unknown_3c, unknown_40, unknown_44, frame, row_draw, draw_entire_row, draw_row_background, on_select, on_chosen)
 
 
 	// Where the form and the list's part are in a list box's own class: the
 	// `this` of the form's slots' bodies (civ3/ui/list_box_form.cpp), which a
 	// derived class's thunks give them at the same place from the box, and
 	// the attach's.
-	static constexpr uint32_t form_at = 0x64, base_at = 0x5dc;
+	static constexpr uint32_t form_at = offsetof(Layout, standalone_form), base_at = offsetof(Layout, standalone_part);
 	static ListBox from_form(Form form) { return civ3::containing<ListBox>(form, form_at); }
 	static ListBox from_part(ListBoxBase part) { return civ3::containing<ListBox>(part, base_at); }
 
@@ -257,9 +272,9 @@ struct ListBoxSettingsLayout {
 	int32_t frame_dark, selected_tint_percent;
 	gaddr<const char> hover_sound;
 };
-static_assert(offsetof(ListBoxSettingsLayout, selected_tint_percent) == 4);
-static_assert(offsetof(ListBoxSettingsLayout, hover_sound) == 8);
-static_assert(sizeof(ListBoxSettingsLayout) == 0xc);
+// Original ListBoxSettingsLayout.selected_tint_percent = 4.
+// Original ListBoxSettingsLayout.hover_sound = 8.
+// Original ListBoxSettingsLayout size = 0xc.
 struct ListBoxSettings : View<ListBoxSettings, ListBoxSettingsLayout> {
 	using View::View;
 	CIV3_FIELDS(frame_dark, selected_tint_percent, hover_sound)
@@ -273,22 +288,21 @@ CIV3_GLOBAL(the_list_box_settings, list_box_settings, ListBoxSettings);
 // (ListBox, whose vbtable places its form at 0x74 and its list's part at
 // 0x5ec here), then its own.
 struct TaggedListBoxLayout {
-	uint8_t list_box[0x60];            // 0x000
+	embed<ListBoxFields> list_box;            // 0x000
 	gaddr<uint32_t> values;            // 0x060, each row's value, of the heap, `capacity` of them
 	int32_t count;                     // 0x064, the rows added
 	int32_t capacity;                  // 0x068
 	gaddr<struct CityForm> parent;     // 0x06c, the form it is shown in
-	int32_t form_displacement;         // 0x070
+	intptr_t form_displacement;         // 0x070
 	embed<Form> fixed_form;            // 0x074
-	int32_t part_displacement;         // 0x5e8
+	intptr_t part_displacement;         // 0x5e8
 	embed<ListBoxBase> fixed_part;     // 0x5ec
 };
-static_assert(offsetof(TaggedListBoxLayout, values) == 0x60);
-static_assert(offsetof(TaggedListBoxLayout, parent) == 0x6c);
-static_assert(offsetof(TaggedListBoxLayout, fixed_form) == 0x74);
-static_assert(offsetof(TaggedListBoxLayout, fixed_part) == 0x5ec);
-static_assert(sizeof(TaggedListBoxLayout) == 0x6e8);
-
+// Original TaggedListBoxLayout.values = 0x60.
+// Original TaggedListBoxLayout.parent = 0x6c.
+// Original TaggedListBoxLayout.fixed_form = 0x74.
+// Original TaggedListBoxLayout.fixed_part = 0x5ec.
+// Original TaggedListBoxLayout size = 0x6e8.
 struct TaggedListBox : View<TaggedListBox, TaggedListBoxLayout> {
 	using View::View;
 	CIV3_FIELDS(values, count, capacity, parent, fixed_form, fixed_part)

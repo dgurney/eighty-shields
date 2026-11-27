@@ -145,8 +145,9 @@ void remove_line(rc::Cpu& c, uint32_t depth, NameList list) {
 // ranking's slots past the players' (the original fills all 32 with -1)
 // are read by nothing.
 template <class F> void rank_page(rc::Cpu& c, HistoryBook self, gaddr<gaddr<char>> lines, F value_of) {
+	uint8_t ranking_storage[0x104]{};
 	constexpr uint32_t depth = 0x100;
-	const gaddr<uint8_t> ranking = Frame(c).local<uint8_t>(0x100).ptr();
+	const gaddr<uint8_t> ranking = civ3::local_view<uint8_t[0x104]>(ranking_storage).ptr();
 	int32_t n = 0;
 	for (uint32_t k = 1; k < Player::count; ++k) {
 		const Player p = player(c, k);
@@ -175,9 +176,11 @@ template <class F> void rank_page(rc::Cpu& c, HistoryBook self, gaddr<gaddr<char
 
 int32_t history_book_load_art(rc::Cpu& c, HistoryBook self) {
 	constexpr uint32_t depth = 0x4e0;
-	const Frame frame(c);
-	const Surface surface = frame.local<Surface>(0x2c4);
-	const TextReader reader = frame.local<TextReader>(0x4e0);
+
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	civ3::direct_at<civ3::engine::text_reader_construct>(c, depth, reader);
 	civ3::direct_at<civ3::engine::text_reader_init>(c, depth, reader, line_size);
@@ -222,7 +225,8 @@ int32_t history_book_load_art(rc::Cpu& c, HistoryBook self) {
 
 void history_book_start(rc::Cpu& c, HistoryBook self) {
 	constexpr uint32_t depth = 0x7c;
-	const Date date = civ3::Frame(c).local<Date>(0x7c);
+	civ3::storage_t<Date> date_storage{};
+	const Date date = civ3::local_view<Date>(date_storage);
 	const int32_t turn = the_game(c).turn();
 	civ3::direct_at<civ3::engine::dataio_construct>(c, depth, date.io());
 	date.io().vtable() = CIV3_VTABLE(date_vtable);
@@ -235,9 +239,9 @@ void history_book_start(rc::Cpu& c, HistoryBook self) {
 
 int32_t history_book_show(rc::Cpu& c, HistoryBook self) {
 	constexpr uint32_t depth = 0x90;
-	const auto lines = Frame(c).local<gaddr<char>[HistoryBook::rank_count]>(0x90);
+	civ3::storage_t<gaddr<char>[HistoryBook::rank_count]> lines_storage{};
+	const auto lines = civ3::local_view<gaddr<char>[HistoryBook::rank_count]>(lines_storage);
 	if (!(self.started() & 1)) return 4;
-	civ3::bytes_of(lines).fill(0, sizeof(uint32_t[HistoryBook::rank_count]));
 	const int32_t historian = draw_entry(c, depth, self, false, HistoryBook::historian_count);
 	const int32_t title = draw_entry(c, depth, self, true, HistoryBook::title_count);
 	civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, self.historians()[u32(historian)].text().get(), none, none);
@@ -271,14 +275,15 @@ int32_t history_book_show(rc::Cpu& c, HistoryBook self) {
 	popup.form().window().title_indent() = self.picture().width().get();
 	direct_at<popup_show>(c, depth, popup, 0, 0);
 	direct_at<history_book_free_lines>(c, depth, self, lines.ptr());
-	const Date date = civ3::Frame(c).local<Date>(0x70);
+	civ3::storage_t<Date> date_storage{};
+	const Date date = civ3::local_view<Date>(date_storage);
 	civ3::direct_at<civ3::game::date_construct_turn>(c, depth, date, u32(the_game(c).turn()));
 	self.year() = date.year() ? int32_t{date.year()} : 1;
 	civ3::direct_at<civ3::engine::dataio_destruct>(c, depth, date.io());
 	return 0;
 }
 
-void history_book_free_lines(rc::Cpu& c, HistoryBook, gaddr<gaddr<char>> lines) { free_texts(c, 0, lines, 8, 4); }
+void history_book_free_lines(rc::Cpu& c, HistoryBook, gaddr<gaddr<char>> lines) { free_texts(c, 0, lines, HistoryBook::rank_count, sizeof(gaddr<char>)); }
 
 int32_t history_book_compare_ranks(rc::Cpu&, HistoryRank a, HistoryRank b) {
 	if (a.value() > b.value()) return -1;

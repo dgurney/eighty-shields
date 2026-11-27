@@ -4,6 +4,7 @@
 // or the line's end, copied into the reader's field buffer and trimmed; the
 // reader then goes on after the comma. The string pool is an arena that
 // keeps copies of the label file's lines; text_buffer is the game's one.
+#include "platform/lifetime.h"
 #include "civ3/crt/host.h"
 #include "civ3/crt/strings.h"
 #include "civ3/engine/image_strings.h"
@@ -187,8 +188,8 @@ TextReader civ3::engine::text_reader_global_construct(rc::Cpu& c) {
 }
 CIV3_ADAPTER(text_reader_global_construct, civ3::engine::text_reader_global_construct);
 
-int32_t civ3::engine::text_reader_global_register(rc::Cpu& c) {
-	return civ3::direct<crt::atexit>(c, civ3::code_of<&text_reader_global_destruct>());
+int32_t civ3::engine::text_reader_global_register(rc::Cpu&) {
+	return platform::lifetime::on_exit(&text_reader_global_destruct);
 }
 CIV3_ADAPTER(text_reader_global_register, civ3::engine::text_reader_global_register);
 
@@ -289,8 +290,8 @@ uint32_t civ3::engine::text_indexes_construct(rc::Cpu& c) {
 }
 CIV3_ADAPTER(text_indexes_construct, civ3::engine::text_indexes_construct);
 
-int32_t civ3::engine::text_indexes_register(rc::Cpu& c) {
-	return civ3::direct<crt::atexit>(c, civ3::code_of<&text_indexes_destruct>());
+int32_t civ3::engine::text_indexes_register(rc::Cpu&) {
+	return platform::lifetime::on_exit(&text_indexes_destruct);
 }
 CIV3_ADAPTER(text_indexes_register, civ3::engine::text_indexes_register);
 
@@ -408,8 +409,8 @@ StringPool civ3::engine::text_buffer_construct(rc::Cpu& c) {
 }
 CIV3_ADAPTER(text_buffer_construct, civ3::engine::text_buffer_construct);
 
-int32_t civ3::engine::text_buffer_register(rc::Cpu& c) {
-	return civ3::direct<crt::atexit>(c, civ3::code_of<&text_buffer_destruct>());
+int32_t civ3::engine::text_buffer_register(rc::Cpu&) {
+	return platform::lifetime::on_exit(&text_buffer_destruct);
 }
 CIV3_ADAPTER(text_buffer_register, civ3::engine::text_buffer_register);
 

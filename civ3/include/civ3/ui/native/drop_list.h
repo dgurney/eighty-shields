@@ -9,18 +9,17 @@ struct Picker;
 // The picker slot at +0x60 and the virtual bases at +0x68 and +0x5e0
 // appear together in the drop list's destructor (0x00621fb0).
 struct DropListLayout {
-	vptr vtable;
-	vptr vbtable;
-	uint8_t list_fields[0x60 - 8];
+	embed<ListBoxFields> control;
 	gaddr<Picker> picker;
 };
-static_assert(offsetof(DropListLayout, vbtable) == 4);
-static_assert(offsetof(DropListLayout, picker) == 0x60);
-
+// Original DropListLayout.vbtable = 4.
+// Original DropListLayout.picker = 0x60.
 struct DropList : View<DropList, DropListLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, vbtable, picker)
-	static constexpr uint32_t form_at = 0x68, base_at = 0x5e0;
+	CIV3_FIELDS(control, picker)
+	CIV3_FOR_EACH(CIV3_CONTROL_ACCESSOR, vtable, vbtable)
+	static constexpr uint32_t form_at = offsetof(CompleteListControl<DropListLayout>, form),
+	                          base_at = offsetof(CompleteListControl<DropListLayout>, part);
 	Form fixed_form() const { return member_at<Form>(form_at); }
 	ListBoxBase fixed_part() const { return member_at<ListBoxBase>(base_at); }
 	static DropList from_form(Form form) { return civ3::containing<DropList>(form, form_at); }

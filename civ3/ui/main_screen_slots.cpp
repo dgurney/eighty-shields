@@ -86,8 +86,10 @@ void main_screen_wheel(rc::Cpu& c, MainScreen self, int32_t delta, int32_t, int3
 	// The step of a scroll, which the callee writes where the original has
 	// it: the width 8 bytes and the height 4 below the return address.
 	constexpr uint32_t depth = 0x14;
-	const Frame frame(c);
-	const Local<int32_t> width = frame.local<int32_t>(8), height = frame.local<int32_t>(4);
+
+	civ3::storage_t<int32_t> height_storage{};
+	civ3::storage_t<int32_t> width_storage{};
+	const Local<int32_t> width = civ3::local_view<int32_t>(width_storage), height = civ3::local_view<int32_t>(height_storage);
 	direct_at<main_screen_tile_size>(c, depth, self, width.ptr(), height.ptr());
 	int32_t x = self.scroll_x(), y = self.scroll_y();
 	// Two steps a notch of the wheel (WHEEL_DELTA, 120), across with Shift.
@@ -114,8 +116,10 @@ int32_t main_screen_end_mode(rc::Cpu& c, MainScreen self) {
 	// bytes below the return address. The target is set only where it is off
 	// the map, where the callee answers 1.
 	constexpr uint32_t depth = 0x14;
-	const Frame frame(c);
-	const Local<int32_t> tile_x = frame.local<int32_t>(4), tile_y = frame.local<int32_t>(8);
+
+	civ3::storage_t<int32_t> tile_y_storage{};
+	civ3::storage_t<int32_t> tile_x_storage{};
+	const Local<int32_t> tile_x = civ3::local_view<int32_t>(tile_x_storage), tile_y = civ3::local_view<int32_t>(tile_y_storage);
 	if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::main_screen_tile_from_point>(c, depth, self,
 		self.mouse_x(), self.mouse_y(), tile_x.ptr(), tile_y.ptr()))) {
 		civ3::direct_at<civ3::ui::main_screen_mode_target>(c, depth, self,

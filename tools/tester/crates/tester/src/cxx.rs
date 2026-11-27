@@ -191,7 +191,7 @@ impl Build {
         }
         let rt = self.root.join("runtime");
         let inc_of = |at: &Path| -> Vec<String> {
-            let mut inc: Vec<String> = vec!["-I".into(), rt.join("include").display().to_string(), "-I".into(), at.display().to_string()];
+            let mut inc: Vec<String> = vec!["-I".into(), rt.join("include").display().to_string(), "-I".into(), self.root.join("platform/include").display().to_string(), "-I".into(), at.display().to_string()];
             inc.extend(self.defines.iter().map(|d| format!("-D{d}")));
             inc
         };
@@ -217,8 +217,8 @@ impl Build {
         jobs.push(Job { src: write_if_changed(&dir.join("dt_table.cpp"), &table), flags: gen_flags.clone(), dir: dir.clone(), pch: None });
         let engine = self.root.join("tools/tester/crates/engine/cpp/lifted.cpp");
         jobs.push(Job { src: engine, flags: with(&["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra"]), dir: dir.clone(), pch: None });
-        for name in ["cpu.cpp", "log.cpp"] {
-            jobs.push(Job { src: rt.join("src").join(name), flags: with(&["-std=c++20", "-O2", "-ffp-contract=off", "-fwrapv", "-fno-builtin-pow"]), dir: dir.clone(), pch: None });
+        for src in [rt.join("src/cpu.cpp"), self.root.join("platform/host/log.cpp")] {
+            jobs.push(Job { src, flags: with(&["-std=c++20", "-O2", "-ffp-contract=off", "-fwrapv", "-fno-builtin-pow"]), dir: dir.clone(), pch: None });
         }
         let mut hw_jobs = Vec::new();
         if !hand.names.is_empty() {

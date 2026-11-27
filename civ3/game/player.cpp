@@ -3,6 +3,7 @@
 // The record is one DataIO record of the block 0x1c to 0x15b7 and raw data
 // after it, which the functions step through themselves.
 
+#include "civ3/engine/saved_fields.h"
 #include "civ3/game/native/object_lifetimes.h"
 #include "civ3/game/native/player.h"
 #include "civ3/engine/native/dataio.h"
@@ -171,7 +172,7 @@ civ3::Player civ3::game::player_base_construct(rc::Cpu& c, const civ3::Player p)
 	culture.owner() = -1;
 	culture.io().fourcc() =
 		civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_cult.get()), true);
-	culture.io().set_block(c, culture, CIV3_SAVED(civ3::Culture, level, owner));
+	culture.io().set_block(c, culture, civ3::culture_block);
 	const civ3::Vtable kind_vtables[2] = {CIV3_VTABLE(espionage_vtable_1), CIV3_VTABLE(espionage_vtable_2)};
 	for (uint32_t k = 0; k < 2; ++k) {
 		const civ3::Espionage e = p.espionage()[k];
@@ -286,8 +287,7 @@ CIV3_ADAPTER(player_record_size, civ3::game::player_record_size);
 uint32_t civ3::game::player_write(rc::Cpu& c, const civ3::Player p, gaddr<void> bytes) {
 	const Bytes buffer(c, bytes);
 	p.record_version() = Player::current_record_version;
-	p.io().set_block(c, p, block);
-	uint32_t offset = civ3::direct<civ3::engine::dataio_write>(c, p.as<civ3::DataIO>(), bytes);
+	uint32_t offset = civ3::write_saved_record(c, p.io(), p, block, buffer);
 	if (!offset) return 0;
 	write_lists(p.lists(), buffer, offset);
 	const auto copy = [&](gaddr<const void> from, uint32_t n) {
@@ -371,8 +371,7 @@ uint32_t civ3::game::player_read(rc::Cpu& c, const civ3::Player p, gaddr<void> b
 	p.record_version() = 0;
 	uint32_t offset;
 	if (civ3::save_minor(c) == 0) {
-		p.io().set_block(c, p, oldest_block);
-		if (!civ3::direct<civ3::engine::dataio_read>(c, p.as<civ3::DataIO>(), bytes)) return 0;
+		if (!civ3::read_saved_record(c, p.io(), p, oldest_block, buffer)) return 0;
 		offset = civ3::direct<civ3::engine::dataio_record_size>(c, p.as<civ3::DataIO>());
 		// The two runs, which the original copies by the block's size.
 		for (const civ3::SavedRange<Player>& run : oldest_runs) {
@@ -382,8 +381,8 @@ uint32_t civ3::game::player_read(rc::Cpu& c, const civ3::Player p, gaddr<void> b
 			offset += civ3::direct<civ3::engine::dataio_size>(c, p.as<civ3::DataIO>());
 		}
 	} else {
-		p.io().set_block(c, p, civ3::save_major(c) < first_major_with_full_block ? short_block : block);
-		offset = civ3::direct<civ3::engine::dataio_read>(c, p.as<civ3::DataIO>(), bytes);
+		const auto& range = civ3::save_major(c) < first_major_with_full_block ? short_block : block;
+		offset = civ3::read_saved_record(c, p.io(), p, range, buffer);
 		if (!offset) return 0;
 	}
 	for (uint32_t k = 0; k < list_count; ++k) clear_list(c, p.lists()[k]);

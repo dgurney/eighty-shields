@@ -132,8 +132,10 @@ void pass_mouse(rc::Cpu& c, F self, uint32_t slot, int32_t test, int32_t x, int3
 	if (!s || test < 0) return;
 	if (static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario(c).screen_width().get())) <= 0x400) {
 		constexpr uint32_t depth = 8;
-		const Frame frame(c);
-		Local<int32_t> local_x = frame.local<int32_t>(4), local_y = frame.local<int32_t>(8);
+
+		civ3::storage_t<int32_t> local_y_storage{};
+		civ3::storage_t<int32_t> local_x_storage{};
+		Local<int32_t> local_x = civ3::local_view<int32_t>(local_x_storage), local_y = civ3::local_view<int32_t>(local_y_storage);
 		local_x = x;
 		local_y = y;
 		civ3::direct_at<civ3::engine::window_from_screen>(c, depth, s, local_x.ptr(), local_y.ptr());
@@ -213,9 +215,11 @@ bool advisors_hover_tabs(rc::Cpu& c, F self, int32_t x, int32_t y) {
 	// The tooltip's rectangle and text, on the stack as the callees read
 	// them; the calls go below them.
 	constexpr uint32_t depth = 0x138;
-	const Frame frame(c);
-	const Text<0x104> text = frame.local<char[0x104]>(0x104);
-	const UiRect rect = frame.local<UiRect>(0x124);
+
+	civ3::storage_t<char[0x104]> text_storage{};
+	const Text<0x104> text = civ3::local_view<char[0x104]>(text_storage);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const Surface surface = self.form().surface();
 	const auto draw_tab = [&](int32_t tab, uint32_t which) {
 		civ3::direct_at<civ3::engine::sprite_draw>(c, depth, tab_sprite(self, tab, which),
@@ -436,7 +440,7 @@ void civ3::ui::map_view_destruct(rc::Cpu& c, const civ3::MapView view) {
 	const civ3::MapView self = view;
 	if (const gaddr<civ3::MapViewTile> records = self.tiles().get()) {
 		// The array allocation stores the element count before the first record.
-		const civ3::gaddr<int32_t> cookie = (records.as<uint8_t>() - static_cast<int32_t>(sizeof(int32_t))).as<int32_t>();
+		const civ3::gaddr<int32_t> cookie = (records.as<uint8_t>() - static_cast<int32_t>(civ3::tile_array_header)).as<int32_t>();
 		civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>(records), sizeof(civ3::MapViewTileLayout), civ3::deref(c, cookie).get(),
 		                                                       ::civ3::code_of<&civ3::ui::map_view_tile_destruct>());
 		civ3::direct<civ3::crt::operator_delete>(c, cookie.as<void>());

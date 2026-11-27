@@ -1,9 +1,10 @@
 #include "hle/hle.h"
 #include "platform/host/user.h"
+#include "platform/host/rounds.h"
 #include "platform/host/gdi.h"
 #include "platform/window.h"
 #include "platform/clipboard.h"
-#include "platform/guest_rect.h"
+#include "platform/rect_storage.h"
 #include "platform/display.h"
 #include "platform/dialog.h"
 #include "platform/input.h"
@@ -29,7 +30,11 @@ platform::window::Message read_msg(uint32_t p) {
 
 HLE_API("user32", RegisterClassA, 1) {
 	const uint32_t p = A(0);
-	return register_class(class_name(rd32(p + 36)), rd32(p), rd32(p + 4), rd32(p + 28), rd32(p + 20));
+	const uint32_t procedure = rd32(p + 4);
+	return register_class(class_name(rd32(p + 36)), rd32(p),
+		[procedure](rc::Cpu& cpu, const platform::window::Message& m) {
+			return rc::guest_call(cpu, procedure, {m.window, m.message, m.wparam, m.lparam});
+		}, rd32(p + 28), rd32(p + 20));
 }
 
 HLE_API("user32", UnregisterClassA, 2) { return platform::window::unregister(c, A(0), A(1)) ? 1 : 0; }
@@ -106,7 +111,10 @@ HLE_API("user32", DispatchMessageA, 1) { return platform::window::dispatch(c, re
 
 HLE_API("user32", PostMessageA, 4) { return platform::timer::post(c, A(0), A(1), A(2), A(3)); }
 
-HLE_API("user32", SetTimer, 4) { return platform::timer::start_message(c, A(0), A(1), A(2), A(3)); }
+HLE_API("user32", SetTimer, 4) {
+	platform::host::rounds::effect("timer::start_message");
+	return start_message_timer(A(0), A(1), A(2), A(3), {});
+}
 
 HLE_API("user32", KillTimer, 2) { return platform::timer::cancel_message(c, A(0), A(1)); }
 
@@ -147,13 +155,14 @@ HLE_API("user32", LoadIconA, 2) { return platform::window::icon(c, A(0), A(1)); 
 
 HLE_API("user32", GetSystemMetrics, 1) { return platform::input::metric(c, A(0)); }
 
-HLE_API("user32", EnumDisplaySettingsA, 3) { return platform::display::describe(c, A(1), A(2)) ? 1 : 0; }
+HLE_API("user32", EnumDisplaySettingsA, 3) { return platform::display::describe(c, A(1), reinterpret_cast<platform::display::ModeRecord*>(c.mem + A(2))) ? 1 : 0; }
 
 HLE_API("user32", ChangeDisplaySettingsA, 2) {
-	return static_cast<uint32_t>(platform::display::change(c, A(0), A(1)));
+	return static_cast<uint32_t>(platform::display::change(c, A(0) ? reinterpret_cast<const platform::display::ModeRecord*>(c.mem + A(0)) : nullptr, A(1)));
 }
 
-HLE_API("user32", MessageBoxA, 4) { return platform::dialog::message(c, A(0), A(1), A(2), A(3)); }
+HLE_API("user32", MessageBoxA, 4) { return platform::dialog::message(c, A(0), A(1) ? reinterpret_cast<const char*>(c.mem + A(1)) : nullptr,
+	                                 A(2) ? reinterpret_cast<const char*>(c.mem + A(2)) : nullptr, A(3)); }
 
 HLE_API("user32", MessageBeep, 1) { return platform::dialog::beep(c, A(0)) ? 1 : 0; }
 
@@ -224,20 +233,20 @@ HLE_API("user32", GetClipboardData, 1) {
 	return g_clipboard;
 }
 
-HLE_API("user32", SetRectEmpty, 1) { return platform::rect::clear(c, A(0)); }
+HLE_API("user32", SetRectEmpty, 1) { return platform::rect::clear(platform::rect::Storage(c.mem + A(0))); }
 
-HLE_API("user32", IsRectEmpty, 1) { return platform::rect::empty(c, A(0)) ? 1 : 0; }
+HLE_API("user32", IsRectEmpty, 1) { return platform::rect::empty(platform::rect::Storage(c.mem + A(0))) ? 1 : 0; }
 
-HLE_API("user32", EqualRect, 2) { return platform::rect::equal(c, A(0), A(1)); }
+HLE_API("user32", EqualRect, 2) { return platform::rect::equal(platform::rect::Storage(c.mem + A(0)), platform::rect::Storage(c.mem + A(1))); }
 
-HLE_API("user32", IntersectRect, 3) { return platform::rect::intersect(c, A(0), A(1), A(2)); }
+HLE_API("user32", IntersectRect, 3) { return platform::rect::intersect(platform::rect::Storage(c.mem + A(0)), platform::rect::Storage(c.mem + A(1)), platform::rect::Storage(c.mem + A(2))); }
 
-HLE_API("user32", UnionRect, 3) { return platform::rect::unite(c, A(0), A(1), A(2)); }
+HLE_API("user32", UnionRect, 3) { return platform::rect::unite(platform::rect::Storage(c.mem + A(0)), platform::rect::Storage(c.mem + A(1)), platform::rect::Storage(c.mem + A(2))); }
 
-HLE_API("user32", OffsetRect, 3) { return platform::rect::offset(c, A(0), A(1), A(2)); }
+HLE_API("user32", OffsetRect, 3) { return platform::rect::offset(platform::rect::Storage(c.mem + A(0)), A(1), A(2)); }
 
-HLE_API("user32", InflateRect, 3) { return platform::rect::inflate(c, A(0), A(1), A(2)); }
+HLE_API("user32", InflateRect, 3) { return platform::rect::inflate(platform::rect::Storage(c.mem + A(0)), A(1), A(2)); }
 
-HLE_API("user32", PtInRect, 3) { return platform::rect::contains(c, A(0), A(1), A(2)); }
+HLE_API("user32", PtInRect, 3) { return platform::rect::contains(platform::rect::Storage(c.mem + A(0)), A(1), A(2)); }
 
 } // namespace hle::user

@@ -21,11 +21,10 @@ struct FileWindowLayout {
 	embed<FileBrowser> browser;        // 0x0674
 	embed<ScrollBar> scroll_bar;       // 0x3b30
 };
-static_assert(offsetof(FileWindowLayout, title) == 0x0574);
-static_assert(offsetof(FileWindowLayout, browser) == 0x0674);
-static_assert(offsetof(FileWindowLayout, scroll_bar) == 0x3b30);
-static_assert(sizeof(FileWindowLayout) == 0x4ef0);
-
+// Original FileWindowLayout.title = 0x0574.
+// Original FileWindowLayout.browser = 0x0674.
+// Original FileWindowLayout.scroll_bar = 0x3b30.
+// Original FileWindowLayout size = 0x4ef0.
 struct FileWindow : View<FileWindow, FileWindowLayout> {
 	using View::View;
 	CIV3_FIELDS(form, title, browser, scroll_bar)

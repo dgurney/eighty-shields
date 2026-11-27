@@ -4,6 +4,7 @@
 // Mayan calendar the preferences' FDT asks for, its long count and its
 // tzolkin and haab dates.
 
+#include "civ3/engine/saved_fields.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/native/snippets.h"
 #include "civ3/engine/native/text_fields.h"
@@ -110,8 +111,9 @@ int32_t civ3::game::date_month_days(rc::Cpu&, int32_t) {
 // `month`, none): its day of the month and the month's name, into its text.
 // The original keeps the month's days in its argument's slot.
 civ3::gaddr<char> civ3::game::date_haab(rc::Cpu& c, int32_t day, int32_t month, int32_t year) {
+	int32_t month_slot_storage = month;
 	const int32_t days = u32(month) - 1 <= 10 ? civ3::direct<date_month_days>(c, month - 1) : 0;
-	civ3::Frame(c).arg<int32_t>(1) = days;
+	civ3::local_view<int32_t>(month_slot_storage) = days;
 	const int32_t v = days_of(year, days, day);
 	const int32_t r = i32(u32(haab_day_offset(c).get()) + u32(v) + u32(haab_month_offset(c).get()) * 20 +
 	                      u32(haab_start)) %
@@ -125,8 +127,9 @@ civ3::gaddr<char> civ3::game::date_haab(rc::Cpu& c, int32_t day, int32_t month, 
 
 // The tzolkin date: its number of 13 and its day's name of 20, into its text.
 civ3::gaddr<char> civ3::game::date_tzolkin(rc::Cpu& c, int32_t day, int32_t month, int32_t year) {
+	int32_t month_slot_storage = month;
 	const int32_t days = u32(month) - 1 <= 10 ? civ3::direct<date_month_days>(c, month - 1) : 0;
-	civ3::Frame(c).arg<int32_t>(1) = days;
+	civ3::local_view<int32_t>(month_slot_storage) = days;
 	const int32_t v = days_of(year, days, day);
 	const int32_t d = i32(u32(v) + u32(long_count_start));
 	const int32_t number = i32(u32(tzolkin_number_offset(c).get()) + u32(d) - 1) % tzolkin_numbers + 1;
@@ -246,7 +249,8 @@ uint32_t set_turn_weeks(rc::Cpu& c, Date d, uint32_t turn) {
 uint32_t civ3::game::date_format_current(rc::Cpu& c, gaddr<char> out) {
 	const civ3::biq::GameSetup setup = civ3::the_scenario(c).game_setup();
 	constexpr uint32_t depth = 0x7c;
-	const Date d = civ3::Frame(c).local<Date>(0x7c);
+	civ3::storage_t<Date> d_storage{};
+	const Date d = civ3::local_view<Date>(d_storage);
 	const int32_t turn = civ3::the_game(c).turn();
 	civ3::direct_at<civ3::engine::dataio_construct>(c, depth, d.as<civ3::DataIO>());
 	d.io().vtable() = CIV3_VTABLE(date_vtable);
@@ -271,7 +275,7 @@ uint32_t civ3::game::date_format_current(rc::Cpu& c, gaddr<char> out) {
 	default: break;
 	}
 	civ3::direct_at<civ3::game::date_format>(c, depth, out, d);
-	return (civ3::direct_at<civ3::engine::dataio_destruct>(c, depth, d.as<civ3::DataIO>()), civ3::previous_result(c));
+	return (civ3::direct_at<civ3::engine::dataio_destruct>(c, depth, d.as<civ3::DataIO>()), 0u);
 }
 
 // The game's date appended to temp_str.
@@ -288,13 +292,11 @@ uint32_t civ3::game::date_record_size(rc::Cpu& c, Date d) {
 }
 
 uint32_t civ3::game::date_write(rc::Cpu& c, Date d, gaddr<void> bytes) {
-	d.io().set_block(c, d, civ3::date_block);
-	return civ3::direct<civ3::engine::dataio_write>(c, d.io(), bytes);
+	return write_saved_record(c, d.io(), d, civ3::date_block, civ3::Bytes(c, bytes));
 }
 
 uint32_t civ3::game::date_read(rc::Cpu& c, Date d, gaddr<void> bytes) {
-	d.io().set_block(c, d, civ3::date_block);
-	return civ3::direct<civ3::engine::dataio_read>(c, d.io(), bytes);
+	return read_saved_record(c, d.io(), d, civ3::date_block, civ3::Bytes(c, bytes));
 }
 
 uint32_t civ3::game::date_copy_record(rc::Cpu& c, Date d, gaddr<const void> record) {
@@ -303,11 +305,11 @@ uint32_t civ3::game::date_copy_record(rc::Cpu& c, Date d, gaddr<const void> reco
 	const civ3::Bytes bytes = Bytes(c, record);
 	if (io.size() <= 0 || !io.block_begin().get()) return 0;
 	if (io.fourcc() != bytes.at<uint32_t>(0).get()) {
-		platform::process::debug_output(c, civ3::to_platform(::civ3::source_literals::str_fourcc_mismatch.ptr()));
+		platform::process::debug_output(c, civ3::host_text(c, ::civ3::source_literals::str_fourcc_mismatch.ptr()));
 		civ3::direct<civ3::engine::dataio_fail>(c, io, 0, civ3::DataIO::out_of_sync);
 		return 0;
 	}
-	civ3::bytes_of(d.text()).copy_forward(c, bytes + civ3::DataIO::header, copied);
+	copy_saved(c, d, date_block, (bytes + DataIO::header).ptr(), copied);
 	return bytes.at<uint32_t>(4).get() + civ3::DataIO::header;
 }
 

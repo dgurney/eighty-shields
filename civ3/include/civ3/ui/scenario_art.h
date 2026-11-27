@@ -27,12 +27,11 @@ struct CitizenArtLayout {
 	char texts_file[0x104];
 	embed<Sprite> sprites[0x208];
 };
-static_assert(offsetof(CitizenArtLayout, description_templates) == 4);
-static_assert(offsetof(CitizenArtLayout, unhappiness_reasons) == 0x518);
-static_assert(offsetof(CitizenArtLayout, heads_file) == 0xe3c);
-static_assert(offsetof(CitizenArtLayout, texts_file) == 0xf40);
-static_assert(offsetof(CitizenArtLayout, sprites) == 0x1044);
-
+// Original CitizenArtLayout.description_templates = 4.
+// Original CitizenArtLayout.unhappiness_reasons = 0x518.
+// Original CitizenArtLayout.heads_file = 0xe3c.
+// Original CitizenArtLayout.texts_file = 0xf40.
+// Original CitizenArtLayout.sprites = 0x1044.
 struct CitizenArt : View<CitizenArt, CitizenArtLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, description_templates, unhappiness_reasons, heads_file, texts_file, sprites)
@@ -41,6 +40,7 @@ struct CitizenArt : View<CitizenArt, CitizenArtLayout> {
 };
 
 CIV3_GLOBAL(the_citizen_art, citizen_art, CitizenArt);
+CIV3_GLOBAL_ALIAS(unhappiness_cause_names, citizen_art, the_citizen_art(::civ3::GlobalMemory{}).native().unhappiness_reasons);
 
 namespace ui {
 

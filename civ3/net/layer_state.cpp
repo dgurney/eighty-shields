@@ -1,3 +1,4 @@
+#include "platform/lifetime.h"
 #include "civ3/game/native/remarks.h"
 // The network layer's own state that the game reads (civ3/include/civ3/net/
 // layer.h): the queue of received messages that the poll takes from, the
@@ -62,22 +63,14 @@ constexpr uint32_t slots = 8;
 bool remark_on(rc::Cpu& c, uint32_t level) {
 	if (!game::remarks_on(c).get()) return false;
 	if (level && !game::remark_levels(c).get()) return false;
-	return direct<game::remark_print>(c, net_globals::mp_remark_group(c).get(), static_cast<int32_t>(level), nullptr) != 0;
+	return game::print_remark_at(c, 0, net_globals::mp_remark_group(c).get(), static_cast<int32_t>(level), nullptr) != 0;
 }
 
-void remark(rc::Cpu& c, uint32_t level, gaddr<const char> format, std::initializer_list<Word> args, uint32_t depth) {
+void remark(rc::Cpu& c, uint32_t level, gaddr<const char> format, std::initializer_list<crt::FormatArgument> args, uint32_t depth) {
 	if (!game::remarks_on(c).get()) return;
 	if (level && !game::remark_levels(c).get()) return;
 	const gaddr<const char> group = net_globals::mp_remark_group(c).get();
-	const Word* a = args.begin();
-	switch (args.size()) {
-	case 0: game::print_remark_at(c, depth, group, static_cast<int32_t>(level), format); break;
-	case 1: game::print_remark_at(c, depth, group, static_cast<int32_t>(level), format, a[0]); break;
-	case 2: game::print_remark_at(c, depth, group, static_cast<int32_t>(level), format, a[0], a[1]); break;
-	case 4: game::print_remark_at(c, depth, group, static_cast<int32_t>(level), format, a[0], a[1], a[2], a[3]); break;
-	case 6: game::print_remark_at(c, depth, group, static_cast<int32_t>(level), format, a[0], a[1], a[2], a[3], a[4], a[5]); break;
-	default: trap_at(c, DiagnosticSite::network_remark, "the layer's remark: no call of that many arguments");
-	}
+	game::print_group(c, depth, group, static_cast<int32_t>(level), format, crt::FormatArguments(args));
 }
 
 uint32_t remark_group_add(rc::Cpu& c, gaddr<const char> name) {
@@ -93,7 +86,7 @@ uint32_t remark_group_add(rc::Cpu& c, gaddr<const char> name) {
 		game::remark_group_count(c) = count + 1;
 	}
 	game::remark_levels(c) = 0;
-	direct<game::remark_parse_command_line>(c, civ3::from_platform<gaddr<const char>>(platform::process::command_line(c)));
+	direct<game::remark_parse_command_line>(c, civ3::pointer_from_host<const char>(c, platform::process::command_line(c)));
 	game::print_main_remark_at(c, 0, 1, ::civ3::source_literals::str_adding_remark_group.ptr(), k, name);
 	return 0;
 }
@@ -140,19 +133,13 @@ uint32_t message_send(rc::Cpu& c, int32_t to, MessageHead message, uint32_t flag
 // where the last is full, and the map of the blocks made, or grown to twice
 // the blocks it holds where the last block's place is its last
 // (0x0049c990).
-namespace {
-
-
-} // namespace
-
 void received_push(rc::Cpu& c, MessageHead message) {
 	const MessageDeque q = the_received(c);
 	const DequeIterator begin = q.begin(), end = q.end();
 	// The map grown to `count` places, the old blocks' places from a quarter
 	// of it on; where the first of them is.
 	const auto grow_map = [&](uint32_t count) {
-		const int32_t bytes = static_cast<int32_t>(4 * count);
-		const gaddr<MessageBlock> map = new_block(c, u32(bytes < 0 ? 0 : bytes)).as<MessageBlock>();
+		const gaddr<MessageBlock> map = new_block(c, sizeof(MessageBlock) * count).as<MessageBlock>();
 		const gaddr<MessageBlock> at = map.plus(static_cast<int32_t>(count >> 2));
 		gaddr<MessageBlock> to = at;
 		for (gaddr<MessageBlock> from = begin.node(); from != end.node().get().plus(1); from = from.plus(1), to = to.plus(1))
@@ -196,7 +183,7 @@ void received_push(rc::Cpu& c, MessageHead message) {
 	const MessageBlock block = new_block(c, DequeIterator::block_bytes).as<MessagePointer>();
 	if (!q.size()) {
 		q.map_size() = 2;
-		q.map() = new_block(c, 8).as<MessageBlock>();
+		q.map() = new_block(c, 2 * sizeof(MessageBlock)).as<MessageBlock>();
 		// The block in the map's second place, its middle the first element's.
 		const gaddr<MessageBlock> place = q.map().get().plus(1);
 		deref(c, place).set(block);
@@ -240,13 +227,13 @@ gaddr<MessageHead> message_next(rc::Cpu& c, uint8_t peek) {
 		net_globals::mp_received_most(c) = q.size();
 		remark(c, 1, ::source_literals::str_mp_queue_size.ptr(), {q.size()});
 	}
-	platform::sync::enter(c, civ3::to_platform(net_globals::received_lock(c).ptr()));
+	platform::sync::enter(civ3::Bytes(c, net_globals::received_lock(c).ptr()).host());
 	const MessageHead m = *deref(c, q.begin().next().get());
 	if (!peek) received_drop_front(c);
-	platform::sync::leave(c, civ3::to_platform(net_globals::received_lock(c).ptr()));
+	platform::sync::leave(civ3::Bytes(c, net_globals::received_lock(c).ptr()).host());
 	net_globals::mp_messages_received(c) = net_globals::mp_messages_received(c).get() + 1;
 	net_globals::mp_bytes_received(c) = net_globals::mp_bytes_received(c).get() + m.size();
-	remark(c, 3, ::source_literals::str_mp_received.ptr(), {u32(static_cast<int32_t>(m.kind().get())), u32(m.from()), m.label().ptr(),
+	remark(c, 3, ::source_literals::str_mp_received.ptr(), {u32(static_cast<int32_t>(m.kind().get())), u32(m.from()), crt::format_argument(c, m.label().ptr()),
 	                                        m.size()});
 	return m.ptr();
 }
@@ -257,13 +244,13 @@ gaddr<MessageHead> message_next(rc::Cpu& c, uint8_t peek) {
 uint32_t received_initialize(rc::Cpu& c) {
 	const MessageDeque q = the_received(c);
 	q.allocator() = 0;
-	dead_stack_copied(c, q.allocator().ptr(), 1);
+
 	q.begin().clear();
 	q.end().clear();
 	q.map() = 0;
 	q.map_size() = 0;
 	q.size() = 0;
-	return direct<crt::atexit>(c, code_of<&received_destroy>());
+	return platform::lifetime::on_exit(&received_destroy);
 }
 
 // The deque's destructor (0x0049b060): every element dropped as the take
@@ -278,7 +265,7 @@ void received_destroy(rc::Cpu& c) {
 // (0x0049b580's walk, which 0x0049b5f0 and 0x0049ae60 share): under the
 // list's lock, and the layer's remark of it.
 HostEntry host_at(rc::Cpu& c, int32_t index) {
-	platform::sync::enter(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
+	platform::sync::enter(civ3::Bytes(c, net_globals::hosts_lock(c).ptr()).host());
 	const HostList hosts = the_hosts(c);
 	gaddr<HostEntry> entry = nullptr;
 	int32_t left = index;
@@ -288,8 +275,8 @@ HostEntry host_at(rc::Cpu& c, int32_t index) {
 			break;
 		}
 	}
-	platform::sync::leave(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
-	remark(c, 1, ::source_literals::str_mp_enum_host.ptr(), {u32(index), entry});
+	platform::sync::leave(civ3::Bytes(c, net_globals::hosts_lock(c).ptr()).host());
+	remark(c, 1, ::source_literals::str_mp_enum_host.ptr(), {u32(index), crt::format_argument(c, entry)});
 	return HostEntry(c, entry);
 }
 
@@ -311,7 +298,7 @@ void hosts_clear(rc::Cpu& c) {
 
 void hosts_expire(rc::Cpu& c) {
 	const int32_t kept = static_cast<int32_t>(host_kept_intervals * net_globals::mp_enum_interval(c).get());
-	platform::sync::enter(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
+	platform::sync::enter(civ3::Bytes(c, net_globals::hosts_lock(c).ptr()).host());
 	const HostList hosts = the_hosts(c);
 	gaddr<HostNode> n = hosts.head()->next().get();
 	while (n != hosts.head().get()) {
@@ -331,7 +318,7 @@ void hosts_expire(rc::Cpu& c) {
 			n = node.next().get();
 		}
 	}
-	platform::sync::leave(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
+	platform::sync::leave(civ3::Bytes(c, net_globals::hosts_lock(c).ptr()).host());
 }
 
 gaddr<const void> host_reply(rc::Cpu& c, int32_t index) {
@@ -356,13 +343,13 @@ void set_search_reply(rc::Cpu& c, gaddr<const void> reply, uint32_t size) {
 uint32_t hosts_initialize(rc::Cpu& c) {
 	const HostList hosts = the_hosts(c);
 	hosts.allocator() = 0;
-	dead_stack_copied(c, hosts.allocator().ptr(), 1);
+
 	const HostNode head(c, new_block(c, sizeof(HostNodeLayout)).as<HostNode>());
 	head.next().set(head);
 	head.prev().set(head);
 	hosts.head().set(head);
 	hosts.size() = 0;
-	return direct<crt::atexit>(c, code_of<&hosts_destroy>());
+	return platform::lifetime::on_exit(&hosts_destroy);
 }
 
 // The list's destructor (0x0049b480): its nodes freed, not their entries,

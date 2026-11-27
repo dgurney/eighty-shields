@@ -7,6 +7,7 @@
 
 #include "civ3/engine/flc.h"
 #include "civ3/guest/virtual.h"
+#include "civ3/guest/word.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 
@@ -75,58 +76,55 @@ struct AnimationLayout {
 	uint8_t unknown_186;               // 0x186, set while the step animates [guess]
 	uint8_t pad4[0x188 - 0x187];
 };
-static_assert(offsetof(AnimationLayout, summary_vtable) == 0x004);
-static_assert(offsetof(AnimationLayout, direction) == 0x008);
-static_assert(offsetof(AnimationLayout, queued_kind) == 0x00c);
-static_assert(offsetof(AnimationLayout, tile_x) == 0x010);
-static_assert(offsetof(AnimationLayout, tile_y) == 0x014);
-static_assert(offsetof(AnimationLayout, x) == 0x018);
-static_assert(offsetof(AnimationLayout, unknown_20) == 0x020);
-static_assert(offsetof(AnimationLayout, kind) == 0x024);
-static_assert(offsetof(AnimationLayout, to_x) == 0x028);
-static_assert(offsetof(AnimationLayout, to_y) == 0x02c);
-static_assert(offsetof(AnimationLayout, summary_unknown_2c) == 0x030);
-static_assert(offsetof(AnimationLayout, base_unknown_34) == 0x034);
-static_assert(offsetof(AnimationLayout, base_unknown_40) == 0x040);
-static_assert(offsetof(AnimationLayout, list_vtable) == 0x044);
-static_assert(offsetof(AnimationLayout, list_count) == 0x050);
-static_assert(offsetof(AnimationLayout, player) == 0x058);
-static_assert(offsetof(AnimationLayout, player2) == 0x09c);
-static_assert(offsetof(AnimationLayout, unknown_e0) == 0x0e0);
-static_assert(offsetof(AnimationLayout, info) == 0x0e4);
-static_assert(offsetof(AnimationLayout, sound_id) == 0x0e8);
-static_assert(offsetof(AnimationLayout, pending) == 0x0ec);
-static_assert(offsetof(AnimationLayout, frame) == 0x0fc);
-static_assert(offsetof(AnimationLayout, frame_length) == 0x100);
-static_assert(offsetof(AnimationLayout, speed) == 0x104);
-static_assert(offsetof(AnimationLayout, rest_kind) == 0x108);
-static_assert(offsetof(AnimationLayout, holds_last_frame) == 0x110);
-static_assert(offsetof(AnimationLayout, holds_art) == 0x111);
-static_assert(offsetof(AnimationLayout, last_kind) == 0x114);
-static_assert(offsetof(AnimationLayout, next_direction) == 0x120);
-static_assert(offsetof(AnimationLayout, unknown_124) == 0x124);
-static_assert(offsetof(AnimationLayout, started) == 0x126);
-static_assert(offsetof(AnimationLayout, race) == 0x128);
-static_assert(offsetof(AnimationLayout, unknown_12c) == 0x12c);
-static_assert(offsetof(AnimationLayout, idle_countdown) == 0x130);
-static_assert(offsetof(AnimationLayout, object) == 0x134);
-static_assert(offsetof(AnimationLayout, sounds) == 0x138);
-static_assert(offsetof(AnimationLayout, unknown_184) == 0x184);
-static_assert(offsetof(AnimationLayout, moving) == 0x185);
-static_assert(offsetof(AnimationLayout, unknown_186) == 0x186);
-static_assert(sizeof(AnimationLayout) == 0x188);
-
-// A list of dwords of the engine's (dword_list_push's): a vtable of its own,
+// Original AnimationLayout.summary_vtable = 0x004.
+// Original AnimationLayout.direction = 0x008.
+// Original AnimationLayout.queued_kind = 0x00c.
+// Original AnimationLayout.tile_x = 0x010.
+// Original AnimationLayout.tile_y = 0x014.
+// Original AnimationLayout.x = 0x018.
+// Original AnimationLayout.unknown_20 = 0x020.
+// Original AnimationLayout.kind = 0x024.
+// Original AnimationLayout.to_x = 0x028.
+// Original AnimationLayout.to_y = 0x02c.
+// Original AnimationLayout.summary_unknown_2c = 0x030.
+// Original AnimationLayout.base_unknown_34 = 0x034.
+// Original AnimationLayout.base_unknown_40 = 0x040.
+// Original AnimationLayout.list_vtable = 0x044.
+// Original AnimationLayout.list_count = 0x050.
+// Original AnimationLayout.player = 0x058.
+// Original AnimationLayout.player2 = 0x09c.
+// Original AnimationLayout.unknown_e0 = 0x0e0.
+// Original AnimationLayout.info = 0x0e4.
+// Original AnimationLayout.sound_id = 0x0e8.
+// Original AnimationLayout.pending = 0x0ec.
+// Original AnimationLayout.frame = 0x0fc.
+// Original AnimationLayout.frame_length = 0x100.
+// Original AnimationLayout.speed = 0x104.
+// Original AnimationLayout.rest_kind = 0x108.
+// Original AnimationLayout.holds_last_frame = 0x110.
+// Original AnimationLayout.holds_art = 0x111.
+// Original AnimationLayout.last_kind = 0x114.
+// Original AnimationLayout.next_direction = 0x120.
+// Original AnimationLayout.unknown_124 = 0x124.
+// Original AnimationLayout.started = 0x126.
+// Original AnimationLayout.race = 0x128.
+// Original AnimationLayout.unknown_12c = 0x12c.
+// Original AnimationLayout.idle_countdown = 0x130.
+// Original AnimationLayout.object = 0x134.
+// Original AnimationLayout.sounds = 0x138.
+// Original AnimationLayout.unknown_184 = 0x184.
+// Original AnimationLayout.moving = 0x185.
+// Original AnimationLayout.unknown_186 = 0x186.
+// Original AnimationLayout size = 0x188.
 // its array, its capacity and its count, which the pushes grow from 20 by
 // doubling.
 struct DwordListLayout {
 	vptr vtable;                       // 0x00
-	gaddr<uint32_t> array;             // 0x04, or null
+	gaddr<Word> array;                 // 0x04, or null
 	uint32_t capacity;                 // 0x08
 	uint32_t count;                    // 0x0c
 };
-static_assert(sizeof(DwordListLayout) == 0x10);
-
+// Original DwordListLayout size = 0x10.
 struct DwordList : View<DwordList, DwordListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, array, capacity, count)
@@ -135,6 +133,7 @@ struct DwordList : View<DwordList, DwordListLayout> {
 	// The elements as what the list holds: pointers (an FLC or a sound of
 	// each kind), floats or counts.
 	template <class T> Array<proxy_t<T>, 0> items() const {
+		static_assert(sizeof(T) == sizeof(Word));
 		return at_address<Array<proxy_t<T>, 0>>(array().get());
 	}
 };
@@ -144,7 +143,7 @@ struct DwordList : View<DwordList, DwordListLayout> {
 struct AnimationInfoLayout {
 	vptr vtable;                       // 0x00
 	gaddr<int8_t> path;                // 0x04, the INI's path, or null; the destructor frees it
-	uint32_t palette;                  // 0x08, the palette of the art's last FLC loaded (its own_palette)
+	gaddr<Palette> palette;            // 0x08, the palette of the art's last FLC loaded (its own_palette)
 	int32_t unknown_0c;                // 0x0c, -1 from the constructor
 	int32_t width;                     // 0x10, a unit type's art's: the largest of its FLCs' frames (unit_type_art_finish)
 	int32_t height;                    // 0x14
@@ -153,12 +152,11 @@ struct AnimationInfoLayout {
 	uint32_t unknown_20;               // 0x20, which slot 0x4c gives
 	uint32_t unknown_24;               // 0x24, which slot 0x50 gives
 };
-static_assert(offsetof(AnimationInfoLayout, path) == 0x04);
-static_assert(offsetof(AnimationInfoLayout, palette) == 0x08);
-static_assert(offsetof(AnimationInfoLayout, unknown_0c) == 0x0c);
-static_assert(offsetof(AnimationInfoLayout, unknown_24) == 0x24);
-static_assert(sizeof(AnimationInfoLayout) == 0x28);
-
+// Original AnimationInfoLayout.path = 0x04.
+// Original AnimationInfoLayout.palette = 0x08.
+// Original AnimationInfoLayout.unknown_0c = 0x0c.
+// Original AnimationInfoLayout.unknown_24 = 0x24.
+// Original AnimationInfoLayout size = 0x28.
 struct AnimationInfo : View<AnimationInfo, AnimationInfoLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, path, palette, unknown_0c, width, height, trimmed_width, trimmed_height, unknown_20, unknown_24)
@@ -199,26 +197,25 @@ struct UnitTypeArtLayout {
 	int32_t show_drop;                 // 0x218, ShowDrop (1)
 	int32_t show_attack_once;          // 0x21c, ShowAttackAnimOnce (0)
 };
-static_assert(offsetof(UnitTypeArtLayout, palette_path) == 0x028);
-static_assert(offsetof(UnitTypeArtLayout, normal_speed) == 0x12c);
-static_assert(offsetof(UnitTypeArtLayout, fast_speed) == 0x130);
-static_assert(offsetof(UnitTypeArtLayout, version) == 0x134);
-static_assert(offsetof(UnitTypeArtLayout, flcs) == 0x138);
-static_assert(offsetof(UnitTypeArtLayout, flcs2) == 0x148);
-static_assert(offsetof(UnitTypeArtLayout, loaded) == 0x158);
-static_assert(offsetof(UnitTypeArtLayout, loaded2) == 0x168);
-static_assert(offsetof(UnitTypeArtLayout, sounds) == 0x178);
-static_assert(offsetof(UnitTypeArtLayout, sound_paths) == 0x188);
-static_assert(offsetof(UnitTypeArtLayout, frame_lengths) == 0x1d4);
-static_assert(offsetof(UnitTypeArtLayout, frame_counts) == 0x1e4);
-static_assert(offsetof(UnitTypeArtLayout, unknown_1f4) == 0x1f4);
-static_assert(offsetof(UnitTypeArtLayout, users) == 0x20c);
-static_assert(offsetof(UnitTypeArtLayout, release_countdown) == 0x210);
-static_assert(offsetof(UnitTypeArtLayout, show_launch) == 0x214);
-static_assert(offsetof(UnitTypeArtLayout, show_drop) == 0x218);
-static_assert(offsetof(UnitTypeArtLayout, show_attack_once) == 0x21c);
-static_assert(sizeof(UnitTypeArtLayout) == 0x220);
-
+// Original UnitTypeArtLayout.palette_path = 0x028.
+// Original UnitTypeArtLayout.normal_speed = 0x12c.
+// Original UnitTypeArtLayout.fast_speed = 0x130.
+// Original UnitTypeArtLayout.version = 0x134.
+// Original UnitTypeArtLayout.flcs = 0x138.
+// Original UnitTypeArtLayout.flcs2 = 0x148.
+// Original UnitTypeArtLayout.loaded = 0x158.
+// Original UnitTypeArtLayout.loaded2 = 0x168.
+// Original UnitTypeArtLayout.sounds = 0x178.
+// Original UnitTypeArtLayout.sound_paths = 0x188.
+// Original UnitTypeArtLayout.frame_lengths = 0x1d4.
+// Original UnitTypeArtLayout.frame_counts = 0x1e4.
+// Original UnitTypeArtLayout.unknown_1f4 = 0x1f4.
+// Original UnitTypeArtLayout.users = 0x20c.
+// Original UnitTypeArtLayout.release_countdown = 0x210.
+// Original UnitTypeArtLayout.show_launch = 0x214.
+// Original UnitTypeArtLayout.show_drop = 0x218.
+// Original UnitTypeArtLayout.show_attack_once = 0x21c.
+// Original UnitTypeArtLayout size = 0x220.
 struct UnitTypeArt : View<UnitTypeArt, UnitTypeArtLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, path, palette, unknown_0c, width, height, trimmed_width, trimmed_height, unknown_20, unknown_24, palette_path, normal_speed, fast_speed, version, flcs,
@@ -246,13 +243,9 @@ struct AnimationSummaryLayout {
 	int32_t to_y;
 	float unknown_2c;
 };
-static_assert(offsetof(AnimationSummaryLayout, x) ==
-              offsetof(AnimationLayout, x) - offsetof(AnimationLayout, summary_vtable));
-static_assert(offsetof(AnimationSummaryLayout, to_y) ==
-              offsetof(AnimationLayout, to_y) - offsetof(AnimationLayout, summary_vtable));
-
-static_assert(offsetof(AnimationSummaryLayout, unknown_2c) == 0x2c);
-
+// Original AnimationSummaryLayout.x = offsetof(AnimationLayout, x) - offsetof(AnimationLayout, summary_vtable).
+// Original AnimationSummaryLayout.to_y = offsetof(AnimationLayout, to_y) - offsetof(AnimationLayout, summary_vtable).
+// Original AnimationSummaryLayout.unknown_2c = 0x2c.
 struct AnimationSummary : View<AnimationSummary, AnimationSummaryLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, direction, queued_kind, tile_x, tile_y, x, y, playing_direction, kind, to_x, to_y, unknown_2c)

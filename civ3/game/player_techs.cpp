@@ -211,8 +211,9 @@ namespace civ3::players {
 // Philosophy's kind. The popup's picture is a local below the entry esp.
 void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg, uint32_t silent_arg, uint32_t era_check) {
 	const bool researched = static_cast<uint8_t>(researched_arg) != 0, silent = static_cast<uint8_t>(silent_arg) != 0;
-	constexpr uint32_t depth = 0x50, inner = 0x54, picture_at = 0x38;
-	const Sprite picture = Frame(c).local<Sprite>(picture_at);
+	constexpr uint32_t depth = 0x50, inner = 0x54;
+	civ3::storage_t<Sprite> picture_storage{};
+	const Sprite picture = civ3::local_view<Sprite>(picture_storage);
 	civ3::direct_at<civ3::engine::sprite_construct>(c, depth, picture);
 	bool free_tech = false;
 	const Popup popup{c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth)};
@@ -259,8 +260,8 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 		p.unknown_15b8()[2] = plus(times(tech(c, t).cost(), points), p.unknown_15b8()[2]);
 	}
 	if (tech(c, t).flags() & tech_connections)
-		(civ3::direct_at<civ3::trade_net::recompute_city_connections>(c, inner,
-			civ3::the_trade_net(c), 0), civ3::previous_result(c));
+		civ3::direct_at<civ3::trade_net::recompute_city_connections>(c, inner,
+			civ3::the_trade_net(c), 0);
 	for (int32_t g = 0; g < civ3::the_scenario(c).resource_count(); ++g) {
 		if (civ3::the_scenario(c).resources()[u32(g)].required_tech() != t) continue;
 		civ3::direct_at<civ3::trade_net::recompute_player_connections>(c, inner,
@@ -350,8 +351,8 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 				popup.set_script_text_at(c, inner, script_path(c).ptr(), ::civ3::source_literals::str_writing.ptr(), -1, 0, 0, 0);
 				if (civ3::direct_at<civ3::ui::popup_show>(c, inner, popup, 0,
 					0) == 0)
-					(civ3::direct_at<civ3::ui::espionage_screen_open>(c, inner, net::screens::espionage_screen(c).as<civ3::ui::EspionageState>(),
-						static_cast<int32_t>(none)), civ3::previous_result(c));
+					civ3::direct_at<civ3::ui::espionage_screen_open>(c, inner, net::screens::espionage_screen(c),
+						static_cast<int32_t>(none));
 			}
 		}
 	}
@@ -432,8 +433,8 @@ bool advance_era(rc::Cpu& c, Player p) {
 		    player(c, u32(q)).era() > p.era())
 			ahead = false;
 	if (ahead && u32(p.era()) <= u32(last_era))
-		(civ3::direct_at<civ3::palaces::earn_upgrade>(c, depth,
-			the_palaces(c)[u32(p.id())], era_palace[u32(p.era())]), civ3::previous_result(c));
+		civ3::direct_at<civ3::palaces::earn_upgrade>(c, depth,
+			the_palaces(c)[u32(p.id())], era_palace[u32(p.era())]);
 	if (p.era() >= last_era) return false;
 	p.era() = p.era() + 1;
 	return true;
@@ -529,8 +530,8 @@ int32_t era_free_tech(rc::Cpu& c, Player p, bool this_era) {
 // direction toward the sea and neighbor_offset's offsets are locals below
 // the entry esp.
 void barbarian_uprising(rc::Cpu& c, Player p) {
-	constexpr uint32_t depth = 0x30, inner = 0x34, direction_at = 0xc, dx_at = 8, dy_at = 4;
-	const Frame frame(c);
+	constexpr uint32_t depth = 0x30, inner = 0x34;
+
 	const Map map = the_map(c);
 	if (p.id() != 0 || map.world().barbarian_activity() <= 0) return;
 	int32_t camps = 0;
@@ -555,12 +556,15 @@ void barbarian_uprising(rc::Cpu& c, Player p) {
 		const int32_t cx = x & 0xFFFF, cy = y & 0xFFFF;
 		for (int32_t k = 0; k < times(map.world().barbarian_activity(), 8); ++k)
 			spawn(rules(c).advanced_barbarian(), cx, cy, tile_at(c, inner, x, y));
-		const Local<int32_t> direction = frame.local<int32_t>(direction_at);
+		civ3::storage_t<int32_t> direction_storage{};
+		const Local<int32_t> direction = civ3::local_view<int32_t>(direction_storage);
 		if (!civ3::direct_at<civ3::map::sea_direction>(c, inner, map,
 			cx, cy, p.id(), direction.ptr(), nullptr) ||
 		    direction == 0)
 			continue;
-		const Local<int32_t> dx = frame.local<int32_t>(dx_at), dy = frame.local<int32_t>(dy_at);
+		civ3::storage_t<int32_t> dy_storage{};
+		civ3::storage_t<int32_t> dx_storage{};
+		const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 		direct_at<map::neighbor_offset>(c, inner, direction, dx.ptr(), dy.ptr());
 		const int32_t nx = wrap(map.wrap_flags() & Map::wraps_x, map.width(), plus(cx, dx));
 		const int32_t ny = wrap(map.wrap_flags() & Map::wraps_y, map.height(), plus(cy, dy));
@@ -612,8 +616,8 @@ void new_government_available(rc::Cpu& c, gaddr<void> screen, int32_t t) {
 		int32_t answer;
 		while ((answer = civ3::direct_at<civ3::ui::popup_show>(c, depth, popup,
 			0, 0)) == 0)
-			(civ3::direct_at<civ3::ui::civilopedia_open>(c, depth, civ3::the_civilopedia(c),
-				government(c, g).civilopedia().ptr(), 1), civ3::previous_result(c));
+			civ3::direct_at<civ3::ui::civilopedia_open>(c, depth, civ3::the_civilopedia(c),
+				government(c, g).civilopedia().ptr(), 1);
 		if (answer == 1) direct_at<players::start_revolution>(c, depth, player(c, u32(who())));
 	}
 }

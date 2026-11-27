@@ -98,7 +98,8 @@ template <class M> void tile_units(rc::Cpu& c, MpObject self, int32_t unit) {
 	if (!units.slots().get() || unit < 0 || unit > units.last()) return;
 	// Null or the item base alone, the object at 0.
 	if (!units.slots()[u32(unit)].object_address()) return;
-	const M message = make_in_frame<M>(c);
+	typename M::Layout message_storage{};
+	const M message = make_message<M>(c, message_storage);
 	unit_and_tile(c, message, unit);
 	send(c, self, message);
 }
@@ -107,13 +108,15 @@ template <class M> void tile_units(rc::Cpu& c, MpObject self, int32_t unit) {
 
 void request_end(rc::Cpu& c, MpObject self) {
 	constexpr uint32_t size = head_size;
-	const MessageHead message = Frame(c).local<MessageHead>(size);
+	MessageHead::Layout message_storage{};
+	const MessageHead message = local_view<MessageHead>(message_storage);
 	direct_at<message_make>(c, size, message, MessageKind::request_end, size, 0u, int32_t{to_all});
 	send_to_all(c, size, self, message);
 }
 
 void send_hurry(rc::Cpu& c, MpObject self, int32_t city, int32_t reason) {
-	const HurryMessage message = make_in_frame<HurryMessage>(c);
+	HurryMessage::Layout message_storage{};
+	const HurryMessage message = make_message<HurryMessage>(c, message_storage);
 	message.city() = city;
 	message.player() = civ3::the_main_screen(c).screen_player().get();
 	message.reason() = reason;
@@ -121,7 +124,8 @@ void send_hurry(rc::Cpu& c, MpObject self, int32_t city, int32_t reason) {
 }
 
 void send_unit_name(rc::Cpu& c, MpObject self, int32_t unit, gaddr<const char> name) {
-	const UnitNameMessage message = make_in_frame<UnitNameMessage>(c);
+	UnitNameMessage::Layout message_storage{};
+	const UnitNameMessage message = make_message<UnitNameMessage>(c, message_storage);
 	message.unit() = unit;
 	copy_text(c, message.name().ptr(), name);
 	send_to_all(c, sizeof(UnitNameMessageLayout), self, message.head());
@@ -129,7 +133,8 @@ void send_unit_name(rc::Cpu& c, MpObject self, int32_t unit, gaddr<const char> n
 
 void send_clear_deal(rc::Cpu& c, MpObject, int32_t player) {
 	constexpr uint32_t size = head_size;
-	const MessageHead message = Frame(c).local<MessageHead>(size);
+	MessageHead::Layout message_storage{};
+	const MessageHead message = local_view<MessageHead>(message_storage);
 	direct_at<message_make>(c, size, message, MessageKind::clear_deal, size, 0u, int32_t{to_all});
 	direct_at<civ3::net::message_send>(c, size, static_cast<int32_t>(u32(mp_player::machine_of(c, player))), message, static_cast<uint32_t>(guaranteed));
 	direct_at<message_make>(c, size, message, MessageKind::clear_deal, size, 0u, int32_t{to_all});
@@ -138,7 +143,8 @@ void send_clear_deal(rc::Cpu& c, MpObject, int32_t player) {
 
 void unit_wake(rc::Cpu& c, MpObject self, Unit unit) {
 	if (!may_act(c, self)) return;
-	const UnitWakeMessage message = make_in_frame<UnitWakeMessage>(c);
+	UnitWakeMessage::Layout message_storage{};
+	const UnitWakeMessage message = make_message<UnitWakeMessage>(c, message_storage);
 	message.owner() = unit.owner().get();
 	message.unit() = unit.id().get();
 	message.x() = unit.x().get();
@@ -148,7 +154,8 @@ void unit_wake(rc::Cpu& c, MpObject self, Unit unit) {
 
 void send_goto(rc::Cpu& c, MpObject self, Unit unit, int32_t x, int32_t y) {
 	if (!may_act(c, self) || !unit) return;
-	const GoToMessage message = make_in_frame<GoToMessage>(c);
+	GoToMessage::Layout message_storage{};
+	const GoToMessage message = make_message<GoToMessage>(c, message_storage);
 	message.player() = screen_player(c);
 	message.unit() = unit.id().get();
 	message.goto_x() = x;
@@ -160,7 +167,8 @@ void send_goto(rc::Cpu& c, MpObject self, Unit unit, int32_t x, int32_t y) {
 
 void send_teleport(rc::Cpu& c, MpObject self, Unit unit, Unit by, int32_t x, int32_t y) {
 	if (!may_act(c, self) || !unit) return;
-	const TeleportMessage message = make_in_frame<TeleportMessage>(c);
+	TeleportMessage::Layout message_storage{};
+	const TeleportMessage message = make_message<TeleportMessage>(c, message_storage);
 	message.player() = screen_player(c);
 	message.unit() = unit.id().get();
 	message.x() = x;
@@ -170,7 +178,8 @@ void send_teleport(rc::Cpu& c, MpObject self, Unit unit, Unit by, int32_t x, int
 }
 
 void send_rate_change(rc::Cpu& c, MpObject self, int32_t change, uint8_t science) {
-	const RateChangeMessage message = make_in_frame<RateChangeMessage>(c);
+	RateChangeMessage::Layout message_storage{};
+	const RateChangeMessage message = make_message<RateChangeMessage>(c, message_storage);
 	message.player() = screen_player(c);
 	message.change() = change;
 	message.science() = science;
@@ -179,7 +188,8 @@ void send_rate_change(rc::Cpu& c, MpObject self, int32_t change, uint8_t science
 
 void send_queue_set(rc::Cpu& c, MpObject self, City city, int32_t type, int32_t id, int32_t row, int32_t add,
                     int32_t selected) {
-	const QueueSetMessage message = make_in_frame<QueueSetMessage>(c);
+	QueueSetMessage::Layout message_storage{};
+	const QueueSetMessage message = make_message<QueueSetMessage>(c, message_storage);
 	message.owner() = city.owner().get();
 	message.city() = city.id().get();
 	message.type() = type;
@@ -191,7 +201,8 @@ void send_queue_set(rc::Cpu& c, MpObject self, City city, int32_t type, int32_t 
 }
 
 void send_city_name(rc::Cpu& c, MpObject self, City city, gaddr<const char> name) {
-	const CityNameMessage message = make_in_frame<CityNameMessage>(c);
+	CityNameMessage::Layout message_storage{};
+	const CityNameMessage message = make_message<CityNameMessage>(c, message_storage);
 	message.city() = city.id().get();
 	copy_text(c, message.name().ptr(), name);
 	send(c, self, message);
@@ -199,7 +210,8 @@ void send_city_name(rc::Cpu& c, MpObject self, City city, gaddr<const char> name
 
 void unit_set_state(rc::Cpu& c, MpObject self, int32_t unit, int32_t state) {
 	if (!may_act(c, self)) return;
-	const UnitSetStateMessage message = make_in_frame<UnitSetStateMessage>(c);
+	UnitSetStateMessage::Layout message_storage{};
+	const UnitSetStateMessage message = make_message<UnitSetStateMessage>(c, message_storage);
 	message.unit() = unit;
 	message.state() = state;
 	message.player() = screen_player(c);
@@ -207,7 +219,8 @@ void unit_set_state(rc::Cpu& c, MpObject self, int32_t unit, int32_t state) {
 }
 
 void send_specialist_type(rc::Cpu& c, MpObject self, int32_t citizen, int32_t city, int32_t type) {
-	const SpecialistTypeMessage message = make_in_frame<SpecialistTypeMessage>(c);
+	SpecialistTypeMessage::Layout message_storage{};
+	const SpecialistTypeMessage message = make_message<SpecialistTypeMessage>(c, message_storage);
 	message.citizen() = citizen;
 	message.city() = city;
 	message.worker_type() = type;
@@ -216,7 +229,8 @@ void send_specialist_type(rc::Cpu& c, MpObject self, int32_t citizen, int32_t ci
 
 void send_end_audience(rc::Cpu& c, MpObject, int32_t player, bool here) {
 	constexpr uint32_t size = sizeof(EndAudienceMessageLayout);
-	const EndAudienceMessage message = make_in_frame<EndAudienceMessage>(c);
+	EndAudienceMessage::Layout message_storage{};
+	const EndAudienceMessage message = make_message<EndAudienceMessage>(c, message_storage);
 	message.player() = player;
 	direct_at<civ3::net::message_send>(c, size, static_cast<int32_t>(u32(mp_player::machine_of(c, player))), message.template as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 	if (!here) return;
@@ -227,7 +241,8 @@ void send_end_audience(rc::Cpu& c, MpObject, int32_t player, bool here) {
 
 void send_espionage(rc::Cpu& c, MpObject self, int32_t chance, int32_t city, int32_t unknown_3c, int32_t cost,
                     int32_t mission, int32_t spy_kind) {
-	const EspionageMessage message = make_in_frame<EspionageMessage>(c);
+	EspionageMessage::Layout message_storage{};
+	const EspionageMessage message = make_message<EspionageMessage>(c, message_storage);
 	message.player() = screen_player(c);
 	message.chance() = chance;
 	message.city() = city;
@@ -242,7 +257,8 @@ void send_unit_target(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_
 	if (!may_act(c, self)) return;
 	const Unit u = unit_of(c, unit);
 	const int32_t uy = u.y(), ux = u.x();
-	const UnitTargetMessage message = make_in_frame<UnitTargetMessage>(c);
+	UnitTargetMessage::Layout message_storage{};
+	const UnitTargetMessage message = make_message<UnitTargetMessage>(c, message_storage);
 	message.unit() = unit;
 	message.target_x() = x;
 	message.target_y() = y;
@@ -253,14 +269,16 @@ void send_unit_target(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_
 }
 
 void start_revolution(rc::Cpu& c, MpObject self, int32_t player) {
-	const StartRevolutionMessage message = make_in_frame<StartRevolutionMessage>(c);
+	StartRevolutionMessage::Layout message_storage{};
+	const StartRevolutionMessage message = make_message<StartRevolutionMessage>(c, message_storage);
 	message.player() = player;
 	send(c, self, message);
 }
 
 void send_city_citizens(rc::Cpu& c, MpObject self, int32_t city, int32_t specialist, int32_t citizen, int32_t worker,
                         uint8_t flag) {
-	const CityCitizensMessage message = make_in_frame<CityCitizensMessage>(c);
+	CityCitizensMessage::Layout message_storage{};
+	const CityCitizensMessage message = make_message<CityCitizensMessage>(c, message_storage);
 	message.city() = city;
 	message.specialist() = specialist;
 	message.citizen() = citizen;
@@ -270,14 +288,16 @@ void send_city_citizens(rc::Cpu& c, MpObject self, int32_t city, int32_t special
 }
 
 void send_upgrade_all(rc::Cpu& c, MpObject self, int32_t player, int32_t unit_type) {
-	const UpgradeAllMessage message = make_in_frame<UpgradeAllMessage>(c);
+	UpgradeAllMessage::Layout message_storage{};
+	const UpgradeAllMessage message = make_message<UpgradeAllMessage>(c, message_storage);
 	message.player() = player;
 	message.unit_type() = unit_type;
 	send(c, self, message);
 }
 
 void send_mobilization(rc::Cpu& c, MpObject self, int32_t player, int32_t mobilized) {
-	const MobilizationMessage message = make_in_frame<MobilizationMessage>(c);
+	MobilizationMessage::Layout message_storage{};
+	const MobilizationMessage message = make_message<MobilizationMessage>(c, message_storage);
 	message.player() = player;
 	message.mobilized() = mobilized;
 	send(c, self, message);
@@ -286,7 +306,8 @@ void send_mobilization(rc::Cpu& c, MpObject self, int32_t player, int32_t mobili
 void send_leave_group(rc::Cpu& c, MpObject self, int32_t unit) {
 	const Unit u = unit_of(c, unit);
 	const int32_t uy = u.y(), ux = u.x();
-	const LeaveGroupMessage message = make_in_frame<LeaveGroupMessage>(c);
+	LeaveGroupMessage::Layout message_storage{};
+	const LeaveGroupMessage message = make_message<LeaveGroupMessage>(c, message_storage);
 	message.unit() = unit;
 	message.x() = ux;
 	message.y() = uy;
@@ -295,7 +316,8 @@ void send_leave_group(rc::Cpu& c, MpObject self, int32_t unit) {
 
 void send_governor(rc::Cpu& c, MpObject self, int32_t city, int32_t player, gaddr<const int32_t> general,
                    gaddr<const int32_t> production) {
-	const GovernorMessage message = make_in_frame<GovernorMessage>(c);
+	GovernorMessage::Layout message_storage{};
+	const GovernorMessage message = make_message<GovernorMessage>(c, message_storage);
 	message.city() = city;
 	message.player() = player;
 	copy_dwords(c, message.general().ptr(), general, decltype(message.general())::count);
@@ -304,7 +326,8 @@ void send_governor(rc::Cpu& c, MpObject self, int32_t city, int32_t player, gadd
 }
 
 void send_relation(rc::Cpu& c, MpObject self, int32_t from, int32_t to, int32_t which, int32_t value) {
-	const RelationMessage message = make_in_frame<RelationMessage>(c);
+	RelationMessage::Layout message_storage{};
+	const RelationMessage message = make_message<RelationMessage>(c, message_storage);
 	message.from() = from;
 	message.to() = to;
 	message.which() = which;
@@ -313,14 +336,16 @@ void send_relation(rc::Cpu& c, MpObject self, int32_t from, int32_t to, int32_t 
 }
 
 void send_end_deals(rc::Cpu& c, MpObject self, int32_t player, int32_t other) {
-	const EndDealsMessage message = make_in_frame<EndDealsMessage>(c);
+	EndDealsMessage::Layout message_storage{};
+	const EndDealsMessage message = make_message<EndDealsMessage>(c, message_storage);
 	message.player() = player;
 	message.other() = other;
 	send(c, self, message);
 }
 
 void send_war(rc::Cpu& c, MpObject self, int32_t player, int32_t other) {
-	const WarMessage message = make_in_frame<WarMessage>(c);
+	WarMessage::Layout message_storage{};
+	const WarMessage message = make_message<WarMessage>(c, message_storage);
 	message.player() = player;
 	message.other() = other;
 	send(c, self, message);
@@ -328,7 +353,8 @@ void send_war(rc::Cpu& c, MpObject self, int32_t player, int32_t other) {
 
 void send_create_unit(rc::Cpu& c, MpObject self, int32_t owner, int32_t type, int32_t experience, int32_t x,
                       int32_t y) {
-	const CreateUnitMessage message = make_in_frame<CreateUnitMessage>(c);
+	CreateUnitMessage::Layout message_storage{};
+	const CreateUnitMessage message = make_message<CreateUnitMessage>(c, message_storage);
 	message.x() = x;
 	message.y() = y;
 	message.player() = owner;
@@ -339,7 +365,8 @@ void send_create_unit(rc::Cpu& c, MpObject self, int32_t owner, int32_t type, in
 
 void send_unit_action(rc::Cpu& c, MpObject self, int32_t unit, int32_t unknown_34, int32_t other, uint8_t flag,
                       int32_t action, int32_t x, int32_t y, uint8_t flag_b, int32_t target) {
-	const UnitActionMessage message = make_in_frame<UnitActionMessage>(c);
+	UnitActionMessage::Layout message_storage{};
+	const UnitActionMessage message = make_message<UnitActionMessage>(c, message_storage);
 	message.unit() = unit;
 	message.unknown_34() = unknown_34;
 	message.other() = other;
@@ -353,7 +380,8 @@ void send_unit_action(rc::Cpu& c, MpObject self, int32_t unit, int32_t unknown_3
 }
 
 void send_step_delay(rc::Cpu& c, MpObject self, int32_t player) {
-	const StepDelayMessage message = make_in_frame<StepDelayMessage>(c);
+	StepDelayMessage::Layout message_storage{};
+	const StepDelayMessage message = make_message<StepDelayMessage>(c, message_storage);
 	message.player() = player;
 	send(c, self, message);
 }
@@ -363,7 +391,8 @@ void send_fortify_all(rc::Cpu& c, MpObject self, int32_t unit) { tile_units<Fort
 void send_wake_all(rc::Cpu& c, MpObject self, int32_t unit) { tile_units<WakeAllMessage>(c, self, unit); }
 
 void send_city_rally(rc::Cpu& c, MpObject self, int32_t city, int32_t x, int32_t y) {
-	const CityRallyMessage message = make_in_frame<CityRallyMessage>(c);
+	CityRallyMessage::Layout message_storage{};
+	const CityRallyMessage message = make_message<CityRallyMessage>(c, message_storage);
 	message.city() = city;
 	message.x() = x;
 	message.y() = y;
@@ -371,7 +400,8 @@ void send_city_rally(rc::Cpu& c, MpObject self, int32_t city, int32_t x, int32_t
 }
 
 void send_defensive_bombard(rc::Cpu& c, MpObject self, int32_t bombarder, int32_t attacker) {
-	const DefensiveBombardMessage message = make_in_frame<DefensiveBombardMessage>(c);
+	DefensiveBombardMessage::Layout message_storage{};
+	const DefensiveBombardMessage message = make_message<DefensiveBombardMessage>(c, message_storage);
 	message.bombarder() = bombarder;
 	message.attacker() = attacker;
 	send(c, self, message);
@@ -379,7 +409,8 @@ void send_defensive_bombard(rc::Cpu& c, MpObject self, int32_t bombarder, int32_
 
 void send_nuke(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y, int32_t sdi, gaddr<const int32_t> victims,
                int32_t roll) {
-	const NukeMessage message = make_in_frame<NukeMessage>(c);
+	NukeMessage::Layout message_storage{};
+	const NukeMessage message = make_message<NukeMessage>(c, message_storage);
 	message.unit() = unit;
 	message.x() = x;
 	message.y() = y;
@@ -390,7 +421,8 @@ void send_nuke(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y, in
 }
 
 void send_missile_tile(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y) {
-	const MissileTileMessage message = make_in_frame<MissileTileMessage>(c);
+	MissileTileMessage::Layout message_storage{};
+	const MissileTileMessage message = make_message<MissileTileMessage>(c, message_storage);
 	message.unit() = unit;
 	message.x() = x;
 	message.y() = y;
@@ -398,14 +430,16 @@ void send_missile_tile(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32
 }
 
 void send_missile_bombard(rc::Cpu& c, MpObject self, int32_t unit, int32_t direction) {
-	const MissileBombardMessage message = make_in_frame<MissileBombardMessage>(c);
+	MissileBombardMessage::Layout message_storage{};
+	const MissileBombardMessage message = make_message<MissileBombardMessage>(c, message_storage);
 	message.unit() = unit;
 	message.direction() = direction;
 	send(c, self, message);
 }
 
 void send_interception(rc::Cpu& c, MpObject self, int32_t interceptor, int32_t unit, int32_t x, int32_t y) {
-	const InterceptionMessage message = make_in_frame<InterceptionMessage>(c);
+	InterceptionMessage::Layout message_storage{};
+	const InterceptionMessage message = make_message<InterceptionMessage>(c, message_storage);
 	message.interceptor() = interceptor;
 	message.unit() = unit;
 	message.x() = x;
@@ -414,7 +448,8 @@ void send_interception(rc::Cpu& c, MpObject self, int32_t interceptor, int32_t u
 }
 
 void send_air_bombard(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y, int32_t direction) {
-	const AirBombardMessage message = make_in_frame<AirBombardMessage>(c);
+	AirBombardMessage::Layout message_storage{};
+	const AirBombardMessage message = make_message<AirBombardMessage>(c, message_storage);
 	message.unit() = unit;
 	message.x() = x;
 	message.y() = y;
@@ -423,7 +458,8 @@ void send_air_bombard(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_
 }
 
 void send_expression(rc::Cpu& c, MpObject, int32_t player, int32_t other, int32_t expression) {
-	const ExpressionMessage message = make_in_frame<ExpressionMessage>(c);
+	ExpressionMessage::Layout message_storage{};
+	const ExpressionMessage message = make_message<ExpressionMessage>(c, message_storage);
 	message.player() = player;
 	message.other() = other;
 	message.expression() = expression;
@@ -431,20 +467,23 @@ void send_expression(rc::Cpu& c, MpObject, int32_t player, int32_t other, int32_
 }
 
 void send_preferences(rc::Cpu& c, MpObject self, int32_t player, uint8_t checked) {
-	const PreferencesMessage message = make_in_frame<PreferencesMessage>(c);
+	PreferencesMessage::Layout message_storage{};
+	const PreferencesMessage message = make_message<PreferencesMessage>(c, message_storage);
 	message.player() = player;
 	message.set() = checked;
 	send(c, self, message);
 }
 
 void send_wake_transported(rc::Cpu& c, MpObject self, int32_t unit) {
-	const WakeTransportedMessage message = make_in_frame<WakeTransportedMessage>(c);
+	WakeTransportedMessage::Layout message_storage{};
+	const WakeTransportedMessage message = make_message<WakeTransportedMessage>(c, message_storage);
 	message.transport() = unit;
 	send(c, self, message);
 }
 
 void send_research(rc::Cpu& c, MpObject self, int32_t bulbs) {
-	const ResearchMessage message = make_in_frame<ResearchMessage>(c);
+	ResearchMessage::Layout message_storage{};
+	const ResearchMessage message = make_message<ResearchMessage>(c, message_storage);
 	message.player() = screen_player(c);
 	message.bulbs() = bulbs;
 	send(c, self, message);
@@ -453,13 +492,15 @@ void send_research(rc::Cpu& c, MpObject self, int32_t bulbs) {
 void send_check_elimination(rc::Cpu& c, MpObject self, int32_t player) {
 	const uint32_t id = static_cast<uint32_t>(civ3::player(c, u32(player)).id().get());
 	if (!(the_game(c).player_bits() & 1u << (id & 0x1f))) return;
-	const CheckEliminationMessage message = make_in_frame<CheckEliminationMessage>(c);
+	CheckEliminationMessage::Layout message_storage{};
+	const CheckEliminationMessage message = make_message<CheckEliminationMessage>(c, message_storage);
 	message.player() = player;
 	send(c, self, message);
 }
 
 void send_diplomacy(rc::Cpu& c, MpObject self, int32_t player, int32_t other, int32_t bits, uint8_t clear) {
-	const DiplomacyMessage message = make_in_frame<DiplomacyMessage>(c);
+	DiplomacyMessage::Layout message_storage{};
+	const DiplomacyMessage message = make_message<DiplomacyMessage>(c, message_storage);
 	message.player() = player;
 	message.other() = other;
 	message.bits() = bits;
@@ -468,7 +509,8 @@ void send_diplomacy(rc::Cpu& c, MpObject self, int32_t player, int32_t other, in
 }
 
 void send_pillage(rc::Cpu& c, MpObject self, int32_t unit, uint8_t bombard, int32_t x, int32_t y, int32_t territory) {
-	const PillageMessage message = make_in_frame<PillageMessage>(c);
+	PillageMessage::Layout message_storage{};
+	const PillageMessage message = make_message<PillageMessage>(c, message_storage);
 	message.bombard() = bombard;
 	message.x() = x;
 	message.y() = y;
@@ -480,7 +522,8 @@ void send_pillage(rc::Cpu& c, MpObject self, int32_t unit, uint8_t bombard, int3
 void send_unit_experience(rc::Cpu& c, MpObject self, int32_t unit, int32_t experience) {
 	const Unit u = unit_of(c, unit);
 	const int32_t uy = u.y(), ux = u.x();
-	const UnitExperienceMessage message = make_in_frame<UnitExperienceMessage>(c);
+	UnitExperienceMessage::Layout message_storage{};
+	const UnitExperienceMessage message = make_message<UnitExperienceMessage>(c, message_storage);
 	message.unit() = unit;
 	message.experience() = experience;
 	message.x() = ux;
@@ -489,14 +532,16 @@ void send_unit_experience(rc::Cpu& c, MpObject self, int32_t unit, int32_t exper
 }
 
 void send_unit_status(rc::Cpu& c, MpObject self, int32_t unit, int32_t flag) {
-	const UnitStatusMessage message = make_in_frame<UnitStatusMessage>(c);
+	UnitStatusMessage::Layout message_storage{};
+	const UnitStatusMessage message = make_message<UnitStatusMessage>(c, message_storage);
 	message.unit() = unit;
 	message.bits() = flag;
 	send(c, self, message);
 }
 
 void send_attack(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y, int32_t attack_direction) {
-	const AttackMessage message = make_in_frame<AttackMessage>(c);
+	AttackMessage::Layout message_storage{};
+	const AttackMessage message = make_message<AttackMessage>(c, message_storage);
 	message.unit() = unit;
 	message.x() = x;
 	message.y() = y;
@@ -506,7 +551,8 @@ void send_attack(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y, 
 
 void send_end_deal_item(rc::Cpu& c, MpObject self, int32_t player, int32_t other, int32_t item_kind, int32_t id,
                         int32_t amount) {
-	const EndDealItemMessage message = make_in_frame<EndDealItemMessage>(c);
+	EndDealItemMessage::Layout message_storage{};
+	const EndDealItemMessage message = make_message<EndDealItemMessage>(c, message_storage);
 	message.player() = player;
 	message.other() = other;
 	message.item_kind() = item_kind;
@@ -520,13 +566,15 @@ void send_drop_player(rc::Cpu& c, MpObject self, int32_t player) {
 	// sum wraps (0x00475e01).
 	const int32_t at = static_cast<int32_t>(u32(self.step()) + 0x61) % 100;
 	self.go_replied_at()[u32(player + at * 9)] = platform::timer::milliseconds(c);
-	const SlotJoinedMessage message = make_in_frame<SlotJoinedMessage>(c);
+	SlotJoinedMessage::Layout message_storage{};
+	const SlotJoinedMessage message = make_message<SlotJoinedMessage>(c, message_storage);
 	message.slot() = player;
 	send(c, self, message);
 }
 
 void send_landmass_rally(rc::Cpu& c, MpObject self, int32_t city, int32_t x, int32_t y) {
-	const LandmassRallyMessage message = make_in_frame<LandmassRallyMessage>(c);
+	LandmassRallyMessage::Layout message_storage{};
+	const LandmassRallyMessage message = make_message<LandmassRallyMessage>(c, message_storage);
 	message.city() = city;
 	message.x() = x;
 	message.y() = y;
@@ -534,7 +582,8 @@ void send_landmass_rally(rc::Cpu& c, MpObject self, int32_t city, int32_t x, int
 }
 
 void send_rebase(rc::Cpu& c, MpObject self, int32_t unit, int32_t carrier) {
-	const RebaseMessage message = make_in_frame<RebaseMessage>(c);
+	RebaseMessage::Layout message_storage{};
+	const RebaseMessage message = make_message<RebaseMessage>(c, message_storage);
 	message.unit() = unit;
 	message.carrier() = carrier;
 	send(c, self, message);
@@ -617,7 +666,8 @@ void despawn(rc::Cpu& c, MpObject self, int32_t unit, int32_t killer, uint8_t co
 	const Unit u(c, units.slots()[u32(unit)].object_address().as<Unit>());
 	if (!u) return;
 	if (!speaks_for(c, u.owner())) return;
-	const DespawnMessage message = make_in_frame<DespawnMessage>(c);
+	DespawnMessage::Layout message_storage{};
+	const DespawnMessage message = make_message<DespawnMessage>(c, message_storage);
 	message.unit() = unit;
 	message.player() = killer;
 	message.count_loss() = count_loss;
@@ -631,7 +681,8 @@ void unlock_technology(rc::Cpu& c, MpObject self, int32_t player, int32_t tech, 
                        uint8_t era_check) {
 	if (!speaks_for(c, player)) return;
 	net_globals::tech_flags(c)[u32(tech)] = 1;
-	const UnlockTechnologyMessage message = make_in_frame<UnlockTechnologyMessage>(c);
+	UnlockTechnologyMessage::Layout message_storage{};
+	const UnlockTechnologyMessage message = make_message<UnlockTechnologyMessage>(c, message_storage);
 	message.player() = player;
 	message.tech() = tech;
 	message.flags()[0] = researched;
@@ -669,7 +720,8 @@ void send_pause(rc::Cpu& c, MpObject self, int32_t player) {
 		if (people > 1) left() -= 1;
 	}
 	const int32_t pauses_left = player == -1 ? 0 : left().get();
-	const PauseMessage message = make_in_frame<PauseMessage>(c);
+	PauseMessage::Layout message_storage{};
+	const PauseMessage message = make_message<PauseMessage>(c, message_storage);
 	message.player() = player;
 	message.pauses_left() = pauses_left;
 	send(c, self, message);
@@ -712,7 +764,8 @@ void send_build_city(rc::Cpu& c, MpObject self, Unit unit) {
 	// from the type itself (0x00470f3d).
 	constexpr uint32_t build_city_bit = 1u << 1;
 	constexpr uint32_t depth = sizeof(BuildCityMessageLayout);
-	const BuildCityMessage message = make_in_frame<BuildCityMessage>(c);
+	BuildCityMessage::Layout message_storage{};
+	const BuildCityMessage message = make_message<BuildCityMessage>(c, message_storage);
 	message.player() = screen_player(c);
 	if (!may_act(c, self) || !unit) return;
 	if (!(the_scenario(c).unit_types()[u32(unit.type())].actions()[2] & build_city_bit)) return;
@@ -735,7 +788,7 @@ void send_build_city(rc::Cpu& c, MpObject self, Unit unit) {
 void un_election(rc::Cpu& c, MpObject self) {
 	// The original's frame (0x0046e3c0, 0x27f8 below its entry's esp): the
 	// message 0x38 above its bottom and the popup at its top.
-	constexpr uint32_t depth = 0x27f8, message_at = 0x27c0, popup_at = 0x26c0;
+	constexpr uint32_t depth = 0x27f8;
 	// The wonder that makes its owner a candidate (BuildingCharacteristics'
 	// 0x2000, the United Nations, as victory.cpp's election takes it) and
 	// the terrain of a lake, which counts as land.
@@ -784,7 +837,8 @@ void un_election(rc::Cpu& c, MpObject self) {
 	}
 	// The popup the original makes and destroys around the message, which
 	// it never shows.
-	const GamePopup popup = Frame(c).local<GamePopup>(popup_at);
+	civ3::storage_t<GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
 	ui::construct_game_popup(c, depth, popup);
 	if (count == 1) {
 		// The most populous other player in the game, where there is one.
@@ -796,7 +850,8 @@ void un_election(rc::Cpu& c, MpObject self) {
 		}
 		if (other != -1) candidates[other] = 1;
 	}
-	const UnElectionMessage message = Frame(c).local<UnElectionMessage>(message_at);
+	civ3::storage_t<UnElectionMessage> message_storage{};
+	const UnElectionMessage message = civ3::local_view<UnElectionMessage>(message_storage);
 	direct_at<message_make>(c, depth, message.head(), UnElectionMessage::kind, sizeof(UnElectionMessageLayout), 0u,
 	                        int32_t{to_all});
 	for (uint32_t p = 0; p < Player::count; ++p) message.candidates()[p] = candidates[p];
@@ -805,38 +860,41 @@ void un_election(rc::Cpu& c, MpObject self) {
 }
 
 void save_game(rc::Cpu& c, MpObject self) {
+	uint8_t path_storage[0x104]{};
 	// The original's frame (0x00473040): the GUID at its bottom, the
 	// message above it and the dialog's path above that, which the calls
 	// keep.
-	constexpr uint32_t frame = 0x390, message_at = 0x380, path_at = 0x240;
+	constexpr uint32_t frame = 0x390;
 	constexpr uint32_t path_room = 0xfe, head_time = 0x4c80;
 	if (!civ3::direct<civ3::net::is_multiplayer_host>(c)) return;
-	const gaddr<char> path = Frame(c).local<uint8_t>(path_at).ptr().as<char>();
+	const gaddr<char> path = civ3::local_view<uint8_t[0x104]>(path_storage).ptr().as<char>();
 	if (direct_at<save::save_file_dialog>(c, frame, path, path_room) != 0) return;
 	// strrchr's '\\': the name moved to the path's start.
 	gaddr<char> name = path;
 	for (gaddr<char> at = path; Bytes(c, at).at<uint8_t>(0); at += 1)
 		if (Bytes(c, at).at<uint8_t>(0) == '\\') name = at + 1;
 	copy_text(c, path, name);
-	const platform::file::Found found = platform_at<platform::file::find_first>(c, frame, path);
+	const platform::file::Found found = platform::file::find_first(Bytes(c, path).str());
 	if (found.error == platform::file::Error::none) {
 		put_text(c, path, found.entry.name);
 		platform_at<platform::file::find_close>(c, frame, found.search);
 	}
-	const gaddr<uint8_t> guid = Frame(c).local<uint8_t>(frame).ptr();
-	platform_at<platform::process::make_guid>(c, frame, guid);
-	const SaveGameMessage message = Frame(c).local<SaveGameMessage>(message_at);
+	uint8_t guid[sizeof(SaveGameMessageLayout::guid)];
+	platform::process::make_guid(guid);
+	civ3::storage_t<SaveGameMessage> message_storage{};
+	const SaveGameMessage message = civ3::local_view<SaveGameMessage>(message_storage);
 	direct_at<message_make>(c, frame, message.head(), SaveGameMessage::kind, sizeof(SaveGameMessageLayout), 0u,
 	                        int32_t{to_all});
 	copy_text(c, message.name().ptr(), path);
 	for (uint32_t k = 0; k < sizeof(SaveGameMessageLayout::guid); ++k)
-		message.guid()[k] = Bytes(c, guid).at<uint8_t>(k).get();
+		message.guid()[k] = guid[k];
 	message.head().time() = head_time;
 	send_to_all(c, frame, self, message.head());
 }
 
 void send_city_owner(rc::Cpu& c, MpObject self, int32_t city, int32_t player) {
-	const CityOwnerMessage message = make_in_frame<CityOwnerMessage>(c);
+	CityOwnerMessage::Layout message_storage{};
+	const CityOwnerMessage message = make_message<CityOwnerMessage>(c, message_storage);
 	message.city() = city;
 	message.owner() = player;
 	set_governor(c, sizeof(CityOwnerMessageLayout), message);
@@ -848,7 +906,8 @@ void send_end_turn(rc::Cpu& c, MpObject self) {
 	if (!((type != game_type_2 && self.turn_begun()) || type == 0)) return;
 	if (self.waiting() || self.step() - self.end_turn_step() <= 2) return;
 	self.turn_begun() = 0;
-	const EndTurnMessage message = make_in_frame<EndTurnMessage>(c);
+	EndTurnMessage::Layout message_storage{};
+	const EndTurnMessage message = make_message<EndTurnMessage>(c, message_storage);
 	message.player() = screen_player(c);
 	direct_at<civ3::net::message_send>(c, sizeof(EndTurnMessageLayout), static_cast<int32_t>(u32(to_host)), message.template as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 	self.end_turn_step() = self.step().get();
@@ -857,7 +916,8 @@ void send_end_turn(rc::Cpu& c, MpObject self) {
 
 void send_production(rc::Cpu& c, MpObject self, City city, int32_t type, int32_t id) {
 	if (!direct<cities::confirm_production_switch>(c, city, type, id)) return;
-	const ProductionMessage message = make_in_frame<ProductionMessage>(c);
+	ProductionMessage::Layout message_storage{};
+	const ProductionMessage message = make_message<ProductionMessage>(c, message_storage);
 	message.owner() = city.owner().get();
 	message.id() = id;
 	message.city() = city.id().get();
@@ -874,7 +934,8 @@ bool war_confirmed(rc::Cpu& c, Unit unit, int32_t direction, uint32_t depth) {
 	// (can_move_to_adjacent_tile's 9).
 	constexpr int32_t peace_territory = 9;
 	if (direct_at<units::can_move_to_adjacent_tile>(c, depth, unit, direction, false) != peace_territory) return true;
-	const TileHolders holders = Frame(c).local<TileHolders>(depth);
+	civ3::storage_t<TileHolders> holders_storage{};
+	const TileHolders holders = civ3::local_view<TileHolders>(holders_storage);
 	direct_at<units::holders_toward>(c, depth, unit, direction, holders.ptr().as<TileHolders>());
 	return direct_at<units::confirm_war>(c, depth, unit, holders.holder(), true);
 }
@@ -901,7 +962,8 @@ void send_battle(rc::Cpu& c, MpObject self, Unit unit, int32_t direction) {
 	if (why)
 		direct_at<ui::main_screen_map_message>(c, depth, the_main_screen(c), unit.x(), unit.y(),
 		                                       why, 0);
-	const BattleMessage message = make_in_frame<BattleMessage>(c);
+	BattleMessage::Layout message_storage{};
+	const BattleMessage message = make_message<BattleMessage>(c, message_storage);
 	message.player() = screen_player(c);
 	message.unit() = unit.id().get();
 	message.direction() = direction;
@@ -918,7 +980,8 @@ void send_capture(rc::Cpu& c, MpObject self, Unit unit, int32_t direction) {
 	const auto left = static_cast<int32_t>(u32(direct_at<units::max_move_points>(c, depth, unit)) - u32(used));
 	if (left <= 0) return;
 	if (!war_confirmed(c, unit, direction, depth)) return;
-	const CaptureMessage message = make_in_frame<CaptureMessage>(c);
+	CaptureMessage::Layout message_storage{};
+	const CaptureMessage message = make_message<CaptureMessage>(c, message_storage);
 	message.player() = screen_player(c);
 	message.unit() = unit.id().get();
 	message.direction() = direction;
@@ -984,6 +1047,7 @@ void send_city(rc::Cpu& c, MpObject self, int32_t city, int32_t) {
 }
 
 void send_step(rc::Cpu& c, MpObject self, int32_t time) {
+	uint8_t line_storage[0x104]{};
 	if (!civ3::direct<civ3::net::is_multiplayer_host>(c) || game_type(c) != game_type_2) return;
 	const MessageHead message = heap_message<StepMessage>(c).head();
 	message.due_step() = u32(self.step()) + u32(due_after(c, self));
@@ -999,12 +1063,12 @@ void send_step(rc::Cpu& c, MpObject self, int32_t time) {
 	}
 	if (!held_one) direct<civ3::net::message_send>(c, static_cast<int32_t>(u32(to_all)), message, static_cast<uint32_t>(guaranteed));
 	// The debugger's line, in the original's frame (0x00470b6e).
-	const gaddr<char> line = Frame(c).local<uint8_t>(0x10c).ptr().as<char>();
+	const gaddr<char> line = civ3::local_view<uint8_t[0x104]>(line_storage).ptr().as<char>();
 	const int32_t interval = due_after(c, self);
 	crt::format(c, line, ::source_literals::str_faction_upkeep.ptr(), self.step().get(), interval, self.step() + interval);
 	self.progress_from() = self.step().get();
 	self.progress_to() = self.step() + due_after(c, self);
-	platform::process::debug_output(c, civ3::to_platform(line));
+	platform::process::debug_output(c, civ3::host_text(c, line));
 }
 
 bool unit_needs_war(rc::Cpu& c, Unit unit, int32_t player, bool hidden_too) {
@@ -1058,7 +1122,8 @@ void send_unit_command(rc::Cpu& c, MpObject self, int32_t unit, uint32_t command
 		if (direct<unit_needs_war>(c, u, territory_under(c, 0, u), false) &&
 		    !direct<units::confirm_war>(c, u, territory_under(c, 0, u), true))
 			return;
-		const UnitActionMessage action = Frame(c).local<UnitActionMessage>(depth);
+		civ3::storage_t<UnitActionMessage> action_storage{};
+		const UnitActionMessage action = civ3::local_view<UnitActionMessage>(action_storage);
 		direct_at<make_unit_action>(c, depth, action, u.id().get(), 3, -1, uint8_t{0}, 4, -1, -1, uint8_t{0}, -1);
 		direct_at<send_message_to_all>(c, depth, self, action.head());
 		return;
@@ -1067,7 +1132,8 @@ void send_unit_command(rc::Cpu& c, MpObject self, int32_t unit, uint32_t command
 	    !direct<ui::main_screen_confirm_upgrade>(c, the_main_screen(c), find_unit(the_unit_list(c), unit)))
 		return;
 	const int32_t y = u.y(), x = u.x();
-	const UnitCommandMessage message = make_in_frame<UnitCommandMessage>(c);
+	UnitCommandMessage::Layout message_storage{};
+	const UnitCommandMessage message = make_message<UnitCommandMessage>(c, message_storage);
 	message.command() = command;
 	message.player() = screen_player(c);
 	message.unit() = unit;
@@ -1082,7 +1148,8 @@ void send_bombard(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y,
 		const int32_t holder = strike_holder(c, u, x, y);
 		if (holder != -1 && !holder_war_confirmed(c, u, holder)) return;
 	}
-	const UnitActionMessage message = make_in_frame<UnitActionMessage>(c);
+	UnitActionMessage::Layout message_storage{};
+	const UnitActionMessage message = make_message<UnitActionMessage>(c, message_storage);
 	message.unit() = unit;
 	message.unknown_34() = 3;
 	message.other() = -1;
@@ -1104,12 +1171,14 @@ void send_join(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t y, ui
 	if (!u) return;
 	const int32_t direction = direct_at<map::neighbor_index>(c, depth, the_map(c), u.x(), u.y(), x, y, 9);
 	if (direction != -1) {
-		const TileHolders holders = Frame(c).local<TileHolders>(depth);
+		civ3::storage_t<TileHolders> holders_storage{};
+		const TileHolders holders = civ3::local_view<TileHolders>(holders_storage);
 		direct_at<units::holders_toward>(c, depth, u, direction, holders.ptr().as<TileHolders>());
 		if (!direct_at<units::confirm_war>(c, depth, u, holders.holder(), true)) return;
 	}
 	const int32_t from_y = u.y(), from_x = u.x();
-	const JoinMessage message = make_in_frame<JoinMessage>(c);
+	JoinMessage::Layout message_storage{};
+	const JoinMessage message = make_message<JoinMessage>(c, message_storage);
 	message.unit() = unit;
 	message.air() = kind_of_join;
 	message.y() = from_y;
@@ -1142,7 +1211,8 @@ void send_air_action(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t
 	// The unit looked up anew, as none where the list lacks it (0x00473a25).
 	const Unit u = find_unit(the_unit_list(c), unit);
 	const int32_t from_y = u.y(), from_x = u.x();
-	const AirActionMessage message = make_in_frame<AirActionMessage>(c);
+	AirActionMessage::Layout message_storage{};
+	const AirActionMessage message = make_message<AirActionMessage>(c, message_storage);
 	message.x() = x;
 	message.unit() = unit;
 	message.y() = y;
@@ -1154,7 +1224,8 @@ void send_air_action(rc::Cpu& c, MpObject self, int32_t unit, int32_t x, int32_t
 
 void send_deal(rc::Cpu& c, MpObject self, int32_t player, int32_t other, gaddr<const int32_t> theirs,
                gaddr<const int32_t> ours) {
-	const DealMessage message = make_in_frame<DealMessage>(c);
+	DealMessage::Layout message_storage{};
+	const DealMessage message = make_message<DealMessage>(c, message_storage);
 	message.player() = player;
 	message.other() = other;
 	copy_dwords(c, message.ours().ptr(), ours, decltype(message.ours())::count);
@@ -1183,7 +1254,8 @@ void send_audience(rc::Cpu& c, MpObject self, int32_t asker, int32_t asked) {
 	if (self.step() - self.progress_from() <= 2) return;
 	const biq::GameSetup setup = civ3::the_scenario(c).game_setup();
 	if (!self.in_audience() && (!direct<biq::game_setup::has_alliances>(c, setup) || !alliances_at_war(c, asked))) {
-		const AudienceMessage message = make_in_frame<AudienceMessage>(c);
+		AudienceMessage::Layout message_storage{};
+		const AudienceMessage message = make_message<AudienceMessage>(c, message_storage);
 		message.asked() = asked;
 		message.asker() = asker;
 		direct_at<civ3::net::message_send>(c, sizeof(AudienceMessageLayout), static_cast<int32_t>(u32(mp_player::machine_of(c, asked))), message.template as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));

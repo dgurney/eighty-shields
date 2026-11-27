@@ -167,8 +167,10 @@ bool accepts_converted_city(Cpu& c, Player p, City city) {
 // other it razes once it has twice the cities it is best off with.
 bool razes_captured_city(Cpu& c, Player p, City city) {
 	constexpr uint32_t depth = 0x1c;
-	const civ3::Frame frame(c);
-	const gaddr<int32_t> dx = frame.local<int32_t>(8).ptr(), dy = frame.local<int32_t>(4).ptr();
+
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	const Map map = the_map(c);
 	const int32_t owner = city.owner();
 	const int16_t land = direct_at<map::tile_at>(c, depth, int32_t{city.x()}, int32_t{city.y()}).get_landmass(c);
@@ -526,8 +528,9 @@ Unit unit_to_disband(Cpu& c, Player p) {
 // its river and buildings; its id, or -1 for none.
 int32_t weakest_target_city(Cpu& c, Player p, int32_t landmass) {
 	constexpr uint32_t depth = 0x2c;
-	const civ3::Frame frame(c);
-	const units::Stack walk{c, frame.local<int32_t>(0x1c).ptr()};
+
+	civ3::storage_t<int32_t> walk_storage{};
+	const units::Stack walk{c, civ3::local_view<int32_t>(walk_storage).ptr()};
 	const IdList cities = the_city_list(c);
 	int32_t weakest = INT32_MAX;
 	City found = City::none(c);
@@ -601,9 +604,12 @@ void run_unit_orders(Cpu& c, Player p, bool first) {
 // or -1 for none.
 int32_t best_target_city(Cpu& c, Player p, int32_t landmass) {
 	constexpr uint32_t depth = 0x4c;
-	const civ3::Frame frame(c);
-	const units::Stack walk{c, frame.local<int32_t>(0x34).ptr()};
-	const gaddr<int32_t> dx = frame.local<int32_t>(0xc).ptr(), dy = frame.local<int32_t>(8).ptr();
+
+	civ3::storage_t<int32_t> walk_storage{};
+	const units::Stack walk{c, civ3::local_view<int32_t>(walk_storage).ptr()};
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	const Map map = the_map(c);
 	const IdList cities = the_city_list(c), units = the_unit_list(c);
 	int32_t best = 0;

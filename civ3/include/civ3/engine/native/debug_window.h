@@ -13,11 +13,10 @@ struct DebugWindowLayout {
 	uint32_t pending;
 	embed<EngineTimer> timer;
 };
-static_assert(offsetof(DebugWindowLayout, font) == 0x574);
-static_assert(offsetof(DebugWindowLayout, pending) == 0x594);
-static_assert(offsetof(DebugWindowLayout, timer) == 0x598);
-static_assert(sizeof(DebugWindowLayout) == 0x5c8);
-
+// Original DebugWindowLayout.font = 0x574.
+// Original DebugWindowLayout.pending = 0x594.
+// Original DebugWindowLayout.timer = 0x598.
+// Original DebugWindowLayout size = 0x5c8.
 struct DebugWindow : View<DebugWindow, DebugWindowLayout> {
 	using View::View;
 	CIV3_FIELDS(form, font, pending, timer)

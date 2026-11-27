@@ -43,7 +43,7 @@ CIV3_STRING(str_bar, "|");
 } // namespace source_literals
 } // namespace
 
-#include "platform/guest_rect.h"
+#include "civ3/engine/rectangle.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/building.h"
@@ -227,7 +227,7 @@ void city_form_button(rc::Cpu& c, CityForm self, int32_t id) {
 		direct<city_form_previous_city>(c, self);
 		return;
 	case CityForm::hurry_id:
-		(civ3::direct<civ3::cities::hurry>(c, civ3::City(c, self.city()), 0), civ3::previous_result(c));
+		civ3::direct<civ3::cities::hurry>(c, civ3::City(c, self.city()), 0);
 		redraw();
 		return;
 	case CityForm::draft_id:
@@ -280,7 +280,8 @@ void city_form_draw_production_row(rc::Cpu& c, Form form, int32_t id, int32_t, i
 	// The palette's 0x40 colours that the unit's icon takes from its
 	// owner's colours, a local whose address the original passes on.
 	constexpr uint32_t depth = 0x308;
-	const Array<Field<uint8_t>, 0x300> colours = Frame(c).local<uint8_t[0x300]>(0x300);
+	civ3::storage_t<uint8_t[0x300]> colours_storage{};
+	const Array<Field<uint8_t>, 0x300> colours = civ3::local_view<uint8_t[0x300]>(colours_storage);
 	const CityForm screen = civ3::the_city_form(c);
 	// The row the list draws is its rows' cursor's, whose item's tag is the
 	// order's type.
@@ -307,11 +308,13 @@ void city_form_draw_production_row(rc::Cpu& c, Form form, int32_t id, int32_t, i
 
 uint32_t city_form_draw_production_text(rc::Cpu& c, Form form, int32_t, int32_t, UiRect box,
                                         gaddr<const char> text) {
+	civ3::storage_t<UiRect> rect_value{};
 	// The row's box and its text, locals whose addresses the original
 	// passes on: the text is two, a name and the turns, apart at its `|`.
 	constexpr uint32_t depth = 0x120;
-	const UiRect rect = Frame(c).local<UiRect>(0x110);
-	const Text<0x100> line = Frame(c).local<char[0x100]>(0x100);
+	const UiRect rect = civ3::local_view<UiRect>(rect_value);
+	civ3::storage_t<char[0x100]> line_storage{};
+	const Text<0x100> line = civ3::local_view<char[0x100]>(line_storage);
 	rect.left() = box.left().get();
 	rect.top() = box.top().get();
 	rect.right() = box.right().get();
@@ -331,9 +334,9 @@ uint32_t city_form_draw_production_text(rc::Cpu& c, Form form, int32_t, int32_t,
 	const int32_t width = s32(civ3::direct_at<civ3::engine::surface_text_width>(c, depth, surface,
 		line.ptr()));
 	if (width < half - rect.left())
-		civ3::platform_at<platform::rect::inflate>(c, depth, rect, 0, u32(-12));
+		platform::rect::inflate(civ3::rect_storage(c, rect), 0, u32(-12));
 	else
-		civ3::platform_at<platform::rect::offset>(c, depth, rect, 0, 6);
+		platform::rect::offset(civ3::rect_storage(c, rect), 0, 6);
 	rect.left() = rect.left() + 0x26;
 	rect.right() = rect.right() + 0x26;
 	civ3::direct_at<civ3::engine::surface_draw_wrapped_text>(c, depth, surface, line.ptr(),
@@ -349,7 +352,8 @@ void city_form_production_open(rc::Cpu& c, CityForm self, uint32_t) {
 	// The list's box (left, top, right, bottom), a local whose address the
 	// original passes on.
 	constexpr uint32_t depth = 0x28;
-	const UiRect rect = Frame(c).local<UiRect>(0x10);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const auto jgl = [&] { return jgl_of(c, queue_surface(self)); };
 	const int32_t height = jgl() ? s32(jgl().as<civ3::engine::WindowSurface>().height_at(c, depth)) : 0;
 	const int32_t bottom = height - list_form(self.queue_list()).window().area_bottom() - 0x1e;
@@ -468,7 +472,8 @@ void city_form_production_open(rc::Cpu& c, CityForm self, uint32_t) {
 void city_form_queue_fill(rc::Cpu& c, CityForm self) {
 	// The queue's box, a local whose address the original passes on.
 	constexpr uint32_t depth = 0x74;
-	const UiRect rect = Frame(c).local<UiRect>(0x60);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const auto city = [&] { return City(c, self.city()); };
 	const int32_t count = city().queue_count();
 	const int32_t more = count != City::queue_capacity ? 1 : 0;
@@ -601,7 +606,7 @@ uint32_t city_form_key_up_down(rc::Cpu& c, CityForm self, uint32_t key, uint32_t
 			relabel(false, 1, 0, self.queue_texts()[0].get());
 		}
 		if (!multiplayer(c) && the_tutorial(c).on())
-			(civ3::direct<civ3::tutorial::key_check>(c, the_tutorial(c)), civ3::previous_result(c));
+			civ3::direct<civ3::tutorial::key_check>(c, the_tutorial(c));
 	}
 	return civ3::direct<civ3::engine::window_route_key>(c, self.as<civ3::Window>(), key, down);
 }

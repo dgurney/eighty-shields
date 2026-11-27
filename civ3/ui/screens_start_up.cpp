@@ -90,7 +90,7 @@ void main_screen_init(rc::Cpu& c, MainScreen self) {
 }
 
 void animator_init(rc::Cpu& c, Animator self) {
-	platform::timer::frequency(c, civ3::to_platform(self.frequency().ptr()));
+	self.frequency() = platform::timer::frequency(c);
 }
 
 void advisors_init(rc::Cpu& c, AdvisorsForm self) {
@@ -193,7 +193,8 @@ void city_form_init(rc::Cpu& c, CityForm self) {
 	// The background's surface, where the original's frame has it; the
 	// calls go below it.
 	constexpr uint32_t depth = 0x2d4;
-	const Surface surface = civ3::Frame(c).local<Surface>(0x2c4);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	direct_at<engine::surface_construct>(c, depth, surface);
 	const int32_t left = left_margin(c), top = top_margin(c);
 	direct_at<engine::window_create>(c, depth, self.form(), 0, 0, the_screen_width(c), the_screen_height(c),
@@ -322,15 +323,15 @@ void diplomacy_form_init(rc::Cpu& c, DiplomacyForm self) {
 	direct<engine::surface_set_font>(c, chat_surface, font_get_at(c, 0, 0x10, 0, 0), no_font, no_font, no_font);
 	// The tables of the cities' and the units' items, made anew; the
 	// original deletes the old ones, which its start-up never has.
-	const auto table = [&](auto at, uint32_t size) {
+	const auto table = [&](auto at, uint32_t count) {
 		if (at.get()) direct<crt::operator_delete>(c, at.get());
-		at.set(direct<crt::operator_new>(c, size).as<TradableItem>());
+		at.set(direct<crt::operator_new>(c, count * sizeof(TradableItemLayout)).as<TradableItem>());
 		// Each label's word -1, no label of the game's.
-		for (uint32_t k = 0; k < size / sizeof(TradableItem::Layout); ++k)
-			civ3::cast<Field<uint32_t>>(at[k].label()) = 0xffffffffu;
+		for (uint32_t k = 0; k < count; ++k)
+			at[k].label() = TradableItem::generated_name(c);
 	};
-	table(self.items()[DiplomacyForm::cities], 0x1800);
-	table(self.items()[DiplomacyForm::units], 0x18000);
+	table(self.items()[DiplomacyForm::cities], 512);
+	table(self.items()[DiplomacyForm::units], 8192);
 }
 
 void advisor_words_init(rc::Cpu&, AdvisorWords self) {

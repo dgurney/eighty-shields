@@ -16,7 +16,6 @@
 #include "civ3/engine/arena.h"
 #include "civ3/engine/native/drawing.h"
 #include "civ3/engine/native/sprites.h"
-#include "civ3/guest/engine_media.h"
 #include "civ3/guest/frame.h"
 #include "civ3/engine/native/flc.h"
 #include "civ3/engine/native/palette_list.h"
@@ -94,9 +93,6 @@ namespace {
 
 using civ3::PaletteList;
 using civ3::PaletteListNode;
-
-// A register with its low word replaced, as `mov dx, ...` leaves it.
-civ3::Word low16(FlcHeader r, uint32_t v) { return civ3::pointer_bits(r, ~0xFFFFu) | (v & 0xFFFF); }
 
 // `rep stosd` then `rep stosb`: n bytes of `byte`.
 void fill(rc::Cpu& c, civ3::gaddr<void> to, uint8_t byte, uint32_t n) {
@@ -176,9 +172,9 @@ void short_fill(civ3::Bytes dst, uint8_t byte, uint32_t n) {
 	}
 }
 
-void copy_packet(rc::Cpu& c, bool forward, civ3::gaddr<uint8_t> to, civ3::gaddr<const uint8_t> from, uint32_t n) {
+void copy_packet(rc::Cpu& c, civ3::gaddr<uint8_t> to, civ3::gaddr<const uint8_t> from, uint32_t n) {
 	const civ3::Bytes dst(c, to), src(c, from);
-	if (forward && below_end(src, n) && below_end(dst, n) && (dst <= src || dst - src >= n)) {
+	if (below_end(src, n) && below_end(dst, n) && (dst <= src || dst - src >= n)) {
 #ifndef RC_STACK_AUDIT
 		if (n <= short_packet) return short_copy(dst, src, n);
 #endif
@@ -220,7 +216,7 @@ void add_list_palette(rc::Cpu& c) {
 		             : PaletteListNode::none(c);
 	};
 	auto make_item = [&] {
-		const civ3::PaletteListItem block(c, allocate(PaletteListNode::item_size).as<civ3::PaletteListItem>());
+		const civ3::PaletteListItem block(c, allocate(sizeof(civ3::PaletteListItemLayout)).as<civ3::PaletteListItem>());
 		return block ? civ3::direct<civ3::engine::palette_list_item_construct>(c, block, 1) : civ3::PaletteListItem::none(c);
 	};
 	auto fill_item = [&](civ3::PaletteListItem item) { list.make_item_palette(c, item.ptr()); };
@@ -377,25 +373,21 @@ CIV3_ADAPTER(flc_delete, civ3::engine::flc_delete);
 // reads: the FLC, the file and its view or its data, or what the calls
 // leave.
 uint32_t civ3::engine::flc_load(rc::Cpu& c, civ3::Flc flc, uint32_t flags) {
-	auto leaving = [&](civ3::Word data, civ3::Word file, uint32_t r) {
-		civ3::media_abi::flc_load_context(c, data, file);
-		return r;
-	};
 	if (!flc.file()) return Flc::not_loaded;
 	// GetFileSize of the file that open measured.
 	flc.file_size() = flc.file()->file_size();
 	const FlcHeader view = FlcHeader(c, flc.file()->view().get().as<FlcHeader>());
 	flc.header().set(view);
 	const FlcHeader header = view;
-	if (header.magic() != FlcHeader::flc_magic) return leaving(view, flc.file().get(), Flc::not_flc);
-	if (header.depth() != 8) return leaving(view, flc.file().get(), Flc::not_8_bits);
+	if (header.magic() != FlcHeader::flc_magic) return Flc::not_flc;
+	if (header.depth() != 8) return Flc::not_8_bits;
 
 	const bool civ3_file = header.creator() == FlcHeader::civ3_creator;
 	if (civ3_file && !(flags & Flc::copy)) {
 		const civ3::MappedFile file = *flc.file();
 		flc.data().set(file.view().get());
 		flc.header().set(flc.data().get().as<FlcHeader>());
-		return leaving(flc.data().get(), file, flc.data() ? Flc::ok : Flc::not_loaded);
+		return flc.data() ? Flc::ok : Flc::not_loaded;
 	}
 	flc.data().set(civ3::direct<civ3::crt::operator_new>(c, flc.file_size()).as<uint8_t>());
 	if (!flc.data()) {
@@ -408,12 +400,12 @@ uint32_t civ3::engine::flc_load(rc::Cpu& c, civ3::Flc flc, uint32_t flags) {
 	// The file was there on entry, so the original's null check before its
 	// deleting destructor always passes. The call goes through the vtable in
 	// edx, which the destructor can leave there for open.
-	civ3::media_abi::flc_load_dispatch(c, file.vtable().get());
+
 	file.delete_file(c, 1);
 	flc.file() = nullptr;
 	flc.header().set(flc.data().get().as<FlcHeader>());
 	if (civ3_file) {
-		civ3::media_abi::flc_load_data(c, flc.data().get());
+
 		return flc.data() ? Flc::ok : Flc::not_loaded;
 	}
 	const FlcHeader made = *flc.header();
@@ -426,8 +418,7 @@ uint32_t civ3::engine::flc_load(rc::Cpu& c, civ3::Flc flc, uint32_t flags) {
 	made.sprite_width() = made.width();
 	made.sprite_height() = made.height();
 	made.creator() = FlcHeader::civ3_creator;
-	return leaving(low16(made, made.width()), low16(made, made.height()),
-	               flc.data() ? Flc::ok : Flc::not_loaded);
+	return flc.data() ? Flc::ok : Flc::not_loaded;
 }
 CIV3_ADAPTER(flc_load, civ3::engine::flc_load);
 
@@ -442,8 +433,8 @@ uint32_t civ3::engine::flc_index(rc::Cpu& c, civ3::Flc flc, uint32_t direction_c
 	const uint32_t directions = direction_count & 0xFFFF, frames = frame_count & 0xFFFF;
 	if (!flc.data()) return Flc::not_loaded;
 	if (const gaddr<gaddr<uint8_t>> old = flc.directions().get()) civ3::direct<civ3::crt::operator_delete>(c, old);
-	flc.directions().set(civ3::direct<civ3::crt::operator_new>(c, directions * 4).as<gaddr<uint8_t>>());
-	flc.frames().set(civ3::direct<civ3::crt::operator_new>(c, directions * frames * 4).as<gaddr<uint8_t>>());
+	flc.directions().set(civ3::direct<civ3::crt::operator_new>(c, directions * sizeof(gaddr<uint8_t>)).as<gaddr<uint8_t>>());
+	flc.frames().set(civ3::direct<civ3::crt::operator_new>(c, directions * frames * sizeof(gaddr<uint8_t>)).as<gaddr<uint8_t>>());
 	fill(c, flc.frames().get(), 0, directions * frames);
 	if (!flc.directions()) return Flc::out_of_memory;
 
@@ -627,7 +618,8 @@ uint32_t civ3::engine::flc_color(rc::Cpu& c, civ3::Flc flc, FlcChunk chunk) {
 	// The entries, which the jgl palette's methods read and write, are in the
 	// frame, and the calls below them.
 	constexpr uint32_t depth = 0x300;
-	const gaddr<uint8_t> entries = civ3::Frame(c).local<uint8_t[Palette::entries * 3]>(depth).ptr();
+	civ3::storage_t<uint8_t[Palette::entries * 3]> entries_storage{};
+	const gaddr<uint8_t> entries = civ3::local_view<uint8_t[Palette::entries * 3]>(entries_storage).ptr();
 	if (const auto colours = civ3::drawing_palette(c, *flc.palette()))
 		colours.get_entries_at(c, depth, entries, 0, Palette::entries);
 	gaddr<const uint8_t> p = chunk.ptr().as<const uint8_t>() + static_cast<int32_t>(FlcChunk::data);
@@ -661,7 +653,6 @@ uint32_t civ3::engine::flc_delta_flc(rc::Cpu& c, civ3::Flc flc, FlcChunk chunk, 
 	gaddr<const uint8_t> p = chunk.ptr().as<const uint8_t>() + static_cast<int32_t>(FlcChunk::data);
 	gaddr<uint8_t> line = civ3::drawing_sprite(c, target).pixels(c);
 
-	const bool forward = civ3::media_abi::forward_strings(c);
 	uint16_t lines = civ3::Bytes(c, p).at<uint16_t>(0).get();
 	p += 2;
 	while (lines--) {
@@ -690,7 +681,7 @@ uint32_t civ3::engine::flc_delta_flc(rc::Cpu& c, civ3::Flc flc, FlcChunk chunk, 
 				for (int32_t k = 0; k < static_cast<int8_t>(-count); ++k, dst += 2) civ3::Bytes(c, dst).at<uint16_t>(0).set(static_cast<uint16_t>(word));
 			} else if (count) {
 				const auto bytes = static_cast<uint32_t>(count) * 2;
-				copy_packet(c, forward, dst, p, bytes);
+				copy_packet(c, dst, p, bytes);
 				dst += static_cast<int32_t>(bytes);
 				p += static_cast<int32_t>(bytes);
 			}
@@ -723,7 +714,6 @@ uint32_t civ3::engine::flc_byte_run(rc::Cpu& c, civ3::Flc flc, FlcChunk chunk, c
 	gaddr<const uint8_t> p = chunk.ptr().as<const uint8_t>() + static_cast<int32_t>(FlcChunk::data);
 	gaddr<uint8_t> dst = civ3::drawing_sprite(c, target).pixels(c);
 
-	const bool forward = civ3::media_abi::forward_strings(c);
 	for (uint32_t lines = flc.header()->height(); lines; --lines) {
 		uint32_t left = flc.header()->width();
 		p += 1;
@@ -735,7 +725,7 @@ uint32_t civ3::engine::flc_byte_run(rc::Cpu& c, civ3::Flc flc, FlcChunk chunk, c
 				// -128 stays -128: a copy of 0xFFFFFF80 bytes.
 				count = static_cast<int8_t>(-n);
 				if (count < 0) civ3::Bytes(c, dst).copy_forward(c, civ3::Bytes(c, p), static_cast<uint32_t>(count));
-				else copy_packet(c, forward, dst, p, static_cast<uint32_t>(count));
+				else copy_packet(c, dst, p, static_cast<uint32_t>(count));
 				p += count;
 			} else {
 				count = n;

@@ -21,6 +21,7 @@
 #pragma once
 
 #include "civ3/guest/native.h"
+#include "civ3/guest/vtable.h"
 
 #include <cstdint>
 #include <type_traits>
@@ -41,20 +42,19 @@ template <uint32_t Slot, class R, class... P> struct Virtual<Slot, R(P...)> {
 	}
 
 	// A virtual target the original loads before another method runs.
-	static auto capture(const rc::Cpu& c, uint32_t self) {
+	using Target = NativeSlot*;
+	static Target capture(const rc::Cpu&, const void* self) {
 		static_assert(checked());
-		const uint32_t target = rc::rd32(c.mem, rc::rd32(c.mem, self) + Slot);
-		return [target](rc::Cpu& cpu, uint32_t depth, uint32_t receiver, P... args) -> R {
-			cpu.ecx = receiver;
-			[[maybe_unused]] const uint32_t result = call_indirect_at(cpu, depth, target, {to_guest(args)...});
-			if constexpr (!std::is_void_v<R>) return from_guest<R>(cpu, result);
-		};
+		static_assert(Slot % 4 == 0);
+		return virtual_method(Backing::read<Vtable>(self), Slot);
 	}
-
-	static R call(rc::Cpu& c, uint32_t depth, uint32_t self, P... args) {
-		static_assert(checked());
-		[[maybe_unused]] const uint32_t r = virtual_at(c, depth, self, Slot, {to_guest(args)...});
-		if constexpr (!std::is_void_v<R>) return from_guest<R>(c, r);
+	static R invoke(Target target, rc::Cpu& c, uint32_t depth, const void* self, P... args) {
+		const std::array<uintptr_t, sizeof...(P) + 1> values{reinterpret_cast<uintptr_t>(self), slot_value(c, args)...};
+		[[maybe_unused]] const uintptr_t result = target(c, depth, values, true);
+		if constexpr (!std::is_void_v<R>) return slot_argument<R>(c, result);
+	}
+	static R call(rc::Cpu& c, uint32_t depth, const void* self, P... args) {
+		return invoke(capture(c, self), c, depth, self, args...);
 	}
 };
 
@@ -70,19 +70,19 @@ template <class T, class...> struct dependent {
 #define CIV3_VIRTUAL(name, slot, ...)                                                                 \
 	template <class... A> decltype(auto) name(::rc::Cpu& c, A&&... a) const {                        \
 		return ::civ3::detail::dependent<::civ3::detail::Virtual<(slot), __VA_ARGS__>, A...>::type::call( \
-			c, 0, ::civ3::detail::Backing::addr(*this), std::forward<A>(a)...);                         \
+			c, 0, ::civ3::detail::Backing::pointer(*this), std::forward<A>(a)...);                         \
 	}                                                                                                 \
 	template <class... A> decltype(auto) CIV3_CAT(name, _at)(::rc::Cpu & c, uint32_t depth, A && ... a) const { \
 		return ::civ3::detail::dependent<::civ3::detail::Virtual<(slot), __VA_ARGS__>, A...>::type::call( \
-			c, depth, ::civ3::detail::Backing::addr(*this), std::forward<A>(a)...);                     \
+			c, depth, ::civ3::detail::Backing::pointer(*this), std::forward<A>(a)...);                     \
 	}
 
 // Select a named method now, then invoke it on the receiver read at the call.
 #define CIV3_CAPTURE_VIRTUAL(name, slot, ...)                                                    \
 	template <class Self = void> auto name(const ::rc::Cpu& c) const {                           \
 		const auto target = ::civ3::detail::dependent<::civ3::detail::Virtual<(slot), __VA_ARGS__>, Self>::type::capture( \
-			c, ::civ3::detail::Backing::addr(*this));                                               \
+			c, ::civ3::detail::Backing::pointer(*this));                                               \
 		return [target](::rc::Cpu& cpu, uint32_t depth, const auto& receiver, auto... args) {     \
-			return target(cpu, depth, ::civ3::detail::Backing::addr(receiver), args...);                                  \
+			return ::civ3::detail::Virtual<(slot), __VA_ARGS__>::invoke(target, cpu, depth, ::civ3::detail::Backing::pointer(receiver), args...);                                  \
 		};                                                                                      \
 	}

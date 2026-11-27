@@ -116,11 +116,16 @@ and `merge_drivers`.
 ### Measuring the recorded checks with planted bugs
 
 ```sh
-civ3-tester mutations <new scratch directory> [--from=PLANT] [<function> ...]
+tools/tests/tool.sh mutations <new scratch directory> [--from=PLANT] [<function> ...]
 ```
 
-This experiment uses the selfcheck's plants (`#466`). It archives `HEAD` into
-the new directory, builds with coverage, and checks the baseline against the
+This experiment uses the applicable selfcheck plants (#466). The native
+branch omits changes to x86 register contents, argument cleanup, stack-slot
+ownership and the trim loop's read before the start of its string. Native
+calls use the host ABI and the trim loop stops at its first byte.
+
+The experiment archives `HEAD` into the new directory, builds with
+coverage, and checks the baseline against the
 recorded expectations. It builds the game and rule tests with one change at
 a time. For a bug it tries rule cases registered under the plant's function
 first, then up to `CIV3R_JOBS` of the shortest replays that reached that exact

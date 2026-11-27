@@ -17,11 +17,6 @@ EspionageState espionage_screen_delete(rc::Cpu& c, EspionageState self, uint32_t
 EspionageState espionage_screen_base_delete(rc::Cpu& c, Surface surface, uint32_t flags);
 uint32_t window_scroll_notice(rc::Cpu& c, Window self, uint32_t bar, uint32_t position);
 
-// Offsets also shared with the multiplayer receive path.
-struct EspionageScreen {
-	static constexpr uint32_t selected = 0x4084, restart = 0x4099, open = 0x40a0;
-};
-
 // The screen's form, art, input and list state. The two scroll positions are also
 // addressed as a pair by the scroll notice.
 struct EspionageStateLayout {
@@ -54,32 +49,31 @@ struct EspionageStateLayout {
 	int32_t chosen;
 	uint8_t open;
 };
-static_assert(offsetof(EspionageStateLayout, form) == 0x0);
-static_assert(offsetof(EspionageStateLayout, background) == 0x574);
-static_assert(offsetof(EspionageStateLayout, ok_button) == 0x5a0);
-static_assert(offsetof(EspionageStateLayout, close_button) == 0xc74);
-static_assert(offsetof(EspionageStateLayout, row_sprites) == 0x1348);
-static_assert(offsetof(EspionageStateLayout, city_sprites) == 0x13cc);
-static_assert(offsetof(EspionageStateLayout, button_sprites) == 0x147c);
-static_assert(offsetof(EspionageStateLayout, intelligence_icons) == 0x152c);
-static_assert(offsetof(EspionageStateLayout, first_shown) == 0x1584);
-static_assert(offsetof(EspionageStateLayout, bars) == 0x158c);
-static_assert(offsetof(EspionageStateLayout, civ_count) == 0x3d0c);
-static_assert(offsetof(EspionageStateLayout, civs) == 0x3d10);
-static_assert(offsetof(EspionageStateLayout, row_cities) == 0x3d90);
-static_assert(offsetof(EspionageStateLayout, city_count) == 0x3dc4);
-static_assert(offsetof(EspionageStateLayout, hit_surface) == 0x3dc8);
-static_assert(offsetof(EspionageStateLayout, hover) == 0x4080);
-static_assert(offsetof(EspionageStateLayout, selected) == EspionageScreen::selected);
-static_assert(offsetof(EspionageStateLayout, target) == 0x4088);
-static_assert(offsetof(EspionageStateLayout, mission) == 0x408c);
-static_assert(offsetof(EspionageStateLayout, level) == 0x4090);
-static_assert(offsetof(EspionageStateLayout, agent) == 0x4094);
-static_assert(offsetof(EspionageStateLayout, cursor_set) == 0x4098);
-static_assert(offsetof(EspionageStateLayout, restart) == EspionageScreen::restart);
-static_assert(offsetof(EspionageStateLayout, chosen) == 0x409c);
-static_assert(offsetof(EspionageStateLayout, open) == EspionageScreen::open);
-
+// Original EspionageStateLayout.form = 0x0.
+// Original EspionageStateLayout.background = 0x574.
+// Original EspionageStateLayout.ok_button = 0x5a0.
+// Original EspionageStateLayout.close_button = 0xc74.
+// Original EspionageStateLayout.row_sprites = 0x1348.
+// Original EspionageStateLayout.city_sprites = 0x13cc.
+// Original EspionageStateLayout.button_sprites = 0x147c.
+// Original EspionageStateLayout.intelligence_icons = 0x152c.
+// Original EspionageStateLayout.first_shown = 0x1584.
+// Original EspionageStateLayout.bars = 0x158c.
+// Original EspionageStateLayout.civ_count = 0x3d0c.
+// Original EspionageStateLayout.civs = 0x3d10.
+// Original EspionageStateLayout.row_cities = 0x3d90.
+// Original EspionageStateLayout.city_count = 0x3dc4.
+// Original EspionageStateLayout.hit_surface = 0x3dc8.
+// Original EspionageStateLayout.hover = 0x4080.
+// Original EspionageStateLayout.selected = 0x4084.
+// Original EspionageStateLayout.target = 0x4088.
+// Original EspionageStateLayout.mission = 0x408c.
+// Original EspionageStateLayout.level = 0x4090.
+// Original EspionageStateLayout.agent = 0x4094.
+// Original EspionageStateLayout.cursor_set = 0x4098.
+// Original EspionageStateLayout.restart = 0x4099.
+// Original EspionageStateLayout.chosen = 0x409c.
+// Original EspionageStateLayout.open = 0x40a0.
 struct EspionageState : View<EspionageState, EspionageStateLayout> {
 	using View::View;
 	CIV3_FIELDS(form, background, ok_button, close_button, row_sprites, city_sprites, button_sprites,

@@ -57,6 +57,10 @@
 // (platform/host/net.h), so that a session of several games stepped in turn
 // depends on its steps alone too.
 
+#include "platform/coverage.h"
+#include "platform/hash.h"
+#include "platform/log.h"
+#include "platform/host/process.h"
 #include "platform/host/autotest.h"
 #include "prefix.h"
 #include "profile.h"
@@ -163,7 +167,7 @@ struct {
 	bool waiting = false;           // in WaitMessage
 	uint64_t since_us = UINT64_MAX; // start of the current idle stretch, MAX after scripted input
 	uint64_t last_us = 0;           // the last look, the end of the last wait, or scripted input
-	uint32_t site[4] = {};          // return addresses at the last look, innermost first
+	uint32_t site[4] = {};          // source functions at the last look, innermost first
 } g_idle;
 
 struct {
@@ -294,101 +298,6 @@ std::vector<std::string> split_words(const std::string& s) {
 	return words;
 }
 
-// The exe's .data section (with its uninitialised tail), rounded up to whole
-// pages, from the PE headers the loader mapped.
-std::pair<uint32_t, uint32_t> exe_data_section() {
-	constexpr uint32_t base = 0x400000;
-	const uint32_t pe = base + rd32(base + 0x3C);
-	const uint16_t nsec = rd16(pe + 6);
-	uint32_t sec = pe + 24 + rd16(pe + 20);
-	for (uint16_t i = 0; i < nsec; ++i, sec += 40) {
-		char name[9] = {};
-		for (int k = 0; k < 8; ++k) name[k] = static_cast<char>(rd8(sec + k));
-		if (std::string_view(name) == ".data") return {base + rd32(sec + 12), (rd32(sec + 8) + 0xFFF) & ~0xFFFu};
-	}
-	RC_ERROR("hash: Civ3Conquests.exe has no .data section");
-	rc::process_exit(1);
-}
-
-// FNV-1a over the exe's writable data and every guest heap page: a cheap
-// fingerprint of the complete game state. What the dropped libraries'
-// original code writes, which the game never reads, is hashed as zeros, as
-// a build without that code leaves it (rc::ModuleDesc::unhashed).
-// With CIV3R_STATE_DUMP=<dir>, the hashed memory is also written there, so
-// two runs can be diffed: <n>_memory.bin for the hash's number, a record per
-// run of contiguous memory of its address and size (little-endian dwords)
-// and its bytes.
-uint64_t state_hash(const char* dump_dir, int dump_id) {
-	profile::Span measured(profile::Phase::MemoryHash);
-	uint64_t h = rc::kFnvBasis;
-	std::vector<uint8_t> copy;
-	FILE* dump = nullptr;
-	std::string dump_path;
-	long run_at = -1; // where the record of the run that ends at run_end has its size
-	uint32_t run_size = 0, run_end = 0;
-	const auto failed = [&] {
-		RC_ERROR("CIV3R_STATE_DUMP: cannot write %s", dump_path.c_str());
-		rc::process_exit(1);
-	};
-	const auto put32 = [&](uint32_t v) {
-		const uint8_t b[4] = {static_cast<uint8_t>(v), static_cast<uint8_t>(v >> 8), static_cast<uint8_t>(v >> 16),
-		                      static_cast<uint8_t>(v >> 24)};
-		if (std::fwrite(b, 1, 4, dump) != 4) failed();
-	};
-	const auto end_run = [&] {
-		if (run_at < 0) return;
-		if (std::fseek(dump, run_at, SEEK_SET) != 0) failed();
-		put32(run_size);
-		if (std::fseek(dump, 0, SEEK_END) != 0) failed();
-		run_at = -1;
-	};
-	if (dump_dir) {
-		dump_path = std::string(dump_dir) + "/" + std::to_string(dump_id) + "_memory.bin";
-		if (!(dump = std::fopen(dump_path.c_str(), "wb"))) failed();
-	}
-	auto mix = [&](uint32_t a, uint32_t n) {
-		const uint8_t* p = rc::mem() + a;
-		for (const rc::LoadedModule* m : rc::loaded_modules()) {
-			if (!m->desc) continue;
-			for (uint32_t i = 0; i < m->desc->unhashed_count; ++i) {
-				const rc::MemRange& r = m->desc->unhashed[i];
-				const uint32_t from = std::max(a, r.addr), to = std::min(a + n, r.addr + r.size);
-				if (from >= to) continue;
-				if (p != copy.data()) {
-					copy.assign(p, p + n);
-					p = copy.data();
-				}
-				std::fill(copy.begin() + (from - a), copy.begin() + (to - a), uint8_t{0});
-			}
-		}
-		h = rc::fnv1a64(p, n, h);
-		if (dump) {
-			if (run_at < 0 || a != run_end) {
-				end_run();
-				put32(a);
-				run_at = std::ftell(dump);
-				put32(0);
-				run_size = 0;
-			}
-			if (std::fwrite(p, 1, n, dump) != n) failed();
-			run_size += n;
-			run_end = a + n;
-		}
-	};
-	const auto [data, data_size] = exe_data_section();
-	mix(data, data_size);
-	for (const rc::VmRegion& r : rc::vm_regions()) {
-		if (std::string_view(r.tag) != "heap" && std::string_view(r.tag) != "VirtualAlloc") continue;
-		for (uint32_t off = 0; off < r.size; off += 0x1000)
-			if (rc::vm_is_committed(r.base + off, 0x1000)) mix(r.base + off, 0x1000);
-	}
-	if (dump) {
-		end_run();
-		if (std::fclose(dump) != 0) failed();
-	}
-	return h;
-}
-
 Frame capture_screen() {
 	const auto mode = display::current_mode();
 	Frame f{mode.width, mode.height, {}};
@@ -406,9 +315,9 @@ uint64_t screen_hash() {
 	profile::Span measured(profile::Phase::ScreenHash);
 	const auto mode = display::current_mode();
 	const uint32_t size[2] = {mode.width, mode.height};
-	uint64_t h = rc::fnv1a64(size, sizeof size);
+	uint64_t h = platform::fnv1a64(size, sizeof size);
 	for (uint32_t y = 0; y < mode.height; ++y)
-		h = rc::fnv1a64(display::screen() + y * display::screen_pitch(), mode.width * 4, h);
+		h = platform::fnv1a64(display::screen() + y * display::screen_pitch(), mode.width * 4, h);
 	return h;
 }
 
@@ -420,21 +329,6 @@ bool screen_is(const Frame& f) {
 		                f.width * 4) != 0)
 			return false;
 	return true;
-}
-
-// The function of a module's function table that holds a guest code address,
-// if any.
-uint32_t function_of(uint32_t addr) {
-	for (const rc::LoadedModule* m : rc::loaded_modules()) {
-		if (!m->desc || addr < m->base || addr - m->base >= m->size) continue;
-		uint32_t best = 0;
-		for (uint32_t i = 0; i < m->desc->function_count; ++i) {
-			const uint32_t f = m->desc->functions[i].addr;
-			if (f <= addr && f > best) best = f;
-		}
-		return best;
-	}
-	return 0;
 }
 
 constexpr uint32_t kIdcWait = 32514;
@@ -459,8 +353,8 @@ const char* cursor_name(uint32_t idc) {
 }
 
 // What the game is doing: the game time, whether it waits for input and
-// where (the functions of the waiting code, innermost first: the exe keeps
-// frame pointers, so they name the screen's modal loop and what opened it),
+// where (the functions of the waiting code, innermost first: the pumps and
+// modal loops record their source identities),
 // and the cursor.
 std::string report() {
 	const uint64_t now = platform::clock::now_us();
@@ -470,8 +364,7 @@ std::string report() {
 		std::snprintf(buf, sizeof buf, " idle %llums in", static_cast<unsigned long long>(idle / 1000));
 		s += buf;
 		bool first = true;
-		for (uint32_t ret : g_idle.site) {
-			const uint32_t f = ret ? function_of(ret) : 0;
+		for (uint32_t f : g_idle.site) {
 			if (!f) break;
 			std::snprintf(buf, sizeof buf, "%s%08x", first ? " " : " < ", f);
 			s += buf;
@@ -585,10 +478,8 @@ void control_close_client() {
 	g_ctl.input.clear();
 }
 
-// The socket is the game's: the shadow check's copy (rc::in_shadow_copy)
-// neither reads nor answers it.
 void control_answer(const std::string& text) {
-	if (g_ctl.client < 0 || rc::in_shadow_copy()) return;
+	if (g_ctl.client < 0) return;
 	const std::string line = text + "\n";
 	for (size_t off = 0; off < line.size();) {
 		const ssize_t n = send(g_ctl.client, line.data() + off, line.size() - off, kSendFlags);
@@ -599,7 +490,7 @@ void control_answer(const std::string& text) {
 			continue;
 		}
 		if (n <= 0) {
-			RC_WARN("CIV3R_CONTROL: the client went away");
+			PLATFORM_WARN("CIV3R_CONTROL: the client went away");
 			control_close_client();
 			return;
 		}
@@ -622,7 +513,7 @@ void cancel() {
 
 // Accepts a client and reads what it sent; queues the steps of complete lines.
 void control_read() {
-	if (rc::in_shadow_copy()) return;
+
 	if (g_ctl.client < 0) {
 		const int fd = accept(g_ctl.listener, nullptr, nullptr);
 		if (fd < 0) return;
@@ -632,7 +523,7 @@ void control_read() {
 		setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
 #endif
 		g_ctl.client = fd;
-		RC_INFO("CIV3R_CONTROL: client connected");
+		PLATFORM_INFO("CIV3R_CONTROL: client connected");
 	}
 	char buf[4096];
 	for (;;) {
@@ -640,7 +531,7 @@ void control_read() {
 		if (n < 0 && errno == EINTR) continue;
 		if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) break;
 		if (n <= 0) {
-			RC_INFO("CIV3R_CONTROL: client disconnected");
+			PLATFORM_INFO("CIV3R_CONTROL: client disconnected");
 			control_close_client();
 			return;
 		}
@@ -661,7 +552,7 @@ void control_read() {
 
 // Deterministic mode: the game stops until the controller sends a step.
 void control_block() {
-	if (rc::in_shadow_copy()) rc::fatal("the original's run waits for a step from CIV3R_CONTROL, which only the game takes");
+
 	while (g_steps.empty()) {
 		control_read();
 		if (!g_steps.empty()) break;
@@ -671,8 +562,8 @@ void control_block() {
 		SDL_PumpEvents();
 		SDL_Event ev;
 		if (SDL_PeepEvents(&ev, 1, SDL_PEEKEVENT, SDL_EVENT_QUIT, SDL_EVENT_QUIT) > 0) {
-			RC_INFO("window closed; exiting");
-			rc::process_exit(0);
+			PLATFORM_INFO("window closed; exiting");
+			platform::host::process_exit(0);
 		}
 	}
 }
@@ -701,7 +592,7 @@ void control_init(const std::string& path) {
 	set_nonblocking(fd);
 	g_ctl.path = path;
 	g_ctl.listener = fd;
-	RC_INFO("CIV3R_CONTROL: listening on %s", path.c_str());
+	PLATFORM_INFO("CIV3R_CONTROL: listening on %s", path.c_str());
 }
 #endif
 
@@ -723,8 +614,8 @@ void finish(const Step& st, uint64_t start_us, bool ok, std::string result) {
 		result = "net: " + net_error;
 	}
 	if (!ok) {
-		RC_ERROR("autotest: %s: %s", st.line.c_str(), result.c_str());
-		if (!st.control) rc::process_exit(1);
+		PLATFORM_ERROR("autotest: %s: %s", st.line.c_str(), result.c_str());
+		if (!st.control) platform::host::process_exit(1);
 		control_answer("error: " + result);
 		return;
 	}
@@ -737,7 +628,7 @@ void start(Step st) {
 	// What other machines sent before the step began is the step's to see.
 	if (platform::clock::deterministic()) host::net::take();
 	const uint64_t now = platform::clock::now_us();
-	RC_INFO("autotest: %s (%s)", st.line.c_str(), report().c_str());
+	PLATFORM_INFO("autotest: %s (%s)", st.line.c_str(), report().c_str());
 	if (st.wait != Wait::None) {
 		Active a{std::move(st), now, {}, now, now};
 		if (a.st.wait == Wait::Change) a.frame = g_last_shot.pixels.empty() ? capture_screen() : g_last_shot;
@@ -745,15 +636,14 @@ void start(Step st) {
 		g_active = std::move(a);
 		return;
 	}
-	// The shadow check's copy writes no screenshots or hashes: it plays the
-	// steps for the game's input alone.
+
 	if (st.cmd == "shot") {
 		Frame f = capture_screen();
-		if (!rc::in_shadow_copy() && !save_screenshot(st.text)) return finish(st, now, false, "cannot save " + st.text);
+		if (!save_screenshot(st.text)) return finish(st, now, false, "cannot save " + st.text);
 		g_last_shot = std::move(f);
 		finish(st, now, true, st.text);
 	} else if (st.cmd == "pshot") {
-		if (!rc::in_shadow_copy() && !display::save_presented(st.text, st.x, st.y))
+		if (!display::save_presented(st.text, st.x, st.y))
 			return finish(st, now, false, "cannot save " + st.text);
 		finish(st, now, true, st.text);
 	} else if (st.cmd == "move") {
@@ -814,23 +704,12 @@ void start(Step st) {
 		}
 		input_queued();
 		finish(st, now, true, {});
-	} else if (st.cmd == "hash" && rc::in_shadow_copy()) {
-		finish(st, now, true, {});
 	} else if (st.cmd == "hash") {
 		static int n_dump = 0;
 		const char* dump_dir = std::getenv("CIV3R_STATE_DUMP");
 		const int dump_id = n_dump++;
 		char hex[17];
 		std::string result;
-		// A debugging aid (AGENTS.md, "The game, not its memory") that takes as long
-		// as many a session's start: the golden master asks for it when it wants it.
-		const char* no_memory = std::getenv("CIV3R_NO_MEMORY_HASH");
-		if (dump_dir || !no_memory || !*no_memory) {
-			std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(state_hash(dump_dir, dump_id)));
-			RC_INFO("autotest: state hash %s", hex);
-			result = hex;
-			result += " ";
-		}
 		if (g_value_hash) {
 			profile::Span measured(profile::Phase::ValueHash);
 			// The values' dump is <n>_values.txt, beside the memory's, or in
@@ -842,23 +721,23 @@ void start(Step st) {
 			if (values_dir) {
 				path = std::string(values_dir) + "/" + std::to_string(dump_id) + "_values.txt";
 				if (!(dump = std::fopen(path.c_str(), "w"))) {
-					RC_ERROR("value dump: cannot write %s", path.c_str());
-					rc::process_exit(1);
+					PLATFORM_ERROR("value dump: cannot write %s", path.c_str());
+					platform::host::process_exit(1);
 				}
 			}
 			uint64_t elsewhere = 0;
 			std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(g_value_hash(dump, elsewhere)));
 			if (dump && std::fclose(dump) != 0) {
-				RC_ERROR("value dump: cannot write %s", path.c_str());
-				rc::process_exit(1);
+				PLATFORM_ERROR("value dump: cannot write %s", path.c_str());
+				platform::host::process_exit(1);
 			}
-			RC_INFO("autotest: value hash %s (%llu pointers hashed as not null)", hex,
+			PLATFORM_INFO("autotest: value hash %s (%llu pointers hashed as not null)", hex,
 			        static_cast<unsigned long long>(elsewhere));
 			result += hex;
 			result += " ";
 		}
 		std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(screen_hash()));
-		RC_INFO("autotest: screen hash %s", hex);
+		PLATFORM_INFO("autotest: screen hash %s", hex);
 		result += hex;
 		finish(st, now, true, result);
 	} else if (st.cmd == "dialog") {
@@ -875,7 +754,7 @@ void start(Step st) {
 		// answer, as they would before the process's end.
 		host::net::leave();
 		finish(st, now, true, {});
-		rc::process_exit(0);
+		platform::host::process_exit(0);
 	}
 }
 
@@ -944,7 +823,7 @@ void load_script(const std::string& text, const std::string& where) {
 		for (const auto& e : errors) std::fprintf(stderr, "%s\n", e.c_str());
 		std::exit(1);
 	}
-	RC_INFO("autotest: %zu scripted steps", g_steps.size());
+	PLATFORM_INFO("autotest: %zu scripted steps", g_steps.size());
 }
 
 bool discard_steps() {
@@ -955,8 +834,11 @@ bool discard_steps() {
 }
 
 void init() {
+#ifdef CIV3_COVERAGE
+	platform::host::at_process_exit(coverage::write_log);
+#endif
 	profile::interval(profile::Phase::Startup, 1);
-	if (std::getenv("CIV3R_NATIVE_PROFILE")) rc::at_process_exit(profile::write);
+	if (std::getenv("CIV3R_NATIVE_PROFILE")) platform::host::at_process_exit(profile::write);
 	if (const char* s = std::getenv("CIV3R_SCRIPT")) {
 		std::string text = s;
 		std::string where = "CIV3R_SCRIPT";
@@ -984,7 +866,7 @@ void init() {
 		}
 	}
 	if (g_ctl.listener >= 0 || g_ctl.log) {
-		rc::at_process_exit([] {
+		platform::host::at_process_exit([] {
 			if (g_ctl.log) std::fclose(g_ctl.log);
 			if (g_ctl.listener >= 0) std::remove(g_ctl.path.c_str());
 		});
@@ -1040,29 +922,22 @@ uint64_t next_due_us() {
 
 namespace {
 
-void looked(const rc::Cpu& c) {
+void looked() {
 	const uint64_t now = platform::clock::now_us();
 	if (g_idle.since_us == UINT64_MAX || now - g_idle.last_us > kBusyGapUs || user::cursor_id() == kIdcWait)
 		g_idle.since_us = now;
 	g_idle.last_us = now;
-	// The return address of the call, then up the exe's frame-pointer chain.
-	uint32_t* site = g_idle.site;
-	std::fill(site, site + 4, 0u);
-	if (!rc::vm_is_committed(c.esp, 4)) return;
-	site[0] = rd32(c.esp);
-	uint32_t fp = c.ebp;
-	for (int i = 1; i < 4 && fp && rc::vm_is_committed(fp, 8); ++i) {
-		site[i] = rd32(fp + 4);
-		const uint32_t up = rd32(fp);
-		if (up <= fp) break;
-		fp = up;
+	const WaitSite* scope = WaitSite::current;
+	for (auto& site : g_idle.site) {
+		site = scope ? scope->function : 0;
+		if (scope) scope = scope->caller;
 	}
 }
 
 } // namespace
 
-void wait_begin(const rc::Cpu& c) {
-	looked(c);
+void wait_begin(const rc::Cpu&) {
+	looked();
 	g_idle.waiting = true;
 }
 
@@ -1071,7 +946,7 @@ void wait_end() {
 	g_idle.last_us = platform::clock::now_us();
 }
 
-void polled(const rc::Cpu& c) { looked(c); }
+void polled(const rc::Cpu&) { looked(); }
 
 void charged(uint64_t us) { g_idle.last_us += us; }
 
@@ -1079,7 +954,6 @@ void set_value_hash(ValueHash fn) { g_value_hash = fn; }
 ValueHash value_hash() { return g_value_hash; }
 void set_rand_state(RandState fn) { g_rand_state = fn; }
 RandState rand_state() { return g_rand_state; }
-uint64_t memory_hash() { return state_hash(nullptr, 0); }
 uint64_t screen_digest() { return screen_hash(); }
 std::string state_report() { return report(); }
 
@@ -1091,10 +965,10 @@ bool save_screenshot(const std::string& path) {
 	const bool ok = shot && SDL_SavePNG(shot, path.c_str());
 	SDL_DestroySurface(shot);
 	if (!ok) {
-		RC_WARN("screenshot %s: %s", path.c_str(), SDL_GetError());
+		PLATFORM_WARN("screenshot %s: %s", path.c_str(), SDL_GetError());
 		return false;
 	}
-	RC_INFO("screenshot saved to %s", path.c_str());
+	PLATFORM_INFO("screenshot saved to %s", path.c_str());
 	return true;
 }
 

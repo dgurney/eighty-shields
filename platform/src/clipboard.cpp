@@ -2,7 +2,7 @@
 #include "platform/host/rounds.h"
 #include "platform/cp1252.h"
 
-#include "rc/log.h"
+#include "platform/log.h"
 
 #include <SDL3/SDL.h>
 
@@ -10,7 +10,7 @@ namespace platform::clipboard {
 bool set(rc::Cpu&, std::string_view text) {
 	platform::host::rounds::effect("clipboard::set");
 	if (SDL_SetClipboardText(cp1252::to_utf8(text).c_str())) return true;
-	RC_WARN("SetClipboardData: %s", SDL_GetError());
+	PLATFORM_WARN("SetClipboardData: %s", SDL_GetError());
 	return false;
 }
 

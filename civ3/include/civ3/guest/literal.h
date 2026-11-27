@@ -54,37 +54,69 @@ struct LiteralRecord {
 // any order of the static initializers find it.
 inline constinit const LiteralRecord* literals = nullptr;
 
-// One mutable global declared in source without an initial value: --check-literals
-// verifies that every byte of it in the mapped image is zero or covered by a
-// registered literal / initial value, so no non-zero global can fall behind.
+// Every declaration of the same symbol observes a single object. Some
+// names identify a member of another global (for example, the scenario map).
+template <uint32_t Id> inline constinit void* global_location = nullptr;
+template <uint32_t Id, class T> inline T variable{};
+
 struct GlobalRecord {
-	const char* name;
-	uint32_t addr;
-	uint32_t size;
+	uint32_t identity;
+	void** location;
+	void* storage;
+	size_t size;
+	void (*initialize)(void*);
+	void* (*member)();
+	uint32_t owner;
 	const GlobalRecord* next;
 };
 inline constinit const GlobalRecord* globals = nullptr;
 
-struct GlobalCheck {
-	GlobalCheck(const char* name, uint32_t addr, uint32_t size) : record_{name, addr, size, globals} {
-		globals = &record_;
-	}
-	GlobalCheck(const GlobalCheck&) = delete;
-	GlobalCheck& operator=(const GlobalCheck&) = delete;
-
-private:
-	GlobalRecord record_{};
+struct GlobalDefinition {
+	GlobalRecord record;
+	GlobalDefinition(uint32_t id, void** location, void* storage, size_t size,
+	                 void (*initialize)(void*) = nullptr, void* (*member)() = nullptr, uint32_t owner = 0)
+		: record{id, location, storage, size, initialize, member, owner, globals} { globals = &record; }
+	GlobalDefinition(const GlobalDefinition&) = delete;
 };
+
+template <uint32_t Id, class T> void* global_data() {
+	return global_location<Id> ? global_location<Id> : &variable<Id, T>;
+}
+
+inline void bind_globals() {
+	// Declarations include partial views of some screens. Allocate the
+	// complete object and bind every name before evaluating pointer initializers.
+	std::unordered_map<uint32_t, size_t> extents;
+	for (auto* r = globals; r; r = r->next) {
+		auto& extent = extents[r->identity];
+		if (r->size > extent) {
+			*r->location = r->storage;
+			extent = r->size;
+		}
+	}
+	std::unordered_map<uint32_t, const GlobalRecord*> members;
+	for (auto* r = globals; r; r = r->next) if (r->member) members.emplace(r->identity, r);
+	const auto bind_member = [&](auto& bind, uint32_t id) -> void {
+		const auto it = members.find(id);
+		if (it == members.end()) return;
+		const GlobalRecord* record = it->second;
+		members.erase(it);
+		bind(bind, record->owner);
+		*record->location = record->member();
+	};
+	while (!members.empty()) bind_member(bind_member, members.begin()->first);
+	for (auto* r = globals; r; r = r->next) if (r->initialize) r->initialize(*r->location);
+}
 
 template <class T> inline constexpr bool exact_bytes =
 	std::is_floating_point_v<std::remove_all_extents_t<T>> || std::has_unique_object_representations_v<T>;
 
 } // namespace detail
 
-template <class T> class Literal {
+template <class T, bool InitialValue = false> class Literal {
 	static_assert(std::endian::native == std::endian::little, "the image's bytes are little-endian");
 	static_assert(std::is_trivially_copyable_v<T>, "a literal is plain data");
-	static_assert(detail::exact_bytes<T>, "a literal has no padding, whose bytes would decide nothing");
+	static_assert(InitialValue || detail::exact_bytes<T>, "a literal has no padding, whose bytes would decide nothing");
 
 public:
 	// What a literal pointer of the guest points at: an array's elements, as
@@ -106,7 +138,7 @@ public:
 	const T& get() const { return value_.v; }
 	operator const T&() const { return get(); }
 	// Where the guest finds it: the image's copy, which holds the same bytes.
-	gaddr<const Element> ptr() const { return detail::Backing::word<gaddr<const Element>>(record_.addr); }
+	gaddr<const Element> ptr() const { return detail::Backing::pointer_to<gaddr<const Element>>(&value_.v); }
 
 private:
 	Value value_;
@@ -116,32 +148,26 @@ private:
 // Registers the image's initial words while exposing the slots the game loads.
 // For example, 0x0049cb8d loads the labels_file pointer, which the
 // art-labels:advisors tester fixture can populate with a different path.
-template <class T> class ImageStringSlots {
-	static_assert(std::is_same_v<std::remove_extent_t<T>, gaddr<const char>>);
-
+template <uint32_t Id, class T> class ImageStringSlots {
 public:
-	ImageStringSlots(const char* name, uint32_t addr, const typename Literal<T>::Value& initial)
-		: initial_(name, addr, initial) {}
-
-	proxy_t<T> operator()(const rc::Cpu& c) const {
-		return detail::Backing::place<proxy_t<T>>(c, detail::Backing::addr(initial_.ptr()));
+	ImageStringSlots(const char* name, const typename Literal<T>::Value& initial)
+		: initial_(name, Id, initial), definition_(Id, &detail::global_location<Id>,
+			&detail::variable<Id, T>, sizeof(T)) {
+		std::memcpy(&detail::variable<Id, T>, &initial.v, sizeof(T));
+	}
+	proxy_t<T> operator()(const rc::Cpu&) const {
+		return detail::Backing::at_storage<proxy_t<T>>(detail::global_data<Id, T>());
 	}
 
 private:
 	Literal<T> initial_;
+	detail::GlobalDefinition definition_;
 };
 
 // Calls f(name, addr, bytes, size) for each literal of the program: what the
 // check compares with the images.
 template <class F> void for_each_literal(F&& f) {
 	for (const detail::LiteralRecord* r = detail::literals; r; r = r->next) f(r->name, r->addr, r->bytes, r->size);
-}
-
-// Calls f(name, addr, size) for each mutable global declared without an initial
-// value: --check-literals fails if any byte is non-zero in the mapped image and
-// not covered by a registered initial value.
-template <class F> void for_each_global(F&& f) {
-	for (const detail::GlobalRecord* r = detail::globals; r; r = r->next) f(r->name, r->addr, r->size);
 }
 
 } // namespace civ3
@@ -154,4 +180,4 @@ template <class F> void for_each_global(F&& f) {
 // String pointer slots of Civ3Conquests.exe, using the same registry as the
 // target strings. Read each slot from the active image through operator().
 #define CIV3_IMAGE_SLOTS(name, T, ...) \
-	inline const ::civ3::ImageStringSlots<T> name { #name, ::civ3::globals::name, {__VA_ARGS__} }
+	inline const ::civ3::ImageStringSlots<::civ3::globals::name, T> name { #name, {__VA_ARGS__} }

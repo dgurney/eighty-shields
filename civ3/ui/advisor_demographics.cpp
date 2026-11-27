@@ -497,7 +497,8 @@ void demographics_draw_cities(rc::Cpu& c, D self) {
 	// The rectangles the jgl surface fills and the text is drawn in, on the
 	// stack; the calls go below them.
 	constexpr uint32_t depth = 0x70;
-	const Clip rect = Frame(c).local<Clip>(0x60);
+	civ3::storage_t<Clip> rect_storage{};
+	const Clip rect = civ3::local_view<Clip>(rect_storage);
 	const Surface surface = self.form().surface();
 	const gaddr<char> temp = civ3::temp_str(c).ptr();
 	const LineRenderer gl = the_line_renderer(c);
@@ -651,14 +652,16 @@ void demographics_show(rc::Cpu& c, Demographics self) {
 	// The surface and the text reader, where the original's frame has them;
 	// the calls go below its frame.
 	constexpr uint32_t depth = 0x4ec;
-	const Frame frame(c);
-	const Surface surface = frame.local<Surface>(0x2c4);
-	const TextReader reader = frame.local<TextReader>(0x4e0);
+
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	civ3::direct_at<civ3::engine::text_reader_construct>(c, depth, reader);
 	if (civ3::direct_at<civ3::net::is_multiplayer>(c, depth) &&
 	    civ3::direct_at<civ3::engine::window_shown>(c, depth, civ3::the_right_click_menu(c).form().window()))
-		(civ3::direct_at<civ3::ui::window_dismiss>(c, depth, civ3::the_right_click_menu(c).form().window()), civ3::previous_result(c));
+		civ3::direct_at<civ3::ui::window_dismiss>(c, depth, civ3::the_right_click_menu(c).form().window());
 	civ3::direct_at<civ3::engine::text_reader_init>(c, depth, reader, 0x104);
 	const auto resolve = [&](gaddr<const char> name) {
 		return direct_at<paths::scenario_resolve>(c, depth, civ3::the_scenario(c), gaddr<const char>(name), true);
@@ -668,12 +671,11 @@ void demographics_show(rc::Cpu& c, Demographics self) {
 		for (uint32_t k = 0; k < 25; ++k) {
 			const gaddr<char> line = civ3::direct_at<civ3::engine::text_reader_read_line>(c, depth + 0xc,
 				reader);
-			civ3::platform_at<platform::cp1252::copy_bounded>(c, depth + 8, civ3::to_platform(self.labels()[k].ptr()),
-				civ3::to_platform(line), 0x104);
+			platform::cp1252::copy_bounded(civ3::host_buffer(c, self.labels()[k].ptr()), civ3::host_text(c, line), 0x104);
 		}
 	}
 	civ3::direct_at<civ3::engine::text_reader_close>(c, depth, reader);
-	const gaddr<void> block = direct_at<crt::operator_new>(c, depth, 0x2cu);
+	const gaddr<void> block = direct_at<crt::operator_new>(c, depth, Sprite::size);
 	self.background() = block ? civ3::direct_at<civ3::engine::sprite_construct>(c, depth, Sprite(c, block.as<Sprite>())).ptr()
 	                          : nullptr;
 	self.key_after() = 0;

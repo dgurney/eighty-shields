@@ -4,7 +4,6 @@
 // their arithmetic wraps, as the original's does. They leave in ecx and edx
 // what their callers read of the original's (tools/tester/data/kept.toml).
 
-#include "civ3/guest/map_abi.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/map.h"
@@ -75,10 +74,9 @@ int32_t wrap_x(rc::Cpu&, Map map, int32_t x) { return wrap(map.wrap_flags() & Ma
 
 // Its callers read the upper halves of what the original leaves in ecx and
 // edx: y on a map that wraps, and the height where y is not negative.
-int32_t wrap_y(rc::Cpu& c, Map map, int32_t y) {
+int32_t wrap_y(rc::Cpu&, Map map, int32_t y) {
 	const bool wraps = map.wrap_flags() & Map::wraps_y;
 	const int32_t height = map.height();
-	if (wraps) legacy::wrapped_y(c, y, height);
 	return wrap(wraps, height, y);
 }
 
@@ -271,8 +269,10 @@ CIV3_ADAPTER(tile_first_unit_at, civ3::map::first_unit_at);
 // neighbor_offset is (dx, dy), or -1. The offsets go into the arguments'
 // slots of count and dy, as the original's.
 int32_t civ3::map::neighbor_index_of_offset(rc::Cpu& c, int32_t dx, int32_t dy, int32_t count) {
+	int32_t count_slot_storage = count;
+	int32_t dy_slot_storage = dy;
 	constexpr uint32_t depth = 0x10;
-	const civ3::gaddr<int32_t> ox = civ3::Frame(c).arg<int32_t>(2).ptr(), oy = civ3::Frame(c).arg<int32_t>(1).ptr();
+	const civ3::gaddr<int32_t> ox = civ3::local_view<int32_t>(count_slot_storage).ptr(), oy = civ3::local_view<int32_t>(dy_slot_storage).ptr();
 	for (int32_t n = 0; n < count; ++n) {
 		civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, ox, oy);
 		if (dx == civ3::deref(c, ox).get() && dy == civ3::deref(c, oy).get())
@@ -308,9 +308,11 @@ int32_t civ3::map::direction_of_offset(rc::Cpu&, int32_t dx, int32_t dy) {
 // direction_of_offset's of its offset for the rings past the first, whose
 // n is its direction. The offset goes into a local and the argument's slot.
 int32_t civ3::map::neighbor_direction(rc::Cpu& c, int32_t n) {
+	int32_t n_slot_storage = n;
 	constexpr uint32_t depth = 4;
 	if (n < 9) return n;
-	const civ3::gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(4).ptr(), dy = civ3::Frame(c).arg<int32_t>(0).ptr();
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(n_slot_storage).ptr();
 	civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, dx, dy);
 	return direct_at<direction_of_offset>(c, depth, deref(c, dx), deref(c, dy));
 }

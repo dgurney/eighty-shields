@@ -309,7 +309,8 @@ void reset_terrain(Cpu& c, Map map, int32_t terrain, bool renumber) {
 // barbarians (-1, none, to 3, raging).
 void finalize_settings(Cpu& c, Map map) {
 	constexpr uint32_t depth = 4;
-	const Random rng = civ3::Frame(c).local<Random>(depth);
+	civ3::storage_t<Random> rng_storage{};
+	const Random rng = civ3::local_view<Random>(rng_storage);
 	rng.state() = u32(map.seed()) + 0xcc98;
 	for (int k = 0; k < 3; ++k) direct_at<random::step>(c, depth, rng);
 	const WorldCharacteristics w = map.world();
@@ -344,10 +345,16 @@ void make_land(Cpu& c, Map map) {
 	// The noise maps and the generator at the original's places, the
 	// neighbours' offsets in the frame, and the calls below them.
 	constexpr uint32_t depth = 0x62e4;
-	const NoiseMap land = civ3::Frame(c).local<NoiseMap>(0x62b8), seams = civ3::Frame(c).local<NoiseMap>(0x41d0), detail = civ3::Frame(c).local<NoiseMap>(0x20e8);
-	const Random rng = civ3::Frame(c).local<Random>(0x62e4);
-	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(0x62c8);
-	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(0x62c4);
+	civ3::storage_t<NoiseMap> detail_storage{};
+	civ3::storage_t<NoiseMap> seams_storage{};
+	civ3::storage_t<NoiseMap> land_storage{};
+	const NoiseMap land = civ3::local_view<NoiseMap>(land_storage), seams = civ3::local_view<NoiseMap>(seams_storage), detail = civ3::local_view<NoiseMap>(detail_storage);
+	civ3::storage_t<Random> rng_storage{};
+	const Random rng = civ3::local_view<Random>(rng_storage);
+	civ3::storage_t<int32_t> dx_at_storage{};
+	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
+	civ3::storage_t<int32_t> dy_at_storage{};
+	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
 
 	const WorldCharacteristics w = map.world();
 	// The percentiles of the land's and the sea's cuts: 82 and 67 for 80%
@@ -454,8 +461,10 @@ void make_land(Cpu& c, Map map) {
 // again for each such tile. Then the landmasses are found again.
 void separate_continents(Cpu& c, Map map) {
 	constexpr uint32_t depth = 8;
-	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(8);
-	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> dx_at_storage{};
+	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
+	civ3::storage_t<int32_t> dy_at_storage{};
+	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
 	const int32_t k = plus(map.height(), map.width()) / 2 / 50;
 	const int32_t side = (k > 4 ? 4 : k) * 2 + 5;
 	const int32_t reach = times(side, side);
@@ -477,8 +486,10 @@ void separate_continents(Cpu& c, Map map) {
 // order, so that a tile made coast is coast to the tiles after it.
 void make_coasts(Cpu& c, Map map) {
 	constexpr uint32_t depth = 8;
-	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(8);
-	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> dx_at_storage{};
+	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
+	civ3::storage_t<int32_t> dy_at_storage{};
+	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
 	const auto any_neighbor = [&](int32_t index, auto&& test) {
 		const Place p = place_of(c, map, u32(index), "map_make_coasts");
 		const int32_t x = p.x & 0xffff, y = p.y & 0xffff;
@@ -514,9 +525,12 @@ void find_landmasses(Cpu& c, Map map) {
 	// The local landmass and the offsets of neighbor_offset are in the frame
 	// (at the original's places), and the calls below them.
 	constexpr uint32_t depth = 0x3c;
-	const Continent local = civ3::Frame(c).local<Continent>(0x34);
-	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(0x3c);
-	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(0x38);
+	civ3::storage_t<Continent> local_storage{};
+	const Continent local = civ3::local_view<Continent>(local_storage);
+	civ3::storage_t<int32_t> dx_at_storage{};
+	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
+	civ3::storage_t<int32_t> dy_at_storage{};
+	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
 	constexpr int32_t edge_dx[] = {1, 1, -1, -1}, edge_dy[] = {-1, 1, 1, -1};
 
 	civ3::direct_at<civ3::continent::construct>(c, depth, local);

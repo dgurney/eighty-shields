@@ -62,9 +62,13 @@ void main_screen_draw_city_site(rc::Cpu& c, MainScreen self) {
 	// the original's frame has them, as their addresses are passed on; its
 	// calls below 0x44 bytes of frame, 0x48 from the sides on.
 	constexpr uint32_t depth = 0x44, sides_depth = 0x48;
-	const Frame frame(c);
-	const Local<int32_t> dx = frame.local<int32_t>(0x20), dy = frame.local<int32_t>(0x1c);
-	const Local<int32_t> point_x = frame.local<int32_t>(0x34), point_y = frame.local<int32_t>(0x38);
+
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+	civ3::storage_t<int32_t> point_y_storage{};
+	civ3::storage_t<int32_t> point_x_storage{};
+	const Local<int32_t> point_x = civ3::local_view<int32_t>(point_x_storage), point_y = civ3::local_view<int32_t>(point_y_storage);
 	const Map map = the_map(c);
 	const auto unit = [&] { return Unit(c, self.current_unit()); };
 	int32_t x = -1, y = -1;

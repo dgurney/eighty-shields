@@ -155,12 +155,12 @@ void military_advisor_panels_hit(rc::Cpu& c, MilitaryAdvisor self, int32_t x, in
 	const auto panels = [&](UiRect taken, UiRect lost, auto player) {
 		if (inside(taken, x, y))
 			if (const int32_t k = taken_column(taken); k != -1)
-				(civ3::direct_at<civ3::ui::military_advisor_taken_unit>(c, depth, self, out, k, player()), civ3::previous_result(c));
+				civ3::direct_at<civ3::ui::military_advisor_taken_unit>(c, depth, self, out, k, player());
 		if (inside(lost, x, y)) {
 			if (x < lost.left().get() + 0x12) civ3::direct_at<civ3::ui::military_advisor_lost_unit>(c, depth,
 				self, out, 0, player());
 			if (lost.left().get() + 0x3c < x && x < lost.left().get() + 0x4e)
-				(civ3::direct_at<civ3::ui::military_advisor_lost_unit>(c, depth, self, out, 1, player()), civ3::previous_result(c));
+				civ3::direct_at<civ3::ui::military_advisor_lost_unit>(c, depth, self, out, 1, player());
 		}
 	};
 	panels(self.capture_panels()[0], self.capture_panels()[1], [&] { return me(c); });
@@ -170,6 +170,7 @@ void military_advisor_panels_hit(rc::Cpu& c, MilitaryAdvisor self, int32_t x, in
 
 void military_advisor_city_row_hit(rc::Cpu& c, MilitaryAdvisor self, int32_t p, int32_t page, int32_t row, int32_t column,
                                    gaddr<gaddr<Unit>> out_unit, gaddr<gaddr<City>> out_city) {
+	int32_t row_slot_storage = row;
 	constexpr uint32_t depth = 0x14;
 	put(c, out_unit, nullptr);
 	put(c, out_city, nullptr);
@@ -209,7 +210,7 @@ void military_advisor_city_row_hit(rc::Cpu& c, MilitaryAdvisor self, int32_t p, 
 		// them where the player is not the screen's; a leader only in the
 		// shown player's list. `next` is the row's argument slot, as the
 		// original keeps it.
-		Local<int32_t> next = Frame(c).arg<int32_t>(2);
+		Local<int32_t> next = civ3::local_view<int32_t>(row_slot_storage);
 		const int32_t half = the_map(c).width().get() >> 1;
 		const uint32_t index = (u32(half) * u32(y) + (static_cast<uint16_t>(x) >> 1)) & 0xffff;
 		const civ3::Tile tile = civ3::direct_at<civ3::map::tile>(c, depth, the_map(c),
@@ -280,10 +281,10 @@ void military_advisor_type_row_hit(rc::Cpu& c, MilitaryAdvisor self, int32_t p, 
 		if (column < row_at().count()) {
 			if (u32(i32(static_cast<uint32_t>(civ3::direct_at<civ3::ui::unit_rows_size>(c, depth, rows)))) <= i) civ3::direct_at<civ3::game::unit_rows_out_of_range>(c,
 				depth, rows.ptr());
-			// The row's vector<int> holds the units' pointers.
 			const gaddr<int32_t> slot = civ3::direct_at<civ3::game::int_vector_at>(c, depth,
 				row_at().as<civ3::biq::IntVector>(), u32(column));
-			const Unit unit = *deref(c, slot.as<gaddr<Unit>>());
+			const IdList units = the_unit_list(c);
+			const Unit unit = units.at_address<Unit>(units.object(deref(c, slot).get()));
 			put(c, out_unit, unit);
 			hides(unit);
 			return;
@@ -346,20 +347,20 @@ void military_advisor_row_hit(rc::Cpu& c, MilitaryAdvisor self, UiRect rect, int
 	const auto column = [&](uint32_t list_index) { return u32(self.row_columns()[list_index][u32(row)].get() + k); };
 	switch (list) {
 	case 0:
-		(civ3::direct_at<civ3::ui::military_advisor_city_row_hit>(c, depth, self, me(c), self.first_city_row()[0].get(), row,
-			static_cast<int32_t>(column(0)), out_unit, out_city), civ3::previous_result(c));
+		civ3::direct_at<civ3::ui::military_advisor_city_row_hit>(c, depth, self, me(c), self.first_city_row()[0].get(), row,
+			static_cast<int32_t>(column(0)), out_unit, out_city);
 		return;
 	case 1:
-		(civ3::direct_at<civ3::ui::military_advisor_city_row_hit>(c, depth, self, shown(c, self),
-			self.first_city_row()[1].get(), row, static_cast<int32_t>(column(1)), out_unit, out_city), civ3::previous_result(c));
+		civ3::direct_at<civ3::ui::military_advisor_city_row_hit>(c, depth, self, shown(c, self),
+			self.first_city_row()[1].get(), row, static_cast<int32_t>(column(1)), out_unit, out_city);
 		return;
 	case 2:
-		(civ3::direct_at<civ3::ui::military_advisor_type_row_hit>(c, depth, self, me(c), self.first_type_row()[0].get(), row,
-			static_cast<int32_t>(column(2)), out_unit, out_city), civ3::previous_result(c));
+		civ3::direct_at<civ3::ui::military_advisor_type_row_hit>(c, depth, self, me(c), self.first_type_row()[0].get(), row,
+			static_cast<int32_t>(column(2)), out_unit, out_city);
 		return;
 	case 3:
-		(civ3::direct_at<civ3::ui::military_advisor_type_row_hit>(c, depth, self, shown(c, self),
-			self.first_type_row()[1].get(), row, static_cast<int32_t>(column(3)), out_unit, out_city), civ3::previous_result(c));
+		civ3::direct_at<civ3::ui::military_advisor_type_row_hit>(c, depth, self, shown(c, self),
+			self.first_type_row()[1].get(), row, static_cast<int32_t>(column(3)), out_unit, out_city);
 		return;
 	default:
 		return;

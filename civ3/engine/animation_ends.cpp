@@ -137,7 +137,7 @@ namespace {
 civ3::DwordList delete_list(rc::Cpu& c, civ3::DwordList self, civ3::Vtable vtable, uint32_t flags) {
 	const civ3::DwordList list = self;
 	list.vtable() = vtable;
-	if (const civ3::gaddr<uint32_t> array = list.array().get()) civ3::direct<civ3::crt::operator_delete>(c, array);
+	if (const civ3::gaddr<civ3::Word> array = list.array().get()) civ3::direct<civ3::crt::operator_delete>(c, array);
 	list.array() = nullptr;
 	return delete_if(c, self, flags);
 }
@@ -231,6 +231,6 @@ CIV3_ADAPTER(animation_info_destruct, civ3::engine::animation_info_destruct);
 // The tile effect's destructor (0x004efb60) jumps to its animation's.
 uint32_t civ3::engine::tile_effect_destruct(rc::Cpu& c, TileEffect effect) {
 	direct<animation_destruct>(c, effect.animation());
-	return previous_result(c);
+	return 0u;
 }
 CIV3_ADAPTER(tile_effect_destruct, civ3::engine::tile_effect_destruct);

@@ -217,16 +217,21 @@ struct CaptureCityMessage : View<CaptureCityMessage, CaptureCityMessageLayout> {
 // (mp_send_goals, 0x00471790): the player and a copy of its goals'
 // ring (Player::research_goals), at 0x34.
 struct GoalsMessageLayout {
-	embed<MessageHead> head;           // 0x000
-	int32_t player;                    // 0x030
-	embed<Ring> goals;                 // 0x034
+	embed<MessageHead> head;
+	int32_t player;
+	uint32_t ring_type; // mp_send_goals writes the original ring vtable word.
+	uint8_t changed;
+	uint8_t padding[3];
+	int32_t start;
+	int32_t count;
+	int32_t items[256];
 };
-static_assert(offsetof(GoalsMessageLayout, goals) == 0x34);
+static_assert(offsetof(GoalsMessageLayout, ring_type) == 0x34);
+static_assert(offsetof(GoalsMessageLayout, items) == 0x44);
 static_assert(sizeof(GoalsMessageLayout) == 0x444);
-
 struct GoalsMessage : View<GoalsMessage, GoalsMessageLayout> {
 	using View::View;
-	CIV3_FIELDS(head, player, goals)
+	CIV3_FIELDS(head, player, ring_type, changed, start, count, items)
 	static constexpr MessageKind kind = MessageKind::goals;
 };
 
@@ -575,7 +580,7 @@ void receive_end_deal_item(rc::Cpu& c, MpObject self, EndDealItemMessage message
 // screen left and the meeting over.
 void receive_end_deals(rc::Cpu& c, MpObject self, EndDealsMessage message);
 // (0x00478110, mp_receive_espionage) The mission carried out; then, where
-// the espionage screen is to open anew (EspionageScreen::restart) and the
+// the espionage screen is to open anew (EspionageState::restart) and the
 // screens let it, it opens on the row selected, else it is marked closed.
 void receive_espionage(rc::Cpu& c, MpObject self, EspionageMessage message);
 // (0x00477c70, mp_receive_accept_deal) The acceptance noted, of the screen

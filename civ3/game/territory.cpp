@@ -127,10 +127,12 @@ City stronger_claim(Cpu& c, Map, City a, City b) {
 
 // dx is kept in y's argument slot and dy in a local 4 below the entry esp.
 int32_t claimant_at(Cpu& c, Map map, int32_t x, int32_t y) {
+	int32_t y_slot_storage = y;
 	constexpr uint32_t depth = 4;
 	City best = direct_at<map::city_at>(c, depth, x, y);
 	if (!best) {
-		const gaddr<int32_t> dx = civ3::Frame(c).arg<int32_t>(1).ptr(), dy = civ3::Frame(c).local<int32_t>(4).ptr();
+		civ3::storage_t<int32_t> dy_storage{};
+		const gaddr<int32_t> dx = civ3::local_view<int32_t>(y_slot_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 		for (int32_t n = 0; n < around; ++n) {
 			const Place p = neighbor(c, map, depth, dx, dy, n, x, y, false);
 			if (!on_map(map, p)) continue;
@@ -146,7 +148,9 @@ int32_t claimant_at(Cpu& c, Map map, int32_t x, int32_t y) {
 // The offsets are locals 0xc and 8 below the entry esp.
 int32_t hole_owner(Cpu& c, Map map, int32_t x, int32_t y, int32_t index, int32_t owner) {
 	constexpr uint32_t depth = 0xc;
-	const gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(0xc).ptr(), dy = civ3::Frame(c).local<int32_t>(8).ptr();
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	bool previewed = false;
 	if (index > 0) {
 		const Place p = neighbor(c, map, depth, dx, dy, index, x, y, true);
@@ -295,7 +299,9 @@ namespace civ3::territory {
 // reuses them.
 void give_tile(Cpu& c, Map map, int32_t x, int32_t y, int32_t player) {
 	constexpr uint32_t depth = 0x10;
-	const gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(0x10).ptr(), dy = civ3::Frame(c).local<int32_t>(0xc).ptr();
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	const uint8_t old = territory_of(c, depth, direct_at<map::tile_xy>(c, depth, map, x, y));
 	if (old == u32(player)) return;
 	direct_at<map::tile_xy>(c, depth, map, x, y).set_territory(c, player);
@@ -382,7 +388,9 @@ void give_tile(Cpu& c, Map map, int32_t x, int32_t y, int32_t player) {
 // that lost a tile to another owner in the first two passes.
 void recompute_borders(Cpu& c, Map map) {
 	constexpr uint32_t depth = 0x28;
-	const gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(0x28).ptr(), dy = civ3::Frame(c).local<int32_t>(0x24).ptr();
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	bool resources = false;
 	uint32_t roads = 0, waters = 0, lost = 0;
 	const auto offset_squared = [&](int32_t n) {
@@ -511,7 +519,8 @@ namespace civ3::players {
 // path's search fills and the calls after it stay below.
 void bounce_trespassers(Cpu& c, Player p, int32_t other) {
 	constexpr uint32_t depth = 0x2c;
-	const gaddr<int32_t> cost = civ3::Frame(c).local<int32_t>(depth).ptr();
+	civ3::storage_t<int32_t> cost_storage{};
+	const gaddr<int32_t> cost = civ3::local_view<int32_t>(cost_storage).ptr();
 	const Map map = the_map(c);
 	const TradeNet net = civ3::the_trade_net(c);
 	for (int32_t i = 0; i <= the_unit_list(c).last(); ++i) {

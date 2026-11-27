@@ -53,7 +53,8 @@ CIV3_ADAPTER(game_shutdown, civ3::ui::game_shutdown);
 // down, and the process ended with `code`.
 uint32_t civ3::ui::error_message(rc::Cpu& c, gaddr<const char> key, int32_t code) {
 	constexpr uint32_t depth = 0x26cc;
-	const civ3::GamePopup popup = civ3::Frame(c).local<civ3::GamePopup>(0x26c0);
+	civ3::storage_t<civ3::GamePopup> popup_storage{};
+	const civ3::GamePopup popup = civ3::local_view<civ3::GamePopup>(popup_storage);
 	civ3::ui::construct_game_popup(c, depth, popup);
 	if (civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) {
 		const int32_t word_slot = direct_at<net::local_player_slot>(c, depth);
@@ -70,7 +71,7 @@ uint32_t civ3::ui::error_message(rc::Cpu& c, gaddr<const char> key, int32_t code
 	}
 	popup.popup().set_script_text_at(c, depth, script_path(c).ptr(), key, -1, 0, 0u, 0u);
 	civ3::temp_str(c).bytes()[0] = 0;
-	const gaddr<const char> label = civ3::text_labels(c)[label_fatal / sizeof(gaddr<const char>)].get();
+	const gaddr<const char> label = civ3::text_labels(c)[label_fatal / ::civ3::labels::original_pointer_size].get();
 	const gaddr<char> text = civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
 		civ3::the_text_buffer(c), label);
 	civ3::bytes_of(civ3::temp_str(c)).strcpy(Bytes(c, text));

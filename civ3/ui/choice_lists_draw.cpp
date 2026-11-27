@@ -50,7 +50,7 @@ struct Choices {
 	Array<Ptr<Sprite>, 3> images;
 
 	Surface surface() const { return form.surface(); }
-	Window parent() const { return form.window().parent()->window(); }
+	Window parent() const { return (*form.window().parent()).as<Window>(); }
 	Sprite image(uint32_t k) const { return *images[k]; }
 };
 
@@ -367,7 +367,8 @@ void civ3::ui::radio_list_draw_row(rc::Cpu& c, RadioList r, int32_t row, uint32_
 	set_styles(c, l);
 	RowPlace at{};
 	if (!place_row(c, l, row, at)) return;
-	const UiRect rect = civ3::Frame(c).local<UiRect>(rect_depth);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const uint32_t how = chosen ? 2 : l.part.hovered_row() == row ? 1 : 0;
 	if (parent_declines(c, l, row, at, how, rect) && r.images()[1] && r.images()[0]) {
 		if (chosen) {
@@ -400,7 +401,8 @@ uint32_t civ3::ui::check_box_draw_row(rc::Cpu& c, CheckBox b, int32_t row, uint3
 	if (const JglObject jgl = *jgl_object_ptr(c)) jgl.set_sprite_scale(c, 1, 1, 1);
 	RowPlace at{};
 	if (!place_row(c, l, row, at)) return 0;
-	const UiRect rect = civ3::Frame(c).local<UiRect>(rect_depth);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const uint32_t how = checked ? 2 : l.part.hovered_row() == row ? 1 : 0;
 	if (parent_declines(c, l, row, at, how, rect) && b.images()[2] && b.images()[0] && b.images()[1]) {
 		const Sprite sprite = *(l.part.hovered_row() == row ? b.images()[1] : checked ? b.images()[2] : b.images()[0]);

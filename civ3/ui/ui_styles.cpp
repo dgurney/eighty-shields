@@ -29,6 +29,8 @@ namespace {
 
 
 CIV3_GLOBAL(ui_font_slots, fonts, civ3::gaddr<civ3::DrawingFont>[25]);
+CIV3_GLOBAL_ELEMENT(default_tooltip_font, fonts, ui_font_slots, 3);
+CIV3_GLOBAL_ELEMENT(file_field_font, fonts, ui_font_slots, 24);
 CIV3_GLOBAL_INIT(menu_bar_defaults, menu_bar_defaults, uint32_t[7], {0xf7, 0xff, 7, 0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu});
 CIV3_GLOBAL(menu_bar_colors, menu_bar_colors, uint32_t[2]);
 

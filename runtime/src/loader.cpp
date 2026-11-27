@@ -1,13 +1,8 @@
-// Maps recompiled modules into guest memory from the original PE files and
-// binds their imports to host implementations.
-
 #include "rc/runtime.h"
 
 #include "rc/coverage.h"
 
 #include <array>
-#include <fstream>
-#include <map>
 #include <memory>
 #include <mutex>
 
@@ -16,7 +11,6 @@ namespace rc {
 namespace {
 
 std::mutex g_mod_lock;
-std::map<std::string, const ModuleDesc*> g_registered; // lower-case file name
 std::vector<std::unique_ptr<LoadedModule>> g_loaded;
 
 std::string lower(std::string_view s) {
@@ -49,59 +43,21 @@ HostFn missing_api(const std::string& name) {
 	return g_missing_stubs[g_missing_count++];
 }
 
-uint16_t u16(const std::vector<uint8_t>& d, size_t o) { return static_cast<uint16_t>(d.at(o) | (d.at(o + 1) << 8)); }
-uint32_t u32(const std::vector<uint8_t>& d, size_t o) { return u16(d, o) | (static_cast<uint32_t>(u16(d, o + 2)) << 16); }
-
 } // namespace
 
-void register_module(const ModuleDesc* desc) {
-	std::lock_guard lk(g_mod_lock);
-	g_registered[lower(desc->name)] = desc;
+LoadedModule* bind_module(const ModuleDesc* desc, InitializeModuleData initialize) {
 	coverage::attach(desc);
-}
-
-const ModuleDesc* find_registered_module(std::string_view file_name) {
-	std::lock_guard lk(g_mod_lock);
-	auto it = g_registered.find(lower(file_name));
-	return it == g_registered.end() ? nullptr : it->second;
-}
-
-LoadedModule* map_module(const ModuleDesc* desc, const std::filesystem::path& file) {
-	std::ifstream in(file, std::ios::binary);
-	if (!in) fatal("cannot open %s", file.string().c_str());
-	std::vector<uint8_t> d((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-	if (d.size() != desc->file_size || fnv1a64(d.data(), d.size()) != desc->fnv1a)
-		fatal("%s is not the file this build was made from (MD5 %s, %llu bytes). "
-		      "Build again with CIV3_DIR set to this install.",
-		      file.string().c_str(), desc->md5, static_cast<unsigned long long>(desc->file_size));
-
-	const uint32_t pe = u32(d, 0x3C);
-	const uint16_t nsec = u16(d, pe + 6);
-	const uint16_t opt_size = u16(d, pe + 20);
-	const size_t opt = pe + 24;
-	const uint32_t base = u32(d, opt + 28);
-	const uint32_t size = u32(d, opt + 56);
-	const uint32_t hdr_size = u32(d, opt + 60);
-	if (base != desc->base || size != desc->size) fatal("%s: unexpected image layout", desc->name);
-
-	if (vm_reserve(base, size, desc->name) != base) fatal("cannot map %s at %08x", desc->name, base);
+	const uint32_t base = desc->base, size = desc->size;
+	if (vm_reserve(base, size, desc->name) != base) fatal("cannot allocate data for %s", desc->name);
 	vm_commit(base, size);
 	uint8_t* m = mem();
-	std::memcpy(m + base, d.data(), std::min<size_t>(hdr_size, d.size()));
-	size_t sec = opt + opt_size;
-	for (uint16_t i = 0; i < nsec; ++i, sec += 40) {
-		const uint32_t vsize = u32(d, sec + 8), va = u32(d, sec + 12);
-		const uint32_t raw_size = u32(d, sec + 16), raw_ptr = u32(d, sec + 20);
-		const uint32_t n = std::min(raw_size, vsize ? vsize : raw_size);
-		if (raw_ptr && n) std::memcpy(m + base + va, d.data() + raw_ptr, std::min<size_t>(n, d.size() - raw_ptr));
-	}
+	initialize(m, base, size);
 
 	auto mod = std::make_unique<LoadedModule>();
 	mod->desc = desc;
 	mod->name = desc->name;
 	mod->base = base;
 	mod->size = size;
-	mod->path = file;
 	for (uint32_t i = 0; i < desc->export_count; ++i) mod->exports.emplace_back(desc->exports[i].name, desc->exports[i].addr);
 
 	for (uint32_t i = 0; i < desc->function_count; ++i) register_function(desc->functions[i].addr, desc->functions[i].fn);
@@ -119,7 +75,7 @@ LoadedModule* map_module(const ModuleDesc* desc, const std::filesystem::path& fi
 		desc->import_table[i] = fn;
 		wr32(m, imp.iat, make_thunk(fn, imp.name));
 	}
-	RC_INFO("mapped %s at %08x (%u functions, %u imports, %d unimplemented)", desc->name, base,
+	RC_INFO("bound %s at %08x (%u functions, %u imports, %d unimplemented)", desc->name, base,
 	        desc->function_count, desc->import_count, missing);
 
 	std::lock_guard lk(g_mod_lock);

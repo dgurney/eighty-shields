@@ -2,6 +2,9 @@
 // Verified against the mapped image by Civ3Remaster --check-literals (source_literals).
 
 #include "civ3/guest/override.h"
+#include "civ3/engine/drawing.h"
+#include "civ3/ui/picker.h"
+#include "civ3/ui/native/drop_list.h"
 
 CIV3_HAND_WRITTEN(advisor_click);
 CIV3_HAND_WRITTEN(advisor_delete);
@@ -11562,29 +11565,29 @@ CIV3_VTABLE_DEF(debug_window_vtable,
 CIV3_VTABLE_ALIAS(palette_node_virtual_vtable, name_node_vtable);
 
 // Virtual-base offset tables (vbtables)
-CIV3_VBTABLE_DEF(name_list_base_vbtable, -4, 24); // 0x006653cc
-CIV3_VBTABLE_DEF(name_item_vbtable, 0, 16); // 0x006653d8
-CIV3_VBTABLE_DEF(name_node_vbtable, 0, 20); // 0x006653e4
-CIV3_VBTABLE_DEF(palette_item_vbtable, 0, 8); // 0x00665418
-CIV3_VBTABLE_DEF(picture_item_vbtable, 0, 24); // 0x00665430
-CIV3_VBTABLE_DEF(improvements_list_vbtable, -4, 112, 1512); // 0x00665bb4
-CIV3_VBTABLE_DEF(queue_list_vbtable, -4, 112, 1512); // 0x00665bc0
-CIV3_VBTABLE_DEF(city_list_vbtable, -4, 112, 1512); // 0x00665efc
-CIV3_VBTABLE_DEF(tagged_list_box_vbtable, -4, 112, 1512); // 0x0066674c
-CIV3_VBTABLE_DEF(name_list_vbtable, -4, 36); // 0x0066b550
-CIV3_VBTABLE_DEF(palette_list_vbtable, -4, 28); // 0x006711c0
-CIV3_VBTABLE_DEF(choice_grid_names_vbtable, -4, 36); // 0x006718ac
-CIV3_VBTABLE_DEF(choice_grid_vbtable, 0, 224, 1624); // 0x006718b4
-CIV3_VBTABLE_DEF(list_box_vbtable, -4, 96, 1496); // 0x00671a5c
-CIV3_VBTABLE_DEF(popup_choices_field_vbtable, 0, 144, 1544); // 0x00671a6c
-CIV3_VBTABLE_DEF(popup_choices_grid_vbtable, 0, 364, 1764); // 0x00671a78
-CIV3_VBTABLE_DEF(popup_choices_check_vbtable, 0, 392, 1792); // 0x00671a84
-CIV3_VBTABLE_DEF(popup_choices_radio_vbtable, 0, 428, 1828); // 0x00671a90
-CIV3_VBTABLE_DEF(popup_choices_vbtable, -4, 520, 1920); // 0x00671a9c
-CIV3_VBTABLE_DEF(radio_list_vbtable, 0, 40, 1440); // 0x00671c3c
-CIV3_VBTABLE_DEF(check_box_vbtable, 0, 32, 1432); // 0x00671de0
-CIV3_VBTABLE_DEF(text_field_group_vbtable, 0, 140, 1540); // 0x00671f80
-CIV3_VBTABLE_DEF(drop_list_vbtable, -4, 100, 1500); // 0x0067213c
+CIV3_VBTABLE_DEF(name_list_base_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(offsetof(NameListLayout, name)) - static_cast<int32_t>(sizeof(vptr))); // 0x006653cc
+CIV3_VBTABLE_DEF(name_item_vbtable, 0, static_cast<int32_t>(offsetof(NameItemLayout, base_vtable))); // 0x006653d8
+CIV3_VBTABLE_DEF(name_node_vbtable, 0, static_cast<int32_t>(offsetof(NameNodeLayout, base_vtable))); // 0x006653e4
+CIV3_VBTABLE_DEF(palette_item_vbtable, 0, static_cast<int32_t>(offsetof(PaletteListItemLayout, base))); // 0x00665418
+CIV3_VBTABLE_DEF(picture_item_vbtable, 0, offsetof(PictureItemLayout, base)); // 0x00665430
+CIV3_VBTABLE_DEF(improvements_list_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(TaggedListBox::form_at) - static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(TaggedListBox::part_at) - static_cast<int32_t>(sizeof(vptr))); // 0x00665bb4
+CIV3_VBTABLE_DEF(queue_list_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(TaggedListBox::form_at) - static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(TaggedListBox::part_at) - static_cast<int32_t>(sizeof(vptr))); // 0x00665bc0
+CIV3_VBTABLE_DEF(city_list_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(TaggedListBox::form_at) - static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(TaggedListBox::part_at) - static_cast<int32_t>(sizeof(vptr))); // 0x00665efc
+CIV3_VBTABLE_DEF(tagged_list_box_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(TaggedListBox::form_at) - static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(TaggedListBox::part_at) - static_cast<int32_t>(sizeof(vptr))); // 0x0066674c
+CIV3_VBTABLE_DEF(name_list_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(offsetof(NameListLayout, base_vtable)) - static_cast<int32_t>(sizeof(vptr))); // 0x0066b550
+CIV3_VBTABLE_DEF(palette_list_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(offsetof(PaletteListLayout, arena_base)) - static_cast<int32_t>(offsetof(PaletteListLayout, vbtable))); // 0x006711c0
+CIV3_VBTABLE_DEF(choice_grid_names_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(offsetof(NameListLayout, base_vtable)) - static_cast<int32_t>(sizeof(vptr))); // 0x006718ac
+CIV3_VBTABLE_DEF(choice_grid_vbtable, 0, static_cast<int32_t>(ChoiceGrid::form_at), static_cast<int32_t>(ChoiceGrid::part_at)); // 0x006718b4
+CIV3_VBTABLE_DEF(list_box_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(ListBox::form_at) - static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(ListBox::base_at) - static_cast<int32_t>(sizeof(vptr))); // 0x00671a5c
+CIV3_VBTABLE_DEF(popup_choices_field_vbtable, 0, static_cast<int32_t>(PopupChoicesStorage::form_at) - static_cast<int32_t>(offsetof(PopupChoicesStorageLayout, text_fields)), static_cast<int32_t>(PopupChoicesStorage::part_at) - static_cast<int32_t>(offsetof(PopupChoicesStorageLayout, text_fields))); // 0x00671a6c
+CIV3_VBTABLE_DEF(popup_choices_grid_vbtable, 0, static_cast<int32_t>(PopupChoicesStorage::form_at) - static_cast<int32_t>(offsetof(PopupChoicesStorageLayout, grid)), static_cast<int32_t>(PopupChoicesStorage::part_at) - static_cast<int32_t>(offsetof(PopupChoicesStorageLayout, grid))); // 0x00671a78
+CIV3_VBTABLE_DEF(popup_choices_check_vbtable, 0, static_cast<int32_t>(PopupChoicesStorage::form_at) - static_cast<int32_t>(offsetof(PopupChoicesStorageLayout, check)), static_cast<int32_t>(PopupChoicesStorage::part_at) - static_cast<int32_t>(offsetof(PopupChoicesStorageLayout, check))); // 0x00671a84
+CIV3_VBTABLE_DEF(popup_choices_radio_vbtable, 0, static_cast<int32_t>(PopupChoicesStorage::form_at) - static_cast<int32_t>(offsetof(PopupChoicesStorageLayout, radio)), static_cast<int32_t>(PopupChoicesStorage::part_at) - static_cast<int32_t>(offsetof(PopupChoicesStorageLayout, radio))); // 0x00671a90
+CIV3_VBTABLE_DEF(popup_choices_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(PopupChoicesStorage::form_at) - static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(PopupChoicesStorage::part_at) - static_cast<int32_t>(sizeof(vptr))); // 0x00671a9c
+CIV3_VBTABLE_DEF(radio_list_vbtable, 0, static_cast<int32_t>(RadioList::form_at), static_cast<int32_t>(RadioList::base_at)); // 0x00671c3c
+CIV3_VBTABLE_DEF(check_box_vbtable, 0, static_cast<int32_t>(CheckBox::form_at), static_cast<int32_t>(CheckBox::base_at)); // 0x00671de0
+CIV3_VBTABLE_DEF(text_field_group_vbtable, 0, static_cast<int32_t>(TextFieldGroup::form_at), static_cast<int32_t>(TextFieldGroup::part_at)); // 0x00671f80
+CIV3_VBTABLE_DEF(drop_list_vbtable, -static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(DropList::form_at) - static_cast<int32_t>(sizeof(vptr)), static_cast<int32_t>(DropList::base_at) - static_cast<int32_t>(sizeof(vptr))); // 0x0067213c
 
 // Vbtable aliases
 CIV3_VBTABLE_ALIAS(palette_node_vbtable, name_node_vbtable);

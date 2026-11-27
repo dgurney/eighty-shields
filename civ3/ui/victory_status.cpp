@@ -225,9 +225,11 @@ void victory_status_set_up(rc::Cpu& c, VictoryStatus self, bool small) {
 	// The surface the backgrounds are read into and its rectangle, in the
 	// original's frame (their addresses go to the callees); the calls below.
 	constexpr uint32_t depth = 0x2f0;
-	const Frame frame(c);
-	const Surface surface = frame.local<Surface>(0x2c4);
-	const UiRect rect = frame.local<UiRect>(0x2d4);
+
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	direct_at<engine::surface_construct>(c, depth, surface);
 	self.turn_scores() = 0;
 	const int32_t sw = civ3::the_scenario(c).screen_width(), sh = civ3::the_scenario(c).screen_height();

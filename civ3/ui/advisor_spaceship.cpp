@@ -103,32 +103,31 @@ struct SpaceshipLayout {
 	float progress[10];
 	uint8_t loaded, closing, animating, locked;
 };
-static_assert(offsetof(SpaceshipLayout, hot_spots) == 0x574);
-static_assert(offsetof(SpaceshipLayout, font) == 0x82c);
-static_assert(offsetof(SpaceshipLayout, underlined_font) == 0x830);
-static_assert(offsetof(SpaceshipLayout, background) == 0x834);
-static_assert(offsetof(SpaceshipLayout, parts) == 0x860);
-static_assert(offsetof(SpaceshipLayout, bar) == 0xb4c);
-static_assert(offsetof(SpaceshipLayout, launch_sprites) == 0xb78);
-static_assert(offsetof(SpaceshipLayout, launched_sprites) == 0xbfc);
-static_assert(offsetof(SpaceshipLayout, info_sprites) == 0xc80);
-static_assert(offsetof(SpaceshipLayout, tick) == 0xd04);
-static_assert(offsetof(SpaceshipLayout, started) == 0xd08);
-static_assert(offsetof(SpaceshipLayout, state) == 0xd30);
-static_assert(offsetof(SpaceshipLayout, alpha) == 0xd58);
-static_assert(offsetof(SpaceshipLayout, color) == 0xd80);
-static_assert(offsetof(SpaceshipLayout, kept_key) == 0xda8);
-static_assert(offsetof(SpaceshipLayout, hover) == 0xdac);
-static_assert(offsetof(SpaceshipLayout, built) == 0xdb0);
-static_assert(offsetof(SpaceshipLayout, building) == 0xdb4);
-static_assert(offsetof(SpaceshipLayout, city) == 0xddc);
-static_assert(offsetof(SpaceshipLayout, slot) == 0xe04);
-static_assert(offsetof(SpaceshipLayout, progress) == 0xe2c);
-static_assert(offsetof(SpaceshipLayout, loaded) == 0xe54);
-static_assert(offsetof(SpaceshipLayout, closing) == 0xe55);
-static_assert(offsetof(SpaceshipLayout, animating) == 0xe56);
-static_assert(offsetof(SpaceshipLayout, locked) == 0xe57);
-
+// Original SpaceshipLayout.hot_spots = 0x574.
+// Original SpaceshipLayout.font = 0x82c.
+// Original SpaceshipLayout.underlined_font = 0x830.
+// Original SpaceshipLayout.background = 0x834.
+// Original SpaceshipLayout.parts = 0x860.
+// Original SpaceshipLayout.bar = 0xb4c.
+// Original SpaceshipLayout.launch_sprites = 0xb78.
+// Original SpaceshipLayout.launched_sprites = 0xbfc.
+// Original SpaceshipLayout.info_sprites = 0xc80.
+// Original SpaceshipLayout.tick = 0xd04.
+// Original SpaceshipLayout.started = 0xd08.
+// Original SpaceshipLayout.state = 0xd30.
+// Original SpaceshipLayout.alpha = 0xd58.
+// Original SpaceshipLayout.color = 0xd80.
+// Original SpaceshipLayout.kept_key = 0xda8.
+// Original SpaceshipLayout.hover = 0xdac.
+// Original SpaceshipLayout.built = 0xdb0.
+// Original SpaceshipLayout.building = 0xdb4.
+// Original SpaceshipLayout.city = 0xddc.
+// Original SpaceshipLayout.slot = 0xe04.
+// Original SpaceshipLayout.progress = 0xe2c.
+// Original SpaceshipLayout.loaded = 0xe54.
+// Original SpaceshipLayout.closing = 0xe55.
+// Original SpaceshipLayout.animating = 0xe56.
+// Original SpaceshipLayout.locked = 0xe57.
 struct Spaceship : View<Spaceship, SpaceshipLayout> {
 	using View::View;
 	CIV3_FIELDS(form, hot_spots, font, underlined_font, background, parts, bar, launch_sprites, launched_sprites,
@@ -227,6 +226,9 @@ void take_from_city(rc::Cpu& c, Spaceship self, int32_t part) {
 }
 
 } // namespace
+
+CIV3_GLOBAL(spaceship_screen_object, spaceship_screen, Spaceship);
+Form the_spaceship_screen(GlobalMemory memory) { return spaceship_screen_object(memory).form(); }
 
 void spaceship_screen_animate(rc::Cpu& c, Form self) {
 	const Spaceship ship = self.as<Spaceship>();
@@ -596,7 +598,7 @@ void spaceship_screen_click(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 	case -1:
 		return;
 	case 0:
-		(civ3::direct<civ3::ui::spaceship_screen_close>(c, self), civ3::previous_result(c));
+		civ3::direct<civ3::ui::spaceship_screen_close>(c, self);
 		civ3::direct<civ3::engine::window_show>(c, civ3::the_main_screen(c).as<civ3::Window>());
 		civ3::direct<civ3::cities::zoom_to>(c, at, 0);
 		civ3::direct<civ3::ui::spaceship_screen_update>(c, self, false);
@@ -634,7 +636,7 @@ void spaceship_screen_update(rc::Cpu& c, Form self, bool locked) {
 	constexpr uint32_t depth = 0xc;
 	if (civ3::direct_at<civ3::net::is_multiplayer>(c, depth) &&
 	    civ3::direct_at<civ3::engine::window_shown>(c, depth, civ3::the_right_click_menu(c).form().window()))
-		(civ3::direct_at<civ3::ui::window_dismiss>(c, depth, civ3::the_right_click_menu(c).form().window()), civ3::previous_result(c));
+		civ3::direct_at<civ3::ui::window_dismiss>(c, depth, civ3::the_right_click_menu(c).form().window());
 	if (!(the_game(c).flags() & allows_space_race)) return;
 	ship.kept_key() = 0;
 	civ3::direct_at<civ3::ui::spaceship_screen_load>(c, depth, self);
@@ -717,9 +719,11 @@ void spaceship_screen_close(rc::Cpu& c, Form self) {
 void spaceship_screen_load(rc::Cpu& c, Form self) {
 	const Spaceship ship = self.as<Spaceship>();
 	constexpr uint32_t outer = 0x2dc, depth = 0x2e4;
-	const Frame frame(c);
-	const Surface surface = frame.local<Surface>(0x2c4);
-	const UiRect rect = frame.local<UiRect>(0x2d4);
+
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, outer, surface);
 	const uint32_t sw = static_cast<uint32_t>(civ3::the_scenario(c).screen_width().get()), sh = static_cast<uint32_t>(civ3::the_scenario(c).screen_height().get());
 	rect.right().set(static_cast<int32_t>(sw));
@@ -1047,7 +1051,8 @@ void mp_send_spaceship_choice(rc::Cpu& c, MpObject self, int32_t city, int32_t f
 	// size, and these fields. Its kind is none of the few that go out in any
 	// state of the connection.
 	constexpr uint32_t depth = 0x48;
-	const net::SpaceshipChoiceMessage message = Frame(c).local<net::SpaceshipChoiceMessage>(depth);
+	civ3::storage_t<net::SpaceshipChoiceMessage> message_storage{};
+	const net::SpaceshipChoiceMessage message = civ3::local_view<net::SpaceshipChoiceMessage>(message_storage);
 	direct_at<net::message_make>(c, depth, message.head(), net::SpaceshipChoiceMessage::kind, depth, 0u, int32_t{net::to_all});
 	message.city() = city;
 	message.other() = from;

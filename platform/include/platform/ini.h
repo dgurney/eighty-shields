@@ -10,7 +10,7 @@
 // them over a table of its guest memory.
 #pragma once
 
-#include "rc/guest.h"
+#include "platform/context.h"
 
 #include <optional>
 #include <string>

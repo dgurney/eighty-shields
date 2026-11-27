@@ -93,7 +93,8 @@ Unit main_screen_unit_at(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, Unit
 	// The tile's next unit's slot, where the original's frame has it, 0x1c
 	// below the return address; the calls go below the frame.
 	constexpr uint32_t depth = 0x2c;
-	const auto next = Frame(c).local<int32_t>(0x1c);
+	civ3::storage_t<int32_t> next_storage{};
+	const auto next = civ3::local_view<int32_t>(next_storage);
 	const Map map = the_map(c);
 	if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) return Unit::none(c);
 	const auto index = [&] {
@@ -187,16 +188,35 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, Surface surface) {
 	// The original's frame, whose boxes, texts, numbers' digits, order and
 	// the tile's place on the screen go to the calls; they go below it.
 	constexpr uint32_t depth = 0x418;
-	const Frame frame(c);
-	auto sy = frame.local<int32_t>(depth - 0x10), sx = frame.local<int32_t>(depth - 0x14);
-	const CityOrder order = frame.local<CityOrder>(depth - 0x3c);
-	const Clip size_box = frame.local<Clip>(depth - 0x44), order_box = frame.local<Clip>(depth - 0x54);
-	const Clip name_box = frame.local<Clip>(depth - 0x78), icon_box = frame.local<Clip>(depth - 0x88);
-	const Clip band = frame.local<Clip>(depth - 0x98), clip = frame.local<Clip>(depth - 0xc8);
-	const auto text_at = [&](uint32_t offset) { return frame.local<uint8_t>(depth - offset).ptr().as<char>(); };
-	const gaddr<char> size_text = text_at(0xa8), order_line = text_at(0xd8), name_line = text_at(0x1d8);
-	const gaddr<char> building_digits = text_at(0x2d8), unit_digits = text_at(0x328), size_digits = text_at(0x378);
-	const gaddr<char> growth_digits = text_at(0x3c8);
+
+	civ3::storage_t<int32_t> sx_storage{};
+	civ3::storage_t<int32_t> sy_storage{};
+	auto sy = civ3::local_view<int32_t>(sy_storage), sx = civ3::local_view<int32_t>(sx_storage);
+	civ3::storage_t<CityOrder> order_storage{};
+	const CityOrder order = civ3::local_view<CityOrder>(order_storage);
+	civ3::storage_t<Clip> order_box_storage{};
+	civ3::storage_t<Clip> size_box_storage{};
+	const Clip size_box = civ3::local_view<Clip>(size_box_storage), order_box = civ3::local_view<Clip>(order_box_storage);
+	civ3::storage_t<Clip> icon_box_storage{};
+	civ3::storage_t<Clip> name_box_storage{};
+	const Clip name_box = civ3::local_view<Clip>(name_box_storage), icon_box = civ3::local_view<Clip>(icon_box_storage);
+	civ3::storage_t<Clip> clip_storage{};
+	civ3::storage_t<Clip> band_storage{};
+	const Clip band = civ3::local_view<Clip>(band_storage), clip = civ3::local_view<Clip>(clip_storage);
+	char size_text_storage[48]{};
+	const gaddr<char> size_text = local_view<char[48]>(size_text_storage).ptr();
+	char order_line_storage[256]{};
+	const gaddr<char> order_line = local_view<char[256]>(order_line_storage).ptr();
+	char name_line_storage[256]{};
+	const gaddr<char> name_line = local_view<char[256]>(name_line_storage).ptr();
+	char building_digits_storage[12]{};
+	const gaddr<char> building_digits = local_view<char[12]>(building_digits_storage).ptr();
+	char unit_digits_storage[12]{};
+	const gaddr<char> unit_digits = local_view<char[12]>(unit_digits_storage).ptr();
+	char size_digits_storage[12]{};
+	const gaddr<char> size_digits = local_view<char[12]>(size_digits_storage).ptr();
+	char growth_digits_storage[12]{};
+	const gaddr<char> growth_digits = local_view<char[12]>(growth_digits_storage).ptr();
 	constexpr int32_t never = 9999;
 	if (!surface) surface = self ? self.surface() : Surface::none(c);
 	const Surface target = surface;

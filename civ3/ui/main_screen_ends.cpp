@@ -11,6 +11,7 @@
 #include "civ3/engine/native/animation_ends.h"
 #include "civ3/engine/native/button_reset.h"
 #include "civ3/engine/native/dataio.h"
+#include "civ3/engine/saved_fields.h"
 #include "civ3/engine/native/form.h"
 #include "civ3/engine/native/sprites.h"
 #include "civ3/engine/native/timer.h"
@@ -32,6 +33,16 @@
 
 namespace {
 
+// CNSL file words in GOG 1.22, from the timer constructor (0x00620500)
+// and main_screen_left_down. These values belong to the 32-bit file format.
+constexpr uint32_t gog_timer_vtable_word = 0x00671f94;
+constexpr uint32_t gog_hold_method_word = 0x004ee6b0;
+constexpr uint32_t gog_main_screen_word = 0x009f8700;
+
+// The single main screen's CNSL record can originate in another release.
+// Retain its vtable word only for writing the record back to disk.
+uint32_t saved_hold_timer_vtable;
+
 namespace source_literals {
 CIV3_STRING(str_cnsl, "CNSL");
 } // namespace source_literals
@@ -41,12 +52,6 @@ using civ3::gaddr;
 // each by `destructor` (the compiler's `eh vector destructor iterator`).
 void destroy_array(rc::Cpu& c, gaddr<void> at, uint32_t size, uint32_t n, civ3::crt::ElementFunction destructor) {
 	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, at, size, static_cast<int32_t>(n), destructor);
-}
-
-// A sprite (0x2c bytes): its vtable, then its release.
-void destroy_sprite(rc::Cpu& c, civ3::Sprite at) {
-	at.vtable() = CIV3_VTABLE(sprite_vtable);
-	civ3::direct<civ3::engine::sprite_release>(c, at);
 }
 
 // A button's destructor as the compiler inlines it: its form's vtables, its
@@ -60,35 +65,19 @@ void destroy_button_inline(rc::Cpu& c, civ3::Button button) {
 	civ3::direct<civ3::ui::button_base_destruct>(c, control);
 }
 
-void erase_vector(rc::Cpu& c, civ3::biq::IntVector vector) {
-	const gaddr<int32_t> first = vector.first().get();
+void erase_vector(rc::Cpu& c, civ3::PointerVector vector) {
+	const auto first = vector.first().get();
 	civ3::direct<civ3::game::method_noop_2>(c, first, vector.last().get());
 	vector.last().set(first);
 }
 
-void free_vector(rc::Cpu& c, civ3::biq::IntVector vector) {
+void free_vector(rc::Cpu& c, civ3::PointerVector vector) {
 	civ3::direct<civ3::crt::operator_delete>(c, gaddr<void>(vector.first().get()));
 	vector.first() = nullptr;
 	vector.last() = nullptr;
 	vector.end() = nullptr;
 }
 
-// The main interface's members (main_screen.h's MainGuiLayout), by offset.
-namespace gui {
-constexpr uint32_t button_size = 0x6d4, command_button_size = 0x6dc, sprite_size = 0x2c;
-using L = civ3::MainGuiLayout;
-// Its pictures as it frees them, a sprite or an array of `n` sprites
-// (n = 0 for one), from its last to its first.
-struct Pictures {
-	uint32_t at, n;
-};
-constexpr Pictures pictures[] = {
-	{0x16c54, 0},  {0x16c28, 0}, {0x16bfc, 0}, {0x16b78, 3},  {0x16af4, 3},  {0x16ac8, 0}, {0x16a9c, 0},
-	{0x16a70, 0},  {0x14a78, 0xba}, {0x149f4, 3}, {0x14970, 3}, {0x148ec, 3}, {0x14868, 3}, {0x147e4, 3},
-	{0x14264, 0x20}, {0x141e0, 3}, {0x1415c, 3}, {offsetof(L, images), 0}, {offsetof(L, player_list_divider), 0},
-	{offsetof(L, game_end_image), 0},
-};
-} // namespace gui
 
 } // namespace
 
@@ -104,19 +93,19 @@ void civ3::ui::main_gui_destruct(rc::Cpu& c, const MainGui self) {
 		direct<popup_reset>(c, popup);
 		gui_view.notice() = nullptr;
 	}
-	destroy_array(c, gui_view.command_buttons().ptr(), gui::command_button_size, 0x2a, civ3::code_of<&civ3::ui::command_button_destruct>());
+	destroy_array(c, gui_view.command_buttons().ptr(), sizeof(CommandButtonLayout), 0x2a, civ3::code_of<&civ3::ui::command_button_destruct>());
 	for (const EngineTimer timer : {gui_view.second_timer(), gui_view.timer()})
 		direct<engine::timer_destruct>(c, timer);
-	for (const gui::Pictures& p : gui::pictures) {
-		if (p.n) destroy_array(c, self.member_at<Sprite>(p.at).ptr(), gui::sprite_size, p.n, civ3::code_of<&civ3::engine::sprite_destruct>());
-		else destroy_sprite(c, self.member_at<Sprite>(p.at));
-	}
+	destroy_array(c, gui_view.images().ptr(), sizeof(SpriteLayout), decltype(gui_view.images())::count,
+	              code_of<&engine::sprite_destruct>());
+	direct<engine::sprite_destruct>(c, gui_view.player_list_divider());
+	direct<engine::sprite_destruct>(c, gui_view.game_end_image());
 	civ3::direct<civ3::engine::form_destruct>(c, gui_view.progress().form());
 	civ3::ui::destruct_game_popup<civ3::ui::GamePopupInlines{.choices = civ3::ui::Inline::once}>(
 		c, 0, gui_view.notice_window());
 	civ3::direct<civ3::ui::map_view_destruct>(c, civ3::MapView(c, gui_view.navigator().ptr().as<civ3::MapView>()));
-	destroy_array(c, gui_view.screen_buttons().ptr(), gui::button_size, 7, civ3::code_of<&civ3::ui::button_destruct>());
-	destroy_array(c, gui_view.navigator_buttons().ptr(), gui::button_size, 8, civ3::code_of<&civ3::ui::button_destruct>());
+	destroy_array(c, gui_view.screen_buttons().ptr(), sizeof(ButtonLayout), 7, civ3::code_of<&civ3::ui::button_destruct>());
+	destroy_array(c, gui_view.navigator_buttons().ptr(), sizeof(ButtonLayout), 8, civ3::code_of<&civ3::ui::button_destruct>());
 	for (const Button button : {gui_view.civilopedia_button(), gui_view.map_button(),
 	                            gui_view.menu_button(), gui_view.advisors_button()})
 		destroy_button_inline(c, button);
@@ -168,14 +157,54 @@ CIV3_ADAPTER(map_list_destroy_range, civ3::ui::map_list_destroy_range);
 // storage freed in their members' reverse order.
 void civ3::ui::animator_destruct(rc::Cpu& c, const civ3::Animator self) {
 	const civ3::Animator animator = self;
-	for (const civ3::biq::IntVector vector : {animator.battle_units(), animator.animations(), animator.battle_effects()})
+	for (const civ3::PointerVector vector : {animator.battle_units(), animator.animations(), animator.battle_effects()})
 		erase_vector(c, vector);
 	civ3::direct<civ3::engine::animation_destruct>(c, animator.marker());
-	for (const civ3::biq::IntVector vector : {animator.battle_units(), animator.battle_effects(), animator.animations()})
+	for (const civ3::PointerVector vector : {animator.battle_units(), animator.battle_effects(), animator.animations()})
 		free_vector(c, vector);
 	return;
 }
 CIV3_ADAPTER(animator_destruct, civ3::ui::animator_destruct);
+
+// The CNSL block at the main screen spans 0x4dbc..0x4e9f.
+// Its timer uses the screen as its first argument and a packed tile as
+// its second (main_screen_left_down). Saved process addresses and timer
+// ids cannot identify live callbacks or timers after a load.
+void civ3::ui::console_fields(DataIO io, const civ3::SavedFields& fields) {
+	const auto screen = civ3::MainScreen::from_cnsl(io);
+	fields.scalar(0x00, screen.screen_player());
+	fields.scalar(0x04, screen.site_unit());
+	fields.scalar(0x08, screen.site_x());
+	fields.scalar(0x0c, screen.site_y());
+	for (unsigned tile = 0; tile < 21; ++tile)
+		for (unsigned side = 0; side < 4; ++side)
+			fields.scalar(0x10 + 4 * tile + side, screen.site_sides()[tile][side]);
+	fields.scalar(0x64, screen.units_listed());
+	fields.scalar(0x65, screen.left_held());
+	const auto timer = screen.hold_timer();
+	fields.file_word(0x68, saved_hold_timer_vtable);
+	fields.scalar(0x70, timer.flags());
+	fields.saved_word(0x74, timer.id());
+	fields.saved_word(0x7c, timer.method() ? gog_hold_method_word : 0);
+	fields.word(0x80, timer.second_argument());
+	fields.saved_word(0x84, timer.first_argument().get() == civ3::Word(screen) ? gog_main_screen_word : 0);
+	fields.scalar(0x88, timer.interval());
+	fields.scalar(0x8c, timer.posted());
+	fields.scalar(0x90, timer.resolution());
+	fields.scalar(0x94, timer.reserved());
+	for (unsigned i = 0; i < 4; ++i) fields.scalar(0xa0 + 4 * i, screen.dirty_area()[i]);
+	fields.scalar(0xb4, screen.screen_tile_left());
+	fields.scalar(0xb8, screen.screen_tile_right());
+	fields.scalar(0xbc, screen.screen_tile_top());
+	fields.scalar(0xc0, screen.screen_tile_bottom());
+	fields.scalar(0xc4, screen.dragging());
+	for (unsigned i = 0; i < 4; ++i) fields.scalar(0xc8 + 4 * i, screen.drag()[i]);
+	fields.scalar(0xd8, screen.unknown_4e94());
+	fields.scalar(0xd9, screen.joining());
+	fields.scalar(0xda, screen.joining_ctrl());
+	fields.scalar(0xdc, screen.scroll_x());
+	fields.scalar(0xe0, screen.scroll_y());
+}
 
 // The main screen's constructor (0x004df0d0): its form, its CNSL record,
 // the map's 50 messages, the unit holder (its vtable, no unit), two timers,
@@ -210,7 +239,7 @@ civ3::MainScreen civ3::ui::main_screen_construct(rc::Cpu& c, const civ3::MainScr
 	// nothing sets), and its pointers null.
 	const civ3::MapRedrawList list = s.map_list();
 	list.allocator() = 0;
-	civ3::dead_stack_copied(c, list.ptr(), 1);
+
 	list.first() = nullptr;
 	list.last() = nullptr;
 	list.end() = nullptr;
@@ -255,16 +284,12 @@ civ3::MainScreen civ3::ui::main_screen_construct(rc::Cpu& c, const civ3::MainScr
 	s.cycle_cursor() = 0;
 	s.completed_unit_cycle() = 0;
 	s.cnsl().fourcc() = civ3::record_code(reinterpret_cast<const uint8_t*>(source_literals::str_cnsl.get()), true);
-	// Its block, from the screen's player to the scroll's two dwords. It
-	// holds hold_timer, an EngineTimer, whole, as the CNSL vtable's write
-	// and read (DataIO's own, 0x004fcb60 and 0x004fcbb0) copy it, so that a
-	// load overwrites the live timer with what was saved: its vtable word
-	// (the image's timer_vtable); at rest, as timer_reset leaves it, 0 but
-	// the resolution of 5; while a held left button waits
-	// (main_screen_mouse.cpp), the image's addresses of
-	// main_screen_hold_timer and of the main screen as its method and
-	// receiver, the tile, the wait and the platform's timer id.
-	s.cnsl().set_block_at(c, depth, s, CIV3_SAVED_ADDRESSES(civ3::MainScreen, screen_player, scroll_x, 8, hold_timer));
+	// CNSL stores 0xe4 bytes (screen_player at 0x4dbc through scroll_y at
+	// 0x4e9c). DataIO transfers these at file widths, including the timer.
+	s.cnsl().block_begin() = s.screen_player().ptr().as<uint8_t>();
+	s.cnsl().block_end() = s.scroll_x().ptr().as<uint8_t>();
+	s.cnsl().size() = 0xe4;
+	saved_hold_timer_vtable = gog_timer_vtable_word;
 	return self;
 }
 CIV3_ADAPTER(main_screen_construct, civ3::ui::main_screen_construct);

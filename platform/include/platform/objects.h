@@ -1,7 +1,7 @@
 // Kernel objects behind Win32 HANDLEs, and waiting on them.
 #pragma once
 
-#include "rc/runtime.h"
+#include "platform/context.h"
 
 #include <condition_variable>
 #include <functional>

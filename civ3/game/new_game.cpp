@@ -81,8 +81,8 @@ void empty(Cpu& c, IdList list) {
 // leader, the screen of the players' choices, an object of 0x6c860 bytes,
 // and the screen player's civilization, which the screen gives.
 constexpr uint32_t setup_depth = 0x6cc1c;
-constexpr uint32_t civs_at = 0x6cbf8, scenario_civs_at = 0x6cb78, leader_at = 0x6caf8, screen_at = 0x6ca40;
-constexpr uint32_t screen_civ_at = 0x6cc0c;
+
+
 // The setup's modes: the players' choices taken as they are (a quick
 // start), and a scenario's (whose map, where it has one, is the
 // scenario's); the others ask them on the screen.
@@ -158,9 +158,11 @@ int32_t set_up(Cpu& c, int32_t mode) {
 	const Scenario s = the_scenario(c);
 	const NewGame ng = the_new_game(c);
 	const Game g = the_game(c);
-	const Frame frame(c);
-	const SetupCivilizations civs = frame.local<int32_t[Player::count]>(civs_at);
-	const CustomLeader leader = frame.local<CustomLeader>(leader_at);
+
+	civ3::storage_t<int32_t[Player::count]> civs_storage{};
+	const SetupCivilizations civs = civ3::local_view<int32_t[Player::count]>(civs_storage);
+	civ3::storage_t<CustomLeader> leader_storage{};
+	const CustomLeader leader = civ3::local_view<CustomLeader>(leader_storage);
 	const Bytes saved_leader = civ3::bytes_of(ng.leader_name());
 	const auto civ_at = [&](int32_t k) { return civs[u32(k)]; };
 	const bool generated = !(mode == mode_scenario && scenario_sections_loaded(c) != 0);
@@ -228,8 +230,10 @@ int32_t set_up(Cpu& c, int32_t mode) {
 		}
 		if (screen_civ == s.civilization_count()) screen_civ = draw_screen_civ(c, depth, civs);
 	} else {
-		const PlayerSetup screen = frame.local<PlayerSetup>(screen_at);
-		const Local<int32_t> chosen_civilization = frame.local<int32_t>(screen_civ_at);
+		civ3::storage_t<PlayerSetup> screen_storage{};
+		const PlayerSetup screen = civ3::local_view<PlayerSetup>(screen_storage);
+		civ3::storage_t<int32_t> chosen_civilization_storage{};
+		const Local<int32_t> chosen_civilization = civ3::local_view<int32_t>(chosen_civilization_storage);
 		direct_at<ui::player_setup_screen_construct>(c, depth, screen);
 		const bool cancelled =
 			direct_at<ui::player_setup_screen_run>(c, depth, screen, chosen_civilization.ptr(), civs.ptr().as<int32_t>(),
@@ -292,7 +296,8 @@ int32_t set_up(Cpu& c, int32_t mode) {
 	} else {
 		// The scenario's start locations, of player 0 on, any for the
 		// random civilization.
-		const SetupCivilizations scenario_civs = frame.local<int32_t[Player::count]>(scenario_civs_at);
+		civ3::storage_t<int32_t[Player::count]> scenario_civs_storage{};
+		const SetupCivilizations scenario_civs = civ3::local_view<int32_t[Player::count]>(scenario_civs_storage);
 		for (uint32_t k = 0; k < Player::count; ++k) scenario_civs[k] = -1;
 		scenario_civs[0] = screen_civ;
 		for (int32_t k = 1; k < count; ++k) {

@@ -411,7 +411,8 @@ namespace civ3::main_screen {
 // its vtable's slot, read from the vtable the original stores.
 void confirm_revolution(rc::Cpu& c, gaddr<void> screen) {
 	constexpr uint32_t depth = 0x26d4;
-	const GamePopup popup_local = Frame(c).local<GamePopup>(0x26c0);
+	civ3::storage_t<GamePopup> popup_local_storage{};
+	const GamePopup popup_local = civ3::local_view<GamePopup>(popup_local_storage);
 	const auto who = [&] { return MainScreen(c, screen.as<MainScreen>()).screen_player().get(); };
 	const Popup popup{c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth)};
 	const Scenario scenario = the_scenario(c);

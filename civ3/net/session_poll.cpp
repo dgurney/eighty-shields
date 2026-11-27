@@ -77,7 +77,7 @@ bool setup_kind(MessageKind k) {
 void log_label(rc::Cpu& c, MpSession self, uint32_t offset) {
 	const gaddr<char> text = self.text().ptr();
 	Bytes(c, text).at<uint8_t>(0) = 0;
-	const gaddr<const char> line = Bytes(civ3::text_labels(c)).at<gaddr<const char>>(offset).get();
+	const gaddr<const char> line = civ3::text_labels(c)[offset / sizeof(uint32_t)].get();
 	Bytes(c, text).strcat(Bytes(c, civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
 		civ3::the_text_buffer(c), line)));
 	direct<session_add_line>(c, self, gaddr<const char>(text), MpSession::log_black);
@@ -98,19 +98,20 @@ void send_due(rc::Cpu& c, MpSession self) {
 			self.owes_scenario()[k] = 0;
 		}
 	}
-	if (self.send_setup()) {
+	if (self.hosting()) {
 		direct<send_game_setup>(c, self, 0);
-		self.send_setup() = 0;
+		self.hosting() = 0;
 	}
 	for (uint32_t k = 0; k < mp_player::records; ++k) {
 		if (!self.owes_save_query()[k]) continue;
-		const SaveQueryMessage message = make_in_frame<SaveQueryMessage>(c);
+		SaveQueryMessage::Layout message_storage{};
+		const SaveQueryMessage message = make_message<SaveQueryMessage>(c, message_storage);
 		civ3::bytes_of(message.path()).strcpy(civ3::bytes_of(mp_setup::the_mp_setup(c).load_path()));
 		civ3::bytes_of(message.guid()).copy(civ3::bytes_of(save_guid(c)), 16);
 		direct_at<civ3::net::message_send>(c, sizeof(SaveQueryMessageLayout), static_cast<int32_t>(k), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 		self.owes_save_query()[k] = 0;
 	}
-	self.last_send() = now(c);
+	self.opened_at() = now(c);
 	direct<send_records>(c, self, 1);
 }
 
@@ -192,16 +193,16 @@ int32_t session_poll(rc::Cpu& c, MpSession self) {
 		self.redraw() = 0;
 		self.as<::civ3::Window>().refresh(c);
 	}
-	if (now(c) - self.last_send() > send_ms) send_due(c, self);
+	if (now(c) - self.opened_at() > send_ms) send_due(c, self);
 	if (mp_player::local_slot(c) > 0) {
 		const int32_t slot = static_cast<int32_t>(direct<civ3::net::local_player_slot>(c));
-		direct<engine::rect_set>(c, self.local_marker(), 0x3c9, u32(0x23 * slot + 0x56), 0x18, 0x17);
+		direct<engine::rect_set>(c, self.own_row(), 0x3c9, u32(0x23 * slot + 0x56), 0x18, 0x17);
 	}
 	if (const MessageHead m = MessageHead(c, direct<civ3::net::message_next>(c, static_cast<uint8_t>(1))); m && setup_kind(m.kind())) {
 		direct<civ3::net::message_next>(c, static_cast<uint8_t>(0));
 		direct<session_handle>(c, self, m);
 		direct<civ3::net::message_return>(c, m.ptr().as<civ3::net::MessageHead>());
-		platform::process::debug_output(c, civ3::to_platform(::source_literals::str_receiving_setup_message.ptr()));
+		platform::process::debug_output(c, civ3::host_text(c, ::source_literals::str_receiving_setup_message.ptr()));
 	}
 	if (self.counting_down()) count_down(c, self);
 	self.last_poll() = now(c);

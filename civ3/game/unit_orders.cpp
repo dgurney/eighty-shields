@@ -241,7 +241,8 @@ void go_to(rc::Cpu& c, Unit u) {
 // cleared at the destination or where it stops, but for a death.
 void group_turn(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x24;
-	const civ3::Local<int32_t> cursor = civ3::Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> cursor_storage{};
+	const civ3::Local<int32_t> cursor = civ3::local_view<int32_t>(cursor_storage);
 	const IdList units = the_unit_list(c);
 	int32_t last = tile_index(c, u);
 	clear_visits(c, last);
@@ -372,7 +373,8 @@ void colony_turn(rc::Cpu& c, Unit u) {
 // else to the site.
 void auto_irrigate(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x2c;
-	const civ3::Local<int32_t> length = civ3::Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> length_storage{};
+	const civ3::Local<int32_t> length = civ3::local_view<int32_t>(length_storage);
 	const auto landmass = int32_t{static_cast<int16_t>(direct_at<map::tile_at>(c, depth, u.x(), u.y()).get_landmass_at(c, depth))};
 	const City city = find_city(the_city_list(c), u.ai_city());
 	if (!city || direct_at<cities::requires_improvement_to_grow>(c, depth, city) != -1) return give_orders(c, depth, u, no_orders);
@@ -437,7 +439,8 @@ void auto_irrigate(rc::Cpu& c, Unit u) {
 // network, else to the city.
 void auto_trade_routes(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x38;
-	civ3::Local<int32_t> length = civ3::Frame(c).local<int32_t>(0x28);
+	civ3::storage_t<int32_t> length_storage{};
+	civ3::Local<int32_t> length = civ3::local_view<int32_t>(length_storage);
 	const Map map = the_map(c);
 	const TradeNet net = civ3::the_trade_net(c);
 	const auto landmass = int32_t{static_cast<int16_t>(direct_at<map::tile_at>(c, depth, u.x(), u.y()).get_landmass_at(c, depth))};
@@ -551,7 +554,8 @@ void auto_trade_routes(rc::Cpu& c, Unit u) {
 template <class Kind>
 void auto_clear(rc::Cpu& c, Unit u, Kind kind, int32_t job) {
 	constexpr uint32_t depth = 0x30;
-	civ3::Local<int32_t> length = civ3::Frame(c).local<int32_t>(0x20);
+	civ3::storage_t<int32_t> length_storage{};
+	civ3::Local<int32_t> length = civ3::local_view<int32_t>(length_storage);
 	const Map map = the_map(c);
 	const auto tile_of = [&](int32_t x, int32_t y) { return tile_there_unchecked(c, depth, x, y); };
 	const auto landmass = int32_t{static_cast<int16_t>(tile_of(u.x(), u.y()).get_landmass_at(c, depth))};
@@ -624,8 +628,10 @@ void auto_clear_pollution(rc::Cpu& c, Unit u) {
 // bool as its byte with the status's bits above it.
 void auto_city_tiles(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x18;
-	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(8);
-	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	const City city = find_city(the_city_list(c), u.ai_city());
 	if (!city) return give_orders(c, depth, u, no_orders);
 	const auto exact = [&] {
@@ -663,9 +669,12 @@ void auto_city_tiles(rc::Cpu& c, Unit u) {
 // 80 tiles, else on the map. Its orders are cleared where there is none.
 void go_heal(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x30;
-	const civ3::Local<int32_t> length = civ3::Frame(c).local<int32_t>(0x18);
-	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(8);
-	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> length_storage{};
+	const civ3::Local<int32_t> length = civ3::local_view<int32_t>(length_storage);
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	const Map map = the_map(c);
 	const TradeNet net = civ3::the_trade_net(c);
 	tile_there_unchecked(c, depth, u.x(), u.y()).get_landmass_at(c, depth);
@@ -743,7 +752,8 @@ void go_heal(rc::Cpu& c, Unit u) {
 // there is none.
 void flee(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x24;
-	const civ3::Local<int32_t> length = civ3::Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> length_storage{};
+	const civ3::Local<int32_t> length = civ3::local_view<int32_t>(length_storage);
 	const Map map = the_map(c);
 	const TradeNet net = civ3::the_trade_net(c);
 	const auto in_city = [&] { return direct_at<tile::has_city>(c, depth, tile_there_unchecked(c, depth, u.x(), u.y())); };
@@ -807,9 +817,12 @@ void flee(rc::Cpu& c, Unit u) {
 // cleared where there is none.
 void raid(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x3c;
-	civ3::Local<int32_t> length = civ3::Frame(c).local<int32_t>(0x2c);
-	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(0xc);
-	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(8);
+	civ3::storage_t<int32_t> length_storage{};
+	civ3::Local<int32_t> length = civ3::local_view<int32_t>(length_storage);
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	const Map map = the_map(c);
 	const TradeNet net = civ3::the_trade_net(c);
 	const auto landmass_of = [&](int32_t x, int32_t y) {
@@ -921,9 +934,12 @@ void raid(rc::Cpu& c, Unit u) {
 // the sea and the ocean are open to it) and its orders are cleared.
 void explore(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x4c;
-	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(0x24);
-	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(0x20);
-	const civ3::Local<int32_t> length = civ3::Frame(c).local<int32_t>(0x10);
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	civ3::storage_t<int32_t> length_storage{};
+	const civ3::Local<int32_t> length = civ3::local_view<int32_t>(length_storage);
 	const Map map = the_map(c);
 	const TradeNet net = civ3::the_trade_net(c);
 	const UnitType type = type_of(c, u.type());
@@ -1115,7 +1131,8 @@ void explore(rc::Cpu& c, Unit u) {
 // escorters.
 bool has_strong_escorts(rc::Cpu& c, Unit u, Unit other) {
 	constexpr uint32_t depth = 0x28;
-	const civ3::Local<int32_t> cursor = civ3::Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> cursor_storage{};
+	const civ3::Local<int32_t> cursor = civ3::local_view<int32_t>(cursor_storage);
 	const Map map = the_map(c);
 	const IdList units = the_unit_list(c);
 	const auto wanted = static_cast<int32_t>(u.escorts_needed_at(c, depth));
@@ -1267,8 +1284,10 @@ void standing_orders(rc::Cpu& c, Unit u, int32_t pass) {
 // rounds (0x00467571) or five terraformers' turns.
 void take_turn(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x1c;
-	const civ3::Local<int32_t> first_cursor = civ3::Frame(c).local<int32_t>(8);
-	const civ3::Local<int32_t> cursor = civ3::Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> first_cursor_storage{};
+	const civ3::Local<int32_t> first_cursor = civ3::local_view<int32_t>(first_cursor_storage);
+	civ3::storage_t<int32_t> cursor_storage{};
+	const civ3::Local<int32_t> cursor = civ3::local_view<int32_t>(cursor_storage);
 	const IdList units = the_unit_list(c);
 	if (u.group_move()) {
 		if (multiplayer(c, depth) && moves_left_now(c, depth, u) == 0) return;

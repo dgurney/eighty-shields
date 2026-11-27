@@ -3,21 +3,16 @@
 // HLE's Win32 file functions are adapters on it (docs/ARCHITECTURE.md,
 // "Writing HLE code").
 //
-// Paths are the guest's (C:\Civ3\..., code page 1252), NUL-terminated in
-// guest memory, which platform::vfs resolves to the host's files. Reads and
-// writes take a guest buffer by its address, or a host buffer. Every
-// function takes the CPU of the calling guest thread, whose memory the
-// guest addresses are in: the tester (tools/tester/platform/) compiles
-// hand-written code against its own definitions of these functions, over
-// the file system of its guest memory (tools/tester/crates/gen-world/src/files.rs), whose calls run as guest
-// code on that CPU.
+// Paths use Windows-1252 names rooted at C:\Civ3. The VFS resolves them
+// against the install and writable overlay. Transfers use caller-owned buffers.
 #pragma once
 
-#include "rc/guest.h"
+#include "platform/context.h"
 
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -92,7 +87,7 @@ struct Opened {
 	Error error;
 	bool existed; // the file was there before
 };
-Opened open(rc::Cpu& c, uint32_t path, uint8_t access, Disposition disposition);
+Opened open(std::string_view path, uint8_t access, Disposition disposition);
 Error close(rc::Cpu& c, Handle file);
 
 // A file opened as open() opens one, as the host C library's stream of it in
@@ -104,7 +99,7 @@ struct OpenedStream {
 	Handle handle;
 	Error error;
 };
-OpenedStream open_stream(rc::Cpu& c, uint32_t path, uint8_t access, Disposition disposition, bool append);
+OpenedStream open_stream(std::string_view path, uint8_t access, Disposition disposition, bool append);
 Error close_stream(Handle file, std::FILE* stream);
 
 // The bytes read or written, and why fewer were if they were: a read stops
@@ -113,10 +108,8 @@ struct Transfer {
 	uint32_t bytes;
 	Error error;
 };
-Transfer read(rc::Cpu& c, Handle file, uint32_t buffer, uint32_t count);
-Transfer read(rc::Cpu& c, Handle file, void* buffer, uint32_t count);
-Transfer write(rc::Cpu& c, Handle file, uint32_t buffer, uint32_t count);
-Transfer write(rc::Cpu& c, Handle file, const void* buffer, uint32_t count);
+Transfer read(Handle file, void* buffer, uint32_t count);
+Transfer write(Handle file, const void* buffer, uint32_t count);
 
 // Windows' SetFilePointer methods; the C runtime passes its callers' origin
 // on unchecked, and another value fails.
@@ -139,29 +132,29 @@ struct Attributes {
 	bool directory;
 	bool read_only;
 };
-Attributes attributes(rc::Cpu& c, uint32_t path);
+Attributes attributes(std::string_view path);
 // The current directory, which relative paths are taken from
 // (GetCurrentDirectoryA's), and the move of it to the folder at `path`
 // (SetCurrentDirectoryA's): false, with the current directory as it was,
 // where `path` names no folder or one longer than Windows allows.
 std::string current_directory(rc::Cpu& c);
-bool set_current_directory(rc::Cpu& c, uint32_t path);
+bool set_current_directory(std::string_view path);
 // A file, not a directory.
-Error remove(rc::Cpu& c, uint32_t path);
+Error remove(std::string_view path);
 // Fails if `to` exists.
-Error rename(rc::Cpu& c, uint32_t from, uint32_t to);
-Error make_directory(rc::Cpu& c, uint32_t path);
+Error rename(std::string_view from, std::string_view to);
+Error make_directory(std::string_view path);
 
-// A file's bytes, whole, in guest memory of their own: the engine's mapped
+// A file's bytes, whole, in a buffer of their own: the engine's mapped
 // file. A writable view's bytes are written back to the file when it is
 // unmapped; the file must stay open until then. An empty file has no view
 // (`other`), as Windows maps none.
 struct View {
-	uint32_t address;
+	uint8_t* data;
 	Error error;
 };
 View map(rc::Cpu& c, Handle file, bool writable);
-Error unmap(rc::Cpu& c, uint32_t view);
+Error unmap(uint8_t* view);
 
 // What a directory search finds. Times are FILETIMEs, 100 ns since
 // 1601-01-01 UTC, as the guest's C runtime takes them.
@@ -183,7 +176,7 @@ struct Found {
 	Error error; // not_found for no entry, path_not_found for no directory
 	Entry entry; // the first
 };
-Found find_first(rc::Cpu& c, uint32_t pattern);
+Found find_first(std::string_view pattern);
 // The next entry, or no_more_files.
 Error find_next(rc::Cpu& c, Search search, Entry& entry);
 Error find_close(rc::Cpu& c, Search search);
@@ -194,8 +187,8 @@ bool is_open(Handle handle);
 bool is_search(Search search);
 // Reads and writes at an offset, which leave the file's position alone, for
 // the views of file mappings.
-Transfer read_at(rc::Cpu& c, Handle file, uint64_t offset, uint32_t buffer, uint32_t count);
-Transfer write_at(rc::Cpu& c, Handle file, uint64_t offset, uint32_t buffer, uint32_t count);
+Transfer read_at(Handle file, uint64_t offset, uint8_t* buffer, uint32_t count);
+Transfer write_at(Handle file, uint64_t offset, const uint8_t* buffer, uint32_t count);
 
 // Snapshot checks detach the open files' host descriptions before a child runs.
 std::vector<std::pair<Handle, int>> descriptors();

@@ -122,7 +122,7 @@ std::string extension(const rc::Cpu& c) { return text(c, ::civ3::image_strings::
 // A label (labels.h), checked in the text buffer as every reader of one
 // checks it.
 civ3::gaddr<char> label(rc::Cpu& c, uint32_t depth, uint32_t offset) {
-	const gaddr<const char> at = civ3::Bytes(civ3::text_labels(c)).at<gaddr<const char>>(offset).get();
+	const gaddr<const char> at = civ3::text_labels(c)[offset / sizeof(uint32_t)].get();
 	return civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
 		civ3::the_text_buffer(c), at);
 }
@@ -184,7 +184,7 @@ void destruct_scroll_bar(rc::Cpu& c, uint32_t depth, civ3::ScrollBar bar) {
 // The browser's list box's parts (its virtual bases, list_box.h): its form,
 // whose destructor list_box_destruct is and which ends with the form's
 // part, and the list's part.
-constexpr uint32_t list_form_at = 0x64;
+
 
 // The browser inlined as far as its text field: its vtable and close, its
 // list box's parts.
@@ -192,9 +192,9 @@ void destruct_browser_start(rc::Cpu& c, uint32_t depth, civ3::FileBrowser browse
 	browser.vtable() = CIV3_VTABLE(file_browser_vtable);
 	civ3::direct_at<civ3::ui::file_browser_close>(c, depth, browser);
 	const civ3::ListBox list = browser.list();
-	civ3::direct_at<civ3::ui::list_box_destruct>(c, depth, list.member_at<civ3::Form>(list_form_at));
+	civ3::direct_at<civ3::ui::list_box_destruct>(c, depth, list.standalone_form());
 	civ3::direct_at<civ3::ui::list_part_destruct>(c, depth, list.member_at<civ3::ListBoxBase>(civ3::ListBox::base_at));
-	civ3::direct_at<civ3::engine::form_destruct>(c, depth, list.member_at<civ3::Form>(list_form_at));
+	civ3::direct_at<civ3::engine::form_destruct>(c, depth, list.standalone_form());
 }
 
 // The browser's sprite, the last of its parts.
@@ -286,7 +286,7 @@ namespace {
 
 // save_file_dialog's locals, where the original's frame has them: the filter
 // and then the extension, the Windows file box and the file window.
-constexpr uint32_t save_scratch_at = 0x551c, save_dialog_at = 0x541c, window_at = 0x4efc;
+constexpr uint32_t save_scratch_at = 0x551c;
 
 // Labels: the windows' captions, the default name's "of the" and the filter's
 // "Save Files".
@@ -310,8 +310,10 @@ template <auto Name> void add_player_text(rc::Cpu& c, uint32_t depth) {
 
 int32_t civ3::save::save_file_dialog(rc::Cpu& c, gaddr<char> out, uint32_t) {
 	constexpr uint32_t depth = save_scratch_at;
-	const FileDialog dialog = civ3::Frame(c).local<FileDialog>(save_dialog_at);
-	const FileWindow window = civ3::Frame(c).local<FileWindow>(window_at);
+	civ3::storage_t<FileDialog> dialog_storage{};
+	const FileDialog dialog = civ3::local_view<FileDialog>(dialog_storage);
+	civ3::storage_t<FileWindow> window_storage{};
+	const FileWindow window = civ3::local_view<FileWindow>(window_storage);
 	construct(c, depth, window, dialog);
 	if (window_can_show(c, depth)) create(c, depth, window, save_game_label);
 	// The name it starts with: saves\<leader> of the <civilization>, <date>.SAV.
@@ -327,7 +329,8 @@ int32_t civ3::save::save_file_dialog(rc::Cpu& c, gaddr<char> out, uint32_t) {
 	direct_at<file_dialog::set_title>(c, depth, dialog, civ3::temp_str(c).ptr());
 	direct_at<ui::file_browser_set_file>(c, depth, window.browser(), civ3::temp_str(c).ptr());
 	direct_at<file_dialog::set_extension>(c, depth, dialog, ::civ3::image_strings::save_extension(c).get());
-	const gaddr<char> scratch = Frame(c).local<char[path_size]>(save_scratch_at).ptr();
+	civ3::storage_t<char[path_size]> scratch_storage{};
+	const gaddr<char> scratch = civ3::local_view<char[path_size]>(scratch_storage).ptr();
 	put(c, scratch, "*." + extension(c));
 	direct_at<file_dialog::add_filter>(c, depth, dialog, scratch, label(c, depth, save_files_label));
 	put(c, scratch, "." + extension(c));
@@ -349,8 +352,7 @@ namespace {
 // load_game_dialog's locals, where the original's frame has them: the path
 // chosen, the default it is asked with (then the extension), its copy without
 // the extension, the filter, the Windows file box and the file window.
-constexpr uint32_t chosen_at = 0x5bdc, default_at = 0x5adc, latest_at = 0x599c, filter_at = 0x589c,
-                   load_dialog_at = 0x569c;
+constexpr uint32_t chosen_at = 0x5bdc;
 
 // What the load gives where the player cancels: 1, as for a file that
 // cannot be opened.
@@ -421,9 +423,12 @@ void loaded_texts(rc::Cpu& c, uint32_t depth) {
 
 int32_t civ3::save::load_game_dialog(rc::Cpu& c, gaddr<char> path) {
 	constexpr uint32_t depth = chosen_at;
-	const FileDialog dialog = civ3::Frame(c).local<FileDialog>(load_dialog_at);
-	const FileWindow window = civ3::Frame(c).local<FileWindow>(window_at);
-	const gaddr<char> chosen = Frame(c).local<char[path_size]>(chosen_at).ptr();
+	civ3::storage_t<FileDialog> dialog_storage{};
+	const FileDialog dialog = civ3::local_view<FileDialog>(dialog_storage);
+	civ3::storage_t<FileWindow> window_storage{};
+	const FileWindow window = civ3::local_view<FileWindow>(window_storage);
+	civ3::storage_t<char[path_size]> chosen_storage{};
+	const gaddr<char> chosen = civ3::local_view<char[path_size]>(chosen_storage).ptr();
 	construct(c, depth, window, dialog);
 	const Popup popup = Popup(c, direct_at<ui::get_popup_form>(c, depth));
 	const auto given = [&] { return path && Bytes(c, path).at<uint8_t>(0).get(); };
@@ -436,8 +441,10 @@ int32_t civ3::save::load_game_dialog(rc::Cpu& c, gaddr<char> path) {
 	if (!multiplayer(c, depth) || (host(c, depth) && !given())) {
 		create(c, depth, window, load_game_label);
 		const std::string ext = extension(c);
-		const gaddr<char> fallback = Frame(c).local<char[path_size]>(default_at).ptr();
-		const gaddr<char> filter = Frame(c).local<char[path_size]>(filter_at).ptr();
+		civ3::storage_t<char[path_size]> fallback_storage{};
+		const gaddr<char> fallback = civ3::local_view<char[path_size]>(fallback_storage).ptr();
+		civ3::storage_t<char[path_size]> filter_storage{};
+		const gaddr<char> filter = civ3::local_view<char[path_size]>(filter_storage).ptr();
 		put(c, fallback, "saves\\*." + ext);
 		put(c, filter, "*." + ext);
 		put_at_most(c, chosen, direct_at<prefs::read_string>(c, depth, ::civ3::source_literals::str_latest_save.ptr(), fallback, 0),
@@ -464,7 +471,8 @@ int32_t civ3::save::load_game_dialog(rc::Cpu& c, gaddr<char> path) {
 		const std::string name = text(c, file);
 		put(c, chosen, name);
 		// "Latest Save": the path without its extension, unless an autosave's.
-		const gaddr<char> latest = Frame(c).local<char[path_size]>(latest_at).ptr();
+		civ3::storage_t<char[path_size]> latest_storage{};
+		const gaddr<char> latest = civ3::local_view<char[path_size]>(latest_storage).ptr();
 		put(c, latest, name.substr(0, name.find('.')));
 		if (text(c, latest).find("auto\\") == std::string::npos)
 			direct_at<prefs::write_string>(c, depth, ::civ3::source_literals::str_latest_save.ptr(), latest);

@@ -96,7 +96,8 @@ void receive_battle(rc::Cpu& c, MpObject self, BattleMessage message) {
 	const Unit u = unit_of(c, message.unit());
 	if (!u) return;
 	const uint32_t d = holders_depth;
-	const TileHolders toward = Frame(c).local<TileHolders>(d);
+	civ3::storage_t<TileHolders> toward_storage{};
+	const TileHolders toward = civ3::local_view<TileHolders>(toward_storage);
 	const int32_t direction = message.direction();
 	direct_at<units::holders_toward>(c, d, u, direction, toward.ptr().as<TileHolders>());
 	if (in_battle(c, d, u)) return;
@@ -119,7 +120,8 @@ void receive_capture(rc::Cpu& c, MpObject self, CaptureMessage message) {
 	const Unit u = unit_of(c, message.unit());
 	if (!u) return;
 	const uint32_t d = holders_depth;
-	const TileHolders toward = Frame(c).local<TileHolders>(d);
+	civ3::storage_t<TileHolders> toward_storage{};
+	const TileHolders toward = civ3::local_view<TileHolders>(toward_storage);
 	const int32_t direction = message.direction();
 	direct_at<units::holders_toward>(c, d, u, direction, toward.ptr().as<TileHolders>());
 	if (in_battle(c, d, u)) return;

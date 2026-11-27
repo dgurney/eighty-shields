@@ -179,14 +179,16 @@ int32_t tile_yield_at(rc::Cpu& c, City city, int32_t kind, int32_t x, int32_t y)
 // below the entry esp, for each tile around it 0x10 and 0x14, and again 0xc
 // and 8 for one in its area.
 void recompute_yields_and_happiness(rc::Cpu& c, City city) {
+	civ3::storage_t<int32_t> dx_storage{};
+	civ3::storage_t<int32_t> dy_storage{};
 	constexpr uint32_t depth = 0x18;
-	const Frame frame(c);
+
 	for (uint32_t k = 0; k < 3; ++k) city.tile_yields()[k] = 0;
-	const auto place = [&](int32_t n, uint32_t dx, uint32_t dy, int32_t& x, int32_t& y) {
-		direct_at<map::neighbor_offset>(c, depth, n, frame.local<int32_t>(dx).ptr(), frame.local<int32_t>(dy).ptr());
+	const auto place = [&](int32_t n, uint32_t , uint32_t , int32_t& x, int32_t& y) {
+		direct_at<map::neighbor_offset>(c, depth, n, civ3::local_view<int32_t>(dx_storage).ptr(), civ3::local_view<int32_t>(dy_storage).ptr());
 		const Map map = the_map(c);
-		x = direct_at<map::wrap_x>(c, depth, map, plus(city.x(), frame.local<int32_t>(dx)));
-		y = direct_at<map::wrap_y>(c, depth, map, plus(city.y(), frame.local<int32_t>(dy)));
+		x = direct_at<map::wrap_x>(c, depth, map, plus(city.x(), civ3::local_view<int32_t>(dx_storage)));
+		y = direct_at<map::wrap_y>(c, depth, map, plus(city.y(), civ3::local_view<int32_t>(dy_storage)));
 		return on_map(c, x, y);
 	};
 	const auto add_yields = [&](int32_t x, int32_t y) {
@@ -303,7 +305,9 @@ void recompute_commerce(rc::Cpu& c, City city) {
 // 0, happy ones content.
 void recompute_happiness(rc::Cpu& c, City city) {
 	constexpr uint32_t depth = 8;
-	const gaddr<int32_t> happy_at = civ3::Frame(c).local<int32_t>(8).ptr(), content_at = civ3::Frame(c).local<int32_t>(4).ptr();
+	civ3::storage_t<int32_t> content_at_storage{};
+	civ3::storage_t<int32_t> happy_at_storage{};
+	const gaddr<int32_t> happy_at = civ3::local_view<int32_t>(happy_at_storage).ptr(), content_at = civ3::local_view<int32_t>(content_at_storage).ptr();
 	Local<int32_t> happy = deref(c, happy_at), content = deref(c, content_at);
 	using Mood = Citizen::Mood;
 	happy = 0;

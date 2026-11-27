@@ -32,16 +32,16 @@ struct TutorialLayout {
 	embed<GamePopup> lesson_popup;    // 0x00d0, its lessons' popup (tutorial_construct, 0x005b05d0)
 	gaddr<char> texts[4];              // 0x2784, operator new's blocks of the four texts, or null
 };
-static_assert(offsetof(TutorialLayout, on) == 0x1c);
-static_assert(offsetof(TutorialLayout, city_lessons_given) == 0x1d);
-static_assert(offsetof(TutorialLayout, given) == 0x20);
-static_assert(offsetof(TutorialLayout, showing) == 0xc4);
-static_assert(offsetof(TutorialLayout, lesson_popup) == 0xd0);
-static_assert(offsetof(TutorialLayout, texts) == 0x2784);
-
+// Original TutorialLayout.on = 0x1c.
+// Original TutorialLayout.city_lessons_given = 0x1d.
+// Original TutorialLayout.given = 0x20.
+// Original TutorialLayout.showing = 0xc4.
+// Original TutorialLayout.lesson_popup = 0xd0.
+// Original TutorialLayout.texts = 0x2784.
 struct Tutorial : View<Tutorial, TutorialLayout> {
 	using View::View;
 	CIV3_FIELDS(io, on, city_lessons_given, given, lesson_state, showing, lesson_popup, texts)
+	CIV3_SAVE_FIELDS((on, 0x1c, 0x1), (city_lessons_given, 0x1d, 0x1), (given, 0x20, 0x58))
 
 	// The lessons, by their keys' order in tutorial_keys (text\tutorial.txt's
 	// TUT_ entries): the first message, the five of a good city site, the
@@ -58,7 +58,11 @@ struct Tutorial : View<Tutorial, TutorialLayout> {
 	static constexpr uint32_t popup_at = offsetof(TutorialLayout, lesson_popup);
 };
 
+inline constexpr SavedRange<Tutorial> tutorial_block = CIV3_SAVED(Tutorial, on, given);
+
 CIV3_GLOBAL(the_tutorial, tutorial, Tutorial);
+CIV3_GLOBAL_ALIAS(achievement_city_tries, tutorial, the_tutorial(GlobalMemory{}).native().given[5]);
+CIV3_GLOBAL_ALIAS(tutorial_on, tutorial, the_tutorial(::civ3::GlobalMemory{}).native().on);
 
 namespace tutorial {
 

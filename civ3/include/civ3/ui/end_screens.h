@@ -37,27 +37,26 @@ struct VictoryScreenLayout {
 	embed<Sprite> bubble_middle;       // 0x8a4, a line's, textbubble_mid.pcx
 	embed<Sprite> bubble_top;          // 0x8d0, textbubble_top.pcx, whose width the remark wraps in
 };
-static_assert(offsetof(VictoryScreenLayout, winner) == 0x574);
-static_assert(offsetof(VictoryScreenLayout, kind) == 0x578);
-static_assert(offsetof(VictoryScreenLayout, done) == 0x57c);
-static_assert(offsetof(VictoryScreenLayout, last_change) == 0x580);
-static_assert(offsetof(VictoryScreenLayout, next_change) == 0x584);
-static_assert(offsetof(VictoryScreenLayout, leader_count) == 0x588);
-static_assert(offsetof(VictoryScreenLayout, leaders) == 0x58c);
-static_assert(offsetof(VictoryScreenLayout, remark) == 0x5ac);
-static_assert(offsetof(VictoryScreenLayout, speaker) == 0x6ac);
-static_assert(offsetof(VictoryScreenLayout, hovered) == 0x6b0);
-static_assert(offsetof(VictoryScreenLayout, remark_lines) == 0x6b4);
-static_assert(offsetof(VictoryScreenLayout, bubble_x) == 0x6b8);
-static_assert(offsetof(VictoryScreenLayout, bubble_y) == 0x6bc);
-static_assert(offsetof(VictoryScreenLayout, picture) == 0x6c0);
-static_assert(offsetof(VictoryScreenLayout, leader_pictures) == 0x6ec);
-static_assert(offsetof(VictoryScreenLayout, loved) == 0x84c);
-static_assert(offsetof(VictoryScreenLayout, bubble_bottom) == 0x878);
-static_assert(offsetof(VictoryScreenLayout, bubble_middle) == 0x8a4);
-static_assert(offsetof(VictoryScreenLayout, bubble_top) == 0x8d0);
-static_assert(sizeof(VictoryScreenLayout) == 0x8fc);
-
+// Original VictoryScreenLayout.winner = 0x574.
+// Original VictoryScreenLayout.kind = 0x578.
+// Original VictoryScreenLayout.done = 0x57c.
+// Original VictoryScreenLayout.last_change = 0x580.
+// Original VictoryScreenLayout.next_change = 0x584.
+// Original VictoryScreenLayout.leader_count = 0x588.
+// Original VictoryScreenLayout.leaders = 0x58c.
+// Original VictoryScreenLayout.remark = 0x5ac.
+// Original VictoryScreenLayout.speaker = 0x6ac.
+// Original VictoryScreenLayout.hovered = 0x6b0.
+// Original VictoryScreenLayout.remark_lines = 0x6b4.
+// Original VictoryScreenLayout.bubble_x = 0x6b8.
+// Original VictoryScreenLayout.bubble_y = 0x6bc.
+// Original VictoryScreenLayout.picture = 0x6c0.
+// Original VictoryScreenLayout.leader_pictures = 0x6ec.
+// Original VictoryScreenLayout.loved = 0x84c.
+// Original VictoryScreenLayout.bubble_bottom = 0x878.
+// Original VictoryScreenLayout.bubble_middle = 0x8a4.
+// Original VictoryScreenLayout.bubble_top = 0x8d0.
+// Original VictoryScreenLayout size = 0x8fc.
 struct VictoryScreen : View<VictoryScreen, VictoryScreenLayout> {
 	using View::View;
 	CIV3_FIELDS(form, winner, kind, done, last_change, next_change, leader_count, leaders, remark, speaker, hovered,
@@ -110,22 +109,21 @@ struct RankViewLayout {
 	int32_t hovered;                   // 0xb90, close_box while the mouse is over the close box, else -1
 	int32_t bulb_sounded;              // 0xb94, the bulb last sounded (its pitch), -1 for none
 };
-static_assert(offsetof(RankViewLayout, background) == 0x574);
-static_assert(offsetof(RankViewLayout, banners) == 0x5a0);
-static_assert(offsetof(RankViewLayout, bulbs) == 0x5f8);
-static_assert(offsetof(RankViewLayout, flcs) == 0x860);
-static_assert(offsetof(RankViewLayout, players) == 0xa70);
-static_assert(offsetof(RankViewLayout, phase_done) == 0xb80);
-static_assert(offsetof(RankViewLayout, closed) == 0xb81);
-static_assert(offsetof(RankViewLayout, smash_sounded) == 0xb82);
-static_assert(offsetof(RankViewLayout, result_sounded) == 0xb83);
-static_assert(offsetof(RankViewLayout, victory_sounded) == 0xb84);
-static_assert(offsetof(RankViewLayout, phase_started) == 0xb88);
-static_assert(offsetof(RankViewLayout, phase) == 0xb8c);
-static_assert(offsetof(RankViewLayout, hovered) == 0xb90);
-static_assert(offsetof(RankViewLayout, bulb_sounded) == 0xb94);
-static_assert(sizeof(RankViewLayout) == 0xb98);
-
+// Original RankViewLayout.background = 0x574.
+// Original RankViewLayout.banners = 0x5a0.
+// Original RankViewLayout.bulbs = 0x5f8.
+// Original RankViewLayout.flcs = 0x860.
+// Original RankViewLayout.players = 0xa70.
+// Original RankViewLayout.phase_done = 0xb80.
+// Original RankViewLayout.closed = 0xb81.
+// Original RankViewLayout.smash_sounded = 0xb82.
+// Original RankViewLayout.result_sounded = 0xb83.
+// Original RankViewLayout.victory_sounded = 0xb84.
+// Original RankViewLayout.phase_started = 0xb88.
+// Original RankViewLayout.phase = 0xb8c.
+// Original RankViewLayout.hovered = 0xb90.
+// Original RankViewLayout.bulb_sounded = 0xb94.
+// Original RankViewLayout size = 0xb98.
 struct RankView : View<RankView, RankViewLayout> {
 	using View::View;
 	CIV3_FIELDS(form, background, banners, bulbs, flcs, players, phase_done, closed, smash_sounded, result_sounded,

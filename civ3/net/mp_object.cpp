@@ -1,5 +1,6 @@
 // The network object's life (civ3/include/civ3/net/mp_object_life.h).
 
+#include "platform/lifetime.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/native/dataio.h"
 #include "civ3/net/layer_globals.h"
@@ -86,7 +87,7 @@ MpObject construct(rc::Cpu& c, MpObject self) {
 	self.progress_from() = 0;
 	self.progress_to() = 0;
 	self.io().fourcc() = fourcc("PEER");
-	self.io().set_block(c, self, CIV3_SAVED(MpObject, step, progress_to));
+	self.io().set_block(c, self, civ3::mp_object_block);
 	self.battle_tiles() = nullptr;
 	return self;
 }
@@ -233,7 +234,7 @@ void reset(rc::Cpu& c, MpObject self) {
 
 int32_t init(rc::Cpu& c) {
 	direct<construct>(c, the_mp_object(c));
-	return static_cast<int32_t>(direct<crt::atexit>(c, code_of<&civ3::net::end>()));
+	return platform::lifetime::on_exit(&civ3::net::end);
 }
 
 void end(rc::Cpu& c) { direct<destruct>(c, the_mp_object(c)); }

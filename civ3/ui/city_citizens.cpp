@@ -136,17 +136,20 @@ constexpr uint32_t governs_citizens = 1;
 } // namespace
 
 void city_toggle_tile(rc::Cpu& c, City city, int32_t index) {
+	civ3::storage_t<GamePopup> game_popup_storage{};
 	// The tile's offset, locals whose addresses the original passes on.
 	constexpr uint32_t depth = 0x26d8;
-	const Frame frame(c);
-	const Local<int32_t> dx = frame.local<int32_t>(0x26c4), dy = frame.local<int32_t>(0x26c8);
+
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	const Map m = the_map(c);
 	direct_at<map::neighbor_offset>(c, depth, index, dx.ptr(), dy.ptr());
 	const int32_t x = direct_at<map::wrap_x>(c, depth, m, int32_t{city.x()} + dx);
 	const int32_t y = direct_at<map::wrap_y>(c, depth, m, int32_t{city.y()} + dy);
 	if (x < 0 || x >= m.width() || y < 0 || y >= m.height()) return;
 	if (city.governor() & governs_citizens) {
-		if (!multiplayer(c, depth) && ask_governor(c, depth, frame.local<GamePopup>(0x26c0)) == 1) return;
+		if (!multiplayer(c, depth) && ask_governor(c, depth, civ3::local_view<GamePopup>(game_popup_storage)) == 1) return;
 		city.governor() &= ~governs_citizens;
 	}
 	if (index == 0) {
@@ -177,7 +180,8 @@ bool city_cycle_specialist_type(rc::Cpu& c, City city, int32_t, int32_t, Citizen
 	constexpr uint32_t depth = 0x26dc;
 	if (!is_specialist(c, depth, citizen)) return false;
 	if (city.governor() & governs_citizens) {
-		const GamePopup popup = civ3::Frame(c).local<GamePopup>(0x26c0);
+		civ3::storage_t<GamePopup> popup_storage{};
+		const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
 		construct_game_popup(c, depth, popup);
 		popup.popup().set_script_text_at(c, depth, script_path(c).ptr(),
 		::source_literals::str_cancel_governor_citizens.ptr(), -1, 0, 0, 0);
@@ -216,7 +220,8 @@ bool city_cycle_specialist_type(rc::Cpu& c, City city, int32_t, int32_t, Citizen
 void city_citizen_menu(rc::Cpu& c, City city, int32_t x, int32_t y, Citizen citizen, bool offer) {
 	// The context menu, a local whose address the original passes on.
 	constexpr uint32_t depth = 0x21e0;
-	const ContextMenu menu = civ3::Frame(c).local<ContextMenu>(0x21c0);
+	civ3::storage_t<ContextMenu> menu_storage{};
+	const ContextMenu menu = civ3::local_view<ContextMenu>(menu_storage);
 	enum : int32_t { convert = 6, draft = 7 };
 	const auto label = [&](uint32_t at) {
 		return direct_at<engine::text_buffer_check_ptr>(c, depth, the_text_buffer(c),

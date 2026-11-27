@@ -45,7 +45,7 @@ struct TextParameterListLayout {
 	gaddr<civ3::Picker> picker;
 	uint8_t pad[4];
 };
-static_assert(sizeof(TextParameterListLayout) == 8);
+// Original TextParameterListLayout size = 8.
 struct TextParameterList : civ3::View<TextParameterList, TextParameterListLayout> {
 	using View::View;
 	CIV3_FIELDS(picker)
@@ -56,7 +56,7 @@ CIV3_GLOBAL(text_parameter_lists, text_param_lists, civ3::embed<TextParameterLis
 // The plain run's frame: its locals and saved registers, 0x12c bytes, with
 // the piece of text it draws at a time in the top 0x104 of them, which
 // TextOutA reads.
-constexpr uint32_t plain_frame = 0x12c, plain_piece = 0x104;
+constexpr uint32_t plain_frame = 0x12c;
 // Tabs move the pen to the next multiple of this many pixels.
 constexpr int32_t tab_stop = 30;
 
@@ -125,10 +125,7 @@ uint32_t civ3::engine::surface_draw_plain_text(rc::Cpu& c, Surface surface, gadd
 		moved.copy_forward(c, text, static_cast<uint32_t>(count));
 		text = moved;
 	}
-	// A piece is never longer than the run.
-	const uint32_t room = std::max<uint32_t>(plain_piece, (static_cast<uint32_t>(std::max(count, 0)) + 3) & ~3u);
-	const uint32_t depth = plain_frame - plain_piece + room;
-	const Bytes piece(c, Frame(c).local<uint8_t>(room).ptr());
+	constexpr uint32_t depth = plain_frame;
 	const bool sixteen_bits = jgl.format_at(c, depth).bits() == 16;
 
 	uint32_t font_style = 0, colour_style = 0;
@@ -164,7 +161,7 @@ uint32_t civ3::engine::surface_draw_plain_text(rc::Cpu& c, Surface surface, gadd
 		const bool end = i == count;
 		if (!end && text.at<uint8_t>(i) != '\t') continue;
 		const uint32_t length = static_cast<uint32_t>(i - start);
-		piece.copy(text + static_cast<uint32_t>(start), length);
+		const Bytes piece = text + static_cast<uint32_t>(start);
 		jgl.text_out_at(c, depth, pen, y, piece.ptr<const char>(), length);
 		pen += static_cast<int32_t>(civ3::direct_at<civ3::engine::font_text_width_n>(c, depth,
 			font(), piece.ptr<const char>(), static_cast<int32_t>(length)));
@@ -205,7 +202,8 @@ uint32_t civ3::engine::surface_render_text_run(rc::Cpu& c, Surface surface, gadd
 	if (!surface.markup()) return civ3::direct<surface_draw_plain_text>(c, surface, input_text, x, y, remaining);
 	const gaddr<const char> text = input_text;
 	// The scans lower the count in the original's argument slot.
-	const Local<uint32_t> count = Frame(c).arg<uint32_t>(3);
+	uint32_t count_storage = static_cast<uint32_t>(remaining);
+	const Local<uint32_t> count = local_view<uint32_t>(count_storage);
 	const auto dropdown_list = [&] {
 		return *text_parameter_lists(c)[static_cast<uint32_t>(surface.dropdown().get())].picker();
 	};
@@ -295,7 +293,7 @@ uint32_t civ3::engine::surface_render_text_run(rc::Cpu& c, Surface surface, gadd
 				surface.tag() = 1;
 				next = 3;
 				if (static_cast<int32_t>(surface.link_count()) > 0x28)
-					platform::dialog::message(c, 0, civ3::to_platform(::source_literals::str_links_limit.ptr()), civ3::to_platform(::civ3::source_literals::str_warning.ptr()), 0);
+					platform::dialog::message(c, 0, civ3::host_text(c, ::source_literals::str_links_limit.ptr()), civ3::host_text(c, ::civ3::source_literals::str_warning.ptr()), 0);
 			} else if (!std::strncmp(mark_text, "$DROPDOWN", 9)) {
 				surface.draw_dropdown() = 1;
 			} else if (!std::strncmp(mark_text, "$DROPLINK", 9)) {

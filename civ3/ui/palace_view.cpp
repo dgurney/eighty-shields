@@ -63,7 +63,7 @@ namespace {
 
 CIV3_GLOBAL(exit_x_sprites, exit_x_sprites, embed<Sprite>[3]);
 CIV3_GLOBAL(the_palace_view, palace_view, PalaceView);
-CIV3_GLOBAL(interface_sounds, interface_sounds, embed<SoundProxy>[0x1a94 / sizeof(SoundProxyLayout)]);
+CIV3_GLOBAL(interface_sounds, interface_sounds, embed<SoundProxy>[63]);
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
@@ -131,13 +131,16 @@ int32_t place_y(rc::Cpu&, PalaceView self, int32_t i) { return Bytes(self.places
 void palace_view_reset(rc::Cpu&, PalaceView self) { self.style() = -1; }
 
 int32_t palace_view_load(rc::Cpu& c, PalaceView self) {
+	uint8_t name_storage[0x104]{};
+	alignas(uint32_t) uint8_t rect_storage[sizeof(UiRectLayout)]{};
 	// Its locals that the original passes on: the surface each picture is
 	// read into, the name buffer of the pictures' paths and the text's
 	// sections, and the window's rectangle.
 	constexpr uint32_t depth = 0x37c;
-	const Surface pictures = civ3::Frame(c).local<Surface>(0x2c4);
-	const gaddr<char> name = Frame(c).local<uint8_t>(0x344).ptr().as<char>();
-	const gaddr<uint8_t> rect = Frame(c).local<uint8_t>(0x354).ptr();
+	civ3::storage_t<Surface> pictures_storage{};
+	const Surface pictures = civ3::local_view<Surface>(pictures_storage);
+	const gaddr<char> name = civ3::local_view<uint8_t[0x104]>(name_storage).ptr().as<char>();
+	const gaddr<uint8_t> rect = civ3::local_view<uint8_t[sizeof(UiRectLayout)]>(rect_storage).ptr();
 	const Scenario scenario = civ3::the_scenario(c);
 	const auto resolve = [&](gaddr<const char> path) {
 		return direct_at<paths::scenario_resolve>(c, depth, scenario, gaddr<const char>(path), true);
@@ -196,12 +199,12 @@ int32_t palace_view_load(rc::Cpu& c, PalaceView self) {
 		int32_t count = static_cast<int32_t>(civ3::direct_at<civ3::engine::text_read_number>(c, depth));
 		if (count > parts_most) count = parts_most;
 		if (self.most_parts() < count) self.most_parts() = count;
-		const gaddr<void> block = direct_at<crt::operator_new>(c, depth, u32(count) * PalaceView::sprite_size + 4);
+		const gaddr<void> block = direct_at<crt::operator_new>(c, depth, u32(count) * PalaceView::sprite_size + SpriteArray::header_size);
 		gaddr<Sprite> sprites = nullptr;
 		if (block) {
 			// new[]'s block: the count in the dword before the sprites.
 			deref(c, block.as<int32_t>()) = count;
-			sprites = block.as<int32_t>().plus(1).as<Sprite>();
+			sprites = (block.as<uint8_t>() + SpriteArray::header_size).as<Sprite>();
 			direct_at<crt::eh_vector_constructor_iterator>(c, depth, sprites, PalaceView::sprite_size, count,
 			                                               civ3::code_of<&civ3::engine::sprite_construct>(), civ3::code_of<&civ3::engine::sprite_destruct>());
 		}
@@ -285,7 +288,7 @@ void palace_view_unload(rc::Cpu& c, PalaceView self) {
 void palace_view_paint(rc::Cpu& c, PalaceView self) {
 	// Its local that the original passes on: the game popup of the
 	// instructions.
-	constexpr uint32_t depth = 0x26e0, popup_at = 0x26c0;
+	constexpr uint32_t depth = 0x26e0;
 	const int32_t ox = left_of(c, self), oy = top_of(c, self);
 	if (!self.loaded()) {
 		self.as<::civ3::Window>().close_at(c, depth);
@@ -339,7 +342,8 @@ void palace_view_paint(rc::Cpu& c, PalaceView self) {
 	const Player viewer = player(c, static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get()));
 	if (civ3::bytes_of(viewer.flags()).at<uint8_t>(0).get() & instructions_shown) return;
 	if (!palace_of(c, self).levels_to_build()) return;
-	const GamePopup popup = civ3::Frame(c).local<GamePopup>(popup_at);
+	civ3::storage_t<GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
 	construct_game_popup(c, depth, popup);
 	net::set_base_script_text(c, depth, popup.popup(), ::source_literals::str_palace_instructions.ptr());
 	civ3::direct_at<civ3::ui::popup_show>(c, depth, popup.as<civ3::Popup>(), 0, 0);
@@ -441,7 +445,8 @@ void mp_send_palace(rc::Cpu& c, MpObject self, int32_t player, uint32_t achievem
                     int32_t levels_offered, int32_t levels_built, uint32_t built) {
 	// Its local that the original passes on: the message.
 	constexpr uint32_t depth = sizeof(PalaceMessageLayout);
-	const PalaceMessage message = civ3::Frame(c).local<PalaceMessage>(depth);
+	civ3::storage_t<PalaceMessage> message_storage{};
+	const PalaceMessage message = civ3::local_view<PalaceMessage>(message_storage);
 	direct_at<net::message_make>(c, depth, message.as<net::MessageHead>(), PalaceMessage::kind, depth, 0u, int32_t{net::to_all});
 	civ3::bytes_of(message.parts()).copy(Bytes(c, parts), Palace::count * sizeof(int32_t));
 	message.achievements() = achievements;

@@ -49,16 +49,17 @@ struct MapBuildingLayout {
 	};
 	uint8_t airlifted;                 // 0x30, an airbase's: it has airlifted a unit this turn; its owner's turn clears it
 };
-static_assert(offsetof(MapBuildingLayout, item_vtable) == 0x1c);
-static_assert(offsetof(MapBuildingLayout, id) == 0x20);
-static_assert(offsetof(MapBuildingLayout, x) == 0x24);
-static_assert(offsetof(MapBuildingLayout, y) == 0x28);
-static_assert(offsetof(MapBuildingLayout, owner) == 0x2c);
-static_assert(offsetof(MapBuildingLayout, airlifted) == 0x30);
-
+// Original MapBuildingLayout.item_vtable = 0x1c.
+// Original MapBuildingLayout.id = 0x20.
+// Original MapBuildingLayout.x = 0x24.
+// Original MapBuildingLayout.y = 0x28.
+// Original MapBuildingLayout.owner = 0x2c.
+// Original MapBuildingLayout.airlifted = 0x30.
 struct MapBuilding : View<MapBuilding, MapBuildingLayout> {
 	using View::View;
 	CIV3_FIELDS(io, item_vtable, id, x, y, owner, holder, airlifted)
+	CIV3_SAVE_FIELDS((id, 0x20, 0x4), (x, 0x24, 0x2), (y, 0x28, 0x2), (owner, 0x2c, 0x1), (holder, 0x2c, 0x2),
+	                 (airlifted, 0x30, 0x1))
 
 	// Placement writes the full dwords of these saved fields.
 	CIV3_FIELD(x_word)

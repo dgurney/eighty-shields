@@ -80,8 +80,10 @@ namespace civ3::cities {
 // neighbor_offset's offsets are at -0xc and -8.
 bool culture_flip(rc::Cpu& c, City city) {
 	constexpr uint32_t depth = 0xc;
-	const Frame frame(c);
-	const Local<int32_t> dx = frame.local<int32_t>(0xc), dy = frame.local<int32_t>(8);
+
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	if (city.flip_grace() > 0) {
 		city.flip_grace() -= 1;
 		return false;

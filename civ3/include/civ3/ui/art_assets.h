@@ -62,6 +62,9 @@ CIV3_GLOBAL(movement_led_sprites, movement_led_sprites, embed<Sprite>[3]);
 CIV3_GLOBAL(title_sprites, title_button_sprites, embed<Sprite>[4]);
 // The initializer at 0x00549730 covers cities followed by their walls.
 CIV3_GLOBAL(city_sprites, city_sprites, embed<Sprite>[80]);
+CIV3_GLOBAL_ELEMENT(title_alpha_sprite, title_button_sprites, title_sprites, 3);
+CIV3_GLOBAL_ELEMENT(embassy_picture, city_icon_sprites, city_icon_sprites, 2);
+CIV3_GLOBAL_ELEMENT(city_wall_sprites, city_sprites, city_sprites, 60);
 CIV3_GLOBAL(leader_pictures, leader_pictures, embed<Sprite>[384]);
 
 } // namespace civ3::art_assets

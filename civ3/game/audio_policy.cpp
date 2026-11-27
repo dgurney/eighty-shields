@@ -55,7 +55,6 @@
 namespace {
 
 using civ3::Bytes;
-using civ3::Frame;
 using civ3::SoundPlaylist;
 using civ3::SoundProxy;
 using civ3::gaddr;
@@ -239,10 +238,12 @@ void stop_map_music(rc::Cpu& c) {
 } // namespace
 
 uint32_t civ3::game::map_music_custom(rc::Cpu& c, bool cd, gaddr<const char> prefix) {
+	civ3::storage_t<char[0x104]> line_storage{};
+	civ3::storage_t<char[0x104]> path_storage{};
 	constexpr uint32_t depth = 0x210;
-	const Frame frame(c);
-	const auto line = frame.local<char[0x104]>(0x208);
-	const auto path = frame.local<char[0x104]>(0x104);
+
+	const auto line = civ3::local_view<char[0x104]>(line_storage);
+	const auto path = civ3::local_view<char[0x104]>(path_storage);
 	line.bytes()[0] = 0;
 	path.bytes()[0] = 0;
 	const gaddr<const char> file = resolve_sound(c, ::source_literals::str_music_list.ptr(), false, depth).as<const char>();
@@ -268,6 +269,7 @@ uint32_t civ3::game::map_music_custom(rc::Cpu& c, bool cd, gaddr<const char> pre
 CIV3_ADAPTER(map_music_custom, civ3::game::map_music_custom);
 
 uint32_t civ3::game::initialize_map_music(rc::Cpu& c, uint32_t player, uint32_t era, uint8_t introduction) {
+	civ3::storage_t<char[0x104]> path_storage{};
 	music_rolled_over(c) = 0;
 	custom_music_tracks(c) = 0;
 	custom_music_next(c) = 0;
@@ -300,7 +302,7 @@ uint32_t civ3::game::initialize_map_music(rc::Cpu& c, uint32_t player, uint32_t 
 		const int32_t introductions = introduction && !fantasy ? own.introduction_count().get() : 0;
 		music_introductions(c) = introductions;
 		constexpr uint32_t depth = 0x124;
-		const Bytes path = civ3::bytes_of(Frame(c).local<char[0x104]>(0x104));
+		const Bytes path = civ3::bytes_of(civ3::local_view<char[0x104]>(path_storage));
 		const std::string own_name = "sounds\\build\\" + std::string(civ3::bytes_of(own.name()).str());
 		const auto add_track = [&](const std::string& name) {
 			path.strcpy(name.c_str());
@@ -708,8 +710,9 @@ void preference_slider(rc::Cpu& c, uint32_t depth, civ3::ScrollBar slider, civ3:
 // until it closes (slot 0x110).
 void civ3::game::preferences_run(rc::Cpu& c, const civ3::AudioPreferences prefs) {
 	constexpr uint32_t depth = 0x300;
-	const Frame frame(c);
-	const Surface surface = frame.local<Surface>(0x2c4);
+
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	civ3::direct_at<civ3::engine::surface_init>(c, depth, surface, civ3::the_scenario(c).screen_width().get(),
 		civ3::the_scenario(c).screen_height().get(), 0, 1, 0, 0);
@@ -729,7 +732,8 @@ void civ3::game::preferences_run(rc::Cpu& c, const civ3::AudioPreferences prefs)
 	prefs.accepted() = 0;
 	const int32_t x = (static_cast<int32_t>(civ3::the_scenario(c).screen_width().get()) - prefs.background().width().get()) / 2;
 	const int32_t y = (static_cast<int32_t>(civ3::the_scenario(c).screen_height().get()) - prefs.background().height().get()) / 2;
-	const UiRect rect = frame.local<UiRect>(0x2d4);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	rect.left() = rect.top() = 0;
 	rect.right() = static_cast<int32_t>(civ3::the_scenario(c).screen_width().get());
 	rect.bottom() = static_cast<int32_t>(civ3::the_scenario(c).screen_height().get());
@@ -903,7 +907,7 @@ uint32_t civ3::game::preferences_speed_picked(rc::Cpu& c, const civ3::AudioPicke
 		prefs.window().refresh(c);
 	}
 	civ3::direct<play_sound_effect>(c, 0x1b);
-	return (civ3::direct<civ3::ui::picker_reset>(c, picker.control()), civ3::previous_result(c));
+	return (civ3::direct<civ3::ui::picker_reset>(c, picker.control()), 0u);
 }
 CIV3_ADAPTER(preferences_speed_picked, civ3::game::preferences_speed_picked);
 

@@ -20,6 +20,7 @@
 // null before its destructor (0x004c95c8) is MSVC's cast of a member, which
 // is never null, and is left out.
 
+#include "platform/lifetime.h"
 #include "civ3/crt/host.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/net/screen_views.h"
@@ -385,30 +386,12 @@ void civ3::ui::combo_art_free(Cpu& c) {
 
 namespace {
 
-CIV3_GLOBAL(improvement_art_array, improvement_art, civ3::gaddr<civ3::ImprovementArt>);
 CIV3_GLOBAL(unit_icon_array, unit_icons, civ3::gaddr<civ3::Sprite>);
-
-// The improvements' art destroyed and freed, which both of the run's frees
-// do (the second finds none).
-void free_improvement_art(Cpu& c) {
-	const gaddr<civ3::ImprovementArt> art = improvement_art_array(c).get();
-	if (!art) return;
-	// operator new[]'s block: the count, then the 0x40-byte entries.
-	const gaddr<uint8_t> block = art.as<uint8_t>() - 4;
-	constexpr uint32_t entry_size = sizeof(civ3::ImprovementArtLayout);
-	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, art, entry_size,
-	                                                       civ3::Bytes(c, block).at<int32_t>(0).get(),
-	                                                       civ3::code_of<&civ3::ui::improvement_art_destruct>());
-	civ3::direct<civ3::crt::operator_delete>(c, block);
-	improvement_art_array(c) = nullptr;
-}
 
 } // namespace
 
-void civ3::ui::improvement_art_free(Cpu& c) { free_improvement_art(c); }
-
 void civ3::ui::interface_art_free(Cpu& c) {
-	free_improvement_art(c);
+	improvement_art_free(c);
 	// The vector deleting destructor's flags: an array (2), freed (1).
 	if (const Sprite icons = *unit_icon_array(c)) {
 		(void)icons.delete_vector(c, 3);
@@ -418,7 +401,7 @@ void civ3::ui::interface_art_free(Cpu& c) {
 
 int32_t civ3::scenario::static_init(rc::Cpu& c) {
 	direct<construct>(c, the_scenario(c));
-	return direct<crt::atexit>(c, code_of<&static_destroy>());
+	return platform::lifetime::on_exit(&static_destroy);
 }
 CIV3_ADAPTER(scenario_static_init, civ3::scenario::static_init);
 

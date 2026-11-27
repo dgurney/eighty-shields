@@ -2,6 +2,7 @@
 // (civ3/include/civ3/ui/mp_setup_screen.h): the screen, its pickers and the
 // players' records.
 
+#include "platform/lifetime.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/native/surface.h"
 #include "civ3/engine/native/sprites.h"
@@ -203,11 +204,11 @@ void mp_sort_player_records(rc::Cpu& c) {
 	// unknown_620] where they are set.
 	int32_t a = 1, b = 8;
 	if (!leaders()) {
-		while (!screen.unknown_ccc() && a < b) {
+		while (!screen.from_save() && a < b) {
 			while (played(record(a).kind())) ++a;
 			while (unplayed(record(b).kind()) && b > 0) --b;
 			if (!unplayed(record(a).kind()) || !played(record(b).kind()) || b <= a) continue;
-			if (screen.unknown_ccc()) break;
+			if (screen.from_save()) break;
 			direct_at<scenario::swap_players>(c, depth, scenario, record(a).player().get(), record(b).player().get());
 			swap(a, b);
 			if (!leaders()) {
@@ -217,7 +218,7 @@ void mp_sort_player_records(rc::Cpu& c) {
 				record(b).slot() = b;
 			}
 		}
-	} else if (!screen.unknown_ccc()) {
+	} else if (!screen.from_save()) {
 		while (a < b) {
 			while (played(record(a).kind())) ++a;
 			while (unplayed(record(b).kind()) && b > 0) --b;
@@ -235,7 +236,7 @@ void mp_sort_player_records(rc::Cpu& c) {
 			bool sorted = true;
 			for (int32_t i = 1; i < limit(); ++i) {
 				const mp_player::Record r = record(i), next = record(i + 1);
-				if (r.player() <= next.player() || !played(r.kind()) || !played(next.kind()) || screen.unknown_ccc()) continue;
+				if (r.player() <= next.player() || !played(r.kind()) || !played(next.kind()) || screen.from_save()) continue;
 				sorted = false;
 				swap(i, i + 1);
 				record(i).slot() = i;
@@ -245,7 +246,7 @@ void mp_sort_player_records(rc::Cpu& c) {
 		} else {
 			// A saved game's records with machines moved to their players'
 			// places, until none moves.
-			if (!screen.unknown_ccc()) break;
+			if (!screen.from_save()) break;
 			bool placed = true;
 			for (int32_t i = 1; i <= static_cast<int32_t>(mp_player::machines); ++i) {
 				const mp_player::Record r = record(i);
@@ -290,7 +291,7 @@ CIV3_ADAPTER(mp_sort_player_records, civ3::ui::mp_sort_player_records);
 // table of initialisers), and its destructor registered.
 uint32_t civ3::ui::mp_session_static_initialize(rc::Cpu& c) {
 	direct<mp_session_construct>(c, the_mp_session(c));
-	return civ3::direct<civ3::crt::atexit>(c, civ3::code_of<&civ3::ui::mp_session_static_destroy>());
+	return platform::lifetime::on_exit(&civ3::ui::mp_session_static_destroy);
 }
 
 // That destructor, which exit calls.
@@ -298,7 +299,7 @@ void civ3::ui::mp_session_static_destroy(rc::Cpu& c) { direct<mp_session_destruc
 
 // A static object of no constructor and an empty destructor after the
 // screen's [what: which global], whose destructor it registers.
-uint32_t civ3::ui::mp_empty_static_initialize(rc::Cpu& c) { return civ3::direct<civ3::crt::atexit>(c, civ3::code_of<&civ3::ui::mp_empty_static_destroy>()); }
+uint32_t civ3::ui::mp_empty_static_initialize(rc::Cpu&) { return platform::lifetime::on_exit(&civ3::ui::mp_empty_static_destroy); }
 void civ3::ui::mp_empty_static_destroy(rc::Cpu&) {}
 
 // The players' records' static constructor: the 33 records constructed,
@@ -306,7 +307,7 @@ void civ3::ui::mp_empty_static_destroy(rc::Cpu&) {}
 uint32_t civ3::ui::mp_player_records_static_initialize(rc::Cpu& c) {
 	direct<crt::eh_vector_constructor_iterator>(c, mp_player::record(c, 0).ptr(), mp_player::size, mp_player::count,
 	                                            ::civ3::code_of<&::civ3::ui::mp_player_record_construct>(), record_destruct);
-	return civ3::direct<civ3::crt::atexit>(c, civ3::code_of<&civ3::ui::mp_player_records_static_destroy>());
+	return platform::lifetime::on_exit(&civ3::ui::mp_player_records_static_destroy);
 }
 
 void civ3::ui::mp_player_records_static_destroy(rc::Cpu& c) {

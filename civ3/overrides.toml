@@ -4765,12 +4765,6 @@ level = "native"
 
 # The exit tables are only the original's: the native process keeps the
 # game's static lifetimes on the host's (platform/lifetime.h).
-[atexit]
-address = 0x0064a46e
-platform = true
-needed_by = { platform = "host static lifetimes (platform/lifetime.h): native startup keeps no exit table of the C runtime's" }
-level = "native"
-
 [exit]
 address = 0x0064a10e
 noreturn = true
@@ -18050,21 +18044,6 @@ level = "native"
 # No parser checks their formats, so MSVC conversions cannot be excluded by
 # the installed files. Fixed formats in native callers use the host library
 # (civ3/crt/format.h).
-
-[sprintf]
-address = 0x0064a531
-args = ["buffer:0x400", "printf-format", "printf-varargs"]
-globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
-needed_by = ["fighter_fight", "mp_waiting_draw"]
-level = "native"
-
-[_output]
-address = 0x0064f8f6
-args = ["stream", "printf-format", "printf-va-list"]
-globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image", _cflush = "span:0,2387", __badioinfo = "image" }
-thread = { 8 = "int32", 0xc = "int32" }
-needed_by = ["sprintf"]
-level = "native"
 
 # The conversions that _cfltcvt_init puts in _cfltcvt_tab, which the
 # original _output and scanf's float conversion call through it (the
@@ -38872,14 +38851,6 @@ level = "native"
 # The image initializes remarks_on to 1 and remark_parse_command_line writes 1
 # (0x0058a981); both reachable callers (remark_groups_initialize at 0x0058a8df
 # and remark_group_add at 0x0058ab44) pass level 1 and str_adding_remark_group.
-[remark]
-address = 0x0058a900
-args = ["only-of:1", "remark-add-format", "remark-add-index", "remark-add-name"]
-globals = { remarks_on = "only-of:1", remark_group_count = "remark-groups", remark_groups_enabled = "remark-enabled-lo", "remark_groups_enabled+4" = "remark-enabled-hi", remark_output = "callback:cdecl2", str_adding_remark_group = "image", str_remark_group_not_found = "image", str_newline = "image", _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
-evidence = { s0 = [0x0058a8df, 0x0058ab44], "g:remarks_on" = [0x0058a981] }
-returns = "none"
-level = "native"
-
 # Both callers (remark_groups_initialize at 0x0058a8be..0x0058a8c4 and
 # remark_group_add at 0x0058ab1b..0x0058ab25) zero remark_groups_enabled before
 # calling remark_parse_command_line.
@@ -38889,12 +38860,6 @@ args = ["remark-command-line"]
 globals = { remark_group_count = "remark-groups", remark_groups_enabled = "only-of:0", "remark_groups_enabled+4" = "only-of:0" }
 evidence = { "g:remark_groups_enabled" = [0x0058a8be, 0x0058ab1b], "g:remark_groups_enabled+4" = [0x0058a8c4, 0x0058ab25] }
 returns = "none"
-level = "native"
-
-[remark_output_format]
-address = 0x0058a820
-args = ["printf-format", "printf-varargs"]
-globals = { remark_output = "callback:cdecl2", _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
 level = "native"
 
 # The interface's (civ3/ui/screen_statics.cpp).
@@ -43965,12 +43930,4 @@ address = 0x0049bd20
 args = ["voice-peer"]
 globals = { voice_ready = "only-of:0" }
 evidence = { "g:voice_ready" = [0x0049c14f, 0x0049c454, 0x0049c2e8] }
-level = "native"
-
-# What the layer calls of others' code: the remarks' printer (#432).
-[remark_print]
-address = 0x0058ab60
-args = ["remark-call-group", "remark-call-level", "remark-call-format", "remark-call-arg0", "remark-call-arg1"]
-globals = { remark_group_count = "remark-groups", remark_groups_enabled = "remark-enabled-lo", "remark_groups_enabled+4" = "remark-enabled-hi", remark_output = "callback:cdecl2", str_adding_remark_group = "image", str_remark_group_not_found = "image", str_newline = "image", _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
-returns = "al"
 level = "native"

@@ -1,5 +1,6 @@
 // The city governor's dialog (civ3/include/civ3/ui/governor.h).
 
+#include "platform/lifetime.h"
 #include "civ3/ui/animator.h"
 #include "civ3/ui/native/ui_styles.h"
 #include "civ3/engine/files.h"
@@ -242,8 +243,10 @@ void governor_setup(rc::Cpu& c, Governor self) {
 	// The text reader and the surface the background is read into, where
 	// the original's frame has them; the calls go below them.
 	constexpr uint32_t depth = 0x50c;
-	const TextReader reader = Frame(c).local<TextReader>(0x4e0);
-	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	direct_at<engine::surface_construct>(c, depth, surface);
 	direct_at<engine::text_reader_construct>(c, depth, reader);
 	self.open_picker() = -1;
@@ -620,7 +623,7 @@ CIV3_ADAPTER(governor_base_delete, civ3::ui::governor_base_delete);
 // of initialisers), and its destructor registered.
 uint32_t civ3::ui::governor_static_initialize(rc::Cpu& c) {
 	civ3::direct<civ3::ui::governor_construct>(c, civ3::net::screens::governor(c));
-	return civ3::direct<civ3::crt::atexit>(c, civ3::Code<void()>(civ3::code_of<&civ3::ui::governor_static_destroy>()));
+	return platform::lifetime::on_exit(&civ3::ui::governor_static_destroy);
 }
 CIV3_ADAPTER(governor_static_initialize, civ3::ui::governor_static_initialize);
 

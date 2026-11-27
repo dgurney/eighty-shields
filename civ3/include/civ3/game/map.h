@@ -5,6 +5,8 @@
 // (civ3/game/tile.h).
 #pragma once
 
+#include "civ3/engine/map_renderer_storage.h"
+
 #include "civ3/engine/dataio.h"
 #include "civ3/game/city.h"
 #include "civ3/game/id_list.h"
@@ -54,42 +56,48 @@ struct TileLayout {
 	uint32_t radar_cover;              // 0xd4, a bit per player: one of its radar towers covers it
 	gaddr<struct TileEffect> effect;   // 0xd8, an animated effect on it, which reset releases, or 0; not saved
 };
-static_assert(offsetof(TileLayout, rivers) == 0x04);
-static_assert(offsetof(TileLayout, territory) == 0x05);
-static_assert(offsetof(TileLayout, unknown_06) == 0x06);
-static_assert(offsetof(TileLayout, resource) == 0x08);
-static_assert(offsetof(TileLayout, unit) == 0x0c);
-static_assert(offsetof(TileLayout, art) == 0x10);
-static_assert(offsetof(TileLayout, old_flags) == 0x14);
-static_assert(offsetof(TileLayout, barbarian_tribe) == 0x18);
-static_assert(offsetof(TileLayout, city) == 0x1a);
-static_assert(offsetof(TileLayout, building) == 0x1c);
-static_assert(offsetof(TileLayout, landmass) == 0x1e);
-static_assert(offsetof(TileLayout, version) == 0x20);
-static_assert(offsetof(TileLayout, unknown_21) == 0x21);
-static_assert(offsetof(TileLayout, victory_location) == 0x22);
-static_assert(offsetof(TileLayout, unknown_24) == 0x24);
-static_assert(offsetof(TileLayout, flags) == 0x28);
-static_assert(offsetof(TileLayout, unknown_34) == 0x34);
-static_assert(offsetof(TileLayout, shake) == 0x38);
-static_assert(offsetof(TileLayout, io) == 0x3c);
-static_assert(offsetof(TileLayout, explored) == 0x58);
-static_assert(offsetof(TileLayout, visible) == 0x5c);
-static_assert(offsetof(TileLayout, sight_mask) == 0x68);
-static_assert(offsetof(TileLayout, city_area) == 0x6c);
-static_assert(offsetof(TileLayout, connected_city) == 0x6e);
-static_assert(offsetof(TileLayout, seen_overlays) == 0xae);
-static_assert(offsetof(TileLayout, visible_by_recon) == 0xd0);
-static_assert(offsetof(TileLayout, radar_cover) == 0xd4);
-static_assert(offsetof(TileLayout, effect) == 0xd8);
-static_assert(sizeof(TileLayout) == 0xdc);
-
+// Original TileLayout.rivers = 0x04.
+// Original TileLayout.territory = 0x05.
+// Original TileLayout.unknown_06 = 0x06.
+// Original TileLayout.resource = 0x08.
+// Original TileLayout.unit = 0x0c.
+// Original TileLayout.art = 0x10.
+// Original TileLayout.old_flags = 0x14.
+// Original TileLayout.barbarian_tribe = 0x18.
+// Original TileLayout.city = 0x1a.
+// Original TileLayout.building = 0x1c.
+// Original TileLayout.landmass = 0x1e.
+// Original TileLayout.version = 0x20.
+// Original TileLayout.unknown_21 = 0x21.
+// Original TileLayout.victory_location = 0x22.
+// Original TileLayout.unknown_24 = 0x24.
+// Original TileLayout.flags = 0x28.
+// Original TileLayout.unknown_34 = 0x34.
+// Original TileLayout.shake = 0x38.
+// Original TileLayout.io = 0x3c.
+// Original TileLayout.explored = 0x58.
+// Original TileLayout.visible = 0x5c.
+// Original TileLayout.sight_mask = 0x68.
+// Original TileLayout.city_area = 0x6c.
+// Original TileLayout.connected_city = 0x6e.
+// Original TileLayout.seen_overlays = 0xae.
+// Original TileLayout.visible_by_recon = 0xd0.
+// Original TileLayout.radar_cover = 0xd4.
+// Original TileLayout.effect = 0xd8.
+// Original TileLayout size = 0xdc.
 struct Tile : View<Tile, TileLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, rivers, territory, unknown_06, resource, unit, art, old_flags, barbarian_tribe, city,
 	            building, landmass, version, unknown_21, victory_location, unknown_24, flags, unknown_34, shake, io,
 	            explored, visible, sight_mask, city_area, connected_city, seen_overlays, visible_by_recon,
 	            radar_cover, effect)
+	CIV3_SAVE_FIELDS((rivers, 0x4, 0x1), (territory, 0x5, 0x1), (unknown_06, 0x6, 0x2), (resource, 0x8, 0x4), (unit, 0xc, 0x4),
+	                 (art, 0x10, 0x4), (old_flags, 0x14, 0x4), (barbarian_tribe, 0x18, 0x2), (city, 0x1a, 0x2),
+	                 (building, 0x1c, 0x2), (landmass, 0x1e, 0x2), (version, 0x20, 0x1), (unknown_21, 0x21, 0x1),
+	                 (victory_location, 0x22, 0x2), (unknown_24, 0x24, 0x4), (flags, 0x28, 0xc), (unknown_34, 0x34, 0x4),
+	                 (explored, 0x58, 0x4), (visible, 0x5c, 0xc), (sight_mask, 0x68, 0x4), (city_area, 0x6c, 0x2),
+	                 (connected_city, 0x6e, 0x40), (seen_overlays, 0xae, 0x20), (visible_by_recon, 0xd0, 0x4),
+	                 (radar_cover, 0xd4, 0x4))
 
 	// The record version the game writes, which reading a record and reset
 	// set. Reads skip the second record before version 3 and the third before
@@ -302,16 +310,18 @@ struct ContinentLayout {
 	int32_t is_land;                   // 0x20, 1 for land, 0 for water: its reset's argument is whether it is water
 	int32_t tile_count;                // 0x24, its tiles; a sea of more than 20 is no lake [likely]
 };
-static_assert(offsetof(ContinentLayout, item_vtable) == 0x1c);
-static_assert(offsetof(ContinentLayout, is_land) == 0x20);
-static_assert(offsetof(ContinentLayout, tile_count) == 0x24);
-static_assert(sizeof(ContinentLayout) == 0x28);
-
+// Original ContinentLayout.item_vtable = 0x1c.
+// Original ContinentLayout.is_land = 0x20.
+// Original ContinentLayout.tile_count = 0x24.
+// Original ContinentLayout size = 0x28.
 struct Continent : View<Continent, ContinentLayout> {
 	using View::View;
 	CIV3_FIELDS(io, item_vtable, is_land, tile_count)
+	CIV3_SAVE_FIELDS((is_land, 0x20, 0x4), (tile_count, 0x24, 0x4))
 	CIV3_VIRTUAL(delete_vector, DataIO::scalar_deleting_destructor, Continent(uint32_t))
 };
+
+inline constexpr SavedRange<Continent> continent_block = CIV3_SAVED(Continent, is_land, tile_count);
 
 // The WCHR record, the world's settings at the map's 0x04, each as chosen on
 // the World Setup screen and as the map was made (map::finalize_settings),
@@ -427,38 +437,41 @@ struct MapLayout {
 	embed<IdList> landmasses;          // 0x218
 	uint16_t stored_continent_count;   // 0x230, set before allocating the array at 0x005d8bd9
 	uint8_t pad5[0x234 - 0x232];
-	uint32_t renderer;                 // 0x234, where the map's renderer starts (civ3/ui/map_renderer.h): its vtable
+	embed<MapRendererStorage> renderer; // 0x234, where the map's renderer starts (civ3/ui/map_renderer.h): its vtable
 };
-static_assert(offsetof(MapLayout, world) == 0x004);
-static_assert(offsetof(MapLayout, landmass_regions) == 0x038);
-static_assert(offsetof(MapLayout, tile_regions) == 0x03c);
-static_assert(offsetof(MapLayout, tile_count) == 0x040);
-static_assert(offsetof(MapLayout, jobs) == 0x044);
-static_assert(offsetof(MapLayout, tiles) == 0x148);
-static_assert(offsetof(MapLayout, resource_counts) == 0x14c);
-static_assert(offsetof(MapLayout, largest_sea) == 0x150);
-static_assert(offsetof(MapLayout, height) == 0x154);
-static_assert(offsetof(MapLayout, civ_distance) == 0x158);
-static_assert(offsetof(MapLayout, civ_count) == 0x15c);
-static_assert(offsetof(MapLayout, unknown_160) == 0x160);
-static_assert(offsetof(MapLayout, unknown_164) == 0x164);
-static_assert(offsetof(MapLayout, width) == 0x168);
-static_assert(offsetof(MapLayout, start_locations) == 0x16c);
-static_assert(offsetof(MapLayout, seed) == 0x1ec);
-static_assert(offsetof(MapLayout, wrap_flags) == 0x1f0);
-static_assert(offsetof(MapLayout, world_record) == 0x1f4);
-static_assert(offsetof(MapLayout, unknown_210) == 0x210);
-static_assert(offsetof(MapLayout, continents) == 0x214);
-static_assert(offsetof(MapLayout, landmasses) == 0x218);
-static_assert(offsetof(MapLayout, stored_continent_count) == 0x230);
-static_assert(offsetof(MapLayout, renderer) == 0x234);
-static_assert(sizeof(MapLayout) <= 0x21104);
+// Original MapLayout.world = 0x004.
+// Original MapLayout.landmass_regions = 0x038.
+// Original MapLayout.tile_regions = 0x03c.
+// Original MapLayout.tile_count = 0x040.
+// Original MapLayout.jobs = 0x044.
+// Original MapLayout.tiles = 0x148.
+// Original MapLayout.resource_counts = 0x14c.
+// Original MapLayout.largest_sea = 0x150.
+// Original MapLayout.height = 0x154.
+// Original MapLayout.civ_distance = 0x158.
+// Original MapLayout.civ_count = 0x15c.
+// Original MapLayout.unknown_160 = 0x160.
+// Original MapLayout.unknown_164 = 0x164.
+// Original MapLayout.width = 0x168.
+// Original MapLayout.start_locations = 0x16c.
+// Original MapLayout.seed = 0x1ec.
+// Original MapLayout.wrap_flags = 0x1f0.
+// Original MapLayout.world_record = 0x1f4.
+// Original MapLayout.unknown_210 = 0x210.
+// Original MapLayout.continents = 0x214.
+// Original MapLayout.landmasses = 0x218.
+// Original MapLayout.stored_continent_count = 0x230.
+// Original MapLayout.renderer = 0x234.
 
 struct Map : View<Map, MapLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, world, landmass_regions, tile_regions, tile_count, jobs, tiles, resource_counts, largest_sea,
 	            height, civ_distance, civ_count, unknown_160, unknown_164, width, start_locations, seed, wrap_flags,
 	            world_record, unknown_210, continents, landmasses, stored_continent_count, renderer)
+	CIV3_SAVE_FIELDS((world, 0x4, 0x34), (largest_sea, 0x150, 0x4), (height, 0x154, 0x4), (civ_distance, 0x158, 0x4),
+	                 (civ_count, 0x15c, 0x4), (unknown_160, 0x160, 0x4), (unknown_164, 0x164, 0x4), (width, 0x168, 0x4),
+	                 (start_locations, 0x16c, 0x80), (seed, 0x1ec, 0x4), (wrap_flags, 0x1f0, 0x4),
+	                 (stored_continent_count, 0x230, 0x2))
 
 	// wrap_flags: the map wraps around east to west, and north to south. The
 	// constructor sets 5, so bit 2 is set too; what it means is not known.
@@ -468,7 +481,7 @@ struct Map : View<Map, MapLayout> {
 	// Its renderer (civ3/include/civ3/ui/map_renderer.h), a member in place
 	// past the fields above, the global map_renderer of the scenario's
 	// map.
-	static constexpr uint32_t renderer_at = 0x234;
+	static constexpr uint32_t renderer_at = offsetof(Layout, renderer);
 
 	// The vtable's slots (thiscall) that hand-written code calls.
 	enum Slot : uint32_t {

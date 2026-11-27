@@ -167,7 +167,11 @@ namespace civ3::cities {
 // city, and at -0x10 and -0x14 for those around the others.
 void raze(rc::Cpu& c, City city, int32_t player, bool ending) {
 	constexpr uint32_t depth = 0x28;
-	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(0x28), dy = civ3::Frame(c).local<int32_t>(0x24), other_dx = civ3::Frame(c).local<int32_t>(0x10), other_dy = civ3::Frame(c).local<int32_t>(0x14);
+	civ3::storage_t<int32_t> other_dy_storage{};
+	civ3::storage_t<int32_t> other_dx_storage{};
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage), other_dx = civ3::local_view<int32_t>(other_dx_storage), other_dy = civ3::local_view<int32_t>(other_dy_storage);
 	const int32_t level = city.culture_level();
 	const int32_t id = city.id();
 	const int32_t x = city.x(), y = city.y();
@@ -317,7 +321,11 @@ void raze(rc::Cpu& c, City city, int32_t player, bool ending) {
 // city's own at -8 and -4.
 int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bool count_nationals) {
 	constexpr uint32_t depth = 0x14;
-	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(0x14), dy = civ3::Frame(c).local<int32_t>(0x10), own_dx = civ3::Frame(c).local<int32_t>(8), own_dy = civ3::Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> own_dy_storage{};
+	civ3::storage_t<int32_t> own_dx_storage{};
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage), own_dx = civ3::local_view<int32_t>(own_dx_storage), own_dy = civ3::local_view<int32_t>(own_dy_storage);
 	if (count <= 0) return 0;
 	int32_t removed = 0;
 	const IdList zs = city.citizens();
@@ -426,7 +434,9 @@ int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bo
 // unset, the argument slot of `set_status`: its whole dword.
 void sell_improvement(rc::Cpu& c, City city, int32_t building_id, uint32_t set_status) {
 	constexpr uint32_t depth = 8;
-	const auto type_at = Frame(c).local<int32_t>(4), id_at = Frame(c).local<int32_t>(8);
+	civ3::storage_t<int32_t> id_at_storage{};
+	civ3::storage_t<int32_t> type_at_storage{};
+	const auto type_at = civ3::local_view<int32_t>(type_at_storage), id_at = civ3::local_view<int32_t>(id_at_storage);
 	const auto owner = [&] { return player_of(c, city.owner()); };
 	const auto cost = [&](int32_t b) {
 		return civ3::direct_at<civ3::players::improvement_cost>(c, depth,
@@ -504,9 +514,10 @@ void set_shields(rc::Cpu& c, City city, int32_t shields) {
 // on a game popup on the frame, or the other players in a network game.
 // False where none goes.
 bool destroy_building(rc::Cpu& c, City city, int32_t player) {
-	constexpr uint32_t depth = 0x26d8, popup_at = 0x26c0;
+	constexpr uint32_t depth = 0x26d8;
 	constexpr uint32_t mp_request_sale = 0x20;
-	const GamePopup local_popup = Frame(c).local<GamePopup>(popup_at);
+	civ3::storage_t<GamePopup> local_popup_storage{};
+	const GamePopup local_popup = civ3::local_view<GamePopup>(local_popup_storage);
 	const Popup popup = local_popup.as<Popup>();
 	const auto building = [&](int32_t b) { return civ3::the_scenario(c).buildings()[u32(b)]; };
 	const auto lost = [&](int32_t b) {

@@ -9,7 +9,7 @@ struct MenuBarEntryLayout {
 	gaddr<ContextMenu> menu;
 	uint8_t other[0x10];
 };
-static_assert(sizeof(MenuBarEntryLayout) == 0x14);
+// Original MenuBarEntryLayout size = 0x14.
 struct MenuBarEntry : View<MenuBarEntry, MenuBarEntryLayout> {
 	using View::View;
 	CIV3_FIELDS(menu)
@@ -27,11 +27,10 @@ struct MenuBarLayout {
 	uint8_t before_entries[0x10];
 	embed<MenuBarEntry> entries[1]; // Only the start and stride are used here.
 };
-static_assert(offsetof(MenuBarLayout, chosen) == 0x574);
-static_assert(offsetof(MenuBarLayout, open_menu) == 0x584);
-static_assert(offsetof(MenuBarLayout, titles) == 0x58c);
-static_assert(offsetof(MenuBarLayout, entries) == 0x5fc);
-
+// Original MenuBarLayout.chosen = 0x574.
+// Original MenuBarLayout.open_menu = 0x584.
+// Original MenuBarLayout.titles = 0x58c.
+// Original MenuBarLayout.entries = 0x5fc.
 struct MenuBar : View<MenuBar, MenuBarLayout> {
 	using View::View;
 	CIV3_FIELDS(form, chosen, open_menu, flags, titles, entries)

@@ -6,14 +6,9 @@
 #include "civ3/engine/snippets.h"
 #include "civ3/guest/override.h"
 
-uint32_t civ3::engine::text_list_fill_item(rc::Cpu& c, const civ3::TextListStaging list, const civ3::TextListItem item) {
-	item.key() = list.key().get();
-	// The key may be on the adder's stack: the choice grid's picture or name
-	// (text lists are the grid's alone: only choice_grid_construct names
-	// their vtable), which its drawing reads in the show of the popup that
-	// added it, and which its reset frees with the item before the next adds.
-	civ3::frame_pointer_left(c, item.key().ptr());
-	const civ3::Bytes source(c, list.text().get());
+uint32_t civ3::engine::text_list_fill_item(rc::Cpu& c, const civ3::NameList list, const civ3::PictureItem item) {
+	item.picture() = list.name().get().as<civ3::Sprite>();
+	const civ3::Bytes source(c, list.unknown_20().get().pointer<const char>());
 	if (!source) item.text() = nullptr;
 	else {
 		const uint32_t length = static_cast<uint32_t>(source.str().size()) + 1;
@@ -26,11 +21,11 @@ uint32_t civ3::engine::text_list_fill_item(rc::Cpu& c, const civ3::TextListStagi
 		destination.at<uint8_t>(0) = 0;
 		destination.copy_forward(c, source, length);
 	}
-	item.kind() = list.kind().get();
+	item.kind() = list.tag().get();
 	return 0;
 }
 CIV3_ADAPTER(text_list_fill_item, civ3::engine::text_list_fill_item);
-uint32_t civ3::engine::text_list_free_item(rc::Cpu& c, civ3::TextListStaging list, civ3::TextListItem item) {
+uint32_t civ3::engine::text_list_free_item(rc::Cpu& c, civ3::NameList list, civ3::PictureItem item) {
 	if (!list.arena()) {
 		const civ3::gaddr<void> text = item.text();
 		if (text) civ3::direct<civ3::crt::free>(c, text);

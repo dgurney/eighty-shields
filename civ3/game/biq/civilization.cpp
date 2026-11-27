@@ -21,6 +21,7 @@ using civ3::Scenario;
 using civ3::biq::Civilization;
 using rc::Cpu;
 
+constexpr uint32_t array_header = std::max(alignof(civ3::biq::CivilizationLayout), sizeof(uint32_t));
 constexpr uint32_t record_size = sizeof(civ3::biq::CivilizationLayout);
 constexpr uint32_t animation_size = 260;
 
@@ -57,16 +58,13 @@ uint32_t set_list(Cpu& c, NameList<T> list, uint32_t count, bool allocate) {
 	list.borrowed = 0;
 	// operator new's result, the names' block, which the original leaves in
 	// eax.
-	return civ3::previous_result(c);
+	return 0u;
 }
 
-// The reader keeps the first two counts in the file argument's slot too.
 template <class T>
-void read_list_count(Cpu& c, civ3::biq::RecordReader& reader, NameList<T> list,
-                     civ3::gaddr<uint32_t> saved_count) {
+void read_list_count(Cpu& c, civ3::biq::RecordReader& reader, NameList<T> list) {
 	reader.read(list.count.ptr(), 4);
 	const uint32_t count = static_cast<uint32_t>(list.count.get());
-	if (saved_count) civ3::deref(c, saved_count) = count;
 	set_list(c, list, count, true);
 }
 
@@ -197,13 +195,11 @@ CIV3_ADAPTER(biq_civilization_set_scientific_leaders, civ3::game::biq_civilizati
 // flavours were in bits 8 to 14 of the traits), and the rest skipped. A
 // format that is not read is 0. Returns fseek's result.
 int32_t civ3::biq::civilization::read(rc::Cpu& c, Civilization r, gaddr<CrtFile> file) {
-	Local<uint32_t> arg = Frame(c).arg<uint32_t>(0);
 	civ3::biq::RecordReader f(c, file, r.unread().ptr());
 	f.read_length();
-	// The original keeps the first lists' counts in its argument's slot.
-	if (f.left() >= 4) read_list_count(c, f, city_names(r), arg.ptr());
+	if (f.left() >= 4) read_list_count(c, f, city_names(r));
 	read_list(f, city_names(r));
-	if (f.left() >= 4) read_list_count(c, f, military_leaders(r), arg.ptr());
+	if (f.left() >= 4) read_list_count(c, f, military_leaders(r));
 	read_list(f, military_leaders(r));
 	f.field(r.leader_name().ptr(), 0x20);
 	f.field(r.leader_title().ptr(), 0x18);
@@ -219,12 +215,10 @@ int32_t civ3::biq::civilization::read(rc::Cpu& c, Civilization r, gaddr<CrtFile>
 	const bool format = f.field(r.traits().ptr(), 4) && f.field(r.governor_settings().ptr(), 4) &&
 		f.field(r.build_never().ptr(), 4) && f.field(r.build_often().ptr(), 4) && f.field(r.plurality().ptr(), 4) &&
 		f.field(r.king_unit().ptr(), 4) && f.field(r.flavours().ptr(), 4) && f.left() >= 4;
-	// The original leaves the format's address in the slot.
-	Frame(c).arg<gaddr<int32_t>>(0) = r.format().ptr();
 	if (format) f.read(r.format().ptr(), 4);
 	else r.format() = 0;
 	if (f.field(r.diplomacy_text().ptr(), 4) && f.left() >= 4)
-		read_list_count(c, f, scientific_leaders(r), {});
+		read_list_count(c, f, scientific_leaders(r));
 	read_list(f, scientific_leaders(r));
 	if (r.format() == 0) {
 		const uint32_t traits = r.traits();
@@ -261,7 +255,6 @@ civ3::biq::Civilization civ3::game::biq_civilization_assign(rc::Cpu& c, civ3::bi
 		r.forward_animations()[k] = civ3::bytes_of(src.forward_animations()[k]).str();
 		r.reverse_animations()[k] = civ3::bytes_of(src.reverse_animations()[k]).str();
 	}
-	Frame(c).arg<gaddr<char>>(0) = src.reverse_animations()[3].ptr() + static_cast<int32_t>(animation_size);
 	r.culture_group() = src.culture_group().get();
 	r.leader_gender() = src.leader_gender().get();
 	r.gender() = src.gender().get();
@@ -308,10 +301,13 @@ void civ3::biq::read_civilizations(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) 
 	// The local record, the tag and the count, which fread fills, are in the
 	// frame, and the calls are below them.
 	constexpr uint32_t depth = 0x98c;
-	const Frame frame(c);
-	const Civilization temp = frame.local<Civilization>(0x980);
-	const Local<uint32_t> tag = frame.local<uint32_t>(0x988);
-	const Local<int32_t> count_slot = frame.local<int32_t>(depth);
+
+	civ3::storage_t<Civilization> temp_storage{};
+	const Civilization temp = civ3::local_view<Civilization>(temp_storage);
+	civ3::storage_t<uint32_t> tag_storage{};
+	const Local<uint32_t> tag = civ3::local_view<uint32_t>(tag_storage);
+	civ3::storage_t<int32_t> count_slot_storage{};
+	const Local<int32_t> count_slot = civ3::local_view<int32_t>(count_slot_storage);
 	civ3::direct_at<civ3::game::biq_civilization_base_construct>(c, depth, temp);
 	direct_at<crt::fread>(c, depth, tag.ptr(), 4u, 1u, file);
 	direct_at<crt::fread>(c, depth, count_slot.ptr(), 4u, 1u, file);
@@ -320,18 +316,18 @@ void civ3::biq::read_civilizations(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) 
 	// The resize, inline.
 	if (const gaddr<uint8_t> array = s.civilizations().get().as<uint8_t>()) {
 		direct_at<crt::eh_vector_destructor_iterator>(c, depth, array, record_size,
-		                                              deref(c, (array - 4).as<uint32_t>()).get(),
+		                                              deref(c, (array - array_header).as<uint32_t>()).get(),
 		                                              civ3::code_of<&civ3::game::biq_civilization_destruct>());
-		direct_at<crt::operator_delete>(c, depth, array - 4);
+		direct_at<crt::operator_delete>(c, depth, array - array_header);
 	}
 	s.civilizations() = nullptr;
 	if (n > 0) {
-		const uint32_t size = static_cast<uint32_t>(n) * record_size + 4;
+		const uint32_t size = static_cast<uint32_t>(n) * record_size + array_header;
 		const gaddr<uint8_t> block = direct_at<crt::operator_new>(c, depth, size).as<uint8_t>();
 		gaddr<uint8_t> array = nullptr;
 		if (block) {
 			deref(c, block.as<int32_t>()) = n;
-			array = block + 4;
+			array = block + array_header;
 			direct_at<crt::eh_vector_constructor_iterator>(c, depth, array, record_size, n,
 			                                               civ3::code_of<&civ3::game::biq_civilization_construct>(),
 			                                               civ3::code_of<&civ3::game::biq_civilization_destruct>());

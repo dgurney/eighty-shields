@@ -118,7 +118,7 @@ uint32_t civ3::engine::window_create_base(rc::Cpu& c, Window w, int32_t x, int32
 	} else {
 		if (root_window_count(c) == max_roots) {
 			direct<window_reset>(c, w);
-			platform::dialog::message(c, 0, civ3::to_platform(::source_literals::str_too_many_parents.ptr()), civ3::to_platform(::source_literals::str_increase_max_parents.ptr()), 0);
+			platform::dialog::message(c, 0, civ3::host_text(c, ::source_literals::str_too_many_parents.ptr()), civ3::host_text(c, ::source_literals::str_increase_max_parents.ptr()), 0);
 			civ3::direct<civ3::crt::exit>(c, 4);
 		}
 		civ3::direct<civ3::engine::window_register_root>(c, w);
@@ -214,6 +214,8 @@ uint32_t civ3::engine::window_create_base(rc::Cpu& c, Window w, int32_t x, int32
 uint32_t civ3::engine::window_create(rc::Cpu& c, Form form, int32_t x, int32_t y, int32_t width, int32_t height,
                                      gaddr<const char> title, uint32_t flags, Window parent, Window refreshed,
                                      WindowFrameMetrics frame) {
+	int32_t height_slot_storage = height;
+	int32_t width_slot_storage = width;
 	civ3::direct<civ3::engine::form_reset>(c, form);
 	if (flags & 0x30000000) {
 		// The defaults' order: the title's corners and edge, the bottom's,
@@ -227,8 +229,8 @@ uint32_t civ3::engine::window_create(rc::Cpu& c, Form form, int32_t x, int32_t y
 	                                                          title, flags, parent, refreshed, frame))
 		return error;
 	civ3::direct<civ3::engine::form_measure_frame>(c, form);
-	const Frame arguments(c);
-	Local<int32_t> ws = arguments.arg<int32_t>(2), hs = arguments.arg<int32_t>(3);
+
+	Local<int32_t> ws = civ3::local_view<int32_t>(width_slot_storage), hs = civ3::local_view<int32_t>(height_slot_storage);
 	if (!(flags & 0x800)) {
 		direct<window_inner_size>(c, form.window(), ws.ptr(), hs.ptr());
 	} else {

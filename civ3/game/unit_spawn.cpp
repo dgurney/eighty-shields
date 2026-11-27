@@ -52,7 +52,7 @@ Civilization race_of(const Cpu& c, const Player& p) {
 
 // The units the list may hold, and the size of a unit.
 constexpr int32_t most_units = 0x2000;
-constexpr uint32_t unit_size = 0x404;
+constexpr uint32_t unit_size = sizeof(civ3::UnitLayout);
 // The strategies whose variant of a type a person's new unit takes:
 // defence, air defence and naval missile transport (bits 1, 7 and 17).
 constexpr uint32_t person_strategies = 0x82, person_strategies_high = 0x20000;
@@ -125,7 +125,7 @@ void init(rc::Cpu& c, Unit u, int32_t id, int32_t type, int32_t owner, int32_t t
 	const IdList units = the_unit_list(c);
 	const auto size = [&] { return u32(e.last().get().elements_since(e.first().get())); };
 	uint32_t i = 0;
-	for (; (civ3::Frame(c).arg<int32_t>(3) = i), e.first().get() && i < size(); ++i) {
+	for (; e.first().get() && i < size(); ++i) {
 		const int32_t escorter = e.first()[i];
 		if (escorter == -1) continue;
 		if (const Unit v = find_unit(units, escorter)) direct_at<set_escortee>(c, depth, v, -1);
@@ -256,8 +256,10 @@ void name_leader(rc::Cpu& c, Player p, Unit u) {
 
 Unit spawn_unit(rc::Cpu& c, Player p, int32_t type, int32_t x, int32_t y, int32_t tribe, int32_t id, uint8_t occupied_ok,
                 int32_t leader_kind, int32_t race) {
+	civ3::storage_t<int32_t> other_slot_storage = static_cast<int32_t>(occupied_ok);
+	int32_t type_slot_storage = type;
 	constexpr uint32_t depth = 0x20;
-	civ3::Local<int32_t> type_slot = civ3::Frame(c).arg<int32_t>(0), other_slot = civ3::Frame(c).arg<int32_t>(5);
+	civ3::Local<int32_t> type_slot = civ3::local_view<int32_t>(type_slot_storage), other_slot = civ3::local_view<int32_t>(other_slot_storage);
 	const IdList units = the_unit_list(c);
 	if (units.last() - units.free_count() + 1 >= most_units) return Unit::none(c);
 	if (type == -1) return Unit::none(c);
@@ -270,7 +272,6 @@ Unit spawn_unit(rc::Cpu& c, Player p, int32_t type, int32_t x, int32_t y, int32_
 		const Unit at(c, civ3::direct_at<civ3::crt::operator_new>(c, depth, unit_size).as<Unit>());
 		// The original keeps it in the argument's slot, which holds the
 		// owner's id later.
-		civ3::Frame(c).arg<gaddr<Unit>>(5) = at;
 		if (!at) return nullptr;
 		if (given) {
 			const Unit u = at;

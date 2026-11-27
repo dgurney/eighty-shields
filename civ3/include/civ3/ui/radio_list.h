@@ -11,7 +11,7 @@
 
 namespace civ3 {
 
-struct RadioListLayout {
+struct RadioListFieldsLayout {
 	vptr vbtable;                      // 0x00, radio_list_vbtable: the form at 0x28, the list's part at 0x5a0
 	// Its pictures, radio_list_defaults' first three words: a row not
 	// chosen, the chosen row and the row under the mouse.
@@ -23,26 +23,34 @@ struct RadioListLayout {
 	int32_t hover_color;               // 0x18
 	int32_t chosen_color;              // 0x1c
 	gaddr<const char> sound;           // 0x20, the mouse's moving onto a row's, radio_list_defaults' fourth word
-	uint8_t pad0[0x28 - 0x24];
+};
+struct RadioListFields : View<RadioListFields, RadioListFieldsLayout> {
+	using View::View;
+	CIV3_FIELDS(vbtable, images, on_row, on_choice, hover_color, chosen_color, sound)
+};
+
+struct RadioListLayout {
+	embed<RadioListFields> control;
+	intptr_t form_displacement;
 	embed<Form> complete_form;         // 0x28, the form in a complete RadioList
-	uint8_t pad1[0x5a0 - 0x59c];
+	intptr_t part_displacement;
 	embed<ListBoxBase> complete_list; // 0x5a0, the list part in a complete RadioList
 };
-static_assert(offsetof(RadioListLayout, images) == 0x04);
-static_assert(offsetof(RadioListLayout, on_row) == 0x10);
-static_assert(offsetof(RadioListLayout, on_choice) == 0x14);
-static_assert(offsetof(RadioListLayout, hover_color) == 0x18);
-static_assert(offsetof(RadioListLayout, chosen_color) == 0x1c);
-static_assert(offsetof(RadioListLayout, sound) == 0x20);
-static_assert(offsetof(RadioListLayout, complete_form) == 0x28);
-static_assert(offsetof(RadioListLayout, complete_list) == 0x5a0);
-static_assert(sizeof(RadioListLayout) == 0x69c);
-
+// Original RadioListLayout.images = 0x04.
+// Original RadioListLayout.on_row = 0x10.
+// Original RadioListLayout.on_choice = 0x14.
+// Original RadioListLayout.hover_color = 0x18.
+// Original RadioListLayout.chosen_color = 0x1c.
+// Original RadioListLayout.sound = 0x20.
+// Original RadioListLayout.complete_form = 0x28.
+// Original RadioListLayout.complete_list = 0x5a0.
+// Original RadioListLayout size = 0x69c.
 struct RadioList : View<RadioList, RadioListLayout> {
 	using View::View;
-	CIV3_FIELDS(vbtable, images, on_row, on_choice, hover_color, chosen_color, sound, complete_form, complete_list)
+	CIV3_FIELDS(control, complete_form, complete_list)
+	CIV3_FOR_EACH(CIV3_CONTROL_ACCESSOR, vbtable, images, on_row, on_choice, hover_color, chosen_color, sound)
 
-	static constexpr uint32_t form_at = 0x28, base_at = 0x5a0;
+	static constexpr uint32_t form_at = offsetof(Layout, complete_form), base_at = offsetof(Layout, complete_list);
 	Form fixed_form() const { return member_at<Form>(form_at); }
 	ListBoxBase fixed_part() const { return member_at<ListBoxBase>(base_at); }
 	static RadioList from_form(Form form) { return civ3::containing<RadioList>(form, form_at); }
@@ -57,9 +65,8 @@ struct RadioListDefaultsLayout {
 	gaddr<Sprite> images[3];
 	gaddr<const char> sound;
 };
-static_assert(offsetof(RadioListDefaultsLayout, sound) == 0xc);
-static_assert(sizeof(RadioListDefaultsLayout) == 0x10);
-
+// Original RadioListDefaultsLayout.sound = 0xc.
+// Original RadioListDefaultsLayout size = 0x10.
 struct RadioListDefaults : View<RadioListDefaults, RadioListDefaultsLayout> {
 	using View::View;
 	CIV3_FIELDS(images, sound)

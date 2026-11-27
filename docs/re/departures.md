@@ -9,6 +9,7 @@ bug.
 
 | Case | When it happens | The rewrite takes | What differs |
 | --- | --- | --- | --- |
+| [Empty replay text](#empty-replay-text) | A loaded replay entry has an empty string and a nonzero saved address fragment | No text | The reloaded entry's text pointer |
 | [The captive's victory location](#the-captives-victory-location-291) | Reverse Capture the Flag, no path search ran in the call | No place | The unit's move |
 | [The naval transport's port search](#the-naval-transports-port-search) | A captive in a city, none of the transport's map scans ran | No tile | The port and the transport's move |
 | [The map's first region choice](#the-maps-first-region-choice) | The first choice has a neighbour off the map | No region | Tile regions, landmasses' region counts |
@@ -618,6 +619,11 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Known:** `city_do_production`: the states whose order's kind is 3 (its exact bytes at the
   city's 0x50) and whose run reaches 0x004b9a6e; the city's shields and the calls.
 
+On the native branch, `city_order_cost` (0x004acd70) also returns zero
+for these unknown kinds. Its original default returns the city address as
+the shield cost. A CITY record can supply this kind through the unchecked
+read at 0x004bbed0. The three kinds produced by the game keep their costs.
+
 ## An advisor's title past its local
 
 - **Where:** `game_popup_read_directive`, 0x0049f8e0, for a line of a popup's script that
@@ -1016,3 +1022,17 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Known:** none: in the tester `unit_set_state` is a model stub that writes the same
   fields (`goto_x`, `goto_y`, `path_length`, `job_progress`, `job`, `state = 0`) that
   `unit_init` already sets, so both sides end with identical memory.
+
+
+## Empty replay text
+
+A scenario can supply a wonder with an empty name. The building reader
+(0x005dff40) copies the name field from the BIQ. Adding that wonder to a city
+(0x004acf40) passes the field's address to the replay log. Replay add
+(0x0058b5d0) allocates one byte for the empty string. RPLE write (0x0058aca0)
+includes the low half of that allocation's address before the terminating NUL.
+
+On load, RPLE read (0x0058ad10) copies the address fragment into the fresh
+entry's null pointer and skips allocating a string when it sees the NUL.
+The native reader takes the empty string as no text. The native writer emits
+zero for the two address bytes, as it does for an entry with no text.

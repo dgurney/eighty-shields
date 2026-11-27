@@ -56,7 +56,7 @@ constexpr uint32_t bar_inside = ListBox::flag_40;
 // The window's flag under which the box's background is its parent's
 // surface (as its paint's).
 constexpr uint32_t parent_background = 0x80000;
-constexpr uint32_t row_rect_depth = 0x20, frame_rect_depth = 0x10, depth = row_rect_depth;
+constexpr uint32_t row_rect_depth = 0x20, depth = row_rect_depth;
 
 civ3::Surface surface_of(ListBox b) { return b.window().surface(); }
 
@@ -272,7 +272,8 @@ void civ3::ui::list_box_draw_row(rc::Cpu& c, ListBox b, int32_t row) {
 	const NameList rows = p.rows();
 	const civ3::Surface surface = surface_of(b);
 	if (row < 0) return;
-	const UiRect rect = civ3::Frame(c).local<UiRect>(row_rect_depth);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const int32_t pad = p.top_margin(), margin = p.margin();
 	rect.left() = margin;
 	rect.top() = pad;
@@ -349,7 +350,8 @@ void civ3::ui::list_box_draw_row(rc::Cpu& c, ListBox b, int32_t row) {
 			}
 		}
 		if (!drawn) {
-			const UiRect frame = civ3::Frame(c).local<UiRect>(frame_rect_depth);
+			civ3::storage_t<UiRect> frame_storage{};
+			const UiRect frame = civ3::local_view<UiRect>(frame_storage);
 			if (const civ3::JglSurface jgl = civ3::drawing_surface(c, form.surface()); jgl)
 				jgl.copy_bounds_at(c, depth, frame.as<civ3::Clip>());
 			for (int32_t k = 0; k < p.unknown_b8(); ++k) {

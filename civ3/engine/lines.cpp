@@ -11,19 +11,6 @@ using civ3::Surface;
 namespace graphics = platform::graphics;
 
 // PIXELFORMATDESCRIPTOR as filled by opengl_init (0x0062b1a0).
-struct PixelFormatDescriptorLayout {
-	uint16_t size, version;
-	uint32_t flags;
-	uint8_t pixel_type, color_bits;
-	uint8_t unused[30];
-};
-static_assert(offsetof(PixelFormatDescriptorLayout, color_bits) == 9);
-static_assert(sizeof(PixelFormatDescriptorLayout) == 40);
-struct PixelFormatDescriptor : civ3::View<PixelFormatDescriptor, PixelFormatDescriptorLayout> {
-	using View::View;
-	CIV3_FIELDS(size, version, flags, pixel_type, color_bits)
-};
-
 void color(rc::Cpu& c, LineRenderer line) {
 	graphics::color(c, line.rgba()[0], line.rgba()[1], line.rgba()[2], line.rgba()[3]);
 }
@@ -57,15 +44,8 @@ uint32_t civ3::engine::opengl_init(rc::Cpu& c, LineRenderer line, Surface surfac
 	if (!dc) return 2;
 	if (line.active()) civ3::direct<opengl_close>(c, line);
 	if (!surface.pixel_format_set()) {
-		const PixelFormatDescriptor descriptor = Frame(c).aligned_local<PixelFormatDescriptor>(0x2c, 8);
-		constexpr uint32_t size = sizeof(PixelFormatDescriptorLayout);
-		civ3::bytes_of(descriptor).fill(0, size);
-		descriptor.size() = size;
-		descriptor.version() = 1;
-		descriptor.flags() = 0x28;
-		descriptor.color_bits() = 16;
-		const uint32_t format = graphics::choose_pixel_format(c, dc, civ3::to_platform(descriptor));
-		if (!format || !graphics::set_pixel_format(c, dc, format, civ3::to_platform(descriptor))) return 2;
+		const uint32_t format = graphics::choose_pixel_format(c, dc);
+		if (!format || !graphics::set_pixel_format(c, dc, format)) return 2;
 		surface.pixel_format_set() = 1;
 	}
 	line.context() = graphics::create(c, dc);

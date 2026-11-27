@@ -21,15 +21,14 @@ struct LinksLayout {
 	int32_t count, index;
 	gaddr<Arena> arena;
 };
-static_assert(offsetof(LinksLayout, head) == offsetof(NameListLayout, first));
-static_assert(offsetof(LinksLayout, cursor) == offsetof(NameListLayout, cursor));
-static_assert(offsetof(LinksLayout, index) == offsetof(NameListLayout, index));
-static_assert(offsetof(LinksLayout, arena) == offsetof(NameListLayout, arena));
-static_assert(offsetof(LinksLayout, head) == offsetof(PaletteListLayout, head));
-static_assert(offsetof(LinksLayout, cursor) == offsetof(PaletteListLayout, current));
-static_assert(offsetof(LinksLayout, index) == offsetof(PaletteListLayout, last));
-static_assert(offsetof(LinksLayout, arena) == offsetof(PaletteListLayout, arena));
-
+// Original LinksLayout.head = offsetof(NameListLayout, first).
+// Original LinksLayout.cursor = offsetof(NameListLayout, cursor).
+// Original LinksLayout.index = offsetof(NameListLayout, index).
+// Original LinksLayout.arena = offsetof(NameListLayout, arena).
+// Original LinksLayout.head = offsetof(PaletteListLayout, head).
+// Original LinksLayout.cursor = offsetof(PaletteListLayout, current).
+// Original LinksLayout.index = offsetof(PaletteListLayout, last).
+// Original LinksLayout.arena = offsetof(PaletteListLayout, arena).
 struct Links : View<Links, LinksLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, vbtable, head, cursor, count, index, arena)

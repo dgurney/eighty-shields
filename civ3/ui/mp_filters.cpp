@@ -1,5 +1,6 @@
 // The lobby's filters (civ3/include/civ3/ui/mp_filters.h).
 
+#include "platform/lifetime.h"
 #include "civ3/ui/front_end.h"
 #include "civ3/engine/native/feedback.h"
 #include "civ3/engine/native/drawing.h"
@@ -167,7 +168,8 @@ void mp_filters_load_background(rc::Cpu& c, MpFilters self) {
 	// The surface the picture is read into, where the original's frame has
 	// it; the calls go below it.
 	constexpr uint32_t depth = 0x2cc;
-	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	const gaddr<char> path = direct_at<paths::scenario_resolve>(
 	    c, depth, civ3::the_scenario(c), ::source_literals::str_filters_background.ptr().as<const char>(), true);
@@ -393,7 +395,7 @@ MpFilters mp_filters_delete_from_surface(rc::Cpu& c, Surface surface, int32_t fl
 
 int32_t mp_filters_static_initialize(rc::Cpu& c) {
 	direct<mp_filters_construct>(c, ::civ3::the_mp_filters(c));
-	return civ3::direct<civ3::crt::atexit>(c, civ3::code_of<&civ3::ui::mp_filters_static_destroy>());
+	return platform::lifetime::on_exit(&civ3::ui::mp_filters_static_destroy);
 }
 
 void mp_filters_static_destroy(rc::Cpu& c) { direct<mp_filters_destruct>(c, ::civ3::the_mp_filters(c)); }

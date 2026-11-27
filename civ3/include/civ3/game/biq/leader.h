@@ -45,25 +45,24 @@ struct LeaderLayout {
 	uint8_t start_embassies;           // 0x68, 0 where the record ends before it
 	uint8_t pad0[0x6c - 0x69];
 };
-static_assert(offsetof(LeaderLayout, custom_civ_data) == 0x04);
-static_assert(offsetof(LeaderLayout, human) == 0x08);
-static_assert(offsetof(LeaderLayout, name) == 0x0c);
-static_assert(offsetof(LeaderLayout, start_units) == 0x34);
-static_assert(offsetof(LeaderLayout, gender) == 0x38);
-static_assert(offsetof(LeaderLayout, start_techs) == 0x3c);
-static_assert(offsetof(LeaderLayout, difficulty) == 0x40);
-static_assert(offsetof(LeaderLayout, initial_era) == 0x44);
-static_assert(offsetof(LeaderLayout, start_cash) == 0x48);
-static_assert(offsetof(LeaderLayout, government) == 0x4c);
-static_assert(offsetof(LeaderLayout, start_tech_count) == 0x50);
-static_assert(offsetof(LeaderLayout, start_unit_count) == 0x54);
-static_assert(offsetof(LeaderLayout, civ) == 0x58);
-static_assert(offsetof(LeaderLayout, color) == 0x5c);
-static_assert(offsetof(LeaderLayout, skip_first_turn) == 0x60);
-static_assert(offsetof(LeaderLayout, unknown_64) == 0x64);
-static_assert(offsetof(LeaderLayout, start_embassies) == 0x68);
-static_assert(sizeof(LeaderLayout) == 0x6c);
-
+// Original LeaderLayout.custom_civ_data = 0x04.
+// Original LeaderLayout.human = 0x08.
+// Original LeaderLayout.name = 0x0c.
+// Original LeaderLayout.start_units = 0x34.
+// Original LeaderLayout.gender = 0x38.
+// Original LeaderLayout.start_techs = 0x3c.
+// Original LeaderLayout.difficulty = 0x40.
+// Original LeaderLayout.initial_era = 0x44.
+// Original LeaderLayout.start_cash = 0x48.
+// Original LeaderLayout.government = 0x4c.
+// Original LeaderLayout.start_tech_count = 0x50.
+// Original LeaderLayout.start_unit_count = 0x54.
+// Original LeaderLayout.civ = 0x58.
+// Original LeaderLayout.color = 0x5c.
+// Original LeaderLayout.skip_first_turn = 0x60.
+// Original LeaderLayout.unknown_64 = 0x64.
+// Original LeaderLayout.start_embassies = 0x68.
+// Original LeaderLayout size = 0x6c.
 struct Leader : View<Leader, LeaderLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("LEAD");

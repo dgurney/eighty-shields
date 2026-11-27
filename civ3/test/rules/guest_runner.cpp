@@ -1,19 +1,8 @@
-// Guest-build runner for rule-logic unit tests (#460).
-//
-// Compiles in two modes from the same test sources:
-//   - rule_tests: links handwritten + generated_module, checks every case
-//     against committed expectations in civ3/test/rules/expected/<group>.txt.
-//   - rule_tests_reference (-DCIV3_RULE_TEST_REFERENCE): links
-//     generated_originals with NO hand-written game code; --record writes
-//     expected/<group>.txt strictly from the original binary's behaviour.
-//
-// Step 4 (#443) replaces only this runner with a native runner; the test
-// sources themselves (civ3/test/rules/*_test.cpp) stay unchanged.
-
+// Runs the hand-written rules against the original game's committed results.
+#include "platform/log.h"
+#include "platform/host/process.h"
 #include "civ3/test/rules/harness.h"
 
-#include "civ3_funcs.h"
-#include "jgl_funcs.h"
 
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/debug_trace.h"
@@ -29,7 +18,6 @@
 #include "civ3/game/start_up.h"
 #include "civ3/game/unit_state.h"
 #include "civ3/game/win_main.h"
-#include "civ3/guest/inspect.h"
 #include "civ3/guest/override.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/ui/map_view.h"
@@ -38,10 +26,7 @@
 #include "platform/host/config.h"
 #include "platform/host/guest.h"
 #include "platform/vfs.h"
-#include "rc/runtime.h"
-#ifndef CIV3_RULE_TEST_REFERENCE
 #include "game_start.h"
-#endif
 
 #include <SDL3/SDL.h>
 
@@ -69,7 +54,6 @@ CIV3_GLOBAL(text_palette, text_palette, civ3::gaddr<civ3::Palette>);
 CIV3_GLOBAL(static_palette, static_palette, civ3::Palette);
 CIV3_GLOBAL(color_key, color_key, uint32_t);
 
-constexpr uint32_t kMainGuestStack = 0x100000;
 
 std::vector<civ3::rule_test::TestEntry>& registry() {
 	static std::vector<civ3::rule_test::TestEntry> list;
@@ -148,48 +132,6 @@ ExpectedFile load_expected(const fs::path& file) {
 	return out;
 }
 
-void write_expected_atomic(const fs::path& file, const std::vector<std::pair<CaseKey, std::string>>& records) {
-	fs::create_directories(file.parent_path());
-	const fs::path tmp = file.string() + ".tmp";
-	{
-		std::ofstream out(tmp, std::ios::binary);
-		if (!out) throw std::runtime_error("cannot write " + tmp.string());
-		out << "# Recorded by rule_tests_reference from original Civ3Conquests.exe (GOG 1.22).\n";
-		out << "# Format: <group> <function> <orig_addr> <case> | <key=value ...>\n";
-		for (const auto& [k, v] : records) {
-			out << k.group << ' ' << k.fn_name << ' ' << k.orig_addr << ' ' << k.case_name << " | " << v << '\n';
-		}
-		if (!out) throw std::runtime_error("write failed for " + tmp.string());
-	}
-	fs::rename(tmp, file);
-}
-
-#ifdef CIV3_RULE_TEST_REFERENCE
-// Original MSVC 6 CRT startup sequence (WinMainCRTStartup at 0x0064c9f0) up to
-// static constructors (_cinit at 0x0064a0e1), without entering WinMain.
-void init_original_crt(rc::Cpu& c) {
-	const auto call_cdecl = [&](uint32_t addr, std::initializer_list<uint32_t> args = {}) {
-		return rc::guest_call(c, addr, args, rc::CallConv::cdecl_);
-	};
-	constexpr uint32_t iat_get_version = 0x006650dcu; // KERNEL32.dll!GetVersion
-	const uint32_t ver = civ3::call_import(c, iat_get_version);
-	rc::wr32(c.mem, 0x00ccf3b4u, (ver >> 8) & 0xffu);
-	rc::wr32(c.mem, 0x00ccf3b0u, ver & 0xffu);
-	rc::wr32(c.mem, 0x00ccf3acu, ((ver & 0xffu) << 8) | ((ver >> 8) & 0xffu));
-	rc::wr32(c.mem, 0x00ccf3a8u, ver >> 16);
-	if (!call_cdecl(0x0064e3c5u, {1u})) throw std::runtime_error("original _heap_init failed");
-	if (!call_cdecl(0x0064dc2cu)) throw std::runtime_error("original _mtinit failed");
-	call_cdecl(0x00651310u); // _ioinit
-	const uint32_t cmd = civ3::call_import(c, civ3::imports::GetCommandLineA);
-	rc::wr32(c.mem, 0x00cd0af0u, cmd);
-	const uint32_t env = call_cdecl(0x0065342bu); // __crtGetEnvironmentStringsA
-	rc::wr32(c.mem, 0x00ccf3e8u, env);
-	call_cdecl(0x006531deu); // _setargv
-	call_cdecl(0x00653125u); // _setenvp
-	call_cdecl(0x0064a0e1u); // _cinit (runs 0x00680004..0x006803c0 static constructors)
-}
-#endif
-
 // Runs WinMain's pre-loop initialization through scenario_start_up and
 // game_prepare_{start,screens}, stopping before world::game_loop.
 void init_engine_and_scenario(rc::Cpu& c) {
@@ -229,10 +171,10 @@ void init_engine_and_scenario(rc::Cpu& c) {
 	civ3::direct<civ3::engine::game_prepare_screens>(c);
 }
 
-class GuestHarness final : public civ3::rule_test::Harness {
+class RuleHarness final : public civ3::rule_test::Harness {
 public:
-	GuestHarness(rc::Cpu& cpu, fs::path repo, fs::path overlay, bool record)
-	    : cpu_(cpu), repo_(std::move(repo)), overlay_(std::move(overlay)), record_(record) {}
+	RuleHarness(rc::Cpu& cpu, fs::path repo, fs::path overlay)
+	    : cpu_(cpu), repo_(std::move(repo)), overlay_(std::move(overlay)) {}
 
 	void begin_test(const civ3::rule_test::TestEntry& entry, const ExpectedFile* expected) {
 		current_ = &entry;
@@ -246,8 +188,8 @@ public:
 		if (!fs::exists(src)) throw std::runtime_error("save not found: " + src.string());
 		const fs::path dst = overlay_ / "Conquests" / "Saves" / "RuleTest" / "test.SAV";
 		fs::copy_file(src, dst, fs::copy_options::overwrite_existing);
-		civ3::ScratchString guest_path(cpu_, "Saves\\RuleTest\\test.SAV");
-		const int32_t r = civ3::direct<civ3::save::load_game>(cpu_, guest_path.ptr());
+		civ3::ScratchString path(cpu_, "Saves\\RuleTest\\test.SAV");
+		const int32_t r = civ3::direct<civ3::save::load_game>(cpu_, path.ptr());
 		if (r != civ3::save::loaded) {
 			throw std::runtime_error("load_game failed for " + std::string(repo_relative_path) +
 			                         " (code " + std::to_string(r) + ")");
@@ -271,13 +213,8 @@ public:
 
 	void set_crt_rng(uint32_t seed) override { civ3::direct<civ3::crt::srand>(cpu_, seed); }
 	uint32_t crt_rng() override {
-#ifdef CIV3_RULE_TEST_REFERENCE
-		const auto h = civ3::inspect::original_holdrand();
-		if (!h) throw std::runtime_error("original CRT holdrand unavailable");
-		return h->get();
-#else
 		return civ3::crt::rand_state();
-#endif
+
 	}
 
 	void require(bool condition, std::string_view detail) override {
@@ -301,10 +238,6 @@ public:
 			return;
 		}
 		++checked_;
-		if (record_) {
-			recorded_[key.group].emplace_back(std::move(key), rec.text());
-			return;
-		}
 		const auto it = expected_->entries.find(key);
 		if (it == expected_->entries.end()) {
 			++failures_;
@@ -322,7 +255,6 @@ public:
 	}
 
 	const std::set<CaseKey>& seen() const { return seen_; }
-	const std::map<std::string, std::vector<std::pair<CaseKey, std::string>>>& recorded() const { return recorded_; }
 	int checked() const { return checked_; }
 	int failures() const { return failures_; }
 	void add_failure() { ++failures_; }
@@ -331,11 +263,9 @@ private:
 	rc::Cpu& cpu_;
 	fs::path repo_;
 	fs::path overlay_;
-	bool record_;
 	const civ3::rule_test::TestEntry* current_ = nullptr;
 	const ExpectedFile* expected_ = nullptr;
 	std::set<CaseKey> seen_;
-	std::map<std::string, std::vector<std::pair<CaseKey, std::string>>> recorded_;
 	int checked_ = 0;
 	int failures_ = 0;
 };
@@ -345,14 +275,13 @@ struct Options {
 	fs::path game_dir;
 	std::string group;
 	std::string filter;
-	bool record = false;
 	bool list = false;
 	bool jgl_exit = false;
 };
 
 void usage() {
 	std::fprintf(stderr,
-	             "usage: rule_tests [--repo DIR] [--game-dir DIR] [--group NAME] [--filter SUBSTR] [--list] [--record] [--jgl-exit]\n");
+	             "usage: rule_tests [--repo DIR] [--game-dir DIR] [--group NAME] [--filter SUBSTR] [--list] [--jgl-exit]\n");
 }
 
 Options parse_args(int argc, char** argv) {
@@ -381,8 +310,6 @@ Options parse_args(int argc, char** argv) {
 			o.group = std::string(val);
 		} else if (take_value(i, "--filter", val)) {
 			o.filter = std::string(val);
-		} else if (arg == "--record") {
-			o.record = true;
 		} else if (arg == "--list") {
 			o.list = true;
 		} else if (arg == "--jgl-exit") {
@@ -405,7 +332,7 @@ void civ3::rule_test::register_test(TestEntry entry) { registry().push_back(entr
 
 int main(int argc, char** argv) {
 	const Options opt = parse_args(argc, argv);
-	if (opt.jgl_exit && (opt.list || opt.record || !opt.group.empty() || !opt.filter.empty())) {
+	if (opt.jgl_exit && (opt.list || !opt.group.empty() || !opt.filter.empty())) {
 		usage();
 		return 2;
 	}
@@ -424,17 +351,6 @@ int main(int argc, char** argv) {
 		return 0;
 	}
 
-	if (opt.record) {
-#ifndef CIV3_RULE_TEST_REFERENCE
-		std::fprintf(stderr, "error: --record must run on rule_tests_reference (original binary), not rule_tests\n");
-		return 2;
-#else
-		if (!opt.filter.empty()) {
-			std::fprintf(stderr, "error: --record cannot be combined with --filter (use --group to record one group)\n");
-			return 2;
-		}
-#endif
-	}
 
 	std::vector<const civ3::rule_test::TestEntry*> selected;
 	std::set<std::string> selected_groups;
@@ -454,7 +370,7 @@ int main(int argc, char** argv) {
 
 	const fs::path expected_dir = opt.repo / "civ3" / "test" / "rules" / "expected";
 	std::map<std::string, ExpectedFile> expected_by_group;
-	if (!opt.record && !opt.jgl_exit) {
+	if (!opt.jgl_exit) {
 		try {
 			if (opt.group.empty() && opt.filter.empty() && fs::exists(expected_dir)) {
 				for (const auto& ent : fs::directory_iterator(expected_dir)) {
@@ -481,12 +397,12 @@ int main(int argc, char** argv) {
 	set_env_var("DBUS_SESSION_BUS_ADDRESS", "disabled:");
 	set_env_var("DBUS_SYSTEM_BUS_ADDRESS", "disabled:");
 	if (!std::getenv("CIV3R_LOG")) set_env_var("CIV3R_LOG", "warn");
-	rc::set_log_level(rc::LogLevel::warn);
+	platform::set_log_level(platform::LogLevel::warn);
 
 	const fs::path conquests = fs::weakly_canonical(opt.game_dir / "Conquests");
-	const fs::path exe = conquests / civ3_module.name;
-	if (!fs::exists(exe)) {
-		std::fprintf(stderr, "error: %s not found (pass --game-dir or set CIV3_DIR)\n", exe.string().c_str());
+	const fs::path rules = conquests / "conquests.biq";
+	if (!fs::is_regular_file(rules)) {
+		std::fprintf(stderr, "error: %s not found (pass --game-dir or set CIV3_DIR)\n", rules.string().c_str());
 		return 1;
 	}
 
@@ -494,7 +410,7 @@ int main(int argc, char** argv) {
 	if (opt.jgl_exit) {
 		// ExitProcess ends the child before local destructors run.
 		static TempOverlay* exit_overlay = &overlay;
-		rc::at_process_exit([] { exit_overlay->cleanup(); });
+		platform::host::at_process_exit([] { exit_overlay->cleanup(); });
 	}
 
 	platform::host::load_config((overlay.dir / "civ3remaster.ini").string());
@@ -504,31 +420,21 @@ int main(int argc, char** argv) {
 		return 1;
 	}
 
-	rc::memory_init();
-	rc::install_fault_handler();
 	platform::host::set_paths({conquests.parent_path().string(), conquests.string()});
 	platform::vfs::init(conquests.parent_path(), platform::vfs::kGameFolder);
 	platform::vfs::set_overlay(overlay.dir);
 
-	rc::register_module(&civ3_module);
-	rc::register_module(&jgl_module);
-	rc::LoadedModule* m = rc::map_module(&civ3_module, exe);
-	m->initialised = true;
-	rc::attach_thread(kMainGuestStack, "main");
-	rc::Cpu& c = rc::current_thread()->cpu;
+	rc::Cpu& c = initialize_game_process();
 
 	const auto finish = [&](uint32_t code) -> int {
 		overlay.cleanup();
 		std::fflush(nullptr);
-		rc::process_exit(code);
+		platform::host::process_exit(code);
 	};
 
 	try {
-#ifdef CIV3_RULE_TEST_REFERENCE
-		init_original_crt(c);
-#else
 		initialize_game_objects(c);
-#endif
+
 		init_engine_and_scenario(c);
 	} catch (const std::exception& e) {
 		std::fprintf(stderr, "error: startup failed: %s\n", e.what());
@@ -541,11 +447,11 @@ int main(int argc, char** argv) {
 		return finish(1);
 	}
 
-	GuestHarness harness(c, opt.repo, overlay.dir, opt.record);
+	RuleHarness harness(c, opt.repo, overlay.dir);
 	const char* stop_on_failure = std::getenv("CIV3R_RULE_FIRST_FAILURE");
-	const bool first_failure = !opt.record && stop_on_failure && std::string_view(stop_on_failure) == "1";
+	const bool first_failure = stop_on_failure && std::string_view(stop_on_failure) == "1";
 	for (const auto* t : selected) {
-		const ExpectedFile* exp = opt.record ? nullptr : &expected_by_group.at(t->group);
+		const ExpectedFile* exp = &expected_by_group.at(t->group);
 		harness.begin_test(*t, exp);
 		try {
 			t->run(harness);
@@ -562,24 +468,6 @@ int main(int argc, char** argv) {
 		if (first_failure && harness.failures() > 0) break;
 	}
 
-	if (opt.record) {
-		if (harness.failures() > 0) {
-			std::fprintf(stderr, "rule_tests_reference: %d failure(s); refused to write expected files\n",
-			             harness.failures());
-			return finish(1);
-		}
-		for (const std::string& g : selected_groups) {
-			const auto it = harness.recorded().find(g);
-			if (it == harness.recorded().end() || it->second.empty()) {
-				std::fprintf(stderr, "error: group %s produced no recorded cases\n", g.c_str());
-				return finish(1);
-			}
-			const fs::path out = expected_dir / (g + ".txt");
-			write_expected_atomic(out, it->second);
-			std::printf("recorded %zu cases -> %s\n", it->second.size(), out.string().c_str());
-		}
-		return finish(0);
-	}
 
 	// Verify that a completed full group visited every committed case.
 	if (opt.filter.empty() && (!first_failure || harness.failures() == 0)) {
@@ -594,12 +482,8 @@ int main(int argc, char** argv) {
 		}
 	}
 
-	const char* mode =
-#ifdef CIV3_RULE_TEST_REFERENCE
-	    "rule_tests_reference";
-#else
-	    "rule_tests";
-#endif
+	constexpr const char* mode = "rule_tests";
+
 	if (harness.failures() > 0) {
 		std::fprintf(stderr, "%s: %d of %d cases failed\n", mode, harness.failures(), harness.checked());
 		return finish(1);

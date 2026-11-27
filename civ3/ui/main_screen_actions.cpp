@@ -71,7 +71,8 @@ uint8_t main_screen_move_unit(rc::Cpu& c, MainScreen self, Unit u, int32_t direc
 	// What holds the tile it steps to, which units_holders_toward writes into
 	// the frame where the original has it (its holder at 0x10).
 	constexpr uint32_t depth = 0x24;
-	const TileHolders holders = Frame(c).local<TileHolders>(0x14);
+	civ3::storage_t<TileHolders> holders_storage{};
+	const TileHolders holders = civ3::local_view<TileHolders>(holders_storage);
 	civ3::direct_at<civ3::units::holders_toward>(c, depth, u, direction, holders.ptr());
 	int32_t result = direct_at<units::can_move_to_adjacent_tile>(c, depth, u, direction, false);
 	// 9: a step into a player's territory or units, which the screen player
@@ -151,11 +152,12 @@ uint8_t main_screen_create_unit(rc::Cpu& c, MainScreen self, int32_t x, int32_t 
 }
 
 void main_screen_join(rc::Cpu& c, MainScreen self, Unit u, int32_t x, int32_t y, uint8_t like) {
+	civ3::storage_t<int32_t> next_storage{};
 	// The tile's walk's next slot is the argument slot of `u`, which the
 	// original takes for it (0 at first), and the walk's calls go below the
 	// frame.
 	constexpr uint32_t depth = 0x24;
-	const Local<int32_t> next = Frame(c).arg<int32_t>(0);
+	const Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
 	const int32_t ox = u.x(), oy = u.y();
 	const int32_t unit_class = type_of(c, u.type()).unit_class();
 	direct_at<units::set_escortee>(c, depth, u, -1);
@@ -201,9 +203,10 @@ void main_screen_join(rc::Cpu& c, MainScreen self, Unit u, int32_t x, int32_t y,
 }
 
 void main_screen_join_air(rc::Cpu& c, MainScreen self, Unit u, int32_t x, int32_t y, uint8_t like) {
+	civ3::storage_t<int32_t> next_storage{};
 	// The tile's walk's next slot is the argument slot of `u`, as in the join.
 	constexpr uint32_t depth = 0x14;
-	const Local<int32_t> next = Frame(c).arg<int32_t>(0);
+	const Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
 	const int32_t ux = u.x(), uy = u.y();
 	// The aircraft of the tile that can rebase to (x, y), have moves left, are
 	// of its class, in no army and have no orders (of its type with `like`)

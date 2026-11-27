@@ -27,23 +27,22 @@ struct EraSplashLayout {
 	embed<Button> ok;                   // 0xd30
 	embed<Button> close;                // 0x1404
 };
-static_assert(offsetof(EraSplashLayout, form) == 0);
-static_assert(offsetof(EraSplashLayout, next_picture) == 0x574);
-static_assert(offsetof(EraSplashLayout, picture) == 0x578);
-static_assert(offsetof(EraSplashLayout, text) == 0x57c);
-static_assert(offsetof(EraSplashLayout, era) == 0x680);
-static_assert(offsetof(EraSplashLayout, alpha) == 0x690);
-static_assert(offsetof(EraSplashLayout, choices) == 0x694);
-static_assert(offsetof(EraSplashLayout, ok) == 0xd30);
-static_assert(offsetof(EraSplashLayout, close) == 0x1404);
-
+// Original EraSplashLayout.form = 0.
+// Original EraSplashLayout.next_picture = 0x574.
+// Original EraSplashLayout.picture = 0x578.
+// Original EraSplashLayout.text = 0x57c.
+// Original EraSplashLayout.era = 0x680.
+// Original EraSplashLayout.alpha = 0x690.
+// Original EraSplashLayout.choices = 0x694.
+// Original EraSplashLayout.ok = 0xd30.
+// Original EraSplashLayout.close = 0x1404.
 struct EraSplash : View<EraSplash, EraSplashLayout> {
 	using View::View;
 	CIV3_FIELDS(form, next_picture, picture, text, era, last_step, opened, faded, alpha, choices, ok, close)
 
 	// Its surface part, its choices (a radio list: the science advisor, or
 	// not), and its OK and close buttons.
-	static constexpr uint32_t surface_at = 0x274, choices_at = 0x694, ok_at = 0xd30, close_at = 0x1404;
+	static constexpr uint32_t surface_at = offsetof(FormLayout, surface), choices_at = offsetof(Layout, choices), ok_at = offsetof(Layout, ok), close_at = offsetof(Layout, close);
 	// The milliseconds the era's picture shows before it fades, and between
 	// the fade's steps.
 	static constexpr uint32_t hold_ms = 2000, step_ms = 80;

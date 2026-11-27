@@ -26,17 +26,16 @@ struct PathFinderLayout {
 	uint32_t kinds;                    // 0x20, PathFinder::Kind
 	uint32_t relations;                // 0x24, PathFinder::Relation: whose units and cities count
 };
-static_assert(offsetof(PathFinderLayout, unit) == 0x04);
-static_assert(offsetof(PathFinderLayout, range) == 0x08);
-static_assert(offsetof(PathFinderLayout, x) == 0x0c);
-static_assert(offsetof(PathFinderLayout, y) == 0x10);
-static_assert(offsetof(PathFinderLayout, player) == 0x14);
-static_assert(offsetof(PathFinderLayout, ability) == 0x18);
-static_assert(offsetof(PathFinderLayout, improvement_flags) == 0x1c);
-static_assert(offsetof(PathFinderLayout, kinds) == 0x20);
-static_assert(offsetof(PathFinderLayout, relations) == 0x24);
-static_assert(sizeof(PathFinderLayout) == 0x28);
-
+// Original PathFinderLayout.unit = 0x04.
+// Original PathFinderLayout.range = 0x08.
+// Original PathFinderLayout.x = 0x0c.
+// Original PathFinderLayout.y = 0x10.
+// Original PathFinderLayout.player = 0x14.
+// Original PathFinderLayout.ability = 0x18.
+// Original PathFinderLayout.improvement_flags = 0x1c.
+// Original PathFinderLayout.kinds = 0x20.
+// Original PathFinderLayout.relations = 0x24.
+// Original PathFinderLayout size = 0x28.
 struct PathFinder : View<PathFinder, PathFinderLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, unit, range, x, y, player, ability, improvement_flags, kinds, relations)

@@ -28,11 +28,10 @@ struct ImprovementArtLayout {
 	gaddr<gaddr<char>> small;          // 0x38
 	gaddr<gaddr<char>> large;          // 0x3c
 };
-static_assert(offsetof(ImprovementArtLayout, sprite) == 0x0c);
-static_assert(offsetof(ImprovementArtLayout, small) == 0x38);
-static_assert(offsetof(ImprovementArtLayout, large) == 0x3c);
-static_assert(sizeof(ImprovementArtLayout) == 0x40);
-
+// Original ImprovementArtLayout.sprite = 0x0c.
+// Original ImprovementArtLayout.small = 0x38.
+// Original ImprovementArtLayout.large = 0x3c.
+// Original ImprovementArtLayout size = 0x40.
 struct ImprovementArt : View<ImprovementArt, ImprovementArtLayout> {
 	using View::View;
 	CIV3_FIELDS(kind, number, unknown_08, sprite, small, large)
@@ -48,6 +47,10 @@ CIV3_GLOBAL(the_city_icons, city_icon_sprites, embed<Sprite>[3]);
 CIV3_GLOBAL(the_unit_icons, unit_icons, gaddr<Sprite>);
 // The domestic sheet stops before the separate happy icon at 0x007469c8.
 CIV3_GLOBAL(domestic_icons, domestic_icons, embed<Sprite>[18]);
+CIV3_GLOBAL_ELEMENT(tourism_icon, domestic_icons, domestic_icons, 13);
+CIV3_GLOBAL_ELEMENT(maintenance_icon, domestic_icons, domestic_icons, 16);
+CIV3_GLOBAL_ELEMENT(culture_icon, domestic_icons, domestic_icons, 17);
+CIV3_GLOBAL_ELEMENT(happy_icon, domestic_icons, domestic_icons, 18);
 CIV3_GLOBAL(happy_icon, happy_icon, Sprite);
 CIV3_GLOBAL(the_improvement_art, improvement_art, gaddr<ImprovementArt>);
 

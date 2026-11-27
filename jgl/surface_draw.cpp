@@ -17,7 +17,7 @@
 // differences. Slot 0x84's exception registration, whose handler only
 // unwinds, is left out.
 
-#include "platform/guest_rect.h"
+#include "civ3/engine/rectangle.h"
 #include "jgl/blit.h"
 #include "civ3/guest/jgl_override.h"
 #include "jgl/palette.h"
@@ -165,10 +165,6 @@ void to_pixel(rc::Cpu& c, Surface s, int32_t& colour) {
 template <class T> civ3::gaddr<uint8_t> store(rc::Cpu& c, civ3::gaddr<void> to, uint32_t v, uint32_t n) {
 	return civ3::Bytes(c, to).repeat<T>(c, v, n).template ptr<uint8_t>();
 }
-template <class T> civ3::gaddr<uint8_t> forwards(rc::Cpu& c, civ3::gaddr<void> to, uint32_t v, uint32_t n) {
-	return civ3::Bytes(c, to).repeat<T>(c, v, n, true).template ptr<uint8_t>();
-}
-
 } // namespace
 
 // Slot 0x0c: the address of the pixel at (x, y), locking the pixels once
@@ -263,11 +259,12 @@ uint32_t fill_16(rc::Cpu& c, Surface s, Rect rect, int32_t colour) {
 	// The rectangle, clipped, where the original's frame has it, for
 	// IntersectRect.
 	constexpr uint32_t depth = 0x10;
-	const Rect r = civ3::Frame(c).local<Rect>(depth);
+	civ3::storage_t<Rect> r_storage{};
+	const Rect r = civ3::local_view<Rect>(r_storage);
 	copy(r, rect);
 	const uint32_t pixel = u32(colour) & 0xffff;
 	const Rect clip = s.clip_rect_at(c, depth);
-	if (!civ3::platform_at<platform::rect::intersect>(c, depth, civ3::to_platform(r), civ3::to_platform(r), civ3::to_platform(clip))) return 0;
+	if (!platform::rect::intersect(civ3::rect_storage(c, r), civ3::rect_storage(c, r), civ3::rect_storage(c, clip))) return 0;
 	gaddr<uint8_t> to = s.pixel16_at(c, depth, u32(r.left()), u32(r.top())).as<uint8_t>();
 	if (!to) return 0;
 	const int32_t width = sub(r.right(), r.left());
@@ -291,7 +288,7 @@ uint32_t fill_all_16(rc::Cpu& c, Surface s, int32_t colour) {
 	to_pixel(c, s, colour);
 	const Rect bounds = s.bounds_rect(c);
 	const Rect clip = s.clip_rect(c);
-	if (!platform::rect::equal(c, civ3::to_platform(clip), civ3::to_platform(bounds)))
+	if (!platform::rect::equal(civ3::rect_storage(c, clip), civ3::rect_storage(c, bounds)))
 		return s.fill(c, s.clip_rect(c), colour);
 	const civ3::gaddr<uint16_t> to = s.bits16(c);
 	const uint32_t bottom = u32(s.bounds_rect(c).bottom());
@@ -324,10 +321,11 @@ uint32_t fill_8(rc::Cpu& c, Surface s, Rect rect, int32_t colour) {
 		return 0;
 	}
 	constexpr uint32_t depth = 0x20;
-	const Rect r = civ3::Frame(c).local<Rect>(depth);
+	civ3::storage_t<Rect> r_storage{};
+	const Rect r = civ3::local_view<Rect>(r_storage);
 	copy(r, rect);
 	const Rect clip = s.clip_rect_at(c, depth);
-	if (!civ3::platform_at<platform::rect::intersect>(c, depth, civ3::to_platform(r), civ3::to_platform(r), civ3::to_platform(clip))) return 0;
+	if (!platform::rect::intersect(civ3::rect_storage(c, r), civ3::rect_storage(c, r), civ3::rect_storage(c, clip))) return 0;
 	gaddr<uint8_t> to = s.pixel8_at(c, depth, u32(r.left()), u32(r.top())).as<uint8_t>();
 	if (!to) return 0;
 	const uint32_t rows = u32(r.bottom()) - u32(r.top());
@@ -336,8 +334,8 @@ uint32_t fill_8(rc::Cpu& c, Surface s, Rect rect, int32_t colour) {
 	const uint32_t quad = (u32(colour) & 0xff) * 0x01010101u;
 	// The intersection is not empty, so neither count is 0.
 	for (uint32_t row = rows; row != 0; --row) {
-		to = forwards<uint32_t>(c, to, quad, width >> 2);
-		to = forwards<uint8_t>(c, to, quad, width & 3);
+		to = store<uint32_t>(c, to, quad, width >> 2);
+		to = store<uint8_t>(c, to, quad, width & 3);
 		to += skip;
 	}
 	s.unlock_at(c, depth, 1);
@@ -350,13 +348,13 @@ uint32_t fill_8(rc::Cpu& c, Surface s, Rect rect, int32_t colour) {
 uint32_t fill_all_8(rc::Cpu& c, Surface s, int32_t colour) {
 	const Rect bounds = s.bounds_rect(c);
 	const Rect clip = s.clip_rect(c);
-	if (!platform::rect::equal(c, civ3::to_platform(clip), civ3::to_platform(bounds)))
+	if (!platform::rect::equal(civ3::rect_storage(c, clip), civ3::rect_storage(c, bounds)))
 		return s.fill(c, s.clip_rect(c), colour);
 	const civ3::gaddr<uint8_t> to = s.bits8(c);
 	const uint32_t bottom = u32(s.bounds_rect(c).bottom());
 	const uint32_t right = u32(s.bounds_rect(c).right());
 	const uint32_t quads = ((right >> 2) + ((right & 3) != 0 ? 1 : 0)) * bottom;
-	forwards<uint32_t>(c, to, (u32(colour) & 0xff) * 0x01010101u, quads);
+	store<uint32_t>(c, to, (u32(colour) & 0xff) * 0x01010101u, quads);
 	return s.unlock(c, 1);
 }
 
@@ -389,7 +387,8 @@ uint32_t bresenham(rc::Cpu& c, Surface s, int32_t x0, int32_t y0, int32_t x1, in
 	if (!s.lock_pixels(c)) return 0;
 	// The clip, copied out to the original's local.
 	constexpr uint32_t depth = 0x10;
-	const Rect clip = civ3::Frame(c).local<Rect>(depth);
+	civ3::storage_t<Rect> clip_storage{};
+	const Rect clip = civ3::local_view<Rect>(clip_storage);
 	s.get_clip_at(c, depth, clip);
 	const int32_t left = clip.left(), top = clip.top(), right = clip.right(), bottom = clip.bottom();
 	const auto done = [&] { return s.unlock_at(c, depth, 1); };
@@ -726,7 +725,7 @@ civ3::gaddr<uint8_t> clipped_16(rc::Cpu& c, Surface s, Rect& rect, Rect r, uint3
 	if (!rect) rect = s.bounds_rect(c);
 	copy(r, rect);
 	const Rect clip = s.clip_rect_at(c, depth);
-	if (!civ3::platform_at<platform::rect::intersect>(c, depth, civ3::to_platform(r), civ3::to_platform(r), civ3::to_platform(clip))) return nullptr;
+	if (!platform::rect::intersect(civ3::rect_storage(c, r), civ3::rect_storage(c, r), civ3::rect_storage(c, clip))) return nullptr;
 	return s.pixel16_at(c, depth, u32(r.left()), u32(r.top())).as<uint8_t>();
 }
 
@@ -735,7 +734,8 @@ civ3::gaddr<uint8_t> clipped_16(rc::Cpu& c, Surface s, Rect& rect, Rect r, uint3
 uint32_t tint_16(rc::Cpu& c, Surface s, Rect rect, int32_t colour, int32_t percent) {
 	to_pixel(c, s, colour);
 	constexpr uint32_t depth = 0x10;
-	const Rect r = civ3::Frame(c).local<Rect>(depth);
+	civ3::storage_t<Rect> r_storage{};
+	const Rect r = civ3::local_view<Rect>(r_storage);
 	civ3::gaddr<uint8_t> to = clipped_16(c, s, rect, r, depth);
 	if (!to) return 0;
 	const uint32_t rows = u32(r.bottom()) - u32(r.top());
@@ -768,9 +768,10 @@ uint32_t shade_16(rc::Cpu& c, Surface s, Rect rect, Surface from, int32_t level,
 	const double scaled = (static_cast<double>(level) * static_cast<double>(0.01f)) * static_cast<double>(15.0f);
 	const uint32_t base = (15u - blit::ftol(scaled)) << 15;
 	constexpr uint32_t depth = 0x20;
-	const Rect r = civ3::Frame(c).local<Rect>(depth);
+	civ3::storage_t<Rect> r_storage{};
+	const Rect r = civ3::local_view<Rect>(r_storage);
 	const Rect bounds = s.bounds_rect_at(c, depth);
-	if (!civ3::platform_at<platform::rect::intersect>(c, depth, civ3::to_platform(r), civ3::to_platform(rect), civ3::to_platform(bounds))) return no_pixels;
+	if (!platform::rect::intersect(civ3::rect_storage(c, r), civ3::rect_storage(c, rect), civ3::rect_storage(c, bounds))) return no_pixels;
 	gaddr<uint8_t> to = s.pixel16_at(c, depth, u32(r.left()), u32(r.top())).as<uint8_t>();
 	civ3::gaddr<uint8_t> at = from.pixel16_at(c, depth, u32(r.left()), u32(r.top())).as<uint8_t>();
 	const uint32_t width = u32(r.right()) - u32(r.left());
@@ -809,13 +810,14 @@ uint32_t replace(rc::Cpu& c, Surface s, Rect rect, uint32_t from, uint32_t to) {
 uint32_t replace_16(rc::Cpu& c, Surface s, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t from,
                     uint32_t to) {
 	constexpr uint32_t depth = 0x18;
-	const Rect r = civ3::Frame(c).local<Rect>(depth);
+	civ3::storage_t<Rect> r_storage{};
+	const Rect r = civ3::local_view<Rect>(r_storage);
 	r.left() = x;
 	r.top() = y;
 	r.right() = add(x, width);
 	r.bottom() = add(y, height);
 	const Rect clip = s.clip_rect_at(c, depth);
-	if (!civ3::platform_at<platform::rect::intersect>(c, depth, civ3::to_platform(r), civ3::to_platform(clip), civ3::to_platform(r))) return 0;
+	if (!platform::rect::intersect(civ3::rect_storage(c, r), civ3::rect_storage(c, clip), civ3::rect_storage(c, r))) return 0;
 	civ3::gaddr<uint8_t> at = s.pixel16_at(c, depth, u32(r.left()), u32(r.top())).as<uint8_t>();
 	if (!at) return not_locked;
 	const uint32_t w = u32(r.right()) - u32(r.left()), rows = u32(r.bottom()) - u32(r.top());
@@ -837,13 +839,14 @@ uint32_t replace_16(rc::Cpu& c, Surface s, int32_t x, int32_t y, int32_t width, 
 uint32_t replace_8(rc::Cpu& c, Surface s, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t from,
                    uint32_t to) {
 	constexpr uint32_t depth = 0x18;
-	const Rect r = civ3::Frame(c).local<Rect>(depth);
+	civ3::storage_t<Rect> r_storage{};
+	const Rect r = civ3::local_view<Rect>(r_storage);
 	r.left() = x;
 	r.top() = y;
 	r.right() = add(x, width);
 	r.bottom() = add(y, height);
 	const Rect clip = s.clip_rect_at(c, depth);
-	if (!civ3::platform_at<platform::rect::intersect>(c, depth, civ3::to_platform(r), civ3::to_platform(clip), civ3::to_platform(r))) return 0;
+	if (!platform::rect::intersect(civ3::rect_storage(c, r), civ3::rect_storage(c, clip), civ3::rect_storage(c, r))) return 0;
 	civ3::gaddr<uint8_t> at = s.pixel8_at(c, depth, u32(r.left()), u32(r.top())).as<uint8_t>();
 	if (!at) return not_locked;
 	const uint32_t w = u32(r.right()) - u32(r.left()), rows = u32(r.bottom()) - u32(r.top());
@@ -873,13 +876,14 @@ uint32_t remap_8(rc::Cpu& c, Surface s, int32_t left, int32_t top, int32_t right
                  civ3::gaddr<const uint8_t> table) {
 	if (!table) return no_argument;
 	constexpr uint32_t depth = 0x18;
-	const Rect r = civ3::Frame(c).local<Rect>(depth);
+	civ3::storage_t<Rect> r_storage{};
+	const Rect r = civ3::local_view<Rect>(r_storage);
 	r.left() = left;
 	r.top() = top;
 	r.right() = right;
 	r.bottom() = bottom;
 	const Rect clip = s.clip_rect_at(c, depth);
-	if (!civ3::platform_at<platform::rect::intersect>(c, depth, civ3::to_platform(r), civ3::to_platform(r), civ3::to_platform(clip))) return 0;
+	if (!platform::rect::intersect(civ3::rect_storage(c, r), civ3::rect_storage(c, r), civ3::rect_storage(c, clip))) return 0;
 	const uint32_t width = u32(r.right()) - u32(r.left()), rows = u32(r.bottom()) - u32(r.top());
 	const uint32_t skip = s.get_pitch_at(c, depth) - width;
 	civ3::gaddr<uint8_t> at = s.pixel_at(c, depth, u32(r.left()), u32(r.top())).as<uint8_t>();
@@ -907,7 +911,8 @@ namespace {
 // (they are not its own to free) and is destroyed.
 template <class Blit> uint32_t through_sprite(rc::Cpu& c, Surface s, Blit blit) {
 	constexpr uint32_t depth = 0x5c;
-	const Sprite sprite = civ3::Frame(c).local<Sprite>(depth);
+	civ3::storage_t<Sprite> sprite_storage{};
+	const Sprite sprite = civ3::local_view<Sprite>(sprite_storage);
 	civ3::direct_at<sprite::construct>(c, depth, sprite, nullptr);
 	sprite.bits() = s.bits().get();
 	sprite.pixels().set(s.lock_pixels_at(c, depth));

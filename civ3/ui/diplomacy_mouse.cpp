@@ -386,7 +386,8 @@ void diplomacy_form_mouse_move(rc::Cpu& c, DiplomacyForm self, int32_t x, int32_
 	if (feedback_on(c)) {
 		// The box's id, where the original's frame has it for the search to
 		// fill; the search's call goes below it.
-		civ3::Local<int32_t> found = civ3::Frame(c).local<int32_t>(0x18);
+		civ3::storage_t<int32_t> found_storage{};
+		civ3::Local<int32_t> found = civ3::local_view<int32_t>(found_storage);
 		if (direct_at<region_map_at>(c, 0x40, self.boxes(), x, y, found.ptr().as<uint32_t>(), gaddr<uint32_t>(nullptr)) != -1)
 			box = box_effect(c, self, found.get());
 	}

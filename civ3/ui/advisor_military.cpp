@@ -94,12 +94,14 @@ void unit_rows_clear(rc::Cpu& c, UnitRows rows) {
 }
 
 MilitaryAdvisor military_advisor_construct(rc::Cpu& c, MilitaryAdvisor self) {
+	civ3::storage_t<uint8_t> allocator_storage{};
 	// The blank row its tables grow with and the allocator's byte it is made
 	// with, where the original's frame has them; the calls go below the frame.
 	constexpr uint32_t depth = 0x4c;
-	const Frame frame(c);
-	const UnitRow blank = frame.local<UnitRow>(0x28);
-	const auto allocator = frame.local<uint8_t>(0x39);
+
+	civ3::storage_t<UnitRow> blank_storage{};
+	const UnitRow blank = civ3::local_view<UnitRow>(blank_storage);
+	const auto allocator = civ3::local_view<uint8_t>(allocator_storage);
 	const MilitaryAdvisor screen = self;
 	civ3::direct_at<civ3::engine::form_construct>(c, depth, screen.form());
 	civ3::direct_at<civ3::engine::sprite_construct>(c, depth, self.as<Advisor>().sprite());
@@ -114,7 +116,7 @@ MilitaryAdvisor military_advisor_construct(rc::Cpu& c, MilitaryAdvisor self) {
 	};
 	for (const UnitRows& rows : {screen.our_rows(), screen.shown_rows()}) {
 		rows.allocator() = 0;
-		dead_stack_copied(c, rows.allocator().ptr(), 1);
+
 		rows.first().set(nullptr);
 		rows.last().set(nullptr);
 		rows.end().set(nullptr);

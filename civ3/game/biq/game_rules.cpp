@@ -216,7 +216,7 @@ uint32_t civ3::game::biq_rules_destruct(rc::Cpu& c, const civ3::biq::Rules r) {
 	uint32_t result = 0;
 	if (const gaddr<int32_t> parts = r.spaceship_parts().get()) {
 		civ3::direct<civ3::crt::operator_delete>(c, parts);
-		result = civ3::previous_result(c);
+		result = 0u;
 	}
 	r.spaceship_parts() = nullptr;
 	r.spaceship_part_count() = 0;
@@ -248,9 +248,10 @@ CIV3_ADAPTER(biq_rules_scalar_deleting_destructor, civ3::game::biq_rules_scalar_
 // missing. What is left of the length is kept in the file's argument slot,
 // which the length is read into. Returns fseek's result.
 int32_t civ3::biq::game_setup::read(rc::Cpu& c, GameSetup g, gaddr<CrtFile> file, uint32_t version_bits) {
-	const Frame frame(c);
+	uint32_t version_bits_slot_storage = version_bits;
+
 	RecordReader in(c, file);
-	in.read_length(frame.arg<uint32_t>(0).ptr());
+	in.read_length();
 	if (in.group({{g.use_default_rules().ptr(), 4}, {g.default_victory_conditions().ptr(), 4}}) && in.left() >= 4) {
 		in.field(g.playable_civ_count().ptr(), 4);
 		direct<set_playable_civ_count>(c, g, static_cast<uint32_t>(g.playable_civ_count().get()));
@@ -266,7 +267,7 @@ int32_t civ3::biq::game_setup::read(rc::Cpu& c, GameSetup g, gaddr<CrtFile> file
 	// The newer format for a greater version, and for a NaN too.
 	if (Version(std::bit_cast<float>(version_bits)).at_most(11.19f)) {
 		if (in.left() >= 4) {
-			const Local<uint32_t> visible = frame.arg<uint32_t>(1);
+			const Local<uint32_t> visible = civ3::local_view<uint32_t>(version_bits_slot_storage);
 			in.field(visible.ptr(), 4);
 			g.map_visible() = visible.get() != 0;
 		}

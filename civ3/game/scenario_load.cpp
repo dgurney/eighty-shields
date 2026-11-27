@@ -220,7 +220,7 @@ void set_up(Cpu& c, Scenario s) {
 
 void renew_flavors(Cpu& c, Scenario s) {
 	if (const biq::Flavors old = *s.flavors()) (void)old.delete_with(c, 1);
-	biq::Flavors made{c, (direct_at<crt::operator_new>(c, 0x14, 0x1cu)).as<biq::Flavors>()};
+	biq::Flavors made{c, (direct_at<crt::operator_new>(c, 0x14, sizeof(civ3::storage_t<biq::Flavors>))).as<biq::Flavors>()};
 	if (made) made = direct_at<biq::flavors::construct>(c, 0x14, made);
 	s.flavors().set(made);
 }
@@ -237,7 +237,8 @@ int32_t reload(Cpu& c, Scenario s, gaddr<const char> path, gaddr<const uint32_t>
 
 void load_art(Cpu& c, Scenario s, bool keep) {
 	constexpr uint32_t depth = 0x24;
-	const auto mask = Frame(c).local<uint32_t[5]>(0x14);
+	civ3::storage_t<uint32_t[5]> mask_storage{};
+	const auto mask = civ3::local_view<uint32_t[5]>(mask_storage);
 	const uint32_t old_cursor = civ3::platform_at<platform::input::cursor>(c, depth);
 	civ3::platform_at<platform::input::set_cursor>(c, depth, civ3::platform_at<platform::input::load_cursor>(c, depth, 0, idc_wait));
 	const bool shown = (civ3::the_main_screen(c).cursor_busy_flag()) == 0;
@@ -288,7 +289,8 @@ void load_art(Cpu& c, Scenario s, bool keep) {
 // argument set).
 int32_t load_default(Cpu& c, Scenario s, bool with_third) {
 	constexpr uint32_t depth = 0x24;
-	const auto mask = Frame(c).local<uint32_t[5]>(0x14);
+	civ3::storage_t<uint32_t[5]> mask_storage{};
+	const auto mask = civ3::local_view<uint32_t[5]>(mask_storage);
 	direct_at<paths::scenario_set_folder>(c, depth, s, ::civ3::image_strings::ansi_empty.ptr().as<const char>());
 	empty_players(c, depth, s);
 	// The original's loop skips the first word.
@@ -314,8 +316,10 @@ int32_t load_default(Cpu& c, Scenario s, bool with_third) {
 int32_t load(Cpu& c, Scenario s, gaddr<const char> path, gaddr<const char> folder, gaddr<const uint32_t> mask,
              uint32_t screen_arg) {
 	constexpr uint32_t depth = 0x293c;
-	const ScenarioScreen screen = Frame(c).local<ScenarioScreen>(0x2918);
-	const auto write = Frame(c).local<uint32_t[5]>(0x292c);
+	civ3::storage_t<ScenarioScreen> screen_storage{};
+	const ScenarioScreen screen = civ3::local_view<ScenarioScreen>(screen_storage);
+	civ3::storage_t<uint32_t[5]> write_storage{};
+	const auto write = civ3::local_view<uint32_t[5]>(write_storage);
 	direct_at<ui::scenario_screen_construct>(c, depth, screen, static_cast<int32_t>(screen_arg));
 	int32_t r = 1;
 	Bytes file(c, path);
@@ -369,7 +373,8 @@ void read_calendar(Cpu& c) {
 // player's (owner type 3) the other's.
 void swap_players(Cpu& c, Scenario s, int32_t a, int32_t b) {
 	constexpr uint32_t depth = 0x88;
-	const biq::Leader temp = Frame(c).local<biq::Leader>(0x78);
+	civ3::storage_t<biq::Leader> temp_storage{};
+	const biq::Leader temp = civ3::local_view<biq::Leader>(temp_storage);
 	temp.start_units() = nullptr;
 	temp.start_techs() = nullptr;
 	civ3::direct_at<civ3::game::biq_leader_reset>(c, depth + 4, temp, 0);
@@ -413,8 +418,10 @@ void swap_players(Cpu& c, Scenario s, int32_t a, int32_t b) {
 // the first ones copied into a new array, the old one destroyed, and the BIQ
 // file written; then the map's count of civilizations kept to it, 1 to 31.
 void set_up_leaders(Cpu& c, Scenario s) {
+	constexpr uint32_t header = std::max(alignof(biq::LeaderLayout), sizeof(uint32_t));
 	constexpr uint32_t depth = 0x28;
-	const auto mask = Frame(c).local<uint32_t[5]>(0x14);
+	civ3::storage_t<uint32_t[5]> mask_storage{};
+	const auto mask = civ3::local_view<uint32_t[5]>(mask_storage);
 	int32_t civs = s.game_setup().playable_civ_count();
 	if (!civs) civs = s.civilization_count();
 	if (s.leader_count() > 0 && s.first_human_player() > -1 && s.leader_count() > civs) {
@@ -428,8 +435,8 @@ void set_up_leaders(Cpu& c, Scenario s) {
 		}
 		if (old) {
 			direct_at<crt::eh_vector_destructor_iterator>(c, depth, gaddr<void>(old), leader_size,
-			                                              Bytes(c, old.as<uint8_t>() - 4).at<int32_t>(0).get(), code_of<&game::biq_leader_destruct>());
-			direct_at<crt::operator_delete>(c, depth, old.as<uint8_t>() - 4);
+			                                              Bytes(c, old.as<uint8_t>() - header).at<int32_t>(0).get(), code_of<&game::biq_leader_destruct>());
+			direct_at<crt::operator_delete>(c, depth, old.as<uint8_t>() - header);
 		}
 		write_mask(s, mask);
 		write_biq(c, depth - 4, s, mask);

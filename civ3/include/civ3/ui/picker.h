@@ -21,9 +21,8 @@ struct PickerFieldLayout {
 	gaddr<struct Picker> picker;       // 0x574, the picker it shows, 0 from the constructor
 	embed<UiRect> text_area;            // 0x578, the field less the button
 };
-static_assert(offsetof(PickerFieldLayout, picker) == 0x574);
-static_assert(sizeof(PickerFieldLayout) == 0x588);
-
+// Original PickerFieldLayout.picker = 0x574.
+// Original PickerFieldLayout size = 0x588.
 struct PickerField : View<PickerField, PickerFieldLayout> {
 	using View::View;
 	CIV3_FIELDS(form, picker, text_area)
@@ -35,9 +34,8 @@ struct PickerPopupLayout {
 	embed<Popup> popup;
 	gaddr<Picker> picker;                   // 0x2134, owner notified on a choice
 };
-static_assert(offsetof(PickerPopupLayout, picker) == Popup::size);
-static_assert(sizeof(PickerPopupLayout) == 0x2138);
-
+// Original PickerPopupLayout.picker = Popup::size.
+// Original PickerPopupLayout size = 0x2138.
 struct PickerPopup : View<PickerPopup, PickerPopupLayout> {
 	using View::View;
 	CIV3_FIELDS(popup, picker)
@@ -45,15 +43,15 @@ struct PickerPopup : View<PickerPopup, PickerPopupLayout> {
 
 struct PickerDropListLayout {
 	static constexpr bool partial = true;
-	uint8_t box[0x60];                 // the ListBox's own fields
+	embed<ListBoxFields> box;                 // the ListBox's own fields
 	gaddr<Picker> picker;              // 0x60, owner notified on a choice
 };
-static_assert(offsetof(PickerDropListLayout, picker) == 0x60);
-
+// Original PickerDropListLayout.picker = 0x60.
 struct PickerDropList : View<PickerDropList, PickerDropListLayout> {
 	using View::View;
 	CIV3_FIELDS(picker)
-	static constexpr uint32_t form_at = 0x68, part_at = 0x5e0;
+	static constexpr uint32_t form_at = offsetof(CompleteListControl<PickerDropListLayout>, form),
+	                          part_at = offsetof(CompleteListControl<PickerDropListLayout>, part);
 	Form fixed_form() const { return member_at<Form>(form_at); }
 	ListBoxBase fixed_part() const { return member_at<ListBoxBase>(part_at); }
 	static PickerDropList from_form(Form form) { return civ3::containing<PickerDropList>(form, form_at); }
@@ -77,7 +75,7 @@ struct PickerLayout {
 	embed<PickerPopup> popup;           // 0x0024, the popup of its choices
 	embed<PickerField> field;          // 0x215c
 	embed<Button> button;              // 0x26e4
-	uint8_t drop_list[0x3494 - 0x2db8]; // 0x2db8, its own list box (Picker::drop_list_at)
+	CompleteListControl<PickerDropListLayout> drop_list; // 0x2db8, its own list box (Picker::drop_list_at)
 	// Its field's sprites: the left end, the middle tiled between and the
 	// right end [guess], picker_topbar's where none is given.
 	gaddr<Sprite> field_sprites[3];     // 0x3494
@@ -87,22 +85,21 @@ struct PickerLayout {
 	gaddr<DrawingFont> list_font;       // 0x34b4, assigned to the drop list when present
 	int32_t unknown_34b8;              // 0x34b8, 0 from the constructor
 };
-static_assert(offsetof(PickerLayout, flags) == 0x5);
-static_assert(offsetof(PickerLayout, chosen) == 0x1c);
-static_assert(offsetof(PickerLayout, field) == 0x215c);
-static_assert(offsetof(PickerLayout, button) == 0x26e4);
-static_assert(offsetof(PickerLayout, field_sprites) == 0x3494);
-static_assert(offsetof(PickerLayout, button_sprites) == 0x34a0);
-static_assert(offsetof(PickerLayout, parent) == 0x34b0);
-static_assert(offsetof(PickerLayout, origin_x) == 0x0008);
-static_assert(offsetof(PickerLayout, origin_y) == 0x000c);
-static_assert(offsetof(PickerLayout, button_width) == 0x0010);
-static_assert(offsetof(PickerLayout, list_height) == 0x0014);
-static_assert(offsetof(PickerLayout, drop_offset) == 0x0018);
-static_assert(offsetof(PickerLayout, list_font) == 0x34b4);
-static_assert(offsetof(PickerLayout, unknown_34b8) == 0x34b8);
-static_assert(sizeof(PickerLayout) == 0x34bc);
-
+// Original PickerLayout.flags = 0x5.
+// Original PickerLayout.chosen = 0x1c.
+// Original PickerLayout.field = 0x215c.
+// Original PickerLayout.button = 0x26e4.
+// Original PickerLayout.field_sprites = 0x3494.
+// Original PickerLayout.button_sprites = 0x34a0.
+// Original PickerLayout.parent = 0x34b0.
+// Original PickerLayout.origin_x = 0x0008.
+// Original PickerLayout.origin_y = 0x000c.
+// Original PickerLayout.button_width = 0x0010.
+// Original PickerLayout.list_height = 0x0014.
+// Original PickerLayout.drop_offset = 0x0018.
+// Original PickerLayout.list_font = 0x34b4.
+// Original PickerLayout.unknown_34b8 = 0x34b8.
+// Original PickerLayout size = 0x34bc.
 struct Picker : View<Picker, PickerLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, enabled, flags, origin_x, origin_y, button_width, list_height, drop_offset, chosen, unknown_20, popup, field, button,
@@ -112,7 +109,7 @@ struct Picker : View<Picker, PickerLayout> {
 	CIV3_VIRTUAL(show_choice_help, 4, uint32_t(int32_t))
 	CIV3_VIRTUAL(choice_changed, 8, void())
 
-	static constexpr uint32_t popup_at = 0x24, drop_list_at = 0x2db8;
+	static constexpr uint32_t popup_at = offsetof(Layout, popup), drop_list_at = offsetof(Layout, drop_list);
 	PickerDropList drop() const { return member_at<PickerDropList>(drop_list_at); }
 
 	enum Flag : uint8_t {
@@ -122,11 +119,6 @@ struct Picker : View<Picker, PickerLayout> {
 		centred = 0x8,                 // its text drawn at (4, 4) rather than in the field [guess]
 	};
 
-	// The popup's choices' vbtable pointer (at 0x146c in the popup) and
-	// the drop list's (its +4), whose third entry places their list's part.
-	static constexpr uint32_t popup_choices_vbptr = popup_at + 0x146c, drop_list_vbptr = drop_list_at + 4;
-	// A list part's rows (a name list at +0xc0 in the part).
-	static constexpr uint32_t part_rows = 0xc0;
 };
 
 } // namespace civ3

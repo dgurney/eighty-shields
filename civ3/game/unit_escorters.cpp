@@ -7,6 +7,7 @@
 // giving a huge one. Where it grows, the 0 it grows by is a local whose
 // address the vector's insert takes, at the original's place in the frame.
 
+#include "civ3/engine/saved_fields.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/int_vector.h"
@@ -60,7 +61,8 @@ Unit unit(const Cpu& c, int32_t id) { return civ3::find_unit(civ3::the_unit_list
 // `by_calls`, its calls of the int copy and the vector's destroy.
 void resize(Cpu& c, uint32_t depth, const UnitEscorters& e, uint32_t n, bool by_calls) {
 	const civ3::biq::IntVector ids = e.ids();
-	civ3::Local<int32_t> zero = civ3::Frame(c).local<int32_t>(depth);
+	civ3::storage_t<int32_t> zero_storage{};
+	civ3::Local<int32_t> zero = civ3::local_view<int32_t>(zero_storage);
 	const uint32_t size = size_of(e);
 	if (size < n) {
 		zero = 0;
@@ -87,9 +89,7 @@ void reset(Cpu& c, uint32_t depth, const UnitEscorters& e, bool by_calls) {
 	recount(e);
 }
 
-void set_block(Cpu& c, const UnitEscorters& e) {
-	e.io().set_block(c, e, CIV3_SAVED(UnitEscorters, unknown_1c, count));
-}
+constexpr auto escorter_block = CIV3_SAVED(UnitEscorters, unknown_1c, count);
 
 int32_t magnitude(int32_t v) { return v < 0 ? static_cast<int32_t>(0u - u32(v)) : v; }
 
@@ -156,7 +156,7 @@ UnitEscorters escorters_delete(rc::Cpu& c, UnitEscorters e, int32_t flags) {
 
 // The IDLS record: unknown_1c and the count, then that many ids.
 uint32_t escorters_record_size(rc::Cpu& c, UnitEscorters e) {
-	set_block(c, e);
+	e.io().set_block(c, e, escorter_block);
 	const uint32_t n = civ3::direct<civ3::engine::dataio_record_size>(c, e.as<civ3::DataIO>());
 	const int32_t count = e.count();
 	return count > 0 ? n + 4 * u32(count) : n;
@@ -165,16 +165,14 @@ uint32_t escorters_record_size(rc::Cpu& c, UnitEscorters e) {
 // The vector is sized to the record's count, then the ids copied from after
 // it. The zero to grow by is a local 4 below the entry esp.
 uint32_t escorters_read(rc::Cpu& c, UnitEscorters e, civ3::gaddr<uint8_t> bytes) {
-	set_block(c, e);
-	uint32_t n = civ3::direct<civ3::engine::dataio_read>(c, e.as<civ3::DataIO>(), bytes);
+	uint32_t n = read_saved_record(c, e.io(), e, escorter_block, civ3::Bytes(c, bytes));
 	resize(c, 4, e, u32(e.count()), false);
 	for (int32_t i = 0; i < e.count(); ++i, n += 4) set_id(c, e, u32(i), civ3::Bytes(c, bytes).at<int32_t>(n).get());
 	return n;
 }
 
 uint32_t escorters_write(rc::Cpu& c, UnitEscorters e, civ3::gaddr<uint8_t> bytes) {
-	set_block(c, e);
-	uint32_t n = civ3::direct<civ3::engine::dataio_write>(c, e.as<civ3::DataIO>(), bytes);
+	uint32_t n = write_saved_record(c, e.io(), e, escorter_block, civ3::Bytes(c, bytes));
 	for (int32_t i = 0; i < e.count(); ++i, n += 4) civ3::Bytes(c, bytes).at<int32_t>(n) = id_at(c, e, u32(i));
 	return n;
 }

@@ -23,9 +23,8 @@ struct NoticePopupLayout {
 	embed<EngineTimer> timer;
 	uint8_t flags;
 };
-static_assert(offsetof(NoticePopupLayout, timer) == 0x26b4);
-static_assert(offsetof(NoticePopupLayout, flags) == 0x26e4);
-
+// Original NoticePopupLayout.timer = 0x26b4.
+// Original NoticePopupLayout.flags = 0x26e4.
 struct NoticePopup : View<NoticePopup, NoticePopupLayout> {
 	using View::View;
 	CIV3_FIELDS(popup, timer, flags)

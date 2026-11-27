@@ -37,27 +37,6 @@ using civ3::gaddr;
 
 int32_t sgn(uint32_t v) { return static_cast<int32_t>(v); }
 
-// The palette's index of entry i of the palette that the 8-bit decoder
-// loads, i % 256 as MSVC computes it: negative for a negative i.
-uint32_t entry_index(uint32_t i) {
-	uint32_t k = i & 0x800000FFu;
-	if (sgn(k) < 0) k = ((k - 1) | 0xFFFFFF00u) + 1;
-	return k;
-}
-
-// The colours the 8-bit decoder loads into its RGBQUADs at `quads`: entries
-// `first` to `first` + `count` from the file's 0x300 bytes at `p`, red, green
-// and blue, as blue, green, red and 0.
-void load_quads(rc::Cpu& c, gaddr<uint32_t> quads, gaddr<const uint8_t> p, uint32_t first, uint32_t count) {
-	for (uint32_t i = first; sgn(i) < sgn(first + count); ++i, p += 3) {
-		const gaddr<uint8_t> q = quads.as<uint8_t>() + static_cast<int32_t>(4 * entry_index(i));
-		civ3::Bytes(c, q + 2).at<uint8_t>(0).set(static_cast<uint8_t>(civ3::Bytes(c, p).at<uint8_t>(0).get()));
-		civ3::Bytes(c, q + 1).at<uint8_t>(0).set(static_cast<uint8_t>(civ3::Bytes(c, p + 1).at<uint8_t>(0).get()));
-		civ3::Bytes(c, q).at<uint8_t>(0).set(static_cast<uint8_t>(civ3::Bytes(c, p + 2).at<uint8_t>(0).get()));
-		civ3::Bytes(c, q + 3).at<uint8_t>(0).set(static_cast<uint8_t>(0));
-	}
-}
-
 // The dotted lines' loop: every other pixel of the n from `p` set, `step`
 // bytes apart, n / 2 of them, which for n of 1 is none and wraps the count
 // around, as the original's `dec ecx; jnz` (or `loop`) does: it then writes
@@ -214,9 +193,11 @@ CIV3_ADAPTER(pcx_decode, civ3::engine::pcx_decode);
 uint32_t civ3::engine::pcx_decode16(rc::Cpu& c, Surface surface, PcxHeader data, uint32_t, civ3::Palette to, uint32_t first, uint32_t) {
 	// The local palette and the header's copy, and the calls below them.
 	constexpr uint32_t depth = 0xe4;
-	const civ3::Frame frame(c);
-	const civ3::Palette palette = frame.local<Palette>(depth);
-	const civ3::PcxHeader header_at = frame.local<PcxHeader>(0x8c);
+
+	civ3::storage_t<Palette> palette_storage{};
+	const civ3::Palette palette = civ3::local_view<Palette>(palette_storage);
+	civ3::storage_t<PcxHeader> header_at_storage{};
+	const civ3::PcxHeader header_at = civ3::local_view<PcxHeader>(header_at_storage);
 	civ3::direct_at<civ3::engine::palette_construct>(c, depth, palette);
 	const uint32_t r = [&]() -> uint32_t {
 		if (!data) return 3;
@@ -265,19 +246,9 @@ CIV3_ADAPTER(pcx_decode16, civ3::engine::pcx_decode16);
 // after a BITMAPINFOHEADER, which with a palette are loaded into it, which
 // the surface then takes. The surface's methods and memset are inlined.
 uint32_t civ3::engine::pcx_decode8(rc::Cpu& c, Surface surface, PcxHeader data, uint32_t size, civ3::Palette palette, uint32_t first, uint32_t count) {
-	// 0x0062fd1d writes negative indices into this frame. When it writes
-	// entry -46, 0x0062fd70 reads that value as the surface receiver.
-	// Entries -49 to -52 also overlap saved registers. The palette reader
-	// (0x005fc0b0) reads those entries after the decoder has written them.
-	// 0x00600326 restores ESI, EBP and EBX before returning to pcx_read,
-	// which restores its own EDI at 0x005fca8f.
 	constexpr uint32_t depth = 0x4d0;
-	const civ3::Frame frame(c);
-	const civ3::Ptr<Surface> receiver = frame.local<gaddr<Surface>>(0x4b8);
-	receiver.set(surface);
-	const civ3::PcxHeader header_at = frame.local<PcxHeader>(0x4a8);
-	const civ3::BitmapInfo info = BitmapInfo(c, frame.local<uint8_t[0x428]>(0x428).ptr().as<BitmapInfo>());
-	const gaddr<uint32_t> quads = frame.local<uint32_t[256]>(0x400).ptr();
+	PcxHeaderLayout header{};
+	const PcxHeader header_at = local_view<PcxHeader>(header);
 	if (!data) return 3;
 	const PcxHeader past = past_prefix(c, ::source_literals::pcx_magic8.get(), data);
 	size -= civ3::bytes_of(past) - civ3::bytes_of(data);
@@ -302,12 +273,21 @@ uint32_t civ3::engine::pcx_decode8(rc::Cpu& c, Surface surface, PcxHeader data, 
 		    return current ? current.pitch_at(c, depth) : 0;
 	    });
 	if (const auto current = civ3::drawing_surface(c, surface)) current.unlock_at(c, depth, 1);
-	load_quads(c, quads, bytes_past(data, size - PcxHeader::palette_bytes), first, count);
 	if (!palette) return 0;
-	civ3::direct_at<civ3::engine::palette_set_quads>(c, depth, palette, info,
-		first, count);
-	civ3::direct_at<civ3::engine::surface_set_palette>(c, depth, *receiver,
-		palette);
+	// The PCX trailer supplies the palette entries in RGB order. The first
+	// pixel index selects their destination in the 256-entry colour table.
+	if (size < PcxHeader::palette_bytes || first > 256 || count > 256 - first) return 3;
+	BitmapInfoLayout colour_table{};
+	const BitmapInfo info = local_view<BitmapInfo>(colour_table);
+	const Bytes rgb(c, bytes_past(data, size - PcxHeader::palette_bytes));
+	for (uint32_t i = 0; i < count; ++i) {
+		const BitmapQuad quad = info.colors()[first + i];
+		quad.red() = rgb.at<uint8_t>(3 * i).get();
+		quad.green() = rgb.at<uint8_t>(3 * i + 1).get();
+		quad.blue() = rgb.at<uint8_t>(3 * i + 2).get();
+	}
+	direct_at<palette_set_quads>(c, depth, palette, info, first, count);
+	direct_at<surface_set_palette>(c, depth, surface, palette);
 	return 0;
 }
 CIV3_ADAPTER(pcx_decode8, civ3::engine::pcx_decode8);

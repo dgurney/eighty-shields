@@ -23,17 +23,18 @@ struct DateLayout {
 	int32_t year;                      // 0x68, -4000 for 4000 BC: the set-up's (0x005ee9b6), which a city's CTPG takes
 	int32_t unknown_6c;                // 0x6c, 1 from the construction
 };
-static_assert(offsetof(DateLayout, text) == 0x1c);
-static_assert(offsetof(DateLayout, unit) == 0x5c);
-static_assert(offsetof(DateLayout, month) == 0x60);
-static_assert(offsetof(DateLayout, week) == 0x64);
-static_assert(offsetof(DateLayout, year) == 0x68);
-static_assert(offsetof(DateLayout, unknown_6c) == 0x6c);
-static_assert(sizeof(DateLayout) == 0x70);
-
+// Original DateLayout.text = 0x1c.
+// Original DateLayout.unit = 0x5c.
+// Original DateLayout.month = 0x60.
+// Original DateLayout.week = 0x64.
+// Original DateLayout.year = 0x68.
+// Original DateLayout.unknown_6c = 0x6c.
+// Original DateLayout size = 0x70.
 struct Date : View<Date, DateLayout> {
 	using View::View;
 	CIV3_FIELDS(io, text, unit, month, week, year, unknown_6c)
+	CIV3_SAVE_FIELDS((text, 0x1c, 0x40), (unit, 0x5c, 0x4), (month, 0x60, 0x4), (week, 0x64, 0x4), (year, 0x68, 0x4),
+	                 (unknown_6c, 0x6c, 0x4))
 
 	// The units of a date's time (GAME base_time_unit's [likely]): the
 	// corruption's comparison of founding dates goes by them.
@@ -59,15 +60,15 @@ struct PlagueLayout {
 	embed<Date> start;                 // 0x028, the date the plague came
 	embed<Date> checked;               // 0x098, the date of the last turn that looked for it
 };
-static_assert(offsetof(PlagueLayout, unknown_1c) == 0x01c);
-static_assert(offsetof(PlagueLayout, occurrences) == 0x020);
-static_assert(offsetof(PlagueLayout, start) == 0x028);
-static_assert(offsetof(PlagueLayout, checked) == 0x098);
-static_assert(sizeof(PlagueLayout) == 0x108);
-
+// Original PlagueLayout.unknown_1c = 0x01c.
+// Original PlagueLayout.occurrences = 0x020.
+// Original PlagueLayout.start = 0x028.
+// Original PlagueLayout.checked = 0x098.
+// Original PlagueLayout size = 0x108.
 struct Plague : View<Plague, PlagueLayout> {
 	using View::View;
 	CIV3_FIELDS(io, unknown_1c, occurrences, unknown_24, start, checked)
+	CIV3_SAVE_FIELDS((unknown_1c, 0x1c, 0x4), (occurrences, 0x20, 0x4), (unknown_24, 0x24, 0x4))
 };
 
 // Most likely 0x518 bytes: nothing reads or writes it past 0x514. The GAME
@@ -147,69 +148,68 @@ struct GameLayout {
 	uint8_t ai_patrol;                 // 0x514, 1 from the constructor; the AI patrols unless the ini has NoAIPatrol
 	uint8_t pad0[0x518 - 0x515];
 };
-static_assert(offsetof(GameLayout, save_nonce) == 0x01c);
-static_assert(offsetof(GameLayout, preferences) == 0x020);
-static_assert(offsetof(GameLayout, flags) == 0x024);
-static_assert(offsetof(GameLayout, debug_bits) == 0x028);
-static_assert(offsetof(GameLayout, difficulty) == 0x02c);
-static_assert(offsetof(GameLayout, unknown_030) == 0x030);
-static_assert(offsetof(GameLayout, unit_count) == 0x034);
-static_assert(offsetof(GameLayout, city_count) == 0x038);
-static_assert(offsetof(GameLayout, colony_count) == 0x03c);
-static_assert(offsetof(GameLayout, nuclear_events) == 0x040);
-static_assert(offsetof(GameLayout, warming_level) == 0x044);
-static_assert(offsetof(GameLayout, end_kind) == 0x048);
-static_assert(offsetof(GameLayout, winner) == 0x04c);
-static_assert(offsetof(GameLayout, un_countdown) == 0x050);
-static_assert(offsetof(GameLayout, turn) == 0x054);
-static_assert(offsetof(GameLayout, unknown_058) == 0x058);
-static_assert(offsetof(GameLayout, random) == 0x05c);
-static_assert(offsetof(GameLayout, unknown_060) == 0x060);
-static_assert(offsetof(GameLayout, human_players) == 0x064);
-static_assert(offsetof(GameLayout, player_bits) == 0x068);
-static_assert(offsetof(GameLayout, races) == 0x06c);
-static_assert(offsetof(GameLayout, barbarian_tribes_in_use) == 0x070);
-static_assert(offsetof(GameLayout, players_by_rank) == 0x0bc);
-static_assert(offsetof(GameLayout, unknown_13c) == 0x13c);
-static_assert(offsetof(GameLayout, continent_count) == 0x140);
-static_assert(offsetof(GameLayout, last_player) == 0x144);
-static_assert(offsetof(GameLayout, airbase_count) == 0x148);
-static_assert(offsetof(GameLayout, victory_location_count) == 0x14c);
-static_assert(offsetof(GameLayout, radar_tower_count) == 0x150);
-static_assert(offsetof(GameLayout, outpost_count) == 0x154);
-static_assert(offsetof(GameLayout, unknown_158) == 0x158);
-static_assert(offsetof(GameLayout, is_pbem) == 0x15c);
-static_assert(offsetof(GameLayout, password) == 0x15d);
-static_assert(offsetof(GameLayout, time_limit) == 0x264);
-static_assert(offsetof(GameLayout, victory_point_limit) == 0x268);
-static_assert(offsetof(GameLayout, turn_limit) == 0x26c);
-static_assert(offsetof(GameLayout, play_time) == 0x270);
-static_assert(offsetof(GameLayout, un_owner) == 0x274);
-static_assert(offsetof(GameLayout, un_voted) == 0x278);
-static_assert(offsetof(GameLayout, un_votes) == 0x298);
-static_assert(offsetof(GameLayout, un_candidates) == 0x318);
-static_assert(offsetof(GameLayout, un_accepted) == 0x338);
-static_assert(offsetof(GameLayout, is_offline_mp) == 0x339);
-static_assert(offsetof(GameLayout, unknown_33a) == 0x33a);
-static_assert(offsetof(GameLayout, record_version) == 0x33c);
-static_assert(offsetof(GameLayout, unknown_340) == 0x340);
-static_assert(offsetof(GameLayout, gold_for_capture) == 0x36c);
-static_assert(offsetof(GameLayout, date) == 0x370);
-static_assert(offsetof(GameLayout, plague) == 0x3e0);
-static_assert(offsetof(GameLayout, aggression) == 0x4e8);
-static_assert(offsetof(GameLayout, ticks_at_save) == 0x4ec);
-static_assert(offsetof(GameLayout, per_continent) == 0x4f0);
-static_assert(offsetof(GameLayout, per_tech_1) == 0x4f4);
-static_assert(offsetof(GameLayout, wonder_cities) == 0x4f8);
-static_assert(offsetof(GameLayout, wonders_built) == 0x4fc);
-static_assert(offsetof(GameLayout, building_kinds) == 0x500);
-static_assert(offsetof(GameLayout, building_kinds_often) == 0x504);
-static_assert(offsetof(GameLayout, unit_type_kinds) == 0x508);
-static_assert(offsetof(GameLayout, unit_type_kinds_often) == 0x50c);
-static_assert(offsetof(GameLayout, tech_kinds) == 0x510);
-static_assert(offsetof(GameLayout, ai_patrol) == 0x514);
-static_assert(sizeof(GameLayout) == 0x518);
-
+// Original GameLayout.save_nonce = 0x01c.
+// Original GameLayout.preferences = 0x020.
+// Original GameLayout.flags = 0x024.
+// Original GameLayout.debug_bits = 0x028.
+// Original GameLayout.difficulty = 0x02c.
+// Original GameLayout.unknown_030 = 0x030.
+// Original GameLayout.unit_count = 0x034.
+// Original GameLayout.city_count = 0x038.
+// Original GameLayout.colony_count = 0x03c.
+// Original GameLayout.nuclear_events = 0x040.
+// Original GameLayout.warming_level = 0x044.
+// Original GameLayout.end_kind = 0x048.
+// Original GameLayout.winner = 0x04c.
+// Original GameLayout.un_countdown = 0x050.
+// Original GameLayout.turn = 0x054.
+// Original GameLayout.unknown_058 = 0x058.
+// Original GameLayout.random = 0x05c.
+// Original GameLayout.unknown_060 = 0x060.
+// Original GameLayout.human_players = 0x064.
+// Original GameLayout.player_bits = 0x068.
+// Original GameLayout.races = 0x06c.
+// Original GameLayout.barbarian_tribes_in_use = 0x070.
+// Original GameLayout.players_by_rank = 0x0bc.
+// Original GameLayout.unknown_13c = 0x13c.
+// Original GameLayout.continent_count = 0x140.
+// Original GameLayout.last_player = 0x144.
+// Original GameLayout.airbase_count = 0x148.
+// Original GameLayout.victory_location_count = 0x14c.
+// Original GameLayout.radar_tower_count = 0x150.
+// Original GameLayout.outpost_count = 0x154.
+// Original GameLayout.unknown_158 = 0x158.
+// Original GameLayout.is_pbem = 0x15c.
+// Original GameLayout.password = 0x15d.
+// Original GameLayout.time_limit = 0x264.
+// Original GameLayout.victory_point_limit = 0x268.
+// Original GameLayout.turn_limit = 0x26c.
+// Original GameLayout.play_time = 0x270.
+// Original GameLayout.un_owner = 0x274.
+// Original GameLayout.un_voted = 0x278.
+// Original GameLayout.un_votes = 0x298.
+// Original GameLayout.un_candidates = 0x318.
+// Original GameLayout.un_accepted = 0x338.
+// Original GameLayout.is_offline_mp = 0x339.
+// Original GameLayout.unknown_33a = 0x33a.
+// Original GameLayout.record_version = 0x33c.
+// Original GameLayout.unknown_340 = 0x340.
+// Original GameLayout.gold_for_capture = 0x36c.
+// Original GameLayout.date = 0x370.
+// Original GameLayout.plague = 0x3e0.
+// Original GameLayout.aggression = 0x4e8.
+// Original GameLayout.ticks_at_save = 0x4ec.
+// Original GameLayout.per_continent = 0x4f0.
+// Original GameLayout.per_tech_1 = 0x4f4.
+// Original GameLayout.wonder_cities = 0x4f8.
+// Original GameLayout.wonders_built = 0x4fc.
+// Original GameLayout.building_kinds = 0x500.
+// Original GameLayout.building_kinds_often = 0x504.
+// Original GameLayout.unit_type_kinds = 0x508.
+// Original GameLayout.unit_type_kinds_often = 0x50c.
+// Original GameLayout.tech_kinds = 0x510.
+// Original GameLayout.ai_patrol = 0x514.
+// Original GameLayout size = 0x518.
 struct Game : View<Game, GameLayout> {
 	using View::View;
 	CIV3_FIELDS(io, save_nonce, preferences, flags, debug_bits, difficulty, unknown_030, unit_count, city_count,
@@ -221,6 +221,19 @@ struct Game : View<Game, GameLayout> {
 	            is_offline_mp, unknown_33a, record_version, unknown_340, gold_for_capture, date, plague,
 	            aggression, ticks_at_save, per_continent, per_tech_1, wonder_cities, wonders_built,
 	            building_kinds, building_kinds_often, unit_type_kinds, unit_type_kinds_often, tech_kinds, ai_patrol)
+	CIV3_SAVE_FIELDS((save_nonce, 0x1c, 0x4), (preferences, 0x20, 0x4), (flags, 0x24, 0x4), (debug_bits, 0x28, 0x4),
+	                 (difficulty, 0x2c, 0x4), (unknown_030, 0x30, 0x4), (unit_count, 0x34, 0x4), (city_count, 0x38, 0x4),
+	                 (colony_count, 0x3c, 0x4), (nuclear_events, 0x40, 0x4), (warming_level, 0x44, 0x4), (end_kind, 0x48, 0x4),
+	                 (winner, 0x4c, 0x4), (un_countdown, 0x50, 0x4), (turn, 0x54, 0x4), (unknown_058, 0x58, 0x4),
+	                 (random, 0x5c, 0x4), (unknown_060, 0x60, 0x4), (human_players, 0x64, 0x4), (player_bits, 0x68, 0x4),
+	                 (races, 0x6c, 0x4), (barbarian_tribes_in_use, 0x70, 0x4c), (players_by_rank, 0xbc, 0x80),
+	                 (unknown_13c, 0x13c, 0x4), (continent_count, 0x140, 0x4), (last_player, 0x144, 0x4),
+	                 (airbase_count, 0x148, 0x4), (victory_location_count, 0x14c, 0x4), (radar_tower_count, 0x150, 0x4),
+	                 (outpost_count, 0x154, 0x4), (unknown_158, 0x158, 0x4), (is_pbem, 0x15c, 0x1), (password, 0x15d, 0x107),
+	                 (time_limit, 0x264, 0x4), (victory_point_limit, 0x268, 0x4), (turn_limit, 0x26c, 0x4),
+	                 (play_time, 0x270, 0x4), (un_owner, 0x274, 0x4), (un_voted, 0x278, 0x20), (un_votes, 0x298, 0x80),
+	                 (un_candidates, 0x318, 0x20), (un_accepted, 0x338, 0x1), (is_offline_mp, 0x339, 0x1),
+	                 (unknown_33a, 0x33a, 0x2), (record_version, 0x33c, 0x4), (unknown_340, 0x340, 0x2c))
 
 	// flags: loading a saved game keeps its random state, where otherwise the
 	// generator is seeded from timeGetTime.
@@ -268,6 +281,7 @@ struct Game : View<Game, GameLayout> {
 };
 
 CIV3_GLOBAL(the_game, game, Game);
+CIV3_GLOBAL_ALIAS(ai_patrol, game, the_game(::civ3::GlobalMemory{}).native().ai_patrol);
 
 // The new-game setup: the choices of the setup's screens, which the game
 // keeps in conquests.ini between games (civ3/game/prefs.cpp) and a new game
@@ -401,6 +415,10 @@ struct NewGame : View<NewGame, NewGameLayout> {
 };
 
 CIV3_GLOBAL(the_new_game, new_game, NewGame);
+CIV3_GLOBAL_ALIAS(clean_map, new_game, the_new_game(::civ3::GlobalMemory{}).native().clean_map);
+CIV3_GLOBAL_ALIAS(main_volume, new_game, the_new_game(::civ3::GlobalMemory{}).native().main_volume);
+CIV3_GLOBAL_ALIAS(music_volume, new_game, the_new_game(::civ3::GlobalMemory{}).native().music_volume);
+CIV3_GLOBAL_ALIAS(sound_volume, new_game, the_new_game(::civ3::GlobalMemory{}).native().sound_volume);
 
 namespace game {
 

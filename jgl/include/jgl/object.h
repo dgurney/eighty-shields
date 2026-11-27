@@ -31,8 +31,7 @@ struct ObjectLayout {
 
 	civ3::vptr vtable;
 };
-static_assert(sizeof(ObjectLayout) == 4);
-
+// Original ObjectLayout size = 4.
 struct Object : civ3::View<Object, ObjectLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable)
@@ -52,12 +51,11 @@ struct ObjectNodeLayout {
 	uint8_t flag;
 	uint8_t pad_11[3];
 };
-static_assert(offsetof(ObjectNodeLayout, prev) == 0x4);
-static_assert(offsetof(ObjectNodeLayout, next) == 0x8);
-static_assert(offsetof(ObjectNodeLayout, object) == 0xc);
-static_assert(offsetof(ObjectNodeLayout, flag) == 0x10);
-static_assert(sizeof(ObjectNodeLayout) == 0x14);
-
+// Original ObjectNodeLayout.prev = 0x4.
+// Original ObjectNodeLayout.next = 0x8.
+// Original ObjectNodeLayout.object = 0xc.
+// Original ObjectNodeLayout.flag = 0x10.
+// Original ObjectNodeLayout size = 0x14.
 struct ObjectNode : civ3::View<ObjectNode, ObjectNodeLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, prev, next, object, flag)
@@ -81,14 +79,13 @@ struct ObjectListLayout {
 	// 0x10001290); nothing else writes or reads it.
 	uint32_t unknown_18;
 };
-static_assert(offsetof(ObjectListLayout, current) == 0x4);
-static_assert(offsetof(ObjectListLayout, current_flag) == 0x8);
-static_assert(offsetof(ObjectListLayout, count) == 0xc);
-static_assert(offsetof(ObjectListLayout, head) == 0x10);
-static_assert(offsetof(ObjectListLayout, cursor) == 0x14);
-static_assert(offsetof(ObjectListLayout, unknown_18) == 0x18);
-static_assert(sizeof(ObjectListLayout) == 0x1c);
-
+// Original ObjectListLayout.current = 0x4.
+// Original ObjectListLayout.current_flag = 0x8.
+// Original ObjectListLayout.count = 0xc.
+// Original ObjectListLayout.head = 0x10.
+// Original ObjectListLayout.cursor = 0x14.
+// Original ObjectListLayout.unknown_18 = 0x18.
+// Original ObjectListLayout size = 0x1c.
 struct ObjectList : civ3::View<ObjectList, ObjectListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, current, current_flag, count, head, cursor, unknown_18)

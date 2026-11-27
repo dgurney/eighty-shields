@@ -140,12 +140,17 @@ bool picture(rc::Cpu& c, uint32_t depth, Surface surface, gaddr<const char> name
 
 void era_splash_show(rc::Cpu& c, EraSplash self, int32_t era) {
 	constexpr uint32_t depth = 0x74c;
-	const Frame frame(c);
-	const TextReader reader = frame.local<TextReader>(0x32c);
-	const Surface surface = frame.local<Surface>(0x5e4);
-	const Bytes name = civ3::bytes_of(frame.local<char[0x104]>(0x738));
-	const Bytes first_path = civ3::bytes_of(frame.local<char[0x104]>(0x110));
-	const Bytes number = civ3::bytes_of(frame.local<char[16]>(0x634));
+
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<char[0x104]> name_storage{};
+	const Bytes name = civ3::bytes_of(civ3::local_view<char[0x104]>(name_storage));
+	civ3::storage_t<char[0x104]> first_path_storage{};
+	const Bytes first_path = civ3::bytes_of(civ3::local_view<char[0x104]>(first_path_storage));
+	civ3::storage_t<char[16]> number_storage{};
+	const Bytes number = civ3::bytes_of(civ3::local_view<char[16]>(number_storage));
 	direct_at<engine::text_reader_construct>(c, depth, reader);
 	direct_at<engine::surface_construct>(c, depth, surface);
 	self.era() = era - 1;

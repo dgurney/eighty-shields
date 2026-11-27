@@ -40,9 +40,11 @@ void map_message_show(rc::Cpu& c, MapMessage self, int32_t x, int32_t y, gaddr<c
 	// The script line's cursor and the time, where the original has them,
 	// which the callees write.
 	constexpr uint32_t depth = 0x10, line_depth = 0x18;
-	const Frame frame(c);
-	const Ptr<Field<char>> cursor = frame.local<gaddr<char>>(8);
-	const Local<uint32_t> duration = frame.local<uint32_t>(4);
+
+	civ3::storage_t<gaddr<char>> cursor_storage{};
+	const Ptr<Field<char>> cursor = civ3::local_view<gaddr<char>>(cursor_storage);
+	civ3::storage_t<uint32_t> duration_storage{};
+	const Local<uint32_t> duration = civ3::local_view<uint32_t>(duration_storage);
 	duration.set(3000);
 	if (direct_at<net::is_multiplayer>(c, depth)) wait = 0;
 	self.x() = x;
@@ -142,8 +144,10 @@ void map_message_draw(rc::Cpu& c, MapMessage self, Surface surface, Surface scre
 
 gaddr<int32_t> map_message_rect(rc::Cpu& c, MapMessage self) {
 	constexpr uint32_t depth = 0x14;
-	const Frame frame(c);
-	const Local<int32_t> py = frame.local<int32_t>(8), px = frame.local<int32_t>(4);
+
+	civ3::storage_t<int32_t> px_storage{};
+	civ3::storage_t<int32_t> py_storage{};
+	const Local<int32_t> py = civ3::local_view<int32_t>(py_storage), px = civ3::local_view<int32_t>(px_storage);
 	const int32_t width = static_cast<int32_t>(direct_at<engine::font_text_width>(c, depth,
 		DrawingFont(c, self.font()), self.text().ptr())) + 4;
 	const DrawingFont font(c, self.font());

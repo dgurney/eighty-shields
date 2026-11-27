@@ -231,8 +231,11 @@ bool bombard_city(rc::Cpu& c, Fighter, Unit u, City city, int32_t kind, int32_t 
 // flag that a city's bombard destroyed nothing in the direction's argument
 // slot, where the original's frame has them.
 void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, int32_t y) {
+	civ3::storage_t<uint8_t> nothing_destroyed_storage = static_cast<uint8_t>(direction);
 	constexpr uint32_t depth = 8;
-	const gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(8).ptr(), dy = civ3::Frame(c).local<int32_t>(4).ptr();
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	direct_at<map::neighbor_offset>(c, depth, direction, dx, dy);
 	const int32_t step_x = civ3::deref(c, dx), step_y = civ3::deref(c, dy);
 	if (multiplayer(c) && direct<net::check_current_combat>(c, the_mp_object(c), x, y)) {
@@ -249,7 +252,7 @@ void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, i
 		y = direct<map::wrap_y>(c, the_map(c), plus(u.y(), step_y));
 	}
 	const City city = direct<map::city_at>(c, x, y);
-	civ3::Local<uint8_t> nothing_destroyed = civ3::Frame(c).arg<uint8_t>(1);
+	civ3::Local<uint8_t> nothing_destroyed = civ3::local_view<uint8_t>(nothing_destroyed_storage);
 	if (city) {
 		nothing_destroyed = 0;
 		const int32_t cls = type_of(c, u).unit_class();
@@ -377,8 +380,10 @@ void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, i
 
 void missile_bombard(rc::Cpu& c, Fighter f, Unit u, int32_t direction) {
 	constexpr uint32_t depth = 8;
-	const Frame frame(c);
-	const Local<int32_t> dx = frame.local<int32_t>(depth), dy = frame.local<int32_t>(4);
+
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	direct_at<map::neighbor_offset>(c, depth, direction, dx.ptr(), dy.ptr());
 	const int32_t x = direct_at<map::wrap_x>(c, depth, the_map(c), plus(u.x(), dx));
 	const int32_t y = direct_at<map::wrap_y>(c, depth, the_map(c), plus(u.y(), dy));
@@ -451,8 +456,11 @@ void missile_bombard(rc::Cpu& c, Fighter f, Unit u, int32_t direction) {
 }
 
 void special_bombard(rc::Cpu& c, Fighter f, Unit u, int32_t direction) {
+	int32_t direction_slot_storage = direction;
 	constexpr uint32_t depth = 0x18;
-	const gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(0xc).ptr(), dy = civ3::Frame(c).local<int32_t>(8).ptr();
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	direct_at<map::neighbor_offset>(c, depth, direction, dx, dy);
 	const int32_t x = direct_at<map::wrap_x>(c, depth, the_map(c), plus(u.x(), civ3::deref(c, dx)));
 	const int32_t y = direct_at<map::wrap_y>(c, depth, the_map(c), plus(u.y(), civ3::deref(c, dy)));
@@ -464,7 +472,7 @@ void special_bombard(rc::Cpu& c, Fighter f, Unit u, int32_t direction) {
 		const int32_t kind = draw(c, 3);
 		if (direct<bombard_city>(c, f, u, city, kind, 0)) return;
 	}
-	const units::Stack stack{c, civ3::Frame(c).arg<int32_t>(1).ptr()};
+	const units::Stack stack{c, civ3::local_view<int32_t>(direction_slot_storage).ptr()};
 	const auto first = [&] {
 		return direct_at<map::in_bounds>(c, depth, the_map(c), x, y)
 		           ? stack.first(direct_at<map::tile_at>(c, depth, x, y), depth) : -1;

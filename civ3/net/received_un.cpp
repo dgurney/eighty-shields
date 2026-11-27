@@ -38,7 +38,7 @@ bool human(const rc::Cpu& c, const Player& p) { return (the_game(c).human_player
 gaddr<char> label(rc::Cpu& c, uint32_t depth, uint32_t offset) {
 	return civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
 		civ3::the_text_buffer(c),
-		Bytes(civ3::text_labels(c)).at<gaddr<const char>>(offset).get());
+		civ3::text_labels(c)[offset / sizeof(uint32_t)].get());
 }
 gaddr<char> leader_name(rc::Cpu& c, uint32_t depth, const Player& p) { return civ3::direct_at<civ3::players::leader_name>(c,
 	depth, p); }
@@ -62,15 +62,16 @@ void destroy(rc::Cpu& c, uint32_t depth, GamePopup popup) {
 // The election handler's frame: the vote's message 0x26f8 and the ballot's
 // popup 0x26c0 below the entry esp (its _chkstk of 0x26f0, its exception
 // frame and four pushes).
-constexpr uint32_t election_depth = 0x26fc, vote_message_at = 0x26f8, ballot_at = 0x26c0;
+constexpr uint32_t election_depth = 0x26fc;
 // The vote handler's: the results' popup 0x4d74 and the end's 0x26c0 below.
-constexpr uint32_t vote_depth = 0x4d7c, results_at = 0x4d74, end_at = 0x26c0;
+constexpr uint32_t vote_depth = 0x4d7c;
 
 } // namespace
 
 void receive_un_election(rc::Cpu& c, MpObject self, UnElectionMessage message) {
 	const uint32_t d = election_depth;
-	const GamePopup popup = Frame(c).local<GamePopup>(ballot_at);
+	civ3::storage_t<GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
 	ui::construct_game_popup(c, d, popup);
 	// The ballot, which the original's text sets through the popup class's
 	// vtable (0x00479062) rather than the popup's, which holds it.
@@ -88,7 +89,8 @@ void receive_un_election(rc::Cpu& c, MpObject self, UnElectionMessage message) {
 	}
 	const int32_t choice = show(c, d, popup.as<Popup>());
 	const int32_t voter = civ3::the_main_screen(c).screen_player();
-	const UnVoteMessage vote = Frame(c).local<UnVoteMessage>(vote_message_at);
+	civ3::storage_t<UnVoteMessage> vote_storage{};
+	const UnVoteMessage vote = civ3::local_view<UnVoteMessage>(vote_storage);
 	direct_at<message_make>(c, d, vote.head(), MessageKind::un_vote, uint32_t{sizeof(UnVoteMessageLayout)}, 0u, 0);
 	vote.voter() = voter;
 	vote.choice() = choice;
@@ -99,7 +101,8 @@ void receive_un_election(rc::Cpu& c, MpObject self, UnElectionMessage message) {
 
 void receive_un_vote(rc::Cpu& c, MpObject self, UnVoteMessage message) {
 	const uint32_t d = vote_depth;
-	const GamePopup popup = Frame(c).local<GamePopup>(results_at);
+	civ3::storage_t<GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
 	ui::construct_game_popup(c, d, popup);
 	self.un_votes()[u32(message.voter())] = message.choice().get();
 	self.un_voted()[u32(message.voter())] = 1;
@@ -158,7 +161,8 @@ void receive_un_vote(rc::Cpu& c, MpObject self, UnVoteMessage message) {
 				net_globals::back_to_menu(c) = 1;
 				net_globals::quit_game(c) = 1;
 			} else {
-				const GamePopup over = Frame(c).local<GamePopup>(end_at);
+				civ3::storage_t<GamePopup> over_storage{};
+				const GamePopup over = civ3::local_view<GamePopup>(over_storage);
 				ui::construct_game_popup(c, d, over);
 				set_text(c, d, over.as<Popup>(), ::civ3::source_literals::str_game_over_man.ptr());
 				if (show(c, d, over.as<Popup>()) == 0) {

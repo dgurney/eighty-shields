@@ -117,7 +117,8 @@ void mp_session_load_art(rc::Cpu& c, MpSession self) {
 	// The surface the art is read into, where the original's frame has it;
 	// the calls go below it.
 	constexpr uint32_t depth = 0x2cc;
-	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	const Scenario scenario = civ3::the_scenario(c);
 	const auto read = [&](gaddr<const char> name, uint32_t flags) {
 		const gaddr<char> path = direct_at<paths::scenario_resolve>(c, depth, scenario, gaddr<const char>(name), true);
@@ -152,8 +153,8 @@ void mp_session_load_art(rc::Cpu& c, MpSession self) {
 	cut(self.unknown_sprites_2591c()[1], 0, 0x19, 0x18, 0x17);
 	read(::civ3::source_literals::str_civilopedia_description_box.ptr(), 1);
 	for (uint32_t k = 0; k < 3; ++k)
-		(civ3::direct_at<civ3::engine::sprite_copy_surface>(c, depth, self.limits_sprites()[k],
-			surface, static_cast<int32_t>(1 + 0x67 * k), 1, 0x66, 0x11, 1, 1), civ3::previous_result(c));
+		civ3::direct_at<civ3::engine::sprite_copy_surface>(c, depth, self.limits_sprites()[k],
+			surface, static_cast<int32_t>(1 + 0x67 * k), 1, 0x66, 0x11, 1, 1);
 	civ3::direct_at<civ3::engine::surface_release>(c, depth, surface);
 	civ3::direct_at<civ3::engine::surface_destruct>(c, depth, surface);
 }
@@ -347,22 +348,22 @@ uint8_t mp_session_set_up(rc::Cpu& c, MpSession self) {
 	constexpr uint32_t depth = 0x26d4;
 	self.unknown_73f50() = -1;
 	self.unknown_73f44() = -1;
-	self.unknown_73f54() = -1;
-	self.unknown_62112() = 0;
+	self.countdown_seconds() = -1;
+	self.custom_rules() = 0;
 	self.redraw() = 0;
 	self.result() = 0;
-	self.unknown_ccc() = 0;
-	self.unknown_ccf() = 0;
+	self.from_save() = 0;
+	self.sends_scenario() = 0;
 	self.unknown_62100() = 0;
 	self.unknown_62101() = 0;
 	self.unknown_62102() = 0;
 	self.unknown_62103() = 0;
-	self.unknown_6210d() = 0;
+	self.counting_down() = 0;
 	self.unknown_ccd() = 1;
-	self.unknown_6210e() = 0;
+	self.setup_changed() = 0;
 	self.unknown_6210f() = 0;
-	self.unknown_62111() = 0;
-	self.unknown_72e2c() = 0;
+	self.leaving() = 0;
+	self.setup_load_path().bytes()[0] = 0;
 	const int32_t rects[5][4] = {{0x17d, 0x18f, 0x28f, 0x1a6}, {0x29f, 0x18f, 0x38b, 0x1a6}, {0x168, 0x1be, 0x3ec, 0x24e},
 	                             {0x12, 0x25c, 0x3ec, 0x2c6}, {0x2a, 0x74, 0x13d, 0x90}};
 	const auto set_rect = [](const UiRect& r, int32_t left, int32_t top, int32_t right, int32_t bottom) {
@@ -378,16 +379,16 @@ uint8_t mp_session_set_up(rc::Cpu& c, MpSession self) {
 			const int32_t top = 0x78 + MpSession::row_height * static_cast<int32_t>(k);
 			set_rect(self.number_spots()[k], 0x172, top, 0x188, top + 0x16);
 		}
-		self.unknown_73f6c()[k] = 0;
-		self.unknown_73f78()[k] = -1;
-		self.unknown_73f58()[k] = 1;
-		self.unknown_73f9c()[k] = 1;
-		self.unknown_62113()[k] = 0;
-		self.unknown_6211c()[k] = 0;
+		self.joined()[k] = 0;
+		self.joined_at()[k] = -1;
+		self.owes_record()[k] = 1;
+		self.ready()[k] = 1;
+		self.owes_scenario()[k] = 0;
+		self.owes_save_query()[k] = 0;
 	}
 	self.hosting() = 0;
 	self.opened_at() = civ3::platform_at<platform::timer::milliseconds>(c, depth);
-	if (hosts(c, depth)) self.unknown_73f6c()[1] = 1;
+	if (hosts(c, depth)) self.joined()[1] = 1;
 	// The chat's field across the foot of the screen, in the RGB555 colours
 	// that the original picks after asking jgl (IsRGB565, pcx.h).
 	const TextField field = self.chat_field();
@@ -421,7 +422,7 @@ uint8_t mp_session_set_up(rc::Cpu& c, MpSession self) {
 	direct_at<scroll_bar_set_position>(c, depth, self.rules_bar(), self.rules_scroll().get());
 	self.rules_bar().as<::civ3::Window>().open_at(c, depth, 0);
 	for (int32_t k = 1; k <= static_cast<int32_t>(mp_player::machines); ++k) {
-		self.unknown_62104()[u32(k)] = 0;
+		self.owes_files()[u32(k)] = 0;
 		mp_player::record(c, k).player() = k;
 	}
 	for (uint32_t k = 0; k < MpSession::messages_count; ++k) {
@@ -430,7 +431,7 @@ uint8_t mp_session_set_up(rc::Cpu& c, MpSession self) {
 		self.message_lines()[k] = -1;
 	}
 	self.unknown_73f3c() = -1;
-	self.unknown_73f48() = -1;
+	self.countdown_began() = -1;
 	self.first_message() = 0;
 	self.last_message() = 0;
 	self.messages_scroll() = 0;
@@ -465,7 +466,7 @@ uint8_t mp_session_set_up(rc::Cpu& c, MpSession self) {
 		uint8_t joined;
 		if (::civ3::mp_join_pending(c).get())
 			joined = civ3::direct_at<civ3::net::connect_direct>(c, depth,
-				civ3::the_mp_joining(c).as<civ3::net::MpConnecting>(), ::civ3::mp_join_name(c).ptr(), mp_join_connect(c).ptr());
+				civ3::the_mp_joining(c), ::civ3::mp_join_name(c).ptr(), mp_join_connect(c).ptr());
 		else
 			joined = civ3::direct_at<civ3::ui::mp_joining_run_address>(c, depth,
 				::civ3::the_mp_joining(c), self.session_name().ptr(), u32(self.session_name_flag()));
@@ -479,7 +480,8 @@ uint8_t mp_session_set_up(rc::Cpu& c, MpSession self) {
 			self.session_joining() = 0;
 		};
 		if (!joined) {
-			const GamePopup popup = Frame(c).local<GamePopup>(0x26c0);
+			civ3::storage_t<GamePopup> popup_storage{};
+			const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
 			construct_game_popup(c, depth, popup);
 			// This call selects the base table even when the popup has a derived vtable.
 			using ReadScript = Code<int32_t(Popup, gaddr<const char>, gaddr<const char>, int32_t, uint32_t, uint32_t, uint32_t),

@@ -6,7 +6,6 @@
 #include "civ3/engine/native/text_markup.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/native/feedback.h"
-#include "civ3/guest/advisor_abi.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/native/drawing.h"
 #include "civ3/engine/native/sprites.h"
@@ -49,7 +48,6 @@ void advisor_click(rc::Cpu& c, Advisor self, int32_t x, int32_t y) {
 	self.fading() = 0;
 	// Its callers read the upper parts of edx, its vtable where nothing below
 	// leaves another (kept.toml).
-	advisor_abi::clicked_vtable(c, self.form().window().vtable());
 	say_next(c, self);
 	self.fading() = 0;
 	self.as<::civ3::Window>().refresh(c);

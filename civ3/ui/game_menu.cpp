@@ -173,22 +173,22 @@ uint32_t civ3::ui::game_menu_show_map(rc::Cpu& c, const GameMenu self) {
 	switch (item) {
 	case 0:
 		the_map_renderer(c).toggle_grid_at(c, 0);
-		return (civ3::direct_at<civ3::ui::window_refresh>(c, 0, screen.as<civ3::Form>()), civ3::previous_result(c));
+		return (civ3::direct_at<civ3::ui::window_refresh>(c, 0, screen.as<civ3::Form>()), 0u);
 	case 1:
 		if (const civ3::Unit unit = Unit(c, civ3::the_main_screen(c).current_unit().get())) {
 			const civ3::Unit u = unit;
 			return (civ3::direct_at<civ3::ui::main_screen_center_on>(c, 0, screen, u.x().get(),
-				u.y().get(), 0, 0, 0), civ3::previous_result(c));
+				u.y().get(), 0, 0, 0), 0u);
 		}
 		return item;
-	case 2: return (civ3::direct_at<civ3::ui::main_screen_toggle_clean_map>(c, 0, screen), civ3::previous_result(c));
-	case 3: return (civ3::direct_at<civ3::ui::main_screen_clean_map_popup>(c, 0, screen), civ3::previous_result(c));
-	case 4: return (civ3::direct_at<civ3::ui::main_screen_cities_popup>(c, 0, screen), civ3::previous_result(c));
+	case 2: return (civ3::direct_at<civ3::ui::main_screen_toggle_clean_map>(c, 0, screen), 0u);
+	case 3: return (civ3::direct_at<civ3::ui::main_screen_clean_map_popup>(c, 0, screen), 0u);
+	case 4: return (civ3::direct_at<civ3::ui::main_screen_cities_popup>(c, 0, screen), 0u);
 	case 5: {
 		the_scenario(c).map_zoomed() = the_scenario(c).map_zoomed().get() == 0;
 		const civ3::MainScreen ms = screen;
 		return (civ3::direct_at<civ3::ui::main_screen_scroll_to>(c, 0, screen,
-			ms.scroll_x().get(), ms.scroll_y().get(), 0, 1), civ3::previous_result(c));
+			ms.scroll_x().get(), ms.scroll_y().get(), 0, 1), 0u);
 	}
 	default: return item;
 	}
@@ -227,21 +227,21 @@ uint32_t civ3::ui::game_menu_show(rc::Cpu& c, const GameMenu self) {
 			return static_cast<uint32_t>(direct_at<popup_show>(c, depth, no_load, 0, 0));
 		}
 		return (civ3::direct_at<civ3::ui::main_screen_load_game>(c, 0,
-			civ3::the_main_screen(c)), civ3::previous_result(c));
+			civ3::the_main_screen(c)), 0u);
 	case 2: return civ3::direct_at<civ3::ui::main_screen_leave>(c, 0,
 		civ3::the_main_screen(c));
 	case 3: return (civ3::direct_at<civ3::ui::main_screen_preferences>(c, 0,
-		civ3::the_main_screen(c)), civ3::previous_result(c));
-	case 4: return (civ3::direct_at<civ3::main_screen::retire>(c, 0, civ3::the_main_screen(c)), civ3::previous_result(c));
+		civ3::the_main_screen(c)), 0u);
+	case 4: return (civ3::direct_at<civ3::main_screen::retire>(c, 0, civ3::the_main_screen(c)), 0u);
 	case 5:
 		if (multiplayer()) {
 			civ3::direct<civ3::net::save_game>(c, civ3::the_mp_object(c));
-			return previous_result(c);
+			return 0u;
 		}
-		if (!game.is_pbem()) return (civ3::direct_at<civ3::save::save_game_dialog>(c, 0), civ3::previous_result(c));
-		return previous_result(c);
+		if (!game.is_pbem()) return (civ3::direct_at<civ3::save::save_game_dialog>(c, 0), 0u);
+		return 0u;
 	case 6: return (civ3::direct_at<civ3::ui::main_screen_cancel>(c, 0,
-		civ3::the_main_screen(c)), civ3::previous_result(c));
+		civ3::the_main_screen(c)), 0u);
 	default: return item;
 	}
 }

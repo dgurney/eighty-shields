@@ -1,12 +1,12 @@
 // The process's network session (platform/net.h, platform/host/net.h): one
 // node (net_node.h) with the environment's options.
 
+#include "platform/host/process.h"
 #include "platform/net.h"
 #include "platform/host/net.h"
 
 #include "net_node.h"
 #include "platform/host/rounds.h"
-#include "rc/runtime.h"
 
 namespace platform::net {
 
@@ -20,7 +20,7 @@ Node& node() {
 		// A process that exits in a session leaves it as a player who quits
 		// does, without events: the others hear of a departure, not of a
 		// link lost at its timeout.
-		rc::at_process_exit([] { node().leave_quietly(); });
+		platform::host::at_process_exit([] { node().leave_quietly(); });
 		return made;
 	}();
 	return *n;

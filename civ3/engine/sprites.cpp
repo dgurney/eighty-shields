@@ -12,7 +12,6 @@
 namespace {
 using civ3::Bytes;
 using civ3::FlcPlayer;
-using civ3::Frame;
 using civ3::gaddr;
 using civ3::JglPalette;
 using civ3::Local;
@@ -62,10 +61,13 @@ template <auto Draw, class Mode>
 uint32_t scaled_draw(rc::Cpu& c, Sprite s, Surface dest, uint32_t x, uint32_t y, Mode mode,
                      uint32_t sx, uint32_t sy, uint32_t den, Palette pal) {
 	constexpr uint32_t depth = 0x1c;
-	const Frame frame(c);
-	const Local<uint32_t> oldx = frame.local<uint32_t>(4);
-	const Local<uint32_t> oldy = frame.local<uint32_t>(8);
-	const Local<uint32_t> oldden = frame.local<uint32_t>(12);
+
+	civ3::storage_t<uint32_t> oldx_storage{};
+	const Local<uint32_t> oldx = civ3::local_view<uint32_t>(oldx_storage);
+	civ3::storage_t<uint32_t> oldy_storage{};
+	const Local<uint32_t> oldy = civ3::local_view<uint32_t>(oldy_storage);
+	civ3::storage_t<uint32_t> oldden_storage{};
+	const Local<uint32_t> oldden = civ3::local_view<uint32_t>(oldden_storage);
 	civ3::jgl_object_ptr(c)->get_sprite_scale_at(c, depth, oldx.ptr(), oldy.ptr(), oldden.ptr());
 	civ3::jgl_object_ptr(c)->set_sprite_scale_at(c, depth, sx, sy, den);
 	const int32_t ox = s.origin_x(), oy = s.origin_y();
@@ -78,21 +80,7 @@ uint32_t scaled_draw(rc::Cpu& c, Sprite s, Surface dest, uint32_t x, uint32_t y,
 	return result;
 }
 
-// The count precedes the first sprite in the MSVC array allocation
-// (sprite_vector_delete, 0x00419160).
-struct SpriteArrayLayout {
-	int32_t count;
-	civ3::embed<Sprite> first;
-};
-static_assert(offsetof(SpriteArrayLayout, first) == 4);
-struct SpriteArray : civ3::View<SpriteArray, SpriteArrayLayout> {
-	using View::View;
-	CIV3_FIELDS(count, first)
-
-	static constexpr uint32_t header_size = offsetof(SpriteArrayLayout, first);
-	static SpriteArray from_first(Sprite sprite) { return civ3::containing<SpriteArray>(sprite, header_size); }
-	Sprite at(uint32_t i) const { return member_at<Sprite>(header_size + i * Sprite::size); }
-};
+using civ3::SpriteArray;
 } // namespace
 
 civ3::Sprite civ3::engine::sprite_construct(rc::Cpu&, const civ3::Sprite s) {
@@ -362,10 +350,13 @@ uint32_t civ3::engine::sprite_draw(rc::Cpu& c, Sprite s, Surface dest, uint32_t 
 	if (!dest) return 0x10;
 	if (!s.jgl_sprite() || !dest.jgl_surface()) return 7;
 	constexpr uint32_t depth = 0x18;
-	const Frame frame(c);
-	const Local<uint32_t> sx = frame.local<uint32_t>(12);
-	const Local<uint32_t> sy = frame.local<uint32_t>(4);
-	const Local<uint32_t> den = frame.local<uint32_t>(8);
+
+	civ3::storage_t<uint32_t> sx_storage{};
+	const Local<uint32_t> sx = civ3::local_view<uint32_t>(sx_storage);
+	civ3::storage_t<uint32_t> sy_storage{};
+	const Local<uint32_t> sy = civ3::local_view<uint32_t>(sy_storage);
+	civ3::storage_t<uint32_t> den_storage{};
+	const Local<uint32_t> den = civ3::local_view<uint32_t>(den_storage);
 	jgl_object_ptr(c)->get_sprite_scale_at(c, depth, sx.ptr(), sy.ptr(), den.ptr());
 	return drawing_sprite(c, s).draw_at(c, depth, dest.jgl_surface().get(),
 	                                    scaled_origin(s.origin_x(), sx, den) + x,
@@ -379,10 +370,13 @@ uint32_t civ3::engine::sprite_draw_scaled(rc::Cpu& c, Sprite s, Surface dest, ui
 	if (!s.jgl_sprite() || !dest.jgl_surface()) return 7;
 	if (s.path()) return deferred(c, s, dest, x, y, 0, false, 0x14);
 	constexpr uint32_t depth = 0x1c;
-	const Frame frame(c);
-	const Local<uint32_t> oldx = frame.local<uint32_t>(4);
-	const Local<uint32_t> oldy = frame.local<uint32_t>(12);
-	const Local<uint32_t> oldden = frame.local<uint32_t>(8);
+
+	civ3::storage_t<uint32_t> oldx_storage{};
+	const Local<uint32_t> oldx = civ3::local_view<uint32_t>(oldx_storage);
+	civ3::storage_t<uint32_t> oldy_storage{};
+	const Local<uint32_t> oldy = civ3::local_view<uint32_t>(oldy_storage);
+	civ3::storage_t<uint32_t> oldden_storage{};
+	const Local<uint32_t> oldden = civ3::local_view<uint32_t>(oldden_storage);
 	jgl_object_ptr(c)->get_sprite_scale_at(c, depth, oldx.ptr(), oldy.ptr(), oldden.ptr());
 	jgl_object_ptr(c)->set_sprite_scale_at(c, depth, sx, sy, den);
 	drawing_sprite(c, s).draw_at(c, depth, dest.jgl_surface().get(), scaled_origin(s.origin_x(), sx, den) + x,
@@ -398,10 +392,13 @@ uint32_t civ3::engine::sprite_draw_blended_scaled(rc::Cpu& c, Sprite s, Surface 
 	if (!under) return 0x10;
 	if (!s.jgl_sprite() || !under.jgl_surface()) return 7;
 	constexpr uint32_t depth = 0x24;
-	const Frame frame(c);
-	const Local<uint32_t> oldx = frame.local<uint32_t>(4);
-	const Local<uint32_t> oldy = frame.local<uint32_t>(8);
-	const Local<uint32_t> oldden = frame.local<uint32_t>(12);
+
+	civ3::storage_t<uint32_t> oldx_storage{};
+	const Local<uint32_t> oldx = civ3::local_view<uint32_t>(oldx_storage);
+	civ3::storage_t<uint32_t> oldy_storage{};
+	const Local<uint32_t> oldy = civ3::local_view<uint32_t>(oldy_storage);
+	civ3::storage_t<uint32_t> oldden_storage{};
+	const Local<uint32_t> oldden = civ3::local_view<uint32_t>(oldden_storage);
 	const int32_t ox = s.origin_x(), oy = s.origin_y();
 	jgl_object_ptr(c)->get_sprite_scale_at(c, depth, oldx.ptr(), oldy.ptr(), oldden.ptr());
 	jgl_object_ptr(c)->set_sprite_scale_at(c, depth, sx, sy, den);

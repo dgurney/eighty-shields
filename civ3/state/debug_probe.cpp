@@ -22,9 +22,6 @@ void read(platform::host::overlay::GameInfo& out) {
 	if (const platform::host::autotest::RandState state = platform::host::autotest::rand_state()) {
 		out.has_holdrand = true;
 		out.holdrand = state();
-	} else if (const auto field = inspect::original_holdrand()) {
-		out.has_holdrand = true;
-		out.holdrand = field->get();
 	}
 }
 

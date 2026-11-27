@@ -95,8 +95,8 @@ bool above_quarter(const Player& p, uint32_t strategy) {
 // The start of turn's (begin_turn's) frame: its two deals' lists, which the
 // AI's offers fill and the person's screen takes by address, and the
 // offer's amount that two of them give back, below the entry esp.
-constexpr uint32_t begin_turn_depth = 0xd4, deal_a_at = 0xb0, deal_b_at = 0x9c;
-constexpr uint32_t offer_amount_at = 0xb4;
+constexpr uint32_t begin_turn_depth = 0xd4;
+
 // The threat a unit in its territory adds toward its owner: on water, a
 // military one's and another's; on land next to its city, and further.
 constexpr int32_t threat_water_military = 0x20, threat_water = 4, threat_near_military = 0x100, threat_near = 0x20,
@@ -411,7 +411,8 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 	if (!draw(8)) return;
 
 	// The meetings with the people it has contact with.
-	const Local<int32_t> amount = Frame(c).local<int32_t>(offer_amount_at);
+	civ3::storage_t<int32_t> amount_storage{};
+	const Local<int32_t> amount = civ3::local_view<int32_t>(amount_storage);
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		if (q == id || !player_in_game(c, q) || !human(c, player_id(c, q)) || !(p.contact()[u32(q)] & Player::has_contact)) continue;
 		if (!multiplayer() && p.unknown_b30()[u32(q)] > 0) continue;
@@ -516,9 +517,11 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 // slot 0x70.
 void begin_turn(Cpu& c, Player p) {
 	constexpr uint32_t depth = begin_turn_depth;
-	const Frame frame(c);
-	const TripleList deal_a = frame.local<TripleList>(deal_a_at);
-	const TripleList deal_b = frame.local<TripleList>(deal_b_at);
+
+	civ3::storage_t<TripleList> deal_a_storage{};
+	const TripleList deal_a = civ3::local_view<TripleList>(deal_a_storage);
+	civ3::storage_t<TripleList> deal_b_storage{};
+	const TripleList deal_b = civ3::local_view<TripleList>(deal_b_storage);
 	for (const TripleList& deal : {deal_b, deal_a}) {
 		deal.vtable() = CIV3_VTABLE(triple_list_vtable);
 		deal.count() = 0;

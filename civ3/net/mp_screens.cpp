@@ -164,7 +164,8 @@ void run_game(rc::Cpu& c, MpObject self) {
 		const int32_t player = screen_player(c);
 		if (!current_unit(c) && !self.run_sent()[u32(player)] && !net_globals::quit_game(c) &&
 		    (game_type(c) == 0 || game_type(c) == game_type_1)) {
-			const RunGameMessage message = make_in_frame<RunGameMessage>(c);
+			RunGameMessage::Layout message_storage{};
+			const RunGameMessage message = make_message<RunGameMessage>(c, message_storage);
 			message.player() = player;
 			// The head's time overwritten with the player's mark (0x004696b1).
 			message.head().time() = u32(screen_player(c) * 5 + 0x20d) * 2;
@@ -183,7 +184,8 @@ bool check_current_combat(rc::Cpu& c, MpObject self, int32_t x, int32_t y) {
 	for (UnitIdNode node(c, self.attacks().first()); node; node = UnitIdNode(c, node.next())) {
 		const Unit u = listed_unit(c, node.id());
 		if (!u) continue;
-		const TileHolders holders = Frame(c).local<TileHolders>(depth);
+		civ3::storage_t<TileHolders> holders_storage{};
+		const TileHolders holders = civ3::local_view<TileHolders>(holders_storage);
 		direct_at<units::holders_toward>(c, depth, u, u.attack_direction(), holders.ptr().as<TileHolders>());
 		if (u.x() == x && u.y() == y) {
 			shown_here = true;
@@ -204,10 +206,11 @@ bool check_current_combat(rc::Cpu& c, MpObject self, int32_t x, int32_t y) {
 }
 
 bool ask_city_name(rc::Cpu& c, MainScreen self) {
+	uint8_t name_storage[0x104]{};
 	// The proposed name, a local of the original's frame (0x004da07e) that
 	// the name's maker and the popup's field are given.
 	constexpr uint32_t depth = 0x18;
-	const gaddr<char> name = Frame(c).local<uint8_t>(depth).ptr().as<char>();
+	const gaddr<char> name = civ3::local_view<uint8_t[0x104]>(name_storage).ptr().as<char>();
 	const Popup popup = Popup(c, direct_at<ui::get_popup_form>(c, depth));
 	direct_at<players::next_city_name>(c, depth, civ3::player(c, u32(self.screen_player())), name,
 	                                   City::none(c));

@@ -28,9 +28,9 @@ enum class Install { ok, unwritable, unreadable };
 // `resource`, the font resource file that names it (Windows' old route for
 // TrueType fonts, a .fot file, written where it is missing); then every
 // window told that the fonts changed. Guest paths, as C strings.
-Install install(rc::Cpu& c, uint32_t resource, uint32_t file);
+Install install(rc::Cpu& c, const char* resource, const char* file);
 // The resource's fonts no longer installed.
-void uninstall(rc::Cpu& c, uint32_t resource);
+void uninstall(rc::Cpu& c, const char* resource);
 // Every window told that the fonts changed (WM_FONTCHANGE).
 void changed(rc::Cpu& c);
 
@@ -64,6 +64,6 @@ std::optional<Metrics> metrics(rc::Cpu& c, uint32_t context, uint32_t font);
 struct Extent {
 	int32_t width = 0, height = 0;
 };
-std::optional<Extent> extent(rc::Cpu& c, uint32_t context, uint32_t font, uint32_t text, uint32_t length);
+std::optional<Extent> extent(rc::Cpu& c, uint32_t context, uint32_t font, const char* text, uint32_t length);
 
 } // namespace platform::text

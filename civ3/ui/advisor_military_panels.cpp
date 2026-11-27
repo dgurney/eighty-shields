@@ -98,7 +98,7 @@ void military_advisor_draw_panel_headings(rc::Cpu& c, MilitaryAdvisor self) {
 void military_advisor_draw_taken_units(rc::Cpu& c, MilitaryAdvisor self) {
 	// The four palettes, where the original's frame has them.
 	constexpr uint32_t depth = 0xc34;
-	const Frame frame(c);
+
 	const MilitaryAdvisor screen = self;
 	const Surface surface = self.form().surface();
 	const DrawingFont font = get_font(c, depth, 0xa);
@@ -117,14 +117,18 @@ void military_advisor_draw_taken_units(rc::Cpu& c, MilitaryAdvisor self) {
 		int32_t count = 0;
 		bool more = false;
 	};
+	civ3::storage_t<uint8_t[0x100]> ours_taken_storage{};
 	Panel ours_taken{screen.panel_columns()[0], screen.capture_ranges()[0], screen.capture_bars()[0],
-	                frame.local<uint8_t[0x100]>(0x600).ptr(), 3, 0x95};
+	                civ3::local_view<uint8_t[0x100]>(ours_taken_storage).ptr(), 3, 0x95};
+	civ3::storage_t<uint8_t[0x100]> ours_lost_storage{};
 	Panel ours_lost{screen.panel_columns()[1], screen.capture_ranges()[1], screen.capture_bars()[1],
-	                frame.local<uint8_t[0x100]>(0xc00).ptr(), 2, 0x14d};
+	                civ3::local_view<uint8_t[0x100]>(ours_lost_storage).ptr(), 2, 0x14d};
+	civ3::storage_t<uint8_t[0x100]> theirs_taken_storage{};
 	Panel theirs_taken{screen.panel_columns()[2], screen.capture_ranges()[2], screen.capture_bars()[2],
-	                frame.local<uint8_t[0x100]>(0x900).ptr(), 3, 0x25b};
+	                civ3::local_view<uint8_t[0x100]>(theirs_taken_storage).ptr(), 3, 0x25b};
+	civ3::storage_t<uint8_t[0x100]> theirs_lost_storage{};
 	Panel theirs_lost{screen.panel_columns()[3], screen.capture_ranges()[3], screen.capture_bars()[3],
-	                frame.local<uint8_t[0x100]>(0x300).ptr(), 2, 0x313};
+	                civ3::local_view<uint8_t[0x100]>(theirs_lost_storage).ptr(), 2, 0x313};
 	const auto row = [&](Panel& panel, Unit u, bool adjective) {
 		const int32_t page = panel.page.get();
 		if (panel.count < page || panel.count >= page + panel.shows) {

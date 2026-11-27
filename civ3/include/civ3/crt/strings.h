@@ -44,7 +44,7 @@ constexpr uint8_t lower_ascii(uint8_t ch) { return ch >= 'A' && ch <= 'Z' ? stat
 // 0x80 up is a negative index, whose read lands in the image's data before
 // the table (0x0073a85a to 0x0073a957), and its bits decide: whether a line
 // starts with a number, whether a page's text is printable. The host's
-// classes have no such values, so the read stays the original's.
+// classes have no such values.
 //
 // What those bytes hold: to 0x0073a8e3 PKWARE's copyright and version text;
 // __NLG_Destination (0x0073a8e4: 0x19930520, then 0, 0, 0); 0x9875 and
@@ -90,11 +90,20 @@ CIV3_LITERAL(_ctype, uint16_t[257], {
 	0x0000
 });
 CIV3_GLOBAL_INIT(character_types, _pctype, gaddr<const uint16_t>, _ctype.ptr().plus(1));
-inline uint16_t character_class(const rc::Cpu& c, int32_t ch) {
-	return Bytes(character_types(c)).at<uint16_t>(2 * static_cast<uint32_t>(ch));
+// For signed text bytes -128 through -1, bit i is the predicate on the
+// little-endian word at 0x0073a85a + 2*i (the reaching reads above).
+constexpr bool negative_byte_class(int8_t ch, uint64_t first, uint64_t second) {
+	const unsigned index = static_cast<unsigned>(ch + 128);
+	return ((index < 64 ? first : second) >> (index % 64)) & 1;
 }
-inline bool is_digit(const rc::Cpu& c, int32_t ch) { return (character_class(c, ch) & 4) != 0; }
-inline bool is_print(const rc::Cpu& c, int32_t ch) { return (character_class(c, ch) & 0x157) != 0; }
+
+constexpr bool is_digit(int8_t ch) {
+	return ch < 0 ? negative_byte_class(ch, 0x5aad0c417d6fb420ULL, 0x001809ba907e2005ULL) : is_decimal_digit(ch);
+}
+
+constexpr bool is_print(int8_t ch) {
+	return ch < 0 ? negative_byte_class(ch, 0xfefffffbff7fbefbULL, 0x783809ff987ea06fULL) : ch >= ' ' && ch <= '~';
+}
 
 // _stricmp in the C locale (0x0064ccc0, its path where __lc_handle's LC_CTYPE
 // is 0): the first bytes that differ after ASCII folding, compared unsigned,

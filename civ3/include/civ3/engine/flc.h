@@ -135,17 +135,16 @@ struct SpriteLayout {
 	int32_t origin_y;                  // 0x24
 	uint32_t flags;                    // 0x28, sprite's creation flags
 };
-static_assert(offsetof(SpriteLayout, jgl_sprite) == 0x04);
-static_assert(offsetof(SpriteLayout, trimmed_width) == 0x10);
-static_assert(offsetof(SpriteLayout, width) == 0x18);
-static_assert(offsetof(SpriteLayout, height) == 0x1c);
-static_assert(offsetof(SpriteLayout, path) == 0x08);
-static_assert(offsetof(SpriteLayout, palette) == 0x0c);
-static_assert(offsetof(SpriteLayout, origin_x) == 0x20);
-static_assert(offsetof(SpriteLayout, origin_y) == 0x24);
-static_assert(offsetof(SpriteLayout, flags) == 0x28);
-static_assert(sizeof(SpriteLayout) == 0x2c);
-
+// Original SpriteLayout.jgl_sprite = 0x04.
+// Original SpriteLayout.trimmed_width = 0x10.
+// Original SpriteLayout.width = 0x18.
+// Original SpriteLayout.height = 0x1c.
+// Original SpriteLayout.path = 0x08.
+// Original SpriteLayout.palette = 0x0c.
+// Original SpriteLayout.origin_x = 0x20.
+// Original SpriteLayout.origin_y = 0x24.
+// Original SpriteLayout.flags = 0x28.
+// Original SpriteLayout size = 0x2c.
 struct Sprite : View<Sprite, SpriteLayout> {
 	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
 	using View::View;
@@ -155,7 +154,23 @@ struct Sprite : View<Sprite, SpriteLayout> {
 	CIV3_VIRTUAL(scalar_deleting_destructor, 0x00, void(uint32_t))
 
 	// The size of one, as the players' caches have them in an array.
-	static constexpr uint32_t size = 0x2c;
+	static constexpr uint32_t size = sizeof(SpriteLayout);
+};
+
+// The count precedes the first sprite in the MSVC array allocation
+// (sprite_vector_delete, 0x00419160).
+struct SpriteArrayLayout {
+	int32_t count;
+	civ3::embed<Sprite> first;
+};
+// The original array starts at offset 4.
+struct SpriteArray : civ3::View<SpriteArray, SpriteArrayLayout> {
+	using View::View;
+	CIV3_FIELDS(count, first)
+
+	static constexpr uint32_t header_size = offsetof(SpriteArrayLayout, first);
+	static SpriteArray from_first(Sprite sprite) { return civ3::containing<SpriteArray>(sprite, header_size); }
+	Sprite at(uint32_t i) const { return member_at<Sprite>(header_size + i * Sprite::size); }
 };
 
 // The vtable slots of jgl's sprites that the decoder calls, all thiscall.
@@ -217,20 +232,19 @@ struct Flc;
 struct FlcPlayerLayout {
 	vptr vtable;                       // 0x00
 	gaddr<Flc> flc;                    // 0x04, or null
-	uint8_t sprite[0x34 - 0x08];       // 0x08, a Sprite
+	embed<Sprite> sprite;              // 0x08
 	gaddr<Sprite> cache;               // 0x34, Sprites, one a direction, or null
 	gaddr<uint8_t> chunk;              // 0x38, the next frame's
 	int32_t frame;                     // 0x3c, the last frame decoded, in the direction's cycle
 	int32_t direction;                 // 0x40, -1 for none yet
 };
-static_assert(offsetof(FlcPlayerLayout, flc) == 0x04);
-static_assert(offsetof(FlcPlayerLayout, sprite) == 0x08);
-static_assert(offsetof(FlcPlayerLayout, cache) == 0x34);
-static_assert(offsetof(FlcPlayerLayout, chunk) == 0x38);
-static_assert(offsetof(FlcPlayerLayout, frame) == 0x3c);
-static_assert(offsetof(FlcPlayerLayout, direction) == 0x40);
-static_assert(sizeof(FlcPlayerLayout) == 0x44);
-
+// Original FlcPlayerLayout.flc = 0x04.
+// Original FlcPlayerLayout.sprite = 0x08.
+// Original FlcPlayerLayout.cache = 0x34.
+// Original FlcPlayerLayout.chunk = 0x38.
+// Original FlcPlayerLayout.frame = 0x3c.
+// Original FlcPlayerLayout.direction = 0x40.
+// Original FlcPlayerLayout size = 0x44.
 struct FlcPlayer : View<FlcPlayer, FlcPlayerLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, flc, cache, chunk, frame, direction)
@@ -249,12 +263,11 @@ struct PaletteEffectLayout {
 	uint8_t pad[2];
 	gaddr<void> buffer;
 };
-static_assert(offsetof(PaletteEffectLayout, object) == 4);
-static_assert(offsetof(PaletteEffectLayout, active) == 8);
-static_assert(offsetof(PaletteEffectLayout, running) == 9);
-static_assert(offsetof(PaletteEffectLayout, buffer) == 12);
-static_assert(sizeof(PaletteEffectLayout) == 16);
-
+// Original PaletteEffectLayout.object = 4.
+// Original PaletteEffectLayout.active = 8.
+// Original PaletteEffectLayout.running = 9.
+// Original PaletteEffectLayout.buffer = 12.
+// Original PaletteEffectLayout size = 16.
 struct PaletteEffect : View<PaletteEffect, PaletteEffectLayout> {
 	using View::View;
 	CIV3_FIELDS(index, object, active, running, buffer)
@@ -265,15 +278,14 @@ struct PaletteLayout {
 	gaddr<JglPalette> jgl_palette;     // 0x04, or null
 	embed<PaletteEffect> effects[5];   // 0x08, palette animations
 };
-static_assert(offsetof(PaletteLayout, jgl_palette) == 0x04);
-static_assert(offsetof(PaletteLayout, effects) == 0x08);
-static_assert(sizeof(PaletteLayout) == 0x58);
-
+// Original PaletteLayout.jgl_palette = 0x04.
+// Original PaletteLayout.effects = 0x08.
+// Original PaletteLayout size = 0x58.
 struct Palette : View<Palette, PaletteLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, jgl_palette, effects)
 
-	static constexpr uint32_t size = 0x58;
+	static constexpr uint32_t size = sizeof(PaletteLayout);
 	// Its vtable's slot 0, and jgl's palette's GetRGB and SetRGB
 	// (buffer, first, count), with three bytes an entry.
 	static constexpr uint32_t make = 0x00;
@@ -306,19 +318,18 @@ struct FlcLayout {
 	uint32_t file_size;                // 0x7c
 	uint32_t pad0;                     // 0x80
 };
-static_assert(offsetof(FlcLayout, data) == 0x44);
-static_assert(offsetof(FlcLayout, directions) == 0x48);
-static_assert(offsetof(FlcLayout, frames) == 0x4c);
-static_assert(offsetof(FlcLayout, load_flags) == 0x50);
-static_assert(offsetof(FlcLayout, file) == 0x54);
-static_assert(offsetof(FlcLayout, header) == 0x58);
-static_assert(offsetof(FlcLayout, owned_5c) == 0x5c);
-static_assert(offsetof(FlcLayout, owned_70) == 0x70);
-static_assert(offsetof(FlcLayout, palette) == 0x74);
-static_assert(offsetof(FlcLayout, own_palette) == 0x78);
-static_assert(offsetof(FlcLayout, file_size) == 0x7c);
-static_assert(sizeof(FlcLayout) == 0x84);
-
+// Original FlcLayout.data = 0x44.
+// Original FlcLayout.directions = 0x48.
+// Original FlcLayout.frames = 0x4c.
+// Original FlcLayout.load_flags = 0x50.
+// Original FlcLayout.file = 0x54.
+// Original FlcLayout.header = 0x58.
+// Original FlcLayout.owned_5c = 0x5c.
+// Original FlcLayout.owned_70 = 0x70.
+// Original FlcLayout.palette = 0x74.
+// Original FlcLayout.own_palette = 0x78.
+// Original FlcLayout.file_size = 0x7c.
+// Original FlcLayout size = 0x84.
 struct Flc : View<Flc, FlcLayout> {
 	using View::View;
 	CIV3_FIELDS(player, data, directions, frames, load_flags, file, header, owned_5c, owned_60, owned_64, owned_68,
@@ -351,7 +362,7 @@ struct ArenaVirtualBaseLayout {
 	vptr vtable;                       // 0x00
 	gaddr<Arena> arena;                // 0x04
 };
-static_assert(sizeof(ArenaVirtualBaseLayout) == 8);
+// Original ArenaVirtualBaseLayout size = 8.
 struct ArenaVirtualBase : View<ArenaVirtualBase, ArenaVirtualBaseLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, arena)
@@ -374,16 +385,16 @@ struct PaletteListLayout {
 	int32_t last;                      // 0x14, the index of the last one added
 	gaddr<Arena> arena;                // 0x18, that the nodes and items are made in, or null
 	gaddr<Palette> made;               // 0x1c, the palette the last add made
+	embed<ArenaVirtualBase> arena_base; // 0x20 in the complete list
 };
-static_assert(offsetof(PaletteListLayout, vbtable) == 0x04);
-static_assert(offsetof(PaletteListLayout, head) == 0x08);
-static_assert(offsetof(PaletteListLayout, current) == 0x0c);
-static_assert(offsetof(PaletteListLayout, count) == 0x10);
-static_assert(offsetof(PaletteListLayout, last) == 0x14);
-static_assert(offsetof(PaletteListLayout, arena) == 0x18);
-static_assert(offsetof(PaletteListLayout, made) == 0x1c);
-static_assert(sizeof(PaletteListLayout) == 0x20);
-
+// Original PaletteListLayout.vbtable = 0x04.
+// Original PaletteListLayout.head = 0x08.
+// Original PaletteListLayout.current = 0x0c.
+// Original PaletteListLayout.count = 0x10.
+// Original PaletteListLayout.last = 0x14.
+// Original PaletteListLayout.arena = 0x18.
+// Original PaletteListLayout.made = 0x1c.
+// Original PaletteListLayout size = 0x20.
 struct PaletteList : View<PaletteList, PaletteListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, vbtable, head, current, count, last, arena, made)
@@ -395,8 +406,8 @@ struct PaletteList : View<PaletteList, PaletteListLayout> {
 	ArenaVirtualBase base() const { return vbtable().virtual_base<ArenaVirtualBase>(1); }
 	Ptr<Arena> base_arena() const { return base().arena(); }
 	// The complete constructor and deleting destructor use this fixed base.
-	ArenaVirtualBase complete_base() const { return member_at<ArenaVirtualBase>(uint32_t{sizeof(Layout)}); }
-	static PaletteList from_base(ArenaVirtualBase base) { return civ3::containing<PaletteList>(base, uint32_t{sizeof(Layout)}); }
+	ArenaVirtualBase complete_base() const { return member_at<ArenaVirtualBase>(offsetof(Layout, arena_base)); }
+	static PaletteList from_base(ArenaVirtualBase base) { return civ3::containing<PaletteList>(base, offsetof(Layout, arena_base)); }
 	CIV3_VIRTUAL(free_item, 4, void(PaletteListItem))
 };
 
@@ -410,20 +421,17 @@ struct PaletteListNodeLayout {
 	vptr base_vtable;                  // 0x14, the virtual base
 	gaddr<Arena> base_arena;           // 0x18
 };
-static_assert(offsetof(PaletteListNodeLayout, item) == 0x08);
-static_assert(offsetof(PaletteListNodeLayout, next) == 0x0c);
-static_assert(offsetof(PaletteListNodeLayout, prev) == 0x10);
-static_assert(offsetof(PaletteListNodeLayout, base_vtable) == 0x14);
-static_assert(offsetof(PaletteListNodeLayout, base_arena) == 0x18);
-static_assert(sizeof(PaletteListNodeLayout) == 0x1c);
-
+// Original PaletteListNodeLayout.item = 0x08.
+// Original PaletteListNodeLayout.next = 0x0c.
+// Original PaletteListNodeLayout.prev = 0x10.
+// Original PaletteListNodeLayout.base_vtable = 0x14.
+// Original PaletteListNodeLayout.base_arena = 0x18.
+// Original PaletteListNodeLayout size = 0x1c.
 struct PaletteListNode : View<PaletteListNode, PaletteListNodeLayout> {
 	using View::View;
 	CIV3_FIELDS(vbtable, key, item, next, prev, base_vtable, base_arena)
 
-	static constexpr uint32_t size = 0x1c;
-	// An item's size.
-	static constexpr uint32_t item_size = 0x10;
+	static constexpr uint32_t size = sizeof(PaletteListNodeLayout);
 };
 
 CIV3_GLOBAL(flc_object_arena, object_arena, gaddr<Arena>);

@@ -1,4 +1,5 @@
 // The palette list's template instance and static drawing resources.
+#include "platform/lifetime.h"
 #include "civ3/engine/native/palette_list.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/native/drawing.h"
@@ -140,8 +141,8 @@ civ3::Palette civ3::engine::palette_primary_construct(rc::Cpu& c) {
 }
 CIV3_ADAPTER(palette_primary_construct, civ3::engine::palette_primary_construct);
 
-uint32_t civ3::engine::palette_primary_register(rc::Cpu& c) {
-	return civ3::direct<civ3::crt::atexit>(c, civ3::Code<void()>(code_of<&palette_primary_destruct>()));
+uint32_t civ3::engine::palette_primary_register(rc::Cpu&) {
+	return platform::lifetime::on_exit(&palette_primary_destruct);
 }
 CIV3_ADAPTER(palette_primary_register, civ3::engine::palette_primary_register);
 
@@ -161,8 +162,8 @@ civ3::Palette civ3::engine::palette_secondary_construct(rc::Cpu& c) {
 }
 CIV3_ADAPTER(palette_secondary_construct, civ3::engine::palette_secondary_construct);
 
-uint32_t civ3::engine::palette_secondary_register(rc::Cpu& c) {
-	return civ3::direct<civ3::crt::atexit>(c, civ3::Code<void()>(code_of<&palette_secondary_destruct>()));
+uint32_t civ3::engine::palette_secondary_register(rc::Cpu&) {
+	return platform::lifetime::on_exit(&palette_secondary_destruct);
 }
 CIV3_ADAPTER(palette_secondary_register, civ3::engine::palette_secondary_register);
 
@@ -182,8 +183,8 @@ civ3::PaletteList civ3::engine::palette_list_global_construct(rc::Cpu& c) {
 }
 CIV3_ADAPTER(palette_list_global_construct, civ3::engine::palette_list_global_construct);
 
-uint32_t civ3::engine::palette_list_global_register(rc::Cpu& c) {
-	return civ3::direct<civ3::crt::atexit>(c, code_of<&palette_list_global_destruct>());
+uint32_t civ3::engine::palette_list_global_register(rc::Cpu&) {
+	return platform::lifetime::on_exit(&palette_list_global_destruct);
 }
 CIV3_ADAPTER(palette_list_global_register, civ3::engine::palette_list_global_register);
 
@@ -209,8 +210,8 @@ civ3::Sprite civ3::engine::sprite_global_construct(rc::Cpu& c) {
 }
 CIV3_ADAPTER(sprite_global_construct, civ3::engine::sprite_global_construct);
 
-uint32_t civ3::engine::sprite_global_register(rc::Cpu& c) {
-	return civ3::direct<civ3::crt::atexit>(c, civ3::Code<void()>(code_of<&sprite_global_destruct>()));
+uint32_t civ3::engine::sprite_global_register(rc::Cpu&) {
+	return platform::lifetime::on_exit(&sprite_global_destruct);
 }
 CIV3_ADAPTER(sprite_global_register, civ3::engine::sprite_global_register);
 

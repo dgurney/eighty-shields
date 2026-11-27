@@ -139,7 +139,8 @@ Unit walk_defenders(Cpu& c, civ3::Fighter f, int32_t x, int32_t y, int32_t start
 	const Map map = civ3::the_map(c);
 	Unit best{c, 0};
 	if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) return best;
-	const civ3::units::Stack s{c, civ3::Frame(c).local<int32_t>(depth).ptr()};
+	civ3::storage_t<int32_t> s_storage{};
+	const civ3::units::Stack s{c, civ3::local_view<int32_t>(s_storage).ptr()};
 	int32_t slot = s.first(civ3::direct_at<civ3::map::tile>(c, depth, map, tile_index(map, x, y)), depth);
 	const civ3::IdList units = civ3::the_unit_list(c);
 	int32_t best_strength = start;
@@ -340,7 +341,8 @@ Unit defensive_bombarder(rc::Cpu& c, Fighter, Unit attacker, Unit defender) {
 	if ((unit_class == biq::UnitType::land || unit_class == biq::UnitType::sea) && hit_points_left(c, attacker) <= 1)
 		return none;
 	const int32_t x = defender.x(), y = defender.y();
-	const units::Stack s{c, civ3::Frame(c).local<int32_t>(depth).ptr()};
+	civ3::storage_t<int32_t> s_storage{};
+	const units::Stack s{c, civ3::local_view<int32_t>(s_storage).ptr()};
 	int32_t slot = direct<map::in_bounds>(c, the_map(c), x, y) ? s.first(direct<map::tile_at>(c, x, y), depth) : -1;
 	const IdList units = the_unit_list(c);
 	Unit best = none;
@@ -406,7 +408,8 @@ Unit bombard_defender(rc::Cpu& c, Fighter f, Unit attacker, int32_t x, int32_t y
 		classes = {2, 1, 0};
 	else
 		return none;
-	const units::Stack stack{c, civ3::Frame(c).local<int32_t>(depth).ptr()};
+	civ3::storage_t<int32_t> stack_storage{};
+	const units::Stack stack{c, civ3::local_view<int32_t>(stack_storage).ptr()};
 	for (const int32_t unit_class : classes) {
 		if (unit_class == -1) return none;
 		Unit best = none;
@@ -450,6 +453,7 @@ Unit bombard_defender(rc::Cpu& c, Fighter f, Unit attacker, int32_t x, int32_t y
 // caller, fighter_bombard_tile (0x004a3e70), passes only aircraft. The
 // walk's next slot is the unit's argument's.
 int32_t air_bombard_targets(rc::Cpu& c, Fighter, Unit attacker, int32_t x, int32_t y) {
+	civ3::storage_t<int32_t> stack_storage{};
 	constexpr uint32_t depth = 0x54;
 	const UnitType type = type_of(c, attacker);
 	const City city = direct_at<map::city_at>(c, depth, x, y);
@@ -464,7 +468,7 @@ int32_t air_bombard_targets(rc::Cpu& c, Fighter, Unit attacker, int32_t x, int32
 		classes = {2, 1, 0};
 	else
 		return 0;
-	const units::Stack stack{c, civ3::Frame(c).arg<int32_t>(0).ptr()};
+	const units::Stack stack{c, civ3::local_view<int32_t>(stack_storage).ptr()};
 	int32_t count = 0;
 	for (const int32_t unit_class : classes) {
 		if (unit_class == -1) break;
@@ -498,8 +502,10 @@ Unit choose_weakest_defender(rc::Cpu& c, Fighter f, int32_t x, int32_t y) {
 // The neighbour's offset goes to the slots of the attacker's (dy) and the
 // direction's (dx) arguments, where the original's frame has them.
 void begin(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candidate) {
+	civ3::storage_t<int32_t> dy_storage{};
+	int32_t direction_slot_storage = direction;
 	set_attacker(f, attacker, direction);
-	const gaddr<int32_t> dx = civ3::Frame(c).arg<int32_t>(1).ptr(), dy = civ3::Frame(c).arg<int32_t>(0).ptr();
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(direction_slot_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	direct<map::neighbor_offset>(c, direction, dx, dy);
 	f.defender_x() = direct<map::wrap_x>(c, the_map(c), plus(civ3::deref(c, dx), attacker.x()));
 	f.defender_y() = direct<map::wrap_y>(c, the_map(c), plus(attacker.y(), civ3::deref(c, dy)));
@@ -518,8 +524,10 @@ void begin(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 // direction's (dx) arguments, as in begin; the original inlines the map's
 // wrapping of the place.
 void begin_against(rc::Cpu& c, Fighter f, Unit attacker, Unit defender, int32_t direction) {
+	civ3::storage_t<int32_t> dy_storage{};
+	int32_t direction_slot_storage = direction;
 	set_attacker(f, attacker, direction);
-	const gaddr<int32_t> dx = civ3::Frame(c).arg<int32_t>(2).ptr(), dy = civ3::Frame(c).arg<int32_t>(0).ptr();
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(direction_slot_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	direct<map::neighbor_offset>(c, direction, dx, dy);
 	f.defender_x() = map::wrap_x(c, the_map(c), plus(civ3::deref(c, dx), attacker.x()));
 	f.defender_y() = map::wrap_y(c, the_map(c), plus(attacker.y(), civ3::deref(c, dy)));

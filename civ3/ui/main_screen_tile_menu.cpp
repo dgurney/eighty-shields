@@ -79,11 +79,12 @@ int32_t first_unit(rc::Cpu& c, uint32_t depth, gaddr<int32_t> next, int32_t x, i
 } // namespace
 
 void main_screen_wake_transported(rc::Cpu& c, MainScreen self, int32_t transport) {
+	int32_t transport_slot_storage = transport;
 	// The units loaded on the transport's tile (any loaded unit there, not
 	// only the transport's), but in armies, woken; the walk's cursor in the
 	// argument's slot, as the original has it.
 	constexpr uint32_t depth = 4;
-	const gaddr<int32_t> next = civ3::Frame(c).arg<int32_t>(0).ptr();
+	const gaddr<int32_t> next = civ3::local_view<int32_t>(transport_slot_storage).ptr();
 	const Unit t = find_unit(the_unit_list(c), transport);
 	if (!t) return;
 	const int32_t first = civ3::direct_at<civ3::map::first_unit_at>(c, depth, t.x(), t.y(),
@@ -104,10 +105,11 @@ void main_screen_wake_transported(rc::Cpu& c, MainScreen self, int32_t transport
 }
 
 void main_screen_wake_all(rc::Cpu& c, MainScreen self, int32_t of) {
+	int32_t of_slot_storage = of;
 	// The tile's units with orders outside transports and armies woken; in a
 	// network game each sent, and the walk stops at a unit a battle holds.
 	constexpr uint32_t depth = 0xc;
-	const gaddr<int32_t> next = civ3::Frame(c).arg<int32_t>(0).ptr();
+	const gaddr<int32_t> next = civ3::local_view<int32_t>(of_slot_storage).ptr();
 	const Unit unit = find_unit(the_unit_list(c), of);
 	if (!unit) return;
 	const int32_t first = first_unit(c, depth + 4, next, unit.x(), unit.y());
@@ -125,11 +127,12 @@ void main_screen_wake_all(rc::Cpu& c, MainScreen self, int32_t of) {
 }
 
 void main_screen_fortify_all(rc::Cpu& c, MainScreen self, int32_t of) {
+	int32_t of_slot_storage = of;
 	// The tile's idle units fortified; in a network game each one's
 	// animation and move sent, the selected one selected again, and the walk
 	// stops at a unit a battle holds.
 	constexpr uint32_t depth = 0xc;
-	const gaddr<int32_t> next = civ3::Frame(c).arg<int32_t>(0).ptr();
+	const gaddr<int32_t> next = civ3::local_view<int32_t>(of_slot_storage).ptr();
 	const Unit unit = find_unit(the_unit_list(c), of);
 	if (!unit) return;
 	const int32_t first = first_unit(c, depth, next, unit.x(), unit.y());
@@ -225,7 +228,7 @@ void city_espionage_menu(rc::Cpu& c, City self) {
 	// The box's icons but the capital's: one acted on at once; of more, the
 	// one the screen's player chooses in a popup, on the stack where the
 	// original has it.
-	constexpr uint32_t depth = 0x26e0, popup_at = 0x26c0;
+	constexpr uint32_t depth = 0x26e0;
 	int32_t n = 0, icon = -1;
 	for (uint32_t k = 0; k < 3; ++k) {
 		const int32_t kind = self.hud_icons()[3 * k];
@@ -236,7 +239,8 @@ void city_espionage_menu(rc::Cpu& c, City self) {
 	}
 	if (!n) return;
 	if (n > 1) {
-		const Popup popup = civ3::Frame(c).local<civ3::GamePopup>(popup_at).popup();
+		civ3::storage_t<civ3::GamePopup> popup_storage{};
+		const Popup popup = civ3::local_view<civ3::GamePopup>(popup_storage).popup();
 		construct_game_popup(c, depth, popup.as<GamePopup>());
 		const Popup form = popup;
 		const auto set_text = class_method<int32_t(Popup, gaddr<const char>, gaddr<const char>, int32_t,

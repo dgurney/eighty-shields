@@ -30,8 +30,10 @@ struct Place {
 
 // The tile `d` from (x, y) (neighbor_offset's), wrapped where the map wraps.
 Place step(Cpu& c, const Map& map, Place from, int32_t d) {
-	const civ3::Frame frame(c);
-	const civ3::Local<int32_t> dx = frame.local<int32_t>(4), dy = frame.local<int32_t>(8);
+
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	civ3::direct_at<civ3::map::neighbor_offset>(c, 8, d, dx.ptr(), dy.ptr());
 	int32_t x = plus(dx, from.x);
 	if (map.wrap_flags() & Map::wraps_x) {

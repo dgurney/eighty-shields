@@ -95,7 +95,6 @@ namespace crt = civ3::crt;
 using civ3::Bytes;
 using civ3::direct_at;
 using civ3::Field;
-using civ3::Frame;
 using civ3::Local;
 using civ3::gaddr;
 using civ3::Scenario;
@@ -109,7 +108,6 @@ std::string text(const Cpu& c, gaddr<const char> a) { return std::string(Bytes(c
 void put(Cpu& c, gaddr<char> to, std::string_view s) {
 	Bytes(c, to).copy(s.data(), s.size());
 	wr8(c, to + static_cast<uint32_t>(s.size()), 0);
-	Bytes(c, to).mark_written(static_cast<uint32_t>(s.size() + 1));
 }
 
 // The original's strcpy can run past the buffer into the next one.
@@ -182,7 +180,7 @@ constexpr uint32_t largest_file = 0xfffffffd;
 // The locals that fread reads into, where the original's frame has them:
 // the magic and each section's tag, and the count and the
 // record's length of a section that is skipped. The calls go below them.
-constexpr uint32_t tag_at = 0xb0, skip_count_at = 0xa0, skip_length_at = 0x98;
+
 constexpr uint32_t depth = 0xb0;
 
 // The tag and count of each section that the loader reads itself, where the
@@ -192,9 +190,9 @@ struct Header {
 };
 constexpr Header version_header{0x10, 0x34}, game_header{0x24, 0x1c}, resources_header{0x38, 0x84},
                  techs_header{0x14, 0x90}, citizens_header{0x0c, 0x7c}, experience_header{0x04, 0xa4},
-                 eras_header{0x30, 0xa8}, cultures_header{0x18, 0x88}, start_locations_header{0x2c, 0x94},
+                 eras_header{0x30, 0xa8}, start_locations_header{0x2c, 0x94},
                  colonies_header{0x08, 0x9c}, cities_header{0x20, 0x80};
-constexpr uint32_t flavors_tag_at = 0x28;
+
 
 // The tags that only the loader knows.
 constexpr uint32_t version_tag = civ3::fourcc("VER#"), flavors_tag = civ3::fourcc("FLAV"),
@@ -244,10 +242,12 @@ private:
 
 	// The tag and count of a section the loader reads itself, `fread(&x, 4,
 	// 1, f)` each; the count.
-	uint32_t header(Header h) const {
-		const Frame frame(c_);
-		const Local<uint32_t> tag = frame.local<uint32_t>(h.tag_at);
-		const Local<uint32_t> count = frame.local<uint32_t>(h.count_at);
+	uint32_t header(Header ) const {
+
+		civ3::storage_t<uint32_t> tag_storage{};
+		const Local<uint32_t> tag = civ3::local_view<uint32_t>(tag_storage);
+		civ3::storage_t<uint32_t> count_storage{};
+		const Local<uint32_t> count = civ3::local_view<uint32_t>(count_storage);
 		direct_at<crt::fread>(c_, depth, tag.ptr(), 4u, 1u, f_);
 		direct_at<crt::fread>(c_, depth, count.ptr(), 4u, 1u, f_);
 		return count.get();
@@ -279,7 +279,7 @@ private:
 
 	// OutputDebugStringA of the message of a set-up for an older file.
 	void debug_message(gaddr<const char> message) const {
-		civ3::platform_at<platform::process::debug_output>(c_, depth, message);
+		civ3::platform_at<platform::process::debug_output>(c_, depth, civ3::host_text(c_, message));
 	}
 
 	void dispatch(uint32_t tag, Load& r) const;
@@ -287,6 +287,8 @@ private:
 };
 
 void Loader::dispatch(uint32_t tag, Load& r) const {
+	civ3::storage_t<uint32_t> flavors_tag_storage{};
+	civ3::storage_t<uint32_t> result_storage{};
 	const Scenario s = s_;
 	switch (tag) {
 	case version_tag: {
@@ -333,7 +335,7 @@ void Loader::dispatch(uint32_t tag, Load& r) const {
 	case flavors_tag:
 		// FLAV's reader takes the section after its tag, which the loader reads.
 		if (!wanted(0, 0x10000)) return;
-		direct_at<crt::fread>(c_, depth, Frame(c_).local<uint32_t>(flavors_tag_at).ptr(), 4u, 1u, f_);
+		direct_at<crt::fread>(c_, depth, civ3::local_view<uint32_t>(flavors_tag_storage).ptr(), 4u, 1u, f_);
 		civ3::direct_at<civ3::biq::flavors::read>(c_, depth, civ3::biq::Flavors(c_, s.flavors().get()), f_);
 		done(0, 0x10000);
 		return;
@@ -388,12 +390,13 @@ void Loader::dispatch(uint32_t tag, Load& r) const {
 	}
 	case biq::Culture::tag: {
 		if (!wanted(0, 4)) return;
-		direct_at<crt::fread>(c_, depth, Frame(c_).local<uint32_t>(cultures_header.tag_at).ptr(), 4u, 1u, f_);
+		direct_at<crt::fread>(c_, depth, civ3::local_view<uint32_t>(result_storage).ptr(), 4u, 1u, f_);
 		if (biq::Version(s).unrounded_below(cultures_padded_below)) {
 			debug_message(::source_literals::str_cult_4_00.ptr());
 			direct_at<crt::fseek>(c_, depth, f_, cultures_padding, seek_cur);
 		}
-		const Local<uint32_t> read_count = Frame(c_).local<uint32_t>(cultures_header.count_at);
+		civ3::storage_t<uint32_t> read_count_storage{};
+		const Local<uint32_t> read_count = civ3::local_view<uint32_t>(read_count_storage);
 		direct_at<crt::fread>(c_, depth, read_count.ptr(), 4u, 1u, f_);
 		const uint32_t count = read_count.get();
 		civ3::direct_at<civ3::biq::resize_cultures>(c_, depth, s,
@@ -438,9 +441,11 @@ void Loader::skip(uint32_t tag) const {
 	direct_at<crt::fseek>(c_, depth, f_, 4, seek_cur);
 	if (tag == biq::Culture::tag && biq::Version(s_).unrounded_below(cultures_padded_below))
 		direct_at<crt::fseek>(c_, depth, f_, cultures_padding, seek_cur);
-	const Frame frame(c_);
-	const Local<int32_t> count = frame.local<int32_t>(skip_count_at);
-	const Local<int32_t> length = frame.local<int32_t>(skip_length_at);
+
+	civ3::storage_t<int32_t> count_storage{};
+	const Local<int32_t> count = civ3::local_view<int32_t>(count_storage);
+	civ3::storage_t<int32_t> length_storage{};
+	const Local<int32_t> length = civ3::local_view<int32_t>(length_storage);
 	direct_at<crt::fread>(c_, depth, count.ptr(), 4u, 1u, f_);
 	for (int32_t i = 0; i < count.get(); ++i) {
 		direct_at<crt::fread>(c_, depth, length.ptr(), 4u, 1u, f_);
@@ -458,7 +463,8 @@ int32_t civ3::biq::load_file(Cpu& c, Scenario s, gaddr<const char> path, gaddr<c
 	direct_at<crt::fseek>(c, depth, f, 0, seek_end);
 	s.biq_size() = static_cast<uint32_t>(direct_at<crt::ftell>(c, depth, f));
 	direct_at<crt::fseek>(c, depth, f, 0, seek_set);
-	const Local<uint32_t> tag = Frame(c).local<uint32_t>(tag_at);
+	civ3::storage_t<uint32_t> tag_storage{};
+	const Local<uint32_t> tag = civ3::local_view<uint32_t>(tag_storage);
 	Load r = loaded;
 	if (s.biq_size() > largest_file) {
 		r = too_large;
@@ -491,7 +497,7 @@ constexpr int32_t no_default_rules = 5;
 // Its locals whose addresses go to callees, where the original's frame has
 // them: the sum that conquests.mb holds, the mask of the
 // default rules' load, and the temporary file; the calls go below them.
-constexpr uint32_t expected_sum_at = 0x8f0, default_mask_at = 0x8e8, temp_at = 0x40c;
+
 constexpr uint32_t sequence_depth = 0x8f0;
 // Where it calls decompress, the loader and itself from, as the original
 // does.
@@ -499,13 +505,17 @@ constexpr uint32_t load_at = 0x904;
 // The mask's words.
 constexpr uint32_t mask_words = 5;
 
-// The buffers of the copies of the title (0x40 bytes), the path (0x104),
-// the scenario's name (0x104) and the description (0x280), one after
-// another in the original's frame, below the temporary file; a copy as far
-// as its NUL goes on into the next.
-constexpr uint32_t title_copy_at = 0x8d4, path_copy_at = 0x894, name_copy_at = 0x790, description_copy_at = 0x68c;
-// The end of the original's locals, where its exception registration is.
-constexpr uint32_t locals_end_at = 0xc;
+// load_sequence (0x0059ad0d) copies through the NUL. A full VER#
+// description reaches the temporary file's name, which its destructor
+// later uses. A full title similarly reaches the path used for the stem.
+// Keep just these adjoining strings in their copy order.
+struct ScenarioLoadText {
+	char title[sizeof(civ3::BiqVersionLayout::title)];
+	char path[max_path];
+	char name[max_path];
+	char description[sizeof(civ3::BiqVersionLayout::description)];
+	civ3::TempFileLayout temporary;
+};
 
 // LoadCursorA's IDC_WAIT.
 constexpr uint32_t idc_wait = 0x7f02;
@@ -563,12 +573,12 @@ int32_t civ3::biq::load_sequence(Cpu& c, Scenario s, gaddr<const char> path, gad
 		civ3::direct_at<civ3::biq::resize_units>(c, depth, s, 0);
 		civ3::direct_at<civ3::biq::resize_colonies>(c, depth, s, 0);
 	}
-	const Frame frame(c);
-	const gaddr<char> path_copy = frame.local<char[max_path]>(path_copy_at).ptr();
-	put_below(c, path_copy, text(c, path), path_copy_at - locals_end_at);
-	// The temporary file as its constructor leaves it, as far as its
-	// destructor reads it (save.cpp).
-	const TempFile temp = frame.local<TempFile>(temp_at);
+
+	ScenarioLoadText copies{};
+	const gaddr<char> start = pointer_from_host<char>(c, &copies);
+	const gaddr<char> path_copy = start + offsetof(ScenarioLoadText, path);
+	put_below(c, path_copy, text(c, path), sizeof(copies) - offsetof(ScenarioLoadText, path));
+	const TempFile temp = local_view<TempFile>(copies.temporary);
 	temp.name().bytes()[0] = 0;
 	const gaddr<const char> file = direct_at<save::decompress_file>(c, load_at, temp, path, nullptr);
 	int32_t r = direct_at<load_file>(c, load_at, s, file, mask);
@@ -589,28 +599,28 @@ int32_t civ3::biq::load_sequence(Cpu& c, Scenario s, gaddr<const char> path, gad
 				const BiqVersion current_version = the_scenario(c).version();
 				const Text<sizeof(BiqVersionLayout::title)> title = current_version.title();
 				const Text<sizeof(BiqVersionLayout::description)> description = current_version.description();
-				const Text<sizeof(BiqVersionLayout::title)> title_copy = frame.local<char[64]>(title_copy_at);
-				const Text<sizeof(BiqVersionLayout::description)> description_copy =
-					frame.local<char[640]>(description_copy_at);
-				put_below(c, title_copy.ptr(), text(c, title.ptr()), title_copy_at - locals_end_at);
-				put_below(c, description_copy.ptr(), text(c, description.ptr()), description_copy_at - locals_end_at);
+				const gaddr<char> description_copy = start + offsetof(ScenarioLoadText, description);
+				put_below(c, start, text(c, title.ptr()), sizeof(copies));
+				put_below(c, description_copy, text(c, description.ptr()), sizeof(copies.description) + sizeof(copies.temporary));
 				if (default_rules_loaded(s) && !s.rules_file().bytes()[0]) {
 					r = 0;
 				} else {
 					s.default_rules_kind() = s.rules_kind();
+					civ3::storage_t<uint32_t[mask_words]> rules_mask_storage{};
 					const Array<Field<uint32_t>, mask_words> rules_mask =
-						frame.local<uint32_t[mask_words]>(default_mask_at);
+						civ3::local_view<uint32_t[mask_words]>(rules_mask_storage);
 					rules_mask[0] = none;
 					for (uint32_t k = 1; k < mask_words; ++k) rules_mask[k] = 0;
 					r = direct_at<load_sequence>(c, load_at, s, default_rules(s), rules_mask.ptr());
 					s.default_rules_kind() = s.rules_kind();
 				}
 				s.unknown_331() = 0;
-				title.set(text(c, title_copy.ptr()));
-				description.set(text(c, description_copy.ptr()));
+				title.set(text(c, start));
+				description.set(text(c, description_copy));
 			}
 		} else {
-			Local<uint32_t> expected = frame.local<uint32_t>(expected_sum_at);
+			civ3::storage_t<uint32_t> expected_storage{};
+			Local<uint32_t> expected = civ3::local_view<uint32_t>(expected_storage);
 			expected = 0;
 			const gaddr<const char> mb_name(conquests_checksum_path(c).get());
 			if (const civ3::gaddr<civ3::CrtFile> mb = direct_at<crt::fopen>(c, depth, mb_name, ::civ3::source_literals::str_rb.ptr())) {
@@ -628,7 +638,7 @@ int32_t civ3::biq::load_sequence(Cpu& c, Scenario s, gaddr<const char> path, gad
 		    !static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) && s.leader_count() != 0 &&
 		    s.first_human_player() != 0) {
 			for (int32_t i = s.first_human_player(); i > 0; --i)
-				(civ3::direct_at<civ3::scenario::swap_players>(c, depth, s, i, i - 1), civ3::previous_result(c));
+				civ3::direct_at<civ3::scenario::swap_players>(c, depth, s, i, i - 1);
 			s.first_human_player() = 0;
 		}
 	}
@@ -652,7 +662,7 @@ int32_t civ3::biq::load_sequence(Cpu& c, Scenario s, gaddr<const char> path, gad
 		const size_t slash = copied_path.rfind('\\'), dot = copied_path.rfind('.');
 		const uint32_t base = slash == std::string_view::npos ? 0 : static_cast<uint32_t>(slash + 1);
 		if (dot != std::string_view::npos && dot > base) {
-			const gaddr<char> name_copy = frame.local<char[max_path]>(name_copy_at).ptr();
+			const gaddr<char> name_copy = start + offsetof(ScenarioLoadText, name);
 			Bytes(c, name_copy).fill(0, max_path);
 			direct_at<crt::strncpy_msvc>(c, depth, gaddr<char>(name_copy), gaddr<const char>(path_copy + base),
 			                       static_cast<uint32_t>(dot) - base);

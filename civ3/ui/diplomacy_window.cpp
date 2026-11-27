@@ -196,7 +196,8 @@ void diplomacy_form_leave(rc::Cpu& c, DiplomacyForm self, uint8_t keep_art) {
 bool diplomacy_form_confirm_war(rc::Cpu& c, DiplomacyForm, int32_t other) {
 	// The popup, where the original's frame has it; the calls go below it.
 	constexpr uint32_t depth = 0x26c0;
-	const GamePopup popup = Frame(c).local<GamePopup>(depth);
+	civ3::storage_t<GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
 	construct_game_popup(c, depth, popup);
 	const auto ask = [&](gaddr<const char> key) {
 		popup.as<::civ3::Popup>().set_script_text_at(c, depth, civ3::script_path(c).ptr(), key, static_cast<int32_t>(~0u), 0, 0, 0);
@@ -217,7 +218,8 @@ bool diplomacy_form_confirm_war(rc::Cpu& c, DiplomacyForm, int32_t other) {
 int32_t diplomacy_form_choose_player(rc::Cpu& c, DiplomacyForm, int32_t me) {
 	// The popup, where the original's frame has it; the calls go below it.
 	constexpr uint32_t depth = 0x26c0;
-	const GamePopup popup = Frame(c).local<GamePopup>(depth);
+	civ3::storage_t<GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
 	construct_game_popup(c, depth, popup);
 	player_popup_kind(c) = 6;
 	civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, popup.as<civ3::Popup>(), civ3::script_path(c).ptr(),
@@ -258,9 +260,11 @@ void diplomacy_form_send_chat(rc::Cpu& c, DiplomacyForm self) {
 	// The text's copy and the message, where the original's frame has them;
 	// the calls go below both.
 	constexpr uint32_t depth = 0x260;
-	const Frame frame(c);
-	const Text<0x104> copy = frame.local<char[0x104]>(0x104);
-	const net::ChatMessage message = frame.local<net::ChatMessage>(0x238);
+
+	civ3::storage_t<char[0x104]> copy_storage{};
+	const Text<0x104> copy = civ3::local_view<char[0x104]>(copy_storage);
+	civ3::storage_t<net::ChatMessage> message_storage{};
+	const net::ChatMessage message = civ3::local_view<net::ChatMessage>(message_storage);
 	const TextField chat = self.chat();
 	if (Bytes(c, chat.text().get()).str() == Bytes(c, ::civ3::source_literals::str_none.ptr()).str()) return;
 	civ3::bytes_of(copy).strcpy(Bytes(chat.text()));

@@ -49,9 +49,9 @@ CIV3_ADAPTER(text_field_set_limit, civ3::ui::text_field_set_limit);
 int32_t civ3::ui::text_field_line_at(rc::Cpu& c, TextField f, int32_t offset,
 	gaddr<gaddr<const char>> lines, int32_t count) {
 	const gaddr<int8_t> at = f.text().get() + static_cast<uint32_t>(offset);
-	const Bytes starts(c, lines);
+	const auto starts = elements(c, lines);
 	int32_t k = 0;
-	while (k < count && starts.at<gaddr<const char>>(4 * static_cast<uint32_t>(k)).get() <= at.as<const char>()) ++k;
+	while (k < count && starts[static_cast<uint32_t>(k)].get() <= at.as<const char>()) ++k;
 	return k - f.scroll_bar().position() - 1;
 }
 CIV3_ADAPTER(text_field_line_at, civ3::ui::text_field_line_at);
@@ -239,7 +239,7 @@ uint32_t civ3::ui::edit_field_focus_next(rc::Cpu& c, const civ3::TextField f) {
 			from = parent;
 		}
 	}
-	return (civ3::direct<civ3::engine::window_focus_next>(c, from), civ3::previous_result(c));
+	return (civ3::direct<civ3::engine::window_focus_next>(c, from), 0u);
 }
 CIV3_ADAPTER(edit_field_focus_next, civ3::ui::edit_field_focus_next);
 

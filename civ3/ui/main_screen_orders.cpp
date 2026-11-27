@@ -44,9 +44,11 @@ int32_t hot_y(const rc::Cpu& c, int32_t mode) { return cursor_hot_y(c)[u32(mode)
 // only where the mouse is off the map: the callee answers 1 there, and the
 // originals go on only on 1.
 void target_under_mouse(rc::Cpu& c, MainScreen self) {
+	civ3::storage_t<int32_t> tile_y_storage{};
 	constexpr uint32_t depth = 4;
-	const Frame frame(c);
-	const Local<int32_t> tile_x = frame.local<int32_t>(4), tile_y = frame.arg<int32_t>(0);
+
+	civ3::storage_t<int32_t> tile_x_storage{};
+	const Local<int32_t> tile_x = civ3::local_view<int32_t>(tile_x_storage), tile_y = civ3::local_view<int32_t>(tile_y_storage);
 	if (!static_cast<uint32_t>(civ3::direct_at<civ3::ui::main_screen_tile_from_point>(c, depth, self,
 		self.mouse_x(), self.mouse_y(), tile_x.ptr(), tile_y.ptr())))
 		return;
@@ -152,8 +154,10 @@ void main_screen_mode_reset(rc::Cpu& c, MainScreen self) {
 	// bytes below the return address. The target is set only where it is off
 	// the map, where the callee answers 1 (0x004df578).
 	constexpr uint32_t depth = 0x10;
-	const Frame frame(c);
-	const Local<int32_t> tile_x = frame.local<int32_t>(4), tile_y = frame.local<int32_t>(8);
+
+	civ3::storage_t<int32_t> tile_y_storage{};
+	civ3::storage_t<int32_t> tile_x_storage{};
+	const Local<int32_t> tile_x = civ3::local_view<int32_t>(tile_x_storage), tile_y = civ3::local_view<int32_t>(tile_y_storage);
 	if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::main_screen_tile_from_point>(c, depth, self,
 		self.mouse_x(), self.mouse_y(), tile_x.ptr(), tile_y.ptr()))) {
 		civ3::direct_at<civ3::ui::main_screen_mode_target>(c, depth, self,
@@ -230,9 +234,13 @@ void main_screen_mode_path(rc::Cpu& c, MainScreen self) {
 	// The target's marker on the tile under the mouse, the tile and its place
 	// on the screen where the original has them (the callees write them).
 	constexpr uint32_t depth = 0x18;
-	const Frame frame(c);
-	const Local<int32_t> tile_x = frame.local<int32_t>(0xc), tile_y = frame.local<int32_t>(0x10);
-	const Local<int32_t> sx = frame.local<int32_t>(4), sy = frame.local<int32_t>(8);
+
+	civ3::storage_t<int32_t> tile_y_storage{};
+	civ3::storage_t<int32_t> tile_x_storage{};
+	const Local<int32_t> tile_x = civ3::local_view<int32_t>(tile_x_storage), tile_y = civ3::local_view<int32_t>(tile_y_storage);
+	civ3::storage_t<int32_t> sy_storage{};
+	civ3::storage_t<int32_t> sx_storage{};
+	const Local<int32_t> sx = civ3::local_view<int32_t>(sx_storage), sy = civ3::local_view<int32_t>(sy_storage);
 	civ3::direct_at<civ3::ui::main_screen_tile_from_point>(c, depth, self, self.mouse_x(),
 		self.mouse_y(), tile_x.ptr(), tile_y.ptr());
 	direct_at<main_screen_tile_to_point>(c, depth, self, tile_x.get(), tile_y.get(), sx.ptr(), sy.ptr());

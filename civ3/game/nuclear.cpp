@@ -96,8 +96,10 @@ int32_t building(Cpu& c, Tile t) {
 template <class Visit>
 void blast_area(Cpu& c, int32_t x, int32_t y, Visit visit) {
 	constexpr uint32_t depth = 8;
-	const Frame frame(c);
-	const Local<int32_t> dx = frame.local<int32_t>(8), dy = frame.local<int32_t>(4);
+
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	for (int32_t n = 0; n < 9; ++n) {
 		civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, dx.ptr(), dy.ptr());
 		const int32_t nx = civ3::direct_at<civ3::map::wrap_x>(c, depth, civ3::the_map(c), plus(x, dx));

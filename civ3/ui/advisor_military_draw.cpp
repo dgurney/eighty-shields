@@ -173,7 +173,8 @@ void military_advisor_draw_tabs(rc::Cpu& c, MilitaryAdvisor self) {
 void military_advisor_draw_titles(rc::Cpu& c, MilitaryAdvisor self) {
 	// The title's rectangle, where the original's frame has it.
 	constexpr uint32_t depth = 0x28;
-	const UiRect rect = Frame(c).local<UiRect>(0x10);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const Surface surface = self.form().surface();
 	civ3::direct_at<civ3::engine::surface_set_font>(c, depth, surface,
 		get_font(c, depth, 0x18), civ3::DrawingFont::none(c), civ3::DrawingFont::none(c),
@@ -228,9 +229,11 @@ void military_advisor_draw_leaders(rc::Cpu& c, MilitaryAdvisor self) {
 	// The palette and the name's rectangle, where the original's frame has
 	// them.
 	constexpr uint32_t depth = 0x328;
-	const Frame frame(c);
-	const auto palette = frame.local<uint8_t[0x300]>(0x300);
-	const UiRect rect = frame.local<UiRect>(0x310);
+
+	civ3::storage_t<uint8_t[0x300]> palette_storage{};
+	const auto palette = civ3::local_view<uint8_t[0x300]>(palette_storage);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const Surface surface = self.form().surface();
 	const DrawingFont font = get_font(c, depth, 0xe);
 	text_clear(c);
@@ -313,9 +316,12 @@ void military_advisor_draw_map(rc::Cpu& c, Form self, bool redraw, int32_t x, in
 	// The rectangle and the tile's place on the map, where the original's
 	// frame has them.
 	constexpr uint32_t depth = 0x2c;
-	const Frame frame(c);
-	const UiRect rect = frame.local<UiRect>(0x10);
-	const auto map_x = frame.local<int32_t>(0x14), map_y = frame.local<int32_t>(0x18);
+
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
+	civ3::storage_t<int32_t> map_y_storage{};
+	civ3::storage_t<int32_t> map_x_storage{};
+	const auto map_x = civ3::local_view<int32_t>(map_x_storage), map_y = civ3::local_view<int32_t>(map_y_storage);
 	const MapView map = *self.as<MilitaryAdvisor>().map_view();
 	const Surface surface = self.as<MilitaryAdvisor>().form().surface();
 	int32_t left = 0x50, top = 0x5a;
@@ -361,10 +367,14 @@ void military_advisor_draw_city_row(rc::Cpu& c, MilitaryAdvisor self, City city,
 	// What city_draw_units and city_order_turns are given, and the palette,
 	// where the original's frame has them.
 	constexpr uint32_t depth = 0x38c;
-	const Frame frame(c);
-	const auto more_count = frame.local<int32_t>(depth - 0x1c), drawn_width = frame.local<int32_t>(depth - 0x2c);
-	const CityOrder order = frame.local<CityOrder>(depth - 0x34);
-	const auto palette = frame.local<uint8_t[0x300]>(depth - 0x8c);
+
+	civ3::storage_t<int32_t> drawn_width_storage{};
+	civ3::storage_t<int32_t> more_count_storage{};
+	const auto more_count = civ3::local_view<int32_t>(more_count_storage), drawn_width = civ3::local_view<int32_t>(drawn_width_storage);
+	civ3::storage_t<CityOrder> order_storage{};
+	const CityOrder order = civ3::local_view<CityOrder>(order_storage);
+	civ3::storage_t<uint8_t[0x300]> palette_storage{};
+	const auto palette = civ3::local_view<uint8_t[0x300]>(palette_storage);
 	const Surface surface = self.form().surface();
 	const uint32_t k = u32(row);
 	const DrawingFont font12 = get_font(c, depth, 0xc);

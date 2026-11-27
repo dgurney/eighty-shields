@@ -56,9 +56,11 @@ void main_screen_new_game(rc::Cpu& c, MainScreen self) {
 	// The movie's player and the movie's path in the frame, where the
 	// original has them, which the callees take.
 	constexpr uint32_t depth = 0x130;
-	const Frame frame(c);
-	const MoviePlayer movie = frame.local<MoviePlayer>(0x12c);
-	const gaddr<char> path = frame.local<char[0x110]>(0x110).ptr();
+
+	MoviePlayer::Layout playback{};
+	const MoviePlayer movie = civ3::native_view<MoviePlayer>(c, playback);
+	civ3::storage_t<char[0x110]> path_storage{};
+	const gaddr<char> path = civ3::local_view<char[0x110]>(path_storage).ptr();
 	const engine::WindowGraphics graphics = *engine::window_graphics(c);
 	civ3::direct_at<civ3::engine::movie_player_construct>(c, depth, movie);
 	movie.window() = graphics.window_handle_at(c, depth);

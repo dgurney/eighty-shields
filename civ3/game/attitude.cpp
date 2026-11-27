@@ -145,7 +145,6 @@ int32_t by_affinity(Cpu& c, int32_t affinity, int32_t value, bool toward) {
 		if (way >= square) power = times(power, affinity), factor = ::source_literals::flavor_square.get();
 		if (way == cubic) power = times(power, affinity), factor = ::source_literals::flavor_cubic.get();
 		const int32_t t = times(high ? power : static_cast<int32_t>(u32(affinity_whole) - u32(power)), value);
-		civ3::Frame(c).arg<int32_t>(2) = t;
 		scaled = static_cast<double>(t) * static_cast<double>(factor);
 	} else {
 		scaled = static_cast<double>(f);

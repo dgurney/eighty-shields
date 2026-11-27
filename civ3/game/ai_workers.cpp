@@ -312,7 +312,9 @@ int32_t instruct_worker(Cpu& c, City city, int32_t x, int32_t y, uint32_t exact,
 // water counts twice where the owner may irrigate so.
 int32_t best_worker_tile(Cpu& c, City city, Unit unit, uint32_t exact) {
 	constexpr uint32_t depth = 0x5c;
-	const gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(0x3c).ptr(), dy = civ3::Frame(c).local<int32_t>(0x38).ptr();
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	const Map map = the_map(c);
 	const int32_t owner = city.owner();
 	direct_at<map::tile>(c, depth, map, index_of(map, int32_t{city.x()}, int32_t{city.y()})).get_landmass(c);
@@ -458,7 +460,10 @@ namespace civ3::units {
 // last to go to its city and join it (an AI's), or to fortify.
 void ai_move_terraformer(Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x54;
-	const gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(0x18).ptr(), dy = civ3::Frame(c).local<int32_t>(0x14).ptr(), length = civ3::Frame(c).local<int32_t>(0x34).ptr();
+	civ3::storage_t<int32_t> length_storage{};
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr(), length = civ3::local_view<int32_t>(length_storage).ptr();
 	const Map map = the_map(c);
 	const TradeNet net = civ3::the_trade_net(c);
 	const int32_t owner = u.owner();

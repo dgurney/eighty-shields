@@ -435,7 +435,7 @@ constexpr SpriteArray sprite_arrays[] = {
     {offsetof(CivilopediaLayout, bars), 17},           {offsetof(CivilopediaLayout, forward_arrows), 3},
     {offsetof(CivilopediaLayout, backward_arrows), 3}, {offsetof(CivilopediaLayout, more_pictures), 3},
     {offsetof(CivilopediaLayout, back_arrows), 9}};
-constexpr uint32_t scroll_bar_size = 0x13c0;
+constexpr uint32_t scroll_bar_size = sizeof(ScrollBarLayout);
 GamePopup popup_of(Civilopedia self) { return self.member_at<GamePopup>(static_cast<uint32_t>(offsetof(CivilopediaLayout, popup))); }
 
 } // namespace

@@ -53,7 +53,7 @@ bool allocate_tiles(Cpu& c, Map map, uint32_t count) {
 	map.tile_count() = n;
 	map.unknown_160() = static_cast<int32_t>(direct<engine::integer_square_root>(c, static_cast<int32_t>(n)));
 	if (!map.tile_count()) return false;
-	map.tiles().set(direct<crt::operator_new>(c, u32(map.tile_count()) * 4).as<gaddr<Tile>>());
+	map.tiles().set(direct<crt::operator_new>(c, u32(map.tile_count()) * sizeof(gaddr<Tile>)).as<gaddr<Tile>>());
 	const bool made = static_cast<uint8_t>(map.make_tiles(c, map.tiles().get())) != 0;
 	if (!made) map.free_tiles(c);
 	return made;
@@ -70,7 +70,7 @@ int32_t city_site_value(Cpu& c, Map, int32_t x, int32_t y) {
 }
 
 uint32_t progress_step(Cpu& c, Map) { return (civ3::direct<civ3::ui::message_log_progress>(c,
-	civ3::the_main_gui(c), 1, nullptr), civ3::previous_result(c)); }
+	civ3::the_main_gui(c), 1, nullptr), 0u); }
 
 // Each tile deleted through its vtable, then the array; no tiles either way.
 void free_tiles(Cpu& c, Map map) {
@@ -123,7 +123,7 @@ uint32_t base_make_tiles(Cpu& c, Map map, gaddr<gaddr<Tile>> tiles) {
 	if (!failed) {
 		for (uint32_t i = 0; i < map.tile_count(); ++i) {
 			Tile made = Tile::none(c);
-			if (const Tile block{c, direct<crt::operator_new>(c, 0x3c).as<Tile>()})
+			if (const Tile block{c, direct<crt::operator_new>(c, sizeof(Tile::Layout)).as<Tile>()})
 				made = civ3::direct<civ3::game::tile_base_construct>(c, block);
 			civ3::elements(c, tiles)[i] = made;
 			failed |= !made;

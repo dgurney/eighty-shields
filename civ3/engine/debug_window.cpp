@@ -3,6 +3,7 @@
 // object's lifetime: a form, a font and a timer, constructed at the
 // process's start and destroyed at its exit.
 
+#include "platform/lifetime.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/native/debug_window.h"
 #include "civ3/engine/native/fonts.h"
@@ -63,8 +64,8 @@ DebugWindow debug_window_construct_static(rc::Cpu& c) {
 	return direct<debug_window_construct>(c, debug_window(c));
 }
 
-uint32_t debug_window_register(rc::Cpu& c) {
-	return direct<crt::atexit>(c, code_of<&debug_window_destroy>());
+uint32_t debug_window_register(rc::Cpu&) {
+	return platform::lifetime::on_exit(&debug_window_destroy);
 }
 
 void debug_window_destroy(rc::Cpu& c) { direct<debug_window_destruct>(c, debug_window(c)); }

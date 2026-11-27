@@ -5,6 +5,8 @@
 // asks for sizes 6..42 px in 8 styles; bold and italic are synthesised, as
 // GDI does when a family has only a regular face.
 
+#include <cmath>
+#include "platform/log.h"
 #include "platform/surface.h"
 #include "platform/host/gdi.h"
 
@@ -51,12 +53,12 @@ FT_Error open_face(FTC_FaceID id, FT_Library lib, FT_Pointer, FT_Face* face) {
 
 void ft_init() {
 	if (g_ft) return;
-	if (FT_Init_FreeType(&g_ft)) rc::fatal("FreeType initialisation failed");
+	if (FT_Init_FreeType(&g_ft)) platform::fatal("FreeType initialisation failed");
 	// The v35 interpreter hints like GDI's classic TrueType rasteriser.
 	FT_UInt v = 35;
 	FT_Property_Set(g_ft, "truetype", "interpreter-version", &v);
 	// Room for all the sizes the game uses (6..42 px).
-	if (FTC_Manager_New(g_ft, 0, 64, 0, open_face, nullptr, &g_cache)) rc::fatal("FreeType cache initialisation failed");
+	if (FTC_Manager_New(g_ft, 0, 64, 0, open_face, nullptr, &g_cache)) platform::fatal("FreeType cache initialisation failed");
 }
 
 FT_Face lookup_face(const std::string* file) {
@@ -72,7 +74,7 @@ std::string register_file(const std::string& host_path) {
 	if (!face || !face->family_name) return {};
 	g_families[platform::cp1252::to_lower(face->family_name)] = file;
 	if (!g_fallback) g_fallback = file;
-	RC_DEBUG("font family '%s' -> %s", face->family_name, file->c_str());
+	PLATFORM_DEBUG("font family '%s' -> %s", face->family_name, file->c_str());
 	return face->family_name;
 }
 
@@ -105,7 +107,7 @@ struct FontImpl {
 		std::lock_guard lk(g_ft_lock);
 		FTC_ScalerRec scaler{face_id(file), static_cast<FT_UInt>(ppem), static_cast<FT_UInt>(ppem), 1, 0, 0};
 		FT_Size size;
-		if (FTC_Manager_LookupSize(g_cache, &scaler, &size)) rc::fatal("cannot size font %s to %d px", file->c_str(), ppem);
+		if (FTC_Manager_LookupSize(g_cache, &scaler, &size)) platform::fatal("cannot size font %s to %d px", file->c_str(), ppem);
 		const FT_Face face = size->face;
 		cached = std::make_unique<Glyph>();
 		Glyph& g = *cached;
@@ -167,10 +169,10 @@ std::shared_ptr<FontImpl> make_impl(const LogFont& lf) {
 	}
 	const std::string* file = g_fallback;
 	if (auto it = g_families.find(platform::cp1252::to_lower(lf.face)); it != g_families.end()) file = it->second;
-	else RC_DEBUG("font '%s' not available, using %s", lf.face.c_str(), file ? file->c_str() : "none");
+	else PLATFORM_DEBUG("font '%s' not available, using %s", lf.face.c_str(), file ? file->c_str() : "none");
 	const FT_Face face = file ? lookup_face(file) : nullptr;
 	if (!face) {
-		RC_ERROR("cannot load a font for '%s'", lf.face.c_str());
+		PLATFORM_ERROR("cannot load a font for '%s'", lf.face.c_str());
 		return nullptr;
 	}
 	auto f = std::make_shared<FontImpl>();
@@ -235,7 +237,7 @@ uint32_t write_font_resource(const std::string& fot, const std::string& ttf) {
 	out << platform::vfs::absolute(ttf);
 	out.close();
 	if (!out) {
-		RC_ERROR("cannot write %s: %s", host.string().c_str(), std::strerror(errno));
+		PLATFORM_ERROR("cannot write %s: %s", host.string().c_str(), std::strerror(errno));
 		return ERROR_ACCESS_DENIED;
 	}
 	platform::vfs::written(fot);
@@ -272,16 +274,16 @@ std::shared_ptr<FontImpl> font_of(uint32_t context, uint32_t hfont) {
 
 namespace platform::text {
 
-Install install(rc::Cpu& c, uint32_t resource, uint32_t file) {
-	const uint32_t error = platform::host::gdi::write_font_resource(platform::host::cstr(resource), platform::host::cstr(file));
+Install install(rc::Cpu& c, const char* resource, const char* file) {
+	const uint32_t error = platform::host::gdi::write_font_resource(resource, file);
 	if (error && error != platform::host::ERROR_FILE_EXISTS) return Install::unwritable;
-	if (!platform::host::gdi::add_font_resource(platform::host::cstr(resource))) return Install::unreadable;
+	if (!platform::host::gdi::add_font_resource(resource)) return Install::unreadable;
 	changed(c);
 	return Install::ok;
 }
 
 // RemoveFontResourceA's: the session's fonts stay registered.
-void uninstall(rc::Cpu&, uint32_t) {}
+void uninstall(rc::Cpu&, const char*) {}
 
 void changed(rc::Cpu&) { platform::host::user::post_to_window(0xFFFF, 0x1D, 0, 0); } // HWND_BROADCAST, WM_FONTCHANGE
 
@@ -328,10 +330,10 @@ std::optional<Metrics> metrics(rc::Cpu&, uint32_t context, uint32_t font) {
 	return m;
 }
 
-std::optional<Extent> extent(rc::Cpu&, uint32_t context, uint32_t font, uint32_t text, uint32_t length) {
+std::optional<Extent> extent(rc::Cpu&, uint32_t context, uint32_t font, const char* text, uint32_t length) {
 	const auto fi = platform::host::gdi::font_of(context, font);
 	if (!fi) return std::nullopt;
-	return Extent{fi->text_width(platform::host::gm() + text, length), fi->height};
+	return Extent{fi->text_width(reinterpret_cast<const uint8_t*>(text), length), fi->height};
 }
 
 } // namespace platform::text
@@ -340,13 +342,13 @@ namespace platform::surface {
 using namespace platform::host;
 using namespace platform::host::gdi;
 
-uint32_t draw_text(rc::Cpu&, uint32_t context, uint32_t origin_x, uint32_t origin_y, uint32_t text, uint32_t count) {
+uint32_t draw_text(rc::Cpu&, uint32_t context, uint32_t origin_x, uint32_t origin_y, const char* text, uint32_t count) {
 	auto dc = get<DC>(context);
 	if (!dc) return 0;
 	auto fi = impl_of(dc->hfont);
 	if (!fi) return 0;
 	int32_t x = static_cast<int32_t>(origin_x), y = static_cast<int32_t>(origin_y);
-	const uint8_t* s = gm() + text;
+	const auto* s = reinterpret_cast<const uint8_t*>(text);
 	const uint32_t n = count;
 	Surface surf;
 	if (!surface_of(*dc, &surf)) return 0;

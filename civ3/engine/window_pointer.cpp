@@ -10,7 +10,7 @@
 #include "civ3/engine/native/surface_drawing.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/engine/window_state.h"
-#include "platform/guest_rect.h"
+#include "civ3/engine/rectangle.h"
 #include "civ3/ui/controls.h"
 #include "platform/input.h"
 #include "platform/rect.h"
@@ -157,12 +157,10 @@ Window window_hit_test(rc::Cpu& c, Window w, gaddr<int32_t> px, gaddr<int32_t> p
 	const Window empty(c, 0);
 	if (!direct<window_shown>(c, w)) return empty;
 	const int32_t sx = deref(c, px);
-	const Frame frame(c);
-	Local<int32_t> y_slot = frame.arg<int32_t>(2);
-	y_slot = deref(c, py).get();
+	const int32_t sy = deref(c, py).get();
 	auto restore = [&]() -> Window {
 		deref(c, px) = sx;
-		deref(c, py) = y_slot.get();
+		deref(c, py) = sy;
 		return empty;
 	};
 	auto x = [&]() { return deref(c, px).get(); };
@@ -204,10 +202,6 @@ Window window_hit_test(rc::Cpu& c, Window w, gaddr<int32_t> px, gaddr<int32_t> p
 			if (w.has_drawing_surface(c) && (w.flags() & 0x10000000)) {
 				const int32_t top = (w.flags() & titled) && !(w.flags() & untitled) ? w.frame_width() : w.frame_top();
 				const int32_t bottom = w.frame_bottom() == -1 ? w.frame_top() : w.frame_bottom();
-				// The original keeps the heights in its first two arguments'
-				// slots.
-				frame.arg<int32_t>(1) = top;
-				frame.arg<int32_t>(0) = bottom;
 				const int32_t at_y = y();
 				uint32_t p;
 				if (at_y < top) {
@@ -250,9 +244,13 @@ Window window_hit_test(rc::Cpu& c, Window w, gaddr<int32_t> px, gaddr<int32_t> p
 // cursors, its caption the arrow. The original keeps the point in its
 // arguments' slots.
 void window_cursor_update(rc::Cpu& c, Window window, uint32_t present, int32_t x, int32_t y) {
+	int32_t x_slot_storage = x;
+	int32_t y_slot_storage = y;
 	constexpr uint32_t depth = 0x24;
-	const Frame frame(c);
-	Local<int32_t> lx = frame.local<int32_t>(0x18), ly = frame.local<int32_t>(0x14);
+
+	civ3::storage_t<int32_t> ly_storage{};
+	civ3::storage_t<int32_t> lx_storage{};
+	Local<int32_t> lx = civ3::local_view<int32_t>(lx_storage), ly = civ3::local_view<int32_t>(ly_storage);
 	if (x != -1 && y != -1) {
 		lx = x;
 		ly = y;
@@ -263,7 +261,7 @@ void window_cursor_update(rc::Cpu& c, Window window, uint32_t present, int32_t x
 		lx = 0;
 		ly = 0;
 	}
-	Local<int32_t> xs = frame.arg<int32_t>(2), ys = frame.arg<int32_t>(3);
+	Local<int32_t> xs = civ3::local_view<int32_t>(x_slot_storage), ys = civ3::local_view<int32_t>(y_slot_storage);
 	xs = lx.get();
 	ys = ly.get();
 	if (!window) window = direct_at<window_at_pointer>(c, depth, xs.ptr(), ys.ptr());
@@ -313,13 +311,14 @@ void window_cursor_update(rc::Cpu& c, Window window, uint32_t present, int32_t x
 			const uint32_t ch = cursor_height(c).get();
 			direct_at<surface_copy_area>(c, depth, screen_surface(c), pending_surface(c),
 			                             u(cx), u(cy), 0, 0, cw, ch);
-			const UiRect r = civ3::Frame(c).local<UiRect>(0x10);
+			civ3::storage_t<UiRect> r_storage{};
+			const UiRect r = civ3::local_view<UiRect>(r_storage);
 			r.left() = cx;
 			r.top() = cy;
 			r.right() = s(cw + u(cx));
 			r.bottom() = s(ch + u(cy));
 			const UiRect dirty = cursor_dirty(c);
-			civ3::platform_at<platform::rect::unite>(c, depth, civ3::to_platform(dirty), civ3::to_platform(r), civ3::to_platform(dirty));
+			platform::rect::unite(civ3::rect_storage(c, dirty), civ3::rect_storage(c, r), civ3::rect_storage(c, dirty));
 			if (!present) return;
 			const uint32_t was = window_system(c).presenting();
 			window_system(c).presenting() = 1;

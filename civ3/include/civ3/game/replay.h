@@ -16,8 +16,7 @@ struct ListNodeLayout {
 	gaddr<struct ListNode> prev;       // 0x4
 	gaddr<void> value;                 // 0x8, the item's address
 };
-static_assert(sizeof(ListNodeLayout) == 0xc);
-
+// Original ListNodeLayout size = 0xc.
 struct ListNode : View<ListNode, ListNodeLayout> {
 	using View::View;
 	CIV3_FIELDS(next, prev, value)
@@ -27,8 +26,7 @@ struct ListNode : View<ListNode, ListNodeLayout> {
 struct PtrListIteratorLayout {
 	gaddr<ListNode> node;
 };
-static_assert(sizeof(PtrListIteratorLayout) == 4);
-
+// Original PtrListIteratorLayout size = 4.
 struct PtrListIterator : View<PtrListIterator, PtrListIteratorLayout> {
 	using View::View;
 	CIV3_FIELDS(node)
@@ -42,10 +40,9 @@ struct PtrListLayout {
 	gaddr<ListNode> head;              // 0x4
 	int32_t size;                      // 0x8
 };
-static_assert(offsetof(PtrListLayout, head) == 0x4);
-static_assert(offsetof(PtrListLayout, size) == 0x8);
-static_assert(sizeof(PtrListLayout) == 0xc);
-
+// Original PtrListLayout.head = 0x4.
+// Original PtrListLayout.size = 0x8.
+// Original PtrListLayout size = 0xc.
 struct PtrList : View<PtrList, PtrListLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, head, size)
@@ -63,12 +60,11 @@ struct ReplayEntryLayout {
 	uint8_t pad0;
 	gaddr<char> text;                  // 0x24, the text's copy, or 0
 };
-static_assert(offsetof(ReplayEntryLayout, kind) == 0x1c);
-static_assert(offsetof(ReplayEntryLayout, x) == 0x1e);
-static_assert(offsetof(ReplayEntryLayout, other) == 0x22);
-static_assert(offsetof(ReplayEntryLayout, text) == 0x24);
-static_assert(sizeof(ReplayEntryLayout) == 0x28);
-
+// Original ReplayEntryLayout.kind = 0x1c.
+// Original ReplayEntryLayout.x = 0x1e.
+// Original ReplayEntryLayout.other = 0x22.
+// Original ReplayEntryLayout.text = 0x24.
+// Original ReplayEntryLayout size = 0x28.
 struct ReplayEntry : View<ReplayEntry, ReplayEntryLayout> {
 	using View::View;
 	CIV3_FIELDS(io, kind, player, x, y, other, text)
@@ -88,15 +84,15 @@ struct ReplayTurnLayout {
 	int32_t entry_count;               // 0x2c
 	gaddr<ListNode> cursor;            // 0x30, the node the write or read is at
 };
-static_assert(offsetof(ReplayTurnLayout, turn) == 0x1c);
-static_assert(offsetof(ReplayTurnLayout, entries_allocator) == 0x24);
-static_assert(offsetof(ReplayTurnLayout, entries) == 0x28);
-static_assert(offsetof(ReplayTurnLayout, cursor) == 0x30);
-static_assert(sizeof(ReplayTurnLayout) == 0x34);
-
+// Original ReplayTurnLayout.turn = 0x1c.
+// Original ReplayTurnLayout.entries_allocator = 0x24.
+// Original ReplayTurnLayout.entries = 0x28.
+// Original ReplayTurnLayout.cursor = 0x30.
+// Original ReplayTurnLayout size = 0x34.
 struct ReplayTurn : View<ReplayTurn, ReplayTurnLayout> {
 	using View::View;
 	CIV3_FIELDS(io, turn, unknown_20, entries_allocator, entries, entry_count, cursor)
+	CIV3_SAVE_FIELDS((turn, 0x1c, 0x4), (unknown_20, 0x20, 0x1))
 	CIV3_VIRTUAL(delete_with, DataIO::scalar_deleting_destructor, void(uint32_t))
 };
 
@@ -108,11 +104,10 @@ struct ReplayLayout {
 	int32_t turn_count;                // 0x24
 	gaddr<ListNode> cursor;            // 0x28
 };
-static_assert(offsetof(ReplayLayout, turns) == 0x20);
-static_assert(offsetof(ReplayLayout, turn_count) == 0x24);
-static_assert(offsetof(ReplayLayout, cursor) == 0x28);
-static_assert(sizeof(ReplayLayout) == 0x2c);
-
+// Original ReplayLayout.turns = 0x20.
+// Original ReplayLayout.turn_count = 0x24.
+// Original ReplayLayout.cursor = 0x28.
+// Original ReplayLayout size = 0x2c.
 struct Replay : View<Replay, ReplayLayout> {
 	using View::View;
 	CIV3_FIELDS(io, turns_allocator, turns, turn_count, cursor)

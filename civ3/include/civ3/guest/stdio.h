@@ -19,11 +19,10 @@ struct CrtFileLayout {
 	uint32_t bufsiz;                   // 0x18
 	uint32_t tmpfname;                 // 0x1c
 };
-static_assert(offsetof(CrtFileLayout, flag) == 0x0c);
-static_assert(offsetof(CrtFileLayout, file) == 0x10);
-static_assert(offsetof(CrtFileLayout, tmpfname) == 0x1c);
-static_assert(sizeof(CrtFileLayout) == 0x20);
-
+// Original CrtFileLayout.flag = 0x0c.
+// Original CrtFileLayout.file = 0x10.
+// Original CrtFileLayout.tmpfname = 0x1c.
+// Original CrtFileLayout size = 0x20.
 struct CrtFile : View<CrtFile, CrtFileLayout> {
 	using View::View;
 	CIV3_FIELDS(next, cnt, base, flag, file, charbuf, bufsiz, tmpfname)

@@ -26,9 +26,10 @@ int32_t civ3::biq::world_map::write(rc::Cpu& c, Map map, gaddr<CrtFile> file) {
 	// The count is in the frame's dword below the entry, which fwrite reads,
 	// and the calls below it.
 	constexpr uint32_t depth = 4;
-	const Frame frame(c);
-	Local<uint32_t> count = frame.local<uint32_t>(depth);
-	RecordWriter w(c, file, frame.arg<uint32_t>(0).ptr(), depth);
+
+	civ3::storage_t<uint32_t> count_storage{};
+	Local<uint32_t> count = civ3::local_view<uint32_t>(count_storage);
+	RecordWriter w(c, file, depth);
 	count = map.scenario_record_at(c, depth, Resource::tag, -1, gaddr<gaddr<void>>{});
 	w.field(count.ptr().as<int32_t>(), 4);
 	if (const uint32_t n = count.get(); n && map.resource_counts())
@@ -58,7 +59,7 @@ int32_t civ3::biq::continent::write(rc::Cpu& c, Continent l, gaddr<CrtFile> file
 // The length in the argument's slot, and the calls below the two saved
 // registers.
 int32_t civ3::biq::world_characteristics::read(rc::Cpu& c, WorldCharacteristics w, gaddr<CrtFile> file) {
-	RecordReader r(c, file, Frame(c).arg<uint32_t>(0).ptr(), 8);
+	RecordReader r(c, file, {}, 8);
 	r.read_length();
 	r.fields(w.aridity(), w.final_aridity(), w.chosen_barbarian_activity(), w.barbarian_activity(),
 	         w.landmass(), w.final_landmass(), w.ocean_coverage(), w.final_ocean_coverage(), w.temperature(),
@@ -82,12 +83,11 @@ void civ3::biq::world_map::reset(rc::Cpu&, Map map) {
 // address (0x005f41b0): where the file ends inside the count, its bytes the
 // file lacks are the address's. The calls are below five saved dwords.
 int32_t civ3::biq::world_map::read(rc::Cpu& c, Map map, gaddr<CrtFile> file) {
+	uint32_t count_storage = civ3::globals::map;
 	constexpr uint32_t depth = 0x14;
-	const Frame frame(c);
-	Local<uint32_t> count = frame.local<uint32_t>(4);
-	// The push of ecx leaves the map's address in the slot.
-	frame.local<gaddr<Map>>(4) = map;
-	RecordReader r(c, file, Frame(c).arg<uint32_t>(0).ptr(), depth);
+
+	Local<uint32_t> count = civ3::local_view<uint32_t>(count_storage);
+	RecordReader r(c, file, {}, depth);
 	r.read_length();
 	if (r.field(count.ptr(), 4)) {
 		const uint32_t n = count.get();
@@ -118,7 +118,7 @@ int32_t civ3::biq::tile::read(rc::Cpu& c, Tile t, gaddr<CrtFile> file, int32_t o
 	constexpr uint32_t depth = 0xc;
 	// The reset's type: ocean.
 	constexpr uint32_t ocean = 0xd;
-	RecordReader r(c, file, Frame(c).arg<uint32_t>(0).ptr(), depth);
+	RecordReader r(c, file, {}, depth);
 	r.read_length();
 	t.reset_at(c, depth, ocean);
 	r.fields(t.rivers(), t.territory());

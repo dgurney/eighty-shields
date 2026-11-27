@@ -65,7 +65,7 @@ CIV3_STRING(str_editorbldg, "EDITORBLDG");
 } // namespace
 
 #include "platform/input.h"
-#include "platform/guest_rect.h"
+#include "civ3/engine/rectangle.h"
 #include "civ3/crt/format.h"
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/building.h"
@@ -212,9 +212,13 @@ void city_form_draw_yields(rc::Cpu& c, CityForm self) {
 	// The city's place on the screen and the neighbour's offset, where the
 	// original's frame has them; the calls go below it.
 	constexpr uint32_t depth = 0x30;
-	const Frame frame(c);
-	Local<int32_t> sx = frame.local<int32_t>(0x18), sy = frame.local<int32_t>(0x10);
-	const Local<int32_t> dx = frame.local<int32_t>(0x1c), dy = frame.local<int32_t>(0x14);
+
+	civ3::storage_t<int32_t> sy_storage{};
+	civ3::storage_t<int32_t> sx_storage{};
+	Local<int32_t> sx = civ3::local_view<int32_t>(sx_storage), sy = civ3::local_view<int32_t>(sy_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	const auto city = [&] { return City(c, self.city()); };
 	const auto zoomed = [&] { return static_cast<uint8_t>(the_map(c).zoomed_at(c, depth)) != 0; };
 	const auto w = [&] { return zoomed() ? 0x40 : 0x80; };
@@ -259,9 +263,13 @@ void city_form_draw_border(rc::Cpu& c, CityForm self) {
 	// The neighbour's offset and the tile's place on the screen, where the
 	// original's frame has them; the calls go below it.
 	constexpr uint32_t depth = 0x2c;
-	const Frame frame(c);
-	Local<int32_t> sx = frame.local<int32_t>(0x18), sy = frame.local<int32_t>(0x1c);
-	const Local<int32_t> dx = frame.local<int32_t>(0xc), dy = frame.local<int32_t>(8);
+
+	civ3::storage_t<int32_t> sy_storage{};
+	civ3::storage_t<int32_t> sx_storage{};
+	Local<int32_t> sx = civ3::local_view<int32_t>(sx_storage), sy = civ3::local_view<int32_t>(sy_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	const auto city = [&] { return City(c, self.city()); };
 	const auto zoomed = [&] { return static_cast<uint8_t>(the_map(c).zoomed_at(c, depth)) != 0; };
 	const auto w = [&] { return zoomed() ? 0x40 : 0x80; };
@@ -413,7 +421,8 @@ void city_form_print_production(rc::Cpu& c, CityForm self, CityProductionText ou
 	// The turns' digits, where the original's frame has them; the calls go
 	// below it.
 	constexpr uint32_t depth = 0x60;
-	const Text<0x4c> digits = Frame(c).local<char[0x4c]>(0x4c);
+	civ3::storage_t<char[0x4c]> digits_storage{};
+	const Text<0x4c> digits = civ3::local_view<char[0x4c]>(digits_storage);
 	const gaddr<char> temp = civ3::temp_str(c).ptr();
 	const auto append = [&](gaddr<const char> text) { Bytes(c, temp).strcat(Bytes(c, text)); };
 	civ3::temp_str(c).bytes()[0] = 0;
@@ -670,7 +679,7 @@ uint32_t city_form_key_down(rc::Cpu& c, CityForm self, uint32_t, uint32_t key) {
 		break;
 	}
 	case 'H':
-		(civ3::direct<civ3::cities::hurry>(c, city(), 0), civ3::previous_result(c));
+		civ3::direct<civ3::cities::hurry>(c, city(), 0);
 		redraw();
 		break;
 	default:
@@ -680,15 +689,21 @@ uint32_t city_form_key_down(rc::Cpu& c, CityForm self, uint32_t, uint32_t key) {
 }
 
 void city_form_mouse_move(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
+	civ3::storage_t<uint32_t> next_storage = static_cast<uint32_t>(y);
 	// The region's out-parameter, the units' counter, the rectangle tested
 	// and the tip's, the neighbour's offset and the units' walk's next
 	// slot (the y parameter's), where the original has them; the calls go
 	// below the frame.
 	constexpr uint32_t depth = 0x44;
-	const Frame frame(c);
-	const Local<uint32_t> region_at = frame.local<uint32_t>(0x34), next = frame.arg<uint32_t>(1);
-	const UiRect tested = frame.local<UiRect>(0x20), tip = frame.local<UiRect>(0x10);
-	const Local<int32_t> dx = frame.local<int32_t>(0x28), dy = frame.local<int32_t>(0x24);
+
+	civ3::storage_t<uint32_t> region_at_storage{};
+	const Local<uint32_t> region_at = civ3::local_view<uint32_t>(region_at_storage), next = civ3::local_view<uint32_t>(next_storage);
+	civ3::storage_t<UiRect> tip_storage{};
+	civ3::storage_t<UiRect> tested_storage{};
+	const UiRect tested = civ3::local_view<UiRect>(tested_storage), tip = civ3::local_view<UiRect>(tip_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	const Window form = self.window();
 	const auto city = [&] { return City(c, self.city()); };
 	const auto multiplayer = [&] { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) != 0; };
@@ -728,7 +743,7 @@ void city_form_mouse_move(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	default:
 		break;
 	}
-	const auto in = [&](UiRect r) { return civ3::platform_at<platform::rect::contains>(c, depth, r, u32(x), u32(y)) != 0; };
+	const auto in = [&](UiRect r) { return platform::rect::contains(civ3::rect_storage(c, r), u32(x), u32(y)) != 0; };
 	const auto set_rect = [&](int32_t l, int32_t t, int32_t r, int32_t b) {
 		tested.left() = l;
 		tested.top() = t;
@@ -933,10 +948,13 @@ void city_form_load_art(rc::Cpu& c, CityForm self) {
 	// The picture's surface, the text reader and a line's copy, where the
 	// original's frame has them; the calls go below it.
 	constexpr uint32_t depth = 0x614;
-	const Frame frame(c);
-	const Surface surface = frame.local<Surface>(0x5e0);
-	const TextReader reader = frame.local<TextReader>(0x328);
-	const Text<0x104> line_copy = frame.local<char[0x104]>(0x10c);
+
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
+	civ3::storage_t<char[0x104]> line_copy_storage{};
+	const Text<0x104> line_copy = civ3::local_view<char[0x104]>(line_copy_storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	civ3::direct_at<civ3::engine::surface_init>(c, depth, surface,
 		static_cast<uint32_t>(civ3::the_scenario(c).screen_width().get()),
@@ -1101,11 +1119,11 @@ void city_form_load_art(rc::Cpu& c, CityForm self) {
 		}
 		if (cols && rows) {
 			const uint32_t count = u32(rows) * u32(cols);
-			const gaddr<void> block = direct_at<crt::operator_new>(c, depth, count * Sprite::size + 4);
+			const gaddr<void> block = direct_at<crt::operator_new>(c, depth, count * Sprite::size + SpriteArray::header_size);
 			gaddr<Sprite> sprites = nullptr;
 			if (block) {
 				Bytes(c, block).at<uint32_t>(0).set(count);
-				sprites = (block.as<uint8_t>() + 4).as<Sprite>();
+				sprites = (block.as<uint8_t>() + SpriteArray::header_size).as<Sprite>();
 				direct_at<crt::eh_vector_constructor_iterator>(c, depth, sprites, Sprite::size,
 				                                               static_cast<int32_t>(count), ::civ3::code_of<&civ3::engine::sprite_construct>(),
 				                                               ::civ3::code_of<&civ3::engine::sprite_destruct>());
@@ -1208,12 +1226,18 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 	// counts its drawing returns, and the production's two lines; the calls
 	// go below it.
 	constexpr uint32_t depth = 0x2c4;
-	const Frame frame(c);
-	const Text<12> digits = frame.local<char[12]>(depth - 0x54);
-	const Array<Field<int32_t>, 4> stock_box = frame.local<int32_t[4]>(depth - 0x3c);
-	const UiRect units_box = frame.local<UiRect>(depth - 0xa4);
-	Local<int32_t> first = frame.local<int32_t>(depth - 0x50), rows = frame.local<int32_t>(depth - 0x38);
-	const CityProductionText production = frame.local<CityProductionText>(depth - 0xc4);
+
+	civ3::storage_t<char[12]> digits_storage{};
+	const Text<12> digits = civ3::local_view<char[12]>(digits_storage);
+	civ3::storage_t<int32_t[4]> stock_box_storage{};
+	const Array<Field<int32_t>, 4> stock_box = civ3::local_view<int32_t[4]>(stock_box_storage);
+	civ3::storage_t<UiRect> units_box_storage{};
+	const UiRect units_box = civ3::local_view<UiRect>(units_box_storage);
+	civ3::storage_t<int32_t> rows_storage{};
+	civ3::storage_t<int32_t> first_storage{};
+	Local<int32_t> first = civ3::local_view<int32_t>(first_storage), rows = civ3::local_view<int32_t>(rows_storage);
+	civ3::storage_t<CityProductionText> production_storage{};
+	const CityProductionText production = civ3::local_view<CityProductionText>(production_storage);
 	if (!self.city()) return;
 	const City city(c, self.city());
 	const Form form = self.form();

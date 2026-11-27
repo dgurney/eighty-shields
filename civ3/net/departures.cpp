@@ -73,7 +73,7 @@ bool left_game(rc::Cpu& c, int32_t r) {
 	civ3::temp_str(c).bytes()[0] = 0;
 	civ3::bytes_of(civ3::temp_str(c)).strcat(civ3::bytes_of(record.name()));
 	civ3::bytes_of(civ3::temp_str(c)).strcat(Bytes(c, ::civ3::source_literals::str_space.ptr()));
-	const gaddr<const char> label = Bytes(civ3::text_labels(c)).at<gaddr<const char>>(label_left_offset).get();
+	const gaddr<const char> label = civ3::text_labels(c)[label_left_offset / sizeof(uint32_t)].get();
 	civ3::bytes_of(civ3::temp_str(c)).strcat(Bytes(c, civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
 		civ3::the_text_buffer(c), label)));
 	direct<ui::message_log_add>(c, civ3::the_main_gui(c), civ3::temp_str(c).ptr().as<const char>(), 0, 0);

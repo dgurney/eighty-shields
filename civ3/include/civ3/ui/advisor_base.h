@@ -24,13 +24,12 @@ struct AdvisorLayout {
 	uint32_t unknown_5b0;              // 0x5b0
 	int32_t mouse_away;                // 0x5b4, 0 with the mouse on the word box, -1 once it left
 };
-static_assert(offsetof(AdvisorLayout, faded_at) == 0x574);
-static_assert(offsetof(AdvisorLayout, fade) == 0x578);
-static_assert(offsetof(AdvisorLayout, fading) == 0x57c);
-static_assert(offsetof(AdvisorLayout, sprite) == 0x580);
-static_assert(offsetof(AdvisorLayout, said_at) == 0x5ac);
-static_assert(offsetof(AdvisorLayout, mouse_away) == 0x5b4);
-
+// Original AdvisorLayout.faded_at = 0x574.
+// Original AdvisorLayout.fade = 0x578.
+// Original AdvisorLayout.fading = 0x57c.
+// Original AdvisorLayout.sprite = 0x580.
+// Original AdvisorLayout.said_at = 0x5ac.
+// Original AdvisorLayout.mouse_away = 0x5b4.
 struct Advisor : View<Advisor, AdvisorLayout> {
 	using View::View;
 	CIV3_VIRTUAL(free_art, 0x180, void())

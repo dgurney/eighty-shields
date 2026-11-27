@@ -129,7 +129,7 @@ inline bool shown(rc::Cpu& c, uint32_t depth, VictoryStatus self, int32_t p) {
 // A label's text, as text_buffer_check_ptr gives it (the buffer's own, its
 // start, or none).
 inline gaddr<char> label_text(rc::Cpu& c, uint32_t depth, uint32_t offset) {
-	const gaddr<const char> line = text_labels(c)[offset / sizeof(gaddr<const char>)].get();
+	const gaddr<const char> line = text_labels(c)[offset / ::civ3::labels::original_pointer_size].get();
 	return direct_at<engine::text_buffer_check_ptr>(c, depth, the_text_buffer(c), line);
 }
 inline uint32_t length(const rc::Cpu& c, gaddr<const char> text) { return static_cast<uint32_t>(Bytes(c, text).str().size()); }

@@ -1,6 +1,7 @@
 // The map's WRLD record of a save: its DataIO's (the map's world_record's)
 // slots that write and read it, part by part, through the DataIO's block.
 
+#include "civ3/engine/saved_fields.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/game/save.h"
 #include "civ3/engine/native/dataio.h"
@@ -50,12 +51,10 @@ namespace civ3::map {
 
 uint32_t world_write(Cpu& c, DataIO io, gaddr<void> bytes) {
 	const Map m = map_of(c, io);
-	io.set_block(c, m, count_part);
-	uint32_t n = civ3::direct<civ3::engine::dataio_write>(c, io, bytes);
+	uint32_t n = civ3::write_saved_record(c, io, m, count_part, Bytes(c, bytes));
 	if (!n) return 0;
 	for (const civ3::SavedRange<Map>& part : {wmap_part, own_part}) {
-		io.set_block(c, m, part);
-		const uint32_t k = civ3::direct<civ3::engine::dataio_write>(c, io, (Bytes(c, bytes) + n).ptr());
+		const uint32_t k = civ3::write_saved_record(c, io, m, part, Bytes(c, bytes) + n);
 		if (!k) return 0;
 		n += k;
 	}
@@ -81,16 +80,13 @@ uint32_t world_write(Cpu& c, DataIO io, gaddr<void> bytes) {
 
 uint32_t world_read(Cpu& c, DataIO io, gaddr<void> bytes) {
 	const Map m = map_of(c, io);
-	io.set_block(c, m, count_part);
-	uint32_t n = civ3::direct<civ3::engine::dataio_read>(c, io, bytes);
+	uint32_t n = civ3::read_saved_record(c, io, m, count_part, Bytes(c, bytes));
 	if (!n) return 0;
-	io.set_block(c, m, wmap_part);
-	const uint32_t k = civ3::direct<civ3::engine::dataio_read>(c, io, (Bytes(c, bytes) + n).ptr());
+	const uint32_t k = civ3::read_saved_record(c, io, m, wmap_part, Bytes(c, bytes) + n);
 	if (!k) return 0;
 	n += k;
 	if (save_major(c) >= 13) {
-		io.set_block(c, m, own_part);
-		const uint32_t r = civ3::direct<civ3::engine::dataio_read>(c, io, (Bytes(c, bytes) + n).ptr());
+		const uint32_t r = civ3::read_saved_record(c, io, m, own_part, Bytes(c, bytes) + n);
 		if (!r) return 0;
 		n += r;
 	}
@@ -127,14 +123,15 @@ uint32_t world_read(Cpu& c, DataIO io, gaddr<void> bytes) {
 // does not depend on what the tile holds (its blocks' extents are fixed),
 // and nothing reads the rest of the copy.
 uint32_t world_record_size(Cpu& c, DataIO io) {
-	constexpr uint32_t frame = 0x100, copy_at = 0x18;
+	constexpr uint32_t frame = 0x100;
 	const Map m = map_of(c, io);
 	uint32_t n = 0;
 	for (const civ3::SavedRange<Map>& part : {count_part, wmap_part, own_part}) {
 		io.set_block(c, m, part);
 		n += civ3::direct<civ3::engine::dataio_record_size>(c, io);
 	}
-	const Tile copy = Frame(c).local<Tile>(frame - copy_at);
+	civ3::storage_t<Tile> copy_storage{};
+	const Tile copy = civ3::local_view<Tile>(copy_storage);
 	civ3::direct_at<civ3::game::tile_base_construct>(c, frame, copy);
 	civ3::direct_at<civ3::engine::dataio_construct>(c, frame, copy.io());
 	copy.vtable() = CIV3_VTABLE(tile_vtable);

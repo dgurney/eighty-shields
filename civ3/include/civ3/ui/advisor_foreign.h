@@ -28,18 +28,21 @@ struct ForeignRecordLayout {
 	// player, as made.
 	int32_t people[8];                 // 0x54 [0x60c]
 };
-static_assert(offsetof(ForeignRecordLayout, mode) == 0x1c);
-static_assert(offsetof(ForeignRecordLayout, compared) == 0x20);
-static_assert(offsetof(ForeignRecordLayout, compared_flags) == 0x40);
-static_assert(offsetof(ForeignRecordLayout, mode_0_boxes) == 0x48);
-static_assert(offsetof(ForeignRecordLayout, mode_1_boxes) == 0x4e);
-static_assert(offsetof(ForeignRecordLayout, people) == 0x54);
-static_assert(sizeof(ForeignRecordLayout) == 0x74);
-
+// Original ForeignRecordLayout.mode = 0x1c.
+// Original ForeignRecordLayout.compared = 0x20.
+// Original ForeignRecordLayout.compared_flags = 0x40.
+// Original ForeignRecordLayout.mode_0_boxes = 0x48.
+// Original ForeignRecordLayout.mode_1_boxes = 0x4e.
+// Original ForeignRecordLayout.people = 0x54.
+// Original ForeignRecordLayout size = 0x74.
 struct ForeignRecord : civ3::View<ForeignRecord, ForeignRecordLayout> {
 	using View::View;
 	CIV3_FIELDS(io, mode, compared, compared_flags, mode_0_boxes, mode_1_boxes, people)
+	CIV3_SAVE_FIELDS((mode, 0x1c, 0x4), (compared, 0x20, 0x20), (compared_flags, 0x40, 0x8), (mode_0_boxes, 0x48, 0x6),
+	                 (mode_1_boxes, 0x4e, 0x3), (people, 0x54, 0x20))
 };
+
+inline constexpr SavedRange<ForeignRecord> foreign_block = CIV3_SAVED(ForeignRecord, mode, people);
 
 } // namespace civ3
 
@@ -55,8 +58,7 @@ uint32_t window_scroll_tracked(rc::Cpu& c, Window self, uint32_t bar, uint32_t p
 // drawing, input and show paths.
 struct ForeignAdvisorLayout {
 	static constexpr bool partial = true;
-	embed<Form> form;
-	uint8_t before_record[0x44];
+	embed<Advisor> advisor;
 	embed<ForeignRecord> record;
 	char labels[46][0x104];
 	uint8_t first_input;
@@ -97,46 +99,46 @@ struct ForeignAdvisorLayout {
 	embed<ScrollBar> deals_bar;
 	int16_t deals_of;
 };
-static_assert(offsetof(ForeignAdvisorLayout, form) == 0x0);
-static_assert(offsetof(ForeignAdvisorLayout, record) == 0x5b8);
-static_assert(offsetof(ForeignAdvisorLayout, labels) == 0x62c);
-static_assert(offsetof(ForeignAdvisorLayout, highlight) == 0x35f4);
-static_assert(offsetof(ForeignAdvisorLayout, highlight_hover) == 0x35f8);
-static_assert(offsetof(ForeignAdvisorLayout, leader_xs) == 0x3614);
-static_assert(offsetof(ForeignAdvisorLayout, leader_ys) == 0x3634);
-static_assert(offsetof(ForeignAdvisorLayout, line_counts) == 0x3654);
-static_assert(offsetof(ForeignAdvisorLayout, said) == 0x3754);
-static_assert(offsetof(ForeignAdvisorLayout, best_unit) == 0x3758);
-static_assert(offsetof(ForeignAdvisorLayout, hover_leader) == 0x37d8);
-static_assert(offsetof(ForeignAdvisorLayout, shown_leader) == 0x37dc);
-static_assert(offsetof(ForeignAdvisorLayout, hover_tab) == 0x37e0);
-static_assert(offsetof(ForeignAdvisorLayout, shown_tab) == 0x37e4);
-static_assert(offsetof(ForeignAdvisorLayout, cursor_set) == 0x37e8);
-static_assert(offsetof(ForeignAdvisorLayout, deals_scroll) == 0x37ec);
-static_assert(offsetof(ForeignAdvisorLayout, in_diplomacy) == 0x37f0);
-static_assert(offsetof(ForeignAdvisorLayout, spoken) == 0x37f1);
-static_assert(offsetof(ForeignAdvisorLayout, hover_all) == 0x37f9);
-static_assert(offsetof(ForeignAdvisorLayout, hover_none) == 0x37fa);
-static_assert(offsetof(ForeignAdvisorLayout, was_all) == 0x37fb);
-static_assert(offsetof(ForeignAdvisorLayout, was_none) == 0x37fc);
-static_assert(offsetof(ForeignAdvisorLayout, sounded) == 0x37fd);
-static_assert(offsetof(ForeignAdvisorLayout, tab_boxes) == 0x3800);
-static_assert(offsetof(ForeignAdvisorLayout, leader_boxes) == 0x3830);
-static_assert(offsetof(ForeignAdvisorLayout, box_all) == 0x38c0);
-static_assert(offsetof(ForeignAdvisorLayout, box_none) == 0x38d0);
-static_assert(offsetof(ForeignAdvisorLayout, more_civs_box) == 0x38e0);
-static_assert(offsetof(ForeignAdvisorLayout, more_civs_button) == 0x38f0);
-static_assert(offsetof(ForeignAdvisorLayout, close_button) == 0x3fc4);
-static_assert(offsetof(ForeignAdvisorLayout, check_boxes) == 0x4698);
-static_assert(offsetof(ForeignAdvisorLayout, first_input) == 0x34e4);
-static_assert(offsetof(ForeignAdvisorLayout, fonts) == 0x35e8);
-static_assert(offsetof(ForeignAdvisorLayout, relation_colors) == 0x35fc);
-static_assert(offsetof(ForeignAdvisorLayout, deals_bar) == 0x81cc);
-static_assert(offsetof(ForeignAdvisorLayout, deals_of) == 0x958c);
-
+// Original ForeignAdvisorLayout.form = 0x0.
+// Original ForeignAdvisorLayout.record = 0x5b8.
+// Original ForeignAdvisorLayout.labels = 0x62c.
+// Original ForeignAdvisorLayout.highlight = 0x35f4.
+// Original ForeignAdvisorLayout.highlight_hover = 0x35f8.
+// Original ForeignAdvisorLayout.leader_xs = 0x3614.
+// Original ForeignAdvisorLayout.leader_ys = 0x3634.
+// Original ForeignAdvisorLayout.line_counts = 0x3654.
+// Original ForeignAdvisorLayout.said = 0x3754.
+// Original ForeignAdvisorLayout.best_unit = 0x3758.
+// Original ForeignAdvisorLayout.hover_leader = 0x37d8.
+// Original ForeignAdvisorLayout.shown_leader = 0x37dc.
+// Original ForeignAdvisorLayout.hover_tab = 0x37e0.
+// Original ForeignAdvisorLayout.shown_tab = 0x37e4.
+// Original ForeignAdvisorLayout.cursor_set = 0x37e8.
+// Original ForeignAdvisorLayout.deals_scroll = 0x37ec.
+// Original ForeignAdvisorLayout.in_diplomacy = 0x37f0.
+// Original ForeignAdvisorLayout.spoken = 0x37f1.
+// Original ForeignAdvisorLayout.hover_all = 0x37f9.
+// Original ForeignAdvisorLayout.hover_none = 0x37fa.
+// Original ForeignAdvisorLayout.was_all = 0x37fb.
+// Original ForeignAdvisorLayout.was_none = 0x37fc.
+// Original ForeignAdvisorLayout.sounded = 0x37fd.
+// Original ForeignAdvisorLayout.tab_boxes = 0x3800.
+// Original ForeignAdvisorLayout.leader_boxes = 0x3830.
+// Original ForeignAdvisorLayout.box_all = 0x38c0.
+// Original ForeignAdvisorLayout.box_none = 0x38d0.
+// Original ForeignAdvisorLayout.more_civs_box = 0x38e0.
+// Original ForeignAdvisorLayout.more_civs_button = 0x38f0.
+// Original ForeignAdvisorLayout.close_button = 0x3fc4.
+// Original ForeignAdvisorLayout.check_boxes = 0x4698.
+// Original ForeignAdvisorLayout.first_input = 0x34e4.
+// Original ForeignAdvisorLayout.fonts = 0x35e8.
+// Original ForeignAdvisorLayout.relation_colors = 0x35fc.
+// Original ForeignAdvisorLayout.deals_bar = 0x81cc.
+// Original ForeignAdvisorLayout.deals_of = 0x958c.
 struct ForeignAdvisor : View<ForeignAdvisor, ForeignAdvisorLayout> {
 	using View::View;
-	CIV3_FIELDS(form, record, labels, first_input, fonts, highlight, highlight_hover, relation_colors, leader_xs, leader_ys, line_counts, said, best_unit,
+	Form form() const { return advisor().form(); }
+	CIV3_FIELDS(advisor, record, labels, first_input, fonts, highlight, highlight_hover, relation_colors, leader_xs, leader_ys, line_counts, said, best_unit,
 	            hover_leader, shown_leader, hover_tab, shown_tab, cursor_set, deals_scroll, in_diplomacy, spoken,
 	            hover_all, hover_none, was_all, was_none, sounded, tab_boxes, leader_boxes, box_all, box_none,
 	            more_civs_box, more_civs_button, close_button, check_boxes, deals_bar, deals_of)

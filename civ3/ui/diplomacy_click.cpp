@@ -78,8 +78,8 @@ namespace {
 // The original's frame, which the calls go below: three game popups, the
 // box found and the digits of a number, whose addresses it passes on.
 constexpr uint32_t depth = 0x74a8;
-constexpr uint32_t popup_at = 0x7428, war_popup_at = 0x4d74, deals_popup_at = 0x26c0;
-constexpr uint32_t box_at = 0x747c, digits_at = 0x7478;
+
+
 
 // The other party's words that the player's choices bring (the messages
 // below 0x35, by their sections of Text\diplomacy.txt).
@@ -154,7 +154,10 @@ struct Click {
 	const int32_t x, y;
 	// The popup of most questions, the one a deal in force is ended on, and
 	// the war's question while that one lives.
-	const GamePopup popup = civ3::Frame(c).local<GamePopup>(popup_at), deals_popup = civ3::Frame(c).local<GamePopup>(deals_popup_at), war_popup = civ3::Frame(c).local<GamePopup>(war_popup_at);
+	civ3::storage_t<GamePopup> popup_storage{};
+	civ3::storage_t<GamePopup> popup_value{};
+	civ3::storage_t<GamePopup> popup_value_2{};
+	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage), deals_popup = civ3::local_view<GamePopup>(popup_value), war_popup = civ3::local_view<GamePopup>(popup_value_2);
 
 	// The two parties.
 	int32_t me() const { return civ3::the_main_screen(c).screen_player(); }
@@ -254,7 +257,7 @@ struct Click {
 
 	// An offer made, and put first or last on a list.
 	TripleNode new_offer(int32_t kind, int32_t id, int32_t amount) const {
-		const TripleNode node = TripleNode(c, direct_at<crt::operator_new>(c, depth, 0x18u).as<TripleNode>());
+		const TripleNode node = TripleNode(c, direct_at<crt::operator_new>(c, depth, sizeof(civ3::storage_t<TripleNode>)).as<TripleNode>());
 		if (node) {
 			node.vtable() = CIV3_VTABLE(triple_node_vtable);
 			node.item()[0] = kind;
@@ -814,7 +817,8 @@ struct Click {
 	// income.
 	std::optional<int32_t> ask_gold(Player side, int32_t item) const {
 		constexpr int32_t per_turn = 0, sum = 1;
-		const auto digits = Frame(c).local<char[16]>(digits_at);
+		civ3::storage_t<char[16]> digits_storage{};
+		const auto digits = civ3::local_view<char[16]>(digits_storage);
 		const gaddr<char> text = civ3::temp_str(c).ptr(), entered = civ3::entered_text(c).ptr();
 		construct_game_popup(c, depth, popup);
 		civ3::temp_str(c).bytes()[0] = 0;
@@ -1075,7 +1079,7 @@ struct Click {
 		for (int32_t k = ours_items; k > 0; --k) {
 			end_item(ours_item, other(), me());
 			const uint32_t kind = u32(ours_item.item()[0]), id = u32(ours_item.item()[1]), amount = u32(ours_item.item()[2]);
-			TripleNode offer = TripleNode(c, direct_at<crt::operator_new>(c, depth, 0x18u).as<TripleNode>());
+			TripleNode offer = TripleNode(c, direct_at<crt::operator_new>(c, depth, sizeof(civ3::storage_t<TripleNode>)).as<TripleNode>());
 			if (offer) offer = direct_at<triple_list::construct_node>(c, depth, offer, i32(kind), i32(id), i32(amount));
 			put_last(our_offers(), offer);
 			ours_item = direct_at<players::remove_deal_node>(c, depth, player(c, u32(screen_player())), other(), ours_item);
@@ -1237,7 +1241,8 @@ struct Click {
 
 	// A click on one of the screen's boxes; false where the screen was left.
 	bool click_box() const {
-		const auto box = Frame(c).local<uint32_t>(box_at);
+		civ3::storage_t<uint32_t> box_storage{};
+		const auto box = civ3::local_view<uint32_t>(box_storage);
 		if (direct_at<region_map_at>(c, depth, self.boxes(), x, y, box.ptr(), gaddr<uint32_t>(nullptr)) == -1) return true;
 		sound(0x1b);
 		switch (box.get()) {

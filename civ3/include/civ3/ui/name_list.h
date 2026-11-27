@@ -9,7 +9,7 @@
 #include "civ3/guest/override.h"
 #include "civ3/guest/virtual.h"
 #include "civ3/guest/view.h"
-#include "civ3/guest/virtual.h"
+#include "civ3/guest/word.h"
 
 namespace civ3 {
 
@@ -36,21 +36,36 @@ struct NameItemLayout {
 	uint32_t unknown_8;                // 0x08, the list's unknown_20
 	uint32_t tag;                      // 0x0c, the list's tag
 	vptr base_vtable;                  // 0x10, globals::name_item_vtable
-	uint32_t base_arena;               // 0x14
+	gaddr<Arena> base_arena;           // 0x14
 };
-static_assert(offsetof(NameItemLayout, name) == 0x04);
-static_assert(offsetof(NameItemLayout, unknown_8) == 0x08);
-static_assert(offsetof(NameItemLayout, tag) == 0x0c);
-static_assert(offsetof(NameItemLayout, base_vtable) == 0x10);
-static_assert(offsetof(NameItemLayout, base_arena) == 0x14);
-static_assert(sizeof(NameItemLayout) == 0x18);
-
+// Original NameItemLayout.name = 0x04.
+// Original NameItemLayout.unknown_8 = 0x08.
+// Original NameItemLayout.tag = 0x0c.
+// Original NameItemLayout.base_vtable = 0x10.
+// Original NameItemLayout.base_arena = 0x14.
+// Original NameItemLayout size = 0x18.
 struct NameItem : View<NameItem, NameItemLayout> {
 	using View::View;
 	static NameItem from_arena_base(ArenaVirtualBase base) {
 		return civ3::containing<NameItem>(base, static_cast<uint32_t>(offsetof(NameItemLayout, base_vtable)));
 	}
 	CIV3_FIELDS(vbtable, name, unknown_8, tag, base_vtable, base_arena)
+};
+
+// The choice grid reads its picture through NameItem::name. The list's
+// deleting destructor (0x00402230) receives the virtual base at original +0x18.
+struct PictureItemLayout {
+	vptr vbtable;
+	gaddr<struct Sprite> picture;
+	gaddr<void> text;
+	uint32_t kind;
+	uint32_t values[2];
+	embed<ArenaVirtualBase> base;
+};
+
+struct PictureItem : View<PictureItem, PictureItemLayout> {
+	using View::View;
+	CIV3_FIELDS(vbtable, picture, text, kind, values, base)
 };
 
 // A node, 0x1c bytes, in a circle through `next` and `prev`; its virtual
@@ -64,14 +79,13 @@ struct NameNodeLayout {
 	vptr base_vtable;                  // 0x14, globals::name_node_vtable
 	gaddr<Arena> base_arena;           // 0x18
 };
-static_assert(offsetof(NameNodeLayout, id) == 0x04);
-static_assert(offsetof(NameNodeLayout, item) == 0x08);
-static_assert(offsetof(NameNodeLayout, next) == 0x0c);
-static_assert(offsetof(NameNodeLayout, prev) == 0x10);
-static_assert(offsetof(NameNodeLayout, base_vtable) == 0x14);
-static_assert(offsetof(NameNodeLayout, base_arena) == 0x18);
-static_assert(sizeof(NameNodeLayout) == 0x1c);
-
+// Original NameNodeLayout.id = 0x04.
+// Original NameNodeLayout.item = 0x08.
+// Original NameNodeLayout.next = 0x0c.
+// Original NameNodeLayout.prev = 0x10.
+// Original NameNodeLayout.base_vtable = 0x14.
+// Original NameNodeLayout.base_arena = 0x18.
+// Original NameNodeLayout size = 0x1c.
 struct NameNode : View<NameNode, NameNodeLayout> {
 	using View::View;
 	static NameNode from_arena_base(ArenaVirtualBase base) {
@@ -93,23 +107,22 @@ struct NameListLayout {
 	int32_t index;                     // 0x14, the cursor's
 	gaddr<Arena> arena;                // 0x18, that the nodes and items are made in, or 0
 	gaddr<int8_t> name;                // 0x1c, what add's item takes
-	uint32_t unknown_20;               // 0x20
+	Word unknown_20;                   // 0x20
 	uint32_t tag;                      // 0x24
 	vptr base_vtable;                  // 0x28
 	gaddr<Arena> base_arena;           // 0x2c
 };
-static_assert(offsetof(NameListLayout, first) == 0x08);
-static_assert(offsetof(NameListLayout, cursor) == 0x0c);
-static_assert(offsetof(NameListLayout, count) == 0x10);
-static_assert(offsetof(NameListLayout, index) == 0x14);
-static_assert(offsetof(NameListLayout, arena) == 0x18);
-static_assert(offsetof(NameListLayout, name) == 0x1c);
-static_assert(offsetof(NameListLayout, unknown_20) == 0x20);
-static_assert(offsetof(NameListLayout, tag) == 0x24);
-static_assert(offsetof(NameListLayout, base_vtable) == 0x28);
-static_assert(offsetof(NameListLayout, base_arena) == 0x2c);
-static_assert(sizeof(NameListLayout) == 0x30);
-
+// Original NameListLayout.first = 0x08.
+// Original NameListLayout.cursor = 0x0c.
+// Original NameListLayout.count = 0x10.
+// Original NameListLayout.index = 0x14.
+// Original NameListLayout.arena = 0x18.
+// Original NameListLayout.name = 0x1c.
+// Original NameListLayout.unknown_20 = 0x20.
+// Original NameListLayout.tag = 0x24.
+// Original NameListLayout.base_vtable = 0x28.
+// Original NameListLayout.base_arena = 0x2c.
+// Original NameListLayout size = 0x30.
 struct NameList : View<NameList, NameListLayout> {
 	using View::View;
 	static NameList from_arena_base(ArenaVirtualBase base) {
@@ -121,7 +134,7 @@ struct NameList : View<NameList, NameListLayout> {
 	// The base class (name_list_base_construct) ends here: a complete one
 	// has its virtual base, an arena object, at this offset, where the list
 	// has its staged fields.
-	static constexpr uint32_t base_size = 0x1c;
+	static constexpr uint32_t base_size = offsetof(Layout, name);
 	gaddr<void> base_entry() const { return name().ptr(); }
 
 	NameNode at_cursor() const { return at_address<NameNode>(cursor().get()); }

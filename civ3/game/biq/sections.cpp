@@ -81,7 +81,7 @@ void count_error(Cpu& c, const Scenario& s, uint32_t expected, gaddr<const char>
 }
 
 // OutputDebugStringA of the message that a fix-up starts with.
-void debug_message(Cpu& c, gaddr<const char> message) { platform::process::debug_output(c, civ3::to_platform(message)); }
+void debug_message(Cpu& c, gaddr<const char> message) { platform::process::debug_output(c, civ3::host_text(c, message)); }
 
 // A DIFF fix-up's value, clamped as the editor's setters do [guess].
 struct Clamped {
@@ -145,9 +145,11 @@ constexpr Clamped clamped_2_06[] = {
 // which set the old levels' unit and support numbers, barbarian bonus and
 // cost factor, their optimal cities and their AI's trade rate.
 void civ3::biq::read_difficulties(Cpu& c, Scenario s, gaddr<CrtFile> file) {
+	civ3::storage_t<uint32_t> count_value{};
 	constexpr uint32_t depth = 0x10;
-	const Frame frame(c);
-	const uint32_t count = read_header(c, depth, file, frame.local<uint32_t>(0xc), frame.local<uint32_t>(depth));
+
+	civ3::storage_t<uint32_t> count_storage{};
+	const uint32_t count = read_header(c, depth, file, civ3::local_view<uint32_t>(count_storage), civ3::local_view<uint32_t>(count_value));
 	civ3::direct_at<civ3::biq::resize_difficulties>(c, depth, s,
 		static_cast<int32_t>(count));
 	for (int32_t i = 0; i < s.difficulty_count(); ++i)
@@ -182,9 +184,11 @@ void civ3::biq::read_difficulties(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 // ESPN: the records, then for a file before 2.10 the base costs of the nine
 // missions.
 void civ3::biq::read_espionage(Cpu& c, Scenario s, gaddr<CrtFile> file) {
+	civ3::storage_t<uint32_t> count_value{};
 	constexpr uint32_t depth = 0xc;
-	const Frame frame(c);
-	const uint32_t count = read_header(c, depth, file, frame.local<uint32_t>(depth), frame.arg<uint32_t>(0));
+
+	civ3::storage_t<uint32_t> count_storage{};
+	const uint32_t count = read_header(c, depth, file, civ3::local_view<uint32_t>(count_storage), civ3::local_view<uint32_t>(count_value));
 	if (count != static_cast<uint32_t>(Espionage::expected_count))
 		count_error(c, s, Espionage::expected_count, ::source_literals::str_bic_error_espn.ptr());
 	civ3::direct_at<civ3::biq::resize_espionage>(c, depth, s, static_cast<int32_t>(count));
@@ -202,10 +206,12 @@ void civ3::biq::read_espionage(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 // but none is human the first made human (through the array, as the
 // original does for a negative count too: a count other than 0).
 void civ3::biq::read_leaders(Cpu& c, Scenario s, gaddr<CrtFile> file) {
+	civ3::storage_t<uint32_t> count_value{};
 	constexpr uint32_t depth = 4;
 	const gaddr<CrtFile> f = file;
-	const Frame frame(c);
-	const uint32_t count = read_header(c, depth, file, frame.local<uint32_t>(depth), frame.arg<uint32_t>(0));
+
+	civ3::storage_t<uint32_t> count_storage{};
+	const uint32_t count = read_header(c, depth, file, civ3::local_view<uint32_t>(count_storage), civ3::local_view<uint32_t>(count_value));
 	civ3::direct_at<civ3::biq::resize_leaders>(c, depth, s, static_cast<int32_t>(count));
 	s.first_human_player() = -1;
 	for (int32_t i = 0; i < s.leader_count(); ++i) {
@@ -223,10 +229,12 @@ void civ3::biq::read_leaders(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 // before 2.09 (the culture and research numbers) and before 12.05 (the
 // upgrade cost).
 void civ3::biq::read_rules(Cpu& c, Scenario s, gaddr<CrtFile> file) {
+	civ3::storage_t<uint32_t> result_storage{};
+	civ3::storage_t<uint32_t> result_value{};
 	constexpr uint32_t depth = 0x10;
 	const gaddr<CrtFile> f = file;
-	const Frame frame(c);
-	read_header(c, depth, file, frame.local<uint32_t>(depth), frame.local<uint32_t>(0xc));
+
+	read_header(c, depth, file, civ3::local_view<uint32_t>(result_storage), civ3::local_view<uint32_t>(result_value));
 	const Rules r = s.rules();
 	civ3::direct_at<civ3::game::biq_rules_reset>(c, depth, r);
 	civ3::direct_at<civ3::biq::rules::read>(c, depth, r, f);
@@ -280,9 +288,11 @@ void add_job(Cpu& c, const Scenario& s, uint32_t index, gaddr<const char> entry,
 // has more), and for a file before 11.15 of ten jobs, the airfield, radar
 // tower and outpost added at 9 to 11.
 void civ3::biq::read_worker_jobs(Cpu& c, Scenario s, gaddr<CrtFile> file) {
+	civ3::storage_t<uint32_t> count_value{};
 	constexpr uint32_t depth = 0x10;
-	const Frame frame(c);
-	const uint32_t count = read_header(c, depth, file, frame.local<uint32_t>(0xc), frame.local<uint32_t>(depth));
+
+	civ3::storage_t<uint32_t> count_storage{};
+	const uint32_t count = read_header(c, depth, file, civ3::local_view<uint32_t>(count_storage), civ3::local_view<uint32_t>(count_value));
 	if (static_cast<int32_t>(count) > WorkerJob::count)
 		count_error(c, s, WorkerJob::count, ::source_literals::str_bic_error_tfrm.ptr());
 	else
@@ -303,9 +313,11 @@ void civ3::biq::read_worker_jobs(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 // UNIT: the records, then for a file before 11.07 each unit's name moved to
 // its custom name.
 void civ3::biq::read_units(Cpu& c, Scenario s, gaddr<CrtFile> file) {
+	civ3::storage_t<uint32_t> count_value{};
 	constexpr uint32_t depth = 0xc;
-	const Frame frame(c);
-	const uint32_t count = read_header(c, depth, file, frame.local<uint32_t>(depth), frame.arg<uint32_t>(0));
+
+	civ3::storage_t<uint32_t> count_storage{};
+	const uint32_t count = read_header(c, depth, file, civ3::local_view<uint32_t>(count_storage), civ3::local_view<uint32_t>(count_value));
 	civ3::direct_at<civ3::biq::resize_units>(c, depth, s, static_cast<int32_t>(count));
 	for (int32_t i = 0; i < s.unit_count(); ++i)
 		direct_at<unit::read>(c, depth, s.units()[static_cast<uint32_t>(i)], file);
@@ -321,10 +333,12 @@ void civ3::biq::read_units(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 
 // WSIZ: the records, after an error for a count other than 5.
 void civ3::biq::read_world_sizes(Cpu& c, Scenario s, gaddr<CrtFile> file) {
+	civ3::storage_t<uint32_t> count_slot_storage{};
 	constexpr uint32_t depth = 4;
-	const Frame frame(c);
-	const Local<uint32_t> count_slot = frame.arg<uint32_t>(0);
-	const uint32_t count = read_header(c, depth, file, frame.local<uint32_t>(depth), count_slot);
+
+	const Local<uint32_t> count_slot = civ3::local_view<uint32_t>(count_slot_storage);
+	civ3::storage_t<uint32_t> count_storage{};
+	const uint32_t count = read_header(c, depth, file, civ3::local_view<uint32_t>(count_storage), count_slot);
 	if (count != static_cast<uint32_t>(WorldSize::expected_count))
 		count_error(c, s, WorldSize::expected_count, ::source_literals::str_bic_error_wsiz.ptr());
 	civ3::direct_at<civ3::biq::resize_world_sizes>(c, depth, s,

@@ -118,7 +118,7 @@ uint32_t float_bits(double v) {
 }
 
 gaddr<char> label_text(rc::Cpu& c, uint32_t depth, uint32_t offset) {
-	const gaddr<const char> line = civ3::text_labels(c)[offset / sizeof(gaddr<const char>)].get();
+	const gaddr<const char> line = civ3::text_labels(c)[offset / ::civ3::labels::original_pointer_size].get();
 	return civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth, civ3::the_text_buffer(c), line);
 }
 
@@ -171,7 +171,8 @@ void credits_load(rc::Cpu& c, Credits self) {
 	// Original frame: 12-byte SEH record, 0x2c4-byte locals (Surface at esp+0x1c = entry_esp-0x2c4),
 	// and four saved registers (total depth 0x2e0).
 	constexpr uint32_t depth = 0x2e0;
-	const Surface surf = Frame(c).local<Surface>(0x2c4);
+	civ3::storage_t<Surface> surf_storage{};
+	const Surface surf = civ3::local_view<Surface>(surf_storage);
 	const auto resolve = [&](gaddr<const char> name) {
 		return direct_at<paths::scenario_resolve>(c, depth, the_scenario(c), gaddr<const char>(name), true);
 	};
@@ -295,7 +296,8 @@ void credits_load(rc::Cpu& c, Credits self) {
 void credits_draw(rc::Cpu& c, Credits self) {
 	// Its local that the original passes on: the scroll's clip.
 	constexpr uint32_t depth = 0x3c;
-	const Clip clip = Frame(c).local<Clip>(0x10);
+	civ3::storage_t<Clip> clip_storage{};
+	const Clip clip = civ3::local_view<Clip>(clip_storage);
 	const Surface surface = self.form().surface();
 	const auto now = [&] { return platform_at<platform::timer::milliseconds>(c, depth); };
 	const auto font = [&](uint32_t size) { return civ3::ui::font_get_at(c, depth, static_cast<int32_t>(size), 0, 0); };

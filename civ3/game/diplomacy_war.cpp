@@ -193,8 +193,10 @@ namespace civ3::players {
 // neighbor_offset's offsets are at -8 and -4.
 void check_contact(Cpu& c, Player p, int32_t q) {
 	constexpr uint32_t depth = 0x28;
-	const civ3::Frame frame(c);
-	const civ3::Local<int32_t> dx = frame.local<int32_t>(8), dy = frame.local<int32_t>(4);
+
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	if (!human(c, p.id()) && human(c, player_id(c, q))) {
 		direct_at<check_contact>(c, depth, player_at(c, q), p.id());
 		return;

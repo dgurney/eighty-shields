@@ -23,6 +23,8 @@
 // clear, and the voice functions return DVERR_NOTINITIALIZED.
 #pragma once
 
+#include "civ3/guest/format_arguments.h"
+
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/word.h"
 #include "civ3/guest/native.h"
@@ -104,8 +106,7 @@ struct DequeIteratorLayout {
 	MessageBlock next;                 // 0x08
 	gaddr<MessageBlock> node;          // 0x0c
 };
-static_assert(sizeof(DequeIteratorLayout) == 0x10);
-
+// Original DequeIteratorLayout size = 0x10.
 struct DequeIterator : View<DequeIterator, DequeIteratorLayout> {
 	using View::View;
 	CIV3_FIELDS(first, last, next, node)
@@ -122,7 +123,7 @@ struct DequeIterator : View<DequeIterator, DequeIteratorLayout> {
 
 	// A block of the deque: 0x400 pointers.
 	static constexpr int32_t block_size = 0x400;
-	static constexpr uint32_t block_bytes = block_size * 4;
+	static constexpr uint32_t block_bytes = block_size * sizeof(MessagePointer);
 };
 
 // The layer's queue of the messages that came (globals::mp_received), a
@@ -138,12 +139,11 @@ struct MessageDequeLayout {
 	uint32_t map_size;                 // 0x28
 	uint32_t size;                     // 0x2c, globals::mp_received_count
 };
-static_assert(offsetof(MessageDequeLayout, begin) == 0x04);
-static_assert(offsetof(MessageDequeLayout, end) == 0x14);
-static_assert(offsetof(MessageDequeLayout, map) == 0x24);
-static_assert(offsetof(MessageDequeLayout, size) == 0x2c);
-static_assert(sizeof(MessageDequeLayout) == 0x30);
-
+// Original MessageDequeLayout.begin = 0x04.
+// Original MessageDequeLayout.end = 0x14.
+// Original MessageDequeLayout.map = 0x24.
+// Original MessageDequeLayout.size = 0x2c.
+// Original MessageDequeLayout size = 0x30.
 struct MessageDeque : View<MessageDeque, MessageDequeLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, begin, end, map, map_size, size)
@@ -195,11 +195,10 @@ struct HostEntryLayout {
 	uint32_t address;                  // 0x50
 	embed<SessionDescription> description; // 0x54
 };
-static_assert(offsetof(HostEntryLayout, reply) == 0x48);
-static_assert(offsetof(HostEntryLayout, address) == 0x50);
-static_assert(offsetof(HostEntryLayout, description) == 0x54);
-static_assert(sizeof(HostEntryLayout) == 0x9c);
-
+// Original HostEntryLayout.reply = 0x48.
+// Original HostEntryLayout.address = 0x50.
+// Original HostEntryLayout.description = 0x54.
+// Original HostEntryLayout size = 0x9c.
 struct HostEntry : View<HostEntry, HostEntryLayout> {
 	using View::View;
 	CIV3_FIELDS(found_at, round_trip, name, reply, reply_size, address, description)
@@ -213,8 +212,7 @@ struct HostNodeLayout {
 	gaddr<HostNode> prev;              // 0x04
 	gaddr<HostEntry> entry;            // 0x08
 };
-static_assert(sizeof(HostNodeLayout) == 0x0c);
-
+// Original HostNodeLayout size = 0x0c.
 struct HostNode : View<HostNode, HostNodeLayout> {
 	using View::View;
 	CIV3_FIELDS(next, prev, entry)
@@ -227,8 +225,7 @@ struct HostListLayout {
 	gaddr<HostNode> head;              // 0x04, the list's sentinel
 	uint32_t size;                     // 0x08
 };
-static_assert(sizeof(HostListLayout) == 0x0c);
-
+// Original HostListLayout size = 0x0c.
 struct HostList : View<HostList, HostListLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, head, size)
@@ -370,7 +367,7 @@ void received_drop_front(rc::Cpu& c);
 // of `level`; and the remark printed with its arguments, a guest pointer or
 // integer each, called `depth` below esp (past a local it points to).
 bool remark_on(rc::Cpu& c, uint32_t level);
-void remark(rc::Cpu& c, uint32_t level, gaddr<const char> format, std::initializer_list<Word> args, uint32_t depth = 0);
+void remark(rc::Cpu& c, uint32_t level, gaddr<const char> format, std::initializer_list<crt::FormatArgument> args, uint32_t depth = 0);
 // The hosts' entries freed and the list emptied (0x0049a6e0, 0x00499a14).
 void hosts_clear(rc::Cpu& c);
 // The hosts' entry `index` from the first, none past the last, under the

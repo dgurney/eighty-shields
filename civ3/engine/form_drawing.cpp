@@ -95,14 +95,17 @@ void form_blit_rect(rc::Cpu& c, Form form, UiRect rectangle) {
 		direct<window_blit>(c, form);
 		return;
 	}
-	const Frame frame(c);
-	const UiRect r = frame.local<UiRect>(16);
+
+	civ3::storage_t<UiRect> r_storage{};
+	const UiRect r = civ3::local_view<UiRect>(r_storage);
 	const WindowSurface drawing = form.surface().jgl_surface()->as<WindowSurface>();
 	if (!drawing) return;
 	const platform::Rect cut = read(rectangle).intersect(read(drawing.bounds(c)));
 	write(r, cut);
 	if (cut.empty()) return;
-	Local<int32_t> x = frame.local<int32_t>(24), y = frame.local<int32_t>(20);
+	civ3::storage_t<int32_t> y_storage{};
+	civ3::storage_t<int32_t> x_storage{};
+	Local<int32_t> x = civ3::local_view<int32_t>(x_storage), y = civ3::local_view<int32_t>(y_storage);
 	x = 0;
 	y = 0;
 	direct_at<window_to_screen>(c, 28, form.window(), x.ptr(), y.ptr());
@@ -120,12 +123,15 @@ void form_draw_to_screen(rc::Cpu& c, Form form, UiRect) {
 	constexpr uint32_t depth = 36;
 	const Window w = form.window();
 	lock_screen(c, depth);
-	const Frame frame(c);
-	const UiRect r = frame.local<UiRect>(16);
+
+	civ3::storage_t<UiRect> r_storage{};
+	const UiRect r = civ3::local_view<UiRect>(r_storage);
 	write(r, read(w.clip_area()));
 	const Surface screen = screen_surface(c);
 	direct_at<surface_set_clip>(c, depth, screen, r.as<Clip>());
-	Local<int32_t> px = frame.local<int32_t>(24), py = frame.local<int32_t>(20);
+	civ3::storage_t<int32_t> py_storage{};
+	civ3::storage_t<int32_t> px_storage{};
+	Local<int32_t> px = civ3::local_view<int32_t>(px_storage), py = civ3::local_view<int32_t>(py_storage);
 	px = 0;
 	py = 0;
 	direct_at<window_to_screen>(c, depth, w, px.ptr(), py.ptr());
@@ -173,7 +179,7 @@ uint32_t form_resize_surface(rc::Cpu& c, Form form, uint32_t how, uint32_t wd, u
 	const UiRect second = clip(c, surface);
 	direct<window_fit>(c, w, u(second.right()) - u(second.left()), u(first.bottom()) - u(first.top()));
 	if (direct<window_shown>(c, w)) w.refresh(c);
-	return previous_result(c);
+	return 0u;
 }
 
 // A form's slot 0x138 (which: -1 for all, or 0 top, 1 right, 2 bottom, 3
@@ -183,7 +189,7 @@ uint32_t form_resize_surface(rc::Cpu& c, Form form, uint32_t how, uint32_t wd, u
 // 0x11c; any other draws the window's frame (window_draw_frame_parts).
 uint32_t form_draw_frame_parts(rc::Cpu& c, Form form, int32_t which) {
 	const Window w = form.window();
-	if (!(w.style() & Window::child)) return previous_result(c);
+	if (!(w.style() & Window::child)) return 0u;
 	lock_screen(c);
 	const bool title = (w.flags() & titled) && !(w.flags() & untitled);
 	const int32_t top = frame_top(w);
@@ -194,7 +200,7 @@ uint32_t form_draw_frame_parts(rc::Cpu& c, Form form, int32_t which) {
 	const int32_t bottom = frame_bottom(w);
 	if (!(w.flags() & 0x10000000)) {
 		direct<window_draw_frame_parts>(c, w, which);
-		return previous_result(c);
+		return 0u;
 	}
 	const auto sw = [](Sprite art) { return art.width().get(); };
 	const auto sh = [](Sprite art) { return art.height().get(); };
@@ -258,7 +264,7 @@ uint32_t form_draw_frame_parts(rc::Cpu& c, Form form, int32_t which) {
 		}
 		w.present_frame_part(c, f, 1);
 	}
-	return previous_result(c);
+	return 0u;
 }
 } // namespace civ3::engine
 

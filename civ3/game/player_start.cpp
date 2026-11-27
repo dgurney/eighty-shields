@@ -384,8 +384,8 @@ void start(Cpu& c, Player p, int32_t race) {
 		if (scout >= 0) spawn(c, p, best_upgrade(c, p, scout), x, y);
 	}
 	if (p.id() == civ3::the_main_screen(c).screen_player())
-		(civ3::direct_at<civ3::ui::main_screen_center_on>(c, 0, civ3::the_main_screen(c),
-			static_cast<int32_t>(x), static_cast<int32_t>(y), 0, 0, 0), civ3::previous_result(c));
+		civ3::direct_at<civ3::ui::main_screen_center_on>(c, 0, civ3::the_main_screen(c),
+			static_cast<int32_t>(x), static_cast<int32_t>(y), 0, 0, 0);
 	enter_eras(c, p);
 
 	// The techs of the eras before its LEAD record's initial era, then the

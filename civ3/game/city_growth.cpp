@@ -68,9 +68,12 @@ namespace civ3::cities {
 // improvement. Its locals stay where the original's frame has them.
 void grow(rc::Cpu& c, City city) {
 	constexpr uint32_t depth = 0x24;
-	const Frame frame(c);
-	const auto first_id = frame.local<int32_t>(0xc), second_id = frame.local<int32_t>(4);
-	const Local<int32_t> dx = frame.local<int32_t>(8), dy = frame.local<int32_t>(4), own_dy = frame.local<int32_t>(0xc);
+
+	civ3::storage_t<int32_t> second_id_storage{};
+	civ3::storage_t<int32_t> first_id_storage{};
+	const auto first_id = civ3::local_view<int32_t>(first_id_storage), second_id = civ3::local_view<int32_t>(second_id_storage);
+	civ3::storage_t<int32_t> dx_storage{};
+	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(second_id_storage), own_dy = civ3::local_view<int32_t>(first_id_storage);
 	const uint8_t own = city.owner();
 	const Player owner = player(c, own);
 	const auto x = u32(int32_t{city.x()}), y = u32(int32_t{city.y()});

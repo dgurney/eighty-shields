@@ -11,7 +11,7 @@
 #include "civ3/guest/view.h"
 #include "civ3/guest/word.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/engine/dataio.h"
+#include "civ3/engine/saved_fields.h"
 #include "civ3/game/game.h"
 #include "civ3/game/replay.h"
 
@@ -71,14 +71,13 @@ void push_back(Cpu& c, ListNode head, gaddr<void> value, uint32_t depth = 0) {
 }
 
 // A turn as the original's constructors inline it, but for its turn: the
-// DataIO's, its list of entries, `byte` (the original's copy of a byte of its
-// frame or argument), and its record's FOURCC. Null where there is no
+// DataIO's, its list of entries and its record's FOURCC. Null where there is no
 // memory, which the callers then write through.
-ReplayTurn new_turn(Cpu& c, uint8_t byte, uint32_t depth = 0) {
+ReplayTurn new_turn(Cpu& c, uint32_t depth = 0) {
 	const ReplayTurn t{c, allocate(c, sizeof(ReplayTurn::Layout), depth).as<ReplayTurn>()};
 	if (!t) return t;
 	civ3::direct_at<civ3::engine::dataio_construct>(c, depth, t.io());
-	t.entries_allocator() = byte;
+	t.entries_allocator() = 0;
 	t.entries() = new_head(c, depth);
 	t.entry_count() = 0;
 	t.io().vtable() = CIV3_VTABLE(replay_turn_vtable);
@@ -140,15 +139,26 @@ void free_nodes(Cpu& c, ListNode head, Field<int32_t> count, uint32_t depth = 0)
 // The frames of the clear and of the first turn's add.
 constexpr uint32_t clear_frame = 0x14, first_turn_frame = 0x24;
 
-// The turn's block, its turn and unknown_20. The entry's runs from its kind
-// past its other player to the dword's end, through the padding and the low
-// half of `text`, the heap address of its copy of the text, or 0: the write
-// saves that half as the address has it (bytes that depend on the heap,
-// docs/re/heap.md, "The saves"), and the read puts it in the text's low
-// half, which read_entry then overwrites with its copy's address where a
-// text follows. An entry saved without one has 0 there.
 constexpr civ3::SavedRange<ReplayTurn> turn_block = CIV3_SAVED(ReplayTurn, turn, unknown_20);
-constexpr civ3::SavedRange<ReplayEntry> entry_block = CIV3_SAVED_ADDRESSES(ReplayEntry, kind, other, 4, text);
+
+// RPLE at 0x0058aca0 writes ten bytes from kind, including one padding
+// byte and the low half of the text pointer. Only the trailing string
+// identifies the text across processes (0x0058ad10).
+constexpr uint32_t entry_payload_size = 10;
+
+void entry_fields(ReplayEntry e, const civ3::SavedFields& fields) {
+	fields.scalar(0, e.kind());
+	fields.scalar(1, e.player());
+	fields.scalar(2, e.x());
+	fields.scalar(4, e.y());
+	fields.scalar(6, e.other());
+}
+
+void set_entry_block(ReplayEntry e) {
+	e.io().block_begin() = e.kind().ptr();
+	e.io().block_end() = e.other().ptr();
+	e.io().size() = entry_payload_size;
+}
 
 } // namespace
 
@@ -159,8 +169,8 @@ namespace civ3::replay {
 // byte of the original's frame (0x0058b041). The replay writer does not
 // save it (0x0058ade0), so use 0. Allocation failure writes at address 0.
 void add_first_turn(Cpu& c, Replay r) {
-	const ReplayTurn t = new_turn(c, 0, first_turn_frame);
-	dead_stack_copied(c, t.entries_allocator().ptr(), 1);
+	const ReplayTurn t = new_turn(c, first_turn_frame);
+
 	t.unknown_20() = 1;
 	t.turn() = 0;
 	push_back(c, *r.turns(), t.ptr(), first_turn_frame);
@@ -217,9 +227,9 @@ Replay construct(Cpu& c, Replay r) {
 	// take from a byte of its frame that nothing set (0x0058b137,
 	// 0x0058b184); nothing reads them.
 	r.turns_allocator() = 0;
-	dead_stack_copied(c, r.turns_allocator().ptr(), 1);
-	const ReplayTurn first = new_turn(c, 0);
-	dead_stack_copied(c, first.entries_allocator().ptr(), 1);
+
+	const ReplayTurn first = new_turn(c);
+
 	first.unknown_20() = 1;
 	first.turn() = 0;
 	push_back(c, *r.turns(), first.ptr());
@@ -248,8 +258,8 @@ void catch_up(Cpu& c, Replay r) {
 	const ReplayTurn last = last_turn(c, r);
 	const int32_t behind = static_cast<int32_t>(u32(the_game(c).turn()) - u32(last.turn()));
 	for (int32_t k = 1; k <= behind; ++k) {
-		const ReplayTurn t = new_turn(c, 0);
-		dead_stack_copied(c, t.entries_allocator().ptr(), 1);
+		const ReplayTurn t = new_turn(c);
+
 		t.unknown_20() = 1;
 		t.turn() = static_cast<int32_t>(u32(k) + u32(last.turn()));
 		push_back(c, *r.turns(), t.ptr());
@@ -334,7 +344,7 @@ int32_t read(Cpu& c, Replay r, gaddr<uint8_t> bytes) {
 	int32_t total = 8;
 	direct<clear>(c, r);
 	for (int32_t i = 0; i < count; ++i) {
-		const ReplayTurn t = new_turn(c, static_cast<uint8_t>(civ3::pointer_bits(at, 0xffu)));
+		const ReplayTurn t = new_turn(c);
 		const int32_t n = static_cast<int32_t>(t.io().read(c, at));
 		push_back(c, *r.turns(), t.ptr());
 		r.turn_count() += 1;
@@ -351,9 +361,7 @@ int32_t size(Cpu& c, Replay r) { return each<false>(c, r.cursor(), *r.turns(), n
 // The turn's block (its turn and unknown_20), its count of entries, then
 // the entries.
 int32_t write_turn(Cpu& c, ReplayTurn t, gaddr<uint8_t> bytes) {
-	t.io().set_block(c, t, turn_block);
-	const int32_t n = static_cast<int32_t>(civ3::direct<civ3::engine::dataio_write>(c, t.io(),
-		bytes));
+	const int32_t n = static_cast<int32_t>(write_saved_record(c, t.io(), t, turn_block, civ3::Bytes(c, bytes)));
 	Bytes(c, bytes).at<int32_t>(u32(n)) = t.entry_count();
 	return each<true>(c, t.cursor(), *t.entries(), bytes + n + 4, n + 4);
 }
@@ -361,9 +369,7 @@ int32_t write_turn(Cpu& c, ReplayTurn t, gaddr<uint8_t> bytes) {
 // As the log's read, each entry added (the count up) before its read's
 // result is tested; the entries are appended to those the turn has.
 int32_t read_turn(Cpu& c, ReplayTurn t, gaddr<uint8_t> bytes) {
-	t.io().set_block(c, t, turn_block);
-	const int32_t n = static_cast<int32_t>(civ3::direct<civ3::engine::dataio_read>(c, t.io(),
-		bytes));
+	const int32_t n = static_cast<int32_t>(read_saved_record(c, t.io(), t, turn_block, civ3::Bytes(c, bytes)));
 	const int32_t count = Bytes(c, bytes).at<int32_t>(u32(n));
 	gaddr<uint8_t> at = bytes + n + 4;
 	int32_t total = n + 4;
@@ -388,13 +394,13 @@ int32_t turn_size(Cpu& c, ReplayTurn t) {
 	return each<false>(c, t.cursor(), *t.entries(), nullptr, n + 4);
 }
 
-// The entry's block, from its kind to its other player's dword (with the
-// padding and the low half of the text's address), then the text with its
-// NUL, or a NUL alone. A result of 0 is a failure, compared unsigned.
 int32_t write_entry(Cpu& c, ReplayEntry e, gaddr<uint8_t> bytes) {
-	e.io().set_block(c, e, entry_block);
-	const uint32_t n = civ3::direct<civ3::engine::dataio_write>(c, e.io(), bytes);
-	if (!n) return 0;
+	set_entry_block(e);
+	const Bytes record(c, bytes);
+	record.at<uint32_t>(0) = e.io().fourcc().get();
+	record.at<int32_t>(4) = e.io().size().get();
+	entry_fields(e, {record + DataIO::header, entry_payload_size, true});
+	constexpr uint32_t n = DataIO::header + entry_payload_size;
 	if (const gaddr<char> text = e.text()) {
 		const uint32_t m = text_size(c, text);
 		(Bytes(c, bytes) + n).copy(Bytes(c, text), m);
@@ -404,13 +410,18 @@ int32_t write_entry(Cpu& c, ReplayEntry e, gaddr<uint8_t> bytes) {
 	return static_cast<int32_t>(n + 1);
 }
 
-// An empty text leaves the entry's text as the block's read left it.
 int32_t read_entry(Cpu& c, ReplayEntry e, gaddr<uint8_t> bytes) {
-	e.io().set_block(c, e, entry_block);
-	const uint32_t n = civ3::direct<civ3::engine::dataio_read>(c, e.io(), bytes);
-	if (!n) return 0;
+	set_entry_block(e);
+	const Bytes record(c, bytes);
+	const auto size = engine::dataio_payload_size(c, e.io(), record);
+	if (!size) return 0;
+	entry_fields(e, {record + DataIO::header, std::min(*size, entry_payload_size), false});
+	const uint32_t n = DataIO::header + *size;
 	const gaddr<const char> text = (bytes + static_cast<int32_t>(n)).as<const char>();
-	if (!Bytes(c, text).at<uint8_t>(0)) return static_cast<int32_t>(n + 1);
+	if (!Bytes(c, text).at<uint8_t>(0)) {
+		e.text() = nullptr;
+		return static_cast<int32_t>(n + 1);
+	}
 	const uint32_t m = text_size(c, text);
 	const gaddr<char> copy = allocate(c, m).as<char>();
 	e.text() = copy;
@@ -419,7 +430,7 @@ int32_t read_entry(Cpu& c, ReplayEntry e, gaddr<uint8_t> bytes) {
 }
 
 int32_t entry_size(Cpu& c, ReplayEntry e) {
-	e.io().set_block(c, e, entry_block);
+	set_entry_block(e);
 	const uint32_t n = civ3::direct<civ3::engine::dataio_record_size>(c, e.io());
 	if (!n) return 0;
 	const gaddr<char> text = e.text();

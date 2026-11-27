@@ -1,8 +1,8 @@
+#include "platform/log.h"
 #include "platform/host/config.h"
 
 #include "platform/ini.h"
 
-#include "rc/runtime.h"
 
 #include <algorithm>
 #include <charconv>
@@ -114,8 +114,8 @@ void load_settings(const std::string& path) {
 		std::ofstream out(path);
 		out << kDefault;
 		out.close();
-		if (out) RC_INFO("wrote default settings to %s", path.c_str());
-		else RC_WARN("cannot write default settings to %s; using the defaults", path.c_str());
+		if (out) PLATFORM_INFO("wrote default settings to %s", path.c_str());
+		else PLATFORM_WARN("cannot write default settings to %s; using the defaults", path.c_str());
 		return;
 	}
 	std::vector<std::string> errors;
@@ -216,7 +216,7 @@ void load_settings(const std::string& path) {
 		std::fprintf(stderr, "Fix these settings in %s (or delete the file to get the defaults).\n", path.c_str());
 		std::exit(1);
 	}
-	RC_INFO("loaded settings from %s", path.c_str());
+	PLATFORM_INFO("loaded settings from %s", path.c_str());
 }
 
 } // namespace

@@ -32,7 +32,7 @@ uint32_t form_clear(rc::Cpu& c, Form form, uint32_t colour) {
 	const Surface surface = form.surface();
 	if (!parent) {
 		direct<surface_clear>(c, surface, colour);
-		return previous_result(c);
+		return 0u;
 	}
 	const Window window = form.window();
 	const uint32_t x = u(window.area_left()) + u(window.left()), y = u(window.area_top()) + u(window.top());

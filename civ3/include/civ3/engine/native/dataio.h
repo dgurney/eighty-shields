@@ -3,10 +3,13 @@
 #include "civ3/engine/dataio.h"
 #include "civ3/guest/native.h"
 
+#include <optional>
+
 namespace civ3::engine {
 
 civ3::DataIO dataio_construct(rc::Cpu& c, civ3::DataIO io);
 uint32_t dataio_write(rc::Cpu& c, civ3::DataIO io, gaddr<void> bytes);
+std::optional<uint32_t> dataio_payload_size(rc::Cpu& c, DataIO io, const Bytes& record);
 uint32_t dataio_read(rc::Cpu& c, civ3::DataIO io, gaddr<void> bytes);
 
 DataIO dataio_assign(rc::Cpu& c, DataIO io, DataIO other);

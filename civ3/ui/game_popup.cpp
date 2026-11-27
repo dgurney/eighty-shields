@@ -111,5 +111,5 @@ CIV3_ADAPTER(game_popup_surface_delete, civ3::ui::game_popup_surface_delete);
 
 // The popup's slot 0x1ac (its vtable's and the picker's popup's): false,
 // in al alone.
-uint32_t civ3::ui::popup_slot_1ac(rc::Cpu& c, uint32_t, uint32_t) { return previous_result(c) & 0xffffff00u; }
+uint32_t civ3::ui::popup_slot_1ac(rc::Cpu&, uint32_t, uint32_t) { return 0u; }
 CIV3_ADAPTER(popup_slot_1ac, civ3::ui::popup_slot_1ac);

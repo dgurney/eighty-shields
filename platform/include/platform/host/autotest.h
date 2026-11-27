@@ -12,6 +12,18 @@ struct Cpu;
 
 namespace platform::host::autotest {
 
+// The modal and pump functions on the current thread, for the controller's
+// idle report. Source identities are stable across host builds.
+struct WaitSite {
+	explicit WaitSite(uint32_t id) : function(id), caller(current) { current = this; }
+	~WaitSite() { current = caller; }
+	WaitSite(const WaitSite&) = delete;
+	WaitSite& operator=(const WaitSite&) = delete;
+	uint32_t function;
+	const WaitSite* caller;
+	inline static thread_local const WaitSite* current = nullptr;
+};
+
 void init(); // parses CIV3R_SCRIPT, opens CIV3R_CONTROL; exits with an error if either fails
 // Queues ';'-separated steps after those already queued, as CIV3R_SCRIPT's are;
 // exits with an error naming `where` if one is malformed. The rule runner's
@@ -48,8 +60,6 @@ ValueHash value_hash(); // null until registered
 using RandState = uint32_t (*)();
 void set_rand_state(RandState fn);
 RandState rand_state();
-// The memory's state hash, as `hash` logs it (without its dump).
-uint64_t memory_hash();
 // The screen's hash, as `hash` logs it: what the game drew.
 uint64_t screen_digest();
 // What `state` answers: the game time, idle or busy and where it waits, the cursor.

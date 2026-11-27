@@ -10,22 +10,19 @@
 namespace {
 
 std::vector<int> destroyed;
-uint32_t third;
+void added(rc::Cpu&);
 
-void first(rc::Cpu& c) {
+void first(rc::Cpu&) {
 	destroyed.push_back(1);
-	c.esp += 4;
 }
 
-void second(rc::Cpu& c) {
+void second(rc::Cpu&) {
 	destroyed.push_back(2);
-	CHECK(platform::lifetime::on_exit(third) == 0);
-	c.esp += 4;
+	CHECK(platform::lifetime::on_exit(added) == 0);
 }
 
-void added(rc::Cpu& c) {
+void added(rc::Cpu&) {
 	destroyed.push_back(3);
-	c.esp += 4;
 }
 
 void check() {
@@ -40,8 +37,7 @@ int main() {
 	rc::attach_thread(0x10000, "main");
 	platform::lifetime::start();
 	CHECK(std::atexit(check) == 0);
-	third = rc::make_thunk(added, "added destructor");
-	CHECK(platform::lifetime::on_exit(rc::make_thunk(first, "first destructor")) == 0);
-	CHECK(platform::lifetime::on_exit(rc::make_thunk(second, "second destructor")) == 0);
+	CHECK(platform::lifetime::on_exit(first) == 0);
+	CHECK(platform::lifetime::on_exit(second) == 0);
 	platform::lifetime::exit(0);
 }

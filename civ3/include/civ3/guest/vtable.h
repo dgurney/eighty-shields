@@ -12,10 +12,11 @@
 // CIV3_VIRTUAL dispatches through them without mapping either binary.
 #pragma once
 
-#include "civ3/guest/hand_written.h"
-#include "rc/log.h"
+#include "civ3/guest/view.h"
+#include "platform/log.h"
 
 #include <cstdint>
+
 
 namespace civ3 {
 
@@ -29,86 +30,35 @@ struct VtableSlot {
 	VtableSlotKind kind;
 	const char* name;    // override name, "_purecall", or dropped library name
 	uint32_t guest_addr; // expected image slot value for --check-literals
-	rc::HostFn host_fn;  // &civ3_<name> or &jgl_<name> for function; null otherwise
+	NativeSlot* invoke;  // &civ3_<name> or &jgl_<name> for function; null otherwise
 	void (*trap)(const char* table, uint32_t slot, const char* target);
 };
 
 namespace detail {
 
 [[noreturn]] inline void vtable_purecall_trap(const char* table, uint32_t slot, const char* target) {
-	rc::fatal("pure virtual call: %s slot 0x%x (%s)", table, slot, target);
+	platform::fatal("pure virtual call: %s slot 0x%x (%s)", table, slot, target);
 }
 
 [[noreturn]] inline void vtable_dropped_trap(const char* table, uint32_t slot, const char* target) {
-	rc::fatal("dropped virtual slot called: %s slot 0x%x (%s)", table, slot, target);
+	platform::fatal("dropped virtual slot called: %s slot 0x%x (%s)", table, slot, target);
 }
-
-struct VtableRecord {
-	const char* module;
-	const char* name;
-	uint32_t addr;
-	const VtableSlot* slots;
-	uint32_t count;
-	const char* alias_of;
-	const VtableRecord* next;
-};
-inline constinit const VtableRecord* vtables = nullptr;
-
-struct VtableCheck {
-	VtableCheck(const char* module, const char* name, uint32_t addr, const VtableSlot* slots, uint32_t count,
-	            const char* alias_of)
-		: record_{module, name, addr, slots, count, alias_of, vtables} {
-		vtables = &record_;
-	}
-	VtableCheck(const VtableCheck&) = delete;
-	VtableCheck& operator=(const VtableCheck&) = delete;
-
-private:
-	VtableRecord record_{};
-};
-
-struct VbtableRecord {
-	const char* module;
-	const char* name;
-	uint32_t addr;
-	const int32_t* offsets;
-	uint32_t count;
-	const char* alias_of;
-	const VbtableRecord* next;
-};
-inline constinit const VbtableRecord* vbtables = nullptr;
-
-struct VbtableCheck {
-	VbtableCheck(const char* module, const char* name, uint32_t addr, const int32_t* offsets, uint32_t count,
-	             const char* alias_of)
-		: record_{module, name, addr, offsets, count, alias_of, vbtables} {
-		vbtables = &record_;
-	}
-	VbtableCheck(const VbtableCheck&) = delete;
-	VbtableCheck& operator=(const VbtableCheck&) = delete;
-
-private:
-	VbtableRecord record_{};
-};
 
 } // namespace detail
 
-// Calls f(module, name, addr, slots, count, alias_of) for each vtable defined in source.
-template <class F> void for_each_vtable(F&& f) {
-	for (const detail::VtableRecord* r = detail::vtables; r; r = r->next)
-		f(r->module, r->name, r->addr, r->slots, r->count, r->alias_of);
-}
-
-// Calls f(module, name, addr, offsets, count, alias_of) for each vbtable defined in source.
-template <class F> void for_each_vbtable(F&& f) {
-	for (const detail::VbtableRecord* r = detail::vbtables; r; r = r->next)
-		f(r->module, r->name, r->addr, r->offsets, r->count, r->alias_of);
+inline NativeSlot* virtual_method(Vtable selected, uint32_t slot) {
+	const NativeTable* table = selected.table();
+	if (!table || !table->methods || slot % 4 || slot / 4 >= table->count)
+		platform::fatal("invalid virtual slot %#x (%s)", slot, table ? table->label : "null");
+	const auto& method = table->methods[slot / 4];
+	if (method.trap) method.trap(table->label, slot, method.name);
+	return method.invoke;
 }
 
 } // namespace civ3
 
 #define CIV3_VSLOT_IN(prefix, ns, fn) \
-	::civ3::VtableSlot{::civ3::VtableSlotKind::function, #fn, ::ns::entries::fn, &CIV3_CAT(prefix, fn), nullptr}
+	::civ3::VtableSlot{::civ3::VtableSlotKind::function, #fn, ::ns::entries::fn, &CIV3_SLOT_NAME(prefix, fn), nullptr}
 
 #define CIV3_VPURE_IN(addr) \
 	::civ3::VtableSlot{::civ3::VtableSlotKind::purecall, "_purecall", (addr), nullptr, &::civ3::detail::vtable_purecall_trap}
@@ -116,27 +66,27 @@ template <class F> void for_each_vbtable(F&& f) {
 #define CIV3_VDROPPED_IN(addr, group) \
 	::civ3::VtableSlot{::civ3::VtableSlotKind::dropped, (group), (addr), nullptr, &::civ3::detail::vtable_dropped_trap}
 
-#define CIV3_VTABLE_DEF_IN(ns, name, ...)                                                                        \
-	inline const ::civ3::VtableSlot name[] = {__VA_ARGS__};                                                      \
-	static const ::civ3::detail::VtableCheck CIV3_CAT(civ3_vtable_check_, name) {                                \
-		#ns, #name, ::ns::globals::name, name, static_cast<uint32_t>(sizeof(name) / sizeof(::civ3::VtableSlot)), \
-		nullptr                                                                                                  \
-	}
-
-#define CIV3_VTABLE_ALIAS_IN(ns, name, target)                                                                       \
-	static const ::civ3::detail::VtableCheck CIV3_CAT(civ3_vtable_check_, name) {                                    \
-		#ns, #name, ::ns::globals::name, target, static_cast<uint32_t>(sizeof(target) / sizeof(::civ3::VtableSlot)), \
-		#target                                                                                                      \
-	}
-
-#define CIV3_VBTABLE_DEF_IN(ns, name, ...)                                                                       \
-	inline constexpr int32_t name[] = {__VA_ARGS__};                                                             \
-	static const ::civ3::detail::VbtableCheck CIV3_CAT(civ3_vbtable_check_, name) {                              \
-		#ns, #name, ::ns::globals::name, name, static_cast<uint32_t>(sizeof(name) / sizeof(int32_t)), nullptr    \
-	}
-
-#define CIV3_VBTABLE_ALIAS_IN(ns, name, target)                                                                  \
-	static const ::civ3::detail::VbtableCheck CIV3_CAT(civ3_vbtable_check_, name) {                              \
-		#ns, #name, ::ns::globals::name, target, static_cast<uint32_t>(sizeof(target) / sizeof(int32_t)),        \
-		#target                                                                                                  \
-	}
+#define CIV3_BIND_METHODS(ns, name, slots) \
+	static const bool CIV3_CAT(bind_, name) = [] { \
+		auto& table = ::civ3::native_table<::ns::globals::name>; \
+		table.label = #name; \
+		table.methods = slots; \
+		table.count = sizeof(slots) / sizeof(*slots); \
+		return true; \
+	}()
+#define CIV3_VTABLE_DEF_IN(ns, name, ...) \
+	inline constexpr ::civ3::VtableSlot name[] = {__VA_ARGS__}; \
+	CIV3_BIND_METHODS(ns, name, name)
+#define CIV3_VTABLE_ALIAS_IN(ns, name, target) CIV3_BIND_METHODS(ns, name, target)
+#define CIV3_BIND_BASES(ns, name, offsets) \
+	static const bool CIV3_CAT(bind_, name) = [] { \
+		auto& table = ::civ3::native_table<::ns::globals::name>; \
+		table.label = #name; \
+		table.bases = offsets; \
+		table.count = sizeof(offsets) / sizeof(*offsets); \
+		return true; \
+	}()
+#define CIV3_VBTABLE_DEF_IN(ns, name, ...) \
+	inline constexpr int32_t name[] = {__VA_ARGS__}; \
+	CIV3_BIND_BASES(ns, name, name)
+#define CIV3_VBTABLE_ALIAS_IN(ns, name, target) CIV3_BIND_BASES(ns, name, target)

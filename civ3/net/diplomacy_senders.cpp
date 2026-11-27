@@ -30,8 +30,10 @@ void make(rc::Cpu& c, uint32_t depth, net::MessageHead message, net::MessageKind
 // The message made and sent to the machine of `other`, then made anew and
 // sent to this machine itself, whatever the game's steps.
 template <size_t N>
-void send_both(rc::Cpu& c, uint32_t depth, net::MessageHead message, net::MessageKind kind, const std::array<int32_t, N>& fields,
+void send_both(rc::Cpu& c, uint32_t depth, net::MessageKind kind, const std::array<int32_t, N>& fields,
                int32_t other) {
+	alignas(net::MessageHeadLayout) uint8_t storage[net::head_size + N * sizeof(int32_t)]{};
+	const net::MessageHead message(c, local_view<uint8_t[sizeof storage]>(storage).ptr().template as<net::MessageHead>());
 	make(c, depth, message, kind, fields);
 	direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(u32(mp_player::machine_of(c, other))), message, static_cast<uint32_t>(net::guaranteed));
 	make(c, depth, message, kind, fields);
@@ -41,18 +43,19 @@ void send_both(rc::Cpu& c, uint32_t depth, net::MessageHead message, net::Messag
 } // namespace
 
 void mp_send_accept_deal(rc::Cpu& c, MpObject, int32_t other) {
-	send_both(c, 0x38, Frame(c).local<net::MessageHead>(0x34), net::MessageKind::accept_deal, std::array<int32_t, 1>{other}, other);
+	send_both(c, 0x38, net::MessageKind::accept_deal, std::array<int32_t, 1>{other}, other);
 }
 
 void mp_send_offer(rc::Cpu& c, MpObject, int32_t other, int32_t kind, int32_t id, int32_t amount, int32_t change,
                    int32_t index) {
-	send_both(c, 0x58, Frame(c).local<net::MessageHead>(0x48), net::MessageKind::offer, std::array<int32_t, 6>{other, index, kind, id, amount, change},
+	send_both(c, 0x58, net::MessageKind::offer, std::array<int32_t, 6>{other, index, kind, id, amount, change},
 	          other);
 }
 
 void mp_send_bounce_trespassers(rc::Cpu& c, MpObject self, int32_t whose, int32_t from) {
 	constexpr uint32_t depth = 0x3c;
-	const net::MessageHead message = Frame(c).local<net::MessageHead>(0x38);
+	alignas(net::MessageHeadLayout) uint8_t storage[net::head_size + 2 * sizeof(int32_t)]{};
+	const net::MessageHead message(c, local_view<uint8_t[sizeof storage]>(storage).ptr().as<net::MessageHead>());
 	make(c, depth, message, net::MessageKind::bounce_trespassers, std::array<int32_t, 2>{whose, from});
 	net::send_to_all(c, depth, self, message);
 }

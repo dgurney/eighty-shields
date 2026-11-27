@@ -120,7 +120,8 @@ template <auto strength> int32_t army_strength(Cpu& c, const Unit& u) {
 	constexpr uint32_t depth = 8;
 	if (!unit_has(c, depth, u, UnitType::army)) return -1;
 	int32_t sum = -1, count = 0;
-	const Stack s{c, civ3::Frame(c).local<int32_t>(depth).ptr()};
+	civ3::storage_t<int32_t> s_storage{};
+	const Stack s{c, civ3::local_view<int32_t>(s_storage).ptr()};
 	each_in_army(c, u, s, depth, false, [&](const Unit& other) {
 		++count;
 		const int32_t v = civ3::direct_at<strength>(c, depth, other);
@@ -164,7 +165,8 @@ int32_t army_type(rc::Cpu& c, Unit u) {
 	const int32_t x = u.x(), y = u.y();
 	if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) return no_type;
 	const Tile t = direct_at<map::tile>(c, depth, map, tile_index(map, x, y));
-	const Stack s{c, civ3::Frame(c).local<int32_t>(depth).ptr()};
+	civ3::storage_t<int32_t> s_storage{};
+	const Stack s{c, civ3::local_view<int32_t>(s_storage).ptr()};
 	int32_t type = no_type;
 	for (int32_t slot = s.first(t, depth); slot != -1; slot = s.after()) {
 		const Unit other = unit(c, slot);
@@ -242,7 +244,8 @@ bool can_precision_strike(rc::Cpu& c, Unit u) {
 // entry esp (8 in the original's frame).
 int32_t max_move_points(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 4;
-	const Stack s{c, civ3::Frame(c).local<int32_t>(depth).ptr()};
+	civ3::storage_t<int32_t> s_storage{};
+	const Stack s{c, civ3::local_view<int32_t>(s_storage).ptr()};
 	const auto by_type = [&] {
 		return direct_at<biq::unit_type::max_move_points>(c, depth, type_of(c, u.type()), u.owner().get());
 	};
@@ -267,7 +270,8 @@ int32_t max_hit_points(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 4;
 	int32_t hp = -1;
 	if (unit_has(c, depth, u, UnitType::army)) {
-		const Stack s{c, civ3::Frame(c).local<int32_t>(depth).ptr()};
+		civ3::storage_t<int32_t> s_storage{};
+		const Stack s{c, civ3::local_view<int32_t>(s_storage).ptr()};
 		each_in_army(c, u, s, depth, true, [&](const Unit& other) {
 			const int32_t v = direct_at<max_hit_points>(c, depth, other);
 			hp = hp == -1 ? v : static_cast<int32_t>(static_cast<uint32_t>(hp) + static_cast<uint32_t>(v));
@@ -323,6 +327,7 @@ bool can_see_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 // its frame, below which it calls, and the walk's next slot in the slot of
 // its last argument.
 bool is_visible_to(rc::Cpu& c, Unit u, int32_t player, uint32_t unused) {
+	civ3::storage_t<int32_t> s_storage = static_cast<int32_t>(unused);
 	constexpr uint32_t depth = 8;
 	if (u.owner() == player) return true;
 	const IdList units = the_unit_list(c);
@@ -347,9 +352,11 @@ bool is_visible_to(rc::Cpu& c, Unit u, int32_t player, uint32_t unused) {
 	if (contact_of(c, player, owner) & Player::military_map) return true;
 	const Map map = the_map(c);
 	const int32_t ux = u.x(), uy = u.y();
-	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(8);
-	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(4);
-	const Stack s{c, civ3::Frame(c).arg<int32_t>(1).ptr()};
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	const Stack s{c, civ3::local_view<int32_t>(s_storage).ptr()};
 	for (int32_t n = 1; n < sight_tiles; ++n) {
 		direct_at<map::neighbor_offset>(c, depth, n, dx.ptr(), dy.ptr());
 		// Wrapped once, inline.
@@ -439,7 +446,8 @@ int32_t army_bonus(rc::Cpu& c, Unit u, bool defending) {
 	const Map map = the_map(c);
 	const int32_t x = u.x(), y = u.y();
 	if (!direct_at<map::in_bounds>(c, depth, map, x, y)) return 0;
-	const Stack s{c, civ3::Frame(c).local<int32_t>(depth).ptr()};
+	civ3::storage_t<int32_t> s_storage{};
+	const Stack s{c, civ3::local_view<int32_t>(s_storage).ptr()};
 	const Tile t = direct_at<map::tile>(c, depth, map, tile_index(map, x, y));
 	float sum = 0;
 	int32_t count = 0;

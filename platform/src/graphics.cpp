@@ -8,6 +8,7 @@
 // context "all OpenGL calls are ignored" (wglMakeCurrent documentation), which
 // is what the game gets when wglCreateContext fails.
 
+#include "platform/log.h"
 #include "gl_raster.h"
 #include "platform/graphics.h"
 
@@ -38,8 +39,8 @@ enum : uint32_t {
 
 constexpr uint32_t ERROR_INVALID_PIXEL_FORMAT = 2000;
 
-[[noreturn]] void unexpected(Cpu& c, const char* api) {
-	rc::trap(c, rd32(c.esp), (std::string(api) + ": a call Civ3 does not make (docs/opengl.md)").c_str());
+[[noreturn]] void unexpected(const char* api) {
+	platform::fatal("%s: a call Civ3 does not make (docs/opengl.md)", api);
 }
 
 // The x and y rows of a GL matrix, column-major: (x, y) maps to
@@ -74,31 +75,31 @@ thread_local std::shared_ptr<Context> t_current;
 
 // The current context, for calls the game makes only right after a
 // successful wglMakeCurrent (exe 0x0064e390..0x0064e43c).
-Context& bound(Cpu& c, const char* api) {
-	if (!t_current) rc::trap(c, rd32(c.esp), (std::string(api) + " without a current context (docs/opengl.md)").c_str());
+Context& bound(const char* api) {
+	if (!t_current) platform::fatal("%s without a current context (docs/opengl.md)", api);
 	return *t_current;
 }
 
-std::shared_ptr<Context> find_context(Cpu& c, uint32_t h, const char* api) {
+std::shared_ptr<Context> find_context(uint32_t h, const char* api) {
 	std::lock_guard lk(g_lock);
 	auto it = g_contexts.find(h);
-	if (it == g_contexts.end()) unexpected(c, api);
+	if (it == g_contexts.end()) unexpected(api);
 	return it->second;
 }
 
 FT_Library freetype() {
 	static const FT_Library ft = [] {
 		FT_Library lib;
-		if (FT_Init_FreeType(&lib)) rc::fatal("FreeType initialisation failed");
+		if (FT_Init_FreeType(&lib)) platform::fatal("FreeType initialisation failed");
 		return lib;
 	}();
 	return ft;
 }
 
 // Draws the segments collected since glBegin into the context's DIB.
-void draw(Cpu& c, const Context& ctx) {
+void draw(const Context& ctx) {
 	auto dc = gdi::get<gdi::DC>(ctx.hdc);
-	if (!dc || !dc->bitmap) rc::trap(c, rd32(c.esp), "glEnd: the current context's DC or its DIB is gone");
+	if (!dc || !dc->bitmap) platform::fatal("glEnd: the current context's DC or its DIB is gone");
 	const gdi::Bitmap& bm = *dc->bitmap;
 	// Window row y is the DIB's yth scanline in memory, as with NT's generic
 	// implementation; in a top-down DIB that is display row y (docs/opengl.md).
@@ -110,10 +111,10 @@ void draw(Cpu& c, const Context& ctx) {
 		if (!gl::clip_segment(a, b)) continue;
 		const double x0 = (a.x + 1) * ctx.width / 2, y0 = (a.y + 1) * ctx.height / 2;
 		const double x1 = (b.x + 1) * ctx.width / 2, y1 = (b.y + 1) * ctx.height / 2;
-		RC_TRACE("gl line (%g, %g)-(%g, %g) rgba %.3f %.3f %.3f %.3f width %g%s", x0, y0, x1, y1, ctx.color[0], ctx.color[1],
+		PLATFORM_TRACE("gl line (%g, %g)-(%g, %g) rgba %.3f %.3f %.3f %.3f width %g%s", x0, y0, x1, y1, ctx.color[0], ctx.color[1],
 		         ctx.color[2], ctx.color[3], ctx.line.width, ctx.line.stipple ? " stipple" : "");
 		if (const FT_Error err = gl::raster_line(freetype(), ctx.line, x0, y0, x1, y1, bm.width, bm.height, blend))
-			rc::fatal("FreeType failed to rasterise a GL line (error %d)", err);
+			platform::fatal("FreeType failed to rasterise a GL line (error %d)", err);
 	}
 }
 
@@ -152,40 +153,40 @@ void draw(Cpu& c, const Context& ctx) {
 namespace platform::graphics {
 using namespace platform::host;
 
-uint32_t choose_pixel_format([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t dc_handle, [[maybe_unused]] uint32_t descriptor) {
+uint32_t choose_pixel_format(rc::Cpu&, [[maybe_unused]] uint32_t dc_handle) {
 	auto dc = gdi::get<gdi::DC>(dc_handle);
-	if (!dc || !dc->bitmap || dc->bitmap->bpp != 16 || !dc->bitmap->top_down) unexpected(c, "ChoosePixelFormat");
+	if (!dc || !dc->bitmap || dc->bitmap->bpp != 16 || !dc->bitmap->top_down) unexpected("ChoosePixelFormat");
 	return 1;
 }
 
-uint32_t set_pixel_format([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t dc, [[maybe_unused]] uint32_t format, [[maybe_unused]] uint32_t descriptor) {
+uint32_t set_pixel_format(rc::Cpu&, [[maybe_unused]] uint32_t dc, [[maybe_unused]] uint32_t format) {
 	gdi::get<gdi::DC>(dc)->pixel_format = static_cast<int32_t>(format);
 	return 1;
 }
 
-uint32_t create([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t dc) {
+uint32_t create(rc::Cpu&, [[maybe_unused]] uint32_t dc) {
 	// The game sets a surface's pixel format once (a flag at +0x28 of its own
 	// surface object, exe 0x0064e26a), but jgl replaces a surface's DC when it
 	// resizes it. Windows refuses a DC without a pixel format, and the game
 	// then draws no lines on it.
 	if (!gdi::get<gdi::DC>(dc)->pixel_format) {
-		RC_WARN("wglCreateContext(%08x): the DC has no pixel format, so no GL lines on it", dc);
+		PLATFORM_WARN("wglCreateContext(%08x): the DC has no pixel format, so no GL lines on it", dc);
 		set_last_error(ERROR_INVALID_PIXEL_FORMAT);
 		return 0;
 	}
 	std::lock_guard lk(g_lock);
 	const uint32_t h = g_next_context++;
 	g_contexts[h] = std::make_shared<Context>();
-	RC_DEBUG("wglCreateContext(%08x) = %08x", dc, h);
+	PLATFORM_DEBUG("wglCreateContext(%08x) = %08x", dc, h);
 	return h;
 }
 
-uint32_t bind([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t dc, [[maybe_unused]] uint32_t context) {
+uint32_t bind(rc::Cpu&, [[maybe_unused]] uint32_t dc, [[maybe_unused]] uint32_t context) {
 	if (!context) {
 		t_current.reset();
 		return 1;
 	}
-	auto ctx = find_context(c, context, "wglMakeCurrent");
+	auto ctx = find_context(context, "wglMakeCurrent");
 	ctx->hdc = dc;
 	// GL sets the viewport to the drawable when a context is first made
 	// current, which is the only time for each of the game's contexts.
@@ -196,15 +197,15 @@ uint32_t bind([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t dc, [[maybe
 	return 1;
 }
 
-uint32_t destroy([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t context) {
+uint32_t destroy(rc::Cpu&, [[maybe_unused]] uint32_t context) {
 	std::lock_guard lk(g_lock);
 	auto it = g_contexts.find(context);
-	if (it == g_contexts.end() || it->second == t_current) unexpected(c, "wglDeleteContext");
+	if (it == g_contexts.end() || it->second == t_current) unexpected("wglDeleteContext");
 	g_contexts.erase(it);
 	return 1;
 }
 
-uint32_t enable([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t capability) {
+uint32_t enable(rc::Cpu&, [[maybe_unused]] uint32_t capability) {
 	switch (capability) {
 	// Lines are always drawn smooth and blended: the game enables both on
 	// every context before drawing (exe 0x0062b400).
@@ -213,65 +214,65 @@ uint32_t enable([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t capabilit
 	case GL_LINE_STIPPLE:
 		if (Context* ctx = t_current.get()) ctx->line.stipple = true;
 		break;
-	default: unexpected(c, "glEnable");
+	default: unexpected("glEnable");
 	}
 	return 0;
 }
 
-uint32_t disable([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t capability) {
-	if (capability != GL_LINE_STIPPLE) unexpected(c, "glDisable");
+uint32_t disable(rc::Cpu&, [[maybe_unused]] uint32_t capability) {
+	if (capability != GL_LINE_STIPPLE) unexpected("glDisable");
 	if (Context* ctx = t_current.get()) ctx->line.stipple = false;
 	return 0;
 }
 
-uint32_t hint([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t target, [[maybe_unused]] uint32_t mode) { return 0; }
+uint32_t hint(rc::Cpu&, [[maybe_unused]] uint32_t target, [[maybe_unused]] uint32_t mode) { return 0; }
 
-uint32_t blend([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t source, [[maybe_unused]] uint32_t destination) {
-	if (source != GL_SRC_ALPHA || destination != GL_ONE_MINUS_SRC_ALPHA) unexpected(c, "glBlendFunc");
+uint32_t blend(rc::Cpu&, [[maybe_unused]] uint32_t source, [[maybe_unused]] uint32_t destination) {
+	if (source != GL_SRC_ALPHA || destination != GL_ONE_MINUS_SRC_ALPHA) unexpected("glBlendFunc");
 	return 0;
 }
 
-uint32_t line_width([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] float width) {
+uint32_t line_width(rc::Cpu&, [[maybe_unused]] float width) {
 	if (Context* ctx = t_current.get()) ctx->line.width = width;
 	return 0;
 }
 
-uint32_t line_stipple([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t factor, [[maybe_unused]] uint32_t pattern) {
-	if (factor != 5 || pattern != 0xAAAA) unexpected(c, "glLineStipple");
+uint32_t line_stipple(rc::Cpu&, [[maybe_unused]] uint32_t factor, [[maybe_unused]] uint32_t pattern) {
+	if (factor != 5 || pattern != 0xAAAA) unexpected("glLineStipple");
 	return 0;
 }
 
-uint32_t color([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] float red, [[maybe_unused]] float green, [[maybe_unused]] float blue, [[maybe_unused]] float alpha) {
+uint32_t color(rc::Cpu&, [[maybe_unused]] float red, [[maybe_unused]] float green, [[maybe_unused]] float blue, [[maybe_unused]] float alpha) {
 	if (Context* ctx = t_current.get()) ctx->color = {red, green, blue, alpha};
 	return 0;
 }
 
-uint32_t matrix_mode([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t mode) {
-	if (mode != GL_PROJECTION && mode != GL_MODELVIEW) unexpected(c, "glMatrixMode");
-	bound(c, "glMatrixMode").projection_mode = mode == GL_PROJECTION;
+uint32_t matrix_mode(rc::Cpu&, [[maybe_unused]] uint32_t mode) {
+	if (mode != GL_PROJECTION && mode != GL_MODELVIEW) unexpected("glMatrixMode");
+	bound("glMatrixMode").projection_mode = mode == GL_PROJECTION;
 	return 0;
 }
 
-uint32_t identity([[maybe_unused]] rc::Cpu& c) {
-	bound(c, "glLoadIdentity").matrix() = kIdentity;
+uint32_t identity(rc::Cpu&) {
+	bound("glLoadIdentity").matrix() = kIdentity;
 	return 0;
 }
 
-uint32_t ortho([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] double left, [[maybe_unused]] double right, [[maybe_unused]] double bottom, [[maybe_unused]] double top, [[maybe_unused]] double near_plane, [[maybe_unused]] double far_plane) {
-	Context& ctx = bound(c, "glOrtho");
+uint32_t ortho(rc::Cpu&, [[maybe_unused]] double left, [[maybe_unused]] double right, [[maybe_unused]] double bottom, [[maybe_unused]] double top, [[maybe_unused]] double near_plane, [[maybe_unused]] double far_plane) {
+	Context& ctx = bound("glOrtho");
 	const double l = left, r = right, b = bottom, t = top;
-	RC_DEBUG("glOrtho(%g, %g, %g, %g, %g, %g)", l, r, b, t, near_plane, far_plane);
+	PLATFORM_DEBUG("glOrtho(%g, %g, %g, %g, %g, %g)", l, r, b, t, near_plane, far_plane);
 	ctx.matrix() = mul(ctx.matrix(), {2 / (r - l), 0, 0, 2 / (t - b), -(r + l) / (r - l), -(t + b) / (t - b)});
 	return 0;
 }
 
-uint32_t begin([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] uint32_t primitive) {
-	if (primitive != GL_LINES) unexpected(c, "glBegin");
+uint32_t begin(rc::Cpu&, [[maybe_unused]] uint32_t primitive) {
+	if (primitive != GL_LINES) unexpected("glBegin");
 	if (Context* ctx = t_current.get()) ctx->verts.clear();
 	return 0;
 }
 
-uint32_t vertex([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] int32_t x, [[maybe_unused]] int32_t y) {
+uint32_t vertex(rc::Cpu&, [[maybe_unused]] int32_t x, [[maybe_unused]] int32_t y) {
 	Context* ctx = t_current.get();
 	if (!ctx) return 0;
 	const double vx = x, vy = y;
@@ -280,11 +281,11 @@ uint32_t vertex([[maybe_unused]] rc::Cpu& c, [[maybe_unused]] int32_t x, [[maybe
 	return 0;
 }
 
-uint32_t end([[maybe_unused]] rc::Cpu& c) {
-	if (Context* ctx = t_current.get()) draw(c, *ctx);
+uint32_t end(rc::Cpu&) {
+	if (Context* ctx = t_current.get()) draw(*ctx);
 	return 0;
 }
 
-uint32_t flush([[maybe_unused]] rc::Cpu& c) { return 0; }
+uint32_t flush(rc::Cpu&) { return 0; }
 
 } // namespace platform::graphics

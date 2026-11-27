@@ -92,9 +92,12 @@ void unit_draw_health_bar(rc::Cpu& c, Unit self, Surface surface, int32_t x, int
 	// The tile's next unit, the bar and its step, where the original's frame
 	// has them, as their addresses are passed on.
 	constexpr uint32_t depth = 0x28;
-	Local<int32_t> next = Frame(c).local<int32_t>(0x28);
+	civ3::storage_t<int32_t> next_storage{};
+	Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
 	const Surface dest = surface;
-	const UiRect bar = civ3::Frame(c).local<UiRect>(0x20), step = civ3::Frame(c).local<UiRect>(0x10);
+	civ3::storage_t<UiRect> step_storage{};
+	civ3::storage_t<UiRect> bar_storage{};
+	const UiRect bar = civ3::local_view<UiRect>(bar_storage), step = civ3::local_view<UiRect>(step_storage);
 	const IdList units = the_unit_list(c);
 	const auto army = [&] {
 		const Unit a(c, units.object(self.container()).as<Unit>());

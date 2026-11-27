@@ -3,12 +3,13 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 
-namespace platform::clock { struct Calendar; }
+namespace rc { struct Cpu; }
 
 namespace platform::host {
-void write_systemtime(uint32_t dest, const clock::Calendar& calendar);
-uint32_t start_callback_timer(uint32_t interval, uint32_t proc, uint32_t user, uint32_t flags);
+using TimerAction = std::function<void(uint32_t)>;
+uint32_t start_callback_timer(uint32_t interval, bool periodic, TimerAction action);
 }
 
 namespace platform::host::timers {

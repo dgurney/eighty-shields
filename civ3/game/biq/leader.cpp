@@ -33,7 +33,7 @@ uint32_t civ3::game::biq_leader_reset(rc::Cpu& c, const civ3::biq::Leader r, con
 	uint32_t result = 0;
 	if (const gaddr<civ3::biq::StartUnit> units = r.start_units().get()) {
 		civ3::direct<civ3::crt::operator_delete>(c, units);
-		result = civ3::previous_result(c);
+		result = 0u;
 	}
 	r.start_units() = nullptr;
 	r.start_unit_count() = 0;

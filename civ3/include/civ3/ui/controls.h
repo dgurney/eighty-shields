@@ -31,11 +31,10 @@ struct ControlListLayout {
 	int32_t index;                     // 0x10
 	gaddr<Arena> arena;                // 0x14, null for malloc-owned nodes
 };
-static_assert(offsetof(ControlListLayout, cursor) == 0x08);
-static_assert(offsetof(ControlListLayout, index) == 0x10);
-static_assert(offsetof(ControlListLayout, arena) == 0x14);
-static_assert(sizeof(ControlListLayout) == 0x18);
-
+// Original ControlListLayout.cursor = 0x08.
+// Original ControlListLayout.index = 0x10.
+// Original ControlListLayout.arena = 0x14.
+// Original ControlListLayout size = 0x18.
 struct ControlList : View<ControlList, ControlListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, first, cursor, count, index, arena)
@@ -126,69 +125,68 @@ struct WindowLayout {
 	gaddr<Window> scroll_v;            // 0x26c
 	gaddr<Window> scroll_h;            // 0x270
 };
-static_assert(offsetof(WindowLayout, opened_hook) == 0x00c);
-static_assert(offsetof(WindowLayout, closed_hook) == 0x010);
-static_assert(offsetof(WindowLayout, flags) == 0x09c);
-static_assert(offsetof(WindowLayout, style) == 0x0a0);
-static_assert(offsetof(WindowLayout, event_hooks) == 0x014);
-static_assert(offsetof(WindowLayout, regions) == 0x0bc);
-static_assert(offsetof(WindowLayout, input_callbacks) == 0x23c);
-static_assert(offsetof(WindowLayout, parent) == 0x130);
-static_assert(offsetof(WindowLayout, controls) == 0x134);
-static_assert(offsetof(WindowLayout, title) == 0x14c);
-static_assert(offsetof(WindowLayout, refreshed_with) == 0x15c);
-static_assert(offsetof(WindowLayout, frame_width) == 0x180);
-static_assert(offsetof(WindowLayout, frame_top) == 0x184);
-static_assert(offsetof(WindowLayout, frame_bottom) == 0x188);
-static_assert(offsetof(WindowLayout, frame_margin) == 0x194);
-static_assert(offsetof(WindowLayout, minimum_frame_width) == 0x1a4);
-static_assert(offsetof(WindowLayout, minimum_frame_height) == 0x1a8);
-static_assert(offsetof(WindowLayout, area_left) == 0x1ac);
-static_assert(offsetof(WindowLayout, area_bottom) == 0x1b8);
-static_assert(offsetof(WindowLayout, left) == 0x1bc);
-static_assert(offsetof(WindowLayout, bottom) == 0x1c8);
-static_assert(offsetof(WindowLayout, state) == 0x220);
-static_assert(offsetof(WindowLayout, descendants) == 0x224);
-static_assert(offsetof(WindowLayout, descendant_capacity) == 0x228);
-static_assert(offsetof(WindowLayout, descendant_count) == 0x22c);
-static_assert(offsetof(WindowLayout, scroll_v) == 0x26c);
-static_assert(offsetof(WindowLayout, scroll_h) == 0x270);
-static_assert(offsetof(WindowLayout, blit_alpha) == 0x0a4);
-static_assert(offsetof(WindowLayout, blit_filter) == 0x0a8);
-static_assert(offsetof(WindowLayout, blit_shade) == 0x0ac);
-static_assert(offsetof(WindowLayout, routing_root) == 0x0b0);
-static_assert(offsetof(WindowLayout, routing_related) == 0x0b4);
-static_assert(offsetof(WindowLayout, frame_surfaces) == 0x11c);
-static_assert(offsetof(WindowLayout, companion) == 0x12c);
-static_assert(offsetof(WindowLayout, caption_buttons) == 0x150);
-static_assert(offsetof(WindowLayout, client_background_color) == 0x160);
-static_assert(offsetof(WindowLayout, title_font) == 0x164);
-static_assert(offsetof(WindowLayout, background_sprite) == 0x168);
-static_assert(offsetof(WindowLayout, background_color) == 0x16c);
-static_assert(offsetof(WindowLayout, title_colors) == 0x170);
-static_assert(offsetof(WindowLayout, frame_light) == 0x18c);
-static_assert(offsetof(WindowLayout, frame_dark) == 0x190);
-static_assert(offsetof(WindowLayout, title_indent) == 0x198);
-static_assert(offsetof(WindowLayout, client_background_surface) == 0x19c);
-static_assert(offsetof(WindowLayout, center_client_background) == 0x1a0);
-static_assert(offsetof(WindowLayout, initial_area) == 0x1cc);
-static_assert(offsetof(WindowLayout, clip_area) == 0x1dc);
-static_assert(offsetof(WindowLayout, caption_hit_height) == 0x1ec);
-static_assert(offsetof(WindowLayout, resize_hit_width) == 0x1f0);
-static_assert(offsetof(WindowLayout, resize_parameters) == 0x1f4);
-static_assert(offsetof(WindowLayout, cursor_flags) == 0x204);
-static_assert(offsetof(WindowLayout, cursor_image) == 0x208);
-static_assert(offsetof(WindowLayout, cursor_x) == 0x20c);
-static_assert(offsetof(WindowLayout, cursor_y) == 0x210);
-static_assert(offsetof(WindowLayout, cursor_214) == 0x214);
-static_assert(offsetof(WindowLayout, system_cursor) == 0x218);
-static_assert(offsetof(WindowLayout, layout_state) == 0x21c);
-static_assert(offsetof(WindowLayout, resize_callback) == 0x230);
-static_assert(offsetof(WindowLayout, unknown_234) == 0x234);
-static_assert(offsetof(WindowLayout, unknown_238) == 0x238);
-static_assert(offsetof(WindowLayout, unknown_268) == 0x268);
-static_assert(sizeof(WindowLayout) == 0x274);
-
+// Original WindowLayout.opened_hook = 0x00c.
+// Original WindowLayout.closed_hook = 0x010.
+// Original WindowLayout.flags = 0x09c.
+// Original WindowLayout.style = 0x0a0.
+// Original WindowLayout.event_hooks = 0x014.
+// Original WindowLayout.regions = 0x0bc.
+// Original WindowLayout.input_callbacks = 0x23c.
+// Original WindowLayout.parent = 0x130.
+// Original WindowLayout.controls = 0x134.
+// Original WindowLayout.title = 0x14c.
+// Original WindowLayout.refreshed_with = 0x15c.
+// Original WindowLayout.frame_width = 0x180.
+// Original WindowLayout.frame_top = 0x184.
+// Original WindowLayout.frame_bottom = 0x188.
+// Original WindowLayout.frame_margin = 0x194.
+// Original WindowLayout.minimum_frame_width = 0x1a4.
+// Original WindowLayout.minimum_frame_height = 0x1a8.
+// Original WindowLayout.area_left = 0x1ac.
+// Original WindowLayout.area_bottom = 0x1b8.
+// Original WindowLayout.left = 0x1bc.
+// Original WindowLayout.bottom = 0x1c8.
+// Original WindowLayout.state = 0x220.
+// Original WindowLayout.descendants = 0x224.
+// Original WindowLayout.descendant_capacity = 0x228.
+// Original WindowLayout.descendant_count = 0x22c.
+// Original WindowLayout.scroll_v = 0x26c.
+// Original WindowLayout.scroll_h = 0x270.
+// Original WindowLayout.blit_alpha = 0x0a4.
+// Original WindowLayout.blit_filter = 0x0a8.
+// Original WindowLayout.blit_shade = 0x0ac.
+// Original WindowLayout.routing_root = 0x0b0.
+// Original WindowLayout.routing_related = 0x0b4.
+// Original WindowLayout.frame_surfaces = 0x11c.
+// Original WindowLayout.companion = 0x12c.
+// Original WindowLayout.caption_buttons = 0x150.
+// Original WindowLayout.client_background_color = 0x160.
+// Original WindowLayout.title_font = 0x164.
+// Original WindowLayout.background_sprite = 0x168.
+// Original WindowLayout.background_color = 0x16c.
+// Original WindowLayout.title_colors = 0x170.
+// Original WindowLayout.frame_light = 0x18c.
+// Original WindowLayout.frame_dark = 0x190.
+// Original WindowLayout.title_indent = 0x198.
+// Original WindowLayout.client_background_surface = 0x19c.
+// Original WindowLayout.center_client_background = 0x1a0.
+// Original WindowLayout.initial_area = 0x1cc.
+// Original WindowLayout.clip_area = 0x1dc.
+// Original WindowLayout.caption_hit_height = 0x1ec.
+// Original WindowLayout.resize_hit_width = 0x1f0.
+// Original WindowLayout.resize_parameters = 0x1f4.
+// Original WindowLayout.cursor_flags = 0x204.
+// Original WindowLayout.cursor_image = 0x208.
+// Original WindowLayout.cursor_x = 0x20c.
+// Original WindowLayout.cursor_y = 0x210.
+// Original WindowLayout.cursor_214 = 0x214.
+// Original WindowLayout.system_cursor = 0x218.
+// Original WindowLayout.layout_state = 0x21c.
+// Original WindowLayout.resize_callback = 0x230.
+// Original WindowLayout.unknown_234 = 0x234.
+// Original WindowLayout.unknown_238 = 0x238.
+// Original WindowLayout.unknown_268 = 0x268.
+// Original WindowLayout size = 0x274.
 struct Window : View<Window, WindowLayout> {
 	using View::View;
 	VptrField vfptr() const { return vtable(); }
@@ -340,19 +338,18 @@ struct FormLayout {
 	Code<void(gaddr<struct Form>, gaddr<const char>, Surface)> background_hook; // 0x56c, cdecl background draw callback
 	Code<void()> draw_hook;            // 0x570, thiscall, called before its paint as it is refreshed, or null
 };
-static_assert(offsetof(FormLayout, surface) == 0x274);
-static_assert(offsetof(FormLayout, frame_sprites) == 0x52c);
-static_assert(offsetof(FormLayout, background_surface) == 0x568);
-static_assert(offsetof(FormLayout, background_hook) == 0x56c);
-static_assert(offsetof(FormLayout, draw_hook) == 0x570);
-static_assert(sizeof(FormLayout) == 0x574);
-
+// Original FormLayout.surface = 0x274.
+// Original FormLayout.frame_sprites = 0x52c.
+// Original FormLayout.background_surface = 0x568.
+// Original FormLayout.background_hook = 0x56c.
+// Original FormLayout.draw_hook = 0x570.
+// Original FormLayout size = 0x574.
 struct Form : View<Form, FormLayout> {
 	using View::View;
 	CIV3_FIELDS(window, surface, frame_sprites, background_surface, background_hook, draw_hook)
 	CIV3_VIRTUAL(draw_caption, 0x168, void(gaddr<const char>, Surface))
 
-	static constexpr uint32_t surface_at = 0x274;
+	static constexpr uint32_t surface_at = offsetof(FormLayout, surface);
 
 	// Fixed adjustment from the embedded Surface used by the second vtable.
 	static Form from_surface(Surface surface) {
@@ -397,18 +394,17 @@ struct ControlLayout {
 	Code<void(int32_t)> click_callback; // 0x628, cdecl (id), or 0
 	Code<void(int32_t)> press_callback; // 0x62c, cdecl (id), or 0
 };
-static_assert(offsetof(ControlLayout, id) == 0x5e8);
-static_assert(offsetof(ControlLayout, text) == 0x5f4);
-static_assert(offsetof(ControlLayout, tooltip) == 0x5f8);
-static_assert(offsetof(ControlLayout, setting_5fc) == 0x5fc);
-static_assert(offsetof(ControlLayout, setting_610) == 0x610);
-static_assert(offsetof(ControlLayout, hover_timer) == 0x57c);
-static_assert(offsetof(ControlLayout, repeat_timer) == 0x5b4);
-static_assert(offsetof(ControlLayout, hovered) == 0x5e4);
-static_assert(offsetof(ControlLayout, pressed) == 0x614);
-static_assert(offsetof(ControlLayout, press_callback) == 0x62c);
-static_assert(sizeof(ControlLayout) == 0x630);
-
+// Original ControlLayout.id = 0x5e8.
+// Original ControlLayout.text = 0x5f4.
+// Original ControlLayout.tooltip = 0x5f8.
+// Original ControlLayout.setting_5fc = 0x5fc.
+// Original ControlLayout.setting_610 = 0x610.
+// Original ControlLayout.hover_timer = 0x57c.
+// Original ControlLayout.repeat_timer = 0x5b4.
+// Original ControlLayout.hovered = 0x5e4.
+// Original ControlLayout.pressed = 0x614.
+// Original ControlLayout.press_callback = 0x62c.
+// Original ControlLayout size = 0x630.
 struct Control : View<Control, ControlLayout> {
 	using View::View;
 	CIV3_FIELDS(form, unknown_574, unknown_578, hover_timer, repeat_delay, repeat_interval, repeat_timer, hovered, id,
@@ -435,21 +431,20 @@ struct ButtonLayout {
 	gaddr<Surface> unknown_664;        // 0x664
 	gaddr<Sprite> piece_sprites[9][3]; // 0x668, the other nine kinds: the sprites of a frame's pieces (button_draw's draw_pieces), by state
 };
-static_assert(offsetof(ButtonLayout, unknown_630) == 0x630);
-static_assert(offsetof(ButtonLayout, sound) == 0x638);
-static_assert(offsetof(ButtonLayout, unknown_63c) == 0x63c);
-static_assert(offsetof(ButtonLayout, state_fills) == 0x648);
-static_assert(offsetof(ButtonLayout, images) == 0x654);
-static_assert(offsetof(ButtonLayout, alpha) == 0x660);
-static_assert(offsetof(ButtonLayout, piece_sprites) == 0x668);
-static_assert(sizeof(ButtonLayout) == 0x6d4);
-
+// Original ButtonLayout.unknown_630 = 0x630.
+// Original ButtonLayout.sound = 0x638.
+// Original ButtonLayout.unknown_63c = 0x63c.
+// Original ButtonLayout.state_fills = 0x648.
+// Original ButtonLayout.images = 0x654.
+// Original ButtonLayout.alpha = 0x660.
+// Original ButtonLayout.piece_sprites = 0x668.
+// Original ButtonLayout size = 0x6d4.
 struct Button : View<Button, ButtonLayout> {
 	using View::View;
 	CIV3_FIELDS(control, unknown_630, unknown_634, sound, unknown_63c, state_fills, images, alpha, unknown_664,
 	            piece_sprites)
 
-	static constexpr uint32_t size = 0x6d4;
+	static constexpr uint32_t size = sizeof(ButtonLayout);
 	// What a toggle button's window is made with besides the button's own
 	// style (button_create).
 	static constexpr uint32_t style = 0x220, toggle_style = 0x8000, made_style = 0x1000000;
@@ -473,45 +468,6 @@ namespace ui {
 // [guess]), whose windows and other values are modal_windows and
 // modal_others. The cells that are globals of their own have their names.
 CIV3_GLOBAL(window_handling, window_handling, gaddr<Window>);
-
-namespace window_state {
-// Offsets within WindowInputState and the adjoining modal state (ui_defaults at 0x00cad338).
-constexpr uint32_t input = 0x68, input2 = 0x6c;
-constexpr uint32_t hovered_window = 0x78, hovered_window2 = 0x7c;
-// Which button the last press was (1 the left), and the buttons' hooks of a
-// click on the ids -1 and -2 and of the pointer entering them, as the startup
-// sets them.
-constexpr uint32_t left_pressed = 0x80;
-constexpr uint32_t ok_click_hook = 0x44, cancel_click_hook = 0x48,
-                   button_hover_hook = 0x4c;
-constexpr uint32_t modal_other = 0x88, modal_window = 0x8c, modal_count = 0x90;
-} // namespace window_state
-
-struct WindowInputStateLayout {
-	static constexpr bool partial = true;
-
-	uint8_t before_hooks[0x44];
-	Code<void()> ok_click_hook, cancel_click_hook, button_hover_hook;
-	uint8_t before_capture[0x68 - 0x50];
-	gaddr<Window> input, input2;
-	uint8_t before_hover[0x78 - 0x70];
-	gaddr<Window> hovered_window, hovered_window2;
-	uint32_t last_button;
-};
-static_assert(offsetof(WindowInputStateLayout, ok_click_hook) == window_state::ok_click_hook);
-static_assert(offsetof(WindowInputStateLayout, button_hover_hook) == window_state::button_hover_hook);
-static_assert(offsetof(WindowInputStateLayout, input) == window_state::input);
-static_assert(offsetof(WindowInputStateLayout, input2) == window_state::input2);
-static_assert(offsetof(WindowInputStateLayout, hovered_window) == window_state::hovered_window);
-static_assert(offsetof(WindowInputStateLayout, hovered_window2) == window_state::hovered_window2);
-static_assert(offsetof(WindowInputStateLayout, last_button) == window_state::left_pressed);
-
-struct WindowInputState : View<WindowInputState, WindowInputStateLayout> {
-	using View::View;
-	CIV3_FIELDS(ok_click_hook, cancel_click_hook, button_hover_hook, input, input2, hovered_window, hovered_window2, last_button)
-};
-
-CIV3_GLOBAL(the_window_input_state, ui_defaults, WindowInputState);
 
 // The window's methods (civ3/ui/window.cpp): its open (its slot 4), which
 // shows it with `how` (Window::Open) where it is made and not open; its

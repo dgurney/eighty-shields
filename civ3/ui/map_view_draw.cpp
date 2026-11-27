@@ -46,6 +46,25 @@ MapViewTile record(rc::Cpu& c, MapView self, int32_t x, int32_t y) {
 	return self.tiles()[u32(the_map(c).width()) * u32(y) + u32(x)];
 }
 
+// map_view_make_surfaces and map_view_update insert each point at the front.
+void prepend_point(rc::Cpu& c, MapViewTile tile, gaddr<Point16> point) {
+	auto first = tile.first().get();
+	const int32_t count = first ? tile.last().get().elements_since(first) : 0;
+	if (tile.last().get() == tile.end().get()) {
+		const int32_t capacity = count ? count * 2 : 1;
+		auto room = direct<crt::operator_new>(c, capacity * sizeof(point)).as<gaddr<Point16>>();
+		Bytes(c, room.plus(1)).copy(Bytes(c, first), count * sizeof(point));
+		direct<crt::operator_delete>(c, first);
+		tile.first() = room;
+		tile.end() = room.plus(capacity);
+		first = room;
+	} else {
+		Bytes(c, first.plus(1)).copy(Bytes(c, first), count * sizeof(point));
+	}
+	deref(c, first) = point;
+	tile.last() = first.plus(count + 1);
+}
+
 // The tile's pixels copied from one jgl surface to another, each asked of
 // the jgl surfaces `from` and `to` give anew, none's pixel at address 0.
 template <typename From, typename To>
@@ -72,8 +91,8 @@ void present(rc::Cpu& c, uint32_t depth, MapView self, MapViewTile t) {
 	copy_pixels(c, depth, t, [&] { return jgl_of(c, *self.shown()); }, [&] { return jgl_of(c, self.drawn()); });
 	t.dirty() = 0;
 	if (direct_at<map::city_at>(c, depth, int32_t{t.x()}, int32_t{t.y()}))
-		(civ3::direct_at<civ3::ui::map_view_draw_city>(c, depth, self,
-			t), civ3::previous_result(c));
+		civ3::direct_at<civ3::ui::map_view_draw_city>(c, depth, self,
+			t);
 }
 
 } // namespace
@@ -87,9 +106,10 @@ void present(rc::Cpu& c, uint32_t depth, MapView self, MapViewTile t) {
 void map_view_update(rc::Cpu& c, MapView self) {
 	// Its locals that the original passes on: the pixel's tile and point.
 	constexpr uint32_t depth = 0x2c;
-	const Frame frame(c);
-	const auto tx = frame.local<int32_t>(0x10), ty = frame.local<int32_t>(0x14);
-	const Ptr<Point16> point = frame.local<gaddr<Point16>>(0x4);
+
+	civ3::storage_t<int32_t> ty_storage{};
+	civ3::storage_t<int32_t> tx_storage{};
+	const auto tx = civ3::local_view<int32_t>(tx_storage), ty = civ3::local_view<int32_t>(ty_storage);
 	const Surface shaded = self.shaded(), territory = self.territory();
 	direct_at<minimap_draw>(c, depth, self.terrain(), self.width(), self.height());
 	const auto bounds = [&](Surface surface) {
@@ -128,13 +148,10 @@ void map_view_update(rc::Cpu& c, MapView self) {
 		for (int32_t x = 0; x < self.width(); ++x) {
 			civ3::direct_at<civ3::map::minimap_tile>(c, depth, x, y, tx.ptr(), ty.ptr(), self.width(), self.height(), nullptr,
 				nullptr);
-			point.set(self.points()[u32(self.width()) * u32(y) + u32(x)]);
-			const auto t = [&] {
-				return record(c, self, tx, ty);
-			};
-			const MapViewTile tile = t();
-			direct_at<int_vector::insert>(c, depth, civ3::cast<biq::IntVector>(c, tile.allocator()), tile.first().get().as<int32_t>(), 1, point.ptr());
-			t().dirty() = 1;
+			const Point16 point = self.points()[u32(self.width()) * u32(y) + u32(x)];
+			const MapViewTile tile = record(c, self, tx, ty);
+			prepend_point(c, tile, point.ptr());
+			tile.dirty() = 1;
 		}
 	civ3::direct_at<civ3::ui::map_view_draw_territory>(c, depth, self);
 	civ3::direct_at<civ3::ui::map_view_redraw_tiles>(c, depth, self, 0);
@@ -196,10 +213,10 @@ void map_view_refresh(rc::Cpu& c, MapView self, int32_t x, int32_t y, int32_t le
 // (0x0057af90) The tile at the view's pixel (x, y), written over the
 // arguments as the original has it: where there is one, the click's sound
 // and the main screen centred on it.
-void map_view_click(rc::Cpu& c, MapView self, int32_t, int32_t) {
+void map_view_click(rc::Cpu& c, MapView self, int32_t input_x, int32_t input_y) {
 	constexpr uint32_t depth = 0;
-	const Frame frame(c);
-	const auto x = frame.arg<int32_t>(0), y = frame.arg<int32_t>(1);
+
+	const auto x = civ3::local_view<int32_t>(input_x), y = civ3::local_view<int32_t>(input_y);
 	if (static_cast<uint32_t>(civ3::direct_at<civ3::map::minimap_tile>(c, depth, x,
 		y, x.ptr(), y.ptr(), self.width(), self.height(), nullptr, nullptr)))
 		return;
@@ -276,18 +293,18 @@ void map_view_lay_out(rc::Cpu& c, MapView self, int32_t width, int32_t height, u
 		}
 	if (const gaddr<MapViewTile> records = self.tiles().get()) {
 		// new[]'s block: the count in the dword before the records.
-		const gaddr<int32_t> block = records.as<int32_t>().plus(-1);
+		const gaddr<int32_t> block = (records.as<uint8_t>() - tile_array_header).as<int32_t>();
 		direct_at<crt::eh_vector_destructor_iterator>(c, depth, records, sizeof(MapViewTileLayout), deref(c, block),
 		                                              code_of<&map_view_tile_destruct>());
 		direct_at<crt::operator_delete>(c, depth, block);
 		self.tiles().set(nullptr);
 	}
 	const int32_t count = map().height() * map().width();
-	const gaddr<void> block = direct_at<crt::operator_new>(c, depth, u32(count) * sizeof(MapViewTileLayout) + sizeof(int32_t));
+	const gaddr<void> block = direct_at<crt::operator_new>(c, depth, u32(count) * sizeof(MapViewTileLayout) + tile_array_header);
 	gaddr<MapViewTile> records = nullptr;
 	if (block) {
 		deref(c, block.as<int32_t>()) = count;
-		records = block.as<int32_t>().plus(1).as<MapViewTile>();
+		records = (block.as<uint8_t>() + tile_array_header).as<MapViewTile>();
 		direct_at<crt::eh_vector_constructor_iterator>(c, depth, records, sizeof(MapViewTileLayout), count, code_of<&map_view_tile_construct>(),
 		                                               code_of<&map_view_tile_destruct>());
 	}
@@ -314,9 +331,10 @@ void map_view_lay_out(rc::Cpu& c, MapView self, int32_t width, int32_t height, u
 void map_view_make_surfaces(rc::Cpu& c, MapView self) {
 	// Its locals that the original passes on: the pixel's tile and point.
 	constexpr uint32_t depth = 0x2c;
-	const Frame frame(c);
-	const auto tx = frame.local<int32_t>(0x4), ty = frame.local<int32_t>(0x8);
-	const Ptr<Point16> point = frame.local<gaddr<Point16>>(0xc);
+
+	civ3::storage_t<int32_t> ty_storage{};
+	civ3::storage_t<int32_t> tx_storage{};
+	const auto tx = civ3::local_view<int32_t>(tx_storage), ty = civ3::local_view<int32_t>(ty_storage);
 	const Surface shaded = self.shaded(), territory = self.territory();
 	for (const Surface surface : {self.terrain(), territory, shaded, self.drawn()})
 		direct_at<engine::surface_init>(c, depth, surface, u32(self.width()), u32(self.height()), 0x10, 1, 0, 0);
@@ -357,18 +375,18 @@ void map_view_make_surfaces(rc::Cpu& c, MapView self) {
 		for (int32_t x = 0; x < self.width(); ++x) {
 			civ3::direct_at<civ3::map::minimap_tile>(c, depth, x, y, tx.ptr(), ty.ptr(), self.width(), self.height(), nullptr,
 				nullptr);
-			point.set(self.points()[u32(self.width()) * u32(y) + u32(x)]);
+			const Point16 point = self.points()[u32(self.width()) * u32(y) + u32(x)];
 			const MapViewTile t =
 			    record(c, self, tx, ty);
-			direct_at<int_vector::insert>(c, depth, civ3::cast<biq::IntVector>(c, t.allocator()), t.first().get().as<int32_t>(), 1, point.ptr());
+			prepend_point(c, t, point.ptr());
 		}
 }
 
-MapViewTile map_view_tile_construct(rc::Cpu& c, MapViewTile self) {
+MapViewTile map_view_tile_construct(rc::Cpu& , MapViewTile self) {
 	// The vector's allocator, an empty class's byte that nothing reads, is 0
 	// (the original copies the top byte of `this` from its spill of ecx).
 	self.allocator() = 0;
-	dead_stack_copied(c, self.allocator().ptr(), 1);
+
 	self.first().set(0);
 	self.last().set(0);
 	self.end().set(0);
@@ -529,8 +547,10 @@ void map_view_draw_view_box(rc::Cpu& c, MapView self) {
 	// surface_draw_frame_rect) and the target's clip, which its jgl surface
 	// copies out and surface_set_clip puts back.
 	constexpr uint32_t depth = 0x38;
-	const Frame frame(c);
-	const Clip box = frame.local<Clip>(0x20), clip = frame.local<Clip>(0x10);
+
+	civ3::storage_t<Clip> clip_storage{};
+	civ3::storage_t<Clip> box_storage{};
+	const Clip box = civ3::local_view<Clip>(box_storage), clip = civ3::local_view<Clip>(clip_storage);
 	const Map map = the_map(c);
 	const uint32_t wraps = map.wrap_flags();
 	// A corner's tile: the screen's, kept on the map where it does not wrap.

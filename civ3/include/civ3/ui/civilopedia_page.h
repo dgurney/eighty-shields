@@ -206,8 +206,8 @@ struct Page {
 	// for (0x28), so its last target is written over the first link's name.
 	void add_link(int32_t place, int32_t x, int32_t y) const {
 		if (static_cast<int32_t>(surface.link_count()) > 0x28) {
-			platform_at<platform::dialog::message>(c, depth, 0, to_platform(str_links_limit.ptr()),
-				to_platform(civ3::source_literals::str_warning.ptr()), 0);
+			platform_at<platform::dialog::message>(c, depth, 0, civ3::host_text(c, str_links_limit.ptr()),
+				civ3::host_text(c, civ3::source_literals::str_warning.ptr()), 0);
 			return;
 		}
 		surface.link_targets()[surface.link_count()] = place;
@@ -269,7 +269,7 @@ struct Page {
 			const uint32_t n = length(line.as<char>());
 			for (uint32_t k = 0; k < n; ++k) {
 				const int8_t ch = Bytes(c, line).at<int8_t>(k);
-				if (crt::is_print(c, ch) && !std::strchr("^{}[]", ch)) return false;
+				if (crt::is_print(ch) && !std::strchr("^{}[]", ch)) return false;
 			}
 		}
 		return true;
@@ -286,7 +286,7 @@ constexpr uint32_t reader_at = 0x228;
 inline void allow(rc::Cpu& c, CivilopediaEntry self, int32_t place) {
 	const CivilopediaEntry needed = the_civilopedia(c).entry(place);
 	const int32_t mine = self.place();
-	const CivilopediaAllowed added = CivilopediaAllowed(c, direct<crt::operator_new>(c, 0x10u).as<CivilopediaAllowed>());
+	const CivilopediaAllowed added = CivilopediaAllowed(c, direct<crt::operator_new>(c, sizeof(CivilopediaAllowed::Layout)).as<CivilopediaAllowed>());
 	added.entry() = mine;
 	added.next().set(needed.allowed().get());
 	needed.allowed().set(added);
@@ -332,7 +332,7 @@ inline void destruct(rc::Cpu& c, CivilopediaEntry self, Vtable vtable) {
 // The frame of a picture's drawing: the surface its file is read into and
 // the sprite cut from it, where the originals have them, and the depth
 // their calls go below.
-constexpr uint32_t icon_depth = 0x300, icon_surface_at = 0x2c4, icon_sprite_at = 0x2f0;
+constexpr uint32_t icon_depth = 0x300;
 
 // A picture file read whole into `sprite` through `surface`: its height
 // asked first, none without the surface's jgl surface.
@@ -356,8 +356,10 @@ inline void end_sprite(rc::Cpu& c, uint32_t depth, Sprite sprite) {
 // A picture file drawn whole at (x, y) of `target`, read through a surface
 // of `side` pixels square.
 inline void draw_file_sized(rc::Cpu& c, gaddr<const char> name, uint32_t side, Surface target, int32_t x, int32_t y) {
-	const Surface surface = Frame(c).local<Surface>(icon_surface_at);
-	const Sprite sprite = Frame(c).local<Sprite>(icon_sprite_at);
+	Surface::Layout surface_storage{};
+	const Surface surface = local_view<Surface>(surface_storage);
+	Sprite::Layout sprite_storage{};
+	const Sprite sprite = local_view<Sprite>(sprite_storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, icon_depth, surface);
 	civ3::direct_at<civ3::engine::sprite_construct>(c, icon_depth, sprite);
 	civ3::direct_at<civ3::engine::surface_init>(c, icon_depth, surface, side, side, 0, 1, 0, 0);

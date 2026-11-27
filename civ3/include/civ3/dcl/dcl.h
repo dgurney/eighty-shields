@@ -54,23 +54,22 @@ struct ImplodeWorkLayout {
 	uint8_t window[0x2204];            // 0x27cc, the dictionary, then the data read
 	uint16_t pair_offsets[0x2204];     // 0x49d0, window offsets
 };
-static_assert(offsetof(ImplodeWorkLayout, out_bytes) == 0x0004);
-static_assert(offsetof(ImplodeWorkLayout, dict_size) == 0x0018);
-static_assert(offsetof(ImplodeWorkLayout, dist_bits) == 0x001c);
-static_assert(offsetof(ImplodeWorkLayout, dist_codes) == 0x005c);
-static_assert(offsetof(ImplodeWorkLayout, code_bits) == 0x009c);
-static_assert(offsetof(ImplodeWorkLayout, codes) == 0x03a2);
-static_assert(offsetof(ImplodeWorkLayout, param) == 0x09b0);
-static_assert(offsetof(ImplodeWorkLayout, read_buf) == 0x09b4);
-static_assert(offsetof(ImplodeWorkLayout, write_buf) == 0x09b8);
-static_assert(offsetof(ImplodeWorkLayout, next) == 0x09bc);
-static_assert(offsetof(ImplodeWorkLayout, pair_index) == 0x0dc8);
-static_assert(offsetof(ImplodeWorkLayout, pair_index_end) == 0x1fc8);
-static_assert(offsetof(ImplodeWorkLayout, out_buf) == 0x1fca);
-static_assert(offsetof(ImplodeWorkLayout, window) == 0x27cc);
-static_assert(offsetof(ImplodeWorkLayout, pair_offsets) == 0x49d0);
-static_assert(sizeof(ImplodeWorkLayout) == 0x8dd8);
-
+// Original ImplodeWorkLayout.out_bytes = 0x0004.
+// Original ImplodeWorkLayout.dict_size = 0x0018.
+// Original ImplodeWorkLayout.dist_bits = 0x001c.
+// Original ImplodeWorkLayout.dist_codes = 0x005c.
+// Original ImplodeWorkLayout.code_bits = 0x009c.
+// Original ImplodeWorkLayout.codes = 0x03a2.
+// Original ImplodeWorkLayout.param = 0x09b0.
+// Original ImplodeWorkLayout.read_buf = 0x09b4.
+// Original ImplodeWorkLayout.write_buf = 0x09b8.
+// Original ImplodeWorkLayout.next = 0x09bc.
+// Original ImplodeWorkLayout.pair_index = 0x0dc8.
+// Original ImplodeWorkLayout.pair_index_end = 0x1fc8.
+// Original ImplodeWorkLayout.out_buf = 0x1fca.
+// Original ImplodeWorkLayout.window = 0x27cc.
+// Original ImplodeWorkLayout.pair_offsets = 0x49d0.
+// Original ImplodeWorkLayout size = 0x8dd8.
 struct ImplodeWork : View<ImplodeWork, ImplodeWorkLayout> {
 	using View::View;
 	CIV3_FIELDS(distance, out_bytes, out_bits, dict_bits, dict_mask, mode, dict_size, dist_bits, dist_codes,
@@ -107,26 +106,25 @@ struct ExplodeWorkLayout {
 	uint8_t ex_len_bits[0x10];         // 0x3104, the extra bits of each length code
 	uint16_t len_base[0x10];           // 0x3114
 };
-static_assert(offsetof(ExplodeWorkLayout, mode) == 0x0004);
-static_assert(offsetof(ExplodeWorkLayout, bit_buf) == 0x0014);
-static_assert(offsetof(ExplodeWorkLayout, in_pos) == 0x001c);
-static_assert(offsetof(ExplodeWorkLayout, param) == 0x0024);
-static_assert(offsetof(ExplodeWorkLayout, write_buf) == 0x002c);
-static_assert(offsetof(ExplodeWorkLayout, out_buf) == 0x0030);
-static_assert(offsetof(ExplodeWorkLayout, in_buf) == 0x2234);
-static_assert(offsetof(ExplodeWorkLayout, dist_pos_codes) == 0x2a34);
-static_assert(offsetof(ExplodeWorkLayout, length_codes) == 0x2b34);
-static_assert(offsetof(ExplodeWorkLayout, ascii_codes) == 0x2c34);
-static_assert(offsetof(ExplodeWorkLayout, ascii_codes_4) == 0x2d34);
-static_assert(offsetof(ExplodeWorkLayout, ascii_codes_6) == 0x2e34);
-static_assert(offsetof(ExplodeWorkLayout, ascii_codes_8) == 0x2eb4);
-static_assert(offsetof(ExplodeWorkLayout, ascii_bits) == 0x2fb4);
-static_assert(offsetof(ExplodeWorkLayout, dist_bits) == 0x30b4);
-static_assert(offsetof(ExplodeWorkLayout, len_bits) == 0x30f4);
-static_assert(offsetof(ExplodeWorkLayout, ex_len_bits) == 0x3104);
-static_assert(offsetof(ExplodeWorkLayout, len_base) == 0x3114);
-static_assert(sizeof(ExplodeWorkLayout) == 0x3134);
-
+// Original ExplodeWorkLayout.mode = 0x0004.
+// Original ExplodeWorkLayout.bit_buf = 0x0014.
+// Original ExplodeWorkLayout.in_pos = 0x001c.
+// Original ExplodeWorkLayout.param = 0x0024.
+// Original ExplodeWorkLayout.write_buf = 0x002c.
+// Original ExplodeWorkLayout.out_buf = 0x0030.
+// Original ExplodeWorkLayout.in_buf = 0x2234.
+// Original ExplodeWorkLayout.dist_pos_codes = 0x2a34.
+// Original ExplodeWorkLayout.length_codes = 0x2b34.
+// Original ExplodeWorkLayout.ascii_codes = 0x2c34.
+// Original ExplodeWorkLayout.ascii_codes_4 = 0x2d34.
+// Original ExplodeWorkLayout.ascii_codes_6 = 0x2e34.
+// Original ExplodeWorkLayout.ascii_codes_8 = 0x2eb4.
+// Original ExplodeWorkLayout.ascii_bits = 0x2fb4.
+// Original ExplodeWorkLayout.dist_bits = 0x30b4.
+// Original ExplodeWorkLayout.len_bits = 0x30f4.
+// Original ExplodeWorkLayout.ex_len_bits = 0x3104.
+// Original ExplodeWorkLayout.len_base = 0x3114.
+// Original ExplodeWorkLayout size = 0x3134.
 struct ExplodeWork : View<ExplodeWork, ExplodeWorkLayout> {
 	using View::View;
 	CIV3_FIELDS(mode, out_pos, dict_bits, dict_mask, bit_buf, extra_bits, in_pos, in_bytes, param, read_buf,

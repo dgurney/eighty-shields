@@ -40,7 +40,7 @@ private:
 class TestSprite {
 public:
 	explicit TestSprite(Context& ctx) : ctx_(ctx), storage_(ctx) {
-		direct<jgl::sprite::construct>(ctx_, view(), gaddr<uint32_t>{});
+		direct<jgl::sprite::construct>(ctx_, view(), nullptr);
 	}
 	~TestSprite() { direct<jgl::sprite::destruct>(ctx_, view()); }
 
@@ -311,17 +311,6 @@ void test_rgb565_table(Harness& h) {
 
 CIV3_RULE_TEST("jgl", "palette_rgb565_table", "0x1003d420", test_rgb565_table);
 
-struct CopyDataLayout {
-	uint32_t tag;
-	uint32_t byte_count;
-	gaddr<const uint8_t> data;
-};
-static_assert(sizeof(CopyDataLayout) == 12);
-struct CopyData : View<CopyData, CopyDataLayout> {
-	using View::View;
-	CIV3_FIELDS(tag, byte_count, data)
-};
-
 void test_window_messages(Harness& h) {
 	Context& ctx = h.ctx();
 	h.load_save("saves/benchmark_civ3complete.SAV");
@@ -335,9 +324,10 @@ void test_window_messages(Harness& h) {
 
 	// The window ignores WM_COPYDATA in the game, whose constructor
 	// leaves Graphsy's copy callback unset (0x1003c720, 0x1003cec0).
-	const ScratchView<CopyData> payload(ctx);
-	const uint32_t copied = direct<jgl::window::procedure>(ctx, window, jgl::message::copy_data,
-	                                                       window, civ3::to_platform(payload.ptr()));
+	const platform::window::CopyData payload{};
+	platform::window::Message message{window, jgl::message::copy_data, window};
+	message.copy_data = &payload;
+	const uint32_t copied = jgl::window::dispatch(ctx, message);
 	h.check("graphsy_on_copy_data", "0x1003cec0", "no_callback", Record().add("status", copied));
 
 	// WM_PALETTECHANGED carries the window that realized the palette.

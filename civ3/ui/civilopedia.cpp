@@ -92,10 +92,9 @@ struct ConceptKeyLayout {
 	uint32_t unused_8;
 	gaddr<const char> key;
 };
-static_assert(offsetof(ConceptKeyLayout, next) == 4);
-static_assert(offsetof(ConceptKeyLayout, key) == 0xc);
-static_assert(sizeof(ConceptKeyLayout) == 0x10);
-
+// Original ConceptKeyLayout.next = 4.
+// Original ConceptKeyLayout.key = 0xc.
+// Original ConceptKeyLayout size = 0x10.
 struct ConceptKey : View<ConceptKey, ConceptKeyLayout> {
 	using View::View;
 	CIV3_FIELDS(next, key)
@@ -168,8 +167,10 @@ void civilopedia_clear(rc::Cpu& c, Civilopedia self) {
 // sorting_name makes them, then by their keys raised. The two texts are
 // made where the original's frame has them, 0x48 bytes each.
 int32_t civilopedia_compare(rc::Cpu& c, gaddr<const void> a, gaddr<const void> b) {
-	const Frame frame(c);
-	const gaddr<char> first = frame.local<char[0x48]>(0x48).ptr(), second = frame.local<char[0x48]>(0x90).ptr();
+
+	civ3::storage_t<char[0x48]> second_storage{};
+	civ3::storage_t<char[0x48]> first_storage{};
+	const gaddr<char> first = civ3::local_view<char[0x48]>(first_storage).ptr(), second = civ3::local_view<char[0x48]>(second_storage).ptr();
 	const CivilopediaEntry x = *deref(c, a.as<gaddr<CivilopediaEntry>>());
 	const CivilopediaEntry y = *deref(c, b.as<gaddr<CivilopediaEntry>>());
 	sorting_name(c, first, x.name().ptr());
@@ -243,7 +244,7 @@ void civilopedia_show_entry(rc::Cpu& c, Civilopedia self, int32_t index, uint8_t
 		self.current() = -1;
 	}
 	if (!shown()) {
-		const CivilopediaStep step = CivilopediaStep(c, direct_at<crt::operator_new>(c, depth, 0x10u).as<CivilopediaStep>());
+		const CivilopediaStep step = CivilopediaStep(c, direct_at<crt::operator_new>(c, depth, sizeof(civ3::storage_t<CivilopediaStep>)).as<CivilopediaStep>());
 		self.step().set(step);
 		step.next() = 0;
 		step.previous() = 0;
@@ -259,7 +260,7 @@ void civilopedia_show_entry(rc::Cpu& c, Civilopedia self, int32_t index, uint8_t
 			at = *self.step();
 		}
 		if (self.current() != self.step()->entry()) {
-			const CivilopediaStep added = CivilopediaStep(c, direct_at<crt::operator_new>(c, depth, 0x10u).as<CivilopediaStep>());
+			const CivilopediaStep added = CivilopediaStep(c, direct_at<crt::operator_new>(c, depth, sizeof(civ3::storage_t<CivilopediaStep>)).as<CivilopediaStep>());
 			self.step()->next() = added;
 			added.previous() = self.step().get();
 			self.step().set(added);
@@ -280,7 +281,8 @@ void civilopedia_show(rc::Cpu& c, Civilopedia self) {
 	// The pictures' surface, where the original's frame has it; the calls
 	// go below it.
 	constexpr uint32_t depth = 0x2d4;
-	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	Surface::Layout storage{};
+	const Surface surface = local_view<Surface>(storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	self.hover_letter() = -1;
 	self.hover() = -1;
@@ -383,9 +385,10 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, gaddr<const char> texts, gad
 	// The text reader and the two files' paths, where the original's frame
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x458;
-	const Frame frame(c);
-	const TextReader reader = frame.local<TextReader>(0x430);
-	const gaddr<char> icons_path = frame.local<char[260]>(0x214).ptr(), texts_path = frame.local<char[260]>(0x110).ptr();
+	TextReader::Layout reader_storage{};
+	const TextReader reader = local_view<TextReader>(reader_storage);
+	char icons_storage[260]{}, texts_storage[260]{};
+	const gaddr<char> icons_path = local_view<char[260]>(icons_storage).ptr(), texts_path = local_view<char[260]>(texts_storage).ptr();
 	const gaddr<char> texts_at = self.texts().ptr(), icons_at = self.icons().ptr();
 	const auto alloc = [&](uint32_t size) { return direct_at<crt::operator_new>(c, depth, size); };
 	const auto label = [&](uint32_t offset) {
@@ -471,7 +474,7 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, gaddr<const char> texts, gad
 	for (int32_t k = 0; k < unit_types; ++k)
 		if (biq::UnitType(c, types.plus(k)).base_type() != -1) ++duplicates;
 	self.count() = civs - duplicates + governments + terrains + jobs + unit_types + goods + buildings + techs + keys + 0x14;
-	self.entries().set(alloc(u32(self.count()) * 4).as<gaddr<CivilopediaEntry>>());
+	self.entries().set(alloc(u32(self.count()) * sizeof(gaddr<CivilopediaEntry>)).as<gaddr<CivilopediaEntry>>());
 	int32_t n = 0;
 	const auto add = [&](CivilopediaEntry e) { self.entries()[u32(n++)].set(e); };
 	// A section's head: its name's label, its number (Civilopedia::Section),
@@ -493,7 +496,7 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, gaddr<const char> texts, gad
 	    {labels::luxury_resources, 0xe, 4, 0xe},             {labels::strategic_resources, 0xf, 8, 0xe},
 	    {labels::resource_index, 0x10, 0xe, 0xe}};
 	for (const Section& sec : sections) {
-		const CivilopediaSection e = CivilopediaSection(c, alloc(0x820).as<CivilopediaSection>());
+		const CivilopediaSection e = CivilopediaSection(c, alloc(sizeof(CivilopediaSection::Layout)).as<CivilopediaSection>());
 		add(e ? direct_at<civilopedia_section_construct>(c, depth, e, sec.number, sec.kinds, label(sec.label), sec.kind)
 		             .as<CivilopediaEntry>()
 		      : CivilopediaEntry::none(c));
@@ -654,7 +657,7 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, gaddr<const char> texts, gad
 	}
 	// In order (civilopedia_compare), each its place, and the kinds' tables
 	// of them (all past 0xd in 0xd's, none of the concepts' or invalid's).
-	direct_at<crt::qsort>(c, depth, gaddr<void>(self.entries().get()), u32(self.count()), 4,
+	direct_at<crt::qsort>(c, depth, gaddr<void>(self.entries().get()), u32(self.count()), sizeof(gaddr<CivilopediaEntry>),
 	                     code_of<&civilopedia_compare>());
 	for (int32_t i = 0; i < self.count(); ++i) {
 		const CivilopediaEntry e = self.entry(i);

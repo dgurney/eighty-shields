@@ -67,7 +67,7 @@ Opened open(rc::Cpu& c, const Spec& spec) {
 	const uint32_t brush = imp(c, jgl::imports::GetStockObject, {black_brush});
 	{
 		const Local wc(c, 0x28);
-		const uint32_t fields[] = {spec.class_style, spec.procedure, 0, 0, spec.instance, icon, 0, brush, 0, spec.class_name};
+		const uint32_t fields[] = {spec.class_style, jgl::entries::graphsy_window_procedure, 0, 0, spec.instance, icon, 0, brush, 0, spec.class_name};
 		for (uint32_t k = 0; k < 10; ++k) put(c, wc.at + 4 * k, fields[k]);
 		out.registered = (imp(c, jgl::imports::RegisterClassA, {wc.at}) & 0xffff) != 0;
 	}

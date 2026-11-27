@@ -5,6 +5,7 @@
 // realloc and free, and in the arena's allocation the message it shows
 // before it ends the process.
 
+#include "platform/log.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/native/snippets.h"
@@ -46,7 +47,7 @@ constexpr uint32_t out_of_heap = 3;
 
 // Shows `message` and ends the process, as both allocation failures do.
 [[noreturn]] void abort_with(rc::Cpu& c, gaddr<const char> message, gaddr<const char> caption) {
-	platform::dialog::message(c, no_window, civ3::to_platform(message), civ3::to_platform(caption), mb_ok);
+	platform::dialog::message(c, no_window, civ3::host_text(c, message), civ3::host_text(c, caption), mb_ok);
 	civ3::direct<civ3::crt::exit>(c, out_of_heap);
 	std::abort();
 }
@@ -63,10 +64,10 @@ constexpr uint32_t out_of_heap = 3;
 // logs it, to find out whether the game ever gets there.
 void note_moved(const civ3::Arena& arena, gaddr<uint8_t> buffer, civ3::gaddr<void> grown) {
 	if (grown != buffer && arena.next().get() != buffer)
-		RC_WARN("arena %08x: realloc moved its buffer from %08x to %08x, but next (%08x) and the blocks before it "
+		PLATFORM_WARN("arena %p: realloc moved its buffer from %p to %p, but next (%p) and the blocks before it "
 		        "still point into the old one",
-		        civ3::to_platform(arena), civ3::to_platform(buffer), civ3::to_platform(grown),
-		        civ3::to_platform(arena.next().get()));
+		        static_cast<void*>(&arena.native()), static_cast<const void*>(civ3::host_text(buffer)), static_cast<const void*>(civ3::host_text(grown)),
+		        static_cast<const void*>(civ3::host_text(arena.next().get())));
 }
 
 } // namespace

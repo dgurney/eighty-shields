@@ -54,14 +54,14 @@ constexpr uint32_t defenders = 6;
 constexpr int32_t neighbours = 9, worker_neighbours = 0x31;
 // The enemy scan's results: the destination's in the slot below the return
 // address, the start's below it, and the calls below them.
-constexpr uint32_t to_found_at = 4, from_found_at = 8, depth = from_found_at;
+constexpr uint32_t from_found_at = 8, depth = from_found_at;
 // The moves left are clamped to this.
 constexpr int32_t most_moves = 9999;
 // The search's neighbor_offset's offsets, in its frame, and the calls below
 // them; the order it explores the neighbours in, diagonal steps first; each
 // direction's opposite (neighbor_offset's numbering, 0 for none); and how
 // many steps of the unit's path it walks back at most.
-constexpr uint32_t dx_at = 0x30, dy_at = 0x2c, search_depth = dx_at;
+constexpr uint32_t dx_at = 0x30, search_depth = dx_at;
 CIV3_LITERAL(path_explore_order, int32_t[9], {0, 1, 3, 5, 7, 2, 4, 6, 8});
 constexpr int32_t opposite[9] = {0, 5, 6, 7, 8, 1, 2, 3, 4};
 constexpr int32_t most_steps = 0x100;
@@ -266,8 +266,10 @@ int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 		    (!is_human(c, u.owner()) || u.automated() || u.state() == Unit::explore) &&
 		    direct<map::count_units_at>(c, to_x, to_y, defenders, -1, is_water(c, there), -1) == 0) {
 			const int32_t reach = (type_of(c, u.type()).ai_strategies() & terraform) ? worker_neighbours : neighbours;
-			civ3::Local<int32_t> to_found = civ3::Frame(c).local<int32_t>(to_found_at);
-			civ3::Local<int32_t> from_found = civ3::Frame(c).local<int32_t>(from_found_at);
+			civ3::storage_t<int32_t> to_found_storage{};
+			civ3::Local<int32_t> to_found = civ3::local_view<int32_t>(to_found_storage);
+			civ3::storage_t<int32_t> from_found_storage{};
+			civ3::Local<int32_t> from_found = civ3::local_view<int32_t>(from_found_storage);
 			if (enemy_near(c, u, player, to_x, to_y, reach, to_found.ptr())) {
 				if (!(flags & PathFlag::away_from_enemies)) return -1;
 				if (!enemy_near(c, u, player, x, y, reach, from_found.ptr())) return -1;
@@ -386,8 +388,10 @@ int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit u,
                       int32_t player, uint32_t flags, gaddr<int32_t> length) {
 	constexpr uint32_t depth = search_depth;
-	civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(dx_at);
-	civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(dy_at);
+	civ3::storage_t<int32_t> dx_storage{};
+	civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	const auto index = [&](int32_t px, int32_t py) {
 		return static_cast<int32_t>(static_cast<uint32_t>(net.map_width() / 2) * static_cast<uint32_t>(py) +
 		                            static_cast<uint32_t>(px / 2));

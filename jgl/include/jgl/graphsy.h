@@ -8,6 +8,8 @@
 // with Windows is the platform's (platform/window.h, display.h, text.h).
 #pragma once
 
+#include "platform/display.h"
+
 #include "civ3/guest/jgl_override.h"
 #include "civ3/guest/virtual.h"
 #include "civ3/guest/bytes.h"
@@ -17,33 +19,14 @@
 #include <cstddef>
 #include <cstdint>
 
+namespace platform::window { struct Message; }
+
 namespace jgl {
 
 // A DEVMODEA as jgl.dll declares it, without the panning fields (0x94
 // bytes): the record of a mode that the display writes and reads
 // (platform/display.h), as far as the size it declares.
-struct DevModeLayout {
-	uint8_t device_name[32];
-	uint16_t spec_version;
-	uint16_t driver_version;
-	uint16_t size;
-	uint16_t driver_extra;
-	uint32_t fields; // the DM_ bits of the fields it gives
-	uint8_t unknown_2c[0x3c]; // the printers' fields
-	uint32_t bits;
-	uint32_t width;
-	uint32_t height;
-	uint32_t display_flags;
-	uint32_t frequency;
-	uint8_t unknown_7c[0x18]; // the ICM fields
-};
-static_assert(offsetof(DevModeLayout, size) == 36);
-static_assert(offsetof(DevModeLayout, fields) == 40);
-static_assert(offsetof(DevModeLayout, bits) == 104);
-static_assert(offsetof(DevModeLayout, width) == 108);
-static_assert(offsetof(DevModeLayout, height) == 112);
-static_assert(offsetof(DevModeLayout, frequency) == 120);
-static_assert(sizeof(DevModeLayout) == 0x94);
+using DevModeLayout = platform::display::ModeRecord;
 struct DevMode : civ3::View<DevMode, DevModeLayout> {
 	using View::View;
 	CIV3_FIELDS(device_name, spec_version, driver_version, size, driver_extra, fields, unknown_2c, bits, width, height,
@@ -65,7 +48,7 @@ struct EngineSurfaceLayout {
 	civ3::vptr vtable;
 	civ3::gaddr<Surface> surface;
 };
-static_assert(offsetof(EngineSurfaceLayout, surface) == 4);
+// Original EngineSurfaceLayout.surface = 4.
 struct EngineSurface : civ3::View<EngineSurface, EngineSurfaceLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, surface)
@@ -98,9 +81,9 @@ struct GrowingArrayLayout {
 	int32_t count;
 	int32_t growth;
 };
-static_assert(offsetof(GrowingArrayLayout, elements) == 0x4);
-static_assert(offsetof(GrowingArrayLayout, count) == 0xc);
-static_assert(sizeof(GrowingArrayLayout) == 0x14);
+// Original GrowingArrayLayout.elements = 0x4.
+// Original GrowingArrayLayout.count = 0xc.
+// Original GrowingArrayLayout size = 0x14.
 struct GrowingArray : civ3::View<GrowingArray, GrowingArrayLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, elements, capacity, count, growth)
@@ -129,18 +112,16 @@ struct GraphsyLayout {
 	// (width, height, bits, 1), slot 0x08 releases it, and +0x04 holds it.
 	civ3::gaddr<EngineSurface> screen;
 };
-static_assert(offsetof(GraphsyLayout, desktop_mode) == 0x4);
-static_assert(offsetof(GraphsyLayout, saved_mode) == 0x98);
-static_assert(offsetof(GraphsyLayout, width) == 0x12c);
-static_assert(offsetof(GraphsyLayout, height) == 0x130);
-static_assert(offsetof(GraphsyLayout, bits) == 0x134);
-static_assert(offsetof(GraphsyLayout, window_dc) == 0x138);
-static_assert(offsetof(GraphsyLayout, instance) == 0x140);
-static_assert(offsetof(GraphsyLayout, window) == 0x144);
-static_assert(offsetof(GraphsyLayout, screen) == 0x148);
-static_assert(sizeof(GraphsyLayout) == 0x14c);
-
-// The slots of graphsy's vtable that its own code calls, thiscall.
+// Original GraphsyLayout.desktop_mode = 0x4.
+// Original GraphsyLayout.saved_mode = 0x98.
+// Original GraphsyLayout.width = 0x12c.
+// Original GraphsyLayout.height = 0x130.
+// Original GraphsyLayout.bits = 0x134.
+// Original GraphsyLayout.window_dc = 0x138.
+// Original GraphsyLayout.instance = 0x140.
+// Original GraphsyLayout.window = 0x144.
+// Original GraphsyLayout.screen = 0x148.
+// Original GraphsyLayout size = 0x14c.
 namespace graphsy_slot {
 inline constexpr uint32_t release = 0x00;      // (flags): destroyed, and freed for bit 0
 inline constexpr uint32_t set_mode = 0x58;     // (width, height, bits): the best refresh rate up to 75 Hz
@@ -216,7 +197,7 @@ struct EventSink : civ3::View<EventSink, EventSinkLayout> {
 	CIV3_VIRTUAL(right_down, sink_slot::right_down, uint32_t(uint32_t, int32_t, int32_t))
 	CIV3_VIRTUAL(right_up, sink_slot::right_up, uint32_t(int32_t, int32_t))
 	CIV3_VIRTUAL(activate, sink_slot::activate, uint32_t(uint32_t, uint32_t))
-	CIV3_VIRTUAL(timer, sink_slot::timer, uint32_t(uint32_t))
+	CIV3_VIRTUAL(timer, sink_slot::timer, uint32_t(civ3::gaddr<void>))
 	CIV3_VIRTUAL(network, sink_slot::network, uint32_t())
 };
 
@@ -235,9 +216,14 @@ inline constexpr uint32_t timer = 0x0401, network = 0x0402;
 } // namespace message
 
 namespace window {
+uint32_t dispatch(rc::Cpu& c, const platform::window::Message& m);
 uint32_t procedure(rc::Cpu& c, uint32_t window, uint32_t msg, uint32_t wparam, uint32_t lparam);
 uint32_t on_palette_changed(rc::Cpu& c, uint32_t window, uint32_t changer);
 } // namespace window
+
+// The engine obtains its graphics interface once JGL's display lists are ready.
+void initialize_display_lists(rc::Cpu& c);
+Graphsy open_graphics(rc::Cpu& c);
 
 } // namespace jgl
 

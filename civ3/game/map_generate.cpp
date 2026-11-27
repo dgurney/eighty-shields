@@ -124,8 +124,10 @@ namespace civ3::map {
 // The offsets are locals at the original's places.
 void mark_chokepoints(Cpu& c, Map map) {
 	constexpr uint32_t depth = 0x54;
-	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(0x18);
-	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(0x14);
+	civ3::storage_t<int32_t> dx_at_storage{};
+	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
+	civ3::storage_t<int32_t> dy_at_storage{};
+	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
 	const auto visited = direct_at<crt::operator_new>(c, depth, u32(map.tile_count())).as<uint8_t>();
 	const auto queue = direct_at<crt::operator_new>(c, depth, u32(map.tile_count()) << 1).as<uint16_t>();
 	const auto seen = elements(c, visited);

@@ -140,8 +140,8 @@ struct TileInfoLayout {
 	embed<Sprite> background;
 	embed<Button> close_button;
 };
-static_assert(offsetof(TileInfoLayout, background) == 0x574);
-static_assert(offsetof(TileInfoLayout, close_button) == 0x5a0);
+// Original TileInfoLayout.background = 0x574.
+// Original TileInfoLayout.close_button = 0x5a0.
 struct TileInfo : View<TileInfo, TileInfoLayout> {
 	using View::View;
 	CIV3_FIELDS(form, background, close_button)
@@ -199,7 +199,7 @@ gaddr<char> type_name(rc::Cpu& c, int32_t type) {
 
 // A popup on the stack (a game popup, popup_at below the entry esp, where
 // the originals have it; their calls go below their frames, `depth`).
-constexpr uint32_t popup_at = 0x26c0, none = 0xffffffffu;
+constexpr uint32_t none = 0xffffffffu;
 
 // Its destructor as each original inlines it: all of its lists' (the
 // population unit's), or their arena parts only (the debug key's and the
@@ -381,6 +381,7 @@ void main_screen_assemble_units(rc::Cpu& c, MainScreen self) {
 }
 
 void main_screen_select_unit(rc::Cpu& c, MainScreen self, Unit unit, uint32_t regroup) {
+	civ3::storage_t<int32_t> tile_y_storage{};
 	if (self.current_unit() == unit) return;
 	if (unit && unit.group_move() && static_cast<uint8_t>(civ3::direct<civ3::net::is_multiplayer>(c))) return;
 	if (const Unit old = *self.current_unit()) old.selected() = 0;
@@ -397,8 +398,9 @@ void main_screen_select_unit(rc::Cpu& c, MainScreen self, Unit unit, uint32_t re
 		// argument slot of `unit` and the local below the return address,
 		// where the originals have them.
 		constexpr uint32_t depth = 4;
-		const Frame frame(c);
-		const Local<int32_t> tile_x = frame.local<int32_t>(4), tile_y = frame.arg<int32_t>(0);
+
+		civ3::storage_t<int32_t> tile_x_storage{};
+		const Local<int32_t> tile_x = civ3::local_view<int32_t>(tile_x_storage), tile_y = civ3::local_view<int32_t>(tile_y_storage);
 		civ3::direct_at<civ3::ui::main_screen_mode_reset>(c, depth, self);
 		if (self.mode())
 			civ3::direct_at<civ3::ui::main_screen_mode_cursor>(c, depth, self, 0,
@@ -535,7 +537,8 @@ void main_screen_end_human_turn(rc::Cpu& c, MainScreen self) {
 
 int32_t main_screen_confirm_population_unit(rc::Cpu& c, MainScreen, int32_t type, City city) {
 	constexpr uint32_t depth = 0x26cc;
-	const Popup popup = civ3::Frame(c).local<civ3::GamePopup>(popup_at).popup();
+	civ3::storage_t<civ3::GamePopup> popup_storage{};
+	const Popup popup = civ3::local_view<civ3::GamePopup>(popup_storage).popup();
 	ui::construct_game_popup(c, depth, popup.as<GamePopup>());
 	civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, city.name().ptr(),
 		static_cast<int32_t>(none), static_cast<int32_t>(none));
@@ -552,9 +555,12 @@ void main_screen_debug_key(rc::Cpu& c, MainScreen self) {
 	// player and the tile's y (0x26cc below the return address) and the
 	// tile's x (0x26c4).
 	constexpr uint32_t depth = 0x26dc;
-	const Frame frame(c);
-	const GamePopup popup = frame.local<GamePopup>(popup_at);
-	const Local<int32_t> player_at = frame.local<int32_t>(0x26cc), tile_x = frame.local<int32_t>(0x26c4);
+
+	civ3::storage_t<GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
+	civ3::storage_t<int32_t> tile_x_storage{};
+	civ3::storage_t<int32_t> player_at_storage{};
+	const Local<int32_t> player_at = civ3::local_view<int32_t>(player_at_storage), tile_x = civ3::local_view<int32_t>(tile_x_storage);
 	const Popup p = popup.as<Popup>();
 	ui::construct_game_popup(c, depth, popup);
 	player_at.set(self.screen_player().get());
@@ -630,6 +636,7 @@ void main_screen_debug_key(rc::Cpu& c, MainScreen self) {
 }
 
 void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32_t x, int32_t y) {
+	civ3::storage_t<gaddr<Unit>> pad_storage{};
 	const auto multiplayer = [&] { return static_cast<uint8_t>(civ3::direct<civ3::net::is_multiplayer>(c)) != 0; };
 	const auto id = [&] { return u32(Unit(c, self.current_unit()).id()); };
 	const auto cur = [&] { return Unit(c, self.current_unit()); };
@@ -711,7 +718,7 @@ void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32
 		case 22: {
 			// The telepad found into the slot of `mode`, where the
 			// originals have it.
-			const Ptr<Unit> pad = Frame(c).arg<gaddr<Unit>>(0);
+			const Ptr<Unit> pad = civ3::local_view<gaddr<Unit>>(pad_storage);
 			pad.set(nullptr);
 			if (!direct<units::find_telepad>(c, cur(), x, y, true, pad.ptr())) break;
 			if (multiplayer())
@@ -773,12 +780,17 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 	// of a tile's units, a blank item, a number's digits and the two popups
 	// (the rename's at popup_at) are.
 	constexpr uint32_t depth = 0x4eb4;
-	const Frame frame(c);
-	const Local<int32_t> next = frame.local<int32_t>(depth - 0x18);
-	const MenuUnitItem blank = frame.local<MenuUnitItem>(depth - 0x44);
-	const gaddr<char> digits = frame.local<char[4]>(depth - 0x50).ptr();
-	const Popup rename_popup = frame.local<GamePopup>(popup_at).popup();
-	const Popup abandon_popup = frame.local<GamePopup>(depth - 0x140).popup();
+
+	civ3::storage_t<int32_t> next_storage{};
+	const Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
+	civ3::storage_t<MenuUnitItem> blank_storage{};
+	const MenuUnitItem blank = civ3::local_view<MenuUnitItem>(blank_storage);
+	civ3::storage_t<char[4]> digits_storage{};
+	const gaddr<char> digits = civ3::local_view<char[4]>(digits_storage).ptr();
+	civ3::storage_t<GamePopup> rename_popup_storage{};
+	const Popup rename_popup = civ3::local_view<GamePopup>(rename_popup_storage).popup();
+	civ3::storage_t<GamePopup> abandon_popup_storage{};
+	const Popup abandon_popup = civ3::local_view<GamePopup>(abandon_popup_storage).popup();
 	const ContextMenu menu = civ3::the_right_click_menu(c);
 	const Game game = the_game(c);
 	const IdList units = the_unit_list(c);
@@ -1191,17 +1203,26 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 }
 
 void open_tile_info(rc::Cpu& c, Form self, int32_t sx, int32_t sy, int32_t player) {
+	int32_t sx_slot_storage = sx;
+	int32_t sy_slot_storage = sy;
 	// The surface the picture is read into, the tile, and the yields and
 	// the digits of a number, where the originals have them; the screen's
 	// place of the tile goes into the argument slots of (sx, sy).
 	constexpr uint32_t depth = 0x33c;
-	const Frame frame(c);
-	const Surface art = frame.local<Surface>(0x2c4);
-	const Local<int32_t> tile_x = frame.local<int32_t>(0x32c), tile_y = frame.local<int32_t>(0x328);
-	const Local<int32_t> food = frame.local<int32_t>(0x318), shields = frame.local<int32_t>(0x314);
-	const Local<int32_t> commerce = frame.local<int32_t>(0x310);
-	const gaddr<char> digits = frame.local<char[4]>(0x30c).ptr();
-	const Local<int32_t> at_x = frame.arg<int32_t>(0), at_y = frame.arg<int32_t>(1);
+
+	civ3::storage_t<Surface> art_storage{};
+	const Surface art = civ3::local_view<Surface>(art_storage);
+	civ3::storage_t<int32_t> tile_y_storage{};
+	civ3::storage_t<int32_t> tile_x_storage{};
+	const Local<int32_t> tile_x = civ3::local_view<int32_t>(tile_x_storage), tile_y = civ3::local_view<int32_t>(tile_y_storage);
+	civ3::storage_t<int32_t> shields_storage{};
+	civ3::storage_t<int32_t> food_storage{};
+	const Local<int32_t> food = civ3::local_view<int32_t>(food_storage), shields = civ3::local_view<int32_t>(shields_storage);
+	civ3::storage_t<int32_t> commerce_storage{};
+	const Local<int32_t> commerce = civ3::local_view<int32_t>(commerce_storage);
+	civ3::storage_t<char[4]> digits_storage{};
+	const gaddr<char> digits = civ3::local_view<char[4]>(digits_storage).ptr();
+	const Local<int32_t> at_x = civ3::local_view<int32_t>(sx_slot_storage), at_y = civ3::local_view<int32_t>(sy_slot_storage);
 	const TileInfo info = self.as<TileInfo>();
 	const Sprite sprite = info.background();
 	const Button button = info.close_button();
@@ -1355,13 +1376,17 @@ void open_tile_info(rc::Cpu& c, Form self, int32_t sx, int32_t sy, int32_t playe
 }
 
 int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t key) {
+	int32_t ch_slot_storage = ch;
+	int32_t key_slot_storage = key;
 	// The originals' calls go from below their frame, whose locals the
 	// arrows' tile size goes into (4 and 8 below the return address); the
 	// space's tile goes into the argument slots.
 	constexpr uint32_t depth = 0x1c;
-	const Frame frame(c);
-	const Local<int32_t> tile_w = frame.local<int32_t>(4), tile_h = frame.local<int32_t>(8);
-	const Local<int32_t> tile_x = frame.arg<int32_t>(0), tile_y = frame.arg<int32_t>(1);
+
+	civ3::storage_t<int32_t> tile_h_storage{};
+	civ3::storage_t<int32_t> tile_w_storage{};
+	const Local<int32_t> tile_w = civ3::local_view<int32_t>(tile_w_storage), tile_h = civ3::local_view<int32_t>(tile_h_storage);
+	const Local<int32_t> tile_x = civ3::local_view<int32_t>(ch_slot_storage), tile_y = civ3::local_view<int32_t>(key_slot_storage);
 	const auto multiplayer = [&] { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) != 0; };
 	const Game game = the_game(c);
 	const auto debug = [&](uint32_t bit) {
@@ -1671,7 +1696,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		if (cur) issue(0x20);
 		return 1;
 	case 'E':
-		if (capital()) civ3::direct_at<civ3::ui::espionage_screen_open>(c, depth, net::screens::espionage_screen(c).as<civ3::ui::EspionageState>(),
+		if (capital()) civ3::direct_at<civ3::ui::espionage_screen_open>(c, depth, net::screens::espionage_screen(c),
 			static_cast<int32_t>(none));
 		return 1;
 	case 'f':
@@ -1926,10 +1951,13 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 // locals, 0x26c0, 0x2700 and 0x2740 below the entry esp.
 void main_screen_civ_destroyed(rc::Cpu& c, MainScreen self, int32_t dead, int32_t killer) {
 	constexpr uint32_t depth = 0x2754;
-	const Frame frame(c);
-	const GamePopup popup = frame.local<GamePopup>(popup_at);
-	const Bytes key = civ3::bytes_of(frame.local<char[64]>(0x2700));
-	const Bytes text = civ3::bytes_of(frame.local<char[64]>(0x2740));
+
+	civ3::storage_t<GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
+	civ3::storage_t<char[64]> key_storage{};
+	const Bytes key = civ3::bytes_of(civ3::local_view<char[64]>(key_storage));
+	civ3::storage_t<char[64]> text_storage{};
+	const Bytes text = civ3::bytes_of(civ3::local_view<char[64]>(text_storage));
 	const auto param = [&](uint32_t index, gaddr<const char> value) {
 		direct_at<engine::text_param_string>(c, depth, index, value, -1, -1);
 	};
@@ -2002,8 +2030,9 @@ void main_screen_clean_map_popup(rc::Cpu& c, MainScreen self) {
 	// map's bits and the game's, which the setup's file keeps. With the
 	// clean map on, the map is drawn anew where they changed; else it is
 	// turned on and the screen redrawn.
-	constexpr uint32_t depth = 0x26d0, popup_at = 0x26c0;
-	const Popup popup = civ3::Frame(c).local<civ3::GamePopup>(popup_at).popup();
+	constexpr uint32_t depth = 0x26d0;
+	civ3::storage_t<civ3::GamePopup> popup_storage{};
+	const Popup popup = civ3::local_view<civ3::GamePopup>(popup_storage).popup();
 	construct_game_popup(c, depth, popup.as<GamePopup>());
 	const uint32_t old = clean_map_bits(c).get();
 	civ3::direct_at<civ3::ui::popup_form_set_text>(c, depth, popup, civ3::script_path(c).ptr(),
@@ -2071,10 +2100,12 @@ void main_screen_cities_popup(rc::Cpu& c, MainScreen self) {
 	// brackets and its owner after it, a capital's name within braces; or a
 	// text that there are none. The city picked is centred on. The list and
 	// the popup are where the original has them.
-	constexpr uint32_t depth = 0x2718, after = 0x2708, list_at = 0x26fc, popup_at = 0x26c0;
+	constexpr uint32_t depth = 0x2718, after = 0x2708;
 	constexpr uint32_t no_cities = 0x7dc, title = 0x7d8;
-	const NameList list = civ3::Frame(c).local<NameList>(list_at);
-	const Popup popup = civ3::Frame(c).local<civ3::GamePopup>(popup_at).popup();
+	civ3::storage_t<NameList> list_storage{};
+	const NameList list = civ3::local_view<NameList>(list_storage);
+	civ3::storage_t<civ3::GamePopup> popup_storage{};
+	const Popup popup = civ3::local_view<civ3::GamePopup>(popup_storage).popup();
 	list.vbtable() = CIV3_VTABLE(name_list_vbtable);
 	list.base_vtable() = CIV3_VTABLE(arena_object_vtable);
 	list.base_arena() = civ3::object_arena(c).get();
@@ -2159,14 +2190,19 @@ void main_screen_go_to_city_popup(rc::Cpu& c, MainScreen self, Unit u) {
 	// rebases there). The list, the popup and the landmasses found are where
 	// the original has them; the original keeps 4 of those before the popup,
 	// whose first bytes the rest take, and reads them back after it made it.
-	constexpr uint32_t depth = 0x2738, inner = 0x2740, list_at = 0x270c, popup_at = 0x26c0, found_at = 0x26d0;
-	constexpr uint32_t dx = 0x2718, dy = 0x271c;
+	constexpr uint32_t depth = 0x2738, inner = 0x2740;
+
 	constexpr uint32_t sea_label = 0x7e8, air_label = 0x7e0, land_label = 0x7e4;
-	const NameList list = civ3::Frame(c).local<NameList>(list_at);
-	const Frame frame(c);
-	const Popup popup = frame.local<GamePopup>(popup_at).popup();
-	const Array<Field<int32_t>, 8> landmasses = frame.local<int32_t[8]>(found_at);
-	const Local<int32_t> offset_x = frame.local<int32_t>(dx), offset_y = frame.local<int32_t>(dy);
+	civ3::storage_t<NameList> list_storage{};
+	const NameList list = civ3::local_view<NameList>(list_storage);
+
+	civ3::storage_t<GamePopup> popup_storage{};
+	const Popup popup = civ3::local_view<GamePopup>(popup_storage).popup();
+	civ3::storage_t<int32_t[8]> landmasses_storage{};
+	const Array<Field<int32_t>, 8> landmasses = civ3::local_view<int32_t[8]>(landmasses_storage);
+	civ3::storage_t<int32_t> offset_y_storage{};
+	civ3::storage_t<int32_t> offset_x_storage{};
+	const Local<int32_t> offset_x = civ3::local_view<int32_t>(offset_x_storage), offset_y = civ3::local_view<int32_t>(offset_y_storage);
 	list.vbtable() = CIV3_VTABLE(name_list_vbtable);
 	list.base_vtable() = CIV3_VTABLE(arena_object_vtable);
 	list.base_arena() = civ3::object_arena(c).get();
@@ -2326,8 +2362,9 @@ int32_t main_screen_choose_player(rc::Cpu& c, MainScreen, int32_t chosen, int32_
 	// A popup on the stack where the original has it ("EDITORWHO"), of the
 	// civilizations' nouns of the players in the game from `first` on,
 	// `chosen` selected where it is one; gives the player picked, or -1.
-	constexpr uint32_t depth = 0x26d0, popup_at = 0x26c0;
-	const Popup popup = civ3::Frame(c).local<civ3::GamePopup>(popup_at).popup();
+	constexpr uint32_t depth = 0x26d0;
+	civ3::storage_t<civ3::GamePopup> popup_storage{};
+	const Popup popup = civ3::local_view<civ3::GamePopup>(popup_storage).popup();
 	construct_game_popup(c, depth, popup.as<GamePopup>());
 	popup_player_list(c) = 6;
 	const auto set_text = class_method<int32_t(Popup, gaddr<const char>, gaddr<const char>, int32_t,

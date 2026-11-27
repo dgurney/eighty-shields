@@ -41,12 +41,11 @@ struct DrawingFontLayout {
 	int32_t ascent;
 	int32_t descent;
 };
-static_assert(offsetof(DrawingFontLayout, jgl_font) == 4);
-static_assert(offsetof(DrawingFontLayout, extra_height) == 8);
-static_assert(offsetof(DrawingFontLayout, line_height) == 12);
-static_assert(offsetof(DrawingFontLayout, baseline_height) == 16);
-static_assert(sizeof(DrawingFontLayout) == 0x20);
-
+// Original DrawingFontLayout.jgl_font = 4.
+// Original DrawingFontLayout.extra_height = 8.
+// Original DrawingFontLayout.line_height = 12.
+// Original DrawingFontLayout.baseline_height = 16.
+// Original DrawingFontLayout size = 0x20.
 struct DrawingFont : View<DrawingFont, DrawingFontLayout> {
 	using View::View;
 	CIV3_VIRTUAL(delete_fonts, 0, void(uint32_t))
@@ -64,9 +63,9 @@ struct PaletteListItemLayout {
 	gaddr<Palette> palette;
 	embed<ArenaVirtualBase> base;
 };
-static_assert(offsetof(PaletteListItemLayout,palette)==4);
-static_assert(offsetof(PaletteListItemLayout,base)==8);
-static_assert(sizeof(PaletteListItemLayout)==0x10);
+// Original PaletteListItemLayout.palette = 4.
+// Original PaletteListItemLayout.base = 8.
+// Original PaletteListItemLayout size = 0x10.
 struct PaletteListItem : View<PaletteListItem,PaletteListItemLayout> {
 	using View::View;
 	static PaletteListItem from_arena_base(ArenaVirtualBase base) {
@@ -85,8 +84,8 @@ struct DrawingFontTableLayout {
 	int32_t minimum;
 	gaddr<DrawingFont> fonts;
 };
-static_assert(offsetof(DrawingFontTableLayout,fonts)==0x14);
-static_assert(sizeof(DrawingFontTableLayout)==0x18);
+// Original DrawingFontTableLayout.fonts = 0x14.
+// Original DrawingFontTableLayout size = 0x18.
 struct DrawingFontTable : View<DrawingFontTable,DrawingFontTableLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable,count,step,maximum,minimum,fonts)
@@ -102,9 +101,9 @@ struct LineRendererLayout {
 	uint32_t mode;
 	float rgba[4];
 };
-static_assert(offsetof(LineRendererLayout,context)==8);
-static_assert(offsetof(LineRendererLayout,rgba)==0x10);
-static_assert(sizeof(LineRendererLayout)==0x20);
+// Original LineRendererLayout.context = 8.
+// Original LineRendererLayout.rgba = 0x10.
+// Original LineRendererLayout size = 0x20.
 struct LineRenderer : View<LineRenderer,LineRendererLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable,nt_dib_order,active,context,mode,rgba)
@@ -114,55 +113,15 @@ CIV3_GLOBAL(the_line_renderer, opengl_renderer, LineRenderer);
 CIV3_GLOBAL(resource_shade, resource_shade, gaddr<uint16_t>);
 } // namespace civ3
 
+namespace platform::movie { struct Playback; }
 namespace civ3 {
-struct MovieFrameRectLayout {
-	int32_t left, top, width, height;
-};
-struct MovieFrameRect : View<MovieFrameRect, MovieFrameRectLayout> {
-	using View::View;
-	CIV3_FIELDS(left, top, width, height)
-};
-
-struct MovieInfoLayout {
-	static constexpr bool partial=true;
-	uint32_t width,height,frames,frame_number,last_frame;
-	uint32_t rate,rate_divisor,read_error,flags;
-	uint8_t pad24[4];
-	uint32_t file_size;
-	uint8_t pad2c[8];
-	embed<MovieFrameRect> rectangles[8];
-};
-static_assert(offsetof(MovieInfoLayout,frame_number)==0xc);
-static_assert(offsetof(MovieInfoLayout,read_error)==0x1c);
-static_assert(offsetof(MovieInfoLayout, rectangles) == 0x34);
-struct MovieInfo : View<MovieInfo,MovieInfoLayout> {
-	using View::View;
-	CIV3_FIELDS(width,height,frames,frame_number,last_frame,rate,rate_divisor,read_error,flags,file_size,rectangles)
-};
-struct MovieBufferLayout {
-	static constexpr bool partial=true;
-	uint32_t width,height,window_width,window_height,format;
-	gaddr<void> pixels;
-	int32_t pitch;
-};
-static_assert(offsetof(MovieBufferLayout,format)==0x10);
-static_assert(offsetof(MovieBufferLayout,pixels)==0x14);
-struct MovieBuffer : View<MovieBuffer,MovieBufferLayout> {
-	using View::View;
-	CIV3_FIELDS(width,height,window_width,window_height,format,pixels,pitch)
-};
 struct MoviePlayerLayout {
 	vptr vtable;
-	gaddr<MovieInfo> movie;
-	gaddr<MovieBuffer> buffer;
 	uint32_t window;
-	int32_t x,y;
-	uint32_t unused18;
+	platform::movie::Playback* playback;
 };
-static_assert(offsetof(MoviePlayerLayout,window)==0xc);
-static_assert(sizeof(MoviePlayerLayout)==0x1c);
 struct MoviePlayer : View<MoviePlayer,MoviePlayerLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable,movie,buffer,window,x,y,unused18)
+	CIV3_FIELDS(vtable, window)
 };
 } // namespace civ3

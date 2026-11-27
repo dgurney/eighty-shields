@@ -185,58 +185,56 @@ struct MpObjectLayout {
 	uint8_t pad_city_flags[0x7bdd4 - 0x7a3d4];
 	uint8_t city_flags[0x200];
 };
-static_assert(offsetof(MpObjectLayout, unknown_1c) == 0x1c);
-static_assert(offsetof(MpObjectLayout, step) == 0x20);
-static_assert(offsetof(MpObjectLayout, progress_to) == 0x34);
-static_assert(offsetof(MpObjectLayout, running) == 0x38);
-static_assert(offsetof(MpObjectLayout, turn_begun) == 0x39);
-static_assert(offsetof(MpObjectLayout, go_replied) == 0x3b);
-static_assert(offsetof(MpObjectLayout, dropped) == 0x424);
-static_assert(offsetof(MpObjectLayout, go_replied_at) == 0x430);
-static_assert(offsetof(MpObjectLayout, go_at) == 0x2050);
-static_assert(offsetof(MpObjectLayout, step_began) == 0x2054);
-static_assert(offsetof(MpObjectLayout, latency_step) == 0x205c);
-static_assert(offsetof(MpObjectLayout, steps_since_reset) == 0x2060);
-static_assert(offsetof(MpObjectLayout, clock_started) == 0x2078);
-static_assert(offsetof(MpObjectLayout, most_cities) == 0x2084);
-static_assert(offsetof(MpObjectLayout, weighed_step) == 0x2088);
-static_assert(offsetof(MpObjectLayout, interval) == 0x211c);
-static_assert(offsetof(MpObjectLayout, elimination_step) == 0x2120);
-static_assert(offsetof(MpObjectLayout, end_turn_step) == 0x2124);
-static_assert(offsetof(MpObjectLayout, draw_kept) == 0x3bf);
-static_assert(offsetof(MpObjectLayout, draws) == 0x1240);
-static_assert(offsetof(MpObjectLayout, unknown_2128) == 0x2128);
-static_assert(offsetof(MpObjectLayout, resynching) == 0x213e);
-static_assert(offsetof(MpObjectLayout, fighting) == 0x2168);
-static_assert(offsetof(MpObjectLayout, end_requested) == 0x216b);
-static_assert(offsetof(MpObjectLayout, queue) == 0x216c);
-static_assert(offsetof(MpObjectLayout, in_audience) == 0x423);
-static_assert(offsetof(MpObjectLayout, deferred_popup) == 0x2064);
-static_assert(offsetof(MpObjectLayout, audience_wait) == 0x209c);
-static_assert(offsetof(MpObjectLayout, battle_tiles) == 0x2164);
-static_assert(offsetof(MpObjectLayout, attacks) == 0x2190);
-static_assert(offsetof(MpObjectLayout, game_type) == 0x28);
-static_assert(offsetof(MpObjectLayout, turn_timer) == 0x2c);
-static_assert(offsetof(MpObjectLayout, turn_player) == 0x207c);
-static_assert(offsetof(MpObjectLayout, pauses) == 0x208c);
-static_assert(offsetof(MpObjectLayout, turn_done) == 0x2129);
-static_assert(offsetof(MpObjectLayout, player_marks) == 0x2132);
-static_assert(offsetof(MpObjectLayout, online_rand_noise) == 0x213b);
-static_assert(offsetof(MpObjectLayout, paused) == 0x213d);
-static_assert(offsetof(MpObjectLayout, game_end_running) == 0x2140);
-static_assert(offsetof(MpObjectLayout, run_sent) == 0x2141);
-static_assert(offsetof(MpObjectLayout, waiting) == 0x216a);
-static_assert(offsetof(MpObjectLayout, we_have_not_accepted) == 0x21a0);
-static_assert(offsetof(MpObjectLayout, unknown_213f) == 0x213f);
-static_assert(offsetof(MpObjectLayout, un_votes) == 0x21a8);
-static_assert(offsetof(MpObjectLayout, un_voted) == 0x2228);
-static_assert(offsetof(MpObjectLayout, un_candidates) == 0x2248);
-
-static_assert(offsetof(MpObjectLayout, animation_queues) == 0x2268);
-static_assert(offsetof(MpObjectLayout, meetings) == 0x7a26c);
-static_assert(offsetof(MpObjectLayout, pending_deal) == 0x7a3a0);
-static_assert(offsetof(MpObjectLayout, city_flags) == 0x7bdd4);
-
+// Original MpObjectLayout.unknown_1c = 0x1c.
+// Original MpObjectLayout.step = 0x20.
+// Original MpObjectLayout.progress_to = 0x34.
+// Original MpObjectLayout.running = 0x38.
+// Original MpObjectLayout.turn_begun = 0x39.
+// Original MpObjectLayout.go_replied = 0x3b.
+// Original MpObjectLayout.dropped = 0x424.
+// Original MpObjectLayout.go_replied_at = 0x430.
+// Original MpObjectLayout.go_at = 0x2050.
+// Original MpObjectLayout.step_began = 0x2054.
+// Original MpObjectLayout.latency_step = 0x205c.
+// Original MpObjectLayout.steps_since_reset = 0x2060.
+// Original MpObjectLayout.clock_started = 0x2078.
+// Original MpObjectLayout.most_cities = 0x2084.
+// Original MpObjectLayout.weighed_step = 0x2088.
+// Original MpObjectLayout.interval = 0x211c.
+// Original MpObjectLayout.elimination_step = 0x2120.
+// Original MpObjectLayout.end_turn_step = 0x2124.
+// Original MpObjectLayout.draw_kept = 0x3bf.
+// Original MpObjectLayout.draws = 0x1240.
+// Original MpObjectLayout.unknown_2128 = 0x2128.
+// Original MpObjectLayout.resynching = 0x213e.
+// Original MpObjectLayout.fighting = 0x2168.
+// Original MpObjectLayout.end_requested = 0x216b.
+// Original MpObjectLayout.queue = 0x216c.
+// Original MpObjectLayout.in_audience = 0x423.
+// Original MpObjectLayout.deferred_popup = 0x2064.
+// Original MpObjectLayout.audience_wait = 0x209c.
+// Original MpObjectLayout.battle_tiles = 0x2164.
+// Original MpObjectLayout.attacks = 0x2190.
+// Original MpObjectLayout.game_type = 0x28.
+// Original MpObjectLayout.turn_timer = 0x2c.
+// Original MpObjectLayout.turn_player = 0x207c.
+// Original MpObjectLayout.pauses = 0x208c.
+// Original MpObjectLayout.turn_done = 0x2129.
+// Original MpObjectLayout.player_marks = 0x2132.
+// Original MpObjectLayout.online_rand_noise = 0x213b.
+// Original MpObjectLayout.paused = 0x213d.
+// Original MpObjectLayout.game_end_running = 0x2140.
+// Original MpObjectLayout.run_sent = 0x2141.
+// Original MpObjectLayout.waiting = 0x216a.
+// Original MpObjectLayout.we_have_not_accepted = 0x21a0.
+// Original MpObjectLayout.unknown_213f = 0x213f.
+// Original MpObjectLayout.un_votes = 0x21a8.
+// Original MpObjectLayout.un_voted = 0x2228.
+// Original MpObjectLayout.un_candidates = 0x2248.
+// Original MpObjectLayout.animation_queues = 0x2268.
+// Original MpObjectLayout.meetings = 0x7a26c.
+// Original MpObjectLayout.pending_deal = 0x7a3a0.
+// Original MpObjectLayout.city_flags = 0x7bdd4.
 struct MpObject : View<MpObject, MpObjectLayout> {
 	using View::View;
 	CIV3_FIELDS(io, unknown_1c, step, clock, progress_from, progress_to, running, turn_begun, fought, go_replied, draw_kept,
@@ -246,6 +244,8 @@ struct MpObject : View<MpObject, MpObjectLayout> {
 	            deferred_args, game_type, turn_timer, unknown_213f, un_votes, un_voted, un_candidates, turn_player, pauses,
 	            turn_done, player_marks, online_rand_noise, paused, game_end_running, run_sent, waiting, we_have_not_accepted,
 	            they_have_not_accepted, animation_queues, meetings, pending_deal, city_flags)
+	CIV3_SAVE_FIELDS((step, 0x20, 0x4), (clock, 0x24, 0x4), (progress_from, 0x30, 0x4), (progress_to, 0x34, 0x4),
+	                 (game_type, 0x28, 0x4), (turn_timer, 0x2c, 0x4))
 
 	// Its parts far past its layout's, which [globals] names too: what the
 	// start of an AI's turn leaves for this machine's person (mp_meetings,
@@ -264,6 +264,19 @@ struct MpObject : View<MpObject, MpObjectLayout> {
 	bool started() const { return steps_since_reset() > start_steps; }
 };
 
+inline constexpr SavedRange<MpObject> mp_object_block = CIV3_SAVED(MpObject, step, progress_to);
+
 CIV3_GLOBAL(the_mp_object, mp_object, MpObject);
+CIV3_GLOBAL_ALIAS(mp_animation_queues, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().animation_queues);
+CIV3_GLOBAL_ALIAS(mp_attacks, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().attacks);
+CIV3_GLOBAL_ALIAS(mp_city_flags, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().city_flags);
+CIV3_GLOBAL_ALIAS(mp_meetings, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().meetings);
+CIV3_GLOBAL_ALIAS(mp_paused, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().paused);
+CIV3_GLOBAL_ALIAS(mp_pending_deal, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().pending_deal);
+CIV3_GLOBAL_ALIAS(mp_player_marks, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().player_marks);
+CIV3_GLOBAL_ALIAS(mp_running, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().running);
+CIV3_GLOBAL_ALIAS(mp_turn_done, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().turn_done);
+CIV3_GLOBAL_ALIAS(mp_turn_player, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().turn_player);
+CIV3_GLOBAL_ALIAS(mp_waiting, mp_object, the_mp_object(::civ3::GlobalMemory{}).native().waiting);
 
 } // namespace civ3

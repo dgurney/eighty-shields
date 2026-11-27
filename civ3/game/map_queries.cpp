@@ -51,7 +51,9 @@ struct Place {
 
 // The n-th neighbour's offset.
 Place offset_of(Cpu& c, int32_t n) {
-	const gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(4).ptr(), dy = civ3::Frame(c).local<int32_t>(8).ptr();
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, dx, dy);
 	return {civ3::deref(c, dx).get(), civ3::deref(c, dy).get()};
 }
@@ -280,8 +282,10 @@ int32_t colony_block_at(Cpu& c, Map map, int32_t x, int32_t y, int32_t player, u
 // and the TERR record into the slot below the entry esp, as the original
 // keeps them.
 int32_t colony_block(Cpu& c, Map map, Tile t, int32_t, bool colonies) {
-	civ3::proxy_t<gaddr<void>> good_at = civ3::Frame(c).arg<gaddr<void>>(0);
-	civ3::proxy_t<gaddr<void>> terrain_at = civ3::Frame(c).local<gaddr<void>>(4);
+	civ3::storage_t<gaddr<void>> good_at_storage{};
+	civ3::proxy_t<gaddr<void>> good_at = civ3::local_view<gaddr<void>>(good_at_storage);
+	civ3::storage_t<gaddr<void>> terrain_at_storage{};
+	civ3::proxy_t<gaddr<void>> terrain_at = civ3::local_view<gaddr<void>>(terrain_at_storage);
 	constexpr uint32_t below = 8;
 	const int32_t resource = static_cast<int32_t>(t.get_resource_at(c, below));
 	map.scenario_record_at(c, below, biq::Resource::tag, resource, good_at.ptr());
@@ -396,10 +400,11 @@ template <class Visit> void walk_units(Cpu& c, int32_t x, int32_t y, gaddr<int32
 // counts as the barbarians' (0), and the barbarians' only where no other's is
 // there; -1 for none or off the map.
 int32_t military_owner_at(Cpu& c, int32_t x, int32_t y, int32_t player, bool by_sight) {
+	int32_t x_slot_storage = x;
 	const Map map = the_map(c);
 	if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) return -1;
 	int32_t owner = -1;
-	walk_units(c, x, y, Frame(c).arg<int32_t>(0).ptr(), [&](const Unit& u) {
+	walk_units(c, x, y, civ3::local_view<int32_t>(x_slot_storage).ptr(), [&](const Unit& u) {
 		// The type's bombardment is asked before and after a nuclear
 		// weapon's ability, a cruise missile's or not.
 		const auto bombards = [&](bool missile) {

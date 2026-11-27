@@ -3,7 +3,9 @@
 // deterministic replay, where the message pump advances them.
 #pragma once
 
-#include "rc/guest.h"
+#include "platform/clock.h"
+
+namespace rc { struct Cpu; }
 
 // The holder of the proofs that a spin of the original may be waited out
 // (Spin), which the recompiler writes into civ3_names.h. jgl.dll's code has
@@ -16,9 +18,9 @@ struct Proven;
 namespace platform::timer {
 
 uint32_t ticks(rc::Cpu& c);
-uint32_t frequency(rc::Cpu& c, uint32_t dest);
-uint32_t counter(rc::Cpu& c, uint32_t dest);
-void local_time(rc::Cpu& c, uint32_t dest);
+int64_t frequency(rc::Cpu& c);
+int64_t counter(rc::Cpu& c);
+clock::Calendar local_time(rc::Cpu& c);
 // The original's Sleep, nothing else: a wait that the original does not make
 // is wait_until's.
 void sleep(rc::Cpu& c, uint32_t ms);
@@ -51,11 +53,15 @@ private:
 // condition's. CIV3R_WAITS=spin makes it return at once, the original's spin.
 void wait_until(rc::Cpu& c, Spin spin, uint32_t due);
 
-uint32_t start_message(rc::Cpu& c, uint32_t window, uint32_t id, uint32_t interval, uint32_t callback);
+struct Callback {
+	void (*tick)(rc::Cpu&, uint32_t id, void* user) = nullptr;
+	void* user = nullptr;
+};
+uint32_t start_message(rc::Cpu& c, uint32_t window, uint32_t interval, Callback callback);
 bool cancel_message(rc::Cpu& c, uint32_t window, uint32_t id);
-uint32_t start_callback(rc::Cpu& c, uint32_t interval, uint32_t resolution, uint32_t callback,
-	                   uint32_t user, bool periodic);
+uint32_t start_callback(rc::Cpu& c, uint32_t interval, uint32_t resolution, Callback callback, bool periodic);
 uint32_t cancel_callback(rc::Cpu& c, uint32_t id);
+bool post_tick(rc::Cpu& c, uint32_t window, void* timer_object);
 bool post(rc::Cpu& c, uint32_t window, uint32_t message, uint32_t wparam, uint32_t lparam);
 
 } // namespace platform::timer

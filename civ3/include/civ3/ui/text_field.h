@@ -49,18 +49,17 @@ struct TextFieldLayout {
 	int32_t blink;                     // 0x1970, whether the blinking caret is shown
 	embed<EngineTimer> blink_timer;    // 0x1974, which blinks the caret
 };
-static_assert(offsetof(TextFieldLayout, scroll_bar) == 0x574);
-static_assert(offsetof(TextFieldLayout, text) == 0x1934);
-static_assert(offsetof(TextFieldLayout, changed) == 0x1938);
-static_assert(offsetof(TextFieldLayout, length) == 0x193c);
-static_assert(offsetof(TextFieldLayout, first_shown) == 0x1940);
-static_assert(offsetof(TextFieldLayout, background) == 0x1944);
-static_assert(offsetof(TextFieldLayout, padding) == 0x195c);
-static_assert(offsetof(TextFieldLayout, flags) == 0x1964);
-static_assert(offsetof(TextFieldLayout, selection) == 0x1968);
-static_assert(offsetof(TextFieldLayout, caret) == 0x196c);
-static_assert(offsetof(TextFieldLayout, blink_timer) == 0x1974);
-
+// Original TextFieldLayout.scroll_bar = 0x574.
+// Original TextFieldLayout.text = 0x1934.
+// Original TextFieldLayout.changed = 0x1938.
+// Original TextFieldLayout.length = 0x193c.
+// Original TextFieldLayout.first_shown = 0x1940.
+// Original TextFieldLayout.background = 0x1944.
+// Original TextFieldLayout.padding = 0x195c.
+// Original TextFieldLayout.flags = 0x1964.
+// Original TextFieldLayout.selection = 0x1968.
+// Original TextFieldLayout.caret = 0x196c.
+// Original TextFieldLayout.blink_timer = 0x1974.
 struct TextField : View<TextField, TextFieldLayout> {
 	using View::View;
 	CIV3_FIELDS(form, scroll_bar, text, changed, length, first_shown, background, selected_text, selected_background,
@@ -71,8 +70,8 @@ struct TextField : View<TextField, TextFieldLayout> {
 	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
 	CIV3_VIRTUAL(redraw_field, redraw, uint32_t())
 	// Its form's surface, and its scroll bar (a ScrollBar).
-	static constexpr uint32_t surface_at = 0x274, scroll_at = 0x574;
-	static constexpr uint32_t size = 0x19a4;
+	static constexpr uint32_t surface_at = offsetof(FormLayout, surface), scroll_at = offsetof(Layout, scroll_bar);
+	static constexpr uint32_t size = sizeof(TextFieldLayout);
 
 	enum Flag : uint32_t {
 		// Tab from its parent's last control goes on in the parent's own

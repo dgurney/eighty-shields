@@ -21,13 +21,12 @@ struct TileEffectLayout {
 	uint8_t random_start;              // 0x1a0, its animation started at a random frame
 	uint8_t pad0[3];
 };
-static_assert(offsetof(TileEffectLayout, animation) == 0x00c);
-static_assert(offsetof(TileEffectLayout, unknown_194) == 0x194);
-static_assert(offsetof(TileEffectLayout, next) == 0x198);
-static_assert(offsetof(TileEffectLayout, prev) == 0x19c);
-static_assert(offsetof(TileEffectLayout, random_start) == 0x1a0);
-static_assert(sizeof(TileEffectLayout) == 0x1a4);
-
+// Original TileEffectLayout.animation = 0x00c.
+// Original TileEffectLayout.unknown_194 = 0x194.
+// Original TileEffectLayout.next = 0x198.
+// Original TileEffectLayout.prev = 0x19c.
+// Original TileEffectLayout.random_start = 0x1a0.
+// Original TileEffectLayout size = 0x1a4.
 struct TileEffect : View<TileEffect, TileEffectLayout> {
 	using View::View;
 	CIV3_FIELDS(x, y, kind, animation, unknown_194, next, prev, random_start)

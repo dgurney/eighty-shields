@@ -112,9 +112,12 @@ void pointer_event(rc::Cpu& c, PointerWindow window, uint32_t x, uint32_t y, uin
 		return;
 	}
 	constexpr uint32_t depth = 24;
-	const Frame frame(c);
-	const UiRect rectangle = frame.local<UiRect>(16);
-	const Local<uint32_t> id = frame.local<uint32_t>(24), detail = frame.local<uint32_t>(20);
+
+	civ3::storage_t<UiRect> rectangle_storage{};
+	const UiRect rectangle = civ3::local_view<UiRect>(rectangle_storage);
+	civ3::storage_t<uint32_t> detail_storage{};
+	civ3::storage_t<uint32_t> id_storage{};
+	const Local<uint32_t> id = civ3::local_view<uint32_t>(id_storage), detail = civ3::local_view<uint32_t>(detail_storage);
 	const int32_t hit = direct_at<civ3::ui::region_map_at_rect>(c, depth, window.regions(), static_cast<int32_t>(x),
 	                                                           static_cast<int32_t>(y), id.ptr(), detail.ptr(), rectangle);
 	bool handled = false;

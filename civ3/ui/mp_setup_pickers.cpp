@@ -85,13 +85,20 @@ int32_t local_slot(rc::Cpu& c, uint32_t depth) {
 } // namespace
 
 void mp_session_name_leader(rc::Cpu& c, MpSession self, int32_t k) {
+	uint8_t name_at_storage[32]{};
+	uint8_t title_at_storage[24]{};
+	uint8_t formal_at_storage[40]{};
+	uint8_t noun_at_storage[40]{};
+	uint8_t adjective_at_storage[40]{};
+	uint8_t renamed_at_storage[0x104]{};
+	uint8_t old_at_storage[0x104]{};
 	// The names' texts where the original's frame has them, which the
 	// popup's fields start from, the renamed name and the name as it was;
 	// the calls go below them.
 	constexpr uint32_t depth = 0x2e0;
-	const gaddr<uint8_t> name_at = Frame(c).local<uint8_t>(0x2b8).ptr(), title_at = Frame(c).local<uint8_t>(0x298).ptr(), formal_at = Frame(c).local<uint8_t>(0x280).ptr(), noun_at = Frame(c).local<uint8_t>(0x258).ptr(),
-	               adjective_at = Frame(c).local<uint8_t>(0x230).ptr(), renamed_at = Frame(c).local<uint8_t>(0x200).ptr(), old_at = Frame(c).local<uint8_t>(0x100).ptr();
-	if (self.unknown_ccc()) return;
+	const gaddr<uint8_t> name_at = civ3::local_view<uint8_t[32]>(name_at_storage).ptr(), title_at = civ3::local_view<uint8_t[24]>(title_at_storage).ptr(), formal_at = civ3::local_view<uint8_t[40]>(formal_at_storage).ptr(), noun_at = civ3::local_view<uint8_t[40]>(noun_at_storage).ptr(),
+	               adjective_at = civ3::local_view<uint8_t[40]>(adjective_at_storage).ptr(), renamed_at = civ3::local_view<uint8_t[0x104]>(renamed_at_storage).ptr(), old_at = civ3::local_view<uint8_t[0x104]>(old_at_storage).ptr();
+	if (self.from_save()) return;
 	const mp_player::Record r = mp_player::record(c, k);
 	const auto local = [&] { return mp_player::record(c, local_slot(c, depth)); };
 	const auto label = [&](uint32_t offset) {
@@ -195,16 +202,17 @@ void mp_session_name_leader(rc::Cpu& c, MpSession self, int32_t k) {
 		}
 		if (!named) continue;
 		civ3::direct_at<civ3::net::set_player_name>(c, depth, r.name().ptr());
-		self.unknown_73f58()[u32(k)] = 1;
+		self.owes_record()[u32(k)] = 1;
 		return;
 	}
 }
 
 void mp_setup_slot_open(rc::Cpu& c, MpSetupSlot self) {
+	uint8_t text_storage[0x104]{};
 	// The text of a civilization's choice, where the original's frame has
 	// it; the calls go below it.
 	constexpr uint32_t depth = 0x124;
-	const gaddr<char> text = Frame(c).local<uint8_t>(0x100).ptr().as<char>();
+	const gaddr<char> text = civ3::local_view<uint8_t[0x104]>(text_storage).ptr().as<char>();
 	const MpSession screen = the_mp_session(c);
 	for (uint32_t k = 0; k < 11; ++k) civ3::direct_at<civ3::ui::picker_close>(c, depth,
 		screen.settings()[k].as<civ3::Picker>());
@@ -293,20 +301,22 @@ void mp_setup_slot_open(rc::Cpu& c, MpSetupSlot self) {
 // Its frame: the choices and the log's line, whose addresses its callees
 // take.
 uint8_t mp_session_load_scenario(rc::Cpu& c, MpSession self, gaddr<const char> path) {
-	constexpr uint32_t load_depth = 0x124, depth = 0x12c, choices_at = 0x118, line_at = 0x104;
-	const Array<Field<int32_t>, 5> choices = Frame(c).local<int32_t[5]>(choices_at);
+	constexpr uint32_t load_depth = 0x124, depth = 0x12c;
+	civ3::storage_t<int32_t[5]> choices_storage{};
+	const Array<Field<int32_t>, 5> choices = civ3::local_view<int32_t[5]>(choices_storage);
 	for (uint32_t k = 0; k < choices.count; ++k) choices[k] = -1;
 	const uint32_t failed = static_cast<uint32_t>(civ3::direct_at<civ3::scenario::load>(c, load_depth,
 		civ3::the_scenario(c), path, nullptr, choices.ptr().as<const uint32_t>(), 1));
 	if (failed) return 0;
 	for (uint32_t k = 2; k <= mp_player::machines; ++k) {
 		if (mp_player::record(c, k).kind() != mp_player::remote) continue;
-		if (!self.unknown_73f6c()[k]) self.unknown_62113()[k] = 1;
+		if (!self.joined()[k]) self.owes_scenario()[k] = 1;
 		else direct_at<net::send_scenario_file>(c, depth, self.as<civ3::net::MpSession>(), static_cast<int32_t>(k));
 	}
 	const gaddr<char> label = civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
 		civ3::the_text_buffer(c), civ3::text_labels(c)[(labels::scenario) / 4].get());
-	const gaddr<char> line = Frame(c).local<char[260]>(line_at).ptr();
+	civ3::storage_t<char[260]> line_storage{};
+	const gaddr<char> line = civ3::local_view<char[260]>(line_storage).ptr();
 	::civ3::Bytes(c, line).strcpy(::civ3::Bytes(c, label));
 	::civ3::Bytes(c, line).strcat(::civ3::Bytes(c, ::civ3::source_literals::str_colon_space.ptr()));
 	::civ3::Bytes(c, line).strcat(civ3::bytes_of(civ3::the_scenario(c).file()));
@@ -385,7 +395,7 @@ void mp_session_settings_changed(rc::Cpu& c, MpSession self, int32_t id) {
 			game.game_type() = chosen(MpSetupSlot::game_type);
 			direct<net::session_make_speed_picker>(c, self.as<civ3::net::MpSession>());
 			const int32_t type = game.game_type();
-			if ((type == 3 || type == 4) && self.unknown_ccc()) {
+			if ((type == 3 || type == 4) && self.from_save()) {
 				direct<mp_session_take_loaded_players>(c, self);
 			} else {
 				// Every machine's slot its host's, and a person's slot the
@@ -396,7 +406,7 @@ void mp_session_settings_changed(rc::Cpu& c, MpSession self, int32_t id) {
 					const mp_player::Record r = mp_player::record(c, k);
 					if (r.kind() != mp_player::person) continue;
 					r.kind() = r.id() ? mp_player::remote : mp_player::ai;
-					self.unknown_73f58()[u32(k)] = 1;
+					self.owes_record()[u32(k)] = 1;
 				}
 			}
 			direct<mp_session_fill_players>(c, self, 1);
@@ -434,7 +444,7 @@ void mp_session_settings_changed(rc::Cpu& c, MpSession self, int32_t id) {
 		if (civ != mp_player::record(c, local_slot(c, 0)).civ()) {
 			const int32_t chosen_civ = self.civs()[u32(local_slot(c, 0) - 1)].picker().chosen();
 			mp_player::record(c, local_slot(c, 0)).civ() = chosen_civ;
-			self.unknown_73f58()[u32(local_slot(c, 0))] = 1;
+			self.owes_record()[u32(local_slot(c, 0))] = 1;
 			self.redraw() = 1;
 		}
 	}
@@ -456,7 +466,7 @@ void mp_session_settings_changed(rc::Cpu& c, MpSession self, int32_t id) {
 		const int32_t civ = self.civs()[u32(k)].picker().chosen();
 		if (r.civ() == civ || r.civ() < 0) return;
 		r.civ() = civ;
-		self.unknown_73f58()[u32(k + 1)] = 1;
+		self.owes_record()[u32(k + 1)] = 1;
 		self.redraw() = 1;
 	});
 	bool kinds = false;
@@ -475,22 +485,25 @@ void mp_session_settings_changed(rc::Cpu& c, MpSession self, int32_t id) {
 			direct<mp_session_fill_players>(c, self, 0);
 			type = game.game_type();
 		}
-		if ((type == 3 || type == 4) && self.unknown_ccc()) {
-			if (r.kind() != self.players()[u32(k)].picker().chosen()) self.unknown_73f58()[u32(k + 1)] = 1;
+		if ((type == 3 || type == 4) && self.from_save()) {
+			if (r.kind() != self.players()[u32(k)].picker().chosen()) self.owes_record()[u32(k + 1)] = 1;
 		} else if (id > 1) {
-			self.unknown_73f58()[u32(k + 1)] = 1;
+			self.owes_record()[u32(k + 1)] = 1;
 		}
 	});
 	if (kinds) self.hosting() = 1;
 }
 
 void mp_setup_slot_chosen(rc::Cpu& c, MpSetupSlot self) {
+	uint8_t text_storage[0x104]{};
 	// The path of a loaded game, the request sent for it, a message's text
 	// and the old mode's choice, where the original's frame has them; the
 	// calls go below them.
 	constexpr uint32_t depth = 0x370;
-	const gaddr<char> path = Frame(c).local<char[260]>(0x104).ptr(), text = Frame(c).local<uint8_t>(0x208).ptr().as<char>();
-	const net::SaveQueryMessage request = Frame(c).local<net::SaveQueryMessage>(0x34c);
+	civ3::storage_t<char[260]> path_storage{};
+	const gaddr<char> path = civ3::local_view<char[260]>(path_storage).ptr(), text = civ3::local_view<uint8_t[0x104]>(text_storage).ptr().as<char>();
+	civ3::storage_t<net::SaveQueryMessage> request_storage{};
+	const net::SaveQueryMessage request = civ3::local_view<net::SaveQueryMessage>(request_storage);
 	const MpSession screen = the_mp_session(c);
 	const mp_setup::MpSetup game = mp_setup::the_mp_setup(c);
 	const Game the = the_game(c);
@@ -515,7 +528,7 @@ void mp_setup_slot_chosen(rc::Cpu& c, MpSetupSlot self) {
 	// The machines' marks of having this machine's setup cleared.
 	const auto unsent = [&] {
 		for (int32_t k = 0; k <= 8; ++k)
-			if (mp_player::record(c, k).id()) screen.unknown_73f9c()[u32(k)] = 0;
+			if (mp_player::record(c, k).id()) screen.ready()[u32(k)] = 0;
 	};
 	// The scenario's leaders' settings, where it has a human's, its limits
 	// and its rules.
@@ -541,17 +554,17 @@ void mp_setup_slot_chosen(rc::Cpu& c, MpSetupSlot self) {
 		direct_at<net::game_type_reset>(c, depth, mp_setup::the_mp_setup(c), false);
 		direct_at<mp_session_fill_players>(c, depth, screen, 0);
 		screen.unknown_ccd() = 1;
-		screen.unknown_ccc() = 0;
-		screen.unknown_ccf() = 0;
+		screen.from_save() = 0;
+		screen.sends_scenario() = 0;
 		if (old_choice) unsent();
 	};
 	if (self.id() != MpSetupSlot::game_mode || !hosts()) return end();
 	// Not while a machine loads, nor within 7 s of Launch.
 	bool ok = true;
 	for (uint32_t k = 2; k <= 8 && ok; ++k)
-		if (!screen.unknown_73f9c()[k] && (screen.unknown_ccc() || screen.unknown_ccf())) ok = false;
-	if ((screen.unknown_6210d() &&
-	     civ3::platform_at<platform::timer::milliseconds>(c, depth) - static_cast<uint32_t>(screen.unknown_73f48()) > 7000) ||
+		if (!screen.ready()[k] && (screen.from_save() || screen.sends_scenario())) ok = false;
+	if ((screen.counting_down() &&
+	     civ3::platform_at<platform::timer::milliseconds>(c, depth) - static_cast<uint32_t>(screen.countdown_began()) > 7000) ||
 	    !ok) {
 		const Popup popup = Popup(c, direct_at<get_popup_form>(c, depth));
 		direct_at<popup_form_set_text>(c, depth, popup, civ3::script_path(c).ptr().as<const char>(),
@@ -605,8 +618,8 @@ void mp_setup_slot_chosen(rc::Cpu& c, MpSetupSlot self) {
 		screen.unknown_73fc0() = 0;
 		take_scenario();
 		screen.unknown_ccd() = 0;
-		screen.unknown_ccc() = 0;
-		screen.unknown_ccf() = 1;
+		screen.from_save() = 0;
+		screen.sends_scenario() = 1;
 		if (choice == 1)
 			for (int32_t k = 1; k <= 8; ++k)
 				if (mp_player::record(c, k).player() > direct_at<mp_session_player_limit>(c, depth))
@@ -674,8 +687,8 @@ void mp_setup_slot_chosen(rc::Cpu& c, MpSetupSlot self) {
 		if (r.kind() != mp_player::remote && r.kind() != mp_player::ai) r.kind() = mp_player::open;
 		select(screen.players()[u32(k + 1)], r.kind());
 	}
-	screen.unknown_ccc() = 1;
-	screen.unknown_ccf() = 0;
+	screen.from_save() = 1;
+	screen.sends_scenario() = 0;
 	unsent();
 	civ3::direct_at<civ3::net::records_take_save_players>(c, depth, screen.as<civ3::net::MpSession>());
 	for (int32_t k = 2; k <= 8; ++k) {

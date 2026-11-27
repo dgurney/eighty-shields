@@ -81,7 +81,7 @@ template <auto plain, auto landmark> int32_t terrain_value(Cpu& c, const Tile& t
 biq::Resource good(const Cpu& c, int32_t g) { return civ3::the_scenario(c).resources()[u32(g)]; }
 
 bool has_tech(Cpu& c, int32_t player, int32_t tech) {
-	return civ3::direct<civ3::players::has_tech>(c, civ3::player(c, u32(player)), tech);
+	return civ3::players::viewer_has_tech(c, player, tech);
 }
 
 // The tile's resource where the player knows its tech, else -1.

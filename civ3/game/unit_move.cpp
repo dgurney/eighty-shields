@@ -327,7 +327,8 @@ namespace civ3::units {
 // keeps below its frame's top.
 void set_state(rc::Cpu& c, Unit u, int32_t state) {
 	constexpr uint32_t depth = 4;
-	const civ3::Local<int32_t> at = civ3::Frame(c).local<int32_t>(depth);
+	civ3::storage_t<int32_t> at_storage{};
+	const civ3::Local<int32_t> at = civ3::local_view<int32_t>(at_storage);
 	if (u.state() == state) return;
 	// The moves left are asked twice, as the original asks them.
 	if (!multiplayer(c, depth) && state != no_orders && inlined_moves_left(c, depth, u) <= 0 && u.container() == -1 &&
@@ -381,8 +382,10 @@ void set_state(rc::Cpu& c, Unit u, int32_t state) {
 // are 4 lower).
 uint8_t pop_next_move(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 8;
-	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(4);
-	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(0x8);
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	if (u.path_length() <= 0) return 0;
 	const int32_t direction = u.path()[u32(minus(u.path_length(), 1))];
 	if (human(c, u.owner())) {
@@ -422,7 +425,8 @@ bool confirm_war(rc::Cpu& c, Unit u, int32_t player, bool tell) {
 	// The calls are below the frame and its saved registers, with ebp's
 	// too while the popup is set up and shown.
 	constexpr uint32_t depth = 0x26c8, showing = 0x26cc;
-	const civ3::GamePopup popup = civ3::Frame(c).local<civ3::GamePopup>(0x26c0);
+	civ3::storage_t<civ3::GamePopup> popup_storage{};
+	const civ3::GamePopup popup = civ3::local_view<civ3::GamePopup>(popup_storage);
 	const int32_t owner = u.owner();
 	if (player_of(c, owner).treaties()[u32(player)] & 4) {
 		const int32_t screen = screen_player(c);
@@ -459,9 +463,12 @@ bool confirm_war(rc::Cpu& c, Unit u, int32_t player, bool tell) {
 // original's are 4 lower).
 void update_sight(rc::Cpu& c, Unit u, bool hiding, bool from_previous, bool redraw) {
 	constexpr uint32_t depth = 0x30;
-	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(0x1c);
-	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(0x18);
-	const civ3::Local<int32_t> next = civ3::Frame(c).local<int32_t>(0xc);
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	civ3::storage_t<int32_t> next_storage{};
+	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
 	const Map map = the_map(c);
 	const auto neighbour = [&](int32_t k, int32_t x, int32_t y) {
 		direct_at<map::neighbor_offset>(c, depth, k, dx.ptr(), dy.ptr());
@@ -517,7 +524,8 @@ void update_sight(rc::Cpu& c, Unit u, bool hiding, bool from_previous, bool redr
 // leave unset (fight.cpp's kind_at).
 int32_t attack(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player, int32_t direction) {
 	constexpr uint32_t depth = 0x14;
-	civ3::proxy_t<civ3::gaddr<Unit>> target = civ3::Frame(c).local<civ3::gaddr<Unit>>(8);
+	civ3::storage_t<civ3::gaddr<Unit>> target_storage{};
+	civ3::proxy_t<civ3::gaddr<Unit>> target = civ3::local_view<civ3::gaddr<Unit>>(target_storage);
 	const Tile t = tile_there(c, depth, x, y);
 	const auto territory = static_cast<uint8_t>(t.get_territory_at(c, depth));
 	civ3::direct_at<civ3::units::may_declare_war>(c, depth, u, player,
@@ -547,7 +555,7 @@ int32_t attack(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player, int32_t
 	}
 	target = nullptr;
 	civ3::direct_at<civ3::units::choose_stealth_target>(c, depth, u, player, x, y, true, target.ptr());
-	if (target) civ3::platform_at<platform::process::debug_output>(c, depth, ::source_literals::str_assassin_target.ptr());
+	if (target) civ3::platform_at<platform::process::debug_output>(c, depth, civ3::host_text(c, ::source_literals::str_assassin_target.ptr()));
 	if (direct_at<fighter::fight>(c, depth, the_fighter(c), u, direction, *target))
 		return direct_at<after_win>(c, depth, u, x, y, player);
 	if (minus(direct_at<max_hit_points>(c, depth, u), u.damage()) <= 0) {
@@ -774,8 +782,10 @@ void move(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, bool no_ask) {
 	(void)unused;
 	constexpr uint32_t depth = 0x48;
-	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(0x10);
-	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(0xc);
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	if (fast && !the_game(c).ai_patrol()) return 0;
 	if (multiplayer(c, depth) && u.unknown_22c() != 0) return 10;
 	if (type_or_army_has(c, depth, u, UnitType::immobile) || direction == 0) return 1;
@@ -1016,8 +1026,10 @@ namespace civ3::units {
 // esp, and the escorters' walk's cursor 0x18.
 int32_t escorted_step(rc::Cpu& c, Unit u, int32_t direction, bool fast) {
 	constexpr uint32_t depth = 0x2c;
-	const civ3::Local<int32_t> cursor = civ3::Frame(c).local<int32_t>(0x18);
-	const TileHolders found = civ3::Frame(c).local<TileHolders>(0x14);
+	civ3::storage_t<int32_t> cursor_storage{};
+	const civ3::Local<int32_t> cursor = civ3::local_view<int32_t>(cursor_storage);
+	civ3::storage_t<TileHolders> found_storage{};
+	const TileHolders found = civ3::local_view<TileHolders>(found_storage);
 	if (fast && !the_game(c).ai_patrol()) return 0;
 	if (!multiplayer(c, depth) && u.owner() == screen_player(c)) {
 		const int32_t r = direct_at<can_move_to_adjacent_tile>(c, depth, u, direction, false);
@@ -1048,8 +1060,10 @@ int32_t escorted_step(rc::Cpu& c, Unit u, int32_t direction, bool fast) {
 // of the unit, not of the escorter.
 int32_t escorted_teleport(rc::Cpu& c, Unit u, int32_t x, int32_t y, Unit telepad) {
 	constexpr uint32_t depth = 0x30;
-	const civ3::Local<int32_t> cursor = civ3::Frame(c).local<int32_t>(0x18);
-	const TileHolders found = civ3::Frame(c).local<TileHolders>(0x14);
+	civ3::storage_t<int32_t> cursor_storage{};
+	const civ3::Local<int32_t> cursor = civ3::local_view<int32_t>(cursor_storage);
+	civ3::storage_t<TileHolders> found_storage{};
+	const TileHolders found = civ3::local_view<TileHolders>(found_storage);
 	const City city = direct_at<map::city_at>(c, depth, x, y);
 	if (!multiplayer(c, depth) && u.owner() == screen_player(c)) {
 		const int32_t r = direct_at<can_teleport_to>(c, depth, u, x, y);

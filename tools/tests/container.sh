@@ -83,8 +83,8 @@ rpms) script='rpm -qa --qf "%{NAME} %{VERSION}-%{RELEASE}\n" | sort' ;;
 guest)
 	# The flags of the CMake build (RelWithDebInfo, CMakeLists.txt), without
 	# configuring the game.
-	script='g++ -std=c++20 -O2 -g -DNDEBUG -ffp-contract=off -Wall -Wextra -Iruntime/include \
-		runtime/test/guest_test.cpp runtime/src/cpu.cpp runtime/src/log.cpp -o /work/guest_test -pthread &&
+	script='g++ -std=c++20 -O2 -g -DNDEBUG -ffp-contract=off -Wall -Wextra -Iruntime/include -Iplatform/include \
+		runtime/test/guest_test.cpp runtime/src/cpu.cpp platform/host/log.cpp -o /work/guest_test -pthread &&
 		/work/guest_test' ;;
 tester)
 	if [[ $arch != amd64 ]]; then

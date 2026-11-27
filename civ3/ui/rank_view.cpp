@@ -95,7 +95,7 @@ CIV3_GLOBAL(ranking_sounds, interface_sounds, embed<SoundProxy>[63]);
 Surface surface_or_null(rc::Cpu& c, RankView self) { return self ? self.form().surface() : Surface::none(c); }
 
 gaddr<const char> label_text(Cpu& c, uint32_t offset) {
-	const gaddr<const char> label = Bytes(text_labels(c)).at<gaddr<const char>>(offset).get();
+	const gaddr<const char> label = civ3::text_labels(c)[offset / sizeof(uint32_t)].get();
 	return direct<engine::text_buffer_check_ptr>(c, the_text_buffer(c), label).as<const char>();
 }
 uint32_t frames_of(const Flc& flc) { return flc.data() ? flc.header()->frames_per_direction() : 0u; }
@@ -195,9 +195,11 @@ std::optional<uint32_t> blink_still(RankView self, uint32_t reading) {
 
 void rank_view_set_up(rc::Cpu& c, RankView self) {
 	constexpr uint32_t depth = 0x2d4;
-	const Frame frame(c);
-	const Surface surface = frame.local<Surface>(0x2c4);
-	const UiRect rect = frame.local<UiRect>(0x2d4);
+
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	direct_at<engine::surface_construct>(c, depth, surface);
 	const int32_t sw = civ3::the_scenario(c).screen_width(), sh = civ3::the_scenario(c).screen_height();
 	direct_at<engine::surface_init>(c, depth, surface, u32(sw), u32(sh), 0, 1, 0, 0);
@@ -251,6 +253,7 @@ void rank_view_set_up(rc::Cpu& c, RankView self) {
 }
 
 void rank_view_show(rc::Cpu& c, RankView self) {
+	const uint64_t invocation = platform::window::begin_round_loop();
 	direct<rank_view_set_up>(c, self);
 	direct<engine::window_show>(c, self.form().window());
 	self.bulb_sounded() = -1;
@@ -273,7 +276,7 @@ void rank_view_show(rc::Cpu& c, RankView self) {
 				direct<engine::pump_keyboard>(c);
 				// The only change from the original, which goes round again at
 				// once here (0x005896b1): the round waited out where it repeats.
-				platform_at<platform::window::frame_wait>(c, 0, rounds::Proven::rank_view_show_round, [self](uint32_t t) { return blink_still(self, t); });
+				platform_at<platform::window::frame_wait>(c, 0, rounds::Proven::rank_view_show_round, invocation, [self](uint32_t t) { return blink_still(self, t); });
 			}
 			self.phase() += 1;
 			if (self.closed()) break;

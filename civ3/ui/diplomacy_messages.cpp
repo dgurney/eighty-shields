@@ -57,11 +57,11 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 } // namespace
 
-void diplomacy_form_print_section(rc::Cpu& c, DiplomacyForm self) {
+void diplomacy_form_print_section(rc::Cpu& c, DiplomacyForm self, const Text<0x100>& section) {
 	constexpr uint32_t depth = words_depth;
-	const Frame frame(c);
-	const auto section = frame.local<char[0x100]>(0x100);
-	const auto line_at = frame.local<gaddr<char>>(0x104);
+
+	civ3::storage_t<gaddr<char>> line_at_storage{};
+	const auto line_at = civ3::local_view<gaddr<char>>(line_at_storage);
 	const auto me = civ3::the_main_screen(c).screen_player().get();
 	const int32_t other = self.other();
 	// The section's lines: those of its head (#civ, #power, #mood and
@@ -136,7 +136,8 @@ void diplomacy_form_print_message(rc::Cpu& c, DiplomacyForm self, int32_t messag
 	// The name of the script's section, made where the original's frame
 	// has it; the calls go below it.
 	constexpr uint32_t depth = words_depth;
-	const auto section = Frame(c).local<char[0x100]>(0x100);
+	civ3::storage_t<char[0x100]> section_storage{};
+	const auto section = civ3::local_view<char[0x100]>(section_storage);
 	section.bytes()[0] = 0;
 	const uint32_t none = ~0u;
 	const auto name = [&](const char* text) { civ3::bytes_of(section).strcpy(text); };
@@ -187,16 +188,19 @@ void diplomacy_form_print_message(rc::Cpu& c, DiplomacyForm self, int32_t messag
 	case 0x4d: leader(), name("USEREXIT"); break;
 	default: break;
 	}
-	diplomacy_form_print_section(c, self);
+	diplomacy_form_print_section(c, self, section);
 }
 
 void diplomacy_form_ai_answer(rc::Cpu& c, DiplomacyForm self) {
 	// The script's line parse position and advisors_evaluate's two results,
 	// where the original's frame has them; the calls go below it.
 	constexpr uint32_t depth = 0x14;
-	const Frame frame(c);
-	const auto line_at = frame.local<gaddr<char>>(0xc);
-	const auto value_at = frame.local<int32_t>(8), other_at = frame.local<int32_t>(4);
+
+	civ3::storage_t<gaddr<char>> line_at_storage{};
+	const auto line_at = civ3::local_view<gaddr<char>>(line_at_storage);
+	civ3::storage_t<int32_t> other_at_storage{};
+	civ3::storage_t<int32_t> value_at_storage{};
+	const auto value_at = civ3::local_view<int32_t>(value_at_storage), other_at = civ3::local_view<int32_t>(other_at_storage);
 	const AdvisorWords words = the_advisor_words(c);
 	words.trade_word().bytes()[0] = 0;
 	const auto me = civ3::the_main_screen(c).screen_player().get();

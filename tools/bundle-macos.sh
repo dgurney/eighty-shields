@@ -19,7 +19,7 @@ fi
 exe=$1
 game=$(cd "$2" && pwd -P)
 app=$3
-if [[ ! -f $game/Conquests/Civ3Conquests.exe ]]; then
+if [[ ! -f $game/Conquests/conquests.biq ]]; then
 	echo "bundle-macos.sh: $game is not a Civilization III Complete install" >&2
 	exit 1
 fi

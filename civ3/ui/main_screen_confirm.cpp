@@ -57,7 +57,7 @@ gaddr<char> name_of(rc::Cpu& c, Unit u) { return u.name().bytes()[0] ? u.name().
 
 // A game popup on the stack, popup_at below the entry esp, where the
 // originals have it; their calls go below their frames (`depth`).
-constexpr uint32_t popup_at = 0x26c0, depth = 0x26cc;
+constexpr uint32_t depth = 0x26cc;
 
 // Its destructor as each original inlines it: its lists' arena parts only
 // (the disband's and the upgrade's) or whole (the sacrifice's), and the
@@ -99,7 +99,8 @@ void main_screen_fortify(rc::Cpu& c, MainScreen self, Unit u) {
 
 uint8_t main_screen_confirm_disband(rc::Cpu& c, MainScreen self, Unit u) {
 	if (u.owner() != self.screen_player()) return 0;
-	const GamePopup popup = civ3::Frame(c).local<civ3::GamePopup>(popup_at);
+	civ3::storage_t<civ3::GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<civ3::GamePopup>(popup_storage);
 	construct_game_popup(c, depth, popup);
 	civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, name_of(c, u), static_cast<int32_t>(none),
 		static_cast<int32_t>(none));
@@ -123,7 +124,8 @@ uint8_t main_screen_confirm_disband(rc::Cpu& c, MainScreen self, Unit u) {
 
 uint8_t main_screen_confirm_sacrifice(rc::Cpu& c, MainScreen self, Unit u) {
 	if (u.owner() != self.screen_player()) return 0;
-	const GamePopup popup = civ3::Frame(c).local<civ3::GamePopup>(popup_at);
+	civ3::storage_t<civ3::GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<civ3::GamePopup>(popup_storage);
 	construct_game_popup(c, depth, popup);
 	civ3::direct_at<civ3::game::play_sound_effect>(c, depth, 0x31);
 	civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, name_of(c, u), static_cast<int32_t>(none),
@@ -137,7 +139,8 @@ uint8_t main_screen_confirm_sacrifice(rc::Cpu& c, MainScreen self, Unit u) {
 }
 
 uint8_t main_screen_confirm_upgrade(rc::Cpu& c, MainScreen, Unit u) {
-	const Popup popup = civ3::Frame(c).local<civ3::GamePopup>(popup_at).popup();
+	civ3::storage_t<civ3::GamePopup> popup_storage{};
+	const Popup popup = civ3::local_view<civ3::GamePopup>(popup_storage).popup();
 	construct_game_popup(c, depth, popup.as<GamePopup>());
 	civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, type_of(c, u.type()).name().ptr(),
 		static_cast<int32_t>(none), static_cast<int32_t>(none));
@@ -155,12 +158,15 @@ uint8_t main_screen_confirm_upgrade(rc::Cpu& c, MainScreen, Unit u) {
 }
 
 void main_screen_found_city(rc::Cpu& c, MainScreen self) {
+	uint8_t offered_storage[0x104]{};
 	// The name, and the player's next one that the popup offers, where the
 	// original has them: the callees write them.
 	constexpr uint32_t depth = 0x27f4;
-	const gaddr<char> name = civ3::Frame(c).local<char[0x100]>(0x27c0).ptr();
-	const gaddr<char> offered = civ3::Frame(c).local<uint8_t>(0x27d8).ptr().as<char>();
-	const GamePopup popup = civ3::Frame(c).local<civ3::GamePopup>(popup_at);
+	civ3::storage_t<char[0x100]> name_storage{};
+	const gaddr<char> name = civ3::local_view<char[0x100]>(name_storage).ptr();
+	const gaddr<char> offered = civ3::local_view<uint8_t[0x104]>(offered_storage).ptr().as<char>();
+	civ3::storage_t<civ3::GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<civ3::GamePopup>(popup_storage);
 	Bytes(c, name).at<int8_t>(0) = 0;
 	const Unit u(c, self.current_unit());
 	if (u.owner() == self.screen_player()) {

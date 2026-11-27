@@ -36,7 +36,7 @@ public:
 		if (!left_at_) left_ = deref(c_, at);
 	}
 	// The same into the record's field that keeps it.
-	void read_length() { read_length(left_at_); }
+	void read_length() { read_length(left_at_ ? left_at_ : local_view<uint32_t>(left_).ptr()); }
 
 	// One field of `size` bytes at `at`, if what is left holds it.
 	bool field(gaddr<void> at, uint32_t size) {

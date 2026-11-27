@@ -6,6 +6,8 @@
 // reads what it shows as it is drawn, the expensive ones (the heaps' walk,
 // the value walk, the coverage counters) at most once a second or when asked.
 
+#include "platform/log.h"
+#include "platform/heap.h"
 #include "platform/host/overlay.h"
 
 #include "platform/host/autotest.h"
@@ -13,8 +15,8 @@
 #include "platform/host/config.h"
 #include "platform/host/display.h"
 #include "platform/host/guest.h"
-#include "rc/coverage.h"
-#include "rc/runtime.h"
+#include "platform/coverage.h"
+#include "platform/log.h"
 
 #include <SDL3/SDL.h>
 #include <imgui.h>
@@ -111,7 +113,7 @@ std::deque<DamageMark> g_damage;
 // --------------------------------------------------------------------- log
 
 struct LogLine {
-	rc::LogLevel level;
+	platform::LogLevel level;
 	double t;
 	std::string text;
 };
@@ -120,7 +122,7 @@ std::vector<LogLine> g_log_pending; // from any thread, under the lock
 std::deque<LogLine> g_log;          // the window's, on the game's thread
 constexpr size_t kLogLines = 5000;
 
-void log_sink(rc::LogLevel level, double t, const char* text) {
+void log_sink(platform::LogLevel level, double t, const char* text) {
 	std::lock_guard lk(g_log_lock);
 	if (g_log_pending.size() < kLogLines) g_log_pending.push_back({level, t, text});
 }
@@ -186,7 +188,7 @@ DrawCounter g_crt_rng{214013u, 2531011u};
 
 struct Hashes {
 	bool done = false;
-	uint64_t memory = 0, value = 0, elsewhere = 0;
+	uint64_t value = 0, elsewhere = 0;
 	bool has_value = false;
 	double seconds = 0;
 	std::string at; // the state report when they were taken
@@ -194,7 +196,7 @@ struct Hashes {
 
 // ------------------------------------------------------------------ heaps
 
-std::vector<HeapStats> g_heaps;
+platform::heap::Usage g_heap_usage{};
 Clock::time_point g_heaps_at;
 
 // --------------------------------------------------------------- coverage
@@ -206,7 +208,7 @@ struct CoverageRow {
 	uint64_t total;
 	uint64_t per_second;
 };
-std::vector<rc::coverage::Count> g_cov_prev;
+std::vector<platform::coverage::Count> g_cov_prev;
 std::vector<CoverageRow> g_cov_rows;
 size_t g_cov_functions = 0, g_cov_ever = 0;
 Clock::time_point g_cov_at;
@@ -215,8 +217,8 @@ void update_coverage() {
 	if (g_cov_at != Clock::time_point{} && seconds_since(g_cov_at) < 1.0) return;
 	const double dt = g_cov_at == Clock::time_point{} ? 1.0 : seconds_since(g_cov_at);
 	g_cov_at = Clock::now();
-	std::vector<rc::coverage::Count> now;
-	rc::coverage::snapshot(now);
+	std::vector<platform::coverage::Count> now;
+	platform::coverage::snapshot(now);
 	g_cov_functions = now.size();
 	g_cov_rows.clear();
 	g_cov_ever = 0;
@@ -274,7 +276,7 @@ void take_snapshot() {
 	const auto t0 = Clock::now();
 	std::FILE* f = std::tmpfile();
 	if (!f) {
-		RC_WARN("overlay: no temporary file for the value dump");
+		PLATFORM_WARN("overlay: no temporary file for the value dump");
 		return;
 	}
 	uint64_t elsewhere = 0;
@@ -403,7 +405,7 @@ bool contains_nocase(std::string_view hay, std::string_view needle) {
 
 // ---------------------------------------------------------------- windows
 
-const char* level_name(rc::LogLevel l) {
+const char* level_name(platform::LogLevel l) {
 	static const char* const names[] = {"trace", "debug", "info", "warn", "error"};
 	return names[static_cast<int>(l)];
 }
@@ -530,38 +532,12 @@ void runtime_section() {
 	ImGui::TextWrapped("State: %s", autotest::state_report().c_str());
 	help_marker("What the control socket's `state` answers: game time in ms, whether the game waits for input and in "
 	            "which functions (innermost first), and the cursor.");
-	ImGui::SeparatorText("Guest heaps");
+	ImGui::SeparatorText("Game heap");
 	if (g_heaps_at == Clock::time_point{} || seconds_since(g_heaps_at) >= 1.0) {
-		g_heaps = heap_stats();
+		g_heap_usage = platform::heap::usage();
 		g_heaps_at = Clock::now();
 	}
-	if (ImGui::BeginTable("heaps", 6, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingFixedFit)) {
-		// Widths for the widest values, so the columns stay put as they change.
-		const float bytes = ImGui::CalcTextSize("000.0 MiB").x;
-		ImGui::TableSetupColumn("Heap", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("00000000 HLE").x);
-		ImGui::TableSetupColumn("Reserved", ImGuiTableColumnFlags_WidthFixed, bytes);
-		ImGui::TableSetupColumn("Used", ImGuiTableColumnFlags_WidthFixed, bytes);
-		ImGui::TableSetupColumn("Blocks", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("0000000").x);
-		ImGui::TableSetupColumn("Free", ImGuiTableColumnFlags_WidthFixed, bytes);
-		ImGui::TableSetupColumn("Largest free", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("Largest free").x);
-		ImGui::TableHeadersRow();
-		for (const HeapStats& h : g_heaps) {
-			ImGui::TableNextRow();
-			ImGui::TableNextColumn();
-			ImGui::Text("%08x%s", h.handle, h.internal ? " HLE" : "");
-			ImGui::TableNextColumn();
-			ImGui::TextUnformatted(bytes_text(h.reserved).c_str());
-			ImGui::TableNextColumn();
-			ImGui::TextUnformatted(bytes_text(h.used).c_str());
-			ImGui::TableNextColumn();
-			ImGui::Text("%u", h.used_blocks);
-			ImGui::TableNextColumn();
-			ImGui::TextUnformatted(bytes_text(h.free).c_str());
-			ImGui::TableNextColumn();
-			ImGui::TextUnformatted(bytes_text(h.largest_free).c_str());
-		}
-		ImGui::EndTable();
-	}
+	ImGui::Text("%s in %zu allocations", bytes_text(g_heap_usage.bytes).c_str(), g_heap_usage.blocks);
 }
 
 void game_section() {
@@ -633,25 +609,22 @@ void game_section() {
 	ImGui::SeparatorText("State hashes");
 	if (ImGui::Button("Hash now")) {
 		const auto t0 = Clock::now();
-		g_hashes.memory = autotest::memory_hash();
 		g_hashes.has_value = autotest::value_hash() != nullptr;
 		if (g_hashes.has_value) g_hashes.value = autotest::value_hash()(nullptr, g_hashes.elsewhere);
 		g_hashes.seconds = seconds_since(t0);
 		g_hashes.at = autotest::state_report();
 		g_hashes.done = true;
 	}
-	help_marker("The hashes the script's `hash` step logs: of the memory, and of the game's state by value (the "
-	            "golden master's verdict). Comparable with a session's only at the same point of the same session.");
+	help_marker("The value hash of the current game state. Compare at the same point in a recorded session.");
 	if (g_hashes.done) {
 		ImGui::SameLine();
 		ImGui::TextDisabled("(%.0f ms)", g_hashes.seconds * 1000);
-		ImGui::Text("memory %016" PRIx64, g_hashes.memory);
 		if (g_hashes.has_value)
 			ImGui::Text("value  %016" PRIx64 " (%" PRIu64 " pointers as not null)", g_hashes.value, g_hashes.elsewhere);
 		ImGui::TextWrapped("at %s", g_hashes.at.c_str());
 		if (ImGui::Button("Copy")) {
 			char buf[64];
-			std::snprintf(buf, sizeof buf, "%016" PRIx64 " %016" PRIx64, g_hashes.memory, g_hashes.value);
+			std::snprintf(buf, sizeof buf, "%016" PRIx64, g_hashes.value);
 			ImGui::SetClipboardText(buf);
 		}
 	}
@@ -721,7 +694,7 @@ void inspector_window() {
 	ImGui::End();
 }
 
-rc::LogLevel g_log_show = rc::LogLevel::trace;
+platform::LogLevel g_log_show = platform::LogLevel::trace;
 char g_log_filter[128] = {};
 bool g_log_follow = true;
 
@@ -732,15 +705,15 @@ void log_window() {
 		ImGui::End();
 		return;
 	}
-	int level = static_cast<int>(rc::log_level());
+	int level = static_cast<int>(platform::log_level());
 	ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7);
-	if (ImGui::Combo("Logged", &level, "trace\0debug\0info\0warn\0error\0")) rc::set_log_level(static_cast<rc::LogLevel>(level));
+	if (ImGui::Combo("Logged", &level, "trace\0debug\0info\0warn\0error\0")) platform::set_log_level(static_cast<platform::LogLevel>(level));
 	help_marker("What the game logs from now on, to stderr and here (CIV3R_LOG sets it at startup). Debug and trace "
 	            "log a lot.");
 	ImGui::SameLine();
 	int show = static_cast<int>(g_log_show);
 	ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7);
-	if (ImGui::Combo("Shown", &show, "trace\0debug\0info\0warn\0error\0")) g_log_show = static_cast<rc::LogLevel>(show);
+	if (ImGui::Combo("Shown", &show, "trace\0debug\0info\0warn\0error\0")) g_log_show = static_cast<platform::LogLevel>(show);
 	ImGui::SameLine();
 	ImGui::Checkbox("Follow", &g_log_follow);
 	ImGui::SameLine();
@@ -766,9 +739,9 @@ void log_window() {
 	while (clip.Step())
 		for (int k = clip.DisplayStart; k < clip.DisplayEnd; ++k) {
 			const LogLine& l = *shown[k];
-			const ImVec4 colour = l.level >= rc::LogLevel::error ? ImVec4(1, 0.4f, 0.4f, 1)
-			                      : l.level == rc::LogLevel::warn ? ImVec4(1, 0.8f, 0.3f, 1)
-			                      : l.level <= rc::LogLevel::debug ? ImVec4(0.6f, 0.6f, 0.6f, 1)
+			const ImVec4 colour = l.level >= platform::LogLevel::error ? ImVec4(1, 0.4f, 0.4f, 1)
+			                      : l.level == platform::LogLevel::warn ? ImVec4(1, 0.8f, 0.3f, 1)
+			                      : l.level <= platform::LogLevel::debug ? ImVec4(0.6f, 0.6f, 0.6f, 1)
 			                                                       : ImGui::GetStyleColorVec4(ImGuiCol_Text);
 			ImGui::TextColored(colour, "[%9.3f] %-5s %s", l.t, level_name(l.level), l.text.c_str());
 		}
@@ -876,9 +849,9 @@ void common_init(SDL_Window* window, const PresenterInfo& presenter) {
 	io.Fonts->AddFontDefaultVector();
 	g_window = window;
 	g_presenter = presenter;
-	rc::set_log_sink(log_sink);
-	std::vector<rc::coverage::Count> counts;
-	rc::coverage::snapshot(counts);
+	platform::set_log_sink(log_sink);
+	std::vector<platform::coverage::Count> counts;
+	platform::coverage::snapshot(counts);
 	g_has_coverage = !counts.empty();
 }
 
@@ -906,7 +879,7 @@ void init_renderer(SDL_Window* window, SDL_Renderer* renderer, const PresenterIn
 
 void shutdown() {
 	if (g_backend == Backend::none) return;
-	rc::set_log_sink(nullptr);
+	platform::set_log_sink(nullptr);
 	if (g_backend == Backend::gpu) ImGui_ImplSDLGPU3_Shutdown();
 	else ImGui_ImplSDLRenderer3_Shutdown();
 	ImGui_ImplSDL3_Shutdown();

@@ -200,8 +200,10 @@ bool can_build_improvement(rc::Cpu& c, Player p, int32_t b, bool strict) {
 		                           (!(r.flags() & not_built) && r.spaceship_part() != -1);
 		if (one_of_a_kind && !(r.flags() & not_built)) {
 			constexpr uint32_t depth = 0x28;
-			const Local<int32_t> type = Frame(c).local<int32_t>(4);
-			const Local<int32_t> id = Frame(c).local<int32_t>(8);
+			civ3::storage_t<int32_t> type_storage{};
+			const Local<int32_t> type = civ3::local_view<int32_t>(type_storage);
+			civ3::storage_t<int32_t> id_storage{};
+			const Local<int32_t> id = civ3::local_view<int32_t>(id_storage);
 			bool building_it = false;
 			each_city(c, p, [&](const City& city) {
 				civ3::direct_at<civ3::cities::get_order>(c, depth, city, type.ptr(), id.ptr());

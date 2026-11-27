@@ -11,9 +11,10 @@
 // WAV path instead of by kmap name, so colliding kmap names no longer play
 // another unit's sample.
 
+#include "platform/log.h"
 #include "platform/host/sound.h"
 
-#include "platform/host/guest.h"
+#include "platform/log.h"
 #include "platform/vfs.h"
 
 #include <algorithm>
@@ -210,7 +211,7 @@ uint32_t parse_amb(const std::string& path, bool relative, AmbFile& out) {
 		} else if (tag == "trak" || tag == "ctrl" || tag == "chnl") {
 			// Track transforms and channel settings: supported by the
 			// original loader, absent from every shipped file.
-			RC_WARN("sound: %s: '%s' chunk ignored", path.c_str(), tag.c_str());
+			PLATFORM_WARN("sound: %s: '%s' chunk ignored", path.c_str(), tag.c_str());
 			r.skip(r.u32());
 		} else {
 			return SND_FILE; // any unknown tag aborts the load
@@ -378,7 +379,7 @@ public:
 	struct Channel {
 		int cc7 = 127, program = 0, cc10 = 64;
 	};
-	uint32_t guest = 0;
+	std::shared_ptr<Sound> sound;
 	uint32_t ac = 0;    // the track container's flags (+0xac)
 	uint32_t f214 = F_LOOP;
 	int seq_vol = 127;  // +0x730
@@ -400,8 +401,8 @@ public:
 	Channel ch[17];
 	std::unique_ptr<Program> prog[128];
 
-	bool sync() const { return rd8(guest + 0x58) & 2; }
-	uint32_t ms_per_frame() const { return rd32(guest + 0x5c); }
+	bool sync() const { return sound->wave_flags & 2; }
+	uint32_t ms_per_frame() const { return static_cast<uint32_t>(sound->pitch); }
 	bool playing() const { return ((ac & AC_STARTED) && !(ac & AC_STOPPED)) || (f214 & F_STOPPING); }
 
 	AmbSound() { set_tempo(120); }
@@ -423,7 +424,7 @@ public:
 
 namespace {
 
-std::unordered_map<uint32_t, std::unique_ptr<AmbSound>> g_ambs;
+std::unordered_map<Sound*, std::unique_ptr<AmbSound>> g_ambs;
 bool g_sweep = false; // an AMB died: unused instruments may be freed
 
 // The object and its guest header go; instruments may still be sounding
@@ -433,8 +434,9 @@ void destroy(AmbSound* s) {
 	for (auto& c : en.midi_cmds)
 		if (c.amb == s) c.amb = nullptr;
 	en.seqs.erase(std::remove(en.seqs.begin(), en.seqs.end(), s), en.seqs.end());
-	en.guest_graveyard.push_back(s->guest);
-	g_ambs.erase(s->guest);
+	auto* sound = s->sound.get();
+	en.released_sounds.push_back(std::move(s->sound));
+	g_ambs.erase(sound);
 	g_sweep = true;
 }
 
@@ -654,7 +656,7 @@ uint32_t AmbSound::note_on(const uint8_t* p, uint32_t chn, Track& t) {
 		const int r = static_cast<int>(rnd(static_cast<uint32_t>(pr->def.vmax - pr->def.vmin)) & 0xffff) + pr->def.vmin;
 		vol += seq_vol * r / 127;
 	}
-	RC_TRACE("sound: AMB %08x note %u prog %d -> %s cents %d vol %d", guest, p[0], pr->def.num,
+	PLATFORM_TRACE("sound: AMB note %u prog %d -> %s cents %d vol %d", p[0], pr->def.num,
 	         w->pcm ? "wav" : "?", cents, vol);
 	if (k >= 0) {
 		// FUN_1003a060 / FUN_1003a4e0 / FUN_10036050 on instance k.
@@ -818,7 +820,7 @@ uint32_t prepare_load(const std::string& path, bool relative, AmbLoad& out) {
 	if (!f) {
 		auto nf = std::make_shared<AmbFile>();
 		if (const uint32_t e = parse_amb(path, relative, *nf); e != SND_OK) {
-			RC_DEBUG("sound: cannot load AMB %s (error %#x)", path.c_str(), e);
+			PLATFORM_DEBUG("sound: cannot load AMB %s (error %#x)", path.c_str(), e);
 			return e;
 		}
 		for (const auto& k : nf->kmaps) nf->kmap_keys.push_back(instrument_key(k));
@@ -850,7 +852,7 @@ uint32_t prepare_load(const std::string& path, bool relative, AmbLoad& out) {
 
 // Slot 4 Load, the object part (under the lock).
 void AmbSound::load(AmbLoad l) {
-	if (ac & AC_LOADED) RC_WARN("sound: AMB %08x loaded twice (%s)", guest, l.path.c_str());
+	if (ac & AC_LOADED) PLATFORM_WARN("sound: AMB loaded twice (%s)", l.path.c_str());
 	path = std::move(l.path);
 	file = std::move(l.file);
 	for (auto& pr : l.programs) {
@@ -934,58 +936,53 @@ void amb_shutdown_all() {
 	for (auto& [g, s] : g_ambs) s->ac &= ~AmbSound::AC_STARTED;
 }
 
-// ============================================================ guest object
-
 namespace {
-
 constexpr char kAmb[] = "AMB";
-
 #define AMB_SELF SND_SELF(s, g_ambs, kAmb, SND_UNSUPPORTED)
 
-uint32_t a_dtor(Cpu& c) {
-	const uint32_t self = c.ecx;
-	SND_SELF(s, g_ambs, kAmb, self);
+uint32_t a_dtor(Sound& self, [[maybe_unused]] const MethodArgs& args) {
+	SND_SELF(s, g_ambs, kAmb, 0);
 	destroy(s);
-	return self;
+	return 0;
 }
-uint32_t a_set38(Cpu& c) { // slots 2, 21
+uint32_t a_set38(Sound& self, [[maybe_unused]] const MethodArgs& args) { // slots 2, 21
 	AMB_SELF;
-	if (!arg(c, 0)) return SND_PARAM;
-	s->field38 = arg(c, 0);
-	wr32(s->guest + 0x38, arg(c, 0));
+	if (!args.value) return SND_PARAM;
+	s->field38 = args.value;
+	self.fade_time = args.value;
 	return SND_OK;
 }
-uint32_t a_load(Cpu& c) { // slot 4
+uint32_t a_load(Sound& self, [[maybe_unused]] const MethodArgs& args) { // slot 4
 	// The exe writes the relative-names bit (+0x58 bit 0) before Load.
-	const bool relative = rd8(c.ecx + 0x58) & 1;
-	const std::string path = cstr(arg(c, 0));
+	const bool relative = self.wave_flags & 1;
+	const std::string path = args.filename ? args.filename : "";
 	AmbLoad l;
 	const uint32_t r = prepare_load(path, relative, l);
 	AMB_SELF;
-	RC_DEBUG("sound: AMB %08x load %s -> %#x", s->guest, path.c_str(), r);
+	PLATFORM_DEBUG("sound: AMB load %s -> %#x", path.c_str(), r);
 	if (r == SND_OK) s->load(std::move(l));
 	return r;
 }
-uint32_t a_release(Cpu& c) {
+uint32_t a_release(Sound& self, [[maybe_unused]] const MethodArgs& args) {
 	AMB_SELF;
 	if (!engine().midi_dev) return SND_NOT_LOADED;
 	engine().post(MidiCmd{3, s});
 	return SND_OK;
 }
-uint32_t a_play(Cpu& c) {
+uint32_t a_play(Sound& self, [[maybe_unused]] const MethodArgs& args) {
 	AMB_SELF;
 	const uint32_t r = s->play();
-	RC_DEBUG("sound: AMB %08x play %s (sync %d, %u ms/frame) -> %#x", s->guest, s->path.c_str(), s->sync(),
+	PLATFORM_DEBUG("sound: AMB play %s (sync %d, %u ms/frame) -> %#x", s->path.c_str(), s->sync(),
 	         s->ms_per_frame(), r);
 	return r;
 }
-uint32_t a_stop(Cpu& c) {
+uint32_t a_stop(Sound& self, [[maybe_unused]] const MethodArgs& args) {
 	AMB_SELF;
 	if (!(s->ac & AmbSound::AC_LOADED)) return SND_NOT_PLAYING;
 	if (engine().midi_dev) engine().post(MidiCmd{2, s});
 	return SND_OK;
 }
-uint32_t a_stop_req(Cpu& c) { // slot 10 (FUN_100212e0)
+uint32_t a_stop_req(Sound& self, [[maybe_unused]] const MethodArgs& args) { // slot 10 (FUN_100212e0)
 	AMB_SELF;
 	if (!(s->ac & AmbSound::AC_STOP_REQ) && s->playing()) {
 		s->ac |= AmbSound::AC_STOP_REQ | AmbSound::AC_STOPPED;
@@ -993,150 +990,135 @@ uint32_t a_stop_req(Cpu& c) { // slot 10 (FUN_100212e0)
 	}
 	return SND_OK;
 }
-uint32_t a_set38_stop(Cpu& c) { // slot 11: slot 21, then slot 10
-	a_set38(c);
-	return a_stop_req(c);
+uint32_t a_set38_stop(Sound& self, [[maybe_unused]] const MethodArgs& args) { // slot 11: slot 21, then slot 10
+	a_set38(self, args);
+	return a_stop_req(self, args);
 }
-uint32_t a_set_volume(Cpu& c) {
+uint32_t a_set_volume(Sound& self, [[maybe_unused]] const MethodArgs& args) {
 	AMB_SELF;
-	const int v = std::clamp(static_cast<int>(arg(c, 0)), 0, 127);
+	const int v = std::clamp(static_cast<int>(args.value), 0, 127);
 	s->volume = v;
 	s->seq_vol = v;
-	wr32(s->guest + 4, static_cast<uint32_t>(v) & 0x7f);
+	self.volume = static_cast<uint32_t>(v) & 0x7f;
 	return 0;
 }
-uint32_t a_set_pan(Cpu& c) {
+uint32_t a_set_pan(Sound& self, [[maybe_unused]] const MethodArgs& args) {
 	AMB_SELF;
-	s->pan = std::clamp(static_cast<int>(arg(c, 0)), -64, 63);
-	wr32(s->guest + 8, static_cast<uint32_t>(s->pan));
+	s->pan = std::clamp(static_cast<int>(args.value), -64, 63);
+	self.pan = static_cast<uint32_t>(s->pan);
 	return 0;
 }
-uint32_t a_set_active(Cpu& c) {
+uint32_t a_set_active(Sound& self, [[maybe_unused]] const MethodArgs& args) {
 	AMB_SELF;
-	s->ac = (s->ac & ~AmbSound::AC_ACTIVE) | (arg(c, 0) & 1) << 1;
+	s->ac = (s->ac & ~AmbSound::AC_ACTIVE) | (args.value & 1) << 1;
 	return 0;
 }
-uint32_t a_set34(Cpu& c) {
+uint32_t a_set34(Sound& self, [[maybe_unused]] const MethodArgs& args) {
 	AMB_SELF;
-	s->field34 = arg(c, 0);
-	wr32(s->guest + 0x34, arg(c, 0));
+	s->field34 = args.value;
+	self.delay = args.value;
 	return 0;
 }
-uint32_t a_set_type(Cpu& c) {
+uint32_t a_set_type(Sound& self, [[maybe_unused]] const MethodArgs& args) {
 	AMB_SELF;
-	wr32(s->guest + 0x54, arg(c, 0));
+	self.type = args.value;
 	return 0;
 }
-uint32_t a_get_active(Cpu& c) {
+uint32_t a_get_active(Sound& self, [[maybe_unused]] const MethodArgs& args) {
 	AMB_SELF;
 	return (s->ac >> 1) & 1;
 }
-uint32_t a_is_playing(Cpu& c) {
+uint32_t a_is_playing(Sound& self, [[maybe_unused]] const MethodArgs& args) {
 	AMB_SELF;
 	return s->playing() ? 1 : 0;
 }
-uint32_t a_is_loaded(Cpu& c) { // +0x44 bit 0, which the AMB loader never sets
+uint32_t a_is_loaded(Sound& self, [[maybe_unused]] const MethodArgs& args) { // +0x44 bit 0, which the AMB loader never sets
 	AMB_SELF;
-	return (rd32(s->guest + 0x44) & 1) ? 0xFFFFFFFF : 0;
+	return (self.flags & 1) ? 0xFFFFFFFF : 0;
 }
-uint32_t a_get_tick(Cpu& c) {
+uint32_t a_get_tick(Sound& self, [[maybe_unused]] const MethodArgs& args) {
 	AMB_SELF;
 	return static_cast<uint32_t>(s->tick);
 }
-uint32_t a_get_type(Cpu& c) {
+uint32_t a_get_type(Sound& self, [[maybe_unused]] const MethodArgs& args) {
 	AMB_SELF;
-	return rd32(s->guest + 0x54);
+	return self.type;
 }
-uint32_t a_list_add(Cpu& c) {
+uint32_t a_list_add(Sound& self, [[maybe_unused]] const MethodArgs& args) {
 	AMB_SELF;
 	s->f214 |= AmbSound::F_PLAYING_LIST;
 	return 0;
 }
-uint32_t a_list_remove(Cpu& c) {
+uint32_t a_list_remove(Sound& self, [[maybe_unused]] const MethodArgs& args) {
 	AMB_SELF;
 	s->f214 &= ~AmbSound::F_PLAYING_LIST;
 	return 0;
 }
-uint32_t a_set_tempo(Cpu& c) {
+uint32_t a_set_tempo(Sound& self, [[maybe_unused]] const MethodArgs& args) {
 	AMB_SELF;
-	if (arg(c, 0)) s->set_tempo(arg(c, 0));
+	if (args.value) s->set_tempo(args.value);
 	return 0;
 }
-uint32_t a_track_count(Cpu& c) {
+uint32_t a_track_count(Sound& self, [[maybe_unused]] const MethodArgs& args) {
 	AMB_SELF;
 	return static_cast<uint32_t>(s->tracks.size());
 }
-uint32_t a_on_finished(Cpu& c) {
+uint32_t a_on_finished(Sound& self, [[maybe_unused]] const MethodArgs& args) {
 	AMB_SELF;
 	s->on_finished();
 	return 0;
 }
-uint32_t a_key_sig(Cpu& c) {
+uint32_t a_key_sig(Sound& self, [[maybe_unused]] const MethodArgs& args) {
 	AMB_SELF;
 	return static_cast<uint32_t>(s->key_sig);
 }
-uint32_t a_set_ext_pos(Cpu& c) {
+uint32_t a_set_ext_pos(Sound& self, [[maybe_unused]] const MethodArgs& args) {
 	AMB_SELF;
-	if (rd8(s->guest + 0x58) & 2) s->frame = arg(c, 0);
+	if (self.wave_flags & 2) s->frame = args.value;
 	return 0;
 }
-uint32_t a_get_ext_pos(Cpu& c) {
+uint32_t a_get_ext_pos(Sound& self, [[maybe_unused]] const MethodArgs& args) {
 	AMB_SELF;
 	return s->frame;
 }
 
-template <int Index, int N, uint32_t Ret = SND_UNSUPPORTED> constexpr rc::HostFn astub = stub<kAmb, Index, N, Ret>;
-
-uint32_t amb_vtable() {
-	// Vtable 0x1005a000. 34-44 are the interactive-music API, 47-74 the
-	// program/channel API and the type-2 child: the exe uses neither.
-	static const uint32_t vt = vtable<78>(
-	    "sound.amb",
-	    slot<a_dtor, 1>, astub<1, 1, 0>, slot<a_set38, 1>, slot<constant<SND_UNSUPPORTED>, 1>,
-	    slot<a_load, 1>, slot<a_release, 0>, astub<6, 1, SND_NOT_PLAYING>, slot<a_play, 0>,
-	    slot<a_stop, 0>, astub<9, 1, 0>, slot<a_stop_req, 0>, slot<a_set38_stop, 1>,
-	    slot<constant<SND_NOT_LOADED>, 0>, slot<constant<0>, 3>, slot<constant<SND_NOT_PLAYING>, 0>, slot<constant<0>, 0>,
-	    slot<a_set_volume, 1>, slot<a_set_pan, 1>, slot<a_set_active, 1>, slot<a_set34, 1>,
-	    slot<a_set_type, 1>, slot<a_set38, 1>, slot<a_get_active, 0>, slot<a_is_playing, 0>,
-	    slot<a_is_loaded, 0>, slot<constant<0>, 0>, slot<constant<0>, 0>, slot<constant<SND_UNSUPPORTED>, 1>,
-	    slot<constant<0>, 0>, slot<a_get_tick, 0>, slot<a_get_type, 0>, slot<a_list_add, 0>,
-	    slot<a_list_remove, 0>, slot<a_set_tempo, 1>, astub<34, 1>, astub<35, 1>,
-	    astub<36, 1>, astub<37, 2>, astub<38, 1>, astub<39, 1>,
-	    astub<40, 2>, astub<41, 2>, astub<42, 1>, astub<43, 2>,
-	    astub<44, 1>, slot<a_track_count, 0>, slot<a_on_finished, 0>, astub<47, 2>,
-	    astub<48, 0>, astub<49, 2>, astub<50, 1>, astub<51, 2>,
-	    astub<52, 3>, astub<53, 1>, astub<54, 1>, astub<55, 1>,
-	    astub<56, 1>, astub<57, 1>, astub<58, 2>, astub<59, 1>,
-	    astub<60, 1>, astub<61, 2>, astub<62, 1>, astub<63, 1>,
-	    astub<64, 1>, astub<65, 1>, astub<66, 2>, astub<67, 1>,
-	    astub<68, 2>, astub<69, 3>, astub<70, 2>, astub<71, 0>,
-	    astub<72, 1>, astub<73, 2>, astub<74, 2>, slot<a_key_sig, 0>,
-	    slot<a_set_ext_pos, 1>, slot<a_get_ext_pos, 0>);
-	return vt;
-}
-
 } // namespace
 
-// create_sound type 5: the guest header mirrors the fields the exe touches
-// (+0x3c, +0x40, +0x58 flags byte, +0x5c ms per frame).
-uint32_t amb_create() {
-	const uint32_t g = galloc(0x60);
-	wr32(g, amb_vtable());
-	wr32(g + 4, 0x7f);
-	wr32(g + 0x38, 1000);
-	wr32(g + 0x3c, 0x10);
-	wr32(g + 0x44, 0x28);
-	wr32(g + 0x54, 5);
-	wr8(g + 0x58, 1);
-	auto s = std::make_unique<AmbSound>();
-	s->guest = g;
-	g_ambs[g] = std::move(s);
-	return g;
+std::span<const Method> amb_methods() {
+	static constexpr Method methods[] = {
+	    a_dtor, unreached<kAmb, 1, 0>, a_set38, constant<SND_UNSUPPORTED>,
+	    a_load, a_release, unreached<kAmb, 6, SND_NOT_PLAYING>, a_play,
+	    a_stop, unreached<kAmb, 9, 0>, a_stop_req, a_set38_stop,
+	    constant<SND_NOT_LOADED>, constant<0>, constant<SND_NOT_PLAYING>, constant<0>,
+	    a_set_volume, a_set_pan, a_set_active, a_set34,
+	    a_set_type, a_set38, a_get_active, a_is_playing,
+	    a_is_loaded, constant<0>, constant<0>, constant<SND_UNSUPPORTED>,
+	    constant<0>, a_get_tick, a_get_type, a_list_add,
+	    a_list_remove, a_set_tempo, unreached<kAmb, 34, SND_UNSUPPORTED>, unreached<kAmb, 35, SND_UNSUPPORTED>,
+	    unreached<kAmb, 36, SND_UNSUPPORTED>, unreached<kAmb, 37, SND_UNSUPPORTED>, unreached<kAmb, 38, SND_UNSUPPORTED>, unreached<kAmb, 39, SND_UNSUPPORTED>,
+	    unreached<kAmb, 40, SND_UNSUPPORTED>, unreached<kAmb, 41, SND_UNSUPPORTED>, unreached<kAmb, 42, SND_UNSUPPORTED>, unreached<kAmb, 43, SND_UNSUPPORTED>,
+	    unreached<kAmb, 44, SND_UNSUPPORTED>, a_track_count, a_on_finished, unreached<kAmb, 47, SND_UNSUPPORTED>,
+	    unreached<kAmb, 48, SND_UNSUPPORTED>, unreached<kAmb, 49, SND_UNSUPPORTED>, unreached<kAmb, 50, SND_UNSUPPORTED>, unreached<kAmb, 51, SND_UNSUPPORTED>,
+	    unreached<kAmb, 52, SND_UNSUPPORTED>, unreached<kAmb, 53, SND_UNSUPPORTED>, unreached<kAmb, 54, SND_UNSUPPORTED>, unreached<kAmb, 55, SND_UNSUPPORTED>,
+	    unreached<kAmb, 56, SND_UNSUPPORTED>, unreached<kAmb, 57, SND_UNSUPPORTED>, unreached<kAmb, 58, SND_UNSUPPORTED>, unreached<kAmb, 59, SND_UNSUPPORTED>,
+	    unreached<kAmb, 60, SND_UNSUPPORTED>, unreached<kAmb, 61, SND_UNSUPPORTED>, unreached<kAmb, 62, SND_UNSUPPORTED>, unreached<kAmb, 63, SND_UNSUPPORTED>,
+	    unreached<kAmb, 64, SND_UNSUPPORTED>, unreached<kAmb, 65, SND_UNSUPPORTED>, unreached<kAmb, 66, SND_UNSUPPORTED>, unreached<kAmb, 67, SND_UNSUPPORTED>,
+	    unreached<kAmb, 68, SND_UNSUPPORTED>, unreached<kAmb, 69, SND_UNSUPPORTED>, unreached<kAmb, 70, SND_UNSUPPORTED>, unreached<kAmb, 71, SND_UNSUPPORTED>,
+	    unreached<kAmb, 72, SND_UNSUPPORTED>, unreached<kAmb, 73, SND_UNSUPPORTED>, unreached<kAmb, 74, SND_UNSUPPORTED>, a_key_sig,
+	    a_set_ext_pos, a_get_ext_pos};
+	static_assert(std::size(methods) == 78);
+	return methods;
+}
+
+void amb_create(std::shared_ptr<Sound> sound) {
+	auto sequence = std::make_unique<AmbSound>();
+	sequence->sound = sound;
+	g_ambs.emplace(sound.get(), std::move(sequence));
 }
 
 // delete_sound on an AMB: asynchronous while the timer runs.
-bool amb_delete(uint32_t guest) {
-	auto it = g_ambs.find(guest);
+bool amb_delete(Sound& sound) {
+	auto it = g_ambs.find(&sound);
 	if (it == g_ambs.end()) return false;
 	Engine& en = engine();
 	if (en.midi_dev && en.running()) en.post(MidiCmd{4, it->second.get()});

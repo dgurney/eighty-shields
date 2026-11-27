@@ -50,7 +50,7 @@ void diplomacy_form_print_tradable_item_name(rc::Cpu& c, DiplomacyForm, gaddr<ch
                                              gaddr<const char> label, uint32_t, uint32_t) {
 	const auto add = [&](gaddr<const char> text) { Bytes(c, out).strcat(Bytes(c, text)); };
 	// A label of ~0 stands for none.
-	if (civ3::pointer_bits(label, ~0u) != ~0u) return add(civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
+	if (label != TradableItem::generated_name(c).as<const char>()) return add(civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
 		civ3::the_text_buffer(c), label));
 	const Scenario s = the_scenario(c);
 	switch (kind) {

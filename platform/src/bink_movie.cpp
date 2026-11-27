@@ -1,9 +1,9 @@
 // Bink movie decoding and audio output (platform/host/bink.h).
 
+#include "platform/log.h"
 #include "platform/host/bink.h"
 
 #include "platform/host/config.h"
-#include "rc/runtime.h"
 
 #include <SDL3/SDL.h>
 
@@ -43,7 +43,7 @@ void ffmpeg_log(void* avcl, int level, const char* fmt, va_list ap) {
 	av_log_format_line2(avcl, level, fmt, ap, line, sizeof line, &print_prefix);
 	size_t n = std::strlen(line);
 	while (n && (line[n - 1] == '\n' || line[n - 1] == ' ')) line[--n] = 0;
-	if (n) RC_WARN("ffmpeg: %s", line);
+	if (n) PLATFORM_WARN("ffmpeg: %s", line);
 }
 
 // SDL's audio subsystem, initialised on first use. False if there is none.
@@ -51,8 +51,8 @@ bool audio_subsystem() {
 	static int state = -1;
 	if (state < 0) {
 		state = SDL_InitSubSystem(SDL_INIT_AUDIO) ? 1 : 0;
-		if (state) RC_INFO("bink: audio driver %s", SDL_GetCurrentAudioDriver());
-		else RC_WARN("bink: no audio (%s); movies play silently", SDL_GetError());
+		if (state) PLATFORM_INFO("bink: audio driver %s", SDL_GetCurrentAudioDriver());
+		else PLATFORM_WARN("bink: no audio (%s); movies play silently", SDL_GetError());
 	}
 	return state == 1;
 }
@@ -139,7 +139,7 @@ std::unique_ptr<Movie> Movie::open(const fs::path& path, std::string* error) {
 		std::string aerr;
 		m->adec_ = open_decoder(m->fmt_->streams[m->aindex_]->codecpar, &aerr);
 		if (!m->adec_) {
-			RC_WARN("bink: %s: audio not playable (%s)", path.filename().string().c_str(), aerr.c_str());
+			PLATFORM_WARN("bink: %s: audio not playable (%s)", path.filename().string().c_str(), aerr.c_str());
 			m->aindex_ = -1;
 		}
 	}
@@ -187,9 +187,9 @@ void Movie::open_audio_output() {
 			put_le16(dump_, 16);
 			std::fwrite("data", 1, 4, dump_);
 			put_le32(dump_, 0);
-			RC_INFO("bink: writing movie audio to %s", path);
+			PLATFORM_INFO("bink: writing movie audio to %s", path);
 		} else {
-			RC_WARN("bink: cannot write %s", path);
+			PLATFORM_WARN("bink: cannot write %s", path);
 		}
 	}
 
@@ -199,7 +199,7 @@ void Movie::open_audio_output() {
 	// decoded; the callback only notes when the device takes it.
 	stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, on_pull, this);
 	if (!stream_) {
-		RC_WARN("bink: no audio device (%s); the movie plays silently", SDL_GetError());
+		PLATFORM_WARN("bink: no audio device (%s); the movie plays silently", SDL_GetError());
 		return;
 	}
 	SDL_AudioSpec dev{};
@@ -212,7 +212,7 @@ bool Movie::read_video_frame() {
 	for (;;) {
 		const int r = av_read_frame(fmt_, pkt_);
 		if (r < 0) {
-			if (r != AVERROR_EOF) RC_WARN("bink: read error before frame %u: %s", current_ + 1, av_error(r).c_str());
+			if (r != AVERROR_EOF) PLATFORM_WARN("bink: read error before frame %u: %s", current_ + 1, av_error(r).c_str());
 			return false;
 		}
 		if (pkt_->stream_index == aindex_) decode_audio(pkt_);
@@ -230,7 +230,7 @@ bool Movie::read_video_frame() {
 			av_frame_unref(scratch_);
 			have_picture_ = true;
 		} else {
-			RC_WARN("bink: frame %u: %s", current_ + 1, av_error(d).c_str());
+			PLATFORM_WARN("bink: frame %u: %s", current_ + 1, av_error(d).c_str());
 		}
 		++current_;
 		return true;
@@ -260,7 +260,7 @@ void Movie::decode_audio(const AVPacket* pkt) {
 		queue_audio(scratch_);
 		av_frame_unref(scratch_);
 	}
-	if (r != AVERROR(EAGAIN)) RC_WARN("bink: audio before frame %u: %s", current_ + 1, av_error(r).c_str());
+	if (r != AVERROR(EAGAIN)) PLATFORM_WARN("bink: audio before frame %u: %s", current_ + 1, av_error(r).c_str());
 }
 
 void Movie::queue_audio(const AVFrame* f) {
@@ -280,7 +280,7 @@ void Movie::queue_audio(const AVFrame* f) {
 		const int bytes = static_cast<int>(mix_.size() * sizeof(float));
 		SDL_LockAudioStream(stream_);
 		if (SDL_PutAudioStreamData(stream_, mix_.data(), bytes)) pushed_bytes_ += static_cast<uint64_t>(bytes);
-		else RC_WARN("bink: SDL_PutAudioStreamData: %s", SDL_GetError());
+		else PLATFORM_WARN("bink: SDL_PutAudioStreamData: %s", SDL_GetError());
 		SDL_UnlockAudioStream(stream_);
 	}
 	if (dump_) dump_write(mix_.data(), mix_.size());

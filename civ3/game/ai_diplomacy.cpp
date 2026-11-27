@@ -97,24 +97,23 @@ constexpr uint32_t proposal_luxury = 0xf, proposal_tech = 0xe, proposal_map = 0x
 // player, whose addresses it passes on, below the entry esp. Here and in
 // the proposals below, the locals are at the original's places, and the
 // calls below its frame.
-constexpr uint32_t propose_depth = 0x40, propose_first_at = 0x1c, propose_second_at = 0x2c,
-                   propose_third_at = 0x30;
+constexpr uint32_t propose_depth = 0x40;
 // The proposals' frames: the depth of their calls, and the locals whose
 // addresses go to the AI's makeweights (what it has, what it needs, gold
 // and a tech), below the entry esp, or the argument slot of the other
 // player (above it), which each uses for one of them.
-constexpr uint32_t luxury_depth = 0x20, luxury_have_at = 8, luxury_gold_at = 4;
-constexpr uint32_t tech_depth = 0x24, tech_need_at = 0x1c, tech_have_at = 0xc, tech_gold_at = 8;
-constexpr uint32_t map_depth = 0x14, map_need_at = 0xc, map_tech_at = 8, map_gold_at = 4;
-constexpr uint32_t talk_depth = 0x20, talk_have_at = 0x1c, talk_tech_at = 0x10, talk_gold_at = 0xc;
+constexpr uint32_t luxury_depth = 0x20;
+constexpr uint32_t tech_depth = 0x24;
+constexpr uint32_t map_depth = 0x14;
+constexpr uint32_t talk_depth = 0x20;
 // The demand of tribute's frame (its sum, what it is worth and a tech,
 // whose addresses go to the tech's makeweight), what it is worth, and its
 // gold at most.
-constexpr uint32_t tribute_depth = 0x30, tribute_sum_at = 0x1c, tribute_need_at = 0x18, tribute_tech_at = 4;
+constexpr uint32_t tribute_depth = 0x30;
 constexpr int32_t tribute_worth = 20, tribute_gold_most = 100;
 // The trades' frame: its two lists, whose addresses go to the deals' calls,
 // below the entry esp.
-constexpr uint32_t negotiate_depth = 0x74, negotiate_ours_at = 0x2c, negotiate_theirs_at = 0x3c;
+constexpr uint32_t negotiate_depth = 0x74;
 // The relation field that a trade counts up [guess: the trades made].
 constexpr uint32_t relation_trades = 10;
 // A deal's treaties (item_treaty's sub-kinds) and the alliance and embargo
@@ -123,9 +122,9 @@ constexpr int32_t item_treaty = 0, item_alliance = 1, item_embargo = 2;
 constexpr int32_t treaty_peace = 0, treaty_pact = 1, treaty_passage = 2;
 // The treaties' frame (its deal), the alliances' peace's and the expiry's
 // (its two lists of an offer), below the entry esp.
-constexpr uint32_t treaties_depth = 0x60, treaties_deal_at = 0x3c;
-constexpr uint32_t alliance_peace_depth = 0x50, alliance_peace_check_depth = 0x48, alliance_peace_deal_at = 0x1c;
-constexpr uint32_t expire_depth = 0x6c, expire_a_at = 0x1c, expire_b_at = 0x2c;
+constexpr uint32_t treaties_depth = 0x60;
+constexpr uint32_t alliance_peace_depth = 0x50, alliance_peace_check_depth = 0x48;
+constexpr uint32_t expire_depth = 0x6c;
 // The power rank's top (unknown_24's), the war weariness's count below
 // which a war counts as young, the game's flags that make peace likelier
 // (Game::flags), and the mood in which
@@ -150,8 +149,7 @@ constexpr int32_t civilian_shift = 4, far = 9999;
 // (above it) that the originals use for them.
 constexpr uint32_t loan_depth = 0x14;
 constexpr uint32_t passage_depth = 0x10, peace_terms_depth = 0x18;
-constexpr uint32_t make_up_depth = 0x44, make_up_sum_at = 0x30, make_up_limit_at = 0x2c, make_up_shortfall_at = 0x28,
-                   make_up_lasting_at = 0x20, make_up_lump_at = 0x1c;
+constexpr uint32_t make_up_depth = 0x44;
 // The treasury below which it lends nothing: 16 a city, and the least it
 // lends.
 constexpr int32_t loan_reserve_per_city = 16, loan_least = 0x19;
@@ -252,11 +250,15 @@ void add_gold(Cpu& c, uint32_t depth, Player p, int32_t other, civ3::gaddr<int32
 // of the other's that make up its markup.
 bool propose_map(Cpu& c, Player p, TripleList first, TripleList second, int32_t other, bool haggle, bool by_attitude,
                  int32_t sub_kind) {
+	civ3::storage_t<int32_t> have_storage{};
 	constexpr uint32_t depth = map_depth;
 	if (!civ3::direct_at<civ3::players::can_trade_maps>(c, depth, p, other)) return false;
-	const civ3::Frame frame(c);
-	civ3::Local<int32_t> have = frame.arg<int32_t>(2), need = frame.local<int32_t>(map_need_at),
-		tech = frame.local<int32_t>(map_tech_at), gold = frame.local<int32_t>(map_gold_at);
+
+	civ3::storage_t<int32_t> gold_storage{};
+	civ3::storage_t<int32_t> tech_storage{};
+	civ3::storage_t<int32_t> need_storage{};
+	civ3::Local<int32_t> have = civ3::local_view<int32_t>(have_storage), need = civ3::local_view<int32_t>(need_storage),
+		tech = civ3::local_view<int32_t>(tech_storage), gold = civ3::local_view<int32_t>(gold_storage);
 	have = p.map_value_at(c, depth, other, static_cast<uint8_t>(sub_kind) != 0);
 	const int32_t theirs = civ3::direct_at<civ3::players::map_value>(c, depth, player_at(c, other), p.id(),
 	                                                  static_cast<uint8_t>(sub_kind) != 0);
@@ -368,8 +370,8 @@ void warn_intruder(Cpu& c, Player p, int32_t q) {
 			}
 		}
 		if (city && q == screen_player(c))
-			(civ3::direct<civ3::ui::diplomacy_form_do_diplomacy>(c, civ3::the_diplomacy_form(c),
-				static_cast<int32_t>(screen_warning), city.id(), p.id(), 1, 0, 1, TripleList::none(c), TripleList::none(c)), civ3::previous_result(c));
+			civ3::direct<civ3::ui::diplomacy_form_do_diplomacy>(c, civ3::the_diplomacy_form(c),
+				static_cast<int32_t>(screen_warning), city.id(), p.id(), 1, 0, 1, TripleList::none(c), TripleList::none(c));
 	}
 	clear_contact_new(c, p, q);
 }
@@ -387,8 +389,8 @@ void threaten_intruder(Cpu& c, Player p, int32_t q) {
 			threats = static_cast<int32_t>(u32(threats) + 1);
 		}
 		if (q == screen_player(c))
-			(civ3::direct<civ3::ui::diplomacy_form_do_diplomacy>(c, civ3::the_diplomacy_form(c),
-				static_cast<int32_t>(screen_threat), 0, p.id(), 1, 0, 1, TripleList::none(c), TripleList::none(c)), civ3::previous_result(c));
+			civ3::direct<civ3::ui::diplomacy_form_do_diplomacy>(c, civ3::the_diplomacy_form(c),
+				static_cast<int32_t>(screen_threat), 0, p.id(), 1, 0, 1, TripleList::none(c), TripleList::none(c));
 	}
 	clear_contact_new(c, p, q);
 }
@@ -398,6 +400,7 @@ void threaten_intruder(Cpu& c, Player p, int32_t q) {
 // it values least above what other's markup needs short of other's
 // treasury, on the first, with gold a turn that makes up the rest.
 bool propose_luxury(Cpu& c, Player p, TripleList first, TripleList second, int32_t other, bool haggle, bool by_attitude) {
+	int32_t other_slot_storage = other;
 	constexpr uint32_t depth = luxury_depth;
 	const Player them = player_at(c, other);
 	int32_t cheapest = dear, theirs = -1;
@@ -410,9 +413,11 @@ bool propose_luxury(Cpu& c, Player p, TripleList first, TripleList second, int32
 		}
 	}
 	if (theirs == -1) return false;
-	const civ3::Frame frame(c);
-	civ3::Local<int32_t> need = frame.arg<int32_t>(2), have = frame.local<int32_t>(luxury_have_at),
-		gold = frame.local<int32_t>(luxury_gold_at);
+
+	civ3::storage_t<int32_t> gold_storage{};
+	civ3::storage_t<int32_t> have_storage{};
+	civ3::Local<int32_t> need = civ3::local_view<int32_t>(other_slot_storage), have = civ3::local_view<int32_t>(have_storage),
+		gold = civ3::local_view<int32_t>(gold_storage);
 	need = cheapest;
 	need = markup(c, depth, p, other, cheapest, haggle, by_attitude);
 	cheapest = dear;
@@ -447,10 +452,14 @@ bool propose_luxury(Cpu& c, Player p, TripleList first, TripleList second, int32
 // on the second list; the tech and gold of other's that make up its markup
 // on the first.
 bool propose_tech(Cpu& c, Player p, TripleList first, TripleList second, int32_t other, bool haggle, bool by_attitude) {
+	int32_t other_slot_storage = other;
 	constexpr uint32_t depth = tech_depth;
-	const civ3::Frame frame(c);
-	civ3::Local<int32_t> need = frame.local<int32_t>(tech_need_at), have = frame.local<int32_t>(tech_have_at),
-		gold = frame.local<int32_t>(tech_gold_at), tech = frame.arg<int32_t>(2);
+
+	civ3::storage_t<int32_t> gold_storage{};
+	civ3::storage_t<int32_t> have_storage{};
+	civ3::storage_t<int32_t> need_storage{};
+	civ3::Local<int32_t> need = civ3::local_view<int32_t>(need_storage), have = civ3::local_view<int32_t>(have_storage),
+		gold = civ3::local_view<int32_t>(gold_storage), tech = civ3::local_view<int32_t>(other_slot_storage);
 	have = 0;
 	need = 0;
 	int32_t cheapest = dear, best = -1;
@@ -504,11 +513,15 @@ bool propose_map_1(Cpu& c, Player p, TripleList first, TripleList second, int32_
 // first.
 bool propose_communications(Cpu& c, Player p, TripleList first, TripleList second, int32_t other, bool haggle,
                             bool by_attitude, gaddr<int32_t> third) {
+	int32_t other_slot_storage = other;
 	constexpr uint32_t depth = talk_depth;
 	if (!direct_at<can_trade_communications>(c, depth, p, other)) return false;
-	const civ3::Frame frame(c);
-	civ3::Local<int32_t> have = frame.local<int32_t>(talk_have_at), need = frame.arg<int32_t>(2),
-		tech = frame.local<int32_t>(talk_tech_at), gold = frame.local<int32_t>(talk_gold_at);
+
+	civ3::storage_t<int32_t> gold_storage{};
+	civ3::storage_t<int32_t> tech_storage{};
+	civ3::storage_t<int32_t> have_storage{};
+	civ3::Local<int32_t> have = civ3::local_view<int32_t>(have_storage), need = civ3::local_view<int32_t>(other_slot_storage),
+		tech = civ3::local_view<int32_t>(tech_storage), gold = civ3::local_view<int32_t>(gold_storage);
 	have = 0;
 	need = 0;
 	int32_t ours = 1;
@@ -555,8 +568,10 @@ bool propose_communications(Cpu& c, Player p, TripleList first, TripleList secon
 // next meeting. Whether it made one.
 bool propose(Cpu& c, Player p, int32_t q, uint32_t forced) {
 	constexpr uint32_t depth = propose_depth;
-	const civ3::Frame frame(c);
-	const TripleList first = new_list(frame.local<TripleList>(propose_first_at)), second = new_list(frame.local<TripleList>(propose_second_at));
+
+	civ3::storage_t<TripleList> second_storage{};
+	civ3::storage_t<TripleList> first_storage{};
+	const TripleList first = new_list(civ3::local_view<TripleList>(first_storage)), second = new_list(civ3::local_view<TripleList>(second_storage));
 	const bool asked = static_cast<uint8_t>(forced) != 0;
 	const bool haggle = !asked;
 	const auto offline = [&] { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) == 0; };
@@ -607,7 +622,8 @@ bool propose(Cpu& c, Player p, int32_t q, uint32_t forced) {
 		return deliver(proposal_map, 0);
 	if (direct_at<propose_map_0>(c, depth, p, first, second, q, haggle, offline()) && (asked || one_in(c, depth, 2)))
 		return deliver(proposal_map, 0);
-	civ3::Local<int32_t> third = frame.local<int32_t>(propose_third_at);
+	civ3::storage_t<int32_t> third_storage{};
+	civ3::Local<int32_t> third = civ3::local_view<int32_t>(third_storage);
 	if (direct_at<propose_communications>(c, depth, p, first, second, q, haggle, offline(), gaddr<int32_t>{third.ptr()})) {
 		if (!asked) crt_rand(c, depth);
 		return deliver(proposal_communications, u32(third));
@@ -626,9 +642,12 @@ bool propose(Cpu& c, Player p, int32_t q, uint32_t forced) {
 // is demanded.
 bool demand_tribute(Cpu& c, Player p, TripleList demands, TripleList cleared, int32_t q) {
 	constexpr uint32_t depth = tribute_depth;
-	const civ3::Frame frame(c);
-	civ3::Local<int32_t> sum = frame.local<int32_t>(tribute_sum_at), need = frame.local<int32_t>(tribute_need_at),
-		tech = frame.local<int32_t>(tribute_tech_at);
+
+	civ3::storage_t<int32_t> tech_storage{};
+	civ3::storage_t<int32_t> need_storage{};
+	civ3::storage_t<int32_t> sum_storage{};
+	civ3::Local<int32_t> sum = civ3::local_view<int32_t>(sum_storage), need = civ3::local_view<int32_t>(need_storage),
+		tech = civ3::local_view<int32_t>(tech_storage);
 	sum = 0;
 	need = tribute_worth;
 	int32_t third = -1;
@@ -729,8 +748,10 @@ bool demand_tribute(Cpu& c, Player p, TripleList demands, TripleList cleared, in
 // territories, where they can trade maps.
 void negotiate_with(Cpu& c, Player p, int32_t q) {
 	constexpr uint32_t depth = negotiate_depth;
-	const civ3::Frame frame(c);
-	const TripleList ours_list = new_list(frame.local<TripleList>(negotiate_ours_at)), theirs_list = new_list(frame.local<TripleList>(negotiate_theirs_at));
+
+	civ3::storage_t<TripleList> theirs_list_storage{};
+	civ3::storage_t<TripleList> ours_list_storage{};
+	const TripleList ours_list = new_list(civ3::local_view<TripleList>(ours_list_storage)), theirs_list = new_list(civ3::local_view<TripleList>(theirs_list_storage));
 	const auto done = [&] {
 		clear(c, depth, theirs_list);
 		clear(c, depth, ours_list);
@@ -884,7 +905,7 @@ void negotiate_with(Cpu& c, Player p, int32_t q) {
 		}
 		const auto give_tech = [&](int32_t tech, Player to, int32_t to_id) {
 			if (tech == -1) return;
-			civ3::platform_at<platform::process::debug_output>(c, depth, civ3::to_platform(::source_literals::str_tech_traded.ptr()));
+			civ3::platform_at<platform::process::debug_output>(c, depth, civ3::host_text(c, ::source_literals::str_tech_traded.ptr()));
 			if (civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) {
 				traded = false;
 				if (civ3::direct_at<civ3::net::is_multiplayer_host>(c, depth))
@@ -944,8 +965,10 @@ void negotiate_with(Cpu& c, Player p, int32_t q) {
 // the network's pending deal; the other deals with that person wait.
 void expire_deals(Cpu& c, Player p) {
 	constexpr uint32_t depth = expire_depth;
-	const civ3::Frame frame(c);
-	const TripleList offer_a = new_list(frame.local<TripleList>(expire_a_at)), offer_b = new_list(frame.local<TripleList>(expire_b_at));
+
+	civ3::storage_t<TripleList> offer_b_storage{};
+	civ3::storage_t<TripleList> offer_a_storage{};
+	const TripleList offer_a = new_list(civ3::local_view<TripleList>(offer_a_storage)), offer_b = new_list(civ3::local_view<TripleList>(offer_b_storage));
 	const auto host = [&] { return civ3::direct_at<civ3::net::is_multiplayer_host>(c, depth); };
 	const auto remove = [&](const TripleList& list, TripleNode node) {
 		return direct_at<triple_list::remove>(c, depth, list, node);
@@ -1100,7 +1123,8 @@ void expire_deals(Cpu& c, Player p) {
 // beyond q's value and twice its treasury, which pays q the gap.
 void propose_treaties(Cpu& c, Player p, int32_t q) {
 	constexpr uint32_t depth = treaties_depth;
-	const TripleList deal = new_list(civ3::Frame(c).local<TripleList>(treaties_deal_at));
+	civ3::storage_t<TripleList> deal_storage{};
+	const TripleList deal = new_list(civ3::local_view<TripleList>(deal_storage));
 	const auto done = [&] { clear(c, depth, deal); };
 	const Player them = player_at(c, q);
 	const auto draw = [&](uint32_t limit) {
@@ -1254,7 +1278,8 @@ void propose_treaties(Cpu& c, Player p, int32_t q) {
 // deal of peace.
 void make_alliance_peace(Cpu& c, Player p, int32_t q) {
 	constexpr uint32_t depth = alliance_peace_depth;
-	const TripleList deal = new_list(civ3::Frame(c).local<TripleList>(alliance_peace_deal_at));
+	civ3::storage_t<TripleList> deal_storage{};
+	const TripleList deal = new_list(civ3::local_view<TripleList>(deal_storage));
 	if (!direct_at<biq::game_setup::has_alliances>(c, alliance_peace_check_depth, civ3::the_scenario(c).game_setup()))
 		return clear(c, depth, deal);
 	const auto alliance = [&](int32_t race) {
@@ -1302,8 +1327,8 @@ void hold_meeting(Cpu& c, Player p, int32_t q, bool propose) {
 			return;
 		}
 		if (q == screen_player(c))
-			(civ3::direct<civ3::ui::diplomacy_form_do_diplomacy>(c, civ3::the_diplomacy_form(c),
-				0, 0, p.id(), 1, 0, 0, TripleList::none(c), TripleList::none(c)), civ3::previous_result(c));
+			civ3::direct<civ3::ui::diplomacy_form_do_diplomacy>(c, civ3::the_diplomacy_form(c),
+				0, 0, p.id(), 1, 0, 0, TripleList::none(c), TripleList::none(c));
 		if (!multiplayer(c, 0)) p.unknown_b30()[u32(q)] = meeting_wait;
 		return;
 	}
@@ -1326,6 +1351,9 @@ void hold_meeting(Cpu& c, Player p, int32_t q, bool propose) {
 // other's gold makes up its markup of the sum, the deal: the lump in
 // `second`, the payments in `first`.
 bool propose_loan(Cpu& c, Player p, TripleList first, TripleList second, int32_t other, bool haggle, bool by_attitude) {
+	civ3::storage_t<int32_t> need_storage = static_cast<int32_t>(haggle);
+	civ3::storage_t<int32_t> gold_storage = static_cast<int32_t>(by_attitude);
+	int32_t other_slot_storage = other;
 	constexpr uint32_t depth = loan_depth;
 	if (direct_at<third_of_relation_1>(c, depth, player_at(c, other), p.id()) != -1) return false;
 	int32_t reserve = static_cast<int32_t>(u32(p.city_count()) * u32(loan_reserve_per_city));
@@ -1334,9 +1362,9 @@ bool propose_loan(Cpu& c, Player p, TripleList first, TripleList second, int32_t
 	if (treasury(p) < reserve) return false;
 	const int32_t lump = treasury(p) / 4;
 	if (lump < loan_least) return false;
-	const civ3::Frame frame(c);
-	civ3::Local<int32_t> have = frame.arg<int32_t>(2), need = frame.arg<int32_t>(3),
-		gold = frame.arg<int32_t>(4);
+
+	civ3::Local<int32_t> have = civ3::local_view<int32_t>(other_slot_storage), need = civ3::local_view<int32_t>(need_storage),
+		gold = civ3::local_view<int32_t>(gold_storage);
 	const int32_t asked = markup(c, depth, p, other, lump, haggle, by_attitude);
 	need = asked;
 	have = 0;
@@ -1435,12 +1463,18 @@ bool peace_terms(Cpu& c, Player p, TripleList first, TripleList second, int32_t 
 // has that kind of it.
 bool make_up_deal(Cpu& c, Player p, TripleList first, TripleList second, int32_t other, uint32_t random_adjust,
                   uint32_t by_attitude, bool demanding) {
+	int32_t other_slot_storage = other;
 	constexpr uint32_t depth = make_up_depth;
 	if (!lists(first, second)) return false;
-	const civ3::Frame frame(c);
-	civ3::Local<int32_t> sum = frame.local<int32_t>(make_up_sum_at), limit = frame.local<int32_t>(make_up_limit_at),
-		shortfall = frame.local<int32_t>(make_up_shortfall_at), lasting = frame.local<int32_t>(make_up_lasting_at),
-		lump = frame.local<int32_t>(make_up_lump_at), a_turn = frame.arg<int32_t>(2);
+
+	civ3::storage_t<int32_t> lump_storage{};
+	civ3::storage_t<int32_t> lasting_storage{};
+	civ3::storage_t<int32_t> shortfall_storage{};
+	civ3::storage_t<int32_t> limit_storage{};
+	civ3::storage_t<int32_t> sum_storage{};
+	civ3::Local<int32_t> sum = civ3::local_view<int32_t>(sum_storage), limit = civ3::local_view<int32_t>(limit_storage),
+		shortfall = civ3::local_view<int32_t>(shortfall_storage), lasting = civ3::local_view<int32_t>(lasting_storage),
+		lump = civ3::local_view<int32_t>(lump_storage), a_turn = civ3::local_view<int32_t>(other_slot_storage);
 	const Player them = player_at(c, other);
 	const int32_t answer =
 		demanding ? static_cast<int32_t>(p.consider_trade_at(c, depth, first, second, other, random_adjust, by_attitude, false, true, shortfall.ptr(), lasting.ptr(), nullptr))
@@ -1673,9 +1707,15 @@ void ai_add_gold(Cpu& c, Player, int32_t other, gaddr<int32_t> gold, gaddr<int32
 // the values and the gold and tech are the locals 0x18 to 4 below it that
 // the makeweights fill.
 bool ai_offer_peace(Cpu& c, Player p, TripleList ask, TripleList give, int32_t q, bool insist) {
+	civ3::storage_t<int32_t> walk_storage{};
 	constexpr uint32_t depth = 0x1c;
-	const civ3::Frame frame(c);
-	const gaddr<int32_t> ours = frame.local<int32_t>(0x18).ptr(), theirs = frame.local<int32_t>(0x14).ptr(), tech = frame.local<int32_t>(0xc).ptr(), lump = frame.local<int32_t>(8).ptr(), a_turn = frame.local<int32_t>(4).ptr();
+
+	civ3::storage_t<int32_t> a_turn_storage{};
+	civ3::storage_t<int32_t> lump_storage{};
+	civ3::storage_t<int32_t> tech_storage{};
+	civ3::storage_t<int32_t> theirs_storage{};
+	civ3::storage_t<int32_t> ours_storage{};
+	const gaddr<int32_t> ours = civ3::local_view<int32_t>(ours_storage).ptr(), theirs = civ3::local_view<int32_t>(theirs_storage).ptr(), tech = civ3::local_view<int32_t>(tech_storage).ptr(), lump = civ3::local_view<int32_t>(lump_storage).ptr(), a_turn = civ3::local_view<int32_t>(a_turn_storage).ptr();
 	if (!p.at_war()[u32(q)]) return false;
 	civ3::deref(c, ours) = direct_at<peace_value>(c, depth, p, q);
 	const Player them = player_at(c, q);
@@ -1686,7 +1726,7 @@ bool ai_offer_peace(Cpu& c, Player p, TripleList ask, TripleList give, int32_t q
 		const Map map = civ3::the_map(c);
 		const int32_t x = capital.x(), y = capital.y();
 		if (!direct_at<map::in_bounds>(c, depth, map, x, y)) return;
-		const units::Stack walk{c, frame.local<int32_t>(0x1c).ptr()};
+		const units::Stack walk{c, civ3::local_view<int32_t>(walk_storage).ptr()};
 		const IdList units = civ3::the_unit_list(c);
 		for (int32_t slot = walk.first(direct_at<map::tile>(c, depth, map, static_cast<int32_t>(tile_index(map, x, y))), depth);
 		     slot != -1; slot = walk.after()) {

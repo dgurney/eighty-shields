@@ -92,7 +92,8 @@ CIV3_ADAPTER(palette_present, civ3::engine::palette_present);
 uint32_t civ3::engine::palette_set_quads(rc::Cpu& c, Palette p, BitmapInfo info, uint32_t first, uint32_t count) {
 	if (!info) return 3;
 	if (!p.jgl_palette()) p.make_palette(c);
-	const Bytes colors(c, Frame(c).local<uint8_t>(0x300).ptr());
+	uint8_t entries[256 * 3]{};
+	const Bytes colors(c, local_view<uint8_t[256 * 3]>(entries).ptr());
 	// BITMAPINFO's BGR quads become jgl's packed RGB triples.
 	if (static_cast<int32_t>(first) < static_cast<int32_t>(first + count)) {
 		for (uint32_t k = 0; k < count; ++k) {
@@ -146,7 +147,8 @@ uint32_t civ3::engine::surface_set_clip(rc::Cpu& c, Surface s, Clip clip) {
 CIV3_ADAPTER(surface_set_clip, civ3::engine::surface_set_clip);
 
 uint32_t civ3::engine::surface_set_clip_size(rc::Cpu& c, Surface s, uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
-	const Clip clip = Frame(c).local<Clip>(0x10);
+	civ3::storage_t<Clip> clip_storage{};
+	const Clip clip = civ3::local_view<Clip>(clip_storage);
 	rectangle(clip, x, y, width, height);
 	return civ3::direct_at<surface_set_clip>(c, 0x14, s, clip);
 }
@@ -174,7 +176,8 @@ CIV3_ADAPTER(surface_fill_rect, civ3::engine::surface_fill_rect);
 
 uint32_t civ3::engine::surface_fill(rc::Cpu& c, Surface s, uint32_t x, uint32_t y, uint32_t width,
                                    uint32_t height, uint32_t colour) {
-	const Clip rect = Frame(c).local<Clip>(0x10);
+	civ3::storage_t<Clip> rect_storage{};
+	const Clip rect = civ3::local_view<Clip>(rect_storage);
 	rectangle(rect, x, y, width, height);
 	return civ3::direct_at<surface_fill_rect>(c, 0x14, s, rect, colour);
 }

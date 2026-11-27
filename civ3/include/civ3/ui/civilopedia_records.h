@@ -29,7 +29,7 @@
 
 namespace civ3 {
 
-CIV3_GLOBAL(the_tech_tree, tech_tree, Form);
+Form the_tech_tree(GlobalMemory memory);
 CIV3_GLOBAL(tech_icons, tech_icons, gaddr<Sprite>);
 }
 

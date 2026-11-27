@@ -11,6 +11,8 @@ pub mod heavy;
 pub mod key;
 #[cfg(unix)]
 pub mod mp;
+#[cfg(unix)]
+pub mod mutations;
 pub mod panics;
 pub mod play;
 pub mod roundtrip;
@@ -40,6 +42,7 @@ pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessi
            golden lock --status
            golden stop [--now]
            golden resume
+       <tool> mutations <new scratch directory> [--from=PLANT] [<function> ...]
        <tool> savediff [-v] [--unset] a.SAV b.SAV
        <tool> savediff --hash [--unset] a.SAV
        <tool> savedebug [--off] save.SAV
@@ -765,6 +768,8 @@ pub fn command(argv: &[String]) -> Option<i32> {
     let rest = argv.get(1..).unwrap_or(&[]);
     match argv.first().map(String::as_str)? {
         "golden" => Some(golden(rest)),
+        #[cfg(unix)]
+        "mutations" => Some(mutations::main(rest, &repo_root())),
         "stop" => Some(stop_cmd(rest)),
         "resume" if rest.is_empty() => Some(heavy::resume()),
         "savediff" => Some(savediff(rest)),

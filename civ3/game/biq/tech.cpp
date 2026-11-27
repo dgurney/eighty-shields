@@ -44,6 +44,7 @@ civ3::gaddr<int32_t> civ3::biq::tech::init(rc::Cpu&, Tech t) {
 // 10 to 16), and the rest skipped. Flavours that are not read are 0, and so
 // is a format. Returns fseek's result.
 int32_t civ3::biq::tech::read(rc::Cpu& c, Tech t, gaddr<CrtFile> file) {
+	civ3::storage_t<uint32_t> result_storage{};
 	civ3::biq::RecordReader r(c, file, t.unread().ptr());
 	r.read_length();
 	r.field(t.name().ptr(), 0x20) && r.field(t.civilopedia().ptr(), 0x20);
@@ -55,7 +56,7 @@ int32_t civ3::biq::tech::read(rc::Cpu& c, Tech t, gaddr<CrtFile> file) {
 	if (t.format() == 0) {
 		const uint32_t old = t.flavours();
 		// The original keeps them in its argument's slot.
-		Frame(c).arg<uint32_t>(0) = old;
+		civ3::local_view<uint32_t>(result_storage) = old;
 		if (old & Tech::old_flavours) {
 			t.flavours() = 0;
 			for (uint32_t bit = 10; bit <= 16; ++bit)
@@ -70,8 +71,8 @@ int32_t civ3::biq::tech::read(rc::Cpu& c, Tech t, gaddr<CrtFile> file) {
 // init'ed; none for a count of 0 or less, or if the allocation fails. The
 // count is stored anyway. Returns the last init's result, or what the
 // original's path leaves in eax.
-uint32_t civ3::biq::resize_techs(rc::Cpu& c, Scenario s, int32_t count) {
-	return civ3::biq::resize_records<tech::init>(c, s.techs(), s.tech_count(), count);
+void civ3::biq::resize_techs(rc::Cpu& c, Scenario s, int32_t count) {
+	civ3::biq::resize_records<tech::init>(c, s.techs(), s.tech_count(), count);
 }
 
 CIV3_ADAPTER(scenario_resize_techs, civ3::biq::resize_techs);

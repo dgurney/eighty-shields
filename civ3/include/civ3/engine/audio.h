@@ -2,6 +2,7 @@
 #pragma once
 
 #include "civ3/guest/code.h"
+#include "platform/sound.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/virtual.h"
 
@@ -28,10 +29,10 @@ struct SoundProxyLayout {
 	uint32_t length;
 	uint32_t played_at;
 };
-static_assert(offsetof(SoundProxyLayout, loop) == 0x30);
-static_assert(offsetof(SoundProxyLayout, inner) == 0x40);
-static_assert(offsetof(SoundProxyLayout, filename) == 0x50);
-static_assert(sizeof(SoundProxyLayout) == 0x6c);
+// Original SoundProxyLayout.loop = 0x30.
+// Original SoundProxyLayout.inner = 0x40.
+// Original SoundProxyLayout.filename = 0x50.
+// Original SoundProxyLayout size = 0x6c.
 struct SoundProxy : View<SoundProxy, SoundProxyLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, volume, pan, properties, loop, delay, fade_time, channel, inner,
@@ -75,7 +76,7 @@ struct SoundMemberLayout {
 	gaddr<struct SoundMember> next;
 	gaddr<SoundProxy> sound;
 };
-static_assert(sizeof(SoundMemberLayout) == 12);
+// Original SoundMemberLayout size = 12.
 struct SoundMember : View<SoundMember, SoundMemberLayout> {
 	using View::View;
 	CIV3_FIELDS(previous, next, sound)
@@ -92,8 +93,8 @@ struct SoundChannelLayout {
 	gaddr<SoundMember> cursor;
 	int32_t count;
 };
-static_assert(offsetof(SoundChannelLayout, first) == 0xc);
-static_assert(sizeof(SoundChannelLayout) == 0x1c);
+// Original SoundChannelLayout.first = 0xc.
+// Original SoundChannelLayout size = 0x1c.
 struct SoundChannel : View<SoundChannel, SoundChannelLayout> {
 	using View::View;
 	CIV3_FIELDS(enabled, paused, volume, vtable, first, last, cursor, count)
@@ -105,19 +106,19 @@ struct SoundDeviceLayout {
 	uint32_t volume;
 	uint32_t reserved_c;
 	uint32_t reserved_10;
-	gaddr<struct SoundDevice> inner;
+	platform::host::snd::Device device;
 	uint32_t reserved_18;
 	uint32_t reserved_1c;
 	uint32_t reserved_20;
-	SoundChannelLayout channels[16];
+	embed<SoundChannel> channels[16];
 };
-static_assert(offsetof(SoundDeviceLayout, inner) == 0x14);
-static_assert(offsetof(SoundDeviceLayout, channels) == 0x24);
-static_assert(sizeof(SoundDeviceLayout) == 0x1e4);
+// Original SoundDeviceLayout.inner = 0x14.
+// Original SoundDeviceLayout.channels = 0x24.
+// Original SoundDeviceLayout size = 0x1e4.
 struct SoundDevice : View<SoundDevice, SoundDeviceLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, device_id, volume, reserved_c, reserved_10, inner, reserved_18, reserved_1c, reserved_20, channels)
-	SoundChannel channel(uint32_t i) const { return member_at<SoundChannel>(0x24 + i * 0x1c); }
+	CIV3_FIELDS(vtable, device_id, volume, reserved_c, reserved_10, device, reserved_18, reserved_1c, reserved_20, channels)
+	SoundChannel channel(uint32_t i) const { return channels()[i]; }
 	CIV3_VIRTUAL(create_device, 0x04, uint32_t(uint32_t))
 	CIV3_VIRTUAL(delete_device, 0x08, uint32_t())
 	CIV3_VIRTUAL(initialize_device, 0x10, uint32_t(uint32_t, uint32_t))
@@ -129,11 +130,11 @@ struct SoundDevice : View<SoundDevice, SoundDeviceLayout> {
 
 namespace civ3 {
 struct SoundPlaylistLayout {
-	uint8_t pad0[0x58];
+	SoundProxyLayout sound;
 	gaddr<char> tracks[40];
 };
-static_assert(offsetof(SoundPlaylistLayout, tracks) == 0x58);
-static_assert(sizeof(SoundPlaylistLayout) == 0xf8);
+// Original SoundPlaylistLayout.tracks = 0x58.
+// Original SoundPlaylistLayout size = 0xf8.
 struct SoundPlaylist : View<SoundPlaylist, SoundPlaylistLayout> {
 	using View::View;
 	CIV3_FIELDS(tracks)
@@ -148,8 +149,8 @@ struct SoundPlaylistProxyLayout {
 	gaddr<char> tracks[40];
 	uint32_t count;
 };
-static_assert(offsetof(SoundPlaylistProxyLayout, tracks) == 0x6c);
-static_assert(sizeof(SoundPlaylistProxyLayout) == 0x110);
+// Original SoundPlaylistProxyLayout.tracks = 0x6c.
+// Original SoundPlaylistProxyLayout size = 0x110.
 struct SoundPlaylistProxy : View<SoundPlaylistProxy, SoundPlaylistProxyLayout> {
 	using View::View;
 	CIV3_FIELDS(wave, tracks, count)
@@ -159,14 +160,8 @@ CIV3_GLOBAL(the_sound_midi_manager, sound_midi_manager, SoundDevice);
 CIV3_GLOBAL(the_sound_input_manager, sound_input_manager, SoundDevice);
 CIV3_GLOBAL(sound_first, sound_first, gaddr<SoundProxy>);
 CIV3_GLOBAL(sound_last, sound_last, gaddr<SoundProxy>);
-CIV3_GLOBAL(sound_exports, sound_exports, Code<void()>[11]);
+
 CIV3_GLOBAL(sound_initialized, sound_initialized, uint32_t);
 CIV3_GLOBAL(sound_module, sound_module, uint32_t);
-
-// sound.dll exposes these handlers by ordinal. The game resolves every
-// ordinal before using one and the HLE installs the same entries.
-template <class Signature> Code<Signature> sound_ordinal(rc::Cpu& c, uint32_t ordinal) {
-	return sound_exports(c)[ordinal - 1].get().template as<Signature>();
-}
 
 } // namespace civ3

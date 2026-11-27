@@ -4,6 +4,7 @@
 // then, unless it only opens (flag 2), the frames pumped while it stays
 // the top and its slot 0x118 says it runs, until the poll callback, where
 // there is one, ends it (1).
+#include "platform/host/autotest.h"
 #include "civ3/engine/native/window_modal.h"
 #include "civ3/engine/native/message_pump.h"
 #include "civ3/engine/window_state.h"
@@ -12,6 +13,7 @@
 namespace civ3::engine {
 
 uint32_t window_run_modal(rc::Cpu& c, Window window, uint32_t flags, Code<uint32_t()> poll, Window other) {
+	const platform::host::autotest::WaitSite wait_site(civ3::entries::window_run_modal);
 	const WindowSystemState state = window_system(c);
 	const int32_t count = state.modal_count();
 	if (count >= 4) return 0;

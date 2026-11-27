@@ -80,21 +80,17 @@ struct LoadedModule {
 	const ModuleDesc* desc = nullptr; // null for host-implemented modules
 	std::string name;
 	uint32_t base = 0, size = 0;
-	std::filesystem::path path;
 	std::vector<std::pair<std::string, uint32_t>> exports;
 	bool initialised = false;
 	// System DLL stand-ins: GetProcAddress resolves through the API registry.
 	bool api_backed = false;
 };
 
-// Registers a recompiled module so LoadLibrary can find it by file name.
-void register_module(const ModuleDesc* desc);
-// Maps a recompiled module's image from its original PE file and resolves
-// imports. Does not run its entry point.
-LoadedModule* map_module(const ModuleDesc* desc, const std::filesystem::path& file);
+using InitializeModuleData = void (*)(uint8_t*, uint32_t, uint32_t);
+// Bind the functions and source-defined data of a linked module.
+LoadedModule* bind_module(const ModuleDesc* desc, InitializeModuleData initialize);
 LoadedModule* find_loaded_module(std::string_view name);
 LoadedModule* module_by_base(uint32_t base);
-const ModuleDesc* find_registered_module(std::string_view file_name);
 // A pseudo-module whose exports are host functions (e.g. our sound.dll).
 LoadedModule* add_host_module(std::string_view name, std::initializer_list<std::pair<const char*, HostFn>> exports);
 uint32_t module_export(LoadedModule* mod, std::string_view name);
@@ -115,7 +111,6 @@ GuestThread* current_thread();
 // Creates the guest-side state (stack, TEB) for the calling host thread.
 GuestThread* attach_thread(uint32_t stack_size, const char* name);
 void detach_thread();
-uint32_t current_thread_id();
 
 // Calls guest code. `args` are pushed right to left; for cdecl the caller
 // cleans up, for stdcall the callee does. Returns eax.

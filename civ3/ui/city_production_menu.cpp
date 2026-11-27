@@ -36,9 +36,8 @@ int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 // The city's order's type and id, and the palette's 0x40 colours of a
 // unit's icon, locals whose addresses the original passes on.
 constexpr uint32_t depth = 0x428;
-constexpr uint32_t order_type_at = 0x400, order_id_at = 0x404, colours_at = 0x300;
 // The picker's: its frame, and the order's type and id.
-constexpr uint32_t picker_depth = 0x118, picker_type_at = 0xf4, picker_id_at = 0xf8;
+constexpr uint32_t picker_depth = 0x118;
 
 // The Civilopedia's link kind of a unit's entry.
 constexpr uint32_t unit_link = 9;
@@ -120,10 +119,8 @@ struct Menu {
 	rc::Cpu& c;
 	City city;
 	ContextMenu menu;
-	Frame frame;
-
-	int32_t order_type() const { return frame.local<int32_t>(order_type_at); }
-	int32_t order_id() const { return frame.local<int32_t>(order_id_at); }
+	int32_t order_type{};
+	int32_t order_id{};
 
 	void text(gaddr<char> name) { item_text(c, name); }
 	void turns(int32_t turns) { item_turns(c, depth, turns, false); }
@@ -143,7 +140,8 @@ struct Menu {
 			static_cast<int32_t>(city.owner()), 0));
 		const Sprite icon = the_unit_icons(c)[index];
 		const int32_t scheme = player(c, static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get())).colour();
-		recolour_icon(c, depth, player_palette(c, scheme), icon, frame.local<uint8_t[0x40 * 3]>(colours_at).ptr());
+		uint8_t colours[0x40 * 3]{};
+		recolour_icon(c, depth, player_palette(c, scheme), icon, local_view<uint8_t[0x40 * 3]>(colours).ptr());
 		add(link, icon);
 	}
 
@@ -157,18 +155,18 @@ struct Menu {
 	}
 
 	// Whether `id` of `type` is the city's order, which comes first.
-	bool is_order(int32_t type, int32_t id) const { return order_type() == type && id == order_id(); }
+	bool is_order(int32_t type, int32_t id) const { return order_type == type && id == order_id; }
 };
 
 } // namespace
 
 void city_production_menu(rc::Cpu& c, City city, ContextMenu menu) {
-	Menu m{c, city, menu, Frame(c)};
+	Menu m{c, city, menu};
 	direct_at<context_menu_create>(c, depth, m.menu, nullptr);
-	civ3::direct_at<civ3::cities::get_order>(c, depth, m.city, m.frame.local<int32_t>(order_type_at).ptr(),
-		m.frame.local<int32_t>(order_id_at).ptr());
-	if (m.order_type() == City::unit) m.unit(m.order_id());
-	else if (m.order_type() == City::improvement) m.building(m.order_id());
+	civ3::direct_at<civ3::cities::get_order>(c, depth, m.city, local_view<int32_t>(m.order_type).ptr(),
+		local_view<int32_t>(m.order_id).ptr());
+	if (m.order_type == City::unit) m.unit(m.order_id);
+	else if (m.order_type == City::improvement) m.building(m.order_id);
 	each_unit_type(c, [&](int32_t t) {
 		if (m.is_order(City::unit, t)) return;
 		if (!direct_at<cities::can_build_unit>(c, depth, m.city, t, true, 0, 0u)) return;
@@ -183,9 +181,11 @@ void city_production_menu(rc::Cpu& c, City city, ContextMenu menu) {
 
 void city_production_picker(rc::Cpu& c, City city, Picker picker) {
 	constexpr uint32_t depth = picker_depth;
-	const Frame frame(c);
-	const Local<int32_t> order_type = frame.local<int32_t>(picker_type_at);
-	const Local<int32_t> order_id = frame.local<int32_t>(picker_id_at);
+
+	civ3::storage_t<int32_t> order_type_storage{};
+	const Local<int32_t> order_type = civ3::local_view<int32_t>(order_type_storage);
+	civ3::storage_t<int32_t> order_id_storage{};
+	const Local<int32_t> order_id = civ3::local_view<int32_t>(order_id_storage);
 	direct_at<cities::get_order>(c, depth, city, order_type.ptr(), order_id.ptr());
 	const int32_t type = order_type, id = order_id;
 	const Civilopedia pedia = civ3::the_civilopedia(c);

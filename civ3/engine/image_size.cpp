@@ -8,6 +8,8 @@
 #include "civ3/guest/override.h"
 #include "civ3/guest/bytes.h"
 
+#include <vector>
+
 #include <cstring>
 
 namespace civ3::engine {
@@ -39,14 +41,15 @@ uint32_t pcx_image_size(rc::Cpu& c, gaddr<const char> path, gaddr<uint32_t> widt
 	// The mapped file and the name with its extension, where the original's
 	// frame has them; the calls go below.
 	constexpr uint32_t depth = 0x1b4;
-	const Frame frame(c);
-	const MappedFile file = frame.local<MappedFile>(0x1a4);
-	const Bytes name(c, frame.local<uint8_t>(0x110).ptr());
+	civ3::storage_t<MappedFile> file_storage{};
+	const MappedFile file = civ3::local_view<MappedFile>(file_storage);
 	civ3::direct_at<civ3::engine::mapped_file_construct>(c, depth, file);
 	const uint32_t result = [&]() -> uint32_t {
 		if (!path || !width_out || !height_out) return 3;
 		const Bytes source(c, path);
 		const uint32_t length = static_cast<uint32_t>(source.str().size());
+		std::vector<char> name_storage(static_cast<size_t>(length) + 5);
+		const Bytes name(c, pointer_from_host<char>(c, name_storage.data()));
 		name.copy_forward(c, source, length + 1);
 		// A '.' but in the first byte is its extension.
 		bool dotted = false;

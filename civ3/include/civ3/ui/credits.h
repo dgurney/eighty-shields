@@ -3,6 +3,7 @@
 
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
+#include "civ3/engine/timer.h"
 #include "civ3/ui/controls.h"
 #include "civ3/guest/view.h"
 
@@ -20,16 +21,15 @@ struct CreditsEntryLayout {
 	embed<Sprite> sprite;              // 0x80
 	gaddr<struct CreditsEntry> next;   // 0xac
 };
-static_assert(offsetof(CreditsEntryLayout, second_line) == 0x40);
-static_assert(offsetof(CreditsEntryLayout, sprite) == 0x80);
-static_assert(offsetof(CreditsEntryLayout, next) == 0xac);
-static_assert(sizeof(CreditsEntryLayout) == 0xb0);
-
+// Original CreditsEntryLayout.second_line = 0x40.
+// Original CreditsEntryLayout.sprite = 0x80.
+// Original CreditsEntryLayout.next = 0xac.
+// Original CreditsEntryLayout size = 0xb0.
 struct CreditsEntry : View<CreditsEntry, CreditsEntryLayout> {
 	using View::View;
 	CIV3_FIELDS(first_line, second_line, sprite, next)
 
-	static constexpr uint32_t size = 0xb0;
+	static constexpr uint32_t size = sizeof(CreditsEntryLayout);
 };
 
 struct CreditsLayout {
@@ -68,30 +68,29 @@ struct CreditsLayout {
 	gaddr<DrawingFont> scroll_font;    // 0x1a38, 24 pt font set up for the scroll
 	embed<Surface> surface_1a3c;       // 0x1a3c
 	embed<Button> button_1cf4;         // 0x1cf4
-	uint8_t timer[0x30];               // 0x23c8, timer_construct's
+	embed<EngineTimer> timer;               // 0x23c8, timer_construct's
 };
-static_assert(offsetof(CreditsLayout, sprites) == 0x574);
-static_assert(offsetof(CreditsLayout, ticked) == 0x584);
-static_assert(offsetof(CreditsLayout, step_time) == 0x588);
-static_assert(offsetof(CreditsLayout, stage) == 0x58c);
-static_assert(offsetof(CreditsLayout, alpha) == 0x590);
-static_assert(offsetof(CreditsLayout, done) == 0x594);
-static_assert(offsetof(CreditsLayout, entries) == 0x598);
-static_assert(offsetof(CreditsLayout, line_height) == 0x1488);
-static_assert(offsetof(CreditsLayout, max_line_width) == 0x148c);
-static_assert(offsetof(CreditsLayout, started) == 0x1490);
-static_assert(offsetof(CreditsLayout, entry_shown) == 0x1494);
-static_assert(offsetof(CreditsLayout, button_59c) == 0x59c);
-static_assert(offsetof(CreditsLayout, scrolled) == 0xc70);
-static_assert(offsetof(CreditsLayout, stack) == 0xc78);
-static_assert(offsetof(CreditsLayout, sprite_1498) == 0x1498);
-static_assert(offsetof(CreditsLayout, form_14c4) == 0x14c4);
-static_assert(offsetof(CreditsLayout, scroll_font) == 0x1a38);
-static_assert(offsetof(CreditsLayout, surface_1a3c) == 0x1a3c);
-static_assert(offsetof(CreditsLayout, button_1cf4) == 0x1cf4);
-static_assert(offsetof(CreditsLayout, timer) == 0x23c8);
-static_assert(sizeof(CreditsLayout) == 0x23f8);
-
+// Original CreditsLayout.sprites = 0x574.
+// Original CreditsLayout.ticked = 0x584.
+// Original CreditsLayout.step_time = 0x588.
+// Original CreditsLayout.stage = 0x58c.
+// Original CreditsLayout.alpha = 0x590.
+// Original CreditsLayout.done = 0x594.
+// Original CreditsLayout.entries = 0x598.
+// Original CreditsLayout.line_height = 0x1488.
+// Original CreditsLayout.max_line_width = 0x148c.
+// Original CreditsLayout.started = 0x1490.
+// Original CreditsLayout.entry_shown = 0x1494.
+// Original CreditsLayout.button_59c = 0x59c.
+// Original CreditsLayout.scrolled = 0xc70.
+// Original CreditsLayout.stack = 0xc78.
+// Original CreditsLayout.sprite_1498 = 0x1498.
+// Original CreditsLayout.form_14c4 = 0x14c4.
+// Original CreditsLayout.scroll_font = 0x1a38.
+// Original CreditsLayout.surface_1a3c = 0x1a3c.
+// Original CreditsLayout.button_1cf4 = 0x1cf4.
+// Original CreditsLayout.timer = 0x23c8.
+// Original CreditsLayout size = 0x23f8.
 struct Credits : View<Credits, CreditsLayout> {
 	using View::View;
 	CIV3_FIELDS(form, sprites, ticked, step_time, stage, alpha, done, entries, button_59c, scrolled, count, stack, line_height,

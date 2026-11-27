@@ -109,8 +109,9 @@ void main_screen_other_unit(rc::Cpu& c, MainScreen self, Unit u, uint8_t no_ask)
 	if (!(seen & 1u << (u32(player(c, u32(self.screen_player())).id()) & 31))) return;
 	// The popup that offers to talk to its player, but with `no_ask`.
 	if (!no_ask) {
-		constexpr uint32_t depth = 0x26dc, popup_at = 0x26c0;
-		const Popup popup = civ3::Frame(c).local<civ3::GamePopup>(popup_at).popup();
+		constexpr uint32_t depth = 0x26dc;
+		civ3::storage_t<civ3::GamePopup> popup_storage{};
+		const Popup popup = civ3::local_view<civ3::GamePopup>(popup_storage).popup();
 		construct_game_popup(c, depth, popup.as<GamePopup>());
 		direct_at<engine::text_param_string>(c, depth, 0, direct_at<players::civ_adjective>(c, depth, player(c, u32(u.owner()))).as<const char>(), -1, -1);
 		const gaddr<char> type = civ3::the_scenario(c).unit_types()[u32(u.type())].name().ptr();
@@ -130,10 +131,12 @@ void main_screen_other_unit(rc::Cpu& c, MainScreen self, Unit u, uint8_t no_ask)
 void main_screen_name_unit(rc::Cpu& c, MainScreen, Unit u, uint8_t leader) {
 	// The name offered, the unit's or its type's, in the frame where the
 	// original has it for the popup's edit field: 0x38 characters, padded.
-	constexpr uint32_t depth = 0x2708, popup_at = 0x26c0;
-	const Frame frame(c);
-	const GamePopup popup = frame.local<GamePopup>(popup_at);
-	const Text<0x39> offered = frame.local<char[0x39]>(0x26fc);
+	constexpr uint32_t depth = 0x2708;
+
+	civ3::storage_t<GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
+	civ3::storage_t<char[0x39]> offered_storage{};
+	const Text<0x39> offered = civ3::local_view<char[0x39]>(offered_storage);
 	construct_game_popup(c, depth, popup);
 	const gaddr<char> name = u.name().bytes()[0] ? u.name().ptr() : the_scenario(c).unit_types()[u32(u.type())].name().ptr();
 	offered.set(Bytes(c, name).at<char[0x38]>(0).get());

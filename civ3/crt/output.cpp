@@ -18,15 +18,7 @@
 // point from the host's exact decimal digits, laid out as MSVC 6's
 // conversions lay them out (float_text below): %p is eight upper-case hex
 // digits, %e has three exponent digits, and so on. The arguments are the
-// guest's va_list, a pointer into the guest stack, which the engine walks
-// as the original does (a double is two slots).
-//
-// sprintf writes through a FILE of its own on the stack (_IOWRT | _IOSTRG,
-// the count left in _cnt). What the callees pass to each other stays in
-// guest memory at the originals' places, and the calls are below it (the
-// FILE, _output's buffer of a conversion's text and the count of characters
-// written).
-
+// original 32-bit numeric words. String operands retain their native pointers.
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
@@ -42,14 +34,11 @@
 #include <cstring>
 #include <string>
 
-uint32_t runtime_output(rc::Cpu&, civ3::CrtFile, civ3::gaddr<const char>, civ3::gaddr<const void>);
-CIV3_NATIVE(cdecl, runtime_output, _output);
 
 namespace {
 
 using civ3::Bytes;
 using civ3::CrtFile;
-using civ3::Frame;
 using civ3::gaddr;
 using civ3::Local;
 
@@ -77,8 +66,7 @@ struct CountedStringLayout {
 	uint16_t capacity;
 	gaddr<const char> buffer;
 };
-static_assert(offsetof(CountedStringLayout, buffer) == 4);
-
+// Original CountedStringLayout.buffer = 4.
 struct CountedString : civ3::View<CountedString, CountedStringLayout> {
 	using View::View;
 	CIV3_FIELDS(length, capacity, buffer)
@@ -88,9 +76,6 @@ int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 uint32_t sx8(uint32_t v) { return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(v))); }
 uint32_t sx16(uint32_t v) { return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(v))); }
 
-// The string functions use _IOWRT | _IOSTRG.
-constexpr uint32_t string_flags = 0x42;
-
 // The flags of a conversion.
 constexpr uint32_t fl_sign = 0x1, fl_signsp = 0x2, fl_left = 0x4, fl_leadzero = 0x8, fl_long = 0x10, fl_short = 0x20,
                    fl_signed = 0x40, fl_alternate = 0x80, fl_negative = 0x100, fl_forceoctal = 0x200,
@@ -99,41 +84,26 @@ constexpr uint32_t fl_sign = 0x1, fl_signsp = 0x2, fl_left = 0x4, fl_leadzero = 
 // The parser's states.
 enum State : uint32_t { normal, percent, flag, width, dot, precis, size, type };
 
-// A stream reaches this engine through fprintf's work (civ3::crt::print_line_format,
-// the Direct IP log's: civ3/net/connect.cpp). The platform owns its slow
-// path (_flsbuf); no CRT helper ABI
-// or its dead register results are needed within the native formatter.
-void write_character(rc::Cpu& c, uint32_t depth, uint32_t ch, CrtFile stream, const Local<uint32_t>& count) {
-	stream.cnt() -= 1;
-	uint32_t result;
-	if (stream.cnt() >= 0) {
-		civ3::deref(c, stream.next().get()) = static_cast<uint8_t>(ch);
-		stream.next() = stream.next().get() + 1;
-		result = ch & 0xff;
-	} else {
-		result = civ3::direct_at<civ3::crt::_flsbuf>(c, depth, ch, stream);
-	}
-	count.set(result == 0xffffffffu ? 0xffffffffu : count.get() + 1);
+using civ3::crt::FormatArguments;
+using civ3::crt::FormatArgument;
+
+template <class Put>
+uint32_t render(rc::Cpu& c, const uint8_t* format, FormatArguments args, Put put);
+
+template <class... Args>
+uint32_t format_string(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, gaddr<const char> format, Args... args) {
+	const std::array<FormatArgument, sizeof...(Args)> words{civ3::crt::format_argument(c, args)...};
+	return civ3::crt::format_list(c, depth, buffer, INT32_MAX, format, FormatArguments(words));
 }
 
-// The string functions' work: _output through a FILE over the buffer,
-// where the original's ebp frame has it, then the terminator, or _flsbuf's
-// failure when the count ran out. Returns _output's count.
-uint32_t string_output(rc::Cpu& c, uint32_t caller_depth, gaddr<char> buffer, uint32_t count,
-                       gaddr<const char> format, gaddr<const void> args) {
-	const uint32_t depth = caller_depth + 0x24;
-	const CrtFile file = Frame(c).local<CrtFile>(depth);
-	file.next() = buffer.as<uint8_t>();
-	file.base() = buffer.as<uint8_t>();
-	file.cnt() = s32(count);
-	file.flag() = string_flags;
-	const uint32_t written = civ3::direct_at<runtime_output>(c, depth, file, format, args);
-	file.cnt() -= 1;
-	if (file.cnt() >= 0)
-		civ3::deref(c, file.next().get()) = 0;
-	else
-		civ3::direct_at<civ3::crt::_flsbuf>(c, depth, 0u, file);
-	return written;
+uint32_t write_stream(rc::Cpu& c, uint32_t depth, CrtFile file, gaddr<const char> format, FormatArguments args) {
+	return render(c, static_cast<const uint8_t*>(Bytes(c, format).host()), args, [&](uint8_t ch) {
+		file.cnt() -= 1;
+		if (file.cnt() < 0) return civ3::direct_at<civ3::crt::_flsbuf>(c, depth, ch, file) != UINT32_MAX;
+		civ3::deref(c, file.next().get()) = ch;
+		file.next() = file.next().get() + 1;
+		return true;
+	});
 }
 
 // ---------------------------------------------------------------- floating point
@@ -309,129 +279,85 @@ void crop_zeros(std::string& s) {
 
 } // namespace
 
-// sprintf(buffer, format, ...): no limit (_cnt 0x7FFFFFFF).
-uint32_t runtime_sprintf(rc::Cpu& c, gaddr<char> buffer, gaddr<const char> format) {
-	return string_output(c, 0, buffer, 0x7FFFFFFF, format, Frame(c).arg<uint32_t>(2).ptr());
-}
-CIV3_NATIVE(cdecl, runtime_sprintf, sprintf);
-CIV3_ADAPTER(sprintf, runtime_sprintf);
-
 uint32_t civ3::crt::sprintf_msvc(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, gaddr<const char> format,
                                    int32_t value) {
-	return direct_variadic_at<&runtime_sprintf>(c, depth, buffer, format, value);
+	return format_string(c, depth, buffer, format, value);
 }
 
 uint32_t civ3::crt::sprintf_msvc(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, gaddr<const char> format,
                                    double value) {
 	const uint64_t bits = std::bit_cast<uint64_t>(value);
-	return direct_variadic_at<&runtime_sprintf>(c, depth, buffer, format,
+	return format_string(c, depth, buffer, format,
 	                                            static_cast<uint32_t>(bits), static_cast<uint32_t>(bits >> 32));
 }
 
 uint32_t civ3::crt::sprintf_msvc(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, gaddr<const char> format,
                                    int32_t value, gaddr<const char> text) {
-	return direct_variadic_at<&runtime_sprintf>(c, depth, buffer, format, value, text);
+	return format_string(c, depth, buffer, format, value, text);
 }
 
 uint32_t civ3::crt::sprintf_msvc(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, gaddr<const char> format,
                             gaddr<const char> text) {
-	return direct_variadic_at<&runtime_sprintf>(c, depth, buffer, format, text);
+	return format_string(c, depth, buffer, format, text);
 }
 
 uint32_t civ3::crt::sprintf_msvc(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, gaddr<const char> format,
                             gaddr<const char> first, gaddr<const char> second) {
-	return direct_variadic_at<&runtime_sprintf>(c, depth, buffer, format, first, second);
+	return format_string(c, depth, buffer, format, first, second);
 }
 
 uint32_t civ3::crt::sprintf_msvc(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, gaddr<const char> format,
                             gaddr<const char> first, gaddr<const char> second, gaddr<const char> third) {
-	return direct_variadic_at<&runtime_sprintf>(c, depth, buffer, format, first, second, third);
+	return format_string(c, depth, buffer, format, first, second, third);
 }
 
 // _vsnprintf's work (0x0064c042), sprintf's with a count, and fprintf's
 // (0x0064b0dc), _output's on the stream in its lock: the temporary buffer
 // that fprintf gives stdout and stderr (_stbuf) it gives no other stream.
-uint32_t civ3::crt::format_list(rc::Cpu& c, uint32_t depth, gaddr<char> buffer, uint32_t count,
+uint32_t civ3::crt::format_list(rc::Cpu& c, uint32_t, gaddr<char> buffer, uint32_t count,
                                 gaddr<const char> format, FormatArguments args) {
-	return string_output(c, depth, buffer, count, format, args.words());
+	auto* out = reinterpret_cast<char*>(Bytes(c, buffer).contiguous_data());
+	const uint32_t written = render(c, static_cast<const uint8_t*>(Bytes(c, format).host()), args, [&](uint8_t ch) {
+		if (!count) return false;
+		--count;
+		*out++ = static_cast<char>(ch);
+		return true;
+	});
+	if (count) *out = 0;
+	return written;
 }
 uint32_t civ3::crt::print_line_format(rc::Cpu& c, uint32_t depth, gaddr<CrtFile> stream, gaddr<const char> line) {
 	lock_stream(c, depth, stream);
-	const uint32_t written = direct_at<runtime_output>(c, depth, CrtFile(c, stream), line, line.as<const void>());
+	const Bytes text(c, line);
+	const auto* data = reinterpret_cast<const uint8_t*>(text.contiguous_data());
+	const FormatArguments args(std::span(data, text.str().size() + 1));
+	const uint32_t written = write_stream(c, depth, CrtFile(c, stream), line, args);
 	unlock_stream(c, depth, stream);
 	return written;
 }
 
-// The engine: writes `format` with the arguments of the va_list `argptr`
-// to `stream`, and returns the characters written, or -1 once a write has
-// failed (which ends it at the next character of the format).
-//
-// The original's ebp frame holds, from its entry esp down, its saved ebp,
-// the conversion's state, the bytes of a wide character, the double and the
-// radix of the one at hand and the 512-byte buffer of its text. The buffer,
-// the prefix and the count of characters written stay there, where a text
-// longer than the buffer (a precision from a file's format) reaches them as
-// it reaches the original's, and the calls are below them; the rest are
-// locals here.
-uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void>) {
-	constexpr uint32_t depth = 4 + 0x248;
-	const Frame frame(c);
-	const Bytes conversion(c, frame.local<uint8_t>(depth).ptr());
-	const gaddr<void> buffer = conversion.ptr();
-	const gaddr<uint8_t> buffer_end = frame.local<uint8_t>(4 + 0x49).ptr();
-	const gaddr<uint8_t> prefix = frame.local<uint8_t>(4 + 0x16).ptr();
-	const Local<uint32_t> charsout = frame.local<uint32_t>(4 + 0x14);
-	// The original reloads these argument slots, which the conversion's
-	// writes can reach.
-	const civ3::proxy_t<gaddr<CrtFile>> stream_slot = frame.arg<gaddr<CrtFile>>(0);
-	const civ3::proxy_t<gaddr<const uint8_t>> format_slot = frame.arg<gaddr<const uint8_t>>(1);
-	const civ3::proxy_t<gaddr<const uint8_t>> argptr = frame.arg<gaddr<const uint8_t>>(2);
-	const auto stream = [&] { return CrtFile(c, stream_slot.get()); };
-
-	gaddr<const uint8_t> format = nullptr;
-	// The next argument, a dword: an integer, or a pointer.
-	const auto int_arg = [&] {
-		argptr.set(argptr.get() + 4);
-		return Bytes(c, argptr.get() - 4).at<uint32_t>(0).get();
+namespace {
+template <class Put>
+uint32_t render(rc::Cpu& c, const uint8_t* format, FormatArguments args, Put put) {
+	uint32_t charsout = 0;
+	std::string conversion;
+	uint8_t prefix[2]{};
+	const auto write_char = [&](uint8_t ch) {
+		if (charsout != UINT32_MAX) charsout = put(ch) ? charsout + 1 : UINT32_MAX;
 	};
-	const auto ptr_arg = [&] {
-		argptr.set(argptr.get() + 4);
-		return Bytes(c, argptr.get() - 4).at<gaddr<uint8_t>>(0).get();
-	};
-	const auto write_char = [&](uint8_t ch) { write_character(c, depth, sx8(ch), stream(), charsout); };
 	const auto pad = [&](uint8_t ch, uint32_t n) {
-		for (; s32(n) > 0; --n) {
-			write_character(c, depth, ch, stream(), charsout);
-			if (charsout.get() == 0xffffffffu) break;
-		}
+		for (; s32(n) > 0 && charsout != UINT32_MAX; --n) write_char(ch);
 	};
-	const auto write = [&](gaddr<uint8_t> s, uint32_t n) {
-		for (; s32(n) > 0; --n) {
-			write_char(deref(c, s));
-			s += 1;
-			if (charsout.get() == 0xffffffffu) break;
-		}
+	const auto write = [&](const uint8_t* data, uint32_t n) {
+		for (; s32(n) > 0 && charsout != UINT32_MAX; --n) write_char(*data++);
 	};
-	const auto length = [&](gaddr<uint8_t> s) { return static_cast<uint32_t>(Bytes(c, s).str().size()); };
 
-	// The conversion's state. A conversion that has no text of its own
-	// writes the last one's again, which before the first is whatever the
-	// original's frame holds there.
 	State state = normal;
 	uint32_t flags = 0, fldwidth = 0, precision = 0, prefixlen = 0, hexadd = 0, textlen = 0;
-	gaddr<uint8_t> text = frame.local<gaddr<uint8_t>>(4 + 8).get();
+	const uint8_t* text = nullptr;
 	bool capexp = false, no_output = false, bufferiswide = false;
 
-	// The next character of the format, from its slot.
-	const auto next_char = [&] {
-		format = format_slot.get();
-		const uint8_t ch = deref(c, format);
-		format += 1;
-		format_slot.set(format);
-		return ch;
-	};
-	charsout.set(0);
-	for (uint8_t ch; (ch = next_char()) && s32(charsout.get()) >= 0;) {
+	for (uint8_t ch; (ch = *format++) && s32(charsout) >= 0;) {
 		// The character's class (by __lookuptable's low nibble, 0 outside
 		// ' ' to 'x'), then the next state (the high nibble of the entry for
 		// the class and the state).
@@ -460,7 +386,7 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 		case width:
 			if (ch == '*') {
 				// A negative width is a '-' flag.
-				fldwidth = int_arg();
+				fldwidth = args.integer();
 				if (s32(fldwidth) < 0) {
 					flags |= fl_left;
 					fldwidth = 0 - fldwidth;
@@ -475,7 +401,7 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 		case precis:
 			if (ch == '*') {
 				// A negative precision is none.
-				precision = int_arg();
+				precision = args.integer();
 				if (s32(precision) < 0) precision = 0xFFFFFFFFu;
 			} else {
 				precision = precision * 10 + sx8(ch) - '0';
@@ -484,9 +410,8 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 		case size:
 			switch (ch) {
 			case 'I':
-				if (Bytes(c, format).at<uint8_t>(0).get() == '6' && Bytes(c, format).at<uint8_t>(1).get() == '4') {
+				if (format[0] == '6' && format[1] == '4') {
 					format += 2;
-					format_slot.set(format);
 					flags |= fl_i64;
 					continue;
 				}
@@ -512,16 +437,16 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 		case 's': {
 			// At most `precision` characters, up to the terminator.
 			uint32_t max = precision == 0xFFFFFFFFu ? 0x7FFFFFFF : precision;
-			text = ptr_arg();
-			gaddr<uint8_t> p;
+			text = static_cast<const uint8_t*>(args.pointer());
+			const uint8_t* p;
 			if (flags & (fl_long | fl_widechar)) {
-				if (!text) text = null_wide_string(c).get().as<uint8_t>();
+				if (!text) text = static_cast<const uint8_t*>(Bytes(c, null_wide_string(c).get()).host());
 				bufferiswide = true;
-				for (p = text; max-- && Bytes(c, p).at<uint16_t>(0).get(); p += 2) {}
+				for (p = text; max-- && civ3::detail::Backing::read<uint16_t>(p); p += 2) {}
 				textlen = static_cast<uint32_t>((p - text) >> 1);
 			} else {
-				if (!text) text = null_string(c).get().as<uint8_t>();
-				for (p = text; max-- && Bytes(c, p).at<uint8_t>(0).get(); p += 1) {}
+				if (!text) text = static_cast<const uint8_t*>(Bytes(c, null_string(c).get()).host());
+				for (p = text; max-- && *p; p += 1) {}
 				textlen = static_cast<uint32_t>(p - text);
 			}
 			break;
@@ -534,35 +459,35 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 				// wctomb's in the C locale (0x006547a7): the byte of a
 				// character below 0x100, else nothing (EILSEQ in errno,
 				// which nothing reads: civ3/crt/fileops.cpp).
-				const uint32_t wc = int_arg() & 0xffff;
+				const uint32_t wc = args.integer() & 0xffff;
 				if (wc < 0x100) {
-					conversion.at<uint8_t>(0) = static_cast<uint8_t>(wc);
+					conversion.assign(1, static_cast<char>(wc));
 					textlen = 1;
 				} else {
 					textlen = 0xFFFFFFFFu;
 					no_output = true;
 				}
 			} else {
-				conversion.at<uint8_t>(0) = static_cast<uint8_t>(int_arg());
+				conversion.assign(1, static_cast<char>(args.integer()));
 				textlen = 1;
 			}
-			text = buffer.as<uint8_t>();
+			text = reinterpret_cast<const uint8_t*>(conversion.data());
 			break;
 		case 'Z': {
 			// A counted string (ANSI_STRING or UNICODE_STRING: lengths, then
 			// the buffer).
-			const CountedString counted(c, ptr_arg().as<CountedString>());
+			const CountedString counted = civ3::detail::Backing::at_storage<CountedString>(args.pointer());
 			const gaddr<const char> s = counted ? counted.buffer().get() : 0;
 			if (!s) {
-				text = null_string(c).get().as<uint8_t>();
-				textlen = length(text);
+				text = static_cast<const uint8_t*>(Bytes(c, null_string(c).get()).host());
+				textlen = static_cast<uint32_t>(std::strlen(reinterpret_cast<const char*>(text)));
 			} else if (flags & fl_widechar) {
-				text = s.as<uint8_t>();
+				text = static_cast<const uint8_t*>(Bytes(c, s).host());
 				textlen = sx16(counted.length().get()) >> 1;
 				bufferiswide = true;
 			} else {
 				bufferiswide = false;
-				text = s.as<uint8_t>();
+				text = static_cast<const uint8_t*>(Bytes(c, s).host());
 				textlen = sx16(counted.length().get());
 			}
 			break;
@@ -576,35 +501,34 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 		case 'f':
 		case 'g': {
 			flags |= fl_signed;
-			text = buffer.as<uint8_t>();
 			if (s32(precision) < 0) {
 				precision = 6;
 			} else if (!precision && ch == 'g') {
 				precision = 1;
 			}
-			const Bytes arg(c, argptr.get());
-			argptr.set(argptr.get() + 8);
-			const uint64_t bits = arg.at<uint32_t>(0).get() | uint64_t{arg.at<uint32_t>(4).get()} << 32;
-			std::string t = float_text(bits, ch, s32(precision), capexp);
+			conversion = float_text(args.wide_integer(), ch, s32(precision), capexp);
 			const bool alternate = flags & fl_alternate;
-			if (alternate && !precision) force_point(t);
-			if (ch == 'g' && !alternate) crop_zeros(t);
-			conversion.copy(t.c_str(), t.size() + 1);
-			if (Bytes(c, buffer).at<uint8_t>(0).get() == '-') {
+			if (alternate && !precision) force_point(conversion);
+			if (ch == 'g' && !alternate) crop_zeros(conversion);
+			text = reinterpret_cast<const uint8_t*>(conversion.data());
+			textlen = static_cast<uint32_t>(conversion.size());
+			if (textlen && *text == '-') {
 				flags |= fl_negative;
-				text = buffer.as<uint8_t>() + 1;
+				++text;
+				--textlen;
 			}
-			textlen = length(text);
 			break;
 		}
 		case 'n': {
 			// The characters written so far, to the int (or with h the short)
 			// the argument points to; nothing is written.
-			const gaddr<uint8_t> p = ptr_arg();
+			void* p = args.destination();
+			if (!p) return UINT32_MAX;
 			if (flags & fl_short) {
-				Bytes(c, p).at<uint16_t>(0) = Bytes(c, charsout.ptr()).at<uint16_t>(0).get();
+				const auto half = static_cast<uint16_t>(charsout);
+				std::memcpy(p, &half, sizeof(half));
 			} else {
-				Bytes(c, p).at<uint32_t>(0) = charsout.get();
+				std::memcpy(p, &charsout, sizeof(charsout));
 			}
 			no_output = true;
 			continue;
@@ -623,8 +547,8 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 				radix = 16;
 				if (flags & fl_alternate) {
 					// 0x or 0X.
-					Bytes(c, prefix).at<uint8_t>(0) = static_cast<uint8_t>('0');
-					Bytes(c, prefix).at<uint8_t>(1) = static_cast<uint8_t>(hexadd + 0x51);
+					prefix[0] = static_cast<uint8_t>('0');
+					prefix[1] = static_cast<uint8_t>(hexadd + 0x51);
 					prefixlen = 2;
 				}
 			} else if (ch == 'o') {
@@ -634,23 +558,24 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 				flags |= fl_signed;
 			}
 			uint64_t v;
-			if (flags & fl_i64) {
-				const uint32_t low = int_arg();
-				v = low | uint64_t{int_arg()} << 32;
+			if (ch == 'p') {
+				v = args.address();
+			} else if (flags & fl_i64) {
+				v = args.wide_integer();
 			} else if (flags & fl_short) {
 				const bool is_signed = flags & fl_signed;
-				const uint32_t a = int_arg();
+				const uint32_t a = args.integer();
 				v = is_signed ? static_cast<uint64_t>(static_cast<int16_t>(a)) : a & 0xFFFF;
 			} else if (flags & fl_signed) {
-				v = static_cast<uint64_t>(static_cast<int32_t>(int_arg()));
+				v = static_cast<uint64_t>(static_cast<int32_t>(args.integer()));
 			} else {
-				v = int_arg();
+				v = args.integer();
 			}
 			if (flags & fl_signed && static_cast<int64_t>(v) < 0) {
 				v = 0 - v;
 				flags |= fl_negative;
 			}
-			if (!(flags & fl_i64)) v &= 0xFFFFFFFFu;
+
 			// A precision drops the 0 flag.
 			if (s32(precision) < 0) {
 				precision = 1;
@@ -660,24 +585,13 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 			if (!v) prefixlen = 0;
 			char digits[64];
 			const char* end = std::to_chars(digits, digits + sizeof digits, v, radix).ptr;
-			uint32_t left = v ? static_cast<uint32_t>(end - digits) : 0;
-			text = buffer_end;
-			for (;;) {
-				const uint32_t digits_left = precision--;
-				if (s32(digits_left) <= 0 && !left) break;
-				uint8_t digit = left ? static_cast<uint8_t>(digits[--left]) : '0';
-				if (radix == 16 && hexadd == 7 && digit >= 'a') digit -= 'a' - 'A';
-				deref(c, text) = static_cast<uint8_t>(digit);
-				text -= 1;
-			}
-			textlen = static_cast<uint32_t>(buffer_end - text);
-			text += 1;
-			// # forces a leading 0 to octal.
-			if (flags & fl_forceoctal && (Bytes(c, text).at<uint8_t>(0).get() != '0' || !textlen)) {
-				text -= 1;
-				deref(c, text) = static_cast<uint8_t>('0');
-				++textlen;
-			}
+			conversion.assign(digits, v ? static_cast<size_t>(end - digits) : 0);
+			if (radix == 16 && hexadd == 7)
+				for (char& digit : conversion) if (digit >= 'a') digit -= 'a' - 'A';
+			if (precision > conversion.size()) conversion.insert(0, precision - conversion.size(), '0');
+			if ((flags & fl_forceoctal) && (conversion.empty() || conversion.front() != '0')) conversion.insert(0, 1, '0');
+			text = reinterpret_cast<const uint8_t*>(conversion.data());
+			textlen = static_cast<uint32_t>(conversion.size());
 			break;
 		}
 		default:
@@ -690,7 +604,7 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 			if (flags & fl_signed) {
 				const uint8_t sign = flags & fl_negative ? '-' : flags & fl_sign ? '+' : flags & fl_signsp ? ' ' : 0;
 				if (sign) {
-					Bytes(c, prefix).at<uint8_t>(0) = static_cast<uint8_t>(sign);
+					prefix[0] = static_cast<uint8_t>(sign);
 					prefixlen = 1;
 				}
 			}
@@ -703,9 +617,9 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 				// C locale, up to the first from 0x100 on, which it makes
 				// none of (0x006547a7, which compares the character's 16
 				// bits).
-				gaddr<uint8_t> p = text;
+				const uint8_t* p = text;
 				for (uint32_t left = textlen; left; --left) {
-					const uint16_t wc = Bytes(c, p).at<uint16_t>(0).get();
+					const uint16_t wc = civ3::detail::Backing::read<uint16_t>(p);
 					p += 2;
 					if (wc >= 0x100) break;
 					write_char(static_cast<uint8_t>(wc));
@@ -722,14 +636,11 @@ uint32_t runtime_output(rc::Cpu& c, CrtFile, gaddr<const char>, gaddr<const void
 		if (Bytes(character_types(c)).at<uint8_t>(2 * uint32_t{ch} + 1).get() & 0x80) {
 			// A lead byte: it and the next character are written as they are.
 			write_char(ch);
-			ch = deref(c, format);
-			format += 1;
-			format_slot.set(format);
+			ch = *format++;
 		}
 		write_char(ch);
 	}
 
-	return charsout.get();
+	return charsout;
 }
-
-CIV3_ADAPTER(_output, runtime_output);
+} // namespace

@@ -568,8 +568,8 @@ CIV3_RULE_TEST("ui_screens", "foreign_advisor_scrolled", "0x00535aa0", test_fore
 void test_espionage_screen(Harness& h) {
 	Context& ctx = h.ctx();
 	load(h, "saves/benchmark_civ3complete.SAV");
-	const Form self = net::screens::espionage_screen(ctx);
-	const ui::EspionageState screen = self.as<ui::EspionageState>();
+	const ui::EspionageState screen = net::screens::espionage_screen(ctx);
+	const Form self = screen.form();
 	// The screen set up and opened as espionage_screen_open's reopen does
 	// before its run loop (0x0052b170), on the civilization row with the
 	// most cities, whose list overflows its thirteen rows.

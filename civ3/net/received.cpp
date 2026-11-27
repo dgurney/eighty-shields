@@ -76,7 +76,7 @@ template <auto Fn, class M> void hand(rc::Cpu& c, MpObject self, MessageHead m) 
 // The frame's locals whose addresses the switch passes on: the save's path
 // 0x17c below the entry esp (its `sub esp, 0x1c8` and four pushes), and the
 // governor's two arrays, 0x1b4 and 0x78 below it.
-constexpr uint32_t path_at = 0x17c, general_at = 0x1b4, production_at = 0x78, frame_depth = 0x1b4;
+constexpr uint32_t frame_depth = 0x1b4;
 
 // The save's path (0x29): the current folder, "\Saves\" and the message's
 // name, as GetCurrentDirectoryA (0x104 bytes at most, else nothing), the
@@ -103,6 +103,7 @@ void end_audience(rc::Cpu& c, MpObject self) {
 } // namespace
 
 void handle_message(rc::Cpu& c, MpObject self, MessageHead m) {
+	uint8_t path_storage[0x104]{};
 	const uint32_t d = frame_depth;
 	switch (m.kind().get()) {
 	case MessageKind::build_city: hand<receive_found_city, FoundCityMessage>(c, self, m); return;
@@ -165,7 +166,7 @@ void handle_message(rc::Cpu& c, MpObject self, MessageHead m) {
 	case MessageKind::unit_order: hand<receive_unit_order, BombardTileMessage>(c, self, m); return;
 	case MessageKind::save_game: {
 		const SaveGameMessage s = m.as<SaveGameMessage>();
-		const gaddr<char> path = Frame(c).local<uint8_t>(path_at).ptr().as<char>();
+		const gaddr<char> path = civ3::local_view<uint8_t[0x104]>(path_storage).ptr().as<char>();
 		save_path(c, path, s.name().ptr());
 		direct_at<save::save_game>(c, d, path, true, s.guid().ptr().as<const uint8_t>());
 		return;
@@ -215,8 +216,10 @@ void handle_message(rc::Cpu& c, MpObject self, MessageHead m) {
 	case MessageKind::governor: {
 		const GovernorMessage g = m.as<GovernorMessage>();
 		// Its two arrays copied into the frame, as governor_apply takes them.
-		const Array<Field<int32_t>, 14> general = Frame(c).local<int32_t[14]>(general_at);
-		const Array<Field<int32_t>, 30> production = Frame(c).local<int32_t[30]>(production_at);
+		civ3::storage_t<int32_t[14]> general_storage{};
+		const Array<Field<int32_t>, 14> general = civ3::local_view<int32_t[14]>(general_storage);
+		civ3::storage_t<int32_t[30]> production_storage{};
+		const Array<Field<int32_t>, 30> production = civ3::local_view<int32_t[30]>(production_storage);
 		for (uint32_t k = 0; k < 30; ++k) production[k] = g.production()[k].get();
 		for (uint32_t k = 0; k < 14; ++k) general[k] = g.general()[k].get();
 		direct_at<ui::governor_apply>(c, d, screens::governor(c), g.city().get(), g.player().get(),

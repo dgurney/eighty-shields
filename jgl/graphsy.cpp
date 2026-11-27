@@ -48,7 +48,7 @@ uint32_t restore_mode(rc::Cpu& c, Graphsy self);
 Font new_font(rc::Cpu& c, Graphsy, FontHolder holder);
 Palette new_palette(rc::Cpu& c, Graphsy, PaletteHolder holder);
 Surface new_surface(rc::Cpu& c, Graphsy, EngineSurface holder, uint32_t);
-Sprite new_sprite(rc::Cpu& c, Graphsy, civ3::gaddr<uint32_t> holder, uint32_t);
+Sprite new_sprite(rc::Cpu& c, Graphsy, civ3::gaddr<civ3::gaddr<struct Sprite>> holder, uint32_t);
 void delete_graphics_object(rc::Cpu& c, Graphsy, Object object);
 uint32_t present(rc::Cpu& c, Graphsy self, Rect rect);
 int32_t width(rc::Cpu&, Graphsy self);
@@ -155,6 +155,11 @@ constexpr int32_t highest_frequency = 75;
 
 // The export (0x1003b290): the library object, made once, which both globals
 // hold.
+jgl::Graphsy jgl::open_graphics(rc::Cpu& c) {
+	initialize_display_lists(c);
+	return graphsy::get_object(c);
+}
+
 jgl::Graphsy jgl::graphsy::get_object(rc::Cpu& c) {
 	const Graphsy memory = Graphsy(c, civ3::direct<jgl::crt::operator_new>(c, sizeof(GraphsyLayout)).as<Graphsy>());
 	const Graphsy object = memory ? civ3::direct<construct>(c, memory) : memory;
@@ -214,12 +219,12 @@ uint32_t jgl::graphsy::init(rc::Cpu& c, Graphsy self, EventSink sink, civ3::gadd
 	event_sink(c) = sink;
 	self.screen() = screen;
 	platform::window::Spec spec;
-	spec.class_name = civ3::to_platform(window_class_name.ptr());
+	spec.class_name = civ3::host_text(window_class_name.ptr());
 	spec.class_style = class_style;
-	spec.procedure = civ3::to_platform(civ3::code_of<&jgl::window::procedure>());
+	spec.procedure = jgl::window::dispatch;
 	spec.instance = self.instance();
 	spec.icon = icon & 0xffff;
-	spec.title = civ3::to_platform(title);
+	spec.title = civ3::host_text(title);
 	spec.style = window_style;
 	spec.ex_style = window_ex_style;
 	const platform::window::Opened opened = platform::window::open(c, spec);
@@ -243,7 +248,7 @@ uint32_t jgl::graphsy::init(rc::Cpu& c, Graphsy self, EventSink sink, civ3::gadd
 // (0xcd), which declares no DEVMODEA's size, and the display takes the
 // desktop's mode back for that too.
 uint32_t jgl::graphsy::shutdown(rc::Cpu& c, Graphsy self) {
-	platform::display::change(c, civ3::to_platform(self.desktop_mode()), 0);
+	platform::display::change(c, &self.desktop_mode().native(), 0);
 	if (self.window()) {
 		platform::window::destroy(c, self.window());
 		self.window() = 0;
@@ -252,7 +257,7 @@ uint32_t jgl::graphsy::shutdown(rc::Cpu& c, Graphsy self) {
 		screen.release(c);
 		self.screen() = nullptr;
 	}
-	const bool forgotten = platform::window::unregister(c, civ3::to_platform(window_class_name.ptr()), self.instance());
+	const bool forgotten = platform::window::unregister(c, civ3::host_text(window_class_name.ptr()), self.instance());
 	self.instance() = 0;
 	return forgotten ? 1 : 0;
 }
@@ -284,13 +289,20 @@ int32_t jgl::graphsy::pointer(rc::Cpu& c, Graphsy self, civ3::gaddr<int32_t> x, 
 // Slot 0x30 (0x1003bbb0): the RECT of the window (all of it for null) to be
 // painted, not erased.
 uint32_t jgl::graphsy::invalidate(rc::Cpu& c, Graphsy self, Rect rect) {
-	return platform::window::invalidate(c, self.window(), civ3::to_platform(rect), false) ? 1 : 0;
+	const platform::Rect area = rect ? read_rect(rect) : platform::Rect{};
+	return platform::window::invalidate(c, self.window(), rect ? &area : nullptr, false) ? 1 : 0;
 }
 
 // Slot 0x38 (0x1003bb70): the window's rectangle in screen coordinates,
 // written to `rect`; 0 for no window.
 uint32_t jgl::graphsy::window_rect(rc::Cpu& c, Graphsy self, Rect rect) {
-	return platform::window::frame(c, self.window(), civ3::to_platform(rect)) ? 1 : 0;
+	platform::Rect frame;
+	if (!platform::window::frame(c, self.window(), frame)) return 0;
+	rect.left() = frame.left;
+	rect.top() = frame.top;
+	rect.right() = frame.right;
+	rect.bottom() = frame.bottom;
+	return 1;
 }
 
 // Slot 0x58 (0x1003b870): the display in the listed mode of the size and
@@ -376,15 +388,16 @@ civ3::gaddr<void> append(rc::Cpu& c, const jgl::GrowingArray& a, uint32_t size, 
 jgl::GrowingArray jgl::graphsy::modes(rc::Cpu& c, Graphsy) {
 	// The record each mode is described in, where the original's frame has
 	// it, which the calls go below.
-	constexpr uint32_t record_depth = 0x128, call_depth = 0x150;
-	const DevMode record = civ3::Frame(c).local<DevMode>(record_depth);
+	constexpr uint32_t call_depth = 0x150;
+	civ3::storage_t<DevMode> record_storage{};
+	const DevMode record = civ3::local_view<DevMode>(record_storage);
 	record.size() = jgl::devmode_size;
 	record.fields() = 0;
 	record.driver_extra() = 0;
 	const GrowingArray modes = the_display_modes(c), records = the_display_mode_records(c);
 	modes.count() = 0;
 	records.count() = 0;
-	for (uint32_t i = 0; civ3::platform_at<platform::display::describe>(c, call_depth, i, civ3::to_platform(record)); ++i) {
+	for (uint32_t i = 0; civ3::platform_at<platform::display::describe>(c, call_depth, i, &record.native()); ++i) {
 		const jgl::Mode mode(c, append(c, modes, sizeof(ModeLayout), call_depth).as<jgl::Mode>());
 		mode.width() = static_cast<int32_t>(record.width().get());
 		mode.height() = static_cast<int32_t>(record.height().get());
@@ -403,16 +416,17 @@ jgl::GrowingArray jgl::graphsy::modes(rc::Cpu& c, Graphsy) {
 // list, 2 where the display has no such mode. The change is of a copy of the
 // listed record, where the original's frame has it, that declares its size.
 uint32_t jgl::graphsy::change_mode(rc::Cpu& c, Graphsy self, int32_t index) {
-	platform::display::describe(c, platform::display::current_mode, civ3::to_platform(self.desktop_mode()));
+	platform::display::describe(c, platform::display::current_mode, &self.desktop_mode().native());
 	const GrowingArray records = the_display_mode_records(c);
 	if (index >= records.count()) return bad_index;
-	const DevMode change = civ3::Frame(c).local<DevMode>(devmode_size);
+	civ3::storage_t<DevMode> change_storage{};
+	const DevMode change = civ3::local_view<DevMode>(change_storage);
 	const civ3::Bytes saved = civ3::Bytes(records.elements()) + static_cast<uint32_t>(index) * devmode_size;
 	civ3::bytes_of(change).copy_forward(c, saved, devmode_size);
 	change.size() = jgl::devmode_size;
 	change.fields() = jgl::devmode_field::bits | jgl::devmode_field::width | jgl::devmode_field::height |
 	                  jgl::devmode_field::frequency;
-	const int32_t changed = civ3::platform_at<platform::display::change>(c, frame_depth, civ3::to_platform(change), change_for_run);
+	const int32_t changed = civ3::platform_at<platform::display::change>(c, frame_depth, &change.native(), change_for_run);
 	if (changed) return mode_failed;
 	const uint32_t width = change.width(), height = change.height(), bits = change.bits();
 	self.width() = width;
@@ -427,19 +441,20 @@ uint32_t jgl::graphsy::change_mode(rc::Cpu& c, Graphsy self, int32_t index) {
 // original's frame has it, with the size, DM_BITSPERPEL, DM_PELSWIDTH and
 // DM_PELSHEIGHT.
 uint32_t jgl::graphsy::switch_mode(rc::Cpu& c, Graphsy self, uint32_t width, uint32_t height) {
-	platform::display::describe(c, platform::display::current_mode, civ3::to_platform(self.saved_mode()));
-	const DevMode change = civ3::Frame(c).local<DevMode>(devmode_size);
+	platform::display::describe(c, platform::display::current_mode, &self.saved_mode().native());
+	civ3::storage_t<DevMode> change_storage{};
+	const DevMode change = civ3::local_view<DevMode>(change_storage);
 	civ3::bytes_of(change).copy_forward(c, civ3::bytes_of(self.saved_mode()), devmode_size);
 	change.width() = width;
 	change.height() = height;
 	change.fields() = jgl::devmode_field::bits | jgl::devmode_field::width | jgl::devmode_field::height;
-	const int32_t changed = civ3::platform_at<platform::display::change>(c, frame_depth, civ3::to_platform(change), change_for_run);
+	const int32_t changed = civ3::platform_at<platform::display::change>(c, frame_depth, &change.native(), change_for_run);
 	return changed ? mode_failed : 0;
 }
 
 // Slot 0x70 (0x1003bcb0): the mode saved at +0x98 back: 0, or 2.
 uint32_t jgl::graphsy::restore_mode(rc::Cpu& c, Graphsy self) {
-	return platform::display::change(c, civ3::to_platform(self.saved_mode()), jgl::change_for_run) ? mode_failed : 0;
+	return platform::display::change(c, &self.saved_mode().native(), jgl::change_for_run) ? mode_failed : 0;
 }
 
 // Slots 0x74 to 0x80 (0x1003bf20, 0x1003bf80, 0x1003bff0, 0x1003c060): a
@@ -460,7 +475,7 @@ jgl::Surface jgl::graphsy::new_surface(rc::Cpu& c, Graphsy, EngineSurface holder
 	return memory ? civ3::direct<jgl::surface::construct>(c, memory, holder) : memory;
 }
 
-jgl::Sprite jgl::graphsy::new_sprite(rc::Cpu& c, Graphsy, civ3::gaddr<uint32_t> holder, uint32_t) {
+jgl::Sprite jgl::graphsy::new_sprite(rc::Cpu& c, Graphsy, civ3::gaddr<civ3::gaddr<struct Sprite>> holder, uint32_t) {
 	const Sprite memory = Sprite(c, civ3::direct<jgl::crt::operator_new>(c, sizeof(SpriteLayout)).as<Sprite>());
 	return memory ? civ3::direct<jgl::sprite::construct>(c, memory, holder) : memory;
 }
@@ -469,8 +484,9 @@ jgl::Sprite jgl::graphsy::new_sprite(rc::Cpu& c, Graphsy, civ3::gaddr<uint32_t> 
 // 0x00, to which the original jumps with its argument slot made 1; eax as
 // the caller left it for null.
 void jgl::graphsy::delete_graphics_object(rc::Cpu& c, Graphsy, Object object) {
+	civ3::storage_t<uint32_t> result_storage{};
 	if (!object) return;
-	civ3::Frame(c).arg<uint32_t>(0) = 1;
+	civ3::local_view<uint32_t>(result_storage) = 1;
 	object.delete_object(c, 1);
 }
 
@@ -586,7 +602,7 @@ uint32_t jgl::graphsy::set_global_palette(rc::Cpu& c, PaletteHolder first, Palet
 		entry(8 + k, static_cast<uint8_t>(8 + k), 0, 0, explicit_index);
 		entry(246 + k, static_cast<uint8_t>(k - 0xb), 0, 0, explicit_index);
 	}
-	const uint32_t palette = platform::display::make_palette(c, civ3::to_platform(logpalette));
+	const uint32_t palette = platform::display::make_palette(c, std::as_bytes(std::span(logpalette.native().entries).first(logpalette.count().get())));
 	jgl::global_hpalette(c) = palette;
 	civ3::direct<jgl::crt::free>(c, logpalette.ptr());
 	if (!palette) return 1;

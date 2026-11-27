@@ -1,6 +1,7 @@
 // The popup that a join shows while it connects
 // (civ3/include/civ3/ui/mp_joining.h).
 
+#include "platform/lifetime.h"
 #include "civ3/ui/native/ui_styles.h"
 #include "civ3/engine/native/window_create.h"
 #include "civ3/engine/native/frame_draw.h"
@@ -108,7 +109,8 @@ void mp_joining_setup(rc::Cpu& c, MpJoining self) {
 	// The surface the button's images are read into, where the original's
 	// frame has it; the calls go below it.
 	constexpr uint32_t depth = 0x2d4;
-	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	constexpr int32_t width = 400, height = 200;
 	const int32_t top = (civ3::the_scenario(c).screen_height() - height) / 2;
 	const int32_t left = (civ3::the_scenario(c).screen_width() - width) / 2;
@@ -125,8 +127,8 @@ void mp_joining_setup(rc::Cpu& c, MpJoining self) {
 	    c, depth, civ3::the_scenario(c), ::civ3::source_literals::str_civilopedia_description_box.ptr().as<const char>(), true);
 	civ3::direct_at<civ3::engine::pcx_read>(c, depth, surface, boxes, civ3::Palette::none(c), 0, 0x100, 1);
 	for (uint32_t k = 0; k < 3; ++k)
-		(civ3::direct_at<civ3::engine::sprite_copy_surface>(c, depth, self.cancel_sprites()[k],
-			surface, static_cast<int32_t>(1 + 0x67 * k), 1, 0x66, 0x11, 1, 1), civ3::previous_result(c));
+		civ3::direct_at<civ3::engine::sprite_copy_surface>(c, depth, self.cancel_sprites()[k],
+			surface, static_cast<int32_t>(1 + 0x67 * k), 1, 0x66, 0x11, 1, 1);
 	civ3::direct_at<civ3::engine::surface_release>(c, depth, surface);
 	// The button "Cancel", of its first image's size, centred below the
 	// text.
@@ -174,7 +176,8 @@ void mp_joining_draw(rc::Cpu& c, MpJoining self) {
 	// The first line is drawn from a copy in the frame, where the original
 	// has it, as its address is passed on; the calls go below it.
 	constexpr uint32_t depth = 0x168;
-	const Text<0x104> line = Frame(c).local<char[0x104]>(0x104);
+	civ3::storage_t<char[0x104]> line_storage{};
+	const Text<0x104> line = civ3::local_view<char[0x104]>(line_storage);
 	const Surface surface = self.form().surface();
 	const engine::WindowSurface jgl_surface = surface.jgl_surface()->as<engine::WindowSurface>();
 	const Clip rect = jgl_surface ? jgl_surface.bounds_at(c, depth).as<Clip>() : Clip::none(c);
@@ -241,7 +244,7 @@ MpJoining mp_joining_delete_from_surface(rc::Cpu& c, Surface surface, int32_t fl
 
 int32_t mp_joining_static_initialize(rc::Cpu& c) {
 	direct<mp_joining_construct>(c, ::civ3::the_mp_joining(c));
-	return civ3::direct<civ3::crt::atexit>(c, civ3::code_of<&civ3::ui::mp_joining_static_destroy>());
+	return platform::lifetime::on_exit(&civ3::ui::mp_joining_static_destroy);
 }
 
 void mp_joining_static_destroy(rc::Cpu& c) { direct<mp_joining_destruct>(c, ::civ3::the_mp_joining(c)); }

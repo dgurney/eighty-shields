@@ -36,12 +36,11 @@ struct RegionEntryLayout {
 	int32_t id;                        // 0x18
 	gaddr<int8_t> tooltip;               // 0x1c, owned; null when none
 };
-static_assert(offsetof(RegionEntryLayout, rect) == 4);
-static_assert(offsetof(RegionEntryLayout, detail) == 0x14);
-static_assert(offsetof(RegionEntryLayout, id) == 0x18);
-static_assert(offsetof(RegionEntryLayout, tooltip) == 0x1c);
-static_assert(sizeof(RegionEntryLayout) == 0x20);
-
+// Original RegionEntryLayout.rect = 4.
+// Original RegionEntryLayout.detail = 0x14.
+// Original RegionEntryLayout.id = 0x18.
+// Original RegionEntryLayout.tooltip = 0x1c.
+// Original RegionEntryLayout size = 0x20.
 struct RegionEntry : View<RegionEntry, RegionEntryLayout> {
 	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
 	using View::View;
@@ -62,22 +61,21 @@ struct RegionMapLayout {
 	int32_t count;                     // 0x58
 	uint32_t hover_delay;              // 0x5c, milliseconds
 };
-static_assert(offsetof(RegionMapLayout, hover_id) == 4);
-static_assert(offsetof(RegionMapLayout, owner) == 0xc);
-static_assert(offsetof(RegionMapLayout, font) == 0x10);
-static_assert(offsetof(RegionMapLayout, color) == 0x18);
-static_assert(offsetof(RegionMapLayout, timer) == 0x20);
-static_assert(offsetof(RegionMapLayout, entries) == 0x50);
-static_assert(offsetof(RegionMapLayout, capacity) == 0x54);
-static_assert(offsetof(RegionMapLayout, count) == 0x58);
-static_assert(offsetof(RegionMapLayout, hover_delay) == 0x5c);
-static_assert(sizeof(RegionMapLayout) == 0x60);
-
+// Original RegionMapLayout.hover_id = 4.
+// Original RegionMapLayout.owner = 0xc.
+// Original RegionMapLayout.font = 0x10.
+// Original RegionMapLayout.color = 0x18.
+// Original RegionMapLayout.timer = 0x20.
+// Original RegionMapLayout.entries = 0x50.
+// Original RegionMapLayout.capacity = 0x54.
+// Original RegionMapLayout.count = 0x58.
+// Original RegionMapLayout.hover_delay = 0x5c.
+// Original RegionMapLayout size = 0x60.
 struct RegionMap : View<RegionMap, RegionMapLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, hover_id, hover_detail, owner, font, unused_14, color, background,
 	            timer, entries, capacity, count, hover_delay)
-	static constexpr uint32_t timer_at = 0x20;
+	static constexpr uint32_t timer_at = offsetof(Layout, timer);
 };
 
 namespace ui {

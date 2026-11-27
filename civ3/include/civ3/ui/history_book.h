@@ -21,9 +21,8 @@ struct HistoryBookEntryLayout {
 	uint8_t used;                      // 0x4
 	uint8_t pad0[3];
 };
-static_assert(offsetof(HistoryBookEntryLayout, used) == 0x4);
-static_assert(sizeof(HistoryBookEntryLayout) == 0x8);
-
+// Original HistoryBookEntryLayout.used = 0x4.
+// Original HistoryBookEntryLayout size = 0x8.
 struct HistoryBookEntry : View<HistoryBookEntry, HistoryBookEntryLayout> {
 	using View::View;
 	CIV3_FIELDS(text, used)
@@ -57,16 +56,15 @@ struct HistoryBookLayout {
 	char picture_path[0x104];          // 0x2788, the picture's file as last read
 	char text_path[0x104];             // 0x288c, Great Books.txt's as last read
 };
-static_assert(offsetof(HistoryBookLayout, started) == 0x26b4);
-static_assert(offsetof(HistoryBookLayout, historians) == 0x26b8);
-static_assert(offsetof(HistoryBookLayout, titles) == 0x2710);
-static_assert(offsetof(HistoryBookLayout, ranks) == 0x2738);
-static_assert(offsetof(HistoryBookLayout, year) == 0x2758);
-static_assert(offsetof(HistoryBookLayout, picture) == 0x275c);
-static_assert(offsetof(HistoryBookLayout, picture_path) == 0x2788);
-static_assert(offsetof(HistoryBookLayout, text_path) == 0x288c);
-static_assert(sizeof(HistoryBookLayout) == 0x2990);
-
+// Original HistoryBookLayout.started = 0x26b4.
+// Original HistoryBookLayout.historians = 0x26b8.
+// Original HistoryBookLayout.titles = 0x2710.
+// Original HistoryBookLayout.ranks = 0x2738.
+// Original HistoryBookLayout.year = 0x2758.
+// Original HistoryBookLayout.picture = 0x275c.
+// Original HistoryBookLayout.picture_path = 0x2788.
+// Original HistoryBookLayout.text_path = 0x288c.
+// Original HistoryBookLayout size = 0x2990.
 struct HistoryBook : View<HistoryBook, HistoryBookLayout> {
 	using View::View;
 	CIV3_FIELDS(popup, started, historians, titles, ranks, year, picture, picture_path, text_path)

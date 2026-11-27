@@ -200,7 +200,8 @@ int32_t job_rate(rc::Cpu& c, Unit u, int32_t) {
 // more. The walk's next slot is 0xc below the entry esp.
 int32_t job_turns_left(rc::Cpu& c, Unit u, int32_t job) {
 	constexpr uint32_t depth = 0x1c;
-	const civ3::Local<int32_t> next = civ3::Frame(c).local<int32_t>(0xc);
+	civ3::storage_t<int32_t> next_storage{};
+	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
 	const int32_t cost = direct_at<tile::movement_cost>(c, depth, tile_there(c, depth, u.x(), u.y()));
 	int32_t left = times(job_of(c, map_job(c, job).worker_job()).turns(), cost);
 	const auto moves_left = [&](const Unit& v) {
@@ -227,9 +228,12 @@ int32_t job_turns_left(rc::Cpu& c, Unit u, int32_t job) {
 // at 8 and 4 below it.
 void work_simple_job(rc::Cpu& c, Unit u, int32_t job) {
 	constexpr uint32_t depth = 0x34;
-	const civ3::Local<int32_t> next = civ3::Frame(c).local<int32_t>(0x24);
-	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(8);
-	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> next_storage{};
+	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	const int32_t x = u.x(), y = u.y(), owner = u.owner();
 	const auto stop = [&](const Unit& v) { civ3::direct_at<civ3::units::set_state>(c, depth, v,
 		0); };
@@ -547,8 +551,10 @@ int32_t corner_base_terrains(rc::Cpu& c, Map m, int32_t x, int32_t y) {
 // entry esp.
 void change_tile_terrain(rc::Cpu& c, Map m, int32_t terrain, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0x1c;
-	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(0xc);
-	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(8);
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	const int32_t old_base = tile_inline(c, x, y).base_terrain_at(c, depth);
 	const int32_t old_terrain = tile_there(c, depth, x, y).terrain_type_at(c, depth);
 	tile_inline(c, x, y).set_terrain_at_at(c, depth, terrain, x, y);

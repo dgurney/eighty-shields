@@ -1,17 +1,4 @@
-// What jgl.dll's code takes of the debug C runtime it links (#379): its heap,
-// on a TLSF heap of jgl's own in guest memory (platform/heap.h), as the
-// runtime's was a heap of its own (_heap_init's HeapCreate, 0x10056be0), and
-// its exit. The rest of the runtime is dropped
-// (tools/tester/data/jgl-areas.toml, docs/ARCHITECTURE.md, "Dropped
-// libraries"). A block keeps no header or guards, which only the runtime's
-// own checks read, and its bytes are zeros until they are written, where the
-// debug runtime filled them with 0xcd: what jgl's code and the platform read
-// of a block before writing it (docs/re/heap.md, "jgl.dll's debug heap")
-// takes the sensible reading of nothing set (docs/re/departures.md,
-// "jgl.dll's new blocks").
-//
-// The tester runs the originals in place of these (platform = true).
-
+// jgl's debug runtime reports oversized requests and returns zero-filled blocks.
 #include "platform/lifetime.h"
 #include "platform/dialog.h"
 #include "platform/module.h"
@@ -41,11 +28,6 @@ constexpr uint32_t name_size = 0x104, text_size = 0x1000, frame = name_size + te
 // The longest program name the report shows whole (MAXLINELEN).
 constexpr size_t longest_name = 0x40;
 
-uint32_t heap() {
-	static const uint32_t made = platform::heap::create();
-	return made;
-}
-
 // _CrtDbgReport(_CRT_ERROR, ..., "Invalid allocation size: %u bytes.\n")
 // (0x1004e2e8): _CRT_ERROR's mode is only a window (_CrtDbgMode, 0x1006c968,
 // which nothing writes) and no report hook is set, so CrtMessageWindow
@@ -55,11 +37,13 @@ uint32_t heap() {
 // active window's last popup, is none here: the platform's message box has
 // no owner.
 civ3::gaddr<void> invalid_size(rc::Cpu& c, uint32_t size) {
-	const civ3::Frame locals(c);
-	const civ3::Text<name_size> name = locals.local<char[name_size]>(frame);
-	const civ3::Text<text_size> text = locals.local<char[text_size]>(text_size);
+
+	civ3::storage_t<char[name_size]> name_storage{};
+	const civ3::Text<name_size> name = civ3::local_view<char[name_size]>(name_storage);
+	civ3::storage_t<char[text_size]> text_storage{};
+	const civ3::Text<text_size> text = civ3::local_view<char[text_size]>(text_storage);
 	std::string program = "<program name unknown>";
-	if (civ3::platform_at<platform::module::file_name>(c, frame, 0u, civ3::to_platform(name.ptr()), name_size))
+	if (platform::module::file_name(name_storage, name_size))
 		program = name.get();
 	if (program.size() > longest_name) program = "..." + program.substr(program.size() - longest_name + 3);
 	char message[64];
@@ -69,8 +53,8 @@ civ3::gaddr<void> invalid_size(rc::Cpu& c, uint32_t size) {
 	civ3::bytes_of(text).strcpy(shown.c_str());
 	const civ3::Bytes caption = civ3::bytes_of(text) + static_cast<uint32_t>(shown.size() + 1);
 	caption.strcpy("Microsoft Visual C++ Debug Library");
-	const uint32_t answer = civ3::platform_at<platform::dialog::message>(c, frame, 0, civ3::to_platform(text.ptr()),
-	                                                                    civ3::to_platform(caption.ptr()), report_style);
+	const uint32_t answer = civ3::platform_at<platform::dialog::message>(c, frame, 0, civ3::host_text(c, text.ptr()),
+	                                                                    civ3::host_text(c, caption.ptr()), report_style);
 	if (answer == id_abort) {
 		civ3::platform_at<platform::lifetime::terminate>(c, frame, 3);
 		civ3::trap_at(c, civ3::DiagnosticSite::jgl_debug_heap_retry, "ExitProcess returned");
@@ -86,7 +70,7 @@ civ3::gaddr<void> allocate(rc::Cpu& c, uint32_t size) {
 	const uint32_t whole = size + overhead;
 	if (size > most || whole > most) return invalid_size(c, size);
 	if (whole < overhead) civ3::trap_at(c, civ3::DiagnosticSite::jgl_debug_heap_wrapped_fill, "jgl.dll's debug heap fills a block past the end of guest memory");
-	return civ3::from_platform<civ3::gaddr<void>>(platform::heap::allocate(c, heap(), size, true));
+	return civ3::pointer_from_host<void>(c, platform::heap::allocate(size));
 }
 
 } // namespace
@@ -97,15 +81,15 @@ civ3::gaddr<void> jgl::crt::operator_new(rc::Cpu& c, uint32_t size) { return all
 
 // free goes through _free_dbg, whose unlock leaves LeaveCriticalSection's 0
 // in eax, for a null block too; sprite slot 0x08 returns it (jgl/sprite.cpp).
-uint32_t jgl::crt::free(rc::Cpu&, civ3::gaddr<void> block) {
-	if (block) platform::heap::release(heap(), civ3::to_platform(block));
+uint32_t jgl::crt::free(rc::Cpu& c, civ3::gaddr<void> block) {
+	if (block) platform::heap::release(civ3::host_buffer(c, block));
 	return 0;
 }
 
 // operator delete returns at once for a null block, leaving eax as it was.
 uint32_t jgl::crt::operator_delete(rc::Cpu& c, civ3::gaddr<void> block) {
-	if (!block) return civ3::previous_result(c);
-	platform::heap::release(heap(), civ3::to_platform(block));
+	if (!block) return 0u;
+	platform::heap::release(civ3::host_buffer(c, block));
 	return 0;
 }
 

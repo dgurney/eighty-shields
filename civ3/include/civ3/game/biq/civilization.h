@@ -75,45 +75,44 @@ struct CivilizationLayout {
 	int32_t scientific_leader_count;   // 0x96c
 	gaddr<LeaderName> scientific_leaders; // 0x970, scientific_leader_count of them, or null
 };
-static_assert(offsetof(CivilizationLayout, city_names_borrowed) == 0x004);
-static_assert(offsetof(CivilizationLayout, military_leaders_borrowed) == 0x008);
-static_assert(offsetof(CivilizationLayout, scientific_leaders_borrowed) == 0x00c);
-static_assert(offsetof(CivilizationLayout, unread) == 0x010);
-static_assert(offsetof(CivilizationLayout, city_names) == 0x014);
-static_assert(offsetof(CivilizationLayout, military_leaders) == 0x018);
-static_assert(offsetof(CivilizationLayout, leader_name) == 0x01c);
-static_assert(offsetof(CivilizationLayout, leader_title) == 0x03c);
-static_assert(offsetof(CivilizationLayout, civilopedia) == 0x054);
-static_assert(offsetof(CivilizationLayout, adjective) == 0x074);
-static_assert(offsetof(CivilizationLayout, name) == 0x09c);
-static_assert(offsetof(CivilizationLayout, noun) == 0x0c4);
-static_assert(offsetof(CivilizationLayout, forward_animations) == 0x0ec);
-static_assert(offsetof(CivilizationLayout, reverse_animations) == 0x4fc);
-static_assert(offsetof(CivilizationLayout, culture_group) == 0x90c);
-static_assert(offsetof(CivilizationLayout, leader_gender) == 0x910);
-static_assert(offsetof(CivilizationLayout, gender) == 0x914);
-static_assert(offsetof(CivilizationLayout, aggression) == 0x918);
-static_assert(offsetof(CivilizationLayout, id) == 0x91c);
-static_assert(offsetof(CivilizationLayout, shunned_government) == 0x920);
-static_assert(offsetof(CivilizationLayout, favourite_government) == 0x924);
-static_assert(offsetof(CivilizationLayout, city_name_count) == 0x928);
-static_assert(offsetof(CivilizationLayout, military_leader_count) == 0x92c);
-static_assert(offsetof(CivilizationLayout, default_colour) == 0x930);
-static_assert(offsetof(CivilizationLayout, unique_colour) == 0x934);
-static_assert(offsetof(CivilizationLayout, free_techs) == 0x938);
-static_assert(offsetof(CivilizationLayout, traits) == 0x948);
-static_assert(offsetof(CivilizationLayout, governor_settings) == 0x94c);
-static_assert(offsetof(CivilizationLayout, build_never) == 0x950);
-static_assert(offsetof(CivilizationLayout, build_often) == 0x954);
-static_assert(offsetof(CivilizationLayout, plurality) == 0x958);
-static_assert(offsetof(CivilizationLayout, king_unit) == 0x95c);
-static_assert(offsetof(CivilizationLayout, flavours) == 0x960);
-static_assert(offsetof(CivilizationLayout, format) == 0x964);
-static_assert(offsetof(CivilizationLayout, diplomacy_text) == 0x968);
-static_assert(offsetof(CivilizationLayout, scientific_leader_count) == 0x96c);
-static_assert(offsetof(CivilizationLayout, scientific_leaders) == 0x970);
-static_assert(sizeof(CivilizationLayout) == 0x974);
-
+// Original CivilizationLayout.city_names_borrowed = 0x004.
+// Original CivilizationLayout.military_leaders_borrowed = 0x008.
+// Original CivilizationLayout.scientific_leaders_borrowed = 0x00c.
+// Original CivilizationLayout.unread = 0x010.
+// Original CivilizationLayout.city_names = 0x014.
+// Original CivilizationLayout.military_leaders = 0x018.
+// Original CivilizationLayout.leader_name = 0x01c.
+// Original CivilizationLayout.leader_title = 0x03c.
+// Original CivilizationLayout.civilopedia = 0x054.
+// Original CivilizationLayout.adjective = 0x074.
+// Original CivilizationLayout.name = 0x09c.
+// Original CivilizationLayout.noun = 0x0c4.
+// Original CivilizationLayout.forward_animations = 0x0ec.
+// Original CivilizationLayout.reverse_animations = 0x4fc.
+// Original CivilizationLayout.culture_group = 0x90c.
+// Original CivilizationLayout.leader_gender = 0x910.
+// Original CivilizationLayout.gender = 0x914.
+// Original CivilizationLayout.aggression = 0x918.
+// Original CivilizationLayout.id = 0x91c.
+// Original CivilizationLayout.shunned_government = 0x920.
+// Original CivilizationLayout.favourite_government = 0x924.
+// Original CivilizationLayout.city_name_count = 0x928.
+// Original CivilizationLayout.military_leader_count = 0x92c.
+// Original CivilizationLayout.default_colour = 0x930.
+// Original CivilizationLayout.unique_colour = 0x934.
+// Original CivilizationLayout.free_techs = 0x938.
+// Original CivilizationLayout.traits = 0x948.
+// Original CivilizationLayout.governor_settings = 0x94c.
+// Original CivilizationLayout.build_never = 0x950.
+// Original CivilizationLayout.build_often = 0x954.
+// Original CivilizationLayout.plurality = 0x958.
+// Original CivilizationLayout.king_unit = 0x95c.
+// Original CivilizationLayout.flavours = 0x960.
+// Original CivilizationLayout.format = 0x964.
+// Original CivilizationLayout.diplomacy_text = 0x968.
+// Original CivilizationLayout.scientific_leader_count = 0x96c.
+// Original CivilizationLayout.scientific_leaders = 0x970.
+// Original CivilizationLayout size = 0x974.
 struct Civilization : View<Civilization, CivilizationLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("RACE");

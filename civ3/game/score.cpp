@@ -161,21 +161,19 @@ int32_t turn_score(Cpu& c, int32_t player, gaddr<int32_t> happy, gaddr<int32_t> 
 void update_averages(Cpu& c, Game game) {
 	const Game global = the_game(c);
 	constexpr uint32_t depth = 0x28;
-	const Frame frame(c);
-	const Local<int32_t> parts[] = {frame.local<int32_t>(0x1c), frame.local<int32_t>(0x18),
-	                                frame.local<int32_t>(0x14), frame.local<int32_t>(0x10)};
+	int32_t parts[4]{};
 	for (int32_t i = 1; i <= global.last_player(); ++i) {
 		const Player p = player(c, u32(i));
-		const int32_t score = direct_at<turn_score>(c, depth, i, parts[0].ptr(), parts[1].ptr(), parts[2].ptr(), parts[3].ptr());
+		const int32_t score = direct_at<turn_score>(c, depth, i, civ3::local_view<int32_t>(parts[0]).ptr(), civ3::local_view<int32_t>(parts[1]).ptr(), civ3::local_view<int32_t>(parts[2]).ptr(), civ3::local_view<int32_t>(parts[3]).ptr());
 		const int32_t turn = global.turn();
 		if (turn == 0) {
 			for (uint32_t k = 0; k < 4; ++k)
-				p.score_parts()[k] = static_cast<float>(static_cast<double>(parts[k].get()));
+				p.score_parts()[k] = static_cast<float>(static_cast<double>(parts[k]));
 			p.score() = static_cast<float>(static_cast<double>(score));
 			continue;
 		}
 		const double turn_d = static_cast<double>(turn), next_d = static_cast<double>(plus(turn, 1));
-		for (uint32_t k = 0; k < 4; ++k) average(p.score_parts()[k], parts[k].get(), turn_d, next_d);
+		for (uint32_t k = 0; k < 4; ++k) average(p.score_parts()[k], parts[k], turn_d, next_d);
 		average(p.score(), score, turn_d, next_d);
 	}
 	if (!(global.flags() & location_games)) return;
@@ -244,8 +242,10 @@ void rank_cities(Cpu& c, History h) {
 // scenario's alliances unchecked.
 void add_turn(Cpu& c, History h) {
 	constexpr uint32_t depth = 0xa8;
-	const Date now = civ3::Frame(c).local<Date>(0x7c);
-	const auto counts = Frame(c).local<int32_t[5]>(0x90);
+	civ3::storage_t<Date> now_storage{};
+	const Date now = civ3::local_view<Date>(now_storage);
+	civ3::storage_t<int32_t[5]> counts_storage{};
+	const auto counts = civ3::local_view<int32_t[5]>(counts_storage);
 	const int32_t turn = the_game(c).turn();
 	civ3::direct_at<civ3::engine::dataio_construct>(c, depth, now.as<civ3::DataIO>());
 	now.io().vtable() = CIV3_VTABLE(date_vtable);
@@ -286,7 +286,8 @@ void add_turn(Cpu& c, History h) {
 // indexed by the scenario's alliances unchecked.
 HistoryTurn construct_turn(Cpu& c, HistoryTurn t, int32_t turn, int32_t year, int32_t count) {
 	constexpr uint32_t depth = 0x28;
-	const auto entries = Frame(c).local<int32_t[5]>(0x14);
+	civ3::storage_t<int32_t[5]> entries_storage{};
+	const auto entries = civ3::local_view<int32_t[5]>(entries_storage);
 	const uint32_t size = u32(count) * 4;
 	t.vtable() = CIV3_VTABLE(history_turn_vtable);
 	t.next().set(0);

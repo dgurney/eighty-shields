@@ -13,7 +13,7 @@
 
 pub mod cases;
 pub mod patch;
-pub mod plants;
+pub use civ3_golden::mutations::plants;
 
 use crate::work::{PlantedRun, Shared};
 use civ3_gen::harness::Test;

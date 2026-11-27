@@ -10,6 +10,8 @@ namespace civ3 { struct MpObject; }
 
 namespace civ3::ui {
 
+Form the_spaceship_screen(GlobalMemory memory);
+
 // Its opening (where the rules allow a space race): its art loaded and its
 // parts filled in, shown and run until closed, unless all parts are built
 // and it is not `locked` (opened by the launch, which no key closes); the

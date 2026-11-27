@@ -198,9 +198,10 @@ CIV3_ADAPTER(terrain_set_disease_strength, civ3::game::terrain_set_disease_stren
 // Returns fseek's result.
 int32_t civ3::biq::terrain::write(rc::Cpu& c, Terrain t, gaddr<CrtFile> file) {
 	// The local, below the length in the file's slot; the calls are below it.
-	const Frame frame(c);
-	Local<int32_t> again = frame.local<int32_t>(4);
-	RecordWriter w(c, file, frame.arg<uint32_t>(0).ptr(), 4);
+
+	civ3::storage_t<int32_t> again_storage{};
+	Local<int32_t> again = civ3::local_view<int32_t>(again_storage);
+	RecordWriter w(c, file, 4);
 	w.fields(t.resource_count());
 	if (const int32_t n = t.resource_count(); n && t.resource_bits()) w.field(t.resource_bits().get().as<int32_t>(), bit_bytes(n));
 	w.fields(t.name(), t.civilopedia_entry(), t.irrigation_bonus(), t.mining_bonus(), t.road_bonus(),
@@ -242,9 +243,10 @@ CIV3_ADAPTER(terrain_landmark_name, civ3::biq::terrain::landmark_name);
 // record that lacks them made from its impassability, and the default
 // disease strength. Returns fseek's result.
 int32_t civ3::biq::terrain::read(rc::Cpu& c, Terrain t, gaddr<CrtFile> stream) {
+	civ3::storage_t<uint32_t> slot_storage{};
 	// The argument's slot, where the original keeps the count of resources
 	// and reads the dword the record has before its flags.
-	Local<uint32_t> slot = Frame(c).arg<uint32_t>(0);
+	Local<uint32_t> slot = civ3::local_view<uint32_t>(slot_storage);
 	civ3::biq::RecordReader in(c, stream, t.unread().ptr());
 	in.read_length();
 	if (in.left() >= 4) {
@@ -317,9 +319,11 @@ void civ3::biq::read_terrains(Cpu& c, Scenario s, gaddr<CrtFile> stream) {
 	// The tag and the count, which fread fills, are in the frame, and the
 	// calls below them.
 	constexpr uint32_t depth = 0x10;
-	const civ3::Frame frame(c);
-	const civ3::Local<uint32_t> tag = frame.local<uint32_t>(0xc);
-	const civ3::Local<int32_t> count_at = frame.local<int32_t>(depth);
+
+	civ3::storage_t<uint32_t> tag_storage{};
+	const civ3::Local<uint32_t> tag = civ3::local_view<uint32_t>(tag_storage);
+	civ3::storage_t<int32_t> count_at_storage{};
+	const civ3::Local<int32_t> count_at = civ3::local_view<int32_t>(count_at_storage);
 	direct_at<crt::fread>(c, depth, tag.ptr(), 4u, 1u, stream);
 	s.old_format() = 0;
 	direct_at<crt::fread>(c, depth, count_at.ptr(), 4u, 1u, stream);
@@ -392,7 +396,7 @@ void civ3::biq::read_terrains(Cpu& c, Scenario s, gaddr<CrtFile> stream) {
 			civ3::direct_at<civ3::game::terrain_default_landmark>(c, depth, terrain(i),
 				i);
 	}
-	const auto note = [&](gaddr<const char> text) { civ3::platform_at<platform::process::debug_output>(c, depth, text); };
+	const auto note = [&](gaddr<const char> text) { civ3::platform_at<platform::process::debug_output>(c, depth, civ3::host_text(c, text)); };
 	if (version.below(3.09f)) {
 		note(::source_literals::str_terr_v3_09.ptr());
 		for (const uint32_t i : {Terrain::mountains, Terrain::coast, Terrain::sea, Terrain::ocean})

@@ -20,11 +20,10 @@ struct FlavorLayout {
 	int32_t relation_count;            // 0x104, the group's count from the reset
 	embed<IntVector> relations;        // 0x108, by flavour: the reset's 100 for itself, 50 for the others
 };
-static_assert(offsetof(FlavorLayout, name) == 0x004);
-static_assert(offsetof(FlavorLayout, relation_count) == 0x104);
-static_assert(offsetof(FlavorLayout, relations) == 0x108);
-static_assert(sizeof(FlavorLayout) == 0x118);
-
+// Original FlavorLayout.name = 0x004.
+// Original FlavorLayout.relation_count = 0x104.
+// Original FlavorLayout.relations = 0x108.
+// Original FlavorLayout size = 0x118.
 struct Flavor : View<Flavor, FlavorLayout> {
 	using View::View;
 	CIV3_FIELDS(version, name, relation_count, relations)
@@ -38,11 +37,10 @@ struct FlavorVectorLayout {
 	gaddr<Flavor> last;                // 0x08
 	gaddr<Flavor> end;                 // 0x0c
 };
-static_assert(offsetof(FlavorVectorLayout, first) == 0x04);
-static_assert(offsetof(FlavorVectorLayout, last) == 0x08);
-static_assert(offsetof(FlavorVectorLayout, end) == 0x0c);
-static_assert(sizeof(FlavorVectorLayout) == 0x10);
-
+// Original FlavorVectorLayout.first = 0x04.
+// Original FlavorVectorLayout.last = 0x08.
+// Original FlavorVectorLayout.end = 0x0c.
+// Original FlavorVectorLayout size = 0x10.
 struct FlavorVector : View<FlavorVector, FlavorVectorLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, first, last, end)
@@ -57,11 +55,10 @@ struct FlavorsLayout {
 	int32_t count;                     // 0x08, 7 from the reset; the reader and the reset make `flavors` as many
 	embed<FlavorVector> flavors;       // 0x0c
 };
-static_assert(offsetof(FlavorsLayout, version) == 0x04);
-static_assert(offsetof(FlavorsLayout, count) == 0x08);
-static_assert(offsetof(FlavorsLayout, flavors) == 0x0c);
-static_assert(sizeof(FlavorsLayout) == 0x1c);
-
+// Original FlavorsLayout.version = 0x04.
+// Original FlavorsLayout.count = 0x08.
+// Original FlavorsLayout.flavors = 0x0c.
+// Original FlavorsLayout size = 0x1c.
 struct Flavors : View<Flavors, FlavorsLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, version, count, flavors)

@@ -127,8 +127,8 @@ int32_t civ3::biq::building::read(rc::Cpu& c, Building b, gaddr<CrtFile> file) {
 // init'ed; none for a count of 0 or less, or if the allocation fails. The
 // count is stored anyway. Returns the last init's result, or what the
 // original's path leaves in eax.
-uint32_t civ3::biq::resize_buildings(rc::Cpu& c, Scenario s, int32_t count) {
-	return civ3::biq::resize_records<building::init>(c, s.buildings(), s.building_count(), count);
+void civ3::biq::resize_buildings(rc::Cpu& c, Scenario s, int32_t count) {
+	civ3::biq::resize_records<building::init>(c, s.buildings(), s.building_count(), count);
 }
 
 CIV3_ADAPTER(scenario_resize_buildings, civ3::biq::resize_buildings);
@@ -143,9 +143,11 @@ void civ3::biq::read_buildings(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	// The tag and the count are read into the frame, and the calls are below
 	// them; the version's float goes to the argument's slot.
 	constexpr uint32_t depth = 0x10;
-	const civ3::Frame frame(c);
-	const civ3::Local<uint32_t> tag = frame.local<uint32_t>(0xc);
-	const civ3::Local<int32_t> count = frame.local<int32_t>(depth);
+
+	civ3::storage_t<uint32_t> tag_storage{};
+	const civ3::Local<uint32_t> tag = civ3::local_view<uint32_t>(tag_storage);
+	civ3::storage_t<int32_t> count_storage{};
+	const civ3::Local<int32_t> count = civ3::local_view<int32_t>(count_storage);
 	direct_at<crt::fread>(c, depth, tag.ptr(), 4u, 1u, file);
 	direct_at<crt::fread>(c, depth, count.ptr(), 4u, 1u, file);
 	civ3::direct_at<civ3::biq::resize_buildings>(c, depth, s,
@@ -162,7 +164,7 @@ void civ3::biq::read_buildings(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	}
 	const Version version(s);
 	if (version.unrounded_below(added_in)) {
-		civ3::platform_at<platform::process::debug_output>(c, depth, civ3::to_platform(::source_literals::str_buildings_added_2_08.ptr()));
+		civ3::platform_at<platform::process::debug_output>(c, depth, civ3::host_text(c, ::source_literals::str_buildings_added_2_08.ptr()));
 		for (int32_t k = 0; k < s.building_count(); ++k) {
 			const Building b = s.buildings()[static_cast<uint32_t>(k)];
 			if (b.small_wonder_flags() & 1) b.small_wonder_flags() |= Building::requires_victorious_army;
@@ -171,7 +173,7 @@ void civ3::biq::read_buildings(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) {
 		}
 	}
 	if (version.below(removed_in)) {
-		civ3::platform_at<platform::process::debug_output>(c, depth, civ3::to_platform(::source_literals::str_buildings_removed_11_18.ptr()));
+		civ3::platform_at<platform::process::debug_output>(c, depth, civ3::host_text(c, ::source_literals::str_buildings_removed_11_18.ptr()));
 		for (int32_t k = 0; k < s.building_count(); ++k)
 			s.buildings()[static_cast<uint32_t>(k)].flags() &= ~Building::takes_special_bombard;
 	}

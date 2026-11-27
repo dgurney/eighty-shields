@@ -284,7 +284,7 @@ void test_scroll_arrow_repeat(Harness& h) {
 	const auto record = [&] {
 		const EngineTimer timer = arrow.repeat_timer();
 		return Record().add("pressed", arrow.pressed().get()).add("delay", arrow.repeat_delay().get())
-		    .add("interval", arrow.repeat_interval().get()).add("timer_event", timer.user().get().integer())
+		    .add("interval", arrow.repeat_interval().get()).add("timer_event", timer.first_argument().get().integer())
 		    .add("timer_interval", timer.interval().get()).add("thumb", bar.position().get())
 		    .add("top", screen.scroll().get());
 	};

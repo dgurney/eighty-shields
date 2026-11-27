@@ -1,9 +1,9 @@
 // The line renderer shared by native engine objects and OpenGL adapters.
 #pragma once
-#include "rc/guest.h"
+#include "platform/context.h"
 namespace platform::graphics {
-uint32_t choose_pixel_format(rc::Cpu& c, uint32_t dc, uint32_t descriptor);
-uint32_t set_pixel_format(rc::Cpu& c, uint32_t dc, uint32_t format, uint32_t descriptor);
+uint32_t choose_pixel_format(rc::Cpu& c, uint32_t dc);
+uint32_t set_pixel_format(rc::Cpu& c, uint32_t dc, uint32_t format);
 uint32_t create(rc::Cpu& c, uint32_t dc);
 uint32_t bind(rc::Cpu& c, uint32_t dc, uint32_t context);
 uint32_t destroy(rc::Cpu& c, uint32_t context);

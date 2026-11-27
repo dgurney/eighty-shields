@@ -47,14 +47,6 @@ else()
 	find_package(Freetype REQUIRED)
 endif()
 
-# TLSF: O(1) allocator used for guest heaps (HeapCreate/HeapAlloc).
-FetchContent_Declare(tlsf
-	GIT_REPOSITORY https://github.com/mattconte/tlsf.git
-	GIT_TAG deff9ab509341f264addbd3c8ada533678591905)
-FetchContent_MakeAvailable(tlsf)
-add_library(tlsf STATIC ${tlsf_SOURCE_DIR}/tlsf.c)
-target_include_directories(tlsf SYSTEM PUBLIC ${tlsf_SOURCE_DIR})
-
 # miniaudio: WAV/MP3 decoding for the sound.dll replacement (SDL does the output).
 FetchContent_Declare(miniaudio
 	GIT_REPOSITORY https://github.com/mackron/miniaudio.git

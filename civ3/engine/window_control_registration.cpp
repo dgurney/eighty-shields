@@ -23,7 +23,7 @@ uint32_t civ3::engine::window_register_control(rc::Cpu& c, const civ3::Window wi
 	const civ3::ControlList controls = owner.controls();
 	bool inserted = false;
 	if (!controls.count()) {
-		const civ3::ControlNode address = ControlNode(c, allocate(c, controls, 0x1c).as<ControlNode>());
+		const civ3::ControlNode address = ControlNode(c, allocate(c, controls, sizeof(ControlNodeLayout)).as<ControlNode>());
 		controls.first() = address;
 		if (address) {
 			const civ3::ControlNode node = address;
@@ -39,7 +39,7 @@ uint32_t civ3::engine::window_register_control(rc::Cpu& c, const civ3::Window wi
 	} else {
 		const civ3::ControlNode first(c, controls.first());
 		const civ3::ControlNode tail(c, first.previous());
-		const civ3::ControlNode address = ControlNode(c, allocate(c, controls, 0x1c).as<ControlNode>());
+		const civ3::ControlNode address = ControlNode(c, allocate(c, controls, sizeof(ControlNodeLayout)).as<ControlNode>());
 		// Allocation failure still overwrites the tail link in the original.
 		tail.next() = address;
 		if (address) {

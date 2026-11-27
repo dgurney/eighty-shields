@@ -54,14 +54,10 @@ namespace civ3::ui {
 // `extra` its index) with its Civilopedia link and icon on the game's
 // popup form.
 void main_screen_hut_message(rc::Cpu& c, MainScreen self, int32_t player, int32_t x, int32_t y, int32_t tribe, int32_t kind,
-                             Word, int32_t extra) {
+                             Word value, int32_t extra) {
 	constexpr uint32_t depth = 0x0c;
-	// `value` is a count or a text by `kind`, read from its argument slot
-	// (the seventh) as the kind takes it, as the original reads it; the
-	// callers leave it off where the kind reads none.
-	const Frame frame(c);
-	const auto count = [&] { return frame.arg<int32_t>(6).get(); };
-	const auto text = [&] { return frame.arg<gaddr<char>>(6).get(); };
+	const auto count = [&] { return static_cast<int32_t>(value.integer()); };
+	const auto text = [&] { return value.pointer<char>(); };
 	const auto mine = [&] { return player == self.screen_player(); };
 	if (!mine() || u32(kind) > barbarians) return;
 	const auto param = [&](uint32_t index, gaddr<char> text) {

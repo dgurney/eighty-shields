@@ -9,7 +9,7 @@
 # Linux build runs this with the default prefix, ~/.local.
 #
 # The game files are copied only when the copy has none or another
-# Civ3Conquests.exe, so installing a new build is quick.
+# conquests.biq, so installing a new build is quick.
 #
 #   tools/install-linux.sh <Civ3Remaster executable> <install directory> [prefix]
 #   tools/install-linux.sh --uninstall [prefix]
@@ -53,7 +53,7 @@ if [[ ${1:-} == --uninstall ]]; then
 	exit 0
 fi
 
-if [[ ! -f $game/Conquests/Civ3Conquests.exe ]]; then
+if [[ ! -f $game/Conquests/conquests.biq ]]; then
 	echo "install-linux.sh: $game is not a Civilization III Complete install" >&2
 	exit 1
 fi
@@ -64,7 +64,7 @@ mkdir -p "$app" "$(dirname "$bin")" "$(dirname "$desktop")"
 tmp=$(mktemp -d "$app/.install.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 
-if ! cmp -s "$game/Conquests/Civ3Conquests.exe" "$app/game/Conquests/Civ3Conquests.exe"; then
+if ! cmp -s "$game/Conquests/conquests.biq" "$app/game/Conquests/conquests.biq"; then
 	echo "Copying the game files from $game"
 	# 1.8 GB: shared with the original where the file system can (Btrfs, XFS).
 	cp -R --reflink=auto "$game/." "$tmp/game"

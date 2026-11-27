@@ -201,7 +201,8 @@ uint32_t draw_alpha_8_to_16(rc::Cpu& c, Sprite sprite, Sprite alpha, Surface und
 	const civ3::gaddr<uint16_t> table = table_of(c, palette);
 	// The rectangle where the original's frame has it (ebp-0x14).
 	constexpr uint32_t depth = 0x18;
-	const Rect r = civ3::Frame(c).local<Rect>(depth);
+	civ3::storage_t<Rect> r_storage{};
+	const Rect r = civ3::local_view<Rect>(r_storage);
 	if (!clipped(c, sprite, under, r, x, y, depth)) {
 		under.unlock_at(c, depth, 1);
 		return ok;
@@ -286,7 +287,8 @@ uint32_t draw_blended_8_to_16(rc::Cpu& c, Sprite sprite, Surface under, int32_t 
 	}
 	// The rectangle where the original's frame has it (ebp-0x10).
 	constexpr uint32_t depth = 0x14;
-	const Rect r = civ3::Frame(c).local<Rect>(depth);
+	civ3::storage_t<Rect> r_storage{};
+	const Rect r = civ3::local_view<Rect>(r_storage);
 	if (!clipped(c, sprite, under, r, x, y, depth)) {
 		under.unlock_at(c, depth, 1);
 		return ok;
@@ -344,7 +346,8 @@ uint32_t draw_blended_scaled_8_to_16(rc::Cpu& c, Sprite sprite, Surface under, i
 	const uint32_t bottom = top + blit::ftol(static_cast<double>(sprite.height().get()) * ratios.y);
 	// The rectangle where the original's frame has it (ebp-0x14).
 	constexpr uint32_t depth = 0x18;
-	const Rect r = civ3::Frame(c).local<Rect>(depth);
+	civ3::storage_t<Rect> r_storage{};
+	const Rect r = civ3::local_view<Rect>(r_storage);
 	r.left() = static_cast<int32_t>(left);
 	r.top() = static_cast<int32_t>(top);
 	r.right() = static_cast<int32_t>(right);

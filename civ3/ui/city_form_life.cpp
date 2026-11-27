@@ -7,6 +7,7 @@
 // out: guest exceptions are never dispatched (docs/ARCHITECTURE.md,
 // "Exceptions"), so the unwind funclets that read it never run.
 
+#include "platform/lifetime.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/game/native/folded_methods.h"
 #include "civ3/crt/host.h"
@@ -319,7 +320,7 @@ TaggedListBox delete_list(rc::Cpu& c, TaggedListBox list, uint32_t flags) {
 // table of initialisers, and the destructor it gives atexit.
 uint32_t civ3::ui::city_form_static_initialize(rc::Cpu& c) {
 	civ3::direct<civ3::ui::city_form_construct>(c, civ3::the_city_form(c));
-	return static_cast<uint32_t>(civ3::direct<civ3::crt::atexit>(c, civ3::code_of<&civ3::ui::city_form_static_destroy>()));
+	return platform::lifetime::on_exit(&civ3::ui::city_form_static_destroy);
 }
 CIV3_ADAPTER(city_form_static_initialize, civ3::ui::city_form_static_initialize);
 
@@ -409,34 +410,34 @@ uint32_t civ3::ui::tagged_list_box_slot_58(rc::Cpu& c, Form base) { return civ3:
 CIV3_ADAPTER(tagged_list_box_slot_58, civ3::ui::tagged_list_box_slot_58);
 uint32_t civ3::ui::tagged_list_box_slot_64(rc::Cpu& c, Form base, int32_t delta, uint32_t keys, uint32_t position) {
 	civ3::direct<civ3::ui::list_box_wheel>(c, box_this(c, base), delta, keys, position);
-	return civ3::previous_result(c);
+	return 0u;
 }
 CIV3_ADAPTER(tagged_list_box_slot_64, civ3::ui::tagged_list_box_slot_64);
 uint32_t civ3::ui::tagged_list_box_slot_6c(rc::Cpu& c, Form base, uint32_t x, uint32_t y) {
 	civ3::direct<civ3::ui::list_box_mouse_move>(c, box_this(c, base), static_cast<int32_t>(x),
 		static_cast<int32_t>(y));
-	return civ3::previous_result(c);
+	return 0u;
 }
 CIV3_ADAPTER(tagged_list_box_slot_6c, civ3::ui::tagged_list_box_slot_6c);
 uint32_t civ3::ui::tagged_list_box_slot_70(rc::Cpu& c, Form base, uint32_t x, uint32_t y) {
 	civ3::direct<civ3::ui::list_box_forget_hover>(c, box_this(c, base), x, y);
-	return civ3::previous_result(c);
+	return 0u;
 }
 CIV3_ADAPTER(tagged_list_box_slot_70, civ3::ui::tagged_list_box_slot_70);
 uint32_t civ3::ui::tagged_list_box_slot_74(rc::Cpu& c, Form base, uint32_t x, uint32_t y) {
 	civ3::direct<civ3::ui::list_box_parent_slot_74>(c, box_this(c, base), x, y);
-	return civ3::previous_result(c);
+	return 0u;
 }
 CIV3_ADAPTER(tagged_list_box_slot_74, civ3::ui::tagged_list_box_slot_74);
 uint32_t civ3::ui::tagged_list_box_slot_78(rc::Cpu& c, Form base, uint32_t x, uint32_t y) {
 	civ3::direct<civ3::ui::list_box_mouse_down>(c, box_this(c, base), static_cast<int32_t>(x),
 		static_cast<int32_t>(y));
-	return civ3::previous_result(c);
+	return 0u;
 }
 CIV3_ADAPTER(tagged_list_box_slot_78, civ3::ui::tagged_list_box_slot_78);
 uint32_t civ3::ui::tagged_list_box_slot_98(rc::Cpu& c, Form base, uint32_t row, uint32_t value) {
 	civ3::direct<civ3::ui::list_box_chosen>(c, box_this(c, base), row, value);
-	return civ3::previous_result(c);
+	return 0u;
 }
 CIV3_ADAPTER(tagged_list_box_slot_98, civ3::ui::tagged_list_box_slot_98);
 uint32_t civ3::ui::tagged_list_box_slot_9c(rc::Cpu& c, Form base, uint32_t first, uint32_t second) {
@@ -449,12 +450,12 @@ uint32_t civ3::ui::tagged_list_box_slot_e4(rc::Cpu& c, Form base, uint32_t first
 CIV3_ADAPTER(tagged_list_box_slot_e4, civ3::ui::tagged_list_box_slot_e4);
 uint32_t civ3::ui::tagged_list_box_slot_e8(rc::Cpu& c, Form base, int32_t direction, int32_t count) {
 	civ3::direct<civ3::ui::list_box_scroll>(c, box_this(c, base), direction, count);
-	return civ3::previous_result(c);
+	return 0u;
 }
 CIV3_ADAPTER(tagged_list_box_slot_e8, civ3::ui::tagged_list_box_slot_e8);
 uint32_t civ3::ui::tagged_list_box_slot_f0(rc::Cpu& c, Form, uint32_t focused) {
 	civ3::direct<civ3::engine::engine_noop_argument>(c, focused);
-	return civ3::previous_result(c);
+	return 0u;
 }
 CIV3_ADAPTER(tagged_list_box_slot_f0, civ3::ui::tagged_list_box_slot_f0);
 uint32_t civ3::ui::tagged_list_box_part_attach(rc::Cpu& c, civ3::ListBoxBase base, civ3::Window parent, int32_t x, int32_t y, uint32_t flags) {
@@ -485,11 +486,11 @@ CIV3_ADAPTER(tagged_list_box_key_down, civ3::ui::tagged_list_box_key_down);
 // (improvements_list_click), its 0x84 the list box's notice of a press.
 uint32_t civ3::ui::improvements_list_slot_74(rc::Cpu& c, Form, uint32_t x, uint32_t y) {
 	civ3::direct<civ3::game::method_noop_2>(c, x, y);
-	return civ3::previous_result(c);
+	return 0u;
 }
 CIV3_ADAPTER(improvements_list_slot_74, civ3::ui::improvements_list_slot_74);
 uint32_t civ3::ui::improvements_list_slot_80(rc::Cpu& c, Form base, uint32_t x, uint32_t y) {
-	return (civ3::direct<civ3::ui::improvements_list_click>(c, Form::of_vtordisp(c, base), x, y), civ3::previous_result(c));
+	return (civ3::direct<civ3::ui::improvements_list_click>(c, Form::of_vtordisp(c, base), x, y), 0u);
 }
 CIV3_ADAPTER(improvements_list_slot_80, civ3::ui::improvements_list_slot_80);
 uint32_t civ3::ui::improvements_list_slot_84(rc::Cpu& c, Form base, uint32_t x, uint32_t y) {

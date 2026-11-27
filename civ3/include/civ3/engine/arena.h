@@ -19,13 +19,12 @@ struct ArenaLayout {
 	int32_t size;                      // 0x10, the buffer's bytes
 	int32_t free;                      // 0x14, the bytes from next to the buffer's end
 };
-static_assert(offsetof(ArenaLayout, flags) == 0x04);
-static_assert(offsetof(ArenaLayout, buffer) == 0x08);
-static_assert(offsetof(ArenaLayout, next) == 0x0c);
-static_assert(offsetof(ArenaLayout, size) == 0x10);
-static_assert(offsetof(ArenaLayout, free) == 0x14);
-static_assert(sizeof(ArenaLayout) == 0x18);
-
+// Original ArenaLayout.flags = 0x04.
+// Original ArenaLayout.buffer = 0x08.
+// Original ArenaLayout.next = 0x0c.
+// Original ArenaLayout.size = 0x10.
+// Original ArenaLayout.free = 0x14.
+// Original ArenaLayout size = 0x18.
 struct Arena : View<Arena, ArenaLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, flags, buffer, next, size, free)

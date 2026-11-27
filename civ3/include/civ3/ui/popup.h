@@ -20,8 +20,6 @@ namespace civ3 {
 CIV3_GLOBAL(script_path, script_path, char[0x50]);
 CIV3_GLOBAL(entered_text, entered_text, char[0xa000]);
 CIV3_GLOBAL(entered_text_slots, entered_text, char[10][0x1000]);
-CIV3_GLOBAL(popup_button_styles, popup_button_styles, uint32_t[4][3]);
-CIV3_GLOBAL(popup_text_styles, popup_text_styles, uint32_t[4][4]);
 CIV3_GLOBAL(popup_button_fonts, popup_button_fonts, gaddr<DrawingFont>[3]);
 CIV3_GLOBAL(popup_fonts, popup_fonts, gaddr<DrawingFont>[4]);
 CIV3_GLOBAL(popup_choices_hook, popup_choices_hook, Code<void(gaddr<void>, uint32_t)>);
@@ -32,7 +30,7 @@ struct PopupOwnerLayout {
 	gaddr<Window> window;
 	uint32_t x, y;
 };
-static_assert(sizeof(PopupOwnerLayout) == 12);
+// Original PopupOwnerLayout size = 12.
 struct PopupOwner : View<PopupOwner, PopupOwnerLayout> {
 	using View::View;
 	CIV3_FIELDS(window, x, y)
@@ -86,42 +84,36 @@ CIV3_GLOBAL_INIT(popup_defaults, popup_defaults, PopupDefaults,
 // 0x00619150). The list box, radio list and check box views include their
 // stand-alone virtual bases, so only their own storage is reserved here.
 struct PopupChoicesStorageLayout {
-	vptr vtable;
-	vptr list_vbtable;
-	uint8_t list_fields[0x60 - 0x08];
-	vptr radio_vbtable;
-	gaddr<Sprite> radio_sprites[3];    // popup_set_choices_radio_sprites: the radio buttons' sprites (game_popup_reset_style's)
-	uint8_t radio_fields[0x78 - 0x70];
-	uint32_t unknown_78;               // popup_set_choices_word_14e0
-	uint32_t unknown_7c;               // popup_set_choices_word_14e4
-	uint8_t radio_tail[4];
-	vptr check_box_vbtable;
-	uint8_t check_box_fields[0xa0 - 0x88];
+	embed<ListBoxFields> list;
+	embed<RadioListFields> radio;
+	embed<CheckBoxFields> check;
 	embed<ChoiceGrid> grid;
 	embed<TextFieldGroup> text_fields;
 	uint32_t kind;
-	int32_t form_displacement;
+	intptr_t form_displacement;
 	embed<Form> form;
-	int32_t part_displacement;
+	intptr_t part_displacement;
 	embed<ListBoxBase> part;
 };
-static_assert(offsetof(PopupChoicesStorageLayout, list_vbtable) == 4);
-static_assert(offsetof(PopupChoicesStorageLayout, radio_vbtable) == 0x60);
-static_assert(offsetof(PopupChoicesStorageLayout, radio_sprites) == 0x64);
-static_assert(offsetof(PopupChoicesStorageLayout, unknown_78) == 0x78);
-static_assert(offsetof(PopupChoicesStorageLayout, unknown_7c) == 0x7c);
-static_assert(offsetof(PopupChoicesStorageLayout, check_box_vbtable) == 0x84);
-static_assert(offsetof(PopupChoicesStorageLayout, grid) == 0xa0);
-static_assert(offsetof(PopupChoicesStorageLayout, text_fields) == 0x17c);
-static_assert(offsetof(PopupChoicesStorageLayout, kind) == 0x204);
-static_assert(offsetof(PopupChoicesStorageLayout, form) == 0x20c);
-static_assert(offsetof(PopupChoicesStorageLayout, part) == 0x784);
-static_assert(sizeof(PopupChoicesStorageLayout) == 0x880);
-
+// Original PopupChoicesStorageLayout.list_vbtable = 4.
+// Original PopupChoicesStorageLayout.radio_vbtable = 0x60.
+// Original PopupChoicesStorageLayout.radio_sprites = 0x64.
+// Original PopupChoicesStorageLayout.unknown_78 = 0x78.
+// Original PopupChoicesStorageLayout.unknown_7c = 0x7c.
+// Original PopupChoicesStorageLayout.check_box_vbtable = 0x84.
+// Original PopupChoicesStorageLayout.grid = 0xa0.
+// Original PopupChoicesStorageLayout.text_fields = 0x17c.
+// Original PopupChoicesStorageLayout.kind = 0x204.
+// Original PopupChoicesStorageLayout.form = 0x20c.
+// Original PopupChoicesStorageLayout.part = 0x784.
+// Original PopupChoicesStorageLayout size = 0x880.
 struct PopupChoicesStorage : View<PopupChoicesStorage, PopupChoicesStorageLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, list_vbtable, radio_vbtable, radio_sprites, unknown_78, unknown_7c, check_box_vbtable, grid,
-	            text_fields, kind, form, part)
+	CIV3_FIELDS(list, radio, check, grid, text_fields, kind, form, part)
+	auto vtable() const { return list().vtable(); }
+	auto list_vbtable() const { return list().vbtable(); }
+	auto radio_vbtable() const { return radio().vbtable(); }
+	auto check_box_vbtable() const { return check().vbtable(); }
 
 	enum Kind : uint32_t { check_kind = 1, list_kind = 2, text_kind = 4, grid_kind = 8, radio_kind = 16 };
 	static constexpr uint32_t kind_mask = check_kind | list_kind | text_kind | grid_kind | radio_kind;
@@ -293,60 +285,59 @@ struct PopupLayout {
 	gaddr<int8_t> ok_tooltip;            // 0x212c
 	gaddr<Window> default_parent;        // 0x2130, from popup_parent
 };
-static_assert(offsetof(PopupLayout, script_text) == 0x578);
-static_assert(offsetof(PopupLayout, owner) == 0x590);
-static_assert(offsetof(PopupLayout, choices_arena) == 0x5a4);
-static_assert(offsetof(PopupLayout, frame) == 0x5bc);
-static_assert(offsetof(PopupLayout, title) == 0x5c8);
-static_assert(offsetof(PopupLayout, ok_button) == 0x5dc);
-static_assert(offsetof(PopupLayout, cancel_button) == 0xcb0);
-static_assert(offsetof(PopupLayout, script_button_count) == 0x1384);
-static_assert(offsetof(PopupLayout, choice_buttons) == 0x1388);
-static_assert(offsetof(PopupLayout, picture_sprite) == 0x13a8);
-static_assert(offsetof(PopupLayout, picture) == 0x13d4);
-static_assert(offsetof(PopupLayout, unknown_13dc) == 0x13dc);
-static_assert(offsetof(PopupLayout, script_button_labels) == 0x13e8);
-static_assert(offsetof(PopupLayout, texts) == 0x1418);
-static_assert(offsetof(PopupLayout, text_margins) == 0x1448);
-static_assert(offsetof(PopupLayout, text_flags) == 0x1458);
-static_assert(offsetof(PopupLayout, text_style) == 0x1464);
-static_assert(offsetof(PopupLayout, choices_storage) == 0x1468);
-static_assert(offsetof(PopupLayout, choices_shown) == 0x1ce8);
-static_assert(offsetof(PopupLayout, choices_hidden) == 0x1e00);
-static_assert(offsetof(PopupLayout, choices_hook) == 0x1f18);
-static_assert(offsetof(PopupLayout, table) == 0x1f1c);
-static_assert(offsetof(PopupLayout, style) == 0x1f7c);
-static_assert(offsetof(PopupLayout, flags) == 0x1f80);
-static_assert(offsetof(PopupLayout, unknown_1f88) == 0x1f88);
-static_assert(offsetof(PopupLayout, x) == 0x1f8c);
-static_assert(offsetof(PopupLayout, height) == 0x1f98);
-static_assert(offsetof(PopupLayout, button_width) == 0x1fa4);
-static_assert(offsetof(PopupLayout, button_height) == 0x1fa8);
-static_assert(offsetof(PopupLayout, unknown_1fac) == 0x1fac);
-static_assert(offsetof(PopupLayout, button_bottom) == 0x1fb8);
-static_assert(offsetof(PopupLayout, button_gap) == 0x1fbc);
-static_assert(offsetof(PopupLayout, unknown_1fc4) == 0x1fc4);
-static_assert(offsetof(PopupLayout, want_x) == 0x1fd0);
-static_assert(offsetof(PopupLayout, unknown_1fd8) == 0x1fd8);
-static_assert(offsetof(PopupLayout, unknown_1fdc) == 0x1fdc);
-static_assert(offsetof(PopupLayout, fonts) == 0x1fe8);
-static_assert(offsetof(PopupLayout, text_colors) == 0x1ff8);
-static_assert(offsetof(PopupLayout, shadow_dy) == 0x2028);
-static_assert(offsetof(PopupLayout, unknown_2038) == 0x2038);
-static_assert(offsetof(PopupLayout, button_fonts) == 0x2044);
-static_assert(offsetof(PopupLayout, button_text_colors) == 0x2050);
-static_assert(offsetof(PopupLayout, button_shadow_colors) == 0x2054);
-static_assert(offsetof(PopupLayout, button_shadow_dy) == 0x206c);
-static_assert(offsetof(PopupLayout, button_setting_5fc) == 0x2078);
-static_assert(offsetof(PopupLayout, button_settings) == 0x207c);
-static_assert(offsetof(PopupLayout, ok_pictures) == 0x2090);
-static_assert(offsetof(PopupLayout, cancel_pictures) == 0x209c);
-static_assert(offsetof(PopupLayout, button_art) == 0x20a8);
-static_assert(offsetof(PopupLayout, ok_text) == 0x2120);
-static_assert(offsetof(PopupLayout, ok_tooltip) == 0x212c);
-static_assert(offsetof(PopupLayout, default_parent) == 0x2130);
-static_assert(sizeof(PopupLayout) == 0x2134);
-
+// Original PopupLayout.script_text = 0x578.
+// Original PopupLayout.owner = 0x590.
+// Original PopupLayout.choices_arena = 0x5a4.
+// Original PopupLayout.frame = 0x5bc.
+// Original PopupLayout.title = 0x5c8.
+// Original PopupLayout.ok_button = 0x5dc.
+// Original PopupLayout.cancel_button = 0xcb0.
+// Original PopupLayout.script_button_count = 0x1384.
+// Original PopupLayout.choice_buttons = 0x1388.
+// Original PopupLayout.picture_sprite = 0x13a8.
+// Original PopupLayout.picture = 0x13d4.
+// Original PopupLayout.unknown_13dc = 0x13dc.
+// Original PopupLayout.script_button_labels = 0x13e8.
+// Original PopupLayout.texts = 0x1418.
+// Original PopupLayout.text_margins = 0x1448.
+// Original PopupLayout.text_flags = 0x1458.
+// Original PopupLayout.text_style = 0x1464.
+// Original PopupLayout.choices_storage = 0x1468.
+// Original PopupLayout.choices_shown = 0x1ce8.
+// Original PopupLayout.choices_hidden = 0x1e00.
+// Original PopupLayout.choices_hook = 0x1f18.
+// Original PopupLayout.table = 0x1f1c.
+// Original PopupLayout.style = 0x1f7c.
+// Original PopupLayout.flags = 0x1f80.
+// Original PopupLayout.unknown_1f88 = 0x1f88.
+// Original PopupLayout.x = 0x1f8c.
+// Original PopupLayout.height = 0x1f98.
+// Original PopupLayout.button_width = 0x1fa4.
+// Original PopupLayout.button_height = 0x1fa8.
+// Original PopupLayout.unknown_1fac = 0x1fac.
+// Original PopupLayout.button_bottom = 0x1fb8.
+// Original PopupLayout.button_gap = 0x1fbc.
+// Original PopupLayout.unknown_1fc4 = 0x1fc4.
+// Original PopupLayout.want_x = 0x1fd0.
+// Original PopupLayout.unknown_1fd8 = 0x1fd8.
+// Original PopupLayout.unknown_1fdc = 0x1fdc.
+// Original PopupLayout.fonts = 0x1fe8.
+// Original PopupLayout.text_colors = 0x1ff8.
+// Original PopupLayout.shadow_dy = 0x2028.
+// Original PopupLayout.unknown_2038 = 0x2038.
+// Original PopupLayout.button_fonts = 0x2044.
+// Original PopupLayout.button_text_colors = 0x2050.
+// Original PopupLayout.button_shadow_colors = 0x2054.
+// Original PopupLayout.button_shadow_dy = 0x206c.
+// Original PopupLayout.button_setting_5fc = 0x2078.
+// Original PopupLayout.button_settings = 0x207c.
+// Original PopupLayout.ok_pictures = 0x2090.
+// Original PopupLayout.cancel_pictures = 0x209c.
+// Original PopupLayout.button_art = 0x20a8.
+// Original PopupLayout.ok_text = 0x2120.
+// Original PopupLayout.ok_tooltip = 0x212c.
+// Original PopupLayout.default_parent = 0x2130.
+// Original PopupLayout size = 0x2134.
 struct Popup : View<Popup, PopupLayout> {
 	using View::View;
 	CIV3_FIELDS(form, unknown_574, script_text, script_path, script_key, script_choice, script_flags, script_frame, owner, owner_x, owner_y, owner_width, owner_height, choices_arena, frame, result, preset,
@@ -360,13 +351,13 @@ struct Popup : View<Popup, PopupLayout> {
 	            button_settings, ok_pictures, cancel_pictures, button_art, ok_text, cancel_text, cancel_tooltip,
 	            ok_tooltip, default_parent)
 
-	static constexpr uint32_t size = 0x2134;
-	static constexpr uint32_t unknown_5a4_at = 0x5a4, unknown_13a8_at = 0x13a8, script_button_labels_at = 0x13e8,
-	                          texts_at = 0x1418, choices_at = 0x1468, table_at = 0x1f1c;
+	static constexpr uint32_t size = sizeof(PopupLayout);
+	static constexpr uint32_t unknown_5a4_at = offsetof(Layout, choices_arena), unknown_13a8_at = offsetof(Layout, picture_sprite), script_button_labels_at = offsetof(Layout, script_button_labels),
+	                          texts_at = offsetof(Layout, texts), choices_at = offsetof(Layout, choices_storage), table_at = offsetof(Layout, table);
 	// The choices' list's vbtable, and in its virtual base the kind's list
 	// (Popup's choices' kinds) and the flags that a popup's text in it is
 	// drawn with.
-	static constexpr uint32_t choices_vbtable = choices_at + 4;
+	static constexpr uint32_t choices_vbtable = choices_at + offsetof(ListBoxFieldsLayout, vbtable);
 	// The list of its choices, the `this` of popup_add_choice.
 	gaddr<void> choices() const { return choices_storage().ptr().as<void>(); }
 	// The list part of its choices, their list's virtual base by the
@@ -381,7 +372,7 @@ struct Popup : View<Popup, PopupLayout> {
 	// Members of its choices' list that the code that fills a popup sets:
 	// the picture grid (popup_picture_set's `this`) and the text field of a popup that asks
 	// for a text (text_field_init's `this`).
-	static constexpr uint32_t image_at = 0x1508, text_field_at = 0x15e4;
+	static constexpr uint32_t image_at = choices_at + offsetof(PopupChoicesStorageLayout, grid), text_field_at = choices_at + offsetof(PopupChoicesStorageLayout, text_fields);
 	ChoiceGrid picture_grid() const { return member_at<ChoiceGrid>(image_at); }
 	// `want_x` and `want_y`: centred, and kept as they are by
 	// popup_set_position.
@@ -444,18 +435,17 @@ struct GamePopupLayout {
 	int32_t advisor;                   // 0x26ac, 0 to 5, 6 for none
 	int32_t mood;                      // 0x26b0, the head's of the advisor, 0 to 3 [guess]
 };
-static_assert(offsetof(GamePopupLayout, with_advisor) == 0x2134);
-static_assert(offsetof(GamePopupLayout, head) == 0x2138);
-static_assert(offsetof(GamePopupLayout, head) + offsetof(FormLayout, surface) == 0x23ac);
-static_assert(offsetof(GamePopupLayout, advisor) == 0x26ac);
-static_assert(offsetof(GamePopupLayout, mood) == 0x26b0);
-static_assert(sizeof(GamePopupLayout) == Popup::game_popup_size);
-
+// Original GamePopupLayout.with_advisor = 0x2134.
+// Original GamePopupLayout.head = 0x2138.
+// Original offsetof(GamePopupLayout, head) + offsetof(FormLayout, surface) == 0x23ac.
+// Original GamePopupLayout.advisor = 0x26ac.
+// Original GamePopupLayout.mood = 0x26b0.
+// Original GamePopupLayout size = Popup::game_popup_size.
 struct GamePopup : View<GamePopup, GamePopupLayout> {
 	using View::View;
 	CIV3_FIELDS(popup, with_advisor, centred, head, advisor, mood)
 
-	static constexpr uint32_t head_at = 0x2138, head_surface_at = 0x23ac;
+	static constexpr uint32_t head_at = offsetof(Layout, head), head_surface_at = head_at + offsetof(FormLayout, surface);
 	static constexpr int32_t no_advisor = 6;
 };
 

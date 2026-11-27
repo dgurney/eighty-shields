@@ -10,12 +10,13 @@
 // fail with which code, what is destroyed when) follows the original; see
 // docs/audio.md for what was simplified.
 
+#include "platform/log.h"
 #include "platform/host/sound.h"
 #include "profile.h"
 
 #include "platform/clock.h"
 #include "platform/host/config.h"
-#include "platform/host/guest.h"
+#include "platform/log.h"
 #include "platform/vfs.h"
 
 #include <SDL3/SDL.h>
@@ -183,7 +184,7 @@ std::shared_ptr<const Pcm> load_wav(const std::string& guest_path, uint32_t* err
 	uint32_t e = read_file(*host, bytes) ? parse_wav(bytes, *pcm) : SND_FILE;
 	std::lock_guard lk(g_cache_mx);
 	if (e != SND_OK) {
-		RC_DEBUG("sound: cannot load %s (error %#x)", guest_path.c_str(), e);
+		PLATFORM_DEBUG("sound: cannot load %s (error %#x)", guest_path.c_str(), e);
 		g_wav_fail[key] = e;
 		*err = e;
 		return nullptr;
@@ -203,7 +204,7 @@ std::shared_ptr<const Mp3Data> load_mp3(const std::string& guest_path) {
 	}
 	auto d = std::make_shared<Mp3Data>();
 	if (!read_file(*host, d->bytes)) {
-		RC_DEBUG("sound: cannot read %s", guest_path.c_str());
+		PLATFORM_DEBUG("sound: cannot read %s", guest_path.c_str());
 		return nullptr;
 	}
 	std::lock_guard lk(g_cache_mx);
@@ -591,7 +592,7 @@ bool WaveSound::stream_frame(float* fr) {
 			if (blk_pos >= blk_len) {
 				ma_uint64 n = 0;
 				const ma_result r = ma_decoder_read_pcm_frames(dec.get(), blk, sizeof blk / sizeof blk[0] / 2, &n);
-				if (r != MA_SUCCESS && r != MA_AT_END) RC_WARN("sound: %s: MP3 decoding failed (%d)", name.c_str(), r);
+				if (r != MA_SUCCESS && r != MA_AT_END) PLATFORM_WARN("sound: %s: MP3 decoding failed (%d)", name.c_str(), r);
 				blk_len = static_cast<uint32_t>(n);
 				blk_pos = 0;
 			}
@@ -718,11 +719,11 @@ struct Dump {
 	void open(const char* path, uint32_t rate) {
 		f = std::fopen(path, "wb");
 		if (!f) {
-			RC_WARN("sound: cannot write %s", path);
+			PLATFORM_WARN("sound: cannot write %s", path);
 			return;
 		}
 		header(rate);
-		RC_INFO("sound: writing the mixed output to %s", path);
+		PLATFORM_INFO("sound: writing the mixed output to %s", path);
 	}
 	void header(uint32_t rate) {
 		uint8_t h[44];
@@ -772,19 +773,19 @@ void SDLCALL on_pull(void*, SDL_AudioStream* stream, int bytes, int) {
 	for (int frames = (bytes + 7) / 8; frames > 0; frames -= static_cast<int>(kBlock)) {
 		const uint32_t n = std::min(static_cast<uint32_t>(frames), kBlock);
 		g_engine.render(buf, n);
-		if (!SDL_PutAudioStreamData(stream, buf, static_cast<int>(n * 8))) RC_ERROR("sound: %s", SDL_GetError());
+		if (!SDL_PutAudioStreamData(stream, buf, static_cast<int>(n * 8))) PLATFORM_ERROR("sound: %s", SDL_GetError());
 	}
 }
 
 bool open_device(SDL_AudioStreamCallback pull) {
 	if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
-		RC_ERROR("sound: no audio (%s); the game runs without sound", SDL_GetError());
+		PLATFORM_ERROR("sound: no audio (%s); the game runs without sound", SDL_GetError());
 		return false;
 	}
 	const SDL_AudioSpec spec{SDL_AUDIO_F32, 2, static_cast<int>(g_engine.out_rate)};
 	g_out.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, pull, nullptr);
 	if (!g_out.stream) {
-		RC_ERROR("sound: cannot open the audio device (%s); the game runs without sound", SDL_GetError());
+		PLATFORM_ERROR("sound: cannot open the audio device (%s); the game runs without sound", SDL_GetError());
 		SDL_QuitSubSystem(SDL_INIT_AUDIO);
 		return false;
 	}
@@ -805,7 +806,7 @@ void play_virtual(const float* buf, uint32_t frames) {
 		const std::vector<float> lead(g_engine.out_rate / 20 * 2);
 		SDL_PutAudioStreamData(g_out.stream, lead.data(), static_cast<int>(lead.size() * sizeof(float)));
 	}
-	if (!SDL_PutAudioStreamData(g_out.stream, buf, static_cast<int>(frames * 8))) RC_ERROR("sound: %s", SDL_GetError());
+	if (!SDL_PutAudioStreamData(g_out.stream, buf, static_cast<int>(frames * 8))) PLATFORM_ERROR("sound: %s", SDL_GetError());
 }
 
 } // namespace
@@ -832,8 +833,8 @@ void advance_virtual_time() {
 		const uint32_t n = static_cast<uint32_t>(std::min<uint64_t>(kBlock, due - g_out.virtual_frames));
 		g_engine.render(buf, n);
 		g_out.virtual_frames += n;
-		// The shadow check's copy shares the game's device.
-		if (g_out.stream && !rc::in_shadow_copy()) play_virtual(buf, n);
+
+		if (g_out.stream) play_virtual(buf, n);
 	}
 }
 
@@ -845,7 +846,7 @@ bool Engine::open_output() {
 	if (platform::clock::deterministic()) {
 		g_out.virtual_time = true;
 		g_out.virtual_start_us = platform::clock::now_us();
-		RC_INFO("sound: driven by the virtual clock");
+		PLATFORM_INFO("sound: driven by the virtual clock");
 		// What the device plays is fed from the pump, not pulled by it.
 		if (!platform::clock::watching() || !open_device(nullptr)) return true;
 	} else if (!open_device(on_pull)) {
@@ -853,7 +854,7 @@ bool Engine::open_output() {
 	}
 	SDL_ResumeAudioStreamDevice(g_out.stream);
 	const char* device = SDL_GetAudioDeviceName(SDL_GetAudioStreamDevice(g_out.stream));
-	RC_INFO("sound: output on %s (%s)", device ? device : "?", SDL_GetCurrentAudioDriver());
+	PLATFORM_INFO("sound: output on %s (%s)", device ? device : "?", SDL_GetCurrentAudioDriver());
 	return true;
 }
 
@@ -888,10 +889,9 @@ void Engine::destroy_wave(WaveSound* w) {
 	}
 	for (WaveSound* a : active)
 		if (a->successor == w) a->successor = nullptr;
-	if (w->guest) {
-		guest_waves.erase(w->guest);
-		guest_graveyard.push_back(w->guest);
-		w->guest = 0;
+	if (w->sound) {
+		waves.erase(w->sound.get());
+		released_sounds.push_back(std::move(w->sound));
 	}
 	wave_graveyard.emplace_back(w);
 }
@@ -901,14 +901,14 @@ void Engine::destroy_playlist(Playlist* p) {
 		if (a->owner == p) a->owner = nullptr;
 	for (auto& cmd : wave_cmds)
 		if (cmd.list == p) cmd.list = nullptr;
-	guest_graveyard.push_back(p->guest);
-	guest_playlists.erase(p->guest);
+	auto* sound = p->sound.get();
+	released_sounds.push_back(std::move(p->sound));
+	playlists.erase(sound);
 }
 
 void Engine::collect() {
 	wave_graveyard.clear();
-	for (uint32_t g : guest_graveyard) gfree(g);
-	guest_graveyard.clear();
+	released_sounds.clear();
 	amb_collect_instruments();
 }
 

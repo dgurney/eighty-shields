@@ -111,10 +111,13 @@ namespace civ3::players {
 // both lists, `theirs` taking the gold a turn. The original keeps the values
 // and the gold in its own argument slots, which add_gold takes.
 bool ai_offer_pact(rc::Cpu& c, Player p, TripleList theirs, TripleList ours, int32_t q, uint32_t flag, uint32_t one) {
-	const Frame frame(c);
-	const Local<int32_t> have = frame.arg<int32_t>(2);
-	const Local<int32_t> need = frame.arg<int32_t>(3);
-	const Local<int32_t> gold = frame.arg<int32_t>(4);
+	civ3::storage_t<int32_t> need_storage = static_cast<int32_t>(flag);
+	civ3::storage_t<int32_t> gold_storage = static_cast<int32_t>(one);
+	int32_t q_slot_storage = q;
+
+	const Local<int32_t> have = civ3::local_view<int32_t>(q_slot_storage);
+	const Local<int32_t> need = civ3::local_view<int32_t>(need_storage);
+	const Local<int32_t> gold = civ3::local_view<int32_t>(gold_storage);
 	if (direct<third_of_relation_2>(c, player_at(c, q), p.id()) != -1) return false;
 	if (!direct<can_sign_pact>(c, p, q, false)) return false;
 	have.set(direct<pact_value>(c, p, q));

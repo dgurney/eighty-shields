@@ -5,27 +5,6 @@
 
 namespace hle {
 
-HLE_API("kernel32", HeapCreate, 3) { return platform::heap::create(); }
-HLE_API("kernel32", HeapDestroy, 1) { return destroy_heap(A(0)); }
-
-HLE_API("kernel32", HeapAlloc, 3) {
-	return platform::heap::allocate(c, A(0), A(2), A(1) & 8u);
-}
-
-HLE_API("kernel32", HeapFree, 3) {
-	const bool ok = platform::heap::release(A(0), A(2));
-	if (!ok) RC_WARN("HeapFree(%08x, %08x): not a block of this heap", A(0), A(2));
-	return ok;
-}
-
-HLE_API("kernel32", HeapSize, 3) { return heap_block_size(A(0), A(2)); }
-
-HLE_API("kernel32", HeapReAlloc, 4) {
-	return platform::heap::reallocate(c, A(0), A(2), A(3), A(1));
-}
-
-HLE_API("kernel32", HeapValidate, 3) { return 1; }
-
 // -------------------------------------------------------- virtual memory
 
 constexpr uint32_t MEM_COMMIT = 0x1000, MEM_RESERVE = 0x2000, MEM_DECOMMIT = 0x4000, MEM_RELEASE = 0x8000;

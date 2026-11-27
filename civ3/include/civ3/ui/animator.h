@@ -13,66 +13,10 @@
 
 namespace civ3 {
 
-struct AnimatorLayout {
-	static constexpr bool partial = true;
-
-	int64_t frequency;                 // 0x0000, QueryPerformanceCounter's
-	gaddr<Unit> timers[0x400];         // 0x0008, units, `timer_count` of them, which animator_forget_unit takes out [guess: whose 0x20 below 0 is spent]
-	int32_t timer_count;               // 0x1008
-	gaddr<Unit> moving[0x200];         // 0x100c, the units whose moves are being animated, `moving_count` of them (0x004f0290 adds one, animator_drop_unit takes it out)
-	int32_t moving_count;              // 0x180c, above 0 keeps it running
-	gaddr<MapMessage> messages[0x32];  // 0x1810, the map's messages being shown, `message_count` of them
-	int32_t message_count;             // 0x18d8
-	embed<biq::IntVector> animations;  // 0x18dc, a std::vector of the animations
-	embed<biq::IntVector> battle_effects; // 0x18ec, a std::vector of a strike's effects, on its stack while it shows them
-	embed<biq::IntVector> battle_units; // 0x18fc, a std::vector of a strike's units, whose unknown_24e a load clears
-	uint8_t map_redraw;                // 0x190c, the map to be drawn anew (also set as a unit is selected in a mode)
-	uint8_t sight_redraw;              // 0x190d, the changed tiles to be drawn, which what changes what the person sees sets
-	uint8_t keep_cursor;               // 0x190e, the cursor kept at the next frame, which a unit's selection sets
-	uint8_t present_all;               // 0x190f, the whole screen to be shown
-	uint8_t unknown_1910;              // 0x1910, 0 from the reset at a load
-	uint8_t pad2[0x1914 - 0x1911];
-	int32_t battle_shown;              // 0x1914, its bit 1 while a battle's set-up has the screen show it; 0 from the reset at a load
-	uint8_t animating;                 // 0x1918, a unit's move or a battle is being animated
-	uint8_t shaking;                   // 0x1919, the screen shakes
-	uint8_t pad3[0x191c - 0x191a];
-	int32_t views[8];                  // 0x191c, the middle tile's places, and those a map's width or height back where the view wraps
-	embed<Animation> marker;           // 0x193c, the animated marker of a tile in the screen's player's colours: a dragged go-to's end's, and animator_draw_marker's
-	int32_t dirty[4];                  // 0x1ac4, the rectangle drawn since the last frame
-	int32_t scroll_x;                  // 0x1ad4, the main screen's scroll_x it last drew the map at
-	int32_t scroll_y;                  // 0x1ad8
-	uint8_t pad5[0x1ae0 - 0x1adc];
-	int64_t last;                      // 0x1ae0, the counter at the last frame
-	int64_t now;                       // 0x1ae8
-};
-static_assert(offsetof(AnimatorLayout, timers) == 0x8);
-static_assert(offsetof(AnimatorLayout, timer_count) == 0x1008);
-static_assert(offsetof(AnimatorLayout, moving) == 0x100c);
-static_assert(offsetof(AnimatorLayout, moving_count) == 0x180c);
-static_assert(offsetof(AnimatorLayout, messages) == 0x1810);
-static_assert(offsetof(AnimatorLayout, message_count) == 0x18d8);
-static_assert(offsetof(AnimatorLayout, animations) == 0x18dc);
-static_assert(offsetof(AnimatorLayout, battle_effects) == 0x18ec);
-static_assert(offsetof(AnimatorLayout, battle_units) == 0x18fc);
-static_assert(offsetof(AnimatorLayout, map_redraw) == 0x190c);
-static_assert(offsetof(AnimatorLayout, unknown_1910) == 0x1910);
-static_assert(offsetof(AnimatorLayout, battle_shown) == 0x1914);
-static_assert(offsetof(AnimatorLayout, animating) == 0x1918);
-static_assert(offsetof(AnimatorLayout, views) == 0x191c);
-static_assert(offsetof(AnimatorLayout, marker) == 0x193c);
-static_assert(offsetof(AnimatorLayout, dirty) == 0x1ac4);
-static_assert(offsetof(AnimatorLayout, scroll_x) == 0x1ad4);
-static_assert(offsetof(AnimatorLayout, last) == 0x1ae0);
-static_assert(offsetof(AnimatorLayout, now) == 0x1ae8);
-
-struct Animator : View<Animator, AnimatorLayout> {
-	using View::View;
-	CIV3_FIELDS(frequency, timers, timer_count, moving, moving_count, messages, message_count, animations, battle_effects, battle_units, map_redraw,
-	            sight_redraw, keep_cursor, present_all, unknown_1910, battle_shown, animating, shaking, views, marker, dirty,
-	            scroll_x, scroll_y, last, now)
-};
-
 CIV3_GLOBAL(the_animator, animator, Animator);
+CIV3_GLOBAL_ALIAS(animating, animator, the_animator(::civ3::GlobalMemory{}).native().animating);
+CIV3_GLOBAL_ALIAS(keep_cursor, animator, the_animator(::civ3::GlobalMemory{}).native().keep_cursor);
+CIV3_GLOBAL_ALIAS(map_redraw, animator, the_animator(::civ3::GlobalMemory{}).native().map_redraw);
 
 namespace ui {
 
@@ -168,7 +112,7 @@ void animator_collect_units(rc::Cpu& c, Animator self);
 // up; the tiles' effects' in the screen's tiles that it sees, the spent ones
 // removed (from the list only) and a finished one's time set 500 ms on; and
 // the battle's effects'.
-void animator_queue_animations(rc::Cpu& c, Animator self, biq::IntVector v);
+void animator_queue_animations(rc::Cpu& c, Animator self, PointerVector v);
 // The animator made (0x004ee7c0): its three vectors empty, their
 // allocators 0, its marker's animation constructed, no units, messages or
 // timers, its flags clear and its rectangle empty.

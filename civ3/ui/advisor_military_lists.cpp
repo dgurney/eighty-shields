@@ -252,7 +252,8 @@ void military_advisor_list_by_type(rc::Cpu& c, MilitaryAdvisor self, int32_t p) 
 	// The 0 that a row's vector grows with, where the original's frame has
 	// it.
 	constexpr uint32_t depth = 0x44;
-	Local<int32_t> zero = Frame(c).local<int32_t>(8);
+	civ3::storage_t<int32_t> zero_storage{};
+	Local<int32_t> zero = civ3::local_view<int32_t>(zero_storage);
 	const MilitaryAdvisor screen = self;
 	const bool mine_at_entry = p == me(c);
 	const int32_t page = screen.first_type_row()[!mine_at_entry].get();
@@ -315,9 +316,9 @@ void military_advisor_list_by_type(rc::Cpu& c, MilitaryAdvisor self, int32_t p) 
 				}
 				const uint32_t next = row.count().get();
 				row.count() = next + 1;
-				// The row's vector<int> holds the units' pointers.
+				// The cached row refers to the unit by its list id.
 				const gaddr<int32_t> slot = direct_at<game::int_vector_at>(c, depth, row.as<biq::IntVector>(), next);
-				deref(c, slot.as<gaddr<Unit>>()) = u;
+				deref(c, slot) = id;
 			}
 			row_at(c, depth, rows, u32(i)).type() = t;
 			row_at(c, depth, rows, u32(i)).listed() = 1;
@@ -338,7 +339,8 @@ void military_advisor_list_by_type(rc::Cpu& c, MilitaryAdvisor self, int32_t p) 
 void military_advisor_draw_type_row(rc::Cpu& c, MilitaryAdvisor self, int32_t i, int32_t row_on_page, int32_t p) {
 	// The palette, where the original's frame has it.
 	constexpr uint32_t depth = 0x39c;
-	const gaddr<uint8_t> palette = Frame(c).local<uint8_t[0x300]>(0x300).ptr();
+	civ3::storage_t<uint8_t[0x300]> palette_storage{};
+	const gaddr<uint8_t> palette = civ3::local_view<uint8_t[0x300]>(palette_storage).ptr();
 	const Surface surface = self.form().surface();
 	const bool mine = p == me(c);
 	const MilitaryAdvisor screen = self;
@@ -367,8 +369,8 @@ void military_advisor_draw_type_row(rc::Cpu& c, MilitaryAdvisor self, int32_t i,
 		const gaddr<int32_t> first = row.first().get();
 		if (!first || u32(row.last().get().elements_since(first)) <= u32(j)) civ3::direct_at<civ3::game::vector_out_of_range>(c,
 			depth, row.ptr());
-		// The row's vector<int> holds the units' pointers.
-		const Unit u = *deref(c, row.first()[u32(j)].ptr().as<gaddr<Unit>>());
+		const IdList units = the_unit_list(c);
+		const Unit u = units.at_address<Unit>(units.object(row.first()[u32(j)].get()));
 		if (!u || u.owner() != p || !of_family(c, u.type(), type)) continue;
 		if (p == shown_player(c, self) && shown_player(c, self) != me(c) && !see_units(c, depth, shown_player(c, self), debug_called)) continue;
 		if (u.race() != player(c, p).race()) continue;

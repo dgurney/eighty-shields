@@ -104,9 +104,12 @@ uint32_t random_below(rc::Cpu& c, civ3::gaddr<uint32_t> seed, uint32_t n) {
 // original calls it, once for each change. Never 0.
 uint32_t renew(rc::Cpu& c, Palette palette) {
 	// The seed is the original's local, which the draw steps in place.
-	civ3::Local<uint32_t> seed = civ3::Frame(c).local<uint32_t>(4);
+	civ3::storage_t<uint32_t> seed_storage{};
+	civ3::Local<uint32_t> seed = civ3::local_view<uint32_t>(seed_storage);
 	palette.serial() = 0;
-	civ3::platform_at<platform::timer::counter>(c, 4, civ3::to_platform(palette.counter_low().ptr()));
+	const uint64_t ticks = static_cast<uint64_t>(platform::timer::counter(c));
+	palette.counter_low() = static_cast<uint32_t>(ticks);
+	palette.counter_high() = static_cast<uint32_t>(ticks >> 32);
 	seed = palette.counter_low().get();
 	if (palette.serial() == 0) {
 		uint32_t serial;
@@ -191,7 +194,7 @@ uint32_t jgl::palette::reset(rc::Cpu& c, Palette self) {
 // these, where there is one (graphsy's, 0x1003d220).
 uint32_t jgl::palette::animate(rc::Cpu& c, Palette self) {
 	if (const uint32_t hpalette = global_hpalette(c))
-		return platform::display::animate_palette(c, hpalette, 10, 0xec, civ3::to_platform(self.entries()[10]));
+		return platform::display::animate_palette(c, hpalette, 10, std::as_bytes(std::span(self.native().entries).subspan(10, 0xec)));
 	return global_hpalette(c);
 }
 

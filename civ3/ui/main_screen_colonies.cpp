@@ -51,14 +51,23 @@ void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, Surface surface
 	// original has them; its calls go below its 0x290 bytes, those before the
 	// loop's two pushes below 0x288.
 	constexpr uint32_t outer = 0x288, depth = 0x290;
-	const Frame stack(c);
-	const Bytes owner_text = civ3::bytes_of(stack.local<char[0x100]>(0x200));
-	const Bytes good_text = civ3::bytes_of(stack.local<char[0x100]>(0x100));
-	const Local<int32_t> px = stack.local<int32_t>(0x244);
-	Local<int32_t> py = stack.local<int32_t>(0x260);
-	const Ptr<biq::Resource> record = stack.local<gaddr<biq::Resource>>(0x264);
-	const Clip name_box = stack.local<Clip>(0x230), owner_band = stack.local<Clip>(0x210);
-	const Clip good_band = stack.local<Clip>(0x220), flag_box = stack.local<Clip>(0x258);
+
+	civ3::storage_t<char[0x100]> owner_text_storage{};
+	const Bytes owner_text = civ3::bytes_of(civ3::local_view<char[0x100]>(owner_text_storage));
+	civ3::storage_t<char[0x100]> good_text_storage{};
+	const Bytes good_text = civ3::bytes_of(civ3::local_view<char[0x100]>(good_text_storage));
+	civ3::storage_t<int32_t> px_storage{};
+	const Local<int32_t> px = civ3::local_view<int32_t>(px_storage);
+	civ3::storage_t<int32_t> py_storage{};
+	Local<int32_t> py = civ3::local_view<int32_t>(py_storage);
+	civ3::storage_t<gaddr<biq::Resource>> record_storage{};
+	const Ptr<biq::Resource> record = civ3::local_view<gaddr<biq::Resource>>(record_storage);
+	civ3::storage_t<Clip> owner_band_storage{};
+	civ3::storage_t<Clip> name_box_storage{};
+	const Clip name_box = civ3::local_view<Clip>(name_box_storage), owner_band = civ3::local_view<Clip>(owner_band_storage);
+	civ3::storage_t<Clip> flag_box_storage{};
+	civ3::storage_t<Clip> good_band_storage{};
+	const Clip good_band = civ3::local_view<Clip>(good_band_storage), flag_box = civ3::local_view<Clip>(flag_box_storage);
 	if (civ3::direct_at<civ3::engine::window_shown>(c, outer, civ3::the_advisors(c).as<civ3::Window>())) return;
 	const LineRenderer gl = colony_line_renderer(c);
 	const Surface dest = surface;

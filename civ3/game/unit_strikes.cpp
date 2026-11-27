@@ -56,13 +56,14 @@ int32_t territory(Cpu& c, int32_t x, int32_t y) {
 namespace civ3::units {
 
 bool check_bombard_target(Cpu& c, Unit u, int32_t x, int32_t y) {
+	int32_t y_slot_storage = y;
 	const bool cruise = direct<has_ability>(c, u, 3);
 	if (direct<has_ability>(c, u, 0x10)) {
 		const int32_t owner = u.owner();
 		const City city = direct<map::city_at>(c, x, y);
 		if (city && (city.owner() == owner || allied(c, owner, city.owner()))) return false;
 		// The original checks only the first unit on the tile.
-		const Stack stack{c, civ3::Frame(c).arg<int32_t>(1).ptr()};
+		const Stack stack{c, civ3::local_view<int32_t>(y_slot_storage).ptr()};
 		const Unit first = find_unit(the_unit_list(c), direct<map::in_bounds>(c, the_map(c), x, y)
 		                                                  ? stack.first(direct<map::tile_at>(c, x, y), 0) : -1);
 		return !first || (first.owner() != owner && !allied(c, owner, first.owner()));
@@ -206,7 +207,8 @@ int32_t after_win(Cpu& c, Unit u, int32_t x, int32_t y, int32_t victim) {
 		return 3;
 	}
 	constexpr uint32_t depth = 8;
-	const Stack stack{c, civ3::Frame(c).local<int32_t>(depth).ptr()};
+	civ3::storage_t<int32_t> stack_storage{};
+	const Stack stack{c, civ3::local_view<int32_t>(stack_storage).ptr()};
 	int32_t slot = direct_at<map::in_bounds>(c, depth, the_map(c), x, y)
 	                   ? stack.first(direct_at<map::tile_at>(c, depth, x, y), depth) : -1;
 	for (; slot != -1; slot = stack.after()) {

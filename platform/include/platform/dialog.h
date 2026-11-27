@@ -8,7 +8,9 @@
 // own, which answer as its stubs of Windows' dialogs do.
 #pragma once
 
-#include "rc/guest.h"
+#include <cstdint>
+
+#include "platform/context.h"
 
 #include <optional>
 #include <string>
@@ -52,7 +54,7 @@ std::optional<std::string> choose(rc::Cpu& c, const Request& request);
 void answer(std::optional<std::string> host_path);
 
 // Shows a message with the original button choices and returned button id.
-uint32_t message(rc::Cpu& c, uint32_t owner, uint32_t text, uint32_t caption, uint32_t style);
+uint32_t message(rc::Cpu& c, uint32_t owner, const char* text, const char* caption, uint32_t style);
 
 // Plays a system alert sound (MessageBeep's).
 bool beep(rc::Cpu& c, uint32_t kind);

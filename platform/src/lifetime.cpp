@@ -1,56 +1,59 @@
+#include "platform/log.h"
+#include "platform/host/process.h"
 #include "platform/lifetime.h"
 #include "platform/host/rounds.h"
 #include "platform/stream.h"
-#include "rc/runtime.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <mutex>
+#include <utility>
 #include <vector>
 
 namespace platform::lifetime {
 namespace {
 
 std::mutex lock;
-std::vector<uint32_t> callbacks;
+std::vector<Destructor> callbacks;
+rc::Cpu* game_context;
 uint32_t exit_status;
 
 void finish() {
 	stream::flush_all();
 	std::fflush(nullptr);
-	rc::process_exit(exit_status);
+	platform::host::process_exit(exit_status);
 }
 
 void destroy_last() {
-	uint32_t callback;
+	Destructor callback;
 	{
 		std::lock_guard guard(lock);
-		callback = callbacks.back();
+		callback = std::move(callbacks.back());
 		callbacks.pop_back();
 	}
-	RC_DEBUG("destroying game static %08x", callback);
 	platform::host::rounds::guest_ran();
-	rc::guest_call(callback, {}, rc::CallConv::cdecl_);
+	callback(*game_context);
 }
 
 } // namespace
 
-void start() {
-	if (std::atexit(finish)) rc::fatal("cannot register the game's process lifetime");
+void start(rc::Cpu& c) {
+	game_context = &c;
+	if (std::atexit(finish)) platform::fatal("cannot register the game's process lifetime");
 }
 
-int on_exit(uint32_t callback) {
+int on_exit(Destructor callback) {
 	std::lock_guard guard(lock);
-	callbacks.push_back(callback);
+	callbacks.push_back(std::move(callback));
 	if (!std::atexit(destroy_last)) return 0;
 	callbacks.pop_back();
 	return -1;
 }
 
-void terminate(rc::Cpu&, uint32_t status) { rc::process_exit(status); }
+void terminate(rc::Cpu&, uint32_t status) { platform::host::process_exit(status); }
 
 void exit(uint32_t status) {
-	RC_DEBUG("native process exit, code %u", status);
+	PLATFORM_DEBUG("native process exit, code %u", status);
 	exit_status = status;
 	std::exit(static_cast<int>(status));
 }

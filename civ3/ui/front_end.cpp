@@ -1,5 +1,6 @@
 // The front end (civ3/include/civ3/ui/front_end.h).
 
+#include "civ3/engine/frame.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/engine/native/window_create.h"
 #include "civ3/engine/native/form_fill.h"
@@ -145,7 +146,7 @@ CIV3_GLOBAL(mp_join_type, mp_join_type, int32_t);
 CIV3_GLOBAL(mp_session_name_flag, mp_session_name_flag, uint32_t);
 CIV3_GLOBAL(popup_background_surface, popup_background_surface, Surface);
 CIV3_GLOBAL(title_alpha_sprite, title_alpha_sprite, Sprite);
-CIV3_GLOBAL(control_styles, control_styles, uint8_t[3][0x28]);
+CIV3_GLOBAL(control_styles, control_styles, civ3::embed<civ3::SurfaceFrame>[3]);
 CIV3_GLOBAL(loaded_popup_background, loaded_popup_background, char[0x104]);
 CIV3_GLOBAL(loaded_title_background, loaded_title_background, char[0x104]);
 CIV3_GLOBAL(loaded_title_buttons, loaded_title_buttons, char[0x104]);
@@ -168,10 +169,13 @@ void world_setup_load_art(rc::Cpu& c, WorldSetup self, WorldCharacteristics, uin
 	// The pictures' surface, the window's rectangle and the seed's digits,
 	// where the original's frame has them; the calls go below it.
 	constexpr uint32_t depth = 0x2f0;
-	const Frame frame(c);
-	const Surface surface = frame.local<Surface>(0x2c4);
-	const UiRect rect = frame.local<UiRect>(0x2e0);
-	const Text<12> digits = frame.local<char[12]>(0x2d0);
+
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
+	civ3::storage_t<char[12]> digits_storage{};
+	const Text<12> digits = civ3::local_view<char[12]>(digits_storage);
 	const WorldSetup f = self;
 	const auto screen_w = [&] { return civ3::the_scenario(c).screen_width().get(); };
 	const auto screen_h = [&] { return civ3::the_scenario(c).screen_height().get(); };
@@ -337,9 +341,11 @@ void player_setup_load_art(rc::Cpu& c, PlayerSetup self, uint8_t new_game) {
 	// The pictures' surface and the window's rectangle, where the
 	// original's frame has them; the calls go below it.
 	constexpr uint32_t depth = 0x2e4;
-	const Frame frame(c);
-	const Surface surface = frame.local<Surface>(0x2c4);
-	const UiRect rect = frame.local<UiRect>(0x2d4);
+
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const PlayerSetup f = self;
 	const auto screen_w = [&] { return civ3::the_scenario(c).screen_width().get(); };
 	const auto screen_h = [&] { return civ3::the_scenario(c).screen_height().get(); };
@@ -625,8 +631,10 @@ void title_load_art(rc::Cpu& c) {
 	// The pictures' surface and the combo boxes' three sprites, where the
 	// original's frame has them; the calls go below it.
 	constexpr uint32_t depth = 0x2e4;
-	const Surface surface = Frame(c).local<Surface>(0x2c4);
-	const auto parts = Frame(c).local<gaddr<Sprite>[3]>(0x2d0);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<gaddr<Sprite>[3]> parts_storage{};
+	const auto parts = civ3::local_view<gaddr<Sprite>[3]>(parts_storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	popup_background_hook(c) = code_of<&popup_paint_background>();
 	// A picture's path, where the scenario resolves it to another than the
@@ -720,23 +728,23 @@ void title_load_art(rc::Cpu& c) {
 		if (read(surface, path)) return false;
 		const int32_t h = jgl_size(false);
 		for (uint32_t k = 0; k < 3; ++k) {
-			const Sprite sprite = Sprite(c, direct_at<crt::operator_new>(c, depth, 0x2cu).as<Sprite>());
+			const Sprite sprite = Sprite(c, direct_at<crt::operator_new>(c, depth, Sprite::size).as<Sprite>());
 			if (sprite) civ3::direct_at<civ3::engine::sprite_construct>(c, depth, sprite);
 			parts[k].set(sprite);
 			const auto [x, y, w, sh] = at(k, h);
 			cut(sprite, x, y, w, sh, 1);
 		}
-		take(parts.ptr().as<const uint32_t>());
+		take(parts.ptr());
 		release();
 		return true;
 	};
 	if (!combo(::source_literals::str_combo_topbar.ptr(), loaded_combo_topbar(c),
 	           [](uint32_t k, int32_t h) { return std::array{1 + 0x55 * static_cast<int32_t>(k), 0, 0x54, h}; },
-	           [&](gaddr<const uint32_t> sprites) { direct_at<combo_set_topbar>(c, depth, sprites); }))
+	           [&](gaddr<gaddr<Sprite>> sprites) { direct_at<combo_set_topbar>(c, depth, sprites); }))
 		return done();
 	combo(::source_literals::str_combo_buttons.ptr(), loaded_combo_buttons(c),
 	      [](uint32_t k, int32_t) { return std::array{1 + 0x14 * static_cast<int32_t>(k), 1, 0x13, 0x14}; },
-	      [&](gaddr<const uint32_t> sprites) { direct_at<combo_set_buttons>(c, depth, sprites); });
+	      [&](gaddr<gaddr<Sprite>> sprites) { direct_at<combo_set_buttons>(c, depth, sprites); });
 	done();
 }
 
@@ -744,7 +752,8 @@ bool main_menu_new_game(rc::Cpu& c, int32_t mode) {
 	// The world setup screen, where the original's frame has it; the calls
 	// go below it.
 	constexpr uint32_t depth = 0x3e4c;
-	const WorldSetup screen = Frame(c).local<WorldSetup>(0x3e40);
+	civ3::storage_t<WorldSetup> screen_storage{};
+	const WorldSetup screen = civ3::local_view<WorldSetup>(screen_storage);
 	const bool interactive =
 	    mode == 1 || mode == 0 || (mode == 3 && civ3::the_scenario(c).sections_loaded()[1].get() == 0);
 	const WorldCharacteristics world = civ3::the_map(c).world();
@@ -779,12 +788,20 @@ bool campaign_chosen(rc::Cpu& c, CampaignScreen self) {
 }
 
 int32_t game_start(rc::Cpu& c, uint8_t quick) {
+	civ3::storage_t<int32_t[5]> result_storage{};
+	civ3::storage_t<int32_t[5]> result_value{};
+	civ3::storage_t<int32_t[5]> result_value_2{};
+	uint8_t game_name_storage[0x104]{};
+	uint8_t player_name_storage[0x104]{};
+	uint8_t fallback_storage[0x104]{};
 	// The text reader, the popup of the choice of the default rules, the
 	// scenarios' choices and a hotseat game's names, where the original's
 	// frame has them; the calls go below it.
 	constexpr uint32_t depth = 0x2c48;
-	const TextReader reader = Frame(c).local<TextReader>(0x28dc);
-	const GamePopup rules_popup = Frame(c).local<GamePopup>(0x26c0);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
+	civ3::storage_t<GamePopup> rules_popup_storage{};
+	const GamePopup rules_popup = civ3::local_view<GamePopup>(rules_popup_storage);
 	const uint32_t none = ~0u;
 	const auto prefs_int = [&](gaddr<const char> key, int32_t fallback) {
 		return civ3::direct_at<civ3::prefs::read_int>(c, depth, key, fallback, 0);
@@ -833,8 +850,8 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 	    direct_at<paths::scenario_resolve>(c, depth, civ3::the_scenario(c), ::civ3::source_literals::str_version_txt.ptr().as<const char>(), true);
 	if (!static_cast<uint32_t>(civ3::direct_at<civ3::engine::text_open>(c, depth, version_file, ::source_literals::str_remark.ptr())) && civ3::direct_at<civ3::engine::text_read_line>(c,
 		depth))
-		civ3::platform_at<platform::cp1252::copy_bounded>(c, depth, ::civ3::version_remark(c).ptr(), civ3::direct_at<civ3::engine::text_read_field>(c,
-			depth), 0x100);
+		platform::cp1252::copy_bounded(civ3::host_buffer(c, ::civ3::version_remark(c).ptr()), civ3::host_text(c, civ3::direct_at<civ3::engine::text_read_field>(c,
+			depth)), 0x100);
 	civ3::direct_at<civ3::scenario::set_up>(c, depth, civ3::the_scenario(c));
 	civ3::direct_at<civ3::engine::labels_load>(c, depth);
 	const NewGame settings = the_new_game(c);
@@ -929,7 +946,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 		};
 		const auto mp_end = [&] { direct_at<civ3::net::host_end>(c, depth); };
 		const auto clear_player_records = [&] { direct_at<net::player_records_clear>(c, depth, net::the_mp_session(c)); };
-		const auto leave = [&] { civ3::platform_at<platform::sync::destroy>(c, depth, mp_lock(c).ptr()); };
+		const auto leave = [&] { platform::sync::destroy(civ3::Bytes(c, mp_lock(c).ptr()).host()); };
 		// One of the network's messages (kicked, cancelled, full, a bad
 		// version) in the game's popup.
 		const auto message = [&](int32_t r) {
@@ -982,8 +999,8 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 				civ3::direct_at<civ3::engine::sound_play>(c, depth, music);
 			}
 			break;
-		case 4: again = load_scenario(Frame(c).local<int32_t[5]>(0x2c24), 0, 0) || new_game(3); break;
-		case 5: again = load_scenario(Frame(c).local<int32_t[5]>(0x2bfc), 0, 1) || new_game(3); break;
+		case 4: again = load_scenario(civ3::local_view<int32_t[5]>(result_storage), 0, 0) || new_game(3); break;
+		case 5: again = load_scenario(civ3::local_view<int32_t[5]>(result_value), 0, 1) || new_game(3); break;
 		case 6:
 			if (load_default(false) || static_cast<uint32_t>(civ3::direct_at<civ3::hall_of_fame::screen_show>(c, depth,
 				the_campaign_screen(c), 1)) != 1 ||
@@ -991,7 +1008,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 				again = true;
 					break;
 			}
-			again = load_scenario(Frame(c).local<int32_t[5]>(0x2c10), the_campaign_screen(c).next_path().ptr(), 0) || new_game(3);
+			again = load_scenario(civ3::local_view<int32_t[5]>(result_value_2), the_campaign_screen(c).next_path().ptr(), 0) || new_game(3);
 			break;
 		case 7:
 			::civ3::main_menu_shown(c) = 1;
@@ -1020,7 +1037,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 			the_map(c).civ_count() = mp_setup::slots;
 			mp_setup::clear_slots(c);
 			mp_lock_held(c) = 1;
-			civ3::platform_at<platform::sync::initialize>(c, depth, mp_lock(c).ptr());
+			platform::sync::initialize(civ3::Bytes(c, mp_lock(c).ptr()).host());
 			if (!::civ3::mp_join_pending(c).get()) {
 				// The game's type: on the Internet or a LAN (Location 1, 0),
 				// hotseat (3) or by e-mail (4).
@@ -1081,7 +1098,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 					lobby = civ3::direct_at<civ3::ui::mp_lobby_run>(c, depth,
 						::civ3::the_mp_lobby(c));
 				} else {
-					const gaddr<char> game_name = Frame(c).local<uint8_t>(0x2be8).ptr().as<char>(), player_name = Frame(c).local<uint8_t>(0x2ae4).ptr().as<char>(), fallback = Frame(c).local<uint8_t>(0x29e0).ptr().as<char>();
+					const gaddr<char> game_name = civ3::local_view<uint8_t[0x104]>(game_name_storage).ptr().as<char>(), player_name = civ3::local_view<uint8_t[0x104]>(player_name_storage).ptr().as<char>(), fallback = civ3::local_view<uint8_t[0x104]>(fallback_storage).ptr().as<char>();
 					Bytes(c, game_name).at<uint8_t>(0).set(0);
 					Bytes(c, player_name).at<uint8_t>(0).set(0);
 					Bytes(c, fallback).at<uint8_t>(0).set(0);

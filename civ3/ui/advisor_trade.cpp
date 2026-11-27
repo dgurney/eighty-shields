@@ -380,7 +380,8 @@ void trade_paint(rc::Cpu& c, TradeAdvisor self) {
 void trade_draw_heading(rc::Cpu& c, TradeAdvisor self) {
 	// The heading's rectangle, where the original's frame has it.
 	constexpr uint32_t depth = 0x20;
-	const Clip rect = Frame(c).local<Clip>(0x10);
+	civ3::storage_t<Clip> rect_storage{};
+	const Clip rect = civ3::local_view<Clip>(rect_storage);
 	const DrawingFont font = civ3::ui::font_get_at(c, depth, 0x18, 0, 0);
 	civ3::direct_at<civ3::engine::surface_set_font>(c, depth, self.advisor().form().surface(),
 		font, civ3::DrawingFont::none(c), civ3::DrawingFont::none(c), civ3::DrawingFont::none(c));
@@ -612,6 +613,7 @@ gaddr<void> good_flags(rc::Cpu& c) {
 } // namespace
 
 bool trade_explain_received(rc::Cpu& c, TradeAdvisor self, int32_t x, int32_t y, bool pressed) {
+	civ3::storage_t<char[0x100]> text_storage{};
 	const gaddr<void> used = good_flags(c);
 	const auto done = [&](bool said) {
 		civ3::direct<civ3::crt::operator_delete>(c, used);
@@ -678,7 +680,7 @@ bool trade_explain_received(rc::Cpu& c, TradeAdvisor self, int32_t x, int32_t y,
 				if (self.hover()[1].get() != row) {
 					show_tip(c, 0x13c, self, self.hover()[1], row, x, y, [&] {
 						// Where the original's frame has it, below which the calls go.
-						const gaddr<char> text = Frame(c).local<char[0x100]>(0x100).ptr();
+						const gaddr<char> text = civ3::local_view<char[0x100]>(text_storage).ptr();
 						civ3::crt::format(c, text, ::civ3::source_literals::str_two_texts.ptr(), civ3::crt::string_arg(c, trade_label(self, TradeLabel::received_city_tip).ptr()), civ3::crt::string_arg(c, city.name().ptr()));
 						return text;
 					});
@@ -695,6 +697,7 @@ bool trade_explain_received(rc::Cpu& c, TradeAdvisor self, int32_t x, int32_t y,
 }
 
 bool trade_explain_spare(rc::Cpu& c, TradeAdvisor self, int32_t x, int32_t y, bool pressed) {
+	civ3::storage_t<char[0x100]> text_storage{};
 	const gaddr<void> spare = good_flags(c);
 	const auto done = [&](bool said) {
 		civ3::direct<civ3::crt::operator_delete>(c, spare);
@@ -734,7 +737,7 @@ bool trade_explain_spare(rc::Cpu& c, TradeAdvisor self, int32_t x, int32_t y, bo
 						if (self.hover()[2].get() != row) {
 							show_tip(c, 0x148, self, self.hover()[2], row, x, y, [&] {
 								// Where the original's frame has it, below which the calls go.
-								const gaddr<char> text = Frame(c).local<char[0x100]>(0x100).ptr();
+								const gaddr<char> text = civ3::local_view<char[0x100]>(text_storage).ptr();
 								const gaddr<char> good = the_scenario(c).resources()[u32(g)].name().ptr();
 								const gaddr<char> name = civ3::direct<civ3::players::civ_formal_name>(c,
 									them);
@@ -759,6 +762,7 @@ bool trade_explain_spare(rc::Cpu& c, TradeAdvisor self, int32_t x, int32_t y, bo
 }
 
 bool trade_explain_unused(rc::Cpu& c, TradeAdvisor self, int32_t x, int32_t y, bool pressed) {
+	civ3::storage_t<char[0x100]> text_storage{};
 	const gaddr<void> offered = good_flags(c);
 	const auto done = [&](bool said) {
 		civ3::direct<civ3::crt::operator_delete>(c, offered);
@@ -797,7 +801,7 @@ bool trade_explain_unused(rc::Cpu& c, TradeAdvisor self, int32_t x, int32_t y, b
 						if (self.hover()[3].get() != row) {
 							show_tip(c, 0x150, self, self.hover()[3], row, x, y, [&] {
 								// Where the original's frame has it, below which the calls go.
-								const gaddr<char> text = Frame(c).local<char[0x100]>(0x100).ptr();
+								const gaddr<char> text = civ3::local_view<char[0x100]>(text_storage).ptr();
 								const gaddr<char> good = the_scenario(c).resources()[u32(g)].name().ptr();
 								const gaddr<char> name = civ3::direct<civ3::players::civ_formal_name>(c,
 									them);
@@ -859,7 +863,8 @@ bool trade_explain_city(rc::Cpu& c, TradeAdvisor self, int32_t x, int32_t y, boo
 			return true;
 		}
 		// Where the original's frame has it, below which the calls go.
-		const gaddr<char> text = Frame(c).local<char[0x100]>(0x100).ptr();
+		civ3::storage_t<char[0x100]> text_storage{};
+		const gaddr<char> text = civ3::local_view<char[0x100]>(text_storage).ptr();
 		civ3::crt::format(c, text, ::civ3::source_literals::str_four_texts.ptr(),
 			civ3::crt::string_arg(c, trade_label(self, TradeLabel::no_route_tip).ptr()),
 			civ3::crt::string_arg(c, trade_label(self, shared ? TradeLabel::same_landmass : TradeLabel::different_landmass).ptr()),
@@ -879,7 +884,8 @@ bool trade_explain_civ(rc::Cpu& c, TradeAdvisor self, int32_t x, int32_t y, bool
 	// The tips' text, where the original's frame has it; the calls go below
 	// its frame.
 	constexpr uint32_t depth = 0x124;
-	const gaddr<char> text = Frame(c).local<char[0x100]>(0x100).ptr();
+	civ3::storage_t<char[0x100]> text_storage{};
+	const gaddr<char> text = civ3::local_view<char[0x100]>(text_storage).ptr();
 	const City capital = city_at(c, me(c).capital());
 	// The box under the pointer of the eight, or -1, and who it shows (from
 	// the list's first, or past those scrolled by).
@@ -1198,23 +1204,21 @@ uint8_t trade_busy(rc::Cpu&, TradeAdvisor self) { return self.busy().get(); }
 
 // The advisors' base, a button (0x22e8), its regions' table (0x2b2c) and
 // three scroll bars, and its vtables; the six dwords at 0x22c8 none.
-namespace {
-constexpr uint32_t trade_button_at = 0x22e8, trade_table_at = 0x2b2c, trade_bars[3] = {0x2b8c, 0x3f4c, 0x530c};
-} // namespace
 TradeAdvisor trade_construct(rc::Cpu& c, TradeAdvisor self) {
 	construct_advisor_base(c, self.as<Advisor>());
-	construct_button(c, self.member_at<Button>(trade_button_at));
-	construct_table(c, self.member_at<RegionMap>(trade_table_at));
-	for (const uint32_t at : trade_bars) construct_scroll_bar(c, self.member_at<ScrollBar>(at));
+	construct_button(c, self.close());
+	construct_table(c, self.regions());
+	for (const ScrollBar bar : {self.scroll_connected(), self.scroll_civs(), self.scroll_cities()}) construct_scroll_bar(c, bar);
 	for (uint32_t k = 1; k < 7; ++k) self.hover()[k] = -1;
 	set_form_vtables(self.as<civ3::Form>(), CIV3_VTABLE(trade_advisor_vtable), CIV3_VTABLE(trade_advisor_part_vtable));
 	return self;
 }
 void trade_destruct(rc::Cpu& c, Form self) {
 	set_form_vtables(self, CIV3_VTABLE(trade_advisor_vtable), CIV3_VTABLE(trade_advisor_part_vtable));
-	for (int k = 2; k >= 0; --k) destruct_scroll_bar<true>(c, self.member_at<ScrollBar>(trade_bars[k]));
-	destruct_table(c, self.member_at<RegionMap>(trade_table_at));
-	destruct_button_inline(c, self.member_at<Button>(trade_button_at));
+	const TradeAdvisor trade = self.as<TradeAdvisor>();
+	for (const ScrollBar bar : {trade.scroll_cities(), trade.scroll_civs(), trade.scroll_connected()}) destruct_scroll_bar<true>(c, bar);
+	destruct_table(c, trade.regions());
+	destruct_button_inline(c, trade.close());
 	destruct_advisor_base(c, self.as<Advisor>());
 }
 

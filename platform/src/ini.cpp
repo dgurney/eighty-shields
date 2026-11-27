@@ -1,11 +1,11 @@
 // The guest's INI files on the host's (platform/ini.h).
 
+#include "platform/log.h"
 #include "platform/ini.h"
 #include "platform/host/rounds.h"
 
 #include "platform/cp1252.h"
 #include "platform/vfs.h"
-#include "rc/runtime.h"
 
 #include <algorithm>
 #include <fstream>
@@ -55,7 +55,7 @@ bool write_lines(std::string_view file, const std::vector<std::string>& lines) {
 	for (const auto& l : lines) out << l << "\r\n";
 	out.close();
 	if (!out) {
-		RC_WARN("cannot write %s", path->string().c_str());
+		PLATFORM_WARN("cannot write %s", path->string().c_str());
 		return false;
 	}
 	vfs::written(file);

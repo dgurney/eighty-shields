@@ -8,7 +8,7 @@ namespace jgl::object {
 
 namespace {
 
-constexpr uint32_t node_size = 0x14;
+constexpr uint32_t node_size = sizeof(jgl::ObjectNodeLayout);
 
 } // namespace
 

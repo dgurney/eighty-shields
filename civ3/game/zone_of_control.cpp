@@ -50,7 +50,7 @@ constexpr int32_t neighbours = 8;
 // The walk of a tile's units keeps its next slot in the frame, 0x2c below
 // the entry esp (0x30 in the original's), and neighbor_offset's dx and dy at 0x14
 // and 0x10; the calls go below them all.
-constexpr uint32_t next_at = 0x2c, dx_at = 0x14, dy_at = 0x10, depth = next_at;
+constexpr uint32_t next_at = 0x2c, depth = next_at;
 
 UnitType type_of(const Cpu& c, const Unit& u) {
 	return civ3::the_scenario(c).unit_types()[static_cast<uint32_t>(u.type().get())];
@@ -169,9 +169,12 @@ void apply_zone_of_control(rc::Cpu& c, Fighter f, Unit u, int32_t from_x, int32_
 	if (unit_class == biq::UnitType::sea && hit_points() <= 1) return;
 
 	const Map map = the_map(c);
-	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(dx_at);
-	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(dy_at);
-	const units::Stack s{c, civ3::Frame(c).local<int32_t>(next_at).ptr()};
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
+	civ3::storage_t<int32_t> s_storage{};
+	const units::Stack s{c, civ3::local_view<int32_t>(s_storage).ptr()};
 	const IdList units = the_unit_list(c);
 	int32_t best = 0;
 	City best_city{c, 0};

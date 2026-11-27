@@ -101,12 +101,12 @@ void destroy_rows(rc::Cpu& c, gaddr<UnitRow> first, gaddr<UnitRow> last) {
 
 } // namespace
 
-UnitRow unit_row_make(rc::Cpu& c, UnitRow self) {
+UnitRow unit_row_make(rc::Cpu& , UnitRow self) {
 	// The allocator's byte, an empty class's that nothing reads: the
 	// original's is its `this`'s top byte, read back from its push
 	// (dead-copies.toml's 0x00577877).
 	self.allocator() = 0;
-	civ3::dead_stack_copied(c, self.ptr(), 1);
+
 	self.first().set(nullptr);
 	self.end().set(nullptr);
 	self.last().set(nullptr);
@@ -128,7 +128,7 @@ void unit_row_copy(rc::Cpu& c, UnitRow to, UnitRow from) {
 	// The allocator's byte, which the rows' blank row takes from a byte of
 	// its frame that nothing set (unit_rows_reset).
 	to.allocator() = from.allocator().get();
-	civ3::dead_stack_copied(c, to.ptr(), 1);
+
 	const biq::IntVector into = to.as<biq::IntVector>(), source = from.as<biq::IntVector>();
 	const gaddr<int32_t> block = allocate(c, int_count(source), 4).as<int32_t>();
 	into.first().set(block);
@@ -265,7 +265,8 @@ void unit_rows_reset(rc::Cpu& c, UnitRows self) {
 	// The empty row that the table grows with, where the original's frame has
 	// it; the calls go below the frame.
 	constexpr uint32_t depth = 0x40;
-	const UnitRow blank = Frame(c).local<UnitRow>(0x2c);
+	civ3::storage_t<UnitRow> blank_storage{};
+	const UnitRow blank = civ3::local_view<UnitRow>(blank_storage);
 	self.row_count() = 0;
 	self.player() = -1;
 	const gaddr<UnitRow> first = self.first().get();

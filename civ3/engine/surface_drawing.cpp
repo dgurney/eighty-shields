@@ -62,7 +62,8 @@ CIV3_ADAPTER(surface_copy_area, civ3::engine::surface_copy_area);
 uint32_t civ3::engine::surface_copy_same_area(rc::Cpu& c, civ3::Surface s, civ3::Surface onto, uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
 	if (!onto) return 0x10;
 	if (!s.jgl_surface() || !onto.jgl_surface()) return 7;
-	const civ3::Clip r = civ3::Frame(c).local<civ3::Clip>(0x10);
+	civ3::storage_t<civ3::Clip> r_storage{};
+	const civ3::Clip r = civ3::local_view<civ3::Clip>(r_storage);
 	rect(r, x, y, width, height);
 	return drawing_surface(c, s).copy_rects_at(c, 0x14, drawing_surface(c, onto), r, r);
 }
@@ -77,8 +78,10 @@ CIV3_ADAPTER(surface_copy_same_rect, civ3::engine::surface_copy_same_rect);
 uint32_t civ3::engine::surface_copy_scaled(rc::Cpu& c, civ3::Surface s, civ3::Surface onto, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t to_x, uint32_t to_y, uint32_t to_width, uint32_t to_height) {
 	if (!onto) return 0x10;
 	if (!s.jgl_surface() || !onto.jgl_surface()) return 7;
-	const civ3::Frame frame(c);
-	const civ3::Clip from = frame.local<civ3::Clip>(0x10), to = frame.local<civ3::Clip>(0x20);
+
+	civ3::storage_t<civ3::Clip> to_storage{};
+	civ3::storage_t<civ3::Clip> from_storage{};
+	const civ3::Clip from = civ3::local_view<civ3::Clip>(from_storage), to = civ3::local_view<civ3::Clip>(to_storage);
 	rect(from, x, y, width, height);
 	rect(to, to_x, to_y, to_width, to_height);
 	return drawing_surface(c, s).copy_rects_at(c, 0x24, drawing_surface(c, onto), from, to);
@@ -92,7 +95,8 @@ uint32_t civ3::engine::surface_copy_rects(rc::Cpu& c, civ3::Surface s, civ3::Sur
 CIV3_ADAPTER(surface_copy_rects, civ3::engine::surface_copy_rects);
 uint32_t civ3::engine::surface_outline(rc::Cpu& c, civ3::Surface s, uint32_t left, uint32_t top, uint32_t right, uint32_t, uint32_t colour) {
 	if (!s.jgl_surface()) return 7;
-	const civ3::Clip r = civ3::Frame(c).local<civ3::Clip>(0x10);
+	civ3::storage_t<civ3::Clip> r_storage{};
+	const civ3::Clip r = civ3::local_view<civ3::Clip>(r_storage);
 	const civ3::Clip rectangle = r;
 	rectangle.left() = left; rectangle.top() = top; rectangle.right() = right;
 	// The original passes y1 as both edges, even though its caller supplies y2.
@@ -104,7 +108,8 @@ CIV3_ADAPTER(surface_outline, civ3::engine::surface_outline);
 // (jgl's slot 0x58, the replace).
 uint32_t civ3::engine::surface_replace_colour(rc::Cpu& c, civ3::Surface s, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t from, uint32_t to) {
 	if (!s.jgl_surface()) return 7;
-	const civ3::Clip r = civ3::Frame(c).local<civ3::Clip>(0x10);
+	civ3::storage_t<civ3::Clip> r_storage{};
+	const civ3::Clip r = civ3::local_view<civ3::Clip>(r_storage);
 	rect(r, x, y, width, height);
 	return drawing_surface(c, s).replace_colour_at(c, 0x14, r, from, to);
 }

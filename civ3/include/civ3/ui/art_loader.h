@@ -31,8 +31,8 @@ inline void copy_art_line(rc::Cpu& c, Text<0x104> destination, gaddr<const char>
 // address is passed on), and the loader's calls below its frame.
 class Art {
 public:
-	Art(rc::Cpu& c, uint32_t depth, uint32_t surface_at)
-		: c_(c), depth_(depth), surface_(Frame(c).local<Surface>(surface_at)) {
+	Art(rc::Cpu& c, uint32_t depth)
+		: c_(c), depth_(depth), surface_(local_view<Surface>(storage_)) {
 		direct_at<engine::surface_construct>(c_, depth_, surface_);
 	}
 	Art(const Art&) = delete;
@@ -73,6 +73,7 @@ public:
 private:
 	rc::Cpu& c_;
 	uint32_t depth_;
+	Surface::Layout storage_{};
 	Surface surface_;
 };
 

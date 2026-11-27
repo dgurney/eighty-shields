@@ -10,7 +10,6 @@ mod receipt;
 mod coverage;
 mod cxx;
 mod draws;
-mod mutations;
 mod report;
 mod selfcheck;
 mod stubs;
@@ -285,7 +284,7 @@ fn main() {
     match argv.first().map(String::as_str) {
         Some("replay") => std::process::exit(replay(&argv[1..])),
         Some("selfcheck") => std::process::exit(run(&argv[1..], true)),
-        Some("mutations") => std::process::exit(mutations::main(&argv[1..], &repo_root())),
+        Some("mutations") => std::process::exit(civ3_golden::mutations::main(&argv[1..], &repo_root())),
         Some("assumptions") => std::process::exit(assumptions::main(&argv[1..], &repo_root())),
         Some("all") => std::process::exit(all::main(&argv[1..], &repo_root())),
         Some("waivers") => std::process::exit(waivers::main(&argv[1..], &repo_root())),

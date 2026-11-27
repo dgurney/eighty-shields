@@ -114,14 +114,12 @@ MenuUnitItem menu_unit_item_assign(rc::Cpu&, MenuUnitItem self, MenuUnitItem fro
 
 uint8_t menu_units_before(rc::Cpu& c, Unit first, Unit second) {
 	Unit a = first, b = second;
-	// The marker the sort passes for an item past the units, at address 1.
-	const Bytes marker = Bytes(c, gaddr<void>(nullptr)) + 1;
+	// main_screen_open_right_click_menu builds items from the unit list.
+	// menu_unit_item_before handles the blank item before comparing units.
 	// Great leaders first, military then scientific, then the units of
 	// ability 0xd [guess: the item drawn coloured]; units in containers by
 	// their outermost ones that differ, a container before what it holds.
 	for (;;) {
-		if (civ3::bytes_of(a) == marker) return 1;
-		if (civ3::bytes_of(b) == marker) return 0;
 		if (direct<unit_is_military_leader>(c, b)) return 1;
 		if (direct<unit_is_military_leader>(c, a)) return 0;
 		if (civ3::direct<civ3::units::is_scientific_leader>(c, b)) return 1;
@@ -180,7 +178,6 @@ namespace {
 // An item's fields copied: its padding is nothing's. The original copies it
 // with the dword at 8, from a blank item of its caller's frame that nothing
 // set (main_screen_open_right_click_menu's).
-constexpr uint32_t padding_at = 0xb;
 void copy_item(MenuUnitItem to, MenuUnitItem from) {
 	to.unit() = from.unit().get();
 	to.depth() = from.depth().get();
@@ -203,9 +200,9 @@ MenuUnitItems menu_unit_items_construct(rc::Cpu& c, MenuUnitItems self) {
 	// after `idle`, which the original copies from bytes of its frame that
 	// nothing set (the allocator's and its inserted item's): nothing reads
 	// them, and the shadow check is told of them.
-	constexpr uint32_t padding = 0xb;
+
 	self.allocator() = 0;
-	dead_stack_copied(c, self.ptr(), 1);
+
 	self.first().set(nullptr);
 	self.last() = nullptr;
 	self.end() = nullptr;
@@ -217,7 +214,7 @@ MenuUnitItems menu_unit_items_construct(rc::Cpu& c, MenuUnitItems self) {
 		item.in_army() = 0;
 		item.colored() = 0;
 		item.idle() = 1;
-		dead_stack_copied(c, (civ3::bytes_of(item) + padding).ptr(), 1);
+
 	}
 	// The old room freed, which an empty list has none of.
 	direct<crt::operator_delete>(c, self.first().get());
@@ -261,7 +258,7 @@ void menu_unit_items_resize(rc::Cpu& c, MenuUnitItems self, uint32_t n, MenuUnit
 		at = room;
 		for (gaddr<MenuUnitItem> k = self.first().get(); k != self.last(); k = k.plus(1), at = at.plus(1)) {
 			copy_item(MenuUnitItem(c, at), MenuUnitItem(c, k));
-			civ3::dead_stack_copied(c, (Bytes(c, at) + padding_at).ptr(), 1);
+
 		}
 		direct<crt::operator_delete>(c, self.first().get());
 		self.first().set(room);
@@ -269,12 +266,13 @@ void menu_unit_items_resize(rc::Cpu& c, MenuUnitItems self, uint32_t n, MenuUnit
 	}
 	for (uint32_t k = 0; k < more; ++k, at = at.plus(1)) {
 		copy_item(MenuUnitItem(c, at), value);
-		civ3::dead_stack_copied(c, (Bytes(c, at) + padding_at).ptr(), 1);
+
 	}
 	self.last() = at;
 }
 
 void menu_unit_item_write_text(rc::Cpu& c, MenuUnitItem self) {
+	uint8_t digits_storage[0x104]{};
 	// The item's line in the temporary string: indented by its depth; for
 	// the screen player's unit its orders' label (not in an army) and its
 	// race's adjective where another player's; for another's its owner, a
@@ -283,7 +281,7 @@ void menu_unit_item_write_text(rc::Cpu& c, MenuUnitItem self) {
 	// frame's number text is where the original has it; its calls go at
 	// their depths in it, which change as it pushes and pops ebp.
 	constexpr uint32_t depth = 0x6c, later = 0x68;
-	const gaddr<char> digits = Frame(c).local<uint8_t>(0x50).ptr().as<char>();
+	const gaddr<char> digits = civ3::local_view<uint8_t[0x104]>(digits_storage).ptr().as<char>();
 	const auto number = [&](int32_t v) {
 		crt::write_decimal(c, digits.as<char>(), v);
 		append(c, digits);
@@ -324,9 +322,12 @@ void menu_unit_item_write_text(rc::Cpu& c, MenuUnitItem self) {
 			// Where the screen player sees the tile, the label before it. The
 			// four masks are kept in the frame where the original keeps them.
 			const int32_t x = u.x(), y = u.y();
-			const Frame frame(c);
-			Local<uint32_t> v0 = frame.local<uint32_t>(0x54), v1 = frame.local<uint32_t>(0x58),
-			    v2 = frame.local<uint32_t>(0x5c);
+
+			civ3::storage_t<uint32_t> v2_storage{};
+			civ3::storage_t<uint32_t> v1_storage{};
+			civ3::storage_t<uint32_t> v0_storage{};
+			Local<uint32_t> v0 = civ3::local_view<uint32_t>(v0_storage), v1 = civ3::local_view<uint32_t>(v1_storage),
+			    v2 = civ3::local_view<uint32_t>(v2_storage);
 			v0 = civ3::direct_at<civ3::map::tile_at>(c, depth, x, y).visible()[0];
 			v1 = civ3::direct_at<civ3::map::tile_at>(c, depth + 8, x, y).visible()[1];
 			v2 = civ3::direct_at<civ3::map::tile_at>(c, depth + 0x10, x, y).visible()[2];

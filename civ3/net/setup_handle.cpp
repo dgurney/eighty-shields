@@ -77,7 +77,8 @@ void own_record_due(rc::Cpu& c, MpSession self) {
 
 // That this machine has the game's files, to every machine (kind 0x69).
 void send_ready(rc::Cpu& c) {
-	const SetupReadyMessage message = make_in_frame<SetupReadyMessage>(c);
+	SetupReadyMessage::Layout message_storage{};
+	const SetupReadyMessage message = make_message<SetupReadyMessage>(c, message_storage);
 	message.slot() = mp_player::local_slot(c);
 	direct_at<civ3::net::message_send>(c, sizeof(SetupReadyMessageLayout), static_cast<int32_t>(u32(to_all)), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 }
@@ -183,12 +184,12 @@ void take_game(rc::Cpu& c, MpSession self, SetupGameMessage m) {
 // The countdown started by the host, on a machine that is shown and does not
 // host.
 void countdown(rc::Cpu& c, MpSession self) {
-	platform::process::debug_output(c, civ3::to_platform(::source_literals::str_close_window_received.ptr()));
+	platform::process::debug_output(c, civ3::host_text(c, ::source_literals::str_close_window_received.ptr()));
 	close_popup(c);
 	if (!shown(c, self) || mp_player::local_slot(c) == 1) return;
 	for (const uint32_t l : {labels::begins_in_10, labels::cancel_countdown}) {
 		civ3::temp_str(c).bytes()[0] = 0;
-		const gaddr<const char> line = Bytes(civ3::text_labels(c)).at<gaddr<const char>>(l).get();
+		const gaddr<const char> line = civ3::text_labels(c)[l / sizeof(uint32_t)].get();
 		civ3::bytes_of(civ3::temp_str(c)).strcat(Bytes(c, civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
 			civ3::the_text_buffer(c), line)));
 		const uint32_t black = direct<engine::color_from_rgb>(c, 0, 0, 0);
@@ -211,11 +212,12 @@ void take_save(rc::Cpu& c, MpSession self, SetupSaveMessage m) {
 }
 
 void query_save(rc::Cpu& c, MpSession self, SaveQueryMessage m) {
+	uint8_t guid_storage[16]{};
 	if (hosting(c)) return;
 	// The GUID to look for, in the frame (save_present_with_guid reads it
 	// there).
 	constexpr uint32_t guid_at = 0x788;
-	const gaddr<uint8_t> guid = Frame(c).local<uint8_t>(guid_at).ptr();
+	const gaddr<uint8_t> guid = civ3::local_view<uint8_t[16]>(guid_storage).ptr();
 	Bytes(c, guid).copy(civ3::bytes_of(m.guid()), 16);
 	const bool present = direct_at<save::save_present_with_guid>(c, guid_at, m.path().ptr().as<const char>(),
 	                                                           gaddr<const uint8_t>(guid));
@@ -224,7 +226,8 @@ void query_save(rc::Cpu& c, MpSession self, SaveQueryMessage m) {
 		self.from_save() = 1;
 		direct_at<records_take_save_players>(c, guid_at, self);
 	}
-	const SaveReplyMessage reply = Frame(c).local<SaveReplyMessage>(guid_at + sizeof(SaveReplyMessageLayout));
+	civ3::storage_t<SaveReplyMessage> reply_storage{};
+	const SaveReplyMessage reply = civ3::local_view<SaveReplyMessage>(reply_storage);
 	direct_at<message_make>(c, guid_at + sizeof(SaveReplyMessageLayout), reply.head(), MessageKind::save_reply,
 	                        uint32_t{sizeof(SaveReplyMessageLayout)}, 0u, int32_t{to_all});
 	reply.slot() = mp_player::local_slot(c);
@@ -321,7 +324,8 @@ void session_handle(rc::Cpu& c, MpSession self, MessageHead message) {
 		if (!hosting(c)) {
 			// Each record through a copy in the frame (setup_records_copy).
 			constexpr uint32_t copy_at = 0x63c;
-			const gaddr<mp_player::RecordLayout> copy = Frame(c).local<uint8_t>(copy_at).ptr().as<mp_player::RecordLayout>();
+			mp_player::RecordLayout record_storage{};
+			const gaddr<mp_player::RecordLayout> copy = pointer_from_host<mp_player::RecordLayout>(c, &record_storage);
 			for (uint32_t k = 0; k < mp_player::records; ++k) {
 				const gaddr<mp_player::RecordLayout> from = direct_at<setup_records_copy>(c, copy_at, message.as<SetupRecordsMessage>(),
 				                                                    copy, static_cast<int32_t>(k))

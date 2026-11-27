@@ -33,6 +33,8 @@ int32_t job_tech(rc::Cpu& c, int32_t job) {
 } // namespace
 
 void main_screen_job_to_tile(rc::Cpu& c, MainScreen self, Unit u, int32_t mode) {
+	civ3::storage_t<int32_t> tile_y_storage{};
+	int32_t mode_slot_storage = mode;
 	direct<get_popup_form>(c);
 	if (!u) return;
 	// A worker by the AI's strategy (bit 12) does every job; else the road's
@@ -70,8 +72,8 @@ void main_screen_job_to_tile(rc::Cpu& c, MainScreen self, Unit u, int32_t mode) 
 	// slots, where the original has them: x in `mode`'s, y in `u`'s. The
 	// target is set only where it is off the map, where the callee answers 1.
 	constexpr uint32_t depth = 0xc;
-	const Frame frame(c);
-	const Local<int32_t> tile_x = frame.arg<int32_t>(1), tile_y = frame.arg<int32_t>(0);
+
+	const Local<int32_t> tile_x = civ3::local_view<int32_t>(mode_slot_storage), tile_y = civ3::local_view<int32_t>(tile_y_storage);
 	if (!static_cast<uint32_t>(civ3::direct_at<civ3::ui::main_screen_tile_from_point>(c, depth, self,
 		self.mouse_x(), self.mouse_y(), tile_x.ptr(), tile_y.ptr())))
 		return;
@@ -82,11 +84,13 @@ void main_screen_job_to_tile(rc::Cpu& c, MainScreen self, Unit u, int32_t mode) 
 }
 
 void main_screen_production_menu(rc::Cpu& c, MainScreen self, City city, int32_t sx, int32_t sy) {
+	int32_t sx_slot_storage = sx;
 	// The point turned into the screen's, which the callee writes where the
 	// original has it: x below the return address, y in `sx`'s slot.
 	constexpr uint32_t depth = 0x14;
-	const Frame frame(c);
-	Local<int32_t> px = frame.local<int32_t>(4), py = frame.arg<int32_t>(1);
+
+	civ3::storage_t<int32_t> px_storage{};
+	Local<int32_t> px = civ3::local_view<int32_t>(px_storage), py = civ3::local_view<int32_t>(sx_slot_storage);
 	py = sy;
 	px = sx;
 	const ContextMenu menu = civ3::the_right_click_menu(c);

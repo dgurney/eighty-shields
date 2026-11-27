@@ -262,7 +262,9 @@ struct Offset {
 	int32_t dx, dy;
 };
 Offset offset_of(Cpu& c, int32_t d) {
-	const civ3::gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(4).ptr(), dy = civ3::Frame(c).local<int32_t>(8).ptr();
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	civ3::direct_at<civ3::map::neighbor_offset>(c, 8, d, dx, dy);
 	return {civ3::deref(c, dx).get(), civ3::deref(c, dy).get()};
 }

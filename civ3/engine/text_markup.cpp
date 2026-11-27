@@ -110,6 +110,7 @@ uint32_t civ3::engine::surface_text_width(rc::Cpu& c, Surface surface, gaddr<con
 CIV3_ADAPTER(surface_text_width, civ3::engine::surface_text_width);
 
 uint32_t civ3::engine::surface_text_width_n(rc::Cpu& c, Surface surface, gaddr<const char> input_text, uint32_t input_length) {
+	uint32_t input_length_slot_storage = input_length;
 	const gaddr<const char> text = input_text;
 	uint32_t remaining = input_length;
 	if (!surface.fonts()[0]) surface.fonts()[0] = default_font_ptr(c).get();
@@ -117,7 +118,7 @@ uint32_t civ3::engine::surface_text_width_n(rc::Cpu& c, Surface surface, gaddr<c
 		*surface.fonts()[0], text, static_cast<int32_t>(remaining));
 	Markup markup{surface, surface.measure_style(), surface.measure_dropdown()};
 	const gaddr<const char> end = text + Bytes(c, text).str().size();
-	const Local<uint32_t> count = Frame(c).arg<uint32_t>(1);
+	const Local<uint32_t> count = civ3::local_view<uint32_t>(input_length_slot_storage);
 	uint32_t total = 0;
 	gaddr<const char> at = text;
 	for (;;) {
@@ -151,6 +152,7 @@ uint32_t civ3::engine::surface_text_width_n(rc::Cpu& c, Surface surface, gaddr<c
 CIV3_ADAPTER(surface_text_width_n, civ3::engine::surface_text_width_n);
 
 civ3::gaddr<const char> civ3::engine::surface_wrap_text(rc::Cpu& c, Surface surface, gaddr<const char> input_text, gaddr<int32_t> input_available, uint32_t input_length) {
+	uint32_t input_length_slot_storage = input_length;
 	const gaddr<const char> first = input_text;
 	const gaddr<int32_t> available = input_available;
 	uint32_t remaining = input_length;
@@ -160,7 +162,7 @@ civ3::gaddr<const char> civ3::engine::surface_wrap_text(rc::Cpu& c, Surface surf
 	if (!surface.markup()) return civ3::direct<font_wrap_text>(c, *surface.fonts()[0], first, available, remaining);
 	Markup markup{surface, surface.wrap_style(), surface.wrap_dropdown()};
 	const gaddr<const char> end = first + Bytes(c, first).str().size();
-	const Local<uint32_t> count = Frame(c).arg<uint32_t>(2);
+	const Local<uint32_t> count = civ3::local_view<uint32_t>(input_length_slot_storage);
 	gaddr<const char> at = first;
 	for (;;) {
 		count.set(remaining);
@@ -195,6 +197,7 @@ civ3::gaddr<const char> civ3::engine::surface_wrap_text(rc::Cpu& c, Surface surf
 CIV3_ADAPTER(surface_wrap_text, civ3::engine::surface_wrap_text);
 
 uint32_t civ3::engine::surface_wrap(rc::Cpu& c, Surface surface, gaddr<const char> input_text, int32_t input_width, gaddr<gaddr<const char>> input_lines, gaddr<uint32_t> input_count_out) {
+	int32_t input_width_slot_storage = input_width;
 	gaddr<const char> text = input_text;
 	int32_t width = static_cast<uint32_t>(input_width);
 	const gaddr<gaddr<const char>> lines = input_lines;
@@ -204,10 +207,10 @@ uint32_t civ3::engine::surface_wrap(rc::Cpu& c, Surface surface, gaddr<const cha
 	surface.pending_indent() = surface.indent();
 	text_flow_used(c) = 0;
 	uint32_t written = 0, height = 0;
-	const Local<int32_t> available = Frame(c).arg<int32_t>(1);
+	const Local<int32_t> available = civ3::local_view<int32_t>(input_width_slot_storage);
 	for (;;) {
 		if (lines) {
-			Bytes(c, lines).at<gaddr<const char>>(4 * written).set(text);
+			elements(c, lines)[written].set(text);
 			++written;
 		}
 		available.set(width);

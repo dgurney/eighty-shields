@@ -128,8 +128,10 @@ namespace civ3::players {
 // neighbor_offset's offsets are at -8 and -4.
 bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, bool forced) {
 	constexpr uint32_t depth = 8;
-	const Local<int32_t> dx = Frame(c).local<int32_t>(8);
-	const Local<int32_t> dy = Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> dx_storage{};
+	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	const Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	if (p.id() == 0) return false;
 	const Game game = the_game(c);
 	const IdList units = the_unit_list(c);

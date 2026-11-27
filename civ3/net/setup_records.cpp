@@ -161,22 +161,22 @@ void session_remove_player(rc::Cpu& c, MpSession self, int32_t slot) {
 		self.as<::civ3::Window>().end_modal(c);
 		return;
 	}
-	self.send_setup() = 1;
+	self.hosting() = 1;
 	if (!self.leaving()) self.redraw() = 1;
 }
 
 void session_add_line(rc::Cpu& c, MpSession self, gaddr<const char> text, uint32_t colour) {
 	// The ring's indices wrap as the original's `% 256` of a signed int.
 	const auto wrap = [](int32_t v) { return v % 0x100; };
-	const uint32_t at = u32(self.log_next());
-	civ3::bytes_of(self.log_lines()[at]).strcpy(Bytes(c, text));
-	self.log_colours()[at] = colour;
-	self.log_unknown()[at] = -1;
-	const int32_t count = self.log_count() + 1;
-	self.log_next() = wrap(self.log_next() + 1);
-	self.log_count() = count > 0xff ? 0xff : count;
-	const int32_t shown = wrap(self.log_next() - self.log_first() + 0x100);
-	const ScrollBar bar = self.log_scroll();
+	const uint32_t at = u32(self.last_message());
+	civ3::bytes_of(self.messages()[at]).strcpy(Bytes(c, text));
+	self.message_colors()[at] = colour;
+	self.message_lines()[at] = -1;
+	const int32_t count = self.messages_scroll() + 1;
+	self.last_message() = wrap(self.last_message() + 1);
+	self.messages_scroll() = count > 0xff ? 0xff : count;
+	const int32_t shown = wrap(self.last_message() - self.first_message() + 0x100);
+	const ScrollBar bar = self.messages_bar();
 	if (shown < 5) {
 		bar.as<::civ3::Window>().close(c);
 		return;
@@ -184,7 +184,7 @@ void session_add_line(rc::Cpu& c, MpSession self, gaddr<const char> text, uint32
 	// The original goes on to drop the first line shown where 0x100 or more
 	// are (0x0049151f), which a count modulo 0x100 never is.
 	direct<ui::scroll_bar_set_range>(c, bar, 0, shown);
-	direct<ui::scroll_bar_set_position>(c, bar, self.log_count());
+	direct<ui::scroll_bar_set_position>(c, bar, self.messages_scroll());
 	bar.as<::civ3::Window>().open(c, 0);
 	self.redraw() = 1;
 }

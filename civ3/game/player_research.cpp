@@ -385,9 +385,9 @@ void update_great_library(rc::Cpu& c, Player p) {
 // are below them, below a frame 4 bytes smaller than the original's, and a
 // person's popup is built with a register saved 4 bytes further down.
 constexpr uint32_t frame_depth = 0x5718, popup_depth = frame_depth + 4;
-constexpr uint32_t research_popup_at = 0x567c, picture_at = 0x56f8, list_at = 0x34c8;
+
 // The list's selected item, and the turns' number as _itoa writes it.
-constexpr uint32_t turns_text_at = 0x56cc;
+
 // Its civilopedia link's kind of a tech, and the Science Advisor.
 constexpr uint32_t link_tech = 6, science_advisor = 5;
 
@@ -402,12 +402,16 @@ constexpr uint32_t link_tech = 6, science_advisor = 5;
 // branch.
 int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 	const bool goal_reached = static_cast<uint8_t>(goal_reached_arg) != 0;
-	const Frame frame(c);
+
 	const uint32_t depth = frame_depth;
-	const ContextMenu research_popup = frame.local<ContextMenu>(research_popup_at);
-	const Sprite picture = frame.local<Sprite>(picture_at);
-	const Picker list = frame.local<Picker>(list_at);
-	const Bytes turns_text = civ3::bytes_of(frame.local<char[16]>(turns_text_at));
+	civ3::storage_t<ContextMenu> research_popup_storage{};
+	const ContextMenu research_popup = civ3::local_view<ContextMenu>(research_popup_storage);
+	civ3::storage_t<Sprite> picture_storage{};
+	const Sprite picture = civ3::local_view<Sprite>(picture_storage);
+	civ3::storage_t<Picker> list_storage{};
+	const Picker list = civ3::local_view<Picker>(list_storage);
+	civ3::storage_t<char[16]> turns_text_storage{};
+	const Bytes turns_text = civ3::bytes_of(civ3::local_view<char[16]>(turns_text_storage));
 	civ3::direct_at<civ3::ui::context_menu_construct>(c, depth, research_popup);
 	civ3::direct_at<civ3::engine::sprite_construct>(c, depth, picture);
 	civ3::direct_at<civ3::ui::picker_construct>(c, depth, list);
@@ -470,7 +474,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 				append(c, ::civ3::source_literals::str_space.ptr());
 				append(c, civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
 					the_text_buffer(c),
-					text_labels(c)[(turns == 1 ? labels::turn : labels::turns) / sizeof(gaddr<const char>)].get()));
+					text_labels(c)[(turns == 1 ? labels::turn : labels::turns) / ::civ3::labels::original_pointer_size].get()));
 				append(c, ::civ3::source_literals::str_close_paren.ptr());
 			};
 			line(chosen);
@@ -593,7 +597,7 @@ void research_turns_text(rc::Cpu& c, Player p, gaddr<char> text, int32_t t, bool
 	append_to(c, text, ::civ3::source_literals::str_space.ptr());
 	append_to(c, text, civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
 		the_text_buffer(c),
-		text_labels(c)[(turns == 1 ? labels::turn : labels::turns) / sizeof(gaddr<const char>)].get()));
+		text_labels(c)[(turns == 1 ? labels::turn : labels::turns) / ::civ3::labels::original_pointer_size].get()));
 }
 
 void research_name(rc::Cpu& c, Player p, gaddr<char> text) {
@@ -602,7 +606,7 @@ void research_name(rc::Cpu& c, Player p, gaddr<char> text) {
 		return;
 	}
 	append_to(c, text, civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
-		the_text_buffer(c), text_labels(c)[labels::future_tech / sizeof(gaddr<const char>)].get()));
+		the_text_buffer(c), text_labels(c)[labels::future_tech / ::civ3::labels::original_pointer_size].get()));
 	append_to(c, text, ::civ3::source_literals::str_space.ptr());
 	const gaddr<char> end = text + static_cast<int32_t>(Bytes(c, text).str().size());
 	civ3::crt::write_decimal(c, end.as<char>(), p.future_techs() + 1);

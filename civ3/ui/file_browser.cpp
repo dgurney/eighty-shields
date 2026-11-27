@@ -84,7 +84,6 @@ std::string text(const Cpu& c, gaddr<const char> a) { return std::string(Bytes(c
 void put(Cpu& c, gaddr<char> to, std::string_view s) {
 	Bytes(c, to).copy(s.data(), s.size());
 	Bytes(c, to + static_cast<int32_t>(s.size())).at<uint8_t>(0) = 0;
-	Bytes(c, to).mark_written(static_cast<uint32_t>(s.size() + 1));
 }
 
 // strcat's.
@@ -109,11 +108,11 @@ constexpr const char* illegal_characters = "\\\"/[]:;=";
 // `at`.
 file::Found find(Cpu& c, gaddr<char> at, std::string_view name) {
 	put(c, at, name);
-	return file::find_first(c, civ3::to_platform(at));
+	return file::find_first(civ3::Bytes(c, at).str());
 }
 
 // The current directory moved to the string at `to` (SetCurrentDirectoryA's).
-bool move_to(Cpu& c, gaddr<const char> to) { return file::set_current_directory(c, civ3::to_platform(to)); }
+bool move_to(Cpu& c, gaddr<const char> to) { return file::set_current_directory(civ3::Bytes(c, to).str()); }
 
 // The last '.' of the string at `s` but its first byte (a search back from
 // the NUL), or 0.
@@ -126,10 +125,12 @@ gaddr<char> last_dot(const Cpu& c, gaddr<char> s) {
 // Opens the browser for `state` and runs it (file_browser_save and _load,
 // which differ in what they do with the file they open on).
 gaddr<char> run(Cpu& c, FileBrowser self, FileBrowser::State state) {
+	uint8_t found_storage[0x104]{};
+	uint8_t path_storage[0x104]{};
 	// The name of the file found, where the original's find data has it;
 	// the file's path given to the platform, and the calls, below the frame.
 	constexpr uint32_t depth = 0x3b8;
-	const gaddr<char> found = Frame(c).local<uint8_t>(0x120).ptr().as<char>(), path = Frame(c).local<uint8_t>(depth).ptr().as<char>();
+	const gaddr<char> found = civ3::local_view<uint8_t[0x104]>(found_storage).ptr().as<char>(), path = civ3::local_view<uint8_t[0x104]>(path_storage).ptr().as<char>();
 	if (!self.window()) return gaddr<char>(nullptr);
 	const ListBox box = self.list();
 	const TextField field = self.field();
@@ -186,12 +187,16 @@ gaddr<char> file_browser_save(Cpu& c, FileBrowser self) { return run(c, self, Fi
 gaddr<char> file_browser_load(Cpu& c, FileBrowser self) { return run(c, self, FileBrowser::loading); }
 
 int32_t file_browser_list(Cpu& c, FileBrowser self, gaddr<const char> to) {
+	uint8_t found_storage[0x104]{};
+	uint8_t pattern_storage[0x104]{};
 	// The lists of the folders and of the files, the name of each entry
 	// found, which the lists copy, and the search's pattern, where the
 	// original's frame has them (it searches ".\*"); the calls go below.
 	constexpr uint32_t depth = 0x330;
-	const NameList files = civ3::Frame(c).local<NameList>(0x298), folders = civ3::Frame(c).local<NameList>(0x2c8);
-	const gaddr<char> found = Frame(c).local<uint8_t>(0x234).ptr().as<char>(), pattern = Frame(c).local<uint8_t>(0x120).ptr().as<char>();
+	civ3::storage_t<NameList> folders_storage{};
+	civ3::storage_t<NameList> files_storage{};
+	const NameList files = civ3::local_view<NameList>(files_storage), folders = civ3::local_view<NameList>(folders_storage);
+	const gaddr<char> found = civ3::local_view<uint8_t[0x104]>(found_storage).ptr().as<char>(), pattern = civ3::local_view<uint8_t[0x104]>(pattern_storage).ptr().as<char>();
 	direct_at<name_list_construct>(c, depth, files, 1);
 	direct_at<name_list_construct>(c, depth, folders, 1);
 	const auto done = [&](int32_t result) {
@@ -273,12 +278,16 @@ int32_t file_browser_list(Cpu& c, FileBrowser self, gaddr<const char> to) {
 }
 
 void file_browser_accept(Cpu& c, FileBrowser self) {
+	uint8_t checked_storage[0x104]{};
+	uint8_t script_storage[0x104]{};
+	uint8_t path_storage[0x104]{};
 	// The popup, the name checked and the popups' script, where the
 	// original's frame has them; the paths given to the platform, and the
 	// calls, below the frame.
 	constexpr uint32_t depth = 0x2720;
-	const Popup popup = civ3::Frame(c).local<Popup>(0x2148);
-	const gaddr<char> checked = Frame(c).local<uint8_t>(0x2260).ptr().as<char>(), script = Frame(c).local<uint8_t>(0x2364).ptr().as<char>(), path = Frame(c).local<uint8_t>(depth).ptr().as<char>();
+	civ3::storage_t<Popup> popup_storage{};
+	const Popup popup = civ3::local_view<Popup>(popup_storage);
+	const gaddr<char> checked = civ3::local_view<uint8_t[0x104]>(checked_storage).ptr().as<char>(), script = civ3::local_view<uint8_t[0x104]>(script_storage).ptr().as<char>(), path = civ3::local_view<uint8_t[0x104]>(path_storage).ptr().as<char>();
 	direct_at<popup_construct>(c, depth, popup);
 	const auto say = [&](gaddr<const char> key, uint32_t flags) {
 		put(c, script, std::string(self.opened_in().get()) + "\\jackal");

@@ -5,6 +5,8 @@
 #include "civ3/game/unit.h"
 #include "civ3/guest/native.h"
 
+namespace civ3 { struct PointerVector; }
+
 namespace civ3::engine {
 
 civ3::AnimationInfo animation_info_construct(rc::Cpu& c, civ3::AnimationInfo info);
@@ -26,8 +28,8 @@ uint32_t unit_art_release_lists(rc::Cpu& c);
 uint32_t unit_art_free_shades(rc::Cpu& c);
 void unit_art_refresh(rc::Cpu& c, civ3::UnitArt units);
 void unit_refresh_art(rc::Cpu& c, civ3::UnitArt units, civ3::Unit u);
-void animations_step(rc::Cpu& c, UnitArt units, uint32_t seconds_bits, gaddr<const uint32_t> list,
-                     int32_t count, biq::IntVector animations);
+void animations_step(rc::Cpu& c, UnitArt units, uint32_t seconds_bits, gaddr<gaddr<Unit>> list,
+                     int32_t count, PointerVector animations);
 void player_fortify_unit_animations(rc::Cpu& c, int32_t player);
 void player_reset_unit_animations(rc::Cpu& c, int32_t player);
 uint32_t unit_type_art_finish(rc::Cpu& c, civ3::UnitTypeArt art);

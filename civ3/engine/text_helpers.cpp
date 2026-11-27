@@ -20,29 +20,25 @@ gaddr<char> text_change_case(rc::Cpu& c, gaddr<char> text, int32_t how) {
 		bytes.at<uint8_t>(0) = static_cast<uint8_t>(crt::to_upper(static_cast<uint32_t>(static_cast<int32_t>(first))));
 		break;
 	}
-	case 2: civ3::platform_at<platform::cp1252::uppercase>(c, 4, text); break;
+	case 2: platform::cp1252::uppercase(civ3::host_buffer(c, text)); break;
 	default: break;
 	}
 	return text;
 }
 
-// text_spread(s, unread, fill, k): s spread in place, `k` fill characters
-// after each of its characters, which go from its end backwards (as the
-// original's, k of them before its first too, and for an empty text its
-// NUL k before it). The original walks it in its arguments' slots, which
-// no caller reads. Returns s.
+// text_spread inserts k fill characters between
+// adjacent letters. Its callers display the string starting at text[0].
+// The backward loop also wrote before the buffer after the first letter.
 gaddr<char> text_spread(rc::Cpu& c, gaddr<char> text, uint32_t, uint8_t fill, uint32_t k) {
 	const Bytes bytes(c, text);
-	uint32_t n = 0;
-	while (bytes.at<uint8_t>(n)) ++n;
-	const uint32_t length = (n - 1) * k + n;
-	uint32_t at = length - 1;
-	for (uint32_t j = n; static_cast<int32_t>(n) > 0 && j-- > 0;) {
-		bytes.at<uint8_t>(at) = bytes.at<uint8_t>(j).get();
-		for (uint32_t f = 1; static_cast<int32_t>(k) > 0 && f <= k; ++f) bytes.at<uint8_t>(at - f) = fill;
-		at -= k + 1;
+	const size_t n = bytes.str().size();
+	if (n < 2) return text;
+	size_t end = n + (n - 1) * k;
+	bytes.at<uint8_t>(end) = 0;
+	for (size_t i = n - 1; i > 0; --i) {
+		bytes.at<uint8_t>(--end) = bytes.at<uint8_t>(i).get();
+		for (uint32_t f = 0; f < k; ++f) bytes.at<uint8_t>(--end) = fill;
 	}
-	bytes.at<uint8_t>(length) = 0;
 	return text;
 }
 

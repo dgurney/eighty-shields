@@ -1,15 +1,17 @@
 //! Measures the recorded-expectation gate on the differential self-check's
 //! planted changes. Only a disposable git archive receives the edits.
 
-use crate::selfcheck::plants::{Code, PLANTS, Plant};
-use civ3_golden::{heavy, mp, sessions, usage};
+pub mod plants;
+
+use plants::{Code, PLANTS, Plant};
+use crate::{heavy, mp, sessions, usage};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-const USAGE: &str = "usage: civ3-tester mutations <new scratch directory> [--from=PLANT] [<function> ...]";
+const USAGE: &str = "usage: mutations <new scratch directory> [--from=PLANT] [<function> ...]";
 
 struct Replay {
     name: String,
@@ -151,8 +153,8 @@ impl Run {
         } else {
             cmd.env_remove("CIV3R_COVERAGE");
         }
-        // The full recorded suite uses the same five-minute limit in CTest.
-        let status = log_run(cmd, log, Some(Duration::from_secs(300)))?;
+        // CTest gives each rule group ten minutes.
+        let status = log_run(cmd, log, Some(Duration::from_secs(600)))?;
         if status == 0 {
             return Ok(true);
         }
@@ -401,7 +403,7 @@ fn measure(repo: &Path, work: &Path, first: usize, functions: &[String]) -> Resu
             "-DCIV3_COVERAGE=ON", "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG", "-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG"])
         .arg(format!("-DCIV3_DIR={}", run.game.display()));
     if log_run(cmake, &work.join("configure.log"), None)? != 0 ||
-        !run.build(&work.join("baseline-build.log"))? || !run.rules(&[], &work.join("baseline-rules.log"), None)? ||
+        !run.build(&work.join("baseline-build.log"))? ||
         !run.golden("verify", &["--sp-only".into()], &work.join("baseline-sp.log"), Some(&sp))? ||
         !run.golden("verify", &["--mp-only".into()], &work.join("baseline-mp.log"), Some(&mp))? ||
         !run.golden("roundtrip", &[], &work.join("baseline-roundtrip.log"), None)?

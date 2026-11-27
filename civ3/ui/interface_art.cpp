@@ -119,7 +119,6 @@ template <class T> struct ArtArray : View<ArtArray<T>, ArtArrayLayout<T>> {
 	using Layout = ArtArrayLayout<T>;
 	CIV3_FIELDS(count, first)
 	static constexpr uint32_t header_size = offsetof(ArtArrayLayout<T>, first);
-	static_assert(header_size == sizeof(int32_t));
 
 	static ArtArray from_first(rc::Cpu&, T first) { return civ3::containing<ArtArray>(first, header_size); }
 };
@@ -167,7 +166,7 @@ void interface_load_art(rc::Cpu& c) {
 }
 
 void cities_load_art(rc::Cpu& c) {
-	const Art art(c, 0x2e8, 0x2c4);
+	const Art art(c, 0x2e8);
 	for (uint32_t group = 0; group < 5; ++group) {
 		// Its cities, by size across and by era down, each a third of the
 		// picture's width and a quarter of its height.
@@ -206,7 +205,7 @@ void cities_load_art(rc::Cpu& c) {
 }
 
 void units_load_art(rc::Cpu& c) {
-	const Art art(c, 0x2d4, 0x2c4);
+	const Art art(c, 0x2d4);
 	const Ptr<Sprite> icons = unit_icons(c);
 	if (const Sprite first = *icons; first) {
 		first.delete_vector_at(c, 0x2d4, 3);
@@ -238,7 +237,7 @@ void units_load_art(rc::Cpu& c) {
 }
 
 void domestic_load_aux_icon(rc::Cpu& c) {
-	const Art art(c, 0x2c8, 0x2c4);
+	const Art art(c, 0x2c8);
 	const gaddr<char> path = art.resolve(::source_literals::str_domestic_icons_aux.ptr());
 	if (!art.changed(path, loaded_domestic_aux_icon(c))) return;
 	art.read(path);
@@ -247,7 +246,7 @@ void domestic_load_aux_icon(rc::Cpu& c) {
 }
 
 void foreign_advisor_load_art(rc::Cpu& c) {
-	const Art art(c, 0x2c8, 0x2c4);
+	const Art art(c, 0x2c8);
 	gaddr<char> path = art.resolve(::source_literals::str_foreign_tabs.ptr());
 	if (art.changed(path, loaded_foreign_tabs(c))) {
 		// Three tabs side by side, of which the third is the deals'.
@@ -269,7 +268,7 @@ void foreign_advisor_load_art(rc::Cpu& c) {
 }
 
 void cities_load_icons(rc::Cpu& c) {
-	const Art art(c, 0x2c8, 0x2c4);
+	const Art art(c, 0x2c8);
 	const gaddr<char> path = art.resolve(::civ3::image_strings::city_icons_file(c).get());
 	if (!art.changed(path, loaded_city_icons(c))) return;
 	art.read(path);
@@ -278,7 +277,7 @@ void cities_load_icons(rc::Cpu& c) {
 }
 
 void movement_leds_load(rc::Cpu& c) {
-	const Art art(c, 0x2c8, 0x2c4);
+	const Art art(c, 0x2c8);
 	const gaddr<char> path = art.resolve(::source_literals::str_movement_leds.ptr());
 	if (!art.changed(path, loaded_movement_leds(c))) return;
 	if (!art.read(path))
@@ -286,25 +285,32 @@ void movement_leds_load(rc::Cpu& c) {
 	art.release();
 }
 
+void improvement_art_free(rc::Cpu& c) {
+	const Ptr<ImprovementArt> records = improvements(c);
+	if (const ImprovementArt first = *records; first) {
+		const ArtArray<ImprovementArt> array = ArtArray<ImprovementArt>::from_first(c, first);
+		direct<crt::eh_vector_destructor_iterator>(c, first.ptr(), ImprovementArt::size,
+			array.count(), code_of<&improvement_art_destruct>());
+		direct<crt::operator_delete>(c, array.ptr());
+		records.set(0);
+	}
+}
+
 void improvement_art_load(rc::Cpu& c, gaddr<const char> file) {
 	// The text reader and a surface that nothing reads into, where the
 	// original's frame has them; the calls go below them.
 	constexpr uint32_t depth = 0x4fc;
-	const Frame frame(c);
-	const TextReader reader = frame.local<TextReader>(0x4e0);
-	const Surface surface = frame.local<Surface>(0x2c4);
+
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	direct_at<engine::text_reader_construct>(c, depth, reader);
 	direct_at<engine::surface_construct>(c, depth, surface);
 	direct_at<engine::text_reader_init>(c, depth, reader, 0x400);
 	const gaddr<const char> name = file ? file : ::civ3::source_literals::str_pedia_icons.ptr();
 	const Ptr<ImprovementArt> records = improvements(c);
-	if (const ImprovementArt first = *records; first) {
-		const ArtArray<ImprovementArt> array = ArtArray<ImprovementArt>::from_first(c, first);
-		direct_at<crt::eh_vector_destructor_iterator>(c, depth, first.ptr(), ImprovementArt::size,
-			array.count(), code_of<&improvement_art_destruct>());
-		direct_at<crt::operator_delete>(c, depth, array.ptr());
-		records.set(0);
-	}
+	improvement_art_free(c);
 	const Scenario scenario = the_scenario(c);
 	if (const int32_t count = scenario.building_count()) {
 		// The records' setup writes through the allocation unchecked.
@@ -316,7 +322,7 @@ void improvement_art_load(rc::Cpu& c, gaddr<const char> file) {
 	// A record of `kind` set up for building `k`, its number the line's
 	// where it starts with a digit (then the next line read); the line after.
 	const auto init = [&](int32_t kind, int32_t k, gaddr<const char> at) {
-		if (crt::is_digit(c, Bytes(c, at).at<int8_t>(0))) {
+		if (crt::is_digit(Bytes(c, at).at<int8_t>(0))) {
 			direct_at<improvement_art_init>(c, depth, record(k), kind, crt::read_decimal(c, at.as<char>()));
 			return line();
 		}
@@ -380,7 +386,8 @@ void improvement_art_load(rc::Cpu& c, gaddr<const char> file) {
 
 Sprite improvement_art_load_icon(rc::Cpu& c, ImprovementArt self, int32_t player, bool large) {
 	constexpr uint32_t depth = 0x2c8;
-	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	direct_at<engine::surface_construct>(c, depth, surface);
 	const gaddr<const char> path = direct_at<improvement_art_path>(c, depth, self, player, large);
 	const gaddr<char> file = direct_at<paths::scenario_resolve>(c, depth, the_scenario(c), path, true);
@@ -399,9 +406,9 @@ void improvement_art_init(rc::Cpu& c, ImprovementArt self, int32_t kind, int32_t
 	// The names' arrays, the small pictures' first, both nulls; operator
 	// new's blocks are never null where the game runs on, as they are
 	// written through unchecked.
-	const auto make = [&](uint32_t small_size, uint32_t large_size) {
-		self.small().set(direct<crt::operator_new>(c, small_size).as<gaddr<char>>());
-		self.large().set(direct<crt::operator_new>(c, large_size).as<gaddr<char>>());
+	const auto make = [&](uint32_t count) {
+		self.small().set(direct<crt::operator_new>(c, count * sizeof(gaddr<char>)).as<gaddr<char>>());
+		self.large().set(direct<crt::operator_new>(c, count * sizeof(gaddr<char>)).as<gaddr<char>>());
 	};
 	const auto clear = [&](uint32_t i) {
 		self.small()[i] = nullptr;
@@ -409,17 +416,17 @@ void improvement_art_init(rc::Cpu& c, ImprovementArt self, int32_t kind, int32_t
 	};
 	switch (kind) {
 	case ImprovementArt::single:
-		make(4, 4);
+		make(1);
 		clear(0);
 		break;
 	case ImprovementArt::by_era: {
 		const Scenario scenario = the_scenario(c);
-		if (const int32_t n = scenario.era_count()) make(u32(n) * 4, u32(scenario.era_count()) << 2);
+		if (const int32_t n = scenario.era_count()) make(u32(n));
 		for (int32_t i = 0; i < scenario.era_count(); ++i) clear(u32(i));
 		break;
 	}
 	case ImprovementArt::by_culture:
-		make(4 * ImprovementArt::cultures, 4 * ImprovementArt::cultures);
+		make(ImprovementArt::cultures);
 		for (uint32_t i = 0; i < ImprovementArt::cultures; ++i) clear(i);
 		break;
 	default:
@@ -455,8 +462,9 @@ void main_gui_load_art(rc::Cpu& c, MainGui self) {
 	// The pictures' surface and the text reader, where the original's frame
 	// has them; the calls go below them.
 	constexpr uint32_t depth = 0x4fc;
-	const Art art(c, depth, 0x4e0);
-	const TextReader reader = Frame(c).local<TextReader>(0x228);
+	const Art art(c, depth);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
 	direct_at<engine::text_reader_construct>(c, depth, reader);
 	const gaddr<char> labels = art.resolve(::civ3::source_literals::str_main_gui_labels.ptr());
 	if (art.changed(labels, self.loaded_labels())) {

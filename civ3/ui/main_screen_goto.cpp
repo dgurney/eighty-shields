@@ -69,18 +69,30 @@ void draw_step(rc::Cpu& c, uint32_t depth, MainScreen self, Local<int32_t> x1, L
 } // namespace
 
 int32_t main_screen_draw_goto_path(rc::Cpu& c, MainScreen self, int32_t to_x, int32_t to_y) {
+	civ3::storage_t<int32_t> cost_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> prev_x_storage{};
+	civ3::storage_t<int32_t> prev_y_storage{};
+	civ3::storage_t<int32_t> next_x_storage = static_cast<int32_t>(to_x);
+	civ3::storage_t<int32_t> next_y_storage{};
+	civ3::storage_t<int32_t> px1_storage{};
+	civ3::storage_t<int32_t> py1_storage{};
+	civ3::storage_t<int32_t> px2_storage = static_cast<int32_t>(to_y);
+	civ3::storage_t<int32_t> py2_storage{};
+	civ3::storage_t<int32_t> walked_storage{};
 	// The frame of the original, whose slots the callees write: the path's
 	// cost; the step's offsets; the tiles walked back, and the points, in
 	// the locals and the arguments' slots where the original keeps them.
 	constexpr uint32_t depth = 0x38;
-	const Frame frame(c);
-	Local<int32_t> cost = frame.local<int32_t>(0x10);
-	const Local<int32_t> dx = frame.local<int32_t>(0xc), dy = frame.local<int32_t>(8);
-	Local<int32_t> prev_x = frame.local<int32_t>(4), prev_y = frame.local<int32_t>(0x24);
-	Local<int32_t> next_x = frame.arg<int32_t>(0), next_y = frame.local<int32_t>(0x14);
-	Local<int32_t> px1 = frame.local<int32_t>(0x20), py1 = frame.local<int32_t>(0x28);
-	Local<int32_t> px2 = frame.arg<int32_t>(1), py2 = frame.local<int32_t>(0x1c);
-	Local<int32_t> walked = frame.local<int32_t>(0x18);
+
+	Local<int32_t> cost = civ3::local_view<int32_t>(cost_storage);
+	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+	Local<int32_t> prev_x = civ3::local_view<int32_t>(prev_x_storage), prev_y = civ3::local_view<int32_t>(prev_y_storage);
+	Local<int32_t> next_x = civ3::local_view<int32_t>(next_x_storage), next_y = civ3::local_view<int32_t>(next_y_storage);
+	Local<int32_t> px1 = civ3::local_view<int32_t>(px1_storage), py1 = civ3::local_view<int32_t>(py1_storage);
+	Local<int32_t> px2 = civ3::local_view<int32_t>(px2_storage), py2 = civ3::local_view<int32_t>(py2_storage);
+	Local<int32_t> walked = civ3::local_view<int32_t>(walked_storage);
 	cost = -1;
 	if (to_x == self.drag()[0] && to_y == self.drag()[1]) return -1;
 	if (!self.current_unit()) return -1;
@@ -170,12 +182,15 @@ void main_screen_draw_goto_marker(rc::Cpu& c, MainScreen, int32_t x, int32_t y) 
 }
 
 void main_screen_goto_path(rc::Cpu& c, MainScreen self) {
+	civ3::storage_t<int32_t> px_storage{};
+	civ3::storage_t<int32_t> py_storage{};
+	civ3::storage_t<char[4]> digits_storage{};
 	// The drag's path, the marker on its tile and the go-to's turns there;
 	// the point and the number's text where the original has them.
 	constexpr uint32_t depth = 0x68;
-	const Frame frame(c);
-	const Local<int32_t> px = frame.local<int32_t>(0x54), py = frame.local<int32_t>(0x58);
-	const gaddr<char> digits = frame.local<char[4]>(0x50).ptr();
+
+	const Local<int32_t> px = civ3::local_view<int32_t>(px_storage), py = civ3::local_view<int32_t>(py_storage);
+	const gaddr<char> digits = civ3::local_view<char[4]>(digits_storage).ptr();
 	const int32_t to_x = self.drag()[2], to_y = self.drag()[3];
 	int32_t cost = direct_at<main_screen_draw_goto_path>(c, depth, self, to_x, to_y);
 	civ3::direct_at<civ3::ui::main_screen_tile_to_point>(c, depth, self, to_x, to_y, px.ptr(),

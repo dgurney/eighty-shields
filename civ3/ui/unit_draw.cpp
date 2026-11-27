@@ -4,7 +4,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/ui/animator.h"
-#include "platform/guest_rect.h"
+#include "civ3/engine/rectangle.h"
 #include "civ3/engine/animation.h"
 #include "civ3/engine/flc.h"
 #include "civ3/game/biq/unit_type.h"
@@ -58,7 +58,6 @@ constexpr uint32_t build_city = 0x20000002;
 // poison overwrites the colours the palette is then given.
 void repeat_colours(Bytes colours, int32_t times) {
 	for (int32_t k = 1; k < times; ++k) (colours + 0x30 * u32(k)).copy(colours, 0x30);
-	if (times > 1) (colours + 0x30).mark_written(0x30 * u32(times - 1));
 }
 
 } // namespace
@@ -74,8 +73,10 @@ UiRect unit_frame_rect(rc::Cpu& c, Unit self, int32_t dx, int32_t dy, int32_t re
 	// The two rectangles joined in, where the original's frame has them, as
 	// their addresses are passed on.
 	constexpr uint32_t depth = 0x40;
-	const Frame frame(c);
-	const UiRect tile_rect = frame.local<UiRect>(0x20), marker_rect = frame.local<UiRect>(0x10);
+
+	civ3::storage_t<UiRect> marker_rect_storage{};
+	civ3::storage_t<UiRect> tile_rect_storage{};
+	const UiRect tile_rect = civ3::local_view<UiRect>(tile_rect_storage), marker_rect = civ3::local_view<UiRect>(marker_rect_storage);
 	const Animation a = self.animation();
 	Unit army = Unit(c, direct_at<id_list::object>(c, depth, the_unit_list(c), self.container()).as<Unit>());
 	if (army && !static_cast<uint8_t>(civ3::direct_at<civ3::units::has_ability>(c, depth,
@@ -118,7 +119,7 @@ UiRect unit_frame_rect(rc::Cpu& c, Unit self, int32_t dx, int32_t dy, int32_t re
 		tile_rect.top() = y - h2;
 		tile_rect.right() = x - w2 + w;
 		tile_rect.bottom() = y - h2 + h;
-		civ3::platform_at<platform::rect::unite>(c, depth, r, r, tile_rect);
+		platform::rect::unite(civ3::rect_storage(c, r), civ3::rect_storage(c, r), civ3::rect_storage(c, tile_rect));
 	}
 	{
 		const int32_t left = x - tile_size(true) / 4 + 4, top = y - tile_size(false) / 2 - 0x17;
@@ -126,22 +127,22 @@ UiRect unit_frame_rect(rc::Cpu& c, Unit self, int32_t dx, int32_t dy, int32_t re
 		marker_rect.top() = top;
 		marker_rect.right() = left + 2;
 		marker_rect.bottom() = top + 0x28;
-		civ3::platform_at<platform::rect::unite>(c, depth, r, r, marker_rect);
+		platform::rect::unite(civ3::rect_storage(c, r), civ3::rect_storage(c, r), civ3::rect_storage(c, marker_rect));
 	}
 	if (a.unknown_12c() & 1) {
 		a.unknown_12c() = a.unknown_12c() & ~1;
 		if (const Unit other = civ3::direct_at<civ3::ui::main_screen_unit_at>(c, depth,
 			civ3::the_main_screen(c), self.x(), self.y(), self))
-			civ3::platform_at<platform::rect::unite>(c, depth, r, r, civ3::direct_at<civ3::ui::unit_frame_rect>(c,
-				depth, other, dx, dy, 0));
+			platform::rect::unite(civ3::rect_storage(c, r), civ3::rect_storage(c, r), civ3::rect_storage(c, civ3::direct_at<civ3::ui::unit_frame_rect>(c,
+				depth, other, dx, dy, 0)));
 	}
 	const biq::UnitType type = the_scenario(c).unit_types()[u32(self.type())];
 	if (civ3::direct_at<civ3::biq::unit_type::has_ability>(c, depth,
 		type, static_cast<int32_t>(civ3::biq::UnitType::army)) &&
 	    self.army_top_defender() != -1) {
 		if (const gaddr<void> top = the_unit_list(c).object(self.army_top_defender()))
-			civ3::platform_at<platform::rect::unite>(c, depth, r, r, civ3::direct_at<civ3::ui::unit_frame_rect>(c,
-				depth, civ3::Unit(c, top.as<civ3::Unit>()), dx, dy, rest));
+			platform::rect::unite(civ3::rect_storage(c, r), civ3::rect_storage(c, r), civ3::rect_storage(c, civ3::direct_at<civ3::ui::unit_frame_rect>(c,
+				depth, civ3::Unit(c, top.as<civ3::Unit>()), dx, dy, rest)));
 	}
 	return r;
 }
@@ -157,10 +158,11 @@ UiRect unit_frame_rect(rc::Cpu& c, Unit self, int32_t dx, int32_t dy, int32_t re
 // unit's marker and, for one that can found a city, the new city's tiles;
 // over it the health bar, framed where `rest` asks for it.
 void unit_draw(rc::Cpu& c, Unit self, Surface surface, int32_t dx, int32_t dy, uint32_t rest) {
+	uint8_t colours_storage[0x40 * 3]{};
 	// The palette's colours, where the original's frame has them, as their
 	// address is passed on.
 	constexpr uint32_t depth = 0xdc;
-	const Bytes colours(c, Frame(c).local<uint8_t>(0xc0).ptr());
+	const Bytes colours(c, civ3::local_view<uint8_t[0x40 * 3]>(colours_storage).ptr());
 	if ((debug_bits(c, depth) & 1) == 1 && (clean_map_bits(c).get() & 0x10000)) return;
 	const auto screen_player = civ3::the_main_screen(c).screen_player().get();
 	const auto has = [&](uint32_t ability) {
@@ -226,8 +228,8 @@ void unit_draw(rc::Cpu& c, Unit self, Surface surface, int32_t dx, int32_t dy, u
 	if (civ3::the_main_screen(c).current_unit().get() == self) {
 		civ3::direct_at<civ3::ui::animator_draw_marker>(c, depth, civ3::the_animator(c), x, y);
 		if (static_cast<uint8_t>(direct_at<units::can_perform_command>(c, depth, self, build_city)) && a.kind() == 1)
-			(civ3::direct_at<civ3::ui::main_screen_draw_city_site>(c, depth,
-				civ3::the_main_screen(c)), civ3::previous_result(c));
+			civ3::direct_at<civ3::ui::main_screen_draw_city_site>(c, depth,
+				civ3::the_main_screen(c));
 	}
 	// Its frame, its size asked anew for each half, drawn blended onto
 	// `surface`, with the screen's under it where that has its key colour.
@@ -251,7 +253,7 @@ void unit_draw(rc::Cpu& c, Unit self, Surface surface, int32_t dx, int32_t dy, u
 		return width ? (z ? 0x40 : 0x80) : (z ? 0x20 : 0x40);
 	};
 	const int32_t across = tile_size(depth, true) >> 2, down = tile_size(depth + 4, false) >> 1;
-	direct_at<unit_draw_health_bar>(c, depth, self, surface, x - across, y - down, civ3::pointer_bits(palette, ~0xffu) | u32(framed));
+	direct_at<unit_draw_health_bar>(c, depth, self, surface, x - across, y - down, u32(framed));
 }
 
 // An army drawn with its top defender (0x005cc430), which unit_draw hands
@@ -264,10 +266,11 @@ void unit_draw(rc::Cpu& c, Unit self, Surface surface, int32_t dx, int32_t dy, u
 // health bar at the defender's place, and none of it where unit_draw draws
 // no unit.
 void unit_draw_army(rc::Cpu& c, Unit self, Surface surface, int32_t dx, int32_t dy, Palette palette, uint32_t rest) {
+	uint8_t colours_storage[0x40 * 3]{};
 	// The colours, where the original's frame has them, as their address is
 	// passed on.
 	constexpr uint32_t depth = 0xf0;
-	const Bytes colours(c, Frame(c).local<uint8_t>(0xc0).ptr());
+	const Bytes colours(c, civ3::local_view<uint8_t[0x40 * 3]>(colours_storage).ptr());
 	const Unit top(c, the_unit_list(c).object(self.army_top_defender()).as<Unit>());
 	const Animation a = self.animation();
 	const Animation at = self.moving() ? a : top.animation();
@@ -324,7 +327,7 @@ void unit_draw_army(rc::Cpu& c, Unit self, Surface surface, int32_t dx, int32_t 
 			direct_at<eng::sprite_draw_keyed_scaled>(c, depth, s, surface, u32(tx - (w >> 2)), u32(ty - (h >> 2)), colour, 1u, 1u, 2u, Palette::none(c));
 	}
 	if (civ3::the_main_screen(c).current_unit().get() == self)
-		(civ3::direct_at<civ3::ui::animator_draw_marker>(c, depth, civ3::the_animator(c), tx, ty), civ3::previous_result(c));
+		civ3::direct_at<civ3::ui::animator_draw_marker>(c, depth, civ3::the_animator(c), tx, ty);
 	// The army's frame and then its defender's, each its size asked anew
 	// for each half, drawn blended onto `surface`, with the screen's under it
 	// where that has its key colour.
@@ -356,14 +359,15 @@ void unit_draw_army(rc::Cpu& c, Unit self, Surface surface, int32_t dx, int32_t 
 // idle for the asking), and an army's with its owner's colours in the
 // palette's 0x40 to 0x7f.
 void unit_draw_still(rc::Cpu& c, Unit self, Surface surface, gaddr<int32_t> box) {
+	uint8_t colours_storage[0x40 * 3]{};
 	// The colours, where the original's frame has them, as their address is
 	// passed on.
 	constexpr uint32_t depth = 0xd0;
-	const Bytes colours(c, Frame(c).local<uint8_t>(0xc0).ptr());
+	const Bytes colours(c, civ3::local_view<uint8_t[0x40 * 3]>(colours_storage).ptr());
 	const Animation a = self.animation();
 	const FlcPlayer flc = a.player();
 	const UnitTypeArt art(c, a.info().get().as<UnitTypeArt>());
-	const Flc idle = *civ3::cast<Ptr<Flc>>(art.flcs().array()[Animation::idle]);
+	const Flc idle = *art.flcs().items<gaddr<Flc>>()[Animation::idle];
 	direct_at<eng::flc_player_attach>(c, depth, flc, idle, 0u);
 	direct_at<eng::flc_player_decode>(c, depth, flc, unit_art_mirror(c)[2].get(), 1u, Sprite::none(c));
 	const Sprite sprite = direct_at<eng::flc_player_sprite>(c, depth, flc);

@@ -111,12 +111,19 @@ void sell_replaced(Cpu& c, City city) {
 // builds the type its unit order upgrades to, and rushes an order that
 // pays to rush, by the reason (city_hurry's argument) that it pays for.
 void ai_manage(Cpu& c, City city) {
+	civ3::storage_t<uint8_t> ask_a_storage{};
+	civ3::storage_t<uint8_t> ask_b_storage{};
+	civ3::storage_t<int32_t> walk_storage{};
 	constexpr uint32_t depth = 0x38;
-	const civ3::Frame frame(c);
-	const gaddr<int32_t> dx = frame.local<int32_t>(0x14).ptr(), dy = frame.local<int32_t>(0x10).ptr();
-	const gaddr<int32_t> order_id = frame.local<int32_t>(8).ptr(), order_type = frame.local<int32_t>(4).ptr();
-	const gaddr<int32_t> ask_count = frame.local<int32_t>(0xc).ptr();
-	const gaddr<uint8_t> ask_a = frame.local<uint8_t>(0x25).ptr(), ask_b = frame.local<uint8_t>(0x26).ptr();
+
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
+	CityOrderLayout order_storage{};
+	const CityOrder order = local_view<CityOrder>(order_storage);
+	civ3::storage_t<int32_t> ask_count_storage{};
+	const gaddr<int32_t> ask_count = civ3::local_view<int32_t>(ask_count_storage).ptr();
+	const gaddr<uint8_t> ask_a = civ3::local_view<uint8_t>(ask_a_storage).ptr(), ask_b = civ3::local_view<uint8_t>(ask_b_storage).ptr();
 	const Map map = the_map(c);
 	const int32_t own = city.owner();
 	const int16_t land = direct_at<map::tile>(c, depth, map, index_of(map, city.x(), city.y())).get_landmass(c);
@@ -128,13 +135,13 @@ void ai_manage(Cpu& c, City city) {
 	const auto wanted = [&] { return static_cast<int32_t>(city.defenders_wanted_at(c, depth)); };
 	const auto turns = [&] {
 		return civ3::direct_at<civ3::cities::order_turns>(c, depth, city,
-			order_id.as<civ3::CityOrder>(), true);
+			order.ptr(), true);
 	};
 	const auto hurry = [&](uint32_t reason) { civ3::direct_at<civ3::cities::hurry>(c, depth,
 		city, static_cast<int32_t>(reason)); };
 	const auto read_order = [&] {
-		civ3::deref(c, order_type) = city.order().type();
-		civ3::deref(c, order_id) = city.order().id();
+		order.type() = city.order().type();
+		order.id() = city.order().id();
 	};
 	// Whether the government's hurrying by population (1) is held back by
 	// the unhappiness that rushing left: `per` (or `with` where it has
@@ -154,7 +161,7 @@ void ai_manage(Cpu& c, City city) {
 	const auto upgrade = [&](int32_t s) {
 		if (!direct_at<map::in_bounds>(c, depth, map, int32_t{city.x()}, int32_t{city.y()})) return;
 		const IdList units = the_unit_list(c);
-		const units::Stack walk{c, frame.local<int32_t>(0x24).ptr()};
+		const units::Stack walk{c, civ3::local_view<int32_t>(walk_storage).ptr()};
 		for (int32_t id = walk.first(direct_at<map::tile>(c, depth, map, index_of(map, city.x(), city.y())), depth); id != -1;
 		     id = walk.after()) {
 			const Unit u = find_unit(units, id);
@@ -222,15 +229,15 @@ void ai_manage(Cpu& c, City city) {
 	}
 
 	read_order();
-	if (civ3::deref(c, order_type) == City::unit) {
+	if (order.type() == City::unit) {
 		civ3::deref(c, ask_count) = 0;
 		civ3::deref(c, ask_a) = 0;
 		civ3::deref(c, ask_b) = 0;
 		if (static_cast<uint8_t>(city.flag_needs_at(c, depth, ask_count, ask_a, ask_b)) &&
 		    turns() > 1 &&
-		    city.counts_unit_at(c, depth, Unit::none(c), civ3::deref(c, order_id).get()) != 0)
+		    city.counts_unit_at(c, depth, Unit::none(c), order.id().get()) != 0)
 			hurry(2);
-		const int32_t id = civ3::deref(c, order_id);
+		const int32_t id = order.id();
 		if (!direct_at<biq::unit_type::has_ability>(c, depth, type_of(c, id), 0xf) ||
 		    civ3::player(c, u32(own)).golden_age_end() != -1)
 			for (int32_t u = type_of(c, id).upgrade_to(); u != -1; u = type_of(c, u).upgrade_to())
@@ -243,13 +250,13 @@ void ai_manage(Cpu& c, City city) {
 	if (civ3::direct_at<civ3::cities::shields_toward_order>(c, depth, city) <= 0) return;
 	if (unrest(1, 4)) return;
 	read_order();
-	const int32_t id = civ3::deref(c, order_id);
-	const int32_t type = civ3::deref(c, order_type);
+	const int32_t id = order.id();
+	const int32_t type = order.type();
 	if (type == City::improvement) {
-		const auto r = [&] { return building(c, civ3::deref(c, order_id)); };
+		const auto r = [&] { return building(c, order.id()); };
 		if ((r().flags() & 2) && direct_at<players::war_count>(c, depth, player_at(own, c), true) > 0 && turns() > 2) return hurry(8);
 		if (r().culture() > 0 && city.culture_income() == 0 && turns() > 2) return hurry(4);
-		if (direct_at<requires_improvement_to_grow>(c, depth, city) == civ3::deref(c, order_id) && turns() > 3) return hurry(3);
+		if (direct_at<requires_improvement_to_grow>(c, depth, city) == order.id() && turns() > 3) return hurry(3);
 		if ((r().flags() & 0x300000) &&
 		    (!static_cast<uint8_t>(civ3::direct_at<civ3::cities::reaches_capital>(c, depth,
 		        city)) ||
@@ -275,7 +282,7 @@ void ai_manage(Cpu& c, City city) {
 	if (type != City::unit) return;
 	if (strategy(c, id, 0) || strategy(c, id, 1)) {
 		const int32_t best = static_cast<int32_t>(city.best_defender_at(c, depth, 0, 0));
-		if (best != civ3::deref(c, order_id) && best != -1) return;
+		if (best != order.id() && best != -1) return;
 		const int32_t defenders = at(3, 1, -1, -1);
 		if (defenders >= wanted()) return;
 		if (turns() > (defenders <= 0 ? 1 : 4)) hurry(1);

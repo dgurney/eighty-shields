@@ -12,8 +12,6 @@ namespace platform::host::gdi {
 
 using Rect = platform::Rect;
 
-Rect read_rect(uint32_t p);
-void write_rect(uint32_t p, const Rect& r);
 
 struct Object {
 	virtual ~Object() = default;
@@ -25,13 +23,12 @@ struct Bitmap : Object {
 	int32_t width = 0, height = 0; // height > 0 (orientation in top_down)
 	bool top_down = true;
 	uint32_t bpp = 0;
-	uint32_t bits = 0;   // guest address of the pixels
+	std::unique_ptr<uint8_t[]> bits;
 	uint32_t stride = 0; // bytes per row
 	std::array<uint32_t, 256> colors{}; // 0x00RRGGBB colour table (<= 8 bpp)
-	~Bitmap() override { gfree(bits); }
 	static constexpr char kKind[] = "bitmap";
 	const char* kind() const override { return kKind; }
-	uint8_t* row(int32_t y) const { return rc::mem() + bits + static_cast<uint32_t>((top_down ? y : height - 1 - y) * static_cast<int64_t>(stride)); }
+	uint8_t* row(int32_t y) const { return bits.get() + static_cast<uint32_t>((top_down ? y : height - 1 - y) * static_cast<int64_t>(stride)); }
 };
 
 struct LogFont {

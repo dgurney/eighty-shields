@@ -69,13 +69,13 @@ HLE_API("gdi32", GetTextMetricsA, 2) {
 HLE_API("gdi32", GetTextExtentPoint32A, 4) {
 	auto dc = get<DC>(A(0));
 	if (!dc) return 0;
-	const std::optional<platform::text::Extent> e = platform::text::extent(c, A(0), dc->hfont, A(1), A(2));
+	const std::optional<platform::text::Extent> e = platform::text::extent(c, A(0), dc->hfont, reinterpret_cast<const char*>(c.mem + A(1)), A(2));
 	if (!e) return 0;
 	wr32(A(3), static_cast<uint32_t>(e->width));
 	wr32(A(3) + 4, static_cast<uint32_t>(e->height));
 	return 1;
 }
 
-HLE_API("gdi32", TextOutA, 5) { return platform::surface::draw_text(c, A(0), A(1), A(2), A(3), A(4)); }
+HLE_API("gdi32", TextOutA, 5) { return platform::surface::draw_text(c, A(0), A(1), A(2), reinterpret_cast<const char*>(c.mem + A(3)), A(4)); }
 
 } // namespace hle

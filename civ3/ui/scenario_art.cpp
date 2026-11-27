@@ -119,7 +119,8 @@ namespace civ3::ui {
 // palette stays.
 int32_t unit_art_load_palettes(rc::Cpu& c, UnitArt self) {
 	constexpr uint32_t depth = 0x328;
-	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	direct_at<engine::surface_construct>(c, depth, surface);
 	int32_t result = 0;
 	for (uint32_t k = 0; k < self.palettes().count; ++k) {
@@ -155,7 +156,8 @@ int32_t unit_art_load_palettes(rc::Cpu& c, UnitArt self) {
 // four eras.
 void citizen_art_load_heads(rc::Cpu& c, CitizenArt self) {
 	constexpr uint32_t depth = 0x2f8;
-	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	direct_at<engine::surface_construct>(c, depth, surface);
 	constexpr int32_t rows[4] = {1, 0, 3, 2};
 	const gaddr<char> file = resolve(c, depth, ::civ3::image_strings::citizen_heads_file(c).get());
@@ -189,7 +191,8 @@ void citizen_art_load_heads(rc::Cpu& c, CitizenArt self) {
 // read; the original reads both whether or not they open.
 void citizen_art_load_texts(rc::Cpu& c, CitizenArt self) {
 	constexpr uint32_t depth = 0x238;
-	const TextReader reader = Frame(c).local<TextReader>(0x228);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
 	direct_at<engine::text_reader_construct>(c, depth, reader);
 	const gaddr<char> file = resolve(c, depth, ::civ3::image_strings::citizen_labels_file(c).get());
 	if (changed(c, file, self.texts_file())) {
@@ -222,7 +225,8 @@ void citizen_art_load(rc::Cpu& c, CitizenArt self) {
 // from the file of the entry's second line.
 void main_screen_load_leaders(rc::Cpu& c, MainScreen) {
 	constexpr uint32_t depth = 0x2e4;
-	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	direct_at<engine::surface_construct>(c, depth, surface);
 	const Scenario scenario = the_scenario(c);
 	const int32_t count = scenario.civilization_count();
@@ -254,7 +258,8 @@ void main_screen_load_leaders(rc::Cpu& c, MainScreen) {
 // the last read and each section opens.
 void advisors_load_texts(rc::Cpu& c, AdvisorsForm self) {
 	constexpr uint32_t depth = 0x238;
-	const TextReader reader = Frame(c).local<TextReader>(0x228);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
 	direct_at<engine::text_reader_construct>(c, depth, reader);
 	const gaddr<char> file = resolve(c, depth, ::civ3::image_strings::labels_file(c).get());
 	if (changed(c, file, self.loaded_labels())) {
@@ -275,7 +280,8 @@ void advisors_load_texts(rc::Cpu& c, AdvisorsForm self) {
 // the close button's three; then the texts.
 void advisors_load(rc::Cpu& c, AdvisorsForm self) {
 	constexpr uint32_t depth = 0x2e8;
-	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	direct_at<engine::surface_construct>(c, depth, surface);
 	const auto read = [&](gaddr<char> file, Text<0x104> kept, uint32_t mode, gaddr<const char> name) {
 		if (!changed(c, file, kept)) return false;
@@ -339,7 +345,7 @@ void diplomacy_form_load_tables(rc::Cpu& c, DiplomacyForm self) {
 		if (const int32_t n = count)
 			items.set(direct_at<crt::operator_new>(c, 4, static_cast<uint32_t>(n) * sizeof(TradableItemLayout)).as<TradableItem>());
 		for (int32_t i = 0; i < count; ++i)
-			civ3::cast<Field<uint32_t>>(items[static_cast<uint32_t>(i)].label()) = ~0u;
+			items[static_cast<uint32_t>(i)].label() = TradableItem::generated_name(c);
 	};
 	table(self.items()[DiplomacyForm::strategic_resources], scenario.resource_count());
 	table(self.items()[DiplomacyForm::luxuries], scenario.resource_count());

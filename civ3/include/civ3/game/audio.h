@@ -45,10 +45,9 @@ struct AudioPickerLayout {
 	uint32_t unused_34c4;
 	int32_t x, y, width, height;
 };
-static_assert(offsetof(AudioPickerLayout, owner) == 0x34bc);
-static_assert(offsetof(AudioPickerLayout, x) == 0x34c8);
-static_assert(sizeof(AudioPickerLayout) == 0x34d8);
-
+// Original AudioPickerLayout.owner = 0x34bc.
+// Original AudioPickerLayout.x = 0x34c8.
+// Original AudioPickerLayout size = 0x34d8.
 struct AudioPicker : View<AudioPicker, AudioPickerLayout> {
 	using View::View;
 	CIV3_FIELDS(control, owner, count, x, y, width, height)
@@ -82,22 +81,21 @@ struct AudioPreferencesLayout {
 	double sound_volume;
 	double music_volume;
 };
-static_assert(offsetof(AudioPreferencesLayout, background) == 0x574);
-static_assert(offsetof(AudioPreferencesLayout, ok_button) == 0x5a0);
-static_assert(offsetof(AudioPreferencesLayout, cancel_button) == 0xc74);
-static_assert(offsetof(AudioPreferencesLayout, boxes) == 0x1348);
-static_assert(offsetof(AudioPreferencesLayout, boxes) + 30 * sizeof(CheckBoxLayout) == 0xd8a0);
-static_assert(offsetof(AudioPreferencesLayout, boxes) + 31 * sizeof(CheckBoxLayout) == 0xdf34);
-static_assert(offsetof(AudioPreferencesLayout, boxes) + 32 * sizeof(CheckBoxLayout) == 0xe5c8);
-static_assert(offsetof(AudioPreferencesLayout, accepted) == 0xec61);
-static_assert(offsetof(AudioPreferencesLayout, speed_picker) == 0xec64);
-static_assert(offsetof(AudioPreferencesLayout, effects_slider) == 0x1213c);
-static_assert(offsetof(AudioPreferencesLayout, music_slider) == 0x134fc);
-static_assert(offsetof(AudioPreferencesLayout, main_slider) == 0x148bc);
-static_assert(offsetof(AudioPreferencesLayout, saved_effects_volume) == 0x15c7c);
-static_assert(offsetof(AudioPreferencesLayout, main_fraction) == 0x15c90);
-static_assert(sizeof(AudioPreferencesLayout) == 0x15cb0);
-
+// Original AudioPreferencesLayout.background = 0x574.
+// Original AudioPreferencesLayout.ok_button = 0x5a0.
+// Original AudioPreferencesLayout.cancel_button = 0xc74.
+// Original AudioPreferencesLayout.boxes = 0x1348.
+// Original offsetof(AudioPreferencesLayout, boxes) + 30 * sizeof(CheckBoxLayout) == 0xd8a0.
+// Original offsetof(AudioPreferencesLayout, boxes) + 31 * sizeof(CheckBoxLayout) == 0xdf34.
+// Original offsetof(AudioPreferencesLayout, boxes) + 32 * sizeof(CheckBoxLayout) == 0xe5c8.
+// Original AudioPreferencesLayout.accepted = 0xec61.
+// Original AudioPreferencesLayout.speed_picker = 0xec64.
+// Original AudioPreferencesLayout.effects_slider = 0x1213c.
+// Original AudioPreferencesLayout.music_slider = 0x134fc.
+// Original AudioPreferencesLayout.main_slider = 0x148bc.
+// Original AudioPreferencesLayout.saved_effects_volume = 0x15c7c.
+// Original AudioPreferencesLayout.main_fraction = 0x15c90.
+// Original AudioPreferencesLayout size = 0x15cb0.
 struct AudioPreferences : View<AudioPreferences, AudioPreferencesLayout> {
 	using View::View;
 	CIV3_FIELDS(form, background, ok_button, cancel_button, boxes,

@@ -1,6 +1,6 @@
 #include "platform/terrain_art.h"
 #include "platform/vfs.h"
-#include "rc/log.h"
+#include "platform/log.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -25,14 +25,14 @@ std::vector<uint8_t> load_fog() {
 	if (path) file.open(*path, std::ios::binary | std::ios::ate);
 	const auto size = file.tellg();
 	if (size <= 0 || size > std::numeric_limits<int>::max())
-		rc::fatal("cannot open base terrain art %s", name.data());
+		platform::fatal("cannot open base terrain art %s", name.data());
 
 	const auto free_packet = [](AVPacket* packet) { av_packet_free(&packet); };
 	const auto free_context = [](AVCodecContext* context) { avcodec_free_context(&context); };
 	const auto free_frame = [](AVFrame* frame) { av_frame_free(&frame); };
 	const std::unique_ptr<AVPacket, decltype(free_packet)> packet(av_packet_alloc());
 	const AVCodec* codec = avcodec_find_decoder(AV_CODEC_ID_PCX);
-	if (!codec) rc::fatal("FFmpeg PCX decoder is unavailable");
+	if (!codec) platform::fatal("FFmpeg PCX decoder is unavailable");
 	const std::unique_ptr<AVCodecContext, decltype(free_context)> context(avcodec_alloc_context3(codec));
 	const std::unique_ptr<AVFrame, decltype(free_frame)> frame(av_frame_alloc());
 	file.seekg(0);
@@ -41,10 +41,10 @@ std::vector<uint8_t> load_fog() {
 	    avcodec_open2(context.get(), codec, nullptr) < 0 ||
 	    avcodec_send_packet(context.get(), packet.get()) < 0 ||
 	    avcodec_receive_frame(context.get(), frame.get()) < 0)
-		rc::fatal("cannot decode base terrain art %s", name.data());
+		platform::fatal("cannot decode base terrain art %s", name.data());
 
 	if (frame->format != AV_PIX_FMT_PAL8 || frame->width != fog_width || frame->height != fog_height)
-		rc::fatal("unexpected dimensions or pixel format in %s", name.data());
+		platform::fatal("unexpected dimensions or pixel format in %s", name.data());
 	std::vector<uint8_t> indices(fog_width * fog_height);
 	for (int y = 0; y < fog_height; ++y)
 		std::memcpy(indices.data() + y * fog_width, frame->data[0] + y * frame->linesize[0], fog_width);

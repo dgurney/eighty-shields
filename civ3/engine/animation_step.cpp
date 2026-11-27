@@ -349,8 +349,8 @@ uint32_t civ3::engine::animation_update(rc::Cpu& c, Animation a, uint32_t second
 		civ3::direct<civ3::engine::animation_run>(c, a);
 		return 0;
 	}
-	platform::process::debug_output(c, civ3::to_platform(image_strings::animation_kind_names(c)[u32(a.kind())].get()));
-	platform::process::debug_output(c, civ3::to_platform(::source_literals::str_animation_missing.ptr()));
+	platform::process::debug_output(c, civ3::host_text(c, image_strings::animation_kind_names(c)[u32(a.kind())].get()));
+	platform::process::debug_output(c, civ3::host_text(c, ::source_literals::str_animation_missing.ptr()));
 	a.kind() = art_has(c, a, a.queued_kind()) ? a.queued_kind().get() : int32_t{Animation::idle};
 	return 0;
 }
@@ -368,7 +368,7 @@ civ3::Sprite civ3::engine::animation_decode_frame(rc::Cpu& c, Animation a, uint3
 	const UnitTypeArt art = a.art();
 	if (direct<flc_player_attach>(c, player, *art.flcs().items<civ3::gaddr<civ3::Flc>>()[u32(a.kind())], 0)) {
 		direct<flc_player_attach>(c, player, *a.art().flcs().items<civ3::gaddr<civ3::Flc>>()[1], 0);
-		platform::process::debug_output(c, civ3::to_platform(::source_literals::str_draw_init_failed.ptr()));
+		platform::process::debug_output(c, civ3::host_text(c, ::source_literals::str_draw_init_failed.ptr()));
 	}
 	return direct<flc_player_decode>(c, player, unit_art_mirror(c)[direction - 1], frame, Sprite(c, 0));
 }

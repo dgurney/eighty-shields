@@ -27,14 +27,14 @@ namespace civ3 {
 // and columns it is, whose open (slot 0) and choice (slot 8) are the
 // dialog's.
 struct GovernorPickerLayout {
-	uint8_t base[0x34bc];              // 0x0000, the Picker
+	embed<Picker> base;              // 0x0000, the Picker
 	// The control's id: of the General tab's choices 0 to 6 and of their
 	// cities 7 to 13, of the Production tab's choices 14 to 28 and of their
 	// cities 29 to 43; 0 from the constructor.
 	int32_t id;                        // 0x34bc
 };
-static_assert(offsetof(GovernorPickerLayout, id) == 0x34bc);
-static_assert(sizeof(GovernorPickerLayout) == 0x34c0);
+// Original GovernorPickerLayout.id = 0x34bc.
+// Original GovernorPickerLayout size = 0x34c0.
 
 struct GovernorPicker : View<GovernorPicker, GovernorPickerLayout> {
 	using View::View;
@@ -80,25 +80,24 @@ struct GovernorLayout {
 	embed<UiRect> ok_rect;             // 0x943b8
 	embed<UiRect> close_rect;          // 0x943c8
 };
-static_assert(offsetof(GovernorLayout, defaults_box) == 0x574);
-static_assert(offsetof(GovernorLayout, sprite_c08) == 0xc08);
-static_assert(offsetof(GovernorLayout, city) == 0xc34);
-static_assert(offsetof(GovernorLayout, hover_tab) == 0xc38);
-static_assert(offsetof(GovernorLayout, hover_button) == 0xc40);
-static_assert(offsetof(GovernorLayout, close_sprite) == 0xc48);
-static_assert(offsetof(GovernorLayout, texts) == 0xc4c);
-static_assert(offsetof(GovernorLayout, tab) == 0x31e0);
-static_assert(offsetof(GovernorLayout, general_pickers) == 0x31e4);
-static_assert(offsetof(GovernorLayout, production_pickers) == 0x31464);
-static_assert(offsetof(GovernorLayout, general) == 0x942e4);
-static_assert(offsetof(GovernorLayout, production) == 0x9431c);
-static_assert(offsetof(GovernorLayout, open_picker) == 0x94394);
-static_assert(offsetof(GovernorLayout, general_tab_rect) == 0x94398);
-static_assert(offsetof(GovernorLayout, production_tab_rect) == 0x943a8);
-static_assert(offsetof(GovernorLayout, ok_rect) == 0x943b8);
-static_assert(offsetof(GovernorLayout, close_rect) == 0x943c8);
-static_assert(sizeof(GovernorLayout) == 0x943d8);
-
+// Original GovernorLayout.defaults_box = 0x574.
+// Original GovernorLayout.sprite_c08 = 0xc08.
+// Original GovernorLayout.city = 0xc34.
+// Original GovernorLayout.hover_tab = 0xc38.
+// Original GovernorLayout.hover_button = 0xc40.
+// Original GovernorLayout.close_sprite = 0xc48.
+// Original GovernorLayout.texts = 0xc4c.
+// Original GovernorLayout.tab = 0x31e0.
+// Original GovernorLayout.general_pickers = 0x31e4.
+// Original GovernorLayout.production_pickers = 0x31464.
+// Original GovernorLayout.general = 0x942e4.
+// Original GovernorLayout.production = 0x9431c.
+// Original GovernorLayout.open_picker = 0x94394.
+// Original GovernorLayout.general_tab_rect = 0x94398.
+// Original GovernorLayout.production_tab_rect = 0x943a8.
+// Original GovernorLayout.ok_rect = 0x943b8.
+// Original GovernorLayout.close_rect = 0x943c8.
+// Original GovernorLayout size = 0x943d8.
 struct Governor : View<Governor, GovernorLayout> {
 	using View::View;
 	CIV3_FIELDS(form, defaults_box, sprite_c08, city, hover_tab, hover_tab_shown, hover_button, ok_sprite, close_sprite,

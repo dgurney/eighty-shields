@@ -1,8 +1,8 @@
+#include "platform/log.h"
 #include "platform/vfs.h"
 
 #include "platform/cp1252.h"
 #include "platform/path.h"
-#include "rc/runtime.h"
 
 #include <algorithm>
 #include <map>
@@ -178,7 +178,7 @@ void invalidate_locked(const fs::path& host_dir) {
 void set_overlay(const fs::path& dir) {
 	std::lock_guard lk(g_lock);
 	g_overlay = dir;
-	RC_INFO("file writes go to the overlay %s", dir.string().c_str());
+	PLATFORM_INFO("file writes go to the overlay %s", dir.string().c_str());
 }
 
 bool overlay_active() {
@@ -194,13 +194,13 @@ fs::path overlay_dir() {
 void hide(std::string_view guest_dir) {
 	const std::string a = absolute(guest_dir);
 	const auto comps = components(a);
-	if (!comps) rc::fatal("overlay: %s is not in the install, so it cannot be hidden", a.c_str());
+	if (!comps) platform::fatal("overlay: %s is not in the install, so it cannot be hidden", a.c_str());
 	std::lock_guard lk(g_lock);
-	if (g_overlay.empty()) rc::fatal("overlay: hiding %s needs an overlay", a.c_str());
+	if (g_overlay.empty()) platform::fatal("overlay: hiding %s needs an overlay", a.c_str());
 	std::string key;
 	for (const std::string& comp : *comps) key += "/" + to_lower(comp);
 	g_hidden.insert(key);
-	RC_INFO("the overlay hides what the install holds in %s", a.c_str());
+	PLATFORM_INFO("the overlay hides what the install holds in %s", a.c_str());
 }
 
 std::optional<fs::path> to_host(std::string_view guest) {
@@ -245,12 +245,12 @@ std::optional<fs::path> to_host_write(std::string_view guest, bool preserve) {
 		const fs::path parent = r.overlay.parent_path();
 		if (!fs::is_directory(parent) && r.hidden < 2 && fs::is_directory(r.install.parent_path())) {
 			if (fs::create_directories(parent, ec); ec)
-				rc::fatal("overlay: cannot create %s: %s", parent.string().c_str(), ec.message().c_str());
+				platform::fatal("overlay: cannot create %s: %s", parent.string().c_str(), ec.message().c_str());
 			invalidate_locked(g_overlay);
 		}
 		if (preserve && !r.deleted && !r.hidden && fs::is_regular_file(r.install))
 			if (fs::copy_file(r.install, r.overlay, ec); ec)
-				rc::fatal("overlay: cannot copy %s: %s", r.install.string().c_str(), ec.message().c_str());
+				platform::fatal("overlay: cannot copy %s: %s", r.install.string().c_str(), ec.message().c_str());
 	}
 	return r.overlay;
 }

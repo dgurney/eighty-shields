@@ -6,6 +6,7 @@
 // takes in the host's events and advances the virtual clock where it finds
 // nothing, as PeekMessageA did: the pumps peek as often, in the same order.
 
+#include "platform/host/autotest.h"
 #include "civ3/guest/jgl_override.h"
 #include "jgl/graphsy.h"
 #include "platform/window.h"
@@ -66,6 +67,7 @@ void discard(rc::Cpu& c, uint32_t first, uint32_t last) {
 // Slot 0x124 (0x1003d430): a message handled (slot 0x128), or, where there is
 // none, a wait for one: 1.
 uint32_t jgl::graphsy::pump_frame(rc::Cpu& c, Graphsy self) {
+	const platform::host::autotest::WaitSite wait_site(jgl::entries::graphsy_pump_frame);
 	if (const uint32_t pumped = self.pump_message(c)) return pumped;
 	return platform::window::wait(c) ? 1 : 0;
 }
@@ -74,6 +76,7 @@ uint32_t jgl::graphsy::pump_frame(rc::Cpu& c, Graphsy self) {
 // the old network layer's, which goes to the event sink's slot 0x34 (where
 // there is a sink) unhandled: 1, or 0 where there is none.
 uint32_t jgl::graphsy::pump_message(rc::Cpu& c, Graphsy) {
+	const platform::host::autotest::WaitSite wait_site(jgl::entries::graphsy_pump_message);
 	Message m;
 	if (!platform::window::peek(c, m, 0, 0, 0, true)) return 0;
 	if (m.message == message::network) {
@@ -97,6 +100,7 @@ uint32_t jgl::graphsy::pump_message(rc::Cpu& c, Graphsy) {
 // nothing set where the first range had none (docs/re/departures.md, "The
 // message pump's earliest message").
 uint32_t jgl::graphsy::pump_other(rc::Cpu& c, Graphsy) {
+	const platform::host::autotest::WaitSite wait_site(jgl::entries::graphsy_pump_other);
 	Message found;
 	if (!platform::window::peek(c, found, 0, 0, 0xff, false) && !platform::window::peek(c, found, 0, 0x109, 0x1ff, false) &&
 	    !platform::window::peek(c, found, 0, 0x20b, 0xffff, false))
@@ -112,29 +116,36 @@ uint32_t jgl::graphsy::pump_other(rc::Cpu& c, Graphsy) {
 
 // Slots 0x130 and 0x134 (0x1003d5a0, 0x1003d5e0): a WM_PAINT, or a key's
 // message (WM_KEYDOWN to WM_KEYLAST), handled: 1, or 0 where there is none.
-uint32_t jgl::graphsy::pump_paint(rc::Cpu& c, Graphsy) { return pump_one(c, message::paint, message::paint); }
-uint32_t jgl::graphsy::pump_key(rc::Cpu& c, Graphsy) { return pump_one(c, message::key_down, message::last_key); }
+uint32_t jgl::graphsy::pump_paint(rc::Cpu& c, Graphsy) {
+	const platform::host::autotest::WaitSite wait_site(jgl::entries::graphsy_pump_paint); return pump_one(c, message::paint, message::paint); }
+uint32_t jgl::graphsy::pump_key(rc::Cpu& c, Graphsy) {
+	const platform::host::autotest::WaitSite wait_site(jgl::entries::graphsy_pump_key); return pump_one(c, message::key_down, message::last_key); }
 
 // Slots 0x138 and 0x13c (0x1003d750, 0x1003d7a0): a character's message
 // (the window procedure's key handler's, until none is left), or the
 // mouse's, handled: 1, or 0 where there is none.
-uint32_t jgl::graphsy::pump_char(rc::Cpu& c, Graphsy) { return pump_one(c, message::character, message::character); }
-uint32_t jgl::graphsy::pump_mouse(rc::Cpu& c, Graphsy) { return pump_one(c, message::mouse_move, message::wheel); }
+uint32_t jgl::graphsy::pump_char(rc::Cpu& c, Graphsy) {
+	const platform::host::autotest::WaitSite wait_site(jgl::entries::graphsy_pump_char); return pump_one(c, message::character, message::character); }
+uint32_t jgl::graphsy::pump_mouse(rc::Cpu& c, Graphsy) {
+	const platform::host::autotest::WaitSite wait_site(jgl::entries::graphsy_pump_mouse); return pump_one(c, message::mouse_move, message::wheel); }
 
 // Slots 0x148 and 0x14c (0x1003d7f0, 0x1003d820): the keys' and the mouse's
 // messages discarded.
 uint32_t jgl::graphsy::discard_keys(rc::Cpu& c, Graphsy) {
+	const platform::host::autotest::WaitSite wait_site(jgl::entries::graphsy_discard_keys);
 	discard(c, message::key_down, message::last_key);
 	return 0;
 }
 
 uint32_t jgl::graphsy::discard_mouse(rc::Cpu& c, Graphsy) {
+	const platform::host::autotest::WaitSite wait_site(jgl::entries::graphsy_discard_mouse);
 	discard(c, message::mouse_move, message::wheel);
 	return 0;
 }
 
 // Slot 0x150 (0x1003d8a0): every engine timer's message handled: 0.
 uint32_t jgl::graphsy::pump_timers(rc::Cpu& c, Graphsy) {
+	const platform::host::autotest::WaitSite wait_site(jgl::entries::graphsy_pump_timers);
 	Message m;
 	while (platform::window::peek(c, m, 0, message::timer, message::timer, true)) handle(c, m);
 	return 0;

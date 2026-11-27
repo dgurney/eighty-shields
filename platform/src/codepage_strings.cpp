@@ -1,5 +1,4 @@
 #include "platform/cp1252.h"
-#include "rc/runtime.h"
 
 #include <algorithm>
 #include <cstring>
@@ -45,82 +44,66 @@ char16_t mapped(char16_t w, bool upper, bool lower) {
 }
 } // namespace
 
-void widen(rc::Cpu& c, uint32_t src, uint32_t dst, int32_t count) {
-	for (int32_t i = 0; i < count; ++i) rc::wr16(c.mem, dst + 2 * i, to_wide(rc::rd8(c.mem, src + i)));
+void widen(const uint8_t* src, char16_t* dst, int32_t count) {
+	for (int32_t i = 0; i < count; ++i) dst[i] = to_wide(src[i]);
 }
 
-void narrow(rc::Cpu& c, uint32_t src, uint32_t dst, int32_t count) {
-	for (int32_t i = 0; i < count; ++i) rc::wr8(c.mem, dst + i, from_unicode(rc::rd16(c.mem, src + 2 * i)).value_or('?'));
+void narrow(const char16_t* src, uint8_t* dst, int32_t count) {
+	for (int32_t i = 0; i < count; ++i) dst[i] = from_unicode(src[i]).value_or('?');
 }
 
-void byte_types(rc::Cpu& c, uint32_t src, uint32_t dst, int32_t count, bool classify) {
-	for (int32_t i = 0; i < count; ++i) rc::wr16(c.mem, dst + 2 * i, classify ? kCtype1[rc::rd8(c.mem, src + i)] : 0);
+void byte_types(const uint8_t* src, uint16_t* dst, int32_t count, bool classify) {
+	for (int32_t i = 0; i < count; ++i) dst[i] = classify ? kCtype1[src[i]] : 0;
 }
 
-void map_bytes(rc::Cpu& c, uint32_t src, uint32_t dst, int32_t count, bool upper, bool lower) {
-	for (int32_t i = 0; i < count; ++i) rc::wr8(c.mem, dst + i, mapped(rc::rd8(c.mem, src + i), upper, lower));
+void map_bytes(const uint8_t* src, uint8_t* dst, int32_t count, bool upper, bool lower) {
+	for (int32_t i = 0; i < count; ++i) dst[i] = mapped(src[i], upper, lower);
 }
 
-void wide_types(rc::Cpu& c, uint32_t src, uint32_t dst, int32_t count, bool classify) {
-	for (int32_t i = 0; i < count; ++i) rc::wr16(c.mem, dst + 2 * i, classify ? ctype1(rc::rd16(c.mem, src + 2 * i)) : 0);
+void wide_types(const char16_t* src, uint16_t* dst, int32_t count, bool classify) {
+	for (int32_t i = 0; i < count; ++i) dst[i] = classify ? ctype1(src[i]) : 0;
 }
 
-void map_wide(rc::Cpu& c, uint32_t src, uint32_t dst, int32_t count, bool upper, bool lower) {
-	for (int32_t i = 0; i < count; ++i) rc::wr16(c.mem, dst + 2 * i, mapped(char16_t(rc::rd16(c.mem, src + 2 * i)), upper, lower));
+void map_wide(const char16_t* src, char16_t* dst, int32_t count, bool upper, bool lower) {
+	for (int32_t i = 0; i < count; ++i) dst[i] = mapped(src[i], upper, lower);
 }
 
-int compare_bytes(rc::Cpu& c, uint32_t first, int32_t n1, uint32_t second, int32_t n2, bool fold) {
+int compare_bytes(const uint8_t* first, int32_t n1, const uint8_t* second, int32_t n2, bool fold) {
 	for (int32_t i = 0; i < std::min(n1, n2); ++i) {
-		uint8_t a = rc::rd8(c.mem, first + i), b = rc::rd8(c.mem, second + i);
-		if (fold) {
-			a = platform::cp1252::to_upper(a);
-			b = platform::cp1252::to_upper(b);
-		}
+		const uint8_t a = fold ? to_upper(first[i]) : first[i];
+		const uint8_t b = fold ? to_upper(second[i]) : second[i];
 		if (a != b) return a < b ? -1 : 1;
 	}
 	return n1 - n2;
 }
 
-int compare_wide(rc::Cpu&, uint32_t first, int32_t n1, uint32_t second, int32_t n2, bool fold) {
-	auto s1 = rc::read_wstr(first), s2 = rc::read_wstr(second);
-	if (n1 >= 0) s1.resize(std::min<size_t>(s1.size(), n1));
-	if (n2 >= 0) s2.resize(std::min<size_t>(s2.size(), n2));
-	for (size_t i = 0; i < std::min(s1.size(), s2.size()); ++i) {
-		const char16_t a = fold ? mapped(s1[i], true, false) : s1[i];
-		const char16_t b = fold ? mapped(s2[i], true, false) : s2[i];
+int compare_wide(const char16_t* first, int32_t n1, const char16_t* second, int32_t n2, bool fold) {
+	const auto length = [](const char16_t* p, int32_t limit) {
+		int32_t n = 0;
+		while ((limit < 0 || n < limit) && p[n]) ++n;
+		return n;
+	};
+	n1 = length(first, n1);
+	n2 = length(second, n2);
+	for (int32_t i = 0; i < std::min(n1, n2); ++i) {
+		const char16_t a = fold ? mapped(first[i], true, false) : first[i];
+		const char16_t b = fold ? mapped(second[i], true, false) : second[i];
 		if (a != b) return a < b ? -1 : 1;
 	}
-	return static_cast<int>(s1.size()) - static_cast<int>(s2.size());
+	return n1 - n2;
 }
 
-uint32_t copy_bounded(rc::Cpu& c, uint32_t dst, uint32_t src, uint32_t capacity) {
-	if (!capacity) return dst;
-	// The original copies forwards. With overlapping buffers, bytes it has
-	// written can become part of the input before it reaches the terminator.
-	if (dst > src && dst - src < capacity - 1) {
-		uint32_t i = 0;
-		for (; i < capacity - 1; ++i) {
-			const uint8_t byte = rc::rd8(c.mem, src + i);
-			if (!byte) break;
-			rc::wr8(c.mem, dst + i, byte);
-		}
-		rc::wr8(c.mem, dst + i, 0);
-		return dst;
-	}
-	const char* from = reinterpret_cast<const char*>(c.mem + src);
-	const char* end = static_cast<const char*>(std::memchr(from, 0, capacity - 1));
-	const size_t length = end ? static_cast<size_t>(end - from) : capacity - 1;
-	RC_AUDIT_HOST_READ(src, static_cast<uint32_t>(length + (end != nullptr)));
-	std::memmove(c.mem + dst, from, length);
-	rc::wr8(c.mem, dst + static_cast<uint32_t>(length), 0);
-	RC_AUDIT_WRITE(dst, static_cast<uint32_t>(length + 1));
-	return dst;
+void copy_bounded(char* dst, const char* src, uint32_t capacity) {
+	if (!capacity) return;
+	// lstrcpynA copies forwards, including when the destination overlaps
+	// the source. The next source byte can be one which was just written.
+	uint32_t i = 0;
+	for (; i < capacity - 1 && src[i]; ++i) dst[i] = src[i];
+	dst[i] = 0;
 }
 
-uint32_t uppercase(rc::Cpu& c, uint32_t address) {
-	if (address < 0x10000) return to_upper(static_cast<uint8_t>(address));
-	for (uint32_t i = address; const uint8_t ch = rc::rd8(c.mem, i); ++i) rc::wr8(c.mem, i, to_upper(ch));
-	return address;
+void uppercase(char* text) {
+	for (; *text; ++text) *text = static_cast<char>(to_upper(static_cast<uint8_t>(*text)));
 }
 
 } // namespace platform::cp1252

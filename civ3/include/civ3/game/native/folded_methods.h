@@ -3,6 +3,7 @@
 #include "civ3/guest/native.h"
 #include "civ3/guest/word.h"
 #include "civ3/engine/animation.h"
+#include "civ3/engine/audio.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/ui/controls.h"
 
@@ -24,10 +25,10 @@ uint32_t form_poll_network(rc::Cpu& c);
 uint32_t method_first_argument(rc::Cpu&, uint32_t argument);
 gaddr<void> method_this(rc::Cpu&, gaddr<void> self);
 Form method_this_from_surface(rc::Cpu& c, Surface self);
-uint32_t method_dword_at_4(rc::Cpu& c, gaddr<void> self);
-uint32_t method_dword_at_8(rc::Cpu& c, gaddr<void> self);
-uint32_t method_dword_at_0x48(rc::Cpu& c, gaddr<void> self);
-uint32_t method_dword_at_0x4c(rc::Cpu& c, gaddr<void> self);
+gaddr<int8_t> method_dword_at_4(rc::Cpu&, AnimationInfo self);
+Word method_dword_at_8(rc::Cpu& c, gaddr<void> self);
+gaddr<SoundProxy> method_dword_at_0x48(rc::Cpu&, SoundProxy self);
+gaddr<SoundProxy> method_dword_at_0x4c(rc::Cpu&, SoundProxy self);
 gaddr<const char> method_address_of_0x74(rc::Cpu&, biq::Civilization self);
 uint32_t method_dword_at_0x20_1(rc::Cpu&, AnimationInfo self, uint32_t);
 uint32_t method_dword_at_0x24_1(rc::Cpu&, AnimationInfo self, uint32_t);

@@ -23,15 +23,24 @@
 #include "jgl/graphsy.h"
 #include "civ3/guest/jgl_override.h"
 
+#include <mutex>
+
 namespace jgl::startup {
 uint32_t attach(rc::Cpu& c, uint32_t, uint32_t, uint32_t);
 }
 
 JGL_NATIVE(stdcall, jgl::startup::attach, dll_entry);
 
+void jgl::initialize_display_lists(rc::Cpu& c) {
+	static std::once_flag initialized;
+	std::call_once(initialized, [&] {
+		the_display_modes(c).growth() = 1;
+		the_display_mode_records(c).growth() = 1;
+	});
+}
+
 uint32_t jgl::startup::attach(rc::Cpu& c, uint32_t, uint32_t, uint32_t) {
-	the_display_modes(c).growth() = 1;
-	the_display_mode_records(c).growth() = 1;
+	initialize_display_lists(c);
 	return 1;
 }
 

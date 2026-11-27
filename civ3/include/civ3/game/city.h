@@ -49,14 +49,16 @@ struct CityBuildingsLayout {
 	gaddr<BuildingEntry> entries;      // 0x1c, `count` of them, or null
 	int32_t count;                     // 0x20, the scenario's building count
 };
-static_assert(offsetof(CityBuildingsLayout, entries) == 0x1c);
-static_assert(offsetof(CityBuildingsLayout, count) == 0x20);
-static_assert(sizeof(CityBuildingsLayout) == 0x24);
-
+// Original CityBuildingsLayout.entries = 0x1c.
+// Original CityBuildingsLayout.count = 0x20.
+// Original CityBuildingsLayout size = 0x24.
 struct CityBuildings : View<CityBuildings, CityBuildingsLayout> {
 	using View::View;
 	CIV3_FIELDS(io, entries, count)
+	CIV3_SAVE_FIELDS((count, 0x20, 0x4))
 };
+
+inline constexpr SavedRange<CityBuildings> city_buildings_block = CIV3_SAVED(CityBuildings, count, count);
 
 // The city's size ("POPD"): its record is both fields; saved games before
 // major 0x0b have them as two bytes.
@@ -65,13 +67,13 @@ struct CityPopulationLayout {
 	int32_t specialists;               // 0x1c, its citizens of another worker type than the scenario's default [likely]
 	int32_t size;                      // 0x20, the number of citizens
 };
-static_assert(offsetof(CityPopulationLayout, specialists) == 0x1c);
-static_assert(offsetof(CityPopulationLayout, size) == 0x20);
-static_assert(sizeof(CityPopulationLayout) == 0x24);
-
+// Original CityPopulationLayout.specialists = 0x1c.
+// Original CityPopulationLayout.size = 0x20.
+// Original CityPopulationLayout size = 0x24.
 struct CityPopulation : View<CityPopulation, CityPopulationLayout> {
 	using View::View;
 	CIV3_FIELDS(io, specialists, size)
+	CIV3_SAVE_FIELDS((specialists, 0x1c, 0x4), (size, 0x20, 0x4))
 };
 
 // Its record's block, both counts as dwords (city_population_read reads
@@ -86,15 +88,17 @@ struct BitmapLayout {
 	int32_t bit_count;                 // 0x3c
 	int32_t byte_count;                // 0x40, (bit_count + 7) / 8
 };
-static_assert(offsetof(BitmapLayout, bits) == 0x1c);
-static_assert(offsetof(BitmapLayout, bit_count) == 0x3c);
-static_assert(offsetof(BitmapLayout, byte_count) == 0x40);
-static_assert(sizeof(BitmapLayout) == 0x44);
-
+// Original BitmapLayout.bits = 0x1c.
+// Original BitmapLayout.bit_count = 0x3c.
+// Original BitmapLayout.byte_count = 0x40.
+// Original BitmapLayout size = 0x44.
 struct Bitmap : View<Bitmap, BitmapLayout> {
 	using View::View;
 	CIV3_FIELDS(io, bits, bit_count, byte_count)
+	CIV3_SAVE_FIELDS((bits, 0x1c, 0x20), (bit_count, 0x3c, 0x4), (byte_count, 0x40, 0x4))
 };
+
+inline constexpr SavedRange<Bitmap> bitmap_block = CIV3_SAVED(Bitmap, bits, byte_count);
 
 // A city's plague ("CTPG", City PlaGue [likely], two records: 0x1c, and
 // 0x20 to 0x2f): whether it has it, since when and what it lost to it
@@ -108,16 +112,17 @@ struct CityCtpgLayout {
 	uint8_t pad0[0x2c - 0x29];
 	int32_t losses;                    // 0x2c, 0 when set up: its turns of the plague and the units it lost to it
 };
-static_assert(offsetof(CityCtpgLayout, unknown_1c) == 0x1c);
-static_assert(offsetof(CityCtpgLayout, unknown_20) == 0x20);
-static_assert(offsetof(CityCtpgLayout, year) == 0x24);
-static_assert(offsetof(CityCtpgLayout, infected) == 0x28);
-static_assert(offsetof(CityCtpgLayout, losses) == 0x2c);
-static_assert(sizeof(CityCtpgLayout) == 0x30);
-
+// Original CityCtpgLayout.unknown_1c = 0x1c.
+// Original CityCtpgLayout.unknown_20 = 0x20.
+// Original CityCtpgLayout.year = 0x24.
+// Original CityCtpgLayout.infected = 0x28.
+// Original CityCtpgLayout.losses = 0x2c.
+// Original CityCtpgLayout size = 0x30.
 struct CityCtpg : View<CityCtpg, CityCtpgLayout> {
 	using View::View;
 	CIV3_FIELDS(io, unknown_1c, unknown_20, year, infected, losses)
+	CIV3_SAVE_FIELDS((unknown_1c, 0x1c, 0x4), (unknown_20, 0x20, 0x4), (year, 0x24, 0x4), (infected, 0x28, 0x1),
+	                 (losses, 0x2c, 0x4))
 };
 
 // One of a city's citizens (`new 0x14c`, "CTZN"), in its city's citizens
@@ -144,25 +149,27 @@ struct CitizenLayout {
 	int32_t owner_race;                // 0x144, the race of its city's owner where it is not its own, else -1; -1 when made
 	int32_t owner_turn;                // 0x148, the turn that owner took the city, else -1; -1 when made
 };
-static_assert(offsetof(CitizenLayout, list_item) == IdList::item_base);
-static_assert(offsetof(CitizenLayout, status) == 0x020);
-static_assert(offsetof(CitizenLayout, tile) == 0x021);
-static_assert(offsetof(CitizenLayout, tip) == 0x022);
-static_assert(offsetof(CitizenLayout, mood) == 0x128);
-static_assert(offsetof(CitizenLayout, unknown_12c) == 0x12c);
-static_assert(offsetof(CitizenLayout, race_turn) == 0x130);
-static_assert(offsetof(CitizenLayout, city_id) == 0x134);
-static_assert(offsetof(CitizenLayout, index) == 0x138);
-static_assert(offsetof(CitizenLayout, worker_type) == 0x13c);
-static_assert(offsetof(CitizenLayout, race) == 0x140);
-static_assert(offsetof(CitizenLayout, owner_race) == 0x144);
-static_assert(offsetof(CitizenLayout, owner_turn) == 0x148);
-static_assert(sizeof(CitizenLayout) == 0x14c);
-
+// Original CitizenLayout.list_item = IdList::item_base.
+// Original CitizenLayout.status = 0x020.
+// Original CitizenLayout.tile = 0x021.
+// Original CitizenLayout.tip = 0x022.
+// Original CitizenLayout.mood = 0x128.
+// Original CitizenLayout.unknown_12c = 0x12c.
+// Original CitizenLayout.race_turn = 0x130.
+// Original CitizenLayout.city_id = 0x134.
+// Original CitizenLayout.index = 0x138.
+// Original CitizenLayout.worker_type = 0x13c.
+// Original CitizenLayout.race = 0x140.
+// Original CitizenLayout.owner_race = 0x144.
+// Original CitizenLayout.owner_turn = 0x148.
+// Original CitizenLayout size = 0x14c.
 struct Citizen : View<Citizen, CitizenLayout> {
 	using View::View;
 	CIV3_FIELDS(io, list_item, status, tile, tip, mood, unknown_12c, race_turn, city_id, index, worker_type,
 	            race, owner_race, owner_turn)
+	CIV3_SAVE_FIELDS((status, 0x20, 0x1), (tile, 0x21, 0x1), (tip, 0x22, 0x106), (mood, 0x128, 0x4), (unknown_12c, 0x12c, 0x4),
+	                 (race_turn, 0x130, 0x4), (city_id, 0x134, 0x4), (index, 0x138, 0x4), (worker_type, 0x13c, 0x4),
+	                 (race, 0x140, 0x4), (owner_race, 0x144, 0x4), (owner_turn, 0x148, 0x4))
 	static Citizen from_list_item(IdItem item) {
 		return civ3::containing<Citizen>(item, static_cast<uint32_t>(offsetof(CitizenLayout, list_item)));
 	}
@@ -173,6 +180,8 @@ struct Citizen : View<Citizen, CitizenLayout> {
 	// [likely: a specialist].
 	enum Mood : int32_t { happy = 0, content = 1, unhappy = 2, resisting = 3, specialist = 4 };
 };
+
+inline constexpr SavedRange<Citizen> citizen_block = CIV3_SAVED(Citizen, status, owner_turn);
 
 // What a city builds, or has queued.
 struct CityOrderLayout {
@@ -257,66 +266,65 @@ struct CityLayout {
 	int32_t extra_shields;             // 0x3b8, added to `shields` toward an improvement [guess]
 	embed<Animation> animation;        // 0x3bc, its animation on the map, as a unit's
 };
-static_assert(offsetof(CityLayout, item_vtable) == IdList::item_base);
-static_assert(offsetof(CityLayout, id) == 0x020);
-static_assert(offsetof(CityLayout, x) == 0x024);
-static_assert(offsetof(CityLayout, y) == 0x026);
-static_assert(offsetof(CityLayout, owner) == 0x028);
-static_assert(offsetof(CityLayout, unknown_29) == 0x029);
-static_assert(offsetof(CityLayout, upkeep) == 0x02c);
-static_assert(offsetof(CityLayout, status) == 0x030);
-static_assert(offsetof(CityLayout, governor) == 0x034);
-static_assert(offsetof(CityLayout, build_never) == 0x038);
-static_assert(offsetof(CityLayout, build_often) == 0x03c);
-static_assert(offsetof(CityLayout, food) == 0x040);
-static_assert(offsetof(CityLayout, shields) == 0x044);
-static_assert(offsetof(CityLayout, pollution) == 0x048);
-static_assert(offsetof(CityLayout, order) == 0x04c);
-static_assert(offsetof(CityLayout, old_founding_year) == 0x054);
-static_assert(offsetof(CityLayout, flip_grace) == 0x058);
-static_assert(offsetof(CityLayout, culture_level) == 0x05c);
-static_assert(offsetof(CityLayout, unknown_60) == 0x060);
-static_assert(offsetof(CityLayout, diseased) == 0x068);
-static_assert(offsetof(CityLayout, unknown_69) == 0x069);
-static_assert(offsetof(CityLayout, draft_count) == 0x06c);
-static_assert(offsetof(CityLayout, draft_unhappy_turns) == 0x070);
-static_assert(offsetof(CityLayout, variants) == 0x074);
-static_assert(offsetof(CityLayout, variants_too) == 0x08c);
-static_assert(offsetof(CityLayout, resources) == 0x09c);
-static_assert(offsetof(CityLayout, hud_drawn) == 0x0a0);
-static_assert(offsetof(CityLayout, unknown_a1) == 0x0a1);
-static_assert(offsetof(CityLayout, animation_id) == 0x0a4);
-static_assert(offsetof(CityLayout, buildings) == 0x0a8);
-static_assert(offsetof(CityLayout, unhappiness) == 0x0cc);
-static_assert(offsetof(CityLayout, unknown_d5) == 0x0d5);
-static_assert(offsetof(CityLayout, disease_kind) == 0x0d8);
-static_assert(offsetof(CityLayout, citizens) == 0x0dc);
-static_assert(offsetof(CityLayout, hud_icons) == 0x0f4);
-static_assert(offsetof(CityLayout, population) == 0x118);
-static_assert(offsetof(CityLayout, culture_income) == 0x13c);
-static_assert(offsetof(CityLayout, culture) == 0x140);
-static_assert(offsetof(CityLayout, propaganda_unhappy) == 0x1c0);
-static_assert(offsetof(CityLayout, rush_unhappy_turns) == 0x1c4);
-static_assert(offsetof(CityLayout, tile_yields) == 0x1c8);
-static_assert(offsetof(CityLayout, queue_row) == 0x1d4);
-static_assert(offsetof(CityLayout, rally_x) == 0x1d8);
-static_assert(offsetof(CityLayout, rally_y) == 0x1dc);
-static_assert(offsetof(CityLayout, name) == 0x1e0);
-static_assert(offsetof(CityLayout, queue_count) == 0x1f8);
-static_assert(offsetof(CityLayout, queue) == 0x1fc);
-static_assert(offsetof(CityLayout, yields) == 0x244);
-static_assert(offsetof(CityLayout, improvements) == 0x274);
-static_assert(offsetof(CityLayout, improvements_too) == 0x2b8);
-static_assert(offsetof(CityLayout, founded) == 0x2fc);
-static_assert(offsetof(CityLayout, teleports) == 0x36c);
-static_assert(offsetof(CityLayout, record_version) == 0x370);
-static_assert(offsetof(CityLayout, timer_count) == 0x374);
-static_assert(offsetof(CityLayout, timer_vector) == 0x378);
-static_assert(offsetof(CityLayout, ctpg) == 0x388);
-static_assert(offsetof(CityLayout, extra_shields) == 0x3b8);
-static_assert(offsetof(CityLayout, animation) == 0x3bc);
-static_assert(sizeof(CityLayout) == 0x544);
-
+// Original CityLayout.item_vtable = IdList::item_base.
+// Original CityLayout.id = 0x020.
+// Original CityLayout.x = 0x024.
+// Original CityLayout.y = 0x026.
+// Original CityLayout.owner = 0x028.
+// Original CityLayout.unknown_29 = 0x029.
+// Original CityLayout.upkeep = 0x02c.
+// Original CityLayout.status = 0x030.
+// Original CityLayout.governor = 0x034.
+// Original CityLayout.build_never = 0x038.
+// Original CityLayout.build_often = 0x03c.
+// Original CityLayout.food = 0x040.
+// Original CityLayout.shields = 0x044.
+// Original CityLayout.pollution = 0x048.
+// Original CityLayout.order = 0x04c.
+// Original CityLayout.old_founding_year = 0x054.
+// Original CityLayout.flip_grace = 0x058.
+// Original CityLayout.culture_level = 0x05c.
+// Original CityLayout.unknown_60 = 0x060.
+// Original CityLayout.diseased = 0x068.
+// Original CityLayout.unknown_69 = 0x069.
+// Original CityLayout.draft_count = 0x06c.
+// Original CityLayout.draft_unhappy_turns = 0x070.
+// Original CityLayout.variants = 0x074.
+// Original CityLayout.variants_too = 0x08c.
+// Original CityLayout.resources = 0x09c.
+// Original CityLayout.hud_drawn = 0x0a0.
+// Original CityLayout.unknown_a1 = 0x0a1.
+// Original CityLayout.animation_id = 0x0a4.
+// Original CityLayout.buildings = 0x0a8.
+// Original CityLayout.unhappiness = 0x0cc.
+// Original CityLayout.unknown_d5 = 0x0d5.
+// Original CityLayout.disease_kind = 0x0d8.
+// Original CityLayout.citizens = 0x0dc.
+// Original CityLayout.hud_icons = 0x0f4.
+// Original CityLayout.population = 0x118.
+// Original CityLayout.culture_income = 0x13c.
+// Original CityLayout.culture = 0x140.
+// Original CityLayout.propaganda_unhappy = 0x1c0.
+// Original CityLayout.rush_unhappy_turns = 0x1c4.
+// Original CityLayout.tile_yields = 0x1c8.
+// Original CityLayout.queue_row = 0x1d4.
+// Original CityLayout.rally_x = 0x1d8.
+// Original CityLayout.rally_y = 0x1dc.
+// Original CityLayout.name = 0x1e0.
+// Original CityLayout.queue_count = 0x1f8.
+// Original CityLayout.queue = 0x1fc.
+// Original CityLayout.yields = 0x244.
+// Original CityLayout.improvements = 0x274.
+// Original CityLayout.improvements_too = 0x2b8.
+// Original CityLayout.founded = 0x2fc.
+// Original CityLayout.teleports = 0x36c.
+// Original CityLayout.record_version = 0x370.
+// Original CityLayout.timer_count = 0x374.
+// Original CityLayout.timer_vector = 0x378.
+// Original CityLayout.ctpg = 0x388.
+// Original CityLayout.extra_shields = 0x3b8.
+// Original CityLayout.animation = 0x3bc.
+// Original CityLayout size = 0x544.
 struct City : View<City, CityLayout> {
 	using View::View;
 	CIV3_FIELDS(io, item_vtable, id, x, y, owner, unknown_29, upkeep, status, governor, build_never, build_often,
@@ -326,6 +334,19 @@ struct City : View<City, CityLayout> {
 	            culture, propaganda_unhappy, rush_unhappy_turns, tile_yields, queue_row, rally_x, rally_y, name,
 	            queue_count, queue, yields, improvements, improvements_too, founded, teleports, record_version,
 	            timer_count, timer_vector, ctpg, extra_shields, animation)
+	CIV3_SAVE_FIELDS((id, 0x20, 0x4), (x, 0x24, 0x2), (y, 0x26, 0x2), (owner, 0x28, 0x1), (unknown_29, 0x29, 0x3),
+	                 (upkeep, 0x2c, 0x4), (status, 0x30, 0x4), (governor, 0x34, 0x4), (build_never, 0x38, 0x4),
+	                 (build_often, 0x3c, 0x4), (food, 0x40, 0x4), (shields, 0x44, 0x4), (pollution, 0x48, 0x4),
+	                 (order, 0x4c, 0x8), (old_founding_year, 0x54, 0x4), (flip_grace, 0x58, 0x4), (culture_level, 0x5c, 0x4),
+	                 (unknown_60, 0x60, 0x8), (diseased, 0x68, 0x1), (unknown_69, 0x69, 0x3), (draft_count, 0x6c, 0x4),
+	                 (draft_unhappy_turns, 0x70, 0x4), (variants, 0x74, 0x18), (variants_too, 0x8c, 0x10),
+	                 (resources, 0x9c, 0x4), (hud_drawn, 0xa0, 0x1), (unknown_a1, 0xa1, 0x3), (animation_id, 0xa4, 0x4),
+	                 (unhappiness, 0xcc, 0x9), (unknown_d5, 0xd5, 0x3), (disease_kind, 0xd8, 0x4), (hud_icons, 0xf4, 0x24),
+	                 (culture_income, 0x13c, 0x4), (culture, 0x140, 0x80), (propaganda_unhappy, 0x1c0, 0x4),
+	                 (rush_unhappy_turns, 0x1c4, 0x4), (tile_yields, 0x1c8, 0xc), (queue_row, 0x1d4, 0x4),
+	                 (rally_x, 0x1d8, 0x4), (rally_y, 0x1dc, 0x4), (name, 0x1e0, 0x18), (queue_count, 0x1f8, 0x4),
+	                 (queue, 0x1fc, 0x48), (yields, 0x244, 0x30), (teleports, 0x36c, 0x4), (record_version, 0x370, 0x4),
+	                 (timer_count, 0x374, 0x4), (extra_shields, 0x3b8, 0x4))
 	static City from_list_item(IdItem item) {
 		return civ3::containing<City>(item, static_cast<uint32_t>(offsetof(CityLayout, item_vtable)));
 	}

@@ -33,7 +33,7 @@ HLE_API("kernel32", MultiByteToWideChar, 6) {
 		set_last_error(ERROR_INSUFFICIENT_BUFFER);
 		return 0;
 	}
-	platform::cp1252::widen(c, src, dst, n);
+	platform::cp1252::widen(c.mem + src, reinterpret_cast<char16_t*>(c.mem + dst), n);
 	return static_cast<uint32_t>(n);
 }
 
@@ -46,7 +46,7 @@ HLE_API("kernel32", WideCharToMultiByte, 8) {
 		set_last_error(ERROR_INSUFFICIENT_BUFFER);
 		return 0;
 	}
-	platform::cp1252::narrow(c, src, dst, n);
+	platform::cp1252::narrow(reinterpret_cast<char16_t*>(c.mem + src), c.mem + dst, n);
 	wrnz32(A(7), 0);
 	return static_cast<uint32_t>(n);
 }
@@ -54,7 +54,7 @@ HLE_API("kernel32", WideCharToMultiByte, 8) {
 HLE_API("kernel32", GetStringTypeA, 5) {
 	const uint32_t src = A(2), out = A(4);
 	const int32_t n = len_or(src, static_cast<int32_t>(A(3)));
-	platform::cp1252::byte_types(c, src, out, n, A(1) == 1);
+	platform::cp1252::byte_types(c.mem + src, reinterpret_cast<uint16_t*>(c.mem + out), n, A(1) == 1);
 	return 1;
 }
 
@@ -62,7 +62,7 @@ HLE_API("kernel32", GetStringTypeW, 4) {
 	const uint32_t src = A(1), out = A(3);
 	int32_t n = static_cast<int32_t>(A(2));
 	if (n < 0) n = static_cast<int32_t>(rc::read_wstr(src).size()) + 1;
-	platform::cp1252::wide_types(c, src, out, n, A(0) == 1);
+	platform::cp1252::wide_types(reinterpret_cast<char16_t*>(c.mem + src), reinterpret_cast<uint16_t*>(c.mem + out), n, A(0) == 1);
 	return 1;
 }
 
@@ -78,7 +78,7 @@ HLE_API("kernel32", LCMapStringA, 6) {
 		set_last_error(ERROR_INSUFFICIENT_BUFFER);
 		return 0;
 	}
-	platform::cp1252::map_bytes(c, src, dst, n, flags & LCMAP_UPPERCASE, flags & LCMAP_LOWERCASE);
+	platform::cp1252::map_bytes(c.mem + src, c.mem + dst, n, flags & LCMAP_UPPERCASE, flags & LCMAP_LOWERCASE);
 	return static_cast<uint32_t>(n);
 }
 
@@ -91,7 +91,7 @@ HLE_API("kernel32", LCMapStringW, 6) {
 		set_last_error(ERROR_INSUFFICIENT_BUFFER);
 		return 0;
 	}
-	platform::cp1252::map_wide(c, src, dst, n, flags & LCMAP_UPPERCASE, flags & LCMAP_LOWERCASE);
+	platform::cp1252::map_wide(reinterpret_cast<char16_t*>(c.mem + src), reinterpret_cast<char16_t*>(c.mem + dst), n, flags & LCMAP_UPPERCASE, flags & LCMAP_LOWERCASE);
 	return static_cast<uint32_t>(n);
 }
 
@@ -104,20 +104,23 @@ HLE_API("kernel32", CompareStringA, 6) {
 	const uint32_t flags = A(1);
 	const int32_t n1 = static_cast<int32_t>(A(3)) < 0 ? static_cast<int32_t>(cstr(A(2)).size()) : static_cast<int32_t>(A(3));
 	const int32_t n2 = static_cast<int32_t>(A(5)) < 0 ? static_cast<int32_t>(cstr(A(4)).size()) : static_cast<int32_t>(A(5));
-	return compare_result(platform::cp1252::compare_bytes(c, A(2), n1, A(4), n2, flags & NORM_IGNORECASE));
+	return compare_result(platform::cp1252::compare_bytes(c.mem + A(2), n1, c.mem + A(4), n2, flags & NORM_IGNORECASE));
 }
 
 HLE_API("kernel32", CompareStringW, 6) {
-	return compare_result(platform::cp1252::compare_wide(c, A(2), static_cast<int32_t>(A(3)), A(4),
+	return compare_result(platform::cp1252::compare_wide(reinterpret_cast<char16_t*>(c.mem + A(2)), static_cast<int32_t>(A(3)), reinterpret_cast<char16_t*>(c.mem + A(4)),
 	                                                    static_cast<int32_t>(A(5)), A(1) & NORM_IGNORECASE));
 }
 
 HLE_API("kernel32", lstrcpynA, 3) {
-	return platform::cp1252::copy_bounded(c, A(0), A(1), A(2));
+	platform::cp1252::copy_bounded(reinterpret_cast<char*>(c.mem + A(0)), reinterpret_cast<const char*>(c.mem + A(1)), A(2));
+	return A(0);
 }
 
 HLE_API("user32", CharUpperA, 1) {
-	return platform::cp1252::uppercase(c, A(0));
+	if (A(0) < 0x10000) return platform::cp1252::to_upper(static_cast<uint8_t>(A(0)));
+	platform::cp1252::uppercase(reinterpret_cast<char*>(c.mem + A(0)));
+	return A(0);
 }
 
 } // namespace hle

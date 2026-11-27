@@ -133,7 +133,8 @@ void windows_append_drawing_order(rc::Cpu& c, const civ3::Window window) {
 // one. Only the roots being destroyed get that clip, and nothing draws them
 // again: every presentation goes through jgl (window_blit's slot 0x30).
 void windows_refresh_clips(rc::Cpu& c) {
-	const UiRect screen = civ3::Frame(c).local<UiRect>(16);
+	civ3::storage_t<UiRect> screen_storage{};
+	const UiRect screen = civ3::local_view<UiRect>(screen_storage);
 	write(screen, {});
 	if (const WindowSurface surface = screen_jgl_surface(c)) surface.get_bounds_at(c, 16, screen);
 	for (int32_t i = 0; i < root_count(c); ++i) {
@@ -159,7 +160,9 @@ void windows_update(rc::Cpu& c) {
 // for its children; a shown window keeps `enclosing` as its clip if it is
 // drawn over its siblings, the screen surface's clip otherwise.
 void window_update_clip(rc::Cpu& c, Window window, UiRect enclosing) {
-	const UiRect outer = civ3::Frame(c).local<UiRect>(32), inner = civ3::Frame(c).local<UiRect>(16);
+	civ3::storage_t<UiRect> inner_storage{};
+	civ3::storage_t<UiRect> outer_storage{};
+	const UiRect outer = civ3::local_view<UiRect>(outer_storage), inner = civ3::local_view<UiRect>(inner_storage);
 	write(outer, extent(window.left(), window.top(), window.right(), window.bottom()));
 	direct_at<window_invalidate_child>(c, 32, window, outer);
 	write(inner, extent(window.area_left(), window.area_top(), window.area_right(), window.area_bottom()));
@@ -217,8 +220,10 @@ void window_center(rc::Cpu& c, Window window) {
 	const int32_t y = static_cast<int32_t>(static_cast<uint32_t>(framed ? window.top() : window.area_top()) -
 	                                       static_cast<uint32_t>(framed ? window.bottom() : window.area_bottom()) +
 	                                       static_cast<uint32_t>(height)) / 2;
-	const Frame frame(c);
-	Local<int32_t> target_x = frame.local<int32_t>(8), target_y = frame.local<int32_t>(4);
+
+	civ3::storage_t<int32_t> target_y_storage{};
+	civ3::storage_t<int32_t> target_x_storage{};
+	Local<int32_t> target_x = civ3::local_view<int32_t>(target_x_storage), target_y = civ3::local_view<int32_t>(target_y_storage);
 	target_x = x;
 	target_y = y;
 	if (window.parent()) direct_at<window_from_screen>(c, 8, window.parent()->as<Window>(), target_x.ptr(), target_y.ptr());

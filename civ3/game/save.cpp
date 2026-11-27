@@ -166,7 +166,8 @@ uint32_t wait_cursor(rc::Cpu& c, uint32_t depth) {
 uint32_t civ3::save::dcl_read_file(rc::Cpu& c, gaddr<uint8_t> buffer, gaddr<const uint32_t> size,
                                    gaddr<dcl::Param> param) {
 	const FileStreams streams = deref(c, param.as<FileStreams>());
-	Local<uint32_t> count_slot = Frame(c).arg<uint32_t>(2);
+	uint32_t count{};
+	Local<uint32_t> count_slot = local_view<uint32_t>(count);
 	const uint32_t n = direct<crt::fread>(c, buffer, 1u, Bytes(c, size).at<uint32_t>(0).get(), streams.in().get());
 	count_slot = n;
 	if (n) streams.crc() = direct<dcl::crc32>(c, buffer, count_slot.ptr().as<const uint32_t>(), streams.crc().ptr());
@@ -176,7 +177,8 @@ uint32_t civ3::save::dcl_read_file(rc::Cpu& c, gaddr<uint8_t> buffer, gaddr<cons
 uint32_t civ3::save::dcl_write_file(rc::Cpu& c, gaddr<const uint8_t> buffer, gaddr<const uint32_t> size,
                                     gaddr<dcl::Param> param) {
 	const FileStreams streams = deref(c, param.as<FileStreams>());
-	Local<uint32_t> count_slot = Frame(c).arg<uint32_t>(2);
+	uint32_t count{};
+	Local<uint32_t> count_slot = local_view<uint32_t>(count);
 	const uint32_t n = direct<crt::fwrite>(c, buffer, 1u, Bytes(c, size).at<uint32_t>(0).get(), streams.out().get());
 	count_slot = n;
 	if (!n) return 0;
@@ -198,8 +200,8 @@ constexpr uint32_t cannot_compress = 6;
 // The locals of compress's and decompress's frames, where the original's
 // are: the name they try, the streams the callbacks get, and implode's mode
 // and dictionary size; the calls go below them.
-constexpr uint32_t name_at = 0x400;
-constexpr uint32_t compress_streams_at = 0x414, mode_at = 0x408, dict_at = 0x404;
+
+constexpr uint32_t compress_streams_at = 0x414;
 constexpr uint32_t decompress_streams_at = 0x40c;
 
 // The temporary file made, the first of save0.tmp to save4.tmp that fopen
@@ -207,7 +209,8 @@ constexpr uint32_t decompress_streams_at = 0x40c;
 // none, which leaves `temp` as it is. Each name is sprintf's, in the
 // frame's buffer.
 gaddr<civ3::CrtFile> make_temp(rc::Cpu& c, TempFile temp, uint32_t depth) {
-	const gaddr<char> name = civ3::Frame(c).local<char[sizeof(TempFile::Layout)]>(name_at).ptr();
+	civ3::storage_t<char[sizeof(TempFile::Layout)]> name_storage{};
+	const gaddr<char> name = civ3::local_view<char[sizeof(TempFile::Layout)]>(name_storage).ptr();
 	for (int32_t i = 0; i < TempFile::names; ++i) {
 		civ3::crt::format(c, name, ::source_literals::str_temp_format.ptr(),
 			civ3::crt::string_arg(c, ::civ3::image_strings::temp_name_prefix(c).get()),
@@ -224,8 +227,7 @@ gaddr<civ3::CrtFile> make_temp(rc::Cpu& c, TempFile temp, uint32_t depth) {
 // The streams that compress and decompress open, at `at` in the frame: the
 // file at `path`, and the temporary file. Both closed again (as far as
 // they opened) unless both are open.
-FileStreams open_streams(rc::Cpu& c, TempFile temp, gaddr<const char> path, uint32_t at) {
-	const FileStreams streams = civ3::Frame(c).local<FileStreams>(at);
+void open_streams(rc::Cpu& c, FileStreams streams, TempFile temp, gaddr<const char> path, uint32_t at) {
 	const civ3::gaddr<civ3::CrtFile> in = civ3::direct_at<crt::fopen>(c, at, path, ::civ3::source_literals::str_rb.ptr());
 	const gaddr<civ3::CrtFile> out = make_temp(c, temp, at);
 	streams.in().set(in);
@@ -233,7 +235,6 @@ FileStreams open_streams(rc::Cpu& c, TempFile temp, gaddr<const char> path, uint
 	streams.crc() = 0xffffffff;
 	if (!in && out) civ3::direct_at<crt::fclose>(c, at, out);
 	if (in && !out) civ3::direct_at<crt::fclose>(c, at, in);
-	return streams;
 }
 
 void close_streams(rc::Cpu& c, const FileStreams& streams, uint32_t depth) {
@@ -251,13 +252,17 @@ void replace(rc::Cpu& c, TempFile temp, gaddr<const char> target, uint32_t depth
 
 uint32_t civ3::save::compress_file(rc::Cpu& c, TempFile temp, gaddr<const char> path, gaddr<const char> out) {
 	constexpr uint32_t depth = compress_streams_at;
-	const FileStreams streams = open_streams(c, temp, path, depth);
+	FileStreams::Layout streams_storage{};
+	const FileStreams streams = local_view<FileStreams>(streams_storage);
+	open_streams(c, streams, temp, path, depth);
 	if (!streams.in() || !streams.out()) return cannot_compress;
 	// The streams stay open where there is no work buffer.
 	const ImplodeWork work(c, direct_at<crt::operator_new>(c, depth, implode_work).as<ImplodeWork>());
 	if (!work) return cannot_compress;
-	const Local<uint32_t> mode = Frame(c).local<uint32_t>(mode_at);
-	const Local<uint32_t> dict = Frame(c).local<uint32_t>(dict_at);
+	civ3::storage_t<uint32_t> mode_storage{};
+	const Local<uint32_t> mode = civ3::local_view<uint32_t>(mode_storage);
+	civ3::storage_t<uint32_t> dict_storage{};
+	const Local<uint32_t> dict = civ3::local_view<uint32_t>(dict_storage);
 	mode.set(dcl::binary);
 	dict.set(0x1000);
 	const uint32_t r = civ3::direct_at<dcl::implode>(
@@ -272,7 +277,9 @@ uint32_t civ3::save::compress_file(rc::Cpu& c, TempFile temp, gaddr<const char> 
 civ3::gaddr<const char> civ3::save::decompress_file(rc::Cpu& c, TempFile temp, gaddr<const char> path,
                                                     gaddr<const char> out) {
 	constexpr uint32_t depth = decompress_streams_at;
-	const FileStreams streams = open_streams(c, temp, path, depth);
+	FileStreams::Layout streams_storage{};
+	const FileStreams streams = local_view<FileStreams>(streams_storage);
+	open_streams(c, streams, temp, path, depth);
 	if (!streams.in() || !streams.out()) return path;
 	const ExplodeWork work(c, direct_at<crt::operator_new>(c, depth, explode_work).as<ExplodeWork>());
 	if (!work) return path;
@@ -351,7 +358,7 @@ namespace {
 // save_game's and load_game's locals: the GUID that CoCreateGuid makes, the
 // mapped file, the path with its extension, and the temporary file; the
 // calls go below them.
-constexpr uint32_t guid_at = 0x530, mapped_at = 0x520, path_at = 0x50c, temp_at = 0x40c;
+
 constexpr uint32_t frame = 0x530;
 // Where load_game and save_present_with_guid call decompress from, as the
 // originals do: explode's work buffer, whose bytes the
@@ -360,24 +367,19 @@ constexpr uint32_t frame = 0x530;
 // the original does for the same reason, civ3/dcl/dcl.cpp).
 constexpr uint32_t load_decompress_at = 0x53c, present_decompress_at = 0x434;
 
-// The temporary file as its constructor leaves it, as far as its
-// destructor reads it.
-TempFile temp_file(rc::Cpu& c) {
-	const TempFile temp = civ3::Frame(c).local<TempFile>(temp_at);
-	temp.name().bytes()[0] = 0;
-	return temp;
-}
 
 } // namespace
 
 uint32_t civ3::save::save_game(rc::Cpu& c, gaddr<const char> path, bool compress, gaddr<const uint8_t> guid) {
 	const uint32_t old_cursor = wait_cursor(c, frame);
-	const gaddr<char> name = Frame(c).local<char[0x104]>(path_at).ptr();
+	civ3::storage_t<char[0x104]> name_storage{};
+	const gaddr<char> name = civ3::local_view<char[0x104]>(name_storage).ptr();
 	std::string with_extension = text(c, path);
 	if (with_extension.find('.') == std::string::npos)
 		with_extension += "." + text(c, ::civ3::image_strings::save_extension(c).get());
 	put(c, name, with_extension);
-	const MappedFile mapped = civ3::Frame(c).local<MappedFile>(mapped_at);
+	civ3::storage_t<MappedFile> mapped_storage{};
+	const MappedFile mapped = civ3::local_view<MappedFile>(mapped_storage);
 	direct_at<engine::mapped_file_construct>(c, frame, mapped);
 	// The play time adds the ticks since the last save or load, one less
 	// where the clock has not moved past them.
@@ -395,17 +397,19 @@ uint32_t civ3::save::save_game(rc::Cpu& c, gaddr<const char> path, bool compress
 		header.end_of_text() = SaveHeader::end_of_text_mark;
 		header.major() = SaveHeader::current_major;
 		header.minor() = SaveHeader::current_minor;
-		gaddr<const uint8_t> from = guid;
-		if (!from) {
-			from = Frame(c).local<uint8_t[guid_size]>(guid_at).ptr();
-			civ3::platform_at<platform::process::make_guid>(c, frame, from);
+		if (guid) {
+			civ3::bytes_of(header.guid()).copy(Bytes(c, guid), guid_size);
+		} else {
+			uint8_t generated[guid_size];
+			platform::process::make_guid(generated);
+			civ3::bytes_of(header.guid()).copy(generated, sizeof generated);
 		}
-		civ3::bytes_of(header.guid()).copy(Bytes(c, from), guid_size);
 		const uint32_t records = direct_at<serialize_game_data>(c, frame, view + static_cast<int32_t>(header_size), true);
 		written = records ? header_size + records : 0;
 		direct_at<engine::mapped_file_close>(c, frame, mapped);
 		if (compress) {
-			const TempFile temp = temp_file(c);
+			TempFile::Layout temp_storage{};
+			const TempFile temp = local_view<TempFile>(temp_storage);
 			direct_at<compress_file>(c, frame, temp, name, nullptr);
 			direct_at<temp_file_destruct>(c, frame, temp);
 		}
@@ -440,12 +444,13 @@ Load read_header(rc::Cpu& c, civ3::gaddr<uint8_t> view, civ3::gaddr<uint8_t>& re
 		if (minor == 1) return refused;
 	}
 	save_minor(c) = minor;
-	const gaddr<uint8_t> guid = civ3::Frame(c).local<uint8_t[guid_size]>(guid_at).ptr();
+	civ3::storage_t<uint8_t[guid_size]> guid_storage{};
+	const gaddr<uint8_t> guid = civ3::local_view<uint8_t[guid_size]>(guid_storage).ptr();
 	if (minor >= SaveHeader::first_minor_with_guid) {
 		Bytes(c, guid).copy(Bytes(c, at), guid_size);
 		at += guid_size;
 	} else {
-		civ3::platform_at<platform::process::make_guid>(c, frame, guid);
+		platform::process::make_guid(guid_storage);
 	}
 	civ3::bytes_of(civ3::save_guid(c)).copy(Bytes(c, guid), guid_size);
 	records = at;
@@ -455,10 +460,12 @@ Load read_header(rc::Cpu& c, civ3::gaddr<uint8_t> view, civ3::gaddr<uint8_t>& re
 } // namespace
 
 int32_t civ3::save::load_game(rc::Cpu& c, gaddr<const char> path) {
-	const MappedFile mapped = civ3::Frame(c).local<MappedFile>(mapped_at);
+	civ3::storage_t<MappedFile> mapped_storage{};
+	const MappedFile mapped = civ3::local_view<MappedFile>(mapped_storage);
 	direct_at<engine::mapped_file_construct>(c, frame, mapped);
 	const uint32_t old_cursor = wait_cursor(c, frame);
-	const TempFile temp = temp_file(c);
+	TempFile::Layout temp_storage{};
+	const TempFile temp = local_view<TempFile>(temp_storage);
 	const gaddr<const char> file = direct_at<decompress_file>(c, load_decompress_at, temp, path, nullptr);
 	const civ3::gaddr<uint8_t> view = direct_at<engine::mapped_file_open>(c, frame, mapped, file, MappedFile::sequential);
 	Load r = cannot_open;
@@ -480,8 +487,8 @@ int32_t civ3::save::load_game(rc::Cpu& c, gaddr<const char> path) {
 				the_game(c).ticks_at_save() = civ3::platform_at<platform::timer::ticks>(c, frame);
 				civ3::the_animator(c).map_redraw() = 1;
 				if (const Unit unit{c, civ3::the_main_screen(c).current_unit().get()})
-					(civ3::direct_at<civ3::ui::main_screen_center_on>(c, frame,
-						civ3::the_main_screen(c), unit.x().get(), unit.y().get(), 0, 1, 0), civ3::previous_result(c));
+					civ3::direct_at<civ3::ui::main_screen_center_on>(c, frame,
+						civ3::the_main_screen(c), unit.x().get(), unit.y().get(), 0, 1, 0);
 				else
 					civ3::direct_at<civ3::ui::main_screen_scroll_to>(c, frame,
 						civ3::the_main_screen(c), the_main_screen(c).scroll_x(),
@@ -506,31 +513,30 @@ namespace {
 // save_present_with_guid's locals, where the original's frame has them:
 // the temporary file, and what it freads of the header, the
 // magic, the 0x1a, a version (the major, then the minor) and the GUID.
-constexpr uint32_t present_temp_at = 0x40c, present_magic_at = 0x424, present_mark_at = 0x429,
-                   present_number_at = 0x428, present_guid_at = 0x41c;
 constexpr uint32_t present_frame = 0x430;
 
 } // namespace
 
 bool civ3::save::save_present_with_guid(rc::Cpu& c, gaddr<const char> path, gaddr<const uint8_t> guid) {
 	constexpr uint32_t depth = present_frame;
-	const TempFile temp = civ3::Frame(c).local<TempFile>(present_temp_at);
+	civ3::storage_t<TempFile> temp_storage{};
+	const TempFile temp = civ3::local_view<TempFile>(temp_storage);
 	temp.name().bytes()[0] = 0;
 	const gaddr<const char> file = direct_at<decompress_file>(c, present_decompress_at, temp, path, nullptr);
 	bool present = false;
 	if (const civ3::gaddr<civ3::CrtFile> stream = direct_at<crt::fopen>(c, depth, file, ::civ3::source_literals::str_rb.ptr())) {
-		const Frame frame(c);
-		const auto read = [&](uint32_t at, uint32_t size) {
-			const gaddr<uint8_t> local = frame.local<uint8_t>(at).ptr();
+		alignas(int32_t) uint8_t buffer[guid_size]{};
+		const auto read = [&](uint32_t size) {
+			const gaddr<uint8_t> local = local_view<uint8_t[guid_size]>(buffer).ptr();
 			direct_at<crt::fread>(c, depth, local, size, 1u, stream);
 			return Bytes(c, local);
 		};
-		const auto number = [&] { return read(present_number_at, 4).at<int32_t>(0).get(); };
-		present = matches_magic(read(present_magic_at, magic_bytes - 1)) &&
-		          read(present_mark_at, 1).at<uint8_t>(0) == SaveHeader::end_of_text_mark &&
+		const auto number = [&] { return read(4).at<int32_t>(0).get(); };
+		present = matches_magic(read(magic_bytes - 1)) &&
+		          read(1).at<uint8_t>(0) == SaveHeader::end_of_text_mark &&
 		          number() >= SaveHeader::first_major_with_minor && number() >= SaveHeader::first_minor_with_guid;
 		if (present) {
-			const Bytes saved = read(present_guid_at, guid_size);
+			const Bytes saved = read(guid_size);
 			const Bytes expected(c, guid);
 			for (uint32_t i = 0; i < guid_size; ++i)
 				if (saved.at<uint8_t>(i) != expected.at<uint8_t>(i)) { present = false; break; }
@@ -545,7 +551,7 @@ namespace {
 
 // The Save dialog's path and its copy without the extension, where the
 // original's frame has them.
-constexpr uint32_t dialog_path_at = 0x100, dialog_copy_at = 0x200;
+
 constexpr uint32_t dialog_frame = 0x200;
 constexpr uint32_t path_size = 0x100;
 constexpr uint32_t none = 0xffffffff;
@@ -555,9 +561,11 @@ constexpr uint32_t none = 0xffffffff;
 void civ3::save::save_game_dialog(rc::Cpu& c) {
 	constexpr uint32_t depth = dialog_frame;
 	if (!civ3::net::net_globals::turn_waiting(c) && !the_game(c).is_pbem()) return;
-	const Frame frame(c);
-	const gaddr<char> chosen = frame.local<char[path_size]>(dialog_path_at).ptr();
-	const gaddr<char> latest = frame.local<char[path_size]>(dialog_copy_at).ptr();
+
+	civ3::storage_t<char[path_size]> chosen_storage{};
+	const gaddr<char> chosen = civ3::local_view<char[path_size]>(chosen_storage).ptr();
+	civ3::storage_t<char[path_size]> latest_storage{};
+	const gaddr<char> latest = civ3::local_view<char[path_size]>(latest_storage).ptr();
 	if (direct_at<save_file_dialog>(c, depth, chosen, path_size) != 0) return;
 	const Popup popup(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
 	const std::string name = text(c, chosen);
@@ -580,7 +588,7 @@ namespace {
 // The autosave's date and the listing's pattern and find data, where the
 // original's frames have them; the calls go below them.
 constexpr uint32_t date_at = 0x7c;
-constexpr uint32_t pattern_at = 0x104, find_data_at = 0x21c;
+constexpr uint32_t find_data_at = 0x21c;
 constexpr int32_t default_autosaves = 5;
 
 
@@ -613,7 +621,8 @@ void civ3::save::autosave(rc::Cpu& c) {
 	const int32_t oldest = static_cast<int32_t>(turn - static_cast<uint32_t>(kept));
 	if (oldest > 0) {
 		autosave_prefix(c, depth);
-		const Date date = civ3::Frame(c).local<Date>(date_at);
+		civ3::storage_t<Date> date_storage{};
+		const Date date = civ3::local_view<Date>(date_storage);
 		civ3::direct_at<civ3::engine::dataio_construct>(c, depth, date.as<civ3::DataIO>());
 		date.io().vtable() = CIV3_VTABLE(date_vtable);
 		civ3::direct_at<civ3::date::construct>(c, depth, date);
@@ -633,9 +642,11 @@ void civ3::save::remove_autosaves(rc::Cpu& c) {
 	constexpr uint32_t depth = find_data_at;
 	if (!autosaving(c)) return;
 	const std::string folder = text(c, ::civ3::image_strings::autosave_folder(c).get());
-	const gaddr<char> pattern = Frame(c).local<char[0x104]>(pattern_at).ptr();
+	civ3::storage_t<char[0x104]> pattern_storage{};
+	const gaddr<char> pattern = civ3::local_view<char[0x104]>(pattern_storage).ptr();
 	put(c, pattern, folder + text(c, ::source_literals::str_all_files.ptr()));
-	const FindData data = civ3::Frame(c).local<FindData>(find_data_at);
+	civ3::storage_t<FindData> data_storage{};
+	const FindData data = civ3::local_view<FindData>(data_storage);
 	const int32_t search = direct_at<crt::_findfirst>(c, depth, pattern, data);
 	if (search == -1) return;
 	do {

@@ -34,7 +34,6 @@
 namespace {
 
 using civ3::Bytes;
-using civ3::Frame;
 using civ3::Local;
 using civ3::gaddr;
 using civ3::biq::Flavor;
@@ -88,11 +87,10 @@ void resize_relations(Cpu& c, uint32_t depth, const IntVector& v, uint32_t n, ga
 // platform's end of the process (the game catches none,
 // docs/ARCHITECTURE.md's "Exceptions"; platform::process::uncaught_throw),
 // where the original calls _CxxThrowException (`thrown`).
-[[noreturn]] void throw_int_at(Cpu& c, uint32_t depth, civ3::DiagnosticSite thrown, gaddr<uint32_t> at, uint32_t value) {
+[[noreturn]] void throw_int_at(Cpu& c, uint32_t, civ3::DiagnosticSite thrown, gaddr<uint32_t> at, uint32_t value) {
 	Bytes(c, at).at<uint32_t>(0) = value;
-	civ3::uncaught_throw_at(c, depth, thrown, at, throw_info_int.ptr(),
+	civ3::uncaught_throw_at(thrown, "int",
 		std::to_string(static_cast<int32_t>(value)));
-	std::terminate();
 }
 
 // The flavour's copy constructor and assignment, as the vector's insert and
@@ -109,7 +107,7 @@ void construct_copy(Cpu& c, Flavor t, Flavor f) {
 	civ3::bytes_of(t.name()).copy_forward(c, civ3::bytes_of(f.name()), name_size);
 	t.relation_count() = f.relation_count().get();
 	t.relations().allocator() = f.relations().allocator().get();
-	civ3::dead_stack_copied(c, t.relations().allocator().ptr(), 1);
+
 	const int32_t n = f.relations().first()
 	                      ? (f.relations().last().get().as<uint8_t>() - f.relations().first().get().as<uint8_t>()) >> 2
 	                      : 0;
@@ -160,9 +158,8 @@ void resize_flavors(Cpu& c, uint32_t depth, const FlavorVector& v, uint32_t coun
 // The reset's frame below its entry, and its default flavour's and its 0's
 // places in it; the reader's, with its 0 for the relations' resizes and the
 // int it throws.
-constexpr uint32_t reset_frame = 0x13c, reset_value = 0x18, reset_zero = 0x14, reset_allocator = 0x13;
-constexpr uint32_t read_frame = 0x148, read_value = 0x24, read_zero = 0x20, read_relations_zero = 0x1c,
-                   read_thrown = 0x18;
+constexpr uint32_t reset_frame = 0x13c;
+constexpr uint32_t read_frame = 0x148;
 // The other callers' frames, from which they call the reset or the
 // destructor.
 constexpr uint32_t construct_frame = 0x18, destruct_frame = 0x24, delete_frame = 4, flavor_read_frame = 0x14;
@@ -185,15 +182,17 @@ void civ3::biq::flavors::write(rc::Cpu& c, Flavors f, gaddr<CrtFile> file) {
 	// is 0 (the original copies an uninitialised byte of its frame, which
 	// the insert copies to the new flavours).
 	constexpr uint32_t depth = flavor_size + 4;
-	const Frame frame(c);
-	const Flavor value = frame.local<Flavor>(flavor_size);
-	Local<uint32_t> zero = frame.local<uint32_t>(depth);
+
+	civ3::storage_t<Flavor> value_storage{};
+	const Flavor value = civ3::local_view<Flavor>(value_storage);
+	civ3::storage_t<uint32_t> zero_storage{};
+	Local<uint32_t> zero = civ3::local_view<uint32_t>(zero_storage);
 	const auto put = [&](gaddr<const void> at, uint32_t size) { direct_at<crt::fwrite>(c, depth, at, size, 1u, file); };
 	put(f.version().ptr(), 4);
 	put(f.count().ptr(), 4);
 	const civ3::biq::IntVector relations = value.relations();
 	relations.allocator() = 0;
-	civ3::dead_stack_copied(c, relations.allocator().ptr(), 1);
+
 	relations.first().set(nullptr);
 	relations.last().set(nullptr);
 	relations.end().set(nullptr);
@@ -226,10 +225,12 @@ namespace civ3::biq {
 namespace flavor {
 
 void read(Cpu& c, Flavor f, gaddr<CrtFile> file) {
+	civ3::storage_t<uint32_t> result_storage{};
 	// The int that the inserts copy and the reads read into.
 	const uint32_t depth = flavor_read_frame;
-	const Frame frame(c);
-	Local<int32_t> slot = frame.local<int32_t>(4);
+
+	civ3::storage_t<int32_t> slot_storage{};
+	Local<int32_t> slot = civ3::local_view<int32_t>(slot_storage);
 	f.version() = Flavors::current_version;
 	f.name().set("");
 	f.relation_count() = Flavors::default_relation_count;
@@ -238,7 +239,7 @@ void read(Cpu& c, Flavor f, gaddr<CrtFile> file) {
 	const auto get = [&](gaddr<void> at, uint32_t size) { direct_at<crt::fread>(c, depth, at, size, 1u, file); };
 	get(f.version().ptr(), 4);
 	// The original throws its argument's slot, which it has made the int.
-	if (f.version() != Flavors::current_version) throw_int_at(c, depth, DiagnosticSite::flavor_version_throw, frame.arg<uint32_t>(0).ptr(), 1);
+	if (f.version() != Flavors::current_version) throw_int_at(c, depth, DiagnosticSite::flavor_version_throw, civ3::local_view<uint32_t>(result_storage).ptr(), 1);
 	get(f.name().ptr(), name_size);
 	get(f.relation_count().ptr(), 4);
 	slot = 0;
@@ -257,7 +258,7 @@ namespace flavors {
 
 Flavors construct(Cpu& c, Flavors f) {
 	f.flavors().allocator() = 0;
-	civ3::dead_stack_copied(c, f.flavors().allocator().ptr(), 1);
+
 	f.flavors().first().set(0);
 	f.flavors().last().set(0);
 	f.flavors().end().set(0);
@@ -290,15 +291,18 @@ Flavors scalar_deleting_destructor(Cpu& c, Flavors f, uint32_t flags) {
 // the count, 100 to itself and 50 to each other; and, once the labels are
 // loaded, the seven names from them, cut to 254 bytes.
 void reset(Cpu& c, Flavors f) {
-	const Frame frame(c);
-	const Flavor value = frame.local<Flavor>(reset_frame - reset_value);
-	Local<uint32_t> zero = frame.local<uint32_t>(reset_frame - reset_zero);
+	civ3::storage_t<uint8_t> result_storage{};
+
+	civ3::storage_t<Flavor> value_storage{};
+	const Flavor value = civ3::local_view<Flavor>(value_storage);
+	civ3::storage_t<uint32_t> zero_storage{};
+	Local<uint32_t> zero = civ3::local_view<uint32_t>(zero_storage);
 	f.version() = Flavors::current_version;
 	f.count() = Flavors::default_relation_count;
 	// The relations' constructor takes its allocator from the frame's byte
 	// below the 0.
 	direct_at<units::int_vector_construct>(c, reset_frame, value.relations(),
-		frame.local<uint8_t>(reset_frame - reset_allocator).ptr().as<const uint8_t>());
+		civ3::local_view<uint8_t>(result_storage).ptr().as<const uint8_t>());
 	direct_at<flavor::set_defaults>(c, reset_frame, value);
 	resize_flavors(c, reset_frame, f.flavors(), u32(f.count()), value);
 	direct_at<units::int_vector_destruct>(c, reset_frame, value.relations());
@@ -327,15 +331,18 @@ void reset(Cpu& c, Flavors f) {
 // relations of 0); then each flavour's relations made as many as the count
 // before its read.
 void read(Cpu& c, Flavors f, gaddr<CrtFile> file) {
+	civ3::storage_t<uint32_t> result_storage{};
 	direct_at<reset>(c, read_frame, f);
-	const Frame frame(c);
-	const Flavor value = frame.local<Flavor>(read_frame - read_value);
-	Local<uint32_t> zero = frame.local<uint32_t>(read_frame - read_zero);
+
+	civ3::storage_t<Flavor> value_storage{};
+	const Flavor value = civ3::local_view<Flavor>(value_storage);
+	civ3::storage_t<uint32_t> zero_storage{};
+	Local<uint32_t> zero = civ3::local_view<uint32_t>(zero_storage);
 	const auto get = [&](gaddr<int32_t> at) { direct_at<crt::fread>(c, read_frame, gaddr<void>(at), 4u, 1u, file); };
 	get(f.version().ptr());
 	if (f.version() != Flavors::current_version)
 		throw_int_at(c, read_frame, DiagnosticSite::flavors_version_throw,
-		             frame.local<uint32_t>(read_frame - read_thrown).ptr(), 0);
+		             civ3::local_view<uint32_t>(result_storage).ptr(), 0);
 	get(f.count().ptr());
 	value.version() = Flavors::current_version;
 	value.name().set("");
@@ -351,7 +358,8 @@ void read(Cpu& c, Flavors f, gaddr<CrtFile> file) {
 	direct_at<crt::operator_delete>(c, read_frame, value.relations().first().get());
 	for (int32_t i = 0; i < f.count(); ++i) {
 		const Flavor flavor = f.flavors().first()[u32(i)];
-		Local<int32_t> relations_zero = frame.local<int32_t>(read_frame - read_relations_zero);
+		civ3::storage_t<int32_t> relations_zero_storage{};
+		Local<int32_t> relations_zero = civ3::local_view<int32_t>(relations_zero_storage);
 		relations_zero = 0;
 		resize_relations(c, read_frame, flavor.relations(), u32(f.count()), relations_zero.ptr());
 		direct_at<flavor::read>(c, read_frame, flavor, file);
@@ -450,10 +458,11 @@ uint32_t civ3::biq::flavor::set_defaults(Cpu& c, Flavor f) {
 	f.version() = Flavors::current_version;
 	f.name().set("");
 	f.relation_count() = Flavors::default_relation_count;
-	Local<uint32_t> zero = Frame(c).local<uint32_t>(0xc);
+	civ3::storage_t<uint32_t> zero_storage{};
+	Local<uint32_t> zero = civ3::local_view<uint32_t>(zero_storage);
 	zero = 0;
 	civ3::int_vector::resize(c, f.relations(), static_cast<uint32_t>(Flavors::default_relation_count), zero.ptr(), 0xc);
-	return previous_result(c);
+	return 0u;
 }
 
 // Its destructor: the relations' block given back, the vector emptied.

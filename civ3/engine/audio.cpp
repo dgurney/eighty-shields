@@ -4,7 +4,9 @@
 #include "civ3/engine/audio.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/override.h"
-#include "platform/module.h"
+#include "platform/sound.h"
+
+#include <memory>
 #include "platform/timer.h"
 
 #include <algorithm>
@@ -12,7 +14,8 @@
 
 
 namespace {
-CIV3_STRING(str_sound_library, ".\\sound.dll");
+namespace snd = platform::host::snd;
+using snd::Device;
 using civ3::SoundProxy;
 using civ3::SoundDevice;
 using civ3::SoundChannel;
@@ -316,7 +319,7 @@ void device_base(rc::Cpu& c, const SoundDevice& device, civ3::Vtable vtable) {
 	device.volume() = 127;
 	device.reserved_c() = 0;
 	device.reserved_10() = 0;
-	device.inner() = 0;
+	device.device() = Device::none;
 	device.reserved_18() = 0;
 	device.reserved_1c() = 0;
 	(void)c;
@@ -339,32 +342,32 @@ void proxy_base(const SoundProxy& sound) {
 	sound.fade_time() = 1000;
 	sound.type() = 0;
 }
-uint32_t device_create(rc::Cpu& c, const SoundDevice& device, uint32_t ordinal, uint32_t flags) {
-	if (device.inner()) return 12;
-	const auto create = civ3::sound_ordinal<uint32_t(gaddr<gaddr<SoundDevice>>, uint32_t)>(c, ordinal);
-	return create ? create(c, device.inner().ptr(), flags) : 0x14;
-}
-uint32_t device_delete(rc::Cpu& c, const SoundDevice& device, uint32_t ordinal) {
-	const auto destroy = civ3::sound_ordinal<uint32_t()>(c, ordinal);
-	if (!device.inner() || !destroy) return 0x14;
-	destroy(c);
-	device.inner() = 0;
-	return 0;
-}
-uint32_t initialize_device(rc::Cpu& c, const SoundDevice& device, uint32_t create,
-                           uint32_t destroy, uint32_t window, uint32_t flags) {
-	uint32_t error = device_create(c, device, create, flags);
-	if (error) return error;
-	error = civ3::SoundDevice(c, device.inner()).initialize_device(c, window, flags);
-	if (error) { device_delete(c, device, destroy); device.inner() = 0; }
+uint32_t device_create(rc::Cpu& c, const SoundDevice& device, Device kind) {
+	if (device.device().get() != Device::none) return 12;
+	if (!civ3::sound_module(c).get()) return 0x14;
+	const uint32_t error = snd::create_device(kind);
+	if (!error) device.device() = kind;
 	return error;
 }
-uint32_t shutdown_device(rc::Cpu& c, const SoundDevice& device, uint32_t destroy) {
-	const civ3::SoundDevice inner = *device.inner();
-	if (inner) {
-		inner.shutdown_device(c);
-		device_delete(c, device, destroy);
-		device.inner() = 0;
+uint32_t device_delete(rc::Cpu& c, const SoundDevice& device) {
+	const Device kind = device.device();
+	if (kind == Device::none || !civ3::sound_module(c).get()) return 0x14;
+	snd::delete_device(kind);
+	device.device() = Device::none;
+	return 0;
+}
+uint32_t initialize_device(rc::Cpu& c, const SoundDevice& device, Device kind) {
+	const uint32_t error = device_create(c, device, kind);
+	if (error) return error;
+	const uint32_t result = snd::initialize_device(kind);
+	if (result) device_delete(c, device);
+	return result;
+}
+uint32_t shutdown_device(rc::Cpu& c, const SoundDevice& device) {
+	const Device kind = device.device();
+	if (kind != Device::none) {
+		snd::shutdown_device(kind);
+		device_delete(c, device);
 	}
 	return 0;
 }
@@ -373,7 +376,7 @@ civ3::SoundDevice civ3::engine::sound_device_construct(rc::Cpu& c, SoundDevice s
 CIV3_ADAPTER(sound_device_construct, civ3::engine::sound_device_construct);
 civ3::SoundDevice civ3::engine::sound_wave_manager_construct(rc::Cpu& c, const civ3::SoundDevice device) {
 	device_base(c, device, CIV3_VTABLE(sound_wave_manager_vtable));
-	civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, device.channel(0).ptr(), 0x1c, 16,
+	civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, device.channel(0).ptr(), sizeof(civ3::SoundChannelLayout), 16,
 		civ3::code_of<&civ3::engine::sound_channel_construct>(), civ3::code_of<&civ3::engine::sound_channel_destroy>());
 	device.reserved_20() = 0;
 	return device;
@@ -429,38 +432,38 @@ civ3::SoundProxy civ3::engine::sound_amb_construct(rc::Cpu&, const civ3::SoundPr
 	return sound;
 }
 CIV3_ADAPTER(sound_amb_construct, civ3::engine::sound_amb_construct);
-uint32_t civ3::engine::sound_wave_device_create(rc::Cpu& c, SoundDevice self, uint32_t flags) { return device_create(c, self, 5, flags); }
+uint32_t civ3::engine::sound_wave_device_create(rc::Cpu& c, SoundDevice self, uint32_t) { return device_create(c, self, Device::wave); }
 CIV3_ADAPTER(sound_wave_device_create, civ3::engine::sound_wave_device_create);
-uint32_t civ3::engine::sound_wave_device_delete(rc::Cpu& c, SoundDevice self) { return device_delete(c, self, 6); }
+uint32_t civ3::engine::sound_wave_device_delete(rc::Cpu& c, SoundDevice self) { return device_delete(c, self); }
 CIV3_ADAPTER(sound_wave_device_delete, civ3::engine::sound_wave_device_delete);
-uint32_t civ3::engine::sound_midi_device_create(rc::Cpu& c, SoundDevice self, uint32_t flags) { return device_create(c, self, 7, flags); }
+uint32_t civ3::engine::sound_midi_device_create(rc::Cpu& c, SoundDevice self, uint32_t) { return device_create(c, self, Device::midi); }
 CIV3_ADAPTER(sound_midi_device_create, civ3::engine::sound_midi_device_create);
-uint32_t civ3::engine::sound_midi_device_delete(rc::Cpu& c, SoundDevice self) { return device_delete(c, self, 8); }
+uint32_t civ3::engine::sound_midi_device_delete(rc::Cpu& c, SoundDevice self) { return device_delete(c, self); }
 CIV3_ADAPTER(sound_midi_device_delete, civ3::engine::sound_midi_device_delete);
-uint32_t civ3::engine::sound_wave_device_initialize(rc::Cpu& c, civ3::SoundDevice self, uint32_t window, uint32_t flags) {
+uint32_t civ3::engine::sound_wave_device_initialize(rc::Cpu& c, civ3::SoundDevice self, uint32_t, uint32_t flags) {
 	const uint32_t error = self.create_device(c, flags);
 	if (error) return error;
-	const uint32_t result = civ3::SoundDevice(c, self.inner()).initialize_device(c, window, flags);
+	const uint32_t result = snd::initialize_device(self.device().get());
 	if (result) self.delete_device(c);
 	return result;
 }
 CIV3_ADAPTER(sound_wave_device_initialize, civ3::engine::sound_wave_device_initialize);
-uint32_t civ3::engine::sound_midi_device_initialize(rc::Cpu& c, SoundDevice self, uint32_t window, uint32_t flags) { return initialize_device(c, self, 7, 8, window, flags); }
+uint32_t civ3::engine::sound_midi_device_initialize(rc::Cpu& c, SoundDevice self, uint32_t, uint32_t) { return initialize_device(c, self, Device::midi); }
 CIV3_ADAPTER(sound_midi_device_initialize, civ3::engine::sound_midi_device_initialize);
-uint32_t civ3::engine::sound_wave_device_shutdown(rc::Cpu& c, SoundDevice self) { return shutdown_device(c, self, 6); }
+uint32_t civ3::engine::sound_wave_device_shutdown(rc::Cpu& c, SoundDevice self) { return shutdown_device(c, self); }
 CIV3_ADAPTER(sound_wave_device_shutdown, civ3::engine::sound_wave_device_shutdown);
-uint32_t civ3::engine::sound_midi_device_shutdown(rc::Cpu& c, SoundDevice self) { return shutdown_device(c, self, 8); }
+uint32_t civ3::engine::sound_midi_device_shutdown(rc::Cpu& c, SoundDevice self) { return shutdown_device(c, self); }
 CIV3_ADAPTER(sound_midi_device_shutdown, civ3::engine::sound_midi_device_shutdown);
-civ3::gaddr<void> civ3::engine::sound_wave_device_direct_sound(rc::Cpu& c, SoundDevice self) {
-	const civ3::SoundDevice inner = *self.inner();
-	return inner ? inner.direct_sound(c) : nullptr;
+civ3::gaddr<void> civ3::engine::sound_wave_device_direct_sound(rc::Cpu&, SoundDevice) {
+	// The software mixer has no DirectSound interface.
+	return nullptr;
 }
 CIV3_ADAPTER(sound_wave_device_direct_sound, civ3::engine::sound_wave_device_direct_sound);
 
 uint32_t civ3::engine::sound_member_add(rc::Cpu& c, gaddr<void> self, SoundProxy sound) {
 	// This method starts at the channel's list header, eight bytes in.
-	const SoundChannel channel(c, (self.as<uint8_t>() - 8).as<SoundChannel>());
-	const SoundMember at = SoundMember(c, civ3::direct<civ3::crt::operator_new>(c, 12).as<SoundMember>());
+	const SoundChannel channel(c, (self.as<uint8_t>() - offsetof(civ3::SoundChannelLayout, vtable)).as<SoundChannel>());
+	const SoundMember at = SoundMember(c, civ3::direct<civ3::crt::operator_new>(c, sizeof(civ3::SoundMemberLayout)).as<SoundMember>());
 	const SoundMember member = at;
 	member.previous() = 0;
 	member.next() = 0;
@@ -478,7 +481,7 @@ CIV3_ADAPTER(sound_member_add, civ3::engine::sound_member_add);
 uint32_t civ3::engine::sound_mixer_add(rc::Cpu& c, SoundDevice self, uint32_t index, civ3::SoundProxy sound) {
 	if (index >= 16 || !sound) return 10;
 	const SoundChannel channel = self.channel(index);
-	const SoundMember at = SoundMember(c, civ3::direct<civ3::crt::operator_new>(c, 12).as<SoundMember>());
+	const SoundMember at = SoundMember(c, civ3::direct<civ3::crt::operator_new>(c, sizeof(civ3::SoundMemberLayout)).as<SoundMember>());
 	const SoundMember member = at;
 	member.previous() = channel.last().get();
 	member.next() = 0;
@@ -517,36 +520,62 @@ uint32_t civ3::engine::sound_mixer_remove(rc::Cpu& c, SoundDevice self, civ3::So
 CIV3_ADAPTER(sound_mixer_remove, civ3::engine::sound_mixer_remove);
 
 namespace {
+// The platform holds an aliasing shared_ptr to controls. The header and the
+// track names it exposes therefore survive until the mixer releases the sound.
+struct LibrarySound : civ3::SoundPlaylistLayout {
+	snd::Sound controls{
+		sound.volume, sound.pan, sound.pitch,
+		sound.loop, sound.delay, sound.fade_time, sound.channel,
+		sound.flags, sound.type, sound.wave_flags,
+		[this](uint32_t index) { return civ3::host_text(tracks[index]); }
+	};
+};
+
+template <auto Methods, size_t Slot>
+uintptr_t sound_method(rc::Cpu&, uint32_t, std::span<const uintptr_t> values, bool) {
+	auto& owner = *static_cast<LibrarySound*>(reinterpret_cast<civ3::SoundPlaylistLayout*>(values.front()));
+	snd::MethodArgs args;
+	if (values.size() > 1) {
+		if constexpr (Slot == 4) args.filename = reinterpret_cast<const char*>(values[1]);
+		else args.value = static_cast<uint32_t>(values[1]);
+	}
+	if (values.size() > 2) args.start = static_cast<uint32_t>(values[2]);
+	if (values.size() > 3) args.duration = static_cast<uint32_t>(values[3]);
+	return Methods()[Slot](owner.controls, args);
+}
+
+template <auto Methods, size_t... I>
+civ3::Vtable sound_table(const char* name, std::index_sequence<I...>) {
+	static const civ3::VtableSlot slots[]{
+		{civ3::VtableSlotKind::function, name, 0, &sound_method<Methods, I>, nullptr}...
+	};
+	static const civ3::NativeTable table{0, name, slots, nullptr, sizeof...(I)};
+	return civ3::Vtable(&table);
+}
 void close_library(rc::Cpu& c) {
 	civ3::sound_initialized(c) = 0;
-	const uint32_t module = civ3::sound_module(c).get();
-	if (module) {
-		platform::module::close(c, module);
-		civ3::sound_module(c) = 0;
-	}
-	for (uint32_t i = 0; i < 11; ++i) civ3::sound_exports(c)[i] = nullptr;
+	civ3::sound_module(c) = 0;
 }
 uint32_t open_library(rc::Cpu& c) {
-	if (civ3::sound_module(c).get()) return 0;
-	const uint32_t module = platform::module::open(c, civ3::to_platform(str_sound_library.ptr()));
-	civ3::sound_module(c) = module;
-	if (!module) return 1;
-	for (uint16_t ordinal = 1; ordinal <= 11; ++ordinal) {
-		const civ3::Code<void()> entry = civ3::from_platform<civ3::Code<void()>>(platform::module::ordinal(c, module, ordinal));
-		civ3::sound_exports(c)[ordinal - 1] = entry;
-		if (!entry) { close_library(c); return 1; }
-	}
-	// The linked replacement provides version 0x05000d01. Its interface is
-	// fixed along with this executable; no external DLL can replace it.
-	civ3::sound_ordinal<uint32_t()>(c, 11)(c);
+	civ3::sound_module(c) = 1;
 	return 0;
 }
-uint32_t create_sound(rc::Cpu& c, gaddr<gaddr<civ3::SoundProxy>> out, gaddr<const char> filename, uint32_t type, uint32_t depth = 0) {
+uint32_t create_sound(rc::Cpu& c, gaddr<gaddr<SoundProxy>> out, gaddr<const char> filename, uint32_t type, uint32_t = 0) {
 	if (!civ3::sound_initialized(c)) return 1;
-	return civ3::sound_ordinal<uint32_t(gaddr<gaddr<SoundProxy>>, gaddr<const char>, uint32_t)>(c, 1).at(c, depth, out, filename, type);
+	auto owner = std::make_shared<LibrarySound>();
+	const uint32_t error = snd::create_sound({owner, &owner->controls}, civ3::host_text(c, filename), type);
+	if (error) return error;
+	switch (owner->sound.type) {
+	case 1: owner->sound.vtable = sound_table<snd::wave_methods>("wave", std::make_index_sequence<61>{}); break;
+	case 5: owner->sound.vtable = sound_table<snd::amb_methods>("ambient", std::make_index_sequence<78>{}); break;
+	case 8: owner->sound.vtable = sound_table<snd::playlist_methods>("playlist", std::make_index_sequence<36>{}); break;
+	}
+	if (out) civ3::deref(c, out) = civ3::pointer_from_host<SoundProxy>(c, &owner->sound);
+	return 0;
 }
 uint32_t delete_sound(rc::Cpu& c, SoundProxy sound) {
-	return civ3::sound_initialized(c).get() ? civ3::sound_ordinal<uint32_t(SoundProxy)>(c, 2)(c, sound) : 1;
+	if (!civ3::sound_initialized(c).get()) return 1;
+	return sound ? snd::delete_sound(static_cast<LibrarySound*>(reinterpret_cast<civ3::SoundPlaylistLayout*>(&sound.native()))->controls) : 0;
 }
 }
 uint32_t civ3::engine::sound_library_load(rc::Cpu& c) { return open_library(c); }
@@ -554,41 +583,42 @@ CIV3_ADAPTER(sound_library_load, civ3::engine::sound_library_load);
 uint32_t civ3::engine::sound_library_unload(rc::Cpu& c) { close_library(c); return 0; }
 CIV3_ADAPTER(sound_library_unload, civ3::engine::sound_library_unload);
 uint32_t civ3::engine::sound_exports_clear(rc::Cpu& c) {
-	for (uint32_t i = 0; i < 11; ++i) civ3::sound_exports(c)[i] = nullptr;
+	civ3::sound_module(c) = 0;
 	return 0;
 }
 CIV3_ADAPTER(sound_exports_clear, civ3::engine::sound_exports_clear);
-uint32_t civ3::engine::sound_timer_initialize(rc::Cpu& c, uint32_t window, uint32_t flags) {
-	return civ3::sound_module(c).get() ? civ3::sound_ordinal<uint32_t(uint32_t, uint32_t)>(c, 3)(c, window, flags) : 4;
+uint32_t civ3::engine::sound_timer_initialize(rc::Cpu& c, uint32_t, uint32_t flags) {
+	if (!civ3::sound_module(c).get()) return 4;
+	snd::start_timer(flags);
+	return 0;
 }
 CIV3_ADAPTER(sound_timer_initialize, civ3::engine::sound_timer_initialize);
-uint32_t civ3::engine::sound_version(rc::Cpu& c) { return civ3::sound_module(c).get() ? civ3::sound_ordinal<uint32_t()>(c, 11)(c) : 0; }
+uint32_t civ3::engine::sound_version(rc::Cpu& c) { return civ3::sound_module(c).get() ? snd::version : 0; }
 CIV3_ADAPTER(sound_version, civ3::engine::sound_version);
 uint32_t civ3::engine::sound_object_create(rc::Cpu& c, gaddr<gaddr<SoundProxy>> out, gaddr<const char> filename, uint32_t type) { return create_sound(c, out, filename, type); }
 CIV3_ADAPTER(sound_object_create, civ3::engine::sound_object_create);
 uint32_t civ3::engine::sound_object_delete(rc::Cpu& c, SoundProxy sound) { return delete_sound(c, sound); }
 CIV3_ADAPTER(sound_object_delete, civ3::engine::sound_object_delete);
-uint32_t civ3::engine::sound_open_device(rc::Cpu& c, uint32_t window, uint32_t flags) {
+uint32_t civ3::engine::sound_open_device(rc::Cpu& c, uint32_t, uint32_t flags) {
 	uint32_t result = open_library(c);
 	if (result) return result;
-	civ3::sound_ordinal<uint32_t(uint32_t, uint32_t)>(c, 3)(c, 0, 0);
-	if (flags & 2) initialize_device(c, civ3::the_sound_midi_manager(c), 7, 8,
-	                               window, (flags & 0x100) ? 2 : 0);
+	snd::start_timer(0);
+	if (flags & 2) initialize_device(c, civ3::the_sound_midi_manager(c), Device::midi);
 	const SoundDevice wave = civ3::the_sound_wave_manager(c);
 	result = wave.create_device(c, flags);
 	if (!result) {
-		result = civ3::SoundDevice(c, wave.inner()).initialize_device(c, window, flags);
+		result = snd::initialize_device(wave.device().get());
 		if (result) wave.delete_device(c);
 	}
 	if (result) { close_library(c); return result; }
-	if (flags & 8) initialize_device(c, civ3::the_sound_input_manager(c), 9, 10, window, flags);
+	if (flags & 8) initialize_device(c, civ3::the_sound_input_manager(c), Device::input);
 	civ3::sound_initialized(c) = 1;
 	return 0;
 }
 CIV3_ADAPTER(sound_open_device, civ3::engine::sound_open_device);
 uint32_t civ3::engine::sound_shutdown(rc::Cpu& c) {
 	if (!civ3::sound_initialized(c).get()) return 1;
-	civ3::sound_ordinal<uint32_t()>(c, 4)(c);
+	snd::stop_timer();
 	while (const SoundProxy at = SoundProxy(c, civ3::sound_first(c).get())) {
 		const SoundProxy sound = at;
 		const civ3::SoundProxy inner = *sound.inner();
@@ -600,9 +630,9 @@ uint32_t civ3::engine::sound_shutdown(rc::Cpu& c) {
 			delete_sound(c, at);
 		} else at.unlink_loaded_sound(c);
 	}
-	shutdown_device(c, civ3::the_sound_wave_manager(c), 6);
-	shutdown_device(c, civ3::the_sound_midi_manager(c), 8);
-	shutdown_device(c, civ3::the_sound_input_manager(c), 10);
+	shutdown_device(c, civ3::the_sound_wave_manager(c));
+	shutdown_device(c, civ3::the_sound_midi_manager(c));
+	shutdown_device(c, civ3::the_sound_input_manager(c));
 	close_library(c);
 	return 0;
 }
@@ -773,14 +803,14 @@ void destroy_channel(rc::Cpu& c, const SoundChannel& channel) {
 		if (!sound) break;
 	}
 }
-void destroy_device_base(rc::Cpu& c, const SoundDevice& device) {
+void destroy_device_base(rc::Cpu&, const SoundDevice& device) {
 	device.vtable() = CIV3_VTABLE(sound_device_vtable);
-	const civ3::SoundDevice inner = *device.inner();
-	if (inner) inner.shutdown_device(c);
+	const Device kind = device.device();
+	if (kind != Device::none) snd::shutdown_device(kind);
 }
 void destroy_wave_manager(rc::Cpu& c, const SoundDevice& device) {
 	device.vtable() = CIV3_VTABLE(sound_wave_manager_vtable);
-	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, device.channel(0).ptr(), 0x1c, 16,
+	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, device.channel(0).ptr(), sizeof(civ3::SoundChannelLayout), 16,
 		civ3::code_of<&civ3::engine::sound_channel_destroy>());
 	destroy_device_base(c, device);
 }
@@ -987,7 +1017,8 @@ CIV3_ADAPTER(sound_stream_unload, civ3::engine::sound_stream_unload);
 uint32_t civ3::engine::sound_amb_load(rc::Cpu& c, civ3::SoundProxy sound, gaddr<const char> path) {
 	// Unloading can free the same name that the caller passes back in.
 	// Keep the original's guest-local copy alive across those calls.
-	const auto name = civ3::Frame(c).local<char[0x100]>(0x100);
+	civ3::storage_t<char[0x100]> name_storage{};
+	const auto name = civ3::local_view<char[0x100]>(name_storage);
 	civ3::bytes_of(name).strcpy(civ3::Bytes(c, path));
 	constexpr uint32_t depth = 0x108;
 	uint32_t result = 0;

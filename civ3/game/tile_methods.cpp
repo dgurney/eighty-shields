@@ -134,7 +134,8 @@ template <auto plain, auto landmark> int32_t terrain_value(Cpu& c, const Tile& t
 // until the lookup writes it. The original reads the lookup's slot before it
 // asks for the terrain.
 civ3::biq::Terrain terrain_record(Cpu& c, const Tile& t) {
-	const civ3::proxy_t<civ3::gaddr<void>> record = civ3::Frame(c).local<civ3::gaddr<void>>(4);
+	civ3::storage_t<civ3::gaddr<void>> record_storage{};
+	const civ3::proxy_t<civ3::gaddr<void>> record = civ3::local_view<civ3::gaddr<void>>(record_storage);
 	record.set(t.ptr());
 	const auto lookup = civ3::tile_rules_map(c)->capture_scenario_record(c);
 	const int32_t type = t.terrain_type_at(c, 4);
@@ -438,6 +439,8 @@ int32_t building_owner(Cpu& c, Tile t) {
 // the map wraps; the original keeps the offsets in its x and y argument
 // slots, dy in x's and dx in y's, and reads the map's size each time.
 void set_terrain_at(Cpu& c, Tile t, int32_t type, int32_t x, int32_t y) {
+	int32_t x_slot_storage = x;
+	int32_t y_slot_storage = y;
 	direct<base::set_terrain_at>(c, t, type, x, y);
 	const City city = find_city(the_city_list(c), t.city_area());
 	if (city) {
@@ -446,7 +449,7 @@ void set_terrain_at(Cpu& c, Tile t, int32_t type, int32_t x, int32_t y) {
 	}
 	const Map m = the_map(c);
 	if (x < 0 || x >= m.width() || y < 0 || y >= m.height()) return;
-	const gaddr<int32_t> dx = civ3::Frame(c).arg<int32_t>(2).ptr(), dy = civ3::Frame(c).arg<int32_t>(1).ptr();
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(y_slot_storage).ptr(), dy = civ3::local_view<int32_t>(x_slot_storage).ptr();
 	for (int32_t n = 0; n < redrawn_tiles; ++n) {
 		direct<map::neighbor_offset>(c, n, dx, dy);
 		const int32_t width = m.width();
@@ -492,6 +495,7 @@ void set_flags(Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t y
 // The offsets of the tiles around (x, y) are kept in kind's argument slot
 // (dx) and a local 4 below the entry esp (dy), and the calls are below them.
 void clear_flags(Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t y) {
+	int32_t kind_slot_storage = kind;
 	constexpr uint32_t depth = 4;
 	const bool road_removed = kind == static_cast<int32_t>(Tile::overlays) && (mask & road_bits) &&
 	                          (t.get_overlays(c, 0) & Tile::road);
@@ -499,7 +503,8 @@ void clear_flags(Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t
 	if (road_removed && on_map(c, x, y)) road_changed(c, x, y);
 	if (mask & yield_overlays) recompute_area(c, t);
 	if (!(mask & Tile::pollution) || !on_map(c, x, y)) return;
-	const gaddr<int32_t> dx = civ3::Frame(c).arg<int32_t>(0).ptr(), dy = civ3::Frame(c).local<int32_t>(4).ptr();
+	civ3::storage_t<int32_t> dy_storage{};
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(kind_slot_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	for (int32_t n = 1; n < city_area_tiles; ++n) {
 		direct_at<map::neighbor_offset>(c, depth, n, dx, dy);
 		const Map m = the_map(c);
@@ -646,7 +651,7 @@ int32_t resource_visible_to(Cpu& c, Tile t, int32_t player) {
 	if (t.resource() == -1) return -1;
 	const civ3::Ptr<biq::Resource> goods = the_scenario(c).resources();
 	const int32_t tech = goods[static_cast<uint32_t>(t.resource().get())].required_tech();
-	if (!direct<civ3::players::has_tech>(c, civ3::the_players(c)[static_cast<uint32_t>(player)], tech)) return -1;
+	if (!civ3::players::viewer_has_tech(c, player, tech)) return -1;
 	return t.resource();
 }
 

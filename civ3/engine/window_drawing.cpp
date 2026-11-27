@@ -92,8 +92,10 @@ void window_draw_frame_parts(rc::Cpu& c, Window w, int32_t which) {
 	const int32_t inner_left = sub(w.frame_top(), 1), inner_top = sub(top, 1);
 	const int32_t inner_right = add(add(sub(w.area_right(), w.area_left()), 2), inner_left);
 	const int32_t inner_bottom = add(add(sub(sub(height, bottom), top), 2), inner_top);
-	const Frame frame(c);
-	const UiRect r = frame.local<UiRect>(0x30), unread_clip = frame.local<UiRect>(0x10);
+
+	civ3::storage_t<UiRect> unread_clip_storage{};
+	civ3::storage_t<UiRect> r_storage{};
+	const UiRect r = civ3::local_view<UiRect>(r_storage), unread_clip = civ3::local_view<UiRect>(unread_clip_storage);
 	auto fetch_clip = [&](Surface f) {
 		if (const WindowSurface jgl = surface_bounds(c, f)) jgl.get_bounds_at(c, depth, unread_clip);
 	};
@@ -182,8 +184,11 @@ void window_draw_frame_parts(rc::Cpu& c, Window w, int32_t which) {
 void window_draw_background(rc::Cpu& c, Window w, UiRect rect) {
 	constexpr uint32_t depth = 0x48;
 	const Surface screen = screen_surface(c), image = *w.client_background_surface();
-	const Frame frame(c);
-	const UiRect area = frame.local<UiRect>(0x30), cut = frame.local<UiRect>(0x20), saved_clip = frame.local<UiRect>(0x10);
+
+	civ3::storage_t<UiRect> saved_clip_storage{};
+	civ3::storage_t<UiRect> cut_storage{};
+	civ3::storage_t<UiRect> area_storage{};
+	const UiRect area = civ3::local_view<UiRect>(area_storage), cut = civ3::local_view<UiRect>(cut_storage), saved_clip = civ3::local_view<UiRect>(saved_clip_storage);
 	const platform::Rect a{add(w.area_left(), w.left()), add(w.area_top(), w.top()), add(w.area_right(), w.left()),
 	                       add(w.area_bottom(), w.top())};
 	write(area, a);
@@ -201,8 +206,6 @@ void window_draw_background(rc::Cpu& c, Window w, UiRect rect) {
 	}
 	const WindowSurface iw_surface = surface_bounds(c, image);
 	const int32_t iw = iw_surface ? s(iw_surface.width_at(c, depth)) : 0;
-	// The original reuses its first argument's slot for the width.
-	frame.arg<int32_t>(0) = iw;
 	const WindowSurface ih_surface = surface_bounds(c, image);
 	const int32_t ih = ih_surface ? s(ih_surface.height_at(c, depth)) : 0;
 	const int32_t aw = sub(a.right, a.left), ah = sub(a.bottom, a.top);
@@ -246,12 +249,15 @@ void window_draw_frame_to_screen(rc::Cpu& c, Window w, UiRect rect, int32_t whic
 	if (!(w.flags() & 0x11)) return;
 	if (!civ3::direct<civ3::engine::window_shown>(c, w)) return;
 	if (const Ptr<JglObject> jgl = jgl_object_ptr(c)) jgl->set_sprite_scale_at(c, depth, 1, 1, 1);
-	const Frame frame(c);
-	Local<int32_t> px = frame.local<int32_t>(0x14), py = frame.local<int32_t>(0x18);
+
+	civ3::storage_t<int32_t> py_storage{};
+	civ3::storage_t<int32_t> px_storage{};
+	Local<int32_t> px = civ3::local_view<int32_t>(px_storage), py = civ3::local_view<int32_t>(py_storage);
 	px = 0;
 	py = 0;
 	direct_at<window_origin_to_screen>(c, depth, w, px.ptr(), py.ptr());
-	const UiRect r = frame.local<UiRect>(0x10);
+	civ3::storage_t<UiRect> r_storage{};
+	const UiRect r = civ3::local_view<UiRect>(r_storage);
 	const Surface screen = screen_surface(c);
 	if (const Window parent = w.parent()->as<Window>(); parent && (w.flags() & 0x20)) {
 		if (w.flags() & 0x8000) {

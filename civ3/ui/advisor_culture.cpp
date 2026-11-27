@@ -85,7 +85,8 @@ bool over_culture_help(int32_t x, int32_t y) {
 int32_t region_id_at(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 	// The id, which the map fills through a pointer to it; the call goes below it.
 	constexpr uint32_t depth = 4;
-	const Local<uint32_t> id = Frame(c).local<uint32_t>(depth);
+	civ3::storage_t<uint32_t> id_storage{};
+	const Local<uint32_t> id = civ3::local_view<uint32_t>(id_storage);
 	const int32_t found = direct_at<region_map_at>(c, depth, self.as<CultureAdvisor>().regions(), x, y, id.ptr(), gaddr<uint32_t>(nullptr));
 	return found == -1 ? -1 : s32(id.get());
 }
@@ -343,7 +344,8 @@ void culture_advisor_draw_titles(rc::Cpu& c, Form self) {
 		0x15, width, 0x1a);
 	// Its rectangle, which the text's drawing gets a pointer to; the call goes below it.
 	constexpr uint32_t depth = 0x10;
-	const UiRect rect = Frame(c).local<UiRect>(depth);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	rect.left() = 0xf7;
 	rect.top() = 0x15;
 	rect.right() = 0x309;
@@ -427,9 +429,12 @@ void culture_advisor_draw_row(rc::Cpu& c, Form self, City city, int32_t row) {
 	// What the city's wonders and other buildings earn, which the function fills through pointers to them; the
 	// calls go below them.
 	constexpr uint32_t depth = 0xc;
-	const Frame frame(c);
-	const auto wonders = frame.local<int32_t>(4), others = frame.local<int32_t>(8);
-	const auto rest = frame.local<int32_t>(12);
+
+	civ3::storage_t<int32_t> others_storage{};
+	civ3::storage_t<int32_t> wonders_storage{};
+	const auto wonders = civ3::local_view<int32_t>(wonders_storage), others = civ3::local_view<int32_t>(others_storage);
+	civ3::storage_t<int32_t> rest_storage{};
+	const auto rest = civ3::local_view<int32_t>(rest_storage);
 	direct_at<culture_city_points>(c, depth, screen_culture(c), city, wonders.ptr(), others.ptr(), rest.ptr());
 	const int32_t earned_by_others = others.get(), earned_by_wonders = wonders.get();
 	temp_clear(c);
@@ -476,7 +481,8 @@ void culture_advisor_draw_buildings(rc::Cpu& c, Form self) {
 	fit_by_surface(c, surface, 0x69);
 	// The rectangle of the city's name, which the text's drawing gets a pointer to; the call goes below it.
 	constexpr uint32_t depth = 0x10;
-	const UiRect rect = Frame(c).local<UiRect>(depth);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	rect.left() = 0x320;
 	rect.top() = 0xff;
 	rect.right() = 0x389;
@@ -578,8 +584,10 @@ void culture_advisor_draw_map(rc::Cpu& c, Form self, bool redraw, int32_t x, int
 	if (x >= 0 || y >= 0) {
 		// The city's place in the map's pixels, which the function fills through pointers; the call goes below them.
 		constexpr uint32_t depth = 8;
-		const Frame frame(c);
-		const auto px = frame.local<int32_t>(4), py = frame.local<int32_t>(8);
+
+		civ3::storage_t<int32_t> py_storage{};
+		civ3::storage_t<int32_t> px_storage{};
+		const auto px = civ3::local_view<int32_t>(px_storage), py = civ3::local_view<int32_t>(py_storage);
 		civ3::direct_at<civ3::map::minimap_place>(c, depth, x, y, px.ptr(), py.ptr(), view.width().get(),
 			view.height().get());
 		const int32_t at_x = px.get(), at_y = py.get();
@@ -596,7 +604,8 @@ void culture_advisor_draw_map(rc::Cpu& c, Form self, bool redraw, int32_t x, int
 	if (redraw) {
 		// The rectangle drawn, which the redraw gets a pointer to; the call goes below it.
 		constexpr uint32_t depth = 0x10;
-		const UiRect rect = Frame(c).local<UiRect>(depth);
+		civ3::storage_t<UiRect> rect_storage{};
+		const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 		rect.left() = u32(left);
 		rect.top() = u32(top);
 		rect.right() = u32(left + width);
@@ -681,7 +690,7 @@ bool culture_advisor_release(rc::Cpu& c, Form self) {
 
 void culture_advisor_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 	const CultureAdvisor advisor = self.as<CultureAdvisor>();
-	const int32_t before = advisor.hovered_region();
+	const int32_t before = advisor.advisor().mouse_away();
 	bool over_row = false;
 	civ3::direct<civ3::ui::advisor_mouse_move>(c, self.as<civ3::Advisor>(), x, y);
 	int32_t hovered;
@@ -691,16 +700,16 @@ void culture_advisor_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 		hovered = 8;
 	} else {
 		const int32_t id = region_id_at(c, self, x, y);
-		hovered = id != -1 ? id : (advisor.hovered_region().get() ? -1 : 0);
+		hovered = id != -1 ? id : (advisor.advisor().mouse_away().get() ? -1 : 0);
 		if (id != -1 && hovered >= static_cast<int32_t>(rows) && advisor.shown_buildings()[u32(hovered) - rows].get() != -1) {
 			set_city_cursor(c, self);
-			if (hovered != advisor.hovered_region().get()) sound_if_on(c, ::civ3::source_literals::str_mouseoverright.ptr());
+			if (hovered != advisor.advisor().mouse_away().get()) sound_if_on(c, ::civ3::source_literals::str_mouseoverright.ptr());
 		} else if (self.as<CultureAdvisor>().cursor_set()) {
 			civ3::direct<civ3::engine::window_set_cursor>(c, self.as<civ3::Window>(), 0x7f00);
 			advisor.cursor_set() = 0;
 		}
 	}
-	advisor.hovered_region() = hovered;
+	advisor.advisor().mouse_away() = hovered;
 	for (uint32_t row = 0; row < rows; ++row) {
 		const UiRect box = self.as<CultureAdvisor>().row_boxes()[row];
 		if (x < box.left().get() || x > box.right().get() || y > box.bottom().get() || y < box.top().get()) continue;
@@ -787,8 +796,10 @@ void culture_advisor_sort(rc::Cpu& c, Form self) {
 	self.as<CultureAdvisor>().sorted_ascending()[u32(sorted)] = self.as<CultureAdvisor>().ascending()[u32(sorted)].get();
 	// The earned culture's parts, which the function fills through pointers to them; the calls go below them.
 	constexpr uint32_t depth = 8;
-	const Frame frame(c);
-	const auto wonders = frame.local<int32_t>(4), others = frame.local<int32_t>(8);
+
+	civ3::storage_t<int32_t> others_storage{};
+	civ3::storage_t<int32_t> wonders_storage{};
+	const auto wonders = civ3::local_view<int32_t>(wonders_storage), others = civ3::local_view<int32_t>(others_storage);
 	std::array<int16_t, 0x200> order{};
 	// Selection by the column; `chosen` stays the last where no city's value reaches the bound, and starts at the
 	// first row where none does at all (docs/re/departures.md, "The advisors' sorts past their bounds").

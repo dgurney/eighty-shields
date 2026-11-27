@@ -85,7 +85,7 @@ namespace civ3::cities {
 // the game popup is at its place in the original's frame.
 void disease_popup(rc::Cpu& c, City city, uint32_t, int32_t terrain_index) {
 	constexpr uint32_t depth = 0x26d4;
-	const Frame frame(c);
+
 	const uint8_t own = city.owner();
 	if (int32_t{own} != screen_player(c)) return;
 	// Its test of a network game is before two of its pushes.
@@ -133,7 +133,8 @@ void disease_popup(rc::Cpu& c, City city, uint32_t, int32_t terrain_index) {
 	default: break;
 	}
 	if (key) civ3::bytes_of(civ3::temp_str(c)).strcpy(civ3::Bytes(c, key));
-	const GamePopup popup = frame.local<GamePopup>(0x26c0);
+	civ3::storage_t<GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
 	ui::construct_game_popup(c, depth, popup);
 	popup.as<::civ3::Popup>().set_script_text_at(c, depth, civ3::script_path(c).ptr(), civ3::temp_str(c).ptr(), static_cast<int32_t>(none), 0, 0, 0);
 	if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, depth, popup.as<civ3::Popup>(), 0, 0)) == 0) civ3::zoom_to_city(c) = 1;
@@ -155,8 +156,10 @@ void disease_popup(rc::Cpu& c, City city, uint32_t, int32_t terrain_index) {
 // diseased (of kind 3) and loses one, as above.
 void disease(rc::Cpu& c, City city) {
 	constexpr uint32_t depth = 0x58;
-	const Frame frame(c);
-	const Local<int32_t> dx = frame.local<int32_t>(0x40), dy = frame.local<int32_t>(0x3c);
+
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	const bool screens = int32_t{city.owner()} == screen_player(c);
 	const auto tell = [&] {
 		civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, city.name().ptr(), static_cast<int32_t>(none),
@@ -250,7 +253,7 @@ void disease(rc::Cpu& c, City city) {
 // in the original's frame.
 void meltdown(rc::Cpu& c, City city) {
 	constexpr uint32_t depth = 0x26dc;
-	const Frame frame(c);
+
 	if (!(city.status() & 1)) return;
 	int32_t plants = 0;
 	const civ3::Ptr<biq::Building> buildings = civ3::the_scenario(c).buildings();
@@ -268,7 +271,9 @@ void meltdown(rc::Cpu& c, City city) {
 	{
 		// Its loop's push of ebp, below which the offsets and the calls go.
 		constexpr uint32_t loop = depth + 4;
-		const Local<int32_t> dx = frame.local<int32_t>(0x26c8), dy = frame.local<int32_t>(0x26c4);
+		civ3::storage_t<int32_t> dy_storage{};
+		civ3::storage_t<int32_t> dx_storage{};
+		const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 		const Map map = the_map(c);
 		for (int32_t n = 1; n < 9; ++n) {
 			direct_at<map::neighbor_offset>(c, loop, n, dx.ptr(), dy.ptr());
@@ -288,7 +293,8 @@ void meltdown(rc::Cpu& c, City city) {
 		for (uint32_t i = 1; i < 4; ++i) mp.deferred_args()[i] = -1;
 		return;
 	}
-	const GamePopup popup = frame.local<GamePopup>(0x26c0);
+	civ3::storage_t<GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
 	ui::construct_game_popup(c, depth, popup);
 	civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, city.name().ptr(), static_cast<int32_t>(none),
 		static_cast<int32_t>(none));

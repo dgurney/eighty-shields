@@ -18,14 +18,9 @@ namespace civ3::biq {
 
 class RecordWriter {
 public:
-	// The start noted and the length written as 0, from the file's slot of a
-	// thiscall `(file)`, or from `length_at`; calls are made `depth` bytes
-	// below the writer's entry esp.
-	RecordWriter(rc::Cpu& c, gaddr<CrtFile> f) : RecordWriter(c, f, Frame(c).arg<uint32_t>(0).ptr()) {}
-	RecordWriter(rc::Cpu& c, gaddr<CrtFile> f, gaddr<uint32_t> length_at, uint32_t depth = 0)
-		: c_(c), f_(f), length_at_(length_at), depth_(depth), start_(direct_at<crt::ftell>(c, depth, f)) {
-		deref(c, length_at) = 0;
-		direct_at<crt::fwrite>(c, depth, length_at.as<const void>(), 4u, 1u, f);
+	RecordWriter(rc::Cpu& c, gaddr<CrtFile> f, uint32_t depth = 0)
+		: c_(c), f_(f), depth_(depth), start_(direct_at<crt::ftell>(c, depth, f)) {
+		direct_at<crt::fwrite>(c, depth, local_view<uint32_t>(written_).ptr(), 4u, 1u, f);
 	}
 
 	// `size` bytes at `at`: fields that the original writes as one.
@@ -43,8 +38,7 @@ public:
 	int32_t finish() {
 		const int32_t end = direct_at<crt::ftell>(c_, depth_, f_);
 		direct_at<crt::fseek>(c_, depth_, f_, start_, seek_set);
-		deref(c_, length_at_) = written_;
-		direct_at<crt::fwrite>(c_, depth_, length_at_.as<const void>(), 4u, 1u, f_);
+		direct_at<crt::fwrite>(c_, depth_, local_view<uint32_t>(written_).ptr(), 4u, 1u, f_);
 		return direct_at<crt::fseek>(c_, depth_, f_, end, seek_set);
 	}
 
@@ -53,7 +47,6 @@ private:
 
 	rc::Cpu& c_;
 	gaddr<CrtFile> f_;
-	gaddr<uint32_t> length_at_;
 	uint32_t depth_;
 	int32_t start_;
 	uint32_t written_ = 0;

@@ -54,7 +54,8 @@ void main_screen_extend_dirty(Cpu&, MainScreen self, int32_t x, int32_t y) {
 // The place's words go to the x argument's slot, whose address the insert
 // takes.
 void main_screen_redraw_tile(Cpu& c, MainScreen self, int32_t x, int32_t y) {
-	const Point16 value = Frame(c).arg<Point16>(0);
+	Point16::Layout coordinates{};
+	const Point16 value = native_view<Point16>(c, coordinates);
 	value.x() = static_cast<uint16_t>(x);
 	value.y() = static_cast<uint16_t>(y);
 	const MapRedrawList list = self.map_list();

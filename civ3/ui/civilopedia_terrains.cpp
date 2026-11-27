@@ -78,7 +78,7 @@ CivilopediaMadeEntry civilopedia_terrain_construct(rc::Cpu& c, CivilopediaMadeEn
 		civ3::bytes_of(e.key()).strcpy(civ3::bytes_of(biq::Terrain(c, self.record_at().get().as<biq::Terrain>()).civilopedia_entry()));
 		e.key().bytes()[0x3f] = 0;
 	} else {
-		const biq::Terrain record(c, direct<crt::operator_new>(c, 0xf0u).as<biq::Terrain>());
+		const biq::Terrain record(c, direct<crt::operator_new>(c, sizeof(civ3::storage_t<biq::Terrain>)).as<biq::Terrain>());
 		self.record_at() = record ? civ3::direct<civ3::game::terrain_construct>(c, record).ptr() : nullptr;
 		const auto own = [&] { return biq::Terrain(c, self.record_at().get().as<biq::Terrain>()); };
 		switch (static_cast<int32_t>(u32(e.record()) - static_cast<uint32_t>(civ3::the_scenario(c).terrain_count().get()))) {
@@ -150,11 +150,13 @@ void civilopedia_terrain_destruct(rc::Cpu& c, CivilopediaMadeEntry self) {
 }
 
 void civilopedia_terrain_page(rc::Cpu& c, CivilopediaMadeEntry self) {
+	uint8_t key_storage[0x104]{};
 	// The texts' reader and the second one's key, where the original's frame
 	// has them; the calls go below them.
 	constexpr uint32_t depth = 0x268;
-	const TextReader reader = Frame(c).local<TextReader>(reader_at);
-	const gaddr<char> key = Frame(c).local<uint8_t>(depth).ptr().as<char>();
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
+	const gaddr<char> key = civ3::local_view<uint8_t[0x104]>(key_storage).ptr().as<char>();
 	const Page page(c, depth);
 	const CivilopediaEntry e = self.entry();
 	if (!self.made()) self.record_at() = civ3::the_scenario(c).terrains()[u32(e.record())].ptr();
@@ -249,8 +251,10 @@ void civilopedia_terrain_icon(rc::Cpu& c, CivilopediaMadeEntry self, int32_t x, 
 	// frame has them; the calls go below them.
 	constexpr uint32_t depth = icon_depth;
 	const CivilopediaEntry e = self.entry();
-	const Surface picture = Frame(c).local<Surface>(icon_surface_at);
-	const Sprite cut = Frame(c).local<Sprite>(icon_sprite_at);
+	civ3::storage_t<Surface> picture_storage{};
+	const Surface picture = civ3::local_view<Surface>(picture_storage);
+	civ3::storage_t<Sprite> cut_storage{};
+	const Sprite cut = civ3::local_view<Sprite>(cut_storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, picture);
 	civ3::direct_at<civ3::engine::sprite_construct>(c, depth, cut.as<civ3::Sprite>());
 	// Green, RGB555's: the original asks jgl's IsRGB565 (slot 0xb4), which

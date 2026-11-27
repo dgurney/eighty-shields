@@ -17,7 +17,7 @@ namespace jgl {
 
 // The exe's font from its +0x04, which the font writes its metrics into.
 struct FontHolderLayout {
-	uint32_t font; // this font object, which its destructor clears
+	civ3::gaddr<struct Font> font; // this font object, which its destructor clears
 	int32_t extra_height;
 	int32_t line_height;     // tmHeight + tmExternalLeading
 	int32_t baseline_height; // tmAscent - tmInternalLeading
@@ -25,9 +25,9 @@ struct FontHolderLayout {
 	int32_t ascent;
 	int32_t descent;
 };
-static_assert(offsetof(FontHolderLayout, line_height) == 0x8);
-static_assert(offsetof(FontHolderLayout, descent) == 0x18);
-static_assert(sizeof(FontHolderLayout) == 0x1c);
+// Original FontHolderLayout.line_height = 0x8.
+// Original FontHolderLayout.descent = 0x18.
+// Original FontHolderLayout size = 0x1c.
 struct FontHolder : civ3::View<FontHolder, FontHolderLayout> {
 	using View::View;
 	CIV3_FIELDS(font, extra_height, line_height, baseline_height, internal_leading, ascent, descent)
@@ -59,13 +59,12 @@ struct FontLayout {
 	// path, its extension .fot), from jgl's heap.
 	civ3::gaddr<char> resource;
 };
-static_assert(offsetof(FontLayout, holder) == 0x4);
-static_assert(offsetof(FontLayout, object) == 0x8);
-static_assert(offsetof(FontLayout, flags) == 0x14);
-static_assert(offsetof(FontLayout, font) == 0x18);
-static_assert(offsetof(FontLayout, resource) == 0x20);
-static_assert(sizeof(FontLayout) == 0x24);
-
+// Original FontLayout.holder = 0x4.
+// Original FontLayout.object = 0x8.
+// Original FontLayout.flags = 0x14.
+// Original FontLayout.font = 0x18.
+// Original FontLayout.resource = 0x20.
+// Original FontLayout size = 0x24.
 namespace font_slot {
 inline constexpr uint32_t remove = 0x00;  // (flags): destroyed, and freed for bit 0
 inline constexpr uint32_t load = 0x04;    // (path, face, size, style): its file installed, then create

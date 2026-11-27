@@ -1,4 +1,5 @@
 // Startup-owned drawing surfaces and their guarded atexit cleanup.
+#include "platform/lifetime.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/native/window_statics.h"
 #include "civ3/engine/native/surface.h"
@@ -30,12 +31,12 @@ civ3::Surface civ3::engine::engine_construct_surface_b(rc::Cpu& c) {
 	return direct<surface_construct>(c, screen_surface(c));
 }
 CIV3_ADAPTER(engine_construct_surface_b, civ3::engine::engine_construct_surface_b);
-uint32_t civ3::engine::engine_register_surface_a(rc::Cpu& c) {
-	return civ3::direct<civ3::crt::atexit>(c, code_of<&engine_destruct_surface_a>());
+uint32_t civ3::engine::engine_register_surface_a(rc::Cpu&) {
+	return platform::lifetime::on_exit(&engine_destruct_surface_a);
 }
 CIV3_ADAPTER(engine_register_surface_a, civ3::engine::engine_register_surface_a);
-uint32_t civ3::engine::engine_register_surface_b(rc::Cpu& c) {
-	return civ3::direct<civ3::crt::atexit>(c, code_of<&engine_destruct_surface_b>());
+uint32_t civ3::engine::engine_register_surface_b(rc::Cpu&) {
+	return platform::lifetime::on_exit(&engine_destruct_surface_b);
 }
 CIV3_ADAPTER(engine_register_surface_b, civ3::engine::engine_register_surface_b);
 uint32_t civ3::engine::engine_init_surface_a(rc::Cpu& c) {

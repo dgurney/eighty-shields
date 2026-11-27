@@ -29,6 +29,7 @@ CIV3_STRING(str_building_failed_to_draw, "building failed to draw\n");
 #include "civ3/game/random.h"
 #include "civ3/ui/aerial_view.h"
 #include "civ3/ui/aerial_view_parts.h"
+#include "civ3/ui/city_form.h"
 
 
 namespace civ3::ui {
@@ -366,7 +367,23 @@ void aerial_view_draw_roads(rc::Cpu& c, AerialView self) {
 	// A corner's road and its neighbours' (read by address: the bottom
 	// row's below runs on past the grid, into the view's fields after it
 	// and beyond it, as the original's does).
-	const auto road = [&](int32_t i) { return self.roads()[u32(i)].get(); };
+	const auto road = [&](int32_t i) -> int32_t {
+		constexpr int32_t count = decltype(self.roads())::count;
+		if (i < count) return self.roads()[u32(i)].get();
+		// Below the last row the neighbour test compares the next
+		// 18 words with one. Addresses of allocated objects and vtables
+		// cannot equal one. The other live words are these fields.
+		switch (i - count) {
+		case 0: return self.unknown_2948();
+		case 1: return self.terrain();
+		case 2: return self.water();
+		case 4: return the_luxury_list(c).allocator();
+		case 8: return city_form_shift_held(c) && !city_form_kept_military_advisor(c) &&
+		               !city_form_kept_domestic_advisor(c) && !city_form_kept_zoom(c);
+		case 9: return city_form_kept_log(c);
+		default: return 0;
+		}
+	};
 	for (int32_t row = 0; row < 14; ++row) {
 		for (int32_t column = 0; column < 18; ++column) {
 			const int32_t i = row * 18 + column;
@@ -501,6 +518,8 @@ constexpr ShapeLot shape5[] = {{0, 0, 0, 0}, {0, 1, 0, 1}, {1, 0, 1, 0}, {1, 1, 
 } // namespace
 
 void aerial_view_road_to(rc::Cpu& c, AerialView self, int32_t shape, int32_t row, int32_t column) {
+	int32_t column_slot_storage = column;
+	int32_t row_slot_storage = row;
 	std::span<const ShapeLot> lots;
 	switch (shape) {
 	case 0: lots = shape0; break;
@@ -515,7 +534,7 @@ void aerial_view_road_to(rc::Cpu& c, AerialView self, int32_t shape, int32_t row
 	// arguments' slots: the row into the column's, the column into the
 	// row's; its calls go below its frame.
 	constexpr uint32_t depth = 0x10;
-	const gaddr<int32_t> road_row = civ3::Frame(c).arg<int32_t>(2).ptr(), road_column = civ3::Frame(c).arg<int32_t>(1).ptr();
+	const gaddr<int32_t> road_row = civ3::local_view<int32_t>(column_slot_storage).ptr(), road_column = civ3::local_view<int32_t>(row_slot_storage).ptr();
 	for (const ShapeLot& l : lots) {
 		const int32_t r = row + l.dr, k = column + l.dk;
 		if (self.roads()[u32(row * 18 + column + l.dr * 18 + l.dk)] == -1) continue;
@@ -529,7 +548,8 @@ void aerial_view_road_to(rc::Cpu& c, AerialView self, int32_t shape, int32_t row
 void aerial_view_draw_lot(rc::Cpu& c, AerialView self, int32_t row, int32_t column, int32_t what, uint32_t kind) {
 	// The lot's generator, where the original's frame has it.
 	constexpr uint32_t depth = 0x18;
-	const Random rng = seeded(c, depth, Frame(c).local<Random>(8), lot_seed(*self.city(), row, column));
+	civ3::storage_t<Random> rng_storage{};
+	const Random rng = seeded(c, depth, civ3::local_view<Random>(rng_storage), lot_seed(*self.city(), row, column));
 	if (!self.city().get()) return;
 	// The shape of the building's art, for an empty plot.
 	int32_t shape = 0;
@@ -586,7 +606,7 @@ void aerial_view_draw_lot(rc::Cpu& c, AerialView self, int32_t row, int32_t colu
 	if (const Sprite shadow = *self.building_shadows()[kind]) draw_shadow(c, depth, self, shadow, x, y);
 	const Sprite sprite = *self.building_sprites()[kind];
 	if (!sprite) {
-		platform::process::debug_output(c, civ3::to_platform(::source_literals::str_building_failed_to_draw.ptr()));
+		platform::process::debug_output(c, civ3::host_text(c, ::source_literals::str_building_failed_to_draw.ptr()));
 		return;
 	}
 	draw(c, depth, self, sprite, x, y);
@@ -602,7 +622,8 @@ void aerial_view_draw_houses(rc::Cpu& c, AerialView self, int32_t row, int32_t c
 	// each lot's in one of the slots, the spread's chances' below them.
 	constexpr uint32_t depth = 0x14;
 	const City city = *self.city();
-	const Random spread_at = Frame(c).local<Random>(4);
+	civ3::storage_t<Random> spread_at_storage{};
+	const Random spread_at = civ3::local_view<Random>(spread_at_storage);
 	const int32_t what = lot(c, self, row, column);
 	if (what == AerialView::road_main || what == AerialView::road_end || what == AerialView::road_piece) return;
 	const bool modern = self.era() >= 2;
@@ -617,27 +638,27 @@ void aerial_view_draw_houses(rc::Cpu& c, AerialView self, int32_t row, int32_t c
 		}
 	}
 	// A lot drawn: its road where the roads are planned, else its house.
-	const auto house = [&](int32_t r, int32_t k, uint32_t slot) {
+	const auto house = [&](int32_t r, int32_t k) {
 		if (roads) {
-			const Random rng = seeded(c, depth, Frame(c).local<Random>(0u - slot), lot_seed(city, r, k));
+			Random::Layout rng_storage{};
+			const Random rng = seeded(c, depth, local_view<Random>(rng_storage), lot_seed(city, r, k));
 			if (likely(c, depth, rng)) direct_at<aerial_view_road_to>(c, depth, self, 0, r, k);
 		} else {
 			direct_at<aerial_view_draw_lot>(c, depth, self, r, k, int32_t{AerialView::house}, 0u);
 		}
 	};
-	if (direct_at<aerial_view_lot_drawn>(c, depth, self, row, column, chance)) house(row, column, 0x10);
+	if (direct_at<aerial_view_lot_drawn>(c, depth, self, row, column, chance)) house(row, column);
 	if (spread < 1) return;
 	// The lots it spills onto, each by its chance, and the argument slot
 	// each one's generator is in.
 	struct Spill {
 		int8_t dr, dk;
-		uint8_t slot;
 	};
-	constexpr Spill right[] = {{0, 1, 0x14}};
-	constexpr Spill right_two[] = {{0, 1, 0xc}, {0, 2, 0x14}};
-	constexpr Spill down[] = {{1, 0, 0x14}};
-	constexpr Spill square[] = {{0, 1, 4}, {1, 0, 4}, {1, 1, 0x14}};
-	constexpr Spill down_two[] = {{1, 0, 0xc}, {2, 0, 0x14}};
+	constexpr Spill right[] = {{0, 1}};
+	constexpr Spill right_two[] = {{0, 1}, {0, 2}};
+	constexpr Spill down[] = {{1, 0}};
+	constexpr Spill square[] = {{0, 1}, {1, 0}, {1, 1}};
+	constexpr Spill down_two[] = {{1, 0}, {2, 0}};
 	const Random spread_rng = seeded(c, depth, spread_at, lot_seed(city, row, column));
 	std::span<const Spill> spills;
 	switch (spread) {
@@ -654,14 +675,15 @@ void aerial_view_draw_houses(rc::Cpu& c, AerialView self, int32_t row, int32_t c
 	for (const Spill& s : spills) {
 		const int32_t r = row + s.dr, k = column + s.dk;
 		const auto next = static_cast<float>(direct_at<random::step>(c, depth, spread_rng));
-		if (direct_at<aerial_view_lot_drawn>(c, depth, self, r, k, std::bit_cast<uint32_t>(next))) house(r, k, s.slot);
+		if (direct_at<aerial_view_lot_drawn>(c, depth, self, r, k, std::bit_cast<uint32_t>(next))) house(r, k);
 	}
 }
 
 void aerial_view_plan_roads(rc::Cpu& c, AerialView self) {
 	// The city's generator, where the original's frame has it.
 	constexpr uint32_t depth = 0x30;
-	const Random rng = seeded(c, depth, Frame(c).local<Random>(0x14), city_seed(*self.city()));
+	civ3::storage_t<Random> rng_storage{};
+	const Random rng = seeded(c, depth, civ3::local_view<Random>(rng_storage), city_seed(*self.city()));
 	for (int32_t diagonal = 0; diagonal < 29; ++diagonal) {
 		// From the top right's diagonal to the bottom left's: each from its
 		// top to its bottom.
@@ -717,7 +739,8 @@ uint8_t aerial_view_lot_drawn(rc::Cpu&, AerialView self, int32_t row, int32_t co
 void aerial_view_draw_city(rc::Cpu& c, AerialView self) {
 	// The city's generator, where the original's frame has it.
 	constexpr uint32_t depth = 0x34;
-	const Random rng = seeded(c, depth, Frame(c).local<Random>(0x14), city_seed(*self.city()));
+	civ3::storage_t<Random> rng_storage{};
+	const Random rng = seeded(c, depth, civ3::local_view<Random>(rng_storage), city_seed(*self.city()));
 	// The original asks some things of the global view rather than of this
 	// one (which is it, in the game): whether the city has a building, and
 	// the city and its water for a building it lacks.

@@ -16,6 +16,7 @@
 // on the host, where the original copies it into a buffer of its frame
 // that only it and _stricmp read.
 
+#include "platform/lifetime.h"
 #include "civ3/game/image_strings.h"
 #include "civ3/game/scenario_load.h"
 #include "civ3/ui/list_box.h"
@@ -141,15 +142,16 @@ std::string root(Cpu& c, uint32_t depth, uint32_t tag) {
 // with `tag` and the next ids, the pattern in the game's temporary string.
 // Each name goes where the originals' find data has its cFileName, `name_at`
 // below c.esp, for the list's `name`.
-void list_files(Cpu& c, uint32_t depth, uint32_t name_at, NameList list, const std::string& pattern, uint32_t tag,
+void list_files(Cpu& c, uint32_t depth, uint32_t , NameList list, const std::string& pattern, uint32_t tag,
                 int32_t& id) {
 	put(civ3::bytes_of(civ3::temp_str(c)), pattern);
-	const file::Found first = file::find_first(c, civ3::to_platform(civ3::temp_str(c).ptr()));
+	const file::Found first = file::find_first(civ3::Bytes(c, civ3::temp_str(c).ptr()).str());
 	if (first.error != file::Error::none) return;
 	file::Entry found = first.entry;
 	do {
 		if (found.directory) continue;
-		const auto name = civ3::Frame(c).local<char[260]>(name_at);
+		civ3::storage_t<char[260]> name_storage{};
+		const auto name = civ3::local_view<char[260]>(name_storage);
 		put(civ3::bytes_of(name), found.name);
 		list.name().set(name.ptr().as<int8_t>());
 		list.unknown_20() = 0;
@@ -204,7 +206,7 @@ bool civ3::scenario_list::find(Cpu& c, ScenarioScreen screen, gaddr<const char> 
 	if (!(made & 1)) {
 		conquests_list_made(c) = made | 1;
 		civ3::direct_at<civ3::ui::name_list_construct>(c, depth, list, 1);
-		direct_at<crt::atexit>(c, depth, code_of<&ui::conquests_scenario_list_destruct>());
+		platform::lifetime::on_exit(&ui::conquests_scenario_list_destruct);
 	}
 	civ3::bytes_of(screen.path()).fill(0, path_size);
 	int32_t id = 0;
@@ -320,7 +322,7 @@ void civ3::scenario_list::show(Cpu& c, ScenarioScreen screen) {
 }
 
 void civ3::scenario_list::choose(Cpu& c, ScenarioScreen screen, int32_t id) {
-	constexpr uint32_t depth = 0x24, mask_at = 0x14, mask_words = 5;
+	constexpr uint32_t depth = 0x24, mask_words = 5;
 	screen.path().bytes()[0] = 0;
 	// Each list searched from its first node, its cursor left on the file
 	// or back on the first, its index past the last.
@@ -344,7 +346,8 @@ void civ3::scenario_list::choose(Cpu& c, ScenarioScreen screen, int32_t id) {
 	}
 	// The scenario loaded whole for its description: none of the request
 	// mask's bits cleared.
-	const auto mask = Frame(c).local<uint32_t[mask_words]>(mask_at);
+	civ3::storage_t<uint32_t[mask_words]> mask_storage{};
+	const auto mask = civ3::local_view<uint32_t[mask_words]>(mask_storage);
 	for (uint32_t k = 0; k < mask_words; ++k) mask[k] = 0xffffffff;
 	screen.previewed() = 0;
 	if (static_cast<uint32_t>(civ3::direct_at<civ3::scenario::reload>(c, depth, civ3::the_scenario(c), screen.path().ptr(),

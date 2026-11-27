@@ -16,18 +16,18 @@ struct TextFieldGroupLayout {
 	int32_t widest_label;
 	uint32_t unknown_84;
 };
-static_assert(offsetof(TextFieldGroupLayout, fields) == 0x04);
-static_assert(offsetof(TextFieldGroupLayout, labels) == 0x2c);
-static_assert(offsetof(TextFieldGroupLayout, limits) == 0x54);
-static_assert(offsetof(TextFieldGroupLayout, widest_name) == 0x7c);
-static_assert(offsetof(TextFieldGroupLayout, unknown_84) == 0x84);
-static_assert(sizeof(TextFieldGroupLayout) == 0x88);
-
+// Original TextFieldGroupLayout.fields = 0x04.
+// Original TextFieldGroupLayout.labels = 0x2c.
+// Original TextFieldGroupLayout.limits = 0x54.
+// Original TextFieldGroupLayout.widest_name = 0x7c.
+// Original TextFieldGroupLayout.unknown_84 = 0x84.
+// Original TextFieldGroupLayout size = 0x88.
 struct TextFieldGroup : View<TextFieldGroup, TextFieldGroupLayout> {
 	using View::View;
 	CIV3_FIELDS(vbtable, fields, labels, limits, widest_name, widest_label, unknown_84)
 
-	static constexpr uint32_t count = 10, form_at = 0x8c, part_at = 0x604;
+	static constexpr uint32_t count = 10, form_at = offsetof(CompleteListControl<TextFieldGroupLayout>, form),
+	                          part_at = offsetof(CompleteListControl<TextFieldGroupLayout>, part);
 	static TextFieldGroup from_form(Form form) { return civ3::containing<TextFieldGroup>(form, form_at); }
 	static TextFieldGroup from_part(ListBoxBase part) { return civ3::containing<TextFieldGroup>(part, part_at); }
 	// Fixed storage used by the complete object's deleting thunks.

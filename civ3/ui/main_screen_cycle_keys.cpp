@@ -51,7 +51,7 @@ int32_t next_index(int32_t i, int32_t last, bool back) {
 
 // A game popup on the stack at the originals' place, and their calls'
 // depths below their frames.
-constexpr uint32_t popup_at = 0x26c0;
+
 
 // The text slot of the popup's class, which these originals call through
 // the class's vtable's dword rather than the popup's.
@@ -145,7 +145,8 @@ uint8_t main_screen_group_move(rc::Cpu& c, MainScreen self, Unit u, uint8_t ctrl
 
 void main_screen_cancel(rc::Cpu& c, MainScreen self) {
 	constexpr uint32_t depth = 0x26d0;
-	const Popup popup = civ3::Frame(c).local<civ3::GamePopup>(popup_at).popup();
+	civ3::storage_t<civ3::GamePopup> popup_storage{};
+	const Popup popup = civ3::local_view<civ3::GamePopup>(popup_storage).popup();
 	construct_game_popup(c, depth, popup.as<GamePopup>());
 	set_text(c, depth, popup, ::source_literals::str_reallyquit.ptr(), none);
 	if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, depth, popup, 0, 0))) {
@@ -165,7 +166,8 @@ void main_screen_m_key(rc::Cpu& c, MainScreen self) {
 	if (p.government() == the_scenario(c).transition_government() || p.mobilized() == 1) return;
 	if (!direct<players::knows_tech_with_flags>(c, p, 0x20u)) return;
 	constexpr uint32_t depth = 0x26cc;
-	const Popup popup = civ3::Frame(c).local<civ3::GamePopup>(popup_at).popup();
+	civ3::storage_t<civ3::GamePopup> popup_storage{};
+	const Popup popup = civ3::local_view<civ3::GamePopup>(popup_storage).popup();
 	construct_game_popup(c, depth, popup.as<GamePopup>());
 	set_text(c, depth, popup, ::source_literals::str_changemobilization.ptr(), player(c, u32(self.screen_player())).mobilized().get());
 	const int32_t chosen = civ3::direct_at<civ3::ui::popup_show>(c, depth,

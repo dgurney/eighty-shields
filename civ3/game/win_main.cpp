@@ -221,7 +221,7 @@ void civ3::unit_art::init_lists(Cpu& c) {
 		if (list) {
 			list.vtable() = CIV3_VTABLE(unit_art_palettes_vtable);
 			list.array().set(0);
-			list.array().set(direct<crt::operator_new>(c, 0xaf * sizeof(uint32_t)).as<uint32_t>());
+			list.array().set(direct<crt::operator_new>(c, 0xaf * sizeof(Word)).as<Word>());
 			list.capacity() = 0xaf;
 			list.count() = 0;
 		}
@@ -281,8 +281,9 @@ void civ3::flavors::read_prefs(Cpu& c) {
 }
 
 int32_t civ3::win_main(Cpu& c, uint32_t, uint32_t, gaddr<const char>, int32_t) {
+	civ3::storage_t<UiRect> rect_storage{};
 	bool running = false;
-	const uint32_t lock = platform::process::lock_instance(c, civ3::to_platform(::source_literals::str_instance_mutex.ptr()), running);
+	const uint32_t lock = platform::process::lock_instance(c, ::source_literals::str_instance_mutex.get(), running);
 	instance_mutex(c) = lock;
 	if (lock && running) {
 		platform::process::unlock_instance(c, lock);
@@ -291,7 +292,7 @@ int32_t civ3::win_main(Cpu& c, uint32_t, uint32_t, gaddr<const char>, int32_t) {
 	civ3::direct<civ3::crt::_chmod>(c, ::civ3::source_literals::str_conquests_biq.ptr().as<const char>(), 0x100);
 	civ3::direct<civ3::crt::_chmod>(c, ::civ3::image_strings::conquests_mb_path(c).get(), 0x100);
 	direct<::cpu_info>(c, 0, cpu_info_result(c).ptr());
-	if (const gaddr<const char> line = civ3::from_platform<gaddr<const char>>(platform::process::command_line(c)))
+	if (const gaddr<const char> line = civ3::pointer_from_host<const char>(c, platform::process::command_line(c)))
 		read_switches(c, Bytes(c, line).str().data());
 	// The game's random numbers seeded with the time, and the C runtime's.
 	civ3::the_game(c).random().state() = platform::timer::milliseconds(c);
@@ -320,7 +321,7 @@ int32_t civ3::win_main(Cpu& c, uint32_t, uint32_t, gaddr<const char>, int32_t) {
 			size = {bounded(w, 1024), bounded(h, 768)};
 		}
 	}
-	platform::process::debug_output(c, civ3::to_platform(::civ3::source_literals::str_newline.ptr()));
+	platform::process::debug_output(c, civ3::host_text(c, ::civ3::source_literals::str_newline.ptr()));
 	constexpr uint32_t start_flags = 0x9a87, icon = 0x8b;
 	const uint32_t failed = civ3::direct<civ3::engine::engine_start>(c, ::source_literals::str_jgl_dll.ptr(),
 		::source_literals::str_window_title.ptr(), start_flags, icon);
@@ -346,7 +347,7 @@ int32_t civ3::win_main(Cpu& c, uint32_t, uint32_t, gaddr<const char>, int32_t) {
 				direct<engine::feedback_initialize>(c, instance, window);
 			}
 			engine::window_graphics(c)->start(c);
-			const UiRect rect = Frame(c).local<UiRect>(rect_depth);
+			const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 			rect.left() = 0;
 			rect.top() = 0;
 			rect.right() = size.width;

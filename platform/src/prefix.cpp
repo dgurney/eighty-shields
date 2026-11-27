@@ -1,3 +1,4 @@
+#include "platform/log.h"
 #include "prefix.h"
 
 #include "platform/clock.h"
@@ -5,7 +6,6 @@
 #include "platform/host/guest.h"
 #include "platform/file.h"
 #include "platform/vfs.h"
-#include "rc/runtime.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -87,9 +87,9 @@ bool infrastructure(int fd) {
 
 void times(const fs::path& from, const fs::path& to) {
 	struct stat st;
-	if (stat(from.c_str(), &st) != 0) rc::fatal("prefix: cannot stat %s", from.c_str());
+	if (stat(from.c_str(), &st) != 0) platform::fatal("prefix: cannot stat %s", from.c_str());
 	const timespec ts[] = {st.st_atim, st.st_mtim};
-	if (utimensat(AT_FDCWD, to.c_str(), ts, 0) != 0) rc::fatal("prefix: cannot preserve file times");
+	if (utimensat(AT_FDCWD, to.c_str(), ts, 0) != 0) platform::fatal("prefix: cannot preserve file times");
 }
 
 void copy_tree(const fs::path& from, const fs::path& to) {
@@ -109,7 +109,7 @@ void reopen(int fd, const fs::path& path) {
 	const off_t at = lseek(fd, 0, SEEK_CUR);
 	const int fresh = open(path.c_str(), flags);
 	if (fresh < 0 || (at >= 0 && lseek(fresh, at, SEEK_SET) < 0) || dup2(fresh, fd) < 0)
-		rc::fatal("prefix: cannot detach descriptor %d", fd);
+		platform::fatal("prefix: cannot detach descriptor %d", fd);
 	fcntl(fd, F_SETFD, keep);
 	close(fresh);
 }
@@ -133,12 +133,12 @@ void private_files(const fs::path& from, const fs::path& to) {
 			char bytes[65536];
 			for (off_t at = 0;;) {
 				const ssize_t n = pread(fd, bytes, sizeof bytes, at);
-				if (n < 0) rc::fatal("prefix: cannot copy unlinked file");
+				if (n < 0) platform::fatal("prefix: cannot copy unlinked file");
 				if (!n) break;
 				out.write(bytes, n); at += n;
 			}
 			out.close();
-			if (!out) rc::fatal("prefix: cannot finish unlinked file copy");
+			if (!out) platform::fatal("prefix: cannot finish unlinked file copy");
 			reopen(fd, own); fs::remove(own);
 		} else if (path.starts_with(overlay)) reopen(fd, to / path.substr(overlay.size()));
 		else reopen(fd, path);
@@ -184,32 +184,32 @@ bool fork_prefix(size_t completed, std::string& suffix) {
 	for (const Branch& b : p.branches) {
 		const pid_t root = getpid();
 		const pid_t pid = fork();
-		if (pid < 0) rc::fatal("prefix: cannot fork");
+		if (pid < 0) platform::fatal("prefix: cannot fork");
 		if (pid == 0) {
 			// A root that the golden master kills for taking too long takes
 			// the branch it waits for with it.
 			if (prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || getppid() != root) std::_Exit(1);
 			p.cut = 0;
 			const int log = open(b.log.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
-			if (log < 0 || dup2(log, 1) < 0 || dup2(log, 2) < 0) rc::fatal("prefix: cannot open branch log");
+			if (log < 0 || dup2(log, 1) < 0 || dup2(log, 2) < 0) platform::fatal("prefix: cannot open branch log");
 			close(log);
 			copy_tree(from, b.overlay);
 			private_files(from, b.overlay);
 			std::ifstream script(b.script);
-			if (!script) rc::fatal("prefix: cannot read suffix script");
+			if (!script) platform::fatal("prefix: cannot read suffix script");
 			suffix.assign(std::istreambuf_iterator<char>(script), {});
 			return true;
 		}
 		int status = 0;
 		rusage usage{};
-		while (wait4(pid, &status, 0, &usage) < 0) if (errno != EINTR) rc::fatal("prefix: cannot wait for suffix");
+		while (wait4(pid, &status, 0, &usage) < 0) if (errno != EINTR) platform::fatal("prefix: cannot wait for suffix");
 		failed |= !WIFEXITED(status) || WEXITSTATUS(status) != 0;
 		const fs::path result = b.log.string() + ".status";
 		std::ofstream out(result);
 		out << (WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status)) << ' '
 		    << usage.ru_utime.tv_sec * 1000000LL + usage.ru_utime.tv_usec << ' '
 		    << usage.ru_stime.tv_sec * 1000000LL + usage.ru_stime.tv_usec << ' ' << usage.ru_maxrss << '\n';
-		if (!out) rc::fatal("prefix: cannot write suffix status");
+		if (!out) platform::fatal("prefix: cannot write suffix status");
 	}
 	platform::sync::release_names_for_exit();
 	std::_Exit(failed ? 1 : 0);

@@ -13,7 +13,7 @@
 // a scale above 0), and the walks here are the originals' all the same.
 #pragma once
 
-#include "platform/guest_rect.h"
+#include "civ3/engine/rectangle.h"
 #include "civ3/guest/bytes.h"
 #include "jgl/sprite.h"
 
@@ -61,8 +61,7 @@ inline uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 // whether anything is left.
 inline bool clip(rc::Cpu& c, Surface surface, Rect r, uint32_t depth) {
 	const Rect clip = surface.clip_rect_at(c, depth);
-	return civ3::platform_at<platform::rect::intersect>(c, depth, civ3::to_platform(r), civ3::to_platform(r),
-	                                                    civ3::to_platform(clip)) != 0;
+	return platform::rect::intersect(civ3::rect_storage(c, r), civ3::rect_storage(c, r), civ3::rect_storage(c, clip)) != 0;
 }
 
 // The walk over an 8-bit sprite onto a 16-bit surface, from the scale's
@@ -73,7 +72,8 @@ inline bool clip(rc::Cpu& c, Surface surface, Rect r, uint32_t depth) {
 template <class Pixel>
 uint32_t walk_8_to_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, const Scale& s,
                       const Ratios& ratios, uint32_t from_pitch, uint32_t to_pitch, uint32_t depth, Pixel pixel) {
-	const Rect r = civ3::Frame(c).local<Rect>(depth);
+	Rect::Layout rect_storage{};
+	const Rect r = civ3::local_view<Rect>(rect_storage);
 	if (s.unscaled()) {
 		r.left() = x;
 		r.top() = y;
@@ -202,7 +202,8 @@ inline uint16_t blend_555(uint32_t sixteenths, uint32_t from, uint32_t onto) {
 template <class Pixel>
 uint32_t walk_8_to_8(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t y, const Scale& s,
                      const Ratios& ratios, uint32_t from_pitch, uint32_t to_pitch, uint32_t depth, Pixel pixel) {
-	const Rect r = civ3::Frame(c).local<Rect>(depth);
+	Rect::Layout rect_storage{};
+	const Rect r = civ3::local_view<Rect>(rect_storage);
 	if (s.unscaled()) {
 		r.left() = x;
 		r.top() = y;

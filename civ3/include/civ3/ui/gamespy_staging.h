@@ -22,14 +22,13 @@ struct GamespyPickerLayout {
 	embed<Picker> picker;              // 0x0000
 	int32_t unknown_34bc;              // 0x34bc
 };
-static_assert(offsetof(GamespyPickerLayout, unknown_34bc) == 0x34bc);
-static_assert(sizeof(GamespyPickerLayout) == 0x34c0);
-
+// Original GamespyPickerLayout.unknown_34bc = 0x34bc.
+// Original GamespyPickerLayout size = 0x34c0.
 struct GamespyPicker : View<GamespyPicker, GamespyPickerLayout> {
 	using View::View;
 	CIV3_FIELDS(picker, unknown_34bc)
 
-	static constexpr uint32_t size = 0x34c0;
+	static constexpr uint32_t size = sizeof(GamespyPickerLayout);
 };
 
 // The room (vtables 0x006676d8 and, of its surface, 0x006676c0), as far as
@@ -46,20 +45,19 @@ struct GamespyStagingLayout {
 	embed<Sprite> sprite_e00;          // 0x0e00
 	embed<GamespyPicker> pickers[2];   // 0x0e2c
 	uint8_t chat_field[TextField::size]; // 0x77ac, a TextField
-	uint8_t scroll[0x13c0];            // 0x9150, a ScrollBar
+	embed<ScrollBar> scroll;            // 0x9150, a ScrollBar
 	embed<Button> buttons[8];          // 0xa510
 };
-static_assert(offsetof(GamespyStagingLayout, button) == 0x574);
-static_assert(offsetof(GamespyStagingLayout, sprite_c48) == 0xc48);
-static_assert(offsetof(GamespyStagingLayout, sprites_c74) == 0xc74);
-static_assert(offsetof(GamespyStagingLayout, sprites_cf8) == 0xcf8);
-static_assert(offsetof(GamespyStagingLayout, sprites_d7c) == 0xd7c);
-static_assert(offsetof(GamespyStagingLayout, sprite_e00) == 0xe00);
-static_assert(offsetof(GamespyStagingLayout, pickers) == 0xe2c);
-static_assert(offsetof(GamespyStagingLayout, chat_field) == 0x77ac);
-static_assert(offsetof(GamespyStagingLayout, scroll) == 0x9150);
-static_assert(offsetof(GamespyStagingLayout, buttons) == 0xa510);
-
+// Original GamespyStagingLayout.button = 0x574.
+// Original GamespyStagingLayout.sprite_c48 = 0xc48.
+// Original GamespyStagingLayout.sprites_c74 = 0xc74.
+// Original GamespyStagingLayout.sprites_cf8 = 0xcf8.
+// Original GamespyStagingLayout.sprites_d7c = 0xd7c.
+// Original GamespyStagingLayout.sprite_e00 = 0xe00.
+// Original GamespyStagingLayout.pickers = 0xe2c.
+// Original GamespyStagingLayout.chat_field = 0x77ac.
+// Original GamespyStagingLayout.scroll = 0x9150.
+// Original GamespyStagingLayout.buttons = 0xa510.
 struct GamespyStaging : View<GamespyStaging, GamespyStagingLayout> {
 	using View::View;
 	CIV3_FIELDS(form, button, sprite_c48, sprites_c74, sprites_cf8, sprites_d7c, sprite_e00, pickers, chat_field, scroll,

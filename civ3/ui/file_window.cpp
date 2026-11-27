@@ -127,10 +127,13 @@ FileWindow file_window_construct(Cpu& c, FileWindow self) {
 // file window's frame without a JGL surface").
 void file_window_create(Cpu& c, FileWindow self) {
 	constexpr uint32_t depth = 0x328;
-	const Frame frame(c);
-	const Surface surface = frame.local<Surface>(0x2c4);
-	const UiRect rect = frame.local<UiRect>(0x318);
-	const FileBrowserSettings layout = frame.local<FileBrowserSettings>(0x308);
+
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
+	civ3::storage_t<FileBrowserSettings> layout_storage{};
+	const FileBrowserSettings layout = civ3::local_view<FileBrowserSettings>(layout_storage);
 	const FileBrowser browser = self.browser();
 		civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	civ3::direct_at<civ3::ui::scroll_bar_defaults_large>(c, depth);
@@ -210,8 +213,9 @@ void file_window_create(Cpu& c, FileWindow self) {
 // and ended in the frame, as the original does.
 void file_window_show(Cpu& c, FileWindow self, uint32_t) {
 	constexpr uint32_t depth = 0x2c8;
-	const Frame frame(c);
-	const Surface surface = frame.local<Surface>(0x2c4);
+
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	const FileBrowser browser = self.browser();
 	direct_at<engine::surface_construct>(c, depth, surface);
 	if (!direct_at<engine::window_shown>(c, depth, self.form().window())) {
@@ -264,10 +268,11 @@ void file_window_chosen(Cpu& c, FileWindow self, uint32_t) {
 // Its scroll bar made (slot 0x20), after the JGL's rectangle of its
 // surface is asked (into the frame, which nothing reads).
 ScrollBar file_window_make_scroll_bar(Cpu& c, FileWindow self) {
+	civ3::storage_t<UiRect> ui_rect_storage{};
 	constexpr uint32_t depth = 0x18;
 	civ3::direct_at<civ3::ui::scroll_bar_defaults_large>(c, depth);
 	if (const engine::WindowSurface drawing = self.form().surface().jgl_surface()->as<engine::WindowSurface>())
-		drawing.get_bounds_at(c, depth, Frame(c).local<UiRect>(0x10));
+		drawing.get_bounds_at(c, depth, civ3::local_view<UiRect>(ui_rect_storage));
 	civ3::direct_at<civ3::ui::scroll_bar_create>(c, depth, self.scroll_bar(), 0x147, 0x15,
 		0x14, 0xd8, self.as<Window>().ptr(), static_cast<int32_t>(0xffffffffu), 1);
 	self.scroll_bar().form().window().close_at(c, depth);

@@ -35,7 +35,7 @@ CIV3_STRING(str_s_colon_s, "%s: %s");
 } // namespace source_literals
 } // namespace
 
-#include "platform/guest_rect.h"
+#include "civ3/engine/rectangle.h"
 #include "civ3/net/layer.h"
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
@@ -108,12 +108,12 @@ void open_pedia(rc::Cpu& c, uint32_t depth, gaddr<const char> key) {
 	direct_at<civilopedia_open>(c, depth, civ3::the_civilopedia(c), key, uint8_t{1});
 }
 
-template <size_t N> bool in_rect(rc::Cpu& c, uint32_t depth, Array<Field<int32_t>, N> rect, int32_t x, int32_t y) {
+template <size_t N> bool in_rect(rc::Cpu& c, uint32_t, Array<Field<int32_t>, N> rect, int32_t x, int32_t y) {
 	static_assert(N == 4);
-	return civ3::platform_at<platform::rect::contains>(c, depth, rect.ptr(), u32(x), u32(y)) != 0;
+	return platform::rect::contains(civ3::rect_storage(c, rect.ptr()), u32(x), u32(y)) != 0;
 }
-bool in_rect(rc::Cpu& c, uint32_t depth, UiRect rect, int32_t x, int32_t y) {
-	return civ3::platform_at<platform::rect::contains>(c, depth, rect, u32(x), u32(y)) != 0;
+bool in_rect(rc::Cpu& c, uint32_t, UiRect rect, int32_t x, int32_t y) {
+	return platform::rect::contains(civ3::rect_storage(c, rect), u32(x), u32(y)) != 0;
 }
 
 // The network message `M` made in the original's frame and sent, with the
@@ -121,7 +121,8 @@ bool in_rect(rc::Cpu& c, uint32_t depth, UiRect rect, int32_t x, int32_t y) {
 // is none of the few that go out in any state of it.
 template <class M, class F> void send(rc::Cpu& c, MpObject self, F fill) {
 	constexpr uint32_t size = sizeof(typename M::Layout), depth = size;
-	const M message = Frame(c).local<M>(size);
+	typename M::Layout storage{};
+	const M message = local_view<M>(storage);
 	direct_at<net::message_make>(c, depth, message.template as<net::MessageHead>(), M::kind, size, 0u, int32_t{net::to_all});
 	fill(message);
 	if (self.started()) direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(0), message.template as<civ3::net::MessageHead>(), static_cast<uint32_t>(8));
@@ -175,8 +176,10 @@ bool city_form_click_tile(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	// The tile under the mouse, locals whose addresses the original passes
 	// on.
 	constexpr uint32_t depth = 0x10;
-	const Frame frame(c);
-	const Local<int32_t> tile_x = frame.local<int32_t>(8), tile_y = frame.local<int32_t>(4);
+
+	civ3::storage_t<int32_t> tile_y_storage{};
+	civ3::storage_t<int32_t> tile_x_storage{};
+	const Local<int32_t> tile_x = civ3::local_view<int32_t>(tile_x_storage), tile_y = civ3::local_view<int32_t>(tile_y_storage);
 	const auto city = [&] { return City(c, self.city()); };
 	// The player's city, or another's with the debug bits' 8; a network
 	// game clears the bits' 4 and 8 first.
@@ -208,8 +211,10 @@ void city_form_left_up(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	// The pointer's place on the screen, locals whose addresses the
 	// original passes on (and whose results it does not read).
 	constexpr uint32_t depth = 0x18;
-	const Frame frame(c);
-	Local<int32_t> screen_x = frame.local<int32_t>(4), screen_y = frame.local<int32_t>(8);
+
+	civ3::storage_t<int32_t> screen_y_storage{};
+	civ3::storage_t<int32_t> screen_x_storage{};
+	Local<int32_t> screen_x = civ3::local_view<int32_t>(screen_x_storage), screen_y = civ3::local_view<int32_t>(screen_y_storage);
 	if (!controls(c, City(c, self.city()))) return;
 	const auto redraw = [&] { self.as<::civ3::Window>().refresh_at(c, depth); };
 	const auto close_queue = [&] {
@@ -248,8 +253,10 @@ void city_form_right_click(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	// The rectangle of a part of the screen tested and the region's
 	// detail, locals whose addresses the original passes on.
 	constexpr uint32_t depth = 0x28;
-	const UiRect rect = Frame(c).local<UiRect>(0x10);
-	const gaddr<uint32_t> detail = civ3::Frame(c).local<uint32_t>(0x14).ptr();
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
+	civ3::storage_t<uint32_t> detail_storage{};
+	const gaddr<uint32_t> detail = civ3::local_view<uint32_t>(detail_storage).ptr();
 	const auto city = [&] { return City(c, self.city()); };
 	if (!controls(c, city())) return;
 	civ3::direct_at<civ3::engine::tooltip_hide>(c, depth);
@@ -310,8 +317,10 @@ void city_form_unit_menu(rc::Cpu& c, CityForm self, int32_t x, int32_t y, int32_
 	// The context menu and the slot of the units' walk on the tile, locals
 	// whose addresses the original passes on.
 	constexpr uint32_t depth = 0x21e0;
-	const ContextMenu menu = Frame(c).local<ContextMenu>(0x21c0);
-	Local<int32_t> slot = Frame(c).local<int32_t>(0x21cc);
+	civ3::storage_t<ContextMenu> menu_storage{};
+	const ContextMenu menu = civ3::local_view<ContextMenu>(menu_storage);
+	civ3::storage_t<int32_t> slot_storage{};
+	Local<int32_t> slot = civ3::local_view<int32_t>(slot_storage);
 	const auto city = [&] { return City(c, self.city()); };
 	direct_at<context_menu_construct>(c, depth, menu);
 	direct_at<get_popup_form>(c, depth);
@@ -447,10 +456,14 @@ void city_form_improvement_popup(rc::Cpu& c, CityForm self, int32_t building) {
 	// The context menu, the popup of the sale's question and the pointer's
 	// place, locals whose addresses the original passes on.
 	constexpr uint32_t depth = 0x4890;
-	const ContextMenu menu = Frame(c).local<ContextMenu>(0x21c0);
-	const Frame frame(c);
-	const Local<int32_t> pointer_x = frame.local<int32_t>(0x4878), pointer_y = frame.local<int32_t>(0x487c);
-	const GamePopup popup = Frame(c).local<GamePopup>(0x4874);
+	civ3::storage_t<ContextMenu> menu_storage{};
+	const ContextMenu menu = civ3::local_view<ContextMenu>(menu_storage);
+
+	civ3::storage_t<int32_t> pointer_y_storage{};
+	civ3::storage_t<int32_t> pointer_x_storage{};
+	const Local<int32_t> pointer_x = civ3::local_view<int32_t>(pointer_x_storage), pointer_y = civ3::local_view<int32_t>(pointer_y_storage);
+	civ3::storage_t<GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
 	const auto label = [&](uint32_t offset) {
 		return civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
 			civ3::the_text_buffer(c),
@@ -564,7 +577,7 @@ CIV3_ADAPTER(improvements_list_click, civ3::ui::improvements_list_click);
 // The production button's right click (its slot 0x80): its tip at once,
 // then the Civilopedia's entry of what the city builds.
 uint32_t civ3::ui::city_production_button_right_click(rc::Cpu& c, Button button, uint32_t x, uint32_t y) {
-	if (!controls_shown(c)) return previous_result(c);
+	if (!controls_shown(c)) return 0u;
 	civ3::direct<civ3::ui::button_show_tip_now>(c, button.as<civ3::Control>(), static_cast<int32_t>(x),
 		static_cast<int32_t>(y));
 	const civ3::City city(c, civ3::the_city_form(c).city().get());
@@ -573,14 +586,14 @@ uint32_t civ3::ui::city_production_button_right_click(rc::Cpu& c, Button button,
 	if (order.type() == civ3::City::improvement) {
 		const gaddr<char> key = civ3::the_scenario(c).buildings()[static_cast<uint32_t>(order.id())].civilopedia().ptr();
 		civ3::direct<civ3::ui::civilopedia_open>(c, pedia, key, uint8_t{1});
-		return previous_result(c);
+		return 0u;
 	}
 	if (order.type() == civ3::City::unit) {
 		const gaddr<char> key = civ3::the_scenario(c).unit_types()[static_cast<uint32_t>(order.id())].civilopedia_entry().ptr();
 		civ3::direct<civ3::ui::civilopedia_open>(c, pedia, key, uint8_t{1});
-		return previous_result(c);
+		return 0u;
 	}
-	return previous_result(c);
+	return 0u;
 }
 
 CIV3_ADAPTER(city_production_button_right_click, civ3::ui::city_production_button_right_click);

@@ -1,6 +1,7 @@
 // Guest threads (stack + TEB per host thread), host->guest calls and traps.
 
 #include "rc/runtime.h"
+#include "platform/host/process.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -12,7 +13,6 @@
 #include <signal.h>
 #endif
 
-#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -24,13 +24,7 @@ namespace rc {
 namespace {
 
 thread_local GuestThread* t_thread = nullptr;
-std::atomic<uint32_t> g_next_tid{0x100};
 uint32_t g_peb = 0;
-std::mutex g_exit_lock;
-std::vector<void (*)()> g_exit_fns;
-#ifdef CIV3_SHADOW
-void (*g_copy_ended)(uint32_t code) = nullptr;
-#endif
 
 void setup_peb() {
 	static std::once_flag once;
@@ -142,13 +136,12 @@ void install_altstack() {
 } // namespace
 
 GuestThread* current_thread() { return t_thread; }
-uint32_t current_thread_id() { return t_thread ? t_thread->id : 0; }
 
 GuestThread* attach_thread(uint32_t stack_size, const char* name) {
 	if (t_thread) return t_thread;
 	setup_peb();
 	auto* t = new GuestThread();
-	t->id = g_next_tid.fetch_add(4);
+	t->id = platform::host::attach_thread_id();
 	t->name = name ? name : "";
 	stack_size = std::max<uint32_t>(stack_size, 0x10000);
 	stack_size = (stack_size + 0xFFFF) & ~0xFFFFu;
@@ -186,6 +179,7 @@ void detach_thread() {
 	GuestThread* t = t_thread;
 	if (!t) return;
 	t_thread = nullptr;
+	platform::host::detach_thread_id();
 #ifdef RC_STACK_AUDIT
 	audit::detach();
 #endif
@@ -242,49 +236,12 @@ uint32_t guest_call(uint32_t addr, std::initializer_list<uint32_t> args, CallCon
 	return guest_call(t->cpu, addr, args, cc);
 }
 
-// The instrumented build of profile-guided optimisation (CIV3_PGO_GENERATE,
-// CMakeLists.txt) writes its profile at exit, which _Exit skips: process_exit
-// writes it first. On Linux the writers are weak, null in every other build,
-// and the call is in every build, because GCC refuses a profile of a function
-// whose code differs from the one it reads it into; Clang only ignores that
-// function's profile, so elsewhere the call is in the instrumented build alone.
-#if defined(__linux__)
-extern "C" int __llvm_profile_write_file(void) __attribute__((weak));
-extern "C" void __gcov_dump(void) __attribute__((weak));
-static void write_profile() {
-	if (__llvm_profile_write_file) __llvm_profile_write_file();
-	if (__gcov_dump) __gcov_dump();
-}
-#elif defined(CIV3_PGO_GENERATE) && defined(__clang__)
-extern "C" int __llvm_profile_write_file(void);
-static void write_profile() { __llvm_profile_write_file(); }
-#else
-static void write_profile() {}
-#endif
-
-void at_process_exit(void (*fn)()) {
-	std::lock_guard lk(g_exit_lock);
-	g_exit_fns.push_back(fn);
-}
-
-void process_exit(uint32_t code) {
-#ifdef CIV3_SHADOW
-	if (g_copy_ended) g_copy_ended(code);
-#endif
-	RC_INFO("guest process exit, code %u", code);
-	{
-		std::lock_guard lk(g_exit_lock);
-		for (auto fn : g_exit_fns) fn();
-	}
-	std::fflush(stderr);
-	write_profile();
-	std::_Exit(static_cast<int>(code));
-}
+void at_process_exit(void (*fn)()) { platform::host::at_process_exit(fn); }
+void process_exit(uint32_t code) { platform::host::process_exit(code); }
 
 #ifdef CIV3_SHADOW
-bool in_shadow_copy() { return g_copy_ended != nullptr; }
-
-void enter_shadow_copy(void (*ended)(uint32_t code)) { g_copy_ended = ended; }
+bool in_shadow_copy() { return platform::host::in_shadow_copy(); }
+void enter_shadow_copy(void (*ended)(uint32_t code)) { platform::host::enter_shadow_copy(ended); }
 #endif
 
 void install_fault_handler() {

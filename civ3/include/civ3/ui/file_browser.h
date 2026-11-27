@@ -67,32 +67,31 @@ struct FileBrowserLayout {
 	embed<ListBox> list;               // 0x2de0
 	uint32_t hwnd;                     // 0x34b8, an invisible LISTBOX window that nothing uses
 };
-static_assert(offsetof(FileBrowserLayout, flags) == 0x004);
-static_assert(offsetof(FileBrowserLayout, folder) == 0x034);
-static_assert(offsetof(FileBrowserLayout, opened_in) == 0x138);
-static_assert(offsetof(FileBrowserLayout, path) == 0x23c);
-static_assert(offsetof(FileBrowserLayout, name) == 0x340);
-static_assert(offsetof(FileBrowserLayout, file) == 0x444);
-static_assert(offsetof(FileBrowserLayout, extension_count) == 0x548);
-static_assert(offsetof(FileBrowserLayout, extensions) == 0x54c);
-static_assert(offsetof(FileBrowserLayout, start_folder) == 0x565);
-static_assert(offsetof(FileBrowserLayout, state) == 0x66c);
-static_assert(offsetof(FileBrowserLayout, window) == 0x670);
-static_assert(offsetof(FileBrowserLayout, sprite) == 0x008);
-static_assert(offsetof(FileBrowserLayout, ok_button) == 0x694);
-static_assert(offsetof(FileBrowserLayout, cancel_button) == 0xd68);
-static_assert(offsetof(FileBrowserLayout, field) == 0x143c);
-static_assert(offsetof(FileBrowserLayout, list) == 0x2de0);
-static_assert(offsetof(FileBrowserLayout, hwnd) == 0x34b8);
-static_assert(sizeof(FileBrowserLayout) == 0x34bc);
-
+// Original FileBrowserLayout.flags = 0x004.
+// Original FileBrowserLayout.folder = 0x034.
+// Original FileBrowserLayout.opened_in = 0x138.
+// Original FileBrowserLayout.path = 0x23c.
+// Original FileBrowserLayout.name = 0x340.
+// Original FileBrowserLayout.file = 0x444.
+// Original FileBrowserLayout.extension_count = 0x548.
+// Original FileBrowserLayout.extensions = 0x54c.
+// Original FileBrowserLayout.start_folder = 0x565.
+// Original FileBrowserLayout.state = 0x66c.
+// Original FileBrowserLayout.window = 0x670.
+// Original FileBrowserLayout.sprite = 0x008.
+// Original FileBrowserLayout.ok_button = 0x694.
+// Original FileBrowserLayout.cancel_button = 0xd68.
+// Original FileBrowserLayout.field = 0x143c.
+// Original FileBrowserLayout.list = 0x2de0.
+// Original FileBrowserLayout.hwnd = 0x34b8.
+// Original FileBrowserLayout size = 0x34bc.
 struct FileBrowser : View<FileBrowser, FileBrowserLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, flags, folder, opened_in, path, name, file, extension_count, extensions, start_folder,
 	            state, window, sprite, list_rect, field_rect, ok_button, cancel_button, field, list, hwnd)
 
 	// Its parts: a sprite nothing draws [guess], OK and Cancel, the text field.
-	static constexpr uint32_t sprite_at = 0x8, ok_at = 0x694, cancel_at = 0xd68, field_at = 0x143c, extension_size = 5;
+	static constexpr uint32_t sprite_at = offsetof(Layout, sprite), ok_at = offsetof(Layout, ok_button), cancel_at = offsetof(Layout, cancel_button), field_at = offsetof(Layout, field), extension_size = 5;
 
 	enum Flag : uint32_t {
 		own_icons = 0x1,               // its icons read from jackal.pcx as it is made

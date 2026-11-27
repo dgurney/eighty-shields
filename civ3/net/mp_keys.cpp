@@ -157,7 +157,8 @@ void key_down(rc::Cpu& c, MpObject self, int32_t ch, int32_t key) {
 		if (!((type != game_type_2 && self.turn_begun()) || type == 0)) return;
 		if (self.waiting() || self.step() - self.end_turn_step() <= 2) return;
 		self.turn_begun() = 0;
-		const EndTurnMessage message = make_in_frame<EndTurnMessage>(c);
+		EndTurnMessage::Layout message_storage{};
+		const EndTurnMessage message = make_message<EndTurnMessage>(c, message_storage);
 		message.player() = screen_player(c);
 		direct_at<civ3::net::message_send>(c, depth, static_cast<int32_t>(u32(to_host)), message.as<civ3::net::MessageHead>(), static_cast<uint32_t>(guaranteed));
 		self.end_turn_step() = self.step().get();
@@ -303,7 +304,7 @@ void key_down(rc::Cpu& c, MpObject self, int32_t ch, int32_t key) {
 			send_command(0x40000200);
 		break;
 	case 'E':
-		if (capital()) direct_at<ui::espionage_screen_open>(c, depth, screens::espionage_screen(c).as<ui::EspionageState>(), -1);
+		if (capital()) direct_at<ui::espionage_screen_open>(c, depth, screens::espionage_screen(c), -1);
 		break;
 	case 'F':
 		if (current_unit(c) && strategy(settler_strategy)) send_command(0x40000080);
@@ -474,7 +475,8 @@ void key_down(rc::Cpu& c, MpObject self, int32_t ch, int32_t key) {
 		// as mp_run_game asks it.
 		if ((game_type(c) == 0 || game_type(c) == game_type_1) && !self.run_sent()[u32(screen_player(c))]) {
 			const int32_t player = screen_player(c);
-			const RunGameMessage message = make_in_frame<RunGameMessage>(c);
+			RunGameMessage::Layout message_storage{};
+			const RunGameMessage message = make_message<RunGameMessage>(c, message_storage);
 			message.player() = player;
 			// The head's time overwritten with the player's mark (0x0046b466).
 			message.head().time() = u32(screen_player(c) * 5 + 0x20d) * 2;
@@ -522,7 +524,8 @@ void chat(rc::Cpu& c, MpObject self) {
 			if (mp_player::machine_of(c, slot) > static_cast<int32_t>(mp_player::machines)) continue;
 			if (!mp_player::record(c, u32(mp_player::machine_of(c, slot))).id()) continue;
 			const int32_t player = screen_player(c);
-			const ChatMessage message = Frame(c).local<ChatMessage>(depth);
+			civ3::storage_t<ChatMessage> message_storage{};
+			const ChatMessage message = civ3::local_view<ChatMessage>(message_storage);
 			direct_at<message_make>(c, depth, message.head(), ChatMessage::kind, uint32_t{sizeof(ChatMessageLayout)}, 0u,
 			                        int32_t{to_all});
 			civ3::bytes_of(message.text()).strcpy(line.c_str());
@@ -547,7 +550,7 @@ constexpr ui::GamePopupInlines upgrade_inlines{ui::Inline::once, ui::Inline::onc
 void player_upgrade_all_units(rc::Cpu& c, Player self, int32_t type) {
 	// The popup's place in the original's frame, and the frame's bottom,
 	// from which its calls go.
-	constexpr uint32_t popup_at = 0x26c0, depth = 0x26e0;
+	constexpr uint32_t depth = 0x26e0;
 	constexpr uint32_t upgrade_command = 0x10000100, none = 0xffffffffu;
 	const Popup form = Popup(c, direct_at<ui::get_popup_form>(c, depth));
 	// The player's units of the type that can upgrade, by the unit list's
@@ -582,7 +585,8 @@ void player_upgrade_all_units(rc::Cpu& c, Player self, int32_t type) {
 		direct_at<ui::popup_show>(c, depth, form, 0, 0);
 		return;
 	}
-	const GamePopup popup = Frame(c).local<GamePopup>(popup_at);
+	civ3::storage_t<GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
 	ui::construct_game_popup(c, depth, popup);
 	civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0, name, static_cast<int32_t>(none),
 		static_cast<int32_t>(none));

@@ -72,9 +72,12 @@ int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 // below them.
 constexpr uint32_t depth = 0xc;
 // A section said, its lines' conditions walked; whether it opened.
-bool say(rc::Cpu& c, const Frame& frame, gaddr<const char> name, gaddr<char> text) {
-	const Ptr<Field<char>> line = frame.local<gaddr<char>>(0xc);
-	const Local<int32_t> value = frame.local<int32_t>(8), other = frame.local<int32_t>(4);
+bool say(rc::Cpu& c, gaddr<const char> name, gaddr<char> text) {
+	civ3::storage_t<gaddr<char>> line_storage{};
+	civ3::storage_t<int32_t> value_storage{};
+	civ3::storage_t<int32_t> other_storage{};
+	const Ptr<Field<char>> line = civ3::local_view<gaddr<char>>(line_storage);
+	const Local<int32_t> value = civ3::local_view<int32_t>(value_storage), other = civ3::local_view<int32_t>(other_storage);
 	return advisor_say_script(c, depth, name, text, line.ptr(), other.ptr(), value.ptr());
 }
 
@@ -87,16 +90,16 @@ bool say(rc::Cpu& c, const Frame& frame, gaddr<const char> name, gaddr<char> tex
 // script_line_skip says); 3 the anarchy's turns left (DOMESTICADVICEANARCHY).
 // Whether a word was said: the rank's where the section is missing too.
 bool domestic_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text) {
-	const Frame f(c);
+
 	const Form domestic = civ3::net::screens::domestic_advisor(c);
 	switch (self.said()[0]) {
 	case 0:
 		if (direct_at<domestic_advisor_city_advice>(c, depth, domestic)) return false;
-		say(c, f, ::source_literals::str_domesticadvicerank.ptr(), text);
+		say(c, ::source_literals::str_domesticadvicerank.ptr(), text);
 		return true;
 	case 1: {
 		const bool city = direct_at<domestic_advisor_city_advice>(c, depth, domestic);
-		if (city) say(c, f, ::source_literals::str_domesticadvicecitysize.ptr(), text);
+		if (city) say(c, ::source_literals::str_domesticadvicecitysize.ptr(), text);
 		return city;
 	}
 	case 2: {
@@ -108,7 +111,7 @@ bool domestic_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text) {
 		const int32_t turns = player(c, static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get())).anarchy_turns();
 		if (turns < 1) return false;
 		civ3::direct_at<civ3::engine::text_param_int>(c, depth, 0, turns);
-		say(c, f, ::source_literals::str_domesticadviceanarchy.ptr(), text);
+		say(c, ::source_literals::str_domesticadviceanarchy.ptr(), text);
 		return true;
 	}
 	default: return false;
@@ -123,10 +126,10 @@ bool domestic_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text) {
 // TRADEADVICEACQUIREMORE, its lines skipped as script_line_skip says.
 // Whether a word was said.
 bool trade_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text) {
-	const Frame f(c);
+
 	const TradeAdvisor trade = the_trade_advisor(c);
 	const auto word = [&](bool found, gaddr<const char> name) {
-		if (found) say(c, f, name, text);
+		if (found) say(c, name, text);
 		return found;
 	};
 	switch (self.said()[1]) {
@@ -147,10 +150,10 @@ bool trade_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text) {
 // (CULTURALADVICEWONDER), each where its helper finds one; 5 always the
 // arts (CULTURALADVICEARTS). Whether a word was said.
 bool culture_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text) {
-	const Frame f(c);
+
 	const CultureAdvisor culture = the_culture_advisor(c);
 	const auto word = [&](bool found, gaddr<const char> name) {
-		if (found) say(c, f, name, text);
+		if (found) say(c, name, text);
 		return found;
 	};
 	switch (self.said()[4]) {
@@ -158,7 +161,7 @@ bool culture_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text) {
 	case 3: return word(direct_at<culture_advisor_opinion_advice>(c, depth, culture), ::source_literals::str_culturaladviceopinion.ptr());
 	case 4: return word(direct_at<culture_advisor_wonder_advice>(c, depth, culture), ::source_literals::str_culturaladvicewonder.ptr());
 	case 5:
-		say(c, f, ::source_literals::str_culturaladvicearts.ptr(), text);
+		say(c, ::source_literals::str_culturaladvicearts.ptr(), text);
 		return true;
 	default: return false;
 	}
@@ -174,7 +177,7 @@ bool culture_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text) {
 // (SCIENCEADVICETECHRECOMMEND), where that is a tech. Whether a word was
 // said: the ranks' where their section is missing too.
 bool science_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text) {
-	const Frame f(c);
+
 	const auto me = [&] { return player(c, static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get())); };
 	const auto skipping = [&](gaddr<const char> name) {
 		advisor_say_skipping(c, depth, self.ptr(), name, text);
@@ -206,7 +209,7 @@ bool science_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text) {
 		if (tech == -1 || tech == static_cast<int32_t>(static_cast<uint32_t>(civ3::the_scenario(c).tech_count().get()))) return false;
 		civ3::direct_at<civ3::engine::text_param_string>(c, depth, 0,
 			civ3::the_scenario(c).techs()[u32(tech)].name().ptr(), -1, -1);
-		say(c, f, ::source_literals::str_scienceadvicetechrecommend.ptr(), text);
+		say(c, ::source_literals::str_scienceadvicetechrecommend.ptr(), text);
 		return true;
 	}
 	default: return false;
@@ -247,6 +250,9 @@ int32_t military_weight(rc::Cpu& c, Unit u) {
 //   its spies (MILITARYADVICEMOLE).
 // Whether a word was said: where its section is missing too.
 bool military_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text) {
+	civ3::storage_t<gaddr<char>> result_storage{};
+	civ3::storage_t<int32_t> result_value{};
+	civ3::storage_t<int32_t> result_value_2{};
 	const auto me = [&] { return player(c, static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get())); };
 	const MilitaryAdvisor military = the_military_advisor(c);
 	const auto shown = [&] { return direct_at<military_advisor_shown_player>(c, depth, military); };
@@ -285,7 +291,8 @@ bool military_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text) {
 	}
 	case 2: {
 		// The tribe, which the city's search writes 4 below the entry esp.
-		const Local<int32_t> tribe_index = Frame(c).local<int32_t>(4);
+		civ3::storage_t<int32_t> tribe_index_storage{};
+		const Local<int32_t> tribe_index = civ3::local_view<int32_t>(tribe_index_storage);
 		const City city = direct_at<players::city_for_message>(c, 0x18, me(), -1, tribe_index.ptr());
 		if (!city) return false;
 		// A tribe's name is a city name of the barbarians' civilization.
@@ -312,8 +319,8 @@ bool military_advisor_advice(rc::Cpu& c, AdvisorWords self, gaddr<char> text) {
 		// The line's parse position and advisors_evaluate's results, deeper
 		// in this frame than the other words'.
 		advisor_say_script(c, 0x28, ::source_literals::str_militaryadvicemole.ptr(), text,
-		                   Frame(c).local<gaddr<char>>(8).ptr(), Frame(c).local<int32_t>(0x10).ptr(),
-		                   Frame(c).local<int32_t>(0xc).ptr());
+		                   civ3::local_view<gaddr<char>>(result_storage).ptr(), civ3::local_view<int32_t>(result_value).ptr(),
+		                   civ3::local_view<int32_t>(result_value_2).ptr());
 		return true;
 	}
 	default: return false;

@@ -4,8 +4,8 @@
 // civ3/engine/event_sink.cpp), the window's palette realized, its painting,
 // and what the procedure leaves to Windows (platform::window).
 //
-// The procedure is guest code to the platform, which calls it at its
-// original entry through the native adapter, as Windows did.
+// The queued WM_USER+1 carries an EngineTimer pointer to sink slot 0x30.
+// Its pointer travels separately from keyboard and mouse message words.
 
 #include "civ3/guest/jgl_override.h"
 #include "jgl/graphsy.h"
@@ -27,7 +27,7 @@ uint32_t on_left_down(rc::Cpu& c, uint32_t, uint32_t double_click, int32_t x, in
 uint32_t on_left_up(rc::Cpu& c, uint32_t, int32_t x, int32_t y, uint32_t);
 uint32_t on_right_down(rc::Cpu& c, uint32_t, uint32_t double_click, int32_t x, int32_t y, uint32_t);
 uint32_t on_right_up(rc::Cpu& c, uint32_t, int32_t x, int32_t y, uint32_t);
-uint32_t on_copy_data(rc::Cpu&, uint32_t, uint32_t, uint32_t);
+uint32_t on_copy_data(rc::Cpu&, uint32_t, uint32_t, civ3::gaddr<const void>);
 }
 
 JGL_NATIVE(cdecl, jgl::window::realize_palette, graphsy_realize_palette);
@@ -66,6 +66,16 @@ constexpr uint32_t first_pad_key = 0x60, last_pad_key = 0x6f;
 
 } // namespace
 
+uint32_t jgl::window::dispatch(rc::Cpu& c, const platform::window::Message& m) {
+	if (m.message == message::timer) {
+		event_sink(c)->timer(c, civ3::pointer_from_host<void>(c, m.timer_object));
+		return platform::window::default_procedure(c, m.window, m.message, 0, 0);
+	}
+	if (m.message == message::copy_data)
+		return on_copy_data(c, m.window, m.wparam, civ3::pointer_from_host<const void>(c, m.copy_data));
+	return procedure(c, m.window, m.message, m.wparam, m.lparam);
+}
+
 uint32_t jgl::window::procedure(rc::Cpu& c, uint32_t window, uint32_t msg, uint32_t wparam, uint32_t lparam) {
 	switch (msg) {
 	case message::size:
@@ -77,7 +87,7 @@ uint32_t jgl::window::procedure(rc::Cpu& c, uint32_t window, uint32_t msg, uint3
 	case message::paint:
 		civ3::direct<jgl::window::on_paint>(c, window);
 		return 0;
-	case message::copy_data: return civ3::direct<jgl::window::on_copy_data>(c, window, wparam, lparam);
+	case message::copy_data: return civ3::direct<jgl::window::on_copy_data>(c, window, wparam, nullptr);
 	case message::hit_test: return civ3::direct<jgl::window::on_hit_test>(c, window, low_signed(lparam), high_signed(lparam));
 	case message::key_down:
 	case message::sys_key_down:
@@ -120,7 +130,7 @@ uint32_t jgl::window::procedure(rc::Cpu& c, uint32_t window, uint32_t msg, uint3
 	case message::palette_changed:
 		civ3::direct<jgl::window::on_palette_changed>(c, window, wparam);
 		return 0;
-	case message::timer: event_sink(c)->timer(c, wparam); break;
+	case message::timer: event_sink(c)->timer(c, nullptr); break;
 	default: break;
 	}
 	return platform::window::default_procedure(c, window, msg, wparam, lparam);
@@ -145,8 +155,9 @@ uint32_t jgl::window::on_palette_changed(rc::Cpu& c, uint32_t window, uint32_t c
 uint32_t jgl::window::on_paint(rc::Cpu& c, uint32_t window) {
 	const platform::window::Paint paint = platform::window::begin_paint(c, window);
 	if (!paint.dc) return 0;
-	constexpr uint32_t rect_depth = 0x50, call_depth = 0x54;
-	const jgl::Rect rect = civ3::Frame(c).local<Rect>(rect_depth);
+	constexpr uint32_t call_depth = 0x54;
+	civ3::storage_t<Rect> rect_storage{};
+	const jgl::Rect rect = civ3::local_view<Rect>(rect_storage);
 	rect.left() = paint.area.left;
 	rect.top() = paint.area.top;
 	rect.right() = paint.area.right;
@@ -197,7 +208,7 @@ uint32_t jgl::window::on_right_up(rc::Cpu& c, uint32_t, int32_t x, int32_t y, ui
 // is one, which only graphsy slot 0x154 (0x1003c180) sets, and no code calls
 // that slot; the constructor of graphsy's member at +0x04 (0x1003c720)
 // clears it.
-uint32_t jgl::window::on_copy_data(rc::Cpu&, uint32_t, uint32_t, uint32_t) {
+uint32_t jgl::window::on_copy_data(rc::Cpu&, uint32_t, uint32_t, civ3::gaddr<const void>) {
 	return 0;
 }
 

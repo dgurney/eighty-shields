@@ -154,11 +154,13 @@ void end_mode(rc::Cpu& c, uint32_t set_depth, uint32_t depth, MainScreen self) {
 } // namespace
 
 void main_screen_left_released(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy) {
+	int32_t sx_slot_storage = sx;
+	int32_t sy_slot_storage = sy;
 	// The tile under the point, written in the arguments' slots as the
 	// original has it.
 	constexpr uint32_t depth = 0xc;
-	const Frame frame(c);
-	const Local<int32_t> tx = frame.arg<int32_t>(0), ty = frame.arg<int32_t>(1);
+
+	const Local<int32_t> tx = civ3::local_view<int32_t>(sx_slot_storage), ty = civ3::local_view<int32_t>(sy_slot_storage);
 	if (main_screen_input_disabled(c) || main_menu_shown(c) || key_swallowed(c).get()) return;
 	if (self.double_clicked()) self.double_clicked() = 0;
 	const MainGui gui = civ3::cast<MainGui>(c, self.main_gui());
@@ -183,9 +185,11 @@ void main_screen_left_released(rc::Cpu& c, MainScreen self, int32_t sx, int32_t 
 }
 
 void main_screen_left_down(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy) {
+	int32_t sx_slot_storage = sx;
+	int32_t sy_slot_storage = sy;
 	constexpr uint32_t depth = 4;
-	const Frame frame(c);
-	const Local<int32_t> tx = frame.arg<int32_t>(0), ty = frame.arg<int32_t>(1);
+
+	const Local<int32_t> tx = civ3::local_view<int32_t>(sx_slot_storage), ty = civ3::local_view<int32_t>(sy_slot_storage);
 	if (input_off(c)) return;
 	// The press that ends a double click does nothing else.
 	if (self.double_clicked()) {
@@ -210,11 +214,13 @@ void main_screen_left_down(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy) 
 }
 
 uint32_t main_screen_hold_timer(rc::Cpu& c, MainScreen screen, uint32_t packed) {
+	civ3::storage_t<int32_t> tx_storage{};
+	civ3::storage_t<int32_t> ty_storage = static_cast<int32_t>(packed);
 	// The mouse's tile, written in the arguments' slots as the original has
 	// it; the drag starts where the mouse is still on the held tile.
 	constexpr uint32_t depth = 0xc;
-	const Frame frame(c);
-	const Local<int32_t> tx = frame.arg<int32_t>(0), ty = frame.arg<int32_t>(1);
+
+	const Local<int32_t> tx = civ3::local_view<int32_t>(tx_storage), ty = civ3::local_view<int32_t>(ty_storage);
 	if (!screen) return 0;
 	const MainScreen self = screen;
 	if (!self.left_held()) return 0;
@@ -237,11 +243,13 @@ uint32_t main_screen_click_timer(rc::Cpu& c, MainScreen screen, uint32_t packed)
 }
 
 void main_screen_left_up(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy) {
+	int32_t sy_slot_storage = sy;
 	// The tile under the point, x below the frame and y in the argument's
 	// slot, as the original has them.
 	constexpr uint32_t depth = 0x14;
-	const Frame frame(c);
-	const Local<int32_t> tx = frame.local<int32_t>(4), ty = frame.arg<int32_t>(1);
+
+	civ3::storage_t<int32_t> tx_storage{};
+	const Local<int32_t> tx = civ3::local_view<int32_t>(tx_storage), ty = civ3::local_view<int32_t>(sy_slot_storage);
 	last_zoom_city(c) = -1;
 	if (key_swallowed(c).get()) {
 		key_swallowed(c) = 0;
@@ -287,11 +295,14 @@ void main_screen_left_up(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy) {
 }
 
 void main_screen_right_up(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy) {
+	int32_t sx_slot_storage = sx;
+	int32_t sy_slot_storage = sy;
 	// The tile under the point in the arguments' slots, and the mouse's tile
 	// below the frame and in x's slot, as the original has them.
 	constexpr uint32_t depth = 0x14;
-	const Frame frame(c);
-	const Local<int32_t> tx = frame.arg<int32_t>(0), ty = frame.arg<int32_t>(1), mx = frame.local<int32_t>(4), my = frame.arg<int32_t>(0);
+
+	civ3::storage_t<int32_t> mx_storage{};
+	const Local<int32_t> tx = civ3::local_view<int32_t>(sx_slot_storage), ty = civ3::local_view<int32_t>(sy_slot_storage), mx = civ3::local_view<int32_t>(mx_storage), my = civ3::local_view<int32_t>(sx_slot_storage);
 	last_zoom_city(c) = -1;
 	if (input_off(c)) return;
 	end_drag(c, self);
@@ -320,8 +331,9 @@ void main_screen_right_up(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy) {
 	}
 	// A city's box's icons open their Civilopedia pages; elsewhere the tile's
 	// menu.
+	gaddr<City> city{};
 	const int32_t part = civ3::direct_at<civ3::ui::main_screen_city_box_at>(c, depth,
-		self, sx, sy, mx.ptr().as<gaddr<City>>());
+		self, sx, sy, civ3::local_view<gaddr<City>>(city).ptr());
 	if (part == no_box)
 		civ3::direct_at<civ3::ui::main_screen_right_click_tile>(c, depth, self,
 			tx.get(), ty.get(), sx, sy);
@@ -334,11 +346,13 @@ void main_screen_right_up(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy) {
 }
 
 void main_screen_mouse_move(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy) {
+	int32_t sx_slot_storage = sx;
+	int32_t sy_slot_storage = sy;
 	// The tile under the point in the arguments' slots, x in y's and y in
 	// x's, as the original has them.
 	constexpr uint32_t depth = 0xc;
-	const Frame frame(c);
-	const Local<int32_t> tx = frame.arg<int32_t>(1), ty = frame.arg<int32_t>(0);
+
+	const Local<int32_t> tx = civ3::local_view<int32_t>(sy_slot_storage), ty = civ3::local_view<int32_t>(sx_slot_storage);
 	self.mouse_x() = sx;
 	self.mouse_y() = sy;
 	if (input_off(c)) return;
@@ -376,9 +390,11 @@ void main_screen_mouse_move(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy)
 }
 
 void main_screen_left_double_click(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy) {
+	int32_t sx_slot_storage = sx;
+	int32_t sy_slot_storage = sy;
 	constexpr uint32_t depth = 8, inner = 0x10;
-	const Frame frame(c);
-	const Local<int32_t> tx = frame.arg<int32_t>(0), ty = frame.arg<int32_t>(1);
+
+	const Local<int32_t> tx = civ3::local_view<int32_t>(sx_slot_storage), ty = civ3::local_view<int32_t>(sy_slot_storage);
 	if (main_menu_shown(c)) {
 		civ3::direct_at<civ3::ui::main_menu_pick>(c, depth, static_cast<int32_t>(0xffffffff));
 		return;
@@ -450,7 +466,9 @@ uint32_t player_has_explored_tile(rc::Cpu& c, Player self, uint32_t x, int32_t y
 // esp, as the original's.
 int32_t main_screen_city_box_at(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy, gaddr<gaddr<City>> city) {
 	constexpr uint32_t depth = 0x1c;
-	const gaddr<int32_t> tx = civ3::Frame(c).local<int32_t>(0x10).ptr(), ty = civ3::Frame(c).local<int32_t>(4).ptr();
+	civ3::storage_t<int32_t> ty_storage{};
+	civ3::storage_t<int32_t> tx_storage{};
+	const gaddr<int32_t> tx = civ3::local_view<int32_t>(tx_storage).ptr(), ty = civ3::local_view<int32_t>(ty_storage).ptr();
 	const auto none = [&] {
 		deref(c, city) = nullptr;
 		return -1;
@@ -486,7 +504,7 @@ int32_t main_screen_city_box_at(rc::Cpu& c, MainScreen self, int32_t sx, int32_t
 		}
 		const City hit = *deref(c, city);
 		// The original pushes the city again for the slot hud_icon_at does not read.
-		if (found == -1 && hit.hud_drawn()) found = direct_at<cities::hud_icon_at>(c, depth, hit, sx, sy, civ3::pointer_bits(hit, ~0u));
+		if (found == -1 && hit.hud_drawn()) found = direct_at<cities::hud_icon_at>(c, depth, hit, sx, sy, 0);
 		if (found != -1) return found;
 	}
 	return none();

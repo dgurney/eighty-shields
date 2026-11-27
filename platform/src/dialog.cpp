@@ -3,7 +3,7 @@
 
 #include "platform/cp1252.h"
 #include "platform/vfs.h"
-#include "rc/log.h"
+#include "platform/log.h"
 
 #include <SDL3/SDL.h>
 
@@ -30,7 +30,7 @@ struct Pending {
 
 void SDLCALL chosen(void* data, const char* const* files, int) {
 	auto* p = static_cast<Pending*>(data);
-	if (!files) RC_WARN("file dialog: %s", SDL_GetError());
+	if (!files) PLATFORM_WARN("file dialog: %s", SDL_GetError());
 	else if (files[0]) p->path = files[0];
 	p->done = true;
 }
@@ -75,7 +75,7 @@ std::string start(const Request& r) {
 std::optional<std::string> show(const Request& r) {
 	const char* driver = SDL_GetCurrentVideoDriver();
 	if (!driver || std::string_view(driver) == "offscreen" || std::string_view(driver) == "dummy") {
-		RC_INFO("file dialog: no display to show it on, cancelled");
+		PLATFORM_INFO("file dialog: no display to show it on, cancelled");
 		return std::nullopt;
 	}
 	std::vector<std::string> names, patterns;
@@ -111,7 +111,7 @@ void answer(std::optional<std::string> host_path) {
 
 std::optional<std::string> choose(rc::Cpu&, const Request& r) {
 	platform::host::rounds::effect("dialog::choose");
-	RC_INFO("file dialog: %s, starting at %s", r.kind == Kind::save ? "save" : "open", start(r).c_str());
+	PLATFORM_INFO("file dialog: %s, starting at %s", r.kind == Kind::save ? "save" : "open", start(r).c_str());
 	for (;;) {
 		std::optional<std::string> host;
 		bool scripted = false;
@@ -137,10 +137,10 @@ std::optional<std::string> choose(rc::Cpu&, const Request& r) {
 		                      : r.kind == Kind::open && !there ? "The file is not there."
 		                                                       : nullptr;
 		if (!refused) {
-			RC_INFO("file dialog: %s", guest->c_str());
+			PLATFORM_INFO("file dialog: %s", guest->c_str());
 			return guest;
 		}
-		RC_WARN("file dialog: %s refused: %s", path.string().c_str(), refused);
+		PLATFORM_WARN("file dialog: %s refused: %s", path.string().c_str(), refused);
 		if (!scripted) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Civilization III", refused, nullptr);
 	}
 }

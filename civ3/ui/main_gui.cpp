@@ -238,7 +238,7 @@ void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button) {
 		civ3::direct<civ3::ui::diplomacy_form_do_diplomacy>(c, civ3::the_diplomacy_form(c),
 			static_cast<int32_t>(0xffffffff), 0, static_cast<int32_t>(0xffffffff), 1, 0, 0, TripleList(c, 0), TripleList(c, 0));
 		return;
-	case 2: civ3::direct<civ3::ui::espionage_screen_open>(c, net::screens::espionage_screen(c).as<civ3::ui::EspionageState>(),
+	case 2: civ3::direct<civ3::ui::espionage_screen_open>(c, net::screens::espionage_screen(c),
 		static_cast<int32_t>(0xffffffff)); return;
 	case 3:
 		if (!civ3::the_scenario(c).game_setup().unknown_1a72())
@@ -495,7 +495,8 @@ void main_gui_click_status_panel(rc::Cpu& c, MainGui self, int32_t x, int32_t y)
 	// The tile's next unit's slot, which the walk of its units keeps where
 	// the original's frame has it.
 	constexpr uint32_t depth = 4;
-	const gaddr<int32_t> next = Frame(c).local<uint32_t>(4).ptr().as<int32_t>();
+	civ3::storage_t<uint32_t> next_storage{};
+	const gaddr<int32_t> next = civ3::local_view<uint32_t>(next_storage).ptr().as<int32_t>();
 	const MainScreen screen = the_screen(c);
 	const auto middle = [&] { return (self.status_bottom() - self.status_top()) / 2 + self.status_top(); };
 	if (y > middle()) {
@@ -592,9 +593,11 @@ void main_gui_draw_passengers(rc::Cpu& c, MainGui self) {
 	// The tile's next unit's slot and the colours, where the original's
 	// frame has them, as their addresses are passed on.
 	constexpr uint32_t depth = 0x324;
-	const Frame frame(c);
-	const gaddr<int32_t> next = frame.local<uint32_t>(0x314).ptr().as<int32_t>();
-	const gaddr<uint16_t> colours = frame.local<uint16_t[256]>(0x300).ptr();
+
+	civ3::storage_t<uint32_t> next_storage{};
+	const gaddr<int32_t> next = civ3::local_view<uint32_t>(next_storage).ptr().as<int32_t>();
+	civ3::storage_t<uint16_t[256]> colours_storage{};
+	const gaddr<uint16_t> colours = civ3::local_view<uint16_t[256]>(colours_storage).ptr();
 	const Unit unit = screen_unit(c);
 	if (self.picture_unit() == -1) self.picture_unit() = unit.id();
 	const auto icon_of = [&](const Unit u, int32_t owner) {
@@ -658,7 +661,8 @@ void main_gui_draw_unit_picture(rc::Cpu& c, MainGui self, Unit unit) {
 	// The box, where the original's frame has it, as its address is passed
 	// on.
 	constexpr uint32_t depth = 0x20;
-	const UiRect box = Frame(c).local<UiRect>(0x10);
+	civ3::storage_t<UiRect> box_storage{};
+	const UiRect box = civ3::local_view<UiRect>(box_storage);
 	if (static_cast<uint32_t>(civ3::direct_at<civ3::units::carried_count>(c, depth, screen_unit(c))))
 		civ3::direct_at<civ3::ui::main_gui_draw_passengers>(c, depth, self);
 	const int32_t left = self.status_left(), top = self.status_top();
@@ -735,8 +739,8 @@ void main_gui_draw_players_panel(rc::Cpu& c, MainGui self) {
 	// rectangle at 0x84, and the numbers' buffers, whose addresses are
 	// passed on, where the original's frame has them.
 	constexpr uint32_t depth = 0x2c4;
-	const gaddr<uint8_t> base = Frame(c).local<uint8_t>(depth).ptr();
-	const UiRect corner = Frame(c).local<UiRect>(depth - 0x84);
+	civ3::storage_t<UiRect> corner_storage{};
+	const UiRect corner = civ3::local_view<UiRect>(corner_storage);
 	const Surface surface = self.form().surface();
 	const Surface screen_surface = civ3::the_main_screen(c).surface();
 	const Bytes temp = civ3::bytes_of(civ3::temp_str(c));
@@ -756,13 +760,15 @@ void main_gui_draw_players_panel(rc::Cpu& c, MainGui self) {
 			2, 2);
 	};
 	// A number in the buffer at `at` of the frame, appended.
-	const auto append_number = [&](uint32_t at, int32_t v) {
-		crt::write_decimal(c, (base + at).as<char>(), v);
-		append((base + at).as<const char>());
+	const auto append_number = [&](int32_t v) {
+		char digits[12]{};
+		const gaddr<char> text = local_view<char[12]>(digits).ptr();
+		crt::write_decimal(c, text, v);
+		append(text.as<const char>());
 	};
 	// A score truncated as _ftol does it.
-	const auto append_score = [&](uint32_t at, const Player& p) {
-		append_number(at, civ3::ftol(static_cast<double>(p.score().get())));
+	const auto append_score = [&](const Player& p) {
+		append_number(civ3::ftol(static_cast<double>(p.score().get())));
 	};
 	const UiRect box = UiRect(c, self.boxes()[4].ptr().as<UiRect>());
 	const engine::WindowSurface jgl = surface.jgl_surface()->as<engine::WindowSurface>();
@@ -791,10 +797,10 @@ void main_gui_draw_players_panel(rc::Cpu& c, MainGui self) {
 	draw(self.image(MainGui::player_list_images), x, y);
 	// A row's score right-aligned at `right` from the buffer at `at`, ready
 	// (picture 241 to its right) or not, and where its name ends.
-	const auto score = [&](const Player& p, int32_t row_y, uint32_t at, bool ready, int32_t mark_y) {
+	const auto score = [&](const Player& p, int32_t row_y, bool ready, int32_t mark_y) {
 		const int32_t right = ready ? x + 0xdd : x + 0xf8;
 		if (ready) draw(self.image(MainGui::player_list_images + 1), x + 0xe0, mark_y);
-		append_score(at, p);
+		append_score(p);
 		civ3::direct_at<civ3::engine::surface_draw_text_right>(c, depth, surface,
 			civ3::temp_str(c).ptr(), u32(right), u32(row_y), static_cast<int32_t>(length()));
 		name_end = x - width() + (ready ? 0xdb : 0xf6);
@@ -803,7 +809,7 @@ void main_gui_draw_players_panel(rc::Cpu& c, MainGui self) {
 	// "...)" in place of its last characters.
 	const auto name = [&](int32_t k, const Player& p) {
 		civ3::temp_str(c).bytes()[0] = 0;
-		append_number(0x34, k);
+		append_number(k);
 		append(::source_literals::str_dot_space.ptr());
 		append(civ3::direct_at<civ3::players::leader_name>(c, depth, p));
 		append(::source_literals::str_space_open_paren.ptr());
@@ -845,28 +851,28 @@ void main_gui_draw_players_panel(rc::Cpu& c, MainGui self) {
 			}
 			civ3::direct_at<civ3::engine::form_fill_area>(c, depth, self.form(), row_box, civ3::direct_at<civ3::players::civ_color>(c,
 				depth, p));
-			const auto plain = [&](uint32_t at) {
+			const auto plain = [&]() {
 				civ3::temp_str(c).bytes()[0] = 0;
-				score(p, row_y, at, false, 0);
+				score(p, row_y, false, 0);
 			};
-			const auto ready = [&](uint32_t at) {
+			const auto ready = [&]() {
 				civ3::temp_str(c).bytes()[0] = 0;
-				score(p, row_y, at, true, row_y + 1);
+				score(p, row_y, true, row_y + 1);
 			};
 			if (kind == 1) {
 				const bool turn = hud_turn_player(c).get() == k;
-				if (turn && !waiting) human(p) ? ready(0x224) : plain(0x274);
-				else if (!waiting) plain(0x274);
-				else human(p) ? plain(0x274) : ready(0x224);
+				if (turn && !waiting) human(p) ? ready() : plain();
+				else if (!waiting) plain();
+				else human(p) ? plain() : ready();
 			} else if (kind == 0) {
 				const bool done = hud_turn_done(c)[u32(k)].get() != 0;
-				if (!done && human(p) && !waiting) ready(0x94);
-				else if (waiting && !human(p)) ready(0x94);
-				else plain(0x184);
+				if (!done && human(p) && !waiting) ready();
+				else if (waiting && !human(p)) ready();
+				else plain();
 			} else if (kind == 3 || kind == 4) {
-				k == screen_player() ? ready(0x134) : plain(0x1d4);
+				k == screen_player() ? ready() : plain();
 			} else if (kind == 2) {
-				plain(0xe4);
+				plain();
 			}
 			name(k, p);
 			style(civ3::the_mp_object(c).dropped()[u32(k)].get() ? 0x80007c00u : 0x80000000u);
@@ -889,11 +895,11 @@ void main_gui_draw_players_panel(rc::Cpu& c, MainGui self) {
 		const int32_t row_y = y + 5;
 		const auto plain = [&] {
 			civ3::temp_str(c).bytes()[0] = 0;
-			score(me, row_y, 0x34, false, 0);
+			score(me, row_y, false, 0);
 		};
 		const auto ready = [&] {
 			civ3::temp_str(c).bytes()[0] = 0;
-			score(me, row_y, 0x34, true, y + 6);
+			score(me, row_y, true, y + 6);
 		};
 		if (kind == 1) {
 			mp.turn_begun() ? ready() : plain();
@@ -933,15 +939,15 @@ void main_gui_draw_players_panel(rc::Cpu& c, MainGui self) {
 		const int32_t seconds = total % 60, hours = total / 60 / 60, minutes = total / 60 % 60;
 		if (hours || minutes) {
 			if (hours) {
-				append_number(0x34, hours);
+				append_number(hours);
 				append(::civ3::source_literals::str_colon_short.ptr());
 			}
-			if (minutes < 10 && hours > 0) append_number(0x34, 0);
-			append_number(0x34, minutes);
+			if (minutes < 10 && hours > 0) append_number(0);
+			append_number(minutes);
 		}
 		append(::civ3::source_literals::str_colon_short.ptr());
-		if (seconds < 10) append_number(0x34, 0);
-		append_number(0x34, seconds);
+		if (seconds < 10) append_number(0);
+		append_number(seconds);
 	}
 	civ3::direct_at<civ3::engine::surface_set_font>(c, depth, surface,
 		civ3::ui::font_get_at(c, depth, 0xa, 0, 0), civ3::DrawingFont(c, 0),
@@ -974,7 +980,8 @@ void main_gui_draw_unit_box(rc::Cpu& c, MainGui self) {
 	// Below its locals (the rectangle it clears at 0x20, whose address is
 	// passed on) and the four registers it saves.
 	constexpr uint32_t depth = 0x80;
-	const UiRect rect = Frame(c).local<UiRect>(0x60);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const Surface surface = self.form().surface();
 	const Surface part = civ3::the_main_screen(c).surface();
 	const Bytes temp = civ3::bytes_of(civ3::temp_str(c));
@@ -1339,7 +1346,7 @@ void main_gui_create_command_buttons(rc::Cpu& c, MainGui self) {
 // as the original's registers do; the table, the image's, has none.
 void main_gui_place_boxes(rc::Cpu& c, MainGui self) {
 	const int32_t width = civ3::the_scenario(c).screen_width(), height = civ3::the_scenario(c).screen_height();
-	int32_t x = static_cast<int32_t>(civ3::pointer_bits(self, ~0u)), y = x;
+	int32_t x = 0, y = 0;
 	for (uint32_t k = 0; k < 7; ++k) {
 		const auto field = [&](uint32_t i) { return static_cast<int32_t>(::source_literals::interface_box_layout.get()[7 * k + i]); };
 		const auto place = [](int32_t anchor, int32_t screen, int32_t size, int32_t& at) {
@@ -1562,9 +1569,12 @@ void civ3::ui::main_gui_draw_messages(rc::Cpu& c, MainGui gui) {
 	// The two backings' boxes and the clip it saves, where the original's
 	// frame has them, as their addresses are passed on.
 	constexpr uint32_t depth = 0x58;
-	const Frame slots(c);
-	const UiRect first_box = slots.local<UiRect>(0x30), second_box = slots.local<UiRect>(0x20);
-	const Clip clip = slots.local<Clip>(0x10);
+
+	civ3::storage_t<UiRect> second_box_storage{};
+	civ3::storage_t<UiRect> first_box_storage{};
+	const UiRect first_box = civ3::local_view<UiRect>(first_box_storage), second_box = civ3::local_view<UiRect>(second_box_storage);
+	civ3::storage_t<Clip> clip_storage{};
+	const Clip clip = civ3::local_view<Clip>(clip_storage);
 	const MainGui self = gui;
 	const civ3::Surface surface = gui.form().surface();
 	const civ3::UiRect box = gui_box(c, self, 3);
@@ -2133,7 +2143,8 @@ void civ3::ui::main_gui_draw_navigator(rc::Cpu& c, MainGui gui, Surface surface,
 	nav[3] = map_box.bottom().get() - 0xc + 1;
 	// The frame, where the original's frame has it, as its address is passed
 	// on.
-	const civ3::UiRect frame = civ3::Frame(c).local<civ3::UiRect>(0x10);
+	civ3::storage_t<civ3::UiRect> frame_storage{};
+	const civ3::UiRect frame = civ3::local_view<civ3::UiRect>(frame_storage);
 	const int32_t left = x + 0x1a, top = y + 0xc;
 	const int32_t right = (int32_t{nav[2]} - int32_t{nav[0]}) + left, bottom = (int32_t{nav[3]} - int32_t{nav[1]}) + top;
 	frame.left() = left;

@@ -98,7 +98,7 @@ gaddr<CrtFile> write_file(rc::Cpu& c, uint32_t depth, gaddr<const char> name, ga
 
 // A label's text, as text_buffer_check_ptr gives it.
 gaddr<char> label(rc::Cpu& c, uint32_t depth, uint32_t offset) {
-	const gaddr<const char> line = Bytes(civ3::text_labels(c)).at<gaddr<const char>>(offset).get();
+	const gaddr<const char> line = civ3::text_labels(c)[offset / sizeof(uint32_t)].get();
 	return civ3::direct_at<civ3::engine::text_buffer_check_ptr>(c, depth,
 		civ3::the_text_buffer(c), line);
 }
@@ -116,7 +116,8 @@ void log_label(rc::Cpu& c, uint32_t depth, MpSession self, uint32_t offset) {
 // caller's frame at `mask_at`.
 int32_t load_scenario(rc::Cpu& c, uint32_t mask_at, gaddr<const char> path, gaddr<const char> folder,
                       std::initializer_list<uint32_t> mask) {
-	const Array<Field<uint32_t>, 5> words = Frame(c).local<uint32_t[5]>(mask_at);
+	civ3::storage_t<uint32_t[5]> words_storage{};
+	const Array<Field<uint32_t>, 5> words = civ3::local_view<uint32_t[5]>(words_storage);
 	uint32_t k = 0;
 	for (const uint32_t word : mask) words[k++] = word;
 	return direct_at<scenario::load>(c, mask_at, the_scenario(c), path, folder, words.ptr().as<const uint32_t>(), 0u);
@@ -128,7 +129,8 @@ bool hosting(rc::Cpu& c, uint32_t depth) { return static_cast<uint8_t>(civ3::dir
 } // namespace
 
 void send_save_file(rc::Cpu& c, MpSession self, int32_t to, gaddr<const char> path) {
-	const TempFile temp = Frame(c).local<TempFile>(temp_at);
+	civ3::storage_t<TempFile> temp_storage{};
+	const TempFile temp = civ3::local_view<TempFile>(temp_storage);
 	direct_at<save::temp_file_construct>(c, temp_at, temp);
 	const gaddr<CrtFile> stream = compress_to(c, temp, path, save_temp(c), save_compress_at);
 	if (stream) {
@@ -150,7 +152,8 @@ void send_save_file(rc::Cpu& c, MpSession self, int32_t to, gaddr<const char> pa
 }
 
 void send_rules_file(rc::Cpu& c, int32_t to) {
-	const TempFile temp = Frame(c).local<TempFile>(temp_at);
+	civ3::storage_t<TempFile> temp_storage{};
+	const TempFile temp = civ3::local_view<TempFile>(temp_storage);
 	direct_at<save::temp_file_construct>(c, temp_at, temp);
 	// civ3F.bix for a scenario of the Fantasy rules, else conquests.biq.
 	const gaddr<const char> rules = civ3::the_scenario(c).rules_kind().get() == 2 ? ::civ3::source_literals::str_civ3f_bix.ptr()
@@ -173,7 +176,8 @@ void send_rules_file(rc::Cpu& c, int32_t to) {
 }
 
 void send_scenario_file(rc::Cpu& c, MpSession self, int32_t to) {
-	const TempFile temp = Frame(c).local<TempFile>(temp_at);
+	civ3::storage_t<TempFile> temp_storage{};
+	const TempFile temp = civ3::local_view<TempFile>(temp_storage);
 	direct_at<save::temp_file_construct>(c, temp_at, temp);
 	const gaddr<CrtFile> stream =
 		compress_to(c, temp, the_scenario(c).file().ptr().as<const char>(), scenario_temp(c), scenario_compress_at);
@@ -212,9 +216,10 @@ void receive_rules_file(rc::Cpu& c, MpSession self, gaddr<const uint8_t> data, u
 
 void receive_scenario_file(rc::Cpu& c, MpSession self, gaddr<const uint8_t> data, uint32_t size,
                            gaddr<const char> path) {
+	uint8_t line_storage[0x104]{};
 	// The scenario's load's mask and the log's line, where the original's
 	// frame has them.
-	constexpr uint32_t mask_at = 0x118, line_at = 0x104, depth = 0x124;
+	constexpr uint32_t mask_at = 0x118, depth = 0x124;
 	direct_at<crt::remove>(c, depth, scenario_temp(c));
 	if (!write_file(c, depth, scenario_temp(c), data, size)) return;
 	if (self.custom_rules()) {
@@ -226,7 +231,7 @@ void receive_scenario_file(rc::Cpu& c, MpSession self, gaddr<const uint8_t> data
 	}
 	load_scenario(c, mask_at, scenario_temp(c), path, {~0u, ~0u, ~0u, ~0u, ~0u});
 	// "Scenario: <its file>".
-	const gaddr<uint8_t> line = Frame(c).local<uint8_t>(line_at).ptr();
+	const gaddr<uint8_t> line = civ3::local_view<uint8_t[0x104]>(line_storage).ptr();
 	Bytes(c, line).strcpy(Bytes(c, label(c, depth, labels::scenario)));
 	Bytes(c, line).strcat(Bytes(c, ::civ3::source_literals::str_colon_space.ptr()));
 	Bytes(c, line).strcat(civ3::bytes_of(the_scenario(c).file()));
@@ -292,7 +297,8 @@ void scenario_write_temp(rc::Cpu& c, Scenario self, gaddr<const char> path) {
 	// left out (its first word clear) where the scenario loaded default rules
 	// of its own kind.
 	constexpr uint32_t mask_at = 0x14;
-	const Array<Field<uint32_t>, 5> mask = Frame(c).local<uint32_t[5]>(mask_at);
+	civ3::storage_t<uint32_t[5]> mask_storage{};
+	const Array<Field<uint32_t>, 5> mask = civ3::local_view<uint32_t[5]>(mask_storage);
 	const bool own_rules = self.loaded() && self.rules_kind() && self.default_rules_kind() == self.rules_kind();
 	const uint32_t words[] = {own_rules ? 0u : ~0u, 0, ~0u, ~0u, ~0u};
 	for (uint32_t k = 0; k < 5; ++k) mask[k] = words[k];
@@ -302,7 +308,8 @@ void scenario_write_temp(rc::Cpu& c, Scenario self, gaddr<const char> path) {
 
 void scenario_load_temp(rc::Cpu& c, Scenario self, gaddr<const char> path) {
 	constexpr uint32_t mask_at = 0x14;
-	const Array<Field<uint32_t>, 5> mask = Frame(c).local<uint32_t[5]>(mask_at);
+	civ3::storage_t<uint32_t[5]> mask_storage{};
+	const Array<Field<uint32_t>, 5> mask = civ3::local_view<uint32_t[5]>(mask_storage);
 	const uint32_t words[] = {~0u, 0, ~0u, ~0u, ~0u};
 	for (uint32_t k = 0; k < 5; ++k) mask[k] = words[k];
 	const gaddr<const char> from = path && Bytes(c, path).at<uint8_t>(0) ? path : gaddr<const char>(biq_in_name(c).get());

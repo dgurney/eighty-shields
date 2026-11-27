@@ -56,7 +56,8 @@ void diplomacy_form_load_art(rc::Cpu& c, DiplomacyForm self) {
 	// The pictures' surface, where the original's frame has it; the calls go
 	// below it.
 	constexpr uint32_t depth = 0x2dc;
-	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	const auto resolve = [&](gaddr<const char> name) {
 		return direct_at<paths::scenario_resolve>(c, depth, civ3::the_scenario(c), gaddr<const char>(name), true);
 	};

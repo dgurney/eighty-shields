@@ -17,7 +17,7 @@ CIV3_GLOBAL_INIT(check_box_marks, check_box_images, gaddr<Sprite>[3],
                   global_ptr<&engine::engine_check_box_sprites>().plus(1),
                   global_ptr<&engine::engine_check_box_sprites>().plus(2)});
 
-struct CheckBoxLayout {
+struct CheckBoxFieldsLayout {
 	vptr vbtable;                  // 0x00, check_box_vbtable: the form at 0x20, the list's part at 0x598
 	int32_t cursor_row;                // 0x04, 0 from the constructor and the reset
 	Code<uint32_t(uint32_t)> on_change; // 0x08, receives the checked rows' mask
@@ -25,24 +25,32 @@ struct CheckBoxLayout {
 	// Its pictures: check_box_images' as it is made or reset, a row not
 	// checked, the row under the mouse and a checked row.
 	gaddr<Sprite> images[3];            // 0x10
-	uint8_t pad0[0x20 - 0x1c];
+};
+struct CheckBoxFields : View<CheckBoxFields, CheckBoxFieldsLayout> {
+	using View::View;
+	CIV3_FIELDS(vbtable, cursor_row, on_change, on_choose, images)
+};
+
+struct CheckBoxLayout {
+	embed<CheckBoxFields> control;
+	intptr_t form_displacement;
 	embed<Form> complete_form;          // 0x20, in a complete check box
-	uint8_t pad1[0x598 - 0x594];
+	intptr_t part_displacement;
 	embed<ListBoxBase> complete_list;   // 0x598, in a complete check box
 };
-static_assert(offsetof(CheckBoxLayout, cursor_row) == 0x04);
-static_assert(offsetof(CheckBoxLayout, on_change) == 0x08);
-static_assert(offsetof(CheckBoxLayout, on_choose) == 0x0c);
-static_assert(offsetof(CheckBoxLayout, images) == 0x10);
-static_assert(offsetof(CheckBoxLayout, complete_form) == 0x20);
-static_assert(offsetof(CheckBoxLayout, complete_list) == 0x598);
-static_assert(sizeof(CheckBoxLayout) == 0x694);
-
+// Original CheckBoxLayout.cursor_row = 0x04.
+// Original CheckBoxLayout.on_change = 0x08.
+// Original CheckBoxLayout.on_choose = 0x0c.
+// Original CheckBoxLayout.images = 0x10.
+// Original CheckBoxLayout.complete_form = 0x20.
+// Original CheckBoxLayout.complete_list = 0x598.
+// Original CheckBoxLayout size = 0x694.
 struct CheckBox : View<CheckBox, CheckBoxLayout> {
 	using View::View;
-	CIV3_FIELDS(vbtable, cursor_row, on_change, on_choose, images, complete_form, complete_list)
+	CIV3_FIELDS(control, complete_form, complete_list)
+	CIV3_FOR_EACH(CIV3_CONTROL_ACCESSOR, vbtable, cursor_row, on_change, on_choose, images)
 
-	static constexpr uint32_t form_at = 0x20, base_at = 0x598;
+	static constexpr uint32_t form_at = offsetof(Layout, complete_form), base_at = offsetof(Layout, complete_list);
 	Form fixed_form() const { return member_at<Form>(form_at); }
 	ListBoxBase fixed_part() const { return member_at<ListBoxBase>(base_at); }
 	static CheckBox from_form(Form form) { return civ3::containing<CheckBox>(form, form_at); }

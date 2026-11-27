@@ -8,6 +8,7 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
+#include "civ3/engine/audio.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
@@ -25,20 +26,22 @@ CIV3_GLOBAL(the_colony_list, colony_list, IdList);
 CIV3_GLOBAL(the_airbase_list, airbase_list, IdList);
 CIV3_GLOBAL(the_radar_tower_list, radar_tower_list, IdList);
 
+CIV3_GLOBAL(interface_sounds, interface_sounds, civ3::embed<civ3::SoundProxy>[63]);
+
 // The player's bit in the masks by player, as `shl` takes the count: modulo 32.
 uint32_t bit(const Player& p) { return 1u << (static_cast<uint32_t>(p.id().get()) & 31); }
 
 // Its bit in the game's mask of the players that know the tech, which nothing
 // checks the index of.
-bool knows(const Cpu& c, const Player& p, int32_t tech) {
-	return static_cast<uint32_t>(civ3::the_game(c).per_tech_1()[static_cast<uint32_t>(tech)].get()) & bit(p);
+bool knows(const Cpu& c, uint32_t mask, int32_t tech) {
+	return static_cast<uint32_t>(civ3::the_game(c).per_tech_1()[static_cast<uint32_t>(tech)].get()) & mask;
 }
 
 // A great wonder is obsolete for a player that knows its obsolete_by tech,
 // which the tech count is never.
 bool obsolete(const Cpu& c, const Player& p, const civ3::biq::Building& b) {
 	const int32_t tech = b.obsolete_by();
-	return tech != -1 && tech != civ3::the_scenario(c).tech_count() && knows(c, p, tech);
+	return tech != -1 && tech != civ3::the_scenario(c).tech_count() && knows(c, bit(p), tech);
 }
 
 // The building's government is any, or the player's.
@@ -163,10 +166,22 @@ int32_t radar_towers_on_landmass(Cpu& c, Player p, int32_t landmass) {
 	return buildings_on(c, p, the_radar_tower_list(c), landmass);
 }
 
-bool has_tech(Cpu& c, Player p, int32_t tech) {
+static bool has_tech_for_mask(Cpu& c, int32_t tech, auto mask) {
 	if (tech == -1) return true;
 	if (tech == the_scenario(c).tech_count()) return false;
-	return knows(c, p, tech);
+	return knows(c, mask(), tech);
+}
+
+bool has_tech(Cpu& c, Player p, int32_t tech) {
+	return has_tech_for_mask(c, tech, [&] { return bit(p); });
+}
+
+bool viewer_has_tech(Cpu& c, int32_t viewer, int32_t tech) {
+	if (viewer != -1) return direct<has_tech>(c, player(c, static_cast<uint32_t>(viewer)), tech);
+	// ai_airdrop_value (0x0044b870) asks resource_visible_to for the holder
+	// of an empty tile. For player -1, has_tech (0x00561440) gets its bit
+	// from 0xa52e98 - 0x20e4 + 0x1c, interface_sounds[26] + 0x20.
+	return has_tech_for_mask(c, tech, [&] { return 1u << (interface_sounds(c)[26].properties()[5] & 31); });
 }
 
 // The tech count and the arrays are read once, before the loop.
@@ -175,7 +190,7 @@ bool knows_tech_with_flags(Cpu& c, Player p, uint32_t flags) {
 	const int32_t n = scenario.tech_count();
 	const Ptr<biq::Tech> all = scenario.techs();
 	for (int32_t i = 0; i < n; ++i) {
-		if ((all[static_cast<uint32_t>(i)].flags() & flags) == flags && knows(c, p, i)) return true;
+		if ((all[static_cast<uint32_t>(i)].flags() & flags) == flags && knows(c, bit(p), i)) return true;
 	}
 	return false;
 }

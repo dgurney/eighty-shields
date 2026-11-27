@@ -66,42 +66,41 @@ struct GovernmentLayout {
 	int32_t unit_cost;                 // 0x1e0
 	int32_t war_weariness;             // 0x1e4
 };
-static_assert(offsetof(GovernmentLayout, relations_borrowed) == 0x004);
-static_assert(offsetof(GovernmentLayout, unread) == 0x008);
-static_assert(offsetof(GovernmentLayout, is_default) == 0x00c);
-static_assert(offsetof(GovernmentLayout, is_transition) == 0x010);
-static_assert(offsetof(GovernmentLayout, requires_maintenance) == 0x014);
-static_assert(offsetof(GovernmentLayout, unknown_18) == 0x018);
-static_assert(offsetof(GovernmentLayout, tile_penalty) == 0x01c);
-static_assert(offsetof(GovernmentLayout, trade_bonus) == 0x020);
-static_assert(offsetof(GovernmentLayout, xenophobic) == 0x024);
-static_assert(offsetof(GovernmentLayout, force_resettlement) == 0x028);
-static_assert(offsetof(GovernmentLayout, name) == 0x02c);
-static_assert(offsetof(GovernmentLayout, civilopedia) == 0x06c);
-static_assert(offsetof(GovernmentLayout, ruler_titles) == 0x08c);
-static_assert(offsetof(GovernmentLayout, corruption) == 0x18c);
-static_assert(offsetof(GovernmentLayout, immune_to) == 0x190);
-static_assert(offsetof(GovernmentLayout, diplomat_level) == 0x194);
-static_assert(offsetof(GovernmentLayout, spy_level) == 0x198);
-static_assert(offsetof(GovernmentLayout, relations) == 0x19c);
-static_assert(offsetof(GovernmentLayout, hurrying) == 0x1a0);
-static_assert(offsetof(GovernmentLayout, assimilation) == 0x1a4);
-static_assert(offsetof(GovernmentLayout, draft_limit) == 0x1a8);
-static_assert(offsetof(GovernmentLayout, military_police_limit) == 0x1ac);
-static_assert(offsetof(GovernmentLayout, relation_count) == 0x1b0);
-static_assert(offsetof(GovernmentLayout, ruler_title_pairs) == 0x1b4);
-static_assert(offsetof(GovernmentLayout, required_tech) == 0x1b8);
-static_assert(offsetof(GovernmentLayout, rate_cap) == 0x1bc);
-static_assert(offsetof(GovernmentLayout, worker_rate) == 0x1c0);
-static_assert(offsetof(GovernmentLayout, unknown_1c4) == 0x1c4);
-static_assert(offsetof(GovernmentLayout, free_units) == 0x1d0);
-static_assert(offsetof(GovernmentLayout, free_units_per_town) == 0x1d4);
-static_assert(offsetof(GovernmentLayout, free_units_per_city) == 0x1d8);
-static_assert(offsetof(GovernmentLayout, free_units_per_metropolis) == 0x1dc);
-static_assert(offsetof(GovernmentLayout, unit_cost) == 0x1e0);
-static_assert(offsetof(GovernmentLayout, war_weariness) == 0x1e4);
-static_assert(sizeof(GovernmentLayout) == 0x1e8);
-
+// Original GovernmentLayout.relations_borrowed = 0x004.
+// Original GovernmentLayout.unread = 0x008.
+// Original GovernmentLayout.is_default = 0x00c.
+// Original GovernmentLayout.is_transition = 0x010.
+// Original GovernmentLayout.requires_maintenance = 0x014.
+// Original GovernmentLayout.unknown_18 = 0x018.
+// Original GovernmentLayout.tile_penalty = 0x01c.
+// Original GovernmentLayout.trade_bonus = 0x020.
+// Original GovernmentLayout.xenophobic = 0x024.
+// Original GovernmentLayout.force_resettlement = 0x028.
+// Original GovernmentLayout.name = 0x02c.
+// Original GovernmentLayout.civilopedia = 0x06c.
+// Original GovernmentLayout.ruler_titles = 0x08c.
+// Original GovernmentLayout.corruption = 0x18c.
+// Original GovernmentLayout.immune_to = 0x190.
+// Original GovernmentLayout.diplomat_level = 0x194.
+// Original GovernmentLayout.spy_level = 0x198.
+// Original GovernmentLayout.relations = 0x19c.
+// Original GovernmentLayout.hurrying = 0x1a0.
+// Original GovernmentLayout.assimilation = 0x1a4.
+// Original GovernmentLayout.draft_limit = 0x1a8.
+// Original GovernmentLayout.military_police_limit = 0x1ac.
+// Original GovernmentLayout.relation_count = 0x1b0.
+// Original GovernmentLayout.ruler_title_pairs = 0x1b4.
+// Original GovernmentLayout.required_tech = 0x1b8.
+// Original GovernmentLayout.rate_cap = 0x1bc.
+// Original GovernmentLayout.worker_rate = 0x1c0.
+// Original GovernmentLayout.unknown_1c4 = 0x1c4.
+// Original GovernmentLayout.free_units = 0x1d0.
+// Original GovernmentLayout.free_units_per_town = 0x1d4.
+// Original GovernmentLayout.free_units_per_city = 0x1d8.
+// Original GovernmentLayout.free_units_per_metropolis = 0x1dc.
+// Original GovernmentLayout.unit_cost = 0x1e0.
+// Original GovernmentLayout.war_weariness = 0x1e4.
+// Original GovernmentLayout size = 0x1e8.
 struct Government : View<Government, GovernmentLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("GOVT");

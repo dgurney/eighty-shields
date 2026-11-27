@@ -34,9 +34,9 @@ int32_t quotient(rc::Cpu& c, int32_t a, int32_t b, const char* fn) {
 	return a / b;
 }
 
-constexpr uint32_t form_at = 0x64, rect_depth = 0x10;
+constexpr uint32_t rect_depth = 0x10;
 
-ListBox box_of(const rc::Cpu&, Form form) { return civ3::containing<ListBox>(form, form_at); }
+ListBox box_of(const rc::Cpu&, Form form) { return ListBox::from_form(form); }
 civ3::Surface surface_of(ListBox b) { return b.window().surface(); }
 
 // The rows' cursor on row `at` (from the last for a negative one), as the
@@ -240,7 +240,8 @@ uint32_t civ3::ui::list_box_paint(rc::Cpu& c, Form self) {
 			civ3::direct<civ3::engine::form_clear>(c, form, p.background());
 		}
 	}
-	const civ3::UiRect rect = civ3::Frame(c).local<civ3::UiRect>(rect_depth);
+	civ3::storage_t<civ3::UiRect> rect_storage{};
+	const civ3::UiRect rect = civ3::local_view<civ3::UiRect>(rect_storage);
 	if (const civ3::JglSurface jgl(c, form.surface().jgl_surface()); jgl)
 		jgl.copy_bounds_at(c, rect_depth, rect.as<civ3::Clip>());
 	for (int32_t k = 0; k < p.unknown_b8(); ++k) {
@@ -277,6 +278,7 @@ CIV3_ADAPTER(list_box_paint, civ3::ui::list_box_paint);
 // the next row from the selected one whose text starts with it, in either
 // case. 1 for those keys, else 0.
 uint32_t civ3::ui::list_box_key_down(rc::Cpu& c, Form self, uint32_t key) {
+	uint32_t key_slot_storage = key;
 	const ListBox b = box_of(c, self);
 	const ListBoxBase p = b.base();
 	const NameList rows = p.rows();
@@ -335,7 +337,7 @@ uint32_t civ3::ui::list_box_key_down(rc::Cpu& c, Form self, uint32_t key) {
 	default: {
 		if (key - 0x60 <= 0xf && key != 0x6c) return 0;
 		const uint32_t ch = platform::input::virtual_key(c, key & 0xfff8ffffu, 2) & 0xffff;
-		civ3::Frame(c).arg<uint32_t>(0).set(ch);
+		civ3::local_view<uint32_t>(key_slot_storage).set(ch);
 		if (!(ch & 0xff)) return 0;
 		seek(rows, p.selected());
 		// The C runtime's tolower in the C locale, which the game never

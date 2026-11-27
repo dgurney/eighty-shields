@@ -4,7 +4,7 @@
 # nothing again.
 #
 #   cmake -DBASH=<bash or empty> -DSOURCE=<source dir> -DTEMPLATE=<.h.in>
-#         -DOUT=<header> -DEXE_MD5=<md5> -DJGL_MD5=<md5> -P BuildIdentity.cmake
+#         -DOUT=<header> -P BuildIdentity.cmake
 
 set(civ3_inputs_key "")
 set(inputs_error "no bash")
@@ -21,8 +21,6 @@ endif()
 if(NOT civ3_inputs_key MATCHES "^[0-9a-f]+$")
 	set(civ3_inputs_key "unknown")
 endif()
-set(exe_md5 "${EXE_MD5}")
-set(jgl_md5 "${JGL_MD5}")
 
 set(before "")
 if(EXISTS "${OUT}")

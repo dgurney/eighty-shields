@@ -140,8 +140,10 @@ namespace civ3::units {
 // where the original's frame has them; the calls go below them.
 Unit army_fighter(rc::Cpu& c, Unit u, int32_t damage, uint32_t attacking) {
 	if (!direct<has_ability>(c, u, UnitType::army)) return u;
-	const civ3::Local<int32_t> count_slot = civ3::Frame(c).local<int32_t>(0x14);
-	const civ3::Local<int32_t> walk_slot = civ3::Frame(c).local<int32_t>(0x24);
+	civ3::storage_t<int32_t> count_slot_storage{};
+	const civ3::Local<int32_t> count_slot = civ3::local_view<int32_t>(count_slot_storage);
+	civ3::storage_t<int32_t> walk_slot_storage{};
+	const civ3::Local<int32_t> walk_slot = civ3::local_view<int32_t>(walk_slot_storage);
 	constexpr uint32_t depth = 0x24;
 	const IdList units = the_unit_list(c);
 
@@ -201,7 +203,9 @@ Unit army_fighter(rc::Cpu& c, Unit u, int32_t damage, uint32_t attacking) {
 // The neighbour's offset is in locals 8 and 4 below the entry esp, where the
 // original's frame has them.
 bool retreat(rc::Cpu& c, Unit u, int32_t direction) {
-	const gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(8).ptr(), dy = civ3::Frame(c).local<int32_t>(4).ptr();
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	auto d = civ3::direct<civ3::map::neighbor_direction>(c, direction);
 	int32_t to_x = -1, to_y = -1, x = 0, y = 0;
 	bool found = false;

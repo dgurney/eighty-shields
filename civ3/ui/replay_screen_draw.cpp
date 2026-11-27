@@ -78,7 +78,7 @@ constexpr uint32_t popup_ms = 1000;
 
 gaddr<char> label(rc::Cpu& c, uint32_t depth, uint32_t offset) {
 	return direct_at<engine::text_buffer_check_ptr>(c, depth, the_text_buffer(c),
-		text_labels(c)[offset / sizeof(gaddr<const char>)].get());
+		text_labels(c)[offset / ::civ3::labels::original_pointer_size].get());
 }
 void append(rc::Cpu& c, gaddr<char> to, gaddr<const char> text) { Bytes(c, to).strcat(Bytes(c, text)); }
 void set_temp(rc::Cpu& c, uint32_t depth, uint32_t offset) {
@@ -186,7 +186,9 @@ void replay_screen_draw(rc::Cpu& c, B self) {
 	// The title's box and the progress bar's rest, locals at the
 	// original's places.
 	constexpr uint32_t depth = 0x30;
-	const UiRect title = civ3::Frame(c).local<UiRect>(0x20), rest = civ3::Frame(c).local<UiRect>(0x10);
+	civ3::storage_t<UiRect> rest_storage{};
+	civ3::storage_t<UiRect> title_storage{};
+	const UiRect title = civ3::local_view<UiRect>(title_storage), rest = civ3::local_view<UiRect>(rest_storage);
 	direct_at<engine::tooltip_hide>(c, depth);
 	draw_texts(c, depth, self, title);
 	draw_button(c, depth, self, B::back_pictures, B::back_rect, self.hovered() == B::back);
@@ -201,7 +203,9 @@ void replay_screen_draw(rc::Cpu& c, B self) {
 
 void replay_screen_popup_tick(rc::Cpu& c, B self) {
 	constexpr uint32_t depth = 0x30;
-	const UiRect title = civ3::Frame(c).local<UiRect>(0x20), rest = civ3::Frame(c).local<UiRect>(0x10);
+	civ3::storage_t<UiRect> rest_storage{};
+	civ3::storage_t<UiRect> title_storage{};
+	const UiRect title = civ3::local_view<UiRect>(title_storage), rest = civ3::local_view<UiRect>(rest_storage);
 	if (!self.popup_open()) return;
 	if (platform_at<platform::timer::milliseconds>(c, depth) - self.popup_at() <= popup_ms) return;
 	direct_at<engine::tooltip_hide>(c, depth);
@@ -234,7 +238,8 @@ void replay_screen_add_date(rc::Cpu& c, B self) {
 		self.events().lines() = 0;
 	}
 	const int32_t turn = ReplayTurn(c, self.turn().get().as<ReplayTurn>()).turn();
-	const Date date = make_date(c, depth, Frame(c).local<Date>(0x7c));
+	civ3::storage_t<Date> date_storage{};
+	const Date date = make_date(c, depth, civ3::local_view<Date>(date_storage));
 	direct_at<date::set_turn>(c, depth, date, turn);
 	direct_at<game::date_format>(c, depth, temp_str(c).ptr(), date);
 	direct_at<engine::dataio_destruct>(c, depth, date.io());
@@ -245,9 +250,12 @@ void replay_screen_show_entry(rc::Cpu& c, B self, ReplayEntry entry, int32_t tur
 	// places whose addresses go to map_minimap_place; the progress bar's
 	// rest after them.
 	constexpr uint32_t depth = 0x28;
-	const Frame frame(c);
-	Local<int32_t> px = frame.local<int32_t>(0x18), py = frame.local<int32_t>(0x14);
-	const UiRect rest = civ3::Frame(c).local<UiRect>(0x10);
+
+	civ3::storage_t<int32_t> py_storage{};
+	civ3::storage_t<int32_t> px_storage{};
+	Local<int32_t> px = civ3::local_view<int32_t>(px_storage), py = civ3::local_view<int32_t>(py_storage);
+	civ3::storage_t<UiRect> rest_storage{};
+	const UiRect rest = civ3::local_view<UiRect>(rest_storage);
 	int32_t left = (civ3::the_scenario(c).screen_width() - 0x400) / 2;
 	const int32_t top = (civ3::the_scenario(c).screen_height() - 0x300) / 2;
 	if (!direct_at<engine::window_shown>(c, depth, self.form().window())) return;
@@ -306,7 +314,8 @@ void replay_screen_list_entry(rc::Cpu& c, B self, ReplayEntry entry, int32_t tur
 	// The date, a local at the original's place below its exception
 	// registration, whose address goes to its methods.
 	constexpr uint32_t depth = 0x8c;
-	const Date date = make_date(c, depth, Frame(c).local<Date>(0x7c));
+	civ3::storage_t<Date> date_storage{};
+	const Date date = make_date(c, depth, civ3::local_view<Date>(date_storage));
 	civ3::temp_str(c).bytes()[0] = 0;
 	direct_at<engine::tooltip_hide>(c, depth);
 	const ListBox events = self.events();

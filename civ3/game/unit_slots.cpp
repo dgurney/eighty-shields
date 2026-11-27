@@ -134,7 +134,8 @@ void set_target(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 // The escorters' cursor is a local 4 below the entry esp.
 bool escorter_here(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 4;
-	const civ3::Local<int32_t> cursor = civ3::Frame(c).local<int32_t>(depth);
+	civ3::storage_t<int32_t> cursor_storage{};
+	const civ3::Local<int32_t> cursor = civ3::local_view<int32_t>(cursor_storage);
 	for (auto id = civ3::direct_at<civ3::units::next_escorter>(c, depth, u,
 		cursor.ptr(), true); id != -1;
 	     id = civ3::direct_at<civ3::units::next_escorter>(c, depth, u,
@@ -188,9 +189,11 @@ int32_t ai_target_value(rc::Cpu& c, Unit u, Unit target) {
 // entry esp for dy; the site's city, or 0 for a unit's site
 // (find_teleport_target), picks between two copies of the same loop.
 int32_t ai_site_value(rc::Cpu& c, Unit u, int32_t x, int32_t y, uint32_t) {
+	int32_t x_slot_storage = x;
 	constexpr uint32_t depth = 8;
-	const civ3::Local<int32_t> dx = civ3::Frame(c).arg<int32_t>(0);
-	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(depth);
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(x_slot_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	direct_at<map::tile_at>(c, depth, x, y).get_landmass_at(c, depth);
 	const bool land = type_of(c, u.type()).unit_class() == UnitType::land;
 	if (!civ3::direct_at<civ3::units::ai_can_drop_at>(c, depth, u, x, y,
@@ -224,9 +227,12 @@ int32_t ai_site_value(rc::Cpu& c, Unit u, int32_t x, int32_t y, uint32_t) {
 // 0x10 below the entry esp, dx and dy 8 and 4 below it.
 int32_t ai_tile_value(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0x10;
-	const civ3::Local<int32_t> next = civ3::Frame(c).local<int32_t>(0x10);
-	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(8);
-	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> next_storage{};
+	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	auto value = static_cast<int32_t>(u.ai_site_value(c, x, y, civ3::City::none(c)));
 	const Map map = the_map(c);
 	const Tile here = tile_there(c, depth, x, y);

@@ -255,6 +255,29 @@ CIV3_RULE_TEST("files", "dataio_read", "0x004fcbb0", test_dataio_read);
 
 // ------------------------------------------------------------ the DCL
 
+// The original loads, then writes back, the unnamed bytes in the 0x1d8
+// UNIT payload (unit_write, 0x005cd050). The fixture has the exact input
+// bytes for the recorded compression check. Only substitute those bytes
+// after checking the native writer zeroed them in every unit.
+void restore_fixture_unit_padding(Harness& h, const std::string& fixture, std::string& saved) {
+	const std::string header = "UNIT" + le32(0x1d8);
+	size_t cursor = 0;
+	size_t units = 0;
+	for (size_t pos; (pos = fixture.find(header, cursor)) != std::string::npos;) {
+		const size_t payload = pos + header.size();
+		cursor = payload + 0x1d8;
+		h.require(cursor <= fixture.size() && cursor <= saved.size() &&
+		          saved.compare(pos, header.size() + 4, fixture, pos, header.size() + 4) == 0,
+		          "UNIT header and id match the loaded fixture");
+		for (size_t i : {0x3e, 0x3f, 0x49, 0x4a, 0x4b, 0x1bd, 0x1be, 0x1bf, 0x1c9, 0x1ce, 0x1cf}) {
+			h.require(saved[payload + i] == 0, "UNIT file padding is zero");
+			saved[payload + i] = fixture[payload + i];
+		}
+		++units;
+	}
+	h.require(units == 128, "All 128 UNIT records in rome_multiplayer.SAV were checked");
+}
+
 // A saved game's compression (0x005f7540) and decompression (0x005f76c0)
 // of a text file of the install, and the CRC-32 the callbacks keep of
 // what they move (0x006488e0, from 0x005f74b0 and 0x005f7500).
@@ -299,14 +322,35 @@ void test_dcl(Harness& h) {
 		// The network game's GUID, which a save of one keeps.
 		const ScratchString out(ctx, game_packed), guid(ctx, "0123456789abcdef");
 		const uint32_t written = direct<save::save_game>(ctx, out.ptr(), true, guid.ptr().as<const uint8_t>());
-		const GameFile packed_game = read_file(ctx, game_packed);
+		// The original file is 60370 bytes. Its checked prefix ends at
+		// 56274, even when the size of the trailing RPLE records changes.
+		constexpr size_t checked_bytes = 60370 - 0x1000;
+		const GameFile actual = read_file(ctx, game_packed);
+		// Running the original save_game (0x00591bb0) with only the eleven
+		// UNIT padding bytes cleared in each of the fixture's 128 units
+		// gives this hash over the very same prefix of its DCL output.
+		h.require(actual.bytes.size() >= checked_bytes &&
+		          fnv1a(std::string_view(actual.bytes).substr(0, checked_bytes)) == 0x9a7a1884,
+		          "The saved file matches the original compressor on zero-padded units");
+		const std::string comparison = R"(Saves\RuleTest\rule-dcl-comparison.SAV)";
+		const ScratchString copy(ctx, comparison);
+		const ScratchView<TempFile> temp(ctx);
+		direct<save::temp_file_construct>(ctx, temp.view());
+		h.require(direct<save::decompress_file>(ctx, temp.view(), out.ptr(), copy.ptr()) == copy.ptr(),
+		          "The compressed game can be decompressed");
+		const GameFile fixture = read_file(ctx, R"(Saves\RuleTest\test.SAV)");
+		GameFile comparison_game = read_file(ctx, comparison);
+		restore_fixture_unit_padding(h, fixture.bytes, comparison_game.bytes);
+		h.require(write_file(ctx, comparison, comparison_game.bytes), "The comparison copy was written");
+		h.require(direct<save::compress_file>(ctx, temp.view(), copy.ptr(), nullptr) == 0,
+		          "The comparison copy was compressed");
+		direct<save::temp_file_destruct>(ctx, temp.view());
+		const GameFile packed_game = read_file(ctx, comparison);
+		remove_file(ctx, comparison);
 		remove_file(ctx, game_packed);
-		// The saved game's last records hold bytes that nothing sets, which
-		// the builds leave differently (the uncompressed saves differ only
-		// in their last 0xa00 bytes): their compressed bytes are left out.
-		h.require(packed_game.bytes.size() > 0x2000, "The saved game was compressed");
+		h.require(packed_game.bytes.size() >= checked_bytes, "The saved game contains the checked prefix");
 		h.check("save_game", "0x00591bb0", "compressed_custom_names", Record().add("written", written != 0)
-		        .hex("hash", fnv1a(std::string_view(packed_game.bytes).substr(0, packed_game.bytes.size() - 0x1000))));
+		        .hex("hash", fnv1a(std::string_view(packed_game.bytes).substr(0, checked_bytes))));
 	}
 	// The compressed file cut short inside its second block of input: the
 	// read past the cut ends the explosion.

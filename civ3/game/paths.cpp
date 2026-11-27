@@ -172,7 +172,8 @@ constexpr uint32_t depth = 0x104;
 } // namespace
 
 void civ3::paths::scenario_find_folder(rc::Cpu& c, Scenario scenario, gaddr<const char> path) {
-	const Bytes local = civ3::bytes_of(Frame(c).local<char[max_path]>(depth));
+	civ3::storage_t<char[max_path]> local_storage{};
+	const Bytes local = civ3::bytes_of(civ3::local_view<char[max_path]>(local_storage));
 	const uint32_t sum = file_adler32(c, path, depth);
 	const std::string name = text(Bytes(c, path));
 	const std::string base = name.substr(name.rfind('\\') + 1);

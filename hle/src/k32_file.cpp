@@ -81,7 +81,7 @@ HLE_API("kernel32", CreateFileA, 7) {
 	case 5: how = file::Disposition::truncate_existing; break;
 	default: set_last_error(ERROR_INVALID_PARAMETER); return INVALID_HANDLE_VALUE;
 	}
-	const file::Opened f = file::open(c, A(0), access, how);
+	const file::Opened f = file::open(cstr(A(0)), access, how);
 	if (f.error != Error::none) return fail(f.error, INVALID_HANDLE_VALUE);
 	const bool reopened = f.existed && (how == file::Disposition::create_always || how == file::Disposition::open_always);
 	set_last_error(reopened ? ERROR_ALREADY_EXISTS : ERROR_SUCCESS);
@@ -90,7 +90,7 @@ HLE_API("kernel32", CreateFileA, 7) {
 
 HLE_API("kernel32", ReadFile, 5) {
 	const uint32_t buf = A(1), n = A(2), out = A(3);
-	const file::Transfer t = file::read(c, A(0), buf, n);
+	const file::Transfer t = file::read(A(0), c.mem + buf, n);
 	wrnz32(out, t.bytes);
 	return t.error == Error::none ? 1 : fail(t.error, 0);
 }
@@ -104,7 +104,7 @@ HLE_API("kernel32", WriteFile, 5) {
 		wrnz32(out, n);
 		return 1;
 	}
-	const file::Transfer t = file::write(c, A(0), buf, n);
+	const file::Transfer t = file::write(A(0), c.mem + buf, n);
 	wrnz32(out, t.bytes);
 	return t.error == Error::none ? 1 : fail(t.error, 0);
 }
@@ -138,22 +138,22 @@ HLE_API("kernel32", FlushFileBuffers, 1) {
 }
 
 HLE_API("kernel32", DeleteFileA, 1) {
-	const Error e = file::remove(c, A(0));
+	const Error e = file::remove(cstr(A(0)));
 	return e == Error::none ? 1 : fail(e, 0);
 }
 
 HLE_API("kernel32", MoveFileA, 2) {
-	const Error e = file::rename(c, A(0), A(1));
+	const Error e = file::rename(cstr(A(0)), cstr(A(1)));
 	return e == Error::none ? 1 : fail(e, 0, ERROR_ALREADY_EXISTS);
 }
 
 HLE_API("kernel32", CreateDirectoryA, 2) {
-	const Error e = file::make_directory(c, A(0));
+	const Error e = file::make_directory(cstr(A(0)));
 	return e == Error::none ? 1 : fail(e, 0, ERROR_ALREADY_EXISTS);
 }
 
 HLE_API("kernel32", GetFileAttributesA, 1) {
-	const file::Attributes a = file::attributes(c, A(0));
+	const file::Attributes a = file::attributes(cstr(A(0)));
 	if (a.error != Error::none) return fail(a.error, 0xFFFFFFFF);
 	return file::windows_attributes(a.directory, a.read_only);
 }
@@ -169,7 +169,7 @@ HLE_API("kernel32", GetCurrentDirectoryA, 2) {
 }
 
 HLE_API("kernel32", SetCurrentDirectoryA, 1) {
-	if (!file::set_current_directory(c, A(0))) {
+	if (!file::set_current_directory(cstr(A(0)))) {
 		set_last_error(ERROR_PATH_NOT_FOUND);
 		return 0;
 	}
@@ -198,7 +198,7 @@ void fill_find_data(uint32_t p, const file::Entry& e) {
 } // namespace
 
 HLE_API("kernel32", FindFirstFileA, 2) {
-	const file::Found f = file::find_first(c, A(0));
+	const file::Found f = file::find_first(cstr(A(0)));
 	if (f.error != Error::none) return fail(f.error, INVALID_HANDLE_VALUE);
 	fill_find_data(A(1), f.entry);
 	return f.search;
@@ -290,7 +290,7 @@ HLE_API("kernel32", MapViewOfFile, 5) {
 	rc::vm_commit(a, size);
 	if (!m->file) written(a, size);
 	if (m->file) {
-		if (const Error e = file::read_at(c, m->file, off, a, size).error; e != Error::none) {
+		if (const Error e = file::read_at(m->file, off, c.mem + a, size).error; e != Error::none) {
 			rc::vm_release(a);
 			return fail(e, 0);
 		}
@@ -311,7 +311,7 @@ HLE_API("kernel32", UnmapViewOfFile, 1) {
 	}
 	Error e = Error::none;
 	if (v.writable && v.map->file)
-		e = file::write_at(c, v.map->file, v.offset, A(0), v.size).error;
+		e = file::write_at(v.map->file, v.offset, c.mem + A(0), v.size).error;
 	if (e != Error::none) {
 		RC_WARN("UnmapViewOfFile: writing a view back failed");
 		set_last_error(file::windows_error(e));

@@ -1,6 +1,7 @@
 // The popup that a network game shows while it waits for its players
 // (civ3/include/civ3/ui/mp_waiting.h).
 
+#include "platform/lifetime.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/native/frame_draw.h"
 #include "civ3/ui/front_end.h"
@@ -88,7 +89,8 @@ void mp_waiting_draw(rc::Cpu& c, MpWaiting self) {
 	// Whom it waits on is written to a line in the frame, where the
 	// original has it, as its address is passed on; the calls go below it.
 	constexpr uint32_t depth = 0x168;
-	const Text<0x104> line = Frame(c).local<char[0x104]>(0x154);
+	civ3::storage_t<char[0x104]> line_storage{};
+	const Text<0x104> line = civ3::local_view<char[0x104]>(line_storage);
 	const Surface surface = self.form().surface();
 	const engine::WindowSurface jgl_surface = surface.jgl_surface()->as<engine::WindowSurface>();
 	const Clip rect = jgl_surface ? jgl_surface.bounds_at(c, depth).as<Clip>() : Clip::none(c);
@@ -172,7 +174,7 @@ MpWaiting mp_waiting_delete_from_surface(rc::Cpu& c, Surface surface, int32_t fl
 
 int32_t mp_waiting_static_initialize(rc::Cpu& c) {
 	direct<mp_waiting_construct>(c, ::civ3::the_mp_waiting(c));
-	return civ3::direct<civ3::crt::atexit>(c, civ3::code_of<&civ3::ui::mp_waiting_static_destroy>());
+	return platform::lifetime::on_exit(&civ3::ui::mp_waiting_static_destroy);
 }
 
 void mp_waiting_static_destroy(rc::Cpu& c) { direct<mp_waiting_destruct>(c, ::civ3::the_mp_waiting(c)); }

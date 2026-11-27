@@ -30,9 +30,8 @@ namespace civ3 {
 // A host observer of the running game can name the same globals as a
 // hand-written call, which supplies its own (possibly tester-owned) memory.
 struct GlobalMemory {
-	uint8_t* mem;
-	explicit GlobalMemory(uint8_t* m) : mem(m) {}
-	GlobalMemory(const rc::Cpu& c) : mem(c.mem) {}
+	GlobalMemory() = default;
+	GlobalMemory(const rc::Cpu&) {}
 };
 
 namespace detail {
@@ -60,29 +59,36 @@ template <class T> using storage_t = typename detail::global_storage<T>::type;
 
 // A pointer to a mutable global's place, for initializing another global's
 // pointer field without guest memory.
-template <auto Accessor> auto global_ptr() { return Accessor(GlobalMemory(nullptr)).ptr(); }
+template <auto Accessor> auto global_ptr() { return Accessor(GlobalMemory{}).ptr(); }
 
 } // namespace civ3
 
-// `accessor(c)`, the global `name` of `ns`'s names as a T (override.h's
-// CIV3_GLOBAL and jgl_override.h's JGL_GLOBAL). Registers the global with
-// --check-literals so a non-zero writable global without an initial value fails.
-#define CIV3_GLOBAL_IN(ns, accessor, name, ...)                                                            \
-	inline ::civ3::global_t<__VA_ARGS__> accessor(::civ3::GlobalMemory m) {                                \
-		return ::civ3::detail::Backing::place<::civ3::global_t<__VA_ARGS__>>(m.mem, ::ns::globals::name);  \
-	}                                                                                                      \
-	inline const ::civ3::detail::GlobalCheck CIV3_CAT(civ3_global_check_, accessor) {                      \
-		#name, ::ns::globals::name, static_cast<uint32_t>(sizeof(::civ3::storage_t<__VA_ARGS__>))          \
+#define CIV3_GLOBAL_ACCESS(ns, accessor, name, ...) \
+	inline ::civ3::global_t<__VA_ARGS__> accessor(::civ3::GlobalMemory) { \
+		return ::civ3::detail::Backing::at_storage<::civ3::global_t<__VA_ARGS__>>(\
+			::civ3::detail::global_data<::ns::globals::name, ::civ3::storage_t<__VA_ARGS__>>()); \
 	}
+#define CIV3_GLOBAL_STORAGE(ns, name, ...) \
+	::ns::globals::name, &::civ3::detail::global_location<::ns::globals::name>, \
+	&::civ3::detail::variable<::ns::globals::name, ::civ3::storage_t<__VA_ARGS__>>, sizeof(::civ3::storage_t<__VA_ARGS__>)
 
-// As CIV3_GLOBAL_IN, with the global's initial image value registered for
-// --check-literals (override.h's CIV3_GLOBAL_INIT and jgl_override.h's
-// JGL_GLOBAL_INIT). On the guest build the value is only checked, not used:
-// the global still lives in guest memory.
-#define CIV3_GLOBAL_INIT_IN(ns, accessor, name, T, ...)                                                    \
-	inline ::civ3::global_t<T> accessor(::civ3::GlobalMemory m) {                                          \
-		return ::civ3::detail::Backing::place<::civ3::global_t<T>>(m.mem, ::ns::globals::name);            \
-	}                                                                                                      \
-	inline const ::civ3::Literal<::civ3::storage_t<T>> CIV3_CAT(civ3_global_init_, accessor) {             \
-		#name, ::ns::globals::name, {__VA_ARGS__}                                                          \
-	}
+#define CIV3_GLOBAL_IN(ns, accessor, name, ...) \
+	CIV3_GLOBAL_ACCESS(ns, accessor, name, __VA_ARGS__) \
+	inline const ::civ3::detail::GlobalDefinition CIV3_CAT(binding_, accessor){CIV3_GLOBAL_STORAGE(ns, name, __VA_ARGS__)}
+
+#define CIV3_GLOBAL_INIT_IN(ns, accessor, name, T, ...) \
+	CIV3_GLOBAL_ACCESS(ns, accessor, name, T) \
+	inline const ::civ3::detail::GlobalDefinition CIV3_CAT(binding_, accessor){CIV3_GLOBAL_STORAGE(ns, name, T), \
+		[](void* dst) { \
+			const struct { ::civ3::storage_t<T> value; } initial{__VA_ARGS__}; \
+			std::memcpy(dst, &initial.value, sizeof(initial.value)); \
+		}}
+
+#define CIV3_GLOBAL_MEMBER(name, owner, ...) \
+	inline const ::civ3::detail::GlobalDefinition CIV3_CAT(alias_, name){::civ3::globals::name, \
+		&::civ3::detail::global_location<::civ3::globals::name>, nullptr, 0, nullptr, \
+		[]() -> void* { return (__VA_ARGS__); }, ::civ3::globals::owner}
+
+#define CIV3_GLOBAL_ALIAS(name, owner, ...) CIV3_GLOBAL_MEMBER(name, owner, &(__VA_ARGS__))
+#define CIV3_GLOBAL_ELEMENT(name, owner, accessor, index) \
+	CIV3_GLOBAL_MEMBER(name, owner, ::civ3::detail::Backing::pointer(accessor(::civ3::GlobalMemory{})[index]))

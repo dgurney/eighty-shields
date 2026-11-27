@@ -230,9 +230,11 @@ CIV3_ADAPTER(surface_create, civ3::engine::surface_create);
 uint32_t civ3::engine::pcx_read(rc::Cpu& c, civ3::Surface s, gaddr<const char> path, Palette given, uint32_t first, uint32_t count, uint32_t flags) {
 	// The mapped file and the name, and the calls below them.
 	constexpr uint32_t depth = 0x124;
-	const civ3::Frame frame(c);
-	const MappedFile mapped = frame.local<MappedFile>(depth);
-	const gaddr<char> name = frame.local<char[0x110]>(0x110).ptr();
+
+	civ3::storage_t<MappedFile> mapped_storage{};
+	const MappedFile mapped = civ3::local_view<MappedFile>(mapped_storage);
+	civ3::storage_t<char[0x110]> name_storage{};
+	const gaddr<char> name = civ3::local_view<char[0x110]>(name_storage).ptr();
 	civ3::direct_at<civ3::engine::mapped_file_construct>(c, depth, mapped);
 	const uint32_t r = [&]() -> uint32_t {
 		if (!path) return Surface::bad_argument;

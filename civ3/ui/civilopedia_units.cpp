@@ -37,11 +37,13 @@ CivilopediaEntry civilopedia_unit_delete(rc::Cpu& c, CivilopediaEntry self, uint
 void civilopedia_unit_destruct(rc::Cpu& c, CivilopediaEntry self) { destruct(c, self, CIV3_VTABLE(civilopedia_unit_vtable)); }
 
 void civilopedia_unit_page(rc::Cpu& c, CivilopediaEntry self) {
+	uint8_t key_storage[0x104]{};
 	// The text reader and the second text's key, where the original's frame
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x288;
-	const TextReader reader = Frame(c).local<TextReader>(reader_at);
-	const gaddr<char> key = Frame(c).local<uint8_t>(0x268).ptr().as<char>();
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
+	const gaddr<char> key = civ3::local_view<uint8_t[0x104]>(key_storage).ptr().as<char>();
 	const Page page(c, depth);
 	const biq::UnitType t = unit_type(c, self.record());
 	record_at(self) = t.ptr();

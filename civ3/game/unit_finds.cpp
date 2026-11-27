@@ -272,8 +272,10 @@ int32_t hut_kind(rc::Cpu& c, Player p) {
 // lower).
 void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr<uint8_t> done, Unit u) {
 	constexpr uint32_t depth = 0x38;
-	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(0x20);
-	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(0x1c);
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	const Map map = the_map(c);
 	const auto again = [&] { kind = civ3::direct<civ3::players::hut_kind>(c,
 		p); };
@@ -287,9 +289,9 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 	};
 	const auto message = [&](const Message& m) {
 		if (m.value)
-			direct_prefix_at<ui::main_screen_hut_message, 1>(c, depth, m.screen, m.player, x, y, m.tribe, m.outcome, *m.value, 0);
+			direct_at<ui::main_screen_hut_message>(c, depth, m.screen, m.player, x, y, m.tribe, m.outcome, *m.value, 0);
 		else
-			direct_prefix_at<ui::main_screen_hut_message, 2>(c, depth, m.screen, m.player, x, y, m.tribe, m.outcome, 0, 0);
+			direct_at<ui::main_screen_hut_message>(c, depth, m.screen, m.player, x, y, m.tribe, m.outcome, 0, 0);
 		civ3::deref(c, done) = 1;
 	};
 	const int32_t landmass = static_cast<int16_t>(tile_there(c, depth, x, y).get_landmass_at(c, depth));
@@ -505,8 +507,9 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 
 // The flag of the outcome is the x argument's slot.
 void take_goody_hut(rc::Cpu& c, Player p, int32_t x, int32_t y, Unit u) {
+	civ3::storage_t<uint8_t> done_storage = static_cast<uint8_t>(x);
 	constexpr uint32_t depth = 0x14;
-	civ3::Local<uint8_t> done = civ3::Frame(c).arg<uint8_t>(0);
+	civ3::Local<uint8_t> done = civ3::local_view<uint8_t>(done_storage);
 	if (p.id() == 0) return;
 	tile_there(c, depth, x, y).clear_flags_at(c, depth, 0, hut_bit, -1, -1);
 	if (on_screen(c, depth, x, y) && screen_explored(c, depth, x, y))
@@ -753,7 +756,8 @@ void attack_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool bombard) {
 // esp; the calls are below a frame a dword shorter than the original's.
 uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) {
 	constexpr uint32_t depth = 0x38;
-	const civ3::Local<int32_t> next = civ3::Frame(c).local<int32_t>(0x20);
+	civ3::storage_t<int32_t> next_storage{};
+	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
 	const Game game = the_game(c);
 	// The player of a race, the whole of eax but in a flag's return, which
 	// takes its low byte.

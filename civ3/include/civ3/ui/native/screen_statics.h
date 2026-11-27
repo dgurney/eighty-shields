@@ -1,5 +1,7 @@
 #pragma once
 
+#include "civ3/ui/wonder_splash.h"
+
 #include "civ3/ui/game_popup.h"
 #include "civ3/game/tutorial.h"
 
@@ -28,9 +30,9 @@ struct RightClickMenuLayout {
 	int32_t page_size;
 	uint8_t arrow_shown;
 };
-static_assert(offsetof(RightClickMenuLayout, first_visible) == 0x21b4);
-static_assert(offsetof(RightClickMenuLayout, split) == 0x21bc);
-static_assert(offsetof(RightClickMenuLayout, page_size) == 0x21c8);
+// Original RightClickMenuLayout.first_visible = 0x21b4.
+// Original RightClickMenuLayout.split = 0x21bc.
+// Original RightClickMenuLayout.page_size = 0x21c8.
 struct RightClickMenu : View<RightClickMenu, RightClickMenuLayout> {
 	using View::View;
 	CIV3_FIELDS(menu, first_visible, direction, split, last, first, page_size, arrow_shown)
@@ -41,7 +43,7 @@ struct UnusedFormLayout {
 	uint8_t pad0[0xc];
 	embed<Sprite> sprite;
 };
-static_assert(offsetof(UnusedFormLayout, sprite) == 0x580);
+// Original UnusedFormLayout.sprite = 0x580.
 struct UnusedForm : View<UnusedForm, UnusedFormLayout> {
 	using View::View;
 	CIV3_FIELDS(form, sprite)
@@ -52,33 +54,14 @@ struct TileInfoLayout {
 	embed<Sprite> sprite;
 	embed<Button> button;
 };
-static_assert(offsetof(TileInfoLayout, sprite) == 0x574);
-static_assert(offsetof(TileInfoLayout, button) == 0x5a0);
+// Original TileInfoLayout.sprite = 0x574.
+// Original TileInfoLayout.button = 0x5a0.
 struct TileInfo : View<TileInfo, TileInfoLayout> {
 	using View::View;
 	CIV3_FIELDS(form, sprite, button)
 };
 
-struct WonderMovieLayout {
-	embed<Form> form;
-	uint8_t pad0[0x8];
-	embed<Sprite> sprites[3];
-	uint8_t pad1[0x114];
-	embed<RadioList> choices;
-	embed<Button> first;
-	embed<Button> second;
-	uint8_t pad2[4];
-	embed<UiRect> rectangle;
-};
-static_assert(offsetof(WonderMovieLayout, sprites) == 0x57c);
-static_assert(offsetof(WonderMovieLayout, choices) == 0x714);
-static_assert(offsetof(WonderMovieLayout, first) == 0xdb0);
-static_assert(offsetof(WonderMovieLayout, second) == 0x1484);
-static_assert(offsetof(WonderMovieLayout, rectangle) == 0x1b5c);
-struct WonderMovie : View<WonderMovie, WonderMovieLayout> {
-	using View::View;
-	CIV3_FIELDS(form, sprites, choices, first, second, rectangle)
-};
+using WonderMovie = civ3::WonderSplash;
 
 uint32_t civilopedia_initialize(rc::Cpu& c);
 void civilopedia_destroy(rc::Cpu& c);

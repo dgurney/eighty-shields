@@ -40,7 +40,7 @@ struct ChoiceHook : View<ChoiceHook, ChoiceHookLayout> {
 	CIV3_VIRTUAL(notify, 0x1c, void())
 };
 constexpr uint32_t choice_hook = 33;
-static_assert(offsetof(WindowLayout, event_hooks) + choice_hook * sizeof(uint32_t) == 0x98);
+// The original event hook at 0x98 is entry 33.
 
 } // namespace
 

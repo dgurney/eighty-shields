@@ -48,7 +48,7 @@ void message_log_add(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t x
 	self.message_x()[0] = x;
 	const uint32_t slot = u32(self.next_message());
 	self.message_y()[0] = y;
-	civ3::platform_at<platform::cp1252::copy_bounded>(c, depth, self.messages()[slot].ptr(), text, 0x100);
+	platform::cp1252::copy_bounded(civ3::host_buffer(c, self.messages()[slot].ptr()), civ3::host_text(c, text), 0x100);
 	self.message_from()[u32(self.next_message())] = static_cast<int32_t>(0x80007fffu);
 	self.message_time()[u32(self.next_message())] = civ3::platform_at<platform::timer::milliseconds>(c, depth);
 	self.next_message() += 1;
@@ -101,7 +101,8 @@ void message_log_progress(rc::Cpu& c, MainGui self, uint32_t step, gaddr<const c
 // in `font` (every caller passes none).
 void message_log_begin_progress(rc::Cpu& c, MainGui self, uint32_t steps, int32_t where, DrawingFont font) {
 	constexpr uint32_t depth = 0x18;
-	const UiRect box = Frame(c).local<UiRect>(0x10);
+	civ3::storage_t<UiRect> box_storage{};
+	const UiRect box = civ3::local_view<UiRect>(box_storage);
 	const auto at = [&](uint32_t k) { return int32_t{self.boxes()[1][k]}; };
 	const auto put = [&](int32_t left, int32_t top, int32_t right, int32_t bottom) {
 		box.left() = left;

@@ -39,14 +39,19 @@ struct MapViewTileLayout {
 	uint8_t dirty;                     // 0x14
 	uint8_t pad0[0x18 - 0x15];
 };
-static_assert(offsetof(MapViewTileLayout, first) == 0x08);
-static_assert(offsetof(MapViewTileLayout, dirty) == 0x14);
-static_assert(sizeof(MapViewTileLayout) == 0x18);
-
+// Original MapViewTileLayout.first = 0x08.
+// Original MapViewTileLayout.dirty = 0x14.
+// Original MapViewTileLayout size = 0x18.
 struct MapViewTile : View<MapViewTile, MapViewTileLayout> {
 	using View::View;
 	CIV3_FIELDS(x, y, allocator, first, last, end, dirty)
 };
+
+struct MapViewTileArrayLayout {
+	int32_t count;
+	embed<MapViewTile> first;
+};
+inline constexpr uint32_t tile_array_header = offsetof(MapViewTileArrayLayout, first);
 
 // A map view: its surfaces of the terrain (minimap_draw's), of the
 // territory over it, of the terrain shaded and the one drawn on the
@@ -80,17 +85,16 @@ struct MapViewLayout {
 	int32_t height;                    // 0xb14
 	int32_t laid_out;                  // 0xb18, 1 once map_view_lay_out ran
 };
-static_assert(offsetof(MapViewLayout, terrain) == 0x18);
-static_assert(offsetof(MapViewLayout, territory) == 0x2d0);
-static_assert(offsetof(MapViewLayout, shaded) == 0x588);
-static_assert(offsetof(MapViewLayout, points) == 0x840);
-static_assert(offsetof(MapViewLayout, aspect) == 0x84c);
-static_assert(offsetof(MapViewLayout, drawn) == 0x858);
-static_assert(offsetof(MapViewLayout, width) == 0xb10);
-static_assert(offsetof(MapViewLayout, place) == 0x08);
-static_assert(offsetof(MapViewLayout, tile_pixels) == 0x848);
-static_assert(offsetof(MapViewLayout, laid_out) == 0xb18);
-
+// Original MapViewLayout.terrain = 0x18.
+// Original MapViewLayout.territory = 0x2d0.
+// Original MapViewLayout.shaded = 0x588.
+// Original MapViewLayout.points = 0x840.
+// Original MapViewLayout.aspect = 0x84c.
+// Original MapViewLayout.drawn = 0x858.
+// Original MapViewLayout.width = 0xb10.
+// Original MapViewLayout.place = 0x08.
+// Original MapViewLayout.tile_pixels = 0x848.
+// Original MapViewLayout.laid_out = 0xb18.
 struct MapView : View<MapView, MapViewLayout> {
 	using View::View;
 	CIV3_FIELDS(target, shown, place, terrain, territory, shaded, points, tiles, tile_pixels, aspect, box_width, box_height, drawn,

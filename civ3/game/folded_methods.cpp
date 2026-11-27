@@ -10,6 +10,7 @@
 #include "civ3/engine/animation.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/biq/civilization.h"
+#include "civ3/game/map.h"
 
 // The empty bodies leave eax as they find it.
 void civ3::game::method_noop_1(rc::Cpu&, civ3::Word) { return; }
@@ -40,29 +41,6 @@ CIV3_ADAPTER(method_one_second, civ3::game::method_one_second);
 uint32_t civ3::game::method_one_2(rc::Cpu& c, civ3::Word, civ3::Word) { (void)c; return 1; }
 CIV3_ADAPTER(method_one_2, civ3::game::method_one_2);
 namespace civ3::game {
-namespace {
-
-struct FoldedWordsLayout {
-	uint32_t first_word;
-	uint32_t second_word;
-	uint32_t third_word;
-	uint8_t unused[0x3c];
-	uint32_t word_48;
-	uint32_t word_4c;
-};
-static_assert(offsetof(FoldedWordsLayout, second_word) == 4);
-static_assert(offsetof(FoldedWordsLayout, third_word) == 8);
-static_assert(offsetof(FoldedWordsLayout, word_48) == 0x48);
-static_assert(offsetof(FoldedWordsLayout, word_4c) == 0x4c);
-
-// These bodies are shared across unrelated receivers, including animation INI
-// paths and tiles, so their argument guarantees only the named word position.
-struct FoldedWords : View<FoldedWords, FoldedWordsLayout> {
-	using View::View;
-	CIV3_FIELDS(second_word, third_word, word_48, word_4c)
-};
-
-} // namespace
 
 uint32_t method_first_argument(rc::Cpu&, uint32_t argument) { return argument; }
 gaddr<void> method_this(rc::Cpu&, gaddr<void> self) { return self; }
@@ -70,12 +48,15 @@ gaddr<void> method_this(rc::Cpu&, gaddr<void> self) { return self; }
 // The form is recovered from its embedded surface.
 Form method_this_from_surface(rc::Cpu&, Surface self) { return Form::from_surface(self); }
 
-uint32_t method_dword_at_4(rc::Cpu& c, gaddr<void> self) { return FoldedWords(c, self.as<FoldedWords>()).second_word(); }
-uint32_t method_dword_at_8(rc::Cpu& c, gaddr<void> self) { return FoldedWords(c, self.as<FoldedWords>()).third_word(); }
-// These entries serve sound-list slots and direct calls for bombard
-// strength and range in city production (0x00431735 and 0x004317dd).
-uint32_t method_dword_at_0x48(rc::Cpu& c, gaddr<void> self) { return FoldedWords(c, self.as<FoldedWords>()).word_48(); }
-uint32_t method_dword_at_0x4c(rc::Cpu& c, gaddr<void> self) { return FoldedWords(c, self.as<FoldedWords>()).word_4c(); }
+gaddr<int8_t> method_dword_at_4(rc::Cpu&, AnimationInfo self) { return self.path().get(); }
+Word method_dword_at_8(rc::Cpu& c, gaddr<void> self) {
+	const Tile tile(c, self.as<Tile>());
+	if (tile.vtable() == CIV3_VTABLE(tile_vtable) || tile.vtable() == CIV3_VTABLE(tile_base_vtable))
+		return tile.resource().get();
+	return AnimationInfo(c, self.as<AnimationInfo>()).palette().get();
+}
+gaddr<SoundProxy> method_dword_at_0x48(rc::Cpu&, SoundProxy self) { return self.previous().get(); }
+gaddr<SoundProxy> method_dword_at_0x4c(rc::Cpu&, SoundProxy self) { return self.next().get(); }
 gaddr<const char> method_address_of_0x74(rc::Cpu&, biq::Civilization self) { return self.adjective().ptr(); }
 
 uint32_t method_dword_at_0x20_1(rc::Cpu&, AnimationInfo self, uint32_t) { return self.unknown_20(); }
@@ -91,7 +72,7 @@ uint32_t surface_slot_release(rc::Cpu& c, Surface self) { return direct<engine::
 
 uint32_t form_slot_present(rc::Cpu& c, Form self) {
 	direct<engine::window_present>(c, self, 0);
-	return previous_result(c);
+	return 0u;
 }
 
 } // namespace civ3::game

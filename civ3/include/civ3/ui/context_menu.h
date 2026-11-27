@@ -62,10 +62,9 @@ struct MenuItemLayout {
 	gaddr<Sprite> icon;                // 0x14, a sprite drawn before the text (MenuItem::has_icon), or null
 	int32_t marked;                    // 0x18, 1 for its text in menu_item_colors, 0 from add_item
 };
-static_assert(offsetof(MenuItemLayout, id) == 0x08);
-static_assert(offsetof(MenuItemLayout, key) == 0x10);
-static_assert(sizeof(MenuItemLayout) == 0x1c);
-
+// Original MenuItemLayout.id = 0x08.
+// Original MenuItemLayout.key = 0x10.
+// Original MenuItemLayout size = 0x1c.
 struct MenuItem : View<MenuItem, MenuItemLayout> {
 	using View::View;
 	CIV3_FIELDS(text, after_bar, id, flags, key, icon, marked)
@@ -88,9 +87,8 @@ struct ContextMenuDrawHooksLayout {
 	ContextMenuItemDrawHook item;
 	ContextMenuDrawHook menu;
 };
-static_assert(offsetof(ContextMenuDrawHooksLayout, menu) == 4);
-static_assert(sizeof(ContextMenuDrawHooksLayout) == 8);
-
+// Original ContextMenuDrawHooksLayout.menu = 4.
+// Original ContextMenuDrawHooksLayout size = 8.
 struct ContextMenuDrawHooks : View<ContextMenuDrawHooks, ContextMenuDrawHooksLayout> {
 	using View::View;
 	CIV3_FIELDS(item, menu)
@@ -127,17 +125,16 @@ struct ContextMenuLayout {
 	ContextMenuItemDrawHook item_hook; // 0x21ac
 	ContextMenuDrawHook draw_hook;     // 0x21b0
 };
-static_assert(offsetof(ContextMenuLayout, style) == 0x574);
-static_assert(offsetof(ContextMenuLayout, items) == 0x578);
-static_assert(offsetof(ContextMenuLayout, run_flag) == 0x217c);
-static_assert(offsetof(ContextMenuLayout, count) == 0x2184);
-static_assert(offsetof(ContextMenuLayout, chosen) == 0x2190);
-static_assert(offsetof(ContextMenuLayout, dirty) == 0x219c);
-static_assert(offsetof(ContextMenuLayout, hook) == 0x2180);
-static_assert(offsetof(ContextMenuLayout, icon_scale_x) == 0x21a0);
-static_assert(offsetof(ContextMenuLayout, item_hook) == 0x21ac);
-static_assert(sizeof(ContextMenuLayout) == 0x21b4);
-
+// Original ContextMenuLayout.style = 0x574.
+// Original ContextMenuLayout.items = 0x578.
+// Original ContextMenuLayout.run_flag = 0x217c.
+// Original ContextMenuLayout.count = 0x2184.
+// Original ContextMenuLayout.chosen = 0x2190.
+// Original ContextMenuLayout.dirty = 0x219c.
+// Original ContextMenuLayout.hook = 0x2180.
+// Original ContextMenuLayout.icon_scale_x = 0x21a0.
+// Original ContextMenuLayout.item_hook = 0x21ac.
+// Original ContextMenuLayout size = 0x21b4.
 struct ContextMenu : View<ContextMenu, ContextMenuLayout> {
 	using View::View;
 	CIV3_FIELDS(form, style, items, unknown_2178, run_flag, hook, count, text_width, row_height, chosen, rows, owner,

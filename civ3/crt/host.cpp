@@ -25,13 +25,8 @@ uint32_t civ3::crt::_unlock(rc::Cpu&, uint32_t index) {
 	return 0;
 }
 
-int32_t civ3::crt::atexit(rc::Cpu&, Code<void()> callback) {
-	return platform::lifetime::on_exit(civ3::to_platform(callback));
-}
-
 void civ3::crt::exit(rc::Cpu&, uint32_t status) { platform::lifetime::exit(status); }
 
-CIV3_ADAPTER(atexit, civ3::crt::atexit);
 CIV3_ADAPTER(exit, civ3::crt::exit);
 CIV3_ADAPTER(_lock, civ3::crt::_lock);
 CIV3_ADAPTER(_unlock, civ3::crt::_unlock);

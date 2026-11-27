@@ -41,7 +41,7 @@ using ui::Inline;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 constexpr uint32_t none = 0xffffffffu;
-constexpr uint32_t depth = 0x272c, popup_at = 0x26c0, message_at = 0x2700;
+constexpr uint32_t depth = 0x272c;
 
 
 // How the function's end inlines the game popup's destructor
@@ -112,11 +112,6 @@ struct Shower {
 		const int32_t kind = static_cast<int32_t>(direct_at<biq::building::civilopedia_kind>(c, depth, u32(b)));
 		return direct_at<ui::civilopedia_link>(c, depth, screens::civilopedia(c), b, kind);
 	}
-	template <class M> M message(MessageKind kind) {
-		const M m = Frame(c).local<M>(message_at);
-		direct_at<message_make>(c, depth, m.head(), kind, u32(sizeof(typename M::Layout)), 0u, int32_t{to_all});
-		return m;
-	}
 	// Sent through mp_send_to_all of the network object, or with its test
 	// inlined.
 	void send(MessageHead m) { direct_at<send_message_to_all>(c, depth, the_mp_object(c), m); }
@@ -170,7 +165,7 @@ struct FourMessage : View<FourMessage, FourMessageLayout> {
 void Shower::show_espionage() {
 	direct_at<ui::popup_form_set_text>(c, depth, form(), civ3::script_path(c).ptr().as<const char>(),
 	                                   ::civ3::source_literals::str_writing.ptr().as<const char>(), -1, nullptr, 0u, nullptr);
-	if (show() == 0) direct_at<ui::espionage_screen_open>(c, depth, screens::espionage_screen(c).as<ui::EspionageState>(), -1);
+	if (show() == 0) direct_at<ui::espionage_screen_open>(c, depth, screens::espionage_screen(c), -1);
 }
 
 void Shower::show_change_government() {
@@ -189,7 +184,8 @@ void Shower::show_change_government() {
 	if (!offered) return;
 	const int32_t chosen = show();
 	if (chosen < 0) return;
-	const TwoMessage m = message<TwoMessage>(MessageKind::government);
+	TwoMessage::Layout storage{};
+	const TwoMessage m = make_message<TwoMessage>(c, storage, MessageKind::government);
 	m.first() = screen_player(c);
 	m.second() = chosen;
 	direct_at<send_message_to_all>(c, depth, self, m.head());
@@ -253,7 +249,8 @@ void Shower::show_new_governments() {
 			                                uint8_t{1});
 		} else if (answer == 1) {
 			const int32_t screen = screen_player(c);
-			const OneMessage m = message<OneMessage>(MessageKind::start_revolution);
+			OneMessage::Layout storage{};
+			const OneMessage m = make_message<OneMessage>(c, storage, MessageKind::start_revolution);
 			m.value() = screen;
 			send(m.head());
 		}
@@ -284,7 +281,8 @@ void Shower::show_disorder() {
 	switch (show()) {
 	case 1: {
 		const int32_t id = city.id();
-		const OneMessage m = message<OneMessage>(MessageKind::city_restore_order);
+		OneMessage::Layout storage{};
+		const OneMessage m = make_message<OneMessage>(c, storage, MessageKind::city_restore_order);
 		m.value() = id;
 		send(m.head());
 		break;
@@ -312,7 +310,8 @@ void Shower::show_population_limit() {
 		if (direct_at<cities::confirm_production_switch>(c, depth, city, order_building, building)) {
 			const uint8_t owner = city.owner();
 			const int32_t id = city.id();
-			const FourMessage m = message<FourMessage>(MessageKind::production);
+			FourMessage::Layout storage{};
+			const FourMessage m = make_message<FourMessage>(c, storage, MessageKind::production);
 			m.values()[0] = owner;
 			m.values()[3] = 1;
 			m.values()[1] = building;
@@ -321,7 +320,8 @@ void Shower::show_population_limit() {
 		}
 		break;
 	case 1: {
-		const FourMessage m = message<FourMessage>(MessageKind::queue_add);
+		FourMessage::Layout storage{};
+		const FourMessage m = make_message<FourMessage>(c, storage, MessageKind::queue_add);
 		m.values()[0] = city.id();
 		m.values()[3] = 1;
 		m.values()[2] = building;
@@ -362,7 +362,8 @@ void Shower::show_convert_city(bool wonder, City city) {
 	text(wonder ? ::civ3::source_literals::str_we_convert_city_with_wonder.ptr() : ::civ3::source_literals::str_we_convert_city.ptr());
 	if (show() == 1) {
 		const int32_t relation = player(c, u32(to)).relations()[u32(from)][u32(converted_relation)];
-		const FourMessage m = message<FourMessage>(MessageKind::relation);
+		FourMessage::Layout storage{};
+		const FourMessage m = make_message<FourMessage>(c, storage, MessageKind::relation);
 		m.values()[0] = to;
 		m.values()[1] = from;
 		m.values()[2] = converted_relation;
@@ -370,7 +371,8 @@ void Shower::show_convert_city(bool wonder, City city) {
 		send_inlined(m.head());
 	} else {
 		const int32_t id = city.id(), screen = screen_player(c);
-		const TwoMessage m = message<TwoMessage>(MessageKind::capture_city);
+		TwoMessage::Layout storage{};
+		const TwoMessage m = make_message<TwoMessage>(c, storage, MessageKind::capture_city);
 		m.first() = screen;
 		m.second() = id;
 		send_inlined(m.head());
@@ -387,7 +389,8 @@ void show_deferred_popup(rc::Cpu& c, MpObject self) {
 		self.deferred_popup() = 0;
 		return;
 	}
-	const GamePopup popup = Frame(c).local<GamePopup>(popup_at);
+	civ3::storage_t<GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
 	ui::construct_game_popup(c, depth, popup);
 	Shower s{c, self, popup};
 	const uint32_t kinds = self.deferred_popup();

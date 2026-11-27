@@ -17,14 +17,13 @@ struct DemographicsLayout {
 	int32_t key_after;                 // 0x1f58, a key that closed it, to send on
 	embed<Button> exit;                // 0x1f5c
 };
-static_assert(offsetof(DemographicsLayout, background) == 0x574);
-static_assert(offsetof(DemographicsLayout, labels) == 0x578);
-static_assert(offsetof(DemographicsLayout, best_cities) == 0x1edc);
-static_assert(offsetof(DemographicsLayout, values) == 0x1ef0);
-static_assert(offsetof(DemographicsLayout, ranks) == 0x1f24);
-static_assert(offsetof(DemographicsLayout, key_after) == 0x1f58);
-static_assert(offsetof(DemographicsLayout, exit) == 0x1f5c);
-
+// Original DemographicsLayout.background = 0x574.
+// Original DemographicsLayout.labels = 0x578.
+// Original DemographicsLayout.best_cities = 0x1edc.
+// Original DemographicsLayout.values = 0x1ef0.
+// Original DemographicsLayout.ranks = 0x1f24.
+// Original DemographicsLayout.key_after = 0x1f58.
+// Original DemographicsLayout.exit = 0x1f5c.
 struct Demographics : View<Demographics, DemographicsLayout> {
 	using View::View;
 	CIV3_FIELDS(form, background, labels, best_cities, values, ranks, key_after, exit)

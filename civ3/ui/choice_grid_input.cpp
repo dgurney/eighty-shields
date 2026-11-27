@@ -40,7 +40,8 @@ uint32_t redraw_selection(rc::Cpu& c, ChoiceGrid grid, uint32_t old) {
 // A press's callback (at `hook`), given the id, where the press is on a
 // picture.
 uint32_t press(rc::Cpu& c, ChoiceGrid grid, int32_t x, int32_t y, uint32_t handler) {
-	const civ3::Local<uint32_t> id_slot = civ3::Frame(c).arg<uint32_t>(1);
+	civ3::storage_t<uint32_t> id_slot_storage = static_cast<uint32_t>(x);
+	const civ3::Local<uint32_t> id_slot = civ3::local_view<uint32_t>(id_slot_storage);
 	const int32_t at = picture_at(c, grid, x, y, id_slot);
 	if (at == -1) return static_cast<uint32_t>(at);
 	const civ3::Code<uint32_t(uint32_t)> on_press = grid.press_handlers()[handler];
@@ -75,9 +76,10 @@ CIV3_ADAPTER(choice_grid_paint, civ3::ui::choice_grid_paint);
 // The left press (slot 0x74, x, y): on a picture, its callback (+0xbc)
 // given its id, and the picture selected.
 uint32_t civ3::ui::choice_grid_select_at(rc::Cpu& c, Form input, int32_t x, int32_t y) {
+	civ3::storage_t<uint32_t> id_slot_storage = static_cast<uint32_t>(y);
 	const ChoiceGrid grid = grid_of(c, input);
-	const civ3::Frame frame(c);
-	const civ3::Local<uint32_t> id_slot = frame.arg<uint32_t>(1);
+
+	const civ3::Local<uint32_t> id_slot = civ3::local_view<uint32_t>(id_slot_storage);
 	const int32_t at = picture_at(c, grid, x, y, id_slot);
 	if (at == -1) return static_cast<uint32_t>(at);
 	const uint32_t id = id_slot.get();
@@ -182,7 +184,7 @@ uint32_t civ3::ui::choice_grid_refresh(rc::Cpu& c, Form input, uint32_t) {
 CIV3_ADAPTER(choice_grid_refresh, civ3::ui::choice_grid_refresh);
 
 // The no-op of two arguments that many classes' vtables share.
-uint32_t civ3::ui::engine_noop_2(rc::Cpu& c, gaddr<const void>, uint32_t, uint32_t) { return civ3::previous_result(c); }
+uint32_t civ3::ui::engine_noop_2(rc::Cpu&, gaddr<const void>, uint32_t, uint32_t) { return 0u; }
 CIV3_ADAPTER(engine_noop_2, civ3::ui::engine_noop_2);
 
 // The thunks of the grid's vtables: the form's, `this` less the vtordisp

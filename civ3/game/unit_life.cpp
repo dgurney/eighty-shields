@@ -322,7 +322,8 @@ int32_t sacrifice_culture(rc::Cpu& c, Unit u) {
 // 0x128 deep before the first that the city's tile passes, 0x130 after.
 bool sacrifice(rc::Cpu& c, Unit u) {
 	constexpr uint32_t outer = 0x128, depth = 0x130;
-	const civ3::Text<260> name = civ3::Frame(c).local<char[260]>(0x104);
+	civ3::storage_t<char[260]> name_storage{};
+	const civ3::Text<260> name = civ3::local_view<char[260]>(name_storage);
 	if (u.owner() == 0 || has(c, outer, u, UnitType::flag_unit) || hp_left(c, outer, u) == 0) return false;
 	if (!direct_at<players::knows_tech_with_flags>(c, outer, player_of(c, u.owner()), sacrifice_tech)) return false;
 	if (civ3::player(c, u.owner()).race() == u.race()) return false;
@@ -750,7 +751,8 @@ void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_airc
 // and the 0 the resize grows by, are a local 4 below the entry esp.
 void leave_group(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 4;
-	civ3::Local<int32_t> local = civ3::Frame(c).local<int32_t>(depth);
+	civ3::storage_t<int32_t> local_storage{};
+	civ3::Local<int32_t> local = civ3::local_view<int32_t>(local_storage);
 	const UnitEscorters e = u.escorters();
 	const civ3::biq::IntVector ids = e.ids();
 	const auto size = [&] { return civ3::direct_at<civ3::int_vector::size>(c, depth, ids); };

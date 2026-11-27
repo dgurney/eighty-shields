@@ -395,7 +395,8 @@ void civ3::ui::choice_grid_draw_item(rc::Cpu& c, ChoiceGrid self, int32_t at) {
 	if (!seek(rows, at)) return;
 	part = self.part();
 	// The caption's rectangle, a local whose address the text draw takes.
-	const civ3::UiRect rect = civ3::Frame(c).local<civ3::UiRect>(0x10);
+	civ3::storage_t<civ3::UiRect> rect_storage{};
+	const civ3::UiRect rect = civ3::local_view<civ3::UiRect>(rect_storage);
 	rect.left() = x + self.cell_width().get() + 4;
 	rect.top() = y;
 	rect.right() = part.column_width().get() + x;

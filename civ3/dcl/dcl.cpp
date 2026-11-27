@@ -344,7 +344,8 @@ uint32_t find_rep(const ImplodeWork& w, uint32_t input) {
 }
 
 void flush_buf(rc::Cpu& c, const ImplodeWork& w, uint32_t entry) {
-	const Local<uint32_t> count = Frame(c).local<uint32_t>(entry + 4);
+	civ3::storage_t<uint32_t> count_storage{};
+	const Local<uint32_t> count = civ3::local_view<uint32_t>(count_storage);
 	count.set(0x800);
 	w.write_buf().at(c, entry + 8 + 12, w.out_buf().ptr().as<const uint8_t>(), count.ptr().as<const uint32_t>(),
 	                 w.param().get());
@@ -393,7 +394,8 @@ void output_end(rc::Cpu& c, const ImplodeWork& w) {
 }
 
 void write_cmp_data(rc::Cpu& c, const ImplodeWork& w) {
-	const Local<uint32_t> to_read = Frame(c).local<uint32_t>(compress_entry + 8);
+	civ3::storage_t<uint32_t> to_read_storage{};
+	const Local<uint32_t> to_read = civ3::local_view<uint32_t>(to_read_storage);
 	uint32_t phase = 0;
 	bool ended = false;
 	w.out_buf()[0] = w.mode();
@@ -549,9 +551,11 @@ uint32_t decode_dist(rc::Cpu& c, const ExplodeWork& w, uint32_t length) {
 }
 
 uint32_t expand(rc::Cpu& c, const ExplodeWork& w) {
-	const Frame frame(c);
-	const Local<uint32_t> count = frame.local<uint32_t>(expand_entry + 8);
-	const Local<uint32_t> last = frame.local<uint32_t>(expand_entry + 4);
+
+	civ3::storage_t<uint32_t> count_storage{};
+	const Local<uint32_t> count = civ3::local_view<uint32_t>(count_storage);
+	civ3::storage_t<uint32_t> last_storage{};
+	const Local<uint32_t> last = civ3::local_view<uint32_t>(last_storage);
 	const Bytes output = civ3::bytes_of(w.out_buf());
 	const Bytes block = output + 0x1000;
 	w.out_pos() = 0x1000;
@@ -655,7 +659,7 @@ uint32_t civ3::dcl::implode(rc::Cpu& c, Read read, Write write, ImplodeWork w, g
 	w.param().set(param);
 	// The callback context can be a frame local. The next user of the freed
 	// work buffer writes this slot before reading it (docs/re/heap.md).
-	frame_pointer_left(c, w.param().ptr());
+
 	w.dict_bits() = 4;
 	w.dict_mask() = 0xf;
 	switch (deref(c, dict_size)) {
@@ -710,7 +714,7 @@ uint32_t civ3::dcl::explode(rc::Cpu& c, Read read, Write write, ExplodeWork w, g
 	w.read_buf() = read;
 	w.write_buf() = write;
 	w.param().set(param);
-	frame_pointer_left(c, w.param().ptr());
+
 	w.in_pos() = 0x800;
 	const uint32_t got = w.read_buf().at(c, 12, w.in_buf().ptr().as<uint8_t>(),
 	                                    w.in_pos().ptr().as<const uint32_t>(), w.param().get());

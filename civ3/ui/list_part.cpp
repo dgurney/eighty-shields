@@ -20,7 +20,10 @@ namespace civ3::ui {
 namespace {
 
 CIV3_GLOBAL(image_defaults, list_part_image_defaults, ListPartImageDefaults);
+CIV3_GLOBAL_ALIAS(list_color_defaults, list_part_image_defaults, image_defaults(::civ3::GlobalMemory{}).native().colors);
+CIV3_GLOBAL_ALIAS(unknown_0074cf90, list_part_image_defaults, image_defaults(::civ3::GlobalMemory{}).native().flags);
 CIV3_GLOBAL(live_defaults, list_part_live_defaults, ListPartLiveDefaults);
+CIV3_GLOBAL_ALIAS(list_font_defaults, list_part_live_defaults, live_defaults(::civ3::GlobalMemory{}).native().fonts);
 
 // The deleting destructor of the object whose virtual base's vbtable entry
 // is at `vbtable`'s second word: the virtual base's slot 0, with 1.

@@ -80,7 +80,8 @@ void city_draw_citizens(rc::Cpu& c, City self, Surface surface, UiRect rect, uin
 	// The colours of a head's palette, where the original's frame has them;
 	// the calls go below it.
 	constexpr uint32_t depth = 0x32c;
-	const auto colours = Frame(c).local<uint8_t[0x40 * 3]>(0x304);
+	civ3::storage_t<uint8_t[0x40 * 3]> colours_storage{};
+	const auto colours = civ3::local_view<uint8_t[0x40 * 3]>(colours_storage);
 	const int32_t head = ::source_literals::citizen_head_width.get();
 	const int32_t step = squeezed(self.population().size() + 4, head, rect.right() - rect.left(), [&](int32_t v, int32_t lo, int32_t hi) {
 		return direct_at<clamp_int>(c, depth, v, lo, hi);
@@ -173,8 +174,10 @@ bool city_draw_units(rc::Cpu& c, City self, Surface surface, UiRect rect, int32_
 	// The walk's next unit and the colours of an icon's palette, where the
 	// original's frame has them; the calls go below them.
 	constexpr uint32_t depth = 0x330;
-	const units::Stack stack{c, Frame(c).local<int32_t>(0x31c).ptr()};
-	const auto colours = Frame(c).local<uint8_t[0x40 * 3]>(0x304);
+	civ3::storage_t<int32_t> stack_storage{};
+	const units::Stack stack{c, civ3::local_view<int32_t>(stack_storage).ptr()};
+	civ3::storage_t<uint8_t[0x40 * 3]> colours_storage{};
+	const auto colours = civ3::local_view<uint8_t[0x40 * 3]>(colours_storage);
 	const Local<int32_t> more_count = deref(c, more);
 	military::get_font(c, depth, 8);
 	military::style_gold(c, depth, surface);

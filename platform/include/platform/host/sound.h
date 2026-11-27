@@ -10,7 +10,9 @@
 // never calls guest code.
 #pragma once
 
-#include "platform/host/guest.h"
+#include "platform/sound.h"
+#include "platform/log.h"
+#include "platform/host/rounds.h"
 
 #include <cstdint>
 #include <deque>
@@ -109,7 +111,7 @@ public:
 
 	WaveSound();
 
-	uint32_t guest = 0;   // guest object, 0 for internal sounds
+	std::shared_ptr<Sound> sound;   // guest object, 0 for internal sounds
 	std::string name;     // +0x50, the path create_sound stored
 	uint32_t type = 1;    // +0x54
 	uint32_t ef = 0, e2 = 0, bf = 0;
@@ -197,7 +199,7 @@ private:
 
 class Playlist {
 public:
-	uint32_t guest = 0;
+	std::shared_ptr<Sound> sound;
 	WaveSound* current = nullptr; // +0xf8
 	WaveSound* pending = nullptr; // +0xfc
 	int music_volume = 127;       // +0x108
@@ -239,12 +241,12 @@ public:
 	double midi_elapsed = 0;          // Midi_Device +0x34
 
 	// The guest handles that identify a wave or playlist to sound.dll.
-	std::unordered_map<uint32_t, WaveSound*> guest_waves;
-	std::unordered_map<uint32_t, std::unique_ptr<Playlist>> guest_playlists;
+	std::unordered_map<Sound*, WaveSound*> waves;
+	std::unordered_map<Sound*, std::unique_ptr<Playlist>> playlists;
 
 	// Destruction requested on the audio thread; finished on the main thread.
 	std::vector<std::unique_ptr<WaveSound>> wave_graveyard;
-	std::vector<uint32_t> guest_graveyard;
+	std::vector<std::shared_ptr<Sound>> released_sounds;
 
 	bool open_output(); // false: no audio device; the exe then runs without sound
 	void close_output();
@@ -282,51 +284,39 @@ void advance_virtual_time();
 void amb_command(AmbSound* s, int type); // Midi_Device commands 1 start, 2 stop, 3 release, 4 delete
 void amb_tick(AmbSound* s, double dt);   // a started sequence advances
 void amb_collect_instruments();          // main thread: free unused instruments
-uint32_t amb_create();                   // create_sound type 5
-bool amb_delete(uint32_t guest);         // delete_sound on an AMB (false if not one)
-void amb_shutdown_all();                 // Midi_Device Shutdown
+void amb_create(std::shared_ptr<Sound> sound);
+bool amb_delete(Sound& sound);
+void amb_shutdown_all();
 
-// ------------------------------------------------- guest object plumbing
+template <uint32_t Result> uint32_t constant(Sound&, const MethodArgs&) { return Result; }
 
-// A vtable slot: a __thiscall host method popping N stack arguments.
-template <uint32_t (*F)(rc::Cpu&), int N> inline constexpr rc::HostFn slot = platform::host::thiscall<F, N>;
-
-// A slot whose original just returns a constant.
-template <uint32_t Ret> uint32_t constant(rc::Cpu&) { return Ret; }
-
-// Slots the exe never reaches: logged once, then `Ret`.
-template <const char* Class, int Index, uint32_t Ret> uint32_t unreached(rc::Cpu&) {
-	static bool warned = false;
-	if (!warned) {
-		warned = true;
-		RC_WARN("sound: %s slot %d (+0x%x) called, not implemented", Class, Index, Index * 4);
-	}
-	return Ret;
-}
-template <const char* Class, int Index, int N, uint32_t Ret = SND_UNSUPPORTED>
-inline constexpr rc::HostFn stub = platform::host::thiscall<unreached<Class, Index, Ret>, N>;
-
-// A guest vtable with the original's slot count, checked at compile time.
-template <size_t Count, class... Slots> uint32_t vtable(const char* name, Slots... slots) {
-	static_assert(sizeof...(Slots) == Count, "wrong number of vtable slots");
-	return make_vtable({slots...}, name);
+template <Method F> uint32_t changing(Sound& sound, const MethodArgs& args) {
+	rounds::effect("sound");
+	return F(sound, args);
 }
 
-// The host object behind a method's `this` (c.ecx), or null after an error.
-template <class Map> auto find_self(Map& objects, rc::Cpu& c, const char* what) -> decltype(&*objects.begin()->second) {
-	const auto it = objects.find(c.ecx);
+template <const char* Class, int Slot, uint32_t Result> uint32_t unreached(Sound&, const MethodArgs&) {
+	static const bool warned = [] {
+		PLATFORM_WARN("sound: %s slot %d called", Class, Slot);
+		return true;
+	}();
+	(void)warned;
+	return Result;
+}
+
+template <class Map> auto find_sound(Map& objects, Sound& sound, const char* name) -> decltype(&*objects.begin()->second) {
+	const auto it = objects.find(&sound);
 	if (it == objects.end()) {
-		RC_ERROR("sound: %s method called on unknown object %08x", what, c.ecx);
+		PLATFORM_ERROR("sound: %s method called on a released object", name);
 		return nullptr;
 	}
 	return &*it->second;
 }
 
-// Opens a guest method: the engine lock, deferred frees, then `var` = this.
-#define SND_SELF(var, objects, what, err)                \
-	std::lock_guard snd_lock_(::platform::host::snd::engine().mx);  \
-	::platform::host::snd::engine().collect();                      \
-	auto* var = ::platform::host::snd::find_self(objects, c, what); \
-	if (!var) return err
+#define SND_SELF(var, objects, name, missing) \
+	std::lock_guard snd_lock_(::platform::host::snd::engine().mx); \
+	::platform::host::snd::engine().collect(); \
+	auto* var = ::platform::host::snd::find_sound(objects, self, name); \
+	if (!var) return missing
 
 } // namespace platform::host::snd

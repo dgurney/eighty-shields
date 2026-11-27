@@ -5,6 +5,7 @@
 // memory, and presents by blitting to its window DC; window DCs draw into the
 // virtual display's screen buffer (display.h).
 
+#include "platform/log.h"
 #include "platform/surface.h"
 #include "platform/host/gdi.h"
 
@@ -102,16 +103,7 @@ std::string describe() {
 }
 #endif
 
-Rect read_rect(uint32_t p) {
-	return {static_cast<int32_t>(rd32(p)), static_cast<int32_t>(rd32(p + 4)), static_cast<int32_t>(rd32(p + 8)),
-	        static_cast<int32_t>(rd32(p + 12))};
-}
-void write_rect(uint32_t p, const Rect& r) {
-	wr32(p, static_cast<uint32_t>(r.left));
-	wr32(p + 4, static_cast<uint32_t>(r.top));
-	wr32(p + 8, static_cast<uint32_t>(r.right));
-	wr32(p + 12, static_cast<uint32_t>(r.bottom));
-}
+
 
 uint32_t window_dc(uint32_t hwnd) {
 	make_stock();
@@ -295,7 +287,7 @@ void blit(const Surface& dst, Rect drect, const Surface& src, Rect srect) {
 	const int32_t dw = drect.width(), dh = drect.height();
 	const int32_t sw = srect.width(), sh = srect.height();
 	if (dw < 0 || dh < 0 || sw < 0 || sh < 0)
-		rc::fatal("blit with mirroring extents (%dx%d from %dx%d) not implemented", dw, dh, sw, sh);
+		platform::fatal("blit with mirroring extents (%dx%d from %dx%d) not implemented", dw, dh, sw, sh);
 	const Rect clipped = drect.intersect(dst.clip);
 	if (clipped.empty()) return;
 
@@ -405,7 +397,7 @@ bool delete_object(uint32_t h) {
 
 uint32_t stock_object(uint32_t i) {
 	make_stock();
-	if (i >= std::size(g_stock) || !g_stock[i]) rc::fatal("GetStockObject(%u) not implemented", i);
+	if (i >= std::size(g_stock) || !g_stock[i]) platform::fatal("GetStockObject(%u) not implemented", i);
 	return g_stock[i];
 }
 
@@ -496,11 +488,11 @@ bool present(rc::Cpu&, uint32_t dc, const Rect& area, uint32_t source, int32_t s
 namespace platform::display {
 
 // The LOGPALETTE's entries change no pixel of the 16-bit display.
-uint32_t make_palette(rc::Cpu&, uint32_t) { return platform::host::gdi::new_object(std::make_shared<platform::host::gdi::Palette>()); }
+uint32_t make_palette(rc::Cpu&, std::span<const std::byte>) { return platform::host::gdi::new_object(std::make_shared<platform::host::gdi::Palette>()); }
 bool delete_palette(rc::Cpu&, uint32_t palette) { return platform::host::gdi::delete_object(palette); }
 
 // The virtual display uses the DIB's colour table for indexed pixels.
-uint32_t animate_palette(rc::Cpu&, uint32_t, uint32_t, uint32_t, uint32_t) { return 1; }
+uint32_t animate_palette(rc::Cpu&, uint32_t, uint32_t, std::span<const std::byte>) { return 1; }
 
 } // namespace platform::display
 
@@ -542,7 +534,7 @@ uint32_t select(rc::Cpu&, uint32_t context, uint32_t object) {
 		dc->clip = rgn->rect;
 		return 2; // SIMPLEREGION
 	} else {
-		RC_DEBUG("SelectObject of %s", obj->kind());
+		PLATFORM_DEBUG("SelectObject of %s", obj->kind());
 	}
 	return prev;
 }
@@ -567,47 +559,43 @@ uint32_t text_alignment(rc::Cpu&, uint32_t context, uint32_t align) {
 	return prev;
 }
 
-uint32_t create_bitmap(rc::Cpu&, uint32_t, uint32_t info, uint32_t usage, uint32_t pixels) {
-	const uint32_t bmi = info, bits_out = pixels;
-	const int32_t w = static_cast<int32_t>(rd32(bmi + 4));
-	const int32_t h = static_cast<int32_t>(rd32(bmi + 8));
-	const uint32_t bpp = rd16(bmi + 14), compression = rd32(bmi + 16);
+Attachment attach(rc::Cpu& c, uint32_t context, const BitmapInfoHeader& info, std::span<const uint32_t> colors) {
+	const int32_t w = info.width, h = info.height;
+	const uint32_t bpp = info.bit_count, compression = info.compression;
 	// jgl creates BI_RGB sections of 8 bpp and of the display's depth, which
 	// the game keeps at 16 bpp. Its LoadPNG would ask for 24, but the exe
 	// never names a PNG file.
 	if ((bpp != 8 && bpp != 16) || compression != 0)
-		rc::fatal("CreateDIBSection(%u bpp, compression %u) not implemented", bpp, compression);
-	if (w <= 0 || h == 0) {
+		platform::fatal("CreateDIBSection(%u bpp, compression %u) not implemented", bpp, compression);
+	if (w <= 0 || h == 0 || h == INT32_MIN) {
 		set_last_error(ERROR_INVALID_PARAMETER);
-		return 0;
+		return {};
 	}
 	auto b = std::make_shared<Bitmap>();
 	b->width = w;
 	b->height = h < 0 ? -h : h;
 	b->top_down = h < 0;
 	b->bpp = bpp;
-	b->stride = ((static_cast<uint32_t>(w) * bpp + 31) / 32) * 4;
-	b->bits = galloc(b->stride * static_cast<uint32_t>(b->height), true);
-	if (bpp <= 8 && usage == 0) { // DIB_RGB_COLORS
-		const uint32_t ncolors = rd32(bmi + 32) ? rd32(bmi + 32) : (1u << bpp);
-		const uint32_t table = bmi + rd32(bmi);
-		for (uint32_t i = 0; i < ncolors && i < 256; ++i) {
-			const uint32_t q = rd32(table + 4 * i);
-			b->colors[i] = q & 0xFFFFFF; // RGBQUAD is B,G,R,0 = 0x00RRGGBB little-endian
-		}
+	const uint64_t stride = (static_cast<uint64_t>(w) * bpp + 31) / 32 * 4;
+	if (stride > UINT32_MAX || stride * b->height > SIZE_MAX) return {};
+	b->stride = static_cast<uint32_t>(stride);
+	b->bits.reset(new (std::nothrow) uint8_t[static_cast<size_t>(stride) * b->height]{});
+	if (!b->bits) return {};
+	if (bpp <= 8) {
+		const size_t count = std::min<size_t>({info.colours_used ? info.colours_used : 1u << bpp, colors.size(), b->colors.size()});
+		for (size_t i = 0; i < count; ++i) b->colors[i] = colors[i] & 0xffffff;
 	}
-	wrnz32(bits_out, b->bits);
-	RC_DEBUG("CreateDIBSection %dx%d %u bpp at %08x", w, h, bpp, b->bits);
-	return new_object(b);
+	const uint32_t bitmap = new_object(b);
+	return {bitmap, select(c, context, bitmap), b->bits.get()};
 }
 
-uint32_t set_colors(rc::Cpu&, uint32_t context, uint32_t first, uint32_t count, uint32_t colors) {
+uint32_t set_colors(rc::Cpu&, uint32_t context, uint32_t first, std::span<const uint32_t> colors) {
 	auto dc = get<DC>(context);
 	if (!dc || !dc->bitmap || dc->bitmap->bpp > 8) return 0;
-	const uint32_t start = first, n = count, table = colors;
-	uint32_t i = 0;
-	for (; i < n && start + i < 256; ++i) dc->bitmap->colors[start + i] = rd32(table + 4 * i) & 0xFFFFFF;
-	return i;
+	if (first >= dc->bitmap->colors.size()) return 0;
+	const size_t count = std::min(colors.size(), dc->bitmap->colors.size() - first);
+	for (size_t i = 0; i < count; ++i) dc->bitmap->colors[first + i] = colors[i] & 0xffffff;
+	return static_cast<uint32_t>(count);
 }
 
 uint32_t stretch(rc::Cpu&, uint32_t destination, uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t source, uint32_t sx, uint32_t sy, uint32_t sw, uint32_t sh) {
@@ -616,9 +604,9 @@ uint32_t stretch(rc::Cpu&, uint32_t destination, uint32_t x, uint32_t y, uint32_
 	return platform::host::gdi::copy(destination, dst, source, src);
 }
 
-uint32_t create_region(rc::Cpu&, uint32_t rect) {
+uint32_t create_region(rc::Cpu&, Rect rect) {
 	auto r = std::make_shared<Region>();
-	r->rect = read_rect(rect);
+	r->rect = rect;
 	return new_object(r);
 }
 

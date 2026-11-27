@@ -253,15 +253,16 @@ CIV3_ADAPTER(ini_file_read_int, civ3::ini_file::read_int);
 // loads and stores it, and false.
 uint32_t civ3::ini_file::read_float(rc::Cpu& c, IniFile file, gaddr<const char> key, gaddr<float> output,
                                     uint32_t fallback_bits) {
-	constexpr uint32_t depth = 0x26c, buffer_at = 0x200;
-	const Bytes buffer(c, Frame(c).local<uint8_t>(buffer_at).ptr());
+	constexpr uint32_t depth = 0x26c;
+	char buffer_storage[0x200]{};
+	const Bytes buffer(c, local_view<char[0x200]>(buffer_storage).ptr());
 	Local<float> out = Bytes(c, output).at<float>(0);
 	if (read_value(c, file, key, buffer, depth).read) {
 		out = static_cast<float>(crt::read_float(buffer.str().data()));
 		return 1;
 	}
 	out = std::bit_cast<float>(fallback_bits);
-	return civ3::pointer_bits(output, ~0xffu);
+	return 0;
 }
 CIV3_ADAPTER(ini_file_read_float, civ3::ini_file::read_float);
 
@@ -272,8 +273,9 @@ CIV3_ADAPTER(ini_file_read_float, civ3::ini_file::read_float);
 // callers all pass one (str_none).
 uint32_t civ3::ini_file::read_string(rc::Cpu& c, IniFile file, gaddr<const char> key, gaddr<char> output,
                                      gaddr<const char> fallback) {
-	constexpr uint32_t depth = 0x214, buffer_at = 0x200;
-	const Bytes buffer(c, Frame(c).local<uint8_t>(buffer_at).ptr()), out(c, output);
+	constexpr uint32_t depth = 0x214;
+	char buffer_storage[0x200]{};
+	const Bytes buffer(c, local_view<char[0x200]>(buffer_storage).ptr()), out(c, output);
 	const Value value = read_value(c, file, key, buffer, depth);
 	if (value.read) {
 		out.strcpy(buffer);

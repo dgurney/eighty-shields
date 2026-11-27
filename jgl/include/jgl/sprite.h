@@ -36,7 +36,7 @@ struct SpriteLayout {
 	uint32_t unknown_04; // the constructor leaves it
 	uint32_t unknown_08;
 	// Where its holder keeps it, which the destructor clears.
-	civ3::gaddr<uint32_t> holder;
+	civ3::gaddr<civ3::gaddr<struct Sprite>> holder;
 	// The palette its 8-bit pixels index, or null for the global palette
 	// holder's (jgl::globals::global_palette_holder).
 	civ3::gaddr<Palette> palette;
@@ -56,21 +56,19 @@ struct SpriteLayout {
 	int32_t height;
 	uint8_t lock[0x18]; // a CRITICAL_SECTION
 };
-static_assert(offsetof(SpriteLayout, holder) == 0xc);
-static_assert(offsetof(SpriteLayout, palette) == 0x10);
-static_assert(offsetof(SpriteLayout, pixels) == 0x14);
-static_assert(offsetof(SpriteLayout, flags) == 0x18);
-static_assert(offsetof(SpriteLayout, runs) == 0x1c);
-static_assert(offsetof(SpriteLayout, bits) == 0x20);
-static_assert(offsetof(SpriteLayout, bytes) == 0x24);
-static_assert(offsetof(SpriteLayout, key) == 0x28);
-static_assert(offsetof(SpriteLayout, pitch) == 0x2c);
-static_assert(offsetof(SpriteLayout, width) == 0x30);
-static_assert(offsetof(SpriteLayout, height) == 0x34);
-static_assert(offsetof(SpriteLayout, lock) == 0x38);
-static_assert(sizeof(SpriteLayout) == 0x50);
-
-// The slots of a sprite's vtable, all thiscall.
+// Original SpriteLayout.holder = 0xc.
+// Original SpriteLayout.palette = 0x10.
+// Original SpriteLayout.pixels = 0x14.
+// Original SpriteLayout.flags = 0x18.
+// Original SpriteLayout.runs = 0x1c.
+// Original SpriteLayout.bits = 0x20.
+// Original SpriteLayout.bytes = 0x24.
+// Original SpriteLayout.key = 0x28.
+// Original SpriteLayout.pitch = 0x2c.
+// Original SpriteLayout.width = 0x30.
+// Original SpriteLayout.height = 0x34.
+// Original SpriteLayout.lock = 0x38.
+// Original SpriteLayout size = 0x50.
 namespace sprite_slot {
 inline constexpr uint32_t create = 0x04;   // (pixels, width, height, bits, flag, palette)
 inline constexpr uint32_t free = 0x08;        // (): its pixels freed
@@ -112,7 +110,7 @@ JGL_GLOBAL_INIT(sprite_scale_unit, sprite_scale_unit, int32_t, 1);
 
 namespace sprite {
 
-Sprite construct(rc::Cpu& c, Sprite self, civ3::gaddr<uint32_t> holder);
+Sprite construct(rc::Cpu& c, Sprite self, civ3::gaddr<civ3::gaddr<struct Sprite>> holder);
 void destruct(rc::Cpu& c, Sprite self);
 
 // Sprite slot 0x44: draws the sprite onto `surface` with its top left

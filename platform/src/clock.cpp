@@ -1,8 +1,8 @@
+#include "platform/log.h"
 #include "platform/timer.h"
 #include "platform/clock.h"
 #include "platform/host/rounds.h"
 
-#include "rc/runtime.h"
 
 #include <atomic>
 #include <chrono>
@@ -25,11 +25,8 @@ bool init_deterministic() {
 	const char* v = std::getenv("CIV3R_DETERMINISTIC");
 	const bool on = v && std::strcmp(v, "0") != 0;
 	if (on) {
-		RC_INFO("deterministic mode: virtual clock, timers on the main thread");
-		rc::set_rdtsc_source([] {
-			on_query();
-			return now_us() * 1000;
-		});
+		PLATFORM_INFO("deterministic mode: virtual clock, timers on the main thread");
+
 	}
 	return on;
 }
@@ -63,7 +60,7 @@ bool watching() {
 	static const bool on = [] {
 		const char* v = std::getenv("CIV3R_WATCH");
 		const bool w = deterministic() && v && std::strcmp(v, "0") != 0;
-		if (w) RC_INFO("watch mode: the virtual clock keeps to the host's, and the sound plays");
+		if (w) PLATFORM_INFO("watch mode: the virtual clock keeps to the host's, and the sound plays");
 		return w;
 	}();
 	return on;

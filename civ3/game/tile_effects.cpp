@@ -49,7 +49,6 @@ void start_effect(rc::Cpu& c, Tile t, int32_t kind, int32_t x, int32_t y, uint8_
 	constexpr uint32_t depth = 0x1c, deeper = 0x20;
 	remove(c, depth, t);
 	const TileEffect at(c, civ3::direct_at<civ3::crt::operator_new>(c, depth, uint32_t{sizeof(TileEffect::Layout)}).as<TileEffect>());
-	Frame(c).local<gaddr<TileEffect>>(0x10) = at;
 	const TileEffect e = at;
 	if (e) direct_at<engine::animation_construct>(c, depth, e.animation());
 	t.effect() = at;

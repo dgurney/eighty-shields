@@ -152,8 +152,10 @@ void animate_advance(Cpu& c, Fighter f, Unit attacker, Unit defender) {
 	// The neighbour's offsets, where the original's frame has them, as their
 	// addresses are passed on.
 	constexpr uint32_t depth = 0xc;
-	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(0xc);
-	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(8);
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	direct_at<map::neighbor_offset>(c, depth, f.attack_direction(), dx.ptr(), dy.ptr());
 	const int32_t ax = f.attacker_x(), ay = f.attacker_y();
 	const int32_t x = (pixel_x(ax) + pixel_x(ax + dx)) / 2;

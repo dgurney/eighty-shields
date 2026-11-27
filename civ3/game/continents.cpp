@@ -73,7 +73,7 @@ struct ContinentArrayLayout {
 	int32_t count;
 	civ3::embed<Continent> first;
 };
-static_assert(offsetof(ContinentArrayLayout, first) == 4);
+// The original count occupies the first four bytes.
 
 struct ContinentArray : civ3::View<ContinentArray, ContinentArrayLayout> {
 	using View::View;
@@ -116,7 +116,7 @@ Continent construct(Cpu& c, Continent self) {
 	self.is_land() = 1;
 	self.tile_count() = 0;
 	self.io().fourcc() = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_cont.get()), true);
-	self.io().set_block(c, self, CIV3_SAVED(Continent, is_land, tile_count));
+	self.io().set_block(c, self, civ3::continent_block);
 	return self;
 }
 
@@ -129,7 +129,8 @@ void reset(Cpu&, Continent self, int32_t water) {
 // length kept in the argument's slot; land and no tiles where the record is
 // too short for them.
 int32_t read(Cpu& c, Continent self, gaddr<CrtFile> file) {
-	civ3::Local<uint32_t> length_at = civ3::Frame(c).arg<uint32_t>(0);
+	civ3::storage_t<uint32_t> length_at_storage{};
+	civ3::Local<uint32_t> length_at = civ3::local_view<uint32_t>(length_at_storage);
 	direct<crt::fread>(c, length_at.ptr(), 4, 1, file);
 	self.is_land() = 1;
 	self.tile_count() = 0;

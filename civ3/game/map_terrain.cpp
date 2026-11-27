@@ -178,8 +178,10 @@ namespace civ3::map {
 // one per tile, are of a shuffle whose order nothing reads.
 void make_hills(Cpu& c, Map map) {
 	constexpr uint32_t depth = 0x20ec;
-	const NoiseMap noise = civ3::Frame(c).local<NoiseMap>(0x20e8);
-	const Random rng = civ3::Frame(c).local<Random>(0x20ec);
+	civ3::storage_t<NoiseMap> noise_storage{};
+	const NoiseMap noise = civ3::local_view<NoiseMap>(noise_storage);
+	civ3::storage_t<Random> rng_storage{};
+	const Random rng = civ3::local_view<Random>(rng_storage);
 	direct_at<noise::fill>(c, depth, noise, map.width().get(), map.height().get(), 2, uint32_t{NoiseMap::wraps_x},
 	                       plus(map.seed(), 0x9a2112), NoiseMap(c, 0));
 	rng.state() = u32(map.seed()) + 0xd431;
@@ -237,9 +239,12 @@ void make_regions(Cpu& c, Map map) {
 	// frame's end, which its next call reads again as the original's does,
 	// are carried from one call to the next (around_carried).
 	constexpr uint32_t depth = 0x28, grow_depth = 0x50;
-	const Random rng = civ3::Frame(c).local<Random>(depth);
-	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(8);
-	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(4);
+	civ3::storage_t<Random> rng_storage{};
+	const Random rng = civ3::local_view<Random>(rng_storage);
+	civ3::storage_t<int32_t> dx_at_storage{};
+	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
+	civ3::storage_t<int32_t> dy_at_storage{};
+	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
 	constexpr const char* fn = "map_make_regions";
 
 	const gaddr<uint16_t> order = direct_at<crt::operator_new>(c, depth, (u32(map.tile_count()) & 0xffff) << 1).as<uint16_t>();
@@ -329,10 +334,14 @@ void make_regions(Cpu& c, Map map) {
 // "The map's first region choice").
 void grow_region(Cpu& c, Map map, int32_t x, int32_t y, uint16_t region) {
 	constexpr uint32_t depth = 0x24;
-	const Random rng = civ3::Frame(c).local<Random>(0x24);
-	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(0x10);
-	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(0xc);
-	const auto around = civ3::Frame(c).local<uint16_t[4]>(8);
+	civ3::storage_t<Random> rng_storage{};
+	const Random rng = civ3::local_view<Random>(rng_storage);
+	civ3::storage_t<int32_t> dx_at_storage{};
+	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
+	civ3::storage_t<int32_t> dy_at_storage{};
+	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
+	civ3::storage_t<uint16_t[4]> around_storage{};
+	const auto around = civ3::local_view<uint16_t[4]>(around_storage);
 	const auto region_at = [&](const Place& p) -> Field<uint16_t> {
 		return map.tile_regions()[index_of(map, p.x, p.y)];
 	};
@@ -442,10 +451,14 @@ void grow_region(Cpu& c, Map map, int32_t x, int32_t y, uint16_t region) {
 // bytes deeper, its offsets 8 lower).
 void make_climate(Cpu& c, Map map) {
 	constexpr uint32_t depth = 0x213c;
-	const NoiseMap noise = civ3::Frame(c).local<NoiseMap>(0x20e8);
-	const Random rng = civ3::Frame(c).local<Random>(depth);
-	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(0x2118);
-	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(0x2110);
+	civ3::storage_t<NoiseMap> noise_storage{};
+	const NoiseMap noise = civ3::local_view<NoiseMap>(noise_storage);
+	civ3::storage_t<Random> rng_storage{};
+	const Random rng = civ3::local_view<Random>(rng_storage);
+	civ3::storage_t<int32_t> dx_at_storage{};
+	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
+	civ3::storage_t<int32_t> dy_at_storage{};
+	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
 	constexpr const char* fn = "map_make_climate";
 	const WorldCharacteristics w = map.world();
 
@@ -585,8 +598,10 @@ void make_climate(Cpu& c, Map map) {
 // Recursive, depth first, in neighbor_offset's order of the eight.
 void spread_terrain(Cpu& c, Map map, int32_t x, int32_t y, int32_t terrain, gaddr<uint8_t> visited) {
 	constexpr uint32_t depth = 0xc;
-	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(0xc);
-	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(8);
+	civ3::storage_t<int32_t> dx_at_storage{};
+	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
+	civ3::storage_t<int32_t> dy_at_storage{};
+	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
 	const uint32_t here = index_of(map, x, y);
 	civ3::elements(c, visited)[here] = 1;
 	const auto stops = [&](int32_t tx, int32_t ty) {
@@ -613,7 +628,8 @@ void spread_terrain(Cpu& c, Map map, int32_t x, int32_t y, int32_t terrain, gadd
 // The generator is the argument's slot, as in the original. The order is
 // of dwords, swapped as the shuffles of words are.
 void add_bonus_grassland(Cpu& c, Map map, int32_t factor) {
-	const Random rng = civ3::Frame(c).arg<Random>(0);
+	civ3::storage_t<Random> rng_storage{};
+	const Random rng = civ3::local_view<Random>(rng_storage);
 	rng.state() = (u32(map.seed()) + 0x8cf78) * u32(factor);
 	const gaddr<uint32_t> order = direct<crt::operator_new>(c, (u32(map.tile_count()) & 0xffff) << 2).as<uint32_t>();
 	for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map.tile_count()}; ++i) civ3::elements(c, order)[i] = i;
@@ -647,18 +663,17 @@ namespace {
 // fails where there is no Extras folder, as in the GOG install. It is no
 // generation: it changes no game state, but explode's work buffer is the
 // heap's afterwards, so decompress is called where the original calls it,
-// with the time and the temporary file at its places in slot 0x80's frame.
+// with the temporary file in slot 0x80's frame.
 void unpack_jaimo(Cpu& c) {
 	constexpr uint32_t depth = 0x41c;
-	const auto time = civ3::Frame(c).local<uint16_t[8]>(depth);
-	const civ3::TempFile temp = civ3::Frame(c).local<civ3::TempFile>(0x40c);
-	civ3::platform_at<platform::timer::local_time>(c, depth, time.ptr());
-	if (time[0] < 2003) return;
+	civ3::storage_t<civ3::TempFile> temp_storage{};
+	const civ3::TempFile temp = civ3::local_view<civ3::TempFile>(temp_storage);
+	if (platform::timer::local_time(c).fields.tm_year + 1900 < 2003) return;
 	if (civ3::direct_at<civ3::crt::_access>(c, depth, ::source_literals::str_jaimo_zip.ptr(), 4) != -1) return;
 	temp.name().bytes()[0] = 0;
 	const civ3::gaddr<const char> file =
 		civ3::direct_at<civ3::save::decompress_file>(c, depth, temp, ::source_literals::str_civ3xinf_dat.ptr(), nullptr);
-	civ3::platform_at<platform::file::rename>(c, depth, file, ::source_literals::str_jaimo_zip.ptr());
+	platform::file::rename(civ3::Bytes(c, file).str(), ::source_literals::str_jaimo_zip.get());
 	civ3::direct_at<civ3::save::temp_file_destruct>(c, depth, temp);
 }
 
@@ -679,8 +694,10 @@ void fix_terrain(Cpu& c, Map map) {
 // forest), or to coast.
 void fix_tundra_and_coasts(Cpu& c, Map map) {
 	constexpr uint32_t depth = 8;
-	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(8);
-	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> dx_at_storage{};
+	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
+	civ3::storage_t<int32_t> dy_at_storage{};
+	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
 	constexpr const char* fn = "map_fix_tundra_and_coasts";
 	for (uint32_t i = 0; static_cast<int32_t>(i) < int32_t{map.tile_count()}; ++i) {
 		const auto tile = [&] { return at_index(c, depth, map, i); };
@@ -732,9 +749,13 @@ void fix_tundra_and_coasts(Cpu& c, Map map) {
 // The frame's locals are at the original's places.
 void choose_terrain_art(Cpu& c, Map map) {
 	constexpr uint32_t depth = 0x98;
-	const Random rng = civ3::Frame(c).local<Random>(depth), rng2 = civ3::Frame(c).local<Random>(0x78);
-	civ3::Local<int32_t> dx_at = civ3::Frame(c).local<int32_t>(0x3c);
-	civ3::Local<int32_t> dy_at = civ3::Frame(c).local<int32_t>(0x50);
+	civ3::storage_t<Random> rng2_storage{};
+	civ3::storage_t<Random> rng_storage{};
+	const Random rng = civ3::local_view<Random>(rng_storage), rng2 = civ3::local_view<Random>(rng2_storage);
+	civ3::storage_t<int32_t> dx_at_storage{};
+	civ3::Local<int32_t> dx_at = civ3::local_view<int32_t>(dx_at_storage);
+	civ3::storage_t<int32_t> dy_at_storage{};
+	civ3::Local<int32_t> dy_at = civ3::local_view<int32_t>(dy_at_storage);
 	constexpr const char* fn = "map_choose_terrain_art";
 	bool found_again = false;
 	for (uint32_t i = 0; static_cast<uint16_t>(i) < map.tile_count(); ++i) {
@@ -773,7 +794,7 @@ void choose_terrain_art(Cpu& c, Map map) {
 					return false;
 				const Tile from = at_xy(c, depth, map, q.x, q.y);
 				set_terrain(c, depth, tile(), base_of(c, depth, from), x16, y16);
-				if (message) civ3::platform_at<platform::process::debug_output>(c, depth, message);
+				if (message) civ3::platform_at<platform::process::debug_output>(c, depth, civ3::host_text(c, message));
 				return true;
 			};
 			if (take(wrapped(map, x16, y16, odd ? 1 : -1, -1), true, ::source_literals::str_fixed_1st_try.ptr())) continue;
@@ -783,7 +804,7 @@ void choose_terrain_art(Cpu& c, Map map) {
 			const Place below = wrapped(map, x16, y16, 0, 2);
 			if (on_map(map, below) && is_water(c, depth, at_xy(c, depth, map, below.x, below.y)))
 				set_terrain(c, depth, at_xy(c, depth, map, below.x, below.y), Tile::coast, below.x, below.y);
-			civ3::platform_at<platform::process::debug_output>(c, depth, ::source_literals::str_fixed_3rd_try.ptr());
+			civ3::platform_at<platform::process::debug_output>(c, depth, civ3::host_text(c, ::source_literals::str_fixed_3rd_try.ptr()));
 		}
 
 		// The set (-1 for none) and the picture.

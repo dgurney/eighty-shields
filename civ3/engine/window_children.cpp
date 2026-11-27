@@ -18,7 +18,7 @@ void resize(rc::Cpu& c, Window window, int32_t capacity) {
 	window.descendant_capacity() = capacity;
 	gaddr<gaddr<Window>> replacement = nullptr;
 	if (capacity) {
-		replacement = direct<crt::malloc>(c, static_cast<uint32_t>(capacity) * sizeof(uint32_t)).as<gaddr<Window>>();
+		replacement = direct<crt::malloc>(c, static_cast<uint32_t>(capacity) * sizeof(gaddr<Window>)).as<gaddr<Window>>();
 		const auto children = elements(c, replacement);
 		for (int32_t i = 0; i < window.descendant_count(); ++i)
 			children[static_cast<uint32_t>(i)] = window.descendants()[i].get();
@@ -70,7 +70,7 @@ void window_remove_child(rc::Cpu& c, Window window, Window child) {
 		// The slot past the count keeps the last child, which may have been
 		// on the stack. Every reader of the array stops at the count, and an
 		// add writes the slot before the count reaches it.
-		civ3::frame_pointer_left(c, window.descendants()[window.descendant_count()].ptr());
+
 	}
 	if (window.descendant_count() <= window.descendant_capacity() - 10)
 		direct<window_shrink_children>(c, window);

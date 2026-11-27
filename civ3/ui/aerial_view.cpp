@@ -1,6 +1,7 @@
 // The City View's window (civ3/include/civ3/ui/aerial_view.h): its life and
 // its art's freeing, its opening, its city's site and plan, and its methods.
 
+#include "platform/lifetime.h"
 #include "civ3/game/game.h"
 #include "civ3/ui/art_assets.h"
 #include "civ3/guest/code.h"
@@ -292,11 +293,13 @@ void aerial_view_set_city(rc::Cpu& c, AerialView self, gaddr<City> city) {
 }
 
 uint8_t aerial_view_read_site(rc::Cpu& c, AerialView self, gaddr<City> city, uint8_t initial) {
+	civ3::storage_t<int32_t> dx_storage{};
 	const City target = City(c, city);
 	// neighbor_offset's outputs, where the original's frame has them: the
 	// first in the city's argument slot.
 	constexpr uint32_t depth = 0x24;
-	const gaddr<int32_t> dx = civ3::Frame(c).arg<int32_t>(0).ptr(), dy = civ3::Frame(c).local<int32_t>(0xc).ptr();
+	civ3::storage_t<int32_t> dy_storage{};
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	const auto neighbour = [&](int32_t n, int32_t& x, int32_t& y) {
 		direct_at<map::neighbor_offset>(c, depth, n, dx, dy);
 		x = target.x() + deref(c, dx).get();
@@ -386,7 +389,8 @@ void aerial_view_mouse_move(rc::Cpu& c, AerialView self, int32_t x, int32_t y) {
 	// The tip's rectangle, where the original's frame has it; the calls go
 	// below it.
 	constexpr uint32_t depth = 0x20;
-	const UiRect rect = Frame(c).local<UiRect>(0x10);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	if (pixel_under(c, self, x, y) == 0xff) arrow_back(c, self);
 	if (self.hovered() == -1) {
 		civ3::direct<civ3::engine::tooltip_hide>(c);
@@ -473,7 +477,7 @@ uint32_t aerial_view_key(rc::Cpu& c, AerialView self, int32_t, int32_t key) {
 // The global view's static constructor, and its destructor registered.
 uint32_t civ3::ui::aerial_view_static_init(rc::Cpu& c) {
 	civ3::direct<civ3::ui::aerial_view_construct>(c, civ3::ui::aerial::the_aerial_view(c));
-	return civ3::direct<civ3::crt::atexit>(c, civ3::code_of<&civ3::ui::aerial_view_static_destruct>());
+	return platform::lifetime::on_exit(&civ3::ui::aerial_view_static_destruct);
 }
 CIV3_ADAPTER(aerial_view_static_init, civ3::ui::aerial_view_static_init);
 

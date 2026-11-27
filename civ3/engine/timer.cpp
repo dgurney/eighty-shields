@@ -20,12 +20,18 @@ uint32_t start(rc::Cpu& c, civ3::EngineTimer timer, bool periodic) {
 	uint32_t id;
 	if (periodic) timer.flags() &= ~uint32_t{1};
 	if (timer.interval() < 50) {
+		const auto tick = [](rc::Cpu& cpu, uint32_t timer_id, void* user) {
+			timer_callback_tick(cpu, timer_id, 0, view_from_host<EngineTimer>(cpu, user), 0, 0);
+		};
 		id = platform::timer::start_callback(c, timer.interval(), timer.resolution(),
-		                                     civ3::to_platform(code_of<&timer_callback_tick>()), civ3::to_platform(timer), periodic);
+		                                     {tick, bytes_of(timer).contiguous_data()}, periodic);
 	} else {
 		if (!periodic) timer.flags() = (timer.flags() & ~uint32_t{2}) | 1;
-		id = platform::timer::start_message(c, window_handle(c), civ3::to_platform(timer), timer.interval(),
-		                                   civ3::to_platform(code_of<&timer_message_tick>()));
+		const auto tick = [](rc::Cpu& cpu, uint32_t, void* user) {
+			timer_message_tick(cpu, 0, 0, view_from_host<EngineTimer>(cpu, user), 0);
+		};
+		id = platform::timer::start_message(c, window_handle(c), timer.interval(),
+		                                    {tick, bytes_of(timer).contiguous_data()});
 	}
 	timer.id() = id;
 	return id ? 0 : 2;
@@ -34,7 +40,7 @@ uint32_t start(rc::Cpu& c, civ3::EngineTimer timer, bool periodic) {
 void post_tick(rc::Cpu& c, EngineTimer timer) {
 	if (!timer) return;
 	if (!timer.posted()) {
-		platform::timer::post(c, window_handle(c), 0x401, civ3::to_platform(timer), 0);
+		platform::timer::post_tick(c, window_handle(c), &timer.native());
 		timer.posted() = 1;
 	}
 }
@@ -48,8 +54,8 @@ civ3::EngineTimer timer_construct(rc::Cpu&, const civ3::EngineTimer timer) {
 	timer.id() = 0;
 	timer.callback() = nullptr;
 	timer.method() = nullptr;
-	timer.receiver() = 0;
-	timer.user() = 0;
+	timer.second_argument() = 0;
+	timer.first_argument() = 0;
 	timer.interval() = 0;
 	timer.posted() = 0;
 	timer.resolution() = 5;
@@ -68,45 +74,45 @@ uint32_t timer_destruct(rc::Cpu& c, EngineTimer timer) {
 	return direct<timer_reset>(c, timer);
 }
 
-uint32_t timer_configure_callback(rc::Cpu& c, EngineTimer timer, TimerCallback callback, Word user,
+uint32_t timer_configure_callback(rc::Cpu& c, EngineTimer timer, TimerCallback callback, Word first_argument,
                                   uint32_t interval, uint32_t resolution) {
 	direct<timer_reset>(c, timer);
 	timer.callback() = callback;
-	timer.user() = user;
+	timer.first_argument() = first_argument;
 	timer.method() = nullptr;
-	timer.receiver() = 0;
+	timer.second_argument() = 0;
 	timer.interval() = interval;
 	timer.resolution() = resolution;
 	return 0;
 }
 
-uint32_t timer_configure_method(rc::Cpu& c, EngineTimer timer, TimerMethod method, Word user,
-                                Word receiver, uint32_t interval, uint32_t resolution) {
+uint32_t timer_configure_method(rc::Cpu& c, EngineTimer timer, TimerMethod method, Word first_argument,
+                                Word second_argument, uint32_t interval, uint32_t resolution) {
 	direct<timer_reset>(c, timer);
 	timer.method() = method;
-	timer.receiver() = receiver;
+	timer.second_argument() = second_argument;
 	timer.callback() = nullptr;
-	timer.user() = user;
+	timer.first_argument() = first_argument;
 	timer.interval() = interval;
 	timer.resolution() = resolution;
 	return 0;
 }
 
-uint32_t timer_set(rc::Cpu& c, EngineTimer timer, TimerCallback callback, Word user, uint32_t interval,
+uint32_t timer_set(rc::Cpu& c, EngineTimer timer, TimerCallback callback, Word first_argument, uint32_t interval,
                    uint32_t resolution) {
-	direct<timer_configure_callback>(c, timer, callback, user, interval, resolution);
+	direct<timer_configure_callback>(c, timer, callback, first_argument, interval, resolution);
 	return direct<timer_start_periodic>(c, timer);
 }
 
-uint32_t timer_set_method(rc::Cpu& c, EngineTimer timer, TimerMethod method, Word user, Word receiver,
+uint32_t timer_set_method(rc::Cpu& c, EngineTimer timer, TimerMethod method, Word first_argument, Word second_argument,
                           uint32_t interval, uint32_t resolution) {
-	direct<timer_configure_method>(c, timer, method, user, receiver, interval, resolution);
+	direct<timer_configure_method>(c, timer, method, first_argument, second_argument, interval, resolution);
 	return direct<timer_start_periodic>(c, timer);
 }
 
-uint32_t timer_set_window(rc::Cpu& c, EngineTimer timer, TimerMethod method, Word user, Word receiver,
+uint32_t timer_set_window(rc::Cpu& c, EngineTimer timer, TimerMethod method, Word first_argument, Word second_argument,
                           uint32_t interval, uint32_t resolution) {
-	direct<timer_configure_method>(c, timer, method, user, receiver, interval, resolution);
+	direct<timer_configure_method>(c, timer, method, first_argument, second_argument, interval, resolution);
 	return direct<timer_start_window>(c, timer);
 }
 
@@ -132,8 +138,8 @@ uint32_t timer_reset(rc::Cpu& c, const civ3::EngineTimer timer) {
 	timer.callback() = nullptr;
 	timer.flags() = 0;
 	timer.method() = nullptr;
-	timer.receiver() = 0;
-	timer.user() = 0;
+	timer.second_argument() = 0;
+	timer.first_argument() = 0;
 	timer.interval() = 0;
 	timer.posted() = 0;
 	timer.reserved() = 0;

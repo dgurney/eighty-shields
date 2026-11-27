@@ -19,11 +19,11 @@ namespace {
 
 } // namespace
 
-Opened open(rc::Cpu&, uint32_t, const Mode&) { never("open"); }
+Opened open(rc::Cpu&, std::string_view, const Mode&) { never("open"); }
 bool close(Stream*) { never("close"); }
-uint32_t read(rc::Cpu&, Stream&, uint32_t, uint32_t) { never("read"); }
-uint32_t write(rc::Cpu&, Stream&, uint32_t, uint32_t) { never("write"); }
-uint32_t read_line(rc::Cpu&, Stream&, uint32_t, uint32_t) { never("read_line"); }
+uint32_t read(Stream&, uint8_t*, uint32_t) { never("read"); }
+uint32_t write(Stream&, const uint8_t*, uint32_t) { never("write"); }
+uint32_t read_line(Stream&, uint8_t*, uint32_t) { never("read_line"); }
 int get(Stream&) { never("get"); }
 void unget(Stream&, uint8_t) { never("unget"); }
 bool put(Stream&, uint8_t) { never("put"); }

@@ -165,8 +165,10 @@ int32_t sign(int32_t a, int32_t b) { return a == b ? 0 : a >= b ? 1 : -1; }
 // places swapped.
 enum class Column { score, name, civilization, difficulty, victory };
 int32_t order(Cpu& c, Column column, gaddr<const void> a_at, gaddr<const void> b_at) {
+	uint8_t first_storage[0x48]{};
+	uint8_t second_storage[0x48]{};
 	constexpr uint32_t depth = 0x90;
-	const gaddr<uint8_t> first = Frame(c).local<uint8_t>(0x48).ptr(), second = Frame(c).local<uint8_t>(0x90).ptr();
+	const gaddr<uint8_t> first = civ3::local_view<uint8_t[0x48]>(first_storage).ptr(), second = civ3::local_view<uint8_t[0x48]>(second_storage).ptr();
 	const HighScore a = *deref(c, a_at.as<const gaddr<HighScore>>());
 	const auto b = [&] { return HighScore(*deref(c, b_at.as<const gaddr<HighScore>>())); };
 	const auto by_text = [&](auto text_of) {
@@ -203,9 +205,11 @@ int32_t order(Cpu& c, Column column, gaddr<const void> a_at, gaddr<const void> b
 
 bool hall_set_up(Cpu& c, HallOfFame self) {
 	constexpr uint32_t depth = 0x4e0;
-	const Frame frame(c);
-	const Surface surface = frame.local<Surface>(0x2c4);
-	const TextReader reader = frame.local<TextReader>(0x4e0);
+
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
 	const Scenario scenario = the_scenario(c);
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	civ3::direct_at<civ3::engine::text_reader_construct>(c, depth, reader);
@@ -226,7 +230,7 @@ bool hall_set_up(Cpu& c, HallOfFame self) {
 	if (civ3::direct_at<civ3::engine::text_reader_open>(c, depth, reader, labels, ::source_literals::str_hall_of_fame_win.ptr()) == 0)
 		for (uint32_t k = 0; k < HallOfFame::label_count; ++k) {
 			const gaddr<char> line = civ3::direct_at<civ3::engine::text_reader_read_line>(c, depth, reader);
-			platform_at<platform::cp1252::copy_bounded>(c, depth, to_platform(label(self, k)), to_platform(line), HallOfFame::label_size);
+			platform::cp1252::copy_bounded(civ3::host_buffer(c, label(self, k)), civ3::host_text(c, line), HallOfFame::label_size);
 		}
 	civ3::direct_at<civ3::engine::text_reader_close>(c, depth, reader);
 	civ3::direct_at<civ3::engine::surface_release>(c, depth, surface);
@@ -298,7 +302,8 @@ void hall_draw(Cpu& c, HallOfFame self) {
 void hall_draw_title(Cpu& c, HallOfFame self) {
 	constexpr uint32_t depth = 0x10;
 	const Surface surface = self.form().surface();
-	const civ3::Clip rect = Frame(c).local<civ3::Clip>(0x10);
+	civ3::storage_t<civ3::Clip> rect_storage{};
+	const civ3::Clip rect = civ3::local_view<civ3::Clip>(rect_storage);
 	set_font(c, depth, surface, font(c, depth, 0x18));
 	style(c, depth, surface, black);
 	to_temp(c, label(self, HallOfFame::title));
@@ -477,7 +482,7 @@ void scores_sort(Cpu& c, HighScoreList list, int32_t column, int32_t reversed) {
 	if (!list.first()) return;
 	for (HighScore s = *list.first(); s; s = *s.next()) ++n;
 	if (n <= 0) return;
-	const gaddr<gaddr<HighScore>> nodes = direct_at<crt::operator_new>(c, depth, u32(n) * 4).as<gaddr<HighScore>>();
+	const gaddr<gaddr<HighScore>> nodes = direct_at<crt::operator_new>(c, depth, u32(n) * sizeof(gaddr<HighScore>)).as<gaddr<HighScore>>();
 	int32_t k = 0;
 	for (HighScore s = *list.first(); s; s = *s.next()) deref(c, nodes.plus(k++)) = s;
 	const crt::SortCompare orders[5][2] = {
@@ -487,7 +492,7 @@ void scores_sort(Cpu& c, HighScoreList list, int32_t column, int32_t reversed) {
 	    {crt::SortCompare(code_of<&order_difficulty>()), crt::SortCompare(code_of<&order_difficulty_reverse>())},
 	    {crt::SortCompare(code_of<&order_victory>()), crt::SortCompare(code_of<&order_victory_reverse>())},
 	};
-	if (u32(column) <= 4) direct_at<crt::qsort>(c, depth, nodes, u32(k), 4, orders[column][reversed != 0]);
+	if (u32(column) <= 4) direct_at<crt::qsort>(c, depth, nodes, u32(k), sizeof(gaddr<HighScore>), orders[column][reversed != 0]);
 	HighScore last = *deref(c, nodes);
 	list.first().set(last);
 	list.cursor().set(last);

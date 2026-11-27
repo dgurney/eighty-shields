@@ -308,7 +308,7 @@ uint32_t civ3::ui::scroll_bar_thumb_rect(rc::Cpu& c, const civ3::ScrollBar self,
 	thumb.top() = rect.top();
 	thumb.right() = rect.right();
 	thumb.bottom() = rect.bottom();
-	return civ3::previous_result(c);
+	return 0u;
 }
 CIV3_ADAPTER(scroll_bar_thumb_rect, civ3::ui::scroll_bar_thumb_rect);
 
@@ -327,7 +327,8 @@ void civ3::ui::scroll_bar_draw(rc::Cpu& c, ScrollBar self) {
 		const uint32_t border = u32(self.border()) & 0xff;
 		civ3::direct_at<eng::surface_draw_frame_rect>(c, 0x1c, surface, area, border, border);
 	}
-	const civ3::UiRect rect = civ3::Frame(c).local<civ3::UiRect>(0x10);
+	civ3::storage_t<civ3::UiRect> rect_storage{};
+	const civ3::UiRect rect = civ3::local_view<civ3::UiRect>(rect_storage);
 	civ3::direct_at<civ3::ui::scroll_bar_thumb_rect>(c, 0x1c, self, rect);
 	civ3::direct_at<eng::form_fill_area>(c, 0x1c, self.form(), rect, self.settings()[0].get());
 	if (const civ3::gaddr<civ3::Sprite> track = self.colors()[1]) {
@@ -372,7 +373,7 @@ CIV3_ADAPTER(scroll_bar_resize, civ3::ui::scroll_bar_resize);
 // The pointer moved while it holds the press: the thumb dragged to it, or
 // the page's repeat (once its first delay has passed) while the pointer is
 // past the thumb; the parent told of a change.
-void civ3::ui::scroll_bar_mouse_move(rc::Cpu& c, ScrollBar self, int32_t, int32_t) {
+void civ3::ui::scroll_bar_mouse_move(rc::Cpu& c, ScrollBar self, int32_t input_px, int32_t input_py) {
 	if (!self.pointer_entered()) {
 		self.pointer_entered() = 1;
 		if (civ3::direct<eng::feedback_on>(c)) civ3::direct<eng::feedback_play>(c, civ3::source_literals::str_mouseoverleft.ptr());
@@ -384,8 +385,8 @@ void civ3::ui::scroll_bar_mouse_move(rc::Cpu& c, ScrollBar self, int32_t, int32_
 	const int32_t before = self.position();
 	// The pointer's place, in the argument slots, which the drag changes
 	// and the mouse's position fills.
-	const civ3::Frame frame(c);
-	const civ3::Local<int32_t> px = frame.arg<int32_t>(0), py = frame.arg<int32_t>(1);
+
+	const civ3::Local<int32_t> px = civ3::local_view<int32_t>(input_px), py = civ3::local_view<int32_t>(input_py);
 	const civ3::UiRect thumb = self.thumb();
 	if (self.repeat_direction() == 0) {
 		const int32_t w = thumb.right() - thumb.left();

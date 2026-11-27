@@ -58,8 +58,8 @@ bool plays(int32_t kind) {
 // Whether a waited-for player has not answered for 7 s since Launch was
 // pressed [guess] (unknown_73f48 is when).
 bool launch_timed_out(rc::Cpu& c, MpSession self) {
-	return self.unknown_6210d() &&
-	       platform::timer::milliseconds(c) - static_cast<uint32_t>(self.unknown_73f48()) > 7000;
+	return self.counting_down() &&
+	       platform::timer::milliseconds(c) - static_cast<uint32_t>(self.countdown_began()) > 7000;
 }
 
 } // namespace
@@ -67,7 +67,7 @@ bool launch_timed_out(rc::Cpu& c, MpSession self) {
 uint8_t mp_session_check_exit(rc::Cpu& c, MpSession self, uint8_t tell) {
 	bool ok = true;
 	for (uint32_t k = 2; k <= 8 && ok; ++k)
-		if (!self.unknown_73f9c()[k] && (self.unknown_ccc() || self.unknown_ccf())) ok = false;
+		if (!self.ready()[k] && (self.from_save() || self.sends_scenario())) ok = false;
 	if (launch_timed_out(c, self)) ok = false;
 	else if (ok) return 1;
 	if (tell) refuse(c, ::source_literals::str_mp_no_exit.ptr());
@@ -98,7 +98,7 @@ uint8_t mp_session_check_turnless_ai(rc::Cpu& c, MpSession) {
 }
 
 uint8_t mp_session_check_numbers(rc::Cpu& c, MpSession self) {
-	if (!human_leader(c) && !self.unknown_ccc()) return 1;
+	if (!human_leader(c) && !self.from_save()) return 1;
 	uint32_t taken = 0;
 	for (int32_t k = 1; k <= 8; ++k) {
 		const mp_player::Record r = mp_player::record(c, k);
@@ -115,7 +115,7 @@ uint8_t mp_session_check_numbers(rc::Cpu& c, MpSession self) {
 }
 
 uint8_t mp_session_check_races(rc::Cpu& c, MpSession self) {
-	if (self.unknown_ccc()) return 1;
+	if (self.from_save()) return 1;
 	const int32_t count = civ3::the_scenario(c).civilization_count();
 	for (int32_t i = 1; i <= 8; ++i) {
 		const mp_player::Record a = mp_player::record(c, i);
@@ -175,13 +175,13 @@ uint8_t mp_session_check_all_received(rc::Cpu& c, MpSession self) {
 	if (mp_setup::the_mp_setup(c).game_type() == 4) return 1;
 	bool ok = true;
 	for (uint32_t k = 2; k <= 8 && ok; ++k)
-		if (!self.unknown_73f9c()[k]) ok = false;
+		if (!self.ready()[k]) ok = false;
 	if (!ok) refuse(c, ::source_literals::str_mp_no_exit.ptr());
 	return ok;
 }
 
 void mp_session_fit_world_size(rc::Cpu& c, MpSession self) {
-	if (civ3::the_scenario(c).sections_loaded()[1].get() || self.unknown_ccc() ||
+	if (civ3::the_scenario(c).sections_loaded()[1].get() || self.from_save() ||
 	    mp_setup::the_mp_setup(c).game_kind() == 3)
 		return;
 	int32_t count = 0;

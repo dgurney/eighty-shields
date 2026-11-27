@@ -18,12 +18,10 @@
 
 namespace civ3::net {
 
-// A message of `M` made at the entry esp less its size, where every
-// sender's `sub esp, <size>` puts it, with its calls below it.
-template <class M> M make_in_frame(rc::Cpu& c) {
-	constexpr uint32_t size = sizeof(typename M::Layout);
-	const M message = Frame(c).local<M>(size);
-	direct_at<message_make>(c, size, message.head(), M::kind, size, 0u, int32_t{to_all});
+template <class M> M make_message(rc::Cpu& c, typename M::Layout& storage, MessageKind kind = M::kind) {
+	constexpr uint32_t size = sizeof storage;
+	const M message = local_view<M>(storage);
+	direct<message_make>(c, message.head(), kind, size, 0u, int32_t{to_all});
 	return message;
 }
 

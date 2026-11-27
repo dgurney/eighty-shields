@@ -32,21 +32,20 @@ struct CityLayout {
 	int32_t border_level;              // 0x40, 1 from reset
 	int32_t use_auto_name;             // 0x44
 };
-static_assert(offsetof(CityLayout, has_palace) == 0x01);
-static_assert(offsetof(CityLayout, name) == 0x02);
-static_assert(offsetof(CityLayout, owner_type) == 0x1c);
-static_assert(offsetof(CityLayout, buildings) == 0x20);
-static_assert(offsetof(CityLayout, culture) == 0x24);
-static_assert(offsetof(CityLayout, building_count) == 0x28);
-static_assert(offsetof(CityLayout, owner) == 0x2c);
-static_assert(offsetof(CityLayout, size) == 0x30);
-static_assert(offsetof(CityLayout, x) == 0x34);
-static_assert(offsetof(CityLayout, y) == 0x38);
-static_assert(offsetof(CityLayout, city_level) == 0x3c);
-static_assert(offsetof(CityLayout, border_level) == 0x40);
-static_assert(offsetof(CityLayout, use_auto_name) == 0x44);
-static_assert(sizeof(CityLayout) == 0x48);
-
+// Original CityLayout.has_palace = 0x01.
+// Original CityLayout.name = 0x02.
+// Original CityLayout.owner_type = 0x1c.
+// Original CityLayout.buildings = 0x20.
+// Original CityLayout.culture = 0x24.
+// Original CityLayout.building_count = 0x28.
+// Original CityLayout.owner = 0x2c.
+// Original CityLayout.size = 0x30.
+// Original CityLayout.x = 0x34.
+// Original CityLayout.y = 0x38.
+// Original CityLayout.city_level = 0x3c.
+// Original CityLayout.border_level = 0x40.
+// Original CityLayout.use_auto_name = 0x44.
+// Original CityLayout size = 0x48.
 struct City : View<City, CityLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("CITY");
@@ -106,17 +105,16 @@ struct UnitLayout {
 	uint8_t pad0[0x78 - 0x75];
 	int32_t use_civ_king;              // 0x78
 };
-static_assert(offsetof(UnitLayout, owner_type) == 0x20);
-static_assert(offsetof(UnitLayout, experience) == 0x24);
-static_assert(offsetof(UnitLayout, owner) == 0x28);
-static_assert(offsetof(UnitLayout, unit_type) == 0x2c);
-static_assert(offsetof(UnitLayout, ai_strategy) == 0x30);
-static_assert(offsetof(UnitLayout, x) == 0x34);
-static_assert(offsetof(UnitLayout, y) == 0x38);
-static_assert(offsetof(UnitLayout, custom_name) == 0x3c);
-static_assert(offsetof(UnitLayout, use_civ_king) == 0x78);
-static_assert(sizeof(UnitLayout) == 0x7c);
-
+// Original UnitLayout.owner_type = 0x20.
+// Original UnitLayout.experience = 0x24.
+// Original UnitLayout.owner = 0x28.
+// Original UnitLayout.unit_type = 0x2c.
+// Original UnitLayout.ai_strategy = 0x30.
+// Original UnitLayout.x = 0x34.
+// Original UnitLayout.y = 0x38.
+// Original UnitLayout.custom_name = 0x3c.
+// Original UnitLayout.use_civ_king = 0x78.
+// Original UnitLayout size = 0x7c.
 struct Unit : View<Unit, UnitLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("UNIT");

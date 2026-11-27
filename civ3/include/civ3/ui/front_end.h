@@ -27,6 +27,7 @@ CIV3_GLOBAL(ok_button_sprites, ok_button_sprites, embed<Sprite>[3]);
 CIV3_GLOBAL(close_button_sprites, close_button_sprites, embed<Sprite>[3]);
 CIV3_GLOBAL(check_box_sprites, check_box_sprites, embed<Sprite>[3]);
 CIV3_GLOBAL(round_button_sprites, round_button_sprites, embed<Sprite>[9]);
+CIV3_GLOBAL_ELEMENT(radio_button_sprites, round_button_sprites, round_button_sprites, 6);
 CIV3_GLOBAL(radio_button_sprites, radio_button_sprites, embed<Sprite>[3]);
 CIV3_GLOBAL(advisor_close_sprites, advisor_close_sprites, embed<Sprite>[3]);
 CIV3_GLOBAL(font_table, font_table, DrawingFontTable);
@@ -82,28 +83,27 @@ struct WorldSetupLayout {
 	char ok_tip[0x100];                // 0x3c34
 	char back_tip[0x100];              // 0x3d34
 };
-static_assert(offsetof(WorldSetupLayout, title_font) == 0x574);
-static_assert(offsetof(WorldSetupLayout, background) == 0x580);
-static_assert(offsetof(WorldSetupLayout, landmass_pictures) == 0x5ac);
-static_assert(offsetof(WorldSetupLayout, landmass_buttons) == 0x738);
-static_assert(offsetof(WorldSetupLayout, climate_pictures) == 0xbdc);
-static_assert(offsetof(WorldSetupLayout, climate_buttons) == 0xc60);
-static_assert(offsetof(WorldSetupLayout, temperature_pictures) == 0xdec);
-static_assert(offsetof(WorldSetupLayout, temperature_buttons) == 0xe70);
-static_assert(offsetof(WorldSetupLayout, age_pictures) == 0xffc);
-static_assert(offsetof(WorldSetupLayout, age_buttons) == 0x1080);
-static_assert(offsetof(WorldSetupLayout, seed_field) == 0x120c);
-static_assert(offsetof(WorldSetupLayout, ok_button) == 0x2bb0);
-static_assert(offsetof(WorldSetupLayout, back_button) == 0x3284);
-static_assert(offsetof(WorldSetupLayout, hit_map) == 0x3958);
-static_assert(offsetof(WorldSetupLayout, world_size) == 0x3c10);
-static_assert(offsetof(WorldSetupLayout, barbarian_activity) == 0x3c14);
-static_assert(offsetof(WorldSetupLayout, age) == 0x3c28);
-static_assert(offsetof(WorldSetupLayout, hovered) == 0x3c2c);
-static_assert(offsetof(WorldSetupLayout, result) == 0x3c30);
-static_assert(offsetof(WorldSetupLayout, ok_tip) == 0x3c34);
-static_assert(offsetof(WorldSetupLayout, back_tip) == 0x3d34);
-
+// Original WorldSetupLayout.title_font = 0x574.
+// Original WorldSetupLayout.background = 0x580.
+// Original WorldSetupLayout.landmass_pictures = 0x5ac.
+// Original WorldSetupLayout.landmass_buttons = 0x738.
+// Original WorldSetupLayout.climate_pictures = 0xbdc.
+// Original WorldSetupLayout.climate_buttons = 0xc60.
+// Original WorldSetupLayout.temperature_pictures = 0xdec.
+// Original WorldSetupLayout.temperature_buttons = 0xe70.
+// Original WorldSetupLayout.age_pictures = 0xffc.
+// Original WorldSetupLayout.age_buttons = 0x1080.
+// Original WorldSetupLayout.seed_field = 0x120c.
+// Original WorldSetupLayout.ok_button = 0x2bb0.
+// Original WorldSetupLayout.back_button = 0x3284.
+// Original WorldSetupLayout.hit_map = 0x3958.
+// Original WorldSetupLayout.world_size = 0x3c10.
+// Original WorldSetupLayout.barbarian_activity = 0x3c14.
+// Original WorldSetupLayout.age = 0x3c28.
+// Original WorldSetupLayout.hovered = 0x3c2c.
+// Original WorldSetupLayout.result = 0x3c30.
+// Original WorldSetupLayout.ok_tip = 0x3c34.
+// Original WorldSetupLayout.back_tip = 0x3d34.
 struct WorldSetup : View<WorldSetup, WorldSetupLayout> {
 	using View::View;
 	CIV3_FIELDS(form, title_font, heading_font, choice_font, background, landmass_pictures, landmass_buttons,

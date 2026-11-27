@@ -88,7 +88,7 @@ void open_audience(rc::Cpu& c, uint32_t depth, MpObject self, int32_t civ) {
 // A label of the text (Text\labels.txt's, by its offset in the table).
 gaddr<char> label(rc::Cpu& c, uint32_t offset) {
 	return civ3::direct<civ3::engine::text_buffer_check_ptr>(c, civ3::the_text_buffer(c),
-		Bytes(civ3::text_labels(c)).at<gaddr<const char>>(offset).get());
+		civ3::text_labels(c)[offset / sizeof(uint32_t)].get());
 }
 
 // The pause's labels: the pause of a resynchronisation, a player's resume,
@@ -103,7 +103,7 @@ constexpr uint32_t upgrade_command = 0x10000100;
 void audience_received(rc::Cpu& c, MpObject self, AudienceMessage message) {
 	// The reply sits 0x26fc below the entry esp and the popup 0x26c0 below
 	// it (0x00477753's frame), the calls under both.
-	constexpr uint32_t depth = 0x2714, reply_at = 0x26fc, popup_at = 0x26c0;
+	constexpr uint32_t depth = 0x2714;
 	if (!player(c, u32(message.asker())).id() || !player(c, u32(message.asked())).id()) return;
 	const auto unavailable = [&] {
 		if (diplomacy_open(c)) return AudienceAnswer::in_diplomacy;
@@ -115,7 +115,8 @@ void audience_received(rc::Cpu& c, MpObject self, AudienceMessage message) {
 		if (self.audience_wait()[u32(message.asker())]) {
 			answer = AudienceAnswer::refused;
 		} else {
-			const GamePopup popup = Frame(c).local<GamePopup>(popup_at);
+			civ3::storage_t<GamePopup> popup_storage{};
+			const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
 			ui::construct_game_popup(c, depth, popup);
 			audience_params(c, depth, message.asker());
 			popup.as<Popup>().set_script_text_at(c, depth, civ3::script_path(c).ptr(), ::source_literals::str_mp_diplocontact.ptr(), -1, 0, 0, 0);
@@ -132,7 +133,8 @@ void audience_received(rc::Cpu& c, MpObject self, AudienceMessage message) {
 	}
 	const int32_t asker = message.asker();
 	const int32_t record = mp_player::machine_of(c, asker);
-	const AudienceReplyMessage reply = Frame(c).local<AudienceReplyMessage>(reply_at);
+	civ3::storage_t<AudienceReplyMessage> reply_storage{};
+	const AudienceReplyMessage reply = civ3::local_view<AudienceReplyMessage>(reply_storage);
 	direct_at<message_make>(c, depth, reply.head(), reply.kind, u32(sizeof(AudienceReplyMessage::Layout)), 0u,
 	                        int32_t{to_all});
 	reply.asker() = asker;
@@ -147,7 +149,7 @@ void audience_received(rc::Cpu& c, MpObject self, AudienceMessage message) {
 
 void audience_reply_received(rc::Cpu& c, MpObject self, AudienceReplyMessage message) {
 	// The audience's end sits 0x34 below the entry esp (0x00477a30's frame).
-	constexpr uint32_t depth = 0x40, end_at = 0x34;
+	constexpr uint32_t depth = 0x40;
 	if (!player(c, u32(message.asked())).id() || !player(c, u32(message.asker())).id()) return;
 	if (message.answer() == static_cast<int32_t>(AudienceAnswer::met)) {
 		if (!diplomacy_open(c) && screens_free(c, depth, self, 1, 0)) {
@@ -160,7 +162,8 @@ void audience_reply_received(rc::Cpu& c, MpObject self, AudienceReplyMessage mes
 		int32_t record = 1;
 		for (; record <= static_cast<int32_t>(mp_player::machines); ++record)
 			if (mp_player::slot_of(c, record) == asked && mp_player::id_of(c, record)) break;
-		const EndAudienceMessage end = Frame(c).local<EndAudienceMessage>(end_at);
+		civ3::storage_t<EndAudienceMessage> end_storage{};
+		const EndAudienceMessage end = civ3::local_view<EndAudienceMessage>(end_storage);
 		direct_at<message_make>(c, depth, end.head(), end.kind, u32(sizeof(EndAudienceMessage::Layout)), 0u,
 		                        int32_t{to_all});
 		end.player() = record;

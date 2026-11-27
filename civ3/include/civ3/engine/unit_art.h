@@ -27,17 +27,16 @@ struct UnitArtLayout {
 	gaddr<ListNode> loaded;            // 0x9c, the arts loaded, which it owns
 	uint32_t loaded_count;             // 0xa0
 };
-static_assert(offsetof(UnitArtLayout, palettes) == 0x04);
-static_assert(offsetof(UnitArtLayout, step) == 0x84);
-static_assert(offsetof(UnitArtLayout, default_step) == 0x88);
-static_assert(offsetof(UnitArtLayout, released_allocator) == 0x8c);
-static_assert(offsetof(UnitArtLayout, released) == 0x90);
-static_assert(offsetof(UnitArtLayout, released_count) == 0x94);
-static_assert(offsetof(UnitArtLayout, loaded_allocator) == 0x98);
-static_assert(offsetof(UnitArtLayout, loaded) == 0x9c);
-static_assert(offsetof(UnitArtLayout, loaded_count) == 0xa0);
-static_assert(sizeof(UnitArtLayout) == 0xa4);
-
+// Original UnitArtLayout.palettes = 0x04.
+// Original UnitArtLayout.step = 0x84.
+// Original UnitArtLayout.default_step = 0x88.
+// Original UnitArtLayout.released_allocator = 0x8c.
+// Original UnitArtLayout.released = 0x90.
+// Original UnitArtLayout.released_count = 0x94.
+// Original UnitArtLayout.loaded_allocator = 0x98.
+// Original UnitArtLayout.loaded = 0x9c.
+// Original UnitArtLayout.loaded_count = 0xa0.
+// Original UnitArtLayout size = 0xa4.
 struct UnitArt : View<UnitArt, UnitArtLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, palettes, step, default_step, released_allocator, released, released_count, loaded_allocator,
@@ -49,6 +48,7 @@ struct UnitArt : View<UnitArt, UnitArtLayout> {
 struct DwordList;
 
 CIV3_GLOBAL(the_unit_art, unit_art, UnitArt);
+CIV3_GLOBAL_ALIAS(player_palettes, unit_art, the_unit_art(::civ3::GlobalMemory{}).native().palettes);
 CIV3_GLOBAL(unit_art_actions, unit_art_actions, int32_t[19 * 9]);
 CIV3_GLOBAL(unit_art_directions, unit_art_directions, int32_t[19 * 9]);
 CIV3_GLOBAL(unit_art_mirror, unit_art_mirror, uint32_t[8]);

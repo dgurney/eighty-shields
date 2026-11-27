@@ -85,7 +85,7 @@ CIV3_GLOBAL(interface_sounds, interface_sounds, embed<SoundProxy>[63]);
 // the text buffer checks it.
 gaddr<char> label(rc::Cpu& c, uint32_t depth, uint32_t offset) {
 	return direct_at<engine::text_buffer_check_ptr>(c, depth, the_text_buffer(c),
-		text_labels(c)[offset / sizeof(gaddr<const char>)].get());
+		text_labels(c)[offset / ::civ3::labels::original_pointer_size].get());
 }
 // The text buffer (temp_str) made a label's text.
 void set_temp(rc::Cpu& c, uint32_t depth, uint32_t offset) {
@@ -190,7 +190,8 @@ void replay_screen_set_up(rc::Cpu& c, B self) {
 	// Its local surface, which the pictures are read into, at the
 	// original's place below its exception registration.
 	constexpr uint32_t depth = 0x2d4;
-	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	direct_at<engine::surface_construct>(c, depth, surface);
 	const int32_t left = (civ3::the_scenario(c).screen_width() - 0x400) / 2;
 	self.left() = left;
@@ -342,7 +343,8 @@ void replay_screen_mouse_move(rc::Cpu& c, B self, int32_t x, int32_t y) {
 	// The tip's rectangle, whose address goes to the window's invalidate and
 	// its tip, at the original's place.
 	constexpr uint32_t depth = 0x1c;
-	const UiRect tip = civ3::Frame(c).local<UiRect>(0x10);
+	civ3::storage_t<UiRect> tip_storage{};
+	const UiRect tip = civ3::local_view<UiRect>(tip_storage);
 	struct Tip {
 		uint32_t rect;
 		B::Button button;

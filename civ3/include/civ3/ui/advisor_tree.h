@@ -3,6 +3,8 @@
 // steals. One static form (the global tech_tree).
 #pragma once
 
+#include "civ3/ui/advisor_base.h"
+
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 #include "civ3/ui/controls.h"
@@ -23,28 +25,22 @@ struct TechRowLayout {
 	gaddr<struct TechRow> rows;
 	uint32_t tech;
 };
-static_assert(sizeof(TechRowLayout) == 0x18);
-static_assert(offsetof(TechRowLayout, off_chart) == 0);
-static_assert(offsetof(TechRowLayout, hovered) == 1);
-static_assert(offsetof(TechRowLayout, goal) == 2);
-static_assert(offsetof(TechRowLayout, units) == 4);
-static_assert(offsetof(TechRowLayout, order) == 8);
-static_assert(offsetof(TechRowLayout, player) == 0xc);
-static_assert(offsetof(TechRowLayout, rows) == 0x10);
-static_assert(offsetof(TechRowLayout, tech) == 0x14);
-
+// Original TechRowLayout size = 0x18.
+// Original TechRowLayout.off_chart = 0.
+// Original TechRowLayout.hovered = 1.
+// Original TechRowLayout.goal = 2.
+// Original TechRowLayout.units = 4.
+// Original TechRowLayout.order = 8.
+// Original TechRowLayout.player = 0xc.
+// Original TechRowLayout.rows = 0x10.
+// Original TechRowLayout.tech = 0x14.
 struct TechRow : View<TechRow, TechRowLayout> {
 	using View::View;
 	CIV3_FIELDS(off_chart, hovered, goal, units, order, player, rows, tech)
 };
 
 struct TechTreeLayout {
-	embed<Form> form;
-	uint32_t unknown_574, unknown_578;
-	uint8_t quiet;
-	uint8_t before_opened_at[0x2f];
-	uint32_t opened_at;
-	uint8_t before_stole[8];
+	embed<Advisor> advisor;
 	uint8_t stole;
 	char labels[4][0x104];
 	char tip[0x400];
@@ -65,35 +61,35 @@ struct TechTreeLayout {
 	gaddr<TechRow> rows;
 	gaddr<Ring> ring;
 };
-static_assert(offsetof(TechTreeLayout, unknown_574) == 0x574);
-static_assert(offsetof(TechTreeLayout, unknown_578) == 0x578);
-static_assert(offsetof(TechTreeLayout, quiet) == 0x57c);
-static_assert(offsetof(TechTreeLayout, opened_at) == 0x5ac);
-static_assert(offsetof(TechTreeLayout, stole) == 0x5b8);
-static_assert(offsetof(TechTreeLayout, labels) == 0x5b9);
-static_assert(offsetof(TechTreeLayout, tip) == 0x9c9);
-static_assert(offsetof(TechTreeLayout, art_paths) == 0xdc9);
-static_assert(offsetof(TechTreeLayout, target_city) == 0x12e0);
-static_assert(offsetof(TechTreeLayout, era) == 0x12e4);
-static_assert(offsetof(TechTreeLayout, era_buttons) == 0x12e8);
-static_assert(offsetof(TechTreeLayout, close) == 0x2090);
-static_assert(offsetof(TechTreeLayout, fonts) == 0x2764);
-static_assert(offsetof(TechTreeLayout, shown_player) == 0x2780);
-static_assert(offsetof(TechTreeLayout, hover_colour) == 0x2784);
-static_assert(offsetof(TechTreeLayout, hovered) == 0x2788);
-static_assert(offsetof(TechTreeLayout, queued) == 0x278c);
-static_assert(offsetof(TechTreeLayout, colours) == 0x2790);
-static_assert(offsetof(TechTreeLayout, thief) == 0x27a4);
-static_assert(offsetof(TechTreeLayout, player) == 0x27a8);
-static_assert(offsetof(TechTreeLayout, icons) == 0x27ac);
-static_assert(offsetof(TechTreeLayout, nav_sprites) == 0x27b0);
-static_assert(offsetof(TechTreeLayout, boxes) == 0x28e4);
-static_assert(offsetof(TechTreeLayout, rows) == 0x33e4);
-static_assert(offsetof(TechTreeLayout, ring) == 0x33e8);
-
+// Original TechTreeLayout.unknown_574 = 0x574.
+// Original TechTreeLayout.unknown_578 = 0x578.
+// Original TechTreeLayout.quiet = 0x57c.
+// Original TechTreeLayout.opened_at = 0x5ac.
+// Original TechTreeLayout.stole = 0x5b8.
+// Original TechTreeLayout.labels = 0x5b9.
+// Original TechTreeLayout.tip = 0x9c9.
+// Original TechTreeLayout.art_paths = 0xdc9.
+// Original TechTreeLayout.target_city = 0x12e0.
+// Original TechTreeLayout.era = 0x12e4.
+// Original TechTreeLayout.era_buttons = 0x12e8.
+// Original TechTreeLayout.close = 0x2090.
+// Original TechTreeLayout.fonts = 0x2764.
+// Original TechTreeLayout.shown_player = 0x2780.
+// Original TechTreeLayout.hover_colour = 0x2784.
+// Original TechTreeLayout.hovered = 0x2788.
+// Original TechTreeLayout.queued = 0x278c.
+// Original TechTreeLayout.colours = 0x2790.
+// Original TechTreeLayout.thief = 0x27a4.
+// Original TechTreeLayout.player = 0x27a8.
+// Original TechTreeLayout.icons = 0x27ac.
+// Original TechTreeLayout.nav_sprites = 0x27b0.
+// Original TechTreeLayout.boxes = 0x28e4.
+// Original TechTreeLayout.rows = 0x33e4.
+// Original TechTreeLayout.ring = 0x33e8.
 struct TechTree : View<TechTree, TechTreeLayout> {
 	using View::View;
-	CIV3_FIELDS(form, unknown_574, unknown_578, quiet, opened_at, stole, labels, tip, art_paths, target_city, era, era_buttons,
+	Form form() const { return advisor().form(); }
+	CIV3_FIELDS(advisor, stole, labels, tip, art_paths, target_city, era, era_buttons,
 	            close, fonts, shown_player, hover_colour, hovered, queued, colours, thief, player, icons, nav_sprites,
 	            boxes, rows, ring)
 

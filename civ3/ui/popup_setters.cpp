@@ -139,7 +139,7 @@ CIV3_ADAPTER(popup_set_position, civ3::ui::popup_set_position);
 // The check box choices' selection.
 uint32_t civ3::ui::popup_set_checked(rc::Cpu& c, Popup p, uint32_t checked) {
 	direct<check_box_set_checked>(c, p.choices_check_box(), checked);
-	return previous_result(c);
+	return 0u;
 }
 CIV3_ADAPTER(popup_set_checked, civ3::ui::popup_set_checked);
 uint32_t civ3::ui::popup_checked(rc::Cpu&, Popup p) {
@@ -174,43 +174,48 @@ CIV3_ADAPTER(popup_set_heading_fonts, civ3::ui::popup_set_heading_fonts);
 namespace {
 // Text style `k` of a table of colours, shadows' colours and shadows'
 // offsets of `n` styles each: (colour, shadow, dx, dy).
-template <size_t N>
-uint32_t set_style(const civ3::Array<civ3::Array<civ3::Field<uint32_t>, N>, 4>& styles, uint32_t k,
-                   uint32_t color, uint32_t shadow, uint32_t dx, uint32_t dy) {
-	styles[0][k] = color;
-	styles[1][k] = shadow;
-	styles[2][k] = dx;
-	styles[3][k] = dy;
+uint32_t set_text_style(civ3::PopupDefaults styles, uint32_t k, uint32_t color, uint32_t shadow, uint32_t dx, uint32_t dy) {
+	styles.text_colors()[k] = color;
+	styles.text_shadow_colors()[k] = shadow;
+	styles.text_shadow_dx()[k] = dx;
+	styles.text_shadow_dy()[k] = dy;
+	return dy;
+}
+uint32_t set_button_style(civ3::PopupDefaults styles, uint32_t k, uint32_t color, uint32_t shadow, uint32_t dx, uint32_t dy) {
+	styles.button_text_colors()[k].value() = static_cast<uint8_t>(color);
+	styles.button_shadow_colors()[k] = shadow;
+	styles.button_shadow_dx()[k] = dx;
+	styles.button_shadow_dy()[k] = dy;
 	return dy;
 }
 } // namespace
 
 uint32_t civ3::ui::popup_set_text_style0(rc::Cpu& c, uint32_t color, uint32_t shadow, uint32_t dx, uint32_t dy) {
-	return set_style(popup_text_styles(c), 0, color, shadow, dx, dy);
+	return set_text_style(popup_defaults(c), 0, color, shadow, dx, dy);
 }
 CIV3_ADAPTER(popup_set_text_style0, civ3::ui::popup_set_text_style0);
 uint32_t civ3::ui::popup_set_text_style1(rc::Cpu& c, uint32_t color, uint32_t shadow, uint32_t dx, uint32_t dy) {
-	return set_style(popup_text_styles(c), 1, color, shadow, dx, dy);
+	return set_text_style(popup_defaults(c), 1, color, shadow, dx, dy);
 }
 CIV3_ADAPTER(popup_set_text_style1, civ3::ui::popup_set_text_style1);
 uint32_t civ3::ui::popup_set_text_style2(rc::Cpu& c, uint32_t color, uint32_t shadow, uint32_t dx, uint32_t dy) {
-	return set_style(popup_text_styles(c), 2, color, shadow, dx, dy);
+	return set_text_style(popup_defaults(c), 2, color, shadow, dx, dy);
 }
 CIV3_ADAPTER(popup_set_text_style2, civ3::ui::popup_set_text_style2);
 uint32_t civ3::ui::popup_set_text_style3(rc::Cpu& c, uint32_t color, uint32_t shadow, uint32_t dx, uint32_t dy) {
-	return set_style(popup_text_styles(c), 3, color, shadow, dx, dy);
+	return set_text_style(popup_defaults(c), 3, color, shadow, dx, dy);
 }
 CIV3_ADAPTER(popup_set_text_style3, civ3::ui::popup_set_text_style3);
 uint32_t civ3::ui::popup_set_button_style0(rc::Cpu& c, uint32_t color, uint32_t shadow, uint32_t dx, uint32_t dy) {
-	return set_style(popup_button_styles(c), 0, color, shadow, dx, dy);
+	return set_button_style(popup_defaults(c), 0, color, shadow, dx, dy);
 }
 CIV3_ADAPTER(popup_set_button_style0, civ3::ui::popup_set_button_style0);
 uint32_t civ3::ui::popup_set_button_style1(rc::Cpu& c, uint32_t color, uint32_t shadow, uint32_t dx, uint32_t dy) {
-	return set_style(popup_button_styles(c), 1, color, shadow, dx, dy);
+	return set_button_style(popup_defaults(c), 1, color, shadow, dx, dy);
 }
 CIV3_ADAPTER(popup_set_button_style1, civ3::ui::popup_set_button_style1);
 uint32_t civ3::ui::popup_set_button_style2(rc::Cpu& c, uint32_t color, uint32_t shadow, uint32_t dx, uint32_t dy) {
-	return set_style(popup_button_styles(c), 2, color, shadow, dx, dy);
+	return set_button_style(popup_defaults(c), 2, color, shadow, dx, dy);
 }
 CIV3_ADAPTER(popup_set_button_style2, civ3::ui::popup_set_button_style2);
 
@@ -278,7 +283,7 @@ CIV3_ADAPTER(popup_hit_test, civ3::ui::popup_hit_test);
 // Its choices' three radio button sprites (+0x14cc), and two more words
 // (+0x14e0, +0x14e4), which the game popup's form passes on.
 civ3::Sprite civ3::ui::popup_set_choices_radio_sprites(rc::Cpu&, Popup p, Sprite first, Sprite second, Sprite third) {
-	const Array<Ptr<Sprite>, 3> sprites = p.choices_storage().radio_sprites();
+	const Array<Ptr<Sprite>, 3> sprites = p.choices_storage().radio().images();
 	sprites[0] = first;
 	sprites[1] = second;
 	sprites[2] = third;
@@ -286,12 +291,12 @@ civ3::Sprite civ3::ui::popup_set_choices_radio_sprites(rc::Cpu&, Popup p, Sprite
 }
 CIV3_ADAPTER(popup_set_choices_radio_sprites, civ3::ui::popup_set_choices_radio_sprites);
 uint32_t civ3::ui::popup_set_choices_word_14e0(rc::Cpu&, Popup p, uint32_t value) {
-	p.choices_storage().unknown_78() = value;
+	p.choices_storage().radio().hover_color() = value;
 	return value;
 }
 CIV3_ADAPTER(popup_set_choices_word_14e0, civ3::ui::popup_set_choices_word_14e0);
 uint32_t civ3::ui::popup_set_choices_word_14e4(rc::Cpu&, Popup p, uint32_t value) {
-	p.choices_storage().unknown_7c() = value;
+	p.choices_storage().radio().chosen_color() = value;
 	return value;
 }
 CIV3_ADAPTER(popup_set_choices_word_14e4, civ3::ui::popup_set_choices_word_14e4);
@@ -339,9 +344,11 @@ CIV3_ADAPTER(popup_new, civ3::ui::popup_new);
 // dropdown's arrow) is chosen through the popup's slot 0xd4. The id and
 // detail go to the argument slots, as the original's.
 uint32_t civ3::ui::popup_click_region(rc::Cpu& c, Popup p, int32_t x, int32_t y) {
-	const Frame frame(c);
-	const Local<uint32_t> id = frame.arg<uint32_t>(0);
-	const Local<uint32_t> detail = frame.arg<uint32_t>(1);
+	civ3::storage_t<uint32_t> id_storage = static_cast<uint32_t>(x);
+	civ3::storage_t<uint32_t> detail_storage = static_cast<uint32_t>(y);
+
+	const Local<uint32_t> id = civ3::local_view<uint32_t>(id_storage);
+	const Local<uint32_t> detail = civ3::local_view<uint32_t>(detail_storage);
 	const int32_t position = direct<region_map_at>(c, p.table(), x, y, id.ptr(), detail.ptr());
 	if (position == -1) return static_cast<uint32_t>(position);
 	if (const uint32_t result = detail.get()) return result;
@@ -384,7 +391,7 @@ uint32_t civ3::ui::popup_answer(rc::Cpu& c, Popup popup, int32_t id) {
 	if (id == -2) {
 		if (popup.flags() & cancel_flag) popup.result() = -1;
 		else {
-			if (popup.choices_storage().kind() != kind_none) return previous_result(c);
+			if (popup.choices_storage().kind() != kind_none) return 0u;
 			popup.result() = 0;
 		}
 		popup.unknown_1fd8() = 0;
@@ -393,7 +400,7 @@ uint32_t civ3::ui::popup_answer(rc::Cpu& c, Popup popup, int32_t id) {
 	}
 	finish(c, popup, false);
 	if (popup.flags() & closes_flag) return popup.form().window().close(c);
-	return previous_result(c);
+	return 0u;
 }
 CIV3_ADAPTER(popup_answer, civ3::ui::popup_answer);
 
@@ -413,15 +420,15 @@ CIV3_ADAPTER(popup_take_answer, civ3::ui::popup_take_answer);
 // answer 0, and its end; not for a check box's.
 uint32_t civ3::ui::popup_answer_running(rc::Cpu& c) {
 	const Popup popup(c, net::net_globals::popup_running(c).get().as<Popup>());
-	if (!popup) return previous_result(c);
+	if (!popup) return 0u;
 	const uint32_t kind = popup.choices_storage().kind();
 	const uint32_t flags = popup.flags();
-	if (kind == kind_check_box) return previous_result(c);
+	if (kind == kind_check_box) return 0u;
 	if (kind != kind_none && popup.choices_part().rows().count()) popup.result() = chosen(c, popup);
 	popup.unknown_1fd8() = 0;
 	finish(c, popup, true);
 	if (flags & closes_flag) return popup.form().window().close(c);
-	return previous_result(c);
+	return 0u;
 }
 CIV3_ADAPTER(popup_answer_running, civ3::ui::popup_answer_running);
 
@@ -436,10 +443,11 @@ uint32_t civ3::ui::popup_draw_picture(rc::Cpu& c, Popup popup, int32_t part) {
 	direct<engine::form_draw_frame_parts>(c, form, part);
 	const Window window = form.window();
 	const Surface surface_address = *window.frame_surfaces()[0];
-	if (!surface_address || (part != -1 && part != 0)) return previous_result(c);
-	if (!popup.picture()) return previous_result(c);
+	if (!surface_address || (part != -1 && part != 0)) return 0u;
+	if (!popup.picture()) return 0u;
 	const Surface surface = surface_address;
-	const UiRect rect = Frame(c).local<UiRect>(0x10);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	if (const engine::WindowSurface jsurface = surface.jgl_surface()->as<engine::WindowSurface>()) jsurface.get_bounds_at(c, 0x18, rect);
 	const int32_t border = window.frame_margin();
 	rect.left() += border;

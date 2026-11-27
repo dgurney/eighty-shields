@@ -6,6 +6,7 @@
 // originals' exception registrations are left out, as everywhere
 // ("Hand-written functions" in docs/ARCHITECTURE.md).
 
+#include "civ3/engine/saved_fields.h"
 #include "civ3/game/native/object_lifetimes.h"
 #include "civ3/engine/native/lines.h"
 #include "civ3/engine/native/animation_ends.h"
@@ -181,7 +182,7 @@ uint32_t civ3::game::citizen_destruct(rc::Cpu& c, Citizen self) {
 	self.io().vtable() = CIV3_VTABLE(citizen_vtable);
 	self.list_item().vtable() = CIV3_VTABLE(citizen_item_vtable);
 	self.list_item().vtable() = CIV3_VTABLE(list_item_vtable);
-	return (civ3::direct<civ3::engine::dataio_destruct>(c, self.io()), civ3::previous_result(c));
+	return (civ3::direct<civ3::engine::dataio_destruct>(c, self.io()), 0u);
 }
 CIV3_ADAPTER(citizen_destruct, civ3::game::citizen_destruct);
 
@@ -214,7 +215,7 @@ CIV3_ADAPTER(city_buildings_delete, civ3::game::city_buildings_delete);
 uint32_t civ3::game::city_population_destruct(rc::Cpu& c, CityPopulation self) {
 	self.io().vtable() = CIV3_VTABLE(city_population_vtable);
 	direct<engine::dataio_destruct>(c, self.io());
-	return previous_result(c);
+	return 0u;
 }
 CIV3_ADAPTER(city_population_destruct, civ3::game::city_population_destruct);
 
@@ -225,8 +226,7 @@ uint32_t civ3::game::city_population_record_size(rc::Cpu& c, const civ3::CityPop
 CIV3_ADAPTER(city_population_record_size, civ3::game::city_population_record_size);
 
 uint32_t civ3::game::city_population_write(rc::Cpu& c, const civ3::CityPopulation p, const gaddr<void> bytes) {
-	p.io().set_block(c, p, civ3::city_population_block);
-	return civ3::direct<civ3::engine::dataio_write>(c, p.io(), bytes);
+	return civ3::write_saved_record(c, p.io(), p, civ3::city_population_block, Bytes(c, bytes));
 }
 CIV3_ADAPTER(city_population_write, civ3::game::city_population_write);
 
@@ -363,7 +363,7 @@ CIV3_ADAPTER(cursor_sprites_destroy, civ3::game::cursor_sprites_destroy);
 civ3::Word civ3::game::game_destroy(rc::Cpu& c) { return direct<game_destruct>(c, the_game(c)); }
 CIV3_ADAPTER(game_destroy, civ3::game::game_destroy);
 uint32_t civ3::game::opengl_renderer_destroy(rc::Cpu& c) { return (civ3::direct<civ3::engine::opengl_destruct>(c,
-	lifetime_line_renderer(c)), civ3::previous_result(c)); }
+	lifetime_line_renderer(c)), 0u); }
 CIV3_ADAPTER(opengl_renderer_destroy, civ3::game::opengl_renderer_destroy);
 
 // The game's base class's destructor: its arrays by continent (with their
@@ -390,7 +390,7 @@ civ3::Word destruct_game_base(Cpu& c, Game g) {
 	civ3::direct<civ3::engine::dataio_destruct>(c, plague.io());
 	civ3::direct<civ3::engine::dataio_destruct>(c, g.date().io());
 	direct<civ3::engine::dataio_destruct>(c, g.io());
-	return has_kinds ? civ3::Word(civ3::previous_result(c)) : wonders_result;
+	return has_kinds ? civ3::Word(0u) : wonders_result;
 }
 } // namespace
 civ3::Word civ3::game::game_base_destruct(rc::Cpu& c, Game self) { return destruct_game_base(c, self); }
@@ -426,7 +426,7 @@ CIV3_ADAPTER(player_hash_base_delete, civ3::game::player_hash_base_delete);
 uint32_t civ3::game::culture_destruct(rc::Cpu& c, Culture self) {
 	self.io().vtable() = CIV3_VTABLE(culture_vtable);
 	direct<engine::dataio_destruct>(c, self.io());
-	return previous_result(c);
+	return 0u;
 }
 CIV3_ADAPTER(culture_destruct, civ3::game::culture_destruct);
 
@@ -468,7 +468,7 @@ CIV3_ADAPTER(player_hash_delete, civ3::game::player_hash_delete);
 uint32_t civ3::game::espionage_destruct(rc::Cpu& c, Espionage self) {
 	self.io().vtable() = CIV3_VTABLE(espionage_base_vtable);
 	direct<engine::dataio_destruct>(c, self.io());
-	return previous_result(c);
+	return 0u;
 }
 CIV3_ADAPTER(espionage_destruct, civ3::game::espionage_destruct);
 
@@ -544,7 +544,7 @@ civ3::CitizenArt civ3::game::citizen_art_delete(rc::Cpu& c, CitizenArt self, uin
 CIV3_ADAPTER(citizen_art_delete, civ3::game::citizen_art_delete);
 
 uint32_t civ3::game::citizen_art_destroy(rc::Cpu& c) { return (civ3::direct<civ3::game::citizen_art_destruct>(c,
-	the_citizen_art(c)), civ3::previous_result(c)); }
+	the_citizen_art(c)), 0u); }
 CIV3_ADAPTER(citizen_art_destroy, civ3::game::citizen_art_destroy);
 
 // The city base's destructor: its vtables the base's, its animation's end,
@@ -641,7 +641,7 @@ uint32_t destruct_player_base(Cpu& c, Player p) {
 	p.culture().io().vtable() = CIV3_VTABLE(culture_vtable);
 	civ3::direct<civ3::engine::dataio_destruct>(c, p.culture().as<civ3::DataIO>());
 	lists(p.lists()[0]);
-	return (civ3::direct<civ3::engine::dataio_destruct>(c, p.as<civ3::DataIO>()), civ3::previous_result(c));
+	return (civ3::direct<civ3::engine::dataio_destruct>(c, p.as<civ3::DataIO>()), 0u);
 }
 } // namespace
 uint32_t civ3::players::destruct_base(rc::Cpu& c, Player self) { return destruct_player_base(c, self); }
@@ -687,7 +687,7 @@ civ3::Espionage civ3::game::espionage_construct(rc::Cpu& c, Espionage e, int32_t
 	e.owner() = -1;
 	e.kind() = kind;
 	e.io().fourcc() = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_espn.get()), true);
-	e.io().set_block(c, e, CIV3_SAVED(Espionage, owner, cost));
+	e.io().set_block(c, e, civ3::espionage_block);
 	return e;
 }
 CIV3_ADAPTER(espionage_construct, civ3::game::espionage_construct);

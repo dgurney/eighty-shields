@@ -244,10 +244,13 @@ void military_advisor_mouse_move(rc::Cpu& c, Advisor self, int32_t x, int32_t y)
 	// What the region and the hit test leave, where the original's frame has
 	// them.
 	constexpr uint32_t depth = 0x1c;
-	const Frame frame(c);
-	Ptr<Unit> unit_at = frame.local<gaddr<Unit>>(0xc);
-	Ptr<City> city_at = frame.local<gaddr<City>>(8);
-	const Local<uint32_t> region_at = frame.local<uint32_t>(4);
+
+	civ3::storage_t<gaddr<Unit>> unit_at_storage{};
+	Ptr<Unit> unit_at = civ3::local_view<gaddr<Unit>>(unit_at_storage);
+	civ3::storage_t<gaddr<City>> city_at_storage{};
+	Ptr<City> city_at = civ3::local_view<gaddr<City>>(city_at_storage);
+	civ3::storage_t<uint32_t> region_at_storage{};
+	const Local<uint32_t> region_at = civ3::local_view<uint32_t>(region_at_storage);
 	const MilitaryAdvisor advisor = self.as<MilitaryAdvisor>();
 	Field<int32_t> pointed = advisor.pointed_tab(), lit = advisor.highlighted_tab();
 	Field<int32_t> area = self.mouse_away();
@@ -347,7 +350,8 @@ void military_advisor_mouse_move(rc::Cpu& c, Advisor self, int32_t x, int32_t y)
 void military_advisor_choose_player(rc::Cpu& c, MilitaryAdvisor self) {
 	// The menu, where the original's frame has it.
 	constexpr uint32_t depth = 0x21e4;
-	const ContextMenu menu = Frame(c).local<ContextMenu>(0x21c0);
+	civ3::storage_t<ContextMenu> menu_storage{};
+	const ContextMenu menu = civ3::local_view<ContextMenu>(menu_storage);
 	const int32_t saved = self.unknown_28d38().get();
 	const int32_t across = (civ3::the_scenario(c).screen_width().get() - 0x400) / 2, down = (civ3::the_scenario(c).screen_height().get() - 0x300) / 2;
 	civ3::direct_at<civ3::ui::context_menu_construct>(c, depth, menu);
@@ -383,14 +387,19 @@ void military_advisor_choose_player(rc::Cpu& c, MilitaryAdvisor self) {
 }
 
 void military_advisor_unit_menu(rc::Cpu& c, MilitaryAdvisor self, int32_t x, int32_t y, Unit unit) {
+	civ3::storage_t<uint8_t> allocator_storage{};
 	// The menu, its place and a row with its allocator's byte, where the
 	// original's frame has them.
 	constexpr uint32_t depth = 0x224c;
-	const Frame frame(c);
-	const auto allocator = frame.local<uint8_t>(depth - 0x13);
-	const UnitRow row = frame.local<UnitRow>(depth - 0x14);
-	const auto at_y = frame.local<int32_t>(depth - 0x30), at_x = frame.local<int32_t>(depth - 0x34);
-	const ContextMenu menu = frame.local<ContextMenu>(depth - 0x8c);
+
+	const auto allocator = civ3::local_view<uint8_t>(allocator_storage);
+	civ3::storage_t<UnitRow> row_storage{};
+	const UnitRow row = civ3::local_view<UnitRow>(row_storage);
+	civ3::storage_t<int32_t> at_x_storage{};
+	civ3::storage_t<int32_t> at_y_storage{};
+	const auto at_y = civ3::local_view<int32_t>(at_y_storage), at_x = civ3::local_view<int32_t>(at_x_storage);
+	civ3::storage_t<ContextMenu> menu_storage{};
+	const ContextMenu menu = civ3::local_view<ContextMenu>(menu_storage);
 	at_y.set(y);
 	at_x.set(x);
 	civ3::direct_at<civ3::ui::context_menu_construct>(c, depth, menu);
@@ -537,13 +546,16 @@ void military_advisor_unit_menu(rc::Cpu& c, MilitaryAdvisor self, int32_t x, int
 }
 
 void military_advisor_right_click(rc::Cpu& c, MilitaryAdvisor self, int32_t x, int32_t y) {
+	civ3::storage_t<uint32_t> region_at_storage = static_cast<uint32_t>(y);
 	// The hit's unit and city, where the original's frame has them, and the
 	// region in `y`'s slot, which it pops.
 	constexpr uint32_t depth = 0x14;
-	const Frame frame(c);
-	Ptr<Unit> unit_at = frame.local<gaddr<Unit>>(8);
-	Ptr<City> city_at = frame.local<gaddr<City>>(4);
-	const Local<uint32_t> region_at = frame.arg<uint32_t>(1);
+
+	civ3::storage_t<gaddr<Unit>> unit_at_storage{};
+	Ptr<Unit> unit_at = civ3::local_view<gaddr<Unit>>(unit_at_storage);
+	civ3::storage_t<gaddr<City>> city_at_storage{};
+	Ptr<City> city_at = civ3::local_view<gaddr<City>>(city_at_storage);
+	const Local<uint32_t> region_at = civ3::local_view<uint32_t>(region_at_storage);
 	unit_at = nullptr;
 	city_at = nullptr;
 	civ3::direct_at<civ3::ui::military_advisor_hit>(c, depth, self.as<MilitaryAdvisor>(), x, y, unit_at.ptr(), city_at.ptr());
@@ -569,12 +581,15 @@ void military_advisor_right_click(rc::Cpu& c, MilitaryAdvisor self, int32_t x, i
 }
 
 void military_advisor_left_click(rc::Cpu& c, MilitaryAdvisor self, int32_t x, int32_t y) {
+	civ3::storage_t<uint32_t> region_at_storage = static_cast<uint32_t>(y);
 	// The hit's unit and city and the region, as in the right click.
 	constexpr uint32_t depth = 0x18;
-	const Frame frame(c);
-	Ptr<Unit> unit_at = frame.local<gaddr<Unit>>(8);
-	Ptr<City> city_at = frame.local<gaddr<City>>(4);
-	const Local<uint32_t> region_at = frame.arg<uint32_t>(1);
+
+	civ3::storage_t<gaddr<Unit>> unit_at_storage{};
+	Ptr<Unit> unit_at = civ3::local_view<gaddr<Unit>>(unit_at_storage);
+	civ3::storage_t<gaddr<City>> city_at_storage{};
+	Ptr<City> city_at = civ3::local_view<gaddr<City>>(city_at_storage);
+	const Local<uint32_t> region_at = civ3::local_view<uint32_t>(region_at_storage);
 	unit_at = nullptr;
 	city_at = nullptr;
 	civ3::direct_at<civ3::ui::advisor_click>(c, depth, self.as<civ3::Advisor>(), x, y);

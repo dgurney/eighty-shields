@@ -70,7 +70,7 @@ constexpr uint32_t none = 0xFFFFFFFFu;
 // The frame below the entry esp: the original's esp after its prologue, and
 // its locals whose addresses it passes.
 constexpr uint32_t depth = 0x26f4;
-constexpr uint32_t direction_at = 0x26cc, dx_at = 0x26c8, dy_at = 0x26c4, popup_at = 0x26c0;
+
 // The popup's part (0x0060f760's popup), and the vtable slot through
 // which it sets its text.
 // The popup's flags of the palace's upgrade [guess: no cancel].
@@ -163,7 +163,7 @@ void spawn(Cpu& c, const Player& p, int32_t type, int32_t x, int32_t y, const Ti
 // sea unit beside it on a sea that is no lake; a new camp where there are
 // fewer camps than other players.
 void barbarians(Cpu& c, const Player& p) {
-	const civ3::Frame frame(c);
+
 	const Map map = civ3::the_map(c);
 	if (map.world().barbarian_activity() <= 0) return;
 	const civ3::Game game = civ3::the_game(c);
@@ -190,13 +190,16 @@ void barbarians(Cpu& c, const Player& p) {
 		    (civ3::direct_at<civ3::random::draw>(c, depth, game.random(), 8) & 0xFFFF) != 0)
 			continue;
 		const int32_t cx = x & 0xFFFF, cy = y & 0xFFFF;
-		const civ3::Local<int32_t> direction = frame.local<int32_t>(direction_at);
+		civ3::storage_t<int32_t> direction_storage{};
+		const civ3::Local<int32_t> direction = civ3::local_view<int32_t>(direction_storage);
 		if (!civ3::direct_at<civ3::map::sea_direction>(c, depth,
 			map, cx, cy, p.id(), direction.ptr(), nullptr) ||
 		    direction == 0)
 			continue;
-		const civ3::Local<int32_t> dx = frame.local<int32_t>(dx_at);
-		const civ3::Local<int32_t> dy = frame.local<int32_t>(dy_at);
+		civ3::storage_t<int32_t> dx_storage{};
+		const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+		civ3::storage_t<int32_t> dy_storage{};
+		const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 		civ3::direct_at<civ3::map::neighbor_offset>(c, depth, direction, dx.ptr(),
 		                                            dy.ptr());
 		const int32_t nx = civ3::direct_at<civ3::map::wrap_x>(c, depth, map, plus(cx, dx));
@@ -235,7 +238,8 @@ void destruct_popup(Cpu& c, civ3::GamePopup popup) {
 // The palace's upgrade that the screen's player chooses, on its stack's
 // popup, and the palace's view unless it is cancelled.
 void palace_popup(Cpu& c, civ3::Palace palace) {
-	const civ3::GamePopup popup = civ3::Frame(c).local<civ3::GamePopup>(popup_at);
+	civ3::storage_t<civ3::GamePopup> popup_storage{};
+	const civ3::GamePopup popup = civ3::local_view<civ3::GamePopup>(popup_storage);
 	civ3::direct_at<civ3::game::play_sound_effect>(c, depth, sound_palace);
 	civ3::direct_at<civ3::palaces::upgrade>(c, depth, palace);
 	civ3::ui::construct_game_popup(c, depth, popup);
@@ -298,8 +302,8 @@ void do_production_phase(rc::Cpu& c, Player p) {
 			if (city && int32_t{city.owner()} == p.id()) direct_at<cities::recompute_yields_and_happiness>(c, depth, city);
 		}
 		if (p.id() == screen_player(c))
-			(civ3::direct_at<civ3::ui::main_gui_show_notice>(c, depth, civ3::the_main_gui(c),
-				::source_literals::str_summary_end_golden_age.ptr(), nullptr), civ3::previous_result(c));
+			civ3::direct_at<civ3::ui::main_gui_show_notice>(c, depth, civ3::the_main_gui(c),
+				::source_literals::str_summary_end_golden_age.ptr(), nullptr);
 	}
 	if (human(c, p.id())) {
 		for (int32_t t = 0; t < civ3::the_scenario(c).unit_type_count(); ++t) {
@@ -384,8 +388,8 @@ void do_production_phase(rc::Cpu& c, Player p) {
 		palace_popup(c, palace);
 	}
 	if (p.id() == screen_player(c) && treasury_falls(c, p))
-		(civ3::direct_at<civ3::ui::main_gui_show_notice>(c, depth, civ3::the_main_gui(c),
-			::source_literals::str_summary_low_treasury.ptr(), nullptr), civ3::previous_result(c));
+		civ3::direct_at<civ3::ui::main_gui_show_notice>(c, depth, civ3::the_main_gui(c),
+			::source_literals::str_summary_low_treasury.ptr(), nullptr);
 }
 
 } // namespace civ3::players

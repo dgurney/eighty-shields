@@ -3,6 +3,7 @@
 // WinMain, and the destructors that they give atexit, which its exit calls
 // on each walk of its callbacks, last registered first. What a constructor
 // that writes no more than its globals returns no caller reads.
+#include "platform/lifetime.h"
 #include "civ3/game/path_finder.h"
 #include "civ3/game/image_strings.h"
 #include "civ3/guest/bytes.h"
@@ -70,9 +71,8 @@ CIV3_HAND_WRITTEN(palette_destruct);
 namespace {
 
 template <auto Destroy>
-uint32_t at_exit(rc::Cpu& c) {
-	const civ3::Code<void()> callback(civ3::code_of<Destroy>());
-	return static_cast<uint32_t>(civ3::direct<civ3::crt::atexit>(c, callback));
+uint32_t at_exit(rc::Cpu&) {
+	return platform::lifetime::on_exit(Destroy);
 }
 
 template <auto Construct, auto Destroy, class Object>
@@ -92,7 +92,6 @@ CIV3_GLOBAL(the_victory_status, victory_status, civ3::VictoryStatus);
 CIV3_GLOBAL(the_static_palette, static_palette, civ3::Palette);
 CIV3_GLOBAL(the_audio_preferences, preferences_screen, civ3::AudioPreferences);
 CIV3_GLOBAL(the_replay_city_tiles, replay_city_tiles, civ3::biq::IntVector);
-CIV3_GLOBAL(the_flak_units, flak_units, civ3::biq::IntVector);
 
 // A list by id as its constructor leaves it: empty, with no slots.
 template <class List> void empty_id_list(List l, civ3::Vtable vtable) {
@@ -288,7 +287,7 @@ CIV3_ADAPTER(trade_net_initialize, civ3::game::trade_net_initialize);
 uint32_t civ3::game::stealth_target_candidates_initialize(rc::Cpu& c) {
 	const civ3::biq::IntVector v = civ3::stealth_target_candidates(c);
 	v.allocator() = 0;
-	civ3::dead_stack_copied(c, v.allocator().ptr(), 1);
+
 	v.first().set(0);
 	v.last().set(0);
 	v.end().set(0);
@@ -355,7 +354,7 @@ CIV3_GLOBAL_INIT(remark_output, remark_output, civ3::game::RemarkOutput,
 // one) puts its group after it. So the add finds it at 0 and goes on.
 uint32_t civ3::game::remark_groups_initialize(rc::Cpu& c) {
 	remark_levels(c) = 0;
-	const gaddr<const char> line = civ3::from_platform<gaddr<const char>>(platform::process::command_line(c));
+	const gaddr<const char> line = civ3::pointer_from_host<const char>(c, platform::process::command_line(c));
 	direct<remark_parse_command_line>(c, line);
 	const uint32_t result = print_main_remark_at(c, 0, 1, ::civ3::source_literals::str_adding_remark_group.ptr(),
 	                                             0u, ::civ3::image_strings::remark_group_main(c).get());
@@ -373,31 +372,34 @@ void construct_date(rc::Cpu& c, const civ3::Date& d) {
 
 // The debug remarks' output (0x0072d6b8's function): the text to the debugger.
 uint32_t civ3::game::remark_output_debug_string(rc::Cpu& c, gaddr<const char> text) {
-	platform::process::debug_output(c, civ3::to_platform(text));
+	platform::process::debug_output(c, civ3::host_text(c, text));
 	return 0;
 }
 CIV3_ADAPTER(remark_output_debug_string, civ3::game::remark_output_debug_string);
 
 // The bad-group notice (0x0058a820) uses the original's formatting and the
 // same callback as the group's lines.
-uint32_t civ3::game::remark_output_format(rc::Cpu& c, gaddr<const char> format) {
-	constexpr uint32_t depth = 0x400;
-	const Frame frame(c);
-	const gaddr<char> buffer = frame.local<uint8_t>(depth).ptr().as<char>();
-	crt::format_list(c, depth, buffer, 0x3fc, format, crt::FormatArguments(frame, 1));
-	const RemarkOutput output = remark_output(c);
+static uint32_t output_remark(rc::Cpu& c, uint32_t depth, civ3::gaddr<const char> format, civ3::crt::FormatArguments args) {
+	uint8_t buffer_storage[0x400]{};
+	depth += 0x400;
+
+	const civ3::gaddr<char> buffer = civ3::local_view<uint8_t[0x400]>(buffer_storage).ptr().as<char>();
+	civ3::crt::format_list(c, depth, buffer, 0x3fc, format, args);
+	const civ3::game::RemarkOutput output = remark_output(c);
 	return output.at(c, depth, buffer.as<const char>(), 0);
 }
-CIV3_ADAPTER(remark_output_format, civ3::game::remark_output_format);
 
 // The group's threshold is two bits in the enable mask (0x0058ab60).
-uint32_t civ3::game::remark_print(rc::Cpu& c, gaddr<const char> group, int32_t level, gaddr<const char> format) {
-	constexpr uint32_t depth = 0x408;
+uint32_t civ3::game::print_group(rc::Cpu& c, uint32_t caller_depth, gaddr<const char> group, int32_t level,
+                                 gaddr<const char> format, crt::FormatArguments args) {
+	uint8_t line_storage[0x400]{};
+	const uint32_t depth = caller_depth + 0x408;
 	const uint32_t count = remark_group_count(c);
 	uint32_t index = 0;
 	while (index < count && remark_group_names(c)[index].get() != group) ++index;
 	if (index == count) {
-		direct_variadic_at<&remark_output_format>(c, depth, ::source_literals::str_remark_group_not_found.ptr(), group);
+		const std::array words{crt::format_argument(c, group)};
+		output_remark(c, depth, ::source_literals::str_remark_group_not_found.ptr(), crt::FormatArguments(words));
 		index = 0;
 	}
 	const uint64_t enabled = remark_levels(c);
@@ -405,34 +407,25 @@ uint32_t civ3::game::remark_print(rc::Cpu& c, gaddr<const char> group, int32_t l
 	if (level > limit) return 0;
 	if (!format) return 1;
 
-	const Frame frame(c);
-	const Bytes line(c, frame.local<uint8_t>(0x400).ptr());
+	const Bytes line(c, civ3::local_view<uint8_t[0x400]>(line_storage).ptr());
 	direct_at<crt::strncpy_msvc>(c, depth, line.ptr<char>(), group, 0x40u);
 	const uint32_t end = static_cast<uint32_t>(line.str().size());
 	line.at<uint8_t>(end) = ':';
 	line.at<uint8_t>(end + 1) = ' ';
 	const Bytes body = line + end + 2;
 	const uint32_t available = 0x3fc - end - 2;
-	const uint32_t written = crt::format_list(c, depth, body.ptr<char>(), available, format, crt::FormatArguments(frame, 3));
+	const uint32_t written = crt::format_list(c, depth, body.ptr<char>(), available, format, args);
 	(body + written).strcpy(::civ3::source_literals::str_newline.get());
 	const RemarkOutput output = remark_output(c);
 	output.at(c, depth, line.ptr<const char>(), level);
 	return 1;
 }
-CIV3_ADAPTER(remark_print, civ3::game::remark_print);
-
-// The MAIN entry (0x0058a900) prepends its group to the caller's format
-// arguments in place, leaving the rest of the frame at the original addresses.
-uint32_t civ3::game::remark(rc::Cpu& c, int32_t level, gaddr<const char>) {
-	if (!remarks_on(c) || (level && !remark_levels(c))) return 0;
-	return call_with_prefixed_argument<&remark_print>(c, ::civ3::image_strings::remark_group_main(c).get(), remark_return_address(c));
-}
-CIV3_ADAPTER(remark, civ3::game::remark);
 
 // /R<0-3> changes all groups, /R<0-3>:<group> changes the matching groups
 // (0x0058a940). A prefix of a group name matches if its token has ended.
 void civ3::game::remark_parse_command_line(rc::Cpu& c, gaddr<const char> line) {
-	const Local<int32_t> level_slot = Frame(c).arg<int32_t>(0);
+	civ3::storage_t<int32_t> level_slot_storage{};
+	const Local<int32_t> level_slot = civ3::local_view<int32_t>(level_slot_storage);
 	const Bytes command(c, line);
 	uint32_t p = 0;
 	while (const uint8_t ch = command.at<uint8_t>(p)) {
@@ -605,7 +598,7 @@ civ3::Palace civ3::game::palace_construct(rc::Cpu& c, const civ3::Palace p) {
 	p.io().vtable() = CIV3_VTABLE(palace_vtable);
 	p.levels_to_build() = 0;
 	p.io().fourcc() = civ3::record_code(reinterpret_cast<const uint8_t*>(::source_literals::str_palv.get()), true);
-	p.io().set_block(c, p, CIV3_SAVED(civ3::Palace, achievements, levels_to_build));
+	p.io().set_block(c, p, civ3::palace_block);
 	return p;
 }
 CIV3_ADAPTER(palace_construct, civ3::game::palace_construct);
@@ -621,9 +614,9 @@ CIV3_ADAPTER(game_construct, civ3::game::game_construct);
 // An int vector with no storage. The allocator, an empty class's byte
 // that nothing reads, is 0 (the original takes the byte at esp+3 after its
 // `push ecx`: the top byte of `this`).
-civ3::biq::IntVector civ3::game::int_vector_construct_empty(rc::Cpu& c, const civ3::biq::IntVector v) {
+civ3::biq::IntVector civ3::game::int_vector_construct_empty(rc::Cpu& , const civ3::biq::IntVector v) {
 	v.allocator() = 0;
-	civ3::dead_stack_copied(c, v.allocator().ptr(), 1);
+
 	v.first().set(0);
 	v.last().set(0);
 	v.end().set(0);
@@ -678,7 +671,8 @@ uint32_t civ3::game::replay_city_tiles_initialize(rc::Cpu& c) {
 }
 CIV3_ADAPTER(replay_city_tiles_initialize, civ3::game::replay_city_tiles_initialize);
 uint32_t civ3::game::flak_units_initialize(rc::Cpu& c) {
-	return construct_global<&units::flak_units_construct, &flak_units_destroy>(c, the_flak_units(c));
+	units::flak_units_construct(c);
+	return at_exit<&flak_units_destroy>(c);
 }
 CIV3_ADAPTER(flak_units_initialize, civ3::game::flak_units_initialize);
 uint32_t civ3::game::dummy_tile_initialize(rc::Cpu& c) {

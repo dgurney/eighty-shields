@@ -429,10 +429,13 @@ namespace civ3::cities {
 // zero, in the argument slot of recompute_borders.
 void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t race,
             gaddr<const char> name, bool recompute_borders) {
+	civ3::storage_t<int32_t> dx_storage = static_cast<int32_t>(race);
+	civ3::storage_t<int32_t> local_storage{};
 	constexpr uint32_t depth = 4;
-	const Frame frame(c);
-	const auto dx = frame.arg<int32_t>(5), dy = frame.local<int32_t>(4);
-	const auto local = frame.arg<int32_t>(6);
+
+	civ3::storage_t<int32_t> dy_storage{};
+	const auto dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+	const auto local = civ3::local_view<int32_t>(local_storage);
 	city.id() = id;
 	city.y() = static_cast<int16_t>(y);
 	city.rally_x() = -1;
@@ -625,9 +628,11 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 // dx is in the argument's slot and dy in that of the original's push ecx;
 // the original inlines the wraps.
 void set_flip_grace(rc::Cpu& c, City city, int32_t turns) {
+	int32_t turns_slot_storage = turns;
 	constexpr uint32_t depth = 4;
-	const Frame frame(c);
-	const auto dx = frame.arg<int32_t>(0), dy = frame.local<int32_t>(4);
+
+	civ3::storage_t<int32_t> dy_storage{};
+	const auto dx = civ3::local_view<int32_t>(turns_slot_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	city.flip_grace() = turns;
 	for (int32_t k = 1; k < flip_tiles; ++k) {
 		direct_at<map::neighbor_offset>(c, depth, k, dx.ptr(), dy.ptr());

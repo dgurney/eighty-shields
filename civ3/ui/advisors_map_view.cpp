@@ -49,7 +49,7 @@ uint32_t civ3::ui::map_view_tint_land(rc::Cpu& c, MapView self, Surface target, 
 		const uint32_t blue = (((blue_colour * 3 + blue_src) >> 2) & 0xff) >> 3;
 		deref(c, to) = static_cast<uint16_t>(((r | g) << 5) | blue);
 	}
-	return civ3::previous_result(c);
+	return 0u;
 }
 
 namespace {
@@ -82,10 +82,14 @@ CIV3_HAND_WRITTEN(color_from_rgb);
 // in the image's argument slot and that of y, the tile and the point's count
 // in the original's locals (0x34, 0x30, 0x2c below the entry esp).
 uint32_t civ3::ui::minimap_draw(rc::Cpu& c, Surface surface, int32_t width, int32_t height) {
+	civ3::storage_t<uint32_t> rem_x_storage{};
 	constexpr uint32_t depth = 0x44;
-	const Frame frame(c);
-	Local<uint32_t> rem_x = frame.arg<uint32_t>(0), rem_y = frame.local<uint32_t>(0x34);
-	Local<uint32_t> tx = frame.local<uint32_t>(0x30), ty = frame.local<uint32_t>(0x2c);
+
+	civ3::storage_t<uint32_t> rem_y_storage{};
+	Local<uint32_t> rem_x = civ3::local_view<uint32_t>(rem_x_storage), rem_y = civ3::local_view<uint32_t>(rem_y_storage);
+	civ3::storage_t<uint32_t> ty_storage{};
+	civ3::storage_t<uint32_t> tx_storage{};
+	Local<uint32_t> tx = civ3::local_view<uint32_t>(tx_storage), ty = civ3::local_view<uint32_t>(ty_storage);
 	const uint32_t d = static_cast<uint32_t>(width) * static_cast<uint32_t>(height) * 2;
 	const JglSurface image = drawing_surface(c, surface);
 	gaddr<uint16_t> pixel = image ? image.pixel16_at(c, depth - 4, 0, 0) : gaddr<uint16_t>(nullptr);
@@ -141,7 +145,7 @@ uint32_t civ3::ui::minimap_draw(rc::Cpu& c, Surface surface, int32_t width, int3
 			pixel = pixel.plus(1);
 		}
 	}
-	return civ3::previous_result(c);
+	return 0u;
 }
 
 CIV3_ADAPTER(map_view_tint_land, civ3::ui::map_view_tint_land);

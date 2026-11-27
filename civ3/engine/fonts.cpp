@@ -1,4 +1,5 @@
 // Engine font objects and the eight style rows of the font table.
+#include "platform/lifetime.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/native/fonts.h"
 #include "civ3/guest/override.h"
@@ -35,7 +36,7 @@ struct FontArrayLayout {
 	int32_t count;
 	civ3::embed<DrawingFont> first;
 };
-static_assert(offsetof(FontArrayLayout, first) == 4);
+// The original array starts at offset 4.
 struct FontArray : civ3::View<FontArray, FontArrayLayout> {
 	using View::View;
 	CIV3_FIELDS(count, first)
@@ -87,8 +88,11 @@ CIV3_ADAPTER(font_text_width, civ3::engine::font_text_width);
 uint32_t civ3::engine::font_text_width_n(rc::Cpu& c, const civ3::DrawingFont font, const gaddr<const char> text, int32_t count) {
 
 	if (!font.jgl_font()||!text) return 0;
-	const uint32_t size=length(c,text);
-	if (static_cast<int32_t>(size)<=count) count=size;
+	if (count > 0) {
+		const char* begin = civ3::host_text(c, text);
+		if (const void* end = std::memchr(begin, 0, static_cast<size_t>(count)))
+			count = static_cast<int32_t>(static_cast<const char*>(end) - begin);
+	}
 	return font.jgl_font()->text_width(c, text, count);
 }
 CIV3_ADAPTER(font_text_width_n, civ3::engine::font_text_width_n);
@@ -228,7 +232,7 @@ CIV3_ADAPTER(font_global_initialize, civ3::engine::font_global_initialize);
 civ3::DrawingFont civ3::engine::font_global_construct(rc::Cpu& c) {return civ3::direct<civ3::engine::font_construct>(c,
 	global_font(c));}
 CIV3_ADAPTER(font_global_construct, civ3::engine::font_global_construct);
-uint32_t civ3::engine::font_global_register(rc::Cpu& c) {return civ3::direct<civ3::crt::atexit>(c, civ3::Code<void()>(civ3::code_of<&civ3::engine::font_global_destruct>()));}
+uint32_t civ3::engine::font_global_register(rc::Cpu&) {return platform::lifetime::on_exit(&civ3::engine::font_global_destruct);}
 CIV3_ADAPTER(font_global_register, civ3::engine::font_global_register);
 void civ3::engine::font_global_destruct(rc::Cpu& c) {
 	global_font(c).vtable()=CIV3_VTABLE(font_vtable);

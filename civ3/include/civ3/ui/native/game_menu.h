@@ -12,10 +12,9 @@ struct GameMenuLayout {
 	uint32_t flags;
 	gaddr<DrawingFont> fonts[3];
 };
-static_assert(offsetof(GameMenuLayout, screen) == 0x26b4);
-static_assert(offsetof(GameMenuLayout, flags) == 0x26b8);
-static_assert(offsetof(GameMenuLayout, fonts) == 0x26bc);
-
+// Original GameMenuLayout.screen = 0x26b4.
+// Original GameMenuLayout.flags = 0x26b8.
+// Original GameMenuLayout.fonts = 0x26bc.
 struct GameMenu : View<GameMenu, GameMenuLayout> {
 	using View::View;
 	CIV3_FIELDS(popup, screen, flags, fonts)

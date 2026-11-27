@@ -17,12 +17,12 @@
 // the compositor asking for it), which waits for our GPU work to finish.
 // SDL_Renderer cannot vsync without blocking, so it is only paced.
 
+#include "platform/log.h"
 #include "platform/host/display.h"
 #include "profile.h"
 
 #include "platform/host/config.h"
 #include "platform/host/overlay.h"
-#include "rc/runtime.h"
 
 #include "present_shaders.h"
 
@@ -151,14 +151,14 @@ void update_pacing() {
 		d = std::max<Clock::duration>(d, std::chrono::nanoseconds(std::llround(1e9 / hz)));
 	}
 	if (d != g_min_interval) {
-		if (d.count()) RC_INFO("presentation paced to %.2f Hz", 1.0 / std::chrono::duration<double>(d).count());
-		else RC_INFO("presentation not paced");
+		if (d.count()) PLATFORM_INFO("presentation paced to %.2f Hz", 1.0 / std::chrono::duration<double>(d).count());
+		else PLATFORM_INFO("presentation not paced");
 	}
 	g_min_interval = d;
 }
 
 void note_present(Clock::time_point start, Result res) {
-	if (!rc::log_enabled(rc::LogLevel::debug)) return;
+	if (!platform::log_enabled(platform::LogLevel::debug)) return;
 	const auto now = Clock::now();
 	Stats& s = g_stats;
 	if (s.since == Clock::time_point{}) s.since = start;
@@ -168,7 +168,7 @@ void note_present(Clock::time_point start, Result res) {
 	if (now - s.since < std::chrono::seconds(5)) return;
 	using ms = std::chrono::duration<double, std::milli>;
 	const uint32_t calls = s.frames + s.busy;
-	RC_DEBUG("present: %u frames, %u retries in %.1f s; present() avg %.3f ms, max %.3f ms", s.frames, s.busy,
+	PLATFORM_DEBUG("present: %u frames, %u retries in %.1f s; present() avg %.3f ms, max %.3f ms", s.frames, s.busy,
 	         std::chrono::duration<double>(now - s.since).count(), ms(s.total).count() / std::max(calls, 1u),
 	         ms(s.worst).count());
 	s = Stats{now};
@@ -228,7 +228,7 @@ public:
 		bi.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
 		bi.size = w * h * 4;
 		upload_ = SDL_CreateGPUTransferBuffer(dev_, &bi);
-		if (!screen_ || !upload_) rc::fatal("SDL_GPU screen texture %ux%u: %s", w, h, SDL_GetError());
+		if (!screen_ || !upload_) platform::fatal("SDL_GPU screen texture %ux%u: %s", w, h, SDL_GetError());
 		screen_w_ = w;
 		screen_h_ = h;
 	}
@@ -262,9 +262,9 @@ public:
 		// Where a slow present spent its time. The acquire can still stall
 		// when SDL recreates the swapchain (resize, or a compositor change
 		// reported as suboptimal) or the compositor holds on to every image.
-		if (t3 - t0 > std::chrono::milliseconds(4) && rc::log_enabled(rc::LogLevel::debug)) {
+		if (t3 - t0 > std::chrono::milliseconds(4) && platform::log_enabled(platform::LogLevel::debug)) {
 			using ms = std::chrono::duration<double, std::milli>;
-			RC_DEBUG("present took %.2f ms: acquire %.2f, upload %.2f (%dx%d), draw and submit %.2f",
+			PLATFORM_DEBUG("present took %.2f ms: acquire %.2f, upload %.2f (%dx%d), draw and submit %.2f",
 			         ms(t3 - t0).count(), ms(t1 - t0).count(), ms(t2 - t1).count(), damage ? damage->w : 0,
 			         damage ? damage->h : 0, ms(t3 - t2).count());
 		}
@@ -347,7 +347,7 @@ private:
 		dev_ = SDL_CreateGPUDeviceWithProperties(props);
 		SDL_DestroyProperties(props);
 		if (!dev_) {
-			RC_WARN("SDL_GPU: no device: %s", SDL_GetError());
+			PLATFORM_WARN("SDL_GPU: no device: %s", SDL_GetError());
 			return false;
 		}
 		// Must come before claiming the window: the swapchain gets at least
@@ -355,7 +355,7 @@ private:
 		// on screen.
 		SDL_SetGPUAllowedFramesInFlight(dev_, static_cast<Uint32>(cfg.frames_in_flight));
 		if (!SDL_ClaimWindowForGPUDevice(dev_, window)) {
-			RC_WARN("SDL_GPU: cannot present to the window: %s", SDL_GetError());
+			PLATFORM_WARN("SDL_GPU: cannot present to the window: %s", SDL_GetError());
 			return false;
 		}
 		window_ = window;
@@ -385,7 +385,7 @@ private:
 			break;
 		}
 		if (!SDL_SetGPUSwapchainParameters(dev_, window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, mode)) {
-			RC_WARN("SDL_GPU: present mode %s: %s", present_mode_name(mode), SDL_GetError());
+			PLATFORM_WARN("SDL_GPU: present mode %s: %s", present_mode_name(mode), SDL_GetError());
 			mode = SDL_GPU_PRESENTMODE_VSYNC;
 		}
 		mode_ = mode;
@@ -409,7 +409,7 @@ private:
 		if (vs) SDL_ReleaseGPUShader(dev_, vs);
 		if (fs) SDL_ReleaseGPUShader(dev_, fs);
 		if (!pipeline_) {
-			RC_WARN("SDL_GPU: presentation pipeline: %s", SDL_GetError());
+			PLATFORM_WARN("SDL_GPU: presentation pipeline: %s", SDL_GetError());
 			return false;
 		}
 
@@ -420,7 +420,7 @@ private:
 		si.address_mode_u = si.address_mode_v = si.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
 		sampler_ = SDL_CreateGPUSampler(dev_, &si);
 		if (!sampler_) {
-			RC_WARN("SDL_GPU: sampler: %s", SDL_GetError());
+			PLATFORM_WARN("SDL_GPU: sampler: %s", SDL_GetError());
 			return false;
 		}
 
@@ -435,7 +435,7 @@ private:
 		}
 		info.mode = std::string(present_mode_name(mode_)) + ", " + std::to_string(cfg.frames_in_flight) +
 		            (cfg.frames_in_flight == 1 ? " frame" : " frames") + " in flight";
-		RC_INFO("presentation: %s on %s, %s", info.api.c_str(), info.device.empty() ? "unknown GPU" : info.device.c_str(),
+		PLATFORM_INFO("presentation: %s on %s, %s", info.api.c_str(), info.device.empty() ? "unknown GPU" : info.device.c_str(),
 		        info.mode.c_str());
 		overlay::init_gpu(window, dev_, format_, info);
 		return true;
@@ -471,7 +471,7 @@ private:
 		// instead of waiting for it.
 		auto* dst = static_cast<uint8_t*>(SDL_MapGPUTransferBuffer(dev_, upload_, true));
 		// Out of memory or a lost device: nothing later could be shown either.
-		if (!dst) rc::fatal("SDL_MapGPUTransferBuffer: %s", SDL_GetError());
+		if (!dst) platform::fatal("SDL_MapGPUTransferBuffer: %s", SDL_GetError());
 		const size_t row = static_cast<size_t>(r.w) * 4;
 		for (int y = 0; y < r.h; ++y)
 			std::memcpy(dst + y * row, g_screen.data() + static_cast<size_t>(r.y + y) * screen_w_ + r.x, row);
@@ -529,7 +529,7 @@ private:
 
 	Result fail(const char* what) {
 		// Only the first few are logged; the frame is retried regardless.
-		if (failures_++ < 8) RC_WARN("%s: %s", what, SDL_GetError());
+		if (failures_++ < 8) PLATFORM_WARN("%s: %s", what, SDL_GetError());
 		return Result::failed;
 	}
 
@@ -554,7 +554,7 @@ public:
 		SDL_SetHint(SDL_HINT_RENDER_DRIVER, "vulkan,metal,direct3d12,opengl,software");
 		SDL_Renderer* r = SDL_CreateRenderer(window, nullptr);
 		if (!r) {
-			RC_WARN("SDL_CreateRenderer: %s", SDL_GetError());
+			PLATFORM_WARN("SDL_CreateRenderer: %s", SDL_GetError());
 			return nullptr;
 		}
 		// Waiting for vblank in SDL_RenderPresent would block the game thread;
@@ -563,7 +563,7 @@ public:
 		overlay::PresenterInfo info;
 		info.api = std::string("SDL_Renderer ") + SDL_GetRendererName(r);
 		info.mode = config().vsync ? "paced to the refresh rate, no waiting for vblank" : "unpaced";
-		RC_INFO("presentation: %s, %s", info.api.c_str(), info.mode.c_str());
+		PLATFORM_INFO("presentation: %s, %s", info.api.c_str(), info.mode.c_str());
 		auto p = std::make_unique<RendererPresenter>();
 		p->renderer_ = r;
 		overlay::init_renderer(window, r, info);
@@ -580,7 +580,7 @@ public:
 		if (texture_) SDL_DestroyTexture(texture_);
 		texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING,
 		                             static_cast<int>(w), static_cast<int>(h));
-		if (!texture_) rc::fatal("SDL_CreateTexture: %s", SDL_GetError());
+		if (!texture_) platform::fatal("SDL_CreateTexture: %s", SDL_GetError());
 		SDL_ScaleMode sm = SDL_SCALEMODE_PIXELART;
 		switch (config().filter) {
 		case ScaleFilter::nearest: sm = SDL_SCALEMODE_NEAREST; break;
@@ -642,11 +642,11 @@ std::unique_ptr<Presenter> create_presenter(SDL_Window* window) {
 	const PresentBackend backend = config().backend;
 	if (backend != PresentBackend::renderer) {
 		if (auto p = GpuPresenter::create(window)) return p;
-		if (backend == PresentBackend::gpu) rc::fatal("SDL_GPU presentation unavailable (Backend=gpu)");
-		RC_WARN("SDL_GPU unavailable; presenting with SDL_Renderer");
+		if (backend == PresentBackend::gpu) platform::fatal("SDL_GPU presentation unavailable (Backend=gpu)");
+		PLATFORM_WARN("SDL_GPU unavailable; presenting with SDL_Renderer");
 	}
 	if (auto p = RendererPresenter::create(window)) return p;
-	rc::fatal("no way to present to the window");
+	platform::fatal("no way to present to the window");
 }
 
 void resize_screen() {
@@ -707,7 +707,7 @@ void init() {
 	SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_EXTERNAL_GRAPHICS_CONTEXT_BOOLEAN, true);
 	g_window = SDL_CreateWindowWithProperties(props);
 	SDL_DestroyProperties(props);
-	if (!g_window) rc::fatal("SDL_CreateWindow: %s", SDL_GetError());
+	if (!g_window) platform::fatal("SDL_CreateWindow: %s", SDL_GetError());
 	g_fullscreen = fullscreen;
 	// A test run that shows nothing needs no GPU or software renderer: the game
 	// draws into g_screen, which is what its screen hash and `shot` read.
@@ -731,12 +731,12 @@ void init() {
 	uint32_t gh = cfg.game_height > 0 ? static_cast<uint32_t>(cfg.game_height) : static_cast<uint32_t>(std::lround(ph / scale));
 	// The game's screens are laid out for at least 1024x768.
 	if ((cfg.game_width > 0 && gw < 1024) || (cfg.game_height > 0 && gh < 768))
-		RC_WARN("GameWidth/GameHeight %ux%u raised to the minimum of 1024x768", gw, gh);
+		PLATFORM_WARN("GameWidth/GameHeight %ux%u raised to the minimum of 1024x768", gw, gh);
 	gw = std::max<uint32_t>(gw, 1024);
 	gh = std::max<uint32_t>(gh, 768);
 	g_desktop = {gw, gh, 32, 60};
 	g_mode = g_desktop;
-	RC_INFO("window %dx%d px%s (density %.2f, scale %.2f); game resolution %ux%u", pw, ph,
+	PLATFORM_INFO("window %dx%d px%s (density %.2f, scale %.2f); game resolution %ux%u", pw, ph,
 	        fullscreen ? " fullscreen" : "", SDL_GetWindowPixelDensity(g_window), scale, gw, gh);
 
 	// Modes offered to the game: the "desktop" plus the classic Civ3 modes
@@ -771,7 +771,7 @@ bool set_mode(const Mode& m) {
 	if (it == g_modes.end()) return false;
 	g_mode = *it;
 	if (m.hz) g_mode.hz = m.hz;
-	RC_INFO("display mode -> %ux%u %ubpp", g_mode.width, g_mode.height, g_mode.bpp);
+	PLATFORM_INFO("display mode -> %ux%u %ubpp", g_mode.width, g_mode.height, g_mode.bpp);
 	resize_screen();
 	return true;
 }
@@ -799,8 +799,7 @@ void damage(int x, int y, int w, int h) {
 
 void present(bool force) {
 	profile::Span measured(profile::Phase::Present);
-	// The shadow check's copy shares the game's GPU device and window.
-	if (rc::in_shadow_copy()) return;
+
 	std::lock_guard lk(g_lock);
 	if (!g_presenter) return;
 	if (force || overlay::wants_frame()) g_redraw = true;
@@ -810,7 +809,7 @@ void present(bool force) {
 	// Nothing would be seen, and some drivers wait for a hidden window.
 	const bool hidden = SDL_GetWindowFlags(g_window) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED);
 	if (hidden != g_hidden) {
-		RC_DEBUG("present: window %s", hidden ? "hidden, minimized or occluded; holding frames" : "visible again");
+		PLATFORM_DEBUG("present: window %s", hidden ? "hidden, minimized or occluded; holding frames" : "visible again");
 		g_hidden = hidden;
 	}
 	if (hidden) return;
@@ -886,10 +885,10 @@ void set_fullscreen(bool on) {
 	// complete asynchronously (SDL_EVENT_WINDOW_ENTER/LEAVE_FULLSCREEN).
 	SDL_SetWindowFullscreenMode(g_window, nullptr);
 	if (!SDL_SetWindowFullscreen(g_window, on)) {
-		RC_WARN("SDL_SetWindowFullscreen: %s", SDL_GetError());
+		PLATFORM_WARN("SDL_SetWindowFullscreen: %s", SDL_GetError());
 		return;
 	}
-	RC_INFO("fullscreen %s", on ? "on" : "off");
+	PLATFORM_INFO("fullscreen %s", on ? "on" : "off");
 	g_fullscreen = on;
 	SDL_SetWindowMouseGrab(g_window, g_clip_wanted && on);
 	g_redraw = true;
@@ -958,10 +957,10 @@ bool save_presented(const std::string& path, int width, int height) {
 	const bool ok = shot && SDL_SavePNG(shot, path.c_str());
 	SDL_DestroySurface(shot);
 	if (!ok) {
-		RC_WARN("saving the presented image to %s: %s", path.c_str(), SDL_GetError());
+		PLATFORM_WARN("saving the presented image to %s: %s", path.c_str(), SDL_GetError());
 		return false;
 	}
-	RC_INFO("presented image (%dx%d) saved to %s", width, height, path.c_str());
+	PLATFORM_INFO("presented image (%dx%d) saved to %s", width, height, path.c_str());
 	return true;
 }
 

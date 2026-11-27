@@ -21,7 +21,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/ui/unit_draw.h"
-#include "platform/guest_rect.h"
+#include "civ3/engine/rectangle.h"
 #include "platform/timer.h"
 #include "civ3/game/map.h"
 #include "civ3/game/unit.h"
@@ -36,6 +36,20 @@
 #include <cstring>
 
 
+void civ3::PointerVector::append(rc::Cpu& c, gaddr<void> item) const {
+	if (last() == end().get()) {
+		const uint32_t used = size(), capacity = used ? used * 2 : 1;
+		const auto room = direct<crt::operator_new>(c, capacity * sizeof(item)).as<gaddr<void>>();
+		Bytes(c, room).copy(Bytes(c, first().get()), used * sizeof(item));
+		direct<crt::operator_delete>(c, first().get());
+		first() = room;
+		last() = room.plus(used);
+		end() = room.plus(capacity);
+	}
+	deref(c, last().get()) = item;
+	last() = last().get().plus(1);
+}
+
 namespace civ3::ui {
 
 namespace {
@@ -48,7 +62,7 @@ void end_message(rc::Cpu& c, Animator self, MapMessage m) {
 	const int32_t count = self.message_count();
 	if (at < count - 1) {
 		const gaddr<gaddr<MapMessage>> from = self.messages()[static_cast<uint32_t>(at)].ptr();
-		Bytes(c, from).copy(civ3::bytes_of(self.messages()[static_cast<uint32_t>(at) + 1]), 4 * static_cast<uint32_t>(count - (at + 1)));
+		Bytes(c, from).copy(civ3::bytes_of(self.messages()[static_cast<uint32_t>(at) + 1]), sizeof(gaddr<MapMessage>) * static_cast<uint32_t>(count - (at + 1)));
 	}
 	m.shown() = 0;
 	self.message_count() = self.message_count() - 1;
@@ -58,13 +72,13 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The animator's vectors are int vectors of pointers: to the animations it
 // plays (units', cities' and effects' own), and to a battle's units.
-template <class V> gaddr<gaddr<V>> slots(biq::IntVector v) { return v.first().get().as<gaddr<V>>(); }
-template <class V> V element(rc::Cpu& c, biq::IntVector v, uint32_t k) {
+template <class V> gaddr<gaddr<V>> slots(PointerVector v) { return v.first().get().as<gaddr<V>>(); }
+template <class V> V element(rc::Cpu& c, PointerVector v, uint32_t k) {
 	return *deref(c, slots<V>(v).plus(static_cast<int32_t>(k)));
 }
 // A vector's size as the original takes it: the bytes shifted as a signed
 // count, compared unsigned.
-uint32_t count_of(biq::IntVector v) { return u32(v.last().get().elements_since(v.first().get())); }
+uint32_t count_of(PointerVector v) { return u32(v.last().get().elements_since(v.first().get())); }
 
 CIV3_GLOBAL(animator_frames, animator_frames, int32_t);
 
@@ -76,20 +90,19 @@ constexpr uint32_t network_cleared = 0x0c, reveal_all = 0x08;
 // the return address: the wrap flags as dwords of which the original
 // writes the low byte, the animations' place on the screen and their
 // offset's, the frame's changed rectangle and an animation's.
-constexpr uint32_t depth = 0x54, y_wrap_at = 0x40, offset_x_at = 0x38, offset_y_at = 0x3c, x_wrap_at = 0x34,
-                   place_x_at = 0x2c, place_y_at = 0x28, changed_at = 0x20, drawn_at = 0x10;
+constexpr uint32_t depth = 0x54;
 
 } // namespace
 
 void animator_update(rc::Cpu& c, Animator self) {
-	const Frame frame(c);
+
 	const MainScreen screen = civ3::the_main_screen(c);
 	const Form map_form = screen.turn_window();
 	const Surface map_canvas = map_form.surface();
 	const Surface map_surface = map_canvas;
 	const Surface screen_surface = screen.surface();
 	const MainGui gui = civ3::cast<MainGui>(c, screen.main_gui());
-	civ3::platform_at<platform::timer::counter>(c, depth, self.now().ptr());
+	self.now() = platform::timer::counter(c);
 	// The time since the last frame, in seconds, as a float.
 	const int64_t delta = static_cast<int64_t>(static_cast<uint64_t>(self.now()) - static_cast<uint64_t>(self.last()));
 	const float elapsed = static_cast<float>(static_cast<double>(delta) / static_cast<double>(self.frequency().get()));
@@ -106,15 +119,14 @@ void animator_update(rc::Cpu& c, Animator self) {
 		const int32_t cx = screen.scroll_x(), width = map.width();
 		x_wrap = cx > static_cast<int32_t>(u32((zoomed() ? 0x40 : 0x80) / 2) * u32(width) - u32(renderer.area_right()) + u32(renderer.area_left()));
 	}
-	frame.local<uint8_t>(x_wrap_at) = x_wrap;
 	if (map.wrap_flags() & Map::wraps_y) {
 		const int32_t cy = screen.scroll_y(), height = map.height();
 		y_wrap = cy > static_cast<int32_t>(u32((zoomed() ? 0x20 : 0x40) / 2) * u32(height) - u32(renderer.area_bottom()) + u32(renderer.area_top()));
 	}
-	frame.local<uint8_t>(y_wrap_at) = y_wrap;
 	const engine::WindowSurface window = civ3::cast<engine::WindowSurface>(c, screen.turn_window().surface().jgl_surface().get());
 	const uint32_t state = window ? window.clear_colour_at(c, depth) : 0xff;
-	const Array<Field<int32_t>, 4> changed_rect = frame.local<int32_t[4]>(changed_at);
+	civ3::storage_t<int32_t[4]> changed_rect_storage{};
+	const Array<Field<int32_t>, 4> changed_rect = civ3::local_view<int32_t[4]>(changed_rect_storage);
 	for (uint32_t k = 0; k < 4; ++k) changed_rect[k] = 0;
 	const auto flush = [&] {
 		gui.refresh_flags() |= 1;
@@ -196,26 +208,29 @@ void animator_update(rc::Cpu& c, Animator self) {
 		const Unit timer(c, self.timers()[u32(k)]);
 		if (!timer || timer.id() >= 0) continue;
 		if (k < self.timer_count() - 1)
-			Bytes(c, at).copy(civ3::bytes_of(self.timers()[u32(k) + 1]), u32(self.timer_count() - k - 1) * 4);
+			Bytes(c, at).copy(civ3::bytes_of(self.timers()[u32(k) + 1]), u32(self.timer_count() - k - 1) * sizeof(gaddr<Unit>));
 		self.timer_count() = self.timer_count() - 1;
 		--k;
 	}
 	direct_at<engine::animations_step>(c, depth, the_unit_art(c), std::bit_cast<uint32_t>(elapsed),
-		self.timers().ptr().as<const uint32_t>(), self.timer_count(), self.animations());
+		self.timers().ptr(), self.timer_count(), self.animations());
 	const gaddr<int32_t> changed = changed_rect.ptr();
-	const UiRect one = frame.local<UiRect>(drawn_at);
+	civ3::storage_t<UiRect> one_storage{};
+	const UiRect one = civ3::local_view<UiRect>(one_storage);
 	direct_at<engine::rect_set>(c, depth, one, 0, 0, 0, 0);
-	const uint8_t x_flag = frame.local<uint8_t>(x_wrap_at), y_flag = frame.local<uint8_t>(y_wrap_at);
-	const Local<int32_t> place_x = frame.local<int32_t>(place_x_at), place_y = frame.local<int32_t>(place_y_at);
-	const Local<int32_t> at_x = frame.local<int32_t>(offset_x_at), at_y = frame.local<int32_t>(offset_y_at);
-	const auto count = [&] { return civ3::direct_at<civ3::int_vector::size>(c, depth,
-		self.animations()); };
+	civ3::storage_t<int32_t> place_y_storage{};
+	civ3::storage_t<int32_t> place_x_storage{};
+	const Local<int32_t> place_x = civ3::local_view<int32_t>(place_x_storage), place_y = civ3::local_view<int32_t>(place_y_storage);
+	civ3::storage_t<int32_t> at_y_storage{};
+	civ3::storage_t<int32_t> at_x_storage{};
+	const Local<int32_t> at_x = civ3::local_view<int32_t>(at_x_storage), at_y = civ3::local_view<int32_t>(at_y_storage);
+	const auto count = [&] { return self.animations().size(); };
 	for (uint32_t k = 0; k < count(); ++k) {
 		const Animation a = element<Animation>(c, self.animations(), k);
 		if (!a.info().get() || a.kind() == 6) continue;
 		const Tile t = direct_at<map::tile_at>(c, depth, a.tile_x(), a.tile_y());
 		direct_at<engine::animation_decode_frame>(c, depth, a, 0, -1);
-		direct_at<animator_place>(c, depth, self, place_x.ptr(), place_y.ptr(), a.tile_x(), a.tile_y(), x_flag, y_flag);
+		direct_at<animator_place>(c, depth, self, place_x.ptr(), place_y.ptr(), a.tile_x(), a.tile_y(), x_wrap, y_wrap);
 		at_x.set(place_x);
 		at_y.set(place_y);
 		// On a volcano (0x005da570, inlined), moved with its
@@ -226,15 +241,15 @@ void animator_update(rc::Cpu& c, Animator self) {
 			a, one.ptr().as<int32_t>(), at_x.get(), at_y.get());
 		if (a.kind() != 1 && a.unknown_184())
 			direct_at<engine::animation_draw_extra>(c, depth, a, map_canvas, at_x.get(), at_y.get(), 1);
-		civ3::platform_at<platform::rect::unite>(c, depth, changed, changed, one);
+		platform::rect::unite(civ3::rect_storage(c, changed), civ3::rect_storage(c, changed), civ3::rect_storage(c, one));
 	}
-	direct_at<animator_draw_units>(c, depth, self, changed, x_flag, y_flag);
-	direct_at<animator_draw_deaths>(c, depth, self, changed, x_flag, y_flag, 1);
+	direct_at<animator_draw_units>(c, depth, self, changed, x_wrap, y_wrap);
+	direct_at<animator_draw_deaths>(c, depth, self, changed, x_wrap, y_wrap, 1);
 	for (int32_t k = 0; k < self.message_count(); ++k) {
 		// The slot read anew at each use, as the original does.
 		const gaddr<int32_t> rect = direct_at<ui::map_message_rect>(c, depth, *self.messages()[u32(k)]);
 		if (self.messages()[u32(k)]->on_screen()) {
-			platform_at<platform::rect::unite>(c, depth, changed, changed, rect);
+			platform::rect::unite(civ3::rect_storage(c, changed), civ3::rect_storage(c, changed), civ3::rect_storage(c, rect));
 			direct_at<ui::map_message_draw>(c, depth, *self.messages()[u32(k)], map_surface, screen_surface);
 		}
 		const MapMessage message = *self.messages()[u32(k)];
@@ -243,7 +258,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 			direct_at<animator_end_message>(c, depth, self, message);
 	}
 	const gaddr<int32_t> dirty = self.dirty().ptr();
-	civ3::platform_at<platform::rect::unite>(c, depth, dirty, dirty, changed);
+	platform::rect::unite(civ3::rect_storage(c, dirty), civ3::rect_storage(c, dirty), civ3::rect_storage(c, changed));
 	if (drawn || self.present_all()) {
 		if (self.shaking()) direct_at<screen_shake>(c, depth);
 		civ3::direct_at<civ3::engine::window_present>(c, depth, screen.as<civ3::Form>(), 0);
@@ -271,7 +286,7 @@ void animator_reset(rc::Cpu& c, Animator self) {
 		unit.animation().unknown_12c() = 0;
 		civ3::direct<civ3::ui::animator_forget_unit>(c, self, unit);
 	}
-	const biq::IntVector units = self.battle_units();
+	const PointerVector units = self.battle_units();
 	for (uint32_t k = 0; units.first() && k < count_of(units); ++k) element<Unit>(c, units, k).unknown_24e() = 0;
 	units.last() = units.first();
 	self.animations().last() = self.animations().first();
@@ -303,12 +318,13 @@ MapMessage animator_message_over(rc::Cpu& c, Animator self, gaddr<const int32_t>
 	// The meeting rectangle where the original has it, which the callee
 	// writes.
 	constexpr uint32_t depth = 0x20;
-	const UiRect meet = Frame(c).local<UiRect>(0x10);
+	civ3::storage_t<UiRect> meet_storage{};
+	const UiRect meet = civ3::local_view<UiRect>(meet_storage);
 	for (int32_t k = 0; k < self.message_count(); ++k) {
 		const MapMessage m(c, self.messages()[u32(k)]);
 		if (!m.shown()) continue;
 		const gaddr<int32_t> place = civ3::direct_at<civ3::ui::map_message_rect>(c, depth, m);
-		if (civ3::platform_at<platform::rect::intersect>(c, depth, meet, rect, place)) return *self.messages()[u32(k)];
+		if (platform::rect::intersect(civ3::rect_storage(c, meet), civ3::rect_storage(c, rect), civ3::rect_storage(c, place))) return *self.messages()[u32(k)];
 	}
 	return MapMessage::none(c);
 }
@@ -326,7 +342,7 @@ Word animator_drop_unit(rc::Cpu& c, Animator self, Unit unit) {
 	Word eax = u32(i);
 	if (i < count - 1) {
 		const gaddr<gaddr<Unit>> at = self.moving()[u32(i)].ptr();
-		Bytes(c, at).copy(civ3::bytes_of(self.moving()[u32(i) + 1]), 4 * u32(count - (i + 1)));
+		Bytes(c, at).copy(civ3::bytes_of(self.moving()[u32(i) + 1]), sizeof(gaddr<Unit>) * u32(count - (i + 1)));
 		eax = at;
 	}
 	self.moving_count() = self.moving_count() - 1;
@@ -403,13 +419,18 @@ void animator_draw_deaths(rc::Cpu& c, Animator self, gaddr<int32_t> changed, uin
 	// the drawn rectangle, the view's corner and its copy, which the
 	// volcano's shake moves.
 	constexpr uint32_t depth = 0x30;
-	const Frame frame(c);
-	const Array<Field<int32_t>, 4> drawn = frame.local<int32_t[4]>(0x10);
-	const Local<int32_t> view_x = frame.local<int32_t>(0x18), view_y = frame.local<int32_t>(0x14);
-	const Local<int32_t> at_x = frame.local<int32_t>(0x20), at_y = frame.local<int32_t>(0x24);
+
+	civ3::storage_t<int32_t[4]> drawn_storage{};
+	const Array<Field<int32_t>, 4> drawn = civ3::local_view<int32_t[4]>(drawn_storage);
+	civ3::storage_t<int32_t> view_y_storage{};
+	civ3::storage_t<int32_t> view_x_storage{};
+	const Local<int32_t> view_x = civ3::local_view<int32_t>(view_x_storage), view_y = civ3::local_view<int32_t>(view_y_storage);
+	civ3::storage_t<int32_t> at_y_storage{};
+	civ3::storage_t<int32_t> at_x_storage{};
+	const Local<int32_t> at_x = civ3::local_view<int32_t>(at_x_storage), at_y = civ3::local_view<int32_t>(at_y_storage);
 	for (uint32_t k = 0; k < 4; ++k) drawn[k] = 0;
 	const Map map = the_map(c);
-	const biq::IntVector animations = self.animations();
+	const PointerVector animations = self.animations();
 	for (uint32_t k = 0; animations.first() && k < count_of(animations); ++k) {
 		const Animation a = element<Animation>(c, animations, k);
 		if (!a.info().get() || (a.kind() == Animation::death) != (deaths != 0)) continue;
@@ -427,7 +448,7 @@ void animator_draw_deaths(rc::Cpu& c, Animator self, gaddr<int32_t> changed, uin
 			a, drawn.ptr(), at_x.get(), at_y.get());
 		if (a.kind() != Animation::idle && a.unknown_184())
 			direct_at<engine::animation_draw_extra>(c, depth, a, the_main_screen(c).turn_window().surface(), at_x.get(), at_y.get(), 1);
-		civ3::platform_at<platform::rect::unite>(c, depth, changed, changed, drawn.ptr());
+		platform::rect::unite(civ3::rect_storage(c, changed), civ3::rect_storage(c, changed), civ3::rect_storage(c, drawn.ptr()));
 	}
 }
 
@@ -435,7 +456,7 @@ TileEffect animator_remove_animation(rc::Cpu& c, Animator self, TileEffect effec
 	constexpr uint32_t depth = 0x10;
 	const TileEffect e = effect;
 	if (from_animations) {
-		const biq::IntVector v = self.animations();
+		const PointerVector v = self.animations();
 		const auto size = [&] { return v.first() ? count_of(v) : 0; };
 		for (uint32_t i = 0; v.first() && i < size(); ++i) {
 			if (deref(c, slots<Animation>(v).plus(static_cast<int32_t>(i))) != e.animation()) continue;
@@ -451,7 +472,7 @@ TileEffect animator_remove_animation(rc::Cpu& c, Animator self, TileEffect effec
 				do {
 					++j;
 					deref(c, slots<Animation>(v).plus(j - 1)) = deref(c, slots<Animation>(v).plus(j)).get();
-				} while (j < n);
+				} while (j + 1 < n);
 			}
 			v.last() = v.first().get().plus(n - 1);
 			break;
@@ -480,13 +501,13 @@ void animator_forget_unit(rc::Cpu& c, Animator self, Unit u) {
 	u.animation().unknown_12c() = 0;
 	if (i < count - 1) {
 		const gaddr<gaddr<Unit>> at = self.timers()[u32(i)].ptr();
-		Bytes(c, at).copy(civ3::bytes_of(self.timers()[u32(i) + 1]), 4 * u32(count - (i + 1)));
+		Bytes(c, at).copy(civ3::bytes_of(self.timers()[u32(i) + 1]), sizeof(gaddr<Unit>) * u32(count - (i + 1)));
 	}
 	// Out of the battle's units as remove_animation takes an animation out
 	// of the animations: the later ones moved down, up to the slot past the
 	// last, then the vector resized to one fewer, which only shrinks it (a
 	// found unit is in [first, last)).
-	const biq::IntVector v = self.battle_units();
+	const PointerVector v = self.battle_units();
 	const auto size = [&] { return v.first() ? count_of(v) : 0; };
 	for (uint32_t j = 0; v.first() && j < size(); ++j) {
 		if (deref(c, slots<Unit>(v).plus(static_cast<int32_t>(j))) != u) continue;
@@ -496,7 +517,7 @@ void animator_forget_unit(rc::Cpu& c, Animator self, Unit u) {
 			do {
 				++k;
 				deref(c, slots<Unit>(v).plus(k - 1)) = deref(c, slots<Unit>(v).plus(k)).get();
-			} while (k < n);
+			} while (k + 1 < n);
 		}
 		const uint32_t to = u32(n - 1);
 		if (v.first() && to < size()) v.last().set(v.first()[to].ptr());
@@ -509,9 +530,12 @@ void animator_draw_units(rc::Cpu& c, Animator self, gaddr<int32_t> changed, uint
 	// The frame's slots the callees write: the tile's chain's cursor and
 	// the view's corner.
 	constexpr uint32_t depth = 0x24;
-	const Frame frame(c);
-	const Local<int32_t> cursor = frame.local<int32_t>(0x14);
-	const Local<int32_t> view_x = frame.local<int32_t>(8), view_y = frame.local<int32_t>(0xc);
+
+	civ3::storage_t<int32_t> cursor_storage{};
+	const Local<int32_t> cursor = civ3::local_view<int32_t>(cursor_storage);
+	civ3::storage_t<int32_t> view_y_storage{};
+	civ3::storage_t<int32_t> view_x_storage{};
+	const Local<int32_t> view_x = civ3::local_view<int32_t>(view_x_storage), view_y = civ3::local_view<int32_t>(view_y_storage);
 	const Map map = the_map(c);
 	const IdList units = the_unit_list(c);
 	const TileUnits chains = the_tile_units(c);
@@ -575,7 +599,7 @@ void animator_draw_units(rc::Cpu& c, Animator self, gaddr<int32_t> changed, uint
 			civ3::direct_at<civ3::ui::unit_draw>(c, depth, u,
 				the_main_screen(c).turn_window().surface(),
 				view_x.get(), view_y.get(), 1);
-		civ3::platform_at<platform::rect::unite>(c, depth, changed, changed, rect);
+		platform::rect::unite(civ3::rect_storage(c, changed), civ3::rect_storage(c, changed), civ3::rect_storage(c, rect));
 	}
 }
 
@@ -641,22 +665,20 @@ void animator_collect_units(rc::Cpu& c, Animator self) {
 			if (!u.unknown_24e()) add(u);
 		}
 	}
-	const biq::IntVector battle = self.battle_units();
+	const PointerVector battle = self.battle_units();
 	for (uint32_t j = 0; battle.first() && j < count_of(battle); ++j) {
 		const Unit b = element<Unit>(c, battle, j);
 		if (b.id() >= 0) add(b);
 	}
 }
 
-void animator_queue_animations(rc::Cpu& c, Animator self, biq::IntVector v) {
+void animator_queue_animations(rc::Cpu& c, Animator self, PointerVector v) {
 	// The frame's slots: the inserted value, and the tile's three masks of
 	// who sees it, which the tile_at calls' pushes keep apart.
 	constexpr uint32_t depth = 0x34;
-	Ptr<Animation> value = Frame(c).local<gaddr<Animation>>(4);
 	const Map map = the_map(c);
 	const MainScreen screen = the_main_screen(c);
-	civ3::direct_at<civ3::int_vector::erase>(c, depth, v, v.first().get(),
-		v.last().get());
+	v.last() = v.first().get();
 	// Whether the screen's player sees the tile now, the original's four
 	// reads of it: by index for the first (and the second, for an
 	// effect's tile), then by place.
@@ -678,10 +700,6 @@ void animator_queue_animations(rc::Cpu& c, Animator self, biq::IntVector v) {
 		}
 		return ((recon | v2 | v1 | v0) & bit) != 0;
 	};
-	const auto append = [&](gaddr<const void> from) {
-		const gaddr<int32_t> end = v.first().get() ? v.first().get().plus(static_cast<int32_t>(count_of(v))) : gaddr<int32_t>(nullptr);
-		civ3::direct_at<civ3::int_vector::insert>(c, depth, v, end, 1, from);
-	};
 	// The screen's columns from the right, a map's width on where they wrap
 	// past its edge, and its rows down to the bottom, a map's height on.
 	int32_t right = screen.screen_tile_right(), bottom = screen.screen_tile_bottom();
@@ -696,8 +714,7 @@ void animator_queue_animations(rc::Cpu& c, Animator self, biq::IntVector v) {
 			if (wx < 0 || wx >= map.width() || wy < 0 || wy >= map.height() || ((wx ^ wy) & 1)) continue;
 			const City city = civ3::direct_at<civ3::map::city_at>(c, depth, wx, wy);
 			if (!city || !seen(wx, wy, false) || city.animation_id() <= 0) continue;
-			value = city.animation();
-			append(value.ptr());
+			v.append(c, city.animation().ptr());
 		}
 	}
 	// The screen's corners wrapped onto the map, as the effects' places are.
@@ -720,15 +737,13 @@ void animator_queue_animations(rc::Cpu& c, Animator self, biq::IntVector v) {
 		const int32_t x = e.x(), y = e.y();
 		if (x >= 0 && x < map.width() && y >= 0 && y < map.height() && seen(x, y, true) && within(e.x(), left_at, right_at) &&
 		    within(e.y(), top_at, bottom_at)) {
-			value = e.animation();
-			append(value.ptr());
+			v.append(c, e.animation().ptr());
 		}
 		at = *e.next();
 	}
-	const biq::IntVector effects = self.battle_effects();
+	const PointerVector effects = self.battle_effects();
 	for (uint32_t j = 0; effects.first() && j < count_of(effects); ++j)
-		civ3::direct_at<civ3::int_vector::insert>(c, depth, v, v.last().get(), 1,
-			effects.first()[j].ptr());
+		v.append(c, effects.first()[j].get());
 }
 
 Animator animator_construct(rc::Cpu& c, Animator self) {
@@ -736,9 +751,7 @@ Animator animator_construct(rc::Cpu& c, Animator self) {
 	// nothing reads) 0: the original's copy a byte of its frame that nothing
 	// set (a known difference), which the shadow check is told of.
 	constexpr uint32_t depth = 0x1c;
-	for (const biq::IntVector v : {self.animations(), self.battle_effects(), self.battle_units()}) {
-		v.allocator() = 0;
-		dead_stack_copied(c, v.allocator().ptr(), 1);
+	for (const PointerVector v : {self.animations(), self.battle_effects(), self.battle_units()}) {
 		v.first() = nullptr;
 		v.last() = nullptr;
 		v.end() = nullptr;

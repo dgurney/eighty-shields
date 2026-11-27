@@ -3,6 +3,7 @@
 // start with its code; and the shutdown, which releases them all whatever
 // was started. The cursor's static sprite, which a start option would load,
 // lives with them.
+#include "platform/lifetime.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/files.h"
 #include "civ3/engine/debug_trace.h"
@@ -152,8 +153,8 @@ void civ3::engine::engine_cursor_sprite_destroy(rc::Cpu& c) {
 }
 CIV3_ADAPTER(engine_cursor_sprite_destroy, civ3::engine::engine_cursor_sprite_destroy);
 
-uint32_t civ3::engine::engine_cursor_sprite_at_exit(rc::Cpu& c) {
-	return civ3::direct<civ3::crt::atexit>(c, code_of<&engine_cursor_sprite_destroy>());
+uint32_t civ3::engine::engine_cursor_sprite_at_exit(rc::Cpu&) {
+	return platform::lifetime::on_exit(&engine_cursor_sprite_destroy);
 }
 CIV3_ADAPTER(engine_cursor_sprite_at_exit, civ3::engine::engine_cursor_sprite_at_exit);
 

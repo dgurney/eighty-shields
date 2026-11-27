@@ -50,7 +50,7 @@ void set_target(rc::Cpu&, Animation self, int32_t x, int32_t y) {
 }
 
 int32_t art_frame_count(rc::Cpu& c, gaddr<UnitTypeArt> info, int32_t kind) {
-	return static_cast<int32_t>(UnitTypeArt(c, info).frame_counts().array()[u32(kind)].get());
+	return static_cast<int32_t>(UnitTypeArt(c, info).frame_counts().array()[u32(kind)].get().integer());
 }
 
 uint32_t load_effect(rc::Cpu& c, UnitArt art, Animation animation, int32_t kind) {
@@ -63,7 +63,7 @@ uint32_t load_effect(rc::Cpu& c, UnitArt art, Animation animation, int32_t kind)
 	const uint32_t k = u32(kind) - 1;
 	if (k >= std::size(paths)) return k;
 	direct<engine::unit_art_load_animation>(c, art, paths[k], animation, 0, 0xffffffffu, 1, true);
-	return previous_result(c);
+	return 0u;
 }
 
 } // namespace civ3::animations
@@ -101,19 +101,19 @@ CIV3_ADAPTER(animation_set_race, civ3::engine::animation_set_race);
 // testing the flag do not read (the call sites of 0x004033f0–0x00403430).
 uint32_t civ3::engine::animation_has_launch(rc::Cpu&, Animation animation) {
 	const UnitTypeArt art = animation.art();
-	return civ3::pointer_bits(art, ~0xffu) | static_cast<uint32_t>(art.show_launch() != 0);
+	return static_cast<uint32_t>(art.show_launch() != 0);
 }
 CIV3_ADAPTER(animation_has_launch, civ3::engine::animation_has_launch);
 
 uint32_t civ3::engine::animation_has_drop(rc::Cpu&, Animation animation) {
 	const UnitTypeArt art = animation.art();
-	return civ3::pointer_bits(art, ~0xffu) | static_cast<uint32_t>(art.show_drop() != 0);
+	return static_cast<uint32_t>(art.show_drop() != 0);
 }
 CIV3_ADAPTER(animation_has_drop, civ3::engine::animation_has_drop);
 
 uint32_t civ3::engine::animation_show_attack_once(rc::Cpu&, Animation animation) {
 	const UnitTypeArt art = animation.art();
-	return civ3::pointer_bits(art, ~0xffu) | static_cast<uint32_t>(art.show_attack_once() != 0);
+	return static_cast<uint32_t>(art.show_attack_once() != 0);
 }
 CIV3_ADAPTER(animation_show_attack_once, civ3::engine::animation_show_attack_once);
 
@@ -132,14 +132,12 @@ CIV3_ADAPTER(animation_complete, civ3::engine::animation_complete);
 // each halved toward minus infinity, plus its origin, or 0 without an FLC
 // (0x004058d0, 0x00405900).
 uint32_t civ3::engine::unit_type_art_has(rc::Cpu&, UnitTypeArt info, uint32_t kind) {
-	const gaddr<uint32_t> table = info.flcs().array().get();
-	if (!table) return 0;
-	return civ3::pointer_bits(table, ~0xffu) | (info.flcs().array()[kind].get() != 0 ? 1u : 0u);
+	return info.flcs().array() && info.flcs().items<gaddr<Flc>>()[kind] ? 1 : 0;
 }
 CIV3_ADAPTER(unit_type_art_has, civ3::engine::unit_type_art_has);
 namespace civ3::animations {
 double art_frame_length(rc::Cpu&, UnitTypeArt info, int32_t kind) {
-	return std::bit_cast<float>(info.frame_lengths().array()[static_cast<uint32_t>(kind)].get());
+	return std::bit_cast<float>(info.frame_lengths().array()[static_cast<uint32_t>(kind)].get().integer());
 }
 } // namespace civ3::animations
 CIV3_ADAPTER(unit_type_art_frame_length, civ3::animations::art_frame_length);
@@ -174,7 +172,7 @@ uint32_t civ3::engine::animation_load_sounds(rc::Cpu& c, Animation animation) {
 	uint32_t set = 0;
 	for (uint32_t kind = 0; kind < 19; ++kind) {
 		if (!animation.art().sound_paths()[kind]) continue;
-		const gaddr<void> block = direct<crt::operator_new>(c, 0x60);
+		const gaddr<void> block = direct<crt::operator_new>(c, sizeof(SoundProxy::Layout));
 		SoundProxy sound = SoundProxy(c, block.as<SoundProxy>());
 		if (sound) sound = direct<sound_amb_construct>(c, sound);
 		if (sound.open_amb_file(c, animation.art().sound_paths()[kind].get().as<const char>(), 1)) {
@@ -251,7 +249,8 @@ CIV3_GLOBAL(player_palettes, player_palettes, civ3::gaddr<civ3::Palette>[32]);
 
 civ3::Palette civ3::engine::animation_player_palette(rc::Cpu& c, Animation animation, int32_t player_id) {
 	constexpr uint32_t depth = 0x308;
-	const Array<Field<uint8_t>, 0x300> buffer = Frame(c).local<uint8_t[0x300]>(0x300);
+	civ3::storage_t<uint8_t[0x300]> buffer_storage{};
+	const Array<Field<uint8_t>, 0x300> buffer = civ3::local_view<uint8_t[0x300]>(buffer_storage);
 	const int32_t scheme = player(c, player_id).colour();
 	if (const JglPalette colours = drawing_palette(c, *player_palettes(c)[scheme]))
 		colours.get_entries_at(c, depth, buffer.ptr(), 0, 0x40);

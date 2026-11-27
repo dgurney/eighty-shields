@@ -32,17 +32,19 @@ JglSurface bar_surface(rc::Cpu& c, Window bar) {
 // the window's flag bit 31 asks, with `palette`), then the window's
 // geometry follows. The surface's result. The original keeps the three in
 // their argument slots, where slot 0x54 changes them.
-uint32_t window_resize(rc::Cpu& c, Form form, int32_t, int32_t, uint32_t, uint32_t) {
-	const Frame frame(c);
+uint32_t window_resize(rc::Cpu& c, Form form, int32_t input_width, int32_t input_height, uint32_t input_client, uint32_t input_result) {
+
 	const Window window = form.window();
-	Local<int32_t> width = frame.arg<int32_t>(0), height = frame.arg<int32_t>(1);
-	const Local<uint32_t> client = frame.arg<uint32_t>(2);
+	Local<int32_t> width = civ3::local_view<int32_t>(input_width), height = civ3::local_view<int32_t>(input_height);
+	const Local<uint32_t> client = civ3::local_view<uint32_t>(input_client);
 	window.adjust_resize(c, width.ptr(), height.ptr(), client.ptr());
 	if (client) {
 		if (width < 1) width = 1;
 		if (height < 1) height = 1;
 	} else {
-		Local<int32_t> min_width = frame.local<int32_t>(8), min_height = frame.local<int32_t>(4);
+		civ3::storage_t<int32_t> min_height_storage{};
+		civ3::storage_t<int32_t> min_width_storage{};
+		Local<int32_t> min_width = civ3::local_view<int32_t>(min_width_storage), min_height = civ3::local_view<int32_t>(min_height_storage);
 		min_width = 1;
 		min_height = 1;
 		direct_at<window_outer_size>(c, 8, window, min_width.ptr(), min_height.ptr());
@@ -54,7 +56,7 @@ uint32_t window_resize(rc::Cpu& c, Form form, int32_t, int32_t, uint32_t, uint32
 	const uint32_t depth = window.flags() >> 28 & 8;
 	const int32_t w = width, h = height;
 	const uint32_t result = direct_at<surface_init>(c, 8, form.surface(), static_cast<uint32_t>(w),
-	                                                static_cast<uint32_t>(h), frame.arg<uint32_t>(3).get(), 0, depth, 0);
+	                                                static_cast<uint32_t>(h), civ3::local_view<uint32_t>(input_result).get(), 0, depth, 0);
 	surface_creating(c) = 0;
 	if (result) return result;
 	return direct_at<window_resize_base>(c, 8, window, w, h, 1, 0);
@@ -85,10 +87,10 @@ void window_place_caption_buttons(rc::Cpu& c, const civ3::Window window) {
 // owner's resize (slot 0x0c) where it is another window, the fit, jgl's
 // blit and the paint (slot 0x58). The original keeps the three in their
 // argument slots, as `window_resize` does.
-uint32_t window_resize_base(rc::Cpu& c, Window window, int32_t, int32_t, uint32_t, uint32_t) {
-	const Frame arguments(c);
-	const Local<int32_t> width = arguments.arg<int32_t>(0), height = arguments.arg<int32_t>(1);
-	Local<uint32_t> client = arguments.arg<uint32_t>(2);
+uint32_t window_resize_base(rc::Cpu& c, Window window, int32_t input_width, int32_t input_height, uint32_t input_client, uint32_t) {
+
+	const Local<int32_t> width = civ3::local_view<int32_t>(input_width), height = civ3::local_view<int32_t>(input_height);
+	Local<uint32_t> client = civ3::local_view<uint32_t>(input_client);
 	if (!window.has_drawing_surface(c)) window.adjust_resize(c, width.ptr(), height.ptr(), client.ptr());
 	const auto w = [&] { return static_cast<uint32_t>(width.get()); };
 	const auto h = [&] { return static_cast<uint32_t>(height.get()); };

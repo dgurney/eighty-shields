@@ -73,7 +73,8 @@ void window_open(rc::Cpu& c, Window self, uint32_t how) {
 	}
 	// The rectangle it covers, from its own corner: on the screen for a
 	// child, else the one it is made with.
-	const UiRect rect = Frame(c).local<UiRect>(rect_depth);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const bool child = self.style() & Window::child;
 	const int32_t l = child ? self.left() : self.area_left(), t = child ? self.top() : self.area_top();
 	const int32_t r = child ? self.right() : self.area_right(), b = child ? self.bottom() : self.area_bottom();

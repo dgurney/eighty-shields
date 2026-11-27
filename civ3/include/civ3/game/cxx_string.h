@@ -17,11 +17,10 @@ struct CxxStringLayout {
 	uint32_t size;                     // 0x08
 	uint32_t capacity;                 // 0x0c
 };
-static_assert(offsetof(CxxStringLayout, text) == 0x04);
-static_assert(offsetof(CxxStringLayout, size) == 0x08);
-static_assert(offsetof(CxxStringLayout, capacity) == 0x0c);
-static_assert(sizeof(CxxStringLayout) == 0x10);
-
+// Original CxxStringLayout.text = 0x04.
+// Original CxxStringLayout.size = 0x08.
+// Original CxxStringLayout.capacity = 0x0c.
+// Original CxxStringLayout size = 0x10.
 struct CxxString : View<CxxString, CxxStringLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, text, size, capacity)

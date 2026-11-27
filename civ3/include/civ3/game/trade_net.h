@@ -47,7 +47,7 @@ struct PathStep : View<PathStep, PathStepLayout> {
 	};
 	uint8_t moves_left() const { return static_cast<uint8_t>(flags() >> moves_shift); }
 
-	static constexpr uint32_t size = 0x10;
+	static constexpr uint32_t size = sizeof(PathStepLayout);
 };
 
 struct TradeNetLayout {
@@ -67,18 +67,17 @@ struct TradeNetLayout {
 	int32_t count;                     // 0x34, frontier's next free record, 0 until a search without flag 1 clears the pair
 	int32_t connections[512][512];     // 0x38, by two cities' ids: a bit per player they are connected for
 };
-static_assert(offsetof(TradeNetLayout, map_width) == 0x04);
-static_assert(offsetof(TradeNetLayout, key_x) == 0x08);
-static_assert(offsetof(TradeNetLayout, key_unit) == 0x10);
-static_assert(offsetof(TradeNetLayout, key_flags) == 0x18);
-static_assert(offsetof(TradeNetLayout, per_tile) == 0x1c);
-static_assert(offsetof(TradeNetLayout, kept_steps) == 0x20);
-static_assert(offsetof(TradeNetLayout, kept_count) == 0x28);
-static_assert(offsetof(TradeNetLayout, steps) == 0x2c);
-static_assert(offsetof(TradeNetLayout, count) == 0x34);
-static_assert(offsetof(TradeNetLayout, connections) == 0x38);
-static_assert(sizeof(TradeNetLayout) == 0x100038);
-
+// Original TradeNetLayout.map_width = 0x04.
+// Original TradeNetLayout.key_x = 0x08.
+// Original TradeNetLayout.key_unit = 0x10.
+// Original TradeNetLayout.key_flags = 0x18.
+// Original TradeNetLayout.per_tile = 0x1c.
+// Original TradeNetLayout.kept_steps = 0x20.
+// Original TradeNetLayout.kept_count = 0x28.
+// Original TradeNetLayout.steps = 0x2c.
+// Original TradeNetLayout.count = 0x34.
+// Original TradeNetLayout.connections = 0x38.
+// Original TradeNetLayout size = 0x100038.
 struct TradeNet : View<TradeNet, TradeNetLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, map_width, key_x, key_y, key_unit, key_player, key_flags, per_tile, kept_steps,

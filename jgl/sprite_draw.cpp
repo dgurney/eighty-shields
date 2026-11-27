@@ -13,7 +13,7 @@
 // differences). Nor do they keep the scale's two ratios that the originals
 // store there as floats, which only their scaled paths read.
 
-#include "platform/guest_rect.h"
+#include "civ3/engine/rectangle.h"
 #include "jgl/blit.h"
 #include "jgl/keyed.h"
 #include "jgl/sprite.h"
@@ -104,13 +104,14 @@ uint32_t draw_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, int32_t 
 	}
 	// The sprite's rectangle on the surface, clipped, where the original's
 	// frame has it (ebp-0x14), for IntersectRect.
-	const Rect r = civ3::Frame(c).local<Rect>(0x18);
+	civ3::storage_t<Rect> r_storage{};
+	const Rect r = civ3::local_view<Rect>(r_storage);
 	r.left() = x;
 	r.top() = y;
 	r.right() = static_cast<int32_t>(static_cast<uint32_t>(sprite.width().get()) + static_cast<uint32_t>(x));
 	r.bottom() = static_cast<int32_t>(static_cast<uint32_t>(sprite.height().get()) + static_cast<uint32_t>(y));
 	const Rect clip = surface.clip_rect_at(c, 0x18);
-	if (!civ3::platform_at<platform::rect::intersect>(c, 0x18, civ3::to_platform(r), civ3::to_platform(r), civ3::to_platform(clip))) {
+	if (!platform::rect::intersect(civ3::rect_storage(c, r), civ3::rect_storage(c, r), civ3::rect_storage(c, clip))) {
 		surface.unlock_at(c, 0x18, 1);
 		return ok;
 	}

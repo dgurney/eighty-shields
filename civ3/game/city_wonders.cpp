@@ -117,10 +117,16 @@ namespace civ3::cities {
 // loses (CONFIRMSWITCH), a game popup on the frame (the unit's with its
 // destructor inlined).
 bool confirm_production_switch(rc::Cpu& c, City city, int32_t type, int32_t id) {
+	civ3::storage_t<GamePopup> game_popup_storage{};
+	civ3::storage_t<GamePopup> game_popup_value{};
 	constexpr uint32_t depth = 0x4d98;
-	const Frame frame(c);
-	const auto first_type = frame.local<int32_t>(0x4d80), first_id = frame.local<int32_t>(0x4d84);
-	const auto unit_type_at = frame.local<int32_t>(0x4d78), unit_id_at = frame.local<int32_t>(0x4d7c);
+
+	civ3::storage_t<int32_t> first_id_storage{};
+	civ3::storage_t<int32_t> first_type_storage{};
+	const auto first_type = civ3::local_view<int32_t>(first_type_storage), first_id = civ3::local_view<int32_t>(first_id_storage);
+	civ3::storage_t<int32_t> unit_id_at_storage{};
+	civ3::storage_t<int32_t> unit_type_at_storage{};
+	const auto unit_type_at = civ3::local_view<int32_t>(unit_type_at_storage), unit_id_at = civ3::local_view<int32_t>(unit_id_at_storage);
 	if (type == city.order().type() && id == city.order().id()) return false;
 	if (int32_t{city.owner()} != civ3::the_main_screen(c).screen_player()) return true;
 	const Player owner = player(c, city.owner());
@@ -148,7 +154,7 @@ bool confirm_production_switch(rc::Cpu& c, City city, int32_t type, int32_t id) 
 			owner, id, false); };
 		if (toward(first_type, first_id) <= cost()) return true;
 		const gaddr<char> name = civ3::the_scenario(c).unit_types()[u32(id)].name().ptr();
-		return ask(frame.local<GamePopup>(0x4d74), name, unit_type_at, unit_id_at, cost,
+		return ask(civ3::local_view<GamePopup>(game_popup_storage), name, unit_type_at, unit_id_at, cost,
 		           [&](GamePopup p) { ui::destruct_game_popup<ui::GamePopupInlines{}>(c, depth, p); });
 	}
 	if (type == City::improvement) {
@@ -156,7 +162,7 @@ bool confirm_production_switch(rc::Cpu& c, City city, int32_t type, int32_t id) 
 		const auto cost = [&] { return civ3::direct_at<civ3::players::improvement_cost>(c,
 			depth, owner, id, false); };
 		if (toward(first_type, first_id) <= cost()) return true;
-		return ask(frame.local<GamePopup>(0x26c0), ::building(c, id).name().ptr(), first_type, first_id, cost,
+		return ask(civ3::local_view<GamePopup>(game_popup_value), ::building(c, id).name().ptr(), first_type, first_id, cost,
 		           [&](GamePopup p) { ui::destroy_game_popup(c, depth, p); });
 	}
 	return false;
@@ -172,9 +178,11 @@ bool confirm_production_switch(rc::Cpu& c, City city, int32_t type, int32_t id) 
 void show_production_done(rc::Cpu& c, City city, int32_t type, int32_t id) {
 	constexpr uint32_t depth = 0x5b94;
 	constexpr int32_t unit_link = 9;
-	const Frame frame(c);
-	const Picker picker = frame.local<Picker>(0x34c8);
-	const GamePopup popup = frame.local<GamePopup>(0x5b7c);
+
+	civ3::storage_t<Picker> picker_storage{};
+	const Picker picker = civ3::local_view<Picker>(picker_storage);
+	civ3::storage_t<GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
 	civ3::direct_at<civ3::ui::picker_construct>(c, depth, picker);
 	picker.vtable() = CIV3_VTABLE(picker_vtable);
 	ui::construct_game_popup(c, depth, popup);
@@ -321,10 +329,13 @@ namespace civ3::cities {
 // the original's frame.
 void wonder_movie_play(rc::Cpu& c, WonderSplash self, int32_t building, City city) {
 	constexpr uint32_t depth = 0x5fc;
-	const Frame frame(c);
-	const Surface surface = frame.local<Surface>(0x4e0);
-	const TextReader reader = frame.local<TextReader>(0x228);
-	const Text<line_size> line = frame.local<char[line_size]>(0x5e4);
+
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
+	civ3::storage_t<char[line_size]> line_storage{};
+	const Text<line_size> line = civ3::local_view<char[line_size]>(line_storage);
 	const auto resolve = [&](gaddr<const char> name) {
 		return direct_at<paths::scenario_resolve>(c, depth, the_scenario(c), gaddr<const char>(name), true);
 	};
@@ -369,8 +380,7 @@ void wonder_movie_play(rc::Cpu& c, WonderSplash self, int32_t building, City cit
 		line.bytes()[0] = 0;
 		const gaddr<char> text = civ3::direct_at<civ3::engine::text_reader_read_line>(c, depth,
 			reader);
-		civ3::platform_at<platform::cp1252::copy_bounded>(c, depth, civ3::to_platform(line.ptr()), civ3::to_platform(text),
-			line_size);
+		platform::cp1252::copy_bounded(civ3::host_buffer(c, line.ptr()), civ3::host_text(c, text), line_size);
 		if (civ3::direct_at<civ3::engine::pcx_read>(c, depth, surface, resolve(line.ptr()), Palette::none(c), 0, 0x100,
 			1) == 0) {
 			self.picture().set(new_sprite());
@@ -405,8 +415,7 @@ void wonder_movie_play(rc::Cpu& c, WonderSplash self, int32_t building, City cit
 		line.bytes()[0] = 0;
 		const gaddr<char> text = civ3::direct_at<civ3::engine::text_reader_read_line>(c, depth,
 			reader);
-		civ3::platform_at<platform::cp1252::copy_bounded>(c, depth, civ3::to_platform(line.ptr()), civ3::to_platform(text),
-			line_size);
+		platform::cp1252::copy_bounded(civ3::host_buffer(c, line.ptr()), civ3::host_text(c, text), line_size);
 		civ3::temp_str(c).bytes()[0] = 0;
 	}
 	civ3::direct_at<civ3::engine::process_text_snippet>(c, depth, line.ptr(), civ3::temp_str(c).ptr());

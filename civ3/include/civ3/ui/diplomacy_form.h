@@ -7,6 +7,7 @@
 #include "civ3/engine/pcx.h"
 #include "civ3/game/player.h"
 #include "civ3/guest/native.h"
+#include "civ3/guest/platform.h"
 #include "civ3/ui/leader_art.h"
 #include "civ3/ui/regions.h"
 #include "civ3/ui/text_field.h"
@@ -25,14 +26,20 @@ struct TradableItemLayout {
 	uint8_t theirs_tradable;           // 0x07
 	uint32_t offered;                  // 0x08, the sides that have it on the table: 1 they, 2 we
 };
-static_assert(offsetof(TradableItemLayout, ours) == 0x04);
-static_assert(offsetof(TradableItemLayout, theirs) == 0x06);
-static_assert(offsetof(TradableItemLayout, offered) == 0x08);
-static_assert(sizeof(TradableItemLayout) == 0xc);
-
+// Original TradableItemLayout.ours = 0x04.
+// Original TradableItemLayout.theirs = 0x06.
+// Original TradableItemLayout.offered = 0x08.
+// Original TradableItemLayout size = 0xc.
 struct TradableItem : View<TradableItem, TradableItemLayout> {
 	using View::View;
 	CIV3_FIELDS(label, ours, ours_tradable, theirs, theirs_tradable, offered)
+
+	// The original uses -1 to request the item's generated name. A null
+	// label independently selects the first string in the text buffer.
+	static gaddr<int8_t> generated_name(const rc::Cpu& c) {
+		static int8_t marker;
+		return pointer_from_host<int8_t>(c, &marker);
+	}
 
 	// The original passes the four adjacent availability bytes as a dword
 	// to diplomacy_form_print_tradable_item_name.
@@ -146,50 +153,49 @@ struct DiplomacyFormLayout {
 	int32_t hovered_expression;        // 0x206c
 	embed<TextField> chat;             // 0x2070, the network chat
 };
-static_assert(offsetof(DiplomacyFormLayout, paths) == 0x0574);
-static_assert(offsetof(DiplomacyFormLayout, other) == 0x0e98);
-static_assert(offsetof(DiplomacyFormLayout, drawn) == 0x0ea0);
-static_assert(offsetof(DiplomacyFormLayout, drawn_advice) == 0x0ea5);
-static_assert(offsetof(DiplomacyFormLayout, open) == 0x0ea7);
-static_assert(offsetof(DiplomacyFormLayout, meeting) == 0x0ea8);
-static_assert(offsetof(DiplomacyFormLayout, outcome) == 0x0eac);
-static_assert(offsetof(DiplomacyFormLayout, hovered_choice) == 0x0eb0);
-static_assert(offsetof(DiplomacyFormLayout, first_ours) == 0x0ec4);
-static_assert(offsetof(DiplomacyFormLayout, first_their_offer) == 0x0ecc);
-static_assert(offsetof(DiplomacyFormLayout, mode) == 0x0ed8);
-static_assert(offsetof(DiplomacyFormLayout, fade_time) == 0x0edc);
-static_assert(offsetof(DiplomacyFormLayout, advice_fades) == 0x0ee8);
-static_assert(offsetof(DiplomacyFormLayout, their_proposal) == 0x0ee9);
-static_assert(offsetof(DiplomacyFormLayout, trade_state) == 0x0eec);
-static_assert(offsetof(DiplomacyFormLayout, leader_time) == 0x0ef0);
-static_assert(offsetof(DiplomacyFormLayout, advice_stays) == 0x0ef4);
-static_assert(offsetof(DiplomacyFormLayout, hovered_box) == 0x0ef8);
-static_assert(offsetof(DiplomacyFormLayout, can_say) == 0x0efc);
-static_assert(offsetof(DiplomacyFormLayout, expanded) == 0x0f03);
-static_assert(offsetof(DiplomacyFormLayout, our_open) == 0x0f0e);
-static_assert(offsetof(DiplomacyFormLayout, their_open) == 0x0f19);
-static_assert(offsetof(DiplomacyFormLayout, our_counts) == 0x0f24);
-static_assert(offsetof(DiplomacyFormLayout, their_counts) == 0x0f50);
-static_assert(offsetof(DiplomacyFormLayout, book_cursor) == 0x0f7c);
-static_assert(offsetof(DiplomacyFormLayout, their_offers) == 0x0f80);
-static_assert(offsetof(DiplomacyFormLayout, our_offers) == 0x1180);
-static_assert(offsetof(DiplomacyFormLayout, our_choices) == 0x1380);
-static_assert(offsetof(DiplomacyFormLayout, their_message) == 0x1390);
-static_assert(offsetof(DiplomacyFormLayout, categories) == 0x139c);
-static_assert(offsetof(DiplomacyFormLayout, items) == 0x13a0);
-static_assert(offsetof(DiplomacyFormLayout, moods) == 0x13cc);
-static_assert(offsetof(DiplomacyFormLayout, boxes) == 0x13e0);
-static_assert(offsetof(DiplomacyFormLayout, talk_art) == 0x1440);
-static_assert(offsetof(DiplomacyFormLayout, up_arrow) == 0x14c4);
-static_assert(offsetof(DiplomacyFormLayout, person_art) == 0x151c);
-static_assert(offsetof(DiplomacyFormLayout, expanded_icons) == 0x1548);
-static_assert(offsetof(DiplomacyFormLayout, icons) == 0x172c);
-static_assert(offsetof(DiplomacyFormLayout, advice_box) == 0x1910);
-static_assert(offsetof(DiplomacyFormLayout, leader_surface) == 0x193c);
-static_assert(offsetof(DiplomacyFormLayout, leader) == 0x1bf4);
-static_assert(offsetof(DiplomacyFormLayout, expression) == 0x2068);
-static_assert(offsetof(DiplomacyFormLayout, chat) == 0x2070);
-
+// Original DiplomacyFormLayout.paths = 0x0574.
+// Original DiplomacyFormLayout.other = 0x0e98.
+// Original DiplomacyFormLayout.drawn = 0x0ea0.
+// Original DiplomacyFormLayout.drawn_advice = 0x0ea5.
+// Original DiplomacyFormLayout.open = 0x0ea7.
+// Original DiplomacyFormLayout.meeting = 0x0ea8.
+// Original DiplomacyFormLayout.outcome = 0x0eac.
+// Original DiplomacyFormLayout.hovered_choice = 0x0eb0.
+// Original DiplomacyFormLayout.first_ours = 0x0ec4.
+// Original DiplomacyFormLayout.first_their_offer = 0x0ecc.
+// Original DiplomacyFormLayout.mode = 0x0ed8.
+// Original DiplomacyFormLayout.fade_time = 0x0edc.
+// Original DiplomacyFormLayout.advice_fades = 0x0ee8.
+// Original DiplomacyFormLayout.their_proposal = 0x0ee9.
+// Original DiplomacyFormLayout.trade_state = 0x0eec.
+// Original DiplomacyFormLayout.leader_time = 0x0ef0.
+// Original DiplomacyFormLayout.advice_stays = 0x0ef4.
+// Original DiplomacyFormLayout.hovered_box = 0x0ef8.
+// Original DiplomacyFormLayout.can_say = 0x0efc.
+// Original DiplomacyFormLayout.expanded = 0x0f03.
+// Original DiplomacyFormLayout.our_open = 0x0f0e.
+// Original DiplomacyFormLayout.their_open = 0x0f19.
+// Original DiplomacyFormLayout.our_counts = 0x0f24.
+// Original DiplomacyFormLayout.their_counts = 0x0f50.
+// Original DiplomacyFormLayout.book_cursor = 0x0f7c.
+// Original DiplomacyFormLayout.their_offers = 0x0f80.
+// Original DiplomacyFormLayout.our_offers = 0x1180.
+// Original DiplomacyFormLayout.our_choices = 0x1380.
+// Original DiplomacyFormLayout.their_message = 0x1390.
+// Original DiplomacyFormLayout.categories = 0x139c.
+// Original DiplomacyFormLayout.items = 0x13a0.
+// Original DiplomacyFormLayout.moods = 0x13cc.
+// Original DiplomacyFormLayout.boxes = 0x13e0.
+// Original DiplomacyFormLayout.talk_art = 0x1440.
+// Original DiplomacyFormLayout.up_arrow = 0x14c4.
+// Original DiplomacyFormLayout.person_art = 0x151c.
+// Original DiplomacyFormLayout.expanded_icons = 0x1548.
+// Original DiplomacyFormLayout.icons = 0x172c.
+// Original DiplomacyFormLayout.advice_box = 0x1910.
+// Original DiplomacyFormLayout.leader_surface = 0x193c.
+// Original DiplomacyFormLayout.leader = 0x1bf4.
+// Original DiplomacyFormLayout.expression = 0x2068.
+// Original DiplomacyFormLayout.chat = 0x2070.
 struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	using View::View;
 
@@ -270,12 +276,12 @@ struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	// The offers by player (C3X's TradeOfferList, 16 bytes: a count at 4,
 	// the first and last items at 8 and 0xc, an item's next at its 0x10):
 	// theirs and ours.
-	static constexpr uint32_t their_offers_at = 0xf80, our_offers_at = 0x1180, offer_list_size = 0x10;
+	static constexpr uint32_t their_offers_at = offsetof(Layout, their_offers), our_offers_at = offsetof(Layout, our_offers), offer_list_size = sizeof(TripleListLayout);
 	// The text field of a network game's chat [guess] (0x2070).
-	static constexpr uint32_t chat_at = 0x2070;
+	static constexpr uint32_t chat_at = offsetof(Layout, chat);
 	// The player's choices of what to say (0x1380, a list of items of a
 	// message, its argument and the lines it takes).
-	static constexpr uint32_t our_choices_at = 0x1380;
+	static constexpr uint32_t our_choices_at = offsetof(Layout, our_choices);
 	// The vtable's slots: its drawing (0x58), and its last, which leaves the
 	// window (0x170, diplomacy_form_leave: with 1 the leader's art stays).
 	static constexpr uint32_t draw_slot = 0x58, leave_slot = 0x170;
@@ -379,7 +385,7 @@ void diplomacy_form_print_any_message(rc::Cpu& c, DiplomacyForm self, int32_t me
 // text: the surface's wrapping from the text's start, with the width's own
 // argument slot for the wrapping to write its line's width back to.
 gaddr<const char> surface_wrap_line(rc::Cpu& c, Surface surface, gaddr<const char> text, int32_t width);
-void diplomacy_form_print_section(rc::Cpu& c, DiplomacyForm self);
+void diplomacy_form_print_section(rc::Cpu& c, DiplomacyForm self, const Text<0x100>& section);
 
 // The leader's art set by the AI's mood (0x0051b4f0): 50 less three times
 // its attitude toward the player, within 20 and 80, then by what it makes

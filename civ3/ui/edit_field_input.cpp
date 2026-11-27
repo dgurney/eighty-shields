@@ -83,7 +83,8 @@ constexpr uint32_t shift_flag = 0x10000, control_flag = 0x20000;
 // to its caret is less than its jgl surface's less its padding each side.
 bool civ3::ui::edit_field_caret_fits(rc::Cpu& c, TextField f) {
 	constexpr uint32_t depth = 0x110;
-	const gaddr<char> buffer = Frame(c).local<char[ef::mask_size]>(0x100).ptr();
+	civ3::storage_t<char[ef::mask_size]> buffer_storage{};
+	const gaddr<char> buffer = civ3::local_view<char[ef::mask_size]>(buffer_storage).ptr();
 	const civ3::Surface surface = f.form().surface();
 	if (ef::masked(f)) ef::mask(c, f, buffer.as<char>());
 	const int32_t room = ef::surface_width(c, surface, depth);
@@ -102,11 +103,13 @@ CIV3_ADAPTER(edit_field_caret_fits, civ3::ui::edit_field_caret_fits);
 // in one of several lines, the same along the line under the point (the
 // line's start left of the padding), -1 for none.
 int32_t civ3::ui::edit_field_hit(rc::Cpu& c, TextField f, int32_t input_x, int32_t input_y,
-	gaddr<gaddr<const char>> lines, int32_t) {
+	gaddr<gaddr<const char>> lines, int32_t input_count_slot) {
+	int32_t input_x_slot_storage = input_x;
 	constexpr uint32_t depth = 0x1114;
-	const Frame frame(c);
-	const gaddr<char> buffer = frame.local<char[ef::mask_size]>(0x1100).ptr();
-	const Local<int32_t> x_slot = frame.arg<int32_t>(0), count_slot = frame.arg<int32_t>(3);
+	gaddr<const char> line_storage[ef::line_capacity]{};
+	civ3::storage_t<char[ef::mask_size]> buffer_storage{};
+	const gaddr<char> buffer = civ3::local_view<char[ef::mask_size]>(buffer_storage).ptr();
+	const Local<int32_t> x_slot = civ3::local_view<int32_t>(input_x_slot_storage), count_slot = civ3::local_view<int32_t>(input_count_slot);
 	const civ3::Surface surface = f.form().surface();
 	// The point kept in the surface, the original keeping x in its slot.
 	int32_t x = input_x > 0 ? input_x : 0;
@@ -148,13 +151,13 @@ int32_t civ3::ui::edit_field_hit(rc::Cpu& c, TextField f, int32_t input_x, int32
 		return k < f.caret() ? f.first_shown() + k - 1 : f.first_shown() + k;
 	}
 	if (!lines) {
-		lines = frame.local<gaddr<const char>[ef::line_capacity]>(0x1000).ptr();
+		lines = local_view<gaddr<const char>[ef::line_capacity]>(line_storage).ptr();
 		civ3::direct_at<edit_field_wrap>(c, depth, f, lines, count_slot.ptr());
 	}
 	const int32_t row = ef::divide(c, y, ef::line_height(c, f, depth), "edit_field_hit") +
 	                    f.scroll_bar().position();
 	if (row >= count_slot.get()) return -1;
-	const gaddr<const char> start = Bytes(c, lines).at<gaddr<const char>>(sizeof(uint32_t) * u(row)).get();
+	const gaddr<const char> start = elements(c, lines)[u(row)].get();
 	if (x < f.padding()) return start.as<int8_t>() - f.text().get();
 	x -= f.padding();
 	x_slot.set(x);
@@ -272,7 +275,7 @@ CIV3_ADAPTER(edit_field_character, civ3::ui::edit_field_character);
 // and the numeric keypad's among them.
 int32_t civ3::ui::edit_field_key(rc::Cpu& c, TextField f, uint32_t key) {
 	constexpr uint32_t depth = 0x101c;
-	const Frame frame(c);
+
 	switch (key) {
 	case 9: case 0x6a: case 0x6b: case 0x6d: case 0x6e: case 0x6f: return 0;
 	default: break;
@@ -374,9 +377,13 @@ int32_t civ3::ui::edit_field_key(rc::Cpu& c, TextField f, uint32_t key) {
 	}
 	case 0x26: case 0x28: { // Up and Down: the offset a line above or below
 		if (rows <= 1) return 0;
-		const Local<int32_t> y_at = frame.local<int32_t>(0x100c), count = frame.local<int32_t>(0x1008);
-		const Local<int32_t> x_at = frame.local<int32_t>(0x1004);
-		const gaddr<gaddr<const char>> lines(frame.local<gaddr<const char>[ef::line_capacity]>(0x1000).ptr());
+		civ3::storage_t<int32_t> count_storage{};
+		civ3::storage_t<int32_t> y_at_storage{};
+		const Local<int32_t> y_at = civ3::local_view<int32_t>(y_at_storage), count = civ3::local_view<int32_t>(count_storage);
+		civ3::storage_t<int32_t> x_at_storage{};
+		const Local<int32_t> x_at = civ3::local_view<int32_t>(x_at_storage);
+		civ3::storage_t<gaddr<const char>[ef::line_capacity]> lines_storage{};
+		const gaddr<gaddr<const char>> lines(civ3::local_view<gaddr<const char>[ef::line_capacity]>(lines_storage).ptr());
 		civ3::direct_at<edit_field_wrap>(c, depth, f, lines, count.ptr());
 		civ3::direct_at<edit_field_caret_point>(c, depth, f, lines, count.get(), f.caret().get(), x_at.ptr(), y_at.ptr());
 		const int32_t line_height = ef::line_height(c, f, depth);

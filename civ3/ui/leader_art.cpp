@@ -114,8 +114,10 @@ int32_t leader_art_load(rc::Cpu& c, LeaderArt self, int32_t who, bool is_civiliz
 	// The two files' names, where the original's frame has them; the calls
 	// go below.
 	constexpr uint32_t depth = 0x18;
-	const civ3::Ptr<civ3::Field<char>> forward_name = civ3::Frame(c).local<gaddr<char>>(8);
-	const civ3::Ptr<civ3::Field<char>> backward_name = civ3::Frame(c).local<gaddr<char>>(4);
+	civ3::storage_t<gaddr<char>> forward_name_storage{};
+	const civ3::Ptr<civ3::Field<char>> forward_name = civ3::local_view<gaddr<char>>(forward_name_storage);
+	civ3::storage_t<gaddr<char>> backward_name_storage{};
+	const civ3::Ptr<civ3::Field<char>> backward_name = civ3::local_view<gaddr<char>>(backward_name_storage);
 	forward_name.set(nullptr);
 	backward_name.set(nullptr);
 	direct_at<leader_art_files>(c, depth, self, forward_name.ptr(), backward_name.ptr(),

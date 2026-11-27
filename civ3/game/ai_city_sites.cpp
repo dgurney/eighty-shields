@@ -155,11 +155,16 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 	// area reaches its yields. That takes
 	// every one in a city's area, which the count of them refuses but near a
 	// corner of the map, and only the interface's advice reads the details.
-	int32_t food = civ3::Frame(c).local<int32_t>(0x3c);
-	int32_t shields = civ3::Frame(c).local<int32_t>(0x40);
-	int32_t commerce = civ3::Frame(c).local<int32_t>(0x20);
+	civ3::storage_t<int32_t> food_storage{};
+	int32_t food = civ3::local_view<int32_t>(food_storage);
+	civ3::storage_t<int32_t> shields_storage{};
+	int32_t shields = civ3::local_view<int32_t>(shields_storage);
+	civ3::storage_t<int32_t> commerce_storage{};
+	int32_t commerce = civ3::local_view<int32_t>(commerce_storage);
 	constexpr uint32_t depth = 0x4c;
-	const gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(0x4c).ptr(), dy = civ3::Frame(c).local<int32_t>(0x48).ptr();
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	const Map map = the_map(c);
 	if (direct_at<map::city_site_blocked>(c, depth, map, x, y, player, true) != 0) return 0;
 	if (player != -1) {
@@ -422,13 +427,18 @@ namespace civ3::units {
 // on or stay, and with no escort near it waits for one; with nothing to do
 // it waits (state 0x1d) and fortifies where that leaves it idle.
 void ai_move_settler(Cpu& c, Unit u) {
+	civ3::storage_t<uint8_t> hold_storage{};
+	civ3::storage_t<uint8_t> proceed_storage{};
 	// The path's length and the query's bytes stay where the original's
 	// frame has them: the escorts' query may leave its bytes unset, which are
 	// then what the original's frame held there (the tester's call logs
 	// differ elsewhere).
 	constexpr uint32_t depth = 0x44;
-	const gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(0x14).ptr(), dy = civ3::Frame(c).local<int32_t>(0x10).ptr(), length = civ3::Frame(c).local<int32_t>(0x30).ptr();
-	const gaddr<uint8_t> hold = civ3::Frame(c).local<uint8_t>(0x31).ptr(), proceed = civ3::Frame(c).local<uint8_t>(0x32).ptr();
+	civ3::storage_t<int32_t> length_storage{};
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr(), length = civ3::local_view<int32_t>(length_storage).ptr();
+	const gaddr<uint8_t> hold = civ3::local_view<uint8_t>(hold_storage).ptr(), proceed = civ3::local_view<uint8_t>(proceed_storage).ptr();
 	const Map map = the_map(c);
 	const TradeNet net = civ3::the_trade_net(c);
 	const int16_t home = direct_at<map::tile_at>(c, depth, u.x(), u.y()).get_landmass(c);

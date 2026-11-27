@@ -166,7 +166,8 @@ int32_t ai_tile_value(rc::Cpu& c, City city, int32_t x, int32_t y, int32_t food_
 // tile not escorting and as strong as the best are no more than it wants.
 bool ai_keeps(rc::Cpu& c, City city, int32_t type) {
 	constexpr uint32_t depth = 0x18;
-	const units::Stack walk{c, civ3::Frame(c).local<int32_t>(8).ptr()};
+	civ3::storage_t<int32_t> walk_storage{};
+	const units::Stack walk{c, civ3::local_view<int32_t>(walk_storage).ptr()};
 	if (defenders_here(c, depth, city) <= defenders_wanted(c, depth, city)) return true;
 	const int32_t best = static_cast<int32_t>(city.best_defender_at(c, depth, 0, 0));
 	if (best == -1) return true;
@@ -204,8 +205,10 @@ bool ai_enough_defenders(rc::Cpu& c, City city) {
 // Slot method_30: whether a tile of its area that it controls has pollution
 // or craters (none for player 0, the slot's argument).
 bool ai_has_polluted_tile(rc::Cpu& c, City city) {
+	civ3::storage_t<int32_t> around_value{};
 	constexpr uint32_t depth = 0x1c;
-	const Around around{c, depth, civ3::Frame(c).local<int32_t>(8).ptr(), civ3::Frame(c).local<int32_t>(4).ptr()};
+	civ3::storage_t<int32_t> around_storage{};
+	const Around around{c, depth, civ3::local_view<int32_t>(around_storage).ptr(), civ3::local_view<int32_t>(around_value).ptr()};
 	const Map map = the_map(c);
 	for (int32_t k = 1; k < area_tiles; ++k) {
 		int32_t x, y;
@@ -220,8 +223,10 @@ bool ai_has_polluted_tile(rc::Cpu& c, City city) {
 // Slot worst_worked_tile: of the tiles in its area, the one of the least
 // value for its own food (ai_tile_value), or 0.
 int32_t worst_worked_tile(rc::Cpu& c, City city) {
+	civ3::storage_t<int32_t> around_value{};
 	constexpr uint32_t depth = 0x20;
-	const Around around{c, depth, civ3::Frame(c).local<int32_t>(8).ptr(), civ3::Frame(c).local<int32_t>(4).ptr()};
+	civ3::storage_t<int32_t> around_storage{};
+	const Around around{c, depth, civ3::local_view<int32_t>(around_storage).ptr(), civ3::local_view<int32_t>(around_value).ptr()};
 	const Map map = the_map(c);
 	int32_t least = 9999, chosen = 0;
 	for (int32_t k = 1; k < area_tiles; ++k) {
@@ -248,10 +253,14 @@ int32_t worst_worked_tile(rc::Cpu& c, City city) {
 // of the most luxury, science and tax that its owner's techs allow, science
 // or tax first by what its research wants, or of none.
 void assign_citizens(rc::Cpu& c, City city, uint32_t keep) {
+	civ3::storage_t<int32_t> called_value{};
+	civ3::storage_t<int32_t> inlined_value{};
 	constexpr uint32_t depth = 0x30;
-	const civ3::Frame frame(c);
-	const Around called{c, depth, frame.local<int32_t>(4).ptr(), frame.local<int32_t>(8).ptr()};
-	const Around inlined{c, depth, frame.local<int32_t>(0x14).ptr(), frame.local<int32_t>(0x10).ptr()};
+
+	civ3::storage_t<int32_t> called_storage{};
+	const Around called{c, depth, civ3::local_view<int32_t>(called_storage).ptr(), civ3::local_view<int32_t>(called_value).ptr()};
+	civ3::storage_t<int32_t> inlined_storage{};
+	const Around inlined{c, depth, civ3::local_view<int32_t>(inlined_storage).ptr(), civ3::local_view<int32_t>(inlined_value).ptr()};
 	const int32_t own = city.owner();
 	const Map map = the_map(c);
 	const Player p = player(c, u32(own));
@@ -354,8 +363,10 @@ void assign_citizens(rc::Cpu& c, City city, uint32_t keep) {
 // Slot method_44 (`exact`): the tiles of its area on its landmass and in its
 // owner's territory where its slot instruct_worker finds no job.
 int32_t ai_tiles_without_jobs(rc::Cpu& c, City city, uint32_t exact) {
+	civ3::storage_t<int32_t> around_value{};
 	constexpr uint32_t depth = 0x28;
-	const Around around{c, depth, civ3::Frame(c).local<int32_t>(0xc).ptr(), civ3::Frame(c).local<int32_t>(8).ptr()};
+	civ3::storage_t<int32_t> around_storage{};
+	const Around around{c, depth, civ3::local_view<int32_t>(around_storage).ptr(), civ3::local_view<int32_t>(around_value).ptr()};
 	const Map map = the_map(c);
 	const int16_t land = tile_at(c, depth, city.x(), city.y()).get_landmass(c);
 	int32_t count = 0;
@@ -390,7 +401,9 @@ int32_t supported_units(rc::Cpu& c, City city) {
 // over its treasury-interest wonders.
 void ai_rush_unit(rc::Cpu& c, City city) {
 	constexpr uint32_t depth = 0x10;
-	const gaddr<int32_t> id = civ3::Frame(c).local<int32_t>(8).ptr(), type = civ3::Frame(c).local<int32_t>(4).ptr();
+	CityOrderLayout storage{};
+	const CityOrder order = local_view<CityOrder>(storage);
+	const auto type = order.type().ptr(), id = order.id().ptr();
 	direct_at<get_order>(c, depth, city, type, id);
 	if (civ3::deref(c, type) != City::improvement || [&] {
 		    const auto b = civ3::the_scenario(c).buildings()[u32(civ3::deref(c, id))];
@@ -400,8 +413,6 @@ void ai_rush_unit(rc::Cpu& c, City city) {
 	    }())
 		city.ai_set_production_at(c, depth, 0);
 	if (direct_at<shields_toward_order>(c, depth, city) <= 0) return;
-	civ3::deref(c, type) = city.order().type();
-	civ3::deref(c, id) = city.order().id();
 	if (city.order().type() != City::unit) return;
 	if (!strategy(c, city.order().id(), offence_strategy) && !strategy(c, city.order().id(), defence_strategy)) return;
 	const int32_t hurrying = government(c, city).hurrying();
@@ -415,7 +426,7 @@ void ai_rush_unit(rc::Cpu& c, City city) {
 		if (wonders > 0) reserve = plus(reserve, 1000 / wonders);
 		if (plus(p.gold_rest(), p.gold_key()) <= reserve) return;
 	}
-	if (direct_at<order_turns>(c, depth, city, id.as<CityOrder>(), true) > 2) direct_at<hurry>(c, depth, city, 8);
+	if (direct_at<order_turns>(c, depth, city, city.order().ptr(), true) > 2) direct_at<hurry>(c, depth, city, 8);
 }
 
 // Slot method_54: the wonder order of another city of its owner's with
@@ -427,7 +438,9 @@ void ai_rush_unit(rc::Cpu& c, City city) {
 // has eight turns' shields toward its order, else the AI's choice.
 void ai_take_wonder(rc::Cpu& c, City city) {
 	constexpr uint32_t depth = 0x40;
-	const gaddr<int32_t> type = civ3::Frame(c).local<int32_t>(4).ptr(), id = civ3::Frame(c).local<int32_t>(8).ptr();
+	civ3::storage_t<int32_t> id_storage{};
+	civ3::storage_t<int32_t> type_storage{};
+	const gaddr<int32_t> type = civ3::local_view<int32_t>(type_storage).ptr(), id = civ3::local_view<int32_t>(id_storage).ptr();
 	const IdList cities = the_city_list(c);
 	const Map map = the_map(c);
 	const City capital(c, cities.object(civ3::player(c, u32(city.owner())).capital()).as<City>());
@@ -513,10 +526,13 @@ bool ai_counts_unit(rc::Cpu& c, City, Unit u, int32_t type) {
 // fewer than its land units the AI counts, the ships enough (`holds`).
 // Whether either is so.
 bool ai_flags(rc::Cpu& c, City city, gaddr<int32_t> flags, gaddr<uint8_t> holds, gaddr<uint8_t> ships) {
+	civ3::storage_t<int32_t> around_value{};
 	constexpr uint32_t depth = 0x2c, tiles_around = 0xa9;
-	const civ3::Frame frame(c);
-	const units::Stack walk{c, frame.local<int32_t>(0x18).ptr()};
-	const Around around{c, depth, frame.local<int32_t>(8).ptr(), frame.local<int32_t>(4).ptr()};
+
+	civ3::storage_t<int32_t> walk_storage{};
+	const units::Stack walk{c, civ3::local_view<int32_t>(walk_storage).ptr()};
+	civ3::storage_t<int32_t> around_storage{};
+	const Around around{c, depth, civ3::local_view<int32_t>(around_storage).ptr(), civ3::local_view<int32_t>(around_value).ptr()};
 	civ3::deref(c, ships) = 0;
 	civ3::deref(c, holds) = 0;
 	civ3::deref(c, flags) = 0;

@@ -38,11 +38,9 @@ fn check_build(repo: &Path, build: &Path, cc: &str, cxx: &str, compiler_id: &str
     if build_first {
         phase(&format!("{cxx} build"), || {
             if !configured {
-                let game = std::env::var_os("CIV3_DIR").map_or_else(|| repo.join("game_gog"), Into::into);
                 run(Command::new("cmake")
                     .arg("-S").arg(repo).arg("-B").arg(build)
                     .args(["-G", "Ninja", "-DCMAKE_BUILD_TYPE=RelWithDebInfo"])
-                    .arg(format!("-DCIV3_DIR={}", game.display()))
                     .arg(format!("-DCMAKE_C_COMPILER={cc}"))
                     .arg(format!("-DCMAKE_CXX_COMPILER={cxx}")))?;
             }
@@ -55,7 +53,7 @@ fn check_build(repo: &Path, build: &Path, cc: &str, cxx: &str, compiler_id: &str
     }
     phase(&format!("{cxx} ctest"), || {
         run(Command::new("ctest")
-            .arg("--test-dir").arg(build).args(["--output-on-failure", "--no-tests=error", "-LE", "^original_reference$"]))
+            .arg("--test-dir").arg(build).args(["--output-on-failure", "--no-tests=error"]))
     })?;
     phase(&format!("{cxx} session hashes"), || {
         if verify_build(build, false, false, &None, repo)? { Ok(()) } else { Err("session hashes differ".into()) }

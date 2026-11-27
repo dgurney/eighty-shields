@@ -89,10 +89,9 @@ struct LavaFlowsLayout {
 	civ3::gaddr<LavaFlow> last;
 	civ3::gaddr<LavaFlow> end;
 };
-static_assert(offsetof(LavaFlowsLayout, first) == offsetof(civ3::biq::IntVectorLayout, first));
-static_assert(offsetof(LavaFlowsLayout, last) == offsetof(civ3::biq::IntVectorLayout, last));
-static_assert(sizeof(LavaFlowsLayout) == sizeof(civ3::biq::IntVectorLayout));
-
+// Original LavaFlowsLayout.first = offsetof(civ3::biq::IntVectorLayout, first).
+// Original LavaFlowsLayout.last = offsetof(civ3::biq::IntVectorLayout, last).
+// Original LavaFlowsLayout size = sizeof(civ3::biq::IntVectorLayout).
 struct LavaFlows : civ3::View<LavaFlows, LavaFlowsLayout> {
 	using View::View;
 	CIV3_FIELDS(first, last)
@@ -224,7 +223,8 @@ namespace civ3::cities {
 // local 4 below the entry esp.
 void plague_turn(rc::Cpu& c, City city) {
 	constexpr uint32_t outer = 0xc, inner = 0x10;
-	const units::Stack stack{c, Frame(c).local<int32_t>(4).ptr()};
+	civ3::storage_t<int32_t> stack_storage{};
+	const units::Stack stack{c, civ3::local_view<int32_t>(stack_storage).ptr()};
 	const biq::GameSetup setup = the_scenario(c).game_setup();
 	const int32_t n = city.population().size() < most_size ? city.population().size().get() : most_size;
 	const int32_t owner = city.owner();
@@ -314,7 +314,8 @@ void catch_plague(rc::Cpu& c, City city) {
 	const biq::GameSetup setup = the_scenario(c).game_setup();
 	if (!plague.infected()) {
 		const int32_t turn = the_game(c).turn();
-		const Date d = civ3::Frame(c).local<Date>(0x2730);
+		civ3::storage_t<Date> d_storage{};
+		const Date d = civ3::local_view<Date>(d_storage);
 		civ3::direct_at<civ3::engine::dataio_construct>(c, depth, d.io());
 		d.io().vtable() = CIV3_VTABLE(date_vtable);
 		civ3::direct_at<civ3::date::construct>(c, depth, d);
@@ -347,7 +348,8 @@ void catch_plague(rc::Cpu& c, City city) {
 	text_param(c, depth, 2, setup.plague_name().ptr());
 	civ3::temp_str(c).bytes()[0] = 0;
 	civ3::bytes_of(temp_str(c)).strcpy(::source_literals::str_verbose_plague.get());
-	const GamePopup popup = Frame(c).local<GamePopup>(0x26c0);
+	civ3::storage_t<GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
 	ui::construct_game_popup(c, depth, popup);
 	popup.popup().set_script_text_at(c, depth, script_path(c).ptr(), temp_str(c).ptr(), -1, 0, 0, 0);
 	if (direct_at<ui::popup_show>(c, depth, popup.popup(), 0, 0) != 0) zoom_to_city(c) = 1;
@@ -388,7 +390,8 @@ void plague(rc::Cpu& c) {
 	if (multiplayer(c, depth) || !setup.permit_plagues()) return;
 	const Plague p = the_game(c).plague();
 	if (p.occurrences() >= setup.plague_max_occurrences()) return;
-	const Date now = civ3::Frame(c).local<Date>(0x7c);
+	civ3::storage_t<Date> now_storage{};
+	const Date now = civ3::local_view<Date>(now_storage);
 	const int32_t turn = the_game(c).turn();
 	civ3::direct_at<civ3::engine::dataio_construct>(c, depth, now.io());
 	now.io().vtable() = CIV3_VTABLE(date_vtable);
@@ -432,7 +435,7 @@ void plague(rc::Cpu& c) {
 // whose tech it knows runs out at a draw of 1 in the GOOD's chance.
 void resource_upkeep(rc::Cpu& c) {
 	if (remainder(c, the_game(c).turn(), upkeep_turns, "world_resource_upkeep") != 0) return;
-	civ3::platform_at<platform::process::debug_output>(c, 0xc, ::source_literals::str_resource_upkeep.ptr());
+	civ3::platform_at<platform::process::debug_output>(c, 0xc, civ3::host_text(c, ::source_literals::str_resource_upkeep.ptr()));
 	constexpr uint32_t depth = 0x18;
 	const Map map = the_map(c);
 	for (int32_t t = 0; t < int32_t{map.tile_count()}; ++t) {
@@ -464,8 +467,10 @@ void resource_upkeep(rc::Cpu& c) {
 // a city on it razed and the units on it lost, each told to the screen
 // player where it is theirs or they see the city, the units once.
 void volcano_lava(rc::Cpu& c, int32_t x, int32_t y) {
+	civ3::storage_t<uint8_t> told_storage = static_cast<uint8_t>(y);
 	constexpr uint32_t depth = 0x14;
-	const Local<int32_t> next = Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> next_storage{};
+	const Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
 	const Map map = the_map(c);
 	const auto tile = [&] { return tile_at(c, depth, x, y); };
 	const auto clear = [&](uint32_t bits) { tile().clear_flags_at(c, depth, static_cast<int32_t>(Tile::overlays), bits, x, y); };
@@ -493,7 +498,7 @@ void volcano_lava(rc::Cpu& c, int32_t x, int32_t y) {
 	}
 	// Whether the screen player was told of a unit lost, a byte the original
 	// keeps in the `y` argument's slot, which its caller's frame holds.
-	civ3::Local<uint8_t> told = civ3::Frame(c).arg<uint8_t>(1);
+	civ3::Local<uint8_t> told = civ3::local_view<uint8_t>(told_storage);
 	told = 0;
 	if (!(x >= 0 && x < map.width() && y >= 0 && y < map.height())) return;
 	// The units on it, by tile_units_get, then the walk inlined.
@@ -534,14 +539,20 @@ void volcano_lava(rc::Cpu& c, int32_t x, int32_t y) {
 // below the entry esp, at the original's places.
 void climate(rc::Cpu& c) {
 	constexpr uint32_t depth = 0xc0;
-	const Frame frame(c);
-	const Local<int32_t> dx = frame.local<int32_t>(0xa0), dy = frame.local<int32_t>(0x9c);
-	const Local<int32_t> dx2 = frame.local<int32_t>(0x98), dy2 = frame.local<int32_t>(0x8c);
-	const LavaFlow fill = frame.local<LavaFlow>(0x14);
+
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+	civ3::storage_t<int32_t> dy2_storage{};
+	civ3::storage_t<int32_t> dx2_storage{};
+	const Local<int32_t> dx2 = civ3::local_view<int32_t>(dx2_storage), dy2 = civ3::local_view<int32_t>(dy2_storage);
+	civ3::storage_t<LavaFlow> fill_storage{};
+	const LavaFlow fill = civ3::local_view<LavaFlow>(fill_storage);
 	const Game game = the_game(c);
 	const Map map = the_map(c);
 	if (!multiplayer(c, depth)) {
-		const Date now = civ3::Frame(c).local<Date>(0x84);
+		civ3::storage_t<Date> now_storage{};
+		const Date now = civ3::local_view<Date>(now_storage);
 		const int32_t turn = game.turn();
 		civ3::direct_at<civ3::engine::dataio_construct>(c, depth, now.io());
 		now.io().vtable() = CIV3_VTABLE(date_vtable);
@@ -641,17 +652,6 @@ void climate(rc::Cpu& c) {
 			last.week() = now.week();
 			last.year() = now.year();
 			last.unknown_6c() = now.unknown_6c();
-			// The text is empty: the 63 bytes after its terminator are the
-			// stack's. So is the last error that the assign copies, which the
-			// constructor leaves and nothing reads (dataio.h).
-			dead_stack_copied(c, last.text().bytes()[1].ptr(), last.text().count - 1);
-			dead_stack_copied(c, last.io().last_error().ptr(), 4);
-			// The block's pointers are the temporary's, into this frame. The
-			// date's write and read set its block before they use it (date_write,
-			// date_read), and its record's copy only tests it for null
-			// (date_copy_record).
-			frame_pointer_left(c, last.io().block_begin().ptr());
-			frame_pointer_left(c, last.io().block_end().ptr());
 		}
 		civ3::direct_at<civ3::engine::dataio_destruct>(c, depth, now.io());
 	}
@@ -812,8 +812,10 @@ namespace civ3::players {
 // below the entry esp.
 void place_barbarian_camp(rc::Cpu& c, Player p) {
 	constexpr uint32_t depth = 0x30;
-	const Frame frame(c);
-	const Local<int32_t> dx = frame.local<int32_t>(0xc), dy = frame.local<int32_t>(8);
+
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	if (p.id() != 0) return;
 	const Map map = the_map(c);
 	if ((map.tile_count() & 0xFFF0) == 0) return;

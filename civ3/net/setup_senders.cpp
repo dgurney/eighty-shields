@@ -52,7 +52,7 @@ bool hosting(rc::Cpu& c, uint32_t depth = 0) {
 }
 
 gaddr<char> label(rc::Cpu& c, uint32_t offset) {
-	const gaddr<const char> line = Bytes(civ3::text_labels(c)).at<gaddr<const char>>(offset).get();
+	const gaddr<const char> line = civ3::text_labels(c)[offset / sizeof(uint32_t)].get();
 	return civ3::direct<civ3::engine::text_buffer_check_ptr>(c, civ3::the_text_buffer(c),
 		line);
 }
@@ -68,7 +68,8 @@ template <class M> void send(rc::Cpu& c, uint32_t depth, int32_t to, M message) 
 void line_to_machines(rc::Cpu& c, MpSession self, const std::string& text, uint32_t colour) {
 	for (uint32_t k = 1; k <= mp_player::machines; ++k) {
 		if (!mp_player::record(c, k).id() || !self.joined()[k]) continue;
-		const SetupChatMessage message = make_in_frame<SetupChatMessage>(c);
+		SetupChatMessage::Layout message_storage{};
+		const SetupChatMessage message = make_message<SetupChatMessage>(c, message_storage);
 		civ3::bytes_of(message.text()).copy(text.c_str(), text.size() + 1);
 		message.colour() = colour;
 		send(c, sizeof(SetupChatMessageLayout), static_cast<int32_t>(k), message);
@@ -89,7 +90,8 @@ std::string name_line(rc::Cpu& c, MpSession self, mp_player::Record r, uint32_t 
 
 void send_game_setup(rc::Cpu& c, MpSession, int32_t) {
 	if (!hosting(c)) return;
-	const SetupGameMessage message = make_in_frame<SetupGameMessage>(c);
+	SetupGameMessage::Layout message_storage{};
+	const SetupGameMessage message = make_message<SetupGameMessage>(c, message_storage);
 	const mp_setup::MpSetup s = mp_setup::the_mp_setup(c);
 	s.version_major() = ::civ3::source_literals::version_major.get();
 	s.version_minor() = ::civ3::source_literals::version_minor.get();
@@ -102,10 +104,11 @@ void send_game_setup(rc::Cpu& c, MpSession, int32_t) {
 }
 
 void send_player(rc::Cpu& c, MpSession self, int32_t slot, int32_t) {
-	const SetupPlayerMessage message = make_in_frame<SetupPlayerMessage>(c);
+	SetupPlayerMessage::Layout message_storage{};
+	const SetupPlayerMessage message = make_message<SetupPlayerMessage>(c, message_storage);
 	constexpr uint32_t depth = sizeof(SetupPlayerMessageLayout);
 	if (mp_player::local_slot(c) != slot && !hosting(c, depth)) return;
-	platform_at<platform::sync::enter>(c, depth, self.lock().ptr());
+	platform::sync::enter(civ3::Bytes(c, self.lock().ptr()).host());
 	const mp_player::Record r = mp_player::record(c, u32(slot));
 	// A machine's record yet to come leaves the lock held, as the original's
 	// return past its leave does (0x0048fc01).
@@ -114,7 +117,7 @@ void send_player(rc::Cpu& c, MpSession self, int32_t slot, int32_t) {
 	message.record().slot() = slot;
 	for (uint32_t k = 1; k <= mp_player::machines; ++k)
 		if (mp_player::record(c, k).id()) send(c, depth, static_cast<int32_t>(k), message);
-	platform_at<platform::sync::leave>(c, depth, self.lock().ptr());
+	platform::sync::leave(civ3::Bytes(c, self.lock().ptr()).host());
 }
 
 void send_records(rc::Cpu& c, MpSession self, int32_t mode) {
@@ -131,7 +134,8 @@ void send_records(rc::Cpu& c, MpSession self, int32_t mode) {
 	constexpr uint32_t depth = sizeof(SetupRecordsMessageLayout);
 	for (uint32_t k = 1; k <= mp_player::machines; ++k) {
 		if (!mp_player::record(c, k).id()) continue;
-		const SetupRecordsMessage message = make_in_frame<SetupRecordsMessage>(c);
+		SetupRecordsMessage::Layout message_storage{};
+		const SetupRecordsMessage message = make_message<SetupRecordsMessage>(c, message_storage);
 		// The records' array constructed and destroyed around the copy of
 		// every record over it, as the original's.
 		const gaddr<void> records(message.records().ptr());
@@ -159,7 +163,7 @@ void send_records(rc::Cpu& c, MpSession self, int32_t mode) {
 void session_add_player(rc::Cpu& c, MpSession self, gaddr<const char> name, uint32_t id) {
 	if (!hosting(c)) return;
 	const gaddr<uint8_t> lock = self.lock().ptr();
-	platform_at<platform::sync::enter>(c, 0, lock);
+	platform::sync::enter(civ3::Bytes(c, lock).host());
 	// The first slot from 2 that no machine holds and nobody plays, or 9.
 	uint32_t slot = 2;
 	for (; slot <= mp_player::machines; ++slot) {
@@ -171,7 +175,8 @@ void session_add_player(rc::Cpu& c, MpSession self, gaddr<const char> name, uint
 		// The session full: a head alone of kind 8, from slot 1, to the
 		// machine itself through the layer, past mp_message_send.
 		constexpr uint32_t depth = head_size;
-		const MessageHead head = Frame(c).local<MessageHead>(depth);
+		MessageHead::Layout head_storage{};
+		const MessageHead head = local_view<MessageHead>(head_storage);
 		direct_at<message_make>(c, depth, head, MessageKind{0}, 0u, 0u, int32_t{to_all});
 		head.kind() = MessageKind::setup_full;
 		head.from() = 1;
@@ -179,7 +184,7 @@ void session_add_player(rc::Cpu& c, MpSession self, gaddr<const char> name, uint
 		head.send_flags() = 0;
 		head.to_id() = id;
 		direct_at<civ3::net::layer_send>(c, depth, head);
-		platform_at<platform::sync::leave>(c, depth, lock);
+		platform::sync::leave(civ3::Bytes(c, lock).host());
 		return;
 	}
 	const mp_player::Record r = mp_player::record(c, slot);
@@ -195,16 +200,14 @@ void session_add_player(rc::Cpu& c, MpSession self, gaddr<const char> name, uint
 	self.owes_files()[slot] = 1;
 	const std::string line = name_line(c, self, r, labels::has_joined);
 	if (slot == 1) {
-		const gaddr<uint8_t> local = Frame(c).local<uint8_t>(0x104).ptr();
-		Bytes(c, local).copy(line.c_str(), line.size() + 1);
-		direct_at<session_add_line>(c, 0x104, self, local.as<const char>(), MpSession::log_black);
+		direct_at<session_add_line>(c, 0x104, self, pointer_from_host<const char>(c, line.c_str()), MpSession::log_black);
 	} else {
 		line_to_machines(c, self, line, MpSession::log_black);
 	}
 	self.joined_at()[slot] = platform::timer::milliseconds(c);
 	if (static_cast<int32_t>(slot) == mp_player::local_slot(c)) {
 		if (const int32_t own = mp_player::local_slot(c); own > 0) {
-			const UiRect marker = self.local_marker();
+			const UiRect marker = self.own_row();
 			marker.left() = 0x3c9;
 			marker.top() = 0x23 * own + 0x56;
 			marker.right() = 0x3e1;
@@ -215,8 +218,8 @@ void session_add_player(rc::Cpu& c, MpSession self, gaddr<const char> name, uint
 	if (self.sends_scenario()) self.owes_scenario()[slot] = 1;
 	mp_setup::the_mp_setup(c).machine_count() += 1;
 	for (uint32_t k = 0; k < mp_player::records; ++k) self.owes_record()[k] = 1;
-	self.send_setup() = 1;
-	platform_at<platform::sync::leave>(c, 0, lock);
+	self.hosting() = 1;
+	platform::sync::leave(civ3::Bytes(c, lock).host());
 }
 
 void session_player_left(rc::Cpu& c, MpSession self, gaddr<const char>, uint32_t id) {
@@ -230,13 +233,12 @@ void session_player_left(rc::Cpu& c, MpSession self, gaddr<const char>, uint32_t
 	if (slot <= 0) return;
 	const std::string line = name_line(c, self, mp_player::record(c, u32(slot)), labels::has_left);
 	if (slot == 1) {
-		const gaddr<uint8_t> local = Frame(c).local<uint8_t>(0x104).ptr();
-		Bytes(c, local).copy(line.c_str(), line.size() + 1);
-		direct_at<session_add_line>(c, 0x104, self, local.as<const char>(), MpSession::log_black);
+		direct_at<session_add_line>(c, 0x104, self, pointer_from_host<const char>(c, line.c_str()), MpSession::log_black);
 	} else {
 		line_to_machines(c, self, line, MpSession::log_black);
 	}
-	const SetupLeaveMessage message = make_in_frame<SetupLeaveMessage>(c);
+	SetupLeaveMessage::Layout message_storage{};
+	const SetupLeaveMessage message = make_message<SetupLeaveMessage>(c, message_storage);
 	message.slot() = slot;
 	send(c, sizeof(SetupLeaveMessageLayout), to_all, message);
 }

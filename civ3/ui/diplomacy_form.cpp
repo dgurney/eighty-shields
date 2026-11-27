@@ -133,7 +133,8 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 void diplomacy_form_param_offers(rc::Cpu& c, DiplomacyForm self, uint32_t index, TripleList list, uint8_t skip_peace) {
 	// The text, where the original's frame has it; the calls go below it.
 	constexpr uint32_t depth = 0x11c;
-	const Text<0x100> text = Frame(c).local<char[0x100]>(0x100);
+	civ3::storage_t<char[0x100]> text_storage{};
+	const Text<0x100> text = civ3::local_view<char[0x100]>(text_storage);
 	const auto append = [&](gaddr<const char> s) { civ3::bytes_of(text).strcat(Bytes(c, s)); };
 	const auto peace = [&](TripleNode n) { return skip_peace && n.item()[0] == 0 && n.item()[1] == 0; };
 	text.bytes()[0] = 0;
@@ -166,16 +167,17 @@ void diplomacy_form_print_any_message(rc::Cpu& c, DiplomacyForm self, int32_t me
 	else direct<diplomacy_form_print_message>(c, self, message, arg);
 }
 
-gaddr<const char> surface_wrap_line(rc::Cpu& c, Surface surface, gaddr<const char> text, int32_t) {
+gaddr<const char> surface_wrap_line(rc::Cpu& c, Surface surface, gaddr<const char> text, int32_t input_width) {
 	if (!text) return nullptr;
 	wrapped_text_width(c) = 0;
-	const Local<int32_t> width = Frame(c).arg<int32_t>(1);
+	const Local<int32_t> width = civ3::local_view<int32_t>(input_width);
 	return civ3::direct<civ3::engine::surface_wrap_text>(c, surface, text, width.ptr(),
 		static_cast<uint32_t>(Bytes(c, text).str().size()));
 }
 
 int32_t diplomacy_form_set_their_message(rc::Cpu& c, DiplomacyForm self, int32_t message, int32_t arg,
                                          int32_t width) {
+	int32_t arg_slot_storage = arg;
 	const Surface surface = self.form().surface();
 	civ3::direct<civ3::engine::surface_set_font>(c, surface,
 		civ3::ui::font_get_at(c, 0, 0xe, 0, 0), civ3::DrawingFont(c, 0),
@@ -184,7 +186,7 @@ int32_t diplomacy_form_set_their_message(rc::Cpu& c, DiplomacyForm self, int32_t
 	else direct<diplomacy_form_print_message>(c, self, message, arg);
 	// Each line's width goes in the argument's slot, whose address the
 	// wrapping takes (the original's; thiscall pops it).
-	Local<int32_t> room = Frame(c).arg<int32_t>(1);
+	Local<int32_t> room = civ3::local_view<int32_t>(arg_slot_storage);
 	int32_t lines = 0;
 	gaddr<const char> text = civ3::temp_str(c).ptr();
 	do {
@@ -255,8 +257,10 @@ void diplomacy_form_reset_our_message_choices(rc::Cpu& c, DiplomacyForm self) {
 	// A neighbour's offset and the landmass's index, where the original's
 	// frame has them; the calls go below it.
 	constexpr uint32_t depth = 0x2c;
-	const Frame frame(c);
-	const Local<int32_t> dx = frame.local<int32_t>(0xc), dy = frame.local<int32_t>(4);
+
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	const TripleList list = self.our_choices();
 	for (TripleNode item = *list.head(); item;) {
 		const TripleNode next = TripleNode(c, item.next().get());
@@ -425,8 +429,10 @@ void diplomacy_form_draw_tradeable_items(rc::Cpu& c, DiplomacyForm self, int32_t
 	// The digits' buffers, where the original's frame has them; the calls go
 	// below it.
 	constexpr uint32_t depth = 0xd0;
-	const Frame frame(c);
-	const Text<0x50> gold_digits = frame.local<char[0x50]>(0xa0), spare_digits = frame.local<char[0x50]>(0x50);
+
+	civ3::storage_t<char[0x50]> spare_digits_storage{};
+	civ3::storage_t<char[0x50]> gold_digits_storage{};
+	const Text<0x50> gold_digits = civ3::local_view<char[0x50]>(gold_digits_storage), spare_digits = civ3::local_view<char[0x50]>(spare_digits_storage);
 	const Surface surface = self.form().surface();
 	const Text<0x1000> temp = civ3::temp_str(c);
 	const bool ours = whose == 2;
@@ -922,7 +928,9 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 	// of war, the AI's audience), where its frame has them; the calls go
 	// below it.
 	constexpr uint32_t depth = 0x4dac;
-	const GamePopup war_popup = civ3::Frame(c).local<GamePopup>(0x26c0), audience_popup = civ3::Frame(c).local<GamePopup>(0x4d74);
+	civ3::storage_t<GamePopup> audience_popup_storage{};
+	civ3::storage_t<GamePopup> war_popup_storage{};
+	const GamePopup war_popup = civ3::local_view<GamePopup>(war_popup_storage), audience_popup = civ3::local_view<GamePopup>(audience_popup_storage);
 	const auto multiplayer = [&] { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) != 0; };
 	const auto me = [&] { return civ3::the_main_screen(c).screen_player().get(); };
 	const auto other = [&]() -> int32_t { return self.other(); };
@@ -1255,7 +1263,8 @@ void diplomacy_form_print_ai_message(rc::Cpu& c, DiplomacyForm self, int32_t mes
 	// The name of the script's section, made where the original's frame
 	// has it; the calls go below it.
 	constexpr uint32_t depth = words_depth;
-	const Text<0x100> section = Frame(c).local<char[0x100]>(0x100);
+	civ3::storage_t<char[0x100]> section_storage{};
+	const Text<0x100> section = civ3::local_view<char[0x100]>(section_storage);
 	section.bytes()[0] = 0;
 	const uint32_t none = ~0u;
 	const auto me = civ3::the_main_screen(c).screen_player().get();
@@ -1410,7 +1419,7 @@ void diplomacy_form_print_ai_message(rc::Cpu& c, DiplomacyForm self, int32_t mes
 	case 0x34: say("LM FM AM LO FO AO NO"), name("AIWILLRETURNHOME"); break;
 	default: break;
 	}
-	diplomacy_form_print_section(c, self);
+	diplomacy_form_print_section(c, self, section);
 }
 
 } // namespace civ3::ui

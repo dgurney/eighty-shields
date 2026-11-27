@@ -1,3 +1,4 @@
+#include "platform/host/process.h"
 #include "hle/hle.h"
 #include "platform/process.h"
 #include "platform/module.h"
@@ -108,7 +109,7 @@ HLE_API("kernel32", UnhandledExceptionFilter, 1) {
 }
 
 HLE_API("kernel32", OutputDebugStringA, 1) {
-	platform::process::debug_output(c, A(0));
+	platform::process::debug_output(c, A(0) ? reinterpret_cast<const char*>(c.mem + A(0)) : nullptr);
 	return 0;
 }
 
@@ -122,12 +123,12 @@ HLE_API("kernel32", IsBadCodePtr, 1) { return (rc::lookup_function(A(0)) || rc::
 
 HLE_API("kernel32", GetCurrentProcess, 0) { return CURRENT_PROCESS; }
 
-HLE_API("kernel32", GetCurrentThreadId, 0) { return rc::current_thread_id(); }
+HLE_API("kernel32", GetCurrentThreadId, 0) { return platform::host::current_thread_id(); }
 
 HLE_API("kernel32", ExitProcess, 1) { platform::lifetime::terminate(c, A(0)); return 0; }
 
 HLE_API("kernel32", TerminateProcess, 2) {
-	if (A(0) == CURRENT_PROCESS) rc::process_exit(A(1));
+	if (A(0) == CURRENT_PROCESS) platform::host::process_exit(A(1));
 	return 0;
 }
 

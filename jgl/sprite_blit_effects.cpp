@@ -208,7 +208,8 @@ uint32_t draw_shaded_16(rc::Cpu& c, Sprite sprite, Surface surface, int32_t x, i
 	const uint32_t to_pitch = surface.get_pitch(c);
 	// The original's rectangle is at ebp-0x14.
 	constexpr uint32_t depth = 0x18;
-	const Rect r = civ3::Frame(c).local<Rect>(depth);
+	civ3::storage_t<Rect> r_storage{};
+	const Rect r = civ3::local_view<Rect>(r_storage);
 	r.left() = x;
 	r.top() = y;
 	if (s.unscaled()) {

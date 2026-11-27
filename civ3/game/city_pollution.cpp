@@ -111,7 +111,9 @@ void spawn_pollution(rc::Cpu& c, City city) {
 	const Random random = the_game(c).random();
 	if ((direct<random::draw>(c, random, percent) & 0xFFFF) >= total) return;
 	const int32_t start = direct<random::draw>(c, random, area_tiles) & 0xFFFF;
-	const gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(0xc).ptr(), dy = civ3::Frame(c).local<int32_t>(8).ptr();
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	for (int32_t i = 1; i <= area_tiles; ++i) {
 		direct_at<map::neighbor_offset>(c, depth, plus(i, start) % area_tiles + 1, dx, dy);
 		const Map map = the_map(c);

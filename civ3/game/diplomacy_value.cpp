@@ -195,8 +195,10 @@ namespace civ3::players {
 // rank's distance alone.
 int32_t peace_value(Cpu& c, Player p, int32_t q) {
 	constexpr uint32_t depth = 8;
-	const civ3::Frame frame(c);
-	const civ3::Local<int32_t> dx = frame.local<int32_t>(8), dy = frame.local<int32_t>(4);
+
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	int32_t v = minus(rank_top, p.unknown_24());
 	if (!p.at_war()[u32(q)]) return times(v, value_scale);
 	const int32_t theirs = civ3::player(c, u32(q)).city_count();
@@ -502,8 +504,10 @@ int32_t luxury_value(Cpu& c, Player p, int32_t good, bool offered, bool received
 // optimal cities. None for no city.
 int32_t city_value(Cpu& c, Player p, int32_t id) {
 	constexpr uint32_t depth = 8;
-	const civ3::Frame frame(c);
-	const civ3::Local<int32_t> dx = frame.local<int32_t>(8), dy = frame.local<int32_t>(4);
+
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	const City city = find_city(the_city_list(c), id);
 	if (!city) return 0;
 	const int32_t size = city.population().size();

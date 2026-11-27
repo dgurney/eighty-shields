@@ -303,7 +303,8 @@ void civ3::ui::text_field_group_paint(rc::Cpu& c, Form entry) {
 	const NameList list = part.rows();
 	seek_last(list);
 	// The text draw takes the cell's rectangle from the original's frame.
-	const UiRect rect = Frame(c).local<UiRect>(0x20);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	for (int32_t r = 0; r < part.columns(); ++r) {
 		const int32_t across = part.column_width() * r;
 		rect.left() = left0 + across;

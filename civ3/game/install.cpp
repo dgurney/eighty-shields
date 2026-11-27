@@ -18,6 +18,7 @@
 #include "civ3/engine/native/engine_statics.h"
 #include "civ3/engine/native/window_skin.h"
 #include "civ3/engine/window_state.h"
+#include "civ3/ui/window_defaults.h"
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/native/button_input.h"
 #include "civ3/ui/native/popup_defaults.h"
@@ -64,16 +65,6 @@ namespace {
 namespace crt = civ3::crt;
 using namespace civ3;
 
-struct PopupStyleLayout {
-	uint8_t preceding_state[0xa0];
-	gaddr<DrawingFont> font;
-};
-static_assert(offsetof(PopupStyleLayout, font) == 0xa0);
-struct PopupStyle : View<PopupStyle, PopupStyleLayout> {
-	using View::View;
-	CIV3_FIELDS(font)
-};
-
 struct EditFieldStyleLayout {
 	uint32_t background, frame_width, padding, text_shadow, shadow_x, shadow_y, selected_background, selected_text;
 };
@@ -93,7 +84,6 @@ struct EditFieldFrame : View<EditFieldFrame, EditFieldFrameLayout> {
 	CIV3_FIELDS(light, dark, text)
 };
 
-CIV3_GLOBAL(install_popup_style, ui_defaults, PopupStyle);
 CIV3_GLOBAL(edit_field_style, ui_colors_a, EditFieldStyle);
 CIV3_GLOBAL(edit_field_frame, ui_colors_b, EditFieldFrame);
 CIV3_GLOBAL(install_fonts, fonts, gaddr<DrawingFont>[25]);
@@ -111,9 +101,9 @@ void label_to_temp(rc::Cpu& c, uint32_t at, bool upper) {
 	civ3::temp_str(c).bytes()[0] = 0;
 	const Ptr<Ptr<Field<const char>>> labels = civ3::text_labels(c);
 	const civ3::gaddr<char> s = civ3::direct<civ3::engine::text_buffer_check_ptr>(c,
-		civ3::the_text_buffer(c), labels[at / sizeof(gaddr<const char>)].get());
+		civ3::the_text_buffer(c), labels[at / ::civ3::labels::original_pointer_size].get());
 	civ3::bytes_of(temp_str(c)).strcpy(Bytes(c, s));
-	if (upper) platform::cp1252::uppercase(c, civ3::to_platform(civ3::temp_str(c).ptr()));
+	if (upper) platform::cp1252::uppercase(civ3::host_buffer(c, civ3::temp_str(c).ptr()));
 }
 
 // A font of the font table, of a size and a style (bits: 1 bold, 2 italic,
@@ -188,7 +178,7 @@ void civ3::install::fonts_init(rc::Cpu& c) {
 	direct<engine::font_set_default>(c, DrawingFont(c, slot_font(c, 8)));
 	context_menu_font(c).set(font(c, 14, 0));
 	direct<engine::window_frame_set_defaults>(c, engine::window_frame_initial(c).ptr());
-	install_popup_style(c).font().set(slot_font(c, 5));
+	the_window_resources(c).title_font().set(slot_font(c, 5));
 	const EditFieldStyle style = edit_field_style(c);
 	const EditFieldFrame frame = edit_field_frame(c);
 	style.background() = 0xff;

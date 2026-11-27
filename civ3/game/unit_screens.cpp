@@ -70,7 +70,8 @@ namespace civ3::units {
 // and it is selected, or told it has already moved.
 void select(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x26c8;
-	const civ3::GamePopup popup = civ3::Frame(c).local<civ3::GamePopup>(0x26c0);
+	civ3::storage_t<civ3::GamePopup> popup_storage{};
+	const civ3::GamePopup popup = civ3::local_view<civ3::GamePopup>(popup_storage);
 	if (const Unit army = find_unit(the_unit_list(c), u.container()); army && direct_at<has_ability>(c, depth, army, UnitType::army))
 		return;
 	if (const int32_t job = u.job(); job != -1) {
@@ -156,7 +157,8 @@ void activate(rc::Cpu& c, Unit u) {
 // without the era, else the type's own icon.
 int32_t icon_index(rc::Cpu& c, int32_t type, int32_t player, uint32_t flags) {
 	constexpr uint32_t depth = 0x11c;
-	const civ3::Text<260> name = civ3::Frame(c).local<char[260]>(0x104);
+	civ3::storage_t<char[260]> name_storage{};
+	const civ3::Text<260> name = civ3::local_view<char[260]>(name_storage);
 	const gaddr<char> file = civ3::direct_at<civ3::paths::scenario_resolve>(c, depth,
 		civ3::the_scenario(c), ::civ3::source_literals::str_pedia_icons.ptr(), true);
 	const UnitType t = type_of(c, type);

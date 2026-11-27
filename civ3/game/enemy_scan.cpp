@@ -15,7 +15,7 @@ using rc::Cpu;
 
 // dx and dy, which neighbor_offset writes, are in the frame, and the calls
 // below them.
-constexpr uint32_t dx_at = 0x14, dy_at = 0x10, depth = dx_at;
+constexpr uint32_t dx_at = 0x14, depth = dx_at;
 // What count_units_at takes for any unit kind.
 constexpr int32_t any = -1;
 constexpr uint32_t barbarians = 0;
@@ -47,8 +47,10 @@ bool has_camp(Cpu& c, const Tile& t, uint32_t player) {
 uint32_t civ3::players::find_enemy_near(rc::Cpu& c, Player p, uint32_t x, uint32_t y, bool by_sight,
                                         bool at_war_only, bool at_peace_only, bool with_barbarians,
                                         bool camps_need_units, int32_t neighbours, gaddr<int32_t> found) {
-	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(dx_at);
-	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(dy_at);
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	const civ3::Map map = civ3::the_map(c);
 	const civ3::Game game = civ3::the_game(c);
 	if (found) deref(c, found) = 0;
@@ -100,7 +102,7 @@ uint32_t civ3::players::find_enemy_near(rc::Cpu& c, Player p, uint32_t x, uint32
 		    civ3::direct_at<civ3::map::count_units_at>(c, depth, x_at, y_at, barbarians, any, any, any) <= 1)
 			continue;
 		if (found) deref(c, found) = i;
-		return civ3::pointer_bits(found, 0xFFFFFF00u) | 1;
+		return 1;
 	}
 	// i, at the loop's end, or 1 if it never ran.
 	return static_cast<uint32_t>(i) & 0xFFFFFF00u;

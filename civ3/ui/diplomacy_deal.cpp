@@ -163,9 +163,11 @@ void diplomacy_form_accept_deal(rc::Cpu& c, DiplomacyForm self, bool counted) {
 	// frame has them; the calls go below it.
 	constexpr uint32_t offers_depth = 0x3960, depth = offers_depth + 0x10;
 	using Offers = int32_t[mp_deal_items][3];
-	const Frame frame(c);
-	const Array<Array<Field<int32_t>, 3>, mp_deal_items> our_copy = frame.local<Offers>(offers_depth);
-	const Array<Array<Field<int32_t>, 3>, mp_deal_items> their_copy = frame.local<Offers>(offers_depth - sizeof(Offers));
+
+	civ3::storage_t<Offers> our_copy_storage{};
+	const Array<Array<Field<int32_t>, 3>, mp_deal_items> our_copy = civ3::local_view<Offers>(our_copy_storage);
+	civ3::storage_t<Offers> their_copy_storage{};
+	const Array<Array<Field<int32_t>, 3>, mp_deal_items> their_copy = civ3::local_view<Offers>(their_copy_storage);
 	const auto other = [&] { return self.other().get(); };
 	const TripleList ours = ui::ours(self), theirs = ui::theirs(self);
 	if (counted) {
@@ -231,7 +233,9 @@ void diplomacy_form_propose_deal(rc::Cpu& c, DiplomacyForm self, int32_t how) {
 	// The deal's shortfall and the third player the AI's answer names, where
 	// the original's frame has them; the calls go below it.
 	constexpr uint32_t depth = 0x28;
-	civ3::Local<int32_t> shortfall = civ3::Frame(c).local<int32_t>(0x18), third = civ3::Frame(c).local<int32_t>(0x14);
+	civ3::storage_t<int32_t> third_storage{};
+	civ3::storage_t<int32_t> shortfall_storage{};
+	civ3::Local<int32_t> shortfall = civ3::local_view<int32_t>(shortfall_storage), third = civ3::local_view<int32_t>(third_storage);
 	const auto other = [&] { return self.other().get(); };
 	const auto them = [&] { return player(c, u32(other())); };
 	const int32_t answer = direct_at<players::consider_trade>(
@@ -276,10 +280,13 @@ void diplomacy_form_advise_trade(rc::Cpu& c, DiplomacyForm self) {
 	// The script's parse position and its conditions' results, where the
 	// original's frame has them; the calls go below it.
 	constexpr uint32_t depth = 0x18;
-	const Frame frame(c);
-	const proxy_t<gaddr<char>> line_at = frame.local<gaddr<char>>(0xc);
-	const Local<int32_t> value_at = frame.local<int32_t>(8);
-	const Local<int32_t> other_at = frame.local<int32_t>(4);
+
+	civ3::storage_t<gaddr<char>> line_at_storage{};
+	const proxy_t<gaddr<char>> line_at = civ3::local_view<gaddr<char>>(line_at_storage);
+	civ3::storage_t<int32_t> value_at_storage{};
+	const Local<int32_t> value_at = civ3::local_view<int32_t>(value_at_storage);
+	civ3::storage_t<int32_t> other_at_storage{};
+	const Local<int32_t> other_at = civ3::local_view<int32_t>(other_at_storage);
 	const AdvisorWords words = the_advisor_words(c);
 	const auto mine = [&] { return player(c, u32(me(c))); };
 	const auto other = [&] { return self.other().get(); };
@@ -328,7 +335,8 @@ void mp_send_alliance_peace(rc::Cpu& c, MpObject self, int32_t from, int32_t to)
 	// size, and the two players. Its kind is none of the few that go out in
 	// any state of the connection.
 	constexpr uint32_t depth = 0x3c, size = sizeof(net::TwoPlayersMessageLayout);
-	const net::AlliancePeaceMessage message = Frame(c).local<net::AlliancePeaceMessage>(size);
+	civ3::storage_t<net::AlliancePeaceMessage> message_storage{};
+	const net::AlliancePeaceMessage message = civ3::local_view<net::AlliancePeaceMessage>(message_storage);
 	direct_at<net::message_make>(c, depth, message.head(), net::AlliancePeaceMessage::kind, size, 0u, int32_t{net::to_all});
 	message.player() = from;
 	message.other() = to;

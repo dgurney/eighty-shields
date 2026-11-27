@@ -101,8 +101,9 @@ void earn_upgrade(Cpu&, Palace self, uint32_t a) {
 // sizes and status, their levels and their wonders. The original keeps the
 // count of a resource's holders in the player's argument slot.
 void add_levels(Cpu& c, Palace self, int32_t player) {
+	int32_t player_slot_storage = player;
 	constexpr uint32_t depth = 0x40;
-	Local<int32_t> slot = Frame(c).arg<int32_t>(0);
+	Local<int32_t> slot = civ3::local_view<int32_t>(player_slot_storage);
 	const Player p = civ3::player(c, player);
 	const auto earn = [&](uint32_t a) { earn_upgrade(c, self, a); };
 	const auto earn_call = [&](uint32_t a) { direct_at<earn_upgrade>(c, depth, self, a); };

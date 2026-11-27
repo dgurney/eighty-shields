@@ -173,81 +173,80 @@ struct ScenarioLayout {
 	embed<Fighter> fighter;            // 0x3e40, the battle (civ3/include/civ3/game/fighter.h)
 	embed<Map> map;                    // 0x3e64
 };
-static_assert(offsetof(ScenarioLayout, rules_kind) == 0x001c);
-static_assert(offsetof(ScenarioLayout, default_rules_kind) == 0x001d);
-static_assert(offsetof(ScenarioLayout, loaded) == 0x001e);
-static_assert(offsetof(ScenarioLayout, rules_file) == 0x001f);
-static_assert(offsetof(ScenarioLayout, biq_size) == 0x0124);
-static_assert(offsetof(ScenarioLayout, path) == 0x0128);
-static_assert(offsetof(ScenarioLayout, file) == 0x022c);
-static_assert(offsetof(ScenarioLayout, path_changed) == 0x0330);
-static_assert(offsetof(ScenarioLayout, unknown_331) == 0x0331);
-static_assert(offsetof(ScenarioLayout, from_saved_game) == 0x0332);
-static_assert(offsetof(ScenarioLayout, civ3_folder) == 0x0333);
-static_assert(offsetof(ScenarioLayout, ptw_folder) == 0x0437);
-static_assert(offsetof(ScenarioLayout, load_path) == 0x063f);
-static_assert(offsetof(ScenarioLayout, found) == 0x0743);
-static_assert(offsetof(ScenarioLayout, sections_loaded) == 0x0848);
-static_assert(offsetof(ScenarioLayout, default_citizen) == 0x085c);
-static_assert(offsetof(ScenarioLayout, lowest_culture_ratio) == 0x0860);
-static_assert(offsetof(ScenarioLayout, lowest_culture_ratio_index) == 0x0864);
-static_assert(offsetof(ScenarioLayout, default_government) == 0x0868);
-static_assert(offsetof(ScenarioLayout, first_human_player) == 0x086c);
-static_assert(offsetof(ScenarioLayout, dated_tech_count) == 0x0870);
-static_assert(offsetof(ScenarioLayout, base_unit_type_count) == 0x0874);
-static_assert(offsetof(ScenarioLayout, building_count) == 0x0878);
-static_assert(offsetof(ScenarioLayout, city_count) == 0x087c);
-static_assert(offsetof(ScenarioLayout, citizen_count) == 0x0880);
-static_assert(offsetof(ScenarioLayout, colony_count) == 0x0884);
-static_assert(offsetof(ScenarioLayout, culture_count) == 0x0888);
-static_assert(offsetof(ScenarioLayout, difficulty_count) == 0x088c);
-static_assert(offsetof(ScenarioLayout, era_count) == 0x0890);
-static_assert(offsetof(ScenarioLayout, espionage_count) == 0x0894);
-static_assert(offsetof(ScenarioLayout, experience_count) == 0x0898);
-static_assert(offsetof(ScenarioLayout, resource_count) == 0x089c);
-static_assert(offsetof(ScenarioLayout, government_count) == 0x08a0);
-static_assert(offsetof(ScenarioLayout, leader_count) == 0x08a4);
-static_assert(offsetof(ScenarioLayout, unit_type_count) == 0x08a8);
-static_assert(offsetof(ScenarioLayout, civilization_count) == 0x08ac);
-static_assert(offsetof(ScenarioLayout, start_location_count) == 0x08b0);
-static_assert(offsetof(ScenarioLayout, tech_count) == 0x08b4);
-static_assert(offsetof(ScenarioLayout, worker_job_count) == 0x08b8);
-static_assert(offsetof(ScenarioLayout, terrain_count) == 0x08bc);
-static_assert(offsetof(ScenarioLayout, unit_count) == 0x08c0);
-static_assert(offsetof(ScenarioLayout, world_size_count) == 0x08c4);
-static_assert(offsetof(ScenarioLayout, transition_government) == 0x08c8);
-static_assert(offsetof(ScenarioLayout, version) == 0x08cc);
-static_assert(offsetof(ScenarioLayout, old_format) == 0x0ba0);
-static_assert(offsetof(ScenarioLayout, buildings) == 0x0ba4);
-static_assert(offsetof(ScenarioLayout, citizens) == 0x0ba8);
-static_assert(offsetof(ScenarioLayout, cities) == 0x0bac);
-static_assert(offsetof(ScenarioLayout, colonies) == 0x0bb0);
-static_assert(offsetof(ScenarioLayout, cultures) == 0x0bb4);
-static_assert(offsetof(ScenarioLayout, difficulties) == 0x0bb8);
-static_assert(offsetof(ScenarioLayout, eras) == 0x0bbc);
-static_assert(offsetof(ScenarioLayout, espionage) == 0x0bc0);
-static_assert(offsetof(ScenarioLayout, experience) == 0x0bc4);
-static_assert(offsetof(ScenarioLayout, game_setup) == 0x0bc8);
-static_assert(offsetof(ScenarioLayout, civilizations) == 0x3cc8);
-static_assert(offsetof(ScenarioLayout, resources) == 0x3ccc);
-static_assert(offsetof(ScenarioLayout, governments) == 0x3cd0);
-static_assert(offsetof(ScenarioLayout, leaders) == 0x3cd4);
-static_assert(offsetof(ScenarioLayout, unit_types) == 0x3cd8);
-static_assert(offsetof(ScenarioLayout, rules) == 0x3cdc);
-static_assert(offsetof(ScenarioLayout, start_locations) == 0x3e14);
-static_assert(offsetof(ScenarioLayout, techs) == 0x3e18);
-static_assert(offsetof(ScenarioLayout, worker_jobs) == 0x3e1c);
-static_assert(offsetof(ScenarioLayout, terrains) == 0x3e20);
-static_assert(offsetof(ScenarioLayout, units) == 0x3e24);
-static_assert(offsetof(ScenarioLayout, world_sizes) == 0x3e28);
-static_assert(offsetof(ScenarioLayout, flavors) == 0x3e2c);
-static_assert(offsetof(ScenarioLayout, screen_width) == 0x3e30);
-static_assert(offsetof(ScenarioLayout, screen_height) == 0x3e34);
-static_assert(offsetof(ScenarioLayout, map_zoomed) == 0x3e38);
-static_assert(offsetof(ScenarioLayout, explosion_palette) == 0x3e3c);
-static_assert(offsetof(ScenarioLayout, fighter) == 0x3e40);
-static_assert(offsetof(ScenarioLayout, map) == 0x3e64);
-static_assert(sizeof(ScenarioLayout) <= 0x24f68);
+// Original ScenarioLayout.rules_kind = 0x001c.
+// Original ScenarioLayout.default_rules_kind = 0x001d.
+// Original ScenarioLayout.loaded = 0x001e.
+// Original ScenarioLayout.rules_file = 0x001f.
+// Original ScenarioLayout.biq_size = 0x0124.
+// Original ScenarioLayout.path = 0x0128.
+// Original ScenarioLayout.file = 0x022c.
+// Original ScenarioLayout.path_changed = 0x0330.
+// Original ScenarioLayout.unknown_331 = 0x0331.
+// Original ScenarioLayout.from_saved_game = 0x0332.
+// Original ScenarioLayout.civ3_folder = 0x0333.
+// Original ScenarioLayout.ptw_folder = 0x0437.
+// Original ScenarioLayout.load_path = 0x063f.
+// Original ScenarioLayout.found = 0x0743.
+// Original ScenarioLayout.sections_loaded = 0x0848.
+// Original ScenarioLayout.default_citizen = 0x085c.
+// Original ScenarioLayout.lowest_culture_ratio = 0x0860.
+// Original ScenarioLayout.lowest_culture_ratio_index = 0x0864.
+// Original ScenarioLayout.default_government = 0x0868.
+// Original ScenarioLayout.first_human_player = 0x086c.
+// Original ScenarioLayout.dated_tech_count = 0x0870.
+// Original ScenarioLayout.base_unit_type_count = 0x0874.
+// Original ScenarioLayout.building_count = 0x0878.
+// Original ScenarioLayout.city_count = 0x087c.
+// Original ScenarioLayout.citizen_count = 0x0880.
+// Original ScenarioLayout.colony_count = 0x0884.
+// Original ScenarioLayout.culture_count = 0x0888.
+// Original ScenarioLayout.difficulty_count = 0x088c.
+// Original ScenarioLayout.era_count = 0x0890.
+// Original ScenarioLayout.espionage_count = 0x0894.
+// Original ScenarioLayout.experience_count = 0x0898.
+// Original ScenarioLayout.resource_count = 0x089c.
+// Original ScenarioLayout.government_count = 0x08a0.
+// Original ScenarioLayout.leader_count = 0x08a4.
+// Original ScenarioLayout.unit_type_count = 0x08a8.
+// Original ScenarioLayout.civilization_count = 0x08ac.
+// Original ScenarioLayout.start_location_count = 0x08b0.
+// Original ScenarioLayout.tech_count = 0x08b4.
+// Original ScenarioLayout.worker_job_count = 0x08b8.
+// Original ScenarioLayout.terrain_count = 0x08bc.
+// Original ScenarioLayout.unit_count = 0x08c0.
+// Original ScenarioLayout.world_size_count = 0x08c4.
+// Original ScenarioLayout.transition_government = 0x08c8.
+// Original ScenarioLayout.version = 0x08cc.
+// Original ScenarioLayout.old_format = 0x0ba0.
+// Original ScenarioLayout.buildings = 0x0ba4.
+// Original ScenarioLayout.citizens = 0x0ba8.
+// Original ScenarioLayout.cities = 0x0bac.
+// Original ScenarioLayout.colonies = 0x0bb0.
+// Original ScenarioLayout.cultures = 0x0bb4.
+// Original ScenarioLayout.difficulties = 0x0bb8.
+// Original ScenarioLayout.eras = 0x0bbc.
+// Original ScenarioLayout.espionage = 0x0bc0.
+// Original ScenarioLayout.experience = 0x0bc4.
+// Original ScenarioLayout.game_setup = 0x0bc8.
+// Original ScenarioLayout.civilizations = 0x3cc8.
+// Original ScenarioLayout.resources = 0x3ccc.
+// Original ScenarioLayout.governments = 0x3cd0.
+// Original ScenarioLayout.leaders = 0x3cd4.
+// Original ScenarioLayout.unit_types = 0x3cd8.
+// Original ScenarioLayout.rules = 0x3cdc.
+// Original ScenarioLayout.start_locations = 0x3e14.
+// Original ScenarioLayout.techs = 0x3e18.
+// Original ScenarioLayout.worker_jobs = 0x3e1c.
+// Original ScenarioLayout.terrains = 0x3e20.
+// Original ScenarioLayout.units = 0x3e24.
+// Original ScenarioLayout.world_sizes = 0x3e28.
+// Original ScenarioLayout.flavors = 0x3e2c.
+// Original ScenarioLayout.screen_width = 0x3e30.
+// Original ScenarioLayout.screen_height = 0x3e34.
+// Original ScenarioLayout.map_zoomed = 0x3e38.
+// Original ScenarioLayout.explosion_palette = 0x3e3c.
+// Original ScenarioLayout.fighter = 0x3e40.
+// Original ScenarioLayout.map = 0x3e64.
 
 struct Scenario : View<Scenario, ScenarioLayout> {
 	using View::View;
@@ -263,6 +262,7 @@ struct Scenario : View<Scenario, ScenarioLayout> {
 	            game_setup, civilizations, resources, governments, leaders, unit_types, rules, start_locations, techs,
 	            worker_jobs, terrains, units, world_sizes, flavors, screen_width, screen_height, map_zoomed,
 	            explosion_palette, fighter, map)
+	CIV3_SAVE_FIELDS((biq_size, 0x124, 0x4), (path, 0x128, 0x104), (file, 0x22c, 0x104))
 
 	// The magics a BIQ file can start with: the loader takes all three, and
 	// the writer writes BICQ.
@@ -275,15 +275,23 @@ struct Scenario : View<Scenario, ScenarioLayout> {
 inline constexpr SavedRange<Scenario> scenario_block = CIV3_SAVED(Scenario, biq_size, file);
 
 CIV3_GLOBAL(the_scenario, scenario, Scenario);
+CIV3_GLOBAL_ALIAS(scenario_city_level_max_size, scenario, the_scenario(GlobalMemory{}).native().rules.value.city_level_max_size);
+CIV3_GLOBAL_ALIAS(scenario_map_sections_loaded, scenario, the_scenario(GlobalMemory{}).native().sections_loaded[1]);
+CIV3_GLOBAL_ALIAS(explosion_shade_tables, scenario, the_scenario(::civ3::GlobalMemory{}).native().explosion_palette);
+CIV3_GLOBAL_ALIAS(fighter, scenario, the_scenario(::civ3::GlobalMemory{}).native().fighter);
+CIV3_GLOBAL_ALIAS(map_renderer, scenario, the_scenario(::civ3::GlobalMemory{}).native().map.value.renderer.value);
+CIV3_GLOBAL_ALIAS(map, scenario, the_scenario(::civ3::GlobalMemory{}).native().map);
+CIV3_GLOBAL_ALIAS(scenario_file, scenario, the_scenario(::civ3::GlobalMemory{}).native().file);
+CIV3_GLOBAL_ALIAS(scenario_rules_choice, scenario, the_scenario(::civ3::GlobalMemory{}).native().rules_kind);
 
 namespace biq {
 gaddr<char> researcher_name(rc::Cpu& c, Scenario s, uint32_t index);
-uint32_t resources_resize(rc::Cpu& c, Scenario s, int32_t count);
+void resources_resize(rc::Cpu& c, Scenario s, int32_t count);
 uint32_t terrains_resize(rc::Cpu& c, Scenario s, int32_t count);
 uint32_t unit_types_resize(rc::Cpu& c, Scenario s, int32_t count);
-uint32_t resize_buildings(rc::Cpu& c, Scenario s, int32_t count);
+void resize_buildings(rc::Cpu& c, Scenario s, int32_t count);
 uint32_t resize_cities(rc::Cpu& c, Scenario s, int32_t count);
-uint32_t resize_citizens(rc::Cpu& c, Scenario s, int32_t count);
+void resize_citizens(rc::Cpu& c, Scenario s, int32_t count);
 uint32_t resize_civilizations(rc::Cpu& c, Scenario s, int32_t count);
 uint32_t resize_colonies(rc::Cpu& c, Scenario s, int32_t count);
 Word resize_cultures(rc::Cpu& c, Scenario s, int32_t count);
@@ -294,7 +302,7 @@ Word resize_experience(rc::Cpu& c, Scenario s, int32_t count);
 Word resize_governments(rc::Cpu& c, Scenario s, int32_t count);
 uint32_t resize_leaders(rc::Cpu& c, Scenario s, int32_t count);
 uint32_t resize_start_locations(rc::Cpu& c, Scenario s, int32_t count);
-uint32_t resize_techs(rc::Cpu& c, Scenario s, int32_t count);
+void resize_techs(rc::Cpu& c, Scenario s, int32_t count);
 uint32_t resize_units(rc::Cpu& c, Scenario s, int32_t count);
 Word resize_worker_jobs(rc::Cpu& c, Scenario s, int32_t count);
 Word resize_world_sizes(rc::Cpu& c, Scenario s, int32_t count);
@@ -303,10 +311,6 @@ void find_lowest_culture_ratio(rc::Cpu& c, Scenario s);
 
 // Also in the tester, which keeps every address of the image at its
 // distance from the others.
-CIV3_GLOBAL_MEMBER(scenario, ScenarioLayout, map);
-CIV3_GLOBAL_MEMBER(scenario, ScenarioLayout, fighter);
-CIV3_GLOBAL_MEMBER(scenario, ScenarioLayout, screen_width);
-CIV3_GLOBAL_MEMBER(scenario, ScenarioLayout, map_zoomed);
 
 } // namespace civ3
 

@@ -293,10 +293,13 @@ int32_t net_commerce(rc::Cpu& c, City city, int32_t kind, bool science_age) {
 // The offsets are locals 0xc and 8 below the entry esp (the original's 0x10
 // and 0xc), the walk's next slot n's argument slot.
 bool controls_tile(rc::Cpu& c, City city, int32_t n, bool consider_enemies) {
+	int32_t n_slot_storage = n;
 	constexpr uint32_t depth = 0xc;
 	if (n == 0) return true;
 	if (n >= city_tiles) return false;
-	const auto dx = civ3::Frame(c).local<int32_t>(depth), dy = civ3::Frame(c).local<int32_t>(depth - 4);
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const auto dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	direct_at<map::neighbor_offset>(c, depth, n, dx.ptr(), dy.ptr());
 	const Map map = the_map(c);
 	const int32_t x = direct_at<map::wrap_x>(c, depth, map, plus(city.x(), dx));
@@ -305,7 +308,7 @@ bool controls_tile(rc::Cpu& c, City city, int32_t n, bool consider_enemies) {
 	if (static_cast<uint8_t>(tile_there(c, depth, x, y).get_territory(c)) != city.owner())
 		return false;
 	if (!consider_enemies || !direct_at<map::in_bounds>(c, depth, map, x, y)) return true;
-	const units::Stack s{c, civ3::Frame(c).arg<int32_t>(0).ptr()};
+	const units::Stack s{c, civ3::local_view<int32_t>(n_slot_storage).ptr()};
 	for (int32_t slot = s.first(tile_there(c, depth, x, y), depth); slot != -1; slot = s.after()) {
 		const IdList units = the_unit_list(c);
 		const Unit u = find_unit(units, slot);
@@ -387,7 +390,9 @@ bool can_build_improvement(rc::Cpu& c, City city, int32_t b, uint32_t strict) {
 	    city.id() == civ3::player(c, city.owner()).capital())
 		return false;
 	if (bldg.flags() & Building::required_resources_in_radius) {
-		const auto dx = civ3::Frame(c).local<int32_t>(depth), dy = civ3::Frame(c).local<int32_t>(depth - 4);
+		civ3::storage_t<int32_t> dy_storage{};
+		civ3::storage_t<int32_t> dx_storage{};
+		const auto dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 		for (uint32_t i = 0; i < 2; ++i) {
 			const int32_t r = bldg.required_resources()[i];
 			if (r == -1) continue;
@@ -788,7 +793,9 @@ int32_t largest_adjacent_sea(rc::Cpu& c, City city) {
 // The offsets are locals 8 and 4 below the entry esp.
 bool on_sea(rc::Cpu& c, City city, int32_t sea) {
 	constexpr uint32_t depth = 8;
-	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(8), dy = civ3::Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	for (int32_t n = 1; n < 9; ++n) {
 		const auto [x, y] = around(c, depth, dx, dy, n, city);
 		if (!on_map(c, x, y)) continue;
@@ -801,8 +808,10 @@ bool on_sea(rc::Cpu& c, City city, int32_t sea) {
 // The x offset is the argument's slot, the y offset a local 4 below the
 // entry esp.
 bool tile_in_area(rc::Cpu& c, City city, int32_t n) {
+	civ3::storage_t<int32_t> result_storage{};
+	int32_t n_slot_storage = n;
 	constexpr uint32_t depth = 4;
-	const auto [x, y] = around(c, depth, civ3::Frame(c).arg<int32_t>(0), civ3::Frame(c).local<int32_t>(4), n, city);
+	const auto [x, y] = around(c, depth, civ3::local_view<int32_t>(n_slot_storage), civ3::local_view<int32_t>(result_storage), n, city);
 	if (!on_map(c, x, y)) return false;
 	return tile_there(c, depth, x, y).city_area() == city.id();
 }
@@ -897,7 +906,8 @@ int32_t building_defence_bonus_at(rc::Cpu& c, int32_t x, int32_t y, int32_t play
 int32_t civ3::game::city_building_age(rc::Cpu& c, CityBuildings buildings, uint32_t improvement) {
 	constexpr uint32_t depth = 0x84;
 	const int32_t turn = civ3::the_game(c).turn();
-	const civ3::Date now = civ3::Frame(c).local<civ3::Date>(0x7c);
+	civ3::storage_t<civ3::Date> now_storage{};
+	const civ3::Date now = civ3::local_view<civ3::Date>(now_storage);
 	civ3::direct_at<civ3::engine::dataio_construct>(c, depth, now.io());
 	now.io().vtable() = CIV3_VTABLE(date_vtable);
 	civ3::direct_at<civ3::date::construct>(c, depth, now);

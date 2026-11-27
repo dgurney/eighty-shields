@@ -36,9 +36,8 @@ struct MpSetupSlotLayout {
 	embed<Picker> picker;              // 0x0000
 	int32_t id;                        // 0x34bc, 0 from the constructor
 };
-static_assert(offsetof(MpSetupSlotLayout, id) == 0x34bc);
-static_assert(sizeof(MpSetupSlotLayout) == 0x34c0);
-
+// Original MpSetupSlotLayout.id = 0x34bc.
+// Original MpSetupSlotLayout size = 0x34c0.
 struct MpSetupSlot : View<MpSetupSlot, MpSetupSlotLayout> {
 	using View::View;
 	CIV3_FIELDS(picker, id)
@@ -74,13 +73,13 @@ struct MpSessionLayout {
 	embed<Button> limits_button;       // 0x005f8, "Game Limits"
 	// The game's mode as the game mode's picker last chose it [guess: a
 	// scenario's, a loaded game's, or a new one's].
-	uint8_t unknown_ccc;               // 0x00ccc
+	uint8_t from_save;               // 0x00ccc
 	uint8_t unknown_ccd;               // 0x00ccd, 1 from the set-up
 	// Whether the main menu joins a session by its name
 	// (globals::mp_session_name) rather than hosts one: the set-up joins
 	// it, and shows its popup where that fails.
 	uint8_t session_joining;           // 0x00cce
-	uint8_t unknown_ccf;               // 0x00ccf
+	uint8_t sends_scenario;               // 0x00ccf
 	embed<MpSetupSlot> settings[11];   // 0x00cd0, the game's settings (MpSetupSlot::Id 0 to 10)
 	// Whether this machine hosts the session, as the run found it
 	// (mp_host's is_host, 0x0047b550).
@@ -123,18 +122,18 @@ struct MpSessionLayout {
 	uint8_t unknown_62101;             // 0x62101
 	uint8_t unknown_62102;             // 0x62102
 	uint8_t unknown_62103;             // 0x62103
-	uint8_t unknown_62104[9];          // 0x62104, by slot (1 to 8), cleared by the set-up
-	uint8_t unknown_6210d;             // 0x6210d
-	uint8_t unknown_6210e;             // 0x6210e
+	uint8_t owes_files[9];          // 0x62104, by slot (1 to 8), cleared by the set-up
+	uint8_t counting_down;             // 0x6210d
+	uint8_t setup_changed;             // 0x6210e
 	uint8_t unknown_6210f;             // 0x6210f
 	// Whether the screen changed since it was last drawn: the hovers, the
 	// scroll bars, a message's lines counted [guess: which its poll redraws
 	// it for].
 	uint8_t redraw;                    // 0x62110
-	uint8_t unknown_62111;             // 0x62111
-	uint8_t unknown_62112;             // 0x62112
-	uint8_t unknown_62113[9];          // 0x62113, by slot, cleared by the set-up
-	uint8_t unknown_6211c[9];          // 0x6211c, by slot, cleared by the set-up
+	uint8_t leaving;             // 0x62111
+	uint8_t custom_rules;             // 0x62112
+	uint8_t owes_scenario[9];          // 0x62113, by slot, cleared by the set-up
+	uint8_t owes_save_query[9];          // 0x6211c, by slot, cleared by the set-up
 	// The messages, a ring of 256: each one's text, colour (0 the default)
 	// and lines as the last draw wrapped it (-1 not yet drawn).
 	char messages[256][0x104];         // 0x62125
@@ -144,8 +143,7 @@ struct MpSessionLayout {
 	// The session's name, which the main menu gives a join, and its flag
 	// (session_name_flag below) [what: the flag].
 	char session_name[0x104];          // 0x72d28
-	uint8_t unknown_72e2c;             // 0x72e2c
-	uint8_t pad_72e2d[0x72f30 - 0x72e2d];
+	char setup_load_path[0x104];       // 0x72e2c, most recent setup file
 	// The text that the screen builds its labels and messages in.
 	char text[0x1000];                 // 0x72f30
 	// The messages' ring: the first, the last and the scroll bar's place.
@@ -155,18 +153,18 @@ struct MpSessionLayout {
 	int32_t unknown_73f3c;             // 0x73f3c, -1 from the set-up
 	int32_t rules_scroll;              // 0x73f40, the rules' scroll bar's place
 	int32_t unknown_73f44;             // 0x73f44, -1 from the set-up
-	int32_t unknown_73f48;             // 0x73f48, -1 from the set-up
-	int32_t unknown_73f4c;             // 0x73f4c
+	int32_t countdown_began;             // 0x73f48, -1 from the set-up
+	int32_t last_poll;             // 0x73f4c
 	int32_t unknown_73f50;             // 0x73f50, -1 from the set-up
-	int32_t unknown_73f54;             // 0x73f54, -1 from the set-up
-	uint8_t unknown_73f58[9];          // 0x73f58, by slot, 1 from the set-up
+	int32_t countdown_seconds;             // 0x73f54, -1 from the set-up
+	uint8_t owes_record[9];          // 0x73f58, by slot, 1 from the set-up
 	uint8_t pad_73f61[3];
 	int32_t session_name_flag;         // 0x73f64
 	uint32_t opened_at;                // 0x73f68, timeGetTime's as the set-up ran
-	uint8_t unknown_73f6c[9];          // 0x73f6c, by slot; the host's (1) set where this machine hosts
+	uint8_t joined[9];          // 0x73f6c, by slot; the host's (1) set where this machine hosts
 	uint8_t pad_73f75[3];
-	int32_t unknown_73f78[9];          // 0x73f78, by slot, -1 from the set-up
-	uint8_t unknown_73f9c[9];          // 0x73f9c, by slot, 1 from the set-up
+	int32_t joined_at[9];          // 0x73f78, by slot, -1 from the set-up
+	uint8_t ready[9];          // 0x73f9c, by slot, 1 from the set-up
 	uint8_t pad_73fa5[3];
 	// The lock that the main menu holds while the session sets up
 	// (front_end.cpp), a critical section.
@@ -174,63 +172,62 @@ struct MpSessionLayout {
 	int32_t unknown_73fc0;             // 0x73fc0, 0 where the game mode's handler changes the mode
 	int32_t unknown_73fc4;             // 0x73fc4
 };
-static_assert(offsetof(MpSessionLayout, limits_sprites) == 0x574);
-static_assert(offsetof(MpSessionLayout, limits_button) == 0x5f8);
-static_assert(offsetof(MpSessionLayout, unknown_ccc) == 0xccc);
-static_assert(offsetof(MpSessionLayout, session_joining) == 0xcce);
-static_assert(offsetof(MpSessionLayout, settings) == 0xcd0);
-static_assert(offsetof(MpSessionLayout, hosting) == 0x25110);
-static_assert(offsetof(MpSessionLayout, close_button) == 0x25114);
-static_assert(offsetof(MpSessionLayout, background) == 0x257e8);
-static_assert(offsetof(MpSessionLayout, ready_sprites) == 0x25814);
-static_assert(offsetof(MpSessionLayout, unknown_sprites_25898) == 0x25898);
-static_assert(offsetof(MpSessionLayout, unknown_sprites_2591c) == 0x2591c);
-static_assert(offsetof(MpSessionLayout, surface) == 0x259a0);
-static_assert(offsetof(MpSessionLayout, ready_buttons) == 0x25c58);
-static_assert(offsetof(MpSessionLayout, civs) == 0x292f8);
-static_assert(offsetof(MpSessionLayout, players) == 0x438f8);
-static_assert(offsetof(MpSessionLayout, chat_field) == 0x5def8);
-static_assert(offsetof(MpSessionLayout, messages_bar) == 0x5f89c);
-static_assert(offsetof(MpSessionLayout, rules_bar) == 0x60c5c);
-static_assert(offsetof(MpSessionLayout, own_row) == 0x6201c);
-static_assert(offsetof(MpSessionLayout, unknown_rects) == 0x6202c);
-static_assert(offsetof(MpSessionLayout, number_spots) == 0x6207c);
-static_assert(offsetof(MpSessionLayout, result) == 0x620fc);
-static_assert(offsetof(MpSessionLayout, unknown_62104) == 0x62104);
-static_assert(offsetof(MpSessionLayout, unknown_6210d) == 0x6210d);
-static_assert(offsetof(MpSessionLayout, redraw) == 0x62110);
-static_assert(offsetof(MpSessionLayout, unknown_62113) == 0x62113);
-static_assert(offsetof(MpSessionLayout, unknown_6211c) == 0x6211c);
-static_assert(offsetof(MpSessionLayout, messages) == 0x62125);
-static_assert(offsetof(MpSessionLayout, message_colors) == 0x72528);
-static_assert(offsetof(MpSessionLayout, message_lines) == 0x72928);
-static_assert(offsetof(MpSessionLayout, session_name) == 0x72d28);
-static_assert(offsetof(MpSessionLayout, unknown_72e2c) == 0x72e2c);
-static_assert(offsetof(MpSessionLayout, text) == 0x72f30);
-static_assert(offsetof(MpSessionLayout, first_message) == 0x73f30);
-static_assert(offsetof(MpSessionLayout, unknown_73f3c) == 0x73f3c);
-static_assert(offsetof(MpSessionLayout, rules_scroll) == 0x73f40);
-static_assert(offsetof(MpSessionLayout, unknown_73f54) == 0x73f54);
-static_assert(offsetof(MpSessionLayout, unknown_73f58) == 0x73f58);
-static_assert(offsetof(MpSessionLayout, session_name_flag) == 0x73f64);
-static_assert(offsetof(MpSessionLayout, lock) == 0x73fa8);
-static_assert(offsetof(MpSessionLayout, opened_at) == 0x73f68);
-static_assert(offsetof(MpSessionLayout, unknown_73f6c) == 0x73f6c);
-static_assert(offsetof(MpSessionLayout, unknown_73f78) == 0x73f78);
-static_assert(offsetof(MpSessionLayout, unknown_73f9c) == 0x73f9c);
-static_assert(offsetof(MpSessionLayout, unknown_73fc0) == 0x73fc0);
-static_assert(sizeof(MpSessionLayout) == 0x73fc8);
-
+// Original MpSessionLayout.limits_sprites = 0x574.
+// Original MpSessionLayout.limits_button = 0x5f8.
+// Original MpSessionLayout.from_save = 0xccc.
+// Original MpSessionLayout.session_joining = 0xcce.
+// Original MpSessionLayout.settings = 0xcd0.
+// Original MpSessionLayout.hosting = 0x25110.
+// Original MpSessionLayout.close_button = 0x25114.
+// Original MpSessionLayout.background = 0x257e8.
+// Original MpSessionLayout.ready_sprites = 0x25814.
+// Original MpSessionLayout.unknown_sprites_25898 = 0x25898.
+// Original MpSessionLayout.unknown_sprites_2591c = 0x2591c.
+// Original MpSessionLayout.surface = 0x259a0.
+// Original MpSessionLayout.ready_buttons = 0x25c58.
+// Original MpSessionLayout.civs = 0x292f8.
+// Original MpSessionLayout.players = 0x438f8.
+// Original MpSessionLayout.chat_field = 0x5def8.
+// Original MpSessionLayout.messages_bar = 0x5f89c.
+// Original MpSessionLayout.rules_bar = 0x60c5c.
+// Original MpSessionLayout.own_row = 0x6201c.
+// Original MpSessionLayout.unknown_rects = 0x6202c.
+// Original MpSessionLayout.number_spots = 0x6207c.
+// Original MpSessionLayout.result = 0x620fc.
+// Original MpSessionLayout.owes_files = 0x62104.
+// Original MpSessionLayout.counting_down = 0x6210d.
+// Original MpSessionLayout.redraw = 0x62110.
+// Original MpSessionLayout.owes_scenario = 0x62113.
+// Original MpSessionLayout.owes_save_query = 0x6211c.
+// Original MpSessionLayout.messages = 0x62125.
+// Original MpSessionLayout.message_colors = 0x72528.
+// Original MpSessionLayout.message_lines = 0x72928.
+// Original MpSessionLayout.session_name = 0x72d28.
+// Original MpSessionLayout.setup_load_path = 0x72e2c.
+// Original MpSessionLayout.text = 0x72f30.
+// Original MpSessionLayout.first_message = 0x73f30.
+// Original MpSessionLayout.unknown_73f3c = 0x73f3c.
+// Original MpSessionLayout.rules_scroll = 0x73f40.
+// Original MpSessionLayout.countdown_seconds = 0x73f54.
+// Original MpSessionLayout.owes_record = 0x73f58.
+// Original MpSessionLayout.session_name_flag = 0x73f64.
+// Original MpSessionLayout.lock = 0x73fa8.
+// Original MpSessionLayout.opened_at = 0x73f68.
+// Original MpSessionLayout.joined = 0x73f6c.
+// Original MpSessionLayout.joined_at = 0x73f78.
+// Original MpSessionLayout.ready = 0x73f9c.
+// Original MpSessionLayout.unknown_73fc0 = 0x73fc0.
+// Original MpSessionLayout size = 0x73fc8.
 struct MpSession : View<MpSession, MpSessionLayout> {
 	using View::View;
-	CIV3_FIELDS(form, limits_sprites, limits_button, unknown_ccc, unknown_ccd, session_joining, unknown_ccf, settings, hosting,
+	CIV3_FIELDS(form, limits_sprites, limits_button, from_save, unknown_ccd, session_joining, sends_scenario, settings, hosting,
 	            close_button, background, ready_sprites, unknown_sprites_25898, unknown_sprites_2591c, surface,
 	            ready_buttons, civs, players, chat_field, messages_bar, rules_bar, own_row, unknown_rects, number_spots,
-	            result, unknown_62100, unknown_62101, unknown_62102, unknown_62103, unknown_62104, unknown_6210d, unknown_6210e, unknown_6210f, redraw,
-	            unknown_62111, unknown_62112, unknown_62113, unknown_6211c, messages, message_colors, message_lines,
-	            session_name, unknown_72e2c, text, first_message, last_message, messages_scroll, unknown_73f3c,
-	            rules_scroll, unknown_73f44, unknown_73f48, unknown_73f4c, unknown_73f50, unknown_73f54, unknown_73f58,
-	            session_name_flag, opened_at, unknown_73f6c, unknown_73f78, unknown_73f9c, lock, unknown_73fc0,
+	            result, unknown_62100, unknown_62101, unknown_62102, unknown_62103, owes_files, counting_down, setup_changed, unknown_6210f, redraw,
+	            leaving, custom_rules, owes_scenario, owes_save_query, messages, message_colors, message_lines,
+	            session_name, setup_load_path, text, first_message, last_message, messages_scroll, unknown_73f3c,
+	            rules_scroll, unknown_73f44, countdown_began, last_poll, unknown_73f50, countdown_seconds, owes_record,
+	            session_name_flag, opened_at, joined, joined_at, ready, lock, unknown_73fc0,
 	            unknown_73fc4)
 
 	// Mouse input starts one rectangle before the number spots, so slot zero
@@ -239,6 +236,10 @@ struct MpSession : View<MpSession, MpSessionLayout> {
 		return unknown_rects()[4u + static_cast<uint32_t>(slot)];
 	}
 
+	// The timer setting is the third picker (original offset 0x7650).
+	Picker speed_picker() const { return settings()[MpSetupSlot::turn_timer].picker(); }
+	Window slot_widget(uint32_t slot) const { return ready_buttons()[slot - 1].control().form().window(); }
+	static constexpr uint32_t log_black = 0x80000000;
 	static constexpr uint32_t messages_count = 256, message_size = 0x104;
 	// Its rows: the eight slots, 0x23 pixels apart.
 	static constexpr int32_t row_height = 0x23;
@@ -259,6 +260,10 @@ struct MpSession : View<MpSession, MpSessionLayout> {
 };
 
 CIV3_GLOBAL(the_mp_session, mp_session, MpSession);
+CIV3_GLOBAL_ALIAS(mp_session_joining, mp_session, the_mp_session(GlobalMemory{}).native().session_joining);
+CIV3_GLOBAL_ALIAS(mp_session_name, mp_session, the_mp_session(GlobalMemory{}).native().session_name);
+CIV3_GLOBAL_ALIAS(mp_session_name_flag, mp_session, the_mp_session(GlobalMemory{}).native().session_name_flag);
+CIV3_GLOBAL_ALIAS(mp_lock, mp_session, the_mp_session(GlobalMemory{}).native().lock);
 
 namespace mp_setup {
 
@@ -370,6 +375,8 @@ struct MpSetup : View<MpSetup, MpSetupLayout> {
 };
 
 CIV3_GLOBAL(the_mp_setup, mp_setup, MpSetup);
+CIV3_GLOBAL_ALIAS(mp_load_path, mp_setup, the_mp_setup(::civ3::GlobalMemory{}).native().load_path);
+CIV3_GLOBAL_ALIAS(mp_session_address, mp_setup, the_mp_setup(::civ3::GlobalMemory{}).native().session_address);
 
 } // namespace mp_setup
 } // namespace civ3

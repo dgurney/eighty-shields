@@ -133,7 +133,8 @@ void apply_resynch(rc::Cpu& c, MpObject self, ResynchMessage message) {
 	// The compressor's temporary file, which nothing names, so that its
 	// destructor removes nothing: where the original's frame has it.
 	constexpr uint32_t temp_at = 0x40c;
-	const TempFile temp = Frame(c).local<TempFile>(temp_at);
+	civ3::storage_t<TempFile> temp_storage{};
+	const TempFile temp = civ3::local_view<TempFile>(temp_storage);
 	direct_at<save::temp_file_construct>(c, temp_at, temp);
 	const uint32_t screen = static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get());
 	direct_at<scenario_write_temp>(c, temp_at, the_scenario(c), ::source_literals::str_temp_rules_resynch.ptr().as<const char>());

@@ -90,7 +90,6 @@ constexpr int32_t recon_tiles = 25;
 constexpr uint32_t percent = 100, second_strike = 0x20;
 // The defenders of a tile an aircraft flies over that the flak takes: the
 // four with the best air defence.
-constexpr uint32_t flak_units = 4;
 // The network game's unit actions (mp_send_unit_action's kind): an SAM's
 // interception, an airdrop of an aircraft, of a paratrooper, and flak's.
 constexpr uint32_t action_sam = 5, action_air_drop = 7, action_paradrop = 8, action_flak = 9;
@@ -243,9 +242,12 @@ void disembark(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 // numbers at 0xa0 and 0x50 below it.
 int32_t disembark_passengers(rc::Cpu& c, Unit t, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0xbc;
-	const civ3::Local<int32_t> next = civ3::Frame(c).local<int32_t>(0xac);
-	const civ3::Array<civ3::Field<int32_t>, 20> hp = civ3::Frame(c).local<int32_t[20]>(0xa0);
-	const civ3::Array<civ3::Field<int32_t>, 20> max_hp = civ3::Frame(c).local<int32_t[20]>(0x50);
+	civ3::storage_t<int32_t> next_storage{};
+	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
+	civ3::storage_t<int32_t[20]> hp_storage{};
+	const civ3::Array<civ3::Field<int32_t>, 20> hp = civ3::local_view<int32_t[20]>(hp_storage);
+	civ3::storage_t<int32_t[20]> max_hp_storage{};
+	const civ3::Array<civ3::Field<int32_t>, 20> max_hp = civ3::local_view<int32_t[20]>(max_hp_storage);
 	const Popup form(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
 	const IdList units = the_unit_list(c);
 	const auto all = [&] {
@@ -460,9 +462,11 @@ void rebase(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 // The recon's tiles, neighbor_offset's 0 to 24 around (x, y), seen by the
 // owner; its dx is y's argument slot and its dy a local.
 void air_recon(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
+	int32_t y_slot_storage = y;
 	constexpr uint32_t depth = 0x14;
-	const civ3::Local<int32_t> dx = civ3::Frame(c).arg<int32_t>(1);
-	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(4);
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(y_slot_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	u.status() |= recon_out;
 	u.recon_x() = x;
 	u.recon_y() = y;
@@ -482,9 +486,12 @@ void air_recon(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 // a recon out stands. The frame's locals are at the original's places.
 void clear_air_recon(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x20;
-	const civ3::Local<int32_t> next = civ3::Frame(c).local<int32_t>(0x10);
-	const civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(8);
-	const civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(0x4);
+	civ3::storage_t<int32_t> next_storage{};
+	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
+	civ3::storage_t<int32_t> dx_storage{};
+	const civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	const civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	u.status() &= ~recon_out;
 	const Map map = the_map(c);
 	const IdList units = the_unit_list(c);
@@ -545,8 +552,8 @@ void precision_strike(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 // and the fill value of the flak's vector 4 below it.
 bool try_flying_over_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0x1c;
-	const civ3::Local<int32_t> next = civ3::Frame(c).local<int32_t>(8);
-	civ3::Local<int32_t> fill = civ3::Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> next_storage{};
+	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
 	const IdList units = the_unit_list(c);
 	const auto enemy_of = [&](const Unit& v) {
 		return civ3::direct_at<civ3::players::is_enemy_unit>(c, depth,
@@ -596,45 +603,29 @@ bool try_flying_over_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	}
 
 	// The flak of the four enemy units on the tile with the best air
-	// defence, in a vector of the game's: each an aircraft's draw against
+	// defence: each an aircraft's draw against
 	// its experience and defence.
-	const biq::IntVector flak = civ3::flak_candidates(c);
-	fill = 0;
-	civ3::direct_at<civ3::int_vector::resize_entry>(c, depth, flak, flak_units,
-		fill.ptr());
-	// The vector's ints hold the units' addresses.
-	const auto unit_at = [&](gaddr<int32_t> place) { return civ3::deref(c, place.as<gaddr<Unit>>()); };
-	const auto slot = [&](uint32_t i) {
-		if (!flak.first().get() || static_cast<uint32_t>(flak.last().get().elements_since(flak.first().get())) <= i)
-			civ3::direct_at<civ3::game::vector_out_of_range>(c, depth, flak.ptr());
-		return unit_at(flak.first().get().plus(static_cast<int32_t>(i)));
-	};
-	for (uint32_t i = 0; i < flak_units; ++i) {
-		if (civ3::direct_at<civ3::int_vector::size>(c, depth, flak) <= i) civ3::direct_at<civ3::game::vector_out_of_range>(c,
-			depth, flak.ptr());
-		flak.first()[i] = 0;
-	}
+	const auto flak = civ3::flak_candidates(c);
+	for (uint32_t i = 0; i < flak_slots; ++i) flak[i] = nullptr;
 	if (direct_at<map::in_bounds>(c, depth, the_map(c), x, y)) {
 		const Stack s{c, next.ptr()};
 		for (int32_t id = s.first(tile_there(c, depth, x, y), depth); id != -1; id = s.after()) {
 			const Unit v = find_unit(units, id);
 			if (!v || !enemy_of(v) || type_of(c, v.type()).air_defence() <= 0) continue;
-			const auto at = [&](uint32_t i) { return civ3::direct_at<civ3::game::int_vector_at>(c, depth,
-				flak, i); };
 			uint32_t i = 0;
-			while (i < flak_units && unit_at(at(i))) ++i;
-			if (i == flak_units) {
-				for (i = 0; i < flak_units; ++i) {
-					const Unit held = *unit_at(at(i));
+			while (i < flak_slots && flak[i]) ++i;
+			if (i == flak_slots) {
+				for (i = 0; i < flak_slots; ++i) {
+					const Unit held = *flak[i];
 					if (type_of(c, held.type()).air_defence() < type_of(c, v.type()).air_defence()) break;
 				}
-				if (i == flak_units) continue;
+				if (i == flak_slots) continue;
 			}
-			unit_at(at(i)) = v;
+			flak[i] = v;
 		}
 	}
-	for (uint32_t i = 0; i < flak_units; ++i) {
-		const Unit gun = *slot(i);
+	for (uint32_t i = 0; i < flak_slots; ++i) {
+		const Unit gun = *flak[i];
 		if (!gun) continue;
 		const int32_t experience = plus(u.experience(), 1);
 		const int32_t odds = times(times(direct_at<defence_strength>(c, depth, u), experience), 5);

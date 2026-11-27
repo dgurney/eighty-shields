@@ -1,24 +1,25 @@
-#include "rc/runtime.h"
+#include "platform/log.h"
 
+#include <atomic>
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <mutex>
 
-namespace rc {
+namespace platform {
 
 namespace {
 std::mutex g_log_lock;
-LogLevel g_level = LogLevel::info;
+std::atomic<LogLevel> g_level{LogLevel::info};
 const auto g_start = std::chrono::steady_clock::now();
 const char* const kNames[] = {"trace", "debug", "info", "warn", "error"};
 LogSink g_sink = nullptr;
 } // namespace
 
-void set_log_level(LogLevel lvl) { g_level = lvl; }
-bool log_enabled(LogLevel lvl) { return lvl >= g_level; }
-LogLevel log_level() { return g_level; }
+void set_log_level(LogLevel lvl) { g_level.store(lvl, std::memory_order_relaxed); }
+bool log_enabled(LogLevel lvl) { return lvl >= log_level(); }
+LogLevel log_level() { return g_level.load(std::memory_order_relaxed); }
 
 void set_log_sink(LogSink sink) {
 	std::lock_guard lk(g_log_lock);
@@ -26,7 +27,7 @@ void set_log_sink(LogSink sink) {
 }
 
 void log(LogLevel lvl, const char* fmt, ...) {
-	if (lvl < g_level) return;
+	if (!log_enabled(lvl)) return;
 	const double t = std::chrono::duration<double>(std::chrono::steady_clock::now() - g_start).count();
 	char buf[4096];
 	va_list ap;
@@ -49,4 +50,4 @@ void fatal(const char* fmt, ...) {
 	std::abort();
 }
 
-} // namespace rc
+} // namespace platform

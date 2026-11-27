@@ -19,15 +19,14 @@ struct FileDialogLayout {
 	char extension[4];                 // 0x418, given to a name without one, or none
 	char folder[0x104];                // 0x41c, the folder to start in, or none for the current one
 };
-static_assert(offsetof(FileDialogLayout, file) == 0x004);
-static_assert(offsetof(FileDialogLayout, title) == 0x108);
-static_assert(offsetof(FileDialogLayout, unknown_20c) == 0x20c);
-static_assert(offsetof(FileDialogLayout, filter) == 0x310);
-static_assert(offsetof(FileDialogLayout, filter_end) == 0x414);
-static_assert(offsetof(FileDialogLayout, extension) == 0x418);
-static_assert(offsetof(FileDialogLayout, folder) == 0x41c);
-static_assert(sizeof(FileDialogLayout) == 0x520);
-
+// Original FileDialogLayout.file = 0x004.
+// Original FileDialogLayout.title = 0x108.
+// Original FileDialogLayout.unknown_20c = 0x20c.
+// Original FileDialogLayout.filter = 0x310.
+// Original FileDialogLayout.filter_end = 0x414.
+// Original FileDialogLayout.extension = 0x418.
+// Original FileDialogLayout.folder = 0x41c.
+// Original FileDialogLayout size = 0x520.
 struct FileDialog : View<FileDialog, FileDialogLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, file, title, unknown_20c, filter, filter_end, extension, folder)

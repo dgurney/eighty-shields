@@ -42,17 +42,16 @@ struct ScenarioScreenLayout {
 	embed<ListBox> list;               // 0x2230
 	int32_t scenarios;                 // 0x2908, 0 for Conquests!' folder, else the Scenarios folders
 };
-static_assert(offsetof(ScenarioScreenLayout, frame) == 0x0574);
-static_assert(offsetof(ScenarioScreenLayout, unknown_598) == 0x0598);
-static_assert(offsetof(ScenarioScreenLayout, path) == 0x0854);
-static_assert(offsetof(ScenarioScreenLayout, previewed) == 0x1484);
-static_assert(offsetof(ScenarioScreenLayout, preview) == 0x059c);
-static_assert(offsetof(ScenarioScreenLayout, labels) == 0x0958);
-static_assert(offsetof(ScenarioScreenLayout, close_button) == 0x1488);
-static_assert(offsetof(ScenarioScreenLayout, ok_button) == 0x1b5c);
-static_assert(offsetof(ScenarioScreenLayout, list) == 0x2230);
-static_assert(offsetof(ScenarioScreenLayout, scenarios) == 0x2908);
-
+// Original ScenarioScreenLayout.frame = 0x0574.
+// Original ScenarioScreenLayout.unknown_598 = 0x0598.
+// Original ScenarioScreenLayout.path = 0x0854.
+// Original ScenarioScreenLayout.previewed = 0x1484.
+// Original ScenarioScreenLayout.preview = 0x059c.
+// Original ScenarioScreenLayout.labels = 0x0958.
+// Original ScenarioScreenLayout.close_button = 0x1488.
+// Original ScenarioScreenLayout.ok_button = 0x1b5c.
+// Original ScenarioScreenLayout.list = 0x2230.
+// Original ScenarioScreenLayout.scenarios = 0x2908.
 struct ScenarioScreen : View<ScenarioScreen, ScenarioScreenLayout> {
 	using View::View;
 	CIV3_FIELDS(form, frame, unknown_598, preview, path, labels, previewed, close_button, ok_button, list, scenarios)

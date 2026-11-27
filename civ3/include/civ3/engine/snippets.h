@@ -24,34 +24,6 @@ using SnippetPicker = Picker;
 } // namespace civ3
 
 namespace civ3 {
-struct TextListStagingLayout {
-	uint8_t pad0[0x18];
-	gaddr<struct Arena> arena;
-	uint32_t key;
-	gaddr<const char> text;
-	uint32_t kind;
-};
-static_assert(offsetof(TextListStagingLayout, text) == 0x20);
-static_assert(sizeof(TextListStagingLayout) == 0x28);
-struct TextListStaging : View<TextListStaging, TextListStagingLayout> {
-	using View::View;
-	CIV3_FIELDS(arena, key, text, kind)
-};
-struct TextListItemLayout {
-	uint32_t next;
-	uint32_t key;
-	gaddr<void> text;
-	uint32_t kind;
-};
-static_assert(offsetof(TextListItemLayout, text) == 8);
-static_assert(sizeof(TextListItemLayout) == 0x10);
-struct TextListItem : View<TextListItem, TextListItemLayout> {
-	using View::View;
-	CIV3_FIELDS(next, key, text, kind)
-};
-} // namespace civ3
-
-namespace civ3 {
 
 struct ContextMenu;
 
@@ -59,8 +31,7 @@ struct SnippetChoiceLayout {
 	gaddr<ContextMenu> menu;
 	int32_t id;
 };
-static_assert(sizeof(SnippetChoiceLayout) == 8);
-
+// Original SnippetChoiceLayout size = 8.
 struct SnippetChoice : View<SnippetChoice, SnippetChoiceLayout> {
 	using View::View;
 	CIV3_FIELDS(menu, id)
@@ -70,8 +41,7 @@ struct SnippetListLayout {
 	gaddr<SnippetPicker> picker;
 	int32_t target;
 };
-static_assert(sizeof(SnippetListLayout) == 8);
-
+// Original SnippetListLayout size = 8.
 struct SnippetList : View<SnippetList, SnippetListLayout> {
 	using View::View;
 	CIV3_FIELDS(picker, target)

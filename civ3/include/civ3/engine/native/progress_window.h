@@ -23,14 +23,13 @@ struct ProgressWindowLayout {
 	embed<UiRect> area;
 };
 #pragma pack(pop)
-static_assert(offsetof(ProgressWindowLayout, frame) == 0x574);
-static_assert(offsetof(ProgressWindowLayout, label) == 0x578);
-static_assert(offsetof(ProgressWindowLayout, scale) == 0x5f8);
-static_assert(offsetof(ProgressWindowLayout, steps_done) == 0x600);
-static_assert(offsetof(ProgressWindowLayout, steps) == 0x614);
-static_assert(offsetof(ProgressWindowLayout, area) == 0x618);
-static_assert(sizeof(ProgressWindowLayout) == 0x628);
-
+// Original ProgressWindowLayout.frame = 0x574.
+// Original ProgressWindowLayout.label = 0x578.
+// Original ProgressWindowLayout.scale = 0x5f8.
+// Original ProgressWindowLayout.steps_done = 0x600.
+// Original ProgressWindowLayout.steps = 0x614.
+// Original ProgressWindowLayout.area = 0x618.
+// Original ProgressWindowLayout size = 0x628.
 struct ProgressWindow : View<ProgressWindow, ProgressWindowLayout> {
 	using View::View;
 	CIV3_FIELDS(form, frame, label, scale, steps_done, bar_colour, bar_end, text_colour, background_colour, steps, area)

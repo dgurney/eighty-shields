@@ -74,9 +74,11 @@ struct Frame {
 // wrap for a field of one line.
 void civ3::ui::edit_field_wrap(rc::Cpu& c, TextField f, gaddr<gaddr<const char>> lines, gaddr<int32_t> count) {
 	const ::Frame fr{c, f, 0x124};
-	const civ3::Frame frame(c);
-	const gaddr<char> buffer = frame.local<char[ef::mask_size]>(0x100).ptr();
-	const UiRect rect = frame.local<UiRect>(0x114);
+
+	civ3::storage_t<char[ef::mask_size]> buffer_storage{};
+	const gaddr<char> buffer = civ3::local_view<char[ef::mask_size]>(buffer_storage).ptr();
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const int32_t rows = ef::rows(c, f, fr.depth, "edit_field_wrap");
 	if (ef::masked(f)) ef::mask(c, f, buffer.as<char>());
 	if (const JglSurface jgl = drawing_surface(c, f.form().surface()); jgl)
@@ -98,7 +100,7 @@ void civ3::ui::edit_field_caret_point(rc::Cpu& c, TextField f, gaddr<gaddr<const
 	int32_t offset, gaddr<int32_t> x, gaddr<int32_t> y) {
 	const ::Frame fr{c, f, 0};
 	const int32_t line = fr.line_at(offset, lines, count);
-	const gaddr<const char> start = Bytes(c, lines).at<gaddr<const char>>(4 * u(fr.first_line() + line)).get();
+	const gaddr<const char> start = elements(c, lines)[u(fr.first_line() + line)].get();
 	deref(c, x) = fr.width(start, f.text().get().as<const char>() - start + offset) + f.padding();
 	const int32_t top = fr.line_height() * line;
 	deref(c, y) = top;
@@ -108,12 +110,16 @@ CIV3_ADAPTER(edit_field_caret_point, civ3::ui::edit_field_caret_point);
 // Its paint (slot 0x58, 0x00623cd0).
 void civ3::ui::edit_field_paint(rc::Cpu& c, TextField f) {
 	const ::Frame fr{c, f, 0x1144};
-	const civ3::Frame entry(c);
-	const Local<int32_t> line_count = entry.local<int32_t>(0x1124);
-	const UiRect rect = entry.local<UiRect>(0x1114);
+
+	civ3::storage_t<int32_t> line_count_storage{};
+	const Local<int32_t> line_count = civ3::local_view<int32_t>(line_count_storage);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const civ3::Clip rect_at = rect.as<civ3::Clip>();
-	const gaddr<char> buffer = entry.local<char[ef::mask_size]>(0x1100).ptr();
-	const Array<Ptr<Field<const char>>, ef::line_capacity> lines_data = entry.local<gaddr<const char>[ef::line_capacity]>(0x1000);
+	civ3::storage_t<char[ef::mask_size]> buffer_storage{};
+	const gaddr<char> buffer = civ3::local_view<char[ef::mask_size]>(buffer_storage).ptr();
+	civ3::storage_t<gaddr<const char>[ef::line_capacity]> lines_data_storage{};
+	const Array<Ptr<Field<const char>>, ef::line_capacity> lines_data = civ3::local_view<gaddr<const char>[ef::line_capacity]>(lines_data_storage);
 	const gaddr<gaddr<const char>> lines = lines_data.ptr();
 	const engine::WindowSystemState input_state = engine::window_system(c);
 	const gaddr<civ3::Window> input = input_state.input_holder().get(), input2 = input_state.secondary_input_holder().get();

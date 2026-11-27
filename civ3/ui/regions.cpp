@@ -17,6 +17,12 @@ bool rect_contains(rc::Cpu&, int32_t x, int32_t y, UiRect rect) {
 }
 
 namespace {
+struct RegionArrayLayout {
+	int32_t count;
+	civ3::embed<civ3::RegionEntry> first;
+};
+constexpr uint32_t region_array_header = offsetof(RegionArrayLayout, first);
+
 
 CIV3_GLOBAL(region_entries_moving, region_entries_moving, uint32_t);
 CIV3_GLOBAL(text_back_color, text_back_color, uint32_t);
@@ -75,7 +81,7 @@ gaddr<void> region_entry_delete(rc::Cpu& c, RegionEntry entry, uint8_t flags) {
 	Bytes block = civ3::bytes_of(entry);
 	if (flags & 2) {
 		// new[]'s block: the count in the dword before the entries.
-		block = block - sizeof(int32_t);
+		block = block - region_array_header;
 		const int32_t count = block.at<int32_t>(0).get();
 		direct<crt::eh_vector_destructor_iterator>(c, entry.ptr(), elem_size<RegionEntry>, count,
 		                                          code_of<&region_entry_destruct>());
@@ -122,22 +128,14 @@ void table_destruct(rc::Cpu& c, RegionMap map) {
 
 namespace {
 gaddr<RegionEntry> allocate(rc::Cpu& c, uint32_t count) {
-	const gaddr<void> block = direct<crt::operator_new>(c, count * elem_size<RegionEntry> + sizeof(int32_t));
+	const gaddr<void> block = direct<crt::operator_new>(c, count * elem_size<RegionEntry> + region_array_header);
 	if (!block) return nullptr;
 	Bytes(c, block).at<int32_t>(0) = static_cast<int32_t>(count);
-	const gaddr<RegionEntry> result = (Bytes(c, block) + sizeof(int32_t)).ptr<RegionEntry>();
+	const gaddr<RegionEntry> result = (Bytes(c, block) + region_array_header).ptr<RegionEntry>();
 	direct<crt::eh_vector_constructor_iterator>(c, result.as<void>(), elem_size<RegionEntry>,
 	                                          static_cast<int32_t>(count),
 	                                          code_of<&region_entry_construct>(),
 	                                          code_of<&region_entry_destruct>());
-	// The constructor sets the vtable and the tooltip: the rectangle, the
-	// detail and the id keep what the block held, which may be pointers into
-	// frames that are gone (a freed block's). Nothing reads an entry past the
-	// map's count (hit and region_map_grow stop at it, and show_tip's index
-	// is hit's) before region_map_add writes them all.
-	for (uint32_t i = 0; i < count; ++i)
-		for (uint32_t at = offsetof(RegionEntryLayout, rect); at < offsetof(RegionEntryLayout, tooltip); at += sizeof(uint32_t))
-			frame_pointer_left(c, Bytes(c, result.plus(static_cast<int32_t>(i))) + at);
 	return result;
 }
 }
@@ -207,9 +205,12 @@ void region_map_show_tip(rc::Cpu& c, RegionMap map, int32_t index) {
 	if (!map.owner()) return;
 	const RegionEntry entry = map.entries()[index];
 	if (!entry.tooltip()) return;
-	const UiRect rect = civ3::Frame(c).local<UiRect>(0x10);
-	const Local<int32_t> x = Frame(c).local<int32_t>(0x18);
-	const Local<int32_t> y = Frame(c).local<int32_t>(0x14);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
+	civ3::storage_t<int32_t> x_storage{};
+	const Local<int32_t> x = civ3::local_view<int32_t>(x_storage);
+	civ3::storage_t<int32_t> y_storage{};
+	const Local<int32_t> y = civ3::local_view<int32_t>(y_storage);
 	rect.left() = entry.rect().left();
 	rect.top() = entry.rect().top();
 	rect.right() = entry.rect().right();

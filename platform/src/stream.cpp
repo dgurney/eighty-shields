@@ -1,11 +1,10 @@
 // The platform's streams (platform/stream.h): the host C library's streams
 // of the platform's files, with Windows' text mode over their bytes.
 
+#include "platform/host/process.h"
 #include "platform/stream.h"
 #include "platform/host/rounds.h"
 
-#include "rc/guest.h"
-#include "rc/runtime.h"
 
 #include <cstdio>
 #include <mutex>
@@ -85,8 +84,8 @@ void reset(Stream& s) {
 
 } // namespace
 
-Opened open(rc::Cpu& c, uint32_t path, const Mode& mode) {
-	const file::OpenedStream o = file::open_stream(c, path, mode.access, mode.disposition, mode.append);
+Opened open(rc::Cpu& c, std::string_view path, const Mode& mode) {
+	const file::OpenedStream o = file::open_stream(path, mode.access, mode.disposition, mode.append);
 	if (!o.stream) return {nullptr, o.error};
 	auto* s = new Stream;
 	s->f = o.stream;
@@ -110,7 +109,7 @@ Opened open(rc::Cpu& c, uint32_t path, const Mode& mode) {
 	{
 		std::lock_guard lk(g_lock);
 		static std::once_flag once;
-		std::call_once(once, [] { rc::at_process_exit(flush_at_exit); });
+		std::call_once(once, [] { platform::host::at_process_exit(flush_at_exit); });
 		g_open.insert(s);
 	}
 	return {s, file::Error::none};
@@ -126,8 +125,7 @@ bool close(Stream* s) {
 	return ok;
 }
 
-uint32_t read(rc::Cpu& c, Stream& s, uint32_t buffer, uint32_t count) {
-	uint8_t* const to = c.mem + buffer;
+uint32_t read(Stream& s, uint8_t* to, uint32_t count) {
 	uint32_t n = 0;
 	while (n < count && !s.pushed.empty()) to[n++] = static_cast<uint8_t>(next(s));
 	if (!s.text) {
@@ -136,14 +134,11 @@ uint32_t read(rc::Cpu& c, Stream& s, uint32_t buffer, uint32_t count) {
 	} else {
 		for (int b; n < count && (b = next(s)) != EOF;) to[n++] = static_cast<uint8_t>(b);
 	}
-	RC_AUDIT_WRITE(buffer, n);
 	return n;
 }
 
-uint32_t write(rc::Cpu& c, Stream& s, uint32_t buffer, uint32_t count) {
+uint32_t write(Stream& s, const uint8_t* from, uint32_t count) {
 	platform::host::rounds::effect("stream::write");
-	RC_AUDIT_HOST_READ(buffer, count);
-	const uint8_t* const from = c.mem + buffer;
 	if (!s.text) {
 		const auto n = static_cast<uint32_t>(std::fwrite(from, 1, count, s.f));
 		if (n < count) s.failed = true;
@@ -155,14 +150,12 @@ uint32_t write(rc::Cpu& c, Stream& s, uint32_t buffer, uint32_t count) {
 	return n;
 }
 
-uint32_t read_line(rc::Cpu& c, Stream& s, uint32_t buffer, uint32_t count) {
-	uint8_t* const to = c.mem + buffer;
+uint32_t read_line(Stream& s, uint8_t* to, uint32_t count) {
 	uint32_t n = 0;
 	for (int b; n < count && (b = next(s)) != EOF;) {
 		to[n++] = static_cast<uint8_t>(b);
 		if (b == lf) break;
 	}
-	RC_AUDIT_WRITE(buffer, n);
 	return n;
 }
 

@@ -30,8 +30,10 @@ uint32_t tile(rc::Cpu& c, Surface dest, Surface source, int32_t ox, int32_t oy, 
 		const civ3::JglObject jgl = *civ3::jgl_object_ptr(c);
 		if (jgl) jgl.set_sprite_scale_at(c, depth, 1, 1, 1);
 	}
-	const civ3::Frame frame(c);
-	const Clip old = frame.local<Clip>(16), area = frame.local<Clip>(32);
+
+	civ3::storage_t<Clip> area_storage{};
+	civ3::storage_t<Clip> old_storage{};
+	const Clip old = civ3::local_view<Clip>(old_storage), area = civ3::local_view<Clip>(area_storage);
 	civ3::drawing_surface(c, dest).get_clip_at(c, depth, old);
 	const int32_t right=add(x,width),bottom=add(y,height);
 	const platform::Rect r=platform::Rect{x,y,right,bottom}.intersect(read(old));

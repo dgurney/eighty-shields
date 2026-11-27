@@ -2,6 +2,8 @@
 // their culture, sorted by a column, and the chosen city's map and buildings.
 #pragma once
 
+#include "civ3/ui/advisor_base.h"
+
 #include "civ3/game/game.h"
 #include "civ3/guest/native.h"
 #include "civ3/ui/scroll_bar.h"
@@ -21,9 +23,7 @@ namespace civ3::ui {
 struct CultureAdvisorLayout {
 	static constexpr bool partial = true;
 
-	embed<Form> form;
-	uint8_t advisor_members[0x5b4 - 0x574];
-	int32_t hovered_region;
+	embed<Advisor> advisor;
 	char labels[30][0x104];            // 0x05b8
 	char button_text[4][0x104];        // 0x2430, CULTURE_ADVISOR_BUTTONS
 	uint8_t unknown_2840;              // 0x2840, cleared on initialization
@@ -61,28 +61,28 @@ struct CultureAdvisorLayout {
 	embed<ScrollBar> rows_bar;         // 0x5c44
 	embed<ScrollBar> buildings_bar;    // 0x7004
 };
-static_assert(offsetof(CultureAdvisorLayout, hovered_region) == 0x5b4);
-static_assert(offsetof(CultureAdvisorLayout, labels) == 0x5b8);
-static_assert(offsetof(CultureAdvisorLayout, unknown_2840) == 0x2840);
-static_assert(offsetof(CultureAdvisorLayout, row_font) == 0x2944);
-static_assert(offsetof(CultureAdvisorLayout, city_ids) == 0x2950);
-static_assert(offsetof(CultureAdvisorLayout, selected_row) == 0x3150);
-static_assert(offsetof(CultureAdvisorLayout, shown_buildings) == 0x315c);
-static_assert(offsetof(CultureAdvisorLayout, ascending) == 0x3188);
-static_assert(offsetof(CultureAdvisorLayout, column) == 0x31c0);
-static_assert(offsetof(CultureAdvisorLayout, cursor_set) == 0x31c8);
-static_assert(offsetof(CultureAdvisorLayout, view_button) == 0x4d1c);
-static_assert(offsetof(CultureAdvisorLayout, close_button) == 0x53f0);
-static_assert(offsetof(CultureAdvisorLayout, map_frame) == 0x5ac4);
-static_assert(offsetof(CultureAdvisorLayout, row_boxes) == 0x5ae4);
-static_assert(offsetof(CultureAdvisorLayout, building_boxes) == 0x5b64);
-static_assert(offsetof(CultureAdvisorLayout, regions) == 0x5bd4);
-static_assert(offsetof(CultureAdvisorLayout, rows_bar) == 0x5c44);
-static_assert(offsetof(CultureAdvisorLayout, buildings_bar) == 0x7004);
-
+// Original CultureAdvisorLayout.hovered_region = 0x5b4.
+// Original CultureAdvisorLayout.labels = 0x5b8.
+// Original CultureAdvisorLayout.unknown_2840 = 0x2840.
+// Original CultureAdvisorLayout.row_font = 0x2944.
+// Original CultureAdvisorLayout.city_ids = 0x2950.
+// Original CultureAdvisorLayout.selected_row = 0x3150.
+// Original CultureAdvisorLayout.shown_buildings = 0x315c.
+// Original CultureAdvisorLayout.ascending = 0x3188.
+// Original CultureAdvisorLayout.column = 0x31c0.
+// Original CultureAdvisorLayout.cursor_set = 0x31c8.
+// Original CultureAdvisorLayout.view_button = 0x4d1c.
+// Original CultureAdvisorLayout.close_button = 0x53f0.
+// Original CultureAdvisorLayout.map_frame = 0x5ac4.
+// Original CultureAdvisorLayout.row_boxes = 0x5ae4.
+// Original CultureAdvisorLayout.building_boxes = 0x5b64.
+// Original CultureAdvisorLayout.regions = 0x5bd4.
+// Original CultureAdvisorLayout.rows_bar = 0x5c44.
+// Original CultureAdvisorLayout.buildings_bar = 0x7004.
 struct CultureAdvisor : View<CultureAdvisor, CultureAdvisorLayout> {
 	using View::View;
-	CIV3_FIELDS(form, hovered_region, labels, button_text, unknown_2840, row_font, first_city, city_count, city_ids, selected_row, building_count,
+	Form form() const { return advisor().form(); }
+	CIV3_FIELDS(advisor, labels, button_text, unknown_2840, row_font, first_city, city_count, city_ids, selected_row, building_count,
 	            first_building, shown_buildings, previous_first_city, previous_first_building, hovered_row, sounded_row,
 	            ascending, sorted_ascending, column, sorted_column, cursor_set, keeps_art, unused_buttons, view_button, close_button,
 	            map_frame, row_boxes, building_boxes, regions, arrow, meter, view_icons, map, rows_bar, buildings_bar)

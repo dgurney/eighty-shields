@@ -13,7 +13,7 @@
 #include "civ3/engine/native/window_helpers.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/image_strings.h"
-#include "platform/guest_rect.h"
+#include "civ3/engine/rectangle.h"
 
 #include <algorithm>
 
@@ -85,7 +85,7 @@ uint32_t progress_window_open(rc::Cpu& c, ProgressWindow window, UiRect rect, Wi
 	const WindowSurface surface = window_surface(c, window);
 	const UiRect area = window.area();
 	copy_rect(area, surface ? surface.bounds(c) : UiRect(c, 0));
-	platform::rect::inflate(c, civ3::to_platform(area), ~1u, ~1u);
+	platform::rect::inflate(civ3::rect_storage(c, area), ~1u, ~1u);
 	const int32_t width = area.right() - area.left();
 	window.steps() = steps;
 	window.scale() = static_cast<double>(width) / static_cast<double>(steps);
@@ -96,7 +96,7 @@ uint32_t progress_window_open(rc::Cpu& c, ProgressWindow window, UiRect rect, Wi
 
 uint32_t progress_window_draw_frame(rc::Cpu& c, ProgressWindow window, int32_t part) {
 	direct<window_draw_frame_parts>(c, window.form().window(), part);
-	return previous_result(c);
+	return 0u;
 }
 
 ProgressWindow progress_window_delete(rc::Cpu& c, ProgressWindow window, uint32_t flags) {
@@ -123,7 +123,7 @@ uint32_t progress_window_step(rc::Cpu& c, ProgressWindow window, int32_t steps, 
 		for (size_t i = 0; i < destination.count; ++i)
 			destination.bytes()[i] = i < n ? text.at<uint8_t>(i).get() : 0;
 	}
-	if (!end && !label) return previous_result(c);
+	if (!end && !label) return 0u;
 	const Window form = window.form().window();
 	form.refresh(c);
 	direct<window_frame_surface>(c, form, ~0u);
@@ -133,9 +133,11 @@ uint32_t progress_window_step(rc::Cpu& c, ProgressWindow window, int32_t steps, 
 // The label is drawn twice with different clips and colours.
 uint32_t progress_window_paint(rc::Cpu& c, ProgressWindow window) {
 	constexpr uint32_t depth = 0x28;
-	const Frame frame(c);
-	const Bytes percent(c, frame.local<uint8_t>(0x28).ptr());
-	const UiRect bar = frame.local<UiRect>(0x20), rest = frame.local<UiRect>(0x10);
+	char percent_text[16]{};
+	const Bytes percent(c, pointer_from_host<char>(c, percent_text));
+	civ3::storage_t<UiRect> rest_storage{};
+	civ3::storage_t<UiRect> bar_storage{};
+	const UiRect bar = civ3::local_view<UiRect>(bar_storage), rest = civ3::local_view<UiRect>(rest_storage);
 	const Surface surface = window.form().surface();
 	if (const SurfaceFrame art = *window.frame()) {
 		const WindowSurface drawing = window_surface(c, window);
@@ -180,7 +182,7 @@ uint32_t progress_window_paint(rc::Cpu& c, ProgressWindow window) {
 		label(width, height);
 	}
 	if (const JglSurface drawing = drawing_surface(c, surface)) drawing.reset_clip_at(c, depth);
-	return previous_result(c);
+	return 0u;
 }
 
 } // namespace civ3::engine

@@ -21,11 +21,18 @@ namespace civ3::game {
 namespace {
 
 CIV3_GLOBAL(the_advisors, advisors, AdvisorsForm);
+CIV3_GLOBAL_ALIAS(advice_value, advisors, (the_advisors)(::civ3::GlobalMemory{}).native().mood);
+CIV3_GLOBAL_ALIAS(advisor_map_view, advisors, (the_advisors)(::civ3::GlobalMemory{}).native().advisor_map);
+CIV3_GLOBAL_ALIAS(advisor_sprites, advisors, (the_advisors)(::civ3::GlobalMemory{}).native().advisor_pictures);
 CIV3_GLOBAL(the_palace_view, palace_view, PalaceView);
 CIV3_GLOBAL(the_demographics, demographics, Demographics);
 CIV3_GLOBAL(the_aerial_view, aerial_view, AerialView);
 CIV3_GLOBAL(the_city_form, city_form, CityForm);
+CIV3_GLOBAL_ALIAS(building_icons, city_form, (the_city_form)(::civ3::GlobalMemory{}).native().improvement_icons_small);
+CIV3_GLOBAL_ALIAS(city_form_open, city_form, (the_city_form)(::civ3::GlobalMemory{}).native().open);
+CIV3_GLOBAL_ALIAS(wonder_splash_eye_sprite, city_form, (the_city_form)(::civ3::GlobalMemory{}).native().city_view_pictures);
 CIV3_GLOBAL(the_diplomacy_form, diplomacy_form, DiplomacyForm);
+CIV3_GLOBAL_ALIAS(diplomacy_form_is_open, diplomacy_form, (the_diplomacy_form)(::civ3::GlobalMemory{}).native().open);
 CIV3_GLOBAL(the_advisor_words, advisor_words, AdvisorWords);
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
@@ -82,7 +89,7 @@ bool scenario_start_up(rc::Cpu& c, Scenario self) {
 	if (tile_units.slots().get()) direct<crt::operator_delete>(c, gaddr<void>(tile_units.slots().get()));
 	tile_units.capacity() = list_capacity;
 	tile_units.no_unit() = -1;
-	tile_units.slots().set(direct<crt::operator_new>(c, list_bytes).as<civ3::TileUnitSlot>());
+	tile_units.slots().set(direct<crt::operator_new>(c, list_capacity * sizeof(TileUnitSlotLayout)).as<civ3::TileUnitSlot>());
 	direct<tile_units_reset>(c, tile_units);
 	for (const IdList& list : {the_city_list(c), colonies(c), airbases(c), radar_towers(c)})
 		make_anew(c, list);

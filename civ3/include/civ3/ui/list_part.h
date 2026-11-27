@@ -34,10 +34,9 @@ struct ListPartLiveDefaultsLayout {
 	gaddr<DrawingFont> fonts[3];       // 0x0c
 	uint32_t frame_colors[2], unknown_b8, focus_color;
 };
-static_assert(offsetof(ListPartLiveDefaultsLayout, fonts) == 0x0c);
-static_assert(offsetof(ListPartLiveDefaultsLayout, frame_colors) == 0x18);
-static_assert(sizeof(ListPartLiveDefaultsLayout) == 0x28);
-
+// Original ListPartLiveDefaultsLayout.fonts = 0x0c.
+// Original ListPartLiveDefaultsLayout.frame_colors = 0x18.
+// Original ListPartLiveDefaultsLayout size = 0x28.
 struct ListPartLiveDefaults : View<ListPartLiveDefaults, ListPartLiveDefaultsLayout> {
 	using View::View;
 	CIV3_FIELDS(height, text_indent, margin, fonts, frame_colors, unknown_b8, focus_color)

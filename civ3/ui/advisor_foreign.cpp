@@ -468,7 +468,8 @@ void foreign_advisor_draw_leaders(rc::Cpu& c, ForeignAdvisor self) {
 	// checksum; with the buffer poisoned, the golden master's hashes and
 	// saves stay the same, so nothing reads that as a decision.
 	constexpr uint32_t depth = 0x314;
-	const gaddr<uint8_t> buffer = Frame(c).local<uint8_t[0x300]>(0x300).ptr();
+	civ3::storage_t<uint8_t[0x300]> buffer_storage{};
+	const gaddr<uint8_t> buffer = civ3::local_view<uint8_t[0x300]>(buffer_storage).ptr();
 	const Surface surface = self.form().surface();
 	const auto draw = [&](Sprite sprite, int32_t x, int32_t y) {
 		civ3::direct_at<civ3::engine::sprite_draw>(c, depth, sprite, surface,
@@ -609,7 +610,8 @@ void foreign_advisor_draw_relations_panel(rc::Cpu& c, ForeignAdvisor self) {
 	// The legend's buffer, where the original's frame has it; the calls go
 	// below it.
 	constexpr uint32_t depth = 0x130;
-	const auto buffer = Frame(c).local<char[0x100]>(0x100);
+	civ3::storage_t<char[0x100]> buffer_storage{};
+	const auto buffer = civ3::local_view<char[0x100]>(buffer_storage);
 	const Surface surface = self.as<Form>().surface();
 	tab_sprite(c, self, relations_tab_art(c), depth);
 	DrawingFont font = civ3::ui::font_get_at(c, depth, 0xc, 0, 0);
@@ -683,7 +685,8 @@ void foreign_advisor_draw_trade_panel(rc::Cpu& c, ForeignAdvisor self) {
 	// The legend's buffer, where the original's frame has it; the calls go
 	// below it.
 	constexpr uint32_t depth = 0x130;
-	const auto buffer = Frame(c).local<char[0x100]>(0x100);
+	civ3::storage_t<char[0x100]> buffer_storage{};
+	const auto buffer = civ3::local_view<char[0x100]>(buffer_storage);
 	const Surface surface = self.as<Form>().surface();
 	tab_sprite(c, self, trade_tab_art(c), depth);
 	DrawingFont font = civ3::ui::font_get_at(c, depth, 0xc, 0, 0);
@@ -842,7 +845,8 @@ void foreign_advisor_draw_deals_panel(rc::Cpu& c, ForeignAdvisor self) {
 void foreign_advisor_draw_title(rc::Cpu& c, ForeignAdvisor self) {
 	// The title's box, where the original's frame has it; the calls go below.
 	constexpr uint32_t depth = 0x20;
-	const UiRect box = Frame(c).local<UiRect>(0x10);
+	civ3::storage_t<UiRect> box_storage{};
+	const UiRect box = civ3::local_view<UiRect>(box_storage);
 	const Surface surface = self.form().surface();
 	const gaddr<char> temp = civ3::temp_str(c).ptr();
 	civ3::direct_at<civ3::engine::surface_set_font>(c, depth, surface,
@@ -866,7 +870,8 @@ void foreign_advisor_draw_title(rc::Cpu& c, ForeignAdvisor self) {
 void foreign_advisor_draw_names(rc::Cpu& c, ForeignAdvisor self) {
 	// The name's box, where the original's frame has it; the calls go below.
 	constexpr uint32_t depth = 0x30;
-	const UiRect box = Frame(c).local<UiRect>(0x10);
+	civ3::storage_t<UiRect> box_storage{};
+	const UiRect box = civ3::local_view<UiRect>(box_storage);
 	const Surface surface = self.form().surface();
 	const gaddr<char> temp = civ3::temp_str(c).ptr();
 	const DrawingFont font = civ3::ui::font_get_at(c, depth, 0xc, 1, 0);
@@ -1250,8 +1255,10 @@ void foreign_advisor_on_button(rc::Cpu& c, ForeignAdvisor self, int32_t id) {
 	// The menu and the popup, where the original's frame has them; the calls
 	// go below them.
 	constexpr uint32_t depth = 0x4894;
-	const ContextMenu menu = Frame(c).local<ContextMenu>(0x4874);
-	const GamePopup popup = Frame(c).local<GamePopup>(0x26c0);
+	civ3::storage_t<ContextMenu> menu_storage{};
+	const ContextMenu menu = civ3::local_view<ContextMenu>(menu_storage);
+	civ3::storage_t<GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
 	civ3::direct_at<civ3::ui::context_menu_construct>(c, depth, menu);
 	if (id == 0x17) {
 		self.as<Window>().parent()->window().invoke_button_at(c, depth, 0);
@@ -1350,7 +1357,8 @@ void foreign_advisor_on_double(rc::Cpu& c, Window self, int32_t x, int32_t y) {
 void foreign_advisor_on_right(rc::Cpu& c, ForeignAdvisor self, int32_t x, int32_t y) {
 	// The menu, where the original's frame has it; the calls go below it.
 	constexpr uint32_t depth = 0x21e0;
-	const ContextMenu menu = Frame(c).local<ContextMenu>(0x21c0);
+	civ3::storage_t<ContextMenu> menu_storage{};
+	const ContextMenu menu = civ3::local_view<ContextMenu>(menu_storage);
 	civ3::direct_at<civ3::ui::context_menu_construct>(c, depth, menu);
 	const bool row = y >= 0x122 && y < 0x136;
 	const Civilopedia pedia = civ3::the_civilopedia(c);
@@ -1590,7 +1598,6 @@ CIV3_ADAPTER(window_scroll_tracked, civ3::ui::window_scroll_tracked);
 namespace {
 using civ3::ForeignRecord;
 
-constexpr civ3::SavedRange<ForeignRecord> foreign_block = CIV3_SAVED(ForeignRecord, mode, people);
 // The constructor and destructor each call the vector helper for the
 // six relation boxes and the three trade boxes separately.
 constexpr uint32_t relation_box_count = 6, trade_box_count = 3;

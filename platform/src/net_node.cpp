@@ -5,11 +5,11 @@
 #include "net_wire.h"
 
 #include "net_identity.h"
+#include "image_identity.h"
 #include "platform/clock.h"
 #include "platform/host/config.h"
 #include "platform/host/rounds.h"
-#include "rc/log.h"
-#include "rc/runtime.h"
+#include "platform/log.h"
 
 #include <SDL3/SDL.h>
 
@@ -76,7 +76,7 @@ uint32_t now_ms() {
 bool enet_ready() {
 	static const bool ok = [] {
 		if (enet_initialize() != 0) {
-			RC_WARN("net: ENet could not start: no network play");
+			PLATFORM_WARN("net: ENet could not start: no network play");
 			return false;
 		}
 		std::atexit(enet_deinitialize);
@@ -272,10 +272,8 @@ struct Transport {
 		changed.notify_all();
 	}
 
-	// The shadow check's copy (rc::in_shadow_copy) has no transport's thread,
-	// and reaches no other machine.
 	void post(std::function<void()> fn) {
-		if (rc::in_shadow_copy()) return;
+
 		{
 			std::lock_guard lk(lock);
 			commands.push_back(std::move(fn));
@@ -286,7 +284,7 @@ struct Transport {
 	// Runs `fn` on the transport's thread and waits for it.
 	template <class F> auto call(F fn) -> decltype(fn()) {
 		using R = decltype(fn());
-		if (rc::in_shadow_copy()) return R{};
+
 		std::optional<R> result;
 		post([&] {
 			R r = fn();
@@ -363,7 +361,7 @@ struct Transport {
 			if (host) break;
 		}
 		if (!host) {
-			RC_WARN("net%s: no port to listen on from %u", tag().c_str(), want_base);
+			PLATFORM_WARN("net%s: no port to listen on from %u", tag().c_str(), want_base);
 			return false;
 		}
 		host->intercept = intercept_cb;
@@ -559,7 +557,7 @@ struct Transport {
 			routes.clear();
 			for (const auto& r : roster)
 				if (r.id != self) awaiting[r.id] = now_ms() + kRejoinMs;
-			RC_INFO("net%s: the host left; this machine hosts now", tag().c_str());
+			PLATFORM_INFO("net%s: the host left; this machine hosts now", tag().c_str());
 			// What this member sent while it had no host is for the others.
 			for (auto& p : pending_up) relay_up(self, p);
 			pending_up.clear();
@@ -580,7 +578,7 @@ struct Transport {
 		send(nl, wire::Writer{}.u8(uint8_t(wire::Kind::rejoin)).u32(self).b);
 		for (auto& p : pending_up) send(nl, p);
 		pending_up.clear();
-		RC_INFO("net%s: the host left; going to the new host at %s:%u", tag().c_str(), at.host.c_str(), at.port);
+		PLATFORM_INFO("net%s: the host left; going to the new host at %s:%u", tag().c_str(), at.host.c_str(), at.port);
 	}
 
 	void rejoined(Link* l, Player id) {
@@ -1057,8 +1055,8 @@ Identity identity() {
 	i.protocol = platform::net::wire::kProtocol;
 	i.inputs_key = id::inputs_key;
 	if (const char* v = std::getenv("CIV3R_NET_BUILD_KEY"); v && *v) i.inputs_key = v;
-	i.exe_md5 = id::exe_md5;
-	i.jgl_md5 = id::jgl_md5;
+	i.exe_md5 = image_identity::conquests;
+	i.jgl_md5 = image_identity::jgl;
 	return i;
 }
 
@@ -1203,8 +1201,8 @@ Result Node::host(const Description& description, const PlayerInfo& local) {
 		t.members_known = 1;
 		return ok;
 	});
-	if (!listening) RC_WARN("net: hosting without a network: no other machine can join");
-	else RC_INFO("net: hosting at port %u", port());
+	if (!listening) PLATFORM_WARN("net: hosting without a network: no other machine can join");
+	else PLATFORM_INFO("net: hosting at port %u", port());
 	members_ = {{local_, local_info_, {}}};
 	register_lan(listening);
 	Event created{Event::Kind::player_created};
@@ -1368,7 +1366,7 @@ void Node::stop_joining() {
 }
 
 void Node::leave_quietly() {
-	if (!transport_ || rc::in_shadow_copy()) return;
+	if (!transport_) return;
 	Transport& t = *transport_;
 	// Goodbye to the host, or the host's to every member; done once their
 	// transports have it.
@@ -1385,7 +1383,7 @@ void Node::leave_quietly() {
 			going.push_back(id);
 		}
 		for (uint32_t id : going) t.drop(t.link(id), false);
-		if (!going.empty()) RC_INFO("net%s: leaving the session", t.tag().c_str());
+		if (!going.empty()) PLATFORM_INFO("net%s: leaving the session", t.tag().c_str());
 		t.mode = Transport::Mode::idle;
 		t.roster.clear();
 		t.routes.clear();
@@ -1447,7 +1445,7 @@ Result Node::send(Player to, std::span<const uint8_t> data, bool loopback) {
 	if (to != everyone && !find(to)) return Result::no_player;
 	if (data.size() > wire::kMaxMessage) {
 		// No game's message comes near it (net_wire.h): the others would refuse it.
-		RC_WARN("net: a message of %zu bytes is past the ceiling of %u: not sent", data.size(), wire::kMaxMessage);
+		PLATFORM_WARN("net: a message of %zu bytes is past the ceiling of %u: not sent", data.size(), wire::kMaxMessage);
 		return Result::not_allowed;
 	}
 	const auto received = [&] {
@@ -1615,7 +1613,7 @@ void Node::sever() {
 }
 
 void Node::tell_player(const std::string& title, const std::string& message) {
-	RC_WARN("net: %s: %s", title.c_str(), message.c_str());
+	PLATFORM_WARN("net: %s: %s", title.c_str(), message.c_str());
 	told_text_.push_back(message);
 	// A scripted or headless run shows nothing; the log says it.
 	if (options_.gated) return;
@@ -1650,7 +1648,7 @@ void Node::act(Arrival& a) {
 		}
 		for (auto& m : members_) next_ = std::max(next_, m.id + 1);
 		local_info_.host = false;
-		RC_INFO("net: joined as player %u, of %zu players", local_, members_.size());
+		PLATFORM_INFO("net: joined as player %u, of %zu players", local_, members_.size());
 		const std::vector<Member> created = members_;
 		for (const auto& m : created) {
 			Event e{Event::Kind::player_created};
@@ -1728,7 +1726,7 @@ void Node::act(Arrival& a) {
 			role_ = Role::hosting;
 			register_lan(true);
 		}
-		RC_INFO("net: player %u hosts now", host_);
+		PLATFORM_INFO("net: player %u hosts now", host_);
 		Event e{Event::Kind::host_migrated};
 		e.player = host_;
 		deliver(e);
@@ -1785,7 +1783,7 @@ void Node::act_as_host(Arrival& a) {
 	Transport& t = transport();
 	if (a.kind == K::refused_peer) {
 		if (std::find(told_.begin(), told_.end(), a.identity) != told_.end()) {
-			RC_WARN("net: refused a machine with another build again");
+			PLATFORM_WARN("net: refused a machine with another build again");
 			return;
 		}
 		told_.push_back(a.identity);
@@ -1855,14 +1853,14 @@ void Node::act_as_host(Arrival& a) {
 		t.routes[id] = link;
 		t.send(l, welcome);
 	});
-	RC_INFO("net: player %u joined", id);
+	PLATFORM_INFO("net: player %u joined", id);
 	Event e{Event::Kind::player_created};
 	e.player = id;
 	deliver(e);
 }
 
 bool Node::flush(uint64_t timeout_ms, std::string& error) {
-	if (!transport_ || rc::in_shadow_copy()) return true;
+	if (!transport_) return true;
 	Transport& t = *transport_;
 	const uint32_t token = t.call([&t] { return t.start_flush(); });
 	const bool ok = t.await([&] { return t.finished.count(token) > 0; }, static_cast<uint32_t>(timeout_ms));
@@ -1876,7 +1874,7 @@ bool Node::flush(uint64_t timeout_ms, std::string& error) {
 }
 
 bool Node::wait_players(uint32_t players, uint64_t timeout_ms, std::string& error) {
-	if (rc::in_shadow_copy()) return true;
+
 	if (!transport_) {
 		if (players == 0) return true;
 		error = "no session";

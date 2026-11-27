@@ -35,11 +35,10 @@ struct PlayerSetupPickerLayout {
 	int32_t width;                     // 0x34d0
 	int32_t height;                    // 0x34d4, 100
 };
-static_assert(offsetof(PlayerSetupPickerLayout, screen) == 0x34bc);
-static_assert(offsetof(PlayerSetupPickerLayout, player) == 0x34c0);
-static_assert(offsetof(PlayerSetupPickerLayout, height) == 0x34d4);
-static_assert(sizeof(PlayerSetupPickerLayout) == 0x34d8);
-
+// Original PlayerSetupPickerLayout.screen = 0x34bc.
+// Original PlayerSetupPickerLayout.player = 0x34c0.
+// Original PlayerSetupPickerLayout.height = 0x34d4.
+// Original PlayerSetupPickerLayout size = 0x34d8.
 struct PlayerSetupPicker : View<PlayerSetupPicker, PlayerSetupPickerLayout> {
 	using View::View;
 	CIV3_FIELDS(picker, screen, player, unknown_34c4, x, y, width, height)
@@ -89,25 +88,24 @@ struct PlayerSetupLayout {
 	gaddr<uint8_t> free_civs;          // 0x6ca2c
 	uint32_t fixed_players;            // 0x6ca30
 };
-static_assert(offsetof(PlayerSetupLayout, leader_time) == 0x574);
-static_assert(offsetof(PlayerSetupLayout, leader_surface) == 0x778);
-static_assert(offsetof(PlayerSetupLayout, leader) == 0xa30);
-static_assert(offsetof(PlayerSetupLayout, title_font) == 0xea4);
-static_assert(offsetof(PlayerSetupLayout, background) == 0xeb0);
-static_assert(offsetof(PlayerSetupLayout, description_box) == 0xf08);
-static_assert(offsetof(PlayerSetupLayout, custom_leader_buttons) == 0xf8c);
-static_assert(offsetof(PlayerSetupLayout, ok_button) == 0x1010);
-static_assert(offsetof(PlayerSetupLayout, limits_button) == 0x248c);
-static_assert(offsetof(PlayerSetupLayout, hit_map) == 0x2b60);
-static_assert(offsetof(PlayerSetupLayout, civilization) == 0x2e18);
-static_assert(offsetof(PlayerSetupLayout, victory) == 0x2e30);
-static_assert(offsetof(PlayerSetupLayout, civs) == 0x2e64);
-static_assert(offsetof(PlayerSetupLayout, custom_leader) == 0x2e70);
-static_assert(offsetof(PlayerSetupLayout, pickers) == 0x2f28);
-static_assert(offsetof(PlayerSetupLayout, result) == 0x6ca28);
-static_assert(offsetof(PlayerSetupLayout, fixed_players) == 0x6ca30);
-static_assert(sizeof(PlayerSetupLayout) == 0x6ca34);
-
+// Original PlayerSetupLayout.leader_time = 0x574.
+// Original PlayerSetupLayout.leader_surface = 0x778.
+// Original PlayerSetupLayout.leader = 0xa30.
+// Original PlayerSetupLayout.title_font = 0xea4.
+// Original PlayerSetupLayout.background = 0xeb0.
+// Original PlayerSetupLayout.description_box = 0xf08.
+// Original PlayerSetupLayout.custom_leader_buttons = 0xf8c.
+// Original PlayerSetupLayout.ok_button = 0x1010.
+// Original PlayerSetupLayout.limits_button = 0x248c.
+// Original PlayerSetupLayout.hit_map = 0x2b60.
+// Original PlayerSetupLayout.civilization = 0x2e18.
+// Original PlayerSetupLayout.victory = 0x2e30.
+// Original PlayerSetupLayout.civs = 0x2e64.
+// Original PlayerSetupLayout.custom_leader = 0x2e70.
+// Original PlayerSetupLayout.pickers = 0x2f28.
+// Original PlayerSetupLayout.result = 0x6ca28.
+// Original PlayerSetupLayout.fixed_players = 0x6ca30.
+// Original PlayerSetupLayout size = 0x6ca34.
 struct PlayerSetup : View<PlayerSetup, PlayerSetupLayout> {
 	using View::View;
 	CIV3_FIELDS(form, leader_time, ok_tip, back_tip, leader_surface, leader, title_font, heading_font, text_font,

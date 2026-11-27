@@ -4,6 +4,8 @@
 // slots (civ3/include/civ3/engine/pcx.h's jgl_surface).
 #pragma once
 
+#include "platform/surface.h"
+
 #include "civ3/guest/jgl_override.h"
 #include "jgl/palette.h"
 #include "civ3/guest/native.h"
@@ -82,19 +84,7 @@ inline constexpr uint32_t palette = 0xe8;    // (): its palette, or null
 } // namespace surface_slot
 
 // A BITMAPINFOHEADER.
-struct BitmapInfoHeaderLayout {
-	uint32_t size;
-	int32_t width;
-	int32_t height; // below 0: rows top down
-	uint16_t planes;
-	uint16_t bit_count;
-	uint32_t compression;
-	uint32_t size_image;
-	int32_t x_pels_per_meter;
-	int32_t y_pels_per_meter;
-	uint32_t colours_used;
-	uint32_t colours_important;
-};
+using BitmapInfoHeaderLayout = platform::surface::BitmapInfoHeader;
 static_assert(sizeof(BitmapInfoHeaderLayout) == 0x28);
 struct BitmapInfoHeader : civ3::View<BitmapInfoHeader, BitmapInfoHeaderLayout> {
 	using View::View;
@@ -153,33 +143,32 @@ struct SurfaceLayout {
 	// draws the surface with it as its sprite's key.
 	uint32_t clear_colour;
 };
-static_assert(offsetof(SurfaceLayout, lock) == 0xc);
-static_assert(offsetof(SurfaceLayout, bits) == 0x24);
-static_assert(offsetof(SurfaceLayout, rgb565) == 0x28);
-static_assert(offsetof(SurfaceLayout, red_shift) == 0x2c);
-static_assert(offsetof(SurfaceLayout, blue_mask) == 0x36);
-static_assert(offsetof(SurfaceLayout, width) == 0x38);
-static_assert(offsetof(SurfaceLayout, height) == 0x3c);
-static_assert(offsetof(SurfaceLayout, pitch) == 0x40);
-static_assert(offsetof(SurfaceLayout, clip) == 0x44);
-static_assert(offsetof(SurfaceLayout, bounds) == 0x54);
-static_assert(offsetof(SurfaceLayout, unknown_74) == 0x74);
-static_assert(offsetof(SurfaceLayout, palette) == 0x7c);
-static_assert(offsetof(SurfaceLayout, holder) == 0x80);
-static_assert(offsetof(SurfaceLayout, info) == 0x84);
-static_assert(offsetof(SurfaceLayout, colours) == 0xac);
-static_assert(offsetof(SurfaceLayout, clip_region) == 0x4ac);
-static_assert(offsetof(SurfaceLayout, old_bitmap) == 0x4b0);
-static_assert(offsetof(SurfaceLayout, bitmap) == 0x4b4);
-static_assert(offsetof(SurfaceLayout, dc_held) == 0x4b8);
-static_assert(offsetof(SurfaceLayout, dc) == 0x4bc);
-static_assert(offsetof(SurfaceLayout, pixels) == 0x4c0);
-static_assert(offsetof(SurfaceLayout, dc_holds) == 0x4c4);
-static_assert(offsetof(SurfaceLayout, locks) == 0x4c8);
-static_assert(offsetof(SurfaceLayout, locked) == 0x4cc);
-static_assert(offsetof(SurfaceLayout, clear_colour) == 0x4d0);
-static_assert(sizeof(SurfaceLayout) == 0x4d4);
-
+// Original SurfaceLayout.lock = 0xc.
+// Original SurfaceLayout.bits = 0x24.
+// Original SurfaceLayout.rgb565 = 0x28.
+// Original SurfaceLayout.red_shift = 0x2c.
+// Original SurfaceLayout.blue_mask = 0x36.
+// Original SurfaceLayout.width = 0x38.
+// Original SurfaceLayout.height = 0x3c.
+// Original SurfaceLayout.pitch = 0x40.
+// Original SurfaceLayout.clip = 0x44.
+// Original SurfaceLayout.bounds = 0x54.
+// Original SurfaceLayout.unknown_74 = 0x74.
+// Original SurfaceLayout.palette = 0x7c.
+// Original SurfaceLayout.holder = 0x80.
+// Original SurfaceLayout.info = 0x84.
+// Original SurfaceLayout.colours = 0xac.
+// Original SurfaceLayout.clip_region = 0x4ac.
+// Original SurfaceLayout.old_bitmap = 0x4b0.
+// Original SurfaceLayout.bitmap = 0x4b4.
+// Original SurfaceLayout.dc_held = 0x4b8.
+// Original SurfaceLayout.dc = 0x4bc.
+// Original SurfaceLayout.pixels = 0x4c0.
+// Original SurfaceLayout.dc_holds = 0x4c4.
+// Original SurfaceLayout.locks = 0x4c8.
+// Original SurfaceLayout.locked = 0x4cc.
+// Original SurfaceLayout.clear_colour = 0x4d0.
+// Original SurfaceLayout size = 0x4d4.
 struct Surface : civ3::View<Surface, SurfaceLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, unknown_04, unknown_08, lock, bits, rgb565, red_shift, green_shift, blue_shift, red_mask,

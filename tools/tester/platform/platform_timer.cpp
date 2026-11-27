@@ -11,16 +11,35 @@ uint32_t ticks(rc::Cpu& c) {
 	return civ3::platform_import(c, civ3::imports::GetTickCount);
 }
 
-uint32_t frequency(rc::Cpu& c, uint32_t dest) {
-	return civ3::platform_import(c, civ3::imports::QueryPerformanceFrequency, {dest});
+namespace {
+
+int64_t performance_value(rc::Cpu& c, uint32_t slot) {
+	c.esp -= 8;
+	civ3::platform_import(c, slot, {c.esp});
+	const int64_t value = static_cast<int64_t>(rc::rd64(c.mem, c.esp));
+	c.esp += 8;
+	return value;
 }
 
-uint32_t counter(rc::Cpu& c, uint32_t dest) {
-	return civ3::platform_import(c, civ3::imports::QueryPerformanceCounter, {dest});
-}
+} // namespace
 
-void local_time(rc::Cpu& c, uint32_t dest) {
-	civ3::platform_import(c, civ3::imports::GetLocalTime, {dest});
+int64_t frequency(rc::Cpu& c) { return performance_value(c, civ3::imports::QueryPerformanceFrequency); }
+int64_t counter(rc::Cpu& c) { return performance_value(c, civ3::imports::QueryPerformanceCounter); }
+
+clock::Calendar local_time(rc::Cpu& c) {
+	c.esp -= 16;
+	civ3::platform_import(c, civ3::imports::GetLocalTime, {c.esp});
+	clock::Calendar time{};
+	time.fields.tm_year = rc::rd16(c.mem, c.esp) - 1900;
+	time.fields.tm_mon = rc::rd16(c.mem, c.esp + 2) - 1;
+	time.fields.tm_wday = rc::rd16(c.mem, c.esp + 4);
+	time.fields.tm_mday = rc::rd16(c.mem, c.esp + 6);
+	time.fields.tm_hour = rc::rd16(c.mem, c.esp + 8);
+	time.fields.tm_min = rc::rd16(c.mem, c.esp + 10);
+	time.fields.tm_sec = rc::rd16(c.mem, c.esp + 12);
+	time.milliseconds = rc::rd16(c.mem, c.esp + 14);
+	c.esp += 16;
+	return time;
 }
 
 void sleep(rc::Cpu& c, uint32_t ms) {
@@ -45,21 +64,25 @@ void wait_until(rc::Cpu& c, Spin spin, uint32_t due) {
 	rc::wr32(c.mem, tester_clock::CLOCK, now + static_cast<uint32_t>(skipped * step));
 }
 
-uint32_t start_message(rc::Cpu& c, uint32_t window, uint32_t id, uint32_t interval, uint32_t callback) {
-	return civ3::platform_import(c, civ3::imports::SetTimer, {window, id, interval, callback});
+uint32_t start_message(rc::Cpu& c, uint32_t window, uint32_t id, uint32_t interval, Callback) {
+	return civ3::platform_import(c, civ3::imports::SetTimer, {window, id, interval, civ3::entries::timer_message_tick});
 }
 
 bool cancel_message(rc::Cpu& c, uint32_t window, uint32_t id) {
 	return civ3::platform_import(c, civ3::imports::KillTimer, {window, id}) != 0;
 }
 
-uint32_t start_callback(rc::Cpu& c, uint32_t interval, uint32_t resolution, uint32_t callback, uint32_t user,
-	                    bool periodic) {
-	return civ3::platform_import(c, civ3::imports::timeSetEvent, {interval, resolution, callback, user, periodic ? 1u : 0u});
+uint32_t start_callback(rc::Cpu& c, uint32_t interval, uint32_t resolution, Callback callback, bool periodic) {
+	return civ3::platform_import(c, civ3::imports::timeSetEvent, {interval, resolution, civ3::entries::timer_callback_tick,
+	                            static_cast<uint32_t>(static_cast<uint8_t*>(callback.user) - c.mem), periodic ? 1u : 0u});
 }
 
 uint32_t cancel_callback(rc::Cpu& c, uint32_t id) {
 	return civ3::platform_import(c, civ3::imports::timeKillEvent, {id});
+}
+
+bool post_tick(rc::Cpu& c, uint32_t window, void* timer_object) {
+	return post(c, window, 0x401, static_cast<uint32_t>(static_cast<uint8_t*>(timer_object) - c.mem), 0);
 }
 
 bool post(rc::Cpu& c, uint32_t window, uint32_t message, uint32_t wparam, uint32_t lparam) {

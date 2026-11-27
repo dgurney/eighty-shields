@@ -5,6 +5,7 @@
 // the engine's string copies and heap, and the button's setters of its
 // colours and settings.
 
+#include "platform/host/autotest.h"
 #include "civ3/ui/native/button_input.h"
 #include "civ3/ui/native/popup_choices_parts.h"
 #include "civ3/ui/native/text_field_group.h"
@@ -312,6 +313,7 @@ Popup popup_construct(rc::Cpu& c, Popup self) {
 }
 
 int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
+	const platform::host::autotest::WaitSite wait_site(civ3::entries::popup_show);
 	if (!self.can_show(c)) return -1;
 	const Field<uint32_t> kind = self.choices_storage().kind();
 	// The choices' list of lines (in its second virtual base) and of their
@@ -346,10 +348,14 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 	// and where popup_show's buttons start, which the slot place_buttons
 	// may move: locals whose addresses it passes.
 	constexpr uint32_t depth = 0x40;
-	const Frame slots(c);
-	const engine::WindowFrameMetrics rect = slots.local<engine::WindowFrameMetrics>(0x3c);
-	Local<int32_t> at_x = slots.local<int32_t>(0x1c), at_y = slots.local<int32_t>(0x20);
-	Local<uint32_t> toggle = slots.local<uint32_t>(0x2c);
+
+	civ3::storage_t<engine::WindowFrameMetrics> rect_storage{};
+	const engine::WindowFrameMetrics rect = civ3::local_view<engine::WindowFrameMetrics>(rect_storage);
+	civ3::storage_t<int32_t> at_y_storage{};
+	civ3::storage_t<int32_t> at_x_storage{};
+	Local<int32_t> at_x = civ3::local_view<int32_t>(at_x_storage), at_y = civ3::local_view<int32_t>(at_y_storage);
+	civ3::storage_t<uint32_t> toggle_storage{};
+	Local<uint32_t> toggle = civ3::local_view<uint32_t>(toggle_storage);
 	if (own_frame) {
 		self.layout_window_at(c, depth);
 		int32_t width = window.frame_width();
@@ -582,7 +588,8 @@ int32_t popup_begin_showing(rc::Cpu& c, GamePopup self) {
 	};
 	if ((static_cast<uint32_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) & 0xff) && screens_taken() && (popup.flags() & Popup::not_now)) {
 		// Its lines, a space between them, as far as 0x100 bytes take them.
-		const Bytes line = civ3::bytes_of(Frame(c).local<char[0x100]>(0x100));
+		civ3::storage_t<char[0x100]> line_storage{};
+		const Bytes line = civ3::bytes_of(civ3::local_view<char[0x100]>(line_storage));
 		line.at<uint8_t>(0).set(0);
 		const NameList texts = popup.texts();
 		list_seek_last(c, depth, texts);

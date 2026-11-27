@@ -280,10 +280,12 @@ std::optional<uint32_t> remark_still(VictoryScreen self, uint32_t reading) {
 } // namespace
 
 void victory_screen_show(rc::Cpu& c, VictoryScreen self, int32_t kind, int32_t winner) {
+	const uint64_t invocation = platform::window::begin_round_loop();
 	// The generator of the first remark's time, seeded by the map: on the
 	// original's frame, as random_step is given its address.
 	constexpr uint32_t depth = 4;
-	const Random rng = civ3::Frame(c).local<Random>(4);
+	civ3::storage_t<Random> rng_storage{};
+	const Random rng = civ3::local_view<Random>(rng_storage);
 	direct_at<engine::window_show>(c, depth, self.form().window());
 	self.winner() = winner;
 	self.done() = 0;
@@ -314,7 +316,7 @@ void victory_screen_show(rc::Cpu& c, VictoryScreen self, int32_t kind, int32_t w
 		direct_at<engine::pump_keyboard>(c, depth);
 		// The only change from the original, which goes round again at once
 		// here (0x005ce8a9): the round waited out where it repeats.
-		platform_at<platform::window::frame_wait>(c, depth, rounds::Proven::victory_screen_show_round, [self](uint32_t t) { return remark_still(self, t); });
+		platform_at<platform::window::frame_wait>(c, depth, rounds::Proven::victory_screen_show_round, invocation, [self](uint32_t t) { return remark_still(self, t); });
 	}
 	direct_at<engine::window_show>(c, depth, the_main_screen(c).as<Window>());
 	direct_at<engine::sprite_release>(c, depth, self.picture());
@@ -325,10 +327,13 @@ void victory_screen_show(rc::Cpu& c, VictoryScreen self, int32_t kind, int32_t w
 
 void victory_screen_set_up(rc::Cpu& c, VictoryScreen self) {
 	constexpr uint32_t depth = 0x4f0;
-	const Frame frame(c);
-	const Surface surface = frame.local<Surface>(0x4e0);
-	const TextReader reader = frame.local<TextReader>(0x228);
-	const UiRect rect = frame.local<UiRect>(0x4f0);
+
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	direct_at<engine::surface_construct>(c, depth, surface);
 	direct_at<engine::text_reader_construct>(c, depth, reader);
 	const bool alliances = direct_at<biq::game_setup::has_alliances>(c, depth, civ3::the_scenario(c).game_setup());
@@ -467,7 +472,7 @@ void victory_screen_draw(rc::Cpu& c, VictoryScreen self) {
 		self.next_change() = late + u32(now) + u32(next_after);
 		const Remarks r = remarks_of(c, self, self.leaders()[u32(self.speaker())]);
 		const uint32_t at = r.at[u32(rand_mod(c, r.n))];
-		const gaddr<const char> label = Bytes(text_labels(c)).at<gaddr<const char>>(at).get();
+		const gaddr<const char> label = civ3::text_labels(c)[at / sizeof(uint32_t)].get();
 		const gaddr<char> text = direct<engine::text_buffer_check_ptr>(c, the_text_buffer(c), label);
 		civ3::bytes_of(self.remark()).strcat(Bytes(c, text));
 		direct<engine::surface_wrap>(c, surface, self.remark().ptr(), self.bubble_top().width() - 2 * margin, nullptr, nullptr);

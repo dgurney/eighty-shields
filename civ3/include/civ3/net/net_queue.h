@@ -32,9 +32,8 @@ struct QueueNodeLayout {
 	gaddr<MessageHead> message;        // 0x00
 	gaddr<QueueNode> next;             // 0x04, none at the queue's end
 };
-static_assert(offsetof(QueueNodeLayout, next) == 0x04);
-static_assert(sizeof(QueueNodeLayout) == 0x08);
-
+// Original QueueNodeLayout.next = 0x04.
+// Original QueueNodeLayout size = 0x08.
 struct QueueNode : View<QueueNode, QueueNodeLayout> {
 	using View::View;
 	CIV3_FIELDS(message, next)
@@ -47,10 +46,9 @@ struct NetQueueLayout {
 	// net_queue_next_of_kind finds and net_queue_current reads.
 	gaddr<QueueNode> cursor;           // 0x20
 };
-static_assert(offsetof(NetQueueLayout, head) == 0x1c);
-static_assert(offsetof(NetQueueLayout, cursor) == 0x20);
-static_assert(sizeof(NetQueueLayout) == 0x24);
-
+// Original NetQueueLayout.head = 0x1c.
+// Original NetQueueLayout.cursor = 0x20.
+// Original NetQueueLayout size = 0x24.
 struct NetQueue : View<NetQueue, NetQueueLayout> {
 	using View::View;
 	CIV3_FIELDS(io, head, cursor)

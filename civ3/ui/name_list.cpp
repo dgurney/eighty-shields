@@ -233,7 +233,7 @@ int32_t name_list_fill_item(rc::Cpu& c, NameList self, NameItem item) {
 		if (!copy) return 4;
 		Bytes(c, copy).strcpy(Bytes(self.name()));
 	}
-	item.unknown_8() = self.unknown_20();
+	item.unknown_8() = self.unknown_20().get().integer();
 	item.tag() = self.tag();
 	return 0;
 }
@@ -255,7 +255,7 @@ uint32_t civ3::ui::name_list_add(rc::Cpu& c, NameList self, int32_t id) {
 }
 CIV3_ADAPTER(name_list_add, civ3::ui::name_list_add);
 uint32_t civ3::ui::picture_list_add(rc::Cpu& c, NameList self, uint32_t id) {
-	return list_template::add(c, self.as<list_template::Links>(), id, 0x20,
+	return list_template::add(c, self.as<list_template::Links>(), id, sizeof(PictureItemLayout),
 	                          CIV3_VTABLE(picture_item_vbtable), CIV3_VTABLE(picture_item_vtable));
 }
 CIV3_ADAPTER(picture_list_add, civ3::ui::picture_list_add);
@@ -319,7 +319,7 @@ civ3::gaddr<void> civ3::ui::palette_item_delete(rc::Cpu& c, ArenaVirtualBase bas
 CIV3_ADAPTER(palette_item_delete, civ3::ui::palette_item_delete);
 
 civ3::gaddr<void> civ3::ui::picture_item_delete(rc::Cpu& c, ArenaVirtualBase base, uint32_t flags) {
-	return delete_arena_object(c, (civ3::bytes_of(base) - 0x18).ptr(), base, flags, true);
+	return delete_arena_object(c, (civ3::bytes_of(base) - offsetof(PictureItemLayout, base)).ptr(), base, flags, true);
 }
 CIV3_ADAPTER(picture_item_delete, civ3::ui::picture_item_delete);
 

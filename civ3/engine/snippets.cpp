@@ -178,13 +178,11 @@ uint32_t civ3::engine::process_text_snippet(rc::Cpu& c, gaddr<const char> in, ga
 	Bytes input(c, in), output(c, out);
 	if (!input || !output) return 3;
 	const Bytes result = output;
-	const Frame frame(c);
 	// A numeric plural selector does not set gender. Treat its unset first
 	// gender-dependent selection as masculine (docs/re/departures.md).
 	uint32_t gender = 0;
 	const auto advance = [&](Bytes next) {
 		input = next;
-		frame.arg<gaddr<const char>>(0).set(next.ptr<const char>());
 	};
 	const auto prefix = [&](Bytes end) {
 		const uint32_t length = end.ptr() - input.ptr();

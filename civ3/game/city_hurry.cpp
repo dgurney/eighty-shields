@@ -230,11 +230,17 @@ int32_t hurry_citizens(rc::Cpu& c, City city, int32_t reason) {
 // questions are game popups on its frame, as the original's.
 bool can_hurry(rc::Cpu& c, City city, int32_t reason) {
 	constexpr uint32_t depth = 0x4d98;
-	const Frame frame(c);
-	const auto type = frame.local<int32_t>(0x4d78), id = frame.local<int32_t>(0x4d7c);
-	const auto shown_type = frame.local<int32_t>(0x4d80), shown_id = frame.local<int32_t>(0x4d84);
-	const GamePopup gold_popup = frame.local<GamePopup>(0x4d74);
-	const GamePopup people_popup = frame.local<GamePopup>(0x26c0);
+
+	civ3::storage_t<int32_t> id_storage{};
+	civ3::storage_t<int32_t> type_storage{};
+	const auto type = civ3::local_view<int32_t>(type_storage), id = civ3::local_view<int32_t>(id_storage);
+	civ3::storage_t<int32_t> shown_id_storage{};
+	civ3::storage_t<int32_t> shown_type_storage{};
+	const auto shown_type = civ3::local_view<int32_t>(shown_type_storage), shown_id = civ3::local_view<int32_t>(shown_id_storage);
+	civ3::storage_t<GamePopup> gold_popup_storage{};
+	const GamePopup gold_popup = civ3::local_view<GamePopup>(gold_popup_storage);
+	civ3::storage_t<GamePopup> people_popup_storage{};
+	const GamePopup people_popup = civ3::local_view<GamePopup>(people_popup_storage);
 	const Popup form(c, direct_at<ui::get_popup_form>(c, depth));
 	const auto flags = [&] { return static_cast<uint8_t>(civ3::direct_at<civ3::net::is_multiplayer>(c, depth)) ? network_text : 0u; };
 	const auto show = [&](Popup popup) { return civ3::direct_at<civ3::ui::popup_show>(c,
@@ -346,18 +352,20 @@ bool can_hurry(rc::Cpu& c, City city, int32_t reason) {
 // leave the city's turns of unhappiness from rushing a penalty each.
 // get_order writes the order's id over the argument, as the original's.
 void pay_hurry(rc::Cpu& c, City city, int32_t reason) {
+	civ3::storage_t<int32_t> type_storage{};
+	int32_t reason_slot_storage = reason;
 	constexpr uint32_t depth = 0x18;
-	const Frame frame(c);
-	const auto arg = frame.arg<int32_t>(0);
+
+	const auto arg = civ3::local_view<int32_t>(reason_slot_storage);
 	const int32_t hurrying = government(c, city).hurrying();
 	if (hurrying != Government::forced_labor && hurrying != Government::paid) return;
 	// The order's type into the local at `type_at` and its id into the
 	// argument; the shields become its cost by its type (its id for a type
 	// of no cost) or the order's cost, the lower.
-	const auto finish = [&](uint32_t type_at) {
+	const auto finish = [&](uint32_t ) {
 		city.status() = city.status() | hurried;
-		direct_at<get_order>(c, depth, city, frame.local<int32_t>(type_at).ptr(), arg.ptr());
-		const int32_t type = frame.local<int32_t>(type_at), id = arg;
+		direct_at<get_order>(c, depth, city, civ3::local_view<int32_t>(type_storage).ptr(), arg.ptr());
+		const int32_t type = civ3::local_view<int32_t>(type_storage), id = arg;
 		const civ3::Player owner = player(c, city.owner());
 		int32_t cost = id;
 		if (type == City::nothing) cost = 0;

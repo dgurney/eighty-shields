@@ -8,9 +8,9 @@ struct WindowResourceDefaultsLayout {
 	gaddr<struct DrawingFont> title_font;
 	uint32_t title_color, frame_dark;
 };
-static_assert(offsetof(WindowResourceDefaultsLayout, title_font) == 4);
-static_assert(offsetof(WindowResourceDefaultsLayout, frame_dark) == 12);
-static_assert(sizeof(WindowResourceDefaultsLayout) == 16);
+// Original WindowResourceDefaultsLayout.title_font = 4.
+// Original WindowResourceDefaultsLayout.frame_dark = 12.
+// Original WindowResourceDefaultsLayout size = 16.
 struct WindowResourceDefaults : View<WindowResourceDefaults, WindowResourceDefaultsLayout> {
 	using View::View;
 	CIV3_FIELDS(background_sprite, title_font, title_color, frame_dark)

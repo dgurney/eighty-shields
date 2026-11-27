@@ -258,9 +258,13 @@ void main_screen_edge_scroll(rc::Cpu& c, MainScreen self) {
 	const uint32_t instance = civ3::platform_at<platform::window::instance>(c, depth, window);
 	if (instance != engine::window_graphics(c)->instance_at(c, depth)) return;
 	int32_t x = self.scroll_x(), y = self.scroll_y();
-	const Frame frame(c);
-	const Local<int32_t> px = frame.local<int32_t>(0x1c), py = frame.local<int32_t>(0x18);
-	const Local<int32_t> width = frame.local<int32_t>(0x14), height = frame.local<int32_t>(0x10);
+
+	civ3::storage_t<int32_t> py_storage{};
+	civ3::storage_t<int32_t> px_storage{};
+	const Local<int32_t> px = civ3::local_view<int32_t>(px_storage), py = civ3::local_view<int32_t>(py_storage);
+	civ3::storage_t<int32_t> height_storage{};
+	civ3::storage_t<int32_t> width_storage{};
+	const Local<int32_t> width = civ3::local_view<int32_t>(width_storage), height = civ3::local_view<int32_t>(height_storage);
 	const Window screen = self.as<Window>();
 	direct_at<engine::window_from_pointer>(c, depth, screen, px.ptr(), py.ptr());
 	direct_at<engine::window_to_screen>(c, depth, screen, px.ptr(), py.ptr());
@@ -283,24 +287,23 @@ void main_screen_edge_scroll(rc::Cpu& c, MainScreen self) {
 // main interface refreshed each half second of the performance counter
 // (input_tick_now, input_blink_since); then the sound stopped [guess: an
 // ended one released], the animations run and, as the turn waits with no
-// modal window, the map scrolled at its edges. The counter's frequency is a
-// local 8 below the entry esp, as the original's.
+// modal window, the map scrolled at its edges.
 namespace {
 
 // The selected unit's blink flipped and the main interface refreshed where
 // half a second of the performance counter has passed since its last flip
 // (input_tick_now, input_blink_since), the counter's frequency at
 // `frequency`.
-void blink_tick(rc::Cpu& c, uint32_t depth, Local<int64_t> frequency, Window main_gui) {
+void blink_tick(rc::Cpu& c, uint32_t depth, int64_t frequency, Window main_gui) {
 	const int64_t since = input_clock_now(c) - input_last_blink(c);
-	const double elapsed = static_cast<double>(since) / static_cast<double>(frequency.get());
+	const double elapsed = static_cast<double>(since) / static_cast<double>(frequency);
 	const double half = static_cast<double>(::civ3::source_literals::float_half.get());
 	// fcom sets C0 for < or unordered (NaN), so !(sw & 0x0100) is >=.
 	if (elapsed >= half) {
 		main_gui.refresh_at(c, depth);
 		const MainScreen screen = the_main_screen(c);
 		screen.blink() = screen.blink() == 0;
-		civ3::platform_at<platform::timer::counter>(c, depth, input_last_blink(c).ptr());
+		input_last_blink(c) = platform::timer::counter(c);
 	}
 }
 
@@ -312,9 +315,8 @@ void input_tick(rc::Cpu& c) {
 	constexpr uint32_t depth = 0x14;
 	if (no_game_running(c) || civ3::quit_game(c).get()) return;
 	if (civ3::direct_at<civ3::net::is_multiplayer>(c, depth - 4)) return;
-	const Local<int64_t> frequency = Frame(c).local<int64_t>(8);
-	civ3::platform_at<platform::timer::frequency>(c, depth, frequency.ptr());
-	civ3::platform_at<platform::timer::counter>(c, depth, input_clock_now(c).ptr());
+	const int64_t frequency = platform::timer::frequency(c);
+	input_clock_now(c) = platform::timer::counter(c);
 	const auto waiting = [&] { return net::net_globals::turn_waiting(c) && !modal_open(c); };
 	if (waiting() && !civ3::the_main_screen(c).current_unit().get()) blink_tick(c, depth, frequency, civ3::the_main_gui(c).as<Window>());
 	civ3::direct_at<civ3::game::sound_stop>(c, depth);
@@ -323,12 +325,9 @@ void input_tick(rc::Cpu& c) {
 }
 
 void main_screen_mp_tick(rc::Cpu& c, MainScreen self) {
-	// The counter's frequency is a local 8 below the entry esp, as the
-	// original's (0x004dd743), the calls under it.
 	constexpr uint32_t depth = 0x18;
-	const Local<int64_t> frequency = Frame(c).local<int64_t>(8);
-	civ3::platform_at<platform::timer::frequency>(c, depth, frequency.ptr());
-	civ3::platform_at<platform::timer::counter>(c, depth, input_clock_now(c).ptr());
+	const int64_t frequency = platform::timer::frequency(c);
+	input_clock_now(c) = platform::timer::counter(c);
 	if (self.turn_waiting() && !self.current_unit() && !modal_open(c))
 		blink_tick(c, depth, frequency, civ3::cast<Window>(self.main_gui()));
 	civ3::direct_at<civ3::game::sound_stop>(c, depth);

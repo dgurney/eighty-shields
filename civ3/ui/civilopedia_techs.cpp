@@ -77,11 +77,13 @@ void civilopedia_tech_destruct(rc::Cpu& c, CivilopediaEntry self) {
 }
 
 void civilopedia_tech_page(rc::Cpu& c, CivilopediaEntry self) {
+	uint8_t key_storage[0x104]{};
 	// The texts' reader and the second one's key, where the original's frame
 	// has them; the calls go below them.
 	constexpr uint32_t depth = 0x268;
-	const TextReader reader = Frame(c).local<TextReader>(reader_at);
-	const gaddr<char> key = Frame(c).local<uint8_t>(depth).ptr().as<char>();
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
+	const gaddr<char> key = civ3::local_view<uint8_t[0x104]>(key_storage).ptr().as<char>();
 	const Page page(c, depth);
 	const Civilopedia pedia = page.pedia;
 	const ScrollBar rows_bar = pedia.row_scroll(), columns_bar = pedia.column_scroll();
@@ -270,7 +272,8 @@ void civilopedia_tech_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int3
 	// The picture's sprite, where the original's frame has it; the calls
 	// go below it.
 	constexpr uint32_t depth = 0x38;
-	const Sprite picture = Frame(c).local<Surface>(depth).as<Sprite>();
+	civ3::storage_t<Sprite> picture_storage{};
+	const Sprite picture = civ3::local_view<Sprite>(picture_storage);
 	civ3::direct_at<civ3::engine::sprite_construct>(c, depth, picture);
 	civ3::direct_at<civ3::ui::tech_picture>(c, depth, the_tech_tree(c), self.record(), picture);
 	civ3::direct_at<civ3::engine::sprite_draw>(c, depth, picture,
@@ -311,7 +314,8 @@ CIV3_ADAPTER(civilopedia_tech_leave, civ3::ui::civilopedia_tech_leave);
 // PEDIAICONS_MISSING_ENTRY. Its `this` (the tech tree) is unread; its
 // surface is a local 0x2c4 below the entry esp, as the original's.
 void civ3::ui::tech_picture(rc::Cpu& c, Form, int32_t tech, Sprite sprite) {
-	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	constexpr uint32_t depth = 0x2cc, inner = 0x2c4;
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	const gaddr<char> key = civ3::temp_str(c).ptr();

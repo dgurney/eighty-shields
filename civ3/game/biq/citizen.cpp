@@ -46,8 +46,8 @@ int32_t civ3::biq::citizen::read(rc::Cpu& c, Citizen z, gaddr<CrtFile> file) {
 // constructed; none for a count of 0 or less, or if the allocation fails. The
 // count is stored anyway. Returns the last record, or what the original's
 // path leaves in eax.
-uint32_t civ3::biq::resize_citizens(rc::Cpu& c, Scenario s, int32_t count) {
-	return civ3::biq::resize_records<citizen::construct>(c, s.citizens(), s.citizen_count(), count);
+void civ3::biq::resize_citizens(rc::Cpu& c, Scenario s, int32_t count) {
+	civ3::biq::resize_records<citizen::construct>(c, s.citizens(), s.citizen_count(), count);
 }
 
 CIV3_ADAPTER(scenario_resize_citizens, civ3::biq::resize_citizens);

@@ -591,7 +591,7 @@ namespace {
 // four saved registers) and its one local whose address goes to a callee,
 // at the same place: the date of its title and, before it, _itoa's buffer
 // of a link's number.
-constexpr uint32_t dawn_depth = 0xbc, dawn_date_at = 0x7c;
+constexpr uint32_t dawn_depth = 0xbc;
 constexpr uint32_t none = 0xffffffffu;
 // The popup's text parameters, and the label "and" between a list's last
 // two.
@@ -640,6 +640,8 @@ void param(Cpu& c, uint32_t depth, uint32_t k, civ3::gaddr<const char> text) {
 // where the setup's 1a72 is set), "only OK" in a network game; its title
 // the scenario's or the era's (none at 4000 BC).
 void civ3::game::game_start_single(rc::Cpu& c) {
+	civ3::storage_t<char[sizeof(civ3::DateLayout)]> digits_storage{};
+	civ3::storage_t<civ3::Date> date_storage{};
 	constexpr uint32_t depth = dawn_depth;
 	const Popup popup = deref(c, direct_at<ui::get_popup_form>(c, 0xac));
 	const Game game = civ3::the_game(c);
@@ -716,7 +718,7 @@ void civ3::game::game_start_single(rc::Cpu& c) {
 				break;
 			}
 	}
-	const gaddr<char> digits = civ3::Frame(c).local<char[sizeof(civ3::DateLayout)]>(dawn_date_at).ptr();
+	const gaddr<char> digits = civ3::local_view<char[sizeof(civ3::DateLayout)]>(digits_storage).ptr();
 	for (int32_t k = 0; k < most_listed && listed > 0; ++k) {
 		const int32_t tech = kept[k].tech;
 		if (tech == -1) continue;
@@ -748,7 +750,7 @@ void civ3::game::game_start_single(rc::Cpu& c) {
 	if (scenario_intro) {
 		civ3::direct_at<civ3::ui::popup_set_title>(c, depth, popup, the_scenario(c).version().title().ptr());
 	} else {
-		const civ3::Date date = civ3::Frame(c).local<civ3::Date>(dawn_date_at);
+		const civ3::Date date = civ3::local_view<civ3::Date>(date_storage);
 		civ3::direct_at<civ3::engine::dataio_construct>(c, depth, date.as<civ3::DataIO>());
 		date.io().vtable() = CIV3_VTABLE(date_vtable);
 		civ3::direct_at<civ3::date::construct>(c, depth, date);

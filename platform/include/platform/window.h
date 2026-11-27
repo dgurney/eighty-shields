@@ -20,6 +20,7 @@
 #pragma once
 
 #include "platform/rect.h"
+#include "platform/timer.h"
 
 #include <cstdint>
 #include <optional>
@@ -41,27 +42,50 @@ struct Point {
 	int32_t x = 0, y = 0;
 };
 
+// The synchronous WM_NCCREATE and WM_CREATE payload.
+struct Creation {
+	void* parameter;
+	uint32_t instance, menu, parent;
+	int32_t height, width, y, x;
+	uint32_t style;
+	const char* title;
+	const char* class_name;
+	uint32_t ex_style;
+};
+
 // A message from the queue, as a Windows MSG holds it: the pointer's place
 // in screen coordinates when it was queued.
+struct CopyData {
+	uint32_t tag;
+	uint32_t byte_count;
+	const void* data;
+};
+
 struct Message {
 	uint32_t window = 0, message = 0, wparam = 0, lparam = 0, time = 0;
 	int32_t x = 0, y = 0;
+	timer::Callback timer{};
+	void* timer_object = nullptr;
+	const Creation* creation = nullptr;
+	const CopyData* copy_data = nullptr;
 };
+
+using Procedure = uint32_t (*)(rc::Cpu&, const Message&);
 
 // The game's window, as jgl.dll makes it: a class of the name, the class
 // style (Windows' CS_ bits, among them CS_DBLCLKS, which makes a second
 // press soon after the first a double click) and the window procedure, a
-// guest stdcall (window, message, wparam, lparam); the module that owns
+// callback (window, message, wparam, lparam); the module that owns
 // them, whose icon resource `icon` the window shows (or the application's
 // where the module has none); the title, and Windows' window styles. Names
 // and titles are guest C strings.
 struct Spec {
-	uint32_t class_name = 0;
+	const char* class_name = nullptr;
 	uint32_t class_style = 0;
-	uint32_t procedure = 0;
+	Procedure procedure = nullptr;
 	uint32_t instance = 0;
 	uint32_t icon = 0;
-	uint32_t title = 0;
+	const char* title = nullptr;
 	uint32_t style = 0, ex_style = 0;
 };
 
@@ -81,14 +105,14 @@ struct Opened {
 Opened open(rc::Cpu& c, const Spec& spec);
 // Creates a window (CreateWindowExA's): a registered class, or a built-in
 // control class such as the file browser's invisible LISTBOX.
-uint32_t create(rc::Cpu& c, uint32_t ex_style, uint32_t class_name, uint32_t title, uint32_t style, int32_t x,
+uint32_t create(rc::Cpu& c, uint32_t ex_style, const char* class_name, const char* title, uint32_t style, int32_t x,
                 int32_t y, int32_t width, int32_t height, uint32_t parent, uint32_t menu, uint32_t instance,
-                uint32_t param);
+                void* param);
 // The window destroyed, its procedure getting WM_DESTROY and WM_NCDESTROY,
 // its timers gone: false for no window.
 bool destroy(rc::Cpu& c, uint32_t window);
 // The class forgotten, once its windows are gone.
-bool unregister(rc::Cpu& c, uint32_t class_name, uint32_t instance);
+bool unregister(rc::Cpu& c, const char* class_name, uint32_t instance);
 
 // ShowWindow's commands that jgl.dll gives.
 enum class Show : uint32_t { hide = 0, normal = 1, maximized = 3, minimized = 6 };
@@ -99,10 +123,10 @@ bool show(rc::Cpu& c, uint32_t window, Show command);
 bool place(rc::Cpu& c, uint32_t window, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t flags);
 // The window's rectangle in screen coordinates written to the RECT at `rect`:
 // false for no window, which leaves it.
-bool frame(rc::Cpu& c, uint32_t window, uint32_t rect);
+bool frame(rc::Cpu& c, uint32_t window, Rect& rect);
 // The area of the window that the RECT at `area` gives (all of it for null)
 // to be painted, and erased first where `erase`; window 0 is every window.
-bool invalidate(rc::Cpu& c, uint32_t window, uint32_t area, bool erase);
+bool invalidate(rc::Cpu& c, uint32_t window, const Rect* area, bool erase);
 // The pointer's place in the window's client coordinates (in the screen's
 // where there is no window), after the host's events are taken in, as
 // GetCursorPos takes them.
@@ -192,5 +216,6 @@ private:
 // code cannot learn why it woke; it does nothing the guest sees (no guest
 // memory, no clock query, no message dispatched). CIV3R_WAITS=spin makes it
 // return at once in real time, the original's rounds.
-void frame_wait(rc::Cpu& c, Round round, Still still);
+uint64_t begin_round_loop();
+void frame_wait(rc::Cpu& c, Round round, uint64_t invocation, Still still);
 } // namespace platform::window

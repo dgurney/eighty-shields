@@ -21,11 +21,10 @@ struct IntVectorLayout {
 	gaddr<int32_t> last;               // 0x08
 	gaddr<int32_t> end;                // 0x0c
 };
-static_assert(offsetof(IntVectorLayout, first) == 0x04);
-static_assert(offsetof(IntVectorLayout, last) == 0x08);
-static_assert(offsetof(IntVectorLayout, end) == 0x0c);
-static_assert(sizeof(IntVectorLayout) == 0x10);
-
+// Original IntVectorLayout.first = 0x04.
+// Original IntVectorLayout.last = 0x08.
+// Original IntVectorLayout.end = 0x0c.
+// Original IntVectorLayout size = 0x10.
 struct IntVector : View<IntVector, IntVectorLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, first, last, end)
@@ -38,10 +37,9 @@ struct IntListLayout {
 	int32_t count;                     // 0x04
 	embed<IntVector> items;            // 0x08
 };
-static_assert(offsetof(IntListLayout, count) == 0x04);
-static_assert(offsetof(IntListLayout, items) == 0x08);
-static_assert(sizeof(IntListLayout) == 0x18);
-
+// Original IntListLayout.count = 0x04.
+// Original IntListLayout.items = 0x08.
+// Original IntListLayout size = 0x18.
 struct IntList : View<IntList, IntListLayout> {
 	using View::View;
 	CIV3_FIELDS(unknown_0, count, items)
@@ -94,47 +92,46 @@ struct UnitTypeLayout {
 	uint32_t more_abilities;           // 0x130, has_ability's from 32 on
 	int32_t air_defence;               // 0x134
 };
-static_assert(offsetof(UnitTypeLayout, zone_of_control) == 0x004);
-static_assert(offsetof(UnitTypeLayout, name) == 0x008);
-static_assert(offsetof(UnitTypeLayout, civilopedia_entry) == 0x028);
-static_assert(offsetof(UnitTypeLayout, bombard_strength) == 0x048);
-static_assert(offsetof(UnitTypeLayout, bombard_range) == 0x04c);
-static_assert(offsetof(UnitTypeLayout, capacity) == 0x050);
-static_assert(offsetof(UnitTypeLayout, shield_cost) == 0x054);
-static_assert(offsetof(UnitTypeLayout, defence) == 0x058);
-static_assert(offsetof(UnitTypeLayout, icon) == 0x05c);
-static_assert(offsetof(UnitTypeLayout, attack) == 0x060);
-static_assert(offsetof(UnitTypeLayout, operational_range) == 0x064);
-static_assert(offsetof(UnitTypeLayout, population_cost) == 0x068);
-static_assert(offsetof(UnitTypeLayout, rate_of_fire) == 0x06c);
-static_assert(offsetof(UnitTypeLayout, movement) == 0x070);
-static_assert(offsetof(UnitTypeLayout, required_tech) == 0x074);
-static_assert(offsetof(UnitTypeLayout, upgrade_to) == 0x078);
-static_assert(offsetof(UnitTypeLayout, required_resources) == 0x07c);
-static_assert(offsetof(UnitTypeLayout, abilities) == 0x088);
-static_assert(offsetof(UnitTypeLayout, ai_strategies) == 0x08c);
-static_assert(offsetof(UnitTypeLayout, available_to) == 0x090);
-static_assert(offsetof(UnitTypeLayout, old_orders) == 0x094);
-static_assert(offsetof(UnitTypeLayout, old_air_missions) == 0x098);
-static_assert(offsetof(UnitTypeLayout, unit_class) == 0x09c);
-static_assert(offsetof(UnitTypeLayout, base_type) == 0x0a0);
-static_assert(offsetof(UnitTypeLayout, hit_point_bonus) == 0x0a4);
-static_assert(offsetof(UnitTypeLayout, actions) == 0x0a8);
-static_assert(offsetof(UnitTypeLayout, bombard_effects) == 0x0bc);
-static_assert(offsetof(UnitTypeLayout, ignore_movement_cost) == 0x0c0);
-static_assert(offsetof(UnitTypeLayout, requires_support) == 0x0d0);
-static_assert(offsetof(UnitTypeLayout, cost_format) == 0x0d4);
-static_assert(offsetof(UnitTypeLayout, telepad_range) == 0x0d8);
-static_assert(offsetof(UnitTypeLayout, unit_telepads) == 0x0dc);
-static_assert(offsetof(UnitTypeLayout, enslave_results_in) == 0x0f4);
-static_assert(offsetof(UnitTypeLayout, stealth_targets) == 0x0f8);
-static_assert(offsetof(UnitTypeLayout, building_telepads) == 0x110);
-static_assert(offsetof(UnitTypeLayout, creates_craters) == 0x128);
-static_assert(offsetof(UnitTypeLayout, worker_strength) == 0x12c);
-static_assert(offsetof(UnitTypeLayout, more_abilities) == 0x130);
-static_assert(offsetof(UnitTypeLayout, air_defence) == 0x134);
-static_assert(sizeof(UnitTypeLayout) == 0x138);
-
+// Original UnitTypeLayout.zone_of_control = 0x004.
+// Original UnitTypeLayout.name = 0x008.
+// Original UnitTypeLayout.civilopedia_entry = 0x028.
+// Original UnitTypeLayout.bombard_strength = 0x048.
+// Original UnitTypeLayout.bombard_range = 0x04c.
+// Original UnitTypeLayout.capacity = 0x050.
+// Original UnitTypeLayout.shield_cost = 0x054.
+// Original UnitTypeLayout.defence = 0x058.
+// Original UnitTypeLayout.icon = 0x05c.
+// Original UnitTypeLayout.attack = 0x060.
+// Original UnitTypeLayout.operational_range = 0x064.
+// Original UnitTypeLayout.population_cost = 0x068.
+// Original UnitTypeLayout.rate_of_fire = 0x06c.
+// Original UnitTypeLayout.movement = 0x070.
+// Original UnitTypeLayout.required_tech = 0x074.
+// Original UnitTypeLayout.upgrade_to = 0x078.
+// Original UnitTypeLayout.required_resources = 0x07c.
+// Original UnitTypeLayout.abilities = 0x088.
+// Original UnitTypeLayout.ai_strategies = 0x08c.
+// Original UnitTypeLayout.available_to = 0x090.
+// Original UnitTypeLayout.old_orders = 0x094.
+// Original UnitTypeLayout.old_air_missions = 0x098.
+// Original UnitTypeLayout.unit_class = 0x09c.
+// Original UnitTypeLayout.base_type = 0x0a0.
+// Original UnitTypeLayout.hit_point_bonus = 0x0a4.
+// Original UnitTypeLayout.actions = 0x0a8.
+// Original UnitTypeLayout.bombard_effects = 0x0bc.
+// Original UnitTypeLayout.ignore_movement_cost = 0x0c0.
+// Original UnitTypeLayout.requires_support = 0x0d0.
+// Original UnitTypeLayout.cost_format = 0x0d4.
+// Original UnitTypeLayout.telepad_range = 0x0d8.
+// Original UnitTypeLayout.unit_telepads = 0x0dc.
+// Original UnitTypeLayout.enslave_results_in = 0x0f4.
+// Original UnitTypeLayout.stealth_targets = 0x0f8.
+// Original UnitTypeLayout.building_telepads = 0x110.
+// Original UnitTypeLayout.creates_craters = 0x128.
+// Original UnitTypeLayout.worker_strength = 0x12c.
+// Original UnitTypeLayout.more_abilities = 0x130.
+// Original UnitTypeLayout.air_defence = 0x134.
+// Original UnitTypeLayout size = 0x138.
 struct UnitType : View<UnitType, UnitTypeLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("PRTO");

@@ -61,10 +61,6 @@ constexpr int32_t name_width = 0x46;
 
 int32_t centred(int32_t screen, int32_t art) { return screen / 2 - art / 2; }
 
-// The graph and both side panels save EBP before aligning the stack to 8 bytes.
-uint32_t aligned_call_depth(const Frame& frame, uint32_t bytes_below_alignment) {
-	return frame.local<uint8_t>(0).ptr() - frame.aligned_local<uint8_t>(4, 8).ptr() + bytes_below_alignment;
-}
 
 void temp_clear(rc::Cpu& c) { civ3::temp_str(c).bytes()[0] = 0; }
 
@@ -220,10 +216,11 @@ void histograph_draw_graph(rc::Cpu& c, VictoryStatus self, int32_t from, int32_t
                            int32_t y, int32_t width, int32_t rows, bool plain) {
 	// The two dates' objects, in the original's frame, which is aligned to 8
 	// bytes; the calls below them.
-	const Frame frame(c);
-	const uint32_t depth = aligned_call_depth(frame, 0x1a0);
-	const Date first_date = frame.local<Date>(depth - 0x60);
-	const Date last_date = frame.local<Date>(depth - 0xd0);
+	constexpr uint32_t depth = 0x1a0;
+	civ3::storage_t<Date> first_date_storage{};
+	const Date first_date = civ3::local_view<Date>(first_date_storage);
+	civ3::storage_t<Date> last_date_storage{};
+	const Date last_date = civ3::local_view<Date>(last_date_storage);
 	const Surface own = self.form().surface();
 	// The rows' step through the span: the span over the rows less one.
 	const float step = to_float(static_cast<double>(to - from) / static_cast<double>(rows - 1));
@@ -342,13 +339,17 @@ void histograph_draw_graph(rc::Cpu& c, VictoryStatus self, int32_t from, int32_t
 void histograph_draw_side(rc::Cpu& c, VictoryStatus self) {
 	// The score's parts that game_turn_score fills, and the ranking, above
 	// the calls in the original's aligned frame.
-	const Frame frame(c);
-	const uint32_t depth = aligned_call_depth(frame, 0x1a8);
-	const Local<int32_t> future = frame.local<int32_t>(depth - 0x34);
-	const Local<int32_t> content = frame.local<int32_t>(depth - 0x38);
-	const Local<int32_t> territory = frame.local<int32_t>(depth - 0x3c);
-	const Local<int32_t> happy = frame.local<int32_t>(depth - 0x40);
-	const Ranks ranks = frame.local<embed<Rank>[32]>(depth - 0xa8);
+	constexpr uint32_t depth = 0x1a8;
+	civ3::storage_t<int32_t> future_storage{};
+	const Local<int32_t> future = civ3::local_view<int32_t>(future_storage);
+	civ3::storage_t<int32_t> content_storage{};
+	const Local<int32_t> content = civ3::local_view<int32_t>(content_storage);
+	civ3::storage_t<int32_t> territory_storage{};
+	const Local<int32_t> territory = civ3::local_view<int32_t>(territory_storage);
+	civ3::storage_t<int32_t> happy_storage{};
+	const Local<int32_t> happy = civ3::local_view<int32_t>(happy_storage);
+	civ3::storage_t<embed<Rank>[32]> ranks_storage{};
+	const Ranks ranks = civ3::local_view<embed<Rank>[32]>(ranks_storage);
 	const Surface s = self.form().surface();
 	const int32_t sp = screen_player(c);
 	const bool alliances = alliances_win(c, depth);
@@ -463,9 +464,9 @@ void histograph_draw_side(rc::Cpu& c, VictoryStatus self) {
 }
 
 void histograph_draw_points_side(rc::Cpu& c, VictoryStatus self) {
-	const Frame frame(c);
-	const uint32_t depth = aligned_call_depth(frame, 0x190);
-	const Ranks ranks = frame.local<embed<Rank>[32]>(depth - 0x90);
+	constexpr uint32_t depth = 0x190;
+	civ3::storage_t<embed<Rank>[32]> ranks_storage{};
+	const Ranks ranks = civ3::local_view<embed<Rank>[32]>(ranks_storage);
 	const Surface s = self.form().surface();
 	const bool alliances = alliances_win(c, depth);
 	const int32_t top = centred(civ3::the_scenario(c).screen_height(), self.histograph_art().height());

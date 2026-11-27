@@ -140,10 +140,6 @@ constexpr int32_t first_minor_without_slack = 4;
 // more is of an older numbering, three less [guess: three states added].
 constexpr int32_t first_minor_with_early_world = 9, first_minor_with_network = 1;
 constexpr int32_t first_minor_with_new_states = 1, first_moved_state = 11, moved_states_by = 3;
-// The objects' sizes, which the reader allocates, and its colonies',
-// victory locations', radar towers' and outposts' (0x30) and airbases'.
-constexpr uint32_t unit_size = sizeof(civ3::UnitLayout), city_size = sizeof(civ3::CityLayout);
-constexpr uint32_t small_building_size = 0x30, airbase_size = 0x34;
 // A tile's place in the map's pixels: its x * 64, y * 32, as the halves of
 // x * 128 and y * 64 the original computes.
 constexpr uint32_t pixels_x_shift = 7, pixels_y_shift = 6;
@@ -182,9 +178,9 @@ struct Records {
 	// vtable the original then calls through), read (its vtable's read) and
 	// put in the list at the id its record gives; `each` then sees it.
 	template <class Object, class Make, class Each>
-	bool read_list(IdList list, const civ3::Field<int32_t>& count, uint32_t size, Make make, Each each) {
+	bool read_list(IdList list, const civ3::Field<int32_t>& count, Make make, Each each) {
 		for (int32_t i = 0; i < count; ++i) {
-			const Object block(c, civ3::direct<civ3::crt::operator_new>(c, size).template as<Object>());
+			const Object block(c, civ3::direct<civ3::crt::operator_new>(c, sizeof(typename Object::Layout)).template as<Object>());
 			const Object object = block ? make(block) : Object::none(c);
 			if (!add(object.io().read(c, here()))) return false;
 			civ3::id_list::put(c, 0, list, object.id(), object.ptr());
@@ -194,9 +190,9 @@ struct Records {
 		return true;
 	}
 	// The same into a list emptied first.
-	template <class Object, class Make> bool read_list(IdList list, const civ3::Field<int32_t>& count, uint32_t size, Make make) {
+	template <class Object, class Make> bool read_list(IdList list, const civ3::Field<int32_t>& count, Make make) {
 		clear(c, list);
-		return read_list<Object>(list, count, size, make, [](Object) {});
+		return read_list<Object>(list, count, make, [](Object) {});
 	}
 };
 
@@ -213,7 +209,7 @@ int32_t nonce(uint32_t r) { return (static_cast<int32_t>(r) % 1024) & 0xffff; }
 // game's count and cleared, with the debug string.
 void fix_unit_count(Cpu& c, const Player& p) {
 	if (p.unit_count() >= 0) return;
-	platform::process::debug_output(c, civ3::to_platform(::source_literals::str_fixing_corrupt_save.ptr()));
+	platform::process::debug_output(c, civ3::host_text(c, ::source_literals::str_fixing_corrupt_save.ptr()));
 	const int32_t n = p.unit_count();
 	p.unit_count() = 0;
 	civ3::the_game(c).unit_count() += n < 0 ? static_cast<int32_t>(0u - u32(n)) : n;
@@ -320,9 +316,9 @@ uint32_t civ3::save::serialize_game_data(rc::Cpu& c, gaddr<uint8_t> at, bool wri
 			city.item_vtable() = CIV3_VTABLE(city_item_vtable);
 			return city;
 		};
-		if (!r.read_list<Unit>(the_unit_list(c), game.unit_count(), unit_size, make_unit, place) ||
-		    !r.read_list<City>(the_city_list(c), game.city_count(), city_size, make_city) ||
-		    !r.read_list<MapBuilding>(colonies(c), game.colony_count(), small_building_size,
+		if (!r.read_list<Unit>(the_unit_list(c), game.unit_count(), make_unit, place) ||
+		    !r.read_list<City>(the_city_list(c), game.city_count(), make_city) ||
+		    !r.read_list<MapBuilding>(colonies(c), game.colony_count(),
 		                 constructed<game::colony_construct>(c)))
 			return 0;
 	}
@@ -387,12 +383,12 @@ uint32_t civ3::save::serialize_game_data(rc::Cpu& c, gaddr<uint8_t> at, bool wri
 		           ? r.total
 		           : 0;
 	r.progress();
-	if (!r.read_list<MapBuilding>(airbases(c), game.airbase_count(), airbase_size, constructed<game::airfield_construct>(c)) ||
-	    !r.read_list<MapBuilding>(victory_locations(c), game.victory_location_count(), small_building_size,
+	if (!r.read_list<MapBuilding>(airbases(c), game.airbase_count(), constructed<game::airfield_construct>(c)) ||
+	    !r.read_list<MapBuilding>(victory_locations(c), game.victory_location_count(),
 	                 constructed<game::victory_location_construct>(c)) ||
-	    !r.read_list<MapBuilding>(radar_towers(c), game.radar_tower_count(), small_building_size,
+	    !r.read_list<MapBuilding>(radar_towers(c), game.radar_tower_count(),
 	                 constructed<game::radar_tower_construct>(c)) ||
-	    !r.read_list<MapBuilding>(outposts(c), game.outpost_count(), small_building_size,
+	    !r.read_list<MapBuilding>(outposts(c), game.outpost_count(),
 	                 constructed<game::outpost_construct>(c)))
 		return 0;
 	const MainScreen screen = civ3::the_main_screen(c);
@@ -407,7 +403,7 @@ uint32_t civ3::save::serialize_game_data(rc::Cpu& c, gaddr<uint8_t> at, bool wri
 }
 
 void civ3::save::rebuild_trade_network(rc::Cpu& c) {
-	platform::process::debug_output(c, civ3::to_platform(::civ3::source_literals::str_building_trade_network.ptr()));
+	platform::process::debug_output(c, civ3::host_text(c, ::civ3::source_literals::str_building_trade_network.ptr()));
 	const Game game = the_game(c);
 	const auto in_game = [&](const Player& p) { return (game.player_bits() & (1u << (u32(p.id()) & 31))) != 0; };
 	// Players 1 to 31: the barbarians have no network.
@@ -416,8 +412,8 @@ void civ3::save::rebuild_trade_network(rc::Cpu& c) {
 			p);
 	for (uint32_t i = 1; i < Player::count; ++i)
 		if (in_game(player(c, i)))
-			(civ3::direct<civ3::trade_net::recompute_player_connections>(c, civ3::the_trade_net(c),
-				static_cast<int32_t>(i), false, false, static_cast<int32_t>(0xffffffff)), civ3::previous_result(c));
+			civ3::direct<civ3::trade_net::recompute_player_connections>(c, civ3::the_trade_net(c),
+				static_cast<int32_t>(i), false, false, static_cast<int32_t>(0xffffffff));
 	civ3::direct<civ3::trade_net::recompute_resources>(c, civ3::the_trade_net(c), true);
 }
 
@@ -451,7 +447,8 @@ uint32_t civ3::tutorial::load(rc::Cpu& c, Tutorial self) {
 	// The reader is a local of the original's frame, below its saved ebx;
 	// the reads go on below the three registers more it saves.
 	constexpr uint32_t depth = 0x230, reading = 0x23c;
-	const TextReader reader = Frame(c).local<TextReader>(0x228);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
 	civ3::direct_at<civ3::engine::text_reader_construct>(c, depth, reader);
 	const auto destruct = [&](uint32_t at) {
 		reader.vtable() = CIV3_VTABLE(text_reader_vtable);

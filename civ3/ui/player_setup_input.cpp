@@ -241,8 +241,7 @@ namespace {
 // registers and after, and below the entry esp the entry's label and the
 // limit's key, and the popup of a limit's entry (a game popup).
 constexpr uint32_t command_depth = 0x27d0, limits_depth = 0x27dc;
-constexpr uint32_t limit_label_at = limits_depth - 0x64, limit_key_at = limits_depth - 0x98,
-                   limit_popup_at = limits_depth - 0x11c;
+
 
 // A limit of the popup's: its key in the script, its entry's label, and the
 // least and most it takes.
@@ -272,7 +271,10 @@ void destruct_limit_popup(rc::Cpu& c, uint32_t depth, GamePopup p) {
 // ones, each choice asks for its limit in a popup of its own, which keeps a
 // number in its range (0 only as "0", none below 0).
 void limits(rc::Cpu& c, PlayerSetup self) {
-	const GamePopup entry = Frame(c).local<GamePopup>(limit_popup_at);
+	uint8_t limit_key_at_storage[0x104]{};
+	uint8_t limit_label_at_storage[0x104]{};
+	civ3::storage_t<GamePopup> entry_storage{};
+	const GamePopup entry = civ3::local_view<GamePopup>(entry_storage);
 	construct_game_popup(c, command_depth, entry);
 	const Popup form = Popup(c, civ3::direct_at<civ3::ui::get_popup_form>(c, command_depth));
 	int32_t choice = civ3::the_scenario(c).game_setup().use_time_limit() != 0;
@@ -300,16 +302,16 @@ void limits(rc::Cpu& c, PlayerSetup self) {
 			form, 0, 0);
 		if (!defaults() || u32(picked) > 0xd) break;
 		const Limit& limit = table[picked];
-		::civ3::Bytes(c, Frame(c).local<uint8_t>(limit_key_at).ptr()).strcpy(::civ3::Bytes(c, limit.key));
-		::civ3::Bytes(c, Frame(c).local<uint8_t>(limit_label_at).ptr()).strcpy(::civ3::Bytes(c, label(c, limits_depth, limit.label)));
+		::civ3::Bytes(c, civ3::local_view<uint8_t[0x104]>(limit_key_at_storage).ptr()).strcpy(::civ3::Bytes(c, limit.key));
+		::civ3::Bytes(c, civ3::local_view<uint8_t[0x104]>(limit_label_at_storage).ptr()).strcpy(::civ3::Bytes(c, label(c, limits_depth, limit.label)));
 		Field<int32_t> v = value(picked);
-		entry.as<Popup>().set_script_text_at(c, limits_depth, civ3::script_path(c).ptr(), Frame(c).local<uint8_t>(limit_key_at).ptr().as<const char>(), -1, 0, Popup::cancel | 0x4, 0);
+		entry.as<Popup>().set_script_text_at(c, limits_depth, civ3::script_path(c).ptr(), civ3::local_view<uint8_t[0x104]>(limit_key_at_storage).ptr().as<const char>(), -1, 0, Popup::cancel | 0x4, 0);
 		choice = picked;
 		civ3::temp_str(c).bytes()[0] = 0;
 		crt::write_decimal(c, civ3::temp_str(c).ptr().as<char>(), v);
 		civ3::direct_at<civ3::ui::text_field_group_add>(c, limits_depth,
 			entry.popup().choices_storage().text_fields(),
-			Frame(c).local<uint8_t>(limit_label_at).ptr().as<const char>(), civ3::temp_str(c).ptr(), 0x14);
+			civ3::local_view<uint8_t[0x104]>(limit_label_at_storage).ptr().as<const char>(), civ3::temp_str(c).ptr(), 0x14);
 		if (static_cast<uint32_t>(civ3::direct_at<civ3::ui::popup_show>(c, limits_depth, entry.as<civ3::Popup>(), 0, 0)) != 0) continue;
 		const int32_t n = crt::read_decimal(c, civ3::entered_text(c).ptr());
 		if (n == 0 ? civ3::entered_text(c).get() != Bytes(c, ::civ3::source_literals::str_zero.ptr()).str() : n < 0) continue;
@@ -344,11 +346,16 @@ void player_setup_command(rc::Cpu& c, PlayerSetup self, int32_t id) {
 }
 
 void player_setup_name_leader(rc::Cpu& c, PlayerSetup self) {
+	uint8_t name_at_storage[32]{};
+	uint8_t title_at_storage[24]{};
+	uint8_t formal_at_storage[40]{};
+	uint8_t noun_at_storage[40]{};
+	uint8_t adjective_at_storage[40]{};
 	// The five names' texts where the original's frame has them, which the
 	// popup's fields start from; the calls go below it.
 	constexpr uint32_t depth = 0xcc;
-	const gaddr<uint8_t> name_at = Frame(c).local<uint8_t>(0xb8).ptr(), title_at = Frame(c).local<uint8_t>(0x98).ptr(), formal_at = Frame(c).local<uint8_t>(0x80).ptr(), noun_at = Frame(c).local<uint8_t>(0x58).ptr(),
-	               adjective_at = Frame(c).local<uint8_t>(0x30).ptr();
+	const gaddr<uint8_t> name_at = civ3::local_view<uint8_t[32]>(name_at_storage).ptr(), title_at = civ3::local_view<uint8_t[24]>(title_at_storage).ptr(), formal_at = civ3::local_view<uint8_t[40]>(formal_at_storage).ptr(), noun_at = civ3::local_view<uint8_t[40]>(noun_at_storage).ptr(),
+	               adjective_at = civ3::local_view<uint8_t[40]>(adjective_at_storage).ptr();
 	const Popup popup = Popup(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
 	const int32_t count = civ_count(c);
 	civ3::direct_at<civ3::engine::sprite_draw>(c, depth, self.custom_leader_buttons()[2],
@@ -459,7 +466,7 @@ void player_setup_picker_open(rc::Cpu& c, PlayerSetupPicker self) {
 	const int32_t height = lines + first < most ? field_height(depth) + lines : field_height(depth) + 0x156;
 	civ3::direct_at<civ3::ui::picker_create>(c, depth, self.picker(), self.x().get(), self.y().get(),
 		self.width().get(), u32(height), screen.as<civ3::Window>(), 0);
-	const ListBoxBase font_list = (civ3::bytes_of(self) + Picker::drop_list_vbptr).at<vptr>(0).virtual_base<ListBoxBase>(2);
+	const ListBoxBase font_list = self.picker().drop().box().base();
 	const DrawingFont list_font = civ3::ui::font_get_at(c, depth, 0xe, 0, 0);
 	direct_at<ui::list_part_set_fonts>(c, depth, font_list, list_font, civ3::DrawingFont::none(c), civ3::DrawingFont::none(c));
 	const Surface font_surface = self.picker().field().form().surface();

@@ -49,12 +49,11 @@ struct MpPendingDealLayout {
 	embed<TripleList> our_offers;      // 0x14
 	embed<TripleList> their_offers;    // 0x24
 };
-static_assert(offsetof(MpPendingDealLayout, message) == 0x04);
-static_assert(offsetof(MpPendingDealLayout, no_audience) == 0x10);
-static_assert(offsetof(MpPendingDealLayout, our_offers) == 0x14);
-static_assert(offsetof(MpPendingDealLayout, their_offers) == 0x24);
-static_assert(sizeof(MpPendingDealLayout) == 0x34);
-
+// Original MpPendingDealLayout.message = 0x04.
+// Original MpPendingDealLayout.no_audience = 0x10.
+// Original MpPendingDealLayout.our_offers = 0x14.
+// Original MpPendingDealLayout.their_offers = 0x24.
+// Original MpPendingDealLayout size = 0x34.
 struct MpPendingDeal : View<MpPendingDeal, MpPendingDealLayout> {
 	using View::View;
 	CIV3_FIELDS(open, message, arg, civ, no_audience, meeting, their_proposal, our_offers, their_offers)

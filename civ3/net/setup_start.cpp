@@ -126,7 +126,8 @@ void generate_map(rc::Cpu& c) {
 // one passed as -2.
 void set_up_scenario_map(rc::Cpu& c, int32_t players) {
 	constexpr uint32_t civs_at = 0x138;
-	const Array<Field<int32_t>, 32> civs = Frame(c).local<int32_t[32]>(civs_at);
+	civ3::storage_t<int32_t[32]> civs_storage{};
+	const Array<Field<int32_t>, 32> civs = civ3::local_view<int32_t[32]>(civs_storage);
 	for (uint32_t k = 0; k < 32; ++k) civs[k] = -1;
 	for (uint32_t k = 1; k <= mp_player::machines; ++k) {
 		const mp_player::Record r = mp_player::record(c, k);
@@ -179,7 +180,8 @@ void setup_start_game(rc::Cpu& c, MpSession self) {
 	// never reads (game_start.cpp): a frame of zeros, but the adjective's first
 	// byte, which the original clears (0x0048e010).
 	constexpr uint32_t leader_at = 0xb8;
-	const CustomLeader leader = Frame(c).local<CustomLeader>(leader_at);
+	civ3::storage_t<CustomLeader> leader_storage{};
+	const CustomLeader leader = civ3::local_view<CustomLeader>(leader_storage);
 	civ3::bytes_of(leader).fill(0, sizeof(CustomLeaderLayout));
 	direct_at<game::start_players>(c, leader_at, players, gaddr<int32_t>(nullptr), -1, by_value<CustomLeader>{leader}, true);
 	const uint32_t sp = static_cast<uint32_t>(civ3::the_main_screen(c).screen_player().get());

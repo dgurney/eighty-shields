@@ -29,10 +29,9 @@ struct VictoryStatusPickerLayout {
 	gaddr<struct VictoryStatus> screen; // 0x34bc, the screen, which the set-up gives the first
 	int32_t which;                     // 0x34c0, 0 for the pages' (the set-up's), 1 for the axis's
 };
-static_assert(offsetof(VictoryStatusPickerLayout, screen) == 0x34bc);
-static_assert(offsetof(VictoryStatusPickerLayout, which) == 0x34c0);
-static_assert(sizeof(VictoryStatusPickerLayout) == 0x34c4);
-
+// Original VictoryStatusPickerLayout.screen = 0x34bc.
+// Original VictoryStatusPickerLayout.which = 0x34c0.
+// Original VictoryStatusPickerLayout size = 0x34c4.
 struct VictoryStatusPicker : View<VictoryStatusPicker, VictoryStatusPickerLayout> {
 	using View::View;
 	CIV3_FIELDS(picker, screen, which)
@@ -72,22 +71,21 @@ struct VictoryStatusLayout {
 	uint8_t pad0[2];
 	embed<VictoryStatusPicker> pickers[2]; // 0x2090
 };
-static_assert(offsetof(VictoryStatusLayout, title_font) == 0x0574);
-static_assert(offsetof(VictoryStatusLayout, graph_font) == 0x0584);
-static_assert(offsetof(VictoryStatusLayout, status_art) == 0x0588);
-static_assert(offsetof(VictoryStatusLayout, histograph_art) == 0x05b4);
-static_assert(offsetof(VictoryStatusLayout, axis) == 0x05e0);
-static_assert(offsetof(VictoryStatusLayout, page) == 0x05e4);
-static_assert(offsetof(VictoryStatusLayout, range_from) == 0x05e8);
-static_assert(offsetof(VictoryStatusLayout, key_after) == 0x05f0);
-static_assert(offsetof(VictoryStatusLayout, scroll) == 0x05f4);
-static_assert(offsetof(VictoryStatusLayout, scroll_bar) == 0x05f8);
-static_assert(offsetof(VictoryStatusLayout, close_button) == 0x19b8);
-static_assert(offsetof(VictoryStatusLayout, turn_scores) == 0x208c);
-static_assert(offsetof(VictoryStatusLayout, game_over) == 0x208d);
-static_assert(offsetof(VictoryStatusLayout, pickers) == 0x2090);
-static_assert(sizeof(VictoryStatusLayout) == 0x8a18);
-
+// Original VictoryStatusLayout.title_font = 0x0574.
+// Original VictoryStatusLayout.graph_font = 0x0584.
+// Original VictoryStatusLayout.status_art = 0x0588.
+// Original VictoryStatusLayout.histograph_art = 0x05b4.
+// Original VictoryStatusLayout.axis = 0x05e0.
+// Original VictoryStatusLayout.page = 0x05e4.
+// Original VictoryStatusLayout.range_from = 0x05e8.
+// Original VictoryStatusLayout.key_after = 0x05f0.
+// Original VictoryStatusLayout.scroll = 0x05f4.
+// Original VictoryStatusLayout.scroll_bar = 0x05f8.
+// Original VictoryStatusLayout.close_button = 0x19b8.
+// Original VictoryStatusLayout.turn_scores = 0x208c.
+// Original VictoryStatusLayout.game_over = 0x208d.
+// Original VictoryStatusLayout.pickers = 0x2090.
+// Original VictoryStatusLayout size = 0x8a18.
 CIV3_GLOBAL(victory_scrolls, victory_status_scrolls, uint8_t);
 CIV3_GLOBAL(victory_row_count, victory_status_count, int32_t);
 

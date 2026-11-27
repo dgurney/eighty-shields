@@ -133,9 +133,11 @@ int32_t find(rc::Cpu& c, PathFinder f, uint32_t kinds, int32_t x, int32_t y, int
 // The offsets go to the slots of y's argument (dy) and of the range's
 // (dx), where the original's frame has them.
 bool in_range(rc::Cpu& c, PathFinder, int32_t from_x, int32_t from_y, int32_t x, int32_t y, int32_t range) {
+	int32_t from_y_slot_storage = from_y;
+	int32_t range_slot_storage = range;
 	constexpr uint32_t depth = 0x10;
-	civ3::Local<int32_t> dx = civ3::Frame(c).arg<int32_t>(4);
-	civ3::Local<int32_t> dy = civ3::Frame(c).arg<int32_t>(1);
+	civ3::Local<int32_t> dx = civ3::local_view<int32_t>(range_slot_storage);
+	civ3::Local<int32_t> dy = civ3::local_view<int32_t>(from_y_slot_storage);
 	const int32_t side = plus(plus(range, range), 1);
 	const auto all = static_cast<int32_t>(u32(side) * u32(side));
 	for (int32_t k = 0; k < all; ++k) {
@@ -156,10 +158,14 @@ bool in_range(rc::Cpu& c, PathFinder, int32_t from_x, int32_t from_y, int32_t x,
 // places.
 int32_t find_unit(rc::Cpu& c, PathFinder f) {
 	constexpr uint32_t depth = 0x3c;
-	civ3::Local<int32_t> next = civ3::Frame(c).local<int32_t>(0x28);
-	civ3::Local<int32_t> first_next = civ3::Frame(c).local<int32_t>(0x1c);
-	civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(0x14);
-	civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(0x10);
+	civ3::storage_t<int32_t> next_storage{};
+	civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
+	civ3::storage_t<int32_t> first_next_storage{};
+	civ3::Local<int32_t> first_next = civ3::local_view<int32_t>(first_next_storage);
+	civ3::storage_t<int32_t> dx_storage{};
+	civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	tile_there(c, depth, f.x(), f.y()).is_water_at(c, depth);
 	const IdList units = the_unit_list(c);
 	const Unit u = civ3::find_unit(units, f.unit());
@@ -228,8 +234,10 @@ int32_t find_unit(rc::Cpu& c, PathFinder f) {
 // The offsets are locals 8 and 4 below the entry esp.
 int32_t find_city(rc::Cpu& c, PathFinder f) {
 	constexpr uint32_t depth = 0x1c;
-	civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(8);
-	civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> dx_storage{};
+	civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	return walk(c, depth, f, dx, dy, [&](int32_t x, int32_t y) {
 		if (!explored(c, f, tile_there(c, depth, x, y))) return -1;
 		const int32_t owner = direct_at<map::city_owner_at>(c, depth, x, y);
@@ -245,8 +253,10 @@ int32_t find_city(rc::Cpu& c, PathFinder f) {
 // The offsets are locals 8 and 4 below the entry esp.
 int32_t find_tile(rc::Cpu& c, PathFinder f, uint32_t overlays, bool known_only) {
 	constexpr uint32_t depth = 0x1c;
-	civ3::Local<int32_t> dx = civ3::Frame(c).local<int32_t>(8);
-	civ3::Local<int32_t> dy = civ3::Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> dx_storage{};
+	civ3::Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::Local<int32_t> dy = civ3::local_view<int32_t>(dy_storage);
 	return walk(c, depth, f, dx, dy, [&](int32_t x, int32_t y) {
 		if (!explored(c, f, tile_there(c, depth, x, y))) return -1;
 		bool has = tile_there(c, depth, x, y).get_overlays_at(c, depth, 0) & overlays;

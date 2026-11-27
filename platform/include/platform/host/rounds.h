@@ -5,6 +5,7 @@
 #pragma once
 
 #include "platform/rounds.h"
+#include "platform/heap.h"
 
 #include <cstdint>
 
@@ -32,7 +33,7 @@ const char* last_effect();
 // The round since the last take on the calling thread, which begins the next:
 // what the platform saw, `same_loop` where the last take was of `token` at
 // `esp` too.
-platform::rounds::Seen take(uint32_t token, uint32_t esp);
+platform::rounds::Seen take(uint32_t token, uint64_t invocation);
 
 // Whether a frame_wait sleeps now, so that guest_ran wakes it.
 void sleeping(bool on);
@@ -41,9 +42,8 @@ void sleeping(bool on);
 // which no wake reaches.
 bool guest_ran_since_take();
 
-// The repeat check's hash of guest memory (rounds.cpp says what it covers),
-// with the stack of the calling thread left out below `esp`; the bytes it
-// covers are added to `*bytes`.
-uint64_t memory_hash(uint32_t esp, uint64_t* bytes = nullptr);
-
+// The game registers its mutable globals at startup. The repeat check
+// covers those globals and all live game allocations.
+void set_globals(void (*enumerate)(const platform::heap::Visitor&));
+uint64_t memory_hash(uint64_t* bytes);
 } // namespace platform::host::rounds

@@ -122,7 +122,8 @@ bool in_box(UiRect box, int32_t x, int32_t y) {
 int32_t region_id_at(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 	// The id, which the map fills through a pointer to it; the call goes below it.
 	constexpr uint32_t depth = 4;
-	const Local<uint32_t> id = Frame(c).local<uint32_t>(depth);
+	civ3::storage_t<uint32_t> id_storage{};
+	const Local<uint32_t> id = civ3::local_view<uint32_t>(id_storage);
 	const int32_t found = direct_at<region_map_at>(c, depth, self.as<DomesticAdvisor>().regions(), x, y, id.ptr(), gaddr<uint32_t>(nullptr));
 	return found == -1 ? -1 : s32(id.get());
 }
@@ -882,7 +883,8 @@ void domestic_advisor_draw_title(rc::Cpu& c, Form self) {
 		0x15, width, 0x1a);
 	// Its rectangle, which the text's drawing gets a pointer to; the call goes below it.
 	constexpr uint32_t depth = 0x10;
-	const Clip rect = Frame(c).local<Clip>(depth);
+	civ3::storage_t<Clip> rect_storage{};
+	const Clip rect = civ3::local_view<Clip>(rect_storage);
 	rect.left() = 0xf7;
 	rect.top() = 0x15;
 	rect.right() = 0x309;
@@ -928,9 +930,11 @@ void domestic_advisor_draw_cities(rc::Cpu& c, Form self) {
 	// The line's text (a local of the original's that draws get pointers to) and what the city builds, which
 	// the turns' function gets a pointer to, where the original's frame has them; those calls go below them.
 	constexpr uint32_t depth = 0x110;
-	const Frame frame(c);
-	const auto line = frame.local<char[0x104]>(0x108);
-	const CityOrder order = frame.local<CityOrder>(0x110);
+
+	civ3::storage_t<char[0x104]> line_storage{};
+	const auto line = civ3::local_view<char[0x104]>(line_storage);
+	civ3::storage_t<CityOrder> order_storage{};
+	const CityOrder order = civ3::local_view<CityOrder>(order_storage);
 	const auto put_line = [&](const std::string& s) { civ3::bytes_of(line).copy(s.c_str(), s.size() + 1); };
 	const auto line_at = [&](const std::string& s, DrawingFont f, int32_t x, int32_t y) {
 		put_line(s);
@@ -1487,7 +1491,8 @@ int32_t player_total_costs(rc::Cpu& c, Player player_address) {
 	if (owner.city_count()) {
 		// Unit support writes the per-unit cost through the caller's local.
 		constexpr uint32_t depth = 4;
-		const auto support = Frame(c).local<int32_t>(depth);
+		civ3::storage_t<int32_t> support_storage{};
+		const auto support = civ3::local_view<int32_t>(support_storage);
 		direct_at<players::unit_support>(c, depth, owner.id().get(), government, support.ptr(), gaddr<int32_t>(nullptr));
 		const uint32_t each = static_cast<uint32_t>(support.get());
 		const auto over = [&] {

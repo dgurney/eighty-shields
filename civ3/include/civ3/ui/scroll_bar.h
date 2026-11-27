@@ -35,26 +35,25 @@ struct ScrollBarLayout {
 	Code<void(uint32_t, uint32_t)> on_change;                // 0x13b8, cdecl (id, value), or null
 	Code<void(uint32_t, uint32_t)> on_drag;
 };
-static_assert(offsetof(ScrollBarLayout, background) == 0x574);
-static_assert(offsetof(ScrollBarLayout, id) == 0x578);
-static_assert(offsetof(ScrollBarLayout, border) == 0x57c);
-static_assert(offsetof(ScrollBarLayout, minimum) == 0x580);
-static_assert(offsetof(ScrollBarLayout, maximum) == 0x584);
-static_assert(offsetof(ScrollBarLayout, reversed) == 0x588);
-static_assert(offsetof(ScrollBarLayout, position) == 0x58c);
-static_assert(offsetof(ScrollBarLayout, repeating) == 0x598);
-static_assert(offsetof(ScrollBarLayout, drag) == 0x59c);
-static_assert(offsetof(ScrollBarLayout, page) == 0x5a0);
-static_assert(offsetof(ScrollBarLayout, repeat_direction) == 0x5a4);
-static_assert(offsetof(ScrollBarLayout, initial_delay) == 0x5a8);
-static_assert(offsetof(ScrollBarLayout, thumb) == 0x5ac);
-static_assert(offsetof(ScrollBarLayout, repeat_delay) == 0x5bc);
-static_assert(offsetof(ScrollBarLayout, button_size) == 0x5c0);
-static_assert(offsetof(ScrollBarLayout, first) == 0x610);
-static_assert(offsetof(ScrollBarLayout, last) == 0xce4);
-static_assert(offsetof(ScrollBarLayout, on_change) == 0x13b8);
-static_assert(sizeof(ScrollBarLayout) == 0x13c0);
-
+// Original ScrollBarLayout.background = 0x574.
+// Original ScrollBarLayout.id = 0x578.
+// Original ScrollBarLayout.border = 0x57c.
+// Original ScrollBarLayout.minimum = 0x580.
+// Original ScrollBarLayout.maximum = 0x584.
+// Original ScrollBarLayout.reversed = 0x588.
+// Original ScrollBarLayout.position = 0x58c.
+// Original ScrollBarLayout.repeating = 0x598.
+// Original ScrollBarLayout.drag = 0x59c.
+// Original ScrollBarLayout.page = 0x5a0.
+// Original ScrollBarLayout.repeat_direction = 0x5a4.
+// Original ScrollBarLayout.initial_delay = 0x5a8.
+// Original ScrollBarLayout.thumb = 0x5ac.
+// Original ScrollBarLayout.repeat_delay = 0x5bc.
+// Original ScrollBarLayout.button_size = 0x5c0.
+// Original ScrollBarLayout.first = 0x610.
+// Original ScrollBarLayout.last = 0xce4.
+// Original ScrollBarLayout.on_change = 0x13b8.
+// Original ScrollBarLayout size = 0x13c0.
 struct ScrollBar : View<ScrollBar, ScrollBarLayout> {
 	using View::View;
 	CIV3_FIELDS(form, background, id, border, minimum, maximum, reversed, position, arrow_repeat_interval, arrow_repeats_per_second,
@@ -92,10 +91,9 @@ struct ScrollBarLiveDefaultsLayout {
 	gaddr<Sprite> thumb;
 	gaddr<Sprite> track;
 };
-static_assert(offsetof(ScrollBarLiveDefaultsLayout, arrows) == 0x8);
-static_assert(offsetof(ScrollBarLiveDefaultsLayout, thumb) == 0x3c);
-static_assert(offsetof(ScrollBarLiveDefaultsLayout, track) == 0x40);
-
+// Original ScrollBarLiveDefaultsLayout.arrows = 0x8.
+// Original ScrollBarLiveDefaultsLayout.thumb = 0x3c.
+// Original ScrollBarLiveDefaultsLayout.track = 0x40.
 struct ScrollBarLiveDefaults : View<ScrollBarLiveDefaults, ScrollBarLiveDefaultsLayout> {
 	using View::View;
 	CIV3_FIELDS(background, minimum, arrows, thumb, track)

@@ -86,7 +86,7 @@ uint32_t make(rc::Cpu& c, Sprite s, civ3::gaddr<const uint8_t> from, uint32_t wi
 
 // The constructor (0x10007e80): of `holder`'s, with no pixels and the key
 // colour index 0xff.
-Sprite jgl::sprite::construct(rc::Cpu& c, Sprite self, civ3::gaddr<uint32_t> holder) {
+Sprite jgl::sprite::construct(rc::Cpu& c, Sprite self, civ3::gaddr<civ3::gaddr<struct Sprite>> holder) {
 	const Sprite s = self;
 	civ3::direct<jgl::object::construct>(c, s.as<Object>());
 	s.holder().set(holder);
@@ -102,7 +102,7 @@ Sprite jgl::sprite::construct(rc::Cpu& c, Sprite self, civ3::gaddr<uint32_t> hol
 	s.pitch() = 0;
 	s.width() = 0;
 	s.height() = 0;
-	platform::sync::initialize(c, civ3::to_platform(s.lock().ptr()));
+	platform::sync::initialize(civ3::Bytes(c, s.lock().ptr()).host());
 	return s;
 }
 
@@ -114,7 +114,7 @@ void jgl::sprite::destruct(rc::Cpu& c, Sprite self) {
 	const Sprite s = self;
 	s.vtable() = JGL_VTABLE(sprite_vtable);
 	if (s.holder()) *s.holder() = 0;
-	platform::sync::destroy(c, civ3::to_platform(s.lock().ptr()));
+	platform::sync::destroy(civ3::Bytes(c, s.lock().ptr()).host());
 	civ3::direct<jgl::sprite::free_pixels>(c, s);
 	civ3::direct<jgl::object::destruct>(c, s.as<Object>());
 }

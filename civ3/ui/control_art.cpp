@@ -85,8 +85,9 @@ void popup_load_art(rc::Cpu& c) {
 	// The pictures' surface and the style's background picture, where the
 	// original's frame has them; the calls go below them.
 	constexpr uint32_t depth = 0x308;
-	const Art art(c, depth, 0x2c4);
-	const Sprite picture = Frame(c).local<Sprite>(0x2f0);
+	const Art art(c, depth);
+	civ3::storage_t<Sprite> picture_storage{};
+	const Sprite picture = civ3::local_view<Sprite>(picture_storage);
 	// The three styles of the controls' frames, side by side: each one's
 	// eight pieces, its centre made its background surface (none where its
 	// first pixel is 0xff, the transparent colour) with the pieces'
@@ -161,7 +162,7 @@ void popup_load_art(rc::Cpu& c) {
 
 void controls_load_art(rc::Cpu& c) {
 	constexpr uint32_t depth = 0x2e4;
-	const Art art(c, depth, 0x2c4);
+	const Art art(c, depth);
 	// The city screen's icons of an airport and a harbour, and of barracks.
 	load(art, ::source_literals::str_air_and_harbour.ptr(), loaded_air_and_harbour(c), [&] {
 		cut(art, art_assets::airport_icon(c), 1, 1, 0x19, 0x11);
@@ -221,7 +222,7 @@ void controls_load_art(rc::Cpu& c) {
 
 void cursors_load_art(rc::Cpu& c) {
 	constexpr uint32_t depth = 0x2e4;
-	const Art art(c, depth, 0x2c4);
+	const Art art(c, depth);
 	// The cursors, side by side, each with its hot spot marked (colour
 	// 0xfb) on the row above it and on the column left of it (the last
 	// mark of each, else 0); then the units' ovals and the mark of a tile
@@ -257,7 +258,8 @@ void popup_paint_background(rc::Cpu& c, Window window, gaddr<const char> text, S
 	if (!text) return;
 	// The original passes the bounds along from its frame.
 	constexpr uint32_t depth = 0x20;
-	const UiRect bounds = Frame(c).local<UiRect>(0x10);
+	civ3::storage_t<UiRect> bounds_storage{};
+	const UiRect bounds = civ3::local_view<UiRect>(bounds_storage);
 	const auto jgl = [&] { return JglSurface(c, surface.jgl_surface()); };
 	if (jgl()) jgl().as<engine::WindowSurface>().get_bounds_at(c, depth, bounds);
 	direct_at<engine::surface_set_style0>(c, depth, surface, u32(window.title_colors()[0]), u32(window.title_colors()[1]),

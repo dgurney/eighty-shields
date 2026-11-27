@@ -209,9 +209,11 @@ void espionage_screen_setup(rc::Cpu& c, EspionageState self, int32_t row) {
 	// The surface and the screen's rectangle, where the original's frame has
 	// them; the calls go below it.
 	constexpr uint32_t depth = 0x2f0;
-	const Frame frame(c);
-	const Surface surface = frame.local<Surface>(0x2c4);
-	const UiRect rect = frame.local<UiRect>(0x2d4);
+
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	self.open() = 1;
 	self.cursor_set() = 0;
@@ -709,7 +711,8 @@ void espionage_screen_on_left(rc::Cpu& c, EspionageState self, int32_t x, int32_
 	// The mission's choice, where the original's frame has it; the calls go
 	// below it.
 	constexpr uint32_t depth = 0x18;
-	const EspionageChoice choice = Frame(c).local<EspionageChoice>(8);
+	civ3::storage_t<EspionageChoice> choice_storage{};
+	const EspionageChoice choice = civ3::local_view<EspionageChoice>(choice_storage);
 	const auto civ_selected = [&] { return self.civs()[u32(self.selected().get())].get(); };
 	const uint32_t pixel = civ3::direct_at<civ3::engine::surface_get_pixel>(c, depth,
 		self.hit_surface(), u32(x), u32(y));

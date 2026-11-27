@@ -4,7 +4,7 @@
 #include "check.h"
 #include "platform/ini.h"
 #include "platform/vfs.h"
-#include "rc/runtime.h"
+#include "platform/context.h"
 
 #ifdef _WIN32
 #include <random>

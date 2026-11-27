@@ -44,8 +44,6 @@ int32_t shields_toward_order(rc::Cpu& c, City city) {
 	return at_least_0(static_cast<int32_t>(u32(city.shields()) + u32(order_extra_shields(c, city))));
 }
 
-// An order of no known type, which nothing sets, costs what the original's
-// slot holds there: the city's address, which its `push ecx` saved.
 int32_t order_cost(rc::Cpu& c, City city) {
 	const int32_t id = city.order().id();
 	const Player owner = player(c, city.owner());
@@ -53,8 +51,9 @@ int32_t order_cost(rc::Cpu& c, City city) {
 	case City::nothing: return 0;
 	case City::improvement: return direct<players::improvement_cost>(c, owner, id, false);
 	case City::unit: return direct<players::unit_cost>(c, owner, id, false);
-	// The original leaves the city in eax.
-	default: return static_cast<int32_t>(civ3::pointer_bits(city, ~0u));
+	// An unchecked save may supply an unknown order kind (city_read, 0x004bbed0).
+	// The original returns the city address as a cost on this path.
+	default: return 0;
 	}
 }
 

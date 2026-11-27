@@ -48,13 +48,12 @@ void reset_fields(rc::Cpu& c, RadioList self) {
 
 // Both attach paths OR 0x100000 into their own fourth argument's slot
 // (0x0061c965 and 0x0061e011), then pass the resulting flags to window_create.
-uint32_t make_window(rc::Cpu& c, ListBoxBase part, Form form, Window parent, int32_t x, int32_t y) {
-	const Local<uint32_t> flags = Frame(c).arg<uint32_t>(3);
+uint32_t make_window(rc::Cpu& c, ListBoxBase part, Form form, Window parent, int32_t x, int32_t y, uint32_t flags) {
 	part.x() = x;
 	part.y() = y;
-	if (!(parent.flags() & 0x1000)) flags.set(flags.get() | 0x100000);
+	if (!(parent.flags() & 0x1000)) flags |= 0x100000;
 	return direct<engine::window_create>(c, form, x, y, part.window_width(), part.window_height(),
-	                                     gaddr<const char>(nullptr), flags.get(), parent, Window::none(c), engine::WindowFrameMetrics::none(c));
+	                                     gaddr<const char>(nullptr), flags, parent, Window::none(c), engine::WindowFrameMetrics::none(c));
 }
 
 } // namespace
@@ -81,18 +80,18 @@ uint32_t radio_list_reset(rc::Cpu& c, RadioList self) {
 
 // The list part's attach (slot 4; 0x0061c910): measure the rows, then
 // create the window. Return 3 without a parent or pass through either error.
-uint32_t radio_list_attach(rc::Cpu& c, ListBoxBase part, Window parent, int32_t x, int32_t y, uint32_t) {
+uint32_t radio_list_attach(rc::Cpu& c, ListBoxBase part, Window parent, int32_t x, int32_t y, uint32_t flags) {
 	if (!parent) return 3;
 	const RadioList self = RadioList::from_part(part);
 	if (const uint32_t error = direct<radio_list_measure>(c, self)) return error;
-	return make_window(c, self.base(), self.window(), parent, x, y);
+	return make_window(c, self.base(), self.window(), parent, x, y, flags);
 }
 
-uint32_t check_box_attach(rc::Cpu& c, ListBoxBase part, Window parent, int32_t x, int32_t y, uint32_t) {
+uint32_t check_box_attach(rc::Cpu& c, ListBoxBase part, Window parent, int32_t x, int32_t y, uint32_t flags) {
 	if (!parent) return 3;
 	const CheckBox self = CheckBox::from_part(part);
 	direct<check_box_measure>(c, self);
-	if (const uint32_t error = make_window(c, self.base(), self.window(), parent, x, y)) return error;
+	if (const uint32_t error = make_window(c, self.base(), self.window(), parent, x, y, flags)) return error;
 	const ListBoxBase base = self.base();
 	const Surface surface = self.window().surface();
 	const auto set_style = [&]<auto SetStyle>(uint32_t index) {

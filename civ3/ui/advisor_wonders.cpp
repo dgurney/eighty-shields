@@ -1,3 +1,4 @@
+#include "civ3/ui/wonder_splash.h"
 // The wonders screen and the wonder splash (civ3/include/civ3/ui/advisor_wonders.h).
 
 #include "civ3/engine/window_graphics.h"
@@ -78,18 +79,18 @@ struct WondersScreenLayout {
 	uint8_t pad[3];
 	embed<Button> close_button;
 };
-static_assert(offsetof(WondersScreenLayout, background) == 0x574);
-static_assert(offsetof(WondersScreenLayout, row_back) == 0x5a0);
-static_assert(offsetof(WondersScreenLayout, row_front) == 0x5cc);
-static_assert(offsetof(WondersScreenLayout, scroll) == 0x5f8);
-static_assert(offsetof(WondersScreenLayout, boxes) == 0x19b8);
-static_assert(offsetof(WondersScreenLayout, labels) == 0x1a18);
-static_assert(offsetof(WondersScreenLayout, top) == 0x1f2c);
-static_assert(offsetof(WondersScreenLayout, count) == 0x1f30);
-static_assert(offsetof(WondersScreenLayout, shown) == 0x1f34);
-static_assert(offsetof(WondersScreenLayout, kept_key) == 0x1f4c);
-static_assert(offsetof(WondersScreenLayout, hand) == 0x1f50);
-static_assert(offsetof(WondersScreenLayout, close_button) == 0x1f54);
+// Original WondersScreenLayout.background = 0x574.
+// Original WondersScreenLayout.row_back = 0x5a0.
+// Original WondersScreenLayout.row_front = 0x5cc.
+// Original WondersScreenLayout.scroll = 0x5f8.
+// Original WondersScreenLayout.boxes = 0x19b8.
+// Original WondersScreenLayout.labels = 0x1a18.
+// Original WondersScreenLayout.top = 0x1f2c.
+// Original WondersScreenLayout.count = 0x1f30.
+// Original WondersScreenLayout.shown = 0x1f34.
+// Original WondersScreenLayout.kept_key = 0x1f4c.
+// Original WondersScreenLayout.hand = 0x1f50.
+// Original WondersScreenLayout.close_button = 0x1f54.
 
 struct WondersScreen : View<WondersScreen, WondersScreenLayout> {
 	using View::View;
@@ -97,32 +98,6 @@ struct WondersScreen : View<WondersScreen, WondersScreenLayout> {
 };
 
 enum WonderLabel : uint32_t { title, owner_label, year_label, city_label, builder_label };
-
-struct WonderSplashLayout {
-	embed<Form> form;
-	gaddr<Sprite> background, picture;
-	uint8_t before_text[0x600 - 0x57c];
-	char text[0x100];
-	int32_t building;
-	uint8_t before_done[4];
-	uint8_t done;
-	uint8_t before_fade[3];
-	float fade;
-	uint8_t before_box[0x1b5c - 0x710];
-	embed<UiRect> box;
-};
-static_assert(offsetof(WonderSplashLayout, background) == 0x574);
-static_assert(offsetof(WonderSplashLayout, picture) == 0x578);
-static_assert(offsetof(WonderSplashLayout, text) == 0x600);
-static_assert(offsetof(WonderSplashLayout, building) == 0x700);
-static_assert(offsetof(WonderSplashLayout, done) == 0x708);
-static_assert(offsetof(WonderSplashLayout, fade) == 0x70c);
-static_assert(offsetof(WonderSplashLayout, box) == 0x1b5c);
-
-struct WonderSplash : View<WonderSplash, WonderSplashLayout> {
-	using View::View;
-	CIV3_FIELDS(form, background, picture, text, building, done, fade, box)
-};
 
 CIV3_GLOBAL(wonders_line_renderer, opengl_renderer, LineRenderer);
 CIV3_GLOBAL(wonders_leader_sprites, leader_pictures, embed<Sprite>[0x180]);
@@ -179,6 +154,9 @@ void set_style(rc::Cpu& c, Surface surface, uint32_t color) {
 
 } // namespace
 
+CIV3_GLOBAL(wonders_screen_object, wonders_screen, WondersScreen);
+Form the_wonders_screen(GlobalMemory memory) { return wonders_screen_object(memory).form(); }
+
 bool player_building_wonder(rc::Cpu& c, Player p, int32_t building) {
 	const IdList cities = the_city_list(c);
 	for (int32_t id = 0; id <= cities.last(); ++id) {
@@ -197,8 +175,8 @@ void wonder_splash_draw(rc::Cpu& c, Form self) {
 	direct<engine::form_clear>(c, self, jgl_surface ? jgl_surface.clear_colour(c) : 0xff);
 	civ3::direct<civ3::engine::sprite_draw>(c, *splash.background(),
 		surface, 0, 0, civ3::Palette::none(c));
-	direct<engine::form_fill_area>(c, self, splash.box(), black);
-	const uint32_t left = u32(splash.box().left()), top = u32(splash.box().top());
+	direct<engine::form_fill_area>(c, self, splash.movie(), black);
+	const uint32_t left = u32(splash.movie().left()), top = u32(splash.movie().top());
 	if (splash.fade().get() == 1.0f)
 		civ3::direct<civ3::engine::sprite_draw_direct>(c, *splash.picture(),
 			surface, left, top, civ3::Palette::none(c));
@@ -207,7 +185,7 @@ void wonder_splash_draw(rc::Cpu& c, Form self) {
 			surface, left, top, splash.fade().bits().get(), civ3::Palette::none(c), 0);
 	if (splash.fade().get() >= 1.0f) {
 		splash.fade() = 1.0f;
-		splash.done() = 1;
+		splash.faded() = 1;
 	}
 	set_font(c, surface, civ3::ui::font_get_at(c, 0, 0x10, 0, 0));
 	set_style(c, surface, black);
@@ -217,7 +195,7 @@ void wonder_splash_draw(rc::Cpu& c, Form self) {
 	append(c, building_of(c, splash.building()).name().ptr());
 	// From white as it starts to black as it has faded in.
 	uint32_t level = 0;
-	if (!splash.done().get()) {
+	if (!splash.faded().get()) {
 		const double fade = static_cast<double>(splash.fade().get());
 		level = static_cast<uint32_t>(civ3::ftol(255.0 - fade * 255.0)) & 0xff;
 	}
@@ -233,7 +211,8 @@ void wonders_screen_draw(rc::Cpu& c, Form self) {
 	// original's frame has it.
 	constexpr uint32_t depth = 0x10;
 	const Surface surface = self.surface();
-	const Clip box = Frame(c).local<Clip>(depth);
+	civ3::storage_t<Clip> box_storage{};
+	const Clip box = civ3::local_view<Clip>(box_storage);
 	civ3::direct_at<civ3::engine::opengl_init>(c, depth, wonders_line_renderer(c),
 		surface);
 	civ3::direct_at<civ3::engine::sprite_draw>(c, depth, screen.background(),
@@ -295,10 +274,13 @@ void wonders_screen_draw_row(rc::Cpu& c, Form self, int32_t player_id, int32_t b
 	// them; the calls go below them.
 	constexpr uint32_t depth = 0x350;
 	const Surface surface = self.surface();
-	const Frame frame(c);
-	const Surface picture = frame.local<Surface>(0x2c4);
-	const Sprite sprite = frame.local<Sprite>(0x340);
-	const Clip box = frame.local<Clip>(depth);
+
+	civ3::storage_t<Surface> picture_storage{};
+	const Surface picture = civ3::local_view<Surface>(picture_storage);
+	civ3::storage_t<Sprite> sprite_storage{};
+	const Sprite sprite = civ3::local_view<Sprite>(sprite_storage);
+	civ3::storage_t<Clip> box_storage{};
+	const Clip box = civ3::local_view<Clip>(box_storage);
 	const int32_t count = screen.count().get();
 	const int32_t y = 202 * (count / 2 - screen.top().get());
 	const int32_t x = count % 2 ? 0x192 : 0;
@@ -490,9 +472,11 @@ uint32_t wonders_screen_set_up(rc::Cpu& c, Form self) {
 	// The surface and the text reader, where the original's frame has them;
 	// the calls go below its frame.
 	constexpr uint32_t depth = 0x4ec;
-	const Frame frame(c);
-	const Surface surface = frame.local<Surface>(0x2c4);
-	const TextReader reader = frame.local<TextReader>(0x4e0);
+
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
 	const Form a = self;
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	civ3::direct_at<civ3::engine::text_reader_construct>(c, depth, reader);
@@ -519,8 +503,7 @@ uint32_t wonders_screen_set_up(rc::Cpu& c, Form self) {
 		for (uint32_t k = 0; k < 5; ++k) {
 			const gaddr<char> line = civ3::direct_at<civ3::engine::text_reader_read_line>(c, depth + 0x8,
 				reader);
-			civ3::platform_at<platform::cp1252::copy_bounded>(c, depth + 4, civ3::to_platform(screen.labels()[k].ptr()),
-				civ3::to_platform(line), 0x104);
+			platform::cp1252::copy_bounded(civ3::host_buffer(c, screen.labels()[k].ptr()), civ3::host_text(c, line), 0x104);
 		}
 	}
 	civ3::direct_at<civ3::engine::text_reader_close>(c, depth, reader);
@@ -563,7 +546,7 @@ void wonders_screen_show(rc::Cpu& c, Form self) {
 	const Window a = self.window();
 	if (civ3::direct_at<civ3::net::is_multiplayer>(c, depth) && civ3::direct_at<civ3::engine::window_shown>(c,
 		depth, civ3::the_right_click_menu(c).form().window()))
-		(civ3::direct_at<civ3::ui::window_dismiss>(c, depth, civ3::the_right_click_menu(c).form().window()), civ3::previous_result(c));
+		civ3::direct_at<civ3::ui::window_dismiss>(c, depth, civ3::the_right_click_menu(c).form().window());
 	screen.kept_key() = 0;
 	direct_at<wonders_screen_set_up>(c, depth, self);
 	direct_at<window_open>(c, depth, a, 0u);

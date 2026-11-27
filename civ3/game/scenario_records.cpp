@@ -117,13 +117,14 @@ int32_t record(Cpu& c, Scenario s, uint32_t tag, int32_t index, gaddr<gaddr<void
 // records copied into it and the old array destroyed and deleted, then
 // `from` copied last.
 void add_start_location(Cpu& c, Scenario s, gaddr<biq::StartLocation> from) {
+	constexpr uint32_t header = std::max(alignof(biq::StartLocationLayout), sizeof(uint32_t));
 	constexpr uint32_t size = sizeof(biq::StartLocationLayout);
 	const int32_t n = s.start_location_count() + 1;
 	// The array follows its count, the dword its block begins with.
 	gaddr<uint8_t> array = nullptr;
-	if (const gaddr<void> block = direct<crt::operator_new>(c, u32(n) * size + 4)) {
+	if (const gaddr<void> block = direct<crt::operator_new>(c, u32(n) * size + header)) {
 		Bytes(c, block).at<int32_t>(0) = n;
-		array = block.as<uint8_t>() + 4;
+		array = block.as<uint8_t>() + header;
 		direct<crt::eh_vector_constructor_iterator>(c, array, size, n, code_of<&game::biq_start_location_construct>(),
 		                                            code_of<&engine::biq_record_destruct>().as<void(gaddr<void>), Convention::thiscall>());
 	}
@@ -131,7 +132,7 @@ void add_start_location(Cpu& c, Scenario s, gaddr<biq::StartLocation> from) {
 		for (uint32_t b = 0; b < size; b += 4)
 			(Bytes(c, array) + u32(i) * size).at<uint32_t>(b) = civ3::bytes_of(s.start_locations()[u32(i)]).at<uint32_t>(b).get();
 	if (const gaddr<biq::StartLocation> old = s.start_locations().get()) {
-		const gaddr<uint8_t> old_block = old.as<uint8_t>() - 4;
+		const gaddr<uint8_t> old_block = old.as<uint8_t>() - header;
 		direct<crt::eh_vector_destructor_iterator>(c, old, size, Bytes(c, old_block).at<int32_t>(0).get(),
 		                                           code_of<&engine::biq_record_destruct>().as<void(gaddr<void>), Convention::thiscall>());
 		direct<crt::operator_delete>(c, old_block);

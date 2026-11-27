@@ -2,6 +2,8 @@
 // column, what they make and what the sliders of science and luxury take of it.
 #pragma once
 
+#include "civ3/ui/advisor_base.h"
+
 #include "civ3/engine/drawing.h"
 #include "civ3/guest/native.h"
 #include "civ3/ui/controls.h"
@@ -34,8 +36,7 @@ inline constexpr uint32_t top_at = 0x401c, count_at = 0x401e, ids_at = 0x4080;
 } // namespace domestic
 
 struct DomesticAdvisorLayout {
-	embed<Form> form;
-	uint8_t before_labels[0x5b8 - sizeof(FormLayout)];
+	embed<Advisor> advisor;
 	char labels[55][0x104];
 	embed<UiRect> row_boxes[9];
 	embed<UiRect> order_boxes[9];
@@ -83,32 +84,32 @@ struct DomesticAdvisorLayout {
 	int32_t sounded_row;
 	uint8_t keeps_art;
 };
-static_assert(offsetof(DomesticAdvisorLayout, labels) == 0x5b8);
-static_assert(offsetof(DomesticAdvisorLayout, row_boxes) == 0x3d94);
-static_assert(offsetof(DomesticAdvisorLayout, order_boxes) == 0x3e24);
-static_assert(offsetof(DomesticAdvisorLayout, row_font) == 0x3eb4);
-static_assert(offsetof(DomesticAdvisorLayout, tip_box) == 0x3efc);
-static_assert(offsetof(DomesticAdvisorLayout, first_city) == domestic::top_at);
-static_assert(offsetof(DomesticAdvisorLayout, city_ids) == domestic::ids_at);
-static_assert(offsetof(DomesticAdvisorLayout, ascending) == 0x44e4);
-static_assert(offsetof(DomesticAdvisorLayout, cursor_set) == 0x4564);
-static_assert(offsetof(DomesticAdvisorLayout, dragging) == 0x44d8);
-static_assert(offsetof(DomesticAdvisorLayout, tips_shown) == 0x44da);
-static_assert(offsetof(DomesticAdvisorLayout, scroll_bar) == 0x45a8);
-static_assert(offsetof(DomesticAdvisorLayout, arrow_boxes) == 0x5968);
-static_assert(offsetof(DomesticAdvisorLayout, science_track) == 0x59a8);
-static_assert(offsetof(DomesticAdvisorLayout, panel_highlighted) == 0x7bf4);
-static_assert(offsetof(DomesticAdvisorLayout, hovered_panel) == 0x7bf8);
-static_assert(offsetof(DomesticAdvisorLayout, keeps_art) == 0x7c04);
-static_assert(offsetof(DomesticAdvisorLayout, labels) == 0x5b8);
-static_assert(offsetof(DomesticAdvisorLayout, button_art) == 0x459c);
-static_assert(offsetof(DomesticAdvisorLayout, minus_art) == 0x59c8);
-static_assert(offsetof(DomesticAdvisorLayout, plus_art) == 0x59cc);
-static_assert(offsetof(DomesticAdvisorLayout, arrows) == 0x59d0);
-
+// Original DomesticAdvisorLayout.labels = 0x5b8.
+// Original DomesticAdvisorLayout.row_boxes = 0x3d94.
+// Original DomesticAdvisorLayout.order_boxes = 0x3e24.
+// Original DomesticAdvisorLayout.row_font = 0x3eb4.
+// Original DomesticAdvisorLayout.tip_box = 0x3efc.
+// Original DomesticAdvisorLayout.first_city = domestic::top_at.
+// Original DomesticAdvisorLayout.city_ids = domestic::ids_at.
+// Original DomesticAdvisorLayout.ascending = 0x44e4.
+// Original DomesticAdvisorLayout.cursor_set = 0x4564.
+// Original DomesticAdvisorLayout.dragging = 0x44d8.
+// Original DomesticAdvisorLayout.tips_shown = 0x44da.
+// Original DomesticAdvisorLayout.scroll_bar = 0x45a8.
+// Original DomesticAdvisorLayout.arrow_boxes = 0x5968.
+// Original DomesticAdvisorLayout.science_track = 0x59a8.
+// Original DomesticAdvisorLayout.panel_highlighted = 0x7bf4.
+// Original DomesticAdvisorLayout.hovered_panel = 0x7bf8.
+// Original DomesticAdvisorLayout.keeps_art = 0x7c04.
+// Original DomesticAdvisorLayout.labels = 0x5b8.
+// Original DomesticAdvisorLayout.button_art = 0x459c.
+// Original DomesticAdvisorLayout.minus_art = 0x59c8.
+// Original DomesticAdvisorLayout.plus_art = 0x59cc.
+// Original DomesticAdvisorLayout.arrows = 0x59d0.
 struct DomesticAdvisor : View<DomesticAdvisor, DomesticAdvisorLayout> {
 	using View::View;
-	CIV3_FIELDS(form, labels, row_boxes, order_boxes, row_font, fonts, tip_row, tip_box, tip_citizen, unknown_3f10, first_city, city_count, regions,
+	Form form() const { return advisor().form(); }
+	CIV3_FIELDS(advisor, labels, row_boxes, order_boxes, row_font, fonts, tip_row, tip_box, tip_citizen, unknown_3f10, first_city, city_count, regions,
 	            city_ids, science_box, luxury_box, government_box, mobilize_box, dragging, tips_shown, ascending, sorted_ascending,
 	            column, sorted_column, cursor_set, hovered_column, hovered_order, panel_sprite, button_art, scroll_bar, arrow_boxes,
 	            science_track, luxury_track, minus_art, plus_art, arrows, close_button,

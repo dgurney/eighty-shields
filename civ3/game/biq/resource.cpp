@@ -47,8 +47,8 @@ civ3::gaddr<int32_t> civ3::biq::resource::construct(rc::Cpu&, Resource r) {
 // allocation fails). The count is set whatever happens. Returns what the
 // original leaves in eax: the last constructor's, or what the allocation or
 // the free left.
-uint32_t civ3::biq::resources_resize(rc::Cpu& c, Scenario s, int32_t count) {
-	return civ3::biq::resize_records<resource::construct>(c, s.resources(), s.resource_count(), count);
+void civ3::biq::resources_resize(rc::Cpu& c, Scenario s, int32_t count) {
+	civ3::biq::resize_records<resource::construct>(c, s.resources(), s.resource_count(), count);
 }
 
 CIV3_ADAPTER(resources_resize, civ3::biq::resources_resize);

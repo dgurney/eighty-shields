@@ -6,12 +6,14 @@
 
 namespace civ3 {
 struct Animator;
+class SavedFields;
 }
 
 namespace civ3::ui {
 
 void main_gui_destruct(rc::Cpu& c, MainGui self);
 void animator_destruct(rc::Cpu& c, Animator self);
+void console_fields(DataIO io, const SavedFields& fields);
 void main_screen_destruct(rc::Cpu& c, MainScreen self);
 MainScreen main_screen_construct(rc::Cpu& c, MainScreen self);
 

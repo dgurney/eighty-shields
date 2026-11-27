@@ -42,13 +42,12 @@ uint32_t civ3::engine::sound_stream_set_external_position(rc::Cpu& c, civ3::Soun
 	return 0;
 }
 CIV3_ADAPTER(sound_stream_set_external_position, civ3::engine::sound_stream_set_external_position);
-uint32_t civ3::engine::sound_input_device_shutdown(rc::Cpu& c, const civ3::SoundDevice device) {
-	const civ3::SoundDevice inner = *device.inner();
-	if (inner) {
-		inner.shutdown_device(c);
-		const auto destroy = civ3::sound_ordinal<uint32_t()>(c, 10);
-		if (destroy) destroy(c);
-		device.inner() = nullptr;
+uint32_t civ3::engine::sound_input_device_shutdown(rc::Cpu&, const civ3::SoundDevice device) {
+	namespace snd = platform::host::snd;
+	if (device.device().get() != snd::Device::none) {
+		snd::shutdown_device(device.device().get());
+		snd::delete_device(device.device().get());
+		device.device() = snd::Device::none;
 	}
 	return 0;
 }

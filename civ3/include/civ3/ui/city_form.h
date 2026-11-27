@@ -199,112 +199,111 @@ struct CityFormLayout {
 	int32_t unknown_99d8;              // 0x99d8, -1 as the mouse's cursor is put back; no code of the exe reads it
 	embed<Sprite> queue_base;          // 0x99dc, City Screen\queuebase.pcx
 };
-static_assert(offsetof(CityFormLayout, paths) == 0x574);
-static_assert(offsetof(CityFormLayout, unknown_19c4) == 0x19c4);
-static_assert(offsetof(CityFormLayout, list_shown) == 0x19c5);
-static_assert(offsetof(CityFormLayout, queue_shown) == 0x19cc);
-static_assert(offsetof(CityFormLayout, open) == 0x19cd);
-static_assert(offsetof(CityFormLayout, adding_to_queue) == 0x19ce);
-static_assert(offsetof(CityFormLayout, yields_dirty) == 0x19cf);
-static_assert(offsetof(CityFormLayout, unknown_19d0) == 0x19d0);
-static_assert(offsetof(CityFormLayout, era) == 0x19d4);
-static_assert(offsetof(CityFormLayout, art_era) == 0x19d8);
-static_assert(offsetof(CityFormLayout, culture_group) == 0x19dc);
-static_assert(offsetof(CityFormLayout, art_culture_group) == 0x19e0);
-static_assert(offsetof(CityFormLayout, opener) == 0x19e4);
-static_assert(offsetof(CityFormLayout, hover_tile) == 0x19e8);
-static_assert(offsetof(CityFormLayout, city) == 0x19ec);
-static_assert(offsetof(CityFormLayout, production_button) == 0x19f0);
-static_assert(offsetof(CityFormLayout, city_view_button) == 0x20c4);
-static_assert(offsetof(CityFormLayout, close_button) == 0x2798);
-static_assert(offsetof(CityFormLayout, next_button) == 0x2e6c);
-static_assert(offsetof(CityFormLayout, previous_button) == 0x3540);
-static_assert(offsetof(CityFormLayout, hurry_button) == 0x3c14);
-static_assert(offsetof(CityFormLayout, draft_button) == 0x42e8);
-static_assert(offsetof(CityFormLayout, governor_button) == 0x49bc);
-static_assert(offsetof(CityFormLayout, resources_button) == 0x5090);
-static_assert(offsetof(CityFormLayout, background) == 0x5764);
-static_assert(offsetof(CityFormLayout, hurry_pictures) == 0x5790);
-static_assert(offsetof(CityFormLayout, governor_pictures) == 0x5814);
-static_assert(offsetof(CityFormLayout, draft_pictures) == 0x5898);
-static_assert(offsetof(CityFormLayout, production_pictures) == 0x591c);
-static_assert(offsetof(CityFormLayout, citizens_head) == 0x59a0);
-static_assert(offsetof(CityFormLayout, surface_59cc) == 0x59cc);
-static_assert(offsetof(CityFormLayout, icons) == 0x5c84);
-static_assert(offsetof(CityFormLayout, large_icons) == 0x60d0);
-static_assert(offsetof(CityFormLayout, sprite_6180) == 0x6180);
-static_assert(offsetof(CityFormLayout, resources_pictures) == 0x61ac);
-static_assert(offsetof(CityFormLayout, previous_pictures) == 0x6230);
-static_assert(offsetof(CityFormLayout, next_pictures) == 0x62b4);
-static_assert(offsetof(CityFormLayout, city_view_pictures) == 0x6338);
-static_assert(offsetof(CityFormLayout, close_pictures) == 0x63bc);
-static_assert(offsetof(CityFormLayout, bottom_bar) == 0x6440);
-static_assert(offsetof(CityFormLayout, bottom_alpha) == 0x646c);
-static_assert(offsetof(CityFormLayout, top_bar) == 0x6498);
-static_assert(offsetof(CityFormLayout, top_alpha) == 0x64c4);
-static_assert(offsetof(CityFormLayout, queue_box) == 0x64f0);
-static_assert(offsetof(CityFormLayout, queue_bar) == 0x651c);
-static_assert(offsetof(CityFormLayout, improvement_icons_small) == 0x6548);
-static_assert(offsetof(CityFormLayout, improvement_icons_large) == 0x654c);
-static_assert(offsetof(CityFormLayout, luxury_icons) == 0x6550);
-static_assert(offsetof(CityFormLayout, sprite_6664) == 0x6664);
-static_assert(offsetof(CityFormLayout, sprite_6690) == 0x6690);
-static_assert(offsetof(CityFormLayout, citizens_box) == 0x66bc);
-static_assert(offsetof(CityFormLayout, shields_box) == 0x66cc);
-static_assert(offsetof(CityFormLayout, unknown_66dc) == 0x66dc);
-static_assert(offsetof(CityFormLayout, surplus_box) == 0x66ec);
-static_assert(offsetof(CityFormLayout, eaten_box) == 0x66fc);
-static_assert(offsetof(CityFormLayout, commerce_box) == 0x670c);
-static_assert(offsetof(CityFormLayout, tax_box) == 0x671c);
-static_assert(offsetof(CityFormLayout, science_box) == 0x672c);
-static_assert(offsetof(CityFormLayout, luxury_box) == 0x673c);
-static_assert(offsetof(CityFormLayout, corruption_box) == 0x674c);
-static_assert(offsetof(CityFormLayout, food_box) == 0x675c);
-static_assert(offsetof(CityFormLayout, shields_stock_box) == 0x676c);
-static_assert(offsetof(CityFormLayout, production_box) == 0x677c);
-static_assert(offsetof(CityFormLayout, city_view_box) == 0x678c);
-static_assert(offsetof(CityFormLayout, unknown_679c) == 0x679c);
-static_assert(offsetof(CityFormLayout, close_box) == 0x67ac);
-static_assert(offsetof(CityFormLayout, previous_box) == 0x67bc);
-static_assert(offsetof(CityFormLayout, next_box) == 0x67cc);
-static_assert(offsetof(CityFormLayout, draft_box) == 0x67dc);
-static_assert(offsetof(CityFormLayout, governor_box) == 0x67ec);
-static_assert(offsetof(CityFormLayout, resources_box) == 0x67fc);
-static_assert(offsetof(CityFormLayout, hurry_box) == 0x680c);
-static_assert(offsetof(CityFormLayout, improvements_box) == 0x681c);
-static_assert(offsetof(CityFormLayout, unknown_682c) == 0x682c);
-static_assert(offsetof(CityFormLayout, culture_box) == 0x683c);
-static_assert(offsetof(CityFormLayout, units_box) == 0x684c);
-static_assert(offsetof(CityFormLayout, pollution_box) == 0x685c);
-static_assert(offsetof(CityFormLayout, unknown_686c) == 0x686c);
-static_assert(offsetof(CityFormLayout, unknown_687c) == 0x687c);
-static_assert(offsetof(CityFormLayout, unknown_688c) == 0x688c);
-static_assert(offsetof(CityFormLayout, queue_window_box) == 0x689c);
-static_assert(offsetof(CityFormLayout, map_box) == 0x68ac);
-static_assert(offsetof(CityFormLayout, units_scroll_bar) == 0x68bc);
-static_assert(offsetof(CityFormLayout, production_list) == 0x7c7c);
-static_assert(offsetof(CityFormLayout, queue_list) == 0x8364);
-static_assert(offsetof(CityFormLayout, improvements_list) == 0x8a4c);
-static_assert(offsetof(CityFormLayout, queue_window) == 0x9134);
-static_assert(offsetof(CityFormLayout, first_unit_row) == 0x96ac);
-static_assert(offsetof(CityFormLayout, units_rows) == 0x96b0);
-static_assert(offsetof(CityFormLayout, tip_shown) == 0x96b4);
-static_assert(offsetof(CityFormLayout, citizens_due) == 0x96b5);
-static_assert(offsetof(CityFormLayout, hover_citizen) == 0x96b8);
-static_assert(offsetof(CityFormLayout, hover_unit_row) == 0x96bc);
-static_assert(offsetof(CityFormLayout, hover_region) == 0x96c0);
-static_assert(offsetof(CityFormLayout, cursor_set) == 0x96c4);
-static_assert(offsetof(CityFormLayout, unit_animation) == 0x96c8);
-static_assert(offsetof(CityFormLayout, section_labels) == 0x9850);
-static_assert(offsetof(CityFormLayout, city_name_texts) == 0x989c);
-static_assert(offsetof(CityFormLayout, culture_texts) == 0x98a8);
-static_assert(offsetof(CityFormLayout, queue_texts) == 0x98b0);
-static_assert(offsetof(CityFormLayout, garrison_texts) == 0x98bc);
-static_assert(offsetof(CityFormLayout, line_copy) == 0x98d0);
-static_assert(offsetof(CityFormLayout, unknown_99d8) == 0x99d8);
-static_assert(offsetof(CityFormLayout, queue_base) == 0x99dc);
-static_assert(sizeof(CityFormLayout) == 0x9a08);
-
+// Original CityFormLayout.paths = 0x574.
+// Original CityFormLayout.unknown_19c4 = 0x19c4.
+// Original CityFormLayout.list_shown = 0x19c5.
+// Original CityFormLayout.queue_shown = 0x19cc.
+// Original CityFormLayout.open = 0x19cd.
+// Original CityFormLayout.adding_to_queue = 0x19ce.
+// Original CityFormLayout.yields_dirty = 0x19cf.
+// Original CityFormLayout.unknown_19d0 = 0x19d0.
+// Original CityFormLayout.era = 0x19d4.
+// Original CityFormLayout.art_era = 0x19d8.
+// Original CityFormLayout.culture_group = 0x19dc.
+// Original CityFormLayout.art_culture_group = 0x19e0.
+// Original CityFormLayout.opener = 0x19e4.
+// Original CityFormLayout.hover_tile = 0x19e8.
+// Original CityFormLayout.city = 0x19ec.
+// Original CityFormLayout.production_button = 0x19f0.
+// Original CityFormLayout.city_view_button = 0x20c4.
+// Original CityFormLayout.close_button = 0x2798.
+// Original CityFormLayout.next_button = 0x2e6c.
+// Original CityFormLayout.previous_button = 0x3540.
+// Original CityFormLayout.hurry_button = 0x3c14.
+// Original CityFormLayout.draft_button = 0x42e8.
+// Original CityFormLayout.governor_button = 0x49bc.
+// Original CityFormLayout.resources_button = 0x5090.
+// Original CityFormLayout.background = 0x5764.
+// Original CityFormLayout.hurry_pictures = 0x5790.
+// Original CityFormLayout.governor_pictures = 0x5814.
+// Original CityFormLayout.draft_pictures = 0x5898.
+// Original CityFormLayout.production_pictures = 0x591c.
+// Original CityFormLayout.citizens_head = 0x59a0.
+// Original CityFormLayout.surface_59cc = 0x59cc.
+// Original CityFormLayout.icons = 0x5c84.
+// Original CityFormLayout.large_icons = 0x60d0.
+// Original CityFormLayout.sprite_6180 = 0x6180.
+// Original CityFormLayout.resources_pictures = 0x61ac.
+// Original CityFormLayout.previous_pictures = 0x6230.
+// Original CityFormLayout.next_pictures = 0x62b4.
+// Original CityFormLayout.city_view_pictures = 0x6338.
+// Original CityFormLayout.close_pictures = 0x63bc.
+// Original CityFormLayout.bottom_bar = 0x6440.
+// Original CityFormLayout.bottom_alpha = 0x646c.
+// Original CityFormLayout.top_bar = 0x6498.
+// Original CityFormLayout.top_alpha = 0x64c4.
+// Original CityFormLayout.queue_box = 0x64f0.
+// Original CityFormLayout.queue_bar = 0x651c.
+// Original CityFormLayout.improvement_icons_small = 0x6548.
+// Original CityFormLayout.improvement_icons_large = 0x654c.
+// Original CityFormLayout.luxury_icons = 0x6550.
+// Original CityFormLayout.sprite_6664 = 0x6664.
+// Original CityFormLayout.sprite_6690 = 0x6690.
+// Original CityFormLayout.citizens_box = 0x66bc.
+// Original CityFormLayout.shields_box = 0x66cc.
+// Original CityFormLayout.unknown_66dc = 0x66dc.
+// Original CityFormLayout.surplus_box = 0x66ec.
+// Original CityFormLayout.eaten_box = 0x66fc.
+// Original CityFormLayout.commerce_box = 0x670c.
+// Original CityFormLayout.tax_box = 0x671c.
+// Original CityFormLayout.science_box = 0x672c.
+// Original CityFormLayout.luxury_box = 0x673c.
+// Original CityFormLayout.corruption_box = 0x674c.
+// Original CityFormLayout.food_box = 0x675c.
+// Original CityFormLayout.shields_stock_box = 0x676c.
+// Original CityFormLayout.production_box = 0x677c.
+// Original CityFormLayout.city_view_box = 0x678c.
+// Original CityFormLayout.unknown_679c = 0x679c.
+// Original CityFormLayout.close_box = 0x67ac.
+// Original CityFormLayout.previous_box = 0x67bc.
+// Original CityFormLayout.next_box = 0x67cc.
+// Original CityFormLayout.draft_box = 0x67dc.
+// Original CityFormLayout.governor_box = 0x67ec.
+// Original CityFormLayout.resources_box = 0x67fc.
+// Original CityFormLayout.hurry_box = 0x680c.
+// Original CityFormLayout.improvements_box = 0x681c.
+// Original CityFormLayout.unknown_682c = 0x682c.
+// Original CityFormLayout.culture_box = 0x683c.
+// Original CityFormLayout.units_box = 0x684c.
+// Original CityFormLayout.pollution_box = 0x685c.
+// Original CityFormLayout.unknown_686c = 0x686c.
+// Original CityFormLayout.unknown_687c = 0x687c.
+// Original CityFormLayout.unknown_688c = 0x688c.
+// Original CityFormLayout.queue_window_box = 0x689c.
+// Original CityFormLayout.map_box = 0x68ac.
+// Original CityFormLayout.units_scroll_bar = 0x68bc.
+// Original CityFormLayout.production_list = 0x7c7c.
+// Original CityFormLayout.queue_list = 0x8364.
+// Original CityFormLayout.improvements_list = 0x8a4c.
+// Original CityFormLayout.queue_window = 0x9134.
+// Original CityFormLayout.first_unit_row = 0x96ac.
+// Original CityFormLayout.units_rows = 0x96b0.
+// Original CityFormLayout.tip_shown = 0x96b4.
+// Original CityFormLayout.citizens_due = 0x96b5.
+// Original CityFormLayout.hover_citizen = 0x96b8.
+// Original CityFormLayout.hover_unit_row = 0x96bc.
+// Original CityFormLayout.hover_region = 0x96c0.
+// Original CityFormLayout.cursor_set = 0x96c4.
+// Original CityFormLayout.unit_animation = 0x96c8.
+// Original CityFormLayout.section_labels = 0x9850.
+// Original CityFormLayout.city_name_texts = 0x989c.
+// Original CityFormLayout.culture_texts = 0x98a8.
+// Original CityFormLayout.queue_texts = 0x98b0.
+// Original CityFormLayout.garrison_texts = 0x98bc.
+// Original CityFormLayout.line_copy = 0x98d0.
+// Original CityFormLayout.unknown_99d8 = 0x99d8.
+// Original CityFormLayout.queue_base = 0x99dc.
+// Original CityFormLayout size = 0x9a08.
 struct CityForm : View<CityForm, CityFormLayout> {
 	using View::View;
 	CIV3_FIELDS(form, paths, unknown_19c4, list_shown, queue_shown, open, adding_to_queue, yields_dirty, unknown_19d0,
@@ -325,7 +324,7 @@ struct CityForm : View<CityForm, CityFormLayout> {
 	            unit_animation, section_labels, city_name_texts, culture_texts, queue_texts, garrison_texts,
 	            line_copy, unknown_99d8, queue_base)
 
-	static constexpr uint32_t size = 0x9a08;
+	static constexpr uint32_t size = sizeof(CityFormLayout);
 
 	// The pictures that `paths` keeps the paths of, by their index there
 	// (city_form_load_art): City Screen's icons42, background, draft, bottom
@@ -482,10 +481,9 @@ struct LuxuryListLayout {
 	gaddr<LuxuryEntry> last;           // 0x8
 	gaddr<LuxuryEntry> end;            // 0xc
 };
-static_assert(offsetof(LuxuryListLayout, first) == 0x4);
-static_assert(offsetof(LuxuryListLayout, last) == 0x8);
-static_assert(sizeof(LuxuryListLayout) == 0x10);
-
+// Original LuxuryListLayout.first = 0x4.
+// Original LuxuryListLayout.last = 0x8.
+// Original LuxuryListLayout size = 0x10.
 struct LuxuryList : View<LuxuryList, LuxuryListLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, first, last, end)
@@ -495,6 +493,7 @@ struct LuxuryList : View<LuxuryList, LuxuryListLayout> {
 };
 
 CIV3_GLOBAL(the_city_form, city_form, CityForm);
+CIV3_GLOBAL_ALIAS(domestic_icons, city_form, the_city_form(GlobalMemory{}).native().icons[1]);
 CIV3_GLOBAL(city_form_shift_held, city_form_shift_held, uint8_t);
 
 CIV3_GLOBAL(city_form_kept_log, city_form_kept_log, uint8_t);

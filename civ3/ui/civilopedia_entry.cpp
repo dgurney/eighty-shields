@@ -36,14 +36,12 @@ Civilopedia the_form(rc::Cpu& c) { return the_civilopedia(c); }
 
 // A line of a text read, a node of the heap's.
 struct LineLayout {
-	uint32_t unknown_0;
 	gaddr<struct Line> next;
-	uint32_t unknown_8;
 	gaddr<char> text;
 };
 struct Line : View<Line, LineLayout> {
 	using View::View;
-	CIV3_FIELDS(unknown_0, next, unknown_8, text)
+	CIV3_FIELDS(next, text)
 };
 
 } // namespace
@@ -73,7 +71,7 @@ void civilopedia_entry_read_text(rc::Cpu& c, gaddr<const char> path, gaddr<const
 		if (!size || Bytes(c, line).at<uint8_t>(0).get() == '#') break;
 		++n;
 		total += size;
-		const Line node(c, alloc(0x10).as<Line>());
+		const Line node(c, alloc(sizeof(LineLayout)).as<Line>());
 		if (head) tail.next() = node;
 		else head = node;
 		node.next() = nullptr;
@@ -116,7 +114,7 @@ void civilopedia_entry_read_text(rc::Cpu& c, gaddr<const char> path, gaddr<const
 		at = *node.next();
 	}
 	release(joined);
-	output.set(alloc(u32(n) * 4).as<gaddr<char>>());
+	output.set(alloc(u32(n) * sizeof(gaddr<char>)).as<gaddr<char>>());
 	deref(c, count) = n;
 	if (skip_first && head) {
 		const Line skipped = head;
@@ -240,7 +238,7 @@ namespace {
 
 // The frame of a page's builder: the text reader and the description's
 // key, where the originals have them; the calls go below `depth`.
-constexpr uint32_t page_depth = 0x27c, key_at = 0x268;
+constexpr uint32_t page_depth = 0x27c;
 // The title's green and the small pictures' red.
 constexpr uint32_t green = 0x80004000, red = 0x80007c00;
 
@@ -255,10 +253,12 @@ void civilopedia_concept_destruct(rc::Cpu& c, CivilopediaEntry self) {
 }
 
 void civilopedia_concept_page(rc::Cpu& c, CivilopediaEntry self) {
+	civ3::storage_t<TextReader> reader_storage{};
+	uint8_t key_at_storage[0x104]{};
 	const Page p(c, page_depth);
 	p.head(self, green);
 	p.plain_blue_links();
-	p.read_texts(self, Frame(c).local<TextReader>(reader_at), Frame(c).local<uint8_t>(key_at).ptr().as<char>());
+	p.read_texts(self, civ3::local_view<TextReader>(reader_storage), civ3::local_view<uint8_t[0x104]>(key_at_storage).ptr().as<char>());
 	if (Page::describes(self)) p.paragraphs(self.more_lines(), self.more_count());
 	else p.paragraphs(self.lines(), self.line_count());
 }
@@ -285,11 +285,13 @@ void civilopedia_invalid_destruct(rc::Cpu& c, CivilopediaEntry self) {
 // What differs from the other classes' pages: no picture, its name two
 // pixels higher, and both its texts, one under the other.
 void civilopedia_invalid_page(rc::Cpu& c, CivilopediaEntry self) {
+	civ3::storage_t<TextReader> reader_storage{};
+	uint8_t key_at_storage[0x104]{};
 	const Page p(c, page_depth);
 	p.bar(self);
 	p.title(self, green, 0x41);
 	p.plain_blue_links();
-	p.read_texts(self, Frame(c).local<TextReader>(reader_at), Frame(c).local<uint8_t>(key_at).ptr().as<char>());
+	p.read_texts(self, civ3::local_view<TextReader>(reader_storage), civ3::local_view<uint8_t[0x104]>(key_at_storage).ptr().as<char>());
 	int32_t y = p.paragraphs_from(0x36, 0x77, self.lines(), self.line_count(), false);
 	if (self.line_count() != 0) y += 0x14;
 	p.paragraphs_from(0x36, y, self.more_lines(), self.more_count(), false);

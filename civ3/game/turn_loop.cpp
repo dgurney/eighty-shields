@@ -235,8 +235,8 @@ void interturn(rc::Cpu& c) {
 						for (uint32_t pass = 0; pass < 2; ++pass) {
 							if (civ3::direct_at<civ3::ui::main_screen_player_sits_out>(c,
 								depth, civ3::the_main_screen(c), q))
-								(civ3::direct_at<civ3::ui::main_screen_skip_units>(c, depth,
-									civ3::the_main_screen(c), q), civ3::previous_result(c));
+								civ3::direct_at<civ3::ui::main_screen_skip_units>(c, depth,
+									civ3::the_main_screen(c), q);
 							direct_at<players::run_unit_orders>(c, depth, p, pass != 0);
 						}
 						civ3::direct_at<civ3::engine::player_fortify_unit_animations>(c, depth, q);
@@ -274,7 +274,7 @@ void interturn(rc::Cpu& c) {
 		if (era() >= later_era && direct_at<history::years_since>(c, depth, at) >= later_years)
 			direct_at<ui::history_book_show>(c, depth, book);
 	}
-	civ3::platform_at<platform::process::debug_output>(c, depth, ::civ3::source_literals::str_city_net_update.ptr());
+	civ3::platform_at<platform::process::debug_output>(c, depth, civ3::host_text(c, ::civ3::source_literals::str_city_net_update.ptr()));
 	civ3::direct_at<civ3::trade_net::recompute_city_connections>(c, depth, civ3::the_trade_net(c), 1);
 	direct_at<power_ranking>(c, depth, game);
 	direct_at<score::update_averages>(c, depth, game);
@@ -402,7 +402,8 @@ void power_ranking(rc::Cpu& c, Game) {
 void people_turns(rc::Cpu& c) {
 	constexpr uint32_t depth = 0x14;
 	const Game game = the_game(c);
-	civ3::Local<int32_t> slot = civ3::Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> slot_storage{};
+	civ3::Local<int32_t> slot = civ3::local_view<int32_t>(slot_storage);
 	Field<int32_t> hotseat_player = game.unknown_158();
 	Field<int32_t> screen = civ3::the_main_screen(c).screen_player();
 	Field<uint8_t> loading = civ3::loading_game(c);
@@ -514,18 +515,18 @@ void people_turns(rc::Cpu& c) {
 			const auto ai = [&](int32_t id) { return in_game(id) && id != 0 && !human(id); };
 			if (r != screen) {
 				if (ai(id_of(r)) && player(screen).contact_waiting()[u32(r)])
-					(civ3::direct_at<civ3::players::ai_greet>(c, depth, player(screen), r), civ3::previous_result(c));
+					civ3::direct_at<civ3::players::ai_greet>(c, depth, player(screen), r);
 				if (r != screen && ai(id_of(r)) && player(screen).deal_waiting()[u32(r)])
-					(civ3::direct_at<civ3::players::ai_propose>(c, depth, player(screen), r), civ3::previous_result(c));
+					civ3::direct_at<civ3::players::ai_propose>(c, depth, player(screen), r);
 			}
 			const int32_t id = id_of(r);
 			if (id == 0 || !in_game(id) || r == screen) continue;
 			const TripleList theirs = player(r).hotseat_offers()[u32(screen)];
 			const TripleList ours = player(screen).hotseat_offers()[u32(r)];
 			if (theirs.head() || ours.head())
-				(civ3::direct_at<civ3::ui::diplomacy_form_do_diplomacy>(c, depth,
+				civ3::direct_at<civ3::ui::diplomacy_form_do_diplomacy>(c, depth,
 					civ3::the_diplomacy_form(c), static_cast<int32_t>(none), 0, r, 1, 0, 0,
-					theirs, ours), civ3::previous_result(c));
+					theirs, ours);
 		}
 		return true;
 	};
@@ -613,14 +614,16 @@ void destruct_popup(Cpu& c, uint32_t depth, GamePopup popup) {
 // check, until the quit flag or a game's end. In a network game the
 // network runs it [guess].
 void game_loop(rc::Cpu& c, int32_t mode) {
+	civ3::storage_t<uint8_t> loaded_storage{};
 	constexpr uint32_t depth = 0x26d4;
-	const GamePopup game_popup = Frame(c).local<GamePopup>(0x26c0);
+	civ3::storage_t<GamePopup> game_popup_storage{};
+	const GamePopup game_popup = civ3::local_view<GamePopup>(game_popup_storage);
 	const Popup popup = game_popup.popup();
 	const Game game = the_game(c);
 	Field<uint8_t> loading = civ3::loading_game(c);
 	Field<int32_t> quit = civ3::quit_game(c);
 	Field<uint8_t> back = civ3::net::net_globals::back_to_menu(c);
-	civ3::Local<uint8_t> loaded = civ3::Frame(c).local<uint8_t>(0x26c4);
+	civ3::Local<uint8_t> loaded = civ3::local_view<uint8_t>(loaded_storage);
 	if (mode == 0) civ3::direct_at<civ3::ui::main_screen_new_game>(c, depth,
 		civ3::the_main_screen(c));
 	else if (mode == loaded_none) mode = 0;
@@ -670,8 +673,8 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 			direct_at<ui::main_gui_start>(c, depth, the_main_gui(c));
 			const Unit selected(c, civ3::the_main_screen(c).current_unit());
 			if (selected)
-				(civ3::direct_at<civ3::ui::main_screen_center_on>(c, depth,
-					civ3::the_main_screen(c), selected.x(), selected.y(), 0, 0, 0), civ3::previous_result(c));
+				civ3::direct_at<civ3::ui::main_screen_center_on>(c, depth,
+					civ3::the_main_screen(c), selected.x(), selected.y(), 0, 0, 0);
 			else
 				civ3::direct_at<civ3::ui::main_screen_center_on>(c, depth,
 					civ3::the_main_screen(c), static_cast<int32_t>(u32(x) & 0xFFFF),
@@ -682,8 +685,8 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 				direct_at<map::place_scenario_things>(c, depth, the_map(c));
 			direct_at<map::reveal>(c, depth, the_map(c), civ3::the_scenario(c).game_setup().map_visible() != 0);
 			if (civ3::the_scenario(c).game_setup().debug_mode() && !multiplayer(c, depth))
-				(civ3::direct_at<civ3::ui::main_screen_debug_start>(c, depth,
-					civ3::the_main_screen(c)), civ3::previous_result(c));
+				civ3::direct_at<civ3::ui::main_screen_debug_start>(c, depth,
+					civ3::the_main_screen(c));
 			civ3::direct_at<civ3::ui::message_log_progress>(c, depth, civ3::the_main_gui(c), 1, nullptr);
 			cursor();
 			// The land units at sea into a transport, where one takes them.
@@ -771,7 +774,8 @@ namespace civ3::history {
 // 1), on a date that is a local below the entry esp.
 int32_t years_since(rc::Cpu& c, gaddr<void> book) {
 	constexpr uint32_t depth = 0x84;
-	const Date now = civ3::Frame(c).local<Date>(0x7c);
+	civ3::storage_t<Date> now_storage{};
+	const Date now = civ3::local_view<Date>(now_storage);
 	const int32_t turn = the_game(c).turn();
 	civ3::direct_at<civ3::engine::dataio_construct>(c, depth, now.as<civ3::DataIO>());
 	now.io().vtable() = CIV3_VTABLE(date_vtable);

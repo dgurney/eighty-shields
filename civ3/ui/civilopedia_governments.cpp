@@ -33,11 +33,13 @@ void civilopedia_government_destruct(rc::Cpu& c, CivilopediaEntry self) {
 }
 
 void civilopedia_government_page(rc::Cpu& c, CivilopediaEntry self) {
+	uint8_t key_storage[0x104]{};
 	// The text reader and the second text's key, where the original's frame
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x280;
-	const TextReader reader = Frame(c).local<TextReader>(reader_at);
-	const gaddr<char> key = Frame(c).local<uint8_t>(0x268).ptr().as<char>();
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
+	const gaddr<char> key = civ3::local_view<uint8_t[0x104]>(key_storage).ptr().as<char>();
 	const Page page(c, depth);
 	const biq::Government g = government(c, self);
 	record_at(self) = g.ptr();
@@ -94,10 +96,14 @@ void civilopedia_government_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x
 	// of the picture that stands for it, where the original's frame has
 	// them; the calls go below them.
 	constexpr uint32_t depth = 0x5d8;
-	const Surface surface = Frame(c).local<Surface>(icon_surface_at);
-	const Sprite sprite = Frame(c).local<Sprite>(0x5a8);
-	const Surface other_surface = Frame(c).local<Surface>(0x57c);
-	const Sprite other_sprite = Frame(c).local<Sprite>(0x5d4);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<Sprite> sprite_storage{};
+	const Sprite sprite = civ3::local_view<Sprite>(sprite_storage);
+	civ3::storage_t<Surface> other_surface_storage{};
+	const Surface other_surface = civ3::local_view<Surface>(other_surface_storage);
+	civ3::storage_t<Sprite> other_sprite_storage{};
+	const Sprite other_sprite = civ3::local_view<Sprite>(other_sprite_storage);
 	const auto draw = [&](Sprite picture) {
 		civ3::direct_at<civ3::engine::sprite_draw>(c, depth, picture,
 			form_surface(c), u32(x + 1), u32(y + 1), civ3::Palette(c, 0));
@@ -136,8 +142,10 @@ void civilopedia_government_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, i
 	// The surface and sprite of a file's picture, where the original's
 	// frame has them; the calls go below them.
 	constexpr uint32_t depth = icon_depth;
-	const Surface surface = Frame(c).local<Surface>(icon_surface_at);
-	const Sprite sprite = Frame(c).local<Sprite>(icon_sprite_at);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
+	civ3::storage_t<Sprite> sprite_storage{};
+	const Sprite sprite = civ3::local_view<Sprite>(sprite_storage);
 	const auto draw = [&](Sprite picture) {
 		civ3::direct_at<civ3::engine::sprite_draw>(c, depth, picture,
 			window_surface(window), u32(x + 2), u32(y + 2), civ3::Palette(c, 0));

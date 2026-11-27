@@ -14,6 +14,7 @@ namespace {
 
 CIV3_GLOBAL(window_resources, window_resource_defaults, civ3::WindowResourceDefaults);
 CIV3_GLOBAL(window_frame, window_frame_settings, civ3::WindowFrameDefaults);
+CIV3_GLOBAL_ALIAS(unknown_0074cedc, window_frame_settings, window_frame(::civ3::GlobalMemory{}).native().title_height);
 CIV3_GLOBAL(tooltip_owner, tooltip_owner, civ3::gaddr<civ3::Window>);
 
 void defaults(rc::Cpu& c, civ3::Window window) {
@@ -193,7 +194,7 @@ uint32_t civ3::engine::window_reset(rc::Cpu& c, const civ3::Window window) {
 		}
 	}
 	direct<window_hooks_reset>(c, window.as<WindowHooks>());
-	return previous_result(c);
+	return 0u;
 }
 CIV3_ADAPTER(window_reset, civ3::engine::window_reset);
 
@@ -205,7 +206,7 @@ uint32_t civ3::engine::window_destruct(rc::Cpu& c, const civ3::Window window) {
 	civ3::direct<civ3::ui::table_destruct>(c, window.regions());
 	window.vtable() = CIV3_VTABLE(window_hooks_vtable);
 	direct<window_hooks_reset>(c, window.as<WindowHooks>());
-	return previous_result(c);
+	return 0u;
 }
 CIV3_ADAPTER(window_destruct, civ3::engine::window_destruct);
 
@@ -219,7 +220,7 @@ CIV3_ADAPTER(window_delete, civ3::engine::window_delete);
 uint32_t civ3::engine::window_hooks_destruct(rc::Cpu& c, const civ3::WindowHooks hooks) {
 	hooks.vtable() = CIV3_VTABLE(window_hooks_vtable);
 	direct<window_hooks_reset>(c, hooks);
-	return previous_result(c);
+	return 0u;
 }
 CIV3_ADAPTER(window_hooks_destruct, civ3::engine::window_hooks_destruct);
 

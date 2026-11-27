@@ -150,10 +150,11 @@ int32_t building_owner_at(rc::Cpu& c, int32_t x, int32_t y) {
 
 // The walk's next slot is in x's argument slot.
 int32_t combat_occupier_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_sight) {
+	int32_t x_slot_storage = x;
 	int32_t found = none;
 	const Map map = the_map(c);
 	if (!on_map(map, x, y)) return found;
-	const Stack s{c, Frame(c).arg<int32_t>(0).ptr()};
+	const Stack s{c, civ3::local_view<int32_t>(x_slot_storage).ptr()};
 	const IdList units = the_unit_list(c);
 	for (int32_t slot = s.first(tile_there(c, map, x, y), 0); slot != -1; slot = s.after()) {
 		const Unit u = find_unit(units, slot);
@@ -234,9 +235,10 @@ int32_t holder_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_sigh
 
 // The walk's next slot is in y's argument slot.
 int32_t count_units_at(rc::Cpu& c, int32_t x, int32_t y, uint32_t filter, int32_t a, int32_t b, int32_t d) {
+	int32_t y_slot_storage = y;
 	const Map map = the_map(c);
 	if (!direct<in_bounds>(c, map, x, y)) return 0;
-	const Stack s{c, Frame(c).arg<int32_t>(1).ptr()};
+	const Stack s{c, civ3::local_view<int32_t>(y_slot_storage).ptr()};
 	int32_t slot = s.first(tile_there(c, map, x, y), 0);
 	if (slot == -1) return 0;
 	const IdList units = the_unit_list(c);

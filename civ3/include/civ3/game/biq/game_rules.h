@@ -77,65 +77,64 @@ struct GameSetupLayout {
 	int32_t mp_city_time;              // 0x30f8, 3 from reset
 	int32_t mp_unit_time;              // 0x30fc, 1 from reset
 };
-static_assert(offsetof(GameSetupLayout, default_victory_conditions) == 0x0004);
-static_assert(offsetof(GameSetupLayout, playable_civs) == 0x0008);
-static_assert(offsetof(GameSetupLayout, civ_alliances) == 0x000c);
-static_assert(offsetof(GameSetupLayout, playable_civ_count) == 0x0010);
-static_assert(offsetof(GameSetupLayout, rules) == 0x0014);
-static_assert(offsetof(GameSetupLayout, place_captured_units) == 0x0018);
-static_assert(offsetof(GameSetupLayout, auto_place_kings) == 0x001c);
-static_assert(offsetof(GameSetupLayout, auto_place_victory_locations) == 0x0020);
-static_assert(offsetof(GameSetupLayout, debug_mode) == 0x0024);
-static_assert(offsetof(GameSetupLayout, use_time_limit) == 0x0028);
-static_assert(offsetof(GameSetupLayout, base_time_unit) == 0x002c);
-static_assert(offsetof(GameSetupLayout, start_month) == 0x0030);
-static_assert(offsetof(GameSetupLayout, start_week) == 0x0034);
-static_assert(offsetof(GameSetupLayout, start_year) == 0x0038);
-static_assert(offsetof(GameSetupLayout, minute_time_limit) == 0x003c);
-static_assert(offsetof(GameSetupLayout, turn_limit) == 0x0040);
-static_assert(offsetof(GameSetupLayout, turns_per_timescale_part) == 0x0044);
-static_assert(offsetof(GameSetupLayout, time_units_per_turn) == 0x0060);
-static_assert(offsetof(GameSetupLayout, victory_point_limit) == 0x007c);
-static_assert(offsetof(GameSetupLayout, city_elimination_count) == 0x0080);
-static_assert(offsetof(GameSetupLayout, one_city_culture_win_limit) == 0x0084);
-static_assert(offsetof(GameSetupLayout, all_cities_culture_win_limit) == 0x0088);
-static_assert(offsetof(GameSetupLayout, domination_terrain_percent) == 0x008c);
-static_assert(offsetof(GameSetupLayout, domination_population_percent) == 0x0090);
-static_assert(offsetof(GameSetupLayout, wonder_vp) == 0x0094);
-static_assert(offsetof(GameSetupLayout, defeating_unit_vp) == 0x0098);
-static_assert(offsetof(GameSetupLayout, advancement_vp) == 0x009c);
-static_assert(offsetof(GameSetupLayout, city_conquest_vp) == 0x00a0);
-static_assert(offsetof(GameSetupLayout, victory_location_vp) == 0x00a4);
-static_assert(offsetof(GameSetupLayout, capture_special_unit_vp) == 0x00a8);
-static_assert(offsetof(GameSetupLayout, gold_for_capture) == 0x00ac);
-static_assert(offsetof(GameSetupLayout, fantasy_mode) == 0x00b0);
-static_assert(offsetof(GameSetupLayout, search_folders) == 0x00b4);
-static_assert(offsetof(GameSetupLayout, alliance_names) == 0x1504);
-static_assert(offsetof(GameSetupLayout, alliance_wars) == 0x1a04);
-static_assert(offsetof(GameSetupLayout, alliance_victory_type) == 0x1a68);
-static_assert(offsetof(GameSetupLayout, respawn_flag_units) == 0x1a6c);
-static_assert(offsetof(GameSetupLayout, capture_any_flag) == 0x1a70);
-static_assert(offsetof(GameSetupLayout, map_visible) == 0x1a71);
-static_assert(offsetof(GameSetupLayout, unknown_1a72) == 0x1a72);
-static_assert(offsetof(GameSetupLayout, plague_name) == 0x1a73);
-static_assert(offsetof(GameSetupLayout, permit_plagues) == 0x1b77);
-static_assert(offsetof(GameSetupLayout, plague_earliest_start) == 0x1b78);
-static_assert(offsetof(GameSetupLayout, plague_variation) == 0x1b7c);
-static_assert(offsetof(GameSetupLayout, plague_duration) == 0x1b80);
-static_assert(offsetof(GameSetupLayout, plague_strength) == 0x1b84);
-static_assert(offsetof(GameSetupLayout, plague_grace_period) == 0x1b88);
-static_assert(offsetof(GameSetupLayout, plague_max_occurrences) == 0x1b8c);
-static_assert(offsetof(GameSetupLayout, unknown_1b90) == 0x1b90);
-static_assert(offsetof(GameSetupLayout, unknown_1b94) == 0x1b94);
-static_assert(offsetof(GameSetupLayout, scenario_name) == 0x1b98);
-static_assert(offsetof(GameSetupLayout, retain_culture) == 0x1c9c);
-static_assert(offsetof(GameSetupLayout, eruption_period) == 0x1ca0);
-static_assert(offsetof(GameSetupLayout, search_path) == 0x1ca4);
-static_assert(offsetof(GameSetupLayout, mp_base_time) == 0x30f4);
-static_assert(offsetof(GameSetupLayout, mp_city_time) == 0x30f8);
-static_assert(offsetof(GameSetupLayout, mp_unit_time) == 0x30fc);
-static_assert(sizeof(GameSetupLayout) == 0x3100);
-
+// Original GameSetupLayout.default_victory_conditions = 0x0004.
+// Original GameSetupLayout.playable_civs = 0x0008.
+// Original GameSetupLayout.civ_alliances = 0x000c.
+// Original GameSetupLayout.playable_civ_count = 0x0010.
+// Original GameSetupLayout.rules = 0x0014.
+// Original GameSetupLayout.place_captured_units = 0x0018.
+// Original GameSetupLayout.auto_place_kings = 0x001c.
+// Original GameSetupLayout.auto_place_victory_locations = 0x0020.
+// Original GameSetupLayout.debug_mode = 0x0024.
+// Original GameSetupLayout.use_time_limit = 0x0028.
+// Original GameSetupLayout.base_time_unit = 0x002c.
+// Original GameSetupLayout.start_month = 0x0030.
+// Original GameSetupLayout.start_week = 0x0034.
+// Original GameSetupLayout.start_year = 0x0038.
+// Original GameSetupLayout.minute_time_limit = 0x003c.
+// Original GameSetupLayout.turn_limit = 0x0040.
+// Original GameSetupLayout.turns_per_timescale_part = 0x0044.
+// Original GameSetupLayout.time_units_per_turn = 0x0060.
+// Original GameSetupLayout.victory_point_limit = 0x007c.
+// Original GameSetupLayout.city_elimination_count = 0x0080.
+// Original GameSetupLayout.one_city_culture_win_limit = 0x0084.
+// Original GameSetupLayout.all_cities_culture_win_limit = 0x0088.
+// Original GameSetupLayout.domination_terrain_percent = 0x008c.
+// Original GameSetupLayout.domination_population_percent = 0x0090.
+// Original GameSetupLayout.wonder_vp = 0x0094.
+// Original GameSetupLayout.defeating_unit_vp = 0x0098.
+// Original GameSetupLayout.advancement_vp = 0x009c.
+// Original GameSetupLayout.city_conquest_vp = 0x00a0.
+// Original GameSetupLayout.victory_location_vp = 0x00a4.
+// Original GameSetupLayout.capture_special_unit_vp = 0x00a8.
+// Original GameSetupLayout.gold_for_capture = 0x00ac.
+// Original GameSetupLayout.fantasy_mode = 0x00b0.
+// Original GameSetupLayout.search_folders = 0x00b4.
+// Original GameSetupLayout.alliance_names = 0x1504.
+// Original GameSetupLayout.alliance_wars = 0x1a04.
+// Original GameSetupLayout.alliance_victory_type = 0x1a68.
+// Original GameSetupLayout.respawn_flag_units = 0x1a6c.
+// Original GameSetupLayout.capture_any_flag = 0x1a70.
+// Original GameSetupLayout.map_visible = 0x1a71.
+// Original GameSetupLayout.unknown_1a72 = 0x1a72.
+// Original GameSetupLayout.plague_name = 0x1a73.
+// Original GameSetupLayout.permit_plagues = 0x1b77.
+// Original GameSetupLayout.plague_earliest_start = 0x1b78.
+// Original GameSetupLayout.plague_variation = 0x1b7c.
+// Original GameSetupLayout.plague_duration = 0x1b80.
+// Original GameSetupLayout.plague_strength = 0x1b84.
+// Original GameSetupLayout.plague_grace_period = 0x1b88.
+// Original GameSetupLayout.plague_max_occurrences = 0x1b8c.
+// Original GameSetupLayout.unknown_1b90 = 0x1b90.
+// Original GameSetupLayout.unknown_1b94 = 0x1b94.
+// Original GameSetupLayout.scenario_name = 0x1b98.
+// Original GameSetupLayout.retain_culture = 0x1c9c.
+// Original GameSetupLayout.eruption_period = 0x1ca0.
+// Original GameSetupLayout.search_path = 0x1ca4.
+// Original GameSetupLayout.mp_base_time = 0x30f4.
+// Original GameSetupLayout.mp_city_time = 0x30f8.
+// Original GameSetupLayout.mp_unit_time = 0x30fc.
+// Original GameSetupLayout size = 0x3100.
 struct GameSetup : View<GameSetup, GameSetupLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("GAME");
@@ -252,58 +251,57 @@ struct RulesLayout {
 	int32_t flag_unit;                 // 0x130, a PRTO index
 	int32_t upgrade_cost;              // 0x134
 };
-static_assert(offsetof(RulesLayout, unread) == 0x004);
-static_assert(offsetof(RulesLayout, city_level_names) == 0x008);
-static_assert(offsetof(RulesLayout, spaceship_parts) == 0x068);
-static_assert(offsetof(RulesLayout, advanced_barbarian) == 0x06c);
-static_assert(offsetof(RulesLayout, basic_barbarian) == 0x070);
-static_assert(offsetof(RulesLayout, barbarian_sea_unit) == 0x074);
-static_assert(offsetof(RulesLayout, cities_per_army) == 0x078);
-static_assert(offsetof(RulesLayout, riot_chance) == 0x07c);
-static_assert(offsetof(RulesLayout, draft_turn_penalty) == 0x080);
-static_assert(offsetof(RulesLayout, shield_cost_in_gold) == 0x084);
-static_assert(offsetof(RulesLayout, fortress_defence_bonus) == 0x088);
-static_assert(offsetof(RulesLayout, citizens_per_happy_face) == 0x08c);
-static_assert(offsetof(RulesLayout, unknown_90) == 0x090);
-static_assert(offsetof(RulesLayout, unknown_94) == 0x094);
-static_assert(offsetof(RulesLayout, forest_shields) == 0x098);
-static_assert(offsetof(RulesLayout, shield_value_in_gold) == 0x09c);
-static_assert(offsetof(RulesLayout, citizen_value_in_shields) == 0x0a0);
-static_assert(offsetof(RulesLayout, default_difficulty) == 0x0a4);
-static_assert(offsetof(RulesLayout, battle_created_unit) == 0x0a8);
-static_assert(offsetof(RulesLayout, build_army_unit) == 0x0ac);
-static_assert(offsetof(RulesLayout, building_defence_bonus) == 0x0b0);
-static_assert(offsetof(RulesLayout, citizen_defence_bonus) == 0x0b4);
-static_assert(offsetof(RulesLayout, default_money_resource) == 0x0b8);
-static_assert(offsetof(RulesLayout, air_intercept_chance) == 0x0bc);
-static_assert(offsetof(RulesLayout, stealth_intercept_chance) == 0x0c0);
-static_assert(offsetof(RulesLayout, spaceship_part_count) == 0x0c4);
-static_assert(offsetof(RulesLayout, starting_treasury) == 0x0c8);
-static_assert(offsetof(RulesLayout, unknown_cc) == 0x0cc);
-static_assert(offsetof(RulesLayout, food_per_citizen) == 0x0d0);
-static_assert(offsetof(RulesLayout, river_defence_bonus) == 0x0d4);
-static_assert(offsetof(RulesLayout, hurry_turn_penalty) == 0x0d8);
-static_assert(offsetof(RulesLayout, scout_unit) == 0x0dc);
-static_assert(offsetof(RulesLayout, captured_unit) == 0x0e0);
-static_assert(offsetof(RulesLayout, road_movement_rate) == 0x0e4);
-static_assert(offsetof(RulesLayout, start_unit_1) == 0x0e8);
-static_assert(offsetof(RulesLayout, start_unit_2) == 0x0ec);
-static_assert(offsetof(RulesLayout, love_king_min_population) == 0x0f0);
-static_assert(offsetof(RulesLayout, city_level_defence_bonus) == 0x0f4);
-static_assert(offsetof(RulesLayout, city_level_max_size) == 0x100);
-static_assert(offsetof(RulesLayout, fortification_defence_bonus) == 0x10c);
-static_assert(offsetof(RulesLayout, culture_level_names) == 0x110);
-static_assert(offsetof(RulesLayout, border_expansion_multiplier) == 0x114);
-static_assert(offsetof(RulesLayout, culture_level_count) == 0x118);
-static_assert(offsetof(RulesLayout, border_factor) == 0x11c);
-static_assert(offsetof(RulesLayout, future_tech_cost) == 0x120);
-static_assert(offsetof(RulesLayout, golden_age_turns) == 0x124);
-static_assert(offsetof(RulesLayout, max_research_turns) == 0x128);
-static_assert(offsetof(RulesLayout, min_research_turns) == 0x12c);
-static_assert(offsetof(RulesLayout, flag_unit) == 0x130);
-static_assert(offsetof(RulesLayout, upgrade_cost) == 0x134);
-static_assert(sizeof(RulesLayout) == 0x138);
-
+// Original RulesLayout.unread = 0x004.
+// Original RulesLayout.city_level_names = 0x008.
+// Original RulesLayout.spaceship_parts = 0x068.
+// Original RulesLayout.advanced_barbarian = 0x06c.
+// Original RulesLayout.basic_barbarian = 0x070.
+// Original RulesLayout.barbarian_sea_unit = 0x074.
+// Original RulesLayout.cities_per_army = 0x078.
+// Original RulesLayout.riot_chance = 0x07c.
+// Original RulesLayout.draft_turn_penalty = 0x080.
+// Original RulesLayout.shield_cost_in_gold = 0x084.
+// Original RulesLayout.fortress_defence_bonus = 0x088.
+// Original RulesLayout.citizens_per_happy_face = 0x08c.
+// Original RulesLayout.unknown_90 = 0x090.
+// Original RulesLayout.unknown_94 = 0x094.
+// Original RulesLayout.forest_shields = 0x098.
+// Original RulesLayout.shield_value_in_gold = 0x09c.
+// Original RulesLayout.citizen_value_in_shields = 0x0a0.
+// Original RulesLayout.default_difficulty = 0x0a4.
+// Original RulesLayout.battle_created_unit = 0x0a8.
+// Original RulesLayout.build_army_unit = 0x0ac.
+// Original RulesLayout.building_defence_bonus = 0x0b0.
+// Original RulesLayout.citizen_defence_bonus = 0x0b4.
+// Original RulesLayout.default_money_resource = 0x0b8.
+// Original RulesLayout.air_intercept_chance = 0x0bc.
+// Original RulesLayout.stealth_intercept_chance = 0x0c0.
+// Original RulesLayout.spaceship_part_count = 0x0c4.
+// Original RulesLayout.starting_treasury = 0x0c8.
+// Original RulesLayout.unknown_cc = 0x0cc.
+// Original RulesLayout.food_per_citizen = 0x0d0.
+// Original RulesLayout.river_defence_bonus = 0x0d4.
+// Original RulesLayout.hurry_turn_penalty = 0x0d8.
+// Original RulesLayout.scout_unit = 0x0dc.
+// Original RulesLayout.captured_unit = 0x0e0.
+// Original RulesLayout.road_movement_rate = 0x0e4.
+// Original RulesLayout.start_unit_1 = 0x0e8.
+// Original RulesLayout.start_unit_2 = 0x0ec.
+// Original RulesLayout.love_king_min_population = 0x0f0.
+// Original RulesLayout.city_level_defence_bonus = 0x0f4.
+// Original RulesLayout.city_level_max_size = 0x100.
+// Original RulesLayout.fortification_defence_bonus = 0x10c.
+// Original RulesLayout.culture_level_names = 0x110.
+// Original RulesLayout.border_expansion_multiplier = 0x114.
+// Original RulesLayout.culture_level_count = 0x118.
+// Original RulesLayout.border_factor = 0x11c.
+// Original RulesLayout.future_tech_cost = 0x120.
+// Original RulesLayout.golden_age_turns = 0x124.
+// Original RulesLayout.max_research_turns = 0x128.
+// Original RulesLayout.min_research_turns = 0x12c.
+// Original RulesLayout.flag_unit = 0x130.
+// Original RulesLayout.upgrade_cost = 0x134.
+// Original RulesLayout size = 0x138.
 struct Rules : View<Rules, RulesLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("RULE");

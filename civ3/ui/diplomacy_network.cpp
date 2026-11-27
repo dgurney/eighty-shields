@@ -234,8 +234,10 @@ void diplomacy_form_send_deal(rc::Cpu& c, DiplomacyForm self) {
 	// side's offers; the calls go below them.
 	constexpr uint32_t depth = 0x3960, items = 0x264;
 	using Offers = int32_t[items][3];
-	const Frame frame(c);
-	const Array<Array<Field<int32_t>, 3>, items> ours = frame.local<Offers>(depth), theirs = frame.local<Offers>(0x1cb0);
+
+	civ3::storage_t<Offers> theirs_storage{};
+	civ3::storage_t<Offers> ours_storage{};
+	const Array<Array<Field<int32_t>, 3>, items> ours = civ3::local_view<Offers>(ours_storage), theirs = civ3::local_view<Offers>(theirs_storage);
 	civ3::bytes_of(ours).fill(0xff, sizeof(Offers));
 	civ3::bytes_of(theirs).fill(0xff, sizeof(Offers));
 	const auto copy = [&](TripleList l, const Array<Array<Field<int32_t>, 3>, items>& out) {

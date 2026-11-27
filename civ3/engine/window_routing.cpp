@@ -52,7 +52,8 @@ bool released_inside(rc::Cpu& c, Window window, int32_t x, int32_t y) {
 	state.secondary_hovered_window() = nullptr;
 	state.hovered_window() = nullptr;
 	if (holder != window) return false;
-	const civ3::UiRect r = civ3::Frame(c).local<civ3::UiRect>(16);
+	civ3::storage_t<civ3::UiRect> r_storage{};
+	const civ3::UiRect r = civ3::local_view<civ3::UiRect>(r_storage);
 	r.left() = 0;
 	r.top() = 0;
 	r.right() = static_cast<int32_t>(static_cast<uint32_t>(window.area_right()) - static_cast<uint32_t>(window.area_left()));
@@ -113,6 +114,8 @@ void window_character(rc::Cpu& c, Window window, uint8_t ch) {
 // takes it, slot 0x6c. Each notifies its hook. The region's id and detail
 // go where the original keeps them, in the dead slots of x and y.
 void window_route_move(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32_t alternate) {
+	uint32_t x_slot_storage = x;
+	uint32_t y_slot_storage = y;
 	if ((window.flags() & 0x200000) || (window.style() & 8)) return;
 	if (alternate) {
 		window.alternate_mouse_move(c, x, y);
@@ -121,9 +124,10 @@ void window_route_move(rc::Cpu& c, Window window, uint32_t x, uint32_t y, uint32
 	}
 	window_system(c).handling() = window;
 	if (const Code<void(uint32_t, uint32_t)> callback = window.unknown_238(); callback) callback(c, x, y);
-	const Frame frame(c);
-	const Local<uint32_t> id = frame.arg<uint32_t>(0), detail = frame.arg<uint32_t>(1);
-	const UiRect rect = frame.local<UiRect>(16);
+
+	const Local<uint32_t> id = civ3::local_view<uint32_t>(x_slot_storage), detail = civ3::local_view<uint32_t>(y_slot_storage);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const RegionMap regions = window.regions();
 	bool handled = false;
 	if (direct_at<ui::region_map_at_rect>(c, 16, regions, static_cast<int32_t>(x), static_cast<int32_t>(y),
@@ -150,7 +154,8 @@ void window_route_left_down(rc::Cpu& c, Window window, uint32_t twice, uint32_t 
 		direct<window_left_double_click>(c, window, x, y, alternate);
 	if (window.has_drawing_surface(c)) {
 		const civ3::Surface surface = window.as<civ3::Form>().surface();
-		const Local<uint32_t> index = Frame(c).local<uint32_t>(4);
+		civ3::storage_t<uint32_t> index_storage{};
+		const Local<uint32_t> index = civ3::local_view<uint32_t>(index_storage);
 		const RegionMap links = surface.link_spots();
 		if (civ3::direct_at<civ3::ui::region_map_at>(c, 4, links, static_cast<int32_t>(x), static_cast<int32_t>(y),
 		                                             index.ptr(), nullptr) >= 0) {

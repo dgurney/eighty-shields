@@ -30,16 +30,15 @@ struct GamespyConnectingLayout {
 	uint8_t pad_ce6[2];
 	int32_t success;                   // 0xce8, the callback's
 };
-static_assert(offsetof(GamespyConnectingLayout, cancel_button) == 0x574);
-static_assert(offsetof(GamespyConnectingLayout, cancel_sprites) == 0xc48);
-static_assert(offsetof(GamespyConnectingLayout, rect) == 0xccc);
-static_assert(offsetof(GamespyConnectingLayout, started) == 0xcdc);
-static_assert(offsetof(GamespyConnectingLayout, seconds) == 0xce0);
-static_assert(offsetof(GamespyConnectingLayout, connected) == 0xce4);
-static_assert(offsetof(GamespyConnectingLayout, answered) == 0xce5);
-static_assert(offsetof(GamespyConnectingLayout, success) == 0xce8);
-static_assert(sizeof(GamespyConnectingLayout) == 0xcec);
-
+// Original GamespyConnectingLayout.cancel_button = 0x574.
+// Original GamespyConnectingLayout.cancel_sprites = 0xc48.
+// Original GamespyConnectingLayout.rect = 0xccc.
+// Original GamespyConnectingLayout.started = 0xcdc.
+// Original GamespyConnectingLayout.seconds = 0xce0.
+// Original GamespyConnectingLayout.connected = 0xce4.
+// Original GamespyConnectingLayout.answered = 0xce5.
+// Original GamespyConnectingLayout.success = 0xce8.
+// Original GamespyConnectingLayout size = 0xcec.
 struct GamespyConnecting : View<GamespyConnecting, GamespyConnectingLayout> {
 	using View::View;
 	CIV3_FIELDS(form, cancel_button, cancel_sprites, rect, started, seconds, connected, answered, success)

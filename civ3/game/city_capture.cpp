@@ -287,8 +287,10 @@ namespace civ3::players {
 // The city order's type and id are below the entry esp, at -4 and -8.
 bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, bool converted) {
 	constexpr uint32_t depth = 8;
-	const Frame frame(c);
-	const auto order_type = frame.local<int32_t>(4), order_id = frame.local<int32_t>(8);
+
+	civ3::storage_t<int32_t> order_id_storage{};
+	civ3::storage_t<int32_t> order_type_storage{};
+	const auto order_type = civ3::local_view<int32_t>(order_type_storage), order_id = civ3::local_view<int32_t>(order_id_storage);
 	int32_t bonus = 0;
 	const civ3::Popup popup(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
 	bool wonders = false;
@@ -534,10 +536,14 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 // direction at -0x44 and neighbor_offset's offsets at -0x4c and -0x48.
 bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool converted) {
 	constexpr uint32_t depth = 0x4c;
-	const Frame frame(c);
-	const CityCtpg saved = frame.local<CityCtpg>(0x3c);
-	const auto direction = frame.local<int32_t>(0x44);
-	const auto dx = frame.local<int32_t>(0x4c), dy = frame.local<int32_t>(0x48);
+
+	civ3::storage_t<CityCtpg> saved_storage{};
+	const CityCtpg saved = civ3::local_view<CityCtpg>(saved_storage);
+	civ3::storage_t<int32_t> direction_storage{};
+	const auto direction = civ3::local_view<int32_t>(direction_storage);
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const auto dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 
 	// The city's CTPG is kept through the change and put back after it.
 	civ3::direct_at<civ3::game::city_ctpg_construct>(c, depth, saved);
@@ -786,8 +792,10 @@ void raze_captured_city(rc::Cpu& c, Player p, City city) {
 // neighbor_offset's offsets are at -8 and -4.
 void choose_capital(rc::Cpu& c, Player p, City lost) {
 	constexpr uint32_t depth = 8;
-	const Frame frame(c);
-	const auto dx = frame.local<int32_t>(8), dy = frame.local<int32_t>(4);
+
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const auto dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	City best{c, 0};
 	int32_t most = 0;
 	const IdList cities = the_city_list(c);

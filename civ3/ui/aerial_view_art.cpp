@@ -127,12 +127,14 @@ namespace {
 struct Loader {
 	rc::Cpu& c;
 	AerialView self;
-	uint32_t depth;   // the original's frame
+	uint32_t depth;
+	Surface::Layout surface_storage{};
+	char path_storage[0x104]{};
 	Surface surface;  // a Surface, constructed by the loader
 	gaddr<char> path; // a path built here, where one is
 
-	Loader(rc::Cpu& cpu, AerialView view, uint32_t frame, uint32_t surface_at, uint32_t path_at)
-	    : c(cpu), self(view), depth(frame), surface(Frame(cpu).local<Surface>(surface_at)), path(path_at ? Frame(cpu).local<uint8_t>(path_at).ptr().as<char>() : gaddr<char>(nullptr)) {
+	Loader(rc::Cpu& cpu, AerialView view, uint32_t frame)
+	    : c(cpu), self(view), depth(frame), surface(local_view<Surface>(surface_storage)), path(local_view<char[0x104]>(path_storage).ptr()) {
 		civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	}
 	void finish() {
@@ -182,7 +184,7 @@ struct Loader {
 
 // A sprite made in a block of the heap, or none.
 Sprite new_sprite(rc::Cpu& c, uint32_t depth) {
-	const Sprite sprite = civ3::cast<Sprite>(c, direct_at<crt::operator_new>(c, depth, 0x2cu));
+	const Sprite sprite = civ3::cast<Sprite>(c, direct_at<crt::operator_new>(c, depth, Sprite::size));
 	return sprite ? civ3::direct_at<civ3::engine::sprite_construct>(c, depth, sprite) : Sprite::none(c);
 }
 // The sprite of a slot, made where it is none.
@@ -273,7 +275,7 @@ gaddr<char> aerial_view_resolve(rc::Cpu& c, Scenario scenario, gaddr<const char>
 }
 
 void aerial_view_load_terrain(rc::Cpu& c, AerialView self) {
-	Loader l(c, self, 0x35c, 0x2c4, 0x344);
+	Loader l(c, self, 0x35c);
 	const int32_t water = self.water();
 	if (water <= AerialView::inland) {
 		civ3::direct_at<civ3::engine::surface_destruct>(c, l.depth, l.surface);
@@ -313,8 +315,9 @@ void aerial_view_load_terrain(rc::Cpu& c, AerialView self) {
 int32_t aerial_view_load_background(rc::Cpu& c, AerialView self, int32_t, uint8_t keep_roads) {
 	// Two surfaces, where the original's frame has them; the second is only
 	// made and released.
-	Loader l(c, self, 0x58c, 0x57c, 0);
-	const Surface unused = Frame(c).local<Surface>(0x2c4);
+	Loader l(c, self, 0x58c);
+	civ3::storage_t<Surface> unused_storage{};
+	const Surface unused = civ3::local_view<Surface>(unused_storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, l.depth, unused);
 	const int32_t layout = self.layout();
 	// The pictures by terrain, from plains' back to grassland's, each of the
@@ -367,7 +370,7 @@ int32_t aerial_view_load_background(rc::Cpu& c, AerialView self, int32_t, uint8_
 }
 
 void aerial_view_load_roads(rc::Cpu& c, AerialView self) {
-	Loader l(c, self, 0x2dc, 0x2c4, 0);
+	Loader l(c, self, 0x2dc);
 	for (uint32_t k = 0; k < 18; ++k) ensure(c, l.depth, self.road_sprites()[k]);
 	// The sheet of the city's era (the ancient era's without a city), and
 	// its row of the terrain.
@@ -436,7 +439,7 @@ void aerial_view_load_buildings(rc::Cpu& c, AerialView self) {
 	}
 	for (uint32_t k = 0; k < 14; ++k) ensure(c, depth, self.pieces()[k]);
 
-	Loader l(c, self, depth, 0x3c4, 0x10c);
+	Loader l(c, self, depth);
 	// The houses of the culture, in the era's row.
 	{
 		const int32_t y = self.era() * 0x6d + 1;
@@ -562,7 +565,7 @@ int32_t owner_palace_stage(rc::Cpu& c, uint32_t depth, AerialView self) {
 } // namespace
 
 void aerial_view_load_walls(rc::Cpu& c, AerialView self) {
-	Loader l(c, self, 0x2d8, 0x2c4, 0);
+	Loader l(c, self, 0x2d8);
 	whole_single(l, 0x1a, ::source_literals::str_city_view_imp_offshore.ptr(), ::source_literals::str_city_view_imp_offshore_sh.ptr());
 	whole_single(l, 0x21, ::source_literals::str_city_view_won_lhalex.ptr(), ::source_literals::str_city_view_won_lhalex_sh.ptr());
 	whole_single(l, 0x3d, ::source_literals::str_city_view_swon_sdi.ptr(), ::source_literals::str_city_view_swon_sdi_sh.ptr());
@@ -584,7 +587,7 @@ void aerial_view_load_walls(rc::Cpu& c, AerialView self) {
 }
 
 void aerial_view_load_harbor_towers(rc::Cpu& c, AerialView self) {
-	Loader l(c, self, 0x3e0, 0x2c4, 0x3c8);
+	Loader l(c, self, 0x3e0);
 	// The era's tag of the pictures' names.
 	constexpr std::string_view tags[4] = {"ANC", "REN", "IND", "MOD"};
 	const int32_t era = self.era();
@@ -645,7 +648,7 @@ void aerial_view_load_harbor_towers(rc::Cpu& c, AerialView self) {
 }
 
 void aerial_view_load_wonders(rc::Cpu& c, AerialView self) {
-	Loader l(c, self, 0x3e0, 0x2c4, 0x3c8);
+	Loader l(c, self, 0x3e0);
 	// The terrain's tag of the pictures' names (grassland's for one of none).
 	constexpr std::string_view tags[4] = {"G.pcx", "D.pcx", "T.pcx", "P.pcx"};
 	const int32_t terrain = self.terrain();
@@ -704,7 +707,7 @@ void aerial_view_load_wonders(rc::Cpu& c, AerialView self) {
 }
 
 void aerial_view_load_cultures(rc::Cpu& c, AerialView self) {
-	Loader l(c, self, 0x4e8, 0x3c8, 0x4cc);
+	Loader l(c, self, 0x4e8);
 	const int32_t culture = self.culture();
 	// Whether it is one of the five that have names. Its caller passes any
 	// culture above -1 (0x0040cf53), and a scenario's RACE record may give

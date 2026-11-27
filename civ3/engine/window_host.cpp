@@ -16,7 +16,8 @@ void window_from_pointer(rc::Cpu& c, Window window, gaddr<int32_t> x, gaddr<int3
 	if (const Ptr<WindowGraphics> graphics = window_graphics(c)) graphics->screen_to_client(c, x, y);
 	direct<window_from_screen>(c, window, x, y);
 	if (window != *host_window(c)) return;
-	const UiRect corner = Frame(c).local<UiRect>(16);
+	civ3::storage_t<UiRect> corner_storage{};
+	const UiRect corner = civ3::local_view<UiRect>(corner_storage);
 	corner.left() = 0;
 	corner.top() = 0;
 	if (const Ptr<WindowGraphics> graphics = window_graphics(c)) graphics->window_rect_at(c, 16, corner);
@@ -29,7 +30,8 @@ void window_from_pointer(rc::Cpu& c, Window window, gaddr<int32_t> x, gaddr<int3
 void window_set_host(rc::Cpu& c, Window window) {
 	host_window(c) = window;
 	if (!window) return;
-	const UiRect bounds = Frame(c).local<UiRect>(16);
+	civ3::storage_t<UiRect> bounds_storage{};
+	const UiRect bounds = civ3::local_view<UiRect>(bounds_storage);
 	bounds.left() = window.area_left();
 	bounds.top() = window.area_top();
 	bounds.right() = window.area_right();

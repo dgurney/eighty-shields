@@ -65,11 +65,12 @@ void unit_turn(rc::Cpu& c, uint32_t depth, Unit u) {
 // The frame's two messages: the interval's 0x1064 and the players' contacts'
 // 0x1030 below the entry esp (the original's _chkstk of 0x1064 and its
 // three pushes); the calls go below them.
-constexpr uint32_t frame_depth = 0x1064, interval_at = 0x1064, contacts_at = 0x1030;
+constexpr uint32_t frame_depth = 0x1064;
 
 } // namespace
 
 void receive_step(rc::Cpu& c, MpObject self, MessageHead) {
+	civ3::storage_t<ContactsMessage> m_value{};
 	const uint32_t d = frame_depth;
 	const auto fight = [&] { return direct_at<fight_attacks>(c, d, self, true); };
 	if (fight())
@@ -78,7 +79,8 @@ void receive_step(rc::Cpu& c, MpObject self, MessageHead) {
 	the_mp_object(c).waiting() = 1;
 	if (host(c, d)) {
 		const int32_t interval = direct_at<step_interval_of>(c, d, self, false);
-		const IntervalMessage m = Frame(c).local<IntervalMessage>(interval_at);
+		civ3::storage_t<IntervalMessage> m_storage{};
+		const IntervalMessage m = civ3::local_view<IntervalMessage>(m_storage);
 		direct_at<message_make>(c, d, m.head(), MessageKind::interval, uint32_t{sizeof(IntervalMessageLayout)}, 0u, 0);
 		m.interval() = interval;
 		civ3::direct_at<civ3::net::send_message_to_all>(c, d, self,
@@ -161,7 +163,7 @@ void receive_step(rc::Cpu& c, MpObject self, MessageHead) {
 		}
 	}
 	if (host(c, d)) {
-		const ContactsMessage m = Frame(c).local<ContactsMessage>(contacts_at);
+		const ContactsMessage m = civ3::local_view<ContactsMessage>(m_value);
 		direct_at<message_make>(c, d, m.head(), MessageKind::contacts, uint32_t{sizeof(ContactsMessageLayout)}, 0u, 0);
 		for (uint32_t p = 0; p < 32; ++p)
 			for (uint32_t k = 0; k < 32; ++k) m.contact()[p][k] = player(c, p).contact()[k].get();
@@ -199,7 +201,8 @@ void take_occupied_cities(rc::Cpu& c, MpObject) {
 	// The tile's next unit's slot of its chain, the frame's local at 0x10
 	// below the entry esp, which tile_units_get writes; the calls go below.
 	constexpr uint32_t depth = 0x10;
-	const Local<int32_t> next = Frame(c).local<int32_t>(depth);
+	civ3::storage_t<int32_t> next_storage{};
+	const Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
 	const IdList cities = the_city_list(c);
 	const IdList units = the_unit_list(c);
 	const TileUnits list = the_tile_units(c);
@@ -256,7 +259,7 @@ void world_turn(rc::Cpu& c) {
 		if (era() < 2 && direct<history::years_since>(c, book.ptr()) >= 1000) direct<ui::history_book_show>(c, book);
 		if (era() >= 2 && direct<history::years_since>(c, book.ptr()) >= 500) direct<ui::history_book_show>(c, book);
 	}
-	platform::process::debug_output(c, civ3::to_platform(::civ3::source_literals::str_city_net_update.ptr()));
+	platform::process::debug_output(c, civ3::host_text(c, ::civ3::source_literals::str_city_net_update.ptr()));
 	direct<trade_net::recompute_city_connections>(c, the_trade_net(c), 1);
 	direct<world::power_ranking>(c, the_game(c));
 	direct<score::update_averages>(c, the_game(c));

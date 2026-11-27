@@ -108,7 +108,7 @@ uint32_t jgl::font::release(rc::Cpu& c, Font self) {
 		f.font() = 0;
 	}
 	if (const gaddr<char> resource = f.resource().get()) {
-		platform::text::uninstall(c, civ3::to_platform(resource));
+		platform::text::uninstall(c, civ3::host_text(c, resource));
 		civ3::direct<jgl::crt::free>(c, resource);
 		f.resource() = nullptr;
 		platform::text::changed(c);
@@ -144,10 +144,11 @@ uint32_t jgl::font::load(rc::Cpu& c, Font self, civ3::gaddr<const char> path, ci
 	// holds any current directory the platform gives the game, the install's.
 	const std::string full = platform::file::current_directory(c) + "\\" + std::string(source.str().substr(0, 0x10000));
 	constexpr uint32_t file_depth = 0x104, call_depth = 0x114;
-	const civ3::Text<file_depth> file = civ3::Frame(c).local<char[file_depth]>(file_depth);
+	civ3::storage_t<char[file_depth]> file_storage{};
+	const civ3::Text<file_depth> file = civ3::local_view<char[file_depth]>(file_storage);
 	civ3::bytes_of(file).strcpy(full.c_str());
 	const platform::text::Install installed =
-		civ3::platform_at<platform::text::install>(c, call_depth, civ3::to_platform(resource), civ3::to_platform(file.ptr()));
+		civ3::platform_at<platform::text::install>(c, call_depth, civ3::host_text(c, resource), civ3::host_text(c, file.ptr()));
 	if (installed != platform::text::Install::ok) {
 		civ3::direct<jgl::crt::free>(c, resource);
 		f.resource() = nullptr;
@@ -209,7 +210,7 @@ uint32_t jgl::font::create(rc::Cpu& c, Font self, civ3::gaddr<const char> face, 
 int32_t jgl::font::text_width(rc::Cpu& c, Font self, civ3::gaddr<const char> text, uint32_t length) {
 	if (!text) return 0;
 	const std::optional<platform::text::Extent> e =
-		platform::text::extent(c, measuring_dc(c), self.font(), civ3::to_platform(text), length);
+		platform::text::extent(c, measuring_dc(c), self.font(), civ3::host_text(c, text), length);
 	return e ? e->width : 0;
 }
 

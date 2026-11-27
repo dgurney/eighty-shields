@@ -74,7 +74,7 @@ constexpr int32_t near_city = 6;
 
 // The calls go below the Surface the original constructs at 0x2c4 below the
 // entry esp, as its own calls do.
-constexpr uint32_t depth = 0x300, surface_at = 0x2c4;
+constexpr uint32_t depth = 0x300;
 
 UnitType type_of(const Cpu& c, const Unit& u) {
 	return civ3::the_scenario(c).unit_types()[static_cast<uint32_t>(u.type().get())];
@@ -227,7 +227,8 @@ namespace civ3::fighter {
 
 bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candidate) {
 	Battle b{c, f};
-	const civ3::Surface surface = civ3::Frame(c).local<civ3::Surface>(surface_at);
+	civ3::storage_t<civ3::Surface> surface_storage{};
+	const civ3::Surface surface = civ3::local_view<civ3::Surface>(surface_storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	const auto end = [&](bool result) {
 		civ3::direct_at<civ3::engine::surface_destruct>(c, depth, surface);

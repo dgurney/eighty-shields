@@ -199,7 +199,7 @@ uint32_t queue_read(rc::Cpu& c, NetQueue q, gaddr<const void> bytes) {
 		q.cursor().set(q.cursor()->next().get());
 		const gaddr<void> message = direct<crt::operator_new>(c, size);
 		if (!message) {
-			platform::process::debug_output(c, civ3::to_platform(::source_literals::str_net_queue_bad_count.ptr()));
+			platform::process::debug_output(c, civ3::host_text(c, ::source_literals::str_net_queue_bad_count.ptr()));
 			return at;
 		}
 		Bytes(c, message).copy_forward(c, saved + at, size);

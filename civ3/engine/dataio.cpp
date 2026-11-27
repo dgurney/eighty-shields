@@ -5,6 +5,17 @@
 // through them.
 
 #include "civ3/engine/native/dataio.h"
+#include "platform/log.h"
+#include "civ3/ui/native/main_screen_ends.h"
+#include "civ3/engine/saved_fields.h"
+#include "civ3/game/city.h"
+#include "civ3/game/map.h"
+#include "civ3/game/palace.h"
+#include "civ3/game/player.h"
+#include "civ3/game/tile.h"
+#include "civ3/game/tutorial.h"
+#include "civ3/net/mp_object.h"
+#include "civ3/ui/advisor_foreign.h"
 #include "civ3/source_literals.h"
 #include "civ3/guest/override.h"
 
@@ -29,6 +40,62 @@ using civ3::DataIO;
 
 // MessageBoxA's arguments: no owner window, and MB_OK.
 constexpr uint32_t no_window = 0, mb_ok = 0;
+
+// DataIO assignment copies the range pointers verbatim. In particular a
+// city's improvements can still point at another CityBuildings' count.
+// Resolve the fields relative to that block's first member.
+template <class V>
+bool transfer_block(DataIO io, const civ3::SavedRange<V>& range, civ3::Bytes payload, uint32_t count, bool writing) {
+	const V owner = civ3::cast<V>(civ3::Bytes(io.block_begin()) - range.native_first);
+	if (writing) payload.fill(0, count);
+	civ3::detail::visit_saved_fields(owner, range.first, range.first + count, payload,
+		[writing](civ3::Bytes field, civ3::Bytes file, uint32_t size) {
+			if (writing) file.copy(field, size);
+			else field.copy(file, size);
+		});
+	return true;
+}
+
+bool transfer_object_fields(DataIO io, civ3::Bytes payload, uint32_t count, bool writing) {
+	const civ3::Vtable table = io.vtable();
+	if (table == CIV3_VTABLE(main_screen_cnsl_vtable)) {
+		civ3::ui::console_fields(io, {payload, count, writing});
+		return true;
+	}
+	if (table == CIV3_VTABLE(bitmap_vtable))
+		return transfer_block(io, civ3::bitmap_block, payload, count, writing);
+	if (table == CIV3_VTABLE(city_buildings_vtable))
+		return transfer_block(io, civ3::city_buildings_block, payload, count, writing);
+	if (table == CIV3_VTABLE(citizen_vtable))
+		return transfer_block(io, civ3::citizen_block, payload, count, writing);
+	if (table == CIV3_VTABLE(continent_vtable))
+		return transfer_block(io, civ3::continent_block, payload, count, writing);
+	if (table == CIV3_VTABLE(culture_vtable))
+		return transfer_block(io, civ3::culture_block, payload, count, writing);
+	if (table == CIV3_VTABLE(espionage_base_vtable) || table == CIV3_VTABLE(espionage_vtable_1) || table == CIV3_VTABLE(espionage_vtable_2))
+		return transfer_block(io, civ3::espionage_block, payload, count, writing);
+	if (table == CIV3_VTABLE(palace_vtable))
+		return transfer_block(io, civ3::palace_block, payload, count, writing);
+	if (table == CIV3_VTABLE(tutorial_vtable))
+		return transfer_block(io, civ3::tutorial_block, payload, count, writing);
+	if (table == CIV3_VTABLE(foreign_advisor_dataio_vtable))
+		return transfer_block(io, civ3::foreign_block, payload, count, writing);
+	if (table == CIV3_VTABLE(mp_object_vtable))
+		return transfer_block(io, civ3::mp_object_block, payload, count, writing);
+	const bool airbase = table == CIV3_VTABLE(airfield_vtable);
+	if (!airbase && table != CIV3_VTABLE(colony_vtable) && table != CIV3_VTABLE(outpost_vtable) &&
+	    table != CIV3_VTABLE(radar_tower_vtable) && table != CIV3_VTABLE(victory_location_vtable)) return false;
+	// Placement writes full dwords. In particular, victory_location_construct
+	// (0x005dbce0) initializes the holder to dword -1.
+	const civ3::MapBuilding building = io.as<civ3::MapBuilding>();
+	const civ3::SavedFields fields(payload, count, writing);
+	fields.scalar(0, building.id());
+	fields.scalar(4, building.x_word());
+	fields.scalar(8, building.y_word());
+	fields.scalar(12, building.owner_word());
+	if (airbase) fields.scalar(16, building.airlifted());
+	return true;
+}
 
 } // namespace
 
@@ -94,10 +161,24 @@ uint32_t civ3::engine::dataio_write(rc::Cpu& c, const civ3::DataIO io, gaddr<voi
 	record.at<uint32_t>(0) = io.fourcc().get();
 	record.at<int32_t>(4) = io.size().get();
 	const uint32_t n = static_cast<uint32_t>(io.size().get());
-	(record + DataIO::header).copy_forward(c, Bytes(io.block_begin()), n);
+	if (!transfer_object_fields(io, record + DataIO::header, n, true))
+		(record + DataIO::header).copy_forward(c, Bytes(io.block_begin()), n);
 	return static_cast<uint32_t>(io.size().get()) + DataIO::header;
 }
 CIV3_ADAPTER(dataio_write, civ3::engine::dataio_write);
+
+std::optional<uint32_t> civ3::engine::dataio_payload_size(rc::Cpu& c, DataIO io, const Bytes& record) {
+	if (io.fourcc() == record.at<uint32_t>(0).get()) {
+		const int32_t size = record.at<int32_t>(4);
+		// dataio_read's signed minimum at 0x004fcbf1 gives rep movsd at
+		// 0x004fcbff a near-4 GiB copy for a negative length and faults.
+		if (size < 0) platform::fatal("negative DataIO payload size %d", size);
+		return static_cast<uint32_t>(size);
+	}
+	platform::process::debug_output(c, civ3::host_text(c, ::civ3::source_literals::str_fourcc_mismatch.ptr()));
+	direct<dataio_fail>(c, io, 0u, DataIO::out_of_sync);
+	return std::nullopt;
+}
 
 // read(bytes): the record at `bytes` into the block, as much of it as both
 // have, and the record's size with the header, which can be larger than
@@ -111,14 +192,12 @@ uint32_t civ3::engine::dataio_read(rc::Cpu& c, const civ3::DataIO io, gaddr<void
 	const gaddr<uint8_t> block = io.block_begin().get();
 	if (!block) return 0;
 	const Bytes record(c, bytes);
-	if (io.fourcc() != record.at<uint32_t>(0).get()) {
-		platform::process::debug_output(c, civ3::to_platform(::civ3::source_literals::str_fourcc_mismatch.ptr()));
-		direct<dataio_fail>(c, io, 0u, DataIO::out_of_sync);
-		return 0;
-	}
-	const int32_t recorded = record.at<int32_t>(4);
-	Bytes(c, block).copy_forward(c, record + DataIO::header, static_cast<uint32_t>(recorded <= size ? recorded : size));
-	return static_cast<uint32_t>(recorded) + DataIO::header;
+	const auto recorded = dataio_payload_size(c, io, record);
+	if (!recorded) return 0;
+	const uint32_t count = std::min(*recorded, static_cast<uint32_t>(size));
+	if (!transfer_object_fields(io, record + DataIO::header, count, false))
+		Bytes(c, block).copy_forward(c, record + DataIO::header, count);
+	return *recorded + DataIO::header;
 }
 CIV3_ADAPTER(dataio_read, civ3::engine::dataio_read);
 
@@ -133,17 +212,17 @@ uint32_t civ3::engine::dataio_fail(rc::Cpu& c, DataIO io, uint32_t has_code, uin
 	                                 : static_cast<uint32_t>(DataIO::past_end);
 	// The FOURCC as a string, and the message, which sprintf writes, in the
 	// frame, and the calls below them.
-	const Frame frame(c);
-	const gaddr<uint32_t> name = frame.local<uint32_t>(depth).ptr();
-	const gaddr<uint8_t> text = frame.local<uint8_t>(0x100).ptr();
-	deref(c, name) = io.fourcc().get();
-	frame.local<uint8_t>(depth - 4) = 0;
+	char name[5]{};
+	char text_buffer[256]{};
+	const auto text = pointer_from_host<char>(c, text_buffer);
+	const uint32_t fourcc = io.fourcc();
+	std::memcpy(name, &fourcc, sizeof(fourcc));
 	const gaddr<const char> format = error == DataIO::past_end      ? ::source_literals::str_past_end.ptr()
 	                        : error == DataIO::out_of_sync ? ::source_literals::str_out_of_sync.ptr()
 	                                                       : ::source_literals::str_system_error.ptr();
-	civ3::crt::format(c, text.as<char>(), format, civ3::crt::string_arg(c, name.as<const char>()));
+	civ3::crt::format(c, text.as<char>(), format, civ3::crt::string_arg(c, pointer_from_host<const char>(c, name)));
 	io.last_error() = static_cast<int32_t>(error);
-	return civ3::platform_at<platform::dialog::message>(c, depth, no_window, civ3::to_platform(text), civ3::to_platform(::source_literals::str_dataio_error.ptr()), mb_ok);
+	return civ3::platform_at<platform::dialog::message>(c, depth, no_window, civ3::host_text(c, text), civ3::host_text(c, ::source_literals::str_dataio_error.ptr()), mb_ok);
 }
 CIV3_ADAPTER(dataio_fail, civ3::engine::dataio_fail);
 

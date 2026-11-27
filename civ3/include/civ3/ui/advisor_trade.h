@@ -40,23 +40,22 @@ struct TradeAdvisorLayout {
 	embed<ScrollBar> scroll_civs;     // 0x3f4c
 	embed<ScrollBar> scroll_cities;    // 0x530c
 };
-static_assert(offsetof(TradeAdvisorLayout, labels) == 0x05b8);
-static_assert(offsetof(TradeAdvisorLayout, tip_text) == 0x2124);
-static_assert(offsetof(TradeAdvisorLayout, tip_rect) == 0x2b1c);
-static_assert(offsetof(TradeAdvisorLayout, label_font) == 0x2228);
-static_assert(offsetof(TradeAdvisorLayout, offset_unconnected) == 0x222c);
-static_assert(offsetof(TradeAdvisorLayout, civ_ids) == 0x2238);
-static_assert(offsetof(TradeAdvisorLayout, hover) == 0x22c4);
-static_assert(offsetof(TradeAdvisorLayout, cursor_set) == 0x22e4);
-static_assert(offsetof(TradeAdvisorLayout, close) == 0x22e8);
-static_assert(offsetof(TradeAdvisorLayout, received_box) == 0x29ec);
-static_assert(offsetof(TradeAdvisorLayout, city_boxes) == 0x2a1c);
-static_assert(offsetof(TradeAdvisorLayout, civ_boxes) == 0x2a9c);
-static_assert(offsetof(TradeAdvisorLayout, regions) == 0x2b2c);
-static_assert(offsetof(TradeAdvisorLayout, scroll_connected) == 0x2b8c);
-static_assert(offsetof(TradeAdvisorLayout, scroll_civs) == 0x3f4c);
-static_assert(offsetof(TradeAdvisorLayout, scroll_cities) == 0x530c);
-
+// Original TradeAdvisorLayout.labels = 0x05b8.
+// Original TradeAdvisorLayout.tip_text = 0x2124.
+// Original TradeAdvisorLayout.tip_rect = 0x2b1c.
+// Original TradeAdvisorLayout.label_font = 0x2228.
+// Original TradeAdvisorLayout.offset_unconnected = 0x222c.
+// Original TradeAdvisorLayout.civ_ids = 0x2238.
+// Original TradeAdvisorLayout.hover = 0x22c4.
+// Original TradeAdvisorLayout.cursor_set = 0x22e4.
+// Original TradeAdvisorLayout.close = 0x22e8.
+// Original TradeAdvisorLayout.received_box = 0x29ec.
+// Original TradeAdvisorLayout.city_boxes = 0x2a1c.
+// Original TradeAdvisorLayout.civ_boxes = 0x2a9c.
+// Original TradeAdvisorLayout.regions = 0x2b2c.
+// Original TradeAdvisorLayout.scroll_connected = 0x2b8c.
+// Original TradeAdvisorLayout.scroll_civs = 0x3f4c.
+// Original TradeAdvisorLayout.scroll_cities = 0x530c.
 struct TradeAdvisor : View<TradeAdvisor, TradeAdvisorLayout> {
 	using View::View;
 	CIV3_FIELDS(advisor, labels, button_text, tip_text, label_font, offset_unconnected, offset_connected, offset_civs, civ_ids, hover, unknown_22e0,

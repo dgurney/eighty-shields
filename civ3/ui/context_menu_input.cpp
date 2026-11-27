@@ -18,7 +18,7 @@
 #include "civ3/engine/native/text_markup.h"
 #include "civ3/ui/controls.h"
 #include "civ3/source_literals.h"
-#include "platform/guest_rect.h"
+#include "civ3/engine/rectangle.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
@@ -36,7 +36,6 @@ int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 
 // The rectangle local, where the original's frame has it.
 constexpr uint32_t rect_depth = 0x10;
-civ3::UiRect frame_rect(rc::Cpu& c) { return civ3::Frame(c).local<civ3::UiRect>(rect_depth); }
 
 civ3::Surface surface_of(ContextMenu self) { return self.form().surface(); }
 
@@ -139,7 +138,8 @@ void civ3::ui::context_menu_draw_item(rc::Cpu& c, ContextMenu self, int32_t inde
 	const bool chosen = index == self.chosen();
 	const uint32_t flags = item.flags();
 	const int32_t height = row_height_unless_less(c, self);
-	const civ3::UiRect rect = frame_rect(c);
+	civ3::UiRect::Layout rect_storage{};
+	const civ3::UiRect rect = civ3::local_view<civ3::UiRect>(rect_storage);
 	surface_rect(c, self, rect);
 	const int32_t border = civ3::context_menu_border(c).get();
 	rect.left() = rect.left() + 2 * border;
@@ -231,7 +231,8 @@ void civ3::ui::context_menu_draw(rc::Cpu& c, const civ3::ContextMenu self) {
 		civ3::DrawingFont(c, context_menu_font(c).get()), civ3::DrawingFont(c, 0), civ3::DrawingFont(c, 0),
 		civ3::DrawingFont(c, 0)))
 		return;
-	const civ3::UiRect rect = frame_rect(c);
+	civ3::UiRect::Layout rect_storage{};
+	const civ3::UiRect rect = civ3::local_view<civ3::UiRect>(rect_storage);
 	surface_rect(c, self, rect);
 	const ContextMenuDrawHooks hooks = context_menu_draw_hooks(c);
 	self.item_hook() = hooks.item().get();
@@ -273,22 +274,24 @@ CIV3_ADAPTER(context_menu_hover, civ3::ui::context_menu_hover);
 // screen. The window's conversion writes the argument slots, as the
 // original's does.
 uint32_t civ3::ui::context_menu_mouse_move(rc::Cpu& c, ContextMenu self, int32_t x, int32_t y) {
+	int32_t x_slot_storage = x;
+	int32_t y_slot_storage = y;
 	const JglSurface jgl = drawing_surface(c, self.form().surface());
 	const Clip area = jgl ? jgl.bounds(c) : Clip(c, 0);
 	if (civ3::direct<civ3::ui::rect_contains>(c, x, y, area.as<UiRect>())) {
 		hover(c, self, y);
-		return civ3::previous_result(c);
+		return 0u;
 	}
 	if (self.chosen() != -1) {
 		self.chosen() = -1;
 		self.as<::civ3::Window>().refresh(c);
 	}
 	if (self.owner()) {
-		const Frame frame(c);
-		const Local<int32_t> at_x = frame.arg<int32_t>(0), at_y = frame.arg<int32_t>(1);
+
+		const Local<int32_t> at_x = civ3::local_view<int32_t>(x_slot_storage), at_y = civ3::local_view<int32_t>(y_slot_storage);
 		civ3::direct<civ3::engine::window_to_screen>(c, self.form().window(), at_x.ptr(), at_y.ptr());
 		direct<menu_bar_hover>(c, MenuBar(c, self.owner().get().as<MenuBar>()), at_x.get(), at_y.get());
-		return civ3::previous_result(c);
+		return 0u;
 	}
 	return 0;
 }
@@ -298,9 +301,10 @@ CIV3_ADAPTER(context_menu_mouse_move, civ3::ui::context_menu_mouse_move);
 // again and the menu bar it drops from is told of the press at its place
 // there.
 uint32_t civ3::ui::context_menu_mouse_down(rc::Cpu& c, ContextMenu self, int32_t x, int32_t y) {
-	const civ3::UiRect rect = frame_rect(c);
+	civ3::UiRect::Layout rect_storage{};
+	const civ3::UiRect rect = civ3::local_view<civ3::UiRect>(rect_storage);
 	surface_rect(c, self, rect);
-	uint32_t result = civ3::platform_at<platform::rect::contains>(c, rect_depth, rect, u32(x), u32(y));
+	uint32_t result = platform::rect::contains(civ3::rect_storage(c, rect), u32(x), u32(y));
 	if (result) return result;
 	self.as<::civ3::Window>().close_at(c, rect_depth);
 	result = civ3::direct_at<civ3::engine::game_prepare_screens>(c, rect_depth);
@@ -320,9 +324,10 @@ CIV3_ADAPTER(context_menu_mouse_down, civ3::ui::context_menu_mouse_down);
 // but where the item's id is -2 and the menu's hook keeps it open; over
 // a separator or no item, none is chosen and the menu is drawn anew.
 uint32_t civ3::ui::context_menu_mouse_up(rc::Cpu& c, ContextMenu self, int32_t x, int32_t y) {
-	const civ3::UiRect rect = frame_rect(c);
+	civ3::UiRect::Layout rect_storage{};
+	const civ3::UiRect rect = civ3::local_view<civ3::UiRect>(rect_storage);
 	surface_rect(c, self, rect);
-	const uint32_t inside = civ3::platform_at<platform::rect::contains>(c, rect_depth, rect, u32(x), u32(y));
+	const uint32_t inside = platform::rect::contains(civ3::rect_storage(c, rect), u32(x), u32(y));
 	if (!inside) return inside;
 	y -= civ3::context_menu_border(c).get();
 	const int32_t row = y / row_height_after(c, self);
@@ -358,8 +363,9 @@ CIV3_ADAPTER(context_menu_right_up, civ3::ui::context_menu_right_up);
 // is, upper or lower case, which closes the menu. Other keys go to its
 // parent. 1 for a key it took, else 0.
 uint32_t civ3::ui::context_menu_key_down(rc::Cpu& c, ContextMenu self, int32_t ch, uint32_t key) {
+	uint32_t key_slot_storage = key;
 	key &= ~0x40000u;
-	const Local<uint32_t> key_slot = Frame(c).arg<uint32_t>(1);
+	const Local<uint32_t> key_slot = civ3::local_view<uint32_t>(key_slot_storage);
 	// The original keeps the key without the bit in its argument's slot,
 	// which it passes on so.
 	key_slot.set(key);

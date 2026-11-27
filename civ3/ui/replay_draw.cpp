@@ -67,7 +67,8 @@ ReplayCityTile slot(Cpu& c, uint32_t i) {
 // the rewrite takes them free, as the slots its razed cities free are
 // (docs/re/departures.md, "The replay's new slots for founded cities").
 void keep(Cpu& c, int32_t x, int32_t y) {
-	const ReplayCityTile fill = civ3::Frame(c).local<ReplayCityTile>(0x10);
+	civ3::storage_t<ReplayCityTile> fill_storage{};
+	const ReplayCityTile fill = civ3::local_view<ReplayCityTile>(fill_storage);
 	for (uint32_t i = 0; i < civ3::int_vector::pairs_count(c, tiles(c)); ++i) {
 		if (slot(c, i).x() < 0) {
 			slot(c, i).set(x, y);

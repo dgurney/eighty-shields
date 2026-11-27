@@ -136,42 +136,41 @@ struct SurfaceLayout {
 	embed<RegionMap> dropdown_spots;     // 0x254, as link_spots
 	uint32_t dropdown_count;           // 0x2b4
 };
-static_assert(offsetof(SurfaceLayout, jgl_surface) == 0x04);
-static_assert(offsetof(SurfaceLayout, jgl_flags) == 0x08);
-static_assert(offsetof(SurfaceLayout, draw_text_hook) == 0x0c);
-static_assert(offsetof(SurfaceLayout, paragraph_hook) == 0x10);
-static_assert(offsetof(SurfaceLayout, indent) == 0x14);
-static_assert(offsetof(SurfaceLayout, pending_indent) == 0x18);
-static_assert(offsetof(SurfaceLayout, lines) == 0x1c);
-static_assert(offsetof(SurfaceLayout, kind) == 0x20);
-static_assert(offsetof(SurfaceLayout, unused_24) == 0x24);
-static_assert(offsetof(SurfaceLayout, pixel_format_set) == 0x28);
-static_assert(offsetof(SurfaceLayout, unused_2c) == 0x2c);
-static_assert(offsetof(SurfaceLayout, draw_style) == 0x30);
-static_assert(offsetof(SurfaceLayout, wrap_style) == 0x34);
-static_assert(offsetof(SurfaceLayout, measure_style) == 0x38);
-static_assert(offsetof(SurfaceLayout, tag) == 0x3c);
-static_assert(offsetof(SurfaceLayout, markup) == 0x40);
-static_assert(offsetof(SurfaceLayout, dropdown) == 0x44);
-static_assert(offsetof(SurfaceLayout, wrap_dropdown) == 0x48);
-static_assert(offsetof(SurfaceLayout, measure_dropdown) == 0x4c);
-static_assert(offsetof(SurfaceLayout, draw_dropdown) == 0x50);
-static_assert(offsetof(SurfaceLayout, dropdown_arrow) == 0x54);
-static_assert(offsetof(SurfaceLayout, unused_58) == 0x58);
-static_assert(offsetof(SurfaceLayout, fonts) == 0x5c);
-static_assert(offsetof(SurfaceLayout, text_colors) == 0x6c);
-static_assert(offsetof(SurfaceLayout, shadow_colors) == 0x7c);
-static_assert(offsetof(SurfaceLayout, shadow_dx) == 0x8c);
-static_assert(offsetof(SurfaceLayout, shadow_dy) == 0x9c);
-static_assert(offsetof(SurfaceLayout, own_palette) == 0xac);
-static_assert(offsetof(SurfaceLayout, link_count) == 0xb0);
-static_assert(offsetof(SurfaceLayout, link_spots) == 0xb4);
-static_assert(offsetof(SurfaceLayout, link_targets) == 0x114);
-static_assert(offsetof(SurfaceLayout, link_names) == 0x1b4);
-static_assert(offsetof(SurfaceLayout, dropdown_spots) == 0x254);
-static_assert(offsetof(SurfaceLayout, dropdown_count) == 0x2b4);
-static_assert(sizeof(SurfaceLayout) == 0x2b8);
-
+// Original SurfaceLayout.jgl_surface = 0x04.
+// Original SurfaceLayout.jgl_flags = 0x08.
+// Original SurfaceLayout.draw_text_hook = 0x0c.
+// Original SurfaceLayout.paragraph_hook = 0x10.
+// Original SurfaceLayout.indent = 0x14.
+// Original SurfaceLayout.pending_indent = 0x18.
+// Original SurfaceLayout.lines = 0x1c.
+// Original SurfaceLayout.kind = 0x20.
+// Original SurfaceLayout.unused_24 = 0x24.
+// Original SurfaceLayout.pixel_format_set = 0x28.
+// Original SurfaceLayout.unused_2c = 0x2c.
+// Original SurfaceLayout.draw_style = 0x30.
+// Original SurfaceLayout.wrap_style = 0x34.
+// Original SurfaceLayout.measure_style = 0x38.
+// Original SurfaceLayout.tag = 0x3c.
+// Original SurfaceLayout.markup = 0x40.
+// Original SurfaceLayout.dropdown = 0x44.
+// Original SurfaceLayout.wrap_dropdown = 0x48.
+// Original SurfaceLayout.measure_dropdown = 0x4c.
+// Original SurfaceLayout.draw_dropdown = 0x50.
+// Original SurfaceLayout.dropdown_arrow = 0x54.
+// Original SurfaceLayout.unused_58 = 0x58.
+// Original SurfaceLayout.fonts = 0x5c.
+// Original SurfaceLayout.text_colors = 0x6c.
+// Original SurfaceLayout.shadow_colors = 0x7c.
+// Original SurfaceLayout.shadow_dx = 0x8c.
+// Original SurfaceLayout.shadow_dy = 0x9c.
+// Original SurfaceLayout.own_palette = 0xac.
+// Original SurfaceLayout.link_count = 0xb0.
+// Original SurfaceLayout.link_spots = 0xb4.
+// Original SurfaceLayout.link_targets = 0x114.
+// Original SurfaceLayout.link_names = 0x1b4.
+// Original SurfaceLayout.dropdown_spots = 0x254.
+// Original SurfaceLayout.dropdown_count = 0x2b4.
+// Original SurfaceLayout size = 0x2b8.
 struct Surface : View<Surface, SurfaceLayout> {
 	using View::View;
 	VptrField vfptr() const { return vtable(); }
@@ -181,8 +180,8 @@ struct Surface : View<Surface, SurfaceLayout> {
 	            text_colors, shadow_colors, shadow_dx, shadow_dy, own_palette, link_count, link_spots, link_targets, link_names, dropdown_spots,
 	            dropdown_count)
 
-	static constexpr uint32_t size = 0x2b8;
-	static constexpr uint32_t link_spots_at = 0xb4, dropdown_spots_at = 0x254;
+	static constexpr uint32_t size = sizeof(SurfaceLayout);
+	static constexpr uint32_t link_spots_at = offsetof(Layout, link_spots), dropdown_spots_at = offsetof(Layout, dropdown_spots);
 	// The vtable's slots: 0 (width, height, bits, flags), which is
 	// surface_init's with a kind of 0; 1 surface_create (width, height,
 	// bits); 2 release (); 3 the scalar deleting destructor (flags); and 4

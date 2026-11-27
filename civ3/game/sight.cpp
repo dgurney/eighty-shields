@@ -131,7 +131,9 @@ void clear_radar_cover(Cpu& c, Player p, int32_t x, int32_t y) { tile_there(c, x
 // original asks the terrain again for an outpost off mountains.
 bool building_sees_tile(Cpu& c, Player p, int32_t x, int32_t y, bool radar_only) {
 	constexpr uint32_t depth = 8;
-	const gaddr<int32_t> dx = civ3::Frame(c).local<int32_t>(8).ptr(), dy = civ3::Frame(c).local<int32_t>(4).ptr();
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const gaddr<int32_t> dx = civ3::local_view<int32_t>(dx_storage).ptr(), dy = civ3::local_view<int32_t>(dy_storage).ptr();
 	for (int32_t n = 0; n < searched; ++n) {
 		direct_at<map::neighbor_offset>(c, depth, n, dx, dy);
 		const Map map = the_map(c);

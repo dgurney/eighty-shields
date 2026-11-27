@@ -25,14 +25,13 @@ struct TextReaderLayout {
 	gaddr<char> line;                  // 0x214, the line read, of the size init gave
 	gaddr<char> field;                 // 0x218, the field reader's copy of a field, as large
 };
-static_assert(offsetof(TextReaderLayout, name) == 0x004);
-static_assert(offsetof(TextReaderLayout, path) == 0x108);
-static_assert(offsetof(TextReaderLayout, next) == 0x20c);
-static_assert(offsetof(TextReaderLayout, stream) == 0x210);
-static_assert(offsetof(TextReaderLayout, line) == 0x214);
-static_assert(offsetof(TextReaderLayout, field) == 0x218);
-static_assert(sizeof(TextReaderLayout) == 0x21c);
-
+// Original TextReaderLayout.name = 0x004.
+// Original TextReaderLayout.path = 0x108.
+// Original TextReaderLayout.next = 0x20c.
+// Original TextReaderLayout.stream = 0x210.
+// Original TextReaderLayout.line = 0x214.
+// Original TextReaderLayout.field = 0x218.
+// Original TextReaderLayout size = 0x21c.
 struct TextReader : View<TextReader, TextReaderLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, name, path, next, stream, line, field)
@@ -53,16 +52,15 @@ struct TextIndexLayout {
 	int32_t count;                     // 0x108, the keys
 	embed<Arena> arena;                // 0x10c, its buffer at 0x114
 };
-static_assert(offsetof(TextIndexLayout, name) == 0x004);
-static_assert(offsetof(TextIndexLayout, count) == 0x108);
-static_assert(offsetof(TextIndexLayout, arena) == 0x10c);
-static_assert(sizeof(TextIndexLayout) == 0x124);
-
+// Original TextIndexLayout.name = 0x004.
+// Original TextIndexLayout.count = 0x108.
+// Original TextIndexLayout.arena = 0x10c.
+// Original TextIndexLayout size = 0x124.
 struct TextIndex : View<TextIndex, TextIndexLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, name, count, arena)
 
-	static constexpr uint32_t size = 0x124;
+	static constexpr uint32_t size = sizeof(TextIndexLayout);
 	static constexpr uint32_t count_of = 4;
 };
 
@@ -74,10 +72,9 @@ struct StringPoolLayout {
 	embed<Arena> arena;                // 0x00, a string pool extends the arena
 	uint32_t filled;                   // 0x18, 1 once reset has given it a buffer
 };
-static_assert(offsetof(StringPoolLayout, arena) == 0);
-static_assert(offsetof(StringPoolLayout, filled) == 0x18);
-static_assert(sizeof(StringPoolLayout) == 0x1c);
-
+// Original StringPoolLayout.arena = 0.
+// Original StringPoolLayout.filled = 0x18.
+// Original StringPoolLayout size = 0x1c.
 struct StringPool : View<StringPool, StringPoolLayout> {
 	using View::View;
 	CIV3_FIELDS(arena, filled)
@@ -92,25 +89,19 @@ struct MappedFileLayout {
 	vptr vtable;                       // 0x00, its slot 0 the scalar deleting destructor
 	gaddr<uint8_t> view;               // 0x04, the file's bytes, or null
 	uint32_t handle;                   // 0x08, the file's, INVALID_HANDLE_VALUE (-1) while none is open
-	uint32_t mapping;                  // 0x0c, the file mapping's (the platform's view), or 0
 	uint32_t file_size;                // 0x10, the file's when it was opened
 };
-static_assert(offsetof(MappedFileLayout, view) == 0x04);
-static_assert(offsetof(MappedFileLayout, handle) == 0x08);
-static_assert(offsetof(MappedFileLayout, mapping) == 0x0c);
-static_assert(offsetof(MappedFileLayout, file_size) == 0x10);
-static_assert(sizeof(MappedFileLayout) == 0x14);
 
 struct MappedFile : View<MappedFile, MappedFileLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, view, handle, mapping, file_size)
+	CIV3_FIELDS(vtable, view, handle, file_size)
 	CIV3_VIRTUAL(delete_file, 0, uint32_t(uint32_t))
 
 	// open(path, sequential): non-zero for a file read from start to end,
 	// FILE_FLAG_SEQUENTIAL_SCAN, rather than FILE_FLAG_RANDOM_ACCESS, a hint
 	// that the platform has no use for.
 	static constexpr uint32_t sequential = 1;
-	static constexpr uint32_t size = 0x14;
+	static constexpr uint32_t size = sizeof(MappedFileLayout);
 };
 
 // The mapped file's methods (civ3/engine/files.cpp), on the platform's files

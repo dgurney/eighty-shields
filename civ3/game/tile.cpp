@@ -5,6 +5,7 @@
 // The record functions are the DataIO's methods, so they get the DataIO at
 // 0x3c in ecx.
 
+#include "civ3/engine/saved_fields.h"
 #include "civ3/engine/native/dataio.h"
 #include "civ3/game/native/tile.h"
 #include "civ3/ui/animator.h"
@@ -156,8 +157,7 @@ uint32_t civ3::game::tile_write(rc::Cpu& c, DataIO io, gaddr<void> bytes) {
 	const Tile t = tile_of(c, io);
 	uint32_t written = 0;
 	for (int k = 0; k < 4; ++k) {
-		set_block(c, t, k);
-		const uint32_t n = civ3::direct<civ3::engine::dataio_write>(c, t.io(), bytes + written);
+		const uint32_t n = civ3::write_saved_record(c, io, t, blocks[k], Bytes(c, bytes + written));
 		if (!n) return written;
 		written += n;
 	}
@@ -174,8 +174,7 @@ CIV3_ADAPTER(tile_write, civ3::game::tile_write);
 // the game puts back later. Returns the bytes read, or 0 if a record fails.
 uint32_t civ3::game::tile_read(rc::Cpu& c, DataIO io, gaddr<void> bytes) {
 	const Tile t = tile_of(c, io);
-	set_block(c, t, 0);
-	const uint32_t n = civ3::direct<civ3::engine::dataio_read>(c, t.io(), bytes);
+	const uint32_t n = civ3::read_saved_record(c, io, t, blocks[0], Bytes(c, bytes));
 	if (!n) return 0;
 	if (civ3::save_major(c) < first_major_with_version) t.version() = 0;
 	Field<int32_t> known = tile_record_version(c);
@@ -189,14 +188,12 @@ uint32_t civ3::game::tile_read(rc::Cpu& c, DataIO io, gaddr<void> bytes) {
 	}
 	uint32_t offset = n;
 	if (t.version() >= 3) {
-		set_block(c, t, 1);
-		const uint32_t r = civ3::direct<civ3::engine::dataio_read>(c, t.io(), bytes + n);
+		const uint32_t r = civ3::read_saved_record(c, io, t, blocks[1], Bytes(c, bytes + n));
 		if (!r) return 0;
 		offset += r;
 	}
 	if (t.version() >= 5) {
-		set_block(c, t, 2);
-		const uint32_t r = civ3::direct<civ3::engine::dataio_read>(c, t.io(), bytes + offset);
+		const uint32_t r = civ3::read_saved_record(c, io, t, blocks[2], Bytes(c, bytes + offset));
 		if (!r) return 0;
 		offset += r;
 	}
@@ -207,8 +204,7 @@ uint32_t civ3::game::tile_read(rc::Cpu& c, DataIO io, gaddr<void> bytes) {
 		offset += gap_before_view;
 	// The scenario's old_format, by its own name, which the tester needs.
 	civ3::direct<civ3::tile::upgrade>(c, t, civ3::the_scenario(c).old_format().get() != 0);
-	set_block(c, t, 3);
-	const uint32_t r = civ3::direct<civ3::engine::dataio_read>(c, t.io(), bytes + offset);
+	const uint32_t r = civ3::read_saved_record(c, io, t, blocks[3], Bytes(c, bytes + offset));
 	if (!r) return 0;
 	t.unit() = -1;
 	return r + offset;

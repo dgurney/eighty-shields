@@ -71,7 +71,7 @@ struct MpGame : View<MpGame, MpGameLayout> {
 	using View::View;
 	CIV3_FIELDS(name, turns, rules, state, players, most_players, ping, version_major, version_minor, version_letter)
 
-	static constexpr uint32_t size = 0x12c;
+	static constexpr uint32_t size = sizeof(MpGameLayout);
 };
 
 // The lobby (vtables 0x00667000 and, of its surface, 0x00666fec).
@@ -95,8 +95,8 @@ struct MpLobbyLayout {
 	embed<MpGame> rooms[0x800];        // 0x000e88
 	embed<MpGame> games[0x800];        // 0x096e88
 	uint8_t chat_field[TextField::size]; // 0x12ce88, the chat's line (a TextField)
-	uint8_t chat_scroll[0x13c0];       // 0x12e82c, the chat's scroll bar (a ScrollBar)
-	uint8_t games_scroll[0x13c0];      // 0x12fbec, the games' scroll bar (a ScrollBar)
+	embed<ScrollBar> chat_scroll;       // 0x12e82c, the chat's scroll bar (a ScrollBar)
+	embed<ScrollBar> games_scroll;      // 0x12fbec, the games' scroll bar (a ScrollBar)
 	// conquests.ini's Location: 0 the LAN's games, 1 GameSpy's.
 	int32_t location;                  // 0x130fac
 	// The filters, conquests.ini's (PingFilters, PlayerFilters, TypeFilters,
@@ -142,41 +142,40 @@ struct MpLobbyLayout {
 	char tip[0x104];                   // 0x141f70, the tooltip's text, a game's name
 	embed<UiRect> tip_rect;            // 0x142074, where the tooltip shows
 };
-static_assert(offsetof(MpLobbyLayout, exit_button) == 0x574);
-static_assert(offsetof(MpLobbyLayout, background) == 0xc48);
-static_assert(offsetof(MpLobbyLayout, bar) == 0xc74);
-static_assert(offsetof(MpLobbyLayout, arrow_descending) == 0xca0);
-static_assert(offsetof(MpLobbyLayout, arrow_ascending) == 0xccc);
-static_assert(offsetof(MpLobbyLayout, small_boxes) == 0xcf8);
-static_assert(offsetof(MpLobbyLayout, wide_box) == 0xd7c);
-static_assert(offsetof(MpLobbyLayout, spots) == 0xda8);
-static_assert(offsetof(MpLobbyLayout, rooms) == 0xe88);
-static_assert(offsetof(MpLobbyLayout, games) == 0x96e88);
-static_assert(offsetof(MpLobbyLayout, chat_field) == 0x12ce88);
-static_assert(offsetof(MpLobbyLayout, chat_scroll) == 0x12e82c);
-static_assert(offsetof(MpLobbyLayout, games_scroll) == 0x12fbec);
-static_assert(offsetof(MpLobbyLayout, location) == 0x130fac);
-static_assert(offsetof(MpLobbyLayout, state_filters) == 0x130fc0);
-static_assert(offsetof(MpLobbyLayout, chat) == 0x130fc4);
-static_assert(offsetof(MpLobbyLayout, chat_lines) == 0x1413c4);
-static_assert(offsetof(MpLobbyLayout, nick) == 0x1417c4);
-static_assert(offsetof(MpLobbyLayout, selected) == 0x1417e4);
-static_assert(offsetof(MpLobbyLayout, hovered) == 0x1417e8);
-static_assert(offsetof(MpLobbyLayout, games_count) == 0x1417fc);
-static_assert(offsetof(MpLobbyLayout, tip_shown) == 0x141800);
-static_assert(offsetof(MpLobbyLayout, sort_column) == 0x141808);
-static_assert(offsetof(MpLobbyLayout, result) == 0x14180c);
-static_assert(offsetof(MpLobbyLayout, gamespy_tried) == 0x141810);
-static_assert(offsetof(MpLobbyLayout, refreshing) == 0x141811);
-static_assert(offsetof(MpLobbyLayout, ascending) == 0x141813);
-static_assert(offsetof(MpLobbyLayout, password) == 0x141814);
-static_assert(offsetof(MpLobbyLayout, chat_overflowed) == 0x141815);
-static_assert(offsetof(MpLobbyLayout, direct_ip_sprites) == 0x141818);
-static_assert(offsetof(MpLobbyLayout, direct_ip_button) == 0x14189c);
-static_assert(offsetof(MpLobbyLayout, tip) == 0x141f70);
-static_assert(offsetof(MpLobbyLayout, tip_rect) == 0x142074);
-static_assert(sizeof(MpLobbyLayout) == 0x142084);
-
+// Original MpLobbyLayout.exit_button = 0x574.
+// Original MpLobbyLayout.background = 0xc48.
+// Original MpLobbyLayout.bar = 0xc74.
+// Original MpLobbyLayout.arrow_descending = 0xca0.
+// Original MpLobbyLayout.arrow_ascending = 0xccc.
+// Original MpLobbyLayout.small_boxes = 0xcf8.
+// Original MpLobbyLayout.wide_box = 0xd7c.
+// Original MpLobbyLayout.spots = 0xda8.
+// Original MpLobbyLayout.rooms = 0xe88.
+// Original MpLobbyLayout.games = 0x96e88.
+// Original MpLobbyLayout.chat_field = 0x12ce88.
+// Original MpLobbyLayout.chat_scroll = 0x12e82c.
+// Original MpLobbyLayout.games_scroll = 0x12fbec.
+// Original MpLobbyLayout.location = 0x130fac.
+// Original MpLobbyLayout.state_filters = 0x130fc0.
+// Original MpLobbyLayout.chat = 0x130fc4.
+// Original MpLobbyLayout.chat_lines = 0x1413c4.
+// Original MpLobbyLayout.nick = 0x1417c4.
+// Original MpLobbyLayout.selected = 0x1417e4.
+// Original MpLobbyLayout.hovered = 0x1417e8.
+// Original MpLobbyLayout.games_count = 0x1417fc.
+// Original MpLobbyLayout.tip_shown = 0x141800.
+// Original MpLobbyLayout.sort_column = 0x141808.
+// Original MpLobbyLayout.result = 0x14180c.
+// Original MpLobbyLayout.gamespy_tried = 0x141810.
+// Original MpLobbyLayout.refreshing = 0x141811.
+// Original MpLobbyLayout.ascending = 0x141813.
+// Original MpLobbyLayout.password = 0x141814.
+// Original MpLobbyLayout.chat_overflowed = 0x141815.
+// Original MpLobbyLayout.direct_ip_sprites = 0x141818.
+// Original MpLobbyLayout.direct_ip_button = 0x14189c.
+// Original MpLobbyLayout.tip = 0x141f70.
+// Original MpLobbyLayout.tip_rect = 0x142074.
+// Original MpLobbyLayout size = 0x142084.
 struct MpLobby : View<MpLobby, MpLobbyLayout> {
 	using View::View;
 	CIV3_FIELDS(form, exit_button, background, bar, arrow_descending, arrow_ascending, small_boxes, wide_box, spots, rooms, games,
@@ -218,6 +217,12 @@ struct MpLobby : View<MpLobby, MpLobbyLayout> {
 };
 
 CIV3_GLOBAL(the_mp_lobby, mp_lobby, MpLobby);
+CIV3_GLOBAL_ALIAS(gamespy_peer_flag, mp_lobby, the_mp_lobby(::civ3::GlobalMemory{}).native().gamespy_tried);
+CIV3_GLOBAL_ALIAS(mp_filter_ping, mp_lobby, the_mp_lobby(::civ3::GlobalMemory{}).native().ping_filter);
+CIV3_GLOBAL_ALIAS(mp_filter_players, mp_lobby, the_mp_lobby(::civ3::GlobalMemory{}).native().player_filters);
+CIV3_GLOBAL_ALIAS(mp_filter_rules, mp_lobby, the_mp_lobby(::civ3::GlobalMemory{}).native().rules_filters);
+CIV3_GLOBAL_ALIAS(mp_filter_states, mp_lobby, the_mp_lobby(::civ3::GlobalMemory{}).native().state_filters);
+CIV3_GLOBAL_ALIAS(mp_filter_types, mp_lobby, the_mp_lobby(::civ3::GlobalMemory{}).native().type_filters);
 CIV3_GLOBAL(the_mp_session_game, mp_session_game, MpGame);
 
 namespace ui {

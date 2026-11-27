@@ -1,12 +1,14 @@
 // The platform's file system on the host's files (platform/file.h), through
 // platform::vfs.
 
+#include "platform/log.h"
 #include "platform/file.h"
 #include "platform/host/rounds.h"
 
 #include "platform/cp1252.h"
 #include "platform/vfs.h"
-#include "rc/runtime.h"
+#include <memory>
+#include <new>
 
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -165,11 +167,12 @@ std::optional<size_t> search_slot(Search s) {
 
 // The views of map(), by their addresses.
 struct MappedView {
+	std::unique_ptr<uint8_t[]> storage;
 	Handle file;
 	uint32_t size;
 	bool writable;
 };
-std::map<uint32_t, MappedView> g_views;
+std::map<uint8_t*, MappedView> g_views;
 
 uint64_t filetime(int64_t unix_ns) { return static_cast<uint64_t>(unix_ns / 100) + 116444736000000000ull; }
 
@@ -186,8 +189,6 @@ Descriptor fd_of(Handle h, uint8_t need = 0) {
 	if ((g_files[*i].access & need) != need) return {-1, Error::access_denied};
 	return {g_files[*i].fd, Error::none};
 }
-
-std::string guest_path(const rc::Cpu& c, uint32_t a) { return reinterpret_cast<const char*>(c.mem + a); }
 
 // Windows refuses these in a name, and the host would make a file of it.
 bool valid_name(std::string_view guest) {
@@ -212,52 +213,13 @@ Error missing(std::string_view guest) {
 	return parent && host_dir(*parent) ? Error::not_found : Error::path_not_found;
 }
 
-template <class Buf> Transfer read_into(Handle h, Buf at, uint32_t count) {
-	const auto [fd, denied] = fd_of(h, reading);
-	if (denied != Error::none) return {0, denied};
-	uint32_t done = 0;
-	while (done < count) {
-		const int64_t r = sys_read(fd, at(done), count - done);
-		if (r < 0) {
-			if (errno == EINTR) continue;
-			return {done, from_errno(errno)};
-		}
-		if (r == 0) break;
-		done += static_cast<uint32_t>(r);
-	}
-	return {done, Error::none};
-}
-
-template <class Buf> Transfer write_from(Handle h, Buf at, uint32_t count) {
-	const auto [fd, denied] = fd_of(h, writing);
-	if (denied != Error::none) return {0, denied};
-#ifdef CIV3_SHADOW
-	vfs::changing(false);
-#endif
-	uint32_t done = 0;
-	while (done < count) {
-		const int64_t r = sys_write(fd, at(done), count - done);
-		if (r < 0) {
-			if (errno == EINTR) continue;
-			return {done, from_errno(errno)};
-		}
-		done += static_cast<uint32_t>(r);
-	}
-	return {done, Error::none};
-}
-
-} // namespace
-
-namespace {
-
 // open()'s and open_stream()'s descriptor of the file.
 struct Fd {
 	int fd;
 	Error error;
 	bool existed;
 };
-Fd open_fd(rc::Cpu& c, uint32_t path, uint8_t access, Disposition disposition, bool append) {
-	const std::string name = guest_path(c, path);
+Fd open_fd(std::string_view name, uint8_t access, Disposition disposition, bool append) {
 	if (!valid_name(name)) return {-1, Error::invalid_name, false};
 	auto host = vfs::to_host(name);
 	if (!host) return {-1, Error::path_not_found, false};
@@ -286,29 +248,29 @@ Fd open_fd(rc::Cpu& c, uint32_t path, uint8_t access, Disposition disposition, b
 	}
 	if (exists && is_dir(st)) return {-1, Error::is_directory, true};
 	if (!exists && !(flags & O_CREAT)) {
-		RC_DEBUG("open(%s): not found", name.c_str());
+		PLATFORM_DEBUG("open(%.*s): not found", static_cast<int>(name.size()), name.data());
 		return {-1, missing(name), false};
 	}
 	const int fd = sys_open(*host, flags);
 	if (fd < 0) {
-		RC_DEBUG("open(%s): %s", name.c_str(), std::strerror(errno));
+		PLATFORM_DEBUG("open(%.*s): %s", static_cast<int>(name.size()), name.data(), std::strerror(errno));
 		return {-1, errno == ENOENT ? missing(name) : from_errno(errno), exists};
 	}
 	if (access & writing || disposition != Disposition::open_existing) vfs::written(name);
-	RC_TRACE("open(%s) -> fd %d", name.c_str(), fd);
+	PLATFORM_TRACE("open(%.*s) -> fd %d", static_cast<int>(name.size()), name.data(), fd);
 	return {fd, Error::none, exists};
 }
 
 } // namespace
 
-Opened open(rc::Cpu& c, uint32_t path, uint8_t access, Disposition disposition) {
-	const Fd f = open_fd(c, path, access, disposition, false);
+Opened open(std::string_view name, uint8_t access, Disposition disposition) {
+	const Fd f = open_fd(name, access, disposition, false);
 	if (f.fd < 0) return {0, f.error, f.existed};
 	return {add(f.fd, access, false), Error::none, f.existed};
 }
 
-OpenedStream open_stream(rc::Cpu& c, uint32_t path, uint8_t access, Disposition disposition, bool append) {
-	const Fd f = open_fd(c, path, access, disposition, append);
+OpenedStream open_stream(std::string_view path, uint8_t access, Disposition disposition, bool append) {
+	const Fd f = open_fd(path, access, disposition, append);
 	if (f.fd < 0) return {nullptr, 0, f.error};
 	const bool both = access & reading && access & writing;
 	const char* mode = both ? (append ? "a+b" : "r+b") : access & writing ? (append ? "ab" : "wb") : "rb";
@@ -345,25 +307,39 @@ Error close(rc::Cpu&, Handle file) {
 	return sys_close(fd) == 0 ? Error::none : from_errno(errno);
 }
 
-Transfer read(rc::Cpu& c, Handle file, uint32_t buffer, uint32_t count) {
-	const Transfer t = read_into(file, [&](uint32_t done) { return c.mem + buffer + done; }, count);
-	RC_AUDIT_WRITE(buffer, t.bytes);
-	return t;
+Transfer read(Handle h, void* buffer, uint32_t count) {
+	const auto [fd, denied] = fd_of(h, reading);
+	if (denied != Error::none) return {0, denied};
+	uint32_t done = 0;
+	while (done < count) {
+		const int64_t r = sys_read(fd, static_cast<uint8_t*>(buffer) + done, count - done);
+		if (r < 0) {
+			if (errno == EINTR) continue;
+			return {done, from_errno(errno)};
+		}
+		if (r == 0) break;
+		done += static_cast<uint32_t>(r);
+	}
+	return {done, Error::none};
 }
 
-Transfer read(rc::Cpu&, Handle file, void* buffer, uint32_t count) {
-	return read_into(file, [&](uint32_t done) { return static_cast<uint8_t*>(buffer) + done; }, count);
-}
-
-Transfer write(rc::Cpu& c, Handle file, uint32_t buffer, uint32_t count) {
+Transfer write(Handle h, const void* buffer, uint32_t count) {
 	platform::host::rounds::effect("file::write");
-	RC_AUDIT_HOST_READ(buffer, count);
-	return write_from(file, [&](uint32_t done) { return c.mem + buffer + done; }, count);
-}
-
-Transfer write(rc::Cpu&, Handle file, const void* buffer, uint32_t count) {
-	platform::host::rounds::effect("file::write");
-	return write_from(file, [&](uint32_t done) { return static_cast<const uint8_t*>(buffer) + done; }, count);
+	const auto [fd, denied] = fd_of(h, writing);
+	if (denied != Error::none) return {0, denied};
+#ifdef CIV3_SHADOW
+	vfs::changing(false);
+#endif
+	uint32_t done = 0;
+	while (done < count) {
+		const int64_t r = sys_write(fd, static_cast<const uint8_t*>(buffer) + done, count - done);
+		if (r < 0) {
+			if (errno == EINTR) continue;
+			return {done, from_errno(errno)};
+		}
+		done += static_cast<uint32_t>(r);
+	}
+	return {done, Error::none};
 }
 
 Position seek(rc::Cpu&, Handle file, int64_t offset, Origin origin) {
@@ -413,13 +389,11 @@ std::string current_directory(rc::Cpu&) { return vfs::cwd(); }
 // folder within the MAX_PATH bytes the game copies it into.
 constexpr size_t folder_max = 0x102;
 
-bool set_current_directory(rc::Cpu& c, uint32_t path) {
-	const std::string name = guest_path(c, path);
+bool set_current_directory(std::string_view name) {
 	return vfs::absolute(name).size() <= folder_max && vfs::set_cwd(name);
 }
 
-Attributes attributes(rc::Cpu& c, uint32_t path) {
-	const std::string name = guest_path(c, path);
+Attributes attributes(std::string_view name) {
 	if (!valid_name(name)) return {Error::invalid_name, false, false};
 	const auto host = vfs::to_host(name);
 	if (!host) return {Error::path_not_found, false, false};
@@ -428,9 +402,8 @@ Attributes attributes(rc::Cpu& c, uint32_t path) {
 	return {Error::none, is_dir(st), !sys_writable(*host)};
 }
 
-Error remove(rc::Cpu& c, uint32_t path) {
+Error remove(std::string_view name) {
 	platform::host::rounds::effect("file::remove");
-	const std::string name = guest_path(c, path);
 	if (!valid_name(name)) return Error::invalid_name;
 	if (vfs::remove(name)) return Error::none;
 	const auto host = vfs::to_host(name);
@@ -438,9 +411,8 @@ Error remove(rc::Cpu& c, uint32_t path) {
 	return host_dir(*host) ? Error::is_directory : missing(name);
 }
 
-Error rename(rc::Cpu& c, uint32_t from_path, uint32_t to_path) {
+Error rename(std::string_view from_name, std::string_view to_name) {
 	platform::host::rounds::effect("file::rename");
-	const std::string from_name = guest_path(c, from_path), to_name = guest_path(c, to_path);
 	if (!valid_name(from_name) || !valid_name(to_name)) return Error::invalid_name;
 	const auto from = vfs::to_host(from_name), to = vfs::to_host(to_name);
 	if (!from || !to) return Error::path_not_found;
@@ -456,7 +428,7 @@ Error rename(rc::Cpu& c, uint32_t from_path, uint32_t to_path) {
 		// The game renames files only; a directory's copy fails.
 		if (!fs::copy_file(*from, *target, ec)) return Error::access_denied;
 		vfs::written(to_name);
-		if (!vfs::remove(from_name)) rc::fatal("overlay: cannot hide %s after copying it", from_name.c_str());
+		if (!vfs::remove(from_name)) platform::fatal("overlay: cannot hide %.*s after copying it", static_cast<int>(from_name.size()), from_name.data());
 		return Error::none;
 	}
 	if (sys_rename(*from, *to) != 0) {
@@ -472,9 +444,8 @@ Error rename(rc::Cpu& c, uint32_t from_path, uint32_t to_path) {
 	return Error::none;
 }
 
-Error make_directory(rc::Cpu& c, uint32_t path) {
+Error make_directory(std::string_view name) {
 	platform::host::rounds::effect("file::make_directory");
-	const std::string name = guest_path(c, path);
 	if (!valid_name(name)) return Error::invalid_name;
 	const auto existing = vfs::to_host(name);
 	if (existing && host_dir(*existing)) return Error::exists;
@@ -485,8 +456,8 @@ Error make_directory(rc::Cpu& c, uint32_t path) {
 	return Error::none;
 }
 
-Found find_first(rc::Cpu& c, uint32_t pattern) {
-	const std::string full = vfs::absolute(guest_path(c, pattern));
+Found find_first(std::string_view pattern) {
+	const std::string full = vfs::absolute(pattern);
 	const size_t slash = full.find_last_of('\\');
 	const std::string dir = full.substr(0, slash == 2 ? 3 : slash), pat = full.substr(slash + 1);
 	const auto hdir = vfs::to_host(dir);
@@ -548,66 +519,59 @@ View map(rc::Cpu& c, Handle file, bool writable) {
 		return {0, denied};
 	const Position p = size(c, file);
 	if (p.error != Error::none) return {0, p.error};
-	// Windows maps no empty file, and guest memory holds 4 GiB.
-	if (!p.offset || p.offset > UINT32_MAX) return {0, Error::other};
+	// File lengths are 32-bit in the game's mapped-file record.
+	if (p.offset <= 0 || p.offset > UINT32_MAX) return {nullptr, Error::other};
 	const auto bytes = static_cast<uint32_t>(p.offset);
-	const uint32_t a = rc::vm_reserve(0, bytes, "file view");
-	if (!a) return {0, Error::other};
-	rc::vm_commit(a, bytes);
-	if (const Transfer t = read_at(c, file, 0, a, bytes); t.error != Error::none) {
-		rc::vm_release(a);
-		return {0, t.error};
-	}
+	std::unique_ptr<uint8_t[]> storage(new (std::nothrow) uint8_t[bytes]{});
+	if (!storage) return {nullptr, Error::other};
+	if (const auto t = read_at(file, 0, storage.get(), bytes); t.error != Error::none) return {nullptr, t.error};
+	auto* data = storage.get();
 	std::lock_guard lk(g_lock);
-	g_views[a] = {file, bytes, writable};
-	return {a, Error::none};
+	g_views.emplace(data, MappedView{std::move(storage), file, bytes, writable});
+	return {data, Error::none};
 }
 
-Error unmap(rc::Cpu& c, uint32_t view) {
+Error unmap(uint8_t* view) {
 	MappedView v;
 	{
 		std::lock_guard lk(g_lock);
 		const auto it = g_views.find(view);
 		if (it == g_views.end()) return Error::invalid_parameter;
-		v = it->second;
+		v = std::move(it->second);
 		g_views.erase(it);
 	}
 	Error e = Error::none;
-	if (v.writable) e = write_at(c, v.file, 0, view, v.size).error;
-	if (e != Error::none) RC_WARN("writing back a view of %u bytes failed", v.size);
-	rc::vm_release(view);
+	if (v.writable) e = write_at(v.file, 0, view, v.size).error;
+	if (e != Error::none) PLATFORM_WARN("writing back a view of %u bytes failed", v.size);
 	return e;
 }
 
-Transfer read_at(rc::Cpu& c, Handle file, uint64_t offset, uint32_t buffer, uint32_t count) {
+Transfer read_at(Handle file, uint64_t offset, uint8_t* buffer, uint32_t count) {
 	const auto [fd, denied] = fd_of(file, reading);
 	if (denied != Error::none) return {0, denied};
 	uint32_t done = 0;
 	while (done < count) {
-		const int64_t r = sys_pread(fd, c.mem + buffer + done, count - done, static_cast<int64_t>(offset + done));
+		const int64_t r = sys_pread(fd, buffer + done, count - done, static_cast<int64_t>(offset + done));
 		if (r < 0) {
 			if (errno == EINTR) continue;
-			RC_AUDIT_WRITE(buffer, done);
 			return {done, from_errno(errno)};
 		}
 		if (r == 0) break;
 		done += static_cast<uint32_t>(r);
 	}
-	RC_AUDIT_WRITE(buffer, done);
 	return {done, Error::none};
 }
 
-Transfer write_at(rc::Cpu& c, Handle file, uint64_t offset, uint32_t buffer, uint32_t count) {
+Transfer write_at(Handle file, uint64_t offset, const uint8_t* buffer, uint32_t count) {
 	platform::host::rounds::effect("file::write_at");
 	const auto [fd, denied] = fd_of(file, writing);
 	if (denied != Error::none) return {0, denied};
 #ifdef CIV3_SHADOW
 	vfs::changing(false);
 #endif
-	RC_AUDIT_HOST_READ(buffer, count);
 	uint32_t done = 0;
 	while (done < count) {
-		const int64_t r = sys_pwrite(fd, c.mem + buffer + done, count - done, static_cast<int64_t>(offset + done));
+		const int64_t r = sys_pwrite(fd, buffer + done, count - done, static_cast<int64_t>(offset + done));
 		if (r < 0) {
 			if (errno == EINTR) continue;
 			return {done, from_errno(errno)};

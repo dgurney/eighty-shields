@@ -28,7 +28,7 @@ namespace biq = civ3::biq;
 civ3::Word free_array(Cpu& c, civ3::gaddr<void> array) {
 	if (!array) return 0u;
 	civ3::direct<civ3::crt::operator_delete>(c, array);
-	return civ3::previous_result(c);
+	return 0u;
 }
 
 // The records' destructor of CLNY, SLOC and UNIT: an empty function,

@@ -32,9 +32,11 @@ constexpr uint32_t depth = 0x1028;
 uint32_t popup_read_script(rc::Cpu& c, Popup self, gaddr<const char> path, gaddr<const char> key, int32_t choice,
                            gaddr<const char> text, uint32_t flags, gaddr<Window> owner_frame) {
 	// The original's snippet buffer and the cursor passed to script_keyword.
-	const Frame frame(c);
-	const Text<field_size> line = frame.local<char[field_size]>(0x1000);
-	const Ptr<Field<int8_t>> rest = frame.local<gaddr<int8_t>>(0x1018);
+
+	civ3::storage_t<char[field_size]> line_storage{};
+	const Text<field_size> line = civ3::local_view<char[field_size]>(line_storage);
+	civ3::storage_t<gaddr<int8_t>> rest_storage{};
+	const Ptr<Field<int8_t>> rest = civ3::local_view<gaddr<int8_t>>(rest_storage);
 	const gaddr<char> expanded_line(line.ptr());
 	const Choices choices = self.choices_storage();
 	const auto number = [&](gaddr<char> value) { return crt::read_decimal(c, value); };
@@ -173,7 +175,7 @@ uint32_t popup_read_script(rc::Cpu& c, Popup self, gaddr<const char> path, gaddr
 		case Word::wave: {
 			const PopupSound to = sound(at);
 			// The C runtime's isdigit of the (signed) character.
-			if (civ3::crt::is_digit(c, static_cast<int8_t>(Bytes(c, at).at<int8_t>(0).get()))) {
+			if (civ3::crt::is_digit(static_cast<int8_t>(Bytes(c, at).at<int8_t>(0).get()))) {
 				to.number() = number(at);
 			} else {
 				to.file().bytes()[0] = 0;
@@ -202,8 +204,10 @@ uint32_t popup_read_script(rc::Cpu& c, Popup self, gaddr<const char> path, gaddr
 			break;
 		}
 		case Word::sprite: {
-			const Local<uint32_t> width = frame.local<uint32_t>(0x1004);
-			const Local<uint32_t> height = frame.local<uint32_t>(0x100c);
+			civ3::storage_t<uint32_t> width_storage{};
+			const Local<uint32_t> width = civ3::local_view<uint32_t>(width_storage);
+			civ3::storage_t<uint32_t> height_storage{};
+			const Local<uint32_t> height = civ3::local_view<uint32_t>(height_storage);
 			const gaddr<const char> path = argument.as<const char>();
 			if (direct_at<engine::pcx_image_size>(c, depth, path, width.ptr(), height.ptr())) break;
 			const Sprite picture = self.picture_sprite();

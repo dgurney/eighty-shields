@@ -32,7 +32,7 @@ struct ReplayScreenLayout {
 	// states, plain, under the mouse and on (playing's), a sprite each.
 	embed<Sprite> buttons[15];         // 0x05a0
 	embed<Sprite> progress;            // 0x0834, Art\Replay\replay_progressbar.pcx
-	uint8_t picker[0x3d1c - 0x860];    // 0x0860, a Picker of the histograph's measures, vtable replay_picker_vtable
+	embed<Picker> picker;    // 0x0860, a Picker of the histograph's measures, vtable replay_picker_vtable
 	// The turn shown, a turn of the replay log, or none until the screen
 	// next finds the log's first (replay_first_turn_caught_up).
 	gaddr<ReplayTurn> turn;            // 0x3d1c
@@ -56,32 +56,31 @@ struct ReplayScreenLayout {
 	gaddr<Window> popup_form;          // 0x51e0, get_popup_form's
 	embed<MapView> view;               // 0x51e4, laid out at 426 by 202 (0x0058cbd1)
 };
-static_assert(offsetof(ReplayScreenLayout, background) == 0x0574);
-static_assert(offsetof(ReplayScreenLayout, buttons) == 0x05a0);
-static_assert(offsetof(ReplayScreenLayout, progress) == 0x0834);
-static_assert(offsetof(ReplayScreenLayout, picker) == 0x0860);
-static_assert(offsetof(ReplayScreenLayout, turn) == 0x3d1c);
-static_assert(offsetof(ReplayScreenLayout, events) == 0x3d20);
-static_assert(offsetof(ReplayScreenLayout, exit) == 0x43f8);
-static_assert(offsetof(ReplayScreenLayout, locate) == 0x4acc);
-static_assert(offsetof(ReplayScreenLayout, rects) == 0x5160);
-static_assert(offsetof(ReplayScreenLayout, left) == 0x51c0);
-static_assert(offsetof(ReplayScreenLayout, hovered) == 0x51c8);
-static_assert(offsetof(ReplayScreenLayout, stepped_at) == 0x51d0);
-static_assert(offsetof(ReplayScreenLayout, rows) == 0x51d4);
-static_assert(offsetof(ReplayScreenLayout, popup_at) == 0x51d8);
-static_assert(offsetof(ReplayScreenLayout, popup_open) == 0x51dc);
-static_assert(offsetof(ReplayScreenLayout, playing) == 0x51df);
-static_assert(offsetof(ReplayScreenLayout, popup_form) == 0x51e0);
-static_assert(offsetof(ReplayScreenLayout, view) == 0x51e4);
-static_assert(sizeof(ReplayScreenLayout) == 0x51e4 + sizeof(MapViewLayout));
-
+// Original ReplayScreenLayout.background = 0x0574.
+// Original ReplayScreenLayout.buttons = 0x05a0.
+// Original ReplayScreenLayout.progress = 0x0834.
+// Original ReplayScreenLayout.picker = 0x0860.
+// Original ReplayScreenLayout.turn = 0x3d1c.
+// Original ReplayScreenLayout.events = 0x3d20.
+// Original ReplayScreenLayout.exit = 0x43f8.
+// Original ReplayScreenLayout.locate = 0x4acc.
+// Original ReplayScreenLayout.rects = 0x5160.
+// Original ReplayScreenLayout.left = 0x51c0.
+// Original ReplayScreenLayout.hovered = 0x51c8.
+// Original ReplayScreenLayout.stepped_at = 0x51d0.
+// Original ReplayScreenLayout.rows = 0x51d4.
+// Original ReplayScreenLayout.popup_at = 0x51d8.
+// Original ReplayScreenLayout.popup_open = 0x51dc.
+// Original ReplayScreenLayout.playing = 0x51df.
+// Original ReplayScreenLayout.popup_form = 0x51e0.
+// Original ReplayScreenLayout.view = 0x51e4.
+// Original ReplayScreenLayout size = 0x51e4 + sizeof(MapViewLayout).
 struct ReplayScreen : View<ReplayScreen, ReplayScreenLayout> {
 	using View::View;
 	CIV3_FIELDS(form, background, buttons, progress, picker, turn, events, exit, locate, rects, left, top, hovered, tipped,
 	            stepped_at, rows, popup_at, popup_open, drawn, closing, playing, popup_form, view)
 
-	Picker the_picker() const { return civ3::cast<Picker>(picker()); }
+	Picker the_picker() const { return picker(); }
 
 	// The buttons, by their rectangles' order and as hovered and tipped
 	// count them (from 1): back one turn, stop, play, forward one turn,

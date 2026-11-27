@@ -15,7 +15,7 @@ uint32_t u(int32_t v) { return static_cast<uint32_t>(v); }
 // edges tiled between them, and the pattern over the inside; each part's
 // area also tiled from the pattern, masked, where the frame has one.
 uint32_t civ3::engine::surface_draw_sprite_frame(rc::Cpu& c, Surface surface, Clip rect, SurfaceFrame frame) {
-	if (!rect || !frame) return previous_result(c);
+	if (!rect || !frame) return 0u;
 	if (const JglObject jgl = *jgl_object_ptr(c); jgl) jgl.set_sprite_scale(c, 1, 1, 1);
 	const int32_t left = rect.left(), top = rect.top(), right = rect.right(), bottom = rect.bottom();
 	const auto masked = [&](int32_t x, int32_t y, int32_t w, int32_t h) {

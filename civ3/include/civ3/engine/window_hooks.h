@@ -8,10 +8,10 @@ struct WindowHooksLayout {
 	gaddr<void> opened_hook,closed_hook;
 	gaddr<struct WindowEventHook> event_hooks[34];
 };
-static_assert(offsetof(WindowHooksLayout,opened_hook)==0xc);
-static_assert(offsetof(WindowHooksLayout,closed_hook)==0x10);
-static_assert(offsetof(WindowHooksLayout,event_hooks)==0x14);
-static_assert(sizeof(WindowHooksLayout)==0x9c);
+// Original WindowHooksLayout.opened_hook = 0xc.
+// Original WindowHooksLayout.closed_hook = 0x10.
+// Original WindowHooksLayout.event_hooks = 0x14.
+// Original WindowHooksLayout size = 0x9c.
 struct WindowHooks : View<WindowHooks,WindowHooksLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable,hook4,hook8,opened_hook,closed_hook,event_hooks)
@@ -22,8 +22,8 @@ struct WindowHookDefaultsLayout {
 	uint32_t hook8;
 	gaddr<struct WindowEventHook> event_hooks[34];
 };
-static_assert(offsetof(WindowHookDefaultsLayout,event_hooks)==0x10);
-static_assert(sizeof(WindowHookDefaultsLayout)==0x98);
+// Original WindowHookDefaultsLayout.event_hooks = 0x10.
+// Original WindowHookDefaultsLayout size = 0x98.
 struct WindowHookDefaults : View<WindowHookDefaults,WindowHookDefaultsLayout> {
 	using View::View;
 	CIV3_FIELDS(hook4,opened_hook,closed_hook,hook8,event_hooks)

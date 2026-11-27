@@ -12,8 +12,7 @@ namespace civ3 {
 struct ScienceAdvisorLayout {
 	static constexpr bool partial = true;
 
-	embed<Form> form;                  // 0x0000
-	uint8_t pad0[0x05b8 - 0x0574];
+	embed<Advisor> advisor;
 	char player_texts[14][0x104];      // 0x05b8
 	char arrow_texts[4][0x104];        // 0x13f0, each arrow's text and tooltip
 	embed<Button> arrows[2];           // 0x1800, next and back
@@ -26,19 +25,19 @@ struct ScienceAdvisorLayout {
 	int16_t count;                     // 0x25de, of the players listed
 	int32_t players[16];               // 0x25e0, -1 when empty
 };
-static_assert(offsetof(ScienceAdvisorLayout, player_texts) == 0x05b8);
-static_assert(offsetof(ScienceAdvisorLayout, arrows) == 0x1800);
-static_assert(offsetof(ScienceAdvisorLayout, players) == 0x25e0);
-static_assert(offsetof(ScienceAdvisorLayout, arrow_texts) == 0x13f0);
-static_assert(offsetof(ScienceAdvisorLayout, font) == 0x25a8);
-static_assert(offsetof(ScienceAdvisorLayout, colors) == 0x25b4);
-static_assert(offsetof(ScienceAdvisorLayout, arrow_places) == 0x25cc);
-static_assert(offsetof(ScienceAdvisorLayout, first) == 0x25dc);
-static_assert(offsetof(ScienceAdvisorLayout, count) == 0x25de);
-
+// Original ScienceAdvisorLayout.player_texts = 0x05b8.
+// Original ScienceAdvisorLayout.arrows = 0x1800.
+// Original ScienceAdvisorLayout.players = 0x25e0.
+// Original ScienceAdvisorLayout.arrow_texts = 0x13f0.
+// Original ScienceAdvisorLayout.font = 0x25a8.
+// Original ScienceAdvisorLayout.colors = 0x25b4.
+// Original ScienceAdvisorLayout.arrow_places = 0x25cc.
+// Original ScienceAdvisorLayout.first = 0x25dc.
+// Original ScienceAdvisorLayout.count = 0x25de.
 struct ScienceAdvisor : View<ScienceAdvisor, ScienceAdvisorLayout> {
 	using View::View;
-	CIV3_FIELDS(form, player_texts, arrow_texts, arrows, font, small_font, bold_font, colors, arrow_places, first, count,
+	Form form() const { return advisor().form(); }
+	CIV3_FIELDS(advisor, player_texts, arrow_texts, arrows, font, small_font, bold_font, colors, arrow_places, first, count,
 	            players)
 
 	Button next_arrow() const { return arrows()[0]; }

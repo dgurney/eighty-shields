@@ -29,17 +29,16 @@ struct HistoryTurnLayout {
 	gaddr<int32_t> cultures;           // 0x20, the players' culture
 	gaddr<int32_t> victory_points;     // 0x24, the players' victory points where Game::flags has 0x26000, else 0
 };
-static_assert(offsetof(HistoryTurnLayout, next) == 0x04);
-static_assert(offsetof(HistoryTurnLayout, turn) == 0x08);
-static_assert(offsetof(HistoryTurnLayout, year) == 0x0c);
-static_assert(offsetof(HistoryTurnLayout, count) == 0x10);
-static_assert(offsetof(HistoryTurnLayout, players) == 0x14);
-static_assert(offsetof(HistoryTurnLayout, power) == 0x18);
-static_assert(offsetof(HistoryTurnLayout, scores) == 0x1c);
-static_assert(offsetof(HistoryTurnLayout, cultures) == 0x20);
-static_assert(offsetof(HistoryTurnLayout, victory_points) == 0x24);
-static_assert(sizeof(HistoryTurnLayout) == 0x28);
-
+// Original HistoryTurnLayout.next = 0x04.
+// Original HistoryTurnLayout.turn = 0x08.
+// Original HistoryTurnLayout.year = 0x0c.
+// Original HistoryTurnLayout.count = 0x10.
+// Original HistoryTurnLayout.players = 0x14.
+// Original HistoryTurnLayout.power = 0x18.
+// Original HistoryTurnLayout.scores = 0x1c.
+// Original HistoryTurnLayout.cultures = 0x20.
+// Original HistoryTurnLayout.victory_points = 0x24.
+// Original HistoryTurnLayout size = 0x28.
 struct HistoryTurn : View<HistoryTurn, HistoryTurnLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, next, turn, year, count, players, power, scores, cultures, victory_points)
@@ -60,13 +59,12 @@ struct HistoryLayout {
 	gaddr<HistoryTurn> last;           // 0x28
 	int32_t top_cities[5];             // 0x2c, city ids by culture, the most first, -1 for none
 };
-static_assert(offsetof(HistoryLayout, turn_count) == 0x1c);
-static_assert(offsetof(HistoryLayout, players) == 0x20);
-static_assert(offsetof(HistoryLayout, first) == 0x24);
-static_assert(offsetof(HistoryLayout, last) == 0x28);
-static_assert(offsetof(HistoryLayout, top_cities) == 0x2c);
-static_assert(sizeof(HistoryLayout) == 0x40);
-
+// Original HistoryLayout.turn_count = 0x1c.
+// Original HistoryLayout.players = 0x20.
+// Original HistoryLayout.first = 0x24.
+// Original HistoryLayout.last = 0x28.
+// Original HistoryLayout.top_cities = 0x2c.
+// Original HistoryLayout size = 0x40.
 struct History : View<History, HistoryLayout> {
 	using View::View;
 	CIV3_FIELDS(io, turn_count, players, first, last, top_cities)

@@ -250,7 +250,8 @@ namespace civ3::units {
 // index unchecked, as the original does) and its place on the map first.
 // The walks keep their next slot in the command's argument slot.
 bool can_perform_command(rc::Cpu& c, Unit u, uint32_t command) {
-	civ3::Local<int32_t> slot = civ3::Frame(c).arg<int32_t>(0);
+	civ3::storage_t<int32_t> slot_storage = static_cast<int32_t>(command);
+	civ3::Local<int32_t> slot = civ3::local_view<int32_t>(slot_storage);
 	const int32_t used = u.moves_used();
 	if (clamped(minus(direct<max_move_points>(c, u), used), most_points) <= 0) return false;
 	const UnitType t = type_of(c, u.type());
@@ -505,7 +506,8 @@ bool can_rescue_captive(rc::Cpu& c, Unit u) {
 	if (u.captive_race() != -1) return false;
 	const int32_t x = u.x(), y = u.y();
 	if (!direct_at<map::in_bounds>(c, depth, the_map(c), x, y)) return false;
-	const Stack s{c, civ3::Frame(c).local<int32_t>(depth).ptr()};
+	civ3::storage_t<int32_t> s_storage{};
+	const Stack s{c, civ3::local_view<int32_t>(s_storage).ptr()};
 	const IdList units = the_unit_list(c);
 	const auto race = [&](int32_t p) { return int32_t{civ3::player(c, p).race()}; };
 	const biq::GameSetup setup = civ3::the_scenario(c).game_setup();
@@ -585,8 +587,10 @@ bool can_hurry_production(rc::Cpu& c, Unit u, City city, bool strict) {
 	constexpr uint32_t depth = 8;
 	if (!city) city = city_at(c, depth, u.x(), u.y());
 	if (!city) return false;
-	const civ3::Local<int32_t> type = civ3::Frame(c).local<int32_t>(4);
-	const civ3::Local<int32_t> id = civ3::Frame(c).local<int32_t>(8);
+	civ3::storage_t<int32_t> type_storage{};
+	const civ3::Local<int32_t> type = civ3::local_view<int32_t>(type_storage);
+	civ3::storage_t<int32_t> id_storage{};
+	const civ3::Local<int32_t> id = civ3::local_view<int32_t>(id_storage);
 	civ3::direct_at<civ3::cities::get_order>(c, depth, city, type.ptr(), id.ptr());
 	if (type.get() != City::improvement) return false;
 	const int32_t building = id.get();
@@ -624,7 +628,8 @@ bool can_airlift(rc::Cpu& c, Unit u) {
 bool can_airdrop(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 4;
 	if (type_of(c, u.type()).unit_class() == UnitType::air) {
-		const civ3::Local<int32_t> next = civ3::Frame(c).local<int32_t>(depth);
+		civ3::storage_t<int32_t> next_storage{};
+		const civ3::Local<int32_t> next = civ3::local_view<int32_t>(next_storage);
 		const IdList units = the_unit_list(c);
 		int32_t n = 0;
 		for (auto id = civ3::direct_at<civ3::map::first_unit_at>(c, depth, u.x(), u.y(), next.ptr());
@@ -701,9 +706,11 @@ bool check_rebase_target(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 // which the `ret` pops, the number's text a local 0x50 below the
 // entry esp.
 bool find_telepad(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask, civ3::gaddr<civ3::gaddr<Unit>> out) {
+	int32_t y_slot_storage = y;
 	constexpr uint32_t depth = 0x58;
-	const civ3::Local<int32_t> number = civ3::Frame(c).local<int32_t>(0x50);
-	const civ3::Local<int32_t> next = civ3::Frame(c).arg<int32_t>(1);
+	civ3::storage_t<int32_t> number_storage{};
+	const civ3::Local<int32_t> number = civ3::local_view<int32_t>(number_storage);
+	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(y_slot_storage);
 	civ3::deref(c, out) = nullptr;
 	const Map map = the_map(c);
 	if (!direct_at<map::in_bounds>(c, depth, map, x, y)) return false;
@@ -763,19 +770,21 @@ bool find_telepad(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask, civ3::gadd
 // explored, with a telepad of its owner's to carry it there (find_telepad,
 // unasked, whose result goes into y's argument slot).
 bool check_teleport_target(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
+	civ3::storage_t<civ3::gaddr<Unit>> result_storage{};
 	constexpr uint32_t depth = 0xc;
 	if (is_water(c, depth, tile_there(c, depth, x, y))) return false;
 	const int32_t owner = u.owner();
 	const uint32_t bit = 1u << (u32(civ3::player(c, owner).id()) & 31);
 	if (!(tile_there(c, depth + 4, x, y).explored() & bit)) return false;
-	return direct_at<find_telepad>(c, depth, u, x, y, false, civ3::Frame(c).arg<civ3::gaddr<Unit>>(1).ptr());
+	return direct_at<find_telepad>(c, depth, u, x, y, false, civ3::local_view<civ3::gaddr<Unit>>(result_storage).ptr());
 }
 
 // The telepad its AI likes best (its vtable's unknown_2c) of its owner's
 // units and cities, in `out_x` and `out_y` (-1 for none), and whether it can
 // teleport there; the telepad's result is in out_y's argument slot.
 bool find_teleport_target(rc::Cpu& c, Unit u, gaddr<int32_t> out_x, gaddr<int32_t> out_y) {
-	civ3::Local<int32_t> slot = civ3::Frame(c).arg<int32_t>(1);
+	civ3::storage_t<int32_t> slot_storage{};
+	civ3::Local<int32_t> slot = civ3::local_view<int32_t>(slot_storage);
 	civ3::deref(c, out_x) = M32;
 	int32_t best = 0;
 	civ3::deref(c, out_y) = M32;
@@ -838,9 +847,11 @@ bool can_stealth_attack(rc::Cpu& c, Unit u, Unit target) {
 // growth's fill a local 4 below the entry esp.
 bool choose_stealth_target(rc::Cpu& c, Unit u, int32_t player, int32_t x, int32_t y, bool ask,
                            civ3::gaddr<civ3::gaddr<Unit>> out) {
+	int32_t x_slot_storage = x;
 	constexpr uint32_t depth = 0x1c;
-	const civ3::Local<int32_t> next = civ3::Frame(c).arg<int32_t>(1);
-	civ3::Local<int32_t> fill = civ3::Frame(c).local<int32_t>(4);
+	const civ3::Local<int32_t> next = civ3::local_view<int32_t>(x_slot_storage);
+	civ3::storage_t<int32_t> fill_storage{};
+	civ3::Local<int32_t> fill = civ3::local_view<int32_t>(fill_storage);
 	if (out) civ3::deref(c, out) = nullptr;
 	if (!(type_of(c, u.type()).actions()[UnitType::special_actions] & stealth_attack)) return false;
 	if (const City city = city_at(c, depth, x, y); city && direct_at<cities::stops_stealth_attack>(c, depth, city))

@@ -98,7 +98,7 @@
 #include "platform/stream.h"
 #include "platform/vfs.h"
 #include "rc/guest.h"
-#include "rc/log.h"
+#include "platform/log.h"
 #include "rc/runtime.h"
 
 #include <SDL3/SDL.h>
@@ -271,7 +271,7 @@ void say(const std::string& line) {
 		std::fputs((line + "\n").c_str(), s.log);
 		std::fflush(s.log);
 	} else {
-		RC_INFO("shadow: %s", line.c_str());
+		PLATFORM_INFO("shadow: %s", line.c_str());
 	}
 }
 
@@ -514,7 +514,7 @@ void page_diff(const rc::ShadowDesc& d, uint32_t entry_esp, uint32_t top, uint32
 // out, of which pagemap cannot tell.
 std::vector<bool> written_pages(const std::string& path, const std::vector<uintptr_t>& at) {
 	const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
-	if (fd < 0) rc::fatal("shadow: cannot read %s: %s", path.c_str(), std::strerror(errno));
+	if (fd < 0) platform::fatal("shadow: cannot read %s: %s", path.c_str(), std::strerror(errno));
 	constexpr uint64_t present = 1ull << 63, swapped = 1ull << 62, exclusive = 1ull << 56;
 	const uintptr_t host_page = static_cast<uintptr_t>(sysconf(_SC_PAGESIZE));
 	std::vector<bool> out(at.size());
@@ -527,7 +527,7 @@ std::vector<bool> written_pages(const std::string& path, const std::vector<uintp
 		entries.resize(at[k - 1] / host_page - first + 1);
 		const ssize_t want = static_cast<ssize_t>(8 * entries.size());
 		if (pread(fd, entries.data(), static_cast<size_t>(want), static_cast<off_t>(8 * first)) != want)
-			rc::fatal("shadow: cannot read %s", path.c_str());
+			platform::fatal("shadow: cannot read %s", path.c_str());
 		for (; i < k; ++i) {
 			const uint64_t e = entries[at[i] / host_page - first];
 			out[i] = (e & present && e & exclusive) || e & swapped;
@@ -548,7 +548,7 @@ std::string pagemap_of(pid_t pid) { return "/proc/" + std::to_string(pid) + "/pa
 void read_copy(pid_t pid, void* to, const void* from, size_t n) {
 	const iovec local{to, n}, remote{const_cast<void*>(from), n};
 	if (process_vm_readv(pid, &local, 1, &remote, 1, 0) != static_cast<ssize_t>(n))
-		rc::fatal("shadow: cannot read the original's copy: %s", std::strerror(errno));
+		platform::fatal("shadow: cannot read the original's copy: %s", std::strerror(errno));
 }
 
 // Whether written_pages tells which pages the processes wrote, on this
@@ -559,9 +559,9 @@ bool pagemap_works() {
 	if (m == MAP_FAILED) return false;
 	std::memset(m, 1, 3 * host_page);
 	int done[2], wait[2];
-	if (pipe(done) != 0 || pipe(wait) != 0) rc::fatal("shadow: cannot make a pipe: %s", std::strerror(errno));
+	if (pipe(done) != 0 || pipe(wait) != 0) platform::fatal("shadow: cannot make a pipe: %s", std::strerror(errno));
 	const pid_t pid = fork();
-	if (pid < 0) rc::fatal("shadow: cannot fork: %s", std::strerror(errno));
+	if (pid < 0) platform::fatal("shadow: cannot fork: %s", std::strerror(errno));
 	char b = 0;
 	if (pid == 0) {
 		m[host_page] = 2;
@@ -787,7 +787,7 @@ std::vector<int> open_descriptors() {
 		if (fcntl(fd, F_GETFD) != -1) out.push_back(fd);
 #else
 	DIR* dir = opendir("/proc/self/fd");
-	if (!dir) rc::fatal("shadow: cannot list /proc/self/fd: %s", std::strerror(errno));
+	if (!dir) platform::fatal("shadow: cannot list /proc/self/fd: %s", std::strerror(errno));
 	while (const dirent* e = readdir(dir)) {
 		const int fd = std::atoi(e->d_name);
 		if (e->d_name[0] != '.' && fd != dirfd(dir)) out.push_back(fd);
@@ -815,9 +815,9 @@ void reopen(int fd, const std::string& path) {
 	const int keep = fcntl(fd, F_GETFD);
 	const off_t at = lseek(fd, 0, SEEK_CUR);
 	const int fresh = ::open(path.c_str(), flags);
-	if (fresh < 0) rc::fatal("shadow: cannot open %s again: %s", path.c_str(), std::strerror(errno));
+	if (fresh < 0) platform::fatal("shadow: cannot open %s again: %s", path.c_str(), std::strerror(errno));
 	if (at >= 0) lseek(fresh, at, SEEK_SET);
-	if (dup2(fresh, fd) < 0) rc::fatal("shadow: cannot put back descriptor %d: %s", fd, std::strerror(errno));
+	if (dup2(fresh, fd) < 0) platform::fatal("shadow: cannot put back descriptor %d: %s", fd, std::strerror(errno));
 	fcntl(fd, F_SETFD, keep);
 	::close(fresh);
 }
@@ -837,7 +837,7 @@ void copy_open(int fd, const fs::path& to) {
 	char buf[1 << 16];
 	off_t at = 0;
 	for (ssize_t n; (n = pread(fd, buf, sizeof buf, at)) > 0; at += n) out.write(buf, n);
-	if (!out) rc::fatal("shadow: cannot copy an open file to %s", to.c_str());
+	if (!out) platform::fatal("shadow: cannot copy an open file to %s", to.c_str());
 }
 
 // A copy of its own of such a file, whose bytes the game's runs would
@@ -887,13 +887,13 @@ void detach_files(const std::vector<int>& mine) {
 // Sets `to`'s access and modification times to `from`'s.
 void keep_times(const fs::path& from, const fs::path& to) {
 	struct stat st;
-	if (::stat(from.c_str(), &st) != 0) rc::fatal("shadow: cannot stat %s", from.c_str());
+	if (::stat(from.c_str(), &st) != 0) platform::fatal("shadow: cannot stat %s", from.c_str());
 #ifdef __APPLE__
 	const timespec times[2] = {st.st_atimespec, st.st_mtimespec};
 #else
 	const timespec times[2] = {st.st_atim, st.st_mtim};
 #endif
-	if (utimensat(AT_FDCWD, to.c_str(), times, 0) != 0) rc::fatal("shadow: cannot set the times of %s", to.c_str());
+	if (utimensat(AT_FDCWD, to.c_str(), times, 0) != 0) platform::fatal("shadow: cannot set the times of %s", to.c_str());
 }
 
 // Copies a folder and all below it with their times, which the guest's
@@ -911,9 +911,9 @@ void copy_tree(const fs::path& from, const fs::path& to) {
 			fs::copy_file(e.path(), dest, ec);
 			keep_times(e.path(), dest);
 		}
-		if (ec) rc::fatal("shadow: cannot copy %s: %s", e.path().c_str(), ec.message().c_str());
+		if (ec) platform::fatal("shadow: cannot copy %s: %s", e.path().c_str(), ec.message().c_str());
 	}
-	if (ec) rc::fatal("shadow: cannot copy %s: %s", from.c_str(), ec.message().c_str());
+	if (ec) platform::fatal("shadow: cannot copy %s: %s", from.c_str(), ec.message().c_str());
 	for (auto it = dirs.rbegin(); it != dirs.rend(); ++it) keep_times(it->first, it->second);
 }
 
@@ -923,7 +923,7 @@ void copy_tree(const fs::path& from, const fs::path& to) {
 // the install or open for writing outside the overlay has no copy.
 void copy_changing(bool outside) {
 	State& s = state();
-	if (outside) rc::fatal("shadow: the original changes a file outside the install, which its copy cannot keep");
+	if (outside) platform::fatal("shadow: the original changes a file outside the install, which its copy cannot keep");
 	if (s.copied) return;
 	s.copied = true;
 	const fs::path copy = s.depths[s.copy_depth].copy;
@@ -934,7 +934,7 @@ void copy_changing(bool outside) {
 		const std::string path = path_of(fd);
 		if (path.starts_with(overlay)) reopen(fd, (copy / path.substr(overlay.size())).string());
 		else if ((fcntl(fd, F_GETFL) & O_ACCMODE) != O_RDONLY)
-			rc::fatal("shadow: the original writes %s, outside the overlay", path.c_str());
+			platform::fatal("shadow: the original writes %s, outside the overlay", path.c_str());
 	}
 	platform::vfs::move_overlay(copy);
 }
@@ -1042,7 +1042,7 @@ std::string compare_trees(const fs::path& original, const fs::path& hand) {
 	r.cpu = c;
 	auto* base = reinterpret_cast<uint8_t*>(&r);
 	const auto room = [&](uint64_t from, uint64_t bytes) {
-		if (from + bytes > shared_size) rc::fatal("shadow: the copy's state does not fit in its %zu bytes", shared_size);
+		if (from + bytes > shared_size) platform::fatal("shadow: the copy's state does not fit in its %zu bytes", shared_size);
 	};
 	const std::vector<uint32_t>& at = state_pages();
 	r.pages = at.size();
@@ -1127,7 +1127,7 @@ void* shared(size_t depth) {
 	State& s = state();
 	while (s.shared.size() <= depth) {
 		void* m = mmap(nullptr, shared_size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
-		if (m == MAP_FAILED) rc::fatal("shadow: cannot map %zu bytes to share with the original's copy", shared_size);
+		if (m == MAP_FAILED) platform::fatal("shadow: cannot map %zu bytes to share with the original's copy", shared_size);
 		s.shared.push_back(m);
 	}
 	return s.shared[depth];
@@ -1161,7 +1161,7 @@ std::string last_words() {
 int reap(pid_t pid) {
 	int status = 0;
 	while (waitpid(pid, &status, 0) < 0)
-		if (errno != EINTR) rc::fatal("shadow: cannot wait for the original's copy: %s", std::strerror(errno));
+		if (errno != EINTR) platform::fatal("shadow: cannot wait for the original's copy: %s", std::strerror(errno));
 	return status;
 }
 
@@ -1224,7 +1224,7 @@ void setup() {
 	if (const char* growth = std::getenv("CIV3R_SHADOW_GROWTH")) s.growth = std::strtod(growth, nullptr);
 	if (const char* t = std::getenv("CIV3R_SHADOW_TIMEOUT")) s.timeout_ms = static_cast<uint32_t>(std::strtoul(t, nullptr, 0));
 	if (const char* path = std::getenv("CIV3R_SHADOW_LOG")) {
-		if (!(s.log = std::fopen(path, "w"))) RC_ERROR("CIV3R_SHADOW_LOG: cannot write %s", path);
+		if (!(s.log = std::fopen(path, "w"))) PLATFORM_ERROR("CIV3R_SHADOW_LOG: cannot write %s", path);
 	}
 	// Each module's hand-written functions' originals: the recompiler refuses a
 	// name of jgl.dll's that the exe's overrides.toml has too.
@@ -1236,7 +1236,7 @@ void setup() {
 			if (s.all || std::find(s.names.begin(), s.names.end(), d.name) != s.names.end()) s.descs[d.name] = &d;
 		}
 	for (const std::string& n : s.names)
-		if (n != "all" && !s.descs.count(n)) RC_ERROR("CIV3R_SHADOW: %s is not a hand-written function", n.c_str());
+		if (n != "all" && !s.descs.count(n)) PLATFORM_ERROR("CIV3R_SHADOW: %s is not a hand-written function", n.c_str());
 	for (const Apart& a : apart()) {
 		if (!s.all && s.descs.count(a.function))
 			refuse((std::string(a.function) + " cannot be compared alone: " + a.reason).c_str());
@@ -1254,7 +1254,7 @@ void setup() {
 	s.scratch = s.overlay.parent_path() / (s.overlay.filename().string() + ".shadow");
 	std::error_code ec;
 	fs::remove_all(s.scratch, ec);
-	if (!fs::create_directories(s.scratch, ec)) rc::fatal("shadow: cannot make %s", s.scratch.c_str());
+	if (!fs::create_directories(s.scratch, ec)) platform::fatal("shadow: cannot make %s", s.scratch.c_str());
 #ifdef __APPLE__
 	std::string name = (s.scratch / "stderr-XXXXXX").string();
 	s.capture = mkstemp(name.data());
@@ -1262,10 +1262,10 @@ void setup() {
 #else
 	s.capture = memfd_create("shadow stderr", MFD_CLOEXEC);
 #endif
-	if (s.capture < 0) rc::fatal("shadow: cannot make a file for the copy's stderr: %s", std::strerror(errno));
+	if (s.capture < 0) platform::fatal("shadow: cannot make a file for the copy's stderr: %s", std::strerror(errno));
 #ifdef __linux__
 	s.pagemap = pagemap_works();
-	if (!s.pagemap) RC_WARN("shadow: pagemap does not tell which pages were written; the copy sends all of them");
+	if (!s.pagemap) PLATFORM_WARN("shadow: pagemap does not tell which pages were written; the copy sends all of them");
 #endif
 	platform::vfs::set_change_hook(game_changing);
 	rc::at_process_exit(report);
@@ -1375,15 +1375,15 @@ void run(rc::Cpu& c, Site& site, const char* name, rc::HostFn hand_written) {
 	fs::remove_all(removed_dir(s.depths[depth].copy), ec);
 	Report& r = *new (shared(depth)) Report{};
 	s.report = &r;
-	if (ftruncate(s.capture, 0) != 0 || lseek(s.capture, 0, SEEK_SET) != 0) rc::fatal("shadow: cannot empty the copy's stderr");
+	if (ftruncate(s.capture, 0) != 0 || lseek(s.capture, 0, SEEK_SET) != 0) platform::fatal("shadow: cannot empty the copy's stderr");
 	reap_dying(false);
 	int alive[2], hold[2];
-	if (pipe(alive) != 0 || pipe(hold) != 0) rc::fatal("shadow: cannot make a pipe: %s", std::strerror(errno));
+	if (pipe(alive) != 0 || pipe(hold) != 0) platform::fatal("shadow: cannot make a pipe: %s", std::strerror(errno));
 	s.holds.push_back(hold[1]);
 	std::fflush(nullptr);
 	const auto start = std::chrono::steady_clock::now();
 	const pid_t pid = fork();
-	if (pid < 0) rc::fatal("shadow: cannot fork: %s", std::strerror(errno));
+	if (pid < 0) platform::fatal("shadow: cannot fork: %s", std::strerror(errno));
 	if (pid == 0) {
 		// The copy ends when the game does, should it end first.
 		for (const int fd : s.holds) ::close(fd);

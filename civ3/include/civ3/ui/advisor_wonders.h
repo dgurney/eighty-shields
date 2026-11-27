@@ -9,6 +9,8 @@
 
 namespace civ3::ui {
 
+Form the_wonders_screen(GlobalMemory memory);
+
 // Whether a city of the player's builds the wonder.
 bool player_building_wonder(rc::Cpu& c, Player p, int32_t building);
 

@@ -14,6 +14,7 @@ CIV3_STRING(str_city_of_civ, "%s(%s)");
 } // namespace
 
 #include "civ3/ui/victory_status.h"
+#include "civ3/ui/governor.h"
 
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
@@ -52,24 +53,32 @@ int32_t centred(int32_t screen, int32_t art) { return screen / 2 - art / 2; }
 // dialogs and the governor set. Whether its bit is among the players in
 // the game decides whether an alliance can be the leading rival; the
 // rewrite reads them as the original does.
-struct VictoryPlayerSlotLayout {
-	int32_t id;
-	uint8_t to_next_id[sizeof(PlayerLayout) - sizeof(int32_t)];
-};
-static_assert(sizeof(VictoryPlayerSlotLayout) == sizeof(PlayerLayout));
+CIV3_GLOBAL(victory_saved_folder, saved_search_folder, char[0x100]);
+CIV3_GLOBAL(victory_governor, governor, Governor);
 
-struct VictoryPlayerSlot : View<VictoryPlayerSlot, VictoryPlayerSlotLayout> {
-	using View::View;
-	CIV3_FIELDS(id)
-};
-CIV3_GLOBAL(victory_player_slots, players_id, embed<VictoryPlayerSlot>[entry_count]);
+int32_t rival_player_bit(rc::Cpu& c, int32_t k) {
+	if (k < int32_t{Player::count}) return player_at(c, k).id();
+	const Governor g = victory_governor(c);
+	// The bit test uses only the low five bits of each original dword.
+	switch (k - Player::count) {
+	case 0: return victory_saved_folder(c).bytes()[0x14];
+	case 1: return g.texts()[6].bytes()[0xa4];
+	case 2: return g.general_pickers()[0].picker().popup().popup().form().window().clip_area().right();
+	case 3: return g.general_pickers()[0].picker().field().form().window().frame_dark();
+	default: {
+		const auto callback = g.general_pickers()[1].picker().popup().popup().cancel_button()
+		                          .control().form().window().input_callbacks()[0].get();
+		return callback ? int32_t(function_identities().at(callback.target()) & 31) : 0;
+	}
+	}
+}
 
 // Whether the leaders' loops count entry k: in the game by its id, not the
 // screen player's own nor its entry, and the screen player has met it (an
 // alliance's always).
 bool rival(rc::Cpu& c, int32_t k, int32_t mine) {
 	const int32_t sp = screen_player(c);
-	if (!in_game(c, victory_player_slots(c)[u32(k)].id()) || k == mine || k == sp) return false;
+	if (!in_game(c, rival_player_bit(c, k)) || k == mine || k == sp) return false;
 	return k >= int32_t{alliance_base} || (player_at(c, sp).contact()[u32(k)] & 1);
 }
 
@@ -172,7 +181,8 @@ void victory_status_draw_domination(rc::Cpu& c, VictoryStatus self, gaddr<int32_
 	Local<int32_t> y = deref(c, y_at);
 	// The buffer of its numbers, in the original's frame; the calls below.
 	constexpr uint32_t depth = 0x258;
-	const Writer w{c, depth, self.form().surface(), Frame(c).local<char[0x100]>(0x194).ptr()};
+	civ3::storage_t<char[0x100]> w_storage{};
+	const Writer w{c, depth, self.form().surface(), civ3::local_view<char[0x100]>(w_storage).ptr()};
 	const int32_t sp = screen_player(c);
 	int32_t people[entry_count] = {}, land[entry_count] = {};
 	int32_t all_people = 0, all_land = 0, mine = 0;
@@ -247,7 +257,8 @@ void victory_status_draw_domination(rc::Cpu& c, VictoryStatus self, gaddr<int32_
 void victory_status_draw_culture(rc::Cpu& c, VictoryStatus self, gaddr<int32_t> y_at, int32_t line, int32_t left, int32_t) {
 	Local<int32_t> y = deref(c, y_at);
 	constexpr uint32_t depth = 0x2c8;
-	const Writer w{c, depth, self.form().surface(), Frame(c).local<char[0x100]>(0x200).ptr()};
+	civ3::storage_t<char[0x100]> w_storage{};
+	const Writer w{c, depth, self.form().surface(), civ3::local_view<char[0x100]>(w_storage).ptr()};
 	const int32_t sp = screen_player(c);
 	const bool alliances = alliances_win(c, depth);
 	int32_t culture[entry_count] = {};
@@ -329,11 +340,16 @@ void draw_conditions(rc::Cpu& c, VictoryStatus self) {
 	// leading rival and the screen player's entry, the row's y, the buffer
 	// of the texts and numbers, and each victory's values; the calls below.
 	constexpr uint32_t depth = 0x1d8;
-	const Frame frame(c);
-	Local<int32_t> best = frame.local<int32_t>(0x1c4), y = frame.local<int32_t>(0x1c0);
-	Local<int32_t> mine = frame.local<int32_t>(0x1a8);
-	const Values values = frame.local<int32_t[entry_count]>(0x94);
-	const Writer w{c, depth, self.form().surface(), frame.local<char[0x100]>(0x194).ptr()};
+
+	civ3::storage_t<int32_t> y_storage{};
+	civ3::storage_t<int32_t> best_storage{};
+	Local<int32_t> best = civ3::local_view<int32_t>(best_storage), y = civ3::local_view<int32_t>(y_storage);
+	civ3::storage_t<int32_t> mine_storage{};
+	Local<int32_t> mine = civ3::local_view<int32_t>(mine_storage);
+	civ3::storage_t<int32_t[entry_count]> values_storage{};
+	const Values values = civ3::local_view<int32_t[entry_count]>(values_storage);
+	civ3::storage_t<char[0x100]> w_storage{};
+	const Writer w{c, depth, self.form().surface(), civ3::local_view<char[0x100]>(w_storage).ptr()};
 	const int32_t sp = screen_player(c);
 	const Player own = player_at(c, sp);
 	const bool alliances = alliances_win(c, depth);

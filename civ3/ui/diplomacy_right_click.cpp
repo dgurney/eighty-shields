@@ -43,9 +43,11 @@ void diplomacy_form_right_click(rc::Cpu& c, DiplomacyForm self, int32_t x, int32
 	// The box's id and the amount's digits, where the original's frame has
 	// them; the calls go below it.
 	constexpr uint32_t depth = 0x64;
-	const Frame frame(c);
-	const auto id_at = frame.local<uint32_t>(0x54);
-	const auto digits = frame.local<char[0x50]>(0x50);
+
+	civ3::storage_t<uint32_t> id_at_storage{};
+	const auto id_at = civ3::local_view<uint32_t>(id_at_storage);
+	civ3::storage_t<char[0x50]> digits_storage{};
+	const auto digits = civ3::local_view<char[0x50]>(digits_storage);
 	const Popup popup = Popup(c, civ3::direct_at<civ3::ui::get_popup_form>(c, depth));
 	const Civilopedia pedia = civ3::the_civilopedia(c);
 	const auto paint = [&] { self.as<::civ3::Window>().paint_at(c, depth); };

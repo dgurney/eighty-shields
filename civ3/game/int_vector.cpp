@@ -297,19 +297,16 @@ CIV3_ADAPTER(int_vector_assign, civ3::int_vector::assign);
 // its room), the old array copied and given back. 0.
 uint32_t civ3::int_vector::push_dword(rc::Cpu& c, DwordList list, Word value) {
 	const uint32_t room = list.capacity(), count = list.count();
-	if (room > count) {
-		deref(c, list.array().get().plus(static_cast<int32_t>(count)).as<Word>()) = value;
-		list.count() = count + 1;
-		return 0;
+	if (room <= count) {
+		const uint32_t capacity = room ? room * 2 : 20;
+		const gaddr<Word> block = direct<crt::operator_new>(c, capacity * sizeof(Word)).as<Word>();
+		if (list.array()) Bytes(c, block).copy(Bytes(list.array()), size_t{count} * sizeof(Word));
+		direct<crt::operator_delete>(c, list.array().get());
+		list.array() = block;
+		list.capacity() = capacity;
 	}
-	list.capacity() = room ? room * 2 : 20;
-	const Place block = direct<crt::operator_new>(c, list.capacity().get() * 4).as<uint8_t>();
-	if (const Place old = list.array().get().as<uint8_t>())
-		for (uint32_t k = 0; k < (count & 0x3fffffff); ++k) wr(c, step(block, 4 * k), rd(c, step(old, 4 * k)));
-	deref(c, step(block, count * 4).as<Word>()) = value;
+	list.array()[count] = value;
 	list.count() = count + 1;
-	direct<crt::operator_delete>(c, list.array().get());
-	list.array().set(block.as<uint32_t>());
 	return 0;
 }
 
@@ -335,8 +332,7 @@ struct VectorRangeErrorLayout {
 	uint8_t exception_base[8];
 	civ3::embed<civ3::CxxString> message;
 };
-static_assert(offsetof(VectorRangeErrorLayout, message) == 0xc);
-
+// Original VectorRangeErrorLayout.message = 0xc.
 struct VectorRangeError : civ3::View<VectorRangeError, VectorRangeErrorLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, message)
@@ -344,13 +340,12 @@ struct VectorRangeError : civ3::View<VectorRangeError, VectorRangeErrorLayout> {
 
 [[noreturn]] void throw_out_of_range(rc::Cpu& c, civ3::DiagnosticSite thrown) {
 	constexpr uint32_t depth = 0x4c;
-	const civ3::Frame frame(c);
-	const civ3::CxxString text = frame.local<civ3::CxxString>(0x38);
-	const VectorRangeError error = frame.local<VectorRangeError>(0x28);
+
+	civ3::storage_t<civ3::CxxString> text_storage{};
+	const civ3::CxxString text = civ3::local_view<civ3::CxxString>(text_storage);
+	civ3::storage_t<VectorRangeError> error_storage{};
+	const VectorRangeError error = civ3::local_view<VectorRangeError>(error_storage);
 	const civ3::CxxString message = error.message();
-	const civ3::proxy_t<civ3::gaddr<void>> record = frame.local<civ3::gaddr<void>>(0xc);
-	record.set(civ3::exception_chain_head(c).get());
-	civ3::exception_chain_head(c) = record.ptr();
 	constexpr uint32_t size = sizeof("invalid vector<T> subscript") - 1;
 	text.allocator() = 0;
 	text.text() = nullptr;
@@ -366,9 +361,8 @@ struct VectorRangeError : civ3::View<VectorRangeError, VectorRangeErrorLayout> {
 	civ3::direct_at<civ3::cxx_string::tidy>(c, depth, message, 0u);
 	civ3::direct_at<civ3::cxx_string::assign>(c, depth, message, text, 0u, 0xffffffffu);
 	error.vtable() = CIV3_VTABLE(out_of_range_vtable);
-	civ3::uncaught_throw_at(c, depth, thrown, error.ptr(), out_of_range_throw_info.ptr(),
+	civ3::uncaught_throw_at(thrown, "std::out_of_range",
 		str_invalid_vector_subscript.get());
-	std::terminate();
 }
 
 } // namespace

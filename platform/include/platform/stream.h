@@ -34,18 +34,18 @@ struct Opened {
 };
 // A text stream opened for reading and writing loses a Ctrl-Z that ends the
 // file, as Windows' C runtime cuts it off.
-Opened open(rc::Cpu& c, uint32_t path, const Mode& mode);
+Opened open(rc::Cpu& c, std::string_view path, const Mode& mode);
 // Flushes and closes the stream, which is freed whatever the result: false
 // where the flush or the close failed.
 bool close(Stream* s);
 
-// Transfers of guest memory: the bytes read or written, fewer where the
+// Transfers of file data: the bytes read or written, fewer where the
 // stream ends or fails, which eof() and error() then say.
-uint32_t read(rc::Cpu& c, Stream& s, uint32_t buffer, uint32_t count);
-uint32_t write(rc::Cpu& c, Stream& s, uint32_t buffer, uint32_t count);
+uint32_t read(Stream& s, uint8_t* to, uint32_t count);
+uint32_t write(Stream& s, const uint8_t* from, uint32_t count);
 // The bytes of a line: up to `count`, ending after a LF, or fewer where the
 // stream ends or fails.
-uint32_t read_line(rc::Cpu& c, Stream& s, uint32_t buffer, uint32_t count);
+uint32_t read_line(Stream& s, uint8_t* to, uint32_t count);
 // A byte, or -1 where the stream ends or fails.
 int get(Stream& s);
 // A byte that the next read gives back first, until a seek.

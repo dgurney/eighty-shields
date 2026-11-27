@@ -119,7 +119,8 @@ void mp_lobby_draw_texts(rc::Cpu& c, MpLobby self) {
 	// A heading's place, two pixels up, is made in the frame, where the
 	// original has it, as its address is passed on; the calls go below it.
 	constexpr uint32_t depth = 0x24;
-	const UiRect heading = Frame(c).local<UiRect>(0x10);
+	civ3::storage_t<UiRect> heading_storage{};
+	const UiRect heading = civ3::local_view<UiRect>(heading_storage);
 	const Surface surface = self.form().surface();
 	const gaddr<char> temp = civ3::temp_str(c).ptr();
 	style(c, depth, surface, black);
@@ -227,8 +228,10 @@ void mp_lobby_draw_chat(rc::Cpu& c, MpLobby self) {
 	// the original has them, as their addresses are passed on; the calls
 	// go below them.
 	constexpr uint32_t depth = 0x34;
-	const UiRect kept = Frame(c).local<UiRect>(0x10);
-	const UiRect box = Frame(c).local<UiRect>(0x20);
+	civ3::storage_t<UiRect> kept_storage{};
+	const UiRect kept = civ3::local_view<UiRect>(kept_storage);
+	civ3::storage_t<UiRect> box_storage{};
+	const UiRect box = civ3::local_view<UiRect>(box_storage);
 	const Surface surface = self.form().surface();
 	if (const engine::WindowSurface jgl = surface.jgl_surface()->as<engine::WindowSurface>()) jgl.get_clip_at(c, depth, kept);
 	self.chat_text().as<::civ3::Window>().refresh_at(c, depth);

@@ -1,5 +1,6 @@
 // The tech tree (civ3/include/civ3/ui/advisor_tree.h).
 
+#include "platform/lifetime.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/ui/native/ui_styles.h"
 #include "civ3/ui/native/choice_grid.h"
@@ -223,11 +224,12 @@ void step_labels(rc::Cpu& c, TechTree self) {
 } // namespace
 
 // The original's frame: the surface at 0x2c4 below its entry esp.
-static constexpr uint32_t art_surface = 0x2c4;
+
 
 void tech_tree_load_art(rc::Cpu& c, TechTree tree) {
 	constexpr uint32_t depth = 0x2dc;
-	const Surface surface = Frame(c).local<Surface>(art_surface);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	const auto read = [&](gaddr<const char> path) { civ3::direct_at<civ3::engine::pcx_read>(c, depth,
 		surface, path, civ3::Palette::none(c), 0, 0x100, 2); };
 	const auto cut = [&](Sprite sprite, uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint32_t a) {
@@ -277,7 +279,8 @@ void tech_tree_load_art(rc::Cpu& c, TechTree tree) {
 
 void tech_tree_build(rc::Cpu& c, TechTree tree) {
 	constexpr uint32_t depth = 0x2dc;
-	const Surface surface = Frame(c).local<Surface>(art_surface);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	if (const gaddr<TechRow> rows = tree.rows().get()) {
 		civ3::direct_at<civ3::crt::operator_delete>(c, depth, rows);
@@ -307,13 +310,13 @@ void tech_tree_build(rc::Cpu& c, TechTree tree) {
 		tree.icons().set(nullptr);
 	}
 	if (const int32_t n = techs()) {
-		const gaddr<void> block = civ3::direct_at<civ3::crt::operator_new>(c, depth, u32(n) * 0x2c + 4);
+		const gaddr<void> block = civ3::direct_at<civ3::crt::operator_new>(c, depth, u32(n) * Sprite::size + civ3::SpriteArray::header_size);
 		gaddr<Sprite> icons = nullptr;
 		if (block) {
 			// The array's count, before its sprites, for its vector delete.
 			deref(c, block.as<uint32_t>()) = u32(n);
-			icons = (block.as<uint8_t>() + 4).as<Sprite>();
-			civ3::direct_at<civ3::crt::eh_vector_constructor_iterator>(c, depth, icons, 0x2c, n,
+			icons = (block.as<uint8_t>() + civ3::SpriteArray::header_size).as<Sprite>();
+			civ3::direct_at<civ3::crt::eh_vector_constructor_iterator>(c, depth, icons, Sprite::size, n,
 				::civ3::code_of<&civ3::engine::sprite_construct>(), ::civ3::code_of<&civ3::engine::sprite_destruct>());
 		}
 		tree.icons().set(icons);
@@ -350,7 +353,8 @@ void tech_tree_build(rc::Cpu& c, TechTree tree) {
 
 void tech_tree_read_labels(rc::Cpu& c, TechTree tree) {
 	constexpr uint32_t depth = 0x234;
-	const TextReader reader = Frame(c).local<TextReader>(0x228);
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
 	civ3::direct_at<civ3::engine::text_reader_construct>(c, depth, reader);
 	if (const gaddr<char> path = changed_path(c, depth, ::civ3::image_strings::tech_labels_file(c).get(), tree.art_paths()[4])) {
 		civ3::direct_at<civ3::engine::text_reader_init>(c, depth, reader, 0x104);
@@ -472,8 +476,8 @@ bool tech_tree_show(rc::Cpu& c, TechTree tree) {
 	civ3::direct<civ3::ui::tech_tree_sync_rows>(c, tree);
 	if (static_cast<int32_t>(self.kind(c)) != 6) {
 		civ3::direct<civ3::game::play_sound_effect>(c, 0x15);
-		tree.opened_at() = platform::timer::milliseconds(c);
-		tree.quiet() = 0;
+		tree.advisor().said_at() = platform::timer::milliseconds(c);
+		tree.advisor().fading() = 0;
 		civ3::direct<civ3::ui::advisor_advice>(c, civ3::the_advisor_words(c),
 			static_cast<int32_t>(self.kind(c)));
 	}
@@ -484,9 +488,13 @@ void tech_tree_paint(rc::Cpu& c, TechTree tree) {
 	const Form self = tree.as<Form>();
 	// The rectangles and the two texts, where the original's frame has them.
 	constexpr uint32_t depth = 0x24c;
-	const Frame frame(c);
-	const Text<0x104> text = frame.local<char[0x104]>(0x208), entry = frame.local<char[0x104]>(0x104);
-	const Clip line = frame.local<Clip>(0x218), heading = frame.local<Clip>(0x228);
+
+	civ3::storage_t<char[0x104]> text_storage{};
+	civ3::storage_t<char[0x104]> entry_storage{};
+	const Text<0x104> text = civ3::local_view<char[0x104]>(text_storage), entry = civ3::local_view<char[0x104]>(entry_storage);
+	civ3::storage_t<Clip> line_storage{};
+	civ3::storage_t<Clip> heading_storage{};
+	const Clip line = civ3::local_view<Clip>(line_storage), heading = civ3::local_view<Clip>(heading_storage);
 	const Surface surface = self.surface();
 	const auto rect = [](Clip area, int32_t top, int32_t bottom) {
 		area.left() = 0xf7;
@@ -505,7 +513,7 @@ void tech_tree_paint(rc::Cpu& c, TechTree tree) {
 	direct_at<engine::form_clear>(c, depth, self, jgl ? jgl.clear_colour_at(c, depth) : 0xff);
 	for (int32_t k = 0; k < the_scenario(c).tech_count().get(); ++k)
 		if (!tree.rows()[u32(k)].off_chart().get())
-			(civ3::direct_at<civ3::ui::tech_tree_draw_box>(c, depth, tree, k), civ3::previous_result(c));
+			civ3::direct_at<civ3::ui::tech_tree_draw_box>(c, depth, tree, k);
 	font(heading_font);
 	// The heading, its two names in the language's order, upper case and
 	// spread out.
@@ -683,7 +691,8 @@ void tech_tree_click(rc::Cpu& c, TechTree tree, int32_t x, int32_t y) {
 		refuse(::source_literals::str_tech_has_not_learned.ptr(), false);
 		return;
 	}
-	const GamePopup ask = Frame(c).local<GamePopup>(0x26c0);
+	civ3::storage_t<GamePopup> ask_storage{};
+	const GamePopup ask = civ3::local_view<GamePopup>(ask_storage);
 	construct_game_popup(c, depth, ask);
 	const uint32_t link = static_cast<uint32_t>(civ3::direct_at<civ3::ui::civilopedia_link>(c, depth,
 		civ3::the_civilopedia(c), static_cast<int32_t>(tech), 6));
@@ -745,7 +754,8 @@ void tech_tree_describe(rc::Cpu& c, TechTree tree, int32_t tech) {
 	const Form self = tree.as<Form>();
 	// The tip's rectangle, where the original's frame has it.
 	constexpr uint32_t depth = 0x78;
-	const UiRect rect = Frame(c).local<UiRect>(0x60);
+	civ3::storage_t<UiRect> rect_storage{};
+	const UiRect rect = civ3::local_view<UiRect>(rect_storage);
 	const uint32_t index = u32(tech);
 	const Text<0x400> tip_text = tree.tip();
 	const gaddr<char> tip = tip_text.ptr();
@@ -806,8 +816,8 @@ void tech_tree_move(rc::Cpu& c, TechTree tree, int32_t x, int32_t y) {
 				char digits[12];
 				*std::to_chars(digits, digits + sizeof digits - 1, hit).ptr = 0;
 				append(c, civ3::temp_str(c).ptr(), digits);
-				tree.opened_at() = platform::timer::milliseconds(c);
-				tree.quiet() = 0;
+				tree.advisor().said_at() = platform::timer::milliseconds(c);
+				tree.advisor().fading() = 0;
 				civ3::direct<civ3::ui::advisor_say_key>(c, civ3::the_advisor_words(c),
 					static_cast<int32_t>(self.as<Advisor>().kind(c)), civ3::temp_str(c).ptr());
 				civ3::direct<civ3::ui::window_refresh>(c, self);
@@ -858,10 +868,10 @@ void tech_tree_free(rc::Cpu& c, TechTree tree) {
 }
 
 void tech_tree_reset(rc::Cpu& c, TechTree tree) {
-	tree.opened_at() = 0;
-	tree.unknown_574() = 0;
-	tree.unknown_578() = 0;
-	tree.quiet() = 0;
+	tree.advisor().said_at() = 0;
+	tree.advisor().faded_at() = 0;
+	tree.advisor().fade() = 0;
+	tree.advisor().fading() = 0;
 	// RGB555's colours: the original asks jgl's IsRGB565 (slot 0xb4) for
 	// each, even black, which answers 0 (jgl/include/jgl/surface.h,
 	// SurfaceFormat).
@@ -901,16 +911,16 @@ void mp_send_goals(rc::Cpu& c, MpObject self, int32_t p) {
 	// The message, where the original's frame has it. Its kind (0x14) goes out
 	// only where the session has others to tell.
 	constexpr uint32_t depth = 0x870, sent_depth = 0x860;
-	const net::GoalsMessage message = Frame(c).local<net::GoalsMessage>(sent_depth);
+	civ3::storage_t<net::GoalsMessage> message_storage{};
+	const net::GoalsMessage message = civ3::local_view<net::GoalsMessage>(message_storage);
 	const Ring ring = player(c, u32(p)).research_goals();
-	direct_at<net::message_make>(c, depth, message.head(), net::GoalsMessage::kind, 0x444u, 0u, int32_t{net::to_all});
+	direct_at<net::message_make>(c, depth, message.head(), net::GoalsMessage::kind, uint32_t{sizeof(net::GoalsMessageLayout)}, 0u, int32_t{net::to_all});
 	message.player() = p;
-	const Ring goals = message.goals();
-	goals.vtable() = CIV3_VTABLE(ring_vtable);
-	goals.changed() = 1;
-	goals.start() = ring.start().get();
-	goals.count() = ring.count().get();
-	civ3::bytes_of(goals.items()).copy(civ3::bytes_of(ring.items()), sizeof(RingLayout::items));
+	message.ring_type() = civ3::globals::ring_vtable;
+	message.changed() = 1;
+	message.start() = ring.start().get();
+	message.count() = ring.count().get();
+	civ3::bytes_of(message.items()).copy(civ3::bytes_of(ring.items()), sizeof(RingLayout::items));
 	if (self.started()) direct_at<net::message_send>(c, sent_depth, 0, message.head(), 8u);
 }
 
@@ -1088,7 +1098,8 @@ void tech_tree_draw_icons(rc::Cpu& c, TechTree tree, int32_t tech, UiRect place)
 	// The surface a unit's own picture is read into, where the original's
 	// frame has it; the calls go below its frame.
 	constexpr uint32_t depth = 0x2e4;
-	const Surface surface = Frame(c).local<Surface>(0x2c4);
+	civ3::storage_t<Surface> surface_storage{};
+	const Surface surface = civ3::local_view<Surface>(surface_storage);
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, surface);
 	const Surface target = self ? tree.form().surface() : Surface::none(c);
 	civ3::direct_at<civ3::engine::sprite_draw>(c, depth, tree.icons()[u32(tech)],
@@ -1121,7 +1132,7 @@ void tech_tree_draw_icons(rc::Cpu& c, TechTree tree, int32_t tech, UiRect place)
 			icon(the_unit_icons(c)[u32(types[u32(u)].icon())], false);
 			continue;
 		}
-		const gaddr<void> block = civ3::direct_at<civ3::crt::operator_new>(c, depth, 0x2c);
+		const gaddr<void> block = civ3::direct_at<civ3::crt::operator_new>(c, depth, Sprite::size);
 		const Sprite sprite = block ? civ3::direct_at<civ3::engine::sprite_construct>(c, depth,
 			Sprite(c, block.as<Sprite>())) : Sprite::none(c);
 		const gaddr<char> path = civ3::direct_at<civ3::paths::scenario_resolve>(c, depth,
@@ -1167,9 +1178,12 @@ void tech_tree_draw_box(rc::Cpu& c, TechTree tree, int32_t tech) {
 	// Its frame's locals: the box's place (left, top, right, bottom) and two
 	// texts of 0x100 bytes; the calls go below its frame.
 	constexpr uint32_t depth = 0x288;
-	const Frame frame(c);
-	const UiRect place = frame.local<UiRect>(0x270);
-	const Text<0x100> cut_text = frame.local<char[0x100]>(0x200), kept_text = frame.local<char[0x100]>(0x100);
+
+	civ3::storage_t<UiRect> place_storage{};
+	const UiRect place = civ3::local_view<UiRect>(place_storage);
+	civ3::storage_t<char[0x100]> cut_text_storage{};
+	civ3::storage_t<char[0x100]> kept_text_storage{};
+	const Text<0x100> cut_text = civ3::local_view<char[0x100]>(cut_text_storage), kept_text = civ3::local_view<char[0x100]>(kept_text_storage);
 	const TechRow row = tree.rows()[u32(tech)];
 	if (row.off_chart().get()) return;
 	const auto units = static_cast<int32_t>(row.units().get());
@@ -1256,8 +1270,8 @@ void tech_tree_draw_box(rc::Cpu& c, TechTree tree, int32_t tech) {
 		append(c, temp, ")");
 	}
 	if (row.hovered().get())
-		(civ3::direct_at<civ3::engine::surface_set_style0>(c, depth, surface, tree.hover_colour().get(),
-			~0u, 2, 2), civ3::previous_result(c));
+		civ3::direct_at<civ3::engine::surface_set_style0>(c, depth, surface, tree.hover_colour().get(),
+			~0u, 2, 2);
 	// Cut to the room with an ellipsis, but in debug mode.
 	const auto width = [&](gaddr<char> text) { return static_cast<int32_t>(direct_at<engine::surface_text_width>(c, depth, surface, gaddr<const char>(text))); };
 	if (!debugging(c) && width(temp) + 0xa > room) {
@@ -1287,9 +1301,18 @@ void tech_tree_draw_box(rc::Cpu& c, TechTree tree, int32_t tech) {
 } // namespace civ3::ui
 
 // The static form's constructor, and its destructor registered.
+namespace civ3 {
+CIV3_GLOBAL(tech_tree_object, tech_tree, ui::TechTree);
+CIV3_GLOBAL_ALIAS(science_advisor_page, tech_tree, tech_tree_object(GlobalMemory{}).native().era);
+CIV3_GLOBAL_ALIAS(tech_icons, tech_tree, tech_tree_object(GlobalMemory{}).native().icons);
+CIV3_GLOBAL_ALIAS(advisor_spy, tech_tree, tech_tree_object(GlobalMemory{}).native().thief);
+CIV3_GLOBAL_ALIAS(advisor_victim, tech_tree, tech_tree_object(GlobalMemory{}).native().shown_player);
+Form the_tech_tree(GlobalMemory memory) { return tech_tree_object(memory).as<Form>(); }
+}
+
 uint32_t civ3::ui::tech_tree_static_init(rc::Cpu& c) {
-	civ3::direct<civ3::ui::tech_tree_construct>(c, civ3::the_tech_tree(c).as<civ3::ui::TechTree>());
-	return static_cast<uint32_t>(civ3::direct<civ3::crt::atexit>(c, civ3::Code<void()>(civ3::code_of<&civ3::ui::tech_tree_static_destruct>())));
+	civ3::direct<civ3::ui::tech_tree_construct>(c, civ3::tech_tree_object(c));
+	return platform::lifetime::on_exit(&civ3::ui::tech_tree_static_destruct);
 }
 CIV3_ADAPTER(tech_tree_static_init, civ3::ui::tech_tree_static_init);
 

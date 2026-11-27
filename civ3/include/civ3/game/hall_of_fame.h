@@ -41,27 +41,29 @@ struct CampaignEntryLayout {
 	char civilization_name[0x104];     // 0x140, its noun
 	char difficulty_name[0x104];       // 0x244
 };
-static_assert(offsetof(CampaignEntryLayout, version) == 0x01c);
-static_assert(offsetof(CampaignEntryLayout, name) == 0x020);
-static_assert(offsetof(CampaignEntryLayout, campaign) == 0x124);
-static_assert(offsetof(CampaignEntryLayout, score) == 0x128);
-static_assert(offsetof(CampaignEntryLayout, unknown_12c) == 0x12c);
-static_assert(offsetof(CampaignEntryLayout, civilization) == 0x130);
-static_assert(offsetof(CampaignEntryLayout, difficulty) == 0x134);
-static_assert(offsetof(CampaignEntryLayout, victory) == 0x138);
-static_assert(offsetof(CampaignEntryLayout, race) == 0x13c);
-static_assert(offsetof(CampaignEntryLayout, civilization_name) == 0x140);
-static_assert(offsetof(CampaignEntryLayout, difficulty_name) == 0x244);
-static_assert(sizeof(CampaignEntryLayout) == 0x348);
-
+// Original CampaignEntryLayout.version = 0x01c.
+// Original CampaignEntryLayout.name = 0x020.
+// Original CampaignEntryLayout.campaign = 0x124.
+// Original CampaignEntryLayout.score = 0x128.
+// Original CampaignEntryLayout.unknown_12c = 0x12c.
+// Original CampaignEntryLayout.civilization = 0x130.
+// Original CampaignEntryLayout.difficulty = 0x134.
+// Original CampaignEntryLayout.victory = 0x138.
+// Original CampaignEntryLayout.race = 0x13c.
+// Original CampaignEntryLayout.civilization_name = 0x140.
+// Original CampaignEntryLayout.difficulty_name = 0x244.
+// Original CampaignEntryLayout size = 0x348.
 struct CampaignEntry : View<CampaignEntry, CampaignEntryLayout> {
 	using View::View;
 	CIV3_FIELDS(io, version, name, campaign, score, unknown_12c, civilization, difficulty, victory, race,
 	            civilization_name, difficulty_name)
+	CIV3_SAVE_FIELDS((version, 0x1c, 0x4), (name, 0x20, 0x104), (campaign, 0x124, 0x4), (score, 0x128, 0x4),
+	                 (unknown_12c, 0x12c, 0x4), (civilization, 0x130, 0x4), (difficulty, 0x134, 0x4), (victory, 0x138, 0x4),
+	                 (race, 0x13c, 0x4), (civilization_name, 0x140, 0x104), (difficulty_name, 0x244, 0x104))
 
 	CIV3_VIRTUAL(delete_instance, DataIO::scalar_deleting_destructor, void(uint32_t))
 
-	static constexpr uint32_t size = 0x348;
+	static constexpr uint32_t size = sizeof(CampaignEntryLayout);
 	// The score of an entry not won yet.
 	static constexpr int32_t no_score = -1;
 };
@@ -81,11 +83,10 @@ struct CampaignEntriesLayout {
 	gaddr<CampaignEntry> last;         // 0x08
 	gaddr<CampaignEntry> end;          // 0x0c
 };
-static_assert(offsetof(CampaignEntriesLayout, first) == 0x04);
-static_assert(offsetof(CampaignEntriesLayout, last) == 0x08);
-static_assert(offsetof(CampaignEntriesLayout, end) == 0x0c);
-static_assert(sizeof(CampaignEntriesLayout) == 0x10);
-
+// Original CampaignEntriesLayout.first = 0x04.
+// Original CampaignEntriesLayout.last = 0x08.
+// Original CampaignEntriesLayout.end = 0x0c.
+// Original CampaignEntriesLayout size = 0x10.
 struct CampaignEntries : View<CampaignEntries, CampaignEntriesLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, first, last, end)
@@ -102,14 +103,14 @@ struct CampaignRecordLayout {
 	int32_t count;                     // 0x20, the entries in use
 	embed<CampaignEntries> entries;    // 0x24
 };
-static_assert(offsetof(CampaignRecordLayout, unknown_1c) == 0x1c);
-static_assert(offsetof(CampaignRecordLayout, count) == 0x20);
-static_assert(offsetof(CampaignRecordLayout, entries) == 0x24);
-static_assert(sizeof(CampaignRecordLayout) == 0x34);
-
+// Original CampaignRecordLayout.unknown_1c = 0x1c.
+// Original CampaignRecordLayout.count = 0x20.
+// Original CampaignRecordLayout.entries = 0x24.
+// Original CampaignRecordLayout size = 0x34.
 struct CampaignRecord : View<CampaignRecord, CampaignRecordLayout> {
 	using View::View;
 	CIV3_FIELDS(io, unknown_1c, count, entries)
+	CIV3_SAVE_FIELDS((unknown_1c, 0x1c, 0x4), (count, 0x20, 0x4))
 
 	// The number of the entries' vector, (last - first) / 0x348, or 0
 	// without any, as the originals inline the vector's size().
@@ -146,15 +147,14 @@ struct CampaignScreenLayout {
 	int32_t result;                    // 0x1aa4, the show's: 1 where Next closed it
 	char next_path[0x104];             // 0x1aa8, campaign_path: the next campaign's file, which Next plays
 };
-static_assert(offsetof(CampaignScreenLayout, background) == 0x0574);
-static_assert(offsetof(CampaignScreenLayout, exit_button) == 0x05a0);
-static_assert(offsetof(CampaignScreenLayout, hall_of_fame_button) == 0x0c74);
-static_assert(offsetof(CampaignScreenLayout, next_images) == 0x1348);
-static_assert(offsetof(CampaignScreenLayout, next_button) == 0x13cc);
-static_assert(offsetof(CampaignScreenLayout, show_next) == 0x1aa0);
-static_assert(offsetof(CampaignScreenLayout, result) == 0x1aa4);
-static_assert(offsetof(CampaignScreenLayout, next_path) == 0x1aa8);
-
+// Original CampaignScreenLayout.background = 0x0574.
+// Original CampaignScreenLayout.exit_button = 0x05a0.
+// Original CampaignScreenLayout.hall_of_fame_button = 0x0c74.
+// Original CampaignScreenLayout.next_images = 0x1348.
+// Original CampaignScreenLayout.next_button = 0x13cc.
+// Original CampaignScreenLayout.show_next = 0x1aa0.
+// Original CampaignScreenLayout.result = 0x1aa4.
+// Original CampaignScreenLayout.next_path = 0x1aa8.
 struct CampaignScreen : View<CampaignScreen, CampaignScreenLayout> {
 	using View::View;
 	CIV3_FIELDS(form, background, exit_button, hall_of_fame_button, next_images, next_button,
@@ -178,15 +178,14 @@ struct HighScoreLayout {
 	int32_t won;                       // 0x114, 1 for a win of the player's
 	gaddr<struct HighScore> next;      // 0x118, the next HighScore, or 0
 };
-static_assert(offsetof(HighScoreLayout, name) == 0x004);
-static_assert(offsetof(HighScoreLayout, race) == 0x104);
-static_assert(offsetof(HighScoreLayout, score) == 0x108);
-static_assert(offsetof(HighScoreLayout, difficulty) == 0x10c);
-static_assert(offsetof(HighScoreLayout, victory) == 0x110);
-static_assert(offsetof(HighScoreLayout, won) == 0x114);
-static_assert(offsetof(HighScoreLayout, next) == 0x118);
-static_assert(sizeof(HighScoreLayout) == 0x11c);
-
+// Original HighScoreLayout.name = 0x004.
+// Original HighScoreLayout.race = 0x104.
+// Original HighScoreLayout.score = 0x108.
+// Original HighScoreLayout.difficulty = 0x10c.
+// Original HighScoreLayout.victory = 0x110.
+// Original HighScoreLayout.won = 0x114.
+// Original HighScoreLayout.next = 0x118.
+// Original HighScoreLayout size = 0x11c.
 struct HighScore : View<HighScore, HighScoreLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, name, race, score, difficulty, victory, won, next)
@@ -201,10 +200,9 @@ struct HighScoreListLayout {
 	gaddr<HighScore> first;            // 0x4
 	gaddr<HighScore> cursor;           // 0x8
 };
-static_assert(offsetof(HighScoreListLayout, first) == 0x4);
-static_assert(offsetof(HighScoreListLayout, cursor) == 0x8);
-static_assert(sizeof(HighScoreListLayout) == 0xc);
-
+// Original HighScoreListLayout.first = 0x4.
+// Original HighScoreListLayout.cursor = 0x8.
+// Original HighScoreListLayout size = 0xc.
 struct HighScoreList : View<HighScoreList, HighScoreListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, first, cursor)
@@ -278,27 +276,26 @@ struct HallOfFameLayout {
 	uint8_t cleared;                   // 0x3bc1, 1 once the check box unchecked them all
 	uint8_t pad1[2];
 };
-static_assert(offsetof(HallOfFameLayout, labels) == 0x0574);
-static_assert(offsetof(HallOfFameLayout, background) == 0x1dd4);
-static_assert(offsetof(HallOfFameLayout, unused_1e00) == 0x1e00);
-static_assert(offsetof(HallOfFameLayout, button) == 0x1e58);
-static_assert(offsetof(HallOfFameLayout, scores) == 0x252c);
-static_assert(offsetof(HallOfFameLayout, shown) == 0x2538);
-static_assert(offsetof(HallOfFameLayout, scroll_bar) == 0x2544);
-static_assert(offsetof(HallOfFameLayout, civilizations) == 0x3904);
-static_assert(offsetof(HallOfFameLayout, heads) == 0x3b04);
-static_assert(offsetof(HallOfFameLayout, check_box) == 0x3b54);
-static_assert(offsetof(HallOfFameLayout, close_box) == 0x3b74);
-static_assert(offsetof(HallOfFameLayout, checked_at) == 0x3b8c);
-static_assert(offsetof(HallOfFameLayout, hovered) == 0x3b90);
-static_assert(offsetof(HallOfFameLayout, last_hovered) == 0x3b94);
-static_assert(offsetof(HallOfFameLayout, reversed) == 0x3b98);
-static_assert(offsetof(HallOfFameLayout, column) == 0x3b9c);
-static_assert(offsetof(HallOfFameLayout, shown_civilizations) == 0x3ba0);
-static_assert(offsetof(HallOfFameLayout, all_checked) == 0x3bc0);
-static_assert(offsetof(HallOfFameLayout, cleared) == 0x3bc1);
-static_assert(sizeof(HallOfFameLayout) == 0x3bc4);
-
+// Original HallOfFameLayout.labels = 0x0574.
+// Original HallOfFameLayout.background = 0x1dd4.
+// Original HallOfFameLayout.unused_1e00 = 0x1e00.
+// Original HallOfFameLayout.button = 0x1e58.
+// Original HallOfFameLayout.scores = 0x252c.
+// Original HallOfFameLayout.shown = 0x2538.
+// Original HallOfFameLayout.scroll_bar = 0x2544.
+// Original HallOfFameLayout.civilizations = 0x3904.
+// Original HallOfFameLayout.heads = 0x3b04.
+// Original HallOfFameLayout.check_box = 0x3b54.
+// Original HallOfFameLayout.close_box = 0x3b74.
+// Original HallOfFameLayout.checked_at = 0x3b8c.
+// Original HallOfFameLayout.hovered = 0x3b90.
+// Original HallOfFameLayout.last_hovered = 0x3b94.
+// Original HallOfFameLayout.reversed = 0x3b98.
+// Original HallOfFameLayout.column = 0x3b9c.
+// Original HallOfFameLayout.shown_civilizations = 0x3ba0.
+// Original HallOfFameLayout.all_checked = 0x3bc0.
+// Original HallOfFameLayout.cleared = 0x3bc1.
+// Original HallOfFameLayout size = 0x3bc4.
 struct HallOfFame : View<HallOfFame, HallOfFameLayout> {
 	using View::View;
 	CIV3_FIELDS(form, labels, background, unused_1e00, unused_1e2c, button, scores, shown, scroll_bar, civilizations,

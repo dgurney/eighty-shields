@@ -36,7 +36,8 @@ UiRect clip(rc::Cpu& c, Form form) {
 // it, invalidated and presented; a hidden form does nothing.
 void form_redraw(rc::Cpu& c, Window window, int32_t x, int32_t y, int32_t width, int32_t height, uint32_t) {
 	if (!direct<window_shown>(c, window)) return;
-	const UiRect area = Frame(c).local<UiRect>(16);
+	civ3::storage_t<UiRect> area_storage{};
+	const UiRect area = civ3::local_view<UiRect>(area_storage);
 	write(area, {x, y, plus(x, width), plus(y, height)});
 	direct_at<window_redraw_area>(c, 16, window, area);
 	direct_at<window_invalidate>(c, 16, window, area);
@@ -64,11 +65,14 @@ void window_present(rc::Cpu& c, Form form, uint32_t) {
 uint32_t window_blit(rc::Cpu& c, Form form) {
 	const Window window = form.as<Window>();
 	if (!direct<window_shown>(c, window)) return 0;
-	const Frame frame(c);
-	const UiRect r = frame.local<UiRect>(16);
+
+	civ3::storage_t<UiRect> r_storage{};
+	const UiRect r = civ3::local_view<UiRect>(r_storage);
 	write(r, {});
 	if (const WindowSurface surface = form.surface().jgl_surface()->as<WindowSurface>()) surface.get_bounds_at(c, 24, r);
-	const Local<int32_t> x = frame.local<int32_t>(24), y = frame.local<int32_t>(20);
+	civ3::storage_t<int32_t> y_storage{};
+	civ3::storage_t<int32_t> x_storage{};
+	const Local<int32_t> x = civ3::local_view<int32_t>(x_storage), y = civ3::local_view<int32_t>(y_storage);
 	x.set(0);
 	y.set(0);
 	direct_at<window_to_screen>(c, 24, window, x.ptr(), y.ptr());
@@ -80,17 +84,20 @@ uint32_t window_blit(rc::Cpu& c, Form form) {
 // The window's rectangle, in its own coordinates (none: everything), drawn
 // again by windows_redraw.
 void window_redraw_area(rc::Cpu& c, Window window, UiRect from) {
+	civ3::storage_t<int32_t> x_storage{};
 	if (!from) {
 		direct<windows_redraw>(c, from, window);
 		return;
 	}
-	const Frame frame(c);
-	const Local<int32_t> x = frame.arg<int32_t>(0), y = frame.local<int32_t>(20);
+
+	civ3::storage_t<int32_t> y_storage{};
+	const Local<int32_t> x = civ3::local_view<int32_t>(x_storage), y = civ3::local_view<int32_t>(y_storage);
 	x.set(0);
 	y.set(0);
 	direct_at<window_to_screen>(c, 24, window, x.ptr(), y.ptr());
 	const int32_t dx = x, dy = y;
-	const UiRect screen = frame.local<UiRect>(16);
+	civ3::storage_t<UiRect> screen_storage{};
+	const UiRect screen = civ3::local_view<UiRect>(screen_storage);
 	write(screen, {plus(from.left(), dx), plus(from.top(), dy), plus(from.right(), dx), plus(from.bottom(), dy)});
 	direct_at<windows_redraw>(c, 24, screen, window);
 }

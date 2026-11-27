@@ -152,7 +152,7 @@ void log_step(Cpu& c, uint32_t depth) {
 	civ3::direct_at<civ3::ui::message_log_progress>(c, depth, civ3::the_main_gui(c), 1, nullptr);
 }
 void debug(Cpu& c, uint32_t depth, gaddr<const char> text) {
-	civ3::platform_at<platform::process::debug_output>(c, depth, text);
+	civ3::platform_at<platform::process::debug_output>(c, depth, civ3::host_text(c, text));
 }
 
 // The busy cursor over a step, and the progress dialog of `steps` started
@@ -378,8 +378,8 @@ void place_scenario_things(Cpu& c, Map map) {
 			player_at(c, k));
 	for (int32_t k = 1; k < player_count_max; ++k)
 		if (live(c, k))
-			(civ3::direct_at<civ3::trade_net::recompute_player_connections>(c, depth,
-				civ3::the_trade_net(c), k, false, false, -1), civ3::previous_result(c));
+			civ3::direct_at<civ3::trade_net::recompute_player_connections>(c, depth,
+				civ3::the_trade_net(c), k, false, false, -1);
 	civ3::direct_at<civ3::trade_net::recompute_resources>(c, depth, civ3::the_trade_net(c), true);
 	log_step(c, depth);
 	const IdList cities = the_city_list(c);
@@ -542,7 +542,8 @@ void place_scenario_cities(Cpu& c, Map map) {
 // at least 0 after.
 void place_scenario_city(Cpu& c, Map, int32_t player, int32_t civ, biq::City record) {
 	constexpr uint32_t depth = 0x18;
-	const gaddr<char> name(Frame(c).local<char[0x18]>(depth).ptr());
+	civ3::storage_t<char[0x18]> name_storage{};
+	const gaddr<char> name(civ3::local_view<char[0x18]>(name_storage).ptr());
 	const Player p = player_at(c, player);
 	if (record.use_auto_name()) direct_at<players::next_city_name>(c, depth, p, name, City(c, 0));
 	const gaddr<const char> chosen = record.use_auto_name() ? name.as<const char>() : record.name().ptr().as<const char>();
@@ -672,12 +673,14 @@ namespace civ3::scenario {
 // records are destroyed and freed as the resizes do. The tiles are the
 // game's map's, unchecked.
 void start_locations_from_tiles(Cpu& c, Scenario s) {
+	constexpr uint32_t header = std::max(alignof(biq::StartLocationLayout), sizeof(uint32_t));
 	constexpr uint32_t depth = 0x1c;
-	const biq::StartLocation r = civ3::Frame(c).local<biq::StartLocation>(depth);
+	civ3::storage_t<biq::StartLocation> r_storage{};
+	const biq::StartLocation r = civ3::local_view<biq::StartLocation>(r_storage);
 	direct_at<game::biq_start_location_reset>(c, depth, r);
 	if (const gaddr<biq::StartLocation> old = s.start_locations().get()) {
 		// The array's count is the dword before it, where its block begins.
-		const gaddr<uint8_t> block = old.as<uint8_t>() - 4;
+		const gaddr<uint8_t> block = old.as<uint8_t>() - header;
 		direct_at<crt::eh_vector_destructor_iterator>(c, depth, old, elem_size<biq::StartLocation>,
 		                                              deref(c, block.as<int32_t>()), code_of<&engine::biq_record_destruct>().as<void(gaddr<void>), Convention::thiscall>());
 		direct_at<crt::operator_delete>(c, depth, block);

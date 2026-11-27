@@ -151,7 +151,8 @@ int32_t screen_show(Cpu& c, CampaignScreen self, uint8_t show_next) {
 void screen_paint(Cpu& c, CampaignScreen self) {
 	constexpr uint32_t depth = 0x20;
 	const Surface surface = self.form().surface();
-	const Clip rect = Frame(c).local<Clip>(0x10);
+	civ3::storage_t<Clip> rect_storage{};
+	const Clip rect = civ3::local_view<Clip>(rect_storage);
 	const int32_t x = (screen_width(c) - self.width()) / 2, y = (screen_height(c) - self.height()) / 2;
 	direct_at<engine::opengl_init>(c, depth, the_line_renderer(c), surface);
 	direct_at<engine::form_clear>(c, depth, self.form(), 0x80000000u);
@@ -179,7 +180,8 @@ void screen_paint(Cpu& c, CampaignScreen self) {
 void screen_draw_table(Cpu& c, CampaignScreen self) {
 	constexpr uint32_t depth = 0x7c;
 	const Surface surface = self.form().surface();
-	const gaddr<char> digits = Frame(c).local<char[12]>(0x50).ptr();
+	civ3::storage_t<char[12]> digits_storage{};
+	const gaddr<char> digits = civ3::local_view<char[12]>(digits_storage).ptr();
 	const DrawingFont heads = ui::font_get_at(c, depth, 0x12, 0, 0);
 	set_font(c, depth, surface, heads);
 	table_text_style(c, depth, surface, 0x80000000u);
@@ -238,7 +240,8 @@ void screen_draw_table(Cpu& c, CampaignScreen self) {
 // (of Conquests!' folder).
 bool screen_find_next(Cpu& c, CampaignScreen self, gaddr<const char> name) {
 	constexpr uint32_t depth = 0x291c;
-	const ScenarioScreen screen = civ3::Frame(c).local<ScenarioScreen>(0x2918);
+	civ3::storage_t<ScenarioScreen> screen_storage{};
+	const ScenarioScreen screen = civ3::local_view<ScenarioScreen>(screen_storage);
 	direct_at<ui::scenario_screen_construct>(c, depth, screen, 0);
 	const bool found = direct_at<scenario_list::find>(c, depth, screen, name);
 	if (found) civ3::bytes_of(self.next_path()).strcpy(civ3::bytes_of(screen.path()));
@@ -274,7 +277,7 @@ uint32_t screen_key_down(Cpu& c, Form self, int32_t, int32_t key) {
 // has no list box, so nothing calls it.
 uint32_t screen_list_chosen(Cpu& c, CampaignScreen self, int32_t) {
 	self.form().window().invoke_button(c, exit_id);
-	return previous_result(c);
+	return 0u;
 }
 
 } // namespace civ3::hall_of_fame

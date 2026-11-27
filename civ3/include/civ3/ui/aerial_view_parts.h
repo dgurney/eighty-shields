@@ -12,9 +12,6 @@
 
 namespace civ3::ui::aerial {
 
-// Keep these at their image addresses: signed indices can run across the
-// boundaries of the original tables. Art -11 through -2 reads the final
-// ten lots, and art -1 reads the intervening word at 0x00683bac.
 CIV3_GLOBAL_INIT(lot_table, aerial_view_lots, int32_t[0xa5c / 4], {
 	-8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8,
 	-8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8, -8,
@@ -126,7 +123,13 @@ inline biq::Building building(const rc::Cpu& c, int32_t b) {
 // into the next row, as the original's do (a lot's right neighbour of the
 // last column is the next row's first).
 inline int32_t lot(const rc::Cpu& c, int32_t layout, int32_t row, int32_t column) {
-	return lot_table(c)[u32((layout * AerialView::rows + row) * AerialView::columns + column)].get();
+	const int32_t i = (layout * AerialView::rows + row) * AerialView::columns + column;
+	constexpr int32_t count = decltype(lot_table(c))::count;
+	// The last layout's neighbours continue through the zero word at
+	// 0x00683bac into the art shapes. The layers precede the first layout.
+	if (i >= count) return i == count ? 0 : art_shapes(c)[u32(i - count - 1)].get();
+	if (i < 0) return i == -1 ? 0 : lot_layers(c)[decltype(lot_layers(c))::count + i + 1].get();
+	return lot_table(c)[u32(i)].get();
 }
 inline int32_t lot(const rc::Cpu& c, AerialView self, int32_t row, int32_t column) {
 	return lot(c, self.layout(), row, column);
@@ -149,6 +152,8 @@ inline int32_t corner_y(const rc::Cpu& c, int32_t row, int32_t column) {
 // takes from its own, 0 the lot alone, 1 and 2 one and two more across, 3
 // one more down, 4 two by two, 5 two more down.
 inline int32_t shape_of_art(const rc::Cpu& c, int32_t art) {
+	// Art -11 through -2 selects one of the final ten lots.
+	if (art < 0) return art == -1 ? 0 : lot_table(c)[decltype(lot_table(c))::count + art + 1].get();
 	return art_shapes(c)[u32(art)].get();
 }
 

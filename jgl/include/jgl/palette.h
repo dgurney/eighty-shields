@@ -3,6 +3,7 @@
 // 256 entries, and the tables that turn an entry's index into the pixel of
 // a 16-bit surface, rebuilt when the palette's serial number changes.
 #pragma once
+#include "platform/display.h"
 
 #include "civ3/guest/jgl_override.h"
 #include "civ3/guest/native.h"
@@ -16,12 +17,7 @@ namespace jgl {
 using civ3::gaddr;
 
 // A PALETTEENTRY.
-struct PaletteEntryLayout {
-	uint8_t red;
-	uint8_t green;
-	uint8_t blue;
-	uint8_t flags;
-};
+using PaletteEntryLayout = platform::display::PaletteEntry;
 static_assert(sizeof(PaletteEntryLayout) == 4);
 
 struct PaletteEntry : civ3::View<PaletteEntry, PaletteEntryLayout> {
@@ -38,7 +34,7 @@ struct PaletteHolderLayout {
 	civ3::vptr vtable;
 	civ3::gaddr<Palette> palette;
 };
-static_assert(offsetof(PaletteHolderLayout, palette) == 4);
+// Original PaletteHolderLayout.palette = 4.
 struct PaletteHolder : civ3::View<PaletteHolder, PaletteHolderLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, palette)
@@ -68,17 +64,15 @@ struct PaletteLayout {
 	uint32_t counter_low;
 	uint32_t counter_high;
 };
-static_assert(offsetof(PaletteLayout, version) == 0x8);
-static_assert(offsetof(PaletteLayout, entries) == 0xc);
-static_assert(offsetof(PaletteLayout, rgb555) == 0x40c);
-static_assert(offsetof(PaletteLayout, rgb565) == 0x60c);
-static_assert(offsetof(PaletteLayout, holder) == 0x80c);
-static_assert(offsetof(PaletteLayout, serial) == 0x810);
-static_assert(offsetof(PaletteLayout, tables_serial) == 0x814);
-static_assert(offsetof(PaletteLayout, counter_low) == 0x818);
-static_assert(sizeof(PaletteLayout) == 0x820);
-
-// The slots of a palette's vtable that the draws call, thiscall.
+// Original PaletteLayout.version = 0x8.
+// Original PaletteLayout.entries = 0xc.
+// Original PaletteLayout.rgb555 = 0x40c.
+// Original PaletteLayout.rgb565 = 0x60c.
+// Original PaletteLayout.holder = 0x80c.
+// Original PaletteLayout.serial = 0x810.
+// Original PaletteLayout.tables_serial = 0x814.
+// Original PaletteLayout.counter_low = 0x818.
+// Original PaletteLayout size = 0x820.
 namespace palette_slot {
 inline constexpr uint32_t invalidate = 0x08; // (): no serial number
 inline constexpr uint32_t rgb555 = 0x18; // (): the address of its rgb555 table

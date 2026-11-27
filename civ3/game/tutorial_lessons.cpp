@@ -135,9 +135,11 @@ biq::Resource good(rc::Cpu& c, int32_t r) { return the_scenario(c).resources()[u
 // argument slot (its x) and below the original's frame, as their addresses
 // are passed on.
 int32_t resource_near(rc::Cpu& c, Unit u, bool luxury) {
+	civ3::storage_t<int32_t> dx_storage{};
 	constexpr uint32_t depth = 0x18;
-	const Frame frame(c);
-	const Local<int32_t> dx = frame.arg<int32_t>(0), dy = frame.local<int32_t>(4);
+
+	civ3::storage_t<int32_t> dy_storage{};
+	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
 	const Map map = the_map(c);
 	const auto wrap = [&](int32_t v, int32_t size, uint32_t flag) {
 		if (!(map.wrap_flags() & flag)) return v;
@@ -171,7 +173,8 @@ int32_t resource_near(rc::Cpu& c, Unit u, bool luxury) {
 // code at 0x005b1ba0, which tutorial_popup_paint jumps to.
 void draw_pointers(rc::Cpu& c, Tutorial self) {
 	constexpr uint32_t depth = 0x1c;
-	const UiRect box = Frame(c).local<UiRect>(0x10);
+	civ3::storage_t<UiRect> box_storage{};
+	const UiRect box = civ3::local_view<UiRect>(box_storage);
 	const Window popup = self.lesson_popup().as<Window>();
 	const CityForm form = civ3::the_city_form(c);
 	const auto put = [&](int32_t left, int32_t top, int32_t right, int32_t bottom) {
@@ -303,10 +306,12 @@ void unit_lessons(rc::Cpu& c, Tutorial self) {
 // whether one was. The kind writes its other answer over the unit's
 // argument slot, as the original passes it.
 bool city_site_lesson(rc::Cpu& c, Tutorial self, Unit u) {
+	civ3::storage_t<int32_t> other_storage{};
 	constexpr uint32_t depth = 0x38;
-	const Frame frame(c);
-	const auto site = frame.local<int32_t[11]>(0x2c);
-	const Local<int32_t> other = frame.arg<int32_t>(0);
+
+	civ3::storage_t<int32_t[11]> site_storage{};
+	const auto site = civ3::local_view<int32_t[11]>(site_storage);
+	const Local<int32_t> other = civ3::local_view<int32_t>(other_storage);
 	for (uint32_t k = 0; k < 11; ++k) site[k] = 0;
 	int32_t given = 0;
 	for (int32_t k = Tutorial::good_city_site; k < Tutorial::good_city_site + 5; ++k) given += self.given()[k];
@@ -324,10 +329,11 @@ bool city_site_lesson(rc::Cpu& c, Tutorial self, Unit u) {
 // time: with the nearest city's name and whether a lake is near. The unit's
 // x is written over its argument slot, as the original keeps it there.
 bool irrigate_lesson(rc::Cpu& c, Tutorial self, Unit u) {
+	civ3::storage_t<int32_t> result_storage{};
 	constexpr uint32_t depth = 0xc;
 	if (self.given()[Tutorial::irrigate]) return false;
 	if (!can_do(c, depth, u, job_irrigate)) return false;
-	Frame(c).arg<int32_t>(0) = u.x().get();
+	civ3::local_view<int32_t>(result_storage) = u.x().get();
 	const City city = nearest_city(c, depth + 4, u);
 	if (!city) return false;
 	param(c, depth, 0, city.name().ptr());

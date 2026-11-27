@@ -139,11 +139,6 @@ std::vector<uint8_t> guest_text(const rc::Cpu& c, gaddr<const char> text) {
 // Where the handler's name of a player sits below esp, as the original's
 // frame holds it (0x0049b92e): its callees take its address.
 constexpr uint32_t name_depth = 0x108;
-gaddr<char> place_name(rc::Cpu& c, const std::string& name) {
-	const gaddr<char> at = Frame(c).local<char[name_depth]>(name_depth).ptr();
-	Bytes(c, at).copy(name.c_str(), name.size() + 1);
-	return at;
-}
 
 class Session final : public pn::Listener {
 public:
@@ -165,7 +160,6 @@ public:
 	std::map<pn::Player, uint32_t> contexts;
 	// The received messages' blocks, by the handle that their heads keep, of
 	// a heap of the layer's own, as the adapter's are of the HLE's.
-	uint32_t heap = 0;
 	std::map<uint32_t, gaddr<void>> buffers;
 	// The found hosts' addresses, by their entries (the entries' own field
 	// holds the original's address object).
@@ -199,13 +193,8 @@ uint32_t description_read(rc::Cpu& c) {
 	if (!d) return hr::no_connection;
 	session().description = *d;
 	if (remark_on(c, 1)) {
-		// The session's name as the remark's %S takes it, a wide string where
-		// the frame holds it.
-		const std::u16string& name = d->name;
-		const uint32_t depth = (2 * static_cast<uint32_t>(name.size()) + 2 + 3) & ~3u;
-		const gaddr<uint8_t> at = Frame(c).local<uint8_t>(depth).ptr();
-		Bytes(c, at).copy(name.c_str(), (name.size() + 1) * sizeof(char16_t));
-		remark(c, 1, ::source_literals::str_mp_description.ptr(), {at, d->players, d->max_players, d->flags}, depth);
+		remark(c, 1, ::source_literals::str_mp_description.ptr(),
+		       {crt::FormatArgument(d->name.c_str()), d->players, d->max_players, d->flags});
 	}
 	return hr::ok;
 }
@@ -264,7 +253,6 @@ uint32_t port_of(int32_t attempt) { return 0x8fe + (attempt % 2 != 0 ? 1 : 0); }
 void Session::event(const pn::Event& e) {
 	const Code<uint32_t(uint32_t)> trace_value = code_of<&engine::debug_trace>().as<uint32_t(uint32_t)>();
 	rc::Cpu& c = *cpu;
-	const CallbackRegisters kept(c);
 	switch (e.kind) {
 	case pn::Event::Kind::player_created: created(c, e.player); break;
 	case pn::Event::Kind::player_destroyed: destroyed(c, e.player, e.reason); break;
@@ -302,11 +290,11 @@ void Session::created(rc::Cpu& c, pn::Player p) {
 	}
 	if (info->host) net_globals::mp_host_id(c) = p;
 	if (info->local) net_globals::mp_local_id(c) = p;
-	const std::string name = narrow(info->name);
-	const gaddr<char> at = place_name(c, name);
-	platform::sync::enter(c, civ3::to_platform(net_globals::players_lock(c).ptr()));
+	std::string name = narrow(info->name);
+	const gaddr<char> at = pointer_from_host<char>(c, name.data());
+	platform::sync::enter(civ3::Bytes(c, net_globals::players_lock(c).ptr()).host());
 	direct_at<session_add_player>(c, name_depth, the_mp_session(c), at, p);
-	platform::sync::leave(c, civ3::to_platform(net_globals::players_lock(c).ptr()));
+	platform::sync::leave(civ3::Bytes(c, net_globals::players_lock(c).ptr()).host());
 	// The name's first four bytes, zeros after its end: the original copies
 	// the name with its NUL into its frame (0x0049b934..0x0049b948), so only
 	// a name of fewer than three characters leaves bytes of what the frame
@@ -322,10 +310,11 @@ void Session::created(rc::Cpu& c, pn::Player p) {
 // departures take; nothing reads the reason (stored at 0x0047b34f).
 void Session::destroyed(rc::Cpu& c, pn::Player p, uint32_t reason) {
 	if (const auto info = pn::player_info(p)) {
-		const gaddr<char> at = place_name(c, narrow(info->name));
-		platform::sync::enter(c, civ3::to_platform(net_globals::players_lock(c).ptr()));
+		std::string name = narrow(info->name);
+		const gaddr<char> at = pointer_from_host<char>(c, name.data());
+		platform::sync::enter(civ3::Bytes(c, net_globals::players_lock(c).ptr()).host());
 		direct_at<slot_add>(c, name_depth, at, p, reason);
-		platform::sync::leave(c, civ3::to_platform(net_globals::players_lock(c).ptr()));
+		platform::sync::leave(civ3::Bytes(c, net_globals::players_lock(c).ptr()).host());
 	}
 	contexts.erase(p);
 }
@@ -334,9 +323,8 @@ void Session::destroyed(rc::Cpu& c, pn::Player p, uint32_t reason) {
 // buffer's handle and its sender's context, and the message queued. Its
 // block holds a whole head at least, which the handler writes into.
 void Session::received(rc::Cpu& c, pn::Player p, const std::vector<uint8_t>& data) {
-	if (!heap) heap = platform::heap::create();
 	const uint32_t size = std::max<uint32_t>(static_cast<uint32_t>(data.size()), head_size);
-	const MessageHead block = civ3::from_platform<MessageHead>(c, platform::heap::allocate(c, heap, size, true));
+	const MessageHead block = civ3::view_from_host<MessageHead>(c, platform::heap::allocate(size));
 	if (!data.empty()) civ3::bytes_of(block).copy(data.data(), data.size());
 	const uint32_t handle = next_buffer++;
 	buffers[handle] = block.ptr();
@@ -344,9 +332,9 @@ void Session::received(rc::Cpu& c, pn::Player p, const std::vector<uint8_t>& dat
 	m.to_id() = p;
 	m.buffer() = handle;
 	m.label() = contexts[p];
-	platform::sync::enter(c, civ3::to_platform(net_globals::received_lock(c).ptr()));
+	platform::sync::enter(civ3::Bytes(c, net_globals::received_lock(c).ptr()).host());
 	received_push(c, block);
-	platform::sync::leave(c, civ3::to_platform(net_globals::received_lock(c).ptr()));
+	platform::sync::leave(civ3::Bytes(c, net_globals::received_lock(c).ptr()).host());
 }
 
 // DPNMSG_ENUM_HOSTS_RESPONSE (0x0049b680): the host's entry, by its
@@ -378,7 +366,7 @@ void Session::host_found(rc::Cpu& c, const pn::Event& e) {
 		entry.name().bytes()[static_cast<uint32_t>(n)].set(0);
 		if (size) Bytes(entry.reply()).copy(e.data.data(), size);
 	};
-	platform::sync::enter(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
+	platform::sync::enter(civ3::Bytes(c, net_globals::hosts_lock(c).ptr()).host());
 	const HostList hosts = the_hosts(c);
 	for (HostNode n = *hosts.head()->next(); n != hosts.head().get(); n = *n.next()) {
 		const HostEntry entry = *n.entry();
@@ -387,7 +375,7 @@ void Session::host_found(rc::Cpu& c, const pn::Event& e) {
 		if (!same) continue;
 		if (entry.reply_size() == size) {
 			describe(entry);
-			platform::sync::leave(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
+			platform::sync::leave(civ3::Bytes(c, net_globals::hosts_lock(c).ptr()).host());
 			return;
 		}
 		entry.found_at() = 0;
@@ -407,7 +395,7 @@ void Session::host_found(rc::Cpu& c, const pn::Event& e) {
 	node.prev()->next().set(node);
 	node.entry().set(entry);
 	hosts.size() += 1;
-	platform::sync::leave(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
+	platform::sync::leave(civ3::Bytes(c, net_globals::hosts_lock(c).ptr()).host());
 }
 
 // DPNMSG_INDICATE_CONNECT (0x0049ba4e): a machine may join where the network
@@ -417,7 +405,6 @@ void Session::host_found(rc::Cpu& c, const pn::Event& e) {
 // "A join's connect data shorter than the game's").
 pn::Listener::Answer Session::join_query(std::span<const uint8_t> data) {
 	rc::Cpu& c = *cpu;
-	const CallbackRegisters kept(c);
 	if (!the_mp_object(c).unknown_1c()) return {};
 	const std::vector<uint8_t> ours = guest_bytes(c, ::source_literals::str_mp_join_data.ptr(), 8);
 	const bool game = data.size() >= ours.size() && std::equal(ours.begin(), ours.end(), data.begin());
@@ -429,7 +416,6 @@ pn::Listener::Answer Session::join_query(std::span<const uint8_t> data) {
 // machines' players.
 pn::Listener::Answer Session::find_query(std::span<const uint8_t>) {
 	rc::Cpu& c = *cpu;
-	const CallbackRegisters kept(c);
 	if (!the_mp_object(c).unknown_1c()) return {};
 	const gaddr<uint8_t> reply = net_globals::mp_search_reply(c).get();
 	return {true, reply ? guest_bytes(c, reply, net_globals::mp_search_reply_size(c).get()) : std::vector<uint8_t>{}};
@@ -446,9 +432,9 @@ uint32_t host_begin(rc::Cpu& c, gaddr<const uint8_t> guid, uint32_t) {
 	// The start-up (0x00499d00): the locks, the network started for the
 	// handler, the description of a session that keeps going when its host
 	// leaves, of eight players at most.
-	platform::sync::initialize(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
-	platform::sync::initialize(c, civ3::to_platform(net_globals::received_lock(c).ptr()));
-	platform::sync::initialize(c, civ3::to_platform(net_globals::players_lock(c).ptr()));
+	platform::sync::initialize(civ3::Bytes(c, net_globals::hosts_lock(c).ptr()).host());
+	platform::sync::initialize(civ3::Bytes(c, net_globals::received_lock(c).ptr()).host());
+	platform::sync::initialize(civ3::Bytes(c, net_globals::players_lock(c).ptr()).host());
 	s.cpu = &c;
 	if (const auto r = pn::start(&s); r != pn::Result::ok) return hresult(r);
 	s.started = true;
@@ -468,10 +454,10 @@ uint32_t host_begin(rc::Cpu& c, gaddr<const uint8_t> guid, uint32_t) {
 	net_globals::mp_enum_interval(c) = enum_interval_ms;
 	// The search for the application's sessions on the local network,
 	// without end (0x0049a6e0).
-	platform::sync::enter(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
+	platform::sync::enter(civ3::Bytes(c, net_globals::hosts_lock(c).ptr()).host());
 	hosts_clear(c);
 	s.found.clear();
-	platform::sync::leave(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
+	platform::sync::leave(civ3::Bytes(c, net_globals::hosts_lock(c).ptr()).host());
 	s.host_address.reset();
 	const uint32_t result = hresult(pn::find_hosts(s.description.application, std::nullopt, {}));
 	return failed(result) ? result : 0;
@@ -496,20 +482,20 @@ uint32_t close(rc::Cpu& c) {
 	s.started = false;
 	s.contexts.clear();
 	platform::timer::sleep(c, 100);
-	platform::sync::enter(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
+	platform::sync::enter(civ3::Bytes(c, net_globals::hosts_lock(c).ptr()).host());
 	hosts_clear(c);
 	s.found.clear();
-	platform::sync::leave(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
-	platform::sync::enter(c, civ3::to_platform(net_globals::received_lock(c).ptr()));
+	platform::sync::leave(civ3::Bytes(c, net_globals::hosts_lock(c).ptr()).host());
+	platform::sync::enter(civ3::Bytes(c, net_globals::received_lock(c).ptr()).host());
 	while (the_received(c).size()) received_drop_front(c);
-	platform::sync::leave(c, civ3::to_platform(net_globals::received_lock(c).ptr()));
+	platform::sync::leave(civ3::Bytes(c, net_globals::received_lock(c).ptr()).host());
 	// The peer's release, with the buffers of the messages that came.
 	s.host_address.reset();
-	for (const auto& [handle, block] : s.buffers) platform::heap::release(s.heap, civ3::to_platform(block));
+	for (const auto& [handle, block] : s.buffers) platform::heap::release(civ3::host_buffer(c, block));
 	s.buffers.clear();
-	platform::sync::destroy(c, civ3::to_platform(net_globals::hosts_lock(c).ptr()));
-	platform::sync::destroy(c, civ3::to_platform(net_globals::received_lock(c).ptr()));
-	platform::sync::destroy(c, civ3::to_platform(net_globals::players_lock(c).ptr()));
+	platform::sync::destroy(civ3::Bytes(c, net_globals::hosts_lock(c).ptr()).host());
+	platform::sync::destroy(civ3::Bytes(c, net_globals::received_lock(c).ptr()).host());
+	platform::sync::destroy(civ3::Bytes(c, net_globals::players_lock(c).ptr()).host());
 	set_state(c, layer_none);
 	net_globals::mp_host_id(c) = 0;
 	net_globals::mp_local_id(c) = 0;
@@ -619,7 +605,7 @@ uint32_t message_return(rc::Cpu& c, gaddr<MessageHead> message) {
 	if (!s.started) return hr::uninitialized;
 	const auto it = s.buffers.find(MessageHead(c, message).buffer());
 	if (it == s.buffers.end()) return hr::invalid_handle;
-	platform::heap::release(s.heap, civ3::to_platform(it->second));
+	platform::heap::release(civ3::host_buffer(c, it->second));
 	s.buffers.erase(it);
 	return 0;
 }

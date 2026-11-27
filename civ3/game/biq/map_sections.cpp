@@ -23,7 +23,6 @@ namespace {
 
 using civ3::Continent;
 using civ3::Map;
-using civ3::Frame;
 using civ3::Local;
 using civ3::Scenario;
 using civ3::Tile;
@@ -45,10 +44,12 @@ constexpr float tile_format_below = 12.0f;
 // WCHR: the world's settings reset to 1 and its size to 2 (a standard world
 // [guess]), then the record read into them.
 void civ3::biq::read_world_characteristics(Cpu& c, Scenario, gaddr<CrtFile> file) {
+	civ3::storage_t<uint32_t> result_storage{};
+	civ3::storage_t<uint32_t> result_value{};
 	// The tag goes to the argument's slot, the count to the frame.
 	constexpr uint32_t depth = 4;
-	const Frame frame(c);
-	read_header(c, depth, file, frame.arg<uint32_t>(0), frame.local<uint32_t>(depth));
+
+	read_header(c, depth, file, civ3::local_view<uint32_t>(result_storage), civ3::local_view<uint32_t>(result_value));
 	const WorldCharacteristics w = the_map(c).world();
 	for (const Field<int32_t>& f : {w.aridity(), w.final_aridity(), w.chosen_barbarian_activity(),
 	                               w.barbarian_activity(), w.landmass(), w.final_landmass(), w.ocean_coverage(),
@@ -61,10 +62,12 @@ void civ3::biq::read_world_characteristics(Cpu& c, Scenario, gaddr<CrtFile> file
 
 // WMAP: the map's size, wrapping and the rest of the record reset, then read.
 void civ3::biq::read_world_map(Cpu& c, Scenario, gaddr<CrtFile> file) {
+	civ3::storage_t<uint32_t> result_storage{};
+	civ3::storage_t<uint32_t> result_value{};
 	// As WCHR's.
 	constexpr uint32_t depth = 4;
-	const Frame frame(c);
-	read_header(c, depth, file, frame.arg<uint32_t>(0), frame.local<uint32_t>(depth));
+
+	read_header(c, depth, file, civ3::local_view<uint32_t>(result_storage), civ3::local_view<uint32_t>(result_value));
 	const Map map = the_map(c);
 	civ3::direct_at<civ3::biq::world_map::reset>(c, depth, map);
 	civ3::direct_at<civ3::biq::world_map::read>(c, depth, map, file);
@@ -76,11 +79,13 @@ void civ3::biq::read_world_map(Cpu& c, Scenario, gaddr<CrtFile> file) {
 // then emptied of a city, a building, a unit and a territory, which the
 // scenario's other sections give it.
 void civ3::biq::read_tiles(Cpu& c, Scenario s, gaddr<CrtFile> file) {
+	civ3::storage_t<uint32_t> count_storage{};
+	civ3::storage_t<uint32_t> result_storage{};
 	// The tag goes to the frame, the count to the argument's slot.
 	constexpr uint32_t depth = 0x14;
-	const Frame frame(c);
-	const Local<uint32_t> count = frame.arg<uint32_t>(0);
-	read_header(c, depth, file, frame.local<uint32_t>(depth), count);
+
+	const Local<uint32_t> count = civ3::local_view<uint32_t>(count_storage);
+	read_header(c, depth, file, civ3::local_view<uint32_t>(result_storage), count);
 	const Map map = the_map(c);
 	civ3::direct_at<civ3::map::allocate_tiles>(c, depth, map, count.get());
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
@@ -100,14 +105,17 @@ void civ3::biq::read_tiles(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 // landmass and added to the map, and the map told that they are all there.
 // The local one is destroyed as its DataIO.
 void civ3::biq::read_continents(Cpu& c, Scenario, gaddr<CrtFile> file) {
+	civ3::storage_t<uint32_t> result_storage{};
 	// The local landmass, the tag and the count are in the frame, and the
 	// calls below them.
 	constexpr uint32_t depth = 0x3c;
-	const Frame frame(c);
-	const Continent local = frame.local<Continent>(0x34);
-	const Local<uint32_t> count = frame.local<uint32_t>(depth);
+
+	civ3::storage_t<Continent> local_storage{};
+	const Continent local = civ3::local_view<Continent>(local_storage);
+	civ3::storage_t<uint32_t> count_storage{};
+	const Local<uint32_t> count = civ3::local_view<uint32_t>(count_storage);
 	civ3::direct_at<civ3::continent::construct>(c, depth, local);
-	read_header(c, depth, file, frame.local<uint32_t>(0x38), count);
+	read_header(c, depth, file, civ3::local_view<uint32_t>(result_storage), count);
 	const Map map = the_map(c);
 	const int32_t kept = map.largest_sea();
 	civ3::direct_at<civ3::map::clear_continents>(c, depth, map);

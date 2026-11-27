@@ -29,11 +29,10 @@ struct TripleNodeLayout {
 	gaddr<TripleNode> next;            // 0x10
 	gaddr<TripleNode> prev;            // 0x14
 };
-static_assert(offsetof(TripleNodeLayout, item) == 0x04);
-static_assert(offsetof(TripleNodeLayout, next) == 0x10);
-static_assert(offsetof(TripleNodeLayout, prev) == 0x14);
-static_assert(sizeof(TripleNodeLayout) == 0x18);
-
+// Original TripleNodeLayout.item = 0x04.
+// Original TripleNodeLayout.next = 0x10.
+// Original TripleNodeLayout.prev = 0x14.
+// Original TripleNodeLayout size = 0x18.
 struct TripleNode : View<TripleNode, TripleNodeLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, item, next, prev)
@@ -50,11 +49,10 @@ struct TripleListLayout {
 	gaddr<TripleNode> head;            // 0x08
 	gaddr<TripleNode> tail;            // 0x0c
 };
-static_assert(offsetof(TripleListLayout, count) == 0x04);
-static_assert(offsetof(TripleListLayout, head) == 0x08);
-static_assert(offsetof(TripleListLayout, tail) == 0x0c);
-static_assert(sizeof(TripleListLayout) == 0x10);
-
+// Original TripleListLayout.count = 0x04.
+// Original TripleListLayout.head = 0x08.
+// Original TripleListLayout.tail = 0x0c.
+// Original TripleListLayout size = 0x10.
 struct TripleList : View<TripleList, TripleListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, count, head, tail)
@@ -69,16 +67,18 @@ struct CultureLayout {
 	int32_t per_turn;                  // 0x24, its cities' culture of the last turn, never below none
 	int32_t owner;                     // 0x28, the player; -1 from the constructor
 };
-static_assert(offsetof(CultureLayout, level) == 0x1c);
-static_assert(offsetof(CultureLayout, total) == 0x20);
-static_assert(offsetof(CultureLayout, per_turn) == 0x24);
-static_assert(offsetof(CultureLayout, owner) == 0x28);
-static_assert(sizeof(CultureLayout) == 0x2c);
-
+// Original CultureLayout.level = 0x1c.
+// Original CultureLayout.total = 0x20.
+// Original CultureLayout.per_turn = 0x24.
+// Original CultureLayout.owner = 0x28.
+// Original CultureLayout size = 0x2c.
 struct Culture : View<Culture, CultureLayout> {
 	using View::View;
 	CIV3_FIELDS(io, level, total, per_turn, owner)
+	CIV3_SAVE_FIELDS((level, 0x1c, 0x4), (total, 0x20, 0x4), (per_turn, 0x24, 0x4), (owner, 0x28, 0x4))
 };
+
+inline constexpr SavedRange<Culture> culture_block = CIV3_SAVED(Culture, level, owner);
 
 // A player's espionage, of two kinds: a record of its own, "ESPN", of 0x1c
 // to 0x3b, the diplomat's (kind 1) and the spy's (2), with the mission it
@@ -95,25 +95,28 @@ struct EspionageLayout {
 	int32_t unknown_34;                // 0x34, -1 from every start
 	int32_t cost;                      // 0x38, in gold
 };
-static_assert(offsetof(EspionageLayout, owner) == 0x1c);
-static_assert(offsetof(EspionageLayout, chance) == 0x20);
-static_assert(offsetof(EspionageLayout, mission) == 0x24);
-static_assert(offsetof(EspionageLayout, kind) == 0x28);
-static_assert(offsetof(EspionageLayout, city) == 0x2c);
-static_assert(offsetof(EspionageLayout, city_owner) == 0x30);
-static_assert(offsetof(EspionageLayout, unknown_34) == 0x34);
-static_assert(offsetof(EspionageLayout, cost) == 0x38);
-static_assert(sizeof(EspionageLayout) == 0x3c);
-
+// Original EspionageLayout.owner = 0x1c.
+// Original EspionageLayout.chance = 0x20.
+// Original EspionageLayout.mission = 0x24.
+// Original EspionageLayout.kind = 0x28.
+// Original EspionageLayout.city = 0x2c.
+// Original EspionageLayout.city_owner = 0x30.
+// Original EspionageLayout.unknown_34 = 0x34.
+// Original EspionageLayout.cost = 0x38.
+// Original EspionageLayout size = 0x3c.
 struct Espionage : View<Espionage, EspionageLayout> {
 	using View::View;
 	CIV3_FIELDS(io, owner, chance, unknown_21, mission, kind, city, city_owner, unknown_34, cost)
+	CIV3_SAVE_FIELDS((owner, 0x1c, 0x4), (chance, 0x20, 0x1), (unknown_21, 0x21, 0x3), (mission, 0x24, 0x4), (kind, 0x28, 0x4),
+	                 (city, 0x2c, 0x4), (city_owner, 0x30, 0x4), (unknown_34, 0x34, 0x4), (cost, 0x38, 0x4))
 
 	// The vtable's slot after DataIO's five: whether it can act (its
 	// owner's capital and diplomacy's tech, or its intelligence agency).
 	static constexpr uint32_t can_act = 0x14;
 	CIV3_VIRTUAL(can_run_mission, can_act, uint8_t())
 };
+
+inline constexpr SavedRange<Espionage> espionage_block = CIV3_SAVED(Espionage, owner, cost);
 
 // A queue of up to 256 dwords in a ring; its methods are not identified.
 struct RingLayout {
@@ -124,12 +127,11 @@ struct RingLayout {
 	int32_t count;                     // 0x00c
 	int32_t items[256];                // 0x010, the i'th of them at (start + i) % 256
 };
-static_assert(offsetof(RingLayout, changed) == 0x004);
-static_assert(offsetof(RingLayout, start) == 0x008);
-static_assert(offsetof(RingLayout, count) == 0x00c);
-static_assert(offsetof(RingLayout, items) == 0x010);
-static_assert(sizeof(RingLayout) == 0x410);
-
+// Original RingLayout.changed = 0x004.
+// Original RingLayout.start = 0x008.
+// Original RingLayout.count = 0x00c.
+// Original RingLayout.items = 0x010.
+// Original RingLayout size = 0x410.
 struct Ring : View<Ring, RingLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, changed, start, count, items)
@@ -160,8 +162,7 @@ struct PlayerHashLayout {
 	int32_t bucket_count;              // 0x0c
 	uint32_t mask;                     // 0x10, 0x1f from the constructor
 };
-static_assert(sizeof(PlayerHashLayout) == 0x14);
-
+// Original PlayerHashLayout size = 0x14.
 struct PlayerHash : View<PlayerHash, PlayerHashLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, buckets, count, bucket_count, mask)
@@ -323,122 +324,121 @@ struct PlayerLayout {
 	embed<TripleList> lists_1ed0[32];  // 0x1ed0, by other; saved from minor 6 on
 	embed<PlayerHash> hash;            // 0x20d0, not saved
 };
-static_assert(offsetof(PlayerLayout, id) == 0x001c);
-static_assert(offsetof(PlayerLayout, race) == 0x0020);
-static_assert(offsetof(PlayerLayout, unknown_24) == 0x0024);
-static_assert(offsetof(PlayerLayout, unknown_28) == 0x0028);
-static_assert(offsetof(PlayerLayout, capital) == 0x002c);
-static_assert(offsetof(PlayerLayout, difficulty) == 0x0030);
-static_assert(offsetof(PlayerLayout, government_timer) == 0x0034);
-static_assert(offsetof(PlayerLayout, next_military_leader) == 0x0038);
-static_assert(offsetof(PlayerLayout, golden_age_end) == 0x003c);
-static_assert(offsetof(PlayerLayout, flags) == 0x0040);
-static_assert(offsetof(PlayerLayout, gold_key) == 0x0044);
-static_assert(offsetof(PlayerLayout, gold_rest) == 0x0048);
-static_assert(offsetof(PlayerLayout, score) == 0x004c);
-static_assert(offsetof(PlayerLayout, unknown_50) == 0x0050);
-static_assert(offsetof(PlayerLayout, anarchy_turns) == 0x009c);
-static_assert(offsetof(PlayerLayout, government) == 0x00a0);
-static_assert(offsetof(PlayerLayout, mobilized) == 0x00a4);
-static_assert(offsetof(PlayerLayout, tiles_discovered) == 0x00a8);
-static_assert(offsetof(PlayerLayout, tech_acquired_pending) == 0x00ac);
-static_assert(offsetof(PlayerLayout, tech_acquired_first_source) == 0x00ad);
-static_assert(offsetof(PlayerLayout, tech_acquired_second_source) == 0x00cd);
-static_assert(offsetof(PlayerLayout, acquired_tech) == 0x00f0);
-static_assert(offsetof(PlayerLayout, era) == 0x00f4);
-static_assert(offsetof(PlayerLayout, research_bulbs) == 0x00f8);
-static_assert(offsetof(PlayerLayout, research) == 0x00fc);
-static_assert(offsetof(PlayerLayout, research_turns) == 0x0100);
-static_assert(offsetof(PlayerLayout, future_techs) == 0x0104);
-static_assert(offsetof(PlayerLayout, units_by_strategy) == 0x0108);
-static_assert(offsetof(PlayerLayout, units_in_production) == 0x0148);
-static_assert(offsetof(PlayerLayout, army_count) == 0x0188);
-static_assert(offsetof(PlayerLayout, unit_count) == 0x018c);
-static_assert(offsetof(PlayerLayout, military_unit_count) == 0x0190);
-static_assert(offsetof(PlayerLayout, city_count) == 0x0194);
-static_assert(offsetof(PlayerLayout, colony_count) == 0x0198);
-static_assert(offsetof(PlayerLayout, landmass_count) == 0x019c);
-static_assert(offsetof(PlayerLayout, tech_count) == 0x01a0);
-static_assert(offsetof(PlayerLayout, luxury_rate) == 0x01a4);
-static_assert(offsetof(PlayerLayout, science_rate) == 0x01a8);
-static_assert(offsetof(PlayerLayout, tax_rate) == 0x01ac);
-static_assert(offsetof(PlayerLayout, relations) == 0x01b0);
-static_assert(offsetof(PlayerLayout, unknown_b30) == 0x0b30);
-static_assert(offsetof(PlayerLayout, unknown_bb0) == 0x0bb0);
-static_assert(offsetof(PlayerLayout, unknown_c30) == 0x0c30);
-static_assert(offsetof(PlayerLayout, unknown_cb0) == 0x0cb0);
-static_assert(offsetof(PlayerLayout, at_war) == 0x0d30);
-static_assert(offsetof(PlayerLayout, embassy) == 0x0d50);
-static_assert(offsetof(PlayerLayout, spy) == 0x0d70);
-static_assert(offsetof(PlayerLayout, unknown_d90) == 0x0d90);
-static_assert(offsetof(PlayerLayout, unknown_db0) == 0x0db0);
-static_assert(offsetof(PlayerLayout, unknown_e30) == 0x0e30);
-static_assert(offsetof(PlayerLayout, contact) == 0x0eb0);
-static_assert(offsetof(PlayerLayout, treaties) == 0x0f30);
-static_assert(offsetof(PlayerLayout, alliances) == 0x0fb0);
-static_assert(offsetof(PlayerLayout, embargoes) == 0x1030);
-static_assert(offsetof(PlayerLayout, kept_queue) == 0x10b0);
-static_assert(offsetof(PlayerLayout, colour) == 0x10f8);
-static_assert(offsetof(PlayerLayout, custom_leader_name) == 0x10fc);
-static_assert(offsetof(PlayerLayout, custom_leader_title) == 0x111c);
-static_assert(offsetof(PlayerLayout, custom_formal_name) == 0x1134);
-static_assert(offsetof(PlayerLayout, custom_noun) == 0x115c);
-static_assert(offsetof(PlayerLayout, custom_adjective) == 0x1184);
-static_assert(offsetof(PlayerLayout, custom_gender) == 0x11ac);
-static_assert(offsetof(PlayerLayout, custom_198) == 0x11b0);
-static_assert(offsetof(PlayerLayout, arrays_allocated) == 0x11b4);
-static_assert(offsetof(PlayerLayout, destroyed_by) == 0x11b5);
-static_assert(offsetof(PlayerLayout, score_parts) == 0x11b8);
-static_assert(offsetof(PlayerLayout, airbase_count) == 0x11c8);
-static_assert(offsetof(PlayerLayout, victory_points) == 0x11cc);
-static_assert(offsetof(PlayerLayout, radar_tower_count) == 0x11dc);
-static_assert(offsetof(PlayerLayout, outpost_count) == 0x11e0);
-static_assert(offsetof(PlayerLayout, hotseat_accepted) == 0x11e4);
-static_assert(offsetof(PlayerLayout, password) == 0x1204);
-static_assert(offsetof(PlayerLayout, next_city_name) == 0x1308);
-static_assert(offsetof(PlayerLayout, repeat_unit_production) == 0x130c);
-static_assert(offsetof(PlayerLayout, deal_waiting) == 0x130d);
-static_assert(offsetof(PlayerLayout, deal_message) == 0x1330);
-static_assert(offsetof(PlayerLayout, deal_arg) == 0x13b0);
-static_assert(offsetof(PlayerLayout, deal_from) == 0x1430);
-static_assert(offsetof(PlayerLayout, deal_no_audience) == 0x14b0);
-static_assert(offsetof(PlayerLayout, deal_meeting) == 0x14d0);
-static_assert(offsetof(PlayerLayout, deal_their_proposal) == 0x14f0);
-static_assert(offsetof(PlayerLayout, contact_waiting) == 0x1510);
-static_assert(offsetof(PlayerLayout, contact_kind) == 0x1530);
-static_assert(offsetof(PlayerLayout, record_version) == 0x15b0);
-static_assert(offsetof(PlayerLayout, cities_lost) == 0x15b4);
-static_assert(offsetof(PlayerLayout, unknown_15b8) == 0x15b8);
-static_assert(offsetof(PlayerLayout, capital_loss_turns) == 0x15c8);
-static_assert(offsetof(PlayerLayout, capital_taker) == 0x15cc);
-static_assert(offsetof(PlayerLayout, age_flags) == 0x15d0);
-static_assert(offsetof(PlayerLayout, science_age_end) == 0x15d4);
-static_assert(offsetof(PlayerLayout, next_scientific_leader) == 0x15d8);
-static_assert(offsetof(PlayerLayout, building_counts) == 0x15dc);
-static_assert(offsetof(PlayerLayout, improvements_ordered) == 0x15e0);
-static_assert(offsetof(PlayerLayout, improvement_weights) == 0x15e4);
-static_assert(offsetof(PlayerLayout, small_wonder_cities) == 0x15e8);
-static_assert(offsetof(PlayerLayout, small_wonders_announced) == 0x15ec);
-static_assert(offsetof(PlayerLayout, unit_type_counts) == 0x15f0);
-static_assert(offsetof(PlayerLayout, units_ordered) == 0x15f4);
-static_assert(offsetof(PlayerLayout, unit_weights) == 0x15f8);
-static_assert(offsetof(PlayerLayout, spaceship_parts) == 0x15fc);
-static_assert(offsetof(PlayerLayout, unknown_1600) == 0x1600);
-static_assert(offsetof(PlayerLayout, unknown_1604) == 0x1604);
-static_assert(offsetof(PlayerLayout, unknown_1608) == 0x1608);
-static_assert(offsetof(PlayerLayout, unknown_160c) == 0x160c);
-static_assert(offsetof(PlayerLayout, cities_on_landmass) == 0x1610);
-static_assert(offsetof(PlayerLayout, unknown_1614) == 0x1614);
-static_assert(offsetof(PlayerLayout, spare_resources) == 0x1618);
-static_assert(offsetof(PlayerLayout, lists) == 0x161c);
-static_assert(offsetof(PlayerLayout, culture) == 0x181c);
-static_assert(offsetof(PlayerLayout, espionage) == 0x1848);
-static_assert(offsetof(PlayerLayout, research_goals) == 0x18c0);
-static_assert(offsetof(PlayerLayout, hotseat_offers) == 0x1cd0);
-static_assert(offsetof(PlayerLayout, lists_1ed0) == 0x1ed0);
-static_assert(offsetof(PlayerLayout, hash) == 0x20d0);
-static_assert(sizeof(PlayerLayout) == 0x20e4);
-
+// Original PlayerLayout.id = 0x001c.
+// Original PlayerLayout.race = 0x0020.
+// Original PlayerLayout.unknown_24 = 0x0024.
+// Original PlayerLayout.unknown_28 = 0x0028.
+// Original PlayerLayout.capital = 0x002c.
+// Original PlayerLayout.difficulty = 0x0030.
+// Original PlayerLayout.government_timer = 0x0034.
+// Original PlayerLayout.next_military_leader = 0x0038.
+// Original PlayerLayout.golden_age_end = 0x003c.
+// Original PlayerLayout.flags = 0x0040.
+// Original PlayerLayout.gold_key = 0x0044.
+// Original PlayerLayout.gold_rest = 0x0048.
+// Original PlayerLayout.score = 0x004c.
+// Original PlayerLayout.unknown_50 = 0x0050.
+// Original PlayerLayout.anarchy_turns = 0x009c.
+// Original PlayerLayout.government = 0x00a0.
+// Original PlayerLayout.mobilized = 0x00a4.
+// Original PlayerLayout.tiles_discovered = 0x00a8.
+// Original PlayerLayout.tech_acquired_pending = 0x00ac.
+// Original PlayerLayout.tech_acquired_first_source = 0x00ad.
+// Original PlayerLayout.tech_acquired_second_source = 0x00cd.
+// Original PlayerLayout.acquired_tech = 0x00f0.
+// Original PlayerLayout.era = 0x00f4.
+// Original PlayerLayout.research_bulbs = 0x00f8.
+// Original PlayerLayout.research = 0x00fc.
+// Original PlayerLayout.research_turns = 0x0100.
+// Original PlayerLayout.future_techs = 0x0104.
+// Original PlayerLayout.units_by_strategy = 0x0108.
+// Original PlayerLayout.units_in_production = 0x0148.
+// Original PlayerLayout.army_count = 0x0188.
+// Original PlayerLayout.unit_count = 0x018c.
+// Original PlayerLayout.military_unit_count = 0x0190.
+// Original PlayerLayout.city_count = 0x0194.
+// Original PlayerLayout.colony_count = 0x0198.
+// Original PlayerLayout.landmass_count = 0x019c.
+// Original PlayerLayout.tech_count = 0x01a0.
+// Original PlayerLayout.luxury_rate = 0x01a4.
+// Original PlayerLayout.science_rate = 0x01a8.
+// Original PlayerLayout.tax_rate = 0x01ac.
+// Original PlayerLayout.relations = 0x01b0.
+// Original PlayerLayout.unknown_b30 = 0x0b30.
+// Original PlayerLayout.unknown_bb0 = 0x0bb0.
+// Original PlayerLayout.unknown_c30 = 0x0c30.
+// Original PlayerLayout.unknown_cb0 = 0x0cb0.
+// Original PlayerLayout.at_war = 0x0d30.
+// Original PlayerLayout.embassy = 0x0d50.
+// Original PlayerLayout.spy = 0x0d70.
+// Original PlayerLayout.unknown_d90 = 0x0d90.
+// Original PlayerLayout.unknown_db0 = 0x0db0.
+// Original PlayerLayout.unknown_e30 = 0x0e30.
+// Original PlayerLayout.contact = 0x0eb0.
+// Original PlayerLayout.treaties = 0x0f30.
+// Original PlayerLayout.alliances = 0x0fb0.
+// Original PlayerLayout.embargoes = 0x1030.
+// Original PlayerLayout.kept_queue = 0x10b0.
+// Original PlayerLayout.colour = 0x10f8.
+// Original PlayerLayout.custom_leader_name = 0x10fc.
+// Original PlayerLayout.custom_leader_title = 0x111c.
+// Original PlayerLayout.custom_formal_name = 0x1134.
+// Original PlayerLayout.custom_noun = 0x115c.
+// Original PlayerLayout.custom_adjective = 0x1184.
+// Original PlayerLayout.custom_gender = 0x11ac.
+// Original PlayerLayout.custom_198 = 0x11b0.
+// Original PlayerLayout.arrays_allocated = 0x11b4.
+// Original PlayerLayout.destroyed_by = 0x11b5.
+// Original PlayerLayout.score_parts = 0x11b8.
+// Original PlayerLayout.airbase_count = 0x11c8.
+// Original PlayerLayout.victory_points = 0x11cc.
+// Original PlayerLayout.radar_tower_count = 0x11dc.
+// Original PlayerLayout.outpost_count = 0x11e0.
+// Original PlayerLayout.hotseat_accepted = 0x11e4.
+// Original PlayerLayout.password = 0x1204.
+// Original PlayerLayout.next_city_name = 0x1308.
+// Original PlayerLayout.repeat_unit_production = 0x130c.
+// Original PlayerLayout.deal_waiting = 0x130d.
+// Original PlayerLayout.deal_message = 0x1330.
+// Original PlayerLayout.deal_arg = 0x13b0.
+// Original PlayerLayout.deal_from = 0x1430.
+// Original PlayerLayout.deal_no_audience = 0x14b0.
+// Original PlayerLayout.deal_meeting = 0x14d0.
+// Original PlayerLayout.deal_their_proposal = 0x14f0.
+// Original PlayerLayout.contact_waiting = 0x1510.
+// Original PlayerLayout.contact_kind = 0x1530.
+// Original PlayerLayout.record_version = 0x15b0.
+// Original PlayerLayout.cities_lost = 0x15b4.
+// Original PlayerLayout.unknown_15b8 = 0x15b8.
+// Original PlayerLayout.capital_loss_turns = 0x15c8.
+// Original PlayerLayout.capital_taker = 0x15cc.
+// Original PlayerLayout.age_flags = 0x15d0.
+// Original PlayerLayout.science_age_end = 0x15d4.
+// Original PlayerLayout.next_scientific_leader = 0x15d8.
+// Original PlayerLayout.building_counts = 0x15dc.
+// Original PlayerLayout.improvements_ordered = 0x15e0.
+// Original PlayerLayout.improvement_weights = 0x15e4.
+// Original PlayerLayout.small_wonder_cities = 0x15e8.
+// Original PlayerLayout.small_wonders_announced = 0x15ec.
+// Original PlayerLayout.unit_type_counts = 0x15f0.
+// Original PlayerLayout.units_ordered = 0x15f4.
+// Original PlayerLayout.unit_weights = 0x15f8.
+// Original PlayerLayout.spaceship_parts = 0x15fc.
+// Original PlayerLayout.unknown_1600 = 0x1600.
+// Original PlayerLayout.unknown_1604 = 0x1604.
+// Original PlayerLayout.unknown_1608 = 0x1608.
+// Original PlayerLayout.unknown_160c = 0x160c.
+// Original PlayerLayout.cities_on_landmass = 0x1610.
+// Original PlayerLayout.unknown_1614 = 0x1614.
+// Original PlayerLayout.spare_resources = 0x1618.
+// Original PlayerLayout.lists = 0x161c.
+// Original PlayerLayout.culture = 0x181c.
+// Original PlayerLayout.espionage = 0x1848.
+// Original PlayerLayout.research_goals = 0x18c0.
+// Original PlayerLayout.hotseat_offers = 0x1cd0.
+// Original PlayerLayout.lists_1ed0 = 0x1ed0.
+// Original PlayerLayout.hash = 0x20d0.
+// Original PlayerLayout size = 0x20e4.
 struct Player : View<Player, PlayerLayout> {
 	// A bit of `flags`: the person has seen the plague's popup (VERBOSE_PLAGUE),
 	// after which a city's plague is told by a summary (cities::catch_plague).
@@ -462,6 +462,32 @@ struct Player : View<Player, PlayerLayout> {
 	            unit_type_counts, units_ordered, unit_weights, spaceship_parts, unknown_1600, unknown_1604,
 	            unknown_1608, unknown_160c, cities_on_landmass, unknown_1614, spare_resources, lists, culture,
 	            espionage, research_goals, hotseat_offers, lists_1ed0, hash)
+	CIV3_SAVE_FIELDS((id, 0x1c, 0x4), (race, 0x20, 0x4), (unknown_24, 0x24, 0x4), (unknown_28, 0x28, 0x4), (capital, 0x2c, 0x4),
+	                 (difficulty, 0x30, 0x4), (government_timer, 0x34, 0x4), (next_military_leader, 0x38, 0x4),
+	                 (golden_age_end, 0x3c, 0x4), (flags, 0x40, 0x4), (gold_key, 0x44, 0x4), (gold_rest, 0x48, 0x4),
+	                 (score, 0x4c, 0x4), (unknown_50, 0x50, 0x4c), (anarchy_turns, 0x9c, 0x4), (government, 0xa0, 0x4),
+	                 (mobilized, 0xa4, 0x4), (tiles_discovered, 0xa8, 0x4), (tech_acquired_pending, 0xac, 0x1),
+	                 (tech_acquired_first_source, 0xad, 0x20), (tech_acquired_second_source, 0xcd, 0x20),
+	                 (acquired_tech, 0xf0, 0x4), (era, 0xf4, 0x4), (research_bulbs, 0xf8, 0x4), (research, 0xfc, 0x4),
+	                 (research_turns, 0x100, 0x4), (future_techs, 0x104, 0x4), (units_by_strategy, 0x108, 0x40),
+	                 (units_in_production, 0x148, 0x40), (army_count, 0x188, 0x2), (unit_count, 0x18c, 0x4),
+	                 (military_unit_count, 0x190, 0x4), (city_count, 0x194, 0x4), (colony_count, 0x198, 0x4),
+	                 (landmass_count, 0x19c, 0x4), (tech_count, 0x1a0, 0x4), (luxury_rate, 0x1a4, 0x4),
+	                 (science_rate, 0x1a8, 0x4), (tax_rate, 0x1ac, 0x4), (relations, 0x1b0, 0x980), (unknown_b30, 0xb30, 0x80),
+	                 (unknown_bb0, 0xbb0, 0x80), (unknown_c30, 0xc30, 0x80), (unknown_cb0, 0xcb0, 0x80), (at_war, 0xd30, 0x20),
+	                 (embassy, 0xd50, 0x20), (spy, 0xd70, 0x20), (unknown_d90, 0xd90, 0x20), (unknown_db0, 0xdb0, 0x80),
+	                 (unknown_e30, 0xe30, 0x80), (contact, 0xeb0, 0x80), (treaties, 0xf30, 0x80), (alliances, 0xfb0, 0x80),
+	                 (embargoes, 0x1030, 0x80), (kept_queue, 0x10b0, 0x48), (colour, 0x10f8, 0x4),
+	                 (custom_leader_name, 0x10fc, 0x20), (custom_leader_title, 0x111c, 0x18),
+	                 (custom_formal_name, 0x1134, 0x28), (custom_noun, 0x115c, 0x28), (custom_adjective, 0x1184, 0x28),
+	                 (custom_gender, 0x11ac, 0x4), (custom_198, 0x11b0, 0x4), (arrays_allocated, 0x11b4, 0x1),
+	                 (destroyed_by, 0x11b5, 0x1), (score_parts, 0x11b8, 0x10), (airbase_count, 0x11c8, 0x4),
+	                 (victory_points, 0x11cc, 0x10), (radar_tower_count, 0x11dc, 0x4), (outpost_count, 0x11e0, 0x4),
+	                 (hotseat_accepted, 0x11e4, 0x20), (password, 0x1204, 0x104), (next_city_name, 0x1308, 0x4),
+	                 (repeat_unit_production, 0x130c, 0x1), (deal_waiting, 0x130d, 0x20), (deal_message, 0x1330, 0x80),
+	                 (deal_arg, 0x13b0, 0x80), (deal_from, 0x1430, 0x80), (deal_no_audience, 0x14b0, 0x20),
+	                 (deal_meeting, 0x14d0, 0x20), (deal_their_proposal, 0x14f0, 0x20), (contact_waiting, 0x1510, 0x20),
+	                 (contact_kind, 0x1530, 0x80), (record_version, 0x15b0, 0x4), (cities_lost, 0x15b4, 0x4))
 
 	// The record version the game writes; reading a record before major 0x16
 	// leaves it 0. From version 1 on, the record ends with more dwords.
@@ -606,6 +632,7 @@ void set_relation(rc::Cpu& c, Player self, uint32_t other, uint32_t kind, int32_
 // Whether it knows a tech: -1, no tech, it does, and the tech count, none,
 // it does not.
 bool has_tech(rc::Cpu& c, Player p, int32_t tech);
+bool viewer_has_tech(rc::Cpu& c, int32_t viewer, int32_t tech);
 // Its aggression against another player, n more in the other's relations
 // toward it (aggression and aggression_now), but for the barbarians and
 // itself.

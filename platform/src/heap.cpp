@@ -1,336 +1,104 @@
-// KERNEL32: heaps, virtual memory, global memory and TLS.
-//
-// Guest heaps are TLSF allocators over pools of guest address space that grow
-// geometrically. Each block carries a small header with the size the guest
-// asked for, so HeapSize/_msize report exactly what Windows would.
-
-#include "platform/host/autotest.h"
-#include "platform/host/guest.h"
 #include "platform/heap.h"
 
-#include <tlsf.h>
-
 #include <algorithm>
-#include <atomic>
-#include <cstdio>
+#include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <map>
-#include <memory>
 #include <mutex>
 
-namespace platform::host {
-
-namespace {
-
-// Pools double from kFirstPool up to kMaxPool, which keeps their number small
-// without leaving large reservations unused when address space runs short.
-constexpr uint64_t kFirstPool = 16 << 20;
-constexpr uint64_t kMaxPool = 256 << 20;
-// Requests this large can never fit the guest's dynamic address range;
-// Windows fails them, and rejecting them early keeps the arithmetic in range.
-constexpr uint32_t kMaxRequest = 0x7FF00000;
-constexpr uint32_t kHeader = 8;         // [requested size][magic]
-constexpr uint32_t kMagic = 0x48454150; // 'HEAP'
-
-struct Heap {
-	std::mutex lock;
-	tlsf_t tlsf = nullptr;
-	std::vector<std::pair<uint32_t, uint32_t>> regions; // base, size
-	uint32_t handle = 0;
-
-	bool grow(uint32_t min_bytes) {
-		// TLSF rounds a request up to its size class (by up to 1/32) before
-		// looking for a free block, so the pool needs that much more.
-		const uint64_t need = uint64_t{min_bytes} + min_bytes / 16 + tlsf_size() + tlsf_pool_overhead() + 0x10000;
-		const uint64_t step = regions.empty() ? kFirstPool : std::min(2 * uint64_t{regions.back().second}, kMaxPool);
-		// A full step, or when that no longer fits, just what this request needs.
-		for (const uint64_t size : {std::max(step, need), need}) {
-			if (size > kMaxRequest) return false;
-			const uint32_t base = rc::vm_reserve(0, static_cast<uint32_t>(size), "heap");
-			if (!base) {
-				if (size == need) return false;
-				continue;
-			}
-			rc::vm_commit(base, static_cast<uint32_t>(size)); // pages are only backed once touched
-			regions.emplace_back(base, static_cast<uint32_t>(size));
-			if (!tlsf) {
-				tlsf = tlsf_create_with_pool(rc::mem() + base, size);
-			} else {
-				tlsf_add_pool(tlsf, rc::mem() + base, size);
-			}
-			return tlsf != nullptr;
-		}
-		return false;
-	}
-
-	uint32_t alloc(uint32_t size, bool zero) {
-		if (size > kMaxRequest) return 0;
-		std::lock_guard lk(lock);
-		void* p = tlsf ? tlsf_memalign(tlsf, 16, size + kHeader) : nullptr;
-		if (!p) {
-			if (!grow(size + kHeader)) return 0;
-			p = tlsf_memalign(tlsf, 16, size + kHeader);
-			if (!p) return 0;
-		}
-		const uint32_t a = static_cast<uint32_t>(static_cast<uint8_t*>(p) - rc::mem());
-		wr32(a, size);
-		wr32(a + 4, kMagic);
-		if (zero) std::memset(rc::mem() + a + kHeader, 0, size);
-		return a + kHeader;
-	}
-
-	bool owns(uint32_t a) {
-		if (a < kHeader || rd32(a - 4) != kMagic) return false;
-		for (auto [base, size] : regions)
-			if (a >= base && a - base < size) return true;
-		return false;
-	}
-
-	void free(uint32_t a) {
-		std::lock_guard lk(lock);
-		wr32(a - 4, 0);
-		tlsf_free(tlsf, rc::mem() + a - kHeader);
-	}
-
-	uint32_t size_of(uint32_t a) { return rd32(a - kHeader); }
-};
-
-std::mutex g_heaps_lock;
-std::map<uint32_t, std::unique_ptr<Heap>> g_heaps;
-uint32_t g_next_heap = 0x00150000;
-Heap* g_internal = nullptr;
-
-Heap* heap_of(uint32_t h) {
-	std::lock_guard lk(g_heaps_lock);
-	auto it = g_heaps.find(h);
-	return it == g_heaps.end() ? nullptr : it->second.get();
-}
-
-uint32_t heap_create() {
-	auto h = std::make_unique<Heap>();
-	std::lock_guard lk(g_heaps_lock);
-	h->handle = g_next_heap;
-	g_next_heap += 0x10000;
-	const uint32_t id = h->handle;
-	g_heaps[id] = std::move(h);
-	return id;
-}
-
-Heap* internal_heap() {
-	static std::once_flag once;
-	std::call_once(once, [] { g_internal = heap_of(heap_create()); });
-	return g_internal;
-}
-
-constexpr uint32_t HEAP_ZERO_MEMORY = 0x8;
-constexpr uint32_t HEAP_REALLOC_IN_PLACE_ONLY = 0x10;
-
-// With CIV3R_VALUE_COVERAGE, the blocks and regions handed out here, by
-// address: their size, the return address of the guest's call (0 for the
-// HLE's own) and what handed them out, for write_allocations.
-struct Tracked {
-	uint32_t size, caller;
-	const char* kind;
-	uint64_t generation;
-};
-const bool g_track = std::getenv("CIV3R_VALUE_COVERAGE") != nullptr || std::getenv("CIV3R_RANGES") != nullptr;
-std::mutex g_tracked_lock;
-std::map<uint32_t, Tracked> g_tracked;
-uint64_t g_generation = 0;
-std::atomic<uint64_t> g_allocation_revision{0};
-
-} // namespace
-
-void track(uint32_t a, uint32_t size, uint32_t caller, const char* kind) {
-	if (!g_track || !a) return;
-	std::lock_guard lk(g_tracked_lock);
-	const auto old = g_tracked.find(a);
-	const uint64_t generation = old == g_tracked.end() ? ++g_generation : old->second.generation;
-	const bool changed = old == g_tracked.end() || old->second.size != size;
-	g_tracked[a] = {size, caller, kind, generation};
-	if (changed) g_allocation_revision.fetch_add(1, std::memory_order_release);
-}
-void untrack(uint32_t a) {
-	if (!g_track) return;
-	std::lock_guard lk(g_tracked_lock);
-	if (g_tracked.erase(a)) g_allocation_revision.fetch_add(1, std::memory_order_release);
-}
-
-void untrack_region(uint32_t address, uint32_t size) {
-	if (!g_track) return;
-	std::lock_guard lk(g_tracked_lock);
-	const auto first = g_tracked.lower_bound(address);
-	const uint64_t end = uint64_t{address} + size;
-	const auto last = end > UINT32_MAX ? g_tracked.end() : g_tracked.lower_bound(static_cast<uint32_t>(end));
-	if (first != last) {
-		g_tracked.erase(first, last);
-		g_allocation_revision.fetch_add(1, std::memory_order_release);
-	}
-}
-
-void autotest::write_allocations(std::FILE* f) {
-	std::lock_guard lk(g_tracked_lock);
-	for (const auto& [a, t] : g_tracked) std::fprintf(f, "%08x %x %08x %s\n", a, t.size, t.caller, t.kind);
-}
-
-autotest::Allocation autotest::allocation_at(uint32_t address) {
-	if (!g_track) return {};
-	std::lock_guard lk(g_tracked_lock);
-	auto it = g_tracked.upper_bound(address);
-	if (it == g_tracked.begin()) return {};
-	--it;
-	const Tracked& t = it->second;
-	// Commits can overlap within a VirtualAlloc reservation. The heap's
-	// disjoint blocks have exact lifetimes; do not infer one for a commit.
-	if (std::strcmp(t.kind, "VirtualAlloc") == 0 || address - it->first >= std::max(t.size, 1u)) return {};
-	return {it->first, t.size, t.generation};
-}
-
-bool autotest::allocation_alive(Allocation allocation, uint32_t address, uint32_t size) {
-	std::lock_guard lk(g_tracked_lock);
-	const auto it = g_tracked.find(allocation.address);
-	return it != g_tracked.end() && it->second.generation == allocation.generation
-		&& address >= allocation.address && uint64_t{address} + size <= uint64_t{allocation.address} + it->second.size;
-}
-
-uint64_t autotest::allocation_revision() { return g_allocation_revision.load(std::memory_order_acquire); }
-
-uint32_t galloc(uint32_t size, bool zero) {
-	const uint32_t a = internal_heap()->alloc(size, zero);
-	if (!a) rc::fatal("HLE heap exhausted (allocating %u bytes)", size);
-	track(a, size, 0, "hle");
-	return a;
-}
-void gfree(uint32_t a) {
-	if (!a) return;
-	untrack(a);
-	internal_heap()->free(a);
-}
-uint32_t gsize(uint32_t a) { return internal_heap()->size_of(a); }
-
-std::vector<HeapStats> heap_stats() {
-	std::vector<HeapStats> out;
-	std::lock_guard lk(g_heaps_lock);
-	for (const auto& [handle, h] : g_heaps) {
-		HeapStats st{handle, h.get() == g_internal, 0, 0, 0, 0, 0, 0};
-		std::lock_guard hk(h->lock);
-		if (!h->tlsf) continue;
-		for (size_t i = 0; i < h->regions.size(); ++i) {
-			st.reserved += h->regions[i].second;
-			// The first pool follows the allocator's control structure.
-			void* pool = i == 0 ? tlsf_get_pool(h->tlsf) : rc::mem() + h->regions[i].first;
-			tlsf_walk_pool(pool, [](void*, size_t size, int used, void* user) {
-				auto& s = *static_cast<HeapStats*>(user);
-				if (used) {
-					s.used += size;
-					++s.used_blocks;
-				} else {
-					s.free += size;
-					++s.free_blocks;
-					s.largest_free = std::max<uint64_t>(s.largest_free, size);
-				}
-			}, &st);
-		}
-		out.push_back(st);
-	}
-	return out;
-}
-
-#ifdef CIV3_SHADOW
-std::vector<std::pair<uint32_t, uint32_t>> heap_free_blocks(bool used) {
-	struct Walk {
-		bool used;
-		std::vector<std::pair<uint32_t, uint32_t>> blocks;
-	} walk{used, {}};
-	auto& out = walk.blocks;
-	std::lock_guard lk(g_heaps_lock);
-	for (const auto& [handle, h] : g_heaps) {
-		std::lock_guard hk(h->lock);
-		if (!h->tlsf) continue;
-		for (size_t i = 0; i < h->regions.size(); ++i) {
-			void* pool = i == 0 ? tlsf_get_pool(h->tlsf) : rc::mem() + h->regions[i].first;
-			tlsf_walk_pool(pool, [](void* p, size_t size, int in_use, void* user) {
-				auto* w = static_cast<Walk*>(user);
-				if ((in_use != 0) != w->used) return;
-				const auto at = static_cast<uint32_t>(static_cast<uint8_t*>(p) - rc::mem());
-				// A block in use is its header and the allocation: the
-				// allocation, of its requested size.
-				if (w->used) w->blocks.emplace_back(at + kHeader, rd32(at));
-				else w->blocks.emplace_back(at, static_cast<uint32_t>(size));
-			}, &walk);
-		}
-	}
-	std::sort(out.begin(), out.end());
-	return out;
-}
+#if defined(__clang__)
+#if __has_feature(memory_sanitizer)
+#include <sanitizer/msan_interface.h>
 #endif
-
-uint32_t destroy_heap(uint32_t heap) {
-	std::unique_ptr<Heap> h;
-	{
-		std::lock_guard lk(g_heaps_lock);
-		auto it = g_heaps.find(heap);
-		if (it == g_heaps.end()) return 0;
-		h = std::move(it->second);
-		g_heaps.erase(it);
-	}
-	for (auto [base, size] : h->regions) {
-		untrack_region(base, size);
-		rc::vm_release(base);
-	}
-	return 1;
-}
-
-uint32_t heap_block_size(uint32_t heap, uint32_t p) {
-	Heap* h = heap_of(heap);
-	if (!h || !h->owns(p)) return 0xFFFFFFFF;
-	return h->size_of(p);
-}
-
-} // namespace platform::host
+#endif
 
 namespace platform::heap {
 
-using namespace platform::host;
+namespace {
+// Keep the allocation's extent outside its payload. The allocator's bounds
+// are then also the bounds seen by a host memory checker.
+std::mutex block_mutex;
+std::map<const void*, size_t, std::less<>> sizes;
 
-uint32_t create() { return heap_create(); }
-
-uint32_t allocate(rc::Cpu& c, uint32_t heap, uint32_t size, bool zero) {
-	Heap* h = heap_of(heap);
-	if (!h) return 0;
-	const uint32_t a = h->alloc(size, zero);
-	track(a, size, rc::rd32(c.mem, c.esp), "HeapAlloc");
-	return a;
+void mark_new_bytes([[maybe_unused]] void* block, [[maybe_unused]] size_t bytes) {
+#if defined(__clang__)
+#if __has_feature(memory_sanitizer)
+	__msan_allocated_memory(block, bytes);
+#endif
+#endif
+}
 }
 
-bool release(uint32_t heap, uint32_t p) {
-	if (!p) return true;
-	Heap* h = heap_of(heap);
-	if (!h || !h->owns(p)) return false;
-	untrack(p);
-	h->free(p);
-	return true;
-}
-
-uint32_t reallocate(rc::Cpu& c, uint32_t heap, uint32_t p, uint32_t size, uint32_t flags) {
-	Heap* h = heap_of(heap);
-	if (!h || !h->owns(p)) return 0;
-	const uint32_t old = h->size_of(p);
-	if (size <= old) {
-		// Shrinking in place is always possible; keep the block.
-		wr32(p - kHeader, size);
-		track(p, size, rc::rd32(c.mem, c.esp), "HeapAlloc");
-		return p;
+void* allocate(size_t bytes) {
+	if (bytes > PTRDIFF_MAX) return nullptr;
+	void* block = std::calloc(1, std::max<size_t>(bytes, 1));
+	if (block) {
+		mark_new_bytes(block, bytes);
+		std::lock_guard lock(block_mutex);
+		sizes.emplace(block, bytes);
 	}
-	if (flags & HEAP_REALLOC_IN_PLACE_ONLY) return 0;
-	const uint32_t n = h->alloc(size, false);
-	if (!n) return 0;
-	std::memcpy(rc::mem() + n, rc::mem() + p, old);
-	if (flags & HEAP_ZERO_MEMORY) std::memset(rc::mem() + n + old, 0, size - old);
-	untrack(p);
-	h->free(p);
-	track(n, size, rc::rd32(c.mem, c.esp), "HeapAlloc");
-	return n;
+	return block;
+}
+
+void release(void* block) {
+	if (!block) return;
+	{
+		std::lock_guard lock(block_mutex);
+		sizes.erase(block);
+	}
+	std::free(block);
+}
+
+size_t size(const void* block) {
+	std::lock_guard lock(block_mutex);
+	return sizes.at(block);
+}
+
+void visit_blocks(const Visitor& visit) {
+	std::lock_guard lock(block_mutex);
+	for (const auto& [block, bytes] : sizes) visit(block, bytes);
+}
+
+Usage usage() {
+	std::lock_guard lock(block_mutex);
+	Usage result{sizes.size(), 0};
+	for (const auto& block : sizes) result.bytes += block.second;
+	return result;
+}
+
+size_t available(const void* pointer) {
+	std::lock_guard lock(block_mutex);
+	auto it = sizes.upper_bound(pointer);
+	if (it == sizes.begin()) return 0;
+	--it;
+	const auto offset = reinterpret_cast<uintptr_t>(pointer) - reinterpret_cast<uintptr_t>(it->first);
+	return offset < it->second ? it->second - offset : 0;
+}
+
+void* reallocate(void* block, size_t bytes) {
+	if (!block) return allocate(bytes);
+	if (!bytes) {
+		release(block);
+		return nullptr;
+	}
+	if (bytes > PTRDIFF_MAX) return nullptr;
+	std::lock_guard lock(block_mutex);
+	auto extent = sizes.extract(block);
+	if (extent.empty()) return nullptr;
+	const size_t old_size = extent.mapped();
+	void* result = std::realloc(block, bytes);
+	if (result) {
+		if (bytes > old_size) {
+			auto* tail = static_cast<uint8_t*>(result) + old_size;
+			std::memset(tail, 0, bytes - old_size);
+			mark_new_bytes(tail, bytes - old_size);
+		}
+		extent.key() = result;
+		extent.mapped() = bytes;
+	}
+	sizes.insert(std::move(extent));
+	return result;
 }
 
 } // namespace platform::heap

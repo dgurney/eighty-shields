@@ -129,13 +129,8 @@ void split(rc::Cpu& c, const CxxString s) {
 // platform's end of the process (docs/ARCHITECTURE.md, "Exceptions";
 // platform::process::uncaught_throw), where _Xlen calls _CxxThrowException
 // (0x00499803).
-[[noreturn]] void throw_length(rc::Cpu& c) {
-	constexpr uint32_t depth = 4;
-	constexpr civ3::DiagnosticSite thrown = civ3::DiagnosticSite::string_length_throw;
-	Local<int32_t> value = civ3::Frame(c).local<int32_t>(depth);
-	value = -1;
-	civ3::uncaught_throw_at(c, depth, thrown, value.ptr(), throw_info_int.ptr(), "-1");
-	civ3::trap_at(c, thrown, "the platform's uncaught throw returned");
+[[noreturn]] void throw_length(rc::Cpu&) {
+	civ3::uncaught_throw_at(civ3::DiagnosticSite::string_length_throw, "int", "-1");
 }
 
 // erase(at, n) of a string of its own, n within it: the rest moved down

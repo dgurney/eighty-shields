@@ -20,7 +20,7 @@ template <auto method, class... Args>
 uint32_t slot_result(rc::Cpu& c, Args... args) {
 	if constexpr (std::is_void_v<decltype(direct<method>(c, args...))>) {
 		direct<method>(c, args...);
-		return previous_result(c);
+		return 0u;
 	} else {
 		return direct<method>(c, args...);
 	}
@@ -143,7 +143,7 @@ namespace {
 template <auto method>
 uint32_t grid_press(rc::Cpu& c, Form entry, int32_t x, int32_t y) {
 	const Choices self = Choices::from_form(entry);
-	if (self.kind() != Choices::grid_kind) return previous_result(c);
+	if (self.kind() != Choices::grid_kind) return 0u;
 	return direct<method>(c, grid_form(self), x, y);
 }
 

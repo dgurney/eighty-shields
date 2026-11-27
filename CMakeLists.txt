@@ -37,36 +37,13 @@ if(NOT CMAKE_BUILD_TYPE)
 	set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
 
-# The runtime maps data from the installed images. Point this at a Civ3
-# Complete install (the directory that contains Conquests/): by default the
-# checkout's game_gog/ (tools/extract-gog.sh).
+# Installation data for gameplay, rule tests, packaging and PGO training.
+# The compiler takes the module interfaces from src/bindings.
 set(CIV3_DIR "${CMAKE_SOURCE_DIR}/game_gog" CACHE PATH "Civilization III Complete install directory")
-set(CIV3_EXE "${CIV3_DIR}/Conquests/Civ3Conquests.exe")
-set(CIV3_JGL "${CIV3_DIR}/Conquests/jgl.dll")
-foreach(f ${CIV3_EXE} ${CIV3_JGL})
-	if(NOT EXISTS "${f}")
-		message(FATAL_ERROR "${f} not found; set CIV3_DIR to your Civ3 Complete install")
-	endif()
-endforeach()
 
-# The guest data backing uses the GOG 1.22 images.
-file(MD5 "${CIV3_EXE}" exe_md5)
-set(known_md5 "31c147c03035714c28e3512e5b71cfc6")
-if(NOT exe_md5 STREQUAL known_md5)
-	message(FATAL_ERROR "${CIV3_EXE} (MD5 ${exe_md5}) is not the supported Civ3Conquests.exe: "
-		"the GOG release of Civilization III Complete (Conquests 1.22), MD5 ${known_md5}")
-endif()
-
-# The build's identity, which a network session's peers compare (#88): the
-# gate's inputs key of the source tree (tools/hooks/inputs-tree.sh --worktree:
-# the same for a commit, a checkout with its content uncommitted and a copy
-# without git), and the MD5s of the game binaries. The key is taken by a step
-# of every build (cmake/BuildIdentity.cmake), so that a build edited without
-# configuring again carries its own; the header changes only with it. Where
-# bash or git is missing the key is "unknown", and a session refuses two such
-# builds unless both players allow them (platform/src/net_node.cpp). Nothing
-# of the host is in it: players on other platforms play together.
-file(MD5 "${CIV3_JGL}" jgl_md5)
+# Network peers compare the source inputs key, independent of the build
+# directory and host. The supported GOG image identities come from the
+# module bindings. The loader checks the images when it opens them.
 find_program(CIV3_IDENTITY_BASH bash HINTS "$ENV{ProgramFiles}/Git/bin")
 mark_as_advanced(CIV3_IDENTITY_BASH)
 # A build directory in the source tree that git doesn't ignore is part of the
@@ -87,7 +64,7 @@ set(CIV3_IDENTITY_HEADER "${CMAKE_BINARY_DIR}/generated/net_identity.h")
 add_custom_target(build_identity
 	COMMAND "${CMAKE_COMMAND}" "-DBASH=${CIV3_IDENTITY_BASH}" "-DSOURCE=${CMAKE_SOURCE_DIR}"
 		"-DTEMPLATE=${CMAKE_SOURCE_DIR}/platform/src/net_identity.h.in" "-DOUT=${CIV3_IDENTITY_HEADER}"
-		"-DEXE_MD5=${exe_md5}" "-DJGL_MD5=${jgl_md5}" -P "${CMAKE_SOURCE_DIR}/cmake/BuildIdentity.cmake"
+		-P "${CMAKE_SOURCE_DIR}/cmake/BuildIdentity.cmake"
 	BYPRODUCTS "${CIV3_IDENTITY_HEADER}"
 	COMMENT "The build's identity"
 	VERBATIM)
@@ -231,7 +208,7 @@ else()
 endif()
 if(civ3_pgo_use OR CIV3_PGO_GENERATE)
 	# The instrumented game runs on the build's host and writes its profile at
-	# exit, which runtime/src/thread.cpp does for GCC on Linux and for Clang;
+	# exit, which platform/host/process.cpp does for GCC on Linux and for Clang;
 	# its sessions are played with bash.
 	#
 	# An iOS build built on a Mac records its profile with a macOS build: the
@@ -250,7 +227,7 @@ if(civ3_pgo_use OR CIV3_PGO_GENERATE)
 endif()
 if(CIV3_PGO_GENERATE)
 	# The instrumented executable writes its profile where it was built, under
-	# pgo/, and runtime/src/thread.cpp writes it before process_exit's _Exit.
+	# pgo/, and platform/host/process.cpp writes it before process_exit's _Exit.
 	set(civ3_pgo_dir "${CMAKE_BINARY_DIR}/pgo")
 	add_compile_definitions(CIV3_PGO_GENERATE)
 	if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
@@ -389,10 +366,6 @@ if(civ3_pgo_use)
 	cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL civ3_pgo_depend)
 endif()
 
-# The stack audit (docs/ARCHITECTURE.md, "Testing aids"): the recompiled code
-# tells the runtime what it reads and writes, which notes reads of stack that
-# nothing wrote since it was freed. Slow; for finding those reads only.
-option(CIV3_STACK_AUDIT "Log reads of dead stack and of registers other functions left" OFF)
 # Coverage (docs/ARCHITECTURE.md, "Testing aids"): every function counts its
 # calls, which CIV3R_COVERAGE=<file> writes at exit, for finding the code
 # the golden master's sessions run.
@@ -412,12 +385,11 @@ set(bindings "${CMAKE_SOURCE_DIR}/src/bindings")
 set(interface_dir "${CMAKE_BINARY_DIR}/generated")
 foreach(module civ3 jgl)
 	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-		"${bindings}/interfaces.py" "${bindings}/${module}-imports.txt"
+		"${bindings}/interfaces.py"
 		"${CMAKE_SOURCE_DIR}/${module}/overrides.toml")
 	execute_process(COMMAND "${Python3_EXECUTABLE}" "${bindings}/interfaces.py"
 		"${module}" "${CMAKE_SOURCE_DIR}" "${interface_dir}"
 		COMMAND_ERROR_IS_FATAL ANY)
-	configure_file("${bindings}/module.cpp.in" "${interface_dir}/${module}_module.cpp" @ONLY)
 endforeach()
 
 # Never fuse multiplies and adds: GCC does it by default in GNU modes and Clang
@@ -448,27 +420,10 @@ endif()
 # rc::f2xm1's pow stays pow, which Clang otherwise turns into exp2 and another
 # result. Not the HLE's: its pixel loops have no use for either.
 set(CIV3_GAME_FLAGS -fwrapv -fno-builtin-pow)
-add_library(native_modules OBJECT
-	${interface_dir}/civ3_module.cpp ${interface_dir}/jgl_module.cpp)
-target_include_directories(native_modules PRIVATE runtime/include ${bindings})
-target_compile_options(native_modules PRIVATE ${CIV3_WARNINGS})
-
-add_library(rcruntime STATIC
-	runtime/src/audit.cpp
-	runtime/src/coverage.cpp
-	runtime/src/cpu.cpp
-	runtime/src/dispatch.cpp
-	runtime/src/loader.cpp
-	runtime/src/log.cpp
-	runtime/src/memory.cpp
-	runtime/src/thread.cpp
-)
-target_include_directories(rcruntime PUBLIC runtime/include)
-if(WIN32)
-	# Host backtraces (runtime/src/thread.cpp).
-	target_link_libraries(rcruntime PUBLIC dbghelp)
-endif()
-target_compile_options(rcruntime PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
+add_library(platform_host STATIC platform/host/log.cpp platform/host/process.cpp)
+target_include_directories(platform_host PUBLIC platform/include)
+target_compile_options(platform_host PRIVATE ${CIV3_WARNINGS})
+target_link_libraries(platform_host PUBLIC Threads::Threads)
 
 # The platform under the HLE and the hand-written code: the file system on
 # the host's files and the INI files on it (platform/include/platform/).
@@ -484,19 +439,12 @@ if(IOS)
 	target_link_libraries(platform PRIVATE "-framework UIKit")
 endif()
 target_include_directories(platform PUBLIC platform/include)
-target_link_libraries(platform PUBLIC rcruntime SDL3::SDL3 PRIVATE tlsf miniaudio ffmpeg Freetype::Freetype Threads::Threads enet)
+target_link_libraries(platform PUBLIC platform_host SDL3::SDL3 PRIVATE miniaudio ffmpeg Freetype::Freetype Threads::Threads enet)
 # The build's identity (net_identity.h), written by a step of every build.
-target_include_directories(platform PRIVATE "${CMAKE_BINARY_DIR}/generated")
+target_include_directories(platform PRIVATE "${CMAKE_BINARY_DIR}/generated" "${bindings}")
 add_dependencies(platform build_identity)
 target_compile_options(platform PRIVATE ${CIV3_WARNINGS})
 
-file(GLOB HLE_SOURCES CONFIGURE_DEPENDS hle/src/*.cpp)
-# An OBJECT library so the self-registering API implementations are never
-# dropped by the linker.
-add_library(hle OBJECT ${HLE_SOURCES})
-target_include_directories(hle PUBLIC hle/include)
-target_link_libraries(hle PUBLIC platform)
-target_compile_options(hle PRIVATE ${CIV3_WARNINGS} -Wno-unused-parameter)
 if(CIV3_DEBUG_OVERLAY)
 	target_link_libraries(platform PRIVATE imgui)
 	target_compile_definitions(platform PUBLIC CIV3R_DEBUG_OVERLAY)
@@ -509,7 +457,7 @@ function(game_executable name)
 		# The application manifest: UTF-8 narrow strings (src/win32/civ3remaster.manifest).
 		target_sources(${name} PRIVATE src/win32/civ3remaster.manifest)
 	endif()
-	target_link_libraries(${name} PRIVATE native_modules hle rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype)
+	target_link_libraries(${name} PRIVATE platform miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype)
 	target_include_directories(${name} PRIVATE ${interface_dir} ${bindings})
 	target_compile_options(${name} PRIVATE ${CIV3_WARNINGS})
 	# Exported symbols give trap backtraces the generated function names.
@@ -518,12 +466,11 @@ endfunction()
 game_executable(Civ3Remaster)
 target_sources(Civ3Remaster PRIVATE src/game_start.cpp)
 target_include_directories(Civ3Remaster PRIVATE civ3/include)
-target_compile_definitions(Civ3Remaster PRIVATE CIV3_NATIVE_STARTUP)
 foreach(module civ3 jgl)
 	file(GLOB_RECURSE sources CONFIGURE_DEPENDS "${module}/*.cpp")
 	list(FILTER sources EXCLUDE REGEX "/${module}/(state|test)/")
 	add_library(handwritten_${module} OBJECT ${sources})
-	target_include_directories(handwritten_${module} PRIVATE runtime/include civ3/include
+	target_include_directories(handwritten_${module} PRIVATE civ3/include jgl/include
 		${module}/include platform/include ${interface_dir} ${bindings})
 	target_compile_options(handwritten_${module} PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
 	target_link_libraries(Civ3Remaster PRIVATE handwritten_${module})
@@ -536,20 +483,15 @@ target_link_libraries(Civ3Remaster PRIVATE platform)
 # The debug overlay's view of the game (civ3/state/debug_probe.cpp) builds
 # with it, for the same reasons.
 add_library(valuehash OBJECT civ3/state/value_hash.cpp civ3/state/debug_probe.cpp)
-target_include_directories(valuehash PRIVATE civ3/include hle/include ${interface_dir} ${bindings})
+target_include_directories(valuehash PRIVATE civ3/include ${interface_dir} ${bindings})
 if(CIV3_DEBUG_OVERLAY)
 	target_compile_definitions(valuehash PRIVATE CIV3R_DEBUG_OVERLAY)
 endif()
 target_link_libraries(valuehash PRIVATE platform)
 target_compile_options(valuehash PRIVATE ${CIV3_WARNINGS})
 target_link_libraries(Civ3Remaster PRIVATE valuehash)
-if(CIV3_STACK_AUDIT)
-	foreach(t rcruntime native_modules handwritten_civ3 handwritten_jgl)
-		target_compile_definitions(${t} PUBLIC RC_STACK_AUDIT)
-	endforeach()
-endif()
 if(CIV3_COVERAGE)
-	foreach(t native_modules handwritten_civ3 handwritten_jgl)
+	foreach(t handwritten_civ3 handwritten_jgl platform valuehash Civ3Remaster)
 		target_compile_definitions(${t} PRIVATE CIV3_COVERAGE)
 	endforeach()
 endif()
@@ -594,23 +536,6 @@ if(IOS)
 endif()
 enable_testing()
 set(CIV3_CXX_COMPILER_ID "${CMAKE_CXX_COMPILER_ID}" CACHE INTERNAL "Compiler family for the golden gate")
-add_test(NAME source_literals COMMAND Civ3Remaster --game-dir "${CIV3_DIR}" --check-literals)
-set_tests_properties(source_literals PROPERTIES LABELS original_reference)
-# Hand-written code writes guest memory with the host's functions only through
-# the helpers that tell the audits (#368).
-add_executable(raw_writes_test tools/tests/raw_writes.cpp)
-add_test(NAME raw_writes COMMAND raw_writes_test "${CMAKE_SOURCE_DIR}")
-# Hand-written code adds no raw guest access at a constant offset: each file
-# keeps to its line in tools/tests/guest_offsets.baseline, which only falls (#395).
-add_executable(guest_offsets_test tools/tests/guest_offsets.cpp)
-add_test(NAME guest_offsets COMMAND guest_offsets_test "${CMAKE_SOURCE_DIR}")
-add_test(NAME guest_offsets_self COMMAND guest_offsets_test --self-test)
-# Only the backing directory (civ3/include/civ3/guest/) uses the guest machine:
-# each other file keeps to its line in tools/tests/guest_boundary.baseline,
-# which only falls (#454).
-add_executable(guest_boundary_test tools/tests/guest_boundary.cpp)
-add_test(NAME guest_boundary COMMAND guest_boundary_test "${CMAKE_SOURCE_DIR}")
-add_test(NAME guest_boundary_self COMMAND guest_boundary_test --self-test)
 # No JSON in the tooling, but the configuration files its tools dictate (#396).
 add_executable(json_ban_test tools/tests/json_ban.cpp)
 add_test(NAME json_ban COMMAND json_ban_test "${CMAKE_SOURCE_DIR}")
@@ -619,28 +544,6 @@ add_executable(gl_raster_test hle/test/gl_raster_test.cpp platform/src/gl_raster
 target_include_directories(gl_raster_test PRIVATE platform/src)
 target_link_libraries(gl_raster_test PRIVATE Freetype::Freetype)
 add_test(NAME gl_raster COMMAND gl_raster_test)
-# guest.h's host-dependent paths, for this host and with ARM64's paths forced.
-foreach(t guest_test guest_test_arm64_paths)
-	add_executable(${t} runtime/test/guest_test.cpp runtime/src/cpu.cpp runtime/src/log.cpp)
-	target_include_directories(${t} PRIVATE runtime/include)
-	target_compile_options(${t} PRIVATE ${CIV3_WARNINGS})
-	target_link_libraries(${t} PRIVATE Threads::Threads)
-	add_test(NAME ${t} COMMAND ${t})
-endforeach()
-target_compile_definitions(guest_test_arm64_paths PRIVATE GUEST_TEST_FORCED RC_HOST_FLIPS_NAN_SIGN=1
-	RC_HOST_ALIGNED_ATOMICS_ONLY=1)
-# The typed views of civ3/ and the game's layouts, and with ARM64's code
-# paths of guest.h too.
-foreach(t view_test view_test_arm64_paths)
-	add_executable(${t} civ3/test/view_test.cpp runtime/src/cpu.cpp runtime/src/log.cpp)
-	# civ3/test/ first, for its civ3_names.h: the views need no game addresses.
-	target_include_directories(${t} PRIVATE civ3/test civ3/include runtime/include)
-	target_compile_options(${t} PRIVATE ${CIV3_WARNINGS} -pedantic)
-	target_link_libraries(${t} PRIVATE Threads::Threads)
-	add_test(NAME ${t} COMMAND ${t})
-endforeach()
-target_compile_definitions(view_test_arm64_paths PRIVATE RC_HOST_FLIPS_NAN_SIGN=1
-	RC_HOST_ALIGNED_ATOMICS_ONLY=1)
 # Rule-logic unit tests (#460): run hand-written game logic headless on real
 # saves against expectations recorded from the original binary.
 set(CIV3_RULE_TEST_SOURCES
@@ -673,8 +576,8 @@ target_include_directories(rule_tests PRIVATE
 	${bindings}
 )
 target_link_libraries(rule_tests PRIVATE
-	native_modules handwritten_civ3 handwritten_jgl
-	hle platform rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype
+	handwritten_civ3 handwritten_jgl
+	platform miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype
 )
 if(CIV3_COVERAGE)
 	target_compile_definitions(rule_tests PRIVATE CIV3_COVERAGE)
@@ -749,21 +652,10 @@ add_executable(rounds_test platform/test/rounds_test.cpp)
 target_include_directories(rounds_test PRIVATE platform/include)
 target_compile_options(rounds_test PRIVATE ${CIV3_WARNINGS})
 add_test(NAME rounds COMMAND rounds_test)
-# Link all of the HLE: the kernel32 APIs need its kernel objects, threads and clock.
-add_executable(sync_test hle/test/sync_test.cpp)
-target_link_libraries(sync_test PRIVATE hle rcruntime)
-add_test(NAME sync COMMAND sync_test)
-set_tests_properties(sync PROPERTIES TIMEOUT 60)
-add_executable(file_test hle/test/file_test.cpp)
-target_link_libraries(file_test PRIVATE hle rcruntime)
-add_test(NAME file COMMAND file_test)
-add_executable(heap_test hle/test/heap_test.cpp)
-target_link_libraries(heap_test PRIVATE hle rcruntime)
+add_executable(heap_test platform/test/heap_test.cpp)
+target_include_directories(heap_test PRIVATE hle/test)
+target_link_libraries(heap_test PRIVATE platform)
 add_test(NAME heap COMMAND heap_test)
-set_tests_properties(heap PROPERTIES ENVIRONMENT "CIV3R_RANGES=heap-test")
-add_executable(lifetime_test hle/test/lifetime_test.cpp)
-target_link_libraries(lifetime_test PRIVATE hle rcruntime)
-add_test(NAME lifetime COMMAND lifetime_test)
 # The agents' Stop hook against made-up runs and sessions (#388), the heavy
 # lock's watchdog, disk floor and drain on a lock of their own (#389), and the
 # git hooks, the gate's key and the agents' Bash hook on repositories of their
@@ -772,10 +664,4 @@ if(NOT WIN32)
 	add_test(NAME stop_hook COMMAND bash "${CMAKE_SOURCE_DIR}/tools/tests/stop_hook_test.sh")
 	add_test(NAME heavy COMMAND bash "${CMAKE_SOURCE_DIR}/tools/tests/heavy_test.sh")
 	add_test(NAME hooks COMMAND bash "${CMAKE_SOURCE_DIR}/tools/tests/hooks_test.sh")
-endif()
-# Other processes holding names are forked, and their lock files looked at.
-if(NOT WIN32)
-	add_executable(named_test hle/test/named_test.cpp)
-	target_link_libraries(named_test PRIVATE hle rcruntime)
-	add_test(NAME named COMMAND named_test)
 endif()

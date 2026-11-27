@@ -94,7 +94,7 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 	switch (command >> 28) {
 	case biq::UnitType::orders:
 		switch (command) {
-		case 1: (civ3::direct<civ3::units::skip_turn>(c, u), civ3::previous_result(c)); return 1;
+		case 1: (civ3::direct<civ3::units::skip_turn>(c, u), 0u); return 1;
 		case 2:
 			if (!multiplayer(c)) direct<main_screen_select_unit>(c, self, Unit(c, 0), 0u);
 			return 1;
@@ -148,7 +148,7 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 			direct<map::tile_at>(c, x, y).is_water(c);
 			if (direct<tile::has_city>(c, direct<map::tile_at>(c, x, y))) return 1;
 			if (direct<map::tile_at>(c, x, y).get_overlays(c, 0) & 0x1000001fu)
-				(civ3::direct<civ3::units::attack_tile>(c, u, u.x(), u.y(), false), civ3::previous_result(c));
+				civ3::direct<civ3::units::attack_tile>(c, u, u.x(), u.y(), false);
 			return 1;
 		}
 		case 0x10000010:
@@ -161,8 +161,8 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 			return 1;
 		case 0x10000020:
 			if (can(command))
-				(civ3::direct<civ3::ui::main_screen_set_mode_range>(c, self, airdrop_mode,
-					type_of(c, u).operational_range(), u.x(), u.y()), civ3::previous_result(c));
+				civ3::direct<civ3::ui::main_screen_set_mode_range>(c, self, airdrop_mode,
+					type_of(c, u).operational_range(), u.x(), u.y());
 			return 1;
 		case 0x10000040: {
 			if (!can(command)) return 1;
@@ -206,7 +206,7 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 		case 0x20000001:
 			if (can(command) && !static_cast<uint32_t>(civ3::direct<civ3::map::colony_blocked>(c, the_map(c), u.x(),
 				u.y(), u.owner())))
-				(civ3::direct<civ3::units::build_colony>(c, u), civ3::previous_result(c));
+				civ3::direct<civ3::units::build_colony>(c, u);
 			return 1;
 		case 0x20000002:
 			if (can(command) && !direct<map::city_site_blocked>(c, the_map(c), u.x(), u.y(), u.owner(), true) &&
@@ -306,7 +306,7 @@ namespace {
 // the text's list whole and the other's arena part, and the buttons'
 // members.
 constexpr GamePopupInlines upgrade_all_inlines{Inline::once, Inline::whole, Inline::once, Inline::once, Inline::once};
-constexpr uint32_t popup_at = 0x26c0, depth = 0x26d8, none = 0xffffffffu;
+constexpr uint32_t depth = 0x26d8, none = 0xffffffffu;
 
 } // namespace
 
@@ -346,7 +346,8 @@ void main_screen_upgrade_all_units(rc::Cpu& c, MainScreen self, int32_t type) {
 		tell(::civ3::source_literals::str_no_gold_to_upgrade_all.ptr());
 		return;
 	}
-	const GamePopup popup = Frame(c).local<GamePopup>(popup_at);
+	civ3::storage_t<GamePopup> popup_storage{};
+	const GamePopup popup = civ3::local_view<GamePopup>(popup_storage);
 	construct_game_popup(c, depth, popup);
 	direct_at<engine::text_param_string>(c, depth, 0, name, -1, -1);
 	direct_at<engine::text_param_int>(c, depth, 0, count);

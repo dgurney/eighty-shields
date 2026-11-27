@@ -116,12 +116,7 @@ void receive_queue_add(rc::Cpu& c, MpObject, QueueAddMessage message) {
 void receive_landmass_rally(rc::Cpu& c, MpObject, LandmassRallyMessage message) {
 	const City city = find_city(the_city_list(c), message.city());
 	if (!city) return;
-	// The words pushed as the original's loads leave their registers: x's
-	// above the message's address's upper half, y's above the city's list
-	// item's (0x0047a620..0x0047a629).
-	const uint32_t x = pointer_bits(message, 0xffff0000u) | static_cast<uint16_t>(message.x().get());
-	const uint32_t y = pointer_bits(city.item_vtable(), 0xffff0000u) | static_cast<uint16_t>(message.y().get());
-	direct<cities::set_landmass_rally>(c, city, static_cast<int32_t>(x), static_cast<int32_t>(y));
+	direct<cities::set_landmass_rally>(c, city, message.x().get(), message.y().get());
 }
 
 } // namespace civ3::net

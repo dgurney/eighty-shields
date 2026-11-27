@@ -17,7 +17,7 @@
 
 #include <array>
 #include "civ3/ui/regions.h"
-#include "platform/guest_rect.h"
+#include "civ3/engine/rectangle.h"
 #include "platform/input.h"
 #include "civ3/guest/override.h"
 #include "civ3/engine/native/window_redraw.h"
@@ -51,20 +51,25 @@ uint32_t press_hooks(rc::Cpu& c, Code<uint32_t(int32_t, int32_t)> callback, int3
 // following the right and bottom edges. The rectangles before and after,
 // and the companion window's (+0x12c) as a framed window's move moves it
 // too, are redrawn and presented.
-uint32_t window_drag(rc::Cpu& c, Window w, int32_t, int32_t) {
+uint32_t window_drag(rc::Cpu& c, Window w, int32_t input_x, int32_t input_y) {
 	// The original's frame: 0x38 bytes of locals below four saved registers.
 	constexpr uint32_t depth = 0x48;
-	const Frame frame(c);
-	const Local<int32_t> x = frame.arg<int32_t>(0), y = frame.arg<int32_t>(1);
-	Local<int32_t> min_h = frame.local<int32_t>(0x38), min_w = frame.local<int32_t>(0x34);
-	const UiRect before = frame.local<UiRect>(0x30), after = frame.local<UiRect>(0x20);
-	const UiRect companion_rect = frame.local<UiRect>(0x10);
+
+	const Local<int32_t> x = civ3::local_view<int32_t>(input_x), y = civ3::local_view<int32_t>(input_y);
+	civ3::storage_t<int32_t> min_w_storage{};
+	civ3::storage_t<int32_t> min_h_storage{};
+	Local<int32_t> min_h = civ3::local_view<int32_t>(min_h_storage), min_w = civ3::local_view<int32_t>(min_w_storage);
+	civ3::storage_t<UiRect> after_storage{};
+	civ3::storage_t<UiRect> before_storage{};
+	const UiRect before = civ3::local_view<UiRect>(before_storage), after = civ3::local_view<UiRect>(after_storage);
+	civ3::storage_t<UiRect> companion_rect_storage{};
+	const UiRect companion_rect = civ3::local_view<UiRect>(companion_rect_storage);
 	const WindowSystemState state = window_system(c);
 	const bool framed = w.style() & Window::child;
 	if (framed) direct_at<window_origin_from_screen>(c, depth, w, x.ptr(), y.ptr());
 	else direct_at<window_from_screen>(c, depth, w, x.ptr(), y.ptr());
 	const int32_t dx = x.get() - state.drag_x().get(), dy = y.get() - state.drag_y().get();
-	if (!dx && !dy) return previous_result(c);
+	if (!dx && !dy) return 0u;
 	min_w = w.minimum_frame_width().get();
 	min_h = w.minimum_frame_height().get();
 	direct_at<window_outer_size>(c, depth, w, min_w.ptr(), min_h.ptr());
@@ -125,7 +130,7 @@ uint32_t window_drag(rc::Cpu& c, Window w, int32_t, int32_t) {
 				companion_rect.right() = companion_area.right();
 				companion_rect.bottom() = companion_area.bottom();
 				shift(companion_area);
-				civ3::platform_at<platform::rect::unite>(c, depth, civ3::to_platform(companion_rect), civ3::to_platform(companion_rect), civ3::to_platform(companion_area));
+				platform::rect::unite(civ3::rect_storage(c, companion_rect), civ3::rect_storage(c, companion_rect), civ3::rect_storage(c, companion_area));
 				companion_moved = true;
 			}
 		}
@@ -183,15 +188,15 @@ uint32_t window_drag(rc::Cpu& c, Window w, int32_t, int32_t) {
 	}
 	if (resized) Window(c, w.routing_root()).resize_at(c, depth, at(r) - at(l), at(b) - at(t), 0, 0);
 	invalidated(after);
-	civ3::platform_at<platform::rect::unite>(c, depth, civ3::to_platform(before), civ3::to_platform(before), after);
+	platform::rect::unite(civ3::rect_storage(c, before), civ3::rect_storage(c, before), civ3::rect_storage(c, after));
 	// The picture popup's companion (0x0049f8e0) moves only with a framed caption.
 	if (w.companion() && companion_moved)
-		civ3::platform_at<platform::rect::unite>(c, depth, civ3::to_platform(before), civ3::to_platform(before), civ3::to_platform(companion_rect));
+		platform::rect::unite(civ3::rect_storage(c, before), civ3::rect_storage(c, before), civ3::rect_storage(c, companion_rect));
 	direct_at<window_update_clip>(c, depth, w, w.clip_area());
 	state.presenting() = 1;
 	direct_at<windows_redraw>(c, depth, before, Window(c, 0));
 	direct_at<window_present_rectangle>(c, depth, before);
-	const uint32_t result = previous_result(c);
+	const uint32_t result = 0u;
 	state.presenting() = 0;
 	return result;
 }
@@ -200,7 +205,7 @@ uint32_t window_drag(rc::Cpu& c, Window w, int32_t, int32_t) {
 uint32_t engine_sink_paint(rc::Cpu& c, WindowEventSink, UiRect rect) {
 	direct<windows_redraw>(c, rect, Window(c, 0));
 	direct<window_present_rectangle>(c, rect);
-	return previous_result(c);
+	return 0u;
 }
 
 // hit_test(x, y): where on the game's own window frame the screen point is,
@@ -213,7 +218,8 @@ uint32_t engine_sink_hit_test(rc::Cpu& c, WindowEventSink, int32_t screen_x, int
 	const Window w = *host_window(c);
 	if (!w || window_system(c).drag_window() || !(w.style() & Window::child)) return 1;
 	constexpr uint32_t depth = 0x10;
-	const UiRect bounds = Frame(c).local<UiRect>(depth);
+	civ3::storage_t<UiRect> bounds_storage{};
+	const UiRect bounds = civ3::local_view<UiRect>(bounds_storage);
 	window_graphics(c)->window_rect_at(c, depth, bounds);
 	const int32_t x = screen_x - bounds.left().get(), y = screen_y - bounds.top().get();
 	const int32_t edge = w.frame_top() / 2;
@@ -229,25 +235,27 @@ uint32_t engine_sink_hit_test(rc::Cpu& c, WindowEventSink, int32_t screen_x, int
 
 // wheel(delta, x, y): the cursor of the window under the pointer, and the
 // wheel to it where the pointer is not on its frame.
-uint32_t engine_sink_wheel(rc::Cpu& c, WindowEventSink, int32_t delta, int32_t, int32_t) {
-	const Frame frame(c);
-	const Local<int32_t> x = frame.arg<int32_t>(1), y = frame.arg<int32_t>(2);
+uint32_t engine_sink_wheel(rc::Cpu& c, WindowEventSink, int32_t delta, int32_t input_x, int32_t input_y) {
+
+	const Local<int32_t> x = civ3::local_view<int32_t>(input_x), y = civ3::local_view<int32_t>(input_y);
 	const Window window = direct<window_at_pointer>(c, x.ptr(), y.ptr());
 	direct<window_cursor_update>(c, window, 1, -1, -1);
-	if (!window || window_system(c).pointer_in_frame()) return previous_result(c);
+	if (!window || window_system(c).pointer_in_frame()) return 0u;
 	return window.input_wheel(c, delta, x.get(), y.get());
 }
 
 // A drag continues, otherwise the old window sees the pointer leave and the
 // new window sees its new coordinates.
 uint32_t engine_sink_mouse_move(rc::Cpu& c, WindowEventSink, int32_t original_x, int32_t original_y) {
+	int32_t original_x_slot_storage = original_x;
+	int32_t original_y_slot_storage = original_y;
 	const WindowSystemState state = window_system(c);
 	if (const Window dragged = *state.drag_window()) return direct<window_drag>(c, dragged, original_x, original_y);
-	const Frame frame(c);
-	const Local<int32_t> x = frame.arg<int32_t>(0), y = frame.arg<int32_t>(1);
+
+	const Local<int32_t> x = civ3::local_view<int32_t>(original_x_slot_storage), y = civ3::local_view<int32_t>(original_y_slot_storage);
 	const Window window = direct<window_at_pointer>(c, x.ptr(), y.ptr());
 	direct<window_cursor_update>(c, window, 1, -1, -1);
-	if (!window) return previous_result(c);
+	if (!window) return 0u;
 	if (const Window last = *state.moved_over(); last && window != last) {
 		const Window holder = *state.input_holder();
 		if (!holder || holder == last) {
@@ -260,9 +268,9 @@ uint32_t engine_sink_mouse_move(rc::Cpu& c, WindowEventSink, int32_t original_x,
 }
 
 // A caption or edge hit starts a drag; other presses go to the window.
-uint32_t engine_sink_left_down(rc::Cpu& c, WindowEventSink, uint32_t twice, int32_t, int32_t) {
-	const Frame frame(c);
-	const Local<int32_t> x = frame.arg<int32_t>(1), y = frame.arg<int32_t>(2);
+uint32_t engine_sink_left_down(rc::Cpu& c, WindowEventSink, uint32_t twice, int32_t input_x, int32_t input_y) {
+
+	const Local<int32_t> x = civ3::local_view<int32_t>(input_x), y = civ3::local_view<int32_t>(input_y);
 	const WindowSystemState state = window_system(c);
 	if (const Window window = direct<window_at_pointer>(c, x.ptr(), y.ptr())) {
 		const bool host = window == *host_window(c);
@@ -276,7 +284,7 @@ uint32_t engine_sink_left_down(rc::Cpu& c, WindowEventSink, uint32_t twice, int3
 						state.drag_window() = window;
 						state.drag_x() = x.get();
 						state.drag_y() = y.get();
-						return previous_result(c);
+						return 0u;
 					}
 				}
 			}
@@ -286,29 +294,29 @@ uint32_t engine_sink_left_down(rc::Cpu& c, WindowEventSink, uint32_t twice, int3
 	return press_hooks(c, state.left_press_callback(), x.get(), y.get());
 }
 
-uint32_t engine_sink_left_up(rc::Cpu& c, WindowEventSink, int32_t, int32_t) {
+uint32_t engine_sink_left_up(rc::Cpu& c, WindowEventSink, int32_t input_x, int32_t input_y) {
 	const WindowSystemState state = window_system(c);
 	state.drag_window() = nullptr;
-	const Frame frame(c);
-	const Local<int32_t> x = frame.arg<int32_t>(0), y = frame.arg<int32_t>(1);
+
+	const Local<int32_t> x = civ3::local_view<int32_t>(input_x), y = civ3::local_view<int32_t>(input_y);
 	const Window window = direct<window_at_pointer>(c, x.ptr(), y.ptr());
 	return window ? window.input_left_up(c, x.get(), y.get(), state.pointer_in_frame().get()) : 0;
 }
 
-uint32_t engine_sink_right_down(rc::Cpu& c, WindowEventSink, uint32_t twice, int32_t, int32_t) {
-	const Frame frame(c);
-	const Local<int32_t> x = frame.arg<int32_t>(1), y = frame.arg<int32_t>(2);
+uint32_t engine_sink_right_down(rc::Cpu& c, WindowEventSink, uint32_t twice, int32_t input_x, int32_t input_y) {
+
+	const Local<int32_t> x = civ3::local_view<int32_t>(input_x), y = civ3::local_view<int32_t>(input_y);
 	const WindowSystemState state = window_system(c);
 	if (const Window window = direct<window_at_pointer>(c, x.ptr(), y.ptr()))
 		window.input_right_down(c, twice, x.get(), y.get(), state.pointer_in_frame().get());
 	return press_hooks(c, state.right_press_callback(), x.get(), y.get());
 }
 
-uint32_t engine_sink_right_up(rc::Cpu& c, WindowEventSink, int32_t, int32_t) {
+uint32_t engine_sink_right_up(rc::Cpu& c, WindowEventSink, int32_t input_x, int32_t input_y) {
 	const WindowSystemState state = window_system(c);
 	state.drag_window() = nullptr;
-	const Frame frame(c);
-	const Local<int32_t> x = frame.arg<int32_t>(0), y = frame.arg<int32_t>(1);
+
+	const Local<int32_t> x = civ3::local_view<int32_t>(input_x), y = civ3::local_view<int32_t>(input_y);
 	const Window window = direct<window_at_pointer>(c, x.ptr(), y.ptr());
 	return window ? window.input_right_up(c, x.get(), y.get(), state.pointer_in_frame().get()) : 0;
 }
@@ -316,7 +324,7 @@ uint32_t engine_sink_right_up(rc::Cpu& c, WindowEventSink, int32_t, int32_t) {
 // size(cx, cy): the screen object's resize, where there is one.
 uint32_t engine_sink_size(rc::Cpu& c, WindowEventSink, int32_t width, int32_t height) {
 	if (const Window screen = *host_window(c)) screen.resize(c, width, height, 0, 0);
-	return previous_result(c);
+	return 0u;
 }
 
 // key(vk, down): the key with the modifiers held to the window that takes
@@ -343,7 +351,7 @@ uint32_t engine_sink_activate(rc::Cpu& c, WindowEventSink, uint32_t active, uint
 	if (!active) {
 		window_system(c).hovered_window() = nullptr;
 		window_system(c).secondary_hovered_window() = nullptr;
-		return captured ? platform::input::confine_cursor(c, 0) : 0;
+		return captured ? platform::input::confine_cursor(c, false) : 0;
 	}
 	return captured ? direct<window_capture>(c, captured, capture_bounds(c)) : 0;
 }
@@ -363,8 +371,8 @@ civ3::Word engine_sink_timer(rc::Cpu& c, WindowEventSink, EngineTimer timer) {
 	}
 	const EngineTimer selected = *selected_timer(c);
 	if (selected && timer != selected) return selected;
-	if (const TimerCallback callback = timer.callback()) callback(c, timer.user());
-	if (const TimerMethod method = timer.method()) return method(c, timer.user(), timer.receiver());
+	if (const TimerCallback callback = timer.callback()) callback(c, timer.first_argument());
+	if (const TimerMethod method = timer.method()) return method(c, timer.first_argument(), timer.second_argument());
 	return 0u;
 }
 

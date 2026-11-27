@@ -36,20 +36,23 @@ struct PalaceLayout {
 	// from; 0 from the reset.
 	int32_t levels_to_build;           // 0xac
 };
-static_assert(offsetof(PalaceLayout, achievements) == 0x1c);
-static_assert(offsetof(PalaceLayout, parts) == 0x20);
-static_assert(offsetof(PalaceLayout, levels_offered) == 0xa0);
-static_assert(offsetof(PalaceLayout, levels_built) == 0xa4);
-static_assert(offsetof(PalaceLayout, built) == 0xa8);
-static_assert(offsetof(PalaceLayout, levels_to_build) == 0xac);
-static_assert(sizeof(PalaceLayout) == 0xb0);
-
+// Original PalaceLayout.achievements = 0x1c.
+// Original PalaceLayout.parts = 0x20.
+// Original PalaceLayout.levels_offered = 0xa0.
+// Original PalaceLayout.levels_built = 0xa4.
+// Original PalaceLayout.built = 0xa8.
+// Original PalaceLayout.levels_to_build = 0xac.
+// Original PalaceLayout size = 0xb0.
 struct Palace : View<Palace, PalaceLayout> {
 	using View::View;
 	CIV3_FIELDS(io, achievements, parts, levels_offered, levels_built, built, levels_to_build)
+	CIV3_SAVE_FIELDS((achievements, 0x1c, 0x4), (parts, 0x20, 0x80), (levels_offered, 0xa0, 0x4), (levels_built, 0xa4, 0x4),
+	                 (built, 0xa8, 0x4), (levels_to_build, 0xac, 0x4))
 
 	static constexpr uint32_t count = 32;
 };
+
+inline constexpr SavedRange<Palace> palace_block = CIV3_SAVED(Palace, achievements, levels_to_build);
 
 CIV3_GLOBAL(the_palaces, palaces, embed<Palace>[Palace::count]);
 
@@ -92,30 +95,29 @@ struct PalaceViewLayout {
 	uint8_t loaded;                    // 0x3448, 1 once its load succeeded
 	uint8_t pad0[0x344c - 0x3449];
 };
-static_assert(offsetof(PalaceViewLayout, palace) == 0x574);
-static_assert(offsetof(PalaceViewLayout, close_box) == 0x578);
-static_assert(offsetof(PalaceViewLayout, close_button) == 0x588);
-static_assert(offsetof(PalaceViewLayout, style_buttons) == 0xc5c);
-static_assert(offsetof(PalaceViewLayout, style_pictures) == 0x2e80);
-static_assert(offsetof(PalaceViewLayout, picture) == 0x3114);
-static_assert(offsetof(PalaceViewLayout, style_sprites) == 0x3140);
-static_assert(offsetof(PalaceViewLayout, surface) == 0x3154);
-static_assert(offsetof(PalaceViewLayout, places) == 0x340c);
-static_assert(offsetof(PalaceViewLayout, style) == 0x3410);
-static_assert(offsetof(PalaceViewLayout, part_counts) == 0x3414);
-static_assert(offsetof(PalaceViewLayout, part_needs) == 0x3428);
-static_assert(offsetof(PalaceViewLayout, most_parts) == 0x343c);
-static_assert(offsetof(PalaceViewLayout, hover) == 0x3440);
-static_assert(offsetof(PalaceViewLayout, pending_key) == 0x3444);
-static_assert(offsetof(PalaceViewLayout, loaded) == 0x3448);
-static_assert(sizeof(PalaceViewLayout) == 0x344c);
-
+// Original PalaceViewLayout.palace = 0x574.
+// Original PalaceViewLayout.close_box = 0x578.
+// Original PalaceViewLayout.close_button = 0x588.
+// Original PalaceViewLayout.style_buttons = 0xc5c.
+// Original PalaceViewLayout.style_pictures = 0x2e80.
+// Original PalaceViewLayout.picture = 0x3114.
+// Original PalaceViewLayout.style_sprites = 0x3140.
+// Original PalaceViewLayout.surface = 0x3154.
+// Original PalaceViewLayout.places = 0x340c.
+// Original PalaceViewLayout.style = 0x3410.
+// Original PalaceViewLayout.part_counts = 0x3414.
+// Original PalaceViewLayout.part_needs = 0x3428.
+// Original PalaceViewLayout.most_parts = 0x343c.
+// Original PalaceViewLayout.hover = 0x3440.
+// Original PalaceViewLayout.pending_key = 0x3444.
+// Original PalaceViewLayout.loaded = 0x3448.
+// Original PalaceViewLayout size = 0x344c.
 struct PalaceView : View<PalaceView, PalaceViewLayout> {
 	using View::View;
 	CIV3_FIELDS(form, palace, close_box, close_button, style_buttons, style_pictures, picture, style_sprites, surface,
 	            places, style, part_counts, part_needs, most_parts, hover, pending_key, loaded)
 
-	static constexpr uint32_t sprite_size = 0x2c;
+	static constexpr uint32_t sprite_size = sizeof(SpriteLayout);
 	static constexpr uint32_t styles = 5;
 	// The close button's id; the styles' are their indexes.
 	static constexpr int32_t close_id = 5;

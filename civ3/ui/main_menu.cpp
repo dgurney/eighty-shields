@@ -172,9 +172,11 @@ CIV3_ADAPTER(main_menu_pick, civ3::ui::main_menu_pick);
 // makes and destroys again, unused, stay at the original's places.
 uint32_t civ3::ui::main_menu_draw(rc::Cpu& c) {
 	constexpr uint32_t depth = 0x4fc;
-	const Frame frame(c);
-	const TextReader reader = frame.local<TextReader>(0x4e0);
-	const Surface unused = frame.local<Surface>(0x2c4);
+
+	civ3::storage_t<TextReader> reader_storage{};
+	const TextReader reader = civ3::local_view<TextReader>(reader_storage);
+	civ3::storage_t<Surface> unused_storage{};
+	const Surface unused = civ3::local_view<Surface>(unused_storage);
 	civ3::direct_at<civ3::engine::text_reader_construct>(c, depth, reader);
 	civ3::direct_at<civ3::engine::text_reader_init>(c, depth, reader, 0x104);
 	civ3::direct_at<civ3::engine::surface_construct>(c, depth, unused);

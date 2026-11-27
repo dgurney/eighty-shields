@@ -103,30 +103,25 @@ constexpr uint32_t vk_capital = 0x14, vk_shift = 0x10;
 // long as its shown steps take to present. Then the unit is put at (x, y)
 // and the animator run once.
 void animate_battle_move(Cpu& c, Unit u, int32_t x, int32_t y, int32_t steps, int32_t ms) {
-	// The clock's frequency and its counts at the start and at each step,
-	// where the original's frame has them, as their addresses are passed on.
 	constexpr uint32_t depth = 0x20;
-	const civ3::Local<int64_t> frequency = civ3::Frame(c).local<int64_t>(0x10);
-	const civ3::Local<int64_t> start = civ3::Frame(c).local<int64_t>(0x18);
-	const civ3::Local<int64_t> now = civ3::Frame(c).local<int64_t>(0x20);
 	const int32_t from_x = pixel_x(u.x()), from_y = pixel_y(u.y());
 	const int32_t to_x = pixel_x(x), to_y = pixel_y(y);
 	const int32_t dx = to_x - from_x, dy = to_y - from_y;
 	const bool caps = (platform_at<platform::input::key_state>(c, depth, vk_capital) & 1) != 0;
 	const bool shift = (platform_at<platform::input::asynchronous_key_state>(c, depth, vk_shift) >> 8 & 0xff) != 0;
 	if (shift != caps) ms /= 10;
-	platform_at<platform::timer::frequency>(c, depth, frequency.ptr());
+	const int64_t frequency = platform::timer::frequency(c);
 	start_moving(c, depth, u);
 	const Animation a = u.animation();
 	a.queued_kind() = walk;
 	a.direction() = facing(c, depth, x - u.x(), y - u.y());
-	platform_at<platform::timer::counter>(c, depth, start.ptr());
+	const int64_t start = platform::timer::counter(c);
 	if (steps > 1) {
 		const IdList units = the_unit_list(c);
 		const int32_t step_x = dx / steps, step_y = dy / steps;
 		int32_t px = step_x + from_x, py = step_y + from_y, due = ms;
 		for (int32_t left = steps - 1; left != 0; --left) {
-			platform_at<platform::timer::counter>(c, depth, now.ptr());
+			const int64_t now = platform::timer::counter(c);
 			position(c, depth, a, px, py);
 			direct_at<animations::set_target>(c, depth, a, px, py);
 			if (is_army(c, depth, u) && u.army_top_defender() != -1) {
@@ -136,8 +131,8 @@ void animate_battle_move(Cpu& c, Unit u, int32_t x, int32_t y, int32_t steps, in
 				direct_at<animations::set_target>(c, depth, Unit(c, units.object(u.army_top_defender()).as<Unit>()).animation(), px, py);
 			}
 
-			const auto ticks = static_cast<uint64_t>(now.get()) - static_cast<uint64_t>(start.get());
-			const int64_t elapsed = alldiv(c, static_cast<int64_t>(ticks * 1000u), frequency.get());
+			const auto ticks = static_cast<uint64_t>(now) - static_cast<uint64_t>(start);
+			const int64_t elapsed = alldiv(c, static_cast<int64_t>(ticks * 1000u), frequency);
 			if (elapsed < static_cast<int64_t>(due / steps)) direct_at<ui::animator_update>(c, depth, animator(c));
 			px += step_x;
 			py += step_y;
@@ -165,8 +160,10 @@ void animate_move(Cpu& c, Unit u, int32_t x, int32_t y, int32_t direction, uint8
 	// The neighbour's offsets, where the original's frame has them, as their
 	// addresses are passed on.
 	constexpr uint32_t depth = 8;
-	const civ3::Local<int32_t> offset_x = civ3::Frame(c).local<int32_t>(8);
-	const civ3::Local<int32_t> offset_y = civ3::Frame(c).local<int32_t>(4);
+	civ3::storage_t<int32_t> offset_x_storage{};
+	const civ3::Local<int32_t> offset_x = civ3::local_view<int32_t>(offset_x_storage);
+	civ3::storage_t<int32_t> offset_y_storage{};
+	const civ3::Local<int32_t> offset_y = civ3::local_view<int32_t>(offset_y_storage);
 	if (u.group_move() && direct_at<escorters_any>(c, depth, u.escorters())) return;
 	if (direction >= 9) direction = direct_at<map::neighbor_direction>(c, depth, direction);
 	direct_at<map::neighbor_offset>(c, depth, direction, offset_x.ptr(), offset_y.ptr());
@@ -249,11 +246,13 @@ void animate_move(Cpu& c, Unit u, int32_t x, int32_t y, int32_t direction, uint8
 // with escorters that has some.
 void animate_moves_together(Cpu& c, Unit u, Unit other, int32_t x, int32_t y, int32_t other_x, int32_t other_y,
                             int32_t direction, int32_t other_direction, bool follow, bool other_follow) {
+	int32_t direction_slot_storage = direction;
 	// The neighbour's offsets, where the original has them, as their
 	// addresses are passed on: x in the slot of the unit's direction.
 	constexpr uint32_t depth = 0x20;
-	const civ3::Local<int32_t> offset_x = civ3::Frame(c).arg<int32_t>(5);
-	const civ3::Local<int32_t> offset_y = civ3::Frame(c).local<int32_t>(0x20);
+	const civ3::Local<int32_t> offset_x = civ3::local_view<int32_t>(direction_slot_storage);
+	civ3::storage_t<int32_t> offset_y_storage{};
+	const civ3::Local<int32_t> offset_y = civ3::local_view<int32_t>(offset_y_storage);
 	if (u.group_move() && direct_at<escorters_any>(c, depth, u.escorters())) return;
 	const Map map = the_map(c);
 	direct_at<map::neighbor_offset>(c, depth, direction, offset_x.ptr(), offset_y.ptr());
@@ -345,7 +344,7 @@ void animator_end_moves(rc::Cpu& c, Animator self) {
 			if (!army || !army.unknown_24d()) {
 				civ3::direct_at<civ3::engine::animation_arrive>(c, depth,
 					a.summary());
-				platform::process::debug_output(c, civ3::to_platform(::source_literals::str_draw_focus_lost.ptr()));
+				platform::process::debug_output(c, civ3::host_text(c, ::source_literals::str_draw_focus_lost.ptr()));
 			}
 		}
 	}
@@ -386,19 +385,15 @@ void animator_run(rc::Cpu& c, Animator self) { run_frame(c, 0, self); }
 // runtime's 64-bit multiplication and signed division, __allmul and
 // __alldiv), is `ms` or more. At least one frame, whatever `ms`.
 void animator_wait(rc::Cpu& c, Animator self, int32_t ms, uint8_t pump) {
-	// The counts at the start and at each frame, where the original's frame
-	// has them, as their addresses are passed on.
 	constexpr uint32_t depth = 0x10;
-	const civ3::Local<int64_t> start = civ3::Frame(c).local<int64_t>(8);
-	const civ3::Local<int64_t> now = civ3::Frame(c).local<int64_t>(0x10);
-	platform_at<platform::timer::counter>(c, depth, start.ptr());
+	const int64_t start = platform::timer::counter(c);
 
 	// The frames' count wraps as the original's `inc`, past any wait's.
 	for (uint32_t frames = 0;; ++frames) {
 		run_frame(c, depth, self);
 		if ((pump || units::multiplayer(c, depth)) && static_cast<int32_t>(frames) % 10 == 0) take_input(c, depth);
-		platform_at<platform::timer::counter>(c, depth, now.ptr());
-		const uint64_t ticks = static_cast<uint64_t>(now.get()) - static_cast<uint64_t>(start.get());
+		const int64_t now = platform::timer::counter(c);
+		const uint64_t ticks = static_cast<uint64_t>(now) - static_cast<uint64_t>(start);
 		if (units::alldiv(c, static_cast<int64_t>(ticks * 1000u), self.frequency().get()) >= ms) return;
 	}
 }

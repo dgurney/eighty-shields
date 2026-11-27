@@ -46,19 +46,22 @@ uint32_t menu_bar_choose(rc::Cpu& c, MenuBar self, int32_t id) {
 	const WindowEventHook hook = *parent.event_hooks()[menu_sound_hook];
 	if (!hook) return result;
 	hook.notify(c);
-	return previous_result(c);
+	return 0u;
 }
 
 // Another title under the pointer closes the open menu and opens the new
 // one a space's width left of its title. The same point again does nothing.
 void menu_bar_hover(rc::Cpu& c, MenuBar self, int32_t x, int32_t y) {
+	int32_t x_slot_storage = x;
+	int32_t y_slot_storage = y;
 	if (self.open_menu() == -1 || (last_x(c) == x && last_y(c) == y)) return;
 	last_y(c) = y;
 	last_x(c) = x;
 	// The title's id occupies the original push-ecx slot; all calls go below it.
 	constexpr uint32_t depth = 4;
-	const Frame frame(c);
-	const Local<uint32_t> id = frame.local<uint32_t>(depth);
+
+	civ3::storage_t<uint32_t> id_storage{};
+	const Local<uint32_t> id = civ3::local_view<uint32_t>(id_storage);
 	const RegionMap titles = self.titles();
 	if (direct_at<region_map_at>(c, depth, titles, x, y, id.ptr(), gaddr<uint32_t>(nullptr)) == -1) return;
 	const int32_t open = self.open_menu(), title = static_cast<int32_t>(id.get());
@@ -74,7 +77,7 @@ void menu_bar_hover(rc::Cpu& c, MenuBar self, int32_t x, int32_t y) {
 	form.window().refresh_at(c, depth);
 
 	// The original reuses the x and y argument slots to convert coordinates.
-	const Local<int32_t> px = frame.arg<int32_t>(0), py = frame.arg<int32_t>(1);
+	const Local<int32_t> px = civ3::local_view<int32_t>(x_slot_storage), py = civ3::local_view<int32_t>(y_slot_storage);
 	px.set(static_cast<int32_t>(left));
 	py.set(static_cast<int32_t>(height));
 	form.window().menu_to_screen_at(c, depth, px.ptr(), py.ptr());

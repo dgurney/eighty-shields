@@ -12,7 +12,7 @@
 #include "civ3/engine/native/fonts.h"
 #include "civ3/engine/native/window_tooltip.h"
 #include "civ3/source_literals.h"
-#include "platform/guest_rect.h"
+#include "civ3/engine/rectangle.h"
 #include <algorithm>
 #include <cstring>
 
@@ -106,17 +106,18 @@ void window_present_rectangle(rc::Cpu& c, UiRect rect) {
 // background and joined to the area to present; presented now (with no
 // cursor drawn) where `present` asks for it.
 void window_cursor_erase(rc::Cpu& c, uint32_t present) {
+	civ3::storage_t<UiRect> rect_value{};
 	if (!cursor_sprite(c)) return;
 	const int32_t x = cursor_x(c), y = cursor_y(c);
 	const uint32_t w = cursor_width(c), h = cursor_height(c);
 	direct<surface_copy_area>(c, pending_surface(c), screen_surface(c), 0, 0, u(x), u(y), w, h);
-	const UiRect rect = Frame(c).local<UiRect>(16);
+	const UiRect rect = civ3::local_view<UiRect>(rect_value);
 	rect.left() = x;
 	rect.top() = y;
 	rect.right() = static_cast<int32_t>(u(x) + w);
 	rect.bottom() = static_cast<int32_t>(u(y) + h);
 	const UiRect dirty = cursor_dirty(c);
-	civ3::platform_at<platform::rect::unite>(c, 16, civ3::to_platform(dirty), civ3::to_platform(dirty), civ3::to_platform(rect));
+	platform::rect::unite(civ3::rect_storage(c, dirty), civ3::rect_storage(c, dirty), civ3::rect_storage(c, rect));
 	if (!present) return;
 	const Sprite cursor = *cursor_sprite(c);
 	cursor_sprite(c) = nullptr;
@@ -170,7 +171,7 @@ uint32_t tooltip_hide(rc::Cpu& c) {
 	const UiRect box = tooltip_box(c);
 	direct<windows_redraw>(c, box, Window(c, 0));
 	direct<window_present_rectangle>(c, box);
-	return previous_result(c);
+	return 0u;
 }
 
 } // namespace civ3::engine

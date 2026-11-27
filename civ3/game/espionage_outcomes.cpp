@@ -98,7 +98,7 @@ CIV3_GLOBAL(technology_target_city, advisor_city, gaddr<City>);
 
 constexpr uint32_t none = 0xFFFFFFFFu;
 // The embassy's game popup on the stack below the entry esp.
-constexpr uint32_t popup_at = 0x26c0;
+
 // The embassy picture's kind for popup_picture_set.
 constexpr uint32_t embassy_picture_kind = 2;
 // The draws: of 100 against the chance, and the second's thresholds.
@@ -241,12 +241,14 @@ namespace civ3::players {
 // without q's capital. The offsets of neighbor_offset are its argument's
 // slot (q, read by then) and a local, and the original inlines the wrap.
 bool establish_embassy(rc::Cpu& c, Player p, int32_t q) {
+	civ3::storage_t<int32_t> result_storage{};
+	int32_t q_slot_storage = q;
 	constexpr uint32_t depth = 0x14;
 	p.embassy()[u32(q)] = 1;
 	const City capital = city_at(c, civ3::player(c, q).capital());
 	if (!capital) return false;
 	const Map map = the_map(c);
-	reveal_around(c, depth, p, capital.x(), capital.y(), civ3::Frame(c).arg<int32_t>(0).ptr(), civ3::Frame(c).local<int32_t>(4).ptr(),
+	reveal_around(c, depth, p, capital.x(), capital.y(), civ3::local_view<int32_t>(q_slot_storage).ptr(), civ3::local_view<int32_t>(result_storage).ptr(),
 	              [&](int32_t x, int32_t y) {
 		              const uint32_t wraps = map.wrap_flags();
 		              if (wraps & Map::wraps_x) x = x < 0 ? plus(x, map.width()) : x >= map.width() ? x - map.width() : x;
@@ -281,7 +283,8 @@ void establish_embassy(rc::Cpu& c, Espionage e) {
 	direct_at<players::establish_embassy>(c, depth, player_at(c, e.owner()), int32_t{city.owner()});
 	direct_at<players::establish_embassy>(c, depth, player_at(c, city.owner()), e.owner());
 	if (e.owner() == screen_player(c)) {
-		const GamePopup game_popup = Frame(c).local<GamePopup>(popup_at);
+		civ3::storage_t<GamePopup> game_popup_storage{};
+		const GamePopup game_popup = civ3::local_view<GamePopup>(game_popup_storage);
 		const Popup popup = game_popup.popup();
 		civ3::ui::construct_game_popup(c, depth, game_popup);
 		text(c, depth, 0, government_title(c, depth, e.owner()));
@@ -311,13 +314,15 @@ void establish_embassy(rc::Cpu& c, Espionage e) {
 // The 21 tiles around the city revealed to the spy; its person sees the
 // city. A failure is silent.
 void investigate_city(rc::Cpu& c, Espionage e) {
+	civ3::storage_t<int32_t> result_storage{};
+	civ3::storage_t<int32_t> result_value{};
 	constexpr uint32_t depth = 0x18, loop_depth = 0x1c;
 	const Popup popup = Popup(c, direct_at<ui::get_popup_form>(c, depth));
 	const City city = city_at(c, e.city());
 	if (!city || draw(c, depth, percent) >= e.chance()) return;
 	const Map map = the_map(c);
-	reveal_around(c, loop_depth, player_at(c, e.owner()), city.x(), city.y(), civ3::Frame(c).local<int32_t>(0xc).ptr(),
-	              civ3::Frame(c).local<int32_t>(8).ptr(), [&](int32_t x, int32_t y) {
+	reveal_around(c, loop_depth, player_at(c, e.owner()), city.x(), city.y(), civ3::local_view<int32_t>(result_storage).ptr(),
+	              civ3::local_view<int32_t>(result_value).ptr(), [&](int32_t x, int32_t y) {
 		              const int32_t nx = direct_at<map::wrap_x>(c, loop_depth, map, x);
 		              return std::pair{nx, direct_at<map::wrap_y>(c, loop_depth, map, y)};
 	              });
@@ -473,7 +478,8 @@ void steal_plans(rc::Cpu& c, Espionage e) {
 		if (e.owner() == screen_player(c)) {
 			civ3::temp_str(c).bytes()[0] = 0;
 			// The pronoun's buffer is the original's local, 0x18 below the entry esp.
-			const Text<0x18> pronoun = Frame(c).local<char[0x18]>(0x18);
+			civ3::storage_t<char[0x18]> pronoun_storage{};
+			const Text<0x18> pronoun = civ3::local_view<char[0x18]>(pronoun_storage);
 			// The original passes eax, which leader_pronoun leaves as the buffer
 			// (text_change_case's result, the text it is given).
 			text(c, inner, 3, (civ3::direct_at<civ3::players::leader_pronoun>(c, inner,

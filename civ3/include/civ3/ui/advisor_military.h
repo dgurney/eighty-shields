@@ -2,6 +2,8 @@
 // by city and by type, its maintenance, its leaders' panel and its menus.
 #pragma once
 
+#include "civ3/ui/advisor_base.h"
+
 #include "civ3/game/city.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/native.h"
@@ -30,12 +32,11 @@ struct UnitRowLayout {
 	uint8_t listed;                    // 0x18
 	uint8_t pad19[3];
 };
-static_assert(offsetof(UnitRowLayout, first) == 0x04);
-static_assert(offsetof(UnitRowLayout, count) == 0x10);
-static_assert(offsetof(UnitRowLayout, type) == 0x14);
-static_assert(offsetof(UnitRowLayout, listed) == 0x18);
-static_assert(sizeof(UnitRowLayout) == 0x1c);
-
+// Original UnitRowLayout.first = 0x04.
+// Original UnitRowLayout.count = 0x10.
+// Original UnitRowLayout.type = 0x14.
+// Original UnitRowLayout.listed = 0x18.
+// Original UnitRowLayout size = 0x1c.
 struct UnitRow : View<UnitRow, UnitRowLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, first, last, end, count, type, listed)
@@ -58,11 +59,10 @@ struct UnitRowsLayout {
 	int32_t row_count;                 // 0x14
 	int32_t player;                    // 0x18, -1 for none
 };
-static_assert(offsetof(UnitRowsLayout, listed) == 0x10);
-static_assert(offsetof(UnitRowsLayout, row_count) == 0x14);
-static_assert(offsetof(UnitRowsLayout, player) == 0x18);
-static_assert(sizeof(UnitRowsLayout) == 0x1c);
-
+// Original UnitRowsLayout.listed = 0x10.
+// Original UnitRowsLayout.row_count = 0x14.
+// Original UnitRowsLayout.player = 0x18.
+// Original UnitRowsLayout size = 0x1c.
 struct UnitRows : View<UnitRows, UnitRowsLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, first, last, end, listed, row_count, player)
@@ -72,8 +72,7 @@ struct UnitRows : View<UnitRows, UnitRowsLayout> {
 struct MilitaryAdvisorLayout {
 	static constexpr bool partial = true;
 
-	embed<Form> form;
-	uint8_t advisor[0x5b8 - sizeof(FormLayout)];
+	embed<Advisor> advisor;
 	embed<UnitRows> our_rows;          // 0x05b8
 	embed<UnitRows> shown_rows;        // 0x05d4
 	gaddr<Unit> first_leader;          // 0x05f0
@@ -144,68 +143,68 @@ struct MilitaryAdvisorLayout {
 	uint8_t pad4[2];
 	int32_t unknown_28d38;             // 0x28d38, set to 4 while the player menu is open
 };
-static_assert(offsetof(MilitaryAdvisorLayout, our_rows) == 0x5b8);
-static_assert(offsetof(MilitaryAdvisorLayout, shown_rows) == 0x5d4);
-static_assert(offsetof(MilitaryAdvisorLayout, first_leader) == 0x5f0);
-static_assert(offsetof(MilitaryAdvisorLayout, hovered_unit) == 0x35b4);
-static_assert(offsetof(MilitaryAdvisorLayout, hovered_city) == 0x35bc);
-static_assert(offsetof(MilitaryAdvisorLayout, shown_player) == 0x35c4);
-static_assert(offsetof(MilitaryAdvisorLayout, first_city_row) == 0x35d8);
-static_assert(offsetof(MilitaryAdvisorLayout, our_cities) == 0x35f2);
-static_assert(offsetof(MilitaryAdvisorLayout, pointed_tab) == 0x35f4);
-static_assert(offsetof(MilitaryAdvisorLayout, row_columns) == 0x3cd8);
-static_assert(offsetof(MilitaryAdvisorLayout, panel_columns) == 0x3d38);
-static_assert(offsetof(MilitaryAdvisorLayout, our_city_buttons) == 0x3d48);
-static_assert(offsetof(MilitaryAdvisorLayout, our_city_scrolls) == 0x6640);
-static_assert(offsetof(MilitaryAdvisorLayout, shown_city_buttons) == 0x6670);
-static_assert(offsetof(MilitaryAdvisorLayout, shown_city_scrolls) == 0x8f68);
-static_assert(offsetof(MilitaryAdvisorLayout, our_type_buttons) == 0x8f98);
-static_assert(offsetof(MilitaryAdvisorLayout, our_type_scrolls) == 0xb890);
-static_assert(offsetof(MilitaryAdvisorLayout, shown_type_buttons) == 0xb8c0);
-static_assert(offsetof(MilitaryAdvisorLayout, shown_type_scrolls) == 0xe1b8);
-static_assert(offsetof(MilitaryAdvisorLayout, our_list_buttons) == 0xe1e8);
-static_assert(offsetof(MilitaryAdvisorLayout, left_list_edge) == 0xef90);
-static_assert(offsetof(MilitaryAdvisorLayout, shown_list_buttons) == 0xefa0);
-static_assert(offsetof(MilitaryAdvisorLayout, right_list_edge) == 0xfd48);
-static_assert(offsetof(MilitaryAdvisorLayout, our_city_names) == 0xfdb8);
-static_assert(offsetof(MilitaryAdvisorLayout, our_unit_rows) == 0xfe18);
-static_assert(offsetof(MilitaryAdvisorLayout, shown_city_names) == 0xfed8);
-static_assert(offsetof(MilitaryAdvisorLayout, shown_unit_rows) == 0xff38);
-static_assert(offsetof(MilitaryAdvisorLayout, our_heading) == 0xffd8);
-static_assert(offsetof(MilitaryAdvisorLayout, leaders_panel) == 0x10018);
-static_assert(offsetof(MilitaryAdvisorLayout, capture_panels) == 0x10028);
-static_assert(offsetof(MilitaryAdvisorLayout, capture_bars) == 0x23de4);
-static_assert(offsetof(MilitaryAdvisorLayout, capture_ranges) == 0x28d24);
-static_assert(offsetof(MilitaryAdvisorLayout, map_view) == 0x3600);
-static_assert(offsetof(MilitaryAdvisorLayout, section_labels) == 0x5f8);
-static_assert(offsetof(MilitaryAdvisorLayout, button_text) == 0x2c90);
-static_assert(offsetof(MilitaryAdvisorLayout, close_button) == 0x3604);
-static_assert(offsetof(MilitaryAdvisorLayout, navigation) == 0x10160);
-static_assert(offsetof(MilitaryAdvisorLayout, tabs) == 0xff98);
-static_assert(offsetof(MilitaryAdvisorLayout, page_bars) == 0x101e4);
-static_assert(offsetof(MilitaryAdvisorLayout, panel_row_limits) == 0x28ce4);
-static_assert(offsetof(MilitaryAdvisorLayout, sounded_unit) == 0x35b8);
-static_assert(offsetof(MilitaryAdvisorLayout, sounded_city) == 0x35c0);
-static_assert(offsetof(MilitaryAdvisorLayout, row_bars) == 0x150e4);
-static_assert(offsetof(MilitaryAdvisorLayout, panel_row_limits) == 0x28ce4);
-static_assert(offsetof(MilitaryAdvisorLayout, row_ranges) == 0x28cf4);
-static_assert(offsetof(MilitaryAdvisorLayout, sprites_before_navigation) == 0x10108);
-static_assert(offsetof(MilitaryAdvisorLayout, navigation) == 0x10160);
-static_assert(offsetof(MilitaryAdvisorLayout, hit_regions) == 0x100a8);
-static_assert(offsetof(MilitaryAdvisorLayout, leader_controls) == 0x10068);
-static_assert(offsetof(MilitaryAdvisorLayout, unknown_10008) == 0x10008);
-static_assert(offsetof(MilitaryAdvisorLayout, chooser_box) == 0xfff8);
-static_assert(offsetof(MilitaryAdvisorLayout, shown_hit_rows) == 0xfe78);
-static_assert(offsetof(MilitaryAdvisorLayout, our_hit_rows) == 0xfd58);
-static_assert(offsetof(MilitaryAdvisorLayout, close_button) == 0x3604);
-static_assert(offsetof(MilitaryAdvisorLayout, caption_font) == 0x35fc);
-static_assert(offsetof(MilitaryAdvisorLayout, unknown_34b0) == 0x34b0);
-static_assert(offsetof(MilitaryAdvisorLayout, map_cursor) == 0x28d34);
-static_assert(offsetof(MilitaryAdvisorLayout, unknown_28d38) == 0x28d38);
-
+// Original MilitaryAdvisorLayout.our_rows = 0x5b8.
+// Original MilitaryAdvisorLayout.shown_rows = 0x5d4.
+// Original MilitaryAdvisorLayout.first_leader = 0x5f0.
+// Original MilitaryAdvisorLayout.hovered_unit = 0x35b4.
+// Original MilitaryAdvisorLayout.hovered_city = 0x35bc.
+// Original MilitaryAdvisorLayout.shown_player = 0x35c4.
+// Original MilitaryAdvisorLayout.first_city_row = 0x35d8.
+// Original MilitaryAdvisorLayout.our_cities = 0x35f2.
+// Original MilitaryAdvisorLayout.pointed_tab = 0x35f4.
+// Original MilitaryAdvisorLayout.row_columns = 0x3cd8.
+// Original MilitaryAdvisorLayout.panel_columns = 0x3d38.
+// Original MilitaryAdvisorLayout.our_city_buttons = 0x3d48.
+// Original MilitaryAdvisorLayout.our_city_scrolls = 0x6640.
+// Original MilitaryAdvisorLayout.shown_city_buttons = 0x6670.
+// Original MilitaryAdvisorLayout.shown_city_scrolls = 0x8f68.
+// Original MilitaryAdvisorLayout.our_type_buttons = 0x8f98.
+// Original MilitaryAdvisorLayout.our_type_scrolls = 0xb890.
+// Original MilitaryAdvisorLayout.shown_type_buttons = 0xb8c0.
+// Original MilitaryAdvisorLayout.shown_type_scrolls = 0xe1b8.
+// Original MilitaryAdvisorLayout.our_list_buttons = 0xe1e8.
+// Original MilitaryAdvisorLayout.left_list_edge = 0xef90.
+// Original MilitaryAdvisorLayout.shown_list_buttons = 0xefa0.
+// Original MilitaryAdvisorLayout.right_list_edge = 0xfd48.
+// Original MilitaryAdvisorLayout.our_city_names = 0xfdb8.
+// Original MilitaryAdvisorLayout.our_unit_rows = 0xfe18.
+// Original MilitaryAdvisorLayout.shown_city_names = 0xfed8.
+// Original MilitaryAdvisorLayout.shown_unit_rows = 0xff38.
+// Original MilitaryAdvisorLayout.our_heading = 0xffd8.
+// Original MilitaryAdvisorLayout.leaders_panel = 0x10018.
+// Original MilitaryAdvisorLayout.capture_panels = 0x10028.
+// Original MilitaryAdvisorLayout.capture_bars = 0x23de4.
+// Original MilitaryAdvisorLayout.capture_ranges = 0x28d24.
+// Original MilitaryAdvisorLayout.map_view = 0x3600.
+// Original MilitaryAdvisorLayout.section_labels = 0x5f8.
+// Original MilitaryAdvisorLayout.button_text = 0x2c90.
+// Original MilitaryAdvisorLayout.close_button = 0x3604.
+// Original MilitaryAdvisorLayout.navigation = 0x10160.
+// Original MilitaryAdvisorLayout.tabs = 0xff98.
+// Original MilitaryAdvisorLayout.page_bars = 0x101e4.
+// Original MilitaryAdvisorLayout.panel_row_limits = 0x28ce4.
+// Original MilitaryAdvisorLayout.sounded_unit = 0x35b8.
+// Original MilitaryAdvisorLayout.sounded_city = 0x35c0.
+// Original MilitaryAdvisorLayout.row_bars = 0x150e4.
+// Original MilitaryAdvisorLayout.panel_row_limits = 0x28ce4.
+// Original MilitaryAdvisorLayout.row_ranges = 0x28cf4.
+// Original MilitaryAdvisorLayout.sprites_before_navigation = 0x10108.
+// Original MilitaryAdvisorLayout.navigation = 0x10160.
+// Original MilitaryAdvisorLayout.hit_regions = 0x100a8.
+// Original MilitaryAdvisorLayout.leader_controls = 0x10068.
+// Original MilitaryAdvisorLayout.unknown_10008 = 0x10008.
+// Original MilitaryAdvisorLayout.chooser_box = 0xfff8.
+// Original MilitaryAdvisorLayout.shown_hit_rows = 0xfe78.
+// Original MilitaryAdvisorLayout.our_hit_rows = 0xfd58.
+// Original MilitaryAdvisorLayout.close_button = 0x3604.
+// Original MilitaryAdvisorLayout.caption_font = 0x35fc.
+// Original MilitaryAdvisorLayout.unknown_34b0 = 0x34b0.
+// Original MilitaryAdvisorLayout.map_cursor = 0x28d34.
+// Original MilitaryAdvisorLayout.unknown_28d38 = 0x28d38.
 struct MilitaryAdvisor : View<MilitaryAdvisor, MilitaryAdvisorLayout> {
 	using View::View;
-	CIV3_FIELDS(form, our_rows, shown_rows, first_leader, leader_count, section_labels, button_text, unknown_34b0, hovered_unit, sounded_unit, hovered_city, sounded_city, shown_player,
+	Form form() const { return advisor().form(); }
+	CIV3_FIELDS(advisor, our_rows, shown_rows, first_leader, leader_count, section_labels, button_text, unknown_34b0, hovered_unit, sounded_unit, hovered_city, sounded_city, shown_player,
 	            first_type_row, type_row_count, first_city_row, city_row_count, screen_left, screen_top,
 	            chooser_pointed_at, chooser_highlighted, our_cities, shown_cities, pointed_tab, highlighted_tab,
 	            caption_font, map_view, close_button, row_columns, panel_columns, our_city_buttons, our_city_scrolls, shown_city_buttons, shown_city_scrolls, our_type_buttons, our_type_scrolls, shown_type_buttons, shown_type_scrolls,

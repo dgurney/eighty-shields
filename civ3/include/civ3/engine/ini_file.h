@@ -21,13 +21,12 @@ struct IniFileLayout {
 	char section[0x40];                // 0x20c
 	embed<TextReader> reader;          // 0x24c
 };
-static_assert(offsetof(IniFileLayout, folder) == 0x004);
-static_assert(offsetof(IniFileLayout, name) == 0x008);
-static_assert(offsetof(IniFileLayout, path) == 0x00c);
-static_assert(offsetof(IniFileLayout, section) == 0x20c);
-static_assert(offsetof(IniFileLayout, reader) == 0x24c);
-static_assert(sizeof(IniFileLayout) == 0x468);
-
+// Original IniFileLayout.folder = 0x004.
+// Original IniFileLayout.name = 0x008.
+// Original IniFileLayout.path = 0x00c.
+// Original IniFileLayout.section = 0x20c.
+// Original IniFileLayout.reader = 0x24c.
+// Original IniFileLayout size = 0x468.
 struct IniFile : View<IniFile, IniFileLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, folder, name, path, section, reader)

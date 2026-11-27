@@ -146,7 +146,7 @@ CIV3_ADAPTER(biq_unit_construct, civ3::game::biq_unit_construct);
 
 int32_t civ3::biq::city::read(rc::Cpu& c, City r, gaddr<CrtFile> file) {
 	RecordReader in(c, file);
-	in.read_length(Frame(c).arg<uint32_t>(0).ptr());
+	in.read_length();
 	in.group({{r.has_walls().ptr(), 1}, {r.has_palace().ptr(), 1}});
 	in.field(r.name().ptr(), 0x18);
 	if (in.field(r.owner_type().ptr(), 4) && in.left() >= 4) {
@@ -166,7 +166,7 @@ int32_t civ3::biq::city::read(rc::Cpu& c, City r, gaddr<CrtFile> file) {
 
 int32_t civ3::biq::colony::read(rc::Cpu& c, Colony r, gaddr<CrtFile> file) {
 	RecordReader in(c, file);
-	in.read_length(Frame(c).arg<uint32_t>(0).ptr());
+	in.read_length();
 	in.group({{r.owner_type().ptr(), 4}, {r.owner().ptr(), 4}});
 	in.field(r.x().ptr(), 8);
 	if (in.left() >= 4) in.field(r.improvement().ptr(), 4);
@@ -175,7 +175,7 @@ int32_t civ3::biq::colony::read(rc::Cpu& c, Colony r, gaddr<CrtFile> file) {
 
 int32_t civ3::biq::start_location::read(rc::Cpu& c, StartLocation r, gaddr<CrtFile> file) {
 	RecordReader in(c, file);
-	in.read_length(Frame(c).arg<uint32_t>(0).ptr());
+	in.read_length();
 	in.group({{r.owner_type().ptr(), 4}, {r.owner().ptr(), 4}});
 	if (in.left() >= 8) in.field(r.x().ptr(), 8);
 	return in.finish();
@@ -183,7 +183,7 @@ int32_t civ3::biq::start_location::read(rc::Cpu& c, StartLocation r, gaddr<CrtFi
 
 int32_t civ3::biq::unit::read(rc::Cpu& c, Unit r, gaddr<CrtFile> file) {
 	RecordReader in(c, file);
-	in.read_length(Frame(c).arg<uint32_t>(0).ptr());
+	in.read_length();
 	in.field(r.name().ptr(), 0x20);
 	in.group({{r.owner_type().ptr(), 4}, {r.experience().ptr(), 4}, {r.owner().ptr(), 4}, {r.unit_type().ptr(), 4},
 	          {r.ai_strategy().ptr(), 4}});
