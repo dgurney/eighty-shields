@@ -18,7 +18,7 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/files.h"
-#include "civ3/engine/native/text_fields.h"
+#include "civ3/engine/text.h"
 #include "civ3/game/biq/flavor.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/game/labels.h"

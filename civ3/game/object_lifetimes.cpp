@@ -7,13 +7,13 @@
 // ("Hand-written functions" in docs/ARCHITECTURE.md).
 
 #include "civ3/engine/saved_fields.h"
-#include "civ3/game/native/object_lifetimes.h"
-#include "civ3/engine/native/lines.h"
-#include "civ3/engine/native/animation_ends.h"
-#include "civ3/engine/native/sprites.h"
+#include "civ3/game/object_lifetimes.h"
+#include "civ3/engine/drawing.h"
+#include "civ3/engine/animation.h"
+#include "civ3/engine/sprites.h"
 #include "civ3/guest/code.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/engine/native/dataio.h"
+#include "civ3/engine/dataio.h"
 #include "civ3/game/hall_of_fame.h"
 #include "civ3/game/unit.h"
 #include "civ3/guest/override.h"

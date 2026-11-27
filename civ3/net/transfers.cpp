@@ -13,8 +13,8 @@
 // their streams in their frames, as the originals' do (civ3/game/save.cpp).
 
 #include "civ3/guest/bytes.h"
-#include "civ3/engine/native/text_fields.h"
-#include "civ3/ui/native/picker.h"
+#include "civ3/engine/text.h"
+#include "civ3/ui/picker.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/engine/files.h"
 #include "civ3/guest/frame.h"

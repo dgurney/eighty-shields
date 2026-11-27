@@ -1,17 +1,16 @@
-// The game's lists of objects by id: a growable array of slots, each free
-// (on a list of the free ones) or holding an object. The cities, the units
-// and each city's citizens are kept in one; an object's id is its slot. The
-// objects derive from a base with only a vptr, whose address the slot holds:
-// it is at `item_base` in each of them.
 #pragma once
 
 #include "civ3/engine/dataio.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 #include "civ3/guest/virtual.h"
-
 #include <functional>
 
+// The game's lists of objects by id: a growable array of slots, each free
+// (on a list of the free ones) or holding an object. The cities, the units
+// and each city's citizens are kept in one; an object's id is its slot. The
+// objects derive from a base with only a vptr, whose address the slot holds:
+// it is at `item_base` in each of them.
 namespace civ3 {
 struct Unit;
 }
@@ -35,8 +34,6 @@ struct IdSlotLayout {
 	int32_t next_free;                 // 0x0
 	gaddr<IdItem> item;                // 0x4, the object's list-item base, or 0
 };
-// Original IdSlotLayout.item = 0x4.
-// Original IdSlotLayout size = 0x8.
 struct IdSlot : View<IdSlot, IdSlotLayout> {
 	using View::View;
 	CIV3_FIELDS(next_free, item)
@@ -58,12 +55,6 @@ struct IdListLayout {
 	int32_t last;                      // 0x10, the highest slot in use, or -1
 	int32_t capacity;                  // 0x14
 };
-// Original IdListLayout.slots = 0x04.
-// Original IdListLayout.free_head = 0x08.
-// Original IdListLayout.free_count = 0x0c.
-// Original IdListLayout.last = 0x10.
-// Original IdListLayout.capacity = 0x14.
-// Original IdListLayout size = 0x18.
 struct IdList : View<IdList, IdListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, slots, free_head, free_count, last, capacity)
@@ -123,3 +114,8 @@ void put(IdList list, int32_t id, gaddr<void> obj);
 
 } // namespace civ3
 
+namespace civ3::game {
+
+void deferred_deletions_flush();
+
+} // namespace civ3::game

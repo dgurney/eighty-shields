@@ -49,17 +49,6 @@ struct TextFieldLayout {
 	int32_t blink;                     // 0x1970, whether the blinking caret is shown
 	embed<EngineTimer> blink_timer;    // 0x1974, which blinks the caret
 };
-// Original TextFieldLayout.scroll_bar = 0x574.
-// Original TextFieldLayout.text = 0x1934.
-// Original TextFieldLayout.changed = 0x1938.
-// Original TextFieldLayout.length = 0x193c.
-// Original TextFieldLayout.first_shown = 0x1940.
-// Original TextFieldLayout.background = 0x1944.
-// Original TextFieldLayout.padding = 0x195c.
-// Original TextFieldLayout.flags = 0x1964.
-// Original TextFieldLayout.selection = 0x1968.
-// Original TextFieldLayout.caret = 0x196c.
-// Original TextFieldLayout.blink_timer = 0x1974.
 struct TextField : View<TextField, TextFieldLayout> {
 	using View::View;
 	CIV3_FIELDS(form, scroll_bar, text, changed, length, first_shown, background, selected_text, selected_background,

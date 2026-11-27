@@ -3,9 +3,8 @@
 // section's reader.
 
 #include "civ3/guest/code.h"
-#include "civ3/game/biq/native/government.h"
-#include "civ3/crt/runtime.h"
 #include "civ3/game/biq/government.h"
+#include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
 #include "records.h"
 #include "civ3/game/biq/section_readers.h"

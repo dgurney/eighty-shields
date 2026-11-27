@@ -1,26 +1,14 @@
-//! Save round-trip verification (#459): loads every saved game in `saves/` with
-//! one build, saves it again with no turn played, and checks that the resaved
-//! file matches the original everywhere outside the bytes that loading and
-//! saving change by design (and the heap-unset bytes of `save::UNSET` /
-//! `save::NEVER_SET`).
-//!
-//! Needs no recompiler and no second build, so it keeps running after step 5.
+//! Verifies that loading and immediately saving preserves game state (#459).
 
 use crate::play::{self, Job, Options};
 use crate::save::{self, Record};
 use crate::sessions;
 use std::path::{Path, PathBuf};
 
-/// Saves in `saves/` that cannot be loaded unattended, with their reason.
-/// All 64 committed saves currently load and resave unattended (including the
-/// hot-seat save `hotseat_vikings_3400bc.SAV`, whose turn-handoff popup is
-/// dismissed by `sessions::LOAD_HANDED_OVER`), so this list is empty.
+/// Saves that require manual input, with the reason each is skipped.
 pub const SKIPPED: &[(&str, &str)] = &[];
 
-/// The 17-byte empty turn-0 `RPLT` record that `replay::read` (`civ3/game/replay.cpp:335`,
-/// 0x0058b400) prepends on every load via `replay::clear` (0x0058b2e0) ->
-/// `add_first_turn` (`civ3/game/replay.cpp:161`): tag `"RPLT"`, block size 5
-/// (`turn = 0`, `unknown_20 = 1`), and `entry_count = 0`.
+/// On load, replay::read (0x0058b400) clears the replay and inserts an empty turn 0.
 const EMPTY_RPLT: [u8; 17] = [
     b'R', b'P', b'L', b'T',
     0x05, 0x00, 0x00, 0x00,
@@ -28,86 +16,38 @@ const EMPTY_RPLT: [u8; 17] = [
     0x00, 0x00, 0x00, 0x00,
 ];
 
-/// Header GUID byte range (`SaveHeader::guid`, file offsets 0x0e..=0x1d):
-/// `save_game` (`civ3/game/save.cpp:401`, 0x00591bb0) generates a fresh GUID
-/// via `platform::process::make_guid` whenever called without an explicit GUID.
+/// save_game (0x00591bb0) generates a GUID when the caller supplies none.
 const HEADER_GUID: (usize, usize) = (0x0e, 0x1d);
 
-/// Record-local byte ranges (inclusive) that loading and immediately resaving
-/// legitimately rewrites unconditionally, by FOURCC and record data size.
-///
-/// Each entry cites the hand-written code and original `Civ3Conquests.exe`
-/// address that rewrites those exact bytes:
-/// - `GAME` (`0x350`):
-///   - `0x254..=0x257`: `Game::play_time` (`Game+0x270`), incremented by ticks
-///     elapsed since `load_game` (`civ3/game/save.cpp:386,480`, `save_game` 0x00591bb0,
-///     `load_game` 0x005920e0).
-///     (`Game::save_nonce` at `0x00..=0x03` is checked conditionally below with
-///     its `0..1024` range invariant from `civ3/game/save_body.cpp:281`.)
-/// - `CNSL` (`0xe4`):
-///   - `0xb4..=0xc3`: `MainScreen::screen_tile_{left,right,top,bottom}`
-///     (`MainScreen+0x4e70..0x4e7f`) and `0xdc..=0xe3`: `MainScreen::scroll_{x,y}`
-///     (`MainScreen+0x4e98..0x4e9f`), recomputed on load by `main_screen_center_on`
-///     (0x004df9e0) / `main_screen_scroll_to` (0x004df700) from `load_game`
-///     (`civ3/game/save.cpp:482-488`, 0x005920e0).
-/// - `CITY` (`0x88`):
-///   - `0x7c..=0x7f`: `City::resources` (`City+0x9c`), cleared and recomputed on
-///     load by `rebuild_trade_network` (`civ3/game/save_body.cpp:400,419,421`,
-///     0x005d2150) -> `trade_net::recompute_player_connections(..., false, -1)`
-///     (0x0057d980, which ignores enemy units on sea trade routes, unlike
-///     in-turn `recompute_city_connections(..., 1)`) and `trade_net::recompute_resources`
-///     (`civ3/game/trade_net.cpp:522,473`, 0x0057e450).
-/// - `CITY` (`0x10`):
-///   - `0x00..=0x08`: `City::unhappiness[9]` (`City+0xcc..0xd4`), cleared and
-///     recomputed on load by `trade_net::recompute_resources` ->
-///     `cities::recompute_happiness` (`civ3/game/trade_net.cpp:574`,
-///     `civ3/game/city_moods.cpp:78`, `civ3/game/city_yields.cpp:403-410`,
-///     0x004bcff0). `disease_kind` (`0x0c..=0x0f`) stays compared.
-/// - `CITY` (`0x24`):
-///   - `0x00..=0x23`: `City::hud_icons[9]` (`City+0xf4..0x117`, three `(kind, x, y)`
-///     screen-coordinate triples), cleared and rewritten on map redraw after load
-///     by `cities::draw_hud_icon` (`civ3/game/city_queries.cpp:605,630-632`,
-///     0x004b9c60).
+/// Inclusive record offsets that loading or saving recomputes.
 pub const ROUNDTRIP_RANGES: &[save::Unset] = &[
+    // save_game (0x00591bb0) adds time elapsed since load_game (0x005920e0).
     (b"GAME", 0x350, &[(0x254, 0x257)]),
+    // load_game (0x005920e0) recenters the map and recomputes the viewport.
     (b"CNSL", 0xe4, &[(0xb4, 0xc3), (0xdc, 0xe3)]),
+    // rebuild_trade_network (0x005d2150) ignores enemy units on sea trade routes.
     (b"CITY", 0x88, &[(0x7c, 0x7f)]),
+    // The trade rebuild calls recompute_happiness (0x004bcff0).
     (b"CITY", 0x10, &[(0x00, 0x08)]),
+    // The map redraw replaces screen coordinates in draw_hud_icon (0x004b9c60).
     (b"CITY", 0x24, &[(0x00, 0x23)]),
 ];
 
-// Conditional record-local exclusions (checked with stricter invariants than a
-// plain byte mask):
-// - `GAME` (`0x350`) `0x00..=0x03` (`Game::save_nonce`, `Game+0x1c`): drawn from
-//   `rand() % 1024` on every save (`civ3/game/save_body.cpp:281`). Excused only
-//   when the resaved nonce is strictly below 1024 (and original < 1024).
+// serialize_game_data draws a fresh rand() % 1024 nonce on every save.
 const GAME_NONCE_OFFSET: usize = 0x00;
 const GAME_NONCE_BOUND: u32 = 1024;
-// - `GAME` (`0x350`) `0x40..=0x43` (`Game::random`, `Game+0x5c`): reseeded on
-//   load from `platform::timer::milliseconds` ONLY when `!(flags & keep_random_state)`
-//   (`civ3/game/save_body.cpp:404`, 0x00590030; `flags` is at `GAME+0x08`,
-//   `keep_random_state = 1 << 8`). When `keep_random_state` is set, the seed
-//   must match byte-for-byte.
+// The loader (0x00590030) reseeds from the clock unless keep_random_state is set.
 const GAME_FLAGS_OFFSET: usize = 0x08;
 const KEEP_RANDOM_STATE: u32 = 1 << 8;
 const GAME_RANDOM_OFFSET: usize = 0x40;
 const GAME_PLAYER_BITS_OFFSET: usize = 0x4c; // Game+0x68 - 0x1c
 
-// - `TILE` (`0x24`) `0x08..=0x0b` (`Tile::unit`, `Tile+0x0c`): `tile_read`
-//   (`civ3/game/tile.cpp:213`, 0x005d9ba0) resets it to -1, `empty_units`
-//   (`civ3/game/save_body.cpp:258-265`) resets `the_tile_units` free list, and
-//   `place_unit` -> `tile_units::enter` (`civ3/game/save_body.cpp:232`,
-//   `civ3/game/unit.cpp:236`) assigns sequential slots in UNIT record order.
-//   The last unit placed on each tile becomes the head of its chain.
+// tile_read (0x005d9ba0) resets the chain. place_unit rebuilds it in UNIT record order.
 const TILE_UNIT_OFFSET: usize = 0x08;
 const UNIT_X_OFFSET: usize = 0x04;
 const UNIT_Y_OFFSET: usize = 0x08;
 
-// - `UNIT` (`0x1d8`) `0x3c` (`Unit::selected`, `Unit+0x5c`): `serialize_game_data`
-//   (`civ3/game/save_body.cpp:250,405`) and `main_screen_select_unit`
-//   (`civ3/ui/main_screen.cpp:386-387`, 0x004dba70) select at most one active
-//   unit after load. Excused only when every value is boolean (`0` or `1`) and
-//   at most one unit is selected in the resaved file.
+// main_screen_select_unit (0x004dba70) selects at most one unit after load.
 const UNIT_SELECTED_OFFSET: usize = 0x3c;
 
 // CTZN's saved block starts at Citizen::status (city.cpp, city_read).
@@ -116,12 +56,7 @@ const UNIT_SELECTED_OFFSET: usize = 0x3c;
 const CITIZEN_MOOD_OFFSET: usize = 0x108;
 const CITIZEN_WORKER_TYPE_OFFSET: usize = 0x11c;
 
-/// Counts and resource tradability flags needed from the scenario's BIQ data
-/// (embedded in the save's `BIC ` payload, or falling back to
-/// `Conquests/conquests.biq` for standard-rules saves) to walk `LEAD`'s
-/// post-block dynamic arrays (`civ3/game/player.cpp:286-360`, 0x00559040) and
-/// mask only tradable resources recomputed by `trade_net::recompute_resources`
-/// (`civ3/game/trade_net.cpp:504-519`, 0x0057e450).
+/// BIQ counts for walking LEAD arrays (0x00559040) and masking the trade rebuild (0x0057e450).
 #[derive(Clone, Debug)]
 pub struct BiqCounts {
     pub buildings: usize,
@@ -129,9 +64,7 @@ pub struct BiqCounts {
     pub resources: usize,
     pub spaceship_parts: usize,
     pub default_citizen: u32,
-    /// Per-resource tradability (`Resource::luxury` or `Resource::strategic`,
-    /// `civ3/game/biq/resource.cpp:80`). Non-tradable (bonus) resources are not
-    /// touched by `trade_net::recompute_resources` and must survive round trip.
+    /// Luxury and strategic resources are rebuilt by trade_net::recompute_resources (0x0057e450).
     pub tradable: Vec<bool>,
 }
 
@@ -145,8 +78,7 @@ struct PartialBiq {
     tradable: Option<Vec<bool>>,
 }
 
-/// Walks a BIQ stream structurally from its 4-byte `BIC `/`BICX`/`BICQ` magic
-/// through every `<tag><count><len+payload>...` section (`civ3/game/biq/scenario_file.cpp:437-477`).
+/// Walk scenario sections in the size-prefixed format used by scenario_read.
 fn parse_biq_stream(biq: &[u8]) -> Option<PartialBiq> {
     if biq.len() < 4 || !matches!(&biq[..4], b"BIC " | b"BICX" | b"BICQ") {
         return None;
@@ -297,11 +229,7 @@ fn counts_for_save(data: &[u8], recs: &[Record], defaults: &BiqCounts) -> BiqCou
     }
 }
 
-/// Validates and walks an `RPLS` record starting at `at` (`civ3/game/replay.cpp:320-405`):
-/// `"RPLS"` + `u32 turn_count`, followed by `turn_count` `RPLT` records (each `"RPLT"`
-/// + `u32 size` + `size` bytes + `u32 entry_count` + `entry_count` `RPLE` records,
-/// each `"RPLE"` + `u32 size` + `size` bytes + NUL-terminated text). Returns the byte
-/// offset immediately after the last turn if the structure is completely valid.
+/// Return the end of a complete replay record in the format read by replay::read (0x0058b400).
 fn walk_rpls(buf: &[u8], at: usize) -> Option<usize> {
     if at + 8 > buf.len() || &buf[at..at + 4] != b"RPLS" {
         return None;
@@ -387,17 +315,8 @@ fn strip_rpls_prepend(orig: &[u8], resaved: &mut Vec<u8>) -> Result<(), String> 
     Ok(())
 }
 
-/// Locates and clears ONLY the tradable-resource entries of `Player::unknown_1614`
-/// (`0x60 * resources` bytes) and `Player::spare_resources` (`resources` bytes)
-/// for active players (`1..32` in `Game::player_bits`) in each `LEAD` (`0x159c`)
-/// record's post-block arrays (`civ3/game/player.cpp:286-360`, 0x00559040).
-/// Non-tradable (bonus) resources and inactive players are skipped by
-/// `trade_net::recompute_resources` (`civ3/game/trade_net.cpp:504-519`, 0x0057e450)
-/// and therefore stay compared byte-for-byte.
-///
-/// Asserts that walking each `LEAD`'s post-block layout lands directly on its
-/// `CULT` (`0x10`) sub-record so a layout shift fails loudly instead of masking
-/// unrelated bytes.
+/// Mask resources rebuilt by recompute_resources (0x0057e450) for active players.
+/// Check the trailing CULT tag to verify the LEAD layout (0x00559040).
 fn clear_lead_resource_arrays(a: &mut [u8], b: &mut [u8], recs: &[Record], counts: &BiqCounts, player_bits: u32) -> Result<(), String> {
     const LEAD_SIZE: usize = 0x159c;
     const LANDMASS_COUNT_OFF: usize = 0x19c - 0x1c;

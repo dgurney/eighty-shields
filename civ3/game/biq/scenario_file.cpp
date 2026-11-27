@@ -37,7 +37,7 @@
 // The original's debug output of the loader and the sequence is to the empty
 // logger (0x005f9920), which is not called.
 
-#include "civ3/engine/native/snippets.h"
+#include "civ3/engine/snippets.h"
 #include "civ3/guest/frame.h"
 #include "civ3/game/biq/flavor.h"
 #include "civ3/game/scenario_load.h"
@@ -51,7 +51,7 @@
 #include "platform/input.h"
 #include "civ3/crt/format.h"
 #include "civ3/engine/files.h"
-#include "civ3/ui/native/error_message.h"
+#include "civ3/ui/error_message.h"
 #include "civ3/game/biq/scenario_file.h"
 
 #include "version.h"

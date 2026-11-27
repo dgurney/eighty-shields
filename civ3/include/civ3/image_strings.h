@@ -1,5 +1,4 @@
-// Civ3Conquests.exe string addresses and their target strings.
-// source_literals checks the pointer slots and string bytes independently.
+// Civ3Conquests.exe string pointer slots and their initial string literals.
 #pragma once
 
 #include "civ3/guest/override.h"

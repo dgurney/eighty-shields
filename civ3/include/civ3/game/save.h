@@ -81,9 +81,6 @@ struct FileStreamsLayout {
 	gaddr<CrtFile> out;                // 0x4
 	uint32_t crc;                      // 0x8
 };
-// Original FileStreamsLayout.out = 0x4.
-// Original FileStreamsLayout.crc = 0x8.
-// Original FileStreamsLayout size = 0xc.
 struct FileStreams : View<FileStreams, FileStreamsLayout> {
 	using View::View;
 	CIV3_FIELDS(in, out, crc)

@@ -60,6 +60,8 @@ bug.
 
 Add a section with the fields below, and a row in the table. Code comments and `KNOWN`
 reasons cite these sections by title, so a renamed section means updating them too.
+References to the shadow check and its `KNOWN` entries are in the
+`recompiler-final` tag.
 
 - **Where:** the function and its address.
 - **When:** the path that reaches the unset read, with addresses.
@@ -251,13 +253,13 @@ reasons cite these sections by title, so a renamed section means updating them t
 
 ## A path to a goal outside the steps
 
-- **Where:** `trade_net_set_unit_path`, 0x00580540 (civ3/game/path_search.cpp), a search
+- **Where:** `trade_net_set_unit_path`, 0x00580540 (civ3/game/map/path_search.cpp), a search
   other than the roads' (flag 0x4), whose goal's index, `(map_width / 2) * goal_y +
   goal_x / 2`, is outside its steps array.
-- **When:** the group's go-to (`unit_group_turn`, 0x00461c90, civ3/game/unit_orders.cpp's
+- **When:** the group's go-to (`unit_group_turn`, 0x00461c90, civ3/game/unit/unit_orders.cpp's
   `group_turn`) searches again after its leader's step fails. The leader leaves the group
   (`unit_leave_group`), whose `unit_set_state(0)` clears its go-to to (-1, -1)
-  (civ3/game/unit_move.cpp), and the loop's next `go_to_step` searches to it: the index is
+  (civ3/game/unit/unit_move.cpp), and the loop's next `go_to_step` searches to it: the index is
   `-(map_width / 2)`, before the array.
 - **Original:** the search loop's test of the goal's reached flag, the length (`cost >> 16`)
   and the walk back read that many 16-byte records before the steps array, on the heap. The
@@ -610,7 +612,7 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **When:** the city makes shields (its net above 0) and its order's kind is none of nothing (0),
   an improvement (1) and a unit (2): the switch at 0x004b99f7 to 0x004b99ff goes to 0x004b9a6e
   for every other kind. The game's own code sets only those three (`city_set_production`'s
-  callers, civ3/game/city_production.cpp), but a save's city record gives the order in its first
+  callers, civ3/game/city/city_production.cpp), but a save's city record gives the order in its first
   block, which `city_read` (0x004bbed0) reads unchecked.
 - **Original:** takes as the order's cost its local at the entry esp-4 (0x004b9a6e), which only
   the improvement's and the unit's cases write (their owner's byte, 0x004b9a09 and 0x004b9a3d),
@@ -634,7 +636,7 @@ read at 0x004bbed0. The three kinds produced by the game keep their costs.
   the word after the tabs' names (0x0049f9a6 to 0x0049fa8f: the name, a space and the word, or
   with language 4 a space, the word, `:  ` and the name) is longer than 0x103 letters. The
   names are the labels' `#ADVISORS` lines, which `advisors_load_texts` (0x0049cb60,
-  civ3/ui/scenario_art.cpp) copies with `lstrcpynA` into buffers of 0x104 bytes: up to 0x103
+  civ3/ui/art/scenario_art.cpp) copies with `lstrcpynA` into buffers of 0x104 bytes: up to 0x103
   letters each, so a title of up to 0x207. The labels' file is the scenario's where it brings
   one (`scenario_resolve`), which nothing else bounds; the install's names are short.
 - **Original:** joins the title with `strcat`s into its local at the entry esp-0x104
@@ -686,7 +688,7 @@ read at 0x004bbed0. The three kinds produced by the game keep their costs.
 ## The message pump's earliest message
 
 - **Where:** jgl.dll's graphsy slot 0x12c, `graphsy_pump_other`, 0x1003d4c0 (the exe's
-  `cursor_update`, civ3/engine/message_pump.cpp).
+  `cursor_update`, civ3/engine/window/message_pump.cpp).
 - **When:** the queue holds no message of up to 0xff, so that the first `PeekMessageA`
   (0x1003d4ef) writes nothing to the first of the slot's three MSGs, and the one found by
   the second or third (0x1003d506, 0x1003d51d) has the time 0xffffffff: the tick count of a
@@ -877,7 +879,7 @@ read at 0x004bbed0. The three kinds produced by the game keep their costs.
   local to 0 (the entry's own, 0x0046c27a; an action 3's, 0x0046c19a and 0x0046c64d), and
   the end's read at 0x20 faults, which ends the game. The rewrite keeps the read
   (civ3/net/battles.cpp). In a game the look-up is of the bomber that the interception's
-  message names (`fighter::air_combat`'s action 6, civ3/game/air_combat.cpp), which the
+  message names (`fighter::air_combat`'s action 6, civ3/game/combat/air_combat.cpp), which the
   handler of kind 0x3b queues (0x0046f8b0's case, 0x00470007). The crash needs that
   bomber gone from the unit list before the entry plays; the interception itself removes
   its loser only as the kind 0x49 message is handled (`receive_intercepted`), after the
@@ -972,8 +974,8 @@ read at 0x004bbed0. The three kinds produced by the game keep their costs.
 
 ## A new city's order
 
-- **Where:** `city_set_up`, 0x004ae2a0 (`civ3/game/city_founding.cpp`), and
-  `city_set_production`, 0x004afab0 (`civ3/game/city_production.cpp`).
+- **Where:** `city_set_up`, 0x004ae2a0 (`civ3/game/city/city_founding.cpp`), and
+  `city_set_production`, 0x004afab0 (`civ3/game/city/city_production.cpp`).
 - **When:** a new city is founded (`player_create_city` -> `city_set_up`). Neither
   `city_base_construct` (0x004ac590), `city_construct` (0x0056bd20) nor `city_set_up`
   writes `City::order.id` (`City+0x4c`); `city_set_up` sets only `City::order.type` to
@@ -1000,8 +1002,8 @@ read at 0x004bbed0. The three kinds produced by the game keep their costs.
 
 ## A new unit's state
 
-- **Where:** `unit_init`, 0x005bb9e0 (`civ3/game/unit_spawn.cpp`), and `unit_set_state`,
-  0x005b3040 (`civ3/game/unit_move.cpp`).
+- **Where:** `unit_init`, 0x005bb9e0 (`civ3/game/unit/unit_spawn.cpp`), and `unit_set_state`,
+  0x005b3040 (`civ3/game/unit/unit_move.cpp`).
 - **When:** a new unit is spawned (`player_spawn_unit` -> `unit_init`). Neither
   `unit_base_construct`, `unit_construct` nor `unit_init` writes `Unit::state`
   (`Unit+0x64`) before `unit_init` calls `unit_set_state(u, 0)` (`no_orders`).

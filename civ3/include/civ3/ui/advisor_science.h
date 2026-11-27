@@ -1,4 +1,4 @@
-// The science advisor's own slots: the pages of other players it turns.
+// Science advisor screen paging slots.
 #pragma once
 
 #include "civ3/guest/native.h"
@@ -7,33 +7,22 @@
 
 namespace civ3 {
 
-// The class, as far as these slots read it, flat from the form: its arrows,
-// their tooltips' texts, and what its reset leaves.
 struct ScienceAdvisorLayout {
 	static constexpr bool partial = true;
 
 	embed<Advisor> advisor;
 	char player_texts[14][0x104];      // 0x05b8
-	char arrow_texts[4][0x104];        // 0x13f0, each arrow's text and tooltip
+	char arrow_texts[4][0x104];        // 0x13f0, text and tooltip per arrow
 	embed<Button> arrows[2];           // 0x1800, next and back
 	gaddr<DrawingFont> font;           // 0x25a8
 	gaddr<DrawingFont> small_font;     // 0x25ac
 	gaddr<DrawingFont> bold_font;      // 0x25b0
 	uint32_t colors[6];                // 0x25b4
-	int32_t arrow_places[4];           // 0x25cc, each arrow's x and y
-	int16_t first;                     // 0x25dc, the first player shown
-	int16_t count;                     // 0x25de, of the players listed
+	int32_t arrow_places[4];           // 0x25cc, x and y per arrow
+	int16_t first;                     // 0x25dc, first visible player
+	int16_t count;                     // 0x25de
 	int32_t players[16];               // 0x25e0, -1 when empty
 };
-// Original ScienceAdvisorLayout.player_texts = 0x05b8.
-// Original ScienceAdvisorLayout.arrows = 0x1800.
-// Original ScienceAdvisorLayout.players = 0x25e0.
-// Original ScienceAdvisorLayout.arrow_texts = 0x13f0.
-// Original ScienceAdvisorLayout.font = 0x25a8.
-// Original ScienceAdvisorLayout.colors = 0x25b4.
-// Original ScienceAdvisorLayout.arrow_places = 0x25cc.
-// Original ScienceAdvisorLayout.first = 0x25dc.
-// Original ScienceAdvisorLayout.count = 0x25de.
 struct ScienceAdvisor : View<ScienceAdvisor, ScienceAdvisorLayout> {
 	using View::View;
 	Form form() const { return advisor().form(); }
@@ -46,28 +35,14 @@ struct ScienceAdvisor : View<ScienceAdvisor, ScienceAdvisorLayout> {
 
 namespace ui {
 
-// A click on it (slot 0x74), the base class's.
 void science_advisor_click(Advisor self, int32_t x, int32_t y);
-
-// A key (slot 0x8c): the arrow keys and the keypad's turn the page where its
-// arrow shows. Whether it was one of them.
 int32_t science_advisor_key(ScienceAdvisor self, int32_t character, int32_t key);
-
-// An arrow clicked (slot 0xd4): 0 the next page, 1 the one before.
 void science_advisor_button(ScienceAdvisor self, int32_t id);
-
-// Made anew (slot 0x184): the fade cleared, its fonts and colours, and its
-// arrows made.
 void science_advisor_reset(ScienceAdvisor self);
-
-// Its constructor and destructor.
 ScienceAdvisor science_advisor_construct(ScienceAdvisor self);
 void science_advisor_destruct(ScienceAdvisor self);
-// The deleting destructor (slot 0) and its thunk for the form's surface.
 ScienceAdvisor science_advisor_delete(ScienceAdvisor self, uint32_t flags);
 ScienceAdvisor science_advisor_surface_delete(Surface surface, uint32_t flags);
-
-// Drawn (slot 0x58): the form cleared, the columns' lines, and the word box.
 void science_advisor_draw(ScienceAdvisor self);
 
 } // namespace ui

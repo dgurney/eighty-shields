@@ -22,12 +22,6 @@ struct CivilopediaSectionLayout {
 	int32_t chosen;                    // 0x134, the entry chosen in its list, which choosing again opens, or -1
 	embed<TaggedListBox> list;         // 0x138
 };
-// Original CivilopediaSectionLayout.kinds = 0x12c.
-// Original CivilopediaSectionLayout.page = 0x130.
-// Original CivilopediaSectionLayout.listed = 0x132.
-// Original CivilopediaSectionLayout.chosen = 0x134.
-// Original CivilopediaSectionLayout.list = 0x138.
-// Original CivilopediaSectionLayout size = 0x820.
 struct CivilopediaSection : View<CivilopediaSection, CivilopediaSectionLayout> {
 	using View::View;
 	CIV3_FIELDS(entry, kinds, page, paged, listed, chosen, list)

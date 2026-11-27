@@ -1,6 +1,3 @@
-// The palace's view (the global palace_view, civ3/include/civ3/game/palace.h's
-// PalaceView): the screen on which a player builds a level of its palace, a
-// part of one of five styles at a place of the picture (civ3/ui/palace_view.cpp).
 #pragma once
 
 #include "civ3/net/message.h"
@@ -9,6 +6,9 @@
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 
+// The palace's view (the global palace_view, civ3/include/civ3/game/palace.h's
+// PalaceView): the screen on which a player builds a level of its palace, a
+// part of one of five styles at a place of the picture (civ3/ui/palace_view.cpp).
 namespace civ3 {
 
 // The network's message of a player's palace (mp_send_palace's, of kind
@@ -105,3 +105,13 @@ void reset(Palace self);
 
 } // namespace civ3::palaces
 
+namespace civ3::ui {
+
+PalaceView palace_view_delete(PalaceView self, uint32_t flags);
+PalaceView palace_view_delete_from_surface(Surface surface, uint32_t flags);
+
+civ3::PalaceView palace_view_construct(civ3::PalaceView self);
+uint32_t palace_view_destruct(civ3::PalaceView self);
+uint32_t palace_view_destroy();
+
+} // namespace civ3::ui

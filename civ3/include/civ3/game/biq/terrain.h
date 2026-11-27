@@ -1,13 +1,13 @@
-// The scenario's terrains, its TERR section: always 14 records, by the
-// terrain types of the tiles (Tile's desert to ocean), whose fields are the
-// file's from the record's length on. The readers, the write and the
-// constructor are in civ3/game/biq/terrain.cpp.
 #pragma once
 
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 
+// The scenario's terrains, its TERR section: always 14 records, by the
+// terrain types of the tiles (Tile's desert to ocean), whose fields are the
+// file's from the record's length on. The readers, the write and the
+// constructor are in civ3/game/biq/terrain.cpp.
 namespace civ3::biq {
 
 // A terrain. The tiles read their yields, bonuses and movement cost of it,
@@ -53,41 +53,6 @@ struct TerrainLayout {
 	uint32_t flags;                    // 0xe8, by Terrain::Flags
 	int32_t disease_strength;          // 0xec
 };
-// Original TerrainLayout.unread = 0x04.
-// Original TerrainLayout.resource_bits = 0x08.
-// Original TerrainLayout.name = 0x0c.
-// Original TerrainLayout.civilopedia_entry = 0x2c.
-// Original TerrainLayout.irrigation_bonus = 0x4c.
-// Original TerrainLayout.mining_bonus = 0x50.
-// Original TerrainLayout.road_bonus = 0x54.
-// Original TerrainLayout.defence_bonus = 0x58.
-// Original TerrainLayout.movement_cost = 0x5c.
-// Original TerrainLayout.resource_count = 0x60.
-// Original TerrainLayout.food = 0x64.
-// Original TerrainLayout.shields = 0x68.
-// Original TerrainLayout.commerce = 0x6c.
-// Original TerrainLayout.worker_job = 0x70.
-// Original TerrainLayout.pollution_effect = 0x74.
-// Original TerrainLayout.allow_cities = 0x78.
-// Original TerrainLayout.impassable = 0x7a.
-// Original TerrainLayout.impassable_by_wheeled = 0x7b.
-// Original TerrainLayout.allow_airfields = 0x7c.
-// Original TerrainLayout.allow_radar_towers = 0x7f.
-// Original TerrainLayout.unknown_80 = 0x80.
-// Original TerrainLayout.landmark_enabled = 0x84.
-// Original TerrainLayout.landmark_food = 0x88.
-// Original TerrainLayout.landmark_shields = 0x8c.
-// Original TerrainLayout.landmark_commerce = 0x90.
-// Original TerrainLayout.landmark_irrigation_bonus = 0x94.
-// Original TerrainLayout.landmark_mining_bonus = 0x98.
-// Original TerrainLayout.landmark_road_bonus = 0x9c.
-// Original TerrainLayout.landmark_movement_cost = 0xa0.
-// Original TerrainLayout.landmark_defence_bonus = 0xa4.
-// Original TerrainLayout.landmark_name = 0xa8.
-// Original TerrainLayout.landmark_civilopedia_entry = 0xc8.
-// Original TerrainLayout.flags = 0xe8.
-// Original TerrainLayout.disease_strength = 0xec.
-// Original TerrainLayout size = 0xf0.
 struct Terrain : View<Terrain, TerrainLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("TERR");
@@ -140,3 +105,20 @@ gaddr<const char> landmark_name(Terrain t);
 
 } // namespace civ3::biq
 
+namespace civ3::game {
+
+civ3::biq::Terrain terrain_construct(civ3::biq::Terrain t);
+gaddr<uint8_t> terrain_share_resource_count(civ3::biq::Terrain t, civ3::biq::Terrain other);
+uint32_t terrain_default_landmark(civ3::biq::Terrain t, uint32_t index);
+
+uint32_t terrain_set_resource_count(civ3::biq::Terrain t, int32_t count, uint32_t allocate_flag);
+
+uint32_t terrain_destruct(civ3::biq::Terrain t);
+
+uint32_t terrain_set_causes_disease(civ3::biq::Terrain t, uint32_t enabled);
+
+uint32_t terrain_set_disease_cured(civ3::biq::Terrain t, uint32_t enabled);
+
+uint32_t terrain_set_disease_strength(civ3::biq::Terrain t, uint32_t strength);
+
+} // namespace civ3::game

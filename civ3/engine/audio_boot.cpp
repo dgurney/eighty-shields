@@ -1,7 +1,6 @@
 // Static sound managers are constructed before main and destroyed by atexit.
 #include "platform/lifetime.h"
-#include "civ3/engine/native/audio_boot.h"
-#include "civ3/engine/native/audio.h"
+#include "civ3/engine/audio.h"
 #include "civ3/guest/code.h"
 #include "civ3/guest/override.h"
 #include "civ3/crt/host.h"

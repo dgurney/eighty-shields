@@ -1,5 +1,4 @@
-// The military advisor's screen (F3): an advisor's form with its unit lists
-// by city and by type, its maintenance, its leaders' panel and its menus.
+// Military advisor screen (F3).
 #pragma once
 
 #include "civ3/ui/advisor_base.h"
@@ -19,24 +18,18 @@ struct Advisor;
 
 namespace civ3::ui {
 
-// A row of the list by type: MSVC 6's vector<int> of its units' ids, then
-// its count of them, its unit type and whether it is listed.
+// Unit type row backed by an MSVC 6 vector<int> of unit ids.
 struct UnitRowLayout {
-	uint8_t allocator;                 // 0x00, an empty class's byte, which nothing reads
+	uint8_t allocator;                 // 0x00
 	uint8_t pad1[3];
 	gaddr<int32_t> first;              // 0x04
 	gaddr<int32_t> last;               // 0x08
 	gaddr<int32_t> end;                // 0x0c
-	int32_t count;                     // 0x10, the ids used of the vector's
+	int32_t count;                     // 0x10
 	int32_t type;                      // 0x14, -1 for none
 	uint8_t listed;                    // 0x18
 	uint8_t pad19[3];
 };
-// Original UnitRowLayout.first = 0x04.
-// Original UnitRowLayout.count = 0x10.
-// Original UnitRowLayout.type = 0x14.
-// Original UnitRowLayout.listed = 0x18.
-// Original UnitRowLayout size = 0x1c.
 struct UnitRow : View<UnitRow, UnitRowLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, first, last, end, count, type, listed)
@@ -45,9 +38,7 @@ struct UnitRow : View<UnitRow, UnitRowLayout> {
 	                          listed_at = offsetof(UnitRowLayout, listed);
 };
 
-// The rows of the list by type (the screen's 0x5b8 for its player's, 0x5d4
-// for the other's): MSVC 6's vector<UnitRow>, then whether they are made,
-// how many are, and the player they list.
+// MSVC 6 vector<UnitRow> plus list state.
 struct UnitRowsLayout {
 	uint8_t allocator;                 // 0x00
 	uint8_t pad1[3];
@@ -59,10 +50,6 @@ struct UnitRowsLayout {
 	int32_t row_count;                 // 0x14
 	int32_t player;                    // 0x18, -1 for none
 };
-// Original UnitRowsLayout.listed = 0x10.
-// Original UnitRowsLayout.row_count = 0x14.
-// Original UnitRowsLayout.player = 0x18.
-// Original UnitRowsLayout size = 0x1c.
 struct UnitRows : View<UnitRows, UnitRowsLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, first, last, end, listed, row_count, player)
@@ -143,64 +130,6 @@ struct MilitaryAdvisorLayout {
 	uint8_t pad4[2];
 	int32_t unknown_28d38;             // 0x28d38, set to 4 while the player menu is open
 };
-// Original MilitaryAdvisorLayout.our_rows = 0x5b8.
-// Original MilitaryAdvisorLayout.shown_rows = 0x5d4.
-// Original MilitaryAdvisorLayout.first_leader = 0x5f0.
-// Original MilitaryAdvisorLayout.hovered_unit = 0x35b4.
-// Original MilitaryAdvisorLayout.hovered_city = 0x35bc.
-// Original MilitaryAdvisorLayout.shown_player = 0x35c4.
-// Original MilitaryAdvisorLayout.first_city_row = 0x35d8.
-// Original MilitaryAdvisorLayout.our_cities = 0x35f2.
-// Original MilitaryAdvisorLayout.pointed_tab = 0x35f4.
-// Original MilitaryAdvisorLayout.row_columns = 0x3cd8.
-// Original MilitaryAdvisorLayout.panel_columns = 0x3d38.
-// Original MilitaryAdvisorLayout.our_city_buttons = 0x3d48.
-// Original MilitaryAdvisorLayout.our_city_scrolls = 0x6640.
-// Original MilitaryAdvisorLayout.shown_city_buttons = 0x6670.
-// Original MilitaryAdvisorLayout.shown_city_scrolls = 0x8f68.
-// Original MilitaryAdvisorLayout.our_type_buttons = 0x8f98.
-// Original MilitaryAdvisorLayout.our_type_scrolls = 0xb890.
-// Original MilitaryAdvisorLayout.shown_type_buttons = 0xb8c0.
-// Original MilitaryAdvisorLayout.shown_type_scrolls = 0xe1b8.
-// Original MilitaryAdvisorLayout.our_list_buttons = 0xe1e8.
-// Original MilitaryAdvisorLayout.left_list_edge = 0xef90.
-// Original MilitaryAdvisorLayout.shown_list_buttons = 0xefa0.
-// Original MilitaryAdvisorLayout.right_list_edge = 0xfd48.
-// Original MilitaryAdvisorLayout.our_city_names = 0xfdb8.
-// Original MilitaryAdvisorLayout.our_unit_rows = 0xfe18.
-// Original MilitaryAdvisorLayout.shown_city_names = 0xfed8.
-// Original MilitaryAdvisorLayout.shown_unit_rows = 0xff38.
-// Original MilitaryAdvisorLayout.our_heading = 0xffd8.
-// Original MilitaryAdvisorLayout.leaders_panel = 0x10018.
-// Original MilitaryAdvisorLayout.capture_panels = 0x10028.
-// Original MilitaryAdvisorLayout.capture_bars = 0x23de4.
-// Original MilitaryAdvisorLayout.capture_ranges = 0x28d24.
-// Original MilitaryAdvisorLayout.map_view = 0x3600.
-// Original MilitaryAdvisorLayout.section_labels = 0x5f8.
-// Original MilitaryAdvisorLayout.button_text = 0x2c90.
-// Original MilitaryAdvisorLayout.close_button = 0x3604.
-// Original MilitaryAdvisorLayout.navigation = 0x10160.
-// Original MilitaryAdvisorLayout.tabs = 0xff98.
-// Original MilitaryAdvisorLayout.page_bars = 0x101e4.
-// Original MilitaryAdvisorLayout.panel_row_limits = 0x28ce4.
-// Original MilitaryAdvisorLayout.sounded_unit = 0x35b8.
-// Original MilitaryAdvisorLayout.sounded_city = 0x35c0.
-// Original MilitaryAdvisorLayout.row_bars = 0x150e4.
-// Original MilitaryAdvisorLayout.panel_row_limits = 0x28ce4.
-// Original MilitaryAdvisorLayout.row_ranges = 0x28cf4.
-// Original MilitaryAdvisorLayout.sprites_before_navigation = 0x10108.
-// Original MilitaryAdvisorLayout.navigation = 0x10160.
-// Original MilitaryAdvisorLayout.hit_regions = 0x100a8.
-// Original MilitaryAdvisorLayout.leader_controls = 0x10068.
-// Original MilitaryAdvisorLayout.unknown_10008 = 0x10008.
-// Original MilitaryAdvisorLayout.chooser_box = 0xfff8.
-// Original MilitaryAdvisorLayout.shown_hit_rows = 0xfe78.
-// Original MilitaryAdvisorLayout.our_hit_rows = 0xfd58.
-// Original MilitaryAdvisorLayout.close_button = 0x3604.
-// Original MilitaryAdvisorLayout.caption_font = 0x35fc.
-// Original MilitaryAdvisorLayout.unknown_34b0 = 0x34b0.
-// Original MilitaryAdvisorLayout.map_cursor = 0x28d34.
-// Original MilitaryAdvisorLayout.unknown_28d38 = 0x28d38.
 struct MilitaryAdvisor : View<MilitaryAdvisor, MilitaryAdvisorLayout> {
 	using View::View;
 	Form form() const { return advisor().form(); }
@@ -217,12 +146,7 @@ struct MilitaryAdvisor : View<MilitaryAdvisor, MilitaryAdvisorLayout> {
 
 CIV3_GLOBAL(the_military_advisor, military_advisor, MilitaryAdvisor);
 
-// The rows' operations, MSVC 6's vector<UnitRow>'s (0x00576db0 to
-// 0x005778e0): a row made and emptied; a row copied into new memory (none
-// at null) and assigned; the table's count, a range of it destroyed, copied
-// into new rows, filled with copies of a row, assigned a row and copied
-// backward; and the table's erase, insert, resize and free. The reset
-// empties it and makes as many rows as the scenario has unit types.
+// MSVC 6 vector<UnitRow> operations (0x00576db0 - 0x005778e0).
 UnitRow unit_row_make(UnitRow self);
 void unit_row_reset(UnitRow self);
 void unit_row_copy(UnitRow to, UnitRow from);
@@ -239,91 +163,42 @@ void unit_rows_resize(UnitRows self, uint32_t n, UnitRow value);
 void unit_rows_free(UnitRows self);
 void unit_rows_reset(UnitRows self);
 
-// The player the screen shows (its 0x35c4), or -1.
 int32_t military_advisor_shown_player(MilitaryAdvisor self);
-
-// The text of a script's snippet made an advisor's word (0x0042b580), but
-// for advisor 6, which has none.
+// 0x0042b580
 void advisor_say_snippet(AdvisorWords self, int32_t advisor, gaddr<const char> snippet);
-
-// Where the screen's panels lie: the six rows of the cities' and of the
-// types' four columns, and their two scroll bars' places.
 void military_advisor_lay_out_rows(MilitaryAdvisor self);
-
-// Whether `unit` is the player's but of another civilization: taken, so
-// that it shows among the captured [guess].
 bool military_unit_captured(MilitaryAdvisor self, int32_t player, Unit unit);
-
-// `text` drawn in `rect` with `font`, unless it is null.
 void military_draw_text_in(Surface surface, DrawingFont font, gaddr<const char> text, Clip rect);
-
-// A table of rows emptied.
 void unit_rows_clear(UnitRows rows);
-
-// Which advisor it is: 2, the military one.
 int32_t military_advisor_kind(MilitaryAdvisor self);
-
-// Whether the screen wants closing when asked [guess].
 bool military_advisor_closing(MilitaryAdvisor self);
-
-// Its constructor: the advisors' base, its tables of rows, as many as the
-// unit types, its buttons, region map, sprites and scroll bars, and its
-// vtables.
 MilitaryAdvisor military_advisor_construct(MilitaryAdvisor self);
 void military_advisor_destruct(MilitaryAdvisor self);
-
-// The destructor that frees it, from the form and from its surface.
 MilitaryAdvisor military_advisor_delete(MilitaryAdvisor self, int32_t flags);
 MilitaryAdvisor military_advisor_surface_delete(Surface surface, int32_t flags);
 
-// The screen's panels: the upkeep's three lines (0x0056e830); the tabs of
-// the two lists, coloured by which is chosen and which the pointer is on
-// (0x0056ec30); the title and the two players' headings, with whether the
-// other is at war (0x0056f0a0); and the leaders' panel, with the first of
-// the player's leaders by its picture and name (0x0056f6b0).
+// 0x0056e830, 0x0056ec30, 0x0056f0a0, 0x0056f6b0
 void military_advisor_draw_maintenance(MilitaryAdvisor self);
 void military_advisor_draw_tabs(MilitaryAdvisor self);
 void military_advisor_draw_titles(MilitaryAdvisor self);
 void military_advisor_draw_leaders(MilitaryAdvisor self);
 
-// A scroll bar's step (0x0056f970): `id` says which list's row or page and
-// which way; the last bar goes on to the window it is in.
+// 0x0056f970
 void military_advisor_scrolled(MilitaryAdvisor self, int32_t id);
-
-// The map at the top of the screen, with lines through the tile (x, y) when
-// it has one (0x00570010).
+// 0x00570010
 void military_advisor_draw_map(Form self, bool redraw, int32_t x, int32_t y);
-
-// A scroll bar's new position (0x005748f0 as it is dragged, 0x00574ae0 as
-// it stops): `id` says which list's page, which panel's row or which panel,
-// and a page's change starts each row's list again.
+// 0x005748f0, 0x00574ae0
 void military_advisor_scroll_tracked(MilitaryAdvisor self, int32_t id, uint32_t position);
 void military_advisor_scroll_set(MilitaryAdvisor self, int32_t id, uint32_t position);
-
-// The bottom panels' headings (0x00574ce0) and their rows (0x00575000): the
-// units the player has taken from other civilizations and lost to them, and
-// the same of the player it shows.
+// 0x00574ce0, 0x00575000
 void military_advisor_draw_panel_headings(MilitaryAdvisor self);
 void military_advisor_draw_taken_units(MilitaryAdvisor self);
-
-// A type's row of the list by type (0x00572fd0): its name, the player's
-// units of it from the row's scroll, and their count. The list by type
-// (0x00572990), made anew from the units when it is not the player's, each
-// type of no family (its record's 0xa0 is -1) that has one of its own.
+// 0x00572fd0, 0x00572990, 0x005741c0
 void military_advisor_draw_type_row(MilitaryAdvisor self, int32_t i, int32_t row_on_page, int32_t player);
 void military_advisor_list_by_type(MilitaryAdvisor self, int32_t player);
-// The four lists' scroll bars (0x005741c0): each shown, with a range past
-// its page's six rows, where the list has rows off its page and its view is
-// the one chosen; else hidden.
 void military_advisor_arrange(MilitaryAdvisor self);
 
-// What is under the pointer (0x005701c0): the unit, else the city, in the
-// out arguments. On the leaders' panel the leader chosen or the player's
-// first; on the bottom panels (0x00575ae0) a unit taken or lost
-// (0x00575ca0, 0x00575e20), of the player and of the one shown, where the
-// player may see them (0x00576610); on a list's row (0x00570680) the unit at
-// its column, or past them the city that builds one, of the city's row
-// (0x00570780) or the type's (0x00570a70).
+// Hit testing (0x005701c0, 0x00575ae0, 0x00575ca0, 0x00575e20, 0x00576610, 0x00570680, 0x00570780, 0x00570a70).
 void military_advisor_hit(MilitaryAdvisor self, int32_t x, int32_t y, gaddr<gaddr<Unit>> out_unit,
                           gaddr<gaddr<City>> out_city);
 void military_advisor_panels_hit(MilitaryAdvisor self, int32_t x, int32_t y, gaddr<gaddr<Unit>> out);
@@ -334,32 +209,21 @@ void military_advisor_row_hit(MilitaryAdvisor self, UiRect rect, int32_t x, int3
 void military_advisor_city_row_hit(MilitaryAdvisor self, int32_t player, int32_t page, int32_t row, int32_t column, gaddr<gaddr<Unit>> out_unit, gaddr<gaddr<City>> out_city);
 void military_advisor_type_row_hit(MilitaryAdvisor self, int32_t player, int32_t page, int32_t row, int32_t column, gaddr<gaddr<Unit>> out_unit, gaddr<gaddr<City>> out_city);
 
-// The pointer's input: its wheel over a list's page, a row or a bottom panel
-// (0x00575fa0); its moving, which lights the tabs and notes what it is on
-// (0x0056fbc0); its right button, which opens the unit's menu or the city's
-// production (0x005710d0); and its left, which chooses a tab or the player
-// shown, or goes to a leader, a unit or a city (0x00571d00).
+// Input handlers (0x00575fa0, 0x0056fbc0, 0x005710d0, 0x00571d00).
 void military_advisor_wheel(MilitaryAdvisor self, int32_t delta, int32_t x, int32_t y);
 void military_advisor_mouse_move(Advisor self, int32_t x, int32_t y);
 void military_advisor_right_click(MilitaryAdvisor self, int32_t x, int32_t y);
 void military_advisor_left_click(MilitaryAdvisor self, int32_t x, int32_t y);
 
-// The menu of the players to show (0x00570e20), and a unit's (0x005711c0):
-// its stats, and to wake and centre on it, fortify, disband, upgrade or read
-// of it, each of which the rules decide; those change the lists, which start
-// anew.
+// Context menus (0x00570e20, 0x005711c0).
 void military_advisor_choose_player(MilitaryAdvisor self);
 void military_advisor_unit_menu(MilitaryAdvisor self, int32_t x, int32_t y, Unit unit);
 
-// The screen's parts made and its state cleared (0x0056da90, its form's slot
-// 0x184).
+// 0x0056da90
 void military_advisor_reset(MilitaryAdvisor self);
-
-// The screen's whole draw (0x005736d0, its form's slot 0x58).
+// 0x005736d0
 void military_advisor_draw(MilitaryAdvisor self);
-
-// A city's row in a list (0x00572340), and the rows of a player's cities
-// from the list's scroll (0x00572190).
+// 0x00572340, 0x00572190
 void military_advisor_draw_city_row(MilitaryAdvisor self, City city, int32_t row, bool, uint32_t unused);
 void military_advisor_draw_cities(MilitaryAdvisor self, int32_t player);
 

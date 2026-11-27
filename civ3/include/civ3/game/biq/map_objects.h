@@ -1,3 +1,9 @@
+#pragma once
+
+#include "civ3/crt/runtime.h"
+#include "civ3/guest/native.h"
+#include "civ3/guest/view.h"
+
 // The scenario's map sections that put things on the map: CITY, CLNY, SLOC
 // and UNIT. Their readers keep what is left of a record's length in a local,
 // so their records start with a field. The arrays are allocated with a count
@@ -5,12 +11,6 @@
 // constructed by reset. Their writes (writer.h) are native, beside the
 // readers; no caller in the game writes these sections: the save's and the
 // network transfer's masks leave them out.
-#pragma once
-
-#include "civ3/crt/runtime.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
-
 namespace civ3::biq {
 
 // A city of the scenario: its buildings are an array of the count's,
@@ -32,20 +32,6 @@ struct CityLayout {
 	int32_t border_level;              // 0x40, 1 from reset
 	int32_t use_auto_name;             // 0x44
 };
-// Original CityLayout.has_palace = 0x01.
-// Original CityLayout.name = 0x02.
-// Original CityLayout.owner_type = 0x1c.
-// Original CityLayout.buildings = 0x20.
-// Original CityLayout.culture = 0x24.
-// Original CityLayout.building_count = 0x28.
-// Original CityLayout.owner = 0x2c.
-// Original CityLayout.size = 0x30.
-// Original CityLayout.x = 0x34.
-// Original CityLayout.y = 0x38.
-// Original CityLayout.city_level = 0x3c.
-// Original CityLayout.border_level = 0x40.
-// Original CityLayout.use_auto_name = 0x44.
-// Original CityLayout size = 0x48.
 struct City : View<City, CityLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("CITY");
@@ -105,16 +91,6 @@ struct UnitLayout {
 	uint8_t pad0[0x78 - 0x75];
 	int32_t use_civ_king;              // 0x78
 };
-// Original UnitLayout.owner_type = 0x20.
-// Original UnitLayout.experience = 0x24.
-// Original UnitLayout.owner = 0x28.
-// Original UnitLayout.unit_type = 0x2c.
-// Original UnitLayout.ai_strategy = 0x30.
-// Original UnitLayout.x = 0x34.
-// Original UnitLayout.y = 0x38.
-// Original UnitLayout.custom_name = 0x3c.
-// Original UnitLayout.use_civ_king = 0x78.
-// Original UnitLayout size = 0x7c.
 struct Unit : View<Unit, UnitLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("UNIT");
@@ -152,3 +128,18 @@ int32_t write(Unit r, gaddr<CrtFile> file);
 
 } // namespace civ3::biq
 
+namespace civ3::game {
+
+uint32_t biq_city_reset(civ3::biq::City r);
+uint32_t biq_city_set_building_count(civ3::biq::City r, uint32_t n);
+civ3::biq::City biq_city_construct(civ3::biq::City r);
+uint32_t biq_colony_reset(civ3::biq::Colony r);
+civ3::biq::Colony biq_colony_construct(civ3::biq::Colony r);
+uint32_t biq_start_location_reset(civ3::biq::StartLocation r);
+civ3::biq::StartLocation biq_start_location_construct(civ3::biq::StartLocation r);
+gaddr<char> biq_unit_reset(civ3::biq::Unit r);
+civ3::biq::Unit biq_unit_construct(civ3::biq::Unit r);
+
+uint32_t biq_city_destruct(civ3::biq::City r);
+
+} // namespace civ3::game

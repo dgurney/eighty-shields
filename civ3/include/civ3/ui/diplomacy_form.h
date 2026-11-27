@@ -26,10 +26,6 @@ struct TradableItemLayout {
 	uint8_t theirs_tradable;           // 0x07
 	uint32_t offered;                  // 0x08, the sides that have it on the table: 1 they, 2 we
 };
-// Original TradableItemLayout.ours = 0x04.
-// Original TradableItemLayout.theirs = 0x06.
-// Original TradableItemLayout.offered = 0x08.
-// Original TradableItemLayout size = 0xc.
 struct TradableItem : View<TradableItem, TradableItemLayout> {
 	using View::View;
 	CIV3_FIELDS(label, ours, ours_tradable, theirs, theirs_tradable, offered)
@@ -153,49 +149,6 @@ struct DiplomacyFormLayout {
 	int32_t hovered_expression;        // 0x206c
 	embed<TextField> chat;             // 0x2070, the network chat
 };
-// Original DiplomacyFormLayout.paths = 0x0574.
-// Original DiplomacyFormLayout.other = 0x0e98.
-// Original DiplomacyFormLayout.drawn = 0x0ea0.
-// Original DiplomacyFormLayout.drawn_advice = 0x0ea5.
-// Original DiplomacyFormLayout.open = 0x0ea7.
-// Original DiplomacyFormLayout.meeting = 0x0ea8.
-// Original DiplomacyFormLayout.outcome = 0x0eac.
-// Original DiplomacyFormLayout.hovered_choice = 0x0eb0.
-// Original DiplomacyFormLayout.first_ours = 0x0ec4.
-// Original DiplomacyFormLayout.first_their_offer = 0x0ecc.
-// Original DiplomacyFormLayout.mode = 0x0ed8.
-// Original DiplomacyFormLayout.fade_time = 0x0edc.
-// Original DiplomacyFormLayout.advice_fades = 0x0ee8.
-// Original DiplomacyFormLayout.their_proposal = 0x0ee9.
-// Original DiplomacyFormLayout.trade_state = 0x0eec.
-// Original DiplomacyFormLayout.leader_time = 0x0ef0.
-// Original DiplomacyFormLayout.advice_stays = 0x0ef4.
-// Original DiplomacyFormLayout.hovered_box = 0x0ef8.
-// Original DiplomacyFormLayout.can_say = 0x0efc.
-// Original DiplomacyFormLayout.expanded = 0x0f03.
-// Original DiplomacyFormLayout.our_open = 0x0f0e.
-// Original DiplomacyFormLayout.their_open = 0x0f19.
-// Original DiplomacyFormLayout.our_counts = 0x0f24.
-// Original DiplomacyFormLayout.their_counts = 0x0f50.
-// Original DiplomacyFormLayout.book_cursor = 0x0f7c.
-// Original DiplomacyFormLayout.their_offers = 0x0f80.
-// Original DiplomacyFormLayout.our_offers = 0x1180.
-// Original DiplomacyFormLayout.our_choices = 0x1380.
-// Original DiplomacyFormLayout.their_message = 0x1390.
-// Original DiplomacyFormLayout.categories = 0x139c.
-// Original DiplomacyFormLayout.items = 0x13a0.
-// Original DiplomacyFormLayout.moods = 0x13cc.
-// Original DiplomacyFormLayout.boxes = 0x13e0.
-// Original DiplomacyFormLayout.talk_art = 0x1440.
-// Original DiplomacyFormLayout.up_arrow = 0x14c4.
-// Original DiplomacyFormLayout.person_art = 0x151c.
-// Original DiplomacyFormLayout.expanded_icons = 0x1548.
-// Original DiplomacyFormLayout.icons = 0x172c.
-// Original DiplomacyFormLayout.advice_box = 0x1910.
-// Original DiplomacyFormLayout.leader_surface = 0x193c.
-// Original DiplomacyFormLayout.leader = 0x1bf4.
-// Original DiplomacyFormLayout.expression = 0x2068.
-// Original DiplomacyFormLayout.chat = 0x2070.
 struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	using View::View;
 

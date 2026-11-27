@@ -1,5 +1,4 @@
-// The class every advisor's screen derives from: a form with the advisor's
-// word box, whose words fade out and give way to the next.
+// Base class for advisor screens, including the fading advisor word box.
 #pragma once
 
 #include "civ3/engine/flc.h"
@@ -9,33 +8,25 @@
 
 namespace civ3 {
 
-// The class's own members, after the form. `fading` is set five seconds
-// after a word is said, and `fade` then rises to 0xff.
 struct AdvisorLayout {
 	static constexpr bool partial = true;
 
 	embed<Form> form;                  // 0x000
-	uint32_t faded_at;                 // 0x574, the time of the fade's last step
-	int32_t fade;                      // 0x578, the words' brightness, by steps of 0x33
-	uint8_t fading;                    // 0x57c
+	uint32_t faded_at;                 // 0x574, timestamp of last fade step
+	int32_t fade;                      // 0x578, text brightness (steps of 0x33, up to 0xff)
+	uint8_t fading;                    // 0x57c, set 5s after speaking
 	uint8_t pad0[0x580 - 0x57d];
 	embed<Sprite> sprite;              // 0x580
-	uint32_t said_at;                  // 0x5ac, the time of its last word
+	uint32_t said_at;                  // 0x5ac, timestamp of last spoken line
 	uint32_t unknown_5b0;              // 0x5b0
-	int32_t mouse_away;                // 0x5b4, 0 with the mouse on the word box, -1 once it left
+	int32_t mouse_away;                // 0x5b4, 0 over word box, -1 after leaving
 };
-// Original AdvisorLayout.faded_at = 0x574.
-// Original AdvisorLayout.fade = 0x578.
-// Original AdvisorLayout.fading = 0x57c.
-// Original AdvisorLayout.sprite = 0x580.
-// Original AdvisorLayout.said_at = 0x5ac.
-// Original AdvisorLayout.mouse_away = 0x5b4.
 struct Advisor : View<Advisor, AdvisorLayout> {
 	using View::View;
 	CIV3_VIRTUAL(free_art, 0x180, void())
 	CIV3_FIELDS(form, faded_at, fade, fading, sprite, said_at, unknown_5b0, mouse_away)
 
-	// The vtable's slot that gives the advisor it is (6 for none).
+	// Vtable slot returning the advisor index (6 for none).
 	static constexpr uint32_t kind_slot = 0x170;
 	CIV3_VIRTUAL(kind, kind_slot, int32_t())
 	CIV3_VIRTUAL(may_close, 0x178, uint8_t())
@@ -49,44 +40,21 @@ struct Advisor : View<Advisor, AdvisorLayout> {
 
 namespace ui {
 
-// An advisor's word (AdvisorWords::words), or none for 6.
 gaddr<char> advisor_word(AdvisorWords self, int32_t advisor);
-
-// A click (slot 0x74): on the word box, the advisor's next word at once.
 void advisor_click(Advisor self, int32_t x, int32_t y);
-
-// The mouse moved (slot 0x6c): the advisors' tabs told, and the sound of its
-// coming onto the word box from outside.
 void advisor_mouse_move(Advisor self, int32_t x, int32_t y);
-
-// The word box drawn (slot 0x58): its sprite, the words at the fade's
-// brightness, and "More".
 void advisor_draw(Advisor self);
-
-// A poll (slot 0x118): the network's, a step of the fade each 50 ms, the
-// next word at its end, and the fade's start five seconds after a word.
 int32_t advisor_poll(Advisor self);
-// The same for the classes whose slot jumps to it.
 int32_t advisor_poll_jump(Advisor self);
-
-// Shown (slot 0x17c): its sound and word where it is an advisor. Whether it is.
 bool advisor_shows_itself(Advisor self);
-
-// Made anew (slot 0x184): the fade and the time of the word cleared.
 void advisor_reset(Advisor self);
-
-// The destructor: the word box's sprite's and the form's.
 void advisor_destruct(Advisor self);
-// The deleting destructor (slot 0), and its thunk for the form's surface.
 Advisor advisor_delete(Advisor self, uint32_t flags);
 Advisor advisor_surface_delete(Surface surface, uint32_t flags);
 
-// Slots that only answer: the advisor's that it may close (0x178), another
-// class's yes, and one that many classes share, no.
 bool advisor_may_close(uint32_t self);
 bool slot_answers_yes(uint32_t self);
 bool slot_answers_no(uint32_t self);
-// The advisor a screen that is none says it is (Advisor::kind_slot).
 int32_t screen_no_advisor(uint32_t self);
 
 } // namespace ui

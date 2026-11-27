@@ -6,11 +6,10 @@
 // The resets clamp constants to the fields' ranges, as the editor's setters
 // do [guess], so the results are constants; they still make the calls.
 
-#include "civ3/game/biq/native/game_rules.h"
+#include "civ3/game/biq/game_rules.h"
 #include "civ3/guest/override.h"
 #include "civ3/game/clamp.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/writer.h"
 #include "civ3/guest/frame.h"

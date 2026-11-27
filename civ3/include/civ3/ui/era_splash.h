@@ -1,7 +1,3 @@
-// The splash of a new era (the global era_splash, a form of its own):
-// the era's pictures fading one into the next, its text, a choice of the
-// science advisor or not, and its OK and close buttons
-// (civ3/ui/era_splash.cpp).
 #pragma once
 
 #include "civ3/guest/native.h"
@@ -9,42 +5,30 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/radio_list.h"
 
+// New-era splash screen fading between era illustrations.
 namespace civ3 {
 
 struct EraSplashLayout {
 	static constexpr bool partial = true;
 
-	embed<Form> form;                  // 0x000, with the era splash's vtables
-	gaddr<Sprite> next_picture;         // 0x574, the next era's sprite, or none
-	gaddr<Sprite> picture;              // 0x578, the era's sprite, or none
-	char text[0x104];                  // 0x57c, its text (the script's TECH_NEW_ERA1 or 2)
-	int32_t era;                       // 0x680, the era shown's index
-	uint32_t last_step;                // 0x684, timeGetTime of the fade's last step
-	uint32_t opened;                   // 0x688, timeGetTime as it opened
-	int32_t faded;                     // 0x68c, 1 once the fade ended, else 0
-	float alpha;                       // 0x690, the era's picture's share, from 1 down
-	embed<RadioList> choices;           // 0x694, whether to open the science advisor
-	embed<Button> ok;                   // 0xd30
-	embed<Button> close;                // 0x1404
+	embed<Form> form;                  // 0x000
+	gaddr<Sprite> next_picture;        // 0x574
+	gaddr<Sprite> picture;             // 0x578
+	char text[0x104];                  // 0x57c
+	int32_t era;                       // 0x680
+	uint32_t last_step;                // 0x684, timeGetTime of last fade step
+	uint32_t opened;                   // 0x688, timeGetTime on open
+	int32_t faded;                     // 0x68c
+	float alpha;                       // 0x690
+	embed<RadioList> choices;          // 0x694
+	embed<Button> ok;                  // 0xd30
+	embed<Button> close;               // 0x1404
 };
-// Original EraSplashLayout.form = 0.
-// Original EraSplashLayout.next_picture = 0x574.
-// Original EraSplashLayout.picture = 0x578.
-// Original EraSplashLayout.text = 0x57c.
-// Original EraSplashLayout.era = 0x680.
-// Original EraSplashLayout.alpha = 0x690.
-// Original EraSplashLayout.choices = 0x694.
-// Original EraSplashLayout.ok = 0xd30.
-// Original EraSplashLayout.close = 0x1404.
 struct EraSplash : View<EraSplash, EraSplashLayout> {
 	using View::View;
 	CIV3_FIELDS(form, next_picture, picture, text, era, last_step, opened, faded, alpha, choices, ok, close)
 
-	// Its surface part, its choices (a radio list: the science advisor, or
-	// not), and its OK and close buttons.
 	static constexpr uint32_t surface_at = offsetof(FormLayout, surface), choices_at = offsetof(Layout, choices), ok_at = offsetof(Layout, ok), close_at = offsetof(Layout, close);
-	// The milliseconds the era's picture shows before it fades, and between
-	// the fade's steps.
 	static constexpr uint32_t hold_ms = 2000, step_ms = 80;
 };
 
@@ -52,18 +36,8 @@ CIV3_GLOBAL(the_era_splash, era_splash, EraSplash);
 
 namespace ui {
 
-// The splash of the era `era` (1 up), for the screen's player
-// (0x00523080): the era's picture (Text\PediaIcons.txt's ERA_SPLASH_ of the
-// era's Civilopedia entry) and the next era's, or the era's again, the
-// script's TECH_NEW_ERA1 or 2 (a draw) with the player's title and era, the
-// choices, the buttons; then the form runs.
+// 0x00523080: show splash for era (1-based).
 void era_splash_show(EraSplash self, int32_t era);
-// Its slots: the drawing (0x58), a key (0x8c: Escape closes it, Return
-// takes the choice), a button (0xd4: OK takes the choice) and the timer
-// (0x118: the fade's step), and the choices' callback, which takes one.
-// Taking the science advisor (choice 0) sets the player's research to its
-// era's free tech and opens the advisor; either way the pictures go and
-// the splash closes.
 void era_splash_draw(EraSplash self);
 uint32_t era_splash_key(EraSplash self, int32_t character, int32_t key);
 void era_splash_command(EraSplash self, int32_t id);
@@ -74,3 +48,12 @@ void era_splash_answer(int32_t choice);
 
 } // namespace civ3
 
+namespace civ3::ui {
+
+civ3::EraSplash era_splash_construct(civ3::EraSplash self);
+uint32_t era_splash_destruct(civ3::EraSplash self);
+
+EraSplash era_splash_delete(EraSplash self, uint32_t flags);
+EraSplash era_splash_delete_from_surface(Surface surface, uint32_t flags);
+
+} // namespace civ3::ui

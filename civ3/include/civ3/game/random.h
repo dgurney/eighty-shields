@@ -1,6 +1,4 @@
-// The game's own random number generator: a class whose state is one dword.
-// The game's instance is Game::random; others live on the stack (terrain
-// art, the map generator).
+// Linear congruential RNG used by gameplay, terrain art, and map generation.
 #pragma once
 
 #include "civ3/guest/native.h"
@@ -9,7 +7,7 @@
 namespace civ3 {
 
 struct RandomLayout {
-	uint32_t state;                    // 0x0, 0 from the constructor
+	uint32_t state;                    // 0x0
 };
 static_assert(offsetof(RandomLayout, state) == 0x0);
 static_assert(sizeof(RandomLayout) == 0x4);
@@ -19,15 +17,13 @@ struct Random : View<Random, RandomLayout> {
 	CIV3_FIELDS(state)
 };
 
-// Its methods (civ3/game/random.cpp), native functions (civ3/guest/native.h).
 namespace random {
 
-// Steps the state: the next fraction, from 0 to 32767 / 32768.
+// Returns the next fraction in [0, 32767/32768].
 double step(Random rng);
-// A number from 0 to limit - 1, of the limit's low word.
+// Returns an integer in [0, (limit & 0xFFFF) - 1], or 0 when masked limit is 0.
 int32_t draw(Random rng, uint32_t limit);
 
 } // namespace random
 
 } // namespace civ3
-

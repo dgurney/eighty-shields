@@ -1,3 +1,13 @@
+#pragma once
+
+#include "civ3/engine/flc.h"
+#include "civ3/engine/pcx.h"
+#include "civ3/game/city.h"
+#include "civ3/game/scenario.h"
+#include "civ3/guest/native.h"
+#include "civ3/ui/controls.h"
+#include "civ3/guest/view.h"
+
 // The City View (the global aerial_view, the window of class 0x00665538): a
 // city drawn from above, which the city screen's button, the tile's menu, the
 // cultural advisor and the domestic advisor open (aerial_view_open). Its art
@@ -13,16 +23,6 @@
 // pictures it takes is its "art", an index of the original game's buildings
 // (Art below, -6 for none), which aerial_view_art_key names by its
 // Civilopedia key.
-#pragma once
-
-#include "civ3/engine/flc.h"
-#include "civ3/engine/pcx.h"
-#include "civ3/game/city.h"
-#include "civ3/game/scenario.h"
-#include "civ3/guest/native.h"
-#include "civ3/ui/controls.h"
-#include "civ3/guest/view.h"
-
 namespace civ3 {
 
 // The view, 0x2954 bytes as far as its code reads it: a form, its close
@@ -117,43 +117,6 @@ struct AerialViewLayout {
 	int32_t terrain;                   // 0x294c, Terrain: the background's
 	int32_t water;                     // 0x2950, Water: the river and the coast
 };
-// Original AerialViewLayout.close_button = 0x574.
-// Original AerialViewLayout.low_towers_drawn = 0xc48.
-// Original AerialViewLayout.near_river = 0xc50.
-// Original AerialViewLayout.hit_map = 0xc54.
-// Original AerialViewLayout.hovered = 0xf0c.
-// Original AerialViewLayout.close_box = 0xf14.
-// Original AerialViewLayout.backgrounds_loaded = 0xf24.
-// Original AerialViewLayout.river_mouth = 0xf30.
-// Original AerialViewLayout.cursor_set = 0xf31.
-// Original AerialViewLayout.background = 0xf34.
-// Original AerialViewLayout.art_taken = 0xf60.
-// Original AerialViewLayout.art_of = 0x1000.
-// Original AerialViewLayout.building_sprites = 0x1278.
-// Original AerialViewLayout.building_shadows = 0x14f0.
-// Original AerialViewLayout.house_sprites = 0x1768.
-// Original AerialViewLayout.house_shadows = 0x1798.
-// Original AerialViewLayout.road_sprites = 0x17c8.
-// Original AerialViewLayout.pieces = 0x1810.
-// Original AerialViewLayout.spare_sprite = 0x184c.
-// Original AerialViewLayout.terrain_sprites = 0x1878.
-// Original AerialViewLayout.low_tower_sprites = 0x1d48.
-// Original AerialViewLayout.high_tower_sprites = 0x1d60.
-// Original AerialViewLayout.low_tower_shadows = 0x1d70.
-// Original AerialViewLayout.high_tower_shadows = 0x1d88.
-// Original AerialViewLayout.plot_sprites = 0x1d98.
-// Original AerialViewLayout.plot_shadows = 0x1db8.
-// Original AerialViewLayout.lot_override = 0x1dd8.
-// Original AerialViewLayout.landmark_twice = 0x214c.
-// Original AerialViewLayout.city = 0x2548.
-// Original AerialViewLayout.era = 0x254c.
-// Original AerialViewLayout.culture = 0x2550.
-// Original AerialViewLayout.layout = 0x2554.
-// Original AerialViewLayout.roads = 0x2558.
-// Original AerialViewLayout.unknown_2948 = 0x2948.
-// Original AerialViewLayout.terrain = 0x294c.
-// Original AerialViewLayout.water = 0x2950.
-// Original AerialViewLayout size = 0x2954.
 struct AerialView : View<AerialView, AerialViewLayout> {
 	using View::View;
 	CIV3_FIELDS(form, close_button, low_towers_drawn, high_towers_drawn, near_river, hit_map, hovered, last_hovered,
@@ -331,3 +294,9 @@ uint8_t aerial_view_lot_drawn(AerialView self, int32_t row, int32_t column, uint
 } // namespace ui
 } // namespace civ3
 
+namespace civ3::ui {
+
+uint32_t aerial_view_static_init();
+void aerial_view_static_destruct();
+
+} // namespace civ3::ui

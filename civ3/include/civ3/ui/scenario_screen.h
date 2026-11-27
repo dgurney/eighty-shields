@@ -1,10 +1,9 @@
-// The scenario screen's own methods (civ3/ui/scenario_screen.cpp).
 #pragma once
 
 #include "civ3/game/scenario_list.h"
-
 #include "civ3/guest/native.h"
 
+// The scenario screen's own methods (civ3/ui/scenario_screen.cpp).
 namespace civ3::ui {
 
 // The atexit end of Conquests!' list of scenarios (0x0059eb50).
@@ -33,3 +32,12 @@ uint32_t scenario_screen_end(civ3::ScenarioScreen self);
 
 } // namespace civ3::ui
 
+namespace civ3::ui {
+
+uint32_t scenario_screen_destruct(civ3::ScenarioScreen self);
+
+ScenarioScreen scenario_screen_delete(ScenarioScreen self, uint32_t flags);
+ScenarioScreen scenario_screen_surface_delete(Surface surface, uint32_t flags);
+ScenarioScreen scenario_screen_construct(ScenarioScreen self, int32_t scenarios);
+
+} // namespace civ3::ui

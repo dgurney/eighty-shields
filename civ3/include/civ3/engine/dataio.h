@@ -1,33 +1,18 @@
-// The serialisation base class: the game calls
-// it DataIO in its error messages. Every object that a saved game or a
-// scenario's record holds derives from it: the game, the scenario, the
-// dates, units and cities. It works on one block of the object's fields at a
-// time, which set_block picks: its vtable writes the block as one record,
-// `fourcc, size, bytes`, and reads it back.
-//
-// The blocks are saved ranges (SavedRange, below): each names the view's
-// fields it starts and ends at, and its bytes are those fields and the ones
-// between them, in the layout's order, with the gaps between fields that the
-// layout leaves as padding. A record holds them as the original's 32-bit
-// layout has them, little-endian, so a saved range is checked at compile
-// time to hold no pointer and no vtable word, whose value would not mean the
-// same in another process: no field typed as a pointer (gaddr) or a vfptr
-// (vptr), none named for a vtable, and none inside a structure in place.
-// RPLE and CNSL have file-specific readers and writers for their address slots.
-//
-// The save schema stores the file offset and width separately from the
-// native offset. A prefix can end partway through a scalar in an older save.
 #pragma once
 
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/virtual.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
-
 #include <algorithm>
 #include <string_view>
 #include <type_traits>
+#include "civ3/guest/native.h"
+#include <optional>
 
+// Serialization base class (DataIO) for save and scenario records (`fourcc, size, bytes`).
+// SavedRange enforces at compile time that serialized blocks contain no pointers or vtables;
+// file offsets and widths are tracked independently from native struct offsets.
 namespace civ3 {
 struct DataIO;
 namespace engine {
@@ -157,13 +142,6 @@ struct DataIOLayout {
 	gaddr<uint8_t> block_begin;        // 0x14, the block's first field
 	gaddr<uint8_t> block_end;          // 0x18, its last field (not past it)
 };
-// Original DataIOLayout.last_error = 0x04.
-// Original DataIOLayout.fourcc = 0x08.
-// Original DataIOLayout.size = 0x0c.
-// Original DataIOLayout.reserved = 0x10.
-// Original DataIOLayout.block_begin = 0x14.
-// Original DataIOLayout.block_end = 0x18.
-// Original DataIOLayout size = 0x1c.
 struct DataIO : View<DataIO, DataIOLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, last_error, fourcc, size, reserved, block_begin, block_end)
@@ -187,9 +165,6 @@ struct DataIO : View<DataIO, DataIOLayout> {
 	// MMIO_TOUPPER, which the FOURCCs are made with.
 	static constexpr uint32_t mmio_toupper = 0x10;
 
-	// set_block(first, last, last_size): the block of the saved range `r` of
-	// `object`, which the DataIO is part of (or the DataIO's call from
-	// `depth` below the caller's entry).
 	template <class V> void set_block(const V& object, const SavedRange<V>& r) const {
 		const Bytes range = civ3::bytes_of(object);
 		engine::dataio_set_block(*this, (range + r.native_first).ptr(), (range + r.native_last).ptr(), r.last_size);
@@ -257,3 +232,19 @@ template <class V> void copy_saved(const V& object, const SavedRange<V>& r, gadd
 }
 
 } // namespace civ3
+
+namespace civ3::engine {
+
+civ3::DataIO dataio_construct(civ3::DataIO io);
+uint32_t dataio_write(civ3::DataIO io, gaddr<void> bytes);
+std::optional<uint32_t> dataio_payload_size(DataIO io, const Bytes& record);
+uint32_t dataio_read(civ3::DataIO io, gaddr<void> bytes);
+
+DataIO dataio_assign(DataIO io, DataIO other);
+void dataio_destruct(DataIO io);
+uint32_t dataio_serialize(DataIO io, bool write, gaddr<void> bytes);
+uint32_t dataio_fail(DataIO io, uint32_t has_code, uint32_t code);
+uint32_t dataio_record_size(DataIO io);
+uint32_t dataio_size(DataIO io);
+
+} // namespace civ3::engine

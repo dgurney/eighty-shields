@@ -1,24 +1,6 @@
-// Compatibility formatting for formats the game does not fix: the battle
-// log's, read from script.txt, which FighterBattle::text (civ3/game/fight.cpp)
-// passes without validating the conversions; the victory status graph's
-// labels (civ3/ui/histograph.cpp); the labels' that the network screens
-// pass (civ3/ui/mp_waiting.cpp, mp_setup_pickers.cpp); the Direct IP log's
-// line, whose player's name and address are its format
-// (civ3/net/connect.cpp); and the debug remarks', which pass their callers'
-// arguments on as a va_list (civ3/game/game_statics.cpp). Their syntax
-// cannot be bounded by the installed files. Native callers with fixed
-// formats use the host library (crt/format.h).
-//
-// The format is MSVC 6's: flags "-+ #0", a width and a precision of digits
-// or '*', the sizes h, l, w, I64 (a lone I is written out as text), and the
-// conversions c C d i o u x X e E f g G n p s S Z, each parsed by the
-// original's table of character classes and states (__lookuptable), so
-// that malformed formats come out as they do in the game. Integer digits
-// come from std::to_chars, with MSVC's precision and padding, and floating
-// point from the host's exact decimal digits, laid out as MSVC 6's
-// conversions lay them out (float_text below): %p is eight upper-case hex
-// digits, %e has three exponent digits, and so on. The arguments are the
-// original 32-bit numeric words. String operands retain their native pointers.
+// MSVC 6 printf compatibility formatter for dynamic/file-sourced format strings.
+// Uses the original __lookuptable state machine and MSVC float formatting rules
+// (half-up rounding from 17 digits, 3-digit exponents, unsigned zero, 1#INF/1#QNAN).
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/strings.h"
@@ -105,31 +87,9 @@ uint32_t write_stream(CrtFile file, gaddr<const char> format, FormatArguments ar
 	});
 }
 
-// ---------------------------------------------------------------- floating point
-//
-// MSVC 6 converts a double through _cfltcvt (0x0064e1da): _fltout2
-// (0x00654561) makes its sign, its decimal point's place and a mantissa of
-// at most 17 digits, which _fptostr (0x006544ea) rounds to the digits a
-// conversion asks for, and _cftoe, _cftof and _cftog (0x0064df28, 0x0064e04b,
-// 0x0064e147) lay them out. The layout is written out here; the digits are
-// the host's exact ones (printf of 780 digits, more than the 767 a double
-// can have), from which the 17 are made as _fltout2's $I10_OUTPUT
-// (0x00655a9e) makes them: the first 18 digits, the 18th rounding the 17th
-// half up, without the trailing zeros. That is MSVC's own mantissa wherever
-// the 96-bit arithmetic it computes the 18 digits in gives the exact ones,
-// which it does unless the exact digits from the 18th on lie within about
-// 1e-6 of a unit of the 18th of a multiple of 5 in it (a double whose
-// expansion ends at a 5 in the 18th place, or runs of zeros or nines after
-// it): the game's own format, the histograph's "%5.1f" of a score part
-// (0x0072be5c, civ3/ui/histograph.cpp), formats float values times small
-// integers, whose digits up to the 7th it rounds, which no such run reaches.
-// The other formats here are files', whose doubles are two dwords of other
-// arguments or of the stack. What the host's printf would do differently
-// is the rounding (MSVC rounds the 17 digits half up again, so 0.25 is 0.3
-// at one digit, and prints zeros past them), the three digits of the
-// exponent, an unsigned zero (__dtold, 0x006545bd, drops a zero's sign) and
-// the infinities' and NaNs' texts, which are mantissas of their own that
-// _fptostr rounds like digits ("1.#INF00", and 1.#J at two digits).
+// MSVC 6 floating-point formatting (_cfltcvt 0x0064e1da, _fltout2 0x00654561, _fptostr 0x006544ea):
+// rounds exact decimal digits to 17 significant digits half-up, then formats %e/%f/%g with
+// 3-digit exponents, unsigned zero (__dtold 0x006545bd), and MSVC NaN/Inf strings.
 
 struct Decimal {
 	char sign;            // '-' or ' '
@@ -303,9 +263,7 @@ uint32_t civ3::crt::sprintf_msvc(gaddr<char> buffer, gaddr<const char> format, g
 	return format_string(buffer, format, first, second, third);
 }
 
-// _vsnprintf's work (0x0064c042), sprintf's with a count, and fprintf's
-// (0x0064b0dc), _output's on the stream in its lock: the temporary buffer
-// that fprintf gives stdout and stderr (_stbuf) it gives no other stream.
+// _vsnprintf (0x0064c042) and fprintf (0x0064b0dc).
 uint32_t civ3::crt::format_list(gaddr<char> buffer, uint32_t count, gaddr<const char> format, FormatArguments args) {
 	auto* out = reinterpret_cast<char*>(Bytes(buffer).contiguous_data());
 	const uint32_t written = render(static_cast<const uint8_t*>(Bytes(format).host()), args, [&](uint8_t ch) {
@@ -447,9 +405,7 @@ uint32_t render(const uint8_t* format, FormatArguments args, Put put) {
 			[[fallthrough]];
 		case 'c':
 			if (flags & (fl_long | fl_widechar)) {
-				// wctomb's in the C locale (0x006547a7): the byte of a
-				// character below 0x100, else nothing (EILSEQ in errno,
-				// which nothing reads: civ3/crt/fileops.cpp).
+				// wctomb in the C locale (0x006547a7): emits the byte if < 0x100, else nothing.
 				const uint32_t wc = args.integer() & 0xffff;
 				if (wc < 0x100) {
 					conversion.assign(1, static_cast<char>(wc));

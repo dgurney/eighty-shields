@@ -1,10 +1,5 @@
-// jgl.dll's font object (vtable 0x100688ac, 0x24 bytes, made by graphsy slot
-// 0x74, 0x1003bf20, and its constructor 0x1003c190): a font of a face, and
-// optionally the TrueType file it is installed from, with its metrics
-// written into its holder, the exe's font (civ3/include/civ3/engine/drawing.h's
-// DrawingFont, from its +0x04), and the widths of text in it, which decide
-// the game's layout. Its fonts and their measures are the platform's
-// (platform/text.h), in the measuring context that graphsy slot 0xb8 opens.
+// jgl.dll font object (vtable 0x100688ac, 0x24 bytes, ctor 0x1003c190).
+// Installs optional TrueType files and writes text metrics into its DrawingFont holder.
 #pragma once
 
 #include "jgl/object.h"
@@ -25,9 +20,6 @@ struct FontHolderLayout {
 	int32_t ascent;
 	int32_t descent;
 };
-// Original FontHolderLayout.line_height = 0x8.
-// Original FontHolderLayout.descent = 0x18.
-// Original FontHolderLayout size = 0x1c.
 struct FontHolder : civ3::View<FontHolder, FontHolderLayout> {
 	using View::View;
 	CIV3_FIELDS(font, extra_height, line_height, baseline_height, internal_leading, ascent, descent)
@@ -59,12 +51,6 @@ struct FontLayout {
 	// path, its extension .fot), from jgl's heap.
 	civ3::gaddr<char> resource;
 };
-// Original FontLayout.holder = 0x4.
-// Original FontLayout.object = 0x8.
-// Original FontLayout.flags = 0x14.
-// Original FontLayout.font = 0x18.
-// Original FontLayout.resource = 0x20.
-// Original FontLayout size = 0x24.
 namespace font_slot {
 inline constexpr uint32_t remove = 0x00;  // (flags): destroyed, and freed for bit 0
 inline constexpr uint32_t load = 0x04;    // (path, face, size, style): its file installed, then create

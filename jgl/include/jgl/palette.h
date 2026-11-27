@@ -27,8 +27,7 @@ struct PaletteEntry : civ3::View<PaletteEntry, PaletteEntryLayout> {
 
 struct Palette;
 
-// The exe's palette wrapper (civ3/engine/palette_list.cpp): slot 0 creates
-// the jgl palette that the wrapper holds at +4.
+// Exe palette wrapper: slot 0 creates the jgl Palette stored at +4.
 struct PaletteHolderLayout {
 	static constexpr bool partial = true;
 	civ3::vptr vtable;
@@ -64,15 +63,6 @@ struct PaletteLayout {
 	uint32_t counter_low;
 	uint32_t counter_high;
 };
-// Original PaletteLayout.version = 0x8.
-// Original PaletteLayout.entries = 0xc.
-// Original PaletteLayout.rgb555 = 0x40c.
-// Original PaletteLayout.rgb565 = 0x60c.
-// Original PaletteLayout.holder = 0x80c.
-// Original PaletteLayout.serial = 0x810.
-// Original PaletteLayout.tables_serial = 0x814.
-// Original PaletteLayout.counter_low = 0x818.
-// Original PaletteLayout size = 0x820.
 namespace palette_slot {
 inline constexpr uint32_t invalidate = 0x08; // (): no serial number
 inline constexpr uint32_t rgb555 = 0x18; // (): the address of its rgb555 table

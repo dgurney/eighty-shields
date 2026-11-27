@@ -1,4 +1,4 @@
-#include "civ3/ui/native/error_message.h"
+#include "civ3/ui/error_message.h"
 // The terrains' records: their
 // constructor and destructor, the bits of the resources they can have, the
 // methods of their flags that the TERR section's reader calls, the
@@ -6,11 +6,10 @@
 // TERR section's reader, which converts a file of 12 terrains to 14 and sets up
 // what files of older versions lack.
 
-#include "civ3/engine/native/snippets.h"
+#include "civ3/engine/snippets.h"
 #include "civ3/guest/code.h"
-#include "civ3/game/biq/native/terrain.h"
-#include "civ3/guest/override.h"
 #include "civ3/game/biq/terrain.h"
+#include "civ3/guest/override.h"
 #include "platform/process.h"
 #include "records.h"
 #include "version.h"

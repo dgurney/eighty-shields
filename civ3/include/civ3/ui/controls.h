@@ -1,8 +1,3 @@
-// The interface's windows and buttons: the window
-// that every screen, popup and control derives from, the form, which adds an
-// engine surface to draw into, and the button. Classes of MSVC, declared flat
-// (docs/ARCHITECTURE.md, "Typed views of game structures"): each starts with
-// the one it derives from.
 #pragma once
 
 #include "civ3/guest/virtual.h"
@@ -14,15 +9,14 @@
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
-#include "civ3/guest/virtual.h"
+#include "civ3/engine/drawing.h"
 
+// Base UI hierarchy: Window, Form (Window + Surface), Control, and Button.
 namespace civ3 {
 
 struct ScrollBar;
 
-// A window's list of its controls (Window::controls), another list
-// template's: its first node, cursor, count and the cursor's index; a
-// node's control at +4 and the next node at +0xc.
+// Circular linked list of child controls owned by a Window.
 struct ControlListLayout {
 	vptr vtable;                   // 0x00
 	gaddr<struct ControlNode> first;   // 0x04
@@ -31,10 +25,6 @@ struct ControlListLayout {
 	int32_t index;                     // 0x10
 	gaddr<Arena> arena;                // 0x14, null for malloc-owned nodes
 };
-// Original ControlListLayout.cursor = 0x08.
-// Original ControlListLayout.index = 0x10.
-// Original ControlListLayout.arena = 0x14.
-// Original ControlListLayout size = 0x18.
 struct ControlList : View<ControlList, ControlListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, first, cursor, count, index, arena)
@@ -42,40 +32,34 @@ struct ControlList : View<ControlList, ControlListLayout> {
 	static constexpr uint32_t node_control = 0x04, node_next = 0x0c;
 };
 
-// The window, 0x274 bytes, as far as the interface's code that is
-// hand-written reads it. Its geometry is in screen pixels; its methods are
-// thiscall, most of them through its vtable (Window's slots below).
+// Base UI window (0x274 bytes); geometry in screen pixels.
 struct WindowLayout {
 	vptr vtable;                       // 0x000
 	uint8_t pad0[0x00c - 0x004];
-	// Objects told that it opened and closed (their slot 0x1c), or null.
-	gaddr<void> opened_hook;           // 0x00c
-	gaddr<void> closed_hook;           // 0x010
-	gaddr<struct WindowEventHook> event_hooks[34]; // 0x014, optional notification objects
-	uint32_t flags;                    // 0x09c, window_create's (a list box's, ListBox::Flag)
+	gaddr<void> opened_hook;           // 0x00c, notified at slot 0x1c on open
+	gaddr<void> closed_hook;           // 0x010, notified at slot 0x1c on close
+	gaddr<struct WindowEventHook> event_hooks[34]; // 0x014
+	uint32_t flags;                    // 0x09c
 	uint32_t style;                    // 0x0a0, Window::Style
-	uint32_t blit_alpha;               // 0x0a4, also read by the pointer hit test
-	uint32_t blit_filter;              // 0x0a8, form_draw_to_screen at 0x0060297b
-	uint32_t blit_shade;               // 0x0ac, form_draw_to_screen at 0x0060298c
-	gaddr<Window> routing_root;        // 0x0b0, the owner of the drawing coordinates
+	uint32_t blit_alpha;               // 0x0a4, also used by hit testing
+	uint32_t blit_filter;              // 0x0a8, 0x0060297b
+	uint32_t blit_shade;               // 0x0ac, 0x0060298c
+	gaddr<Window> routing_root;        // 0x0b0
 	uint32_t routing_related[2];       // 0x0b4
-	embed<RegionMap> regions;           // 0x0bc, hit targets for pointer events
-	gaddr<Surface> frame_surfaces[4];  // 0x11c, owned drawing surfaces for the frame
-	gaddr<Window> companion;           // 0x12c, a window moved with it, where its frame moves it (the game popup's head)
-	gaddr<struct Form> parent;         // 0x130, the window it is drawn in, or null for one of its own
-	embed<ControlList> controls;       // 0x134, the cursor on the one with the focus
+	embed<RegionMap> regions;          // 0x0bc, hit targets for pointer events
+	gaddr<Surface> frame_surfaces[4];  // 0x11c
+	gaddr<Window> companion;           // 0x12c, moved with this window
+	gaddr<struct Form> parent;         // 0x130, or null for top-level
+	embed<ControlList> controls;       // 0x134, cursor points to focused control
 
-	gaddr<int8_t> title;               // 0x14c, a block of the heap, or null
-	gaddr<Window> caption_buttons[3];  // 0x150, owned window buttons or null
-	gaddr<Window> refreshed_with;      // 0x15c, a window refreshed as it opens, or null [guess]
-	uint32_t client_background_color;  // 0x160, the fill at 0x0060822f
+	gaddr<int8_t> title;               // 0x14c, heap string or null
+	gaddr<Window> caption_buttons[3];  // 0x150
+	gaddr<Window> refreshed_with;      // 0x15c
+	uint32_t client_background_color;  // 0x160, 0x0060822f
 	gaddr<DrawingFont> title_font;     // 0x164
 	gaddr<Sprite> background_sprite;   // 0x168
 	uint32_t background_color;         // 0x16c
-	int32_t title_colors[4];           // 0x170, surface text style
-	// The frame's sizes, from the window's defaults [guess: the border's
-	// width and height, and the title's height], which a popup lays its own
-	// out by.
+	int32_t title_colors[4];           // 0x170
 	int32_t frame_width;               // 0x180
 	int32_t frame_top;                 // 0x184
 	int32_t frame_bottom;              // 0x188
@@ -83,12 +67,11 @@ struct WindowLayout {
 	uint32_t frame_dark;               // 0x190
 	int32_t frame_margin;              // 0x194
 	int32_t title_indent;              // 0x198
-	gaddr<Surface> client_background_surface; // 0x19c, the source at 0x006081cf
-	uint32_t center_client_background; // 0x1a0, nonzero selects one image at 0x00608309
-	int32_t minimum_frame_width;       // 0x1a4, combined corner sprite widths
-	int32_t minimum_frame_height;      // 0x1a8, combined corner sprite heights
-	// The rectangle it is made with, whose size it opens at, and the one it
-	// covers on the screen, right and bottom exclusive.
+	gaddr<Surface> client_background_surface; // 0x19c, 0x006081cf
+	uint32_t center_client_background; // 0x1a0, 0x00608309
+	int32_t minimum_frame_width;       // 0x1a4
+	int32_t minimum_frame_height;      // 0x1a8
+	// Requested creation rect and current screen rect (right/bottom exclusive).
 	int32_t area_left;                 // 0x1ac
 	int32_t area_top;                  // 0x1b0
 	int32_t area_right;                // 0x1b4
@@ -97,96 +80,31 @@ struct WindowLayout {
 	int32_t top;                       // 0x1c0
 	int32_t right;                     // 0x1c4
 	int32_t bottom;                    // 0x1c8
-	embed<UiRect> initial_area;        // 0x1cc, creation-time client rectangle
-	embed<UiRect> clip_area;           // 0x1dc, parent or screen clipping rectangle
+	embed<UiRect> initial_area;        // 0x1cc
+	embed<UiRect> clip_area;           // 0x1dc
 	int32_t caption_hit_height;        // 0x1ec
 	int32_t resize_hit_width;          // 0x1f0
 	int32_t resize_parameters[4];      // 0x1f4
 	uint32_t cursor_flags;             // 0x204
-	gaddr<Sprite> cursor_image;        // 0x208, optional Sprite
-	int32_t cursor_x;                  // 0x20c, hotspot
+	gaddr<Sprite> cursor_image;        // 0x208
+	int32_t cursor_x;                  // 0x20c
 	int32_t cursor_y;                  // 0x210
 	gaddr<void> cursor_214;            // 0x214
 	uint32_t system_cursor;            // 0x218
 	uint32_t layout_state;             // 0x21c
 	uint32_t state;                    // 0x220, Window::State
-	gaddr<gaddr<Window>> descendants;  // 0x224, owned window pointers
+	gaddr<gaddr<Window>> descendants;  // 0x224
 	int32_t descendant_capacity;       // 0x228
 	int32_t descendant_count;          // 0x22c
-	Code<void(uint32_t, uint32_t)> resize_callback; // 0x230, (width, height), told of a new size
+	Code<void(uint32_t, uint32_t)> resize_callback; // 0x230, (width, height)
 	uint32_t unknown_234;              // 0x234
-	Code<void(uint32_t, uint32_t)> unknown_238; // 0x238, (x, y), told of a pointer move
-	// cdecl callbacks before virtual dispatch, each of its event's signature
-	// (Code::as at the call).
+	Code<void(uint32_t, uint32_t)> unknown_238; // 0x238, (x, y)
+	// cdecl callbacks invoked before virtual dispatch.
 	Code<void()> input_callbacks[11];  // 0x23c
 	uint32_t unknown_268;              // 0x268
-	// Its scroll bars, or null: the vertical one's and the horizontal
-	// one's [guess], whose setters (window_scroll_*) do nothing without one.
 	gaddr<Window> scroll_v;            // 0x26c
 	gaddr<Window> scroll_h;            // 0x270
 };
-// Original WindowLayout.opened_hook = 0x00c.
-// Original WindowLayout.closed_hook = 0x010.
-// Original WindowLayout.flags = 0x09c.
-// Original WindowLayout.style = 0x0a0.
-// Original WindowLayout.event_hooks = 0x014.
-// Original WindowLayout.regions = 0x0bc.
-// Original WindowLayout.input_callbacks = 0x23c.
-// Original WindowLayout.parent = 0x130.
-// Original WindowLayout.controls = 0x134.
-// Original WindowLayout.title = 0x14c.
-// Original WindowLayout.refreshed_with = 0x15c.
-// Original WindowLayout.frame_width = 0x180.
-// Original WindowLayout.frame_top = 0x184.
-// Original WindowLayout.frame_bottom = 0x188.
-// Original WindowLayout.frame_margin = 0x194.
-// Original WindowLayout.minimum_frame_width = 0x1a4.
-// Original WindowLayout.minimum_frame_height = 0x1a8.
-// Original WindowLayout.area_left = 0x1ac.
-// Original WindowLayout.area_bottom = 0x1b8.
-// Original WindowLayout.left = 0x1bc.
-// Original WindowLayout.bottom = 0x1c8.
-// Original WindowLayout.state = 0x220.
-// Original WindowLayout.descendants = 0x224.
-// Original WindowLayout.descendant_capacity = 0x228.
-// Original WindowLayout.descendant_count = 0x22c.
-// Original WindowLayout.scroll_v = 0x26c.
-// Original WindowLayout.scroll_h = 0x270.
-// Original WindowLayout.blit_alpha = 0x0a4.
-// Original WindowLayout.blit_filter = 0x0a8.
-// Original WindowLayout.blit_shade = 0x0ac.
-// Original WindowLayout.routing_root = 0x0b0.
-// Original WindowLayout.routing_related = 0x0b4.
-// Original WindowLayout.frame_surfaces = 0x11c.
-// Original WindowLayout.companion = 0x12c.
-// Original WindowLayout.caption_buttons = 0x150.
-// Original WindowLayout.client_background_color = 0x160.
-// Original WindowLayout.title_font = 0x164.
-// Original WindowLayout.background_sprite = 0x168.
-// Original WindowLayout.background_color = 0x16c.
-// Original WindowLayout.title_colors = 0x170.
-// Original WindowLayout.frame_light = 0x18c.
-// Original WindowLayout.frame_dark = 0x190.
-// Original WindowLayout.title_indent = 0x198.
-// Original WindowLayout.client_background_surface = 0x19c.
-// Original WindowLayout.center_client_background = 0x1a0.
-// Original WindowLayout.initial_area = 0x1cc.
-// Original WindowLayout.clip_area = 0x1dc.
-// Original WindowLayout.caption_hit_height = 0x1ec.
-// Original WindowLayout.resize_hit_width = 0x1f0.
-// Original WindowLayout.resize_parameters = 0x1f4.
-// Original WindowLayout.cursor_flags = 0x204.
-// Original WindowLayout.cursor_image = 0x208.
-// Original WindowLayout.cursor_x = 0x20c.
-// Original WindowLayout.cursor_y = 0x210.
-// Original WindowLayout.cursor_214 = 0x214.
-// Original WindowLayout.system_cursor = 0x218.
-// Original WindowLayout.layout_state = 0x21c.
-// Original WindowLayout.resize_callback = 0x230.
-// Original WindowLayout.unknown_234 = 0x234.
-// Original WindowLayout.unknown_238 = 0x238.
-// Original WindowLayout.unknown_268 = 0x268.
-// Original WindowLayout size = 0x274.
 struct Window : View<Window, WindowLayout> {
 	using View::View;
 	VptrField vfptr() const { return vtable(); }
@@ -200,37 +118,33 @@ struct Window : View<Window, WindowLayout> {
 	            cursor_flags, cursor_image, cursor_x, cursor_y, cursor_214, system_cursor, layout_state, resize_callback,
 	            unknown_234, unknown_238, unknown_268)
 
-	// `style`'s bits: open, drawn in its parent [guess] and made.
 	enum Style : uint32_t {
 		open_style = 0x1,
 		child = 0x2,
 		made = 0x4,
 	};
-	// `flags`' bit of a window that keeps the hover as it opens [guess].
 	static constexpr uint32_t keeps_hover = 0x2;
-	// `state`'s bits: being drawn, and opened once [guess].
 	enum State : uint32_t {
 		painting = 0x1,
 		opened = 0x2,
 	};
 
-	// The vtable's slots that the hand-written code calls, all thiscall.
 	enum Slot : uint32_t {
-		open_slot = 0x04,                   // (how): window_open
-		close_slot = 0x08,                  // (): window_close
-		resize_slot = 0x0c,                 // (width, height, a, b): window_resize, to the size
-		released_slot = 0x10,               // (): the input it held let go
-		paint_slot = 0x58,                  // (): its own drawing
-		key_down_slot = 0x8c,               // (character, key): a key pressed, as the city screen's (city_form_key_down)
-		set_focus_slot = 0xf0,              // (has): a control's, as it takes or loses the focus
-		closing_slot = 0xf8,                // (): before it closes
-		opening_slot = 0xfc,                // (): before it opens
-		run_slot = 0x110,                   // (flags, a, 0): the modal loop, until the window closes; its result
-		end_modal_slot = 0x114,             // (): window_end_modal
-		refresh_slot = 0x124,               // (): window_refresh
-		present_slot = 0x128,               // (): window_present with 0, its surface put on the screen
-		focus_slot = 0x130,                 // (control): window_focus
-		reset_slot = 0x170,                 // (): before it is made anew
+		open_slot = 0x04,
+		close_slot = 0x08,
+		resize_slot = 0x0c,
+		released_slot = 0x10,
+		paint_slot = 0x58,
+		key_down_slot = 0x8c,
+		set_focus_slot = 0xf0,
+		closing_slot = 0xf8,
+		opening_slot = 0xfc,
+		run_slot = 0x110,
+		end_modal_slot = 0x114,
+		refresh_slot = 0x124,
+		present_slot = 0x128,
+		focus_slot = 0x130,
+		reset_slot = 0x170,
 	};
 	// The supplied companion receives the window being created at slot 0x170.
 	CIV3_VIRTUAL(attach_window, 0x170, uint32_t(Window))
@@ -294,56 +208,39 @@ struct Window : View<Window, WindowLayout> {
 	CIV3_VIRTUAL(paint_surface, 0x13c, void(UiRect))
 	CIV3_VIRTUAL(paint_frame, 0x140, void(UiRect, int32_t))
 
-	// window_open's `how`: without its paint, its fit to its area's size,
-	// or its register [guess].
 	enum Open : uint32_t {
 		no_paint = 0x1,
 		no_fit = 0x2,
 		no_register = 0x4,
 	};
-	// picker_field_close forwards the result (0x006214d0).
 	CIV3_VIRTUAL(close, close_slot, uint32_t())
 	CIV3_VIRTUAL(closing, closing_slot, void())
-	// file_browser_cancel forwards the result (0x0062abc0).
 	CIV3_VIRTUAL(end_modal, end_modal_slot, uint32_t())
 	CIV3_VIRTUAL(focus, focus_slot, void(Window))
 	CIV3_VIRTUAL(key_down, key_down_slot, uint32_t(uint32_t, int32_t))
-	// picker_open replaces only the low byte of the result (0x00621550).
 	CIV3_VIRTUAL(open, open_slot, uint32_t(uint32_t))
 	CIV3_VIRTUAL(opening, opening_slot, void())
 	CIV3_VIRTUAL(paint, paint_slot, void())
 	CIV3_VIRTUAL(present, present_slot, uint32_t())
-	// The list box and radio list refresh adapters forward the result.
 	CIV3_VIRTUAL(refresh, refresh_slot, uint32_t())
 	CIV3_VIRTUAL(released, released_slot, void())
 	CIV3_VIRTUAL(reset, reset_slot, void())
-	// surface_create (0x005fc7e2) returns the result of this slot.
 	CIV3_VIRTUAL(resize, resize_slot, uint32_t(int32_t, int32_t, uint32_t, uint32_t))
 	CIV3_VIRTUAL(run, run_slot, int32_t(uint32_t, uint32_t, uint32_t))
-	// The same slot with its arguments as a window's modal loop takes them
-	// (window_run_modal): the flags, a poll that ends the loop when it
-	// answers 0, and a window shown beside it.
+	// Modal loop overload taking (flags, poll_callback, companion_window).
 	CIV3_VIRTUAL(run_polled, run_slot, int32_t(uint32_t, Code<uint32_t()>, gaddr<Window>))
 	CIV3_VIRTUAL(set_focus, set_focus_slot, void(uint32_t))
 };
 
-// The form (constructor `form_construct`, 0x00601e20;
-// C3X's Base_Form): a window with an engine surface that it is drawn
-// from, 0x574 bytes.
+// Window with an engine Surface (0x574 bytes, constructor 0x00601e20).
 struct FormLayout {
 	embed<Window> window;              // 0x000
 	embed<Surface> surface;            // 0x274
-	gaddr<Sprite> frame_sprites[15];   // 0x52c, corners, edges and caption controls
-	gaddr<Surface> background_surface; // 0x568, owned Surface or null
-	Code<void(gaddr<struct Form>, gaddr<const char>, Surface)> background_hook; // 0x56c, cdecl background draw callback
-	Code<void()> draw_hook;            // 0x570, thiscall, called before its paint as it is refreshed, or null
+	gaddr<Sprite> frame_sprites[15];   // 0x52c, corners, edges, and caption controls
+	gaddr<Surface> background_surface; // 0x568
+	Code<void(gaddr<struct Form>, gaddr<const char>, Surface)> background_hook; // 0x56c, cdecl
+	Code<void()> draw_hook;            // 0x570, thiscall, called before paint on refresh
 };
-// Original FormLayout.surface = 0x274.
-// Original FormLayout.frame_sprites = 0x52c.
-// Original FormLayout.background_surface = 0x568.
-// Original FormLayout.background_hook = 0x56c.
-// Original FormLayout.draw_hook = 0x570.
-// Original FormLayout size = 0x574.
 struct Form : View<Form, FormLayout> {
 	using View::View;
 	CIV3_FIELDS(window, surface, frame_sprites, background_surface, background_hook, draw_hook)
@@ -351,60 +248,42 @@ struct Form : View<Form, FormLayout> {
 
 	static constexpr uint32_t surface_at = offsetof(FormLayout, surface);
 
-	// Fixed adjustment from the embedded Surface used by the second vtable.
 	static Form from_surface(Surface surface) {
 		return civ3::containing<Form>(surface, surface_at);
 	}
 
-	// The form of a slot's thunk entered with `self` where a class has the
-	// form as a virtual base: `self` less the vtordisp, the dword before it
-	// (the thunks' `sub ecx, [ecx-4]`).
+	// Adjusts a virtual-base Form subobject pointer via its preceding vtordisp.
 	static Form of_vtordisp(Form self) { return self.adjusted_this(); }
 };
 
-// The control (constructor `control_construct`, 0x0060ad90), a form that
-// the player clicks, the base of the button,
-// 0x630 bytes, as far as the button reads it.
+// Clickable Form base for buttons (0x630 bytes, constructor 0x0060ad90).
 struct ControlLayout {
 	embed<Form> form;                  // 0x000
-	int32_t unknown_574;               // 0x574, 0 from the button's constructor
-	int32_t unknown_578;               // 0x578, 0 from the button's constructor; its state, which a group sets
-	embed<EngineTimer> hover_timer;    // 0x57c, which shows the tooltip after the hover delay
-	int32_t repeat_delay;              // 0x5ac, ms before a held press repeats, or -1 for none
-	int32_t repeat_interval;           // 0x5b0, ms between repeats, or the delay for none above 0
+	int32_t unknown_574;               // 0x574
+	int32_t unknown_578;               // 0x578
+	embed<EngineTimer> hover_timer;    // 0x57c, tooltip delay timer
+	int32_t repeat_delay;              // 0x5ac, ms before held press repeats (-1 = none)
+	int32_t repeat_interval;           // 0x5b0, ms between repeats
 	embed<EngineTimer> repeat_timer;   // 0x5b4
-	int32_t hovered;                   // 0x5e4, 1 while the pointer is over it
-	int32_t id;                        // 0x5e8, which the parent is told of a click
-	uint32_t unknown_5ec, unknown_5f0; // 0x5ec, from the defaults at 0x0073000c
-	gaddr<int8_t> text;                  // 0x5f4, a block of the heap, or null
-	gaddr<int8_t> tooltip;               // 0x5f8, a block of the heap, or null
-	// Settings that each return the old value as they are set [guess: the
-	// text's alignment and the sounds of a click].
-	int32_t setting_5fc;               // 0x5fc, a byte's worth
+	int32_t hovered;                   // 0x5e4
+	int32_t id;                        // 0x5e8
+	uint32_t unknown_5ec, unknown_5f0; // 0x5ec, defaults from 0x0073000c
+	gaddr<int8_t> text;                // 0x5f4
+	gaddr<int8_t> tooltip;             // 0x5f8
+	int32_t setting_5fc;               // 0x5fc
 	int32_t setting_600;               // 0x600
 	int32_t setting_604;               // 0x604
 	int32_t setting_608;               // 0x608
 	int32_t setting_60c;               // 0x60c
 	int32_t setting_610;               // 0x610
-	int32_t pressed;                   // 0x614, 1 while held down
-	uint32_t min_press;                // 0x618, ms a press lasts at least before its release
-	uint32_t pressed_at;               // 0x61c, timeGetTime's at the press
-	uint32_t group;                    // 0x620, a radio group, which nothing sets
-	uint32_t quiet;                    // 0x624, non-zero: its press and click tell no one
-	Code<void(int32_t)> click_callback; // 0x628, cdecl (id), or 0
-	Code<void(int32_t)> press_callback; // 0x62c, cdecl (id), or 0
+	int32_t pressed;                   // 0x614
+	uint32_t min_press;                // 0x618, minimum press duration (ms)
+	uint32_t pressed_at;               // 0x61c, timeGetTime at press
+	uint32_t group;                    // 0x620
+	uint32_t quiet;                    // 0x624, suppresses click/press notifications
+	Code<void(int32_t)> click_callback; // 0x628, cdecl (id)
+	Code<void(int32_t)> press_callback; // 0x62c, cdecl (id)
 };
-// Original ControlLayout.id = 0x5e8.
-// Original ControlLayout.text = 0x5f4.
-// Original ControlLayout.tooltip = 0x5f8.
-// Original ControlLayout.setting_5fc = 0x5fc.
-// Original ControlLayout.setting_610 = 0x610.
-// Original ControlLayout.hover_timer = 0x57c.
-// Original ControlLayout.repeat_timer = 0x5b4.
-// Original ControlLayout.hovered = 0x5e4.
-// Original ControlLayout.pressed = 0x614.
-// Original ControlLayout.press_callback = 0x62c.
-// Original ControlLayout size = 0x630.
 struct Control : View<Control, ControlLayout> {
 	using View::View;
 	CIV3_FIELDS(form, unknown_574, unknown_578, hover_timer, repeat_delay, repeat_interval, repeat_timer, hovered, id,
@@ -412,44 +291,27 @@ struct Control : View<Control, ControlLayout> {
 	            setting_610, pressed, min_press, pressed_at, group, quiet, click_callback, press_callback)
 };
 
-// The button (constructor `button_construct`, 0x00609f50; vtable
-// button_vtable, its surface's button_part_vtable), 0x6d4
-// bytes, which operator new makes for a popup's choices. Its art is three
-// (one a state) of each of ten kinds, a fill and nine frame pieces' sprites,
-// which the button's defaults (button_art) give it and a popup its own.
+// Push/toggle button (0x6d4 bytes, constructor 0x00609f50).
 struct ButtonLayout {
 	embed<Control> control;            // 0x000
-	int32_t unknown_630;               // 0x630, 1000 from the constructor
-	int32_t unknown_634;               // 0x634, -1 from the constructor
-	gaddr<int8_t> sound;                 // 0x638, str_mouseoverleft from the constructor [guess: the sound of the mouse over it]
-	int32_t unknown_63c[3];            // 0x63c, -1 from the constructor
-	gaddr<struct SurfaceFrame> state_fills[3]; // 0x648, the states' fills (descriptions that 0x00600640 draws), or 0
-	// Its pictures (sprites) [C3X's: normal, under the mouse, pressed],
-	// 0 from the constructor, its alpha's and its canvas [guess].
-	gaddr<Sprite> images[3];           // 0x654
-	gaddr<Sprite> alpha;                 // 0x660
+	int32_t unknown_630;               // 0x630
+	int32_t unknown_634;               // 0x634
+	gaddr<int8_t> sound;               // 0x638
+	int32_t unknown_63c[3];            // 0x63c
+	gaddr<struct SurfaceFrame> state_fills[3]; // 0x648, drawn via 0x00600640
+	gaddr<Sprite> images[3];           // 0x654, normal, hovered, pressed
+	gaddr<Sprite> alpha;               // 0x660
 	gaddr<Surface> unknown_664;        // 0x664
-	gaddr<Sprite> piece_sprites[9][3]; // 0x668, the other nine kinds: the sprites of a frame's pieces (button_draw's draw_pieces), by state
+	gaddr<Sprite> piece_sprites[9][3]; // 0x668, 9 frame pieces by state
 };
-// Original ButtonLayout.unknown_630 = 0x630.
-// Original ButtonLayout.sound = 0x638.
-// Original ButtonLayout.unknown_63c = 0x63c.
-// Original ButtonLayout.state_fills = 0x648.
-// Original ButtonLayout.images = 0x654.
-// Original ButtonLayout.alpha = 0x660.
-// Original ButtonLayout.piece_sprites = 0x668.
-// Original ButtonLayout size = 0x6d4.
 struct Button : View<Button, ButtonLayout> {
 	using View::View;
 	CIV3_FIELDS(control, unknown_630, unknown_634, sound, unknown_63c, state_fills, images, alpha, unknown_664,
 	            piece_sprites)
 
 	static constexpr uint32_t size = sizeof(ButtonLayout);
-	// What a toggle button's window is made with besides the button's own
-	// style (button_create).
 	static constexpr uint32_t style = 0x220, toggle_style = 0x8000, made_style = 0x1000000;
 
-	// What button_create and button_set_tooltip return.
 	enum Error : int32_t {
 		ok = 0,
 		no_parent = 3,
@@ -459,41 +321,19 @@ struct Button : View<Button, ButtonLayout> {
 
 namespace ui {
 
-// The windows' shared state, which the window system keeps in ui_defaults,
-// by its offsets there (its 0x64 is window_handling): the windows that hold the
-// input [guess: the pressed one and the one that holds the mouse], the first
-// told it was let go as it closes; the windows under the mouse,
-// forgotten as one of them or a window that holds them closes; and the modal
-// windows' stack (its count, and its top's window and its other value
-// [guess]), whose windows and other values are modal_windows and
-// modal_others. The cells that are globals of their own have their names.
 CIV3_GLOBAL(window_handling, window_handling, gaddr<Window>);
 
-// The window's methods (civ3/ui/window.cpp): its open (its slot 4), which
-// shows it with `how` (Window::Open) where it is made and not open; its
-// close (slot 8); its leaving the modal windows' stack (slot 0x114); a
-// form's refresh (slot 0x124), its paint where it is shown and not being
-// drawn; and the focus moved to `control` (slot 0x130) where its list of
-// controls has it.
 void window_open(Window self, uint32_t how);
 void window_close(Window self);
 void window_end_modal(Window self);
 void window_refresh(Form self);
 void window_focus(Window self, Window control);
 
-// focus_lost set to `control`, by window_focus and window_focus_next, the
-// only code that writes it; and the count of those writes, by which the file
-// browser tells a control it lost while it runs from one left from before
+// Updates focus_lost and tracks write count so FileBrowser distinguishes newly lost focus
 // (docs/re/departures.md, "The file browser's lost focus").
 void set_focus_lost(Window control);
 uint64_t focus_lost_writes();
 
-// The getters of a form and of the screen, which the compiler inlines: the
-// form's surface's width and height (its jgl
-// surface's slots 0xd8 and 0xdc, 0 without one), and the screen's (jgl's
-// slots 0xa8 and 0xac, 0 without jgl).
-// Each also asked from `depth` below the entry esp, below the caller's kept
-// locals.
 inline int32_t form_width(const Form& f) {
 	const JglSurface surface(f.surface().jgl_surface());
 	return surface ? surface.width() : 0;
@@ -511,23 +351,9 @@ inline int32_t screen_height() {
 	return graphics ? static_cast<int32_t>(graphics.height()) : 0;
 }
 
-// The button's constructor: the control's, then the button's vtables,
-// defaults and art (button_art). Its `this`.
 Button button_construct(Button self);
-
-// The button's destructor: its own vtables put back over a derived
-// class's, then its members' and its base's destructors.
 void button_destruct(Button self);
-
-// Makes the button's window, of the given place and size in `parent` (none
-// is an error), with its text (copied into a block of the heap, or none),
-// its id, and its style, a toggle's if `toggle`; then its text's styles and
-// fonts are the buttons' defaults, and it is drawn. 0, or an error: of the
-// heap, or the window's.
 int32_t button_create(Button self, gaddr<const char> text, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height, gaddr<void> parent, uint32_t toggle);
-
-// The button's tooltip: the old one freed, `text` copied into a block of
-// the heap, or none. 0, or Button::out_of_memory.
 int32_t button_set_tooltip(Button self, gaddr<const char> text);
 
 } // namespace ui
@@ -552,3 +378,47 @@ void window_inner_rect(civ3::Window window, civ3::UiRect rect);
 void window_outer_size(civ3::Window window, gaddr<int32_t> width, gaddr<int32_t> height);
 void window_inner_size(civ3::Window window, gaddr<int32_t> width, gaddr<int32_t> height);
 }
+
+namespace civ3::ui {
+
+CIV3_GLOBAL(button_palette, window_palette, gaddr<Palette>);
+// Default button art: row 0 = state_fills, rows 1..9 = piece_sprites by state.
+CIV3_GLOBAL(button_art, button_art, gaddr<void>[10][3]);
+CIV3_GLOBAL_INIT(button_text_colors, button_text_colors, int32_t[3], {0, -1, -1});
+CIV3_GLOBAL_INIT(button_shadow_colors, button_shadow_colors, int32_t[3], {-1, -1, -1});
+CIV3_GLOBAL_INIT(button_shadow_dx, button_shadow_dx, int32_t[3], {1, 1, 1});
+CIV3_GLOBAL_INIT(button_shadow_dy, button_shadow_dy, int32_t[3], {1, 1, 1});
+CIV3_GLOBAL(button_fonts, button_fonts, gaddr<DrawingFont>[3]);
+
+Button button_delete(Button self, uint32_t flags);
+Button button_surface_delete(Surface surface, uint32_t flags);
+int32_t button_set_default_text_style(int32_t color, int32_t shadow, int32_t dx, int32_t dy);
+uint32_t button_set_default_fonts(DrawingFont main, gaddr<DrawingFont> hover, gaddr<DrawingFont> pressed);
+civ3::Control control_construct(civ3::Control self);
+uint32_t control_reset(civ3::Control self);
+uint32_t button_base_destruct(civ3::Control self);
+void control_static_init();
+void button_press(civ3::Control self, uint32_t unused_arg_0, uint32_t unused_arg_1);
+void button_release(civ3::Control self, uint32_t unused_arg_0, uint32_t unused_arg_1);
+uint32_t control_ignore(uint32_t unused_self, uint32_t unused_arg_0, uint32_t unused_arg_1);
+void button_click(civ3::Control self, uint32_t unused_arg_0, uint32_t unused_arg_1);
+void control_set_state(civ3::Control self, int32_t value);
+uint32_t control_close(civ3::Control control);
+
+Control control_delete(Control self, uint32_t flags);
+Control control_part_delete(Surface surface, uint32_t flags);
+uint32_t button_set_text(Control self, gaddr<const char> text);
+uint32_t control_refresh1(Control self, uint32_t);
+uint32_t button_timer(uint32_t event, Control receiver);
+uint32_t button_draw(Button self);
+uint32_t button_mouse_move(Button self, int32_t x, int32_t y);
+uint32_t button_mouse_leave(Control self, int32_t x, int32_t y);
+uint32_t button_forward_held(Control self, int32_t x, int32_t y);
+uint32_t button_drag(Control self, int32_t x, int32_t y);
+uint32_t button_show_tip_now(Control self, int32_t, int32_t);
+uint32_t button_timer_event(Control self, uint32_t event);
+uint32_t button_set_text_style0(Control self, uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy);
+uint32_t button_set_text_style1(Control self, uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy);
+uint32_t button_set_text_style2(Control self, uint32_t colour, uint32_t shadow, int32_t dx, int32_t dy);
+
+} // namespace civ3::ui

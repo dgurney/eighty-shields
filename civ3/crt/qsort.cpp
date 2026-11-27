@@ -1,8 +1,4 @@
-// Equal elements must follow MSVC 6's sort order: map_compare_continents
-// compares only land/water and tile count, and map_sort_continents uses the
-// sorted indices to renumber every tile (civ3/game/map_continents.cpp).
-// std::qsort and std::sort do not specify that order. Keep the partition
-// and selection order, without the original's frames or argument writes.
+// MSVC 6 qsort: preserves equal-element ordering (used by map_sort_continents).
 
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/bytes.h"

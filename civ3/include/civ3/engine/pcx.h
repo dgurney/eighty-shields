@@ -1,16 +1,15 @@
-// The engine's PCX decoders and its surface: the file's header, and the
-// engine's surface that the pixels are decoded into and the PCX reader reads
-// files into, which holds one of jgl's surfaces.
 #pragma once
 
 #include "civ3/guest/virtual.h"
 #include "civ3/guest/override.h"
-
 #include "civ3/engine/flc.h"
 #include "civ3/guest/view.h"
-#include "civ3/guest/virtual.h"
 #include "civ3/ui/regions.h"
+#include "civ3/guest/native.h"
 
+// The engine's PCX decoders and its surface: the file's header, and the
+// engine's surface that the pixels are decoded into and the PCX reader reads
+// files into, which holds one of jgl's surfaces.
 namespace civ3 {
 
 struct Window;
@@ -136,41 +135,6 @@ struct SurfaceLayout {
 	embed<RegionMap> dropdown_spots;     // 0x254, as link_spots
 	uint32_t dropdown_count;           // 0x2b4
 };
-// Original SurfaceLayout.jgl_surface = 0x04.
-// Original SurfaceLayout.jgl_flags = 0x08.
-// Original SurfaceLayout.draw_text_hook = 0x0c.
-// Original SurfaceLayout.paragraph_hook = 0x10.
-// Original SurfaceLayout.indent = 0x14.
-// Original SurfaceLayout.pending_indent = 0x18.
-// Original SurfaceLayout.lines = 0x1c.
-// Original SurfaceLayout.kind = 0x20.
-// Original SurfaceLayout.unused_24 = 0x24.
-// Original SurfaceLayout.pixel_format_set = 0x28.
-// Original SurfaceLayout.unused_2c = 0x2c.
-// Original SurfaceLayout.draw_style = 0x30.
-// Original SurfaceLayout.wrap_style = 0x34.
-// Original SurfaceLayout.measure_style = 0x38.
-// Original SurfaceLayout.tag = 0x3c.
-// Original SurfaceLayout.markup = 0x40.
-// Original SurfaceLayout.dropdown = 0x44.
-// Original SurfaceLayout.wrap_dropdown = 0x48.
-// Original SurfaceLayout.measure_dropdown = 0x4c.
-// Original SurfaceLayout.draw_dropdown = 0x50.
-// Original SurfaceLayout.dropdown_arrow = 0x54.
-// Original SurfaceLayout.unused_58 = 0x58.
-// Original SurfaceLayout.fonts = 0x5c.
-// Original SurfaceLayout.text_colors = 0x6c.
-// Original SurfaceLayout.shadow_colors = 0x7c.
-// Original SurfaceLayout.shadow_dx = 0x8c.
-// Original SurfaceLayout.shadow_dy = 0x9c.
-// Original SurfaceLayout.own_palette = 0xac.
-// Original SurfaceLayout.link_count = 0xb0.
-// Original SurfaceLayout.link_spots = 0xb4.
-// Original SurfaceLayout.link_targets = 0x114.
-// Original SurfaceLayout.link_names = 0x1b4.
-// Original SurfaceLayout.dropdown_spots = 0x254.
-// Original SurfaceLayout.dropdown_count = 0x2b4.
-// Original SurfaceLayout size = 0x2b8.
 struct Surface : View<Surface, SurfaceLayout> {
 	using View::View;
 	VptrField vfptr() const { return vtable(); }
@@ -208,13 +172,7 @@ struct Surface : View<Surface, SurfaceLayout> {
 	CIV3_VIRTUAL(delete_owned, 0x0c, void(uint32_t))
 };
 
-// The vtable slots of jgl's object, which the global
-// `jgl` points to, that the surface's methods call, thiscall: a new jgl
-// surface of an owner (owner, flags), and the destruction of one (surface).
-// Its IsRGB565 (slot 0xb4), which the originals ask before most colours, is
-// `xor eax,eax; ret`: every surface is RGB555 (jgl/include/jgl/surface.h,
-// SurfaceFormat), so the hand-written code takes RGB555's colours and asks
-// it nothing.
+// Vtable slots of jgl's global object. IsRGB565 always returns 0 (all surfaces are RGB555).
 namespace jgl_object {
 inline constexpr uint32_t window = 0x20;      // (): the game's window (an HWND), which keys are posted to
 inline constexpr uint32_t instance = 0x24;    // (): the game's module (an HINSTANCE), as a window's GWL_HINSTANCE gives it [likely]
@@ -259,8 +217,6 @@ inline constexpr uint32_t format = 0xe4;      // (): its pixel format, the bits 
 inline constexpr uint32_t set_palette = 0xec; // (jgl palette)
 } // namespace jgl_surface
 
-// The clip RECT that jgl_surface::clip gives, and the pixel format that
-// jgl_surface::format gives (jgl::SurfaceFormat, jgl/include/jgl/surface.h).
 struct ClipLayout {
 	int32_t left, top, right, bottom;
 };
@@ -282,8 +238,6 @@ struct PixelFormat : View<PixelFormat, PixelFormatLayout> {
 	CIV3_FIELDS(bits, rgb565)
 };
 
-// The drawing interfaces owned by jgl. Civ3 uses their vtables so the
-// same paths work with either implementation of jgl.
 struct JglFont;
 struct JglObjectLayout { vptr vtable; };
 struct JglObject : View<JglObject, JglObjectLayout> {
@@ -384,3 +338,17 @@ struct JglPalette : View<JglPalette, JglObjectLayout> {
 inline JglPalette drawing_palette(Palette palette) { return JglPalette(palette.jgl_palette()); }
 
 } // namespace civ3
+
+namespace civ3::engine {
+
+uint32_t pcx_image_size(gaddr<const char> path, gaddr<uint32_t> width, gaddr<uint32_t> height);
+
+uint32_t pcx_decode(Surface surface, PcxHeader data, uint32_t size, Palette palette, uint32_t first, uint32_t count);
+uint32_t pcx_decode16(Surface surface, PcxHeader data, uint32_t unused_arg_1, Palette to, uint32_t first, uint32_t unused_arg_4);
+uint32_t pcx_decode8(Surface surface, PcxHeader data, uint32_t size, civ3::Palette palette, uint32_t first, uint32_t count);
+void dotted_hline16(civ3::Surface surface, uint32_t left, uint32_t right, uint32_t y, uint32_t colour);
+void dotted_vline16(civ3::Surface surface, uint32_t x, uint32_t top, uint32_t bottom, uint32_t colour);
+void dotted_hline8(civ3::Surface surface, uint32_t left, uint32_t right, uint32_t y, uint32_t colour);
+void dotted_vline8(civ3::Surface surface, uint32_t x, uint32_t top, uint32_t bottom, uint32_t colour);
+
+} // namespace civ3::engine

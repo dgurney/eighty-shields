@@ -1,7 +1,3 @@
-// The scenario's unit types, its PRTO section: one record per unit type,
-// whose fields are the file's from the record's length on. A unit's type is
-// its index in the scenario's array. The readers, the write and the
-// constructor are in civ3/game/biq/unit_type.cpp.
 #pragma once
 
 #include "civ3/crt/runtime.h"
@@ -9,6 +5,10 @@
 #include "civ3/guest/view.h"
 #include "civ3/guest/word.h"
 
+// The scenario's unit types, its PRTO section: one record per unit type,
+// whose fields are the file's from the record's length on. A unit's type is
+// its index in the scenario's array. The readers, the write and the
+// constructor are in civ3/game/biq/unit_type.cpp.
 namespace civ3::biq {
 
 // MSVC 6's std::vector<int>: its allocator, which is empty and takes a byte,
@@ -21,10 +21,6 @@ struct IntVectorLayout {
 	gaddr<int32_t> last;               // 0x08
 	gaddr<int32_t> end;                // 0x0c
 };
-// Original IntVectorLayout.first = 0x04.
-// Original IntVectorLayout.last = 0x08.
-// Original IntVectorLayout.end = 0x0c.
-// Original IntVectorLayout size = 0x10.
 struct IntVector : View<IntVector, IntVectorLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, first, last, end)
@@ -37,9 +33,6 @@ struct IntListLayout {
 	int32_t count;                     // 0x04
 	embed<IntVector> items;            // 0x08
 };
-// Original IntListLayout.count = 0x04.
-// Original IntListLayout.items = 0x08.
-// Original IntListLayout size = 0x18.
 struct IntList : View<IntList, IntListLayout> {
 	using View::View;
 	CIV3_FIELDS(unknown_0, count, items)
@@ -92,46 +85,6 @@ struct UnitTypeLayout {
 	uint32_t more_abilities;           // 0x130, has_ability's from 32 on
 	int32_t air_defence;               // 0x134
 };
-// Original UnitTypeLayout.zone_of_control = 0x004.
-// Original UnitTypeLayout.name = 0x008.
-// Original UnitTypeLayout.civilopedia_entry = 0x028.
-// Original UnitTypeLayout.bombard_strength = 0x048.
-// Original UnitTypeLayout.bombard_range = 0x04c.
-// Original UnitTypeLayout.capacity = 0x050.
-// Original UnitTypeLayout.shield_cost = 0x054.
-// Original UnitTypeLayout.defence = 0x058.
-// Original UnitTypeLayout.icon = 0x05c.
-// Original UnitTypeLayout.attack = 0x060.
-// Original UnitTypeLayout.operational_range = 0x064.
-// Original UnitTypeLayout.population_cost = 0x068.
-// Original UnitTypeLayout.rate_of_fire = 0x06c.
-// Original UnitTypeLayout.movement = 0x070.
-// Original UnitTypeLayout.required_tech = 0x074.
-// Original UnitTypeLayout.upgrade_to = 0x078.
-// Original UnitTypeLayout.required_resources = 0x07c.
-// Original UnitTypeLayout.abilities = 0x088.
-// Original UnitTypeLayout.ai_strategies = 0x08c.
-// Original UnitTypeLayout.available_to = 0x090.
-// Original UnitTypeLayout.old_orders = 0x094.
-// Original UnitTypeLayout.old_air_missions = 0x098.
-// Original UnitTypeLayout.unit_class = 0x09c.
-// Original UnitTypeLayout.base_type = 0x0a0.
-// Original UnitTypeLayout.hit_point_bonus = 0x0a4.
-// Original UnitTypeLayout.actions = 0x0a8.
-// Original UnitTypeLayout.bombard_effects = 0x0bc.
-// Original UnitTypeLayout.ignore_movement_cost = 0x0c0.
-// Original UnitTypeLayout.requires_support = 0x0d0.
-// Original UnitTypeLayout.cost_format = 0x0d4.
-// Original UnitTypeLayout.telepad_range = 0x0d8.
-// Original UnitTypeLayout.unit_telepads = 0x0dc.
-// Original UnitTypeLayout.enslave_results_in = 0x0f4.
-// Original UnitTypeLayout.stealth_targets = 0x0f8.
-// Original UnitTypeLayout.building_telepads = 0x110.
-// Original UnitTypeLayout.creates_craters = 0x128.
-// Original UnitTypeLayout.worker_strength = 0x12c.
-// Original UnitTypeLayout.more_abilities = 0x130.
-// Original UnitTypeLayout.air_defence = 0x134.
-// Original UnitTypeLayout size = 0x138.
 struct UnitType : View<UnitType, UnitTypeLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("PRTO");
@@ -221,3 +174,13 @@ bool contains(IntList l, int32_t v);
 
 } // namespace civ3::biq
 
+namespace civ3::game {
+
+gaddr<int32_t> int_list_reset(civ3::biq::IntList list);
+civ3::biq::UnitType unit_type_construct(civ3::biq::UnitType t);
+uint32_t unit_type_destruct(civ3::biq::UnitType t);
+uint32_t unit_type_upgrade_actions(civ3::biq::UnitType t);
+
+Word unit_type_reset(civ3::biq::UnitType t);
+
+} // namespace civ3::game

@@ -75,12 +75,6 @@ struct MpWaitDialogLayout {
 	uint32_t opened_at;                // 0xce0, timeGetTime's
 	int32_t unknown_ce4;               // 0xce4, cleared as it is built [what: who reads it]
 };
-// Original MpWaitDialogLayout.drop = 0x574.
-// Original MpWaitDialogLayout.drop_images = 0xc48.
-// Original MpWaitDialogLayout.player = 0xccc.
-// Original MpWaitDialogLayout.rect = 0xcd0.
-// Original MpWaitDialogLayout.opened_at = 0xce0.
-// Original MpWaitDialogLayout.unknown_ce4 = 0xce4.
 struct MpWaitDialog : View<MpWaitDialog, MpWaitDialogLayout> {
 	using View::View;
 	CIV3_FIELDS(form, drop, drop_images, player, rect, opened_at, unknown_ce4)

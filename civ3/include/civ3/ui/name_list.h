@@ -1,8 +1,3 @@
-// The name list: the list template's instance that the interface's controls
-// keep their rows and lines in, 0x30 bytes with a cursor, its nodes and its
-// items, and its methods. The compiler inlines some of them (the count, the
-// staged add, the cursor's id and name), whose callers here call them as
-// functions.
 #pragma once
 
 #include "civ3/engine/flc.h"
@@ -11,6 +6,11 @@
 #include "civ3/guest/view.h"
 #include "civ3/guest/word.h"
 
+// The name list: the list template's instance that the interface's controls
+// keep their rows and lines in, 0x30 bytes with a cursor, its nodes and its
+// items, and its methods. The compiler inlines some of them (the count, the
+// staged add, the cursor's id and name), whose callers here call them as
+// functions.
 namespace civ3 {
 
 // An MSVC vbtable, which an object with a virtual base points to (its
@@ -38,12 +38,6 @@ struct NameItemLayout {
 	vptr base_vtable;                  // 0x10, globals::name_item_vtable
 	gaddr<Arena> base_arena;           // 0x14
 };
-// Original NameItemLayout.name = 0x04.
-// Original NameItemLayout.unknown_8 = 0x08.
-// Original NameItemLayout.tag = 0x0c.
-// Original NameItemLayout.base_vtable = 0x10.
-// Original NameItemLayout.base_arena = 0x14.
-// Original NameItemLayout size = 0x18.
 struct NameItem : View<NameItem, NameItemLayout> {
 	using View::View;
 	static NameItem from_arena_base(ArenaVirtualBase base) {
@@ -79,13 +73,6 @@ struct NameNodeLayout {
 	vptr base_vtable;                  // 0x14, globals::name_node_vtable
 	gaddr<Arena> base_arena;           // 0x18
 };
-// Original NameNodeLayout.id = 0x04.
-// Original NameNodeLayout.item = 0x08.
-// Original NameNodeLayout.next = 0x0c.
-// Original NameNodeLayout.prev = 0x10.
-// Original NameNodeLayout.base_vtable = 0x14.
-// Original NameNodeLayout.base_arena = 0x18.
-// Original NameNodeLayout size = 0x1c.
 struct NameNode : View<NameNode, NameNodeLayout> {
 	using View::View;
 	static NameNode from_arena_base(ArenaVirtualBase base) {
@@ -112,17 +99,6 @@ struct NameListLayout {
 	vptr base_vtable;                  // 0x28
 	gaddr<Arena> base_arena;           // 0x2c
 };
-// Original NameListLayout.first = 0x08.
-// Original NameListLayout.cursor = 0x0c.
-// Original NameListLayout.count = 0x10.
-// Original NameListLayout.index = 0x14.
-// Original NameListLayout.arena = 0x18.
-// Original NameListLayout.name = 0x1c.
-// Original NameListLayout.unknown_20 = 0x20.
-// Original NameListLayout.tag = 0x24.
-// Original NameListLayout.base_vtable = 0x28.
-// Original NameListLayout.base_arena = 0x2c.
-// Original NameListLayout size = 0x30.
 struct NameList : View<NameList, NameListLayout> {
 	using View::View;
 	static NameList from_arena_base(ArenaVirtualBase base) {
@@ -235,3 +211,18 @@ namespace civ3::ui {
 void name_list_virtual_base_destruct(gaddr<void> base);
 } // namespace civ3::ui
 
+namespace civ3::ui {
+
+gaddr<void> name_list_base_delete(ArenaVirtualBase base, uint32_t flags);
+gaddr<void> palette_list_base_delete(ArenaVirtualBase base, uint32_t flags);
+gaddr<void> name_list_base2_delete(ArenaVirtualBase base, uint32_t flags);
+
+uint32_t picture_list_add(NameList self, uint32_t id);
+gaddr<void> arena_object_delete(ArenaVirtualBase base, uint32_t flags);
+gaddr<void> name_node_delete(ArenaVirtualBase base, uint32_t flags);
+gaddr<void> name_item_delete(ArenaVirtualBase base, uint32_t flags);
+gaddr<void> palette_item_delete(ArenaVirtualBase base, uint32_t flags);
+gaddr<void> picture_item_delete(ArenaVirtualBase base, uint32_t flags);
+gaddr<void> name_list_vbase_delete(ArenaVirtualBase base, uint32_t flags);
+
+} // namespace civ3::ui

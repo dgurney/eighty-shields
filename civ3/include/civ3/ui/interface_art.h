@@ -1,8 +1,3 @@
-// The art and texts the interface loads at the start, and again after a
-// scenario loads (0x0059a760 calls interface_load_art and main_gui_load_art
-// for both): the popups' and title's, the explosions' shade tables, the
-// controls' and cursors', the cities', units' and advisors' pictures, the
-// buildings' Civilopedia icons and the main screen's interface's.
 #pragma once
 
 #include "civ3/engine/flc.h"
@@ -10,6 +5,11 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/guest/view.h"
 
+// The art and texts the interface loads at the start, and again after a
+// scenario loads (0x0059a760 calls interface_load_art and main_gui_load_art
+// for both): the popups' and title's, the explosions' shade tables, the
+// controls' and cursors', the cities', units' and advisors' pictures, the
+// buildings' Civilopedia icons and the main screen's interface's.
 namespace civ3 {
 
 // A building's art (0x40 bytes, by its index in improvement_art), as its
@@ -28,10 +28,6 @@ struct ImprovementArtLayout {
 	gaddr<gaddr<char>> small;          // 0x38
 	gaddr<gaddr<char>> large;          // 0x3c
 };
-// Original ImprovementArtLayout.sprite = 0x0c.
-// Original ImprovementArtLayout.small = 0x38.
-// Original ImprovementArtLayout.large = 0x3c.
-// Original ImprovementArtLayout size = 0x40.
 struct ImprovementArt : View<ImprovementArt, ImprovementArtLayout> {
 	using View::View;
 	CIV3_FIELDS(kind, number, unknown_08, sprite, small, large)
@@ -135,3 +131,15 @@ Sprite main_gui_job_icon(MainGui self, int32_t job);
 } // namespace ui
 } // namespace civ3
 
+namespace civ3::ui {
+
+uint32_t font_table_static_initialize();
+void font_table_static_destroy();
+
+} // namespace civ3::ui
+
+namespace civ3::ui {
+
+civ3::ImprovementArt improvement_art_construct(civ3::ImprovementArt art);
+
+} // namespace civ3::ui

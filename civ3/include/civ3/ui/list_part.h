@@ -1,11 +1,11 @@
-// The list part's defaults. The image provides the initial values for one
-// block, and startup initializes the other.
 #pragma once
 
 #include "civ3/guest/native.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/guest/view.h"
 
+// The list part's defaults. The image provides the initial values for one
+// block, and startup initializes the other.
 namespace civ3 {
 
 // list_part_image_defaults, 0x48 bytes of the image's data.
@@ -34,9 +34,6 @@ struct ListPartLiveDefaultsLayout {
 	gaddr<DrawingFont> fonts[3];       // 0x0c
 	uint32_t frame_colors[2], unknown_b8, focus_color;
 };
-// Original ListPartLiveDefaultsLayout.fonts = 0x0c.
-// Original ListPartLiveDefaultsLayout.frame_colors = 0x18.
-// Original ListPartLiveDefaultsLayout size = 0x28.
 struct ListPartLiveDefaults : View<ListPartLiveDefaults, ListPartLiveDefaultsLayout> {
 	using View::View;
 	CIV3_FIELDS(height, text_indent, margin, fonts, frame_colors, unknown_b8, focus_color)
@@ -62,3 +59,8 @@ uint32_t choice_list_add(ListBoxBase self, gaddr<const char> text, int32_t id);
 } // namespace ui
 } // namespace civ3
 
+namespace civ3::ui {
+
+uint32_t scroll_bar_width_init();
+
+} // namespace civ3::ui

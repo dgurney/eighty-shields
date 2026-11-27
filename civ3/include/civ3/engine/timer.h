@@ -1,9 +1,10 @@
-// The engine timer, shared by windows, buttons and hover regions.
 #pragma once
 
 #include "civ3/guest/code.h"
 #include "civ3/guest/word.h"
+#include "civ3/guest/native.h"
 
+// The engine timer, shared by windows, buttons and hover regions.
 namespace civ3 {
 
 // event_sink dispatches the arguments in this order. Button timers take
@@ -30,18 +31,6 @@ struct EngineTimerLayout {
 	uint32_t resolution;
 	uint32_t reserved;
 };
-// Original EngineTimerLayout.direct_callback = 0x04.
-// Original EngineTimerLayout.flags = 0x08.
-// Original EngineTimerLayout.id = 0x0c.
-// Original EngineTimerLayout.callback = 0x10.
-// Original EngineTimerLayout.method = 0x14.
-// Original EngineTimerLayout.second_argument = 0x18.
-// Original EngineTimerLayout.first_argument = 0x1c.
-// Original EngineTimerLayout.interval = 0x20.
-// Original EngineTimerLayout.posted = 0x24.
-// Original EngineTimerLayout.resolution = 0x28.
-// Original EngineTimerLayout.reserved = 0x2c.
-// Original EngineTimerLayout size = 0x30.
 struct EngineTimer : View<EngineTimer, EngineTimerLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, direct_callback, flags, id, callback, method, second_argument, first_argument, interval, posted,
@@ -49,3 +38,25 @@ struct EngineTimer : View<EngineTimer, EngineTimerLayout> {
 };
 
 } // namespace civ3
+
+namespace civ3::engine {
+
+civ3::EngineTimer timer_construct(civ3::EngineTimer timer);
+uint32_t timer_destruct(EngineTimer timer);
+uint32_t timer_stop(civ3::EngineTimer timer);
+uint32_t timer_reset(civ3::EngineTimer timer);
+uint32_t timer_callback_tick(uint32_t unused_arg_0, uint32_t unused_arg_1, EngineTimer timer, uint32_t unused_arg_3, uint32_t unused_arg_4);
+uint32_t timer_system_init();
+uint32_t timer_system_shutdown();
+
+EngineTimer timer_delete(EngineTimer timer, uint32_t flags);
+uint32_t timer_configure_callback(EngineTimer timer, TimerCallback callback, Word first_argument, uint32_t interval, uint32_t resolution);
+uint32_t timer_configure_method(EngineTimer timer, TimerMethod method, Word first_argument, Word second_argument, uint32_t interval, uint32_t resolution);
+uint32_t timer_set(EngineTimer timer, TimerCallback callback, Word first_argument, uint32_t interval, uint32_t resolution);
+uint32_t timer_set_method(EngineTimer timer, TimerMethod method, Word first_argument, Word second_argument, uint32_t interval, uint32_t resolution);
+uint32_t timer_set_window(EngineTimer timer, TimerMethod method, Word first_argument, Word second_argument, uint32_t interval, uint32_t resolution);
+uint32_t timer_start_periodic(EngineTimer timer);
+uint32_t timer_start_window(EngineTimer timer);
+uint32_t timer_message_tick(uint32_t, uint32_t, EngineTimer timer, uint32_t);
+
+} // namespace civ3::engine

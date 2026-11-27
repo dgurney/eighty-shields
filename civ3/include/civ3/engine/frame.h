@@ -9,11 +9,6 @@ struct SurfaceFrameLayout {
 	gaddr<Surface> background;
 	uint32_t key;
 };
-// Original SurfaceFrameLayout.horizontal = 0x10.
-// Original SurfaceFrameLayout.vertical = 0x18.
-// Original SurfaceFrameLayout.background = 0x20.
-// Original SurfaceFrameLayout.key = 0x24.
-// Original SurfaceFrameLayout size = 0x28.
 struct SurfaceFrame : View<SurfaceFrame, SurfaceFrameLayout> {
 	using View::View;
 	CIV3_FIELDS(corners, horizontal, vertical, background, key)

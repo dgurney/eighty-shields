@@ -2,10 +2,9 @@
 // constructor, reset, destructor, reader, write and the setters of their
 // starting units and techs.
 
-#include "civ3/game/biq/native/leader.h"
+#include "civ3/game/biq/leader.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/clamp.h"
-#include "civ3/game/biq/leader.h"
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/writer.h"
 #include "civ3/guest/override.h"

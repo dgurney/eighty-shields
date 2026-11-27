@@ -1,6 +1,3 @@
-// The main screen: the form (C3X's Main_Screen_Form, the global main_screen)
-// that shows the map, takes the player's keys and clicks and turns them into
-// the game's commands, and the messages it shows on the map.
 #pragma once
 
 #include "civ3/engine/drawing.h"
@@ -11,12 +8,15 @@
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/ui/controls.h"
-#include "civ3/engine/native/progress_window.h"
+#include "civ3/engine/window.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/ui/animator_state.h"
 #include "civ3/guest/view.h"
 
+// The main screen: the form (C3X's Main_Screen_Form, the global main_screen)
+// that shows the map, takes the player's keys and clicks and turns them into
+// the game's commands, and the messages it shows on the map.
 namespace civ3 {
 struct ContextMenu;
 }
@@ -47,14 +47,6 @@ struct MapMessageLayout {
 	uint32_t shown_at;                 // 0x168
 	uint32_t duration;                 // 0x16c, in milliseconds
 };
-// Original MapMessageLayout.font = 0x008.
-// Original MapMessageLayout.color = 0x014.
-// Original MapMessageLayout.index = 0x020.
-// Original MapMessageLayout.shown = 0x026.
-// Original MapMessageLayout.timer = 0x038.
-// Original MapMessageLayout.text = 0x068.
-// Original MapMessageLayout.shown_at = 0x168.
-// Original MapMessageLayout size = 0x170.
 struct MapMessage : View<MapMessage, MapMessageLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, waiting, font, flags, back_color, color, x, y, index, lowered, on_screen, shown, rect, timer, text, shown_at, duration)
@@ -69,7 +61,6 @@ struct UnitIdNodeLayout {
 	gaddr<struct UnitIdNode> next; // 0x08
 	gaddr<struct UnitIdNode> prev; // 0x0c
 };
-// Original UnitIdNodeLayout size = 0x10.
 struct UnitIdNode : View<UnitIdNode, UnitIdNodeLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, id, next, prev)
@@ -83,7 +74,6 @@ struct UnitIdListLayout {
 	gaddr<UnitIdNode> first;           // 0x08
 	gaddr<UnitIdNode> last;            // 0x0c
 };
-// Original UnitIdListLayout size = 0x10.
 struct UnitIdList : View<UnitIdList, UnitIdListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, count, first, last)
@@ -100,9 +90,6 @@ struct MenuUnitItemLayout {
 	uint8_t colored;                   // 0x09, its type has ability 0x0d, its item coloured [guess]
 	uint8_t idle;                      // 0x0a, it has no orders (Unit::state 0)
 };
-// Original MenuUnitItemLayout.in_army = 0x08.
-// Original MenuUnitItemLayout.idle = 0x0a.
-// Original MenuUnitItemLayout size = 0x0c.
 struct MenuUnitItem : View<MenuUnitItem, MenuUnitItemLayout> {
 	using View::View;
 	CIV3_FIELDS(unit, depth, in_army, colored, idle)
@@ -119,8 +106,6 @@ struct MenuUnitItemsLayout {
 	gaddr<MenuUnitItem> last;          // 0x08
 	gaddr<MenuUnitItem> end;           // 0x0c
 };
-// Original MenuUnitItemsLayout.first = 0x04.
-// Original MenuUnitItemsLayout.end = 0x0c.
 struct MenuUnitItems : View<MenuUnitItems, MenuUnitItemsLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, first, last, end)
@@ -145,7 +130,6 @@ struct MapRedrawListLayout {
 	gaddr<Point16> end;
 };
 // Original MapRedrawListLayout.first = 4.
-// Original MapRedrawListLayout size = 0x10.
 struct MapRedrawList : View<MapRedrawList, MapRedrawListLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, first, last, end)
@@ -209,8 +193,6 @@ struct CommandButtonLayout {
 	uint32_t command;                  // 0x6d4, UnitType::Actions' word and bit
 	int32_t text;                      // 0x6d8
 };
-// Original CommandButtonLayout.command = 0x6d4.
-// Original CommandButtonLayout size = 0x6dc.
 struct CommandButton : View<CommandButton, CommandButtonLayout> {
 	using View::View;
 	CIV3_FIELDS(button, command, text)
@@ -363,52 +345,6 @@ struct MainGuiLayout {
 	NoticeAction notice_action;            // 0x16ce0
 	embed<CommandButton> command_buttons[42]; // 0x16ce4
 };
-// Original MainGuiLayout.unknown_584 = 0x584.
-// Original MainGuiLayout.open = 0x585.
-// Original MainGuiLayout.labels = 0x1294.
-// Original MainGuiLayout.menu_tooltip = 0x2cfc.
-// Original MainGuiLayout.civilopedia_tooltip = 0x2e00.
-// Original MainGuiLayout.loaded_cycle_buttons = 0x2f0c.
-// Original MainGuiLayout.loaded_next_turn = 0x331c.
-// Original MainGuiLayout.loaded_global_warming = 0x3524.
-// Original MainGuiLayout.loaded_boxes = 0x3628.
-// Original MainGuiLayout.loaded_menu_buttons = 0x3c40.
-// Original MainGuiLayout.loaded_player_list_arrows = 0x3e48.
-// Original MainGuiLayout.loaded_player_list_bar = 0x4154.
-// Original MainGuiLayout.loaded_player_list_parts = 0x4258.
-// Original MainGuiLayout.loaded_labels = 0x435c.
-// Original MainGuiLayout.loaded_buttons = 0x4460.
-// Original MainGuiLayout.unit_actions = 0x4870.
-// Original MainGuiLayout.advisors_button = 0x845c.
-// Original MainGuiLayout.map_button = 0x9204.
-// Original MainGuiLayout.civilopedia_button = 0x98d8.
-// Original MainGuiLayout.navigator_buttons = 0x9fac.
-// Original MainGuiLayout.city_mode = 0x10638.
-// Original MainGuiLayout.like_units = 0x10648.
-// Original MainGuiLayout.unit_mode = 0x10658.
-// Original MainGuiLayout.navigator = 0x10720.
-// Original MainGuiLayout.refresh_flags = 0x11238.
-// Original MainGuiLayout.navigator_rect = 0x13f38.
-// Original MainGuiLayout.messages = 0x590.
-// Original MainGuiLayout.screen_buttons = 0xd64c.
-// Original MainGuiLayout.font_12 = 0x10618.
-// Original MainGuiLayout.notice_window = 0x1123c.
-// Original MainGuiLayout.players_toggle = 0x13f18.
-// Original MainGuiLayout.players_marks = 0x13f68.
-// Original MainGuiLayout.players_rows = 0x14058.
-// Original MainGuiLayout.next_message = 0x10630.
-// Original MainGuiLayout.message_x = 0x1065c.
-// Original MainGuiLayout.message_from = 0x106f0.
-// Original MainGuiLayout.progress = 0x138f0.
-// Original MainGuiLayout.status_left = 0x13fe8.
-// Original MainGuiLayout.status_bottom = 0x13ff4.
-// Original MainGuiLayout.game_end_image = 0x140d8.
-// Original MainGuiLayout.player_list_divider = 0x14104.
-// Original MainGuiLayout.images = 0x14130.
-// Original MainGuiLayout.timer = 0x16c80.
-// Original MainGuiLayout.second_timer = 0x16cb0.
-// Original MainGuiLayout.notice_action = 0x16ce0.
-// Original MainGuiLayout.command_buttons = 0x16ce4.
 struct MainGui : View<MainGui, MainGuiLayout> {
 	using View::View;
 	CIV3_FIELDS(form, notice, notice_mood, notice_advisor, progress_open, toggle_hovered, players_expanded, boxes_placed, unknown_584, open, notice_shown, unknown_587, mark_hovered, units_control, messages, next_message, message_x, message_y, jump_at, message_time, message_from, notice_window, progress, players_toggle, players_box_13f28, labels, menu_tooltip, civilopedia_tooltip, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
@@ -541,37 +477,6 @@ struct MainScreenLayout {
 	int32_t mouse_y;                   // 0x2e1b4
 	embed<Animator> animator;          // 0x2e1b8, the animator (civ3/include/civ3/ui/animator.h, animator_at)
 };
-// Original MainScreenLayout.map_messages = 0x590.
-// Original MainScreenLayout.current_unit = 0x4d74.
-// Original MainScreenLayout.scroll_speed = 0x4db8.
-// Original MainScreenLayout.screen_player = 0x4dbc.
-// Original MainScreenLayout.site_sides = 0x4dcc.
-// Original MainScreenLayout.joining = 0x4e95.
-// Original MainScreenLayout.scroll_x = 0x4e98.
-// Original MainScreenLayout.main_gui_open = 0x59d5.
-// Original MainScreenLayout.main_gui_units_control = 0x59dc.
-// Original MainScreenLayout.main_menu_line = 0x2e194.
-// Original MainScreenLayout.turn_waiting = 0x2e198.
-// Original MainScreenLayout.units_listed = 0x4e20.
-// Original MainScreenLayout.screen_tile_left = 0x4e70.
-// Original MainScreenLayout.dragging = 0x4e80.
-// Original MainScreenLayout.drag = 0x4e84.
-// Original MainScreenLayout.clicked_unit = 0x4d84.
-// Original MainScreenLayout.hold_timer = 0x4e24.
-// Original MainScreenLayout.unknown_4e94 = 0x4e94.
-// Original MainScreenLayout.completed_unit_cycle = 0x4ec0.
-// Original MainScreenLayout.ambient_sound = 0x4ec4.
-// Original MainScreenLayout.blink = 0x4ec8.
-// Original MainScreenLayout.mode = 0x4ecc.
-// Original MainScreenLayout.mode_5 = 0x4ed0.
-// Original MainScreenLayout.unknown_4ed4 = 0x4ed4.
-// Original MainScreenLayout.turn_window = 0x4ed8.
-// Original MainScreenLayout.main_gui = 0x5450.
-// Original MainScreenLayout.selectable = 0x2e150.
-// Original MainScreenLayout.cycle_cursor = 0x2e160.
-// Original MainScreenLayout.loading = 0x2e199.
-// Original MainScreenLayout.goto_shown = 0x2e1ac.
-// Original MainScreenLayout.mouse_x = 0x2e1b0.
 struct MainScreen : View<MainScreen, MainScreenLayout> {
 	using View::View;
 	CIV3_FIELDS(form, cnsl, map_messages, current_unit_holder_vtable, current_unit, double_clicked, clicked_city, clicked_box_part,
@@ -1224,3 +1129,23 @@ void menu_unit_item_write_text(MenuUnitItem self);
 } // namespace ui
 } // namespace civ3
 
+namespace civ3 {
+struct Animator;
+class SavedFields;
+}
+
+namespace civ3::ui {
+
+void main_gui_destruct(MainGui self);
+void animator_destruct(Animator self);
+void console_fields(DataIO io, const SavedFields& fields);
+void main_screen_destruct(MainScreen self);
+MainScreen main_screen_construct(MainScreen self);
+
+void command_button_destruct(Button button);
+void progress_window_destruct(Form form);
+void map_message_destruct(MapMessage message);
+MapMessage map_message_delete(MapMessage message, uint32_t flags);
+void map_list_destroy_range(gaddr<Point16> first, gaddr<Point16> last);
+
+} // namespace civ3::ui

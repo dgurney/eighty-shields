@@ -1,10 +1,4 @@
-// The C runtime's strncpy (MSVC 6, statically linked), which the scenario
-// loader calls on a copy that can overlap its source
-// (civ3/game/biq/scenario_file.cpp), so that the original's order of reads
-// and writes decides the bytes. The runtime's other string and memory
-// functions are not in the hand-written build (tools/tester/data/areas.toml,
-// crt); hand-written callers use the host's, which give the same results
-// where the copies do not overlap.
+// MSVC 6 strncpy: preserves forward dword/byte read/write order for overlapping scenario loader copies.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/bytes.h"
@@ -30,13 +24,7 @@ void pad(const Bytes& out, uint32_t d, uint32_t n) {
 
 } // namespace
 
-// The original's loops: it copies bytes until the source is aligned, then
-// dwords, then the rest by bytes, and pads the count with zero bytes after
-// the terminator. A dword with the terminator is stored with its bytes from
-// it on cleared, and whole dwords and then bytes follow; after a terminator
-// copied as a byte, bytes come first until the destination is aligned.
-// Forwards, so a destination below an overlapping source gets the same
-// bytes, and one above it reads what it wrote, as the original does.
+// Forward byte-align, dword copy, tail byte copy, and zero-padding matching MSVC 6's overlap behavior.
 civ3::gaddr<char> civ3::crt::strncpy_msvc(gaddr<char> dst, gaddr<const char> src, uint32_t n) {
 	const Bytes in(src), out(dst);
 	uint32_t s = 0, d = 0;

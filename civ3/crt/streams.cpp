@@ -1,21 +1,6 @@
-// The C runtime's streams (MSVC 6, multithreaded) on the platform's
-// (platform/stream.h): the host C library's buffered files, in Windows' text
-// mode where the original's are.
-//
-// A FILE stays in guest memory as the game's handle on its stream. The
-// game reads two of its fields: _flag's _IOEOF
-// (feof: map_music_custom, high_scores_read and the text reader) and _file,
-// which it gives to _filelength (0x00493300, 0x00493480, 0x004935b0). _file
-// is the stream's handle here, from `handle_base` on, past the original's
-// handles, which _isatty takes for no device. _cnt stays 0, so printf's and
-// scanf's formatting call _flsbuf, _filbuf and _ungetc_lk for each byte.
-// Nothing sets errno, which the game never reads (it never calls _errno).
-//
-// The game's modes are the literals of its fopen calls, "rb", "wb", "r",
-// "rt", "a" and "a+", and its one stream that both reads and writes
-// (0x0047aea0's "a+") is only written: so the original's failures of a read
-// after a write without a seek, and the reverse, are not kept. Nor is its
-// failed seek's loss of what its buffer held.
+// MSVC 6 CRT streams backed by platform::stream.
+// CrtFile stays allocated with _cnt=0 so formatted I/O routes through _flsbuf/_filbuf/_ungetc_lk;
+// _file holds the slot handle (from handle_base) and _flag mirrors EOF/error.
 
 #include "platform/sync.h"
 #include "civ3/crt/runtime.h"
@@ -98,9 +83,7 @@ Parsed parse(std::string_view m) {
 
 } // namespace
 
-// The host's opened stream, with a guest FILE for remaining guest readers,
-// and the CRITICAL_SECTION after it that the original's FILE (_FILEX) has,
-// which lock_stream takes.
+// Allocates CrtFile plus a trailing CRITICAL_SECTION (24 bytes, as in MSVC's _FILEX).
 civ3::gaddr<civ3::CrtFile> civ3::crt::fopen(gaddr<const char> name, gaddr<const char> mode) {
 	const Parsed parsed = parse(Bytes(mode).str());
 	const stream::Opened o = stream::open(Bytes(name).str(), parsed.mode);
@@ -221,14 +204,8 @@ int32_t civ3::crt::fflush(gaddr<CrtFile> at) {
 	return ok ? 0 : -1;
 }
 
-// The lock that fprintf and fscanf take around their work (_lock_file and
-// _unlock_file, 0x00651194 and 0x006511e6): of one of _iob's twenty streams
-// the runtime's lock of it (_lock's 0x1c on, civ3/crt/host.cpp), of another
-// the CRITICAL_SECTION after its FILE, here the platform's lock. It decides
-// nothing in the game, where no other thread uses the game's streams; the
-// hand-written callers take it where the originals do, as the platform's
-// locks are calls that the tester's call log compares (as the network
-// layer's, civ3/net/layer.cpp).
+// _lock_file (0x00651194) and _unlock_file (0x006511e6): _iob streams use CRT lock 0x1c+i;
+// dynamic streams use the trailing platform::sync lock.
 namespace {
 bool in_iob(civ3::gaddr<CrtFile> at) {
 	const civ3::gaddr<civ3::CrtFile> base = standard_files().ptr();
@@ -244,9 +221,6 @@ void civ3::crt::unlock_stream(gaddr<CrtFile> at) {
 	else platform::sync::leave(civ3::Bytes(at.as<uint8_t>() + file_size).host());
 }
 
-// fprintf's output of a text, each byte as its putc writes it (the buffer's
-// next byte, else _flsbuf), the char sign-extended as _output passes it, up
-// to the first that fails: false where one did.
 bool civ3::crt::put_text(gaddr<CrtFile> at, std::string_view text) {
 	const CrtFile f = CrtFile(at);
 	for (const char ch : text) {
@@ -263,8 +237,6 @@ bool civ3::crt::put_text(gaddr<CrtFile> at, std::string_view text) {
 	return true;
 }
 
-// _filbuf(stream), which getc calls once the buffer is empty: the next byte,
-// or EOF where the stream ends or fails, or is sscanf's string at its end.
 uint32_t civ3::crt::_filbuf(CrtFile f) {
 	stream::Stream* s = of(f);
 	if (!s) return eof;
@@ -274,11 +246,6 @@ uint32_t civ3::crt::_filbuf(CrtFile f) {
 	return b < 0 ? eof : static_cast<uint32_t>(b);
 }
 
-// _flsbuf(ch, stream), which putc calls once the buffer is full: the byte
-// written, or EOF with _IOERR where the write fails, or for _snprintf's
-// string, which has no more room. stdout and stderr, which printf writes to
-// (the game's one call, 0x004971c0, on GameSpy's failure, whose result it
-// drops), write to the host's.
 uint32_t civ3::crt::_flsbuf(uint32_t ch, CrtFile f) {
 	if (stream::Stream* s = of(f)) {
 		f.cnt() = 0;
@@ -294,9 +261,6 @@ uint32_t civ3::crt::_flsbuf(uint32_t ch, CrtFile f) {
 	return eof;
 }
 
-// _ungetc_lk(ch, stream), which scanf's formatting calls with the byte it
-// read last, short of the end: the byte, which the next read gives back.
-// sscanf's string steps back over it.
 uint32_t civ3::crt::_ungetc_lk(uint32_t ch, CrtFile f) {
 	if (stream::Stream* s = of(f)) {
 		stream::unget(*s, static_cast<uint8_t>(ch));
@@ -309,9 +273,6 @@ uint32_t civ3::crt::_ungetc_lk(uint32_t ch, CrtFile f) {
 	return ch & 0xff;
 }
 
-// _filelength(handle), which the game calls with the _file of a stream it
-// opened: the size of its file, without what the stream has not written to
-// it yet, or -1.
 uint32_t civ3::crt::_filelength(uint32_t handle) {
 	stream::Stream* s;
 	{

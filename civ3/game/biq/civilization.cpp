@@ -5,9 +5,8 @@
 // index it names.
 
 #include "civ3/guest/code.h"
-#include "civ3/game/biq/native/civilization.h"
-#include "civ3/crt/runtime.h"
 #include "civ3/game/biq/civilization.h"
+#include "civ3/crt/runtime.h"
 #include "civ3/game/clamp.h"
 #include "civ3/game/scenario.h"
 #include "records.h"

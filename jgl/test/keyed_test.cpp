@@ -1,7 +1,5 @@
-// jgl/include/jgl/keyed.h's copy against the pixel loop it replaces: rows of
-// every width up to 300 at every alignment, with none to all of their pixels
-// the key, onto two fills of the destination, so that a byte written that
-// the loop leaves shows as a difference. Run with `ctest --test-dir build`.
+// Exhaustively compare keyed::copy against a scalar pixel loop across row
+// widths, alignments, key densities, and destination fills.
 
 #include "jgl/keyed.h"
 

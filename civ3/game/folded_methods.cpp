@@ -3,9 +3,9 @@
 // directly (the int vectors' destroy of a range). Each name says what the
 // code does, whoever's slot it fills; `_N` is the count of stack arguments
 // it pops. The engine's own copies are in civ3/engine/audio_helpers.cpp.
-#include "civ3/game/native/folded_methods.h"
-#include "civ3/engine/native/surface.h"
-#include "civ3/engine/native/window_redraw.h"
+#include "civ3/game/folded_methods.h"
+#include "civ3/engine/drawing.h"
+#include "civ3/engine/window.h"
 #include "civ3/net/poll.h"
 #include "civ3/engine/animation.h"
 #include "civ3/guest/override.h"

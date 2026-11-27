@@ -1,12 +1,4 @@
-// The sprites' keyed, shaded and filtered draws (jgl/include/jgl/sprite.h):
-// sprite slots 0x74, 0x7c and 0x84, which pick the draw of the sprite's and
-// the surface's kinds, and the draws themselves.
-//
-// As jgl/sprite_draw.cpp's, the original draws keep their loops' state in
-// statics of jgl's .data that nothing reads after them (`recomp scratch
-// game_gog/Conquests/jgl.dll 10070da0 10070dd0` and `10070dd0 10070e34`;
-// civ3/state/shadow_known.cpp has them as the shadow check's known
-// differences), and the hand-written ones keep it in C++ locals.
+// Keyed, shaded, and filtered sprite draws (sprite slots 0x74, 0x7c, 0x84).
 
 #include "jgl/blit.h"
 #include "jgl/sprite.h"
@@ -28,7 +20,7 @@ constexpr uint32_t bad_bits = 0x17;
 // The sprite's own palette, which the slots replace with the one they are
 // given while they draw, and give back once they have asked for its pixels.
 struct OwnPalette {
-		Sprite sprite;
+	Sprite sprite;
 	Palette own;
 
 	OwnPalette(Sprite sprite, civ3::gaddr<Palette> palette)
@@ -142,7 +134,6 @@ uint32_t draw_keyed_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t y
 		const civ3::gaddr<uint16_t> table = palette.rgb555_table();
 		pixel = (civ3::Bytes(table) + 2 * (u32(colour) & 0xff)).at<uint16_t>(0).get();
 	}
-	// The original's rectangle is at ebp-0x1c.
 	return blit::walk_8_to_16(sprite, surface, x, y, scale, ratios, from_pitch, to_pitch, [&](gaddr<uint8_t> from, gaddr<uint8_t> to) {
 		                          const uint8_t index = civ3::Bytes(from).at<uint8_t>(0);
 		                          if (index < 0xfe) civ3::Bytes(to).at<uint16_t>(0) = pixel;
@@ -195,7 +186,6 @@ uint32_t draw_shaded_16(Sprite sprite, Surface surface, int32_t x, int32_t y, ci
 	const uint32_t from_pitch = u32(sprite.pitch());
 	sprite.key() = 0xff;
 	const uint32_t to_pitch = surface.get_pitch();
-	// The original's rectangle is at ebp-0x14.
 	civ3::storage_t<Rect> r_storage{};
 	const Rect r = civ3::local_view<Rect>(r_storage);
 	r.left() = x;

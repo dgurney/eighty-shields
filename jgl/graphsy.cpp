@@ -1,13 +1,5 @@
-// jgl.dll's library object (jgl/include/jgl/graphsy.h): its making and
-// destruction, Init and Shutdown, the window's queries and moves, the
-// display's modes, Present, the making and deleting of jgl's other objects,
-// the fonts' measuring context and the global palette. Its window procedure
-// is jgl/graphsy_window.cpp's, its message pumps jgl/graphsy_pump.cpp's.
-//
-// What the original does through Windows is the platform's here
-// (platform/window.h, display.h, text.h), whose calls give what its calls of
-// the Win32 functions gave, in the same order where they take in the host's
-// events or advance the virtual clock.
+// jgl.dll library object (graphsy): window lifecycle, display modes, Present,
+// object factories, font measuring context, and global palette.
 
 #include "jgl/crt.h"
 #include "jgl/object.h"
@@ -98,13 +90,9 @@ constexpr uint32_t class_style = 0x2b, window_style = 0x86000000, window_ex_styl
 // The bits of the screen surface that Init makes (its third argument's).
 constexpr int32_t screen_bits = 8;
 
-// Init's and Shutdown's failures, and the display slots'.
 constexpr uint32_t failed = 1, mode_failed = 2, bad_index = 3;
 
-// How far below their entries the display slots' records are (one DEVMODEA,
-// as their originals' frames have it), which their calls go below.
-
-// The refresh rate that slot 0x58 takes at most where a lower one is offered.
+// Refresh-rate cap for slot 0x58 when a lower rate is already available.
 constexpr int32_t highest_frequency = 75;
 
 } // namespace
@@ -198,14 +186,7 @@ uint32_t jgl::graphsy::init(Graphsy self, EventSink sink, civ3::gaddr<const char
 	return 0;
 }
 
-// Slot 0x08, Shutdown (0x1003b390): the display back in the mode saved at
-// +0x04, the window destroyed, the screen surface released and the class
-// forgotten. Only slot 0x64 (0x1003b9e0) writes +0x04, with the mode the
-// display was in before the one change of mode it makes, WinMain's (slots
-// 0x58 and 0x5c): the desktop's. Where it never ran (an Init that failed, or
-// slot 0x60's kept mode), +0x04 holds what jgl's debug heap filled it with
-// (0xcd), which declares no DEVMODEA's size, and the display takes the
-// desktop's mode back for that too.
+// Slot 0x08, Shutdown (0x1003b390): restore desktop mode, destroy window and screen.
 uint32_t jgl::graphsy::shutdown(Graphsy self) {
 	platform::display::change(&self.desktop_mode().native(), 0);
 	if (self.window()) {
@@ -318,10 +299,6 @@ uint32_t jgl::graphsy::keep_mode(Graphsy self, int32_t width, int32_t height, in
 	return self.screen()->make(width, height, bits, 1);
 }
 
-// Appends an element of `size` bytes to the array, which grows by its growth
-// when full, as the original's code grows it (into a new block from jgl's
-// heap, the old one copied and deleted, null or not), its calls `depth`
-// bytes below the entry: the element's address.
 civ3::gaddr<void> append(const jgl::GrowingArray& a, uint32_t size) {
 	const int32_t count = a.count();
 	if (count < a.capacity()) {
@@ -340,12 +317,8 @@ civ3::gaddr<void> append(const jgl::GrowingArray& a, uint32_t size) {
 	return grown.as<uint8_t>() + static_cast<uint32_t>(count) * size;
 }
 
-// Slot 0x68 (0x1003b560): the display's modes listed afresh, each with its
-// DEVMODEA record, of the size jgl declares, as the display describes it:
-// the list of the modes.
+// Slot 0x68 (0x1003b560): enumerate display modes and their DEVMODEA records.
 jgl::GrowingArray jgl::graphsy::modes(Graphsy) {
-	// The record each mode is described in, where the original's frame has
-	// it, which the calls go below.
 	civ3::storage_t<DevMode> record_storage{};
 	const DevMode record = civ3::local_view<DevMode>(record_storage);
 	record.size() = jgl::devmode_size;
@@ -367,11 +340,7 @@ jgl::GrowingArray jgl::graphsy::modes(Graphsy) {
 	return modes;
 }
 
-// Slot 0x64 (0x1003b9e0): the display's mode saved at +0x04, then the display
-// in the listed mode of the index, all four of its fields, and the screen
-// surface made its size: the surface's result, 3 for an index past the
-// list, 2 where the display has no such mode. The change is of a copy of the
-// listed record, where the original's frame has it, that declares its size.
+// Slot 0x64 (0x1003b9e0): save desktop mode, switch to listed mode `index`, recreate screen.
 uint32_t jgl::graphsy::change_mode(Graphsy self, int32_t index) {
 	platform::display::describe(platform::display::current_mode, &self.desktop_mode().native());
 	const GrowingArray records = the_display_mode_records();
@@ -392,11 +361,7 @@ uint32_t jgl::graphsy::change_mode(Graphsy self, int32_t index) {
 	return self.screen()->make(width, height, bits, 1);
 }
 
-// Slot 0x6c (0x1003bc40): the display's mode saved at +0x98, then the
-// display at the size, in the saved mode's depth: 0, or 2 where it offers no
-// such mode. The change is of a copy of the saved record, where the
-// original's frame has it, with the size, DM_BITSPERPEL, DM_PELSWIDTH and
-// DM_PELSHEIGHT.
+// Slot 0x6c (0x1003bc40): save current mode at +0x98 and switch to (width, height).
 uint32_t jgl::graphsy::switch_mode(Graphsy self, uint32_t width, uint32_t height) {
 	platform::display::describe(platform::display::current_mode, &self.saved_mode().native());
 	civ3::storage_t<DevMode> change_storage{};
@@ -437,13 +402,9 @@ jgl::Sprite jgl::graphsy::new_sprite(Graphsy, civ3::gaddr<civ3::gaddr<struct Spr
 	return memory ? jgl::sprite::construct(memory, holder) : memory;
 }
 
-// Slots 0x88 to 0x94 (0x1003c0c0): the object deleted, through its slot
-// 0x00, to which the original jumps with its argument slot made 1; eax as
-// the caller left it for null.
+// Slots 0x88..0x94 (0x1003c0c0): delete a JGL graphics object via slot 0x00.
 void jgl::graphsy::delete_graphics_object(Graphsy, Object object) {
-	civ3::storage_t<uint32_t> result_storage{};
 	if (!object) return;
-	civ3::local_view<uint32_t>(result_storage) = 1;
 	object.delete_object(1);
 }
 
@@ -525,15 +486,8 @@ uint32_t jgl::graphsy::set_palette(Graphsy, PaletteHolder first, PaletteHolder s
 }
 uint32_t jgl::graphsy::release_palette(Graphsy) { return jgl::graphsy::release_global_palette(); }
 
-// The global palette (0x1003d220) made afresh, of 256 entries: the Windows
-// system palette's first and last ten colours at either end, the eight and
-// ninth and their counterparts at the end naming system indices instead
-// (PC_EXPLICIT), and the 236 between them reserved for animation
-// (PC_RESERVED | PC_NOCOLLAPSE), whose colours the palette's animation gives
-// (palette_animate): their bytes are what jgl's heap gave the LOGPALETTE.
-// Then the palettes of the two holders made (their slot 0x00), and kept: the
-// first's at +0x04 is the one a sprite or surface without its own draws in.
-// 0, 4 where the heap has no room, 1 where no palette can be made.
+// Global palette creation (0x1003d220): 10 system colors at each end, explicit indices
+// at 8/9 and 246/247, middle 236 reserved for animation; then create both holders' palettes.
 uint32_t jgl::graphsy::set_global_palette(PaletteHolder first, PaletteHolder second) {
 	jgl::graphsy::release_global_palette();
 	const LogPalette logpalette = LogPalette(jgl::crt::malloc(sizeof(LogPaletteLayout)).as<LogPalette>());

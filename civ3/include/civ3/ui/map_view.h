@@ -39,9 +39,6 @@ struct MapViewTileLayout {
 	uint8_t dirty;                     // 0x14
 	uint8_t pad0[0x18 - 0x15];
 };
-// Original MapViewTileLayout.first = 0x08.
-// Original MapViewTileLayout.dirty = 0x14.
-// Original MapViewTileLayout size = 0x18.
 struct MapViewTile : View<MapViewTile, MapViewTileLayout> {
 	using View::View;
 	CIV3_FIELDS(x, y, allocator, first, last, end, dirty)
@@ -85,16 +82,6 @@ struct MapViewLayout {
 	int32_t height;                    // 0xb14
 	int32_t laid_out;                  // 0xb18, 1 once map_view_lay_out ran
 };
-// Original MapViewLayout.terrain = 0x18.
-// Original MapViewLayout.territory = 0x2d0.
-// Original MapViewLayout.shaded = 0x588.
-// Original MapViewLayout.points = 0x840.
-// Original MapViewLayout.aspect = 0x84c.
-// Original MapViewLayout.drawn = 0x858.
-// Original MapViewLayout.width = 0xb10.
-// Original MapViewLayout.place = 0x08.
-// Original MapViewLayout.tile_pixels = 0x848.
-// Original MapViewLayout.laid_out = 0xb18.
 struct MapView : View<MapView, MapViewLayout> {
 	using View::View;
 	CIV3_FIELDS(target, shown, place, terrain, territory, shaded, points, tiles, tile_pixels, aspect, box_width, box_height, drawn,

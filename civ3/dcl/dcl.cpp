@@ -1,6 +1,5 @@
-// PKWARE's DCL work buffers retain their original layout because the game
-// frees them after compression or decompression and saves can contain stale
-// bytes from those allocations (civ3/game/save.cpp, docs/re/heap.md).
+// PKWARE DCL implode/explode. Work buffers retain their original layout because
+// freed buffers can leave stale bytes in subsequent save allocations.
 
 #include "civ3/dcl/dcl.h"
 #include "civ3/guest/bytes.h"
@@ -209,11 +208,6 @@ constexpr uint32_t max_rep = 0x204;
 uint32_t shl(uint32_t value, uint32_t bits) { return value << (bits & 31); }
 uint32_t shr(uint32_t value, uint32_t bits) { return value >> (bits & 31); }
 
-// Original call depths from 0x648920 and 0x649400, including the helper's
-// argument slots and return address where it passes on frame locals.
-constexpr uint32_t compress_entry = 16 + 8;
-constexpr uint32_t compress_calls = compress_entry + 0x14 + 16;
-
 // Each pair is indexed by its hash. The counting sort leaves each bucket's
 // offsets in ascending order so find_rep can advance past older candidates.
 uint32_t hash_pair(const ImplodeWork& w, uint32_t pos) {
@@ -241,13 +235,8 @@ void sort_buffer(const ImplodeWork& w, uint32_t begin, uint32_t end) {
 	} while (pos-- > begin);
 }
 
-// find_rep(work, input): the length of the longest earlier repetition of the
-// bytes at `input`, at least 2 (0 if there is none) and at most max_rep,
-// and its distance less one in work->distance. The candidates are the
-// earlier pairs of the same hash in the dictionary, nearest last; a
-// repetition longer than 10 is extended with a search like Knuth, Morris
-// and Pratt's through the later candidates, whose failure function is
-// work->next.
+// Returns longest prior match length in [2, max_rep] (0 if none) and sets w.distance = dist - 1.
+// Matches longer than 10 are extended across later candidates using KMP failure links in w.next.
 uint32_t find_rep(const ImplodeWork& w, uint32_t input) {
 	const Array<Field<uint8_t>, 0x2204> window = w.window();
 	const Array<Field<uint16_t>, 0x2204> offsets = w.pair_offsets();
@@ -355,10 +344,9 @@ void flush_buf(const ImplodeWork& w) {
 	if (w.out_bits()) w.out_buf()[w.out_bytes()] = partial;
 }
 
-void output_bits(const ImplodeWork& w, uint32_t nbits, uint32_t code, uint32_t entry) {
-	const uint32_t calls = entry + 16;
+void output_bits(const ImplodeWork& w, uint32_t nbits, uint32_t code) {
 	if (nbits > 8) {
-		output_bits(w, 8, code, calls + 16);
+		output_bits(w, 8, code);
 		nbits -= 8;
 		code >>= 8;
 	}
@@ -380,7 +368,7 @@ void output_bits(const ImplodeWork& w, uint32_t nbits, uint32_t code, uint32_t e
 }
 
 void output_code(const ImplodeWork& w, uint32_t code) {
-	output_bits(w, w.code_bits()[code], w.codes()[code], compress_calls + 16);
+	output_bits(w, w.code_bits()[code], w.codes()[code]);
 }
 
 void output_end(const ImplodeWork& w) {
@@ -459,11 +447,11 @@ void write_cmp_data(const ImplodeWork& w) {
 			output_code(w, len + length_code_base);
 			const uint32_t bits = len == 2 ? 2u : w.dict_bits();
 			const uint32_t high = shr(w.distance(), bits);
-			output_bits(w, w.dist_bits()[high], w.dist_codes()[high], compress_calls + 16);
+			output_bits(w, w.dist_bits()[high], w.dist_codes()[high]);
 			const uint32_t mask = len == 2 ? 3u : w.dict_mask();
 			const uint32_t low_bits = len == 2 ? 2u : w.dict_bits();
 			pos += len;
-			output_bits(w, low_bits, mask & w.distance(), compress_calls + 16);
+			output_bits(w, low_bits, mask & w.distance());
 		}
 		if (ended) break;
 		pos -= 0x1000;
@@ -642,8 +630,6 @@ uint32_t civ3::dcl::implode(Read read, Write write, ImplodeWork w, gaddr<Param> 
 	w.dict_size() = deref(dict_size);
 	w.mode() = deref(mode);
 	w.param().set(param);
-	// The callback context can be a frame local. The next user of the freed
-	// work buffer writes this slot before reading it (docs/re/heap.md).
 
 	w.dict_bits() = 4;
 	w.dict_mask() = 0xf;

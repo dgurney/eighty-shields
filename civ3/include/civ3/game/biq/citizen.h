@@ -22,17 +22,6 @@ struct CitizenLayout {
 	int32_t corruption;                // 0x78
 	int32_t construction;              // 0x7c
 };
-// Original CitizenLayout.is_default = 0x04.
-// Original CitizenLayout.name = 0x08.
-// Original CitizenLayout.civilopedia = 0x28.
-// Original CitizenLayout.plural = 0x48.
-// Original CitizenLayout.required_tech = 0x68.
-// Original CitizenLayout.luxury = 0x6c.
-// Original CitizenLayout.research = 0x70.
-// Original CitizenLayout.tax = 0x74.
-// Original CitizenLayout.corruption = 0x78.
-// Original CitizenLayout.construction = 0x7c.
-// Original CitizenLayout size = 0x80.
 struct Citizen : View<Citizen, CitizenLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("CTZN");

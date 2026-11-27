@@ -7,8 +7,8 @@ with their sound, and a key or click skips them as in the original.
 
 | File | What |
 |---|---|
-| `platform/src/movie.cpp` | The host implementation lays out the guest `BINK` and `BINKBUFFER` structs, paces frames for `BinkWait`, and blits to the virtual display. |
-| `platform/include/platform/host/bink.h`, `platform/src/bink_movie.cpp` | `bink::Movie`: FFmpeg demuxing and decoding, YUV to RGB conversion, the SDL audio stream and the playback clock. |
+| `platform/src/video/movie.cpp` | The host implementation lays out the guest `BINK` and `BINKBUFFER` structs, paces frames for `BinkWait`, and blits to the virtual display. |
+| `platform/include/platform/host/bink.h`, `platform/src/video/bink_movie.cpp` | `bink::Movie`: FFmpeg demuxing and decoding, YUV to RGB conversion, the SDL audio stream and the playback clock. |
 
 ## How the exe uses Bink
 

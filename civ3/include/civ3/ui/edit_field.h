@@ -1,15 +1,12 @@
-// What the edit field's methods share (civ3/ui/edit_field*.cpp): its
-// surface's jgl surface's size, its count of lines, and its text shown as
-// asterisks. The original inlines them in each method, with the same calls,
-// which the call log and the jgl surface's slots see.
 #pragma once
 
 #include "civ3/guest/bytes.h"
-#include "civ3/engine/native/text_alignment.h"
+#include "civ3/engine/text.h"
 #include "civ3/guest/override.h"
 #include "civ3/ui/text_field.h"
-
 #include <climits>
+#include "civ3/guest/native.h"
+#include "civ3/guest/word.h"
 
 namespace civ3::ui {
 bool edit_field_caret_fits(TextField field);
@@ -53,10 +50,6 @@ struct EditFieldColors : View<EditFieldColors, EditFieldColorsLayout> {
 CIV3_GLOBAL_INIT(the_edit_field_style, ui_colors_a, EditFieldStyle, {255, 1, 4, -1, 1, 1, -1, -1});
 CIV3_GLOBAL(the_edit_field_colors, ui_colors_b, EditFieldColors);
 
-// The jgl surface's slots: its rectangle (to a rectangle), width and
-// height; 0 without one.
-// The most characters the asterisks' buffer of its methods holds and the
-// most lines their wraps take.
 constexpr uint32_t mask_size = 0x100, line_capacity = 0x400;
 
 inline Surface surface(TextField f) { return f.form().surface(); }
@@ -79,7 +72,6 @@ inline int32_t divide(int32_t a, int32_t b, const char* fn) {
 	return a / b;
 }
 
-// Its lines: its height in lines, at least 1, measured again where it is.
 inline int32_t rows(TextField f, const char* fn) {
 	const auto measure = [&] {
 		const int32_t height = surface_height(surface(f));
@@ -89,9 +81,7 @@ inline int32_t rows(TextField f, const char* fn) {
 	return measure();
 }
 
-// The text as asterisks, in the buffer at `at` (an strcat onto it emptied,
-// then each character replaced): the original's local, whose address it
-// passes on.
+// Writes the field's text as '*' characters into buffer at.
 inline void mask(TextField f, gaddr<char> at) {
 	const Bytes text(f.text());
 	const Bytes buffer(at);
@@ -104,3 +94,22 @@ inline void mask(TextField f, gaddr<char> at) {
 inline bool masked(TextField f) { return f.flags() & TextField::masked; }
 
 } // namespace civ3::edit_field
+
+namespace civ3::ui {
+
+civ3::Word text_field_set_limit(TextField f, uint32_t limit);
+
+uint32_t text_field_blink(TextField field);
+civ3::TextField text_field_construct(civ3::TextField f);
+uint32_t text_field_destroy(civ3::TextField f);
+uint32_t edit_field_focus_next(civ3::TextField f);
+uint32_t text_field_destruct(civ3::TextField self);
+uint32_t text_field_redraw_2(TextField self, uint32_t unused_arg_0, uint32_t unused_arg_1);
+uint32_t text_field_create(civ3::TextField f, uint32_t x, uint32_t y, int32_t width, uint32_t height, civ3::Window parent, uint32_t tab_out);
+
+void edit_field_set_focus(TextField field, uint32_t has_focus);
+bool edit_field_focused(TextField field);
+TextField edit_field_delete(TextField field, uint32_t flags);
+TextField edit_field_surface_delete(Surface surface, uint32_t flags);
+
+} // namespace civ3::ui

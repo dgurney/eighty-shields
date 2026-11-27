@@ -1,32 +1,25 @@
-// An animated effect on a tile (smoke and lava over a volcano), 0x1a4
-// bytes, which tile_start_effect makes with operator new and links at the
-// end of the effects' list (globals::tile_effects); the animator's removal
-// unlinks and deletes it (animator_remove_animation, 0x004efafe).
 #pragma once
 
 #include "civ3/engine/animation.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
+#include "civ3/game/biq/unit_type.h"
+#include "civ3/guest/native.h"
 
+// Animated effect on a tile (volcano smoke/lava), linked in globals::tile_effects.
 namespace civ3 {
 
 struct TileEffectLayout {
-	int32_t x;                         // 0x000, its tile's
+	int32_t x;                         // 0x000
 	int32_t y;                         // 0x004
-	int32_t kind;                      // 0x008, the effect's art (the kind effect_animation_load takes)
+	int32_t kind;                      // 0x008, effect art kind
 	embed<Animation> animation;        // 0x00c
-	int32_t unknown_194;               // 0x194, 0 when made
-	gaddr<struct TileEffect> next;     // 0x198, the list's next effect, or 0
-	gaddr<struct TileEffect> prev;     // 0x19c, its previous one, or 0
-	uint8_t random_start;              // 0x1a0, its animation started at a random frame
+	int32_t unknown_194;               // 0x194
+	gaddr<struct TileEffect> next;     // 0x198
+	gaddr<struct TileEffect> prev;     // 0x19c
+	uint8_t random_start;              // 0x1a0
 	uint8_t pad0[3];
 };
-// Original TileEffectLayout.animation = 0x00c.
-// Original TileEffectLayout.unknown_194 = 0x194.
-// Original TileEffectLayout.next = 0x198.
-// Original TileEffectLayout.prev = 0x19c.
-// Original TileEffectLayout.random_start = 0x1a0.
-// Original TileEffectLayout size = 0x1a4.
 struct TileEffect : View<TileEffect, TileEffectLayout> {
 	using View::View;
 	CIV3_FIELDS(x, y, kind, animation, unknown_194, next, prev, random_start)
@@ -35,3 +28,13 @@ struct TileEffect : View<TileEffect, TileEffectLayout> {
 CIV3_GLOBAL(first_tile_effect, tile_effects, gaddr<TileEffect>);
 
 } // namespace civ3
+
+namespace civ3::engine {
+uint32_t tile_effect_destruct(TileEffect);
+} // namespace civ3::engine
+
+namespace civ3::game {
+
+gaddr<int32_t> lava_at(civ3::biq::IntVector v, uint32_t i);
+
+} // namespace civ3::game

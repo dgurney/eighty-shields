@@ -1,8 +1,3 @@
-// The cities: the city object, its parts that are records
-// of their own, its citizens and the list of the game's cities. Not to be
-// confused with biq::City (civ3/include/civ3/game/biq/map_objects.h), a
-// scenario's CITY section record, from which a scenario's cities are made. The constructor and the
-// CITY record's functions are in civ3/game/city.cpp.
 #pragma once
 
 #include "civ3/guest/virtual.h"
@@ -13,7 +8,14 @@
 #include "civ3/game/id_list.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/view.h"
+#include "civ3/game/clamp.h"
+#include "civ3/guest/native.h"
 
+// The cities: the city object, its parts that are records
+// of their own, its citizens and the list of the game's cities. Not to be
+// confused with biq::City (civ3/include/civ3/game/biq/map_objects.h), a
+// scenario's CITY section record, from which a scenario's cities are made. The constructor and the
+// CITY record's functions are in civ3/game/city.cpp.
 namespace civ3 {
 struct Surface;
 }
@@ -49,9 +51,6 @@ struct CityBuildingsLayout {
 	gaddr<BuildingEntry> entries;      // 0x1c, `count` of them, or null
 	int32_t count;                     // 0x20, the scenario's building count
 };
-// Original CityBuildingsLayout.entries = 0x1c.
-// Original CityBuildingsLayout.count = 0x20.
-// Original CityBuildingsLayout size = 0x24.
 struct CityBuildings : View<CityBuildings, CityBuildingsLayout> {
 	using View::View;
 	CIV3_FIELDS(io, entries, count)
@@ -67,9 +66,6 @@ struct CityPopulationLayout {
 	int32_t specialists;               // 0x1c, its citizens of another worker type than the scenario's default [likely]
 	int32_t size;                      // 0x20, the number of citizens
 };
-// Original CityPopulationLayout.specialists = 0x1c.
-// Original CityPopulationLayout.size = 0x20.
-// Original CityPopulationLayout size = 0x24.
 struct CityPopulation : View<CityPopulation, CityPopulationLayout> {
 	using View::View;
 	CIV3_FIELDS(io, specialists, size)
@@ -88,10 +84,6 @@ struct BitmapLayout {
 	int32_t bit_count;                 // 0x3c
 	int32_t byte_count;                // 0x40, (bit_count + 7) / 8
 };
-// Original BitmapLayout.bits = 0x1c.
-// Original BitmapLayout.bit_count = 0x3c.
-// Original BitmapLayout.byte_count = 0x40.
-// Original BitmapLayout size = 0x44.
 struct Bitmap : View<Bitmap, BitmapLayout> {
 	using View::View;
 	CIV3_FIELDS(io, bits, bit_count, byte_count)
@@ -112,12 +104,6 @@ struct CityCtpgLayout {
 	uint8_t pad0[0x2c - 0x29];
 	int32_t losses;                    // 0x2c, 0 when set up: its turns of the plague and the units it lost to it
 };
-// Original CityCtpgLayout.unknown_1c = 0x1c.
-// Original CityCtpgLayout.unknown_20 = 0x20.
-// Original CityCtpgLayout.year = 0x24.
-// Original CityCtpgLayout.infected = 0x28.
-// Original CityCtpgLayout.losses = 0x2c.
-// Original CityCtpgLayout size = 0x30.
 struct CityCtpg : View<CityCtpg, CityCtpgLayout> {
 	using View::View;
 	CIV3_FIELDS(io, unknown_1c, unknown_20, year, infected, losses)
@@ -150,19 +136,6 @@ struct CitizenLayout {
 	int32_t owner_turn;                // 0x148, the turn that owner took the city, else -1; -1 when made
 };
 // Original CitizenLayout.list_item = IdList::item_base.
-// Original CitizenLayout.status = 0x020.
-// Original CitizenLayout.tile = 0x021.
-// Original CitizenLayout.tip = 0x022.
-// Original CitizenLayout.mood = 0x128.
-// Original CitizenLayout.unknown_12c = 0x12c.
-// Original CitizenLayout.race_turn = 0x130.
-// Original CitizenLayout.city_id = 0x134.
-// Original CitizenLayout.index = 0x138.
-// Original CitizenLayout.worker_type = 0x13c.
-// Original CitizenLayout.race = 0x140.
-// Original CitizenLayout.owner_race = 0x144.
-// Original CitizenLayout.owner_turn = 0x148.
-// Original CitizenLayout size = 0x14c.
 struct Citizen : View<Citizen, CitizenLayout> {
 	using View::View;
 	CIV3_FIELDS(io, list_item, status, tile, tip, mood, unknown_12c, race_turn, city_id, index, worker_type,
@@ -267,64 +240,6 @@ struct CityLayout {
 	embed<Animation> animation;        // 0x3bc, its animation on the map, as a unit's
 };
 // Original CityLayout.item_vtable = IdList::item_base.
-// Original CityLayout.id = 0x020.
-// Original CityLayout.x = 0x024.
-// Original CityLayout.y = 0x026.
-// Original CityLayout.owner = 0x028.
-// Original CityLayout.unknown_29 = 0x029.
-// Original CityLayout.upkeep = 0x02c.
-// Original CityLayout.status = 0x030.
-// Original CityLayout.governor = 0x034.
-// Original CityLayout.build_never = 0x038.
-// Original CityLayout.build_often = 0x03c.
-// Original CityLayout.food = 0x040.
-// Original CityLayout.shields = 0x044.
-// Original CityLayout.pollution = 0x048.
-// Original CityLayout.order = 0x04c.
-// Original CityLayout.old_founding_year = 0x054.
-// Original CityLayout.flip_grace = 0x058.
-// Original CityLayout.culture_level = 0x05c.
-// Original CityLayout.unknown_60 = 0x060.
-// Original CityLayout.diseased = 0x068.
-// Original CityLayout.unknown_69 = 0x069.
-// Original CityLayout.draft_count = 0x06c.
-// Original CityLayout.draft_unhappy_turns = 0x070.
-// Original CityLayout.variants = 0x074.
-// Original CityLayout.variants_too = 0x08c.
-// Original CityLayout.resources = 0x09c.
-// Original CityLayout.hud_drawn = 0x0a0.
-// Original CityLayout.unknown_a1 = 0x0a1.
-// Original CityLayout.animation_id = 0x0a4.
-// Original CityLayout.buildings = 0x0a8.
-// Original CityLayout.unhappiness = 0x0cc.
-// Original CityLayout.unknown_d5 = 0x0d5.
-// Original CityLayout.disease_kind = 0x0d8.
-// Original CityLayout.citizens = 0x0dc.
-// Original CityLayout.hud_icons = 0x0f4.
-// Original CityLayout.population = 0x118.
-// Original CityLayout.culture_income = 0x13c.
-// Original CityLayout.culture = 0x140.
-// Original CityLayout.propaganda_unhappy = 0x1c0.
-// Original CityLayout.rush_unhappy_turns = 0x1c4.
-// Original CityLayout.tile_yields = 0x1c8.
-// Original CityLayout.queue_row = 0x1d4.
-// Original CityLayout.rally_x = 0x1d8.
-// Original CityLayout.rally_y = 0x1dc.
-// Original CityLayout.name = 0x1e0.
-// Original CityLayout.queue_count = 0x1f8.
-// Original CityLayout.queue = 0x1fc.
-// Original CityLayout.yields = 0x244.
-// Original CityLayout.improvements = 0x274.
-// Original CityLayout.improvements_too = 0x2b8.
-// Original CityLayout.founded = 0x2fc.
-// Original CityLayout.teleports = 0x36c.
-// Original CityLayout.record_version = 0x370.
-// Original CityLayout.timer_count = 0x374.
-// Original CityLayout.timer_vector = 0x378.
-// Original CityLayout.ctpg = 0x388.
-// Original CityLayout.extra_shields = 0x3b8.
-// Original CityLayout.animation = 0x3bc.
-// Original CityLayout size = 0x544.
 struct City : View<City, CityLayout> {
 	using View::View;
 	CIV3_FIELDS(io, item_vtable, id, x, y, owner, unknown_29, upkeep, status, governor, build_never, build_often,
@@ -924,3 +839,46 @@ void set_tip(Citizen z);
 
 } // namespace civ3
 
+namespace civ3 {
+
+CIV3_GLOBAL(zoom_to_city, zoom_to_city, uint8_t);
+CIV3_GLOBAL(city_form_open, city_form_open, uint8_t);
+
+} // namespace civ3
+
+namespace civ3::game {
+
+uint32_t city_ctpg_read(civ3::CityCtpg p, gaddr<uint8_t> bytes);
+uint32_t city_ctpg_write(civ3::CityCtpg p, gaddr<uint8_t> bytes);
+uint32_t city_ctpg_record_size(civ3::CityCtpg p);
+uint32_t city_buildings_read(civ3::CityBuildings b, gaddr<uint8_t> bytes);
+uint32_t city_buildings_write(civ3::CityBuildings b, gaddr<uint8_t> bytes);
+uint32_t city_buildings_record_size(civ3::CityBuildings b);
+uint32_t city_is_metropolis(City city);
+uint32_t city_is_city_or_larger(City city);
+
+City city_base_construct(City city);
+City city_construct(City city);
+uint32_t city_record_size(City city);
+uint32_t city_write(City city, gaddr<void> destination);
+uint32_t city_read(City city, gaddr<void> source);
+CityCtpg city_ctpg_construct(CityCtpg p);
+void city_ctpg_init(CityCtpg p);
+uint32_t city_population_read(CityPopulation pop, gaddr<void> bytes);
+void city_buildings_resize(CityBuildings b, int32_t count);
+int32_t city_building_age(CityBuildings buildings, uint32_t improvement);
+void summary_open_culture_advisor(int32_t closed);
+void summary_open_foreign_advisor(int32_t closed);
+
+} // namespace civ3::game
+
+namespace civ3::game {
+
+uint32_t city_set_governor(City city, uint32_t settings);
+uint32_t city_get_governor(City city);
+uint32_t city_set_build_never(City city, uint32_t settings);
+uint32_t city_get_build_never(City city);
+uint32_t city_set_build_often(City city, uint32_t settings);
+uint32_t city_get_build_often(City city);
+
+} // namespace civ3::game

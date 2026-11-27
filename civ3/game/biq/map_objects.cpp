@@ -7,10 +7,9 @@
 // (writer.h) write the fields in the readers' order and sizes, the
 // coordinates as one, whatever the readers would skip of an older file.
 
-#include "civ3/game/biq/native/map_objects.h"
+#include "civ3/game/biq/map_objects.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/clamp.h"
-#include "civ3/game/biq/map_objects.h"
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/writer.h"
 #include "civ3/guest/override.h"

@@ -3,7 +3,7 @@
 
 #include "civ3/net/screen_views.h"
 #include "civ3/game/clamp.h"
-#include "civ3/game/native/id_list.h"
+#include "civ3/game/id_list.h"
 #include "civ3/game/unit.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/guest/bytes.h"

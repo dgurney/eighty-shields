@@ -73,7 +73,6 @@ struct WindowSurface : View<WindowSurface, WindowSurfaceLayout> {
 	// jgl's surface_get_bounds and surface_bounds are adjacent slots.
 	CIV3_VIRTUAL(get_bounds, 0xd0, void(UiRect))
 	CIV3_VIRTUAL(bounds, 0xd4, UiRect())
-	// The dimensions and clip copy in jgl/include/jgl/surface.h.
 	CIV3_VIRTUAL(width, 0xd8, uint32_t())
 	CIV3_VIRTUAL(height, 0xdc, uint32_t())
 	CIV3_VIRTUAL(get_clip, 0xc8, uint32_t(UiRect))

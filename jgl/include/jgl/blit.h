@@ -1,16 +1,5 @@
-// What jgl.dll's sprite blits share (jgl/sprite_draw.cpp): the sprites'
-// scale, the ratios their originals compute from it on the x87, the
-// rectangle on the surface, and the walk over the sprite's pixels for each
-// pixel of the clipped rectangle, unscaled or in 16.16 fixed point, as the
-// originals make them, their quirks included.
-//
-// The scale is x and y over the unit (jgl::globals::sprite_scale_*): a blit
-// whose x and y are as large as the unit is unscaled, and below 0 mirrors.
-// The originals' mirrored walks are not mirror images: vertically they start
-// at the rectangle's first row and go up (unscaled), or step down past it
-// (scaled), and both mirrored scaled walks go on the wrong side; the
-// sessions never mirror (sprite_draw_scaled and the other exe callers pass
-// a scale above 0), and the walks here are the originals' all the same.
+// Shared sprite blit helpers: scale ratios, clipping, and unscaled / 16.16
+// fixed-point pixel walks matching jgl.dll's original behavior (mirrored quirks included).
 #pragma once
 
 #include "civ3/engine/rectangle.h"
@@ -23,7 +12,7 @@ namespace jgl::blit {
 
 using civ3::gaddr;
 
-// The original's cdq; xor; sub, which leaves INT32_MIN as it is.
+// Matches x86 cdq/xor/sub abs, which leaves INT32_MIN unchanged.
 inline int32_t magnitude(int32_t v) { return v < 0 ? static_cast<int32_t>(0u - static_cast<uint32_t>(v)) : v; }
 
 struct Scale {
@@ -37,8 +26,6 @@ struct Scale {
 	bool unscaled() const { return magnitude(x) == magnitude(unit) && magnitude(y) == magnitude(unit); }
 };
 
-// The scale's ratios, x and y over the unit, rounded to float as the
-// originals store them.
 struct Ratios {
 	float x, y;
 
@@ -47,28 +34,17 @@ struct Ratios {
 	      y(static_cast<float>(static_cast<double>(magnitude(s.y)) / static_cast<double>(s.unit))) {}
 };
 
-// MSVC's _ftol (jgl's 0x1004d9ec): double truncated toward zero, low dword.
+// MSVC _ftol (0x1004d9ec).
 inline uint32_t ftol(double v) { return static_cast<uint32_t>(civ3::ftol(v)); }
-
-// The same from below a local at `depth` under the entry esp: a call while
-// such a local is live must be made from there, or what the callee pushes,
-// and its own locals below its esp, overwrite the local.
 
 inline uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-// The sprite's rectangle on the surface, at `at` in guest memory, clipped
-// to the surface's clip with IntersectRect from `depth` below the entry esp:
-// whether anything is left.
 inline bool clip(Surface surface, Rect r) {
 	const Rect clip = surface.clip_rect();
 	return platform::rect::intersect(civ3::rect_storage(r), civ3::rect_storage(r), civ3::rect_storage(clip)) != 0;
 }
 
-// The walk over an 8-bit sprite onto a 16-bit surface, from the scale's
-// test on: `pixel(from, to)` draws the sprite's pixel at `from` onto the
-// surface's at `to`. The rectangle is the local at `depth` below the entry
-// esp, where the original's frame has it. `from_pitch` and `to_pitch` are
-// the sprite's and the surface's pitches as the original read them first.
+// Walk an 8-bit sprite onto a 16-bit surface, invoking pixel(from, to) per clipped pixel.
 template <class Pixel>
 uint32_t walk_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t y, const Scale& s, const Ratios& ratios, uint32_t from_pitch, uint32_t to_pitch, Pixel pixel) {
 	Rect::Layout rect_storage{};
@@ -180,12 +156,7 @@ uint32_t walk_8_to_16(Sprite sprite, Surface surface, int32_t x, int32_t y, cons
 	return 0;
 }
 
-// The RGB555 pixel that is `sixteenths` of `from` and the rest of `onto`, in
-// each channel rounded down; bit 15 of either is dropped. jgl.dll's 15
-// translucent kernels (0x10015f90 to 0x100242cf) do this with shifts and
-// masks, one kernel for each number of sixteenths, and give this pixel for
-// every pair of 16-bit pixels: their instructions, run over all 2^32 pairs,
-// and this function agree.
+// Blend RGB555 pixels by `sixteenths`/16, matching jgl.dll's 15 translucent kernels (0x10015f90..0x100242cf).
 inline uint16_t blend_555(uint32_t sixteenths, uint32_t from, uint32_t onto) {
 	const auto channel = [&](uint32_t shift) {
 		return (sixteenths * (from >> shift & 0x1f) + (16 - sixteenths) * (onto >> shift & 0x1f)) >> 4 << shift;
@@ -193,11 +164,7 @@ inline uint16_t blend_555(uint32_t sixteenths, uint32_t from, uint32_t onto) {
 	return static_cast<uint16_t>(channel(10) | channel(5) | channel(0));
 }
 
-// The same walk onto an 8-bit surface (0x10036cc0's and the other 8-to-8
-// blits'), whose pixels are bytes: the surface's 8-bit pixels (its slot
-// 0x18), and its rows' skips in bytes. Its originals reach their two row
-// steps through the pointers at 0x1006c118 and 0x1006c11c, where the 16-bit
-// walk's are at 0x1006c108 and 0x1006c10c; the steps are the same.
+// Walk an 8-bit sprite onto an 8-bit surface (0x10036cc0).
 template <class Pixel>
 uint32_t walk_8_to_8(Sprite sprite, Surface surface, int32_t x, int32_t y, const Scale& s, const Ratios& ratios, uint32_t from_pitch, uint32_t to_pitch, Pixel pixel) {
 	Rect::Layout rect_storage{};

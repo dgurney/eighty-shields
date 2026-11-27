@@ -5,7 +5,6 @@
 #include "civ3/engine/dataio.h"
 #include "civ3/engine/file_dialog.h"
 #include "civ3/engine/files.h"
-#include "civ3/engine/native/dataio.h"
 #include "civ3/game/biq/scenario_file.h"
 #include "civ3/game/biq/terrain.h"
 #include "civ3/game/game.h"
@@ -20,12 +19,11 @@
 #include "civ3/game/scenario_list.h"
 #include "civ3/game/scenario_load.h"
 #include "civ3/net/layer_globals.h"
-#include "civ3/engine/native/surface.h"
-#include "civ3/engine/native/window_create.h"
+#include "civ3/engine/drawing.h"
+#include "civ3/engine/window.h"
 #include "civ3/game/espionage.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/name_list.h"
-#include "civ3/ui/native/scenario_screen.h"
 #include "civ3/ui/scenario_screen.h"
 #include "platform/dialog.h"
 #include "platform/vfs.h"
@@ -641,9 +639,9 @@ void test_campaign_record(Harness& h) {
 h.load_save("saves/rome_multiplayer.SAV");
 	const std::string file = R"(.\CampaignRecord.hof)";
 	const KeptFile kept(file);
-	const std::vector<std::string> copies = {R"(Conquests\1 Mesopotamia Copy.biq)", R"(Conquests\4 Middle Ages Copy.biq)",
-	                                         R"(Conquests\8 Napoleonic Europe Copy.biq)"};
-	for (const std::string& copy : copies) h.require(write_file(copy, "BICQ"), "The copy can be written");
+	constexpr std::array<const char*, 3> copies = {R"(Conquests\1 Mesopotamia Copy.biq)", R"(Conquests\4 Middle Ages Copy.biq)",
+	                                               R"(Conquests\8 Napoleonic Europe Copy.biq)"};
+	for (const char* copy : copies) h.require(write_file(copy, "BICQ"), "The copy can be written");
 	remove_file(file);
 	const CampaignRecord record = the_campaign_record();
 	hall_of_fame::record_reload(record);
@@ -654,7 +652,7 @@ h.load_save("saves/rome_multiplayer.SAV");
 	hall_of_fame::record_reload(record);
 	h.check("campaign_record_reload", "0x004a9560", "from_its_file", Record()
 	        .add("entries", campaign_entries(record)));
-	for (const std::string& copy : copies) remove_file(copy);
+	for (const char* copy : copies) remove_file(copy);
 }
 
 CIV3_RULE_TEST("files", "campaign_record_create", "0x004a9050", test_campaign_record);

@@ -40,18 +40,6 @@ struct MpFiltersLayout {
 	// The box under the pointer, or -1 for none.
 	int32_t hovered;                   // 0x4b14
 };
-// Original MpFiltersLayout.background = 0x574.
-// Original MpFiltersLayout.ok_button = 0x5a0.
-// Original MpFiltersLayout.cancel_button = 0xc74.
-// Original MpFiltersLayout.ping_picker = 0x1348.
-// Original MpFiltersLayout.ping_picker_unknown = 0x4804.
-// Original MpFiltersLayout.ok_tip = 0x4808.
-// Original MpFiltersLayout.cancel_tip = 0x490c.
-// Original MpFiltersLayout.boxes = 0x4a10.
-// Original MpFiltersLayout.checked = 0x4b00.
-// Original MpFiltersLayout.ping = 0x4b10.
-// Original MpFiltersLayout.hovered = 0x4b14.
-// Original MpFiltersLayout size = 0x4b18.
 struct MpFilters : View<MpFilters, MpFiltersLayout> {
 	using View::View;
 	CIV3_FIELDS(form, background, ok_button, cancel_button, ping_picker, ping_picker_unknown, ok_tip, cancel_tip, boxes,

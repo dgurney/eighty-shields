@@ -1,7 +1,7 @@
 #include "civ3/guest/code.h"
 #include "civ3/engine/biq_record_destruct.h"
-#include "civ3/game/biq/native/leader.h"
-#include "civ3/game/biq/native/map_objects.h"
+#include "civ3/game/biq/leader.h"
+#include "civ3/game/biq/map_objects.h"
 // The scenario's resize functions of the other sections: each frees its
 // section's array and allocates `count` records again, constructing them, and
 // stores the count as given, even when it is not positive or the allocation

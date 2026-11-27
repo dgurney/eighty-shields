@@ -1,14 +1,15 @@
-// The radio list (constructor 0x0061c7e0): a control of rows of which the
-// player picks one, each with a picture of whether it is the one, the
-// popups' choices of kind 16. An MSVC class with two virtual bases, laid out
-// as the check box: the form it is drawn in and its list's part, whose rows
-// are a name list.
 #pragma once
 
 #include "civ3/guest/native.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/guest/view.h"
+#include "civ3/ui/check_box.h"
 
+// The radio list (constructor 0x0061c7e0): a control of rows of which the
+// player picks one, each with a picture of whether it is the one, the
+// popups' choices of kind 16. An MSVC class with two virtual bases, laid out
+// as the check box: the form it is drawn in and its list's part, whose rows
+// are a name list.
 namespace civ3 {
 
 struct RadioListFieldsLayout {
@@ -36,15 +37,6 @@ struct RadioListLayout {
 	intptr_t part_displacement;
 	embed<ListBoxBase> complete_list; // 0x5a0, the list part in a complete RadioList
 };
-// Original RadioListLayout.images = 0x04.
-// Original RadioListLayout.on_row = 0x10.
-// Original RadioListLayout.on_choice = 0x14.
-// Original RadioListLayout.hover_color = 0x18.
-// Original RadioListLayout.chosen_color = 0x1c.
-// Original RadioListLayout.sound = 0x20.
-// Original RadioListLayout.complete_form = 0x28.
-// Original RadioListLayout.complete_list = 0x5a0.
-// Original RadioListLayout size = 0x69c.
 struct RadioList : View<RadioList, RadioListLayout> {
 	using View::View;
 	CIV3_FIELDS(control, complete_form, complete_list)
@@ -65,8 +57,6 @@ struct RadioListDefaultsLayout {
 	gaddr<Sprite> images[3];
 	gaddr<const char> sound;
 };
-// Original RadioListDefaultsLayout.sound = 0xc.
-// Original RadioListDefaultsLayout size = 0x10.
 struct RadioListDefaults : View<RadioListDefaults, RadioListDefaultsLayout> {
 	using View::View;
 	CIV3_FIELDS(images, sound)
@@ -80,19 +70,32 @@ uint32_t radio_list_paint(Form self);
 uint32_t radio_list_mouse_move(Form self, int32_t x, int32_t y);
 uint32_t radio_list_mouse_down(Form self, int32_t x, int32_t y);
 uint32_t radio_list_key_down(Form self, uint32_t key);
-
-uint32_t radio_list_paint(Form self);
-uint32_t radio_list_mouse_move(Form self, int32_t x, int32_t y);
-uint32_t radio_list_mouse_down(Form self, int32_t x, int32_t y);
-uint32_t radio_list_key_down(Form self, uint32_t key);
-
-// The destructor of the list's own part (0x004259d0), `this` its form: the
-// virtual bases' vtables and vtordisps, then the list's reset.
-void radio_list_destruct(Form form);
-// The same steps inlined in a caller whose frame is `depth` deep, which the
-// reset's call goes below.
-void destruct_radio_list(Form form);
+void radio_list_destruct(Form form); // 0x004259d0
 
 } // namespace ui
 } // namespace civ3
 
+namespace civ3::ui {
+
+RadioList radio_list_construct(RadioList self, uint32_t most_derived);
+uint32_t radio_list_reset(RadioList self);
+uint32_t radio_list_attach(ListBoxBase part, Window parent, int32_t x, int32_t y, uint32_t flags);
+uint32_t check_box_attach(ListBoxBase part, Window parent, int32_t x, int32_t y, uint32_t flags);
+uint32_t radio_list_chosen(Form form, int32_t x, int32_t y);
+uint32_t radio_list_refresh(Form form, uint32_t unused);
+uint32_t radio_list_forget_hover(Form form, int32_t x, int32_t y);
+
+RadioList radio_list_delete(Form form, uint32_t flags);
+RadioList radio_list_surface_delete(Surface surface, uint32_t flags);
+RadioList radio_list_part_delete(ListBoxBase part, uint32_t flags);
+uint32_t radio_list_slot_58(Form form);
+uint32_t radio_list_slot_6c(Form form, int32_t x, int32_t y);
+uint32_t radio_list_slot_70(Form form, int32_t x, int32_t y);
+uint32_t radio_list_slot_78(Form form, int32_t x, int32_t y);
+uint32_t radio_list_slot_90(Form form, uint32_t key);
+uint32_t radio_list_slot_98(Form form, int32_t x, int32_t y);
+uint32_t radio_list_slot_f0(Form form, uint32_t state);
+uint32_t radio_list_part_attach(ListBoxBase part, Window parent, int32_t x, int32_t y, uint32_t flags);
+uint32_t radio_list_part_paint(ListBoxBase part);
+
+} // namespace civ3::ui

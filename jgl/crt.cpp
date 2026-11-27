@@ -13,31 +13,19 @@
 
 namespace {
 
-// _heap_alloc_dbg (0x1004e2c6 to 0x1004e2d5): a request whose size, or size
-// with the header and guards, is past the most _heap_alloc_base takes is
-// reported; one whose sum wraps past 0 is taken.
+// _heap_alloc_dbg (0x1004e2c6): reject sizes (or size + header/guards) above
+// `most`, unless the sum wraps around 0.
 constexpr uint32_t overhead = 0x24, most = 0xffffffe0;
 
-// MessageBoxA's answers, and the style of the runtime's report:
 // MB_ABORTRETRYIGNORE | MB_ICONHAND | MB_TASKMODAL | MB_SETFOREGROUND.
 constexpr uint32_t id_abort = 3, id_retry = 4;
 constexpr uint32_t report_style = 0x12012;
-// CrtMessageWindow's buffers (0x100517de): the program's name (MAX_PATH),
-// and its message (0x1000 bytes), below the caller's esp.
 constexpr uint32_t name_size = 0x104, text_size = 0x1000;
-// The longest program name the report shows whole (MAXLINELEN).
 constexpr size_t longest_name = 0x40;
 
-// _CrtDbgReport(_CRT_ERROR, ..., "Invalid allocation size: %u bytes.\n")
-// (0x1004e2e8): _CRT_ERROR's mode is only a window (_CrtDbgMode, 0x1006c968,
-// which nothing writes) and no report hook is set, so CrtMessageWindow
-// (0x10051790) shows its message box. Abort raises SIGABRT, whose default
-// is _exit(3): the process ends without the atexit table; Retry breaks
-// into the debugger; Ignore makes the allocation fail. The box's owner, the
-// active window's last popup, is none here: the platform's message box has
-// no owner.
+// _CrtDbgReport / CrtMessageWindow (0x1004e2e8, 0x10051790): show the debug CRT
+// error dialog; Abort terminates with 3, Retry traps, Ignore returns null.
 civ3::gaddr<void> invalid_size(uint32_t size) {
-
 	civ3::storage_t<char[name_size]> name_storage{};
 	const civ3::Text<name_size> name = civ3::local_view<char[name_size]>(name_storage);
 	civ3::storage_t<char[text_size]> text_storage{};
@@ -47,7 +35,7 @@ civ3::gaddr<void> invalid_size(uint32_t size) {
 		program = name.get();
 	if (program.size() > longest_name) program = "..." + program.substr(program.size() - longest_name + 3);
 	char message[64];
-	std::snprintf(message, sizeof message, "Invalid allocation size: %u bytes.\n", size); // raw: a host buffer
+	std::snprintf(message, sizeof message, "Invalid allocation size: %u bytes.\n", size);
 	const std::string shown =
 	    "Debug Error!\n\nProgram: " + program + "\n\n" + message + "\n\n(Press Retry to debug the application)";
 	civ3::bytes_of(text).strcpy(shown.c_str());
@@ -62,9 +50,7 @@ civ3::gaddr<void> invalid_size(uint32_t size) {
 	return nullptr;
 }
 
-// _nh_malloc_dbg (0x1004e120): no new handler is ever set (_pnhHeap,
-// 0x10071038, which nothing writes), so a failed allocation is null for
-// malloc and operator new alike. A request of 0 bytes is a block.
+// _nh_malloc_dbg (0x1004e120): no new-handler is ever installed.
 civ3::gaddr<void> allocate(uint32_t size) {
 	const uint32_t whole = size + overhead;
 	if (size > most || whole > most) return invalid_size(size);
@@ -78,27 +64,19 @@ civ3::gaddr<void> jgl::crt::malloc(uint32_t size) { return allocate(size); }
 
 civ3::gaddr<void> jgl::crt::operator_new(uint32_t size) { return allocate(size); }
 
-// free goes through _free_dbg, whose unlock leaves LeaveCriticalSection's 0
-// in eax, for a null block too; sprite slot 0x08 returns it (jgl/sprite.cpp).
+// _free_dbg returns 0 (used by sprite slot 0x08).
 uint32_t jgl::crt::free(civ3::gaddr<void> block) {
 	if (block) platform::heap::release(civ3::host_buffer(block));
 	return 0;
 }
 
-// operator delete returns at once for a null block, leaving eax as it was.
 uint32_t jgl::crt::operator_delete(civ3::gaddr<void> block) {
 	if (!block) return 0u;
 	platform::heap::release(civ3::host_buffer(block));
 	return 0;
 }
 
-// exit(4), which surface create calls where it makes no DIB section
-// (jgl/surface.cpp): doexit (0x1004df60) runs jgl's atexit table, which only
-// frees the display modes' arrays and the object list's nodes, and its
-// terminators, which flush no stream (jgl.dll opens none) and put back the
-// unhandled exception filter, which nothing calls; then ExitProcess. So the
-// process ends as ExitProcess ends it, without the game's static destructors,
-// which are the exe's (platform::lifetime::exit runs those).
+// doexit (0x1004df60): terminate immediately without running the exe's static destructors.
 void jgl::crt::exit(uint32_t status) {
 	platform::lifetime::terminate(status);
 	civ3::trap_at_return("ExitProcess returned");

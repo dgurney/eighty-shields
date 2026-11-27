@@ -1,4 +1,4 @@
-# Presentation shaders (shaders/, used by platform/src/display.cpp).
+# Presentation shaders (shaders/, used by platform/src/video/display.cpp).
 #
 # The GLSL sources are compiled to SPIR-V (for SDL_GPU's Vulkan backend) at
 # build time with glslang, and embedded together with the hand-written MSL

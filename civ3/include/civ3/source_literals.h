@@ -1,5 +1,4 @@
-// Civ3Conquests.exe literals used by multiple source files. The source_literals
-// check verifies their bytes at the named image addresses.
+// Shared Civ3Conquests.exe string and numeric literals.
 #pragma once
 
 #include "civ3/guest/override.h"

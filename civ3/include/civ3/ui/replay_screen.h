@@ -56,24 +56,6 @@ struct ReplayScreenLayout {
 	gaddr<Window> popup_form;          // 0x51e0, get_popup_form's
 	embed<MapView> view;               // 0x51e4, laid out at 426 by 202 (0x0058cbd1)
 };
-// Original ReplayScreenLayout.background = 0x0574.
-// Original ReplayScreenLayout.buttons = 0x05a0.
-// Original ReplayScreenLayout.progress = 0x0834.
-// Original ReplayScreenLayout.picker = 0x0860.
-// Original ReplayScreenLayout.turn = 0x3d1c.
-// Original ReplayScreenLayout.events = 0x3d20.
-// Original ReplayScreenLayout.exit = 0x43f8.
-// Original ReplayScreenLayout.locate = 0x4acc.
-// Original ReplayScreenLayout.rects = 0x5160.
-// Original ReplayScreenLayout.left = 0x51c0.
-// Original ReplayScreenLayout.hovered = 0x51c8.
-// Original ReplayScreenLayout.stepped_at = 0x51d0.
-// Original ReplayScreenLayout.rows = 0x51d4.
-// Original ReplayScreenLayout.popup_at = 0x51d8.
-// Original ReplayScreenLayout.popup_open = 0x51dc.
-// Original ReplayScreenLayout.playing = 0x51df.
-// Original ReplayScreenLayout.popup_form = 0x51e0.
-// Original ReplayScreenLayout.view = 0x51e4.
 // Original ReplayScreenLayout size = 0x51e4 + sizeof(MapViewLayout).
 struct ReplayScreen : View<ReplayScreen, ReplayScreenLayout> {
 	using View::View;

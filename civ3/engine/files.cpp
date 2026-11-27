@@ -15,8 +15,8 @@
 
 #include "civ3/crt/strings.h"
 #include "civ3/engine/debug_trace.h"
-#include "civ3/engine/native/files.h"
-#include "civ3/engine/native/text_fields.h"
+#include "civ3/engine/files.h"
+#include "civ3/engine/text.h"
 #include "civ3/engine/source_literals.h"
 #include "civ3/guest/bytes.h"
 #include "platform/file.h"

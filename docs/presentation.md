@@ -1,13 +1,13 @@
 # Presentation
 
-How the game's screen gets into the host window: `platform/src/display.cpp`,
+How the game's screen gets into the host window: `platform/src/video/display.cpp`,
 `platform/include/platform/host/display.h`, the shaders in `shaders/` and their build in
 `cmake/Shaders.cmake`.
 
 ## Overview
 
 The game renders in software into 16-bit DIB sections. When it blits to its
-window, `platform/src/surface.cpp` writes into the display's screen buffer (XRGB8888,
+window, `platform/src/video/surface.cpp` writes into the display's screen buffer (XRGB8888,
 display-mode sized) and marks the changed rectangle with `display::damage()`.
 `display::present()` is called from the game's thread whenever it blits to
 the window or pumps messages. It uploads the damaged rectangle and draws the
@@ -108,7 +108,7 @@ can give that loop is 2.74 s (34 frames of 83 ms), so a pass needs at least
 6.85 ms.
 
 So `BitBlt` and `StretchBlt` to the window (`charge_window_blit` in
-`platform/src/surface.cpp`) present the frame and then wait: a full-window blit costs
+`platform/src/video/surface.cpp`) present the frame and then wait: a full-window blit costs
 1/`UpdateRate` seconds (60 by default, 120 at most so the floor holds),
 smaller ones in proportion to their area. The work done since the previous
 blit counts towards the cost, so a pass takes the longer of its work and the
@@ -143,7 +143,7 @@ Effects measured on the benchmark save (macOS, offscreen):
   shorter. One of the player's Settler moves takes 0.70 s instead of 0.60 s.
 - A move's length depends on the pass rate because each pass moves a whole
   number of pixels and drops the rest (`animation_step_move`, `0x00402990`,
-  `civ3/engine/animation_step.cpp`): an axis adds the pass's seconds to its
+  `civ3/engine/graphics/animation_step.cpp`): an axis adds the pass's seconds to its
   own count, moves the truncated share of the distance those seconds cover,
   and clears the count whenever that share is not 0. At the benchmark's 225
   pixels a second a tile east (128 pixels, 569 ms at full pace) moves 3

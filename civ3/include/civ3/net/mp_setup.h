@@ -36,8 +36,6 @@ struct MpSetupSlotLayout {
 	embed<Picker> picker;              // 0x0000
 	int32_t id;                        // 0x34bc, 0 from the constructor
 };
-// Original MpSetupSlotLayout.id = 0x34bc.
-// Original MpSetupSlotLayout size = 0x34c0.
 struct MpSetupSlot : View<MpSetupSlot, MpSetupSlotLayout> {
 	using View::View;
 	CIV3_FIELDS(picker, id)
@@ -172,52 +170,6 @@ struct MpSessionLayout {
 	int32_t unknown_73fc0;             // 0x73fc0, 0 where the game mode's handler changes the mode
 	int32_t unknown_73fc4;             // 0x73fc4
 };
-// Original MpSessionLayout.limits_sprites = 0x574.
-// Original MpSessionLayout.limits_button = 0x5f8.
-// Original MpSessionLayout.from_save = 0xccc.
-// Original MpSessionLayout.session_joining = 0xcce.
-// Original MpSessionLayout.settings = 0xcd0.
-// Original MpSessionLayout.hosting = 0x25110.
-// Original MpSessionLayout.close_button = 0x25114.
-// Original MpSessionLayout.background = 0x257e8.
-// Original MpSessionLayout.ready_sprites = 0x25814.
-// Original MpSessionLayout.unknown_sprites_25898 = 0x25898.
-// Original MpSessionLayout.unknown_sprites_2591c = 0x2591c.
-// Original MpSessionLayout.surface = 0x259a0.
-// Original MpSessionLayout.ready_buttons = 0x25c58.
-// Original MpSessionLayout.civs = 0x292f8.
-// Original MpSessionLayout.players = 0x438f8.
-// Original MpSessionLayout.chat_field = 0x5def8.
-// Original MpSessionLayout.messages_bar = 0x5f89c.
-// Original MpSessionLayout.rules_bar = 0x60c5c.
-// Original MpSessionLayout.own_row = 0x6201c.
-// Original MpSessionLayout.unknown_rects = 0x6202c.
-// Original MpSessionLayout.number_spots = 0x6207c.
-// Original MpSessionLayout.result = 0x620fc.
-// Original MpSessionLayout.owes_files = 0x62104.
-// Original MpSessionLayout.counting_down = 0x6210d.
-// Original MpSessionLayout.redraw = 0x62110.
-// Original MpSessionLayout.owes_scenario = 0x62113.
-// Original MpSessionLayout.owes_save_query = 0x6211c.
-// Original MpSessionLayout.messages = 0x62125.
-// Original MpSessionLayout.message_colors = 0x72528.
-// Original MpSessionLayout.message_lines = 0x72928.
-// Original MpSessionLayout.session_name = 0x72d28.
-// Original MpSessionLayout.setup_load_path = 0x72e2c.
-// Original MpSessionLayout.text = 0x72f30.
-// Original MpSessionLayout.first_message = 0x73f30.
-// Original MpSessionLayout.unknown_73f3c = 0x73f3c.
-// Original MpSessionLayout.rules_scroll = 0x73f40.
-// Original MpSessionLayout.countdown_seconds = 0x73f54.
-// Original MpSessionLayout.owes_record = 0x73f58.
-// Original MpSessionLayout.session_name_flag = 0x73f64.
-// Original MpSessionLayout.lock = 0x73fa8.
-// Original MpSessionLayout.opened_at = 0x73f68.
-// Original MpSessionLayout.joined = 0x73f6c.
-// Original MpSessionLayout.joined_at = 0x73f78.
-// Original MpSessionLayout.ready = 0x73f9c.
-// Original MpSessionLayout.unknown_73fc0 = 0x73fc0.
-// Original MpSessionLayout size = 0x73fc8.
 struct MpSession : View<MpSession, MpSessionLayout> {
 	using View::View;
 	CIV3_FIELDS(form, limits_sprites, limits_button, from_save, unknown_ccd, session_joining, sends_scenario, settings, hosting,

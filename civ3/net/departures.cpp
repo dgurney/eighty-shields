@@ -4,7 +4,7 @@
 // players' records, in the setup or in a game.
 
 #include "civ3/net/layer_globals.h"
-#include "civ3/engine/native/text_fields.h"
+#include "civ3/engine/text.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/net/mp_setup.h"
 #include "civ3/engine/files.h"

@@ -42,16 +42,6 @@ struct ScenarioScreenLayout {
 	embed<ListBox> list;               // 0x2230
 	int32_t scenarios;                 // 0x2908, 0 for Conquests!' folder, else the Scenarios folders
 };
-// Original ScenarioScreenLayout.frame = 0x0574.
-// Original ScenarioScreenLayout.unknown_598 = 0x0598.
-// Original ScenarioScreenLayout.path = 0x0854.
-// Original ScenarioScreenLayout.previewed = 0x1484.
-// Original ScenarioScreenLayout.preview = 0x059c.
-// Original ScenarioScreenLayout.labels = 0x0958.
-// Original ScenarioScreenLayout.close_button = 0x1488.
-// Original ScenarioScreenLayout.ok_button = 0x1b5c.
-// Original ScenarioScreenLayout.list = 0x2230.
-// Original ScenarioScreenLayout.scenarios = 0x2908.
 struct ScenarioScreen : View<ScenarioScreen, ScenarioScreenLayout> {
 	using View::View;
 	CIV3_FIELDS(form, frame, unknown_598, preview, path, labels, previewed, close_button, ok_button, list, scenarios)

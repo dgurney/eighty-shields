@@ -1,9 +1,3 @@
-// The popup that the lobby shows while it connects to GameSpy (the global
-// `gamespy_connecting`): "Attempting to Connect to GameSpy." and the
-// seconds left of two minutes, with a cancel button. The connect's callback
-// ends it, as do a connection, the time running out, ESC and the button.
-// GameSpy is dropped (civ3/libs/gamespy.cpp): its connect fails on the
-// first think, so the popup ends on its first poll.
 #pragma once
 
 #include "civ3/engine/flc.h"
@@ -12,6 +6,12 @@
 #include "civ3/ui/regions.h"
 #include "civ3/guest/view.h"
 
+// The popup that the lobby shows while it connects to GameSpy (the global
+// `gamespy_connecting`): "Attempting to Connect to GameSpy." and the
+// seconds left of two minutes, with a cancel button. The connect's callback
+// ends it, as do a connection, the time running out, ESC and the button.
+// GameSpy is dropped (civ3/libs/gamespy.cpp): its connect fails on the
+// first think, so the popup ends on its first poll.
 namespace civ3 {
 
 // The popup (vtables 0x0066ccf0 and, of its surface, 0x0066ccdc), 0xcec
@@ -30,15 +30,6 @@ struct GamespyConnectingLayout {
 	uint8_t pad_ce6[2];
 	int32_t success;                   // 0xce8, the callback's
 };
-// Original GamespyConnectingLayout.cancel_button = 0x574.
-// Original GamespyConnectingLayout.cancel_sprites = 0xc48.
-// Original GamespyConnectingLayout.rect = 0xccc.
-// Original GamespyConnectingLayout.started = 0xcdc.
-// Original GamespyConnectingLayout.seconds = 0xce0.
-// Original GamespyConnectingLayout.connected = 0xce4.
-// Original GamespyConnectingLayout.answered = 0xce5.
-// Original GamespyConnectingLayout.success = 0xce8.
-// Original GamespyConnectingLayout size = 0xcec.
 struct GamespyConnecting : View<GamespyConnecting, GamespyConnectingLayout> {
 	using View::View;
 	CIV3_FIELDS(form, cancel_button, cancel_sprites, rect, started, seconds, connected, answered, success)
@@ -92,3 +83,9 @@ GamespyConnecting gamespy_connecting_base_delete(Surface base, uint32_t flags);
 } // namespace ui
 } // namespace civ3
 
+namespace civ3::ui {
+
+uint32_t gamespy_connecting_static_initialize();
+void gamespy_connecting_static_destroy();
+
+} // namespace civ3::ui

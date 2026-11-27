@@ -2,8 +2,8 @@
 
 #include "civ3/game/unit_state.h"
 #include "civ3/guest/bytes.h"
-#include "civ3/game/native/city_governor_settings.h"
-#include "civ3/engine/native/snippets.h"
+#include "civ3/game/city.h"
+#include "civ3/engine/snippets.h"
 #include "civ3/game/clamp.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/guest/frame.h"
@@ -25,7 +25,6 @@ CIV3_STRING(str_faction_upkeep, "Faction Upkeep -- m_iTurnSlice == %d, GetTurnSl
 
 #include "civ3/crt/format.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/game/city.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/government.h"
 #include "civ3/game/biq/unit_type.h"
@@ -837,7 +836,7 @@ void un_election(MpObject self) {
 	message_make(message.head(), UnElectionMessage::kind, sizeof(UnElectionMessageLayout), 0u, int32_t{to_all});
 	for (uint32_t p = 0; p < Player::count; ++p) message.candidates()[p] = candidates[p];
 	send_to_all(self, message.head());
-	ui::destruct_game_popup<ui::popup_destruct_inlines>(popup);
+	ui::game_popup_destruct(popup);
 }
 
 void save_game(MpObject self) {

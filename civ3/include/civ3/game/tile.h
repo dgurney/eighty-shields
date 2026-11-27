@@ -1,24 +1,11 @@
-// The tile's methods: its vtable's and its base's slots, which game code
-// calls through the vtable, and the few that it calls directly, native
-// functions (civ3/guest/native.h) in civ3/game/tile_methods.cpp, and the resets in
-// civ3/game/tile.cpp. Where the original calls a method
-// through the vtable, so does its hand-written version (Tile::call_virtual),
-// so that a base tile, whose constructor runs with the base's vtable, gets
-// the base's method; hand-written callers do the same. The tile's set_flags,
-// clear_flags and set_resource also recompute the city whose area it is in
-// (civ3/game/city_yields.cpp).
-//
-// `player` is the player who looks, 0 for what is there: the tile's
-// get_overlays answers one out of sight with what they last saw. A bool of
-// the original's in al, which its callers test, is a bool here, and a word in
-// ax an int16_t (overrides.toml's `returns`); `kind` indexes the flags
-// unchecked, as the original does.
 #pragma once
 
 #include "civ3/game/map.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 
+// Tile queries for player 0 read the map directly. Other players may see remembered overlays.
+// Changing flags or resources also updates yields for the local city.
 namespace civ3 {
 
 CIV3_GLOBAL(tile_record_version, tile_record_version, int32_t);
@@ -49,12 +36,6 @@ struct MapBuildingLayout {
 	};
 	uint8_t airlifted;                 // 0x30, an airbase's: it has airlifted a unit this turn; its owner's turn clears it
 };
-// Original MapBuildingLayout.item_vtable = 0x1c.
-// Original MapBuildingLayout.id = 0x20.
-// Original MapBuildingLayout.x = 0x24.
-// Original MapBuildingLayout.y = 0x28.
-// Original MapBuildingLayout.owner = 0x2c.
-// Original MapBuildingLayout.airlifted = 0x30.
 struct MapBuilding : View<MapBuilding, MapBuildingLayout> {
 	using View::View;
 	CIV3_FIELDS(io, item_vtable, id, x, y, owner, holder, airlifted)
@@ -367,3 +348,12 @@ void set_flags_by(Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t y, Uni
 
 } // namespace civ3::tile
 
+namespace civ3::game {
+
+civ3::Tile tile_construct(civ3::Tile t);
+civ3::Tile tile_base_construct(civ3::Tile t);
+uint32_t tile_record_size(DataIO io);
+uint32_t tile_read(DataIO io, gaddr<void> bytes);
+uint32_t tile_write(DataIO io, gaddr<void> bytes);
+
+} // namespace civ3::game

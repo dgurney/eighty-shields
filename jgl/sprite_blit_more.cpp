@@ -1,13 +1,4 @@
-// More of the sprites' draws (jgl/include/jgl/sprite.h): the 8-bit sprites'
-// draws onto 8-bit surfaces, and the draws of sprite slots 0x50, 0x58, 0x88
-// and 0x8c with their kernels.
-//
-// As jgl/sprite_draw.cpp's, the originals keep their loops' state in statics
-// of jgl's .data, which every read of them follows their own function's write
-// of on every path (`recomp scratch game_gog/Conquests/jgl.dll 10070e84
-// 10070edc` and `... 10070dd0 10070e34`), and the hand-written draws keep it
-// in C++ locals (civ3/state/shadow_known.cpp has them as the shadow check's
-// known differences).
+// 8-to-8 sprite draws and alpha/masked/blended sprite slots (0x50, 0x58, 0x88, 0x8c).
 
 #include "jgl/blit.h"
 #include "jgl/sprite.h"
@@ -41,8 +32,6 @@ civ3::gaddr<Palette> palette_of(Sprite sprite) {
 // out.
 civ3::gaddr<uint16_t> table_of(Palette palette) { return palette.rgb555_table(); }
 
-// The sprite's rectangle at (x, y), the local at `depth` below the entry
-// esp, clipped to `surface`'s clip: whether anything is left.
 bool clipped(Sprite sprite, Surface surface, Rect r, int32_t x, int32_t y) {
 	r.left() = x;
 	r.top() = y;
@@ -51,14 +40,8 @@ bool clipped(Sprite sprite, Surface surface, Rect r, int32_t x, int32_t y) {
 	return blit::clip(surface, r);
 }
 
-// A blended pixel: the sprite's `index` at `to`, a palette index below 0xe0,
-// else a level of `shades` (0xe0 to 0xef are levels 0xf to 0x1e, 0xf0 to
-// 0xfe levels 0 to 0xe) of the pixel there, or of `under`'s where that is
-// the key colour. The level's table is the pixel's bits OR'd with the
-// level's above bit 15, which a pixel with bit 15 set shares with the
-// level's lowest bit.
-// It takes guest memory's base, which the draws keep in a local: their
-// writes would otherwise make the compiler load it again for each access.
+// Below 0xe0: palette lookup; 0xe0..0xef -> shade levels 0xf..0x1e,
+// 0xf0..0xfe -> levels 0..0xe over `to` (or `under` where `to` is magenta).
 void blend(uint32_t index, civ3::gaddr<uint16_t> table, civ3::gaddr<const uint16_t> shades, gaddr<uint8_t> under, gaddr<uint8_t> to) {
 	if (index < 0xe0) {
 		civ3::Bytes(to).at<uint16_t>(0) = (civ3::Bytes(table) + 2 * index).at<uint16_t>(0).get();
@@ -122,20 +105,8 @@ uint32_t draw_alpha(Sprite sprite, Sprite alpha, Surface under, Surface onto, in
 	return result;
 }
 
-// Sprite slot 0x58: an 8-bit sprite onto a 16-bit surface at (x, y) through
-// an 8-bit mask sprite, which is read at the sprite's index of each pixel.
-// Where the sprite's index is not 0xff, the palette's red, green and blue of
-// it (asked for whatever the mask) where the mask is not 0xff, blended with
-// the pixel there by (mask + 1) / 256 in each of red, green and blue, each a
-// byte that the sum wraps; where the mask is 0, the palette's pixel is
-// written first and that blended by 1 / 256. The surface is walked from its
-// pixel at (x, y) by its bounds' width, unclipped, and the draw stops with
-// 0x1b at the first pixel past the surface's last row's end, where the
-// width and height give it. The pixel's address locks the surface once more,
-// which the original never undoes. The palette is the sprite's for the draw
-// alone; it is the sprite's own where none is given, which the original
-// takes without asking whether it has one. Its tests of graphsy's IsRGB565
-// (slot 0xb4) are left out, which answers 0 (SurfaceFormat).
+// Sprite slot 0x58: unclipped blend onto 16-bit surface through 8-bit `mask`,
+// stopping with 0x1b past the surface end (original never unlocks surface.pixel).
 uint32_t draw_masked(Sprite sprite, Sprite mask, Surface surface, int32_t x, int32_t y, civ3::gaddr<Palette> palette) {
 	const uint32_t height = surface.get_height();
 	const uint32_t area = height * surface.get_width();
@@ -193,7 +164,6 @@ uint32_t draw_alpha_8_to_16(Sprite sprite, Sprite alpha, Surface under, Surface 
 	const uint32_t from_pitch = static_cast<uint32_t>(sprite.pitch().get());
 	const uint32_t to_pitch = under.get_pitch();
 	const civ3::gaddr<uint16_t> table = table_of(palette);
-	// The rectangle where the original's frame has it (ebp-0x14).
 	civ3::storage_t<Rect> r_storage{};
 	const Rect r = civ3::local_view<Rect>(r_storage);
 	if (!clipped(sprite, under, r, x, y)) {
@@ -274,7 +244,6 @@ uint32_t draw_blended_8_to_16(Sprite sprite, Surface under, int32_t x, int32_t y
 		under.unlock(2);
 		return ok;
 	}
-	// The rectangle where the original's frame has it (ebp-0x10).
 	civ3::storage_t<Rect> r_storage{};
 	const Rect r = civ3::local_view<Rect>(r_storage);
 	if (!clipped(sprite, under, r, x, y)) {

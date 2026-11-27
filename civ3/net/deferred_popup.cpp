@@ -6,7 +6,7 @@
 
 #include "civ3/game/unit_state.h"
 #include "civ3/net/screen_views.h"
-#include "civ3/engine/native/snippets.h"
+#include "civ3/engine/snippets.h"
 #include "civ3/net/popup_text.h"
 #include "civ3/engine/files.h"
 #include "civ3/guest/frame.h"
@@ -27,7 +27,7 @@
 #include "civ3/net/senders.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/civilopedia_records.h"
-#include "civ3/ui/native/choice_grid.h"
+#include "civ3/ui/choice_grid.h"
 #include "civ3/ui/advisor_espionage.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/popup.h"
@@ -37,7 +37,6 @@ namespace civ3::net {
 
 namespace {
 
-using ui::Inline;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 constexpr uint32_t none = 0xffffffffu;
@@ -45,7 +44,6 @@ constexpr uint32_t none = 0xffffffffu;
 // How the function's end inlines the game popup's destructor
 // (0x0046de6c..0x0046e24e): the choices' members whole and both name lists with their bases (four clears),
 // the buttons a level.
-constexpr ui::GamePopupInlines end_inlines{Inline::whole, Inline::all, Inline::all, Inline::once, Inline::once};
 
 // The deferred popup's kinds (MpObject::deferred_popup), by bit, as their
 // requesters set them, in the order the original tests them.
@@ -436,7 +434,7 @@ void show_deferred_popup(MpObject self) {
 		const City city = s.city(self.deferred_args()[0]);
 		if (city) s.show_convert_city(false, city);
 	}
-	ui::destruct_game_popup<end_inlines>(popup);
+	ui::game_popup_destruct(popup);
 	self.deferred_popup() = 0;
 }
 

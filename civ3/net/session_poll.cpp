@@ -2,10 +2,9 @@
 // every five seconds, the setup's messages it hands to their handler, and
 // the countdown to the game's start.
 
-#include "civ3/engine/native/drawing_helpers.h"
+#include "civ3/engine/drawing.h"
 #include "civ3/net/layer_globals.h"
-#include "civ3/engine/native/text_fields.h"
-#include "civ3/engine/native/surface_drawing.h"
+#include "civ3/engine/text.h"
 #include "civ3/game/audio.h"
 #include "civ3/ui/controls.h"
 #include "civ3/net/mp_setup.h"

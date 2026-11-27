@@ -1,0 +1,137 @@
+#include "civ3/guest/frame.h"
+#include "civ3/source_literals.h"
+#include "civ3/engine/drawing.h"
+#include "civ3/game/map.h"
+#include "civ3/game/map_placement.h"
+#include "civ3/game/player.h"
+#include "civ3/game/territory.h"
+#include "civ3/game/tile.h"
+#include "civ3/game/unit.h"
+#include "civ3/guest/override.h"
+#include "civ3/ui/animator.h"
+#include "civ3/ui/main_screen.h"
+
+#include <cstring>
+
+namespace civ3::ui {
+
+namespace {
+
+CIV3_GLOBAL(site_line_renderer, opengl_renderer, LineRenderer);
+
+uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+
+constexpr uint32_t build_city = 0x20000002;
+
+// Center tile + 8 inner ring + 12 outer ring.
+constexpr int32_t site_tiles = 21, near_tiles = 9;
+
+uint32_t index_of(Map map, int32_t x, int32_t y) {
+	return (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
+}
+
+bool on_map(Map map, int32_t x, int32_t y) { return x >= 0 && x < map.width() && y >= 0 && y < map.height(); }
+
+// Negated sign of non-zero offset (-v / |v|).
+int32_t away(int32_t v) { return -(v / (v < 0 ? -v : v)); }
+
+} // namespace
+
+// 0x004dd800
+void main_screen_draw_city_site(MainScreen self) {
+	if (self.city_site_drawn()) return;
+	civ3::storage_t<int32_t> dy_storage{};
+	civ3::storage_t<int32_t> dx_storage{};
+	const Local<int32_t> dx = civ3::local_view<int32_t>(dx_storage), dy = civ3::local_view<int32_t>(dy_storage);
+	civ3::storage_t<int32_t> point_y_storage{};
+	civ3::storage_t<int32_t> point_x_storage{};
+	const Local<int32_t> point_x = civ3::local_view<int32_t>(point_x_storage), point_y = civ3::local_view<int32_t>(point_y_storage);
+	const Map map = the_map();
+	const auto unit = [&] { return Unit(self.current_unit()); };
+	int32_t x = -1, y = -1;
+	if (static_cast<uint8_t>(units::can_perform_command(unit(), build_city))) {
+		const int32_t tx = self.drag()[2], ty = self.drag()[3];
+		if (!on_map(map, tx, ty)) {
+			y = unit().y();
+			x = unit().x();
+		} else {
+			const int32_t viewer = self.screen_player();
+			const Tile t = map::tile(map, static_cast<int32_t>(index_of(map, tx, ty)));
+			if (t.explored() & (1u << (civ3::player(u32(viewer)).id() & 31))) {
+				y = self.drag()[3];
+				x = self.drag()[2];
+			}
+		}
+	}
+	const LineRenderer lines = site_line_renderer();
+	civ3::engine::opengl_init(lines, self.surface());
+	const uint32_t colour = civ3::players::civ_color(civ3::player(u32(unit().owner())));
+	civ3::engine::opengl_set_color(lines, colour);
+	civ3::engine::opengl_set_line_width(lines, 2);
+	civ3::engine::opengl_set_opacity(lines, 0x80);
+	if (x >= 0 && x < map.width() && y >= 0 && y < map.height()) {
+		if (self.site_unit() != unit().id() || self.site_x() != x || self.site_y() != y) {
+			self.site_unit() = unit().id();
+			self.site_x() = x;
+			self.site_y() = y;
+			for (int32_t row = 0; row < site_tiles; ++row)
+				for (int32_t side = 0; side < 4; ++side) self.site_sides()[row][side] = 0;
+			if (!map::city_site_blocked(map, x, y, self.screen_player(), true)) {
+				// True if tile at neighbor index n would belong to the founded city.
+				const auto would_be = [&](int32_t n, int32_t tx, int32_t ty, int32_t claimant) {
+					if (n < near_tiles) return claimant == unit().owner() || claimant == 0;
+					if (n >= site_tiles) return false;
+					const Tile t = map::tile(map, static_cast<int32_t>(index_of(map, tx, ty)));
+					if ((static_cast<uint32_t>(t.get_territory()) & 0xff) == u32(unit().owner())) return true;
+					const int32_t owner = unit().owner();
+					const auto hole = static_cast<int32_t>(
+					    static_cast<uint32_t>(civ3::map::neighbor_index_of_offset(away(dx.get()), away(dy.get()), 9)));
+					return territory::hole_owner(map, tx, ty, hole, owner) == owner;
+				};
+				for (int32_t k = 0; k < site_tiles; ++k) {
+					map::neighbor_offset(k, dx.ptr(), dy.ptr());
+					const int32_t nx = map::wrap_x(map, dx.get() + x);
+					const int32_t ny = map::wrap_y(map, dy.get() + y);
+					if (!on_map(map, nx, ny)) continue;
+					if (!would_be(k, nx, ny, territory::claimant_at(map, nx, ny))) continue;
+					for (int32_t j = 0; j < 4; ++j) {
+						const int32_t mx = map::wrap_x(map, ::civ3::source_literals::diagonal_dx.get()[j] + nx);
+						const int32_t my = map::wrap_y(map, ::civ3::source_literals::diagonal_dy.get()[j] + ny);
+						if (!on_map(map, mx, my)) continue;
+						const int32_t claimant = territory::claimant_at(map, mx, my);
+						const int32_t n = map::neighbor_index(map, x, y, mx, my, 0x31);
+						map::neighbor_offset(n, dx.ptr(), dy.ptr());
+						if (!would_be(n, mx, my, claimant)) self.site_sides()[k][j] = 1;
+					}
+				}
+			}
+		}
+		// Draw border edges along tile boundaries (original's unused bounds tracking omitted).
+		const auto wrap = [&](int32_t v, int32_t size, uint32_t flag) {
+			if (!(map.wrap_flags() & flag)) return v;
+			return v < 0 ? v + size : v >= size ? v - size : v;
+		};
+		const auto zoomed = [&] { return static_cast<uint8_t>(map.zoomed()) != 0; };
+		for (int32_t k = 0; k < site_tiles; ++k) {
+			map::neighbor_offset(k, dx.ptr(), dy.ptr());
+			const int32_t sx = wrap(dx.get() + x, map.width(), Map::wraps_x);
+			const int32_t sy = wrap(dy.get() + y, map.height(), Map::wraps_y);
+			if (!on_map(map, sx, sy)) continue;
+			for (int32_t j = 0; j < 4; ++j) {
+				const int32_t ox = ::civ3::source_literals::diagonal_dx.get()[j], oy = ::civ3::source_literals::diagonal_dy.get()[j];
+				if (!on_map(map, wrap(ox + sx, map.width(), Map::wraps_x), wrap(oy + sy, map.height(), Map::wraps_y))) continue;
+				if (!self.site_sides()[k][j]) continue;
+				main_screen_tile_to_point(the_main_screen(), sx, sy, point_x.ptr(), point_y.ptr());
+				const bool zoom = zoomed();
+				const int32_t across = (zoom ? 0x40 : 0x80) >> 1, down = (zoom ? 0x20 : 0x40) >> 1;
+				const int32_t px = point_x.get() + across, py = point_y.get() + down;
+				civ3::engine::opengl_draw_line(lines, ox * across + px, py, px, down * oy + py);
+			}
+		}
+	}
+	self.city_site_drawn() = 1;
+	civ3::cast<Animator>(self.animator()).present_all() = 1;
+}
+
+} // namespace civ3::ui
+

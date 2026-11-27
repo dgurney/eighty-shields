@@ -1,10 +1,8 @@
 // Shared folded methods and the static playlist proxy's lifetime.
 #include "civ3/engine/debug_trace.h"
 #include "civ3/engine/biq_record_destruct.h"
-#include "civ3/engine/native/audio_helpers.h"
-#include "civ3/crt/runtime.h"
-#include "civ3/engine/native/audio.h"
 #include "civ3/engine/audio.h"
+#include "civ3/crt/runtime.h"
 #include "civ3/guest/override.h"
 
 uint32_t civ3::engine::engine_noop_argument(Word) { return 0; }

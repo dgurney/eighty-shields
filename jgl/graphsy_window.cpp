@@ -1,11 +1,6 @@
-// The window procedure of jgl.dll's window (0x1003c730) and its handlers
-// (0x1003cc10 to 0x1003cec0): Windows' messages turned into calls of the exe's
-// event sink (jgl/include/jgl/graphsy.h's sink_slot, Init's first argument,
-// civ3/engine/event_sink.cpp), the window's palette realized, its painting,
-// and what the procedure leaves to Windows (platform::window).
-//
-// The queued WM_USER+1 carries an EngineTimer pointer to sink slot 0x30.
-// Its pointer travels separately from keyboard and mouse message words.
+// jgl.dll window procedure (0x1003c730) and handlers (0x1003cc10..0x1003cec0):
+// translate Windows messages into event sink calls, palette realization, and painting.
+// WM_USER+1 carries an EngineTimer pointer separately from keyboard/mouse words.
 
 #include "civ3/guest/jgl_override.h"
 #include "jgl/graphsy.h"
@@ -134,9 +129,7 @@ uint32_t jgl::window::on_palette_changed(uint32_t window, uint32_t changer) {
 	return jgl::window::realize_palette(window);
 }
 
-// WM_PAINT: the area to paint given to the sink as a RECT, which stays where
-// the original's frame has it (0x50 bytes below the entry), as the sink
-// reads it through its address.
+// WM_PAINT: forward paint RECT to the event sink.
 uint32_t jgl::window::on_paint(uint32_t window) {
 	const platform::window::Paint paint = platform::window::begin_paint(window);
 	if (!paint.dc) return 0;
@@ -187,10 +180,7 @@ uint32_t jgl::window::on_left_up(uint32_t, int32_t x, int32_t y, uint32_t) { ret
 uint32_t jgl::window::on_right_down(uint32_t, uint32_t double_click, int32_t x, int32_t y, uint32_t) { return event_sink()->right_down(double_click, x, y); }
 uint32_t jgl::window::on_right_up(uint32_t, int32_t x, int32_t y, uint32_t) { return event_sink()->right_up(x, y); }
 
-// WM_COPYDATA: 0. The original calls the callback at 0x10070f38 where there
-// is one, which only graphsy slot 0x154 (0x1003c180) sets, and no code calls
-// that slot; the constructor of graphsy's member at +0x04 (0x1003c720)
-// clears it.
+// WM_COPYDATA: no-op (callback at 0x10070f38 is never set).
 uint32_t jgl::window::on_copy_data(uint32_t, uint32_t, civ3::gaddr<const void>) {
 	return 0;
 }

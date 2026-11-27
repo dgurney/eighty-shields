@@ -10,7 +10,7 @@
 #include "civ3/guest/frame.h"
 #include "civ3/game/biq/map_records.h"
 #include "civ3/game/continents.h"
-#include "civ3/engine/native/dataio.h"
+#include "civ3/engine/dataio.h"
 #include "civ3/game/map_slots.h"
 #include "version.h"
 #include "civ3/crt/runtime.h"

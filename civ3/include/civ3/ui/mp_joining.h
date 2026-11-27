@@ -38,16 +38,6 @@ struct MpJoiningLayout {
 	uint8_t cancelled;                 // 0xced
 	uint8_t pad_cee[2];
 };
-// Original MpJoiningLayout.cancel_button = 0x574.
-// Original MpJoiningLayout.cancel_sprites = 0xc48.
-// Original MpJoiningLayout.rect = 0xccc.
-// Original MpJoiningLayout.connect = 0xcdc.
-// Original MpJoiningLayout.started = 0xce0.
-// Original MpJoiningLayout.seconds = 0xce4.
-// Original MpJoiningLayout.attempts = 0xce8.
-// Original MpJoiningLayout.connected = 0xcec.
-// Original MpJoiningLayout.cancelled = 0xced.
-// Original MpJoiningLayout size = 0xcf0.
 struct MpJoining : View<MpJoining, MpJoiningLayout> {
 	using View::View;
 	CIV3_FIELDS(form, cancel_button, cancel_sprites, rect, connect, started, seconds, attempts, connected, cancelled)

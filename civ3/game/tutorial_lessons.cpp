@@ -2,14 +2,12 @@
 // its popup's slots, and its pointers at the city screen's parts.
 
 #include "civ3/game/image_strings.h"
-#include "civ3/engine/native/startup.h"
+#include "civ3/engine/startup.h"
 #include "civ3/ui/main_screen.h"
-#include "civ3/engine/native/snippets.h"
-#include "civ3/engine/native/surface_drawing.h"
-#include "civ3/engine/native/lines.h"
-#include "civ3/engine/native/window_host.h"
-#include "civ3/engine/native/window_manager.h"
-#include "civ3/ui/native/game_popup_slots.h"
+#include "civ3/engine/snippets.h"
+#include "civ3/engine/drawing.h"
+#include "civ3/engine/window.h"
+#include "civ3/ui/game_popup.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/ai.h"
 #include "civ3/game/biq/resource.h"
@@ -27,7 +25,7 @@
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/popup.h"
-#include "civ3/ui/native/screen_statics.h"
+#include "civ3/ui/screen_statics.h"
 #include "civ3/ui/regions.h"
 
 namespace civ3::tutorial {

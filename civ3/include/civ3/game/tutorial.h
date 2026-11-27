@@ -11,7 +11,6 @@
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
-#include "civ3/ui/popup.h"
 
 namespace civ3 {
 
@@ -32,12 +31,6 @@ struct TutorialLayout {
 	embed<GamePopup> lesson_popup;    // 0x00d0, its lessons' popup (tutorial_construct, 0x005b05d0)
 	gaddr<char> texts[4];              // 0x2784, operator new's blocks of the four texts, or null
 };
-// Original TutorialLayout.on = 0x1c.
-// Original TutorialLayout.city_lessons_given = 0x1d.
-// Original TutorialLayout.given = 0x20.
-// Original TutorialLayout.showing = 0xc4.
-// Original TutorialLayout.lesson_popup = 0xd0.
-// Original TutorialLayout.texts = 0x2784.
 struct Tutorial : View<Tutorial, TutorialLayout> {
 	using View::View;
 	CIV3_FIELDS(io, on, city_lessons_given, given, lesson_state, showing, lesson_popup, texts)

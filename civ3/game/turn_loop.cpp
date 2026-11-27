@@ -11,29 +11,25 @@
 // as the tester keeps the two apart.
 
 #include "civ3/game/unit_state.h"
-#include "civ3/game/native/game_start.h"
+#include "civ3/game/game.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/net/screen_views.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/engine/unit_art.h"
 #include "civ3/ui/front_end.h"
-#include "civ3/ui/native/text_field_group.h"
+#include "civ3/ui/text_field_group.h"
 #include "civ3/engine/files.h"
-#include "civ3/engine/native/snippets.h"
-#include "civ3/engine/native/text_fields.h"
-#include "civ3/engine/native/dataio.h"
-#include "civ3/engine/native/form.h"
-#include "civ3/engine/native/form_fill.h"
+#include "civ3/engine/snippets.h"
+#include "civ3/engine/text.h"
+#include "civ3/engine/dataio.h"
+#include "civ3/engine/window.h"
 #include "civ3/engine/window_graphics.h"
-#include "civ3/engine/native/message_pump.h"
-#include "civ3/engine/native/timer.h"
-#include "civ3/engine/native/unit_art.h"
+#include "civ3/engine/timer.h"
 #include "civ3/game/labels.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/multiplayer.h"
-#include "civ3/game/native/turn_loop.h"
-#include "civ3/game/native/audio_policy.h"
-#include "civ3/game/native/id_list.h"
+#include "civ3/game/audio.h"
+#include "civ3/game/id_list.h"
 #include "civ3/ui/animator.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/diplomacy_form.h"
@@ -51,8 +47,6 @@
 #include "civ3/game/biq/resource.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
-#include "civ3/game/game.h"
-#include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
 #include "civ3/game/map_scenario.h"
 #include "civ3/game/new_game.h"
@@ -571,9 +565,7 @@ void people_turns() {
 // The popup on the stack's destructor as the game loop inlines it: its
 // text's list's arena part's inlined.
 void destruct_popup(GamePopup popup) {
-	using ui::Inline;
-	constexpr ui::GamePopupInlines inlines{Inline::none, Inline::once, Inline::none, Inline::none, Inline::none};
-	ui::destruct_game_popup<inlines>(popup);
+	ui::game_popup_destruct(popup);
 }
 
 // The game: a new game's (mode 0) main screen set up, a loaded one's start

@@ -2,7 +2,7 @@
 // the shared prefix of two blocks, which can end inside a scalar.
 #pragma once
 
-#include "civ3/engine/native/dataio.h"
+#include "civ3/engine/dataio.h"
 #include "civ3/guest/word.h"
 
 #include <algorithm>
@@ -77,9 +77,8 @@ uint32_t write_saved_record(DataIO io, const V& object, const SavedRange<V>& ran
 		[](Bytes field, Bytes output, uint32_t n) { output.copy(field, n); });
 #if defined(__clang__)
 #if __has_feature(memory_sanitizer)
-	// Saved records include fixed arrays and fields that the game leaves
-	// unset (docs/re/heap.md, "The saves"); platform::heap zero-fills them
-	// deterministically while keeping the live game object poisoned for MSan.
+	// Saved records include fixed arrays and fields left unset by the game;
+	// platform::heap zero-fills them deterministically while keeping the live object poisoned for MSan.
 	__msan_unpoison(payload.host(), range.size());
 #endif
 #endif

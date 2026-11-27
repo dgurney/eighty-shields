@@ -1,7 +1,7 @@
 #include "civ3/test/rules/harness.h"
 
-#include "civ3/engine/native/surface_drawing.h"
-#include "civ3/engine/native/window_input.h"
+#include "civ3/engine/drawing.h"
+#include "civ3/engine/window.h"
 #include "civ3/engine/window_state.h"
 #include "civ3/game/biq/resource.h"
 #include "civ3/game/city.h"
@@ -29,11 +29,8 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/map_renderer.h"
 #include "civ3/ui/map_view.h"
-#include "civ3/ui/native/button_input.h"
-#include "civ3/ui/native/choice_grid.h"
-#include "civ3/ui/native/popup_setters.h"
-#include "civ3/ui/native/scroll_bar_input.h"
 #include "civ3/ui/popup.h"
+#include "civ3/ui/scroll_bar.h"
 #include "civ3/ui/screen_clears.h"
 
 #include <string>

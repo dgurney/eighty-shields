@@ -2,7 +2,7 @@
 
 #include "platform/lifetime.h"
 #include "civ3/guest/bytes.h"
-#include "civ3/engine/native/dataio.h"
+#include "civ3/engine/dataio.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/net/mp_object.h"
 #include "civ3/game/scenario.h"

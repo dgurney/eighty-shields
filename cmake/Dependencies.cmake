@@ -118,7 +118,7 @@ if(CIV3_DEBUG_OVERLAY)
 endif()
 
 # ENet: the network session's reliable, ordered transport over UDP and its
-# sockets (platform/src/net_node.cpp). Built from its sources here rather than
+# sockets (platform/src/net/net_node.cpp). Built from its sources here rather than
 # by its own CMake project, whose settings are directory-wide and which links
 # Winsock only for MinGW. Every host the build targets has the POSIX calls
 # that its unix.c asks about (Linux, macOS, iOS), or is Windows (win32.c).

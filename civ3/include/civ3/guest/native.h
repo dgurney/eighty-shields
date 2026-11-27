@@ -47,8 +47,7 @@ template <class T> uintptr_t slot_value(T v) {
 }
 
 template <class T> T slot_argument(uintptr_t value) {
-	// Unit::is_enemy_of_player receives the whole has_city result. Its caller
-	// sets only AL and the callee reads only that byte (ai_units.cpp, city_dword).
+	// Unit::is_enemy_of_player receives the full has_city word where only the low byte is set.
 	if constexpr (std::is_same_v<T, bool>) return static_cast<uint8_t>(value) != 0;
 	else if constexpr (view<T>) return Backing::at_storage<T>(reinterpret_cast<void*>(value));
 	else if constexpr (is_gaddr<T>::value)

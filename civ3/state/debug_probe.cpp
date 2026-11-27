@@ -1,6 +1,4 @@
-// What the debug overlay (platform/include/platform/host/overlay.h) reads of the game, which
-// takes the typed views and the game's globals: it builds with the value
-// hash, without overrides too.
+// Game state probe for the debug overlay.
 
 #include "civ3/game/game.h"
 #include "platform/host/autotest.h"
@@ -16,8 +14,6 @@ void read(platform::host::overlay::GameInfo& out) {
 	out.turn = game.turn();
 	out.debug_bits = game.debug_bits();
 	out.random = game.random().state();
-	// The C runtime's rand, as the value hash finds it: the hand-written
-	// one's state, or the original's in the main thread's data block.
 	out.has_holdrand = false;
 	if (const platform::host::autotest::RandState state = platform::host::autotest::rand_state()) {
 		out.has_holdrand = true;

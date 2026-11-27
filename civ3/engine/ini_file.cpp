@@ -9,8 +9,8 @@
 // as the original's, which the file owns.
 
 #include "civ3/guest/bytes.h"
-#include "civ3/engine/native/files.h"
-#include "civ3/engine/native/text_fields.h"
+#include "civ3/engine/files.h"
+#include "civ3/engine/text.h"
 
 namespace {
 namespace source_literals {
@@ -26,7 +26,6 @@ CIV3_STRING(str_ini_null, "NULL");
 #include "civ3/crt/runtime.h"
 #include "civ3/crt/scan.h"
 #include "civ3/crt/strings.h"
-#include "civ3/engine/files.h"
 #include "civ3/guest/override.h"
 #include "platform/vfs.h"
 

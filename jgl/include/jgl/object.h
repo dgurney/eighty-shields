@@ -1,15 +1,5 @@
-// The base of every jgl.dll object (vtable 0x1006821c: surfaces, sprites,
-// palettes and graphsy's other objects), and the list that tracks them all
-// (jgl::globals::object_list, vtable 0x10068218): the base constructor adds
-// each object to it, the base destructor takes it out, and graphsy's slot 0x0c
-// (0x1003b2c0) deletes every object still in it. The list is a ring of nodes
-// (vtable 0x10068220), linked both ways, from its head; new nodes go in before
-// the head, at the ring's end.
-//
-// The list's start-up and its destruction at exit (0x10001250 to 0x10001290,
-// which set its vtable and clear it, then walk its nodes) are dropped with
-// the C runtime: its vtable is read by nothing and its zeros are the image's,
-// and the runtime's exit never runs (jgl/start.cpp).
+// Base of every jgl.dll object (vtable 0x1006821c) and the doubly-linked ring
+// tracking live instances (object_list, vtable 0x10068218).
 #pragma once
 
 #include "civ3/guest/jgl_override.h"
@@ -51,11 +41,6 @@ struct ObjectNodeLayout {
 	uint8_t flag;
 	uint8_t pad_11[3];
 };
-// Original ObjectNodeLayout.prev = 0x4.
-// Original ObjectNodeLayout.next = 0x8.
-// Original ObjectNodeLayout.object = 0xc.
-// Original ObjectNodeLayout.flag = 0x10.
-// Original ObjectNodeLayout size = 0x14.
 struct ObjectNode : civ3::View<ObjectNode, ObjectNodeLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, prev, next, object, flag)
@@ -79,13 +64,6 @@ struct ObjectListLayout {
 	// 0x10001290); nothing else writes or reads it.
 	uint32_t unknown_18;
 };
-// Original ObjectListLayout.current = 0x4.
-// Original ObjectListLayout.current_flag = 0x8.
-// Original ObjectListLayout.count = 0xc.
-// Original ObjectListLayout.head = 0x10.
-// Original ObjectListLayout.cursor = 0x14.
-// Original ObjectListLayout.unknown_18 = 0x18.
-// Original ObjectListLayout size = 0x1c.
 struct ObjectList : civ3::View<ObjectList, ObjectListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, current, current_flag, count, head, cursor, unknown_18)

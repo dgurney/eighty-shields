@@ -32,22 +32,6 @@ struct LeaderArtLayout {
 	uint8_t pad1[3];
 	int32_t frame_count;               // 0x470
 };
-// Original LeaderArtLayout.surface = 0x004.
-// Original LeaderArtLayout.forward = 0x2bc.
-// Original LeaderArtLayout.forward_player = 0x340.
-// Original LeaderArtLayout.backward = 0x384.
-// Original LeaderArtLayout.backward_player = 0x408.
-// Original LeaderArtLayout.elapsed = 0x44c.
-// Original LeaderArtLayout.low = 0x450.
-// Original LeaderArtLayout.high = 0x454.
-// Original LeaderArtLayout.pending_mood = 0x458.
-// Original LeaderArtLayout.reacting = 0x45c.
-// Original LeaderArtLayout.hold = 0x460.
-// Original LeaderArtLayout.target = 0x464.
-// Original LeaderArtLayout.frame = 0x468.
-// Original LeaderArtLayout.forward_shown = 0x46c.
-// Original LeaderArtLayout.frame_count = 0x470.
-// Original LeaderArtLayout size = 0x474.
 struct LeaderArt : View<LeaderArt, LeaderArtLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, surface, forward, forward_player, backward, backward_player, elapsed, low, high, pending_mood,

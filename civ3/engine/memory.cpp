@@ -8,7 +8,7 @@
 #include "platform/log.h"
 #include "civ3/crt/host.h"
 #include "civ3/engine/files.h"
-#include "civ3/engine/native/snippets.h"
+#include "civ3/engine/snippets.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"
 
@@ -31,7 +31,6 @@ CIV3_STRING(str_requested_size, "Requested size: ");
 #include "platform/dialog.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/arena.h"
-#include "civ3/guest/override.h"
 
 #include <charconv>
 #include <cstdlib>

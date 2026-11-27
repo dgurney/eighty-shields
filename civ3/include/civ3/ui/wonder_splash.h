@@ -32,21 +32,6 @@ struct WonderSplashLayout {
 	embed<UiRect> movie;               // 0x1b5c
 };
 
-// Original WonderSplashLayout.background = 0x574.
-// Original WonderSplashLayout.picture = 0x578.
-// Original WonderSplashLayout.eye = 0x57c.
-// Original WonderSplashLayout.text = 0x600.
-// Original WonderSplashLayout.building = 0x700.
-// Original WonderSplashLayout.fade_started = 0x704.
-// Original WonderSplashLayout.faded = 0x708.
-// Original WonderSplashLayout.fade = 0x70c.
-// Original WonderSplashLayout.city_cursor_set = 0x710.
-// Original WonderSplashLayout.choices = 0x714.
-// Original WonderSplashLayout.eye_button = 0xdb0.
-// Original WonderSplashLayout.close_button = 0x1484.
-// Original WonderSplashLayout.city = 0x1b58.
-// Original WonderSplashLayout.movie = 0x1b5c.
-// Original WonderSplashLayout size = 0x1b6c.
 struct WonderSplash : View<WonderSplash, WonderSplashLayout> {
 	using View::View;
 	CIV3_FIELDS(form, background, picture, eye, text, building, fade_started, faded, fade, city_cursor_set,

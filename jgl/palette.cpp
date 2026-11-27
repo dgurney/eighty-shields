@@ -1,5 +1,4 @@
-// jgl.dll's palette object (jgl/include/jgl/palette.h): its slots, its
-// serial number, and the 16-bit pixels of its entries.
+// jgl.dll palette object: entries, serial tracking, and RGB555/RGB565 lookup tables.
 
 #include "jgl/crt.h"
 #include "jgl/object.h"

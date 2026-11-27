@@ -7,8 +7,8 @@
 #include "civ3/engine/unit_art.h"
 #include "civ3/game/int_vector.h"
 #include "civ3/engine/files.h"
-#include "civ3/engine/native/snippets.h"
-#include "civ3/engine/native/dataio.h"
+#include "civ3/engine/snippets.h"
+#include "civ3/engine/dataio.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/net/multiplayer.h"
@@ -16,9 +16,8 @@
 #include "civ3/game/biq/terrain.h"
 #include "civ3/game/map_queries.h"
 #include "civ3/game/map_slots.h"
-#include "civ3/game/native/city.h"
-#include "civ3/game/native/int_vector.h"
-#include "civ3/game/native/tile_effects.h"
+#include "civ3/game/city.h"
+#include "civ3/game/tile_effect.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"
@@ -27,7 +26,6 @@
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/resource.h"
 #include "civ3/game/biq/unit_type.h"
-#include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
@@ -343,9 +341,7 @@ void catch_plague(City city) {
 	popup.popup().set_script_text(script_path().ptr(), temp_str().ptr(), -1, 0, 0, 0);
 	if (ui::popup_show(popup.popup(), 0, 0) != 0) zoom_to_city() = 1;
 	flags |= Player::plague_popup_shown;
-	using ui::Inline;
-	constexpr ui::GamePopupInlines inlines{Inline::once, Inline::whole, Inline::whole, Inline::once, Inline::once};
-	ui::destruct_game_popup<inlines>(popup);
+	ui::game_popup_destruct(popup);
 }
 
 // The plague's end in a city: its infection and losses cleared, and its

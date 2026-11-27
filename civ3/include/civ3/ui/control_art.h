@@ -1,8 +1,4 @@
-// The art of the controls, the popups and the cursors, which the start-up
-// and the title screen load (startup_load_art, interface_load_art,
-// title_load_art): each picture read where the scenario resolves its path
-// to another than it last read, and cut into the interface's global
-// sprites (civ3/ui/art_statics.cpp's).
+// Loaders for control, popup, and cursor art sprites.
 #pragma once
 
 #include "civ3/guest/native.h"
@@ -16,34 +12,17 @@ struct Surface;
 
 namespace civ3::ui {
 
-// The cursors that Art\CURSOR.PCX holds (cursor_sprites).
 inline constexpr uint32_t cursors = 23;
 
-// The popups' art (0x00549d10): the controls' three frame styles
-// (Art\oldinterface.pcx), each one's pieces, its background and its table
-// in control_styles; the popups' frame (Art\popupborders.pcx) and the
-// progress bars' (art\ProgressBar.pcx).
+// 0x00549d10: control frame styles, popup borders, and progress bar art.
 void popup_load_art();
-
-// The controls' art (0x0054a550): the city screen's icons, the exit
-// button, the drop lists' arrows, the scroll bars' and sliders' pieces,
-// the round buttons and the exit box.
+// 0x0054a550: city icons, exit/round buttons, scrollbars, sliders, and arrows.
 void controls_load_art();
-
-// The cursors' art (0x0054aec0): the cursors and their hot spots, the
-// units' ovals and the mark of a tile worked elsewhere; then the
-// animator's cursor animation.
+// 0x0054aec0: cursors, unit ovals, worked-tile mark, and animator cursor animation.
 void cursors_load_art();
-
-// The animator's cursor animation (0x004f0640, its 0x193c) loaded from
-// Art\Animations\Cursor\Cursor.ini.
+// 0x004f0640: load Art\Animations\Cursor\Cursor.ini into Animator::marker.
 void animator_load_cursor(Animator self);
-
-// The popups' background hook (popup_background_hook, which forms
-// take): a window's title drawn on its surface, in the window's title
-// colours and font, clipped to the surface's bounds and indented by its
-// title_indent, left, right or centred by its flags (0x10000, 0x40000);
-// nothing without a text.
+// Background hook drawing a window's title onto its surface.
 void popup_paint_background(Window window, gaddr<const char> text, Surface surface);
 
 } // namespace civ3::ui

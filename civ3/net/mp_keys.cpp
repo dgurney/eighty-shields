@@ -1,11 +1,10 @@
 // The main screen's keys in a network game (civ3/include/civ3/net/mp_keys.h).
 
-#include "civ3/engine/native/timer.h"
-#include "civ3/engine/native/snippets.h"
-#include "civ3/ui/native/game_menu.h"
+#include "civ3/engine/timer.h"
+#include "civ3/engine/snippets.h"
+#include "civ3/ui/game_menu.h"
 #include "civ3/ui/context_menu.h"
 #include "civ3/net/screen_views.h"
-#include "civ3/engine/native/timer.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/net/multiplayer.h"
@@ -534,8 +533,6 @@ namespace {
 
 // The popup's destructor, as player_upgrade_all_units inlines it: each
 // member a level.
-constexpr ui::GamePopupInlines upgrade_inlines{ui::Inline::once, ui::Inline::once, ui::Inline::once, ui::Inline::once,
-                                               ui::Inline::once};
 
 } // namespace
 
@@ -587,7 +584,7 @@ void player_upgrade_all_units(Player self, int32_t type) {
 		else
 			player_upgrade_all(self, type);
 	}
-	ui::destruct_game_popup<upgrade_inlines>(popup);
+	ui::game_popup_destruct(popup);
 }
 
 } // namespace civ3::net

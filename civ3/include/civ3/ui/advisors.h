@@ -28,10 +28,6 @@ struct AdvisorWordsLayout {
 	char words[6][0x100];              // 0x108
 	int32_t said[6];                   // 0x708
 };
-// Original AdvisorWordsLayout.trade_word = 0x004.
-// Original AdvisorWordsLayout.kind = 0x104.
-// Original AdvisorWordsLayout.words = 0x108.
-// Original AdvisorWordsLayout.said = 0x708.
 struct AdvisorWords : View<AdvisorWords, AdvisorWordsLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, trade_word, kind, words, said)

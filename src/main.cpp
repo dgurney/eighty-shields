@@ -42,11 +42,8 @@ namespace {
 }
 
 #ifndef _WIN32
-// The game keeps each unit animation it has loaded open (about 270 files a
-// few turns into an ordinary game), which Windows' handle limit allows and a
-// macOS terminal's default of 256 doesn't: an open that fails leaves an
-// animation without its file, and drawing it crashes. macOS refuses a limit
-// above OPEN_MAX.
+// Unit animations stay open simultaneously (~270 files), exceeding macOS's
+// default 256-fd limit; raise RLIMIT_NOFILE up to OPEN_MAX.
 void raise_open_file_limit() {
 	rlimit limit{};
 	if (getrlimit(RLIMIT_NOFILE, &limit) != 0) return;
@@ -70,9 +67,7 @@ fs::path self_dir() {
 	return base;
 }
 
-// A macOS app bundle (tools/bundle-macos.sh) carries the install in
-// Contents/Resources/game, and SDL_GetBasePath is then Contents/Resources. A
-// Linux user install (tools/install-linux.sh) has it in game/, next to us.
+// Bundled install: Contents/Resources/game on macOS, game/ beside the binary on Linux.
 std::optional<fs::path> bundled_conquests_dir() {
 	const fs::path dir = self_dir() / "game" / "Conquests";
 	std::error_code ec;
@@ -136,12 +131,7 @@ std::optional<fs::path> overlay_from_env() {
 	return make_overlay(v);
 }
 
-// The app bundle is signed and may be read-only (in /Applications, or
-// translocated by Gatekeeper; always, on iOS), so its settings, saves and
-// everything else the game writes go to the user's folder
-// (~/Library/Application Support/Civ3Remaster, ~/.local/share/Civ3Remaster
-// on Linux, or the app's Documents on iOS, which the Files app shows),
-// laid out like the install.
+// App bundles may be read-only; store writes in the user data directory laid out like the install.
 fs::path user_data_dir() {
 #ifdef SDL_PLATFORM_IOS
 	if (const char* docs = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS)) return make_overlay(docs);
@@ -193,10 +183,8 @@ int run(int argc, char** argv);
 } // namespace
 
 #ifdef SDL_PLATFORM_IOS
-// iOS gives the main thread a 1 MiB stack, which no setting enlarges, and
-// UIKit (the window and its events) must stay on the main thread. The game
-// runs there on a stack of the size the HLE gives other guest threads' hosts,
-// below a guard page.
+// iOS caps the main thread stack at 1 MiB, and UIKit requires the main thread;
+// run the game on a larger mmap'd stack with a guard page.
 int main(int argc, char** argv) {
 	const size_t page = static_cast<size_t>(sysconf(_SC_PAGESIZE));
 	const size_t size = platform::sync::host_stack_for(0x100000);
@@ -251,9 +239,8 @@ int run(int argc, char** argv) {
 	                                       : ((in_bundle ? *overlay : self_dir()) / "civ3remaster.ini").string());
 	platform::host::autotest::init();
 	SDL_SetAppMetadata("Civilization III Remaster", "0.1", "dev.gurney.civ3remaster");
-	// Touch screens come as themselves, and a pen as touches, without the mouse
-	// SDL would make of either, so that the HLE's gestures can tell a right
-	// click from a left one before the game sees a button (platform/touch.h).
+	// Disable SDL's synthetic touch/pen mouse events so platform gestures
+	// distinguish left and right clicks before the game sees buttons.
 	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 	SDL_SetHint(SDL_HINT_PEN_MOUSE_EVENTS, "0");
 	SDL_SetHint(SDL_HINT_PEN_TOUCH_EVENTS, "1");

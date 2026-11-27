@@ -15,12 +15,6 @@ struct EspionageLayout {
 	int32_t performed_by;              // 0xe4, bits: 1 diplomats, 2 spies (an agent's kind, espionage_can_run)
 	int32_t base_cost;                 // 0xe8
 };
-// Original EspionageLayout.description = 0x04.
-// Original EspionageLayout.name = 0x84.
-// Original EspionageLayout.civilopedia_entry = 0xc4.
-// Original EspionageLayout.performed_by = 0xe4.
-// Original EspionageLayout.base_cost = 0xe8.
-// Original EspionageLayout size = 0xec.
 struct Espionage : View<Espionage, EspionageLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("ESPN");

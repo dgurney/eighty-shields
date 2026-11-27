@@ -1,11 +1,4 @@
-// jgl.dll's font object (jgl/include/jgl/font.h): its construction and
-// destruction, its font file installed, its font made with the metrics its
-// holder keeps, and the widths of text in it. The fonts, their files and
-// their measures are the platform's (platform/text.h), which measures in
-// the measuring context of graphsy slot 0xb8 (measuring_dc)
-// what the original measured there through GetTextMetricsA and
-// GetTextExtentPoint32A with the font selected into it, and leaves its
-// selection as the original's last SelectObject left it: the system font.
+// jgl.dll font object: construction, TrueType installation, metrics, and text measurement.
 
 #include "jgl/crt.h"
 #include "jgl/object.h"
@@ -108,12 +101,7 @@ uint32_t jgl::font::release(Font self) {
 	return 0;
 }
 
-// Slot 0x04 (0x1003c3e0): the TrueType font file at `path` (relative to the
-// current directory) installed through its font resource file, named as
-// it is with the extension .fot, then the font made of `face` (slot 0x08).
-// 0x10 without a path or face, 4 where the heap has no room for the name,
-// 0xd where the resource cannot be written, 0x1c where the file is not a
-// font; else slot 0x08's result.
+// Slot 0x04 (0x1003c3e0): install TrueType font via .fot resource and create `face`.
 uint32_t jgl::font::load(Font self, civ3::gaddr<const char> path, civ3::gaddr<const char> face, uint32_t size, uint32_t style) {
 	const Font f = self;
 	f.release_font();
@@ -123,15 +111,12 @@ uint32_t jgl::font::load(Font self, civ3::gaddr<const char> path, civ3::gaddr<co
 	const civ3::gaddr<void> resource = jgl::crt::malloc(length + 1);
 	f.resource().set(resource.as<char>());
 	if (!resource) return out_of_memory;
-	// The path's last four characters (its ".ttf") made ".fot", in place.
+	// Replace the trailing ".ttf" extension with ".fot" in place.
 	const civ3::Bytes resource_name(resource);
 	resource_name.strcpy(source);
 	const uint32_t end = static_cast<uint32_t>(resource_name.str().size());
 	resource_name.at<uint8_t>(end - 4) = 0;
 	(resource_name + static_cast<uint32_t>(resource_name.str().size())).strcpy(".fot");
-	// The file's full path, as the original makes it of GetCurrentDirectoryA's
-	// and the path, in its buffer of 0x104 bytes where its frame has it, which
-	// holds any current directory the platform gives the game, the install's.
 	const std::string full = platform::file::current_directory() + "\\" + std::string(source.str().substr(0, 0x10000));
 	constexpr uint32_t file_depth = 0x104;
 	civ3::storage_t<char[file_depth]> file_storage{};
@@ -148,11 +133,8 @@ uint32_t jgl::font::load(Font self, civ3::gaddr<const char> path, civ3::gaddr<co
 	return f.make_font(face, size, style);
 }
 
-// Slot 0x08 (0x1003c270): the font of `face`, `size` pixels high (its em),
-// in the style's bold, italic and underline, made afresh; its metrics
-// written to its holder. 3 without a face, 0xd where the font is not made.
-// Of an installed file's font only the font goes, and the holder's metrics
-// but for its internal leading; else slot 0x0c releases it all.
+// Slot 0x08 (0x1003c270): create font of `face`, `size`, `style` and populate holder metrics.
+// Installed font files keep their resource and only recreate the HFONT.
 uint32_t jgl::font::create(Font self, civ3::gaddr<const char> face, uint32_t size, uint32_t style) {
 	const Font f = self;
 	if (!face) return no_face;
@@ -192,11 +174,7 @@ uint32_t jgl::font::create(Font self, civ3::gaddr<const char> face, uint32_t siz
 	return 0;
 }
 
-// Slot 0x10 (0x1003c600): the width of `length` characters of `text` in the
-// font, 0 for no text. The original measures in the measuring context's own
-// font where it has none (its SelectObject of no font selects nothing), as
-// the platform does; where the context cannot measure, its width would be
-// the SIZE that GetTextExtentPoint32A left unwritten.
+// Slot 0x10 (0x1003c600): width of `length` characters in `text`.
 int32_t jgl::font::text_width(Font self, civ3::gaddr<const char> text, uint32_t length) {
 	if (!text) return 0;
 	const std::optional<platform::text::Extent> e =

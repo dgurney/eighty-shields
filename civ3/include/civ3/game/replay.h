@@ -1,13 +1,13 @@
-// The replay log, which the end-of-game replay shows (civ3/game/replay.cpp):
-// a static object (0x00c88588), the saved game's RPLS record, holding a
-// std::list of turns (RPLT), each a std::list of entries (RPLE) that the
-// game adds as things happen.
 #pragma once
 
 #include "civ3/engine/dataio.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 
+// The replay log, which the end-of-game replay shows (civ3/game/replay.cpp):
+// a static object (0x00c88588), the saved game's RPLS record, holding a
+// std::list of turns (RPLT), each a std::list of entries (RPLE) that the
+// game adds as things happen.
 namespace civ3 {
 
 // A node of an MSVC 6 std::list, whose head is a node without a value.
@@ -16,7 +16,6 @@ struct ListNodeLayout {
 	gaddr<struct ListNode> prev;       // 0x4
 	gaddr<void> value;                 // 0x8, the item's address
 };
-// Original ListNodeLayout size = 0xc.
 struct ListNode : View<ListNode, ListNodeLayout> {
 	using View::View;
 	CIV3_FIELDS(next, prev, value)
@@ -40,9 +39,6 @@ struct PtrListLayout {
 	gaddr<ListNode> head;              // 0x4
 	int32_t size;                      // 0x8
 };
-// Original PtrListLayout.head = 0x4.
-// Original PtrListLayout.size = 0x8.
-// Original PtrListLayout size = 0xc.
 struct PtrList : View<PtrList, PtrListLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, head, size)
@@ -60,11 +56,6 @@ struct ReplayEntryLayout {
 	uint8_t pad0;
 	gaddr<char> text;                  // 0x24, the text's copy, or 0
 };
-// Original ReplayEntryLayout.kind = 0x1c.
-// Original ReplayEntryLayout.x = 0x1e.
-// Original ReplayEntryLayout.other = 0x22.
-// Original ReplayEntryLayout.text = 0x24.
-// Original ReplayEntryLayout size = 0x28.
 struct ReplayEntry : View<ReplayEntry, ReplayEntryLayout> {
 	using View::View;
 	CIV3_FIELDS(io, kind, player, x, y, other, text)
@@ -84,11 +75,6 @@ struct ReplayTurnLayout {
 	int32_t entry_count;               // 0x2c
 	gaddr<ListNode> cursor;            // 0x30, the node the write or read is at
 };
-// Original ReplayTurnLayout.turn = 0x1c.
-// Original ReplayTurnLayout.entries_allocator = 0x24.
-// Original ReplayTurnLayout.entries = 0x28.
-// Original ReplayTurnLayout.cursor = 0x30.
-// Original ReplayTurnLayout size = 0x34.
 struct ReplayTurn : View<ReplayTurn, ReplayTurnLayout> {
 	using View::View;
 	CIV3_FIELDS(io, turn, unknown_20, entries_allocator, entries, entry_count, cursor)
@@ -104,10 +90,6 @@ struct ReplayLayout {
 	int32_t turn_count;                // 0x24
 	gaddr<ListNode> cursor;            // 0x28
 };
-// Original ReplayLayout.turns = 0x20.
-// Original ReplayLayout.turn_count = 0x24.
-// Original ReplayLayout.cursor = 0x28.
-// Original ReplayLayout size = 0x2c.
 struct Replay : View<Replay, ReplayLayout> {
 	using View::View;
 	CIV3_FIELDS(io, turns_allocator, turns, turn_count, cursor)
@@ -166,3 +148,17 @@ uint32_t destruct_entry(ReplayEntry e);
 
 } // namespace civ3
 
+namespace civ3::game {
+
+PtrListIterator ptr_list_begin(PtrList list, PtrListIterator out);
+PtrListIterator ptr_list_erase(PtrList list, PtrListIterator out, ListNode node);
+PtrListIterator ptr_list_next(PtrListIterator iterator, PtrListIterator out, int32_t unused);
+PtrListIterator ptr_list_insert(PtrList list, PtrListIterator out, ListNode where, gaddr<const uint32_t> value);
+
+Replay replay_delete(Replay self, uint32_t flags);
+
+ReplayTurn replay_turn_delete(ReplayTurn self, uint32_t flags);
+
+ReplayEntry replay_entry_delete(ReplayEntry self, uint32_t flags);
+
+} // namespace civ3::game

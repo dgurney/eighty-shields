@@ -21,8 +21,6 @@ struct HistoryBookEntryLayout {
 	uint8_t used;                      // 0x4
 	uint8_t pad0[3];
 };
-// Original HistoryBookEntryLayout.used = 0x4.
-// Original HistoryBookEntryLayout size = 0x8.
 struct HistoryBookEntry : View<HistoryBookEntry, HistoryBookEntryLayout> {
 	using View::View;
 	CIV3_FIELDS(text, used)
@@ -56,15 +54,6 @@ struct HistoryBookLayout {
 	char picture_path[0x104];          // 0x2788, the picture's file as last read
 	char text_path[0x104];             // 0x288c, Great Books.txt's as last read
 };
-// Original HistoryBookLayout.started = 0x26b4.
-// Original HistoryBookLayout.historians = 0x26b8.
-// Original HistoryBookLayout.titles = 0x2710.
-// Original HistoryBookLayout.ranks = 0x2738.
-// Original HistoryBookLayout.year = 0x2758.
-// Original HistoryBookLayout.picture = 0x275c.
-// Original HistoryBookLayout.picture_path = 0x2788.
-// Original HistoryBookLayout.text_path = 0x288c.
-// Original HistoryBookLayout size = 0x2990.
 struct HistoryBook : View<HistoryBook, HistoryBookLayout> {
 	using View::View;
 	CIV3_FIELDS(popup, started, historians, titles, ranks, year, picture, picture_path, text_path)

@@ -7,7 +7,6 @@
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/map_queries.h"
-#include "civ3/game/native/city_governor_settings.h"
 #include "civ3/game/player.h"
 #include "civ3/game/replay.h"
 #include "civ3/game/scenario.h"

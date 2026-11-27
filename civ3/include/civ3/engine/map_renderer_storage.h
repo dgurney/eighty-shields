@@ -5,7 +5,6 @@
 namespace civ3 {
 struct City;
 struct Map;
-// The renderer, as far as its hand-written methods read it.
 struct MapRendererLayout {
 	static constexpr bool partial = true;
 
@@ -91,70 +90,6 @@ struct MapRendererLayout {
 	embed<Sprite> landmark_hills[16]; // 0x18ee4
 	embed<Sprite> landmark_terrain_sprites[729]; // 0x191a4
 };
-// Original MapRendererLayout.grid = 0x2b8.
-// Original MapRendererLayout.grid_color = 0x2c0.
-// Original MapRendererLayout.unknown_2c4 = 0x2c4.
-// Original MapRendererLayout.range_color = 0x2c8.
-// Original MapRendererLayout.unknown_2cc = 0x2cc.
-// Original MapRendererLayout.range = 0x2d0.
-// Original MapRendererLayout.range_y = 0x2d8.
-// Original MapRendererLayout.map_at = 0x2e0.
-// Original MapRendererLayout.city = 0x3e94.
-// Original MapRendererLayout.area_left = 0x3e9c.
-// Original MapRendererLayout.area_bottom = 0x3ea8.
-// Original MapRendererLayout.resource_sprites = 0x3eac.
-// Original MapRendererLayout.resource_shadow_sprites = 0x3eb0.
-// Original MapRendererLayout.cached_art_paths = 0x3ac.
-// Original MapRendererLayout.cached_river_paths = 0x3368.
-// Original MapRendererLayout.cached_terrain_paths = 0x3570.
-// Original MapRendererLayout.camp_sprite = 0x3eb4.
-// Original MapRendererLayout.mine_sprite = 0x3ee0.
-// Original MapRendererLayout.victory_sprite = 0x3f0c.
-// Original MapRendererLayout.flood_plain_tiles = 0x3f38.
-// Original MapRendererLayout.fog_tiles = 0x41f8.
-// Original MapRendererLayout.polar_icecap_tiles = 0x4fe4.
-// Original MapRendererLayout.railroad_tiles = 0x5564.
-// Original MapRendererLayout.road_tiles = 0x8424.
-// Original MapRendererLayout.airfields = 0xb024.
-// Original MapRendererLayout.airfield_shadows = 0xb07c.
-// Original MapRendererLayout.colonies = 0xb0d4.
-// Original MapRendererLayout.fortresses = 0xb184.
-// Original MapRendererLayout.barricades = 0xb234.
-// Original MapRendererLayout.goody_huts = 0xb2e4.
-// Original MapRendererLayout.outpost_sprites = 0xb444.
-// Original MapRendererLayout.outpost_shadows = 0xb4c8.
-// Original MapRendererLayout.pollution_tiles = 0xb54c.
-// Original MapRendererLayout.crater_tiles = 0xb998.
-// Original MapRendererLayout.radar_sprites = 0xbde4.
-// Original MapRendererLayout.radar_shadows = 0xbe10.
-// Original MapRendererLayout.desert_yields = 0xbe3c.
-// Original MapRendererLayout.flood_plain_yields = 0xbec0.
-// Original MapRendererLayout.grassland_yields = 0xbf44.
-// Original MapRendererLayout.shield_grassland_yields = 0xbfc8.
-// Original MapRendererLayout.plains_yields = 0xc04c.
-// Original MapRendererLayout.tundra_yields = 0xc0d0.
-// Original MapRendererLayout.waterfall_tiles = 0xc154.
-// Original MapRendererLayout.landmark_markers = 0xc204.
-// Original MapRendererLayout.large_marsh = 0xc338.
-// Original MapRendererLayout.small_marsh = 0xc498.
-// Original MapRendererLayout.volcano_tiles = 0xc6a8.
-// Original MapRendererLayout.large_forests = 0xd1a8.
-// Original MapRendererLayout.small_forests = 0xd5c8.
-// Original MapRendererLayout.pine_forests = 0xdaf0.
-// Original MapRendererLayout.irrigation_tiles = 0xe120.
-// Original MapRendererLayout.large_jungles = 0xec20.
-// Original MapRendererLayout.small_jungles = 0xed80.
-// Original MapRendererLayout.mountain_tiles = 0xef90.
-// Original MapRendererLayout.hill_sprites = 0xfa90.
-// Original MapRendererLayout.terrain_sprites = 0x102d0.
-// Original MapRendererLayout.river_sprites = 0x1801c.
-// Original MapRendererLayout.border_sprites = 0x1859c.
-// Original MapRendererLayout.landmark_mountains = 0x186fc.
-// Original MapRendererLayout.landmark_large_forests = 0x189bc.
-// Original MapRendererLayout.landmark_small_forests = 0x18b1c.
-// Original MapRendererLayout.landmark_pines = 0x18cd4.
-// Original MapRendererLayout.landmark_hills = 0x18ee4.
-// Original MapRendererLayout.landmark_terrain_sprites = 0x191a4.
 struct MapRendererStorage : View<MapRendererStorage, MapRendererLayout> {
 	using View::View;
 	CIV3_FIELDS(surface)

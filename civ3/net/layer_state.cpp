@@ -1,5 +1,5 @@
 #include "platform/lifetime.h"
-#include "civ3/game/native/remarks.h"
+#include "civ3/game/remarks.h"
 // The network layer's own state that the game reads (civ3/include/civ3/net/
 // layer.h): the queue of received messages that the poll takes from, the
 // hosts that a search found, which the lobby lists, the setup's slots of

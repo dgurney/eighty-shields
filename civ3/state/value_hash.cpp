@@ -1,56 +1,6 @@
-// The golden master's state hash by value (docs/ARCHITECTURE.md, "Testing
-// aids"): the game's state as its typed views declare it, hashed field by
-// field, so that it does not depend on where the heap put anything.
-//
-// The walk starts at the game's static objects (the game, the scenario and
-// its map, the players, the unit and city lists, the units on each tile, the
-// trade network, the replay log, the C runtime's rand) and
-// goes through each view's fields in order (CIV3_FIELDS): integers and
-// floats hash as their bytes, strings up to their NUL, arrays as their
-// elements, and a structure in place as its fields. What a layout does not
-// declare (its padding) is left out. A pointer hashes as what it points to:
-// null, an address in an image (which does not move), or an object of the
-// walk, by its kind, index and the offset in it; any other pointer only as
-// not null. The containers that own heap blocks (the map's tiles, the lists
-// by id, the vectors, the scenario's sections, the players' arrays) hash as
-// their elements, in order. Fields that hold memory the game never set
-// (docs/re/heap.md) are left out where the walks below say so.
-//
-// What changes between the golden master's hashes and is not walked (`recomp
-// value-coverage`, #106) is the platform's, the media's and the
-// interface's, freed memory, and these, which are not the game's state:
-// - the dates' bytes but for the year, which the game copies from a stack
-//   temporary that nothing set (docs/re/stack.md, "Loading the date's bytes");
-// - the replay's cursors, the nodes that its write and read are at;
-// - a citizen's 0x23 to 0x127, which nothing sets: a new citizen holds the
-//   heap's bytes there and a read one the save's (docs/re/heap.md, "The
-//   saves");
-// - the trade network's second pair of arrays, which each search without
-//   flag 1 clears before it uses them (civ3/include/civ3/game/trade_net.h),
-//   and its per-tile array, the counts of a unit's visits to each tile as
-//   it moves, which catch a go-to that loops: the go-to (0x00461c90)
-//   clears it first, and the unit's turn does when it starts a
-//   move afresh, but until the first move it holds the heap's bytes, with
-//   nothing that tells when it was cleared;
-// - the scenario's bytes from 0x743 to 0x847, a buffer of the paths of the
-//   art and sounds the game opens;
-// - the map's object at 0x234, its renderer, but for its vtable, with the
-//   terrain's sprites and the city the city screen shows (at 0x40c8 of the
-//   map);
-// - the statics of the interface's forms with their timers, controls and
-//   surfaces, and the advisor's mood that script.txt's text picks
-//   (0x009b22b0); the engine's (its lists, palettes, temp_str); the
-//   interface's message pump; the path that the file search (0x0062e6f0)
-//   builds; the C runtime's count of streams; and after the replay log,
-//   the replay screen's.
-//
-// With a dump file, each value is written there with its path, so that two
-// runs' dumps can be diffed. In a stack audit build with the heap audit on,
-// a value with bytes that the game never set is marked `(unset)`, or
-// `(freed)`: the dumps of the golden master's sessions find the fields to
-// leave out. The hash runs on the main thread, at the
-// script's `hash` step (platform/src/autotest.cpp), which this file registers it
-// with.
+// Value-based state hash: walks game views field-by-field so hashes are
+// independent of heap layout, skipping padding, unset fields, and UI/media state.
+// With a dump file, logs each visited path and value for diffing.
 
 #include "platform/log.h"
 #include "civ3/game/city.h"
@@ -201,48 +151,33 @@ public:
 		if (skipped != skip.size()) platform::fatal("value hash: an excluded field is missing");
 	}
 
-	// `count` elements at the pointer, or what the pointer is when it points
-	// at no memory for them.
 	template <class P> void array(const char* name, const Ptr<P>& p, int64_t count) {
 		const Path path(*this, name);
-
 		const size_t bytes = count > 0 ? static_cast<size_t>(count) * elem_size<P> : 0;
-
 		inspect::Address a = inspect::address(p.get());
 		if (!bytes || !inspect::readable(a, bytes)) {
 			pointer(a);
 			return;
 		}
-
 		for (int64_t i = 0; i < count; ++i) at(i, p[static_cast<uint32_t>(i)]);
 	}
-	// An MSVC std::vector's elements, from first to last.
 	template <class P> void vector(const char* name, const Ptr<P>& first, const Ptr<P>& last) {
 		inspect::Address a = inspect::address(first.get()), b = inspect::address(last.get());
 		array(name, first, a && !std::less<inspect::Address>{}(b, a) ? (b - a) / elem_size<P> : 0);
 	}
 
-	// A C string at a guest address that a uint32_t field holds, or what the
-	// field is when it is null.
-
 	template <class P> void string(const char* name, const Ptr<P>& f) { string_at(name, inspect::address(f.get())); }
 	void string_at(const char* name, inspect::Address a) {
 		const Path path(*this, name);
-
 		if (!a || !inspect::readable(a, 1)) {
-
 			pointer(a);
 			return;
 		}
 		const std::string_view s = inspect::string(a);
 		mix(s.data(), s.size());
-
 		leaf('s', s.size(), dump_ ? quoted(s).c_str() : "");
 	}
-	// A dword kept in host memory, hashed as a Field<uint32_t> of guest
-	// memory with the same value is: a state that a build keeps in the host
-	// and the other in the guest (the C runtime's rand's). The ranges record
-	// has no address for it.
+	// Hash a host uint32_t (e.g. CRT rand state) in little-endian order.
 	void host_dword(const char* name, uint32_t v) {
 		const Path path(*this, name);
 		uint8_t bytes[4];
@@ -252,13 +187,10 @@ public:
 		if (dump_) std::snprintf(text, sizeof text, "%#" PRIx64, static_cast<uint64_t>(v));
 		leaf('i', sizeof v, text);
 	}
-	// An element of `n` bytes as they are, which the dump shows as their
-	// hash: for large tables, which a line per value would make too long to
-	// diff.
+	// Hash a large table row as raw bytes (dumped as its hash to keep diffs readable).
 	void bytes(int64_t index, inspect::Address a, uint32_t n) {
 		const Path path(*this, index);
 		mix(a, n);
-
 		char text[24] = {};
 		if (dump_) std::snprintf(text, sizeof text, "%016" PRIx64, platform::fnv1a64(a, n, platform::fnv_basis));
 		leaf('b', n, text);
@@ -266,7 +198,6 @@ public:
 
 	template <class P> void pointer(const char* name, const Ptr<P>& f) {
 		const Path path(*this, name);
-
 		pointer(inspect::address(f.get()));
 	}
 
@@ -278,21 +209,15 @@ private:
 		uint32_t (*original_offset)(size_t);
 	};
 
-	// A component of the path, while it is visited; the dump's only.
 	class Path {
 	public:
 		Path(Hasher& h, const char* name) : h_(h), size_(h.path_.size()) {
 			if (h.dump_) h.path_.append(h.path_.empty() ? "" : ".").append(name);
-
 		}
 		Path(Hasher& h, int64_t index) : h_(h), size_(h.path_.size()) {
 			if (h.dump_) h.path_.append("[").append(std::to_string(index)).append("]");
-
 		}
-		~Path() {
-			h_.path_.resize(size_);
-
-		}
+		~Path() { h_.path_.resize(size_); }
 		Path(const Path&) = delete;
 		Path& operator=(const Path&) = delete;
 
@@ -301,10 +226,8 @@ private:
 		size_t size_;
 	};
 
-	// The bytes as the game stores them, floats too, so that a NaN keeps its
-	// bits.
+	// Hash raw representation bytes so float NaNs keep their exact bit pattern.
 	template <class T> void any(const Field<T>& f) {
-
 		if constexpr (std::is_floating_point_v<T>) {
 			const auto bits = f.bits().get();
 			mix(&bits, sizeof(bits));
@@ -312,7 +235,6 @@ private:
 			const T value = f.get();
 			mix(&value, sizeof(value));
 		}
-
 		char text[48] = {};
 		if (dump_) {
 			const T v = f.get();
@@ -328,27 +250,18 @@ private:
 		}
 		leaf('i', sizeof(T), text);
 	}
-	template <class P> void any(const Ptr<P>& p) {
-
-		pointer(inspect::address(p.get()));
-	}
+	template <class P> void any(const Ptr<P>& p) { pointer(inspect::address(p.get())); }
 	template <class P, size_t N> void any(const Array<P, N>& a) {
 		for (size_t i = 0; i < N; ++i) at(static_cast<int64_t>(i), a[static_cast<uint32_t>(i)]);
 	}
-	// A text is hashed whole and goes to no field of the ranges: the overrides
-	// check has no record of its bytes (game|password[], tools/tester/data/limits.toml).
 	template <size_t N> void any(const Text<N>& t) {
 		const std::string_view s = t.get();
 		mix(s.data(), s.size());
-
 		leaf('s', s.size(), dump_ ? quoted(s).c_str() : "");
 	}
-	// A vfptr, a vbptr or a function pointer is hashed as the dword it is, as
-	// before it had a type of its own: an address in the image, the same in
-	// every process.
+	// Hash vtable and function pointers by their original image address.
 	void any(const VptrField& f) { image_word(f.get() ? f.get().table()->identity : 0); }
 	template <class Sig> void any(const CodeField<Sig>& f) { image_word(f.get() ? function_identities().at(f.get().target()) : 0); }
-	// A word that holds a pointer or an integer by the path that set it.
 	void any(const WordField& f) {
 		const auto word = f.get().bits();
 		image_word(image_symbol(reinterpret_cast<inspect::Address>(word)).value_or(static_cast<uint32_t>(word)));
@@ -365,7 +278,6 @@ private:
 	}
 
 	void pointer(inspect::Address a) {
-
 		char text[96] = {};
 		if (!a) {
 			leaf('p', 0, "null");
@@ -400,14 +312,12 @@ private:
 	}
 
 	void mix(const void* p, size_t n) { h_ = platform::fnv1a64(p, n, h_); }
-	// After a value's bytes, its kind and size, which keep apart the values
-	// that their bytes alone would not (a string and the next field's bytes).
+	// Mix a type+size tag after each value to prevent boundary collisions between fields.
 	void leaf(char kind, uint64_t size, const char* text) {
 		uint8_t tag[5] = {static_cast<uint8_t>(kind)};
 		for (int k = 0; k < 4; ++k) tag[1 + k] = static_cast<uint8_t>(size >> 8 * k);
 		mix(tag, sizeof tag);
 		if (dump_) std::fprintf(dump_, "%s = %s\n", path_.c_str(), text);
-
 	}
 	static std::string quoted(std::string_view s) {
 		std::string out = "\"";
@@ -425,13 +335,10 @@ private:
 	}
 
 	std::FILE* dump_;
-
 	uint64_t h_ = platform::fnv_basis;
 	uint64_t elsewhere_ = 0;
-
 	std::string path_;
 	std::map<inspect::Address, Object> objects_;
-
 };
 
 // The scenario's sections.
@@ -471,8 +378,6 @@ void visit(Hasher& h, const biq::Rules& v) {
 	h.array("culture_level_names", v.culture_level_names(), v.culture_level_count());
 }
 void visit(Hasher& h, const biq::Tech& v) { h.fields(v); }
-// The landmark's yields and bonuses are numbers as the terrain's are
-// (map_yields.cpp, terrain_default_landmark).
 void visit(Hasher& h, const biq::Terrain& v) {
 	h.fields(v, {"resource_bits"});
 	h.array("resource_bits", v.resource_bits(), (static_cast<int64_t>(v.resource_count()) + 7) / 8);
@@ -507,16 +412,12 @@ void visit(Hasher& h, const Scenario& s) {
 	h.array("world_sizes", s.world_sizes(), s.world_size_count());
 }
 
-// The fields that hold what the heap held where the game made the object,
-// as nothing writes them (docs/re/heap.md, "The saves"): those that the heap
-// audit finds unset in the golden master's sessions. The DataIO's
-// last_error is the constructor's to leave, and set only by a failed read.
+// Skip unset fields left uninitialized by constructors (e.g. DataIO::last_error).
 void visit(Hasher& h, const DataIO& v) { h.fields(v, {"last_error"}); }
 
 void visit(Hasher& h, const Random& v) { h.fields(v); }
 
-// A date's text, whose bytes past its NUL are the heap's or a temporary's
-// that nothing set ("the dates' bytes" above), and the dword after its year.
+// Date::text and unknown_6c carry uninitialized stack/heap bytes.
 void visit(Hasher& h, const Date& v) { h.fields(v, {"text", "unknown_6c"}); }
 
 // The game object's arrays, by the scenario's counts as the GAME record has
@@ -565,14 +466,7 @@ void visit(Hasher& h, const IdList& l) {
 	h.array("slots", l.slots(), l.capacity());
 }
 
-// An animation (units' and cities'): its kinds' sounds are the media's heap
-// objects, which it holds as numbers; the step's playback state that the
-// constructor leaves as the heap's bytes (0x00402270 writes none of 0x54,
-// 0xe0, 0xec, 0x100, 0x10c, 0x114 to 0x120 and 0x128) until a step, a move or
-// its art's load sets it, and its two FLC playback objects at 0x58 and 0x9c
-// (the animation view previously exposed neither). These are media state,
-// which the builds with and without the hand-written
-// code leave differently while they play the same game.
+// Skip uninitialized playback fields (0x00402270), FLC players, and sound handles.
 void visit(Hasher& h, const Animation& a) {
 	h.fields(a, {"unknown_54", "player", "player2", "unknown_e0", "pending", "frame_length", "unknown_10c", "last_kind", "next_kind",
 	             "last_direction", "next_direction", "race", "sounds"});
@@ -646,7 +540,6 @@ void visit(Hasher& h, const Player& p) {
 		h.array("unknown_1614", p.unknown_1614(), static_cast<int64_t>(h.resource_count) * Player::count * 3);
 		h.array("spare_resources", p.spare_resources(), h.resource_count);
 	}
-	// A bit set by landmass (ai_player.cpp's recompute_landmasses).
 	h.array("unknown_1600", p.unknown_1600(), p.landmass_count());
 	h.array("unknown_1604", p.unknown_1604(), p.landmass_count());
 	h.array("unknown_1608", p.unknown_1608(), p.landmass_count());
@@ -711,9 +604,8 @@ template <class V> void sections(Hasher& h, const char* kind, const Ptr<V>& p, i
 	for (int32_t i = 0; i < count; ++i) h.object<typename V::Layout>(kind, -1, i, inspect::address(p.get()) + i * elem_size<V>);
 }
 
-// The walk of the game's state, from its static objects.
 void walk(Hasher& h) {
-const Scenario scenario = the_scenario();
+	const Scenario scenario = the_scenario();
 	const Map map = scenario.map();
 	const IdList units = the_unit_list(), cities = the_city_list();
 
@@ -774,7 +666,6 @@ const Scenario scenario = the_scenario();
 	h("tile_units", the_tile_units());
 	h("trade_net", the_trade_net());
 	h("replay", the_replay());
-	// The C runtime's rand state.
 	if (const platform::host::autotest::RandState state = platform::host::autotest::rand_state()) {
 		h.host_dword("holdrand", state());
 	}

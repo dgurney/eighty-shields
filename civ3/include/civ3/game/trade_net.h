@@ -1,11 +1,4 @@
-// The trade network (C3X's Trade_Net): the path search's state and the
-// cities' connections, a static object of 0x100038 bytes (0x00b72888). Its
-// set-up (0x0057f210) gives it five arrays by the map's tile count, and the
-// path search (0x00580540)
-// keeps two pairs of them: with flag 1 it remembers the search's key (the
-// start, the unit, the player and the flags) and starts again from the
-// arrays when the next search has the same key, without, it clears the other
-// pair first.
+// Trade network and pathfinding state (0x00b72888).
 #pragma once
 
 #include "civ3/game/city.h"
@@ -17,17 +10,13 @@ namespace civ3 {
 
 struct PathFinder;
 
-// A record of the path search's two arrays of 0x10 bytes: the steps, one per
-// tile by its index, and the frontier, a list of the tiles still to explore
-// by `estimate`, whose first record heads it and whose others are its items
-// or free. A tile's record and its frontier item hold the same first three
-// dwords.
+// Per-tile search step and priority-frontier node (0x10 bytes).
 struct PathStepLayout {
-	uint32_t flags;                    // 0x0, PathStep::Flags, and the unit's moves left there in bits 16 to 23
-	uint32_t cost;                     // 0x4, the steps' costs in the top 16 bits, their penalties below
-	uint32_t estimate;                 // 0x8, the cost and the distance left, unsigned: the frontier's order
-	uint16_t link;                     // 0xc, a tile's: its frontier item's previous; an item's: its tile
-	uint16_t next;                     // 0xe, an item's next, or the first item's for the first record
+	uint32_t flags;                    // 0x0, PathStep::Flags + moves left in bits 16..23
+	uint32_t cost;                     // 0x4, step cost in high 16 bits, penalties in low 16 bits
+	uint32_t estimate;                 // 0x8, cost + heuristic (frontier sort key)
+	uint16_t link;                     // 0xc, tile->frontier prev or frontier->tile index
+	uint16_t next;                     // 0xe, next frontier node index
 };
 static_assert(offsetof(PathStepLayout, cost) == 0x4);
 static_assert(offsetof(PathStepLayout, estimate) == 0x8);
@@ -40,8 +29,8 @@ struct PathStep : View<PathStep, PathStepLayout> {
 	CIV3_FIELDS(flags, cost, estimate, link, next)
 
 	enum Flags : uint32_t {
-		moves_shift = 16,                  // the moves left, a byte
-		back_shift = 24,                   // the direction back to where it came from, less 1, 3 bits
+		moves_shift = 16,              // moves left (8 bits)
+		back_shift = 24,               // parent direction - 1 (3 bits)
 		in_frontier = 1u << 30,
 		reached = 1u << 31,
 	};
@@ -53,31 +42,20 @@ struct PathStep : View<PathStep, PathStepLayout> {
 struct TradeNetLayout {
 	vptr vtable;                       // 0x00
 	int32_t map_width;                 // 0x04
-	int32_t key_x;                     // 0x08, the last search with flag 1's start, -1 from the set-up
+	int32_t key_x;                     // 0x08, cached keep_arrays search key
 	int32_t key_y;                     // 0x0c
-	gaddr<Unit> key_unit;              // 0x10, its unit's address, or 0
+	gaddr<Unit> key_unit;              // 0x10
 	int32_t key_player;                // 0x14
 	uint32_t key_flags;                // 0x18
-	gaddr<int32_t> per_tile;           // 0x1c, one per tile: a moving unit's visits to each
-	gaddr<PathStep> kept_steps;        // 0x20, one per tile: the searches with flag 1
-	gaddr<PathStep> kept_frontier;     // 0x24, one per tile
-	int32_t kept_count;                // 0x28, kept_frontier's next free record, 0 until a search with flag 1 clears the pair
-	gaddr<PathStep> steps;             // 0x2c, one per tile: the other searches'
-	gaddr<PathStep> frontier;          // 0x30, one per tile
-	int32_t count;                     // 0x34, frontier's next free record, 0 until a search without flag 1 clears the pair
-	int32_t connections[512][512];     // 0x38, by two cities' ids: a bit per player they are connected for
+	gaddr<int32_t> per_tile;           // 0x1c, per-tile visit counts
+	gaddr<PathStep> kept_steps;        // 0x20, cached search arrays (keep_arrays)
+	gaddr<PathStep> kept_frontier;     // 0x24
+	int32_t kept_count;                // 0x28
+	gaddr<PathStep> steps;             // 0x2c, scratch search arrays
+	gaddr<PathStep> frontier;          // 0x30
+	int32_t count;                     // 0x34
+	int32_t connections[512][512];     // 0x38, [city_a][city_b] player bitmask
 };
-// Original TradeNetLayout.map_width = 0x04.
-// Original TradeNetLayout.key_x = 0x08.
-// Original TradeNetLayout.key_unit = 0x10.
-// Original TradeNetLayout.key_flags = 0x18.
-// Original TradeNetLayout.per_tile = 0x1c.
-// Original TradeNetLayout.kept_steps = 0x20.
-// Original TradeNetLayout.kept_count = 0x28.
-// Original TradeNetLayout.steps = 0x2c.
-// Original TradeNetLayout.count = 0x34.
-// Original TradeNetLayout.connections = 0x38.
-// Original TradeNetLayout size = 0x100038.
 struct TradeNet : View<TradeNet, TradeNetLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, map_width, key_x, key_y, key_unit, key_player, key_flags, per_tile, kept_steps,
@@ -88,95 +66,48 @@ CIV3_GLOBAL(the_trade_net, trade_net, TradeNet);
 
 namespace trade_net {
 
-// Whether two cities are connected for a player, or for -1 for either city's
-// owner. A city is connected to itself, and none to no city.
 bool connected(TradeNet net, City a, City b, int32_t player);
 
-// The path search's flags, by what the movement cost and the search do with
-// them.
 enum PathFlag : uint32_t {
-	keep_arrays = 0x1,         // the search's kept pair and key
-	by_terrain = 0x2,          // each step's terrain cost counted again, and no AI's penalties
-	roads_only = 0x4,          // only onto a road the player may use, at no cost
-	sea_trade = 0x8,           // a trade route by sea, over tiles the player has explored
-	irrigable = 0x10,          // onto a city or a terrain with an irrigation bonus [what for: not known]
-	own_ground = 0x20,         // not into another player's territory without a right of passage
-	no_war_ground = 0x40,      // not into the territory of an enemy from elsewhere
-	may_attack = 0x80,         // into a tile another player holds, to attack it
-	new_path = 0x100,          // the unit's path written
-	near_enemies = 0x200,      // a unit without a defence may go near the enemies it fears
-	liked_ground = 0x400,      // not into the territory of a player of a relation_18 above 0 from elsewhere
-	away_from_enemies = 0x800, // near those enemies, when it gets no nearer [never: see the code]
-	no_war_units = 0x1000,     // not onto a tile an enemy's units hold
-	unknown_capped = 0x2000,   // onto unexplored tiles for a move at most
-	terrain_only = 0x80000000, // the terrain's cost alone, without the rules that need a unit or a player
+	keep_arrays = 0x1,         // reuse cached search arrays when key matches
+	by_terrain = 0x2,          // use terrain cost without AI penalties
+	roads_only = 0x4,          // traverse usable roads at zero cost; marks connected_city
+	sea_trade = 0x8,           // sea trade route over explored tiles
+	irrigable = 0x10,          // city or terrain with irrigation bonus
+	own_ground = 0x20,         // avoid foreign territory without RoP
+	no_war_ground = 0x40,      // avoid enemy territory
+	may_attack = 0x80,         // allow entering occupied tiles to attack
+	new_path = 0x100,          // write resulting steps into the unit's path
+	near_enemies = 0x200,      // allow undefended units near feared enemies
+	liked_ground = 0x400,      // avoid territory of players with threats > 0
+	away_from_enemies = 0x800,
+	no_war_units = 0x1000,     // avoid tiles held by enemy units
+	unknown_capped = 0x2000,   // cap cost on unexplored tiles
+	terrain_only = 0x80000000, // terrain cost only, ignoring unit/player rules
 };
 
-// The cost of a unit's step from (x, y) to the neighbouring (to_x, to_y), in
-// direction `direction` (neighbor_offset's 1 to 8), for a player, in move
-// points, or -1 where it may not step: the terrain's (none along a railroad,
-// a third of a move along a road), and the rules that `flags` ask for and
-// the unit's (none) set. `steps` are the search's (or none), whose moves
-// left at the start cap the cost.
 int32_t movement_cost(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit u, int32_t player, uint32_t flags, int32_t direction, gaddr<PathStep> steps);
-// The direction (neighbor_offset's 1 to 8) of the first step of a unit's
-// (or none's) shortest path from (x, y) to (to_x, to_y) for a player, by the
-// steps' costs, or 0 for none; its cost in move points in `length` (-1 for
-// none, 0 for the same place). With new_path, the unit's path is the steps
-// after the first, from the end; with keep_arrays, a search with the same
-// start, unit, player and flags but new_path goes on from the last one's
-// arrays; with roads_only, the search marks the tiles it reaches with
-// roads from the city at (x, y) as connected to it for the player, and
-// gives 0.
+// Returns first step direction (1..8, or 0 if unreachable) and writes cost to length.
 int32_t set_unit_path(TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit u, int32_t player, uint32_t flags, gaddr<int32_t> length);
 
-// The network's arrays freed, and the network deleted where bit 0 of
-// `flags` is set; and the path finder's (0x0066c8f8's slot 0).
 void free_arrays(TradeNet net);
 TradeNet scalar_deleting_destructor(TradeNet net, uint32_t flags);
 PathFinder path_finder_scalar_deleting_destructor(PathFinder finder, uint32_t flags);
-// The direction, 1 to 8, back from (x, y) toward its last search's start,
-// of the kept searches' steps or the others', or 0 where it did not reach
-// the tile (0x00581330).
+// 0x00581330
 int32_t back_direction(TradeNet net, int32_t x, int32_t y, uint8_t kept);
 
-// The search's key cleared, the arrays made anew for the map's tiles, and no
-// connections.
 void set_up(TradeNet net);
-// Whether the tile at (x, y) is connected to the city for its owner: the
-// city the tile's roads reach, connected to it.
 bool tile_connected(TradeNet net, City city, int32_t x, int32_t y);
-// Every player but the barbarians in the game's connections recomputed
-// without their roads' search, then the resources; the sea routes keep off
-// enemies' units where `avoid_enemy_units`.
 void recompute_city_connections(TradeNet net, int32_t avoid_enemy_units);
-// The player's connections recomputed: by roads (searched anew where
-// `by_roads`, of every city or of `city` alone), by air and by sea (keeping
-// off tiles enemies' units hold where `avoid_enemy_units`).
 void recompute_player_connections(TradeNet net, int32_t player, bool by_roads, bool avoid_enemy_units, int32_t city);
-// Cities a and b (slots of the city list) joined for the player, and every
-// city joined to either joined to the others.
 void join_connections(TradeNet net, int32_t player, int32_t a, int32_t b);
-// A road built or removed at (x, y): each player's cities that the tile's
-// roads reach brought up to date, then the resources.
 void road_changed(TradeNet net, int32_t x, int32_t y);
-// The resources of the players' cities and their trades made anew from the
-// tiles whose resources their roads reach, and unless `quiet` the screen
-// player told of its first luxury and strategic resource reached.
 void recompute_resources(TradeNet net, bool quiet);
-// The resource `good` that the player's city `city` reaches: given to the
-// player's cities joined to it and, by its capital, traded or kept.
 void connect_resource(TradeNet net, int32_t good, int32_t player, int32_t city);
 
-// A city gone (civ3/game/city_raze.cpp): the connections of each player in
-// the game, and of `player`, that is not at war with `player` recomputed
-// without the city, then the resources.
 void remove_city(TradeNet net, int32_t city, int32_t player);
-// A city added (civ3/game/city_raze.cpp): each player's connections from it
-// recomputed, then the resources.
 void add_city(TradeNet net, City city);
 
 } // namespace trade_net
 
 } // namespace civ3
-

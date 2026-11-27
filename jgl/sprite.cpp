@@ -1,12 +1,5 @@
-// jgl.dll's sprite object (jgl/include/jgl/sprite.h): its construction and
-// destruction, its pixels made and freed, and its accessors. Its draws are
-// jgl/sprite_draw.cpp's and the files beside it.
-//
-// The sprites' memory is counted in two globals: the pixels of every sprite
-// (jgl::globals::sprite_pixels), and the bytes that trimming saved
-// (0x10070d9c), which stays 0, as no sprite is trimmed
-// (jgl::sprite_flag::trimmed): the makes and the free here leave out what
-// the originals do with a trimmed sprite.
+// jgl.dll sprite object: lifecycle, pixel allocation, and accessors.
+// Trimmed sprites (sprite_flag::trimmed) never occur and their paths are omitted.
 
 #include "jgl/crt.h"
 #include "jgl/object.h"
@@ -129,17 +122,9 @@ uint32_t jgl::sprite::free_pixels(Sprite self) {
 	return result;
 }
 
-// Slot 0x0c (0x10009eb0, the exe's sprite_copy, civ3/engine/sprites.cpp): its
-// pixels freed (slot 0x08), then `from`'s palette, flags, sizes, pitch, key,
-// bits and pixels copied into new ones from malloc, which it doesn't test.
-// The pixels' count (jgl::globals::sprite_pixels) is left as it was, so the
-// free of the copy takes back pixels that nothing counted. `from` copied
-// from itself is freed first: no pixels. The original copies a trimmed
-// sprite's runs too; none is trimmed (jgl::sprite_flag::trimmed), and
-// both have none after the free.
+// Slot 0x0c (0x10009eb0): copy metadata and pixels without updating sprite_pixels count.
 Sprite jgl::sprite::copy(Sprite self, Sprite from) {
 	const Sprite s = self;
-
 	s.release_pixels();
 	s.palette().set(from.palette().get());
 	s.flags() = from.flags().get();

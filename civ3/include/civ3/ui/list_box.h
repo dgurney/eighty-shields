@@ -1,12 +1,6 @@
-// The list box: a control of rows of text, each with an id, that the player
-// picks one of, scrolled when they do not all fit; the scenario list's box
-// and the file browser's are ones. An MSVC class with two virtual bases
-// (C3X's Base_List_Box): the form it is drawn in and its list's part, whose
-// rows are a name list. The compiler inlines its getters.
 #pragma once
 
 #include "civ3/engine/arena.h"
-
 #include "civ3/engine/drawing.h"
 #include "civ3/guest/code.h"
 #include "civ3/guest/native.h"
@@ -14,6 +8,11 @@
 #include "civ3/ui/name_list.h"
 #include "civ3/guest/view.h"
 
+// The list box: a control of rows of text, each with an id, that the player
+// picks one of, scrolled when they do not all fit; the scenario list's box
+// and the file browser's are ones. An MSVC class with two virtual bases
+// (C3X's Base_List_Box): the form it is drawn in and its list's part, whose
+// rows are a name list. The compiler inlines its getters.
 namespace civ3 {
 struct Civilopedia;
 }
@@ -79,36 +78,6 @@ struct ListBoxBaseLayout {
 	int32_t hovered_row;               // 0xf4, written by mouse move (0x00618e3b), -1 for none
 	int32_t unknown_f8;                // 0xf8, the radio list's row the mouse was last over
 };
-// Original ListBoxBaseLayout.x = 0x28.
-// Original ListBoxBaseLayout.height = 0x34.
-// Original ListBoxBaseLayout.text_indent = 0x38.
-// Original ListBoxBaseLayout.flags = 0x24.
-// Original ListBoxBaseLayout.top_margin = 0x3c.
-// Original ListBoxBaseLayout.margin = 0x44.
-// Original ListBoxBaseLayout.background = 0x70.
-// Original ListBoxBaseLayout.frame_colors = 0xb0.
-// Original ListBoxBaseLayout.gap = 0x48.
-// Original ListBoxBaseLayout.unknown_4c = 0x4c.
-// Original ListBoxBaseLayout.column_count = 0x50.
-// Original ListBoxBaseLayout.most_column_rows = 0x54.
-// Original ListBoxBaseLayout.column_width = 0x68.
-// Original ListBoxBaseLayout.row_height = 0x6c.
-// Original ListBoxBaseLayout.focus_color = 0xbc.
-// Original ListBoxBaseLayout.unknown_f8 = 0xf8.
-// Original ListBoxBaseLayout.columns = 0x58.
-// Original ListBoxBaseLayout.column_rows = 0x5c.
-// Original ListBoxBaseLayout.window_width = 0x60.
-// Original ListBoxBaseLayout.window_height = 0x64.
-// Original ListBoxBaseLayout.fonts = 0x74.
-// Original ListBoxBaseLayout.text_colors = 0x80.
-// Original ListBoxBaseLayout.shadow_colors = 0x8c.
-// Original ListBoxBaseLayout.shadow_dx = 0x98.
-// Original ListBoxBaseLayout.shadow_dy = 0xa4.
-// Original ListBoxBaseLayout.unknown_b8 = 0xb8.
-// Original ListBoxBaseLayout.rows = 0xc0.
-// Original ListBoxBaseLayout.selected = 0xf0.
-// Original ListBoxBaseLayout.hovered_row = 0xf4.
-// Original ListBoxBaseLayout size = 0xfc.
 struct ListBoxBase : View<ListBoxBase, ListBoxBaseLayout> {
 	using View::View;
 	VptrField vfptr() const { return vtable(); }
@@ -197,28 +166,6 @@ struct ListBoxLayout {
 	intptr_t part_displacement;
 	embed<ListBoxBase> standalone_part;
 };
-// Original ListBoxLayout.vbtable = 0x04.
-// Original ListBoxLayout.look = 0x08.
-// Original ListBoxLayout.unknown_0c = 0x0c.
-// Original ListBoxLayout.selecting = 0x10.
-// Original ListBoxLayout.layout = 0x14.
-// Original ListBoxLayout.unknown_18 = 0x18.
-// Original ListBoxLayout.row_color = 0x1c.
-// Original ListBoxLayout.unknown_20 = 0x20.
-// Original ListBoxLayout.mouse_x = 0x24.
-// Original ListBoxLayout.top = 0x2c.
-// Original ListBoxLayout.shown = 0x30.
-// Original ListBoxLayout.lines = 0x34.
-// Original ListBoxLayout.unknown_44 = 0x44.
-// Original ListBoxLayout.frame = 0x48.
-// Original ListBoxLayout.row_draw = 0x4c.
-// Original ListBoxLayout.draw_entire_row = 0x50.
-// Original ListBoxLayout.draw_row_background = 0x54.
-// Original ListBoxLayout.on_select = 0x58.
-// Original ListBoxLayout.on_chosen = 0x5c.
-// Original ListBoxLayout.standalone_form = 0x64.
-// Original ListBoxLayout.standalone_part = 0x5dc.
-// Original ListBoxLayout size = 0x6d8.
 struct ListBox : View<ListBox, ListBoxLayout> {
 	using View::View;
 	// Slot zero reaches list_box_draw_row (0x00617540) on ListBox and DropList.
@@ -273,7 +220,6 @@ struct ListBoxSettingsLayout {
 };
 // Original ListBoxSettingsLayout.selected_tint_percent = 4.
 // Original ListBoxSettingsLayout.hover_sound = 8.
-// Original ListBoxSettingsLayout size = 0xc.
 struct ListBoxSettings : View<ListBoxSettings, ListBoxSettingsLayout> {
 	using View::View;
 	CIV3_FIELDS(frame_dark, selected_tint_percent, hover_sound)
@@ -297,11 +243,6 @@ struct TaggedListBoxLayout {
 	intptr_t part_displacement;         // 0x5e8
 	embed<ListBoxBase> fixed_part;     // 0x5ec
 };
-// Original TaggedListBoxLayout.values = 0x60.
-// Original TaggedListBoxLayout.parent = 0x6c.
-// Original TaggedListBoxLayout.fixed_form = 0x74.
-// Original TaggedListBoxLayout.fixed_part = 0x5ec.
-// Original TaggedListBoxLayout size = 0x6e8.
 struct TaggedListBox : View<TaggedListBox, TaggedListBoxLayout> {
 	using View::View;
 	CIV3_FIELDS(values, count, capacity, parent, fixed_form, fixed_part)
@@ -454,3 +395,27 @@ namespace civ3::ui {
 civ3::ListBox list_box_construct(ListBox self, uint32_t most_derived);
 } // namespace civ3::ui
 
+namespace civ3::ui {
+
+ListBox list_box_delete_thunk(Form form, uint32_t flags);
+ListBox list_box_surface_delete(Surface surface, uint32_t flags);
+ListBox list_box_part_delete(ListBoxBase part, uint32_t flags);
+gaddr<ScrollBar> list_box_slot_18(Form form);
+uint32_t list_box_slot_1c(Form form, uint32_t value);
+uint32_t list_box_slot_58(Form form);
+void list_box_slot_64(Form form, int32_t delta, int32_t x, int32_t y);
+uint32_t list_box_slot_6c(Form form, int32_t x, int32_t y);
+void list_box_slot_70(Form form, int32_t x, int32_t y);
+void list_box_slot_74(Form form, int32_t x, int32_t y);
+uint32_t list_box_slot_78(Form form, int32_t x, int32_t y);
+uint32_t list_box_slot_84(Form form, int32_t x, int32_t y);
+uint32_t list_box_slot_90(Form form, uint32_t key);
+void list_box_slot_98(Form form, int32_t x, int32_t y);
+uint32_t list_box_slot_9c(Form form, int32_t x, int32_t y);
+uint32_t list_box_slot_e4(Form form, int32_t how, int32_t value);
+void list_box_slot_e8(Form form, int32_t how, int32_t value);
+uint32_t list_box_slot_f0(Form, uint32_t state);
+int32_t list_box_part_attach(ListBoxBase part, Window parent, int32_t x, int32_t y, uint32_t flags);
+uint32_t list_box_part_paint(ListBoxBase part);
+
+} // namespace civ3::ui

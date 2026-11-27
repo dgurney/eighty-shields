@@ -1,0 +1,197 @@
+// Coordinate conversions and frame extents of engine windows.
+#include "civ3/engine/window.h"
+#include "civ3/ui/controls.h"
+#include "civ3/ui/control_node.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/virtual.h"
+#include "civ3/ui/regions.h"
+
+namespace civ3::engine {
+namespace {
+
+CIV3_GLOBAL(scroll_bar_width, scroll_bar_width, uint32_t);
+
+struct CompanionWindow : Window {
+	using Window::Window;
+	// The size conversions at 0x00606430 and 0x00606500 use this extent.
+	CIV3_VIRTUAL(frame_extent, 0x174, uint32_t())
+};
+
+uint32_t add(uint32_t a, int32_t b) { return a + static_cast<uint32_t>(b); }
+void shift(civ3::Field<int32_t> field, uint32_t delta) {
+	field = static_cast<int32_t>(static_cast<uint32_t>(field.get()) + delta);
+}
+
+struct Offset { uint32_t x = 0, y = 0; };
+
+Offset origin(Window window) {
+	Offset result{add(static_cast<uint32_t>(window.left().get()), window.area_left()),
+	              add(static_cast<uint32_t>(window.top().get()), window.area_top())};
+	if ((window.flags() & 0x20) && window.parent()) {
+		const Window parent = window.parent()->as<Window>();
+		const Offset enclosing = origin(parent);
+		result.x += enclosing.x;
+		result.y += enclosing.y;
+		if (window.flags() & 0x8000) {
+			result.x -= static_cast<uint32_t>(parent.area_left().get());
+			result.y -= static_cast<uint32_t>(parent.area_top().get());
+		}
+	}
+	return result;
+}
+
+void point(Window window, gaddr<int32_t> x, gaddr<int32_t> y, bool to_screen) {
+	const uint32_t dx = add(static_cast<uint32_t>(window.left().get()), window.area_left());
+	shift(deref(x), to_screen ? dx : -dx);
+	const uint32_t dy = add(static_cast<uint32_t>(window.top().get()), window.area_top());
+	shift(deref(y), to_screen ? dy : -dy);
+	if ((window.flags() & 0x20) && window.parent()) {
+		point(window.parent()->as<Window>(), x, y, to_screen);
+		if (window.flags() & 0x8000) {
+			const uint32_t px = static_cast<uint32_t>(window.parent()->as<Window>().area_left().get());
+			shift(deref(x), to_screen ? -px : px);
+			const uint32_t py = static_cast<uint32_t>(window.parent()->as<Window>().area_top().get());
+			shift(deref(y), to_screen ? -py : py);
+		}
+	}
+}
+
+void translate_rect(Window window, UiRect rect, bool client) {
+	if (!rect) return;
+	Offset offset = origin(window);
+	if (!client) {
+		offset.x -= static_cast<uint32_t>(window.area_left().get());
+		offset.y -= static_cast<uint32_t>(window.area_top().get());
+	}
+	shift(rect.left(), offset.x);
+	shift(rect.right(), offset.x);
+	shift(rect.top(), offset.y);
+	shift(rect.bottom(), offset.y);
+}
+
+void size(Window window, gaddr<int32_t> width, gaddr<int32_t> height, bool outer) {
+	if (!width || !height) return;
+	const uint32_t flags = window.flags();
+	const uint32_t direction = outer ? 1 : -uint32_t{1};
+	const uint32_t bar = scroll_bar_width().get();
+	if (flags & 4) shift(deref(height), bar * direction);
+	if (flags & 8) shift(deref(width), bar * direction);
+	const uint32_t border = static_cast<uint32_t>(window.frame_top().get());
+	if (flags & 0x411) {
+		shift(deref(width), border * 2 * direction);
+		shift(deref(height), border * 2 * direction);
+		if (window.frame_bottom() != -1)
+			shift(deref(height), (static_cast<uint32_t>(window.frame_bottom().get()) - border) * direction);
+	}
+	if (flags & 0x10)
+		shift(deref(height), (static_cast<uint32_t>(window.frame_width().get()) - border) * direction);
+	if (window.refreshed_with() && !(flags & 0x20000000)) {
+		const uint32_t extra = CompanionWindow(window.refreshed_with()).frame_extent();
+		shift(deref(height), extra * direction);
+	}
+}
+
+void rectangle(Window window, UiRect rect, bool outer) {
+	if (!rect) return;
+	const uint32_t flags = window.flags(), border = static_cast<uint32_t>(window.frame_top().get());
+	const uint32_t bar = scroll_bar_width().get();
+	const uint32_t direction = outer ? 1 : -uint32_t{1};
+	if (flags & 4) shift(rect.bottom(), bar * direction);
+	if (flags & 8) shift(rect.right(), bar * direction);
+	if (flags & 0x411) {
+		shift(rect.left(), -border * direction);
+		shift(rect.right(), border * direction);
+		shift(rect.top(), -border * direction);
+		shift(rect.bottom(), border * direction);
+		if (window.frame_bottom() != -1)
+			shift(rect.bottom(), (static_cast<uint32_t>(window.frame_bottom().get()) - border) * direction);
+	}
+	if (flags & 0x10)
+		shift(rect.top(), -(static_cast<uint32_t>(window.frame_width().get()) - border) * direction);
+	if (window.refreshed_with() && !(flags & 0x20000000)) {
+		const uint32_t extra = CompanionWindow(window.refreshed_with()).frame_extent();
+		shift(rect.top(), -extra * direction);
+	}
+}
+
+} // namespace
+
+void window_to_screen(Window window, gaddr<int32_t> x, gaddr<int32_t> y) {
+	point(window, x, y, true);
+}
+
+void window_from_screen(Window window, gaddr<int32_t> x, gaddr<int32_t> y) {
+	point(window, x, y, false);
+}
+
+void window_origin_to_screen(Window window, gaddr<int32_t> x, gaddr<int32_t> y) {
+	point(window, x, y, true);
+	shift(deref(x), -static_cast<uint32_t>(window.area_left().get()));
+	shift(deref(y), -static_cast<uint32_t>(window.area_top().get()));
+}
+
+void window_origin_from_screen(Window window, gaddr<int32_t> x, gaddr<int32_t> y) {
+	point(window, x, y, false);
+	shift(deref(x), static_cast<uint32_t>(window.area_left().get()));
+	shift(deref(y), static_cast<uint32_t>(window.area_top().get()));
+}
+
+void window_outer_size(Window window, gaddr<int32_t> width, gaddr<int32_t> height) {
+	size(window, width, height, true);
+}
+
+void window_inner_size(Window window, gaddr<int32_t> width, gaddr<int32_t> height) {
+	size(window, width, height, false);
+}
+
+void window_outer_rect(Window window, UiRect rect) { rectangle(window, rect, true); }
+void window_inner_rect(Window window, UiRect rect) { rectangle(window, rect, false); }
+
+uint32_t window_contains(Window window, Window child) {
+	if (!child) return 0;
+	for (int32_t i = 0; i < window.descendant_count(); ++i) {
+		const Window descendant(window.descendants()[i]);
+		if (descendant == child || window_contains(descendant, child)) return 1;
+	}
+	return 0;
+}
+
+uint32_t window_shown(Window window) {
+	if (!(window.style() & Window::open_style)) return 0;
+	const Window parent = window.parent()->as<Window>();
+	return parent ? window_shown(parent) : 1;
+}
+
+uint32_t window_is_focused(Window window) {
+	if (window.flags() & 0x1000) return 1;
+	if (const Window parent = window.parent()->as<Window>()) {
+		const ControlList controls = parent.controls();
+		const gaddr<Window> focused = controls.first() ? ControlNode(controls.cursor()).control().get() : 0;
+		if (focused == window) return 1;
+	}
+	return 0;
+}
+
+void window_set_margin(Window window, int32_t margin) { window.frame_margin() = margin; }
+
+void window_set_border(Window window, int32_t border) {
+	if (window.style() & Window::child) {
+		window.frame_top() = border;
+		window.resize(static_cast<int32_t>(static_cast<uint32_t>(window.right().get()) - window.left().get()),
+		                    static_cast<int32_t>(static_cast<uint32_t>(window.bottom().get()) - window.top().get()), 0, 0);
+	}
+}
+
+void window_set_bottom_border(Window window, int32_t border) {
+	if (window.style() & Window::child) {
+		window.frame_bottom() = border;
+		window.resize(static_cast<int32_t>(static_cast<uint32_t>(window.right().get()) - window.left().get()),
+		                    static_cast<int32_t>(static_cast<uint32_t>(window.bottom().get()) - window.top().get()), 0, 0);
+	}
+}
+
+void window_invalidate(Window window, UiRect rect) { translate_rect(window, rect, true); }
+void window_invalidate_child(Window window, UiRect rect) { translate_rect(window, rect, false); }
+
+} // namespace civ3::engine
+

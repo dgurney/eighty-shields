@@ -1,4 +1,4 @@
-// Forward declarations of jgl.dll vtable methods for jgl/vtables.cpp.
+// Forward declarations of jgl.dll vtable methods.
 #pragma once
 
 #include "civ3/guest/view.h"

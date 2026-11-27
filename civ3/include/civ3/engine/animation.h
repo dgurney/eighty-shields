@@ -1,8 +1,3 @@
-// The animation of a unit or a city on the map: an object of the engine's of
-// 0x188 bytes, which units hold at 0x27c and cities at 0x3bc
-// (civ3/engine/animation.cpp): its base (0x00 to 0x54, its summary at 4 and a
-// list at 0x44), two FLC players, the unit type's art it plays (info) and
-// the state of its step, and the sounds of its kinds.
 #pragma once
 
 #include "civ3/engine/flc.h"
@@ -10,7 +5,9 @@
 #include "civ3/guest/word.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
+#include "civ3/engine/pcx.h"
 
+// Map animation for a unit or city (0x188 bytes, embedded in Unit at 0x27c and City at 0x3bc).
 namespace civ3 {
 struct UnitArt;
 }
@@ -76,46 +73,6 @@ struct AnimationLayout {
 	uint8_t unknown_186;               // 0x186, set while the step animates [guess]
 	uint8_t pad4[0x188 - 0x187];
 };
-// Original AnimationLayout.summary_vtable = 0x004.
-// Original AnimationLayout.direction = 0x008.
-// Original AnimationLayout.queued_kind = 0x00c.
-// Original AnimationLayout.tile_x = 0x010.
-// Original AnimationLayout.tile_y = 0x014.
-// Original AnimationLayout.x = 0x018.
-// Original AnimationLayout.unknown_20 = 0x020.
-// Original AnimationLayout.kind = 0x024.
-// Original AnimationLayout.to_x = 0x028.
-// Original AnimationLayout.to_y = 0x02c.
-// Original AnimationLayout.summary_unknown_2c = 0x030.
-// Original AnimationLayout.base_unknown_34 = 0x034.
-// Original AnimationLayout.base_unknown_40 = 0x040.
-// Original AnimationLayout.list_vtable = 0x044.
-// Original AnimationLayout.list_count = 0x050.
-// Original AnimationLayout.player = 0x058.
-// Original AnimationLayout.player2 = 0x09c.
-// Original AnimationLayout.unknown_e0 = 0x0e0.
-// Original AnimationLayout.info = 0x0e4.
-// Original AnimationLayout.sound_id = 0x0e8.
-// Original AnimationLayout.pending = 0x0ec.
-// Original AnimationLayout.frame = 0x0fc.
-// Original AnimationLayout.frame_length = 0x100.
-// Original AnimationLayout.speed = 0x104.
-// Original AnimationLayout.rest_kind = 0x108.
-// Original AnimationLayout.holds_last_frame = 0x110.
-// Original AnimationLayout.holds_art = 0x111.
-// Original AnimationLayout.last_kind = 0x114.
-// Original AnimationLayout.next_direction = 0x120.
-// Original AnimationLayout.unknown_124 = 0x124.
-// Original AnimationLayout.started = 0x126.
-// Original AnimationLayout.race = 0x128.
-// Original AnimationLayout.unknown_12c = 0x12c.
-// Original AnimationLayout.idle_countdown = 0x130.
-// Original AnimationLayout.object = 0x134.
-// Original AnimationLayout.sounds = 0x138.
-// Original AnimationLayout.unknown_184 = 0x184.
-// Original AnimationLayout.moving = 0x185.
-// Original AnimationLayout.unknown_186 = 0x186.
-// Original AnimationLayout size = 0x188.
 // its array, its capacity and its count, which the pushes grow from 20 by
 // doubling.
 struct DwordListLayout {
@@ -124,7 +81,6 @@ struct DwordListLayout {
 	uint32_t capacity;                 // 0x08
 	uint32_t count;                    // 0x0c
 };
-// Original DwordListLayout size = 0x10.
 struct DwordList : View<DwordList, DwordListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, array, capacity, count)
@@ -152,11 +108,6 @@ struct AnimationInfoLayout {
 	uint32_t unknown_20;               // 0x20, which slot 0x4c gives
 	uint32_t unknown_24;               // 0x24, which slot 0x50 gives
 };
-// Original AnimationInfoLayout.path = 0x04.
-// Original AnimationInfoLayout.palette = 0x08.
-// Original AnimationInfoLayout.unknown_0c = 0x0c.
-// Original AnimationInfoLayout.unknown_24 = 0x24.
-// Original AnimationInfoLayout size = 0x28.
 struct AnimationInfo : View<AnimationInfo, AnimationInfoLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, path, palette, unknown_0c, width, height, trimmed_width, trimmed_height, unknown_20, unknown_24)
@@ -197,25 +148,6 @@ struct UnitTypeArtLayout {
 	int32_t show_drop;                 // 0x218, ShowDrop (1)
 	int32_t show_attack_once;          // 0x21c, ShowAttackAnimOnce (0)
 };
-// Original UnitTypeArtLayout.palette_path = 0x028.
-// Original UnitTypeArtLayout.normal_speed = 0x12c.
-// Original UnitTypeArtLayout.fast_speed = 0x130.
-// Original UnitTypeArtLayout.version = 0x134.
-// Original UnitTypeArtLayout.flcs = 0x138.
-// Original UnitTypeArtLayout.flcs2 = 0x148.
-// Original UnitTypeArtLayout.loaded = 0x158.
-// Original UnitTypeArtLayout.loaded2 = 0x168.
-// Original UnitTypeArtLayout.sounds = 0x178.
-// Original UnitTypeArtLayout.sound_paths = 0x188.
-// Original UnitTypeArtLayout.frame_lengths = 0x1d4.
-// Original UnitTypeArtLayout.frame_counts = 0x1e4.
-// Original UnitTypeArtLayout.unknown_1f4 = 0x1f4.
-// Original UnitTypeArtLayout.users = 0x20c.
-// Original UnitTypeArtLayout.release_countdown = 0x210.
-// Original UnitTypeArtLayout.show_launch = 0x214.
-// Original UnitTypeArtLayout.show_drop = 0x218.
-// Original UnitTypeArtLayout.show_attack_once = 0x21c.
-// Original UnitTypeArtLayout size = 0x220.
 struct UnitTypeArt : View<UnitTypeArt, UnitTypeArtLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, path, palette, unknown_0c, width, height, trimmed_width, trimmed_height, unknown_20, unknown_24, palette_path, normal_speed, fast_speed, version, flcs,
@@ -245,7 +177,6 @@ struct AnimationSummaryLayout {
 };
 // Original AnimationSummaryLayout.x = offsetof(AnimationLayout, x) - offsetof(AnimationLayout, summary_vtable).
 // Original AnimationSummaryLayout.to_y = offsetof(AnimationLayout, to_y) - offsetof(AnimationLayout, summary_vtable).
-// Original AnimationSummaryLayout.unknown_2c = 0x2c.
 struct AnimationSummary : View<AnimationSummary, AnimationSummaryLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, direction, queued_kind, tile_x, tile_y, x, y, playing_direction, kind, to_x, to_y, unknown_2c)
@@ -315,3 +246,57 @@ uint32_t load_effect(UnitArt art, Animation animation, int32_t kind);
 
 } // namespace civ3
 
+namespace civ3::engine {
+
+void animation_set_race(Animation, int32_t race);
+uint32_t animation_set_info(Animation, UnitTypeArt);
+Palette animation_player_palette(Animation, int32_t player);
+void animation_hold_position(civ3::Animation a);
+uint32_t animation_has_launch(civ3::Animation animation);
+uint32_t animation_has_drop(civ3::Animation animation);
+uint32_t animation_show_attack_once(civ3::Animation animation);
+uint32_t unit_type_art_centre_x(civ3::UnitTypeArt info, uint32_t animation_kind);
+uint32_t unit_type_art_centre_y(civ3::UnitTypeArt info, uint32_t animation_kind);
+uint32_t animation_load_sounds(civ3::Animation a);
+void animation_sounds_release(Animation animation);
+
+} // namespace civ3::engine
+
+namespace civ3::engine {
+
+civ3::Animation animation_construct(civ3::Animation a);
+void animation_destruct(civ3::Animation a);
+civ3::Animation animation_base_construct(civ3::Animation a);
+void flc_player_destruct(civ3::FlcPlayer player);
+void animation_base_destruct(Animation animation);
+void animation_info_destruct(AnimationInfo info);
+DwordList animation_list_delete(DwordList self, uint32_t flags);
+DwordList unit_art_palettes_delete(DwordList self, uint32_t flags);
+DwordList unit_art_sheets_delete(DwordList self, uint32_t flags);
+
+Animation animation_delete(Animation, uint32_t flags);
+FlcPlayer flc_player_delete(FlcPlayer, uint32_t flags);
+Animation animation_base_delete(Animation, uint32_t flags);
+AnimationInfo animation_info_delete(AnimationInfo, uint32_t flags);
+AnimationSummary animation_summary_delete(AnimationSummary, uint32_t flags);
+AnimationInfo animation_info_base_delete(AnimationInfo, uint32_t flags);
+AnimationSummary animation_summary_construct(AnimationSummary);
+AnimationInfo animation_info_base_construct(AnimationInfo);
+void animation_summary_destruct(AnimationSummary);
+void animation_info_base_destruct(AnimationInfo);
+
+} // namespace civ3::engine
+
+namespace civ3::engine {
+
+uint32_t animation_play(civ3::Animation a, int32_t kind, uint32_t direction);
+uint32_t animation_step_move(civ3::Animation a);
+uint32_t animation_step_still(civ3::Animation a);
+void animation_step_turn(civ3::Animation a);
+uint32_t animation_run(civ3::Animation a);
+uint32_t animation_update(Animation animation, uint32_t seconds_bits);
+Sprite animation_decode_frame(Animation animation, uint32_t direction, int32_t frame);
+void animation_draw_extra(Animation animation, Surface surface, int32_t x, int32_t y, uint8_t scale);
+uint32_t unit_type_art_play_sound(UnitTypeArt art, uint32_t kind, Animation animation);
+
+} // namespace civ3::engine

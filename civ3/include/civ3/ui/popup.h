@@ -1,8 +1,3 @@
-// The popup: the form that every message,
-// question and list of choices of the game shows, with its text, its
-// choices and its OK and Cancel buttons, which it lays out and runs as a
-// modal window. The game's own popup (get_popup_form) and those that the
-// game's code constructs on its stack are the same class.
 #pragma once
 
 #include "civ3/guest/virtual.h"
@@ -13,7 +8,14 @@
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/radio_list.h"
 #include "civ3/ui/text_field_group.h"
+#include "civ3/guest/bytes.h"
+#include "civ3/guest/native.h"
 
+// The popup: the form that every message,
+// question and list of choices of the game shows, with its text, its
+// choices and its OK and Cancel buttons, which it lays out and runs as a
+// modal window. The game's own popup (get_popup_form) and those that the
+// game's code constructs on its stack are the same class.
 namespace civ3 {
 
 // script_set_path (0x00613760) accepts fewer than 0x50 characters.
@@ -96,17 +98,6 @@ struct PopupChoicesStorageLayout {
 	embed<ListBoxBase> part;
 };
 // Original PopupChoicesStorageLayout.list_vbtable = 4.
-// Original PopupChoicesStorageLayout.radio_vbtable = 0x60.
-// Original PopupChoicesStorageLayout.radio_sprites = 0x64.
-// Original PopupChoicesStorageLayout.unknown_78 = 0x78.
-// Original PopupChoicesStorageLayout.unknown_7c = 0x7c.
-// Original PopupChoicesStorageLayout.check_box_vbtable = 0x84.
-// Original PopupChoicesStorageLayout.grid = 0xa0.
-// Original PopupChoicesStorageLayout.text_fields = 0x17c.
-// Original PopupChoicesStorageLayout.kind = 0x204.
-// Original PopupChoicesStorageLayout.form = 0x20c.
-// Original PopupChoicesStorageLayout.part = 0x784.
-// Original PopupChoicesStorageLayout size = 0x880.
 struct PopupChoicesStorage : View<PopupChoicesStorage, PopupChoicesStorageLayout> {
 	using View::View;
 	CIV3_FIELDS(list, radio, check, grid, text_fields, kind, form, part)
@@ -285,59 +276,6 @@ struct PopupLayout {
 	gaddr<int8_t> ok_tooltip;            // 0x212c
 	gaddr<Window> default_parent;        // 0x2130, from popup_parent
 };
-// Original PopupLayout.script_text = 0x578.
-// Original PopupLayout.owner = 0x590.
-// Original PopupLayout.choices_arena = 0x5a4.
-// Original PopupLayout.frame = 0x5bc.
-// Original PopupLayout.title = 0x5c8.
-// Original PopupLayout.ok_button = 0x5dc.
-// Original PopupLayout.cancel_button = 0xcb0.
-// Original PopupLayout.script_button_count = 0x1384.
-// Original PopupLayout.choice_buttons = 0x1388.
-// Original PopupLayout.picture_sprite = 0x13a8.
-// Original PopupLayout.picture = 0x13d4.
-// Original PopupLayout.unknown_13dc = 0x13dc.
-// Original PopupLayout.script_button_labels = 0x13e8.
-// Original PopupLayout.texts = 0x1418.
-// Original PopupLayout.text_margins = 0x1448.
-// Original PopupLayout.text_flags = 0x1458.
-// Original PopupLayout.text_style = 0x1464.
-// Original PopupLayout.choices_storage = 0x1468.
-// Original PopupLayout.choices_shown = 0x1ce8.
-// Original PopupLayout.choices_hidden = 0x1e00.
-// Original PopupLayout.choices_hook = 0x1f18.
-// Original PopupLayout.table = 0x1f1c.
-// Original PopupLayout.style = 0x1f7c.
-// Original PopupLayout.flags = 0x1f80.
-// Original PopupLayout.unknown_1f88 = 0x1f88.
-// Original PopupLayout.x = 0x1f8c.
-// Original PopupLayout.height = 0x1f98.
-// Original PopupLayout.button_width = 0x1fa4.
-// Original PopupLayout.button_height = 0x1fa8.
-// Original PopupLayout.unknown_1fac = 0x1fac.
-// Original PopupLayout.button_bottom = 0x1fb8.
-// Original PopupLayout.button_gap = 0x1fbc.
-// Original PopupLayout.unknown_1fc4 = 0x1fc4.
-// Original PopupLayout.want_x = 0x1fd0.
-// Original PopupLayout.unknown_1fd8 = 0x1fd8.
-// Original PopupLayout.unknown_1fdc = 0x1fdc.
-// Original PopupLayout.fonts = 0x1fe8.
-// Original PopupLayout.text_colors = 0x1ff8.
-// Original PopupLayout.shadow_dy = 0x2028.
-// Original PopupLayout.unknown_2038 = 0x2038.
-// Original PopupLayout.button_fonts = 0x2044.
-// Original PopupLayout.button_text_colors = 0x2050.
-// Original PopupLayout.button_shadow_colors = 0x2054.
-// Original PopupLayout.button_shadow_dy = 0x206c.
-// Original PopupLayout.button_setting_5fc = 0x2078.
-// Original PopupLayout.button_settings = 0x207c.
-// Original PopupLayout.ok_pictures = 0x2090.
-// Original PopupLayout.cancel_pictures = 0x209c.
-// Original PopupLayout.button_art = 0x20a8.
-// Original PopupLayout.ok_text = 0x2120.
-// Original PopupLayout.ok_tooltip = 0x212c.
-// Original PopupLayout.default_parent = 0x2130.
-// Original PopupLayout size = 0x2134.
 struct Popup : View<Popup, PopupLayout> {
 	using View::View;
 	CIV3_FIELDS(form, unknown_574, script_text, script_path, script_key, script_choice, script_flags, script_frame, owner, owner_x, owner_y, owner_width, owner_height, choices_arena, frame, result, preset,
@@ -435,11 +373,7 @@ struct GamePopupLayout {
 	int32_t advisor;                   // 0x26ac, 0 to 5, 6 for none
 	int32_t mood;                      // 0x26b0, the head's of the advisor, 0 to 3 [guess]
 };
-// Original GamePopupLayout.with_advisor = 0x2134.
-// Original GamePopupLayout.head = 0x2138.
 // Original offsetof(GamePopupLayout, head) + offsetof(FormLayout, surface) == 0x23ac.
-// Original GamePopupLayout.advisor = 0x26ac.
-// Original GamePopupLayout.mood = 0x26b0.
 // Original GamePopupLayout size = Popup::game_popup_size.
 struct GamePopup : View<GamePopup, GamePopupLayout> {
 	using View::View;
@@ -529,3 +463,146 @@ void popup_draw_text(Popup self);
 } // namespace ui
 } // namespace civ3
 
+namespace civ3::ui {
+
+gaddr<ScrollBar> popup_choices_parent_slot_20(Form entry);
+uint32_t popup_choices_parent_slot_24(Form entry, uint32_t value);
+Word popup_choices_paint(Form entry);
+uint32_t popup_choices_wheel(Form entry, int32_t delta, int32_t x, int32_t y);
+uint32_t popup_choices_scroll(Form entry, int32_t how, int32_t value);
+Word popup_choices_mouse_move(Form entry, int32_t x, int32_t y);
+uint32_t popup_choices_forget_hover(Form entry, int32_t x, int32_t y);
+uint32_t popup_choices_parent_slot_74(Form entry, int32_t x, int32_t y);
+uint32_t popup_choices_mouse_down(Form entry, int32_t x, int32_t y);
+uint32_t popup_choices_key_down(Form entry, uint32_t key);
+uint32_t popup_choices_chosen(Form entry, int32_t x, int32_t y);
+uint32_t popup_choices_press_7c(Form entry, int32_t x, int32_t y);
+uint32_t popup_choices_press_80(Form entry, int32_t x, int32_t y);
+uint32_t popup_choices_press_84(Form entry, int32_t x, int32_t y);
+uint32_t popup_choices_press_88(Form entry, int32_t x, int32_t y);
+uint32_t popup_choices_press_9c(Form entry, int32_t x, int32_t y);
+uint32_t popup_choices_refresh(Form entry, uint32_t state);
+uint32_t popup_choices_focus_next(Form entry);
+uint32_t popup_choices_attach(ListBoxBase entry, Window parent, int32_t x, int32_t y, uint32_t flags);
+gaddr<ScrollBar> popup_choices_slot_18(Form entry);
+uint32_t popup_choices_slot_1c(Form entry, uint32_t value);
+Word popup_choices_slot_58(Form entry);
+uint32_t popup_choices_slot_64(Form entry, int32_t delta, int32_t x, int32_t y);
+Word popup_choices_slot_6c(Form entry, int32_t x, int32_t y);
+uint32_t popup_choices_slot_70(Form entry, int32_t x, int32_t y);
+uint32_t popup_choices_slot_74(Form entry, int32_t x, int32_t y);
+uint32_t popup_choices_slot_78(Form entry, int32_t x, int32_t y);
+uint32_t popup_choices_slot_7c(Form entry, int32_t x, int32_t y);
+uint32_t popup_choices_slot_80(Form entry, int32_t x, int32_t y);
+uint32_t popup_choices_slot_84(Form entry, int32_t x, int32_t y);
+uint32_t popup_choices_slot_88(Form entry, int32_t x, int32_t y);
+uint32_t popup_choices_slot_90(Form entry, uint32_t key);
+uint32_t popup_choices_slot_98(Form entry, int32_t x, int32_t y);
+uint32_t popup_choices_slot_9c(Form entry, int32_t x, int32_t y);
+uint32_t popup_choices_slot_e4(Form entry, int32_t how, int32_t value);
+uint32_t popup_choices_slot_f0(Form entry, uint32_t state);
+uint32_t popup_choices_slot_12c(Form entry);
+Word popup_choices_part_paint(ListBoxBase part);
+uint32_t popup_choices_part_attach(ListBoxBase part, Window parent, int32_t x, int32_t y, uint32_t flags);
+
+void popup_choices_destruct_members(Form form);
+void popup_choices_destruct(PopupChoicesStorage self);
+PopupChoicesStorage popup_choices_delete(Form form, uint32_t flags);
+PopupChoicesStorage popup_choices_surface_delete(Surface surface, uint32_t flags);
+PopupChoicesStorage popup_choices_part_delete(ListBoxBase part, uint32_t flags);
+
+PopupChoicesStorage popup_choices_construct(PopupChoicesStorage self, uint32_t most_derived);
+uint32_t popup_choices_set_kind(PopupChoicesStorage self, uint32_t kind, Window parent, int32_t x, int32_t y, uint32_t flags);
+uint32_t attach_popup_choices(PopupChoicesStorage self, Window parent, int32_t x, int32_t y, uint32_t flags, uint32_t no_choice);
+uint32_t popup_choices_measure(PopupChoicesStorage self);
+uint32_t popup_choices_count(PopupChoicesStorage self);
+uint32_t popup_choices_set_allocation(PopupChoicesStorage self, int32_t bytes);
+uint32_t popup_choices_set_arena(PopupChoicesStorage self, gaddr<Arena> arena);
+
+CIV3_GLOBAL(popup_choices_top, popup_choices_top, int32_t);
+CIV3_GLOBAL(popup_choices_left, popup_choices_left, int32_t);
+
+CIV3_GLOBAL(popup_style, popup_style, uint32_t);
+CIV3_GLOBAL(popup_choices_shown, popup_choices_shown, uint8_t[0x118]);
+CIV3_GLOBAL(popup_choices_hidden, popup_choices_hidden, uint8_t[0x118]);
+CIV3_GLOBAL(popup_button_art, popup_button_art, gaddr<void>[10][3]);
+CIV3_GLOBAL(popup_text_margins, popup_text_margins, int32_t[4]);
+CIV3_GLOBAL_INIT(popup_text_flags, popup_text_flags, uint32_t[2], {10, 4});
+CIV3_GLOBAL(popup_13dc, popup_13dc, gaddr<Surface>[3]);
+CIV3_GLOBAL(popup_button_settings, popup_button_settings, int32_t[2]);
+CIV3_GLOBAL(popup_parent, popup_parent, gaddr<Window>);
+CIV3_GLOBAL(popup_button_images, popup_button_images, gaddr<Sprite>[2][3]);
+
+uint32_t popup_none_shown(Popup self);
+uint32_t popup_defaults_init();
+void popup_defaults_release();
+uint32_t script_set_path(gaddr<const char> path);
+Popup popup_new();
+uint32_t popup_take_answer(Popup popup, uint32_t unused_arg_0);
+uint32_t popup_answer_running();
+uint32_t popup_set_ok_text(gaddr<const char> text);
+uint32_t popup_set_cancel_text(gaddr<const char> text);
+uint32_t popup_movable2(civ3::Popup self, uint32_t unused_arg_0, uint32_t unused_arg_1);
+uint32_t popup_movable1(civ3::Popup self, uint32_t unused_arg_0);
+
+uint32_t popup_set_ok_button_text(Popup p, gaddr<const char> text);
+
+uint32_t popup_set_cancel_button_text(Popup p, gaddr<const char> text);
+
+uint32_t popup_set_ok_tooltip(Popup p, gaddr<const char> text);
+
+uint32_t popup_set_cancel_tooltip(Popup p, gaddr<const char> text);
+
+uint32_t popup_set_title(Popup p, gaddr<const char> text);
+
+uint32_t popup_add_script_button(Popup p, gaddr<const char> text);
+
+uint32_t popup_set_choice_spacing(Popup p, int32_t value);
+
+uint32_t popup_set_choice_height(Popup p, int32_t value);
+
+uint32_t popup_set_position(Popup p, int32_t x, int32_t y);
+
+uint32_t popup_set_checked(Popup p, uint32_t checked);
+
+uint32_t popup_checked(Popup p);
+
+uint32_t popup_set_default_fonts(DrawingFont main, gaddr<DrawingFont> second, gaddr<DrawingFont> third, gaddr<DrawingFont> fourth);
+
+uint32_t popup_set_heading_fonts(DrawingFont main, gaddr<DrawingFont> second, gaddr<DrawingFont> third);
+
+uint32_t popup_hit_test(Popup p, int32_t x, int32_t y);
+
+Sprite popup_set_choices_radio_sprites(Popup p, Sprite first, Sprite second, Sprite third);
+
+uint32_t popup_set_choices_word_14e0(Popup p, uint32_t value);
+
+uint32_t popup_set_choices_word_14e4(Popup p, uint32_t value);
+
+uint32_t popup_set_owner(gaddr<Window> window, int32_t x, int32_t y, int32_t width, int32_t height);
+
+uint32_t popup_click_region(Popup p, int32_t x, int32_t y);
+
+uint32_t popup_answer(Popup popup, int32_t id);
+
+uint32_t popup_draw_picture(Popup popup, int32_t part);
+
+uint32_t list_part_set_flag1(ListBoxBase list, uint32_t enabled);
+
+uint32_t list_part_set_flag2(ListBoxBase list, uint32_t enabled);
+
+uint32_t popup_set_text_style0(uint32_t color, uint32_t shadow, uint32_t dx, uint32_t dy);
+
+uint32_t popup_set_text_style1(uint32_t color, uint32_t shadow, uint32_t dx, uint32_t dy);
+
+uint32_t popup_set_text_style2(uint32_t color, uint32_t shadow, uint32_t dx, uint32_t dy);
+
+uint32_t popup_set_text_style3(uint32_t color, uint32_t shadow, uint32_t dx, uint32_t dy);
+
+uint32_t popup_set_button_style0(uint32_t color, uint32_t shadow, uint32_t dx, uint32_t dy);
+
+uint32_t popup_set_button_style1(uint32_t color, uint32_t shadow, uint32_t dx, uint32_t dy);
+
+uint32_t popup_set_button_style2(uint32_t color, uint32_t shadow, uint32_t dx, uint32_t dy);
+
+} // namespace civ3::ui

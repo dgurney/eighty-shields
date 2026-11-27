@@ -1,11 +1,5 @@
-// jgl.dll's library object, graphsy (vtable 0x100685f8, 86 slots, 0x14c
-// bytes): the one object the exe gets from the export get_graphsy_object_ptr
-// (0x1003b290) and keeps in its global `jgl` (0x00cab2cc), and calls through
-// its vtable (civ3/include/civ3/engine/pcx.h's jgl_object names some slots).
-// It owns the game's window, the display's modes, the message pumps, the
-// presentation of the screen surface, the making and deleting of jgl's other
-// objects, the measuring DC of the fonts and the global palette. What it does
-// with Windows is the platform's (platform/window.h, display.h, text.h).
+// jgl.dll graphics library object (vtable 0x100685f8, 86 slots, 0x14c bytes).
+// Owns the window, display modes, message pumps, screen presentation, and JGL object factories.
 #pragma once
 
 #include "platform/display.h"
@@ -23,9 +17,7 @@ namespace platform::window { struct Message; }
 
 namespace jgl {
 
-// A DEVMODEA as jgl.dll declares it, without the panning fields (0x94
-// bytes): the record of a mode that the display writes and reads
-// (platform/display.h), as far as the size it declares.
+// DEVMODEA without panning fields (0x94 bytes).
 using DevModeLayout = platform::display::ModeRecord;
 struct DevMode : civ3::View<DevMode, DevModeLayout> {
 	using View::View;
@@ -81,9 +73,6 @@ struct GrowingArrayLayout {
 	int32_t count;
 	int32_t growth;
 };
-// Original GrowingArrayLayout.elements = 0x4.
-// Original GrowingArrayLayout.count = 0xc.
-// Original GrowingArrayLayout size = 0x14.
 struct GrowingArray : civ3::View<GrowingArray, GrowingArrayLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, elements, capacity, count, growth)
@@ -112,16 +101,6 @@ struct GraphsyLayout {
 	// (width, height, bits, 1), slot 0x08 releases it, and +0x04 holds it.
 	civ3::gaddr<EngineSurface> screen;
 };
-// Original GraphsyLayout.desktop_mode = 0x4.
-// Original GraphsyLayout.saved_mode = 0x98.
-// Original GraphsyLayout.width = 0x12c.
-// Original GraphsyLayout.height = 0x130.
-// Original GraphsyLayout.bits = 0x134.
-// Original GraphsyLayout.window_dc = 0x138.
-// Original GraphsyLayout.instance = 0x140.
-// Original GraphsyLayout.window = 0x144.
-// Original GraphsyLayout.screen = 0x148.
-// Original GraphsyLayout size = 0x14c.
 namespace graphsy_slot {
 inline constexpr uint32_t release = 0x00;      // (flags): destroyed, and freed for bit 0
 inline constexpr uint32_t set_mode = 0x58;     // (width, height, bits): the best refresh rate up to 75 Hz
@@ -158,9 +137,7 @@ inline Mode mode_at(const GrowingArray& modes, uint32_t i) {
 	return civ3::Bytes(modes.elements()).at<Mode>(i * sizeof(ModeLayout));
 }
 
-// The slots of the exe's event sink (vtable 0x0067138c,
-// civ3/engine/event_sink.cpp), the first argument of Init, which the window
-// procedure calls, thiscall.
+// Slots of the exe's event sink (vtable 0x0067138c), called by the window procedure.
 namespace sink_slot {
 inline constexpr uint32_t size = 0x00;        // (width, height)
 inline constexpr uint32_t paint = 0x04;       // (RECT): the area to paint

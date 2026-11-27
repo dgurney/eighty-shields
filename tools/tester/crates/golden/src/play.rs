@@ -426,7 +426,7 @@ struct Unit {
 /// a run plays the same schedule every time and nothing estimates it from earlier ones.
 ///
 /// A unit plays its sessions' shared prefix once, from a root that then plays their
-/// suffixes one after another (platform/src/prefix.cpp). That saves the prefix's CPU for all
+/// suffixes one after another (platform/src/core/prefix.cpp). That saves the prefix's CPU for all
 /// but one of them, and makes one worker's chain longer than any of its sessions, which
 /// starts where its first session would. So a unit holds at most half a worker's fair
 /// share of the sessions, jobs / (2 * budget): on 24 workers, chains of 2 of the 109

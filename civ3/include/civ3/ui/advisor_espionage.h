@@ -1,7 +1,3 @@
-// The espionage screen: the civilizations the player has met, the missions
-// and levels of its diplomats and spies, and the cities a mission can aim at.
-// A form whose controls are drawn into a second surface too, each with its
-// index as the colour, so that a click finds the control by that pixel.
 #pragma once
 
 #include "civ3/game/city.h"
@@ -10,6 +6,7 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/scroll_bar.h"
 
+// Espionage screen: uses an offscreen hit_surface with control indices as pixel colors.
 namespace civ3::ui {
 
 struct EspionageState;
@@ -17,8 +14,6 @@ EspionageState espionage_screen_delete(EspionageState self, uint32_t flags);
 EspionageState espionage_screen_base_delete(Surface surface, uint32_t flags);
 uint32_t window_scroll_notice(Window self, uint32_t bar, uint32_t position);
 
-// The screen's form, art, input and list state. The two scroll positions are also
-// addressed as a pair by the scroll notice.
 struct EspionageStateLayout {
 	static constexpr bool partial = true;
 	embed<Form> form;
@@ -27,8 +22,7 @@ struct EspionageStateLayout {
 	embed<Button> close_button;
 	embed<Sprite> row_sprites[3];
 	embed<Sprite> city_sprites[4];
-	// Off, hover, on, and plain, in that order.
-	embed<Sprite> button_sprites[4];
+	embed<Sprite> button_sprites[4]; // off, hover, on, plain
 	embed<Sprite> intelligence_icons[2];
 	int32_t first_shown[2];
 	embed<ScrollBar> bars[2];
@@ -49,31 +43,6 @@ struct EspionageStateLayout {
 	int32_t chosen;
 	uint8_t open;
 };
-// Original EspionageStateLayout.form = 0x0.
-// Original EspionageStateLayout.background = 0x574.
-// Original EspionageStateLayout.ok_button = 0x5a0.
-// Original EspionageStateLayout.close_button = 0xc74.
-// Original EspionageStateLayout.row_sprites = 0x1348.
-// Original EspionageStateLayout.city_sprites = 0x13cc.
-// Original EspionageStateLayout.button_sprites = 0x147c.
-// Original EspionageStateLayout.intelligence_icons = 0x152c.
-// Original EspionageStateLayout.first_shown = 0x1584.
-// Original EspionageStateLayout.bars = 0x158c.
-// Original EspionageStateLayout.civ_count = 0x3d0c.
-// Original EspionageStateLayout.civs = 0x3d10.
-// Original EspionageStateLayout.row_cities = 0x3d90.
-// Original EspionageStateLayout.city_count = 0x3dc4.
-// Original EspionageStateLayout.hit_surface = 0x3dc8.
-// Original EspionageStateLayout.hover = 0x4080.
-// Original EspionageStateLayout.selected = 0x4084.
-// Original EspionageStateLayout.target = 0x4088.
-// Original EspionageStateLayout.mission = 0x408c.
-// Original EspionageStateLayout.level = 0x4090.
-// Original EspionageStateLayout.agent = 0x4094.
-// Original EspionageStateLayout.cursor_set = 0x4098.
-// Original EspionageStateLayout.restart = 0x4099.
-// Original EspionageStateLayout.chosen = 0x409c.
-// Original EspionageStateLayout.open = 0x40a0.
 struct EspionageState : View<EspionageState, EspionageStateLayout> {
 	using View::View;
 	CIV3_FIELDS(form, background, ok_button, close_button, row_sprites, city_sprites, button_sprites,
@@ -85,38 +54,21 @@ struct EspionageState : View<EspionageState, EspionageStateLayout> {
 	Sprite spy_icon() const { return intelligence_icons()[1]; }
 };
 
-// Opens the screen on the civilization row `row` (-1: the first one), unless
-// a network game is in a deal, which the message log then tells.
 void espionage_screen_open(EspionageState self, int32_t row);
-// Sets the screen up for the civilization row `row` (-1: the first one), with
-// its art and buttons, as it opens.
 void espionage_screen_setup(EspionageState self, int32_t row);
-// The screen drawn (slot 0x58). It opens anew if the civilization chosen has
-// left the game, and closes if the player has.
 void espionage_screen_draw(EspionageState self);
-// A city's state in row `row` of the list for the mission chosen: 1 hovered, 2
-// the target, 0 another, or 3 for none to choose.
+// Returns 1 (hovered), 2 (target), 0 (available), or 3 (unselectable).
 int32_t espionage_screen_city_state(EspionageState self, City city, int32_t row);
-// The screen's slot 0x8: closed, its art released if it was shown.
 void espionage_screen_close(EspionageState self);
-// A button's press (slot 0xd4): the OK's (0) or the close's (-1).
 void espionage_screen_on_button(EspionageState self, int32_t id);
-// A key (slot 0x8c): RETURN or ESC closes it.
 int32_t espionage_screen_on_key(EspionageState self, int32_t unused, int32_t key);
-// A scroll bar's new position (slot 0xe4).
 void espionage_screen_scrolled(EspionageState self, int32_t bar, int32_t position);
-// The wheel (slot 0x64), over either list.
 void espionage_screen_on_wheel(EspionageState self, int32_t delta, int32_t x, int32_t y);
-// The pointer moved (slot 0x6c).
 void espionage_screen_on_move(EspionageState self, int32_t x, int32_t y);
-// The right button (slot 0x80): the Civilopedia's missions or civilization.
 void espionage_screen_on_right(EspionageState self, int32_t x, int32_t y);
-// The left button (slot 0x74): chooses what it hits; the go button starts the
-// mission, and the screen opens anew.
 void espionage_screen_on_left(EspionageState self, int32_t x, int32_t y);
-// Whether a building of `flags` (its small_wonder_flags) needs no tech or one
-// the player knows.
 bool player_knows_building_with_flags(Player self, uint32_t flags);
+EspionageState espionage_screen_construct(EspionageState a);
+uint32_t espionage_screen_destruct(EspionageState a);
 
 } // namespace civ3::ui
-

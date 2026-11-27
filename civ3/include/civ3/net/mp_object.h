@@ -1,11 +1,4 @@
-// The network game's object (the global mp_object, C3X's p_mp_object), as
-// far as its messages' senders, its poll (0x00468b70) and the players' panel
-// read it. Its parts past the steps' times have names of their own in
-// civ3/overrides.toml's [globals] (mp_deferred_popup at +0x2064,
-// mp_turn_player +0x207c, mp_turn_done +0x2129, mp_player_marks +0x2132,
-// mp_paused +0x213d, game_end_running +0x2140, mp_waiting +0x216a
-// and the others), as does its queue of animations
-// (civ3/game/animation_queue.cpp).
+// Multiplayer state read by the senders and session poll (0x00468b70).
 #pragma once
 
 #include "civ3/engine/dataio.h"
@@ -185,56 +178,6 @@ struct MpObjectLayout {
 	uint8_t pad_city_flags[0x7bdd4 - 0x7a3d4];
 	uint8_t city_flags[0x200];
 };
-// Original MpObjectLayout.unknown_1c = 0x1c.
-// Original MpObjectLayout.step = 0x20.
-// Original MpObjectLayout.progress_to = 0x34.
-// Original MpObjectLayout.running = 0x38.
-// Original MpObjectLayout.turn_begun = 0x39.
-// Original MpObjectLayout.go_replied = 0x3b.
-// Original MpObjectLayout.dropped = 0x424.
-// Original MpObjectLayout.go_replied_at = 0x430.
-// Original MpObjectLayout.go_at = 0x2050.
-// Original MpObjectLayout.step_began = 0x2054.
-// Original MpObjectLayout.latency_step = 0x205c.
-// Original MpObjectLayout.steps_since_reset = 0x2060.
-// Original MpObjectLayout.clock_started = 0x2078.
-// Original MpObjectLayout.most_cities = 0x2084.
-// Original MpObjectLayout.weighed_step = 0x2088.
-// Original MpObjectLayout.interval = 0x211c.
-// Original MpObjectLayout.elimination_step = 0x2120.
-// Original MpObjectLayout.end_turn_step = 0x2124.
-// Original MpObjectLayout.draw_kept = 0x3bf.
-// Original MpObjectLayout.draws = 0x1240.
-// Original MpObjectLayout.unknown_2128 = 0x2128.
-// Original MpObjectLayout.resynching = 0x213e.
-// Original MpObjectLayout.fighting = 0x2168.
-// Original MpObjectLayout.end_requested = 0x216b.
-// Original MpObjectLayout.queue = 0x216c.
-// Original MpObjectLayout.in_audience = 0x423.
-// Original MpObjectLayout.deferred_popup = 0x2064.
-// Original MpObjectLayout.audience_wait = 0x209c.
-// Original MpObjectLayout.battle_tiles = 0x2164.
-// Original MpObjectLayout.attacks = 0x2190.
-// Original MpObjectLayout.game_type = 0x28.
-// Original MpObjectLayout.turn_timer = 0x2c.
-// Original MpObjectLayout.turn_player = 0x207c.
-// Original MpObjectLayout.pauses = 0x208c.
-// Original MpObjectLayout.turn_done = 0x2129.
-// Original MpObjectLayout.player_marks = 0x2132.
-// Original MpObjectLayout.online_rand_noise = 0x213b.
-// Original MpObjectLayout.paused = 0x213d.
-// Original MpObjectLayout.game_end_running = 0x2140.
-// Original MpObjectLayout.run_sent = 0x2141.
-// Original MpObjectLayout.waiting = 0x216a.
-// Original MpObjectLayout.we_have_not_accepted = 0x21a0.
-// Original MpObjectLayout.unknown_213f = 0x213f.
-// Original MpObjectLayout.un_votes = 0x21a8.
-// Original MpObjectLayout.un_voted = 0x2228.
-// Original MpObjectLayout.un_candidates = 0x2248.
-// Original MpObjectLayout.animation_queues = 0x2268.
-// Original MpObjectLayout.meetings = 0x7a26c.
-// Original MpObjectLayout.pending_deal = 0x7a3a0.
-// Original MpObjectLayout.city_flags = 0x7bdd4.
 struct MpObject : View<MpObject, MpObjectLayout> {
 	using View::View;
 	CIV3_FIELDS(io, unknown_1c, step, clock, progress_from, progress_to, running, turn_begun, fought, go_replied, draw_kept,

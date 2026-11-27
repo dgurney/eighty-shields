@@ -1,30 +1,17 @@
-// A game popup that the game's code makes on its stack (GamePopup,
-// civ3/include/civ3/ui/popup.h), as its originals construct and destroy it
-// inline wherever they make one, the destructor in a few ways
-// (GamePopupInlines), which hand-written code follows as each original does.
-// Their calls go `depth` below the caller's esp, under their frames.
 #pragma once
 
 #include "civ3/engine/flc.h"
-#include "civ3/ui/native/button_input.h"
-#include "civ3/engine/native/button_reset.h"
-#include "civ3/engine/native/form.h"
 #include "civ3/engine/timer.h"
-#include "civ3/ui/list_part.h"
-#include "civ3/ui/name_list.h"
-#include "civ3/ui/native/popup_choices_life.h"
+#include "civ3/ui/popup.h"
+#include "civ3/guest/native.h"
 
 namespace civ3 {
 
-// The notice popup (notice_popup), a game popup with a timer that closes it
-// and a byte of flags after it.
 struct NoticePopupLayout {
 	embed<GamePopup> popup;
 	embed<EngineTimer> timer;
 	uint8_t flags;
 };
-// Original NoticePopupLayout.timer = 0x26b4.
-// Original NoticePopupLayout.flags = 0x26e4.
 struct NoticePopup : View<NoticePopup, NoticePopupLayout> {
 	using View::View;
 	CIV3_FIELDS(popup, timer, flags)
@@ -36,134 +23,49 @@ struct NoticePopup : View<NoticePopup, NoticePopupLayout> {
 
 namespace civ3::ui {
 
-// The constructor: the popup's, the head's, then the game popup's vtables
-// and no advisor.
 void construct_game_popup(GamePopup self);
-
-// The destructor where the original calls it: the head's, then
-// popup_destruct.
 void destroy_game_popup(GamePopup self);
 void game_popup_destruct(GamePopup self);
 void popup_destruct(GamePopup self);
 
-// How an original's inlined destructor (popup_destruct's, 0x00425a60)
-// destroys a member: by calling the member's destructor, or with
-// it inlined, a level of it or all of it. The originals differ in this
-// alone, and the tester's call log has the stubs they call. A template
-// argument, so that code calls only the functions of its own variant (and
-// the tester links only their stubs).
-// `all` is `whole` with the name list's base's destructor inlined too: its
-// vtables and the list's clear (the city screen's improvement's menu).
-enum class Inline : uint8_t { none, once, whole, all };
-struct GamePopupInlines {
-	// The choices' list: popup_choices_destruct, its members' (once), or
-	// their steps (whole: destruct_popup_choices_members).
-	Inline choices = Inline::none;
-	// The name lists of its text and at 0x13e8: popup_list_destruct, their
-	// arena parts' (once), or their own and their bases' (whole).
-	Inline texts = Inline::none, name_list = Inline::none;
-	// The buttons: button_destruct, or their members' and base's (once).
-	Inline cancel_button = Inline::none, ok_button = Inline::none;
-};
+} // namespace civ3::ui
 
-// The destructor's first steps, which every original inlines alike: the
-// head, then the popup's (destruct_popup_start).
-void destruct_game_popup_start(GamePopup self);
-// The popup's destructor's first steps: the vtables of the popup's base,
-// its base's destructor and its table.
-void destruct_popup_start(Popup self);
+namespace civ3::ui {
+GamePopup game_popup_surface_delete(Surface self, uint32_t flags);
+GamePopup game_popup_delete(GamePopup self, uint32_t flags);
+GamePopup popup_surface_delete(Surface self, uint32_t flags);
+GamePopup popup_delete(GamePopup self, uint32_t flags);
 
-// A name list of the popup's (its text's or the one at 0x13e8).
-template <Inline how>
-void destruct_popup_list(NameList list) {
-	if constexpr (how == Inline::none) {
-		name_list_destruct_base(list);
-	} else {
-		if constexpr (how == Inline::whole || how == Inline::all) {
-			const ArenaVirtualBase arena = list.vbtable().virtual_base<ArenaVirtualBase>(1);
-			list.vtable() = CIV3_VTABLE(name_list_vtable);
-			arena.vtable() = CIV3_VTABLE(name_list_vbase_vtable);
-			name_list_clear(list);
-			list.index() = 0;
-			if constexpr (how == Inline::all) {
-				const ArenaVirtualBase base = list.vbtable().virtual_base<ArenaVirtualBase>(1);
-				list.vtable() = CIV3_VTABLE(name_list_base_vtable);
-				base.vtable() = CIV3_VTABLE(name_list_base_vbase_vtable);
-				name_list_clear(list);
-				list.index() = 0;
-			} else {
-				name_list_virtual_base_destruct(list.base_entry());
-			}
-		} else {
-			arena_list_destruct(list.base_vtable().ptr());
-		}
-		object_arena().set(list.base_arena().get());
-		list.base_vtable() = CIV3_VTABLE(arena_object_vtable);
-	}
-}
-
-// The destructor's last steps: the member at 0x13a8, the Cancel and the OK
-// button (button_destruct, or their members' and base's), then the member
-// at 0x5a4 and the popup's form's part.
-void destruct_game_popup_13a8(GamePopup self);
-template <Inline how>
-void destruct_popup_button(Button button) {
-	if constexpr (how == Inline::none) {
-		button_destruct(button);
-	} else {
-		const Form form = button.control().form();
-		form.window().vtable() = CIV3_VTABLE(button_vtable);
-		form.surface().vtable() = CIV3_VTABLE(button_part_vtable);
-		engine::button_destruct_members(button);
-		button_base_destruct(button.control());
-	}
-}
-void destruct_game_popup_5a4(GamePopup self);
-template <Inline cancel_button, Inline ok_button>
-void destruct_game_popup_end(GamePopup self) {
-	const Popup p = self.popup();
-	destruct_game_popup_13a8(self);
-	destruct_popup_button<cancel_button>(p.cancel_button());
-	destruct_popup_button<ok_button>(p.ok_button());
-	destruct_game_popup_5a4(self);
-}
-
-// The popup's own destructor, as popup_destruct's steps, inlined as
-// `inlines` says.
-template <GamePopupInlines inlines>
-void destruct_popup(GamePopup self) {
-	const Popup popup = self.popup();
-	const PopupChoicesStorage choices = popup.choices_storage();
-	destruct_popup_start(popup);
-	if constexpr (inlines.choices == Inline::none) {
-		popup_choices_destruct(choices);
-	} else {
-		if constexpr (inlines.choices == Inline::once) {
-			popup_choices_destruct_members(choices.form());
-		} else {
-			destruct_popup_choices_members(choices);
-		}
-		list_part_destruct(choices.part());
-		engine::form_destruct(choices.form());
-	}
-	destruct_popup_list<inlines.texts>(popup.texts());
-	destruct_popup_list<inlines.name_list>(popup.script_button_labels());
-	destruct_game_popup_end<inlines.cancel_button, inlines.ok_button>(self);
-}
-
-// The game popup's destructor, inlined as `inlines` says: the head's,
-// then the popup's.
-template <GamePopupInlines inlines>
-void destruct_game_popup(GamePopup self) {
-	engine::form_destruct(self.head());
-	destruct_popup<inlines>(self);
-}
-
-// How popup_destruct (and game_popup_destruct, which inlines it) inlines
-// its members: the choices' list a level, the name lists whole and the
-// buttons a level.
-constexpr GamePopupInlines popup_destruct_inlines{Inline::once, Inline::whole, Inline::whole, Inline::once,
-                                                  Inline::once};
+GamePopup game_popup_construct(GamePopup self);
+uint32_t popup_slot_1ac(uint32_t unused_self, uint32_t unused_arg_0);
 
 } // namespace civ3::ui
 
+namespace civ3::ui {
+
+void game_popup_answer(civ3::GamePopup self, int32_t answer);
+void game_popup_close_with_head(civ3::GamePopup self, uint32_t unused_arg_0, uint32_t unused_arg_1);
+uint32_t game_popup_reset_style(civ3::GamePopup self);
+uint32_t game_popup_poll(GamePopup self);
+uint32_t game_popup_close_head(civ3::GamePopup self);
+void game_popup_hide_head(civ3::GamePopup self);
+uint32_t game_popup_show_head(civ3::GamePopup self);
+uint32_t game_popup_place_beside_head(civ3::GamePopup self);
+NoticePopup the_notice_popup();
+void notice_popup_destruct(NoticePopup self);
+void notice_popup_closed(NoticePopup self);
+uint32_t notice_popup_close_head(NoticePopup self);
+
+uint32_t game_popup_open_civilopedia(GamePopup self, int32_t category, gaddr<const char> key);
+uint32_t game_popup_show_civilopedia_entry(GamePopup self, int32_t category, int32_t entry);
+void game_popup_mouse_move(GamePopup self, int32_t x, int32_t y);
+int32_t script_line_condition(gaddr<gaddr<char>> line);
+NoticePopup notice_popup_delete(NoticePopup self, uint32_t flags);
+NoticePopup notice_popup_surface_delete(Surface self, uint32_t flags);
+
+uint32_t game_popup_draw_title(gaddr<Form> form, gaddr<const char> text, Surface surface);
+void game_popup_text_limit(GamePopup self, gaddr<int32_t> out, uint32_t, uint32_t);
+uint32_t game_popup_read_directive(GamePopup self, gaddr<char> text);
+uint32_t script_line_skip(gaddr<char> line);
+
+} // namespace civ3::ui

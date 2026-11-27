@@ -1,10 +1,5 @@
-// jgl.dll's message pumps, graphsy slots 0x124 to 0x13c and 0x148 to 0x150
-// (0x1003d430 to 0x1003d8ff), which the exe's engine calls
-// (civ3/engine/message_pump.cpp): messages of a kind taken off the window's
-// queue and handled (translated, then dispatched to the window procedure),
-// or discarded. Each peek is the platform's (platform::window::peek), which
-// takes in the host's events and advances the virtual clock where it finds
-// nothing, as PeekMessageA did: the pumps peek as often, in the same order.
+// jgl.dll message pumps, graphsy slots 0x124..0x13c and 0x148..0x150 (0x1003d430..0x1003d8ff).
+// Each peek preserves original PeekMessageA call order for event delivery and virtual clock advancement.
 
 #include "platform/host/autotest.h"
 #include "civ3/guest/jgl_override.h"
@@ -76,18 +71,8 @@ uint32_t jgl::graphsy::pump_message(Graphsy) {
 	return 1;
 }
 
-// Slot 0x12c (0x1003d4c0): a message that is neither a key's nor the
-// mouse's, the first that the queue holds of those up to 0xff, of 0x109 to
-// 0x1ff and of 0x20b on, looked at in that order, taken off the queue and
-// handled: 1, or 0 where there is none. The original keeps the three ranges'
-// messages in three MSGs, takes the one of the earliest time (the first of
-// equal ones) and takes it off the queue by its window and number into the
-// first MSG, which it then handles: as only the peeks up to the first that
-// finds one are made, the others' times are the -1 it gave them, and the
-// one found is the one taken, but where its time is 0xffffffff too (the
-// tick count of a session of 49.7 days) it takes the first MSG's, which
-// nothing set where the first range had none (docs/re/departures.md, "The
-// message pump's earliest message").
+// Slot 0x12c (0x1003d4c0): pump the first non-key, non-mouse message across
+// 0x00..0xff, 0x109..0x1ff, and 0x20b..0xffff in that order.
 uint32_t jgl::graphsy::pump_other(Graphsy) {
 	const platform::host::autotest::WaitSite wait_site(0x1003d4c0u /* graphsy_pump_other */);
 	Message found;

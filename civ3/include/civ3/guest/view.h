@@ -88,17 +88,10 @@ template <class V> inline constexpr bool is_gaddr_v<gaddr<V>> = true;
 
 } // namespace detail
 
-// Layout field types: a 32-bit guest pointer to V, and a V in place (V is a
-// view, or for gaddr a field type). A gaddr is also how a native function
-// (civ3/guest/native.h) takes and returns a guest pointer: gaddr<const char> for a
-// string, gaddr<void> for bytes. Like a C pointer, it converts to the
-// pointer to const V and to void, is made null from nullptr or a literal 0,
-// and is cast with as<U>() (a static_cast through void*); it is never made
-// from an integer or given back as one.
+// Typed pointer wrapper for layout fields and native callbacks; converts to const/void
+// and casts via as<U>() without integer conversions.
 template <class V> struct gaddr {
 	gaddr() = default;
-	// A literal 0 converts too, as a null pointer constant converts to
-	// nullptr_t; no other integer does.
 	constexpr gaddr(std::nullptr_t) : pointer_(nullptr) {}
 	template <class U>
 		requires(!std::is_same_v<U, V> &&
@@ -108,15 +101,9 @@ template <class V> struct gaddr {
 	static constexpr gaddr none() { return gaddr(nullptr); }
 	explicit constexpr operator bool() const { return pointer_ != nullptr; }
 	friend constexpr bool operator==(gaddr, gaddr) = default;
-	// Ordered by address, as C pointers into one object are.
 	friend constexpr auto operator<=>(gaddr a, gaddr b) { return a.pointer_ <=> b.pointer_; }
-	// The same address as a pointer to a U, as a static_cast of a void* is.
 	template <class U> constexpr gaddr<U> as() const { return gaddr<U>(pointer_); }
-	// Pointer arithmetic. `+`, `-` and the difference are a byte pointer's
-	// only (void, char and the byte types), where an element is a byte;
-	// a typed pointer steps by elements with plus(n), so that no byte
-	// offset of the original's is read as a count of elements. It wraps as
-	// the guest's address arithmetic does.
+	// Byte pointers support +/-; typed pointers step by element via plus(n).
 	friend constexpr gaddr operator+(gaddr p, int32_t n) requires(detail::byte_pointee<V>) { return p.plus(n); }
 	friend constexpr gaddr operator-(gaddr p, int32_t n) requires(detail::byte_pointee<V>) { return p.plus(-n); }
 	gaddr& operator+=(int32_t n) requires(detail::byte_pointee<V>) { return *this = plus(n); }
@@ -124,9 +111,7 @@ template <class V> struct gaddr {
 	friend constexpr int32_t operator-(gaddr a, gaddr b) requires(detail::byte_pointee<V>) {
 		return static_cast<int32_t>(a.pointer_ - b.pointer_);
 	}
-	// n elements on (back, for a negative n), as p + n of a C pointer.
 	constexpr gaddr plus(int32_t n) const { return n ? gaddr(pointer_ + static_cast<ptrdiff_t>(n) * stride()) : *this; }
-	// The elements from b to this, as a - b of C pointers into one array.
 	constexpr int32_t elements_since(gaddr b) const {
 		return static_cast<int32_t>((pointer_ - b.pointer_) / static_cast<ptrdiff_t>(stride()));
 	}
@@ -142,11 +127,7 @@ template <class V> struct embed {
 	typename V::Layout value;
 };
 
-// A vtable or vbtable of the image, as an object's vfptr or vbptr holds it:
-// what a constructor installs, and what code compares to tell an object's
-// class. CIV3_VTABLE(name) (civ3/guest/override.h) gives one of
-// civ3/overrides.toml's [globals] by its name, JGL_VTABLE(name) one of
-// jgl.dll's, so that code names the class's table, not its address.
+// Native vtable or vbtable pointer stored in an object's vfptr/vbptr.
 struct Vtable {
 	Vtable() = default;
 	constexpr Vtable(std::nullptr_t) : table_(nullptr) {}
@@ -160,8 +141,7 @@ private:
 };
 using vptr = Vtable;
 
-// ARM's default NaN has the opposite sign to the x87 indefinite. Convert
-// at the field boundary so stored bit patterns agree across hosts.
+// ARM's default NaN has the opposite sign to the x87 indefinite; normalize at field boundaries.
 template <class T> T float_value(T value) {
 #if defined(__aarch64__) || defined(_M_ARM64)
 	if (std::isnan(value)) return -value;
@@ -169,12 +149,9 @@ template <class T> T float_value(T value) {
 	return value;
 }
 
-// A scalar field: a reference to a T in guest memory.
 template <class T> struct Field {
 	static_assert(!std::is_same_v<T, char>, "use int8_t: MSVC's char is signed, Linux ARM64's is not");
 	static_assert(!std::is_same_v<T, bool>, "use uint8_t, which keeps the byte the original stores");
-	// Layouts use the fixed-width types: MSVC's long is 4 bytes, an LP64
-	// host's 8, but int64_t is long there, so only wchar_t can be refused.
 	static_assert(!std::is_same_v<T, wchar_t>, "use uint16_t: MSVC's wchar_t is 2 bytes, the host's 4");
 	static_assert(std::is_integral_v<T> || std::is_enum_v<T> || std::is_same_v<T, float> ||
 	              std::is_same_v<T, double>, "a field is an integer, an enum, a float or a double (MSVC's long "
@@ -188,10 +165,8 @@ template <class T> struct Field {
 		return value;
 	}
 	operator T() const { return get(); }
-	// The stored word for callers that move it as an integer bit pattern.
 	Field<uint32_t> bits() const requires std::is_same_v<T, float> { return detail::Backing::at_storage<Field<uint32_t>>(storage); }
 	Field<uint64_t> bits() const requires std::is_same_v<T, double> { return detail::Backing::at_storage<Field<uint64_t>>(storage); }
-	// Its place, as &field.
 	gaddr<T> ptr() const { return detail::Backing::pointer_to<gaddr<T>>(storage); }
 	void set(T value) const {
 		if constexpr (std::is_floating_point_v<T>) value = float_value(value);
@@ -202,19 +177,14 @@ template <class T> struct Field {
 		return *this;
 	}
 	Field& operator=(const Field& o) { return *this = o.get(); }
-	// Exchanges the values. std::swap would not: its temporary is a proxy,
-	// which refers to the first field rather than holding its value.
+	// Save the value before assigning: a proxy temporary would alias the first field.
 	friend void swap(Field a, Field b) {
 		const T v = a.get();
 		a = b.get();
 		b = v;
 	}
 
-	// Integer arithmetic wraps, as the original's does: it is done unsigned,
-	// where neither overflow nor the promotion of narrow types is undefined.
-	// Division and shifts are left to the caller, who decides what a zero
-	// divisor or a large count does. Floats have no arithmetic here, as the
-	// original's goes through the x87 and its precision control.
+	// Wrapping integer arithmetic matching original two's-complement behavior.
 	Field& operator+=(T v) requires std::is_integral_v<T> { return *this = wrap(wide(get()) + wide(v)); }
 	Field& operator-=(T v) requires std::is_integral_v<T> { return *this = wrap(wide(get()) - wide(v)); }
 	Field& operator*=(T v) requires std::is_integral_v<T> { return *this = wrap(wide(get()) * wide(v)); }
@@ -261,18 +231,13 @@ template <class P, size_t N> struct is_proxy<Array<P, N>> : std::true_type {};
 template <size_t N> struct is_proxy<Text<N>> : std::true_type {};
 template <> struct is_proxy<VptrField> : std::true_type {};
 
-// What an accessor returns for P: a view is const, so that assigning to the
-// one a field returns (`city.rect() = r`, which would rebind a temporary
-// handle and change nothing) does not compile. Proxies assign the value.
-// is_proxy needs no complete type, so a pointer to an opaque structure (a
-// view only declared) can be declared, and its address read.
+// Return views as const to prevent rebinding temporary handles; proxies remain assignable.
 template <class P> using ref_t = std::conditional_t<is_proxy<P>::value, P, const P>;
 
 template <class T> struct proxy {
 	using type = Field<T>;
 };
-// What an untyped pointer points to: nothing to read, so that a
-// Ptr<VoidPointee> is declared without a Field<void>.
+// Tag type for untyped pointers (Ptr<VoidPointee>) without instantiating Field<void>.
 struct VoidPointee;
 template <class V> struct pointee {
 	using type = std::conditional_t<std::is_class_v<V>, V, Field<V>>;
@@ -342,9 +307,7 @@ template <class P> using layout_t = typename detail::layout_type<P>::type;
 
 namespace detail {
 
-// A layout that declares a structure only up to its last known field says so
-// (`static constexpr bool partial = true;`): its size is not the structure's,
-// so it cannot step through an array of them.
+// Partial layouts (Layout::partial == true) cannot be indexed or stepped.
 template <class V> consteval uint32_t view_size() {
 	if constexpr (requires { V::Layout::partial; })
 		static_assert(!V::Layout::partial, "the layout is partial: its size is not the structure's");
@@ -353,8 +316,6 @@ template <class V> consteval uint32_t view_size() {
 
 } // namespace detail
 
-// The bytes an element takes in an array, or a pointee in pointer arithmetic.
-// Only needed where an index is taken, so the pointee of a Ptr can be opaque.
 template <class P> inline constexpr uint32_t elem_size = detail::view_size<P>();
 template <class T> inline constexpr uint32_t elem_size<Field<T>> = sizeof(T);
 template <class V> inline constexpr uint32_t elem_size<Ptr<V>> = sizeof(gaddr<V>);
@@ -362,8 +323,6 @@ template <class P, size_t N> inline constexpr uint32_t elem_size<Array<P, N>> = 
 template <size_t N> inline constexpr uint32_t elem_size<Text<N>> = N;
 template <> inline constexpr uint32_t elem_size<VptrField> = sizeof(Vtable);
 
-// What one step of a gaddr<V> moves, in bytes: a byte for void, and else the
-// pointee's size (a view's layout, a scalar, or another guest word).
 template <class V> constexpr uint32_t gaddr<V>::stride() {
 	using T = std::remove_const_t<V>;
 	if constexpr (std::is_void_v<T>) return 1;
@@ -371,10 +330,7 @@ template <class V> constexpr uint32_t gaddr<V>::stride() {
 	else return sizeof(T);
 }
 
-// A pointer field. Like a C pointer, *p and p[i] are what it points to (a
-// view, or the proxy of a field type), and p-> a view's fields.
 template <class V> struct Ptr {
-	// The guest pointer it holds, and its own place.
 	using pointer = gaddr<layout_t<V>>;
 
 	Ptr(const Ptr&) = default;
@@ -400,14 +356,12 @@ template <class V> struct Ptr {
 		set(nullptr);
 		return *this;
 	}
-	// Exchanges the pointers (std::swap would not, as for a Field).
 	friend void swap(Ptr a, Ptr b) {
 		const pointer v = a.get();
 		a.set(b.get());
 		b.set(v);
 	}
-	// Points it at a structure. A field is pointed at by its ptr(): a proxy
-	// is a reference, and assigning one would read as copying its value.
+	// Accept a view directly; fields require .ptr() so assignment isn't misread as copying a value.
 	Ptr& operator=(const V& v) requires(!detail::is_proxy<V>::value) {
 		set(v);
 		return *this;
@@ -425,9 +379,6 @@ private:
 	uint8_t* storage;
 };
 
-// A vfptr or vbptr field: the Vtable it holds. A vbptr also finds the
-// object's virtual bases, at the offsets from it that its vbtable gives, as
-// the original's code does through it.
 struct VptrField {
 	VptrField(const VptrField&) = default;
 	Vtable get() const { return detail::Backing::read<Vtable>(storage); }
@@ -443,8 +394,7 @@ struct VptrField {
 		return *this;
 	}
 	friend bool operator==(const VptrField& f, Vtable v) { return f.get() == v; }
-	// The virtual base at the offset from this vbptr that entry `index` of its
-	// vbtable gives (entry 0 is the vbptr's own offset back to the vfptr).
+	// Resolve a virtual base from this vbptr using entry `index` of its vbtable.
 	template <class B> B virtual_base(uint32_t index) const {
 		const NativeTable* table = get().table();
 		if (!table || !table->bases || index >= table->count) platform::fatal("missing virtual base %u", index);
@@ -457,15 +407,13 @@ private:
 	uint8_t* storage;
 };
 
-// A fixed array in place. Indices are not checked, as the original's are not;
-// a negative one wraps as the guest's address arithmetic does.
+// Fixed-size in-place array without bounds checks.
 template <class P, size_t N> struct Array {
 	static constexpr size_t count = N;
 
 	Array(const Array&) = default;
 	Array& operator=(const Array&) = delete;
 	detail::ref_t<P> operator[](uint32_t i) const { return detail::Backing::at_storage<P>(storage + static_cast<ptrdiff_t>(static_cast<int32_t>(i)) * elem_size<P>); }
-	// Its first element's place, as a C array decays.
 	gaddr<layout_t<P>> ptr() const { return detail::Backing::pointer_to<gaddr<layout_t<P>>>(storage); }
 
 private:
@@ -474,7 +422,7 @@ private:
 	uint8_t* storage;
 };
 
-// A string in place, of at most N bytes: up to its NUL, or all N without one.
+// Fixed-capacity in-place string (up to N bytes, NUL-terminated if shorter).
 template <size_t N> struct Text {
 	static constexpr size_t count = N;
 
@@ -485,16 +433,13 @@ template <size_t N> struct Text {
 		return {p, end ? static_cast<size_t>(static_cast<const char*>(end) - p) : N};
 	}
 	operator std::string_view() const { return get(); }
-	// As the original's `strncpy(field, s, N - 1); field[N - 1] = 0;`, as it
-	// sets the rules' names: at most N - 1 bytes, and NULs to the end.
+	// Truncate to N - 1 bytes and NUL-pad the remainder.
 	void set(std::string_view s) const {
 		static_assert(N > 0);
 		copy(s, N - 1);
 		bytes()[N - 1] = 0;
 	}
-	// As a plain strncpy(field, s, n), where the original has one: a string of
-	// n bytes or more is left without its NUL, and the bytes past n as they
-	// are.
+	// Plain strncpy semantics: up to M bytes, no forced trailing NUL.
 	template <size_t M = N> void strncpy(std::string_view s) const {
 		static_assert(M <= N);
 		copy(s, M);
@@ -505,7 +450,6 @@ template <size_t N> struct Text {
 	}
 	Text& operator=(const Text&) = delete;
 	Array<Field<uint8_t>, N> bytes() const { return detail::Backing::at_storage<Array<Field<uint8_t>, N>>(storage); }
-	// Its first character's place, the C string to pass on.
 	gaddr<char> ptr() const { return detail::Backing::pointer_to<gaddr<char>>(storage); }
 
 private:
@@ -513,8 +457,6 @@ private:
 	explicit Text(void* p) : storage(static_cast<uint8_t*>(p)) {}
 	uint8_t* storage;
 	char* chars() const { return reinterpret_cast<char*>(storage); }
-	// Up to `max` bytes of s, to its NUL if it has one, and NULs to `max`, as
-	// strncpy; s can be this text's own.
 	void copy(std::string_view s, size_t max) const {
 		s = s.substr(0, s.find('\0'));
 		const size_t n = s.size() < max ? s.size() : max;
@@ -523,8 +465,6 @@ private:
 	}
 };
 
-// The base of a structure's view: `struct City : View<City, CityLayout>`,
-// with `using View::View;` and a CIV3_FIELD per field.
 template <class Derived, class L> struct View {
 	static_assert(std::is_standard_layout_v<L> && std::is_trivially_copyable_v<L>,
 	              "a layout is a plain struct, so that offsetof is defined on it");
@@ -532,7 +472,6 @@ template <class Derived, class L> struct View {
 	using Layout = L;
 	L& native() const { return *storage; }
 
-	// The structure a pointer points to, as *p.
 	explicit View(std::nullptr_t) : storage(nullptr) {}
 	View(gaddr<Derived> p) : storage(static_cast<L*>(static_cast<void*>(detail::Backing::pointer(p)))) {}
 	template <std::same_as<gaddr<const Derived>> P>
@@ -541,20 +480,13 @@ template <class Derived, class L> struct View {
 	gaddr<Derived> ptr() const { return detail::Backing::pointer_to<gaddr<Derived>>(storage); }
 	explicit operator bool() const { return storage != nullptr; }
 	friend bool operator==(const View& a, const View& b) { return a.storage == b.storage; }
-	// Whether p points to this structure, as a pointer compares with &object.
 	friend bool operator==(const View& a, gaddr<Derived> p) { return detail::Backing::pointer(a) == detail::Backing::pointer(p); }
-	// The same place as a U, as a reinterpret_cast of the pointer is: a
-	// structure that begins with another, or a class's base in a flat layout.
 	template <class U> U as() const { return detail::Backing::at_storage<U>(storage); }
-	// The U at byte `offset` of this structure, a part that no field names
-	// (a class's base or a member found by a computed offset).
 	template <class U> U member_at(uint32_t offset) const { return detail::Backing::at_storage<U>(reinterpret_cast<uint8_t*>(storage) + offset); }
-	// What a pointer read from this structure points to, as a U.
 	template <class U, class P> U at_address(gaddr<P> p) const {
 		return detail::Backing::at_storage<U>(detail::Backing::pointer(p));
 	}
-	// MSVC places a construction displacement immediately before a virtual
-	// base. Its adjusting thunks subtract it before calling the method.
+	// MSVC vtordisp sits immediately before a virtual base for thunk adjustment.
 	Field<intptr_t> vtordisp() const {
 		return detail::Backing::at_storage<Field<intptr_t>>(reinterpret_cast<uint8_t*>(storage) - sizeof(intptr_t));
 	}
@@ -562,7 +494,6 @@ template <class Derived, class L> struct View {
 		return detail::Backing::at_storage<Derived>(reinterpret_cast<uint8_t*>(storage) - vtordisp().get());
 	}
 
-	// So that a Ptr's -> reaches the fields.
 	const Derived* operator->() const { return static_cast<const Derived*>(this); }
 
 private:
@@ -571,35 +502,25 @@ private:
 	L* storage;
 };
 
-// MSVC places a construction displacement immediately before a virtual base
-// whose thunks adjust the receiver during construction and destruction.
 template <class Base> void set_vtordisp(Base base, uint32_t displacement) {
 	base.vtordisp().set(static_cast<int32_t>(displacement));
 }
 
-// x as a U: the structure or field that x refers to (a view or a proxy), or
-// that a guest pointer x points to, reinterpreted as U, as a reinterpret_cast
-// of its pointer is.
 template <class U, class X> U cast(const X& x) {
 	return detail::Backing::at_storage<U>(detail::Backing::pointer(x));
 }
 
-// The structure whose field at byte `offset` x is (offsetof(OuterLayout,
-// field)), as the original subtracts the field's offset from its pointer:
-// an embedded part's owner, or a class from its base in a flat layout.
+// Recover an enclosing view given an embedded member and its byte offset.
 template <class Outer, class X> Outer containing(const X& x, uint32_t offset) {
 	return detail::Backing::at_storage<Outer>(detail::Backing::pointer(x) - offset);
 }
 
-// Whether two views, proxies or pointers refer to the same place, whatever
-// their types: a structure and its first member, or a base and its class.
 template <class A, class B> bool same_place(const A& a, const B& b) {
 	return detail::Backing::pointer(a) == detail::Backing::pointer(b);
 }
 
 } // namespace civ3
 
-// The accessor of the layout field `name`, in a view's body.
 #define CIV3_CONTROL_ACCESSOR(name) auto name() const { return control().name(); }
 
 #define CIV3_FIELD(name)                                                                              \
@@ -608,13 +529,8 @@ template <class A, class B> bool same_place(const A& a, const B& b) {
 			*this, &Layout::name);                                      \
 	}
 
-// The accessors of all of a view's layout fields (its padding has none), and
-// for_each_field(f), which calls f(name, accessor's result) for each in their
-// order: what walks a structure by its fields (civ3/state/value_hash.cpp).
-// for_each_layout_field(f) calls f(std::type_identity<T>, name, offset) for
-// each at compile time, with the field's layout type and offset: what checks
-// a structure's fields without an object (civ3/engine/dataio.h's saved
-// ranges). A view lists its fields in one CIV3_FIELDS, in the layout's order.
+// Declare field accessors, runtime for_each_field (value hashing), and
+// compile-time for_each_layout_field (saved-range checks) in layout order.
 #define CIV3_FIELDS(...)                                                    \
 	CIV3_FOR_EACH(CIV3_FIELD, __VA_ARGS__)                                  \
 	template <class F> void for_each_field(F&& f) const {                  \
@@ -628,13 +544,90 @@ template <class A, class B> bool same_place(const A& a, const B& b) {
 	f(std::type_identity<decltype(Layout::name)>{}, std::string_view(#name), \
 	  static_cast<uint32_t>(offsetof(Layout, name)));
 
-// m(x) for each argument, for up to 256 of them.
-#define CIV3_FOR_EACH(m, ...) __VA_OPT__(CIV3_EXPAND(CIV3_FOR_EACH_1(m, __VA_ARGS__)))
-#define CIV3_FOR_EACH_1(m, x, ...) m(x) __VA_OPT__(CIV3_FOR_EACH_AGAIN CIV3_PARENS(m, __VA_ARGS__))
-#define CIV3_FOR_EACH_AGAIN() CIV3_FOR_EACH_1
-#define CIV3_PARENS ()
-#define CIV3_EXPAND(...) CIV3_EXPAND4(CIV3_EXPAND4(CIV3_EXPAND4(CIV3_EXPAND4(__VA_ARGS__))))
-#define CIV3_EXPAND4(...) CIV3_EXPAND3(CIV3_EXPAND3(CIV3_EXPAND3(CIV3_EXPAND3(__VA_ARGS__))))
-#define CIV3_EXPAND3(...) CIV3_EXPAND2(CIV3_EXPAND2(CIV3_EXPAND2(CIV3_EXPAND2(__VA_ARGS__))))
-#define CIV3_EXPAND2(...) CIV3_EXPAND1(CIV3_EXPAND1(CIV3_EXPAND1(CIV3_EXPAND1(__VA_ARGS__))))
-#define CIV3_EXPAND1(...) __VA_ARGS__
+// Dispatch by arity and apply m(x) in groups of 16. Recursive expansion with
+// forced rescans made GCC record over 1 GiB of macro locations in the game PCH.
+#define CIV3_FE_1(m, a) m(a)
+#define CIV3_FE_2(m, a, b) m(a) m(b)
+#define CIV3_FE_3(m, a, b, c) m(a) m(b) m(c)
+#define CIV3_FE_4(m, a, b, c, d) m(a) m(b) m(c) m(d)
+#define CIV3_FE_5(m, a, b, c, d, e) m(a) m(b) m(c) m(d) m(e)
+#define CIV3_FE_6(m, a, b, c, d, e, f) m(a) m(b) m(c) m(d) m(e) m(f)
+#define CIV3_FE_7(m, a, b, c, d, e, f, g) m(a) m(b) m(c) m(d) m(e) m(f) m(g)
+#define CIV3_FE_8(m, a, b, c, d, e, f, g, h) m(a) m(b) m(c) m(d) m(e) m(f) m(g) m(h)
+#define CIV3_FE_9(m, a, b, c, d, e, f, g, h, i) m(a) m(b) m(c) m(d) m(e) m(f) m(g) m(h) m(i)
+#define CIV3_FE_10(m, a, b, c, d, e, f, g, h, i, j) m(a) m(b) m(c) m(d) m(e) m(f) m(g) m(h) m(i) m(j)
+#define CIV3_FE_11(m, a, b, c, d, e, f, g, h, i, j, k) m(a) m(b) m(c) m(d) m(e) m(f) m(g) m(h) m(i) m(j) m(k)
+#define CIV3_FE_12(m, a, b, c, d, e, f, g, h, i, j, k, l) m(a) m(b) m(c) m(d) m(e) m(f) m(g) m(h) m(i) m(j) m(k) m(l)
+#define CIV3_FE_13(m, a, b, c, d, e, f, g, h, i, j, k, l, n) m(a) m(b) m(c) m(d) m(e) m(f) m(g) m(h) m(i) m(j) m(k) m(l) m(n)
+#define CIV3_FE_14(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o) m(a) m(b) m(c) m(d) m(e) m(f) m(g) m(h) m(i) m(j) m(k) m(l) m(n) m(o)
+#define CIV3_FE_15(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p) m(a) m(b) m(c) m(d) m(e) m(f) m(g) m(h) m(i) m(j) m(k) m(l) m(n) m(o) m(p)
+#define CIV3_FE_16(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q) m(a) m(b) m(c) m(d) m(e) m(f) m(g) m(h) m(i) m(j) m(k) m(l) m(n) m(o) m(p) m(q)
+
+#define CIV3_FE_PICK15(_1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, N, ...) N
+#define CIV3_FE_TAIL(m, ...) \
+	CIV3_FE_PICK15(__VA_ARGS__, CIV3_FE_15, CIV3_FE_14, CIV3_FE_13, CIV3_FE_12, CIV3_FE_11, CIV3_FE_10, CIV3_FE_9, \
+	               CIV3_FE_8, CIV3_FE_7, CIV3_FE_6, CIV3_FE_5, CIV3_FE_4, CIV3_FE_3, CIV3_FE_2, CIV3_FE_1)(m, __VA_ARGS__)
+
+#define CIV3_FE_B1(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q, ...) \
+	CIV3_FE_16(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q) __VA_OPT__(CIV3_FE_TAIL(m, __VA_ARGS__))
+#define CIV3_FE_B2(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q, ...) \
+	CIV3_FE_16(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q) CIV3_FE_B1(m, __VA_ARGS__)
+#define CIV3_FE_B3(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q, ...) \
+	CIV3_FE_16(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q) CIV3_FE_B2(m, __VA_ARGS__)
+#define CIV3_FE_B4(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q, ...) \
+	CIV3_FE_16(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q) CIV3_FE_B3(m, __VA_ARGS__)
+#define CIV3_FE_B5(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q, ...) \
+	CIV3_FE_16(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q) CIV3_FE_B4(m, __VA_ARGS__)
+#define CIV3_FE_B6(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q, ...) \
+	CIV3_FE_16(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q) CIV3_FE_B5(m, __VA_ARGS__)
+#define CIV3_FE_B7(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q, ...) \
+	CIV3_FE_16(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q) CIV3_FE_B6(m, __VA_ARGS__)
+#define CIV3_FE_B8(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q, ...) \
+	CIV3_FE_16(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q) CIV3_FE_B7(m, __VA_ARGS__)
+#define CIV3_FE_B9(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q, ...) \
+	CIV3_FE_16(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q) CIV3_FE_B8(m, __VA_ARGS__)
+#define CIV3_FE_B10(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q, ...) \
+	CIV3_FE_16(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q) CIV3_FE_B9(m, __VA_ARGS__)
+#define CIV3_FE_B11(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q, ...) \
+	CIV3_FE_16(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q) CIV3_FE_B10(m, __VA_ARGS__)
+#define CIV3_FE_B12(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q, ...) \
+	CIV3_FE_16(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q) CIV3_FE_B11(m, __VA_ARGS__)
+#define CIV3_FE_B13(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q, ...) \
+	CIV3_FE_16(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q) CIV3_FE_B12(m, __VA_ARGS__)
+#define CIV3_FE_B14(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q, ...) \
+	CIV3_FE_16(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q) CIV3_FE_B13(m, __VA_ARGS__)
+#define CIV3_FE_B15(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q, ...) \
+	CIV3_FE_16(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q) CIV3_FE_B14(m, __VA_ARGS__)
+#define CIV3_FE_B16(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q, ...) \
+	CIV3_FE_16(m, a, b, c, d, e, f, g, h, i, j, k, l, n, o, p, q) CIV3_FE_B15(m, __VA_ARGS__)
+
+#define CIV3_FE_REP16(x) x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x
+#define CIV3_FE_PICK271( \
+	_1,_2,_3,_4,_5,_6,_7,_8,_9,_10,_11,_12,_13,_14,_15,_16, \
+	_17,_18,_19,_20,_21,_22,_23,_24,_25,_26,_27,_28,_29,_30,_31,_32, \
+	_33,_34,_35,_36,_37,_38,_39,_40,_41,_42,_43,_44,_45,_46,_47,_48, \
+	_49,_50,_51,_52,_53,_54,_55,_56,_57,_58,_59,_60,_61,_62,_63,_64, \
+	_65,_66,_67,_68,_69,_70,_71,_72,_73,_74,_75,_76,_77,_78,_79,_80, \
+	_81,_82,_83,_84,_85,_86,_87,_88,_89,_90,_91,_92,_93,_94,_95,_96, \
+	_97,_98,_99,_100,_101,_102,_103,_104,_105,_106,_107,_108,_109,_110,_111,_112, \
+	_113,_114,_115,_116,_117,_118,_119,_120,_121,_122,_123,_124,_125,_126,_127,_128, \
+	_129,_130,_131,_132,_133,_134,_135,_136,_137,_138,_139,_140,_141,_142,_143,_144, \
+	_145,_146,_147,_148,_149,_150,_151,_152,_153,_154,_155,_156,_157,_158,_159,_160, \
+	_161,_162,_163,_164,_165,_166,_167,_168,_169,_170,_171,_172,_173,_174,_175,_176, \
+	_177,_178,_179,_180,_181,_182,_183,_184,_185,_186,_187,_188,_189,_190,_191,_192, \
+	_193,_194,_195,_196,_197,_198,_199,_200,_201,_202,_203,_204,_205,_206,_207,_208, \
+	_209,_210,_211,_212,_213,_214,_215,_216,_217,_218,_219,_220,_221,_222,_223,_224, \
+	_225,_226,_227,_228,_229,_230,_231,_232,_233,_234,_235,_236,_237,_238,_239,_240, \
+	_241,_242,_243,_244,_245,_246,_247,_248,_249,_250,_251,_252,_253,_254,_255,_256, \
+	_257,_258,_259,_260,_261,_262,_263,_264,_265,_266,_267,_268,_269,_270,_271, N, ...) N
+#define CIV3_FE_CALL(...) CIV3_FE_PICK271(__VA_ARGS__)
+#define CIV3_FOR_EACH(m, ...) \
+	__VA_OPT__(CIV3_FE_CALL(__VA_ARGS__, \
+	                        CIV3_FE_REP16(CIV3_FE_B16), CIV3_FE_REP16(CIV3_FE_B15), CIV3_FE_REP16(CIV3_FE_B14), \
+	                        CIV3_FE_REP16(CIV3_FE_B13), CIV3_FE_REP16(CIV3_FE_B12), CIV3_FE_REP16(CIV3_FE_B11), \
+	                        CIV3_FE_REP16(CIV3_FE_B10), CIV3_FE_REP16(CIV3_FE_B9), CIV3_FE_REP16(CIV3_FE_B8), \
+	                        CIV3_FE_REP16(CIV3_FE_B7), CIV3_FE_REP16(CIV3_FE_B6), CIV3_FE_REP16(CIV3_FE_B5), \
+	                        CIV3_FE_REP16(CIV3_FE_B4), CIV3_FE_REP16(CIV3_FE_B3), CIV3_FE_REP16(CIV3_FE_B2), \
+	                        CIV3_FE_REP16(CIV3_FE_B1), CIV3_FE_15, CIV3_FE_14, CIV3_FE_13, CIV3_FE_12, CIV3_FE_11, \
+	                        CIV3_FE_10, CIV3_FE_9, CIV3_FE_8, CIV3_FE_7, CIV3_FE_6, CIV3_FE_5, CIV3_FE_4, CIV3_FE_3, \
+	                        CIV3_FE_2, CIV3_FE_1)(m, __VA_ARGS__))

@@ -1,17 +1,16 @@
+#pragma once
+
+#include "civ3/guest/override.h"
+#include "civ3/guest/virtual.h"
+#include "civ3/engine/files.h"
+#include "civ3/guest/view.h"
+#include "civ3/guest/native.h"
+
 // The engine's FLC animations: the files, the object that holds one in
 // memory, and the player base class that decodes its frames into a sprite.
 // Units, leaderheads' backgrounds and other animated art are FLC files,
 // Autodesk's FLIC format with Civ3's fields in the header's reserved bytes:
 // the frames are in rows of `directions`, each `frames_per_direction` long.
-#pragma once
-
-#include "civ3/guest/override.h"
-#include "civ3/guest/virtual.h"
-
-#include "civ3/engine/files.h"
-#include "civ3/guest/view.h"
-#include "civ3/guest/virtual.h"
-
 namespace civ3 {
 
 // The file's header, 128 bytes, as Autodesk's FLC has it up to oframe2 and
@@ -135,16 +134,6 @@ struct SpriteLayout {
 	int32_t origin_y;                  // 0x24
 	uint32_t flags;                    // 0x28, sprite's creation flags
 };
-// Original SpriteLayout.jgl_sprite = 0x04.
-// Original SpriteLayout.trimmed_width = 0x10.
-// Original SpriteLayout.width = 0x18.
-// Original SpriteLayout.height = 0x1c.
-// Original SpriteLayout.path = 0x08.
-// Original SpriteLayout.palette = 0x0c.
-// Original SpriteLayout.origin_x = 0x20.
-// Original SpriteLayout.origin_y = 0x24.
-// Original SpriteLayout.flags = 0x28.
-// Original SpriteLayout size = 0x2c.
 struct Sprite : View<Sprite, SpriteLayout> {
 	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
 	using View::View;
@@ -238,13 +227,6 @@ struct FlcPlayerLayout {
 	int32_t frame;                     // 0x3c, the last frame decoded, in the direction's cycle
 	int32_t direction;                 // 0x40, -1 for none yet
 };
-// Original FlcPlayerLayout.flc = 0x04.
-// Original FlcPlayerLayout.sprite = 0x08.
-// Original FlcPlayerLayout.cache = 0x34.
-// Original FlcPlayerLayout.chunk = 0x38.
-// Original FlcPlayerLayout.frame = 0x3c.
-// Original FlcPlayerLayout.direction = 0x40.
-// Original FlcPlayerLayout size = 0x44.
 struct FlcPlayer : View<FlcPlayer, FlcPlayerLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, flc, cache, chunk, frame, direction)
@@ -278,9 +260,6 @@ struct PaletteLayout {
 	gaddr<JglPalette> jgl_palette;     // 0x04, or null
 	embed<PaletteEffect> effects[5];   // 0x08, palette animations
 };
-// Original PaletteLayout.jgl_palette = 0x04.
-// Original PaletteLayout.effects = 0x08.
-// Original PaletteLayout size = 0x58.
 struct Palette : View<Palette, PaletteLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, jgl_palette, effects)
@@ -318,18 +297,6 @@ struct FlcLayout {
 	uint32_t file_size;                // 0x7c
 	uint32_t pad0;                     // 0x80
 };
-// Original FlcLayout.data = 0x44.
-// Original FlcLayout.directions = 0x48.
-// Original FlcLayout.frames = 0x4c.
-// Original FlcLayout.load_flags = 0x50.
-// Original FlcLayout.file = 0x54.
-// Original FlcLayout.header = 0x58.
-// Original FlcLayout.owned_5c = 0x5c.
-// Original FlcLayout.owned_70 = 0x70.
-// Original FlcLayout.palette = 0x74.
-// Original FlcLayout.own_palette = 0x78.
-// Original FlcLayout.file_size = 0x7c.
-// Original FlcLayout size = 0x84.
 struct Flc : View<Flc, FlcLayout> {
 	using View::View;
 	CIV3_FIELDS(player, data, directions, frames, load_flags, file, header, owned_5c, owned_60, owned_64, owned_68,
@@ -387,14 +354,6 @@ struct PaletteListLayout {
 	gaddr<Palette> made;               // 0x1c, the palette the last add made
 	embed<ArenaVirtualBase> arena_base; // 0x20 in the complete list
 };
-// Original PaletteListLayout.vbtable = 0x04.
-// Original PaletteListLayout.head = 0x08.
-// Original PaletteListLayout.current = 0x0c.
-// Original PaletteListLayout.count = 0x10.
-// Original PaletteListLayout.last = 0x14.
-// Original PaletteListLayout.arena = 0x18.
-// Original PaletteListLayout.made = 0x1c.
-// Original PaletteListLayout size = 0x20.
 struct PaletteList : View<PaletteList, PaletteListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, vbtable, head, current, count, last, arena, made)
@@ -421,12 +380,6 @@ struct PaletteListNodeLayout {
 	vptr base_vtable;                  // 0x14, the virtual base
 	gaddr<Arena> base_arena;           // 0x18
 };
-// Original PaletteListNodeLayout.item = 0x08.
-// Original PaletteListNodeLayout.next = 0x0c.
-// Original PaletteListNodeLayout.prev = 0x10.
-// Original PaletteListNodeLayout.base_vtable = 0x14.
-// Original PaletteListNodeLayout.base_arena = 0x18.
-// Original PaletteListNodeLayout size = 0x1c.
 struct PaletteListNode : View<PaletteListNode, PaletteListNodeLayout> {
 	using View::View;
 	CIV3_FIELDS(vbtable, key, item, next, prev, base_vtable, base_arena)
@@ -439,3 +392,26 @@ CIV3_GLOBAL(the_palette_list, palette_list, PaletteList);
 CIV3_GLOBAL(flc_list_palette_ptr, flc_list_palette, gaddr<Palette>);
 
 } // namespace civ3
+
+namespace civ3::engine {
+
+uint32_t flc_delta_fli(civ3::Flc unused_self, FlcChunk unused_arg_0, civ3::FlcPlayer unused_arg_1, civ3::Sprite unused_arg_2);
+civ3::Flc flc_construct(civ3::Flc flc);
+void flc_close(civ3::Flc flc);
+void flc_destruct(civ3::FlcPlayer player);
+Sprite flc_next_frame(civ3::Flc flc, civ3::FlcPlayer player, civ3::Sprite target);
+uint32_t flc_black(civ3::Flc unused_self, FlcChunk unused_arg_0, civ3::FlcPlayer unused_arg_1, const civ3::Sprite target);
+
+FlcPlayer flc_delete(civ3::FlcPlayer self, uint32_t flags);
+uint32_t flc_index(civ3::Flc flc, uint32_t direction_count, uint32_t frame_count);
+uint32_t flc_open(civ3::Flc flc, gaddr<const char> source, uint32_t open_flags, Palette palette, uint32_t palette_mode);
+Sprite flc_decode_frame(civ3::Flc flc, uint32_t direction_index, uint32_t frame_index, civ3::FlcPlayer player, civ3::Sprite target);
+uint32_t flc_chunk(civ3::Flc flc, FlcChunk chunk, civ3::FlcPlayer player, civ3::Sprite target);
+uint32_t flc_color(civ3::Flc flc, FlcChunk chunk);
+uint32_t flc_delta_flc(civ3::Flc flc, FlcChunk chunk, civ3::FlcPlayer unused_arg_1, civ3::Sprite target);
+uint32_t flc_byte_run(civ3::Flc flc, FlcChunk chunk, civ3::FlcPlayer unused_arg_1, civ3::Sprite target);
+uint32_t flc_fli_copy(civ3::Flc unused_self, FlcChunk chunk, civ3::FlcPlayer unused_arg_1, civ3::Sprite target);
+
+uint32_t flc_load(civ3::Flc flc, uint32_t flags);
+
+} // namespace civ3::engine

@@ -1,6 +1,4 @@
-// The engine's INI file (civ3/engine/ini_file.cpp): a file of sections and
-// keys, such as a unit's animations, read through the engine's text reader
-// by a path of the file's folder and name.
+// INI file reader (sections and keys) backed by TextReader.
 #pragma once
 
 #include "civ3/engine/files.h"
@@ -21,12 +19,6 @@ struct IniFileLayout {
 	char section[0x40];                // 0x20c
 	embed<TextReader> reader;          // 0x24c
 };
-// Original IniFileLayout.folder = 0x004.
-// Original IniFileLayout.name = 0x008.
-// Original IniFileLayout.path = 0x00c.
-// Original IniFileLayout.section = 0x20c.
-// Original IniFileLayout.reader = 0x24c.
-// Original IniFileLayout size = 0x468.
 struct IniFile : View<IniFile, IniFileLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, folder, name, path, section, reader)
@@ -34,24 +26,16 @@ struct IniFile : View<IniFile, IniFileLayout> {
 
 namespace ini_file {
 
-// The file's path, in `path`, for a read of its section: the folder (where
-// it has none, a copy of the current directory's, the game's folder, made on
-// the heap) and the name. false where the file has no name or section, the
-// path as it was, and where the folder and the name are more than 0x1ff
-// bytes, the path the folder alone; a path of 0x1ff bytes and its NUL runs
-// one byte into the section, as the original's does.
+// Builds `path` from folder and name (defaulting folder to current directory); returns false if
+// name or section is missing. A 0x1ff-byte path + NUL overflows 1 byte into `section` as in the original.
 bool path(IniFile file);
 
-// The file's folder and name from a path (0x00427590): its name freed, then
-// the path's part after its last '\' the name and the part before it the
-// folder (the old folder freed), or without a '\' the whole path the name
-// and the folder kept; both copies on the heap. Nothing for a null path.
+// Splits `path` at its last '\' into heap-allocated folder and name (0x00427590).
 void set_path(IniFile file, gaddr<char> path);
 
-// Its destructor (0x00427a80): its vtable, its folder and name freed, then
-// its text reader's close and base destructor (the reader at 0x24c).
+// 0x00427a80
 void destruct(IniFile file);
-// Its deleting destructor (0x004279e0, its vtable's slot 0).
+// 0x004279e0
 IniFile scalar_deleting_destructor(IniFile file, uint32_t flags);
 
 IniFile construct(IniFile, gaddr<char> path);

@@ -106,7 +106,6 @@ struct DequeIteratorLayout {
 	MessageBlock next;                 // 0x08
 	gaddr<MessageBlock> node;          // 0x0c
 };
-// Original DequeIteratorLayout size = 0x10.
 struct DequeIterator : View<DequeIterator, DequeIteratorLayout> {
 	using View::View;
 	CIV3_FIELDS(first, last, next, node)
@@ -139,11 +138,6 @@ struct MessageDequeLayout {
 	uint32_t map_size;                 // 0x28
 	uint32_t size;                     // 0x2c, globals::mp_received_count
 };
-// Original MessageDequeLayout.begin = 0x04.
-// Original MessageDequeLayout.end = 0x14.
-// Original MessageDequeLayout.map = 0x24.
-// Original MessageDequeLayout.size = 0x2c.
-// Original MessageDequeLayout size = 0x30.
 struct MessageDeque : View<MessageDeque, MessageDequeLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, begin, end, map, map_size, size)
@@ -195,10 +189,6 @@ struct HostEntryLayout {
 	uint32_t address;                  // 0x50
 	embed<SessionDescription> description; // 0x54
 };
-// Original HostEntryLayout.reply = 0x48.
-// Original HostEntryLayout.address = 0x50.
-// Original HostEntryLayout.description = 0x54.
-// Original HostEntryLayout size = 0x9c.
 struct HostEntry : View<HostEntry, HostEntryLayout> {
 	using View::View;
 	CIV3_FIELDS(found_at, round_trip, name, reply, reply_size, address, description)
@@ -212,7 +202,6 @@ struct HostNodeLayout {
 	gaddr<HostNode> prev;              // 0x04
 	gaddr<HostEntry> entry;            // 0x08
 };
-// Original HostNodeLayout size = 0x0c.
 struct HostNode : View<HostNode, HostNodeLayout> {
 	using View::View;
 	CIV3_FIELDS(next, prev, entry)
@@ -225,7 +214,6 @@ struct HostListLayout {
 	gaddr<HostNode> head;              // 0x04, the list's sentinel
 	uint32_t size;                     // 0x08
 };
-// Original HostListLayout size = 0x0c.
 struct HostList : View<HostList, HostListLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, head, size)

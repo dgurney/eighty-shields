@@ -7,8 +7,8 @@ FreeType and written straight into the DIB.
 
 | File | Contents |
 |---|---|
-| `platform/src/graphics.cpp` | `ChoosePixelFormat`, `SetPixelFormat`, WGL contexts, GL state and transform |
-| `platform/src/gl_raster.h`, `gl_raster.cpp` | View-volume clipping, coverage of a smooth (optionally stippled) line through FreeType's antialiasing rasteriser, blending and dithering into RGB555 |
+| `platform/src/video/graphics.cpp` | `ChoosePixelFormat`, `SetPixelFormat`, WGL contexts, GL state and transform |
+| `platform/src/video/gl_raster.h`, `gl_raster.cpp` | View-volume clipping, coverage of a smooth (optionally stippled) line through FreeType's antialiasing rasteriser, blending and dithering into RGB555 |
 | `hle/test/gl_raster_test.cpp` | Unit test of `gl_raster.cpp` (`ctest --test-dir build`) |
 
 ## What the game does

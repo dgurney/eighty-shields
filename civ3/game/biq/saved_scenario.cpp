@@ -28,7 +28,7 @@
 // to the empty logger (0x005f9920), which is not called.
 
 #include "civ3/engine/saved_fields.h"
-#include "civ3/engine/native/dataio.h"
+#include "civ3/engine/dataio.h"
 #include "civ3/game/scenario_load.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/game/biq/scenario_file.h"

@@ -28,10 +28,6 @@ struct CitizenArtLayout {
 	embed<Sprite> sprites[0x208];
 };
 // Original CitizenArtLayout.description_templates = 4.
-// Original CitizenArtLayout.unhappiness_reasons = 0x518.
-// Original CitizenArtLayout.heads_file = 0xe3c.
-// Original CitizenArtLayout.texts_file = 0xf40.
-// Original CitizenArtLayout.sprites = 0x1044.
 struct CitizenArt : View<CitizenArt, CitizenArtLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, description_templates, unhappiness_reasons, heads_file, texts_file, sprites)

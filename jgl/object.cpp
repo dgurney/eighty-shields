@@ -1,5 +1,4 @@
-// The base of jgl.dll's objects and the list that tracks them
-// (jgl/include/jgl/object.h).
+// Base jgl.dll object and doubly-linked object tracking ring.
 
 #include "jgl/crt.h"
 #include "jgl/object.h"

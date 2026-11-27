@@ -1,3 +1,15 @@
+#pragma once
+
+#include "civ3/guest/virtual.h"
+#include "civ3/engine/dataio.h"
+#include "civ3/engine/flc.h"
+#include "civ3/engine/pcx.h"
+#include "civ3/ui/controls.h"
+#include "civ3/ui/scroll_bar.h"
+#include "civ3/guest/override.h"
+#include "civ3/guest/native.h"
+#include "civ3/guest/view.h"
+
 // The game's records of its players' best games
 // (civ3/game/hall_of_fame.cpp): the campaigns' record, .\CampaignRecord.hof,
 // the best win of each of Conquests!' nine campaigns, which the Campaigns
@@ -9,19 +21,6 @@
 // file is the mapped file of its records, written whole each time, made at
 // 1.1 times their size. Its entries are a std::vector of 0x348-byte
 // objects, ten or more of them, the first `count` in use.
-#pragma once
-
-#include "civ3/guest/virtual.h"
-
-#include "civ3/engine/dataio.h"
-#include "civ3/engine/flc.h"
-#include "civ3/engine/pcx.h"
-#include "civ3/ui/controls.h"
-#include "civ3/ui/scroll_bar.h"
-#include "civ3/guest/override.h"
-#include "civ3/guest/native.h"
-#include "civ3/guest/view.h"
-
 namespace civ3 {
 
 // A campaign's entry, a DataIO of three blocks, "GMRC" each: +0x1c, +0x20 to
@@ -41,18 +40,6 @@ struct CampaignEntryLayout {
 	char civilization_name[0x104];     // 0x140, its noun
 	char difficulty_name[0x104];       // 0x244
 };
-// Original CampaignEntryLayout.version = 0x01c.
-// Original CampaignEntryLayout.name = 0x020.
-// Original CampaignEntryLayout.campaign = 0x124.
-// Original CampaignEntryLayout.score = 0x128.
-// Original CampaignEntryLayout.unknown_12c = 0x12c.
-// Original CampaignEntryLayout.civilization = 0x130.
-// Original CampaignEntryLayout.difficulty = 0x134.
-// Original CampaignEntryLayout.victory = 0x138.
-// Original CampaignEntryLayout.race = 0x13c.
-// Original CampaignEntryLayout.civilization_name = 0x140.
-// Original CampaignEntryLayout.difficulty_name = 0x244.
-// Original CampaignEntryLayout size = 0x348.
 struct CampaignEntry : View<CampaignEntry, CampaignEntryLayout> {
 	using View::View;
 	CIV3_FIELDS(io, version, name, campaign, score, unknown_12c, civilization, difficulty, victory, race,
@@ -83,10 +70,6 @@ struct CampaignEntriesLayout {
 	gaddr<CampaignEntry> last;         // 0x08
 	gaddr<CampaignEntry> end;          // 0x0c
 };
-// Original CampaignEntriesLayout.first = 0x04.
-// Original CampaignEntriesLayout.last = 0x08.
-// Original CampaignEntriesLayout.end = 0x0c.
-// Original CampaignEntriesLayout size = 0x10.
 struct CampaignEntries : View<CampaignEntries, CampaignEntriesLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, first, last, end)
@@ -103,10 +86,6 @@ struct CampaignRecordLayout {
 	int32_t count;                     // 0x20, the entries in use
 	embed<CampaignEntries> entries;    // 0x24
 };
-// Original CampaignRecordLayout.unknown_1c = 0x1c.
-// Original CampaignRecordLayout.count = 0x20.
-// Original CampaignRecordLayout.entries = 0x24.
-// Original CampaignRecordLayout size = 0x34.
 struct CampaignRecord : View<CampaignRecord, CampaignRecordLayout> {
 	using View::View;
 	CIV3_FIELDS(io, unknown_1c, count, entries)
@@ -147,14 +126,6 @@ struct CampaignScreenLayout {
 	int32_t result;                    // 0x1aa4, the show's: 1 where Next closed it
 	char next_path[0x104];             // 0x1aa8, campaign_path: the next campaign's file, which Next plays
 };
-// Original CampaignScreenLayout.background = 0x0574.
-// Original CampaignScreenLayout.exit_button = 0x05a0.
-// Original CampaignScreenLayout.hall_of_fame_button = 0x0c74.
-// Original CampaignScreenLayout.next_images = 0x1348.
-// Original CampaignScreenLayout.next_button = 0x13cc.
-// Original CampaignScreenLayout.show_next = 0x1aa0.
-// Original CampaignScreenLayout.result = 0x1aa4.
-// Original CampaignScreenLayout.next_path = 0x1aa8.
 struct CampaignScreen : View<CampaignScreen, CampaignScreenLayout> {
 	using View::View;
 	CIV3_FIELDS(form, background, exit_button, hall_of_fame_button, next_images, next_button,
@@ -178,14 +149,6 @@ struct HighScoreLayout {
 	int32_t won;                       // 0x114, 1 for a win of the player's
 	gaddr<struct HighScore> next;      // 0x118, the next HighScore, or 0
 };
-// Original HighScoreLayout.name = 0x004.
-// Original HighScoreLayout.race = 0x104.
-// Original HighScoreLayout.score = 0x108.
-// Original HighScoreLayout.difficulty = 0x10c.
-// Original HighScoreLayout.victory = 0x110.
-// Original HighScoreLayout.won = 0x114.
-// Original HighScoreLayout.next = 0x118.
-// Original HighScoreLayout size = 0x11c.
 struct HighScore : View<HighScore, HighScoreLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, name, race, score, difficulty, victory, won, next)
@@ -200,9 +163,6 @@ struct HighScoreListLayout {
 	gaddr<HighScore> first;            // 0x4
 	gaddr<HighScore> cursor;           // 0x8
 };
-// Original HighScoreListLayout.first = 0x4.
-// Original HighScoreListLayout.cursor = 0x8.
-// Original HighScoreListLayout size = 0xc.
 struct HighScoreList : View<HighScoreList, HighScoreListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, first, cursor)
@@ -276,26 +236,6 @@ struct HallOfFameLayout {
 	uint8_t cleared;                   // 0x3bc1, 1 once the check box unchecked them all
 	uint8_t pad1[2];
 };
-// Original HallOfFameLayout.labels = 0x0574.
-// Original HallOfFameLayout.background = 0x1dd4.
-// Original HallOfFameLayout.unused_1e00 = 0x1e00.
-// Original HallOfFameLayout.button = 0x1e58.
-// Original HallOfFameLayout.scores = 0x252c.
-// Original HallOfFameLayout.shown = 0x2538.
-// Original HallOfFameLayout.scroll_bar = 0x2544.
-// Original HallOfFameLayout.civilizations = 0x3904.
-// Original HallOfFameLayout.heads = 0x3b04.
-// Original HallOfFameLayout.check_box = 0x3b54.
-// Original HallOfFameLayout.close_box = 0x3b74.
-// Original HallOfFameLayout.checked_at = 0x3b8c.
-// Original HallOfFameLayout.hovered = 0x3b90.
-// Original HallOfFameLayout.last_hovered = 0x3b94.
-// Original HallOfFameLayout.reversed = 0x3b98.
-// Original HallOfFameLayout.column = 0x3b9c.
-// Original HallOfFameLayout.shown_civilizations = 0x3ba0.
-// Original HallOfFameLayout.all_checked = 0x3bc0.
-// Original HallOfFameLayout.cleared = 0x3bc1.
-// Original HallOfFameLayout size = 0x3bc4.
 struct HallOfFame : View<HallOfFame, HallOfFameLayout> {
 	using View::View;
 	CIV3_FIELDS(form, labels, background, unused_1e00, unused_1e2c, button, scores, shown, scroll_bar, civilizations,
@@ -450,3 +390,9 @@ gaddr<char> spell_out_umlauts(gaddr<char> to, gaddr<const char> from);
 
 } // namespace civ3
 
+namespace civ3::game {
+
+CampaignEntry campaign_entry_delete(CampaignEntry entry, uint32_t flags);
+uint32_t campaign_entry_read(civ3::CampaignEntry e, gaddr<uint8_t> bytes);
+
+} // namespace civ3::game

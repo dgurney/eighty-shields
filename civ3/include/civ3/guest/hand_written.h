@@ -22,10 +22,8 @@ inline auto& function_identities() {
 	return ids;
 }
 
-// MSVC 6's _ftol: truncate a double toward zero to 64 bits (returning
-// 0x8000000000000000, the x87 integer indefinite, for NaN and values outside
-// [-2^63, 2^63)) and return the low 32 bits. Plain C++ casts are undefined
-// for those values and diverge between x86-64 and ARM64.
+// MSVC 6 _ftol: truncate double toward zero to 64 bits and return low 32 bits
+// (0 for NaN or out-of-range, matching x87 integer indefinite across x86-64/ARM64).
 inline int32_t ftol(double v) {
 	const double r = std::trunc(v);
 	constexpr double lo = static_cast<double>(std::numeric_limits<int64_t>::min());

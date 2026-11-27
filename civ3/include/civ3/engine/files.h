@@ -1,16 +1,15 @@
-// How the engine finds and reads its files: the reader of the `#KEY`
-// sections of the text files, through the C runtime's stream, and the file
-// mapped into memory whole.
 #pragma once
 
 #include "civ3/guest/virtual.h"
-
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/arena.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 
+// How the engine finds and reads its files: the reader of the `#KEY`
+// sections of the text files, through the C runtime's stream, and the file
+// mapped into memory whole.
 namespace civ3 {
 
 // The text reader, 0x21c bytes: a text file open on a stream, read a line at a
@@ -25,13 +24,6 @@ struct TextReaderLayout {
 	gaddr<char> line;                  // 0x214, the line read, of the size init gave
 	gaddr<char> field;                 // 0x218, the field reader's copy of a field, as large
 };
-// Original TextReaderLayout.name = 0x004.
-// Original TextReaderLayout.path = 0x108.
-// Original TextReaderLayout.next = 0x20c.
-// Original TextReaderLayout.stream = 0x210.
-// Original TextReaderLayout.line = 0x214.
-// Original TextReaderLayout.field = 0x218.
-// Original TextReaderLayout size = 0x21c.
 struct TextReader : View<TextReader, TextReaderLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, name, path, next, stream, line, field)
@@ -52,10 +44,6 @@ struct TextIndexLayout {
 	int32_t count;                     // 0x108, the keys
 	embed<Arena> arena;                // 0x10c, its buffer at 0x114
 };
-// Original TextIndexLayout.name = 0x004.
-// Original TextIndexLayout.count = 0x108.
-// Original TextIndexLayout.arena = 0x10c.
-// Original TextIndexLayout size = 0x124.
 struct TextIndex : View<TextIndex, TextIndexLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, name, count, arena)
@@ -73,8 +61,6 @@ struct StringPoolLayout {
 	uint32_t filled;                   // 0x18, 1 once reset has given it a buffer
 };
 // Original StringPoolLayout.arena = 0.
-// Original StringPoolLayout.filled = 0x18.
-// Original StringPoolLayout size = 0x1c.
 struct StringPool : View<StringPool, StringPoolLayout> {
 	using View::View;
 	CIV3_FIELDS(arena, filled)
@@ -104,13 +90,8 @@ struct MappedFile : View<MappedFile, MappedFileLayout> {
 	static constexpr uint32_t size = sizeof(MappedFileLayout);
 };
 
-// The mapped file's methods (civ3/engine/files.cpp), on the platform's files
-// and views (platform/file.h), which have no file mapping of their own: the
-// mapping field holds the view too, which nothing reads. open maps the file that the search path finds (or
-// `path`) whole, read-only; create makes the file, `size` bytes of zeros,
-// whose view close writes back. Each returns the view, or null with nothing
-// open. Close and the destructor return nothing: the originals' eax (1 or 0
-// for a file closed, and -1 without one) is read by none of their callers.
+// MappedFile methods backed by platform::file: open maps read-only, create allocates a
+// zero-filled writable view flushed on close.
 namespace engine {
 MappedFile mapped_file_construct(MappedFile file);
 void mapped_file_destruct(MappedFile file);
@@ -122,3 +103,21 @@ void mapped_file_close(MappedFile file);
 
 } // namespace civ3
 
+namespace civ3::engine {
+
+civ3::TextReader text_reader_construct(civ3::TextReader reader);
+gaddr<char> text_reader_read_line(civ3::TextReader reader);
+void search_path_set_folder(gaddr<const char> folder);
+gaddr<char> search_path_find(gaddr<const char> name);
+gaddr<CrtFile> search_path_fopen(gaddr<const char> name, gaddr<const char> mode);
+bool text_reader_open(TextReader reader, gaddr<const char> name, gaddr<const char> key);
+bool text_open(gaddr<const char> name, gaddr<const char> key);
+gaddr<char> text_read_line();
+int32_t text_close();
+gaddr<char> string_strip_newline(gaddr<char> text);
+gaddr<char> string_trim_start(gaddr<char> text);
+uint32_t string_trim_end(gaddr<char> text);
+gaddr<char> string_trim(gaddr<char> text);
+int32_t text_reader_close(civ3::TextReader reader);
+
+} // namespace civ3::engine

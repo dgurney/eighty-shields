@@ -32,25 +32,6 @@ struct WindowSystemStateLayout {
 	uint8_t pad3[4];
 	gaddr<Window> fallback_input;
 };
-// Original WindowSystemStateLayout.tooltip_background = 0x10.
-// Original WindowSystemStateLayout.moved_over = 0x28.
-// Original WindowSystemStateLayout.left_press_callback = 0x3c.
-// Original WindowSystemStateLayout.right_press_callback = 0x40.
-// Original WindowSystemStateLayout.pointer_in_frame = 0x50.
-// Original WindowSystemStateLayout.handling = 0x64.
-// Original WindowSystemStateLayout.input_holder = 0x68.
-// Original WindowSystemStateLayout.secondary_input_holder = 0x6c.
-// Original WindowSystemStateLayout.keyboard_focus = 0x70.
-// Original WindowSystemStateLayout.current_input_target = 0x74.
-// Original WindowSystemStateLayout.hovered_window = 0x78.
-// Original WindowSystemStateLayout.secondary_hovered_window = 0x7c.
-// Original WindowSystemStateLayout.left_pressed = 0x80.
-// Original WindowSystemStateLayout.presenting = 0x84.
-// Original WindowSystemStateLayout.modal_other = 0x88.
-// Original WindowSystemStateLayout.modal_window = 0x8c.
-// Original WindowSystemStateLayout.modal_count = 0x90.
-// Original WindowSystemStateLayout.fallback_input = 0x98.
-// Original WindowSystemStateLayout size = 0x9c.
 struct WindowSystemState : View<WindowSystemState, WindowSystemStateLayout> {
 	using View::View;
 	CIV3_FIELDS(tooltip_font, tooltip_background, moved_over, after_key, key_hook, left_press_callback, right_press_callback, ok_click, cancel_click, button_hover, pointer_in_frame, drag_hit, drag_window, drag_x, drag_y, handling, input_holder,

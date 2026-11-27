@@ -14,7 +14,6 @@
 #include "civ3/game/map_generation.h"
 #include "civ3/game/map_placement.h"
 #include "civ3/game/map_queries.h"
-#include "civ3/game/native/city_governor_settings.h"
 #include "civ3/game/new_game.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"

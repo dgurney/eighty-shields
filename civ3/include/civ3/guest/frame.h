@@ -8,8 +8,7 @@
 
 namespace civ3 {
 
-// A scalar local of the frame: its value, as a Field, and its address to
-// pass on, as the original passes &local.
+// Scalar stack local whose address can be passed to game functions.
 template <class T> struct Local : Field<T> {
 	using Field<T>::Field;
 	using Field<T>::operator=;

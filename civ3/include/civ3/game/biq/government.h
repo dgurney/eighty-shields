@@ -1,17 +1,16 @@
-// A scenario's GOVT record, a government: a class with a vtable, laid out
-// flat, whose fields from 0x08 on are the BIQ record's, not all in the
-// file's order (the reader reads xenophobic and force_resettlement last, and
-// relation_count before the relations), with the relations in an array of
-// their own. Its functions are in civ3/game/biq/government.cpp.
 #pragma once
 
 #include "civ3/guest/virtual.h"
-
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 
+// A scenario's GOVT record, a government: a class with a vtable, laid out
+// flat, whose fields from 0x08 on are the BIQ record's, not all in the
+// file's order (the reader reads xenophobic and force_resettlement last, and
+// relation_count before the relations), with the relations in an array of
+// their own. Its functions are in civ3/game/biq/government.cpp.
 namespace civ3::biq {
 
 // What a government's record says of each government, by its index.
@@ -66,41 +65,6 @@ struct GovernmentLayout {
 	int32_t unit_cost;                 // 0x1e0
 	int32_t war_weariness;             // 0x1e4
 };
-// Original GovernmentLayout.relations_borrowed = 0x004.
-// Original GovernmentLayout.unread = 0x008.
-// Original GovernmentLayout.is_default = 0x00c.
-// Original GovernmentLayout.is_transition = 0x010.
-// Original GovernmentLayout.requires_maintenance = 0x014.
-// Original GovernmentLayout.unknown_18 = 0x018.
-// Original GovernmentLayout.tile_penalty = 0x01c.
-// Original GovernmentLayout.trade_bonus = 0x020.
-// Original GovernmentLayout.xenophobic = 0x024.
-// Original GovernmentLayout.force_resettlement = 0x028.
-// Original GovernmentLayout.name = 0x02c.
-// Original GovernmentLayout.civilopedia = 0x06c.
-// Original GovernmentLayout.ruler_titles = 0x08c.
-// Original GovernmentLayout.corruption = 0x18c.
-// Original GovernmentLayout.immune_to = 0x190.
-// Original GovernmentLayout.diplomat_level = 0x194.
-// Original GovernmentLayout.spy_level = 0x198.
-// Original GovernmentLayout.relations = 0x19c.
-// Original GovernmentLayout.hurrying = 0x1a0.
-// Original GovernmentLayout.assimilation = 0x1a4.
-// Original GovernmentLayout.draft_limit = 0x1a8.
-// Original GovernmentLayout.military_police_limit = 0x1ac.
-// Original GovernmentLayout.relation_count = 0x1b0.
-// Original GovernmentLayout.ruler_title_pairs = 0x1b4.
-// Original GovernmentLayout.required_tech = 0x1b8.
-// Original GovernmentLayout.rate_cap = 0x1bc.
-// Original GovernmentLayout.worker_rate = 0x1c0.
-// Original GovernmentLayout.unknown_1c4 = 0x1c4.
-// Original GovernmentLayout.free_units = 0x1d0.
-// Original GovernmentLayout.free_units_per_town = 0x1d4.
-// Original GovernmentLayout.free_units_per_city = 0x1d8.
-// Original GovernmentLayout.free_units_per_metropolis = 0x1dc.
-// Original GovernmentLayout.unit_cost = 0x1e0.
-// Original GovernmentLayout.war_weariness = 0x1e4.
-// Original GovernmentLayout size = 0x1e8.
 struct Government : View<Government, GovernmentLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("GOVT");
@@ -141,3 +105,13 @@ gaddr<char> leader_title(gaddr<const void> unread, int32_t gov, int32_t gender);
 
 } // namespace civ3::biq
 
+namespace civ3::game {
+
+civ3::biq::Government biq_government_construct(civ3::biq::Government g);
+uint32_t biq_government_destruct(civ3::biq::Government g);
+
+gaddr<void> biq_government_delete(civ3::biq::Government g, uint32_t flags);
+
+uint32_t biq_government_set_relations(civ3::biq::Government g, uint32_t count, uint32_t allocate_flag);
+
+} // namespace civ3::game

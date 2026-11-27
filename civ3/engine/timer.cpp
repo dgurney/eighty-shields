@@ -1,6 +1,6 @@
 // The engine's callback and window-message timers.
-#include "civ3/engine/native/timer.h"
-#include "civ3/engine/native/message_pump.h"
+#include "civ3/engine/timer.h"
+#include "civ3/engine/window.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/crt/runtime.h"
 #include "platform/timer.h"

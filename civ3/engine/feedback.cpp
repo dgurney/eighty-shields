@@ -1,5 +1,5 @@
 // The optional force-feedback wrappers.
-#include "civ3/engine/native/feedback.h"
+#include "civ3/engine/startup.h"
 #include "civ3/guest/override.h"
 #include "platform/feedback.h"
 

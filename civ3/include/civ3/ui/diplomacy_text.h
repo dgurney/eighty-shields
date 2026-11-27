@@ -2,10 +2,9 @@
 // (temp_str), the surface's styles and the two parties.
 #pragma once
 
-#include "civ3/ui/native/ui_styles.h"
-#include "civ3/engine/native/drawing.h"
-#include "civ3/engine/native/text_alignment.h"
-#include "civ3/engine/native/text_fields.h"
+#include "civ3/ui/ui_styles.h"
+#include "civ3/engine/drawing.h"
+#include "civ3/engine/text.h"
 #include "civ3/engine/files.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/net/multiplayer.h"

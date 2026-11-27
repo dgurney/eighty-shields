@@ -1,7 +1,4 @@
-// jgl.dll's surfaces (vtable 0x10068238), as the sprites' draws use them:
-// through the slots of their vtable, the pixel format that slot 0xe4 points
-// to, and the RECTs that slots 0xcc and 0xd4 point to. The exe calls the same
-// slots (civ3/include/civ3/engine/pcx.h's jgl_surface).
+// jgl.dll surface object (vtable 0x10068238, 0x4d4 bytes).
 #pragma once
 
 #include "platform/surface.h"
@@ -35,16 +32,8 @@ struct Rect : civ3::View<Rect, RectLayout> {
 	CIV3_FIELDS(left, top, right, bottom)
 };
 
-// A surface's pixel format (its +0x24). Every surface is RGB555: only the
-// constructor (0x10001618, after xor eax,eax) and create (0x1000198c, of ebx
-// cleared at 0x10001889) write `rgb565`; the only pointer jgl hands out into
-// the format is slot 0xe4's (lea eax,[ecx+0x24] at 0x100026e0), and its 123
-// callers in jgl.dll and every hand-written caller in civ3/ and jgl/ only
-// read through it. graphsy's IsRGB565 (slot 0xb4, 0x1003bf10) is `xor
-// eax,eax; ret`. So the hand-written code leaves out what the originals do
-// for RGB565 and for a format that is neither, and the RGB565 translucent
-// kernels (0x100242d0 to 0x10032500) are not compiled
-// (tools/tester/data/jgl-areas.toml).
+// Surface pixel format (+0x24). jgl.dll always constructs RGB555 surfaces
+// (IsRGB565 at 0x1003bf10 returns 0), so RGB565 paths are omitted.
 struct SurfaceFormatLayout {
 	static constexpr bool partial = true;
 
@@ -92,9 +81,7 @@ struct BitmapInfoHeader : civ3::View<BitmapInfoHeader, BitmapInfoHeaderLayout> {
 	            colours_used, colours_important)
 };
 
-// A surface (0x4d4 bytes, made by graphsy slot 0x7c, 0x1003bff0, and its
-// constructor 0x100015f0; its pixels a DIB section that slot 0x04,
-// 0x10001800, makes). Its base is every jgl object's (jgl/include/jgl/object.h).
+// Surface (0x4d4 bytes, ctor 0x100015f0; DIB section allocated by slot 0x04, 0x10001800).
 struct SurfaceLayout {
 	civ3::vptr vtable;
 	uint32_t unknown_04;
@@ -118,8 +105,7 @@ struct SurfaceLayout {
 	uint8_t unknown_64[0x10];
 	uint8_t unknown_74; // the constructor clears it; nothing of the surface's own code reads it
 	uint8_t unknown_75[3];
-	// The serial number of the palette that the DIB section's colours were
-	// last set from (slot 0xec), or none (jgl/surface.cpp's construct).
+	// Serial of the palette last applied to the DIB color table (slot 0xec).
 	uint32_t colours_serial;
 	civ3::gaddr<Palette> palette; // its Palette, or null
 	// Its owner, which graphsy slot 0x7c (0x1003bff0) is given: the exe's
@@ -143,32 +129,6 @@ struct SurfaceLayout {
 	// draws the surface with it as its sprite's key.
 	uint32_t clear_colour;
 };
-// Original SurfaceLayout.lock = 0xc.
-// Original SurfaceLayout.bits = 0x24.
-// Original SurfaceLayout.rgb565 = 0x28.
-// Original SurfaceLayout.red_shift = 0x2c.
-// Original SurfaceLayout.blue_mask = 0x36.
-// Original SurfaceLayout.width = 0x38.
-// Original SurfaceLayout.height = 0x3c.
-// Original SurfaceLayout.pitch = 0x40.
-// Original SurfaceLayout.clip = 0x44.
-// Original SurfaceLayout.bounds = 0x54.
-// Original SurfaceLayout.unknown_74 = 0x74.
-// Original SurfaceLayout.palette = 0x7c.
-// Original SurfaceLayout.holder = 0x80.
-// Original SurfaceLayout.info = 0x84.
-// Original SurfaceLayout.colours = 0xac.
-// Original SurfaceLayout.clip_region = 0x4ac.
-// Original SurfaceLayout.old_bitmap = 0x4b0.
-// Original SurfaceLayout.bitmap = 0x4b4.
-// Original SurfaceLayout.dc_held = 0x4b8.
-// Original SurfaceLayout.dc = 0x4bc.
-// Original SurfaceLayout.pixels = 0x4c0.
-// Original SurfaceLayout.dc_holds = 0x4c4.
-// Original SurfaceLayout.locks = 0x4c8.
-// Original SurfaceLayout.locked = 0x4cc.
-// Original SurfaceLayout.clear_colour = 0x4d0.
-// Original SurfaceLayout size = 0x4d4.
 struct Surface : civ3::View<Surface, SurfaceLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, unknown_04, unknown_08, lock, bits, rgb565, red_shift, green_shift, blue_shift, red_mask,
@@ -200,70 +160,42 @@ struct Surface : civ3::View<Surface, SurfaceLayout> {
 	CIV3_VIRTUAL(set_palette, 0xec, uint32_t(Palette))
 };
 
-// The surface's lifecycle and the slots that work through its DC, on the
-// HLE's GDI (jgl/surface.cpp): the exe's StretchBlt and OpenGL code use the
-// same DCs.
+// Surface lifecycle and DC-backed operations (shared with engine blits and OpenGL).
 namespace surface {
 
-// The constructor (0x100015f0), of the block of 0x4d4 bytes that graphsy slot
-// 0x7c makes for `holder`: no pixels, DC or palette yet, an 8-bit
-// BITMAPINFO of 256 colours, and added to the list of objects.
+// Constructor (0x100015f0), destructor (0x10001710), scalar deleting dtor (0x100015d0).
 Surface construct(Surface self, EngineSurface holder);
-// The destructor (0x10001710): its holder's pointer to it cleared, its DC,
-// DIB section and clip region deleted, and out of the list of objects; and
-// the scalar deleting destructor (0x100015d0, slot 0x00).
 void destruct(Surface self);
 Surface scalar_deleting_destructor(Surface self, uint32_t flags);
 
-// Slot 0x04: a DIB section of `width` by `height` with rows top down, of
-// `bits` bits a pixel (0 for the display's, or 8 where it has none), in a
-// memory DC; `flags` is not read. 0, or 3 for a size below 0, 1 where no DC
-// is made, 0x17 for bits of no pitch (the DIB section kept). A surface of
-// that size and bits already (or any, for 0) is kept as it is. Where no DIB
-// section is made, it says so in a message box and ends the program.
+// Slot 0x04: allocate top-down DIB section in a memory DC (terminates on failure).
 uint32_t create(Surface self, int32_t width, int32_t height, int32_t bits, uint32_t flags);
-// Slot 0x08: its DC (with its first bitmap selected back), DIB section and
-// clip region deleted. Returns DeleteObject's result for the clip region,
-// or 0 without one.
+// Slot 0x08: delete DC, DIB section, and clip region.
 uint32_t destroy(Surface self);
 
-// Slots 0x28 and 0x2c: its DC, held once more, and `count` holds undone,
-// which returns the holds left (none once they are 0 or fewer).
+// Slots 0x28 and 0x2c: increment/decrement DC hold count.
 uint32_t hold_dc(Surface self);
 int32_t release_dc(Surface self, int32_t count);
 
-// Slot 0x34: the clip, `rect` within its bounds, and the DC's clip region to
-// it (none for the whole surface). 0, 3 without a rect, 1 where it misses the
-// bounds or no region is made.
+// Slot 0x34: intersect `rect` with bounds and update the DC clip region.
 uint32_t set_clip(Surface self, Rect rect);
 
-// Slot 0x38, for an 8-bit surface: the rectangle of `width` by `height` at
-// (x, y) of it drawn onto `onto` at (to_x, to_y), clipped to both, behind
-// onto's own pixels: only where onto has the key colour, palette index `key`
-// (a 16-bit surface's pixel of it in the surface's palette). 0, or 0x17 for
-// surfaces of other bits, 3 without `onto` or its pixels, 0x10 without a
-// palette, 1 for an unknown 16-bit format.
+// Slot 0x38: draw 8-bit surface onto `onto` only where `onto` matches `key`.
 uint32_t draw_behind(Surface self, Surface onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y, int32_t width, int32_t height, uint32_t key);
-// Its draws onto a 16-bit surface (0x10006a90) and an 8-bit one (0x10007340).
 uint32_t draw_behind_8_to_16(Surface self, Surface onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y, int32_t width, int32_t height, uint32_t key);
 uint32_t draw_behind_8_to_8(Surface self, Surface onto, int32_t x, int32_t y, int32_t to_x, int32_t to_y, int32_t width, int32_t height, uint32_t key);
 
-// Slot 0x40: its rectangle `from` stretched onto `onto`'s `to`, with
-// StretchBlt. 0, 0x10 without one of the three, 7 where a DC is not held.
+// Slot 0x40: StretchBlt `from` onto `onto`'s `to`.
 uint32_t stretch_to(Surface self, Surface onto, Rect from, Rect to);
 
-// The text slots, each on its DC: the font of the jgl font that `font` holds
-// (0xa8; the exe passes its font's +4), the system font back (0xac), the
-// colour as a palette index (0xb0, DIBINDEX) or as RGB (0xb4), and TextOutA
-// (0xb8). Each returns 0.
+// Slots 0xa8..0xb8: font selection, text color, and TextOutA on the surface DC.
 uint32_t select_font(Surface self, civ3::gaddr<civ3::gaddr<Font>> font);
 uint32_t deselect_font(Surface self);
 uint32_t text_index(Surface self, uint16_t index);
 uint32_t text_rgb(Surface self, uint8_t red, uint8_t green, uint8_t blue);
 uint32_t text_out(Surface self, int32_t x, int32_t y, civ3::gaddr<const char> text, int32_t length);
 
-// Slot 0xec: its palette, and the DIB section's colours set from it, unless
-// they were for its serial number already.
+// Slot 0xec: update palette and DIB color table when serial changes.
 uint32_t set_palette(Surface self, Palette palette);
 
 } // namespace surface

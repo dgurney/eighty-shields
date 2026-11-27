@@ -1,5 +1,3 @@
-// The advisors' form (the global advisors): the window that holds the six
-// advisors' screens and the tabs that choose among them.
 #pragma once
 
 #include "civ3/engine/audio.h"
@@ -7,6 +5,8 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/map_view.h"
 
+// The advisors' form (the global advisors): the window that holds the six
+// advisors' screens and the tabs that choose among them.
 namespace civ3 {
 
 struct AdvisorsFormLayout {
@@ -41,27 +41,6 @@ struct AdvisorsFormLayout {
 	embed<Sprite> advisor_pictures[96]; // 0x3160, by advisor, era and mood
 	embed<MapView> advisor_map;        // 0x41e0
 };
-// Original AdvisorsFormLayout.screens = 0x574.
-// Original AdvisorsFormLayout.tab_names = 0x594.
-// Original AdvisorsFormLayout.mood_names = 0x0cb0.
-// Original AdvisorsFormLayout.tip = 0x10c0.
-// Original AdvisorsFormLayout.loaded_backgrounds = 0x11c4.
-// Original AdvisorsFormLayout.loaded_pictures = 0x1bec.
-// Original AdvisorsFormLayout.loaded_tabs = 0x2204.
-// Original AdvisorsFormLayout.loaded_close = 0x2308.
-// Original AdvisorsFormLayout.loaded_labels = 0x240c.
-// Original AdvisorsFormLayout.current = 0x2510.
-// Original AdvisorsFormLayout.key_after = 0x251c.
-// Original AdvisorsFormLayout.plain_font = 0x2520.
-// Original AdvisorsFormLayout.bold_font = 0x2524.
-// Original AdvisorsFormLayout.area_left = 0x2528.
-// Original AdvisorsFormLayout.area_bottom = 0x2534.
-// Original AdvisorsFormLayout.background_sprites = 0x2538.
-// Original AdvisorsFormLayout.tab_sprites = 0x26f0.
-// Original AdvisorsFormLayout.close_pictures = 0x2a08.
-// Original AdvisorsFormLayout.dismiss_button = 0x2a8c.
-// Original AdvisorsFormLayout.advisor_pictures = 0x3160.
-// Original AdvisorsFormLayout.advisor_map = 0x41e0.
 struct AdvisorsForm : View<AdvisorsForm, AdvisorsFormLayout> {
 	using View::View;
 	CIV3_FIELDS(form, screens, tab_names, mood_names, tip, loaded_backgrounds, loaded_pictures, loaded_tabs, loaded_close,
@@ -158,3 +137,10 @@ AdvisorsForm advisors_surface_delete(Surface surface, uint32_t flags);
 } // namespace ui
 } // namespace civ3
 
+namespace civ3::ui {
+
+uint32_t map_view_tile_destruct(MapViewTile record);
+MapView map_view_construct(MapView view);
+void map_view_destruct(MapView view);
+
+} // namespace civ3::ui

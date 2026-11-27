@@ -1,6 +1,3 @@
-// The game object: the state of the game in progress that is not the map's,
-// the players' or the units' and cities'. A static object; its record, GAME,
-// is the second of a saved game.
 #pragma once
 
 #include "civ3/engine/dataio.h"
@@ -8,7 +5,11 @@
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
+#include "civ3/game/biq/flavor.h"
 
+// The game object: the state of the game in progress that is not the map's,
+// the players' or the units' and cities'. A static object; its record, GAME,
+// is the second of a saved game.
 namespace civ3 {
 
 // A date of the game's calendar, a record of its own (DATE).
@@ -23,13 +24,6 @@ struct DateLayout {
 	int32_t year;                      // 0x68, -4000 for 4000 BC: the set-up's (0x005ee9b6), which a city's CTPG takes
 	int32_t unknown_6c;                // 0x6c, 1 from the construction
 };
-// Original DateLayout.text = 0x1c.
-// Original DateLayout.unit = 0x5c.
-// Original DateLayout.month = 0x60.
-// Original DateLayout.week = 0x64.
-// Original DateLayout.year = 0x68.
-// Original DateLayout.unknown_6c = 0x6c.
-// Original DateLayout size = 0x70.
 struct Date : View<Date, DateLayout> {
 	using View::View;
 	CIV3_FIELDS(io, text, unit, month, week, year, unknown_6c)
@@ -60,11 +54,6 @@ struct PlagueLayout {
 	embed<Date> start;                 // 0x028, the date the plague came
 	embed<Date> checked;               // 0x098, the date of the last turn that looked for it
 };
-// Original PlagueLayout.unknown_1c = 0x01c.
-// Original PlagueLayout.occurrences = 0x020.
-// Original PlagueLayout.start = 0x028.
-// Original PlagueLayout.checked = 0x098.
-// Original PlagueLayout size = 0x108.
 struct Plague : View<Plague, PlagueLayout> {
 	using View::View;
 	CIV3_FIELDS(io, unknown_1c, occurrences, unknown_24, start, checked)
@@ -148,68 +137,6 @@ struct GameLayout {
 	uint8_t ai_patrol;                 // 0x514, 1 from the constructor; the AI patrols unless the ini has NoAIPatrol
 	uint8_t pad0[0x518 - 0x515];
 };
-// Original GameLayout.save_nonce = 0x01c.
-// Original GameLayout.preferences = 0x020.
-// Original GameLayout.flags = 0x024.
-// Original GameLayout.debug_bits = 0x028.
-// Original GameLayout.difficulty = 0x02c.
-// Original GameLayout.unknown_030 = 0x030.
-// Original GameLayout.unit_count = 0x034.
-// Original GameLayout.city_count = 0x038.
-// Original GameLayout.colony_count = 0x03c.
-// Original GameLayout.nuclear_events = 0x040.
-// Original GameLayout.warming_level = 0x044.
-// Original GameLayout.end_kind = 0x048.
-// Original GameLayout.winner = 0x04c.
-// Original GameLayout.un_countdown = 0x050.
-// Original GameLayout.turn = 0x054.
-// Original GameLayout.unknown_058 = 0x058.
-// Original GameLayout.random = 0x05c.
-// Original GameLayout.unknown_060 = 0x060.
-// Original GameLayout.human_players = 0x064.
-// Original GameLayout.player_bits = 0x068.
-// Original GameLayout.races = 0x06c.
-// Original GameLayout.barbarian_tribes_in_use = 0x070.
-// Original GameLayout.players_by_rank = 0x0bc.
-// Original GameLayout.unknown_13c = 0x13c.
-// Original GameLayout.continent_count = 0x140.
-// Original GameLayout.last_player = 0x144.
-// Original GameLayout.airbase_count = 0x148.
-// Original GameLayout.victory_location_count = 0x14c.
-// Original GameLayout.radar_tower_count = 0x150.
-// Original GameLayout.outpost_count = 0x154.
-// Original GameLayout.unknown_158 = 0x158.
-// Original GameLayout.is_pbem = 0x15c.
-// Original GameLayout.password = 0x15d.
-// Original GameLayout.time_limit = 0x264.
-// Original GameLayout.victory_point_limit = 0x268.
-// Original GameLayout.turn_limit = 0x26c.
-// Original GameLayout.play_time = 0x270.
-// Original GameLayout.un_owner = 0x274.
-// Original GameLayout.un_voted = 0x278.
-// Original GameLayout.un_votes = 0x298.
-// Original GameLayout.un_candidates = 0x318.
-// Original GameLayout.un_accepted = 0x338.
-// Original GameLayout.is_offline_mp = 0x339.
-// Original GameLayout.unknown_33a = 0x33a.
-// Original GameLayout.record_version = 0x33c.
-// Original GameLayout.unknown_340 = 0x340.
-// Original GameLayout.gold_for_capture = 0x36c.
-// Original GameLayout.date = 0x370.
-// Original GameLayout.plague = 0x3e0.
-// Original GameLayout.aggression = 0x4e8.
-// Original GameLayout.ticks_at_save = 0x4ec.
-// Original GameLayout.per_continent = 0x4f0.
-// Original GameLayout.per_tech_1 = 0x4f4.
-// Original GameLayout.wonder_cities = 0x4f8.
-// Original GameLayout.wonders_built = 0x4fc.
-// Original GameLayout.building_kinds = 0x500.
-// Original GameLayout.building_kinds_often = 0x504.
-// Original GameLayout.unit_type_kinds = 0x508.
-// Original GameLayout.unit_type_kinds_often = 0x50c.
-// Original GameLayout.tech_kinds = 0x510.
-// Original GameLayout.ai_patrol = 0x514.
-// Original GameLayout size = 0x518.
 struct Game : View<Game, GameLayout> {
 	using View::View;
 	CIV3_FIELDS(io, save_nonce, preferences, flags, debug_bits, difficulty, unknown_030, unit_count, city_count,
@@ -242,6 +169,8 @@ struct Game : View<Game, GameLayout> {
 	// culture flip) [community: the GAME section's rule
 	// "Allow Cultural Conversions"].
 	static constexpr uint32_t cultural_conversions = 1u << 15;
+	// Multiplayer clears these debug bits before checking map visibility.
+	static constexpr uint32_t debug_bits_cleared_in_multiplayer = 0x0c;
 	// preferences: a person's turn waits for its end once no unit is left to
 	// move, rather than ending once a unit has moved
 	// (ui::main_screen_end_human_turn, 0x004dfd18) [community: "Always wait
@@ -532,3 +461,27 @@ void game_loop(int32_t mode);
 
 } // namespace civ3
 
+namespace civ3::game {
+
+uint32_t plague_record_size(civ3::Plague p);
+void plague_destruct(civ3::Plague p);
+
+uint32_t plague_read(Plague p, gaddr<void> bytes);
+uint32_t plague_write(Plague p, gaddr<void> bytes);
+Plague plague_delete(Plague p, uint32_t flags);
+
+} // namespace civ3::game
+
+namespace civ3::game {
+
+void save_version_reset();
+void game_start_single();
+void append_trait_name(biq::Flavors flavors, int32_t trait);
+
+} // namespace civ3::game
+
+namespace civ3::game {
+
+uint32_t game_prepare_start();
+
+} // namespace civ3::game

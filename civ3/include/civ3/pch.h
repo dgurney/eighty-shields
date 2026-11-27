@@ -1,5 +1,4 @@
-// These views recur across the hand-written sources. Parsing their field
-// accessors once removes repeated frontend work without changing code generation.
+// Common game views precompiled once to avoid repeated frontend work.
 #pragma once
 
 #include "civ3/game/player.h"

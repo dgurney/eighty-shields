@@ -1,12 +1,12 @@
-// The scenario's LEAD records, its players as the scenario sets them up. The
-// game's players are another structure (civ3::Player), which the scenario's
-// start from. The record's functions are in civ3/game/biq/leader.cpp.
 #pragma once
 
 #include "civ3/crt/runtime.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 
+// The scenario's LEAD records, its players as the scenario sets them up. The
+// game's players are another structure (civ3::Player), which the scenario's
+// start from. The record's functions are in civ3/game/biq/leader.cpp.
 namespace civ3::biq {
 
 // A kind of unit a player starts with, and how many.
@@ -45,24 +45,6 @@ struct LeaderLayout {
 	uint8_t start_embassies;           // 0x68, 0 where the record ends before it
 	uint8_t pad0[0x6c - 0x69];
 };
-// Original LeaderLayout.custom_civ_data = 0x04.
-// Original LeaderLayout.human = 0x08.
-// Original LeaderLayout.name = 0x0c.
-// Original LeaderLayout.start_units = 0x34.
-// Original LeaderLayout.gender = 0x38.
-// Original LeaderLayout.start_techs = 0x3c.
-// Original LeaderLayout.difficulty = 0x40.
-// Original LeaderLayout.initial_era = 0x44.
-// Original LeaderLayout.start_cash = 0x48.
-// Original LeaderLayout.government = 0x4c.
-// Original LeaderLayout.start_tech_count = 0x50.
-// Original LeaderLayout.start_unit_count = 0x54.
-// Original LeaderLayout.civ = 0x58.
-// Original LeaderLayout.color = 0x5c.
-// Original LeaderLayout.skip_first_turn = 0x60.
-// Original LeaderLayout.unknown_64 = 0x64.
-// Original LeaderLayout.start_embassies = 0x68.
-// Original LeaderLayout size = 0x6c.
 struct Leader : View<Leader, LeaderLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("LEAD");
@@ -89,3 +71,16 @@ int32_t write(Leader r, gaddr<CrtFile> file);
 
 } // namespace civ3::biq
 
+namespace civ3::game {
+
+uint32_t biq_leader_reset(civ3::biq::Leader r, uint32_t human);
+uint32_t biq_leader_set_start_tech_count(civ3::biq::Leader r, uint32_t n);
+uint32_t biq_leader_set_start_unit_count(civ3::biq::Leader r, uint32_t n);
+civ3::biq::Leader biq_leader_construct(civ3::biq::Leader r);
+uint32_t biq_leader_destruct(civ3::biq::Leader r);
+
+gaddr<civ3::biq::StartUnit> biq_leader_set_start_unit(civ3::biq::Leader r, uint32_t index, int32_t type, int32_t count);
+
+civ3::biq::Leader biq_leader_assign(civ3::biq::Leader r, civ3::biq::Leader o);
+
+} // namespace civ3::game

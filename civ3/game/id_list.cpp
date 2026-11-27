@@ -2,9 +2,8 @@
 // the lookup, the insert its makers inline, the reset, growth and clear,
 // and the deferred deletion's list.
 
-#include "civ3/game/native/id_list.h"
-#include "civ3/crt/runtime.h"
 #include "civ3/game/id_list.h"
+#include "civ3/crt/runtime.h"
 #include "civ3/guest/override.h"
 
 namespace {

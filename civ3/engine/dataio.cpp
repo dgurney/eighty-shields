@@ -4,9 +4,9 @@
 // and its error message. Every record of a saved game and a scenario goes
 // through them.
 
-#include "civ3/engine/native/dataio.h"
+#include "civ3/engine/dataio.h"
 #include "platform/log.h"
-#include "civ3/ui/native/main_screen_ends.h"
+#include "civ3/ui/main_screen.h"
 #include "civ3/engine/saved_fields.h"
 #include "civ3/game/city.h"
 #include "civ3/game/map.h"

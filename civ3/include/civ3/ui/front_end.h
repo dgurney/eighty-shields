@@ -83,27 +83,6 @@ struct WorldSetupLayout {
 	char ok_tip[0x100];                // 0x3c34
 	char back_tip[0x100];              // 0x3d34
 };
-// Original WorldSetupLayout.title_font = 0x574.
-// Original WorldSetupLayout.background = 0x580.
-// Original WorldSetupLayout.landmass_pictures = 0x5ac.
-// Original WorldSetupLayout.landmass_buttons = 0x738.
-// Original WorldSetupLayout.climate_pictures = 0xbdc.
-// Original WorldSetupLayout.climate_buttons = 0xc60.
-// Original WorldSetupLayout.temperature_pictures = 0xdec.
-// Original WorldSetupLayout.temperature_buttons = 0xe70.
-// Original WorldSetupLayout.age_pictures = 0xffc.
-// Original WorldSetupLayout.age_buttons = 0x1080.
-// Original WorldSetupLayout.seed_field = 0x120c.
-// Original WorldSetupLayout.ok_button = 0x2bb0.
-// Original WorldSetupLayout.back_button = 0x3284.
-// Original WorldSetupLayout.hit_map = 0x3958.
-// Original WorldSetupLayout.world_size = 0x3c10.
-// Original WorldSetupLayout.barbarian_activity = 0x3c14.
-// Original WorldSetupLayout.age = 0x3c28.
-// Original WorldSetupLayout.hovered = 0x3c2c.
-// Original WorldSetupLayout.result = 0x3c30.
-// Original WorldSetupLayout.ok_tip = 0x3c34.
-// Original WorldSetupLayout.back_tip = 0x3d34.
 struct WorldSetup : View<WorldSetup, WorldSetupLayout> {
 	using View::View;
 	CIV3_FIELDS(form, title_font, heading_font, choice_font, background, landmass_pictures, landmass_buttons,

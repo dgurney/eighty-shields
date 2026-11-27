@@ -37,10 +37,6 @@ struct RegionEntryLayout {
 	gaddr<int8_t> tooltip;               // 0x1c, owned; null when none
 };
 // Original RegionEntryLayout.rect = 4.
-// Original RegionEntryLayout.detail = 0x14.
-// Original RegionEntryLayout.id = 0x18.
-// Original RegionEntryLayout.tooltip = 0x1c.
-// Original RegionEntryLayout size = 0x20.
 struct RegionEntry : View<RegionEntry, RegionEntryLayout> {
 	CIV3_VIRTUAL(delete_with, 0, void(uint32_t))
 	using View::View;
@@ -62,15 +58,6 @@ struct RegionMapLayout {
 	uint32_t hover_delay;              // 0x5c, milliseconds
 };
 // Original RegionMapLayout.hover_id = 4.
-// Original RegionMapLayout.owner = 0xc.
-// Original RegionMapLayout.font = 0x10.
-// Original RegionMapLayout.color = 0x18.
-// Original RegionMapLayout.timer = 0x20.
-// Original RegionMapLayout.entries = 0x50.
-// Original RegionMapLayout.capacity = 0x54.
-// Original RegionMapLayout.count = 0x58.
-// Original RegionMapLayout.hover_delay = 0x5c.
-// Original RegionMapLayout size = 0x60.
 struct RegionMap : View<RegionMap, RegionMapLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, hover_id, hover_detail, owner, font, unused_14, color, background,

@@ -19,10 +19,8 @@
 #define CIV3_VBTABLE_DEF(name, ...) CIV3_VBTABLE_DEF_IN(civ3, name, __VA_ARGS__)
 #define CIV3_VBTABLE_ALIAS(name, target) CIV3_VBTABLE_ALIAS_IN(civ3, name, target)
 
-// A mutable global by name: `accessor()` gives it as a T (civ3/guest/global.h).
+// Mutable globals, strings, and constants of Civ3Conquests.exe.
 #define CIV3_GLOBAL(accessor, name, ...) CIV3_GLOBAL_IN(civ3, accessor, name, __VA_ARGS__)
 #define CIV3_GLOBAL_INIT(accessor, name, T, ...) CIV3_GLOBAL_INIT_IN(civ3, accessor, name, T, __VA_ARGS__)
-
-// A string or constant in source (civ3/guest/literal.h).
 #define CIV3_LITERAL(name, T, ...) CIV3_LITERAL_IN(civ3, name, T, __VA_ARGS__)
 #define CIV3_STRING(name, text) CIV3_LITERAL_IN(civ3, name, char[sizeof(text)], text)

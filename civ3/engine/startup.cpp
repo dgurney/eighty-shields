@@ -1,8 +1,8 @@
 // jgl's object, which the engine loads before creating its windows.
-#include "civ3/engine/native/startup.h"
+#include "civ3/engine/startup.h"
 #include "civ3/engine/window_state.h"
 #include "civ3/engine/debug_trace.h"
-#include "civ3/engine/native/surface.h"
+#include "civ3/engine/drawing.h"
 #include "civ3/guest/code.h"
 #include "civ3/guest/frame.h"
 #include "jgl/graphsy.h"

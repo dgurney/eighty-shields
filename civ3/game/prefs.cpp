@@ -3,7 +3,7 @@
 #include "civ3/game/image_strings.h"
 #include "civ3/image_strings.h"
 #include "civ3/source_literals.h"
-#include "civ3/engine/native/text_fields.h"
+#include "civ3/engine/text.h"
 #include "civ3/guest/override.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/game/prefs.h"

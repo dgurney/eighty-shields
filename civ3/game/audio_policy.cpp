@@ -1,45 +1,35 @@
-// Music selection and interface sounds.
+// Music selection, interface sounds, preferences screen, and static sound lifetimes.
+#include "platform/lifetime.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/frame.h"
 #include "civ3/source_literals.h"
 #include "civ3/engine/debug_trace.h"
-#include "civ3/engine/native/form_fill.h"
-#include "civ3/engine/native/window_create.h"
+#include "civ3/engine/window.h"
 #include "civ3/engine/window_graphics.h"
 #include "civ3/net/layer_globals.h"
 #include "civ3/game/tutorial.h"
 #include "civ3/ui/front_end.h"
-#include "civ3/ui/native/ui_styles.h"
-#include "civ3/engine/native/text_alignment.h"
+#include "civ3/ui/ui_styles.h"
+#include "civ3/engine/text.h"
 #include "civ3/ui/popup.h"
-#include "civ3/engine/native/audio.h"
-#include "civ3/engine/native/drawing.h"
-#include "civ3/engine/native/files.h"
-#include "civ3/engine/native/surface.h"
-#include "civ3/engine/native/text_fields.h"
-#include "civ3/engine/native/button_reset.h"
-#include "civ3/engine/native/form.h"
-#include "civ3/engine/native/sprites.h"
-#include "civ3/engine/native/window_helpers.h"
+#include "civ3/engine/audio.h"
+#include "civ3/engine/drawing.h"
+#include "civ3/engine/files.h"
+#include "civ3/engine/sprites.h"
 #include "civ3/ui/list_box.h"
-#include "civ3/ui/native/button_input.h"
-#include "civ3/ui/native/picker.h"
-#include "civ3/ui/native/scroll_bar_input.h"
+#include "civ3/ui/controls.h"
+#include "civ3/ui/picker.h"
+#include "civ3/ui/scroll_bar.h"
 #include "civ3/net/multiplayer.h"
 #include "civ3/game/labels.h"
-#include "civ3/game/native/audio_policy.h"
+#include "civ3/game/audio.h"
 #include "civ3/ui/check_box.h"
-#include "civ3/ui/controls.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/ui/name_list.h"
-#include "civ3/ui/scroll_bar.h"
 #include "civ3/net/poll.h"
-#include "civ3/engine/audio.h"
-#include "civ3/engine/files.h"
 #include "civ3/engine/window_hooks.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"
-#include "civ3/game/audio.h"
 #include "civ3/game/player.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/prefs.h"
@@ -105,6 +95,9 @@ CIV3_GLOBAL(scroll_speed_setting, scroll_speed, int32_t);
 CIV3_GLOBAL(menu_music, menu_music, SoundProxy);
 CIV3_GLOBAL(credits_music, credits_music, SoundProxy);
 CIV3_GLOBAL(diplomacy_music, diplomacy_music, SoundProxy);
+CIV3_GLOBAL(title_music, title_music, SoundProxy);
+CIV3_GLOBAL(unused_playlist_proxy, unused_playlist_proxy, civ3::SoundPlaylistProxy);
+CIV3_GLOBAL(diplomacy_sounds, diplomacy_sounds, civ3::embed<SoundProxy>[3]);
 CIV3_GLOBAL(ok_sound, ok_click_sound, SoundProxy);
 CIV3_GLOBAL(hover_sound, button_hover_sound, SoundProxy);
 CIV3_GLOBAL(play_click_hook, ok_click_hook, civ3::Code<uint32_t()>);
@@ -684,8 +677,6 @@ void civ3::game::preferences_run(const civ3::AudioPreferences prefs) {
 	rect.right() = static_cast<int32_t>(civ3::the_scenario().screen_width().get());
 	rect.bottom() = static_cast<int32_t>(civ3::the_scenario().screen_height().get());
 	if (!engine::window_set_rect(prefs.form(), rect, nullptr, 0, Window(0), Window(0), engine::WindowFrameMetrics(0))) {
-		// Black: the original asks jgl's IsRGB565 (slot 0xb4) first and
-		// doesn't use the answer.
 		engine::form_clear(prefs.form(), 0x80000000u);
 		const Sprite checkbox_image = check_box_art()[0];
 		for (uint32_t i = 0; i < 33; ++i) {
@@ -757,10 +748,6 @@ void civ3::game::preferences_run(const civ3::AudioPreferences prefs) {
 	}
 	civ3::engine::surface_destruct(surface);
 }
-// A slider's new place (slot 0xe4): the effects' (0) and the music's (1)
-// volumes, which their mixers take at the main fraction; the main volume's
-// (2), as a fraction of its slider's maximum, which both mixers take again;
-// the animations' speed (3).
 uint32_t civ3::game::preferences_scrolled(AudioPreferences prefs, uint32_t id, int32_t scroll_position) {
 	const double position = scroll_position;
 	const auto volume = [&](double a, double b) {
@@ -782,7 +769,6 @@ uint32_t civ3::game::preferences_scrolled(AudioPreferences prefs, uint32_t id, i
 		set_volume(1, volume(prefs.main_fraction(), prefs.sound_volume()));
 		set_volume(0, volume(prefs.music_volume(), prefs.main_fraction()));
 		prefs.main_volume() = position;
-		// The original leaves the copy's low word in eax.
 		return static_cast<uint32_t>(std::bit_cast<uint64_t>(position));
 	}
 	case 3: prefs.animation_speed() = scroll_position; return id;
@@ -790,10 +776,6 @@ uint32_t civ3::game::preferences_scrolled(AudioPreferences prefs, uint32_t id, i
 	}
 }
 
-// The speed picker's open (its slot 0): the list emptied, the speed set
-// first and the other two after it, the picker made as high as its
-// surface's picture and 0x39, or that and 0x156 where less, in the dialog
-// font, then opened on the speed set with sound 0x27.
 uint32_t civ3::game::preferences_speed_open(const civ3::AudioPicker picker) {
 	const Picker control = picker.control();
 	const ListBox drop = control.drop().box();
@@ -826,8 +808,6 @@ uint32_t civ3::game::preferences_speed_open(const civ3::AudioPicker picker) {
 	civ3::ui::picker_select(picker.control(), static_cast<int32_t>(speed()));
 	return play_sound_effect(0x27);
 }
-// A speed picked (the picker's slot 2): the preferences' speed set and their
-// window refreshed where it is another, then sound 0x1b and the picker reset.
 uint32_t civ3::game::preferences_speed_picked(const civ3::AudioPicker picker) {
 	const AudioPreferences prefs = *picker.owner();
 	const int32_t chosen = picker.control().chosen().get();
@@ -928,8 +908,6 @@ uint32_t civ3::game::preferences_paint(const civ3::AudioPreferences prefs) {
 	const int32_t y = (static_cast<int32_t>(civ3::the_scenario().screen_height().get()) - prefs.background().height().get()) / 2;
 	const Surface surface = prefs.form().surface();
 	civ3::engine::sprite_draw(prefs.background(), surface, static_cast<uint32_t>(x), static_cast<uint32_t>(y), civ3::Palette(0));
-	// Black: the original asks jgl's IsRGB565 (slot 0xb4) first and doesn't
-	// use the answer.
 	civ3::engine::surface_set_style0(surface, 0x80000000u, 0xffffffffu, 2, 2);
 	preference_font(surface, 24);
 	preference_text(surface, 0xb88, x + 0x200, y + 0x1e, true);
@@ -949,4 +927,78 @@ uint32_t civ3::game::preferences_paint(const civ3::AudioPreferences prefs) {
 	prefs.effects_slider().form().window().refresh();
 	prefs.music_slider().form().window().refresh();
 	return prefs.main_slider().form().window().refresh();
+}
+
+uint32_t civ3::game::unused_playlist_initialize() {
+	civ3::engine::sound_playlist_proxy_construct(unused_playlist_proxy());
+	return platform::lifetime::on_exit(&unused_playlist_destroy);
+}
+uint32_t civ3::game::unused_playlist_destroy() {
+	return civ3::engine::sound_playlist_proxy_destroy(unused_playlist_proxy());
+}
+uint32_t civ3::game::menu_sound_initialize() {
+	civ3::engine::sound_wave_construct(menu_music());
+	return platform::lifetime::on_exit(&menu_sound_destroy);
+}
+uint32_t civ3::game::menu_sound_destroy() {
+	return civ3::engine::sound_wave_destroy(menu_music());
+}
+uint32_t civ3::game::credits_sound_initialize() {
+	civ3::engine::sound_wave_construct(credits_music());
+	return platform::lifetime::on_exit(&credits_sound_destroy);
+}
+uint32_t civ3::game::credits_sound_destroy() {
+	return civ3::engine::sound_wave_destroy(credits_music());
+}
+uint32_t civ3::game::unit_sounds_initialize() {
+	civ3::crt::eh_vector_constructor_iterator(civ3::gaddr<void>{unit_sounds().ptr()}, sizeof(civ3::SoundProxyLayout), 5, civ3::code_of<&civ3::engine::sound_wave_construct>(), civ3::code_of<&civ3::engine::sound_wave_destroy>());
+	return platform::lifetime::on_exit(&unit_sounds_destroy);
+}
+uint32_t civ3::game::unit_sounds_destroy() {
+	civ3::crt::eh_vector_destructor_iterator(civ3::gaddr<void>{unit_sounds().ptr()}, sizeof(civ3::SoundProxyLayout), 5, civ3::code_of<&civ3::engine::sound_wave_destroy>());
+	return 0;
+}
+uint32_t civ3::game::interface_sounds_initialize() {
+	civ3::crt::eh_vector_constructor_iterator(civ3::gaddr<void>{interface_sounds().ptr()}, sizeof(civ3::SoundProxyLayout), 63, civ3::code_of<&civ3::engine::sound_wave_construct>(), civ3::code_of<&civ3::engine::sound_wave_destroy>());
+	return platform::lifetime::on_exit(&interface_sounds_destroy);
+}
+uint32_t civ3::game::interface_sounds_destroy() {
+	civ3::crt::eh_vector_destructor_iterator(civ3::gaddr<void>{interface_sounds().ptr()}, sizeof(civ3::SoundProxyLayout), 63, civ3::code_of<&civ3::engine::sound_wave_destroy>());
+	return 0;
+}
+uint32_t civ3::game::diplomacy_sounds_initialize() {
+	civ3::crt::eh_vector_constructor_iterator(civ3::gaddr<void>{diplomacy_sounds().ptr()}, sizeof(civ3::SoundProxyLayout), 3, civ3::code_of<&civ3::engine::sound_wave_construct>(), civ3::code_of<&civ3::engine::sound_wave_destroy>());
+	return platform::lifetime::on_exit(&diplomacy_sounds_destroy);
+}
+uint32_t civ3::game::diplomacy_sounds_destroy() {
+	civ3::crt::eh_vector_destructor_iterator(civ3::gaddr<void>{diplomacy_sounds().ptr()}, sizeof(civ3::SoundProxyLayout), 3, civ3::code_of<&civ3::engine::sound_wave_destroy>());
+	return 0;
+}
+uint32_t civ3::game::button_hover_sound_initialize() {
+	civ3::engine::sound_wave_construct(hover_sound());
+	return platform::lifetime::on_exit(&button_hover_sound_destroy);
+}
+uint32_t civ3::game::button_hover_sound_destroy() {
+	return civ3::engine::sound_wave_destroy(hover_sound());
+}
+uint32_t civ3::game::ok_click_sound_initialize() {
+	civ3::engine::sound_wave_construct(ok_sound());
+	return platform::lifetime::on_exit(&ok_click_sound_destroy);
+}
+uint32_t civ3::game::ok_click_sound_destroy() {
+	return civ3::engine::sound_wave_destroy(ok_sound());
+}
+uint32_t civ3::game::diplomacy_sound_initialize() {
+	civ3::engine::sound_wave_construct(diplomacy_music());
+	return platform::lifetime::on_exit(&diplomacy_sound_destroy);
+}
+uint32_t civ3::game::diplomacy_sound_destroy() {
+	return civ3::engine::sound_wave_destroy(diplomacy_music());
+}
+uint32_t civ3::game::title_sound_initialize() {
+	civ3::engine::sound_wave_construct(title_music());
+	return platform::lifetime::on_exit(&title_sound_destroy);
+}
+uint32_t civ3::game::title_sound_destroy() {
+	return civ3::engine::sound_wave_destroy(title_music());
 }

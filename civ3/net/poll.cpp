@@ -4,16 +4,13 @@
 // original's `sub esp` puts them (net::make_in_frame), and their calls go
 // below them.
 
-#include "civ3/ui/native/ui_styles.h"
-#include "civ3/engine/native/sprites.h"
-#include "civ3/engine/native/window_create.h"
+#include "civ3/ui/ui_styles.h"
+#include "civ3/engine/sprites.h"
+#include "civ3/engine/window.h"
 #include "civ3/engine/unit_art.h"
-#include "civ3/engine/native/message_pump.h"
-#include "civ3/engine/native/text_fields.h"
-#include "civ3/engine/native/drawing.h"
-#include "civ3/engine/native/surface.h"
+#include "civ3/engine/text.h"
+#include "civ3/engine/drawing.h"
 #include "civ3/net/screen_views.h"
-#include "civ3/engine/native/message_pump.h"
 #include "civ3/net/popup_text.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/net/multiplayer.h"
@@ -154,8 +151,6 @@ void end_step(MpObject self) {
 
 // How the check of a step's draws inlines a client's popup's destructor
 // (0x0046f2b0..0x0046f454): every member a level.
-constexpr ui::GamePopupInlines check_draws_inlines{ui::Inline::once, ui::Inline::once, ui::Inline::once,
-                                                   ui::Inline::once, ui::Inline::once};
 
 // The label of the wait dialog's button, "Drop Player".
 constexpr uint32_t label_drop_player = 0x28;
@@ -630,7 +625,7 @@ void check_draws(MpObject self, int32_t step, int32_t draw, int32_t player) {
 			ui::popup_show(popup.as<Popup>(), 0, 0);
 			net_globals::quit_game() = 1;
 			net_globals::back_to_menu() = 1;
-			ui::destruct_game_popup<check_draws_inlines>(popup);
+			ui::game_popup_destruct(popup);
 		}
 	}
 	draw_of(player) = draw;

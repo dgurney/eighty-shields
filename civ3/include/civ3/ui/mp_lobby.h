@@ -142,40 +142,6 @@ struct MpLobbyLayout {
 	char tip[0x104];                   // 0x141f70, the tooltip's text, a game's name
 	embed<UiRect> tip_rect;            // 0x142074, where the tooltip shows
 };
-// Original MpLobbyLayout.exit_button = 0x574.
-// Original MpLobbyLayout.background = 0xc48.
-// Original MpLobbyLayout.bar = 0xc74.
-// Original MpLobbyLayout.arrow_descending = 0xca0.
-// Original MpLobbyLayout.arrow_ascending = 0xccc.
-// Original MpLobbyLayout.small_boxes = 0xcf8.
-// Original MpLobbyLayout.wide_box = 0xd7c.
-// Original MpLobbyLayout.spots = 0xda8.
-// Original MpLobbyLayout.rooms = 0xe88.
-// Original MpLobbyLayout.games = 0x96e88.
-// Original MpLobbyLayout.chat_field = 0x12ce88.
-// Original MpLobbyLayout.chat_scroll = 0x12e82c.
-// Original MpLobbyLayout.games_scroll = 0x12fbec.
-// Original MpLobbyLayout.location = 0x130fac.
-// Original MpLobbyLayout.state_filters = 0x130fc0.
-// Original MpLobbyLayout.chat = 0x130fc4.
-// Original MpLobbyLayout.chat_lines = 0x1413c4.
-// Original MpLobbyLayout.nick = 0x1417c4.
-// Original MpLobbyLayout.selected = 0x1417e4.
-// Original MpLobbyLayout.hovered = 0x1417e8.
-// Original MpLobbyLayout.games_count = 0x1417fc.
-// Original MpLobbyLayout.tip_shown = 0x141800.
-// Original MpLobbyLayout.sort_column = 0x141808.
-// Original MpLobbyLayout.result = 0x14180c.
-// Original MpLobbyLayout.gamespy_tried = 0x141810.
-// Original MpLobbyLayout.refreshing = 0x141811.
-// Original MpLobbyLayout.ascending = 0x141813.
-// Original MpLobbyLayout.password = 0x141814.
-// Original MpLobbyLayout.chat_overflowed = 0x141815.
-// Original MpLobbyLayout.direct_ip_sprites = 0x141818.
-// Original MpLobbyLayout.direct_ip_button = 0x14189c.
-// Original MpLobbyLayout.tip = 0x141f70.
-// Original MpLobbyLayout.tip_rect = 0x142074.
-// Original MpLobbyLayout size = 0x142084.
 struct MpLobby : View<MpLobby, MpLobbyLayout> {
 	using View::View;
 	CIV3_FIELDS(form, exit_button, background, bar, arrow_descending, arrow_ascending, small_boxes, wide_box, spots, rooms, games,

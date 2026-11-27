@@ -21,7 +21,6 @@ struct CivilopediaAllowedLayout {
 	int32_t entry;                     // 0x8, the entry's place among the entries
 	uint32_t unset_c;                  // 0xc
 };
-// Original CivilopediaAllowedLayout size = 0x10.
 struct CivilopediaAllowed : View<CivilopediaAllowed, CivilopediaAllowedLayout> {
 	using View::View;
 	CIV3_FIELDS(next, entry)
@@ -56,17 +55,6 @@ struct CivilopediaEntryLayout {
 	gaddr<CivilopediaAllowed> allowed; // 0x124
 	int32_t allowed_count;             // 0x128
 };
-// Original CivilopediaEntryLayout.key = 0x044.
-// Original CivilopediaEntryLayout.small_picture = 0x084.
-// Original CivilopediaEntryLayout.large_picture = 0x0c4.
-// Original CivilopediaEntryLayout.shown_more = 0x104.
-// Original CivilopediaEntryLayout.place = 0x108.
-// Original CivilopediaEntryLayout.kind = 0x10c.
-// Original CivilopediaEntryLayout.record = 0x110.
-// Original CivilopediaEntryLayout.more_lines = 0x114.
-// Original CivilopediaEntryLayout.lines = 0x11c.
-// Original CivilopediaEntryLayout.allowed = 0x124.
-// Original CivilopediaEntryLayout size = 0x12c.
 struct CivilopediaEntry : View<CivilopediaEntry, CivilopediaEntryLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, name, key, small_picture, large_picture, shown_more, place, kind, record, more_lines,
@@ -122,8 +110,6 @@ struct CivilopediaRecordEntryLayout {
 	embed<CivilopediaEntry> entry;     // 0x000
 	gaddr<void> record_at;             // 0x12c, its record (of its kind), which its page finds again
 };
-// Original CivilopediaRecordEntryLayout.record_at = 0x12c.
-// Original CivilopediaRecordEntryLayout size = 0x130.
 struct CivilopediaRecordEntry : View<CivilopediaRecordEntry, CivilopediaRecordEntryLayout> {
 	using View::View;
 	CIV3_FIELDS(entry, record_at)
@@ -137,9 +123,6 @@ struct CivilopediaMadeEntryLayout {
 	uint8_t pad0[3];
 	gaddr<void> record_at;             // 0x130, its record, a terrain's or a worker job's
 };
-// Original CivilopediaMadeEntryLayout.made = 0x12c.
-// Original CivilopediaMadeEntryLayout.record_at = 0x130.
-// Original CivilopediaMadeEntryLayout size = 0x134.
 struct CivilopediaMadeEntry : View<CivilopediaMadeEntry, CivilopediaMadeEntryLayout> {
 	using View::View;
 	CIV3_FIELDS(entry, made, record_at)
@@ -152,7 +135,6 @@ struct CivilopediaStepLayout {
 	int32_t entry;                     // 0x8, or -1
 	int32_t page;                      // 0xc, the letter a section's list was at, or 0
 };
-// Original CivilopediaStepLayout size = 0x10.
 struct CivilopediaStep : View<CivilopediaStep, CivilopediaStepLayout> {
 	using View::View;
 	CIV3_FIELDS(previous, next, entry, page)
@@ -213,40 +195,6 @@ struct CivilopediaLayout {
 	char texts[0x104];                 // 0x9074, the path of the file read
 	gaddr<gaddr<CivilopediaEntry>> entries; // 0x9178, an array of pointers to them
 };
-// Original CivilopediaLayout.icons = 0x574.
-// Original CivilopediaLayout.fonts = 0x2d2c.
-// Original CivilopediaLayout.backgrounds = 0x2d48.
-// Original CivilopediaLayout.advance_boxes = 0x2ea8.
-// Original CivilopediaLayout.bars = 0x3008.
-// Original CivilopediaLayout.forward_arrows = 0x32f4.
-// Original CivilopediaLayout.backward_arrows = 0x3378.
-// Original CivilopediaLayout.more_pictures = 0x33fc.
-// Original CivilopediaLayout.back_arrows = 0x3480.
-// Original CivilopediaLayout.next_arrows = 0x3504.
-// Original CivilopediaLayout.up_arrows = 0x3588.
-// Original CivilopediaLayout.current = 0x360c.
-// Original CivilopediaLayout.hover_letter = 0x3610.
-// Original CivilopediaLayout.hover = 0x3614.
-// Original CivilopediaLayout.links = 0x3618.
-// Original CivilopediaLayout.close_button = 0x365c.
-// Original CivilopediaLayout.up_button = 0x3d30.
-// Original CivilopediaLayout.next_button = 0x4404.
-// Original CivilopediaLayout.back_button = 0x4ad8.
-// Original CivilopediaLayout.forward_button = 0x51ac.
-// Original CivilopediaLayout.backward_button = 0x5880.
-// Original CivilopediaLayout.more_button = 0x5f54.
-// Original CivilopediaLayout.step = 0x6628.
-// Original CivilopediaLayout.hit_surface = 0x662c.
-// Original CivilopediaLayout.page_sound = 0x68e4.
-// Original CivilopediaLayout.page_scrolled = 0x68e5.
-// Original CivilopediaLayout.row_scroll = 0x68e8.
-// Original CivilopediaLayout.column_scroll = 0x7ca8.
-// Original CivilopediaLayout.row = 0x9068.
-// Original CivilopediaLayout.column = 0x906c.
-// Original CivilopediaLayout.count = 0x9070.
-// Original CivilopediaLayout.texts = 0x9074.
-// Original CivilopediaLayout.entries = 0x9178.
-// Original CivilopediaLayout size = 0x917c.
 struct Civilopedia : View<Civilopedia, CivilopediaLayout> {
 	using View::View;
 	CIV3_FIELDS(form, icons, fonts, backgrounds, advance_boxes, bars, forward_arrows, backward_arrows, more_pictures,

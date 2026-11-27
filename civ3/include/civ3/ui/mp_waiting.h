@@ -28,13 +28,6 @@ struct MpWaitingLayout {
 	uint32_t started;                  // 0xce0, timeGetTime's as it was set up
 	int32_t seconds;                   // 0xce4, the seconds since, as the last poll counted them
 };
-// Original MpWaitingLayout.drop_button = 0x574.
-// Original MpWaitingLayout.drop_sprites = 0xc48.
-// Original MpWaitingLayout.player = 0xccc.
-// Original MpWaitingLayout.rect = 0xcd0.
-// Original MpWaitingLayout.started = 0xce0.
-// Original MpWaitingLayout.seconds = 0xce4.
-// Original MpWaitingLayout size = 0xce8.
 struct MpWaiting : View<MpWaiting, MpWaitingLayout> {
 	using View::View;
 	CIV3_FIELDS(form, drop_button, drop_sprites, player, rect, started, seconds)

@@ -1,8 +1,8 @@
-#include "civ3/engine/native/snippets.h"
-#include "civ3/engine/native/text_fields.h"
+#include "civ3/engine/snippets.h"
+#include "civ3/engine/text.h"
 #include "civ3/engine/files.h"
-#include "civ3/game/biq/native/game_rules.h"
-#include "civ3/ui/native/error_message.h"
+#include "civ3/game/biq/game_rules.h"
+#include "civ3/ui/error_message.h"
 // The scenario's readers of the other sections that the loader calls:
 // DIFF, ESPN, LEAD, RULE, TFRM,
 // UNIT and WSIZ. Each reads its section's tag and count, resizes its array
@@ -21,8 +21,6 @@
 // (section_readers.h): what they leave in eax nothing reads.
 
 #include "civ3/guest/override.h"
-#include "civ3/game/biq/native/game_rules.h"
-#include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/leader.h"
 #include "civ3/game/biq/map_objects.h"
 #include "platform/process.h"

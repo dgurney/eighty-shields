@@ -1,11 +1,11 @@
-// The context menu: the form of a list of items that a right click opens,
-// such as the map's, run as a modal window until one is chosen or none.
 #pragma once
 
 #include "civ3/engine/drawing.h"
 #include "civ3/engine/flc.h"
 #include "civ3/ui/controls.h"
+#include "civ3/guest/native.h"
 
+// Modal right-click / dropdown context menu.
 namespace civ3 {
 
 struct ContextMenuColorsLayout {
@@ -50,35 +50,29 @@ CIV3_GLOBAL_INIT(context_menu_border, menu_border, int32_t, 2);
 CIV3_GLOBAL_INIT(context_menu_margin, menu_margin, int32_t, 10);
 CIV3_GLOBAL(context_menu_font, font_14, gaddr<DrawingFont>);
 
-// An item of the menu, 0x1c bytes: its text up to a '|', with the '&' of
-// its key taken out, what follows the '|' [guess: its shortcut's text],
-// and its id.
+// Menu item (0x1c bytes): text split at '|', with '&' stripped for its mnemonic key.
 struct MenuItemLayout {
-	gaddr<int8_t> text;                // 0x00, a block of the heap, or null for a free slot
-	gaddr<int8_t> after_bar;           // 0x04, a block of the heap, or null
+	gaddr<int8_t> text;                // 0x00, heap string, or null for a free slot
+	gaddr<int8_t> after_bar;           // 0x04, text after '|' (shortcut), or null
 	int32_t id;                        // 0x08, -1 for none
-	uint32_t flags;                    // 0x0c, MenuItem's
-	gaddr<int8_t> key;                 // 0x10, the letter after the '&' in `text`, or null
-	gaddr<Sprite> icon;                // 0x14, a sprite drawn before the text (MenuItem::has_icon), or null
-	int32_t marked;                    // 0x18, 1 for its text in menu_item_colors, 0 from add_item
+	uint32_t flags;                    // 0x0c, MenuItem::Flag
+	gaddr<int8_t> key;                 // 0x10, mnemonic letter after '&', or null
+	gaddr<Sprite> icon;                // 0x14
+	int32_t marked;                    // 0x18, 1 uses menu_item_colors
 };
-// Original MenuItemLayout.id = 0x08.
-// Original MenuItemLayout.key = 0x10.
-// Original MenuItemLayout size = 0x1c.
 struct MenuItem : View<MenuItem, MenuItemLayout> {
 	using View::View;
 	CIV3_FIELDS(text, after_bar, id, flags, key, icon, marked)
 
 	enum Flag : uint32_t {
-		used = 0x1,                    // shown: the hide (0x0061a220) and show (0x0061a280) count it in the rows
-		submenu = 0x2,                 // chosen, it opens another [guess]; disabled (0x0061a2e0) sets it
+		used = 0x1,                    // visible (counted by 0x0061a220 / 0x0061a280)
+		submenu = 0x2,                 // disabled / submenu (set by 0x0061a2e0)
 		separator = 0x4,
-		checked = 0x8,                 // check_box_images' third drawn before it
-		has_icon = 0x10,               // `icon` drawn before it
+		checked = 0x8,
+		has_icon = 0x10,
 	};
 };
 
-// The menu, a form, as far as its items and their layout.
 struct ContextMenu;
 using ContextMenuItemDrawHook = Code<void(gaddr<ContextMenu>, uint32_t, UiRect)>;
 using ContextMenuDrawHook = Code<void(gaddr<ContextMenu>)>;
@@ -87,8 +81,6 @@ struct ContextMenuDrawHooksLayout {
 	ContextMenuItemDrawHook item;
 	ContextMenuDrawHook menu;
 };
-// Original ContextMenuDrawHooksLayout.menu = 4.
-// Original ContextMenuDrawHooksLayout size = 8.
 struct ContextMenuDrawHooks : View<ContextMenuDrawHooks, ContextMenuDrawHooksLayout> {
 	using View::View;
 	CIV3_FIELDS(item, menu)
@@ -102,39 +94,24 @@ struct ContextMenuLayout {
 	embed<Form> form;                  // 0x0000
 	uint32_t style;                    // 0x0574, ContextMenu::from_right
 	embed<MenuItem> items[0x100];      // 0x0578
-	int32_t unknown_2178;              // 0x2178, 0 from the constructor and the clears
-	int32_t run_flag;                  // 0x217c, the modal loop's second argument, as open was given it
-	Code<uint32_t(int32_t, gaddr<void>)> hook; // 0x2180, cdecl (item, menu), 0 from the constructor; the main screen's menus set a callback [guess]
-	int32_t count;                     // 0x2184, the slots in use, separators among them
-	int32_t text_width;                // 0x2188, of the widest item
-	int32_t row_height;                // 0x218c, at least the font's
-	int32_t chosen;                    // 0x2190, the item chosen, or -1
+	int32_t unknown_2178;              // 0x2178
+	int32_t run_flag;                  // 0x217c, modal loop flag passed to open
+	Code<uint32_t(int32_t, gaddr<void>)> hook; // 0x2180, cdecl (item, menu)
+	int32_t count;                     // 0x2184, slots in use (including separators)
+	int32_t text_width;                // 0x2188
+	int32_t row_height;                // 0x218c
+	int32_t chosen;                    // 0x2190, chosen item index or -1
 	int32_t rows;                      // 0x2194
-	gaddr<Window> owner;               // 0x2198, told of the choice, or null [guess: the menu bar it drops from]
-	uint8_t dirty;                     // 0x219c, its size to be laid out anew
+	gaddr<Window> owner;               // 0x2198
+	uint8_t dirty;                     // 0x219c, needs layout
 	uint8_t pad3[0x21a0 - 0x219d];
-	// The scale of the items' icons: their widths by icon_scale_x and their
-	// heights by icon_scale_y over icon_scale, all 1 from the constructor.
 	int32_t icon_scale_x;              // 0x21a0
 	int32_t icon_scale_y;              // 0x21a4
 	int32_t icon_scale;                // 0x21a8
-	// Hooks of its drawing, cdecl, menu_hooks' from the constructor, the
-	// clears and each draw: one that draws an item's background, with (the
-	// menu, whether it is the chosen one, its rectangle), and one that
-	// draws the menu's own, with (the menu), instead of the menu's.
+	// cdecl draw hooks initialized from menu_hooks.
 	ContextMenuItemDrawHook item_hook; // 0x21ac
 	ContextMenuDrawHook draw_hook;     // 0x21b0
 };
-// Original ContextMenuLayout.style = 0x574.
-// Original ContextMenuLayout.items = 0x578.
-// Original ContextMenuLayout.run_flag = 0x217c.
-// Original ContextMenuLayout.count = 0x2184.
-// Original ContextMenuLayout.chosen = 0x2190.
-// Original ContextMenuLayout.dirty = 0x219c.
-// Original ContextMenuLayout.hook = 0x2180.
-// Original ContextMenuLayout.icon_scale_x = 0x21a0.
-// Original ContextMenuLayout.item_hook = 0x21ac.
-// Original ContextMenuLayout size = 0x21b4.
 struct ContextMenu : View<ContextMenu, ContextMenuLayout> {
 	using View::View;
 	CIV3_FIELDS(form, style, items, unknown_2178, run_flag, hook, count, text_width, row_height, chosen, rows, owner,
@@ -142,18 +119,16 @@ struct ContextMenu : View<ContextMenu, ContextMenuLayout> {
 	CIV3_VIRTUAL(mouse_released, 0x7c, uint32_t(int32_t, int32_t))
 
 	static constexpr int32_t capacity = 0x100;
-	// `style`'s bit of a menu opened to the left of where it is asked to be.
 	static constexpr uint32_t from_right = 0x2;
 
-	// What add_item and add_separator return.
 	enum Error : int32_t {
 		ok = 0,
-		full = 1,                      // or an id already there, or (add_separator) no free slot left
+		full = 1,
 		bad_argument = 3,
 		out_of_memory = 4,
-		no_item = 0xb,                 // no item of the id (or index -1)
+		no_item = 0xb,
 		slot_taken = 0xc,
-		out_of_range = 0x1b,           // an index past the slots in use
+		out_of_range = 0x1b,
 	};
 };
 
@@ -161,93 +136,69 @@ CIV3_GLOBAL(the_right_click_menu, right_click_menu, ContextMenu);
 
 namespace ui {
 
-// An item of `id` and `text` ("text|after" with '&' before its key letter;
-// the caller's string is cut at the '|' and the '&' while it is copied, and
-// left cut where the heap fails), then checked (checked) and given the
-// icon `icon` (context_menu_set_state) unless none. 0, or ContextMenu's
-// error.
+// Adds an item ("text|shortcut" with '&' mnemonic), returning ContextMenu::Error.
 int32_t context_menu_add_item(ContextMenu self, int32_t id, gaddr<int8_t> text, bool checked, Sprite icon);
-
-// A separator of `id` in the next slot. Its count goes up first: past the
-// capacity it comes down again and 1 is returned, but an id of -1 keeps it
-// up. 1 too where no slot has the id -1.
 int32_t context_menu_add_separator(ContextMenu self, int32_t id);
-
-// Lays the menu out where its size changed and opens it at (x, y) in its
-// parent or on the screen, within them, then runs its modal loop with
-// `flag` and tells its owner, if it has one, of the item chosen (its id),
-// or to close its menus where the item opens another. The chosen item, or
-// -1.
+// Lays out and runs the modal menu at (x, y); returns the chosen item or -1.
 int32_t context_menu_open(ContextMenu self, int32_t x, int32_t y, int32_t flag);
 
-// An item's constructor (0x00619be0) and clear (0x00619bf0): a free slot,
-// of id -1 and nothing else.
+// 0x00619be0 / 0x00619bf0
 MenuItem context_menu_item_construct(MenuItem self);
 void context_menu_item_clear(MenuItem self);
 
-// The menu's constructor (0x00619c10), the form's then its items' and its
-// own fields; its destructor (0x00619d30), which frees its items' texts
-// before the form's, and the deleting one (0x00619d10, and 0x0061b780 for
-// its surface part), which frees it too where `flags` has bit 0.
+// 0x00619c10 / 0x00619d30 / 0x00619d10 / 0x0061b780
 ContextMenu context_menu_construct(ContextMenu self);
 void context_menu_destruct(ContextMenu self);
 ContextMenu context_menu_delete(ContextMenu self, uint32_t flags);
 ContextMenu context_menu_surface_delete(Surface surface, uint32_t flags);
 
-// The menu's window made for `owner` (0x00619db0), without the surface's
-// markup and with no items; window_create's result.
+// 0x00619db0
 int32_t context_menu_create(ContextMenu self, gaddr<Window> owner);
-
-// The menu emptied (0x00619e10): its items, its cursor and its fields but
-// the style and the scale of its icons, its hooks menu_hooks'.
+// 0x00619e10
 void context_menu_reset(ContextMenu self);
-
-// The items' texts freed and their slots made free (0x0061a410).
+// 0x0061a410
 void context_menu_clear_items(ContextMenu self);
-
-// An item added (0x0061a110), unchecked and of no state, then given the
-// mark `mark` (MenuItem::marked) where it is there; 0 or
-// ContextMenu::no_item.
+// 0x0061a110
 int32_t context_menu_add_item_and_set_color(ContextMenu self, int32_t id, gaddr<int8_t> text, int32_t mark);
 
-// The item at `index` hidden (0x0061a220) or shown again (0x0061a280),
-// counted out of or into the rows; 0, or an error for -1 or an index past
-// the slots in use.
+// 0x0061a220 / 0x0061a280
 int32_t context_menu_hide(ContextMenu self, int32_t index);
 int32_t context_menu_show(ContextMenu self, int32_t index);
 
-// The item of `id` disabled (0x0061a2e0, MenuItem::submenu), checked
-// (0x0061a330) or given the icon `icon` (0x0061a380, its row as high as the
-// icon's scaled height at least); 0, ContextMenu::no_item, or
-// bad_argument for no icon.
+// 0x0061a2e0 / 0x0061a330 / 0x0061a380
 int32_t context_menu_disable_item(ContextMenu self, int32_t id);
 int32_t context_menu_check(ContextMenu self, int32_t id);
 int32_t context_menu_set_state(ContextMenu self, int32_t id, Sprite icon);
-// A long menu split into pages (the right-click menu's, whose class's
-// fields after the menu's are its scroll), and its More item's hook (cdecl
-// (item, menu)), civ3/ui/main_screen_slots.cpp.
+// Paginates a long right-click menu and handles its "More" item hook.
 void context_menu_split(ContextMenu self, int32_t first, int32_t last, int32_t count);
 uint32_t context_menu_more(int32_t item, ContextMenu menu);
 
-// The slot of the item of `id` (0x0061af00), searched up to the first free
-// one, or -1.
+// 0x0061af00
 int32_t context_menu_find(ContextMenu self, int32_t id);
-
-// The menu's text width widened to fit the item at `index` (0x0061af30):
-// what is drawn before its text (the check mark, the scaled icon), its text
-// and, after a gap on each side, what follows its '|'.
+// 0x0061af30
 void context_menu_measure_item(ContextMenu self, int32_t index);
-
-// The text width widened to fit `text` ("text|after", 0x0061b0c0), or
-// measured anew from every item where `text` is null.
+// 0x0061b0c0
 void context_menu_measure(ContextMenu self, gaddr<const char> text);
-
-// The item chosen, or -1 where none is or it is disabled (0x0061b200).
+// 0x0061b200
 int32_t context_menu_chosen(ContextMenu self);
-
-// A window taken off the modal windows' stack and closed (0x0061a880).
+// 0x0061a880
 void window_dismiss(Window self);
 
 } // namespace ui
 } // namespace civ3
 
+namespace civ3::ui {
+
+void context_menu_draw(civ3::ContextMenu self);
+void context_menu_draw_item(ContextMenu self, int32_t index, uint32_t blit);
+
+void context_menu_change_chosen(ContextMenu self, int32_t old, int32_t chosen);
+void context_menu_hover(ContextMenu self, int32_t x, int32_t y);
+uint32_t context_menu_mouse_move(ContextMenu self, int32_t x, int32_t y);
+uint32_t context_menu_mouse_down(ContextMenu self, int32_t x, int32_t y);
+uint32_t context_menu_mouse_up(ContextMenu self, int32_t x, int32_t y);
+uint32_t context_menu_right_down(ContextMenu self, int32_t x, int32_t y);
+uint32_t context_menu_right_up(ContextMenu self, int32_t x, int32_t y);
+uint32_t context_menu_key_down(ContextMenu self, int32_t ch, uint32_t key);
+
+} // namespace civ3::ui

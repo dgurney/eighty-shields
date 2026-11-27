@@ -12,7 +12,7 @@ project(civ3remaster LANGUAGES C CXX)
 # tools/bundle-ios.sh makes the iOS app out of a plain executable.
 if(IOS)
 	set(CMAKE_MACOSX_BUNDLE OFF)
-	enable_language(OBJCXX) # platform/src/haptic_ios.mm
+	enable_language(OBJCXX) # platform/src/window/haptic_ios.mm
 endif()
 
 # The repository's git hooks (tools/hooks/install.sh, docs/testing.md, "The
@@ -62,7 +62,7 @@ endif()
 set(CIV3_IDENTITY_HEADER "${CMAKE_BINARY_DIR}/generated/net_identity.h")
 add_custom_target(build_identity
 	COMMAND "${CMAKE_COMMAND}" "-DBASH=${CIV3_IDENTITY_BASH}" "-DSOURCE=${CMAKE_SOURCE_DIR}"
-		"-DTEMPLATE=${CMAKE_SOURCE_DIR}/platform/src/net_identity.h.in" "-DOUT=${CIV3_IDENTITY_HEADER}"
+		"-DTEMPLATE=${CMAKE_SOURCE_DIR}/platform/src/net/net_identity.h.in" "-DOUT=${CIV3_IDENTITY_HEADER}"
 		-P "${CMAKE_SOURCE_DIR}/cmake/BuildIdentity.cmake"
 	BYPRODUCTS "${CIV3_IDENTITY_HEADER}"
 	COMMENT "The build's identity"
@@ -436,20 +436,17 @@ target_include_directories(platform_host PUBLIC platform/include)
 target_compile_options(platform_host PRIVATE ${CIV3_WARNINGS})
 target_link_libraries(platform_host PUBLIC Threads::Threads)
 
-# The platform layer: the file system, INI files, windowing, audio, video,
-# fonts, and networking (platform/include/platform/).
-file(GLOB PLATFORM_SOURCES CONFIGURE_DEPENDS platform/src/*.cpp)
+file(GLOB_RECURSE PLATFORM_SOURCES CONFIGURE_DEPENDS platform/src/*.cpp)
 if(NOT CIV3_DEBUG_OVERLAY)
-	list(REMOVE_ITEM PLATFORM_SOURCES ${CMAKE_SOURCE_DIR}/platform/src/overlay.cpp)
+	list(REMOVE_ITEM PLATFORM_SOURCES ${CMAKE_SOURCE_DIR}/platform/src/video/overlay.cpp)
 endif()
 add_library(platform STATIC ${PLATFORM_SOURCES})
-# The long press's haptic tap.
 if(IOS)
-	target_sources(platform PRIVATE platform/src/haptic_ios.mm)
-	set_source_files_properties(platform/src/haptic_ios.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+	target_sources(platform PRIVATE platform/src/window/haptic_ios.mm)
+	set_source_files_properties(platform/src/window/haptic_ios.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 	target_link_libraries(platform PRIVATE "-framework UIKit")
 endif()
-target_include_directories(platform PUBLIC platform/include)
+target_include_directories(platform PUBLIC platform/include PRIVATE platform/src)
 target_link_libraries(platform PUBLIC platform_host SDL3::SDL3 PRIVATE miniaudio ffmpeg Freetype::Freetype Threads::Threads enet)
 # The build's identity (net_identity.h), written by a step of every build.
 target_include_directories(platform PRIVATE "${CMAKE_BINARY_DIR}/generated")
@@ -560,8 +557,8 @@ set(CIV3_CXX_COMPILER_ID "${CMAKE_CXX_COMPILER_ID}" CACHE INTERNAL "Compiler fam
 add_executable(json_ban_test tools/tests/json_ban.cpp)
 add_test(NAME json_ban COMMAND json_ban_test "${CMAKE_SOURCE_DIR}")
 add_test(NAME json_ban_self COMMAND json_ban_test --self-test)
-add_executable(gl_raster_test platform/test/gl_raster_test.cpp platform/src/gl_raster.cpp)
-target_include_directories(gl_raster_test PRIVATE platform/src)
+add_executable(gl_raster_test platform/test/gl_raster_test.cpp platform/src/video/gl_raster.cpp)
+target_include_directories(gl_raster_test PRIVATE platform/src/video)
 target_link_libraries(gl_raster_test PRIVATE Freetype::Freetype)
 add_test(NAME gl_raster COMMAND gl_raster_test)
 # Rule-logic unit tests (#460): run game logic headless on real saves against
@@ -652,7 +649,7 @@ add_test(NAME gesture COMMAND gesture_test)
 # The network session (platform/net.h) and its backend's nodes, several in
 # one process over 127.0.0.1, on the virtual clock.
 add_executable(net_test platform/test/net_test.cpp)
-target_include_directories(net_test PRIVATE platform/src)
+target_include_directories(net_test PRIVATE platform/src/net)
 target_link_libraries(net_test PRIVATE platform enet)
 target_compile_options(net_test PRIVATE ${CIV3_WARNINGS})
 add_test(NAME net COMMAND net_test)

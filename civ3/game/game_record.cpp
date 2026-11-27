@@ -23,12 +23,10 @@
 // original.
 
 #include "civ3/engine/saved_fields.h"
-#include "civ3/game/native/game_record.h"
-#include "civ3/engine/native/dataio.h"
+#include "civ3/game/game.h"
+#include "civ3/engine/dataio.h"
 #include "civ3/game/scenario.h"
 #include "civ3/crt/runtime.h"
-#include "civ3/engine/dataio.h"
-#include "civ3/game/game.h"
 #include "civ3/game/save.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/guest/override.h"

@@ -1,9 +1,3 @@
-// The players: 32 of them in a static array, which the
-// community calls Leader. Not to be confused with the scenario's LEAD
-// records (biq::Leader, civ3/include/civ3/game/biq/leader.h), from which a
-// game's players are set up.
-// The constructor and the saved
-// record's write, read and size are in civ3/game/player.cpp.
 #pragma once
 
 #include "civ3/guest/virtual.h"
@@ -12,8 +6,13 @@
 #include "civ3/guest/override.h"
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
-#include "civ3/guest/virtual.h"
 
+// The players: 32 of them in a static array, which the
+// community calls Leader. Not to be confused with the scenario's LEAD
+// records (biq::Leader, civ3/include/civ3/game/biq/leader.h), from which a
+// game's players are set up.
+// The constructor and the saved
+// record's write, read and size are in civ3/game/player.cpp.
 namespace civ3 {
 
 struct Unit;
@@ -29,10 +28,6 @@ struct TripleNodeLayout {
 	gaddr<TripleNode> next;            // 0x10
 	gaddr<TripleNode> prev;            // 0x14
 };
-// Original TripleNodeLayout.item = 0x04.
-// Original TripleNodeLayout.next = 0x10.
-// Original TripleNodeLayout.prev = 0x14.
-// Original TripleNodeLayout size = 0x18.
 struct TripleNode : View<TripleNode, TripleNodeLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, item, next, prev)
@@ -49,10 +44,6 @@ struct TripleListLayout {
 	gaddr<TripleNode> head;            // 0x08
 	gaddr<TripleNode> tail;            // 0x0c
 };
-// Original TripleListLayout.count = 0x04.
-// Original TripleListLayout.head = 0x08.
-// Original TripleListLayout.tail = 0x0c.
-// Original TripleListLayout size = 0x10.
 struct TripleList : View<TripleList, TripleListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, count, head, tail)
@@ -67,11 +58,6 @@ struct CultureLayout {
 	int32_t per_turn;                  // 0x24, its cities' culture of the last turn, never below none
 	int32_t owner;                     // 0x28, the player; -1 from the constructor
 };
-// Original CultureLayout.level = 0x1c.
-// Original CultureLayout.total = 0x20.
-// Original CultureLayout.per_turn = 0x24.
-// Original CultureLayout.owner = 0x28.
-// Original CultureLayout size = 0x2c.
 struct Culture : View<Culture, CultureLayout> {
 	using View::View;
 	CIV3_FIELDS(io, level, total, per_turn, owner)
@@ -95,15 +81,6 @@ struct EspionageLayout {
 	int32_t unknown_34;                // 0x34, -1 from every start
 	int32_t cost;                      // 0x38, in gold
 };
-// Original EspionageLayout.owner = 0x1c.
-// Original EspionageLayout.chance = 0x20.
-// Original EspionageLayout.mission = 0x24.
-// Original EspionageLayout.kind = 0x28.
-// Original EspionageLayout.city = 0x2c.
-// Original EspionageLayout.city_owner = 0x30.
-// Original EspionageLayout.unknown_34 = 0x34.
-// Original EspionageLayout.cost = 0x38.
-// Original EspionageLayout size = 0x3c.
 struct Espionage : View<Espionage, EspionageLayout> {
 	using View::View;
 	CIV3_FIELDS(io, owner, chance, unknown_21, mission, kind, city, city_owner, unknown_34, cost)
@@ -127,11 +104,6 @@ struct RingLayout {
 	int32_t count;                     // 0x00c
 	int32_t items[256];                // 0x010, the i'th of them at (start + i) % 256
 };
-// Original RingLayout.changed = 0x004.
-// Original RingLayout.start = 0x008.
-// Original RingLayout.count = 0x00c.
-// Original RingLayout.items = 0x010.
-// Original RingLayout size = 0x410.
 struct Ring : View<Ring, RingLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, changed, start, count, items)
@@ -162,7 +134,6 @@ struct PlayerHashLayout {
 	int32_t bucket_count;              // 0x0c
 	uint32_t mask;                     // 0x10, 0x1f from the constructor
 };
-// Original PlayerHashLayout size = 0x14.
 struct PlayerHash : View<PlayerHash, PlayerHashLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, buckets, count, bucket_count, mask)
@@ -324,121 +295,6 @@ struct PlayerLayout {
 	embed<TripleList> lists_1ed0[32];  // 0x1ed0, by other; saved from minor 6 on
 	embed<PlayerHash> hash;            // 0x20d0, not saved
 };
-// Original PlayerLayout.id = 0x001c.
-// Original PlayerLayout.race = 0x0020.
-// Original PlayerLayout.unknown_24 = 0x0024.
-// Original PlayerLayout.unknown_28 = 0x0028.
-// Original PlayerLayout.capital = 0x002c.
-// Original PlayerLayout.difficulty = 0x0030.
-// Original PlayerLayout.government_timer = 0x0034.
-// Original PlayerLayout.next_military_leader = 0x0038.
-// Original PlayerLayout.golden_age_end = 0x003c.
-// Original PlayerLayout.flags = 0x0040.
-// Original PlayerLayout.gold_key = 0x0044.
-// Original PlayerLayout.gold_rest = 0x0048.
-// Original PlayerLayout.score = 0x004c.
-// Original PlayerLayout.unknown_50 = 0x0050.
-// Original PlayerLayout.anarchy_turns = 0x009c.
-// Original PlayerLayout.government = 0x00a0.
-// Original PlayerLayout.mobilized = 0x00a4.
-// Original PlayerLayout.tiles_discovered = 0x00a8.
-// Original PlayerLayout.tech_acquired_pending = 0x00ac.
-// Original PlayerLayout.tech_acquired_first_source = 0x00ad.
-// Original PlayerLayout.tech_acquired_second_source = 0x00cd.
-// Original PlayerLayout.acquired_tech = 0x00f0.
-// Original PlayerLayout.era = 0x00f4.
-// Original PlayerLayout.research_bulbs = 0x00f8.
-// Original PlayerLayout.research = 0x00fc.
-// Original PlayerLayout.research_turns = 0x0100.
-// Original PlayerLayout.future_techs = 0x0104.
-// Original PlayerLayout.units_by_strategy = 0x0108.
-// Original PlayerLayout.units_in_production = 0x0148.
-// Original PlayerLayout.army_count = 0x0188.
-// Original PlayerLayout.unit_count = 0x018c.
-// Original PlayerLayout.military_unit_count = 0x0190.
-// Original PlayerLayout.city_count = 0x0194.
-// Original PlayerLayout.colony_count = 0x0198.
-// Original PlayerLayout.landmass_count = 0x019c.
-// Original PlayerLayout.tech_count = 0x01a0.
-// Original PlayerLayout.luxury_rate = 0x01a4.
-// Original PlayerLayout.science_rate = 0x01a8.
-// Original PlayerLayout.tax_rate = 0x01ac.
-// Original PlayerLayout.relations = 0x01b0.
-// Original PlayerLayout.unknown_b30 = 0x0b30.
-// Original PlayerLayout.unknown_bb0 = 0x0bb0.
-// Original PlayerLayout.unknown_c30 = 0x0c30.
-// Original PlayerLayout.unknown_cb0 = 0x0cb0.
-// Original PlayerLayout.at_war = 0x0d30.
-// Original PlayerLayout.embassy = 0x0d50.
-// Original PlayerLayout.spy = 0x0d70.
-// Original PlayerLayout.unknown_d90 = 0x0d90.
-// Original PlayerLayout.unknown_db0 = 0x0db0.
-// Original PlayerLayout.unknown_e30 = 0x0e30.
-// Original PlayerLayout.contact = 0x0eb0.
-// Original PlayerLayout.treaties = 0x0f30.
-// Original PlayerLayout.alliances = 0x0fb0.
-// Original PlayerLayout.embargoes = 0x1030.
-// Original PlayerLayout.kept_queue = 0x10b0.
-// Original PlayerLayout.colour = 0x10f8.
-// Original PlayerLayout.custom_leader_name = 0x10fc.
-// Original PlayerLayout.custom_leader_title = 0x111c.
-// Original PlayerLayout.custom_formal_name = 0x1134.
-// Original PlayerLayout.custom_noun = 0x115c.
-// Original PlayerLayout.custom_adjective = 0x1184.
-// Original PlayerLayout.custom_gender = 0x11ac.
-// Original PlayerLayout.custom_198 = 0x11b0.
-// Original PlayerLayout.arrays_allocated = 0x11b4.
-// Original PlayerLayout.destroyed_by = 0x11b5.
-// Original PlayerLayout.score_parts = 0x11b8.
-// Original PlayerLayout.airbase_count = 0x11c8.
-// Original PlayerLayout.victory_points = 0x11cc.
-// Original PlayerLayout.radar_tower_count = 0x11dc.
-// Original PlayerLayout.outpost_count = 0x11e0.
-// Original PlayerLayout.hotseat_accepted = 0x11e4.
-// Original PlayerLayout.password = 0x1204.
-// Original PlayerLayout.next_city_name = 0x1308.
-// Original PlayerLayout.repeat_unit_production = 0x130c.
-// Original PlayerLayout.deal_waiting = 0x130d.
-// Original PlayerLayout.deal_message = 0x1330.
-// Original PlayerLayout.deal_arg = 0x13b0.
-// Original PlayerLayout.deal_from = 0x1430.
-// Original PlayerLayout.deal_no_audience = 0x14b0.
-// Original PlayerLayout.deal_meeting = 0x14d0.
-// Original PlayerLayout.deal_their_proposal = 0x14f0.
-// Original PlayerLayout.contact_waiting = 0x1510.
-// Original PlayerLayout.contact_kind = 0x1530.
-// Original PlayerLayout.record_version = 0x15b0.
-// Original PlayerLayout.cities_lost = 0x15b4.
-// Original PlayerLayout.unknown_15b8 = 0x15b8.
-// Original PlayerLayout.capital_loss_turns = 0x15c8.
-// Original PlayerLayout.capital_taker = 0x15cc.
-// Original PlayerLayout.age_flags = 0x15d0.
-// Original PlayerLayout.science_age_end = 0x15d4.
-// Original PlayerLayout.next_scientific_leader = 0x15d8.
-// Original PlayerLayout.building_counts = 0x15dc.
-// Original PlayerLayout.improvements_ordered = 0x15e0.
-// Original PlayerLayout.improvement_weights = 0x15e4.
-// Original PlayerLayout.small_wonder_cities = 0x15e8.
-// Original PlayerLayout.small_wonders_announced = 0x15ec.
-// Original PlayerLayout.unit_type_counts = 0x15f0.
-// Original PlayerLayout.units_ordered = 0x15f4.
-// Original PlayerLayout.unit_weights = 0x15f8.
-// Original PlayerLayout.spaceship_parts = 0x15fc.
-// Original PlayerLayout.unknown_1600 = 0x1600.
-// Original PlayerLayout.unknown_1604 = 0x1604.
-// Original PlayerLayout.unknown_1608 = 0x1608.
-// Original PlayerLayout.unknown_160c = 0x160c.
-// Original PlayerLayout.cities_on_landmass = 0x1610.
-// Original PlayerLayout.unknown_1614 = 0x1614.
-// Original PlayerLayout.spare_resources = 0x1618.
-// Original PlayerLayout.lists = 0x161c.
-// Original PlayerLayout.culture = 0x181c.
-// Original PlayerLayout.espionage = 0x1848.
-// Original PlayerLayout.research_goals = 0x18c0.
-// Original PlayerLayout.hotseat_offers = 0x1cd0.
-// Original PlayerLayout.lists_1ed0 = 0x1ed0.
-// Original PlayerLayout.hash = 0x20d0.
-// Original PlayerLayout size = 0x20e4.
 struct Player : View<Player, PlayerLayout> {
 	// A bit of `flags`: the person has seen the plague's popup (VERBOSE_PLAGUE),
 	// after which a city's plague is told by a summary (cities::catch_plague).
@@ -1209,3 +1065,12 @@ bool look_up(PlayerHash h, int32_t key, gaddr<int32_t> value);
 
 } // namespace civ3::hash_table
 
+namespace civ3::game {
+
+civ3::Player player_construct(civ3::Player p);
+civ3::Player player_base_construct(civ3::Player p);
+uint32_t player_record_size(civ3::Player p);
+uint32_t player_write(civ3::Player p, gaddr<void> bytes);
+uint32_t player_read(civ3::Player p, gaddr<void> bytes);
+
+} // namespace civ3::game

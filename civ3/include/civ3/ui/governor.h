@@ -1,14 +1,3 @@
-// The city governor's dialog (GOVERNOR_WIN, the global `governor`): the
-// city screen's governor button, its key and the main screen's menu of a
-// city open it on a city of the person on the screen (governor_open). Its
-// General tab has the governor's seven bits (labels.txt's "Manage citizen
-// moods" to "Never build Small Wonders"), each Yes or No; its Production
-// tab the fifteen kinds of builds ("Produce Offensive Ground Units" to
-// "Produce Culture"), each Never, Sometimes or Often. Each row also has the
-// cities it applies to: this city, all the person's, or those on its
-// landmass. OK (or RETURN) applies them (governor_apply), and with the
-// check box "Default Setting for New Cities" makes them the new game's
-// defaults too; the close button (or ESC) leaves the cities as they were.
 #pragma once
 
 #include "civ3/engine/flc.h"
@@ -20,6 +9,17 @@
 #include "civ3/ui/regions.h"
 #include "civ3/guest/view.h"
 
+// The city governor's dialog (GOVERNOR_WIN, the global `governor`): the
+// city screen's governor button, its key and the main screen's menu of a
+// city open it on a city of the person on the screen (governor_open). Its
+// General tab has the governor's seven bits (labels.txt's "Manage citizen
+// moods" to "Never build Small Wonders"), each Yes or No; its Production
+// tab the fifteen kinds of builds ("Produce Offensive Ground Units" to
+// "Produce Culture"), each Never, Sometimes or Often. Each row also has the
+// cities it applies to: this city, all the person's, or those on its
+// landmass. OK (or RETURN) applies them (governor_apply), and with the
+// check box "Default Setting for New Cities" makes them the new game's
+// defaults too; the close button (or ESC) leaves the cities as they were.
 namespace civ3 {
 
 // The dialog's picker (constructor 0x0053e0a0, vtable
@@ -33,8 +33,6 @@ struct GovernorPickerLayout {
 	// cities 29 to 43; 0 from the constructor.
 	int32_t id;                        // 0x34bc
 };
-// Original GovernorPickerLayout.id = 0x34bc.
-// Original GovernorPickerLayout size = 0x34c0.
 
 struct GovernorPicker : View<GovernorPicker, GovernorPickerLayout> {
 	using View::View;
@@ -80,24 +78,6 @@ struct GovernorLayout {
 	embed<UiRect> ok_rect;             // 0x943b8
 	embed<UiRect> close_rect;          // 0x943c8
 };
-// Original GovernorLayout.defaults_box = 0x574.
-// Original GovernorLayout.sprite_c08 = 0xc08.
-// Original GovernorLayout.city = 0xc34.
-// Original GovernorLayout.hover_tab = 0xc38.
-// Original GovernorLayout.hover_button = 0xc40.
-// Original GovernorLayout.close_sprite = 0xc48.
-// Original GovernorLayout.texts = 0xc4c.
-// Original GovernorLayout.tab = 0x31e0.
-// Original GovernorLayout.general_pickers = 0x31e4.
-// Original GovernorLayout.production_pickers = 0x31464.
-// Original GovernorLayout.general = 0x942e4.
-// Original GovernorLayout.production = 0x9431c.
-// Original GovernorLayout.open_picker = 0x94394.
-// Original GovernorLayout.general_tab_rect = 0x94398.
-// Original GovernorLayout.production_tab_rect = 0x943a8.
-// Original GovernorLayout.ok_rect = 0x943b8.
-// Original GovernorLayout.close_rect = 0x943c8.
-// Original GovernorLayout size = 0x943d8.
 struct Governor : View<Governor, GovernorLayout> {
 	using View::View;
 	CIV3_FIELDS(form, defaults_box, sprite_c08, city, hover_tab, hover_tab_shown, hover_button, ok_sprite, close_sprite,
@@ -189,3 +169,11 @@ void governor_picker_chosen(GovernorPicker self);
 } // namespace ui
 } // namespace civ3
 
+namespace civ3::ui {
+
+Governor governor_delete(Governor self, uint32_t flags);
+Governor governor_base_delete(Surface surface, uint32_t flags);
+uint32_t governor_static_initialize();
+void governor_static_destroy();
+
+} // namespace civ3::ui

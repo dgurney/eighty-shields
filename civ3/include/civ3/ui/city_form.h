@@ -1,5 +1,3 @@
-// The city screen (C3X's City_Form): the form, the global object city_form,
-// that shows a city, its tiles, citizens, production and improvements.
 #pragma once
 
 #include "civ3/guest/virtual.h"
@@ -14,7 +12,10 @@
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/scroll_bar.h"
 #include "civ3/guest/view.h"
+#include "civ3/game/biq/unit_type.h"
 
+// The city screen (C3X's City_Form): the form, the global object city_form,
+// that shows a city, its tiles, citizens, production and improvements.
 namespace civ3 {
 
 // The screen (constructor city_form_construct, 0x00416170), 0x9a08 bytes:
@@ -199,111 +200,6 @@ struct CityFormLayout {
 	int32_t unknown_99d8;              // 0x99d8, -1 as the mouse's cursor is put back; no code of the exe reads it
 	embed<Sprite> queue_base;          // 0x99dc, City Screen\queuebase.pcx
 };
-// Original CityFormLayout.paths = 0x574.
-// Original CityFormLayout.unknown_19c4 = 0x19c4.
-// Original CityFormLayout.list_shown = 0x19c5.
-// Original CityFormLayout.queue_shown = 0x19cc.
-// Original CityFormLayout.open = 0x19cd.
-// Original CityFormLayout.adding_to_queue = 0x19ce.
-// Original CityFormLayout.yields_dirty = 0x19cf.
-// Original CityFormLayout.unknown_19d0 = 0x19d0.
-// Original CityFormLayout.era = 0x19d4.
-// Original CityFormLayout.art_era = 0x19d8.
-// Original CityFormLayout.culture_group = 0x19dc.
-// Original CityFormLayout.art_culture_group = 0x19e0.
-// Original CityFormLayout.opener = 0x19e4.
-// Original CityFormLayout.hover_tile = 0x19e8.
-// Original CityFormLayout.city = 0x19ec.
-// Original CityFormLayout.production_button = 0x19f0.
-// Original CityFormLayout.city_view_button = 0x20c4.
-// Original CityFormLayout.close_button = 0x2798.
-// Original CityFormLayout.next_button = 0x2e6c.
-// Original CityFormLayout.previous_button = 0x3540.
-// Original CityFormLayout.hurry_button = 0x3c14.
-// Original CityFormLayout.draft_button = 0x42e8.
-// Original CityFormLayout.governor_button = 0x49bc.
-// Original CityFormLayout.resources_button = 0x5090.
-// Original CityFormLayout.background = 0x5764.
-// Original CityFormLayout.hurry_pictures = 0x5790.
-// Original CityFormLayout.governor_pictures = 0x5814.
-// Original CityFormLayout.draft_pictures = 0x5898.
-// Original CityFormLayout.production_pictures = 0x591c.
-// Original CityFormLayout.citizens_head = 0x59a0.
-// Original CityFormLayout.surface_59cc = 0x59cc.
-// Original CityFormLayout.icons = 0x5c84.
-// Original CityFormLayout.large_icons = 0x60d0.
-// Original CityFormLayout.sprite_6180 = 0x6180.
-// Original CityFormLayout.resources_pictures = 0x61ac.
-// Original CityFormLayout.previous_pictures = 0x6230.
-// Original CityFormLayout.next_pictures = 0x62b4.
-// Original CityFormLayout.city_view_pictures = 0x6338.
-// Original CityFormLayout.close_pictures = 0x63bc.
-// Original CityFormLayout.bottom_bar = 0x6440.
-// Original CityFormLayout.bottom_alpha = 0x646c.
-// Original CityFormLayout.top_bar = 0x6498.
-// Original CityFormLayout.top_alpha = 0x64c4.
-// Original CityFormLayout.queue_box = 0x64f0.
-// Original CityFormLayout.queue_bar = 0x651c.
-// Original CityFormLayout.improvement_icons_small = 0x6548.
-// Original CityFormLayout.improvement_icons_large = 0x654c.
-// Original CityFormLayout.luxury_icons = 0x6550.
-// Original CityFormLayout.sprite_6664 = 0x6664.
-// Original CityFormLayout.sprite_6690 = 0x6690.
-// Original CityFormLayout.citizens_box = 0x66bc.
-// Original CityFormLayout.shields_box = 0x66cc.
-// Original CityFormLayout.unknown_66dc = 0x66dc.
-// Original CityFormLayout.surplus_box = 0x66ec.
-// Original CityFormLayout.eaten_box = 0x66fc.
-// Original CityFormLayout.commerce_box = 0x670c.
-// Original CityFormLayout.tax_box = 0x671c.
-// Original CityFormLayout.science_box = 0x672c.
-// Original CityFormLayout.luxury_box = 0x673c.
-// Original CityFormLayout.corruption_box = 0x674c.
-// Original CityFormLayout.food_box = 0x675c.
-// Original CityFormLayout.shields_stock_box = 0x676c.
-// Original CityFormLayout.production_box = 0x677c.
-// Original CityFormLayout.city_view_box = 0x678c.
-// Original CityFormLayout.unknown_679c = 0x679c.
-// Original CityFormLayout.close_box = 0x67ac.
-// Original CityFormLayout.previous_box = 0x67bc.
-// Original CityFormLayout.next_box = 0x67cc.
-// Original CityFormLayout.draft_box = 0x67dc.
-// Original CityFormLayout.governor_box = 0x67ec.
-// Original CityFormLayout.resources_box = 0x67fc.
-// Original CityFormLayout.hurry_box = 0x680c.
-// Original CityFormLayout.improvements_box = 0x681c.
-// Original CityFormLayout.unknown_682c = 0x682c.
-// Original CityFormLayout.culture_box = 0x683c.
-// Original CityFormLayout.units_box = 0x684c.
-// Original CityFormLayout.pollution_box = 0x685c.
-// Original CityFormLayout.unknown_686c = 0x686c.
-// Original CityFormLayout.unknown_687c = 0x687c.
-// Original CityFormLayout.unknown_688c = 0x688c.
-// Original CityFormLayout.queue_window_box = 0x689c.
-// Original CityFormLayout.map_box = 0x68ac.
-// Original CityFormLayout.units_scroll_bar = 0x68bc.
-// Original CityFormLayout.production_list = 0x7c7c.
-// Original CityFormLayout.queue_list = 0x8364.
-// Original CityFormLayout.improvements_list = 0x8a4c.
-// Original CityFormLayout.queue_window = 0x9134.
-// Original CityFormLayout.first_unit_row = 0x96ac.
-// Original CityFormLayout.units_rows = 0x96b0.
-// Original CityFormLayout.tip_shown = 0x96b4.
-// Original CityFormLayout.citizens_due = 0x96b5.
-// Original CityFormLayout.hover_citizen = 0x96b8.
-// Original CityFormLayout.hover_unit_row = 0x96bc.
-// Original CityFormLayout.hover_region = 0x96c0.
-// Original CityFormLayout.cursor_set = 0x96c4.
-// Original CityFormLayout.unit_animation = 0x96c8.
-// Original CityFormLayout.section_labels = 0x9850.
-// Original CityFormLayout.city_name_texts = 0x989c.
-// Original CityFormLayout.culture_texts = 0x98a8.
-// Original CityFormLayout.queue_texts = 0x98b0.
-// Original CityFormLayout.garrison_texts = 0x98bc.
-// Original CityFormLayout.line_copy = 0x98d0.
-// Original CityFormLayout.unknown_99d8 = 0x99d8.
-// Original CityFormLayout.queue_base = 0x99dc.
-// Original CityFormLayout size = 0x9a08.
 struct CityForm : View<CityForm, CityFormLayout> {
 	using View::View;
 	CIV3_FIELDS(form, paths, unknown_19c4, list_shown, queue_shown, open, adding_to_queue, yields_dirty, unknown_19d0,
@@ -481,9 +377,6 @@ struct LuxuryListLayout {
 	gaddr<LuxuryEntry> last;           // 0x8
 	gaddr<LuxuryEntry> end;            // 0xc
 };
-// Original LuxuryListLayout.first = 0x4.
-// Original LuxuryListLayout.last = 0x8.
-// Original LuxuryListLayout size = 0x10.
 struct LuxuryList : View<LuxuryList, LuxuryListLayout> {
 	using View::View;
 	CIV3_FIELDS(allocator, first, last, end)
@@ -543,8 +436,7 @@ uint32_t city_list_draw_row(TaggedListBox list, int32_t row);
 uint32_t city_production_button_draw(Button self);
 uint32_t city_list_right_press(Form form_base, int32_t x, int32_t y);
 
-// The city cursor is entry 13 of the art and hotspot arrays
-// (the city_cursor symbols in overrides.toml).
+// Index shared by the cursor sprite and hotspot arrays.
 inline constexpr uint32_t city_cursor_index = 13;
 
 // The palette of a player's colour scheme (Player::colour).
@@ -985,3 +877,42 @@ void city_form_improvement_popup(CityForm self, int32_t building);
 } // namespace ui
 } // namespace civ3
 
+namespace civ3::ui {
+
+uint32_t city_form_static_initialize();
+void city_form_static_destroy();
+uint32_t city_form_poll(civ3::CityForm self);
+gaddr<ScrollBar> tagged_list_box_slot_18(Form base);
+uint32_t tagged_list_box_slot_58(Form base);
+uint32_t tagged_list_box_part_paint(ListBoxBase base);
+
+} // namespace civ3::ui
+
+namespace civ3::ui {
+
+uint32_t luxury_list_static_initialize();
+uint32_t luxury_list_static_destroy();
+uint32_t luxury_list_destruct(civ3::biq::IntVector v);
+LuxuryEntry luxury_list_at(civ3::biq::IntVector v, uint32_t i);
+
+} // namespace civ3::ui
+
+namespace civ3 {
+struct City;
+}
+
+namespace civ3::ui {
+
+City city_form_queue_choose();
+
+} // namespace civ3::ui
+
+namespace civ3 {
+struct Form;
+}
+
+namespace civ3::ui {
+
+void improvements_list_click(Form form, uint32_t unused_arg_0, uint32_t unused_arg_1);
+
+} // namespace civ3::ui

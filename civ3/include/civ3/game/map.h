@@ -56,35 +56,6 @@ struct TileLayout {
 	uint32_t radar_cover;              // 0xd4, a bit per player: one of its radar towers covers it
 	gaddr<struct TileEffect> effect;   // 0xd8, an animated effect on it, which reset releases, or 0; not saved
 };
-// Original TileLayout.rivers = 0x04.
-// Original TileLayout.territory = 0x05.
-// Original TileLayout.unknown_06 = 0x06.
-// Original TileLayout.resource = 0x08.
-// Original TileLayout.unit = 0x0c.
-// Original TileLayout.art = 0x10.
-// Original TileLayout.old_flags = 0x14.
-// Original TileLayout.barbarian_tribe = 0x18.
-// Original TileLayout.city = 0x1a.
-// Original TileLayout.building = 0x1c.
-// Original TileLayout.landmass = 0x1e.
-// Original TileLayout.version = 0x20.
-// Original TileLayout.unknown_21 = 0x21.
-// Original TileLayout.victory_location = 0x22.
-// Original TileLayout.unknown_24 = 0x24.
-// Original TileLayout.flags = 0x28.
-// Original TileLayout.unknown_34 = 0x34.
-// Original TileLayout.shake = 0x38.
-// Original TileLayout.io = 0x3c.
-// Original TileLayout.explored = 0x58.
-// Original TileLayout.visible = 0x5c.
-// Original TileLayout.sight_mask = 0x68.
-// Original TileLayout.city_area = 0x6c.
-// Original TileLayout.connected_city = 0x6e.
-// Original TileLayout.seen_overlays = 0xae.
-// Original TileLayout.visible_by_recon = 0xd0.
-// Original TileLayout.radar_cover = 0xd4.
-// Original TileLayout.effect = 0xd8.
-// Original TileLayout size = 0xdc.
 struct Tile : View<Tile, TileLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, rivers, territory, unknown_06, resource, unit, art, old_flags, barbarian_tribe, city,
@@ -310,10 +281,6 @@ struct ContinentLayout {
 	int32_t is_land;                   // 0x20, 1 for land, 0 for water: its reset's argument is whether it is water
 	int32_t tile_count;                // 0x24, its tiles; a sea of more than 20 is no lake [likely]
 };
-// Original ContinentLayout.item_vtable = 0x1c.
-// Original ContinentLayout.is_land = 0x20.
-// Original ContinentLayout.tile_count = 0x24.
-// Original ContinentLayout size = 0x28.
 struct Continent : View<Continent, ContinentLayout> {
 	using View::View;
 	CIV3_FIELDS(io, item_vtable, is_land, tile_count)
@@ -439,29 +406,6 @@ struct MapLayout {
 	uint8_t pad5[0x234 - 0x232];
 	embed<MapRendererStorage> renderer; // 0x234, where the map's renderer starts (civ3/ui/map_renderer.h): its vtable
 };
-// Original MapLayout.world = 0x004.
-// Original MapLayout.landmass_regions = 0x038.
-// Original MapLayout.tile_regions = 0x03c.
-// Original MapLayout.tile_count = 0x040.
-// Original MapLayout.jobs = 0x044.
-// Original MapLayout.tiles = 0x148.
-// Original MapLayout.resource_counts = 0x14c.
-// Original MapLayout.largest_sea = 0x150.
-// Original MapLayout.height = 0x154.
-// Original MapLayout.civ_distance = 0x158.
-// Original MapLayout.civ_count = 0x15c.
-// Original MapLayout.unknown_160 = 0x160.
-// Original MapLayout.unknown_164 = 0x164.
-// Original MapLayout.width = 0x168.
-// Original MapLayout.start_locations = 0x16c.
-// Original MapLayout.seed = 0x1ec.
-// Original MapLayout.wrap_flags = 0x1f0.
-// Original MapLayout.world_record = 0x1f4.
-// Original MapLayout.unknown_210 = 0x210.
-// Original MapLayout.continents = 0x214.
-// Original MapLayout.landmasses = 0x218.
-// Original MapLayout.stored_continent_count = 0x230.
-// Original MapLayout.renderer = 0x234.
 
 struct Map : View<Map, MapLayout> {
 	using View::View;

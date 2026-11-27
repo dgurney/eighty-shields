@@ -61,6 +61,13 @@ against `Civ3Conquests.exe`, `jgl.dll`, or a checkout of `recompiler-final`.
 | `docs/` | Architecture, roadmap, testing guide, subsystem docs (`presentation.md`, `audio.md`, `movies.md`, `opengl.md`), historical lifter verification (`recomp-verification.md`), and `docs/re/` (`departures.md`, `stack.md`, `heap.md`, `install.md`). |
 | `re/` (ignored) | Local Ghidra project and exports (never committed). |
 
+Game implementations are grouped under `civ3/game/` by subsystem, including
+AI, cities, combat, diplomacy, maps, players, saves, and units. Engine code
+groups graphics, text, and windowing in their own directories. UI code and
+vtable definitions live with the screens or controls they implement.
+Platform implementations are grouped into audio, core services, I/O,
+networking, video, and windowing under `platform/src/`.
+
 ## Host platforms
 
 `CMakeLists.txt` supports x86-64 and ARM64 hosts across Linux, macOS,
@@ -79,7 +86,7 @@ Windows, iPadOS, and iOS:
   SDL_GPU device and falls back to `SDL_Renderer`.
 - **Windows (ARM64, Visual Studio Clang + static vcpkg):** `CMakePresets.json`
   `windows` preset, Vulkan via SDL_GPU, native Win32 threads/mutexes
-  (`platform/src/host_win32.cpp`), and a UTF-8 manifest
+  (`platform/src/core/host_win32.cpp`), and a UTF-8 manifest
   (`src/win32/civ3remaster.manifest`).
 
 Machine-independent verification (#457) confirmed that value hashes,
@@ -110,11 +117,10 @@ class listing its fields with `CIV3_FIELDS(...)`:
   2. Call `.get()` when passing a proxy to varargs, template deduction
      (`std::min`, mixed `?:`), or a `T&` parameter. Use ADL `swap(a, b)`
      instead of `std::swap` on proxies.
-- **C++ class layouts and vtables:** Original C++ classes are laid out flat
-  with explicit `vptr` / `vbptr` fields. Virtual tables and virtual-base
-  tables are defined in `civ3/engine/vtables.cpp` and `jgl/vtables.cpp`
-  (`vtable.h`), and named virtual methods (`CIV3_VIRTUAL`, `virtual.h`)
-  dispatch directly through host function pointers.
+- **C++ class layouts and vtables:** Original C++ classes use explicit
+  `vptr` and `vbptr` fields. Each subsystem defines its virtual tables and
+  virtual-base tables in its own `vtables.cpp`. Named virtual methods
+  (`CIV3_VIRTUAL`, `virtual.h`) dispatch through host function pointers.
 - **Function pointers and symbol identities:** `Code<Sig, Convention>` holds
   a native callable pointer (`code_of<&fn>()`). `civ3/include/civ3/guest/symbols.h`,
   `jgl/include/jgl/symbols.h`, and `civ3/state/code_identities.cpp` keep the
@@ -227,8 +233,8 @@ from the draw's own clock comparisons (`remark_still`, `blink_still`):
 
 - The game renders in software into 16-bit RGB555 DIB surfaces; `jgl`
   presents by copying the primary surface (`platform::window::present`) to
-  the virtual screen buffer (`platform/src/surface.cpp`, XRGB8888).
-- `platform/src/display.cpp` manages virtual display modes, the SDL window,
+  the virtual screen buffer (`platform/src/video/surface.cpp`, XRGB8888).
+- `platform/src/video/display.cpp` manages virtual display modes, the SDL window,
   HiDPI scaling (`civ3remaster.ini`), and SDL_GPU presentation.
 - Presentation never stalls the game on vblank; instead, blitting to the
   window carries a modelled cost (1/60 s for the full window) because map
@@ -242,7 +248,7 @@ from the draw's own clock comparisons (`remark_still`, `blink_still`):
 ## Network sessions
 
 Multiplayer runs over `platform/include/platform/net.h` and
-`platform/src/net_node.cpp` (#88, #266), called directly by
+`platform/src/net/net_node.cpp` (#88, #266), called directly by
 `civ3/net/layer.cpp`:
 
 - Hot seat and play-by-email run locally; LAN and Direct IP use ENet over
@@ -270,7 +276,7 @@ Multiplayer runs over `platform/include/platform/net.h` and
   metrics, heaps, RNG draws, state hashes, game debug mode, value-hash tree,
   and logs.
 - **Scripted input (`CIV3R_SCRIPT`):** semicolon-separated steps or
-  `@<file>` (`platform/src/autotest.cpp`), using 1024×768 game coordinates:
+  `@<file>` (`platform/src/core/autotest.cpp`), using 1024×768 game coordinates:
   `click`, `mouse down|up`, `wheel`, `key`, `keydown`/`keyup`, `focus
   lost|gained`, `wait <ms>`, `wait idle [timeout]`, `wait change [timeout]`,
   `wait stable [ms [timeout]]`, `shot <png>`, `pshot <png>`, `hash`, `net

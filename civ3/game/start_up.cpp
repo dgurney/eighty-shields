@@ -10,7 +10,7 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/install.h"
-#include "civ3/game/native/audio_policy.h"
+#include "civ3/game/audio.h"
 #include "civ3/game/player.h"
 #include "civ3/game/prefs.h"
 #include "civ3/guest/override.h"

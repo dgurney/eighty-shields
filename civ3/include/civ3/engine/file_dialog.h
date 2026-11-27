@@ -1,7 +1,4 @@
-// The engine's Windows file box (civ3/engine/file_dialog.cpp): the Save and
-// Load screens' dialog where conquests.ini has WindowsFileBox, which the
-// original shows with Windows' common dialogs and the remaster with the
-// host's (platform/dialog.h).
+// Native OS file dialog used by Save/Load screens when conquests.ini sets WindowsFileBox.
 #pragma once
 
 #include "civ3/guest/native.h"
@@ -19,14 +16,6 @@ struct FileDialogLayout {
 	char extension[4];                 // 0x418, given to a name without one, or none
 	char folder[0x104];                // 0x41c, the folder to start in, or none for the current one
 };
-// Original FileDialogLayout.file = 0x004.
-// Original FileDialogLayout.title = 0x108.
-// Original FileDialogLayout.unknown_20c = 0x20c.
-// Original FileDialogLayout.filter = 0x310.
-// Original FileDialogLayout.filter_end = 0x414.
-// Original FileDialogLayout.extension = 0x418.
-// Original FileDialogLayout.folder = 0x41c.
-// Original FileDialogLayout size = 0x520.
 struct FileDialog : View<FileDialog, FileDialogLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, file, title, unknown_20c, filter, filter_end, extension, folder)

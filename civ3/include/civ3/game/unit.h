@@ -1,9 +1,3 @@
-// The units of a game in progress: the objects of the
-// UNIT records of a saved game, made with `new 0x404`, and the list that
-// holds them by id. Not the scenario's UNIT records (biq::Unit in
-// civ3/include/civ3/game/biq/map_objects.h, a section of a scenario's map),
-// which share the FOURCC. The constructor and the record's methods are in
-// civ3/game/unit.cpp.
 #pragma once
 
 #include "civ3/guest/virtual.h"
@@ -17,6 +11,12 @@
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 
+// The units of a game in progress: the objects of the
+// UNIT records of a saved game, made with `new 0x404`, and the list that
+// holds them by id. Not the scenario's UNIT records (biq::Unit in
+// civ3/include/civ3/game/biq/map_objects.h, a section of a scenario's map),
+// which share the FOURCC. The constructor and the record's methods are in
+// civ3/game/unit.cpp.
 namespace civ3 {
 
 struct City;
@@ -32,10 +32,6 @@ struct UnitEscortersLayout {
 	int32_t count;                     // 0x20, the ids saved: the vector's size as reset
 	embed<biq::IntVector> ids;          // 0x24, one unit id per slot, -1 for a free slot
 };
-// Original UnitEscortersLayout.unknown_1c = 0x1c.
-// Original UnitEscortersLayout.count = 0x20.
-// Original UnitEscortersLayout.ids = 0x24.
-// Original UnitEscortersLayout size = 0x34.
 struct UnitEscorters : View<UnitEscorters, UnitEscortersLayout> {
 	using View::View;
 	CIV3_FIELDS(io, unknown_1c, count, ids)
@@ -128,72 +124,6 @@ struct UnitLayout {
 	int32_t unknown_26c[4];            // 0x26c, from init
 	embed<Animation> animation;        // 0x27c
 };
-// Original UnitLayout.item_vtable = 0x01c.
-// Original UnitLayout.id = 0x020.
-// Original UnitLayout.x = 0x024.
-// Original UnitLayout.y = 0x028.
-// Original UnitLayout.previous_x = 0x02c.
-// Original UnitLayout.previous_y = 0x030.
-// Original UnitLayout.owner = 0x034.
-// Original UnitLayout.race = 0x038.
-// Original UnitLayout.barbarian_tribe = 0x03c.
-// Original UnitLayout.type = 0x040.
-// Original UnitLayout.experience = 0x044.
-// Original UnitLayout.status = 0x048.
-// Original UnitLayout.damage = 0x04c.
-// Original UnitLayout.moves_used = 0x050.
-// Original UnitLayout.job_progress = 0x054.
-// Original UnitLayout.job = 0x058.
-// Original UnitLayout.selected = 0x05c.
-// Original UnitLayout.moving = 0x05d.
-// Original UnitLayout.container = 0x060.
-// Original UnitLayout.state = 0x064.
-// Original UnitLayout.automated = 0x068.
-// Original UnitLayout.recon_x = 0x06c.
-// Original UnitLayout.recon_y = 0x070.
-// Original UnitLayout.name = 0x074.
-// Original UnitLayout.goto_x = 0x0b0.
-// Original UnitLayout.goto_y = 0x0b4.
-// Original UnitLayout.target_x = 0x0b8.
-// Original UnitLayout.target_y = 0x0bc.
-// Original UnitLayout.path = 0x0c0.
-// Original UnitLayout.path_length = 0x1c0.
-// Original UnitLayout.escortee = 0x1c4.
-// Original UnitLayout.ai_city = 0x1c8.
-// Original UnitLayout.unknown_1cc = 0x1cc.
-// Original UnitLayout.army_top_defender = 0x1d0.
-// Original UnitLayout.army_size = 0x1d4.
-// Original UnitLayout.old_escorter = 0x1d8.
-// Original UnitLayout.unknown_1dc = 0x1dc.
-// Original UnitLayout.bombard_x = 0x1e0.
-// Original UnitLayout.bombard_y = 0x1e4.
-// Original UnitLayout.group_move = 0x1e8.
-// Original UnitLayout.captive_type = 0x1ea.
-// Original UnitLayout.captive_race = 0x1ec.
-// Original UnitLayout.unknown_1ed = 0x1ed.
-// Original UnitLayout.record_version = 0x1f0.
-// Original UnitLayout.leader_kind = 0x1f4.
-// Original UnitLayout.escorters = 0x1f8.
-// Original UnitLayout.unknown_22c = 0x22c.
-// Original UnitLayout.attack_direction = 0x230.
-// Original UnitLayout.attack_target_x = 0x234.
-// Original UnitLayout.attack_target_y = 0x238.
-// Original UnitLayout.unknown_23c = 0x23c.
-// Original UnitLayout.unknown_240 = 0x240.
-// Original UnitLayout.unknown_244 = 0x244.
-// Original UnitLayout.opponent = 0x248.
-// Original UnitLayout.unknown_24c = 0x24c.
-// Original UnitLayout.unknown_24d = 0x24d.
-// Original UnitLayout.unknown_24e = 0x24e.
-// Original UnitLayout.unknown_24f = 0x24f.
-// Original UnitLayout.unknown_250 = 0x250.
-// Original UnitLayout.attack_target_holder = 0x254.
-// Original UnitLayout.network_ready = 0x258.
-// Original UnitLayout.spent = 0x259.
-// Original UnitLayout.screen_rect = 0x25c.
-// Original UnitLayout.unknown_26c = 0x26c.
-// Original UnitLayout.animation = 0x27c.
-// Original UnitLayout size = 0x404.
 // this pointer (0x005b2820 and 0x005b2800).
 struct UnitBattleLayout {
 	uint8_t other_state[0x1c];
@@ -366,11 +296,6 @@ struct TileUnitsLayout {
 	int32_t capacity;                  // 0x14
 	int32_t no_unit;                   // 0x18, the id a lookup outside the slots gives: -1
 };
-// Original TileUnitsLayout.slots = 0x04.
-// Original TileUnitsLayout.free_head = 0x08.
-// Original TileUnitsLayout.last = 0x10.
-// Original TileUnitsLayout.no_unit = 0x18.
-// Original TileUnitsLayout size = 0x1c.
 struct TileUnits : View<TileUnits, TileUnitsLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, slots, free_head, free_count, last, capacity, no_unit)
@@ -1011,3 +936,18 @@ struct Stack {
 
 } // namespace civ3::units
 
+namespace civ3::game {
+
+void unit_set_moving(civ3::Unit u, uint8_t moving);
+
+} // namespace civ3::game
+
+namespace civ3::game {
+
+uint32_t flak_units_destroy();
+uint32_t stealth_target_candidates_destroy();
+void stealth_target_popup_destroy();
+void telepad_popup_destroy();
+void popup_destroy();
+
+} // namespace civ3::game

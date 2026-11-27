@@ -195,9 +195,7 @@ void map_renderer_free_resource_sprites(MapRenderer self);
 // calls first.
 MapRenderer map_renderer_base_construct(MapRenderer self);
 void map_renderer_base_destruct(MapRenderer self);
-// The base's own slots, which nothing calls (civ3/overrides.toml): its
-// flag at 0x2b8 flipped (0x110), and its deleting destructor (0xc), its
-// base destroyed and deleted for flag 1.
+// Base renderer vtable slots 0x110 and 0x0c.
 void map_renderer_base_toggle(MapRenderer self);
 MapRenderer map_renderer_base_delete(MapRenderer self, uint32_t flags);
 

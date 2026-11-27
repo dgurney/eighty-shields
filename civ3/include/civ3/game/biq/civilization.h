@@ -1,9 +1,3 @@
-// A scenario's RACE record, a civilization: a class with a vtable, laid out
-// flat, whose fields are as in the BIQ file from the length on (0x10), but
-// for the three lists of names, which it allocates. The scenario's array
-// holds the class (globals::civilization_vtable); its section's reader reads
-// each record into one of the base class (globals::civilization_base_vtable)
-// and assigns it. Its functions are in civ3/game/biq/civilization.cpp.
 #pragma once
 
 #include "civ3/guest/virtual.h"
@@ -12,6 +6,12 @@
 #include "civ3/guest/native.h"
 #include "civ3/guest/view.h"
 
+// A scenario's RACE record, a civilization: a class with a vtable, laid out
+// flat, whose fields are as in the BIQ file from the length on (0x10), but
+// for the three lists of names, which it allocates. The scenario's array
+// holds the class (globals::civilization_vtable); its section's reader reads
+// each record into one of the base class (globals::civilization_base_vtable)
+// and assigns it. Its functions are in civ3/game/biq/civilization.cpp.
 namespace civ3::biq {
 
 // The names of the lists.
@@ -75,44 +75,6 @@ struct CivilizationLayout {
 	int32_t scientific_leader_count;   // 0x96c
 	gaddr<LeaderName> scientific_leaders; // 0x970, scientific_leader_count of them, or null
 };
-// Original CivilizationLayout.city_names_borrowed = 0x004.
-// Original CivilizationLayout.military_leaders_borrowed = 0x008.
-// Original CivilizationLayout.scientific_leaders_borrowed = 0x00c.
-// Original CivilizationLayout.unread = 0x010.
-// Original CivilizationLayout.city_names = 0x014.
-// Original CivilizationLayout.military_leaders = 0x018.
-// Original CivilizationLayout.leader_name = 0x01c.
-// Original CivilizationLayout.leader_title = 0x03c.
-// Original CivilizationLayout.civilopedia = 0x054.
-// Original CivilizationLayout.adjective = 0x074.
-// Original CivilizationLayout.name = 0x09c.
-// Original CivilizationLayout.noun = 0x0c4.
-// Original CivilizationLayout.forward_animations = 0x0ec.
-// Original CivilizationLayout.reverse_animations = 0x4fc.
-// Original CivilizationLayout.culture_group = 0x90c.
-// Original CivilizationLayout.leader_gender = 0x910.
-// Original CivilizationLayout.gender = 0x914.
-// Original CivilizationLayout.aggression = 0x918.
-// Original CivilizationLayout.id = 0x91c.
-// Original CivilizationLayout.shunned_government = 0x920.
-// Original CivilizationLayout.favourite_government = 0x924.
-// Original CivilizationLayout.city_name_count = 0x928.
-// Original CivilizationLayout.military_leader_count = 0x92c.
-// Original CivilizationLayout.default_colour = 0x930.
-// Original CivilizationLayout.unique_colour = 0x934.
-// Original CivilizationLayout.free_techs = 0x938.
-// Original CivilizationLayout.traits = 0x948.
-// Original CivilizationLayout.governor_settings = 0x94c.
-// Original CivilizationLayout.build_never = 0x950.
-// Original CivilizationLayout.build_often = 0x954.
-// Original CivilizationLayout.plurality = 0x958.
-// Original CivilizationLayout.king_unit = 0x95c.
-// Original CivilizationLayout.flavours = 0x960.
-// Original CivilizationLayout.format = 0x964.
-// Original CivilizationLayout.diplomacy_text = 0x968.
-// Original CivilizationLayout.scientific_leader_count = 0x96c.
-// Original CivilizationLayout.scientific_leaders = 0x970.
-// Original CivilizationLayout size = 0x974.
 struct Civilization : View<Civilization, CivilizationLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("RACE");
@@ -182,3 +144,34 @@ uint32_t in_play(Civilization r);
 
 } // namespace civ3::biq
 
+namespace civ3::game {
+
+civ3::biq::Civilization biq_civilization_base_construct(civ3::biq::Civilization r);
+civ3::biq::Civilization biq_civilization_construct(civ3::biq::Civilization r);
+uint32_t biq_civilization_destruct(civ3::biq::Civilization r);
+uint32_t biq_civilization_set_city_names(civ3::biq::Civilization r, uint32_t count, uint32_t allocate);
+uint32_t biq_civilization_set_military_leaders(civ3::biq::Civilization r, uint32_t count, uint32_t allocate);
+uint32_t biq_civilization_set_scientific_leaders(civ3::biq::Civilization r, uint32_t count, uint32_t allocate);
+gaddr<char> civilization_get_name(civ3::biq::Civilization r);
+gaddr<char> civilization_get_leader_name(civ3::biq::Civilization r);
+gaddr<char> civilization_get_leader_title(civ3::biq::Civilization r);
+gaddr<char> civilization_get_noun(civ3::biq::Civilization r);
+uint32_t civilization_get_traits(civ3::biq::Civilization self);
+gaddr<char> civilization_base_get_name(civ3::biq::Civilization self);
+gaddr<char> civilization_base_get_leader_name(civ3::biq::Civilization self);
+gaddr<char> civilization_base_get_leader_title(civ3::biq::Civilization self);
+gaddr<char> civilization_base_get_noun(civ3::biq::Civilization self);
+
+civ3::biq::Civilization biq_civilization_assign(civ3::biq::Civilization r, civ3::biq::Civilization src);
+
+uint32_t civilization_has_trait(civ3::biq::Civilization r, uint32_t trait);
+
+uint32_t civilization_base_has_trait(civ3::biq::Civilization r, uint32_t trait);
+
+uint32_t civilization_effective_aggression(civ3::biq::Civilization r);
+
+uint32_t civilization_get_free_tech(civ3::biq::Civilization r, uint32_t index);
+
+uint32_t civilization_base_get_free_tech(civ3::biq::Civilization r, uint32_t index);
+
+} // namespace civ3::game

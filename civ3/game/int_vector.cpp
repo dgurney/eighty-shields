@@ -5,15 +5,13 @@
 // that every vector's check throws. Their storage comes from operator new
 // and goes back to operator delete; a failed allocation leaves a vector
 // without storage, whose elements' constructions skip the null places.
-#include "civ3/game/native/int_vector.h"
+#include "civ3/game/int_vector.h"
 #include "civ3/guest/override.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/animation.h"
 #include "civ3/guest/bytes.h"
 #include "civ3/game/biq/unit_type.h"
-#include "civ3/game/int_vector.h"
 #include "civ3/game/cxx_string.h"
-#include "civ3/guest/override.h"
 #include "civ3/guest/diagnostics.h"
 
 #include <exception>

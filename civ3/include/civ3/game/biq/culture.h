@@ -18,14 +18,6 @@ struct CultureLayout {
 	int32_t initial_resistance_chance; // 0x54
 	int32_t continued_resistance_chance; // 0x58
 };
-// Original CultureLayout.name = 0x04.
-// Original CultureLayout.propaganda_chance = 0x44.
-// Original CultureLayout.ratio_percent = 0x48.
-// Original CultureLayout.ratio_denominator = 0x4c.
-// Original CultureLayout.ratio_numerator = 0x50.
-// Original CultureLayout.initial_resistance_chance = 0x54.
-// Original CultureLayout.continued_resistance_chance = 0x58.
-// Original CultureLayout size = 0x5c.
 struct Culture : View<Culture, CultureLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("CULT");

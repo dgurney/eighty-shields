@@ -1,20 +1,16 @@
-// The pictures' surface of the interface's art loaders (civ3/ui/interface_art.cpp,
-// civ3/ui/control_art.cpp), which read a picture where its path changed and
-// cut it into sprites.
+// Surface helper for art loaders that reload a PCX on path change and slice it into sprites.
 #pragma once
 
 #include "civ3/crt/strings.h"
-#include "civ3/engine/native/drawing.h"
-#include "civ3/engine/native/sprites.h"
-#include "civ3/engine/native/surface.h"
+#include "civ3/engine/drawing.h"
+#include "civ3/engine/sprites.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 #include "civ3/guest/bytes.h"
 
 namespace civ3::ui {
 
-// lstrcpynA copies at most the buffer size minus one, ending with a NUL.
-// The interface and scenario text loaders leave the bytes after it alone.
+// Matches lstrcpynA: copies up to buffer-1 bytes and NUL-terminates without zeroing trailing bytes.
 inline void copy_art_line(Text<0x104> destination, gaddr<const char> source) {
 	const Bytes text(source);
 	uint32_t k = 0;
@@ -26,8 +22,6 @@ inline void copy_art_line(Text<0x104> destination, gaddr<const char> source) {
 	destination.bytes()[k] = 0;
 }
 
-// The pictures' surface of a loader, where the original's frame has it (its
-// address is passed on), and the loader's calls below its frame.
 class Art {
 public:
 	Art()
