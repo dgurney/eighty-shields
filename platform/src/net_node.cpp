@@ -5,7 +5,6 @@
 #include "net_wire.h"
 
 #include "net_identity.h"
-#include "image_identity.h"
 #include "platform/clock.h"
 #include "platform/host/config.h"
 #include "platform/host/rounds.h"
@@ -357,7 +356,7 @@ struct Transport {
 			ENetAddress a{};
 			a.host = ENET_HOST_ANY;
 			a.port = any_port ? 0 : static_cast<uint16_t>(want_base + k);
-			host = enet_host_create(&a, kPeers, 1, 0, 0);
+			host = enet_host_create(&a, kPeers, wire::kChannels, 0, 0);
 			if (host) break;
 		}
 		if (!host) {
@@ -398,7 +397,14 @@ struct Transport {
 			l->queued.push_back(bytes);
 			return;
 		}
-		ENetPacket* p = enet_packet_create(bytes.data(), bytes.size(), ENET_PACKET_FLAG_RELIABLE);
+		std::span<const uint8_t> payload = bytes;
+		wire::Writer probe;
+		if (l->joining && l->peer->channelCount == 1 && !bytes.empty() && bytes.front() == uint8_t(wire::Kind::join)) {
+			// The version 2 host reads two more counted strings before checking our version.
+			probe.u8(uint8_t(wire::Kind::join)).identity(opt.identity).u32(0).u32(0).u8(0);
+			payload = probe.b;
+		}
+		ENetPacket* p = enet_packet_create(payload.data(), payload.size(), ENET_PACKET_FLAG_RELIABLE);
 		if (enet_peer_send(l->peer, 0, p) != 0) enet_packet_destroy(p);
 	}
 
@@ -423,7 +429,7 @@ struct Transport {
 		ENetAddress a{};
 		if (enet_address_set_host(&a, at.host.empty() ? "127.0.0.1" : at.host.c_str()) != 0) return nullptr;
 		a.port = at.port;
-		ENetPeer* p = enet_host_connect(host, &a, 1, 0);
+		ENetPeer* p = enet_host_connect(host, &a, wire::kChannels, 0);
 		if (!p) return nullptr;
 		timeouts(p);
 		auto l = std::make_unique<Link>();
@@ -649,12 +655,10 @@ struct Transport {
 			                   : !a.identity.comparable() && !(r.ok && both_allow) ? Result::uncompared_build
 			                                                                        : Result::ok;
 			if (why != Result::ok) {
-				send(l, wire::Writer{}
-				            .u8(uint8_t(wire::Kind::refuse))
-				            .u32(uint32_t(why))
-				            .bytes({})
-				            .identity(opt.identity)
-				            .b);
+				wire::Writer refusal;
+				refusal.u8(uint8_t(wire::Kind::refuse)).u32(uint32_t(why)).bytes({}).identity(opt.identity);
+				if (a.identity.protocol == 2) refusal.u32(0).u32(0);
+				send(l, refusal.b);
 				drop(l, false);
 				Arrival n{Arrival::Kind::refused_peer};
 				n.result = why;
@@ -1055,8 +1059,6 @@ Identity identity() {
 	i.protocol = platform::net::wire::kProtocol;
 	i.inputs_key = id::inputs_key;
 	if (const char* v = std::getenv("CIV3R_NET_BUILD_KEY"); v && *v) i.inputs_key = v;
-	i.exe_md5 = image_identity::conquests;
-	i.jgl_md5 = image_identity::jgl;
 	return i;
 }
 
@@ -1078,16 +1080,6 @@ std::string identity_differences(const Identity& mine, const Identity& other, bo
 			              "%s build %s the source code it was made from, and this one %s, so they can't be compared "
 			              "(the inputs key is taken with bash and git as the build is made).\n",
 			              whose, other.comparable() ? "knows" : "doesn't know", mine.comparable() ? "does" : "doesn't");
-		out += b;
-	}
-	if (other.exe_md5 != mine.exe_md5) {
-		std::snprintf(b, sizeof b, "%s build was made from another Civ3Conquests.exe (MD5 %s; this one's is %s).\n",
-		              whose, other.exe_md5.c_str(), mine.exe_md5.c_str());
-		out += b;
-	}
-	if (other.jgl_md5 != mine.jgl_md5) {
-		std::snprintf(b, sizeof b, "%s build was made from another jgl.dll (MD5 %s; this one's is %s).\n", whose,
-		              other.jgl_md5.c_str(), mine.jgl_md5.c_str());
 		out += b;
 	}
 	return out;
@@ -1677,7 +1669,7 @@ void Node::act(Arrival& a) {
 				else
 					tell_player("Civ3 Remaster: another build",
 					            "This game's host runs another build of Civ3 Remaster, so this one can't join it.\n\n" +
-					                why + "\nBoth players need the same build, made from the same source code and game files.");
+					                why + "\nBoth players need the same build, made from the same source code.");
 			}
 		}
 		Event e{Event::Kind::join_result};
@@ -1796,7 +1788,7 @@ void Node::act_as_host(Arrival& a) {
 		else
 			tell_player("Civ3 Remaster: another build",
 			            "A player with another build of Civ3 Remaster tried to join this game and was turned away.\n\n" +
-			                why + "\nBoth players need the same build, made from the same source code and game files.");
+			                why + "\nBoth players need the same build, made from the same source code.");
 		return;
 	}
 	if (a.kind == K::find_query) {

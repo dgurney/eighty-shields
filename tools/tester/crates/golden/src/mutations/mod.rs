@@ -134,6 +134,7 @@ struct Run {
     build: PathBuf,
     game: PathBuf,
     exe: PathBuf,
+    revision: String,
 }
 
 impl Run {
@@ -182,6 +183,10 @@ impl Run {
 
     fn golden(&self, kind: &str, filters: &[String], log: &Path, counts: Option<&Path>) -> Result<bool, String> {
         let mut cmd = Command::new(&self.exe);
+        if filters.iter().any(|arg| arg == "--mp-only") {
+            // An archive has no Git metadata. All peers run the same planted build.
+            cmd.env("CIV3R_NET_BUILD_KEY", &self.revision);
+        }
         cmd.env("CIV3_REPO", &self.src).env("CIV3_DIR", &self.game)
             .args(["golden", kind, "--no-build"]).args(filters).arg(&self.build);
         if let Some(counts) = counts {
@@ -389,7 +394,7 @@ fn measure(repo: &Path, work: &Path, first: usize, functions: &[String]) -> Resu
     let game = std::env::var_os("CIV3_DIR").map_or_else(|| repo.join("game_gog"), Into::into);
     let game = game.canonicalize().map_err(|e| format!("{}: {e}", game.display()))?;
     let run = Run {
-        src, build: work.join("build"), game, exe: std::env::current_exe().map_err(|e| e.to_string())?,
+        src, build: work.join("build"), game, revision: head.clone(), exe: std::env::current_exe().map_err(|e| e.to_string())?,
     };
     let counts = work.join("coverage");
     let sp = counts.join("sp");

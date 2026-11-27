@@ -494,10 +494,10 @@ struct Raw {
 		ENetAddress a{};
 		enet_address_set_host_ip(&a, "127.0.0.1");
 		a.port = port;
-		h = listen ? enet_host_create(&a, 4, 1, 0, 0) : enet_host_create(nullptr, 1, 1, 0, 0);
+		h = listen ? enet_host_create(&a, 4, w::kChannels, 0, 0) : enet_host_create(nullptr, 1, w::kChannels, 0, 0);
 		CHECK(h != nullptr);
 		if (!h) return;
-		if (!listen) p = enet_host_connect(h, &a, 1, 0);
+		if (!listen) p = enet_host_connect(h, &a, w::kChannels, 0);
 		thread = std::thread([this] { run(); });
 		if (!listen) CHECK(await([&] { return connected; }));
 	}

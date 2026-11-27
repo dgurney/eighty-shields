@@ -34,9 +34,8 @@ void leave();
 // lost ones' at their timeout), or `timeout_ms` has passed.
 bool wait_players(uint32_t players, uint64_t timeout_ms, std::string& error);
 
-// The build's identity: the protocol's version, the inputs key of the source
-// tree it was built from (CMakeLists.txt, "The build's identity") and the
-// MD5s of the game binaries. A host refuses a machine with another, and both
+// The build's identity: the protocol's version and the inputs key of the source
+// tree it was built from (cmake/BuildIdentity.cmake). A host refuses a machine with another, and both
 // players are told what differs. A build whose key could not be taken (no
 // bash or git where it was built) has the key "unknown": two such builds
 // can't be told apart, so a host refuses one unless both players allow it
@@ -44,7 +43,7 @@ bool wait_players(uint32_t players, uint64_t timeout_ms, std::string& error);
 // a test aid, puts another inputs key in its place.
 struct Identity {
 	uint32_t protocol = 0;
-	std::string inputs_key, exe_md5, jgl_md5;
+	std::string inputs_key;
 	bool operator==(const Identity&) const = default;
 	// Whether the key names a source tree, so that two builds can be compared.
 	bool comparable() const;

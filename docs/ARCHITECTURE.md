@@ -1525,11 +1525,10 @@ that joined first of those left as the new host and the others go to it. Sockets
 run on a thread of their own; what arrives reaches the game on its own thread
 through `net::dispatch()` in the message pump.
 
-A build's identity is the protocol's version, the gate's inputs key of the source
+A build's identity is the protocol's version and the gate's inputs key of the source
 tree it was built from (`tools/hooks/inputs-tree.sh --worktree`, taken by a step of
-every build, `cmake/BuildIdentity.cmake`, whose header changes only with the key)
-and the MD5s of `Civ3Conquests.exe` and `jgl.dll`, and nothing of the host: players
-on other platforms and CPUs play together. A host's transport refuses a machine
+every build, `cmake/BuildIdentity.cmake`, whose header changes only with the key).
+Players on other platforms and CPUs play together. A host's transport refuses a machine
 whose identity differs, and both players are told what differs in plain words (a
 message box, or the log in a scripted or headless run). Where the key can't be
 taken (no bash or git, as on a Windows machine without Git for Windows) it is

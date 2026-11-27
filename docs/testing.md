@@ -24,7 +24,10 @@ tools/tests/tool.sh golden mp check --oracle=../civ3-main/build build
 Each command builds `Civ3Remaster` in both directories and runs the sessions
 against the candidate's install. The multiplayer check plays each session with
 all candidate processes, all oracle processes, and a candidate host with oracle
-peers. The harness supplies a shared network build key so they can join. The
+peers. Commit `3615c7e5b` is the native build verified with protocol 2 against
+`main`. Later native builds use protocol 3 and refuse a protocol 2 peer. Use
+`golden verify --mp-only` to check these builds against the recorded sessions.
+For builds speaking the same protocol the harness supplies a shared network build key. The
 session for rejecting a different build still overrides its peer's key. Pass
 the same main build on both sides to check the harness itself.
 

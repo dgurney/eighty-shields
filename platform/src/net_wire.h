@@ -16,7 +16,10 @@ namespace platform::net::wire {
 // The protocol's version, which peers compare (platform/host/net.h's
 // identity). Raise it with any change to what this file encodes or to what a
 // packet means.
-inline constexpr uint32_t kProtocol = 2;
+inline constexpr uint32_t kProtocol = 3;
+// ENet negotiates the smaller channel count. A version 2 host offers one
+// channel and needs its longer join header to report the version mismatch.
+inline constexpr size_t kChannels = 2;
 
 // On a session's link, ENet's reliable sequenced channel 0.
 enum class Kind : uint8_t {
@@ -94,7 +97,7 @@ struct Writer {
 	Writer& info(const PlayerInfo& i) { return wstr(i.name).bytes(i.data); }
 	Writer& address(const Address& a) { return str(a.host).u16(a.port); }
 	Writer& identity(const host::net::Identity& i) {
-		return u32(i.protocol).str(i.inputs_key).str(i.exe_md5).str(i.jgl_md5);
+		return u32(i.protocol).str(i.inputs_key);
 	}
 };
 
@@ -177,8 +180,10 @@ struct Reader {
 		host::net::Identity i;
 		i.protocol = u32();
 		i.inputs_key = str();
-		i.exe_md5 = str();
-		i.jgl_md5 = str();
+		if (i.protocol == 2) {
+			str();
+			str();
+		}
 		return i;
 	}
 	// Whether all of it was read, and nothing more.

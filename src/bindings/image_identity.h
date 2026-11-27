@@ -1,5 +1,4 @@
-// GOG 1.22 images described by the module bindings and identified on the
-// wire when playing a session against the guest build.
+// GOG 1.22 images whose function addresses the source coverage report uses.
 #pragma once
 
 namespace image_identity {
